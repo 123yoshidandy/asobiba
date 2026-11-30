@@ -94,6 +94,24 @@ describe('ゲームの進み方', () => {
         expect(game.players[1].bells).toBe(1);
     });
 
+    it('ベルが当たった直後に押し負けて鳴らしても、払わずに断る。ポーズが終われば通常のお手つき', () => {
+        const game = versus(6);
+        setPiles(game, [[card(0, 4)], [card(0, 1)]]);
+        expect(game.applyCommand(1, { type: 'ring', version: game.tableVersion, t: 100 })).toBe(true);
+        expect(game.players[1].bells).toBe(1);
+        // 画面は切り替わったあとの版で鳴らしても、ポーズの間は押し負けとして断る
+        const before = snapshot(game);
+        expect(game.applyCommand(0, { type: 'ring', version: game.tableVersion, t: 200 })).toBe(false);
+        expect(game.lastError).toBe('間に合いませんでした');
+        expect(snapshot(game)).toBe(before);
+        expect(game.players[0].misses).toBe(0);
+        // ポーズが終わったあとのベルは、通常のお手つき（ほかの全員に1枚ずつ払う）
+        const decks = game.players.map(p => p.deck.length);
+        expect(game.applyCommand(0, { type: 'ring', version: game.tableVersion, t: 100 + BELL_PAUSE_MS })).toBe(true);
+        expect(game.players[0].misses).toBe(1);
+        expect(game.players.map(p => p.deck.length)).toEqual([decks[0] - 2, decks[1] + 1, decks[2] + 1]);
+    });
+
     it('払う山札がなくなったら脱落し、表の山は場の山に移り、次にベルを当てた人がもらう', () => {
         const game = versus(7, { cpus: 2 });
         setPiles(game, [[card(3, 1)], [card(1, 3)], []]);

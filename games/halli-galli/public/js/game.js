@@ -82,6 +82,7 @@ export default class Game {
         this.turnStartedAt = 0;
         this.pauseUntil = 0;
         this.tableVersion = 0;            // 見えているカードが変わるたびに増える
+        this.bellVersion = -1;            // 最後にベルが当たったときの場の版（押し負けたベルを罰なしで断るため）
         this.changedAt = 0;               // 見えているカードが最後に変わった時刻
         this.lastT = 0;                   // 最後の操作の時刻（記録の時刻は減らない）
         this.phase = 'play';
@@ -178,12 +179,18 @@ export default class Game {
     }
 
     // version：鳴らした人が見ていた場の版。見ていた場から変わっていて、今は5つでなければ、罰なしで断る
+    // ベルが当たった直後の間も同じ：画面は切り替わっていても（カードが飛ぶ演出の途中でも）、取られた5つへ
+    // 押し負けて鳴らしただけなら罰なしで断る。当たったときの版より新しい場を見て鳴らした場合は通常のお手つき
     ring(player, version, t) {
         if (player.out) return this.fail('もう脱落しています');
         if (t < player.lockUntil) return this.fail('少し待ってから鳴らせます');
         const fives = this.fives();
         const stale = Number.isInteger(version) && version !== this.tableVersion;
         if (stale && fives.length === 0) return this.fail('間に合いませんでした');
+        // 版のないベル（CPU）は、今の場を見て決め直されるので対象にしない
+        const justLost = fives.length === 0 && t < this.pauseUntil
+            && Number.isInteger(version) && version <= this.bellVersion;
+        if (justLost) return this.fail('間に合いませんでした');
         this.record(player.seat, Number.isInteger(version) ? { type: 'ring', version, t } : { type: 'ring', t });
         player.rangVersion = this.tableVersion;
         if (fives.length > 0) {
@@ -199,6 +206,7 @@ export default class Game {
             this.log(`${player.name}：ベル！ ${fives.map(fruit => FRUIT_NAMES[fruit]).join('と')}が5つ。${cards.length}枚をもらう`);
             this.emit({ type: 'ring', seat: player.seat, ok: true, fruits: fives, gained: cards.length, t });
             this.tableChanged(t);
+            this.bellVersion = this.tableVersion;
             this.turn = player.seat;
             this.turnStartedAt = t;
             this.pauseUntil = t + BELL_PAUSE_MS;
