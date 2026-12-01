@@ -1,4 +1,4 @@
-// netplay-kit 1.16.0（67fb6ba-dirty）からコピーしたファイル。ここでは直さず、netplay-kit で直してから同期する
+// netplay-kit 1.16.1（c2da95ea-dirty）からコピーしたファイル。ここでは直さず、netplay-kit で直してから同期する
 /**
  * オンライン対戦のサーバーとの通信（画面側、ゲームに共通の部分）
  * 接続・再接続・参加情報の保存・ping・時計のずれの補正・送信・招待URL・イベント通知を行う。画面の描画はしない
@@ -271,10 +271,17 @@
                 clearTimeout(timer);
                 if (error) settle.reject(error); else settle.resolve(message);
             };
+            // 一度もつながらなかった切断は 'disconnected' ではなく 'not_connected' とする
+            // （接続に失敗すると close の通知が先に届くことがあり、そのままだと言い分けが逆になる）
+            let opened = this.isOpen();
             const offs = [
                 this.on('joined', message => done(null, message)),
                 this.on('error', message => done(roomError(message.message, message.code, true))),
-                this.on('connection', open => { if (!open) done(roomError('サーバーとの接続が切れました', 'disconnected')); })
+                this.on('connection', open => {
+                    if (open) { opened = true; return; }
+                    if (opened) done(roomError('サーバーとの接続が切れました', 'disconnected'));
+                    else done(roomError('サーバーに接続できませんでした', 'not_connected'));
+                })
             ];
             const timer = setTimeout(() => done(roomError('サーバーから返事がありません', 'timeout')), timeoutMs);
             try {
