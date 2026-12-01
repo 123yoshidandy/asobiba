@@ -181,6 +181,52 @@ describe('NetplayLobby の画面（部屋はすべて公開で、部屋番号は
         await waitFor(() => second.mode === 'lobby' && host.lobby.players.length === 3);
         expect(visibleText(card(second))).not.toContain(code);
     });
+
+    it('対戦が終わったあとの待合室では、ホストは設定を変えられる', async () => {
+        dom = installFakeDom({ storage: { 'netplay.name': 'あお' } });
+        const lobby = newLobby();
+        lobby.open();
+        await waitFor(() => lobby.mode === 'lobby'); // 名前がわかるので、すぐ部屋を作る
+        const code = lobby.controller.lobby.roomCode;
+
+        const guest = newClient('test.lobby.guest33');
+        await guest.joinRoom(code, 'みどり');
+        await waitFor(() => lobby.controller.lobby.players.length === 2);
+        const states = [];
+        guest.on('state', message => states.push(message));
+
+        // 対戦中は設定を変えられない（ボタンが押せない）
+        lobby.root.querySelector('[data-act="start"]').click();
+        await waitFor(() => lobby.controller.lobby.status === 'playing');
+        expect(card(lobby).querySelectorAll('.np-setting button').every(button => button.disabled)).toBe(true);
+
+        // 3勝して対戦を終わらせる（次の問題が配られてから解く。2つの操作を続けて送ると、サーバー側で順番が入れ替わることがあるため）
+        for (let round = 1; round <= 3; round++) {
+            await waitFor(() => guest.matchId);
+            await guest.send('solved', { round });
+            if (round < 3) {
+                await waitFor(() => states.at(-1)?.view?.round?.number === round && states.at(-1).view.phase === 'roundEnd');
+                await guest.send('nextRound', { round });
+                await waitFor(() => states.at(-1)?.view?.round?.number === round + 1);
+            }
+        }
+        await waitFor(() => lobby.controller.lobby.status === 'ended');
+
+        // 再戦の待合室では、設定を変えられる（「もう一度」のまま）
+        lobby.rematch();
+        expect(lobby.mode).toBe('lobby');
+        const buttons = card(lobby).querySelectorAll('.np-setting button');
+        expect(buttons.length).toBe(2);
+        expect(buttons.every(button => !button.disabled)).toBe(true);
+        expect(buttons.find(button => button.textContent === '3勝').getAttribute('aria-pressed')).toBe('true');
+
+        // 「2勝」を押すと、部屋の設定が変わる
+        buttons.find(button => button.textContent === '2勝').click();
+        await waitFor(() => lobby.controller.lobby.settings.winsNeeded === 2);
+
+        // 「CPUを追加」のボタンも出ている（対戦中だけ隠れる）
+        expect(lobby.root.querySelector('[data-act="add-cpu"]').hidden).toBe(false);
+    });
 });
 
 describe('NetplayLobby の入口：待っている部屋がなければ、すぐに部屋を作る', () => {

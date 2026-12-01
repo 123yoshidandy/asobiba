@@ -668,6 +668,8 @@ export class NetplayLobby {
         const isHost = me === lobby.hostSeat;
         const players = lobby.players.filter(player => !player.left);
         const inGame = lobby.status !== 'lobby';
+        // 対戦が終わったあとの待合室では、ホストは設定と CPU を変えられる（次の対戦から使う）。対戦中だけは変えられない
+        const playing = lobby.status === 'playing';
         this.ref('count').textContent = `${players.length}/${this.maxPlayers}人（${this.minPlayers === this.maxPlayers ? this.minPlayers : `${this.minPlayers}〜${this.maxPlayers}`}人で遊べます）`;
         this.ref('players').replaceChildren(...players.map(player => {
             const li = document.createElement('li');
@@ -686,7 +688,7 @@ export class NetplayLobby {
                 tag.textContent = text;
                 li.append(tag);
             });
-            if (isHost && player.isCPU && !inGame) {
+            if (isHost && player.isCPU && !playing) {
                 const remove = document.createElement('button');
                 remove.type = 'button';
                 remove.textContent = '外す';
@@ -695,9 +697,9 @@ export class NetplayLobby {
             }
             return li;
         }));
-        this.renderSettings(lobby, isHost && !inGame);
+        this.renderSettings(lobby, isHost && !playing);
         this.ref('host-row').hidden = !isHost;
-        this.root.querySelector('[data-act="add-cpu"]').hidden = !this.allowCpu || inGame;
+        this.root.querySelector('[data-act="add-cpu"]').hidden = !this.allowCpu || playing;
         this.root.querySelector('[data-act="add-cpu"]').disabled = players.length >= this.maxPlayers;
         this.root.querySelector('[data-act="start"]').textContent = inGame ? 'もう一度' : 'ゲーム開始';
         this.root.querySelector('[data-act="start"]').disabled = lobby.status === 'playing';

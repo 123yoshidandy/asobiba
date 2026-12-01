@@ -403,7 +403,7 @@ export class RoomService {
 
     setSettings(room, seat, patch) {
         this.assertHost(room, seat);
-        if (room.status !== 'lobby') throw new GameError('対戦中は変更できません', 'already_started');
+        if (room.status === 'playing') throw new GameError('対戦中は変更できません', 'already_started');
         const validate = this.game.settings?.validate;
         if (!validate) throw new GameError('変えられる設定がありません');
         room.settings = validate(patch ?? {}, room.settings);
@@ -413,7 +413,7 @@ export class RoomService {
     addCpu(room, seat) {
         this.assertHost(room, seat);
         if (!this.game.allowCpu) throw new GameError('CPU は使えません');
-        if (room.status !== 'lobby') throw new GameError('対戦中は変更できません', 'already_started');
+        if (room.status === 'playing') throw new GameError('対戦中は変更できません', 'already_started');
         if (this.activePlayers(room).length >= this.game.maxPlayers) throw new GameError('これ以上参加できません', 'room_full');
         const cpuCount = room.players.filter(player => player.isCPU).length;
         room.players.push({ id: this.createPlayerId(), name: `CPU${cpuCount + 1}`, isCPU: true, token: null, connectionId: null });
@@ -423,7 +423,7 @@ export class RoomService {
     // CPU を外す（人間の参加者は外さない）
     removeCpu(room, seat, targetSeat) {
         this.assertHost(room, seat);
-        if (room.status !== 'lobby') throw new GameError('対戦中は変更できません', 'already_started');
+        if (room.status === 'playing') throw new GameError('対戦中は変更できません', 'already_started');
         if (!room.players[targetSeat]?.isCPU) throw new GameError('外せるのは CPU だけです');
         room.players.splice(targetSeat, 1);
         return withSave([]);
