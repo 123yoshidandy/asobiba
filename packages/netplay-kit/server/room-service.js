@@ -465,11 +465,15 @@ export class RoomService {
         room.players.forEach(player => { player.ready = false; });
         room.status = 'playing';
         room.matchId += 1;
+        // 先手の席は毎回ランダムに決める（席順は変えない。席順を変えるとホスト役まで入れ替わるため）
+        // 再戦でも先手が固定されないように、初戦・再戦の区別なく毎回引き直す
+        const firstSeat = Math.floor(this.random() * players.length);
         const game = this.game.create({
             players: room.players.map(({ id, name, isCPU }) => ({ id, name, isCPU: Boolean(isCPU) })),
             settings: this.game.settings?.forStart ? this.game.settings.forStart(room.settings) : room.settings,
             carry: room.carry,
             matchId: room.matchId,
+            firstSeat,
             random: this.random,
             now: this.now()
         });

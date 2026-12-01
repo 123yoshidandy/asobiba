@@ -15,10 +15,12 @@ describe('オンライン対戦（コリドール）', () => {
         await a.send('start');
         const room = await server.store.getRoom(a.last('joined').roomCode);
         expect(room.game.level).toBe('easy');
-        const view = b.last('state').view;
-        expect(view.seat).toBe(1);
-        expect(view.current).toBe(0);
-        expect(view.moves).toEqual([]);
-        expect(a.last('state').view.moves.length).toBeGreaterThan(0);
+        const viewA = a.last('state').view;
+        const viewB = b.last('state').view;
+        expect(viewB.seat).toBe(1);
+        // 先手はランダム。手番の席にだけ打てる手が届く
+        const [turnView, waitView] = viewB.current === 1 ? [viewB, viewA] : [viewA, viewB];
+        expect(turnView.moves.length).toBeGreaterThan(0);
+        expect(waitView.moves).toEqual([]);
     });
 });

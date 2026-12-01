@@ -7,13 +7,14 @@ import { suggest } from '../public/js/cpu-player.js';
 testOnline({ definition, suggest });
 
 describe('オンライン対戦（ハイブ）', () => {
-    it('席0が先手で、席1には相手の番を待つビューが届く', async () => {
+    it('先手はランダムに決まる', async () => {
         const server = createTestServer(definition);
         const [a, b] = await server.createRoom(['くろ', 'しろ']);
         await a.send('start');
-        const view = b.last('state').view;
-        expect(view.seat).toBe(1);
-        expect(view.current).toBe(0);
-        expect(a.last('state').view.current).toBe(0);
+        const viewA = a.last('state').view;
+        const viewB = b.last('state').view;
+        expect(viewB.seat).toBe(1);
+        expect([0, 1]).toContain(viewB.current);
+        expect(viewA.current).toBe(viewB.current);
     });
 });

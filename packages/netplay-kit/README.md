@@ -68,8 +68,8 @@ export default {
     },
 
     // 対戦を始める。返した値が room.game に入る
-    // players: [{ id, name, isCPU }]、carry: 前の対戦の carryOver の結果、random: 乱数、now: サーバーの時刻
-    create: ({ players, settings, carry, matchId, random, now }) => game,
+    // players: [{ id, name, isCPU }]、carry: 前の対戦の carryOver の結果、firstSeat: 先手の席（毎回ランダム。席順は変えず、先手だけを決める）、random: 乱数、now: サーバーの時刻
+    create: ({ players, settings, carry, matchId, firstSeat, random, now }) => game,
 
     // 保存する形と動く形の変換（①型の replay 用）。省略すると、保存した値をそのまま使う
     restore: (saved, room) => Game.replay(saved.players, saved.options, saved.commands),

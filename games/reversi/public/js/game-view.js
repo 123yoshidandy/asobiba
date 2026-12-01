@@ -13,11 +13,12 @@ export function createGameView(game, seat, { since = 0 } = {}) {
         players: game.players.map(p => ({ id: p.id, name: p.name, isCPU: p.isCPU })),
         board: [...game.board],
         current: game.current,
+        blackSeat: game.blackSeat ?? 0,
         phase: game.phase,
         ply: game.ply,
         counts: countStones(game.board),
         // 手番の人の置けるマス（画面で光らせる）。2人で1台を使うときは、どちらの席のビューでも手番の人の分を入れる
-        moves: over ? [] : legalMoves(game.board, colorOf(game.current)),
+        moves: over ? [] : legalMoves(game.board, colorOf(game.current, game.blackSeat ?? 0)),
         myTurn,
         lastMove: game.lastMove ? { ...game.lastMove, flips: [...game.lastMove.flips] } : null,
         winner: game.winner,

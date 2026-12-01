@@ -23,13 +23,14 @@ const MAX_EVENTS = 150;
 export const COMMAND_FIELDS = { move: ['sq'] };
 
 export default class Game {
-    // players: [{ name, isCPU, cpuLevel }]（席0：黒、席1：白）
+    // players: [{ name, isCPU, cpuLevel }]（黒が先手。黒の席は options.blackSeat、既定は席0）
     constructor(players, options = {}) {
         if (players.length !== PLAYERS) throw new Error('2人で遊びます');
         this.options = { ...options };
         this.players = players.map((p, id) => ({ id, name: String(p.name ?? `プレイヤー${id + 1}`), isCPU: !!p.isCPU, cpuLevel: p.cpuLevel ?? null }));
         this.board = initialBoard();
-        this.current = 0;
+        this.blackSeat = options.blackSeat === 1 ? 1 : 0;
+        this.current = this.blackSeat;
         this.ply = 0;
         this.phase = 'play';
         this.winner = null;      // 勝った席（引き分けは null）
@@ -49,8 +50,13 @@ export default class Game {
         return this.isOver() ? [] : [this.current];
     }
 
+    // その席の石の色（黒の席だけ黒）
+    seatColor(seat) {
+        return colorOf(seat, this.blackSeat);
+    }
+
     moves(seat = this.current) {
-        return legalMoves(this.board, colorOf(seat));
+        return legalMoves(this.board, this.seatColor(seat));
     }
 
     counts() {
@@ -71,7 +77,7 @@ export default class Game {
     }
 
     play(seat, sq) {
-        const { board, flips } = applyMove(this.board, sq, colorOf(seat));
+        const { board, flips } = applyMove(this.board, sq, this.seatColor(seat));
         this.board = board;
         this.ply++;
         this.lastMove = { seat, sq, flips };
@@ -93,7 +99,7 @@ export default class Game {
     finish() {
         const { black, white, empty } = this.counts();
         this.phase = 'end';
-        this.winner = black > white ? 0 : white > black ? 1 : null;
+        this.winner = black > white ? this.blackSeat : white > black ? 1 - this.blackSeat : null;
         this.log(`終わり：黒${black}・白${white}${empty ? `（空き${empty}）` : ''}。${this.winner === null ? '引き分け' : `${this.players[this.winner].name}の勝ち`}`);
         this.pushEvent({ type: 'end', winner: this.winner, black, white, empty });
     }

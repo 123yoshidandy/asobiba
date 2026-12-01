@@ -25,6 +25,29 @@ describe('始まり', () => {
         expect(game.actors()).toEqual([0]);
         expect(game.moves().length).toBe(4);
     });
+
+    it('blackSeat を指定すると、その席が黒（先手）になる', () => {
+        const game = new Game(players([false, false]), { blackSeat: 1 });
+        expect(game.blackSeat).toBe(1);
+        expect(game.current).toBe(1);
+        expect(game.actors()).toEqual([1]);
+        expect(game.moves().length).toBe(4);
+        expect(game.moves(1).length).toBe(4);
+        // 白（席0）はまだ打てない
+        expect(game.applyCommand(0, move('d3'))).toBe(false);
+        // 黒（席1）が打てる
+        expect(game.applyCommand(1, move('d3'))).toBe(true);
+    });
+
+    it('blackSeat は記録に残り、再現しても同じ席が黒になる', () => {
+        const game = new Game(players([false, false]), { blackSeat: 1 });
+        expect(game.applyCommand(1, move('d3'))).toBe(true);
+        const saved = game.persist();
+        const replayed = Game.replay(saved.players, saved.options, saved.commands);
+        expect(replayed.blackSeat).toBe(1);
+        expect(replayed.board).toEqual(game.board);
+        expect(replayed.current).toBe(game.current);
+    });
 });
 
 describe('断る操作', () => {

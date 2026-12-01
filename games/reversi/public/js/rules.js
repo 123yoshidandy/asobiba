@@ -2,7 +2,7 @@
  * 盤と石の返し方（DOM に依存しない。ゲーム・画面・テストで共通に使う。CPU は速さのために engine.js を使う）
  *
  * 盤は 8×8。マスの番号は r*8+c（r は上から 0〜7、c は左から 0〜7）。棋譜の名前は列 a〜h・行 1〜8（a1 が左上）
- * 石：0 空き／1 黒／2 白。席0が黒（先手）、席1が白
+ * 石：0 空き／1 黒／2 白。黒が先手。黒の席は blackSeat（既定は席0。オンラインでは create に渡される firstSeat で毎回ランダムに決まる）
  * 最初の配置は標準の向き：黒が右上（e4）と左下（d5）、白が左上（d4）と右下（e5）
  */
 
@@ -11,7 +11,7 @@ export const CELLS = 64;
 export const EMPTY = 0;
 export const BLACK = 1;
 export const WHITE = 2;
-export const colorOf = (seat) => seat + 1;
+export const colorOf = (seat, blackSeat = 0) => (seat === blackSeat ? BLACK : WHITE);
 export const other = (color) => 3 - color;
 
 const DIRS = [[-1, -1], [-1, 0], [-1, 1], [0, -1], [0, 1], [1, -1], [1, 0], [1, 1]];

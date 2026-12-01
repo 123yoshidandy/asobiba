@@ -298,7 +298,8 @@ export default class UI {
     }
 
     renderPlayers(view) {
-        const counts = [view.counts.black, view.counts.white];
+        const blackSeat = view.blackSeat ?? 0;
+        const counts = [0, 1].map(seat => seat === blackSeat ? view.counts.black : view.counts.white);
         // 名前は CPU 戦（あなた／CPU）とオンライン対戦のときに出す。同じ端末で2人で遊ぶときは石の色で分かる
         const named = view.players.some(p => p.isCPU) || Boolean(this.controller?.isOnline);
         $('#players').innerHTML = [0, 1].map(seat => {
@@ -307,13 +308,13 @@ export default class UI {
             const won = view.over && view.winner === seat;
             const name = named ? `<span class="name">${escapeHtml(this.nameOf(seat))}</span>` : '';
             return `<div class="player ${active ? 'active' : ''} ${thinking ? 'thinking' : ''} ${won ? 'won' : ''}" data-seat="${seat}">
-                ${stoneSvg(colorOf(seat))}<span class="count">${counts[seat]}</span>${name}</div>`;
+                ${stoneSvg(colorOf(seat, blackSeat))}<span class="count">${counts[seat]}</span>${name}</div>`;
         }).join('');
     }
 
     renderBoard(view) {
         const hints = new Set(this.myTurn() ? view.moves : []);
-        const hintColor = colorOf(view.current);
+        const hintColor = colorOf(view.current, view.blackSeat ?? 0);
         const anim = this.anim;
         const last = view.lastMove?.sq ?? null;
         const cells = [];
@@ -376,7 +377,7 @@ export default class UI {
         this.resultShown = true;
         const twoPlayers = this.hotseat(v);
         const title = v.winner === null ? '引き分け'
-            : twoPlayers ? `${COLOR_NAME[colorOf(v.winner)]}の勝ち`
+            : twoPlayers ? `${COLOR_NAME[colorOf(v.winner, v.blackSeat ?? 0)]}の勝ち`
                 : v.winner === v.you ? 'あなたの勝ち' : this.controller?.isOnline ? `${this.nameOf(v.winner)}の勝ち` : 'CPU の勝ち';
         $('#result-title').textContent = title;
         const { black, white, empty } = v.counts;

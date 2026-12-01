@@ -3,7 +3,7 @@
  * server/src/handler.js（AWS）と、web-games の npm run dev:online（手元のテスト用サーバー）が、この定義を使う
  *
  * 部屋には参加者・操作の記録だけを保存し、操作を受けるたびに記録からゲームを再現する
- * リバーシに隠す情報も乱数もない。席0が黒（先手）。待った（1手戻す）は、ローカルの対戦だけにする
+ * リバーシに隠す情報も乱数もない。黒が先手で、黒の席は create に渡される firstSeat（毎回ランダム）で決まる。待った（1手戻す）は、ローカルの対戦だけにする
  */
 
 import Game, { PLAYERS, COMMAND_FIELDS } from '../../public/js/game.js';
@@ -16,7 +16,8 @@ export default {
     allowCpu: true,
 
     // 部屋の CPU は「ふつう」で打つ。乱数は使わない
-    create: ({ players }) => new Game(players.map(p => ({ ...p, cpuLevel: p.isCPU ? 'normal' : null })), {}),
+    // 先手（黒）の席は beginMatch が決めた firstSeat（毎回ランダム）。席順は変えない
+    create: ({ players, firstSeat }) => new Game(players.map(p => ({ ...p, cpuLevel: p.isCPU ? 'normal' : null })), { blackSeat: firstSeat ?? 0 }),
 
     // 保存するのは記録だけ。読み込むたびに記録から再現する
     persist: (game) => game.persist(),

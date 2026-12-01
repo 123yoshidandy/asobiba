@@ -33,7 +33,7 @@ export const isCpuTurn = (game) => !game.isOver() && game.players[game.current]?
 
 export function think(view, level = 'normal') {
     const opt = LEVELS[level] ?? LEVELS.normal;
-    return analyze(view.board, colorOf(view.current), opt);
+    return analyze(view.board, colorOf(view.current, view.blackSeat ?? 0), opt);
 }
 
 export function chooseMove(view, level = 'normal') {
