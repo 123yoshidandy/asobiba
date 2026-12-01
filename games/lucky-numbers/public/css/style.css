@@ -160,7 +160,7 @@ button.primary:active:not(:disabled) {
     box-shadow: 0 1px 0 var(--green-dark);
 }
 
-button.small {
+button.small, a.small {
     padding: 5px 12px;
     font-size: 13px;
 }
@@ -907,7 +907,7 @@ button.clover:active:not(:disabled) {
     gap: 8px;
 }
 
-button.icon {
+button.icon, a.icon {
     width: 32px;
     padding: 5px 0;
     text-align: center;

@@ -64,6 +64,7 @@ export function initRenderer({ onRematch, onBackToRoom, onHome, onSound, onHelp 
         <div class="play-menu-group">
             <button type="button" class="play-menu-button sound-toggle" data-action="sound" aria-pressed="true">サウンド</button>
             <button type="button" id="open-help-game" class="play-menu-button" data-action="help">遊び方</button>
+            <a class="play-menu-button feedback-link" href="https://github.com/123yoshidandy/web-games/issues/new?title=%E3%80%90%E8%A6%81%E6%9C%9B%E3%83%BB%E4%B8%8D%E5%85%B7%E5%90%88%E3%80%91%5B%E3%83%91%E3%83%8D%E3%83%AB%E3%81%A7%E3%83%9D%E3%83%B3%5D+" target="_blank" rel="noopener" aria-label="要望・不具合" title="要望・不具合"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5"/><path d="M12 16.5h.01"/></svg></a>
         </div>
     `;
     const menuActions = { home: onHome, sound: onSound, help: onHelp };

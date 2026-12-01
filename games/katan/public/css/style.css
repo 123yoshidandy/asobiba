@@ -100,13 +100,13 @@ button.online {
     box-shadow: 0 3px 0 var(--blue-dark), 0 3px 6px rgba(0, 0, 0, 0.15);
 }
 
-button.small {
+button.small, a.small {
     padding: 4px 10px;
     font-size: 0.85rem;
     border-radius: 8px;
 }
 
-button.icon {
+button.icon, a.icon {
     width: 34px;
     height: 34px;
     padding: 0;
@@ -482,7 +482,7 @@ input {
     gap: 6px;
 }
 
-.board-buttons button.icon {
+.board-buttons button.icon, .board-buttons a.icon {
     width: 32px;
     height: 32px;
 }

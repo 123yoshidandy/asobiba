@@ -56,35 +56,36 @@ web-games のゲームは、作った時期と作りがまちまちで、同じ�
 | 8 | portal-link | ゲーム一覧へのリンク | 画面の流れ | 必須 | タイトル画面に `<a class="portal-link" href="../">← ゲーム一覧</a>` がある（JS で作ってもよい） | HTML と JS の `class="…portal-link…"` と `href="../"`。タイトル画面の中にあるかまでは見ない |
 | 9 | title | タイトル画面 | 画面の流れ | 必須 | 設定（人数・強さなど）を選んで始める画面がある | `id="screen-title"`、前からの書き方の `id="title-screen"`・`id="screen-setup"`・`id="topScreen"`・`class="title-screen"`・`function showTitle`（HTML と JS）。**要統一** |
 | 10 | help | 遊び方 | 画面の流れ | 必須 | 遊び方を、タイトル画面とプレイ中の両方から開ける | `id="open-help-title"` と `id="open-help-game"` の両方か、「遊び方」「ルール」を含む button・a が2つ以上（HTML と JS）。**要統一** |
-| 11 | home | タイトルへ戻る | 画面の流れ | 必須 | プレイ中からタイトル画面へ戻れる | `id="home…"`・aria-label の「ホーム」「タイトル」「メニュー」・「ホームに戻る」「タイトルへ」など。**要統一** |
-| 12 | result | 結果と「もう一度」 | 画面の流れ | 推奨 | 終局で結果を出し、同じ設定で再戦できる | 「もう一度」「再戦」「新しい対局」などの文言 |
-| 13 | resume | 続きから | 遊び | 必須 | 途中経過を保存し、タイトル画面から「続きから」で再開できる | 「続きから」の文言 |
-| 14 | bgm | BGM と効果音 | 音 | 必須 | 共通の音のエンジンの写し（`js/sound/engine.js`・`engine.mjs`）と、ゲームの曲（`js/sound/bgm.js`）があり、`Sound.createPlayer` で鳴らす | `<公開>/js/sound/` の `engine.(m)js` と `bgm.js`、ゲームのコード（`js/sound/` の外）の `createPlayer(`。写しが元と同じかは check-games.mjs が見る |
-| 15 | sound-toggle | 音の ON/OFF | 音 | 必須 | 画面に、BGM と効果音をまとめて ON/OFF する「サウンド」のボタンがあり、設定を保存する | `class="sound-toggle"`（HTML と JS。移す途中は前の `bgm-toggle` も認める）。独自の音（`js/sound.js`）のゲームは、「BGM」「効果音」の切り替え（`aria-pressed` など）。**要統一** |
-| 16 | cpu | CPU 対戦 | 遊び | ゲームによる | 人が足りなくても CPU と遊べる | `js/` の下の `cpu*.js` の有無 |
-| 17 | cpu-level | CPU の強さ | 遊び | 推奨 | タイトル画面で CPU の強さを選べる | `data-level`・`level-select`・「やさしい」「強さ」など。`cpu` が n/a なら n/a |
-| 18 | seeded-rng | シード付きの乱数 | 遊び | 必須 | ロジック（ルール・状態の更新）は、シード付きの乱数だけを使う。`Math.random` はシードを決めるときだけ | ロジックのファイル（名前に ui・main・view・render・sound・online・storage・cpu などを含まないもの）で、`seed` を含まない行に `Math.random` がない（コメントは除く）。ファイルの名前で決めるので外れうる |
-| 19 | cpu-rng | CPU の乱数も決定的 | 遊び | 推奨 | CPU の迷い（`rand = Math.random` の既定）にも、シード付きの乱数を渡す | `cpu*.js` に `= Math.random`・`Math.random()` がない（コメントは除く）。`cpu` が n/a なら n/a |
-| 20 | replay | 記録と再現 | 遊び | 必須 | 操作を `applyCommand` に通して記録し、記録から同じ局面を再現できる | JS の `applyCommand`（か `dispatch(`）と `replay` |
-| 21 | replay-test | 再現のテスト | 品質 | 必須 | 記録から同じ局面になることを、テストで確かめる | テストの `replay`・「再現」。`replay` が n/a なら n/a。**要統一** |
-| 22 | log | 履歴 | 遊び | 推奨 | 何が起きたかを見られる（ログ・棋譜） | `id="log"`・`id="history"`・「履歴」「ログ」「棋譜」 |
-| 23 | undo | 待った | 遊び | ゲームによる | 1手戻せる。隠れた情報や乱数で、戻すと有利になるゲームには当てはまらない | 「待った」「1手戻」・`undo(` |
-| 24 | hint | アシスト | 遊び | 推奨 | おすすめの手・ヒントを出せる | ボタンの `id="hint"`（HTML と JS。katan の `class="assist-toggle"` も認める）と、CPU のファイル（`cpu*.js`）の `suggest` の export か `test/hint.test.js` の両方。CSS の `.hint` や「ヒント」の文言は数えない。**要統一** |
-| 25 | debug-hook | 確かめる口 | 品質 | 推奨 | `window.__app` から状態を見られる（ヘッドレス Chrome での確認に使う） | JS の `window.__app` |
-| 26 | game-definition | オンラインの定義 | オンライン | 推奨 | netplay-kit の「ゲームの定義」（`server/src/game-definition.js`）がある | ファイルの有無 |
-| 27 | game-definition-test | 定義のテスト | オンライン | 推奨 | 定義を通して遊べることを、テストで確かめる | テストのファイル名か中身の `game-definition`。`game-definition` が n/a か、定義がなければ n/a |
-| 28 | online | オンライン対戦 | オンライン | ゲームによる | 画面からオンライン対戦ができる（画面側の netplay-kit の写しとサーバーがある） | `<公開>/js/netplay/` と `server/src/handler.js` の両方（入口のページの「オンライン」の絞り込みと同じ。`scripts/portal/metadata.mjs` の `hasOnlinePlay`） |
-| 29 | no-zoom | ズームの無効化 | スマホ | 必須 | ピンチやダブルタップで画面が拡大しない | viewport の `user-scalable=no` と、`gesturestart` の処理 |
-| 30 | touch-css | タッチの CSS | スマホ | 必須 | `touch-action`・`overscroll-behavior`・`dvh` の高さ・`safe-area-inset` の余白を使う。viewport に `viewport-fit=cover` を書く（ないと `env(safe-area-inset-*)` が 0 になる）。ホーム画面から開くと、画面がステータスバーの下まで広がり、上端がぼかされることがある（#6）。上の帯のボタンも、ダイアログ（`max-height` から上下の inset を引き、`top`・`bottom` に inset を入れて、その間で中央に置く）も、inset の内側に置く | CSS と HTML に4つすべてがあるかと、viewport の `viewport-fit=cover`（当たる要素までは見ない） |
-| 31 | reduced-motion | 動きを減らす | スマホ | 推奨 | `prefers-reduced-motion` のとき、動きを止める・減らす | CSS・JS の `prefers-reduced-motion` |
-| 32 | rotate | 縦持ちで横のゲーム | スマホ | ゲームによる | 横向きのゲームを縦持ちのスマホで開いたとき、回して描くか、回転を促す | CSS の `orientation: portrait` か JS の `orientation.lock`。manifest が landscape でなければ n/a |
-| 33 | tests | テスト | 品質 | 必須 | `npm test` が `vitest run` で、テストがある | package.json の `scripts.test` と `test/`・`tests/` のファイル |
-| 34 | cpu-match | CPU 同士の対戦 | 品質 | 推奨 | CPU の強さを勝率で測るスクリプトがある | `scripts/cpu-match.mjs`・`scripts/cpu-sim.mjs`・`tools/cpu-bench.mjs` のどれか。`cpu` が n/a なら n/a。**要統一** |
-| 35 | readme | README の節 | 品質 | 推奨 | README に、遊び方（ルール）・CPU・開発の節がある | `## ` の見出しに「遊び方」「ルール」、「CPU」（`cpu` を宣言したゲームはいらない）、「開発」「テスト」「構成」のどれか。**要統一** |
-| 36 | portal-meta | 入口のページの情報 | 情報 | 必須 | package.json の `portal`（原題・ジャンル・人数・遊ぶ時間・難しさ）がそろっている。遊ぶ時間 `minutes` は、このブラウザ版で1ゲーム（パズルは1問）を遊ぶ分数（`20` か `[20, 30]`。原作の箱の時間から、CPU の手番が速い分を短くする）。難しさ `weight` は 1〜5 の整数（BoardGameGeek の重さを 1.5・2.2・2.9・3.6 で区切って丸める。1・2 がかんたん、3 がふつう、4・5 がむずかしいとして絞り込む） | `scripts/portal/metadata.mjs` の errors がない（check-games.mjs でも落とす）。`minutes`・`weight` は、書き方の誤りは落とし、書いていないものは今は警告だけ（作りかけのゲームがそろったら落とす） |
-| 37 | storage-prefix | 保存の名前 | 情報 | 必須 | localStorage のキーが「<頭>.<種類>」の形で、頭が1つ | `'<頭>.save'` などの文字列と `PREFIX = '<頭>.'` から頭を集め、1つか。localStorage を使わなければ n/a。ほかのゲームとの重なりは check-games.mjs が見る |
-| 38 | names-match | 名前と色の一致 | 情報 | 推奨 | index.html の title・apple-mobile-web-app-title・theme-color が、manifest の name・short_name・theme_color とそろう | index.html と manifest を比べる（title は name と同じか short_name を含む） |
-| 39 | effects | 効果音 | 音 | 推奨 | ゲームのできごとで、共通の効果音を鳴らす（`packages/sound/README.md` の「共通の効果音」の表と当て方の決まり） | JS に `.play('<共通の効果音の名前>')` がある。独自の音（`js/sound.js`）のゲームは、自前の効果音を認める |
+| 11 | feedback | 要望・不具合の報告 | 画面の流れ | 必須 | プレイ中に、要望・不具合の Issue を開けるリンクがある。タイトルにゲーム名を入れる（【要望・不具合】[ゲーム名] ）。mine-blocks のようにフォームから開く形もよい | HTML・JS に、web-games の Issue 作成ページへのリンクがあり、タイトルに [ゲーム名] が入っている |
+| 12 | home | タイトルへ戻る | 画面の流れ | 必須 | プレイ中からタイトル画面へ戻れる | `id="home…"`・aria-label の「ホーム」「タイトル」「メニュー」・「ホームに戻る」「タイトルへ」など。**要統一** |
+| 13 | result | 結果と「もう一度」 | 画面の流れ | 推奨 | 終局で結果を出し、同じ設定で再戦できる | 「もう一度」「再戦」「新しい対局」などの文言 |
+| 14 | resume | 続きから | 遊び | 必須 | 途中経過を保存し、タイトル画面から「続きから」で再開できる | 「続きから」の文言 |
+| 15 | bgm | BGM と効果音 | 音 | 必須 | 共通の音のエンジンの写し（`js/sound/engine.js`・`engine.mjs`）と、ゲームの曲（`js/sound/bgm.js`）があり、`Sound.createPlayer` で鳴らす | `<公開>/js/sound/` の `engine.(m)js` と `bgm.js`、ゲームのコード（`js/sound/` の外）の `createPlayer(`。写しが元と同じかは check-games.mjs が見る |
+| 16 | sound-toggle | 音の ON/OFF | 音 | 必須 | 画面に、BGM と効果音をまとめて ON/OFF する「サウンド」のボタンがあり、設定を保存する | `class="sound-toggle"`（HTML と JS。移す途中は前の `bgm-toggle` も認める）。独自の音（`js/sound.js`）のゲームは、「BGM」「効果音」の切り替え（`aria-pressed` など）。**要統一** |
+| 17 | cpu | CPU 対戦 | 遊び | ゲームによる | 人が足りなくても CPU と遊べる | `js/` の下の `cpu*.js` の有無 |
+| 18 | cpu-level | CPU の強さ | 遊び | 推奨 | タイトル画面で CPU の強さを選べる | `data-level`・`level-select`・「やさしい」「強さ」など。`cpu` が n/a なら n/a |
+| 19 | seeded-rng | シード付きの乱数 | 遊び | 必須 | ロジック（ルール・状態の更新）は、シード付きの乱数だけを使う。`Math.random` はシードを決めるときだけ | ロジックのファイル（名前に ui・main・view・render・sound・online・storage・cpu などを含まないもの）で、`seed` を含まない行に `Math.random` がない（コメントは除く）。ファイルの名前で決めるので外れうる |
+| 20 | cpu-rng | CPU の乱数も決定的 | 遊び | 推奨 | CPU の迷い（`rand = Math.random` の既定）にも、シード付きの乱数を渡す | `cpu*.js` に `= Math.random`・`Math.random()` がない（コメントは除く）。`cpu` が n/a なら n/a |
+| 21 | replay | 記録と再現 | 遊び | 必須 | 操作を `applyCommand` に通して記録し、記録から同じ局面を再現できる | JS の `applyCommand`（か `dispatch(`）と `replay` |
+| 22 | replay-test | 再現のテスト | 品質 | 必須 | 記録から同じ局面になることを、テストで確かめる | テストの `replay`・「再現」。`replay` が n/a なら n/a。**要統一** |
+| 23 | log | 履歴 | 遊び | 推奨 | 何が起きたかを見られる（ログ・棋譜） | `id="log"`・`id="history"`・「履歴」「ログ」「棋譜」 |
+| 24 | undo | 待った | 遊び | ゲームによる | 1手戻せる。隠れた情報や乱数で、戻すと有利になるゲームには当てはまらない | 「待った」「1手戻」・`undo(` |
+| 25 | hint | アシスト | 遊び | 推奨 | おすすめの手・ヒントを出せる | ボタンの `id="hint"`（HTML と JS。katan の `class="assist-toggle"` も認める）と、CPU のファイル（`cpu*.js`）の `suggest` の export か `test/hint.test.js` の両方。CSS の `.hint` や「ヒント」の文言は数えない。**要統一** |
+| 26 | debug-hook | 確かめる口 | 品質 | 推奨 | `window.__app` から状態を見られる（ヘッドレス Chrome での確認に使う） | JS の `window.__app` |
+| 27 | game-definition | オンラインの定義 | オンライン | 推奨 | netplay-kit の「ゲームの定義」（`server/src/game-definition.js`）がある | ファイルの有無 |
+| 28 | game-definition-test | 定義のテスト | オンライン | 推奨 | 定義を通して遊べることを、テストで確かめる | テストのファイル名か中身の `game-definition`。`game-definition` が n/a か、定義がなければ n/a |
+| 29 | online | オンライン対戦 | オンライン | ゲームによる | 画面からオンライン対戦ができる（画面側の netplay-kit の写しとサーバーがある） | `<公開>/js/netplay/` と `server/src/handler.js` の両方（入口のページの「オンライン」の絞り込みと同じ。`scripts/portal/metadata.mjs` の `hasOnlinePlay`） |
+| 30 | no-zoom | ズームの無効化 | スマホ | 必須 | ピンチやダブルタップで画面が拡大しない | viewport の `user-scalable=no` と、`gesturestart` の処理 |
+| 31 | touch-css | タッチの CSS | スマホ | 必須 | `touch-action`・`overscroll-behavior`・`dvh` の高さ・`safe-area-inset` の余白を使う。viewport に `viewport-fit=cover` を書く（ないと `env(safe-area-inset-*)` が 0 になる）。ホーム画面から開くと、画面がステータスバーの下まで広がり、上端がぼかされることがある（#6）。上の帯のボタンも、ダイアログ（`max-height` から上下の inset を引き、`top`・`bottom` に inset を入れて、その間で中央に置く）も、inset の内側に置く | CSS と HTML に4つすべてがあるかと、viewport の `viewport-fit=cover`（当たる要素までは見ない） |
+| 32 | reduced-motion | 動きを減らす | スマホ | 推奨 | `prefers-reduced-motion` のとき、動きを止める・減らす | CSS・JS の `prefers-reduced-motion` |
+| 33 | rotate | 縦持ちで横のゲーム | スマホ | ゲームによる | 横向きのゲームを縦持ちのスマホで開いたとき、回して描くか、回転を促す | CSS の `orientation: portrait` か JS の `orientation.lock`。manifest が landscape でなければ n/a |
+| 34 | tests | テスト | 品質 | 必須 | `npm test` が `vitest run` で、テストがある | package.json の `scripts.test` と `test/`・`tests/` のファイル |
+| 35 | cpu-match | CPU 同士の対戦 | 品質 | 推奨 | CPU の強さを勝率で測るスクリプトがある | `scripts/cpu-match.mjs`・`scripts/cpu-sim.mjs`・`tools/cpu-bench.mjs` のどれか。`cpu` が n/a なら n/a。**要統一** |
+| 36 | readme | README の節 | 品質 | 推奨 | README に、遊び方（ルール）・CPU・開発の節がある | `## ` の見出しに「遊び方」「ルール」、「CPU」（`cpu` を宣言したゲームはいらない）、「開発」「テスト」「構成」のどれか。**要統一** |
+| 37 | portal-meta | 入口のページの情報 | 情報 | 必須 | package.json の `portal`（原題・ジャンル・人数・遊ぶ時間・難しさ）がそろっている。遊ぶ時間 `minutes` は、このブラウザ版で1ゲーム（パズルは1問）を遊ぶ分数（`20` か `[20, 30]`。原作の箱の時間から、CPU の手番が速い分を短くする）。難しさ `weight` は 1〜5 の整数（BoardGameGeek の重さを 1.5・2.2・2.9・3.6 で区切って丸める。1・2 がかんたん、3 がふつう、4・5 がむずかしいとして絞り込む） | `scripts/portal/metadata.mjs` の errors がない（check-games.mjs でも落とす）。`minutes`・`weight` は、書き方の誤りは落とし、書いていないものは今は警告だけ（作りかけのゲームがそろったら落とす） |
+| 38 | storage-prefix | 保存の名前 | 情報 | 必須 | localStorage のキーが「<頭>.<種類>」の形で、頭が1つ | `'<頭>.save'` などの文字列と `PREFIX = '<頭>.'` から頭を集め、1つか。localStorage を使わなければ n/a。ほかのゲームとの重なりは check-games.mjs が見る |
+| 39 | names-match | 名前と色の一致 | 情報 | 推奨 | index.html の title・apple-mobile-web-app-title・theme-color が、manifest の name・short_name・theme_color とそろう | index.html と manifest を比べる（title は name と同じか short_name を含む） |
+| 40 | effects | 効果音 | 音 | 推奨 | ゲームのできごとで、共通の効果音を鳴らす（`packages/sound/README.md` の「共通の効果音」の表と当て方の決まり） | JS に `.play('<共通の効果音の名前>')` がある。独自の音（`js/sound.js`）のゲームは、自前の効果音を認める |
 
 ## 要統一の決まり
 
@@ -94,6 +95,7 @@ web-games のゲームは、作った時期と作りがまちまちで、同じ�
 |---|---|---|
 | title | タイトル画面の要素は `id="screen-title"`（87本がこれ） | `#title-screen`（server なしの6本）・`#screen-setup`（lucky-numbers）・`#topScreen`（mine-blocks）・JS で作る `.title-screen`（dominion）・`showTitle()`（panel-de-pon） |
 | help | 遊び方を開くボタンは、タイトル画面に `id="open-help-title"`、プレイ中に `id="open-help-game"`。遊び方の中身は `id="help"` | 「遊び方」「ルール」の button・a が2つ以上 |
+| feedback | プレイ中の遊び方ボタンの直後に、ゲーム名をタイトルに入れた Issue 作成ページへのリンクを置く（class に `feedback-link` を付ける） | mine-blocks はフォーム（`public/js/feedback.js`）から開く |
 | home | プレイ中からタイトルへ戻るボタンは `id="home"`（結果の画面からは `id="result-home"`） | aria-label の「ホーム」など |
 | sound-toggle | 音の ON/OFF のボタンは `<button type="button" class="sound-toggle" aria-pressed="true">` で、押すと `toggleAll()`（タイトル画面は「サウンド」の文字、プレイ中はスピーカーのアイコンに `aria-label="サウンド"`。保存は `<頭>.sound`。`packages/sound/README.md` の「音の ON/OFF」） | 独自の音の3本の、自前の切り替え |
 | pwa-test | `test/pwa.test.js` で `describePwa(公開するフォルダ, { css })` を呼ぶ。CSS の場所が `css/style.css` でなければ `css` で渡す | 同じ（自前の PWA のテストは認めない。`pending` は直すまでの印で、残っている間は ✗） |

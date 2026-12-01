@@ -4,7 +4,7 @@
  * 遊んでいた問題の番号と端末の情報を添えて、不具合を再現しやすくします
  */
 
-const FEEDBACK_ISSUE_URL = 'https://github.com/123yoshidandy/mine-blocks/issues/new';
+const FEEDBACK_ISSUE_URL = 'https://github.com/123yoshidandy/web-games/issues/new';
 
 const FEEDBACK_KINDS = {
     bug: '不具合',
@@ -66,7 +66,7 @@ function submitFeedback() {
     }
 
     const params = new URLSearchParams({
-        title: `[${kind}] ${summary}`,
+        title: `[${kind}] [MINE BLOCKS] ${summary}`,
         body: sections.join('\n\n')
     });
     window.open(`${FEEDBACK_ISSUE_URL}?${params}`, '_blank', 'noopener');
