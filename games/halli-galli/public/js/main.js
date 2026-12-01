@@ -5,7 +5,7 @@
  */
 
 import LocalGameController, { ReplayController } from './game-controller.js';
-import { fiveFruits, FRUIT_NAMES, MAX_PLAYERS } from './game.js';
+import { fiveFruits, FRUIT_NAMES, MAX_PLAYERS, FIELD_PILES } from './game.js';
 import { cardDefs, cardSvg, backSvg, bellSvg, cardLabel } from './card-art.js';
 import * as storage from './storage.js';
 import { music } from './music.js';
@@ -178,7 +178,7 @@ function schedulePing(view) {
     const now = net.serverNow() - view.startedAt;
     const wakes = [now + PING_MAX_MS, view.limitMs + 30];
     if (view.nextFlipAt !== null) wakes.push(view.nextFlipAt + 30);
-    if (fiveFruits(view.players.map(player => player.top)).length > 0) wakes.push(now + PING_FIVE_MS);
+    if (fiveFruits(view.players.flatMap(player => player.tops)).length > 0) wakes.push(now + PING_FIVE_MS);
     const delay = Math.min(PING_MAX_MS, Math.max(PING_MIN_MS, Math.min(...wakes) - now));
     app.pingTimer = setTimeout(() => {
         app.controller?.net?.ping();
@@ -260,21 +260,24 @@ function seatOrder(view) {
 }
 
 function renderTable(view, fresh) {
-    fitTable(view.players.length);
-    const flipped = new Set(fresh.filter(event => event.type === 'flip').map(event => event.seat));
-    $('#table').innerHTML = seatOrder(view).map(seat => {
+    fitTable(FIELD_PILES);
+    const flipped = new Set(fresh.filter(event => event.type === 'flip').map(event => `${event.seat}:${event.pile ?? 0}`));
+    // 場の表の山は 6 つ。席の並びで、その人の山の順に並べる
+    $('#table').innerHTML = seatOrder(view).flatMap(seat => {
         const player = view.players[seat];
         const classes = ['seat'];
         if (seat === view.viewer) classes.push('me');
         if (view.phase === 'play' && view.turn === seat && !player.out) classes.push('turn');
         if (player.out) classes.push('out');
         const count = player.out ? '脱落' : `${player.deckCount}枚`;
-        const top = player.top === null ? '' : `<div class="card${flipped.has(seat) && !reducedMotion() ? ' enter' : ''}" aria-label="${cardLabel(player.top)}">${cardSvg(player.top)}</div>`;
-        const under = player.pileCount > 1 ? `<div class="card under">${cardSvg(player.top)}</div>` : '';
-        return `<div class="seat ${classes.slice(1).join(' ')}" data-seat="${seat}">
+        return player.tops.map((top, pile) => {
+            const card = top === null ? '' : `<div class="card${flipped.has(`${seat}:${pile}`) && !reducedMotion() ? ' enter' : ''}" aria-label="${cardLabel(top)}">${cardSvg(top)}</div>`;
+            const under = player.pileCounts[pile] > 1 ? `<div class="card under">${cardSvg(top)}</div>` : '';
+            return `<div class="seat ${classes.slice(1).join(' ')}" data-seat="${seat}" data-pile="${pile}">
             <div class="seat-head"><span class="seat-name">${escapeHtml(player.name)}</span><span class="seat-count">${count}</span></div>
-            <div class="slot">${under}${top}</div>
+            <div class="slot">${under}${card}</div>
         </div>`;
+        });
     }).join('');
 }
 
@@ -295,7 +298,7 @@ function renderControls(view) {
 
     // れんしゅうのヒント：5つならベルに「いま5つ！」、自分の番なら山札に印
     const showHint = playing && hintOn(view);
-    const five = showHint && fiveFruits(view.players.map(player => player.top)).length > 0;
+    const five = showHint && fiveFruits(view.players.flatMap(player => player.tops)).length > 0;
     $('#five-flash').hidden = !five;
     $('#bell').classList.toggle('recommended', five);
     $('#deck').classList.toggle('recommended', Boolean(showHint && !five && myTurn && !me.auto));
@@ -327,7 +330,7 @@ function measureTable() {
     const rects = new Map();
     document.querySelectorAll('#table .seat').forEach(seat => {
         const card = seat.querySelector('.slot .card:not(.under)');
-        if (card) rects.set(Number(seat.dataset.seat), { rect: card.getBoundingClientRect(), html: card.innerHTML });
+        if (card) rects.set(`${seat.dataset.seat}:${seat.dataset.pile}`, { rect: card.getBoundingClientRect(), html: card.innerHTML });
     });
     return rects;
 }

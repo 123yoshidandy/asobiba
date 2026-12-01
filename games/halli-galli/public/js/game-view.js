@@ -1,6 +1,6 @@
 /**
  * ビュー：ある席から見てよい情報だけを JSON にしたもの（ローカルでもオンラインでも同じ形）
- * 山札の並びとシードは入れない（入れると、これから出るカードを計算できてしまう）。山札と表の山は枚数と、表の一番上だけ
+ * 山札の並びとシードは入れない（入れると、これから出るカードを計算できてしまう）。山札と表の山は枚数と、表の山それぞれの一番上だけ
  */
 
 const LOG_LIMIT = 40;
@@ -32,8 +32,9 @@ export function createGameView(game, viewer = null) {
             isCPU: player.isCPU,
             auto: player.isCPU || player.auto,
             deckCount: player.deck.length,
-            pileCount: player.pile.length,
-            top: player.pile.length ? player.pile[player.pile.length - 1] : null,
+            pileCount: player.piles.reduce((sum, pile) => sum + pile.length, 0),
+            pileCounts: player.piles.map(pile => pile.length),
+            tops: player.piles.map(pile => (pile.length ? pile[pile.length - 1] : null)),
             out: player.out,
             bells: player.bells,
             misses: player.misses,

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import Game, { cardFruit, cardCount, fruitTotals, fiveFruits, DECK_SIZE, BELL_PAUSE_MS, WRONG_LOCK_MS, SPEEDS, TIME_LIMITS } from '../public/js/game.js';
+import Game, { cardFruit, cardCount, fruitTotals, fiveFruits, DECK_SIZE, FIELD_PILES, pilesPerPlayer, BELL_PAUSE_MS, WRONG_LOCK_MS, SPEEDS, TIME_LIMITS } from '../public/js/game.js';
 import { versus, allCpu, setPiles, card, totalCards, snapshot } from './helpers.js';
 import { runUntil } from '../public/js/cpu-player.js';
 
@@ -28,10 +28,37 @@ describe('ゲームの進み方', () => {
             const sizes = game.players.map(p => p.deck.length);
             expect(sizes.reduce((a, b) => a + b)).toBe(DECK_SIZE);
             expect(Math.max(...sizes) - Math.min(...sizes)).toBeLessThanOrEqual(1);
-            expect(game.players.every(p => p.pile.length === 0)).toBe(true);
+            expect(game.players.every(p => p.piles.every(pile => pile.length === 0))).toBe(true);
         }
         expect(() => allCpu(1, 1)).toThrow();
         expect(() => allCpu(1, 7)).toThrow();
+    });
+
+    it('表の山は人数によらず全部で6つ。人数が少ないときは1人が複数の山を持つ', () => {
+        expect(pilesPerPlayer(2)).toEqual([3, 3]);
+        expect(pilesPerPlayer(3)).toEqual([2, 2, 2]);
+        expect(pilesPerPlayer(4)).toEqual([2, 2, 1, 1]);
+        expect(pilesPerPlayer(5)).toEqual([2, 1, 1, 1, 1]);
+        expect(pilesPerPlayer(6)).toEqual([1, 1, 1, 1, 1, 1]);
+        for (let n = 2; n <= 6; n++) {
+            const game = allCpu(n, n);
+            expect(game.players.flatMap(p => p.piles)).toHaveLength(FIELD_PILES);
+            expect(game.tops()).toHaveLength(FIELD_PILES);
+        }
+    });
+
+    it('めくるたびに自分の表の山を順に使う。見えているカードは6つの山の一番上', () => {
+        const game = versus(3, { cpus: 1 }); // 2人で1人3つの山
+        const tops = [];
+        for (let i = 0; i < 3; i++) {
+            tops.push(game.players[0].deck.at(-1));
+            expect(game.applyCommand(0, { type: 'flip', t: 100 + i })).toBe(true);
+            game.applyCommand(1, { type: 'flip', t: 100 + i });
+            expect(game.players[0].piles[i]).toEqual([tops[i]]);
+            expect(game.players[0].pileIndex).toBe((i + 1) % 3);
+        }
+        expect(game.tops().filter(card => card !== null)).toHaveLength(6);
+        expect(game.tops().slice(0, 3)).toEqual(tops);
     });
 
     it('同じシードなら同じ配り方、違うシードなら違う配り方', () => {
@@ -45,7 +72,7 @@ describe('ゲームの進み方', () => {
         expect(game.lastError).toBe('あなたの番ではありません');
         const top = game.players[0].deck.at(-1);
         expect(game.applyCommand(0, { type: 'flip', t: 100 })).toBe(true);
-        expect(game.players[0].pile).toEqual([top]);
+        expect(game.players[0].piles[0]).toEqual([top]);
         expect(game.turn).toBe(1);
         expect(game.turnStartedAt).toBe(100);
         expect(game.tableVersion).toBe(1);
@@ -62,7 +89,7 @@ describe('ゲームの進み方', () => {
         expect(game.players[1].bells).toBe(1);
         expect(game.players[1].deck.length).toBe(bottom + 4);
         expect(game.players[1].deck.slice(0, 4).sort((a, b) => a - b)).toEqual([card(1, 1), card(0, 2), card(0, 3), card(2, 1)].sort((a, b) => a - b));
-        expect(game.players.every(p => p.pile.length === 0)).toBe(true);
+        expect(game.players.every(p => p.piles.every(pile => pile.length === 0))).toBe(true);
         expect(totalCards(game)).toBe(before);
         expect(game.turn).toBe(1);
         expect(game.pauseUntil).toBe(500 + BELL_PAUSE_MS);
@@ -119,7 +146,7 @@ describe('ゲームの進み方', () => {
         game.players[1].deck.push(...deck.slice(0, -1));
         game.players[0].deck = [deck.at(-1)];
         expect(game.applyCommand(0, { type: 'ring', t: 100 })).toBe(true);
-        expect(game.players[0]).toMatchObject({ out: true, deck: [], pile: [] });
+        expect(game.players[0]).toMatchObject({ out: true, deck: [], piles: [[], []] });
         expect(game.pot).toEqual([card(3, 1)]);
         expect(game.turn).toBe(1);
         expect(game.applyCommand(0, { type: 'ring', t: 200 })).toBe(false);

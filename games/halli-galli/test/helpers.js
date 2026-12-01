@@ -11,15 +11,20 @@ export const allCpu = (seed, count, options = {}) => new Game(
 );
 
 // 席ごとの表の山を決める（試しの局面を作る。山札から抜いて表の山に置く）
+// piles は席ごとの山の並び。1つの山だけ書けばその人の1つ目の山に入る（[[card...], [card...]]）。
+// 複数の山を書くときは席ごとに山の配列を並べる（[[[c1], [c2]], ...]）
 export function setPiles(game, piles) {
-    piles.forEach((pile, seat) => {
-        for (const card of pile) {
-            for (const player of game.players) {
-                const i = player.deck.indexOf(card);
-                if (i >= 0) player.deck.splice(i, 1);
+    piles.forEach((pilesOfSeat, seat) => {
+        const list = Array.isArray(pilesOfSeat[0]) ? pilesOfSeat : [pilesOfSeat];
+        list.forEach((pile, pileIndex) => {
+            for (const card of pile) {
+                for (const player of game.players) {
+                    const i = player.deck.indexOf(card);
+                    if (i >= 0) player.deck.splice(i, 1);
+                }
             }
-        }
-        game.players[seat].pile = [...pile];
+            game.players[seat].piles[pileIndex] = [...pile];
+        });
     });
 }
 
@@ -30,7 +35,7 @@ export function card(fruit, count, nth = 0) {
     return fruit * 14 + index;
 }
 
-export const totalCards = (game) => game.players.reduce((sum, p) => sum + p.deck.length + p.pile.length, 0) + game.pot.length;
+export const totalCards = (game) => game.players.reduce((sum, p) => sum + p.deck.length + p.piles.reduce((a, pile) => a + pile.length, 0), 0) + game.pot.length;
 export { DECK_SIZE };
 
 export const snapshot = (game) => JSON.stringify({
