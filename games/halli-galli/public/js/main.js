@@ -49,6 +49,7 @@ const app = {
     pendingRing: false,     // ベルを送って、返事を待っている
     lastEventId: null,      // 演出と音を出したできごとの番号
     resultShown: false,
+    cancelResult: null,     // 結果を出す待ちの取り消し（再戦などで古い対戦の結果が出ないようにする）
     settings: { mode: 'practice', cpus: 2, level: 'normal', speed: 'normal', timeLimit: 'normal', auto: false, hint: true, ...storage.load('settings', {}) },
     clockTimer: null,
     pingTimer: null,
@@ -109,6 +110,8 @@ function startGame(setup) {
 
 // ローカル・オンライン・リプレイで同じ：前の対戦の表示を消して、コントローラーのビューを描く
 function beginGame(controller) {
+    app.cancelResult?.();
+    app.cancelResult = null;
     if (app.controller && app.controller !== controller) app.controller.stop();
     app.controller = controller;
     app.view = null;
@@ -123,6 +126,8 @@ function beginGame(controller) {
 }
 
 function goHome() {
+    app.cancelResult?.();
+    app.cancelResult = null;
     // オンライン対戦は、確かめてから部屋を出る（抜けた席は CPU が引き継ぐ）
     if (app.controller?.isOnline) return online.confirmLeave();
     app.controller?.stop();
@@ -153,6 +158,8 @@ const online = new NetplayLobby({
     onExit: () => {
         app.controller = null;
         app.view = null;
+        app.cancelResult?.();
+        app.cancelResult = null;
         hideToast();
         hideBanner();
         for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close();
@@ -219,7 +226,14 @@ function update() {
     if (view.phase === 'end' && !app.resultShown) {
         app.resultShown = true;
         onFinished(view);
-        Motion.afterIdle(() => showResult(), previous ? RESULT_DELAY_MS : 0);
+        // 取り消しを覚えておく。再戦・ホーム移動などで古い対戦の結果が出ないようにする
+        const controller = app.controller;
+        app.cancelResult?.();
+        app.cancelResult = Motion.afterIdle(() => {
+            app.cancelResult = null;
+            if (app.controller !== controller || app.view?.phase !== 'end') return;
+            showResult();
+        }, previous ? RESULT_DELAY_MS : 0);
     }
 }
 
@@ -521,6 +535,8 @@ function showResult() {
 }
 
 function rematch() {
+    app.cancelResult?.();
+    app.cancelResult = null;
     $('#result-dialog').close();
     if (app.controller?.isOnline) {
         online.rematch(); // ロビーを出し、ホストの「開始」で再戦する
