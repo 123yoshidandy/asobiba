@@ -376,6 +376,61 @@ describe('サンプル③：早解き', () => {
         expect(b.last('lobby')).toMatchObject({ status: 'playing', matchId: 2 });
         expect(b.last('state').view.wins).toEqual([0, 0]);
     });
+
+    it('対戦が終わったら、ホストは設定を変えてから再戦できる', async () => {
+        const { clients: [a, b, c] } = await startRace();
+        await c.send('solved', { round: 1 });
+        await a.send('nextRound', { round: 1 });
+        await c.send('solved', { round: 2 });
+        expect(a.last('lobby').status).toBe('ended');
+
+        // ホスト以外は変えられない
+        await b.send('setSettings', { settings: { winsNeeded: 1 } });
+        expect(b.last('error').code).toBe('not_host');
+
+        // ホストは変えられる（全員に届く）。次の対戦は新しい勝ち数で始まる
+        await a.send('setSettings', { settings: { winsNeeded: 1 } });
+        expect(a.last('lobby').settings.winsNeeded).toBe(1);
+        expect(b.last('lobby').settings.winsNeeded).toBe(1);
+        expect(a.last('error')).toBeUndefined();
+        await a.send('start');
+        expect(b.last('lobby')).toMatchObject({ status: 'playing', matchId: 2 });
+        await b.send('solved', { round: 1 });
+        expect(a.last('lobby').status).toBe('ended');
+    });
+
+    it('対戦が終わったら、ホストは CPU を足したり外したりできる', async () => {
+        const server = createTestServer({ ...raceGame, allowCpu: true });
+        const [a, b] = await server.createRoom(['A', 'B']);
+        await a.send('setSettings', { settings: { winsNeeded: 1 } });
+        await a.send('start');
+        await b.send('solved', { round: 1 });
+        expect(a.last('lobby').status).toBe('ended');
+
+        await a.send('addCpu');
+        expect(a.last('lobby').players.map(p => p.name)).toEqual(['A', 'B', 'CPU1']);
+        expect(a.last('lobby').players[2].isCPU).toBe(true);
+        await a.send('removeCpu', { seat: 2 });
+        expect(a.last('lobby').players.map(p => p.name)).toEqual(['A', 'B']);
+
+        // 足した CPU と一緒に再戦できる
+        await a.send('addCpu');
+        await a.send('start');
+        expect(b.last('lobby')).toMatchObject({ status: 'playing', matchId: 2 });
+        expect(b.last('lobby').players.map(p => p.name)).toEqual(['A', 'B', 'CPU1']);
+    });
+
+    it('対戦中は、設定も CPU も変えられない', async () => {
+        const server = createTestServer({ ...raceGame, allowCpu: true });
+        const [a] = await server.createRoom(['A', 'B']);
+        await a.send('start');
+        await a.send('setSettings', { settings: { winsNeeded: 2 } });
+        expect(a.last('error')).toMatchObject({ message: '対戦中は変更できません', code: 'already_started' });
+        await a.send('addCpu');
+        expect(a.last('error')).toMatchObject({ message: '対戦中は変更できません', code: 'already_started' });
+        await a.send('removeCpu', { seat: 1 });
+        expect(a.last('error')).toMatchObject({ message: '対戦中は変更できません', code: 'already_started' });
+    });
 });
 
 describe('公開の部屋', () => {
