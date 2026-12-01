@@ -270,10 +270,17 @@
                 clearTimeout(timer);
                 if (error) settle.reject(error); else settle.resolve(message);
             };
+            // 一度もつながらなかった切断は 'disconnected' ではなく 'not_connected' とする
+            // （接続に失敗すると close の通知が先に届くことがあり、そのままだと言い分けが逆になる）
+            let opened = this.isOpen();
             const offs = [
                 this.on('joined', message => done(null, message)),
                 this.on('error', message => done(roomError(message.message, message.code, true))),
-                this.on('connection', open => { if (!open) done(roomError('サーバーとの接続が切れました', 'disconnected')); })
+                this.on('connection', open => {
+                    if (open) { opened = true; return; }
+                    if (opened) done(roomError('サーバーとの接続が切れました', 'disconnected'));
+                    else done(roomError('サーバーに接続できませんでした', 'not_connected'));
+                })
             ];
             const timer = setTimeout(() => done(roomError('サーバーから返事がありません', 'timeout')), timeoutMs);
             try {
