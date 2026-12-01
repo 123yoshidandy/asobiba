@@ -376,6 +376,25 @@ button {
     gap: 16px;
 }
 
+/* タイトル画面のリンクはアイコンボタンにする（#42） */
+.title-links .icon-btn {
+    display: inline-grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--card);
+    color: var(--ink-soft);
+    cursor: pointer;
+}
+
+.title-links .icon-btn svg {
+    width: 20px;
+    height: 20px;
+}
+
 /* ゲーム一覧へのリンク。ホーム画面に置いたアプリとして開いたときは、一覧へ移ると外のページになるので隠す */
 .portal-link {
     display: inline-flex;

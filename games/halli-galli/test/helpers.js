@@ -10,21 +10,18 @@ export const allCpu = (seed, count, options = {}) => new Game(
     { seed, mode: 'cpu', ...options }
 );
 
-// 席ごとの表の山を決める（試しの局面を作る。山札から抜いて表の山に置く）
-// piles は席ごとの山の並び。1つの山だけ書けばその人の1つ目の山に入る（[[card...], [card...]]）。
-// 複数の山を書くときは席ごとに山の配列を並べる（[[[c1], [c2]], ...]）
+// 場の配置を決める（試しの局面を作る。山札から抜いて場の配置に置く）
+// piles は 6 つの配置の並び。置かない配置は null や undefined で飛ばせる
 export function setPiles(game, piles) {
-    piles.forEach((pilesOfSeat, seat) => {
-        const list = Array.isArray(pilesOfSeat[0]) ? pilesOfSeat : [pilesOfSeat];
-        list.forEach((pile, pileIndex) => {
-            for (const card of pile) {
-                for (const player of game.players) {
-                    const i = player.deck.indexOf(card);
-                    if (i >= 0) player.deck.splice(i, 1);
-                }
+    piles.forEach((pile, index) => {
+        if (!pile) return;
+        for (const card of pile) {
+            for (const player of game.players) {
+                const i = player.deck.indexOf(card);
+                if (i >= 0) player.deck.splice(i, 1);
             }
-            game.players[seat].piles[pileIndex] = [...pile];
-        });
+        }
+        game.piles[index] = [...pile];
     });
 }
 
@@ -35,11 +32,11 @@ export function card(fruit, count, nth = 0) {
     return fruit * 14 + index;
 }
 
-export const totalCards = (game) => game.players.reduce((sum, p) => sum + p.deck.length + p.piles.reduce((a, pile) => a + pile.length, 0), 0) + game.pot.length;
+export const totalCards = (game) => game.players.reduce((sum, p) => sum + p.deck.length, 0) + game.piles.reduce((sum, pile) => sum + pile.length, 0);
 export { DECK_SIZE };
 
 export const snapshot = (game) => JSON.stringify({
-    players: game.players, pot: game.pot, turn: game.turn, turnStartedAt: game.turnStartedAt, pauseUntil: game.pauseUntil,
+    players: game.players, piles: game.piles, pileIndex: game.pileIndex, turn: game.turn, turnStartedAt: game.turnStartedAt, pauseUntil: game.pauseUntil,
     phase: game.phase, commands: game.commands, tableVersion: game.tableVersion, changedAt: game.changedAt, lastT: game.lastT,
     logs: game.logs, result: game.result
 });

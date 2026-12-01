@@ -30,7 +30,7 @@ export function rulesFor(n) {
 /**
  * 公園の場所（夏の面）
  *   area：'woods' 森の側 / 'grass' 草原の側（ダイスの森・草原の面で使う）
- *   side：'left' 川の左（カフェの側）/ 'right' 川の右（トイレの側）
+ *   side：'left' 川の左（西の側）/ 'right' 川の右（東の側）
  *   capacity：置ける数（恋人の草原と川は上限なし）
  */
 export const ZONES = {
@@ -59,8 +59,8 @@ export const TREX_BONUS = 1;
 export const DIE_FACES = {
     woods: { name: '森', text: '森の側へ', long: '森の側（木の生えた側）の囲いに置く' },
     grass: { name: '草原', text: '草原の側へ', long: '草原の側の囲いに置く' },
-    toilet: { name: 'トイレ', text: 'トイレの側へ', long: 'トイレの側（川の右）の囲いに置く' },
-    cafe: { name: 'カフェ', text: 'カフェの側へ', long: 'カフェの側（川の左）の囲いに置く' },
+    toilet: { name: '東', text: '東の側へ', long: '東の側（川の右）の囲いに置く' },
+    cafe: { name: '西', text: '西の側へ', long: '西の側（川の左）の囲いに置く' },
     empty: { name: '空き', text: '空いた囲いへ', long: 'まだ 1 匹もいない囲いに置く' },
     notrex: { name: 'ティラノなし', text: 'ティラノのいない囲いへ', long: 'ティラノサウルスのいない囲いに置く' }
 };

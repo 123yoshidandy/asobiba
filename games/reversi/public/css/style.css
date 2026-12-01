@@ -146,10 +146,10 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .disc { position: relative; width: 86%; height: 86%; }
 .disc .stone { position: absolute; inset: 0; width: 100%; height: 100%; }
 .disc .old { opacity: 0; }
-.disc.drop { animation: drop .26s cubic-bezier(.3, .7, .4, 1) backwards; }
+.disc.drop { animation: drop calc(.26s * var(--motion-scale, 1)) cubic-bezier(.3, .7, .4, 1) backwards; }
 @keyframes drop { from { transform: scale(1.35) translateY(-8%); opacity: 0; } }
-.disc.flip { animation: flip .36s ease-in-out backwards; animation-delay: var(--delay); }
-.disc.flip .old { animation: show-old .36s steps(1, end) backwards; animation-delay: var(--delay); }
+.disc.flip { animation: flip calc(.36s * var(--motion-scale, 1)) ease-in-out backwards; animation-delay: calc(var(--delay) * var(--motion-scale, 1)); }
+.disc.flip .old { animation: show-old calc(.36s * var(--motion-scale, 1)) steps(1, end) backwards; animation-delay: calc(var(--delay) * var(--motion-scale, 1)); }
 @keyframes flip { 0% { transform: scaleX(1); } 50% { transform: scaleX(0); } 100% { transform: scaleX(1); } }
 @keyframes show-old { 0% { opacity: 1; } 50% { opacity: 0; } 100% { opacity: 0; } }
 .last { position: absolute; left: 50%; top: 50%; width: 18%; height: 18%; margin: -9% 0 0 -9%; border-radius: 50%; background: #e0533d; box-shadow: 0 0 0 1px rgba(0, 0, 0, .25); }

@@ -78,9 +78,9 @@
                     <button id="online" type="button" class="secondary">オンラインで遊ぶ</button>
                 </div>
                 <div class="title-links">
-                    <button id="open-help-title" type="button" class="link">遊び方</button>
-                    <button type="button" class="link sound-toggle" aria-pressed="true">サウンド</button>
-                    <a class="link portal-link" href="../">← ゲーム一覧</a>
+                    <button id="open-help-title" type="button" class="icon-button" aria-label="遊び方" title="遊び方"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.2 9a2.8 2.8 0 0 1 5.5.8c0 1.8-2.7 2.2-2.7 3.7"/><path d="M12 16.5h.01"/></svg></button>
+                    <button type="button" class="icon-button sound-toggle" aria-pressed="true" aria-label="サウンド" title="サウンド"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/><path class="sound-off" d="M3 3l18 18"/></svg></button>
+                    <a class="icon-button portal-link" href="../" aria-label="ゲーム一覧" title="ゲーム一覧"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></a>
                 </div>
             </div>
         </section>
@@ -104,7 +104,7 @@
                 <button id="open-help-game" type="button" class="icon-button" aria-label="遊び方" title="遊び方">
                     <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.3a2.6 2.6 0 0 1 5 .9c0 1.8-2.5 2.2-2.5 3.8"/><path d="M12 17.2v.1"/></svg>
                 </button>
-                <a class="icon-button feedback-link" href="https://github.com/123yoshidandy/web-games/issues/new?title=%E3%80%90%E8%A6%81%E6%9C%9B%E3%83%BB%E4%B8%8D%E5%85%B7%E5%90%88%E3%80%91%5B%E3%83%8F%E3%83%AA%E3%82%AC%E3%83%AA%EF%BC%88Halli+Galli%EF%BC%89%5D+" target="_blank" rel="noopener" aria-label="要望・不具合" title="要望・不具合"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5"/><path d="M12 16.5h.01"/></svg></a>
+                <a class="icon-button feedback-link" href="https://github.com/123yoshidandy/web-games/issues/new?title=%E3%80%90%E8%A6%81%E6%9C%9B%E3%83%BB%E4%B8%8D%E5%85%B7%E5%90%88%E3%80%91%5B%E3%83%8F%E3%83%AA%E3%82%AC%E3%83%AA%EF%BC%88Halli+Galli%EF%BC%89%5D+" target="_blank" rel="noopener" aria-label="要望・不具合" title="要望・不具合"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg></a>
             </header>
 
             <div id="table-wrap" class="table-wrap">
@@ -123,7 +123,7 @@
                 </div>
                 <div class="side-controls">
                     <button id="auto" type="button" class="small-button auto-toggle" aria-pressed="false">自動</button>
-                    <span id="pot-count" class="pot-count" hidden></span>
+                    <span id="turn-label" class="turn-label"></span>
                     <button id="result-button" type="button" class="small-button" hidden>結果</button>
                 </div>
             </div>
@@ -144,12 +144,12 @@
                 <div class="example"><div id="help-miss" class="example-cards"></div><p class="example-note ng">バナナが 4＋2＝6つ → 鳴らさない</p></div>
                 <h3>進み方</h3>
                 <ul>
-                    <li>順番に、自分の山札の一番上を表にして、自分の前の表の山に重ねます。表の山は人数によらず全部で6つで、人数が少ないときは1人が2〜3つの山を持ち、めくるたびに順に使います。見るのは、6つの山の一番上のカードだけです</li>
+                    <li>順番に、自分の山札の一番上を表にして、場の6つの配置に順番に重ねます。配置は人数によらず全部で6つで、誰のものでもありません。見るのは、6つの配置の一番上のカードだけです</li>
                     <li>自分の番は、左下の山札をタップしてめくります。「自動」にすると、時間でめくります</li>
                     <li>5つのときに一番早く鳴らすと、表のカードを全部もらえます（山札の下へ）。次はその人からめくります</li>
                     <li>5つでないのに鳴らすと、ほかの全員に1枚ずつ払います</li>
-                    <li>めくる番が来たときや払うときに山札がなければ脱落。その人の表のカードは真ん中に残り、次にベルを当てた人のものです</li>
-                    <li>最後の1人になるか、時間切れで終わります。時間切れなら、カードの多い人の勝ち</li>
+                    <li>めくる番が来たときや払うときに山札がなければ脱落。場のカードはそのまま残り、次にベルを当てた人のものです</li>
+                    <li>最後の1人になるか、時間切れで終わります。時間切れなら、山札の枚数の多い人の勝ち</li>
                 </ul>
                 <h3>モード</h3>
                 <ul>

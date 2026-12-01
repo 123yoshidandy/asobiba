@@ -111,16 +111,10 @@ main { height: 100%; }
 }
 .seat-name { overflow: hidden; text-overflow: ellipsis; }
 .seat-count { font-weight: 800; font-variant-numeric: tabular-nums; }
-.seat.me .seat-head { background: rgba(242, 193, 78, .2); color: #ffe7a6; }
-.seat.turn .seat-head { box-shadow: 0 0 0 2px var(--accent); }
-.seat.out { opacity: .38; }
+.seat.next .slot { border-style: solid; border-color: var(--accent); }
 .slot { position: relative; width: var(--cw); height: var(--cw); border-radius: calc(var(--cw) * .11); border: 2px dashed rgba(255, 255, 255, .18); }
 .slot .card { position: absolute; inset: -2px; }
 .slot .under { position: absolute; inset: -2px; transform: translate(3px, 3px); opacity: .55; }
-.seat.gained .seat-head { animation: gained calc(.7s * var(--motion-scale, 1)) ease-out; }
-.seat.missed .seat-head { animation: missed calc(.6s * var(--motion-scale, 1)) ease-out; }
-@keyframes gained { 0% { box-shadow: 0 0 0 0 rgba(242, 193, 78, .95); } 100% { box-shadow: 0 0 0 12px rgba(242, 193, 78, 0); } }
-@keyframes missed { 0%, 100% { background: var(--panel); } 30% { background: rgba(230, 80, 60, .6); } }
 
 .banner {
     position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 31; pointer-events: none;
@@ -169,7 +163,7 @@ main { height: 100%; }
 .small-button { height: 36px; padding: 0 14px; background: var(--primary); color: var(--accent-ink); font-size: 14px; }
 .auto-toggle { background: rgba(255, 255, 255, .1); color: var(--muted); box-shadow: 0 3px 0 rgba(0, 0, 0, .3); min-width: 64px; }
 .auto-toggle[aria-pressed="true"] { background: var(--secondary); color: #fff; }
-.pot-count { font-size: 12px; color: var(--muted); }
+.turn-label { font-size: 12px; color: var(--muted); }
 
 .toast {
     position: fixed; left: 50%; bottom: calc(var(--safe-bottom) + 190px); transform: translateX(-50%); z-index: 20;

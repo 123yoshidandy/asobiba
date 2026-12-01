@@ -2,12 +2,12 @@
  * ハリガリのルールと状態（DOM に依存しない。ブラウザ・サーバー・テストで同じものを使う）
  *
  * カードは 56 枚。果物（いちご・バナナ・ライム・プラム）ごとに 14 枚で、果物の数は 1 が5枚・2 が3枚・3 が3枚・4 が2枚・5 が1枚
- * 全部を裏のまま配り、手番の順に、自分の山札の一番上を表にして自分の前の表の山に重ねる
- * 表の山は人数によらず全部で 6 つ。人数が少ないときは 1 人が 2〜3 つの山を持ち、めくるたびに自分の山を順に使う
- * 6 つの山の一番上のカードを見て、どれかの果物がちょうど5つなら、ベルを先に鳴らした人が表のカードを全部もらう（山札の下へ）
+ * 全部を裏のまま配り、手番の順に、自分の山札の一番上を表にして、場の 6 つの配置に順番に重ねる
+ * 配置は人数によらず全部で 6 つで、誰のものでもない。めくるたびに次の配置へ置いていく
+ * 6 つの配置の一番上のカードを見て、どれかの果物がちょうど5つなら、ベルを先に鳴らした人が表のカードを全部もらう（山札の下へ）
  * 5つでないのに鳴らしたら、ほかの全員に1枚ずつ払う
- * 山札が要るとき（めくる番が来た・払う）に山札がなければ脱落。その人の表の山は「場の山」に移り、次にベルを当てた人がもらう
- * 残りが1人になるか、時間切れで終わる。時間切れなら、山札と表の山の枚数の多い人の勝ち
+ * 山札が要るとき（めくる番が来た・払う）に山札がなければ脱落。場のカードはそのまま残り、次にベルを当てた人がもらう
+ * 残りが1人になるか、時間切れで終わる。時間切れなら、山札の枚数の多い人の勝ち
  *
  * 早さを競うゲームなので、操作には時刻 t（対戦の始まりからのミリ秒）が付く。時刻は記録に入り、記録から同じ展開を再現できる
  * ロジックは時計を見ない。t は操作を送る側（ローカルの時計・サーバーの時計）が決める
@@ -48,14 +48,6 @@ export function fruitTotals(tops) {
 // ちょうど5つの果物（番号の一覧。なければ空）
 export const fiveFruits = tops => fruitTotals(tops).flatMap((total, fruit) => (total === TARGET ? [fruit] : []));
 
-// 席ごとの表の山の数。全部で FIELD_PILES 個になるよう、人数でできるだけ均等に分ける（余りは若い席から）
-// 2人なら 3・3、3人なら 2・2・2、4人なら 2・2・1・1、5人なら 2・1・1・1・1、6人なら 1・1・1・1・1・1
-export function pilesPerPlayer(count) {
-    const base = Math.floor(FIELD_PILES / count);
-    const extra = FIELD_PILES % count;
-    return Array.from({ length: count }, (_, seat) => base + (seat < extra ? 1 : 0));
-}
-
 export default class Game {
     // players: [{ name, isCPU, auto? }]、options: { seed, mode, level, speed, timeLimit, stopWhenHumansOut }
     constructor(players, { seed = 1, mode = 'cpu', level = 'normal', speed = 'normal', timeLimit = 'normal', stopWhenHumansOut = false } = {}) {
@@ -68,15 +60,12 @@ export default class Game {
         this.speed = speed in SPEEDS ? speed : 'normal';
         this.timeLimit = timeLimit in TIME_LIMITS ? timeLimit : 'normal';
         this.stopWhenHumansOut = Boolean(stopWhenHumansOut);
-        const pileCounts = pilesPerPlayer(players.length);
         this.players = players.map((player, seat) => ({
             seat,
             name: String(player.name ?? `P${seat + 1}`),
             isCPU: Boolean(player.isCPU),
             auto: Boolean(player.auto),   // 人の自動めくり（CPU はいつも自動）
             deck: [],                     // 裏の山札（末尾が一番上。もらったカードは先頭＝一番下に入れる）
-            piles: Array.from({ length: pileCounts[seat] }, () => []), // 表の山（末尾が一番上）
-            pileIndex: 0,                 // 次にめくる自分の表の山
             out: false,
             outAt: null,
             outOrder: 0,                  // 脱落した順（1から）
@@ -85,11 +74,13 @@ export default class Game {
             lockUntil: 0,
             rangVersion: -1               // 最後に鳴らしたときの場の版（CPU は同じ場で2回鳴らさない）
         }));
+        // 場の 6 つの配置（誰のものでもない。末尾が一番上）。次に置く配置を順に使う
+        this.piles = Array.from({ length: FIELD_PILES }, () => []);
+        this.pileIndex = 0;
         const random = createRandom(this.seed);
         const cards = shuffle(Array.from({ length: DECK_SIZE }, (_, i) => i), random);
         cards.forEach((card, i) => this.players[i % this.players.length].deck.push(card));
         this.outCount = 0;
-        this.pot = [];                    // 脱落した人の表の山（裏のまま。次にベルを当てた人がもらう）
         this.turn = 0;
         this.turnStartedAt = 0;
         this.pauseUntil = 0;
@@ -130,9 +121,9 @@ export default class Game {
         return TIME_LIMITS[this.timeLimit];
     }
 
-    // 見えているカード（6 つの表の山の一番上。席の順・その人の山の順。表の山がなければ null）
+    // 見えているカード（6 つの配置の一番上。配置の順。配置が空なら null）
     tops() {
-        return this.players.flatMap(player => player.piles.map(pile => (pile.length ? pile[pile.length - 1] : null)));
+        return this.piles.map(pile => (pile.length ? pile[pile.length - 1] : null));
     }
 
     fives() {
@@ -183,9 +174,9 @@ export default class Game {
         if (player.deck.length === 0) return this.fail('山札がありません');
         this.record(player.seat, { type: 'flip', t });
         const card = player.deck.pop();
-        const pile = player.pileIndex;
-        player.piles[pile].push(card);
-        player.pileIndex = (pile + 1) % player.piles.length;
+        const pile = this.pileIndex;
+        this.piles[pile].push(card);
+        this.pileIndex = (pile + 1) % FIELD_PILES;
         this.tableChanged(t);
         this.emit({ type: 'flip', seat: player.seat, pile, card, t });
         this.advanceTurn(player.seat, t);
@@ -209,14 +200,10 @@ export default class Game {
         player.rangVersion = this.tableVersion;
         if (fives.length > 0) {
             const cards = [];
-            for (const other of this.players) {
-                for (const pile of other.piles) {
-                    cards.push(...pile);
-                    pile.length = 0;
-                }
+            for (const pile of this.piles) {
+                cards.push(...pile);
+                pile.length = 0;
             }
-            cards.push(...this.pot);
-            this.pot = [];
             player.deck.unshift(...cards);
             player.bells += 1;
             this.log(`${player.name}：ベル！ ${fives.map(fruit => FRUIT_NAMES[fruit]).join('と')}が5つ。${cards.length}枚をもらう`);
@@ -295,12 +282,7 @@ export default class Game {
         player.outAt = t;
         this.outCount += 1;
         player.outOrder = this.outCount;
-        const had = player.piles.reduce((sum, pile) => sum + pile.length, 0);
-        for (const pile of player.piles) {
-            this.pot.push(...pile);
-            pile.length = 0;
-        }
-        if (had) this.tableChanged(t);
+        // 場の配置は誰のものでもないので、そのまま残る（次にベルを当てた人がもらう）
         this.log(`${player.name}：カードがなくなり脱落`);
         this.emit({ type: 'out', seat: player.seat, t });
     }
@@ -330,7 +312,7 @@ export default class Game {
     finish(t, reason) {
         this.phase = 'end';
         this.endT = t;
-        const cardsOf = player => (player.out ? 0 : player.deck.length + player.piles.reduce((sum, pile) => sum + pile.length, 0));
+        const cardsOf = player => (player.out ? 0 : player.deck.length);
         const order = [...this.players].sort((a, b) => {
             if (a.out !== b.out) return a.out ? 1 : -1;
             if (!a.out) return cardsOf(b) - cardsOf(a) || a.seat - b.seat;

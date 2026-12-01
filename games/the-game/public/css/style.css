@@ -362,7 +362,7 @@ button { font: inherit; color: inherit; touch-action: manipulation; }
 .my-mark.good { border-style: solid; border-color: var(--good); color: var(--good); }
 
 /* 出したばかりのカード */
-.pile.just .card.flip { animation: land 0.35s ease-out backwards; }
+.pile.just .card.flip { animation: land calc(0.35s * var(--motion-scale, 1)) ease-out backwards; }
 @keyframes land {
     from { transform: translateY(-0.25em) scale(1.08); opacity: 0.2; }
     to { transform: none; opacity: 1; }

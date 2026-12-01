@@ -45,8 +45,8 @@ export function showTitle({ onSolo, onOnline }) {
                 <button type="button" class="start-button online" data-mode="online">オンライン対戦</button>
             </div>
             <div class="title-links">
-                <button type="button" id="open-help-title" class="help-link" data-action="help">遊び方・操作方法</button>
-                <a class="help-link portal-link" href="../">← ゲーム一覧</a>
+                <button type="button" id="open-help-title" class="icon-btn" data-action="help" aria-label="遊び方・操作方法" title="遊び方・操作方法"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.2 9a2.8 2.8 0 0 1 5.5.8c0 1.8-2.7 2.2-2.7 3.7"/><path d="M12 16.5h.01"/></svg></button>
+                <a class="icon-btn portal-link" href="../" aria-label="ゲーム一覧" title="ゲーム一覧"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></a>
             </div>
         </div>
     `;

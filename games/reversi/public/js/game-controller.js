@@ -8,6 +8,7 @@
 import Game from './game.js';
 import { createGameView } from './game-view.js';
 import { runCpuStep, isCpuTurn, suggest } from './cpu-player.js';
+import * as Motion from './motion/motion.js';
 
 const CPU_MOVE_MS = 700;    // 前の手で石が返る動きが見えるように待つ
 const SAVE_KEY = 'reversi.save';
@@ -38,7 +39,7 @@ export default class LocalGameController {
         // 人が1人なら CPU 戦。2人なら、手番の人の席から見る
         const humans = this.game.players.filter(p => !p.isCPU).map(p => p.id);
         this.humanSeats = humans;
-        this.cpuTimer = null;
+        this.cpuWait = null;
         this.stalls = 0;
         this.save();
     }
@@ -96,7 +97,7 @@ export default class LocalGameController {
     undo() {
         const keep = this.undoLength();
         if (keep === null) return false;
-        clearTimeout(this.cpuTimer);
+        this.cancelCpu();
         const { players, options, commands } = this.game.persist();
         this.game = Game.replay(players, options, commands.slice(0, keep));
         this.afterChange();
@@ -109,11 +110,18 @@ export default class LocalGameController {
         this.scheduleCpu();
     }
 
+    // CPU の手を止める（待った・ホームで盤が変わったとき）
+    cancelCpu() {
+        this.cpuWait?.();
+        this.cpuWait = null;
+    }
+
     // CPU の番なら、間を置いて1手打たせる。例外が出ても必ず次を予約する
     scheduleCpu() {
-        clearTimeout(this.cpuTimer);
+        this.cancelCpu();
         if (!isCpuTurn(this.game)) return;
-        this.cpuTimer = setTimeout(() => {
+        // 石が返る動きが終わってから打つ
+        this.cpuWait = Motion.afterIdle(() => {
             try {
                 const before = this.game.commands.length;
                 runCpuStep(this.game);
@@ -145,6 +153,6 @@ export default class LocalGameController {
     }
 
     stop() {
-        clearTimeout(this.cpuTimer);
+        this.cancelCpu();
     }
 }

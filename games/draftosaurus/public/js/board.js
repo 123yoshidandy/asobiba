@@ -1,6 +1,6 @@
 /**
  * 公園の盤面の描画（自分の公園・ほかの人の公園・遊び方の図で共通に使う）
- * 川を真ん中に縦に流し、左（カフェの側）と右（トイレの側）に 3 つずつ囲いを置く。各列は森の側を上、草原の側を下にする
+ * 川を真ん中に縦に流し、左（西の側）と右（東の側）に 3 つずつ囲いを置く。各列は森の側を上、草原の側を下にする
  */
 
 import { ZONES, ENCLOSURES, SPECIES } from './dinos.js';
@@ -67,8 +67,8 @@ export function boardHtml(player, options = {}) {
     const riverGain = riverLegal ? legal.get('river') : null;
     const tag = interactive ? 'button' : 'div';
     return `<div class="park">
-        <div class="side-label left">${faceSvg('cafe', 'side-icon')}カフェの側</div>
-        <div class="side-label right">トイレの側${faceSvg('toilet', 'side-icon')}</div>
+        <div class="side-label left">西の側</div>
+        <div class="side-label right">東の側</div>
         ${cols.left.map((k, i) => zoneHtml(k, i + 2, 1)).join('')}
         <${tag} class="${riverCls}" data-zone="river" style="grid-area:1 / 2 / 5 / 3" ${interactive ? 'aria-label="川"' : ''}>
             <span class="zone-head"><span class="zone-name">川</span><span class="zone-pts">${player.zoneScores.river}</span></span>

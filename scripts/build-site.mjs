@@ -80,7 +80,7 @@ const cards = entries.map(({ game, name, shortName, icon, color, players, online
     const search = [name, shortName, original, ...aliases, game].map(normalize).join('/');
     // 難しさは札に出さない（スマホで札が3行以上になるため。絞り込みと並べ替えで使う）
     const tags = [playersLabel(players), minutesLabel(minutes), online ? 'オンライン' : ''].filter(Boolean);
-    return `            <li data-game="${escapeHtml(game)}" data-search="${escapeHtml(search)}" data-players="${players.join(' ')}" data-online="${online ? 1 : 0}" data-genres="${escapeHtml(genres.join('|'))}" data-minutes="${minutes ? minutes.join(' ') : ''}" data-weight="${weight ?? ''}"><a href="${game}/" style="--color: ${escapeHtml(color)}">
+    return `            <li data-game="${escapeHtml(game)}" data-search="${escapeHtml(search)}" data-players="${players.join(' ')}" data-genres="${escapeHtml(genres.join('|'))}" data-minutes="${minutes ? minutes.join(' ') : ''}" data-weight="${weight ?? ''}"><a href="${game}/" style="--color: ${escapeHtml(color)}">
                 ${icon ? `<img src="${escapeHtml(icon)}" alt="" width="72" height="72" loading="lazy">` : ''}
                 <span class="name">${escapeHtml(name)}</span>
                 ${tags.length > 0 ? `<span class="tags">${tags.map((t) => `<span>${escapeHtml(t)}</span>`).join('')}</span>` : ''}
@@ -102,10 +102,9 @@ const filters = [
         chip('players', '', 'すべて'),
         ...PLAYER_CHOICES.map((n) => chip('players', String(n), n === MANY_PLAYERS ? `${n}人以上` : `${n}人`))
     ]),
-    group('label-online', 'オンライン<small>（対戦）</small>', [chip('online', '', 'すべて'), chip('online', 'yes', 'できる'), chip('online', 'no', 'できない')]),
-    // ジャンルはいくつでも選べる（どれかに当たるものを残す）
     group('label-genre', 'ジャンル<small>（複数可）</small>', [chip('genre', '', 'すべて'), ...usedGenres.map((g) => chip('genre', g, g))]),
     group('label-time', '遊ぶ時間<small>（1ゲーム・1問）</small>', [chip('time', '', 'すべて'), ...TIME_CHOICES.map((t) => chip('time', t, TIME_LABELS[t]))]),
+    group('label-played', '遊んだこと', [chip('played', '', 'すべて'), chip('played', 'yes', 'ある'), chip('played', 'no', 'ない')]),
     group('label-weight', '難しさ', [chip('weight', '', 'すべて'), ...WEIGHT_CHOICES.map((w) => chip('weight', w, WEIGHT_LABELS[w]))]),
     // 並べる順は条件ではない（本数や「解除」には数えない）
     group('label-sort', '並び', [chip('sort', '', '標準'), chip('sort', 'time', '短い順'), chip('sort', 'weight', 'かんたん順')])
@@ -243,7 +242,6 @@ writeFileSync(join(site, 'index.html'), `<!DOCTYPE html>
                 </div>
             </div>
         </div>
-        <p>ブラウザで遊べるゲーム ${entries.length} 本</p>
         <p id="account-note" hidden></p>
     </header>
     <dialog id="login-dialog" aria-labelledby="login-title">
@@ -275,7 +273,7 @@ writeFileSync(join(site, 'index.html'), `<!DOCTYPE html>
                 <button type="button" id="fav-filter" aria-pressed="false" title="お気に入りにしたゲームだけを出す">★ お気に入り</button>
                 <button type="button" id="filter-clear" class="reset" hidden>解除</button>
             </div>
-            <p id="count" aria-live="polite">全 ${entries.length} 本</p>
+            <p id="count" aria-live="polite"></p>
         </div>
         <div id="filter-groups" hidden>
 ${filters}

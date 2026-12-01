@@ -207,7 +207,7 @@ function onUpdate() {
     if (pass && view.phase !== 'end' && !fresh.some(e => e.type === 'round' && e.round > 1)) fx.handFrom = pass.direction === 'left' ? 'right' : 'left';
     if (fresh.some(e => e.type === 'round' && e.round > 1)) {
         fx.handFrom = 'top';
-        showToast(view.discardRule ? `第${view.round}ラウンド` : `第${view.round}ラウンド：${view.direction === 'left' ? '左' : '右'}へ渡す`);
+        showToast(view.discardRule ? `第${view.round}ラウンド` : `第${view.round}ラウンド：手札は${nameOf(passToSeat())}へ渡す`);
     }
     if (fresh.some(e => e.type === 'roll')) fx.roll = true;
     holdFx();
@@ -243,8 +243,9 @@ function onError(message) {
 
 const choosing = () => !!view?.handOptions;
 const discarding = () => !!view?.discarding;
-// 渡す向きの短い表示（2 人のときは交換）
-const passText = () => (view.discardRule ? '⇄交換' : `${view.direction === 'left' ? '◀左' : '▶右'}へ渡す`);
+// 渡す向きの短い表示（2 人のときは交換）。矢印だけでは誰に渡すのか分からないので、渡す相手の名前を書く
+const passToSeat = () => view.direction === 'left' ? (view.seat + 1) % view.players.length : (view.seat + view.players.length - 1) % view.players.length;
+const passText = () => (view.discardRule ? '⇄交換' : `手札は${nameOf(passToSeat())}へ渡す`);
 const optionOf = dino => view.handOptions?.find(o => o.dino === dino) ?? null;
 
 // ---------- 操作 ----------
@@ -360,7 +361,7 @@ function renderRivals() {
         const status = view.phase !== 'choose' && view.phase !== 'discard' ? '' : p.ready ? '<span class="ready" title="選び終えた">✓</span>' : '<span class="thinking" title="選んでいる">…</span>';
         const lastHtml = last ? `<span class="last${fx.flash ? ' flash' : ''}">${dinoSvg(last.dino, 'dino mini')}<span>${ZONES[last.zone].short}</span></span>` : '<span class="last muted">—</span>';
         const tags = [seat === view.roller && view.phase === 'choose' ? `<span class="tag-die" title="ダイスを振った">${faceSvg(view.die, 'tag-icon')}</span>` : '',
-            seat === passTo && seat !== view.seat && view.phase !== 'end' && !view.discardRule ? `<span class="tag-pass" title="手を渡す相手">${view.direction === 'left' ? '◀' : '▶'}渡す</span>` : ''].join('');
+            seat === passTo && seat !== view.seat && view.phase !== 'end' && !view.discardRule ? `<span class="tag-pass" title="手を渡す相手">渡す相手</span>` : ''].join('');
         return `<button class="rival${seat === view.seat ? ' me' : ''}" data-seat="${seat}">
             <span class="rv-head"><span class="rv-name">${escapeHtml(nameOf(seat))}</span><span class="rv-score">${p.score.total}</span>${status}</span>
             <span class="rv-foot">${lastHtml}${tags}</span>

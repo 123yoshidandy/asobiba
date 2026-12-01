@@ -11,6 +11,7 @@ import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { recordResult } from './netplay/user-stats.js';
 import { getServerUrl, GAME } from './online-config.js';
+import * as Motion from './motion/motion.js';
 
 const CPU_NAMES = ['ハル', 'ミオ', 'ソラ', 'レン'];
 const HUMAN_NAME = 'あなた';
@@ -26,6 +27,7 @@ const app = {
     hint: null,        // ヒントのおすすめの手（場面が変わったら消す）
     signalPile: null,  // 合図を選んでいる山
     resultTimer: null,
+    lastHoldCount: null, // カードの着地の動きを数えた、最後の手番の数
     settings: { count: 3, level: 'normal', ...storage.load('settings', {}) }
 };
 
@@ -85,7 +87,8 @@ function startGame(setup) {
 // ローカル対戦とオンライン対戦で同じ：前の対戦の表示を消して、コントローラーのビューを描く
 function beginGame(controller) {
     if (app.controller !== controller) app.controller?.stop();
-    clearTimeout(app.resultTimer);
+    app.resultTimer?.();
+    app.resultTimer = null;
     app.view = null;
     app.selected = null;
     app.hint = null;
@@ -114,7 +117,8 @@ const online = new NetplayLobby({
     },
     onExit: () => {
         app.controller = null;
-        clearTimeout(app.resultTimer);
+        app.resultTimer?.();
+    app.resultTimer = null;
         for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close();
         showScene('title');
     }
@@ -126,7 +130,8 @@ function goHome() {
     if (app.controller?.isOnline) return online.confirmLeave();
     app.controller?.stop();
     app.controller = null;
-    clearTimeout(app.resultTimer);
+    app.resultTimer?.();
+    app.resultTimer = null;
     for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close();
     showScene('title');
 }
@@ -165,8 +170,9 @@ function onGameEnd(view, live) {
 
     // 出し切りは win、10枚以下は notify、それ以外は lose
     if (live) music.play(view.result.win ? 'win' : view.result.excellent ? 'notify' : 'lose');
-    clearTimeout(app.resultTimer);
-    app.resultTimer = setTimeout(showResult, live ? RESULT_DELAY_MS : 0);
+    app.resultTimer?.();
+    app.resultTimer = null;
+    app.resultTimer = Motion.afterIdle(showResult, live ? RESULT_DELAY_MS : 0);
 }
 
 function render(view) {
@@ -199,6 +205,11 @@ function renderTeam(view) {
 function renderPiles(view) {
     const myTurn = isMyTurn(view);
     const just = view.lastMove?.type === 'play' ? view.lastMove.pile : null;
+    // 出したばかりのカードの着地が終わるまで、CPU の手を待たせる
+    if (just !== null && view.commandCount !== app.lastHoldCount) {
+        app.lastHoldCount = view.commandCount;
+        Motion.hold(350);
+    }
     $('#piles').innerHTML = view.piles.map((pile, i) => {
         const jump = myTurn && app.selected !== null ? jumpFor(pile, app.selected) : null;
         const recommended = app.hint?.type === 'play' && app.hint.pile === i;
@@ -388,6 +399,11 @@ function renderTitleArt() {
 function init() {
     // ヘッドレス Chrome での確認に使う
     window.__app = app;
+    // 動きの速さ：カードの着地の長さに倍率を掛け、「なし」なら動かさない
+    const applyScale = () => document.documentElement.style.setProperty('--motion-scale', String(Motion.speedScale()));
+    applyScale();
+    Motion.onSpeedChange(applyScale);
+    Motion.mountSpeedSetting($('#motion-setting'), { label: '' });
     renderTitleArt();
     $('#cpu-help').innerHTML = CPU_HELP.map(line => `<li>${escapeHtml(line)}</li>`).join('');
     $('#count-select').addEventListener('click', event => {

@@ -10,6 +10,7 @@ import { createGameView } from './game-view.js';
 import { runCpuStep, hasCpuWork, chooseMove, suggest } from './cpu.js';
 import { createSeed } from './random.js';
 import * as storage from './storage.js';
+import * as Motion from './motion/motion.js';
 
 export const CPU_STEP_DELAY_MS = 750;  // CPU がカードを出す間（何を出したか読めるように）
 const SIGNAL_DELAY_MS = 350;           // 合図の置き直しは短く
@@ -22,7 +23,7 @@ export default class LocalGameController {
         this.setup = { players: setup.players, seed: setup.seed ?? createSeed() };
         this.game = Game.replay(this.setup.players, { seed: this.setup.seed }, setup.commands ?? []);
         this.humanSeat = this.setup.players.findIndex(player => !player.isCPU);
-        this.cpuTimer = null;
+        this.cpuWait = null;
         this.paused = false;
         this.stalls = 0;
         this.ended = this.game.isOver;
@@ -100,12 +101,19 @@ export default class LocalGameController {
         this.scheduleCpu();
     }
 
+    // CPU の手を止める（待った・ホームで盤が変わったとき）
+    cancelCpu() {
+        this.cpuWait?.();
+        this.cpuWait = null;
+    }
+
     // 番の CPU がカードを出すときは間を置き、合図の置き直しだけなら短く
     scheduleCpu(delay) {
-        clearTimeout(this.cpuTimer);
+        this.cancelCpu();
         if (this.paused || !hasCpuWork(this.game)) return;
         const wait = delay ?? (this.game.players[this.game.current].isCPU ? CPU_STEP_DELAY_MS : SIGNAL_DELAY_MS);
-        this.cpuTimer = setTimeout(() => this.cpuStep(), wait);
+        // カードの着地の動きが終わってから出す
+        this.cpuWait = Motion.afterIdle(() => this.cpuStep(), wait);
     }
 
     cpuStep() {
@@ -128,7 +136,7 @@ export default class LocalGameController {
 
     pause() {
         this.paused = true;
-        clearTimeout(this.cpuTimer);
+        this.cancelCpu();
     }
 
     resume() {
@@ -143,6 +151,6 @@ export default class LocalGameController {
     }
 
     stop() {
-        clearTimeout(this.cpuTimer);
+        this.cancelCpu();
     }
 }

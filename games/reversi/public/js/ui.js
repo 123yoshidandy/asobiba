@@ -14,6 +14,7 @@ import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl } from './online-config.js';
 import { recordResult } from './netplay/user-stats.js';
+import * as Motion from './motion/motion.js';
 
 const GAME = 'reversi';
 
@@ -24,7 +25,7 @@ const LEVEL_NAMES = { easy: 'やさしい', normal: 'ふつう', strong: 'つよ
 
 const $ = (selector) => document.querySelector(selector);
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
-const reduceMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+const reduceMotion = () => !Motion.enabled(); // 速さが「なし」（動きを減らす設定を含む）
 
 function loadSettings() {
     const defaults = { mode: 'cpu', level: 'normal', color: 1 };
@@ -75,6 +76,11 @@ export default class UI {
             }
         });
         this.bindStatic();
+        // 動きの速さ：CSS の動きの長さに倍率を掛け、「なし」なら動かさない
+        const applyScale = () => document.documentElement.style.setProperty('--motion-scale', String(Motion.speedScale()));
+        applyScale();
+        Motion.onSpeedChange(applyScale);
+        Motion.mountSpeedSetting($('#motion-setting'), { label: '' });
         this.renderTitleArt();
         this.renderHelp();
     }
@@ -136,7 +142,7 @@ export default class UI {
     beginGame(controller) {
         if (this.controller !== controller) this.controller?.stop();
         this.hintSq = null;
-        clearTimeout(this.resultTimer);
+        this.resultTimer?.();
         this.resultTimer = null;
         document.querySelectorAll('dialog[open]').forEach(d => d.close());
         this.controller = controller;
@@ -162,7 +168,7 @@ export default class UI {
         this.controller?.stop();
         this.controller = null;
         this.hintSq = null;
-        clearTimeout(this.resultTimer);
+        this.resultTimer?.();
         this.resultTimer = null;
         document.querySelectorAll('dialog[open]').forEach(d => d.close());
     }
@@ -229,7 +235,7 @@ export default class UI {
     undo() {
         if (!this.controller?.undo()) return;
         music.play('cancel');
-        clearTimeout(this.resultTimer);
+        this.resultTimer?.();
         this.resultTimer = null;
         $('#result').close();
     }
@@ -285,7 +291,7 @@ export default class UI {
         $('#hint').hidden = Boolean(this.controller.isOnline);
         if (!view.over) this.resultShown = false;
         if (view.over && !$('#result').open && !this.resultTimer && !this.resultShown) {
-            this.resultTimer = setTimeout(() => {
+            this.resultTimer = Motion.afterIdle(() => {
                 this.resultTimer = null;
                 this.showResult();
             }, RESULT_DELAY_MS);
@@ -328,7 +334,7 @@ export default class UI {
                 if (anim?.sq === sq) cls = 'drop';
                 else if (anim?.flips.has(sq)) {
                     cls = 'flip';
-                    style = `style="--delay:${anim.flips.get(sq) * FLIP_STEP_MS + 120}ms"`;
+                    style = `style="--delay:${(anim.flips.get(sq) * FLIP_STEP_MS + 120) * Motion.speedScale()}ms"`;
                     old = stoneSvg(3 - s, 'old');
                 }
                 disc = `<span class="disc ${cls}" ${style}>${stoneSvg(s, 'new')}${old}${last === sq ? '<span class="last"></span>' : ''}</span>`;
@@ -364,6 +370,9 @@ export default class UI {
             const c0 = move.sq % SIZE;
             const flips = new Map(move.flips.map(f => [f, Math.max(Math.abs(Math.floor(f / SIZE) - r0), Math.abs(f % SIZE - c0)) - 1]));
             this.anim = { sq: move.sq, flips };
+            // 裏返しの連なりが終わるまで、CPU の手を待たせる
+            const maxStep = flips.size ? Math.max(...flips.values()) : 0;
+            Motion.hold(120 + maxStep * FLIP_STEP_MS + 360);
         }
         const pass = fresh.filter(e => e.type === 'pass').at(-1);
         if (pass && !view.over) this.toast(`${this.nameOf(pass.seat)}はパス`);

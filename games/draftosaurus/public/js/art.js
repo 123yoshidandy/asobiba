@@ -39,13 +39,14 @@ const SHAPES = {
     }
 };
 
-// ダイスの面の図柄（viewBox 0 0 24 24 の線画）
+// ダイスの面の図柄（viewBox 0 0 24 24 の線画）。森・草原・空き・東西は、絵より漢字のほうが見分けやすいので漢字で描く
+const KANJI = (ch) => `<text x="12" y="17.5" text-anchor="middle" font-size="16" font-weight="800" fill="currentColor" stroke="none">${ch}</text>`;
 const FACES = {
-    woods: '<path d="M12 3 6.5 11h3L5.5 17h13l-4-6h3Z"/><path d="M12 17v4"/>',
-    grass: '<path d="M4 20c1-4 2.5-6 4-7M8 20c0-5 1.5-9 4-11M12 20c.5-4 2.5-7 5-8M16 20c1-3 2.5-4.5 4-5"/><path d="M3 20h18"/>',
-    toilet: '<rect x="4" y="3" width="6" height="8.5" rx="1.5"/><path d="M4 11.5h16a6 6 0 0 1-6 6h-4.5A5.5 5.5 0 0 1 4 12Z"/><path d="M9.5 17.5 8.5 21h7l-1-3.5"/>',
-    cafe: '<path d="M5 9h11v5a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5Z"/><path d="M16 10.5h1.5a2.5 2.5 0 0 1 0 5H16"/><path d="M8.5 3.5c-.8 1 .8 2 0 3M12 3.5c-.8 1 .8 2 0 3"/>',
-    empty: '<rect x="4.5" y="4.5" width="15" height="15" rx="3" stroke-dasharray="3 2.6"/>',
+    woods: KANJI('森'),
+    grass: KANJI('草'),
+    toilet: KANJI('東'),
+    cafe: KANJI('西'),
+    empty: KANJI('空'),
     notrex: '<path d="M5.5 15.5c2-1.2 3.5-2 5-2.3 1.3-.3 2-1.4 2.4-2.7.3-1.2 1.3-1.8 2.6-1.6l3 .4c.8.1 1 1 .4 1.4l-1.6.4-.2 1.3-2.4.6c-.7 1.5-1.4 2.6-2.4 3.4l-.3 2.6M10.4 17l.2 2.6"/><path d="M4 4l16 16"/>'
 };
 

@@ -1,6 +1,6 @@
 // 入口のページの検索・絞り込みの判定（画面を持たない部分）。ブラウザと node のテストの両方で読む
-// 状態は { q, players, online, genres, time, weight, sort, fav, open } の形。
-// URL の ?q=...&players=2&online=yes&genre=協力&genre=パズル&time=30&weight=easy&sort=time&fav=1&panel=open と行き来する
+// 状態は { q, players, genres, time, weight, sort, fav, open, played } の形。
+// URL の ?q=...&players=2&genre=協力&genre=パズル&time=30&weight=easy&sort=time&fav=1&panel=open と行き来する
 // ジャンルはいくつでも選べ、どれか1つに当たれば残す（選んでいなければすべて）。種類の違う条件どうしは、すべてを満たすものだけ残す
 // fav はお気に入りだけを出すか（「絞り込み」の欄の外のボタン。欄の数と「解除」には数えない）
 // open は「絞り込み」の欄を開いているか、sort は並べる順（どちらも条件ではないので、本数の表示や「解除」には数えない）
@@ -8,7 +8,6 @@
 // 「6人以上」のボタンの値（5人までは、その人数ちょうどで遊べるもの）
 export const MANY_PLAYERS = 6;
 export const PLAYER_CHOICES = [1, 2, 3, 4, 5, MANY_PLAYERS];
-export const ONLINE_CHOICES = ['yes', 'no'];
 
 // 遊ぶ時間（package.json の portal.minutes。1ゲーム、パズルは1問の分数）のボタン。
 // 「〜30分」は短いほうの時間が30分以内のもの（短い時間はそれより短いものも含む）。「60分〜」は長いほうの時間が60分を超えるもの
@@ -21,11 +20,14 @@ export const WEIGHT_LEVELS = Object.freeze({ easy: [1, 2], normal: [3], hard: [4
 export const WEIGHT_CHOICES = Object.keys(WEIGHT_LEVELS);
 export const WEIGHT_LABELS = { easy: 'かんたん', normal: 'ふつう', hard: 'むずかしい' };
 
+// 遊んだこと（記録にあるもの。ログインしていないときは、すべて「ない」）のボタン
+export const PLAYED_CHOICES = ['yes', 'no'];
+
 // 並べる順（null は一覧の順）。time：短い順、weight：かんたん順
 export const SORT_CHOICES = ['time', 'weight'];
 
 export const EMPTY_STATE = Object.freeze({
-    q: '', players: null, online: null, genres: Object.freeze([]), time: null, weight: null, sort: null, fav: false, open: false
+    q: '', players: null, genres: Object.freeze([]), time: null, weight: null, sort: null, fav: false, open: false, played: null
 });
 
 // 検索のための文字の正規化：全角・半角をそろえ、大文字を小文字に、欧文のアクセントを外し（é → e）、
@@ -41,20 +43,19 @@ export const normalize = (text) => String(text)
 export const parseState = (search, genres) => {
     const params = new URLSearchParams(search);
     const players = Number(params.get('players'));
-    const online = params.get('online');
     const picked = params.getAll('genre');
     const pick = (key, choices) => (choices.includes(params.get(key)) ? params.get(key) : null);
     return {
         q: (params.get('q') ?? '').slice(0, 100),
         players: PLAYER_CHOICES.includes(players) ? players : null,
-        online: ONLINE_CHOICES.includes(online) ? online : null,
         // 並びはジャンルの一覧の順にそろえ、重なりと知らない値は捨てる
         genres: genres.filter((genre) => picked.includes(genre)),
         time: pick('time', TIME_CHOICES),
         weight: pick('weight', WEIGHT_CHOICES),
         sort: pick('sort', SORT_CHOICES),
         fav: params.get('fav') === '1',
-        open: params.get('panel') === 'open'
+        open: params.get('panel') === 'open',
+        played: pick('played', PLAYED_CHOICES)
     };
 };
 
@@ -63,27 +64,27 @@ export const stateToSearch = (state) => {
     const params = new URLSearchParams();
     if (state.q.trim()) params.set('q', state.q.trim());
     if (state.players) params.set('players', String(state.players));
-    if (state.online) params.set('online', state.online);
     for (const genre of state.genres) params.append('genre', genre);
     for (const key of ['time', 'weight', 'sort']) if (state[key]) params.set(key, state[key]);
     if (state.fav) params.set('fav', '1');
     if (state.open) params.set('panel', 'open');
+    if (state.played) params.set('played', state.played);
     const text = params.toString();
     return text ? `?${text}` : '';
 };
 
 export const isEmptyState = (state) => !state.q.trim() && !state.fav && activeFilterCount(state) === 0;
 
-// 「絞り込み」の欄の中で選んでいる条件の数（人数・オンライン・時間・難しさは1つ、ジャンルは選んだ数）。閉じていても「絞り込み（2）」と出す
-export const activeFilterCount = (state) => ['players', 'online', 'time', 'weight'].filter((key) => state[key]).length + state.genres.length;
+// 「絞り込み」の欄の中で選んでいる条件の数（人数・時間・難しさ・遊んだことは1つ、ジャンルは選んだ数）。閉じていても「絞り込み（2）」と出す
+export const activeFilterCount = (state) => ['players', 'time', 'weight', 'played'].filter((key) => state[key]).length + state.genres.length;
 
 // 「解除」：欄の中の条件だけを外す（検索の文字と、並べる順と、欄の開け閉めは残す）
-export const clearFilters = (state) => ({ ...state, players: null, online: null, genres: [], time: null, weight: null });
+export const clearFilters = (state) => ({ ...state, players: null, genres: [], time: null, weight: null, played: null });
 
 // ジャンルのボタンを押したとき：選んでいなければ足し、選んでいれば外す（並びは一覧の順）
 export const toggleGenre = (selected, genre, genres) => genres.filter((g) => (g === genre) !== selected.includes(g));
 
-// game は { search（正規化した名前・原題・フォルダ名）, players（人数の一覧）, online, genres, minutes（[短い, 長い] か null）, weight（1〜5 か null）, fav（お気に入りか）}
+// game は { search（正規化した名前・原題・フォルダ名）, players（人数の一覧）, genres, minutes（[短い, 長い] か null）, weight（1〜5 か null）, fav（お気に入りか）, played（遊んだことがあるか）}
 // 時間や難しさを書いていないゲームは、その条件を選んだときには出さない
 export const matches = (game, state) => {
     const words = state.q.split(/[\s　]+/).map(normalize).filter(Boolean);
@@ -91,8 +92,8 @@ export const matches = (game, state) => {
     if (state.fav && !game.fav) return false;
     if (state.players === MANY_PLAYERS && !game.players.some((n) => n >= MANY_PLAYERS)) return false;
     if (state.players && state.players !== MANY_PLAYERS && !game.players.includes(state.players)) return false;
-    if (state.online === 'yes' && !game.online) return false;
-    if (state.online === 'no' && game.online) return false;
+    if (state.played === 'yes' && !game.played) return false;
+    if (state.played === 'no' && game.played) return false;
     if (state.genres.length > 0 && !state.genres.some((genre) => game.genres.includes(genre))) return false;
     if (state.time && !game.minutes) return false;
     if (state.time === LONG_GAME && game.minutes[1] <= 60) return false;

@@ -13,7 +13,7 @@ import { gameMetadata, playersFromCode, parseMinutes } from './metadata.mjs';
 
 const GENRES = ['ボードゲーム', '協力', 'パズル'];
 const game = (overrides) => ({
-    search: normalize('カタン/catan'), players: [2, 3, 4], online: true, genres: ['ボードゲーム'], minutes: [45, 60], weight: 3, ...overrides
+    search: normalize('カタン/catan'), players: [2, 3, 4], genres: ['ボードゲーム'], minutes: [45, 60], weight: 3, played: false, ...overrides
 });
 const state = (overrides) => ({ ...EMPTY_STATE, ...overrides });
 
@@ -32,16 +32,14 @@ test('検索は語ごとに部分一致で、すべての語が当たったも�
     assert.ok(!matches(game(), state({ q: 'かた azul' })));
 });
 
-test('人数・オンライン・ジャンルで絞り込み、組み合わせると全部を満たすものだけ残す', () => {
+test('人数・ジャンルで絞り込み、組み合わせると全部を満たすものだけ残す', () => {
     assert.ok(matches(game(), state({ players: 2 })));
     assert.ok(!matches(game(), state({ players: 1 })));
     assert.ok(!matches(game(), state({ players: 5 })));
-    assert.ok(matches(game(), state({ online: 'yes' })));
-    assert.ok(!matches(game(), state({ online: 'no' })));
     assert.ok(matches(game(), state({ genres: ['ボードゲーム'] })));
     assert.ok(!matches(game(), state({ genres: ['協力'] })));
-    assert.ok(matches(game(), state({ q: 'かたん', players: 4, online: 'yes', genres: ['ボードゲーム'] })));
-    assert.ok(!matches(game(), state({ q: 'かたん', players: 4, online: 'no' })));
+    assert.ok(matches(game(), state({ q: 'かたん', players: 4, genres: ['ボードゲーム'] })));
+    assert.ok(!matches(game(), state({ q: 'かたん', players: 4, genres: ['協力'] })));
 });
 
 test('5人は5人ちょうどで遊べるもの、6人以上は6人以上で遊べるもの', () => {
@@ -60,7 +58,7 @@ test('5人は5人ちょうどで遊べるもの、6人以上は6人以上で遊�
 test('ジャンルはいくつでも選べ、どれか1つに当たれば残し、ほかの条件とはすべてを満たすものだけ残す', () => {
     const coop = game({ genres: ['協力'] });
     const both = game({ genres: ['ボードゲーム', '協力'] });
-    const puzzle = game({ genres: ['パズル'], online: false });
+    const puzzle = game({ genres: ['パズル'] });
     const picked = state({ genres: ['ボードゲーム', '協力'] });
     assert.ok(matches(game(), picked));
     assert.ok(matches(coop, picked));
@@ -69,9 +67,24 @@ test('ジャンルはいくつでも選べ、どれか1つに当たれば残し�
     assert.ok(matches(puzzle, state({ genres: [] })), '選んでいなければすべて');
     // 種類の違う条件とは、すべてを満たすもの
     assert.ok(!matches(coop, state({ genres: ['ボードゲーム', '協力'], players: 5 })));
-    assert.ok(!matches(both, state({ genres: ['協力', 'パズル'], online: 'no' })));
-    assert.ok(matches(puzzle, state({ genres: ['協力', 'パズル'], online: 'no' })));
+    assert.ok(!matches(both, state({ genres: ['協力', 'パズル'], players: 5 })));
+    assert.ok(matches(puzzle, state({ genres: ['協力', 'パズル'] })));
     assert.ok(!matches(both, state({ genres: ['協力', 'パズル'], q: 'azul' })));
+});
+
+test('遊んだことがあるかないかで絞り、URL に残す', () => {
+    const played = game({ played: true });
+    assert.ok(matches(played, state({ played: 'yes' })));
+    assert.ok(!matches(game(), state({ played: 'yes' })));
+    assert.ok(matches(game(), state({ played: 'no' })));
+    assert.ok(!matches(played, state({ played: 'no' })));
+    assert.ok(matches(played, state()));
+    const s = state({ played: 'yes' });
+    assert.equal(stateToSearch(s), '?played=yes');
+    assert.deepEqual(parseState(stateToSearch(s), GENRES), s);
+    assert.deepEqual(parseState('?played=maybe', GENRES), EMPTY_STATE);
+    assert.equal(activeFilterCount(s), 1);
+    assert.deepEqual(clearFilters(state({ played: 'no', players: 2 })), state({}));
 });
 
 test('ジャンルのボタンで、選んでいなければ足し、選んでいれば外し、並びは一覧の順にそろえる', () => {
@@ -82,11 +95,11 @@ test('ジャンルのボタンで、選んでいなければ足し、選んで�
 });
 
 test('URL の状態を読み書きでき、おかしな値は無視する', () => {
-    const s = state({ q: 'かたん', players: 6, online: 'yes', genres: ['ボードゲーム', 'パズル'] });
+    const s = state({ q: 'かたん', players: 6, genres: ['ボードゲーム', 'パズル'] });
     assert.deepEqual(parseState(stateToSearch(s), GENRES), s);
-    assert.equal(stateToSearch(s), `?q=${encodeURIComponent('かたん')}&players=6&online=yes&genre=${encodeURIComponent('ボードゲーム')}&genre=${encodeURIComponent('パズル')}`);
+    assert.equal(stateToSearch(s), `?q=${encodeURIComponent('かたん')}&players=6&genre=${encodeURIComponent('ボードゲーム')}&genre=${encodeURIComponent('パズル')}`);
     assert.equal(stateToSearch(EMPTY_STATE), '');
-    assert.deepEqual(parseState('?players=9&online=maybe&genre=xyz', GENRES), EMPTY_STATE);
+    assert.deepEqual(parseState('?players=9&genre=xyz', GENRES), EMPTY_STATE);
     // ジャンル1つだけの前の形の URL も読め、重なりと知らない値は捨て、並びは一覧の順にする
     assert.deepEqual(parseState('?genre=協力', GENRES).genres, ['協力']);
     assert.deepEqual(parseState('?genre=パズル&genre=xyz&genre=協力&genre=パズル', GENRES).genres, ['協力', 'パズル']);
@@ -103,8 +116,8 @@ test('絞り込みの欄の開け閉めは URL に残し、条件には数えな
 test('欄の中で選んでいる条件の数を数え、「解除」は欄の中の条件だけを外す', () => {
     assert.equal(activeFilterCount(EMPTY_STATE), 0);
     assert.equal(activeFilterCount(state({ q: 'かたん' })), 0, '検索の文字は数えない');
-    assert.equal(activeFilterCount(state({ players: 6, online: 'no', genres: ['協力', 'パズル'] })), 4);
-    const cleared = clearFilters(state({ q: 'かたん', players: 6, online: 'no', genres: ['協力'], open: true }));
+    assert.equal(activeFilterCount(state({ players: 6, genres: ['協力', 'パズル'] })), 3);
+    const cleared = clearFilters(state({ q: 'かたん', players: 6, genres: ['協力'], open: true }));
     assert.deepEqual(cleared, state({ q: 'かたん', open: true }));
 });
 

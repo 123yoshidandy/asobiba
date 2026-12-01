@@ -94,6 +94,7 @@ export default class UI {
         this.autoTimer = null;
         this.resultShown = false;
         this.teamSent = false;
+        this.teamSetupOpened = false;
         this.sheetKind = null;
         ['home', 'open-help-game', 'open-log'].forEach(id => {
             $(id).innerHTML = ICONS[{ home: 'home', 'open-help-game': 'help', 'open-log': 'log' }[id]];
@@ -201,11 +202,18 @@ export default class UI {
         controller.scheduleCpu();
     }
 
+    // オンラインの編成フェーズで、自分の編成がまだ決まっていないとき
+    inOnlineSetup() {
+        const v = this.view;
+        return !!this.controller?.isOnline && !!v && v.phase === 'setup' && !v.players[v.you]?.ready;
+    }
+
     // ローカル対戦とオンライン対戦で同じ：前の対戦の表示を消して、コントローラーのビューを描く
     beginGame(controller) {
         if (this.controller !== controller) this.controller?.stop();
         this.resultShown = false;
         this.teamSent = false;
+        this.teamSetupOpened = false;
         this.hint = null;
         this.sel = null;
         this.inspect = null;
@@ -223,8 +231,11 @@ export default class UI {
     bindTeam() {
         $('team-back').addEventListener('click', () => {
             music.play('cancel');
-            this.showTitle();
+            // オンラインの編成フェーズでは対戦を抜けず、対戦画面に戻る
+            if (this.inOnlineSetup()) this.showScreen('game');
+            else this.showTitle();
         });
+        $('team-send').addEventListener('click', () => this.sendTeam());
         $('team-reset').addEventListener('click', () => {
             music.play('select');
             this.team = defaultTeam();
@@ -241,7 +252,24 @@ export default class UI {
 
     showTeam() {
         this.showScreen('team');
+        // オンラインの編成フェーズだけ、「この編成で対戦」を出す
+        $('team-send').hidden = !this.inOnlineSetup();
         this.renderTeam();
+    }
+
+    // オンラインの編成フェーズ：編成画面で決めた編成を送る（保存した編成の自動送信はしない）
+    sendTeam() {
+        const team = normalizeTeam(this.team);
+        if (!team) {
+            music.play('error');
+            this.toast('編成が正しくありません');
+            return;
+        }
+        this.team = team;
+        saveTeam(team);
+        if (!this.send({ type: 'team', team })) return;
+        this.teamSent = true;
+        this.showScreen('game');
     }
 
     renderTeam() {
@@ -409,10 +437,18 @@ export default class UI {
             this.hint = null;
         }
         if (prev && prev.current !== v.current) this.autoOnce = false;
-        // オンライン：編成の段階では、自分の編成を送る
+        // オンライン：編成の段階では、保存した編成をそのまま送らず、編成画面を開いて「決定」で送る
+        // ローカル：CPU相手はすぐ始めるため、保存した編成をそのまま送る
         if (v.phase === 'setup' && v.you !== null && !v.players[v.you].ready && !this.teamSent && this.controller.canControl(v.you)) {
-            this.teamSent = true;
-            this.send({ type: 'team', team: this.team });
+            if (this.controller.isOnline) {
+                if (!this.teamSetupOpened) {
+                    this.teamSetupOpened = true;
+                    this.showTeam();
+                }
+            } else {
+                this.teamSent = true;
+                this.send({ type: 'team', team: this.team });
+            }
         }
         this.render();
         if (prev && prev.logTotal !== v.logTotal) this.showEvents(v);
@@ -542,6 +578,12 @@ export default class UI {
     }
 
     doAct(act, data) {
+        // 編成フェーズの「編成を決める」は、自分の手番でなくても開く
+        if (act === 'team') {
+            music.play('select');
+            this.showTeam();
+            return;
+        }
         const v = this.view;
         if (!this.isMyTurn()) return;
         const s = this.sel;
@@ -672,7 +714,12 @@ export default class UI {
         const unitInfo = (u, own) => `<div class="unit-head">${avatar(u.id)}<div><div class="uname">${own ? '' : '<span class="foe-tag">相手</span>'}${u.name} ${typeChips(u.types)}</div>`
             + `<div class="uhp">${hpBar(u)}<span>${u.hp}/${u.maxHp}</span><small>移動${u.mov}</small></div></div></div>`;
         if (v.phase === 'setup') {
-            info = `<p class="status">${v.players[me]?.ready ? '相手の編成を待っています…' : '編成を送っています…'}</p>`;
+            if (this.controller.isOnline && !v.players[me]?.ready) {
+                info = '<p class="status">編成を決めてください</p>';
+                actions = '<button type="button" class="act" data-act="team">編成を決める</button>';
+            } else {
+                info = `<p class="status">${v.players[me]?.ready ? '相手の編成を待っています…' : '編成を送っています…'}</p>`;
+            }
         } else if (this.sel && this.isMyTurn()) {
             const u = v.sides[me].units[this.sel.unit];
             info = unitInfo(u, true);

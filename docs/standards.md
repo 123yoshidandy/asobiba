@@ -74,7 +74,7 @@ web-games のゲームは、作った時期と作りがまちまちで、同じ�
 | 26 | debug-hook | 確かめる口 | 品質 | 推奨 | `window.__app` から状態を見られる（ヘッドレス Chrome での確認に使う） | JS の `window.__app` |
 | 27 | game-definition | オンラインの定義 | オンライン | 推奨 | netplay-kit の「ゲームの定義」（`server/src/game-definition.js`）がある | ファイルの有無 |
 | 28 | game-definition-test | 定義のテスト | オンライン | 推奨 | 定義を通して遊べることを、テストで確かめる | テストのファイル名か中身の `game-definition`。`game-definition` が n/a か、定義がなければ n/a |
-| 29 | online | オンライン対戦 | オンライン | ゲームによる | 画面からオンライン対戦ができる（画面側の netplay-kit の写しとサーバーがある） | `<公開>/js/netplay/` と `server/src/handler.js` の両方（入口のページの「オンライン」の絞り込みと同じ。`scripts/portal/metadata.mjs` の `hasOnlinePlay`） |
+| 29 | online | オンライン対戦 | オンライン | ゲームによる | 画面からオンライン対戦ができる（画面側の netplay-kit の写しとサーバーがある） | `<公開>/js/netplay/` と `server/src/handler.js` の両方（`scripts/portal/metadata.mjs` の `hasOnlinePlay`） |
 | 30 | no-zoom | ズームの無効化 | スマホ | 必須 | ピンチやダブルタップで画面が拡大しない | viewport の `user-scalable=no` と、`gesturestart` の処理 |
 | 31 | touch-css | タッチの CSS | スマホ | 必須 | `touch-action`・`overscroll-behavior`・`dvh` の高さ・`safe-area-inset` の余白を使う。viewport に `viewport-fit=cover` を書く（ないと `env(safe-area-inset-*)` が 0 になる）。ホーム画面から開くと、画面がステータスバーの下まで広がり、上端がぼかされることがある（#6）。上の帯のボタンも、ダイアログ（`max-height` から上下の inset を引き、`top`・`bottom` に inset を入れて、その間で中央に置く）も、inset の内側に置く | CSS と HTML に4つすべてがあるかと、viewport の `viewport-fit=cover`（当たる要素までは見ない） |
 | 32 | reduced-motion | 動きを減らす | スマホ | 推奨 | `prefers-reduced-motion` のとき、動きを止める・減らす | CSS・JS の `prefers-reduced-motion` |

@@ -22,13 +22,13 @@ const cards = [...list.querySelectorAll(':scope > li')].map((li) => ({
     li,
     search: li.dataset.search,
     players: li.dataset.players.split(' ').filter(Boolean).map(Number),
-    online: li.dataset.online === '1',
     genres: li.dataset.genres.split('|').filter(Boolean),
     // 時間は「短い 長い」、難しさは 1〜5。書いていないゲームは空
     minutes: li.dataset.minutes ? li.dataset.minutes.split(' ').map(Number) : null,
     weight: li.dataset.weight ? Number(li.dataset.weight) : null,
     star: li.querySelector('.fav'),
-    fav: false
+    fav: false,
+    played: false
 }));
 
 const storage = (() => {
@@ -80,7 +80,7 @@ const render = () => {
     groups.hidden = !state.open;
     clear.hidden = active === 0;
     const filtered = !isEmptyState(state);
-    count.textContent = filtered ? `${cards.length} 本中 ${shown} 本` : `全 ${cards.length} 本`;
+    count.textContent = filtered ? `${cards.length} 本中 ${shown} 本` : '';
     document.querySelectorAll('[data-reset]').forEach((b) => { b.disabled = !filtered; });
     empty.hidden = shown > 0;
 };
@@ -111,6 +111,12 @@ for (const card of cards) {
     card.star.addEventListener('click', () => favorites.toggle(card.li.dataset.game));
 }
 favorites.subscribe(render);
+// 記録（stats.js）が遊んだゲームを知らせたら、絞り込みに使う（ログインしていないときは、すべて「ない」）
+document.addEventListener('portal-stats', (event) => {
+    const played = new Set(event.detail?.games ?? []);
+    for (const card of cards) card.played = played.has(card.li.dataset.game);
+    render();
+});
 // ログイン・ログアウト（stats.js が知らせる）、ほかのタブでの変更、ページに戻ってきたときに、サーバーと合わせる
 document.addEventListener('portal-account', () => favorites.sync());
 window.addEventListener('storage', (event) => {
