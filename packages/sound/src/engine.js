@@ -219,7 +219,26 @@
         const loopStart = sections.filter(s => s.intro).reduce((sum, s) => sum + s.length, 0);
         const compiled = { song, stepSeconds, stepsPerBar, length: step, loopStart, loopLength: step - loopStart, events, sections };
         compiledSongs.set(song, compiled);
+        validateLapVariations(song);
         return compiled;
+    }
+
+    // 周回ごとの差し替え（lapVariations）の書き間違いを、鳴らす前に見つける
+    // lapVariations: [{ パート: 差し替え }, ...]（1番目は2周目から。後の周ほど後の指定が勝ち、最後の指定がそれ以降の周にも残る）
+    function validateLapVariations(song) {
+        const variations = song.lapVariations;
+        if (variations === undefined) return;
+        const title = song.title ?? '';
+        if (!Array.isArray(variations)) throw new Error(`${title}: lapVariations は配列で書く`);
+        variations.forEach((variation, i) => {
+            const where = `${title}: lapVariations の ${i + 1} 番目`;
+            if (!variation || typeof variation !== 'object' || Array.isArray(variation)) throw new Error(`${where} が読めません`);
+            for (const [partName, override] of Object.entries(variation)) {
+                if (!song.parts[partName]) throw new Error(`${where} に、ないパートがあります: ${partName}`);
+                if (!override || typeof override !== 'object' || Array.isArray(override)) throw new Error(`${where} の ${partName} が読めません`);
+                if (override.instrument && !INSTRUMENTS[override.instrument]) throw new Error(`${where} の ${partName} に、ない楽器があります: ${override.instrument}`);
+            }
+        });
     }
 
     // パートの書き方（mode）ごとに、音の一覧を作る
@@ -1397,13 +1416,16 @@
     class SongPlayback {
         // parts：鳴らすパートの名前の配列（省くと全部。パートごとの音量を測るときに使う）
         // overrides：パートの差し替え（{ lead: { instrument: 'flute', volume: 0.8 } } など。試聴ページで主旋律を選ぶとき）
+        // song.lapVariations：周回ごとの差し替え（[{ lead: { instrument: 'marimba' } }] なら、2周目から主旋律の楽器が変わる）
         constructor(context, destination, song, { fromStep = 0, startTime = context.currentTime + 0.06, fadeIn = 0, parts = null, overrides = {} } = {}) {
             this.context = context;
             this.song = song;
             this.parts = parts;
-            this.overrides = overrides;
             this.compiled = compileSong(song);
-            this.mixer = createMixer(context, destination, song, this.compiled, overrides);
+            this.userOverrides = overrides;  // 試聴ページなどからの差し替え（周回をまたいで残る）
+            this.lap = 1;                    // 今、何周目を予約しているか（イントロも1周目）
+            this.overrides = this.mergedOverrides();
+            this.mixer = createMixer(context, destination, song, this.compiled, this.overrides);
             const gain = song.gain ?? 1;
             if (fadeIn > 0) {
                 this.mixer.bus.gain.setValueAtTime(0, startTime);
@@ -1415,6 +1437,27 @@
             this.index = events.findIndex(event => event.start >= fromStep - 1e-6);
             if (this.index === -1) this.index = events.length;
             this.stopped = false;
+        }
+
+        // 周回の差し替えを、ユーザーの差し替えの上に重ねる（1番目の指定は2周目から。後の周ほど、後の指定が勝つ）
+        mergedOverrides() {
+            const merged = { ...this.userOverrides };
+            const variations = this.song.lapVariations ?? [];
+            for (let i = 0; i < Math.min(this.lap - 1, variations.length); i++) {
+                for (const [name, override] of Object.entries(variations[i])) {
+                    merged[name] = { ...(merged[name] ?? {}), ...override };
+                }
+            }
+            return merged;
+        }
+
+        // 差し替えを適用する（atTime を渡すと、パートの音量はその時刻からなめらかに変える）
+        applyOverrides(overrides, atTime) {
+            this.overrides = overrides;
+            const at = atTime ?? this.context.currentTime;
+            for (const [name, part] of Object.entries(this.song.parts)) {
+                this.mixer.channels[name].fader.gain.setTargetAtTime(partWith(part, overrides[name]).volume ?? 1, at, 0.03);
+            }
         }
 
         // ステップ（16分音符の位置）を時刻にする。裏拍は swing の分だけ遅らせる
@@ -1436,7 +1479,11 @@
                     // 曲の終わりまで来たら、ループの頭に戻る
                     this.shift += loopLength;
                     this.index = events.findIndex(event => event.start >= loopStart - 1e-6);
-                    if (this.index === -1 || ++wrapped > 1) return;
+                    if (this.index === -1) return;
+                    this.lap++;
+                    // 次の周回の差し替えを、周回の境目の時刻から当てる（楽器は次の音から、音量は境目からなめらかに変わる）
+                    this.applyOverrides(this.mergedOverrides(), this.timeOf(loopStart));
+                    if (++wrapped > 1) return;
                     continue;
                 }
                 const event = events[this.index];
@@ -1450,11 +1497,8 @@
 
         // 鳴らしている途中でパートを差し替える（次の音から変わる。音量はなめらかに変える）
         setOverrides(overrides) {
-            this.overrides = overrides;
-            const now = this.context.currentTime;
-            for (const [name, part] of Object.entries(this.song.parts)) {
-                this.mixer.channels[name].fader.gain.setTargetAtTime(partWith(part, overrides[name]).volume ?? 1, now, 0.03);
-            }
+            this.userOverrides = overrides;
+            this.applyOverrides(this.mergedOverrides());
         }
 
         playEvent(event, time, stepSeconds) {
@@ -1473,10 +1517,12 @@
             }, part);
         }
 
-        // 今の位置（ループの中のステップ数・区間・小節）
+        // 今の位置（ループの中のステップ数・区間・小節・何周目か）
         position(time = this.context.currentTime) {
             const { stepSeconds, length, loopStart, loopLength, sections, stepsPerBar } = this.compiled;
-            let step = Math.max(0, (time - this.origin) / stepSeconds);
+            const rawStep = Math.max(0, (time - this.origin) / stepSeconds);
+            const lap = rawStep < length ? 1 : 2 + Math.floor((rawStep - length) / loopLength);
+            let step = rawStep;
             if (step >= length) step = loopStart + ((step - loopStart) % loopLength);
             const section = sections.find(s => step >= s.start && step < s.start + s.length) ?? sections[0];
             return {
@@ -1485,7 +1531,8 @@
                 section: section.name,
                 label: section.label,
                 bar: Math.floor((step - section.start) / stepsPerBar) + 1,
-                bars: section.bars
+                bars: section.bars,
+                lap
             };
         }
 
