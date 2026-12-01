@@ -119,7 +119,12 @@
             }
         },
         intro: ['intro'],
-        loop: ['A', 'A2', 'B', 'C', 'A3']
+        loop: ['A', 'A2', 'B', 'C', 'A3'],
+        // 周回ごとの変化（1周目はそのまま。2周目からフルートの対旋律を前に出し、3周目からストリングスの厚みを足す）
+        lapVariations: [
+            { counter: { volume: 0.85 } },
+            { strings: { volume: 0.9 } }
+        ]
     };
 
     Sound.register('splendor', { songs: { minuet } });

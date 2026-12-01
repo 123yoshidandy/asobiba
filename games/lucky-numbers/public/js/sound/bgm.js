@@ -61,7 +61,12 @@
             C: { label: 'C', chords: CHORDS_C, lead: REST, harp: '0:4 1 2 1', strings: 'hold', bass: 'R:16' }
         },
         intro: ['intro'],
-        loop: ['A', 'A2', 'B', 'C', 'A2']
+        loop: ['A', 'A2', 'B', 'C', 'A2'],
+        // 周回ごとの変化（1周目はそのまま。2周目から対旋律のハープを前に出し、3周目からストリングスの厚みを足す）
+        lapVariations: [
+            { harp: { volume: 0.6 } },
+            { strings: { volume: 0.45 } }
+        ]
     };
 
     Sound.register('lucky-numbers', { songs: { meadow } });
