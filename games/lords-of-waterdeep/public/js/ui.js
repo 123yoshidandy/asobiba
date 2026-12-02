@@ -13,7 +13,7 @@ import { CPU_LEVELS } from './cpu-player.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl } from './online-config.js';
-import { recordResult, outcomeFromWinners } from './netplay/user-stats.js';
+import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-stats.js';
 import * as Motion from './motion/motion.js';
 import { snapshot, animateDiff, flyIn } from './anim.js';
 
@@ -223,7 +223,7 @@ export default class UI {
 
     newGame() {
         const { count, level } = this.settings;
-        const players = [{ name: 'あなた', isCPU: false },
+        const players = [{ name: currentUser() || 'あなた', isCPU: false },
             ...CPU_NAMES.slice(0, count - 1).map(name => ({ name, isCPU: true, cpuLevel: level }))];
         this.startGame({ players, options: { seed: Math.floor(Math.random() * 2 ** 32) } });
     }
@@ -536,7 +536,7 @@ export default class UI {
         let text = '';
         if (v.phase === 'over') text = 'ゲーム終了';
         else if (who !== undefined) {
-            const name = who === v.you ? 'あなた' : escapeHtml(v.players[who].name);
+            const name = who === v.you ? escapeHtml(currentUser() || 'あなた') : escapeHtml(v.players[who].name);
             const what = v.pending && v.pending.type !== 'complete' ? '' : v.phase === 'reassign' ? '・港から置き直す' : v.phase === 'ambassador' ? '・大使を置く' : '';
             text = `<span class="who${who === v.you ? ' me' : ''}">${name}の番${what}</span>`;
         }
@@ -642,7 +642,7 @@ export default class UI {
         if (kind === 'q') return questText(value);
         if (kind === 's') {
             const occ = v.occupied[value];
-            return spaceText(value) + (occ ? `（${occ.seat === v.you ? 'あなた' : escapeHtml(v.players[occ.seat].name)}が置いている）` : '');
+            return spaceText(value) + (occ ? `（${occ.seat === v.you ? escapeHtml(currentUser() || 'あなた') : escapeHtml(v.players[occ.seat].name)}が置いている）` : '');
         }
         const h = v.hall[Number(value)];
         if (!h) return '';

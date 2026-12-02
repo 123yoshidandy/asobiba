@@ -1,7 +1,10 @@
 /**
  * ドミニオンのカードアニメーション機能
  * カードの移動やエフェクトを視覚的に表現します
+ * 動きの長さは共通の部品（motion）の速さ設定に合わせ、動いている間はそちらにも数えさせて CPU の手を待たせる
  */
+
+import * as Motion from './motion/motion.js';
 
 // カード1枚が移動する時間（ミリ秒）。CSS の --anim-ms にも同じ値を渡す
 export const ANIMATION_MS = 250;
@@ -12,9 +15,14 @@ export const STAGGER_MS = 60;
 class CardAnimator {
     constructor() {
         this.overlay = document.getElementById('animation-overlay');
-        this.animationDuration = ANIMATION_MS;
         this.animationsInProgress = 0; // 実行中のアニメーション数
-        document.documentElement.style.setProperty('--anim-ms', `${ANIMATION_MS}ms`);
+        // 速さ設定に合わせて、カードが移動する時間と CSS の --anim-ms をそろえる（設定が変わったら追いかける）
+        const applySpeed = () => {
+            this.animationDuration = Motion.ms(ANIMATION_MS);
+            document.documentElement.style.setProperty('--anim-ms', `${this.animationDuration}ms`);
+        };
+        applySpeed();
+        Motion.onSpeedChange(applySpeed);
     }
 
     /**
@@ -65,6 +73,8 @@ class CardAnimator {
      * @param {number} delay - 開始までの待ち時間（ミリ秒）
      */
     drawCard(cardElement, sourceElement, delay = 0) {
+        // 飛び終わるまで、共通の部品にも数えさせる（CPU の手が追い越さないように）
+        Motion.hold(delay + ANIMATION_MS);
         cardElement.style.visibility = 'hidden';
         
         setTimeout(() => {
@@ -133,6 +143,8 @@ class CardAnimator {
     animateCardMovement(cardElement, targetContainer, animationClass, callback) {
         // 実行中のアニメーション数をインクリメント
         this.animationsInProgress++;
+        // 動き終わるまで、共通の部品にも数えさせる（CPU の手が追い越さないように）
+        Motion.hold(ANIMATION_MS);
         
         // カードの現在位置を取得
         const cardRect = cardElement.getBoundingClientRect();

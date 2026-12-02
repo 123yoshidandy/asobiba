@@ -5,7 +5,7 @@
 
 import LocalGameController, { CPU_STEP_DELAY_MS } from './game-controller.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
-import { recordResult, outcomeFromWinners } from './netplay/user-stats.js';
+import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-stats.js';
 import { getServerUrl, GAME } from './online-config.js';
 import {
     ORIENTATIONS, END, INCOME_SPACES, QUILT_SIZE, BONUS_POINTS, placementCells, rotateOrient, flipOrient
@@ -19,7 +19,7 @@ import * as Motion from './motion/motion.js';
 // 自分の操作の音：買って置く・革のパッチを置く・進んでボタンを得る
 const COMMAND_SOUND = { buy: 'place', leather: 'place', advance: 'gain' };
 
-const HUMAN_NAME = 'あなた';
+const HUMAN_NAME = () => currentUser() || 'あなた';
 const CPU_NAME = 'ローザ';
 const PLAYER_COLORS = ['#f2a93b', '#3bb0a5'];
 const LEATHER_COLOR = '#8a5a35';
@@ -184,7 +184,7 @@ function renderTitle() {
 }
 
 function newSetup() {
-    return { players: [{ name: HUMAN_NAME, isCPU: false }, { name: CPU_NAME, isCPU: true }], level: app.settings.level };
+    return { players: [{ name: HUMAN_NAME(), isCPU: false }, { name: CPU_NAME, isCPU: true }], level: app.settings.level };
 }
 
 function startGame(setup) {

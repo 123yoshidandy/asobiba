@@ -10,7 +10,7 @@ import { music } from './music.js';
 import { AIRPORTS, AIRPORT_KEYS, SLOTS, SLOT_IDS, REASON_TEXT, ROLE_NAMES, canPlaceWithReserve } from './rules.js';
 import { PLAYERS } from './game.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
-import { recordResult } from './netplay/user-stats.js';
+import { currentUser, recordResult } from './netplay/user-stats.js';
 import { getServerUrl, GAME } from './online-config.js';
 import * as Motion from './motion/motion.js';
 
@@ -56,7 +56,7 @@ const SLOT_LABEL = {
 };
 const slotName = id => SLOT_LABEL[SLOTS[id].kind];
 const roleOf = seat => ROLE_NAMES[seat];
-const nameOf = seat => (seat === view?.seat ? 'あなた' : escapeHtml(view.players[seat].name));
+const nameOf = seat => (seat === view?.seat ? escapeHtml(currentUser() || 'あなた') : escapeHtml(view.players[seat].name));
 const isMyTurn = () => view && view.phase === 'place' && view.seat !== null && view.turn === view.seat;
 
 // ---------- オンライン対戦（入口とロビーは netplay-lobby.js の画面） ----------
@@ -126,7 +126,7 @@ function planeSvgPath(body, accent) {
 
 function newSetup() {
     const players = [0, 1].map(seat => (seat === settings.role
-        ? { name: 'あなた', isCPU: false }
+        ? { name: currentUser() || 'あなた', isCPU: false }
         : { name: CPU_NAMES[seat], isCPU: true }));
     return { players, options: { seed: createSeed(), airport: settings.airport, cpuLevel: settings.level } };
 }

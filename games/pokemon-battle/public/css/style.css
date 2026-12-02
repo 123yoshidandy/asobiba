@@ -100,7 +100,7 @@ button, select { font: inherit; color: inherit; -webkit-tap-highlight-color: tra
 }
 .avatar.small { width: 30px; height: 30px; font-size: 10px; }
 .hp { display: block; height: 5px; border-radius: 3px; background: rgba(0, 0, 0, .45); overflow: hidden; }
-.hp i { display: block; height: 100%; background: #4cd964; transition: width .4s; }
+.hp i { display: block; height: 100%; background: #4cd964; transition: width calc(.4s * var(--motion-scale, 1)); }
 .hp.mid i { background: #f4c84a; }
 .hp.low i { background: #ff5a4f; }
 
@@ -157,7 +157,7 @@ button, select { font: inherit; color: inherit; -webkit-tap-highlight-color: tra
 .unit {
     position: absolute; left: 0; top: 0; width: calc(100% / 8); height: calc(100% / 10);
     display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding: 2px;
-    pointer-events: auto; cursor: pointer; transition: transform .28s ease;
+    pointer-events: auto; cursor: pointer; transition: transform calc(.28s * var(--motion-scale, 1)) ease;
 }
 .unit .ball {
     display: flex; align-items: center; justify-content: center; width: 82%; aspect-ratio: 1; border-radius: 50%;
@@ -171,14 +171,14 @@ button, select { font: inherit; color: inherit; -webkit-tap-highlight-color: tra
 .unit.sel .ball { box-shadow: 0 0 0 3px #fff, 0 0 12px #fff; }
 .unit.looking .ball { box-shadow: 0 0 0 3px rgba(255, 255, 255, .6); }
 .unit.targetable .ball { animation: target 0.9s ease-in-out infinite; }
-.unit.shake .ball { animation: shake .35s; }
+.unit.shake .ball { animation: shake calc(.35s * var(--motion-scale, 1)); }
 @keyframes target { 50% { box-shadow: 0 0 0 4px rgba(255, 90, 80, .8), 0 0 14px rgba(255, 90, 80, .9); } }
 @keyframes shake { 25% { transform: translateX(-3px); } 75% { transform: translateX(3px); } }
 
 .pop {
     position: absolute; left: 0; top: 0; width: calc(100% / 8); height: calc(100% / 10);
     display: flex; flex-direction: column; align-items: center; justify-content: flex-start; z-index: 3;
-    font-weight: 900; color: #fff; text-shadow: 0 0 3px #000, 0 1px 2px #000; animation: pop 1.3s ease-out forwards;
+    font-weight: 900; color: #fff; text-shadow: 0 0 3px #000, 0 1px 2px #000; animation: pop calc(1.3s * var(--motion-scale, 1)) ease-out forwards;
 }
 .pop b { font-size: 15px; }
 .pop small { font-size: 10px; color: #ffd75e; }

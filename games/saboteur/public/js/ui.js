@@ -18,7 +18,8 @@ import { captureAnchors, playEvents } from './animator.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl, GAME } from './online-config.js';
-import { recordResult } from './netplay/user-stats.js';
+import { recordResult, currentUser } from './netplay/user-stats.js';
+import * as Motion from './motion/motion.js';
 
 // 自分の操作の音：道を置く・捨てる・壊す・直す・地図・落石
 const COMMAND_SOUND = { path: 'place', discard: 'pay', break: 'capture', repair: 'gain', map: 'draw', rockfall: 'capture' };
@@ -83,6 +84,11 @@ export default class UI {
         this.bindStatic();
         this.bindBoard();
         this.renderTitleArt();
+        // 動きの速さ：カードの動きの長さに倍率を掛け、「なし」なら動かさない
+        const applyScale = () => document.documentElement.style.setProperty('--motion-scale', String(Motion.speedScale()));
+        applyScale();
+        Motion.onSpeedChange(applyScale);
+        Motion.mountSpeedSetting($('#motion-setting'), { label: '' });
     }
 
     // ---- 画面の切り替え ----
@@ -128,6 +134,8 @@ export default class UI {
 
     // ローカル対戦とオンライン対戦で同じ：前の対戦の表示を消して、コントローラーのビューを描く
     beginGame(controller) {
+        this.resultTimer?.();
+        this.resultTimer = null;
         if (this.controller !== controller) this.controller?.stop();
         ['#round-result', '#result', '#log-dialog'].forEach(id => { if ($(id).open) $(id).close(); });
         this.controller = controller;
@@ -144,11 +152,13 @@ export default class UI {
     }
 
     newGame() {
-        const players = [{ name: 'あなた', isCPU: false }, ...CPU_NAMES.slice(0, this.settings.count - 1).map(name => ({ name, isCPU: true }))];
+        const players = [{ name: currentUser() || 'あなた', isCPU: false }, ...CPU_NAMES.slice(0, this.settings.count - 1).map(name => ({ name, isCPU: true }))];
         this.startGame({ players, options: {} });
     }
 
     stopGame() {
+        this.resultTimer?.();
+        this.resultTimer = null;
         this.controller?.stop();
         this.controller = null;
         ['#round-result', '#result', '#log-dialog'].forEach(id => { if ($(id).open) $(id).close(); });
@@ -486,7 +496,11 @@ export default class UI {
         const roundEnd = fresh.find(e => e.type === 'roundEnd');
         if (roundEnd) {
             this.controller.pause();
-            setTimeout(() => this.showRoundResult(roundEnd, view.phase === 'end'), 900);
+            this.resultTimer?.();
+            this.resultTimer = Motion.afterIdle(() => {
+                this.resultTimer = null;
+                this.showRoundResult(roundEnd, view.phase === 'end');
+            }, 900);
         } else {
             playEvents(fresh, before, { you: view.you });
         }
@@ -564,7 +578,7 @@ export default class UI {
         const active = view.current === me.id && view.phase === 'play';
         $('#me').className = `me ${active ? 'active' : ''} ${selectable ? 'selectable' : ''}`;
         $('#me').dataset.player = me.id;
-        $('#me').innerHTML = `<span class="p-name">あなた</span>
+        $('#me').innerHTML = `<span class="p-name">${escapeHtml(me.name)}</span>
             <span class="p-tools">${TOOLS.map(t => toolIcon(t, me.broken.includes(t))).join('')}</span>
             <span class="p-gold big">${icon('gold')}${me.gold}</span>`;
     }

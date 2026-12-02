@@ -14,7 +14,7 @@ import { CARD_IDS, scoreEnv } from './scoring.js';
 import { CARD_TEXT, CARD_TITLES } from './cards.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
-import { recordResult, outcomeFromWinners } from './netplay/user-stats.js';
+import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-stats.js';
 import { getServerUrl } from './online-config.js';
 import { key, parseKey, toPixel, fromPixel, neighbors } from './hex.js';
 import { symbolsSvg, tileSvg, tokenSvg, tileOnlySvg, habitatSwatch, natureSvg, hexPoints, ANIMALS, HABITATS, HABITAT_ORDER, ANIMAL_ORDER } from './art.js';
@@ -149,7 +149,7 @@ export default class UI {
 
     newGame() {
         const { count, level, cardMode, picked } = this.settings;
-        const players = [{ name: 'あなた', isCPU: false },
+        const players = [{ name: currentUser() || 'あなた', isCPU: false },
             ...CPU_NAMES.slice(0, count - 1).map(name => ({ name, isCPU: true, cpuLevel: level }))];
         let cards = { bear: 'A', elk: 'A', salmon: 'A', hawk: 'A', fox: 'A' };
         if (cardMode === 'pick') cards = { ...picked };

@@ -18,8 +18,10 @@ import { helpHtml } from './help.js';
 import * as store from './storage.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
+import { currentUser } from './netplay/user-stats.js';
 import { onGameResult } from './result-hook.js';
 import { GAME, getServerUrl } from './online-config.js';
+import * as Motion from './motion/motion.js';
 
 const $ = (id) => document.getElementById(id);
 const escape = (text) => String(text).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -58,7 +60,8 @@ let play = null;        // 遊んでいるもの（1人用：{ kind: 'local', se
 let board = null;       // 種類の render が返したもの
 let boardKey = null;    // 描いている問題（変わったら描き直す）
 let decoration = {};    // 盤面の飾り（ヒントで光らせるマス・まちがい・解けた）
-let transition = null;  // 解けたあと、次の問題へ進むまでのタイマー
+let transition = null;  // 解けたあと、次の問題へ進むまでの待ち（Motion.afterIdle の取り消し関数）
+const cancelTransition = () => { transition?.(); transition = null; };
 let lastPlaceSound = 0;
 let ticker = null;
 
@@ -107,7 +110,7 @@ function showScene(name) {
     $('screen-game').hidden = name !== 'game';
     if (name === 'title') {
         stopTicker();
-        clearTimeout(transition);
+        cancelTransition();
         board?.destroy();
         board = null;
         boardKey = null;
@@ -398,7 +401,7 @@ function showSolved(index, finished) {
     if (!finished) music.play('gain');
     showOverlay('正解', '', { clear: true });
     setStatus(`${getType(entry.type).name}：解けました`);
-    transition = setTimeout(() => {
+    transition = Motion.afterIdle(() => {
         transition = null;
         hideOverlay();
         if (!play) return;
@@ -489,7 +492,7 @@ function renderHeader() {
         const penalty = session.penaltyMs ? `<span class="penalty">+${formatTime(session.penaltyMs)}</span>` : '';
         $('timer').innerHTML = `${formatTime(session.phase === 'done' ? totalTime(session) - session.penaltyMs : clock.now())}${penalty}`;
         renderRacers(play.rival ? [
-            { name: 'あなた', me: true, solved: done, total: session.phase === 'done' ? totalTime(session) : null, count: session.puzzles.length },
+            { name: currentUser() || 'あなた', me: true, solved: done, total: session.phase === 'done' ? totalTime(session) : null, count: session.puzzles.length },
             { name: `CPU（${CPU_LEVELS.find(l => l.id === play.rival.level).label}）`, cpu: true, solved: play.rival.times.filter(t => t <= clock.now()).length, total: play.rival.times[play.rival.times.length - 1], count: session.puzzles.length }
         ] : null);
         return;
@@ -504,7 +507,7 @@ function renderHeader() {
     renderRacers(view.players.map((player, seat) => {
         const solved = solvedBy(player, elapsed);
         const total = solved === view.puzzles.length ? totalOf(player) : null;
-        return { name: seat === view.seat ? 'あなた' : player.name, me: seat === view.seat, cpu: player.isCPU, solved, total, count: view.puzzles.length };
+        return { name: seat === view.seat ? (currentUser() || 'あなた') : player.name, me: seat === view.seat, cpu: player.isCPU, solved, total, count: view.puzzles.length };
     }));
 }
 
@@ -642,8 +645,7 @@ function showOnlineWaiting() {
 function showOnlineResult() {
     if (play.resultShown) return;
     play.resultShown = true;
-    clearTimeout(transition);
-    transition = null;
+    cancelTransition();
     hideOverlay();
     store.remove(KEYS.online);
     const view = play.view;
@@ -657,7 +659,7 @@ function showOnlineResult() {
     $('result-summary').innerHTML = mine?.total !== null && mine?.total !== undefined ? `合計 <strong>${formatTime(mine.total)}</strong>` : `${mine?.solved ?? 0} 問を解きました`;
     $('log').innerHTML = view.ranking.map(row => {
         const player = view.players[row.seat];
-        const name = row.seat === view.seat ? 'あなた' : player.name;
+        const name = row.seat === view.seat ? (currentUser() || 'あなた') : player.name;
         const extra = [player.hints ? `ヒント${player.hints}` : '', player.wrong ? `ミス${player.wrong}` : '', player.isCPU ? 'CPU' : ''].filter(Boolean).join('・');
         const time = row.total !== null ? formatTime(row.total) : `${row.solved}/${view.puzzles.length}`;
         return `<li class="${row.seat === view.seat ? 'me' : ''}"><span>${row.rank}. ${escape(name)} <span class="meta">${extra}</span></span><span class="time">${time}</span></li>`;
@@ -689,6 +691,11 @@ function goHome() {
 
 function setup() {
     $('help').innerHTML = helpHtml();
+
+    const applyScale = () => document.documentElement.style.setProperty('--motion-scale', String(Motion.speedScale()));
+    applyScale();
+    Motion.onSpeedChange(applyScale);
+    Motion.mountSpeedSetting($('motion-setting'), { label: '' });
 
     document.querySelectorAll('#mode-tabs button').forEach(button => button.addEventListener('click', () => {
         music.play('select');

@@ -21,7 +21,7 @@ import * as Motion from './motion/motion.js';
 import * as PieceMotion from './piece-motion.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl, GAME } from './online-config.js';
-import { recordResult, outcomeFromWinners } from './netplay/user-stats.js';
+import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-stats.js';
 
 // 自分の操作の音（書いていない行動は place）
 const COMMAND_SOUND = {
@@ -193,7 +193,7 @@ export default class UI {
         if (!setup) {
             clearSavedGame();
             const s = this.settings;
-            const me = { name: 'あなた', isCPU: false };
+            const me = { name: currentUser() || 'あなた', isCPU: false };
             if (s.faction !== 'random') me.faction = s.faction;
             if (s.mat !== 'random') me.mat = s.mat;
             const players = [me, ...CPU_NAMES.slice(0, s.cpus).map(name => ({ name, isCPU: true }))];

@@ -9,7 +9,7 @@ import { LEVELS, suggest } from './cpu-player.js';
 import { music } from './music.js';
 import * as Motion from './motion/motion.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
-import { recordResult, outcomeFromWinners } from './netplay/user-stats.js';
+import { currentUser, recordResult, outcomeFromWinners } from './netplay/user-stats.js';
 import { getServerUrl } from './online-config.js';
 import LocalGameController, { loadSavedGame, clearSavedGame } from './game-controller.js';
 import { symbolsSvg, icon, workerIcon, resHtml, costHtml, cardHtml, cardDetailHtml, typeChip, PLAYER_COLORS } from './art.js';
@@ -160,7 +160,7 @@ export default class UI {
 
     newGame() {
         const { cpus, level } = this.settings;
-        const players = [{ name: 'あなた', isCPU: false }, ...CPU_NAMES.slice(0, cpus).map(name => ({ name, isCPU: true }))];
+        const players = [{ name: currentUser() || 'あなた', isCPU: false }, ...CPU_NAMES.slice(0, cpus).map(name => ({ name, isCPU: true }))];
         this.startGame({ players, options: {}, level });
     }
 

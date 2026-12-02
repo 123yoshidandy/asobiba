@@ -14,7 +14,7 @@ import { KINDS } from './rules.js';
 import LocalGameController, { loadSavedGame, clearSavedGame } from './game-controller.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
-import { recordResult } from './netplay/user-stats.js';
+import { recordResult, currentUser } from './netplay/user-stats.js';
 import { getServerUrl } from './online-config.js';
 import * as Motion from './motion/motion.js';
 import { symbolsSvg, pieceShape, pieceSvg, cellCenter, hexPoints, HEX_R } from './art.js';
@@ -154,7 +154,7 @@ export default class UI {
 
     newGame() {
         const level = this.settings.level;
-        const players = [{ name: 'あなた', isCPU: false }, { name: CPU_NAME, isCPU: true }];
+        const players = [{ name: currentUser() || 'あなた', isCPU: false }, { name: CPU_NAME, isCPU: true }];
         this.startGame({ players, options: { expansions: this.settings.expansions, tournament: this.settings.tournament }, level });
     }
 
@@ -583,7 +583,7 @@ export default class UI {
         const s = player.surround;
         const danger = s === null ? '' : s >= 5 ? 'danger' : s >= 4 ? 'warn' : '';
         el.classList.toggle('active', active);
-        el.innerHTML = `<div class="who"><span class="stone o${player.color}"></span><span class="name">${escapeHtml(mine ? 'あなた' : player.name)}</span>
+        el.innerHTML = `<div class="who"><span class="stone o${player.color}"></span><span class="name">${escapeHtml(mine ? (currentUser() || 'あなた') : player.name)}</span>
             <span class="surround ${danger}" title="女王蜂のまわりのふさがったマス">${s === null ? '女王蜂 未' : `女王蜂 ${s}/6`}</span></div>
             <div class="pieces">${pieces}</div>`;
     }

@@ -15,6 +15,7 @@ import { recordResult, outcomeFromWinners } from './netplay/user-stats.js';
 import { getServerUrl } from './online-config.js';
 import { loadSavedGame } from './game-controller.js';
 import { music } from './music.js';
+import * as Motion from './motion/motion.js';
 
 // 表示設定はブラウザに保存し、次回以降も引き継ぐ
 const GAME = 'dominion';
@@ -269,7 +270,7 @@ class UIController {
 
     // ゲームをやめてホーム（タイトル画面）に戻る。オンライン対戦なら部屋を出る
     goHome() {
-        clearTimeout(this.cpuTimer);
+        this.cpuTimer?.();
         this.cpuTimer = null;
         if (this.isOnline()) {
             this.leaveOnline();
@@ -461,11 +462,12 @@ class UIController {
         });
     }
 
-    // CPUにやることがあれば、ログを追えるよう少し間を置いて1手進める
+    // CPUにやることがあれば、カードの動きが終わってから、ログを追えるよう少し間を置いて1手進める
+    // （cpuTimer には予約を取り消す関数が入る）
     scheduleCpuStep() {
         if (this.cpuTimer || !this.gameController.hasCpuWork()) return;
 
-        this.cpuTimer = setTimeout(() => {
+        this.cpuTimer = Motion.afterIdle(() => {
             this.cpuTimer = null;
             this.gameController.runCpuStep();
             // 画面が更新されない手でも止まらないよう、次の手を予約し直す

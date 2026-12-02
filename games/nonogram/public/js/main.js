@@ -18,6 +18,7 @@ import { helpHtml } from './help.js';
 import * as store from './storage.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
+import { currentUser } from './netplay/user-stats.js';
 import { onGameResult } from './result-hook.js';
 import { GAME, getServerUrl } from './online-config.js';
 
@@ -489,7 +490,7 @@ function renderHeader() {
         const penalty = session.penaltyMs ? `<span class="penalty">+${formatTime(session.penaltyMs)}</span>` : '';
         $('timer').innerHTML = `${formatTime(session.phase === 'done' ? totalTime(session) - session.penaltyMs : clock.now())}${penalty}`;
         renderRacers(play.rival ? [
-            { name: 'あなた', me: true, solved: done, total: session.phase === 'done' ? totalTime(session) : null, count: session.puzzles.length },
+            { name: currentUser() || 'あなた', me: true, solved: done, total: session.phase === 'done' ? totalTime(session) : null, count: session.puzzles.length },
             { name: `CPU（${CPU_LEVELS.find(l => l.id === play.rival.level).label}）`, cpu: true, solved: play.rival.times.filter(t => t <= clock.now()).length, total: play.rival.times[play.rival.times.length - 1], count: session.puzzles.length }
         ] : null);
         return;
@@ -504,7 +505,7 @@ function renderHeader() {
     renderRacers(view.players.map((player, seat) => {
         const solved = solvedBy(player, elapsed);
         const total = solved === view.puzzles.length ? totalOf(player) : null;
-        return { name: seat === view.seat ? 'あなた' : player.name, me: seat === view.seat, cpu: player.isCPU, solved, total, count: view.puzzles.length };
+        return { name: seat === view.seat ? (currentUser() || 'あなた') : player.name, me: seat === view.seat, cpu: player.isCPU, solved, total, count: view.puzzles.length };
     }));
 }
 
@@ -657,7 +658,7 @@ function showOnlineResult() {
     $('result-summary').innerHTML = mine?.total !== null && mine?.total !== undefined ? `合計 <strong>${formatTime(mine.total)}</strong>` : `${mine?.solved ?? 0} 問を解きました`;
     $('log').innerHTML = view.ranking.map(row => {
         const player = view.players[row.seat];
-        const name = row.seat === view.seat ? 'あなた' : player.name;
+        const name = row.seat === view.seat ? (currentUser() || 'あなた') : player.name;
         const extra = [player.hints ? `ヒント${player.hints}` : '', player.wrong ? `ミス${player.wrong}` : '', player.isCPU ? 'CPU' : ''].filter(Boolean).join('・');
         const time = row.total !== null ? formatTime(row.total) : `${row.solved}/${view.puzzles.length}`;
         return `<li class="${row.seat === view.seat ? 'me' : ''}"><span>${row.rank}. ${escape(name)} <span class="meta">${extra}</span></span><span class="time">${time}</span></li>`;

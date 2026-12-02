@@ -9,13 +9,13 @@ import { measureBefore, playMove } from './motion.js';
 import * as storage from './storage.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
-import { recordResult, outcomeFromWinners } from './netplay/user-stats.js';
+import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-stats.js';
 import { getServerUrl, GAME } from './online-config.js';
 import { preventZoom, registerServiceWorker } from './pwa.mjs';
 import * as Motion from './motion/motion.js';
 
 const CPU_NAMES = ['ルシア', 'マテウス', 'イネス'];
-const HUMAN_NAME = 'あなた';
+const HUMAN_NAME = () => currentUser() || 'あなた';
 const TOAST_MS = 3200;
 
 const $ = selector => document.querySelector(selector);
@@ -27,7 +27,8 @@ const app = {
     selection: null, // { source, color }
     settings: { count: 2, level: 'normal', ...storage.load('settings', {}) },
     freshRound: null, // 壁に置いたばかりのタイルを光らせるラウンド
-    toastTimer: null
+    toastTimer: null,
+    cancelResult: null // 結果を出す待ちの取り消し（再戦などで古い対戦の結果が出ないようにする）
 };
 
 // 文字のエスケープ（名前は将来オンラインで外から来る）
@@ -67,6 +68,8 @@ function startGame(setup) {
 
 // ローカル対戦とオンライン対戦で同じ：前の対戦の表示を消して、コントローラーのビューを描く
 function beginGame(controller) {
+    app.cancelResult?.();
+    app.cancelResult = null;
     if (app.controller !== controller) app.controller?.stop();
     app.selection = null;
     app.hint = null;
@@ -98,6 +101,8 @@ const online = new NetplayLobby({
     },
     onExit: () => {
         app.controller = null;
+        app.cancelResult?.();
+        app.cancelResult = null;
         hideToast();
         for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close();
         showScene('title');
@@ -106,12 +111,14 @@ const online = new NetplayLobby({
 app.online = online;
 
 function newSetup() {
-    const players = [{ name: HUMAN_NAME, isCPU: false }];
+    const players = [{ name: HUMAN_NAME(), isCPU: false }];
     for (let i = 1; i < app.settings.count; i++) players.push({ name: CPU_NAMES[i - 1], isCPU: true });
     return { players, level: app.settings.level };
 }
 
 function goHome() {
+    app.cancelResult?.();
+    app.cancelResult = null;
     // オンライン対戦は、確かめてから部屋を出る（抜けた席は CPU が引き継ぐ）
     if (app.controller?.isOnline) return online.confirmLeave();
     app.controller?.stop();
@@ -146,7 +153,14 @@ function update() {
     if (previous) playSounds(previous, view, moved);
     if (view.phase === 'end' && previous && previous.phase !== 'end') {
         recordLocalResult(view);
-        Motion.afterIdle(() => showResult(), 1400);
+        // 取り消しを覚えておく。再戦・ホーム移動などで古い対戦の結果が出ないようにする
+        const controller = app.controller;
+        app.cancelResult?.();
+        app.cancelResult = Motion.afterIdle(() => {
+            app.cancelResult = null;
+            if (app.controller !== controller || app.view?.phase !== 'end') return;
+            showResult();
+        }, 1400);
     }
 }
 
@@ -537,12 +551,16 @@ function init() {
         if (action === 'result') showResult();
         if (action === 'close-result') $('#result-dialog').close();
         if (action === 'rematch' && app.controller?.isOnline) {
+            app.cancelResult?.();
+            app.cancelResult = null;
             $('#result-dialog').close();
             online.rematch(); // ロビーを出し、ホストの「もう一度」で再戦する
             return;
         }
         if (action === 'rematch') {
             const setup = app.controller?.setup;
+            app.cancelResult?.();
+            app.cancelResult = null;
             $('#result-dialog').close();
             startGame(setup ? { players: setup.players, level: setup.level } : newSetup());
         }

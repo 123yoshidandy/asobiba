@@ -9,6 +9,7 @@
 import Game from './game.js';
 import { createGameView } from './game-view.js';
 import { suggest, runCpuStep, isCpuTurn } from './cpu-player.js';
+import * as Motion from './motion/motion.js';
 
 export const CPU_STEP_DELAY_MS = 650;
 const SAVE_KEY = 'pokemon-battle.save';
@@ -97,11 +98,11 @@ export default class LocalGameController {
         this.scheduleCpu();
     }
 
-    // CPU の番なら、間を置いて1手打たせる。例外が出ても必ず次を予約する
+    // CPU の番なら、動きが終わってから間を置いて1手打たせる。例外が出ても必ず次を予約する
     scheduleCpu() {
-        clearTimeout(this.cpuTimer);
+        this.cpuTimer?.();
         if (!isCpuTurn(this.game)) return;
-        this.cpuTimer = setTimeout(() => {
+        this.cpuTimer = Motion.afterIdle(() => {
             try {
                 runCpuStep(this.game);
             } catch (error) {
@@ -125,6 +126,6 @@ export default class LocalGameController {
     }
 
     stop() {
-        clearTimeout(this.cpuTimer);
+        this.cpuTimer?.();
     }
 }

@@ -14,7 +14,7 @@ import { music } from './music.js';
 import { MIN_PLAYERS, MAX_PLAYERS } from './game.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl } from './online-config.js';
-import { recordResult } from './netplay/user-stats.js';
+import { currentUser, recordResult } from './netplay/user-stats.js';
 import * as Motion from './motion/motion.js';
 import { measure, animate } from './animator.js';
 
@@ -60,7 +60,7 @@ function freshUi() {
     return { key: null, card: null, target: null, guess: null };
 }
 
-const nameOf = seat => (seat === view.seat ? 'あなた' : view.players[seat].name);
+const nameOf = seat => (seat === view.seat ? (currentUser() || 'あなた') : view.players[seat].name);
 const hearts = (n, max) => `<span class="hearts" aria-label="好意の印 ${n}">${Array.from({ length: max }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</span>`;
 
 // ---------- 画面の切り替え ----------
@@ -86,7 +86,7 @@ function drawTitleArt() {
 // ---------- ゲームの開始 ----------
 
 function newSetup() {
-    const players = [{ name: 'あなた', isCPU: false }];
+    const players = [{ name: currentUser() || 'あなた', isCPU: false }];
     for (let i = 1; i < settings.count; i++) players.push({ name: CPU_NAMES[i - 1], isCPU: true });
     return { players, options: { seed: createSeed() }, level: settings.level };
 }

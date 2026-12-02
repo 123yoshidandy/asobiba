@@ -15,7 +15,7 @@ import { captureAnchors, playEvents } from './animator.js';
 import * as Motion from './motion/motion.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
-import { recordResult, outcomeFromWinners } from './netplay/user-stats.js';
+import { currentUser, recordResult, outcomeFromWinners } from './netplay/user-stats.js';
 import { getServerUrl } from './online-config.js';
 
 const GAME = 'coloretto';
@@ -51,6 +51,8 @@ export default class UI {
         this.view = null;
         this.selectedRow = null; // 取るつもりで選んだ列
         this.lastSeq = 0;
+        this.cancelResult = null; // 結果を出す待ちの取り消し（再戦などで古い対戦の結果が出ないようにする）
+        this.resultShown = false;
         $('#symbols').innerHTML = symbolsSvg();
         this.bindStatic();
         // オンライン対戦（入口とロビーは netplay-lobby.js の画面）
@@ -107,6 +109,9 @@ export default class UI {
 
     // ローカル対戦とオンライン対戦で同じ：前の対戦の表示を消して、コントローラーのビューを描く
     begin(controller) {
+        this.cancelResult?.();
+        this.cancelResult = null;
+        this.resultShown = false;
         if (this.controller !== controller) this.stopGame();
         this.controller = controller;
         this.selectedRow = null;
@@ -119,11 +124,13 @@ export default class UI {
     }
 
     newGame() {
-        const players = [{ name: 'あなた', isCPU: false }, ...CPU_NAMES.slice(0, this.settings.count - 1).map(name => ({ name, isCPU: true }))];
+        const players = [{ name: currentUser() || 'あなた', isCPU: false }, ...CPU_NAMES.slice(0, this.settings.count - 1).map(name => ({ name, isCPU: true }))];
         this.startGame({ players, options: { table: this.settings.table } });
     }
 
     stopGame() {
+        this.cancelResult?.();
+        this.cancelResult = null;
         this.controller?.stop();
         this.controller = null;
         if ($('#result').open) $('#result').close();
@@ -154,6 +161,8 @@ export default class UI {
         });
         $('#again').addEventListener('click', () => {
             if (!this.controller?.isOnline) return this.newGame();
+            this.cancelResult?.();
+            this.cancelResult = null;
             document.querySelectorAll('dialog[open]').forEach(d => d.close());
             this.online.rematch(); // ロビーを出し、ホストの「もう一度」で再戦する
         });
@@ -287,7 +296,17 @@ export default class UI {
         this.playSounds(view, fresh);
         if (fresh.some(e => e.type === 'lastRound')) this.toast('最後のラウンドのカードが出ました。このラウンドで終わりです');
         else if (fresh.some(e => e.type === 'roundEnd') && view.phase !== 'end') this.toast(`第${view.round}ラウンド`);
-        if (view.phase === 'end' && !$('#result').open) Motion.afterIdle(() => this.showResult(), 500);
+        if (view.phase === 'end' && !this.resultShown) {
+            this.resultShown = true;
+            // 取り消しを覚えておく。再戦・ホーム移動などで古い対戦の結果が出ないようにする
+            const controller = this.controller;
+            this.cancelResult?.();
+            this.cancelResult = Motion.afterIdle(() => {
+                this.cancelResult = null;
+                if (this.controller !== controller || this.view?.phase !== 'end') return;
+                this.showResult();
+            }, 500);
+        }
     }
 
     renderTop() {

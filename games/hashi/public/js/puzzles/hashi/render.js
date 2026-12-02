@@ -16,6 +16,8 @@ const CSS = `
 .hashi .cell-mark.recommended { fill: var(--hint-fill); }
 .hashi .bridge { stroke: var(--ink); stroke-linecap: round; }
 .hashi .bridge.preview { stroke: var(--accent); opacity: .7; }
+.hashi .bridge.enter { animation: bridge-in calc(.18s * var(--motion-scale, 1)) ease-out; }
+@keyframes bridge-in { from { opacity: 0; } }
 .hashi .island circle { fill: var(--paper); stroke: var(--ink); stroke-width: 2; }
 .hashi .island text { fill: var(--ink); font-weight: 800; text-anchor: middle; dominant-baseline: central; font-variant-numeric: tabular-nums; pointer-events: none; }
 .hashi .island.done circle { fill: var(--clue-band); stroke: var(--ink-soft); }
@@ -34,6 +36,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     const islandAt = new Map(islands.map(([cell], i) => [cell, i]));
     let state = initial;
     let decoration = {};
+    let prevBridges = null; // 前に描いた橋の本数（新しく架けた橋だけを軽く現れさせる）
     let drag = null; // { cell, x, y, island, edge }
 
     const root = document.createElement('div');
@@ -90,7 +93,11 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
 
     const paint = () => {
         const lines = [];
-        state.bridges.forEach((count, e) => { if (count) lines.push(...bridgeLines(e, count)); });
+        state.bridges.forEach((count, e) => {
+            if (!count) return;
+            const entered = prevBridges && prevBridges[e] !== count;
+            lines.push(...bridgeLines(e, count, entered ? ' enter' : ''));
+        });
         if (drag && drag.edge >= 0) lines.push(...bridgeLines(drag.edge, (state.bridges[drag.edge] + 1) % 3 || 0, ' preview'));
         bridgeLayer.replaceChildren(...lines);
         const errors = new Set(decoration.errors ?? []);
@@ -103,6 +110,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
             node.classList.toggle('recommended', lit.has(islands[i][0]));
         });
         root.classList.toggle('solved', Boolean(decoration.solved));
+        prevBridges = state.bridges.slice();
     };
 
     // 押した位置（マスの単位）

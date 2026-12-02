@@ -73,7 +73,7 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
     border-radius: 5px;
     overflow: hidden;
     box-shadow: 0 0 0 1px rgba(0, 0, 0, .5), 0 2px 4px rgba(0, 0, 0, .4);
-    transition: transform .15s;
+    transition: transform calc(.15s * var(--motion-scale, 1));
 }
 .hcard.action { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; background: linear-gradient(160deg, #5b6f86, #36475a); }
 .a-break { background: linear-gradient(160deg, #a4473d, #6d2a24) !important; }
@@ -108,7 +108,7 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
     font-size: 16px;
     font-weight: 800;
     cursor: pointer;
-    transition: transform .08s, box-shadow .08s;
+    transition: transform calc(.08s * var(--motion-scale, 1)), box-shadow calc(.08s * var(--motion-scale, 1));
 }
 .btn.primary { color: #3a2600; background: linear-gradient(#f6cd70, var(--accent)); box-shadow: 0 4px 0 var(--accent-deep); }
 .btn.secondary { color: #fff; background: linear-gradient(#7a5a3c, #5a4129); box-shadow: 0 4px 0 #3a2a1a; }
@@ -281,7 +281,7 @@ dialog h2:focus-visible { outline: none; }
     transform: translateX(-50%);
     opacity: 0;
     pointer-events: none;
-    transition: opacity .2s;
+    transition: opacity calc(.2s * var(--motion-scale, 1));
 }
 .toast.show { opacity: 1; }
 

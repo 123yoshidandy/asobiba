@@ -8,7 +8,7 @@ import { CARDS, WONDERS, TOKENS, TOKEN_ORDER, WONDER_ORDER, RESOURCES, COLORS, C
 import LocalGameController, { loadSavedGame, clearSavedGame, CPU_PLAY_DELAY_MS } from './game-controller.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl, GAME } from './online-config.js';
-import { recordResult } from './netplay/user-stats.js';
+import { currentUser, recordResult } from './netplay/user-stats.js';
 import { PLAYERS } from './game.js';
 import { CPU_LEVELS } from './cpu-player.js';
 import { music } from './music.js';
@@ -166,7 +166,7 @@ export default class UI {
     }
 
     newGame() {
-        const players = [{ name: 'あなた', isCPU: false }, { name: CPU_NAME, isCPU: true, cpuLevel: this.settings.level }];
+        const players = [{ name: currentUser() || 'あなた', isCPU: false }, { name: CPU_NAME, isCPU: true, cpuLevel: this.settings.level }];
         this.startGame({ players, options: {} });
     }
 

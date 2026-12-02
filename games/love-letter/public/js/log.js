@@ -4,11 +4,12 @@
  */
 
 import { cardName } from './cards.js';
+import { currentUser } from './netplay/user-stats.js';
 
 const ONLY_YOU = '（あなただけ）';
 
 export function describeEvent(event, view) {
-    const name = seat => (seat === view.seat ? 'あなた' : view.players[seat].name);
+    const name = seat => (seat === view.seat ? (currentUser() || 'あなた') : view.players[seat].name);
     const c = value => `「${cardName(value)}」`;
     const s = event.secret;
     switch (event.type) {

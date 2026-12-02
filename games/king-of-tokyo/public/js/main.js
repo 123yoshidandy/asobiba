@@ -12,7 +12,7 @@ import { music } from './music.js';
 import { MIN_PLAYERS, MAX_PLAYERS } from './game.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl } from './online-config.js';
-import { recordResult } from './netplay/user-stats.js';
+import { currentUser, recordResult } from './netplay/user-stats.js';
 import * as Motion from './motion/motion.js';
 
 const $ = id => document.getElementById(id);
@@ -94,7 +94,7 @@ function freshUi() {
     return { key: null, kept: new Set(), card: null, change: null };
 }
 
-const nameOf = seat => (seat === view.seat ? 'あなた' : view.players[seat].name);
+const nameOf = seat => (seat === view.seat ? (currentUser() || 'あなた') : view.players[seat].name);
 const mine = kind => view?.decision && view.decision.seat === view.seat && (!kind || view.decision.kind === kind);
 
 // ---------- 画面の切り替え ----------
@@ -121,7 +121,7 @@ function drawTitleArt() {
 // ---------- ゲームの開始 ----------
 
 function newSetup() {
-    const players = [{ name: 'あなた', isCPU: false }];
+    const players = [{ name: currentUser() || 'あなた', isCPU: false }];
     for (let i = 1; i < settings.count; i++) players.push({ name: CPU_NAMES[i - 1], isCPU: true });
     return { players, options: { seed: createSeed() }, level: settings.level };
 }
@@ -360,7 +360,7 @@ function renderMonsters() {
         return `<button class="${cls}" data-seat="${p.id}" style="--c:${monsterOf(p.monster).color}">
             <span class="mon-face">${monsterSvg(p.monster, 34)}${where}</span>
             <span class="mon-info">
-                <span class="mon-name">${escapeHtml(p.id === view.seat ? 'あなた' : p.name)}</span>
+                <span class="mon-name">${escapeHtml(p.id === view.seat ? (currentUser() || 'あなた') : p.name)}</span>
                 <span class="mon-stats"><span data-stat="vp">${icon.vp}${p.vp}</span><span data-stat="hp">${icon.hp}${p.alive ? p.health : 0}</span><span data-stat="energy">${icon.energy}${p.energy}</span></span>
                 <span class="mon-extra">${p.cards.length ? `<span class="tok cards">カード${p.cards.length}</span>` : ''}${tokens}${p.alive ? '' : '<span class="tok">退場</span>'}</span>
             </span>

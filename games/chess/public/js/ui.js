@@ -15,7 +15,7 @@ import { reading, isLow, formatClock } from './clock.js';
 import { symbolsSvg, pieceSvg, PIECE_NAME, COLOR_NAME } from './art.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
-import { recordResult, outcomeFromWinners } from './netplay/user-stats.js';
+import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-stats.js';
 import { getServerUrl } from './online-config.js';
 import * as Motion from './motion/motion.js';
 
@@ -210,7 +210,7 @@ export default class UI {
         const clock = CLOCK_PRESETS[this.settings.clock]?.clock ?? null;
         const players = mode === 'two'
             ? [{ name: '白', isCPU: false }, { name: '黒', isCPU: false }]
-            : [{ name: 'あなた', isCPU: false }, { name: 'CPU', isCPU: true, cpuLevel: level }];
+            : [{ name: currentUser() || 'あなた', isCPU: false }, { name: 'CPU', isCPU: true, cpuLevel: level }];
         if (mode === 'cpu' && color === 'b') players.reverse();
         this.startGame({ players, options: { ...(clock ? { clock } : {}), startedAt: Date.now() } });
     }
@@ -477,7 +477,7 @@ export default class UI {
         const p = view.players[seat];
         if (p.isCPU) return `CPU（${LEVEL_NAMES[p.cpuLevel] ?? 'ふつう'}）`;
         if (this.controller?.isOnline) return seat === view.you ? 'あなた' : p.name;
-        return view.players.some(q => q.isCPU) ? 'あなた' : COLOR_NAME[seat];
+        return view.players.some(q => q.isCPU) ? p.name : COLOR_NAME[seat];
     }
 
     renderSides(view) {

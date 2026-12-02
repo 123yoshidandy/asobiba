@@ -17,7 +17,8 @@ import { HELP_HTML } from './help.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl, GAME } from './online-config.js';
-import { recordResult } from './netplay/user-stats.js';
+import { currentUser, recordResult } from './netplay/user-stats.js';
+import * as Motion from './motion/motion.js';
 
 // オンラインのコントローラーを、画面が使うローカルの形（send(seat, command)・canControl(seat) など）に合わせる
 // オンラインでは自分の席だけを動かす。ヒントはない
@@ -38,7 +39,7 @@ function onlineAdapter(net) {
 
 const SETTINGS_KEY = 'pokemon-battle.settings';
 const AUTO_DELAY_MS = 450;
-const reduceMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+const reduceMotion = () => !Motion.enabled(); // 速さが「なし」（動きを減らす設定を含む）
 
 const $ = (id) => document.getElementById(id);
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -92,6 +93,7 @@ export default class UI {
         this.hint = null;        // { key, command }
         this.autoOnce = false;   // 「全員おまかせ」：このフェイズだけ自動で動かす
         this.autoTimer = null;
+        this.resultTimer = null;
         this.resultShown = false;
         this.teamSent = false;
         this.teamSetupOpened = false;
@@ -121,6 +123,11 @@ export default class UI {
         this.bindTitle();
         this.bindTeam();
         this.bindGame();
+        // 動きの速さ：CSS の長さに倍率を渡し、タイトル画面に切り替えを出す
+        const applyScale = () => document.documentElement.style.setProperty('--motion-scale', String(Motion.speedScale()));
+        applyScale();
+        Motion.onSpeedChange(applyScale);
+        Motion.mountSpeedSetting($('motion-setting'), { label: '' });
         window.addEventListener('resize', () => this.fitBoard());
         document.addEventListener('contextmenu', event => {
             if (!event.target.closest('input, textarea, select')) event.preventDefault();
@@ -165,7 +172,9 @@ export default class UI {
     showTitle() {
         this.controller?.stop();
         this.controller = null;
-        clearTimeout(this.autoTimer);
+        this.autoTimer?.();
+        this.resultTimer?.();
+        this.resultTimer = null;
         this.closeSheet();
         this.showScreen('title');
         this.renderTitle();
@@ -175,7 +184,7 @@ export default class UI {
         clearSavedGame();
         const seed = Math.floor(Math.random() * 2 ** 32);
         this.startWith({
-            players: [{ name: 'あなた', isCPU: false }, { name: 'CPU', isCPU: true }],
+            players: [{ name: currentUser() || 'あなた', isCPU: false }, { name: 'CPU', isCPU: true }],
             options: { seed, first: 0, level: this.settings.level },
             team: this.team
         });
@@ -211,6 +220,8 @@ export default class UI {
     // ローカル対戦とオンライン対戦で同じ：前の対戦の表示を消して、コントローラーのビューを描く
     beginGame(controller) {
         if (this.controller !== controller) this.controller?.stop();
+        this.resultTimer?.();
+        this.resultTimer = null;
         this.resultShown = false;
         this.teamSent = false;
         this.teamSetupOpened = false;
@@ -458,7 +469,7 @@ export default class UI {
             // ローカル対戦の結果を、ログインしている人の記録に送る（オンライン対戦はサーバーが記録する）
             const outcome = v.result.winner === null ? 'draw' : v.result.winner === v.you ? 'win' : 'loss';
             if (!this.controller.isOnline) recordResult({ game: GAME, id: `${GAME}-${this.controller.seed}`, outcome });
-            setTimeout(() => this.openResult(), 900);
+            this.resultTimer = Motion.afterIdle(() => this.openResult(), 900);
         }
         this.scheduleAuto();
     }
@@ -478,9 +489,9 @@ export default class UI {
 
     // AUTO か「全員おまかせ」のとき、自分のフェイズを1体ずつ戦術ルールで動かす
     scheduleAuto() {
-        clearTimeout(this.autoTimer);
+        this.autoTimer?.();
         if (!(this.settings.auto || this.autoOnce) || !this.isMyTurn() || this.sheetKind) return;
-        this.autoTimer = setTimeout(() => {
+        this.autoTimer = Motion.afterIdle(() => {
             if (!(this.settings.auto || this.autoOnce) || !this.isMyTurn() || this.controller?.awaitingResponse) return;
             const i = this.view.sides[this.you].units.findIndex(u => !u.fainted && !u.acted);
             if (i >= 0) this.send({ type: 'auto', unit: i });
@@ -764,7 +775,7 @@ export default class UI {
             el.style.transform = `translate(${p.x * 100}%, ${p.y * 100}%)`;
             el.innerHTML = `<b>${e.hit ? `-${e.damage}` : 'はずれ'}</b>${e.hit && e.eff !== 1 ? `<small>${e.eff === 0 ? 'こうかなし' : e.eff > 1 ? 'ばつぐん' : 'いまひとつ'}</small>` : ''}`;
             fx.appendChild(el);
-            setTimeout(() => el.remove(), reduceMotion() ? 900 : 1300);
+            setTimeout(() => el.remove(), Motion.ms(1300));
             const target = $(`u-${1 - e.seat}-${e.target}`);
             if (e.hit && target && !reduceMotion()) {
                 target.classList.remove('shake');
@@ -805,7 +816,7 @@ export default class UI {
 
     openSheet({ kind, title, html, items = [] }) {
         this.sheetKind = kind;
-        clearTimeout(this.autoTimer);
+        this.autoTimer?.();
         $('sheet-title').textContent = title;
         $('sheet-body').innerHTML = html;
         $('sheet-body').onclick = null;

@@ -8,7 +8,7 @@ import LocalGameController, { loadSavedGame, clearSavedGame } from './game-contr
 import { CPU_LEVELS, suggest } from './cpu-player.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
-import { recordResult, outcomeFromWinners } from './netplay/user-stats.js';
+import { currentUser, recordResult, outcomeFromWinners } from './netplay/user-stats.js';
 import { getServerUrl, GAME } from './online-config.js';
 
 // 自分の操作の効果音（買ったときは、出来事から pay にする）
@@ -141,7 +141,7 @@ export default class UI {
 
     newGame() {
         const { count, level } = this.settings;
-        const players = [{ name: 'あなた', isCPU: false },
+        const players = [{ name: currentUser() || 'あなた', isCPU: false },
             ...CPU_NAMES.slice(0, count - 1).map(name => ({ name, isCPU: true, cpuLevel: level }))];
         this.startGame({ players, options: {} });
     }
@@ -409,7 +409,7 @@ export default class UI {
     }
 
     statusText(view) {
-        const name = (s) => (s === view.you ? 'あなた' : escapeHtml(view.players[s].name));
+        const name = (s) => (s === view.you ? escapeHtml(currentUser() || 'あなた') : escapeHtml(view.players[s].name));
         const a = view.auction;
         if (view.phase === 'end') return '<span class="who">終わり</span>';
         if (view.phase === 'play') return view.auctioneer === view.you ? '<span class="who me">あなたが出す番</span>' : `<span class="who">${name(view.auctioneer)}が出す番</span>`;
@@ -457,7 +457,7 @@ export default class UI {
     }
 
     renderStage(view) {
-        const name = (s) => (s === view.you ? 'あなた' : escapeHtml(view.players[s].name));
+        const name = (s) => (s === view.you ? escapeHtml(currentUser() || 'あなた') : escapeHtml(view.players[s].name));
         let html = '';
         if (view.lot) {
             const a = view.auction;
@@ -538,7 +538,7 @@ export default class UI {
     // ---- ダイアログ ----
 
     showRound(view, h) {
-        const name = (s) => (s === view.you ? 'あなた' : escapeHtml(view.players[s].name));
+        const name = (s) => (s === view.you ? escapeHtml(currentUser() || 'あなた') : escapeHtml(view.players[s].name));
         $('#round-title').textContent = `第${h.round}回の結果`;
         const ranks = ARTISTS.map((artist, a) => {
             const place = h.rank.indexOf(a);

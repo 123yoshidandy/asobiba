@@ -6,7 +6,7 @@
 import LocalGameController, { loadSavedGame, clearSavedGame } from './game-controller.js';
 import OnlineGameController, { loadOnlineSession } from './online-controller.js';
 import { getServerUrl, hasServer } from './online-config.js';
-import { recordResult } from './netplay/user-stats.js';
+import { currentUser, recordResult } from './netplay/user-stats.js';
 import Game, {
     MIN_PLAYERS, MAX_PLAYERS, RESOURCES, RESOURCE_NAMES, COSTS, DEV_NAMES, PIECE_NAMES, hasCards, countCards
 } from './game.js';
@@ -18,6 +18,7 @@ import { music } from './music.js';
 import { renderCoach } from './coach.js';
 import { renderHelpPictures } from './help-pictures.js';
 import { playAnimations } from './animator.js';
+import * as Motion from './motion/motion.js';
 
 const SETUP_KEY = 'katan.setup'; // 開始画面で選んだ人数・名前・CPU
 const ASSIST_KEY = 'katan.assist'; // アシスト（おすすめの手・出やすさなど）の ON/OFF
@@ -132,10 +133,19 @@ export default class UI {
         renderHelpPictures($('help-dialog'));
         this.renderHelpSamples();
         this.bindEvents();
+        this.setupMotionSetting();
         this.renderTitleArt();
         this.renderSoundButtons();
         this.renderAssistButtons();
         $('open-online').classList.toggle('hidden', !hasServer());
+    }
+
+    // 動きの速さの設定（設定ダイアログ）。CSS の動きの長さは --motion-scale に合わせる
+    setupMotionSetting() {
+        const applyScale = () => document.documentElement.style.setProperty('--motion-scale', String(Motion.speedScale()));
+        applyScale();
+        Motion.onSpeedChange(applyScale);
+        Motion.mountSpeedSetting($('motion-setting'), { label: '' });
     }
 
     // ===== 画面の切り替え =====
@@ -457,7 +467,7 @@ export default class UI {
         const list = $('seat-list');
         list.replaceChildren();
         for (let i = 0; i < this.playerCount; i++) {
-            const saved = savedSeats[i] ?? { name: i === 0 ? 'あなた' : `CPU${i}`, isCPU: i !== 0 };
+            const saved = savedSeats[i] ?? { name: i === 0 ? (currentUser() || 'あなた') : `CPU${i}`, isCPU: i !== 0 };
             const row = element('div', { className: 'seat' });
             const swatch = element('span', { className: 'swatch' });
             swatch.style.background = PLAYER_COLORS[i];
@@ -1016,7 +1026,7 @@ export default class UI {
         // 見ている人から見て「出す・渡す」と「もらう」を書く（自分がもらう側は緑）
         const deal = (label, cards, mine) => element('span', { className: `deal ${mine ? 'receive' : 'pay'}` }, [element('span', { className: 'deal-label', text: label }), cardsLine(cards)]);
         const offer = element('div', { className: 'offer' });
-        if (from === view.me) offer.append(element('span', { className: 'who', text: 'あなた' }), deal('出す', trade.give, false), deal('もらう', trade.get, true));
+        if (from === view.me) offer.append(element('span', { className: 'who', text: from.name }), deal('出す', trade.give, false), deal('もらう', trade.get, true));
         else offer.append(element('span', { className: 'who', text: `${from.name}から` }), deal('もらう', trade.give, true), deal('渡す', trade.get, false));
         box.append(offer);
 

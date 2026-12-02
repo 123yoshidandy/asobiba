@@ -5,7 +5,7 @@
 
 import LocalGameController, { CPU_STEP_DELAY_MS } from './game-controller.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
-import { recordResult, outcomeFromWinners } from './netplay/user-stats.js';
+import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-stats.js';
 import { getServerUrl, GAME } from './online-config.js';
 import BoardView, { TILE_COLORS, improvementIcon } from './board.js';
 import {
@@ -19,7 +19,7 @@ import { music } from './music.js';
 import * as Motion from './motion/motion.js';
 
 const CPU_NAMES = ['ハル', 'ミオ', 'ソラ'];
-const HUMAN_NAME = 'あなた';
+const HUMAN_NAME = () => currentUser() || 'あなた';
 const BAMBOO = { green: '#3f8f2f', yellow: '#c99a12', pink: '#d0507a' };
 
 const $ = selector => document.querySelector(selector);
@@ -140,7 +140,7 @@ function renderTitle() {
 }
 
 function newSetup() {
-    const players = [{ name: HUMAN_NAME, isCPU: false }];
+    const players = [{ name: HUMAN_NAME(), isCPU: false }];
     for (let i = 1; i < app.settings.count; i++) players.push({ name: CPU_NAMES[i - 1], isCPU: true });
     return { players, level: app.settings.level };
 }

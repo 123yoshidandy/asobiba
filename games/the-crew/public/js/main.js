@@ -10,13 +10,13 @@ import { CPU_HELP } from './cpu.js';
 import * as storage from './storage.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
-import { recordResult } from './netplay/user-stats.js';
+import { recordResult, currentUser } from './netplay/user-stats.js';
 import { getServerUrl, GAME } from './online-config.js';
 import * as Motion from './motion/motion.js';
 import { measure, animate, trickKey } from './animator.js';
 
 const CPU_NAMES = ['ハル', 'ミオ', 'ソラ', 'レン'];
-const HUMAN_NAME = 'あなた';
+const HUMAN_NAME = () => currentUser() || 'あなた';
 const MISSION_COUNT = 50;
 
 const $ = selector => document.querySelector(selector);
@@ -78,7 +78,7 @@ function commHtml(comm) {
     return `<span class="comm${comm.played ? ' played' : ''}">${cardHtml(comm.card)}<span class="dot ${pos}"></span></span>`;
 }
 
-const name = (view, seat) => (seat === view.viewer ? HUMAN_NAME : view.players[seat]?.name ?? '');
+const name = (view, seat) => (seat === view.viewer ? HUMAN_NAME() : view.players[seat]?.name ?? '');
 const POSITION_TEXT = { top: '上', single: '唯一', bottom: '下' };
 
 function specialText(mission) {
@@ -151,7 +151,7 @@ function renderTitle() {
 }
 
 function newSetup(mission = selectedMission()) {
-    const players = [{ name: HUMAN_NAME, isCPU: false }];
+    const players = [{ name: HUMAN_NAME(), isCPU: false }];
     for (let i = 1; i < app.settings.count; i++) players.push({ name: CPU_NAMES[i - 1], isCPU: true });
     return { players, mission };
 }
@@ -620,7 +620,7 @@ function renderMe(view) {
     }).join('');
     const stats = `取${p.tricksWon}・手${p.handCount}`;
     me.innerHTML = `<div class="me-head">
-            <div class="seat-name"><span class="pname">${view.commander === seat ? ROCKET_ICON : ''}${HUMAN_NAME}</span><span class="stats">${stats}</span></div>
+            <div class="seat-name"><span class="pname">${view.commander === seat ? ROCKET_ICON : ''}${escapeHtml(HUMAN_NAME())}</span><span class="stats">${stats}</span></div>
             <div class="seat-comm mini">${commHtml(view.comms[seat])}</div>
             <div class="seat-tasks mini" data-count="${tasks.length}">${tasks.length ? tasks.map(t => taskHtml(t)).join('') : '<span class="empty-note">課題なし</span>'}${seatTags(view, seat)}</div>
         </div>

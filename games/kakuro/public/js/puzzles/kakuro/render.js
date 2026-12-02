@@ -24,6 +24,8 @@ const CSS = `
 .kkr .sum.done { fill-opacity: .45; }
 .kkr .sum.active { fill: #fff; }
 .kkr .value { fill: var(--accent-strong); font-weight: 600; text-anchor: middle; dominant-baseline: central; }
+.kkr .value.enter { animation: value-in calc(.18s * var(--motion-scale, 1)) ease-out; transform-box: fill-box; transform-origin: center; }
+@keyframes value-in { from { opacity: 0; transform: scale(.5); } }
 .kkr .value.error { fill: var(--error); }
 .kkr .note { fill: var(--ink-soft); text-anchor: middle; dominant-baseline: central; }
 .kkr.solved .frame { stroke: var(--accent-strong); }
@@ -47,6 +49,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     const { runs, cellRuns } = layout(puzzle);
     let state = initial;
     let decoration = {};
+    let prevValues = null; // 前に描いた数字（新しく入れた数字だけを軽く現れさせる）
     let selected = -1;
     let memo = false;
     let lastHighlight = '';
@@ -121,7 +124,8 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
             const x = (i % w) + 0.5;
             const y = Math.floor(i / w) + 0.5;
             if (state.values[i]) {
-                const text = svg('text', { class: `value${errors.has(i) ? ' error' : ''}`, x, y: y + 0.03, 'font-size': 0.62 });
+                const entered = prevValues && prevValues[i] !== state.values[i];
+                const text = svg('text', { class: `value${errors.has(i) ? ' error' : ''}${entered ? ' enter' : ''}`, x, y: y + 0.03, 'font-size': 0.62 });
                 text.textContent = String(state.values[i]);
                 texts.push(text);
                 return;
@@ -139,6 +143,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         textLayer.replaceChildren(...texts);
         pad.classList.toggle('memo', memo);
         root.classList.toggle('solved', Boolean(decoration.solved));
+        prevValues = state.values.slice();
     };
 
     const enter = (digit) => {

@@ -7,6 +7,7 @@
 
 import { injectStyle, el, svg, observeSize, cellAt } from '../common/dom.js';
 import { shapeOf, EMPTY, TENT, GRASS } from './logic.js';
+import * as Motion from '../../motion/motion.js';
 
 const CSS = `
 .tents { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; --grass: color-mix(in srgb, #7cb35a 28%, var(--cell-bg)); --leaf: #3f8a4a; --trunk: #8a5a32; --canvas: #d9822b; }
@@ -23,6 +24,7 @@ const CSS = `
 .tents .leaf { fill: var(--leaf); }
 .tents .trunk { fill: var(--trunk); }
 .tents .tent { fill: var(--canvas); stroke: var(--ink); stroke-width: 1.5; stroke-linejoin: round; }
+.tents .piece { transform-box: fill-box; transform-origin: center; }
 .tents .tent.error { fill: var(--error); }
 .tents .door { fill: var(--ink); opacity: .55; }
 .tents .tuft { stroke: var(--leaf); stroke-width: 1.5; stroke-linecap: round; fill: none; opacity: .7; }
@@ -93,7 +95,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     const tent = (cell, error) => {
         const x = xOf(cell) + 0.5;
         const y = yOf(cell) + 0.5;
-        const group = svg('g');
+        const group = svg('g', { class: 'piece' });
         group.append(svg('path', { class: `tent${error ? ' error' : ''}`, d: `M${x} ${y - 0.32} L${x + 0.34} ${y + 0.28} L${x - 0.34} ${y + 0.28} Z`, 'vector-effect': 'non-scaling-stroke' }));
         group.append(svg('path', { class: 'door', d: `M${x} ${y - 0.02} L${x + 0.11} ${y + 0.28} L${x - 0.11} ${y + 0.28} Z` }));
         return group;
@@ -104,6 +106,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         return svg('path', { class: 'tuft', d: `M${x - 0.12} ${y} l-0.05 -0.14 M${x} ${y} l0 -0.18 M${x + 0.12} ${y} l0.05 -0.14`, 'vector-effect': 'non-scaling-stroke' });
     };
 
+    let prevShown = null; // 前回描いた並び（新しく置かれたテントを見つけるため）
     const paint = () => {
         const shown = state.cells.slice();
         if (stroke?.moved) stroke.cells.forEach(cell => { if (shown[cell] !== TENT) shown[cell] = stroke.value; });
@@ -120,11 +123,19 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
             clues[k].classList.toggle('done', count === line.need);
             clues[k].classList.toggle('error', errorLines.has(`${line.kind}:${line.index}`));
         });
-        pieceLayer.replaceChildren(...shown.map((value, cell) => {
+        const pieces = shown.map((value, cell) => {
             if (isTree[cell]) return null;
-            if (value === TENT) return tent(cell, errorCells.has(cell));
-            return value === GRASS ? tuft(cell) : null;
-        }).filter(Boolean));
+            if (value === TENT) return { cell, node: tent(cell, errorCells.has(cell)) };
+            return value === GRASS ? { cell, node: tuft(cell) } : null;
+        }).filter(Boolean);
+        pieceLayer.replaceChildren(...pieces.map(piece => piece.node));
+        // 新しく置かれたテントは、はねて出す（最初の描画と、なぞりの途中では出さない）
+        if (prevShown && !stroke) {
+            pieces.forEach(({ cell, node }) => {
+                if (shown[cell] === TENT && prevShown[cell] !== TENT) Motion.popIn(node);
+            });
+        }
+        prevShown = shown.slice();
         const highlight = new Set(decoration.highlight ?? []);
         marks.forEach((mark, i) => mark.classList.toggle('recommended', highlight.has(i)));
         root.classList.toggle('solved', Boolean(decoration.solved));

@@ -9,6 +9,7 @@ import Game, { RESOURCES } from './game.js';
 import { GEOMETRY } from './board.js';
 import { createGameView, hydrateGameView } from './game-view.js';
 import { runCpuStep, isCpuTurn, cpuActor, setupCpuSeats, setupCpuDelay } from './cpu-player.js';
+import * as Motion from './motion/motion.js';
 
 const CPU_STEP_DELAY_MS = 700; // CPUの手は1手ずつ間を置いて見せる
 const REALTIME_CPU_STEP_DELAY_MS = 350; // リアルタイムモードでは、CPU が並んで動くので間を短くする
@@ -96,13 +97,14 @@ export default class LocalGameController {
     }
 
     scheduleCpu() {
-        clearTimeout(this.cpuTimer);
+        this.cpuTimer?.();
         if (this.game.isRealtimeSetup()) {
             this.scheduleSetupCpu();
             return;
         }
         if (!isCpuTurn(this.game)) return;
-        this.cpuTimer = setTimeout(() => {
+        // 演出の動きが終わってから、間を置いて CPU が打つ
+        this.cpuTimer = Motion.afterIdle(() => {
             // どこで例外が出ても、必ず次の手を予約する（対戦が止まらないように）
             try {
                 this.stepCpu();
@@ -126,7 +128,7 @@ export default class LocalGameController {
         const now = Date.now();
         seats.forEach(seat => { this.setupDueAt[seat] ??= now + setupCpuDelay(this.game, seat); });
         const next = Math.min(...seats.map(seat => this.setupDueAt[seat]));
-        this.cpuTimer = setTimeout(() => {
+        this.cpuTimer = Motion.afterIdle(() => {
             const time = Date.now();
             try {
                 seats.filter(seat => this.setupDueAt[seat] <= time && this.game.isRealtimeSetup()).forEach(seat => {
@@ -163,7 +165,7 @@ export default class LocalGameController {
     }
 
     stop() {
-        clearTimeout(this.cpuTimer);
+        this.cpuTimer?.();
     }
 }
 

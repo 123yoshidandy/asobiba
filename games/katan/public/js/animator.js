@@ -14,6 +14,7 @@
 import { GEOMETRY } from './board.js';
 import { HEX_SIZE, resourceIcon } from './board-view.js';
 import { RESOURCES, DEV_NAMES } from './game.js';
+import * as Motion from './motion/motion.js';
 
 const FLIGHT_MS = 560;   // カードが飛ぶ時間
 const THROW_MS = 700;    // サイコロを投げてから止まるまで
@@ -28,7 +29,7 @@ const MAX_EVENTS = 12;   // 1度に見せるイベントの上限（再接続な
 const MAX_WAIT_MS = 400; // 前の演出の終わりを待つ上限（CPU の手が続いても遅れがたまらないように）
 const AWARD_NAMES = { longestRoad: '交易路', largestArmy: '騎士力' };
 
-const reducedMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+const reducedMotion = () => !Motion.enabled();
 
 let busyUntil = 0; // 今の演出が一通り終わる時刻（performance.now）
 
@@ -70,6 +71,8 @@ export function playAnimations(previous, view, refs) {
         }
     });
     busyUntil = now + t;
+    // 動きの長さを Motion に数えさせ、CPU の手が動き終わってから進むようにする
+    Motion.hold(t);
 }
 
 // ===== 描き直しをまたぐ動き =====
@@ -268,7 +271,7 @@ function createStage(view, refs) {
             }
             node.style.opacity = '0';
             fx.append(node);
-            const animation = node.animate(frames, { duration: total, delay, easing: 'cubic-bezier(0.45, 0, 0.35, 1)', fill: 'backwards' });
+            const animation = node.animate(frames, { duration: Motion.ms(total), delay: Motion.ms(delay), easing: 'cubic-bezier(0.45, 0, 0.35, 1)', fill: 'backwards' });
             const done = () => node.remove();
             animation.finished.then(() => {
                 done();
@@ -341,7 +344,7 @@ function createStage(view, refs) {
                 frames.push({ offset: 1, transform: `${rest} rotate(0deg) scale(1)`, opacity: 0 });
                 die.style.opacity = '0';
                 fx.append(die);
-                const animation = die.animate(frames, { duration: total, delay: delay + i * 40, easing: 'linear', fill: 'backwards' });
+                const animation = die.animate(frames, { duration: Motion.ms(total), delay: Motion.ms(delay + i * 40), easing: 'linear', fill: 'backwards' });
                 const done = () => die.remove();
                 animation.finished.then(done, done);
                 setTimeout(done, delay + total + 1000);
@@ -349,7 +352,7 @@ function createStage(view, refs) {
             // 左下の欄のサイコロは、投げたサイコロが止まってから出す
             [...refs.dice.querySelectorAll('.die')].forEach((_, i) => {
                 animateLasting(refs.dice, '.die', i, [{ opacity: 0 }, { opacity: 0, offset: 0.8 }, { opacity: 1 }],
-                    { duration: THROW_MS + DICE_HOLD_MS * 0.6, delay, fill: 'backwards' });
+                    { duration: Motion.ms(THROW_MS + DICE_HOLD_MS * 0.6), delay: Motion.ms(delay), fill: 'backwards' });
             });
         },
 
@@ -363,7 +366,7 @@ function createStage(view, refs) {
                 { translate: '0 0', offset: 0.72, easing: 'ease-out' },
                 { translate: '0 -7px', offset: 0.86, easing: 'ease-in' },
                 { translate: '0 0' }
-            ], { duration: DROP_MS, delay, easing: 'cubic-bezier(0.55, 0, 1, 0.45)', fill: 'backwards' });
+            ], { duration: Motion.ms(DROP_MS), delay: Motion.ms(delay), easing: 'cubic-bezier(0.55, 0, 1, 0.45)', fill: 'backwards' });
         },
 
         // 盗賊を前のタイルから、弧を描いて跳ばす
@@ -384,7 +387,7 @@ function createStage(view, refs) {
             }
             frames.push({ offset: 0.92, translate: '0 -6px' });
             frames.push({ offset: 1, translate: '0 0' });
-            animateLasting(board, '.robber', 0, frames, { duration: ROBBER_MS, delay, easing: 'ease-in-out', fill: 'backwards' });
+            animateLasting(board, '.robber', 0, frames, { duration: Motion.ms(ROBBER_MS), delay: Motion.ms(delay), easing: 'ease-in-out', fill: 'backwards' });
         }
     };
     return stage;
@@ -400,7 +403,7 @@ function dieElement(value, owner) {
 // 着いた先を小さく弾ませる
 function bump(el) {
     if (!el?.isConnected) return;
-    el.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.18)' }, { transform: 'scale(1)' }], { duration: 200, easing: 'ease-out' });
+    el.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.18)' }, { transform: 'scale(1)' }], { duration: Motion.ms(200), easing: 'ease-out' });
 }
 
 // ===== 飛ばすもの =====

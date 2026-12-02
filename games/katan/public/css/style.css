@@ -917,7 +917,7 @@ input {
     right: 34px;
     top: -6px;
     font-size: 1.4rem;
-    animation: pop 0.3s ease-out;
+    animation: pop calc(0.3s * var(--motion-scale, 1)) ease-out;
 }
 
 @keyframes pop {

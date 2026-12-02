@@ -6,11 +6,12 @@
 
 import { CARDS } from './cards.js';
 import { pathSvg, handCardHtml } from './art.js';
+import * as Motion from './motion/motion.js';
 
 const DURATION_MS = 480;
 const MAX_EVENTS = 8; // これより多く溜まっていたら（裏のタブから戻ったときなど）、動かさない
 
-const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+const reducedMotion = () => !Motion.enabled(); // 速さが「なし」（動きを減らす設定を含む）
 const rectOf = (el) => {
     const rect = el?.getBoundingClientRect();
     return rect && rect.width > 0 && rect.height > 0 ? rect : null;
@@ -45,13 +46,13 @@ function fly(html, from, to, { delay = 0, hide = null, size = null } = {}) {
         { transform: 'translate(0, 0) scale(1)' },
         { transform: `translate(${dx / 2}px, ${dy / 2 + lift}px) scale(${(1 + scale) / 2})`, offset: 0.5 },
         { transform: `translate(${dx}px, ${dy}px) scale(${scale})` }
-    ], { duration: DURATION_MS, delay, easing: 'cubic-bezier(.45,.05,.4,1)', fill: 'backwards' });
+    ], { duration: Motion.ms(DURATION_MS), delay: Motion.ms(delay), easing: 'cubic-bezier(.45,.05,.4,1)', fill: 'backwards' });
     const done = () => {
         el.remove();
         if (hide) hide.style.visibility = '';
     };
     animation.finished.then(done, done);
-    setTimeout(done, DURATION_MS + delay + 400);
+    setTimeout(done, Motion.ms(DURATION_MS) + Motion.ms(delay) + 400);
 }
 
 export function playEvents(events, before, { you }) {
@@ -71,4 +72,6 @@ export function playEvents(events, before, { you }) {
         }
         delay += 120;
     });
+    // カードが飛ぶ動きが終わるまで、CPU の手を待たせる
+    Motion.hold(DURATION_MS + delay);
 }

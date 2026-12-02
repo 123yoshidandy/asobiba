@@ -19,7 +19,7 @@ import * as Motion from './motion/motion.js';
 import * as PieceMotion from './piece-motion.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl, GAME } from './online-config.js';
-import { recordResult, outcomeFromWinners } from './netplay/user-stats.js';
+import { currentUser, recordResult, outcomeFromWinners } from './netplay/user-stats.js';
 import { MIN_PLAYERS, MAX_PLAYERS } from './game.js';
 
 // 自分の操作の音（書いていない行動は place）
@@ -172,7 +172,7 @@ export default class UI {
 
     newGame() {
         const { faction, cpus, level } = this.settings;
-        const players = [{ name: 'あなた', faction, isCPU: false },
+        const players = [{ name: currentUser() || 'あなた', faction, isCPU: false },
             ...opponentsFor(faction, cpus).map(f => ({ name: FACTION_INFO[f].name, faction: f, isCPU: true }))];
         this.startGame({ players, options: level === 'easy' ? { level } : {} });
     }

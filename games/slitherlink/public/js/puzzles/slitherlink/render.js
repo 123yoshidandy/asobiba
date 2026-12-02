@@ -22,6 +22,8 @@ const CSS = `
 .slither .cross { stroke: var(--ink-soft); stroke-linecap: round; }
 .slither .cross.preview { stroke: var(--accent); }
 .slither .hint-edge { stroke: var(--hint); stroke-linecap: round; opacity: .55; }
+.slither .edge.enter, .slither .cross.enter { animation: edge-in calc(.18s * var(--motion-scale, 1)) ease-out; }
+@keyframes edge-in { from { opacity: 0; } }
 .slither.solved .edge { stroke: var(--accent-strong); }
 .slither.solved .cross { display: none; }
 .slither-tools { display: flex; gap: 8px; }
@@ -39,6 +41,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     const geo = geometryOf(puzzle);
     let state = initial;
     let decoration = {};
+    let prevShown = null; // 前に描いた印（新しく付いた印だけを軽く現れさせる）
     let mode = LINE;
     let stroke = null; // なぞっている途中 { x, y, vertices, edges, value, dragging }
 
@@ -98,7 +101,8 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         const marks = [];
         shown.forEach((value, edge) => {
             const [x1, y1, x2, y2] = edgeXY(edge);
-            const extra = preview.has(edge) ? ' preview' : '';
+            const entered = prevShown && value !== EMPTY && value !== prevShown[edge] && !preview.has(edge);
+            const extra = preview.has(edge) ? ' preview' : entered ? ' enter' : '';
             if (value === LINE) marks.push(svg('line', { class: `edge${extra}`, x1, y1, x2, y2, 'stroke-width': 0.12 }));
             else if (value === CROSS) {
                 const cx = (x1 + x2) / 2;
@@ -126,6 +130,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         });
         dots.forEach((dot, v) => dot.classList.toggle('error', errorVertices.has(v)));
         root.classList.toggle('solved', Boolean(decoration.solved));
+        prevShown = shown;
     };
 
     // 画面の位置を、盤面の座標（マスの大きさを1として、左上の点が 0, 0）にする

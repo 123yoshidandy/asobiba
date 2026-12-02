@@ -14,7 +14,7 @@ import { music } from './music.js';
 import * as Motion from './motion/motion.js';
 import * as PieceMotion from './piece-motion.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
-import { recordResult, outcomeFromWinners } from './netplay/user-stats.js';
+import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-stats.js';
 import { getServerUrl, GAME } from './online-config.js';
 import { COLORS, COLOR_INFO, DYNASTIES } from './data.js';
 import { COLS, ROWS, CELL_COUNT, RIVER, rowOf, colOf, squareCells } from './board.js';
@@ -140,7 +140,7 @@ export default class UI {
 
     newGame() {
         const { count, level } = this.settings;
-        const players = [{ name: 'あなた', isCPU: false },
+        const players = [{ name: currentUser() || 'あなた', isCPU: false },
             ...CPU_NAMES.slice(0, count - 1).map(name => ({ name, isCPU: true, cpuLevel: level }))];
         this.startGame({ players, options: {} });
     }
@@ -797,7 +797,7 @@ export default class UI {
     }
 
     announce(view, fresh) {
-        const name = (seat) => (seat === view.you ? 'あなた' : view.players[seat].name);
+        const name = (seat) => (seat === view.you ? (currentUser() || 'あなた') : view.players[seat].name);
         fresh.forEach(e => {
             if (e.type === 'resolve') {
                 const kind = e.kind === 'revolt' ? '内乱' : '外乱';
@@ -837,7 +837,7 @@ export default class UI {
         if (!v || v.phase !== 'end') return;
         this.resultShown = true;
         const finals = v.players.map(p => finalValues(p.scores, p.treasures));
-        const names = v.winners.map(i => (i === v.you ? 'あなた' : v.players[i].name));
+        const names = v.winners.map(i => (i === v.you ? (currentUser() || 'あなた') : v.players[i].name));
         $('#result-title').textContent = v.winners.length > 1 ? `${names.join('と')}の引き分け`
             : v.winners[0] === v.you ? 'あなたの勝ち' : `${names[0]}の勝ち`;
         $('#result-reason').textContent = v.endReason === 'treasure' ? '盤の宝物が2つ以下になりました' : '袋のタイルで補充できなくなりました';
@@ -845,7 +845,7 @@ export default class UI {
         $('#result-list').innerHTML = order.map(i => {
             const p = v.players[i];
             const chips = COLORS.map(c => `<span class="chip">${tileSvg(c)}<b>${p.scores[c]}</b></span>`).join('');
-            return `<li class="${v.winners.includes(i) ? 'winner' : ''}"><span class="name">${dynastySvg(this.dynasty(i), i)}${escapeHtml(i === v.you ? 'あなた' : p.name)}</span><b class="final">${finals[i][0]}</b>
+            return `<li class="${v.winners.includes(i) ? 'winner' : ''}"><span class="name">${dynastySvg(this.dynasty(i), i)}${escapeHtml(i === v.you ? (currentUser() || 'あなた') : p.name)}</span><b class="final">${finals[i][0]}</b>
                 <span class="chips">${chips}<span class="chip">${treasureSvg()}<b>${p.treasures}</b></span></span></li>`;
         }).join('');
         document.querySelectorAll('dialog[open]').forEach(d => d.close());

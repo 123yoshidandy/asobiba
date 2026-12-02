@@ -10,13 +10,13 @@ import { commonSymbol, SYMBOL_NAMES } from './deck.js';
 import * as storage from './storage.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
-import { recordResult, outcomeFromWinners } from './netplay/user-stats.js';
+import { currentUser, recordResult, outcomeFromWinners } from './netplay/user-stats.js';
 import { getServerUrl } from './online-config.js';
 import * as Motion from './motion/motion.js';
 
 const GAME = 'dobble';
 const CPU_NAMES = ['ミナ', 'ソウタ', 'リオ'];
-const HUMAN_NAME = 'あなた';
+const HUMAN_NAME = currentUser() || 'あなた';
 const LEVELS = [{ value: 'easy', label: 'やさしい' }, { value: 'normal', label: 'ふつう' }, { value: 'hard', label: 'つよい' }];
 const BEST_LIMIT = 5;
 const RESULT_DELAY_MS = 1000;
@@ -46,6 +46,7 @@ const app = {
     pendingClaim: false,    // 取りにいって、返事を待っている（オンライン）
     lastEventId: null,      // 演出と音を出したできごとの番号
     resultShown: false,
+    cancelResult: null,     // 結果を出す待ちの取り消し（再戦などで古い対戦の結果が出ないようにする）
     bestRank: null,         // 今のタイムがベストの何位か
     got: null,              // 当たったマーク（自分のカードに少しの間だけ印を付ける）
     wrong: null,            // まちがえたマーク
@@ -114,6 +115,8 @@ function startGame(setup) {
 
 // ローカル・オンライン・リプレイで同じ：前の対戦の表示を消して、コントローラーのビューを描く
 function beginGame(controller) {
+    app.cancelResult?.();
+    app.cancelResult = null;
     if (app.controller && app.controller !== controller) app.controller.stop();
     app.controller = controller;
     app.view = null;
@@ -129,6 +132,8 @@ function beginGame(controller) {
 }
 
 function goHome() {
+    app.cancelResult?.();
+    app.cancelResult = null;
     // オンライン対戦は、確かめてから部屋を出る（抜けた席は CPU が引き継ぐ）
     if (app.controller?.isOnline) return online.confirmLeave();
     app.controller?.stop();
@@ -154,6 +159,8 @@ const online = new NetplayLobby({
     onExit: () => {
         app.controller = null;
         app.view = null;
+        app.cancelResult?.();
+        app.cancelResult = null;
         hideToast();
         for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close();
         showScene('title');
@@ -226,7 +233,14 @@ function update() {
         app.resultShown = true;
         recordLocalResult(view);
         onFinished(view);
-        Motion.afterIdle(() => showResult(), previous ? RESULT_DELAY_MS : 0);
+        // 取り消しを覚えておく。再戦・ホーム移動などで古い対戦の結果が出ないようにする
+        const controller = app.controller;
+        app.cancelResult?.();
+        app.cancelResult = Motion.afterIdle(() => {
+            app.cancelResult = null;
+            if (app.controller !== controller || app.view?.phase !== 'end') return;
+            showResult();
+        }, previous ? RESULT_DELAY_MS : 0);
     }
 }
 
@@ -517,6 +531,8 @@ function showResult() {
 }
 
 function rematch() {
+    app.cancelResult?.();
+    app.cancelResult = null;
     $('#result-dialog').close();
     if (app.controller?.isOnline) {
         online.rematch(); // ロビーを出し、ホストの「開始」で再戦する
