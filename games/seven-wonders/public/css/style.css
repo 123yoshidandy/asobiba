@@ -64,7 +64,7 @@ button.link { border: none; background: none; color: var(--muted); text-decorati
 .free { font-size: 11px; color: var(--muted); }
 
 /* ---------- タイトル ---------- */
-.title-screen { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: calc(12px + var(--safe-top)) 16px calc(12px + var(--safe-bottom)); }
+.title-screen { display: flex; flex-direction: column; align-items: safe center; justify-content: safe center; gap: 8px; padding: calc(12px + var(--safe-top)) 16px calc(12px + var(--safe-bottom)); overflow-y: auto; }
 .title-art { width: min(78vw, 300px); }
 .title-art svg { display: block; width: 100%; height: auto; }
 .title-side { display: flex; flex-direction: column; align-items: center; gap: 4px; }

@@ -242,9 +242,10 @@ button { font: inherit; color: inherit; touch-action: manipulation; }
 
 /* ===== タイトル ===== */
 
+#title-screen { overflow-y: auto; }
 .title-inner {
     position: relative;
-    flex: 1;
+    flex: 1 0 auto;
     display: flex;
     flex-direction: column;
     align-items: center;

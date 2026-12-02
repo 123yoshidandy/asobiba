@@ -106,6 +106,11 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 
 #screen-game { display: flex; flex-direction: column; gap: 6px; padding: 6px 8px 8px; }
 .bar { display: flex; align-items: center; gap: 6px; flex: none; height: 40px; }
+/* 狭い画面ではバーが横にはみ出すので詰める */
+@media (max-width: 480px) {
+    .bar { gap: 4px; }
+    .bar .icon-btn { width: 34px; height: 34px; }
+}
 .bar .spacer { flex: 1; }
 /* 相手の帯・盤・自分の帯をひとかたまりにして、残りの高さの真ん中に置く。盤は幅と高さの両方に収まる正方形 */
 .play-area {
