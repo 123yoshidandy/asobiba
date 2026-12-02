@@ -16,7 +16,7 @@ import { HELP_HTML } from './help.js';
 import { music } from './music.js';
 import * as Motion from './motion/motion.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
-import { recordResult } from './netplay/user-stats.js';
+import { currentUser, recordResult } from './netplay/user-stats.js';
 import { getServerUrl, GAME } from './online-config.js';
 
 // オンラインのコントローラーを、画面が使うローカルの形（send(seat, command)・canControl(seat) など）に合わせる
@@ -191,7 +191,7 @@ export default class UI {
         const { level, mode } = this.settings;
         const players = mode === 'all'
             ? ALL_NAMES.map(name => ({ name, isCPU: false }))
-            : [{ name: 'あなた', isCPU: false }];
+            : [{ name: currentUser() || 'あなた', isCPU: false }];
         clearSavedGame();
         this.startWith({ players, options: { level }, mode });
     }

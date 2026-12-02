@@ -11,10 +11,10 @@ import * as storage from './storage.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl } from './online-config.js';
-import { recordResult, outcomeFromWinners } from './netplay/user-stats.js';
+import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-stats.js';
 
 const CPU_NAMES = ['エドガー', 'マティルダ', 'オスカー'];
-const HUMAN_NAME = 'あなた';
+const HUMAN_NAME = () => currentUser() || 'あなた';
 export const PLAYER_COLORS = ['#e0559a', '#2f6fd0', '#e8862a', '#7e57c2'];
 
 const $ = selector => document.querySelector(selector);
@@ -116,7 +116,7 @@ function renderTitle() {
 }
 
 function newSetup() {
-    const players = [{ name: HUMAN_NAME, isCPU: false }];
+    const players = [{ name: HUMAN_NAME(), isCPU: false }];
     for (let i = 1; i < app.settings.count; i++) players.push({ name: CPU_NAMES[i - 1], isCPU: true });
     return { players, level: app.settings.level, rules: { ...app.settings.rules } };
 }

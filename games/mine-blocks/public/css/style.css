@@ -383,7 +383,7 @@ button:focus-visible {
     pointer-events: none; /* クリック・タッチは下のマスが受ける */
     /* ピースの厚み：下側の外周にだけ、同じ色の濃い影が出る */
     filter: drop-shadow(0 3px 0 color-mix(in srgb, var(--piece-color) 60%, black));
-    animation: placePop 0.28s cubic-bezier(0.3, 1.6, 0.5, 1);
+    animation: placePop calc(0.28s * var(--motion-scale, 1)) cubic-bezier(0.3, 1.6, 0.5, 1);
 }
 
 .piece-overlay svg {
@@ -1491,7 +1491,7 @@ button:focus-visible {
 }
 
 .game-board.cleared .piece-overlay {
-    animation: clearWave 0.55s ease var(--wave-delay, 0ms) both;
+    animation: clearWave calc(0.55s * var(--motion-scale, 1)) ease var(--wave-delay, 0ms) both;
 }
 
 @keyframes clearWave {
@@ -1507,7 +1507,7 @@ button:focus-visible {
     border-radius: 2px;
     pointer-events: none;
     z-index: 1300;
-    animation: confettiFly var(--duration, 1.1s) cubic-bezier(0.15, 0.7, 0.4, 1) forwards;
+    animation: confettiFly calc(var(--duration, 1.1s) * var(--motion-scale, 1)) cubic-bezier(0.15, 0.7, 0.4, 1) forwards;
 }
 
 @keyframes confettiFly {

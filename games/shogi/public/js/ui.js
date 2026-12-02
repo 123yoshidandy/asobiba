@@ -14,15 +14,17 @@ import { SIDE_MARK, SIDE_NAME, KAN, PIECE_NAME, squareName } from './notation.js
 import LocalGameController, { loadSavedGame, clearSavedGame, CPU_MOVE_MS } from './game-controller.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl, GAME } from './online-config.js';
-import { recordResult } from './netplay/user-stats.js';
+import { recordResult, currentUser } from './netplay/user-stats.js';
 import { PLAYERS, CLOCK_PRESETS } from './game.js';
 import { reading, isLow, formatClock } from './clock.js';
 import { CPU_LEVELS } from './cpu-player.js';
 import { symbolsSvg, pieceHtml } from './art.js';
 import { music } from './music.js';
+import * as Motion from './motion/motion.js';
 
 const SETTINGS_KEY = 'shogi.settings';
 const RESULT_DELAY_MS = 900;
+const PLACE_MS = 220;   // 置いた駒の動き（.piece.placed）の長さ
 const REASON_TEXT = { checkmate: '詰み', resign: '投了', repetition: '千日手', 'perpetual-check': '連続王手の千日手', timeout: '時間切れ' };
 const CLOCK_TICK_MS = 100;
 const FLAG_PING_MS = 1000;   // オンラインで時計が0になったあと、サーバーに時間切れを確かめてもらう間隔
@@ -30,7 +32,7 @@ const CLOCK_OPTIONS = Object.entries(CLOCK_PRESETS).map(([value, preset]) => ({ 
 
 const $ = (selector) => document.querySelector(selector);
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
-const reduceMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+const reduceMotion = () => !Motion.enabled(); // 速さが「なし」（動きを減らす設定を含む）
 
 function loadSettings() {
     const defaults = { mode: 'cpu', level: 'normal', side: 0, clock: 'none' };
@@ -159,7 +161,7 @@ export default class UI {
         const clock = CLOCK_PRESETS[this.settings.clock]?.clock ?? null;
         const players = mode === 'two'
             ? [{ name: '先手', isCPU: false }, { name: '後手', isCPU: false }]
-            : [{ name: 'あなた', isCPU: false }, { name: 'CPU', isCPU: true, cpuLevel: level }];
+            : [{ name: currentUser() || 'あなた', isCPU: false }, { name: 'CPU', isCPU: true, cpuLevel: level }];
         if (mode === 'cpu' && side === 1) players.reverse();
         // startedAt は記録の id に使う（将棋にはシードがないので、始めた時刻で対局を区別する）
         this.startGame({ players, options: { ...(clock ? { clock } : {}), startedAt: Date.now() } });
@@ -170,7 +172,7 @@ export default class UI {
         this.controller = null;
         clearInterval(this.clockTimer);
         this.clockTimer = null;
-        clearTimeout(this.resultTimer);
+        this.resultTimer?.();
         this.resultTimer = null;
         document.querySelectorAll('dialog[open]').forEach(d => d.close());
     }
@@ -315,7 +317,7 @@ export default class UI {
         if (!this.controller?.undo()) return;
         music.play('cancel');
         this.selected = null;
-        clearTimeout(this.resultTimer);
+        this.resultTimer?.();
         this.resultTimer = null;
         $('#result').close();
     }
@@ -390,7 +392,7 @@ export default class UI {
         $('#resign').disabled = view.over;
         if (!view.over) this.resultShown = false;
         if (view.over && !$('#result').open && !this.resultTimer && !this.resultShown) {
-            this.resultTimer = setTimeout(() => {
+            this.resultTimer = Motion.afterIdle(() => {
                 this.resultTimer = null;
                 this.showResult();
             }, RESULT_DELAY_MS);
@@ -557,7 +559,11 @@ export default class UI {
         if (!prev || !fresh.length) return;
         this.playSound(view, fresh);
         const move = [...fresh].reverse().find(e => e.type === 'move');
-        if (move && !reduceMotion()) this.placed = move.to;
+        if (move && !reduceMotion()) {
+            this.placed = move.to;
+            // 置いた駒の動きが終わるまで、CPU の手を待たせる
+            Motion.hold(PLACE_MS);
+        }
         if (move?.check && !view.over && !view.players[view.current].isCPU) this.toast('王手');
     }
 

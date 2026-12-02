@@ -384,7 +384,7 @@ body.in-room .solo-only {
 
 /* 決定できない入力のとき、今の行を横に揺らす */
 .row.shake {
-    animation: shake 0.4s;
+    animation: shake calc(0.4s * var(--motion-scale, 1));
 }
 
 @keyframes shake {
@@ -454,11 +454,11 @@ body.in-room .solo-only {
 }
 
 .pop {
-    animation: pop 0.1s ease-in-out;
+    animation: pop calc(0.1s * var(--motion-scale, 1)) ease-in-out;
 }
 
 .flip {
-    animation: flip 0.45s ease-in-out;
+    animation: flip calc(0.45s * var(--motion-scale, 1)) ease-in-out;
 }
 
 @keyframes pop {
@@ -991,12 +991,6 @@ body.in-room .solo-only {
 
     .key {
         font-size: 15px;
-    }
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .pop, .flip, .row.shake {
-        animation: none;
     }
 }
 

@@ -6,6 +6,7 @@
 
 import { injectStyle, el, svg, observeSize, cellAt } from '../common/dom.js';
 import { geometry, filledGrid } from './logic.js';
+import * as Motion from '../../motion/motion.js';
 
 const CSS = `
 .sdk { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; width: 100%; height: 100%; }
@@ -19,7 +20,7 @@ const CSS = `
 .sdk .thin { stroke: var(--line); stroke-width: 1; }
 .sdk .thick { stroke: var(--ink); stroke-width: 2; }
 .sdk .frame { fill: none; stroke: var(--ink); stroke-width: 2.5; }
-.sdk text { text-anchor: middle; dominant-baseline: central; font-variant-numeric: tabular-nums; pointer-events: none; }
+.sdk text { text-anchor: middle; dominant-baseline: central; font-variant-numeric: tabular-nums; pointer-events: none; transform-box: fill-box; transform-origin: center; }
 .sdk .given { fill: var(--ink); font-weight: 800; }
 .sdk .value { fill: var(--accent-strong); font-weight: 600; }
 .sdk .value.error { fill: var(--error); }
@@ -52,6 +53,8 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     let selected = -1;
     let memo = false;
     let lastHighlight = '';
+    let prevGrid = null;   // 前に描いた数字（新しく置いた数字だけを軽く出すため）
+    let wasSolved = false;
 
     const root = el('div', { class: 'sdk' });
     const board = svg('svg', { viewBox: `0 0 ${size} ${size}`, role: 'img', 'aria-label': '盤面' });
@@ -101,6 +104,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
             rect.classList.toggle('same', Boolean(sameDigit) && grid[i] === sameDigit && i !== selected);
         });
         const texts = [];
+        const fresh = [];
         for (let i = 0; i < n; i++) {
             const x = (i % size) + 0.5;
             const y = Math.floor(i / size) + 0.5;
@@ -108,6 +112,8 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
                 const text = svg('text', { class: givens[i] ? 'given' : `value${errors.has(i) ? ' error' : ''}`, x, y: y + 0.03, 'font-size': 0.62 });
                 text.textContent = String(grid[i]);
                 texts.push(text);
+                // 新しく置いた（書き替えた）数字は、軽くはねて現れる
+                if (prevGrid && !givens[i] && prevGrid[i] !== grid[i]) fresh.push(text);
                 continue;
             }
             const notes = state.notes[i];
@@ -126,6 +132,12 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
             }
         }
         textLayer.replaceChildren(...texts);
+        fresh.forEach(text => Motion.popIn(text, { duration: 240 }));
+        prevGrid = grid;
+        // 解けた瞬間だけ、盤を軽く目立たせる
+        const solvedNow = Boolean(decoration.solved);
+        if (solvedNow && !wasSolved) Motion.pulse(board, { duration: 380, scale: 1.02 });
+        wasSolved = solvedNow;
         // 数字を全部置き終えたボタンは薄くする
         const counts = new Array(size + 1).fill(0);
         grid.forEach(d => { counts[d]++; });

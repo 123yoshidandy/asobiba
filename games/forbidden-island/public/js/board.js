@@ -35,7 +35,7 @@ const SHAPES = [
 export const treasureIcon = (k, cls = '') => `<svg class="ti ${cls}" viewBox="0 0 24 24" style="--tc:${TREASURES[k].color}" aria-hidden="true">${SHAPES[k]}</svg>`;
 const heliIcon = '<svg class="ti heli-mark" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 7v10M16 7v10M8 12h8"/></svg>';
 
-export const pawnHtml = (role, cls = '') => `<span class="pawn ${cls}" style="--pc:${ROLE[role].color}"></span>`;
+export const pawnHtml = (role, cls = '') => `<span class="pawn ${cls}" style="--pc:${ROLE[role].color}" data-pawn="${role}"></span>`;
 
 // 角のマスと、そこに置く宝
 const CORNERS = { 0: 0, [GRID - 1]: 1, [GRID * (GRID - 1)]: 2, [GRID * GRID - 1]: 3 };

@@ -13,7 +13,7 @@ import LocalGameController, { loadSavedGame, clearSavedGame } from './game-contr
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl } from './online-config.js';
-import { recordResult } from './netplay/user-stats.js';
+import { currentUser, recordResult } from './netplay/user-stats.js';
 import { symbolsSvg, icon, cardHtml, cardBackHtml, tokenHtml, sealHtml } from './art.js';
 import { captureAnchors, playEvents } from './animator.js';
 import * as Motion from './motion/motion.js';
@@ -116,7 +116,7 @@ export default class UI {
     }
 
     newGame() {
-        this.startGame({ players: [{ name: 'あなた', isCPU: false }, { name: CPU_NAME, isCPU: true }], options: {} });
+        this.startGame({ players: [{ name: currentUser() || 'あなた', isCPU: false }, { name: CPU_NAME, isCPU: true }], options: {} });
     }
 
     stopGame() {

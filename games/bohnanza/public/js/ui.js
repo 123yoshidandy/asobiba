@@ -10,7 +10,7 @@ import { symbolsSvg, sym, amountHtml, beanCard, fieldHtml } from './art.js';
 import { helpHtml, titleArtHtml } from './help.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
-import { recordResult, outcomeFromWinners } from './netplay/user-stats.js';
+import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-stats.js';
 import { getServerUrl } from './online-config.js';
 import * as Motion from './motion/motion.js';
 import { measure, animate, dealHand } from './animator.js';
@@ -125,7 +125,7 @@ export default class UI {
 
     newGame() {
         const { count, level } = this.settings;
-        const players = [{ name: 'あなた', isCPU: false },
+        const players = [{ name: currentUser() || 'あなた', isCPU: false },
             ...CPU_NAMES.slice(0, count - 1).map(name => ({ name, isCPU: true, cpuLevel: level }))];
         this.startGame({ players, options: {} });
     }
@@ -609,7 +609,7 @@ export default class UI {
         const v = this.view;
         if (!v) return;
         const p = v.players[seat];
-        $('#player-title').textContent = seat === v.you ? 'あなた' : p.name;
+        $('#player-title').textContent = seat === v.you ? (currentUser() || 'あなた') : p.name;
         $('#player-body').innerHTML = `
             <p class="pstats">${amountHtml('coin', p.coins)}${amountHtml('card', p.handCount)}</p>
             <div class="fields small">${p.fields.map(f => `<div class="field">${fieldHtml(f) || '<span class="none">空き</span>'}</div>`).join('')}</div>

@@ -6,9 +6,15 @@
 
 const CLEAR_EFFECT_MS = 900; // 演出を見せてからクリア画面を出すまで
 
+// 動きを出さない場面：速さの設定が「なし」のとき（OS の「動きを減らす」も Motion が見る）。
+// Motion（モジュール）がまだ読めていないときは、OS の設定だけを見る
 function prefersReducedMotion() {
+    if (window.Motion) return !window.Motion.enabled();
     return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
+
+// 速さに合わせた長さ（Motion がなければ、そのまま）
+const motionMs = (base) => window.Motion?.ms(base) ?? base;
 
 // クリアの演出：盤面のピースを左上から1つずつ順に跳ねさせ、紙吹雪を出してから onDone を呼ぶ
 function celebrateClear(onDone) {
@@ -23,7 +29,7 @@ function celebrateClear(onDone) {
     // ピースの絵を、左上にあるものから順に跳ねさせる
     const overlays = [...pieceOverlays.values()].sort((a, b) => (a.row + a.col) - (b.row + b.col));
     overlays.forEach((overlay, order) => {
-        overlay.element.style.setProperty('--wave-delay', `${order * 70}ms`);
+        overlay.element.style.setProperty('--wave-delay', `${motionMs(order * 70)}ms`);
     });
     board.classList.add('cleared');
     spawnConfetti();
@@ -31,7 +37,7 @@ function celebrateClear(onDone) {
     setTimeout(() => {
         board.classList.remove('cleared');
         onDone();
-    }, CLEAR_EFFECT_MS);
+    }, motionMs(CLEAR_EFFECT_MS));
 }
 
 // 盤面の中央からピースの色の紙吹雪を飛ばす

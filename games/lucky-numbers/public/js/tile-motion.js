@@ -10,11 +10,12 @@
  */
 
 import { cloverTile } from './tiles.js';
+import * as Motion from './motion/motion.js';
 
 export const FLY_MS = 480;
 export const SECOND_DELAY_MS = 140; // 入れ替えで外したタイルは、少し遅れて場へ
 
-const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+const reducedMotion = () => !Motion.enabled(); // 速さが「なし」（動きを減らす設定を含む）
 
 const rectOf = (el) => {
     if (!el) return null;
@@ -139,7 +140,9 @@ function fly({ number, from, to, faceDown = false, delay = 0 }) {
         { transform: 'translate(0, 0) scale(1)' },
         { transform: `translate(${dx / 2}px, ${dy / 2 - lift}px) scale(${(1 + scale) / 2 * 1.15})`, offset: 0.5 },
         { transform: `translate(${dx}px, ${dy}px) scale(${scale})` }
-    ], { duration: FLY_MS, delay, easing: 'cubic-bezier(0.35, 0.6, 0.3, 1)', fill: 'backwards' });
+    ], { duration: Motion.ms(FLY_MS), delay: Motion.ms(delay), easing: 'cubic-bezier(0.35, 0.6, 0.3, 1)', fill: 'backwards' });
+    // 飛んでいる間は CPU の手を待たせる
+    Motion.track(motion, Motion.ms(FLY_MS) + Motion.ms(delay));
     if (faceDown) {
         // 裏向きから、飛びながらめくる
         card.animate([
@@ -147,12 +150,12 @@ function fly({ number, from, to, faceDown = false, delay = 0 }) {
             { transform: 'rotateY(180deg)', offset: 0.15 },
             { transform: 'rotateY(0deg)', offset: 0.7 },
             { transform: 'rotateY(0deg)' }
-        ], { duration: FLY_MS, delay, fill: 'backwards' });
+        ], { duration: Motion.ms(FLY_MS), delay: Motion.ms(delay), fill: 'backwards' });
     }
 
     motion.finished.catch(() => {}).then(() => {
         flyer.remove();
         to.style.visibility = '';
-        to.animate([{ transform: 'scale(1.18)' }, { transform: 'scale(1)' }], { duration: 180, easing: 'ease-out' });
+        to.animate([{ transform: 'scale(1.18)' }, { transform: 'scale(1)' }], { duration: Motion.ms(180), easing: 'ease-out' });
     });
 }

@@ -13,7 +13,7 @@ import { symbolsSvg, stoneSvg, COLOR_NAME } from './art.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl } from './online-config.js';
-import { recordResult } from './netplay/user-stats.js';
+import { recordResult, currentUser } from './netplay/user-stats.js';
 import * as Motion from './motion/motion.js';
 
 const GAME = 'reversi';
@@ -159,7 +159,7 @@ export default class UI {
         const { mode, level, color } = this.settings;
         const players = mode === 'two'
             ? [{ name: '黒', isCPU: false }, { name: '白', isCPU: false }]
-            : [{ name: 'あなた', isCPU: false }, { name: 'CPU', isCPU: true, cpuLevel: level }];
+            : [{ name: currentUser() || 'あなた', isCPU: false }, { name: 'CPU', isCPU: true, cpuLevel: level }];
         if (mode === 'cpu' && color === 2) players.reverse();
         this.startGame({ players, options: { startedAt: Date.now() } });
     }

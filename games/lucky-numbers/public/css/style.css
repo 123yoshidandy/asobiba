@@ -730,7 +730,7 @@ button.clover:active:not(:disabled) {
 }
 
 .clover.pop, .mini-tile.pop {
-    animation: pop 0.45s cubic-bezier(0.3, 1.6, 0.5, 1);
+    animation: pop calc(0.45s * var(--motion-scale, 1)) cubic-bezier(0.3, 1.6, 0.5, 1);
 }
 
 @keyframes pop {
@@ -778,7 +778,7 @@ button.clover:active:not(:disabled) {
     box-shadow: 0 0 0 3px var(--gold), 0 8px 24px rgba(0, 0, 0, 0.25);
     text-align: center;
     z-index: 15;
-    animation: rise 0.35s ease-out;
+    animation: rise calc(0.35s * var(--motion-scale, 1)) ease-out;
 }
 
 @keyframes rise {
@@ -1205,7 +1205,7 @@ button.link {
 .help[open] {
     display: flex;
     flex-direction: column;
-    animation: rise-in 0.25s ease-out;
+    animation: rise-in calc(0.25s * var(--motion-scale, 1)) ease-out;
 }
 
 .help::backdrop {

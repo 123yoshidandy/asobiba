@@ -5,7 +5,8 @@
  */
 
 import { injectStyle, svg, observeSize, cellAt } from '../common/dom.js';
-import { areaOf, containsCell } from './logic.js';
+import { areaOf, containsCell, sameRect } from './logic.js';
+import * as Motion from '../../motion/motion.js';
 
 const CSS = `
 .shikaku { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; }
@@ -80,12 +81,16 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         return COLORS[(clue < 0 ? rect[0] * 7 + rect[1] : clue) % COLORS.length];
     };
 
+    let areaFills = [];     // 長方形の塗り（state.rects と同じ並び。置いた長方形を動かすために持つ）
+    let areaOutlines = [];  // 長方形の輪郭（同上）
     const paint = () => {
         const errors = new Set(decoration.errors ?? []);
-        areaLayer.replaceChildren(...state.rects.map(rect => svg('rect', { ...box(rect, 0), fill: colorOf(rect), 'fill-opacity': 0.22 })));
-        outlineLayer.replaceChildren(...state.rects.map((rect, i) => svg('rect', {
+        areaFills = state.rects.map(rect => svg('rect', { ...box(rect, 0), fill: colorOf(rect), 'fill-opacity': 0.22 }));
+        areaLayer.replaceChildren(...areaFills);
+        areaOutlines = state.rects.map((rect, i) => svg('rect', {
             ...box(rect), class: `area${errors.has(i) ? ' error' : ''}`, fill: 'none', rx: 0.08, 'vector-effect': 'non-scaling-stroke'
-        })));
+        }));
+        outlineLayer.replaceChildren(...areaOutlines);
         const top = [];
         const highlight = decoration.highlight ?? [];
         if (highlight.length) {
@@ -147,9 +152,20 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     paint();
     return {
         update(next, options = {}) {
+            // 置いたばかりの長方形（前の状態になかったもの）
+            const added = next.rects.flatMap((rect, i) => (state.rects.some(other => sameRect(other, rect)) ? [] : [i]));
             state = next;
             decoration = options;
             paint();
+            // 置いた長方形は、軽くはねて現れる
+            for (const i of added) {
+                for (const node of [areaFills[i], areaOutlines[i]]) {
+                    if (!node) continue;
+                    node.style.transformBox = 'fill-box';
+                    node.style.transformOrigin = 'center';
+                    Motion.popIn(node, { duration: 220 });
+                }
+            }
         },
         destroy() {
             stopObserving();

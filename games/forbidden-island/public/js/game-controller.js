@@ -11,6 +11,7 @@
 import Game, { ACTION_TYPES } from './game.js';
 import { createGameView } from './game-view.js';
 import { suggest, runCpuStep, isCpuTurn } from './cpu-player.js';
+import * as Motion from './motion/motion.js';
 
 export const CPU_STEP_DELAY_MS = 650;
 const SAVE_KEY = 'forbidden-island.save';
@@ -40,7 +41,7 @@ export default class LocalGameController {
             ? Game.replay(setup.players, setup.options, setup.commands)
             : new Game(setup.players, setup.options);
         this.humanSeat = Math.max(0, this.game.players.findIndex(p => !p.isCPU));
-        this.cpuTimer = null;
+        this.cpuWait = null;
         this.save();
     }
 
@@ -111,11 +112,17 @@ export default class LocalGameController {
         this.scheduleCpu();
     }
 
-    // CPU の番なら、間を置いて1手打たせる。例外が出ても必ず次を予約する
+    // CPU の手を止める（ホームで盤が変わったときなど）
+    cancelCpu() {
+        this.cpuWait?.();
+        this.cpuWait = null;
+    }
+
+    // CPU の番なら、駒の動きが終わってから間を置いて1手打たせる。例外が出ても必ず次を予約する
     scheduleCpu() {
-        clearTimeout(this.cpuTimer);
+        this.cancelCpu();
         if (this.mode !== 'team' || !isCpuTurn(this.game)) return;
-        this.cpuTimer = setTimeout(() => {
+        this.cpuWait = Motion.afterIdle(() => {
             try {
                 runCpuStep(this.game);
             } catch (error) {
@@ -139,6 +146,6 @@ export default class LocalGameController {
     }
 
     stop() {
-        clearTimeout(this.cpuTimer);
+        this.cancelCpu();
     }
 }

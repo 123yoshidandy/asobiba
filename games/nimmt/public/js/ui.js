@@ -13,7 +13,7 @@ import { fly, rectOf, DURATION_MS } from './animator.js';
 import * as Motion from './motion/motion.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
-import { recordResult, outcomeFromWinners } from './netplay/user-stats.js';
+import { currentUser, recordResult, outcomeFromWinners } from './netplay/user-stats.js';
 import { getServerUrl, GAME } from './online-config.js';
 
 const SETTINGS_KEY = 'nimmt.settings';
@@ -134,7 +134,7 @@ export default class UI {
 
     newGame() {
         const count = this.settings.count;
-        const players = [{ name: 'あなた', isCPU: false }, ...CPU_NAMES.slice(0, count - 1).map(name => ({ name, isCPU: true }))];
+        const players = [{ name: currentUser() || 'あなた', isCPU: false }, ...CPU_NAMES.slice(0, count - 1).map(name => ({ name, isCPU: true }))];
         this.startGame({ players, options: {} });
     }
 

@@ -17,7 +17,7 @@ import * as Motion from './motion/motion.js';
 import { snapshot, animateDiff, flyIn } from './anim.js';
 import { getServerUrl } from './online-config.js';
 import { MIN_PLAYERS, MAX_PLAYERS } from './game.js';
-import { recordResult, outcomeFromWinners } from './netplay/user-stats.js';
+import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-stats.js';
 
 const GAME = 'power-grid';
 
@@ -157,7 +157,7 @@ export default class UI {
 
     newGame() {
         const { count, level, map } = this.settings;
-        const players = [{ name: 'あなた', isCPU: false },
+        const players = [{ name: currentUser() || 'あなた', isCPU: false },
             ...CPU_NAMES.slice(0, count - 1).map(name => ({ name, isCPU: true, cpuLevel: level }))];
         this.startGame({ players, options: { map } });
     }
@@ -424,7 +424,7 @@ export default class UI {
     }
 
     name(view, seat) {
-        return seat === view.you ? 'あなた' : escapeHtml(view.players[seat].name);
+        return seat === view.you ? escapeHtml(currentUser() || 'あなた') : escapeHtml(view.players[seat].name);
     }
 
     renderStatus(view) {

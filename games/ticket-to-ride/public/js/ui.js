@@ -12,7 +12,7 @@ import { suggest } from './cpu-player.js';
 import { music } from './music.js';
 import * as Motion from './motion/motion.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
-import { recordResult, outcomeFromWinners } from './netplay/user-stats.js';
+import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-stats.js';
 import { getServerUrl, GAME } from './online-config.js';
 
 const SETTINGS_KEY = 'ticket-to-ride.settings';
@@ -126,7 +126,7 @@ export default class UI {
 
     start() {
         clearSavedGame();
-        const players = [{ name: 'あなた', isCPU: false }, ...CPU_NAMES.slice(0, this.settings.count - 1).map(name => ({ name, isCPU: true }))];
+        const players = [{ name: currentUser() || 'あなた', isCPU: false }, ...CPU_NAMES.slice(0, this.settings.count - 1).map(name => ({ name, isCPU: true }))];
         this.startWith({ players, options: { level: this.settings.level } });
     }
 

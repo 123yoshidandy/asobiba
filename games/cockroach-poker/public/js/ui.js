@@ -8,7 +8,7 @@ import LocalGameController, { loadSavedGame, clearSavedGame } from './game-contr
 import { CPU_LEVELS, suggest } from './cpu-player.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
-import { recordResult, outcomeFromWinners } from './netplay/user-stats.js';
+import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-stats.js';
 import { getServerUrl } from './online-config.js';
 import { MIN_PLAYERS, MAX_PLAYERS } from './game.js';
 import { symbolsSvg, cardHtml, backHtml, kindTag, critter, icon } from './art.js';
@@ -126,7 +126,7 @@ export default class UI {
 
     newGame() {
         const { count, level } = this.settings;
-        const players = [{ name: 'あなた', isCPU: false },
+        const players = [{ name: currentUser() || 'あなた', isCPU: false },
             ...CPU_NAMES.slice(0, count - 1).map(name => ({ name, isCPU: true, cpuLevel: level }))];
         this.startGame({ players, options: {} });
     }
@@ -218,7 +218,7 @@ export default class UI {
         const v = this.view;
         const c = v && suggest(v);
         if (!c) return this.toast('自分の番になったら、おすすめを出せます');
-        const name = (seat) => (seat === v.you ? 'あなた' : v.players[seat].name);
+        const name = (seat) => (seat === v.you ? (currentUser() || 'あなた') : v.players[seat].name);
         let text;
         if (c.type === 'give' || c.type === 'pass') {
             this.pick = { card: c.type === 'give' ? c.card : this.pick.card, target: c.target };
@@ -345,7 +345,7 @@ export default class UI {
 
     renderStage(view) {
         const r = view.round;
-        const name = (seat) => (seat === view.you ? 'あなた' : escapeHtml(view.players[seat].name));
+        const name = (seat) => (seat === view.you ? escapeHtml(currentUser() || 'あなた') : escapeHtml(view.players[seat].name));
         let main = '';
         if (r) {
             const flow = `${name(r.from)}<span class="arrow">→</span>${name(r.to)}`;
@@ -449,8 +449,8 @@ export default class UI {
         $('#result-title').textContent = v.loser === v.you ? 'あなたの負け' : `${loser.name}の負け　あなたの勝ち`;
         const set = KIND_ORDER.find(k => countOf(loser.table, k) >= v.limit);
         $('#result-reason').textContent = v.reason === 'set' && set
-            ? `${v.loser === v.you ? 'あなた' : loser.name}の前に${KINDS[set].name}が${v.limit}枚`
-            : `${v.loser === v.you ? 'あなた' : loser.name}は手札がなく、渡せません`;
+            ? `${v.loser === v.you ? (currentUser() || 'あなた') : loser.name}の前に${KINDS[set].name}が${v.limit}枚`
+            : `${v.loser === v.you ? (currentUser() || 'あなた') : loser.name}は手札がなく、渡せません`;
         const ranked = [...v.players].sort((a, b) => (a.id === v.loser) - (b.id === v.loser) || a.table.length - b.table.length);
         $('#result-list').innerHTML = ranked.map(p => `
             <li class="${p.id === v.loser ? 'loser' : ''}"><span class="name">${escapeHtml(p.name)}</span><span class="op-table">${this.tableHtml(v, p)}</span></li>`).join('');
@@ -491,7 +491,7 @@ export default class UI {
             if (e.type === 'give' || e.type === 'pass') this.fly(e.seat, e.target);
             if (e.type === 'reveal') {
                 this.fly(null, e.taker, e.card);
-                const who = e.seat === view.you ? 'あなた' : view.players[e.seat].name;
+                const who = e.seat === view.you ? (currentUser() || 'あなた') : view.players[e.seat].name;
                 this.toast(`${KINDS[e.card].name}でした。${who}の${e.correct ? '当たり' : '外れ'}`);
             }
         });

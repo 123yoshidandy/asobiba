@@ -10,11 +10,11 @@ import * as storage from './storage.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl, GAME } from './online-config.js';
-import { recordResult, outcomeFromWinners } from './netplay/user-stats.js';
+import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-stats.js';
 import * as Motion from './motion/motion.js';
 
 const CPU_NAMES = ['ミナ', 'ソウタ', 'リオ'];
-const HUMAN_NAME = 'あなた';
+const humanName = () => currentUser() || 'あなた';
 const LEVELS = [{ value: 'easy', label: 'やさしい' }, { value: 'normal', label: 'ふつう' }, { value: 'hard', label: 'つよい' }];
 const BEST_LIMIT = 5;
 const RESULT_DELAY_MS = 1000;
@@ -92,7 +92,7 @@ function renderTitle() {
 
 function newSetup() {
     const { mode, cpus, level } = app.settings;
-    const players = [{ name: HUMAN_NAME, isCPU: false }];
+    const players = [{ name: humanName(), isCPU: false }];
     if (mode === 'cpu') for (let i = 0; i < cpus; i++) players.push({ name: CPU_NAMES[i], isCPU: true });
     return { mode, players, level };
 }

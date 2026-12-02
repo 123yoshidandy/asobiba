@@ -13,6 +13,7 @@ import { SIZE, MIN_PLAYERS, MAX_PLAYERS, canPlace } from './game.js';
 import { element, cloverTile, renderPictureGarden } from './tiles.js';
 import { captureLayout, detectChanges, animateChanges, FLY_MS } from './tile-motion.js';
 import { music } from './music.js';
+import * as Motion from './motion/motion.js';
 
 const SETUP_KEY = 'lucky-numbers.setup'; // 開始画面で選んだ人数・名前・CPU・CPU の強さ
 const TOAST_MS = 2500;
@@ -58,6 +59,11 @@ export default class UI {
         this.toastTimer = null;
         this.previousGardens = new Map(); // 前に描いた庭（新しく置かれたタイルを見分ける）
         this.lastView = null;              // 前に描いたビュー（動いたタイルを見分ける）
+        // 動きの速さ：CSS の動きの長さに倍率を掛け、「なし」なら動かさない
+        const applyScale = () => document.documentElement.style.setProperty('--motion-scale', String(Motion.speedScale()));
+        applyScale();
+        Motion.onSpeedChange(applyScale);
+        Motion.mountSpeedSetting(document.querySelector('#motion-setting'), { label: '' });
         this.bindEvents();
         this.renderPictures();
     }
@@ -480,7 +486,7 @@ export default class UI {
     // 自分の手は1つの操作に1つの音。相手や CPU の手は notify にまとめ、決着や自分の番が来たときは、そちらだけを鳴らす
     playSounds(changes, previous, view) {
         if (!previous) return;
-        const land = (FLY_MS / 1000) * 0.9;
+        const land = (Motion.ms(FLY_MS) / 1000) * 0.9;
         let othersMoved = false;
         changes.forEach(change => {
             if (change.playerId !== view.me?.id) othersMoved = true;
@@ -633,8 +639,8 @@ export default class UI {
         shown.forEach(line => track.append(element('div', { className: line.guide ? 'log-line guide' : 'log-line', text: line.text })));
         box.replaceChildren(track);
         // 行が変わったら、下から上へ1行分流す
-        if (this.lastLogKey !== undefined && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
-            track.animate([{ transform: 'translateY(50%)', opacity: 0.4 }, { transform: 'translateY(0)', opacity: 1 }], { duration: 220, easing: 'ease-out' });
+        if (this.lastLogKey !== undefined && Motion.enabled()) {
+            track.animate([{ transform: 'translateY(50%)', opacity: 0.4 }, { transform: 'translateY(0)', opacity: 1 }], { duration: Motion.ms(220), easing: 'ease-out' });
         }
         this.lastLogKey = key;
     }

@@ -16,7 +16,7 @@ import LocalGameController, { loadSavedGame, clearSavedGame } from './game-contr
 import { CPU_LEVELS, suggest } from './cpu-player.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
-import { recordResult, outcomeFromWinners } from './netplay/user-stats.js';
+import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-stats.js';
 import { getServerUrl, GAME } from './online-config.js';
 import { resultText, PLAYERS, CLOCK_PRESETS } from './game.js';
 import { createSeed } from './random.js';
@@ -176,7 +176,7 @@ export default class UI {
         const seed = createSeed();
         const players = mode === 'two'
             ? [{ name: '黒', isCPU: false }, { name: '白', isCPU: false }]
-            : [{ name: 'あなた', isCPU: false }, { name: 'CPU', isCPU: true, cpuLevel: level }];
+            : [{ name: currentUser() || 'あなた', isCPU: false }, { name: 'CPU', isCPU: true, cpuLevel: level }];
         const options = { size, seed, ...(clock ? { clock } : {}) };
         if (mode === 'two') options.black = 0;
         else if (color === 1) options.black = 0;

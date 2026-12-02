@@ -7,6 +7,7 @@
 
 import { injectStyle, el, observeSize, cellAt } from '../common/dom.js';
 import { neighborsOf, WALL, DOT, EMPTY } from './logic.js';
+import * as Motion from '../../motion/motion.js';
 
 const CSS = `
 .nrk { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; width: 100%; height: 100%; }
@@ -46,6 +47,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     let decoration = {};
     let mode = WALL;
     let stroke = null; // なぞっている途中 { cells, value }
+    let wasSolved = false;
 
     const cells = numbers.map((n, i) => {
         const classes = ['nrk-cell'];
@@ -156,9 +158,22 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     paint();
     return {
         update(next, options = {}) {
+            const prev = state;
             state = next;
             decoration = options;
             paint();
+            // 新しく塗ったマスは軽くはねて現れ、「・」はふわっと出る（なぞったときは少しずつずらす）
+            let order = 0;
+            next.cells.forEach((value, i) => {
+                if (numbers[i] || value === prev.cells[i] || value === EMPTY) return;
+                const delay = Math.min(order++ * 15, 150);
+                if (value === WALL) Motion.popIn(cells[i], { duration: 220, delay });
+                else if (value === DOT) Motion.fadeIn(cells[i], { duration: 180, delay });
+            });
+            // 解けた瞬間だけ、盤を軽く目立たせる
+            const solvedNow = Boolean(options.solved);
+            if (solvedNow && !wasSolved) Motion.pulse(cellsEl, { duration: 400, scale: 1.02 });
+            wasSolved = solvedNow;
         },
         destroy() {
             stopObserving();

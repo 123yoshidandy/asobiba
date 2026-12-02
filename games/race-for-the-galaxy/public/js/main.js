@@ -15,7 +15,7 @@ import { createSeed } from './random.js';
 import { helpMarkup } from './help.js';
 import { music } from './music.js';
 import * as Motion from './motion/motion.js';
-import { recordResult, outcomeFromWinners } from './netplay/user-stats.js';
+import { currentUser, recordResult, outcomeFromWinners } from './netplay/user-stats.js';
 
 const GAME = 'race-for-the-galaxy';
 
@@ -121,7 +121,7 @@ function freshUi(key = null) {
     return { key, sel: [], place: null, goods: [], use: null, tactics: [], colonyShip: false, payMilitary: false, focus: null, actions: [], keep: [] };
 }
 
-const nameOf = seat => (seat === view.seat ? 'あなた' : view.players[seat].name);
+const nameOf = seat => (seat === view.seat ? (currentUser() || 'あなた') : view.players[seat].name);
 const me = () => view.players[view.seat];
 const decision = () => view.decision;
 const toggle = (list, id, max = Infinity) => (list.includes(id) ? list.filter(x => x !== id) : list.length < max ? [...list, id] : list);
@@ -148,7 +148,7 @@ function renderTitle() {
 // ---------- ゲームの開始 ----------
 
 function newSetup() {
-    const players = [{ name: 'あなた', isCPU: false }];
+    const players = [{ name: currentUser() || 'あなた', isCPU: false }];
     for (let i = 1; i < settings.count; i++) players.push({ name: CPU_NAMES[i - 1], isCPU: true });
     return { players, options: { seed: createSeed(), advanced: settings.advanced && settings.count === 2 }, level: settings.level };
 }

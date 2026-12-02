@@ -13,6 +13,7 @@ import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { recordResult } from './netplay/user-stats.js';
 import { getServerUrl } from './online-config.js';
+import * as Motion from './motion/motion.js';
 
 // オンラインのコントローラーを、画面が使うローカルの形（send(seat, command)・canControl(seat) など）に合わせる
 // オンラインでは自分の席だけを動かす。ヒントと待ったはない
@@ -119,6 +120,11 @@ export default class UI {
                 this.showTitle();
             }
         });
+        // 動きの速さ：駒の動きの長さに倍率を掛け、「なし」なら動かさない
+        const applyScale = () => document.documentElement.style.setProperty('--motion-scale', String(Motion.speedScale()));
+        applyScale();
+        Motion.onSpeedChange(applyScale);
+        Motion.mountSpeedSetting($('motion-setting'), { label: '' });
         this.bindTitle();
         this.bindGame();
         document.addEventListener('contextmenu', event => {
@@ -161,7 +167,10 @@ export default class UI {
     showTitle() {
         this.controller?.stop();
         this.controller = null;
-        clearTimeout(this.stepTimer);
+        this.cancelStep?.();
+        this.cancelStep = null;
+        this.resultTimer?.();
+        this.resultTimer = null;
         this.closeSheet();
         this.setPick(null);
         $('screen-game').hidden = true;
@@ -202,6 +211,8 @@ export default class UI {
     // ローカル対戦とオンライン対戦で同じ：前の対戦の表示を消して、コントローラーのビューを描く
     beginGame(controller) {
         if (this.controller !== controller) this.controller?.stop();
+        this.resultTimer?.();
+        this.resultTimer = null;
         this.resultShown = false;
         this.newsFrom = 0;
         this.hint = null;
@@ -284,6 +295,8 @@ export default class UI {
         if (this.pick && !this.pickStillValid(v, prev)) this.setPick(null);
         this.flash = new Set(prev && prev.logTotal !== v.logTotal ? v.flooded : []);
         this.render();
+        // 浸水の光（.flash .8s）が終わるまで、次の手（CPU・自動で進める手）を待たせる
+        if (this.flash.size) Motion.hold(800);
         this.playUpdateSound(prev);
         // 割り込み（捨てる・泳ぐ）
         const discarder = v.phase === 'discard' ? v.actors.find(s => this.can(s)) : undefined;
@@ -294,7 +307,11 @@ export default class UI {
             this.resultShown = true;
             this.setPick(null);
             this.recordLocalResult(v);
-            setTimeout(() => this.openResult(), 700);
+            this.resultTimer?.();
+            this.resultTimer = Motion.afterIdle(() => {
+                this.resultTimer = null;
+                this.openResult();
+            }, 700);
         }
         this.scheduleStep();
     }
@@ -307,13 +324,15 @@ export default class UI {
         return v.phase === 'actions' && v.current === prev.current && v.actionsLeft === prev.actionsLeft;
     }
 
-    // 自分が押す番の「引く」「浸水」は、少し待って自動で押す（シートや選ぶ途中は待つ）
+    // 自分が押す番の「引く」「浸水」は、動きが終わってから少し待って自動で押す（シートや選ぶ途中は待つ）
     scheduleStep() {
-        clearTimeout(this.stepTimer);
+        this.cancelStep?.();
+        this.cancelStep = null;
         const v = this.view;
         if (!v || v.result || !['draw', 'flood'].includes(v.phase) || !this.can(v.current)) return;
         if (this.controller.mode === 'team' && v.players[v.current].isCPU) return;
-        this.stepTimer = setTimeout(() => {
+        this.cancelStep = Motion.afterIdle(() => {
+            this.cancelStep = null;
             if (!$('overlay').hidden || this.pick || this.controller?.awaitingResponse) {
                 this.scheduleStep();
                 return;
@@ -354,10 +373,13 @@ export default class UI {
         $('water').classList.toggle('warn', v.water >= MAX_WATER - 2);
         $('rate').innerHTML = `<span class="mk">浸水</span><b>${v.rate}</b><span class="mk">枚</span>`;
         $('decks').innerHTML = `<span class="mini-card tc"></span><b>${v.treasureDeckCount}</b><span class="mini-card fc"></span><b>${v.floodDeckCount}</b>`;
-        // 島
+        // 島（駒は描き直す前の位置から滑って動く）
         const targets = this.pick ? this.pick.targets : this.isMyActions() ? new Set(g.moveTargets(v.current)) : new Set();
-        $('island').innerHTML = islandHtml(v, { targets, chosen: this.pick?.chosen ?? new Set(), flash: this.flash });
-        $('island').classList.toggle('picking', !!this.pick);
+        const islandEl = $('island');
+        const beforePawns = Motion.captureRects(islandEl, '.pawn', 'pawn');
+        islandEl.innerHTML = islandHtml(v, { targets, chosen: this.pick?.chosen ?? new Set(), flash: this.flash });
+        Motion.flipFrom(beforePawns, islandEl, '.pawn', 'pawn', { duration: 320, enter: 'pop' });
+        islandEl.classList.toggle('picking', !!this.pick);
         // 仲間（手札は全員に見える）
         $('team').innerHTML = v.players.map(p => {
             const cls = ['tm', p.id === v.current ? 'cur' : '', v.actors.includes(p.id) && v.phase !== 'actions' ? 'actor' : ''].join(' ');

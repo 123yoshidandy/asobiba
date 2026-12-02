@@ -14,7 +14,7 @@ import { suggest } from './cpu-player.js';
 import { music } from './music.js';
 import * as Motion from './motion/motion.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
-import { recordResult, outcomeFromWinners } from './netplay/user-stats.js';
+import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-stats.js';
 import { getServerUrl, GAME } from './online-config.js';
 
 const $ = id => document.getElementById(id);
@@ -43,7 +43,7 @@ let soundSeq = 0;    // 効果音を決めるのに見た出来事の番号
 let motionSeq = 0;   // 動きを決めるのに見た出来事の番号
 const camera = { scale: 1, x: 0, y: 0 };
 
-const nameOf = seat => (seat === view.seat ? 'あなた' : view.players[seat].name);
+const nameOf = seat => (seat === view.seat ? (currentUser() || 'あなた') : view.players[seat].name);
 const me = () => view.players[view.seat];
 const mine = kind => view?.decision && view.decision.seat === view.seat && (!kind || view.decision.kind === kind);
 
@@ -63,7 +63,7 @@ function renderTitle() {
 }
 
 function newSetup() {
-    const players = [{ name: 'あなた', isCPU: false }];
+    const players = [{ name: currentUser() || 'あなた', isCPU: false }];
     for (let i = 1; i < settings.count; i++) players.push({ name: CPU_NAMES[i - 1], isCPU: true });
     return { players, options: { seed: createSeed() }, level: settings.level };
 }

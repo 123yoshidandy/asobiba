@@ -14,7 +14,7 @@ import { CPU_LEVELS } from './cpu-player.js';
 import { symbolsSvg, pieceSvg, templeSvg, cardHtml, gridSvg, SEAT_NAME } from './art.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
-import { recordResult, outcomeFromWinners } from './netplay/user-stats.js';
+import { currentUser, recordResult, outcomeFromWinners } from './netplay/user-stats.js';
 import { getServerUrl, GAME } from './online-config.js';
 import * as Motion from './motion/motion.js';
 
@@ -131,7 +131,7 @@ export default class UI {
 
     newGame() {
         const level = this.settings.level;
-        this.startGame({ players: [{ name: 'あなた', isCPU: false }, { name: `CPU（${LEVEL_NAMES[level]}）`, isCPU: true, cpuLevel: level }], options: {} });
+        this.startGame({ players: [{ name: currentUser() || 'あなた', isCPU: false }, { name: `CPU（${LEVEL_NAMES[level]}）`, isCPU: true, cpuLevel: level }], options: {} });
     }
 
     stopGame() {

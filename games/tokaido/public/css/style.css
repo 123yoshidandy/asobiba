@@ -174,7 +174,7 @@ button {
 .inn-label { font-family: var(--mincho); font-weight: 800; font-size: 11px; fill: #fffaf0; text-anchor: middle; }
 @keyframes glow { 50% { opacity: .35; } }
 
-.token { transition: transform .45s cubic-bezier(.3, .7, .3, 1); pointer-events: none; }
+.token { transition: transform calc(.45s * var(--motion-scale, 1)) cubic-bezier(.3, .7, .3, 1); pointer-events: none; }
 .token.instant { transition: none; }
 .token circle:first-child { stroke: #fffaf0; stroke-width: 2.2; filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, .35)); }
 .token .you-dot { fill: #fffaf0; }

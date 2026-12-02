@@ -13,6 +13,7 @@
 import Game from './game.js';
 import { createGameView } from './game-view.js';
 import { runCpuStep, isCpuTurn, suggest, clockBudget } from './cpu-player.js';
+import * as Motion from './motion/motion.js';
 
 export const CPU_MOVE_MS = 450;    // 前の手が見えるように、少し待ってから考える（持ち時間が少ないときは縮める）
 const FLAG_SLACK_MS = 5;    // 時間切れのタイマーを、ちょうどの時刻より少しあとにする
@@ -47,7 +48,7 @@ export default class LocalGameController {
             : new Game(setup.players, setup.options ?? {});
         // 人が1人なら CPU 戦。2人なら、手番の人の席から見る
         this.humanSeats = this.game.players.filter(p => !p.isCPU).map(p => p.id);
-        this.cpuTimer = null;
+        this.cancelCpu = null;
         this.stalls = 0;
         this.worker = null;         // CPU が考える Web Worker（使えるときだけ作る）
         this.workerBroken = false;
@@ -131,7 +132,7 @@ export default class LocalGameController {
     undo() {
         const keep = this.undoLength();
         if (keep === null) return false;
-        clearTimeout(this.cpuTimer);
+        this.cancelCpu?.();
         const { players, options, commands } = this.game.persist();
         this.game = Game.replay(players, options, commands.slice(0, keep));
         this.afterChange();
@@ -166,7 +167,7 @@ export default class LocalGameController {
             this.scheduleFlag();
             return false;
         }
-        clearTimeout(this.cpuTimer);
+        this.cancelCpu?.();
         this.cancelThinking();
         this.game.timeout(seat, elapsed);
         this.afterChange();
@@ -193,13 +194,14 @@ export default class LocalGameController {
     // CPU の番なら、間を置いて1手指させる。例外が出ても必ず次を予約する
     // Web Worker が使えるときは、別のスレッドで考える（考えている間も画面が動く）。使えないとき（テスト・Node）は、その場で考える
     scheduleCpu() {
-        clearTimeout(this.cpuTimer);
+        this.cancelCpu?.();
         this.cancelThinking();
         if (!isCpuTurn(this.game)) return;
         // 持ち時間が少ないときは、手を見せる間も縮める
         const budget = clockBudget(this.game);
         const delay = budget === null ? CPU_MOVE_MS : Math.min(CPU_MOVE_MS, Math.floor(budget * 0.2));
-        this.cpuTimer = setTimeout(() => {
+        // 駒の動きが終わってから、間を置いて考える
+        this.cancelCpu = Motion.afterIdle(() => {
             if (this.useWorker()) this.thinkInWorker();
             else this.stepCpu(() => runCpuStep(this.game, { elapsed: this.elapsed() }));
         }, delay);
@@ -303,7 +305,7 @@ export default class LocalGameController {
 
     stop() {
         this.stopped = true;
-        clearTimeout(this.cpuTimer);
+        this.cancelCpu?.();
         clearTimeout(this.flagTimer);
         this.flagTimer = null;
         this.cancelThinking();

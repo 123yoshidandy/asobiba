@@ -3,6 +3,7 @@
  */
 
 import { cardOf, GOOD_NAMES } from './cards.js';
+import { currentUser } from './netplay/user-stats.js';
 import { ACTION_NAMES, PHASE_NAMES } from './game.js';
 
 export const GOOD_COLORS = { novelty: '#62b6ef', rare: '#b07a45', gene: '#4cbf6b', alien: '#efcf3f' };
@@ -47,7 +48,7 @@ export function titleArt() {
 const reasonText = r => (r === 'settleBonus' ? '入植のボーナス' : r && cardOf(r) ? cardOf(r).name : '');
 
 export function describeEvent(e, view) {
-    const name = s => (s === view.seat ? 'あなた' : view.players[s].name);
+    const name = s => (s === view.seat ? (currentUser() || 'あなた') : view.players[s].name);
     const card = id => `「${cardOf(id).name}」`;
     switch (e.type) {
         case 'round': return `― ラウンド${e.round} ―`;

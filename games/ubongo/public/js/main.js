@@ -12,12 +12,12 @@ import ReplayPlayer from './replay-player.js';
 import * as storage from './storage.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
-import { recordResult, outcomeFromWinners } from './netplay/user-stats.js';
+import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-stats.js';
 import { getServerUrl, GAME } from './online-config.js';
 import * as Motion from './motion/motion.js';
 
 const CPU_NAMES = ['ゾラ', 'キボ', 'ネマ'];
-const HUMAN_NAME = 'あなた';
+const HUMAN_NAME = () => currentUser() || 'あなた';
 const SEAT_COLORS = ['#e0613a', '#3a7fe0', '#2f9e62', '#a35ad6'];
 const DRAG_THRESHOLD = 6;
 const DOUBLE_TAP_MS = 320;
@@ -82,7 +82,7 @@ function renderTitle() {
 }
 
 function newSetup() {
-    const players = [{ name: HUMAN_NAME, isCPU: false }];
+    const players = [{ name: HUMAN_NAME(), isCPU: false }];
     for (let i = 1; i < app.settings.count; i++) players.push({ name: CPU_NAMES[i - 1], isCPU: true });
     return { options: { players, difficulty: app.settings.difficulty, timeLimit: app.settings.time, level: app.settings.level } };
 }
@@ -333,7 +333,7 @@ function renderPlayers(view) {
         const best = view.mode === 'race' ? `<span class="p-gems">${gemIcon(bestColor(player.gems))}${sortedCounts(player.gems)[0]}<small>/${player.gemTotal}</small></span>` : '';
         return `<div class="player${seat === me ? ' me' : ''}${result?.solved ? ' solved' : ''}" data-seat="${seat}">
             <span class="p-dot" style="background:${SEAT_COLORS[seat]}"></span>
-            <span class="p-name">${escapeHtml(seat === me && !app.controller?.isOnline ? HUMAN_NAME : player.name)}</span>
+            <span class="p-name">${escapeHtml(seat === me && !app.controller?.isOnline ? HUMAN_NAME() : player.name)}</span>
             ${best}<span class="p-status">${status}</span></div>`;
     }).join('');
 }
@@ -480,7 +480,7 @@ function renderCollect(view) {
         : '';
 }
 
-const nameOf = (view, seat) => (seat === mySeat(view) && !app.controller?.isOnline ? HUMAN_NAME : view.players[seat].name);
+const nameOf = (view, seat) => (seat === mySeat(view) && !app.controller?.isOnline ? HUMAN_NAME() : view.players[seat].name);
 
 // 時計・カウント・砂時計（一定の間隔で描き直す）
 function renderClock() {
@@ -849,7 +849,7 @@ function showResult(view, { record, best }) {
             <ol class="round-times">${view.history.map(h => `<li>ラウンド ${h.round}<span>${h.results[0].solved ? '' : '飛ばし '}${formatTime(h.results[0].time)}</span></li>`).join('')}</ol>`;
     } else {
         const winners = view.ranking.filter(r => r.rank === 1).map(r => nameOf(view, r.seat));
-        title = winners.length > 1 ? `${winners.join('・')} の引き分け` : winners[0] === HUMAN_NAME ? 'あなたの勝ち！' : `${winners[0]} の勝ち`;
+        title = winners.length > 1 ? `${winners.join('・')} の引き分け` : winners[0] === HUMAN_NAME() ? 'あなたの勝ち！' : `${winners[0]} の勝ち`;
         body = `<ol class="ranking">${view.ranking.map(r => {
             const gems = view.players[r.seat].gems;
             const colors = GEM_COLORS.slice().sort((a, b) => gems[b] - gems[a]).filter(c => gems[c] > 0);

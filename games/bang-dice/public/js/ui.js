@@ -10,7 +10,7 @@ import { installSymbols, faceSvg, icon, LINE_ICONS } from './art.js';
 import { HELP_HTML } from './help.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
-import { recordResult, outcomeFromWinners } from './netplay/user-stats.js';
+import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-stats.js';
 import { getServerUrl } from './online-config.js';
 import * as Motion from './motion/motion.js';
 
@@ -70,6 +70,7 @@ export default class UI {
         this.double = false;          // スラブ・ザ・キラーの2倍
         this.lastSeq = 0;             // 演出を済ませたイベントの番号
         this.resultShown = false;
+        this.cancelResult = null;     // 結果を出す待ちの取り消し（再戦などで古い対戦の結果が出ないようにする）
         $('home').innerHTML = LINE_ICONS.home;
         $('open-log').innerHTML = LINE_ICONS.log;
         $('open-help-game').innerHTML = LINE_ICONS.help;
@@ -141,6 +142,8 @@ export default class UI {
     }
 
     showTitle() {
+        this.cancelResult?.();
+        this.cancelResult = null;
         this.controller?.stop();
         this.controller = null;
         document.querySelectorAll('dialog[open]').forEach(d => d.close());
@@ -151,7 +154,7 @@ export default class UI {
 
     start() {
         clearSavedGame();
-        const players = [{ name: 'あなた', isCPU: false }, ...CPU_NAMES.slice(0, this.settings.count - 1).map(name => ({ name, isCPU: true }))];
+        const players = [{ name: currentUser() || 'あなた', isCPU: false }, ...CPU_NAMES.slice(0, this.settings.count - 1).map(name => ({ name, isCPU: true }))];
         this.startWith({ players, options: { level: this.settings.level } });
     }
 
@@ -167,6 +170,8 @@ export default class UI {
 
     // ローカル対戦とオンライン対戦で同じ：前の対戦の表示を消して、コントローラーのビューを描く
     begin(controller) {
+        this.cancelResult?.();
+        this.cancelResult = null;
         if (this.controller !== controller) this.controller?.stop();
         this.reroll.clear();
         this.selectedDie = null;
@@ -211,6 +216,8 @@ export default class UI {
             });
         });
         $('again').addEventListener('click', () => {
+            this.cancelResult?.();
+            this.cancelResult = null;
             $('result').close();
             if (this.controller?.isOnline) return this.online.rematch(); // ロビーを出し、ホストの「もう一度」で再戦する
             this.start();
@@ -314,7 +321,7 @@ export default class UI {
         const view = this.view;
         const command = view && suggest(view);
         if (!command) return this.toast('自分の番になったら、おすすめを出せます');
-        const nameOf = (seat) => (seat === view.you ? 'あなた' : view.players[seat].name);
+        const nameOf = (seat) => (seat === view.you ? (currentUser() || 'あなた') : view.players[seat].name);
         const mark = (selector) => document.querySelectorAll(selector).forEach(el => el.classList.add('recommended'));
         let text = '';
         if (command.type === 'roll' && view.turn.rolls > 0) {
@@ -374,7 +381,14 @@ export default class UI {
         this.playEvents(view);
         if (view.phase === 'end' && !this.resultShown) {
             this.resultShown = true;
-            Motion.afterIdle(() => this.showResult(), 900);
+            // 取り消しを覚えておく。再戦・ホーム移動などで古い対戦の結果が出ないようにする
+            const controller = this.controller;
+            this.cancelResult?.();
+            this.cancelResult = Motion.afterIdle(() => {
+                this.cancelResult = null;
+                if (this.controller !== controller || this.view?.phase !== 'end') return;
+                this.showResult();
+            }, 900);
         }
     }
 
@@ -428,7 +442,7 @@ export default class UI {
         const t = view.turn;
         const me = view.you;
         const mine = view.actors.includes(me) && view.phase !== 'end';
-        const turnName = t.seat === me ? 'あなた' : view.players[t.seat].name;
+        const turnName = t.seat === me ? (currentUser() || 'あなた') : view.players[t.seat].name;
         const choice = this.choice(view);
         let prompt = '';
         let actions = '';

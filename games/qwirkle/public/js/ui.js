@@ -12,7 +12,7 @@ import { HELP_HTML } from './help.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl } from './online-config.js';
-import { recordResult, outcomeFromWinners } from './netplay/user-stats.js';
+import { currentUser, recordResult, outcomeFromWinners } from './netplay/user-stats.js';
 import * as Motion from './motion/motion.js';
 
 const GAME = 'qwirkle';
@@ -150,7 +150,7 @@ export default class UI {
     start() {
         const { count, level } = this.settings;
         const players = Array.from({ length: count }, (_, i) => (i === 0
-            ? { name: 'あなた', isCPU: false }
+            ? { name: currentUser() || 'あなた', isCPU: false }
             : { name: CPU_NAMES[i - 1], isCPU: true, level }));
         clearSavedGame();
         this.startWith({ players, options: {} });

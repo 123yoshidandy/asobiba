@@ -14,7 +14,7 @@ import { music } from './music.js';
 import * as Motion from './motion/motion.js';
 import { snapshot, animateDiff, flyIn } from './anim.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
-import { recordResult, outcomeFromWinners } from './netplay/user-stats.js';
+import { currentUser, recordResult, outcomeFromWinners } from './netplay/user-stats.js';
 import { getServerUrl } from './online-config.js';
 import { helpHtml, titleArtHtml } from './help.js';
 
@@ -234,7 +234,7 @@ export default class UI {
 
     newGame() {
         const { count, level, leader } = this.settings;
-        const players = [{ name: 'あなた', isCPU: false },
+        const players = [{ name: currentUser() || 'あなた', isCPU: false },
             ...CPU_NAMES.slice(0, count - 1).map(name => ({ name, isCPU: true, cpuLevel: level }))];
         const leaders = players.map((_, i) => (i === 0 && leader !== 'random' ? leader : null));
         this.startGame({ players, options: { seed: Math.floor(Math.random() * 2 ** 32), leaders } });
@@ -608,7 +608,7 @@ export default class UI {
         let text = '';
         if (v.phase === 'over') text = 'ゲーム終了';
         else if (who !== undefined) {
-            const name = who === v.you ? 'あなた' : escapeHtml(v.players[who].name);
+            const name = who === v.you ? escapeHtml(currentUser() || 'あなた') : escapeHtml(v.players[who].name);
             const what = v.pending ? 'が選ぶ' : v.phase === 'combat' ? 'の番・戦い' : v.stage === 'buy' ? 'の番・買い物' : 'の番';
             text = `<span class="who${who === v.you ? ' me' : ''}">${name}${what}</span>`;
         }
@@ -750,7 +750,7 @@ export default class UI {
     occupantText(v, space) {
         const occ = v.occupied[space] ?? [];
         if (!occ.length) return '';
-        return `（${occ.map(s => (s === v.you ? 'あなた' : escapeHtml(v.players[s].name))).join('・')}が置いている）`;
+        return `（${occ.map(s => (s === v.you ? escapeHtml(currentUser() || 'あなた') : escapeHtml(v.players[s].name))).join('・')}が置いている）`;
     }
 
     // ---- 決めるダイアログ ----
@@ -894,7 +894,7 @@ export default class UI {
         if (!c) return;
         const count = v.players.length === 4 ? 3 : 2;
         const rows = c.rewards.slice(0, count).map((_, i) => `<li>${rewardLine(c.rewards, i)}</li>`).join('');
-        const strengths = v.players.map(p => `<li><span class="dot" style="--c:${COLORS[p.id]}"></span>${p.id === v.you ? 'あなた' : escapeHtml(p.name)}：部隊${p.troopsIn}${p.hasRevealed ? `・剣${p.swords}` : ''} → 戦力 ${p.strength}${p.hasRevealed || !p.troopsIn ? '' : '（＋公開の剣）'}</li>`).join('');
+        const strengths = v.players.map(p => `<li><span class="dot" style="--c:${COLORS[p.id]}"></span>${p.id === v.you ? escapeHtml(currentUser() || 'あなた') : escapeHtml(p.name)}：部隊${p.troopsIn}${p.hasRevealed ? `・剣${p.swords}` : ''} → 戦力 ${p.strength}${p.hasRevealed || !p.troopsIn ? '' : '（＋公開の剣）'}</li>`).join('');
         $('#detail-title').textContent = `紛争（レベル${c.level}）：${c.name}`;
         $('#detail-body').innerHTML = `<h3>褒美</h3><ul class="plain">${rows}</ul><p class="muted">同点の1位は2位の褒美、同点の2位は3位の褒美。残りの紛争 ${v.conflictLeft}枚</p>
             <h3>戦力（部隊×2＋剣）</h3><ul class="plain">${strengths}</ul>`;

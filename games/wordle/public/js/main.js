@@ -7,6 +7,7 @@ import { BLANK, MAX_ROWS, baseKana, boardWidth, createRandom, cycleVariant, eval
 import { resultMessage, setupOnline } from './online.js';
 import { music } from './music.js';
 import { recordResult } from './netplay/user-stats.js';
+import * as Motion from './motion/motion.js';
 
 const MODE_STORAGE_KEY = 'wordle-mode';
 const GAME_STORAGE_KEY = 'wordle-game'; // 1人プレイの途中経過（モード・シード・入れた単語）
@@ -159,18 +160,22 @@ function flipRow(row, word, statuses) {
 
     document.querySelector(`.row[data-row="${row}"]`)?.classList.remove('pending');
 
+    // めくりの長さ（速さ設定に連動）。結果の表示は、この動きが終わるまで待たせる
+    const flipTotal = (statuses.length - 1) * FLIP_STAGGER_MS + FLIP_MS;
+    Motion.hold(flipTotal);
+
     // 1マスずつめくり、真横を向いた（見えない）ところで色を付ける
     for (let i = 0; i < statuses.length; i++) {
         const tile = tiles[i];
         setTimeout(() => {
             tile.classList.add('flip');
-            setTimeout(() => tile.classList.add(statuses[i]), FLIP_MS / 2);
-        }, i * FLIP_STAGGER_MS);
+            setTimeout(() => tile.classList.add(statuses[i]), Motion.ms(FLIP_MS) / 2);
+        }, Motion.ms(i * FLIP_STAGGER_MS));
     }
     // キーボードは、行をめくり終えてからまとめて塗る（マスより先に色が付かないように）
     setTimeout(() => {
         statuses.forEach((status, i) => updateKeyboard(word[i], status));
-    }, (statuses.length - 1) * FLIP_STAGGER_MS + FLIP_MS);
+    }, Motion.ms(flipTotal));
 }
 
 // 決定できない入力のとき、今の行を横に揺らす
@@ -290,7 +295,7 @@ function handleModifier() {
     const tile = document.querySelector(`.tile[data-row="${state.currentRow}"][data-col="${col}"]`);
     tile.textContent = next;
     tile.classList.add('pop');
-    setTimeout(() => tile.classList.remove('pop'), 100);
+    setTimeout(() => tile.classList.remove('pop'), Motion.ms(100));
     music.play('select');
 }
 
@@ -322,7 +327,7 @@ function handleLetter(key) {
     tile.classList.add('pop');
     setTimeout(() => {
         tile.classList.remove('pop');
-    }, 100);
+    }, Motion.ms(100));
 
     state.currentCol++;
     clearHint();
@@ -416,7 +421,11 @@ function checkGameEnd() {
     }
 
     const secret = state.secret;
-    setTimeout(() => {
+    // 最後の行のめくりが終わってから結果を出す（速さ設定でめくりが短くなれば、待つ間も短くする）
+    const flipTotal = (state.length - 1) * FLIP_STAGGER_MS + FLIP_MS;
+    resultTimer?.();
+    resultTimer = Motion.afterIdle(() => {
+        resultTimer = null;
         if (secret !== state.secret || state.online) return; // 待つ間に新しいゲームが始まった
 
         if (result === 'win') {
@@ -426,12 +435,14 @@ function checkGameEnd() {
             music.play('lose');
             showMessage(`ゲームオーバー! 正解は ${trimBlanks(secret)} でした`);
         }
-    }, RESULT_DELAY_MS);
+    }, Math.max(0, Motion.ms(RESULT_DELAY_MS) - Motion.ms(flipTotal)));
 }
 
 // 新しいゲームを開始（ページを開いたときは、開始の案内を出さない）
 // 答えの文字数は伏せる。マスの数はモードで一番長い答えに合わせ、短い答えは後ろが空白になる
 function startNewGame(announce = true) {
+    resultTimer?.();
+    resultTimer = null;
     state.seed = Math.floor(Math.random() * 2 ** 32); // 答えはこの seed から決まる
     state.secret = pickAnswer(state.mode, createRandom(state.seed));
     state.length = boardWidth(state.mode);
@@ -582,11 +593,14 @@ function applyOnlineView({ view, seat, matchId }) {
     if (state.gameOver && !state.online.resultShown) {
         state.online.resultShown = true;
         const message = resultMessage(view, seat);
-        setTimeout(() => {
+        const flipTotal = (state.length - 1) * FLIP_STAGGER_MS + FLIP_MS;
+        resultTimer?.();
+        resultTimer = Motion.afterIdle(() => {
+            resultTimer = null;
             if (state.online?.matchId !== matchId) return;
             music.play(view.winners.length === 0 ? 'notify' : view.winners.includes(seat) ? 'win' : 'lose');
             showMessage(message);
-        }, RESULT_DELAY_MS);
+        }, Math.max(0, Motion.ms(RESULT_DELAY_MS) - Motion.ms(flipTotal)));
     }
 }
 
@@ -664,6 +678,8 @@ function openPlayerBoard(s) {
 // 部屋を出たら、タイトル画面に戻る
 function exitOnline() {
     if (!state.online && !document.body.classList.contains('is-online')) return;
+    resultTimer?.();
+    resultTimer = null;
     state.online = null;
     document.body.classList.remove('is-online');
     document.getElementById('opponents').classList.add('hidden');
@@ -675,6 +691,7 @@ function exitOnline() {
 // ===== メッセージとダイアログ =====
 
 let messageTimer = null;
+let resultTimer = null; // 結果の表示の待ち（新しいゲームが始まったら取り消す）
 function showMessage(msg) {
     const messageEl = document.getElementById('message');
     messageEl.textContent = msg;
@@ -712,6 +729,11 @@ document.getElementById('new-game').addEventListener('click', startNewGame);
 document.getElementById('hint').addEventListener('click', showHint);
 // ヘッドレス Chrome での確認に使う
 window.__app = { state, online };
+// 動きの速さ：めくり・はね・揺れの長さに倍率を掛け、「なし」なら動かさない
+const applyMotionScale = () => document.documentElement.style.setProperty('--motion-scale', String(Motion.speedScale()));
+applyMotionScale();
+Motion.onSpeedChange(applyMotionScale);
+Motion.mountSpeedSetting(document.querySelector('#motion-setting'), { label: '' });
 setupKeyboard();
 setupModeToggle();
 setupTitle();

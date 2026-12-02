@@ -12,7 +12,7 @@ import * as art from './art.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl, GAME } from './online-config.js';
-import { recordResult } from './netplay/user-stats.js';
+import { recordResult, currentUser } from './netplay/user-stats.js';
 import * as Motion from './motion/motion.js';
 
 const SETTINGS_KEY = 'santorini.settings';
@@ -208,8 +208,8 @@ export default class UI {
     startNew() {
         const { count, level, gods, myGod } = this.settings;
         const players = count === 2
-            ? [{ name: 'あなた' }, { name: 'CPU', isCPU: true }]
-            : [{ name: 'あなた' }, { name: 'CPU 1', isCPU: true }, { name: 'CPU 2', isCPU: true }];
+            ? [{ name: currentUser() || 'あなた' }, { name: 'CPU', isCPU: true }]
+            : [{ name: currentUser() || 'あなた' }, { name: 'CPU 1', isCPU: true }, { name: 'CPU 2', isCPU: true }];
         clearSavedGame();
         this.start({ players, options: { gods: count === 2 && gods ? [myGod, 'random'] : null }, level });
     }
@@ -299,7 +299,7 @@ export default class UI {
     }
 
     nameOf(seat) {
-        return seat === this.view.seat ? 'あなた' : this.view.players[seat].name;
+        return seat === this.view.seat ? (currentUser() || 'あなた') : this.view.players[seat].name;
     }
 
     render({ still = false } = {}) {

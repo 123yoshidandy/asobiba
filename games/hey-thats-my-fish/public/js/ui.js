@@ -8,7 +8,7 @@ import LocalGameController, { loadSavedGame, clearSavedGame } from './game-contr
 import { CPU_LEVELS, suggest } from './cpu-player.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
-import { recordResult, outcomeFromWinners } from './netplay/user-stats.js';
+import { currentUser, recordResult, outcomeFromWinners } from './netplay/user-stats.js';
 import { getServerUrl } from './online-config.js';
 import { MIN_PLAYERS, MAX_PLAYERS } from './game.js';
 import { CELLS, CELL_COUNT, ROWS } from './board.js';
@@ -144,7 +144,7 @@ export default class UI {
 
     newGame() {
         const { count, level } = this.settings;
-        const players = [{ name: 'あなた', isCPU: false },
+        const players = [{ name: currentUser() || 'あなた', isCPU: false },
             ...CPU_NAMES.slice(0, count - 1).map(name => ({ name, isCPU: true, cpuLevel: level }))];
         this.startGame({ players, options: {} });
     }
@@ -400,7 +400,7 @@ export default class UI {
     }
 
     renderNote(view) {
-        const name = (seat) => (seat === view.you ? 'あなた' : escapeHtml(view.players[seat].name));
+        const name = (seat) => (seat === view.you ? escapeHtml(currentUser() || 'あなた') : escapeHtml(view.players[seat].name));
         const who = `${penguinIcon(PLAYER_COLORS[view.current])}`;
         let text = '';
         if (view.phase === 'end') text = '';
@@ -466,7 +466,7 @@ export default class UI {
     showResult() {
         const v = this.view;
         if (!v || v.phase !== 'end') return;
-        const names = v.winners.map(id => (id === v.you ? 'あなた' : v.players[id].name));
+        const names = v.winners.map(id => (id === v.you ? (currentUser() || 'あなた') : v.players[id].name));
         $('#result-title').textContent = v.winners.length > 1
             ? `${names.join('と')}の引き分け`
             : v.winners[0] === v.you ? 'あなたの勝ち' : `${names[0]}の勝ち`;

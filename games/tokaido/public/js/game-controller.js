@@ -7,6 +7,7 @@
 import Game from './game.js';
 import { createGameView } from './game-view.js';
 import { runCpuStep, isCpuTurn, suggest } from './cpu-player.js';
+import * as Motion from './motion/motion.js';
 
 const CPU_DELAY_MS = 650;   // CPU は人に見える速さで1手ずつ打つ（旅人を選ぶ間は、人は CPU を待たずに選べる）
 const SAVE_KEY = 'tokaido.save';
@@ -76,12 +77,13 @@ export default class LocalGameController {
         this.scheduleCpu();
     }
 
-    // CPU の番なら、間を置いて1手打たせる。例外が出ても必ず次を予約する
+    // CPU の番なら、旅人の移動などの動きが終わってから、間を置いて1手打たせる。例外が出ても必ず次を予約する
     scheduleCpu() {
-        clearTimeout(this.cpuTimer);
+        this.cpuTimer?.();
+        this.cpuTimer = null;
         if (!isCpuTurn(this.game)) return;
         const delay = CPU_DELAY_MS;
-        this.cpuTimer = setTimeout(() => {
+        this.cpuTimer = Motion.afterIdle(() => {
             try {
                 const before = this.game.commands.length;
                 runCpuStep(this.game);
@@ -113,6 +115,7 @@ export default class LocalGameController {
     }
 
     stop() {
-        clearTimeout(this.cpuTimer);
+        this.cpuTimer?.();
+        this.cpuTimer = null;
     }
 }

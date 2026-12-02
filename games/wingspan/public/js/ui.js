@@ -16,7 +16,7 @@ import {
 import { createSeed } from './random.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
-import { recordResult, outcomeFromWinners } from './netplay/user-stats.js';
+import { currentUser, recordResult, outcomeFromWinners } from './netplay/user-stats.js';
 import { getServerUrl, GAME } from './online-config.js';
 import * as Motion from './motion/motion.js';
 
@@ -96,7 +96,7 @@ export default class UI {
     }
 
     newSetup() {
-        const players = [{ name: 'あなた', isCPU: false }];
+        const players = [{ name: currentUser() || 'あなた', isCPU: false }];
         for (let i = 0; i < this.settings.cpus; i++) players.push({ name: CPU_NAMES[i], isCPU: true });
         return { players, options: { seed: createSeed() }, level: this.settings.level };
     }

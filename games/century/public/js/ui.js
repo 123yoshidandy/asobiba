@@ -17,7 +17,7 @@ import { merchantHtml, pointHtml, coinHtml, cubeHtml, cubesHtml, countChipsHtml,
 import { captureAnchors, playEvents } from './animator.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
-import { recordResult, outcomeFromWinners } from './netplay/user-stats.js';
+import { currentUser, recordResult, outcomeFromWinners } from './netplay/user-stats.js';
 import { getServerUrl } from './online-config.js';
 import * as Motion from './motion/motion.js';
 
@@ -69,6 +69,8 @@ export default class UI {
         this.controller = null;
         this.view = null;
         this.lastSeq = 0;
+        this.cancelResult = null; // 結果を出す待ちの取り消し（再戦などで古い対戦の結果が出ないようにする）
+        this.resultShown = false;
         this.clearSelection();
         this.bindStatic();
         // 動きの速さ：CSS の動きの長さに倍率を掛け、「なし」なら動かさない
@@ -162,6 +164,9 @@ export default class UI {
 
     // ローカル対戦とオンライン対戦で同じ：前の対戦の表示を消して、コントローラーのビューを描く
     begin(controller) {
+        this.cancelResult?.();
+        this.cancelResult = null;
+        this.resultShown = false;
         if (this.controller !== controller) this.stopGame();
         this.controller = controller;
         this.clearSelection();
@@ -175,11 +180,13 @@ export default class UI {
     }
 
     newGame() {
-        const players = [{ name: 'あなた', isCPU: false }, ...CPU_NAMES.slice(0, this.settings.count - 1).map(name => ({ name, isCPU: true }))];
+        const players = [{ name: currentUser() || 'あなた', isCPU: false }, ...CPU_NAMES.slice(0, this.settings.count - 1).map(name => ({ name, isCPU: true }))];
         this.startGame({ players, options: {} });
     }
 
     stopGame() {
+        this.cancelResult?.();
+        this.cancelResult = null;
         this.controller?.stop();
         this.controller = null;
         if ($('#result').open) $('#result').close();
@@ -208,6 +215,8 @@ export default class UI {
         });
         $('#again').addEventListener('click', () => {
             if (!this.controller?.isOnline) return this.newGame();
+            this.cancelResult?.();
+            this.cancelResult = null;
             document.querySelectorAll('dialog[open]').forEach(d => d.close());
             this.online.rematch(); // ロビーを出し、ホストの「もう一度」で再戦する
         });
@@ -443,7 +452,17 @@ export default class UI {
             this.toast(`得点カードが${view.endCount}枚に届きました。この巡で終わりです`);
         }
         if (!view.lastRound) this.lastRoundShown = false;
-        if (view.phase === 'end' && !$('#result').open) Motion.afterIdle(() => this.showResult(), 900);
+        if (view.phase === 'end' && !this.resultShown) {
+            this.resultShown = true;
+            // 取り消しを覚えておく。再戦・ホーム移動などで古い対戦の結果が出ないようにする
+            const controller = this.controller;
+            this.cancelResult?.();
+            this.cancelResult = Motion.afterIdle(() => {
+                this.cancelResult = null;
+                if (this.controller !== controller || this.view?.phase !== 'end') return;
+                this.showResult();
+            }, 900);
+        }
     }
 
     renderTop() {

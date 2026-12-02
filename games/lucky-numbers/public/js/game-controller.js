@@ -8,6 +8,7 @@
 import Game from './game.js';
 import { createGameView, hydrateGameView } from './game-view.js';
 import { runLeveledCpuStep, isLevel, DEFAULT_LEVEL } from './cpu-level.js';
+import * as Motion from './motion/motion.js';
 
 const CPU_STEP_DELAY_MS = 600; // CPUの手は1手ずつ間を置いて見せる
 const SAVE_KEY = 'lucky-numbers.save';
@@ -38,7 +39,7 @@ export default class LocalGameController {
         this.game = setup.commands
             ? Game.replay(setup.players, setup.options, setup.commands)
             : new Game(setup.players, setup.options);
-        this.cpuTimer = null;
+        this.cpuWait = null;
         this.save();
         this.scheduleCpu();
     }
@@ -65,10 +66,17 @@ export default class LocalGameController {
         return true;
     }
 
+    // CPU の手を止める
+    cancelCpu() {
+        this.cpuWait?.();
+        this.cpuWait = null;
+    }
+
     scheduleCpu() {
-        clearTimeout(this.cpuTimer);
+        this.cancelCpu();
         if (this.game.phase !== 'play' || !this.game.getCurrentPlayer().isCPU) return;
-        this.cpuTimer = setTimeout(() => {
+        // タイルが飛ぶ動きが終わってから打つ
+        this.cpuWait = Motion.afterIdle(() => {
             runLeveledCpuStep(this.game, this.level);
             this.save();
             this.listeners.onUpdate?.();
@@ -91,6 +99,6 @@ export default class LocalGameController {
     }
 
     stop() {
-        clearTimeout(this.cpuTimer);
+        this.cancelCpu();
     }
 }
