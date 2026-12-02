@@ -8,7 +8,7 @@ import { TYPE_ORDER, COLORS, COLOR_NAMES } from './cards.js';
 import LocalGameController, { loadSavedGame, clearSavedGame, CPU_STEP_DELAY_MS } from './game-controller.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl, GAME } from './online-config.js';
-import { recordResult, outcomeFromWinners } from './netplay/user-stats.js';
+import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-stats.js';
 import { MIN_PLAYERS, MAX_PLAYERS } from './game.js';
 import { CPU_LEVELS } from './cpu-player.js';
 import { symbolsSvg, cardHtml, cardBackHtml, icon, CARD_TEXT, cardName } from './art.js';
@@ -148,7 +148,7 @@ export default class UI {
 
     newGame() {
         const { count, level } = this.settings;
-        const players = [{ name: 'あなた', isCPU: false },
+        const players = [{ name: currentUser() || 'あなた', isCPU: false },
             ...CPU_NAMES.slice(0, count - 1).map(name => ({ name, isCPU: true, cpuLevel: level }))];
         this.startGame({ players, options: {} });
     }

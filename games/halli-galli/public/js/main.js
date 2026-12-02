@@ -10,12 +10,12 @@ import { cardDefs, cardSvg, backSvg, bellSvg, cardLabel } from './card-art.js';
 import * as storage from './storage.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
-import { recordResult, outcomeFromWinners } from './netplay/user-stats.js';
+import { currentUser, recordResult, outcomeFromWinners } from './netplay/user-stats.js';
 import { getServerUrl, GAME } from './online-config.js';
 import * as Motion from './motion/motion.js';
 
 const CPU_NAMES = ['ミナ', 'ソウタ', 'リオ', 'ハル', 'ユイ'];
-const HUMAN_NAME = 'あなた';
+const humanName = () => currentUser() || 'あなた';
 const LEVELS = [{ value: 'easy', label: 'やさしい' }, { value: 'normal', label: 'ふつう' }, { value: 'hard', label: 'つよい' }];
 const SPEED_OPTIONS = [{ value: 'slow', label: 'ゆっくり' }, { value: 'normal', label: 'ふつう' }, { value: 'fast', label: 'はやい' }];
 const TIME_OPTIONS = [{ value: 'short', label: '3分' }, { value: 'normal', label: '5分' }, { value: 'long', label: '10分' }];
@@ -99,7 +99,7 @@ function renderTitle() {
 
 function newSetup() {
     const { mode, cpus, level, speed, timeLimit, auto } = app.settings;
-    const players = [{ name: HUMAN_NAME, isCPU: false, auto }];
+    const players = [{ name: humanName(), isCPU: false, auto }];
     for (let i = 0; i < Math.min(cpus, MAX_PLAYERS - 1); i++) players.push({ name: CPU_NAMES[i], isCPU: true });
     return { mode, players, level, speed, timeLimit };
 }
@@ -342,10 +342,10 @@ function animate(events, before, view) {
         const name = view.players[event.seat]?.name ?? '';
         const me = event.seat === view.viewer;
         if (event.ok) {
-            showBanner(`${me ? 'あなた' : name}：ベル！ ${event.fruits.map(fruit => FRUIT_NAMES[fruit]).join('・')}が5つ　+${event.gained}枚`, false);
+            showBanner(`${me ? humanName() : name}：ベル！ ${event.fruits.map(fruit => FRUIT_NAMES[fruit]).join('・')}が5つ　+${event.gained}枚`, false);
             if (!reducedMotion() && target) [...before.values()].forEach((from, i) => fly(from, target, i));
         } else {
-            showBanner(`${me ? 'あなた' : name}：まちがい　-${event.paid}枚`, true);
+            showBanner(`${me ? humanName() : name}：まちがい　-${event.paid}枚`, true);
         }
         if (me || !app.controller?.isOnline) ringBell();
     }

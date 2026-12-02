@@ -15,6 +15,12 @@ import { recordResult } from './netplay/user-stats.js';
 import { getServerUrl } from './online-config.js';
 import { playEventSounds, playSound, setSoundEnabled, setBgmEnabled, startBgm, stopBgm } from './sound.js';
 import { FRAME_MS, SNAPSHOT_INTERVAL } from './constants.js';
+import * as Motion from './motion/motion.js';
+
+// 動きの速さ：画面の切り替え（タイトルのフェード・結果表示のぼかし）の長さに倍率を掛ける
+const applyMotionScale = () => document.documentElement.style.setProperty('--motion-scale', String(Motion.speedScale()));
+applyMotionScale();
+Motion.onSpeedChange(applyMotionScale);
 
 // タブ復帰時などに1回の描画で進めるフレーム数の上限
 const MAX_FRAMES_PER_TICK = 5;

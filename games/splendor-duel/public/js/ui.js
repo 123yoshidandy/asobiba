@@ -9,8 +9,9 @@ import {
 } from './game.js';
 import LocalGameController, { loadSavedGame, clearSavedGame, CPU_STEP_DELAY_MS } from './game-controller.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
-import { recordResult, outcomeFromWinners } from './netplay/user-stats.js';
+import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-stats.js';
 import { getServerUrl, GAME } from './online-config.js';
+import * as Motion from './motion/motion.js';
 
 import { symbolsSvg, tokenChip, cardHtml, cardBackHtml, royalHtml, gemIcon, lineIcon, scrollIcon } from './art.js';
 import { captureAnchors, playEvents } from './animator.js';
@@ -87,6 +88,7 @@ export default class UI {
             }
         });
         this.bindStatic();
+        Motion.mountSpeedSetting($('#motion-setting'), { label: '' });
         this.renderTitleArt();
         this.renderHelpPictures();
     }
@@ -149,7 +151,7 @@ export default class UI {
     }
 
     newGame() {
-        const players = [{ name: 'あなた', isCPU: false }, { name: CPU_NAME, isCPU: true, cpuLevel: this.settings.level }];
+        const players = [{ name: currentUser() || 'あなた', isCPU: false }, { name: CPU_NAME, isCPU: true, cpuLevel: this.settings.level }];
         this.startGame({ players, options: {} });
     }
 
@@ -157,7 +159,8 @@ export default class UI {
         this.controller?.stop();
         this.controller = null;
         clearTimeout(this.autoTimer);
-        clearTimeout(this.resultTimer);
+        this.resultTimer?.();
+        this.resultTimer = null;
         ['#result', '#choice', '#player-detail'].forEach(id => { if ($(id).open) $(id).close(); });
     }
 
@@ -494,8 +497,12 @@ export default class UI {
         }
         this.showChoice(false);
         if (view.phase === 'end' && !$('#result').open) {
-            clearTimeout(this.resultTimer);
-            this.resultTimer = setTimeout(() => this.showResult(), RESULT_DELAY_MS);
+            this.resultTimer?.();
+            // 最後の動きが終わってから結果を出す
+            this.resultTimer = Motion.afterIdle(() => {
+                this.resultTimer = null;
+                this.showResult();
+            }, RESULT_DELAY_MS);
         }
     }
 

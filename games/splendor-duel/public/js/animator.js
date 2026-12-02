@@ -1,18 +1,20 @@
 /**
  * 何が起きたかを動きで見せる
  * 描く前に目印の要素の位置を測り（captureAnchors）、描いたあとで、出来事ごとに複製を元の位置から行き先へ飛ばす（playEvents）
- * 動きを減らす設定のときは動かさない
+ * 動きの長さは共通部品（motion）の速さに合わせ、動き終わりまで数える（CPU はそれを待ってから打つ）
+ * 速さが「なし」（動きを減らす設定を含む）のときは動かさない
  */
 
 import { CARDS, TOKEN_COLORS } from './game.js';
 import { tokenChip, cardHtml, cardBackHtml, royalHtml, scrollIcon } from './art.js';
+import * as Motion from './motion/motion.js';
 
 const DURATION_MS = 560;
 const STAGGER_MS = 70;
 const CHIP_MAX_PX = 34;
 const MAX_EVENTS = 14; // これより多く溜まっていたら（裏のタブから戻ったときなど）、動かさない
 
-const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+const reducedMotion = () => !Motion.enabled();
 
 // 目印の要素の位置（画面の座標）を集める
 export function captureAnchors() {
@@ -62,17 +64,20 @@ function fly(html, from, to, { delay = 0, cls = '' } = {}) {
         { transform: 'translate(0, 0) scale(1)', opacity: 1 },
         { transform: `translate(${dx / 2}px, ${dy / 2 + lift}px) scale(${(1 + scale) / 2})`, opacity: 1, offset: 0.5 },
         { transform: `translate(${dx}px, ${dy}px) scale(${scale})`, opacity: 0.9 }
-    ], { duration: DURATION_MS, delay, easing: 'cubic-bezier(.45,.05,.4,1)', fill: 'backwards' });
+    ], { duration: Motion.ms(DURATION_MS), delay: Motion.ms(delay), easing: 'cubic-bezier(.45,.05,.4,1)', fill: 'backwards' });
+    // 飛んでいる間は「動いている」と数え、CPU の手は終わるまで待たせる
+    Motion.track(animation, Motion.ms(DURATION_MS + delay));
     const remove = () => el.remove();
     animation.finished.then(remove, remove);
     // 裏のタブなどで終わりが来なくても、必ず消す
-    setTimeout(remove, DURATION_MS + delay + 400);
+    setTimeout(remove, Motion.ms(DURATION_MS + delay) + 400);
 }
 
 function pulse(selector, delay = 260) {
     const el = document.querySelector(selector);
-    el?.animate([{ transform: 'scale(.6)', opacity: 0 }, { transform: 'scale(1.04)', opacity: 1, offset: 0.7 }, { transform: 'scale(1)', opacity: 1 }],
-        { duration: 420, delay, easing: 'ease-out', fill: 'backwards' });
+    const animation = el?.animate([{ transform: 'scale(.6)', opacity: 0 }, { transform: 'scale(1.04)', opacity: 1, offset: 0.7 }, { transform: 'scale(1)', opacity: 1 }],
+        { duration: Motion.ms(420), delay: Motion.ms(delay), easing: 'ease-out', fill: 'backwards' });
+    if (animation) Motion.track(animation, Motion.ms(420 + delay));
 }
 
 // 出来事を順に動かす。before：描く前の位置、you：画面の持ち主の席

@@ -6,6 +6,7 @@
 
 import { injectStyle, el, svg, observeSize, cellAt } from '../common/dom.js';
 import { endGrid, isAdjacent } from './logic.js';
+import * as Motion from '../../motion/motion.js';
 
 const CSS = `
 .nlink { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; }
@@ -55,17 +56,17 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     const hintLayer = svg('g');
     const endLayer = svg('g');
     board.append(pathLayer, hintLayer, endLayer);
-    ends.forEach(([a, b], pair) => {
-        for (const cell of [a, b]) {
-            const [x, y] = center(cell);
-            const group = svg('g', { class: 'end', 'data-pair': pair });
-            group.append(svg('circle', { cx: x, cy: y, r: 0.36, fill: colorOf(pair), 'vector-effect': 'non-scaling-stroke' }));
-            const label = svg('text', { x, y, 'font-size': pair >= 9 ? 0.36 : 0.44 });
-            label.textContent = String(pair + 1);
-            group.append(label);
-            endLayer.append(group);
-        }
-    });
+    // 数字の組ごと（線がつながったときに目立たせるために持つ）
+    const endGroups = ends.map(([a, b], pair) => [a, b].map(cell => {
+        const [x, y] = center(cell);
+        const group = svg('g', { class: 'end', 'data-pair': pair });
+        group.append(svg('circle', { cx: x, cy: y, r: 0.36, fill: colorOf(pair), 'vector-effect': 'non-scaling-stroke' }));
+        const label = svg('text', { x, y, 'font-size': pair >= 9 ? 0.36 : 0.44 });
+        label.textContent = String(pair + 1);
+        group.append(label);
+        endLayer.append(group);
+        return group;
+    }));
 
     const stopObserving = observeSize(container, ({ width, height }) => {
         const cell = Math.floor(Math.min(width / w, height / h, 64));
@@ -164,13 +165,26 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     board.addEventListener('pointerup', finish);
     board.addEventListener('pointercancel', finish);
 
+    // 線が両端までつながっているか
+    const connected = (path, pair) => path.length > 1 && path.includes(ends[pair][0]) && path.includes(ends[pair][1]);
+
     paint();
     return {
         update(next, options = {}) {
+            // つながったばかりの線（前の状態ではつながっていなかった組）
+            const joined = next.paths.flatMap((path, pair) => (connected(path, pair) && !connected(state.paths[pair], pair) ? [pair] : []));
             state = next;
             decoration = options;
             if (drag) drag.preview = state.paths[drag.pair];
             paint();
+            // つないだ数字の組は、軽く目立たせる
+            for (const pair of joined) {
+                for (const node of endGroups[pair]) {
+                    node.style.transformBox = 'fill-box';
+                    node.style.transformOrigin = 'center';
+                    Motion.pulse(node, { duration: 300, scale: 1.25 });
+                }
+            }
         },
         destroy() {
             stopObserving();

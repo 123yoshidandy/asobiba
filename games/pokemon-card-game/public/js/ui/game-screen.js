@@ -10,6 +10,7 @@ import { showPrompt, showDetail, showPile, showResult, showConfirm, showLog, clo
 import { BENCH_SIZE } from '../game.js';
 import Animator from './animator.js';
 import { cardOrder } from '../deck-builder.js';
+import { currentUser } from '../netplay/user-stats.js';
 import { playEffect } from '../sound.js';
 
 const $ = id => document.getElementById(id);
@@ -354,7 +355,7 @@ export default class GameScreen {
         $('opp-prizes').innerHTML = this.prizesHtml(opp);
         $('my-prizes').innerHTML = this.prizesHtml(me);
         // スタジアムは、どちらが出したかを名前の前に小さく添える
-        $('stadium').innerHTML = view.stadium ? `<span class="stadium-chip ${view.legal?.stadium ? 'playable' : ''}"><small>${view.stadium.owner === view.viewerId ? 'あなた' : '相手'}</small>${getCard(view.stadium.id).name}</span>` : '';
+        $('stadium').innerHTML = view.stadium ? `<span class="stadium-chip ${view.legal?.stadium ? 'playable' : ''}"><small>${view.stadium.owner === view.viewerId ? escapeHtml(currentUser() || 'あなた') : '相手'}</small>${getCard(view.stadium.id).name}</span>` : '';
         $('status').classList.remove('status-error');
         $('status').textContent = this.statusText(view, prompt);
         const hint = !prompt && this.hint?.key === this.hintKey(view) ? this.hint.command : null;

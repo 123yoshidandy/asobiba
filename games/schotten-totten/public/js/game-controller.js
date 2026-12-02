@@ -7,6 +7,7 @@
 import Game from './game.js';
 import { createGameView } from './game-view.js';
 import { runCpuStep, isCpuTurn, PROFILES, suggest } from './cpu-player.js';
+import * as Motion from './motion/motion.js';
 
 export const CPU_STEP_DELAY_MS = 900;    // CPU がカードを出す手は、考えているように少し間を置く
 export const CPU_QUICK_DELAY_MS = 450;   // 主張・番の終わり・新兵募集で戻す手は、短めの間
@@ -37,7 +38,7 @@ export default class LocalGameController {
             ? Game.replay(setup.players, setup.options, setup.commands)
             : new Game(setup.players, setup.options);
         this.humanSeat = this.game.players.findIndex(p => !p.isCPU);
-        this.cpuTimer = null;
+        this.cpuWait = null;
         this.paused = false;
         this.save();
     }
@@ -78,12 +79,19 @@ export default class LocalGameController {
         this.scheduleCpu();
     }
 
+    // CPU の手を止める（待った・ホームで盤が変わったとき）
+    cancelCpu() {
+        this.cpuWait?.();
+        this.cpuWait = null;
+    }
+
     // CPU の番なら、間を置いて1手打たせる。例外が出ても必ず次を予約する（決めた手が通らなければ、単純な手で進める）
     scheduleCpu() {
-        clearTimeout(this.cpuTimer);
+        this.cancelCpu();
         if (this.paused || !isCpuTurn(this.game)) return;
         const delay = this.game.phase === 'play' ? CPU_STEP_DELAY_MS : CPU_QUICK_DELAY_MS;
-        this.cpuTimer = setTimeout(() => {
+        // カードが飛ぶ・石が光る動きが終わってから打つ
+        this.cpuWait = Motion.afterIdle(() => {
             try {
                 runCpuStep(this.game, this.game.actor(), PROFILES[this.level]);
             } catch (error) {
@@ -107,7 +115,7 @@ export default class LocalGameController {
     }
 
     stop() {
-        clearTimeout(this.cpuTimer);
+        this.cancelCpu();
     }
 
     // ダイアログを見ている間などに、CPU を止める

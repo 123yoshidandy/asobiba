@@ -12,7 +12,7 @@ import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl } from './online-config.js';
 import { MIN_PLAYERS, MAX_PLAYERS } from './game.js';
-import { recordResult, outcomeFromWinners } from './netplay/user-stats.js';
+import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-stats.js';
 import * as Motion from './motion/motion.js';
 
 const GAME = 'port-royal';
@@ -137,7 +137,7 @@ export default class UI {
 
     newGame() {
         const { count, level } = this.settings;
-        const players = [{ name: 'あなた', isCPU: false },
+        const players = [{ name: currentUser() || 'あなた', isCPU: false },
             ...CPU_NAMES.slice(0, count - 1).map(name => ({ name, isCPU: true, cpuLevel: level }))];
         this.startGame({ players, options: {} });
     }
@@ -338,7 +338,7 @@ export default class UI {
         const p = v.players[v.you];
         const counts = ROLE_ORDER.map(role => [role, p.display.filter(id => CARDS[id].role === role)]).filter(([, list]) => list.length);
         $('#me').classList.toggle('active', v.actors.includes(v.you));
-        $('#me').innerHTML = `<div class="me-row"><span class="mname">あなた</span>${coinHtml(p.coins, 'big')}${vpHtml(p.points, 'big')}<span class="goal">/ ${WIN_POINTS}</span><span class="sw big">${icon('i-sword')}<b>${p.swords}</b></span>${p.expeditions.length ? `<span class="expn">遠征${p.expeditions.length}</span>` : ''}</div>
+        $('#me').innerHTML = `<div class="me-row"><span class="mname">${escapeHtml(p.name)}</span>${coinHtml(p.coins, 'big')}${vpHtml(p.points, 'big')}<span class="goal">/ ${WIN_POINTS}</span><span class="sw big">${icon('i-sword')}<b>${p.swords}</b></span>${p.expeditions.length ? `<span class="expn">遠征${p.expeditions.length}</span>` : ''}</div>
             <div class="me-row roles">${counts.map(([role, list]) => `<span class="role-chip" title="${ROLES[role].name}">${icon(`r-${role}`)}${role === 'trader' ? list.map(id => `<i class="s-${CARDS[id].color}"></i>`).join('') : ''}<b>${list.length}</b></span>`).join('') || '<span class="note">人物はまだいません</span>'}</div>`;
     }
 

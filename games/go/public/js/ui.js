@@ -17,7 +17,7 @@ import { CPU_LEVELS, LEVEL_NAMES, suggest } from './cpu-player.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl, GAME } from './online-config.js';
-import { recordResult, outcomeFromWinners } from './netplay/user-stats.js';
+import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-stats.js';
 import { resultText, marginText, PLAYERS, CLOCK_PRESETS } from './game.js';
 import { reading, isLow, formatClock } from './clock.js';
 import { toSgf, sgfFileName } from './sgf.js';
@@ -182,7 +182,7 @@ export default class UI {
         const clock = CLOCK_PRESETS[this.settings.clock]?.clock ?? null;
         const players = mode === 'two'
             ? [{ name: '黒', isCPU: false }, { name: '白', isCPU: false }]
-            : [{ name: 'あなた', isCPU: false }, { name: 'CPU', isCPU: true, cpuLevel: level }];
+            : [{ name: currentUser() || 'あなた', isCPU: false }, { name: 'CPU', isCPU: true, cpuLevel: level }];
         if (mode === 'cpu' && color === 2) players.reverse();
         this.startGame({ players, options: clock ? { size, handicap, komi, clock } : { size, handicap, komi } });
     }

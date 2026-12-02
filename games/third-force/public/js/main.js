@@ -21,10 +21,10 @@ import { KEYS, store, loadRulesets, saveRulesets, newId, MAX_SAVED } from './sto
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { recordResult } from './netplay/user-stats.js';
 import { getServerUrl, GAME } from './online-config.js';
+import * as Motion from './motion/motion.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 const levelLabel = (id) => CPU_LEVELS.find((l) => l.id === cpuId(id))?.label ?? id;
 const SAVE_EVERY_TICKS = 120;
 
@@ -37,7 +37,7 @@ let run = null;       // 再生中の対戦
 let onlineController = null;
 let onlineMatchShown = null; // 再生を始めたオンラインの対戦（matchId）
 
-const board = createBoard($('board'), { reducedMotion });
+const board = createBoard($('board'));
 const editor = createEditor({
     onChange: (draft) => store.save(KEYS.save, { kind: 'edit', id: editing?.id ?? null, draft }),
     onSound: (name) => music.play(name)
@@ -121,6 +121,8 @@ function startBattle({ tactics, seed = createSeed(), mySide = 0, mode = 'cpu', n
 function stopBattle() {
     if (run?.raf) cancelAnimationFrame(run.raf);
     if (run) run.raf = null;
+    run?.resultWait?.();
+    if (run) run.resultWait = null;
 }
 
 function frame(now) {
@@ -218,7 +220,8 @@ function finishBattle() {
     // CPU との対戦だけ、ログインしている人の記録に送る（観戦・リプレイは数えない。オンラインはサーバーが記録する）
     // id はシードから作る（同じ対戦を2回数えない）
     if (mode === 'cpu') recordResult({ game: GAME, id: `${GAME}-${run.record.seed}`, outcome: s.winner === null ? 'draw' : won ? 'win' : 'loss' });
-    setTimeout(() => showResult(s), reducedMotion ? 0 : 700);
+    // 結果は、最後の動きが終わってから出す（待ちの長さは動きの速さに合わせる）
+    run.resultWait = Motion.afterIdle(() => showResult(s), Motion.ms(700));
 }
 
 function showResult(s) {
@@ -596,6 +599,11 @@ function submitOnline() {
 
 function setup() {
     drawTitleArt();
+    // 動きの速さ：爆発や出撃の動きの長さに倍率を掛け、「なし」なら動かさない
+    const applyScale = () => document.documentElement.style.setProperty('--motion-scale', String(Motion.speedScale()));
+    applyScale();
+    Motion.onSpeedChange(applyScale);
+    Motion.mountSpeedSetting($('motion-setting'), { label: '' });
     $('help').innerHTML = helpMarkup();
     const openHelp = () => { $('help-dialog').showModal(); music.play('select'); };
     ['open-help-title', 'open-help-game', 'open-help-editor', 'open-help-submit'].forEach((id) => $(id).addEventListener('click', openHelp));

@@ -13,7 +13,7 @@ import { helpMarkup } from './help.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl, GAME } from './online-config.js';
-import { recordResult, outcomeFromWinners } from './netplay/user-stats.js';
+import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-stats.js';
 import * as Motion from './motion/motion.js';
 
 const $ = id => document.getElementById(id);
@@ -77,7 +77,7 @@ function drawTitleArt() {
 // ---------- ゲームの開始 ----------
 
 function newSetup() {
-    const players = [{ name: 'あなた', isCPU: false }];
+    const players = [{ name: currentUser() || 'あなた', isCPU: false }];
     for (let i = 1; i < settings.count; i++) players.push({ name: CPU_NAMES[i - 1], isCPU: true });
     return { players, options: { seed: createSeed() }, level: settings.level };
 }

@@ -9,12 +9,12 @@ import { CPU_HELP, LEVELS, LEVEL_NAMES } from './cpu.js';
 import * as storage from './storage.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
-import { recordResult } from './netplay/user-stats.js';
+import { recordResult, currentUser } from './netplay/user-stats.js';
 import { getServerUrl, GAME } from './online-config.js';
 import * as Motion from './motion/motion.js';
 
 const CPU_NAMES = ['ハル', 'ミオ', 'ソラ', 'レン'];
-const HUMAN_NAME = 'あなた';
+const HUMAN_NAME = () => currentUser() || 'あなた';
 const RESULT_DELAY_MS = 1200;
 
 const $ = selector => document.querySelector(selector);
@@ -42,7 +42,7 @@ function cardHtml(value, cls = '', style = '') {
     return `<span class="card ${cls}" style="--h:${hueOf(value)};${style}"><span class="num">${value}</span></span>`;
 }
 
-const nameOf = (view, seat) => (seat === view.viewer ? HUMAN_NAME : view.players[seat]?.name ?? '');
+const nameOf = (view, seat) => (seat === view.viewer ? HUMAN_NAME() : view.players[seat]?.name ?? '');
 const isMyTurn = view => !!view && !view.result && view.viewer !== null && view.current === view.viewer;
 
 // 山にそのカードを出したときに進む数（出せなければ null。10戻しは -10）
@@ -69,7 +69,7 @@ function renderTitle() {
 }
 
 function newSetup() {
-    const players = [{ name: HUMAN_NAME, isCPU: false, level: app.settings.level }];
+    const players = [{ name: HUMAN_NAME(), isCPU: false, level: app.settings.level }];
     for (let i = 1; i < app.settings.count; i++) players.push({ name: CPU_NAMES[i - 1], isCPU: true, level: app.settings.level });
     return { players };
 }

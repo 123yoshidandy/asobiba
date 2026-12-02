@@ -12,7 +12,7 @@ import { helpMarkup } from './help.js';
 import { music } from './music.js';
 import { MIN_PLAYERS, MAX_PLAYERS } from './game.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
-import { recordResult, outcomeFromWinners } from './netplay/user-stats.js';
+import { currentUser, recordResult, outcomeFromWinners } from './netplay/user-stats.js';
 import { getServerUrl, GAME } from './online-config.js';
 import * as Motion from './motion/motion.js';
 
@@ -53,7 +53,7 @@ let resultPending = false;
 let pendingMotion = null; // 公開のダイアログを閉じたあとに流す動き（ダイアログの下では見えないため）
 let lastAction = null; // 自分が最後に選んだ手（効果音を選ぶ）
 
-const nameOf = seat => (seat === view.seat ? 'あなた' : view.players[seat].name);
+const nameOf = seat => (seat === view.seat ? (currentUser() || 'あなた') : view.players[seat].name);
 const wonderName = city => WONDER_BY_KEY[city.wonder].name;
 
 // ---------- オンライン対戦（入口とロビーは netplay-lobby.js の画面） ----------
@@ -115,7 +115,7 @@ function drawTitleArt() {
 // ---------- ゲームの開始 ----------
 
 function newSetup() {
-    const players = [{ name: 'あなた', isCPU: false }];
+    const players = [{ name: currentUser() || 'あなた', isCPU: false }];
     for (let i = 1; i < settings.count; i++) players.push({ name: CPU_NAMES[i - 1], isCPU: true });
     return { players, options: { seed: createSeed(), sides: settings.sides }, level: settings.level };
 }

@@ -5,13 +5,16 @@
 
 import { WIDTH, HEIGHT } from './arms.js';
 import { armImage, SIDE_COLORS } from './art.js';
+import * as Motion from './motion/motion.js';
 
 const UNIT = 11;         // 兵器の絵の大きさ（盤面の座標で）
 const MARGIN = 5;        // 盤面の上下の余白（端の兵器の絵が切れないように）
 const SHOT_TICKS = 6;
+const POP_MS = 240;      // 出撃した兵器がはねて現れるまでの長さ（普通の速さ）
 
-export function createBoard(canvas, { reducedMotion = false } = {}) {
+export function createBoard(canvas) {
     const ctx = canvas.getContext('2d');
+    const firstSeen = new WeakMap(); // 兵器を初めて描いた時刻（出撃の動きに使う。対戦が替われば新しい兵器になる）
     let scale = 1;
     let width = 0;
     let height = 0;
@@ -86,8 +89,14 @@ export function createBoard(canvas, { reducedMotion = false } = {}) {
                         ctx.ellipse(sx + size * 0.15, sy + size * 0.35, size * 0.35, size * 0.14, 0, 0, Math.PI * 2);
                         ctx.fill();
                     }
+                    // 出撃したばかりの兵器は、小さくはねて現れる（長さは動きの速さに合わせる。「なし」なら最初から通常の大きさ）
+                    let seenAt = firstSeen.get(arm);
+                    if (seenAt === undefined) { seenAt = performance.now(); firstSeen.set(arm, seenAt); }
+                    const popMs = Motion.ms(POP_MS);
+                    const popT = popMs > 0 ? Math.min(1, (performance.now() - seenAt) / popMs) : 1;
+                    const unitSize = size * (popT >= 1 ? 1 : 0.45 + 0.55 * (1 - (1 - popT) ** 3));
                     const image = armImage(arm.type, colorOf(arm.side), facingLeft);
-                    if (image.complete) ctx.drawImage(image, sx - size / 2, sy - size / 2 - (air ? size * 0.15 : 0), size, size);
+                    if (image.complete) ctx.drawImage(image, sx - unitSize / 2, sy - unitSize / 2 - (air ? size * 0.15 : 0), unitSize, unitSize);
                     if (arm.life < arm.maxLife) {
                         const w = size * 0.8;
                         ctx.fillStyle = 'rgba(0,0,0,.5)';
@@ -118,7 +127,7 @@ export function createBoard(canvas, { reducedMotion = false } = {}) {
         for (const blast of battle.blasts) {
             const age = battle.time - blast.t;
             const [bx, by] = toScreen(blast.x, blast.y, flip);
-            const r = reducedMotion ? 6 * scale : (3 + age * 0.4) * scale;
+            const r = Motion.enabled() ? (3 + age * 0.4) * scale : 6 * scale;
             ctx.globalAlpha = Math.max(0, 1 - age / (SHOT_TICKS * 4));
             ctx.fillStyle = '#ffb347';
             ctx.beginPath();

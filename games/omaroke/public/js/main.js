@@ -12,7 +12,7 @@ import { music } from './music.js';
 import * as Motion from './motion/motion.js';
 import * as PieceMotion from './piece-motion.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
-import { recordResult, outcomeFromWinners } from './netplay/user-stats.js';
+import { currentUser, recordResult, outcomeFromWinners } from './netplay/user-stats.js';
 import { getServerUrl, GAME } from './online-config.js';
 import { MIN_PLAYERS, MAX_PLAYERS } from './game.js';
 
@@ -69,7 +69,7 @@ function freshUi() {
     return { key: null, card: null, band: false, picks: [], choose: [] };
 }
 
-const nameOf = seat => (seat === view.you ? 'あなた' : escapeHtml(view.players[seat].name));
+const nameOf = seat => (seat === view.you ? escapeHtml(currentUser() || 'あなた') : escapeHtml(view.players[seat].name));
 const monOf = seat => {
     const p = view.players[seat];
     return p.pokemon[p.battle] ?? null;
@@ -97,7 +97,7 @@ function renderTitle() {
 // ---------- ゲームの開始 ----------
 
 function newSetup() {
-    const players = [{ name: 'あなた', isCPU: false }];
+    const players = [{ name: currentUser() || 'あなた', isCPU: false }];
     for (let i = 1; i < settings.count; i++) players.push({ name: CPU_NAMES[i - 1], isCPU: true });
     return { players, options: { seed: createSeed(), mode: settings.mode, level: settings.level } };
 }
@@ -646,7 +646,7 @@ function openDialog(id) {
 
 function openDetail(seat) {
     const p = view.players[seat];
-    $('detail-title').textContent = seat === view.you ? 'あなた' : p.name;
+    $('detail-title').textContent = seat === view.you ? (currentUser() || 'あなた') : p.name;
     const role = p.role ? `<p class="detail-role r-${p.role}">${icon(p.role)}${ROLES[p.role].name}${p.alive ? '' : '（退場）'}</p>` : '<p class="muted">役割は分からない</p>';
     const mons = p.pokemon.map((m, i) => {
         const { d, move } = monLines(m);
@@ -679,7 +679,7 @@ function showResult() {
     const label = { gym: 'ジムリーダーとジムトレーナー', challenger: '挑戦者', rocket: 'ロケット団員' }[view.winnerSide];
     $('result-title').textContent = view.winners.includes(view.you) ? 'あなたの勝ち' : `${label}の勝ち`;
     $('result-list').innerHTML = view.players.map(p => `<li class="${view.winners.includes(p.id) ? 'win' : ''}">
-        <span class="role-badge r-${p.role}">${icon(p.role)}</span><span class="res-name">${p.id === view.you ? 'あなた' : escapeHtml(p.name)}</span>
+        <span class="role-badge r-${p.role}">${icon(p.role)}</span><span class="res-name">${p.id === view.you ? escapeHtml(currentUser() || 'あなた') : escapeHtml(p.name)}</span>
         <span class="res-role">${ROLES[p.role].name}</span><span class="res-state">${view.winners.includes(p.id) ? '勝ち' : ''}</span>
     </li>`).join('');
     openDialog('result-dialog');

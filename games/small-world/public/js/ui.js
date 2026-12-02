@@ -11,7 +11,7 @@ import {
 } from './rules.js';
 import LocalGameController, { loadSavedGame, clearSavedGame, CPU_DELAY_MS } from './game-controller.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
-import { recordResult, outcomeFromWinners } from './netplay/user-stats.js';
+import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-stats.js';
 import { getServerUrl, GAME } from './online-config.js';
 import { MIN_PLAYERS, MAX_PLAYERS } from './game.js';
 import { CPU_LEVELS } from './cpu-player.js';
@@ -145,7 +145,7 @@ export default class UI {
 
     newGame() {
         const { count, level } = this.settings;
-        const players = [{ name: 'あなた', isCPU: false },
+        const players = [{ name: currentUser() || 'あなた', isCPU: false },
             ...CPU_NAMES.slice(0, count - 1).map(name => ({ name, isCPU: true, cpuLevel: level }))];
         this.startGame({ players, options: {} });
     }
@@ -518,7 +518,7 @@ export default class UI {
         if (prev) this.playSound(v, events, prev);
         const messages = [];
         events.forEach(e => {
-            const name = e.seat === v.you ? 'あなた' : v.players[e.seat]?.name;
+            const name = e.seat === v.you ? (currentUser() || 'あなた') : v.players[e.seat]?.name;
             if (e.type === 'dice') {
                 messages.push(e.berserk ? `${name}のサイコロ ${e.value}` : `${name}の援軍のサイコロ ${e.value}。${e.success ? '征服' : '届かず'}`);
             } else if (e.type === 'income' && e.seat === v.you) {

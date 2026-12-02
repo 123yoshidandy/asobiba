@@ -3,6 +3,7 @@
  */
 
 import { GOOD_NAMES, ROLE_NAMES, buildingOf } from './data.js';
+import { currentUser } from './netplay/user-stats.js';
 
 export const GOOD_COLORS = { corn: '#f2cf3c', indigo: '#3a5fcd', sugar: '#f4f1e8', tobacco: '#9b6a3c', coffee: '#4a2c1d', quarry: '#9aa0a6' };
 export const TILE_NAMES = { ...GOOD_NAMES, quarry: '石切り場' };
@@ -47,7 +48,7 @@ const goodsText = goods => Object.entries(goods).map(([g, k]) => `${GOOD_NAMES[g
 const SHIP_TEXT = ship => (ship === 'wharf' ? '波止場' : `船${ship + 1}`);
 
 export function describeEvent(e, view) {
-    const name = s => (s === view.seat ? 'あなた' : view.players[s].name);
+    const name = s => (s === view.seat ? (currentUser() || 'あなた') : view.players[s].name);
     switch (e.type) {
         case 'round': return `― ラウンド${e.round}（総督：${name(e.governor)}）―`;
         case 'role': return `${name(e.seat)}が${ROLE_NAMES[e.role]}を選んだ${e.money ? `（+${e.money}ドゥブロン）` : ''}`;

@@ -13,7 +13,7 @@ import { arrangeColonists } from './cpu-player.js';
 import { createSeed } from './random.js';
 import { helpMarkup } from './help.js';
 import { music } from './music.js';
-import { recordResult, outcomeFromWinners } from './netplay/user-stats.js';
+import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-stats.js';
 import * as Motion from './motion/motion.js';
 import { snapshot, animateDiff } from './anim.js';
 
@@ -107,7 +107,7 @@ function freshUi(key = null) {
     return { key, role: null, building: null, mayor: null, store: { warehouse: [], single: null } };
 }
 
-const nameOf = seat => (seat === view.seat ? 'あなた' : view.players[seat].name);
+const nameOf = seat => (seat === view.seat ? (currentUser() || 'あなた') : view.players[seat].name);
 const me = () => view.players[view.seat];
 const mine = kind => view?.decision && view.decision.seat === view.seat && (!kind || view.decision.kind === kind);
 const capacity = key => buildingOf(key).capacity;
@@ -129,7 +129,7 @@ function renderTitle() {
 }
 
 function newSetup() {
-    const players = [{ name: 'あなた', isCPU: false }];
+    const players = [{ name: currentUser() || 'あなた', isCPU: false }];
     for (let i = 1; i < settings.count; i++) players.push({ name: CPU_NAMES[i - 1], isCPU: true });
     return { players, options: { seed: createSeed() }, level: settings.level };
 }
@@ -330,7 +330,7 @@ function renderMine() {
     const roles = view.roles.filter(r => r.taken === view.seat).map(r => roleIcon(r.key)).join('');
     const placed = m ? m.island.filter(Boolean).length + m.city.reduce((s, v) => s + v, 0) : 0;
     const sanJuan = m ? view.decision.total - placed : p.sanJuan;
-    $('my-summary').innerHTML = `<span class="ms-name">${view.seat === view.governor ? '<span class="gov">総</span>' : ''}あなた${roles}</span><span>${vpIcon}${p.chips}</span><span>${coin}${p.money}</span><span title="サンフアン（置いていない入植者）">${colonistIcon()}${sanJuan}</span><span class="ms-goods">${goodsHtml(p.goods)}</span>`;
+    $('my-summary').innerHTML = `<span class="ms-name">${view.seat === view.governor ? '<span class="gov">総</span>' : ''}${esc(nameOf(view.seat))}${roles}</span><span>${vpIcon}${p.chips}</span><span>${coin}${p.money}</span><span title="サンフアン（置いていない入植者）">${colonistIcon()}${sanJuan}</span><span class="ms-goods">${goodsHtml(p.goods)}</span>`;
     const tiles = p.island.map((t, i) => tileHtml(t.type, { occupied: islandOcc(i), data: `data-island="${i}"`, cls: m ? 'pickable' : '' }));
     for (let i = p.island.length; i < 12; i++) tiles.push('<span class="tile empty"></span>');
     $('island').innerHTML = tiles.join('');

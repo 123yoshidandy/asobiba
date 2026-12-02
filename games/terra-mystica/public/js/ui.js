@@ -8,7 +8,7 @@ import Game, { MIN_PLAYERS, MAX_PLAYERS, CONVERSIONS, SPECIALS } from './game.js
 import { LEVELS, paymentPlan } from './cpu-player.js';
 import LocalGameController, { loadSavedGame, clearSavedGame, CPU_DELAY_MS } from './game-controller.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
-import { recordResult, outcomeFromWinners } from './netplay/user-stats.js';
+import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-stats.js';
 import { getServerUrl, GAME } from './online-config.js';
 import { MIN_PLAYERS as ONLINE_MIN, MAX_PLAYERS as ONLINE_MAX } from './game.js';
 import BoardView, { buildingSvg } from './board-view.js';
@@ -184,7 +184,7 @@ export default class UI {
     newGame() {
         const { count, level, faction } = this.settings;
         const cpus = Array.from({ length: count - 1 }, (_, i) => ({ name: `CPU${i + 1}`, isCPU: true }));
-        const players = [{ name: 'あなた', isCPU: false }, ...cpus];
+        const players = [{ name: currentUser() || 'あなた', isCPU: false }, ...cpus];
         this.startGame({ players, options: { factions: [faction ?? null] }, level });
     }
 
@@ -341,7 +341,7 @@ export default class UI {
 
     pname(seat) {
         const p = this.view.state.players[seat];
-        return seat === this.you ? `あなた（${FACTIONS[p.faction].name}）` : FACTIONS[p.faction].name;
+        return seat === this.you ? `${escapeHtml(currentUser() || 'あなた')}（${FACTIONS[p.faction].name}）` : FACTIONS[p.faction].name;
     }
 
     // 操作を送る（交換の手順のあとに本命を送る。途中で断られたら止める）
@@ -508,7 +508,7 @@ export default class UI {
             const p = s.players[seat];
             const cls = ['pchip', seat === actor ? 'active' : '', p.passed && s.phase === 'actions' ? 'passed' : '', seat === this.you ? 'mine' : ''].join(' ');
             const sub = p.passed && s.phase === 'actions' ? 'パス' : `${ICONS.VP}<b data-mk="pc-vp-${seat}" data-mv="${p.res.VP}">${p.res.VP}</b>`;
-            return `<button class="${cls}" data-seat="${seat}">${swatch(p.faction)}<span class="pc-text"><span class="pc-name">${seat === this.you ? 'あなた' : FACTIONS[p.faction].short ?? FACTIONS[p.faction].name}</span><span class="pc-sub">${sub}</span></span></button>`;
+            return `<button class="${cls}" data-seat="${seat}">${swatch(p.faction)}<span class="pc-text"><span class="pc-name">${seat === this.you ? escapeHtml(currentUser() || 'あなた') : FACTIONS[p.faction].short ?? FACTIONS[p.faction].name}</span><span class="pc-sub">${sub}</span></span></button>`;
         }).join('');
         // 地図
         this.board.render(s, this.marks());
@@ -906,7 +906,7 @@ export default class UI {
         if (p.bonus) body += `<p class="note">ボーナスカード：${BONUS_CARDS[p.bonus].text}</p>`;
         if (p.favors.length) body += `<p class="note">恩恵タイル：${p.favors.map(id => FAVOR_TILES[id].text).join('／')}</p>`;
         if (p.towns.length) body += `<p class="note">町タイル：${p.towns.map(id => TOWN_TILES[id].text).join('／')}</p>`;
-        this.openSheet(`<span class="faction-title">${swatch(p.faction)}${seat === this.you ? 'あなた・' : ''}${f.name}（${TERRAIN_INFO[f.terrain].name}）</span>`, body, [{ label: '閉じる', fn: () => this.closeSheet() }]);
+        this.openSheet(`<span class="faction-title">${swatch(p.faction)}${seat === this.you ? `${escapeHtml(currentUser() || 'あなた')}・` : ''}${f.name}（${TERRAIN_INFO[f.terrain].name}）</span>`, body, [{ label: '閉じる', fn: () => this.closeSheet() }]);
     }
 
     openPass() {

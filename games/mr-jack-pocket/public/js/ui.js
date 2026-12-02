@@ -20,7 +20,7 @@ import * as Motion from './motion/motion.js';
 import { symbolsSvg, icon, districtShape, detectiveShape, actionIcon, portraitSvg } from './art.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
-import { recordResult, outcomeFromWinners } from './netplay/user-stats.js';
+import { currentUser, recordResult, outcomeFromWinners } from './netplay/user-stats.js';
 import { getServerUrl, GAME } from './online-config.js';
 
 const SETTINGS_KEY = 'mr-jack-pocket.settings';
@@ -148,7 +148,7 @@ export default class UI {
 
     newGame() {
         const { role, level } = this.settings;
-        const me = { name: 'あなた', isCPU: false };
+        const me = { name: currentUser() || 'あなた', isCPU: false };
         const cpu = { name: 'CPU', isCPU: true, cpuLevel: level };
         this.startGame({ players: role === JACK ? [me, cpu] : [cpu, me], options: {} });
     }

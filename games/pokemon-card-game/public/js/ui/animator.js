@@ -6,6 +6,7 @@
 import { cardFace, cardBack, energyDot } from './card-view.js';
 import { getCard } from '../card-data.js';
 import { playEffect } from '../sound.js';
+import * as Motion from '../motion/motion.js';
 
 const STAGGER_MS = 160; // 同時に届いた出来事を、少しずつずらして見せる
 const MAX_FLY_W = 110; // 飛ぶカードの幅の上限
@@ -16,7 +17,7 @@ const handTarget = mine => (mine ? document.querySelector('#hand .hand-card:last
 // 要素の中心に、要素の中心を合わせる transform
 const centerAt = rect => `translate(${rect.left + rect.width / 2}px, ${rect.top + rect.height / 2}px) translate(-50%, -50%)`;
 
-const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+const reducedMotion = () => !Motion.enabled(); // 速さが「なし」（動きを減らす設定を含む）
 
 // 縦向きのスマホでは、body ごと時計回りに90度回して描く（style.css）。
 // #fx は body の中にあるので、画面の上の位置を、回す前の body の中の位置に直して使う
@@ -69,7 +70,7 @@ export default class Animator {
         let coins = 0;
         fresh.forEach((event, index) => {
             const slot = event.type === 'coin' ? coins++ : 0;
-            this.later(() => this.playOne(event, view, tiles, slot), index * STAGGER_MS);
+            this.later(() => this.playOne(event, view, tiles, slot), Motion.ms(index * STAGGER_MS));
         });
     }
 
@@ -96,6 +97,7 @@ export default class Animator {
     reveal(cardId, mine) {
         const field = localRect(document.querySelector('#game-screen .field'));
         if (!field) return;
+        Motion.hold(950); // 見せる動き（CSS の .95s）が終わるまで、CPU の手を待たせる
         const element = this.add('fx-reveal', cardFace(cardId));
         // 中央の帯の文（相手の番は、いま何をしたか）と重ならないよう、右寄りに出す
         element.style.left = `${field.left + field.width * 0.8}px`;
@@ -133,10 +135,12 @@ export default class Animator {
             slot.style.visibility = '';
             this.pulse(pokemonId, 'fx-pop');
         };
-        element.animate([
+        const animation = element.animate([
             { transform: `${centerAt(from)} scale(0.35)`, opacity: 0.6 },
             { transform: `${centerAt(to)} scale(1)`, opacity: 1 }
-        ], { duration: 360, easing: 'cubic-bezier(0.3, 0, 0.2, 1)' }).finished.then(() => { element.remove(); show(); }, () => { element.remove(); show(); });
+        ], { duration: Motion.ms(360), easing: 'cubic-bezier(0.3, 0, 0.2, 1)' });
+        Motion.track(animation, Motion.ms(360)); // CPU はこの動きが終わってから打つ
+        animation.finished.then(() => { element.remove(); show(); }, () => { element.remove(); show(); });
     }
 
     // カードの移動：from の要素から to の要素へ、カード（html）が飛ぶ。大きさは from の幅から to の幅へ変える（どちらも MAX_FLY_W まで）
@@ -150,17 +154,20 @@ export default class Animator {
             const endW = Math.min(b.width, MAX_FLY_W);
             const element = this.add('fx-fly', html);
             element.style.width = `${startW}px`;
-            element.animate([
+            const animation = element.animate([
                 { transform: `${centerAt(a)} scale(1)`, opacity: 0.95 },
                 { transform: `${centerAt(b)} scale(${endW / startW})`, opacity: fadeOut ? 0 : 1 }
-            ], { duration, easing: 'cubic-bezier(0.4, 0, 0.2, 1)' }).finished.then(() => element.remove(), () => element.remove());
-        }, delay);
+            ], { duration: Motion.ms(duration), easing: 'cubic-bezier(0.4, 0, 0.2, 1)' });
+            Motion.track(animation, Motion.ms(duration)); // CPU はこの動きが終わってから打つ
+            animation.finished.then(() => element.remove(), () => element.remove());
+        }, Motion.ms(delay));
     }
 
     // コイン：盤面の中央で回り、オモテかウラで止まる（何枚もなら横に並べる）
     coin(heads, slot) {
         const field = localRect(document.querySelector('#game-screen .field'));
         if (!field) return;
+        Motion.hold(1400); // 回る動き（CSS の 1.4s）が終わるまで、CPU の手を待たせる
         const element = this.add(`fx-coin ${heads ? 'heads' : 'tails'}`, `<span>${heads ? 'オモテ' : 'ウラ'}</span>`);
         element.style.left = `${field.left + field.width / 2 + (slot % 5) * 64}px`;
         element.style.top = `${field.top + field.height / 2}px`;
@@ -179,7 +186,7 @@ export default class Animator {
     // ワザ：使ったポケモンが相手のほうへ踏み込み、少し遅れて受けたポケモンが揺れる
     attack(event, mine) {
         this.pulse(event.attacker, mine ? 'fx-lunge-up' : 'fx-lunge-down');
-        if (event.defender) this.later(() => this.pulse(event.defender, 'fx-hit'), 220);
+        if (event.defender) this.later(() => this.pulse(event.defender, 'fx-hit'), Motion.ms(220));
     }
 
     // きぜつ：描き直す前のポケモンの複製を、元の場所で灰色にして沈ませる
@@ -200,11 +207,13 @@ export default class Animator {
         const start = { x: from.left + from.width / 2, y: from.top + from.height / 2 };
         const end = { x: target.left + target.width / 2, y: target.top + target.height * 0.7 };
         const lift = Math.min(90, Math.abs(end.y - start.y) / 2 + 30); // 遠いほど高い弧を描く
-        element.animate([
+        const animation = element.animate([
             { transform: `translate(${start.x}px, ${start.y}px) scale(0.6)`, opacity: 0 },
             { transform: `translate(${(start.x + end.x) / 2}px, ${Math.min(start.y, end.y) - lift}px) scale(1.3)`, opacity: 1, offset: 0.5 },
             { transform: `translate(${end.x}px, ${end.y}px) scale(1)`, opacity: 1 }
-        ], { duration: 520, easing: 'ease-in-out' }).finished.then(() => element.remove(), () => element.remove());
+        ], { duration: Motion.ms(520), easing: 'ease-in-out' });
+        Motion.track(animation, Motion.ms(520)); // CPU はこの動きが終わってから打つ
+        animation.finished.then(() => element.remove(), () => element.remove());
     }
 
     // 時間をおいて行う演出（reset で消せるように覚えておく）

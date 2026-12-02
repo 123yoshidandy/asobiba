@@ -13,7 +13,7 @@ import { insertSymbols, goodIcon, cardText, godText, GOD_COLORS, PLAYER_COLORS }
 import { helpHtml } from './help.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
-import { recordResult, outcomeFromWinners } from './netplay/user-stats.js';
+import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-stats.js';
 import { getServerUrl } from './online-config.js';
 import * as Motion from './motion/motion.js';
 import { snapshot, animateDiff, flyIn } from './anim.js';
@@ -69,6 +69,7 @@ export default class UI {
         this.settings = loadSettings();
         this.controller = null;
         this.view = null;
+        this.cancelResult = null; // 結果を出す待ちの取り消し（再戦などで古い対戦の結果が出ないようにする）
         this.mode = null;       // 地図で選んでいる途中：{ kind: 'prefect' | 'colonist', card, copy, place } など
         this.selected = null;   // 建築家で選んだ植民者
         this.sending = false;
@@ -141,6 +142,8 @@ export default class UI {
     }
 
     showTitle() {
+        this.cancelResult?.();
+        this.cancelResult = null;
         this.controller?.stop();
         this.controller = null;
         $('screen-game').hidden = true;
@@ -153,7 +156,7 @@ export default class UI {
     startGame(saved = null) {
         const setup = saved ?? {
             players: Array.from({ length: this.settings.count }, (_, i) => (i === 0
-                ? { name: 'あなた', isCPU: false }
+                ? { name: currentUser() || 'あなた', isCPU: false }
                 : { name: `CPU ${i}`, isCPU: true, cpuLevel: this.settings.level })),
             options: {}
         };
@@ -178,6 +181,8 @@ export default class UI {
 
     // ローカル対戦とオンライン対戦で同じ：前の対戦の表示を消して、コントローラーのビューを描く
     begin(controller) {
+        this.cancelResult?.();
+        this.cancelResult = null;
         if (this.controller !== controller) this.controller?.stop();
         this.controller = controller;
         this.view = null; // 前の対戦の画面との差は動かさない
@@ -221,6 +226,8 @@ export default class UI {
             if (b) this.onAction(b.dataset.action);
         });
         $('again').addEventListener('click', () => {
+            this.cancelResult?.();
+            this.cancelResult = null;
             this.closeDialog('result');
             if (this.controller?.isOnline) return this.online.rematch(); // ロビーを出し、ホストの「もう一度」で再戦する
             this.startGame();
@@ -296,7 +303,14 @@ export default class UI {
         if (this.view.phase === 'end' && !this.resultShown) {
             this.resultShown = true;
             // 結果の画面は、最後の手の動きが終わってから出す
-            Motion.afterIdle(() => this.showResult(), 600);
+            // 取り消しを覚えておく。再戦・ホーム移動などで古い対戦の結果が出ないようにする
+            const controller = this.controller;
+            this.cancelResult?.();
+            this.cancelResult = Motion.afterIdle(() => {
+                this.cancelResult = null;
+                if (this.controller !== controller || this.view?.phase !== 'end') return;
+                this.showResult();
+            }, 600);
         }
     }
 

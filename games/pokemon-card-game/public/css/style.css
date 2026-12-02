@@ -1356,7 +1356,7 @@ dialog button:focus { outline: none; }
     color: #ff7a6e;
     white-space: nowrap;
     pointer-events: none;
-    animation: damage-float 1.4s ease-out forwards;
+    animation: damage-float calc(1.4s * var(--motion-scale, 1)) ease-out forwards;
 }
 .damage-float.heal { color: #7ee08a; }
 @keyframes damage-float {
@@ -1374,7 +1374,7 @@ dialog button:focus { outline: none; }
     width: clamp(70px, calc(var(--app-h) * 0.22), 110px);
     transform: translate(-50%, -50%);
     filter: drop-shadow(0 6px 16px rgba(0, 0, 0, 0.55));
-    animation: fx-reveal 0.95s ease-out forwards;
+    animation: fx-reveal calc(.95s * var(--motion-scale, 1)) ease-out forwards;
 }
 @keyframes fx-reveal {
     0% { opacity: 0; transform: translate(-50%, -50%) scale(0.6) rotate(-6deg); }
@@ -1384,11 +1384,11 @@ dialog button:focus { outline: none; }
     100% { opacity: 0; transform: translate(-50%, -62%) scale(0.96); }
 }
 /* ワザ：踏み込む・揺れる（.slot に付ける） */
-.fx-lunge-up { animation: fx-lunge-up 0.42s ease-in-out; }
-.fx-lunge-down { animation: fx-lunge-down 0.42s ease-in-out; }
+.fx-lunge-up { animation: fx-lunge-up calc(.42s * var(--motion-scale, 1)) ease-in-out; }
+.fx-lunge-down { animation: fx-lunge-down calc(.42s * var(--motion-scale, 1)) ease-in-out; }
 @keyframes fx-lunge-up { 40% { transform: translateY(-14%) scale(1.04); } }
 @keyframes fx-lunge-down { 40% { transform: translateY(14%) scale(1.04); } }
-.fx-hit { animation: fx-hit 0.4s ease-out; }
+.fx-hit { animation: fx-hit calc(.4s * var(--motion-scale, 1)) ease-out; }
 @keyframes fx-hit {
     15% { transform: translateX(-6px) rotate(-2deg); filter: brightness(1.6); }
     35% { transform: translateX(5px) rotate(1.5deg); }
@@ -1396,7 +1396,7 @@ dialog button:focus { outline: none; }
     75% { transform: translateX(2px); }
 }
 /* きぜつ：元の場所で灰色になって沈む */
-.fx-knockout { animation: fx-knockout 0.8s ease-in forwards; }
+.fx-knockout { animation: fx-knockout calc(.8s * var(--motion-scale, 1)) ease-in forwards; }
 .fx-knockout > * { width: 100%; height: 100%; }
 @keyframes fx-knockout {
     0% { opacity: 1; filter: grayscale(0); }
@@ -1404,7 +1404,7 @@ dialog button:focus { outline: none; }
     100% { opacity: 0; filter: grayscale(1) brightness(0.6); transform: translateY(18%) scale(0.85); }
 }
 /* 場に出す・進化：ふわっと現れる */
-.fx-pop { animation: fx-pop 0.45s cubic-bezier(0.2, 1.4, 0.4, 1); }
+.fx-pop { animation: fx-pop calc(.45s * var(--motion-scale, 1)) cubic-bezier(0.2, 1.4, 0.4, 1); }
 @keyframes fx-pop {
     0% { transform: scale(0.7); opacity: 0.3; }
     60% { transform: scale(1.06); opacity: 1; }
@@ -1435,10 +1435,10 @@ dialog button:focus { outline: none; }
     font-size: 12px;
     font-weight: 900;
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
-    animation: fx-coin 1.4s ease-out forwards;
+    animation: fx-coin calc(1.4s * var(--motion-scale, 1)) ease-out forwards;
 }
 .fx-coin.tails { background: radial-gradient(circle at 35% 30%, #f1f1f1, #a9b0bd 60%, #5d6472); color: #2a2f38; }
-.fx-coin span { animation: fx-coin-face 1.4s steps(1) forwards; }
+.fx-coin span { animation: fx-coin-face calc(1.4s * var(--motion-scale, 1)) steps(1) forwards; }
 @keyframes fx-coin {
     0% { opacity: 0; transform: translateY(30px) rotateX(0); }
     10% { opacity: 1; }
@@ -1451,7 +1451,7 @@ dialog button:focus { outline: none; }
 }
 @keyframes fx-coin-face { 0% { opacity: 0; } 60% { opacity: 1; } }
 /* サイドを取った側のサイドの置き場を光らせる */
-.fx-glow { animation: fx-glow 0.9s ease-out; }
+.fx-glow { animation: fx-glow calc(.9s * var(--motion-scale, 1)) ease-out; }
 @keyframes fx-glow { 30% { box-shadow: 0 0 0 2px var(--gold), 0 0 16px rgba(245, 197, 66, 0.7); } }
 
 /* ===== カードの面の特性とワザ（card-view.js の movesHtml） ===== */

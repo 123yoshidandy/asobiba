@@ -13,6 +13,7 @@ import LocalGameController, { loadSavedGame, clearSavedGame, CPU_STEP_DELAY_MS }
 import { LEVELS } from './cpu-player.js';
 import { symbolsSvg, cardHtml, chipHtml, cardBackHtml, shape, TACTIC_MARKS } from './art.js';
 import { captureAnchors, playEvents } from './animator.js';
+import * as Motion from './motion/motion.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl, GAME } from './online-config.js';
@@ -61,6 +62,12 @@ export default class UI {
         this.lastSeq = 0;
         this.level = load(LEVEL_KEY, LEVELS, 'normal');
         this.tactics = load(TACTICS_KEY, ['on', 'off'], 'off');
+        this.prevHand = [];
+        // 動きの速さ：カードの動きの長さに倍率を掛け、「なし」なら動かさない
+        const applyScale = () => document.documentElement.style.setProperty('--motion-scale', String(Motion.speedScale()));
+        applyScale();
+        Motion.onSpeedChange(applyScale);
+        Motion.mountSpeedSetting(document.querySelector('#motion-setting'), { label: '' });
         this.resetSelection();
         $('#symbols').innerHTML = symbolsSvg();
         // オンライン対戦（入口とロビーは netplay-lobby.js の画面）。2人で、足りない席は CPU
@@ -137,7 +144,8 @@ export default class UI {
     beginGame(controller) {
         if (this.controller !== controller) this.controller?.stop();
         clearTimeout(this.autoTimer);
-        clearTimeout(this.resultTimer);
+        this.resultTimer?.();
+        this.resultTimer = null;
         document.querySelectorAll('dialog[open]').forEach(dialog => dialog.close());
         this.controller = controller;
         $('#hint').hidden = Boolean(controller.isOnline); // ヒントはローカル対戦だけ
@@ -161,7 +169,8 @@ export default class UI {
         this.controller?.stop();
         this.controller = null;
         clearTimeout(this.autoTimer);
-        clearTimeout(this.resultTimer);
+        this.resultTimer?.();
+        this.resultTimer = null;
         document.querySelectorAll('dialog[open]').forEach(dialog => dialog.close());
     }
 
@@ -463,6 +472,8 @@ export default class UI {
         if (!this.controller) return;
         const view = this.controller.getView();
         const before = captureAnchors();
+        const handBefore = new Map(before.hand.filter(h => h.rect).map(h => [h.card, h.rect]));
+        const boardBefore = Motion.captureRects($('#board'), '.chip', 'key');
         this.view = view;
         const fresh = view.events.filter(e => e.seq > this.lastSeq);
         this.lastSeq = view.events.at(-1)?.seq ?? this.lastSeq;
@@ -472,17 +483,20 @@ export default class UI {
 
         this.renderTop();
         this.renderStrip('#rival', this.rival());
-        this.renderBoard(fresh);
+        this.renderBoard(fresh, boardBefore);
         this.renderStrip('#me', this.me());
         this.renderHand();
+        this.renderHandMotion(handBefore);
         this.renderActions();
         if (!['play', 'claim', 'recruit'].some(phase => this.myTurn(phase))) this.hintCommand = null;
         this.markHint();
         playEvents(fresh, before, { you: view.you });
+        // 取った石が光る動き（.stone.just .8s）が終わるまで、CPU の手を待たせる
+        if (fresh.some(e => e.type === 'claim')) Motion.hold(800);
         this.scheduleAutoEnd();
         if (view.phase === 'end' && fresh.some(e => e.type === 'end')) {
-            clearTimeout(this.resultTimer);
-            this.resultTimer = setTimeout(() => this.showResult(), RESULT_DELAY_MS);
+            this.resultTimer?.();
+            this.resultTimer = Motion.afterIdle(() => this.showResult(), RESULT_DELAY_MS);
         }
     }
 
@@ -518,7 +532,16 @@ export default class UI {
             <span class="taken" title="取った境界石"><span class="stone-icon"></span><b>${player.stones}</b></span>`;
     }
 
-    renderBoard(fresh) {
+    // 手札の顔ぶれが変わったときだけ、残ったカードを前の位置から滑らせ、引いたカードをはねて出す
+    // （選ぶだけの描き直しでは動かさない。選んだカードは CSS の .picked で持ち上がる）
+    renderHandMotion(handBefore) {
+        const handIds = this.me().hand.map(String);
+        if (handIds.join() === this.prevHand.join()) return;
+        this.prevHand = handIds;
+        Motion.flipFrom(handBefore, $('#hand'), '.card', 'key', { duration: 260, enter: 'pop' });
+    }
+
+    renderBoard(fresh, boardBefore) {
         const view = this.view;
         const you = view.you;
         const { stones: targetStones, cards: targetCards } = this.myTurn('play') ? this.targets() : { stones: [], cards: [] };
@@ -531,7 +554,7 @@ export default class UI {
                 const chips = stone.sides[seat].map((entry, index) => {
                     const targetable = targetCards.some(x => x.owner === seat && x.stone === i && x.index === index);
                     const picked = this.target && seat === (card === 'traitor' ? 1 - you : you) && this.target.stone === i && this.target.index === index;
-                    return chipHtml(entry, { cls: `${targetable ? 'targetable' : ''} ${picked ? 'picked' : ''}`, attrs: `data-owner="${who}" data-stone="${i}" data-index="${index}"` });
+                    return chipHtml(entry, { cls: `${targetable ? 'targetable' : ''} ${picked ? 'picked' : ''}`, attrs: `data-owner="${who}" data-stone="${i}" data-index="${index}" data-key="${entry.card}"` });
                 });
                 const slot = who === 'me' && forMine && targetStones.includes(i) ? '<div class="slot"></div>' : '';
                 const strength = stone.strengths[seat] >= 0 ? `<span class="kind" title="${KIND_NAMES[kindOf(stone.strengths[seat])]}">${KIND_SHORT[kindOf(stone.strengths[seat])]}</span>` : '';
@@ -548,6 +571,9 @@ export default class UI {
                 ${side(you, 'me')}
             </div>`;
         }).join('');
+        // 動かされた・捨てられた札は、前の位置から今の位置へ滑らせる（いま出した札は flyer が飛ぶので除く）
+        const played = new Set(fresh.filter(e => e.type === 'play').map(e => String(e.card)));
+        Motion.flipFrom(boardBefore, $('#board'), '.chip', 'key', { duration: 260, enter: null, exclude: el => played.has(el.dataset.key) });
     }
 
     renderHand() {
@@ -557,7 +583,7 @@ export default class UI {
         $('#hand').innerHTML = me.hand.map((card, i) => {
             const picked = this.selCard === i || this.returnSel.includes(i);
             const blocked = play && isTactic(card) && this.tacticBlock(card) ? 'blocked' : '';
-            return cardHtml(card, { cls: `${picked ? 'picked' : ''} ${play || recruit ? 'tappable' : ''} ${blocked}`, attrs: `data-hand="${i}" ${play || recruit ? 'role="button"' : ''}` });
+            return cardHtml(card, { cls: `${picked ? 'picked' : ''} ${play || recruit ? 'tappable' : ''} ${blocked}`, attrs: `data-hand="${i}" data-key="${card}" ${play || recruit ? 'role="button"' : ''}` });
         }).join('');
     }
 

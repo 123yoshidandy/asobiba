@@ -12,6 +12,7 @@ import { solve } from './solver.js';
 import { staticBoard, robotElements, centerOf, targetMark, targetIcon, trailPath, ghostRobots, arrowsFor, titleArt, UNIT } from './render.js';
 import * as storage from './storage.js';
 import { music } from './music.js';
+import * as Motion from './motion/motion.js';
 import { recordResult, outcomeFromWinners } from './netplay/user-stats.js';
 
 const CPU_NAMES = ['ロボ博士', 'ギア', 'ボルト'];
@@ -19,7 +20,6 @@ const HUMAN_NAME = 'あなた';
 const TOAST_MS = 2800;
 const ANIM_STEP_MS = 420;
 const TICK_MS = 2500;        // オンライン：時間で進む出来事を確かめてもらう間隔
-const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
 const $ = selector => document.querySelector(selector);
 const escapeHtml = text => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
@@ -219,8 +219,13 @@ function newAttempt(view, previous) {
 
 function animateAttempt({ attempt, round }) {
     if (!attempt.moves.length) return;
+    if (!Motion.enabled()) return; // 「なし」なら実演の見せ返しをせず、終わった盤面のままにする
     const { path } = applyMoves(app.view.board.walls, round.startRobots, attempt.moves);
     app.anim = { robots: [...round.startRobots], path: [], steps: path, success: attempt.success };
+    // 次の目標をめくるまでに見せ終わるよう、手数が多いときは1手の間を縮める
+    const stepMs = Math.min(ANIM_STEP_MS, 3200 / Math.max(1, path.length));
+    // 実演の見せ返し（最初の間＋1手ごと＋終わりの間）が終わるまで、CPU の手を待たせる
+    Motion.hold(300 + path.length * stepMs + (attempt.success ? 900 : 1300));
     const step = () => {
         if (!app.anim) return;
         const next = app.anim.steps.shift();
@@ -228,16 +233,21 @@ function animateAttempt({ attempt, round }) {
             setTimeout(() => {
                 app.anim = null;
                 render();
-            }, attempt.success ? 900 : 1300);
+                if (attempt.success) {
+                    // 着いたロボットを、はねて目立たせる
+                    const robot = app.view.robots.indexOf(round.cell);
+                    const scale = robot >= 0 ? document.querySelector(`#layer-robots .robot[data-robot="${robot}"] .robot-scale`) : null;
+                    Motion.pulse(scale, { scale: 1.25 });
+                }
+            }, Motion.ms(attempt.success ? 900 : 1300));
             return;
         }
         app.anim.robots[next.robot] = next.to;
         app.anim.path.push(next);
         render();
-        // 次の目標をめくるまでに見せ終わるよう、手数が多いときは1手の間を縮める
-        setTimeout(step, reducedMotion.matches ? 120 : Math.min(ANIM_STEP_MS, 3200 / Math.max(1, path.length)));
+        setTimeout(step, Motion.ms(stepMs));
     };
-    setTimeout(step, 300);
+    setTimeout(step, Motion.ms(300));
 }
 
 // 効果音：1回の更新に1つだけ。終局 → チップ → 実演の失敗 → 自分の実演の番 → ほかの人の宣言 → 自分の動き
@@ -359,7 +369,7 @@ function placeRobots(robots) {
         if (before === cell) return;
         const [cx, cy] = centerOf(cell);
         const distance = before === undefined ? 0 : Math.abs((before % SIZE) - (cell % SIZE)) + Math.abs(Math.floor(before / SIZE) - Math.floor(cell / SIZE));
-        el.style.transitionDuration = reducedMotion.matches || before === undefined ? '0ms' : `${Math.min(380, 90 + distance * 24)}ms`;
+        el.style.transitionDuration = !Motion.enabled() || before === undefined ? '0ms' : `${Motion.ms(Math.min(380, 90 + distance * 24))}ms`;
         el.style.transform = `translate(${cx}px, ${cy}px)`;
         app.robotCells[robot] = cell;
     });
@@ -442,6 +452,8 @@ function updateClock() {
         app.selected = null;
         if (round.revealAt > (view.startAt ?? 0)) music.play('draw');
         render();
+        // めくれた目標を、はねて出す
+        Motion.popIn(document.querySelector('#status-target'));
     }
     onlineTick(view, now);
 }
@@ -748,7 +760,8 @@ function onGameEnd(view) {
             app.newRecord = true;
         }
     }
-    setTimeout(() => {
+    // 実演の見せ返しが終わってから、間をおいて結果を出す
+    Motion.afterIdle(() => {
         if (app.view === view || app.view?.phase === 'end') showResult();
     }, controller.isReplay ? 600 : 1600);
 }
@@ -835,6 +848,11 @@ function fitLayout() {
 function init() {
     $('#title-art').innerHTML = titleArt();
     $('#help-art').innerHTML = titleArt();
+    // 動きの速さ：ロボットの滑りの長さに倍率を掛け、「なし」なら動かさない
+    const applyScale = () => document.documentElement.style.setProperty('--motion-scale', String(Motion.speedScale()));
+    applyScale();
+    Motion.onSpeedChange(applyScale);
+    Motion.mountSpeedSetting($('#motion-setting'), { label: '' });
 
     const segments = { 'mode-select': 'mode', 'count-select': 'count', 'level-select': 'level', 'targets-select': 'targets', 'silver-select': 'silver' };
     for (const [id, key] of Object.entries(segments)) {

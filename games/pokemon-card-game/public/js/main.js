@@ -9,7 +9,8 @@ import { deckProblem, mainEnergyType } from './deck-builder.js';
 import LocalGameController, { loadSavedCpuGame } from './game-controller.js';
 import OnlineGameController, { loadOnlineSession } from './online-controller.js';
 import NetplayClient from './netplay/netplay-client.mjs';
-import { recordResult } from './netplay/user-stats.js';
+import { recordResult, currentUser } from './netplay/user-stats.js';
+import * as Motion from './motion/motion.js';
 import GameScreen from './ui/game-screen.js';
 import DeckScreens from './ui/deck-screen.js';
 import BestDecksScreen from './ui/best-decks.js';
@@ -250,7 +251,7 @@ function startCpuGame() {
     const cpu = selectedCpuDeck() ?? (others.length ? others[Math.floor(Math.random() * others.length)] : DECKS[0]);
     screen.stop();
     const controller = new LocalGameController(
-        { name: 'あなた', decks: [expandDeck(mine), expandDeck(cpu)] },
+        { name: currentUser() || 'あなた', decks: [expandDeck(mine), expandDeck(cpu)] },
         { onUpdate: () => { screen.render(); recordCpuResult(controller); }, onError: message => screen.showError(message) }
     );
     setScene('game');
@@ -564,6 +565,11 @@ document.addEventListener('contextmenu', event => {
 // ===== 起動 =====
 
 async function boot() {
+    // 動きの速さ：演出の長さに倍率を掛け、「なし」なら動かさない
+    const applyScale = () => document.documentElement.style.setProperty('--motion-scale', String(Motion.speedScale()));
+    applyScale();
+    Motion.onSpeedChange(applyScale);
+    Motion.mountSpeedSetting($('motion-setting'), { label: '' });
     showTitle();
     fetchSharedDecks().then(() => { if (scene === 'title') renderDeckSelect(); }, () => {});
     // 招待のURL（?room=部屋番号）で開いたら、その部屋に参加する

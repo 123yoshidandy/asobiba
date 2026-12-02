@@ -12,6 +12,7 @@ import { nextEvent, nextEventTime, stepDue, runDue } from './cpu-player.js';
 import { solve } from './solver.js';
 import { createSeed } from './random.js';
 import * as storage from './storage.js';
+import * as Motion from './motion/motion.js';
 
 const SAVE_KEY = 'save';
 const RECORD_KEY = 'record';
@@ -39,6 +40,7 @@ export class LocalGameController {
         this.wallAt = performance.now();
         this.paused = false;
         this.timer = null;
+        this.idleCancel = null; // 実演の見せ返しを待つ予約の取り消し
         this.persist();
         this.schedule();
     }
@@ -111,6 +113,8 @@ export class LocalGameController {
 
     schedule() {
         clearTimeout(this.timer);
+        this.idleCancel?.();
+        this.idleCancel = null;
         if (this.paused || this.game.isOver()) return;
         const at = nextEventTime(this.game);
         if (at === null) return;
@@ -121,6 +125,16 @@ export class LocalGameController {
 
     tick() {
         if (this.paused || this.game.isOver()) return;
+        // 実演の見せ返しが終わるまで、CPU の手を待たせる
+        if (!Motion.isIdle()) {
+            this.timer = null;
+            this.idleCancel?.();
+            this.idleCancel = Motion.whenIdle(() => {
+                this.idleCancel = null;
+                this.tick();
+            });
+            return;
+        }
         let moved = false;
         try {
             moved = stepDue(this.game, this.now());
@@ -137,6 +151,8 @@ export class LocalGameController {
         this.clockBase = this.now();
         this.paused = true;
         clearTimeout(this.timer);
+        this.idleCancel?.();
+        this.idleCancel = null;
         this.persist();
     }
 
@@ -158,6 +174,8 @@ export class LocalGameController {
 
     stop() {
         clearTimeout(this.timer);
+        this.idleCancel?.();
+        this.idleCancel = null;
         if (!this.game.isOver()) this.persist();
     }
 }

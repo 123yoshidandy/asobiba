@@ -59,7 +59,7 @@ button {
     border-radius: 14px;
     background: #1b1462;
     box-shadow: 0 0 0 3px #8f83e6, 0 10px 30px rgba(40, 20, 120, 0.4);
-    transition: filter 0.4s;
+    transition: filter calc(0.4s * var(--motion-scale, 1));
 }
 
 .opponent-field {
@@ -210,7 +210,7 @@ button {
     background: transparent;
     z-index: 1000;
     opacity: 1;
-    transition: opacity 0.5s;
+    transition: opacity calc(0.5s * var(--motion-scale, 1));
     overflow-y: auto;
     overscroll-behavior: contain; /* 端でのスワイプを body に渡さず、スクロールを効かせる */
     touch-action: pan-y; /* 画面が小さいときは縦スクロールできるように */

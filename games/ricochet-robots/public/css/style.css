@@ -194,12 +194,12 @@ button { font: inherit; color: inherit; }
 .art-board .frame { fill: #11151f; }
 .board .center { fill: #2b3243; }
 .board .center-q { fill: #7d889e; font-size: 11px; font-weight: 800; text-anchor: middle; }
-.board .target { transition: opacity .3s; }
+.board .target { transition: opacity calc(.3s * var(--motion-scale, 1)); }
 .board .target.used { opacity: .35; }
 .board .target.current rect { stroke: #1d2230; stroke-width: .8; animation: pulse 1.4s ease-in-out infinite; }
 @keyframes pulse { 50% { stroke-width: 1.6; } }
 .board .robot { transition-property: transform; transition-timing-function: cubic-bezier(.3, .7, .4, 1); }
-.board .robot .robot-scale { transition: transform .15s; }
+.board .robot .robot-scale { transition: transform calc(.15s * var(--motion-scale, 1)); }
 .board.interactive .robot { cursor: pointer; }
 .board .robot.selected .robot-scale { transform: scale(1.16); }
 .board .robot.selected .robot-body > circle:nth-of-type(2) { stroke: #fff; stroke-width: .9; }

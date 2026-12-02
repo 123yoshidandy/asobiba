@@ -15,6 +15,7 @@ import { getServerUrl } from './online-config.js';
 import { COLORS, COLOR_ORDER } from './colors.js';
 import { CELLS, CELL_COUNT, NEIGHBORS, START_SYMBOLS } from './board.js';
 import { symbolsSvg, hexPoints, symbolUse, symbolIcon, tileSvg, icon } from './art.js';
+import * as Motion from './motion/motion.js';
 
 const SETTINGS_KEY = 'ingenious.settings';
 const CPU_NAMES = ['ハルカ', 'ソウタ', 'ミオ'];
@@ -97,6 +98,11 @@ export default class UI {
         });
         $('#symbols').innerHTML = symbolsSvg();
         this.bindStatic();
+        // 動きの速さ：CSS の動きの長さに倍率を掛け、「なし」なら動かさない
+        const applyScale = () => document.documentElement.style.setProperty('--motion-scale', String(Motion.speedScale()));
+        applyScale();
+        Motion.onSpeedChange(applyScale);
+        Motion.mountSpeedSetting($('#motion-setting'), { label: '' });
         this.renderTitleArt();
         this.renderHelp();
     }
@@ -167,7 +173,7 @@ export default class UI {
     stopGame() {
         this.controller?.stop();
         this.controller = null;
-        clearTimeout(this.resultTimer);
+        this.resultTimer?.();
         this.resultTimer = null;
         document.querySelectorAll('dialog[open]').forEach(d => d.close());
     }
@@ -235,7 +241,7 @@ export default class UI {
     }
 
     send(command) {
-        this.controller?.send(command);
+        return this.controller?.send(command) ?? false;
     }
 
     // おすすめの手を示す。置く手は、タイルと向き・2マスを選んでおき「置く」を光らせる
@@ -368,7 +374,12 @@ export default class UI {
     confirm() {
         const p = this.pending();
         if (!p?.ok) return;
-        this.send({ type: 'place', tile: p.colors, cells: p.cells });
+        // 置く前の手札の位置を覚え、置いたあとでそこから盤へ飛ばす
+        const from = Motion.rectOf(document.querySelector(`#hand [data-index="${this.sel.index}"]`));
+        if (!this.send({ type: 'place', tile: p.colors, cells: p.cells })) return;
+        const placed = document.querySelectorAll('#placed .tile.drop');
+        const tile = placed[placed.length - 1];
+        if (from && tile) Motion.fly(from, tile, { hide: tile });
     }
 
     // ---- 盤の座標 ----
@@ -466,6 +477,8 @@ export default class UI {
         this.renderStatus(view);
         this.renderScores(view, fresh);
         this.renderBoard(view);
+        // 置いたタイルが落ちる動き（.tile.drop .35s）が終わるまで、CPU の手を待たせる
+        if (fresh.some(e => e.type === 'place')) Motion.hold(350);
         this.renderHand(view);
         this.renderAct(view);
         this.renderNote(view);
@@ -477,7 +490,7 @@ export default class UI {
         if ($('#log').open) this.renderLog();
         if (view.phase === 'end' && !$('#result').open && !this.resultTimer) {
             if (fresh.some(e => e.type === 'end')) this.recordLocalResult(view);
-            this.resultTimer = setTimeout(() => {
+            this.resultTimer = Motion.afterIdle(() => {
                 this.resultTimer = null;
                 this.showResult();
             }, RESULT_DELAY_MS);
@@ -519,6 +532,8 @@ export default class UI {
             }).join('');
             return `<div class="score-row ${i === currentSide ? 'current' : ''}"><span class="who">${escapeHtml(this.sideName(view, i))}</span><span class="chips">${chips}</span></div>`;
         }).join('');
+        // 上がった得点のチップを目立たせる
+        document.querySelectorAll('#scores .chip.up').forEach(el => Motion.pulse(el));
     }
 
     renderBoard(view) {

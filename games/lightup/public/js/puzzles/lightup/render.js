@@ -6,6 +6,7 @@
 
 import { injectStyle, el, svg, observeSize, cellAt } from '../common/dom.js';
 import { shapeOf, litCells, WHITE, EMPTY, LIGHT, DOT } from './logic.js';
+import * as Motion from '../../motion/motion.js';
 
 const CSS = `
 .lightup { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; --lit: color-mix(in srgb, #f4c430 32%, var(--cell-bg)); --bulb: #f2b01e; }
@@ -102,16 +103,18 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         numbers.forEach((text, cell) => {
             text.classList.toggle('done', around[cell].filter(s => shown[s] === LIGHT).length === grid[cell] && !errors.has(cell));
         });
-        pieceLayer.replaceChildren(...shown.map((value, cell) => {
+        pieces = shown.map((value, cell) => {
             if (grid[cell] !== WHITE) return null;
             if (value === LIGHT) return bulb(cell, errors.has(cell));
             return value === DOT ? dot(cell) : null;
-        }).filter(Boolean));
+        });
+        pieceLayer.replaceChildren(...pieces.filter(Boolean));
         const highlight = new Set(decoration.highlight ?? []);
         marks.forEach((mark, i) => mark.classList.toggle('recommended', highlight.has(i)));
         root.classList.toggle('solved', Boolean(decoration.solved));
     };
 
+    let pieces = [];    // マスごとの置きもの（明かり・「・」）。置いた明かりを動かすために持つ
     const cellOf = (event) => cellAt(board.getBoundingClientRect(), w, h, event.clientX, event.clientY);
 
     board.addEventListener('pointerdown', (event) => {
@@ -149,9 +152,19 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     paint();
     return {
         update(next, options = {}) {
+            // 置いたばかりの明かり（前の状態で明かりでなかったマス）
+            const added = next.cells.flatMap((value, cell) => (value === LIGHT && state.cells[cell] !== LIGHT ? [cell] : []));
             state = next;
             decoration = options;
             paint();
+            // 置いた明かりは、軽くはねて現れる
+            for (const cell of added) {
+                const node = pieces[cell];
+                if (!node) continue;
+                node.style.transformBox = 'fill-box';
+                node.style.transformOrigin = 'center';
+                Motion.popIn(node, { duration: 220 });
+            }
         },
         destroy() {
             stopObserving();

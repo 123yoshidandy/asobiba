@@ -12,7 +12,7 @@ const PRECACHE = [
     './', 'index.html', 'manifest.webmanifest', 'css/style.css',
     'favicon.svg', 'favicon.png', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png',
     'js/card-data.js', 'js/card-filter.js', 'js/cpu-player.js', 'js/deck-builder.js', 'js/deck-rules.js',
-    'js/deck-store.js', 'js/decks.js', 'js/game-controller.js', 'js/game-view.js', 'js/game.js', 'js/main.js',
+    'js/deck-store.js', 'js/decks.js', 'js/game-controller.js', 'js/game-view.js', 'js/game.js', 'js/main.js', 'js/motion/motion.js',
     'js/music.js', 'js/online-controller.js', 'js/random.js', 'js/regulation.js', 'js/shared-decks.js', 'js/sound.js',
     'js/cards/ability-effects.js', 'js/cards/attack-effects.js', 'js/cards/attack-overrides.js',
     'js/cards/attack-overrides-a.js', 'js/cards/attack-overrides-b.js', 'js/cards/catalog.js',

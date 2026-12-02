@@ -13,7 +13,7 @@ import * as art from './art.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl, GAME } from './online-config.js';
-import { recordResult, outcomeFromWinners } from './netplay/user-stats.js';
+import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-stats.js';
 import * as Motion from './motion/motion.js';
 
 const SETTINGS_KEY = 'backgammon.settings';
@@ -198,7 +198,7 @@ export default class UI {
     startNew() {
         clearSavedGame();
         const s = this.settings;
-        this.start({ players: [{ name: 'あなた' }, { name: 'CPU', isCPU: true }], options: { matchLength: s.matchLength, cube: s.cube }, level: s.level });
+        this.start({ players: [{ name: currentUser() || 'あなた' }, { name: 'CPU', isCPU: true }], options: { matchLength: s.matchLength, cube: s.cube }, level: s.level });
     }
 
     start(setup) {
@@ -239,7 +239,7 @@ export default class UI {
     }
 
     nameOf(seat) {
-        return seat === this.seat ? 'あなた' : this.view.players[seat].name;
+        return seat === this.seat ? (currentUser() || 'あなた') : this.view.players[seat].name;
     }
 
     update() {
@@ -281,7 +281,7 @@ export default class UI {
             shown.dice = e.dice;
             shown.diceSeat = e.seat;
             this.draw();
-            this.toast(`最初の振り　あなた ${e.dice[me]}・${this.nameOf(1 - me)} ${e.dice[1 - me]}　${this.nameOf(e.seat)}が先手`, 2200);
+            this.toast(`最初の振り　${this.nameOf(me)} ${e.dice[me]}・${this.nameOf(1 - me)} ${e.dice[1 - me]}　${this.nameOf(e.seat)}が先手`, 2200);
             await wait(e.seat === me ? 200 : 900);
             break;
         case 'roll':
@@ -648,7 +648,7 @@ export default class UI {
             : `${KIND_NAMES[r.kind]}${r.cube > 1 ? `・キューブ ${r.cube}` : ''}で ${r.points}点`;
         const me = v.players[v.seat];
         const rival = v.players[1 - v.seat];
-        $('result-score').innerHTML = multi ? `あなた <b>${me.score}</b> − <b>${rival.score}</b> ${escapeHtml(rival.name)}（${v.options.matchLength}点先取）` : '';
+        $('result-score').innerHTML = multi ? `${escapeHtml(me.name)} <b>${me.score}</b> − <b>${rival.score}</b> ${escapeHtml(rival.name)}（${v.options.matchLength}点先取）` : '';
         $('result-score').hidden = !multi;
         $('result-next').hidden = matchOver;
         $('again').hidden = !matchOver;
