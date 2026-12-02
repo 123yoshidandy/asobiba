@@ -12,6 +12,7 @@ import { createGameView } from './game-view.js';
 import { runCpuUntil } from './cpu-player.js';
 import { createSeed } from './random.js';
 import * as storage from './storage.js';
+import * as Motion from './motion/motion.js';
 
 export const TICK_MS = 100;
 const SAVE_KEY = 'save';
@@ -83,8 +84,10 @@ export default class LocalGameController {
     }
 
     // 時刻が来た CPU に取らせる。ときどき経過時間を保存する
+    // set は時計で CPU を進める作りのため、setTimeout の予約がない。代わりに、カードが飛ぶ・入る動きの間は tick を止める
     tick() {
         if (this.paused || this.game.isOver) return;
+        if (!Motion.isIdle()) return; // 動きが終わるまで、CPU の手を待たせる
         let moved = 0;
         try {
             moved = runCpuUntil(this.game, this.now());

@@ -75,7 +75,7 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
     color: var(--on);
     background: linear-gradient(160deg, color-mix(in srgb, var(--c) 70%, #fff), var(--c) 65%);
     box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .4), 0 0 0 1px rgba(0, 0, 0, .45), 0 2px 4px rgba(0, 0, 0, .4);
-    transition: transform .15s;
+    transition: transform calc(.15s * var(--motion-scale, 1));
     --snow: var(--c);
 }
 .card .corner { position: absolute; left: 7cqw; top: 3cqw; font-size: 44cqw; font-weight: 800; line-height: 1; }

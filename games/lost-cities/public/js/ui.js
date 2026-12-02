@@ -14,6 +14,7 @@ import { getServerUrl } from './online-config.js';
 import { recordResult, outcomeFromWinners } from './netplay/user-stats.js';
 import { symbolsSvg, icon, cardHtml, chipHtml, cardBackHtml } from './art.js';
 import { captureAnchors, playEvents } from './animator.js';
+import * as Motion from './motion/motion.js';
 
 const CPU_NAME = 'インディ';
 const SETTINGS_KEY = 'lost-cities.settings';
@@ -69,6 +70,11 @@ export default class UI {
         });
         $('#symbols').innerHTML = symbolsSvg();
         this.bindStatic();
+        // 動きの速さ：CSS の動きの長さに倍率を掛け、「なし」なら動かさない
+        const applyScale = () => document.documentElement.style.setProperty('--motion-scale', String(Motion.speedScale()));
+        applyScale();
+        Motion.onSpeedChange(applyScale);
+        Motion.mountSpeedSetting($('#motion-setting'), { label: '' });
         this.renderTitleArt();
         this.renderHelpPictures();
     }
@@ -132,7 +138,8 @@ export default class UI {
     stopGame() {
         this.controller?.stop();
         this.controller = null;
-        clearTimeout(this.dialogTimer);
+        this.dialogTimer?.();
+        this.dialogTimer = null;
         ['#round-result', '#result'].forEach(id => { if ($(id).open) $(id).close(); });
     }
 
@@ -299,8 +306,11 @@ export default class UI {
         if (roundEnd) {
             // ラウンドが終わったときは、新しいラウンドが配られているので動かさず、結果を出す。見ている間は CPU を止める
             this.controller.pause();
-            clearTimeout(this.dialogTimer);
-            this.dialogTimer = setTimeout(() => this.showRoundResult(roundEnd, fresh.some(e => e.type === 'end')), ROUND_DIALOG_DELAY_MS);
+            this.dialogTimer?.();
+            this.dialogTimer = Motion.afterIdle(() => {
+                this.dialogTimer = null;
+                this.showRoundResult(roundEnd, fresh.some(e => e.type === 'end'));
+            }, ROUND_DIALOG_DELAY_MS);
         } else {
             playEvents(fresh, before, { you: view.you });
         }

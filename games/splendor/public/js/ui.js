@@ -13,6 +13,7 @@ import { MIN_PLAYERS as ONLINE_MIN, MAX_PLAYERS as ONLINE_MAX } from './game.js'
 import { gemSymbolsSvg, tokenChip, cardHtml, cardBackHtml, nobleHtml, gemIcon } from './art.js';
 import { captureAnchors, playEvents } from './animator.js';
 import { music } from './music.js';
+import * as Motion from './motion/motion.js';
 
 const SETTINGS_KEY = 'splendor.settings';
 const CPU_NAMES = ['エレナ', 'マルコ', 'ルカ'];
@@ -77,6 +78,11 @@ export default class UI {
             }
         });
         this.bindStatic();
+        // 動きの速さ：CSS の動きの長さに倍率を掛け、「なし」なら動かさない
+        const applyScale = () => document.documentElement.style.setProperty('--motion-scale', String(Motion.speedScale()));
+        applyScale();
+        Motion.onSpeedChange(applyScale);
+        Motion.mountSpeedSetting($('#motion-setting'), { label: '' });
         this.renderTitleArt();
         this.renderHelpPictures();
     }
@@ -116,6 +122,8 @@ export default class UI {
     beginGame(controller) {
         if (this.controller !== controller) this.stopGame();
         else document.querySelectorAll('dialog[open]').forEach(d => d.close());
+        this.resultTimer?.();
+        this.resultTimer = null;
         this.controller = controller;
         this.hintCommand = null;
         // ヒント（と待った）はローカル対戦だけ
@@ -147,7 +155,8 @@ export default class UI {
         this.controller?.stop();
         this.controller = null;
         clearTimeout(this.autoTimer);
-        clearTimeout(this.resultTimer);
+        this.resultTimer?.();
+        this.resultTimer = null;
         ['#result', '#noble-choice', '#player-detail'].forEach(id => { if ($(id).open) $(id).close(); });
     }
 
@@ -388,7 +397,9 @@ export default class UI {
 
         const fresh = view.events.filter(e => e.seq > this.lastSeq);
         this.lastSeq = view.events.at(-1)?.seq ?? this.lastSeq;
-        playEvents(fresh, before, { you: view.you });
+        // カード・宝石の動きが終わるまで、CPU の手を待たせる
+        const animMs = playEvents(fresh, before, { you: view.you });
+        if (animMs > 0) Motion.hold(animMs);
         this.playSound(fresh, prevCurrent);
 
         this.afterRender();
@@ -421,8 +432,11 @@ export default class UI {
         if (view.nobleChoices.length > 0) this.showNobleChoice(view.nobleChoices);
         else if ($('#noble-choice').open) $('#noble-choice').close();
         if (view.phase === 'end' && !$('#result').open) {
-            clearTimeout(this.resultTimer);
-            this.resultTimer = setTimeout(() => this.showResult(), RESULT_DELAY_MS);
+            this.resultTimer?.();
+            this.resultTimer = Motion.afterIdle(() => {
+                this.resultTimer = null;
+                this.showResult();
+            }, RESULT_DELAY_MS);
         }
     }
 

@@ -61,9 +61,9 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .cell { fill: var(--cell); stroke: var(--cell-line); stroke-width: 1; }
 .wall { fill: var(--wall); stroke: var(--wall-edge); stroke-width: 1; filter: drop-shadow(0 1.5px 1px rgba(0, 0, 0, .55)); }
 .wall.last { stroke-width: 3; }
-.wall.drop { animation: wall-drop .28s ease-out backwards; transform-box: fill-box; transform-origin: center; }
+.wall.drop { animation: wall-drop calc(.28s * var(--motion-scale, 1)) ease-out backwards; transform-box: fill-box; transform-origin: center; }
 @keyframes wall-drop { from { opacity: 0; transform: scale(1.25); } }
-.pawn { transition: transform .26s ease-out; }
+.pawn { transition: transform calc(.26s * var(--motion-scale, 1)) ease-out; }
 .pawn.still { transition: none; }
 .pawn-shadow { fill: rgba(0, 0, 0, .45); }
 .pawn-body { stroke: rgba(0, 0, 0, .55); stroke-width: 1.5; }

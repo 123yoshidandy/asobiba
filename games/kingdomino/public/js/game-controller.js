@@ -9,6 +9,7 @@ import { createGameView } from './game-view.js';
 import { runCpuStep, isCpuTurn, CPU_STYLES, suggest } from './cpu-player.js';
 import { createSeed } from './random.js';
 import * as storage from './storage.js';
+import * as Motion from './motion/motion.js';
 
 export const CPU_STEP_DELAY_MS = 700; // CPU の手は1手ずつ間を置いて見せる
 const SAVE_KEY = 'save';
@@ -30,7 +31,7 @@ export default class LocalGameController {
             ? Game.replay(this.setup.players, options, setup.commands)
             : new Game(this.setup.players, options);
         this.humanSeat = this.setup.players.findIndex(player => !player.isCPU);
-        this.cpuTimer = null;
+        this.cpuWait = null;
         this.paused = false;
         this.stalls = 0;
         this.persist();
@@ -75,10 +76,17 @@ export default class LocalGameController {
         this.scheduleCpu();
     }
 
+    // CPU の手を止める（遊び方を開いた・ホームで盤が変わったとき）
+    cancelCpu() {
+        this.cpuWait?.();
+        this.cpuWait = null;
+    }
+
     scheduleCpu(delay = CPU_STEP_DELAY_MS) {
-        clearTimeout(this.cpuTimer);
+        this.cancelCpu();
         if (this.paused || !isCpuTurn(this.game)) return;
-        this.cpuTimer = setTimeout(() => this.cpuStep(), delay);
+        // 王様やドミノの動きが終わってから打つ
+        this.cpuWait = Motion.afterIdle(() => this.cpuStep(), delay);
     }
 
     cpuStep() {
@@ -107,7 +115,7 @@ export default class LocalGameController {
     // 遊び方などを開いている間は CPU を止める
     pause() {
         this.paused = true;
-        clearTimeout(this.cpuTimer);
+        this.cancelCpu();
     }
 
     resume() {
@@ -125,6 +133,6 @@ export default class LocalGameController {
     }
 
     stop() {
-        clearTimeout(this.cpuTimer);
+        this.cancelCpu();
     }
 }

@@ -129,7 +129,7 @@ button {
     color: var(--ink);
     background: var(--card-bg);
     box-shadow: 0 0 0 1px rgba(0, 0, 0, .35), 0 2px 4px rgba(0, 0, 0, .35);
-    transition: transform .15s;
+    transition: transform calc(.15s * var(--motion-scale, 1));
 }
 .card-white { --card-bg: linear-gradient(165deg, #ffffff 30%, #cfd3df); }
 .card-blue { --card-bg: linear-gradient(165deg, #dbe6fa 30%, #87a9e4); }
@@ -267,7 +267,7 @@ button {
     font-size: 16px;
     font-weight: 800;
     cursor: pointer;
-    transition: transform .08s, box-shadow .08s;
+    transition: transform calc(.08s * var(--motion-scale, 1)), box-shadow calc(.08s * var(--motion-scale, 1));
 }
 .btn.primary { color: #2a1d05; background: linear-gradient(#f0cd6c, var(--gold)); box-shadow: 0 4px 0 var(--gold-deep); }
 .btn.secondary { color: #fff; background: linear-gradient(#7b62c9, #5d47a8); box-shadow: 0 4px 0 #3e2e7a; }
@@ -452,7 +452,7 @@ button {
 }
 
 /* 押せるもの：買えるカードは金色にゆっくり光らせる */
-.card.affordable { box-shadow: 0 0 0 2px var(--gold), 0 0 10px rgba(227, 184, 79, .7); animation: glow 2.2s ease-in-out infinite; }
+.card.affordable { box-shadow: 0 0 0 2px var(--gold), 0 0 10px rgba(227, 184, 79, .7); animation: glow calc(2.2s * var(--motion-scale, 1)) ease-in-out infinite; }
 @keyframes glow {
     50% { box-shadow: 0 0 0 2px var(--gold), 0 0 3px rgba(227, 184, 79, .3); }
 }

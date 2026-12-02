@@ -248,6 +248,7 @@ function render(view, previous = null, fresh = []) {
     $('#replay-label').hidden = !replay;
     $('#result-button').hidden = view.phase !== 'end';
     renderTable(view, fresh);
+    renderPlayers(view);
     renderControls(view);
     tickClock();
 }
@@ -262,9 +263,18 @@ function renderTable(view, fresh) {
         const under = pile.count > 1 ? `<div class="card under">${cardSvg(top)}</div>` : '';
         const next = view.phase === 'play' && index === view.pileIndex ? ' next' : '';
         return `<div class="seat${next}" data-pile="${index}">
-            <div class="seat-head"><span class="seat-name">配置${index + 1}</span><span class="seat-count">${pile.count}枚</span></div>
+            <div class="seat-head"><span class="seat-name">配置${index + 1}</span></div>
             <div class="slot">${under}${card}</div>
         </div>`;
+    }).join('');
+}
+
+// 誰が何枚残っているか（各配置の枚数は表示しない）
+function renderPlayers(view) {
+    $('#players').innerHTML = view.players.map(player => {
+        const classes = ['player-chip', player.seat === view.turn && view.phase === 'play' ? 'turn' : '', player.out ? 'out' : ''].join(' ').trim();
+        const count = player.out ? '脱落' : `${player.deckCount}枚`;
+        return `<span class="${classes}"><span class="player-name">${escapeHtml(player.name)}</span><span class="player-count">${count}</span></span>`;
     }).join('');
 }
 

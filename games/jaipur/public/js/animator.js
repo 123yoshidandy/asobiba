@@ -4,13 +4,14 @@
  * 動きを減らす設定のときは動かさない
  */
 
+import * as Motion from './motion/motion.js';
 import { cardHtml, cardBackHtml, tokenHtml } from './art.js';
 
 const DURATION_MS = 520;
 const STAGGER_MS = 80;
 const MAX_EVENTS = 6; // これより多く溜まっていたら（裏のタブから戻ったときなど）、動かさない
 
-const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+const reducedMotion = () => !Motion.enabled(); // 速さが「なし」（動きを減らす設定を含む）
 const rectOf = (el) => {
     const rect = el?.getBoundingClientRect();
     return rect && rect.width > 0 && rect.height > 0 ? rect : null;
@@ -34,28 +35,8 @@ export function captureAnchors() {
 
 function fly(html, from, to, { delay = 0, size = null } = {}) {
     if (!from || !to) return;
-    const width = size?.width ?? from.width;
-    const height = size?.height ?? from.height;
-    const el = document.createElement('div');
-    el.className = 'flyer';
-    el.innerHTML = html;
-    Object.assign(el.style, {
-        left: `${from.left + (from.width - width) / 2}px`, top: `${from.top + (from.height - height) / 2}px`,
-        width: `${width}px`, height: `${height}px`
-    });
-    document.body.appendChild(el);
-    const dx = to.left + to.width / 2 - (from.left + from.width / 2);
-    const dy = to.top + to.height / 2 - (from.top + from.height / 2);
-    const scale = Math.max(0.35, Math.min(1.2, to.width / width, to.height / height));
-    const lift = -Math.min(60, 10 + Math.hypot(dx, dy) * 0.12);
-    const animation = el.animate([
-        { transform: 'translate(0, 0) scale(1)' },
-        { transform: `translate(${dx / 2}px, ${dy / 2 + lift}px) scale(${(1 + scale) / 2})`, offset: 0.5 },
-        { transform: `translate(${dx}px, ${dy}px) scale(${scale})` }
-    ], { duration: DURATION_MS, delay, easing: 'cubic-bezier(.45,.05,.4,1)', fill: 'backwards' });
-    const remove = () => el.remove();
-    animation.finished.then(remove, remove);
-    setTimeout(remove, DURATION_MS + delay + 400);
+    // 部品の fly（複製を飛ばす）で、終わるまで数えてもらう。見た目は .flyer の CSS のまま
+    Motion.fly(from, to, { content: html, delay, duration: DURATION_MS, size, className: 'flyer' });
 }
 
 // 手札の中で、その種類のカードの位置（描いたあと）
@@ -104,4 +85,6 @@ export function playEvents(events, before, { you }) {
         }
         delay += 120;
     });
+    // カードの飛ぶ動きが終わるまで、CPU の手を待たせる（fly は部品が数えているので、同じ長さを数える）
+    Motion.hold(DURATION_MS + delay);
 }

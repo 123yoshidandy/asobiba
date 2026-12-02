@@ -9,7 +9,8 @@
 import { ROW_LIMIT, MIN_PLAYERS, MAX_PLAYERS, HAND_SIZE, END_SCORE, sumBulls } from './game.js';
 import LocalGameController, { loadSavedGame, clearSavedGame } from './game-controller.js';
 import { symbolsSvg, bullIcon, cardHtml } from './art.js';
-import { fly, rectOf } from './animator.js';
+import { fly, rectOf, DURATION_MS } from './animator.js';
+import * as Motion from './motion/motion.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { recordResult, outcomeFromWinners } from './netplay/user-stats.js';
@@ -68,6 +69,11 @@ export default class UI {
             }
         });
         this.bindStatic();
+        // 動きの速さ：CSS の動きの長さに倍率を掛け、「なし」なら動かさない
+        const applyScale = () => document.documentElement.style.setProperty('--motion-scale', String(Motion.speedScale()));
+        applyScale();
+        Motion.onSpeedChange(applyScale);
+        Motion.mountSpeedSetting($('#motion-setting'), { label: '' });
         this.renderTitleArt();
         this.renderHelpPictures();
     }
@@ -352,6 +358,8 @@ export default class UI {
                 const target = $(`#strip [data-strip="${i}"] .card`);
                 fly(cardHtml(p.card), from[p.seat], rectOf(target), { delay: i * 40, hide: target, size: rectOf(target) });
             });
+            // 公開したカードが帯へ飛ぶ動きが終わるまで、CPU の手を待たせる（fly は部品が数えているので、同じ長さを数える）
+            Motion.hold(DURATION_MS + (event.plays.length - 1) * 40);
             music.play('draw', { delay: 0.15 });
             return STEP_MS.reveal;
         }
@@ -367,6 +375,8 @@ export default class UI {
             d.bulls[event.seat] += event.bulls;
             this.render();
             cards.forEach(({ card, rect }, i) => fly(cardHtml(card), rect, to, { delay: i * 50 }));
+            // 引き取ったカードが持ち主へ飛ぶ動きが終わるまで、CPU の手を待たせる（fly は部品が数えているので、同じ長さを数える）
+            if (cards.length) Motion.hold(DURATION_MS + (cards.length - 1) * 50);
             this.bumpPlayer(event.seat);
             music.play(event.seat === you ? 'pay' : 'notify');
             return STEP_MS.take;
@@ -380,6 +390,8 @@ export default class UI {
             this.render();
             const target = $(`#rows .card[data-card="${event.card}"]`);
             fly(cardHtml(event.card), from, rectOf(target), { hide: target });
+            // 帯から列へ置く動きが終わるまで、CPU の手を待たせる（fly は部品が数えているので、同じ長さを数える）
+            Motion.hold(DURATION_MS);
             music.play('place');
             return STEP_MS.place;
         }
@@ -418,7 +430,7 @@ export default class UI {
 
     bumpPlayer(seat) {
         const el = seat === this.view.you ? $('#my-score') : $(`[data-player="${seat}"]`);
-        el?.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.08)', offset: 0.4 }, { transform: 'scale(1)' }], { duration: 380, delay: 380 });
+        el?.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.08)', offset: 0.4 }, { transform: 'scale(1)' }], { duration: Motion.ms(380), delay: Motion.ms(380) });
     }
 
     // ---- 描く ----

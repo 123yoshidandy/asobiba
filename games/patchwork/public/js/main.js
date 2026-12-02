@@ -14,6 +14,7 @@ import { PATCHES } from './patches.js';
 import { placementScore } from './cpu-player.js';
 import * as storage from './storage.js';
 import { music } from './music.js';
+import * as Motion from './motion/motion.js';
 
 // 自分の操作の音：買って置く・革のパッチを置く・進んでボタンを得る
 const COMMAND_SOUND = { buy: 'place', leather: 'place', advance: 'gain' };
@@ -31,6 +32,7 @@ const app = {
     view: null,
     place: null, // { choice, orient, x, y }
     hint: null, // ヒントで示している手 { count, command }（その手番の間だけ）
+    resultTimer: null, // 結果表示の待ち（Motion.afterIdle の取り消し）
     settings: { level: 'normal', ...storage.load('settings', {}) }
 };
 
@@ -201,6 +203,8 @@ function beginGame(controller) {
     app.view = null;
     app.place = null;
     app.hint = null;
+    app.resultTimer?.();
+    app.resultTimer = null;
     if ($('#result-dialog').open) $('#result-dialog').close();
     app.controller = controller;
     showScene('game');
@@ -236,6 +240,8 @@ function goHome() {
     if (app.controller?.isOnline) return online.confirmLeave();
     app.controller?.stop();
     app.controller = null;
+    app.resultTimer?.();
+    app.resultTimer = null;
     for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close();
     showScene('title');
 }
@@ -251,7 +257,15 @@ function update() {
     render(view);
     playUpdateSound(view, previous);
     recordLocalResult(view);
-    if (view.phase === 'end' && previous && previous.phase !== 'end') setTimeout(showResult, 1200);
+    // 置いたばかりのパッチの強調（.q-fresh 1.2s×2）が終わるまで、CPU の手を待たせる
+    if (previous && view.commandCount !== previous.commandCount && view.lastMove?.cells) Motion.hold(2400);
+    if (view.phase === 'end' && previous && previous.phase !== 'end') {
+        app.resultTimer?.();
+        app.resultTimer = Motion.afterIdle(() => {
+            app.resultTimer = null;
+            showResult();
+        }, 1200);
+    }
 }
 
 // ローカル対戦（人1人と CPU）の結果を、ログインしている人の記録に送る。オンライン対戦はサーバーが記録する
@@ -313,9 +327,11 @@ function renderOpponent(view) {
     const opp = view.players[1 - view.viewer];
     const m = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--m'));
     const turn = view.phase !== 'end' && view.current === opp.seat;
+    // 相手が置いたばかりのパッチも、自分のキルトと同じ強調（.q-fresh）で見せる
+    const fresh = view.lastMove && view.lastMove.seat === opp.seat && view.lastMove.cells ? new Set(view.lastMove.cells.map(c => c.join(','))) : null;
     $('#opponent').innerHTML = `<button type="button" class="opp${turn ? ' turn' : ''}" data-action="opponent">
         <span class="opp-name"><span class="dot" style="background:${PLAYER_COLORS[opp.seat]}"></span>${escapeHtml(opp.name)}${opp.bonus ? '<span class="bonus">7×7</span>' : ''}</span>
-        <span class="opp-body">${quiltSvg(opp, m)}<span class="opp-stats">${statHtml(opp)}</span></span>
+        <span class="opp-body">${quiltSvg(opp, m, { fresh })}<span class="opp-stats">${statHtml(opp)}</span></span>
     </button>`;
 }
 
@@ -634,6 +650,11 @@ function renderStaticArt() {
 
 function init() {
     renderStaticArt();
+    // 動きの速さ：CSS の動きの長さに倍率を掛け、「なし」なら動かさない
+    const applyScale = () => document.documentElement.style.setProperty('--motion-scale', String(Motion.speedScale()));
+    applyScale();
+    Motion.onSpeedChange(applyScale);
+    Motion.mountSpeedSetting($('#motion-setting'), { label: '' });
     $('#level-select').addEventListener('click', event => {
         const button = event.target.closest('button');
         if (!button) return;

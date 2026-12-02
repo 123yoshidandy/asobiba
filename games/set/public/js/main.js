@@ -11,6 +11,7 @@ import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl, GAME } from './online-config.js';
 import { recordResult, outcomeFromWinners } from './netplay/user-stats.js';
+import * as Motion from './motion/motion.js';
 
 const CPU_NAMES = ['ミナ', 'ソウタ', 'リオ'];
 const HUMAN_NAME = 'あなた';
@@ -24,7 +25,7 @@ const FLY_MS = 520;
 const SPEEDS = [1, 2, 4, 8];
 
 const $ = selector => document.querySelector(selector);
-const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+const reducedMotion = () => !Motion.enabled(); // 速さが「なし」（動きを減らす設定を含む）
 
 const app = {
     scene: 'title',
@@ -34,6 +35,7 @@ const app = {
     pendingClaim: false,    // 取りにいって、返事を待っている
     lastEventId: null,      // 演出と音を出したできごとの番号
     resultShown: false,
+    resultTimer: null,
     bestRank: null,         // 今のタイムがベストの何位か
     settings: { mode: 'solo', cpus: 1, level: 'normal', marks: false, ...storage.load('settings', {}) },
     clockTimer: null,
@@ -108,6 +110,8 @@ function beginGame(controller) {
     app.pendingClaim = false;
     app.lastEventId = null;
     app.resultShown = false;
+    app.resultTimer?.();
+    app.resultTimer = null;
     app.bestRank = null;
     hideToast();
     for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close();
@@ -121,6 +125,8 @@ function goHome() {
     app.controller?.stop();
     app.controller = null;
     app.view = null;
+    app.resultTimer?.();
+    app.resultTimer = null;
     hideToast();
     for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close();
     showScene('title');
@@ -141,6 +147,8 @@ const online = new NetplayLobby({
     onExit: () => {
         app.controller = null;
         app.view = null;
+        app.resultTimer?.();
+        app.resultTimer = null;
         hideToast();
         for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close();
         showScene('title');
@@ -210,7 +218,11 @@ function update() {
         app.resultShown = true;
         onFinished(view);
         if (previous) recordLocalResult(view);
-        setTimeout(() => showResult(), previous ? RESULT_DELAY_MS : 0);
+        app.resultTimer?.();
+        app.resultTimer = Motion.afterIdle(() => {
+            app.resultTimer = null;
+            showResult();
+        }, previous ? RESULT_DELAY_MS : 0);
     }
 }
 
@@ -298,6 +310,11 @@ function animate(events, before, view) {
             void target?.offsetWidth;
             target?.classList.add('scored');
             if (!reducedMotion()) event.cards.forEach((card, i) => fly(before.get(card), target, i));
+            // 取った3枚が飛ぶ動き（FLY_MS＋ずれ100ms）が終わるまで、CPU の手を待たせる
+            Motion.hold(FLY_MS + 100);
+        } else if (event.type === 'deal') {
+            // 新しく入るカードの登場（.enter .32s＋遅れ.18s）が終わるまで、CPU の手を待たせる
+            Motion.hold(500);
         } else if (event.type === 'wrong') {
             event.cards.forEach(card => $(`#board [data-card="${card}"]`)?.classList.add('shake'));
             $(`#players [data-seat="${event.seat}"]`)?.classList.add('missed');
@@ -321,10 +338,10 @@ function fly(from, target, index) {
         { transform: 'translate(0, 0) scale(1)', opacity: 1 },
         { transform: 'translate(0, -6px) scale(1.06)', opacity: 1, offset: 0.25 },
         { transform: `translate(${dx}px, ${dy}px) scale(0.25)`, opacity: 0.2 }
-    ], { duration: FLY_MS, delay: index * 50, easing: 'cubic-bezier(.5,0,.6,1)', fill: 'backwards' });
+    ], { duration: Motion.ms(FLY_MS), delay: Motion.ms(index * 50), easing: 'cubic-bezier(.5,0,.6,1)', fill: 'backwards' });
     const done = () => flyer.remove();
     animation.onfinish = done;
-    setTimeout(done, FLY_MS + 400);
+    setTimeout(done, Motion.ms(FLY_MS) + 400);
 }
 
 // 効果音：1回の更新に1つだけ。終わりは勝ち・負け、自分のセットは得た音、自分のまちがいはできない音、
@@ -556,6 +573,11 @@ function saveSettings() {
 
 function init() {
     $('#card-defs').innerHTML = cardDefs();
+    // 動きの速さ：カードの動きの長さに倍率を掛け、「なし」なら動かさない
+    const applyScale = () => document.documentElement.style.setProperty('--motion-scale', String(Motion.speedScale()));
+    applyScale();
+    Motion.onSpeedChange(applyScale);
+    Motion.mountSpeedSetting($('#motion-setting'), { label: '' });
     renderHelpArt();
 
     $('#mode-select').addEventListener('click', event => {

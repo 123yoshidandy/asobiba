@@ -13,6 +13,7 @@ import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl, GAME } from './online-config.js';
 import { recordResult } from './netplay/user-stats.js';
+import * as Motion from './motion/motion.js';
 
 const SETTINGS_KEY = 'santorini.settings';
 const $ = (id) => document.getElementById(id);
@@ -68,6 +69,11 @@ export default class UI {
             onExit: () => this.showTitle()
         });
         this.bind();
+        // 動きの速さ：CSS の動きの長さに倍率を掛け、「なし」なら動かさない
+        const applyScale = () => document.documentElement.style.setProperty('--motion-scale', String(Motion.speedScale()));
+        applyScale();
+        Motion.onSpeedChange(applyScale);
+        Motion.mountSpeedSetting($('motion-setting'), { label: '' });
         this.drawStaticArt();
     }
 
@@ -234,6 +240,8 @@ export default class UI {
     // ローカル対戦とオンライン対戦で同じ：前の対戦の表示を消して、コントローラーのビューを描く
     beginGame(controller) {
         if (this.controller !== controller) this.controller?.stop();
+        this.resultTimer?.();
+        this.resultTimer = null;
         document.querySelectorAll('dialog[open]').forEach(d => d.close());
         this.controller = controller;
         $('hint').hidden = Boolean(controller.isOnline); // ヒントはローカル対戦だけ
@@ -304,7 +312,11 @@ export default class UI {
         this.renderActions();
         if (view.over && !this.resultShown) {
             this.resultShown = true;
-            setTimeout(() => this.showResult(), 800);
+            this.resultTimer?.();
+            this.resultTimer = Motion.afterIdle(() => {
+                this.resultTimer = null;
+                this.showResult();
+            }, 800);
         }
     }
 
@@ -411,8 +423,11 @@ export default class UI {
         const L = this.layers;
         // 新しく建てた段（落ちてくるように見せる）
         const fresh = new Map();
-        if (!still) v.events.filter(e => e.seq > this.seenSeq && e.type === 'build').forEach(e => fresh.set(e.at, e.dome ? 'dome' : e.height));
+        const freshEvents = still ? [] : v.events.filter(e => e.seq > this.seenSeq && (e.type === 'move' || e.type === 'build'));
+        if (!still) freshEvents.filter(e => e.type === 'build').forEach(e => fresh.set(e.at, e.dome ? 'dome' : e.height));
         this.seenSeq = v.eventSeq;
+        // 職人の移動（transform の遷移 .3s）や建てた段の落下（.drop .3s）が終わるまで、CPU の手を待たせる
+        if (freshEvents.length) Motion.hold(300);
         const mine = this.myTurn;
         const targets = mine ? new Set(this.targets()) : new Set();
         const actors = mine && v.phase === 'turn' ? new Set(this.actors()) : new Set();

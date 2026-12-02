@@ -9,6 +9,7 @@ import Game from './game.js';
 import { createGameView } from './game-view.js';
 import { runCpuStep, cpuActors, suggest, PROFILES } from './cpu-player.js';
 import { addRecord } from './records.js';
+import * as Motion from './motion/motion.js';
 
 const CPU_DELAY_MS = [750, 1000];   // CPU が振る・書くまでの間（毎回少しずつ違う）
 const CPU_AFTER_TURN_MS = 500;      // 手番が CPU に移ったときは、前の人の記入を見せる分だけ長く待つ
@@ -39,7 +40,7 @@ export default class LocalGameController {
             ? Game.replay(setup.players, setup.options, setup.commands)
             : new Game(setup.players, setup.options);
         this.humanSeat = this.game.players.findIndex(p => !p.isCPU);
-        this.cpuTimer = null;
+        this.cpuWait = null;
         this.recorded = this.game.isOver();
         this.save();
     }
@@ -79,14 +80,21 @@ export default class LocalGameController {
         this.scheduleCpu();
     }
 
+    // CPU の手を止める（ホームで盤が変わったとき）
+    cancelCpu() {
+        this.cpuWait?.();
+        this.cpuWait = null;
+    }
+
     // 手番の CPU を、間を置いて1手ずつ動かす。例外が出ても必ず次を予約する
     scheduleCpu() {
-        clearTimeout(this.cpuTimer);
+        this.cancelCpu();
         if (cpuActors(this.game).length === 0) return;
         const [min, max] = CPU_DELAY_MS;
         const last = this.game.events.at(-1);
         const delay = min + Math.random() * (max - min) + (last?.type === 'turn' && this.game.commands.length > 0 ? CPU_AFTER_TURN_MS : 0);
-        this.cpuTimer = setTimeout(() => {
+        // サイコロの転がりが終わってから打つ
+        this.cpuWait = Motion.afterIdle(() => {
             try {
                 const seat = cpuActors(this.game)[0];
                 if (seat !== undefined) runCpuStep(this.game, seat, PROFILES[this.level]);
@@ -122,6 +130,6 @@ export default class LocalGameController {
     }
 
     stop() {
-        clearTimeout(this.cpuTimer);
+        this.cancelCpu();
     }
 }

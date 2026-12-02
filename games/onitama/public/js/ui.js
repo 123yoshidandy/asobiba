@@ -16,6 +16,7 @@ import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { recordResult, outcomeFromWinners } from './netplay/user-stats.js';
 import { getServerUrl, GAME } from './online-config.js';
+import * as Motion from './motion/motion.js';
 
 const SETTINGS_KEY = 'onitama.settings';
 const RESULT_DELAY_MS = 900;
@@ -23,7 +24,7 @@ const LEVEL_NAMES = { easy: 'やさしい', normal: 'ふつう', strong: 'つよ
 
 const $ = (selector) => document.querySelector(selector);
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
-const reduceMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+const reduceMotion = () => !Motion.enabled(); // 速さが「なし」（動きを減らす設定を含む）
 
 function loadSettings() {
     try {
@@ -70,6 +71,11 @@ export default class UI {
             }
         });
         this.bindStatic();
+        // 動きの速さ：CSS の動きの長さに倍率を掛け、「なし」なら動かさない
+        const applyScale = () => document.documentElement.style.setProperty('--motion-scale', String(Motion.speedScale()));
+        applyScale();
+        Motion.onSpeedChange(applyScale);
+        Motion.mountSpeedSetting($('#motion-setting'), { label: '' });
         this.renderTitleArt();
         this.renderHelp();
     }
@@ -110,7 +116,7 @@ export default class UI {
     // ローカル対戦とオンライン対戦で同じ：前の対戦の表示を消して、コントローラーのビューを描く
     beginGame(controller) {
         if (this.controller !== controller) this.controller?.stop();
-        clearTimeout(this.resultTimer);
+        this.resultTimer?.();
         this.resultTimer = null;
         document.querySelectorAll('dialog[open]').forEach(d => d.close());
         this.controller = controller;
@@ -131,7 +137,7 @@ export default class UI {
     stopGame() {
         this.controller?.stop();
         this.controller = null;
-        clearTimeout(this.resultTimer);
+        this.resultTimer?.();
         this.resultTimer = null;
         document.querySelectorAll('dialog[open]').forEach(d => d.close());
     }
@@ -318,7 +324,7 @@ export default class UI {
         if ($('#log').open) this.renderLog();
         if (view.over) this.recordLocalResult(view.winner === null ? [0, 1] : [view.winner]); // 引き分けは両方の席を勝ちとして渡す
         if (view.over && !$('#result').open && !this.resultTimer && !this.resultShown) {
-            this.resultTimer = setTimeout(() => {
+            this.resultTimer = Motion.afterIdle(() => {
                 this.resultTimer = null;
                 this.showResult();
             }, RESULT_DELAY_MS);
@@ -424,6 +430,8 @@ export default class UI {
         const [fc, fr] = pos(move.from);
         const [tc, tr] = pos(move.to);
         this.slide = { to: move.to, dx: fc - tc, dy: fr - tr };
+        // 駒の滑りが終わるまで、CPU の手を待たせる
+        Motion.hold(320);
         if (move.captured && move.seat !== view.you) this.toast(isMaster(move.captured) ? '師匠を取られました' : '弟子を取られました');
     }
 

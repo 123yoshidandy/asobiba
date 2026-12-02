@@ -7,6 +7,7 @@
 import Game from './game.js';
 import { createGameView } from './game-view.js';
 import { runCpuStep, cpuActors, suggest } from './cpu-player.js';
+import * as Motion from './motion/motion.js';
 
 const CPU_PLAY_DELAY_MS = [300, 800];   // CPU が出すまでの間（人によって少しずつ違う。同時に考えている感じを出す）
 const CPU_CHOOSE_DELAY_MS = 800;        // CPU が引き取る列を選ぶまでの間
@@ -36,7 +37,7 @@ export default class LocalGameController {
             ? Game.replay(setup.players, setup.options, setup.commands)
             : new Game(setup.players, setup.options);
         this.humanSeat = this.game.players.findIndex(p => !p.isCPU);
-        this.cpuTimer = null;
+        this.cpuWait = null;
         this.save();
     }
 
@@ -75,14 +76,21 @@ export default class LocalGameController {
         this.scheduleCpu();
     }
 
+    // CPU の手を止める（待った・ホームで盤が変わったとき）
+    cancelCpu() {
+        this.cpuWait?.();
+        this.cpuWait = null;
+    }
+
     // 操作が必要な CPU を、1人ずつ間を置いて動かす。例外が出ても必ず次を予約する
     scheduleCpu() {
-        clearTimeout(this.cpuTimer);
+        this.cancelCpu();
         const seats = cpuActors(this.game);
         if (seats.length === 0) return;
         const [min, max] = CPU_PLAY_DELAY_MS;
         const delay = this.game.phase === 'chooseRow' ? CPU_CHOOSE_DELAY_MS : min + Math.random() * (max - min);
-        this.cpuTimer = setTimeout(() => {
+        // カードが飛ぶ動きが終わってから打つ
+        this.cpuWait = Motion.afterIdle(() => {
             try {
                 const seat = cpuActors(this.game)[0];
                 if (seat !== undefined) runCpuStep(this.game, seat);
@@ -107,6 +115,6 @@ export default class LocalGameController {
     }
 
     stop() {
-        clearTimeout(this.cpuTimer);
+        this.cancelCpu();
     }
 }

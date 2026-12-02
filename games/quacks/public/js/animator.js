@@ -3,9 +3,11 @@
  * 動きを減らす設定のときは動かさない
  */
 
+import * as Motion from './motion/motion.js';
+
 const FLY_MS = 420;
 
-export const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+export const reducedMotion = () => !Motion.enabled(); // 速さが「なし」（動きを減らす設定を含む）
 
 export const rectOf = (el) => {
     const rect = el?.getBoundingClientRect();
@@ -35,7 +37,9 @@ export function fly(html, from, to, { size = 40, onLand = null } = {}) {
         { transform: 'translate(0, 0) scale(.6) rotate(0deg)', offset: 0 },
         { transform: `translate(${dx * 0.45}px, ${Math.min(0, dy) * 0.45 + lift}px) scale(${(1.3 + scale) / 2}) rotate(200deg)`, offset: 0.5 },
         { transform: `translate(${dx}px, ${dy}px) scale(${scale}) rotate(360deg)`, offset: 1 }
-    ], { duration: FLY_MS, easing: 'cubic-bezier(.35,.1,.45,1)' });
+    ], { duration: Motion.ms(FLY_MS), easing: 'cubic-bezier(.35,.1,.45,1)' });
+    // 飛んでいる間を数えて、CPU の手を待たせられるようにする
+    Motion.track(animation, Motion.ms(FLY_MS));
     let done = false;
     const finish = () => {
         if (done) return;
@@ -45,25 +49,27 @@ export function fly(html, from, to, { size = 40, onLand = null } = {}) {
     };
     animation.finished.then(finish, finish);
     // 裏のタブなどで終わりが来なくても、必ず消す
-    setTimeout(finish, FLY_MS + 300);
+    setTimeout(finish, Motion.ms(FLY_MS) + 300);
 }
 
 // 着いた札を弾ませる
 export function land(el) {
     if (!el || reducedMotion()) return;
-    el.animate([
+    const animation = el.animate([
         { transform: 'scale(1.35)' }, { transform: 'scale(.88)', offset: 0.45 }, { transform: 'scale(1.06)', offset: 0.75 }, { transform: 'scale(1)' }
-    ], { duration: 320, easing: 'ease-out' });
+    ], { duration: Motion.ms(320), easing: 'ease-out' });
+    Motion.track(animation, Motion.ms(320));
 }
 
 // 鍋の爆発：揺らして、閃光と煙を出す
 export function explode(container, { big = true } = {}) {
     if (!container) return;
     if (reducedMotion()) return;
-    container.animate([
+    const shake = container.animate([
         { transform: 'translate(0,0) rotate(0)' }, { transform: 'translate(-7px,3px) rotate(-1.5deg)' }, { transform: 'translate(6px,-4px) rotate(1.5deg)' },
         { transform: 'translate(-5px,-2px) rotate(-1deg)' }, { transform: 'translate(4px,3px) rotate(.8deg)' }, { transform: 'translate(0,0) rotate(0)' }
-    ], { duration: big ? 520 : 380, easing: 'ease-out' });
+    ], { duration: Motion.ms(big ? 520 : 380), easing: 'ease-out' });
+    Motion.track(shake, Motion.ms(big ? 520 : 380));
     const rect = rectOf(container);
     if (!rect) return;
     const flash = document.createElement('div');
@@ -84,5 +90,6 @@ export function explode(container, { big = true } = {}) {
 // 小さく弾ませる（点やルビーが増えた欄など）
 export function bump(el, delay = 0) {
     if (!el || reducedMotion()) return;
-    el.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.12)', offset: 0.4 }, { transform: 'scale(1)' }], { duration: 300, delay });
+    const animation = el.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.12)', offset: 0.4 }, { transform: 'scale(1)' }], { duration: Motion.ms(300), delay: Motion.ms(delay) });
+    Motion.track(animation, Motion.ms(300 + delay));
 }

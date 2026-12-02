@@ -97,6 +97,14 @@ main { height: 100%; }
 .replay-label { white-space: nowrap; font-size: 12px; padding: 2px 8px; border-radius: 99px; background: var(--secondary); }
 .speed { font-weight: 800; font-size: 14px; width: 44px; }
 
+/* 残りの枚数：誰が何枚持っているか（手番の人に印、脱落は薄く） */
+.players { flex: none; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; padding: 6px 8px 0; }
+.player-chip { display: flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 99px; background: var(--panel); font-size: 12px; white-space: nowrap; }
+.player-chip .player-name { overflow: hidden; text-overflow: ellipsis; max-width: 90px; }
+.player-chip .player-count { font-weight: 800; font-variant-numeric: tabular-nums; }
+.player-chip.turn { outline: 2px solid var(--accent); }
+.player-chip.out { opacity: .45; }
+
 /* 卓：席ごとに名前・山札の枚数・表の一番上のカード */
 .table-wrap { position: relative; flex: 1; min-height: 0; display: grid; place-items: center; }
 /* 最後の段が埋まらないとき（3人・5人）は、中央にそろえる */
@@ -106,7 +114,7 @@ main { height: 100%; }
 }
 .seat { display: flex; flex-direction: column; align-items: center; gap: 3px; width: var(--cw); }
 .seat-head {
-    display: flex; align-items: center; justify-content: space-between; gap: 4px; width: 100%; height: 22px;
+    display: flex; align-items: center; justify-content: center; gap: 4px; width: 100%; height: 22px;
     padding: 0 8px; border-radius: 99px; background: var(--panel); font-size: 12px; white-space: nowrap;
 }
 .seat-name { overflow: hidden; text-overflow: ellipsis; }

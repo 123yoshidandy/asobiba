@@ -143,7 +143,7 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .mat.out { opacity: .35; }
 .mat.target { cursor: pointer; background: rgba(240, 184, 74, .16); box-shadow: 0 0 0 2px var(--accent), 0 0 14px rgba(240, 184, 74, .5); animation: beckon 1.2s ease-in-out infinite; }
 @keyframes beckon { 50% { box-shadow: 0 0 0 2px var(--accent), 0 0 4px rgba(240, 184, 74, .2); } }
-.mat.hit { animation: shake .5s; background: rgba(255, 70, 70, .3); }
+.mat.hit { animation: shake calc(.5s * var(--motion-scale, 1)); background: rgba(255, 70, 70, .3); }
 @keyframes shake { 20%, 60% { transform: translateX(-5px); } 40%, 80% { transform: translateX(5px); } }
 .mat-head { display: flex; align-items: center; gap: 4px; min-width: 0; }
 .mat-head .name { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 12px; font-weight: 800; }
@@ -160,7 +160,7 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .stack .disc + .disc { margin-left: -12px; }
 .stack .disc.shown { --ds: 32px; }
 .empty-stack { display: block; width: 30px; height: 30px; border-radius: 50%; border: 1.5px dashed rgba(255, 255, 255, .18); }
-.disc.flipping { animation: flip .65s ease-out; }
+.disc.flipping { animation: flip calc(.65s * var(--motion-scale, 1)) ease-out; }
 @keyframes flip { 0% { transform: rotateY(90deg) scale(1.5); } 60% { transform: rotateY(0) scale(1.3); } 100% { transform: none; } }
 
 /* 真ん中：今の状況 */

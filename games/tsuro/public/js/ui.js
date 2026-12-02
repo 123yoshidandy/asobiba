@@ -15,6 +15,7 @@ import { recordResult, outcomeFromWinners } from './netplay/user-stats.js';
 import { getServerUrl, GAME } from './online-config.js';
 import { MIN_PLAYERS, MAX_PLAYERS } from './game.js';
 import { symbolsSvg, tileGroup, tileSvg, stoneSvg, trailPath, pointXY, dotHtml, dragonBadge, U, PAD, COLORS } from './art.js';
+import * as Motion from './motion/motion.js';
 
 const SETTINGS_KEY = 'tsuro.settings';
 const CPU_NAMES = ['ハルカ', 'ソウタ', 'ミオ', 'レン', 'アオイ', 'カイ', 'ユイ'];
@@ -26,7 +27,7 @@ const OUTWARD = [[0, -1], [1, 0], [0, 1], [-1, 0]];
 
 const $ = (selector) => document.querySelector(selector);
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
-const reduceMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+const reduceMotion = () => !Motion.enabled(); // 速さが「なし」（動きを減らす設定を含む）
 
 function loadSettings() {
     try {
@@ -64,6 +65,11 @@ export default class UI {
         this.resultTimer = null;
         $('#symbols').innerHTML = symbolsSvg();
         this.bindStatic();
+        // 動きの速さ：CSS の動きの長さに倍率を掛け、「なし」なら動かさない
+        const applyScale = () => document.documentElement.style.setProperty('--motion-scale', String(Motion.speedScale()));
+        applyScale();
+        Motion.onSpeedChange(applyScale);
+        Motion.mountSpeedSetting($('#motion-setting'), { label: '' });
         // オンライン対戦（入口とロビーは netplay-lobby.js の画面）
         this.online = new NetplayLobby({
             title: 'ツォロ',
@@ -118,6 +124,8 @@ export default class UI {
     // ローカル対戦とオンライン対戦で同じ：前の対戦の表示を消して、コントローラーのビューを描く
     begin(controller) {
         if (this.controller !== controller) this.stopGame();
+        this.resultTimer?.();
+        this.resultTimer = null;
         this.controller = controller;
         this.view = null;
         this.selected = null;
@@ -140,7 +148,7 @@ export default class UI {
     stopGame() {
         this.controller?.stop();
         this.controller = null;
-        clearTimeout(this.resultTimer);
+        this.resultTimer?.();
         this.resultTimer = null;
         cancelAnimationFrame(this.raf);
         this.anims = [];
@@ -342,11 +350,10 @@ export default class UI {
         if ($('#log').open) this.renderLog();
         if (view.over) this.recordLocalResult(view);
         if (view.over && !$('#result').open && !this.resultTimer && !this.resultShown) {
-            const wait = Math.max(0, ...this.anims.map(a => a.start + a.dur - performance.now()));
-            this.resultTimer = setTimeout(() => {
+            this.resultTimer = Motion.afterIdle(() => {
                 this.resultTimer = null;
                 this.showResult();
-            }, wait + RESULT_DELAY_MS);
+            }, RESULT_DELAY_MS);
         }
         if (!view.over) this.resultShown = false;
     }
@@ -506,9 +513,14 @@ export default class UI {
                 this.freshCell = e.cell;
                 if (reduceMotion()) return;
                 this.anims = this.anims.filter(a => !e.moves.some(m => m.seat === a.seat));
+                let maxBase = 0;
                 e.moves.forEach(m => {
-                    this.anims.push({ seat: m.seat, segs: m.segs, start: now, dur: Math.min(MOVE_MS_MAX, 250 + m.segs.length * MOVE_MS_PER_SEG) });
+                    const base = Math.min(MOVE_MS_MAX, 250 + m.segs.length * MOVE_MS_PER_SEG);
+                    maxBase = Math.max(maxBase, base);
+                    this.anims.push({ seat: m.seat, segs: m.segs, start: now, dur: Motion.ms(base) });
                 });
+                // 駒の道なぞりの動きが終わるまで、CPU の手を待たせる
+                if (maxBase > 0) Motion.hold(maxBase);
             }
             if (e.type === 'dragon' && e.seat === view.you) this.toast('山が空です。竜のタイルを取りました');
         });

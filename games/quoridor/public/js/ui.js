@@ -8,6 +8,7 @@
 
 import LocalGameController, { loadSavedGame, clearSavedGame, CPU_STEP_DELAY_MS } from './game-controller.js';
 import { stateFromView } from './game-view.js';
+import * as Motion from './motion/motion.js';
 import { wallReason, applyAction, distances, paths, SIZE, SLOTS, xOf, yOf } from './rules.js';
 import { wallMessage } from './game.js';
 import * as art from './art.js';
@@ -61,6 +62,8 @@ export default class UI {
         this.orientation = 'h';   // 見る人から見た向き
         this.drag = null;
         this.resultShown = false;
+        this.resultTimer = null; // 結果の表示の予約（Motion.afterIdle の取り消し）
+        this.lastHoldSeq = 0;    // 駒・壁の動きを数えた、最後の出来事の番号
         this.hint = null;         // ヒントで示している手 { seq, command }（その手番の間だけ）
         this.log = [];            // 履歴の行（ビューの出来事から作る）
         // オンライン対戦（入口とロビーは netplay-lobby.js の画面）。2人か4人で、足りない席は CPU
@@ -80,6 +83,11 @@ export default class UI {
         this.buildBoard();
         this.bind();
         this.drawStaticArt();
+        // 動きの速さ：CSS の動きの長さに倍率を掛け、「なし」なら動かさない
+        const applyScale = () => document.documentElement.style.setProperty('--motion-scale', String(Motion.speedScale()));
+        applyScale();
+        Motion.onSpeedChange(applyScale);
+        Motion.mountSpeedSetting($('motion-setting'), { label: '' });
     }
 
     // ---- 組み立て ----
@@ -174,6 +182,8 @@ export default class UI {
     showTitle() {
         this.controller?.stop();
         this.controller = null;
+        this.resultTimer?.();
+        this.resultTimer = null;
         this.renderSettings();
         $('resume').hidden = !loadSavedGame();
         $('online-button').hidden = !this.online.available;
@@ -218,6 +228,8 @@ export default class UI {
     // ローカル対戦とオンライン対戦で同じ：前の対戦の表示を消して、コントローラーのビューを描く
     beginGame(controller) {
         if (this.controller !== controller) this.controller?.stop();
+        this.resultTimer?.();
+        this.resultTimer = null;
         document.querySelectorAll('dialog[open]').forEach(d => d.close());
         this.controller = controller;
         const view = controller.getView();
@@ -256,9 +268,19 @@ export default class UI {
         this.renderPanels();
         this.renderBoard(still);
         this.renderBottom();
+        // 新しい出来事があれば、駒の移動・壁の設置の動きが終わるまで CPU の手を待たせる
+        if (view.eventSeq !== this.lastHoldSeq) {
+            this.lastHoldSeq = view.eventSeq;
+            const last = [...view.events].reverse().find(e => e.type === 'move' || e.type === 'wall');
+            if (last?.type === 'move') Motion.hold(260);
+            else if (last?.type === 'wall') Motion.hold(280);
+        }
         if (view.over && !this.resultShown) {
             this.resultShown = true;
-            setTimeout(() => this.showResult(), 700);
+            this.resultTimer = Motion.afterIdle(() => {
+                this.resultTimer = null;
+                this.showResult();
+            }, 700);
         }
     }
 

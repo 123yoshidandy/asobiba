@@ -115,7 +115,7 @@ button.card { cursor: pointer; }
 .card.compact .card-in { flex-direction: column; gap: 2px; padding: 6px 4px 4px; }
 .card.compact .grid { height: auto; width: auto; flex: 1; min-height: 0; }
 .card.compact .card-side { flex: none; height: auto; }
-.card.fresh { animation: arrive .45s ease-out backwards; }
+.card.fresh { animation: arrive calc(.45s * var(--motion-scale, 1)) ease-out backwards; }
 @keyframes arrive { from { opacity: 0; transform: translateY(-10px); } }
 
 /* ---- タイトル ---- */
@@ -175,7 +175,7 @@ button.card { cursor: pointer; }
 .piece-wrap { position: relative; width: 84%; height: 84%; }
 .piece { width: 100%; height: 100%; display: block; }
 .piece-char { font-family: var(--serif); font-weight: 800; fill: #fff7e6; }
-.piece-wrap.slide { animation: slide .32s ease-out backwards; }
+.piece-wrap.slide { animation: slide calc(.32s * var(--motion-scale, 1)) ease-out backwards; }
 @keyframes slide { from { transform: translate(calc(var(--dx) * (119% + 3px)), calc(var(--dy) * (119% + 3px))); } }
 .hit { position: absolute; inset: 6%; border-radius: 50%; box-shadow: 0 0 0 3px var(--shu); pointer-events: none; }
 @keyframes glow { 50% { filter: brightness(1.08); opacity: .8; } }

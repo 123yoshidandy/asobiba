@@ -72,10 +72,10 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .dome-base { fill: #1f4f9c; }
 .dome-cap { fill: var(--dome); stroke: #163e80; stroke-width: 1.5; }
 .dome-shine { fill: none; stroke: rgba(255, 255, 255, .55); stroke-width: 3; stroke-linecap: round; }
-.drop { animation: drop .3s ease-out backwards; }
+.drop { animation: drop calc(.3s * var(--motion-scale, 1)) ease-out backwards; }
 @keyframes drop { from { opacity: 0; transform: translateY(-22px); } }
 
-.worker { transition: transform .3s ease-out; }
+.worker { transition: transform calc(.3s * var(--motion-scale, 1)) ease-out; }
 .worker.still { transition: none; }
 .worker-shadow { fill: rgba(0, 0, 0, .35); }
 .worker-body, .worker-head { stroke: rgba(0, 0, 0, .55); stroke-width: 1.8; }

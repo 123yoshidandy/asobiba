@@ -361,7 +361,7 @@ button {
     --ico: 18px;
 }
 .status .dice { display: flex; gap: 4px; flex: none; }
-.status .dice.rolled .die { animation: roll .45s ease-out; }
+.status .dice.rolled .die { animation: roll calc(.45s * var(--motion-scale, 1)) ease-out; }
 @keyframes roll { 0% { transform: rotate(-90deg) scale(.6); } 70% { transform: rotate(10deg) scale(1.1); } 100% { transform: none; } }
 .status .last { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 13px; }
 .status .ico { color: var(--muted); }
@@ -497,7 +497,7 @@ dialog h2:focus-visible { outline: none; }
     font-family: var(--logo);
     font-size: 18px;
     font-weight: 600;
-    animation: float-up 1.1s ease-out both;
+    animation: float-up calc(1.1s * var(--motion-scale, 1)) ease-out both;
 }
 .float.plus { color: #3a2a00; background: var(--gold); }
 .float.minus { color: #fff; background: var(--red); }
@@ -507,7 +507,7 @@ dialog h2:focus-visible { outline: none; }
     80% { opacity: 1; transform: translate(-50%, -120%); }
     100% { opacity: 0; transform: translate(-50%, -140%); }
 }
-.card.bought, .landmark.bought { animation: bought .6s ease-out; }
+.card.bought, .landmark.bought { animation: bought calc(.6s * var(--motion-scale, 1)) ease-out; }
 @keyframes bought { 40% { transform: scale(1.12); } }
 
 @media (prefers-reduced-motion: reduce) {

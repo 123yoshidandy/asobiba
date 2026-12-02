@@ -11,6 +11,7 @@ const PRECACHE = [
     'js/main.js', 'js/ui.js', 'js/art.js', 'js/game-controller.js', 'js/game.js',
     'js/game-view.js', 'js/rules.js', 'js/cpu-player.js', 'js/random.js', 'apple-touch-icon.png',
     'js/music.js', 'js/sound/engine.js', 'js/sound/engine.mjs', 'js/sound/effects.js', 'js/sound/bgm.js',
+    'js/motion/motion.js',
     'js/online-config.js', 'js/netplay/netplay-client.js', 'js/netplay/netplay-client.mjs', 'js/netplay/netplay-lobby.js', 'js/netplay/user-stats.js'
 ];
 

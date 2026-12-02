@@ -10,6 +10,7 @@
 import Game from './game.js';
 import { createGameView } from './game-view.js';
 import { runCpuStep, cpuActors, PROFILES, suggest } from './cpu-player.js';
+import * as Motion from './motion/motion.js';
 
 const CPU_BREW_MS = 330;     // CPU が1つ引く間隔
 const CPU_CHOICE_MS = 160;   // 占い・買い物などの選択
@@ -40,7 +41,7 @@ export default class LocalGameController {
             ? Game.replay(setup.players, setup.options, setup.commands)
             : new Game(setup.players, setup.options);
         this.humanSeat = this.game.players.findIndex(p => !p.isCPU);
-        this.cpuTimer = null;
+        this.cpuWait = null;
         this.stuck = 0;
         this.save();
     }
@@ -87,12 +88,19 @@ export default class LocalGameController {
         return me.brew && !me.brew.done ? [] : cpus;
     }
 
+    // CPU の手を止める（待った・ホームで盤が変わったとき）
+    cancelCpu() {
+        this.cpuWait?.();
+        this.cpuWait = null;
+    }
+
     // CPU を、間を置いて動かす。例外が出ても必ず次を予約する
     scheduleCpu() {
-        clearTimeout(this.cpuTimer);
+        this.cancelCpu();
         if (this.readyCpus().length === 0) return;
         const delay = this.game.phase === 'brew' ? CPU_BREW_MS : CPU_CHOICE_MS;
-        this.cpuTimer = setTimeout(() => {
+        // チップが飛ぶ動きが終わってから打つ
+        this.cpuWait = Motion.afterIdle(() => {
             try {
                 const progress = this.game.commands.length;
                 // 調合では、まだ引いている CPU が1つずつ同時に引く
@@ -126,6 +134,6 @@ export default class LocalGameController {
     }
 
     stop() {
-        clearTimeout(this.cpuTimer);
+        this.cancelCpu();
     }
 }

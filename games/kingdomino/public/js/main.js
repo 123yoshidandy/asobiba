@@ -6,6 +6,7 @@
 import LocalGameController from './game-controller.js';
 import { DOMINOES, DIRS, KINGDOM_SIZE, TERRAIN_NAMES, BONUS, dominoCells, MIN_PLAYERS, MAX_PLAYERS } from './game.js';
 import { measureBefore, playAfter } from './motion.js';
+import * as Motion from './motion/motion.js';
 import * as storage from './storage.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
@@ -24,6 +25,7 @@ const app = {
     view: null,
     place: { dir: 0, anchor: null, key: null }, // 置く向きと、置く場所（1つ目のマスの座標）
     hint: null, // ヒントで示している手 { count, command }（その手番の間だけ）
+    resultTimer: null, // 結果表示の待ち（Motion.afterIdle の取り消し）
     settings: { count: 2, level: 'normal', rules: { middleKingdom: false, harmony: false }, ...storage.load('settings', {}) }
 };
 
@@ -132,6 +134,8 @@ function startGame(setup) {
 // ローカル対戦とオンライン対戦で同じ：前の対戦の表示を消して、コントローラーのビューを描く
 function beginGame(controller) {
     if (app.controller !== controller) app.controller?.stop();
+    app.resultTimer?.();
+    app.resultTimer = null;
     app.view = null;
     app.hint = null;
     app.place = { dir: 0, anchor: null, key: null };
@@ -173,6 +177,8 @@ function goHome() {
     if (app.controller?.isOnline) return online.confirmLeave();
     app.controller?.stop();
     app.controller = null;
+    app.resultTimer?.();
+    app.resultTimer = null;
     for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close();
     showScene('title');
 }
@@ -189,9 +195,15 @@ function update() {
     playSound(view, previous, moved);
     render(view);
     playAfter(moved, before, view.viewer);
+    // 王様やドミノの動きが終わるまで、CPU の手を待たせる（動きは motion.js で Motion に数えている）
+    if (moved && (moved.type === 'pick' || moved.type === 'place')) Motion.hold(450);
     if (view.phase === 'end' && previous && previous.phase !== 'end') {
         recordLocalResult(view);
-        setTimeout(showResult, 1200);
+        app.resultTimer?.();
+        app.resultTimer = Motion.afterIdle(() => {
+            app.resultTimer = null;
+            showResult();
+        }, 1200);
     }
 }
 
@@ -557,6 +569,11 @@ function renderStaticArt() {
 
 function init() {
     renderStaticArt();
+    // 動きの速さ：CSS の動きの長さに倍率を掛け、「なし」なら動かさない
+    const applyScale = () => document.documentElement.style.setProperty('--motion-scale', String(Motion.speedScale()));
+    applyScale();
+    Motion.onSpeedChange(applyScale);
+    Motion.mountSpeedSetting($('#motion-setting'), { label: '' });
     $('#count-select').addEventListener('click', event => {
         const button = event.target.closest('button');
         if (!button) return;

@@ -95,8 +95,8 @@ main { height: 100%; }
 .player.me { border-color: var(--accent); background: rgba(244, 192, 78, .12); }
 .pname { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pscore { font-size: 20px; font-weight: 800; font-variant-numeric: tabular-nums; }
-.player.scored, #found-count.scored { animation: scored .6s ease-out; }
-.player.missed { animation: missed .5s ease-out; }
+.player.scored, #found-count.scored { animation: scored calc(.6s * var(--motion-scale, 1)) ease-out; }
+.player.missed { animation: missed calc(.5s * var(--motion-scale, 1)) ease-out; }
 @keyframes scored { 0% { box-shadow: 0 0 0 0 rgba(244, 192, 78, .9); } 100% { box-shadow: 0 0 0 10px rgba(244, 192, 78, 0); } }
 @keyframes missed { 0%, 100% { background: var(--panel); } 30% { background: rgba(230, 80, 60, .45); } }
 
@@ -117,9 +117,9 @@ main { height: 100%; }
     animation: hint 1.2s ease-in-out infinite;
 }
 @keyframes hint { 50% { opacity: .35; } }
-.card.enter { animation: enter .32s .18s ease-out backwards; }
+.card.enter { animation: enter calc(.32s * var(--motion-scale, 1)) calc(.18s * var(--motion-scale, 1)) ease-out backwards; }
 @keyframes enter { from { opacity: 0; transform: scale(.85); } }
-.card.shake { animation: shake .4s; }
+.card.shake { animation: shake calc(.4s * var(--motion-scale, 1)); }
 @keyframes shake { 20%, 60% { transform: translateX(-5px); } 40%, 80% { transform: translateX(5px); } }
 .flyer { position: fixed; z-index: 30; pointer-events: none; margin: 0; }
 
@@ -128,7 +128,7 @@ main { height: 100%; }
     background: rgba(20, 10, 40, .88); border: 2px solid #e5604a; font-weight: 800; font-size: 18px; pointer-events: none;
     font-variant-numeric: tabular-nums;
 }
-.lock.pulse { animation: pulse .3s; }
+.lock.pulse { animation: pulse calc(.3s * var(--motion-scale, 1)); }
 @keyframes pulse { 50% { transform: translate(-50%, -50%) scale(1.12); } }
 
 .infobar { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex: none; min-height: 36px; padding: 0 6px; color: var(--muted); font-size: 14px; }

@@ -13,6 +13,7 @@ import { MIN_PLAYERS, MAX_PLAYERS } from './game.js';
 import { CPU_LEVELS } from './cpu-player.js';
 import { symbolsSvg, cardHtml, cardBackHtml, icon, CARD_TEXT, cardName } from './art.js';
 import { music } from './music.js';
+import * as Motion from './motion/motion.js';
 
 const SETTINGS_KEY = 'sea-salt-paper.settings';
 const CPU_NAMES = ['ナギ', 'ミナト', 'シオン'];
@@ -21,7 +22,7 @@ const FLY_MS = 420;
 
 const $ = (selector) => document.querySelector(selector);
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
-const reduceMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+const reduceMotion = () => !Motion.enabled(); // 速さが「なし」（動きを減らす設定を含む）
 
 function loadSettings() {
     try {
@@ -80,6 +81,11 @@ export default class UI {
         });
         $('#symbols').innerHTML = symbolsSvg();
         this.bindStatic();
+        // 動きの速さ：CSS の動きの長さに倍率を掛け、「なし」なら動かさない
+        const applyScale = () => document.documentElement.style.setProperty('--motion-scale', String(Motion.speedScale()));
+        applyScale();
+        Motion.onSpeedChange(applyScale);
+        Motion.mountSpeedSetting($('#motion-setting'), { label: '' });
         this.renderTitleArt();
         this.renderHelpCards();
         window.addEventListener('resize', () => { if (this.view) this.renderHand(); });
@@ -150,7 +156,8 @@ export default class UI {
     stopGame() {
         this.controller?.stop();
         this.controller = null;
-        clearTimeout(this.resultTimer);
+        this.resultTimer?.();
+        this.resultTimer = null;
         ['#result', '#round-result', '#crab', '#player-detail', '#card-detail'].forEach(id => { if ($(id).open) $(id).close(); });
     }
 
@@ -480,12 +487,18 @@ export default class UI {
         const view = this.view;
         if (view.phase === 'roundEnd' && this.shownRound < view.round) {
             this.shownRound = view.round;
-            clearTimeout(this.resultTimer);
-            this.resultTimer = setTimeout(() => this.showRoundResult(), RESULT_DELAY_MS);
+            this.resultTimer?.();
+            this.resultTimer = Motion.afterIdle(() => {
+                this.resultTimer = null;
+                this.showRoundResult();
+            }, RESULT_DELAY_MS);
         }
         if (view.phase === 'end' && !$('#result').open) {
-            clearTimeout(this.resultTimer);
-            this.resultTimer = setTimeout(() => this.showResult(), RESULT_DELAY_MS);
+            this.resultTimer?.();
+            this.resultTimer = Motion.afterIdle(() => {
+                this.resultTimer = null;
+                this.showResult();
+            }, RESULT_DELAY_MS);
         }
     }
 
@@ -666,43 +679,35 @@ export default class UI {
         if (events.length === 0 || !before.deck) return;
         const now = this.captureAnchors();
         const seatRect = (seat) => (seat === view.you ? now.hand : now.players[seat]);
+        let lastDelay = -1;
+        const fly = (from, to, html, delay) => {
+            if (this.fly(from, to, html, delay)) lastDelay = delay;
+        };
         events.forEach((e, i) => {
             const delay = i * 90;
             const face = (id) => (id === undefined ? cardBackHtml() : cardHtml(id));
             switch (e.type) {
-                case 'discard': return this.fly(before.deck, now.piles[e.pile], face(e.card), delay);
-                case 'takeDiscard': return this.fly(before.piles[e.pile], seatRect(e.seat), face(e.card), delay);
-                case 'drawDeck': if (e.seat !== view.you) return this.fly(before.deck, seatRect(e.seat), cardBackHtml(), delay); return;
-                case 'fish': return this.fly(before.deck, seatRect(e.seat), e.seat === view.you ? face(e.card) : cardBackHtml(), delay);
-                case 'crabTake': return this.fly(before.piles[e.pile], seatRect(e.seat), e.seat === view.you ? face(e.card) : cardBackHtml(), delay);
-                case 'steal': return this.fly(e.target === view.you ? before.hand : before.players[e.target], seatRect(e.seat), face(e.card), delay);
+                case 'discard': return fly(before.deck, now.piles[e.pile], face(e.card), delay);
+                case 'takeDiscard': return fly(before.piles[e.pile], seatRect(e.seat), face(e.card), delay);
+                case 'drawDeck': if (e.seat !== view.you) return fly(before.deck, seatRect(e.seat), cardBackHtml(), delay); return;
+                case 'fish': return fly(before.deck, seatRect(e.seat), e.seat === view.you ? face(e.card) : cardBackHtml(), delay);
+                case 'crabTake': return fly(before.piles[e.pile], seatRect(e.seat), e.seat === view.you ? face(e.card) : cardBackHtml(), delay);
+                case 'steal': return fly(e.target === view.you ? before.hand : before.players[e.target], seatRect(e.seat), face(e.card), delay);
                 default: return undefined;
             }
         });
         // 自分の手札に入ったカードは、手札の中で少し弾ませる
         this.freshCards = events.filter(e => ['takeDiscard', 'fish', 'crabTake', 'steal'].includes(e.type) && e.seat === view.you && e.card !== undefined).map(e => e.card);
         if (this.freshCards.length) this.renderHand();
+        // カードの飛ぶ動きが終わるまで、CPU の手を待たせる
+        if (lastDelay >= 0) Motion.hold(FLY_MS + lastDelay);
     }
 
     fly(from, to, html, delay = 0) {
-        if (!from || !to || reduceMotion()) return;
-        const el = document.createElement('div');
-        el.className = 'flyer';
-        el.innerHTML = html;
-        const w = 54;
-        const h = w * 1.4;
-        el.style.width = `${w}px`;
-        el.style.height = `${h}px`;
-        document.body.appendChild(el);
-        const cx = (r) => r.left + r.width / 2 - w / 2;
-        const cy = (r) => r.top + r.height / 2 - h / 2;
-        const animation = el.animate([
-            { transform: `translate(${cx(from)}px, ${cy(from)}px) scale(1)`, opacity: 1 },
-            { transform: `translate(${(cx(from) + cx(to)) / 2}px, ${Math.min(cy(from), cy(to)) - 30}px) scale(1.05)`, opacity: 1, offset: 0.5 },
-            { transform: `translate(${cx(to)}px, ${cy(to)}px) scale(.8)`, opacity: 0.2 }
-        ], { duration: FLY_MS, delay, easing: 'ease-in-out', fill: 'both' });
-        animation.onfinish = () => el.remove();
-        setTimeout(() => el.remove(), FLY_MS + delay + 400);
+        if (!from || !to || reduceMotion()) return false;
+        // 部品の fly（複製を飛ばす）で、終わるまで数えてもらう。見た目は .flyer の CSS のまま
+        Motion.fly(from, to, { content: html, delay, duration: FLY_MS, className: 'flyer', size: { width: 54, height: 54 * 1.4 } });
+        return true;
     }
 }
 

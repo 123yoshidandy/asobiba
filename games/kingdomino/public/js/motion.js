@@ -6,9 +6,11 @@
  */
 
 import { dominoCells } from './game.js';
+import * as Motion from './motion/motion.js';
 
 const DURATION = 450;
-const reduced = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+// 速さが「なし」（動きを減らす設定を含む）なら動かさない
+const reduced = () => !Motion.enabled();
 const rectOf = el => {
     const r = el.getBoundingClientRect();
     return { x: r.left, y: r.top, w: r.width, h: r.height };
@@ -34,13 +36,15 @@ export function playAfter(move, before, viewer) {
         const from = before.kings[move.king];
         if (el && from) {
             const to = rectOf(el);
-            el.animate([
+            const animation = el.animate([
                 { transform: `translate(${from.x - to.x}px, ${from.y - to.y}px)` },
                 { transform: `translate(${(from.x - to.x) / 2}px, ${(from.y - to.y) / 2 - 18}px) scale(1.2)`, offset: 0.5 },
                 { transform: 'translate(0, 0)' }
-            ], { duration: DURATION, easing: 'cubic-bezier(.4,.1,.3,1)' });
+            ], { duration: Motion.ms(DURATION), easing: 'cubic-bezier(.4,.1,.3,1)' });
+            Motion.track(animation, Motion.ms(DURATION));
         } else if (el) {
-            el.animate([{ transform: 'scale(0.2)', opacity: 0 }, { transform: 'scale(1)', opacity: 1 }], { duration: 300, easing: 'ease-out' });
+            const animation = el.animate([{ transform: 'scale(0.2)', opacity: 0 }, { transform: 'scale(1)', opacity: 1 }], { duration: Motion.ms(300), easing: 'ease-out' });
+            Motion.track(animation, Motion.ms(300));
         }
         return;
     }
@@ -71,12 +75,13 @@ function fly(target, from, delay) {
         { transform: `translate(${dx}px, ${dy}px) scale(${sx})` },
         { transform: `translate(${dx / 2}px, ${dy / 2 - 30}px) scale(${(sx + 1) / 2 + 0.1})`, offset: 0.5 },
         { transform: 'translate(0, 0) scale(1)' }
-    ], { duration: DURATION, delay, easing: 'cubic-bezier(.4,.1,.3,1)', fill: 'backwards' });
+    ], { duration: Motion.ms(DURATION), delay: Motion.ms(delay), easing: 'cubic-bezier(.4,.1,.3,1)', fill: 'backwards' });
+    Motion.track(animation, Motion.ms(DURATION) + Motion.ms(delay));
     const done = () => {
         clone.remove();
         target.style.visibility = '';
     };
     animation.onfinish = done;
     animation.oncancel = done;
-    setTimeout(done, DURATION + delay + 400);
+    setTimeout(done, Motion.ms(DURATION) + Motion.ms(delay) + 400);
 }

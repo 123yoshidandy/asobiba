@@ -6,13 +6,14 @@
 
 import { CARDS, TOKEN_COLORS } from './game.js';
 import { tokenChip, cardHtml, cardBackHtml, nobleHtml } from './art.js';
+import * as Motion from './motion/motion.js';
 
 const DURATION_MS = 560;
 const STAGGER_MS = 70;
 const CHIP_MAX_PX = 34;
 const MAX_EVENTS = 12; // これより多く溜まっていたら（裏のタブから戻ったときなど）、動かさない
 
-const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+const reducedMotion = () => !Motion.enabled(); // 速さが「なし」（動きを減らす設定を含む）
 
 // 目印の要素の位置（画面の座標）を集める
 export function captureAnchors() {
@@ -54,34 +55,43 @@ function fly(html, from, to, { delay = 0, cls = '' } = {}) {
     const scale = Math.max(0.35, Math.min(1, to.width / from.width, to.height / from.height));
     // 遠いほど高い弧を描く
     const lift = -Math.min(90, 16 + Math.hypot(dx, dy) * 0.18);
+    const length = Motion.ms(DURATION_MS);
+    const wait = Motion.ms(delay);
     const animation = el.animate([
         { transform: 'translate(0, 0) scale(1)', opacity: 1 },
         { transform: `translate(${dx / 2}px, ${dy / 2 + lift}px) scale(${(1 + scale) / 2})`, opacity: 1, offset: 0.5 },
         { transform: `translate(${dx}px, ${dy}px) scale(${scale})`, opacity: 0.9 }
-    ], { duration: DURATION_MS, delay, easing: 'cubic-bezier(.45,.05,.4,1)', fill: 'backwards' });
+    ], { duration: length, delay: wait, easing: 'cubic-bezier(.45,.05,.4,1)', fill: 'backwards' });
+    Motion.track(animation, length + wait);
     const remove = () => el.remove();
     animation.finished.then(remove, remove);
     // 裏のタブなどで終わりが来なくても、必ず消す
-    setTimeout(remove, DURATION_MS + delay + 400);
+    setTimeout(remove, length + wait + 400);
 }
 
 function pulse(selector) {
     const el = document.querySelector(selector);
-    el?.animate([{ transform: 'scale(.6)', opacity: 0 }, { transform: 'scale(1.04)', opacity: 1, offset: 0.7 }, { transform: 'scale(1)', opacity: 1 }],
-        { duration: 420, delay: 260, easing: 'ease-out', fill: 'backwards' });
+    const length = Motion.ms(420);
+    const wait = Motion.ms(260);
+    const animation = el?.animate([{ transform: 'scale(.6)', opacity: 0 }, { transform: 'scale(1.04)', opacity: 1, offset: 0.7 }, { transform: 'scale(1)', opacity: 1 }],
+        { duration: length, delay: wait, easing: 'ease-out', fill: 'backwards' });
+    if (animation) Motion.track(animation, length + wait);
 }
 
 // 出来事を順に動かす。before：描く前の位置、you：画面の持ち主の席
+// 動きの合計の長さ（普通の速さでのミリ秒）を返す。CPU の手を待たせるのに使う
 export function playEvents(events, before, { you }) {
-    if (events.length === 0 || events.length > MAX_EVENTS || reducedMotion()) return;
+    if (events.length === 0 || events.length > MAX_EVENTS || reducedMotion()) return 0;
     const after = captureAnchors();
     // 持ち主の宝石は色ごとの欄へ、ほかの人は行へ
     const gemSpot = (rects, seat, color) => (seat === you ? rects[`me:${color}`] : null) ?? rects[`player:${seat}`];
     let delay = 0;
+    let end = 0;
     const chips = (tokens, from, to, step = STAGGER_MS) => {
         TOKEN_COLORS.forEach(color => {
             for (let i = 0; i < (tokens?.[color] ?? 0); i++) {
                 fly(tokenChip(color), from(color), to(color), { delay, cls: 'flyer-chip' });
+                end = Math.max(end, delay + DURATION_MS);
                 delay += step;
             }
         });
@@ -101,6 +111,7 @@ export function playEvents(events, before, { you }) {
             const from = before[`card:${event.card}`];
             chips(event.payment, c => gemSpot(before, seat, c), c => after[`bank:${c}`], 40);
             fly(cardHtml(event.card), from, gemSpot(after, seat, card.bonus), { delay, cls: 'flyer-card' });
+            end = Math.max(end, delay + DURATION_MS);
             delay += 160;
             break;
         }
@@ -109,19 +120,26 @@ export function playEvents(events, before, { you }) {
             const to = seat === you ? (after[`card:${event.card}`] ?? after['me:reserved']) : after[`player:${seat}`];
             const html = event.card === null || (event.hidden && seat !== you) ? cardBackHtml(event.level) : cardHtml(event.card);
             fly(html, from, to, { delay, cls: 'flyer-card' });
-            if (event.gold) fly(tokenChip('gold'), before['bank:gold'], gemSpot(after, seat, 'gold'), { delay: delay + 120, cls: 'flyer-chip' });
+            end = Math.max(end, delay + DURATION_MS);
+            if (event.gold) {
+                fly(tokenChip('gold'), before['bank:gold'], gemSpot(after, seat, 'gold'), { delay: delay + 120, cls: 'flyer-chip' });
+                end = Math.max(end, delay + 120 + DURATION_MS);
+            }
             delay += 200;
             break;
         }
         case 'refill':
             pulse(`#screen-game [data-slot="${event.level}-${event.slot}"] .card`);
+            end = Math.max(end, 260 + 420);
             break;
         case 'noble':
             fly(nobleHtml(event.noble), before[`noble:${event.noble}`], after[`player:${seat}`], { delay, cls: 'flyer-noble' });
+            end = Math.max(end, delay + DURATION_MS);
             delay += 200;
             break;
         default:
             break;
         }
     });
+    return end;
 }

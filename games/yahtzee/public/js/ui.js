@@ -14,6 +14,7 @@ import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { recordResult, outcomeFromWinners } from './netplay/user-stats.js';
 import { getServerUrl, GAME } from './online-config.js';
+import * as Motion from './motion/motion.js';
 
 const SETTINGS_KEY = 'yahtzee.settings';
 const MAX_CPUS = 3;
@@ -25,7 +26,7 @@ const NO_KEEP = [false, false, false, false, false];
 
 const $ = (selector) => document.querySelector(selector);
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
-const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+const reducedMotion = () => !Motion.enabled(); // 速さが「なし」（動きを減らす設定を含む）
 
 function loadSettings() {
     const fallback = { cpus: 0, level: 'normal' };
@@ -58,6 +59,11 @@ export default class UI {
         this.resultTimer = null;
         this.rollTimers = [];
         this.bindStatic();
+        // 動きの速さ：CSS の動きの長さに倍率を掛け、「なし」なら動かさない
+        const applyScale = () => document.documentElement.style.setProperty('--motion-scale', String(Motion.speedScale()));
+        applyScale();
+        Motion.onSpeedChange(applyScale);
+        Motion.mountSpeedSetting($('#motion-setting'), { label: '' });
         // オンライン対戦（入口とロビーは netplay-lobby.js の画面）
         this.online = new NetplayLobby({
             title: 'ヤッツィー',
@@ -136,7 +142,8 @@ export default class UI {
         this.controller?.stop();
         this.controller = null;
         this.lastRecord = null;
-        clearTimeout(this.resultTimer);
+        this.resultTimer?.();
+        this.resultTimer = null;
         this.clearRollTimers();
         if ($('#result').open) $('#result').close();
     }
@@ -348,23 +355,25 @@ export default class UI {
         if (reducedMotion()) return;
         const sheet = $('#sheet');
         sheet.classList.add('rolling');
-        this.rollTimers.push(setTimeout(() => sheet.classList.remove('rolling'), ROLL_MS));
+        this.rollTimers.push(setTimeout(() => sheet.classList.remove('rolling'), Motion.ms(ROLL_MS)));
         document.querySelectorAll('#dice [data-die]').forEach((el, i) => {
             if (keep[i]) return;
             const pips = el.querySelector('.pips');
             const final = pips.innerHTML;
-            const swap = setInterval(() => { pips.innerHTML = pipsSvg(1 + Math.floor(Math.random() * 6)); }, 75);
+            const swap = setInterval(() => { pips.innerHTML = pipsSvg(1 + Math.floor(Math.random() * 6)); }, Motion.ms(75));
             this.rollTimers.push(swap, setTimeout(() => {
                 clearInterval(swap);
                 pips.innerHTML = final;
-            }, ROLL_MS - 60 - i * 20));
+            }, Motion.ms(ROLL_MS - 60 - i * 20)));
             const spin = (i % 2 ? 1 : -1) * (300 + i * 40);
             el.querySelector('.die-face').animate([
                 { transform: `translateY(-34px) rotate(${spin}deg) scale(.7)`, opacity: 0.4 },
                 { transform: `translateY(4px) rotate(${spin * 0.15}deg) scale(1.04)`, offset: 0.65 },
                 { transform: 'translateY(0) rotate(0) scale(1)', opacity: 1 }
-            ], { duration: ROLL_MS - i * 20, delay: i * 20, easing: 'cubic-bezier(.25,.8,.35,1)', fill: 'backwards' });
+            ], { duration: Motion.ms(ROLL_MS - i * 20), delay: Motion.ms(i * 20), easing: 'cubic-bezier(.25,.8,.35,1)', fill: 'backwards' });
         });
+        // サイコロの転がりが終わるまで、CPU の手を待たせる
+        Motion.hold(ROLL_MS);
     }
 
     clearRollTimers() {
@@ -379,14 +388,17 @@ export default class UI {
         cell.animate([
             { backgroundColor: 'rgba(255, 196, 92, .75)', transform: 'scale(1.18)' },
             { backgroundColor: 'rgba(255, 196, 92, 0)', transform: 'scale(1)' }
-        ], { duration: 900, easing: 'ease-out' });
+        ], { duration: Motion.ms(900), easing: 'ease-out' });
     }
 
     // 描いたあと：終わったら結果を出す
     afterRender() {
         if (this.view.phase === 'end' && !$('#result').open) {
-            clearTimeout(this.resultTimer);
-            this.resultTimer = setTimeout(() => this.showResult(), RESULT_DELAY_MS);
+            this.resultTimer?.();
+            this.resultTimer = Motion.afterIdle(() => {
+                this.resultTimer = null;
+                this.showResult();
+            }, RESULT_DELAY_MS);
         }
     }
 

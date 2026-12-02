@@ -13,6 +13,7 @@ import {
 } from './data.js';
 import { chipSvg, potSvg, icon, titleArt, rubyMark, dropMark, starMark, flaskMark } from './art.js';
 import { fly, land, explode, bump, rectOf, reducedMotion } from './animator.js';
+import * as Motion from './motion/motion.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl } from './online-config.js';
@@ -67,6 +68,7 @@ export default class UI {
         this.shopSel = null;
         this.potLengths = {};       // 前に描いた鍋の札の数（新しく入った札を弾ませる）
         this.holdSheetUntil = 0;    // 爆発などを見せている間は、シートを出さない
+        this.sheetWait = null;      // シートを出すのを待つ Motion.afterIdle の取り消し
         this.timers = {};
         // オンライン対戦（入口とロビーは netplay-lobby.js の画面）。足りない席は CPU
         this.online = new NetplayLobby({
@@ -86,6 +88,11 @@ export default class UI {
             }
         });
         this.bindStatic();
+        // 動きの速さ：CSS の動きの長さに倍率を掛け、「なし」なら動かさない
+        const applyScale = () => document.documentElement.style.setProperty('--motion-scale', String(Motion.speedScale()));
+        applyScale();
+        Motion.onSpeedChange(applyScale);
+        Motion.mountSpeedSetting($('#motion-setting'), { label: '' });
         $('#title-art').innerHTML = titleArt();
         $('#home').innerHTML = icon('home');
         $('#open-help-game').innerHTML = icon('help');
@@ -132,6 +139,8 @@ export default class UI {
         if (this.controller !== controller) this.controller?.stop();
         Object.values(this.timers).forEach(clearTimeout);
         this.timers = {};
+        this.sheetWait?.();
+        this.sheetWait = null;
         this.sheetKey = null;
         this.manualSheet = null;
         if ($('#sheet').open) $('#sheet').close();
@@ -161,6 +170,8 @@ export default class UI {
         this.controller = null;
         Object.values(this.timers).forEach(clearTimeout);
         this.timers = {};
+        this.sheetWait?.();
+        this.sheetWait = null;
         this.sheetKey = null;
         this.manualSheet = null;
         if ($('#sheet').open) $('#sheet').close();
@@ -457,6 +468,12 @@ export default class UI {
             }
             if (e.seat === view.you && ['score', 'ruby'].includes(e.type)) bump($('#me-bar'));
         });
+        // チップが飛ぶ・鍋が爆発する動きが終わるまで、CPU の手を待たせる
+        const myDraws = events.filter(e => e.type === 'draw' && e.seat === view.you);
+        if (myDraws.length && this.viewSeat === null) Motion.hold(420 + 160 * (myDraws.length - 1)); // 袋から鍋へ飛ぶ札（160ms ずつずらす）
+        if (events.some(e => e.type === 'draw' && e.seat !== view.you)) Motion.hold(350); // ほかの人の小さな鍋に入る新しい札の弾み（.35s）
+        if (events.some(e => e.type === 'explode' && e.seat === view.you)) Motion.hold(400 + 520); // 自分の鍋の爆発（400ms 遅れて 520ms 揺れる）
+        else if (events.some(e => e.type === 'explode' && e.seat !== view.you)) Motion.hold(60 + 380); // ほかの人の鍋の爆発
         if (events.some(e => e.type === 'stop' && e.seat === me.id)) this.holdSheetUntil = Math.max(this.holdSheetUntil, Date.now() + 300);
     }
 
@@ -470,8 +487,15 @@ export default class UI {
             }, AUTO_STOP_MS);
         }
         const wait = this.holdSheetUntil - Date.now();
-        if (wait > 0) this.later('sheet', () => this.syncSheet(), wait);
-        else this.syncSheet();
+        this.sheetWait?.();
+        this.sheetWait = null;
+        // 爆発や最後の1つを見せてから、シートを出す
+        if (wait > 0) {
+            this.sheetWait = Motion.afterIdle(() => {
+                this.sheetWait = null;
+                this.syncSheet();
+            }, wait);
+        } else this.syncSheet();
     }
 
     later(name, fn, ms) {

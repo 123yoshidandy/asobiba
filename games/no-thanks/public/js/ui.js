@@ -9,6 +9,7 @@ import { LEVELS } from './cpu-player.js';
 import LocalGameController, { loadSavedGame, clearSavedGame } from './game-controller.js';
 import { symbolsSvg, chipIcon, cardHtml, cardBackHtml, runsHtml, potHtml } from './art.js';
 import { fly, rectOf, reducedMotion } from './animator.js';
+import * as Motion from './motion/motion.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { recordResult, outcomeFromWinners } from './netplay/user-stats.js';
@@ -70,6 +71,11 @@ export default class UI {
             }
         });
         this.bindStatic();
+        // 動きの速さ：CSS の動きの長さに倍率を掛け、「なし」なら動かさない
+        const applyScale = () => document.documentElement.style.setProperty('--motion-scale', String(Motion.speedScale()));
+        applyScale();
+        Motion.onSpeedChange(applyScale);
+        Motion.mountSpeedSetting($('#motion-setting'), { label: '' });
         this.renderTitleArt();
         this.renderHelpPictures();
     }
@@ -112,7 +118,8 @@ export default class UI {
     beginGame(controller) {
         if (this.controller !== controller) this.controller?.stop();
         clearTimeout(this.autoTimer);
-        clearTimeout(this.resultTimer);
+        this.resultTimer?.();
+        this.resultTimer = null;
         if ($('#result').open) $('#result').close();
         this.controller = controller;
         this.view = this.controller.getView();
@@ -135,7 +142,8 @@ export default class UI {
         this.controller?.stop();
         this.controller = null;
         clearTimeout(this.autoTimer);
-        clearTimeout(this.resultTimer);
+        this.resultTimer?.();
+        this.resultTimer = null;
         if ($('#result').open) $('#result').close();
     }
 
@@ -263,20 +271,27 @@ export default class UI {
         // 一度にたくさん届いたとき（裏のタブから戻ったときなど）は、動かさずに今の状態だけを見せる
         if (events.length > MAX_ANIMATED_EVENTS) return;
         const tookNow = events.some(e => e.type === 'take');
+        let holdMs = 0;
         events.forEach(event => {
             if (event.type === 'pass') {
                 fly(chipIcon(), rectOf(this.seatEl(event.seat)), rectOf($('#pot')), { size: { width: 22, height: 22 } });
                 this.bump($('#pot'));
+                holdMs = Math.max(holdMs, 480);
             } else if (event.type === 'take') {
                 const to = rectOf(this.runTarget(event.seat, event.card)) ?? rectOf(this.seatEl(event.seat));
                 fly(cardHtml(event.card), before.card, to);
-                Array.from({ length: Math.min(event.chips, 6) }, (_, i) =>
+                const chipCount = Math.min(event.chips, 6);
+                Array.from({ length: chipCount }, (_, i) =>
                     fly(chipIcon(), before.pot, to, { delay: 60 + i * 45, size: { width: 22, height: 22 } }));
                 this.bump(this.seatEl(event.seat), 420);
+                holdMs = Math.max(holdMs, 480 + 60 + Math.max(0, chipCount - 1) * 45);
             } else if (event.type === 'reveal') {
                 this.flipCard(tookNow ? 260 : 0);
+                holdMs = Math.max(holdMs, 360 + (tookNow ? 260 : 0));
             }
         });
+        // カードやチップの飛ぶ動き・めくる動きが終わるまで、CPU の手を待たせる
+        if (holdMs > 0) Motion.hold(holdMs);
     }
 
     // 取ったカードが入った札（連続ならまとめた札）
@@ -295,12 +310,12 @@ export default class UI {
         el.animate([
             { transform: 'translateX(-40%) rotateY(90deg) scale(.85)', opacity: 0 },
             { transform: 'translateX(0) rotateY(0) scale(1)', opacity: 1 }
-        ], { duration: 360, delay, easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'backwards' });
+        ], { duration: Motion.ms(360), delay: Motion.ms(delay), easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'backwards' });
     }
 
     bump(el, delay = 0) {
         if (!el || reducedMotion()) return;
-        el.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.06)', offset: 0.4 }, { transform: 'scale(1)' }], { duration: 320, delay: delay + 300 });
+        el.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.06)', offset: 0.4 }, { transform: 'scale(1)' }], { duration: Motion.ms(320), delay: Motion.ms(delay + 300) });
     }
 
     // 描いたあと：チップがないなら自動で取る。終わったら結果を出す
@@ -314,8 +329,11 @@ export default class UI {
         }
         if (view.phase === 'end') this.recordLocalResult(view.winners);
         if (view.phase === 'end' && !$('#result').open) {
-            clearTimeout(this.resultTimer);
-            this.resultTimer = setTimeout(() => this.showResult(), RESULT_DELAY_MS);
+            this.resultTimer?.();
+            this.resultTimer = Motion.afterIdle(() => {
+                this.resultTimer = null;
+                this.showResult();
+            }, RESULT_DELAY_MS);
         }
     }
 

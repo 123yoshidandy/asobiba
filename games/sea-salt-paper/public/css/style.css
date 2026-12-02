@@ -81,7 +81,7 @@ button {
     font-size: 16px;
     font-weight: 800;
     cursor: pointer;
-    transition: transform .08s, box-shadow .08s;
+    transition: transform calc(.08s * var(--motion-scale, 1)), box-shadow calc(.08s * var(--motion-scale, 1));
 }
 .btn.primary { color: #2d1f04; background: linear-gradient(#f9da86, var(--gold)); box-shadow: 0 4px 0 var(--gold-deep); }
 .btn.secondary { color: #fff; background: linear-gradient(#52bfd0, var(--sea)); box-shadow: 0 4px 0 var(--sea-deep); }
@@ -194,7 +194,7 @@ button {
 .card.empty { background: none; box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .18); }
 .card.under { position: absolute; left: 3px; top: 3px; background: rgba(241, 226, 194, .25); box-shadow: none; }
 
-.card.glow { box-shadow: 0 0 0 3px var(--gold), 0 0 14px rgba(243, 196, 84, .8); animation: glow 1.4s ease-in-out infinite; cursor: pointer; }
+.card.glow { box-shadow: 0 0 0 3px var(--gold), 0 0 14px rgba(243, 196, 84, .8); animation: glow calc(1.4s * var(--motion-scale, 1)) ease-in-out infinite; cursor: pointer; }
 @keyframes glow { 50% { box-shadow: 0 0 0 3px var(--gold), 0 0 4px rgba(243, 196, 84, .3); } }
 .card.selected { box-shadow: 0 0 0 3px var(--gold), 0 6px 12px rgba(0, 0, 0, .5); }
 .card.pairable { box-shadow: 0 0 0 2px rgba(255, 255, 255, .85), 0 2px 4px rgba(0, 0, 0, .35); }
@@ -271,7 +271,7 @@ button {
     cursor: pointer;
 }
 .opp.active { box-shadow: inset 0 0 0 2px var(--gold); background: rgba(243, 196, 84, .12); }
-.opp.target { box-shadow: 0 0 0 3px var(--gold), 0 0 12px rgba(243, 196, 84, .8); animation: glow 1.4s ease-in-out infinite; }
+.opp.target { box-shadow: 0 0 0 3px var(--gold), 0 0 12px rgba(243, 196, 84, .8); animation: glow calc(1.4s * var(--motion-scale, 1)) ease-in-out infinite; }
 .opp.revealed { background: rgba(239, 123, 93, .14); }
 .opp-name { font-size: 13px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .opp-score { grid-row: 1 / 3; grid-column: 2; font-size: 22px; font-weight: 800; color: var(--gold); }
@@ -309,9 +309,9 @@ button {
 
 .hand { position: relative; flex: 1; min-height: 0; }
 .hand-cards { position: absolute; inset: 0; }
-.hand-cards .card { position: absolute; transition: left .2s, top .2s, transform .15s; cursor: pointer; }
+.hand-cards .card { position: absolute; transition: left calc(.2s * var(--motion-scale, 1)), top calc(.2s * var(--motion-scale, 1)), transform calc(.15s * var(--motion-scale, 1)); cursor: pointer; }
 .hand-cards .card.selected { transform: translateY(-9px); }
-.hand-cards .card.fresh { animation: pop .45s ease-out; }
+.hand-cards .card.fresh { animation: pop calc(.45s * var(--motion-scale, 1)) ease-out; }
 @keyframes pop { 40% { transform: translateY(-10px) scale(1.06); } }
 
 .drawn-panel {

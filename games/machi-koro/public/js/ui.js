@@ -12,6 +12,7 @@ import { recordResult, outcomeFromWinners } from './netplay/user-stats.js';
 import { getServerUrl, GAME } from './online-config.js';
 import { MIN_PLAYERS, MAX_PLAYERS } from './game.js';
 import { symbolsSvg, cardHtml, chipHtml, landmarkHtml, artSvg, coinHtml, dieHtml, icon } from './art.js';
+import * as Motion from './motion/motion.js';
 
 const SETTINGS_KEY = 'machi-koro.settings';
 const CPU_NAMES = ['ハルカ', 'ソウタ', 'ミオ'];
@@ -20,7 +21,7 @@ const FLOAT_MS = 1100;
 
 const $ = (selector) => document.querySelector(selector);
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
-const reduceMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+const reduceMotion = () => !Motion.enabled(); // 速さが「なし」（動きを減らす設定を含む）
 
 function loadSettings() {
     try {
@@ -73,6 +74,11 @@ export default class UI {
         });
         $('#symbols').innerHTML = symbolsSvg();
         this.bindStatic();
+        // 動きの速さ：CSS の動きの長さに倍率を掛け、「なし」なら動かさない
+        const applyScale = () => document.documentElement.style.setProperty('--motion-scale', String(Motion.speedScale()));
+        applyScale();
+        Motion.onSpeedChange(applyScale);
+        Motion.mountSpeedSetting($('#motion-setting'), { label: '' });
         this.renderTitleArt();
         this.renderHelp();
     }
@@ -139,7 +145,8 @@ export default class UI {
     stopGame() {
         this.controller?.stop();
         this.controller = null;
-        clearTimeout(this.resultTimer);
+        this.resultTimer?.();
+        this.resultTimer = null;
         document.querySelectorAll('dialog[open]').forEach(d => d.close());
         $('#fx').innerHTML = '';
     }
@@ -316,7 +323,7 @@ export default class UI {
         if ($('#log').open) this.renderLog();
         if (view.winner !== null) this.recordLocalResult([view.winner]);
         if (view.winner !== null && !$('#result').open && !this.resultTimer) {
-            this.resultTimer = setTimeout(() => {
+            this.resultTimer = Motion.afterIdle(() => {
                 this.resultTimer = null;
                 this.showResult();
             }, RESULT_DELAY_MS);
@@ -534,11 +541,17 @@ export default class UI {
                 add(e.seat, -e.cost);
                 const el = e.landmark && e.seat === view.you ? $(`#my-landmarks [data-card="${e.card}"]`) : $(`#market [data-card="${e.card}"]`);
                 el?.classList.add('bought');
+                // カードが買われた動き（.bought .6s）が終わるまで、CPU の手を待たせる
+                Motion.hold(600);
             }
             if (e.type === 'trade') this.toast(`${view.players[e.seat].name}：${ESTABLISHMENTS[e.give].name} ⇄ ${view.players[e.target].name}の${ESTABLISHMENTS[e.take].name}`);
             if (e.type === 'turn' && e.again) this.toast(`ゾロ目：${view.players[e.seat].name}がもう1回`);
         });
-        if (fresh.some(e => e.type === 'roll')) $('#status .dice')?.classList.add('rolled');
+        if (fresh.some(e => e.type === 'roll')) {
+            $('#status .dice')?.classList.add('rolled');
+            // サイコロが転がる動き（.roll .45s）が終わるまで、CPU の手を待たせる
+            Motion.hold(450);
+        }
         deltas.forEach((amount, seat) => { if (amount) this.floatText(seat, amount); });
     }
 

@@ -17,6 +17,7 @@ import { getServerUrl, GAME } from './online-config.js';
 import { MIN_PLAYERS, MAX_PLAYERS } from './game.js';
 import { discHtml, coasterHtml, PLAYER_COLORS } from './art.js';
 import { music } from './music.js';
+import * as Motion from './motion/motion.js';
 
 const SETTINGS_KEY = 'skull.settings';
 const CPU_NAMES = ['ジャック', 'ローズ', 'ダン', 'ミア', 'ケン'];
@@ -24,7 +25,7 @@ const RESULT_PAUSE_MS = 2200;
 
 const $ = (selector) => document.querySelector(selector);
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
-const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+const reducedMotion = () => !Motion.enabled(); // 速さが「なし」（動きを減らす設定を含む）
 
 function loadSettings() {
     try {
@@ -69,6 +70,11 @@ export default class UI {
             }
         });
         this.bindStatic();
+        // 動きの速さ：CSS の動きの長さに倍率を掛け、「なし」なら動かさない
+        const applyScale = () => document.documentElement.style.setProperty('--motion-scale', String(Motion.speedScale()));
+        applyScale();
+        Motion.onSpeedChange(applyScale);
+        Motion.mountSpeedSetting($('#motion-setting'), { label: '' });
         $('#title-art').innerHTML = [[FLOWER, 0], [null, 1], [SKULL, 3], [null, 2], [FLOWER, 4]].map(([d, c], i) => discHtml(d, PLAYER_COLORS[c], { cls: `t${i}` })).join('');
         $('#help-discs').innerHTML = discHtml(FLOWER, PLAYER_COLORS[0]) + discHtml(SKULL, PLAYER_COLORS[0]);
     }
@@ -108,6 +114,8 @@ export default class UI {
     beginGame(controller) {
         if (this.controller !== controller) this.stopGame();
         else document.querySelectorAll('dialog[open]').forEach(d => d.close());
+        this.resultTimer?.();
+        this.resultTimer = null;
         this.controller = controller;
         this.hintCommand = null;
         // ヒント（と待った）はローカル対戦だけ
@@ -135,6 +143,8 @@ export default class UI {
     stopGame() {
         this.controller?.stop();
         clearTimeout(this.resumeTimer);
+        this.resultTimer?.();
+        this.resultTimer = null;
         this.controller = null;
         document.querySelectorAll('dialog[open]').forEach(d => d.close());
     }
@@ -387,7 +397,12 @@ export default class UI {
         this.renderActions();
         this.markHint();
         this.animate(fresh);
-        if (view.phase === 'end' && !$('#result').open) setTimeout(() => this.showResult(), 1600);
+        if (view.phase === 'end' && !$('#result').open && !this.resultTimer) {
+            this.resultTimer = Motion.afterIdle(() => {
+                this.resultTimer = null;
+                this.showResult();
+            }, 1600);
+        }
     }
 
     renderTop() {
@@ -549,6 +564,8 @@ export default class UI {
                 const disc = container?.querySelector(`.stack [data-index="${e.index}"]`);
                 disc?.classList.add('flipping');
                 if (e.disc === SKULL) container?.classList.add('hit');
+                // めくる動き（.65s）が終わるまで、CPU の手を待たせる
+                Motion.hold(650);
             }
             if (e.type === 'success') this.banner(`${view.players[e.seat].name}の挑戦は成功！`, 'ok');
             if (e.type === 'lost') {

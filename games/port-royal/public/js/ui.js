@@ -13,6 +13,7 @@ import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl } from './online-config.js';
 import { MIN_PLAYERS, MAX_PLAYERS } from './game.js';
 import { recordResult, outcomeFromWinners } from './netplay/user-stats.js';
+import * as Motion from './motion/motion.js';
 
 const GAME = 'port-royal';
 
@@ -26,7 +27,7 @@ const FLOAT_MS = 1100;
 
 const $ = (selector) => document.querySelector(selector);
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
-const reduceMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+const reduceMotion = () => !Motion.enabled(); // 速さが「なし」（動きを減らす設定を含む）
 
 function loadSettings() {
     try {
@@ -72,6 +73,11 @@ export default class UI {
             }
         });
         this.bindStatic();
+        // 動きの速さ：CSS の動きの長さに倍率を掛け、「なし」なら動かさない
+        const applyScale = () => document.documentElement.style.setProperty('--motion-scale', String(Motion.speedScale()));
+        applyScale();
+        Motion.onSpeedChange(applyScale);
+        Motion.mountSpeedSetting($('#motion-setting'), { label: '' });
         this.renderTitleArt();
         this.renderHelp();
     }
@@ -116,7 +122,8 @@ export default class UI {
     // ローカル対戦とオンライン対戦で同じ：前の対戦の表示を消して、コントローラーのビューを描く
     beginGame(controller) {
         if (this.controller !== controller) this.controller?.stop();
-        clearTimeout(this.resultTimer);
+        this.resultTimer?.();
+        this.resultTimer = null;
         document.querySelectorAll('dialog[open]').forEach(d => d.close());
         document.querySelectorAll('.float').forEach(el => el.remove());
         this.controller = controller;
@@ -138,7 +145,8 @@ export default class UI {
     stopGame() {
         this.controller?.stop();
         this.controller = null;
-        clearTimeout(this.resultTimer);
+        this.resultTimer?.();
+        this.resultTimer = null;
         document.querySelectorAll('dialog[open]').forEach(d => d.close());
         document.querySelectorAll('.float').forEach(el => el.remove());
     }
@@ -315,8 +323,10 @@ export default class UI {
         const takable = new Set(v.takable);
         const colors = new Set(v.harbor.map(id => CARDS[id]).filter(c => c.kind === 'ship').map(c => c.color));
         const fresh = new Set(v.events.filter(e => e.seq > this.lastSeq && e.type === 'draw').map(e => e.card));
+        // めくったカードが港に落ちる動き（.drop .35s）が終わるまで、CPU の手を待たせる
+        if (fresh.size) Motion.hold(350);
         const cards = v.harbor.map(id => `<button class="hcard ${takable.has(id) ? 'glow' : ''} ${fresh.has(id) && !reduceMotion() ? 'drop' : ''}" data-card="${id}">${cardHtml(id, { price: v.prices[id] ?? null })}</button>`).join('');
-        const pending = v.pendingShip !== null ? `<div class="hcard pending ${fresh.has(v.pendingShip) ? 'drop' : ''}">${cardHtml(v.pendingShip)}</div>` : '';
+        const pending = v.pendingShip !== null ? `<div class="hcard pending ${fresh.has(v.pendingShip) && !reduceMotion() ? 'drop' : ''}">${cardHtml(v.pendingShip)}</div>` : '';
         const dots = SHIP_COLORS.map(c => `<span class="cdot s-${c} ${colors.has(c) ? 'on' : ''}" title="${SHIP_NAMES[c]}"></span>`).join('');
         const risk = v.risk === null ? '' : `<span class="risk">失敗 ${Math.round(v.risk * 100)}%</span>`;
         $('#harbor').innerHTML = `<div class="harbor-head"><span class="colors">${dots}</span><span class="takes">${v.phase === 'trade' ? `残り${v.takesLeft}枚` : `取れる ${v.baseTakes}枚`}</span>${risk}</div>
@@ -469,9 +479,11 @@ export default class UI {
 
     maybeResult() {
         const v = this.view;
-        clearTimeout(this.resultTimer);
+        this.resultTimer?.();
+        this.resultTimer = null;
         if (v.phase !== 'end' || this.shownResult === v.logCount) return;
-        this.resultTimer = setTimeout(() => {
+        this.resultTimer = Motion.afterIdle(() => {
+            this.resultTimer = null;
             this.shownResult = v.logCount;
             this.showResult();
         }, RESULT_DELAY_MS);
