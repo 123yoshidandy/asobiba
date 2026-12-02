@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import {
     normalize, parseState, stateToSearch, matches, playersLabel, toggleGenre, activeFilterCount, clearFilters, isEmptyState, EMPTY_STATE,
-    sortGames, minutesLabel
+    sortGames, minutesLabel, unplayedOnly
 } from './filter.js';
 import { gameMetadata, playersFromCode, parseMinutes } from './metadata.mjs';
 
@@ -85,6 +85,15 @@ test('遊んだことがあるかないかで絞り、URL に残す', () => {
     assert.deepEqual(parseState('?played=maybe', GENRES), EMPTY_STATE);
     assert.equal(activeFilterCount(s), 1);
     assert.deepEqual(clearFilters(state({ played: 'no', players: 2 })), state({}));
+});
+
+test('「遊んだことのないゲーム」は一覧の順のまま、遊んだものを除く', () => {
+    const list = [game(), game({ played: true }), game(), game({ played: true })];
+    const rest = unplayedOnly(list);
+    assert.equal(rest.length, 2);
+    assert.ok(rest.every((g) => !g.played));
+    assert.deepEqual(unplayedOnly([game({ played: true })]), [], '全部遊んでいれば空（欄ごと隠す）');
+    assert.equal(list.length, 4, 'もとの一覧は変えない');
 });
 
 test('ジャンルのボタンで、選んでいなければ足し、選んでいれば外し、並びは一覧の順にそろえる', () => {

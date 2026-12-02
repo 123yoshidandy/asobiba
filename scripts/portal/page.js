@@ -2,7 +2,7 @@
 // お気に入り：カードの ☆ で付け外しし、「★ お気に入り」で絞る。ログインしていればサーバーに置く（favorites.js）
 import { createFavorites } from './favorites.js';
 import { currentUser, resolveStatsUrl } from './user-stats.js';
-import { EMPTY_STATE, parseState, stateToSearch, isEmptyState, activeFilterCount, clearFilters, toggleGenre, matches, sortGames } from './filter.js';
+import { EMPTY_STATE, parseState, stateToSearch, isEmptyState, activeFilterCount, clearFilters, toggleGenre, matches, sortGames, unplayedOnly } from './filter.js';
 
 const panel = document.getElementById('filters');
 const input = document.getElementById('q');
@@ -30,6 +30,29 @@ const cards = [...list.querySelectorAll(':scope > li')].map((li) => ({
     fav: false,
     played: false
 }));
+
+const unplayedSection = document.getElementById('unplayed');
+const unplayedList = document.getElementById('unplayed-list');
+const cardsByGame = new Map(cards.map((card) => [card.li.dataset.game, card]));
+// 遊んだゲームが分かるまでは出さない（分からないうちは、遊んだものまで対象になってしまうため）
+let playedReady = false;
+let unplayedKey = null;
+// 「遊んだことのないゲーム」の横並び：一覧の順のまま、カードのリンクを複製して並べる。対象がなければ欄ごと隠す
+const renderUnplayed = () => {
+    if (!unplayedSection) return;
+    const ordered = [...list.children].map((li) => cardsByGame.get(li.dataset.game)).filter(Boolean);
+    const rest = playedReady ? unplayedOnly(ordered) : [];
+    const key = rest.map((card) => card.li.dataset.game).join('|');
+    if (key !== unplayedKey) {
+        unplayedKey = key;
+        unplayedList.replaceChildren(...rest.map((card) => {
+            const li = document.createElement('li');
+            li.append(card.li.querySelector('a').cloneNode(true));
+            return li;
+        }));
+    }
+    unplayedSection.hidden = rest.length === 0;
+};
 
 const storage = (() => {
     try {
@@ -83,6 +106,7 @@ const render = () => {
     count.textContent = filtered ? `${cards.length} 本中 ${shown} 本` : '';
     document.querySelectorAll('[data-reset]').forEach((b) => { b.disabled = !filtered; });
     empty.hidden = shown > 0;
+    renderUnplayed();
 };
 
 const update = (next) => {
@@ -115,6 +139,7 @@ favorites.subscribe(render);
 document.addEventListener('portal-stats', (event) => {
     const played = new Set(event.detail?.games ?? []);
     for (const card of cards) card.played = played.has(card.li.dataset.game);
+    playedReady = true;
     render();
 });
 // ログイン・ログアウト（stats.js が知らせる）、ほかのタブでの変更、ページに戻ってきたときに、サーバーと合わせる

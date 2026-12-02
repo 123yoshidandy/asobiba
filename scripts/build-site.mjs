@@ -156,9 +156,15 @@ writeFileSync(join(site, 'index.html'), `<!DOCTYPE html>
         .fav[hidden] { display: none; }
         .fav[aria-pressed="true"] { color: var(--star); }
         .fav:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-        #games a { height: 100%; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 16px 8px 14px; border-radius: 14px; background: var(--card); color: inherit; text-decoration: none; border-top: 4px solid var(--color); box-shadow: 0 1px 3px rgb(0 0 0 / 0.12); transition: transform 0.12s; }
-        #games a:hover, #games a:focus-visible { transform: translateY(-2px); }
-        #games img { border-radius: 16px; }
+        #games a, #unplayed-list a { height: 100%; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 16px 8px 14px; border-radius: 14px; background: var(--card); color: inherit; text-decoration: none; border-top: 4px solid var(--color); box-shadow: 0 1px 3px rgb(0 0 0 / 0.12); transition: transform 0.12s; }
+        #games a:hover, #games a:focus-visible, #unplayed-list a:hover, #unplayed-list a:focus-visible { transform: translateY(-2px); }
+        #games img, #unplayed-list img { border-radius: 16px; }
+        /* 「遊んだことのないゲーム」の横並び（page.js がカードのリンクを複製して入れる。対象がなければ欄ごと隠す） */
+        #unplayed { max-width: 1080px; margin: 0 auto; padding: 16px 16px 0; }
+        #unplayed[hidden] { display: none; }
+        #unplayed h2 { margin: 0 0 6px; font-size: 0.9rem; color: var(--muted); }
+        #unplayed-list { list-style: none; margin: 0; padding: 2px 2px 10px; display: flex; gap: 12px; overflow-x: auto; }
+        #unplayed-list li { flex: 0 0 140px; }
         .name { font-size: 0.85rem; text-align: center; line-height: 1.35; overflow-wrap: anywhere; }
         .tags { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; margin-top: auto; }
         .tags span { font-size: 0.7rem; line-height: 1.4; padding: 1px 7px; border-radius: 999px; background: var(--bg); color: var(--muted); white-space: nowrap; }
@@ -223,6 +229,7 @@ writeFileSync(join(site, 'index.html'), `<!DOCTYPE html>
             .chips { flex: 1 1 auto; gap: 5px; }
             #filters button { font-size: 0.8rem; padding: 5px 10px; min-height: 32px; }
             #games { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px; } #games img { width: 60px; height: 60px; }
+            #unplayed-list { gap: 10px; } #unplayed-list li { flex-basis: 104px; } #unplayed-list img { width: 60px; height: 60px; }
         }
     </style>
 </head>
@@ -280,6 +287,10 @@ ${filters}
         </div>
     </section>
     <main>
+        <section id="unplayed" aria-labelledby="unplayed-title" hidden>
+            <h2 id="unplayed-title">遊んだことのないゲーム</h2>
+            <ul id="unplayed-list"></ul>
+        </section>
         <ul id="games">
 ${cards}
         </ul>

@@ -102,6 +102,9 @@ export const matches = (game, state) => {
     return true;
 };
 
+// 「遊んだことのないゲーム」の並び：一覧の順のまま、遊んだものを除く
+export const unplayedOnly = (games) => games.filter((game) => !game.played);
+
 // 並べる順の比べ方（同じなら一覧の順のまま。時間や難しさのないゲームは後ろ）
 const byTime = (a, b) => (a.minutes?.[0] ?? Infinity) - (b.minutes?.[0] ?? Infinity) || (a.minutes?.[1] ?? Infinity) - (b.minutes?.[1] ?? Infinity);
 const byWeight = (a, b) => (a.weight ?? Infinity) - (b.weight ?? Infinity);
