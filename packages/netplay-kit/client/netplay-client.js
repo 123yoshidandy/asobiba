@@ -22,17 +22,20 @@
     const JOIN_TIMEOUT_MS = 10000;                   // enterRoom が参加の返事を待つ時間
     const LIST_TIMEOUT_MS = 10000;                   // listRooms が一覧の返事を待つ時間
     const DEFAULT_SYNC_IDLE_MS = 10000;              // 部屋にいて lobby・state がこの間届かなければ、版を添えた ping で取りこぼしを確かめる
+    const SHARED_SESSION_KEY_PREFIX = 'netplay.session.'; // 参加情報は全ゲームで共有する（部屋番号ごと。ゲームを変えたあと、別のゲームの画面でも同じ席に戻れるように）
 
     class NetplayClient {
         // serverUrl: 接続先（NetplayClient.resolveServerUrl で決めるとよい）
         // storageKey: 参加情報を保存する localStorage のキー（ゲームごとに変える）
+        // game: この画面のゲームの名前（省略すると、接続先の ?game= から取る。lobby の game と違う部屋になったら 'gameChanged' を出す）
         // cpuStepDelayMs: cpu: true の state を、この間隔で順に届ける（0 ならすぐ届ける）
         //   手ごとに変えるなら (next, previous) => ms を渡す（next はこれから見せる state、previous は直前に見せた state か null）
         // syncIdleMs: 部屋にいて lobby・state がこの間届かなければ、取りこぼしがないかサーバーに確かめる（0 なら確かめない）
-        constructor({ serverUrl, storageKey, pingIntervalMs = DEFAULT_PING_INTERVAL_MS, syncIdleMs = DEFAULT_SYNC_IDLE_MS,
+        constructor({ serverUrl, storageKey, game = '', pingIntervalMs = DEFAULT_PING_INTERVAL_MS, syncIdleMs = DEFAULT_SYNC_IDLE_MS,
             reconnectDelayMs = DEFAULT_RECONNECT_DELAY_MS, cpuStepDelayMs = 0, roomParam = 'room', keepParams = ['server'] } = {}) {
             this.serverUrl = serverUrl;
             this.storageKey = storageKey;
+            this.game = game || NetplayClient.gameOfUrl(serverUrl) || '';
             this.pingIntervalMs = pingIntervalMs;
             this.syncIdleMs = syncIdleMs;
             this.reconnectDelayMs = reconnectDelayMs;
@@ -83,10 +86,19 @@
             return deployed;
         }
 
+        // 接続先の ?game=（ゲームの名前）。取れなければ null
+        static gameOfUrl(serverUrl) {
+            try {
+                return new URL(serverUrl).searchParams.get('game');
+            } catch {
+                return null;
+            }
+        }
+
         // ===== イベント =====
 
         // type: 'joined' / 'lobby' / 'state' / 'error' / 'left' / 'stamp' / 'pong' / 'connection'（true/false）
-        //       / 'message'（すべてのメッセージ）/ ゲーム独自のメッセージの type
+        //       / 'gameChanged'（部屋のゲームが変わった）/ 'message'（すべてのメッセージ）/ ゲーム独自のメッセージの type
         on(type, listener) {
             if (!this.listeners.has(type)) this.listeners.set(type, new Set());
             this.listeners.get(type).add(listener);
@@ -244,8 +256,13 @@
             this.pendingName = name;
             const code = String(roomCode ?? '').trim();
             // 観戦で入るときは、観戦者として保存した token だけを使う（同じ端末の参加者の席を、観戦で取ってしまわないように）
-            const sameRoom = this.session?.roomCode === code && (!spectate || this.session.spectator === true);
-            const token = sameRoom ? this.session.token : undefined;
+            // 共有の参加情報も、同じ名前の人のものだけ使う（同じ端末の別の人が、他人の席を取ってしまわないように）
+            const sameName = (session) => typeof name === 'string' && name !== '' && session?.name === name;
+            const sameRoom = this.session?.roomCode === code && sameName(this.session) && (!spectate || this.session.spectator === true);
+            // 別のゲームの画面から来たときは、共有の参加情報の token を使う（同じ席に戻る）
+            const shared = sameRoom ? null : this.loadSharedSession(code);
+            const sharedRoom = shared?.roomCode === code && sameName(shared) && (!spectate || shared.spectator === true);
+            const token = sameRoom ? this.session.token : (sharedRoom ? shared.token : undefined);
             return this.request({ action: 'join', roomCode: code, name, token, ...(spectate ? { spectate: true } : {}) });
         }
 
@@ -346,6 +363,7 @@
         ready(ready = true) { return this.request({ action: 'ready', ready }); }
         backToLobby() { return this.request({ action: 'backToLobby' }); }
         setSettings(settings) { return this.request({ action: 'setSettings', settings }); }
+        setGame(game) { return this.request({ action: 'setGame', game }); }
         addCpu() { return this.request({ action: 'addCpu' }); }
         removeCpu(seat) { return this.request({ action: 'removeCpu', seat }); }
         stamp(stamp) { return this.request({ action: 'stamp', stamp }); }
@@ -387,6 +405,7 @@
                     this.session = { roomCode: message.roomCode, token: message.token, seat: message.seat, name: this.pendingName ?? this.session?.name };
                     if (message.spectator) this.session.spectator = true;
                     this.saveSession(this.session);
+                    this.saveSharedSession(this.session);
                     break;
                 case 'lobby':
                     // まだ見せていない state（CPU の手）があれば、その後ろに並べる（state より先に「対戦後」を知らせないため）
@@ -427,6 +446,8 @@
         }
 
         applyLobby(message) {
+            // 部屋のゲームが、この画面のゲームと違う（ホストが変えた）。画面の側で、別のゲームのページへ移る
+            const changed = Boolean(this.game) && typeof message.game === 'string' && message.game !== this.game;
             this.lobby = message;
             this.seat = message.seat;
             this.matchId = message.matchId;
@@ -436,6 +457,7 @@
             }
             // ロビーに戻ったら、まだ見せていない前の対戦のビューを捨てる
             if (message.status === 'lobby') this.clearStates();
+            if (changed) this.emit('gameChanged', { game: message.game, roomCode: message.roomCode });
         }
 
         // ping の返事は往復時間の半分を引いて、一番速かったときの値を使う。それ以外は ping が届くまでの仮の値
@@ -569,8 +591,34 @@
         }
 
         clearSession() {
+            const roomCode = this.session?.roomCode;
             this.session = null;
             this.saveSession(null);
+            // 共有の参加情報も、同じ部屋のものなら消す（ほかの部屋のものは残す）
+            if (roomCode && this.loadSharedSession(roomCode)?.roomCode === roomCode) this.saveSharedSession(null, roomCode);
+        }
+
+        // 全ゲームで共有する参加情報（部屋番号ごと。{ roomCode, token, seat, name, spectator, game }）。読めなければ null
+        loadSharedSession(roomCode) {
+            try {
+                const session = JSON.parse(localStorage.getItem(`${SHARED_SESSION_KEY_PREFIX}${roomCode}`) || 'null');
+                return session && typeof session.roomCode === 'string' && typeof session.token === 'string' ? session : null;
+            } catch {
+                return null;
+            }
+        }
+
+        saveSharedSession(session, roomCode = session?.roomCode) {
+            try {
+                if (session && roomCode) {
+                    localStorage.setItem(`${SHARED_SESSION_KEY_PREFIX}${roomCode}`,
+                        JSON.stringify({ ...session, game: this.game || session.game || undefined }));
+                } else if (roomCode) {
+                    localStorage.removeItem(`${SHARED_SESSION_KEY_PREFIX}${roomCode}`);
+                }
+            } catch {
+                // 保存できなくても、このページを開いている間は遊べる
+            }
         }
     }
 

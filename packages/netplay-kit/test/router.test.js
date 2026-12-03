@@ -4,6 +4,8 @@ import { createTestServer } from '../server/testing.js';
 import turnGame from '../examples/turn-game.js';
 
 // AWS SDK は Lambda の側にあり、手元には入れていないので差し替える（router は保存先に MemoryStore を渡して試す）
+// API Gateway への送信は、送ったものを記録するだけにする
+const sent = [];
 vi.mock('@aws-sdk/client-dynamodb', () => ({ DynamoDBClient: class {}, ConditionalCheckFailedException: class extends Error {} }));
 vi.mock('@aws-sdk/lib-dynamodb', () => {
     const command = (name) => class { constructor(input) { this.name = name; this.input = input; } };
@@ -12,69 +14,95 @@ vi.mock('@aws-sdk/lib-dynamodb', () => {
         GetCommand: command('Get'), PutCommand: command('Put'), DeleteCommand: command('Delete'), ScanCommand: command('Scan')
     };
 });
+vi.mock('@aws-sdk/client-apigatewaymanagementapi', () => ({
+    ApiGatewayManagementApiClient: class {
+        async send(command) { sent.push({ connectionId: command.input.ConnectionId, message: JSON.parse(command.input.Data) }); }
+    },
+    PostToConnectionCommand: class { constructor(input) { this.input = input; } }
+}));
 
 const { createRouter } = await import('../server/router.js');
 
-const event = (routeKey, connectionId, extra = {}) => ({ requestContext: { routeKey, connectionId }, ...extra });
+const event = (routeKey, connectionId, extra = {}) => ({
+    requestContext: { routeKey, connectionId, domainName: 'example.invalid', stage: 'prod' },
+    ...extra
+});
+const body = (message) => JSON.stringify(message);
+const received = (connectionId, type) => sent.filter(entry => entry.connectionId === connectionId && entry.message.type === type);
 
-// 呼ばれた event を残す、ゲームごとの handler
+// ゲームの定義を名前で読み込む（turnGame を、名前だけ違う2つのゲームとして使う）
 function fakeGames(names) {
-    const calls = [];
-    const games = Object.fromEntries(names.map(name => [name, async (e) => {
-        calls.push({ game: name, routeKey: e.requestContext.routeKey, connectionId: e.requestContext.connectionId });
-        return { statusCode: 200 };
-    }]));
-    return { calls, load: vi.fn(async (name) => (name in games ? { handler: games[name] } : null)) };
+    const load = vi.fn(async (name) => (names.includes(name) ? { default: turnGame } : null));
+    return { load };
 }
 
 describe('router（1つの API で複数のゲーム）', () => {
-    it('?game= のゲームの handler に、接続からあとのメッセージ・切断を渡す', async () => {
+    it('?game= のゲームで接続し、接続のゲームを記録して、部屋を作って対戦を始められる', async () => {
+        sent.length = 0;
         const store = new MemoryStore();
-        const { calls, load } = fakeGames(['azul', 'go']);
-        const route = createRouter({ load, store, now: () => 1_000_000 });
+        const { load } = fakeGames(['azul', 'go']);
+        const route = createRouter({ loadGame: load, store, now: () => 1_000_000 });
 
         expect(await route(event('$connect', 'c1', { queryStringParameters: { game: 'azul' } }))).toEqual({ statusCode: 200 });
         expect(await store.getConnectionGame('c1')).toEqual({ game: 'azul', expiresAt: 1000 + 2 * 24 * 3600 });
         await route(event('$connect', 'c2', { queryStringParameters: { game: 'go' } }));
-        await route(event('$default', 'c1', { body: '{}' }));
-        await route(event('$default', 'c2', { body: '{}' }));
-        await route(event('$disconnect', 'c1'));
 
-        expect(calls.map(c => `${c.game}:${c.routeKey}:${c.connectionId}`)).toEqual([
-            'azul:$connect:c1', 'go:$connect:c2', 'azul:$default:c1', 'go:$default:c2', 'azul:$disconnect:c1'
-        ]);
+        // 部屋を作る（azul の接続）と、部屋の gameName が azul になり、キーはゲームに縛られない
+        await route(event('$default', 'c1', { body: body({ action: 'create', name: 'あお' }) }));
+        const joined = received('c1', 'joined')[0];
+        expect(joined).toBeTruthy();
+        const code = joined.message.roomCode;
+        const room = await store.getRoom(code);
+        expect(room.gameName).toBe('azul');
+        expect(room.players.map(player => player.name)).toEqual(['あお']);
+
+        // go の接続からは、その部屋に入れない（部屋番号が全ゲーム共通でも、ゲームが違う部屋は見つからない）
+        await route(event('$default', 'c2', { body: body({ action: 'join', roomCode: code, name: 'みどり' }) }));
+        expect(received('c2', 'error')[0]?.message.code).toBe('room_not_found');
+        expect((await store.getRoom(code)).players).toHaveLength(1);
+
+        // azul の別の接続は入れて、対戦を始められる
+        await route(event('$connect', 'c3', { queryStringParameters: { game: 'azul' } }));
+        await route(event('$default', 'c3', { body: body({ action: 'join', roomCode: code, name: 'みどり' }) }));
+        expect(received('c3', 'joined')).toHaveLength(1);
+        await route(event('$default', 'c1', { body: body({ action: 'start' }) }));
+        expect((await store.getRoom(code)).status).toBe('playing');
+
+        await route(event('$disconnect', 'c1'));
         expect(await store.getConnectionGame('c1')).toBeNull();
-        expect(load).toHaveBeenCalledTimes(2); // ゲームごとに1回だけ読み込む
+        // 定義の読み込みは、router の確認と部屋の処理でゲームごとに1回ずつ
+        expect(load.mock.calls.filter(([name]) => name === 'azul')).toHaveLength(2);
+        expect(load.mock.calls.filter(([name]) => name === 'go')).toHaveLength(2);
     });
 
     it('知らないゲーム・形の違う名前・名前なしは、接続を 400 で断り、読み込みもしない', async () => {
-        const { calls, load } = fakeGames(['azul']);
-        const route = createRouter({ load, store: new MemoryStore(), log: () => {} });
+        const { load } = fakeGames(['azul']);
+        const route = createRouter({ loadGame: load, store: new MemoryStore(), log: () => {} });
         for (const game of ['chess', '../azul', 'Azul', undefined]) {
             const query = game === undefined ? {} : { queryStringParameters: { game } };
             expect(await route(event('$connect', 'c1', query))).toEqual({ statusCode: 400 });
         }
-        expect(calls).toEqual([]);
-        expect(load.mock.calls.map(([name]) => name)).toEqual(['chess']);
+        expect(load.mock.calls.map(([name]) => name)).toEqual(['chess']); // 形の違う名前は読み込みにも行かない
     });
 
     it('Lambda が入れ替わっても、記録した接続のゲームを保存先から読んで渡す', async () => {
         const store = new MemoryStore();
         const first = fakeGames(['azul']);
-        await createRouter({ load: first.load, store })(event('$connect', 'c1', { queryStringParameters: { game: 'azul' } }));
+        await createRouter({ loadGame: first.load, store })(event('$connect', 'c1', { queryStringParameters: { game: 'azul' } }));
 
+        sent.length = 0;
         const second = fakeGames(['azul']);
-        const route = createRouter({ load: second.load, store });
-        await route(event('$default', 'c1', { body: '{}' }));
-        expect(second.calls).toEqual([{ game: 'azul', routeKey: '$default', connectionId: 'c1' }]);
+        const route = createRouter({ loadGame: second.load, store });
+        await route(event('$default', 'c1', { body: body({ action: 'create', name: 'あお' }) }));
+        expect(received('c1', 'joined')).toHaveLength(1);
+        expect((await store.getRoom(received('c1', 'joined')[0].message.roomCode)).gameName).toBe('azul');
     });
 
     it('ゲームの分からない接続のメッセージは 400、切断は 200 で済ませる', async () => {
-        const { calls, load } = fakeGames(['azul']);
-        const route = createRouter({ load, store: new MemoryStore(), log: () => {} });
+        const { load } = fakeGames(['azul']);
+        const route = createRouter({ loadGame: load, store: new MemoryStore(), log: () => {} });
         expect(await route(event('$default', 'zz', { body: '{}' }))).toEqual({ statusCode: 400 });
         expect(await route(event('$disconnect', 'zz'))).toEqual({ statusCode: 200 });
-        expect(calls).toEqual([]);
     });
 });
 

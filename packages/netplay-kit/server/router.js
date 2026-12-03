@@ -2,29 +2,26 @@
  * 1つの WebSocket の API・Lambda・テーブルで、複数のゲームのオンライン対戦を受け持つ入口（docs/server-merge.md）
  * ゲームは、つなぐときの URL で選ぶ：wss://<API>/prod?game=azul
  *   $connect で game を確かめ（知らない名前なら 400 で断る）、接続ごとに GAME#接続ID に記録する
- *   それ以降のメッセージと $disconnect は、記録したゲームの handler（createHandler(定義, { keyPrefix: ゲーム名 })）に渡す
+ *   それ以降のメッセージと $disconnect は、記録したゲームの名前と一緒に、統一の handler（createUnifiedHandler）に渡す
+ * 接続のゲームは「部屋を作るときの既定のゲーム」としてだけ使う。部屋に入ったあとは、部屋の gameName が正になる
+ * （部屋はゲームに縛られない。#34 の基盤再設計・段階1）
  *
  * 使い方（web-games の server/src/handler.js）:
  *   import { createRouter } from 'netplay-kit/server/router.js';
- *   export const handler = createRouter({ load: (name) => import(`../../games/${name}/server/src/handler.js`) });
- * load(name) は、そのゲームの handler（か、handler を export するモジュール）を返す。なければ null を返すか、例外を投げる
+ *   export const handler = createRouter({ loadGame: (name) => import(`../../games/${name}/server/src/game-definition.js`) });
+ * loadGame(name) は、そのゲームの定義（か、定義を default で export するモジュール）を返す。なければ null を返すか、例外を投げる
  * 使うゲームだけを読み込むので、ゲームが増えてもコールドスタートは重くならない
  */
 
 import { DynamoStore } from './dynamo-store.js';
-import { isGameName } from './game-name.js';
+import { isGameName, unwrapModule } from './game-name.js';
+import { createUnifiedHandler } from './handler.js';
 
 const DEFAULT_TTL_SECONDS = 2 * 24 * 60 * 60; // 接続の記録を残す長さ（API Gateway の接続は2時間で必ず切れるので、十分に長い）
 
-const toHandler = (loaded) => {
-    if (typeof loaded === 'function') return loaded;
-    if (typeof loaded?.handler === 'function') return loaded.handler;
-    if (typeof loaded?.default === 'function') return loaded.default;
-    return null;
-};
-
 export function createRouter({
-    load,
+    loadGame,
+    handler = null,
     tableName = process.env.TABLE_NAME,
     store = null,
     ttlSeconds = DEFAULT_TTL_SECONDS,
@@ -32,19 +29,20 @@ export function createRouter({
     log = (entry) => console.log(JSON.stringify(entry))
 }) {
     // 以下は Lambda の呼び出しをまたいで使い回す
-    const handlers = new Map();     // ゲームの名前 → handler（読み込めなければ null）の Promise
+    const definitions = new Map();  // ゲームの名前 → 定義（なければ null）の Promise（$connect で確かめるため）
     const connections = new Map();  // 接続ID → ゲームの名前
     const storeOf = () => (store ??= new DynamoStore(tableName));
+    const unified = handler ?? createUnifiedHandler({ loadGame, tableName, store: storeOf() });
 
-    const handlerOf = (name) => {
+    const definitionOf = (name) => {
         if (!isGameName(name)) return Promise.resolve(null);
-        if (!handlers.has(name)) {
-            handlers.set(name, Promise.resolve()
-                .then(() => load(name))
-                .then(toHandler)
+        if (!definitions.has(name)) {
+            definitions.set(name, Promise.resolve()
+                .then(() => loadGame(name))
+                .then(unwrapModule)
                 .catch(() => null));
         }
-        return handlers.get(name);
+        return definitions.get(name);
     };
 
     const gameOf = async (connectionId) => {
@@ -59,28 +57,27 @@ export function createRouter({
 
         if (routeKey === '$connect') {
             const name = event.queryStringParameters?.game;
-            const handler = await handlerOf(name);
-            if (!handler) {
+            const definition = await definitionOf(name);
+            if (!definition) {
                 log({ event: 'unknown_game', game: String(name ?? '').slice(0, 64), connectionId });
                 return { statusCode: 400 };
             }
             await storeOf().putConnectionGame(connectionId, name, Math.floor(now() / 1000) + ttlSeconds);
             connections.set(connectionId, name);
-            return handler(event);
+            return unified(event, name);
         }
 
         const name = await gameOf(connectionId);
-        const handler = name ? await handlerOf(name) : null;
         if (routeKey === '$disconnect') {
-            const result = handler ? await handler(event) : { statusCode: 200 };
+            const result = await unified(event, name);
             connections.delete(connectionId);
             await storeOf().deleteConnectionGame(connectionId);
             return result;
         }
-        if (!handler) {
+        if (!name) {
             log({ event: 'no_game_for_connection', connectionId });
             return { statusCode: 400 };
         }
-        return handler(event);
+        return unified(event, name);
     };
 }

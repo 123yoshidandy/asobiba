@@ -3,7 +3,9 @@
  * 保存先（store）と送信（send）は外から渡すので、AWS でも手元のテスト用サーバーでも同じ処理を使える
  *
  * 部屋の作成・参加・再接続・退出・ホストの引き継ぎ・開始・再戦・CPU・スタンプ・観戦・ping はここで扱い、
- * ゲームの中身は「ゲームの定義」（game）として外から差し込む。ここからゲームのコードは import しない
+ * ゲームの中身は「ゲームの定義」として外から差し込む。ここからゲームのコードは import しない
+ * 部屋はゲームに縛られない：部屋のレコードが gameName（今のゲームの名前）を正として持ち、
+ * 定義は loadGame(名前) で遅れて読み込み、部屋ごとに解決する（#34 の基盤再設計・段階1）
  */
 
 const DEFAULTS = {
@@ -30,12 +32,23 @@ const PUBLIC_ROOMS_LIMIT = 20;      // 公開の部屋の一覧に載せる数�
 // ゲームをまたいだ部屋の一覧（入口のページ）に載せる部屋に付ける印。DynamoDB では、この項目を鍵にした索引（OpenRooms）で引く
 export const OPEN_LIST = 'OPEN';
 
-// 保存した部屋（pk = ROOM#ゲーム#部屋番号）から、ゲームをまたいだ一覧の1行を作る（ゲームの名前のないキーは載せない）
+const GAME_NAME_SHAPE = /^[a-z0-9][a-z0-9-]*$/;
+// 移行前の部屋のキー（ROOM#ゲーム#部屋番号）からゲームの名前を取る。今のキー（ROOM#部屋番号）では取れないので null
+export function legacyGameOfPk(pk) {
+    const match = /^ROOM#([a-z0-9][a-z0-9-]*)#\d+$/.exec(pk ?? '');
+    return match ? match[1] : null;
+}
+
+// 保存した部屋から、ゲームをまたいだ一覧の1行を作る（ゲームの名前が分からない部屋は載せない）
+// ゲームの名前は部屋の gameName が正。移行前の部屋（キーにゲームの名前が付いた形）だけ、キーから取る
 export function openRoomOf(item) {
-    const match = /^ROOM#([a-z0-9][a-z0-9-]*)#(\d+)$/.exec(item?.pk ?? '');
-    if (!match || !item.lobbyEntry) return null;
+    if (!item?.lobbyEntry) return null;
+    const fromKey = /^ROOM#(?:([a-z0-9][a-z0-9-]*)#)?(\d+)$/.exec(item.pk ?? '');
+    if (!fromKey) return null;
+    const game = item.gameName ?? fromKey[1] ?? null;
+    if (!game || !GAME_NAME_SHAPE.test(game)) return null;
     const { hostName = '', players = 0, maxPlayers = 0 } = item.lobbyEntry;
-    return { game: match[1], roomCode: match[2], hostName, players, maxPlayers, createdAt: item.openAt ?? null };
+    return { game, roomCode: fromKey[2], hostName, players, maxPlayers, createdAt: item.openAt ?? null };
 }
 // 観戦者ができる操作（ほかは code: 'spectator' で断る）
 const SPECTATOR_ACTIONS = ['ping', 'leave', 'stamp'];
@@ -95,16 +108,20 @@ export class RateLimiter {
 }
 
 export class RoomService {
-    // game: ゲームの定義（README の「ゲームの定義」）
-    // store: getRoom(code) / putRoom(room, previousVersion) / listPublicRooms(nowSeconds, { status }) / getConnection(id) / putConnection(connection) / deleteConnection(id)
+    // loadGame: (名前) => ゲームの定義（README の「ゲームの定義」。モジュールの形でもよい。なければ null。非同期でもよい）
+    // defaultGame: 接続のゲームが分からないときに使うゲームの名前（1つのゲームだけを受け持つ使い方のため）
+    // store: getRoom(code) / getLegacyRoom(game, code) / putRoom(room, previousVersion) / listPublicRooms(nowSeconds, { status }) / getConnection(id) / putConnection(connection) / deleteConnection(id)
     // send: (connectionId, message) => Promise（接続が切れていれば失敗してよい）
-    // connectionCache / limiter: Lambda の呼び出しをまたいで使い回すもの（省略するとこのインスタンスだけで持つ）
+    // connectionCache / definitionCache / limiter: Lambda の呼び出しをまたいで使い回すもの（省略するとこのインスタンスだけで持つ）
     // onMatchEnd: ({ room, game }) => Promise。対戦が終わったことを保存できたときに、対戦ごとに1回だけ呼ぶ（利用者ごとの記録。stats.js）
-    constructor({ game, store, send, createToken = () => crypto.randomUUID(), now = () => Date.now(), random = Math.random,
-        connectionCache = new Map(), limiter = null, onMatchEnd = null }) {
-        this.game = { ...DEFAULTS, ...game };
-        if (!historyKinds.has(game)) historyKinds.set(game, { player: {}, spectator: {} });
-        this.historyKinds = historyKinds.get(game);
+    constructor({ loadGame, defaultGame = null, store, send, createToken = () => crypto.randomUUID(), now = () => Date.now(), random = Math.random,
+        connectionCache = new Map(), definitionCache = new Map(), limiter = null, onMatchEnd = null }) {
+        this.loadGame = loadGame;
+        this.defaultGame = defaultGame;
+        this.definitions = definitionCache; // 名前 → 定義（DEFAULTS を重ねたもの。なければ null）の Promise
+        this.limiters = new Map();          // 名前 → RateLimiter（定義ごとの上限で作る。limiter を渡したときはそちらだけを使う）
+        this.roomDefs = new WeakMap();      // 部屋 → その部屋のゲームの定義（部屋を読む・作るときに解決して覚える）
+        this.legacyRooms = new WeakSet();   // 移行前のキーから読んだ部屋（次の保存で今のキーへ移す）
         this.store = store;
         this.sendRaw = send;
         this.createToken = createToken;
@@ -112,19 +129,53 @@ export class RoomService {
         this.random = random;
         this.connectionCache = connectionCache;
         this.onMatchEnd = onMatchEnd;
-        this.limiter = limiter ??new RateLimiter({ perSecond: this.game.messagesPerSecond, burst: this.game.messagesBurst, now });
+        this.limiter = limiter;
+    }
 
-        const reserved = Object.keys(this.game.actions ?? {}).filter(name => RESERVED_ACTIONS.includes(name));
-        if (reserved.length > 0) throw new Error(`ゲームの定義の actions に共通の操作名は使えません: ${reserved.join(', ')}`);
+    // ゲームの定義を名前で解決する（読み込みはゲームごとに1回だけ。知らない名前・読み込めないものは null）
+    async definitionOf(name) {
+        if (!name) return null;
+        if (!this.definitions.has(name)) {
+            this.definitions.set(name, Promise.resolve()
+                .then(() => this.loadGame(name))
+                .catch(() => null)
+                .then(loaded => {
+                    const raw = loaded?.default ?? loaded ?? null;
+                    if (!raw) return null;
+                    const definition = { ...DEFAULTS, ...raw };
+                    const reserved = Object.keys(definition.actions ?? {}).filter(action => RESERVED_ACTIONS.includes(action));
+                    if (reserved.length > 0) throw new Error(`ゲームの定義の actions に共通の操作名は使えません: ${reserved.join(', ')}`);
+                    if (!historyKinds.has(definition)) historyKinds.set(definition, { player: {}, spectator: {} });
+                    return definition;
+                }));
+        }
+        return this.definitions.get(name);
+    }
+
+    // 部屋のゲームの定義（部屋を読む・作るときに解決済み）
+    defOf(room) {
+        return this.roomDefs.get(room);
+    }
+
+    // 送信回数の制限はゲームごと（定義の messagesPerSecond / messagesBurst）。limiter を渡されたときはそれを使う
+    limiterFor(name, definition) {
+        if (this.limiter) return this.limiter;
+        if (!this.limiters.has(name)) {
+            this.limiters.set(name, new RateLimiter({ perSecond: definition.messagesPerSecond, burst: definition.messagesBurst, now: this.now }));
+        }
+        return this.limiters.get(name);
     }
 
     // ===== 入口 =====
 
     // 届いた生のメッセージ（文字列）を処理する。大きすぎる・送りすぎ・読めないものは黙って捨てる
-    async handleRaw(connectionId, raw) {
+    // context.game: その接続がつないだゲームの名前（部屋を作るときの既定のゲーム。部屋に入ったあとは部屋の gameName が正）
+    async handleRaw(connectionId, raw, context = {}) {
+        const gameName = context.game ?? this.defaultGame;
+        const definition = await this.definitionOf(gameName);
         const text = typeof raw === 'string' ? raw : String(raw ?? '');
-        if (text.length > this.game.maxMessageLength) return;
-        if (!this.limiter.allow(connectionId)) return;
+        if (text.length > (definition?.maxMessageLength ?? DEFAULTS.maxMessageLength)) return;
+        if (!this.limiterFor(gameName, definition ?? DEFAULTS).allow(connectionId)) return;
         let message;
         try {
             message = JSON.parse(text || '{}');
@@ -132,14 +183,15 @@ export class RoomService {
             return;
         }
         if (!message || typeof message !== 'object' || Array.isArray(message)) return;
-        await this.handle(connectionId, message);
+        await this.handle(connectionId, message, context);
     }
 
     // 端末からのメッセージを処理する。保存がぶつかったら読み直してやり直す
-    async handle(connectionId, message) {
+    async handle(connectionId, message, context = {}) {
+        const gameName = context.game ?? this.defaultGame;
         for (let attempt = 0; attempt < MAX_RETRIES; attempt++) {
             try {
-                const outbox = await this.route(connectionId, message ?? {});
+                const outbox = await this.route(connectionId, message ?? {}, gameName);
                 await this.flush(outbox);
                 return;
             } catch (error) {
@@ -155,15 +207,18 @@ export class RoomService {
     }
 
     // 接続が切れたら、参加者を「切断中」にする（席はそのまま残し、再接続できるようにする）
-    async disconnect(connectionId) {
+    // context.game: その接続がつないだゲームの名前（移行前のキーで保存された部屋を探すときに使う）
+    async disconnect(connectionId, context = {}) {
+        const gameName = context.game ?? this.defaultGame;
         const connection = await this.store.getConnection(connectionId);
         await this.store.deleteConnection(connectionId);
         this.connectionCache.delete(connectionId);
-        this.limiter.forget(connectionId);
+        this.limiter?.forget(connectionId);
+        this.limiters.get(gameName)?.forget(connectionId);
         if (!connection) return;
 
         for (let attempt = 0; attempt < MAX_RETRIES; attempt++) {
-            const room = await this.loadRoom(connection.roomCode);
+            const room = await this.loadRoom(connection.roomCode, gameName);
             const seat = room ? this.seatOf(room, connectionId) : -1;
             const spectator = room && seat < 0 ? this.spectatorOf(room, connectionId) : null;
             if (seat < 0 && !spectator) return;
@@ -173,7 +228,7 @@ export class RoomService {
             else room.players[seat].connectionId = null;
             const outbox = [];
             if (seat >= 0 && room.status === 'playing') {
-                outbox.push(...this.runHook(room, seat, {}, ctx => this.game.onPlayerGone?.(ctx, { seat, reason: 'disconnected' })));
+                outbox.push(...this.runHook(room, seat, {}, ctx => this.defOf(room).onPlayerGone?.(ctx, { seat, reason: 'disconnected' })));
             }
             try {
                 await this.saveRoom(room);
@@ -185,19 +240,21 @@ export class RoomService {
         }
     }
 
-    async route(connectionId, message) {
+    async route(connectionId, message, gameName) {
         switch (message.action) {
-            case 'create': return this.createRoom(connectionId, message);
-            case 'join': return this.joinRoom(connectionId, message);
-            case 'listRooms': return this.listPublicRooms(connectionId, { spectate: message.spectate === true });
-            case 'ping':
+            case 'create': return this.createRoom(connectionId, message, gameName);
+            case 'join': return this.joinRoom(connectionId, message, gameName);
+            case 'listRooms': return this.listPublicRooms(connectionId, { spectate: message.spectate === true, gameName });
+            case 'ping': {
                 // 期限を使わないゲームで、端末の版が付いていなければ、部屋を読まずに返す（接続を保つための ping で読み込みを増やさない）
-                if (!this.game.deadline && !Number.isFinite(message.version)) return [this.pong(connectionId, message)];
+                const definition = await this.definitionOf(gameName);
+                if (!definition?.deadline && !Number.isFinite(message.version)) return [this.pong(connectionId, message)];
                 break;
+            }
         }
 
         // ここから先は部屋に入っている端末だけ
-        const { room, seat, spectator } = await this.loadMember(connectionId, { quiet: message.action === 'ping' });
+        const { room, seat, spectator } = await this.loadMember(connectionId, { quiet: message.action === 'ping', gameName });
         if (!room) return [this.pong(connectionId, message)];
         if (spectator && !SPECTATOR_ACTIONS.includes(message.action)) throw new GameError('観戦中は操作できません', 'spectator');
         const lobbyBefore = this.lobbyKey(room);
@@ -222,6 +279,7 @@ export class RoomService {
             case 'ready': outbox = this.setReady(room, seat, message.ready !== false); break;
             case 'backToLobby': outbox = this.backToLobby(room, seat); break;
             case 'setSettings': outbox = this.setSettings(room, seat, message.settings); break;
+            case 'setGame': outbox = await this.setGame(room, seat, message.game); break;
             case 'addCpu': outbox = this.addCpu(room, seat); break;
             case 'removeCpu': outbox = this.removeCpu(room, seat, message.seat); break;
             case 'stamp': outbox = this.stamp(room, { seat }, message.stamp); break;
@@ -236,20 +294,26 @@ export class RoomService {
     // ===== 部屋に入る =====
 
     // 部屋はすべて公開にする（listRooms の一覧から入れる）。古い画面が public: false を送ってきても公開にする（1.12.0）
-    async createRoom(connectionId, { name }) {
+    // 部屋のゲームは、接続がつないだゲーム（gameName）で決まる。部屋の gameName がそのあとの正になる
+    async createRoom(connectionId, { name }, gameName) {
+        const definition = await this.definitionOf(gameName);
+        if (!definition) throw new GameError('ゲームが見つかりません', 'unknown_game');
         const room = {
             code: null,
             version: 0,
+            gameName,        // この部屋のゲームの名前（部屋のキーはゲームに縛られない）
             isPublic: true,
             createdAt: this.now(),
             status: 'lobby', // lobby → playing → ended → playing（再戦）／lobby
             matchId: 0,      // 対戦ごとに増える番号（前の対戦のメッセージが混ざらないように）
-            settings: this.game.settings?.defaults?.() ?? {},
-            players: [this.newPlayer(name, connectionId)],
+            settings: definition.settings?.defaults?.() ?? {},
+            players: [],
             spectators: [],  // 観戦者（席を持たず、操作も送れない。人数の上限に数えない）
             game: null,
             carry: null      // 対戦をまたいで残すもの（通算の勝ち数など。ゲームの carryOver が決める）
         };
+        this.roomDefs.set(room, definition);
+        room.players.push(this.newPlayer(room, name, connectionId));
 
         // 部屋番号が既存の部屋とぶつかったら作り直す
         for (let attempt = 0; ; attempt++) {
@@ -261,16 +325,18 @@ export class RoomService {
                 if (!(error instanceof ConflictError) || attempt >= MAX_CODE_ATTEMPTS - 1) throw error;
             }
         }
-        await this.putConnection(connectionId, room.code);
+        await this.putConnection(connectionId, room);
         return this.withVersion(room, [this.joinedMessage(room, 0), ...this.lobbyMessages(room)]);
     }
 
     // 部屋に参加する。token が参加者のものなら、その席に再接続する（対戦中でも戻れる。退出した人は戻れない）
     // spectate: true なら観戦者として入る（対戦中でも入れる）。token が観戦者のものなら、観戦者として戻る
     // 再接続したら joined → lobby → state の順で送る
-    async joinRoom(connectionId, { roomCode, name, token, spectate }) {
-        const room = await this.loadRoom(String(roomCode ?? '').trim());
-        if (!room) throw new GameError('部屋が見つかりません', 'room_not_found');
+    async joinRoom(connectionId, { roomCode, name, token, spectate }, gameName) {
+        const room = await this.loadRoom(String(roomCode ?? '').trim(), gameName);
+        // ほかのゲームの部屋には入らない（部屋番号が全ゲームで共通になったため、ゲームの名前で確かめる）
+        if (!room || (gameName && room.gameName !== gameName)) throw new GameError('部屋が見つかりません', 'room_not_found');
+        const definition = this.defOf(room);
         const lobbyBefore = this.lobbyKey(room);
 
         let seat = token ? room.players.findIndex(player => player.token === token && !player.left) : -1;
@@ -280,23 +346,23 @@ export class RoomService {
         if (seat >= 0) {
             room.players[seat].connectionId = connectionId;
         } else {
-            const canJoinMidGame = this.game.joinMidGame && room.status !== 'lobby';
+            const canJoinMidGame = definition.joinMidGame && room.status !== 'lobby';
             if (room.status !== 'lobby' && !canJoinMidGame) throw new GameError('この部屋は対戦が始まっています', 'already_started');
-            if (this.activePlayers(room).length >= this.game.maxPlayers) throw new GameError('この部屋は満員です', 'room_full');
-            room.players.push(this.newPlayer(name, connectionId));
+            if (this.activePlayers(room).length >= definition.maxPlayers) throw new GameError('この部屋は満員です', 'room_full');
+            room.players.push(this.newPlayer(room, name, connectionId));
             seat = room.players.length - 1;
             if (canJoinMidGame && room.game) {
-                outbox.push(...this.runHook(room, seat, {}, ctx => this.game.onJoin?.(ctx, { seat })));
+                outbox.push(...this.runHook(room, seat, {}, ctx => definition.onJoin?.(ctx, { seat })));
             }
         }
 
         await this.saveRoom(room);
-        await this.putConnection(connectionId, room.code);
+        await this.putConnection(connectionId, room);
 
         const messages = [this.joinedMessage(room, seat), ...this.lobbyMessages(room)];
         if (room.status !== 'lobby' && room.game) {
             const game = this.restoreGame(room);
-            const since = this.game.joinMark ? this.game.joinMark(game) : null;
+            const since = definition.joinMark ? definition.joinMark(game) : null;
             messages.push(this.stateMessage(room, game, seat, since));
         }
         const others = this.withLobby(room, lobbyBefore, outbox)
@@ -307,29 +373,30 @@ export class RoomService {
     // 観戦者として入る（watcher があれば、その人として戻る）
     // 上限に数えるのはつながっている観戦者だけ。満ちていたら、切れたままの観戦者を古い順に外して空ける
     async joinAsSpectator(room, connectionId, { name, watcher, lobbyBefore }) {
-        if (!this.game.maxSpectators) throw new GameError('この部屋は観戦できません', 'spectate_unavailable');
+        const definition = this.defOf(room);
+        if (!definition.maxSpectators) throw new GameError('この部屋は観戦できません', 'spectate_unavailable');
         room.spectators = this.spectatorsOf(room);
         let spectator = watcher;
         if (spectator) {
             spectator.connectionId = connectionId;
         } else {
-            while (room.spectators.length >= this.game.maxSpectators) {
+            while (room.spectators.length >= definition.maxSpectators) {
                 const gone = room.spectators.findIndex(entry => !entry.connectionId);
                 if (gone < 0) throw new GameError('観戦できる人数がいっぱいです', 'spectators_full');
                 room.spectators.splice(gone, 1);
             }
-            spectator = this.newSpectator(name, connectionId);
+            spectator = this.newSpectator(room, name, connectionId);
             room.spectators.push(spectator);
         }
 
         await this.saveRoom(room);
-        await this.putConnection(connectionId, room.code);
+        await this.putConnection(connectionId, room);
 
         // 途中から入っても、再接続と同じく joined → lobby → 今の state（観戦者用のビュー）の順で届く
         const messages = [this.spectatorJoinedMessage(room, spectator), this.spectatorLobbyMessage(room, spectator)];
-        if (room.status !== 'lobby' && room.game && this.game.spectatorView) {
+        if (room.status !== 'lobby' && room.game && definition.spectatorView) {
             const game = this.restoreGame(room);
-            messages.push(this.spectatorStateMessage(room, game, spectator, this.game.joinMark ? this.game.joinMark(game) : null));
+            messages.push(this.spectatorStateMessage(room, game, spectator, definition.joinMark ? definition.joinMark(game) : null));
         }
         const others = this.lobbyMessagesIfChanged(room, lobbyBefore).filter(entry => entry.connectionId !== connectionId);
         return this.withVersion(room, [...messages, ...others]);
@@ -358,7 +425,7 @@ export class RoomService {
             player.ready = false;
             player.connectionId = null;
             if (room.status === 'playing') {
-                outbox.push(...this.runHook(room, seat, {}, ctx => this.game.onPlayerGone?.(ctx, { seat, reason: 'left' })));
+                outbox.push(...this.runHook(room, seat, {}, ctx => this.defOf(room).onPlayerGone?.(ctx, { seat, reason: 'left' })));
             }
         }
         // 抜けた人以外が全員「もう1回」を押していれば、ここで始まる
@@ -376,14 +443,18 @@ export class RoomService {
     // 入れる公開の部屋の一覧を返す（部屋に入っていなくてよい）
     // 載せるのは、ロビーで待っていて、満員でなく、つながっている人がいる部屋だけ。token などは載せない
     // spectate: true なら、観戦できる部屋（対戦中で、観戦の枠が空いている部屋）の一覧にする
-    async listPublicRooms(connectionId, { spectate = false } = {}) {
+    async listPublicRooms(connectionId, { spectate = false, gameName = null } = {}) {
         const nowSeconds = Math.floor(this.now() / 1000);
-        if (spectate && !this.game.maxSpectators) return [{ connectionId, message: { type: 'rooms', spectate, rooms: [] } }];
+        const definition = await this.definitionOf(gameName);
+        if (!definition) return [{ connectionId, message: { type: 'rooms', spectate, rooms: [] } }];
+        if (spectate && !definition.maxSpectators) return [{ connectionId, message: { type: 'rooms', spectate, rooms: [] } }];
         const status = spectate ? 'playing' : 'lobby';
         const watching = (room) => this.spectatorsOf(room).filter(spectator => spectator.connectionId).length;
         const rooms = (await this.store.listPublicRooms(nowSeconds, { status }))
+            // 保存先は全ゲームの部屋を返すので、この接続のゲームの部屋だけに絞る（移行前の部屋はキーからゲームを取る）
+            .filter(room => (room.gameName ?? legacyGameOfPk(room.pk)) === gameName)
             .filter(room => room.isPublic && room.status === status && room.expiresAt > nowSeconds)
-            .filter(room => spectate ? watching(room) < this.game.maxSpectators : this.activePlayers(room).length < this.game.maxPlayers)
+            .filter(room => spectate ? watching(room) < definition.maxSpectators : this.activePlayers(room).length < definition.maxPlayers)
             .filter(room => room.players.some(player => !player.isCPU && player.connectionId))
             .sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0))
             .slice(0, PUBLIC_ROOMS_LIMIT)
@@ -391,10 +462,10 @@ export class RoomService {
                 roomCode: room.code,
                 hostName: room.players[this.hostSeat(room)]?.name ?? '',
                 players: this.activePlayers(room).length,
-                maxPlayers: this.game.maxPlayers,
-                settings: this.game.settings?.forLobby ? this.game.settings.forLobby(room.settings) : room.settings,
+                maxPlayers: definition.maxPlayers,
+                settings: definition.settings?.forLobby ? definition.settings.forLobby(room.settings) : room.settings,
                 createdAt: room.createdAt ?? null,
-                ...(spectate ? { spectators: watching(room), maxSpectators: this.game.maxSpectators } : {})
+                ...(spectate ? { spectators: watching(room), maxSpectators: definition.maxSpectators } : {})
             }));
         return [{ connectionId, message: { type: 'rooms', spectate, rooms } }];
     }
@@ -404,17 +475,51 @@ export class RoomService {
     setSettings(room, seat, patch) {
         this.assertHost(room, seat);
         if (room.status === 'playing') throw new GameError('対戦中は変更できません', 'already_started');
-        const validate = this.game.settings?.validate;
+        const validate = this.defOf(room).settings?.validate;
         if (!validate) throw new GameError('変えられる設定がありません');
         room.settings = validate(patch ?? {}, room.settings);
         return withSave([]);
     }
 
-    addCpu(room, seat) {
+    // ゲームを変える（部屋を作った人だけ。ロビーか対戦後のみ）
+    // 対戦の状態・通算の記録は捨て、設定は新しいゲームの既定にし、ready を外し、対戦番号を増やす
+    // 人数が新しいゲームに合わないとき、観戦者がいて観戦できないゲームに変えるときは断る
+    // CPU は、新しいゲームが使えなければ外す（あとでまた足せる）
+    async setGame(room, seat, game) {
         this.assertHost(room, seat);
-        if (!this.game.allowCpu) throw new GameError('CPU は使えません');
         if (room.status === 'playing') throw new GameError('対戦中は変更できません', 'already_started');
-        if (this.activePlayers(room).length >= this.game.maxPlayers) throw new GameError('これ以上参加できません', 'room_full');
+        const name = String(game ?? '').trim();
+        if (!name || name === room.gameName) return withoutSave([]);
+        if (!GAME_NAME_SHAPE.test(name)) throw new GameError('ゲームが見つかりません', 'unknown_game');
+        const definition = await this.definitionOf(name);
+        if (!definition) throw new GameError('ゲームが見つかりません', 'unknown_game');
+        // 残る参加者（退出した人と、使えない CPU は除く）で人数が合うか確かめてから変える
+        const staying = room.players.filter(player => !player.left && (definition.allowCpu || !player.isCPU));
+        if (staying.length < definition.minPlayers || staying.length > definition.maxPlayers) {
+            throw new GameError('今の人数ではそのゲームは遊べません', 'player_count_mismatch');
+        }
+        if (!definition.maxSpectators && this.spectatorsOf(room).some(spectator => spectator.connectionId)) {
+            throw new GameError('観戦者がいるため、そのゲームには変えられません', 'spectate_unavailable');
+        }
+        this.removeLeftPlayers(room);
+        if (!definition.allowCpu) room.players = room.players.filter(player => !player.isCPU);
+        room.gameName = name;
+        this.roomDefs.set(room, definition);
+        room.game = null;
+        room.carry = null;
+        room.status = 'lobby';
+        room.matchId += 1;
+        room.settings = definition.settings?.defaults?.() ?? {};
+        room.players.forEach(player => { player.ready = false; });
+        return withSave([]);
+    }
+
+    addCpu(room, seat) {
+        const definition = this.defOf(room);
+        this.assertHost(room, seat);
+        if (!definition.allowCpu) throw new GameError('CPU は使えません');
+        if (room.status === 'playing') throw new GameError('対戦中は変更できません', 'already_started');
+        if (this.activePlayers(room).length >= definition.maxPlayers) throw new GameError('これ以上参加できません', 'room_full');
         const cpuCount = room.players.filter(player => player.isCPU).length;
         room.players.push({ id: this.createPlayerId(), name: `CPU${cpuCount + 1}`, isCPU: true, token: null, connectionId: null });
         return withSave([]);
@@ -438,7 +543,7 @@ export class RoomService {
 
     // 「もう1回」の準備ができた（rematch: 'ready' のとき、全員がそろったら始まる）
     setReady(room, seat, ready) {
-        if (this.game.rematch !== 'ready') throw new GameError('今はその操作はできません');
+        if (this.defOf(room).rematch !== 'ready') throw new GameError('今はその操作はできません');
         if (room.status === 'playing') return withoutSave([]);
         room.players[seat].ready = ready;
         const started = this.readyStartIfAll(room);
@@ -446,21 +551,23 @@ export class RoomService {
     }
 
     readyStartIfAll(room) {
-        if (this.game.rematch !== 'ready' || room.status === 'playing') return [];
+        const definition = this.defOf(room);
+        if (definition.rematch !== 'ready' || room.status === 'playing') return [];
         const humans = this.activePlayers(room).filter(player => !player.isCPU);
         if (humans.length === 0 || !humans.every(player => player.ready)) return [];
-        if (this.activePlayers(room).length < this.game.minPlayers) return [];
+        if (this.activePlayers(room).length < definition.minPlayers) return [];
         return this.beginMatch(room);
     }
 
     beginMatch(room) {
+        const definition = this.defOf(room);
         if (room.status === 'ended') this.removeLeftPlayers(room);
         const players = this.activePlayers(room);
-        if (players.length < this.game.minPlayers) {
-            throw new GameError(`${this.game.minPlayers}人以上で始めてください`, 'not_enough_players');
+        if (players.length < definition.minPlayers) {
+            throw new GameError(`${definition.minPlayers}人以上で始めてください`, 'not_enough_players');
         }
         // ゲームが足す開始の条件（全員が接続しているときだけ、など）。理由を返したら始めない
-        const reason = this.game.canStart?.(this.lobbyState(room));
+        const reason = definition.canStart?.(this.lobbyState(room));
         if (reason) throw new GameError(reason, 'cannot_start');
         room.players.forEach(player => { player.ready = false; });
         room.status = 'playing';
@@ -468,9 +575,9 @@ export class RoomService {
         // 先手の席は毎回ランダムに決める（席順は変えない。席順を変えるとホスト役まで入れ替わるため）
         // 再戦でも先手が固定されないように、初戦・再戦の区別なく毎回引き直す
         const firstSeat = Math.floor(this.random() * players.length);
-        const game = this.game.create({
+        const game = definition.create({
             players: room.players.map(({ id, name, isCPU }) => ({ id, name, isCPU: Boolean(isCPU) })),
-            settings: this.game.settings?.forStart ? this.game.settings.forStart(room.settings) : room.settings,
+            settings: definition.settings?.forStart ? definition.settings.forStart(room.settings) : room.settings,
             carry: room.carry,
             matchId: room.matchId,
             firstSeat,
@@ -497,7 +604,7 @@ export class RoomService {
     // スタンプ（短い定型の反応）を全員（観戦者も）に送る。保存しない
     // 観戦者が送ったものは seat: null と、観戦者の id・名前を付ける
     stamp(room, { seat = null, spectator = null }, stamp) {
-        if (!this.game.stamps.includes(stamp)) return withoutSave([]);
+        if (!this.defOf(room).stamps.includes(stamp)) return withoutSave([]);
         const from = spectator ? { seat: null, spectator: { id: spectator.id, name: spectator.name } } : { seat };
         const message = { type: 'stamp', ...from, stamp };
         return withoutSave([...this.toConnected(room, () => message), ...this.toSpectators(room, message)]);
@@ -506,7 +613,8 @@ export class RoomService {
     // ===== ゲームの操作 =====
 
     gameAction(room, seat, message) {
-        const action = this.game.actions?.[message.action];
+        const definition = this.defOf(room);
+        const action = definition.actions?.[message.action];
         if (!action) throw new GameError('不明な操作です');
         const { handle, readOnly = false, when = 'playing' } = typeof action === 'function' ? { handle: action } : action;
 
@@ -515,7 +623,7 @@ export class RoomService {
         if (message.matchId !== undefined && message.matchId !== room.matchId) return withoutSave([]);
 
         const ctx = new GameContext(this, room, seat, message);
-        const since = !readOnly && this.game.mark && room.game ? this.game.mark(ctx.game) : null;
+        const since = !readOnly && definition.mark && room.game ? definition.mark(ctx.game) : null;
         try {
             handle(ctx);
         } catch (error) {
@@ -524,7 +632,7 @@ export class RoomService {
             const reply = [{ connectionId: room.players[seat].connectionId, message: { type: 'error', message: error.message, code: error.code } }];
             if (room.game) {
                 const game = this.restoreGame(room);
-                reply.push(this.stateMessage(room, game, seat, this.game.mark ? this.game.mark(game) : null));
+                reply.push(this.stateMessage(room, game, seat, definition.mark ? definition.mark(game) : null));
             }
             return withoutSave(reply);
         }
@@ -537,8 +645,9 @@ export class RoomService {
     // 退出・切断・参加・期限切れをゲームに知らせる。ゲームが何もしなければ（ignore）状態は送らない
     runHook(room, seat, message, call) {
         if (!room.game) return [];
+        const definition = this.defOf(room);
         const ctx = new GameContext(this, room, seat, message);
-        const since = this.game.mark ? this.game.mark(ctx.game) : null;
+        const since = definition.mark ? definition.mark(ctx.game) : null;
         call(ctx);
         if (ctx.ignored || !ctx.touched) return ctx.outbox;
         return this.afterGameChange(ctx, since);
@@ -546,36 +655,39 @@ export class RoomService {
 
     // 届いたメッセージのたびに、ゲームの期限（手番の時間制限など）を確かめる。Lambda はタイマーを持てないため
     checkDeadline(room) {
-        if (!this.game.deadline || room.status !== 'playing' || !room.game) return { outbox: [], save: false };
-        const deadline = this.game.deadline(this.restoreGame(room), room);
+        const definition = this.defOf(room);
+        if (!definition.deadline || room.status !== 'playing' || !room.game) return { outbox: [], save: false };
+        const deadline = definition.deadline(this.restoreGame(room), room);
         if (deadline === null || deadline === undefined || this.now() < deadline) return { outbox: [], save: false };
-        const outbox = this.runHook(room, null, {}, ctx => { ctx.touched = true; this.game.onDeadline(ctx); });
+        const outbox = this.runHook(room, null, {}, ctx => { ctx.touched = true; definition.onDeadline(ctx); });
         return { outbox, save: true };
     }
 
     // ゲームが変わったあと：CPU を進め、終わりを判定し、保存する形に戻して、各人のビューを作る
     afterGameChange(ctx, since) {
         const { room } = ctx;
+        const definition = this.defOf(room);
         const game = ctx.game;
         const states = [];
         if (!ctx.stateSuppressed) states.push(...this.snapshot(room, game, since));
         states.push(...this.runCpu(room, game));
 
-        if (room.status === 'playing' && this.game.isOver?.(game)) room.status = 'ended';
-        if (room.status === 'ended' && this.game.carryOver) room.carry = this.game.carryOver(game, room.carry);
-        room.game = this.game.persist ? this.game.persist(game) : game;
+        if (room.status === 'playing' && definition.isOver?.(game)) room.status = 'ended';
+        if (room.status === 'ended' && definition.carryOver) room.carry = definition.carryOver(game, room.carry);
+        room.game = definition.persist ? definition.persist(game) : game;
         return [...ctx.outbox, ...states];
     }
 
     // 人間の操作が必要になるまで CPU を進め、1手ごとの各人のビューを残す（画面で間を置いて見せるため cpu: true を付ける）
     runCpu(room, game) {
-        const cpu = this.game.cpu;
+        const definition = this.defOf(room);
+        const cpu = definition.cpu;
         if (!cpu || room.status !== 'playing') return [];
         const states = [];
-        for (let step = 0; step < this.game.maxCpuSteps; step++) {
-            if (this.game.isOver?.(game)) break;
+        for (let step = 0; step < definition.maxCpuSteps; step++) {
+            if (definition.isOver?.(game)) break;
             if (cpu.needsStep && !cpu.needsStep(game, room)) break;
-            const since = this.game.mark ? this.game.mark(game) : null;
+            const since = definition.mark ? definition.mark(game) : null;
             const progressBefore = cpu.progress?.(game);
             const moved = cpu.step(game, { random: this.random, now: this.now(), room });
             if (moved === false) break;
@@ -595,16 +707,18 @@ export class RoomService {
         const previousReported = room.reportedMatchId;
         const justEnded = Boolean(this.onMatchEnd) && room.status === 'ended' && room.reportedMatchId !== room.matchId;
         room.version = previousVersion + 1;
-        room.expiresAt = this.expiresAt();
+        room.expiresAt = this.expiresAt(room);
         if (justEnded) room.reportedMatchId = room.matchId;
         this.markOpenListing(room);
         try {
-            await this.store.putRoom(room, previousVersion, Math.floor(this.now() / 1000));
+            // 移行前のキーから読んだ部屋は、今のキーへ移す（保存先に legacy を伝える。移せたら印を外す）
+            await this.store.putRoom(room, previousVersion, Math.floor(this.now() / 1000), { legacy: this.legacyRooms.has(room) });
         } catch (error) {
             room.version = previousVersion;
             room.reportedMatchId = previousReported;
             throw error;
         }
+        this.legacyRooms.delete(room);
         if (justEnded) await this.reportMatchEnd(room);
     }
 
@@ -612,8 +726,9 @@ export class RoomService {
     // 載せる部屋にだけ openList・openAt・lobbyEntry を付け、ほかは外す（保存先は部屋をそのまま保存するので、索引は疎になる）
     // lobbyEntry は一覧に出す分だけ（token などを索引に写さない）。定員はゲームの定義にしかないので、ここで書く
     markOpenListing(room) {
+        const definition = this.defOf(room);
         const active = this.activePlayers(room);
-        const open = Boolean(room.isPublic) && room.status === 'lobby' && active.length < this.game.maxPlayers
+        const open = Boolean(room.isPublic) && room.status === 'lobby' && active.length < definition.maxPlayers
             && room.players.some(player => !player.isCPU && !player.left && player.connectionId);
         if (!open) {
             delete room.openList;
@@ -623,7 +738,7 @@ export class RoomService {
         }
         room.openList = OPEN_LIST;
         room.openAt = room.createdAt ?? this.now();
-        room.lobbyEntry = { hostName: room.players[this.hostSeat(room)]?.name ?? '', players: active.length, maxPlayers: this.game.maxPlayers };
+        room.lobbyEntry = { hostName: room.players[this.hostSeat(room)]?.name ?? '', players: active.length, maxPlayers: definition.maxPlayers };
     }
 
     // 知らせる側（記録）の失敗で、対戦の処理を止めない
@@ -708,12 +823,13 @@ export class RoomService {
         return {
             type: 'lobby',
             roomCode: room.code,
+            game: room.gameName,
             status: room.status,
             public: Boolean(room.isPublic),
             matchId: room.matchId,
             hostSeat: this.hostSeat(room),
-            rematch: this.game.rematch,
-            settings: this.game.settings?.forLobby ? this.game.settings.forLobby(room.settings) : room.settings,
+            rematch: this.defOf(room).rematch,
+            settings: this.defOf(room).settings?.forLobby ? this.defOf(room).settings.forLobby(room.settings) : room.settings,
             players: room.players.map((player, seat) => ({
                 seat,
                 id: player.id,
@@ -752,9 +868,10 @@ export class RoomService {
     // since（このビューを作った mark。なければ null）と、since で切っている配列の名前（history）も載せる
     // 画面側（netplay-lobby.js）は、これを手がかりに、新しい分だけが届く logs・events を対戦の初めからの記録にためる
     stateMessage(room, game, seat, since, extra = {}) {
+        const definition = this.defOf(room);
         const lobby = this.lobbyState(room);
-        const view = this.game.view(game, seat, { since, room: lobby });
-        const history = this.historyOf('player', view, since, () => this.game.view(game, seat, { since: null, room: lobby }));
+        const view = definition.view(game, seat, { since, room: lobby });
+        const history = this.historyOf(room, 'player', view, since, () => definition.view(game, seat, { since: null, room: lobby }));
         return {
             connectionId: room.players[seat].connectionId,
             message: { type: 'state', matchId: room.matchId, since: since ?? null, ...(history.length ? { history } : {}), view, ...extra }
@@ -763,8 +880,8 @@ export class RoomService {
 
     // ビューの logs・events のうち、since で切っているもの（since なしのビューと中身が違うもの）の名前
     // まだ決まっていない配列だけ、since が正で、since なしのビューに中身があるときに1回比べて覚える
-    historyOf(kind, view, since, fullView) {
-        const known = this.historyKinds[kind];
+    historyOf(room, kind, view, since, fullView) {
+        const known = historyKinds.get(this.defOf(room))[kind];
         let full = null;
         for (const key of HISTORY_KEYS) {
             if (key in known || !Array.isArray(view?.[key]) || !(since > 0)) continue;
@@ -777,9 +894,10 @@ export class RoomService {
 
     // 観戦者用のビュー（ゲームの定義の spectatorView。公開の情報だけ）
     spectatorStateMessage(room, game, spectator, since, extra = {}, view = null) {
+        const definition = this.defOf(room);
         const lobby = this.lobbyState(room);
-        const shown = view ?? this.game.spectatorView(game, { since, room: lobby });
-        const history = this.historyOf('spectator', shown, since, () => this.game.spectatorView(game, { since: null, room: lobby }));
+        const shown = view ?? definition.spectatorView(game, { since, room: lobby });
+        const history = this.historyOf(room, 'spectator', shown, since, () => definition.spectatorView(game, { since: null, room: lobby }));
         return {
             connectionId: spectator.connectionId,
             message: { type: 'state', matchId: room.matchId, since: since ?? null, ...(history.length ? { history } : {}), view: shown, ...extra }
@@ -794,8 +912,8 @@ export class RoomService {
             .filter(({ player }) => player.connectionId)
             .map(({ seat }) => this.stateMessage(room, game, seat, since, extra));
         const watching = this.spectatorsOf(room).filter(spectator => spectator.connectionId);
-        if (watching.length === 0 || !this.game.spectatorView) return states;
-        const view = this.game.spectatorView(game, { since, room: this.lobbyState(room) });
+        if (watching.length === 0 || !this.defOf(room).spectatorView) return states;
+        const view = this.defOf(room).spectatorView(game, { since, room: this.lobbyState(room) });
         return [...states, ...watching.map(spectator => this.spectatorStateMessage(room, game, spectator, since, extra, view))];
     }
 
@@ -820,7 +938,7 @@ export class RoomService {
         const messages = [{ connectionId: room.players[seat].connectionId, message: { ...this.lobbyState(room), seat } }];
         if (room.status !== 'lobby' && room.game) {
             const game = this.restoreGame(room);
-            messages.push(this.stateMessage(room, game, seat, this.game.joinMark ? this.game.joinMark(game) : null));
+            messages.push(this.stateMessage(room, game, seat, this.defOf(room).joinMark ? this.defOf(room).joinMark(game) : null));
         }
         return messages;
     }
@@ -829,9 +947,9 @@ export class RoomService {
     spectatorResyncMessages(room, spectator, version) {
         if (!Number.isFinite(version) || room.version <= version) return [];
         const messages = [this.spectatorLobbyMessage(room, spectator)];
-        if (room.status !== 'lobby' && room.game && this.game.spectatorView) {
+        if (room.status !== 'lobby' && room.game && this.defOf(room).spectatorView) {
             const game = this.restoreGame(room);
-            messages.push(this.spectatorStateMessage(room, game, spectator, this.game.joinMark ? this.game.joinMark(game) : null));
+            messages.push(this.spectatorStateMessage(room, game, spectator, this.defOf(room).joinMark ? this.defOf(room).joinMark(game) : null));
         }
         return messages;
     }
@@ -845,7 +963,7 @@ export class RoomService {
     // 接続から部屋と席を求める。席は接続の記録に持たず、部屋の players から connectionId で探す（席が詰まってもずれない）
     // 観戦者なら seat: null と spectator（部屋の spectators の要素）を返す
     // 接続→部屋番号の対応はメモリに置き、部屋は毎回読む（中継のたびの読み込みを1回にするため）
-    async loadMember(connectionId, { quiet = false } = {}) {
+    async loadMember(connectionId, { quiet = false, gameName = null } = {}) {
         const member = (room) => {
             if (!room) return null;
             const seat = this.seatOf(room, connectionId);
@@ -855,12 +973,12 @@ export class RoomService {
         };
         const cachedCode = this.connectionCache.get(connectionId);
         if (cachedCode) {
-            const found = member(await this.loadRoom(cachedCode));
+            const found = member(await this.loadRoom(cachedCode, gameName));
             if (found) return found;
             this.connectionCache.delete(connectionId);
         }
         const connection = await this.store.getConnection(connectionId);
-        const found = member(connection ? await this.loadRoom(connection.roomCode) : null);
+        const found = member(connection ? await this.loadRoom(connection.roomCode, gameName) : null);
         if (!found) {
             if (quiet) return { room: null, seat: -1, spectator: null };
             throw new GameError('部屋に入っていません', 'not_member');
@@ -879,9 +997,23 @@ export class RoomService {
 
     // 部屋を読む。期限（expiresAt）を過ぎた部屋はないものとして扱う
     // （DynamoDB の TTL は、期限を過ぎてもすぐには消さないため。部屋番号が4桁で数が少ないので、番号をふさがないようにする）
-    async loadRoom(code) {
-        const room = await this.store.getRoom(code);
+    // 今のキー（部屋番号だけ）になければ、移行前のキー（ゲームの名前付き）を gameName で探す。見つけた部屋は gameName を補い、
+    // 次の保存で今のキーへ移る（legacyRooms）。移行前の部屋は TTL（2日）で自然に消えるので、この探し方は移行期間だけのもの
+    // 読めたら、その部屋のゲームの定義を解決して覚える（定義が読み込めない部屋はないものとして扱う）
+    async loadRoom(code, gameName = null) {
+        let room = await this.store.getRoom(code);
+        let legacy = false;
+        if (!room && gameName && this.store.getLegacyRoom) {
+            room = await this.store.getLegacyRoom(gameName, code);
+            legacy = Boolean(room);
+        }
         if (!room || (room.expiresAt && room.expiresAt <= Math.floor(this.now() / 1000))) return null;
+        // gameName のない部屋（移行前のキーで読んだもの・項目ができる前に作られたもの）は、探しに来たゲームのものとして補う
+        if (!room.gameName && gameName) room.gameName = gameName;
+        const definition = await this.definitionOf(room.gameName ?? gameName);
+        if (!definition) return null;
+        this.roomDefs.set(room, definition);
+        if (legacy) this.legacyRooms.add(room);
         return room;
     }
 
@@ -919,21 +1051,22 @@ export class RoomService {
     }
 
     restoreGame(room) {
-        return this.game.restore ? this.game.restore(room.game, room) : room.game;
+        const definition = this.defOf(room);
+        return definition.restore ? definition.restore(room.game, room) : room.game;
     }
 
-    async putConnection(connectionId, roomCode) {
-        await this.store.putConnection({ connectionId, roomCode, expiresAt: this.expiresAt() });
-        this.rememberConnection(connectionId, roomCode);
+    async putConnection(connectionId, room) {
+        await this.store.putConnection({ connectionId, roomCode: room.code, expiresAt: this.expiresAt(room) });
+        this.rememberConnection(connectionId, room.code);
     }
 
-    newPlayer(name, connectionId) {
-        const trimmed = String(name ?? '').trim().slice(0, this.game.maxNameLength);
+    newPlayer(room, name, connectionId) {
+        const trimmed = String(name ?? '').trim().slice(0, this.defOf(room).maxNameLength);
         return { id: this.createPlayerId(), name: trimmed || 'プレイヤー', isCPU: false, token: this.createToken(), connectionId };
     }
 
-    newSpectator(name, connectionId) {
-        const trimmed = String(name ?? '').trim().slice(0, this.game.maxNameLength);
+    newSpectator(room, name, connectionId) {
+        const trimmed = String(name ?? '').trim().slice(0, this.defOf(room).maxNameLength);
         return { id: this.createPlayerId(), name: trimmed || '観戦者', token: this.createToken(), connectionId };
     }
 
@@ -947,8 +1080,8 @@ export class RoomService {
             () => CODE_ALPHABET[Math.floor(this.random() * CODE_ALPHABET.length)]).join('');
     }
 
-    expiresAt() {
-        return Math.floor(this.now() / 1000) + this.game.roomTtlSeconds;
+    expiresAt(room) {
+        return Math.floor(this.now() / 1000) + this.defOf(room).roomTtlSeconds;
     }
 }
 

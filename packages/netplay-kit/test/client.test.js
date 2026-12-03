@@ -1,8 +1,9 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import fs from 'node:fs';
+import { once } from 'node:events';
 import vm from 'node:vm';
 import NetplayClient from '../client/netplay-client.mjs';
-import { startDevServer } from '../server/dev-server.js';
+import { startDevServer, startMultiDevServer } from '../server/dev-server.js';
 import relayGame from '../examples/relay-game.js';
 import turnGame from '../examples/turn-game.js';
 import raceGame from '../examples/race-game.js';
@@ -433,5 +434,135 @@ describe('NetplayClient の観戦', () => {
             c.close();
             relay.close();
         }
+    });
+});
+
+describe('NetplayClient のゲームの変更（setGame）', () => {
+    // 2〜4人、CPU可、観戦可。設定は level
+    const gameA = {
+        minPlayers: 2, maxPlayers: 4, allowCpu: true, maxSpectators: 2,
+        settings: { defaults: () => ({ level: 1 }) },
+        create: () => ({ winner: null }),
+        view: (game) => game,
+        actions: { win: ({ game, seat }) => { game.winner = seat; } },
+        isOver: (game) => game.winner !== null
+    };
+    // 2人専用、CPU不可、観戦不可。設定は mode
+    const gameB = {
+        minPlayers: 2, maxPlayers: 2,
+        settings: { defaults: () => ({ mode: 'x' }) },
+        create: () => ({ winner: null }),
+        view: (game) => game,
+        actions: { win: ({ game, seat }) => { game.winner = seat; } },
+        isOver: (game) => game.winner !== null
+    };
+    const games = { 'game-a': gameA, 'game-b': gameB };
+
+    let dev;
+    let url;
+    let currentStorage;
+    const savedLocalStorage = globalThis.localStorage;
+    const clients = [];
+
+    // 参加情報の保存先（localStorage）の代わり。端末ごとに中身を替える（同じ端末の別タブでは、保存先も同じになるため）
+    const useDevice = () => { currentStorage = new Map(); return currentStorage; };
+
+    beforeAll(async () => {
+        dev = startMultiDevServer({ load: (name) => games[name] ?? null, port: 0, log: () => {} });
+        await once(dev.server, 'listening');
+        url = `ws://localhost:${dev.server.address().port}`;
+        currentStorage = new Map();
+        globalThis.localStorage = {
+            getItem: (key) => (currentStorage.has(key) ? currentStorage.get(key) : null),
+            setItem: (key, value) => currentStorage.set(key, String(value)),
+            removeItem: (key) => currentStorage.delete(key)
+        };
+    });
+    afterAll(async () => {
+        clients.splice(0).forEach(client => client.close());
+        await dev.close();
+        if (savedLocalStorage === undefined) delete globalThis.localStorage;
+        else globalThis.localStorage = savedLocalStorage;
+    });
+
+    const newClient = (storageKey, game) => {
+        const client = new NetplayClient({ serverUrl: `${url}?game=${game}`, storageKey, game });
+        clients.push(client);
+        return client;
+    };
+
+    it('ホストがゲームを変えると、全員に gameChanged が届く', async () => {
+        const deviceA = useDevice();
+        const a = newClient('test.setgame.a', 'game-a');
+        const changedA = record(a, ['gameChanged']);
+        await a.createRoom('あお');
+        await waitFor(() => a.lobby);
+        const code = a.lobby.roomCode;
+        // 部屋を作った時点で、共有の参加情報に自分の token が残る
+        expect(a.loadSharedSession(code)).toMatchObject({ roomCode: code, token: a.session.token, game: 'game-a' });
+        expect(deviceA.get(`netplay.session.${code}`)).toBeTruthy();
+
+        useDevice(); // 別の端末
+        const b = newClient('test.setgame.b', 'game-a');
+        const changedB = record(b, ['gameChanged']);
+        await b.joinRoom(code, 'みどり');
+        await waitFor(() => b.lobby);
+        expect(b.seat).toBe(1);
+        expect(changedA).toEqual([]);
+
+        useDevice(); // あおの端末に戻す（保存先を替えても、つながっている部屋は変わらない）
+        currentStorage = deviceA;
+        a.setGame('game-b');
+        await waitFor(() => changedA.length === 1 && changedB.length === 1);
+        expect(changedA[0].message).toEqual({ game: 'game-b', roomCode: code });
+        expect(a.lobby.game).toBe('game-b');
+    });
+
+    it('別のゲームの画面から、共有の参加情報で同じ席に戻れる', async () => {
+        const deviceA = useDevice();
+        const a = newClient('test.setgame.rejoin.a', 'game-a');
+        await a.createRoom('あお');
+        await waitFor(() => a.lobby);
+        const code = a.lobby.roomCode;
+
+        useDevice(); // 別の端末
+        const b = newClient('test.setgame.rejoin.b', 'game-a');
+        await b.joinRoom(code, 'みどり');
+        await waitFor(() => b.lobby);
+
+        currentStorage = deviceA; // あおの端末
+        a.setGame('game-b');
+        await waitFor(() => a.lobby.game === 'game-b');
+
+        // 別のゲームの画面（同じ端末。参加情報はそのゲームのキーにはないが、共有の参加情報で同じ席に戻る）
+        const c = newClient('test.setgame.rejoin.c', 'game-b');
+        await c.joinRoom(code, 'あお');
+        await waitFor(() => c.lobby);
+        expect(c.seat).toBe(0);
+        expect(c.session.token).toBe(a.session.token);
+        expect(c.lobby.game).toBe('game-b');
+    });
+
+    it('知らないゲームには変えられず、gameChanged は届かない', async () => {
+        useDevice();
+        const a = newClient('test.setgame.unknown.a', 'game-a');
+        const changed = record(a, ['gameChanged']);
+        const errors = record(a, ['error']);
+        await a.createRoom('あお');
+        await waitFor(() => a.lobby);
+        a.setGame('nope');
+        await waitFor(() => errors.length === 1);
+        expect(errors[0].message).toMatchObject({ code: 'unknown_game' });
+        expect(changed).toEqual([]);
+        expect(a.lobby.game).toBe('game-a');
+    });
+
+    it('接続先の ?game= からゲームがわかる', () => {
+        useDevice();
+        const client = new NetplayClient({ serverUrl: `${url}?game=game-a`, storageKey: 'test.setgame.url' });
+        clients.push(client);
+        expect(client.game).toBe('game-a');
+        expect(NetplayClient.gameOfUrl(`${url}?game=game-b`)).toBe('game-b');
+        expect(NetplayClient.gameOfUrl(url)).toBeNull();
     });
 });

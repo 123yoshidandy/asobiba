@@ -39,7 +39,8 @@ describe('startMultiDevServer（1つのポートで複数のゲーム）', () =>
         await c.enterRoom(code, 'き');
         await waitFor(() => a.lobby.players.length === 2);
         expect(a.lobby.players.map(p => p.name)).toEqual(['あお', 'き']);
-        expect([...dev.store.rooms.keys()]).toEqual([`turn#${code}`]);
+        expect([...dev.store.rooms.keys()]).toEqual([code]); // 部屋のキーはゲームに縛られない（部屋の gameName が正）
+        expect(dev.store.rooms.get(code).gameName).toBe('turn');
         [a, b, c].forEach(client => client.close());
     });
 

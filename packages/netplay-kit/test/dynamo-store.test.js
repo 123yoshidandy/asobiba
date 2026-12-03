@@ -40,7 +40,7 @@ describe('DynamoStore の公開の部屋の一覧', () => {
         expect(input.FilterExpression).toBe('begins_with(pk, :room) AND #isPublic = :true AND #status = :status AND #expiresAt > :now');
         expect(input.ExpressionAttributeValues).toEqual({ ':room': 'ROOM#', ':true': true, ':status': 'lobby', ':now': 1000 });
         expect(Object.values(input.ExpressionAttributeNames).sort())
-            .toEqual(['code', 'createdAt', 'expiresAt', 'isPublic', 'players', 'settings', 'spectators', 'status']);
+            .toEqual(['code', 'createdAt', 'expiresAt', 'gameName', 'isPublic', 'players', 'settings', 'spectators', 'status']);
         expect(input.ExclusiveStartKey).toBeUndefined();
     });
 
@@ -94,5 +94,18 @@ describe('DynamoStore の keyPrefix（1つのテーブルに複数のゲーム�
         expect(client.sent[0].input.Key).toEqual({ pk: 'ROOM#1234' });
         expect(client.sent[1].input.Item).toEqual({ pk: 'GAME#c1', game: 'azul', expiresAt: 9 });
         expect(client.sent[3].input.Key).toEqual({ pk: 'GAME#c1' });
+    });
+});
+
+describe('DynamoStore の移行前の部屋（旧キー）', () => {
+    it('getLegacyRoom は ROOM#ゲーム#番号 で読み、移行の保存は今のキーに「まだない・同じ版・期限切れ」なら書ける条件にする', async () => {
+        const client = fakeClient([{ Item: { pk: 'ROOM#azul#1234', code: '1234', version: 3 } }, {}]);
+        const store = new DynamoStore('rooms', client);
+        expect(await store.getLegacyRoom('azul', '1234')).toEqual({ code: '1234', version: 3 });
+        await store.putRoom({ code: '1234', version: 4 }, 3, 1000, { legacy: true });
+        expect(client.sent[0].input.Key).toEqual({ pk: 'ROOM#azul#1234' });
+        expect(client.sent[1].input.Item.pk).toBe('ROOM#1234');
+        expect(client.sent[1].input.ConditionExpression).toBe('attribute_not_exists(pk) OR version = :previous OR expiresAt <= :now');
+        expect(client.sent[1].input.ExpressionAttributeValues).toEqual({ ':previous': 3, ':now': 1000 });
     });
 });

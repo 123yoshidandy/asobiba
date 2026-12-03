@@ -114,7 +114,7 @@ export function createViewHistory() {
 // ===== コントローラー（ローカル対戦の LocalGameController と同じ形） =====
 
 export class OnlineGameController {
-    constructor({ serverUrl, storageKey, cpuStepDelayMs = 0, hydrate = (view) => view }) {
+    constructor({ serverUrl, storageKey, game = '', cpuStepDelayMs = 0, hydrate = (view) => view }) {
         this.isOnline = true;
         this.view = null;
         this.awaitingResponse = false; // 操作を送ってから返事が届くまで（二重に送らない）
@@ -122,7 +122,7 @@ export class OnlineGameController {
         this.listeners = new Map();
         this.replyTimer = null;
         this.history = createViewHistory(); // logs・events を対戦の初めからためる（getView() をローカル対戦と同じにする）
-        this.net = new NetplayClient({ serverUrl, storageKey, cpuStepDelayMs });
+        this.net = new NetplayClient({ serverUrl, storageKey, game, cpuStepDelayMs });
         this.net.on('state', (message) => {
             this.settle();
             this.view = this.hydrate(this.history.apply(message));
@@ -196,6 +196,8 @@ const STYLE = `
 .np-field>span{flex:0 0 auto;min-width:4.5em;font-size:14px;color:var(--np-muted,#57606a)}
 .np-field input[type=text]{flex:1 1 auto;min-width:0;height:44px;padding:0 12px;font:inherit;font-size:16px;color:inherit;background:var(--np-input,#fff);
   border:1px solid var(--np-line,#c9ced6);border-radius:10px}
+.np-row input[type=text],.np-row select{flex:1 1 auto;min-width:0;height:44px;padding:0 12px;font:inherit;font-size:16px;color:inherit;background:var(--np-input,#fff);
+  border:1px solid var(--np-line,#c9ced6);border-radius:10px}
 .np-row{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:12px 0}
 .np-row>button{flex:1 1 0}
 .netplay-lobby button{min-height:44px;padding:8px 14px;font:inherit;font-size:15px;font-weight:600;color:var(--np-fg,#1f2328);background:var(--np-button,#eef1f4);
@@ -246,6 +248,11 @@ const HTML = `
     <div class="np-row"><button type="button" data-act="invite">招待URLを共有</button></div>
     <ul class="np-players" data-ref="players"></ul>
     <div data-ref="settings"></div>
+    <div data-ref="change-game" hidden>
+      <p class="np-subtitle">別のゲームで遊ぶ</p>
+      <div class="np-row"><select data-ref="game-select" hidden></select><input type="text" data-ref="game-input" placeholder="ゲームの名前（例：go）" hidden><button type="button" data-act="change-game">変える</button></div>
+      <p class="np-note" data-ref="game-note" hidden></p>
+    </div>
     <div class="np-row" data-ref="host-row">
       <button type="button" data-act="add-cpu">CPUを追加</button>
       <button type="button" class="np-primary" data-act="start">ゲーム開始</button>
@@ -281,14 +288,17 @@ export class NetplayLobby {
     constructor({
         title = 'オンライン対戦', game = '', serverUrl, storageKey = `${game || 'game'}.online`, cpuStepDelayMs = 0, hydrate,
         allowCpu = true, minPlayers = 2, maxPlayers = 4, settings = [],
+        navigate = (url) => { location.href = url; }, // ゲームが変わったときのページ移動（試すときは差し替えられる）
         onStart = () => {}, onUpdate = () => {}, onError = () => {}, onExit = () => {}, onLobby = () => {}
     } = {}) {
-        Object.assign(this, { title, serverUrl, storageKey, cpuStepDelayMs, hydrate, allowCpu, minPlayers, maxPlayers, settings });
+        Object.assign(this, { title, game, serverUrl, storageKey, cpuStepDelayMs, hydrate, allowCpu, minPlayers, maxPlayers, settings, navigate });
         this.callbacks = { onStart, onUpdate, onError, onExit, onLobby };
         this.controller = null;
         this.mode = 'closed';   // closed（使っていない）/ menu / wait / lobby（ロビーの画面を出している）/ playing（盤面）
         this.matchId = null;    // onStart を呼んだ対戦
         this.root = null;
+        this.gameList = null;       // ゲームの一覧（{ game, name }[]。読めたら覚える）
+        this.gameListLoading = null;
     }
 
     // オンライン対戦ができるか（接続先がなければ、ゲームの側でボタンを隠す）
@@ -367,14 +377,37 @@ export class NetplayLobby {
         this.callbacks.onExit();
     }
 
+    // 部屋のゲームが変わった：別のゲームのページへ移る（部屋番号を持って行くので、同じ席に戻れる）
+    moveToGame(game) {
+        if (!game || game === this.game) return;
+        const code = this.controller?.lobby?.roomCode ?? this.controller?.net.session?.roomCode;
+        this.navigate(this.gamePageUrl(game, code));
+    }
+
+    // 別のゲームのページの URL。いまの URL のゲームの部分を置き換える（なければ、隣のフォルダとして足す）
+    // ?server= は残し、?room=部屋番号 を付ける（それ以外の項目は落とす）
+    gamePageUrl(game, roomCode) {
+        const url = new URL(location.href);
+        const needle = `/${this.game}/`;
+        if (this.game && url.pathname.includes(needle)) url.pathname = url.pathname.replace(needle, `/${game}/`);
+        else url.pathname = new URL(`../${game}/`, url).pathname;
+        url.search = '';
+        url.hash = '';
+        const server = new URL(location.href).searchParams.get('server');
+        if (server) url.searchParams.set('server', server);
+        if (roomCode) url.searchParams.set('room', roomCode);
+        return url.toString();
+    }
+
     // ===== 接続 =====
 
     connect() {
         if (this.controller) return this.controller;
         const controller = new OnlineGameController({
-            serverUrl: this.serverUrl, storageKey: this.storageKey, cpuStepDelayMs: this.cpuStepDelayMs, hydrate: this.hydrate
+            serverUrl: this.serverUrl, storageKey: this.storageKey, game: this.game, cpuStepDelayMs: this.cpuStepDelayMs, hydrate: this.hydrate
         });
         controller.net.on('lobby', (lobby) => this.onLobby(lobby));
+        controller.net.on('gameChanged', ({ game }) => this.moveToGame(game));
         controller.net.on('connection', (connected) => this.showOffline(!connected && this.active));
         controller.on('update', () => this.onState());
         // サーバーの error（enterRoom の失敗は reject でも届くので、そちらで知らせる）
@@ -603,6 +636,7 @@ export class NetplayLobby {
             if (action === 'find') this.findRooms();
             if (action === 'invite') this.invite();
             if (action === 'add-cpu') net?.addCpu();
+            if (action === 'change-game') this.changeGame();
             if (action === 'start') net?.start();
             if (action === 'leave') this.leave();
             if (action === 'back-to-game') this.backToGame();
@@ -698,6 +732,10 @@ export class NetplayLobby {
             return li;
         }));
         this.renderSettings(lobby, isHost && !playing);
+        // ホストだけ、対戦中でなければ、ゲームを変えられる
+        const canChangeGame = isHost && !playing;
+        this.ref('change-game').hidden = !canChangeGame;
+        if (canChangeGame) this.renderGamePicker();
         this.ref('host-row').hidden = !isHost;
         this.root.querySelector('[data-act="add-cpu"]').hidden = !this.allowCpu || playing;
         this.root.querySelector('[data-act="add-cpu"]').disabled = players.length >= this.maxPlayers;
@@ -706,6 +744,85 @@ export class NetplayLobby {
         this.ref('guest-note').hidden = isHost;
         this.ref('guest-note').textContent = inGame ? '部屋を作った人が次の対戦を始めるまでお待ちください' : '部屋を作った人がゲームを始めるまでお待ちください';
         this.root.querySelectorAll('[data-panel="lobby"] [data-act="back-to-game"]').forEach(button => { button.hidden = !inGame; });
+    }
+
+    // ゲームを変える選択肢を出す（一覧は、入口のページの games.json から読む。読めなければ名前を入れる）
+    async renderGamePicker() {
+        const select = this.ref('game-select');
+        const input = this.ref('game-input');
+        const note = this.ref('game-note');
+        if (this.gameList) {
+            if (select.children.length === 0) this.fillGameSelect(select);
+            select.hidden = false;
+            input.hidden = true;
+            note.hidden = true;
+            return;
+        }
+        if (!this.gameListLoading) {
+            this.gameListLoading = this.loadGameList().then(list => {
+                this.gameList = list;
+                this.gameListLoading = null;
+                return list;
+            });
+        }
+        const list = await this.gameListLoading;
+        if (!list) {
+            select.hidden = true;
+            input.hidden = false;
+            note.hidden = false;
+            note.textContent = 'ゲームの一覧が読めませんでした。ゲームの名前を入れてください';
+            return;
+        }
+        this.fillGameSelect(select);
+        select.hidden = false;
+        input.hidden = true;
+        note.hidden = true;
+    }
+
+    fillGameSelect(select) {
+        const first = document.createElement('option');
+        first.value = '';
+        first.textContent = 'ゲームを選ぶ';
+        select.replaceChildren(first, ...(this.gameList ?? []).map(({ game, name }) => {
+            const option = document.createElement('option');
+            option.value = game;
+            option.textContent = name;
+            return option;
+        }));
+    }
+
+    // 入口のページの games.json（オンライン対戦のあるゲームの一覧）。読めなければ null
+    async loadGameList() {
+        if (typeof location === 'undefined' || typeof fetch === 'undefined') return null;
+        try {
+            const response = await fetch(new URL('../games.json', location.href));
+            if (!response.ok) return null;
+            const list = await response.json();
+            if (!Array.isArray(list)) return null;
+            return list
+                .filter(item => item && typeof item.game === 'string' && item.game !== this.game && item.online !== false)
+                .map(item => ({ game: item.game, name: typeof item.name === 'string' && item.name ? item.name : item.game }));
+        } catch {
+            return null;
+        }
+    }
+
+    // 選んだ（入れた）ゲームに変える。断られたら、サーバーからの理由が画面に出る
+    changeGame() {
+        const net = this.controller?.net;
+        if (!net) return;
+        const select = this.ref('game-select');
+        const input = this.ref('game-input');
+        const next = select.hidden ? input.value.trim() : select.value;
+        if (!next) {
+            this.showMessage('ゲームを選んでください');
+            return;
+        }
+        if (next === this.game) {
+            this.showMessage('今のゲームです');
+            return;
+        }
+        net.setGame(next);
     }
 
     renderSettings(lobby, editable) {

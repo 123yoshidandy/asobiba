@@ -84,8 +84,9 @@ describe('部屋の作成と参加', () => {
         const [a] = await server.createRoom(['A']);
         await a.send('dance');
         expect(a.last('error').message).toBe('不明な操作です');
-        expect(() => new RoomService({ game: { ...raceGame, actions: { start: () => {} } }, store: new MemoryStore(), send: async () => {} }))
-            .toThrow(/start/);
+        // 共通の操作名を使った定義は、最初に解決するときに失敗する（部屋は作れない）
+        const bad = new RoomService({ loadGame: () => ({ ...raceGame, actions: { start: () => {} } }), defaultGame: 'race', store: new MemoryStore(), send: async () => {} });
+        await expect(bad.handle('c1', { action: 'create', name: 'A' })).rejects.toThrow(/start/);
     });
 
     it('部屋に入っていない接続の操作は not_member で断る', async () => {
@@ -500,5 +501,198 @@ describe('公開の部屋', () => {
         const viewer = server.connect();
         await viewer.send('listRooms');
         expect(viewer.last('rooms').rooms.map(room => room.hostName)).toEqual(['3つめ', '2つめ', '1つめ']);
+    });
+});
+
+describe('移行前の部屋（キーにゲームの名前が付いた形）', () => {
+    // 移行前の形で保存された部屋を、保存先に直接置く（gameName はなく、キーは「ゲーム#部屋番号」）
+    const seedLegacyRoom = (store, { game = 'race', code = '1234' } = {}) => {
+        store.rooms.set(`${game}#${code}`, {
+            code, version: 3, isPublic: true, createdAt: 900_000, status: 'lobby', matchId: 0,
+            settings: { winsNeeded: 3 }, spectators: [], game: null, carry: null,
+            players: [{ id: 'p1', name: 'あお', isCPU: false, token: 'token-1', connectionId: null }],
+            expiresAt: 1000 + 2 * 24 * 3600
+        });
+        return code;
+    };
+    const service = (store, inbox) => new RoomService({
+        loadGame: (name) => (name === 'race' ? raceGame : null),
+        store,
+        send: async (connectionId, message) => inbox.push({ connectionId, message }),
+        now: () => 1_000_000
+    });
+
+    it('同じゲームの接続からは入れて、保存のときに今のキーへ移る', async () => {
+        const store = new MemoryStore();
+        const code = seedLegacyRoom(store);
+        const inbox = [];
+        await service(store, inbox).handle('c1', { action: 'join', roomCode: code, name: 'みどり' }, { game: 'race' });
+
+        expect(inbox.find(entry => entry.message.type === 'joined')?.message.roomCode).toBe(code);
+        const moved = store.rooms.get(code);
+        expect(moved.gameName).toBe('race');
+        expect(moved.players.map(player => player.name)).toEqual(['あお', 'みどり']);
+        expect(moved.version).toBe(4); // 読み込んだ版（3）の続きから増える
+    });
+
+    it('ほかのゲームの接続からは、移行前の部屋にも入れない', async () => {
+        const store = new MemoryStore();
+        const code = seedLegacyRoom(store);
+        const inbox = [];
+        await service(store, inbox).handle('c1', { action: 'join', roomCode: code, name: 'みどり' }, { game: 'go' });
+
+        expect(inbox.find(entry => entry.message.type === 'error')?.message.code).toBe('room_not_found');
+        expect(store.rooms.has(code)).toBe(false); // 移ってもいない
+    });
+
+    it('移行前の部屋にいた人は、token で戻れる（切断の片付けも移行前の部屋に届く）', async () => {
+        const store = new MemoryStore();
+        const code = seedLegacyRoom(store);
+        const inbox = [];
+        const svc = service(store, inbox);
+        await svc.handle('c9', { action: 'join', roomCode: code, token: 'token-1' }, { game: 'race' });
+        expect(inbox.find(entry => entry.message.type === 'joined')?.message.seat).toBe(0);
+        await svc.disconnect('c9', { game: 'race' });
+        expect(store.rooms.get(code).players[0].connectionId).toBeNull();
+    });
+});
+
+describe('ゲームの変更（setGame）', () => {
+    // 2〜4人、CPU可、観戦可。設定は level
+    const gameA = {
+        minPlayers: 2, maxPlayers: 4, allowCpu: true, maxSpectators: 2,
+        settings: { defaults: () => ({ level: 1 }) },
+        create: () => ({ winner: null }),
+        view: (game) => game,
+        actions: { win: ({ game, seat }) => { game.winner = seat; } },
+        isOver: (game) => game.winner !== null
+    };
+    // 2人専用、CPU不可、観戦不可。設定は mode
+    const gameB = {
+        minPlayers: 2, maxPlayers: 2,
+        settings: { defaults: () => ({ mode: 'x' }) },
+        create: () => ({ winner: null }),
+        view: (game) => game,
+        actions: { win: ({ game, seat }) => { game.winner = seat; } },
+        isOver: (game) => game.winner !== null
+    };
+    // 3〜4人
+    const gameC = {
+        minPlayers: 3, maxPlayers: 4,
+        settings: { defaults: () => ({}) },
+        create: () => ({ winner: null }),
+        view: (game) => game,
+        actions: { win: ({ game, seat }) => { game.winner = seat; } },
+        isOver: (game) => game.winner !== null
+    };
+    const games = { 'game-a': gameA, 'game-b': gameB, 'game-c': gameC };
+    const makeServer = () => createTestServer(gameA, { gameName: 'game-a', loadGame: (name) => games[name] ?? null });
+
+    it('ホストがロビーで別のゲームに変えられる（設定は新しいゲームの既定、対戦番号が増える）', async () => {
+        const server = makeServer();
+        const [a] = await server.createRoom(['あお', 'みどり']);
+        expect(a.last('lobby').game).toBe('game-a');
+        expect(a.last('lobby').settings).toEqual({ level: 1 });
+
+        await a.send('setGame', { game: 'game-b' });
+        const lobby = a.last('lobby');
+        expect(lobby.game).toBe('game-b');
+        expect(lobby.status).toBe('lobby');
+        expect(lobby.settings).toEqual({ mode: 'x' });
+        expect(lobby.matchId).toBe(1);
+        expect(lobby.players.map(player => player.ready)).toEqual([false, false]);
+        expect(server.store.rooms.get(lobby.roomCode).gameName).toBe('game-b');
+    });
+
+    it('ホスト以外は変えられず、観戦者も変えられない', async () => {
+        const server = makeServer();
+        const [a, b] = await server.createRoom(['あお', 'みどり']);
+        await b.send('setGame', { game: 'game-b' });
+        expect(b.last('error')).toMatchObject({ code: 'not_host' });
+        expect(a.last('lobby').game).toBe('game-a');
+
+        const spec = server.connect();
+        await spec.send('join', { roomCode: a.last('joined').roomCode, name: '見物', spectate: true });
+        await spec.send('setGame', { game: 'game-b' });
+        expect(spec.last('error')).toMatchObject({ code: 'spectator' });
+    });
+
+    it('対戦中は変えられない', async () => {
+        const server = makeServer();
+        const [a] = await server.createRoom(['あお', 'みどり']);
+        await a.send('start');
+        await a.send('setGame', { game: 'game-b' });
+        expect(a.last('error')).toMatchObject({ code: 'already_started' });
+        expect(a.last('lobby').game).toBe('game-a');
+    });
+
+    it('対戦後でも変えられ、対戦の状態は捨ててロビーに戻る', async () => {
+        const server = makeServer();
+        const [a] = await server.createRoom(['あお', 'みどり']);
+        await a.send('start');
+        await a.send('win');
+        expect(a.last('lobby').status).toBe('ended');
+        expect(server.store.rooms.get(a.last('joined').roomCode).game).not.toBeNull();
+
+        await a.send('setGame', { game: 'game-b' });
+        const lobby = a.last('lobby');
+        expect(lobby.game).toBe('game-b');
+        expect(lobby.status).toBe('lobby');
+        expect(lobby.matchId).toBe(2);
+        expect(server.store.rooms.get(lobby.roomCode).game).toBeNull();
+        expect(server.store.rooms.get(lobby.roomCode).carry).toBeNull();
+    });
+
+    it('知らないゲーム名は断られ、同じゲームへの変更は何もしない', async () => {
+        const server = makeServer();
+        const [a] = await server.createRoom(['あお', 'みどり']);
+        await a.send('setGame', { game: 'nope' });
+        expect(a.last('error')).toMatchObject({ code: 'unknown_game' });
+
+        const before = server.store.rooms.get(a.last('joined').roomCode).version;
+        const errorsBefore = a.all('error').length;
+        await a.send('setGame', { game: 'game-a' });
+        expect(a.all('error')).toHaveLength(errorsBefore); // 新しいエラーも送られない
+        expect(server.store.rooms.get(a.last('joined').roomCode).version).toBe(before);
+    });
+
+    it('人数が合わないゲームには変えられない', async () => {
+        const server = makeServer();
+        const [a] = await server.createRoom(['あお', 'みどり', 'き']);
+        await a.send('setGame', { game: 'game-b' }); // 2人専用に3人では変えられない
+        expect(a.last('error')).toMatchObject({ code: 'player_count_mismatch' });
+        expect(a.last('lobby').game).toBe('game-a');
+
+        const solo = makeServer();
+        const [one] = await solo.createRoom(['ひとり']);
+        await one.send('setGame', { game: 'game-c' }); // 3人以上が必要なのに1人では変えられない
+        expect(one.last('error')).toMatchObject({ code: 'player_count_mismatch' });
+    });
+
+    it('観戦者がいるとき、観戦できないゲームには変えられない（観戦者が抜ければ変えられる）', async () => {
+        const server = makeServer();
+        const [a] = await server.createRoom(['あお', 'みどり']);
+        const code = a.last('joined').roomCode;
+        const spec = server.connect();
+        await spec.send('join', { roomCode: code, name: '見物', spectate: true });
+        expect(spec.last('joined').spectator).toBe(true);
+
+        await a.send('setGame', { game: 'game-b' });
+        expect(a.last('error')).toMatchObject({ code: 'spectate_unavailable' });
+
+        await spec.send('leave');
+        await a.send('setGame', { game: 'game-b' });
+        expect(a.last('lobby').game).toBe('game-b');
+    });
+
+    it('CPU を使えないゲームに変えると CPU が外れる', async () => {
+        const server = makeServer();
+        const [a] = await server.createRoom(['あお', 'みどり']);
+        await a.send('addCpu');
+        expect(a.last('lobby').players.map(player => player.name)).toEqual(['あお', 'みどり', 'CPU1']);
+
+        await a.send('setGame', { game: 'game-b' });
+        expect(a.last('lobby').game).toBe('game-b');
+        expect(a.last('lobby').players.map(player => player.name)).toEqual(['あお', 'みどり']);
     });
 });

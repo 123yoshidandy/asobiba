@@ -69,7 +69,7 @@ const send = async (command) => {
         if (IndexName !== 'OpenRooms') throw new Error('偽の DynamoDB が知らない索引: ' + IndexName);
         const Items = [...fake.items.values()].filter((item) => item.openList === v[':open'] && item.expiresAt > v[':now'])
             .sort((a, b) => b.openAt - a.openAt).slice(0, Limit)
-            .map(({ pk, openList, openAt, code, expiresAt, lobbyEntry }) => copy({ pk, openList, openAt, code, expiresAt, lobbyEntry }));
+            .map(({ pk, openList, openAt, code, gameName, expiresAt, lobbyEntry }) => copy({ pk, openList, openAt, code, gameName, expiresAt, lobbyEntry }));
         return { Items };
     }
     const { Key, Item, ConditionExpression, ExpressionAttributeValues: values = {} } = command.input;
@@ -137,7 +137,7 @@ after(() => {
     if (dir) rmSync(dir, { recursive: true, force: true });
 });
 
-test('server/src/handler.js のあるゲームが全部、別の chunk になる', () => {
+test('オンライン対戦のあるゲームの定義（game-definition.js）が全部、別の chunk になる', () => {
     assert.ok(built.games.length > 0);
     assert.deepEqual(built.missing, []);
     assert.equal(new Set(built.chunkOf.values()).size, built.games.length);
@@ -148,12 +148,13 @@ test('?game=azul でつなぐと受け付け、接続のゲームを GAME#接続
     assert.equal(fake.items.get('GAME#c-azul')?.game, 'azul');
 });
 
-test('azul の接続で部屋を作ると、部屋のキーに azul が付き、返事が送られる', async () => {
+test('azul の接続で部屋を作ると、部屋のキーはゲームに縛られず、gameName に azul が入り、返事が送られる', async () => {
     const result = await handler(event('$default', 'c-azul', { body: JSON.stringify({ action: 'create', name: 'テスト' }) }));
     assert.equal(result.statusCode, 200);
     const rooms = [...fake.items.keys()].filter((key) => key.startsWith('ROOM#'));
     assert.equal(rooms.length, 1);
-    assert.match(rooms[0], /^ROOM#azul#/);
+    assert.match(rooms[0], /^ROOM#\d{4}$/);
+    assert.equal(fake.items.get(rooms[0]).gameName, 'azul');
     assert.ok(fake.sent.some(({ connectionId, message }) => connectionId === 'c-azul' && message.type === 'joined'));
 });
 
@@ -173,15 +174,15 @@ test('$disconnect で GAME#接続ID を消す', async () => {
     assert.equal(fake.items.has('GAME#c-azul'), false);
 });
 
-test('前からの7本も、部屋のキーにゲームの名前が付く（keyPrefix）', async () => {
+test('前からのゲーム（LEGACY_GAMES）も、部屋のキーはゲームに縛られず、gameName にゲームの名前が入る', async () => {
     for (const game of Object.keys(LEGACY_GAMES)) {
         const connectionId = `c-legacy-${game}`;
         assert.equal((await handler(event('$connect', connectionId, { game }))).statusCode, 200, game);
         await handler(event('$default', connectionId, { body: JSON.stringify({ action: 'create', name: 'テスト' }) }));
         const roomCode = fake.items.get(`CONN#${connectionId}`)?.roomCode;
         assert.ok(roomCode, game);
-        assert.ok(fake.items.has(`ROOM#${game}#${roomCode}`), game);
-        assert.equal(fake.items.has(`ROOM#${roomCode}`), false, game);
+        assert.equal(fake.items.get(`ROOM#${roomCode}`)?.gameName, game, game);
+        assert.equal(fake.items.has(`ROOM#${game}#${roomCode}`), false, game);
     }
 });
 

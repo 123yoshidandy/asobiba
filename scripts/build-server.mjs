@@ -3,7 +3,7 @@
 // - 入口は server/dist/handler.mjs（template.yaml の Handler: handler.handler）と、
 //   利用者ごとの記録の HTTP API の server/dist/stats-handler.mjs（Handler: stats-handler.handler。docs/user-stats.md）
 // - @aws-sdk/* は Lambda の実行環境にあるので束ねない
-// - 束ねた後で、server/src/handler.js のあるゲームが全部 chunk になったかを確かめ、欠けていれば失敗する
+// - 束ねた後で、オンライン対戦のあるゲームの定義（game-definition.js）が全部 chunk になったかを確かめ、欠けていれば失敗する
 //   （esbuild が import() の形をまとめられないと、実行時に読み込みで失敗し、そのゲームの接続が 400 になるため）
 // 使い方: npm run build:server   （node scripts/build-server.mjs [出力先のフォルダ]）
 import { build } from 'esbuild';
@@ -13,9 +13,9 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 
-// server/src/handler.js のあるゲーム（オンライン対戦を入れたゲーム）
+// server/src/game-definition.js のあるゲーム（オンライン対戦を入れたゲーム。入口は定義を読み込む）
 export const onlineGames = () => readdirSync(join(root, 'games'))
-    .filter((name) => existsSync(join(root, 'games', name, 'server', 'src', 'handler.js')))
+    .filter((name) => existsSync(join(root, 'games', name, 'server', 'src', 'game-definition.js')))
     .sort();
 
 export async function buildServer({ outdir = join(root, 'server', 'dist') } = {}) {
@@ -36,10 +36,10 @@ export async function buildServer({ outdir = join(root, 'server', 'dist') } = {}
         logLevel: 'warning'
     });
 
-    // ゲームの handler.js を入口に持つ chunk を、ゲームごとに探す
+    // ゲームの定義（game-definition.js）を入口に持つ chunk を、ゲームごとに探す
     const chunkOf = new Map();
     for (const [file, output] of Object.entries(result.metafile.outputs)) {
-        const match = output.entryPoint?.match(/^games\/([^/]+)\/server\/src\/handler\.js$/);
+        const match = output.entryPoint?.match(/^games\/([^/]+)\/server\/src\/game-definition\.js$/);
         if (match) chunkOf.set(match[1], relative(outdir, resolve(root, file)));
     }
     const games = onlineGames();

@@ -29,9 +29,21 @@ export class MemoryStore {
         return clone(this.rooms.get(this.roomKey(code))) ?? null;
     }
 
+    // 移行前のキー（ゲーム#部屋番号）で保存された部屋を読む（DynamoStore の getLegacyRoom と同じ形）
+    async getLegacyRoom(game, code) {
+        this.reads++;
+        return clone(this.rooms.get(`${game}#${code}`)) ?? null;
+    }
+
     // 新しい部屋（previousVersion が 0）は、同じ番号の部屋がないか、あっても期限を過ぎているときだけ作る
-    async putRoom(room, previousVersion, nowSeconds = Math.floor(Date.now() / 1000)) {
+    // legacy: 移行前のキーから読んだ部屋を今のキーへ移す保存。今のキーにまだなければ、そのまま書ける
+    async putRoom(room, previousVersion, nowSeconds = Math.floor(Date.now() / 1000), { legacy = false } = {}) {
         const current = this.rooms.get(this.roomKey(room.code));
+        if (legacy && !current) {
+            this.writes++;
+            this.rooms.set(this.roomKey(room.code), clone(room));
+            return;
+        }
         const expired = current?.expiresAt !== undefined && current.expiresAt <= nowSeconds;
         const currentVersion = !current || (previousVersion === 0 && expired) ? 0 : current.version;
         if (currentVersion !== previousVersion) {
@@ -51,7 +63,7 @@ export class MemoryStore {
     }
 
     // 全ゲームの、ロビーで人を待っている部屋（新しい順。DynamoStore の listOpenRooms と同じ形）
-    // 共有の保存場所のキーは「ゲーム#部屋番号」なので、そこからゲームの名前を取る（頭のない部屋は載せない）
+    // ゲームの名前は部屋の gameName から取る。移行前の部屋（キーが「ゲーム#部屋番号」）だけ、キーから取る
     async listOpenRooms(nowSeconds = Math.floor(Date.now() / 1000), { limit = 50 } = {}) {
         this.reads++;
         return [...this.rooms.entries()]

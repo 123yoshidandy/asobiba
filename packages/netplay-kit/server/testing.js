@@ -24,12 +24,14 @@ export function createSeededRandom(seed = 1) {
 }
 
 // options の store などは、RoomService にそのまま渡す（保存がぶつかる場合を試すときなど）
-export function createTestServer(game, { now = 1_000_000, seed = 1, store = new MemoryStore(), ...options } = {}) {
+// gameName は、作った部屋の gameName になる（省略すると 'test'。記録のゲーム名を確かめるテストで使う）
+export function createTestServer(game, { now = 1_000_000, seed = 1, store = new MemoryStore(), gameName = 'test', ...options } = {}) {
     const clock = { now };
     const inboxes = new Map();
     let tokenCount = 0;
     const service = new RoomService({
-        game,
+        loadGame: (name) => (name === gameName ? game : null),
+        defaultGame: gameName,
         store,
         send: async (connectionId, message) => {
             const inbox = inboxes.get(connectionId);

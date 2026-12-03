@@ -69,11 +69,16 @@ describe('保存先の listOpenRooms', () => {
     it('メモリ：全ゲームの載せる部屋を新しい順に返し、期限切れと頭のない部屋は除く', async () => {
         const shared = new MemoryStore();
         const now = { t: 1_000_000 };
-        const serviceOf = (name) => new RoomService({ game: smallGame, store: new MemoryStore({ keyPrefix: name, from: shared }), send: async () => {}, now: () => now.t });
-        await serviceOf('azul').handle('c1', { action: 'create', name: 'あお' });
+        // 部屋の処理は全ゲームで1つ。接続のゲームは、部屋を作るときに渡す
+        const service = new RoomService({ loadGame: () => smallGame, store: shared, send: async () => {}, now: () => now.t });
+        await service.handle('c1', { action: 'create', name: 'あお' }, { game: 'azul' });
         now.t += 1000;
-        await serviceOf('go').handle('c2', { action: 'create', name: 'しろ' });
-        await new RoomService({ game: smallGame, store: shared, send: async () => {} }).handle('c3', { action: 'create', name: '頭なし' });
+        await service.handle('c2', { action: 'create', name: 'しろ' }, { game: 'go' });
+        // ゲームの分からない部屋（gameName がなく、キーにもゲームの名前がない）は載せない
+        shared.rooms.set('9999', {
+            code: '9999', version: 1, status: 'lobby', createdAt: now.t, expiresAt: Math.floor(now.t / 1000) + 3600,
+            openList: OPEN_LIST, openAt: now.t, lobbyEntry: { hostName: '頭なし', players: 1, maxPlayers: 3 }, players: []
+        });
 
         const rooms = await shared.listOpenRooms(Math.floor(now.t / 1000));
         expect(rooms.map(r => [r.game, r.hostName, r.players, r.maxPlayers])).toEqual([['go', 'しろ', 1, 3], ['azul', 'あお', 1, 3]]);
@@ -81,31 +86,47 @@ describe('保存先の listOpenRooms', () => {
         expect(await shared.listOpenRooms(Math.floor(now.t / 1000) + 3 * 24 * 3600)).toEqual([]);
     });
 
-    it('DynamoDB：索引 OpenRooms を1回 Query し（Scan しない）、キーからゲームを取る', async () => {
+    it('DynamoDB：索引 OpenRooms を Query し、索引に gameName がない部屋は元のテーブルから読む（移行前の部屋はキーから）', async () => {
         const sent = [];
         const client = {
             async send(command) {
                 sent.push(command);
+                if (command.name === 'Get') {
+                    // ROOM#5678 だけ元のテーブルに残っている。ROOM#7777 は消えている
+                    return command.input.Key.pk === 'ROOM#5678'
+                        ? { Item: { pk: 'ROOM#5678', gameName: 'go', openAt: 4, lobbyEntry: { hostName: '古い', players: 1, maxPlayers: 2 } } }
+                        : {};
+                }
                 return { Items: [
+                    { pk: 'ROOM#9999', gameName: 'go', openAt: 6, lobbyEntry: { hostName: 'しろ', players: 1, maxPlayers: 2 } },
                     { pk: 'ROOM#azul#1234', openAt: 5, lobbyEntry: { hostName: 'あお', players: 1, maxPlayers: 4 } },
-                    { pk: 'ROOM#5678', openAt: 4, lobbyEntry: { hostName: '古い', players: 1, maxPlayers: 2 } }
+                    { pk: 'ROOM#5678', openAt: 4, lobbyEntry: { hostName: '古い', players: 1, maxPlayers: 2 } },
+                    { pk: 'ROOM#7777', openAt: 3, lobbyEntry: { hostName: '消えた', players: 1, maxPlayers: 2 } }
                 ] };
             }
         };
         const rooms = await new DynamoStore('rooms', client).listOpenRooms(100, { limit: 30 });
-        expect(rooms).toEqual([{ game: 'azul', roomCode: '1234', hostName: 'あお', players: 1, maxPlayers: 4, createdAt: 5 }]);
-        expect(sent).toHaveLength(1);
-        expect(sent[0].name).toBe('Query');
+        expect(rooms).toEqual([
+            { game: 'go', roomCode: '9999', hostName: 'しろ', players: 1, maxPlayers: 2, createdAt: 6 },
+            { game: 'azul', roomCode: '1234', hostName: 'あお', players: 1, maxPlayers: 4, createdAt: 5 },
+            { game: 'go', roomCode: '5678', hostName: '古い', players: 1, maxPlayers: 2, createdAt: 4 }
+        ]);
+        expect(sent.map(command => command.name)).toEqual(['Query', 'Get', 'Get']);
         expect(sent[0].input).toMatchObject({
             TableName: 'rooms', IndexName: OPEN_ROOMS_INDEX, KeyConditionExpression: '#openList = :open',
             ExpressionAttributeValues: { ':open': 'OPEN', ':now': 100 }, ScanIndexForward: false, Limit: 30
         });
+        expect(sent[1].input).toMatchObject({ TableName: 'rooms', Key: { pk: 'ROOM#5678' }, ConsistentRead: true });
     });
 
     it('一覧の1行は、形の違うキーと項目を載せない', () => {
         expect(openRoomOf({ pk: 'ROOM#Azul#1234', lobbyEntry: {} })).toBeNull();
         expect(openRoomOf({ pk: 'ROOM#azul#1234' })).toBeNull();
         expect(openRoomOf({ pk: 'CONN#x', lobbyEntry: {} })).toBeNull();
+        expect(openRoomOf({ pk: 'ROOM#1234', lobbyEntry: {} })).toBeNull(); // ゲームの名前がどこにもない
+        expect(openRoomOf({ pk: 'ROOM#1234', gameName: 'Azul', lobbyEntry: {} })).toBeNull(); // 形の違う名前
+        expect(openRoomOf({ pk: 'ROOM#1234', gameName: 'azul', lobbyEntry: { hostName: 'あお', players: 1, maxPlayers: 4 } }))
+            .toEqual({ game: 'azul', roomCode: '1234', hostName: 'あお', players: 1, maxPlayers: 4, createdAt: null });
     });
 });
 

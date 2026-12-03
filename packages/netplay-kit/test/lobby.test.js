@@ -1,7 +1,7 @@
 import { describe, it, expect, afterEach, beforeEach, beforeAll, afterAll } from 'vitest';
 import { resolveOnlineServerUrl, OnlineGameController, NetplayLobby } from '../client/netplay-lobby.js';
 import NetplayClient from '../client/netplay-client.mjs';
-import { startDevServer } from '../server/dev-server.js';
+import { startDevServer, startMultiDevServer } from '../server/dev-server.js';
 import raceGame from '../examples/race-game.js';
 import { installFakeDom, visibleText } from './fixtures/fake-dom.mjs';
 
@@ -293,5 +293,154 @@ describe('NetplayLobby の入口：待っている部屋がなければ、すぐ
         await new Promise(resolve => setTimeout(resolve, 100));
         expect(lobby.mode).toBe('menu');
         expect(lobby.controller.net.isInRoom()).toBe(false);
+    });
+});
+
+describe('NetplayLobby のゲームの変更（setGame）', () => {
+    // 2〜4人、CPU可、観戦可。設定は level
+    const gameA = {
+        minPlayers: 2, maxPlayers: 4, allowCpu: true, maxSpectators: 2,
+        settings: { defaults: () => ({ level: 1 }) },
+        create: () => ({ winner: null }),
+        view: (game) => game,
+        actions: { win: ({ game, seat }) => { game.winner = seat; } },
+        isOver: (game) => game.winner !== null
+    };
+    // 2人専用、CPU不可、観戦不可。設定は mode
+    const gameB = {
+        minPlayers: 2, maxPlayers: 2,
+        settings: { defaults: () => ({ mode: 'x' }) },
+        create: () => ({ winner: null }),
+        view: (game) => game,
+        actions: { win: ({ game, seat }) => { game.winner = seat; } },
+        isOver: (game) => game.winner !== null
+    };
+    const games = { 'game-a': gameA, 'game-b': gameB };
+
+    let dev;
+    let url;
+    let dom;
+    let navigated;
+    const opened = [];
+    const savedFetch = globalThis.fetch;
+
+    beforeAll(async () => {
+        const port = 22787 + Math.floor(Math.random() * 1000);
+        dev = startMultiDevServer({ load: (name) => games[name] ?? null, port, log: () => {} });
+        await new Promise(resolve => {
+            if (dev.server.listening) resolve();
+            else dev.server.once('listening', resolve);
+        });
+        url = `ws://localhost:${port}`;
+    });
+    afterAll(() => dev.close());
+    afterEach(() => {
+        opened.splice(0).forEach(item => item.close());
+        dom?.restore();
+        dom = null;
+        globalThis.fetch = savedFetch;
+    });
+
+    const newLobby = (options = {}) => {
+        const lobby = new NetplayLobby({
+            title: 'てすと', game: 'game-a', serverUrl: `${url}?game=game-a`, storageKey: 'test.setgame.lobby',
+            navigate: (next) => navigated.push(next), ...options
+        });
+        opened.push({ close: () => lobby.controller?.net.close() });
+        return lobby;
+    };
+    const stubGames = (list) => {
+        globalThis.fetch = async () => ({ ok: true, json: async () => list });
+    };
+
+    it('別のゲームのページの URL を作る（いまの URL のゲームの部分を置き換え、?server= は残し、?room= を付ける）', () => {
+        dom = installFakeDom({ href: 'https://123yoshidandy.github.io/web-games/game-a/?server=wss%3A%2F%2Fx.example%2Fprod&room=9999' });
+        const lobby = newLobby();
+        expect(lobby.gamePageUrl('game-b', '1234'))
+            .toBe('https://123yoshidandy.github.io/web-games/game-b/?server=wss%3A%2F%2Fx.example%2Fprod&room=1234');
+        expect(lobby.gamePageUrl('game-b', null))
+            .toBe('https://123yoshidandy.github.io/web-games/game-b/?server=wss%3A%2F%2Fx.example%2Fprod');
+
+        dom.restore();
+        dom = installFakeDom({ href: 'https://123yoshidandy.github.io/web-games/game-a/index.html' });
+        const second = newLobby();
+        expect(second.gamePageUrl('game-b', '1234')).toBe('https://123yoshidandy.github.io/web-games/game-b/index.html?room=1234');
+
+        // 同じゲームへの移動はしない
+        navigated = [];
+        second.moveToGame('game-a');
+        expect(navigated).toEqual([]);
+    });
+
+    it('ホストはロビーで別のゲームを選んで変えられ、全員がそのゲームのページへ移る', async () => {
+        navigated = [];
+        stubGames([{ game: 'game-a', name: 'エー' }, { game: 'game-b', name: 'ゴー' }]);
+        dom = installFakeDom({ storage: { 'netplay.name': 'あお' } });
+        const lobby = newLobby();
+        lobby.open();
+        await waitFor(() => lobby.mode === 'lobby');
+        const code = lobby.controller.lobby.roomCode;
+
+        // 2人そろえる（変える先のゲームは2人から）
+        const guest = new NetplayClient({ serverUrl: `${url}?game=game-a`, storageKey: 'test.setgame.guest' });
+        opened.push(guest);
+        await guest.joinRoom(code, 'みどり');
+        await waitFor(() => lobby.controller.lobby.players.length === 2);
+
+        // ホストだけ、ゲームを変える欄が出る
+        expect(lobby.ref('change-game').hidden).toBe(false);
+        await waitFor(() => lobby.ref('game-select').children.length > 1);
+        expect(lobby.ref('game-select').children.map(option => option.textContent)).toEqual(['ゲームを選ぶ', 'ゴー']);
+        expect(lobby.ref('game-input').hidden).toBe(true);
+
+        lobby.ref('game-select').value = 'game-b';
+        lobby.root.querySelector('[data-act="change-game"]').click();
+        await waitFor(() => navigated.length === 1);
+        const next = new URL(navigated[0]);
+        expect(next.pathname).toBe('/game-b/');
+        expect(next.searchParams.get('room')).toBe(code);
+    });
+
+    it('ゲームの一覧が読めなければ、名前を入れて変えられる', async () => {
+        navigated = [];
+        globalThis.fetch = async () => ({ ok: false });
+        dom = installFakeDom({ storage: { 'netplay.name': 'あお' } });
+        const lobby = newLobby();
+        lobby.open();
+        await waitFor(() => lobby.mode === 'lobby');
+        const code = lobby.controller.lobby.roomCode;
+
+        // 2人そろえる（変える先のゲームは2人から）
+        const guest = new NetplayClient({ serverUrl: `${url}?game=game-a`, storageKey: 'test.setgame.guest2' });
+        opened.push(guest);
+        await guest.joinRoom(code, 'みどり');
+        await waitFor(() => lobby.controller.lobby.players.length === 2);
+
+        await waitFor(() => !lobby.ref('game-input').hidden);
+        expect(lobby.ref('game-select').hidden).toBe(true);
+        expect(lobby.ref('game-note').hidden).toBe(false);
+
+        lobby.ref('game-input').value = 'game-b';
+        lobby.root.querySelector('[data-act="change-game"]').click();
+        await waitFor(() => navigated.length === 1);
+        expect(new URL(navigated[0]).searchParams.get('room')).toBe(code);
+    });
+
+    it('ホスト以外には、ゲームを変える欄は出ない', async () => {
+        navigated = [];
+        stubGames([{ game: 'game-b', name: 'ゴー' }]);
+        dom = installFakeDom({ storage: { 'netplay.name': 'あお' } });
+        const host = newLobby();
+        host.open();
+        await waitFor(() => host.mode === 'lobby');
+        const code = host.controller.lobby.roomCode;
+        dom.restore();
+
+        // 別の端末（保存先も別）で、招待URLから入る
+        dom = installFakeDom({ href: `http://localhost:5173/?room=${code}`, storage: { 'netplay.name': 'みどり' } });
+        const guest = newLobby({ storageKey: 'test.setgame.guest' });
+        expect(await guest.boot()).toBe(true);
+        await waitFor(() => guest.mode === 'lobby');
+        expect(guest.ref('change-game').hidden).toBe(true);
     });
 });

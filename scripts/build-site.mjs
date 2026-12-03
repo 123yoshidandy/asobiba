@@ -110,6 +110,10 @@ const filters = [
     group('label-sort', '並び', [chip('sort', '', '標準'), chip('sort', 'time', '短い順'), chip('sort', 'weight', 'かんたん順')])
 ].join('\n');
 
+// ゲームを変えるときの選択肢（各ゲームのロビーの画面が読む）。オンライン対戦のあるゲームだけ
+writeFileSync(join(site, 'games.json'), JSON.stringify(entries.filter(entry => entry.online)
+    .map(({ game, name }) => ({ game, name, online: true }))) + '\n');
+
 writeFileSync(join(site, 'index.html'), `<!DOCTYPE html>
 <html lang="ja">
 <head>
