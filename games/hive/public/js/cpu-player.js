@@ -2,21 +2,31 @@
  * CPU の手を決める（DOM に依存しない）
  * - ハイブには隠す情報がないので、盤の状態をそのまま読む
  * - ゲームの乱数は使わない。判断の揺れには、シードと手数と席から作った別の乱数を使う（記録の再現がずれないように）
- * - 方針：アルファベータ法で先を読む（やさしい：自分の1手だけ、ふつう：相手の応手まで2手）
+ * - 方針：アルファベータ法で先を読む（ふつう：相手の応手まで2手、つよい：3手）。やさしいは、ほとんどでたらめに選ぶ
  *   局面の値打ち＝相手の女王蜂のふさがり具合 − 自分の女王蜂のふさがり具合（ふさがるほど急に重く）
  *              ＋動ける駒の数（駒の種類で重みを付ける。アリ・カブトムシは重い）＋手持ちの駒の余裕
  * - 1手の考える時間は TIME_LIMIT_MS まで。読み切れなかったら、それまでで一番良い手にする
- * - やさしいは、評価の揺れが大きく、ときどき3番目までの手を選ぶ。どちらも、すぐ勝てる手は見逃さない
+ * - ふつう・つよいは、すぐ勝てる手は見逃さない。やさしいは、85% はでたらめな合法手で、15% だけふつうの手
  */
 
 import { legalActions, applyAction, articulationPoints, queenCell, neighbors, parseKey, positionKey, REPETITION_LIMIT, KINDS } from './rules.js';
 import { createRandom } from './random.js';
 
 export const PROFILES = {
-    easy: { depth: 1, noise: 6, sloppy: 0.35 },
+    // やさしい：ほとんど通る手からでたらめに選び、sensible の割合だけふつうの手を選ぶ
+    easy: { random: true, sensible: 0.15 },
     normal: { depth: 2, noise: 1, sloppy: 0 },
-    random: { random: true } // 通る手からでたらめに選ぶ（強さを測る比較用）
+    // つよい：3手読み（時間内に読み切れなければ2手読み）。揺れなし
+    strong: { depth: 3, noise: 0, sloppy: 0 },
+    random: { random: true } // 通る手からでたらめに選ぶ（強さを測る比較用。選べる強さではない）
 };
+
+// 保存や部屋の設定に残った古い強さの名前も、今の3段階に読み替える（知らない名前はふつう）
+export function normalizeLevel(id) {
+    if (id === 'easy' || id === 'practice' || id === 'novice' || id === '見習い') return 'easy';
+    if (id === 'strong' || id === 'hard' || id === 'expert' || id === 'master') return 'strong';
+    return 'normal';
+}
 
 export const TIME_LIMIT_MS = 800;
 const WIN = 100000;
@@ -124,13 +134,14 @@ export function scoreActions(state, depth, { deadline = Date.now() + TIME_LIMIT_
         const next = applyAction(state, action, { trackHistory: false });
         return { action, next, score: evaluate(next, color) };
     }).sort((a, b) => b.score - a.score);
-    if (depth >= 2) {
+    // 深さを2から順に深める。3手以上は、読み切れなかったらその手前の深さの結果を使う
+    for (let d = 2; d <= depth; d++) {
         const deeper = [];
         let alpha = -Infinity;
         try {
             for (const item of scored) {
                 // すぐ勝てる手は読まない
-                const v = item.next.result ? item.score : -search(item.next, depth - 1, -Infinity, -alpha + 0.001, deadline);
+                const v = item.next.result ? item.score : -search(item.next, d - 1, -Infinity, -alpha + 0.001, deadline);
                 deeper.push({ ...item, score: v });
                 if (v > alpha) alpha = v;
             }
@@ -138,9 +149,11 @@ export function scoreActions(state, depth, { deadline = Date.now() + TIME_LIMIT_
             scored = deeper.concat(scored.slice(deeper.length).map(x => ({ ...x, score: -Infinity }))).sort((a, b) => b.score - a.score);
         } catch (error) {
             if (!(error instanceof TimeUp)) throw error;
+            if (d > 2) break;
             // 読めた手は読んだ値、読めなかった手は1手の値から少し割り引いた値で比べる
             const done = new Set(deeper.map(x => x.action));
             scored = deeper.concat(scored.filter(x => !done.has(x.action)).map(x => ({ ...x, score: x.score - 50 }))).sort((a, b) => b.score - a.score);
+            break;
         }
     }
     return scored.map(({ action, score }) => ({ action, score }));
@@ -152,6 +165,7 @@ export function chooseCpuCommand(game, seat = game.current, profile = PROFILES.n
     if (actions.length === 0) return null;
     if (actions.length === 1) return actions[0];
     const random = cpuRandom(game, seat);
+    if (profile.sensible !== undefined) profile = random() < profile.sensible ? PROFILES.normal : PROFILES.random;
     if (profile.random) return actions[Math.floor(random() * actions.length)];
     const scored = scoreActions(state, profile.depth ?? 2);
     // すぐ勝てる手は必ず選ぶ

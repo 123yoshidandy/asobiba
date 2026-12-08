@@ -294,11 +294,6 @@ button.link { border: none; background: none; color: var(--muted); text-decorati
 .action button.primary { order: 2; }
 .recommended { outline: 3px solid #fff8d6; outline-offset: 1px; box-shadow: 0 0 0 5px rgba(243, 198, 78, .55), 0 0 14px 4px rgba(243, 198, 78, .75); }
 
-/* 動きの速さ（js/motion/motion.js の切り替え）を、人数などと同じ見た目にする */
-#motion-setting .motion-speed-options { display: flex; border-radius: 10px; background: rgba(0, 0, 0, .25); padding: 3px; gap: 2px; }
-#motion-setting .motion-speed button { border: none; background: none; border-radius: 8px; padding: 6px 10px; font-size: 14px; color: var(--muted); min-width: 40px; cursor: pointer; }
-#motion-setting .motion-speed button + button { border-left: none; }
-#motion-setting .motion-speed button[aria-pressed="true"] { color: #3b2a06; background: var(--gold); }
 
 /* 動きの速さが「なし」のとき（動きを減らす設定のときも）は、CSS の動きも止める。速さの倍率は --motion-scale（js/motion/motion.js） */
 :root[data-motion="off"] *, :root[data-motion="off"] *::before, :root[data-motion="off"] *::after { animation: none !important; transition: none !important; }

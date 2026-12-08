@@ -4,7 +4,8 @@
  * - ゲームの乱数は使わない。判断の揺れには、シードと手数と席から作った別の乱数を使う（記録の再現がずれないように）
  * - 方針：場と保管庫のギズモを「点と、これから働く見込み」で評価し、建てられる良いものがあれば建てる
  *         なければ、ねらうギズモに足りない色を取るか、保管するか、研究する
- * - 強すぎないように、強さごとに見落とし・評価の揺れ・建てられるのに見送る、といった誤りを混ぜる
+ * - 強さ：つよい＝見落としも見送りもなく、評価の揺れもほぼない。ふつう＝見落とし・評価の揺れ・建てられるのに見送る、といった誤りを混ぜる。
+ *         やさしい＝1割ほどだけふつうの手を打ち、あとは打てる手からでたらめに選ぶ
  */
 
 import {
@@ -14,14 +15,21 @@ import {
 import { createGameView } from './game-view.js';
 import { createRandom } from './random.js';
 
-// 強さ。easy・normal は画面で選べる。strong は見落としのない比較用（強さを測るときだけ使う）
+// 強さ（やさしい・ふつう・つよい）。sensible：ふつうの手を打つ割合（残りは、打てる手からでたらめに選ぶ）
 export const PROFILES = {
-    easy: { overlook: 0.35, noise: 0.6, skipBuild: 0.25, engineWeight: 0.5, plan: false },
+    easy: { overlook: 0.12, noise: 0.25, skipBuild: 0.05, engineWeight: 1, plan: true, sensible: 0.12 },
     normal: { overlook: 0.12, noise: 0.25, skipBuild: 0.05, engineWeight: 1, plan: true },
     strong: { overlook: 0, noise: 0.05, skipBuild: 0, engineWeight: 1.2, plan: true }
 };
-export const CPU_LEVELS = ['easy', 'normal'];
-export const CPU_LEVEL_NAMES = { easy: 'やさしい', normal: 'ふつう' };
+export const CPU_LEVELS = ['easy', 'normal', 'strong'];
+export const CPU_LEVEL_NAMES = { easy: 'やさしい', normal: 'ふつう', strong: 'つよい' };
+
+// 画面で選べる強さは3つ。古い保存や部屋の設定に残っている名前も読み替える（知らない名前はふつう）
+export function normalizeLevel(level) {
+    if (level === 'easy' || level === 'practice' || level === 'novice' || level === '見習い') return 'easy';
+    if (level === 'strong' || level === 'hard' || level === 'expert' || level === 'master') return 'strong';
+    return 'normal';
+}
 
 export const isCpuTurn = (game) => game.phase !== 'end' && game.players[game.current].isCPU;
 
@@ -33,12 +41,34 @@ function cpuRandom(game, seat) {
     return createRandom(h);
 }
 
-const profileOf = (game, seat) => PROFILES[game.players[seat].cpuLevel ?? 'normal'] ?? PROFILES.normal;
+const profileOf = (game, seat) => PROFILES[normalizeLevel(game.players[seat].cpuLevel)];
 
 // 手番の CPU の操作を1つ決める
 export function chooseCpuCommand(game, seat = game.current, profile = profileOf(game, seat)) {
-    const view = createGameView(game, seat);
-    return decide(view, seat, cpuRandom(game, seat), profile);
+    const random = cpuRandom(game, seat);
+    // やさしい：ほとんどは、打てる手からでたらめに選ぶ
+    if (profile.sensible !== undefined && random() >= profile.sensible) return randomCommands(game, seat, random)[0] ?? null;
+    return decide(createGameView(game, seat), seat, random, profile);
+}
+
+// 打てる手を、でたらめな順に並べる（建てる手には、払い方を付ける。払えない建てる手は外す）
+function randomCommands(game, seat, random) {
+    const me = game.players[seat];
+    const list = [];
+    simpleCommands(game, seat).forEach(command => {
+        if (command.type === 'build' || command.type === 'researchBuild') {
+            const source = command.type === 'researchBuild' ? 'research' : me.archive.includes(command.card) ? 'archive' : 'display';
+            const pay = paymentFor(me, command.card, source, game.used);
+            if (pay) list.push({ ...command, spend: pay.spend });
+        } else {
+            list.push(command);
+        }
+    });
+    for (let i = list.length - 1; i > 0; i--) {
+        const j = Math.floor(random() * (i + 1));
+        [list[i], list[j]] = [list[j], list[i]];
+    }
+    return list;
 }
 
 // CPU に1手打たせる。決めた手が断られたら、通る手を順に試す（必ず前に進める）
@@ -51,7 +81,7 @@ export function runCpuStep(game, seat = game.current, profile) {
         console.error(error);
     }
     if (command && game.applyCommand(seat, command)) return true;
-    return simpleCommands(game, seat).some(c => game.applyCommand(seat, c));
+    return randomCommands(game, seat, cpuRandom(game, seat)).concat(simpleCommands(game, seat)).some(c => game.applyCommand(seat, c));
 }
 
 // 今の場面で試せる手の一覧（通るとは限らない）。CPU の手が通らないときと、テストのランダムな試合に使う

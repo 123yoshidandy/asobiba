@@ -1,7 +1,7 @@
 /**
  * CPU 同士を多数回対戦させて、勝率・ルビー・手数・終わり方を数える
- * 使い方: node scripts/cpu-match.mjs [試合数] [人数] [席ごとの強さ（easy,hard,random）] [並び（short,order,random）]
- *   例: node scripts/cpu-match.mjs 100 3 hard,easy,easy
+ * 使い方: node scripts/cpu-match.mjs [試合数] [人数] [席ごとの強さ（easy,normal,strong,random）] [並び（short,order,random）]
+ *   例: node scripts/cpu-match.mjs 100 3 strong,normal,normal
  * 最初の手番はシードで変わるので、席による有利・不利は試合数で均される
  */
 
@@ -42,7 +42,7 @@ export function runMatches({ games, profiles, seedBase = 1, layout = 'short' }) 
 if (import.meta.url === `file://${process.argv[1]}`) {
     const games = Number(process.argv[2] ?? 100);
     const count = Number(process.argv[3] ?? 3);
-    const profiles = (process.argv[4] ?? Array(count).fill('hard').join(',')).split(',');
+    const profiles = (process.argv[4] ?? Array(count).fill('strong').join(',')).split(',');
     const layout = process.argv[5] ?? 'short';
     if (profiles.length !== count) throw new Error('席の数と強さの数が合いません');
     if (profiles.some(p => !PROFILES[p])) throw new Error(`強さは ${Object.keys(PROFILES).join('・')} のどれかです`);

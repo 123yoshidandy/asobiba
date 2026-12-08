@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import Game from '../public/js/game.js';
 import { createState, legalActions, applyAction, actionKey, neighbors } from '../public/js/rules.js';
-import { chooseCpuCommand, runCpuStep, scoreActions, PROFILES, isCpuTurn, TIME_LIMIT_MS } from '../public/js/cpu-player.js';
+import { chooseCpuCommand, runCpuStep, scoreActions, normalizeLevel, PROFILES, isCpuTurn, TIME_LIMIT_MS } from '../public/js/cpu-player.js';
 import { playMatch, runMatches } from '../scripts/cpu-match.mjs';
 
 const cpus = () => [{ name: 'A', isCPU: true }, { name: 'B', isCPU: true }];
@@ -54,15 +54,17 @@ describe('CPU', () => {
         }
     });
 
-    it('すぐ勝てる手は、やさしいでも必ず選ぶ', () => {
+    it('すぐ勝てる手は、ふつうでもつよいでも必ず選ぶ', () => {
         // 黒の女王蜂 (0,0) の5方向がふさがり、白のアリ (-1,2) が最後の (0,1) に入れる
         const around = neighbors('0,0').slice(0, 5).map((c, i) => [c, i % 2, ['A', 'G', 'S', 'B', 'G'][i]]);
         const s = position([['0,0', 1, 'Q'], ...around, ['2,-2', 0, 'Q'], ['-1,2', 0, 'A']]);
         for (let seed = 0; seed < 5; seed++) {
             const g = gameWith(s);
             g.options.seed = seed;
-            const command = chooseCpuCommand(g, g.current, PROFILES.easy);
-            expect(applyAction(s, command).result?.winner).toBe(0);
+            for (const profile of [PROFILES.normal, PROFILES.strong]) {
+                const command = chooseCpuCommand(g, g.current, profile);
+                expect(applyAction(s, command).result?.winner).toBe(0);
+            }
         }
     });
 
@@ -102,17 +104,24 @@ describe('CPU', () => {
         expect(isCpuTurn(g)).toBe(false);
     });
 
-    it('ふつうはやさしいに勝ち越し、やさしいはでたらめに勝ち越す', () => {
-        // 考える時間の打ち切り（Date.now）で結果が変わらないように、時計を止めて2手先まで読み切らせる
+    it('強さは3段階で、古い名前は読み替える', () => {
+        ['easy', 'practice', 'novice', '見習い'].forEach(id => expect(normalizeLevel(id)).toBe('easy'));
+        ['normal', 'random', 'unknown', undefined, null].forEach(id => expect(normalizeLevel(id)).toBe('normal'));
+        ['strong', 'hard', 'expert', 'master'].forEach(id => expect(normalizeLevel(id)).toBe('strong'));
+        expect(Object.keys(PROFILES)).toEqual(expect.arrayContaining(['easy', 'normal', 'strong']));
+    });
+
+    it('つよいはふつうに、ふつうはやさしいに勝ち越す', () => {
+        // 考える時間の打ち切り（Date.now）で結果が変わらないように、時計を止めて読み切らせる
         // （マシンの速さに左右されず、同じシードなら同じ対局になる）
         vi.useFakeTimers({ toFake: ['Date'] });
         try {
+            const s = runMatches({ games: 2, profiles: ['strong', 'normal'] });
+            expect(s.wins[0]).toBeGreaterThan(s.wins[1]);
             const a = runMatches({ games: 6, profiles: ['normal', 'easy'] });
-            expect(a.wins[0]).toBeGreaterThan(a.wins[1]);
-            const b = runMatches({ games: 6, profiles: ['easy', 'random'] });
-            expect(b.wins[0]).toBeGreaterThanOrEqual(5);
+            expect(a.wins[0]).toBeGreaterThanOrEqual(5);
         } finally {
             vi.useRealTimers();
         }
-    });
+    }, 60000);
 });

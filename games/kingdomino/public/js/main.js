@@ -4,6 +4,7 @@
  */
 
 import LocalGameController from './game-controller.js';
+import { normalizeLevel } from './cpu-player.js';
 import { DOMINOES, DIRS, KINGDOM_SIZE, TERRAIN_NAMES, BONUS, dominoCells, MIN_PLAYERS, MAX_PLAYERS } from './game.js';
 import { measureBefore, playAfter } from './motion.js';
 import * as Motion from './motion/motion.js';
@@ -28,6 +29,7 @@ const app = {
     resultTimer: null, // 結果表示の待ち（Motion.afterIdle の取り消し）
     settings: { count: 2, level: 'normal', rules: { middleKingdom: false, harmony: false }, ...storage.load('settings', {}) }
 };
+app.settings.level = normalizeLevel(app.settings.level);
 
 const escapeHtml = text => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
 
@@ -573,7 +575,6 @@ function init() {
     const applyScale = () => document.documentElement.style.setProperty('--motion-scale', String(Motion.speedScale()));
     applyScale();
     Motion.onSpeedChange(applyScale);
-    Motion.mountSpeedSetting($('#motion-setting'), { label: '' });
     $('#count-select').addEventListener('click', event => {
         const button = event.target.closest('button');
         if (!button) return;
@@ -584,7 +585,7 @@ function init() {
     $('#level-select').addEventListener('click', event => {
         const button = event.target.closest('button');
         if (!button) return;
-        app.settings.level = button.dataset.value;
+        app.settings.level = normalizeLevel(button.dataset.value);
         storage.save('settings', app.settings);
         renderTitle();
     });

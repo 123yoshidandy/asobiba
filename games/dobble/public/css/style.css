@@ -201,13 +201,6 @@ main { height: 100%; }
     *, *::before, *::after { animation: none !important; transition: none !important; }
 }
 
-/* 動きの速さ（js/motion/motion.js の切り替え）を、人数などと同じ見た目にする */
-#motion-setting { flex: 1; display: flex; }
-#motion-setting .motion-speed { flex: 1; display: flex; }
-#motion-setting .motion-speed-options { flex: 1; display: flex; background: rgba(0, 0, 0, .25); border-radius: 10px; padding: 3px; gap: 3px; }
-#motion-setting .motion-speed button { flex: 1; min-height: 34px; border: 0; border-radius: 8px; background: transparent; color: var(--muted); font-size: 14px; padding: 0 4px; cursor: pointer; }
-#motion-setting .motion-speed button + button { border-left: none; }
-#motion-setting .motion-speed button[aria-pressed="true"] { background: var(--secondary); color: #fff; font-weight: 800; }
 
 /* 動きの速さが「なし」のとき（動きを減らす設定のときも）は、CSS の動きも止める。速さの倍率は --motion-scale（js/motion/motion.js） */
 :root[data-motion="off"] *, :root[data-motion="off"] *::before, :root[data-motion="off"] *::after { animation: none !important; transition: none !important; }

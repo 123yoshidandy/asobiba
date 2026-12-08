@@ -2,7 +2,7 @@
 /**
  * CPU 同士の試合をたくさん回して、強さ（勝率・平均点）と速さ、止まらずに終わるかを測る
  *
- * 使い方：node scripts/cpu-sim.mjs [試合数] [強さの並び（カンマ区切り）]
+ * 使い方：node scripts/cpu-sim.mjs [試合数] [強さの並び（easy・normal・strong・random のカンマ区切り）]
  *   例：node scripts/cpu-sim.mjs 400 normal,easy,normal,easy
  * 席の順番による有利・不利を消すため、試合ごとに強さの並びをずらす
  */

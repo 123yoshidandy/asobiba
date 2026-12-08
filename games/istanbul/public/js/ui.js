@@ -9,7 +9,7 @@ import {
     PLACES, GOODS, GOOD_NAMES, BONUS_CARDS, TILE_NAMES, TILE_TEXTS, MOSQUE_TILES, LAYOUT_NAMES, FOUNTAIN, POLICE,
     GEM_MAX, EXTENSION_COST, MAX_EXTENSIONS, SMALL_PAY, LARGE_PAY
 } from './data.js';
-import { LEVELS } from './cpu-player.js';
+import { LEVELS, normalizeLevel } from './cpu-player.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { currentUser, recordResult, outcomeFromWinners } from './netplay/user-stats.js';
@@ -68,12 +68,12 @@ const chanceAtLeast = (n) => {
 };
 
 function loadSettings() {
-    const fallback = { count: 3, level: 'hard', layout: 'short' };
+    const fallback = { count: 3, level: 'normal', layout: 'short' };
     try {
         const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
         return {
             count: Number.isInteger(saved.count) && saved.count >= MIN_PLAYERS && saved.count <= MAX_PLAYERS ? saved.count : fallback.count,
-            level: Object.hasOwn(LEVELS, saved.level) ? saved.level : fallback.level,
+            level: normalizeLevel(saved.level),
             layout: Object.hasOwn(LAYOUT_NAMES, saved.layout) ? saved.layout : fallback.layout
         };
     } catch {
@@ -118,7 +118,6 @@ export default class UI {
             }
         });
         this.bindStatic();
-        Motion.mountSpeedSetting($('#motion-setting'), { label: '' });
         this.renderTitleArt();
     }
 

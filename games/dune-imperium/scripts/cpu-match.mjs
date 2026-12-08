@@ -1,7 +1,7 @@
 /**
  * CPU 同士を多数回対戦させて、勝率と平均点を数える（進まなくなった試合も数える）
  * 席の並び（先手番はシードで決まる）で有利不利が出ないように、試合ごとに強さの並びを1つずつずらす
- * 使い方: node scripts/cpu-match.mjs [試合数] [強さの並び（easy,normal,...）]
+ * 使い方: node scripts/cpu-match.mjs [試合数] [強さの並び（easy,normal,strong）]
  *   例: node scripts/cpu-match.mjs 100 easy,normal,normal
  */
 

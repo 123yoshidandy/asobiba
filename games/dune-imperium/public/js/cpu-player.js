@@ -2,7 +2,8 @@
  * CPU とヒント（DOM に依存しない）
  * 効果の部品ごとに「今の自分にとっての値打ち」を見積もり、一番値打ちの高い手を選ぶ
  *   ふつう：いつも一番の手。戦いでは、順位が上がるときだけ戦闘の陰謀カードを使う
- *   やさしい：上位の手から迷って選ぶ。買い物や紛争に送る部隊も気まぐれで、戦闘の陰謀カードは使わない
+ *   つよい：ふつうと同じ見積もりで、陰謀カードをもっと高く見る（試合で測ると、陰謀カードを手に入れ・使う方が勝ちやすい）
+ *   やさしい：1割ほどだけふつうの手を打ち、あとは打てる手からでたらめに選ぶ
  * 迷いには、ゲームの乱数ではなく、手数と席から作った別の乱数を使う（ゲームの乱数を消費すると、記録の再現がずれる）
  */
 
@@ -10,7 +11,19 @@ import { CARD_BY_ID, SPACE_BY_ID, INTRIGUE_BY_ID, CONFLICT_BY_ID, LEADER_BY_ID, 
 import { canPay } from './game.js';
 import { createRandom } from './random.js';
 
-export const CPU_LEVELS = ['easy', 'normal'];
+export const CPU_LEVELS = ['easy', 'normal', 'strong'];
+const EASY_SENSIBLE = 0.12; // やさしいが、ふつうの手を打つ割合
+
+// 画面で選べる強さは3つ。古い保存や部屋の設定に残っている名前も読み替える（知らない名前はふつう）
+export function normalizeLevel(level) {
+    if (level === 'easy' || level === 'practice' || level === 'novice' || level === '見習い') return 'easy';
+    if (level === 'strong' || level === 'hard' || level === 'expert' || level === 'master') return 'strong';
+    return 'normal';
+}
+
+// 陰謀カード1枚の値打ち（つよいは高く見る。chooseCommand が強さに合わせて決め、終わったら戻す）
+const INTRIGUE_WORTH = { normal: 1.6, strong: 5 };
+let intrigueWorth = INTRIGUE_WORTH.normal;
 
 const TRASH_ORDER = ['dagger', 'recon', 'dunePlanet', 'diplomacy', 'convincing'];
 
@@ -58,7 +71,7 @@ function atomValue(game, seat, e, ctx) {
     if (e.water) return e.water * unitValue(game, p, 'water');
     if (e.troops) return e.troops * (0.9 + level * 0.25);
     if (e.draw) return e.draw * (game.phase === 'turns' && !p.hasRevealed ? 1.3 : 0.2);
-    if (e.intrigue) return e.intrigue * 1.6;
+    if (e.intrigue) return e.intrigue * intrigueWorth;
     if (e.vp) return e.vp * 7;
     if (e.persuasion) return e.persuasion * 0.9;
     if (e.swords) return e.swords * (p.troopsIn > 0 ? 0.6 : 0.25);
@@ -136,29 +149,16 @@ function randomFor(game, seat) {
     return createRandom((game.commands.length * 7919 + seat * 104729 + game.round * 31 + 17) >>> 0);
 }
 
-// やさしい：上位3つから、上ほど選ばれやすく選ぶ
-function pickEasy(list, rand) {
-    const top = list.slice(0, 3);
-    const weights = [0.55, 0.3, 0.15].slice(0, top.length);
-    let r = rand() * weights.reduce((a, b) => a + b, 0);
-    for (let i = 0; i < top.length; i++) {
-        r -= weights[i];
-        if (r <= 0) return top[i].item;
-    }
-    return top[0].item;
-}
-
-function choosePending(game, seat, level, rand) {
+function choosePending(game, seat) {
     const pd = game.pending;
     const p = game.players[seat];
-    const easy = level === 'easy';
     const index = (() => {
         switch (pd.kind) {
             case 'deploy':
-                return easy ? Math.floor(rand() * pd.options.length) : pd.options.length - 1;
+                return pd.options.length - 1;
             case 'faction': {
                 const list = ranked(pd.options.map((f, i) => i), i => influenceValue(game, seat, pd.options[i]));
-                return easy ? pickEasy(list, rand) : list[0].item;
+                return list[0].item;
             }
             case 'pay':
                 return valueOf(game, seat, pd.then, pd.ctx) > costValue(pd.cost, game, p) - 0.2 ? 0 : 1;
@@ -167,7 +167,6 @@ function choosePending(game, seat, level, rand) {
                 return list[0].item;
             }
             case 'trash': {
-                if (easy && rand() < 0.5) return pd.options.length - 1;
                 for (const id of TRASH_ORDER) {
                     const i = pd.options.findIndex(o => o.id === id && o.zone !== 'hand');
                     if (i >= 0) return i;
@@ -179,7 +178,7 @@ function choosePending(game, seat, level, rand) {
                 return pd.options.length - 1;
             }
             case 'sell':
-                return easy ? Math.floor(rand() * pd.options.length) : pd.options.length - 1;
+                return pd.options.length - 1;
             default:
                 return 0;
         }
@@ -187,8 +186,7 @@ function choosePending(game, seat, level, rand) {
     return { type: 'choose', index };
 }
 
-function chooseCombat(game, seat, level) {
-    if (level === 'easy') return { type: 'pass' };
+function chooseCombat(game, seat) {
     const p = game.players[seat];
     const mine = game.strength(seat);
     const others = game.players.filter(o => o.id !== seat).map(o => game.strength(o.id));
@@ -206,9 +204,8 @@ function chooseCombat(game, seat, level) {
     return best ? { type: 'combat', index: best.index } : { type: 'pass' };
 }
 
-function chooseTurn(game, seat, level, rand) {
+function chooseTurn(game, seat) {
     const p = game.players[seat];
-    const easy = level === 'easy';
     if (game.stage === 'buy') {
         const slots = [...game.row.map((_, i) => i), ...RESERVE.map(c => c.id)];
         const buys = slots.filter(slot => {
@@ -218,7 +215,6 @@ function chooseTurn(game, seat, level, rand) {
         if (!buys.length) return { type: 'done' };
         const idOf = (slot) => (Number.isInteger(slot) ? game.row[slot] : slot);
         const list = ranked(buys, slot => cardWorth(idOf(slot)) + CARD_BY_ID[idOf(slot)].cost * 0.35);
-        if (easy) return rand() < 0.2 ? { type: 'done' } : { type: 'buy', slot: pickEasy(list, rand) };
         return { type: 'buy', slot: list[0].item };
     }
     // 策略の陰謀カード：得になるものは番の初めに使う
@@ -226,23 +222,37 @@ function chooseTurn(game, seat, level, rand) {
         const c = INTRIGUE_BY_ID[id];
         return c.kind === 'plot' && valueOf(game, seat, c.effects) > 0.3;
     });
-    if (plot >= 0 && (!easy || rand() < 0.5)) return { type: 'plot', index: plot };
+    if (plot >= 0) return { type: 'plot', index: plot };
     const placements = game.legalPlacements(seat);
     if (!placements.length) return { type: 'reveal' };
     const list = ranked(placements, m => placementValue(game, seat, m));
     if (list[0].v < -0.5) return { type: 'reveal' };
-    const move = easy ? pickEasy(list, rand) : list[0].item;
+    const move = list[0].item;
     return { type: 'agent', card: move.card, space: move.space };
 }
 
 // その席の手を選ぶ（状態は変えない）。打てる手がなければ null
 export function chooseCommand(game, seat, level = 'normal') {
     if (!game.actors().includes(seat)) return null;
+    level = normalizeLevel(level);
     const rand = randomFor(game, seat);
-    if (game.pending) return choosePending(game, seat, level, rand);
-    if (game.phase === 'combat') return chooseCombat(game, seat, level);
-    if (game.phase === 'turns') return chooseTurn(game, seat, level, rand);
-    return null;
+    // やさしい：ほとんどは、打てる手からでたらめに選ぶ
+    if (level === 'easy') {
+        if (rand() >= EASY_SENSIBLE) {
+            const list = candidates(game, seat);
+            return list.length ? list[Math.floor(rand() * list.length)] : null;
+        }
+        level = 'normal'; // 打つときは、ふつうの手
+    }
+    intrigueWorth = INTRIGUE_WORTH[level] ?? INTRIGUE_WORTH.normal;
+    try {
+        if (game.pending) return choosePending(game, seat);
+        if (game.phase === 'combat') return chooseCombat(game, seat);
+        if (game.phase === 'turns') return chooseTurn(game, seat);
+        return null;
+    } finally {
+        intrigueWorth = INTRIGUE_WORTH.normal;
+    }
 }
 
 // ヒント：ふつうの CPU と同じ手
@@ -278,8 +288,7 @@ export function isCpuTurn(game) {
 export function runCpuStep(game) {
     const [seat] = game.actors();
     if (seat === undefined || game.isOver()) return false;
-    const level = game.players[seat].cpuLevel ?? 'normal';
-    const command = chooseCommand(game, seat, level);
+    const command = chooseCommand(game, seat, game.players[seat].cpuLevel);
     if (command && game.applyCommand(seat, command)) return true;
     // 思わぬ形で通らなければ、いちばん単純な手から試す
     for (const c of candidates(game, seat)) {

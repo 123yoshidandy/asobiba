@@ -15,7 +15,7 @@
  * 期限は操作より先に確かめるので、CPU のベルより後に届いた人のベルは、CPU のあとに扱われる
  */
 
-import Game, { MAX_PLAYERS, LEVELS, SPEEDS, TIME_LIMITS } from '../../public/js/game.js';
+import Game, { MAX_PLAYERS, normalizeLevel, SPEEDS, TIME_LIMITS } from '../../public/js/game.js';
 import { createGameView } from '../../public/js/game-view.js';
 import { nextEvent, runUntil } from '../../public/js/cpu-player.js';
 
@@ -34,7 +34,7 @@ export default {
     settings: {
         defaults: () => ({ level: 'normal', speed: 'normal', timeLimit: 'normal' }),
         validate: (patch, current) => ({
-            level: pickKey(patch?.level, LEVELS, current.level),
+            level: patch?.level === undefined ? normalizeLevel(current.level) : normalizeLevel(patch.level),
             speed: pickKey(patch?.speed, Object.keys(SPEEDS), current.speed),
             timeLimit: pickKey(patch?.timeLimit, Object.keys(TIME_LIMITS), current.timeLimit)
         })
@@ -45,7 +45,7 @@ export default {
         const game = new Game(players.map(player => ({ ...player, auto: true })), {
             seed: Math.floor(random() * 2 ** 32),
             mode: 'online',
-            level: pickKey(settings?.level, LEVELS, 'normal'),
+            level: normalizeLevel(settings?.level),
             speed: pickKey(settings?.speed, Object.keys(SPEEDS), 'normal'),
             timeLimit: pickKey(settings?.timeLimit, Object.keys(TIME_LIMITS), 'normal')
         });

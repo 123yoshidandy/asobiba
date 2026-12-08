@@ -6,9 +6,10 @@
  * - 競り：一番高い物件と一番安い物件の値打ちの差に、控えめさの係数を掛けた額まで上げ、超えたら降りる
  * - 売り：ほかの人の残りの物件から、自分の物件が何番目になりそうかを見積もり、
  *   その順位でもらえそうな小切手から、その物件を後に残したときの値打ちを引いた分が、一番大きい物件を出す
- * - easy（やさしい）は、値打ちの差を大きく見て払いすぎ、売りは大まかな決め方で、揺れが大きい
+ * - easy（やさしい）は、1割ほどだけふつうの手を打ち、あとは打てる手（降りる・上げる額・売る物件）からでたらめに選ぶ
  * - normal（ふつう）は、上の見積もりに揺れと、ときどきの誤りを混ぜる（強すぎないように）
- * - strong（強さを測る比較用）は、揺れも誤りもない
+ * - strong（つよい）は、揺れも誤りもない
+ * - random（強さを測る比較用。画面では選べない）は、でたらめに選ぶ
  */
 
 import { CHECKS } from './game.js';
@@ -16,14 +17,22 @@ import { createGameView } from './game-view.js';
 import { createRandom } from './random.js';
 
 export const PROFILES = {
-    easy: { greed: 1.05, noise: 3.5, jump: 0.3, sellNoise: 4, careless: 0.35 },
+    // sensible：ふつうの手を打つ割合（残りは、打てる手からでたらめに選ぶ）
+    easy: { greed: 0.8, noise: 1.5, jump: 0.1, sellNoise: 1.5, careless: 0.08, sensible: 0.12 },
     normal: { greed: 0.8, noise: 1.5, jump: 0.1, sellNoise: 1.5, careless: 0.08 },
     strong: { greed: 0.8, noise: 0, jump: 0, sellNoise: 0, careless: 0 },
     random: { random: true } // でたらめに選ぶ（強さを測る比較用）
 };
 
 // 画面で選ぶ強さ
-export const LEVELS = { easy: 'やさしい', normal: 'ふつう' };
+export const LEVELS = { easy: 'やさしい', normal: 'ふつう', strong: 'つよい' };
+
+// 古い保存や部屋の設定に残っている強さの名前も、3つのどれかに読み替える（知らない名前・比較用の random はふつう）
+export function normalizeLevel(level) {
+    if (level === 'easy' || level === 'practice' || level === 'novice' || level === '見習い') return 'easy';
+    if (level === 'strong' || level === 'hard' || level === 'expert' || level === 'master') return 'strong';
+    return 'normal';
+}
 
 // 今操作が必要な CPU の席
 export const cpuActors = (game) => game.actors().filter(seat => game.players[seat].isCPU);
@@ -38,6 +47,8 @@ function cpuRandom(game, seat) {
 export function chooseCpuCommand(game, seat, profile = PROFILES.normal) {
     const view = createGameView(game, seat, { since: game.logs.length, events: false });
     const random = cpuRandom(game, seat);
+    // やさしい：ほとんどは、打てる手からでたらめに選ぶ
+    if (profile.sensible !== undefined && random() >= profile.sensible) return randomCommand(view, random);
     return view.phase === 'bid' ? decideBid(view, random, profile) : decideSale(view, random, profile);
 }
 
@@ -56,6 +67,17 @@ export function runCpuStep(game, seat, profile) {
 }
 
 // ---- 判断 ----
+
+// 打てる手からでたらめに選ぶ（競りは、降りるか、上げられる額のどれか）
+function randomCommand(view, random) {
+    if (view.phase === 'bid') {
+        const range = view.options?.range;
+        if (!range || random() < 0.5) return { type: 'pass' };
+        return { type: 'bid', amount: range.min + Math.floor(random() * (range.max - range.min + 1)) };
+    }
+    const hand = view.players[view.you].hand;
+    return { type: 'sell', card: hand[Math.floor(random() * hand.length)] };
+}
 
 // 物件の値打ち（売りでもらえそうな小切手の額）
 export const worth = (card) => (card - 1) / 29 * 15;

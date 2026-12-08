@@ -22,7 +22,10 @@ export const LOCK_MS = 2000;       // 違うマークをタップしたら、こ
 export const HINT_COST = 1;        // 対戦でヒントを使うと1点減らす（0 より下にはしない）
 export const HINT_TIME_MS = 5000;  // タイムアタックでヒントを使うと、タイムに5秒足す
 export const MODES = ['solo', 'cpu', 'online'];
-export const LEVELS = ['easy', 'normal', 'hard'];
+export const LEVELS = ['easy', 'normal', 'strong'];
+// 旧い強さの名前（hard など）を今の名前に読み替える（保存・部屋の設定・画面で読むときに通す）
+const OLD_LEVELS = { hard: 'strong', expert: 'strong', master: 'strong', practice: 'easy', novice: 'easy' };
+export const normalizeLevel = (id) => (LEVELS.includes(id) ? id : (OLD_LEVELS[id] ?? 'normal'));
 export const LATE = '先に取られました';
 const LOG_LIMIT = 200;
 
@@ -34,7 +37,7 @@ export default class Game {
         }
         this.seed = seed >>> 0;
         this.mode = MODES.includes(mode) ? mode : 'solo';
-        this.level = LEVELS.includes(level) ? level : 'normal';
+        this.level = normalizeLevel(level);
         const random = createRandom(this.seed);
         // 真ん中の山（配列の最後が一番上）
         this.pile = shuffle(Array.from({ length: DECK_SIZE }, (_, i) => i), random);

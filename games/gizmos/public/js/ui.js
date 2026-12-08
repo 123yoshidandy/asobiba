@@ -8,7 +8,7 @@ import { TYPES } from './cards.js';
 import { spendOptions } from './payment.js';
 import { cardText, cardTitle, effectText } from './card-text.js';
 import LocalGameController, { loadSavedGame, clearSavedGame } from './game-controller.js';
-import { CPU_LEVELS, suggest } from './cpu-player.js';
+import { normalizeLevel, suggest } from './cpu-player.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl, GAME } from './online-config.js';
@@ -30,10 +30,10 @@ function loadSettings() {
         const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
         return {
             count: [2, 3, 4].includes(saved.count) ? saved.count : 2,
-            level: CPU_LEVELS.includes(saved.level) ? saved.level : 'easy'
+            level: normalizeLevel(saved.level)
         };
     } catch {
-        return { count: 2, level: 'easy' };
+        return { count: 2, level: 'normal' };
     }
 }
 

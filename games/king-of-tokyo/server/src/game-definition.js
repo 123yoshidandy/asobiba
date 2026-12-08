@@ -7,9 +7,10 @@
 
 import Game, { MIN_PLAYERS, MAX_PLAYERS } from '../../public/js/game.js';
 import { createGameView } from '../../public/js/game-view.js';
-import { runCpuStep, isCpuToAct } from '../../public/js/cpu-player.js';
+import { runCpuStep, isCpuToAct, normalizeLevel } from '../../public/js/cpu-player.js';
 
-const CPU_LEVELS = ['easy', 'normal'];
+// 部屋の設定で受け付ける強さ（古い名前も受け付け、3段階に読み替える）
+const CPU_LEVELS = ['easy', 'normal', 'strong', 'hard', 'expert', 'master', 'practice', 'novice'];
 
 const int = v => (Number.isInteger(v) ? v : null);
 const str = v => (typeof v === 'string' ? v : null);
@@ -51,13 +52,13 @@ export default {
         validate: (patch, current) => {
             const next = { ...current, ...patch };
             if (!CPU_LEVELS.includes(next.cpuLevel)) throw new Error('CPU の強さが正しくありません');
-            return { cpuLevel: next.cpuLevel };
+            return { cpuLevel: normalizeLevel(next.cpuLevel) };
         }
     },
 
     create: ({ players, settings, random }) => new Game(
         players.map(p => ({ name: p.name, isCPU: !!p.isCPU })),
-        { seed: Math.floor(random() * 2 ** 32), cpuLevel: settings.cpuLevel }
+        { seed: Math.floor(random() * 2 ** 32), cpuLevel: normalizeLevel(settings.cpuLevel) }
     ),
     persist: game => ({
         players: game.players.map(p => ({ name: p.name, isCPU: p.isCPU })),
@@ -84,7 +85,7 @@ export default {
 
     cpu: {
         needsStep: game => isCpuToAct(game),
-        step: game => runCpuStep(game, () => game.options.cpuLevel ?? 'normal'),
+        step: game => runCpuStep(game, () => normalizeLevel(game.options.cpuLevel)),
         progress: game => game.commands.length
     },
 

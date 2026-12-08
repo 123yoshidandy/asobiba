@@ -7,9 +7,9 @@
  *   - 始める：クイーンを持っていなければ、低いスペードでクイーンをあぶり出す。それ以外は一番低い札
  *   - ついていけるとき：今の勝ち札より下の一番高い札で逃げる。逃げられないときは、最後なら一番高い札、途中なら一番低い札
  *   - ついていけないとき：クイーン → スペードの A・K → 高いハート → 高い札、の順に捨てる
- * - easy（やさしい）は、半分くらいでたらめに出し、渡す札の選び方も大まか
+ * - easy（やさしい）は、ほとんどでたらめに選び、15% だけふつうの決め方で選ぶ（渡す札も出す札も）
  * - normal（ふつう）は、上の決め方に、ときどきの誤りを混ぜる（強すぎないように）
- * - strong（強さを測る比較用）は、誤りがない
+ * - strong（つよい）は、誤りがない（ヒントにも使う）
  */
 
 import { QUEEN, suitOf, rankOf, isPoint } from './game.js';
@@ -17,14 +17,24 @@ import { createGameView } from './game-view.js';
 import { createRandom } from './random.js';
 
 export const PROFILES = {
-    easy: { passNoise: 8, careful: false, blunder: 0.45 },
+    easy: { sensible: 0.15 }, // 85% はでたらめ（random）、15% はふつう（normal）で選ぶ
     normal: { passNoise: 2.5, careful: true, blunder: 0.1 },
     strong: { passNoise: 0, careful: true, blunder: 0 },
-    random: { random: true } // でたらめに選ぶ（強さを測る比較用）
+    random: { random: true } // でたらめに選ぶ（強さを測る比較用。選べる強さではない）
 };
 
 // 画面で選ぶ強さ
-export const LEVELS = { easy: 'やさしい', normal: 'ふつう' };
+export const LEVELS = { easy: 'やさしい', normal: 'ふつう', strong: 'つよい' };
+
+// 保存や部屋の設定に残った古い強さの名前も、今の3段階に読み替える（知らない名前はふつう）
+export function normalizeLevel(id) {
+    if (id === 'easy' || id === 'practice' || id === 'novice' || id === '見習い') return 'easy';
+    if (id === 'strong' || id === 'hard' || id === 'expert' || id === 'master') return 'strong';
+    return 'normal';
+}
+
+// やさしいは、1手ごとに「でたらめ」か「ふつう」かを引く
+const resolve = (profile, random) => (profile.sensible === undefined ? profile : random() < profile.sensible ? PROFILES.normal : PROFILES.random);
 
 // 今操作が必要な CPU の席
 export const cpuActors = (game) => game.actors().filter(seat => game.players[seat].isCPU);
@@ -73,6 +83,7 @@ export function passDanger(hand, card, careful = true) {
 }
 
 export function decidePass(hand, random, profile = PROFILES.normal) {
+    profile = resolve(profile, random);
     if (profile.random) return [...hand].sort(() => random() - 0.5).slice(0, 3);
     return hand.map(card => ({ card, value: passDanger(hand, card, profile.careful) + (random() * 2 - 1) * profile.passNoise }))
         .sort((a, b) => b.value - a.value).slice(0, 3).map(x => x.card);
@@ -86,6 +97,7 @@ const highest = (cards) => cards.reduce((a, b) => (rankOf(b) > rankOf(a) ? b : a
 export function decidePlay(view, random, profile = PROFILES.normal) {
     const legal = view.legal;
     if (legal.length === 1) return legal[0];
+    profile = resolve(profile, random);
     if (profile.random || random() < profile.blunder) return legal[Math.floor(random() * legal.length)];
     const queenOut = !view.played.includes(QUEEN) && !view.hand.includes(QUEEN);
     const trick = view.trick;

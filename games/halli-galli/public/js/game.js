@@ -27,7 +27,10 @@ export const TARGET = 5;                // ちょうどこの数でベル
 export const BELL_PAUSE_MS = 1500;      // ベルが当たったあと、次に自動でめくるまでの間
 export const WRONG_LOCK_MS = 800;       // まちがえたあと、この間は鳴らせない（続けて押したときの空振りを防ぐ）
 export const MODES = ['practice', 'cpu', 'online'];
-export const LEVELS = ['easy', 'normal', 'hard'];
+export const LEVELS = ['easy', 'normal', 'strong'];
+// 旧い強さの名前（hard など）を今の名前に読み替える（保存・部屋の設定・画面で読むときに通す）
+const OLD_LEVELS = { hard: 'strong', expert: 'strong', master: 'strong', practice: 'easy', novice: 'easy' };
+export const normalizeLevel = (id) => (LEVELS.includes(id) ? id : (OLD_LEVELS[id] ?? 'normal'));
 // めくる間隔（自動でめくる人の、手番が来てからめくるまで）
 export const SPEEDS = { slow: 2000, normal: 1500, fast: 1000 };
 // 時間の制限
@@ -56,7 +59,7 @@ export default class Game {
         }
         this.seed = seed >>> 0;
         this.mode = MODES.includes(mode) ? mode : 'cpu';
-        this.level = LEVELS.includes(level) ? level : 'normal';
+        this.level = normalizeLevel(level);
         this.speed = speed in SPEEDS ? speed : 'normal';
         this.timeLimit = timeLimit in TIME_LIMITS ? timeLimit : 'normal';
         this.stopWhenHumansOut = Boolean(stopWhenHumansOut);

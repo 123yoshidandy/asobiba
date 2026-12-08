@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import Game from '../public/js/game.js';
-import { runCpuStep, cpuActors, legalActions, PROFILES, LEVELS } from '../public/js/cpu-player.js';
+import { runCpuStep, cpuActors, legalActions, PROFILES, LEVELS, normalizeLevel } from '../public/js/cpu-player.js';
 import { runMatches } from '../scripts/cpu-match.mjs';
 import { players, snapshot } from './helpers.js';
 
@@ -38,7 +38,21 @@ describe('CPU', () => {
         expect(strongWins / 24).toBeGreaterThan(0.6);
     });
 
-    it('画面で選べる強さは2段階', () => {
-        expect(Object.keys(LEVELS)).toEqual(['normal', 'strong']);
+    it('画面で選べる強さは3段階（やさしい・ふつう・つよい）で、旧い id は読み替える', () => {
+        expect(Object.keys(LEVELS)).toEqual(['easy', 'normal', 'strong']);
+        expect(Object.values(LEVELS)).toEqual(['やさしい', 'ふつう', 'つよい']);
+        expect(['easy', 'normal', 'strong', 'hard', 'expert', 'practice', 'novice', 'random', undefined, 'x'].map(normalizeLevel))
+            .toEqual(['easy', 'normal', 'strong', 'strong', 'strong', 'easy', 'easy', 'normal', 'normal', 'normal']);
+    });
+
+    it('やさしい CPU は止まらず最後まで進み、やさしい < ふつう < つよい（固定シードの勝率）', () => {
+        expect(runMatches({ games: 3, profiles: ['easy', 'easy', 'easy'] }).finished).toBe(3);
+        const wins = (a, b) => {
+            const r1 = runMatches({ games: 10, profiles: [a, b] });
+            const r2 = runMatches({ games: 10, profiles: [b, a], seedBase: 101 });
+            return (r1.wins[0] + r2.wins[1]) / 20;
+        };
+        expect(wins('normal', 'easy')).toBeGreaterThan(0.8);
+        expect(wins('strong', 'normal')).toBeGreaterThan(0.6);
     });
 });

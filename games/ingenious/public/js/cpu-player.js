@@ -9,7 +9,9 @@
  * - ふさぐ：見込みのよい手について、置いたあとに相手が伸ばせる量（空いたマスに相手のいちばん低い色を置いたときの最大の点）が
  *   どれだけ減るかを足す。相手の伸びを止める手が選ばれる
  * - 取り替えられるときは、いつも取り替える
- * やさしい：半分は合計の点がいちばん多い手、半分はでたらめ。取り替えは半々
+ * つよい：ふつうの見積もりから、揺れをなくし、重みの差をなだらかにし（STRONG_WEIGHTS）、ふさぐ量を全部の手について見て、
+ *        見込みのよい8手は、残りの手札で次の番に伸ばせる量（自分の1手先）も足す
+ * やさしい：85% はでたらめな手（取り替えも半々）、15% だけふつうの手
  */
 
 import { createRandom } from './random.js';
@@ -17,11 +19,23 @@ import { createGameView } from './game-view.js';
 import { COLOR_ORDER } from './colors.js';
 import { CELLS, CELL_COUNT, NEIGHBORS } from './board.js';
 
-export const CPU_LEVELS = ['easy', 'normal'];
+export const CPU_LEVELS = ['easy', 'normal', 'strong'];
+// 保存や部屋の設定に残った古い強さの名前も、今の3段階に読み替える（知らない名前はふつう）。grow は比べる相手なので、そのまま通す
+export function normalizeLevel(id) {
+    if (id === 'grow') return 'grow';
+    if (id === 'easy' || id === 'practice' || id === 'novice' || id === '見習い') return 'easy';
+    if (id === 'strong' || id === 'hard' || id === 'expert' || id === 'master') return 'strong';
+    return 'normal';
+}
+const SENSIBLE = 0.15;   // やさしいが、ふつうの手を選ぶ割合
 const WEIGHTS = [16, 6, 3, 1.5, 0.8, 0.4]; // 低い色から順の重み
 const BONUS_VALUE = 30;  // インジーニアス1回の値
 const SHORTLIST = 24;    // ふさぐ量まで見る手の数
 const BLOCK_WEIGHT = 0.3;
+const STRONG_FOLLOW = 8;   // つよい：次の番まで見る手の数
+const FOLLOW_WEIGHT = 0.4; // 自分の次の伸びの重み
+// つよいは、重みの差をなだらかにして（いちばん低い色だけに偏らない）、対戦でふつうに勝ち越した値を使う
+const STRONG_WEIGHTS = [8, 4, 2.5, 1.5, 1, 0.6];
 
 // ---- 盤の計算（ビューから） ----
 
@@ -84,8 +98,8 @@ export function legalMoves(view) {
 }
 
 // 低い色ほど重く数えた値
-export function utility(scores) {
-    return COLOR_ORDER.map(c => scores[c]).sort((x, y) => x - y).reduce((s, v, i) => s + v * WEIGHTS[i], 0);
+export function utility(scores, w = WEIGHTS) {
+    return COLOR_ORDER.map(c => scores[c]).sort((x, y) => x - y).reduce((s, v, i) => s + v * w[i], 0);
 }
 
 // 色ごとの重み（その人の得点で、低い順の重み）
@@ -129,30 +143,30 @@ function viewRandom(view) {
 }
 
 export function chooseCommand(view, level = 'normal', rand = viewRandom(view)) {
+    level = normalizeLevel(level);
+    // やさしい：ほとんどでたらめ。15% だけふつうの手
+    if (level === 'easy') level = rand() < SENSIBLE ? 'normal' : 'random';
     if (view.phase === 'swap') {
-        const swap = level === 'easy' ? rand() < 0.5 : true;
+        const swap = level === 'random' ? rand() < 0.5 : true;
         return { type: swap ? 'swap' : 'keep' };
     }
     if (view.phase !== 'place') return null;
     const moves = legalMoves(view);
     if (!moves.length) return null;
     let move;
-    if (level === 'easy') {
-        move = rand() < 0.5
-            ? moves.reduce((b, m) => (total(m) > total(b) ? m : b))
-            : moves[Math.floor(rand() * moves.length)];
+    if (level === 'random') {
+        move = moves[Math.floor(rand() * moves.length)];
     } else {
         // grow は、ふさぐ効き目を測るための比べる相手（伸ばすだけ。画面からは選べない）
-        move = chooseNormal(view, moves, rand, level !== 'grow');
+        move = chooseNormal(view, moves, rand, level !== 'grow', level === 'strong');
     }
     return { type: 'place', tile: move.tile, cells: move.cells };
 }
 
-const total = (m) => Object.values(m.gains).reduce((s, v) => s + v, 0);
-
-function chooseNormal(view, moves, rand, blocking = true) {
+function chooseNormal(view, moves, rand, blocking = true, strong = false) {
     const side = view.sides[view.players[view.you].side];
-    const base = utility(side.scores);
+    const W = strong ? STRONG_WEIGHTS : WEIGHTS;
+    const base = utility(side.scores, W);
     const scored = moves.map(m => {
         const after = { ...side.scores };
         let bonus = 0;
@@ -161,7 +175,7 @@ function chooseNormal(view, moves, rand, blocking = true) {
             after[c] = Math.min(view.maxScore, before + v);
             view.bonusAt.forEach(mark => { if (before < mark && after[c] >= mark) bonus++; });
         });
-        return { m, score: utility(after) - base + bonus * BONUS_VALUE + rand() * 0.5 };
+        return { m, score: utility(after, W) - base + bonus * BONUS_VALUE + (strong ? 0 : rand() * 0.5) };
     }).sort((x, y) => y.score - x.score);
     // 相手の伸びをふさぐ量を、見込みのよい手だけで比べる
     const opponents = view.sides.filter((s, i) => i !== view.players[view.you].side);
@@ -169,7 +183,8 @@ function chooseNormal(view, moves, rand, blocking = true) {
     const weights = opponents.map(s => rankWeights(s.scores));
     const before = opportunity(view, view.board);
     let best = null;
-    for (const x of scored.slice(0, SHORTLIST)) {
+    const ranked = [];
+    for (const x of scored.slice(0, strong ? scored.length : SHORTLIST)) {
         const board = [...view.board];
         board[x.m.cells[0]] = x.m.tile[0];
         board[x.m.cells[1]] = x.m.tile[1];
@@ -177,9 +192,39 @@ function chooseNormal(view, moves, rand, blocking = true) {
         let block = 0;
         weights.forEach(w => COLOR_ORDER.forEach(c => { block += w[c] * (before[c] - after[c]); }));
         const score = x.score + BLOCK_WEIGHT * block / opponents.length;
+        ranked.push({ ...x, score, board });
         if (!best || score > best.score) best = { m: x.m, score };
     }
-    return best.m;
+    if (!strong) return best.m;
+    // つよい：見込みのよい手について、残りの手札で次の番に伸ばせる量（自分の1手先）も足す
+    ranked.sort((a, b) => b.score - a.score);
+    let top = null;
+    for (const x of ranked.slice(0, STRONG_FOLLOW)) {
+        const score = x.score + FOLLOW_WEIGHT * followUp(view, x, side.scores);
+        if (!top || score > top.score) top = { m: x.m, score };
+    }
+    return top.m;
+}
+
+// その手を打ったあと、残りの手札で次の番に伸ばせる量（いちばんよい手の、低い色ほど重く数えた伸び）
+function followUp(view, x, scores) {
+    const me = view.players[view.you];
+    const hand = [...me.hand];
+    const used = hand.findIndex(t => (t[0] === x.m.tile[0] && t[1] === x.m.tile[1]) || (t[0] === x.m.tile[1] && t[1] === x.m.tile[0]));
+    if (used >= 0) hand.splice(used, 1);
+    if (!hand.length) return 0;
+    const after = { ...scores };
+    Object.entries(x.m.gains).forEach(([c, v]) => { after[c] = Math.min(view.maxScore, after[c] + v); });
+    const next = { ...view, board: x.board, players: view.players.map((p, i) => (i === view.you ? { ...p, hand, placed: p.placed + 1 } : p)) };
+    const base = utility(after, STRONG_WEIGHTS);
+    let best = 0;
+    for (const m of legalMoves(next)) {
+        const a2 = { ...after };
+        Object.entries(m.gains).forEach(([c, v]) => { a2[c] = Math.min(view.maxScore, a2[c] + v); });
+        const g = utility(a2, STRONG_WEIGHTS) - base;
+        if (g > best) best = g;
+    }
+    return best;
 }
 
 // CPU 用の乱数（ゲームの乱数とは別）

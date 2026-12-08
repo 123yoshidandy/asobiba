@@ -13,7 +13,7 @@
 
 import { SIZES, COLOR_NAME, sqName } from './rules.js';
 import LocalGameController, { loadSavedGame, clearSavedGame } from './game-controller.js';
-import { CPU_LEVELS, suggest } from './cpu-player.js';
+import { normalizeLevel, suggest } from './cpu-player.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-stats.js';
@@ -44,7 +44,7 @@ function loadSettings() {
         return {
             mode: ['cpu', 'two'].includes(saved.mode) ? saved.mode : defaults.mode,
             size: SIZES.includes(saved.size) ? saved.size : defaults.size,
-            level: CPU_LEVELS.includes(saved.level) ? saved.level : defaults.level,
+            level: normalizeLevel(saved.level ?? defaults.level),
             color: [0, 1, 2].includes(saved.color) ? saved.color : defaults.color,
             blind: typeof saved.blind === 'boolean' ? saved.blind : defaults.blind,
             clock: Object.hasOwn(CLOCK_PRESETS, saved.clock) ? saved.clock : defaults.clock

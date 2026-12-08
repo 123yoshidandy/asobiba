@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import Game from '../public/js/game.js';
 import { createGameView } from '../public/js/game-view.js';
-import { chooseCpuCommand, runCpuStep, cpuActors, decidePass, decidePlay, PROFILES } from '../public/js/cpu-player.js';
+import { chooseCpuCommand, runCpuStep, cpuActors, decidePass, decidePlay, normalizeLevel, LEVELS, PROFILES } from '../public/js/cpu-player.js';
 import { players, setup, playCards, snapshot } from './helpers.js';
 import { runMatches } from '../scripts/cpu-match.mjs';
 
@@ -62,11 +62,21 @@ describe('CPU', () => {
         expect(decidePlay(viewOf(game, 0), fixed, PROFILES.strong)).toBe('3S');
     });
 
-    it('強さの順：ふつうは、やさしいに勝ち越し、やさしいは、でたらめに大きく勝ち越す', () => {
+    it('強さは3段階で、古い名前は読み替える', () => {
+        expect(Object.keys(LEVELS)).toEqual(['easy', 'normal', 'strong']);
+        ['easy', 'practice', 'novice', '見習い'].forEach(id => expect(normalizeLevel(id)).toBe('easy'));
+        ['normal', 'random', 'unknown', undefined, null].forEach(id => expect(normalizeLevel(id)).toBe('normal'));
+        ['strong', 'hard', 'expert', 'master'].forEach(id => expect(normalizeLevel(id)).toBe('strong'));
+    });
+
+    it('強さの順：つよいはふつうに勝ち越し、ふつうは、やさしいに大きく勝ち越し、やさしいは、でたらめに勝ち越す', () => {
+        const s = runMatches({ games: 160, profiles: ['strong', 'normal', 'normal', 'normal'] });
+        expect(s.finished).toBe(160);
+        expect(s.wins[0] / s.finished).toBeGreaterThan(0.27);
         const a = runMatches({ games: 120, profiles: ['normal', 'easy', 'easy', 'easy'] });
         expect(a.finished).toBe(120);
-        expect(a.wins[0] / a.finished).toBeGreaterThan(0.4);
+        expect(a.wins[0] / a.finished).toBeGreaterThan(0.6);
         const b = runMatches({ games: 80, profiles: ['easy', 'random', 'random', 'random'] });
-        expect(b.wins[0] / b.finished).toBeGreaterThan(0.6);
+        expect(b.wins[0] / b.finished).toBeGreaterThan(0.3);
     });
 });

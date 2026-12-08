@@ -5,7 +5,7 @@
  */
 
 import LocalGameController, { ReplayController } from './game-controller.js';
-import { fiveFruits, FRUIT_NAMES, MAX_PLAYERS, FIELD_PILES } from './game.js';
+import { fiveFruits, FRUIT_NAMES, MAX_PLAYERS, FIELD_PILES, normalizeLevel } from './game.js';
 import { cardDefs, cardSvg, backSvg, bellSvg, cardLabel } from './card-art.js';
 import * as storage from './storage.js';
 import { music } from './music.js';
@@ -16,7 +16,7 @@ import * as Motion from './motion/motion.js';
 
 const CPU_NAMES = ['ミナ', 'ソウタ', 'リオ', 'ハル', 'ユイ'];
 const humanName = () => currentUser() || 'あなた';
-const LEVELS = [{ value: 'easy', label: 'やさしい' }, { value: 'normal', label: 'ふつう' }, { value: 'hard', label: 'つよい' }];
+const LEVELS = [{ value: 'easy', label: 'やさしい' }, { value: 'normal', label: 'ふつう' }, { value: 'strong', label: 'つよい' }];
 const SPEED_OPTIONS = [{ value: 'slow', label: 'ゆっくり' }, { value: 'normal', label: 'ふつう' }, { value: 'fast', label: 'はやい' }];
 const TIME_OPTIONS = [{ value: 'short', label: '3分' }, { value: 'normal', label: '5分' }, { value: 'long', label: '10分' }];
 const RESULT_DELAY_MS = 1200;
@@ -33,14 +33,13 @@ const PING_FIVE_MS = 250;   // 5つが見えている間（CPU のベルを早�
 const $ = selector => document.querySelector(selector);
 const reducedMotion = () => !Motion.enabled();
 
-// 動きの速さを、CSS（--motion-scale・data-motion）に伝え、タイトルの切り替えを作る
+// 動きの速さを、CSS（--motion-scale・data-motion）に伝える
 const paintMotion = () => {
     document.documentElement.style.setProperty('--motion-scale', Motion.speedScale());
-    document.documentElement.dataset.motion = Motion.getSpeed();
+    document.documentElement.dataset.motion = Motion.enabled() ? 'normal' : 'off';
 };
 paintMotion();
 Motion.onSpeedChange(paintMotion);
-Motion.mountSpeedSetting(document.getElementById('motion-setting'), { label: '' });
 
 const app = {
     scene: 'title',
@@ -50,7 +49,7 @@ const app = {
     lastEventId: null,      // 演出と音を出したできごとの番号
     resultShown: false,
     cancelResult: null,     // 結果を出す待ちの取り消し（再戦などで古い対戦の結果が出ないようにする）
-    settings: { mode: 'practice', cpus: 2, level: 'normal', speed: 'normal', timeLimit: 'normal', auto: false, hint: true, ...storage.load('settings', {}) },
+    settings: (s => ({ ...s, level: normalizeLevel(s.level) }))({ mode: 'practice', cpus: 2, level: 'normal', speed: 'normal', timeLimit: 'normal', auto: false, hint: true, ...storage.load('settings', {}) }),
     clockTimer: null,
     pingTimer: null,
     toastTimer: null,

@@ -1,13 +1,13 @@
 import { describe, it, expect } from 'vitest';
 import Game from '../public/js/game.js';
-import { chooseCommand, runCpuStep } from '../public/js/cpu-player.js';
+import { chooseCommand, runCpuStep, normalizeLevel, CPU_LEVELS } from '../public/js/cpu-player.js';
 import { createGameView } from '../public/js/game-view.js';
 import { runMatches } from '../scripts/cpu-match.mjs';
 import { players, snapshot, newGame, put, cellOf } from './helpers.js';
 
 describe('CPU', () => {
     it('ビューだけで決め、同じビューなら同じ手を選び、ゲームの状態を変えない', () => {
-        for (const level of ['easy', 'normal']) {
+        for (const level of ['easy', 'normal', 'strong']) {
             const game = new Game(players(3, true).map(p => ({ ...p, cpuLevel: level })), { seed: 11 });
             let steps = 0;
             while (!game.isOver() && steps++ < 3000) {
@@ -50,6 +50,20 @@ describe('CPU', () => {
         expect(game.commands.at(-1).command.type).toBe('tile');
         runCpuStep(game);
         expect(game.commands.at(-1).command.type).toBe('end');
+    });
+
+    it('強さは3段階で、古い名前は読み替える', () => {
+        expect(CPU_LEVELS).toEqual(['easy', 'normal', 'strong']);
+        ['easy', 'practice', 'novice', '見習い'].forEach(id => expect(normalizeLevel(id)).toBe('easy'));
+        ['normal', 'random', 'unknown', undefined, null].forEach(id => expect(normalizeLevel(id)).toBe('normal'));
+        ['strong', 'hard', 'expert', 'master'].forEach(id => expect(normalizeLevel(id)).toBe('strong'));
+    });
+
+    it('つよいは、ふつうに勝ち越す（2人で席を入れ替え、決まったシード）', () => {
+        const r = runMatches({ games: 100, levels: ['strong', 'normal'] });
+        expect(r.finished).toBe(100);
+        expect(r.wins[0]).toBeGreaterThan(r.wins[1]);
+        expect(r.scores[0]).toBeGreaterThan(r.scores[1]);
     });
 
     it('ふつうは、やさしいに大きく勝ち越す（2人と4人）', () => {

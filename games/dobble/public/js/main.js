@@ -4,6 +4,7 @@
  * 時計：ローカルはコントローラーの now()、オンラインはサーバーの時刻から始まりの時刻を引いたもの
  */
 
+import { normalizeLevel } from './game.js';
 import LocalGameController, { ReplayController } from './game-controller.js';
 import { symbolDefs, cardSvg, cardLabel } from './symbol-art.js';
 import { commonSymbol, SYMBOL_NAMES } from './deck.js';
@@ -17,7 +18,7 @@ import * as Motion from './motion/motion.js';
 const GAME = 'dobble';
 const CPU_NAMES = ['ミナ', 'ソウタ', 'リオ'];
 const HUMAN_NAME = currentUser() || 'あなた';
-const LEVELS = [{ value: 'easy', label: 'やさしい' }, { value: 'normal', label: 'ふつう' }, { value: 'hard', label: 'つよい' }];
+const LEVELS = [{ value: 'easy', label: 'やさしい' }, { value: 'normal', label: 'ふつう' }, { value: 'strong', label: 'つよい' }];
 const BEST_LIMIT = 5;
 const RESULT_DELAY_MS = 1000;
 const CLOCK_MS = 100;
@@ -30,14 +31,13 @@ const SPEEDS = [1, 2, 4, 8];
 const $ = selector => document.querySelector(selector);
 const reducedMotion = () => !Motion.enabled();
 
-// 動きの速さを、CSS（--motion-scale・data-motion）に伝え、タイトルの切り替えを作る
+// 動きの速さを、CSS（--motion-scale・data-motion）に伝える
 const paintMotion = () => {
     document.documentElement.style.setProperty('--motion-scale', Motion.speedScale());
-    document.documentElement.dataset.motion = Motion.getSpeed();
+    document.documentElement.dataset.motion = Motion.enabled() ? 'normal' : 'off';
 };
 paintMotion();
 Motion.onSpeedChange(paintMotion);
-Motion.mountSpeedSetting(document.getElementById('motion-setting'), { label: '' });
 
 const app = {
     scene: 'title',
@@ -51,7 +51,7 @@ const app = {
     got: null,              // 当たったマーク（自分のカードに少しの間だけ印を付ける）
     wrong: null,            // まちがえたマーク
     markTimer: null,
-    settings: { mode: 'cpu', cpus: 1, level: 'normal', ...storage.load('settings', {}) },
+    settings: (() => { const s = { mode: 'cpu', cpus: 1, level: 'normal', ...storage.load('settings', {}) }; s.level = normalizeLevel(s.level); return s; })(),
     clockTimer: null,
     pingTimer: null,
     toastTimer: null

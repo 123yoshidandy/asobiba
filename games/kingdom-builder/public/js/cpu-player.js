@@ -1,6 +1,7 @@
 /**
  * CPU の手の決め方。ビューだけを見て決める（ほかの人の手札や山の並びは見ない）
- * - やさしい：建てられるマスから、ほぼでたらめに選ぶ（場所の隣は少し好む）。建てる場所タイルは気まぐれに使う
+ * - やさしい：85% は、通る手（建てるマス・場所タイル・終わる）からでたらめに選ぶ。15% だけふつうの手
+ * - つよい：ふつうの評価で、必須の3軒を、1軒ずつでなく3軒まとめて先読みして選ぶ（残りの2軒は、そのつどいちばん良いマスに置くとして比べる）
  * - ふつう：1手ごとに、置いたあとの自分の得点（王のカード3枚と城）と、持っている場所タイルの値打ちを比べて、いちばん良い手を選ぶ
  *           必須の3軒を建ててから、得になる場所タイルを使う
  * 判断にゲームの乱数は使わない（記録の再現がずれるため）。揺らぎが要るときは、ビューから作った別の乱数を使う
@@ -10,9 +11,17 @@ import { createRandom } from './random.js';
 import { createGameView } from './game-view.js';
 import { LOCATIONS } from './boards.js';
 import { NEIGHBORS } from './hex.js';
+import { MANDATORY } from './game.js';
 import { buildTargets, tileTargets, moveSources, usableTiles, scorePlayer, sectorCounts } from './rules.js';
 
-export const CPU_LEVELS = ['easy', 'normal'];
+export const CPU_LEVELS = ['easy', 'normal', 'strong'];
+
+// 保存や部屋の設定に残った古い強さの名前も、今の3段階に読み替える（知らない名前はふつう）
+export function normalizeLevel(id) {
+    if (id === 'easy' || id === 'practice' || id === 'novice' || id === '見習い') return 'easy';
+    if (id === 'strong' || id === 'hard' || id === 'expert' || id === 'master') return 'strong';
+    return 'normal';
+}
 
 export const isCpuTurn = (game) => game.phase === 'play' && game.players[game.active].isCPU;
 
@@ -25,21 +34,27 @@ function viewRandom(view) {
 
 // ---- やさしい ----
 
+// やさしい：ほとんど（85%）でたらめな、通る手。15% だけふつうの手。止まらないよう、終わる手も候補に入れる
+const SENSIBLE = 0.15;
+
 function chooseEasy(view) {
     const seat = view.you;
     const rand = viewRandom(view);
+    if (rand() < SENSIBLE) return chooseNormal(view);
     const pick = (list) => list[Math.floor(rand() * list.length)];
-    if (!view.mandatoryDone) {
-        const targets = buildTargets(view, seat);
-        const nearLoc = targets.filter(cell => NEIGHBORS[cell].some(n => view.terrain[n] === 'L'));
-        return { type: 'build', cell: pick(nearLoc.length && rand() < 0.5 ? nearLoc : targets) };
+    if (!view.mandatoryDone) return { type: 'build', cell: pick(buildTargets(view, seat)) };
+    const options = [{ type: 'end' }];
+    for (const tile of usableTiles(view, seat)) {
+        if (LOCATIONS[tile].kind === 'build') {
+            const cells = tileTargets(view, seat, tile);
+            if (cells.length) options.push({ type: 'tile', tile, cell: pick(cells) });
+        } else {
+            const from = pick(moveSources(view, seat, tile));
+            const cells = from === undefined ? [] : tileTargets(view, seat, tile, from);
+            if (cells.length) options.push({ type: 'tile', tile, from, cell: pick(cells) });
+        }
     }
-    const build = usableTiles(view, seat).filter(t => LOCATIONS[t].kind === 'build');
-    if (build.length && rand() < 0.7) {
-        const tile = pick(build);
-        return { type: 'tile', tile, cell: pick(tileTargets(view, seat, tile)) };
-    }
-    return { type: 'end' };
+    return pick(options);
 }
 
 // ---- ふつう ----
@@ -119,11 +134,37 @@ function bestTileUse(work, seat, type) {
         .map(cell => ({ command: { type: 'tile', tile: type, from, cell }, value: evalPlacement(work, seat, from, cell) }))));
 }
 
-function chooseNormal(view) {
+// つよい：必須の建築で、cell を最初に置いたあと、残りも1軒ずついちばん良いマスに置いたときの評価
+// （work は使い捨ての写し。置いて取れる場所タイルも持ち物に入れる）
+function rolloutValue(work, seat, cell, remaining) {
+    const held = work.players[seat].tiles;
+    work.players[seat].tiles = [...held, ...gainedTiles(work, seat, cell, held)];
+    work.owner[cell] = seat;
+    for (let i = 1; i < remaining; i++) {
+        const best = bestOf(buildTargets(work, seat).map(c => ({ cell: c, value: evalPlacement(work, seat, -1, c) })));
+        if (!best) break;
+        const tiles = work.players[seat].tiles;
+        work.players[seat].tiles = [...tiles, ...gainedTiles(work, seat, best.cell, tiles)];
+        work.owner[best.cell] = seat;
+    }
+    return evaluate(work, seat, work.players[seat].tiles);
+}
+
+const STRONG_FIRST = 30; // つよい：先読みする最初のマスの数（ふつうの評価の上位）
+
+function chooseNormal(view, strong = false) {
     const seat = view.you;
     const work = { ...view, owner: [...view.owner] };
     if (!view.mandatoryDone) {
-        const best = bestOf(buildTargets(work, seat).map(cell => ({ cell, value: evalPlacement(work, seat, -1, cell) })));
+        const scored = buildTargets(work, seat).map(cell => ({ cell, value: evalPlacement(work, seat, -1, cell) })).sort((a, b) => b.value - a.value);
+        const remaining = Math.min(MANDATORY - view.built, view.players[seat].supply);
+        if (!strong || remaining < 2 || scored.length < 2) return { type: 'build', cell: scored[0].cell };
+        let best = null;
+        for (const { cell } of scored.slice(0, STRONG_FIRST)) {
+            const copy = { ...view, owner: [...view.owner], players: view.players.map(p => ({ ...p, tiles: [...p.tiles] })) };
+            const total = rolloutValue(copy, seat, cell, remaining);
+            if (!best || total > best.total) best = { cell, total };
+        }
         return { type: 'build', cell: best.cell };
     }
     const now = evaluate(work, seat, view.players[seat].tiles);
@@ -139,7 +180,8 @@ function chooseNormal(view) {
  */
 export function chooseCommand(view, level = 'normal') {
     if (view.phase !== 'play' || view.active !== view.you) return null;
-    return level === 'easy' ? chooseEasy(view) : chooseNormal(view);
+    level = normalizeLevel(level);
+    return level === 'easy' ? chooseEasy(view) : chooseNormal(view, level === 'strong');
 }
 
 // いちばん単純な手（決めた手が通らなかったときの逃げ道）

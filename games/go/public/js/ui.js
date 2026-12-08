@@ -13,7 +13,7 @@
 
 import { SIZES, MAX_HANDICAP, COLOR_NAME, colorOf, sqName, tryMove } from './rules.js';
 import LocalGameController, { loadSavedGame, clearSavedGame } from './game-controller.js';
-import { CPU_LEVELS, LEVEL_NAMES, suggest } from './cpu-player.js';
+import { normalizeLevel, LEVEL_NAMES, suggest } from './cpu-player.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl, GAME } from './online-config.js';
@@ -51,7 +51,7 @@ function loadSettings() {
         return {
             mode: ['cpu', 'two'].includes(saved.mode) ? saved.mode : defaults.mode,
             size,
-            level: CPU_LEVELS.includes(saved.level) ? saved.level : defaults.level,
+            level: normalizeLevel(saved.level ?? defaults.level),
             color: [1, 2].includes(saved.color) ? saved.color : defaults.color,
             handicap,
             komi: KOMI_OPTIONS.includes(saved.komi) ? saved.komi : defaults.komi,

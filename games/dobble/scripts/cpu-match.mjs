@@ -5,8 +5,8 @@ import { runCpuUntil } from '../public/js/cpu-player.js';
 
 const args = process.argv.slice(2);
 const GAMES = Number(args[args.indexOf('--games') + 1]) || 200;
-const PAIRS = [['easy', 'normal'], ['normal', 'hard'], ['easy', 'hard'], ['normal', 'normal']];
-const NAMES = { easy: 'やさしい', normal: 'ふつう', hard: 'つよい' };
+const PAIRS = [['easy', 'normal'], ['normal', 'strong'], ['easy', 'strong'], ['normal', 'normal']];
+const NAMES = { easy: 'やさしい', normal: 'ふつう', strong: 'つよい' };
 const MAX_COMMANDS = 200;
 const fmt = (ms) => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`;
 

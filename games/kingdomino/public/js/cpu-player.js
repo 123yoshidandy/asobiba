@@ -3,7 +3,7 @@
  *
  * 置く：置ける場所ごとに「得点の増え方・王冠・同じ地形への隣接・埋められなくなるマス」を見積もり、いちばん高い場所を選ぶ。
  * 選ぶ：並んだドミノごとに「今の王国に置いたときのいちばんよい見積もり・王冠・次の手番の早さ」を見積もる。
- * 強すぎないように、人間らしい見落としを入れる（置ける場所やドミノをいくつか見落とす・見積もりのぶれ）。
+ * 強さは3段階：やさしい＝ほとんど（85%）でたらめな合法手、15% だけふつう／ふつう＝人間らしい見落とし（置ける場所やドミノをいくつか見落とす・見積もりのぶれ）を入れる／つよい＝見落としもぶれもない。
  * CPU の判断は記録されないので、ゲームの乱数は使わない。状態から作ったシード付きの別の乱数を使う。
  */
 
@@ -13,11 +13,24 @@ import {
 import { createRandom } from './random.js';
 
 // overlook：置ける場所・ドミノを見落とす確率、noise：見積もりのぶれ（点）
+// sensible：やさしい。判断ごとに、この確率でふつう、それ以外はでたらめな合法手（random）
 export const CPU_STYLES = {
-    easy: { overlook: 0.35, noise: 2.2 },
+    easy: { sensible: 0.15 },
     normal: { overlook: 0.12, noise: 0.8 },
-    strong: { overlook: 0, noise: 0 } // 強さを測るときの比べる相手。画面では使わない
+    strong: { overlook: 0, noise: 0 }, // つよい（ヒントにも使う）
+    random: { random: true } // 比べる相手。画面では使わない
 };
+export const LEVELS = ['easy', 'normal', 'strong'];
+export const LEVEL_NAMES = { easy: 'やさしい', normal: 'ふつう', strong: 'つよい' };
+
+// 保存や部屋の設定に残った古い強さの名前も、今の3段階に読み替える（知らない名前はふつう）
+export function normalizeLevel(id) {
+    if (id === 'easy' || id === 'practice' || id === 'novice' || id === '見習い') return 'easy';
+    if (id === 'strong' || id === 'hard' || id === 'expert' || id === 'master') return 'strong';
+    return 'normal';
+}
+
+const resolveStyle = (style, random) => (style.sensible === undefined ? style : random() < style.sensible ? CPU_STYLES.normal : CPU_STYLES.random);
 
 // 見積もりの重み
 export const WEIGHTS = { growth: 0.7, emptyGrowth: 0.08, dead: 1.5, deadHarmony: 4, offCenter: 8, pickCrowns: 1.2, order: 0.8 };
@@ -105,6 +118,8 @@ export function choosePlacement(game, seat, style = CPU_STYLES.normal, random = 
     const grid = game.players[seat].grid;
     const all = legalPlacements(grid, domino);
     if (all.length === 0) return null;
+    style = resolveStyle(style, random);
+    if (style.random) return all[Math.floor(random() * all.length)];
     let candidates = all.filter(() => random() >= style.overlook);
     if (candidates.length === 0) candidates = [all[Math.floor(random() * all.length)]];
     let best = null;
@@ -137,6 +152,8 @@ function evaluatePick(game, seat, line, index) {
 export function choosePick(game, seat, style = CPU_STYLES.normal, random = cpuRandom(game, seat)) {
     const line = game.pickLine;
     const free = line.map((slot, i) => (slot.king === null ? i : -1)).filter(i => i >= 0);
+    style = resolveStyle(style, random);
+    if (style.random) return free[Math.floor(random() * free.length)];
     let candidates = free.filter(() => random() >= style.overlook * 0.6);
     if (candidates.length === 0) candidates = [free[Math.floor(random() * free.length)]];
     let best = candidates[0];

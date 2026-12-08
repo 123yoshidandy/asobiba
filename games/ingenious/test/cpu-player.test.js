@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import Game from '../public/js/game.js';
-import { chooseCommand, legalMoves, utility, isCpuTurn } from '../public/js/cpu-player.js';
+import { chooseCommand, legalMoves, utility, isCpuTurn, normalizeLevel, CPU_LEVELS } from '../public/js/cpu-player.js';
 import { createGameView } from '../public/js/game-view.js';
 import { COLOR_ORDER } from '../public/js/colors.js';
 import { playMatch, runMatches, MAX_STEPS } from '../scripts/cpu-match.mjs';
@@ -13,9 +13,9 @@ describe('CPU どうしの試合', () => {
     it('人数・遊び方・強さ・シードを変えても、止まらずに最後まで進む', () => {
         const cases = [[1, 'solo'], [2, 'standard'], [3, 'standard'], [4, 'standard'], [4, 'team']];
         for (const [count, mode] of cases) {
-            for (const mix of [['easy'], ['easy', 'normal'], ['normal']]) {
+            for (const mix of [['easy'], ['easy', 'normal'], ['normal'], ['strong', 'normal']]) {
                 const levels = Array.from({ length: count }, (_, i) => mix[i % mix.length]);
-                for (let seed = 1; seed <= 6; seed++) {
+                for (let seed = 1; seed <= (mix.includes('strong') ? 1 : 6); seed++) {
                     const game = playMatch({ count, levels, seed, mode });
                     expect(game.isOver(), `${count}人 ${mode} ${levels} seed ${seed}`).toBe(true);
                     expect(game.commands.length).toBeLessThan(MAX_STEPS);
@@ -24,8 +24,21 @@ describe('CPU どうしの試合', () => {
         }
     });
 
+    it('強さは3段階で、古い名前は読み替える', () => {
+        expect(CPU_LEVELS).toEqual(['easy', 'normal', 'strong']);
+        ['easy', 'practice', 'novice', '見習い'].forEach(id => expect(normalizeLevel(id)).toBe('easy'));
+        ['normal', 'random', 'unknown', undefined, null].forEach(id => expect(normalizeLevel(id)).toBe('normal'));
+        ['strong', 'hard', 'expert', 'master'].forEach(id => expect(normalizeLevel(id)).toBe('strong'));
+    });
+
+    it('強さの順：つよい > ふつう > やさしい（決まったシードで、席を入れ替えて）', () => {
+        const a = runMatches({ games: 12, count: 2, levels: ['strong', 'normal'] });
+        const b = runMatches({ games: 12, count: 2, levels: ['normal', 'strong'] });
+        expect(a.wins[0] + b.wins[1]).toBeGreaterThan(a.wins[1] + b.wins[0]);
+    });
+
     it('ふつうは、やさしいと、ふさがない CPU に勝ち越す', () => {
-        expect(runMatches({ games: 20, count: 2, levels: ['easy', 'normal'] }).wins[1]).toBeGreaterThan(16);
+        expect(runMatches({ games: 20, count: 2, levels: ['easy', 'normal'] }).wins[1]).toBeGreaterThan(18);
         const a = runMatches({ games: 60, count: 2, levels: ['grow', 'normal'] }).wins[1];
         const b = runMatches({ games: 60, count: 2, levels: ['normal', 'grow'] }).wins[0];
         expect(a + b).toBeGreaterThan(60);
@@ -66,6 +79,8 @@ describe('CPU の判断', () => {
 
     it('取り替えられるときは、ふつうは取り替える', () => {
         expect(chooseCommand({ phase: 'swap' }, 'normal', fixed(0.9))).toEqual({ type: 'swap' });
+        expect(chooseCommand({ phase: 'swap' }, 'strong', fixed(0.9))).toEqual({ type: 'swap' });
+        // やさしいは、ほとんどでたらめ（0.9 は「ふつうの手」を選ぶ引きに外れ、取り替えもしない側）
         expect(chooseCommand({ phase: 'swap' }, 'easy', fixed(0.9))).toEqual({ type: 'keep' });
     });
 

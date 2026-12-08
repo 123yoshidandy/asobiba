@@ -122,13 +122,6 @@ button:disabled { cursor: default; }
 .segment { flex: 1; display: flex; background: var(--panel); border-radius: 12px; padding: 3px; gap: 3px; }
 .segment button { flex: 1; border: 0; border-radius: 9px; background: transparent; min-height: 40px; font-size: 14px; color: var(--muted); }
 .segment button.on { background: var(--panel2); color: var(--ink); box-shadow: inset 0 0 0 1px var(--accent); font-weight: 700; }
-/* 動きの速さ（共通の部品 motion の切り替え）を、ほかの切り替えと同じ見た目にする */
-#motion-setting { flex: 1; display: flex; }
-#motion-setting .motion-speed { flex: 1; display: flex; }
-#motion-setting .motion-speed-options { flex: 1; display: flex; background: var(--panel); border: 0; border-radius: 12px; padding: 3px; gap: 3px; }
-#motion-setting .motion-speed button { flex: 1; border: 0; border-radius: 9px; background: transparent; min-height: 40px; font-size: 14px; color: var(--muted); justify-content: center; }
-#motion-setting .motion-speed button + button { border-left: 0; }
-#motion-setting .motion-speed button[aria-pressed="true"] { background: var(--panel2); color: var(--ink); box-shadow: inset 0 0 0 1px var(--accent); font-weight: 700; }
 .setup .buttons { display: flex; flex-direction: column; gap: 8px; margin-top: 4px; }
 .title-links { display: flex; justify-content: center; gap: 4px; flex-wrap: wrap; }
 .link {

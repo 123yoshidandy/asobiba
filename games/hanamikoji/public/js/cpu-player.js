@@ -6,7 +6,8 @@
  *   相手がこれから自分の側に置く枚数を、その割合で見込む
  * - 評価：芸者ごとに、置いた枚数と見込みの差から好意を得る確率を出し、点数・人数と、11点・4人に届く見込みを点数にする
  * - 贈り物・競争は、相手が自分にいちばん不利なものを選ぶとみなして評価する。選ぶ側に回ったら、いちばん有利なものを選ぶ
- * - easy（やさしい）・normal（ふつう）は、評価に揺れがあり、ときどき2番目以下の手を選ぶ（強すぎないように）
+ * - やさしい：ほとんど通る手からでたらめに選び、ときどき（sensible の割合で）ふつうの手を選ぶ
+ * - ふつう：評価に揺れがあり、ときどき2番目以下の手を選ぶ。つよい：揺れも誤りもない
  */
 
 import { GEISHA, ACTIONS, ACTION_SIZES, countOf } from './game.js';
@@ -14,13 +15,20 @@ import { createGameView } from './game-view.js';
 import { createRandom } from './random.js';
 
 export const PROFILES = {
-    easy: { noise: 2.6, mistake: 0.3 },
+    easy: { random: true, sensible: 0.15 },  // 通る手からでたらめに選ぶ。15% だけ、ふつうの手を選ぶ
     normal: { noise: 0.9, mistake: 0.1 },
-    strong: { noise: 0, mistake: 0 },   // 揺れのない比較用
-    random: { random: true }            // 通る手からでたらめに選ぶ（強さを測る比較用）
+    strong: { noise: 0, mistake: 0 },   // 揺れのない設定（つよい・ヒントにも使う）
+    random: { random: true }            // 通る手からでたらめに選ぶ（強さを測る比較用。選べる強さではない）
 };
-export const LEVELS = ['easy', 'normal'];
-export const LEVEL_NAMES = { easy: 'やさしい', normal: 'ふつう' };
+export const LEVELS = ['easy', 'normal', 'strong'];
+export const LEVEL_NAMES = { easy: 'やさしい', normal: 'ふつう', strong: 'つよい' };
+
+// 保存や部屋の設定に残った古い強さの名前も、今の3段階に読み替える（知らない名前はふつう）
+export function normalizeLevel(id) {
+    if (id === 'easy' || id === 'practice' || id === 'novice' || id === '見習い') return 'easy';
+    if (id === 'strong' || id === 'hard' || id === 'expert' || id === 'master') return 'strong';
+    return 'normal';
+}
 
 const KEEP = { secret: 1, discard: 0, gift: 2, compete: 2 };  // 行動で自分の側に残る枚数
 const GIVE = { secret: 0, discard: 0, gift: 1, compete: 2 };  // 行動で相手の側に渡る枚数
@@ -184,7 +192,10 @@ export function chooseCpuCommand(game, seat = game.actor(), profile = PROFILES.n
     const random = cpuRandom(game, seat);
     const candidates = candidateActions(view, seat);
     if (candidates.length === 0) return null;
-    if (profile.random) return candidates[Math.floor(random() * candidates.length)].command;
+    if (profile.random) {
+        if (!(profile.sensible > 0 && random() < profile.sensible)) return candidates[Math.floor(random() * candidates.length)].command;
+        profile = PROFILES.normal;
+    }
     candidates.forEach(c => { c.score += (random() * 2 - 1) * profile.noise; });
     candidates.sort((a, b) => b.score - a.score);
     // 誤り：2番目か3番目の手を選ぶ

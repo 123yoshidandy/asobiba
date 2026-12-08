@@ -86,8 +86,6 @@ class UIModal {
                         ${this.createRealtimeToggleHtml('setup-realtime', this.uiController.settings.realtime, 'リアルタイム（同時に進める）')}
                     </div>
 
-                    <div id="motion-setting"></div>
-
                     <div class="title-buttons${hasSave ? ' has-resume' : ''}">
                         ${hasSave ? '<button id="resume-btn" class="primary resume">続きから</button>' : ''}
                         <button id="start-game-btn" class="primary">ゲーム開始</button>
@@ -98,8 +96,6 @@ class UIModal {
         `;
 
         this.elements.modalBody.innerHTML = setupHtml;
-        // 動きの速さ（普通・速い・なし）の切り替えを出す
-        Motion.mountSpeedSetting(document.getElementById('motion-setting'), { label: '' });
         this.updatePlayerNameInputs(this.uiController.settings.playerCount);
 
         // プレイヤー数を変えたら入力欄を作り直し、人数を保存する
@@ -570,14 +566,12 @@ class UIModal {
         this.elements.modalTitle.textContent = '設定';
         // オンライン対戦の対戦中は、部屋を出られる（自分の席は以後CPUが代わりに操作する）
         const online = this.uiController.isOnline();
-        this.elements.modalBody.innerHTML = this.createStackHandToggleHtml('settings-stack-hand') + '<div id="motion-setting"></div>' + (online ? `
+        this.elements.modalBody.innerHTML = this.createStackHandToggleHtml('settings-stack-hand') + (online ? `
             <div class="setup-form">
                 <button id="leave-game-btn" class="link-button">部屋を出る（自分の席はCPUが代わりに続けます）</button>
             </div>
         ` : '');
         this.setupStackHandToggle('settings-stack-hand');
-        // 動きの速さ（普通・速い・なし）の切り替えを出す
-        Motion.mountSpeedSetting(document.getElementById('motion-setting'), { label: '' });
         document.getElementById('leave-game-btn')?.addEventListener('click', () => {
             this.closeModal();
             this.uiController.leaveOnline();

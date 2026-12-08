@@ -4,6 +4,7 @@
  */
 
 import LocalGameController from './game-controller.js';
+import { normalizeLevel } from './cpu-player.js';
 import { cardOf, keyOf, FACES, FACE_NAMES, MONSTERS } from './cards.js';
 import { monsterSvg, monsterOf, dieSvg, icon, describeEvent } from './art.js';
 import { createSeed } from './random.js';
@@ -40,6 +41,7 @@ const store = {
 const escapeHtml = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 let settings = { count: 4, level: 'normal', ...store.load(KEYS.settings) };
+settings.level = normalizeLevel(settings.level);
 let scene = 'title';
 let controller = null;
 let view = null;
@@ -180,7 +182,7 @@ const online = new NetplayLobby({
     cpuStepDelayMs: 750,
     minPlayers: MIN_PLAYERS,
     maxPlayers: MAX_PLAYERS,
-    settings: [{ key: 'cpuLevel', label: 'CPU の強さ', options: [{ value: 'easy', label: 'やさしい' }, { value: 'normal', label: 'ふつう' }] }],
+    settings: [{ key: 'cpuLevel', label: 'CPU の強さ', options: [{ value: 'easy', label: 'やさしい' }, { value: 'normal', label: 'ふつう' }, { value: 'strong', label: 'つよい' }] }],
     onStart: (next) => beginGame(next),
     onUpdate: () => onUpdate(),
     onError: (message) => onError(message),
@@ -577,8 +579,6 @@ function setupDialogs() {
         });
     });
     $('help-content').innerHTML = helpMarkup();
-    Motion.mountSpeedSetting($('motion-setting'), { label: '' });
-    Motion.mountSpeedSetting($('motion-setting-help'), { label: '動き' });
 }
 
 function showInfo(title, html) {

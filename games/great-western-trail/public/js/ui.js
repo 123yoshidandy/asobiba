@@ -15,7 +15,7 @@ import {
     hireableWorkers, breedingValue, permCerts, certLimit, handLimit, transportCost, scoreOf, taskCounts, objectiveScore,
     tollOf, backCount, ownedCards
 } from './rules.js';
-import { PROFILES, suggest } from './cpu-player.js';
+import { PROFILES, LEVELS, normalizeLevel, suggest } from './cpu-player.js';
 import { music } from './music.js';
 import * as Motion from './motion/motion.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
@@ -28,7 +28,6 @@ import RailView from './rail-view.js';
 const SETTINGS_KEY = 'great-western-trail.settings';
 const CPU_NAMES = ['テックス', 'ダコタ', 'ローハイド'];
 const SLIDE_MS = 520; // 牧場主が進む長さ（普通の速さ）
-const LEVELS = ['normal', 'strong'];
 
 const $ = (selector) => document.querySelector(selector);
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
@@ -50,7 +49,7 @@ function loadSettings() {
         const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
         return {
             count: Number.isInteger(saved.count) && saved.count >= MIN_PLAYERS && saved.count <= MAX_PLAYERS ? saved.count : fallback.count,
-            level: LEVELS.includes(saved.level) ? saved.level : fallback.level
+            level: normalizeLevel(saved.level)
         };
     } catch {
         return fallback;
@@ -319,7 +318,6 @@ export default class UI {
     // ---- 固定の部品 ----
 
     bindStatic() {
-        Motion.mountSpeedSetting($('#motion-setting'), { label: '' });
         $('#count').addEventListener('click', (event) => {
             const button = event.target.closest('button[data-count]');
             if (button) this.changeSetting({ count: Number(button.dataset.count) });

@@ -4,17 +4,18 @@
  * 読みは ai.js。乱数はゲームのものを使わず、盤から作ったシードを使う（同じ局面なら同じ手）
  *
  * 強さ
- * - やさしい：五は逃さない。相手の四はときどき見落とし、よさそうな手の中から乱数で選ぶ
+ * - やさしい：ほとんどは、空いている点から無作為に打つ（五も四も見ない）。1割強だけ、五は逃さず、相手の四はときどき見落とし、よさそうな手の中から乱数で選ぶ
  * - ふつう：五・四の止め、短い VCF（四の連続で勝つ筋）、3手先までの αβ 探索
  * - つよい：長い VCF、6手先までの αβ 探索。相手に VCF が残る手を避ける
  * 持ち時間があるときは、残りの時間から1手に使う時間を決め（clock.js の cpuBudget）、読みをその時間で打ち切る（時間切れにならない）
  */
 
-import { chooseMove } from './ai.js';
+import { chooseMove, normalizeLevel } from './ai.js';
 import { EMPTY } from './rules.js';
 import { createGameView } from './game-view.js';
 import { cpuBudget } from './clock.js';
 
+export { normalizeLevel };
 export const CPU_LEVELS = ['easy', 'normal', 'strong'];
 export const LEVEL_NAMES = { easy: 'やさしい', normal: 'ふつう', strong: 'つよい' };
 const MAX_MS = 8000;      // 安全弁。ふつうは読みの手数で終わる

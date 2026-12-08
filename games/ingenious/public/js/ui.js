@@ -7,7 +7,7 @@
  */
 
 import LocalGameController, { loadSavedGame, clearSavedGame } from './game-controller.js';
-import { CPU_LEVELS } from './cpu-player.js';
+import { normalizeLevel } from './cpu-player.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { recordResult, outcomeFromWinners } from './netplay/user-stats.js';
@@ -39,10 +39,10 @@ function loadSettings() {
         return {
             count: [1, 2, 3, 4].includes(saved.count) ? saved.count : 2,
             team: !!saved.team,
-            level: CPU_LEVELS.includes(saved.level) ? saved.level : 'easy'
+            level: normalizeLevel(saved.level)
         };
     } catch {
-        return { count: 2, team: false, level: 'easy' };
+        return { count: 2, team: false, level: 'normal' };
     }
 }
 
@@ -102,7 +102,6 @@ export default class UI {
         const applyScale = () => document.documentElement.style.setProperty('--motion-scale', String(Motion.speedScale()));
         applyScale();
         Motion.onSpeedChange(applyScale);
-        Motion.mountSpeedSetting($('#motion-setting'), { label: '' });
         this.renderTitleArt();
         this.renderHelp();
     }

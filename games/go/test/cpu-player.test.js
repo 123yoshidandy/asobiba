@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import Game from '../public/js/game.js';
-import { decide, runCpuStep, isCpuTurn, cpuSeat, PLAYOUTS, CPU_LEVELS } from '../public/js/cpu-player.js';
+import { decide, runCpuStep, isCpuTurn, cpuSeat, normalizeLevel, PLAYOUTS, CPU_LEVELS } from '../public/js/cpu-player.js';
 import { createGameView } from '../public/js/game-view.js';
 import { runMatches } from '../scripts/cpu-match.mjs';
 import { players, setPosition, at } from './helpers.js';
@@ -18,13 +18,43 @@ const FINAL = [
 ];
 
 describe('CPU', () => {
-    it('強さは4段階で、強いほど多く読む。盤が大きいほど回数を減らす', () => {
-        expect(CPU_LEVELS).toEqual(['easy', 'normal', 'strong', 'expert']);
+    it('強さは3段階で、強いほど多く読む。盤が大きいほど回数を減らす', () => {
+        expect(CPU_LEVELS).toEqual(['easy', 'normal', 'strong']);
         for (const size of [9, 13, 19]) {
             const counts = CPU_LEVELS.map(level => PLAYOUTS[level][size]);
             expect([...counts].sort((a, b) => a - b)).toEqual(counts);
         }
-        expect(PLAYOUTS.expert[19]).toBeLessThanOrEqual(PLAYOUTS.expert[9]);
+        expect(PLAYOUTS.strong[19]).toBeLessThanOrEqual(PLAYOUTS.strong[9]);
+    });
+
+    it('旧い強さの id は、今の3段階に読み替える', () => {
+        expect(['expert', 'hard', 'strong'].map(normalizeLevel)).toEqual(['strong', 'strong', 'strong']);
+        expect(['easy', 'normal', null, undefined, 'xyz', 'toString'].map(normalizeLevel)).toEqual(['easy', 'normal', 'normal', 'normal', 'normal', 'normal']);
+        const game = new Game(players([false, true], 'strong'), { size: 9 });
+        game.applyCommand(0, { type: 'move', sq: at(9, 4, 4) });
+        vi.useFakeTimers({ toFake: ['Date'] });
+        try {
+            const view = createGameView(game, 1);
+            expect(decide(view, 'expert')).toEqual(decide(view, 'strong'));
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it('やさしいは、読まずにほとんど無作為に打つ。いつも合法手で、人のパスにはパスで答える（局面が変われば手も変わる）', () => {
+        const game = new Game(players([true, true]), { size: 9 });
+        const picks = new Set();
+        for (let i = 0; i < 20; i++) {
+            const view = createGameView(game, game.current);
+            const command = decide(view, 'easy');
+            expect(command.type).toBe('move');
+            expect(game.moves()).toContain(command.sq);
+            picks.add(command.sq);
+            expect(game.applyCommand(game.current, command)).toBe(true);
+        }
+        expect(picks.size).toBeGreaterThan(14);
+        game.applyCommand(game.current, { type: 'pass' });
+        expect(decide(createGameView(game, game.current), 'easy')).toEqual({ type: 'pass' });
     });
 
     it('CPU どうしの対局が、どの盤でも最後まで終わる', () => {
@@ -47,6 +77,17 @@ describe('CPU', () => {
             vi.useRealTimers();
         }
     });
+
+    it('つよいは、ふつうに勝ち越す（9路）', () => {
+        vi.useFakeTimers({ toFake: ['Date'] });
+        try {
+            const r = runMatches({ games: 4, a: 'strong', b: 'normal', size: 9, seedBase: 21 });
+            expect(r.finished).toBe(4);
+            expect(r.winsA).toBeGreaterThan(r.winsB);
+        } finally {
+            vi.useRealTimers();
+        }
+    }, 120000);
 
     it('相手がパスし、今終わっても勝っているならパスする', () => {
         const game = new Game(players([false, true], 'normal'), { size: 9, komi: 6.5 });

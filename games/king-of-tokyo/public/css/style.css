@@ -104,12 +104,6 @@ button:disabled { cursor: default; opacity: .4; }
 .segmented { flex: 1; display: flex; background: var(--panel); border-radius: 10px; padding: 3px; gap: 3px; }
 .segmented button { flex: 1; min-height: 40px; border-radius: 8px; font-weight: 800; color: var(--muted); }
 .segmented button[aria-checked="true"] { background: var(--accent); color: var(--accent-ink); }
-/* 動きの速さ（js/motion/motion.js の切り替え）を、人数・CPU と同じ見た目にする */
-.motion-setting { flex: 1; }
-.motion-setting .motion-speed-options { display: flex; background: var(--panel); border-radius: 10px; padding: 3px; gap: 3px; }
-.motion-setting .motion-speed button { flex: 1; justify-content: center; min-height: 44px; border-radius: 8px; font-weight: 800; color: var(--muted); background: none; }
-.motion-setting .motion-speed button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
-.help-setting { margin-bottom: 8px; }
 /* 飛んでいるカードと怪獣 */
 .motion-flyer { filter: drop-shadow(0 6px 8px rgba(0, 0, 0, .5)); }
 .buttons { display: flex; gap: 8px; }

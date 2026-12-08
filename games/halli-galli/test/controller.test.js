@@ -16,7 +16,7 @@ beforeEach(() => {
 const setup = {
     mode: 'cpu',
     players: [{ name: 'あなた', auto: true }, { name: 'C1', isCPU: true }, { name: 'C2', isCPU: true }],
-    level: 'hard', speed: 'fast', timeLimit: 'short', seed: 21
+    level: 'strong', speed: 'fast', timeLimit: 'short', seed: 21
 };
 
 describe('ローカルのコントローラー', () => {

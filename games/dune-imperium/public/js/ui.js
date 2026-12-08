@@ -9,7 +9,7 @@ import {
 } from './cards.js';
 import { MIN_PLAYERS, MAX_PLAYERS } from './game.js';
 import LocalGameController, { loadSavedGame, clearSavedGame } from './game-controller.js';
-import { CPU_LEVELS } from './cpu-player.js';
+import { normalizeLevel } from './cpu-player.js';
 import { music } from './music.js';
 import * as Motion from './motion/motion.js';
 import { snapshot, animateDiff, flyIn } from './anim.js';
@@ -50,7 +50,7 @@ function loadSettings() {
         const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
         return {
             count: [2, 3, 4].includes(saved.count) ? saved.count : fallback.count,
-            level: CPU_LEVELS.includes(saved.level) ? saved.level : fallback.level,
+            level: normalizeLevel(saved.level),
             leader: LEADER_BY_ID[saved.leader] ? saved.leader : 'random'
         };
     } catch {
@@ -173,7 +173,6 @@ export default class UI {
             }
         });
         this.bindStatic();
-        Motion.mountSpeedSetting($('#motion-setting'), { label: '' });
     }
 
     // ---- 画面の切り替え ----

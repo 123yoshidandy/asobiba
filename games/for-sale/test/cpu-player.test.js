@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import Game from '../public/js/game.js';
 import { createGameView } from '../public/js/game-view.js';
-import { chooseCpuCommand, runCpuStep, cpuActors, decideBid, decideSale, PROFILES } from '../public/js/cpu-player.js';
+import { chooseCpuCommand, runCpuStep, cpuActors, decideBid, decideSale, normalizeLevel, PROFILES } from '../public/js/cpu-player.js';
 import { players, setup, auction, snapshot } from './helpers.js';
 import { runMatches } from '../scripts/cpu-match.mjs';
 
@@ -67,11 +67,17 @@ describe('CPU', () => {
         expect(decideSale(createGameView(game, 0), fixed, PROFILES.strong).card).toBe(2);
     });
 
-    it('強さの順：ふつうは、やさしいに勝ち越し、やさしいは、でたらめに勝ち越す', () => {
+    it('古い名前は3段階に読み替え、知らない名前・比較用の random はふつうにする', () => {
+        for (const old of ['easy', 'practice', 'novice', '見習い']) expect(normalizeLevel(old)).toBe('easy');
+        for (const old of ['strong', 'hard', 'expert', 'master']) expect(normalizeLevel(old)).toBe('strong');
+        for (const other of ['normal', undefined, null, 'random', 'zzz']) expect(normalizeLevel(other)).toBe('normal');
+    });
+
+    it('強さの順：ふつうは、やさしいに大きく勝ち越し、つよいは、ふつうに勝ち越す', () => {
         const a = runMatches({ games: 300, profiles: ['normal', 'easy', 'easy', 'easy'] });
         expect(a.finished).toBe(300);
-        expect(a.wins[0] / a.finished).toBeGreaterThan(0.33);
-        const b = runMatches({ games: 200, profiles: ['easy', 'random', 'random', 'random'] });
-        expect(b.wins[0] / b.finished).toBeGreaterThan(0.5);
+        expect(a.wins[0] / a.finished).toBeGreaterThan(0.7);
+        const b = runMatches({ games: 800, profiles: ['strong', 'normal', 'normal', 'normal'] });
+        expect(b.wins[0] / b.finished).toBeGreaterThan(0.25);
     });
 });

@@ -97,11 +97,6 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .segment button { min-width: 44px; height: 38px; padding: 0 10px; border: none; background: rgba(255, 255, 255, .06); font-size: 14px; font-weight: 800; cursor: pointer; }
 .segment button + button { border-left: 1px solid var(--line); }
 .segment button.on { background: var(--accent); color: #2a1d00; }
-/* 動きの速さ（共通の部品 motion の切り替え）を、ほかの切り替えと同じ見た目にする */
-#motion-setting .motion-speed-options { display: inline-flex; border-radius: 10px; overflow: hidden; border: 1px solid var(--line); }
-#motion-setting .motion-speed button { min-width: 44px; height: 38px; padding: 0 10px; border: none; background: rgba(255, 255, 255, .06); font-size: 14px; font-weight: 800; color: inherit; justify-content: center; }
-#motion-setting .motion-speed button + button { border-left: 1px solid var(--line); }
-#motion-setting .motion-speed button[aria-pressed="true"] { background: var(--accent); color: #2a1d00; }
 /* 英雄・怪物・村人・アイテムが弾む動きは、その形の中心を基準にする */
 .map-svg .m-item, .map-svg .hslot, .map-svg .mslot, .map-svg .vslot { transform-box: fill-box; transform-origin: center; }
 .buttons { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 6px; }

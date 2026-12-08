@@ -7,7 +7,7 @@ import { TERRAINS, LOCATIONS, KING_CARDS, CASTLE_POINTS } from './boards.js';
 import { MANDATORY, MIN_PLAYERS, MAX_PLAYERS } from './game.js';
 import { buildTargets, tileTargets, moveSources, usableTiles } from './rules.js';
 import LocalGameController, { loadSavedGame, clearSavedGame } from './game-controller.js';
-import { CPU_LEVELS } from './cpu-player.js';
+import { normalizeLevel } from './cpu-player.js';
 import { music } from './music.js';
 import * as Motion from './motion/motion.js';
 import * as PieceMotion from './piece-motion.js';
@@ -29,9 +29,9 @@ const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&am
 function loadSettings() {
     try {
         const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
-        return { count: [2, 3, 4].includes(saved.count) ? saved.count : 3, level: CPU_LEVELS.includes(saved.level) ? saved.level : 'easy' };
+        return { count: [2, 3, 4].includes(saved.count) ? saved.count : 3, level: normalizeLevel(saved.level) };
     } catch {
-        return { count: 3, level: 'easy' };
+        return { count: 3, level: 'normal' };
     }
 }
 
@@ -79,7 +79,6 @@ export default class UI {
             onInfo: (cell) => this.info(cell)
         });
         this.bindStatic();
-        Motion.mountSpeedSetting($('#motion-setting'), { label: '' });
     }
 
     // ---- 画面の切り替え ----

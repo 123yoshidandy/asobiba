@@ -8,7 +8,7 @@
  */
 
 import { suitOf, QUEEN, END_SCORE, PLAYERS } from './game.js';
-import { LEVELS, suggest } from './cpu-player.js';
+import { LEVELS, normalizeLevel, suggest } from './cpu-player.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-stats.js';
@@ -32,7 +32,7 @@ const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&am
 function loadSettings() {
     try {
         const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
-        return { level: Object.hasOwn(LEVELS, saved.level) ? saved.level : 'normal' };
+        return { level: normalizeLevel(saved.level) };
     } catch {
         return { level: 'normal' };
     }

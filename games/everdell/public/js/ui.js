@@ -5,7 +5,7 @@
 
 import { CARDS, RESOURCES, RESOURCE_NAMES, TYPES, BASIC_LOCATIONS, FOREST_LOCATIONS, BASIC_EVENTS, SPECIAL_EVENTS, JOURNEY_SPOTS } from './cards.js';
 import { MIN_PLAYERS, MAX_PLAYERS, SEASON_NAMES, CITY_LIMIT, HAND_LIMIT } from './game.js';
-import { LEVELS, suggest } from './cpu-player.js';
+import { LEVELS, suggest, normalizeLevel } from './cpu-player.js';
 import { music } from './music.js';
 import * as Motion from './motion/motion.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
@@ -43,7 +43,7 @@ function loadSettings() {
         const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
         return {
             cpus: Number.isInteger(saved.cpus) && saved.cpus >= MIN_PLAYERS - 1 && saved.cpus <= MAX_PLAYERS - 1 ? saved.cpus : fallback.cpus,
-            level: Object.hasOwn(LEVELS, saved.level) ? saved.level : fallback.level
+            level: normalizeLevel(saved.level)
         };
     } catch {
         return fallback;
@@ -77,7 +77,6 @@ export default class UI {
         this.selected = new Set();
         this.cancelResult = null;   // Motion.afterIdle の取り消す関数
         this.detailTarget = null;
-        Motion.mountSpeedSetting(document.querySelector('#motion-setting'), { label: '' });
         // オンライン対戦（入口とロビーは netplay-lobby.js の画面）
         this.online = new NetplayLobby({
             title: 'エバーデール',

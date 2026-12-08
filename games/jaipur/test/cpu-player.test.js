@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import Game, { CAMEL, GOODS, HAND_LIMIT } from '../public/js/game.js';
-import { chooseCpuCommand, runCpuStep, PROFILES } from '../public/js/cpu-player.js';
+import { chooseCpuCommand, runCpuStep, PROFILES, LEVELS, normalizeLevel } from '../public/js/cpu-player.js';
 import { players, setup, snapshot } from './helpers.js';
 import { runMatches } from '../scripts/cpu-match.mjs';
 
@@ -51,11 +51,20 @@ describe('CPU', () => {
         expect(game.players[0].hand.length).toBeLessThanOrEqual(HAND_LIMIT);
     });
 
-    it('でたらめに打つ CPU には大きく勝ち越し、見落としのない CPU には負け越す（強すぎない）', () => {
-        const easy = runMatches({ games: 100, profiles: ['normal', 'random'] });
-        expect(easy.wins[0] / easy.finished).toBeGreaterThan(0.85);
+    it('強さは3段階で、古い名前は読み替える', () => {
+        expect(LEVELS).toEqual(['easy', 'normal', 'strong']);
+        ['easy', 'practice', 'novice', '見習い'].forEach(id => expect(normalizeLevel(id)).toBe('easy'));
+        ['normal', 'random', 'unknown', undefined, null].forEach(id => expect(normalizeLevel(id)).toBe('normal'));
+        ['strong', 'hard', 'expert', 'master'].forEach(id => expect(normalizeLevel(id)).toBe('strong'));
+    });
+
+    it('強さの順：つよい > ふつう > やさしい > でたらめ（席を入れ替えて、決まったシードで）', () => {
         const hard = runMatches({ games: 200, profiles: ['normal', 'strong'] });
         expect(hard.wins[0] / hard.finished).toBeLessThan(0.48);
+        const easy = runMatches({ games: 100, profiles: ['normal', 'easy'] });
+        expect(easy.wins[0] / easy.finished).toBeGreaterThan(0.9);
+        const random = runMatches({ games: 100, profiles: ['easy', 'random'] });
+        expect(random.wins[0]).toBeGreaterThanOrEqual(random.wins[1]);
     });
 });
 

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import Game from '../public/js/game.js';
-import { chooseCommand, values, isCpuTurn } from '../public/js/cpu-player.js';
+import { chooseCommand, values, isCpuTurn, normalizeLevel, CPU_LEVELS } from '../public/js/cpu-player.js';
 import { createGameView } from '../public/js/game-view.js';
 import { playMatch, runMatches, MAX_STEPS } from '../scripts/cpu-match.mjs';
 import { at, movePhase } from './helpers.js';
@@ -11,9 +11,9 @@ const cpuGame = (n) => new Game([{ name: 'A' }, ...Array.from({ length: n - 1 },
 describe('CPU どうしの試合', () => {
     it('人数・強さ・シードを変えても、止まらずに最後まで進む', () => {
         for (let count = 2; count <= 4; count++) {
-            for (const mix of [['easy'], ['easy', 'normal'], ['normal']]) {
+            for (const mix of [['easy'], ['easy', 'normal'], ['normal'], ['strong', 'normal']]) {
                 const levels = Array.from({ length: count }, (_, i) => mix[i % mix.length]);
-                for (let seed = 1; seed <= (mix.length === 1 && mix[0] === 'normal' ? 4 : 10); seed++) {
+                for (let seed = 1; seed <= (mix.includes('strong') ? 2 : mix.length === 1 && mix[0] === 'normal' ? 4 : 10); seed++) {
                     const game = playMatch({ count, levels, seed });
                     expect(game.isOver(), `${count}人 ${levels} seed ${seed}`).toBe(true);
                     expect(game.commands.length).toBeLessThan(MAX_STEPS);
@@ -23,8 +23,18 @@ describe('CPU どうしの試合', () => {
         }
     });
 
-    it('ふつうは、やさしいと1手だけ読む CPU に勝ち越す', () => {
-        expect(runMatches({ games: 30, count: 2, levels: ['easy', 'normal'] }).wins[1]).toBeGreaterThan(24);
+    it('強さは3段階で、古い名前は読み替える', () => {
+        expect(CPU_LEVELS).toEqual(['easy', 'normal', 'strong']);
+        ['easy', 'practice', 'novice', '見習い'].forEach(id => expect(normalizeLevel(id)).toBe('easy'));
+        ['normal', 'random', 'unknown', undefined, null].forEach(id => expect(normalizeLevel(id)).toBe('normal'));
+        ['strong', 'hard', 'expert', 'master'].forEach(id => expect(normalizeLevel(id)).toBe('strong'));
+    });
+
+    it('強さの順：つよい > ふつう > やさしい（決まったシードで、席を入れ替えて）', () => {
+        const a = runMatches({ games: 20, count: 2, levels: ['strong', 'normal'] });
+        const b = runMatches({ games: 20, count: 2, levels: ['normal', 'strong'] });
+        expect(a.wins[0] + b.wins[1]).toBeGreaterThan(a.wins[1] + b.wins[0]);
+        expect(runMatches({ games: 30, count: 2, levels: ['easy', 'normal'] }).wins[1]).toBeGreaterThan(27);
         expect(runMatches({ games: 30, count: 2, levels: ['greedy', 'normal'] }).wins[1]).toBeGreaterThan(18);
     });
 });

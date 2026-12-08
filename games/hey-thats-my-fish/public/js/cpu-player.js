@@ -12,15 +12,26 @@
  * ふつう：先を読む。自分の手をすべて試し、見込みのよい手をいくつか選んで、ほかの人が順に一番よい手（その人の見積もりで）を返し、
  *        自分がもう1手打ったあとの形勢で決める。自分の領域を囲う手と、相手を閉じ込める手が、見積もりの差として選ばれる
  *        置くときは、置いた後の形勢がいちばんよいマスに置く
- * やさしい：置くのはでたらめ。動かすのは、半分は行き先の魚がいちばん多い手、半分はでたらめ
+ * つよい：ふつうと同じ読み方を、見込みのよい手を多めに残し、「ほかの人が打ち、自分が打つ」を2回まで読む。迷い（揺れ）もない
+ * やさしい：置くのも動かすのも、ほとんど（85%）でたらめな合法手。15% だけふつうの手を選ぶ
  */
 
 import { createRandom } from './random.js';
 import { createGameView } from './game-view.js';
 import { NEIGHBORS, slides } from './board.js';
 
-export const CPU_LEVELS = ['easy', 'normal'];
+export const CPU_LEVELS = ['easy', 'normal', 'strong'];
+// 保存や部屋の設定に残った古い強さの名前も、今の3段階に読み替える（知らない名前はふつう）。greedy は比べる相手なので、そのまま通す
+export function normalizeLevel(id) {
+    if (id === 'greedy') return 'greedy';
+    if (id === 'easy' || id === 'practice' || id === 'novice' || id === '見習い') return 'easy';
+    if (id === 'strong' || id === 'hard' || id === 'expert' || id === 'master') return 'strong';
+    return 'normal';
+}
+const SENSIBLE = 0.15;      // やさしいが、ふつうの手を選ぶ割合
 const SHORTLIST = 5;        // 先を読む自分の手の数
+const STRONG_SHORTLIST = 10;
+const STRONG_CYCLES = 2;
 const CONTEST_DECAY = 0.8;  // 競う氷を、歩数ごとに割り引く
 const CONTEST_WEIGHT = 0.6; // 競う氷の重み
 
@@ -174,27 +185,28 @@ function viewRandom(view) {
 
 export function chooseCommand(view, level = 'normal', rand = viewRandom(view)) {
     const seat = view.you;
+    level = normalizeLevel(level);
+    // やさしい：ほとんどでたらめ。15% だけふつうの手
+    if (level === 'easy') level = rand() < SENSIBLE ? 'normal' : 'random';
     if (view.phase === 'place') {
         if (!view.placeable.length) return null;
-        if (level === 'easy') return { type: 'place', cell: view.placeable[Math.floor(rand() * view.placeable.length)] };
-        return { type: 'place', cell: choosePlace(view, rand) };
+        if (level === 'random') return { type: 'place', cell: view.placeable[Math.floor(rand() * view.placeable.length)] };
+        return { type: 'place', cell: choosePlace(view, rand, level === 'strong') };
     }
     if (view.phase !== 'move') return null;
     const s = fromView(view);
     const moves = legalMoves(s, seat);
     if (!moves.length) return null;
-    if (level === 'easy') {
-        const m = rand() < 0.5
-            ? moves.reduce((b, m2) => (s.fish[m2.to] > s.fish[b.to] ? m2 : b))
-            : moves[Math.floor(rand() * moves.length)];
+    if (level === 'random') {
+        const m = moves[Math.floor(rand() * moves.length)];
         return { type: 'move', penguin: m.penguin, to: m.to };
     }
     // greedy は、先を読む効き目を測るための比べる相手（1手だけ読む。画面からは選べない）
     if (level === 'greedy') return { type: 'move', ...bestReply(s, seat) };
-    return { type: 'move', ...chooseMove(s, seat, moves, rand) };
+    return { type: 'move', ...chooseMove(s, seat, moves, rand, level === 'strong') };
 }
 
-function choosePlace(view, rand) {
+function choosePlace(view, rand, strong = false) {
     const s = fromView(view);
     const index = s.pens.findIndex(p => p.owner === view.you && p.cell === null);
     let best = null;
@@ -204,35 +216,35 @@ function choosePlace(view, rand) {
         // 置くときは、行ける先の多さも見る（まっすぐ動ける先の魚）
         const occ = occupiedSet(t);
         const reach = slides(cell, c => t.fish[c] > 0, c => occ.has(c)).reduce((sum, c) => sum + t.fish[c], 0);
-        const score = evaluate(t, view.you) + reach * 0.15 + rand() * 0.3;
+        const score = evaluate(t, view.you) + reach * 0.15 + (strong ? 0 : rand() * 0.3);
         if (!best || score > best.score) best = { cell, score };
     }
     return best.cell;
 }
 
-function chooseMove(s, seat, moves, rand) {
+function chooseMove(s, seat, moves, rand, strong = false) {
+    const cycles = strong ? STRONG_CYCLES : 1;
     // 1手目をすべて見積もり、よいものを残す
     const first = moves.map(m => ({ m, t: play(s, m) }))
-        .map(x => ({ ...x, score: evaluate(x.t, seat) + rand() * 0.05 }))
+        .map(x => ({ ...x, score: evaluate(x.t, seat) + (strong ? 0 : rand() * 0.05) }))
         .sort((a, b) => b.score - a.score)
-        .slice(0, SHORTLIST);
+        .slice(0, strong ? STRONG_SHORTLIST : SHORTLIST);
     let best = null;
     for (const { m, t: start } of first) {
-        // ほかの人が順に一番よい手を返し、自分の番まで進める
+        // 「ほかの人が順に一番よい手を返し、自分の番まで進める。自分がもう1手打つ」を cycles 回くり返す
         let t = start;
-        for (let k = 0; k < s.n && t.current !== seat && !t.out.every(Boolean); k++) {
-            const reply = bestReply(t, t.current);
-            if (!reply) break;
-            t = play(t, reply);
-        }
-        // 自分がもう1手打ったあと
-        let score;
-        if (t.current === seat && !t.out[seat]) {
+        for (let c = 0; c < cycles; c++) {
+            for (let k = 0; k < s.n && t.current !== seat && !t.out.every(Boolean); k++) {
+                const reply = bestReply(t, t.current);
+                if (!reply) break;
+                t = play(t, reply);
+            }
+            if (!(t.current === seat && !t.out[seat])) break;
             const mine = bestReply(t, seat);
-            score = evaluate(mine ? play(t, mine) : t, seat);
-        } else {
-            score = evaluate(t, seat);
+            if (!mine) break;
+            t = play(t, mine);
         }
+        const score = evaluate(t, seat);
         if (!best || score > best.score) best = { m, score };
     }
     return best.m;

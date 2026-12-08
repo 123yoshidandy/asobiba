@@ -14,7 +14,7 @@
  * 期限は操作より先に確かめるので、CPU の取る時刻より後に届いた人のタップは、CPU のあとに扱われる
  */
 
-import Game, { MAX_PLAYERS, LEVELS, LATE } from '../../public/js/game.js';
+import Game, { MAX_PLAYERS, normalizeLevel, LATE } from '../../public/js/game.js';
 import { createGameView } from '../../public/js/game-view.js';
 import { nextCpu, runCpuUntil } from '../../public/js/cpu-player.js';
 
@@ -30,12 +30,12 @@ export default {
 
     settings: {
         defaults: () => ({ level: 'normal' }),
-        validate: (patch, current) => ({ level: LEVELS.includes(patch?.level) ? patch.level : current.level })
+        validate: (patch, current) => ({ level: patch?.level === undefined ? normalizeLevel(current.level) : normalizeLevel(patch.level) })
     },
 
     // シードは共通部品の乱数から作る（テストでは乱数を固定できる）
     create: ({ players, random, settings, now }) => {
-        const level = LEVELS.includes(settings?.level) ? settings.level : 'normal';
+        const level = normalizeLevel(settings?.level);
         const game = new Game(players, { seed: Math.floor(random() * 2 ** 32), mode: 'online', level });
         game.startedAt = now;
         return game;

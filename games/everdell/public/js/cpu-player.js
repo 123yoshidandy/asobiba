@@ -7,16 +7,22 @@
  *
  * 強さ
  * - normal（ふつう）：今の点・資源・手札・ワーカーだけを見る。評価に揺らぎがある
- * - strong（強い）：さらに、残りの生産の回数・行事の達成・無料で出せる住民・目的地の使い道まで見る
+ * - easy（やさしい）：ほとんど合法手から無作為（EASY_SENSIBLE の割合だけ、ふつうと同じ手・答え）。CPU 用の乱数で決める
+ * - strong（つよい）：さらに、残りの生産の回数・行事の達成・無料で出せる住民・目的地の使い道まで見る
  */
 
 import { CARDS, RESOURCES, BASIC_LOCATIONS, FOREST_LOCATIONS, BASIC_EVENTS, SPECIAL_EVENTS } from './cards.js';
 import { HAND_LIMIT } from './game.js';
 import { createRandom, shuffle } from './random.js';
 
-export const LEVELS = { normal: 'ふつう', strong: '強い' };
+export const LEVELS = { easy: 'やさしい', normal: 'ふつう', strong: 'つよい' };
+const LEGACY_LEVELS = { hard: 'strong', expert: 'strong', master: 'strong', practice: 'easy', novice: 'easy', beginner: 'easy' };
+// 旧い id（hard など）や、知らない値を、今の id（easy / normal / strong）に直す。保存・画面の読み込みで通す
+export const normalizeLevel = (id) => (Object.hasOwn(LEVELS, id ?? '') ? id : (LEGACY_LEVELS[id] ?? 'normal'));
+export const EASY_SENSIBLE = 0.15; // やさしい CPU が、ふつうと同じ手を打つ割合
 export const PROFILES = {
     random: { random: true },
+    easy: { easy: true, noise: 2.5, resK: 1, handK: 1, workerK: 2.2 }, // 手は、ふつうの評価か、無作為
     normal: { noise: 2.5, resK: 1, handK: 1, workerK: 2.2 },
     strong: { noise: 0.15, resK: 1.2, handK: 1, workerK: 3, prodK: 0.4, destK: 0.5, hostK: 1, eventK: 1.5, width: 6 }
 };
@@ -73,7 +79,7 @@ function chooseAction(game, seat, profile) {
     const actions = legalActions(game, seat);
     if (actions.length === 0) return null;
     const rand = cpuRandom(game, seat);
-    if (profile.random) return actions[Math.floor(rand() * actions.length)];
+    if (profile.random || (profile.easy && rand() >= EASY_SENSIBLE)) return actions[Math.floor(rand() * actions.length)];
     let tried = actions.map((action, i) => {
         const sim = simulate(game, seat, action, profile, i);
         return { action, sim, value: sim ? evaluate(sim, seat, profile) : -Infinity };
@@ -265,7 +271,7 @@ export function answerPrompt(game, seat, prompt, profile = PROFILES.strong) {
         const best = options.reduce((a, b) => (Math.abs(b.n - n) < Math.abs(a.n - n) ? b : a));
         return [best.value];
     };
-    if (profile.random) {
+    if (profile.random || (profile.easy && cpuRandom(game, seat, prompt.id)() >= EASY_SENSIBLE)) {
         const rand = cpuRandom(game, seat, prompt.id);
         return [...options].sort(() => rand() - 0.5).slice(0, min).map(o => o.value);
     }

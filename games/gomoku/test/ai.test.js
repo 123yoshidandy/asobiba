@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { chooseMove, findVcf, Position, SHAPE, VALUE } from '../public/js/ai.js';
+import { chooseMove, findVcf, normalizeLevel, Position, SHAPE, VALUE } from '../public/js/ai.js';
 import { BLACK, WHITE } from '../public/js/rules.js';
 import { board15 } from './helpers.js';
 
@@ -45,9 +45,35 @@ describe('手の選び方', () => {
         levels.forEach(level => expect(chooseMove(board15(), 15, BLACK, { level }).sq).toBe(sq(7, 7)));
     });
 
-    it('五にできるなら、どの強さでも打つ', () => {
+    it('五にできるなら、ふつう・つよいは打つ', () => {
         const board = board15({ X: [[7, 4], [7, 5], [7, 6], [7, 7]], O: [[8, 4], [8, 5], [8, 6], [8, 7], [7, 3]] });
-        levels.forEach(level => expect(chooseMove(board, 15, BLACK, { level }).sq).toBe(sq(7, 8)));
+        ['normal', 'strong'].forEach(level => expect(chooseMove(board, 15, BLACK, { level }).sq).toBe(sq(7, 8)));
+    });
+
+    it('旧い強さの id は、今の3段階に読み替える', () => {
+        expect(['expert', 'hard', 'strong'].map(normalizeLevel)).toEqual(['strong', 'strong', 'strong']);
+        expect(['easy', 'normal', null, undefined, 'xyz', 'toString'].map(normalizeLevel)).toEqual(['easy', 'normal', 'normal', 'normal', 'normal', 'normal']);
+        const board = board15({ X: [[7, 4], [7, 5], [7, 6], [7, 7]], O: [[8, 4], [8, 5], [8, 6], [8, 7], [7, 3]] });
+        expect(chooseMove(board, 15, BLACK, { level: 'hard' })).toEqual(chooseMove(board, 15, BLACK, { level: 'strong' }));
+    });
+
+    it('やさしい < ふつう <= つよい：五にできる局面を、五にする割合が増える（やさしいはほとんど無作為）', () => {
+        // 横に四つ並べた形を、場所を変えて20通り。局面の数で決まるので、マシンの速さによらない
+        const rate = (level) => {
+            let hits = 0;
+            for (let i = 0; i < 20; i++) {
+                const r = 2 + (i % 10);
+                const c = 3 + Math.floor(i / 10) * 4;
+                const board = board15({ X: [[r, c], [r, c + 1], [r, c + 2], [r, c + 3]], O: [[r + 1, c], [r + 1, c + 1], [r + 1, c + 2], [r + 1, c + 3], [r, c - 1]] });
+                const choice = chooseMove(board, 15, BLACK, { level });
+                expect(board[choice.sq], `${level} ${i}`).toBe(0);
+                if (choice.sq === sq(r, c + 4)) hits++;
+            }
+            return hits / 20;
+        };
+        expect(rate('easy')).toBeLessThan(0.3);
+        expect(rate('normal')).toBe(1);
+        expect(rate('strong')).toBe(1);
     });
 
     it('相手の四は止める（ふつう・つよい）', () => {

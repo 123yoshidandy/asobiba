@@ -8,12 +8,13 @@
  */
 
 import { createRandom } from './random.js';
+import { normalizeLevel } from './game.js';
 
 // 強さごとの、見つけるまでの時間（ミリ秒）。base は平均、min は下限、miss は見落とす割合
 export const CPU_LEVELS = {
-    easy: { base: 4300, min: 1800, miss: 0.2 },
+    easy: { base: 9000, min: 4500, miss: 0.4 },
     normal: { base: 2900, min: 1200, miss: 0.12 },
-    hard: { base: 1900, min: 800, miss: 0.06 }
+    strong: { base: 1900, min: 800, miss: 0.06 }
 };
 
 // 2つの数を混ぜて 32 ビットにする
@@ -30,7 +31,7 @@ function cpuRandom(game, seat) {
 
 // 見つけるまでの時間（ミリ秒）
 export function findDelay(game, seat, level = game.level) {
-    const speed = CPU_LEVELS[level] ?? CPU_LEVELS.normal;
+    const speed = CPU_LEVELS[normalizeLevel(level)];
     const random = cpuRandom(game, seat);
     let factor = 0.55 + random() * 0.5 + random() * 0.4;
     if (random() < speed.miss) factor += 0.8;

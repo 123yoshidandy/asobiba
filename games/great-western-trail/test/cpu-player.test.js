@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import Game from '../public/js/game.js';
-import { chooseCommand, runCpuStep, cpuActors, PROFILES, expectedHandValue } from '../public/js/cpu-player.js';
+import { chooseCommand, runCpuStep, cpuActors, PROFILES, LEVELS, normalizeLevel, expectedHandValue } from '../public/js/cpu-player.js';
 import { trial } from '../public/js/rules.js';
 import { playMatch, runMatches } from '../scripts/cpu-match.mjs';
 import { makeGame, snapshot } from './helpers.js';
@@ -39,6 +39,19 @@ describe('CPU', () => {
         const r = runMatches({ games: 6, profiles: ['strong', 'normal'], seedBase: 500 });
         expect(r.finished).toBe(6);
         expect(r.wins[0]).toBeGreaterThan(r.wins[1]);
+    });
+
+    it('強さは3段階（やさしい・ふつう・つよい）で、旧い id は読み替える', () => {
+        expect(LEVELS.map(l => PROFILES[l].name)).toEqual(['やさしい', 'ふつう', 'つよい']);
+        expect(['easy', 'normal', 'strong', 'hard', 'expert', 'practice', 'random', undefined, 'x'].map(normalizeLevel))
+            .toEqual(['easy', 'normal', 'strong', 'strong', 'strong', 'easy', 'normal', 'normal', 'normal']);
+    });
+
+    it('やさしいは止まらず最後まで進み、やさしい < ふつう < つよい（固定シードの勝敗）', () => {
+        const r = runMatches({ games: 4, profiles: ['normal', 'easy'], seedBase: 700 });
+        expect(r.finished).toBe(4);
+        expect(r.wins[0]).toBeGreaterThanOrEqual(3);
+        expect(r.scores[0].reduce((a, b) => a + b, 0)).toBeGreaterThan(r.scores[1].reduce((a, b) => a + b, 0));
     });
 
     it('人間の番では動かない', () => {

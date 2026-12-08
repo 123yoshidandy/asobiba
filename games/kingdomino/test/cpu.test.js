@@ -1,13 +1,13 @@
 import { describe, it, expect } from 'vitest';
 import Game, { DOMINOES, cellKey, canPlace } from '../public/js/game.js';
-import { chooseCommand, runCpuStep, isCpuTurn, evaluatePlacement, CPU_STYLES } from '../public/js/cpu-player.js';
+import { chooseCommand, runCpuStep, isCpuTurn, evaluatePlacement, normalizeLevel, LEVELS, CPU_STYLES } from '../public/js/cpu-player.js';
 import { snapshot, gridFrom } from './helpers.js';
 
 const CPUS = n => Array.from({ length: n }, (_, i) => ({ name: `C${i + 1}`, isCPU: true }));
 
 describe('CPU', () => {
     for (const n of [2, 3, 4]) {
-        for (const style of ['easy', 'normal']) {
+        for (const style of ['easy', 'normal', 'strong']) {
             it(`${n}人・${style}：CPU だけの試合が最後まで進み、記録から再現できる`, () => {
                 for (let seed = 1; seed <= 12; seed++) {
                     const options = { seed: seed * 31, middleKingdom: seed % 2 === 0, harmony: seed % 3 === 0 };
@@ -76,5 +76,30 @@ describe('CPU', () => {
         const off = evaluatePlacement(grid, domino, { x: 3, y: 0, dir: 1 }, { middleKingdom: true });
         const keep = evaluatePlacement(grid, domino, { x: 1, y: 1, dir: 0 }, { middleKingdom: true });
         expect(keep).toBeGreaterThan(off);
+    });
+
+    it('強さは3段階で、古い名前は読み替える', () => {
+        expect(LEVELS).toEqual(['easy', 'normal', 'strong']);
+        ['easy', 'practice', 'novice', '見習い'].forEach(id => expect(normalizeLevel(id)).toBe('easy'));
+        ['normal', 'random', 'unknown', undefined, null].forEach(id => expect(normalizeLevel(id)).toBe('normal'));
+        ['strong', 'hard', 'expert', 'master'].forEach(id => expect(normalizeLevel(id)).toBe('strong'));
+    });
+
+    it('強さの順：つよい > ふつう > やさしい（2人で席を入れ替え、決まったシードの平均点）', () => {
+        const meanScore = (a, b, games) => {
+            let sum = [0, 0];
+            for (let i = 0; i < games; i++) {
+                const levels = i % 2 === 0 ? [a, b] : [b, a];
+                const game = new Game(levels.map((l, k) => ({ name: `${l}${k}`, isCPU: true })), { seed: 1000 + i * 7919 });
+                let steps = 0;
+                while (game.phase !== 'end' && steps++ < 500) expect(runCpuStep(game, CPU_STYLES[levels[game.currentSeat]])).toBe(true);
+                levels.forEach((l, seat) => { sum[l === a ? 0 : 1] += game.result.standings.find(e => e.seat === seat).total; });
+            }
+            return sum.map(v => v / games);
+        };
+        const [strong, normal] = meanScore('strong', 'normal', 60);
+        expect(strong).toBeGreaterThan(normal);
+        const [normal2, easy] = meanScore('normal', 'easy', 40);
+        expect(normal2).toBeGreaterThan(easy + 3);
     });
 });

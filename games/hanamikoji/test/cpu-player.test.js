@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import Game from '../public/js/game.js';
-import { chooseCpuCommand, runCpuStep, isCpuTurn, PROFILES, candidateActions } from '../public/js/cpu-player.js';
+import { chooseCpuCommand, runCpuStep, isCpuTurn, PROFILES, candidateActions, normalizeLevel, LEVELS } from '../public/js/cpu-player.js';
 import { createGameView } from '../public/js/game-view.js';
 import { runMatches } from '../scripts/cpu-match.mjs';
 import { players, makeGame, setup, snapshot } from './helpers.js';
@@ -55,11 +55,30 @@ describe('CPU', () => {
         expect(game.players[1].placed[6]).toBe(1);
     });
 
-    it('強さの順に勝ちやすい（席を入れ替えて100試合ずつ）', () => {
+    it('強さは3段階で、古い名前は読み替える', () => {
+        expect(LEVELS).toEqual(['easy', 'normal', 'strong']);
+        ['easy', 'practice', 'novice', '見習い'].forEach(id => expect(normalizeLevel(id)).toBe('easy'));
+        ['normal', 'random', 'unknown', undefined, null].forEach(id => expect(normalizeLevel(id)).toBe('normal'));
+        ['strong', 'hard', 'expert', 'master'].forEach(id => expect(normalizeLevel(id)).toBe('strong'));
+    });
+
+    it('強さの順に勝ちやすい：つよい > ふつう > やさしい（席を入れ替えて、決まったシードで）', () => {
+        const strongVsNormal = runMatches({ games: 300, a: 'strong', b: 'normal' });
         const normalVsEasy = runMatches({ games: 100, a: 'normal', b: 'easy' });
-        const easyVsRandom = runMatches({ games: 100, a: 'easy', b: 'random' });
-        expect(normalVsEasy.stuck + easyVsRandom.stuck).toBe(0);
-        expect(normalVsEasy.wins[0]).toBeGreaterThan(normalVsEasy.wins[1]);
-        expect(easyVsRandom.wins[0]).toBeGreaterThan(easyVsRandom.wins[1]);
+        expect(strongVsNormal.stuck + normalVsEasy.stuck).toBe(0);
+        expect(strongVsNormal.wins[0]).toBeGreaterThan(strongVsNormal.wins[1]);
+        expect(normalVsEasy.wins[0]).toBeGreaterThan(normalVsEasy.wins[1] * 2);
+    });
+
+    it('やさしいはほとんどでたらめに打つ（ふつうと同じ手になる割合が低い）', () => {
+        let same = 0, total = 0;
+        for (let seed = 1; seed <= 30; seed++) {
+            const game = makeGame(seed);
+            const normal = JSON.stringify(chooseCpuCommand(game, game.actor(), PROFILES.normal));
+            const easy = JSON.stringify(chooseCpuCommand(game, game.actor(), PROFILES.easy));
+            total++;
+            if (normal === easy) same++;
+        }
+        expect(same / total).toBeLessThan(0.5);
     });
 });

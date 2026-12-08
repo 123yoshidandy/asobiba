@@ -359,10 +359,15 @@ function negamax(pos, color, depth, alpha, beta, ply, ctx) {
 
 // 強さごとの読み方
 export const SEARCH = {
-    easy: { depth: 0, vcf: 0, widths: [6], maxNodes: 0, noise: 0.4, defense: 0.8, blockRate: 0.85 },
+    // sensible：読んで指す割合。残りは、盤の空きから無作為に打つ（五も四も見ない）
+    easy: { depth: 0, vcf: 0, widths: [6], maxNodes: 0, noise: 0.4, defense: 0.8, blockRate: 0.85, sensible: 0.12 },
     normal: { depth: 3, vcf: 6, vcfNodes: 1500, widths: [10, 8, 6], maxNodes: 8000, oppVcf: 0, maxMs: 1500 },
     strong: { depth: 6, vcf: 16, vcfNodes: 8000, widths: [14, 10, 8, 6, 5, 4], maxNodes: 150000, oppVcf: 10, maxMs: 2500 }
 };
+
+// 旧い強さの id（保存した設定・遊びかけの対局・部屋の保存）を今の3段階に読み替える。知らない id は ふつう
+const LEGACY_LEVELS = { expert: 'strong', hard: 'strong', master: 'strong' };
+export const normalizeLevel = (id) => (Object.hasOwn(SEARCH, id) ? id : (Object.hasOwn(LEGACY_LEVELS, id) ? LEGACY_LEVELS[id] : 'normal'));
 
 // 盤から作るシードの乱数（同じ局面なら同じ値）
 function seeded(seed) {
@@ -379,15 +384,22 @@ function seeded(seed) {
 /**
  * 手を選ぶ。board（0 空き・1 黒・2 白）、color は手番の色
  * options：level（easy・normal・strong）、maxMs（読みを打ち切る時間）
- * 返す：{ sq, reason（'win'・'block'・'vcf'・'search'・'easy'）, line（VCF の手順） }
+ * 返す：{ sq, reason（'win'・'block'・'vcf'・'search'・'easy'・'random'）, line（VCF の手順） }
  */
 export function chooseMove(board, size, color, { level = 'normal', maxMs = 3000, now = () => Date.now() } = {}) {
-    const conf = SEARCH[level] ?? SEARCH.normal;
+    level = normalizeLevel(level);
+    const conf = SEARCH[level];
     const pos = new Position(board, size);
     const random = seeded(pos.hash() ^ (pos.stones * 2654435761));
     const info = pos.scan(color);
     if (info.moves.length === 0) return null;
     if (pos.stones === 0) return { sq: centerPoint(size), reason: 'open' };
+    if (level === 'easy' && random() >= conf.sensible) {
+        // やさしい：ほとんどは読まずに、空いている点から無作為に打つ
+        const empties = [];
+        for (let sq = 0; sq < size * size; sq++) if (board[sq] === EMPTY) empties.push(sq);
+        return { sq: empties[Math.floor(random() * empties.length)], reason: 'random' };
+    }
     if (info.wins.length) return { sq: info.wins[0], reason: 'win' };
 
     if (level === 'easy') return chooseEasy(info, conf, random);

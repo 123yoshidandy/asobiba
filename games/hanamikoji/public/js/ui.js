@@ -9,7 +9,7 @@
 
 import { GEISHA, ACTIONS, ACTION_NAMES, POINTS_TO_WIN, GEISHAS_TO_WIN } from './game.js';
 import LocalGameController, { loadSavedGame, clearSavedGame } from './game-controller.js';
-import { LEVELS, suggest } from './cpu-player.js';
+import { normalizeLevel, suggest } from './cpu-player.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl, GAME } from './online-config.js';
@@ -31,7 +31,7 @@ const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&am
 function loadLevel() {
     try {
         const level = localStorage.getItem(LEVEL_KEY);
-        return LEVELS.includes(level) ? level : 'normal';
+        return normalizeLevel(level);
     } catch {
         return 'normal';
     }

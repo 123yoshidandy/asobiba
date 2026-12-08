@@ -6,7 +6,7 @@
 
 import Game from './game.js';
 import { createGameView } from './game-view.js';
-import { runCpuStep, isCpuTurn, PROFILES, suggest } from './cpu-player.js';
+import { runCpuStep, isCpuTurn, normalizeLevel, PROFILES, suggest } from './cpu-player.js';
 import * as Motion from './motion/motion.js';
 
 export const CPU_STEP_DELAY_MS = 600;   // CPU の手は、動きが見えるように間を置く（考える時間はこのあと）
@@ -33,7 +33,7 @@ export default class LocalGameController {
     constructor(setup, listeners = {}) {
         this.listeners = listeners;
         // CPU の強さ（easy・normal）。ゲームの記録とは別に保存する
-        this.level = PROFILES[setup.level] && setup.level !== 'random' ? setup.level : 'normal';
+        this.level = normalizeLevel(setup.level);
         this.game = setup.commands
             ? Game.replay(setup.players, setup.options, setup.commands)
             : new Game(setup.players, setup.options);

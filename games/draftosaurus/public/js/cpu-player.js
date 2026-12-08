@@ -6,7 +6,7 @@
  *   先の伸び：囲いの先の伸びの見込み（森と草原の次の 1 匹、恋人の相手、3 匹の木の残り、空いた王の座・島）の変化
  *     見込みは、残りの手番が多いほど、その種類がまだ出ていないほど大きくする
  * 2 人のときの箱に戻す恐竜は、交換で相手に渡ったときに相手が一番得をするもの（自分の得も少し差し引く）を選ぶ
- * 強すぎないように、人間らしいゆらぎを入れる（LEVELS）
+ * 強さ（LEVELS）：つよい＝ゆらぎなし、ふつう＝人間らしいゆらぎ、やさしい＝1割ほどだけふつうの手を打ち、あとは置ける手からでたらめに選ぶ
  */
 
 import { createRandom } from './random.js';
@@ -15,13 +15,20 @@ import { clonePark, countSpecies, legalZones, placementGain } from './park.js';
 import { createGameView } from './game-view.js';
 
 export const LEVELS = {
-    easy: { noise: 3.2, foresight: 0.4 },
+    // sensible：ふつうの手を打つ割合（残りは、通る手からでたらめに選ぶ）
+    easy: { noise: 1.4, foresight: 1, sensible: 0.12 },
     normal: { noise: 1.4, foresight: 1 },
-    // 強さを測るための、ゆらぎのない CPU（画面では使わない）
     strong: { noise: 0, foresight: 1 },
     // 比べるための、でたらめに打つ CPU（画面では使わない）
     random: { noise: 100, foresight: 0 }
 };
+
+// 画面で選べる強さは3つ。古い保存や部屋の設定に残っている名前も読み替える（知らない名前・測定用の random はふつう）
+export function normalizeLevel(level) {
+    if (level === 'easy' || level === 'practice' || level === 'novice' || level === '見習い') return 'easy';
+    if (level === 'strong' || level === 'hard' || level === 'expert' || level === 'master') return 'strong';
+    return 'normal';
+}
 
 function viewRandom(view) {
     return createRandom((Math.imul(view.eventSeq + 1, 2654435761) ^ Math.imul(view.seat + 1, 40503) ^ (view.round * 977)) >>> 0);
@@ -114,8 +121,12 @@ export function scoreDiscards(view, cfg = LEVELS.normal, random = viewRandom(vie
 }
 
 export function chooseCommand(view, cfg = LEVELS.normal) {
+    const random = viewRandom(view);
+    const list = view.discarding ? scoreDiscards(view, cfg, random) : scoreCandidates(view, cfg, random);
+    // やさしい：ほとんどは、通る手からでたらめに選ぶ
+    if (cfg.sensible !== undefined && list.length && random() >= cfg.sensible) return list[Math.floor(random() * list.length)].command;
     let best = null;
-    (view.discarding ? scoreDiscards(view, cfg) : scoreCandidates(view, cfg)).forEach(c => { if (!best || c.value > best.value) best = c; });
+    list.forEach(c => { if (!best || c.value > best.value) best = c; });
     return best?.command ?? null;
 }
 
@@ -141,7 +152,7 @@ export function cpuSeatsToAct(game) {
 export function runCpuStep(game, seat, levelOf = () => 'normal') {
     if (!cpuSeatsToAct(game).includes(seat)) return false;
     const view = createGameView(game, seat);
-    const command = chooseCommand(view, LEVELS[levelOf(seat)] ?? LEVELS.normal);
+    const command = chooseCommand(view, LEVELS[normalizeLevel(levelOf(seat))]);
     if (command && game.applyCommand(seat, command)) return true;
     return game.applyCommand(seat, fallbackCommand(game, seat));
 }

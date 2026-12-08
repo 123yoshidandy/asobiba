@@ -6,7 +6,7 @@
 
 import Game from './game.js';
 import { createGameView } from './game-view.js';
-import { runCpuStep, cpuSeatsToAct, fallbackCommand, suggest } from './cpu-player.js';
+import { runCpuStep, cpuSeatsToAct, fallbackCommand, suggest, normalizeLevel } from './cpu-player.js';
 import * as Motion from './motion/motion.js';
 
 export const CPU_STEP_DELAY_MS = 550;
@@ -16,7 +16,7 @@ export default class LocalGameController {
     // setup: { players: [{ name, isCPU }], options: { seed }, commands?, level, cpuDelay? } / listeners: onUpdate() / onError(message)
     constructor(setup, listeners = {}) {
         this.listeners = listeners;
-        this.level = setup.level ?? 'normal';
+        this.level = normalizeLevel(setup.level);
         this.cpuDelay = setup.cpuDelay ?? CPU_STEP_DELAY_MS;
         this.game = setup.commands?.length
             ? Game.replay(setup.players, setup.options, setup.commands)

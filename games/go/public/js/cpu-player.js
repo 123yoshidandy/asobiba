@@ -5,26 +5,33 @@
  *
  * 強さはプレイアウトの回数で決める（engine.js の MCTS）。盤が大きいほど1回が重いので、回数を減らす
  * - パス：相手がパスしたあと、今終わっても勝っているならパスする。探索でパスが一番良いときもパスする
- * - 投了：つよい以上で、中盤を過ぎて勝つ見込みがほとんどないとき
+ * - 投了：つよいで、中盤を過ぎて勝つ見込みがほとんどないとき
+ * - やさしい：ほとんど合法手からの無作為（読まない。自分の目は埋めない。打てる所がなければパス）。1割強だけ、プレイアウト 300回の読みで指す
+ * - 旧い保存の強さ（expert・hard）は normalizeLevel で つよい に読み替える
  * - 死に石を決める段階では、人の指定にそのまま同意する（確定する）
  * 持ち時間があるときは、残りの時間から1手に使う時間を決め（clock.js の cpuBudget）、読みをその時間で打ち切る（時間切れにならない）
  */
 
 import { search, boardSeed } from './engine.js';
-import { scoreJapanese } from './rules.js';
+import { scoreJapanese, legalMoves, neighbors } from './rules.js';
+import { createRandom } from './random.js';
 import { estimateDead } from './game.js';
 import { createGameView } from './game-view.js';
 import { cpuBudget } from './clock.js';
 
-export const CPU_LEVELS = ['easy', 'normal', 'strong', 'expert'];
-export const LEVEL_NAMES = { easy: 'やさしい', normal: 'ふつう', strong: 'つよい', expert: 'とてもつよい' };
+export const CPU_LEVELS = ['easy', 'normal', 'strong'];
+export const LEVEL_NAMES = { easy: 'やさしい', normal: 'ふつう', strong: 'つよい' };
 export const PLAYOUTS = {
     easy: { 9: 300, 13: 300, 19: 300 },
     normal: { 9: 2000, 13: 1500, 19: 1500 },
-    strong: { 9: 7000, 13: 5000, 19: 4000 },
-    expert: { 9: 20000, 13: 12000, 19: 8000 }
+    strong: { 9: 7000, 13: 5000, 19: 4000 }
 };
-const RESIGN_LEVELS = ['strong', 'expert'];
+// やさしいが、無作為ではなく読んで指す割合
+const EASY_SENSIBLE = 0.12;
+// 旧い強さの id（保存した設定・遊びかけの対局・部屋の保存）を今の3段階に読み替える。知らない id は ふつう
+const LEGACY_LEVELS = { expert: 'strong', hard: 'strong', master: 'strong' };
+export const normalizeLevel = (id) => (CPU_LEVELS.includes(id) ? id : (Object.hasOwn(LEGACY_LEVELS, id) ? LEGACY_LEVELS[id] : 'normal'));
+const RESIGN_LEVELS = ['strong'];
 const RESIGN_RATE = 0.05;
 const MAX_MS = 12000;   // 安全弁。ふつうは回数で終わる
 const THINK_SHARE = 0.7;   // 1手の時間のうち、読みに使う割合（残りは死に石の見込み・手を見せる間・やり取りの分）
@@ -58,7 +65,7 @@ const thinkMs = (view) => {
 
 export function think(view, level = 'normal') {
     const size = view.size;
-    const playouts = (PLAYOUTS[level] ?? PLAYOUTS.normal)[size];
+    const playouts = PLAYOUTS[normalizeLevel(level)][size];
     const late = view.moveNumber >= size * size * 0.45;
     return search({
         board: view.board, size, toPlay: view.toPlay, ko: view.ko, komi: view.options.komi, placed: view.placed,
@@ -66,7 +73,18 @@ export function think(view, level = 'normal') {
     }, { playouts, seed: boardSeed(view.board, view.moveNumber * 7 + view.toPlay), maxMs: thinkMs(view), allowPass: late || view.passes > 0 });
 }
 
+// 合法手から無作為に1つ（自分の目は埋めない）。打てる所がなければ null
+function randomMove(view) {
+    const { board, size, toPlay: color } = view;
+    const around = neighbors(size);
+    const moves = legalMoves(board, size, color, view.ko).filter(sq => !around[sq].every(n => board[n] === color));
+    if (!moves.length) return null;
+    const random = createRandom(boardSeed(board, view.moveNumber * 11 + color) >>> 0);
+    return moves[Math.floor(random() * moves.length)];
+}
+
 export function decide(view, level = 'normal') {
+    level = normalizeLevel(level);
     if (view.over) return null;
     if (view.phase === 'scoring') return view.agreed[view.you] ? null : { type: 'confirm' };
     const size = view.size;
@@ -74,6 +92,12 @@ export function decide(view, level = 'normal') {
     // 長すぎる対局は、パスで終わらせる（三コウなどで終わらない形の安全弁）
     if (view.moveNumber >= size * size * 2.5) return { type: 'pass' };
     if (view.passes > 0 && passScore(view, color) > 0) return { type: 'pass' };
+    if (level === 'easy' && createRandom(boardSeed(view.board, view.moveNumber * 13 + color) >>> 0)() >= EASY_SENSIBLE) {
+        // 相手がパスしたら、人が終わらせたいのだから、やさしいはパスで受ける（人がパスし続けても終わらない、を避ける）
+        if (view.passes > 0) return { type: 'pass' };
+        const sq = randomMove(view);
+        return sq === null ? { type: 'pass' } : { type: 'move', sq };
+    }
     const result = think(view, level);
     if (RESIGN_LEVELS.includes(level) && view.moveNumber > size * size * 0.4 && result.winrate < RESIGN_RATE) return { type: 'resign' };
     if (result.move < 0) return { type: 'pass' };

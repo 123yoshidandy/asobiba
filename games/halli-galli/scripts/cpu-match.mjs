@@ -7,8 +7,8 @@ const args = process.argv.slice(2);
 const option = (name, fallback) => (args.includes(name) ? Number(args[args.indexOf(name) + 1]) || fallback : fallback);
 const GAMES = option('--games', 200);
 const PLAYERS = Math.min(6, Math.max(2, option('--players', 2)));
-const PAIRS = [['easy', 'normal'], ['normal', 'hard'], ['easy', 'hard'], ['normal', 'normal']];
-const NAMES = { easy: 'やさしい', normal: 'ふつう', hard: 'つよい' };
+const PAIRS = [['easy', 'normal'], ['normal', 'strong'], ['easy', 'strong'], ['normal', 'normal']];
+const NAMES = { easy: 'やさしい', normal: 'ふつう', strong: 'つよい' };
 const MAX_EVENTS = 20000;
 const fmt = (ms) => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`;
 

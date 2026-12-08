@@ -14,11 +14,10 @@ document.addEventListener('contextmenu', event => event.preventDefault());
 // 動きの速さを、CSS（--motion-scale・data-motion）に伝え、タイトルの切り替えを作る
 const paintMotion = () => {
     document.documentElement.style.setProperty('--motion-scale', Motion.speedScale());
-    document.documentElement.dataset.motion = Motion.getSpeed();
+    document.documentElement.dataset.motion = Motion.enabled() ? 'normal' : 'off';
 };
 paintMotion();
 Motion.onSpeedChange(paintMotion);
-Motion.mountSpeedSetting(document.getElementById('motion-setting'), { label: '' });
 
 const ui = new UI();
 ui.showTitle();

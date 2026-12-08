@@ -3,8 +3,9 @@
  * - 手番の終わりまでを、ゲームの写しの上で試して、盤面の点数（evaluate）が一番上がる手を選ぶ
  * - 写しでは、山札の並びとサイコロを CPU 専用の乱数で混ぜ直す（山札の並びや出目をのぞかない）
  * - ゲームの乱数は使わない。判断の揺れには、シードと手数と席から作った別の乱数を使う（記録の再現がずれないように）
- * - hard（つよい）：行き先ごとに、その番の行動と、次の番に届く場所での行動までを見る
- * - easy（やさしい）：その番の行動だけを見て、揺れと、ときどきの見当違いを混ぜる
+ * - strong（つよい）：行き先ごとに、その番の行動と、次の番に届く場所での行動までを見る
+ * - normal（ふつう）：その番の行動だけを見て、揺れと、ときどきの見当違いを混ぜる
+ * - easy（やさしい）：行き先はほとんど合法手からの無作為（EASY_SENSIBLE の割合だけ、ふつうと同じ判断）
  * - random（強さを測る比較用）：行き先をでたらめに選ぶ
  */
 
@@ -12,14 +13,20 @@ import { createRandom, shuffle } from './random.js';
 import { GOODS, POLICE, MOSQUE_TILES, GEM_MAX, MAX_EXTENSIONS, EXTENSION_COST } from './data.js';
 import { distance, capacityOf, ownsCard, sultanNeed, demandOf, blackMarketJewels } from './game.js';
 
+export const EASY_SENSIBLE = 0.15; // やさしい CPU が、ふつうと同じ判断をする割合
 export const PROFILES = {
-    easy: { lookahead: 0, noise: 5, blunder: 0.2 },
-    hard: { lookahead: 0.55, noise: 0, blunder: 0 },
+    easy: { lookahead: 0, noise: 5, blunder: 0.2, easy: true },
+    normal: { lookahead: 0, noise: 5, blunder: 0.2 },
+    strong: { lookahead: 0.55, noise: 0, blunder: 0 },
     random: { random: true }
 };
 
 // 画面で選ぶ強さ
-export const LEVELS = { easy: 'やさしい', hard: 'つよい' };
+export const LEVELS = { easy: 'やさしい', normal: 'ふつう', strong: 'つよい' };
+// 旧い id（hard など）や、知らない値を、今の id（easy / normal / strong）に直す。保存・画面の読み込みで通す
+// （旧い easy は今の normal 相当の強さだったが、保存の easy はそのまま、やさしいとして読む）
+const LEGACY_LEVELS = { hard: 'strong', expert: 'strong', master: 'strong', practice: 'easy', novice: 'easy', beginner: 'easy' };
+export const normalizeLevel = (id) => (Object.hasOwn(LEVELS, id ?? '') ? id : (LEGACY_LEVELS[id] ?? 'normal'));
 
 // 今操作が必要な CPU の席
 export const cpuActors = (game) => game.actors().filter(seat => game.players[seat].isCPU);
@@ -383,7 +390,7 @@ function pickBest(game, seat, options, profile, random) {
     return best;
 }
 
-export function chooseCpuCommand(game, seat, profile = PROFILES.hard) {
+export function chooseCpuCommand(game, seat, profile = PROFILES.strong) {
     activeWeights = { ...WEIGHTS, ...profile.weights };
     try {
         return decide(game, seat, profile);
@@ -395,7 +402,7 @@ export function chooseCpuCommand(game, seat, profile = PROFILES.hard) {
 function decide(game, seat, profile) {
     const random = cpuRandom(game, seat);
     const stage = game.step.stage;
-    if (profile.random) {
+    if (profile.random || (profile.easy && random() >= EASY_SENSIBLE)) {
         if (stage === 'move') {
             const options = moveOptions(game, seat).filter(c => !c.card);
             return options[Math.floor(random() * options.length)];
@@ -419,7 +426,7 @@ function decide(game, seat, profile) {
 }
 
 // seat の CPU に1手打たせる。決めた手が断られたら、一番単純な答えで必ず前に進む
-export function runCpuStep(game, seat, profile = PROFILES.hard) {
+export function runCpuStep(game, seat, profile = PROFILES.strong) {
     if (!game.actors().includes(seat)) return false;
     let command = null;
     try {
@@ -437,5 +444,5 @@ export function runCpuStep(game, seat, profile = PROFILES.hard) {
 // 状態は変えず、ゲームの乱数も使わないので、記録の再現に影響しない
 export function suggest(game, seat) {
     if (!(!game.isOver() && game.actors().includes(seat))) return null;
-    return chooseCpuCommand(game, seat, PROFILES.hard);
+    return chooseCpuCommand(game, seat, PROFILES.strong);
 }

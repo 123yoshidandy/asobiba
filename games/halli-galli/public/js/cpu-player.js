@@ -9,14 +9,14 @@
  * どの操作も人と同じ applyCommand を通るので、そのまま記録・再現できる
  */
 
-import { fruitTotals, TARGET } from './game.js';
+import { fruitTotals, TARGET, normalizeLevel } from './game.js';
 import { createRandom } from './random.js';
 
 // 強さごとの反応の時間（ミリ秒。mean を中心に ±spread でばらつく）・見落とす割合・まちがえて鳴らす割合
 export const CPU_LEVELS = {
-    easy: { mean: 980, spread: 650, min: 420, miss: 0.12, falseRate: 0.07 },
+    easy: { mean: 2600, spread: 1300, min: 1200, miss: 0.45, falseRate: 0.2 },
     normal: { mean: 820, spread: 550, min: 340, miss: 0.07, falseRate: 0.045 },
-    hard: { mean: 680, spread: 450, min: 280, miss: 0.04, falseRate: 0.025 }
+    strong: { mean: 680, spread: 450, min: 280, miss: 0.04, falseRate: 0.025 }
 };
 // まちがえて鳴らすときは、5つのときより少し遅い（迷ってから押す）
 const FALSE_SLOWER = 1.25;
@@ -45,7 +45,7 @@ export function cpuRingTime(game, seat, level = game.level) {
     const five = totals.includes(TARGET);
     const near = totals.some(total => total === TARGET - 1 || total === TARGET + 1);
     if (!five && !near) return Infinity;
-    const speed = CPU_LEVELS[level] ?? CPU_LEVELS.normal;
+    const speed = CPU_LEVELS[normalizeLevel(level)];
     const random = cpuRandom(game, seat);
     const roll = random();
     if (five ? roll < speed.miss : roll >= speed.falseRate) return Infinity;

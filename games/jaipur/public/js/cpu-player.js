@@ -4,7 +4,8 @@
  * - ゲームの乱数は使わない。判断の揺れには、シードと手数と席から作った別の乱数を使う（記録の再現がずれないように）
  * - 方針：手札とラクダの見込みの価値を点数で見積もり、売る・1枚取る・ラクダを取る・交換のそれぞれで、
  *   もらう点数＋見込みの増えた分−相手に渡る分がいちばん大きい操作を選ぶ
- * - normal（画面の CPU）は、評価に揺れがあり、ときどき2番目の手を選ぶ（強すぎないように）
+ * - やさしい：ほとんど通る手からでたらめに選び、sensible の割合だけふつうの手を選ぶ
+ * - ふつう：評価に揺れがあり、ときどき2番目の手を選ぶ（強すぎないように）。つよい：揺れがほとんどない（ヒントにも使う）
  */
 
 import { GOODS, CAMEL, PRECIOUS, HAND_LIMIT, countOf } from './game.js';
@@ -12,10 +13,20 @@ import { createGameView } from './game-view.js';
 import { createRandom } from './random.js';
 
 export const PROFILES = {
+    easy: { random: true, sensible: 0.15 }, // 通る手からでたらめに選ぶ。15% だけ、ふつうの手
     normal: { noise: 0.35, secondBest: 0.25 },
     strong: { noise: 0.03, secondBest: 0 },
-    random: { random: true } // 通る手からでたらめに選ぶ（強さを測る比較用）
+    random: { random: true } // 通る手からでたらめに選ぶ（強さを測る比較用。選べる強さではない）
 };
+export const LEVELS = ['easy', 'normal', 'strong'];
+export const LEVEL_NAMES = { easy: 'やさしい', normal: 'ふつう', strong: 'つよい' };
+
+// 保存や部屋の設定に残った古い強さの名前も、今の3段階に読み替える（知らない名前はふつう）
+export function normalizeLevel(id) {
+    if (id === 'easy' || id === 'practice' || id === 'novice' || id === '見習い') return 'easy';
+    if (id === 'strong' || id === 'hard' || id === 'expert' || id === 'master') return 'strong';
+    return 'normal';
+}
 
 const BONUS_EXPECTED = { 3: 2, 4: 5, 5: 9 };
 const HOLD_RATE = 0.8;        // 手札の商品は、売るまでにトークンが減るかもしれないので割り引く
@@ -38,6 +49,7 @@ export function chooseCpuCommand(game, seat = game.current, profile = PROFILES.n
     const view = createGameView(game, seat, { since: game.logs.length, events: false });
     const random = cpuRandom(game, seat);
     const candidates = candidateActions(view, seat);
+    if (profile.sensible !== undefined) profile = random() < profile.sensible ? PROFILES.normal : PROFILES.random;
     if (profile.random) return candidates[Math.floor(random() * candidates.length)].command;
     candidates.forEach(c => { c.score *= 1 + (random() * 2 - 1) * profile.noise; });
     candidates.sort((a, b) => b.score - a.score);

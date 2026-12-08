@@ -55,7 +55,11 @@ describe('オンライン対戦用のゲームの定義', () => {
         expect(JSON.stringify(view)).not.toContain('"hands"');
     });
 
-    it('設定は決まった値だけを受け付ける', () => {
-        expect(() => definition.settings.validate({ cpuLevel: 'strong' }, definition.settings.defaults())).toThrow();
+    it('設定の強さは3段階に読み替える（古い名前も、知らない名前もふつう）', () => {
+        const d = definition.settings.defaults();
+        expect(definition.settings.validate({ cpuLevel: 'strong' }, d)).toEqual({ cpuLevel: 'strong' });
+        expect(definition.settings.validate({ cpuLevel: 'hard' }, d)).toEqual({ cpuLevel: 'strong' });
+        expect(definition.settings.validate({ cpuLevel: 'easy' }, d)).toEqual({ cpuLevel: 'easy' });
+        expect(definition.settings.validate({ cpuLevel: 'zzz' }, d)).toEqual({ cpuLevel: 'normal' });
     });
 });

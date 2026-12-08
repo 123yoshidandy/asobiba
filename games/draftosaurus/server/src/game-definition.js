@@ -7,9 +7,8 @@
 
 import Game, { MIN_PLAYERS, MAX_PLAYERS } from '../../public/js/game.js';
 import { createGameView } from '../../public/js/game-view.js';
-import { runCpuStep, cpuSeatsToAct } from '../../public/js/cpu-player.js';
+import { runCpuStep, cpuSeatsToAct, normalizeLevel } from '../../public/js/cpu-player.js';
 
-const CPU_LEVELS = ['easy', 'normal'];
 
 // 端末から届いた操作は、決まった項目だけを取り出す
 function sanitize(command) {
@@ -28,8 +27,7 @@ export default {
         defaults: () => ({ cpuLevel: 'normal' }),
         validate: (patch, current) => {
             const next = { ...current, ...patch };
-            if (!CPU_LEVELS.includes(next.cpuLevel)) throw new Error('CPU の強さが正しくありません');
-            return { cpuLevel: next.cpuLevel };
+            return { cpuLevel: normalizeLevel(next.cpuLevel) }; // 古い名前も読み替える
         }
     },
 

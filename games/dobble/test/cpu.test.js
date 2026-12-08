@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import Game from '../public/js/game.js';
+import Game, { normalizeLevel, LEVELS } from '../public/js/game.js';
 import { DECK_SIZE } from '../public/js/deck.js';
 import { cpuDueTime, nextCpu, runCpuUntil, suggest, CPU_LEVELS } from '../public/js/cpu-player.js';
 import { versus, snapshot } from './helpers.js';
@@ -7,11 +7,17 @@ import { versus, snapshot } from './helpers.js';
 const allCpu = (seed, count, level) => new Game(Array.from({ length: count }, (_, i) => ({ name: `C${i}`, isCPU: true })), { seed, mode: 'cpu', level });
 
 describe('CPU', () => {
+    it('旧い強さの名前を読み替える', () => {
+        expect(LEVELS).toEqual(['easy', 'normal', 'strong']);
+        expect(['hard', 'expert', 'strong', 'normal', 'easy', 'zzz', undefined].map(normalizeLevel)).toEqual(['strong', 'strong', 'strong', 'normal', 'easy', 'normal', 'normal']);
+        expect(versus(1, 'hard').level).toBe('strong');
+    });
+
     it('取る時刻は、真ん中が変わった時刻から強さの範囲で決まり、同じ記録からは同じ時刻', () => {
-        const game = versus(3, 'hard');
+        const game = versus(3, 'strong');
         const due = cpuDueTime(game, 1);
-        expect(due).toBeGreaterThanOrEqual(CPU_LEVELS.hard.min);
-        expect(cpuDueTime(versus(3, 'hard'), 1)).toBe(due);
+        expect(due).toBeGreaterThanOrEqual(CPU_LEVELS.strong.min);
+        expect(cpuDueTime(versus(3, 'strong'), 1)).toBe(due);
         expect(cpuDueTime(game, 0)).toBe(Infinity); // 人の席
     });
 
@@ -21,10 +27,10 @@ describe('CPU', () => {
             for (let seed = 1; seed <= 300; seed++) sum += cpuDueTime(versus(seed, level), 1);
             return sum / 300;
         };
-        const [easy, normal, hard] = ['easy', 'normal', 'hard'].map(mean);
-        expect(easy).toBeGreaterThan(normal);
-        expect(normal).toBeGreaterThan(hard);
-        expect(hard).toBeGreaterThan(1000);
+        const [easy, normal, strong] = ['easy', 'normal', 'strong'].map(mean);
+        expect(easy).toBeGreaterThan(normal * 2); // やさしいは、ふつうの2倍以上かかる
+        expect(normal).toBeGreaterThan(strong);
+        expect(strong).toBeGreaterThan(1000);
     });
 
     it('時刻が来るまでは取らず、来たら取る時刻そのもので記録する', () => {
@@ -37,7 +43,7 @@ describe('CPU', () => {
     });
 
     it('CPU だけの試合が、どの強さ・人数でも終わりまで進み、記録から再現できる', () => {
-        for (const level of ['easy', 'normal', 'hard']) {
+        for (const level of ['easy', 'normal', 'strong']) {
             for (let seed = 1; seed <= 6; seed++) {
                 const count = 2 + seed % 3;
                 const game = allCpu(seed, count, level);

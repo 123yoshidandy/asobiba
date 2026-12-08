@@ -4,6 +4,7 @@
  * - 移動：行ける場所ごとに、その手番の残りを貪欲に進めてみて、最後の点数で比べる
  * - アクションの中の選択：選んだあとの点数で比べる。つよいは、選択の先にまた選択があれば1段だけ先まで見る
  * - ふつうは、選択の先を読まず、移動先の点数に揺れを混ぜる
+ * - やさしいは、ほとんど合法手から無作為（EASY_SENSIBLE の割合だけ、ふつうと同じ手）。状態から作った乱数で決める
  * 自分の山札・カンザスシティの山・牛と目標カードの山の並びは見ない（試すときは、状態から作った別の乱数で混ぜ直す）
  * ゲームの乱数は使わない
  */
@@ -13,8 +14,15 @@ import {
     trial, commandCandidates, scoreOf, ownedCards, handLimit, permCerts, clone, pathToll
 } from './rules.js';
 
+export const EASY_SENSIBLE = 0.15; // やさしい CPU が、ふつうと同じ手を打つ割合
+export const LEVELS = ['easy', 'normal', 'strong'];
+const LEGACY_LEVELS = { hard: 'strong', expert: 'strong', master: 'strong', practice: 'easy', novice: 'easy', beginner: 'easy' };
+// 旧い id（hard など）や、知らない値を、今の id（easy / normal / strong）に直す。保存・画面の読み込みで通す
+export const normalizeLevel = (id) => (LEVELS.includes(id) ? id : (LEGACY_LEVELS[id] ?? 'normal'));
+
 export const PROFILES = {
     // moveNoise：移動先の点数に混ぜる揺れ。noise：アクションの中の選択に混ぜる揺れ
+    easy: { name: 'やさしい', moveNoise: 2, noise: 0, inner: false, easy: true },
     normal: { name: 'ふつう', moveNoise: 2, noise: 0, inner: false },
     strong: { name: 'つよい', moveNoise: 0, noise: 0, inner: true },
     random: { name: 'でたらめ', random: true }
@@ -216,11 +224,12 @@ function playOut(s, seat, profile) {
 
 export function chooseCommand(s, seat, profile = PROFILES.normal) {
     if (s.phase !== 'play' || s.turn.seat !== seat) return null;
-    if (profile.random) {
+    if (profile.random || (profile.easy && mix(s.rng, 9000 + s.turn.queue.length) >= EASY_SENSIBLE)) {
         const list = commandCandidates(s, seat).filter(c => trial(s, seat, c).ok);
-        const pick = list.filter(c => c.type !== 'end');
+        // 手番を終える・始めたアクションを飛ばすのは、ほかに手がないときだけ（始めては飛ばすを繰り返して止まらないように）
+        const pick = list.filter(c => c.type !== 'end' && c.type !== 'skip');
         const pool = pick.length > 0 ? pick : list;
-        return pool[Math.floor(mix(s.rng, s.turn.queue.length) * pool.length)] ?? null;
+        return pool[Math.floor(mix(s.rng, s.turn.queue.length + 31 * s.turn.used.length) * pool.length)] ?? null;
     }
     const sim = hiddenShuffled(s, seat);
     if (s.turn.stage === 'move' && s.turn.queue.length === 0) {

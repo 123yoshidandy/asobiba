@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import Game from '../public/js/game.js';
 import { createGameView } from '../public/js/game-view.js';
-import { runCpuRound, chooseCommand, scoreCandidates, LEVELS } from '../public/js/cpu-player.js';
+import { runCpuRound, chooseCommand, scoreCandidates, normalizeLevel, LEVELS } from '../public/js/cpu-player.js';
 import { cpus, park, setupGame, snapshot } from './helpers.js';
 
 describe('CPU', () => {
@@ -20,6 +20,29 @@ describe('CPU', () => {
                 expect(snapshot(Game.replay(cpus(n), game.options, game.commands))).toBe(snapshot(game));
             }
         }
+    });
+
+    it('古い名前は3段階に読み替え、知らない名前・測定用の random はふつうにする', () => {
+        for (const old of ['easy', 'practice', 'novice', '見習い']) expect(normalizeLevel(old)).toBe('easy');
+        for (const old of ['strong', 'hard', 'expert', 'master']) expect(normalizeLevel(old)).toBe('strong');
+        for (const other of ['normal', undefined, null, 'random', 'zzz']) expect(normalizeLevel(other)).toBe('normal');
+    });
+
+    it('やさしい < ふつう < つよい の順に点が高い（シード固定の試合）', () => {
+        const mean = (levels, games = 40) => {
+            let total = 0;
+            for (let g = 0; g < games; g++) {
+                const game = new Game(cpus(levels.length), { seed: 9000 + g });
+                while (!game.isOver()) if (!runCpuRound(game, seat => levels[seat])) throw new Error('止まった');
+                total += game.scores[0].total;
+            }
+            return total / games;
+        };
+        const easy = mean(['easy', 'normal']);
+        const normal = mean(['normal', 'normal']);
+        const strong = mean(['strong', 'normal']);
+        expect(easy).toBeLessThan(normal - 5);
+        expect(strong).toBeGreaterThan(normal);
     });
 
     it('ほかの人の手をのぞかない（ビューが同じなら、隠れた手が違っても同じ手）', () => {

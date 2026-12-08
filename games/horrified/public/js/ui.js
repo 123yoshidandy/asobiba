@@ -157,7 +157,6 @@ export default class UI {
             saveSettings(this.settings);
             this.renderTitle();
         });
-        Motion.mountSpeedSetting($('motion-setting'), { label: '' });
         seg('count', 'count', Number);
         seg('level', 'level', Number);
         seg('mode', 'mode');

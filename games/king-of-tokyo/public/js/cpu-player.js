@@ -6,7 +6,7 @@
  *   数字：同じ数字がそろいそうなら高い（3 が一番高い）。エネルギー：いつも少し
  * 東京を明け渡すか：攻撃を受けたあとの体力が少なければ明け渡す
  * 買い物：カードの値打ち（勝利点の目安）を費用で割り、高いものから買う
- * 強すぎないように、ゆらぎと、慎重さの違いを入れる（LEVELS）
+ * 強さは3段階（LEVELS）：やさしい＝ほとんどでたらめ（15% だけふつうの判断）、ふつう＝ゆらぎと慎重さを入れる、つよい＝ゆらぎなし
  */
 
 import { createRandom } from './random.js';
@@ -14,13 +14,28 @@ import { cardOf, keyOf, WIN_POINTS } from './cards.js';
 import { createGameView } from './game-view.js';
 
 export const LEVELS = {
-    easy: { noise: 0.9, yieldAt: 4, buyThreshold: 0.45, greed: 0.6 },
-    normal: { noise: 0.35, yieldAt: 5, buyThreshold: 0.5, greed: 1 },
-    // 強さを測るための、ゆらぎのない CPU（画面では使わない）
-    strong: { noise: 0, yieldAt: 5, buyThreshold: 0.5, greed: 1 },
+    // やさしい：判断ごとに、15% だけふつう、85% は「random」（でたらめ）で決める
+    easy: { sensible: 0.15 },
+    // ふつう：ゆらぎを大きくして（0.35→1.0）、つよいとの差を、人数が多くてもはっきりさせる
+    normal: { noise: 1.0, yieldAt: 5, buyThreshold: 0.5, greed: 1 },
+    // つよい：ふつうより攻めの手を重く見て（greed）、東京を粘る（yieldAt は、ほかに生き残っている人が多いほど高く）。
+    // 対戦で調べた値（2026-12-08：ふつうに、2人で約81%、3人で約52%、4人で約44%、5人で約32%、6人で約39%）
+    strong: { noise: 0.35, yieldAt: (others) => 2 + 1.5 * (others - 1), buyThreshold: 0.5, greed: 1.5 },
+    // ゆらぎのない CPU（ヒント用。選んだ強さに関係なく、いつも同じ）
+    hint: { noise: 0, yieldAt: 5, buyThreshold: 0.5, greed: 1 },
     // 比べるための、でたらめに打つ CPU（画面では使わない）
     random: { noise: 10, yieldAt: 0, buyThreshold: 0, greed: 0, random: true }
 };
+// 画面・部屋で選べる強さ
+export const LEVEL_IDS = ['easy', 'normal', 'strong'];
+export const LEVEL_NAMES = { easy: 'やさしい', normal: 'ふつう', strong: 'つよい' };
+
+// 保存や部屋の設定に残った古い強さの名前も、今の3段階に読み替える（知らない名前はふつう）
+export function normalizeLevel(id) {
+    if (id === 'easy' || id === 'practice' || id === 'novice' || id === '見習い') return 'easy';
+    if (id === 'strong' || id === 'hard' || id === 'expert' || id === 'master') return 'strong';
+    return 'normal';
+}
 
 // カードの値打ち（勝利点の目安。持ち続けるカードは、ゲームの残りで得る見込み）
 const CARD_VALUE = {
@@ -137,6 +152,7 @@ export function chooseBuy(view, cfg, random) {
 }
 
 export function chooseCommand(view, cfg = LEVELS.normal, random = viewRandom(view)) {
+    if (cfg.sensible !== undefined) cfg = random() < cfg.sensible ? LEVELS.normal : LEVELS.random;
     const d = view.decision;
     const seat = view.seat;
     const me = view.players[seat];
@@ -146,7 +162,9 @@ export function chooseCommand(view, cfg = LEVELS.normal, random = viewRandom(vie
         case 'yield': {
             if (cfg.random) return { type: 'yield', yes: random() < 0.5 };
             const after = me.health - d.damage;
-            const threshold = cfg.yieldAt + Math.round((random() * 2 - 1) * cfg.noise * 2);
+            // 明け渡す体力の線：数なら一定、関数なら、ほかに生き残っている人の数で変える
+            const line = typeof cfg.yieldAt === 'function' ? cfg.yieldAt(view.players.filter(p => p.alive && p.id !== seat).length) : cfg.yieldAt;
+            const threshold = line + Math.round((random() * 2 - 1) * cfg.noise * 2);
             return { type: 'yield', yes: after <= 0 ? !hasCard(me, 'itHasAChild') : after <= threshold };
         }
         case 'wings': return { type: 'wings', yes: !cfg.random && (d.damage >= me.health || (d.damage >= 3 && me.energy >= 4)) };
@@ -200,7 +218,7 @@ export function runCpuStep(game, levelOf = () => 'normal') {
     const seat = game.decision.seat;
     if (!game.players[seat].isCPU) return false;
     const view = createGameView(game, seat);
-    const command = chooseCommand(view, LEVELS[levelOf(seat)] ?? LEVELS.normal);
+    const command = chooseCommand(view, LEVELS[normalizeLevel(levelOf(seat))]);
     if (command && game.applyCommand(seat, command)) return true;
     // 想定外の断りでも止めない：いちばん控えめな答え
     const fallback = { roll: { type: 'resolve' }, buy: { type: 'endBuy' }, yield: { type: 'yield', yes: false }, wings: { type: 'wings', yes: false }, psychicProbe: { type: 'probe', index: null }, healingRay: { type: 'healingRay', give: {} }, opportunist: { type: 'opportunist', card: null }, mimic: { type: 'mimic', target: null }, metamorph: { type: 'metamorph', cards: [] } }[game.decision.kind];
@@ -209,9 +227,9 @@ export function runCpuStep(game, levelOf = () => 'normal') {
 
 export const isCpuToAct = game => !game.isOver() && !!game.decision && game.players[game.decision.seat].isCPU;
 
-// ヒント：人の番に、CPU（いちばん強い設定）が選ぶ手を返す。CPU と同じく、その席から見える情報だけで決める
+// ヒント：人の番に、CPU（ゆらぎのない設定。強さの選択には左右されない）が選ぶ手を返す。CPU と同じく、その席から見える情報だけで決める
 // 状態は変えず、ゲームの乱数も使わないので、記録の再現に影響しない
 export function suggest(game, seat) {
     if (!(!game.isOver() && game.decision?.seat === seat)) return null;
-    return chooseCommand(createGameView(game, seat), LEVELS.strong);
+    return chooseCommand(createGameView(game, seat), LEVELS.hint);
 }

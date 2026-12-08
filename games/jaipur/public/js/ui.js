@@ -9,6 +9,7 @@
  */
 
 import { GOODS, CAMEL, PRECIOUS, NAMES, HAND_LIMIT, SEALS_TO_WIN, CAMEL_BONUS, GOODS_TOKENS, bonusSize } from './game.js';
+import { normalizeLevel } from './cpu-player.js';
 import LocalGameController, { loadSavedGame, clearSavedGame } from './game-controller.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
@@ -19,6 +20,7 @@ import { captureAnchors, playEvents } from './animator.js';
 import * as Motion from './motion/motion.js';
 
 const CPU_NAME = 'ラジャ';
+const LEVEL_KEY = 'jaipur.level';
 const ROUND_DIALOG_DELAY_MS = 700;
 
 const $ = (selector) => document.querySelector(selector);
@@ -26,8 +28,17 @@ const sum = (list) => list.reduce((s, v) => s + v, 0);
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 const emptySelection = () => ({ market: [], camels: false, hand: [], giveCamels: 0 });
 
+function loadLevel() {
+    try {
+        return normalizeLevel(localStorage.getItem(LEVEL_KEY));
+    } catch {
+        return 'normal';
+    }
+}
+
 export default class UI {
     constructor() {
+        this.level = loadLevel();
         this.controller = null;
         this.view = null;
         this.sel = emptySelection();
@@ -59,7 +70,6 @@ export default class UI {
         const applyScale = () => document.documentElement.style.setProperty('--motion-scale', String(Motion.speedScale()));
         applyScale();
         Motion.onSpeedChange(applyScale);
-        Motion.mountSpeedSetting($('#motion-setting'), { label: '' });
         this.renderTitleArt();
         this.renderHelpPictures();
     }
@@ -115,8 +125,16 @@ export default class UI {
         this.showTitle();
     }
 
+    renderLevel() {
+        document.querySelectorAll('#level [data-level]').forEach(button => {
+            const on = button.dataset.level === this.level;
+            button.classList.toggle('on', on);
+            button.setAttribute('aria-checked', String(on));
+        });
+    }
+
     newGame() {
-        this.startGame({ players: [{ name: currentUser() || 'あなた', isCPU: false }, { name: CPU_NAME, isCPU: true }], options: {} });
+        this.startGame({ players: [{ name: currentUser() || 'あなた', isCPU: false }, { name: CPU_NAME, isCPU: true }], options: {}, level: this.level });
     }
 
     stopGame() {
@@ -130,6 +148,16 @@ export default class UI {
     // ---- 固定の部品 ----
 
     bindStatic() {
+        $('#level').addEventListener('click', (event) => {
+            const button = event.target.closest('[data-level]');
+            if (!button) return;
+            this.level = normalizeLevel(button.dataset.level);
+            try {
+                localStorage.setItem(LEVEL_KEY, this.level);
+            } catch { /* 保存できない環境でも遊べるようにする */ }
+            this.renderLevel();
+        });
+        this.renderLevel();
         $('#start').addEventListener('click', () => this.newGame());
         $('#online-button').addEventListener('click', () => this.online.open());
         $('#resume').addEventListener('click', () => {

@@ -7,7 +7,7 @@
  */
 
 import { MIN_PLAYERS, MAX_PLAYERS, rankResults } from './game.js';
-import { LEVELS, suggest } from './cpu-player.js';
+import { LEVELS, normalizeLevel, suggest } from './cpu-player.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { currentUser, recordResult, outcomeFromWinners } from './netplay/user-stats.js';
@@ -34,7 +34,7 @@ function loadSettings() {
         const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
         return {
             count: Number.isInteger(saved.count) && saved.count >= MIN_PLAYERS && saved.count <= MAX_PLAYERS ? saved.count : fallback.count,
-            level: Object.hasOwn(LEVELS, saved.level) ? saved.level : fallback.level
+            level: normalizeLevel(saved.level)
         };
     } catch {
         return fallback;

@@ -11,6 +11,7 @@
 
 import { KIND_NAMES, COLOR_NAMES, PLAYERS } from './game.js';
 import { KINDS } from './rules.js';
+import { normalizeLevel } from './cpu-player.js';
 import LocalGameController, { loadSavedGame, clearSavedGame } from './game-controller.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
@@ -37,7 +38,7 @@ function loadSettings() {
     try {
         const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
         return {
-            level: ['easy', 'normal'].includes(saved.level) ? saved.level : fallback.level,
+            level: normalizeLevel(saved.level),
             expansions: Array.isArray(saved.expansions) ? saved.expansions.filter(k => ['L', 'M', 'P'].includes(k)) : [],
             tournament: saved.tournament !== false
         };

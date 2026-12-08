@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import Game, { CARDS } from '../public/js/game.js';
-import { chooseCpuCommand, runCpuStep, PROFILES } from '../public/js/cpu-player.js';
+import { chooseCpuCommand, runCpuStep, normalizeLevel, PROFILES } from '../public/js/cpu-player.js';
 import { runMatches } from '../scripts/cpu-match.mjs';
 import { players, snapshot, energy, giveBuilt } from './helpers.js';
 
@@ -18,7 +18,7 @@ const playOut = (game, limit = 4000) => {
 describe('CPU', () => {
     it.each([2, 3, 4])('全員 CPU の%i人戦が、20シードとも最後まで進み、記録から再現できる', (n) => {
         for (let seed = 1; seed <= 20; seed++) {
-            const level = seed % 2 === 0 ? 'easy' : 'normal';
+            const level = ['easy', 'normal', 'strong'][seed % 3];
             const game = playOut(new Game(cpuPlayers(n, level), { seed }));
             expect(game.isOver()).toBe(true);
             expect(game.endReason).toBe('gizmos');
@@ -64,11 +64,27 @@ describe('CPU', () => {
         expect(game.applyCommand(0, command)).toBe(true);
     });
 
-    it('ふつうは、やさしいより強い（200試合の勝率）', () => {
-        const r = runMatches({ games: 200, count: 2, profiles: ['easy', 'normal'] });
-        expect(r.stuck).toBe(0);
-        expect(r.finished).toBe(200);
-        expect(r.wins[1] / r.finished).toBeGreaterThan(0.55);
+    it('古い名前は3段階に読み替え、知らない名前はふつうにする', () => {
+        for (const old of ['easy', 'practice', 'novice', '見習い']) expect(normalizeLevel(old)).toBe('easy');
+        for (const old of ['strong', 'hard', 'expert', 'master']) expect(normalizeLevel(old)).toBe('strong');
+        for (const other of ['normal', undefined, null, 'random', 'zzz']) expect(normalizeLevel(other)).toBe('normal');
+    });
+
+    it('やさしい < ふつう < つよい（シード固定の勝率）', () => {
+        const a = runMatches({ games: 100, count: 2, profiles: ['easy', 'normal'] });
+        expect(a.stuck).toBe(0);
+        expect(a.finished).toBe(100);
+        expect(a.wins[1] / a.finished).toBeGreaterThan(0.9);
+        const b = runMatches({ games: 200, count: 2, profiles: ['strong', 'normal'] });
+        expect(b.stuck).toBe(0);
+        expect(b.wins[0] / b.finished).toBeGreaterThan(0.55);
+    });
+
+    it('旧名（hard・practice）の席も最後まで進む', () => {
+        ['hard', 'practice'].forEach((level, i) => {
+            const game = playOut(new Game(cpuPlayers(2, level), { seed: 40 + i }));
+            expect(game.isOver()).toBe(true);
+        });
     });
 
     it('強さの設定がそろっている', () => {
