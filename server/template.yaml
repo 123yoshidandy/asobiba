@@ -4,6 +4,7 @@ Transform: AWS::Serverless-2016-10-31
 # netplay-kit の template/template.yaml の写し。違いは、Lambda のメモリ（256 → 512）と、パラメーターの既定値と、
 # 利用者ごとの記録とお気に入り（StatsTable・StatsFunction・HTTP API の StatsApi。docs/user-stats.md）
 # 要望・不具合の受け付け（FeedbackTable・FeedbackFunction。同じ HTTP API の POST /feedback。docs/feedback.md）
+# ポケモンいえるかな の共有図鑑（DexTable・DexFunction。同じ HTTP API の /dex。docs/shared-dex.md）
 # リソースの名前は CloudFormation が web-games-online-<論理ID>-<乱数> で付ける（web-games-cfn-deploy のロールが作れるのは、この形だけ）
 # 名前と受け付け上限は samconfig.toml の parameter_overrides で変えられる
 Description: web-games online play (API Gateway WebSocket + Lambda + DynamoDB)
@@ -37,6 +38,14 @@ Parameters:
     Type: Number
     Default: 3
     Description: Burst requests accepted by POST /feedback
+  DexWriteThrottlingRateLimit:
+    Type: Number
+    Default: 5
+    Description: Requests per second accepted by each write route of the shared dex (POST /dex*)
+  DexWriteThrottlingBurstLimit:
+    Type: Number
+    Default: 10
+    Description: Burst requests accepted by each write route of the shared dex (POST /dex*)
 
 Resources:
   # 部屋（ROOM#ゲーム#部屋番号）・接続（CONN#接続ID）・接続のゲーム（GAME#接続ID）を入れるテーブル。使った分だけの課金で、expiresAt を過ぎると消える
@@ -273,7 +282,11 @@ Resources:
   StatsStage:
     Type: AWS::ApiGatewayV2::Stage
     # RouteSettings の経路が先にないと、ステージの更新が NotFound で失敗する
-    DependsOn: FeedbackPostRoute
+    DependsOn:
+      - FeedbackPostRoute
+      - DexCreateRoute
+      - DexAnswerRoute
+      - DexImportRoute
     Properties:
       ApiId: !Ref StatsApi
       StageName: $default
@@ -286,6 +299,17 @@ Resources:
         POST /feedback:
           ThrottlingBurstLimit: !Ref FeedbackThrottlingBurstLimit
           ThrottlingRateLimit: !Ref FeedbackThrottlingRateLimit
+        # 共有図鑑の書き込み。読むほう（GET /dex。開いている間の5〜10秒ごとの読み込み）は既定の上限のまま
+        # 1人あたりの上限は dex.js が IP ごとに数える（1時間に1200回・図鑑を作るのは1日10個）
+        POST /dex:
+          ThrottlingBurstLimit: !Ref DexWriteThrottlingBurstLimit
+          ThrottlingRateLimit: !Ref DexWriteThrottlingRateLimit
+        POST /dex/answer:
+          ThrottlingBurstLimit: !Ref DexWriteThrottlingBurstLimit
+          ThrottlingRateLimit: !Ref DexWriteThrottlingRateLimit
+        POST /dex/import:
+          ThrottlingBurstLimit: !Ref DexWriteThrottlingBurstLimit
+          ThrottlingRateLimit: !Ref DexWriteThrottlingRateLimit
 
   StatsInvokePermission:
     Type: AWS::Lambda::Permission
@@ -361,6 +385,99 @@ Resources:
     Properties:
       Action: lambda:InvokeFunction
       FunctionName: !Ref FeedbackFunction
+      Principal: apigateway.amazonaws.com
+      SourceArn: !Sub arn:aws:execute-api:${AWS::Region}:${AWS::AccountId}:${StatsApi}/*
+
+  # ===== ポケモンいえるかな の共有図鑑（合言葉で開く、みんなの全世代の図鑑。docs/shared-dex.md） =====
+
+  # 図鑑（DEX#合言葉。最後の書き込みから1年で消える）と、書き込みの上限の数（DEXRATE#…。2日で消える）
+  # 1つの図鑑は1つの項目（全1025匹と回答者名で最大約115KB。上限 400KB）。図鑑は人が日をかけて埋めたものなので、スタックから外しても残す
+  DexTable:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: pk
+          AttributeType: S
+      KeySchema:
+        - AttributeName: pk
+          KeyType: HASH
+      TimeToLiveSpecification:
+        AttributeName: expiresAt
+        Enabled: true
+
+  # GET /dex・POST /dex・POST /dex/answer・POST /dex/import を受け持つ（server/src/dex-handler.js を束ねた dex-handler.mjs）
+  DexFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: dist/
+      Handler: dex-handler.handler
+      Runtime: nodejs22.x
+      Architectures:
+        - arm64
+      MemorySize: 256
+      Timeout: 10
+      Environment:
+        Variables:
+          DEX_TABLE_NAME: !Ref DexTable
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action:
+                - dynamodb:GetItem
+                - dynamodb:PutItem
+                - dynamodb:UpdateItem
+              Resource: !GetAtt DexTable.Arn
+
+  DexFunctionLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/${DexFunction}
+      RetentionInDays: 7
+
+  DexIntegration:
+    Type: AWS::ApiGatewayV2::Integration
+    Properties:
+      ApiId: !Ref StatsApi
+      IntegrationType: AWS_PROXY
+      IntegrationUri: !GetAtt DexFunction.Arn
+      PayloadFormatVersion: '2.0'
+
+  DexGetRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref StatsApi
+      RouteKey: GET /dex
+      Target: !Sub integrations/${DexIntegration}
+
+  DexCreateRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref StatsApi
+      RouteKey: POST /dex
+      Target: !Sub integrations/${DexIntegration}
+
+  DexAnswerRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref StatsApi
+      RouteKey: POST /dex/answer
+      Target: !Sub integrations/${DexIntegration}
+
+  DexImportRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref StatsApi
+      RouteKey: POST /dex/import
+      Target: !Sub integrations/${DexIntegration}
+
+  DexInvokePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !Ref DexFunction
       Principal: apigateway.amazonaws.com
       SourceArn: !Sub arn:aws:execute-api:${AWS::Region}:${AWS::AccountId}:${StatsApi}/*
 

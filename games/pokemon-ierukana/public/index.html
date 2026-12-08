@@ -34,7 +34,7 @@
             <div class="title-actions">
                 <button id="resume" type="button" class="secondary-button title-button hidden">続きから</button>
                 <button id="start" type="button" class="primary-button title-button">はじめる</button>
-                <button id="online-button" type="button" class="secondary-button title-button" hidden>みんなで（オンライン）</button>
+                <button id="dex-button" type="button" class="secondary-button title-button" hidden>共有図鑑（みんなで）</button>
                 <button id="open-help-title" type="button" class="secondary-button">遊び方</button>
                 <button id="open-import" type="button" class="secondary-button">旧データを取り込む</button>
             </div>
@@ -91,8 +91,8 @@
                 <li>範囲の外の世代の名前を入れても、マスは開きません。</li>
                 <li>「ヒント」（電球）は、まだ答えていない先頭の1匹の頭文字を教えます。「タイプ」（しずく）は、未回答のマスにタイプを出します。</li>
                 <li>「履歴」（時計）で、答えた順を見られます。</li>
-                <li><b>みんなで（オンライン）</b>：部屋の全員で1つの図鑑を埋めます。誰が答えても図鑑に載り、同じポケモンを同時に答えたら先に届いたほうが取ります。世代は部屋を作った人が決めます。途中でやめても、部屋は最後の操作から30日残ります。</li>
-                <li>「旧データを取り込む」で、旧版（スプレッドシート版）の回答を全世代の図鑑に合流できます。すでに答えたポケモンは先着が残ります。変換のしかたは README を見てください。</li>
+                <li><b>共有図鑑（みんなで）</b>：3桁の合言葉（例 042）で開く、みんなの全世代の図鑑です。合言葉は番号なので、誰でも試せば開けます（できるのは正しい答えを足すことだけです）。誰が答えても図鑑に名前が載り、同じポケモンは先に答えた人が取ります。開いている間は、ほかの人の答えも数秒ごとに届きます。最後の回答から1年たつと消えます。</li>
+                <li>「旧データを取り込む」で、旧版（スプレッドシート版）の回答を全世代の図鑑に合流できます。すでに答えたポケモンは先着が残ります。変換のしかたは README を見てください。共有図鑑の「旧データから作る」なら、旧版の「みんなの部屋」の図鑑を、回答者名のまま新しい共有図鑑に移せます。</li>
                 <li>全部そろうと「コンプ」。左上の家のボタンでタイトルへ戻っても、「続きから」で再開できます。</li>
             </ul>
             <p class="rule-note">ポケモンの画像と名前は、<a href="https://pokeapi.co/" target="_blank" rel="noopener">PokeAPI</a> のデータを使います。画像はネットにつながっているときだけ出ます（出ないときは、タイプの色の丸で代わりに示します）。</p>
@@ -105,13 +105,37 @@
                 <h2>旧データの取り込み</h2>
                 <button id="close-import" type="button" class="close-x" aria-label="閉じる">×</button>
             </div>
-            <p>旧版（スプレッドシート版）の図鑑のデータを、全世代の図鑑に合流させます。JSON のファイルを選ぶか、中身を貼り付けてください。</p>
+            <p id="import-lead">旧版（スプレッドシート版）の図鑑のデータを、全世代の図鑑に合流させます。JSON のファイルを選ぶか、中身を貼り付けてください。</p>
             <input id="import-file" type="file" accept=".json,application/json">
             <textarea id="import-text" rows="4" placeholder="ここに JSON を貼り付け" spellcheck="false"></textarea>
+            <progress id="import-progress" value="0" max="1" hidden></progress>
             <p id="import-result" role="status"></p>
             <div class="result-actions">
                 <button id="import-run" type="button" class="primary-button">取り込む</button>
             </div>
+        </div>
+    </div>
+
+    <div id="dex-modal" class="modal hidden">
+        <div class="modal-content">
+            <div class="modal-head">
+                <h2>共有図鑑</h2>
+                <button id="close-dex" type="button" class="close-x" aria-label="閉じる">×</button>
+            </div>
+            <p>みんなで1つの全世代の図鑑を、日をまたいで埋めます。合言葉（3桁の数字）で開き、誰でもいつでも答えを足せます。最後の回答から1年たつと消えます。</p>
+            <label class="dex-field">名前（答えたマスに出ます）
+                <input id="dex-name" type="text" maxlength="12" autocomplete="nickname" placeholder="例 さとし">
+            </label>
+            <form id="dex-open-form" class="dex-open-form" autocomplete="off">
+                <input id="dex-code" type="text" inputmode="numeric" maxlength="6" placeholder="合言葉（3桁 例 042）" aria-label="合言葉（3桁の数字）" autocorrect="off" spellcheck="false">
+                <button type="submit" class="primary-button">開く</button>
+            </form>
+            <ul id="dex-recent" class="dex-recent" aria-label="最近開いた図鑑"></ul>
+            <div class="result-actions">
+                <button id="dex-create" type="button" class="secondary-button">新しく作る</button>
+                <button id="dex-create-import" type="button" class="secondary-button">旧データから作る</button>
+            </div>
+            <p id="dex-status" role="status"></p>
         </div>
     </div>
 
@@ -123,6 +147,12 @@
             </div>
             <ul id="history-list" class="history-list"></ul>
             <p id="history-note" class="history-note"></p>
+            <div id="history-dex" class="result-actions" hidden>
+                <p>合言葉 <span id="history-code" class="dex-code-text"></span>（知っている人は、誰でも開いて答えを足せます）</p>
+                <button id="copy-dex" type="button" class="secondary-button">合言葉とリンクをコピー</button>
+                <p id="history-share" role="status"></p>
+                <button id="open-import-shared" type="button" class="secondary-button" hidden>旧データを取り込む</button>
+            </div>
         </div>
     </div>
 

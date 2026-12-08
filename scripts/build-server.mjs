@@ -1,7 +1,8 @@
 // まとめたサーバー（server/src/handler.js）を、Lambda に載せる形に束ねる（docs/server-merge.md）
 // - --splitting で、ゲームごとに別のファイル（chunk）にする。Lambda は import() したゲームだけを読み込む
 // - 入口は server/dist/handler.mjs（template.yaml の Handler: handler.handler）と、
-//   利用者ごとの記録の HTTP API の server/dist/stats-handler.mjs（Handler: stats-handler.handler。docs/user-stats.md）
+//   利用者ごとの記録の HTTP API の server/dist/stats-handler.mjs（Handler: stats-handler.handler。docs/user-stats.md）、
+//   要望・不具合の feedback-handler.mjs（docs/feedback.md）、ポケモンいえるかな の共有図鑑の dex-handler.mjs（docs/shared-dex.md）
 // - @aws-sdk/* は Lambda の実行環境にあるので束ねない
 // - 束ねた後で、オンライン対戦のあるゲームの定義（game-definition.js）が全部 chunk になったかを確かめ、欠けていれば失敗する
 //   （esbuild が import() の形をまとめられないと、実行時に読み込みで失敗し、そのゲームの接続が 400 になるため）
@@ -22,7 +23,7 @@ export async function buildServer({ outdir = join(root, 'server', 'dist') } = {}
     rmSync(outdir, { recursive: true, force: true });
     const result = await build({
         absWorkingDir: root,
-        entryPoints: ['server/src/handler.js', 'server/src/stats-handler.js', 'server/src/feedback-handler.js'],
+        entryPoints: ['server/src/handler.js', 'server/src/stats-handler.js', 'server/src/feedback-handler.js', 'server/src/dex-handler.js'],
         bundle: true,
         splitting: true,
         platform: 'node',
@@ -50,7 +51,7 @@ export async function buildServer({ outdir = join(root, 'server', 'dist') } = {}
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
     const outdir = process.argv[2] ? resolve(process.argv[2]) : undefined;
     const { outdir: dir, games, chunkOf, missing } = await buildServer({ outdir });
-    console.log(`${relative(root, dir) || dir}/handler.mjs・stats-handler.mjs と、ゲームごとの chunk ${chunkOf.size} 個（オンライン対戦のあるゲーム ${games.length} 本）`);
+    console.log(`${relative(root, dir) || dir}/handler.mjs・stats-handler.mjs・feedback-handler.mjs・dex-handler.mjs と、ゲームごとの chunk ${chunkOf.size} 個（オンライン対戦のあるゲーム ${games.length} 本）`);
     if (missing.length > 0) {
         console.error(`chunk にならなかったゲーム: ${missing.join(', ')}`);
         process.exit(1);

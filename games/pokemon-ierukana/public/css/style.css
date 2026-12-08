@@ -630,15 +630,98 @@ details.gen[open] .gen-title::before {
     height: 44px;
 }
 
-/* オンラインのロビー：範囲（1〜9世代と全世代）の10個のボタンを1行に収める */
-.netplay-lobby .np-segment {
-    flex-wrap: wrap;
+/* 共有図鑑：名前・合言葉の入力と、最近開いた図鑑 */
+.dex-field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin-top: 10px;
+    font-size: 0.85rem;
+    font-weight: 700;
 }
 
-.netplay-lobby .np-segment button {
+.dex-field input,
+#dex-code {
+    min-height: 44px;
+    padding: 6px 10px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    font-size: 16px;
+}
+
+.dex-open-form {
+    display: flex;
+    gap: 8px;
+    margin-top: 10px;
+}
+
+#dex-code {
+    flex: 1;
     min-width: 0;
-    padding-left: 0;
-    padding-right: 0;
+    font-family: ui-monospace, Menlo, monospace;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+.dex-recent {
+    list-style: none;
+    margin: 10px 0 0;
+    padding: 0;
+}
+
+.dex-recent:empty {
+    display: none;
+}
+
+.dex-recent li {
+    display: flex;
+    gap: 6px;
+    margin-top: 6px;
+}
+
+.dex-recent-open {
+    flex: 1;
+    min-height: 44px;
+    padding: 6px 12px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--bg);
+    text-align: left;
+    cursor: pointer;
+}
+
+.dex-recent-code {
+    font-family: ui-monospace, Menlo, monospace;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+}
+
+.dex-recent-note {
+    margin-left: 8px;
+    color: var(--muted);
+    font-size: 0.8rem;
+}
+
+.dex-recent-forget {
+    width: 44px;
+    min-height: 44px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--panel);
+    color: var(--muted);
+    cursor: pointer;
+}
+
+#dex-status,
+#history-share {
+    min-height: 1.2em;
+    white-space: pre-line;
+    font-weight: 700;
+}
+
+.dex-code-text {
+    font-family: ui-monospace, Menlo, monospace;
+    letter-spacing: 0.06em;
 }
 
 .card-player {
@@ -668,8 +751,25 @@ details.gen[open] .gen-title::before {
     font-size: 0.9rem;
 }
 
+#import-progress {
+    display: block;
+    width: 100%;
+    margin-top: 8px;
+}
+
+#import-progress[hidden] {
+    display: none;
+}
+
 #import-result {
     min-height: 1.5em;
     white-space: pre-line;
     font-weight: 700;
+}
+
+/* 共有図鑑の合言葉（上の帯）。ボタンが6つ並ぶ狭い画面でも9文字が収まる大きさ */
+.mode-label-code {
+    font-family: ui-monospace, Menlo, monospace;
+    font-size: 0.78rem;
+    letter-spacing: 0.02em;
 }
