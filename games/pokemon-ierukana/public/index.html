@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#f1f5f9">
+    <title>ポケモンいえるかな</title>
+    <link rel="icon" href="favicon.svg" type="image/svg+xml">
+    <link rel="icon" href="favicon.png" type="image/png" sizes="64x64">
+    <link rel="apple-touch-icon" href="apple-touch-icon.png">
+    <link rel="manifest" href="manifest.webmanifest">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="いえるかな">
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <!-- タイトル画面：範囲（世代ごと／全世代）を選んで始める。前回の選び方を覚えている -->
+    <section id="screen-title" class="title-screen">
+        <div class="title-top">
+            <button type="button" class="icon-button sound-toggle" aria-pressed="true" aria-label="サウンド" title="サウンド"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/><path class="sound-off" d="M3 3l18 18"/></svg></button>
+        </div>
+        <div class="title-main">
+            <img class="title-art" src="favicon.svg" alt="" width="72" height="72">
+            <h1 class="title-name">ポケモンいえるかな</h1>
+            <p class="title-sub">名前を思い出して、図鑑を埋めよう</p>
+            <div class="mode-toggle" role="group" aria-label="範囲">
+                <button class="mode-button" type="button" data-mode="gen">世代ごと</button>
+                <button class="mode-button" type="button" data-mode="all">全世代</button>
+            </div>
+            <div id="gen-picker" class="gen-picker" role="group" aria-label="世代"></div>
+            <p id="mode-note" class="mode-note"></p>
+            <div class="title-actions">
+                <button id="resume" type="button" class="secondary-button title-button hidden">続きから</button>
+                <button id="start" type="button" class="primary-button title-button">はじめる</button>
+                <button id="online-button" type="button" class="secondary-button title-button" hidden>みんなで（オンライン）</button>
+                <button id="open-help-title" type="button" class="secondary-button">遊び方</button>
+                <button id="open-import" type="button" class="secondary-button">旧データを取り込む</button>
+            </div>
+            <a class="portal-link" href="../">← ゲーム一覧</a>
+        </div>
+    </section>
+
+    <div id="screen-game" class="app hidden">
+        <header class="header">
+            <button id="home" type="button" class="icon-button" title="タイトルへ" aria-label="タイトルへ">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7"/><path d="M6 9.5V20h12V9.5"/></svg>
+            </button>
+            <span id="mode-label" class="mode-label"></span>
+            <div class="header-buttons">
+                <button id="type-hint" type="button" class="icon-button" aria-pressed="false" title="タイプを表示" aria-label="タイプを表示">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c3 4 6 6.5 6 10a6 6 0 0 1-12 0c0-3.5 3-6 6-10z"/></svg>
+                </button>
+                <button id="hint" type="button" class="icon-button" title="ヒント" aria-label="ヒント">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.7.5 1.1 1.3 1.1 2.1V16h5v-.1c0-.8.4-1.6 1.1-2.1A6 6 0 0 0 12 3z"/></svg>
+                </button>
+                <button id="open-history" type="button" class="icon-button" title="履歴" aria-label="履歴">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+                </button>
+                <button type="button" class="icon-button sound-toggle" aria-pressed="true" aria-label="サウンド" title="サウンド"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/><path class="sound-off" d="M3 3l18 18"/></svg></button>
+                <button id="open-help-game" type="button" class="icon-button" title="遊び方" aria-label="遊び方">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 0 1 4.9.7c0 1.7-2.4 2.1-2.4 3.6"/><circle class="icon-dot" cx="12" cy="17" r="0.6"/></svg>
+                </button>
+                <a class="icon-button feedback-link" href="https://github.com/123yoshidandy/web-games/issues/new?title=%E3%80%90%E8%A6%81%E6%9C%9B%E3%83%BB%E4%B8%8D%E5%85%B7%E5%90%88%E3%80%91%5B%E3%83%9D%E3%82%B1%E3%83%A2%E3%83%B3%E3%81%84%E3%81%88%E3%82%8B%E3%81%8B%E3%81%AA%5D+" target="_blank" rel="noopener" aria-label="要望・不具合" title="要望・不具合"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg></a>
+            </div>
+        </header>
+
+        <form id="answer-form" class="answer-form" autocomplete="off">
+            <input id="answer-input" type="text" placeholder="ポケモン名を入力" enterkeyhint="send" autocapitalize="off" autocorrect="off" spellcheck="false">
+            <button type="submit" id="submit" class="primary-button">回答</button>
+        </form>
+        <div class="status-row">
+            <span id="message" role="status" aria-live="polite"></span>
+            <span class="counter"><span id="count">0</span><span class="counter-max"> / <span id="total">0</span></span></span>
+        </div>
+
+        <main id="dex"></main>
+    </div>
+
+    <div id="info-modal" class="modal hidden">
+        <div class="modal-content">
+            <div class="modal-head">
+                <h2 id="help">遊び方</h2>
+                <button id="close-info" type="button" class="close-x" aria-label="閉じる">×</button>
+            </div>
+            <p>ポケモンの名前を思い出して入力し、図鑑のマスを開いていきます。ひらがな・カタカナのどちらでもかまいません。</p>
+            <ul class="rule-list">
+                <li><b>世代ごと</b>：1つの世代（第1世代なら151匹）をそろえます。15〜20分ほどで終わります。</li>
+                <li><b>全世代</b>：全1025匹をそろえます。何日かに分けて遊べます（途中は自動で保存されます）。</li>
+                <li>範囲の外の世代の名前を入れても、マスは開きません。</li>
+                <li>「ヒント」（電球）は、まだ答えていない先頭の1匹の頭文字を教えます。「タイプ」（しずく）は、未回答のマスにタイプを出します。</li>
+                <li>「履歴」（時計）で、答えた順を見られます。</li>
+                <li><b>みんなで（オンライン）</b>：部屋の全員で1つの図鑑を埋めます。誰が答えても図鑑に載り、同じポケモンを同時に答えたら先に届いたほうが取ります。世代は部屋を作った人が決めます。途中でやめても、部屋は最後の操作から30日残ります。</li>
+                <li>「旧データを取り込む」で、旧版（スプレッドシート版）の回答を全世代の図鑑に合流できます。すでに答えたポケモンは先着が残ります。変換のしかたは README を見てください。</li>
+                <li>全部そろうと「コンプ」。左上の家のボタンでタイトルへ戻っても、「続きから」で再開できます。</li>
+            </ul>
+            <p class="rule-note">ポケモンの画像と名前は、<a href="https://pokeapi.co/" target="_blank" rel="noopener">PokeAPI</a> のデータを使います。画像はネットにつながっているときだけ出ます（出ないときは、タイプの色の丸で代わりに示します）。</p>
+        </div>
+    </div>
+
+    <div id="import-modal" class="modal hidden">
+        <div class="modal-content">
+            <div class="modal-head">
+                <h2>旧データの取り込み</h2>
+                <button id="close-import" type="button" class="close-x" aria-label="閉じる">×</button>
+            </div>
+            <p>旧版（スプレッドシート版）の図鑑のデータを、全世代の図鑑に合流させます。JSON のファイルを選ぶか、中身を貼り付けてください。</p>
+            <input id="import-file" type="file" accept=".json,application/json">
+            <textarea id="import-text" rows="4" placeholder="ここに JSON を貼り付け" spellcheck="false"></textarea>
+            <p id="import-result" role="status"></p>
+            <div class="result-actions">
+                <button id="import-run" type="button" class="primary-button">取り込む</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="history-modal" class="modal hidden">
+        <div class="modal-content">
+            <div class="modal-head">
+                <h2 id="history-title">回答の履歴</h2>
+                <button id="close-history" type="button" class="close-x" aria-label="閉じる">×</button>
+            </div>
+            <ul id="history-list" class="history-list"></ul>
+            <p id="history-note" class="history-note"></p>
+        </div>
+    </div>
+
+    <div id="result-modal" class="modal hidden">
+        <div class="modal-content result-content">
+            <h2 id="result-title">コンプリート！</h2>
+            <p id="result-text"></p>
+            <div class="result-actions">
+                <button id="again" type="button" class="primary-button">もう一度</button>
+                <button id="result-home" type="button" class="secondary-button">タイトルへ</button>
+            </div>
+        </div>
+    </div>
+
+
+    <script type="module" src="js/main.js"></script>
+</body>
+</html>

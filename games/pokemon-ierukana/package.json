@@ -1,0 +1,36 @@
+{
+  "name": "pokemon-ierukana",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "netplay-kit": "*"
+  },
+  "portal": {
+    "original": "ポケモンいえるかな",
+    "aliases": [
+      "ぽけもんいえるかな",
+      "ぜんぽけもんいえるかな",
+      "全ポケモン言えるかな"
+    ],
+    "genres": [
+      "パズル"
+    ],
+    "players": [
+      1
+    ],
+    "minutes": [
+      15,
+      30
+    ],
+    "weight": 2
+  },
+  "standards": {
+    "skip": {
+      "cpu": "ひとりで図鑑を埋める暗記クイズで、競う相手がいない（CPU の相手は要らない）",
+      "undo": "名前を答えて図鑑を埋めるクイズで、回答の取り消しは意味がない"
+    }
+  }
+}
