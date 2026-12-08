@@ -1,12 +1,12 @@
 import { describe, it, expect } from 'vitest';
 import Game, { TILES } from '../public/js/game.js';
-import { chooseCpuCommand, runCpuStep, PROFILES, bestPayment } from '../public/js/cpu-player.js';
+import { chooseCpuCommand, runCpuStep, PROFILES, bestPayment, normalizeLevel } from '../public/js/cpu-player.js';
 import { runMatches } from '../scripts/cpu-match.mjs';
 import { makeGame, setHand, snapshot } from './helpers.js';
 
 describe('CPU', () => {
     it('人数と強さを変えても、最後まで終わり、手が断られない', () => {
-        for (const profiles of [['easy', 'normal'], ['normal', 'normal', 'easy'], ['easy', 'normal', 'easy', 'normal', 'easy', 'normal']]) {
+        for (const profiles of [['easy', 'normal'], ['strong', 'easy'], ['normal', 'normal', 'easy'], ['easy', 'normal', 'easy', 'normal', 'easy', 'normal']]) {
             const r = runMatches({ games: 8, profiles, seedBase: 30 });
             expect(r.finished).toBe(8);
             expect(r.stuck).toBe(0);
@@ -49,8 +49,18 @@ describe('CPU', () => {
         expect(chooseCpuCommand(game, seat, PROFILES.strong)).toMatchObject({ type: 'buy', slot: 2 });
     });
 
-    it('強さの順（やさしい＜ふつう）になっている', () => {
-        const r = runMatches({ games: 60, profiles: ['easy', 'normal'], seedBase: 500 });
-        expect(r.wins[1]).toBeGreaterThan(r.wins[0]);
+    it('normalizeLevel：古い名前を3つへ読み替える', () => {
+        for (const [id, want] of [['easy', 'easy'], ['practice', 'easy'], ['novice', 'easy'], ['見習い', 'easy'], ['normal', 'normal'], ['strong', 'strong'], ['hard', 'strong'], ['expert', 'strong'], ['master', 'strong'], [undefined, 'normal'], ['x', 'normal']]) {
+            expect(normalizeLevel(id)).toBe(want);
+        }
+    });
+
+    it('強さの順（やさしい＜ふつう＜つよい）になっている', () => {
+        const a = runMatches({ games: 30, profiles: ['easy', 'normal'], seedBase: 500 });
+        expect(a.wins[1]).toBeGreaterThan(a.wins[0]);
+        expect(a.totals[1].reduce((s, v) => s + v, 0)).toBeGreaterThan(a.totals[0].reduce((s, v) => s + v, 0));
+        const b = runMatches({ games: 300, profiles: ['strong', 'normal'], seedBase: 1 });
+        expect(b.stuck).toBe(0);
+        expect(b.wins[0]).toBeGreaterThan(b.wins[1]);
     });
 });

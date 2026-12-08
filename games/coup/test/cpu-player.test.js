@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import Game from '../public/js/game.js';
-import { chooseCommand, belief, isCpuTurn } from '../public/js/cpu-player.js';
+import { chooseCommand, belief, isCpuTurn, normalizeLevel } from '../public/js/cpu-player.js';
 import { createGameView } from '../public/js/game-view.js';
 import { playMatch, runMatches, MAX_STEPS } from '../scripts/cpu-match.mjs';
 import { setHand, act, allowAll } from './helpers.js';
@@ -26,10 +26,28 @@ describe('CPU どうしの試合', () => {
         expect(playMatch({ count: 2, levels: ['normal', 'normal'], seed: 723 }).isOver()).toBe(true);
     });
 
-    it('ふつうは、やさしいに勝ち越す', () => {
+    it('ふつうは、やさしいに大きく勝ち越す', () => {
         const r = runMatches({ games: 200, count: 2, levels: ['easy', 'normal'] });
         expect(r.stuck).toBe(0);
-        expect(r.wins[1]).toBeGreaterThan(120);
+        expect(r.wins[1]).toBeGreaterThan(140);
+    });
+
+    it('つよいは、ふつうに勝ち越す（3人戦）', () => {
+        const r = runMatches({ games: 600, count: 3, levels: ['strong', 'normal', 'normal'] });
+        expect(r.stuck).toBe(0);
+        expect(r.wins[0]).toBeGreaterThan(600 / 3);
+    });
+
+    it('古い名前は3段階に読み替え、知らない名前はふつうにする', () => {
+        for (const old of ['easy', 'practice', 'novice', '見習い']) expect(normalizeLevel(old)).toBe('easy');
+        for (const old of ['strong', 'hard', 'expert', 'master']) expect(normalizeLevel(old)).toBe('strong');
+        for (const other of ['normal', undefined, null, 'random', 'zzz']) expect(normalizeLevel(other)).toBe('normal');
+    });
+
+    it('つよい・旧名の席も、最後まで進む', () => {
+        for (const levels of [['strong', 'easy', 'normal'], ['hard', 'expert', 'practice']]) {
+            for (let seed = 1; seed <= 10; seed++) expect(playMatch({ count: 3, levels, seed }).isOver(), `${levels} ${seed}`).toBe(true);
+        }
     });
 });
 
@@ -69,7 +87,7 @@ describe('CPU の判断', () => {
         setHand(game, 1, ['captain', 'duke']);
         act(game, 'steal', 1);
         allowAll(game);
-        expect(chooseCommand(game, 1, 'easy')).toEqual({ type: 'block', role: 'captain' });
+        expect(chooseCommand(game, 1, 'strong')).toEqual({ type: 'block', role: 'captain' });
     });
 
     it('7コイン以上ならクーをする。失う札は価値の低い方', () => {

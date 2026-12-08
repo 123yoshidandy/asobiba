@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import Game from '../public/js/game.js';
-import { decide, runCpuStep, think, wantsDraw, CPU_LEVELS, LEVELS } from '../public/js/cpu-player.js';
+import { decide, runCpuStep, think, wantsDraw, normalizeLevel, CPU_LEVELS, LEVELS } from '../public/js/cpu-player.js';
 import { createGameView } from '../public/js/game-view.js';
 import { search, evaluate, MATE } from '../public/js/engine.js';
 import { Position } from '../public/js/rules.js';
@@ -14,25 +14,25 @@ const viewOf = (fen, seat = null) => {
 const uci = (command) => command.from + command.to + (command.promo ?? '');
 
 describe('CPU の手', () => {
-    it('どの強さも、1手でメイトできるならメイトする', () => {
+    it('ふつう以上は、1手でメイトできるならメイトする', () => {
         const view = viewOf('6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1');
-        CPU_LEVELS.forEach(level => expect(uci(decide(view, level)), level).toBe('a1a8'));
+        CPU_LEVELS.filter(l => l !== 'easy').forEach(level => expect(uci(decide(view, level)), level).toBe('a1a8'));
     });
 
-    it('どの強さも、ただで取れるクイーンは取る', () => {
+    it('ふつう以上は、ただで取れるクイーンは取る', () => {
         const view = viewOf('rnb1kbnr/pppp1ppp/8/4p3/3qP3/2N2N2/PPPP1PPP/R1BQKB1R w KQkq - 0 1');
         CPU_LEVELS.filter(l => l !== 'easy').forEach(level => expect(uci(decide(view, level)), level).toBe('f3d4'));
     });
 
-    it('つよい・とてもつよいは、2手でメイトする手順を見つける', () => {
+    it('つよいは、2手でメイトする手順を見つける', () => {
         const view = viewOf('r2qkb1r/pp2nppp/3p4/2pNN1B1/2BnP3/3P4/PPP2PPP/R2bK2R w KQkq - 1 1');
-        ['strong', 'expert'].forEach(level => expect(uci(decide(view, level)), level).toBe('d5f6'));
+        expect(uci(decide(view, 'strong'))).toBe('d5f6');
     });
 
     it('ふつう以上は、取られるクイーンを逃がす', () => {
         // 白のクイーンが d4 でポーンに当たっている
         const view = viewOf('rnbqkbnr/pp3ppp/4p3/2pp4/3Q4/4P3/PPPP1PPP/RNB1KBNR w KQkq - 0 4');
-        ['normal', 'strong', 'expert'].forEach(level => {
+        ['normal', 'strong'].forEach(level => {
             const command = decide(view, level);
             expect(command.from, level).toBe('d4');
         });
@@ -47,6 +47,52 @@ describe('CPU の手', () => {
         const game = play(newGame(), 'e2e4 e7e5 g1f3');
         const view = createGameView(game, 1);
         CPU_LEVELS.forEach(level => expect(decide(view, level), level).toEqual(decide(structuredClone(view), level)));
+    });
+
+    it('やさしいは、いつも合法手を返し、読まずに無作為に指す（局面が変われば手も変わる）', () => {
+        const game = newGame();
+        const picks = new Set();
+        for (const line of ['', 'e2e4', 'e2e4 e7e5', 'd2d4', 'd2d4 d7d5', 'c2c4', 'g1f3', 'g1f3 g8f6']) {
+            const view = createGameView(play(newGame(), line), line.split(' ').filter(Boolean).length % 2);
+            const command = decide(view, 'easy');
+            expect(view.moves.some(m => m.from === command.from && m.to === command.to), line).toBe(true);
+            picks.add(uci(command));
+        }
+        expect(picks.size).toBeGreaterThan(4);
+        expect(game.ply).toBe(0);
+    });
+
+    it('旧い強さの id は、今の3段階に読み替える', () => {
+        expect(CPU_LEVELS).toEqual(['easy', 'normal', 'strong']);
+        expect(['expert', 'hard', 'strong'].map(normalizeLevel)).toEqual(['strong', 'strong', 'strong']);
+        expect(['easy', 'normal', null, undefined, 'xyz', 'toString'].map(normalizeLevel)).toEqual(['easy', 'normal', 'normal', 'normal', 'normal', 'normal']);
+        const view = viewOf('r2qkb1r/pp2nppp/3p4/2pNN1B1/2BnP3/3P4/PPP2PPP/R2bK2R w KQkq - 1 1');
+        expect(decide(view, 'expert')).toEqual(decide(view, 'strong'));
+    });
+
+    it('やさしい < ふつう < つよい：同じ問題（ただで取れる駒・メイト）で、解ける割合が増える', () => {
+        // 局面の数で打ち切るので、時計を止めても同じ結果（マシンの速さによらない）
+        // 前の3つは3手読めば解ける（ふつうも解く）。後ろの4つは5手読まないと解けない3手メイト（つよいだけが解く）
+        const puzzles = [
+            ['rnb1kbnr/pppp1ppp/8/4p3/3qP3/2N2N2/PPPP1PPP/R1BQKB1R w KQkq - 0 1', 'f3d4'],
+            ['6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1', 'a1a8'],
+            ['r2qkb1r/pp2nppp/3p4/2pNN1B1/2BnP3/3P4/PPP2PPP/R2bK2R w KQkq - 1 1', 'd5f6'],
+            ['r1b2b2/4k2N/n2pp2n/8/pP2P2p/P3KPrP/8/RN5q b - - 2 44', 'h1f3'],
+            ['r1b4Q/pp1B4/n3N1pr/4P2k/3P2pb/B1P1P3/R1P5/1N3K1R w - - 1 39', 'h8h6'],
+            ['8/3bb3/kp4P1/2q5/r7/R1P5/3K4/8 b - - 3 60', 'c5f2'],
+            ['4R1rr/7p/5pq1/2p1Pk1P/pp2bPn1/P2B1pP1/4RB2/K6R w - - 5 47', 'd3e4']
+        ];
+        // 手数（ply）を変えて乱数の種を替え、10回ずつ引いた正解の割合（問題の数だけ足す）
+        const solved = (level) => puzzles.reduce((sum, [fen, best]) => {
+            let hits = 0;
+            for (let ply = 0; ply < 10; ply++) if (uci(decide({ ...viewOf(fen), ply }, level)) === best) hits++;
+            return sum + hits / 10;
+        }, 0);
+        const [easy, normal, strong] = ['easy', 'normal', 'strong'].map(solved);
+        expect(easy).toBeLessThan(normal);
+        expect(normal).toBeLessThan(strong);
+        expect(easy).toBeLessThan(1.5);
+        expect(strong).toBeGreaterThan(6.5);
     });
 
     it('手番でないとき・終わったあとは何もしない', () => {
@@ -91,9 +137,9 @@ describe('読み', () => {
     });
 
     it('どの強さも、局面の数に上限がある（スマホで1手が数秒以内に収まるように）', () => {
-        CPU_LEVELS.forEach(level => expect(LEVELS[level].nodeLimit, level).toBeLessThanOrEqual(600000));
+        CPU_LEVELS.forEach(level => expect(LEVELS[level].nodeLimit, level).toBeLessThanOrEqual(150000));
         const view = createGameView(play(newGame(), 'e2e4 e7e5 g1f3 b8c6 f1b5 a7a6'), 0);
-        expect(think(view, 'expert').nodes).toBeLessThanOrEqual(600010);
+        expect(think(view, 'strong').nodes).toBeLessThanOrEqual(150010);
     });
 });
 
@@ -113,7 +159,7 @@ describe('引き分けの提案への答え', () => {
         const game = play(newGame([false, true]), 'e2e4 e7e5');
         game.applyCommand(0, { type: 'offerDraw' });
         const view = createGameView(game, 1);
-        ['normal', 'strong', 'expert'].forEach(level => expect(wantsDraw(view, level), level).toBe(false));
+        ['normal', 'strong'].forEach(level => expect(wantsDraw(view, level), level).toBe(false));
     });
 
     it('runCpuStep は提案に答える', () => {
@@ -138,7 +184,7 @@ describe('CPU どうしの対戦', () => {
         expect(r.winsA).toBeGreaterThan(r.winsB);
     }, MATCH_TIMEOUT);
 
-    // つよい 対 ふつう・とてもつよい 対 つよい は時間がかかるので、scripts/cpu-match.mjs で測る（README に結果を書く）
+    // つよい 対 ふつう は時間がかかるので、scripts/cpu-match.mjs で測る（README に結果を書く）
     it('つよい 対 やさしい も最後まで進み、つよいが全部勝つ', () => {
         const r = runMatches({ games: 2, a: 'strong', b: 'easy' });
         expect(r.stuck).toBe(0);

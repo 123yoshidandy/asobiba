@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import Game, { POINT_CARDS, total } from '../public/js/game.js';
-import { chooseCpuCommand, runCpuStep, legalCommands, PROFILES, paceOf, workFor, isCpuTurn } from '../public/js/cpu-player.js';
+import { chooseCpuCommand, runCpuStep, legalCommands, PROFILES, paceOf, workFor, isCpuTurn, normalizeLevel } from '../public/js/cpu-player.js';
 import { createGameView } from '../public/js/game-view.js';
 import { playMatch } from '../scripts/cpu-match.mjs';
 
@@ -98,5 +98,27 @@ describe('CPU', () => {
         }
         expect(strong).toBeGreaterThan(8);
         expect(normal).toBeGreaterThanOrEqual(15);
+    });
+
+    it('やさしいは、ふつうに大きく負け越す', () => {
+        let normal = 0;
+        for (let seed = 1; seed <= 16; seed++) {
+            if (playMatch({ profiles: ['normal', 'easy'], seed }).winner === 0) normal++;
+        }
+        expect(normal).toBeGreaterThanOrEqual(15);
+    });
+
+    it('強さの id を3段階にそろえる', () => {
+        expect(['easy', 'normal', 'strong'].map(normalizeLevel)).toEqual(['easy', 'normal', 'strong']);
+        ['hard', 'expert', 'master'].forEach(id => expect(normalizeLevel(id)).toBe('strong'));
+        ['practice', 'novice', '見習い'].forEach(id => expect(normalizeLevel(id)).toBe('easy'));
+        [undefined, null, 'random', 'x'].forEach(id => expect(normalizeLevel(id)).toBe('normal'));
+    });
+
+    it('3つの強さとも、止まらずに最後まで進む', () => {
+        for (const level of ['easy', 'normal', 'strong']) {
+            const game = playMatch({ profiles: [level, level, level], seed: 3 });
+            expect(game.isOver(), level).toBe(true);
+        }
     });
 });

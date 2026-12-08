@@ -30,6 +30,8 @@ describe('オンライン対戦のゲームの定義', () => {
         const restored = definition.restore(saved);
         expect(snapshot(restored)).toBe(snapshot(game));
         expect(restored.level).toBe('normal');
+        expect(definition.restore({ ...definition.persist(create({ level: 'strong' })), level: 'hard' }).level).toBe('strong');
+        expect(definition.restore({ ...definition.persist(create({ level: 'easy' })), level: 'practice' }).level).toBe('easy');
     });
 
     it('通らない操作と知らない種類は断り、状態を変えない', () => {

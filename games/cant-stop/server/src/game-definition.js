@@ -6,9 +6,10 @@
 
 import Game, { MIN_PLAYERS, MAX_PLAYERS } from '../../public/js/game.js';
 import { createGameView } from '../../public/js/game-view.js';
-import { runCpuStep, isCpuTurn } from '../../public/js/cpu-player.js';
+import { runCpuStep, isCpuTurn, normalizeLevel } from '../../public/js/cpu-player.js';
 
-const CPU_LEVELS = ['easy', 'normal'];
+const CPU_LEVELS = ['easy', 'normal', 'strong'];
+const LEGACY_LEVELS = ['hard', 'expert', 'master', 'practice', 'novice'];
 
 // 端末から届いた操作は、決まった項目だけを取り出す
 function sanitize(command) {
@@ -27,8 +28,9 @@ export default {
         defaults: () => ({ cpuLevel: 'normal' }),
         validate: (patch, current) => {
             const next = { ...current, ...patch };
-            if (!CPU_LEVELS.includes(next.cpuLevel)) throw new Error('CPU の強さが正しくありません');
-            return { cpuLevel: next.cpuLevel };
+            // 旧 id（hard など）の部屋の設定も受け付けて読み替える。それ以外の値は断る
+            if (!CPU_LEVELS.includes(next.cpuLevel) && !LEGACY_LEVELS.includes(next.cpuLevel)) throw new Error('CPU の強さが正しくありません');
+            return { cpuLevel: normalizeLevel(next.cpuLevel) };
         }
     },
 

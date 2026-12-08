@@ -6,7 +6,7 @@
 
 import Game from './game.js';
 import { createGameView } from './game-view.js';
-import { suggest, runCpuStep, isCpuTurn, PROFILES } from './cpu-player.js';
+import { suggest, runCpuStep, isCpuTurn, PROFILES, normalizeLevel } from './cpu-player.js';
 import * as Motion from './motion/motion.js';
 
 export const CPU_STEP_DELAY_MS = 650;   // CPU の手は、ダイスと動きが見えるように間を置く
@@ -34,8 +34,8 @@ export default class LocalGameController {
     // listeners: onUpdate()・onError(message)・isBusy()（画面が動きを見せている間は true）
     constructor(setup, listeners = {}) {
         this.listeners = listeners;
-        // CPU の強さ（easy・normal）。ゲームの記録とは別に保存する
-        this.level = setup.level === 'easy' ? 'easy' : 'normal';
+        // CPU の強さ（easy・normal・strong）。ゲームの記録とは別に保存する
+        this.level = normalizeLevel(setup.level);
         this.game = setup.commands
             ? Game.replay(setup.players, setup.options, setup.commands)
             : new Game(setup.players, setup.options);

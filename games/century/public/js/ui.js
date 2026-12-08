@@ -13,6 +13,7 @@
 
 import { MERCHANTS, POINT_CARDS, CARAVAN_LIMIT, GOLD_POINTS, SILVER_POINTS, maxTrades, applyUpgrades, total, MIN_PLAYERS, MAX_PLAYERS } from './game.js';
 import LocalGameController, { loadSavedGame, clearSavedGame, CPU_STEP_DELAY_MS } from './game-controller.js';
+import { normalizeLevel } from './cpu-player.js';
 import { merchantHtml, pointHtml, coinHtml, cubeHtml, cubesHtml, countChipsHtml, spiceWords } from './art.js';
 import { captureAnchors, playEvents } from './animator.js';
 import { music } from './music.js';
@@ -33,9 +34,9 @@ const shortage = (have, cost) => cost.map((n, i) => Math.max(0, n - have[i]));
 function loadSettings() {
     try {
         const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
-        return { count: [2, 3, 4, 5].includes(saved.count) ? saved.count : 3 };
+        return { count: [2, 3, 4, 5].includes(saved.count) ? saved.count : 3, level: normalizeLevel(saved.level) };
     } catch {
-        return { count: 3 };
+        return { count: 3, level: 'normal' };
     }
 }
 
@@ -77,7 +78,6 @@ export default class UI {
         const applyScale = () => document.documentElement.style.setProperty('--motion-scale', String(Motion.speedScale()));
         applyScale();
         Motion.onSpeedChange(applyScale);
-        Motion.mountSpeedSetting($('#motion-setting'), { label: '' });
         // オンライン対戦（入口とロビーは netplay-lobby.js の画面）
         this.online = new NetplayLobby({
             title: 'センチュリー：スパイスロード',
@@ -181,7 +181,7 @@ export default class UI {
 
     newGame() {
         const players = [{ name: currentUser() || 'あなた', isCPU: false }, ...CPU_NAMES.slice(0, this.settings.count - 1).map(name => ({ name, isCPU: true }))];
-        this.startGame({ players, options: {} });
+        this.startGame({ players, options: {}, level: this.settings.level });
     }
 
     stopGame() {
@@ -204,6 +204,13 @@ export default class UI {
             const button = event.target.closest('button[data-count]');
             if (!button) return;
             this.settings.count = Number(button.dataset.count);
+            saveSettings(this.settings);
+            this.renderSettings();
+        });
+        $('#cpu-level').addEventListener('click', (event) => {
+            const button = event.target.closest('button[data-level]');
+            if (!button) return;
+            this.settings.level = button.dataset.level;
             saveSettings(this.settings);
             this.renderSettings();
         });
@@ -282,6 +289,7 @@ export default class UI {
 
     renderSettings() {
         document.querySelectorAll('#player-count button').forEach(b => b.setAttribute('aria-checked', String(Number(b.dataset.count) === this.settings.count)));
+        document.querySelectorAll('#cpu-level button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.level === this.settings.level)));
     }
 
     // ---- 選ぶ・操作する ----

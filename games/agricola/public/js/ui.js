@@ -11,7 +11,7 @@ import {
 import { cookRates, bakeFood, maxBake, crafts } from './cooking.js';
 import { scoreBreakdown, SCORE_LABELS } from './scoring.js';
 import LocalGameController, { loadSavedGame, clearSavedGame } from './game-controller.js';
-import { CPU_LEVELS, chooseCommand, suggest } from './cpu-player.js';
+import { normalizeLevel, chooseCommand, suggest } from './cpu-player.js';
 import { symbolsSvg, sym, amountHtml, majorIcon } from './art.js';
 import { farmHtml } from './farm-view.js';
 import { helpHtml, titleArtHtml } from './help.js';
@@ -50,10 +50,10 @@ function loadSettings() {
         const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
         return {
             count: [1, 2, 3, 4].includes(saved.count) ? saved.count : 2,
-            level: CPU_LEVELS.includes(saved.level) ? saved.level : 'easy'
+            level: normalizeLevel(saved.level)
         };
     } catch {
-        return { count: 2, level: 'easy' };
+        return { count: 2, level: 'normal' };
     }
 }
 
@@ -78,7 +78,6 @@ export default class UI {
         $('#title-art').innerHTML = titleArtHtml();
         $('#help-body').innerHTML = helpHtml();
         this.bindStatic();
-        Motion.mountSpeedSetting($('#motion-setting'), { label: '' });
         // オンライン対戦（入口とロビーは netplay-lobby.js の画面）
         this.online = new NetplayLobby({
             title: 'アグリコラ',

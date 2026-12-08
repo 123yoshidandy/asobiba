@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import Game from '../public/js/game.js';
-import { chooseCpuCommand, runCpuStep, PROFILES, evaluateBoard } from '../public/js/cpu-player.js';
+import { chooseCpuCommand, runCpuStep, PROFILES, evaluateBoard, normalizeLevel } from '../public/js/cpu-player.js';
 import { runMatches } from '../scripts/cpu-match.mjs';
 import { makeGame, setCard, snapshot, fullBoard, cell } from './helpers.js';
 
@@ -60,5 +60,12 @@ describe('CPU', () => {
         expect(easy.wins[1]).toBeGreaterThan(easy.wins[0]);
         const normal = runMatches({ games: 30, profiles: ['normal', 'strong'], seedBase: 500 });
         expect(normal.wins[1]).toBeGreaterThan(normal.wins[0]);
+    });
+
+    it('強さの id を3段階にそろえる', () => {
+        expect(['easy', 'normal', 'strong'].map(normalizeLevel)).toEqual(['easy', 'normal', 'strong']);
+        ['hard', 'expert', 'master'].forEach(id => expect(normalizeLevel(id)).toBe('strong'));
+        ['practice', 'novice', '見習い'].forEach(id => expect(normalizeLevel(id)).toBe('easy'));
+        [undefined, null, 'random', 'x'].forEach(id => expect(normalizeLevel(id)).toBe('normal'));
     });
 });

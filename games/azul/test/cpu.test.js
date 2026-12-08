@@ -1,13 +1,13 @@
 import { describe, it, expect } from 'vitest';
 import Game from '../public/js/game.js';
-import { chooseMove, runCpuStep, isCpuTurn, CPU_STYLES } from '../public/js/cpu-player.js';
+import { chooseMove, runCpuStep, isCpuTurn, CPU_STYLES, normalizeLevel } from '../public/js/cpu-player.js';
 import { snapshot } from './helpers.js';
 
 const CPUS = n => Array.from({ length: n }, (_, i) => ({ name: `C${i + 1}`, isCPU: true }));
 
 describe('CPU', () => {
     for (const n of [2, 3, 4]) {
-        for (const style of ['easy', 'normal']) {
+        for (const style of ['easy', 'normal', 'strong']) {
             it(`${n}人・${style}：CPU だけの試合が最後まで進み、記録から再現できる`, () => {
                 for (let seed = 1; seed <= 20; seed++) {
                     const game = new Game(CPUS(n), { seed: seed * 31 });
@@ -23,6 +23,33 @@ describe('CPU', () => {
             });
         }
     }
+
+    it('normalizeLevel：古い名前を3つへ読み替える', () => {
+        for (const [id, want] of [['easy', 'easy'], ['practice', 'easy'], ['novice', 'easy'], ['見習い', 'easy'], ['normal', 'normal'], ['strong', 'strong'], ['hard', 'strong'], ['expert', 'strong'], ['master', 'strong'], [undefined, 'normal'], ['x', 'normal']]) {
+            expect(normalizeLevel(id)).toBe(want);
+        }
+    });
+
+    // 2人で、席を入れ替えながら対戦させ、強さごとの平均点を返す
+    const average = (styleA, styleB, games = 40) => {
+        const total = { a: 0, b: 0 };
+        for (let i = 0; i < games; i++) {
+            const styles = i % 2 ? [CPU_STYLES[styleB], CPU_STYLES[styleA]] : [CPU_STYLES[styleA], CPU_STYLES[styleB]];
+            const game = new Game(CPUS(2), { seed: 1000 + i });
+            while (isCpuTurn(game)) runCpuStep(game, styles[game.current]);
+            const scores = game.players.map(p => p.score);
+            total.a += scores[i % 2 ? 1 : 0];
+            total.b += scores[i % 2 ? 0 : 1];
+        }
+        return total;
+    };
+
+    it('やさしい < ふつう < つよい（平均点）', () => {
+        const a = average('easy', 'normal');
+        expect(a.b).toBeGreaterThan(a.a);
+        const b = average('normal', 'strong');
+        expect(b.b).toBeGreaterThan(b.a);
+    });
 
     it('同じ状態なら同じ手を選ぶ', () => {
         const a = new Game(CPUS(3), { seed: 5 });

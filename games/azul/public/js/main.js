@@ -5,6 +5,7 @@
 
 import LocalGameController from './game-controller.js';
 import { canPlaceInLine, wallColor, FLOOR_PENALTIES, FIRST, BONUS, COLOR_NAMES, MIN_PLAYERS, MAX_PLAYERS } from './game.js';
+import { normalizeLevel } from './cpu-player.js';
 import { measureBefore, playMove } from './motion.js';
 import * as storage from './storage.js';
 import { music } from './music.js';
@@ -20,12 +21,17 @@ const TOAST_MS = 3200;
 
 const $ = selector => document.querySelector(selector);
 
+function loadSettings() {
+    const saved = storage.load('settings', {});
+    return { ...saved, count: saved.count ?? 2, level: normalizeLevel(saved.level) };
+}
+
 const app = {
     scene: 'title',
     controller: null,
     view: null,
     selection: null, // { source, color }
-    settings: { count: 2, level: 'normal', ...storage.load('settings', {}) },
+    settings: loadSettings(),
     freshRound: null, // 壁に置いたばかりのタイルを光らせるラウンド
     toastTimer: null,
     cancelResult: null // 結果を出す待ちの取り消し（再戦などで古い対戦の結果が出ないようにする）
@@ -91,7 +97,7 @@ const online = new NetplayLobby({
     cpuStepDelayMs: 650,
     minPlayers: MIN_PLAYERS,
     maxPlayers: MAX_PLAYERS,
-    settings: [{ key: 'level', label: 'CPU の強さ', options: [{ value: 'easy', label: 'やさしい' }, { value: 'normal', label: 'ふつう' }] }],
+    settings: [{ key: 'level', label: 'CPU の強さ', options: [{ value: 'easy', label: 'やさしい' }, { value: 'normal', label: 'ふつう' }, { value: 'strong', label: 'つよい' }] }],
     onStart: (controller) => beginGame(controller),
     onUpdate: () => update(),
     onError: (message) => {
@@ -514,7 +520,6 @@ function init() {
         const applyScale = () => document.documentElement.style.setProperty('--motion-scale', String(Motion.speedScale()));
         applyScale();
         Motion.onSpeedChange(applyScale);
-        Motion.mountSpeedSetting($('#motion-setting'), { label: '' });
 
     $('#count-select').addEventListener('click', event => {
         const button = event.target.closest('button');

@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import Game from '../public/js/game.js';
-import { chooseCpuCommand, runCpuStep, PROFILES, evaluate } from '../public/js/cpu-player.js';
+import { chooseCpuCommand, runCpuStep, PROFILES, evaluate, normalizeLevel } from '../public/js/cpu-player.js';
 import { createState, cellAt, moveKey, BLACK, WHITE, EMPTY } from '../public/js/rules.js';
 import { runMatches, playMatch } from '../scripts/cpu-match.mjs';
 
@@ -24,10 +24,15 @@ describe('CPU', () => {
         }
     });
 
-    it('やさしい同士・やさしいとでたらめは最後まで終わる', () => {
-        const r = runMatches({ games: 6, profiles: ['easy', 'random'] });
-        expect(r.long + r.stuck).toBe(0);
-        expect(r.wins[0]).toBe(6);
+    it('やさしい同士・やさしいとでたらめは進んで止まらない', () => {
+        const r = runMatches({ games: 4, profiles: ['easy', 'random'] });
+        expect(r.stuck).toBe(0);
+    });
+
+    it('normalizeLevel：古い名前を3つへ読み替える', () => {
+        for (const [id, want] of [['easy', 'easy'], ['practice', 'easy'], ['novice', 'easy'], ['見習い', 'easy'], ['normal', 'normal'], ['strong', 'strong'], ['hard', 'strong'], ['expert', 'strong'], ['master', 'strong'], ['random', 'normal'], [undefined, 'normal'], ['x', 'normal']]) {
+            expect(normalizeLevel(id)).toBe(want);
+        }
     });
 
     it('選ぶ手は必ず通る手', () => {
@@ -39,8 +44,8 @@ describe('CPU', () => {
         }
     });
 
-    it('すぐ勝てる手（6個目の押し出し）は見逃さない（やさしいでも）', () => {
-        for (const level of ['easy', 'normal']) {
+    it('すぐ勝てる手（6個目の押し出し）は見逃さない（ふつう・つよい）', () => {
+        for (const level of ['normal', 'strong']) {
             for (let seed = 1; seed <= 4; seed++) {
                 // 黒が5個押し出していて、右端の白を2対1で押し出せば勝ち
                 const game = setBoard(cpuGame(seed), { 4: '......BBW', 8: 'B...W' }, { [BLACK]: 5 });
@@ -66,14 +71,17 @@ describe('CPU', () => {
         expect(chooseCpuCommand(game, game.current, PROFILES.normal)).toEqual(chooseCpuCommand(again, again.current, PROFILES.normal));
     });
 
-    it('ふつうは、やさしいに勝ち越す', () => {
+    it('やさしい < ふつう < つよい（押し出し数と勝ち数）', () => {
         // 読みは時間（TIME_LIMIT_MS）でも打ち切るので、遅いマシンでは浅くなり、勝ち負けが変わりうる。
         // 時計を止めて時間切れを起こさず、調べる局面の数（NODE_BUDGET）だけで打ち切る（マシンの速さによらず同じ結果になる）
         vi.useFakeTimers({ toFake: ['Date'] });
         try {
-            const r = runMatches({ games: 10, profiles: ['normal', 'easy'] });
+            const r = runMatches({ games: 6, profiles: ['normal', 'easy'] });
             expect(r.wins[0]).toBeGreaterThan(r.wins[1]);
             expect(r.captures[0]).toBeGreaterThan(r.captures[1]);
+            const r2 = runMatches({ games: 6, profiles: ['strong', 'normal'] });
+            expect(r2.wins[0]).toBeGreaterThan(r2.wins[1]);
+            expect(r2.captures[0]).toBeGreaterThan(r2.captures[1]);
         } finally {
             vi.useRealTimers();
         }

@@ -2,7 +2,7 @@
  * CPU（DOM に依存しない）
  *
  * 打てる手を全部挙げ、手ごとに「このラウンドで得られそうな点数」を見積もって、いちばん高い手を選ぶ。
- * 強すぎないように、人間らしい見落としを入れる：
+ * ふつう・つよいは、強すぎないように（つよいは見落としもぶれもなく）、人間らしい見落としを入れる：
  *   - 工房や中央をいくつか見落とす（見ていない場所の手は選ばない）
  *   - 見積もりにぶれを足す
  * CPU の判断は記録されないので、ゲームの乱数は使わない。状態から作ったシード付きの別の乱数を使う。
@@ -14,11 +14,20 @@ import {
 import { createRandom } from './random.js';
 
 // 強さの設定。overlook：場所ごとの見落としの確率、noise：見積もりのぶれ（点）
+// easy：1割（sensible）ほどだけふつうの手を選び、あとは打てる手からでたらめに選ぶ
 export const CPU_STYLES = {
-    easy: { overlook: 0.4, noise: 3.5 },
+    easy: { random: true, sensible: 0.1 },
     normal: { overlook: 0.22, noise: 1.6 },
-    strong: { overlook: 0, noise: 0 } // 強さを測るときの比べる相手。画面では使わない
+    strong: { overlook: 0, noise: 0 }
 };
+export const CPU_LEVELS = ['easy', 'normal', 'strong'];
+
+// 強さの名前を今の3つへ読み替える（保存・部屋の設定・画面の選択から読むとき）。知らない名前は normal
+export function normalizeLevel(id) {
+    if (id === 'easy' || id === 'practice' || id === 'novice' || id === '見習い') return 'easy';
+    if (id === 'strong' || id === 'hard' || id === 'expert' || id === 'master') return 'strong';
+    return 'normal';
+}
 
 function cpuRandom(game, seat) {
     let seed = (game.seed ^ Math.imul(game.commands.length + 1, 0x9E3779B1) ^ Math.imul(seat + 1, 0x85EBCA6B)) >>> 0;
@@ -101,6 +110,13 @@ export function chooseMove(game, seat = game.current, style = CPU_STYLES.normal)
     const moves = game.getLegalMoves(seat);
     if (moves.length === 0) return null;
     const random = cpuRandom(game, seat);
+    if (style.random) {
+        if (random() >= style.sensible) {
+            const m = moves[Math.floor(random() * moves.length)];
+            return { type: 'take', source: m.source, color: m.color, line: m.line };
+        }
+        style = CPU_STYLES.normal;
+    }
 
     // 見落とし：場所ごとに、見たかどうかを決める（少なくとも1か所は見る）
     const sources = [...new Set(moves.map(m => m.source))];

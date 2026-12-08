@@ -13,6 +13,8 @@ import {
 import { LINK_BY_ID } from './data.js';
 
 export const PROFILES = {
+    // やさしい：たいてい合法な手の中から無作為に選ぶ。ときどき（easyBest）だけ、ふつうと同じ評価で選ぶ
+    easy: { name: 'やさしい', noise: 3, wOpp: 0, doubleRail: false, wIncome: 0.22, lookCarry: 0.4, easyBest: 0.15 },
     // ふつう：相手を気にせず、評価に揺れを混ぜる。鉄道は1本ずつ
     normal: { name: 'ふつう', noise: 3, wOpp: 0, doubleRail: false, wIncome: 0.22, lookCarry: 0.4 },
     // つよい：相手の得を少し引き、鉄道の2本引きも考える
@@ -23,6 +25,14 @@ const PASS_PENALTY = 2;       // パスは1手を捨てるので、少し下げ�
 const LOAN_WHEN_BELOW = 12;  // パスしかないとき、お金がこれより少なければ借りる
 
 export const LEVELS = Object.fromEntries(Object.entries(PROFILES).map(([k, v]) => [k, v.name]));
+
+// 強さの id を easy / normal / strong にそろえる。旧 id（hard・expert・master…）と入門系は読み替え、知らない値は normal
+export function normalizeLevel(id) {
+    if (id === 'easy' || id === 'normal' || id === 'strong') return id;
+    if (['hard', 'expert', 'master'].includes(id)) return 'strong';
+    if (['practice', 'novice', '見習い'].includes(id)) return 'easy';
+    return 'normal';
+}
 
 export function cpuActors(game) {
     const seat = game.turn;
@@ -138,12 +148,20 @@ function cheapestCard(state, seat, ids = null) {
 }
 
 // 決まった揺れ（同じ局面と手なら同じ値）。ゲームの乱数は使わない
-function noise(state, command, amount) {
-    if (!amount) return 0;
-    const text = `${state.era}${state.round}${state.turnIdx}${state.actionsLeft}${JSON.stringify(command)}`;
+function hash01(text) {
     let h = 2166136261;
     for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
-    return (((h >>> 0) % 1000) / 1000 - 0.5) * 2 * amount;
+    h ^= h >>> 15;
+    h = Math.imul(h, 2246822519);
+    h ^= h >>> 13;
+    return (h >>> 0) % 1000003 / 1000003;
+}
+function stateKey(state) {
+    return `${state.era}${state.round}${state.turnIdx}${state.actionsLeft}`;
+}
+function noise(state, command, amount) {
+    if (!amount) return 0;
+    return (hash01(`${stateKey(state)}${JSON.stringify(command)}`) - 0.5) * 2 * amount;
 }
 
 export function chooseCommand(state, seat, profile = PROFILES.normal) {
@@ -207,7 +225,13 @@ export function chooseCommand(state, seat, profile = PROFILES.normal) {
 
     if (candidates.length === 0) return { type: 'pass', card: hand[0].id };
     candidates.sort((a, b) => b.score - a.score);
-    const best = candidates[0].command;
+    let best = candidates[0].command;
+    if (profile.easyBest !== undefined && hash01(`e${stateKey(state)}`) >= profile.easyBest) {
+        // やさしい：パス以外の合法な手があれば、その中から無作為に1つ（なければパス）
+        const pool = candidates.filter(c => c.command.type !== 'pass');
+        const list = pool.length > 0 ? pool : candidates;
+        return list[Math.floor(hash01(`p${stateKey(state)}`) * list.length)].command;
+    }
     // パスしかないほどお金がないなら、終わりまでまだあるうちは借りる
     if (best.type === 'pass' && roundsLeft(state) >= 2 && state.players[seat].money < LOAN_WHEN_BELOW) {
         const loan = candidates.find(c => c.command.type === 'loan');

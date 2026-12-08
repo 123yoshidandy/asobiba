@@ -1,13 +1,13 @@
 import { describe, it, expect } from 'vitest';
 import Game from '../public/js/game.js';
-import { chooseCommand } from '../public/js/cpu-player.js';
+import { chooseCommand, normalizeLevel } from '../public/js/cpu-player.js';
 import { runMatches } from '../scripts/cpu-match.mjs';
 import { players, newGame, giveStorage, setDice } from './helpers.js';
 
 describe('CPU どうしの試合', () => {
     it('人数（2〜4）・強さ・シードを変えても、最後まで進む', () => {
         for (const count of [2, 3, 4]) {
-            for (const levels of [Array(count).fill('easy'), Array(count).fill('normal'), Array.from({ length: count }, (_, i) => (i % 2 ? 'normal' : 'easy'))]) {
+            for (const levels of [Array(count).fill('easy'), Array(count).fill('normal'), Array(count).fill('strong'), Array.from({ length: count }, (_, i) => (i % 2 ? 'normal' : 'easy'))]) {
                 const r = runMatches({ games: 5, count, levels, seedBase: count * 100 });
                 expect(r.stuck, `${count}人 ${levels.join(',')}`).toBe(0);
                 expect(r.finished).toBe(5);
@@ -17,7 +17,20 @@ describe('CPU どうしの試合', () => {
 
     it('ふつうは、やさしいに勝ち越す（2人）', () => {
         const r = runMatches({ games: 120, count: 2, levels: ['easy', 'normal'] });
-        expect(r.wins[1] / r.finished).toBeGreaterThan(0.6);
+        expect(r.wins[1] / r.finished).toBeGreaterThan(0.9);
+    });
+
+    it('つよいは、ふつうより点が高い（2人・同じシードで席を入れ替える）', () => {
+        const a = runMatches({ games: 120, count: 2, levels: ['strong', 'normal'] });
+        const b = runMatches({ games: 120, count: 2, levels: ['normal', 'strong'] });
+        expect(a.points[0] + b.points[1]).toBeGreaterThan(a.points[1] + b.points[0]);
+    });
+
+    it('強さの id を3段階にそろえる', () => {
+        expect(['easy', 'normal', 'strong'].map(normalizeLevel)).toEqual(['easy', 'normal', 'strong']);
+        ['hard', 'expert', 'master'].forEach(id => expect(normalizeLevel(id)).toBe('strong'));
+        ['practice', 'novice', '見習い'].forEach(id => expect(normalizeLevel(id)).toBe('easy'));
+        [undefined, null, 'random', 'x'].forEach(id => expect(normalizeLevel(id)).toBe('normal'));
     });
 });
 

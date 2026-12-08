@@ -118,12 +118,6 @@ button {
 
 .link { border: none; background: none; color: var(--muted); font-size: 15px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; padding: 8px; }
 
-/* 動きの速さ（js/motion/motion.js の切り替え）を、人数・CPU と同じ見た目にする */
-.motion-setting .motion-speed { display: inline-flex; align-items: center; gap: 8px; }
-.motion-setting .motion-speed-options { display: inline-flex; padding: 3px; border-radius: 10px; background: rgba(0, 0, 0, .25); }
-.motion-setting .motion-speed button { min-width: 44px; height: 44px; padding: 0 10px; border: none; border-radius: 8px; background: none; color: inherit; opacity: .7; font-size: 15px; font-weight: 800; cursor: pointer; }
-.motion-setting .motion-speed button[aria-pressed="true"] { color: #2a1d05; background: var(--gold); opacity: 1; }
-#motion-setting-help { margin-bottom: 8px; font-size: 14px; font-weight: 800; }
 /* 飛んでいる地形 */
 .motion-flyer { filter: drop-shadow(0 4px 6px rgba(0, 0, 0, .45)); }
 .segmented { display: inline-flex; padding: 3px; border-radius: 10px; background: rgba(0, 0, 0, .25); }

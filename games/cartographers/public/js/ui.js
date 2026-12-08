@@ -7,6 +7,7 @@ import { SIZE, CELLS, TERRAINS, TERRAIN_NAMES, SEASONS, RUIN_SET, exploreCard, a
 import { EDICT_LETTERS, MOUNTAINS } from './cards.js';
 import { scoreEdict, monsterPenalty, surroundedMountains, neighbors } from './scoring.js';
 import { normalize, rotate, flip, sizeOf } from './shapes.js';
+import { normalizeLevel } from './cpu-player.js';
 import LocalGameController, { loadSavedGame, clearSavedGame } from './game-controller.js';
 import { symbolsSvg, icon, shapeHtml, terrainChip } from './art.js';
 import { music } from './music.js';
@@ -32,7 +33,7 @@ function loadSettings() {
         const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
         return {
             count: [1, 2, 3, 4].includes(saved.count) ? saved.count : 2,
-            level: ['easy', 'normal'].includes(saved.level) ? saved.level : 'normal'
+            level: normalizeLevel(saved.level)
         };
     } catch {
         return { count: 2, level: 'normal' };
@@ -99,8 +100,6 @@ export default class UI {
         this.renderTitleArt();
         $('#help-coin').innerHTML = icon('coin');
         $('#help-clock').innerHTML = icon('clock');
-        Motion.mountSpeedSetting($('#motion-setting'), { label: '' });
-        Motion.mountSpeedSetting($('#motion-setting-help'), { label: '動き' });
     }
 
     // ---- 画面の切り替え ----

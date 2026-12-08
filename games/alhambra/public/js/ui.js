@@ -5,7 +5,7 @@
 
 import { TILES, TYPES, TYPE_NAMES, CURRENCIES, CURRENCY_NAMES, SCORING, FOUNTAIN, TAKE_LIMIT, rankPoints, MIN_PLAYERS, MAX_PLAYERS } from './game.js';
 import { keyOf, parseKey, placeSpots, placeError, removeError, swapError, longestWall, countTypes } from './layout.js';
-import { bestPayment } from './cpu-player.js';
+import { bestPayment, normalizeLevel } from './cpu-player.js';
 import LocalGameController, { loadSavedGame, clearSavedGame } from './game-controller.js';
 import { symbolsSvg, tileHtml, moneyHtml, coinHtml } from './art.js';
 import { music } from './music.js';
@@ -27,7 +27,7 @@ function loadSettings() {
         const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
         return {
             count: [2, 3, 4, 5, 6].includes(saved.count) ? saved.count : 3,
-            level: ['easy', 'normal'].includes(saved.level) ? saved.level : 'normal'
+            level: normalizeLevel(saved.level)
         };
     } catch {
         return { count: 3, level: 'normal' };
@@ -73,7 +73,6 @@ export default class UI {
         const applyScale = () => document.documentElement.style.setProperty('--motion-scale', String(Motion.speedScale()));
         applyScale();
         Motion.onSpeedChange(applyScale);
-        Motion.mountSpeedSetting($('#motion-setting'), { label: '' });
         // オンライン対戦（入口とロビーは netplay-lobby.js の画面）
         this.online = new NetplayLobby({
             title: 'アルハンブラ',

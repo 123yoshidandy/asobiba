@@ -5,7 +5,9 @@
  * - 方針：カードを足したときの得点の増え方（ジョーカーとプラスの3色は最善に選ぶ）で、列の値打ちを測る
  *   - 引くか取るか：十分に得な列があれば取る。置ける列がなければ、いちばん得な列を取る
  *   - 置く：自分の得から、まだ列を取っていないほかの人の得を引いた値がいちばん大きい列に置く
- * - normal（画面の CPU）は、評価に揺れがあり、ときどき2番目の手を選ぶ（強すぎないように）
+ * - normal（ふつう）は、評価に揺れがあり、ときどき2番目の手を選ぶ（強すぎないように）
+ * - strong（つよい）は、揺れがなく、いつも評価がいちばんの手を選ぶ
+ * - easy（やさしい）は、1割ほどだけふつうの手を打ち、あとは通る手からでたらめに選ぶ
  */
 
 import { JOKER, PLUS2, ROW_LIMIT, bestScore } from './game.js';
@@ -13,10 +15,18 @@ import { createGameView } from './game-view.js';
 import { createRandom } from './random.js';
 
 export const PROFILES = {
+    easy: { noise: 0.4, secondBest: 0.2, takeLine: 4, sensible: 0.12 },
     normal: { noise: 0.4, secondBest: 0.2, takeLine: 4 },
     strong: { noise: 0.03, secondBest: 0, takeLine: 3.5 },
     random: { random: true } // 通る手からでたらめに選ぶ（強さを測る比較用）
 };
+
+// 画面で選べる強さは3つ。古い保存や部屋の設定に残っている名前も読み替える（知らない名前・でたらめの比較用はふつう）
+export function normalizeLevel(level) {
+    if (level === 'easy' || level === 'practice' || level === 'novice' || level === '見習い') return 'easy';
+    if (level === 'strong' || level === 'hard' || level === 'expert' || level === 'master') return 'strong';
+    return 'normal';
+}
 
 const RIVAL_WEIGHT = 0.6; // 置くときに、ほかの人の得をどれだけ嫌うか
 
@@ -48,11 +58,11 @@ export function suggest(game, seat) {
     return chooseCpuCommand(game, seat, PROFILES.normal);
 }
 
-export function chooseCpuCommand(game, seat = game.current, profile = PROFILES.normal) {
+export function chooseCpuCommand(game, seat = game.current, profile = PROFILES[normalizeLevel(game.players[seat]?.cpuLevel)]) {
     const view = createGameView(game, seat, { since: game.logs.length, events: false });
     const random = cpuRandom(game, seat);
     const candidates = view.phase === 'place' ? placeCandidates(view, seat) : playCandidates(view, seat, profile);
-    if (profile.random) return candidates[Math.floor(random() * candidates.length)].command;
+    if (profile.random || (profile.sensible !== undefined && random() >= profile.sensible)) return candidates[Math.floor(random() * candidates.length)].command;
     candidates.forEach(c => { c.score += (Math.abs(c.score) + 1) * (random() * 2 - 1) * profile.noise; });
     candidates.sort((a, b) => b.score - a.score);
     if (candidates.length > 1 && random() < profile.secondBest) return candidates[1].command;

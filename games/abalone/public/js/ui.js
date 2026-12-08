@@ -8,6 +8,7 @@
 
 import LocalGameController, { loadSavedGame, clearSavedGame, CPU_STEP_DELAY_MS } from './game-controller.js';
 import { createState, lineAxis, STEP, SIZE, BLACK, WHITE, LAYOUTS } from './rules.js';
+import { normalizeLevel } from './cpu-player.js';
 import { COLOR_NAMES, PLAYERS } from './game.js';
 import * as art from './art.js';
 import * as Motion from './motion/motion.js';
@@ -24,7 +25,7 @@ const keyOf = (cells) => cells.slice().sort((a, b) => a - b).join(',');
 function loadSettings() {
     try {
         const s = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? 'null');
-        return { level: s?.level === 'easy' ? 'easy' : 'normal', layout: Object.hasOwn(LAYOUTS, s?.layout ?? '') ? s.layout : 'standard' };
+        return { level: normalizeLevel(s?.level), layout: Object.hasOwn(LAYOUTS, s?.layout ?? '') ? s.layout : 'standard' };
     } catch {
         return { level: 'normal', layout: 'standard' };
     }
@@ -54,7 +55,6 @@ export default class UI {
         const applyScale = () => document.documentElement.style.setProperty('--motion-scale', String(Motion.speedScale()));
         applyScale();
         Motion.onSpeedChange(applyScale);
-        Motion.mountSpeedSetting($('motion-setting'), { label: '' });
         // オンライン対戦（入口とロビーは netplay-lobby.js の画面）
         this.online = new NetplayLobby({
             title: 'アバロン',
@@ -64,7 +64,7 @@ export default class UI {
             minPlayers: PLAYERS,
             maxPlayers: PLAYERS,
             settings: [
-                { key: 'level', label: 'CPU の強さ', options: [{ value: 'easy', label: 'やさしい' }, { value: 'normal', label: 'ふつう' }] },
+                { key: 'level', label: 'CPU の強さ', options: [{ value: 'easy', label: 'やさしい' }, { value: 'normal', label: 'ふつう' }, { value: 'strong', label: 'つよい' }] },
                 { key: 'layout', label: '最初の並べ方', options: [{ value: 'standard', label: '標準' }, { value: 'belgian', label: 'ベルギー' }, { value: 'german', label: 'ジャーマン' }] }
             ],
             onStart: (controller) => this.begin(controller),

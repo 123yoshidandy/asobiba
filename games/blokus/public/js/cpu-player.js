@@ -5,19 +5,51 @@
  *
  * ふつう：置ける手をすべて試し、「ピースの大きさ・自分の置ける角の増え方・相手の置ける角を塞いだ数・序盤は盤の中央へ」を点にして選ぶ
  *        5マスのピースを先に使い、終盤は大きいものから置く。4色目（3人のとき）は、相手の角を塞ぐことだけを考える
- * やさしい：大きいピースほど選びやすく、置ける手から気まぐれに選ぶ
+ * つよい：ふつうと同じ見積もりに、終盤（残り10個以下）の先読み（自分のピースを大きい順に置き続けて置けるマスの数）を足す
+ * やさしい：1割ほどだけふつうの手を選び、あとは置ける手からでたらめに選ぶ
  */
 
 import { createRandom } from './random.js';
-import { SIZE, COLORS, PIECES, SHARED, anchors, placedCells } from './game.js';
+import { SIZE, COLORS, PIECES, SHARED, anchors, placedCells, legalMoves } from './game.js';
 
-export const CPU_LEVELS = ['easy', 'normal'];
+export const CPU_LEVELS = ['easy', 'normal', 'strong'];
 const CENTER = (SIZE - 1) / 2;
-const SAMPLE = 400;  // ふつうが詳しく調べる手の数の上限（大きいピースから）
+const EASY_SENSIBLE = 0.1;
+
+// 強さの名前を今の3つへ読み替える（保存・設定から読むとき）。知らない名前は normal
+export function normalizeLevel(id) {
+    if (id === 'easy' || id === 'practice' || id === 'novice' || id === '見習い') return 'easy';
+    if (id === 'strong' || id === 'hard' || id === 'expert' || id === 'master') return 'strong';
+    return 'normal';
+}
+
+// 見積もりの重み。sample：詳しく調べる手の数の上限（大きいピースから）、size：ピースの大きさ、gain：自分の起点の増え方、mine：自分の起点の数、block：相手の起点を塞いだ数
+// rolloutAt・rolloutTop・rollout：終盤の先読み（残りのピースの数・調べる手の数・重み）
+const TUNE = {
+    normal: { sample: 400, size: 4, gain: 1.2, mine: 0.3, block: 1.4 },
+    // 終盤（残り10個以下）は、上位6手のあとに自分のピースを大きい順に置き続けて置けるマスの数も見る（rollout）
+    strong: { sample: 400, size: 4, gain: 1.2, mine: 0.3, block: 1.4, rolloutAt: 10, rolloutTop: 6, rollout: 1.5 }
+};
 
 // 置いたあとの盤で、色ごとの起点の数を数える
 function anchorCount(board, color, first) {
     return anchors(board, color, first).length;
+}
+
+// 自分の手だけを大きいピースから順に置き続けたとき、置けるマスの数（終盤の見積もり）
+export function rolloutSquares(board, color, pieces) {
+    const b = [...board];
+    let rest = pieces.slice();
+    let total = 0;
+    for (;;) {
+        const moves = legalMoves(b, color, rest, false);
+        if (!moves.length) return total;
+        let best = moves[0];
+        for (const m of moves) if (PIECES[m.piece].size > PIECES[best.piece].size) best = m;
+        placedCells(best.piece, best.orient, best.x, best.y).forEach(([x, y]) => { b[y * SIZE + x] = color; });
+        rest = rest.filter(p => p !== best.piece);
+        total += PIECES[best.piece].size;
+    }
 }
 
 // その色の味方と相手の色
@@ -29,7 +61,7 @@ function sides(game, color) {
     return { friends: owner === SHARED ? [] : friends, enemies };
 }
 
-function normalScore(game, color, move, before, enemyBefore) {
+function normalScore(game, color, move, before, enemyBefore, tune) {
     const board = [...game.board];
     const cells = placedCells(move.piece, move.orient, move.x, move.y);
     cells.forEach(([x, y]) => { board[y * SIZE + x] = color; });
@@ -39,9 +71,9 @@ function normalScore(game, color, move, before, enemyBefore) {
     const left = game.colors[color].pieces.length;
     let score = 0;
     if (!shared) {
-        score += size * 4;
+        score += size * tune.size;
         const mine = anchorCount(board, color, false);
-        score += (mine - before) * 1.2 + mine * 0.3;
+        score += (mine - before) * tune.gain + mine * tune.mine;
         // 序盤は中央へ伸ばす
         if (left > 14) {
             const reach = Math.min(...cells.map(([x, y]) => Math.abs(x - CENTER) + Math.abs(y - CENTER)));
@@ -52,7 +84,7 @@ function normalScore(game, color, move, before, enemyBefore) {
         // 最後に1マスを残せると、上級の得点法で+5点
         if (game.options.scoring === 'advanced' && move.piece === 'I1' && left > 1) score -= 3;
     }
-    enemies.forEach(e => { score += Math.max(0, enemyBefore[e] - anchorCount(board, e, game.isFirst(e))) * (shared ? 2 : 1.4); });
+    enemies.forEach(e => { score += Math.max(0, enemyBefore[e] - anchorCount(board, e, game.isFirst(e))) * (shared ? 2 : tune.block); });
     return score;
 }
 
@@ -64,30 +96,30 @@ export function chooseCommand(game, seat, level = game.players[seat].cpuLevel ??
     if (!moves.length) return null;
     const random = createRandom((game.cpuSalt ^ Math.imul(game.commands.length + 1, 0x9E3779B1)) >>> 0);
     const command = (m) => ({ type: 'place', piece: m.piece, orient: m.orient, x: m.x, y: m.y });
+    level = normalizeLevel(level);
+    // やさしい：1割ほどはふつうの手。あとは置ける手から一様にでたらめに
     if (level === 'easy') {
-        // 大きいピースほど選びやすく
-        const weights = moves.map(m => PIECES[m.piece].size ** 2);
-        let r = random() * weights.reduce((s, w) => s + w, 0);
-        for (let i = 0; i < moves.length; i++) {
-            r -= weights[i];
-            if (r <= 0) return command(moves[i]);
-        }
-        return command(moves.at(-1));
+        if (random() >= EASY_SENSIBLE) return command(moves[Math.floor(random() * moves.length)]);
+        level = 'normal';
     }
+    const tune = TUNE[level];
     // 大きいピースから、調べる数を絞る（同じ大きさの中では、並びを迷いでばらす）
-    const ranked = moves.map(m => ({ m, k: PIECES[m.piece].size * 10 + random() })).sort((a, b) => b.k - a.k).slice(0, SAMPLE).map(x => x.m);
+    const ranked = moves.map(m => ({ m, k: PIECES[m.piece].size * 10 + random() })).sort((a, b) => b.k - a.k).slice(0, tune.sample).map(x => x.m);
     const before = anchorCount(game.board, color, game.isFirst(color));
     const enemyBefore = COLORS.map((_, i) => (game.colors[i].out ? 0 : anchorCount(game.board, i, game.isFirst(i))));
-    let best = null;
-    let bestScore = -Infinity;
-    for (const m of ranked) {
-        const s = normalScore(game, color, m, before, enemyBefore) + random() * 0.01;
-        if (s > bestScore) {
-            best = m;
-            bestScore = s;
-        }
+    let scored = ranked.map(m => ({ m, s: normalScore(game, color, m, before, enemyBefore, tune) + random() * 0.01 }));
+    // つよい：終盤は、上位の手のあとに自分のピースをどれだけ置けるかも見る
+    const left = game.colors[color].pieces.length;
+    if (tune.rolloutAt && left <= tune.rolloutAt && game.owners[color] !== SHARED && !game.isFirst(color)) {
+        scored.sort((a, b) => b.s - a.s);
+        scored = scored.slice(0, tune.rolloutTop).map(x => {
+            const board = [...game.board];
+            placedCells(x.m.piece, x.m.orient, x.m.x, x.m.y).forEach(([cx, cy]) => { board[cy * SIZE + cx] = color; });
+            const pieces = game.colors[color].pieces.filter(p => p !== x.m.piece);
+            return { m: x.m, s: x.s + tune.rollout * (PIECES[x.m.piece].size + rolloutSquares(board, color, pieces)) };
+        });
     }
-    return command(best);
+    return command(scored.reduce((a, b) => (b.s > a.s ? b : a)).m);
 }
 
 // ヒント：人の番に、CPU（ふつう）が選ぶ置き方（盤はすべて見えている）。手は打たない

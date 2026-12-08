@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import Game, { JOKER, PLUS2, ROW_LIMIT } from '../public/js/game.js';
-import { chooseCpuCommand, runCpuStep, gainOf, PROFILES } from '../public/js/cpu-player.js';
+import { chooseCpuCommand, runCpuStep, gainOf, normalizeLevel, PROFILES } from '../public/js/cpu-player.js';
 import { players, setup, snapshot } from './helpers.js';
 import { runMatches } from '../scripts/cpu-match.mjs';
 
@@ -58,6 +58,33 @@ describe('CPU', () => {
         expect(easy.wins[0] / easy.finished).toBeGreaterThan(0.5);
         const hard = runMatches({ games: 100, profiles: ['normal', 'strong', 'strong', 'strong'] });
         expect(hard.wins[0] / hard.finished).toBeLessThan(0.25);
+    });
+});
+
+describe('強さ（やさしい・ふつう・つよい）', () => {
+    it('古い名前は3段階に読み替え、知らない名前はふつうにする', () => {
+        for (const old of ['easy', 'practice', 'novice', '見習い']) expect(normalizeLevel(old)).toBe('easy');
+        for (const old of ['strong', 'hard', 'expert', 'master']) expect(normalizeLevel(old)).toBe('strong');
+        for (const other of ['normal', undefined, null, 'random', 'zzz']) expect(normalizeLevel(other)).toBe('normal');
+    });
+
+    it('席の cpuLevel で強さが決まり、記録から再現できる', () => {
+        const ps = players(4, true).map((p, i) => ({ ...p, cpuLevel: ['easy', 'normal', 'strong', 'hard'][i] }));
+        const game = new Game(ps, { seed: 3 });
+        let steps = 0;
+        while (!game.isOver() && steps++ < 5000) expect(runCpuStep(game)).toBe(true);
+        const saved = JSON.parse(JSON.stringify(game.persist()));
+        expect(saved.players.map(p => p.cpuLevel)).toEqual(['easy', 'normal', 'strong', 'hard']);
+        expect(snapshot(Game.replay(saved.players, saved.options, saved.commands))).toBe(snapshot(game));
+    });
+
+    it('やさしい < ふつう < つよい の順に勝ちやすい（シード固定）', () => {
+        const a = runMatches({ games: 150, profiles: ['easy', 'normal', 'normal', 'normal'] });
+        expect(a.wins[0] / a.finished).toBeLessThan(0.1);
+        const b = runMatches({ games: 150, profiles: ['normal', 'strong', 'strong', 'strong'] });
+        expect(b.wins[0] / b.finished).toBeLessThan(0.25);
+        const c = runMatches({ games: 150, profiles: ['strong', 'normal', 'normal', 'normal'] });
+        expect(c.wins[0] / c.finished).toBeGreaterThan(0.4);
     });
 });
 

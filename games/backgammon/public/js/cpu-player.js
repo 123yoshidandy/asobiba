@@ -6,17 +6,28 @@
  *   − ブロットが次の相手の目で打たれる見込み×打たれたときの損 − 積みすぎ − バーの駒
  * - 競走（すれ違ったあと）は、ピップ数の差とベアオフの数だけで見る
  * - ダブル：評価から勝つ見込みを見積もり、ふつうは 68% 以上（勝ちすぎの見込みなら、ギャモンを狙って続ける）で提案し、25% 以上なら受ける
- * - やさしい：打たれる見込みを軽く見て、評価の揺れが大きく、ときどき4番目までの手を選ぶ。ダブルの判断も粗い
+ * - つよい：評価の揺れがなく、上位の手は、相手の次の目（21通り）への最善の応手まで読んでから選ぶ
+ * - やさしい：通る手からでたらめに選ぶ。1割ほどだけ、ふつうの手を選ぶ。キューブもでたらめ
  */
 
 import { legalPlays, diceList, pipCount, hasContact, BAR, OFF } from './rules.js';
 import { createRandom } from './random.js';
 
 export const PROFILES = {
-    easy: { risk: 0.6, noise: 6, sloppy: 0.25, doubleAt: 0.62, takeAt: 0.18, cubeNoise: 0.08 },
+    easy: { random: true, sensible: 0.1 },
     normal: { risk: 1.4, noise: 1, sloppy: 0, doubleAt: 0.68, takeAt: 0.25, cubeNoise: 0.02 },
-    random: { random: true } // 通る手からでたらめに選ぶ（強さを測る比較用）
+    strong: { risk: 1.4, noise: 0, sloppy: 0, doubleAt: 0.68, takeAt: 0.25, cubeNoise: 0, lookahead: 5 },
+    random: { random: true } // 通る手からでたらめに選ぶ（強さを測る比較用。選べる強さには出さない）
 };
+
+export const LEVELS = ['easy', 'normal', 'strong'];
+
+// 強さの名前を今の3つへ読み替える（保存・部屋の設定・画面の選択から読むとき）。知らない名前は normal
+export function normalizeLevel(id) {
+    if (id === 'easy' || id === 'practice' || id === 'novice' || id === '見習い') return 'easy';
+    if (id === 'strong' || id === 'hard' || id === 'expert' || id === 'master') return 'strong';
+    return 'normal';
+}
 
 // 作ったポイント（2個以上）の値打ち。自分から見たポイントごと（1〜6 インナーボード、7 バーポイント、19〜24 は相手陣のアンカー）
 const POINT_VALUE = [0, 1, 2, 3, 4.5, 6, 5.5, 4.5, 3, 2, 1.5, 1, 1, 0.5, 0.5, 0.5, 0.5, 0.5, 1, 2.5, 4, 4, 2, 1.5, 1];
@@ -150,9 +161,42 @@ export function winChance(board, seat) {
     return logistic(evaluate(board, seat, { onRoll: true }) / SCALE);
 }
 
-// 手ごとの値打ち（行き着く盤が同じ手は1つ）
+// 手ごとの値打ち（行き着く盤が同じ手は1つ）。lookahead があれば、上位の手だけ、相手の21通りの目への応手まで読む
 export function scorePlays(board, seat, dice, profile = PROFILES.normal) {
-    return legalPlays(board, seat, dice).plays.map(p => ({ steps: p.steps, score: evaluate(p.board, seat, { risk: profile.risk ?? 1 }) }));
+    const risk = profile.risk ?? 1;
+    const scored = legalPlays(board, seat, dice).plays.map(p => ({ steps: p.steps, board: p.board, score: evaluate(p.board, seat, { risk }) }));
+    if (!profile.lookahead) return scored.map(({ steps, score }) => ({ steps, score }));
+    scored.sort((a, b) => b.score - a.score);
+    // 勝ち（1000）が見えているときは、先を読まずにそのまま
+    if (scored[0].score >= 1000) return scored.slice(0, 1).map(({ steps, score }) => ({ steps, score }));
+    return scored.slice(0, profile.lookahead).map(x => ({ steps: x.steps, score: replyScore(x.board, seat, risk) }))
+        .sort((a, b) => b.score - a.score);
+}
+
+// 相手が21通りの目（ゾロ目は1/36、ほかは2/36）を振ったとき、相手が（自分の評価で）選ぶ手のあとの、自分の値打ちの平均
+function replyScore(board, seat, risk) {
+    const opp = 1 - seat;
+    let total = 0;
+    for (let a = 1; a <= 6; a++) {
+        for (let b = a; b <= 6; b++) {
+            const weight = a === b ? 1 : 2;
+            const plays = legalPlays(board, opp, [a, b]).plays;
+            let value;
+            if (!plays.length) {
+                value = evaluate(board, seat, { onRoll: true });
+            } else {
+                let best = null;
+                let bestOpp = -Infinity;
+                for (const p of plays) {
+                    const v = evaluate(p.board, opp, { risk });
+                    if (v > bestOpp) { bestOpp = v; best = p; }
+                }
+                value = evaluate(best.board, seat, { onRoll: true });
+            }
+            total += weight * value;
+        }
+    }
+    return total / 36;
 }
 
 // クロフォードのあと、相手がマッチの1点前で自分が届いていないなら、すぐダブルする（相手はもう失うものがない）
@@ -184,19 +228,22 @@ export function shouldTake(game, seat, profile, random) {
 export function chooseCpuCommand(game, seat = game.actors()[0], profile = PROFILES.normal) {
     const s = game.state;
     const random = cpuRandom(game, seat);
+    // やさしい：1割ほどはふつうの手。あとはでたらめ
+    const rnd = !!profile.random && random() >= (profile.sensible ?? 0);
+    if (profile.random && !rnd) profile = PROFILES.normal;
     if (s.phase === 'between') return { type: 'next' };
     if (s.phase === 'double') {
-        if (profile.random) return { type: random() < 0.6 ? 'take' : 'drop' };
+        if (rnd) return { type: random() < 0.6 ? 'take' : 'drop' };
         return { type: shouldTake(game, seat, profile, random) ? 'take' : 'drop' };
     }
     if (s.phase === 'roll') {
-        if (profile.random) return { type: 'roll' };
+        if (rnd) return { type: 'roll' };
         return { type: shouldDouble(game, seat, profile, random) ? 'double' : 'roll' };
     }
     if (s.phase !== 'move') return null;
     const plays = game.legal().plays;
     if (!plays.length) return null;
-    if (profile.random) return { type: 'play', steps: plays[Math.floor(random() * plays.length)].steps };
+    if (rnd) return { type: 'play', steps: plays[Math.floor(random() * plays.length)].steps };
     const noisy = scorePlays(s.board, s.turn, s.dice, profile)
         .map(x => ({ ...x, score: x.score + (random() - 0.5) * 2 * (profile.noise ?? 0) }))
         .sort((a, b) => b.score - a.score);

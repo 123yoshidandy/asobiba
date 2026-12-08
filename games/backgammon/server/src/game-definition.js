@@ -9,9 +9,7 @@
 
 import Game, { PLAYERS, COMMAND_FIELDS, MATCH_LENGTHS } from '../../public/js/game.js';
 import { createGameView } from '../../public/js/game-view.js';
-import { runCpuStep, isCpuTurn, PROFILES } from '../../public/js/cpu-player.js';
-
-const LEVELS = ['easy', 'normal'];
+import { runCpuStep, isCpuTurn, PROFILES, normalizeLevel } from '../../public/js/cpu-player.js';
 
 export default {
     minPlayers: PLAYERS,
@@ -21,7 +19,7 @@ export default {
     settings: {
         defaults: () => ({ level: 'normal', matchLength: 3, cube: true }),
         validate: (patch, current) => ({
-            level: LEVELS.includes(patch?.level) ? patch.level : current.level,
+            level: patch?.level != null ? normalizeLevel(patch.level) : current.level,
             matchLength: MATCH_LENGTHS.includes(patch?.matchLength) ? patch.matchLength : current.matchLength,
             cube: typeof patch?.cube === 'boolean' ? patch.cube : current.cube
         })
@@ -30,13 +28,13 @@ export default {
     // シードは共通部品の乱数から作る（テストでは乱数を固定できる）。CPU の強さは記録とは別に持つ
     create: ({ players, random, settings }) => {
         const game = new Game(players, { seed: Math.floor(random() * 2 ** 32), matchLength: settings?.matchLength, cube: settings?.cube });
-        game.level = LEVELS.includes(settings?.level) ? settings.level : 'normal';
+        game.level = normalizeLevel(settings?.level);
         return game;
     },
 
     // 保存するのは記録だけ。読み込むたびに記録から再現する
     persist: (game) => ({ ...game.persist(), level: game.level }),
-    restore: (saved) => Object.assign(Game.replay(saved.players, saved.options, saved.commands), { level: saved.level ?? 'normal' }),
+    restore: (saved) => Object.assign(Game.replay(saved.players, saved.options, saved.commands), { level: normalizeLevel(saved.level) }),
 
     view: (game, seat, { since } = {}) => createGameView(game, seat, { since: since ?? 0 }),
     spectatorView: (game, { since } = {}) => createGameView(game, null, { since: since ?? 0 }),
@@ -59,7 +57,7 @@ export default {
     // CPU の番なら進める（ゲームの間は、全員が CPU のときだけ CPU が次のゲームへ進める）
     cpu: {
         needsStep: (game) => isCpuTurn(game),
-        step: (game) => runCpuStep(game, game.actors()[0], PROFILES[game.level ?? 'normal']),
+        step: (game) => runCpuStep(game, game.actors()[0], PROFILES[normalizeLevel(game.level)]),
         progress: (game) => game.commands.length
     },
 

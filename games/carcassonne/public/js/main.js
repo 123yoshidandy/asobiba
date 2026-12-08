@@ -8,6 +8,7 @@ import LocalGameController, { CPU_STEP_DELAY_MS } from './game-controller.js';
 import { MIN_PLAYERS, MAX_PLAYERS } from './game.js';
 import BoardView from './board-view.js';
 import { createSeed } from './random.js';
+import { normalizeLevel } from './cpu-player.js';
 import { TILE_TYPES, UNIQUE_ROTATIONS, KIND_NAMES, rotatedTile } from './tiles.js';
 import { helpMarkup } from './help.js';
 import { music } from './music.js';
@@ -36,6 +37,7 @@ const store = {
 const escapeHtml = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 let settings = { count: 3, level: 'normal', ...store.load(KEYS.settings) };
+settings.level = normalizeLevel(settings.level);
 let scene = 'title';
 let controller = null;
 let view = null;
@@ -145,7 +147,7 @@ const online = new NetplayLobby({
     cpuStepDelayMs: CPU_STEP_DELAY_MS,
     minPlayers: MIN_PLAYERS,
     maxPlayers: MAX_PLAYERS,
-    settings: [{ key: 'cpuLevel', label: 'CPU の強さ', options: [{ value: 'easy', label: 'やさしい' }, { value: 'normal', label: 'ふつう' }] }],
+    settings: [{ key: 'cpuLevel', label: 'CPU の強さ', options: [{ value: 'easy', label: 'やさしい' }, { value: 'normal', label: 'ふつう' }, { value: 'strong', label: 'つよい' }] }],
     onStart: (next) => beginGame(next),
     onUpdate: () => onUpdate(),
     onError: (message) => onError(message),
@@ -503,7 +505,6 @@ function setup() {
         const applyScale = () => document.documentElement.style.setProperty('--motion-scale', String(Motion.speedScale()));
         applyScale();
         Motion.onSpeedChange(applyScale);
-        Motion.mountSpeedSetting($('motion-setting'), { label: '' });
 
     $('player-count').addEventListener('click', e => {
         const b = e.target.closest('button');

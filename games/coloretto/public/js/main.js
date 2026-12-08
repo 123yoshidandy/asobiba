@@ -9,14 +9,13 @@ import * as Motion from './motion/motion.js';
 // touchmove は止めない（passive でない touchmove があると、スクロールの始まりが遅れるため）
 document.addEventListener('gesturestart', event => event.preventDefault());
 
-// 動きの速さを、CSS（--motion-scale・data-motion）に伝え、タイトルの切り替えを作る
+// 動きの速さを、CSS（--motion-scale・data-motion）に伝える
 const paintMotion = () => {
     document.documentElement.style.setProperty('--motion-scale', Motion.speedScale());
-    document.documentElement.dataset.motion = Motion.getSpeed();
+    document.documentElement.dataset.motion = Motion.enabled() ? 'normal' : 'off';
 };
 paintMotion();
 Motion.onSpeedChange(paintMotion);
-Motion.mountSpeedSetting(document.getElementById('motion-setting'), { label: '' });
 
 const ui = new UI();
 ui.showTitle();

@@ -13,7 +13,7 @@ import {
     buildOptions, networkOptions, sellOptions, developOptions, canLoan, canScout, trial, roundsPerEra, buyPrice,
     nextLevel, slotLoc, eraPoints, incomeLevel
 } from './rules.js';
-import { LEVELS, suggestDiscard } from './cpu-player.js';
+import { LEVELS, normalizeLevel, suggestDiscard } from './cpu-player.js';
 import LocalGameController, { loadSavedGame, clearSavedGame } from './game-controller.js';
 import MapView from './map-view.js';
 import { industryBadge } from './art.js';
@@ -48,7 +48,7 @@ function loadSettings() {
         const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
         return {
             count: Number.isInteger(saved.count) && saved.count >= MIN_PLAYERS && saved.count <= MAX_PLAYERS ? saved.count : fallback.count,
-            level: Object.hasOwn(LEVELS, saved.level) ? saved.level : fallback.level
+            level: normalizeLevel(saved.level)
         };
     } catch {
         return fallback;
@@ -87,7 +87,6 @@ export default class UI {
         this.resultShown = false;
         this.map = new MapView($('#map'), { onPick: (kind, id) => this.onMapPick(kind, id) });
         this.bindStatic();
-        Motion.mountSpeedSetting($('#motion-setting'), { label: '' });
         // オンライン対戦（入口とロビーは netplay-lobby.js の画面）
         this.online = new NetplayLobby({
             title: 'ブラス：バーミンガム',

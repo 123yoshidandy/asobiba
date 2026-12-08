@@ -13,13 +13,21 @@ import { TILES, SCORING, CURRENCIES, TAKE_LIMIT, rankPoints } from './game.js';
 import { placeSpots, longestWall, countTypes, keyOf } from './layout.js';
 import { createRandom } from './random.js';
 
-// 強さの設定。easy・normal が画面で選べる CPU。strong は見落としのない比較用（強さを測るときだけ使う）
+// 強さの設定。easy・normal・strong が画面で選べる CPU。strong は見落としがなく、お金を取るのを控えめに見て、安い建物へ寄らない
+// easy は、1割ほどだけ normal の手を選び、あとは打てる手からでたらめに選ぶ（random）
 export const PROFILES = {
-    easy: { overlook: 0.4, noise: 3, future: 0.4, skipBuy: 0.25, looseSpot: 0.5, majority: 0.6 },
+    easy: { random: true, sensible: 0.1 },
     normal: { overlook: 0.25, noise: 2, future: 0.6, skipBuy: 0.15, looseSpot: 0.3, majority: 0.8 },
-    strong: { overlook: 0, noise: 0, future: 0.8, skipBuy: 0, looseSpot: 0, majority: 1 }
+    strong: { overlook: 0, noise: 0, future: 0.8, skipBuy: 0, looseSpot: 0, majority: 1, money: 0.25, costPenalty: 0 }
 };
-export const CPU_LEVELS = ['easy', 'normal'];
+export const CPU_LEVELS = ['easy', 'normal', 'strong'];
+
+// 強さの名前を今の3つへ読み替える（保存・設定から読むとき）。知らない名前は normal
+export function normalizeLevel(id) {
+    if (id === 'easy' || id === 'practice' || id === 'novice' || id === '見習い') return 'easy';
+    if (id === 'strong' || id === 'hard' || id === 'expert' || id === 'master') return 'strong';
+    return 'normal';
+}
 
 export const isCpuTurn = (game) => !game.isOver() && game.players[game.actors()[0]]?.isCPU === true;
 
@@ -30,7 +38,7 @@ function cpuRandom(game, seat) {
     return createRandom(h);
 }
 
-const profileOf = (game, seat) => PROFILES[game.players[seat].cpuLevel ?? 'normal'] ?? PROFILES.normal;
+const profileOf = (game, seat) => PROFILES[normalizeLevel(game.players[seat].cpuLevel)];
 
 // これからの得点の回の重み（次の回は1、その先は future）
 const roundWeights = (game, future) => [0, 1, 2].filter(r => r >= game.roundsScored).map((r, i) => ({ round: r, weight: i === 0 ? 1 : future }));
@@ -99,6 +107,21 @@ export function suggest(game, seat) {
 
 export function chooseCpuCommand(game, seat = game.actors()[0], profile = profileOf(game, seat)) {
     const random = cpuRandom(game, seat);
+    if (profile.random) {
+        // やさしい：1割ほどはふつうの手。あとは打てる手（建物の購入・お金・終わり・置き場所）からでたらめに選ぶ
+        if (random() >= profile.sensible) {
+            if (game.phase === 'place' || game.phase === 'final') {
+                const tile = game.phase === 'final' ? game.finalQueue[0].tile : game.bought[0];
+                const spots = placeSpots(game.players[seat].layout, tile);
+                const pick = Math.floor(random() * (spots.length + 1));
+                if (pick < spots.length) return { type: 'place', tile, to: 'alhambra', x: spots[pick][0], y: spots[pick][1] };
+                return { type: 'place', tile, to: 'reserve' };
+            }
+            const commands = game.sampleCommands();
+            if (commands.length > 0) return commands[Math.floor(random() * commands.length)];
+        }
+        profile = PROFILES.normal;
+    }
     const weights = roundWeights(game, profile.future);
     if (game.phase === 'place' || game.phase === 'final') {
         const tile = game.phase === 'final' ? game.finalQueue[0].tile : game.bought[0];
@@ -123,7 +146,7 @@ export function chooseCpuCommand(game, seat = game.actors()[0], profile = profil
         values.set(slot, value);
         const pay = bestPayment(hand.filter(c => c.currency === CURRENCIES[slot]), TILES[tile].cost);
         if (!pay || random() < profile.skipBuy) return;
-        const score = value - pay.over * 0.6 + (pay.over === 0 ? 2 : 0) - TILES[tile].cost * 0.1 + noise();
+        const score = value - pay.over * 0.6 + (pay.over === 0 ? 2 : 0) - TILES[tile].cost * (profile.costPenalty ?? 0.1) + noise();
         options.push({ score, command: { type: 'buy', slot, cards: pay.ids } });
     });
 
@@ -136,7 +159,7 @@ export function chooseCpuCommand(game, seat = game.actors()[0], profile = profil
         if (picked.length > 1 && picked.reduce((s, c) => s + c.value, 0) <= TAKE_LIMIT) combos.push(picked);
     }
     combos.forEach(picked => {
-        let score = picked.reduce((s, c) => s + c.value, 0) * 0.45 + noise() * 0.5;
+        let score = picked.reduce((s, c) => s + c.value, 0) * (profile.money ?? 0.45) + noise() * 0.5;
         // 欲しい建物を買えるようになる・ちょうどで払えるようになる分
         values.forEach((value, slot) => {
             const tile = game.market[slot];

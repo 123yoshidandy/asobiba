@@ -6,7 +6,7 @@
 
 import { CHARACTERS, CHARACTER_ORDER, DISTRICTS, DISTRICT_ORDER, COLORS, COLOR_ORDER, cardInfo, cardType, districtPoints } from './cards.js';
 import LocalGameController, { loadSavedGame, clearSavedGame } from './game-controller.js';
-import { CPU_LEVELS } from './cpu-player.js';
+import { normalizeLevel } from './cpu-player.js';
 import { music } from './music.js';
 import * as Motion from './motion/motion.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
@@ -35,10 +35,10 @@ function loadSettings() {
         const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
         return {
             count: [2, 3, 4, 5, 6, 7].includes(saved.count) ? saved.count : 4,
-            level: CPU_LEVELS.includes(saved.level) ? saved.level : 'easy'
+            level: normalizeLevel(saved.level)
         };
     } catch {
-        return { count: 4, level: 'easy' };
+        return { count: 4, level: 'normal' };
     }
 }
 
@@ -79,7 +79,6 @@ export default class UI {
         });
         this.renderTitleArt();
         this.renderHelp();
-        Motion.mountSpeedSetting($('#motion-setting'), { label: '' });
     }
 
     // ---- 画面の切り替え ----

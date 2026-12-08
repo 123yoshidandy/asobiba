@@ -130,10 +130,6 @@ button {
     color: var(--bg);
 }
 
-/* 動きの速さ（js/motion/motion.js の切り替え）を、人数・CPU と同じ見た目にする */
-#motion-setting .motion-speed-options { display: inline-flex; border: none; gap: 3px; padding: 3px; border-radius: 12px; background: rgba(0, 0, 0, 0.25); }
-#motion-setting .motion-speed button { justify-content: center; padding: 8px 14px; border: none; border-radius: 9px; background: transparent; color: var(--ink-soft); font-size: 15px; font-weight: 800; cursor: pointer; }
-#motion-setting .motion-speed button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
 
 /* ===== タイル ===== */
 

@@ -145,7 +145,7 @@ describe('持ち時間（ローカルのコントローラー）', () => {
     it('CPU は残りの時間に合わせて考え、時間切れにならない（3秒の切れ負けで60手）', async () => {
         // 本当の時計で動かす（考える時間も時計に入る）
         const controller = new LocalGameController({
-            players: [{ name: 'A', isCPU: true, cpuLevel: 'normal' }, { name: 'B', isCPU: true, cpuLevel: 'expert' }],
+            players: [{ name: 'A', isCPU: true, cpuLevel: 'normal' }, { name: 'B', isCPU: true, cpuLevel: 'strong' }],
             options: { clock: { main: 3000 } }
         });
         controller.scheduleCpu();
@@ -168,7 +168,7 @@ describe('持ち時間（CPU の考える時間）', () => {
         expect(long).toBeGreaterThan(short);
         expect(short).toBeLessThan(3000 * 0.25 + 1);
         const started = Date.now();
-        expect(decide(createGameView(game, 0), 'expert')?.type).toBe('move');
+        expect(decide(createGameView(game, 0), 'strong')?.type).toBe('move');
         expect(Date.now() - started).toBeLessThan(1000);
     });
 });

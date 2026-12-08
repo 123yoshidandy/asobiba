@@ -5,7 +5,7 @@
 
 import { ROLES, ROLE_ORDER, ACTIONS, ACTION_ORDER } from './roles.js';
 import LocalGameController, { loadSavedGame, clearSavedGame } from './game-controller.js';
-import { CPU_LEVELS } from './cpu-player.js';
+import { normalizeLevel } from './cpu-player.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { currentUser, recordResult, outcomeFromWinners } from './netplay/user-stats.js';
@@ -30,10 +30,10 @@ function loadSettings() {
         const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
         return {
             count: [2, 3, 4, 5, 6].includes(saved.count) ? saved.count : 4,
-            level: CPU_LEVELS.includes(saved.level) ? saved.level : 'easy'
+            level: normalizeLevel(saved.level)
         };
     } catch {
-        return { count: 4, level: 'easy' };
+        return { count: 4, level: 'normal' };
     }
 }
 
@@ -73,8 +73,6 @@ export default class UI {
             onExit: () => this.showTitle()
         });
         this.renderTitleArt();
-        Motion.mountSpeedSetting($('#motion-setting'), { label: '' });
-        Motion.mountSpeedSetting($('#motion-setting-help'), { label: '' });
         this.renderHelp();
     }
 

@@ -9,14 +9,28 @@
  *   言ったことが本当の確率を出す。そのうえで、外れて自分が引き取る怖さ（負けに近い種類か）と、当たって相手に引き取らせる得を比べて答える。
  *   どちらも怖いときや迷うときは、見てから回す
  * - 渡す：相手が負けに近い種類を、自分が引き取っても怖くない範囲で選ぶ。言う種類は、相手が「本当」と答えやすい人なら嘘、「うそ」と答えやすい人なら本当に寄せ、はったりを混ぜる
- * やさしい：答えはほぼ当てずっぽう（3枚とも見えない種類だけ、ときどき見抜く）。渡すカードと相手と言う種類は、でたらめ
+ * つよい：ふつうと同じ見込みで、迷いのゆらぎを小さくして、いつも見込みどおりに選ぶ。見てから回すことはしない（試合で測ると、回すと負けやすい）
+ *        渡すときは、受ける人の答え方を受ける人から見えるもので読み、外させる見込みが一番大きい手を選ぶ（giveStrong）
+ * やさしい：1割ほどだけふつうの手を打ち、あとは出せる手からでたらめに選ぶ（見える範囲の手は必ず合法）
  */
 
 import { createRandom } from './random.js';
 import { createGameView } from './game-view.js';
 import { KIND_ORDER, COPIES } from './kinds.js';
 
-export const CPU_LEVELS = ['easy', 'normal'];
+export const CPU_LEVELS = ['easy', 'normal', 'strong'];
+
+// 保存や部屋の設定に残っている古い強さの名前も読めるようにする（知らない名前はふつう）
+export function normalizeLevel(level) {
+    if (level === 'easy' || level === 'practice' || level === 'novice' || level === '見習い') return 'easy';
+    if (level === 'strong' || level === 'hard' || level === 'expert' || level === 'master') return 'strong';
+    return 'normal';
+}
+
+// 迷いのゆらぎの大きさ（ふつう=1）
+export const WOBBLE = { normal: 1, strong: 0.15 };
+// やさしいが、ふつうの手を打つ割合
+const EASY_SENSIBLE = 0.12;
 
 const count = (list, item) => list.filter(x => x === item).length;
 const sum = (list) => list.reduce((s, v) => s + v, 0);
@@ -81,11 +95,14 @@ export function suggest(view) {
 }
 
 export function chooseCommand(view, level = 'normal', rand = viewRandom(view)) {
-    const easy = level === 'easy';
+    level = normalizeLevel(level);
+    // やさしい：1割だけふつうの手、あとはでたらめ
+    const easy = level === 'easy' && rand() >= EASY_SENSIBLE;
+    const k = WOBBLE[level] ?? 1;
     switch (view.phase) {
-        case 'give': return easy ? giveEasy(view, rand) : giveNormal(view, rand);
-        case 'respond': return easy ? respondEasy(view, rand) : respondNormal(view, rand);
-        case 'pass': return easy ? passEasy(view, rand) : passNormal(view, rand);
+        case 'give': return easy ? giveEasy(view, rand) : level === 'strong' ? giveStrong(view, rand) : giveNormal(view, rand, k);
+        case 'respond': return easy ? respondEasy(view, rand) : respondNormal(view, rand, k);
+        case 'pass': return easy ? passEasy(view, rand) : passNormal(view, rand, k);
         default: return null;
     }
 }
@@ -114,14 +131,14 @@ function tellTruth(view, target, rand) {
     return rand() < p;
 }
 
-function giveNormal(view, rand) {
+function giveNormal(view, rand, k = 1) {
     const me = view.players[view.you];
     let best = null;
     for (const card of new Set(me.hand)) {
         for (const target of others(view)) {
             // 相手が外せば相手が、当てれば自分が引き取る
             const score = danger(view, target, card) - danger(view, view.you, card) * 0.8
-                + count(me.hand, card) * 0.3 + rand() * 2;
+                + count(me.hand, card) * 0.3 + rand() * 2 * k;
             if (!best || score > best.score) best = { card, target, score };
         }
     }
@@ -130,7 +147,44 @@ function giveNormal(view, rand) {
     return { type: 'give', card, target, claim };
 }
 
-function respondNormal(view, rand) {
+// つよいの渡し方：受ける人の答え方（ふつうと同じ見込み）を、受ける人から見えるもので読み、
+// 「外させて相手に引き取らせる得 − 当てられて自分が引き取る痛さ」の見込みが一番大きい、カード・相手・言う種類を選ぶ
+// 受ける人から見えていない札は、自分の手札と、自分にも見えていない札（受ける人の手札を除いた分）。後者は種類の割合で見積もる
+export const STRONG_GIVE = { spread: 1 };
+function giveStrong(view, rand) {
+    const me = view.players[view.you];
+    const mine = unseenCounts(view);
+    const mineTotal = sum(Object.values(mine));
+    const h = honesty(view, view.you);
+    let best = null;
+    for (const target of others(view)) {
+        // 自分にも見えていない札のうち、受ける人の手札でない分（2人なら除いた10枚、3人以上ならほかの人の手札）
+        const rest = Math.max(0, mineTotal - view.players[target].handCount);
+        for (const card of new Set(me.hand)) {
+            // 受ける人から見えていない種類ごとの枚数（渡したカードも、受ける人には見えていない）
+            const theirs = Object.fromEntries(KIND_ORDER.map(kind => [kind, count(me.hand, kind) + (mineTotal ? mine[kind] * rest / mineTotal : 0)]));
+            const total = sum(Object.values(theirs));
+            for (const claim of KIND_ORDER) {
+                // 受ける人の見込み（truthChance と同じ式）
+                const ratio = Math.min(2, theirs[claim] / (total / KIND_ORDER.length));
+                const p = theirs[claim] < 0.5 ? 0 : (h * ratio) / (h * ratio + (1 - h));
+                const others_ = KIND_ORDER.filter(kind => kind !== claim);
+                const otherTotal = sum(others_.map(kind => theirs[kind]));
+                const expected = (seat) => (otherTotal ? sum(others_.map(kind => theirs[kind] / otherTotal * danger(view, seat, kind))) : 0);
+                const sayTrue = p * danger(view, view.you, claim) - (1 - p) * expected(target);
+                const sayFalse = (1 - p) * expected(view.you) - p * danger(view, target, claim);
+                // 受ける人の迷いの分をならして、「本当」と答える見込みにする
+                const yes = 1 / (1 + Math.exp(-(sayTrue - sayFalse) / STRONG_GIVE.spread));
+                const right = claim === card ? yes : 1 - yes;
+                const score = (1 - right) * danger(view, target, card) - right * danger(view, view.you, card) + rand() * 0.01;
+                if (!best || score > best.score) best = { card, target, claim, score };
+            }
+        }
+    }
+    return { type: 'give', card: best.card, target: best.target, claim: best.claim };
+}
+
+function respondNormal(view, rand, k = 1) {
     const r = view.round;
     const me = view.you;
     const unseen = unseenCounts(view);
@@ -139,10 +193,11 @@ function respondNormal(view, rand) {
     const restTotal = sum(rest.map(k => unseen[k]));
     // 言った種類でなかったときの、引き取る痛さの見込み
     const expected = (seat) => (restTotal ? sum(rest.map(k => unseen[k] / restTotal * danger(view, seat, k))) : 0);
-    const noise = () => (rand() - 0.5) * 1.5;
+    const noise = () => (rand() - 0.5) * 1.5 * k;
     const sayTrue = p * danger(view, r.from, r.claim) - (1 - p) * expected(me) + noise();
     const sayFalse = (1 - p) * expected(r.from) - p * danger(view, me, r.claim) + noise();
-    if (view.passTargets.length) {
+    // つよいは見てから回さない（試合で測ると、見てから回すと負けやすい）
+    if (view.passTargets.length && k >= 1) {
         // 見てから回せば、自分は引き取らない。回した先の人の痛さの分だけ得とみる
         const all = KIND_ORDER.filter(k => unseen[k] > 0);
         const total = sum(all.map(k => unseen[k]));
@@ -153,11 +208,11 @@ function respondNormal(view, rand) {
     return { type: 'answer', truth: sayTrue >= sayFalse };
 }
 
-function passNormal(view, rand) {
+function passNormal(view, rand, k = 1) {
     const card = view.round.card;
     let best = null;
     for (const target of view.passTargets) {
-        const score = danger(view, target, card) + rand() * 2;
+        const score = danger(view, target, card) + rand() * 2 * k;
         if (!best || score > best.score) best = { target, score };
     }
     const claim = tellTruth(view, best.target, rand) ? card : lieClaim(view, card, best.target, rand);
@@ -167,19 +222,18 @@ function passNormal(view, rand) {
 function giveEasy(view, rand) {
     const card = pick(view.players[view.you].hand, rand);
     const target = pick(others(view), rand);
-    const claim = rand() < 0.5 ? card : pick(KIND_ORDER.filter(k => k !== card), rand);
+    const claim = pick(KIND_ORDER, rand);
     return { type: 'give', card, target, claim };
 }
 
 function respondEasy(view, rand) {
-    if (!unseenCounts(view)[view.round.claim] && rand() < 0.6) return { type: 'answer', truth: false };
-    if (view.passTargets.length && rand() < 0.15) return { type: 'peek' };
+    if (view.passTargets.length && rand() < 0.3) return { type: 'peek' };
     return { type: 'answer', truth: rand() < 0.5 };
 }
 
 function passEasy(view, rand) {
     const card = view.round.card;
-    const claim = rand() < 0.5 ? card : pick(KIND_ORDER.filter(k => k !== card), rand);
+    const claim = pick(KIND_ORDER, rand);
     return { type: 'pass', target: pick(view.passTargets, rand), claim };
 }
 

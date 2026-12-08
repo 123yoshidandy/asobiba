@@ -1,6 +1,6 @@
 /**
  * CPU 同士を多数回対戦させて、負けた割合と、嘘・見抜いた数を数える
- * 使い方: node scripts/cpu-match.mjs [試合数] [人数] [席ごとの強さ（easy,normal）]
+ * 使い方: node scripts/cpu-match.mjs [試合数] [人数] [席ごとの強さ（easy,normal,strong）]
  *   例: node scripts/cpu-match.mjs 1000 3 easy,normal,easy
  * 席の並びによる有利・不利をならすため、最初の親は試合ごとに入れ替える
  */

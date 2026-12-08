@@ -8,7 +8,8 @@
  * - 取る・買う：今置けるマスがあるタイルを高く見る（置ける場所がまだないタイルは半分、色が埋まっていれば0）
  * - 売る：商品の点と銀貨。労働者は手が尽きたときと、労働者が少ないとき
  * - タイルの値打ち：城（追加の行動）、鉱山（残りのフェーズの銀貨）、知識（番号ごと）、建物（効果ごと）、家畜（頭数と同じ牧草地の家畜）、船（取れる商品と手番の順）
- * やさしい：同じ見積もりに大きな迷いを足し、労働者を2つ以上使う手は選ばない。買い物はほとんどしない
+ * つよい：同じ見積もりで、タイルを多く取り、労働者を使うことをいとわず、労働者を得るだけの手を控える
+ * やさしい：ほとんど（EASY_SENSIBLE を除く）、今できる操作からでたらめに選ぶ。ときどきだけ、ふつうと同じ選び方
  */
 
 import { createRandom } from './random.js';
@@ -16,11 +17,28 @@ import { createGameView } from './game-view.js';
 import { CELLS, REGIONS, TILES, REGION_POINTS, PHASE_BONUS, SELL_POINTS, COLOR_BONUS, STORAGE } from './data.js';
 import { workersNeeded, placeProblem, kindFull, animalPoints, knowledgeOf, goodsAfterShip } from './rules.js';
 
-export const CPU_LEVELS = ['easy', 'normal'];
+export const CPU_LEVELS = ['easy', 'normal', 'strong'];
+const EASY_SENSIBLE = 0.15;
+
+// 強さの id を easy / normal / strong にそろえる。旧 id（hard・expert・master…）と入門系は読み替え、知らない値は normal
+export function normalizeLevel(id) {
+    if (id === 'easy' || id === 'normal' || id === 'strong') return id;
+    if (['hard', 'expert', 'master'].includes(id)) return 'strong';
+    if (['practice', 'novice', '見習い'].includes(id)) return 'easy';
+    return 'normal';
+}
 
 const cpuRandom = (game, seat) => createRandom((game.cpuSalt ^ Math.imul(game.commands.length + 1, 0x9E3779B1) ^ Math.imul(seat + 1, 0x85EBCA6B)) >>> 0);
 
-const WORKER_COST = 0.9;
+// 見積もりの重み（chooseCommand が強さに合わせて T を切り替える。同期で動くので、入れ替わらない）
+//   workerCost 労働者1つの費用、hold 保管場所に取るタイルの見積もりの掛け率、partial 地域を埋めかけた点の割合
+//   placeBonus 置く手の上乗せ、price 買う値段、workerBase 労働者を得る手の値、sellWait 1枚だけの商品を待つ分
+// つよい：タイルを多く取って多く置き（hold 大）、労働者を使うことをいとわず、労働者を得るだけの手を控える（対戦で比べて決めた）
+const TUNING = {
+    normal: { workerCost: 0.9, hold: 0.75, partial: 0.25, placeBonus: 2, price: 2.6, workerBase: 1.2, sellWait: 1 },
+    strong: { workerCost: 1.3, hold: 1.0, partial: 0.25, placeBonus: 2, price: 2.6, workerBase: 0.6, sellWait: 1 }
+};
+let T = TUNING.normal;
 const KNOWLEDGE_VALUE = { 1: 1.5, 2: 2, 3: 3, 4: 2.5, 5: 2, 6: 2.5, 7: 3, 8: 3, 9: 2.5, 10: 2.5, 11: 2.5, 12: 3, 13: 2.5, 14: 3, 15: 6, 24: 6, 25: 6, 26: 4 };
 const BUILDING_VALUE = { warehouse: 3, carpenter: 3, church: 3.5, market: 3.5, boardingHouse: 3, bank: 3, cityHall: 4, watchtower: 4 };
 
@@ -71,7 +89,7 @@ function placePoints(view, me, tileId, cellId) {
     const region = REGIONS[CELLS[cellId].region];
     const filled = region.cells.filter(c => estate[c] !== null).length;
     if (filled === region.cells.length) points += REGION_POINTS[region.cells.length] + PHASE_BONUS[view.phase];
-    else points += (filled / region.cells.length) * REGION_POINTS[region.cells.length] * 0.25;
+    else points += (filled / region.cells.length) * REGION_POINTS[region.cells.length] * T.partial;
     if (kindFull(after, t.kind) && view.bonusClaims[t.kind].length < 2) points += COLOR_BONUS[view.players.length][view.bonusClaims[t.kind].length];
     if (t.kind === 'animal') points += animalPoints(me, tileId, cellId);
     if (t.building === 'watchtower') points += 4;
@@ -100,7 +118,7 @@ export function candidates(view) {
             if (s.tile === null || !filter(s.tile)) return;
             const c = typeof cost === 'function' ? cost(depot) : cost;
             if (c > me.workers) return;
-            list.push({ command: { type: 'take', die, depot, slot, ...(discard !== undefined ? { discard } : {}) }, value: holdValue(view, me, s.tile) * 0.75 - c * WORKER_COST - discardLoss * 0.75, cost: c });
+            list.push({ command: { type: 'take', die, depot, slot, ...(discard !== undefined ? { discard } : {}) }, value: holdValue(view, me, s.tile) * T.hold - c * T.workerCost - discardLoss * T.hold, cost: c });
         }));
     };
     const placeOptions = (die, costFor) => {
@@ -108,7 +126,7 @@ export function candidates(view) {
             if (placeProblem(me, tile, cell.id)) return;
             const c = costFor(tile, cell);
             if (c > me.workers) return;
-            const value = placePoints(view, me, tile, cell.id) + tileWorth(view, me, tile) + 2 - c * WORKER_COST;
+            const value = placePoints(view, me, tile, cell.id) + tileWorth(view, me, tile) + T.placeBonus - c * T.workerCost;
             list.push({ command: { type: 'place', die, tile, cell: cell.id }, value, cost: c });
         }));
     };
@@ -116,11 +134,11 @@ export function candidates(view) {
         Object.keys(me.goods).map(Number).filter(g => me.goods[g] > 0).forEach(g => {
             const c = costFor(g);
             if (c > me.workers) return;
-            const value = me.goods[g] * SELL_POINTS[view.players.length] + (k.has(3) ? 3 : 1.5) + (k.has(25) ? me.goods[g] : 0) - c * WORKER_COST - (view.phase < 4 && me.goods[g] === 1 ? 1 : 0);
+            const value = me.goods[g] * SELL_POINTS[view.players.length] + (k.has(3) ? 3 : 1.5) + (k.has(25) ? me.goods[g] : 0) - c * T.workerCost - (view.phase < 4 && me.goods[g] === 1 ? T.sellWait : 0);
             list.push({ command: { type: 'sell', die, goods: g }, value, cost: c });
         });
     };
-    const workerValue = 1.2 + (me.workers < 2 ? 1.5 : 0) + (k.has(14) ? 1 : 0) + (k.has(13) ? 1 : 0);
+    const workerValue = T.workerBase + (me.workers < 2 ? 1.5 : 0) + (k.has(14) ? 1 : 0) + (k.has(13) ? 1 : 0);
 
     if (top) {
         if (top.kind === 'ship') {
@@ -150,13 +168,13 @@ export function candidates(view) {
         list.push({ command: { type: 'workers', die: i }, value: workerValue, cost: 0 });
     });
     if (!view.turn.bought && me.silver >= 2) {
-        const price = 2.6;
+        const price = T.price;
         view.black.forEach((t, slot) => {
-            if (t !== null) list.push({ command: { type: 'buy', depot: -1, slot, ...(discard !== undefined ? { discard } : {}) }, value: holdValue(view, me, t) * 0.75 - price - discardLoss * 0.75, buy: true });
+            if (t !== null) list.push({ command: { type: 'buy', depot: -1, slot, ...(discard !== undefined ? { discard } : {}) }, value: holdValue(view, me, t) * T.hold - price - discardLoss * T.hold, buy: true });
         });
         if (k.has(6)) {
             view.depots.forEach((slots, depot) => slots.forEach((s, slot) => {
-                if (s.tile !== null) list.push({ command: { type: 'buy', depot, slot, ...(discard !== undefined ? { discard } : {}) }, value: holdValue(view, me, s.tile) * 0.75 - price - discardLoss * 0.75, buy: true });
+                if (s.tile !== null) list.push({ command: { type: 'buy', depot, slot, ...(discard !== undefined ? { discard } : {}) }, value: holdValue(view, me, s.tile) * T.hold - price - discardLoss * T.hold, buy: true });
             }));
         }
     }
@@ -181,15 +199,15 @@ export function suggest(game, seat) {
 export function chooseCommand(game, seat, level = game.players[seat].cpuLevel ?? 'normal') {
     const view = createGameView(game, seat);
     const rand = cpuRandom(game, seat);
-    const easy = level === 'easy';
+    level = normalizeLevel(level);
+    T = TUNING[level === 'strong' ? 'strong' : 'normal'];
     let list = candidates(view);
-    if (easy) {
-        list = list.filter(c => !(c.cost >= 2) && !(c.buy && rand() < 0.8));
-        list.forEach(c => { c.value += rand() * 4; });
-    } else {
-        list.forEach(c => { c.value += rand() * 0.05; });
-    }
     if (!list.length) return null;
+    if (level === 'easy' && rand() >= EASY_SENSIBLE) {
+        // やさしい：できる操作からでたらめに1つ（ときどきだけ、下のふつうと同じ選び方）
+        return list[Math.floor(rand() * list.length)].command;
+    }
+    list.forEach(c => { c.value += rand() * 0.05; });
     // 買い物は、見積もりがプラスのときだけ。終えるのは、ほかにすることがないとき
     const best = list.filter(c => !(c.buy && c.value <= 0) && c.command.type !== 'end').sort((a, b) => b.value - a.value)[0];
     const end = list.find(c => c.command.type === 'end');

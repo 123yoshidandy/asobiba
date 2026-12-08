@@ -1,6 +1,6 @@
 /**
  * CPU 同士を多数回対戦させて、勝率・手番の数・点数を数える
- * 使い方: node scripts/cpu-match.mjs [試合数] [人数] [席ごとの強さ（normal,strong,random）]
+ * 使い方: node scripts/cpu-match.mjs [試合数] [人数] [席ごとの強さ（easy,normal,strong。測定用に random もある）]
  *   例: node scripts/cpu-match.mjs 400 3 normal,normal,strong
  */
 

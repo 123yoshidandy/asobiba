@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import Game from '../public/js/game.js';
-import { chooseCommand, truthChance, honesty, saysTrueRate, danger, isCpuTurn, unseenCounts } from '../public/js/cpu-player.js';
+import { chooseCommand, normalizeLevel, truthChance, honesty, saysTrueRate, danger, isCpuTurn, unseenCounts } from '../public/js/cpu-player.js';
 import { createGameView } from '../public/js/game-view.js';
 import { playMatch, runMatches, MAX_STEPS } from '../scripts/cpu-match.mjs';
 import { setHand } from './helpers.js';
@@ -12,7 +12,7 @@ const fixed = (x) => () => x;
 describe('CPU どうしの試合', () => {
     it('人数・強さ・シードを変えても、止まらずに最後まで進む', () => {
         for (let count = 2; count <= 6; count++) {
-            for (const mix of [['normal'], ['easy'], ['easy', 'normal']]) {
+            for (const mix of [['normal'], ['easy'], ['strong'], ['easy', 'normal', 'strong']]) {
                 const levels = Array.from({ length: count }, (_, i) => mix[i % mix.length]);
                 for (let seed = 1; seed <= 20; seed++) {
                     const game = playMatch({ count, levels, seed });
@@ -30,6 +30,35 @@ describe('CPU どうしの試合', () => {
         const three = runMatches({ games: 150, count: 3, levels: ['easy', 'normal', 'easy'] });
         expect(three.losses[1]).toBeLessThan(three.losses[0]);
         expect(three.losses[1]).toBeLessThan(three.losses[2]);
+    });
+});
+
+describe('強さ（やさしい・ふつう・つよい）', () => {
+    it('古い名前は3段階に読み替え、知らない名前はふつうにする', () => {
+        for (const old of ['easy', 'practice', 'novice', '見習い']) expect(normalizeLevel(old)).toBe('easy');
+        for (const old of ['strong', 'hard', 'expert', 'master']) expect(normalizeLevel(old)).toBe('strong');
+        for (const other of ['normal', undefined, null, 'random', 'zzz']) expect(normalizeLevel(other)).toBe('normal');
+    });
+
+    it('やさしい < ふつう < つよい の順に負けにくい（シード固定の4人戦）', () => {
+        const r = runMatches({ games: 300, count: 4, levels: ['easy', 'normal', 'strong', 'easy'] });
+        expect(r.stuck).toBe(0);
+        expect(r.losses[0] + r.losses[3]).toBeGreaterThan(r.losses[1] * 2);
+        expect(r.losses[2]).toBeLessThan(r.losses[1]);
+    });
+
+    it('2人でも、つよいはふつうに勝ち越す（シード固定の60試合）', () => {
+        const r = runMatches({ games: 60, count: 2, levels: ['strong', 'normal'], seedBase: 1 });
+        expect(r.stuck).toBe(0);
+        expect(r.losses[1] / r.finished).toBeGreaterThan(0.6);
+    });
+
+    it('やさしいでも、いつも出せる手を返す', () => {
+        const game = cpuGame(4);
+        for (let i = 0; i < 40; i++) {
+            const view = createGameView(game, 0);
+            expect(chooseCommand(view, 'easy', createRandom(i + 1))?.type).toBe('give');
+        }
     });
 });
 

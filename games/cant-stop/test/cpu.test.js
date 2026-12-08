@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import Game from '../public/js/game.js';
-import { runCpuStep, chooseMove, shouldContinue, LEVELS } from '../public/js/cpu-player.js';
+import { runCpuStep, chooseMove, shouldContinue, normalizeLevel, LEVELS } from '../public/js/cpu-player.js';
 import { setupGame, snapshot, players } from './helpers.js';
 
 const cpus = n => players(n).map(p => ({ ...p, isCPU: true }));
@@ -50,5 +50,26 @@ describe('CPU', () => {
         const game = setupGame({ progress: [{ 2: 1 }], runners: { 5: 1 }, dice: [1, 1, 1, 1] });
         const move = chooseMove(game, 0, LEVELS.strong);
         expect(move.sums).toEqual([2, 2]);
+    });
+
+    it('強さの id を3段階にそろえる', () => {
+        expect(['easy', 'normal', 'strong'].map(normalizeLevel)).toEqual(['easy', 'normal', 'strong']);
+        ['hard', 'expert', 'master'].forEach(id => expect(normalizeLevel(id)).toBe('strong'));
+        ['practice', 'novice', '見習い'].forEach(id => expect(normalizeLevel(id)).toBe('easy'));
+        [undefined, null, 'random', 'x'].forEach(id => expect(normalizeLevel(id)).toBe('normal'));
+    });
+
+    it('やさしい < ふつう < つよい（同じ種の試合で、取った列の数で比べる）', () => {
+        const claimed = { easy: 0, normal: 0, strong: 0 };
+        for (let seed = 1; seed <= 24; seed++) {
+            const ids = ['easy', 'normal', 'strong'];
+            const seatLevels = [0, 1, 2].map(i => ids[(i + seed) % 3]);
+            const game = new Game(cpus(3), { seed: seed * 13 });
+            let steps = 0;
+            while (!game.isOver() && steps++ < 20000) runCpuStep(game, seat => seatLevels[seat]);
+            game.players.forEach((_, seat) => { claimed[seatLevels[seat]] += game.claimedCount(seat); });
+        }
+        expect(claimed.easy).toBeLessThan(claimed.normal);
+        expect(claimed.normal).toBeLessThan(claimed.strong);
     });
 });

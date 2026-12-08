@@ -6,6 +6,7 @@
  * - 相手の手やダイスは、ゲームの出来事を順に再生して見せる（駒が滑る、打たれた駒がバーへ動く）
  */
 
+import { normalizeLevel } from './cpu-player.js';
 import LocalGameController, { loadSavedGame, clearSavedGame, CPU_STEP_DELAY_MS } from './game-controller.js';
 import { createBoard, legalPlays, nextSteps, playSteps, applyStep, diceList, KIND_NAMES } from './rules.js';
 import { MATCH_LENGTHS } from './game.js';
@@ -27,7 +28,7 @@ function loadSettings() {
     try {
         const s = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? 'null');
         return {
-            level: s?.level === 'easy' ? 'easy' : 'normal',
+            level: normalizeLevel(s?.level),
             matchLength: MATCH_LENGTHS.includes(s?.matchLength) ? s.matchLength : fallback.matchLength,
             cube: s?.cube !== false
         };
@@ -61,7 +62,6 @@ export default class UI {
         const applyScale = () => document.documentElement.style.setProperty('--motion-scale', String(Motion.speedScale()));
         applyScale();
         Motion.onSpeedChange(applyScale);
-        Motion.mountSpeedSetting($('motion-setting'), { label: '' });
         // オンライン対戦（入口とロビーは netplay-lobby.js の画面）
         this.online = new NetplayLobby({
             title: 'バックギャモン',
@@ -71,7 +71,7 @@ export default class UI {
             minPlayers: 2,
             maxPlayers: 2,
             settings: [
-                { key: 'level', label: 'CPU の強さ', options: [{ value: 'easy', label: 'やさしい' }, { value: 'normal', label: 'ふつう' }] },
+                { key: 'level', label: 'CPU の強さ', options: [{ value: 'easy', label: 'やさしい' }, { value: 'normal', label: 'ふつう' }, { value: 'strong', label: 'つよい' }] },
                 { key: 'matchLength', label: 'マッチ（何点先取か）', options: [{ value: 1, label: '1点' }, { value: 3, label: '3点' }, { value: 5, label: '5点' }, { value: 7, label: '7点' }] },
                 { key: 'cube', label: 'キューブ', options: [{ value: true, label: 'あり' }, { value: false, label: 'なし' }] }
             ],

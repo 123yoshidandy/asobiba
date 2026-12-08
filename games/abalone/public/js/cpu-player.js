@@ -3,8 +3,8 @@
  * - アバロンには隠す情報がないので、盤の状態をそのまま読む
  * - ゲームの乱数は使わない。判断の揺れには、シードと手数と席から作った別の乱数を使う（記録の再現がずれないように）
  * - 局面の値打ち＝押し出した数の差（重く）＋中央への近さ＋玉のまとまり（隣り合う組の数）
- * - ふつう：アルファベータ法で相手の応手まで2手を読む（押し出す手から調べる）。やさしい：1手だけを読み、揺れが大きく、ときどき3番目までの手を選ぶ
- * - どちらも、すぐ勝てる手は見逃さない。前に出た局面へ戻る手は少し下げる（堂々巡りしないように）
+ * - ふつう：アルファベータ法で相手の応手まで2手を読む（押し出す手から調べる）。つよい：3手読み・揺れなし。やさしい：通る手からでたらめに選び、1割ほどだけふつうの手を選ぶ
+ * - ふつう・つよいは、すぐ勝てる手は見逃さない。前に出た局面へ戻る手は少し下げる（堂々巡りしないように）
  * - 読む深さと調べる局面の数（NODE_BUDGET）で打ち切る。時間（TIME_LIMIT_MS）は安全弁
  */
 
@@ -12,11 +12,23 @@ import { legalMoves, examineMove, applyMove, positionKey, other, RING, STEP, SIZ
 import { createRandom } from './random.js';
 
 export const PROFILES = {
-    easy: { depth: 1, noise: 10, sloppy: 0.3 },
+    // やさしい：ほぼ通る手からでたらめ。1割ほどだけ、ふつうの手を選ぶ
+    easy: { random: true, sensible: 0.1 },
     // 3手読みは2手読みに 19勝0敗で強すぎたので、ふつうは2手読みにした
     normal: { depth: 2, noise: 3, sloppy: 0 },
-    random: { random: true } // 通る手からでたらめに選ぶ（強さを測る比較用）
+    // つよい：3手読み・揺れなし
+    strong: { depth: 3, noise: 0, sloppy: 0 },
+    random: { random: true } // 通る手からでたらめに選ぶ（強さを測る比較用。選べる強さには出さない）
 };
+
+export const LEVELS = ['easy', 'normal', 'strong'];
+
+// 強さの名前を今の3つへ読み替える（保存・部屋の設定・画面の選択から読むとき）。知らない名前は normal
+export function normalizeLevel(id) {
+    if (id === 'easy' || id === 'practice' || id === 'novice' || id === '見習い') return 'easy';
+    if (id === 'strong' || id === 'hard' || id === 'expert' || id === 'master') return 'strong';
+    return 'normal';
+}
 
 export const TIME_LIMIT_MS = 800;
 export const NODE_BUDGET = 40000;
@@ -123,7 +135,8 @@ export function chooseCpuCommand(game, seat = game.current, profile = PROFILES.n
     const moves = game.legalMoves();
     if (moves.length === 0) return null;
     const random = cpuRandom(game, seat);
-    if (profile.random) return strip(moves[Math.floor(random() * moves.length)]);
+    if (profile.random && !(profile.sensible && random() < profile.sensible)) return strip(moves[Math.floor(random() * moves.length)]);
+    if (profile.random) profile = PROFILES.normal;
     const scored = scoreMoves(s, profile);
     const winning = scored.find(x => x.next.result?.winner === s.current);
     if (winning) return strip(winning.m);

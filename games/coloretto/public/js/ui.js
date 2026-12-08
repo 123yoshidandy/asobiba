@@ -9,7 +9,7 @@
 
 import { JOKER, PLUS2, ROW_LIMIT, COLOR_NAMES, MIN_PLAYERS, MAX_PLAYERS } from './game.js';
 import LocalGameController, { loadSavedGame, clearSavedGame, CPU_STEP_DELAY_MS } from './game-controller.js';
-import { gainOf } from './cpu-player.js';
+import { gainOf, normalizeLevel } from './cpu-player.js';
 import { symbolsSvg, chameleon, cardHtml, cardBackHtml } from './art.js';
 import { captureAnchors, playEvents } from './animator.js';
 import * as Motion from './motion/motion.js';
@@ -31,10 +31,11 @@ function loadSettings() {
         const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
         return {
             count: [3, 4, 5].includes(saved.count) ? saved.count : 4,
-            table: saved.table === 'gray' ? 'gray' : 'brown'
+            table: saved.table === 'gray' ? 'gray' : 'brown',
+            level: normalizeLevel(saved.level)
         };
     } catch {
-        return { count: 4, table: 'brown' };
+        return { count: 4, table: 'brown', level: 'normal' };
     }
 }
 
@@ -124,7 +125,7 @@ export default class UI {
     }
 
     newGame() {
-        const players = [{ name: currentUser() || 'あなた', isCPU: false }, ...CPU_NAMES.slice(0, this.settings.count - 1).map(name => ({ name, isCPU: true }))];
+        const players = [{ name: currentUser() || 'あなた', isCPU: false }, ...CPU_NAMES.slice(0, this.settings.count - 1).map(name => ({ name, isCPU: true, cpuLevel: this.settings.level }))];
         this.startGame({ players, options: { table: this.settings.table } });
     }
 
@@ -143,6 +144,13 @@ export default class UI {
             const button = event.target.closest('button[data-count]');
             if (!button) return;
             this.settings.count = Number(button.dataset.count);
+            saveSettings(this.settings);
+            this.renderSettings();
+        });
+        $('#cpu-level').addEventListener('click', (event) => {
+            const button = event.target.closest('button[data-level]');
+            if (!button) return;
+            this.settings.level = button.dataset.level;
             saveSettings(this.settings);
             this.renderSettings();
         });
@@ -222,6 +230,7 @@ export default class UI {
 
     renderSettings() {
         document.querySelectorAll('#player-count button').forEach(b => b.setAttribute('aria-checked', String(Number(b.dataset.count) === this.settings.count)));
+        document.querySelectorAll('#cpu-level button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.level === this.settings.level)));
         document.querySelectorAll('#table-select button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.table === this.settings.table)));
     }
 

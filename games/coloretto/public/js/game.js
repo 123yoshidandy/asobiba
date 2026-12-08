@@ -82,7 +82,7 @@ function scoreWithout(counts, table) {
 }
 
 export default class Game {
-    // players: [{ name, isCPU }]、options: { seed, table }
+    // players: [{ name, isCPU, cpuLevel }]、options: { seed, table }
     constructor(players, options = {}) {
         if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new Error(`人数は${MIN_PLAYERS}〜${MAX_PLAYERS}人です`);
         const seed = (options.seed ?? Math.floor(Math.random() * 2 ** 32)) >>> 0;
@@ -92,7 +92,7 @@ export default class Game {
         // 3人では1色を除く
         this.colors = players.length === 3 ? shuffle([...COLORS], random).slice(0, 6).sort((a, b) => COLORS.indexOf(a) - COLORS.indexOf(b)) : [...COLORS];
         this.players = players.map((p, id) => ({
-            id, name: String(p.name ?? `プレイヤー${id + 1}`), isCPU: !!p.isCPU,
+            id, name: String(p.name ?? `プレイヤー${id + 1}`), isCPU: !!p.isCPU, cpuLevel: p.cpuLevel ?? null,
             counts: Object.fromEntries(this.colors.map(c => [c, 0])), jokers: 0, plus2: 0, took: false
         }));
         // 各自に違う色を1枚ずつ配り、残りで山札を作る
@@ -268,7 +268,7 @@ export default class Game {
     // 保存する形（参加者・設定・操作の記録）。オンライン対戦のサーバーもこの形で保存する
     persist() {
         return {
-            players: this.players.map(p => ({ name: p.name, isCPU: p.isCPU })),
+            players: this.players.map(p => ({ name: p.name, isCPU: p.isCPU, cpuLevel: p.cpuLevel })),
             options: { ...this.options },
             commands: structuredClone(this.commands)
         };

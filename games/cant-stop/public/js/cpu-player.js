@@ -13,7 +13,8 @@ import { createRandom } from './random.js';
 import { COLUMNS, COLUMN_LENGTH, COLUMNS_TO_WIN, MAX_RUNNERS, moveOptions, simulate, bustChance } from './game.js';
 
 export const LEVELS = {
-    easy: { caution: [0.2, 3], noise: 0.45, newRunnerPenalty: 0, urgency: false },
+    // やさしい：決めるたびに、sensible の確率だけふつう、残りはでたらめ（random）で打つ
+    easy: { caution: [0.2, 3], noise: 0.45, newRunnerPenalty: 0, urgency: false, sensible: 0.15 },
     normal: { caution: [0.45, 1.7], noise: 0.15, newRunnerPenalty: 0.06, urgency: false },
     // 強さを測るための、ゆらぎのない CPU（画面では使わない）
     strong: { caution: [1, 1], noise: 0, newRunnerPenalty: 0.1, urgency: true },
@@ -22,6 +23,18 @@ export const LEVELS = {
     // 比べるための、初心者によくある打ち方（ランナーが 3 つ出たら止める。画面では使わない）
     naive: { caution: [1, 1], noise: 0, newRunnerPenalty: 0, urgency: false, stopAtThree: true }
 };
+
+// 強さの id を easy / normal / strong にそろえる。旧 id（hard・expert・master…）と入門系は読み替え、知らない値は normal
+// （測定用の random・naive は画面に出さない別の道具なので、ここでは normal になる）
+export function normalizeLevel(id) {
+    if (id === 'easy' || id === 'normal' || id === 'strong') return id;
+    if (['hard', 'expert', 'master'].includes(id)) return 'strong';
+    if (['practice', 'novice', '見習い'].includes(id)) return 'easy';
+    return 'normal';
+}
+
+// やさしいは、1回ごとにふつうかでたらめかを、状態から作った乱数で選ぶ
+const resolveCfg = (cfg, random) => (cfg.sensible === undefined ? cfg : random() < cfg.sensible ? LEVELS.normal : LEVELS.random);
 
 const TOP_BONUS = 0.6; // 頂上に着く（列を取れる）ことの値打ち
 
@@ -48,6 +61,7 @@ function moveValue(option, state, cfg) {
 }
 
 export function chooseMove(game, seat, cfg = LEVELS.normal, random = cpuRandom(game, seat)) {
+    cfg = resolveCfg(cfg, random);
     const state = game.ruleState();
     let best = null;
     game.legalMoves().forEach(option => {
@@ -87,6 +101,7 @@ function permutations(values) {
 
 // 続けるなら true
 export function shouldContinue(game, seat, cfg = LEVELS.normal, random = cpuRandom(game, seat)) {
+    cfg = resolveCfg(cfg, random);
     const state = game.ruleState();
     const base = col => state.position(col);
     // 止めれば勝てるなら止める
@@ -119,7 +134,8 @@ export function runCpuStep(game, levelOf = () => 'normal') {
     if (game.isOver()) return false;
     const seat = game.current;
     if (!game.players[seat].isCPU) return false;
-    const cfg = LEVELS[levelOf(seat)] ?? LEVELS.normal;
+    const id = levelOf(seat);
+    const cfg = LEVELS[id] ?? LEVELS[normalizeLevel(id)];
     let command;
     if (game.phase === 'roll') command = { type: 'roll' };
     else if (game.phase === 'choose') command = chooseMove(game, seat, cfg);

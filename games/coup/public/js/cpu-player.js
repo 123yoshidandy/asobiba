@@ -11,14 +11,23 @@
  *
  * ふつう：持っている役割を使い、ときどきはったり（税・強奪）をする。確実な嘘と、見込みの低い名乗りにチャレンジし、
  *        自分が損をする名乗り（自分への暗殺・強奪、自分の行動へのブロック）には厳しくする。最後の1枚への暗殺は、伯爵夫人のはったりで防ぐ
- * やさしい：ほとんどはったりをせず、チャレンジは確実な嘘のときにだいたいするだけ
+ * つよい：ふつうと同じ見込みで、自分の行動ではったりをせず、暗殺・強奪・援助のブロックは（持っていなくても）積極的に名乗る（試合で測って選んだ）
+ * やさしい：1割ほどだけふつうの手を打ち、あとは選べる手からでたらめに選ぶ
  */
 
 import { createRandom } from './random.js';
 import { createGameView } from './game-view.js';
 import { ROLE_ORDER, ACTIONS } from './roles.js';
 
-export const CPU_LEVELS = ['easy', 'normal'];
+export const CPU_LEVELS = ['easy', 'normal', 'strong'];
+const EASY_SENSIBLE = 0.12; // やさしいが、ふつうの手を打つ割合
+
+// 保存や部屋の設定に残っている古い強さの名前も読めるようにする（知らない名前はふつう）
+export function normalizeLevel(level) {
+    if (level === 'easy' || level === 'practice' || level === 'novice' || level === '見習い') return 'easy';
+    if (level === 'strong' || level === 'hard' || level === 'expert' || level === 'master') return 'strong';
+    return 'normal';
+}
 const COPIES = 3;
 const VALUE = { duke: 5, assassin: 4.5, captain: 4, contessa: 3.5, ambassador: 2.5 };
 
@@ -76,21 +85,49 @@ export function suggest(game, seat) {
     return chooseCommand(game, seat, 'normal');
 }
 
-export function chooseCommand(game, seat, level = game.players[seat].cpuLevel ?? 'normal') {
+export function chooseCommand(game, seat, level = game.players[seat].cpuLevel) {
+    level = normalizeLevel(level);
     const view = createGameView(game, seat);
     const rand = cpuRandom(game, seat);
-    const easy = level === 'easy';
+    if (level === 'easy' && rand() >= EASY_SENSIBLE) return randomCommand(game, seat, view, rand);
+    const strong = level === 'strong';
     switch (view.phase) {
-        case 'action': return chooseAction(view, rand, easy);
-        case 'challengeAction': case 'challengeBlock': return chooseChallenge(view, rand, easy);
-        case 'block': return chooseBlock(view, rand, easy);
+        case 'action': return chooseAction(view, rand, strong);
+        case 'challengeAction': case 'challengeBlock': return chooseChallenge(view, rand, strong);
+        case 'block': return chooseBlock(view, rand, strong);
         case 'lose': return { type: 'lose', role: worstCard(view.players[seat].hand) };
         case 'exchange': return { type: 'exchange', keep: bestKeep([...view.players[seat].hand, ...view.drawn], view.players[seat].cardCount) };
         default: return null;
     }
 }
 
-function chooseAction(view, rand, easy) {
+const pickOf = (list, rand) => list[Math.floor(rand() * list.length)];
+
+// やさしい：選べる手からでたらめに選ぶ（評価はしない）
+function randomCommand(game, seat, view, rand) {
+    const hand = view.players[seat].hand;
+    switch (view.phase) {
+        case 'action': {
+            const action = pickOf(game.legalActions(seat), rand);
+            return { type: 'action', action, target: ACTIONS[action].target ? pickOf(game.targets(seat), rand) : null };
+        }
+        case 'challengeAction': case 'challengeBlock': return { type: rand() < 0.4 ? 'challenge' : 'allow' };
+        case 'block': {
+            const choice = pickOf(['allow', ...ACTIONS[view.turn.action].blockers], rand);
+            return choice === 'allow' ? { type: 'allow' } : { type: 'block', role: choice };
+        }
+        case 'lose': return { type: 'lose', role: pickOf(hand, rand) };
+        case 'exchange': {
+            const pool = [...hand, ...view.drawn];
+            const keep = [];
+            while (keep.length < view.players[seat].cardCount) keep.push(pool.splice(Math.floor(rand() * pool.length), 1)[0]);
+            return { type: 'exchange', keep };
+        }
+        default: return null;
+    }
+}
+
+function chooseAction(view, rand, strong) {
     const me = view.players[view.you];
     const hand = me.hand;
     const legal = view.legalActions;
@@ -103,10 +140,10 @@ function chooseAction(view, rand, easy) {
     if (me.coins >= 7) return act('coup', pickTarget(view, others));
 
     // 暗殺：伯爵夫人を持っていそうな相手は避ける
-    const bluffRate = easy ? 0.06 : (me.cardCount === 1 ? 0.2 : 0.4);
-    if (me.coins >= 3 && (has('assassin') || (!easy && unseen.assassin && rand() < bluffRate * 0.4))) {
+    const bluffRate = strong ? 0 : (me.cardCount === 1 ? 0.2 : 0.4);
+    if (me.coins >= 3 && (has('assassin') || (unseen.assassin && rand() < bluffRate * 0.4))) {
         const target = pickTarget(view, others, id => -belief(view, id, 'contessa') * 20);
-        if (easy || belief(view, target, 'contessa') < 0.6) return act('assassinate', target);
+        if (belief(view, target, 'contessa') < 0.6) return act('assassinate', target);
     }
     if (has('duke')) return act('tax');
     // 強奪：2コイン以上持っていて、ブロックしそうにない相手
@@ -120,15 +157,15 @@ function chooseAction(view, rand, easy) {
     if (has('captain') && stealFrom !== null) return act('steal', stealFrom);
     // はったり
     if (unseen.duke && rand() < bluffRate) return act('tax');
-    if (!easy && stealFrom !== null && unseen.captain && rand() < bluffRate * 0.5) return act('steal', stealFrom);
+    if (stealFrom !== null && unseen.captain && rand() < bluffRate * 0.5) return act('steal', stealFrom);
     if (has('ambassador') && (hand.length === 2 && (hand[0] === hand[1] || hand.every(r => VALUE[r] < 4)))) return act('exchange');
     // 援助：だれかが公爵を名乗っていれば、ブロックされやすいので収入
     const dukeClaimed = others.some(id => belief(view, id, 'duke') > 0.5);
-    if (!dukeClaimed || (easy && rand() < 0.5)) return act('foreignAid');
+    if (!dukeClaimed) return act('foreignAid');
     return act('income');
 }
 
-function chooseChallenge(view, rand, easy) {
+function chooseChallenge(view, rand, strong) {
     const t = view.turn;
     const me = view.players[view.you];
     const onBlock = view.phase === 'challengeBlock';
@@ -136,10 +173,6 @@ function chooseChallenge(view, rand, easy) {
     const role = onBlock ? t.blockRole : t.claim;
     const b = belief(view, claimant, role, { excludeLast: true });
     const allow = { type: 'allow' };
-    if (easy) {
-        if (b === 0 && rand() < 0.7) return { type: 'challenge' };
-        return rand() < 0.03 ? { type: 'challenge' } : allow;
-    }
     if (b === 0) return { type: 'challenge' };
     const againstMe = onBlock ? t.actor === me.id : t.target === me.id;
     let threshold = 0.12;
@@ -153,7 +186,7 @@ function chooseChallenge(view, rand, easy) {
     return b < threshold - rand() * 0.05 ? { type: 'challenge' } : allow;
 }
 
-function chooseBlock(view, rand, easy) {
+function chooseBlock(view, rand, strong) {
     const t = view.turn;
     const me = view.players[view.you];
     const blockers = ACTIONS[t.action].blockers;
@@ -164,9 +197,9 @@ function chooseBlock(view, rand, easy) {
     if (!possible.length) return { type: 'allow' };
     const role = possible.sort((a, b) => unseen[b] - unseen[a])[0];
     let rate = 0;
-    if (t.action === 'assassinate') rate = me.cardCount === 1 ? (easy ? 0.5 : 0.9) : (easy ? 0 : 0.3);
-    else if (t.action === 'steal' && me.coins >= 2) rate = easy ? 0 : 0.3;
-    else if (t.action === 'foreignAid' && view.players[t.actor].coins >= 5) rate = easy ? 0 : 0.12;
+    if (t.action === 'assassinate') rate = me.cardCount === 1 ? 0.9 : (strong ? 1 : 0.3);
+    else if (t.action === 'steal' && me.coins >= 2) rate = strong ? 1 : 0.3;
+    else if (t.action === 'foreignAid' && view.players[t.actor].coins >= 5) rate = strong ? 0.4 : 0.12;
     return rand() < rate ? { type: 'block', role } : { type: 'allow' };
 }
 

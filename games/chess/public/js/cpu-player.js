@@ -4,10 +4,10 @@
  * ゲームに乱数はなく、CPU の判断にもゲームの乱数は使わない。迷いを足すときは、ビューから作った別の乱数を使う（同じ局面なら同じ手）
  *
  * 強さ（読みは engine.js。深さと局面の数で打ち切り、時間は使わない）
- * - やさしい：1手先＋取り合いだけを読み、点に大きな迷いを足す（駒をただで取られる手をときどき指す）
+ * - やさしい：ほとんど合法手からの無作為（読まない）。1割強だけ、1手先＋取り合いを読んで指す（それでも駒をただで取られる手を指す）
  * - ふつう：3手先まで（局面 2万まで）。点に少し迷いを足す
  * - つよい：局面 15万まで深く（ふつうの局面で7手ほど）
- * - とてもつよい：局面 60万まで深く（ふつうの局面で9手ほど）
+ * 旧い保存の強さ（expert・hard）は normalizeLevel で つよい に読み替える
  * 局面の上限は、スマホで1手が数秒以内に収まるように決めた（README に測った値を書く）
  * 持ち時間があるときは、残りの時間から1手に使う時間を決め（clock.js の cpuBudget）、読みをその時間で打ち切る（時間切れにならない）
  */
@@ -21,13 +21,17 @@ import { cpuBudget } from './clock.js';
 const DEFAULT_MAX_MS = 8000;
 const THINK_SHARE = 0.7;   // 1手の時間のうち、読みに使う割合（残りは手を見せる間と、やり取りの分）
 
-export const CPU_LEVELS = ['easy', 'normal', 'strong', 'expert'];
+export const CPU_LEVELS = ['easy', 'normal', 'strong'];
 export const LEVELS = {
     easy: { maxDepth: 1, nodeLimit: 20000, scoreAll: true, noise: 220, nullMove: false },
     normal: { maxDepth: 3, nodeLimit: 20000, scoreAll: true, noise: 35 },
-    strong: { maxDepth: 30, nodeLimit: 150000 },
-    expert: { maxDepth: 30, nodeLimit: 600000 }
+    strong: { maxDepth: 30, nodeLimit: 150000 }
 };
+// やさしいが、無作為ではなく読んで指す割合
+const EASY_SENSIBLE = 0.12;
+// 旧い強さの id（保存した設定・遊びかけの対局・部屋の保存）を今の3段階に読み替える。知らない id は ふつう
+const LEGACY_LEVELS = { expert: 'strong', hard: 'strong', master: 'strong' };
+export const normalizeLevel = (id) => (CPU_LEVELS.includes(id) ? id : (Object.hasOwn(LEGACY_LEVELS, id) ? LEGACY_LEVELS[id] : 'normal'));
 // 引き分けの提案に答えるための読み
 const DRAW_THINK = { maxDepth: 30, nodeLimit: 40000 };
 
@@ -56,18 +60,24 @@ const thinkMs = (view, base = DEFAULT_MAX_MS) => {
 };
 
 export function think(view, level = 'normal') {
-    const opt = LEVELS[level] ?? LEVELS.normal;
+    const opt = LEVELS[normalizeLevel(level)];
     const { pos, keys } = positionFrom(view.startFen, view.uci);
     return search(pos, { ...opt, maxMs: thinkMs(view) }, keys);
 }
 
 export function chooseMove(view, level = 'normal') {
-    const opt = LEVELS[level] ?? LEVELS.normal;
+    level = normalizeLevel(level);
+    const opt = LEVELS[level];
+    const random = cpuRandom(view);
+    if (level === 'easy' && view.moves.length && random() >= EASY_SENSIBLE) {
+        // 読まずに、合法手から無作為に選ぶ
+        const m = view.moves[Math.floor(random() * view.moves.length)];
+        return { from: m.from, to: m.to, promo: m.promo ?? null };
+    }
     const result = think(view, level);
     if (!result.move) return null;
     let move = result.move;
     if (result.scored && opt.noise) {
-        const random = cpuRandom(view);
         let bestValue = -Infinity;
         result.scored.forEach(({ move: m, score }) => {
             // メイトが決まる手・決まってしまう手には迷いを足さない
@@ -88,7 +98,7 @@ export function wantsDraw(view, level = 'normal') {
     const { pos, keys } = positionFrom(view.startFen, view.uci);
     // 手番は提案した側なので、点を裏返して CPU から見た点にする
     const score = -search(pos, { ...DRAW_THINK, maxMs: thinkMs(view) }, keys).score;
-    if (level === 'easy') return score < 50;
+    if (normalizeLevel(level) === 'easy') return score < 50;
     if (score <= -150) return true;
     return view.ply >= 60 && Math.abs(score) <= 30;
 }

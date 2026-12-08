@@ -2,7 +2,7 @@
  * CPU 同士を多数回対戦させて、勝率・得点・終わり方を数える
  * 使い方: node scripts/cpu-match.mjs [試合数] [席ごとの強さ（easy,normal,...）]
  *   例: node scripts/cpu-match.mjs 200 easy,normal
- *   強さ: easy・normal（画面で選べる）、strong（見落としのない比較用）。1人ならソロの得点だけを測る
+ *   強さ: easy・normal・strong（画面で選べる）。1人ならソロの得点だけを測る
  */
 
 import Game from '../public/js/game.js';

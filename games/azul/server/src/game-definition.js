@@ -9,9 +9,8 @@
 
 import Game, { MIN_PLAYERS, MAX_PLAYERS } from '../../public/js/game.js';
 import { createGameView } from '../../public/js/game-view.js';
-import { runCpuStep, isCpuTurn, CPU_STYLES } from '../../public/js/cpu-player.js';
+import { runCpuStep, isCpuTurn, CPU_STYLES, normalizeLevel } from '../../public/js/cpu-player.js';
 
-const LEVELS = ['easy', 'normal'];
 const playersOf = (game) => game.players.map(p => ({ name: p.name, isCPU: p.isCPU }));
 
 export default {
@@ -21,19 +20,19 @@ export default {
 
     settings: {
         defaults: () => ({ level: 'normal' }),
-        validate: (patch, current) => ({ level: LEVELS.includes(patch?.level) ? patch.level : current.level })
+        validate: (patch, current) => ({ level: patch?.level != null ? normalizeLevel(patch.level) : current.level })
     },
 
     // シードは共通部品の乱数から作る（テストでは乱数を固定できる）。CPU の強さは記録とは別に持つ
     create: ({ players, random, settings }) => {
         const game = new Game(players, { seed: Math.floor(random() * 2 ** 32) });
-        game.level = LEVELS.includes(settings?.level) ? settings.level : 'normal';
+        game.level = normalizeLevel(settings?.level);
         return game;
     },
 
     // 保存するのは記録だけ。読み込むたびに記録から再現する
     persist: (game) => ({ players: playersOf(game), seed: game.seed, commands: game.commands, level: game.level }),
-    restore: (saved) => Object.assign(Game.replay(saved.players, { seed: saved.seed }, saved.commands), { level: saved.level ?? 'normal' }),
+    restore: (saved) => Object.assign(Game.replay(saved.players, { seed: saved.seed }, saved.commands), { level: normalizeLevel(saved.level) }),
 
     view: (game, seat) => createGameView(game, seat),
     spectatorView: (game) => createGameView(game, null),
@@ -55,7 +54,7 @@ export default {
     // CPU の手番なら進める
     cpu: {
         needsStep: (game) => isCpuTurn(game),
-        step: (game) => runCpuStep(game, CPU_STYLES[game.level ?? 'normal'] ?? CPU_STYLES.normal),
+        step: (game) => runCpuStep(game, CPU_STYLES[normalizeLevel(game.level)]),
         progress: (game) => game.commands.length
     },
 

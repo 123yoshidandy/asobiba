@@ -90,7 +90,7 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 
 #screen-title { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 16px; }
 .title-art {
-    --c: min(44px, 5.5dvh);
+    --c: min(44px, 6.5dvh);
     display: grid; grid-template-columns: repeat(4, var(--c)); grid-template-rows: repeat(4, var(--c)); padding: 5px;
     border-radius: 8px; background: var(--frame); box-shadow: 0 6px 18px rgba(0, 0, 0, .5), inset 0 0 0 2px var(--frame2);
 }
@@ -258,7 +258,3 @@ dialog h2:focus-visible { outline: none; }
 /* 背の低い画面（スマホを横にしたとき）は、タイトルの絵を出さずに設定とボタンを収める */
 @media (max-height: 460px) { .title-art { display: none; } }
 
-/* 動きの速さ（js/motion/motion.js の切り替え）を、ほかの選択肢と同じ見た目にする */
-#motion-setting .motion-speed-options { display: inline-flex; border: none; gap: 2px; padding: 3px; border-radius: 10px; background: rgba(0, 0, 0, .35); }
-#motion-setting .motion-speed button { justify-content: center; min-width: 64px; height: 30px; padding: 0 8px; border: none; border-radius: 8px; background: none; color: var(--muted); font-size: 14px; font-weight: 800; cursor: pointer; }
-#motion-setting .motion-speed button[aria-pressed="true"] { color: #2a1d05; background: var(--gold); }

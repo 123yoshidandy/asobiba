@@ -2,14 +2,14 @@ import { describe, it, expect } from 'vitest';
 import Game from '../public/js/game.js';
 import { CARD_TYPES } from '../public/js/cards.js';
 import { createGameView } from '../public/js/game-view.js';
-import { chooseCommand, guessHolders, planBuilds } from '../public/js/cpu-player.js';
+import { chooseCommand, guessHolders, planBuilds, normalizeLevel } from '../public/js/cpu-player.js';
 import { runMatches } from '../scripts/cpu-match.mjs';
 import { players, newGame, setHand, setCity, arrange, playUntil } from './helpers.js';
 
 describe('CPU どうしの試合', () => {
     it('人数（2〜7）・強さ・シードを変えても、最後まで進む', () => {
         for (const count of [2, 3, 4, 5, 6, 7]) {
-            for (const levels of [Array(count).fill('easy'), Array(count).fill('normal'), Array.from({ length: count }, (_, i) => (i % 2 ? 'normal' : 'easy'))]) {
+            for (const levels of [Array(count).fill('easy'), Array(count).fill('normal'), Array(count).fill('strong'), Array.from({ length: count }, (_, i) => (i % 2 ? 'normal' : 'easy'))]) {
                 const r = runMatches({ games: 8, count, levels, seedBase: count * 100 });
                 expect(r.stuck, `${count}人 ${levels.join(',')}`).toBe(0);
                 expect(r.finished).toBe(8);
@@ -19,9 +19,22 @@ describe('CPU どうしの試合', () => {
 
     it('ふつうは、やさしいに勝ち越す（2人・4人）', () => {
         const two = runMatches({ games: 200, count: 2, levels: ['easy', 'normal'] });
-        expect(two.wins[1] / two.finished).toBeGreaterThan(0.65);
+        expect(two.wins[1] / two.finished).toBeGreaterThan(0.95);
         const four = runMatches({ games: 200, count: 4, levels: ['easy', 'normal', 'easy', 'normal'] });
-        expect((four.wins[1] + four.wins[3]) / four.finished).toBeGreaterThan(0.6);
+        expect((four.wins[1] + four.wins[3]) / four.finished).toBeGreaterThan(0.95);
+    });
+
+    it('つよいは、ふつうに勝ち越す（2人、席を入れ替えて）', () => {
+        const a = runMatches({ games: 300, count: 2, levels: ['strong', 'normal'] });
+        const b = runMatches({ games: 300, count: 2, levels: ['normal', 'strong'] });
+        expect(a.wins[0] + b.wins[1]).toBeGreaterThan(a.wins[1] + b.wins[0]);
+    });
+
+    it('強さの id を3段階にそろえる', () => {
+        expect(['easy', 'normal', 'strong'].map(normalizeLevel)).toEqual(['easy', 'normal', 'strong']);
+        ['hard', 'expert', 'master'].forEach(id => expect(normalizeLevel(id)).toBe('strong'));
+        ['practice', 'novice', '見習い'].forEach(id => expect(normalizeLevel(id)).toBe('easy'));
+        [undefined, null, 'random', 'x'].forEach(id => expect(normalizeLevel(id)).toBe('normal'));
     });
 });
 

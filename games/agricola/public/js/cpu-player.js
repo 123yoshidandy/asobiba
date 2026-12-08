@@ -7,7 +7,8 @@
  * - 部屋が家族より多ければ家族を増やす。部屋は家族の数に追いつくように建てる
  * - 畑は5つまで、牧場は4つまでを目安にし、羊・猪・牛が0にならないように入れる
  * - 終わりが近いほど、改築と、得点表の −1 を消すものを高く見る
- * やさしい：見積もりに大きな迷いを足し、細かい選び方（どのマスか）は最初に見つかったものにする
+ * つよい：ふつうの見積もりの重み（食料・家族を増やす価値）を調整したもの（TUNE）
+ * やさしい：1割ほどだけふつうの手を選び、あとは打てる操作からでたらめに選ぶ（迷いは、ビューの数から作ったハッシュで出す）
  */
 
 import { SPACES, MAJOR, FIREPLACES, BUILDING_RES, SCORE, MAX_FAMILY, hasAll } from './cards.js';
@@ -18,7 +19,23 @@ import {
 import { cookRates, canCook, bakeFood, maxBake, crafts } from './cooking.js';
 import { createGameView } from './game-view.js';
 
-export const CPU_LEVELS = ['easy', 'normal'];
+export const CPU_LEVELS = ['easy', 'normal', 'strong'];
+const EASY_SENSIBLE = 0.12;
+
+// 強さの名前を今の3つへ読み替える（保存・設定・部屋の設定から読むとき）。知らない名前は normal
+export function normalizeLevel(id) {
+    if (id === 'easy' || id === 'practice' || id === 'novice' || id === '見習い') return 'easy';
+    if (id === 'strong' || id === 'hard' || id === 'expert' || id === 'master') return 'strong';
+    return 'normal';
+}
+
+// 見積もりの重み。ふつうは 1（変えない）
+const TUNE = {
+    easy: {},
+    normal: {},
+    // 食料を少し軽く、家族を増やすのを重く（cpu-match で、ふつうに 800試合 65%）
+    strong: { food: 0.8, family: 1.4 }
+};
 
 const ALL = Array.from({ length: CELLS }, (_, c) => c);
 const RES_VALUE = { wood: 1, clay: 0.9, reed: 1.3, stone: 1.1, grain: 1.4, veg: 2.2 };
@@ -49,12 +66,19 @@ export function nextCpuSeat(game) {
 export function runCpuStep(game) {
     const seat = nextCpuSeat(game);
     if (seat === null) return null;
-    const level = game.players[seat].cpuLevel ?? 'normal';
+    const level = normalizeLevel(game.players[seat].cpuLevel);
     // 記録（ログ）は判断に使わないので入れない
     const view = createGameView(game, seat, { since: game.logs.length, events: false });
     let command = null;
     try {
-        command = chooseCommand(view, level);
+        if (level === 'easy') {
+            // やさしい：ふつうの手（1割ほど）か、打てる操作からでたらめ。通らなければ順に試す
+            for (const candidate of easyCommands(view)) {
+                if (game.applyCommand(seat, candidate)) return candidate;
+            }
+        } else {
+            command = chooseCommand(view, level);
+        }
     } catch (error) {
         console.error(error);
     }
@@ -96,7 +120,20 @@ export function suggest(view) {
     return chooseCommand(view, 'normal');
 }
 
+// やさしい：試す順の操作の並び。先頭は、1割ほどはふつうの手、あとは打てる見込みのある操作からでたらめ
+function easyCommands(view) {
+    const key = (k) => hash(view.commandCount, view.you, view.round, 1000 + k);
+    const normal = chooseCommand(view, 'normal');
+    const pool = fallbackCommands(view)
+        .map((command, i) => ({ command, order: key(i + 1) }))
+        .sort((a, b) => a.order - b.order)
+        .map(x => x.command);
+    return key(0) < EASY_SENSIBLE && normal ? [normal, ...pool] : [...pool, ...(normal ? [normal] : [])];
+}
+
 export function chooseCommand(view, level = 'normal') {
+    level = normalizeLevel(level);
+    if (level === 'easy') return easyCommands(view)[0] ?? null;
     const ctx = makeContext(view, level);
     if (view.pending?.kind === 'keep') return { type: 'keep', animals: keepAnimals(ctx.me, view.pending.animals, level) };
     if (view.phase === 'feed') return chooseFeed(ctx);
@@ -119,8 +156,8 @@ function makeContext(view, level) {
     const deficit = need - me.food - convertible;
     const urgent = nextHarvest - view.round <= 1;
     return {
-        view, me, level, easy: level === 'easy', rates, roundsLeft, nextHarvest, deficit,
-        foodValue: deficit > 0 ? 1.5 + 0.25 * Math.min(deficit, 8) + (urgent ? 0.8 : 0) : 0.6,
+        view, me, level, tune: TUNE[level] ?? {}, rates, roundsLeft, nextHarvest, deficit,
+        foodValue: (deficit > 0 ? 1.5 + 0.25 * Math.min(deficit, 8) + (urgent ? 0.8 : 0) : 0.6) * (TUNE[level]?.food ?? 1),
         noise: (k) => hash(view.commandCount, view.you, view.round, k)
     };
 }
@@ -170,9 +207,9 @@ function animalValue(ctx, t) {
 // ---- 行動 ----
 
 function chooseAction(ctx) {
-    const { view, easy } = ctx;
+    const { view } = ctx;
     const options = [];
-    view.legalSpaces.forEach((space, i) => {
+    view.legalSpaces.forEach((space) => {
         let option = null;
         try {
             option = evaluate(ctx, space);
@@ -180,7 +217,7 @@ function chooseAction(ctx) {
             console.error(error);
         }
         if (!option) return;
-        const value = option.value + (easy ? (ctx.noise(i) - 0.5) * 8 : 0);
+        const value = option.value;
         options.push({ value, command: { type: 'act', space, ...option.params } });
     });
     options.sort((a, b) => b.value - a.value);
@@ -216,7 +253,7 @@ function evaluate(ctx, space) {
             // 増えた家族の食事の分も見込む（次の収穫で1、そのあとは2）
             const after = ctx.deficit + (ctx.nextHarvest === view.round ? 1 : 2);
             const engine = (canCook(me.majors) ? 2 : 0) + me.farm.fields.filter(f => f.n).length;
-            return { value: (ctx.roundsLeft >= 2 ? 9 + ctx.roundsLeft * 0.3 : 4) - Math.max(0, after - engine) * 0.8, params: {} };
+            return { value: (ctx.roundsLeft >= 2 ? (9 + ctx.roundsLeft * 0.3) * (ctx.tune.family ?? 1) : 4) - Math.max(0, after - engine) * 0.8, params: {} };
         }
         case 'build': return evaluateBuild(ctx);
         case 'plow': {
@@ -274,16 +311,15 @@ function plowValue(ctx) {
 
 // 耕すマス：中ほどの列（1〜2）を好み、今の畑につなげる
 function choosePlowCell(ctx) {
-    const { me, easy } = ctx;
+    const { me } = ctx;
     const cells = ALL.filter(c => canPlow(me.farm, c));
     if (!cells.length) return null;
-    if (easy) return cells[0];
     const score = (c) => -Math.abs(colOf(c) - 1.5) * 2 - (rowOf(c) === 0 ? 0 : 0.5) - (neighbors(c).some(n => me.farm.rooms.includes(n)) ? 0.3 : 0);
     return cells.sort((a, b) => score(b) - score(a))[0];
 }
 
 function evaluateBuild(ctx) {
-    const { me, easy } = ctx;
+    const { me } = ctx;
     const farm = me.farm;
     const cost = ROOM_COST[farm.house];
     const res = { ...me.res };
@@ -292,7 +328,7 @@ function evaluateBuild(ctx) {
     while (farm.rooms.length + rooms.length < Math.min(MAX_FAMILY, me.members + 1) && hasAll(res, cost)) {
         const cells = ALL.filter(c => canRoom(farm, c, rooms));
         if (!cells.length) break;
-        const pick = easy ? cells[0] : cells.sort((a, b) => colOf(a) - colOf(b) || rowOf(b) - rowOf(a))[0];
+        const pick = cells.sort((a, b) => colOf(a) - colOf(b) || rowOf(b) - rowOf(a))[0];
         rooms.push(pick);
         Object.entries(cost).forEach(([k, v]) => { res[k] -= v; });
     }
@@ -359,7 +395,7 @@ function pastureCandidates(farm) {
 }
 
 function chooseFences(ctx, wood) {
-    const { me, easy } = ctx;
+    const { me } = ctx;
     let farm = me.farm;
     let left = wood;
     const chosen = [];
@@ -374,7 +410,7 @@ function chooseFences(ctx, wood) {
             const capacity = pastureCapacity(r.farm, cells);
             const animals = ANIMALS.reduce((s, t) => s + me.animals[t], 0);
             const value = points * 1.4 + Math.min(capacity, 6) * 0.5 + (animals > 1 ? 1 : 0) + (count === 0 && ctx.roundsLeft <= 9 ? 1.5 : 0)
-                + colOf(Math.max(...cells)) * 0.15 - r.newFences * 0.25 + (easy ? 0 : 0);
+                + colOf(Math.max(...cells)) * 0.15 - r.newFences * 0.25;
             if (!best || value > best.value) best = { value, cells, farm: r.farm, cost: r.newFences };
         });
         if (!best || (step > 0 && best.value < 2)) break;
@@ -382,7 +418,6 @@ function chooseFences(ctx, wood) {
         total += best.value;
         farm = best.farm;
         left -= best.cost;
-        if (easy) break;
     }
     return chosen.length ? { pastures: chosen, value: total } : null;
 }
@@ -446,7 +481,7 @@ export function keepAnimals(me, animals, level = 'normal') {
 // ---- 食事 ----
 
 function chooseFeed(ctx) {
-    const { me, rates, easy } = ctx;
+    const { me, rates } = ctx;
     let food = me.food;
     const need = me.foodNeed;
     const convert = { grain: 0, veg: 0, sheep: 0, boar: 0, cattle: 0 };
@@ -455,7 +490,7 @@ function chooseFeed(ctx) {
     const animals = { ...me.animals };
     // 作業場：足りないときと、資源が余っているとき
     crafts(me.majors).forEach(craft => {
-        const spare = res[craft.res] - (easy ? 0 : 3);
+        const spare = res[craft.res] - 3;
         if (res[craft.res] > 0 && (food < need || spare > 0)) {
             usedCrafts.push(craft.id);
             res[craft.res] -= 1;

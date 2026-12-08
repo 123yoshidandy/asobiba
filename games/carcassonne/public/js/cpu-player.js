@@ -16,7 +16,8 @@ import { rotatedTile, oppositeSide, oppositeHalf } from './tiles.js';
 import { majority, regionPoints } from './board.js';
 
 export const LEVELS = {
-    easy: { skipSpot: 0.35, noise: 3, farmerChance: 0.15, fieldWeight: 0.4, opponentWeight: 0.15 },
+    // やさしい：決めるたびに、sensible の確率だけふつう、残りはでたらめ（random）で打つ
+    easy: { skipSpot: 0.35, noise: 3, farmerChance: 0.15, fieldWeight: 0.4, opponentWeight: 0.15, sensible: 0.15 },
     normal: { skipSpot: 0.2, noise: 1.5, farmerChance: 0.5, fieldWeight: 0.7, opponentWeight: 0.45 },
     // 強さを測るための、見落としのない CPU（画面では使わない）
     strong: { skipSpot: 0, noise: 0, farmerChance: 1, fieldWeight: 1, opponentWeight: 0.8 },
@@ -199,9 +200,20 @@ export function suggest(game, seat) {
     return chooseCommand(game, seat, 'normal');
 }
 
+// 強さの id を easy / normal / strong にそろえる。旧 id（hard・expert・master…）と入門系は読み替え、知らない値は normal
+// （測定用の random は画面に出さない別の道具なので、ここでは normal になる）
+export function normalizeLevel(id) {
+    if (id === 'easy' || id === 'normal' || id === 'strong') return id;
+    if (['hard', 'expert', 'master'].includes(id)) return 'strong';
+    if (['practice', 'novice', '見習い'].includes(id)) return 'easy';
+    return 'normal';
+}
+
 export function chooseCommand(game, seat, level = 'normal') {
-    const cfg = LEVELS[level] ?? LEVELS.normal;
-    const candidates = scoreCandidates(game, seat, cfg);
+    let cfg = LEVELS[level] ?? LEVELS[normalizeLevel(level)];
+    const random = cpuRandom(game, seat);
+    if (cfg.sensible !== undefined) cfg = random() < cfg.sensible ? LEVELS.normal : LEVELS.random;
+    const candidates = scoreCandidates(game, seat, cfg, random);
     let best = null;
     candidates.forEach(c => { if (!best || c.value > best.value) best = c; });
     return best?.command ?? null;

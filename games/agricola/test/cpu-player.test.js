@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { chooseCommand, keepAnimals, isCpuTurn, runCpuStep } from '../public/js/cpu-player.js';
+import { chooseCommand, keepAnimals, isCpuTurn, runCpuStep, normalizeLevel } from '../public/js/cpu-player.js';
 import { createGameView } from '../public/js/game-view.js';
 import { addPastures, createFarm, fits } from '../public/js/farm.js';
 import { playMatch, runMatches, MAX_STEPS } from '../scripts/cpu-match.mjs';
@@ -10,7 +10,7 @@ const viewOf = (game, seat) => JSON.parse(JSON.stringify(createGameView(game, se
 describe('CPU どうしの試合', () => {
     it('人数（1〜4）・強さ・シードを変えても、止まらずに最後まで進む', () => {
         for (let count = 1; count <= 4; count++) {
-            for (const mix of [['normal'], ['easy'], ['easy', 'normal']]) {
+            for (const mix of [['normal'], ['easy'], ['strong'], ['easy', 'normal', 'strong']]) {
                 const levels = Array.from({ length: count }, (_, i) => mix[i % mix.length]);
                 for (let seed = 1; seed <= 8; seed++) {
                     const game = playMatch({ levels, seed });
@@ -21,10 +21,25 @@ describe('CPU どうしの試合', () => {
         }
     });
 
-    it('ふつうは、やさしいに勝ち越す', () => {
-        const r = runMatches({ games: 100, levels: ['easy', 'normal'] });
-        expect(r.stuck).toBe(0);
-        expect(r.wins[1]).toBeGreaterThan(70);
+    it('normalizeLevel：古い名前を3つへ読み替える', () => {
+        for (const [id, want] of [['easy', 'easy'], ['practice', 'easy'], ['novice', 'easy'], ['見習い', 'easy'], ['normal', 'normal'], ['strong', 'strong'], ['hard', 'strong'], ['expert', 'strong'], ['master', 'strong'], [undefined, 'normal'], [null, 'normal'], ['x', 'normal']]) {
+            expect(normalizeLevel(id)).toBe(want);
+        }
+    });
+
+    it('やさしい < ふつう < つよい（平均点と勝率）', () => {
+        const a = runMatches({ games: 30, levels: ['easy', 'normal'] });
+        expect(a.stuck).toBe(0);
+        expect(a.wins[1]).toBeGreaterThan(27);
+        expect(a.scores[1]).toBeGreaterThan(a.scores[0]);
+        const b = runMatches({ games: 300, levels: ['strong', 'normal'] });
+        expect(b.stuck).toBe(0);
+        expect(b.wins[0]).toBeGreaterThan(b.wins[1]);
+    });
+
+    it('やさしいの打つ操作は、必ず通る（止まらない）', () => {
+        const game = playMatch({ levels: ['easy', 'easy'], seed: 3 });
+        expect(game.isOver()).toBe(true);
     });
 });
 

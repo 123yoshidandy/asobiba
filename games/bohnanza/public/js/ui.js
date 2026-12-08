@@ -5,7 +5,7 @@
 
 import { BEANS, coinsFor, legalFieldsFor, canHarvestField, FIELD_PRICE, MIN_PLAYERS, MAX_PLAYERS } from './cards.js';
 import LocalGameController, { loadSavedGame, clearSavedGame } from './game-controller.js';
-import { CPU_LEVELS, pickHand, suggest } from './cpu-player.js';
+import { normalizeLevel, pickHand, suggest } from './cpu-player.js';
 import { symbolsSvg, sym, amountHtml, beanCard, fieldHtml } from './art.js';
 import { helpHtml, titleArtHtml } from './help.js';
 import { music } from './music.js';
@@ -28,9 +28,9 @@ const names = (cards) => cards.map(t => BEANS[t].name).join('・');
 function loadSettings() {
     try {
         const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
-        return { count: [3, 4, 5].includes(saved.count) ? saved.count : 4, level: CPU_LEVELS.includes(saved.level) ? saved.level : 'easy' };
+        return { count: [3, 4, 5].includes(saved.count) ? saved.count : 4, level: normalizeLevel(saved.level) };
     } catch {
-        return { count: 4, level: 'easy' };
+        return { count: 4, level: 'normal' };
     }
 }
 
@@ -54,9 +54,6 @@ export default class UI {
         $('#title-art').innerHTML = titleArtHtml();
         $('#help-body').innerHTML = helpHtml();
         this.bindStatic();
-        // 動きの速さ（普通・速い・なし）。タイトルと、遊び方のダイアログに置く
-        Motion.mountSpeedSetting($('#motion-setting'), { label: '' });
-        Motion.mountSpeedSetting($('#motion-setting-help'), { label: '' });
         // オンライン対戦（入口とロビーは netplay-lobby.js の画面）
         this.online = new NetplayLobby({
             title: 'ボーナンザ',

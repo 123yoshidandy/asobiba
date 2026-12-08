@@ -55,6 +55,9 @@ describe('オンライン対戦用のゲームの定義', () => {
     });
 
     it('設定は決まった強さだけを受け付ける', () => {
-        expect(() => definition.settings.validate({ cpuLevel: 'strong' }, { cpuLevel: 'normal' })).toThrow();
+        expect(() => definition.settings.validate({ cpuLevel: 'ultra' }, { cpuLevel: 'normal' })).toThrow();
+        expect(definition.settings.validate({ cpuLevel: 'strong' }, { cpuLevel: 'normal' })).toEqual({ cpuLevel: 'strong' });
+        // 旧 id の部屋の設定は読み替える
+        expect(definition.settings.validate({ cpuLevel: 'hard' }, { cpuLevel: 'normal' })).toEqual({ cpuLevel: 'strong' });
     });
 });

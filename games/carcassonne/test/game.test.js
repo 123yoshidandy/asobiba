@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import Game from '../public/js/game.js';
 import { createGameView } from '../public/js/game-view.js';
-import { runCpuStep, chooseCommand, scoreCandidates, LEVELS } from '../public/js/cpu-player.js';
+import { runCpuStep, chooseCommand, scoreCandidates, normalizeLevel, LEVELS } from '../public/js/cpu-player.js';
 import { createRandom } from '../public/js/random.js';
 import { MEEPLES_PER_PLAYER } from '../public/js/tiles.js';
 import { players, snapshot } from './helpers.js';
@@ -138,5 +138,26 @@ describe('CPU', () => {
         const candidates = scoreCandidates(game, game.current, LEVELS.strong);
         expect(candidates.length).toBeGreaterThan(0);
         candidates.forEach(({ command }) => expect(game.validate(game.current, command)).toBeNull());
+    });
+
+    it('強さの id を3段階にそろえる', () => {
+        expect(['easy', 'normal', 'strong'].map(normalizeLevel)).toEqual(['easy', 'normal', 'strong']);
+        ['hard', 'expert', 'master'].forEach(id => expect(normalizeLevel(id)).toBe('strong'));
+        ['practice', 'novice', '見習い'].forEach(id => expect(normalizeLevel(id)).toBe('easy'));
+        [undefined, null, 'random', 'x'].forEach(id => expect(normalizeLevel(id)).toBe('normal'));
+    });
+
+    it('やさしい < ふつう < つよい（同じ種の3人試合の合計点で比べる）', () => {
+        const total = { easy: 0, normal: 0, strong: 0 };
+        const ids = ['easy', 'normal', 'strong'];
+        for (let seed = 1; seed <= 12; seed++) {
+            const seatLevels = [0, 1, 2].map(i => ids[(i + seed) % 3]);
+            const game = new Game(players(3).map(p => ({ ...p, isCPU: true })), { seed: seed * 17 });
+            let steps = 0;
+            while (!game.isOver() && steps++ < 200) runCpuStep(game, seat => seatLevels[seat]);
+            game.players.forEach((p, seat) => { total[seatLevels[seat]] += p.score; });
+        }
+        expect(total.easy).toBeLessThan(total.normal);
+        expect(total.normal).toBeLessThan(total.strong);
     });
 });

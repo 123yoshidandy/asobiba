@@ -9,7 +9,7 @@
  */
 
 import LocalGameController, { loadSavedGame, clearSavedGame } from './game-controller.js';
-import { CPU_LEVELS, decide, suggest } from './cpu-player.js';
+import { normalizeLevel, decide, suggest } from './cpu-player.js';
 import { REASONS, CLOCK_PRESETS } from './game.js';
 import { reading, isLow, formatClock } from './clock.js';
 import { symbolsSvg, pieceSvg, PIECE_NAME, COLOR_NAME } from './art.js';
@@ -22,7 +22,7 @@ import * as Motion from './motion/motion.js';
 const GAME = 'chess';
 const SETTINGS_KEY = 'chess.settings';
 const RESULT_DELAY_MS = 900;
-const LEVEL_NAMES = { easy: 'やさしい', normal: 'ふつう', strong: 'つよい', expert: 'とてもつよい' };
+const LEVEL_NAMES = { easy: 'やさしい', normal: 'ふつう', strong: 'つよい' };
 const PIECE_VALUE = { q: 9, r: 5, b: 3, n: 3, p: 1 };
 const FILES = 'abcdefgh';
 const CLOCK_TICK_MS = 100;
@@ -43,7 +43,7 @@ function loadSettings() {
         const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
         return {
             mode: ['cpu', 'two'].includes(saved.mode) ? saved.mode : defaults.mode,
-            level: CPU_LEVELS.includes(saved.level) ? saved.level : defaults.level,
+            level: normalizeLevel(saved.level ?? defaults.level),
             color: ['w', 'b'].includes(saved.color) ? saved.color : defaults.color,
             clock: Object.hasOwn(CLOCK_PRESETS, saved.clock) ? saved.clock : defaults.clock
         };
@@ -127,7 +127,6 @@ export default class UI {
         const applyScale = () => document.documentElement.style.setProperty('--motion-scale', String(Motion.speedScale()));
         applyScale();
         Motion.onSpeedChange(applyScale);
-        Motion.mountSpeedSetting($('#motion-setting'), { label: '' });
         // オンライン対戦（入口とロビーは netplay-lobby.js の画面）
         this.online = new NetplayLobby({
             title: 'チェス',
@@ -475,7 +474,7 @@ export default class UI {
     // 席の呼び名（CPU 戦は「あなた」「CPU（強さ）」、2人で遊ぶときは「白」「黒」）
     seatLabel(view, seat) {
         const p = view.players[seat];
-        if (p.isCPU) return `CPU（${LEVEL_NAMES[p.cpuLevel] ?? 'ふつう'}）`;
+        if (p.isCPU) return `CPU（${LEVEL_NAMES[normalizeLevel(p.cpuLevel)]}）`;
         if (this.controller?.isOnline) return seat === view.you ? 'あなた' : p.name;
         return view.players.some(q => q.isCPU) ? p.name : COLOR_NAME[seat];
     }

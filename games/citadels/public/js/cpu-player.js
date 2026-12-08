@@ -14,20 +14,38 @@
  * - 建てる順：手札から、今の金で建てられる組み合わせ（建築家は3つまで）を全部比べ、得点・新しい色・役割の収入・紫の効果の合計が一番高いものを選ぶ
  *   収入の色の地区を建てるなら、建ててから収入を受け取る
  * - 将軍：完成が近い人か先頭の人の地区を、安く壊せるときに壊す
- * やさしい：役割はおおまかな値打ちに大きな迷いを足して選び、暗殺と盗賊の的は当てずっぽう。建てるのは建てられる札のうち最初の1つ
+ * つよい：役割選びの迷いをなくし、王と商人を軽く見る
+ * やさしい：ほとんど（EASY_SENSIBLE を除く）、今できる操作からでたらめに選ぶ。ときどきだけ、ふつうと同じ手
  */
 
 import { createRandom } from './random.js';
 import { createGameView } from './game-view.js';
 import { CHARACTERS, CHARACTER_ORDER, DISTRICTS, COLOR_ORDER, cardType, cardInfo, districtPoints } from './cards.js';
 
-export const CPU_LEVELS = ['easy', 'normal'];
+export const CPU_LEVELS = ['easy', 'normal', 'strong'];
+const EASY_SENSIBLE = 0.15;
+
+// 強さの id を easy / normal / strong にそろえる。旧 id（hard・expert・master…）と入門系は読み替え、知らない値は normal
+export function normalizeLevel(id) {
+    if (id === 'easy' || id === 'normal' || id === 'strong') return id;
+    if (['hard', 'expert', 'master'].includes(id)) return 'strong';
+    if (['practice', 'novice', '見習い'].includes(id)) return 'easy';
+    return 'normal';
+}
 
 // CPU 用の乱数（ゲームの乱数とは別）
 const cpuRandom = (game, seat) => createRandom((game.cpuSalt ^ Math.imul(game.commands.length + 1, 0x9E3779B1) ^ Math.imul(seat + 1, 0x85EBCA6B)) >>> 0);
 
 // 紫の地区の効果の値打ち（得点とは別に足す）
 const PURPLE_BONUS = { hauntedCity: 1.5, keep: 0.5, laboratory: 1.5, smithy: 1.5, graveyard: 0.5, observatory: 1, schoolOfMagic: 1.5, library: 2, greatWall: 0.5, university: 0, dragonGate: 0 };
+
+// 見積もりの重み（chooseCommand が強さに合わせて T を切り替える。同期で動くので、入れ替わらない）
+// つよい：王冠の役割（王）を軽く見て、商人を少し軽く見る。役割選びの迷いをなくす（対戦で比べて決めた）
+const TUN = {
+    normal: { draftNoise: 0.4, reachW: 0.8, destroyMin: 1.5, smithyGold: 4, king: 1.5, merchant: 1.3, bishop: 0.4, assassin: 1.6 },
+    strong: { draftNoise: 0, reachW: 0.8, destroyMin: 1.5, smithyGold: 4, king: 0.5, merchant: 1.0, bishop: 0.4, assassin: 1.6 }
+};
+let T = TUN.normal;
 
 const typesOf = (cards) => cards.map(cardType);
 const colorCount = (city, color) => city.filter(id => cardInfo(id).color === color || cardType(id) === 'schoolOfMagic').length;
@@ -74,16 +92,16 @@ function characterValue(view, p, character, { ownHand = null } = {}) {
     const handCount = p.handCount;
     const leaderNear = others.some(o => view.completeCity - o.city.length <= 2);
     switch (character) {
-        case 'assassin': value += 1.6 + (leaderNear ? 0.8 : 0); break;
+        case 'assassin': value += T.assassin + (leaderNear ? 0.8 : 0); break;
         case 'thief': value += Math.max(0, ...others.map(o => o.gold)) * 0.45; break;
         case 'magician': {
             const most = Math.max(0, ...others.map(o => o.handCount));
             value += handCount <= 1 ? Math.max(0.8, (most - handCount) * 0.7) : 0.6;
             break;
         }
-        case 'king': value += 1.5; break;
-        case 'bishop': value += 0.4 + p.city.length * 0.15; break;
-        case 'merchant': value += 1.3; break;
+        case 'king': value += T.king; break;
+        case 'bishop': value += T.bishop + p.city.length * 0.15; break;
+        case 'merchant': value += T.merchant; break;
         case 'architect': {
             const affordable = ownHand ? useful(p, hand).filter(id => cardInfo(id).cost <= p.gold + 2).length : Math.min(handCount, Math.floor(p.gold / 3));
             value += 0.8 + Math.min(2, Math.max(0, affordable - 1)) * 1.6 + (handCount === 0 ? 0.8 : 0);
@@ -141,10 +159,38 @@ export function suggest(game, seat) {
     return chooseCommand(game, seat, 'normal');
 }
 
-export function chooseCommand(game, seat, level = game.players[seat].cpuLevel ?? 'normal') {
+// やさしい：今できる操作からでたらめに選ぶ
+function chooseRandom(view, rand) {
+    const me = view.players[view.you];
+    const pickOf = (list) => list[Math.floor(rand() * list.length)];
+    switch (view.phase) {
+        case 'draft': {
+            const d = view.draft;
+            if (d.kind === 'discard') {
+                const left = d.offers.at(-1).options.filter(c => !me.characters.includes(c) && !d.discarded.includes(c));
+                return { type: 'discard', character: pickOf(left) };
+            }
+            return { type: 'pick', character: pickOf(d.options) };
+        }
+        case 'keep': {
+            const rest = [...view.drawn];
+            const cards = [];
+            while (cards.length < view.keepCount && rest.length) cards.push(rest.splice(Math.floor(rand() * rest.length), 1)[0]);
+            return { type: 'keep', cards };
+        }
+        case 'graveyard': return { type: 'graveyard', take: me.gold >= 1 && !me.city.some(c => cardType(c) === cardType(view.grave.card)) && rand() < 0.5 };
+        case 'turn': return chooseTurn(view, rand, true, true);
+        default: return null;
+    }
+}
+
+export function chooseCommand(game, seat, level = game.players[seat].cpuLevel) {
     const view = createGameView(game, seat);
     const rand = cpuRandom(game, seat);
-    const easy = level === 'easy';
+    level = normalizeLevel(level);
+    if (level === 'easy' && rand() >= EASY_SENSIBLE) return chooseRandom(view, rand);
+    const easy = false;
+    T = TUN[level === 'strong' ? 'strong' : 'normal'];
     switch (view.phase) {
         case 'draft': return chooseDraft(view, rand, easy);
         case 'keep': return { type: 'keep', cards: bestCards(view, view.drawn, view.keepCount, rand, easy) };
@@ -166,7 +212,7 @@ function chooseDraft(view, rand, easy) {
         return { type: 'discard', character: best };
     }
     const options = d.options;
-    const noise = easy ? 3 : 0.4;
+    const noise = easy ? 3 : T.draftNoise;
     const scored = options.map(c => {
         let v = characterValue(view, me, c, { ownHand: me.hand });
         // 2〜3人：もう1つの役割と組み合わせる（建築家と、収入のある役割の組み合わせなど）
@@ -201,7 +247,7 @@ function bestCard(view, cards, rand, easy) {
         if (inCity) return -10;
         const cost = cardInfo(id).cost;
         // 遠すぎる札は値打ちを下げる（すぐ建てられる札を好む）
-        const reach = Math.max(0, cost - me.gold - 2) * 0.8;
+        const reach = Math.max(0, cost - me.gold - 2) * T.reachW;
         return districtValue(me, id, null) - reach - (inHand ? 3 : 0);
     };
     return [...cards].sort((a, b) => score(b) - score(a) || a - b)[0];
@@ -240,7 +286,7 @@ export function planBuilds(view, gold = view.players[view.you].gold) {
     return best.cards;
 }
 
-function chooseTurn(view, rand, easy) {
+function chooseTurn(view, rand, easy, random = false) {
     const me = view.players[view.you];
     const t = view.turn;
     const c = view.choices;
@@ -258,6 +304,7 @@ function chooseTurn(view, rand, easy) {
     if (c.act) {
         const wanted = useful(me, me.hand);
         if (!c.draw) return { type: 'gold' };
+        if (random) return { type: rand() < 0.5 ? 'draw' : 'gold' };
         if (easy) return { type: me.hand.length === 0 || rand() < 0.25 ? 'draw' : 'gold' };
         if (t.character === 'architect') return { type: wanted.length ? 'gold' : 'draw' };
         if (!wanted.length) return { type: 'draw' };
@@ -275,6 +322,12 @@ function chooseTurn(view, rand, easy) {
 
     // 収入と建てる順
     const incomeColor = CHARACTERS[t.character].income;
+    if (random) {
+        // でたらめ：建てる札・収入・終わりから1つ
+        const options = [...c.build.map(card => ({ type: 'build', card })), { type: 'end' }];
+        if (c.canIncome && c.income) options.push({ type: 'income' });
+        return options[Math.floor(rand() * options.length)];
+    }
     if (c.build.length) {
         if (easy) {
             if (c.canIncome && c.income) return { type: 'income' };
@@ -290,7 +343,7 @@ function chooseTurn(view, rand, easy) {
     if (c.canIncome && c.income) return { type: 'income' };
 
     // 鍛冶屋：手札が乏しく、金に余裕があれば引く
-    if (c.smithy && useful(me, me.hand).length <= 1 && me.gold >= (easy ? 2 : 4)) return { type: 'smithy' };
+    if (c.smithy && useful(me, me.hand).length <= 1 && me.gold >= (easy ? 2 : T.smithyGold)) return { type: 'smithy' };
 
     if (ability?.type === 'destroy') {
         const target = chooseDestroy(view, ability.targets, others, rand, easy);
@@ -349,7 +402,7 @@ function chooseDestroy(view, targets, others, rand, easy) {
         const value = (near ? 3 : 0) + (lead ? 2 : 0) + loss * 0.5 - x.cost * 1.2;
         return { ...x, value };
     }).sort((a, b) => b.value - a.value || a.cost - b.cost);
-    return scored[0].value > 1.5 ? scored[0] : null;
+    return scored[0].value > T.destroyMin ? scored[0] : null;
 }
 
 // ---- 進める ----

@@ -9,13 +9,29 @@
  * - 手番では、いらない表の豆を、その豆の畑を持っている人に回す（自分の畑の豆と交換を求め、だめならあげる）
  * - 手番でないときは、表に自分の畑の豆があれば、いらない手札と交換を求める
  * - 売れる金額が上限に届いた畑は売る。3つ目の畑は、序盤に3金あれば買う
- * やさしい：受ける・断るに大きな迷いを足し、自分から交換は求めない（いらない表の豆をあげるだけ）。3つ目の畑は買わない
+ * つよい：ふつうの判断で、いらない豆をただであげない（相手を助けない）・2枚目を植えやすい（TUNE）
+ * やさしい：1割ほどだけふつうの手。あとは、打てる手（植える・取引・受ける）からでたらめに選ぶ
  */
 
 import { coinsFor, nextStep, legalFieldsFor, canHarvestField, FIELD_PRICE } from './cards.js';
 import { createGameView } from './game-view.js';
 
-export const CPU_LEVELS = ['easy', 'normal'];
+export const CPU_LEVELS = ['easy', 'normal', 'strong'];
+const EASY_SENSIBLE = 0.1;
+
+// 強さの名前を今の3つへ読み替える（保存・設定から読むとき）。知らない名前は normal
+export function normalizeLevel(id) {
+    if (id === 'easy' || id === 'practice' || id === 'novice' || id === '見習い') return 'easy';
+    if (id === 'strong' || id === 'hard' || id === 'expert' || id === 'master') return 'strong';
+    return 'normal';
+}
+
+// 判断の重み。plant2：2枚目を植えるのに必要な空いた畑の数（同じ種類の畑があれば、いつでも植える）、gift：いらない豆を、何も求めずにあげる提案をするか
+// つよいは、ただであげない（相手を助けない）。cpu-match で、ふつうに 3人戦 42%・4人戦 37%・5人戦 34%（互角は 33%・25%・20%）
+const TUNE = {
+    normal: { plant2: 2, gift: true },
+    strong: { plant2: 1, gift: false }
+};
 
 function hash(...values) {
     let h = 2166136261 >>> 0;
@@ -100,9 +116,19 @@ export function suggest(view) {
 }
 
 export function chooseCommand(view, level = 'normal') {
-    const ctx = { view, me: view.players[view.you], easy: level === 'easy', noise: (k) => hash(view.commandCount, view.turn, view.you, k) };
-    // 上限に届いた畑は売る（ふつう）
-    if (!ctx.easy) {
+    level = normalizeLevel(level);
+    const noise = (k) => hash(view.commandCount, view.turn, view.you, k);
+    // やさしい：1割ほどはふつうの手。あとはでたらめ（人を待つときは待つ）
+    if (level === 'easy') {
+        if (noise(99) >= EASY_SENSIBLE) {
+            const normal = chooseCommand(view, 'normal');
+            return normal === null && waitingForPeople(view) ? null : (randomCommand(view, noise) ?? normal);
+        }
+        level = 'normal';
+    }
+    const ctx = { view, me: view.players[view.you], tune: TUNE[level], noise };
+    // 上限に届いた畑は売る
+    {
         const full = ctx.me.fields.findIndex((f, i) => f && nextStep(f.type, f.n) === null && canHarvestField(ctx.me.fields, i));
         if (full >= 0) return { type: 'harvest', field: full };
         if (view.canBuyField && ctx.me.fields.length < 3 && ctx.me.coins >= FIELD_PRICE && view.exhausted === 0) return { type: 'buyField' };
@@ -197,7 +223,7 @@ function harvestChoice(me) {
 }
 
 function choosePlant(ctx) {
-    const { view, me, easy } = ctx;
+    const { view, me } = ctx;
     if (view.active !== view.you) return null;
     if (!me.hand.length) return { type: 'next' };
     const front = me.hand[0];
@@ -205,7 +231,7 @@ function choosePlant(ctx) {
         // 2枚目：同じ種類の畑があるか、空いた畑が2つ以上あれば植える
         const same = me.fields.some(f => f && f.type === front);
         const empty = me.fields.filter(f => !f).length;
-        if (!(same || (!easy && empty >= 2) || (easy && empty >= 1 && ctx.noise(1) < 0.5))) return { type: 'next' };
+        if (!(same || empty >= ctx.tune.plant2)) return { type: 'next' };
         const field = chooseField(me, front);
         return field === null ? { type: 'next' } : { type: 'plant', field };
     }
@@ -233,7 +259,7 @@ const tried = (view, offer) => view.turnOffers.some(o => o.from === view.you && 
     && o.give.join() === offer.giveTypes.join() && o.want.join() === offer.wantList.join());
 
 function chooseResponse(ctx) {
-    const { view, me, easy } = ctx;
+    const { view, me } = ctx;
     const offer = view.offer;
     const picks = pickHand(me, offer.wantTypes);
     if (!picks) return { type: 'respond', accept: false, hand: [] };
@@ -244,7 +270,7 @@ function chooseResponse(ctx) {
     let gain = receiveValue(me, offer.give, [...me.toPlant, ...keptFace]);
     gain -= picks.reduce((s, i) => s + handValue(me, i), 0);
     if (active) gain -= receiveValue(me, faceGiven, [...me.toPlant, ...keptFace]);
-    const threshold = easy ? (ctx.noise(2) - 0.5) * 2 : 0.25;
+    const threshold = 0.25;
     return gain > threshold ? { type: 'respond', accept: true, hand: picks } : { type: 'respond', accept: false, hand: [] };
 }
 
@@ -254,7 +280,7 @@ function wantedTypes(me) {
 }
 
 function chooseActiveTrade(ctx) {
-    const { view, me, easy } = ctx;
+    const { view, me } = ctx;
     const others = view.players.filter(p => p.id !== view.you);
     const candidates = [];
     // いらない表の豆（取っておくと植えることになる）
@@ -263,21 +289,19 @@ function chooseActiveTrade(ctx) {
         if (keep >= 0.5) return;
         candidates.push({ type: t, give: { faceUp: [i], hand: [] }, priority: -keep });
     });
-    // 前のほうのいらない手札（ふつう）
-    if (!easy) {
-        me.hand.slice(0, 3).forEach((t, i) => {
-            const v = handValue(me, i);
-            if (v < -0.3) candidates.push({ type: t, give: { faceUp: [], hand: [i] }, priority: -v - 0.3 });
-        });
-    }
+    // 前のほうのいらない手札
+    me.hand.slice(0, 3).forEach((t, i) => {
+        const v = handValue(me, i);
+        if (v < -0.3) candidates.push({ type: t, give: { faceUp: [], hand: [i] }, priority: -v - 0.3 });
+    });
     candidates.sort((a, b) => b.priority - a.priority);
     for (const c of candidates) {
         // その豆の畑を持つ人から、なければ空いた畑がある人
         const takers = [...others].sort((a, b) => score(b, c.type) - score(a, c.type));
         for (const p of takers) {
             if (score(p, c.type) <= 0 || view.offersLeft[view.you] <= 0) continue;
-            const wants = easy ? [] : wantedTypes(me).filter(t => t !== c.type).slice(0, 2);
-            const tries = [...wants.map(w => ({ [w]: 1 })), {}];
+            const wants = wantedTypes(me).filter(t => t !== c.type).slice(0, 2);
+            const tries = [...wants.map(w => ({ [w]: 1 })), ...(ctx.tune.gift ? [{}] : [])];
             for (const types of tries) {
                 const offer = { to: p.id, give: c.give, want: { faceUp: [], types } };
                 const meta = { to: p.id, giveTypes: [c.type], wantList: Object.keys(types) };
@@ -298,16 +322,14 @@ function score(p, type) {
 }
 
 function chooseOtherTrade(ctx) {
-    const { view, me, easy } = ctx;
+    const { view, me } = ctx;
     if (view.offersLeft[view.you] <= 0) return { type: 'pass' };
     const want = view.faceUp.map((t, i) => ({ t, i, v: plantValue(me.fields, t, me.toPlant) })).filter(x => x.v >= 0.5).sort((a, b) => b.v - a.v)[0];
-    if (want && !(easy && ctx.noise(3) < 0.5)) {
+    if (want) {
         // いらない手札（一番価値の低いもの）を1枚つける
         let give = [];
-        if (!easy) {
-            const values = me.hand.map((_, i) => ({ i, v: handValue(me, i) })).sort((a, b) => a.v - b.v);
-            if (values.length && values[0].v < 0) give = [values[0].i];
-        }
+        const values = me.hand.map((_, i) => ({ i, v: handValue(me, i) })).sort((a, b) => a.v - b.v);
+        if (values.length && values[0].v < 0) give = [values[0].i];
         const tries = give.length ? [give, []] : [[]];
         for (const g of tries) {
             const meta = { to: view.active, giveTypes: g.map(i => me.hand[i]), wantList: [want.t] };
@@ -318,3 +340,46 @@ function chooseOtherTrade(ctx) {
     return { type: 'pass' };
 }
 
+
+// ---- やさしい：打てる手からでたらめに選ぶ ----
+
+function randomCommand(view, noise) {
+    const me = view.players[view.you];
+    const pick = (list, k) => list[Math.floor(noise(k) * list.length)];
+    if (view.phase === 'plant') {
+        if (view.active !== view.you) return null;
+        if (!me.hand.length) return { type: 'next' };
+        const legal = legalFieldsFor(me.fields, me.hand[0]);
+        if (view.planted >= 1) return legal.length && noise(10) < 0.5 ? { type: 'plant', field: pick(legal, 11) } : { type: 'next' };
+        if (legal.length) return { type: 'plant', field: pick(legal, 12) };
+        const sell = harvestChoice(me);
+        return sell === null ? null : { type: 'harvest', field: sell };
+    }
+    if (view.phase === 'trade') {
+        if (view.offer) {
+            if (view.offer.to !== view.you) return null;
+            const picks = pickHand(me, view.offer.wantTypes);
+            return picks && noise(13) < 0.5 ? { type: 'respond', accept: true, hand: picks } : { type: 'respond', accept: false, hand: [] };
+        }
+        if (view.offersLeft[view.you] <= 0) return view.active === view.you ? { type: 'endTrade' } : { type: 'pass' };
+        const others = view.players.filter(p => p.id !== view.you);
+        if (view.active === view.you) {
+            if (waitingForPeople(view) || noise(14) < 0.4 || !view.faceUp.length) return waitingForPeople(view) ? null : { type: 'endTrade' };
+            const meta = (i, p) => ({ to: p.id, giveTypes: [view.faceUp[i]], wantList: [] });
+            const i = Math.floor(noise(15) * view.faceUp.length);
+            const p = pick(others, 16);
+            return tried(view, meta(i, p)) ? { type: 'endTrade' } : { type: 'offer', to: p.id, give: { faceUp: [i], hand: [] }, want: { faceUp: [], types: {} } };
+        }
+        if (noise(17) < 0.5 || !view.faceUp.length) return { type: 'pass' };
+        const i = Math.floor(noise(18) * view.faceUp.length);
+        const meta = { to: view.active, giveTypes: [], wantList: [view.faceUp[i]] };
+        return tried(view, meta) ? { type: 'pass' } : { type: 'offer', to: view.active, give: { faceUp: [], hand: [] }, want: { faceUp: [i], types: {} } };
+    }
+    if (view.phase === 'plantTraded') {
+        if (!me.toPlant.length) return null;
+        const options = [];
+        me.toPlant.forEach((t, k) => legalFieldsFor(me.fields, t).forEach(f => options.push({ type: 'plantPending', index: k, field: f })));
+        return options.length ? pick(options, 19) : null;
+    }
+    return null;
+}

@@ -1,12 +1,12 @@
 /**
  * ローカル対戦（人間1人と CPU）のゲームコントローラー
  * 画面には getView() でビューを渡し、操作は send() で受け取る（のちのオンライン対戦のコントローラーと同じ形）
- * 操作のたびに { players, options, commands } を保存し、「続きから」で記録から再現する
+ * 操作のたびに { players, options, commands, level } を保存し、「続きから」で記録から再現する
  */
 
 import Game from './game.js';
 import { createGameView } from './game-view.js';
-import { runCpuStep, isCpuTurn, suggest } from './cpu-player.js';
+import { runCpuStep, isCpuTurn, suggest, normalizeLevel, PROFILES } from './cpu-player.js';
 import * as Motion from './motion/motion.js';
 
 export const CPU_STEP_DELAY_MS = 750;   // CPU の手は、動きが見えるように間を置く
@@ -29,9 +29,10 @@ export function clearSavedGame() {
 }
 
 export default class LocalGameController {
-    // setup: { players, options } か、保存した { players, options, commands }。listeners: onUpdate()・onError(message)
+    // setup: { players, options, level } か、保存した { players, options, commands, level }。listeners: onUpdate()・onError(message)
     constructor(setup, listeners = {}) {
         this.listeners = listeners;
+        this.level = normalizeLevel(setup.level);
         this.game = setup.commands
             ? Game.replay(setup.players, setup.options, setup.commands)
             : new Game(setup.players, setup.options);
@@ -84,7 +85,7 @@ export default class LocalGameController {
         const delay = CPU_STEP_DELAY_MS;
         this.cancelCpu = Motion.afterIdle(() => {
             try {
-                runCpuStep(this.game);
+                runCpuStep(this.game, this.game.current, PROFILES[this.level]);
             } catch (error) {
                 console.error(error);
             } finally {
@@ -101,7 +102,7 @@ export default class LocalGameController {
     save() {
         try {
             if (this.game.isOver()) localStorage.removeItem(SAVE_KEY);
-            else localStorage.setItem(SAVE_KEY, JSON.stringify(this.game.persist()));
+            else localStorage.setItem(SAVE_KEY, JSON.stringify({ ...this.game.persist(), level: this.level }));
         } catch { /* 保存できない環境でも遊べるようにする */ }
     }
 

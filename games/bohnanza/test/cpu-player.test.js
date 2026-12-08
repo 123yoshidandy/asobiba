@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { chooseCommand, isCpuTurn, runCpuStep, plantValue } from '../public/js/cpu-player.js';
+import { chooseCommand, isCpuTurn, runCpuStep, plantValue, normalizeLevel } from '../public/js/cpu-player.js';
 import { createGameView } from '../public/js/game-view.js';
 import { playMatch, runMatches, MAX_STEPS } from '../scripts/cpu-match.mjs';
 import { newGame, run } from './helpers.js';
@@ -10,7 +10,7 @@ const f = (type, n) => ({ type, n });
 describe('CPU どうしの試合', () => {
     it('人数（3〜5）・強さ・シードを変えても、止まらずに最後まで進む', () => {
         for (let count = 3; count <= 5; count++) {
-            for (const mix of [['normal'], ['easy'], ['easy', 'normal']]) {
+            for (const mix of [['normal'], ['easy'], ['strong'], ['easy', 'normal', 'strong']]) {
                 const levels = Array.from({ length: count }, (_, i) => mix[i % mix.length]);
                 for (let seed = 1; seed <= 10; seed++) {
                     const game = playMatch({ levels, seed });
@@ -21,10 +21,20 @@ describe('CPU どうしの試合', () => {
         }
     });
 
-    it('ふつうは、やさしいに勝ち越す', () => {
-        const r = runMatches({ games: 90, levels: ['easy', 'normal', 'easy'] });
-        expect(r.stuck).toBe(0);
-        expect(r.wins[1]).toBeGreaterThan(45);
+    it('normalizeLevel：古い名前を3つへ読み替える', () => {
+        for (const [id, want] of [['easy', 'easy'], ['practice', 'easy'], ['novice', 'easy'], ['見習い', 'easy'], ['normal', 'normal'], ['strong', 'strong'], ['hard', 'strong'], ['expert', 'strong'], ['master', 'strong'], [undefined, 'normal'], ['x', 'normal']]) {
+            expect(normalizeLevel(id)).toBe(want);
+        }
+    });
+
+    it('やさしい < ふつう < つよい（3人・席を回して勝率を比べる）', () => {
+        const a = runMatches({ games: 150, levels: ['easy', 'normal', 'easy'] });
+        expect(a.stuck).toBe(0);
+        expect(a.wins[1]).toBeGreaterThan(112);
+        const b = runMatches({ games: 1500, levels: ['strong', 'normal', 'normal'] });
+        expect(b.stuck).toBe(0);
+        expect(b.wins[0]).toBeGreaterThan(b.wins[1]);
+        expect(b.wins[0]).toBeGreaterThan(b.wins[2]);
     });
 });
 

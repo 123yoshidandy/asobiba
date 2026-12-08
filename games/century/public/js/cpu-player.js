@@ -6,6 +6,8 @@
  *   値打ち＝取った点（得点カード・硬貨）＋狙える得点カードへの近さ＋商人カードの力（残りが長いほど重い）＋香辛料
  *   得点カードへの近さは、足りない香辛料を用意するのに何手かかるか（格上げで埋める・新しく作る）で測る
  * - 香辛料を戻すときは、値打ちが下がらない香辛料から1個ずつ戻す
+ * - easy（画面の CPU）は、ほとんど通る手からでたらめに選ぶ（15% だけ normal と同じ）
+ * - strong（画面の CPU）は、揺れも誤りもない
  * - normal（画面の CPU）は、評価に揺れがあり、ときどき2番目の手を選ぶ（強すぎないように）
  */
 
@@ -14,6 +16,8 @@ import { createGameView } from './game-view.js';
 import { createRandom } from './random.js';
 
 export const PROFILES = {
+    // やさしい：決めるたびに、sensible の確率だけふつう、残りは通る手からのでたらめ（random）
+    easy: { sensible: 0.15 },
     normal: { noise: 1.2, secondBest: 0.2, depth: 2 },
     strong: { noise: 0, secondBest: 0, depth: 2 },
     random: { random: true } // 通る手からでたらめに選ぶ（強さを測る比較用）
@@ -274,9 +278,19 @@ export function suggest(game, seat) {
     return chooseCpuCommand(game, seat, PROFILES.normal);
 }
 
+// 強さの id を easy / normal / strong にそろえる。旧 id（hard・expert・master…）と入門系は読み替え、知らない値は normal
+// （測定用の random は画面に出さない別の道具なので、ここでは normal になる）
+export function normalizeLevel(id) {
+    if (id === 'easy' || id === 'normal' || id === 'strong') return id;
+    if (['hard', 'expert', 'master'].includes(id)) return 'strong';
+    if (['practice', 'novice', '見習い'].includes(id)) return 'easy';
+    return 'normal';
+}
+
 export function chooseCpuCommand(game, seat = game.current, profile = PROFILES.normal) {
     const view = createGameView(game, seat);
     const random = cpuRandom(game, seat);
+    if (profile.sensible !== undefined) profile = random() < profile.sensible ? PROFILES.normal : PROFILES.random;
     if (view.phase === 'discard') {
         return profile.random ? randomDiscard(view.players[seat].caravan, random) : chooseDiscard(view, seat);
     }

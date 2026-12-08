@@ -61,7 +61,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     const profiles = (process.argv[3] ?? 'normal,easy').split(',');
     const matchLength = Number(process.argv[4] ?? 1);
     const cube = (process.argv[5] ?? 'on') !== 'off';
-    if (profiles.length !== 2 || profiles.some(p => !PROFILES[p])) throw new Error('強さを2つ（easy・normal・random）');
+    if (profiles.length !== 2 || profiles.some(p => !PROFILES[p])) throw new Error('強さを2つ（easy・normal・strong・random）');
     const started = Date.now();
     const r = runMatches({ games, profiles, matchLength, cube });
     const avg = (list) => (list.reduce((s, v) => s + v, 0) / Math.max(1, list.length)).toFixed(1);

@@ -49,7 +49,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     const games = Number(process.argv[2] ?? 20);
     const profiles = (process.argv[3] ?? 'normal,easy').split(',');
     const layout = process.argv[4] ?? 'standard';
-    if (profiles.length !== 2 || profiles.some(p => !PROFILES[p])) throw new Error('強さを2つ（easy・normal・random）');
+    if (profiles.length !== 2 || profiles.some(p => !PROFILES[p])) throw new Error('強さを2つ（easy・normal・strong・random）');
     const started = Date.now();
     const r = runMatches({ games, profiles, layout });
     const avg = (list) => (list.reduce((s, v) => s + v, 0) / Math.max(1, list.length)).toFixed(1);

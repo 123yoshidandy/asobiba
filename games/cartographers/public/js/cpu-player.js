@@ -12,13 +12,23 @@ import { SEASONS, RUIN_SET, TERRAINS, exploreCard, ambushCard, legalPlacements, 
 import { scoreEdict, monsterPenalty, surroundedMountains, neighbors, isEdge } from './scoring.js';
 import { createRandom } from './random.js';
 
-// 強さの設定。easy・normal が画面で選べる CPU。strong は見落としのない比較用（強さを測るときだけ使う）
+// 強さの設定。easy・normal・strong が画面で選べる CPU。easy は、決めるたびに sensible の確率だけ normal、残りは合法な手のでたらめ
 export const PROFILES = {
-    easy: { overlook: 0.7, noise: 3.5, future: 0.15, randomMonster: true },
+    easy: { overlook: 0.7, noise: 3.5, future: 0.15, randomMonster: true, sensible: 0.15 },
     normal: { overlook: 0.6, noise: 3, future: 0.3, randomMonster: false },
     strong: { overlook: 0, noise: 0, future: 0.7, randomMonster: false }
 };
-export const CPU_LEVELS = ['easy', 'normal'];
+export const CPU_LEVELS = ['easy', 'normal', 'strong'];
+// でたらめに打つときの設定（評価の揺れが大きすぎて、合法な手からの無作為と同じになる）
+const RANDOM_PROFILE = { overlook: 0, noise: 1e9, future: 0, randomMonster: true };
+
+// 強さの id を easy / normal / strong にそろえる。旧 id（hard・expert・master…）と入門系は読み替え、知らない値は normal
+export function normalizeLevel(id) {
+    if (id === 'easy' || id === 'normal' || id === 'strong') return id;
+    if (['hard', 'expert', 'master'].includes(id)) return 'strong';
+    if (['practice', 'novice', '見習い'].includes(id)) return 'easy';
+    return 'normal';
+}
 const MAX_CANDIDATES = 700;
 
 export const isCpuTurn = (game) => game.phase !== 'end' && game.pending.some(seat => game.players[seat].isCPU);
@@ -32,7 +42,7 @@ function cpuRandom(game, seat) {
     return createRandom(h);
 }
 
-const profileOf = (game, seat) => PROFILES[game.players[seat].cpuLevel ?? 'normal'] ?? PROFILES.normal;
+const profileOf = (game, seat) => PROFILES[normalizeLevel(game.players[seat].cpuLevel)];
 
 // 得点カードごとの重み：今の季節で得点するなら1、先の季節で得点する回数ごとに future
 function edictWeights(season, future) {
@@ -87,6 +97,7 @@ export function suggest(game, seat) {
 
 export function chooseCpuCommand(game, seat, profile = profileOf(game, seat)) {
     const random = cpuRandom(game, seat);
+    if (profile.sensible !== undefined) profile = random() < profile.sensible ? PROFILES.normal : RANDOM_PROFILE;
     if (game.phase === 'ambush') return chooseMonster(game, seat, random, profile);
     return choosePlacement(game, seat, random, profile);
 }

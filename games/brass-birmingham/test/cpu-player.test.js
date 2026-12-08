@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import Game from '../public/js/game.js';
-import { chooseCommand, runCpuStep, cpuActors, PROFILES } from '../public/js/cpu-player.js';
+import { chooseCommand, runCpuStep, cpuActors, PROFILES, normalizeLevel } from '../public/js/cpu-player.js';
 import { trial } from '../public/js/rules.js';
-import { playMatch } from '../scripts/cpu-match.mjs';
+import { playMatch, runMatches } from '../scripts/cpu-match.mjs';
 import { makeGame, snapshot } from './helpers.js';
 
 describe('CPU', () => {
@@ -42,5 +42,24 @@ describe('CPU', () => {
         const game = makeGame(3, 23);
         expect(cpuActors(game)).toEqual([]);
         expect(runCpuStep(game, (game.turn + 1) % 3)).toBe(false);
+    });
+
+    it('強さの id を3段階にそろえる', () => {
+        expect(['easy', 'normal', 'strong'].map(normalizeLevel)).toEqual(['easy', 'normal', 'strong']);
+        ['hard', 'expert', 'master'].forEach(id => expect(normalizeLevel(id)).toBe('strong'));
+        ['practice', 'novice', '見習い'].forEach(id => expect(normalizeLevel(id)).toBe('easy'));
+        [undefined, null, 'random', 'x'].forEach(id => expect(normalizeLevel(id)).toBe('normal'));
+        expect(Object.keys(PROFILES)).toEqual(['easy', 'normal', 'strong']);
+    });
+
+    it('やさしいは、ふつうより弱く、つよいはふつうより強い（得点の平均）', () => {
+        const avg = (profiles) => {
+            const r = runMatches({ games: 6, profiles, seedBase: 100 });
+            return r.scores.map(list => list.reduce((s, v) => s + v, 0) / Math.max(1, list.length));
+        };
+        const [easy, normal1] = avg(['easy', 'normal', 'normal']);
+        const [normal2, strong] = avg(['normal', 'strong', 'strong']).slice(0, 2);
+        expect(easy).toBeLessThan(normal1);
+        expect(strong).toBeGreaterThan(normal2);
     });
 });

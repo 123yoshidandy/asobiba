@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import Game from '../public/js/game.js';
-import { runCpuStep, chooseCpuCommand, isCpuTurn, winChance, blotRisk, PROFILES } from '../public/js/cpu-player.js';
+import { runCpuStep, chooseCpuCommand, isCpuTurn, winChance, blotRisk, PROFILES, normalizeLevel } from '../public/js/cpu-player.js';
 import { playMatch, runMatches } from '../scripts/cpu-match.mjs';
 import { board, side, setMove } from './helpers.js';
 
@@ -10,7 +10,7 @@ describe('CPU', () => {
             { matchLength: 1, cube: true }, { matchLength: 3, cube: true }, { matchLength: 5, cube: false }, { matchLength: 7, cube: true }
         ];
         for (const s of settings) {
-            for (const profiles of [['normal', 'easy'], ['easy', 'random'], ['normal', 'normal']]) {
+            for (const profiles of [['normal', 'easy'], ['easy', 'random'], ['normal', 'normal'], ['strong', 'normal']]) {
                 for (let seed = 1; seed <= 4; seed++) {
                     const { game, steps } = playMatch({ profiles, seed, ...s });
                     expect(game.isOver(), `${JSON.stringify(s)} ${profiles} ${seed} ${steps}`).toBe(true);
@@ -27,11 +27,17 @@ describe('CPU', () => {
         expect(again.state.board).toEqual(game.state.board);
     });
 
-    it('ふつうはやさしいに勝ち越し、やさしいはでたらめに勝ち越す', () => {
-        const a = runMatches({ games: 60, profiles: ['normal', 'easy'], matchLength: 1 });
-        expect(a.wins[0]).toBeGreaterThan(a.wins[1]);
-        const b = runMatches({ games: 30, profiles: ['easy', 'random'], matchLength: 1 });
-        expect(b.wins[0]).toBeGreaterThan(b.wins[1] * 3);
+    it('normalizeLevel：古い名前を3つへ読み替える', () => {
+        for (const [id, want] of [['easy', 'easy'], ['practice', 'easy'], ['novice', 'easy'], ['見習い', 'easy'], ['normal', 'normal'], ['strong', 'strong'], ['hard', 'strong'], ['expert', 'strong'], ['master', 'strong'], ['random', 'normal'], [undefined, 'normal'], ['x', 'normal']]) {
+            expect(normalizeLevel(id)).toBe(want);
+        }
+    });
+
+    it('やさしい < ふつう < つよい', () => {
+        const a = runMatches({ games: 30, profiles: ['normal', 'easy'], matchLength: 1 });
+        expect(a.wins[0]).toBeGreaterThan(a.wins[1] * 3);
+        const b = runMatches({ games: 80, profiles: ['strong', 'normal'], matchLength: 1 });
+        expect(b.wins[0]).toBeGreaterThan(b.wins[1]);
     });
 
     it('打てるブロットを打ち、自分のブロットは危うい場所に残さない', () => {

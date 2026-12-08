@@ -124,7 +124,6 @@ export default class UI {
     // ---- タイトル ----
 
     bindTitle() {
-        Motion.mountSpeedSetting($('motion-setting'), { label: '' });
         const seg = (id, key, parse = (v) => v) => $(id).addEventListener('click', event => {
             const button = event.target.closest('button');
             if (!button) return;

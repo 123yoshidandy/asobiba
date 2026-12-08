@@ -6,7 +6,7 @@
 
 import Game from './game.js';
 import { createGameView } from './game-view.js';
-import { runCpuStep, isCpuTurn, suggest, CPU_STYLES } from './cpu-player.js';
+import { runCpuStep, isCpuTurn, suggest, CPU_STYLES, normalizeLevel } from './cpu-player.js';
 import * as Motion from './motion/motion.js';
 import { createSeed } from './random.js';
 import * as storage from './storage.js';
@@ -19,8 +19,8 @@ export default class LocalGameController {
     // setup: { players: [{ name, isCPU }], level, seed?, commands? } / listeners: onUpdate() / onError(message)
     constructor(setup, listeners = {}) {
         this.listeners = listeners;
-        this.setup = { players: setup.players, level: setup.level ?? 'normal', seed: setup.seed ?? createSeed() };
-        this.style = CPU_STYLES[this.setup.level] ?? CPU_STYLES.normal;
+        this.setup = { players: setup.players, level: normalizeLevel(setup.level), seed: setup.seed ?? createSeed() };
+        this.style = CPU_STYLES[this.setup.level];
         this.game = setup.commands
             ? Game.replay(this.setup.players, { seed: this.setup.seed }, setup.commands)
             : new Game(this.setup.players, { seed: this.setup.seed });
