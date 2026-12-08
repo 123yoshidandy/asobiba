@@ -10,6 +10,7 @@
  *   on|<ゲーム>|<p w l d>    オンライン対戦の 回数・勝ち・負け・引き分け
  *   off|<ゲーム>|<p w l d>   オフライン（ローカルの CPU・ひとり）の 回数・勝ち・負け・引き分け
  *   v|<ゲーム>|h|<相手の名前>|<p w l d>   オンラインの、人の相手ごと（CPU の相手は残さない）
+ *   t|<ゲーム>   最後に遊んだ時刻（ミリ秒。結果を受け付けたときのサーバーの時計。1.19.0〜。それより前の記録にはない）
  *   以前の記録（オンラインとオフラインを分ける前）：p|<ゲーム>・w|・l|・d|・o|（そのうちオンライン）。もう足さない
  *   どちらか分けられないので、そのまま legacy として返す。以前の v|<ゲーム>|c|… は、もう足さず、返さない
  *   favorites   入口のページのお気に入りのゲーム（名前の一覧。並びはゲームの名前の順）
@@ -166,6 +167,9 @@ const OUTCOME_LETTER = { win: 'w', loss: 'l', draw: 'd' };
 const LETTER_FIELD = { p: 'plays', w: 'wins', l: 'losses', d: 'draws' };
 const LEGACY_LETTER_FIELD = { ...LETTER_FIELD, o: 'online' };
 
+// 最後に遊んだ時刻を持つ名前（t|<ゲーム>）。数ではないので ADD せず、新しいほうで置き換える
+export const lastPlayedAttribute = (game) => ['t', game].join(SEP);
+
 // 1人分の記録（entry）を、足す数の名前と数（{ 'on|azul|p': 1, … }）にする。同じ人が2つあれば足し合わせる
 export function countersOf(game, entries) {
     const counters = {};
@@ -203,17 +207,20 @@ export function groupByUser(record) {
 //       legacy:  { plays, wins, losses, draws, online } | null   以前の記録（分けられない）。0 なら null
 //       plays, wins, losses, draws,                       合計（online + offline + legacy）。古い画面のため残す（以前の online の数は、online の中の plays になった）
 //       vs: [{ name, cpu: false, plays, wins, losses, draws }]   オンラインの、人の相手ごと
+//       lastPlayedAt: ミリ秒 | null                       最後に遊んだ時刻（1.19.0 より前に遊んだだけのゲームは null）
 //   } } }
 export function statsFromItem(item, fallbackName = '') {
     const games = {};
     const blank = () => ({ plays: 0, wins: 0, losses: 0, draws: 0 });
-    const gameOf = (name) => (games[name] ??= { online: blank(), offline: blank(), legacy: { ...blank(), online: 0 }, vs: [] });
+    const gameOf = (name) => (games[name] ??= { online: blank(), offline: blank(), legacy: { ...blank(), online: 0 }, vs: [], lastPlayedAt: null });
     const opponents = new Map();
     for (const [attribute, value] of Object.entries(item ?? {})) {
         const parts = attribute.split(SEP);
         const count = Number(value);
         if (!Number.isFinite(count)) continue;
-        if (parts.length === 2 && LEGACY_LETTER_FIELD[parts[0]] && isGameName(parts[1])) {
+        if (parts.length === 2 && parts[0] === 't' && isGameName(parts[1])) {
+            if (count > 0) gameOf(parts[1]).lastPlayedAt = count;
+        } else if (parts.length === 2 && LEGACY_LETTER_FIELD[parts[0]] && isGameName(parts[1])) {
             gameOf(parts[1]).legacy[LEGACY_LETTER_FIELD[parts[0]]] = count;
         } else if (parts.length === 3 && (parts[0] === 'on' || parts[0] === 'off') && LETTER_FIELD[parts[2]] && isGameName(parts[1])) {
             gameOf(parts[1])[parts[0] === 'on' ? 'online' : 'offline'][LETTER_FIELD[parts[2]]] = count;
@@ -250,6 +257,8 @@ export class MemoryStatsStore {
         for (const { key, name, counters } of groupByUser(record)) {
             const item = this.users.get(key) ?? {};
             for (const [counter, count] of Object.entries(counters)) item[counter] = (item[counter] ?? 0) + count;
+            const last = lastPlayedAttribute(record.game);
+            if (Number.isFinite(record.at)) item[last] = Math.max(item[last] ?? 0, record.at);
             item.name = name;
             item.updatedAt = record.at;
             this.users.set(key, item);

@@ -1,7 +1,7 @@
 // 入口のページの検索・絞り込みの画面。カードとボタンは build-site.mjs が HTML に書き出し、ここでは表示を切り替える
 // お気に入り：カードの ☆ で付け外しし、「★ お気に入り」で絞る。ログインしていればサーバーに置く（favorites.js）
 import { createFavorites } from './favorites.js';
-import { createRecent, SHOWN } from './recent.js';
+import { createRecent, recentShelf, SHOWN } from './recent.js';
 import { currentUser, resolveStatsUrl } from './user-stats.js';
 import { EMPTY_STATE, parseState, stateToSearch, isEmptyState, activeFilterCount, clearFilters, toggleGenre, matches, sortGames, unplayedOnly } from './filter.js';
 
@@ -58,11 +58,16 @@ const showRecent = createShelf('recent', 'recent-list');
 const showUnplayed = createShelf('unplayed', 'unplayed-list');
 // 遊んだゲームが分かるまでは「遊んだことのないゲーム」を出さない（分からないうちは、遊んだものまで対象になってしまうため）
 let playedReady = false;
-// 記録（stats.js）が知らせた、送れていない結果の遊んだ時刻
+// 記録（stats.js）が知らせた、遊んだ時刻（送れていない結果・サーバーの lastPlayedAt）と、ゲームごとの回数
 let pendingRecent = [];
+let playCounts = {};
+// 一覧の標準の並び（名前の読みの順。build-site.mjs が書き出した順）。回数が同じときの並びに使う
+const readingOrder = cards.map((card) => card.li.dataset.game);
 const renderShelves = () => {
     const ordered = [...list.children].map((li) => cardsByGame.get(li.dataset.game)).filter(Boolean);
-    showRecent(recent.list(pendingRecent).map(({ game }) => cardsByGame.get(game)).filter(Boolean).slice(0, SHOWN));
+    // 時刻の分かるものを新しい順、足りなければ記録のあるゲームを回数の多い順で埋める（recent.js の recentShelf）
+    const shelf = recentShelf({ timed: recent.list(pendingRecent), plays: playCounts, order: readingOrder });
+    showRecent(shelf.map((game) => cardsByGame.get(game)).filter(Boolean).slice(0, SHOWN));
     showUnplayed(playedReady ? unplayedOnly(ordered) : []);
 };
 
@@ -157,6 +162,7 @@ document.addEventListener('click', (event) => {
 document.addEventListener('portal-stats', (event) => {
     const played = new Set(event.detail?.games ?? []);
     pendingRecent = event.detail?.recent ?? [];
+    playCounts = event.detail?.plays ?? {};
     for (const card of cards) card.played = played.has(card.li.dataset.game);
     playedReady = true;
     render();

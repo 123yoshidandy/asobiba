@@ -58,9 +58,17 @@ const refresh = async () => {
     const played = new Set(Object.keys(record?.games ?? {}).filter((game) => (record.games[game]?.plays ?? 0) > 0));
     const pending = pendingResults();
     for (const result of pending) played.add(result.game);
-    // 送れていない結果は、遊んだ時刻（at）も知らせる（「最近遊んだゲーム」に使う）
-    const recent = pending.map(({ game, at }) => ({ game, at }));
-    document.dispatchEvent(new CustomEvent('portal-stats', { detail: { games: [...played], recent } }));
+    // 「最近遊んだゲーム」（page.js・recent.js の recentShelf）に使うもの：
+    //   recent：遊んだ時刻の分かるもの。送れていない結果の at と、サーバーの記録の lastPlayedAt（1.19.0 より前の記録にはない）
+    //   plays：ゲームごとの回数。時刻の分かるものが欄の数に足りないとき、よく遊んだ順に後ろを埋める
+    const recent = [
+        ...pending.map(({ game, at }) => ({ game, at })),
+        ...Object.entries(record?.games ?? {})
+            .filter(([, stats]) => Number.isFinite(stats?.lastPlayedAt))
+            .map(([game, stats]) => ({ game, at: stats.lastPlayedAt }))
+    ];
+    const plays = Object.fromEntries(Object.entries(record?.games ?? {}).map(([game, stats]) => [game, stats?.plays ?? 0]));
+    document.dispatchEvent(new CustomEvent('portal-stats', { detail: { games: [...played], recent, plays } }));
 };
 
 // ログイン・ログアウトしたら、お気に入り（page.js）にも知らせる（同じタブの localStorage の変更は storage では届かない）

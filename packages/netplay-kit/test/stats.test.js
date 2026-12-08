@@ -116,7 +116,7 @@ describe('保存の形とメモリの保存先', () => {
 
     it('同じ id は2回数えず、ゲームごと・相手ごとの数を返す。名前の大文字・小文字は同じ人', async () => {
         const store = new MemoryStatsStore();
-        const record = matchRecord({ gameName: 'azul', room: room([human('Aoi'), cpu('ルシア')]), result: { ranks: [1, 2] } });
+        const record = matchRecord({ gameName: 'azul', now: 5, room: room([human('Aoi'), cpu('ルシア')]), result: { ranks: [1, 2] } });
         expect(await store.record(record)).toBe(true);
         expect(await store.record(record)).toBe(false);
         await store.record(localRecord({ id: 'azul-000001', name: 'aoi', game: 'azul', outcome: 'loss' }, 10));
@@ -128,9 +128,10 @@ describe('保存の形とメモリの保存先', () => {
             offline: { plays: 1, wins: 0, losses: 1, draws: 0 },
             legacy: null,
             plays: 2, wins: 1, losses: 1, draws: 0,
-            vs: []
+            vs: [],
+            lastPlayedAt: 10
         });
-        expect(stats.games['seven-wonders']).toMatchObject({ offline: { plays: 1, draws: 1 }, online: { plays: 0 }, plays: 1, draws: 1 });
+        expect(stats.games['seven-wonders']).toMatchObject({ offline: { plays: 1, draws: 1 }, online: { plays: 0 }, plays: 1, draws: 1, lastPlayedAt: 11 });
         expect(await store.get('だれか')).toEqual({ name: 'だれか', games: {} });
     });
 
@@ -138,8 +139,18 @@ describe('保存の形とメモリの保存先', () => {
         expect(statsFromItem({ pk: 'USER#a', name: 'a', 'on|azul|p': 1, 'x|azul': 2, 'on|../x|p': 3, 'off|azul|z': 4 }).games).toEqual({
             azul: {
                 online: { plays: 1, wins: 0, losses: 0, draws: 0 }, offline: { plays: 0, wins: 0, losses: 0, draws: 0 },
-                legacy: null, plays: 1, wins: 0, losses: 0, draws: 0, vs: []
+                legacy: null, plays: 1, wins: 0, losses: 0, draws: 0, vs: [], lastPlayedAt: null
             }
+        });
+    });
+
+    it('最後に遊んだ時刻（t|<ゲーム>）は大きいほうを残して返す。ない古い項目は null', async () => {
+        const store = new MemoryStatsStore();
+        await store.record(localRecord({ id: 'azul-000002', name: 'Aoi', game: 'azul', outcome: 'win' }, 300));
+        await store.record(localRecord({ id: 'azul-000003', name: 'Aoi', game: 'azul', outcome: 'win' }, 200));
+        expect((await store.get('aoi')).games.azul.lastPlayedAt).toBe(300);
+        expect(statsFromItem({ 'off|azul|p': 1, 't|azul': 1234, 'off|qwixx|p': 2, 't|../x': 9 }).games).toMatchObject({
+            azul: { lastPlayedAt: 1234 }, qwixx: { lastPlayedAt: null }
         });
     });
 
@@ -173,7 +184,9 @@ describe('DynamoStatsStore', () => {
         const [marker, a, b] = input.TransactItems;
         expect(marker.Put).toMatchObject({ TableName: 'stats', Item: { pk: 'RESULT#online:azul:1234:5:1', expiresAt: 2000 + 90 * 24 * 3600 }, ConditionExpression: 'attribute_not_exists(pk)' });
         expect(a.Update.Key).toEqual({ pk: 'USER#a' });
-        expect(a.Update.UpdateExpression).toMatch(/^SET #name = :name, #updatedAt = :at ADD #c0 :c0, /);
+        expect(a.Update.UpdateExpression).toMatch(/^SET #name = :name, #updatedAt = :at, #last = :at ADD #c0 :c0, /);
+        expect(a.Update.ExpressionAttributeNames['#last']).toBe('t|azul');
+        expect(a.Update.ExpressionAttributeValues[':at']).toBe(2_000_000);
         expect(Object.values(a.Update.ExpressionAttributeNames)).toContain('v|azul|h|B|w');
         expect(b.Update.Key).toEqual({ pk: 'USER#b' });
     });

@@ -8,7 +8,7 @@
 
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import { DynamoDBDocumentClient, GetCommand, TransactWriteCommand, UpdateCommand } from '@aws-sdk/lib-dynamodb';
-import { favoritesFromItem, groupByUser, nameKey, normalizeName, statsFromItem } from './stats.js';
+import { favoritesFromItem, groupByUser, lastPlayedAttribute, nameKey, normalizeName, statsFromItem } from './stats.js';
 
 const RESULT_TTL_SECONDS = 90 * 24 * 60 * 60; // 印を残す長さ（端末の未送信の記録が、これより長く残ることはない）
 
@@ -32,7 +32,9 @@ export class DynamoStatsStore {
                 }
             },
             ...users.map(({ key, name, counters }) => {
-                const names = { '#name': 'name', '#updatedAt': 'updatedAt' };
+                // 最後に遊んだ時刻（t|<ゲーム>）は、受け付けた時刻で置き換える。at はサーバーの時計の「いま」なので、
+                // 後から受け付けたものほど新しい（更新式では大きいほうを選べないため、置き換えで「いちばん新しい」とみなす）
+                const names = { '#name': 'name', '#updatedAt': 'updatedAt', '#last': lastPlayedAttribute(record.game) };
                 const values = { ':name': name, ':at': at };
                 const adds = Object.entries(counters).map(([counter, count], index) => {
                     names[`#c${index}`] = counter;
@@ -43,7 +45,7 @@ export class DynamoStatsStore {
                     Update: {
                         TableName: this.tableName,
                         Key: { pk: `USER#${key}` },
-                        UpdateExpression: `SET #name = :name, #updatedAt = :at ADD ${adds.join(', ')}`,
+                        UpdateExpression: `SET #name = :name, #updatedAt = :at, #last = :at ADD ${adds.join(', ')}`,
                         ExpressionAttributeNames: names,
                         ExpressionAttributeValues: values
                     }

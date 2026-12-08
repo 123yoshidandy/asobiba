@@ -191,11 +191,15 @@ test('記録の API（stats-handler.mjs）：ローカルの結果を受け取�
         rawPath, queryStringParameters: query, requestContext: { http: { method } }, body: body && JSON.stringify(body)
     });
     const body = { id: 'azul-bundle-1', name: 'バンドル', game: 'azul', outcome: 'win' };
+    const before = Date.now();
     assert.deepEqual(JSON.parse((await http('POST', '/results', { body })).body), { ok: true, duplicate: false });
     assert.deepEqual(JSON.parse((await http('POST', '/results', { body })).body), { ok: true, duplicate: true });
     const response = await http('GET', '/stats', { query: { name: 'バンドル' } });
     assert.equal(response.statusCode, 200);
-    assert.deepEqual(JSON.parse(response.body).games.azul, {
+    // 最後に遊んだ時刻は、結果を受け付けたときのサーバーの時計（netplay-kit 1.19.0〜）
+    const { lastPlayedAt, ...azul } = JSON.parse(response.body).games.azul;
+    assert.ok(lastPlayedAt >= before && lastPlayedAt <= Date.now(), `lastPlayedAt: ${lastPlayedAt}`);
+    assert.deepEqual(azul, {
         online: { plays: 0, wins: 0, losses: 0, draws: 0 }, offline: { plays: 1, wins: 1, losses: 0, draws: 0 }, legacy: null,
         plays: 1, wins: 1, losses: 0, draws: 0, vs: []
     });
