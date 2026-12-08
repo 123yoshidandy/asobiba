@@ -7,12 +7,13 @@ import LocalGameController, { loadSavedGame, clearSavedGame } from './game-contr
 import OnlineGameController, { loadOnlineSession } from './online-controller.js';
 import { getServerUrl, hasServer } from './online-config.js';
 import { currentUser, recordResult } from './netplay/user-stats.js';
+import { onlineDefaultName, LOCAL_SELF_NAME } from './player-name.js';
 import Game, {
     MIN_PLAYERS, MAX_PLAYERS, RESOURCES, RESOURCE_NAMES, COSTS, DEV_NAMES, PIECE_NAMES, hasCards, countCards
 } from './game.js';
 import { GEOMETRY } from './board.js';
 import { renderBoard, injectSymbols, resourceIcon, pieceIcon, vertexPips, PLAYER_COLORS } from './board-view.js';
-import { runCpuStep, CPU_LEVELS } from './cpu-player.js';
+import { runCpuStep, normalizeLevel } from './cpu-player.js';
 import { unlockSound, playEffect, onSoundChange } from './sound.js';
 import { music } from './music.js';
 import { renderCoach } from './coach.js';
@@ -23,7 +24,7 @@ import * as Motion from './motion/motion.js';
 const SETUP_KEY = 'katan.setup'; // 開始画面で選んだ人数・名前・CPU
 const ASSIST_KEY = 'katan.assist'; // アシスト（おすすめの手・出やすさなど）の ON/OFF
 const AUTO_REJECT_KEY = 'katan.autoReject'; // 求められた資源を持っていない交渉を、自動で断るか
-const CPU_LEVEL_KEY = 'katan.cpuLevel'; // ローカル対戦の CPU の強さ（normal / strong）
+const CPU_LEVEL_KEY = 'katan.cpuLevel'; // ローカル対戦の CPU の強さ（easy / normal / strong）
 const TOAST_MS = 2500;
 const AUTO_ROLL_DELAY_MS = 700;  // サイコロを振るしかないとき、自動で振るまでの間
 const STAMP_MS = 2500;
@@ -78,7 +79,7 @@ function saveSetup(setup) {
 function loadCpuLevel() {
     try {
         const level = localStorage.getItem(CPU_LEVEL_KEY);
-        return Object.hasOwn(CPU_LEVELS, level ?? '') ? level : 'normal';
+        return normalizeLevel(level);
     } catch {
         return 'normal';
     }
@@ -145,7 +146,6 @@ export default class UI {
         const applyScale = () => document.documentElement.style.setProperty('--motion-scale', String(Motion.speedScale()));
         applyScale();
         Motion.onSpeedChange(applyScale);
-        Motion.mountSpeedSetting($('motion-setting'), { label: '' });
     }
 
     // ===== 画面の切り替え =====
@@ -173,7 +173,7 @@ export default class UI {
     // invited: 招待URLで開いたとき（名前と「参加する」だけにする。入る部屋は URL の ?room=）
     showOnlineMenu({ invited = false } = {}) {
         const session = loadOnlineSession();
-        $('online-name').value = session?.name ?? loadSetup()?.seats?.[0]?.name ?? '';
+        $('online-name').value = onlineDefaultName({ sessionName: session?.name, user: currentUser(), savedName: loadSetup()?.seats?.[0]?.name });
         $('screen-online').classList.toggle('invited', invited);
         $('online-title').textContent = invited ? '招待された部屋に参加' : 'オンライン対戦';
         $('room-list').replaceChildren(); // 前に取った一覧は古いので消す
@@ -467,7 +467,7 @@ export default class UI {
         const list = $('seat-list');
         list.replaceChildren();
         for (let i = 0; i < this.playerCount; i++) {
-            const saved = savedSeats[i] ?? { name: i === 0 ? (currentUser() || 'あなた') : `CPU${i}`, isCPU: i !== 0 };
+            const saved = savedSeats[i] ?? { name: i === 0 ? (currentUser() || LOCAL_SELF_NAME) : `CPU${i}`, isCPU: i !== 0 };
             const row = element('div', { className: 'seat' });
             const swatch = element('span', { className: 'swatch' });
             swatch.style.background = PLAYER_COLORS[i];

@@ -40,7 +40,7 @@ export default class LocalGameController {
     // saved（loadSavedGame の中身）を渡すと、記録から再現して続きから遊ぶ
     constructor(players, listeners = {}, { mode = 'classic', saved = null, level = 'normal' } = {}) {
         this.listeners = listeners;
-        this.level = level;     // CPU の強さ（normal / strong）。CPU は乱数を使わないので、記録の再現には関わらない
+        this.level = level;     // CPU の強さ（easy / normal / strong）。CPU は乱数を使わないので、記録の再現には関わらない
         this.game = saved ? Game.replay(saved.players, saved.options, saved.commands) : new Game(players, { mode });
         this.cpuTimer = null;
         this.setupDueAt = {};   // リアルタイムモードの初期配置で、CPU ごとに次に置く時刻

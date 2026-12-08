@@ -66,8 +66,8 @@ const NOTICE = { bankTrade: 1, extraBuild: 2, devCard: 3, valueNoise: 4, robber:
 const SHARP = { casual: false, noise: () => 0, overlooks: () => false };
 
 // CASUAL：人間のように見落とす（実際に打つ CPU）
-const VALUE_NOISE = 3.5;          // 場所の良さの見誤り（点の数で ±この幅。良い場所は 12 前後）
-const OVERLOOK = { bankTrade: 0.6, extraBuild: 0.5, devCard: 0.4 }; // 手番ごとに、気づかない割合
+const VALUE_NOISE = 5;            // 場所の良さの見誤り（点の数で ±この幅。良い場所は 12 前後）
+const OVERLOOK = { bankTrade: 0.7, extraBuild: 0.6, devCard: 0.5 }; // 手番ごとに、気づかない割合
 function casualMind(game, seat) {
     const key = (kind, id = 0) => hash01(game.seed, game.turnNumber, seat, kind, id);
     return {
@@ -78,13 +78,69 @@ function casualMind(game, seat) {
     };
 }
 
-// CPU の強さ（ローカル対戦のタイトル画面で選ぶ）。ふつう：見落とす（CASUAL）／つよい：見落とさない（SHARP）
+// CPU の強さ（ローカル対戦のタイトル画面で選ぶ）
+// やさしい：ほとんど合法手からの無作為（まともな手は EASY_SENSIBLE の割合だけ）／ふつう：見落とす（CASUAL）／つよい：見落とさない（SHARP）
 // オンライン対戦の CPU は、ふつう
-export const CPU_LEVELS = { normal: 'ふつう', strong: 'つよい' };
+export const CPU_LEVELS = { easy: 'やさしい', normal: 'ふつう', strong: 'つよい' };
+const LEGACY_LEVELS = { hard: 'strong', expert: 'strong', master: 'strong', practice: 'easy', novice: 'easy', beginner: 'easy' };
+// 旧い id（hard など）や、知らない値を、今の id（easy / normal / strong）に直す。保存・部屋・画面の読み込みで通す
+export const normalizeLevel = (id) => (Object.hasOwn(CPU_LEVELS, id ?? '') ? id : (LEGACY_LEVELS[id] ?? 'normal'));
 const mindOf = (game, seat, level) => (level === 'strong' ? SHARP : casualMind(game, seat));
 
+// やさしい CPU：この割合だけ、ふつうの CPU と同じ手を打つ。残りは合法手から無作為（シード・手数・席から決まる）
+export const EASY_SENSIBLE = 0.15;
+const easyRoll = (game, seat, kind) => hash01(game.seed, game.commands.length, seat, 100 + kind);
+const easyPick = (game, seat, kind, items) => items[Math.min(items.length - 1, Math.floor(easyRoll(game, seat, kind) * items.length))];
+
+// 無作為な合法手。決められない場面は null（ふつうの手に任せる）
+function randomCommand(game, seat) {
+    const pending = game.pendingOf(seat);
+    const player = game.players[seat];
+    if (pending?.type === 'discard') {
+        const hand = { ...player.hand };
+        const cards = emptyCards();
+        for (let i = 0; i < pending.remaining[seat]; i++) {
+            const r = easyPick(game, seat, 10 + i, RESOURCES.filter(x => hand[x] > 0));
+            hand[r]--;
+            cards[r]++;
+        }
+        return { type: 'discard', cards };
+    }
+    if (game.trade && seat !== game.trade.from && !game.trade.responses[seat]) {
+        return { type: 'respondTrade', id: game.trade.id, accept: hasCards(player.hand, game.trade.get) && easyRoll(game, seat, 1) < 0.5 };
+    }
+    if (game.phase === 'setup') {
+        const step = game.setupStepOf(seat);
+        const at = easyPick(game, seat, 2, step === 'settlement' ? game.settlementSpots(seat) : game.roadSpots(seat));
+        return { type: 'build', piece: step === 'settlement' ? 'settlement' : 'road', at };
+    }
+    if (pending?.type === 'robber') {
+        const hex = easyPick(game, seat, 3, GEOMETRY.hexes.map(h => h.id).filter(id => id !== game.robber));
+        const victims = game.robberVictims(seat, hex);
+        return { type: 'moveRobber', hex, victim: victims.length ? easyPick(game, seat, 4, victims) : null };
+    }
+    if (pending?.type === 'roadBuilding') return { type: 'build', piece: 'road', at: easyPick(game, seat, 5, game.roadSpots(seat)) };
+    if (!game.rolled) return { type: 'roll' };
+    // 建てられる物と、発展カードの購入、手番終了から無作為に選ぶ（手番終了は2倍の重み）
+    const options = [{ type: 'endTurn' }, { type: 'endTurn' }];
+    const spots = { settlement: game.settlementSpots(seat), city: game.citySpots(seat), road: game.roadSpots(seat) };
+    Object.entries(spots).forEach(([piece, list]) => {
+        if (list.length && player.pieces[piece] > 0 && hasCards(player.hand, COSTS[piece])) options.push({ type: 'build', piece, at: easyPick(game, seat, 6, list) });
+    });
+    if (game.devDeck.length > 0 && hasCards(player.hand, COSTS.devCard)) options.push({ type: 'buyDevCard' });
+    return easyPick(game, seat, 7, options);
+}
+
+function easyCommand(game, seat) {
+    if (easyRoll(game, seat, 0) < EASY_SENSIBLE) return null;
+    return randomCommand(game, seat);
+}
+
 // 実際に打つ CPU の手（強さが、ふつうなら見落としあり）
-export const chooseCpuCommand = (game, seat, level = 'normal') => chooseCommand(game, seat, mindOf(game, seat, level));
+export const chooseCpuCommand = (game, seat, level = 'normal') => {
+    level = normalizeLevel(level);
+    return (level === 'easy' ? easyCommand(game, seat) : null) ?? chooseCommand(game, seat, mindOf(game, seat, level));
+};
 
 // ===== リアルタイムモードの初期配置 =====
 // 早い者勝ちなので、CPU がすぐ置くと良い場所を先に取ってしまう。人間が場所を選ぶくらいの間を置いて、1つずつ置く
@@ -93,9 +149,12 @@ export const chooseCpuCommand = (game, seat, level = 'normal') => chooseCommand(
 export const SETUP_CPU_DELAY_MS = { settlement: 4000, settlementSpread: 3000, road: 1500 }; // 開拓地は 4〜7秒、道は 1.5秒
 
 // 初期配置を置く CPU の席（リアルタイムモードの初期配置のときだけ）
+// CPU は人間が置き終わってから置く（人間が先に好きな場所を選べるように）
 export function setupCpuSeats(game) {
     if (!game.isRealtimeSetup()) return [];
-    return game.actors().filter(id => isControlledByCpu(game.players[id]));
+    const actors = game.actors();
+    if (actors.some(id => !isControlledByCpu(game.players[id]))) return [];
+    return actors;
 }
 
 // seat の CPU が次の1つを置くまでの間（ms）。開拓地の間は、シード・席・置いた数から決める

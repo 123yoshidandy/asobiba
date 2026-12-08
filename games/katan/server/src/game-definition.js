@@ -19,6 +19,13 @@ const PLAYER_COMMANDS = [
     'bankTrade', 'offerTrade', 'respondTrade', 'cancelTrade', 'endTurn'
 ];
 
+// 置いてよくなった CPU（人間が置き終わった後）に、次に置く時刻をまだ決めていなければ決める
+function armSetupCpu(game, now) {
+    const seats = setupCpuSeats(game).filter(seat => game.cpuDueAt?.[seat] === undefined);
+    if (!seats.length) return;
+    game.cpuDueAt = { ...game.cpuDueAt, ...Object.fromEntries(seats.map(seat => [seat, now + setupCpuDelay(game, seat)])) };
+}
+
 export default {
     minPlayers: MIN_PLAYERS,
     maxPlayers: MAX_PLAYERS,
@@ -34,7 +41,7 @@ export default {
     // シードは共通部品の乱数から作る（テストでは乱数を固定できる）
     create: ({ players, random, settings, now }) => {
         const game = new Game(players, { seed: Math.floor(random() * 2 ** 32), mode: settings?.mode });
-        game.cpuDueAt = Object.fromEntries(setupCpuSeats(game).map(seat => [seat, now + setupCpuDelay(game, seat)]));
+        armSetupCpu(game, now);
         return game;
     },
 
@@ -57,13 +64,14 @@ export default {
     result: (game) => (game.result ? { winners: [game.result.winnerId] } : null),
 
     actions: {
-        command({ game, seat, message, reject }) {
+        command({ game, seat, message, reject, now }) {
             // 操作の中身の検証と、記録する項目の絞り込みは Game.applyCommand が行う
             const command = message.command;
             if (!command || typeof command !== 'object' || !PLAYER_COMMANDS.includes(command.type)) {
                 reject('今はその操作はできません');
             }
             if (!game.applyCommand(seat, command)) reject(game.lastError ?? '今はその操作はできません');
+            armSetupCpu(game, now());
         }
     },
 
@@ -82,7 +90,10 @@ export default {
         if (reason !== 'left' || ctx.game.phase === 'end' || ctx.game.players[seat].proxy) return ctx.ignore();
         const { game } = ctx;
         game.applyCommand(seat, { type: 'proxy' });
-        if (game.isRealtimeSetup()) game.cpuDueAt = { ...game.cpuDueAt, [seat]: ctx.now() + setupCpuDelay(game, seat) };
+        if (game.isRealtimeSetup()) {
+            game.cpuDueAt = { ...game.cpuDueAt, [seat]: undefined };
+            armSetupCpu(game, ctx.now());
+        }
     },
 
     // リアルタイムモードの初期配置で、CPU が次に置く時刻（置く CPU がいなければ null）

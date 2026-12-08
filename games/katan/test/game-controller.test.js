@@ -45,27 +45,33 @@ describe('ローカル対戦のコントローラー', () => {
         controller.stop();
     });
 
-    it('リアルタイムモードの初期配置では、CPU は人間が場所を選ぶくらいの間を置いて1つずつ置く', () => {
+    it('リアルタイムモードの初期配置では、CPU は人間が置き終わってから、間を置いて1つずつ置く', () => {
         vi.useFakeTimers();
         const players = [{ name: '人', isCPU: false }, { name: 'CPU1', isCPU: true }, { name: 'CPU2', isCPU: true }];
         const controller = new LocalGameController(players, {}, { mode: 'realtime' });
         const game = controller.game;
         const placedBy = (seat) => game.commands.filter(c => c.playerId === seat).length;
+        const place = (piece) => controller.send({ type: 'build', piece, at: piece === 'road' ? game.roadSpots(0)[0] : game.settlementSpots(0)[0] });
+        // 人間が置き終わるまでは、時間がたっても CPU は置かない（人間は順番を待たずに置ける）
+        vi.advanceTimersByTime(10000);
+        expect(placedBy(1) + placedBy(2)).toBe(0);
+        expect(place('settlement')).toBe(true);
+        vi.advanceTimersByTime(60000);
+        expect(placedBy(1) + placedBy(2)).toBe(0);
+        expect(place('road')).toBe(true);
+        expect(place('settlement')).toBe(true);
+        vi.advanceTimersByTime(60000);
+        expect(placedBy(1) + placedBy(2)).toBe(0);
+        // 人間が置き終わってから、開拓地は 4〜7秒で置き、道はその 1.5秒後
+        expect(place('road')).toBe(true);
+        expect(game.phase).toBe('setup');
         vi.advanceTimersByTime(3900);
         expect(placedBy(1) + placedBy(2)).toBe(0);
-        // 開拓地は 4〜7秒で置き、道はその 1.5秒後
         vi.advanceTimersByTime(3200);
         expect([game.setupCounts[1], game.setupCounts[2]]).toEqual([1, 1]);
-        // 人間は順番を待たずに置ける
-        expect(controller.send({ type: 'build', piece: 'settlement', at: game.settlementSpots(0)[0] })).toBe(true);
         vi.advanceTimersByTime(60000);
-        expect([placedBy(1), placedBy(2)]).toEqual([4, 4]);
-        expect(game.phase).toBe('setup');
-        ['road', 'settlement', 'road'].forEach(piece => {
-            const at = piece === 'road' ? game.roadSpots(0)[0] : game.settlementSpots(0)[0];
-            expect(controller.send({ type: 'build', piece, at })).toBe(true);
-        });
         expect(game.phase).toBe('play');
+        expect([game.setupCounts[1], game.setupCounts[2]]).toEqual([2, 2]);
         controller.stop();
     });
 

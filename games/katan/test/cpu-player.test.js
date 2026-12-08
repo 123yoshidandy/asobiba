@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import Game from '../public/js/game.js';
-import { runCpuStep, cpuActor, chooseCommand, chooseCpuCommand, suggest } from '../public/js/cpu-player.js';
+import { runCpuStep, cpuActor, chooseCommand, chooseCpuCommand, suggest, normalizeLevel, CPU_LEVELS } from '../public/js/cpu-player.js';
+import { runMatches } from '../scripts/cpu-match.mjs';
 
 const cpus = (n) => Array.from({ length: n }, (_, i) => ({ name: `CPU${i}`, isCPU: true }));
 
@@ -111,5 +112,37 @@ describe('CPU の強さ', () => {
             runCpuStep(game, seat, 'strong');
         }
         expect(game.phase).toBe('end');
+    });
+});
+
+describe('CPU の強さ（やさしい・ふつう・つよい）', () => {
+    it('normalizeLevel は旧い id を今の3段階に直す', () => {
+        expect(['easy', 'normal', 'strong'].map(normalizeLevel)).toEqual(['easy', 'normal', 'strong']);
+        expect(['hard', 'expert', 'master'].map(normalizeLevel)).toEqual(['strong', 'strong', 'strong']);
+        expect(['practice', 'novice'].map(normalizeLevel)).toEqual(['easy', 'easy']);
+        expect([undefined, null, '', 'unknown', 42].map(normalizeLevel)).toEqual(Array(5).fill('normal'));
+        expect(Object.values(CPU_LEVELS)).toEqual(['やさしい', 'ふつう', 'つよい']);
+    });
+
+    it('やさしいは常に合法手を打ち、止まらず最後まで進む（旧 id でも動く）', () => {
+        for (const level of ['easy', 'practice']) {
+            const game = new Game(cpus(3), { seed: 11 });
+            for (let i = 0; i < 20000 && game.phase !== 'end'; i++) expect(runCpuStep(game, cpuActor(game), level)).toBe(true);
+            expect(game.phase).toBe('end');
+        }
+    });
+
+    it('やさしい < ふつう < つよい（固定シードの対戦の勝率）', () => {
+        const rate = (levels, seats) => {
+            const r = runMatches({ games: 40, levels, seedBase: 1 });
+            return seats.reduce((sum, i) => sum + r.wins[i], 0) / (r.finished * seats.length);
+        };
+        // 4人戦で、1席だけ違う強さ。基準は同じ強さ（0.25）
+        const easy = rate(['easy', 'normal', 'normal', 'normal'], [0]);
+        const strong = rate(['strong', 'normal', 'normal', 'normal'], [0]);
+        expect(easy).toBeLessThan(0.1);
+        expect(strong).toBeGreaterThan(easy + 0.15);
+        const weakVsNormal = rate(['normal', 'easy', 'easy', 'easy'], [1, 2, 3]);
+        expect(weakVsNormal).toBeLessThan(0.05);
     });
 });

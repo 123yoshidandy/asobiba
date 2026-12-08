@@ -168,7 +168,7 @@ describe('オンライン対戦（ゲームの定義）', () => {
         expect(view.currentPlayerId).toBe(clients.indexOf(other));
     });
 
-    it('リアルタイムモードの初期配置では、CPU は間を置いて1つずつ置く（届いたメッセージのたびに時刻を確かめる）', async () => {
+    it('リアルタイムモードの初期配置では、CPU は人間が置き終わってから、間を置いて1つずつ置く（届いたメッセージのたびに時刻を確かめる）', async () => {
         const server = createTestServer(game);
         const [a] = await server.createRoom(['あき']);
         await a.send('setSettings', { settings: { mode: 'realtime' } });
@@ -177,31 +177,41 @@ describe('オンライン対戦（ゲームの定義）', () => {
         await a.send('start');
         const view = () => a.last('state').view;
         const placedBy = (seat) => view().buildings.filter(b => b?.owner === seat).length + view().roads.filter(o => o === seat).length;
+        const cpuPlaced = () => placedBy(1) + placedBy(2);
         const ping = () => a.send('ping', { clientTime: 0 });
-        // 始めてすぐは、CPU は置かない。人間は順番を待たずに置ける
-        expect(placedBy(1) + placedBy(2)).toBe(0);
+        // 人間が置き終わるまでは、時間がたっても CPU は置かない
+        expect(cpuPlaced()).toBe(0);
         await a.send('command', { command: { type: 'build', piece: 'settlement', at: view().options.settlementSpots[0] } });
         expect(placedBy(0)).toBe(1);
-        expect(placedBy(1) + placedBy(2)).toBe(0);
+        for (let i = 0; i < 30; i++) {
+            server.clock.now += 1000;
+            await ping();
+        }
+        expect(cpuPlaced()).toBe(0);
+        // 人間が置き終わったところから、CPU の間を数える（開拓地は 4〜7秒で置く。置いたら、次の道まで間を置く）
+        for (const piece of ['road', 'settlement', 'road']) {
+            const { options } = view();
+            await a.send('command', { command: { type: 'build', piece, at: piece === 'road' ? options.roadSpots[0] : options.settlementSpots[0] } });
+        }
+        expect(placedBy(0)).toBe(4);
+        expect(view().phase).toBe('setup');
+        expect(cpuPlaced()).toBe(0);
         server.clock.now += 3900;
         await ping();
-        expect(placedBy(1) + placedBy(2)).toBe(0);
-        // 開拓地は 4〜7秒で置く。置いたら、次の道まで間を置く
+        expect(cpuPlaced()).toBe(0);
         server.clock.now += 3200;
         await ping();
         expect([placedBy(1), placedBy(2)]).toEqual([1, 1]);
         await ping();
         expect([placedBy(1), placedBy(2)]).toEqual([1, 1]);
-        // 時刻が進めば CPU は置き終わる。人間が置き終わるまでは初期配置のまま
-        for (let i = 0; i < 40; i++) {
+        // 時刻が進めば CPU も置き終わり、プレイが始まる
+        for (let i = 0; i < 40 && view().phase === 'setup'; i++) {
             server.clock.now += 1000;
             await ping();
         }
-        expect([placedBy(1), placedBy(2)]).toEqual([4, 4]);
-        expect(view().phase).toBe('setup');
-        expect(view().setup.placing).toEqual([0]);
-        await finishSetup([a]);
         expect(view().phase).toBe('play');
+        expect(placedBy(1)).toBeGreaterThanOrEqual(4);
+        expect(placedBy(2)).toBeGreaterThanOrEqual(4);
     });
 
     it('部屋はすべて公開で、モードと人数つきで一覧に出て、始まると消える', async () => {
