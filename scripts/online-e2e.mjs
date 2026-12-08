@@ -125,6 +125,9 @@ const BOARD_DRAWN = `(() => {
 })()`;
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+// タイトルの「オンラインで遊ぶ」ボタンの名前の候補（ゲームによって違う）
+const ONLINE_LABELS = ['オンラインで遊ぶ', 'オンライン対戦', 'オンライン', '対戦', '対戦する'];
+
 const FINISH_MAX_MOVES = 2000; // --finish で打つ手の上限（止まらないゲームの安全装置）
 
 export async function runE2E({ game, moves: requestedMoves = 6, shots = null, finish = false }) {
@@ -156,7 +159,8 @@ export async function runE2E({ game, moves: requestedMoves = 6, shots = null, fi
         await page.goto(url, { ready: READY });
         return page;
     };
-    const onlineButton = `[...document.querySelectorAll('button')].find(b => b.textContent.trim() === 'オンラインで遊ぶ')`;
+    // タイトルの入口のボタン：#online-button（独自のロビーのゲーム）か、よくある名前のボタン
+    const onlineButton = `(document.querySelector('#online-button, [data-online-entry]') ?? [...document.querySelectorAll('button')].find(b => ${JSON.stringify(ONLINE_LABELS)}.includes(b.textContent.trim())))`;
 
     try {
         chrome = await launchChrome({ port: chromePort });
@@ -164,7 +168,7 @@ export async function runE2E({ game, moves: requestedMoves = 6, shots = null, fi
         const b = await openPage(`http://127.0.0.1:${webPort}/?server=${server}`, 'B');
 
         // A：タイトルの「オンラインで遊ぶ」→ 名前 → 部屋を作る
-        check.ok('A: タイトルに「オンラインで遊ぶ」が見える', await a.eval(`(() => { const b = ${onlineButton}; return Boolean(b && !b.hidden && b.offsetParent !== null); })()`));
+        check.ok('A: タイトルにオンラインの入口のボタンが見える', await a.eval(`(() => { const b = ${onlineButton}; return Boolean(b && !b.hidden && b.offsetParent !== null); })()`));
         await a.eval(`${onlineButton}.click(); true`);
         await a.waitFor(`!document.querySelector('.netplay-lobby').hidden`);
         await type(a, '.netplay-lobby [data-ref=name]', 'あお');
@@ -212,7 +216,8 @@ export async function runE2E({ game, moves: requestedMoves = 6, shots = null, fi
         }
 
         // 手番の席のページから打つ。部屋の版が進み、両方のページに届くまで待つ
-        const roomKey = `${game}#${code}`;
+        // 部屋のキーは今は部屋番号だけ（移行前は ゲーム#部屋番号）。どちらでも探せるようにする
+        const roomKey = dev.store.rooms.has(code) ? code : `${game}#${code}`;
         let played = 0;
         for (let tries = 0; tries < moves * 4 && played < moves; tries++) {
             const room = dev.store.rooms.get(roomKey);
@@ -247,7 +252,7 @@ export async function runE2E({ game, moves: requestedMoves = 6, shots = null, fi
             const [mineA, mineB] = await Promise.all(['あお', 'みどり'].map(async (name) => (await dev.stats.get(name)).games[game]));
             const vsB = mineA?.vs.find((o) => o.name === 'みどり' && !o.cpu);
             const vsA = mineB?.vs.find((o) => o.name === 'あお' && !o.cpu);
-            check.ok('終わると A・B の両方の記録が1回ずつ増える（オンライン）', mineA?.plays === 1 && mineA.online === 1 && mineB?.plays === 1 && mineB.online === 1,
+            check.ok('終わると A・B の両方の記録が1回ずつ増える（オンライン）', mineA?.plays === 1 && mineA.online?.plays === 1 && mineB?.plays === 1 && mineB.online?.plays === 1,
                 JSON.stringify({ A: mineA, B: mineB }));
             // 協力のゲーム（定義の result が { coop: true }）は全員が同じ結果で、相手ごとの記録は残さない（docs/user-stats.md）
             const ended = dev.store.rooms.get(roomKey);
