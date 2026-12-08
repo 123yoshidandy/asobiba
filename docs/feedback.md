@@ -69,6 +69,11 @@ gh variable set FEEDBACK_TABLE_NAME --repo 123yoshidandy/web-games --body "$tabl
 
 ## ゲームの「要望・不具合」ボタン
 
-今は、各ゲームの `public/index.html` に、GitHub の Issue 作成ページへの `<a class="feedback-link" href="https://github.com/…/issues/new?title=…">` が1つずつ書いてある（共通の部品ではない）。アカウントなしで送れるようにするには、この `href` を `../feedback/?game=<ゲームの名前>` に、`target="_blank"` と `rel="noopener"` はそのままにして置き換える。`scripts/standards.mjs` の feedback の検査（docs/standards.md の11番）は、「web-games の Issue 作成ページへのリンクがあり、タイトルに [ゲーム名] が入っている」を見るので、検査も合わせて直す。
+各ゲームの `public/index.html` に、このページへの `<a class="… feedback-link" href="../feedback/?game=<フォルダ名>" target="_blank" rel="noopener">` が1つずつ書いてある（共通の部品ではない）。ゲームは `/web-games/<フォルダ名>/`、ページは `/web-games/feedback/` に置かれるので、`../feedback/` で届く。例外は2つ：
 
-GitHub のアカウントがある人は、ページに「GitHub で書く」のリンクを置けば、これまでどおり Issue を直接書ける。
+- **panel-de-pon**：プレイ中のメニューを `public/js/renderer.js` で作るので、リンクもそこに書く
+- **mine-blocks**：トップ画面とプレイ中の2つのボタンから、`public/js/feedback.js` が `window.open('../feedback/?game=mine-blocks')` で開く（前は、書いた内容を入れて GitHub の Issue 作成画面を開く独自のフォームだった。外した）
+
+`scripts/standards.mjs` の feedback の検査（docs/standards.md の11番）は、HTML・JS に `../feedback/?game=<フォルダ名>` があるかを見る。
+
+GitHub のアカウントがある人向けに、ページに「GitHub で書く」のリンクを置けば、これまでどおり Issue を直接書ける（まだ置いていない）。

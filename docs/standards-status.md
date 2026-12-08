@@ -46,8 +46,8 @@
 | 23 | log | 履歴 | 推奨 | 129 | 0 | 0 | — |
 | 25 | hint | アシスト | 推奨 | 128 | 0 | 1 | — |
 | 26 | debug-hook | 確かめる口 | 推奨 | 129 | 0 | 0 | — |
-| 27 | game-definition | オンラインの定義 | 推奨 | 129 | 0 | 0 | — |
-| 28 | game-definition-test | 定義のテスト | 推奨 | 129 | 0 | 0 | — |
+| 27 | game-definition | オンラインの定義 | 推奨 | 128 | 0 | 1 | — |
+| 28 | game-definition-test | 定義のテスト | 推奨 | 128 | 0 | 1 | — |
 | 32 | reduced-motion | 動きを減らす | 推奨 | 129 | 0 | 0 | — |
 | 35 | cpu-match | CPU 同士の対戦 | 推奨 | 126 | 0 | 3 | — |
 | 36 | readme | README の節 | 推奨 | 129 | 0 | 0 | — |
@@ -55,7 +55,7 @@
 | 40 | effects | 効果音 | 推奨 | 129 | 0 | 0 | — |
 | 24 | undo | 待った | ゲームによる | 42 | 70 | 17 | 次の 59 本以外すべて：burgle-bros, chess, dobble, dune-imperium, flash-point, forbidden-desert, forbidden-island, ghost-stories, go, gomoku, halli-galli, hashi, horrified, ingenious, jaipur, kakuro, katan, kingdom-builder, lightup, lost-cities, lucky-numbers, machi-koro, mine-blocks, nimmt, no-thanks, nonogram, numberlink, nurikabe, onitama, panel-de-pon, pokemon-battle, pokemon-card-game, pokemon-ierukana, quacks, quoridor, reversi, ricochet-robots, schotten-totten, sea-salt-paper, set, shikaku, shogi, skull, sky-team, slitherlink, small-world, spirit-island, splendor, splendor-duel, star-realms, stone-age, sudoku, sushi-go, tents, terra-mystica, the-game, third-force, tsuro, ubongo |
 | 17 | cpu | CPU 対戦 | ゲームによる | 126 | 0 | 3 | — |
-| 29 | online | オンライン対戦 | ゲームによる | 129 | 0 | 0 | — |
+| 29 | online | オンライン対戦 | ゲームによる | 128 | 0 | 1 | — |
 | 33 | rotate | 縦持ちで横のゲーム | ゲームによる | 5 | 0 | 124 | — |
 
 ## ゲームごと
@@ -163,6 +163,8 @@
 | pokemon-card-game | undo | 山札・手札・サイドが隠れていて、引く・混ぜる・コインの乱数もあるので、戻すと有利になる | ✗ |
 | pokemon-ierukana | cpu | ひとりで図鑑を埋める暗記クイズで、競う相手がいない（CPU の相手は要らない） | ✗ |
 | pokemon-ierukana | undo | 名前を答えて図鑑を埋めるクイズで、回答の取り消しは意味がない | ✗ |
+| pokemon-ierukana | game-definition | 日をまたいで埋める図鑑なので、短い対戦向けの部屋（netplay の定義）は使わず、合言葉で開く共有図鑑（server/src/dex.js の HTTP API）にした（#60） | ✗ |
+| pokemon-ierukana | online | 部屋のオンライン対戦はない。みんなで遊ぶのは、合言葉で開く共有図鑑（HTTP API で読み書きし、開いている間は数秒ごとに読む）（#60） | ✗ |
 | set | undo | 早い者勝ちのリアルタイムのゲームで、取った組を戻すと時間を巻き戻せてしまう | ✗ |
 | spirit-island | undo | 同時に進める協力ゲームで、山から引いたカードや恐怖カードを見てからやり直せてしまうため、待ったを置かない | ✗ |
 | third-force | undo | 対戦中に操作がない（戦術を出したら、あとは決まった対戦を見るだけ）。戦術の編集は、行ごとの ON/OFF・複製・削除で直す | ✗ |
@@ -254,7 +256,7 @@
 | patchwork | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✗ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | n/a | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | pokemon-battle | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | n/a | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | n/a | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | n/a | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | pokemon-card-game | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | n/a | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| pokemon-ierukana | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | n/a | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | n/a | n/a | ✓ | n/a | ✓ | ✓ | ✓ | n/a | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | n/a | ✓ | n/a | ✓ | ✓ | ✓ | ✓ | ✓ |
+| pokemon-ierukana | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | n/a | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | n/a | n/a | ✓ | n/a | ✓ | ✓ | ✓ | n/a | ✓ | ✓ | n/a | n/a | n/a | ✓ | ✓ | ✓ | n/a | ✓ | n/a | ✓ | ✓ | ✓ | ✓ | ✓ |
 | port-royal | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✗ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | n/a | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | power-grid | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✗ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | n/a | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | puerto-rico | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✗ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | n/a | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |

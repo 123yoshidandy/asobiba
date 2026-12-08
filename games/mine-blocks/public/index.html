@@ -340,35 +340,6 @@
             <p class="countdown-number" id="onlineCountdownNumber">3</p>
         </div>
 
-        <!-- ご意見・不具合の報告：書いた内容を入れて GitHub の Issue 作成画面を開く -->
-        <div class="modal" id="feedbackModal">
-            <div class="modal-content feedback-content" role="dialog" aria-labelledby="feedbackHeading">
-                <button id="feedbackClose" class="hint-close" type="button" aria-label="閉じる">×</button>
-                <h2 id="feedbackHeading">ご意見・不具合</h2>
-                <form id="feedbackForm">
-                    <div class="feedback-kinds" role="radiogroup" aria-label="種類">
-                        <label><input type="radio" name="feedbackKind" value="bug" checked><span>不具合</span></label>
-                        <label><input type="radio" name="feedbackKind" value="idea"><span>ご意見・要望</span></label>
-                    </div>
-                    <label class="online-field">
-                        <span>ひとことで</span>
-                        <input id="feedbackTitle" type="text" maxlength="80" required placeholder="例：ピースが置けるはずなのに置けない">
-                    </label>
-                    <label class="online-field">
-                        <span>くわしく（任意）</span>
-                        <textarea id="feedbackBody" rows="4" maxlength="2000" placeholder="どの画面で、何をしたら、どうなったか"></textarea>
-                    </label>
-                    <label class="feedback-attach">
-                        <input id="feedbackAttach" type="checkbox" checked>
-                        <span>遊んでいた問題と端末の情報を添える</span>
-                    </label>
-                    <pre class="feedback-context" id="feedbackContext"></pre>
-                    <p class="result-note feedback-note">GitHub の画面が開きます。内容を確かめて送信してください（GitHub のアカウントが必要です）</p>
-                    <button type="submit" class="primary-button feedback-submit">GitHub で報告する</button>
-                </form>
-            </div>
-        </div>
-
         <!-- 画面下に出す短いお知らせ -->
         <div class="toast" id="toast" role="status" hidden></div>
 

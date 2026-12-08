@@ -155,3 +155,28 @@ test('packages/pwa の形：sw.js が importScripts で読む本体も見て、�
         rmSync(dir, { recursive: true, force: true });
     }
 });
+
+test('要望・不具合は、自分のフォルダ名を付けた要望・不具合のページへのリンクで ✓ にする（GitHub の Issue 作成ページは ✗）', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'standards-feedback-'));
+    try {
+        const make = (name, html, js = '') => {
+            const pub = join(dir, name, 'public');
+            mkdirSync(join(pub, 'js'), { recursive: true });
+            writeFileSync(join(dir, name, 'package.json'), JSON.stringify({ scripts: { test: 'vitest run' } }));
+            writeFileSync(join(pub, 'manifest.webmanifest'), JSON.stringify({ name: 'ゲーム' }));
+            writeFileSync(join(pub, 'index.html'), html);
+            writeFileSync(join(pub, 'js', 'main.js'), js);
+        };
+        make('link', '<a class="icon-btn feedback-link" href="../feedback/?game=link" target="_blank" rel="noopener">');
+        make('script', '<button id="feedbackButton"></button>', "window.open('../feedback/?game=script', '_blank', 'noopener');");
+        make('github', '<a class="feedback-link" href="https://github.com/123yoshidandy/web-games/issues/new?title=%5B%E3%82%B2%E3%83%BC%E3%83%A0%5D+">');
+        make('other', '<a class="feedback-link" href="../feedback/?game=link">');
+        const feedback = (name) => evaluateGame(dir, name).results.feedback;
+        assert.equal(feedback('link'), OK);
+        assert.equal(feedback('script'), OK, 'JS から開く形（mine-blocks）も認める');
+        assert.equal(feedback('github'), NG);
+        assert.equal(feedback('other'), NG, 'ほかのゲームの名前では ✗');
+    } finally {
+        rmSync(dir, { recursive: true, force: true });
+    }
+});

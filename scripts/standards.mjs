@@ -156,15 +156,8 @@ export const ITEMS = [
     },
     {
         id: 'feedback', name: '要望・不具合の報告', category: '画面の流れ', level: '必須',
-        check: (c) => {
-            const text = c.html + c.js;
-            if (!/github\.com\/123yoshidandy\/web-games\/issues\/new/.test(text)) return NG;
-            const name = c.manifest?.name;
-            if (!name) return NG;
-            // タイトルに [ゲーム名] が入っている（そのまま・URL エンコード・URLSearchParams の形も認める）
-            const params = new URLSearchParams({ title: `【要望・不具合】[${name}] ` }).toString();
-            return yes(text.includes(`[${name}]`) || text.includes(encodeURIComponent(`[${name}]`)) || text.includes(params));
-        }
+        // 要望・不具合のページ（_site/feedback/。docs/feedback.md）を、自分のフォルダ名を付けて開く
+        check: (c) => yes((c.html + c.js).includes(`../feedback/?game=${c.game}`))
     },
     {
         id: 'home', name: 'タイトルへ戻る', category: '画面の流れ', level: '必須',

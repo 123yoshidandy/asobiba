@@ -111,14 +111,7 @@ const elements = {
     topSound: document.getElementById('topSound'),
     assistButton: document.getElementById('hint'),
     feedbackButton: document.getElementById('feedbackButton'),
-    topFeedback: document.getElementById('topFeedback'),
-    feedbackModal: document.getElementById('feedbackModal'),
-    feedbackClose: document.getElementById('feedbackClose'),
-    feedbackForm: document.getElementById('feedbackForm'),
-    feedbackTitle: document.getElementById('feedbackTitle'),
-    feedbackBody: document.getElementById('feedbackBody'),
-    feedbackAttach: document.getElementById('feedbackAttach'),
-    feedbackContext: document.getElementById('feedbackContext')
+    topFeedback: document.getElementById('topFeedback')
 };
 
 // ボードとブロックコンテナをクリア

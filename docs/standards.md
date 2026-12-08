@@ -56,7 +56,7 @@ web-games のゲームは、作った時期と作りがまちまちで、同じ�
 | 8 | portal-link | ゲーム一覧へのリンク | 画面の流れ | 必須 | タイトル画面に `<a class="portal-link" href="../">← ゲーム一覧</a>` がある（JS で作ってもよい） | HTML と JS の `class="…portal-link…"` と `href="../"`。タイトル画面の中にあるかまでは見ない |
 | 9 | title | タイトル画面 | 画面の流れ | 必須 | 設定（人数・強さなど）を選んで始める画面がある | `id="screen-title"`、前からの書き方の `id="title-screen"`・`id="screen-setup"`・`id="topScreen"`・`class="title-screen"`・`function showTitle`（HTML と JS）。**要統一** |
 | 10 | help | 遊び方 | 画面の流れ | 必須 | 遊び方を、タイトル画面とプレイ中の両方から開ける | `id="open-help-title"` と `id="open-help-game"` の両方か、「遊び方」「ルール」を含む button・a が2つ以上（HTML と JS）。**要統一** |
-| 11 | feedback | 要望・不具合の報告 | 画面の流れ | 必須 | プレイ中に、要望・不具合の Issue を開けるリンクがある。タイトルにゲーム名を入れる（【要望・不具合】[ゲーム名] ）。mine-blocks のようにフォームから開く形もよい | HTML・JS に、web-games の Issue 作成ページへのリンクがあり、タイトルに [ゲーム名] が入っている |
+| 11 | feedback | 要望・不具合の報告 | 画面の流れ | 必須 | プレイ中に、要望・不具合のページ（`/feedback/`。GitHub のアカウントなしで送れる。docs/feedback.md）を新しいタブで開けるリンクがある。`?game=<フォルダ名>` でゲームを伝える。mine-blocks のように JS から開く形もよい | HTML・JS に `../feedback/?game=<フォルダ名>` がある |
 | 12 | home | タイトルへ戻る | 画面の流れ | 必須 | プレイ中からタイトル画面へ戻れる | `id="home…"`・aria-label の「ホーム」「タイトル」「メニュー」・「ホームに戻る」「タイトルへ」など。**要統一** |
 | 13 | result | 結果と「もう一度」 | 画面の流れ | 推奨 | 終局で結果を出し、同じ設定で再戦できる | 「もう一度」「再戦」「新しい対局」などの文言 |
 | 14 | resume | 続きから | 遊び | 必須 | 途中経過を保存し、タイトル画面から「続きから」で再開できる | 「続きから」の文言 |
@@ -95,7 +95,7 @@ web-games のゲームは、作った時期と作りがまちまちで、同じ�
 |---|---|---|
 | title | タイトル画面の要素は `id="screen-title"`（87本がこれ） | `#title-screen`（server なしの6本）・`#screen-setup`（lucky-numbers）・`#topScreen`（mine-blocks）・JS で作る `.title-screen`（dominion）・`showTitle()`（panel-de-pon） |
 | help | 遊び方を開くボタンは、タイトル画面に `id="open-help-title"`、プレイ中に `id="open-help-game"`。遊び方の中身は `id="help"` | 「遊び方」「ルール」の button・a が2つ以上 |
-| feedback | プレイ中の遊び方ボタンの直後に、ゲーム名をタイトルに入れた Issue 作成ページへのリンクを置く（class に `feedback-link` を付ける） | mine-blocks はフォーム（`public/js/feedback.js`）から開く |
+| feedback | プレイ中の遊び方ボタンの直後に、`<a class="… feedback-link" href="../feedback/?game=<フォルダ名>" target="_blank" rel="noopener">` を置く | mine-blocks は2つのボタンから JS（`public/js/feedback.js`）で開く。panel-de-pon は `renderer.js` のメニューに書く |
 | home | プレイ中からタイトルへ戻るボタンは `id="home"`（結果の画面からは `id="result-home"`） | aria-label の「ホーム」など |
 | sound-toggle | 音の ON/OFF のボタンは `<button type="button" class="sound-toggle" aria-pressed="true">` で、押すと `toggleAll()`（タイトル画面は「サウンド」の文字、プレイ中はスピーカーのアイコンに `aria-label="サウンド"`。保存は `<頭>.sound`。`packages/sound/README.md` の「音の ON/OFF」） | 独自の音の3本の、自前の切り替え |
 | pwa-test | `test/pwa.test.js` で `describePwa(公開するフォルダ, { css })` を呼ぶ。CSS の場所が `css/style.css` でなければ `css` で渡す | 同じ（自前の PWA のテストは認めない。`pending` は直すまでの印で、残っている間は ✗） |
