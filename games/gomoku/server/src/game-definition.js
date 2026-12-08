@@ -13,7 +13,7 @@
  * - CPU は考えた時間も自分の時計で使い、人の手番はそのあとから数える
  */
 
-import Game, { PLAYERS, COMMAND_FIELDS, CLOCK_PRESETS, normalizeOptions, clockOption } from '../../public/js/game.js';
+import Game, { PLAYERS, COMMAND_FIELDS, CLOCK_PRESETS, VARIANTS, normalizeOptions, clockOption } from '../../public/js/game.js';
 import { SIZES } from '../../public/js/rules.js';
 import { createGameView } from '../../public/js/game-view.js';
 import { runCpuStep, isCpuTurn } from '../../public/js/cpu-player.js';
@@ -29,12 +29,13 @@ export default {
     // 乱数は先手（黒）の席を決めるだけで、隠れた情報も先の乱数もない
     perfectInformation: true,
 
-    // ロビーで決める盤の大きさ（文字で持つ。'15'・'10'）と持ち時間（CLOCK_PRESETS の名前。既定はなし）
+    // ロビーで決める盤の大きさ（文字で持つ。'15'・'10'）と持ち時間（CLOCK_PRESETS の名前。既定はなし）と遊び方（VARIANTS の名前。既定はふつう）
     settings: {
-        defaults: () => ({ size: DEFAULT_SIZE, clock: 'none' }),
+        defaults: () => ({ size: DEFAULT_SIZE, clock: 'none', variant: 'standard' }),
         validate: (patch, current) => ({
             size: SIZES.map(String).includes(String(patch?.size)) ? String(patch.size) : current?.size ?? DEFAULT_SIZE,
-            clock: Object.hasOwn(CLOCK_PRESETS, patch?.clock) ? patch.clock : current?.clock ?? 'none'
+            clock: Object.hasOwn(CLOCK_PRESETS, patch?.clock) ? patch.clock : current?.clock ?? 'none',
+            variant: Object.hasOwn(VARIANTS, patch?.variant) ? patch.variant : current?.variant ?? 'standard'
         })
     },
 
@@ -42,12 +43,13 @@ export default {
     create: ({ players, settings, random, now }) => {
         const clock = clockOption(settings?.clock);
         const seed = Math.floor((random ?? Math.random)() * 2 ** 32);
-        const merged = { seed, ...(settings?.size ? { size: Number(settings.size) } : {}), ...(clock ? { clock } : {}) };
+        const variant = Object.hasOwn(VARIANTS, settings?.variant) ? settings.variant : 'standard';
+        const merged = { seed, ...(settings?.size ? { size: Number(settings.size) } : {}), ...(clock ? { clock } : {}), variant };
         let checked;
         try {
             checked = normalizeOptions(merged);
         } catch {
-            checked = normalizeOptions(clock ? { seed, clock } : { seed });
+            checked = normalizeOptions({ seed, ...(clock ? { clock } : {}), variant });
         }
         const game = new Game(players.map(p => ({ ...p, cpuLevel: p.isCPU ? ROOM_CPU_LEVEL : null })), checked);
         game.turnStartedAt = now ?? 0;

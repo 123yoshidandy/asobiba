@@ -10,7 +10,9 @@
 
 import LocalGameController, { loadSavedGame, clearSavedGame } from './game-controller.js';
 import { normalizeLevel, decide, suggest } from './cpu-player.js';
-import { REASONS, CLOCK_PRESETS } from './game.js';
+import { REASONS, CLOCK_PRESETS, VARIANTS } from './game.js';
+import { CHESS960_COUNT, chess960Rank } from './rules.js';
+import { createSeed } from './random.js';
 import { reading, isLow, formatClock } from './clock.js';
 import { symbolsSvg, pieceSvg, PIECE_NAME, COLOR_NAME } from './art.js';
 import { music } from './music.js';
@@ -38,14 +40,15 @@ const nameOf = (index) => FILES[index % 8] + (8 - Math.floor(index / 8));
 const colorOfCode = (code) => (code === code.toUpperCase() ? 0 : 1);
 
 function loadSettings() {
-    const defaults = { mode: 'cpu', level: 'normal', color: 'w', clock: 'none' };
+    const defaults = { mode: 'cpu', level: 'normal', color: 'w', clock: 'none', variant: 'standard' };
     try {
         const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
         return {
             mode: ['cpu', 'two'].includes(saved.mode) ? saved.mode : defaults.mode,
             level: normalizeLevel(saved.level ?? defaults.level),
             color: ['w', 'b'].includes(saved.color) ? saved.color : defaults.color,
-            clock: Object.hasOwn(CLOCK_PRESETS, saved.clock) ? saved.clock : defaults.clock
+            clock: Object.hasOwn(CLOCK_PRESETS, saved.clock) ? saved.clock : defaults.clock,
+            variant: Object.hasOwn(VARIANTS, saved.variant) ? saved.variant : defaults.variant
         };
     } catch {
         return defaults;
@@ -135,7 +138,10 @@ export default class UI {
             cpuStepDelayMs: 600,
             minPlayers: 2,
             maxPlayers: 2,
-            settings: [{ key: 'clock', label: '持ち時間', options: CLOCK_OPTIONS }],
+            settings: [
+                { key: 'clock', label: '持ち時間', options: CLOCK_OPTIONS },
+                { key: 'variant', label: '遊び方', options: Object.entries(VARIANTS).map(([value, v]) => ({ value, label: v.label })) }
+            ],
             onStart: (controller) => this.begin(controller),
             onUpdate: () => this.render(),
             onError: (message) => {
@@ -211,7 +217,9 @@ export default class UI {
             ? [{ name: '白', isCPU: false }, { name: '黒', isCPU: false }]
             : [{ name: currentUser() || 'あなた', isCPU: false }, { name: 'CPU', isCPU: true, cpuLevel: level }];
         if (mode === 'cpu' && color === 'b') players.reverse();
-        this.startGame({ players, options: { ...(clock ? { clock } : {}), startedAt: Date.now() } });
+        // チェス960 は、並びの番号（0〜959）をくじで決めて記録に入れる
+        const variant = this.settings.variant === 'chess960' ? { variant: 'chess960', startPos: createSeed() % CHESS960_COUNT } : {};
+        this.startGame({ players, options: { ...(clock ? { clock } : {}), ...variant, startedAt: Date.now() } });
     }
 
     stopGame() {
@@ -236,6 +244,7 @@ export default class UI {
         pick('#cpu-level', 'level');
         pick('#color', 'color');
         pick('#clock', 'clock');
+        pick('#variant', 'variant');
         $('#start').addEventListener('click', () => this.newGame());
         $('#online-button').addEventListener('click', () => this.online.open());
         $('#resume').addEventListener('click', () => {
@@ -380,7 +389,7 @@ export default class UI {
     // ---- タイトル・遊び方 ----
 
     renderSetup() {
-        const { mode, level, color, clock } = this.settings;
+        const { mode, level, color, clock, variant } = this.settings;
         if (!$('#clock').children.length) {
             $('#clock').innerHTML = CLOCK_OPTIONS.map(o => `<button type="button" role="radio" data-value="${o.value}">${o.label}</button>`).join('');
         }
@@ -389,6 +398,8 @@ export default class UI {
         mark('#cpu-level', level);
         mark('#color', color);
         mark('#clock', clock);
+        mark('#variant', variant);
+        $('#variant-desc').textContent = VARIANTS[variant].desc;
         document.querySelectorAll('.cpu-only').forEach(el => el.classList.toggle('off', mode !== 'cpu'));
     }
 
@@ -420,6 +431,9 @@ export default class UI {
             <p><strong>キャスリング</strong>：キングを2マス横へ動かし、その側のルークをキングの反対側へ移します。キングとそのルークがまだ動いておらず、間に駒がなく、キングがチェックされておらず、キングが通る升と着く升が攻撃されていないときだけできます。キングを2マス動かすと指せます。</p>
             <p><strong>アンパッサン</strong>：相手のポーンが2マス進んで自分のポーンの真横に来たら、その直後の1手だけ、通り過ぎた升へ斜めに進んで取れます。</p>
             <p><strong>プロモーション</strong>：ポーンが最後の段に着いたら、クイーン・ルーク・ビショップ・ナイトのどれかに必ず成ります。</p>
+            <h3>遊び方：チェス960</h3>
+            <p>タイトル画面（オンラインはロビー）で選べます。1段目の駒の並びが、<strong>960通り</strong>の中からくじで決まります（黒は白と鏡写し）。2つのビショップは別の色の升に、キングは2つのルークの間に置かれます。ポーンの並びと、駒の動き・勝ち負けはふつうのチェスと同じです。定跡を覚えていても役に立たないので、最初の1手から自分で考える勝負です。</p>
+            <p><strong>キャスリング</strong>：決まりはふつうと同じで、終わるとキングは g 列（短い側）か c 列（長い側）、ルークはその内側（f 列か d 列）に来ます。キングを選んで、<strong>キャスリングするルークの升</strong>を押すと指せます（キングの行き先の升が、ほかの手と紛れなければ、その升でも指せます）。キングかルークが動かないこともあります。棋譜の欄の最初に、並びの番号が出ます。CPU とも遊べます。</p>
             <h3>チェックと引き分け</h3>
             <p>キングが攻撃されている状態をチェックといい、すぐに外さなければなりません。指せる手がなく、チェックもされていないときは<strong>ステイルメイト</strong>で引き分けです。</p>
             <p>ほかに、同じ局面が3回現れたとき、50手ずつポーンを動かさず駒も取らなかったとき、どちらもメイトできない駒しか残っていないとき（キング同士など）、引き分けの提案を受けたときも引き分けです。投了するとその場で負けです。</p>
@@ -608,7 +622,7 @@ export default class UI {
     renderMoves(view) {
         const el = $('#moves');
         if (!view.sans.length) {
-            el.innerHTML = '<span class="moves-empty">棋譜</span>';
+            el.innerHTML = view.variant === 'chess960' ? `<span class="moves-empty">チェス960・No.${view.startPos}（${chess960Rank(view.startPos)}）</span>` : '<span class="moves-empty">棋譜</span>';
             return;
         }
         // 開始の局面が黒番なら、1手目は「1... 」から
@@ -686,7 +700,8 @@ export default class UI {
                 : winner === v.you ? 'あなたの勝ち' : `${this.seatLabel(v, winner)}の勝ち`;
         $('#result-title').textContent = title;
         const moves = Math.ceil(v.sans.length / 2);
-        $('#result-text').textContent = `${REASONS[reason]}${reason === 'resign' && winner !== null ? `（${this.seatLabel(v, 1 - winner)}）` : ''}・${moves}手`;
+        const variant = v.variant === 'chess960' ? `・チェス960（No.${v.startPos}）` : '';
+        $('#result-text').textContent = `${REASONS[reason]}${reason === 'resign' && winner !== null ? `（${this.seatLabel(v, 1 - winner)}）` : ''}・${moves}手${variant}`;
         $('#result').showModal();
     }
 

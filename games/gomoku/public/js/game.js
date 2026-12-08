@@ -9,6 +9,11 @@
  * - 盤が埋まったら引き分け。投了もできる
  * - どちらの席が黒か（options.black）は、決めていなければシード（options.seed）で決める。シードはこれにしか使わない
  *
+ * 遊び方（options.variant。ふつうは記録に入れない）
+ * - standard：上のルール
+ * - vanish（消える石）：盤に置ける自分の石は VANISH_LIMIT 個まで。それより多く置くと、自分のいちばん古い石が先に消えてから置かれる
+ *   （消える石の点には置けない）。並びは置いたあとの盤で見る。盤は埋まらないので、VANISH_MAX_MOVES 手で引き分け
+ *
  * 操作（applyCommand）
  * - move { sq }：手番の人が石を置く
  * - resign：投了（手番でなくてもよい）
@@ -30,6 +35,15 @@ const MAX_EVENTS = 150;
 export const COMMAND_FIELDS = { move: ['sq'], resign: [] };
 
 export const DEFAULT_OPTIONS = { size: 15 };
+
+// 遊び方（タイトル画面とロビー）。name は結果などに出す名前、desc はタイトルの1行の説明
+export const VARIANTS = {
+    standard: { label: 'ふつう', name: 'ふつう', desc: '石は置いたまま。5つ並べたら勝ち' },
+    vanish: { label: '消える石', name: '消える石', desc: '自分の石は7つまで。8つ目で一番古い石が消える' }
+};
+export const VANISH_LIMIT = 7;
+export const VANISH_MAX_MOVES = 200;
+export const variantOf = (options) => (options?.variant === 'vanish' ? 'vanish' : 'standard');
 
 // 持ち時間の選び方（タイトル画面とロビー。この順に並べる。名前を '3' のような数字だけにすると、オブジェクトの中で 'none' より前に並んでしまう）
 // 切れ負けと、フィッシャー（1手ごとに秒を足す）
@@ -54,8 +68,10 @@ export function normalizeOptions(options = {}) {
     if (!Number.isInteger(seed) || seed < 0 || seed >= 2 ** 32) throw new Error('シードが正しくありません');
     const black = options.black ?? blackSeatOf(seed);
     if (black !== 0 && black !== 1) throw new Error('黒の席が正しくありません');
+    const variant = options.variant ?? 'standard';
+    if (!Object.hasOwn(VARIANTS, variant)) throw new Error('遊び方が正しくありません');
     const clock = normalizeClock(options.clock);
-    return clock ? { size, seed, black, clock } : { size, seed, black };
+    return { size, seed, black, ...(clock ? { clock } : {}), ...(variant !== 'standard' ? { variant } : {}) };
 }
 
 export default class Game {
@@ -70,6 +86,8 @@ export default class Game {
         this.size = this.options.size;
         this.blackSeat = this.options.black;
         this.board = createBoard(this.size);
+        this.variant = variantOf(this.options);
+        this.stones = [[], []];                             // 席ごとに、盤にある石を置いた順に（消える石で使う）
         this.current = this.blackSeat;
         this.moveNumber = 0;
         this.phase = 'play';                                // play → end
@@ -173,24 +191,40 @@ export default class Game {
         if (playerId !== this.current) return this.fail('今はあなたの番ではありません');
         const { sq } = command;
         if (!Number.isInteger(sq) || sq < 0 || sq >= this.size * this.size) return this.fail('点が正しくありません');
-        if (this.board[sq] !== EMPTY) return this.fail('そこには石があります');
+        if (this.board[sq] !== EMPTY) return this.fail(sq === this.vanishNext(playerId) ? '次に消える石の点には置けません' : 'そこには石があります');
         this.play(playerId, sq);
         this.commands.push({ playerId, command: { type: 'move', sq } });
         return true;
     }
 
+    // 消える石で、次にその席が置くと消える石（なければ null）
+    vanishNext(seat) {
+        if (this.variant !== 'vanish' || this.stones[seat].length < VANISH_LIMIT) return null;
+        return this.stones[seat][0];
+    }
+
     play(seat, sq) {
         const color = this.colorOf(seat);
+        const gone = this.vanishNext(seat);
+        if (gone !== null) {
+            this.stones[seat].shift();
+            this.board[gone] = EMPTY;
+            this.pushEvent({ type: 'vanish', seat, sq: gone });
+        }
+        this.stones[seat].push(sq);
         this.board[sq] = color;
         this.moveNumber++;
         this.lastMove = { seat, sq };
         this.current = 1 - seat;
-        this.log(`${this.moveNumber}. ${COLOR_NAME[color]}：${sqName(sq, this.size)}`);
+        this.log(`${this.moveNumber}. ${COLOR_NAME[color]}：${sqName(sq, this.size)}${gone !== null ? `（${sqName(gone, this.size)} が消える）` : ''}`);
         this.pushEvent({ type: 'move', seat, sq });
         const line = winningLine(this.board, this.size, sq);
         if (line) {
             this.end({ winner: seat, reason: 'five', line });
             this.log(`五つ並びました。${resultText(this)}`);
+        } else if (this.variant === 'vanish' && this.moveNumber >= VANISH_MAX_MOVES) {
+            this.end({ winner: null, reason: 'draw', line: null });
+            this.log(`${VANISH_MAX_MOVES}手に達しました。引き分け`);
         } else if (isFull(this.board)) {
             this.end({ winner: null, reason: 'draw', line: null });
             this.log('盤が埋まりました。引き分け');

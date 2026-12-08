@@ -8,6 +8,11 @@
  * 早い者勝ちのゲームなので、操作には時刻 t（対戦の始まりからのミリ秒）が付く。時刻は記録に入り、記録から同じ展開を再現できる
  * ロジックは時計を見ない。t は操作を送る側（ローカルの時計・サーバーの時計）が決める
  * 断る操作は状態を変えない（判定をすべて済ませてから変える）
+ *
+ * 遊び方（options.variant。ふつうは 'standard'）
+ * - race（先取）：先に RACE_TARGET 点を取った人が勝ち（ひとりなら、その点までのタイム）。山札が尽きたら、ふつうと同じく終わり
+ * - puzzle（全部見つけろ）：場の 12 枚は最後まで変わらない（山札なし）。シードから、セットがちょうど PUZZLE_SETS 組ある 12 枚を選ぶ
+ *   見つかったセットは、もう取れない（断る。点も減らない）。全部見つかったら終わり。見つけた人に1点（対戦では早い者勝ち）
  */
 
 import { createRandom, shuffle } from './random.js';
@@ -20,6 +25,15 @@ export const LOCK_MS = 3000;        // セットでない3枚を取ったら、�
 export const WRONG_PENALTY = 1;     // セットでない3枚を取ったら1点減らす（0 より下にはしない）
 export const HINT_COST = 1;         // CPU・オンラインの対戦で、ヒントを使うと1点減らす（タイムアタックはベストに数えない）
 export const MODES = ['solo', 'cpu', 'online'];
+export const RACE_TARGET = 6;
+export const PUZZLE_SETS = 6;
+// 遊び方（タイトル画面とロビー）。name は結果などに出す名前、desc はタイトルの1行の説明
+export const VARIANTS = {
+    standard: { label: 'ふつう', name: 'ふつう', desc: '山札がなくなるまで。セットの多い人の勝ち' },
+    race: { label: '先取', name: `${RACE_TARGET}点先取`, desc: `先に${RACE_TARGET}点取った人の勝ち。ひとりなら${RACE_TARGET}セットまでのタイム` },
+    puzzle: { label: '全部見つけろ', name: '全部見つけろ', desc: `場の12枚は変わりません。隠れた${PUZZLE_SETS}組のセットを全部見つけよう` }
+};
+export const normalizeVariant = (id) => (Object.hasOwn(VARIANTS, id) ? id : 'standard');
 export const LEVELS = ['easy', 'normal', 'strong'];
 // 旧い強さの名前（hard など）を今の名前に読み替える（保存・部屋の設定・画面で読むときに通す）
 const OLD_LEVELS = { hard: 'strong', expert: 'strong', master: 'strong', practice: 'easy', novice: 'easy' };
@@ -82,15 +96,27 @@ export function describeTrio(cards) {
     });
 }
 
+// 全部見つけろの場：山札を混ぜ直しながら、セットがちょうど PUZZLE_SETS 組ある 12 枚を探す（同じシードなら同じ場）
+export function puzzleBoard(random) {
+    const cards = Array.from({ length: DECK_SIZE }, (_, i) => i);
+    for (let tries = 0; tries < 100000; tries++) {
+        const board = shuffle(cards, random).slice(0, BOARD_SIZE);
+        if (findSets(board).length === PUZZLE_SETS) return board;
+    }
+    throw new Error('全部見つけろの場を作れませんでした');
+}
+
 export default class Game {
-    // players: [{ name, isCPU }]、options: { seed, mode, level }
-    constructor(players, { seed = 1, mode = 'solo', level = 'normal' } = {}) {
+    // players: [{ name, isCPU }]、options: { seed, mode, level, variant }
+    constructor(players, { seed = 1, mode = 'solo', level = 'normal', variant = 'standard' } = {}) {
         if (!Array.isArray(players) || players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) {
             throw new Error('人数が正しくありません');
         }
         this.seed = seed >>> 0;
         this.mode = MODES.includes(mode) ? mode : 'solo';
         this.level = normalizeLevel(level);
+        this.variant = normalizeVariant(variant);
+        this.found = [];      // 全部見つけろ：見つかったセット { seat, cards（小さい順） }
         this.players = players.map((player, seat) => ({
             seat,
             name: String(player.name ?? `P${seat + 1}`),
@@ -117,8 +143,25 @@ export default class Game {
         this.lastError = null;
         this.result = null;
 
+        if (this.variant === 'puzzle') {
+            this.board = puzzleBoard(random);
+            this.deck = [];
+            return;
+        }
         this.dealTo(BOARD_SIZE);
         this.ensureSet(0);
+    }
+
+    // 今取れるセット（全部見つけろでは、見つかったものを除く）
+    availableSets() {
+        const sets = findSets(this.board);
+        if (this.variant !== 'puzzle') return sets;
+        return sets.filter(set => !this.isFound(set));
+    }
+
+    isFound(cards) {
+        const key = [...cards].sort((a, b) => a - b).join(',');
+        return this.found.some(entry => entry.cards.join(',') === key);
     }
 
     static replay(players, options, commands) {
@@ -163,6 +206,7 @@ export default class Game {
         if (new Set(cards).size !== 3) return this.fail('3枚を選んでください');
         if (!cards.every(card => this.board.includes(card))) return this.fail('そのカードはもう場にありません');
         if (t < player.lockUntil) return this.fail('少し待ってから取れます');
+        if (this.variant === 'puzzle' && isSet(...cards) && this.isFound(cards)) return this.fail('そのセットはもう見つかっています');
 
         const picked = [...cards];
         this.record(player.seat, { type: 'claim', cards: picked, t });
@@ -179,6 +223,19 @@ export default class Game {
         player.score += 1;
         this.log(`${player.name}：セット！`);
         this.emit({ type: 'take', seat: player.seat, cards: picked, t });
+        if (this.variant === 'puzzle') {
+            // 場は変えない。版だけ進めて、ヒントと CPU の時間を決め直す
+            this.found.push({ seat: player.seat, cards: [...picked].sort((a, b) => a - b) });
+            this.boardChanged(t);
+            if (this.found.length >= PUZZLE_SETS) this.finish(t, 'puzzle');
+            return true;
+        }
+        if (this.variant === 'race' && player.score >= RACE_TARGET) {
+            this.board = this.board.filter(card => !picked.includes(card));
+            this.boardChanged(t);
+            this.finish(t, 'race');
+            return true;
+        }
         this.removeAndRefill(picked, t);
         return true;
     }
@@ -186,7 +243,7 @@ export default class Game {
     hint(player, t) {
         const given = this.hintCards[player.seat];
         if (given && given.version === this.boardVersion) return this.fail('ヒントはもう出ています');
-        const sets = findSets(this.board);
+        const sets = this.availableSets();
         if (sets.length === 0) return this.fail('場にセットがありません');
         this.record(player.seat, { type: 'hint', t });
         player.hints += 1;
@@ -240,7 +297,8 @@ export default class Game {
         this.changedAt = t;
     }
 
-    finish(t) {
+    // reason：'deck'（山札が尽きた）・'race'（先取の点に届いた）・'puzzle'（全部見つかった）
+    finish(t, reason = 'deck') {
         this.phase = 'end';
         this.endT = t;
         const order = [...this.players].sort((a, b) => b.score - a.score || b.sets - a.sets || a.seat - b.seat);
@@ -255,10 +313,15 @@ export default class Game {
         const top = standings[0].score;
         this.result = {
             time: t,
+            reason,
             standings,
             winners: standings.filter(entry => entry.score === top).map(entry => entry.seat)
         };
-        this.log('山札がなくなり、場にセットが残っていないので終わり');
+        this.log({
+            deck: '山札がなくなり、場にセットが残っていないので終わり',
+            race: `${RACE_TARGET}点に届いたので終わり`,
+            puzzle: `${PUZZLE_SETS}組のセットを全部見つけたので終わり`
+        }[reason]);
         this.emit({ type: 'end', t });
     }
 

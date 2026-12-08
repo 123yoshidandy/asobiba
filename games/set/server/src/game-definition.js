@@ -14,7 +14,7 @@
  * 期限は操作より先に確かめるので、CPU の取る時刻より後に届いた人の組は、CPU のあとに扱われる
  */
 
-import Game, { MAX_PLAYERS, normalizeLevel } from '../../public/js/game.js';
+import Game, { MAX_PLAYERS, normalizeLevel, normalizeVariant } from '../../public/js/game.js';
 import { createGameView } from '../../public/js/game-view.js';
 import { nextCpu, runCpuUntil } from '../../public/js/cpu-player.js';
 
@@ -29,14 +29,17 @@ export default {
     stamps: ['👍', '😮', '😭', '🎉'],
 
     settings: {
-        defaults: () => ({ level: 'normal' }),
-        validate: (patch, current) => ({ level: patch?.level === undefined ? normalizeLevel(current.level) : normalizeLevel(patch.level) })
+        defaults: () => ({ level: 'normal', variant: 'standard' }),
+        validate: (patch, current) => ({
+            level: patch?.level === undefined ? normalizeLevel(current.level) : normalizeLevel(patch.level),
+            variant: patch?.variant === undefined ? normalizeVariant(current?.variant) : normalizeVariant(patch.variant)
+        })
     },
 
     // シードは共通部品の乱数から作る（テストでは乱数を固定できる）
     create: ({ players, random, settings, now }) => {
         const level = normalizeLevel(settings?.level);
-        const game = new Game(players, { seed: Math.floor(random() * 2 ** 32), mode: 'online', level });
+        const game = new Game(players, { seed: Math.floor(random() * 2 ** 32), mode: 'online', level, variant: normalizeVariant(settings?.variant) });
         game.startedAt = now;
         return game;
     },
@@ -44,7 +47,7 @@ export default {
     // 保存するのは記録だけ。読み込むたびに記録から再現する
     persist: (game) => ({
         players: playersOf(game),
-        options: { seed: game.seed, mode: 'online', level: game.level },
+        options: { seed: game.seed, mode: 'online', level: game.level, ...(game.variant !== 'standard' ? { variant: game.variant } : {}) },
         commands: game.commands,
         startedAt: game.startedAt
     }),

@@ -50,6 +50,15 @@
                         <button type="button" role="radio" data-level="strong">つよい</button>
                     </div>
                 </div>
+                <!-- 遊び方：ふつう・先取・全部見つけろ。選んだ遊び方の説明を1行で出す -->
+                <div class="row"><span class="row-label">遊び方</span>
+                    <div id="variant-select" class="segmented" role="radiogroup" aria-label="遊び方">
+                        <button type="button" role="radio" data-variant="standard">ふつう</button>
+                        <button type="button" role="radio" data-variant="race">先取</button>
+                        <button type="button" role="radio" data-variant="puzzle">全部見つけろ</button>
+                    </div>
+                </div>
+                <p id="variant-desc" class="variant-desc" aria-live="polite"></p>
                 <div class="row" id="best-row"><span class="row-label">ベスト</span><span id="best-time" class="best-time">—</span></div>
                 <div class="row"><span class="row-label">色の印</span>
                     <div id="mark-select" class="segmented" role="radiogroup" aria-label="色の印">
@@ -100,6 +109,7 @@
                 <div id="board" class="board"></div>
                 <div id="lock" class="lock" hidden><span id="lock-text">あと 3.0 秒</span></div>
             </div>
+            <div id="found-sets" class="found-sets" hidden aria-label="見つけたセット"></div>
             <footer class="infobar">
                 <span id="deck-count">山札 69</span>
                 <button id="result-button" type="button" class="small-button" hidden>結果</button>
@@ -142,6 +152,13 @@
                     <li><b>タイムアタック</b>：1人で、全部のセットを取り切るまでのタイムを競います。ヒントを使うとベストに残りません</li>
                     <li><b>CPU 対戦</b>：CPU と早い者勝ち。点の多い人の勝ち。ヒントを使うと1点減ります</li>
                     <li><b>オンライン</b>：同じ場を見て早い者勝ち。サーバーに先に届いた組が取ります</li>
+                </ul>
+                <h3>遊び方（ルールの変わる遊び）</h3>
+                <p>タイトル画面（オンラインはロビー）で選びます。どのモードでも遊べます。ベストは遊び方ごとに残ります。</p>
+                <ul>
+                    <li><b>ふつう</b>：上のルールのとおり、山札がなくなるまで</li>
+                    <li><b>先取</b>：先に6点取った人の勝ち（まちがいの1点減りもそのまま）。タイムアタックでは、6セットを取るまでのタイムを競います</li>
+                    <li><b>全部見つけろ</b>：場の12枚は最後まで変わらず、山札も足しません。この12枚には、ちょうど6組のセットが隠れています（1枚が何組にも入ることがあります）。全部見つけたら終わり。見つけた組は場の下に並び、同じ組はもう取れません。対戦では、先に見つけた人の1点です</li>
                 </ul>
                 <h3>コツ</h3>
                 <p>2枚を決めれば、セットになる3枚目は1通りに決まります。「この2枚なら3枚目は…」と探すと速くなります。</p>

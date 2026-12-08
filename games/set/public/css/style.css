@@ -70,6 +70,15 @@ main { height: 100%; }
 .panel { width: min(100%, 400px); background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 12px; display: flex; flex-direction: column; gap: 9px; }
 .row { display: flex; align-items: center; gap: 8px; min-height: 36px; }
 .row-label { width: 52px; flex: none; color: var(--muted); font-size: 13px; }
+.variant-desc { margin: -2px 0 2px 60px; min-height: 2.6em; color: var(--muted); font-size: 12px; line-height: 1.4; }
+/* 全部見つけろ：見つけたセット（3組ずつ2段。まだの組は点線の空き枠） */
+.found-sets { flex: none; display: grid; grid-template-columns: repeat(3, auto); justify-content: center; gap: 4px 10px; padding: 4px 0 2px; }
+.found-sets[hidden] { display: none; }
+.found-set { display: flex; gap: 2px; padding: 2px; min-width: 88px; min-height: 22px; border-radius: 5px; }
+.found-set.empty { border: 1px dashed rgba(255, 255, 255, .25); }
+.found-set.mine { background: rgba(255, 255, 255, .08); }
+.mini-card { display: block; width: 26px; height: 18px; border-radius: 3px; background: #fff; overflow: hidden; }
+.mini-card svg { display: block; width: 100%; height: 100%; }
 .segmented { flex: 1; display: flex; background: rgba(0, 0, 0, .25); border-radius: 10px; padding: 3px; gap: 3px; }
 .segmented button { flex: 1; min-height: 34px; border: 0; border-radius: 8px; background: transparent; color: var(--muted); font-size: 14px; padding: 0 4px; }
 .segmented button.on { background: var(--secondary); color: #fff; font-weight: 800; }

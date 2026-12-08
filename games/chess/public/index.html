@@ -40,6 +40,12 @@
                     <button type="button" role="radio" data-value="w"><svg class="piece" viewBox="0 0 100 100" aria-hidden="true"><use href="#p-wk"/></svg>白（先手）</button>
                     <button type="button" role="radio" data-value="b"><svg class="piece" viewBox="0 0 100 100" aria-hidden="true"><use href="#p-bk"/></svg>黒（後手）</button>
                 </div>
+                <!-- 遊び方：ふつう・チェス960。選んだ遊び方の説明を1行で出す -->
+                <div id="variant" class="segmented" role="radiogroup" aria-label="遊び方">
+                    <button type="button" role="radio" data-value="standard">ふつう</button>
+                    <button type="button" role="radio" data-value="chess960">チェス960</button>
+                </div>
+                <p id="variant-desc" class="variant-desc" aria-live="polite"></p>
                 <div class="clock-setting">
                     <span class="clock-caption">持ち時間</span>
                     <div id="clock" class="segmented clocks" role="radiogroup" aria-label="持ち時間"></div>

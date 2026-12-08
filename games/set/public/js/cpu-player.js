@@ -7,7 +7,7 @@
  * CPU はまちがえない。取った操作は人と同じ applyCommand を通るので、そのまま記録・再現できる
  */
 
-import { findSets, normalizeLevel } from './game.js';
+import { normalizeLevel } from './game.js';
 import { createRandom } from './random.js';
 
 // 強さごとの、見つけるまでの時間（場にセットが1つのときのミリ秒）
@@ -33,7 +33,7 @@ function cpuRandom(game, seat) {
 export function cpuDueTime(game, seat, level = game.level) {
     const player = game.players[seat];
     if (!player?.isCPU || game.isOver) return Infinity;
-    const count = findSets(game.board).length;
+    const count = game.availableSets().length;
     if (count === 0) return Infinity;
     const speed = CPU_LEVELS[normalizeLevel(level)];
     const random = cpuRandom(game, seat);
@@ -44,7 +44,7 @@ export function cpuDueTime(game, seat, level = game.level) {
 
 // CPU が取るセット（同じ乱数で、場のセットから1つ選ぶ）
 export function cpuChoice(game, seat) {
-    const sets = findSets(game.board);
+    const sets = game.availableSets();
     if (sets.length === 0) return null;
     const random = cpuRandom(game, seat);
     random();
@@ -79,7 +79,7 @@ export function runCpuUntil(game, t, limit = 100, levels = null) {
 // おすすめ（ヒントとオンラインの試験で使う）：その席が今取れるセット。取れなければ null
 export function suggest(game, seat) {
     if (game.isOver || !game.players[seat]) return null;
-    const sets = findSets(game.board);
+    const sets = game.availableSets();
     if (sets.length === 0) return null;
     return { type: 'claim', cards: sets[0] };
 }

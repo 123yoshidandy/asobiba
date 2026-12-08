@@ -20,7 +20,8 @@ const SAVE_EVERY_MS = 2000;
 const systemClock = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
 
 export default class LocalGameController {
-    // setup: { mode, players: [{ name, isCPU }], level, seed?, commands?, elapsed? } / listeners: onUpdate() / onError(message)
+    // setup: { mode, players: [{ name, isCPU }], level, variant?, seed?, commands?, elapsed? } / listeners: onUpdate() / onError(message)
+    // variant（遊び方）は、ふつうのときは入れない（前の版の保存もそのまま読める）
     constructor(setup, listeners = {}, { clock = systemClock, autoStart = true } = {}) {
         this.listeners = listeners;
         this.clock = clock;
@@ -28,9 +29,10 @@ export default class LocalGameController {
             mode: setup.mode ?? 'solo',
             players: setup.players,
             level: setup.level ?? 'normal',
-            seed: setup.seed ?? createSeed()
+            seed: setup.seed ?? createSeed(),
+            ...(setup.variant && setup.variant !== 'standard' ? { variant: setup.variant } : {})
         };
-        const options = { seed: this.setup.seed, mode: this.setup.mode, level: this.setup.level };
+        const options = { seed: this.setup.seed, mode: this.setup.mode, level: this.setup.level, variant: this.setup.variant };
         this.game = setup.commands ? Game.replay(this.setup.players, options, setup.commands) : new Game(this.setup.players, options);
         this.humanSeat = this.setup.players.findIndex(player => !player.isCPU);
         const elapsed = Math.max(setup.elapsed ?? 0, this.game.lastT);
@@ -48,7 +50,7 @@ export default class LocalGameController {
         const saved = storage.load(SAVE_KEY);
         if (!saved || !Array.isArray(saved.players) || !Array.isArray(saved.commands)) return null;
         try {
-            const game = Game.replay(saved.players, { seed: saved.seed, mode: saved.mode, level: saved.level }, saved.commands);
+            const game = Game.replay(saved.players, { seed: saved.seed, mode: saved.mode, level: saved.level, variant: saved.variant }, saved.commands);
             if (game.isOver) throw new Error('終わっている');
             return saved;
         } catch {
@@ -162,7 +164,7 @@ export class ReplayController {
         this.clock = clock;
         this.record = record;
         this.humanSeat = Math.max(0, record.players.findIndex(player => !player.isCPU));
-        this.options = { seed: record.seed, mode: record.mode, level: record.level };
+        this.options = { seed: record.seed, mode: record.mode, level: record.level, variant: record.variant };
         this.game = new Game(record.players, this.options);
         this.index = 0;
         this.speed = speed;

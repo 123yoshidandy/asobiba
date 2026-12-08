@@ -7,9 +7,9 @@ const players = [{ id: 'a', name: 'A', isCPU: false }, { id: 'b', name: 'B', isC
 
 describe('オンラインの定義（game-definition）', () => {
     it('ロビーの設定：盤は15路か10路、持ち時間は決まった名前だけ', () => {
-        expect(definition.settings.defaults()).toEqual({ size: '15', clock: 'none' });
-        expect(definition.settings.validate({ size: '10', clock: '3m+2s' }, {})).toEqual({ size: '10', clock: '3m+2s' });
-        expect(definition.settings.validate({ size: '19', clock: 'x' }, { size: '10', clock: '5m' })).toEqual({ size: '10', clock: '5m' });
+        expect(definition.settings.defaults()).toEqual({ size: '15', clock: 'none', variant: 'standard' });
+        expect(definition.settings.validate({ size: '10', clock: '3m+2s' }, {})).toEqual({ size: '10', clock: '3m+2s', variant: 'standard' });
+        expect(definition.settings.validate({ size: '19', clock: 'x', variant: 'y' }, { size: '10', clock: '5m', variant: 'vanish' })).toEqual({ size: '10', clock: '5m', variant: 'vanish' });
         expect(definition.perfectInformation).toBe(true);
     });
 
@@ -24,6 +24,14 @@ describe('オンラインの定義（game-definition）', () => {
             expect(again.blackSeat).toBe(game.blackSeat);
         }
         expect(seats.size).toBe(2);
+    });
+
+    it('遊び方（消える石）は部屋の設定からオプションに入り、記録から戻る', () => {
+        const game = definition.create({ players, settings: { size: '15', clock: 'none', variant: 'vanish' }, random: () => 0.3, now: 0 });
+        expect(game.options.variant).toBe('vanish');
+        const again = definition.restore(JSON.parse(JSON.stringify(definition.persist(game))));
+        expect(again.variant).toBe('vanish');
+        expect(definition.create({ players, settings: {}, random: () => 0.3, now: 0 }).options.variant).toBeUndefined();
     });
 
     it('ビューにシードを入れない', () => {

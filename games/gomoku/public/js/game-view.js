@@ -31,6 +31,9 @@ export function createGameView(game, seat, { since = 0 } = {}) {
         moveNumber: game.moveNumber,
         myTurn: !over && hasSeat && game.actors().includes(seat),
         lastMove: game.lastMove ? { ...game.lastMove } : null,
+        // 遊び方と、消える石で次に消える石（席ごと。なければ null）
+        variant: game.variant,
+        vanishNext: [game.vanishNext(0), game.vanishNext(1)],
         // 置いた順の点（手順の表示と目隠しに使う）
         history: game.commands.filter(c => c.command.type === 'move').map(c => c.command.sq),
         // 持ち時間（時計なしは null）。startedAt は手番が始まった時刻（ローカルは端末の時刻、オンラインはサーバーの時刻）

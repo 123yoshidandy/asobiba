@@ -45,6 +45,12 @@
                     <button type="button" role="radio" data-value="2"><svg class="stone" viewBox="0 0 100 100" aria-hidden="true"><use href="#s-white"/></svg>白</button>
                     <button type="button" role="radio" data-value="0">おまかせ</button>
                 </div>
+                <!-- 遊び方：ふつう・消える石。選んだ遊び方の説明を1行で出す -->
+                <div id="variant" class="segmented" role="radiogroup" aria-label="遊び方">
+                    <button type="button" role="radio" data-value="standard">ふつう</button>
+                    <button type="button" role="radio" data-value="vanish">消える石</button>
+                </div>
+                <p id="variant-desc" class="variant-desc" aria-live="polite"></p>
                 <div id="blind" class="segmented" role="radiogroup" aria-label="石の表示">
                     <button type="button" role="radio" data-value="off">石を見せる</button>
                     <button type="button" role="radio" data-value="on">目隠し</button>

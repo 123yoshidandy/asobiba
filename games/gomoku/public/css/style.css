@@ -155,6 +155,12 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .board .win-line { stroke: var(--gold-light); stroke-linecap: round; opacity: .9; filter: drop-shadow(0 0 .15px rgba(0, 0, 0, .6)); }
 .board .win-stone { fill: none; stroke: var(--gold-light); }
 .board .ghost { opacity: .55; pointer-events: none; }
+/* 消える石：次に消える石は薄く、点線の輪。消えた石は薄れていく */
+.board .fading { opacity: .5; }
+.board .fading-ring { fill: none; stroke: #f3e6c4; opacity: .85; pointer-events: none; }
+.board .vanish-out { opacity: 0; pointer-events: none; animation: vanish-out calc(.5s * var(--motion-scale, 1)) ease-in; }
+@keyframes vanish-out { from { opacity: .5; } to { opacity: 0; } }
+.variant-desc { margin: -10px 0 -6px; min-height: 1.4em; max-width: 330px; color: var(--muted, #b9c2b5); font-size: 12px; line-height: 1.4; text-align: center; }
 .board .ghost.hover { opacity: .4; }
 .board .cross { stroke: var(--red); opacity: .75; }
 /* SVG の use は、拡大の中心がずれるので、動きは不透明度だけにする */
@@ -212,9 +218,9 @@ dialog .link { align-self: center; padding: 2px 8px; }
 }
 .toast.show { opacity: 1; }
 
-/* 低い画面では、タイトルの絵を小さくする（持ち時間の行の分も入るように） */
+/* 低い画面では、タイトルの絵を小さくする（持ち時間と遊び方の行の分も入るように） */
 @media (max-height: 760px) {
-    .title-art { width: min(110px, 15dvh); height: min(110px, 15dvh); }
+    .title-art { width: min(110px, 12dvh); height: min(110px, 12dvh); }
 }
 @media (max-height: 660px) {
     .title-art { width: 72px; height: 72px; }

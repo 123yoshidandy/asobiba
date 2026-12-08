@@ -14,6 +14,11 @@
  * - 引き分けの提案は、自分の番にだけできる（1手につき1回）。相手は受けるか断るかを答え、断られたら提案した人がそのまま指す
  * - 投了は、どちらの席もいつでもできる
  *
+ * 遊び方（options.variant。ふつうは記録に入れない）
+ * - chess960（チェス960）：1段目の駒の並びを options.startPos（0〜959）で決める（黒は白の鏡写し。ビショップは別の色のマス、キングは2つのルークの間）
+ *   キャスリングのあと、キングとルークはふつうのチェスと同じマス（g・f 列か c・d 列）に来る。操作は「キングで自分のルークのマスへ」（to がルークのマス）
+ *   キングの行き先が、ほかの手と紛れないときは、行き先のマスでも受ける（記録にはルークのマスで残す）
+ *
  * 持ち時間（options.clock。clock.js）
  * - 時計が進むのは、操作を待っている席（引き分けの提案中は答える側）。操作のたびに、その席にかかった時間（ミリ秒）を記録に残す
  *   フィッシャーの加算は指し手だけ（提案・答えには足さない）
@@ -22,7 +27,7 @@
  */
 
 import {
-    Position, START_FEN, WHITE, findMove, toSan, moveToUci, moveFrom, moveTo, movePromo, moveFlag,
+    Position, START_FEN, WHITE, chess960Fen, CHESS960_COUNT, findMove, toSan, moveToUci, moveFrom, moveTo, movePromo, moveFlag,
     FLAG_CASTLE, FLAG_EP, typeOf, colorOf, onBoard, LETTER, sqName, isSquareName, KNIGHT, BISHOP, KING
 } from './rules.js';
 import { normalizeClock, createClockSides, limitOf, spend } from './clock.js';
@@ -61,6 +66,22 @@ export const CLOCK_PRESETS = {
     '3m+2s': { label: '3分+2秒', clock: { main: 180000, increment: 2000 } },
     '5m+5s': { label: '5分+5秒', clock: { main: 300000, increment: 5000 } }
 };
+// 遊び方（タイトル画面とロビー）。name は結果などに出す名前、desc はタイトルの1行の説明
+export const VARIANTS = {
+    standard: { label: 'ふつう', name: 'ふつう', desc: 'ふつうのチェス' },
+    chess960: { label: 'チェス960', name: 'チェス960', desc: '1段目の駒の並びが、960通りからくじで決まる' }
+};
+
+// 遊び方を確かめてそろえる（ふつうは何も入れない）。チェス960 は並びの番号 startPos が要る
+export function normalizeVariant(options = {}) {
+    const variant = options.variant ?? 'standard';
+    if (!Object.hasOwn(VARIANTS, variant)) throw new Error('遊び方が正しくありません');
+    if (variant === 'standard') return {};
+    const startPos = options.startPos;
+    if (!Number.isInteger(startPos) || startPos < 0 || startPos >= CHESS960_COUNT) throw new Error('チェス960の並びが正しくありません');
+    return { variant, startPos };
+}
+
 export const clockOption = (key) => (Object.hasOwn(CLOCK_PRESETS, key) ? CLOCK_PRESETS[key].clock : null);
 
 // 色 color の駒だけでメイトできるか（キングだけか、キングと小駒1つならできない）
@@ -87,13 +108,15 @@ export default class Game {
     // options.clock：持ち時間の設定（clock.js。なければ時計なし）
     constructor(players, options = {}) {
         if (players.length !== PLAYERS) throw new Error('2人で遊びます');
-        const { clock, ...rest } = options;
+        const { clock, variant, startPos, ...rest } = options;
+        const play = normalizeVariant({ variant, startPos });
         this.clockConfig = normalizeClock(clock);
-        this.options = this.clockConfig ? { ...rest, clock: { ...this.clockConfig } } : rest;
+        this.options = { ...rest, ...play, ...(this.clockConfig ? { clock: { ...this.clockConfig } } : {}) };
+        this.variant = play.variant ?? 'standard';
         this.clock = this.clockConfig ? createClockSides(this.clockConfig) : null;
         this.turnStartedAt = null;  // 手番が始まった時刻（コントローラーとサーバーが入れる。記録には入れない）
         this.players = players.map((p, id) => ({ id, name: String(p.name ?? `プレイヤー${id + 1}`), isCPU: !!p.isCPU, cpuLevel: p.cpuLevel ?? null }));
-        this.startFen = options.fen ?? START_FEN;
+        this.startFen = options.fen ?? (this.variant === 'chess960' ? chess960Fen(play.startPos) : START_FEN);
         this.pos = new Position(this.startFen);
         this.legal = this.pos.legalMoves();
         this.history = [];        // 指した手 { seat, san, uci, from, to, captured, promo }
@@ -139,8 +162,28 @@ export default class Game {
     }
 
     // 手番の人の合法手（UCI の形 { from, to, promo }）
+    // チェス960 のキャスリングは、ルークのマスと、紛れなければキングの行き先のマスの両方を入れる（castle: true）
     moves() {
-        return this.legal.map(m => ({ from: sqName(moveFrom(m)), to: sqName(moveTo(m)), promo: movePromo(m) ? LETTER[movePromo(m)] : null }));
+        const chess960 = this.pos.chess960;
+        const list = this.legal.map(m => ({
+            from: sqName(moveFrom(m)), to: sqName(moveTo(m)), promo: movePromo(m) ? LETTER[movePromo(m)] : null,
+            ...(chess960 && moveFlag(m) === FLAG_CASTLE ? { castle: true } : {})
+        }));
+        this.castleAliases().forEach(({ m, kingTo }) => list.push({ from: sqName(moveFrom(m)), to: sqName(kingTo), promo: null, castle: true }));
+        return list;
+    }
+
+    // チェス960 のキャスリングで、キングの行き先のマスでも受けられるもの（キングが動き、同じマスへのほかの手がない）
+    castleAliases() {
+        if (!this.pos.chess960) return [];
+        const out = [];
+        for (const m of this.legal) {
+            if (moveFlag(m) !== FLAG_CASTLE) continue;
+            const { kingFrom, kingTo } = this.pos.castleSquares(m);
+            if (kingTo === kingFrom || this.legal.some(o => o !== m && moveFrom(o) === kingFrom && moveTo(o) === kingTo)) continue;
+            out.push({ m, kingTo });
+        }
+        return out;
     }
 
     canOfferDraw(seat) {
@@ -241,13 +284,21 @@ export default class Game {
         const promo = command.promo ?? '';
         if (!isSquareName(from) || !isSquareName(to)) return this.fail('マスが正しくありません');
         if (promo !== '' && !['q', 'r', 'b', 'n'].includes(promo)) return this.fail('成る駒が正しくありません');
-        const m = findMove(this.legal, from, to, promo);
+        let m = findMove(this.legal, from, to, promo);
+        let recorded = { from, to };
+        if (m === null && !promo) {
+            const alias = this.castleAliases().find(a => sqName(moveFrom(a.m)) === from && sqName(a.kingTo) === to);
+            if (alias) {
+                m = alias.m;
+                recorded = { from, to: sqName(moveTo(m)) };
+            }
+        }
         if (m === null) {
             if (!promo && findMove(this.legal, from, to, 'q') !== null) return this.fail('成る駒を選んでください');
             return this.fail('そこへは動かせません');
         }
         this.play(seat, m);
-        this.record(seat, promo ? { type: 'move', from, to, promo } : { type: 'move', from, to });
+        this.record(seat, promo ? { type: 'move', from, to, promo } : { type: 'move', ...recorded });
         return true;
     }
 
@@ -258,19 +309,20 @@ export default class Game {
         const to = moveTo(m);
         const flag = moveFlag(m);
         const capSq = flag === FLAG_EP ? to + (seat === WHITE ? -16 : 16) : to;
-        const capturedPiece = pos.board[capSq];
+        const capturedPiece = flag === FLAG_CASTLE ? 0 : pos.board[capSq];
+        const castle = flag === FLAG_CASTLE ? pos.castleSquares(m) : null;
         const captured = capturedPiece ? LETTER[typeOf(capturedPiece)] : null;
         const moved = LETTER[typeOf(pos.board[from])];
         pos.makeUnchecked(m);
         this.legal = pos.legalMoves();
         const entry = {
-            seat, san, uci: moveToUci(m), from: sqName(from), to: sqName(to), piece: moved,
+            seat, san, uci: moveToUci(m), from: sqName(from), to: sqName(castle ? castle.kingTo : to), piece: moved,
             captured, capturedAt: captured ? sqName(capSq) : null,
             promo: movePromo(m) ? LETTER[movePromo(m)] : null
         };
-        if (flag === FLAG_CASTLE) {
-            entry.rookFrom = sqName(to > from ? from + 3 : from - 4);
-            entry.rookTo = sqName(to > from ? from + 1 : from - 1);
+        if (castle) {
+            entry.rookFrom = sqName(castle.rookFrom);
+            entry.rookTo = sqName(castle.rookTo);
         }
         this.history.push(entry);
         this.countPosition();

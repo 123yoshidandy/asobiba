@@ -4,7 +4,7 @@
  * 時計：ローカルはコントローラーの now()、オンラインはサーバーの時刻から始まりの時刻を引いたもの
  */
 
-import { normalizeLevel } from './game.js';
+import { normalizeLevel, normalizeVariant, VARIANTS, RACE_TARGET, PUZZLE_SETS } from './game.js';
 import LocalGameController, { ReplayController } from './game-controller.js';
 import { cardDefs, cardSvg, cardLabel } from './card-art.js';
 import * as storage from './storage.js';
@@ -38,7 +38,7 @@ const app = {
     resultShown: false,
     resultTimer: null,
     bestRank: null,         // 今のタイムがベストの何位か
-    settings: (s => ({ ...s, level: normalizeLevel(s.level) }))({ mode: 'solo', cpus: 1, level: 'normal', marks: false, ...storage.load('settings', {}) }),
+    settings: (s => ({ ...s, level: normalizeLevel(s.level), variant: normalizeVariant(s.variant) }))({ mode: 'solo', cpus: 1, level: 'normal', marks: false, variant: 'standard', ...storage.load('settings', {}) }),
     clockTimer: null,
     pingTimer: null,
     toastTimer: null
@@ -71,7 +71,7 @@ function showScene(scene) {
 }
 
 function renderTitle() {
-    const { mode, cpus, level, marks } = app.settings;
+    const { mode, cpus, level, marks, variant } = app.settings;
     const mark = (selector, attr, value) => document.querySelectorAll(`${selector} button`).forEach(button => {
         const on = button.dataset[attr] === String(value);
         button.classList.toggle('on', on);
@@ -81,10 +81,12 @@ function renderTitle() {
     mark('#cpu-count', 'count', cpus);
     mark('#level-select', 'level', level);
     mark('#mark-select', 'marks', marks ? 'on' : 'off');
+    mark('#variant-select', 'variant', variant);
+    $('#variant-desc').textContent = VARIANTS[variant].desc;
     $('#cpu-row').hidden = mode !== 'cpu';
     $('#level-row').hidden = mode !== 'cpu';
     $('#best-row').hidden = mode !== 'solo';
-    const best = loadBest()[0];
+    const best = loadBest(variant)[0];
     $('#best-time').textContent = best ? formatTime(best.time) : '—';
     $('#resume').hidden = !LocalGameController.loadSaved();
     $('#online-row').hidden = !online.available;
@@ -92,10 +94,10 @@ function renderTitle() {
 }
 
 function newSetup() {
-    const { mode, cpus, level } = app.settings;
+    const { mode, cpus, level, variant } = app.settings;
     const players = [{ name: humanName(), isCPU: false }];
     if (mode === 'cpu') for (let i = 0; i < cpus; i++) players.push({ name: CPU_NAMES[i], isCPU: true });
-    return { mode, players, level };
+    return { mode, players, level, variant };
 }
 
 function startGame(setup) {
@@ -141,7 +143,10 @@ const online = new NetplayLobby({
     serverUrl: getServerUrl(),
     minPlayers: 2,
     maxPlayers: 4,
-    settings: [{ key: 'level', label: 'CPU の強さ', options: LEVELS }],
+    settings: [
+        { key: 'level', label: 'CPU の強さ', options: LEVELS },
+        { key: 'variant', label: '遊び方', options: Object.entries(VARIANTS).map(([value, v]) => ({ value, label: v.label })) }
+    ],
     onStart: (controller) => beginGame(controller),
     onUpdate: () => update(),
     onError: (message) => onGameError(message),
@@ -237,9 +242,30 @@ function render(view, previous = null) {
     renderPlayers(view);
     renderBoard(view, previous);
     const me = view.viewer === null ? null : view.players[view.viewer];
-    $('#deck-count').textContent = `山札 ${view.deckCount}`;
+    $('#deck-count').textContent = view.variant === 'puzzle' ? `見つけた ${view.found.length} / ${PUZZLE_SETS}`
+        : view.variant === 'race' ? `${RACE_TARGET}点先取・山札 ${view.deckCount}` : `山札 ${view.deckCount}`;
+    renderFound(view);
     $('#found-count').textContent = `セット ${me ? me.sets : 0}`;
     tickClock();
+}
+
+// 全部見つけろ：見つかったセットを小さなカードで並べる（まだの組は空き枠）。見つけた人の色の印を付ける
+function renderFound(view) {
+    const el = $('#found-sets');
+    const on = view.variant === 'puzzle';
+    el.hidden = !on;
+    if (!on) return;
+    const key = view.found.map(entry => entry.cards.join(',')).join('|') + (app.settings.marks ? 'm' : '');
+    if (el.dataset.key === key) return;
+    el.dataset.key = key;
+    const solo = view.players.length === 1;
+    el.innerHTML = Array.from({ length: PUZZLE_SETS }, (_, i) => {
+        const entry = view.found[i];
+        if (!entry) return '<div class="found-set empty"></div>';
+        const who = solo ? '' : ` title="${escapeHtml(view.players[entry.seat].name)}"`;
+        const mine = entry.seat === view.viewer ? ' mine' : '';
+        return `<div class="found-set${mine}"${who}>${entry.cards.map(card => `<span class="mini-card">${cardSvg(card, { marks: app.settings.marks })}</span>`).join('')}</div>`;
+    }).join('');
 }
 
 function renderPlayers(view) {
@@ -458,8 +484,11 @@ function onDialogClose() {
 
 // ===== 結果とベスト =====
 
-function loadBest() {
-    const best = storage.load('best', []);
+// ベストは遊び方ごとに分ける（ふつうはこれまでと同じ 'best'）
+const bestKey = (variant) => (normalizeVariant(variant) === 'standard' ? 'best' : `best-${variant}`);
+
+function loadBest(variant = 'standard') {
+    const best = storage.load(bestKey(variant), []);
     return Array.isArray(best) ? best.filter(entry => Number.isFinite(entry?.time)) : [];
 }
 
@@ -468,10 +497,10 @@ function onFinished(view) {
     if (app.controller?.isOnline || app.controller?.isReplay || view.mode !== 'solo') return;
     if (view.players[0].hints > 0) return;
     const entry = { time: view.result.time, date: new Date().toISOString().slice(0, 10) };
-    const best = [...loadBest(), entry].sort((a, b) => a.time - b.time).slice(0, BEST_LIMIT);
+    const best = [...loadBest(view.variant), entry].sort((a, b) => a.time - b.time).slice(0, BEST_LIMIT);
     const rank = best.indexOf(entry);
     app.bestRank = rank >= 0 ? rank : null;
-    storage.save('best', best);
+    storage.save(bestKey(view.variant), best);
 }
 
 // ローカル対戦（人1人と CPU、またはひとりのタイムアタック）の結果を、ログインしている人の記録に送る
@@ -502,6 +531,7 @@ function showResult() {
     if (solo && me.hints > 0) sub = `ヒント ${me.hints} 回（ベストには残りません）`;
     else if (solo && app.bestRank === 0) sub = 'ベスト更新';
     else if (!solo) sub = `タイム ${formatTime(time)}`;
+    if (view.variant && view.variant !== 'standard') sub = [VARIANTS[view.variant].name, sub].filter(Boolean).join('・');
     $('#result-sub').textContent = sub;
 
     $('#result-body').innerHTML = standings.map(entry => {
@@ -512,7 +542,7 @@ function showResult() {
     const showBest = solo && !app.controller?.isOnline;
     $('#best-list').hidden = !showBest;
     if (showBest) {
-        const best = loadBest();
+        const best = loadBest(view.variant);
         $('#best-list').innerHTML = best.length
             ? best.map((entry, i) => `<li class="${i === app.bestRank && !app.controller?.isReplay ? 'now' : ''}"><span>${i + 1}</span><span>${formatTime(entry.time)}</span><span class="date">${escapeHtml(entry.date ?? '')}</span></li>`).join('')
             : '<li class="empty">まだベストはありません</li>';
@@ -529,7 +559,7 @@ function rematch() {
         return;
     }
     const setup = app.controller?.isReplay ? app.controller.record : app.controller?.setup;
-    startGame(setup ? { mode: setup.mode, players: setup.players, level: setup.level } : newSetup());
+    startGame(setup ? { mode: setup.mode, players: setup.players, level: setup.level, variant: setup.variant } : newSetup());
 }
 
 function startReplay() {
@@ -592,6 +622,12 @@ function init() {
         const button = event.target.closest('button');
         if (!button) return;
         app.settings.level = button.dataset.level;
+        saveSettings();
+    });
+    $('#variant-select').addEventListener('click', event => {
+        const button = event.target.closest('button');
+        if (!button) return;
+        app.settings.variant = normalizeVariant(button.dataset.variant);
         saveSettings();
     });
     $('#mark-select').addEventListener('click', event => {

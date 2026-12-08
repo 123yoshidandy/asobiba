@@ -27,6 +27,32 @@ export const FLAG_CASTLE = 3;
 
 export const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 
+// チェス960（フィッシャー・ランダム）の開始の並び。番号 n（0〜959。518 がふつうの並び）から、白の1段目の駒の並び（'RNBQKBNR' など）を作る
+// 決め方（Scharnagl の番号）：明るいマスのビショップ（b・d・f・h）→ 暗いマスのビショップ（a・c・e・g）→ クイーン（残りの6マスのどれか）
+// → ナイト2つ（残りの5マスから2つ。10通り）→ 残りの3マスに左からルーク・キング・ルーク（キングは必ず2つのルークの間）
+const KNIGHT_PAIRS = [[0, 1], [0, 2], [0, 3], [0, 4], [1, 2], [1, 3], [1, 4], [2, 3], [2, 4], [3, 4]];
+export const CHESS960_COUNT = 960;
+export const CHESS960_STANDARD = 518;
+export function chess960Rank(n) {
+    if (!Number.isInteger(n) || n < 0 || n >= CHESS960_COUNT) throw new Error('チェス960の番号が正しくありません');
+    const rank = new Array(8).fill(null);
+    rank[2 * (n % 4) + 1] = 'B';
+    n = Math.floor(n / 4);
+    rank[2 * (n % 4)] = 'B';
+    n = Math.floor(n / 4);
+    const free = () => rank.map((p, i) => (p ? -1 : i)).filter(i => i >= 0);
+    rank[free()[n % 6]] = 'Q';
+    n = Math.floor(n / 6);
+    const empty = free();
+    KNIGHT_PAIRS[n].forEach(i => { rank[empty[i]] = 'N'; });
+    free().forEach((i, k) => { rank[i] = 'RKR'[k]; });
+    return rank.join('');
+}
+export const chess960Fen = (n) => {
+    const rank = chess960Rank(n);
+    return `${rank.toLowerCase()}/pppppppp/8/8/8/8/PPPPPPPP/${rank} w KQkq - 0 1`;
+};
+
 export const pieceOf = (color, type) => (color << 3) | type;
 export const colorOf = (p) => p >> 3;
 export const typeOf = (p) => p & 7;
@@ -52,13 +78,9 @@ const TYPE_OF_LETTER = { p: PAWN, n: KNIGHT, b: BISHOP, r: ROOK, q: QUEEN, k: KI
 export const promoOfLetter = (letter) => ({ n: KNIGHT, b: BISHOP, r: ROOK, q: QUEEN })[letter] ?? 0;
 
 // 動かしたり取られたりしたマスで消えるキャスリングの権利（1 白の短い側・2 白の長い側・4 黒の短い側・8 黒の長い側）
-const CASTLE_MASK = new Int8Array(128).fill(15);
-CASTLE_MASK[0] = 15 & ~2;
-CASTLE_MASK[4] = 15 & ~3;
-CASTLE_MASK[7] = 15 & ~1;
-CASTLE_MASK[112] = 15 & ~8;
-CASTLE_MASK[116] = 15 & ~12;
-CASTLE_MASK[119] = 15 & ~4;
+// どのマスで消えるかは、キングとルークの最初のマスで決まる（局面ごとに setFen で作る。ふつうの並びでは e1・a1・h1・e8・a8・h8）
+// チェス960（キングかルークが、ふつうの e・a・h の列にない）では、キャスリングを「キングで自分のルークを取る」形の手（to がルークのマス）で表す
+// 指したあと、キングは g 列（短い側）か c 列（長い側）、ルークは f 列か d 列に来る。ふつうの並びでは、これまでどおり to がキングの行き先（e1→g1）
 
 // Zobrist の乱数（固定のシードから作るので、どの端末でも同じ）
 function zobristTable(count) {
@@ -95,6 +117,10 @@ export class Position {
         this.halfmove = 0;
         this.fullmove = 1;
         this.kings = [-1, -1];
+        this.castleRooks = [-1, -1, -1, -1];   // 権利ごとのルークの最初のマス（1・2・4・8 の順）
+        this.castleKings = [-1, -1];            // 色ごとのキングの最初のマス（権利があるときだけ）
+        this.castleMask = new Int8Array(128).fill(15);
+        this.chess960 = false;
         this.hashLo = 0;
         this.hashHi = 0;
         this.undo = new Int32Array(STACK * 1024);
@@ -132,11 +158,7 @@ export class Position {
         });
         if (this.kings[WHITE] < 0 || this.kings[BLACK] < 0) throw new Error('キングがいません');
         this.turn = side === 'b' ? BLACK : WHITE;
-        this.castling = 0;
-        if (castling.includes('K') && this.board[4] === pieceOf(WHITE, KING) && this.board[7] === pieceOf(WHITE, ROOK)) this.castling |= 1;
-        if (castling.includes('Q') && this.board[4] === pieceOf(WHITE, KING) && this.board[0] === pieceOf(WHITE, ROOK)) this.castling |= 2;
-        if (castling.includes('k') && this.board[116] === pieceOf(BLACK, KING) && this.board[119] === pieceOf(BLACK, ROOK)) this.castling |= 4;
-        if (castling.includes('q') && this.board[116] === pieceOf(BLACK, KING) && this.board[112] === pieceOf(BLACK, ROOK)) this.castling |= 8;
+        this.setCastling(castling);
         this.ep = -1;
         if (ep !== '-' && isSquareName(ep)) {
             const sq = sqOf(ep);
@@ -147,6 +169,49 @@ export class Position {
         this.sp = 0;
         this.computeHash();
         return this;
+    }
+
+    // キャスリングの権利を読む。KQkq（その側のいちばん外のルーク。X-FEN）と、ルークの列の文字（A〜H・a〜h。Shredder-FEN）を読める
+    // キングが1段目（黒は8段目）にいて、その側にルークがあるときだけ権利にする
+    setCastling(field) {
+        this.castling = 0;
+        this.castleRooks = [-1, -1, -1, -1];
+        this.castleKings = [-1, -1];
+        this.castleMask.fill(15);
+        for (const ch of field === '-' ? '' : field) {
+            const color = ch === ch.toUpperCase() ? WHITE : BLACK;
+            const base = color === WHITE ? 0 : 112;
+            const k = this.kings[color];
+            if ((k & 0x70) !== base) continue;
+            const rook = pieceOf(color, ROOK);
+            const lower = ch.toLowerCase();
+            let rookSq = -1;
+            if (lower === 'k') {
+                for (let file = 7; file > (k & 7); file--) if (this.board[base + file] === rook) { rookSq = base + file; break; }
+            } else if (lower === 'q') {
+                for (let file = 0; file < (k & 7); file++) if (this.board[base + file] === rook) { rookSq = base + file; break; }
+            } else if (lower >= 'a' && lower <= 'h' && this.board[base + lower.charCodeAt(0) - 97] === rook) {
+                rookSq = base + lower.charCodeAt(0) - 97;
+            }
+            if (rookSq < 0 || rookSq === k) continue;
+            const bit = (rookSq > k ? 1 : 2) << (color * 2);
+            this.castling |= bit;
+            this.castleRooks[Math.log2(bit)] = rookSq;
+            this.castleKings[color] = k;
+            this.castleMask[k] &= ~(3 << (color * 2));
+            this.castleMask[rookSq] &= ~bit;
+        }
+        this.chess960 = this.castleRooks.some((sq, i) => sq >= 0 && (sq & 7) !== ((i & 1) ? 0 : 7)) || this.castleKings.some(k => k >= 0 && (k & 7) !== 4);
+    }
+
+    // キャスリングの手の、キングとルークの動き（m は FLAG_CASTLE の手）
+    castleSquares(m) {
+        const from = m & 127;
+        const to = (m >> 7) & 127;
+        const base = from & 0x70;
+        const rookFrom = this.chess960 ? to : (to > from ? from + 3 : from - 4);
+        const short = rookFrom > from;
+        return { kingFrom: from, kingTo: base + (short ? 6 : 2), rookFrom, rookTo: base + (short ? 5 : 3) };
     }
 
     fen() {
@@ -167,7 +232,13 @@ export class Position {
             }
             rows.push(row + (empty || ''));
         }
-        const castling = ['K', 'Q', 'k', 'q'].filter((_, i) => this.castling & (1 << i)).join('') || '-';
+        // チェス960では、ルークの列の文字（Shredder-FEN）で書く
+        const castling = ['K', 'Q', 'k', 'q'].map((ch, i) => {
+            if (!(this.castling & (1 << i))) return '';
+            if (!this.chess960) return ch;
+            const file = 'abcdefgh'[this.castleRooks[i] & 7];
+            return i < 2 ? file.toUpperCase() : file;
+        }).join('') || '-';
         return `${rows.join('/')} ${this.turn === WHITE ? 'w' : 'b'} ${castling} ${this.ep < 0 ? '-' : sqName(this.ep)} ${this.halfmove} ${this.fullmove}`;
     }
 
@@ -327,23 +398,33 @@ export class Position {
         return out;
     }
 
+    // キャスリング：キングとルークの間、キングとルークの行き先までのマスが（その2つ以外）空いていて、
+    // キングが今チェックされておらず、通るマス（行き先を含む）が攻撃されていないこと（チェス960 も同じ決まり）
     generateCastling(out) {
         const b = this.board;
         const us = this.turn;
         const them = us ^ 1;
-        const k = us === WHITE ? 4 : 116;
-        const shortRight = us === WHITE ? 1 : 4;
-        const longRight = us === WHITE ? 2 : 8;
-        if (!(this.castling & (shortRight | longRight)) || b[k] !== pieceOf(us, KING)) return;
+        const k = this.castleKings[us];
+        const rights = this.castling & (3 << (us * 2));
+        if (!rights || k < 0 || b[k] !== pieceOf(us, KING)) return;
         if (this.attacked(k, them)) return;
         const rook = pieceOf(us, ROOK);
-        if ((this.castling & shortRight) && !b[k + 1] && !b[k + 2] && b[k + 3] === rook
-            && !this.attacked(k + 1, them) && !this.attacked(k + 2, them)) {
-            out.push(encodeMove(k, k + 2, 0, FLAG_CASTLE));
-        }
-        if ((this.castling & longRight) && !b[k - 1] && !b[k - 2] && !b[k - 3] && b[k - 4] === rook
-            && !this.attacked(k - 1, them) && !this.attacked(k - 2, them)) {
-            out.push(encodeMove(k, k - 2, 0, FLAG_CASTLE));
+        const base = k & 0x70;
+        for (const short of [true, false]) {
+            const bit = (short ? 1 : 2) << (us * 2);
+            if (!(rights & bit)) continue;
+            const rookFrom = this.castleRooks[Math.log2(bit)];
+            if (b[rookFrom] !== rook) continue;
+            const kingTo = base + (short ? 6 : 2);
+            const rookTo = base + (short ? 5 : 3);
+            const lo = Math.min(k, rookFrom, kingTo, rookTo);
+            const hi = Math.max(k, rookFrom, kingTo, rookTo);
+            let ok = true;
+            for (let sq = lo; sq <= hi && ok; sq++) if (sq !== k && sq !== rookFrom && b[sq]) ok = false;
+            const step = kingTo > k ? 1 : -1;
+            for (let sq = k + step; ok && sq !== kingTo + step && kingTo !== k; sq += step) if (this.attacked(sq, them)) ok = false;
+            if (!ok) continue;
+            out.push(this.chess960 ? encodeMove(k, rookFrom, 0, FLAG_CASTLE) : encodeMove(k, kingTo, 0, FLAG_CASTLE));
         }
     }
 
@@ -382,7 +463,7 @@ export class Position {
         const p = b[from];
         let capSq = to;
         if (flag === FLAG_EP) capSq = to + (us === WHITE ? -16 : 16);
-        const captured = b[capSq];
+        const captured = flag === FLAG_CASTLE ? 0 : b[capSq];
 
         const u = this.undo;
         const s = this.sp;
@@ -409,24 +490,28 @@ export class Position {
             lo ^= Z.lo[captured * 128 + capSq];
             hi ^= Z.hi[captured * 128 + capSq];
         }
-        b[from] = 0;
-        lo ^= Z.lo[p * 128 + from];
-        hi ^= Z.hi[p * 128 + from];
-        const placed = promo ? pieceOf(us, promo) : p;
-        b[to] = placed;
-        lo ^= Z.lo[placed * 128 + to];
-        hi ^= Z.hi[placed * 128 + to];
         if (flag === FLAG_CASTLE) {
-            const rookFrom = to > from ? from + 3 : from - 4;
-            const rookTo = to > from ? from + 1 : from - 1;
+            // キングとルークを両方どけてから置く（チェス960 では行き先が、もう一方の最初のマスと重なることがある）
+            const { kingTo, rookFrom, rookTo } = this.castleSquares(m);
             const rook = b[rookFrom];
+            b[from] = 0;
             b[rookFrom] = 0;
+            b[kingTo] = p;
             b[rookTo] = rook;
-            lo ^= Z.lo[rook * 128 + rookFrom] ^ Z.lo[rook * 128 + rookTo];
-            hi ^= Z.hi[rook * 128 + rookFrom] ^ Z.hi[rook * 128 + rookTo];
+            lo ^= Z.lo[p * 128 + from] ^ Z.lo[p * 128 + kingTo] ^ Z.lo[rook * 128 + rookFrom] ^ Z.lo[rook * 128 + rookTo];
+            hi ^= Z.hi[p * 128 + from] ^ Z.hi[p * 128 + kingTo] ^ Z.hi[rook * 128 + rookFrom] ^ Z.hi[rook * 128 + rookTo];
+            this.kings[us] = kingTo;
+        } else {
+            b[from] = 0;
+            lo ^= Z.lo[p * 128 + from];
+            hi ^= Z.hi[p * 128 + from];
+            const placed = promo ? pieceOf(us, promo) : p;
+            b[to] = placed;
+            lo ^= Z.lo[placed * 128 + to];
+            hi ^= Z.hi[placed * 128 + to];
+            if ((p & 7) === KING) this.kings[us] = to;
         }
-        if ((p & 7) === KING) this.kings[us] = to;
-        this.castling &= CASTLE_MASK[from] & CASTLE_MASK[to];
+        this.castling &= this.castleMask[from] & this.castleMask[to];
         lo ^= Z.lo[Z_CASTLE + this.castling];
         hi ^= Z.hi[Z_CASTLE + this.castling];
         this.ep = -1;
@@ -456,19 +541,22 @@ export class Position {
         const flag = (m >> 17) & 3;
         const us = this.turn ^ 1;
         this.turn = us;
-        const moved = promo ? pieceOf(us, PAWN) : b[to];
-        b[from] = moved;
-        b[to] = 0;
-        const captured = u[s + 1];
-        if (flag === FLAG_EP) b[to + (us === WHITE ? -16 : 16)] = captured;
-        else b[to] = captured;
         if (flag === FLAG_CASTLE) {
-            const rookFrom = to > from ? from + 3 : from - 4;
-            const rookTo = to > from ? from + 1 : from - 1;
-            b[rookFrom] = b[rookTo];
+            const { kingTo, rookFrom, rookTo } = this.castleSquares(m);
+            b[kingTo] = 0;
             b[rookTo] = 0;
+            b[from] = pieceOf(us, KING);
+            b[rookFrom] = pieceOf(us, ROOK);
+            this.kings[us] = from;
+        } else {
+            const moved = promo ? pieceOf(us, PAWN) : b[to];
+            b[from] = moved;
+            b[to] = 0;
+            const captured = u[s + 1];
+            if (flag === FLAG_EP) b[to + (us === WHITE ? -16 : 16)] = captured;
+            else b[to] = captured;
+            if ((moved & 7) === KING) this.kings[us] = from;
         }
-        if ((moved & 7) === KING) this.kings[us] = from;
         this.castling = u[s + 2];
         this.ep = u[s + 3];
         this.halfmove = u[s + 4];

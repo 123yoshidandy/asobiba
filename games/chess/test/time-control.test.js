@@ -185,7 +185,7 @@ describe('持ち時間（オンライン）', () => {
 
     it('ロビーで持ち時間を選べ、ビューに残りの時間と手番の始まった時刻（サーバーの時刻）が入る', async () => {
         const { server, a, b } = await startRoom('3m+2s');
-        expect(b.last('lobby').settings).toEqual({ clock: '3m+2s' });
+        expect(b.last('lobby').settings).toEqual({ clock: '3m+2s', variant: 'standard' });
         const view = a.last('state').view;
         expect(view.clock).toEqual({ config: { main: 180000, byoyomi: 0, periods: 0, increment: 2000 }, sides: [{ main: 180000, periods: 0 }, { main: 180000, periods: 0 }], running: 0, startedAt: server.clock.now });
         server.clock.now += 4000;

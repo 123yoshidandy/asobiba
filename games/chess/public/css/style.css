@@ -82,6 +82,7 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .segmented button[aria-checked="true"] { color: #2a1d05; background: var(--gold); }
 .segmented .piece { width: 24px; height: 24px; }
 .clock-setting { display: flex; align-items: center; gap: 8px; }
+.variant-desc { margin: -10px 0 -6px; min-height: 1.4em; max-width: 330px; color: var(--muted, #b8ad97); font-size: 12px; line-height: 1.4; text-align: center; }
 .clock-caption { color: var(--muted); font-size: 13px; font-weight: 700; writing-mode: vertical-rl; letter-spacing: .1em; }
 .segmented.clocks { display: inline-grid; grid-template-columns: repeat(3, auto); }
 .segmented.clocks button { height: 30px; font-size: 14px; }
@@ -90,7 +91,7 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 
 #screen-title { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 16px; }
 .title-art {
-    --c: min(44px, 6.5dvh);
+    --c: min(44px, 5.5dvh);
     display: grid; grid-template-columns: repeat(4, var(--c)); grid-template-rows: repeat(4, var(--c)); padding: 5px;
     border-radius: 8px; background: var(--frame); box-shadow: 0 6px 18px rgba(0, 0, 0, .5), inset 0 0 0 2px var(--frame2);
 }
@@ -256,5 +257,10 @@ dialog h2:focus-visible { outline: none; }
 .netplay-lobby .np-segment button { flex: 1 0 30%; white-space: nowrap; }
 
 /* 背の低い画面（スマホを横にしたとき）は、タイトルの絵を出さずに設定とボタンを収める */
+/* 低い画面では、遊び方の行の分だけ詰める */
+@media (max-height: 760px) {
+    .subtitle { margin-bottom: 2px; }
+    .setup { gap: 10px; }
+}
 @media (max-height: 460px) { .title-art { display: none; } }
 

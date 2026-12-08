@@ -10,6 +10,9 @@ export function createGameView(game, viewer = null) {
     return {
         viewer,
         mode: game.mode,
+        variant: game.variant,
+        // 全部見つけろ：見つかったセット（場の並びには影響しない）
+        found: game.found.map(entry => ({ seat: entry.seat, cards: [...entry.cards] })),
         level: game.level,
         phase: game.phase,
         board: [...game.board],

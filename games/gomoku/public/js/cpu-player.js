@@ -42,7 +42,16 @@ const thinkMs = (view) => {
 
 export function decide(view, level = 'normal') {
     if (view.over || !view.myTurn) return null;
-    const choice = chooseMove(view.board, view.size, view.toPlay, { level, maxMs: thinkMs(view) });
+    const maxMs = thinkMs(view);
+    // 消える石：置くと先に消える自分の石を除いた盤で読む（その点には置けないので、選んだらもとの盤で読み直す）
+    const gone = view.vanishNext?.[view.current] ?? null;
+    if (gone !== null) {
+        const board = [...view.board];
+        board[gone] = EMPTY;
+        const choice = chooseMove(board, view.size, view.toPlay, { level, maxMs });
+        if (choice && choice.sq !== gone) return { type: 'move', sq: choice.sq };
+    }
+    const choice = chooseMove(view.board, view.size, view.toPlay, { level, maxMs });
     return choice ? { type: 'move', sq: choice.sq } : null;
 }
 

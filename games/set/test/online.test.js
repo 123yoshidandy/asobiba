@@ -11,7 +11,7 @@ describe('オンライン対戦（SET）', () => {
         const server = createTestServer(definition);
         const [a, b] = await server.createRoom(['あお', 'みどり']);
         await a.send('setSettings', { settings: { level: 'strong' } });
-        expect(b.last('lobby').settings).toEqual({ level: 'strong' });
+        expect(b.last('lobby').settings).toEqual({ level: 'strong', variant: 'standard' });
         await a.send('start');
         const room = await server.store.getRoom(a.last('joined').roomCode);
         expect(room.game.options.level).toBe('strong');

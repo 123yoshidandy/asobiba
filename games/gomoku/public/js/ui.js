@@ -5,6 +5,7 @@
  * - マスが小さいとき（スマホの15路）は、押すと仮に置き（線の十字で位置を示す）、もう一度押すか「ここに打つ」で打つ。
  *   指を動かすと仮の石も動く。マスが大きいとき（10路、PC）は、押した点にすぐ打つ。マウスでは、打つ前に薄い石で位置を示す
  * - 直前の手に金の輪、五連には金の線を引く
+ * - 遊び方（ふつう・消える石）はタイトル画面とロビーで選ぶ（ルールが変わるので記録に入る）。消える石では、次に消える石を薄くして点線の輪で示す
  * - 目隠し：石を描かず、直前の手の点だけを金の四角で示す（前の版の「目隠し」）。終わったら石を見せる。表示だけの設定で、オンラインでも使える
  * - 持ち時間があるときは、対局者の帯の右に残りの時間を出す。時計の数字だけを短い間隔で描き直す（残り10秒で色を変え、知らせの音を1回鳴らす）
  *   CPU 戦では、アプリが隠れている間は時計を止める。オンラインでは止めず、相手の時計が0になったらサーバーに確かめてもらう（ping）
@@ -18,7 +19,7 @@ import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-stats.js';
 import { getServerUrl, GAME } from './online-config.js';
-import { resultText, PLAYERS, CLOCK_PRESETS } from './game.js';
+import { resultText, PLAYERS, CLOCK_PRESETS, VARIANTS, VANISH_LIMIT, VANISH_MAX_MOVES } from './game.js';
 import { createSeed } from './random.js';
 import { reading, isLow, formatClock } from './clock.js';
 import * as Motion from './motion/motion.js';
@@ -32,13 +33,16 @@ const CONFIRM_CELL_PX_MOUSE = 18;
 const CLOCK_TICK_MS = 100;
 const FLAG_PING_MS = 1000;   // オンラインで時計が0になったあと、サーバーに時間切れを確かめてもらう間隔
 const CLOCK_OPTIONS = Object.entries(CLOCK_PRESETS).map(([value, preset]) => ({ value, label: preset.label }));
+const VARIANT_OPTIONS = Object.entries(VARIANTS).map(([value, v]) => ({ value, label: v.label }));
+// 結果などに添える遊び方の名前（ふつうは添えない）
+const variantSuffix = (variant) => (variant && variant !== 'standard' ? `・${VARIANTS[variant].name}` : '');
 
 const $ = (selector) => document.querySelector(selector);
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 const coarsePointer = () => window.matchMedia?.('(pointer: coarse)').matches;
 
 function loadSettings() {
-    const defaults = { mode: 'cpu', size: 15, level: 'normal', color: 1, blind: false, clock: 'none' };
+    const defaults = { mode: 'cpu', size: 15, level: 'normal', color: 1, blind: false, clock: 'none', variant: 'standard' };
     try {
         const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
         return {
@@ -47,7 +51,8 @@ function loadSettings() {
             level: normalizeLevel(saved.level ?? defaults.level),
             color: [0, 1, 2].includes(saved.color) ? saved.color : defaults.color,
             blind: typeof saved.blind === 'boolean' ? saved.blind : defaults.blind,
-            clock: Object.hasOwn(CLOCK_PRESETS, saved.clock) ? saved.clock : defaults.clock
+            clock: Object.hasOwn(CLOCK_PRESETS, saved.clock) ? saved.clock : defaults.clock,
+            variant: Object.hasOwn(VARIANTS, saved.variant) ? saved.variant : defaults.variant
         };
     } catch {
         return defaults;
@@ -86,7 +91,8 @@ export default class UI {
             maxPlayers: PLAYERS,
             settings: [
                 { key: 'size', label: '盤の大きさ', options: [{ value: '15', label: '15路' }, { value: '10', label: '10路' }] },
-                { key: 'clock', label: '持ち時間', options: CLOCK_OPTIONS }
+                { key: 'clock', label: '持ち時間', options: CLOCK_OPTIONS },
+                { key: 'variant', label: '遊び方', options: VARIANT_OPTIONS }
             ],
             onStart: (controller) => this.beginGame(controller),
             onUpdate: () => this.render(),
@@ -177,7 +183,8 @@ export default class UI {
         const players = mode === 'two'
             ? [{ name: '黒', isCPU: false }, { name: '白', isCPU: false }]
             : [{ name: currentUser() || 'あなた', isCPU: false }, { name: 'CPU', isCPU: true, cpuLevel: level }];
-        const options = { size, seed, ...(clock ? { clock } : {}) };
+        const variant = this.settings.variant;
+        const options = { size, seed, ...(clock ? { clock } : {}), ...(variant !== 'standard' ? { variant } : {}) };
         if (mode === 'two') options.black = 0;
         else if (color === 1) options.black = 0;
         else if (color === 2) options.black = 1;
@@ -209,6 +216,7 @@ export default class UI {
         pick('#color', 'color', Number);
         pick('#blind', 'blind', (v) => v === 'on');
         pick('#clock', 'clock');
+        pick('#variant', 'variant');
         $('#start').addEventListener('click', () => this.newGame());
         $('#online-button').addEventListener('click', () => this.online.open());
         $('#resume').addEventListener('click', () => {
@@ -364,7 +372,7 @@ export default class UI {
     // ---- タイトル・遊び方 ----
 
     renderSetup() {
-        const { mode, size, level, color, blind, clock } = this.settings;
+        const { mode, size, level, color, blind, clock, variant } = this.settings;
         if (!$('#clock').children.length) {
             $('#clock').innerHTML = CLOCK_OPTIONS.map(o => `<button type="button" role="radio" data-value="${o.value}">${o.label}</button>`).join('');
         }
@@ -375,6 +383,8 @@ export default class UI {
         mark('#color', color);
         mark('#blind', blind ? 'on' : 'off');
         mark('#clock', clock);
+        mark('#variant', variant);
+        $('#variant-desc').textContent = VARIANTS[variant].desc;
         document.querySelectorAll('.cpu-only').forEach(el => el.classList.toggle('off', mode !== 'cpu'));
     }
 
@@ -415,6 +425,9 @@ export default class UI {
             <p>上のボタン：待った（1手戻す。CPU 戦では CPU の手もいっしょに戻します）・棋譜・目隠し・投了・ヒント（おすすめの手を黄色の輪で示す）・サウンド・遊び方。</p>
             <h3>目隠し</h3>
             <p>石を見せずに、どこに置いたかを覚えて打ちます。直前の手の点だけが金の四角で示されます。石のある点に置こうとすると知らせます。終わると石が見えます。タイトル画面と、対局中の目のボタンで切り替えられます。</p>
+            <h3>遊び方：消える石</h3>
+            <p>タイトル画面（オンラインはロビー）で「消える石」を選ぶと、盤に置ける自分の石が<strong>${VANISH_LIMIT}つまで</strong>になります。${VANISH_LIMIT + 1}つ目を置くと、自分の<strong>いちばん古い石が消えて</strong>から置かれます。消えた石は並びに数えません。</p>
+            <p>次に消える石は薄く、点線の輪で示します（相手の分も）。その点には置けません。古い石で止めた相手の三・四は、やがて息を吹き返します。盤は埋まらないので、${VANISH_MAX_MOVES}手で引き分けです。CPU とも遊べます。</p>
             <h3>持ち時間</h3>
             <p>タイトル画面（オンラインはロビー）で選べます。<strong>3分・5分・10分</strong>は切れ負けで、使い切ると負けです。<strong>3分+2秒・5分+5秒</strong>は、1手置くたびに2秒・5秒が足されます。</p>
             <p>時計は手番の人の分が減ります。残り10秒で時計が赤くなり、音で知らせます。CPU 戦では、アプリを閉じている間は時計が止まります（オンラインでは止まりません）。</p>
@@ -544,10 +557,17 @@ export default class UI {
         $('#blind-toggle').setAttribute('aria-pressed', String(this.settings.blind));
         const parts = [this.baseCache?.size === size ? this.baseCache.svg : this.cacheBase(size)];
         const last = v.lastMove?.sq ?? -1;
+        const fading = blind || v.over ? [] : (v.vanishNext ?? []).filter(sq => sq !== null);
         if (!blind) {
             v.board.forEach((c, sq) => {
-                if (c) parts.push(stoneAt(sq, size, c, anim?.sq === sq ? 'drop' : ''));
+                if (c) parts.push(stoneAt(sq, size, c, [anim?.sq === sq ? 'drop' : '', fading.includes(sq) ? 'fading' : ''].join(' ').trim()));
             });
+            fading.forEach(sq => {
+                const [x, y] = pointXY(sq, size);
+                parts.push(`<circle class="fading-ring" cx="${x}" cy="${y}" r="0.46" stroke-width="0.05" stroke-dasharray="0.12 0.1"/>`);
+            });
+            // 消えた石が薄れていく
+            (anim?.gone ?? []).forEach(({ sq, color }) => { if (!v.board[sq]) parts.push(stoneAt(sq, size, color, 'vanish-out')); });
             if (last >= 0 && !v.result?.line) {
                 const [x, y] = pointXY(last, size);
                 parts.push(`<circle class="last" cx="${x}" cy="${y}" r="0.2" stroke-width="0.07"/>`);
@@ -599,7 +619,7 @@ export default class UI {
         const v = this.view;
         const el = $('#status');
         if (v.over) {
-            el.textContent = `${resultText({ result: v.result })}・${v.moveNumber}手`;
+            el.textContent = `${resultText({ result: v.result })}・${v.moveNumber}手${variantSuffix(v.variant)}`;
             return;
         }
         if (this.pending !== null) {
@@ -611,7 +631,7 @@ export default class UI {
             el.textContent = v.myTurn ? '黒から置きます' : '';
             return;
         }
-        el.innerHTML = `<span>${v.moveNumber}手</span><span class="side">${stoneSvg(v.colors[last.seat])}<b>${sqName(last.sq, v.size)}</b></span>${this.hidden() ? '<span>目隠し</span>' : ''}`;
+        el.innerHTML = `${v.variant === 'vanish' ? '<span>消える石</span>' : ''}<span>${v.moveNumber}手</span><span class="side">${stoneSvg(v.colors[last.seat])}<b>${sqName(last.sq, v.size)}</b></span>${this.hidden() ? '<span>目隠し</span>' : ''}`;
     }
 
     renderActions(view) {
@@ -646,7 +666,8 @@ export default class UI {
         if (!prev || !fresh.length) return;
         this.playSound(view, prev, fresh);
         const move = fresh.filter(e => e.type === 'move').at(-1);
-        if (move && Motion.enabled()) this.anim = { sq: move.sq };
+        const gone = fresh.filter(e => e.type === 'vanish').map(e => ({ sq: e.sq, color: view.colors[e.seat] }));
+        if (move && Motion.enabled()) this.anim = { sq: move.sq, gone };
             Motion.hold(DROP_MS);
     }
 
@@ -696,7 +717,7 @@ export default class UI {
             : twoPlayers ? `${COLOR_NAME[r.color]}の勝ち`
                 : r.winner === v.you ? 'あなたの勝ち' : `${this.nameOf(r.winner)}の勝ち`;
         $('#result-title').textContent = title;
-        $('#result-sub').textContent = `${resultText({ result: r })}・${v.moveNumber}手`;
+        $('#result-sub').textContent = `${resultText({ result: r })}・${v.moveNumber}手${variantSuffix(v.variant)}`;
         $('#result').showModal();
     }
 

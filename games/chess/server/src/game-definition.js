@@ -13,7 +13,8 @@
  * - CPU は考えた時間も自分の時計で使い、人の手番はそのあとから数える
  */
 
-import Game, { PLAYERS, COMMAND_FIELDS, CLOCK_PRESETS, clockOption } from '../../public/js/game.js';
+import Game, { PLAYERS, COMMAND_FIELDS, CLOCK_PRESETS, VARIANTS, clockOption } from '../../public/js/game.js';
+import { CHESS960_COUNT } from '../../public/js/rules.js';
 import { createGameView } from '../../public/js/game-view.js';
 import { runCpuStep, isCpuTurn } from '../../public/js/cpu-player.js';
 
@@ -22,16 +23,22 @@ export default {
     maxPlayers: PLAYERS,
     allowCpu: true,
 
-    // ロビーで決める持ち時間（CLOCK_PRESETS の名前。既定はなし）
+    // ロビーで決める持ち時間（CLOCK_PRESETS の名前。既定はなし）と遊び方（VARIANTS の名前。既定はふつう）
     settings: {
-        defaults: () => ({ clock: 'none' }),
-        validate: (patch, current) => ({ clock: Object.hasOwn(CLOCK_PRESETS, patch?.clock) ? patch.clock : current?.clock ?? 'none' })
+        defaults: () => ({ clock: 'none', variant: 'standard' }),
+        validate: (patch, current) => ({
+            clock: Object.hasOwn(CLOCK_PRESETS, patch?.clock) ? patch.clock : current?.clock ?? 'none',
+            variant: Object.hasOwn(VARIANTS, patch?.variant) ? patch.variant : current?.variant ?? 'standard'
+        })
     },
 
-    // 部屋の CPU は「ふつう」で打つ。乱数は使わない
-    create: ({ players, settings, now }) => {
+    // 部屋の CPU は「ふつう」で打つ。乱数は、チェス960 の並びの番号を決めるときだけ使う（番号はオプションに残し、記録から同じ並びを再現する）
+    create: ({ players, settings, random, now }) => {
         const clock = clockOption(settings?.clock);
-        const game = new Game(players.map(p => ({ ...p, cpuLevel: p.isCPU ? 'normal' : null })), clock ? { clock } : {});
+        const variant = settings?.variant === 'chess960'
+            ? { variant: 'chess960', startPos: Math.floor((random ?? Math.random)() * CHESS960_COUNT) % CHESS960_COUNT }
+            : {};
+        const game = new Game(players.map(p => ({ ...p, cpuLevel: p.isCPU ? 'normal' : null })), { ...(clock ? { clock } : {}), ...variant });
         game.turnStartedAt = now ?? 0;
         return game;
     },
