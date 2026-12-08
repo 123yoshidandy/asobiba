@@ -138,7 +138,7 @@ describe('手元のテスト用サーバーの記録の API（通し）', () => 
             expect(pendingResults()).toEqual([]);
         });
         const record = await fetchStats('みどり', { url });
-        expect(record.games['seven-wonders']).toMatchObject({ plays: 1, wins: 1, online: 0 });
+        expect(record.games['seven-wonders']).toMatchObject({ plays: 1, wins: 1, offline: { plays: 1, wins: 1 } });
         const preflight = await fetch(`${url}/results`, { method: 'OPTIONS' });
         expect(preflight.status).toBe(204);
         expect(preflight.headers.get('access-control-allow-origin')).toBe('*');

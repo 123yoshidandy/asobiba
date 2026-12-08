@@ -1,6 +1,6 @@
 /**
  * 利用者ごとの記録の HTTP の入口（API Gateway の HTTP API、ペイロードの形 2.0）
- *   GET  /stats?name=<名前>   その名前の記録を返す（stats.js の statsFromItem の形）
+ *   GET  /stats?name=<名前>   その名前の記録を返す（stats.js の statsFromItem の形。オンライン・オフライン・以前の記録を分けて返す）
  *   POST /results            ローカル対戦（CPU・ひとり）の結果を1つ受け取る
  *                            本文 { id, name, game, outcome }。outcome は win / loss / draw / null（回数だけ）
  *                            同じ id は2回目から数えない（端末は届いたか分からなければ送り直す）

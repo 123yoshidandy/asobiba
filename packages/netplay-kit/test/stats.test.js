@@ -70,7 +70,7 @@ describe('結果の取り出し（resultOf）', () => {
 });
 
 describe('オンライン対戦の記録（matchRecord）', () => {
-    it('人の席ごとに、結果と相手ごとの勝ち負け（CPU かどうか）を作る。CPU と名前のない席は数えない', () => {
+    it('人の席ごとに、結果と相手ごとの勝ち負けを作る。CPU の席は記録せず、CPU の相手ごとの行も作らない（#54）。名前のない席は数えない', () => {
         const record = matchRecord({
             gameName: 'azul', now: 9,
             room: room([human('あお'), human('みどり'), cpu('ルシア'), human('プレイヤー')]),
@@ -80,7 +80,6 @@ describe('オンライン対戦の記録（matchRecord）', () => {
         expect(record.entries.map(e => [e.name, e.outcome])).toEqual([['あお', 'win'], ['みどり', 'loss']]);
         expect(record.entries[1].vs).toEqual([
             { name: 'あお', cpu: false, outcome: 'loss' },
-            { name: 'ルシア', cpu: true, outcome: 'win' },
             { name: 'プレイヤー', cpu: false, outcome: 'draw' }
         ]);
     });
@@ -106,7 +105,13 @@ describe('保存の形とメモリの保存先', () => {
         expect(countersOf('azul', [
             { outcome: 'win', online: true, vs: [{ name: 'B', cpu: false, outcome: 'win' }] },
             { outcome: null, online: false, vs: [] }
-        ])).toEqual({ 'p|azul': 2, 'w|azul': 1, 'o|azul': 1, 'v|azul|h|B|p': 1, 'v|azul|h|B|w': 1 });
+        ])).toEqual({ 'on|azul|p': 1, 'on|azul|w': 1, 'off|azul|p': 1, 'v|azul|h|B|p': 1, 'v|azul|h|B|w': 1 });
+    });
+
+    it('CPU の相手ごとの行は足さない（回数・勝ち負けは数える）', () => {
+        expect(countersOf('azul', [
+            { outcome: 'loss', online: true, vs: [{ name: 'ルシア', cpu: true, outcome: 'win' }, { name: 'B', cpu: false, outcome: 'loss' }] }
+        ])).toEqual({ 'on|azul|p': 1, 'on|azul|l': 1, 'v|azul|h|B|p': 1, 'v|azul|h|B|l': 1 });
     });
 
     it('同じ id は2回数えず、ゲームごと・相手ごとの数を返す。名前の大文字・小文字は同じ人', async () => {
@@ -119,17 +124,37 @@ describe('保存の形とメモリの保存先', () => {
         const stats = await store.get('AOI');
         expect(stats.name).toBe('AOI');
         expect(stats.games.azul).toEqual({
-            plays: 2, wins: 1, losses: 1, draws: 0, online: 1,
-            vs: [{ name: 'ルシア', cpu: true, plays: 1, wins: 1, losses: 0, draws: 0 }]
+            online: { plays: 1, wins: 1, losses: 0, draws: 0 },
+            offline: { plays: 1, wins: 0, losses: 1, draws: 0 },
+            legacy: null,
+            plays: 2, wins: 1, losses: 1, draws: 0,
+            vs: []
         });
-        expect(stats.games['seven-wonders']).toMatchObject({ plays: 1, draws: 1, online: 0 });
+        expect(stats.games['seven-wonders']).toMatchObject({ offline: { plays: 1, draws: 1 }, online: { plays: 0 }, plays: 1, draws: 1 });
         expect(await store.get('だれか')).toEqual({ name: 'だれか', games: {} });
     });
 
     it('項目の中の、形の違う名前は読み飛ばす', () => {
-        expect(statsFromItem({ pk: 'USER#a', name: 'a', 'p|azul': 1, 'x|azul': 2, 'p|../x': 3 }).games).toEqual({
-            azul: { plays: 1, wins: 0, losses: 0, draws: 0, online: 0, vs: [] }
+        expect(statsFromItem({ pk: 'USER#a', name: 'a', 'on|azul|p': 1, 'x|azul': 2, 'on|../x|p': 3, 'off|azul|z': 4 }).games).toEqual({
+            azul: {
+                online: { plays: 1, wins: 0, losses: 0, draws: 0 }, offline: { plays: 0, wins: 0, losses: 0, draws: 0 },
+                legacy: null, plays: 1, wins: 0, losses: 0, draws: 0, vs: []
+            }
         });
+    });
+
+    it('分ける前の記録（p|・w|・o|…）は legacy として返し、合計にも入れる。以前の CPU の相手ごとの行は返さない', () => {
+        const stats = statsFromItem({
+            pk: 'USER#a', name: 'a',
+            'p|azul': 5, 'w|azul': 3, 'l|azul': 1, 'd|azul': 1, 'o|azul': 2,
+            'on|azul|p': 1, 'on|azul|w': 1, 'off|azul|p': 2, 'off|azul|l': 2,
+            'v|azul|c|ルシア|p': 2, 'v|azul|c|ルシア|w': 1, 'v|azul|h|B|p': 1, 'v|azul|h|B|w': 1
+        }).games.azul;
+        expect(stats.legacy).toEqual({ plays: 5, wins: 3, losses: 1, draws: 1, online: 2 });
+        expect(stats.online).toEqual({ plays: 1, wins: 1, losses: 0, draws: 0 });
+        expect(stats.offline).toEqual({ plays: 2, wins: 0, losses: 2, draws: 0 });
+        expect(stats).toMatchObject({ plays: 8, wins: 4, losses: 3, draws: 1 });
+        expect(stats.vs).toEqual([{ name: 'B', cpu: false, plays: 1, wins: 1, losses: 0, draws: 0 }]);
     });
 });
 
@@ -164,7 +189,8 @@ describe('DynamoStatsStore', () => {
         const client = fakeClient(() => ({ Item: { pk: 'USER#a', name: 'A', 'p|azul': 3, 'w|azul': 2 } }));
         const stats = await new DynamoStatsStore('stats', client).get(' a ');
         expect(client.sent[0].input).toEqual({ TableName: 'stats', Key: { pk: 'USER#a' } });
-        expect(stats).toEqual({ name: 'A', games: { azul: { plays: 3, wins: 2, losses: 0, draws: 0, online: 0, vs: [] } } });
+        expect(stats.games.azul.legacy).toEqual({ plays: 3, wins: 2, losses: 0, draws: 0, online: 0 });
+        expect(stats.games.azul).toMatchObject({ plays: 3, wins: 2, vs: [] });
     });
 
     it('お気に入りは USER#<キー> の favorites だけを読み、置き換えは数に触らず SET する', async () => {
@@ -220,7 +246,7 @@ describe('記録の HTTP の入口（createStatsHandler）', () => {
         const response = parse(await call(handler, 'GET', '/stats', { query: { name: 'あお' } }));
         expect(response.statusCode).toBe(200);
         expect(response.headers['Access-Control-Allow-Origin']).toBe('*');
-        expect(response.json.games.azul).toMatchObject({ plays: 1, wins: 1, online: 0 });
+        expect(response.json.games.azul).toMatchObject({ offline: { plays: 1, wins: 1 }, online: { plays: 0 }, legacy: null, plays: 1, wins: 1 });
     });
 
     it('形の違う本文・名前・ゲーム・結果は 400、知らない道は 404、保存先の失敗は 500', async () => {
@@ -322,7 +348,7 @@ describe('部屋の処理の onMatchEnd', () => {
         const [a] = await server.createRoom(['あお', 'みどり']);
         await a.send('start');
         await a.send('win');
-        expect((await stats.get('あお')).games.quick).toMatchObject({ plays: 1, wins: 1, online: 1, vs: [{ name: 'みどり', wins: 1 }] });
-        expect((await stats.get('みどり')).games.quick).toMatchObject({ plays: 1, losses: 1, vs: [{ name: 'あお', losses: 1 }] });
+        expect((await stats.get('あお')).games.quick).toMatchObject({ online: { plays: 1, wins: 1 }, offline: { plays: 0 }, vs: [{ name: 'みどり', wins: 1 }] });
+        expect((await stats.get('みどり')).games.quick).toMatchObject({ online: { plays: 1, losses: 1 }, vs: [{ name: 'あお', losses: 1 }] });
     });
 });

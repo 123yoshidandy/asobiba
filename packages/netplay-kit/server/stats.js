@@ -7,8 +7,11 @@
  * - ローカル対戦（CPU・ひとり）：画面の user-stats.js が POST /results で送る（stats-handler.js）
  *
  * 保存の形（DynamoStatsStore と MemoryStatsStore で同じ）：利用者ごとに1つの項目に、数えるものを平らな名前で持つ
- *   p|<ゲーム>  回数        w|<ゲーム>  勝ち      l|<ゲーム>  負け      d|<ゲーム>  引き分け    o|<ゲーム>  そのうちオンライン
- *   v|<ゲーム>|<h か c>|<相手の名前>|<p w l d>   オンラインの相手ごと（h は人、c は CPU）
+ *   on|<ゲーム>|<p w l d>    オンライン対戦の 回数・勝ち・負け・引き分け
+ *   off|<ゲーム>|<p w l d>   オフライン（ローカルの CPU・ひとり）の 回数・勝ち・負け・引き分け
+ *   v|<ゲーム>|h|<相手の名前>|<p w l d>   オンラインの、人の相手ごと（CPU の相手は残さない）
+ *   以前の記録（オンラインとオフラインを分ける前）：p|<ゲーム>・w|・l|・d|・o|（そのうちオンライン）。もう足さない
+ *   どちらか分けられないので、そのまま legacy として返す。以前の v|<ゲーム>|c|… は、もう足さず、返さない
  *   favorites   入口のページのお気に入りのゲーム（名前の一覧。並びはゲームの名前の順）
  * 平らにしておくと、DynamoDB の ADD で読まずに足せる（入れ子の map は、親がないと ADD できない）
  */
@@ -131,13 +134,13 @@ export function matchRecord({ gameName, room, result, now = Date.now() }) {
     players.forEach((player, seat) => {
         if (player.isCPU || !nameKey(player.name)) return;
         const outcome = result?.coop ? (result.won ? 'win' : 'loss') : result?.ranks ? outcomeOf(result.ranks, seat) : null;
-        // 協力のゲームは、相手がいないので相手ごとの記録を残さない
+        // 協力のゲームは、相手がいないので相手ごとの記録を残さない。CPU の相手も残さない（人の相手だけ）
         const vs = result?.coop ? [] : players
             .map((other, index) => ({ other, index }))
-            .filter(({ index }) => index !== seat)
+            .filter(({ other, index }) => index !== seat && !other.isCPU)
             .map(({ other, index }) => ({
-                name: normalizeName(other.name) || (other.isCPU ? 'CPU' : 'プレイヤー'),
-                cpu: Boolean(other.isCPU),
+                name: normalizeName(other.name) || 'プレイヤー',
+                cpu: false,
                 outcome: result?.ranks ? compare(result.ranks[seat], result.ranks[index]) : null
             }));
         entries.push({ name: normalizeName(player.name), outcome, online: true, vs });
@@ -160,18 +163,20 @@ export function createMatchRecorder({ gameName, definition, store, now = () => D
 // ===== 保存の形 =====
 
 const OUTCOME_LETTER = { win: 'w', loss: 'l', draw: 'd' };
-const LETTER_FIELD = { p: 'plays', w: 'wins', l: 'losses', d: 'draws', o: 'online' };
+const LETTER_FIELD = { p: 'plays', w: 'wins', l: 'losses', d: 'draws' };
+const LEGACY_LETTER_FIELD = { ...LETTER_FIELD, o: 'online' };
 
-// 1人分の記録（entry）を、足す数の名前と数（{ 'p|azul': 1, … }）にする。同じ人が2つあれば足し合わせる
+// 1人分の記録（entry）を、足す数の名前と数（{ 'on|azul|p': 1, … }）にする。同じ人が2つあれば足し合わせる
 export function countersOf(game, entries) {
     const counters = {};
     const add = (key) => { counters[key] = (counters[key] ?? 0) + 1; };
     for (const entry of entries) {
-        add(`p${SEP}${game}`);
-        if (OUTCOME_LETTER[entry.outcome]) add(`${OUTCOME_LETTER[entry.outcome]}${SEP}${game}`);
-        if (entry.online) add(`o${SEP}${game}`);
+        const mode = entry.online ? 'on' : 'off';
+        add([mode, game, 'p'].join(SEP));
+        if (OUTCOME_LETTER[entry.outcome]) add([mode, game, OUTCOME_LETTER[entry.outcome]].join(SEP));
         for (const opponent of entry.vs ?? []) {
-            const base = ['v', game, opponent.cpu ? 'c' : 'h', normalizeName(opponent.name)].join(SEP);
+            if (opponent.cpu) continue; // CPU の相手ごとの記録は残さない（回数・勝ち負けは上で数える）
+            const base = ['v', game, 'h', normalizeName(opponent.name)].join(SEP);
             add(`${base}${SEP}p`);
             if (OUTCOME_LETTER[opponent.outcome]) add(`${base}${SEP}${OUTCOME_LETTER[opponent.outcome]}`);
         }
@@ -192,28 +197,42 @@ export function groupByUser(record) {
 }
 
 // 保存した項目（平らな数）を、画面に返す形にする
-//   { name, games: { azul: { plays, wins, losses, draws, online, vs: [{ name, cpu, plays, wins, losses, draws }] } } }
+//   { name, games: { azul: {
+//       online:  { plays, wins, losses, draws },          オンライン対戦
+//       offline: { plays, wins, losses, draws },          オフライン（ローカルの CPU・ひとり）
+//       legacy:  { plays, wins, losses, draws, online } | null   以前の記録（分けられない）。0 なら null
+//       plays, wins, losses, draws,                       合計（online + offline + legacy）。古い画面のため残す（以前の online の数は、online の中の plays になった）
+//       vs: [{ name, cpu: false, plays, wins, losses, draws }]   オンラインの、人の相手ごと
+//   } } }
 export function statsFromItem(item, fallbackName = '') {
     const games = {};
-    const gameOf = (name) => (games[name] ??= { plays: 0, wins: 0, losses: 0, draws: 0, online: 0, vs: [] });
+    const blank = () => ({ plays: 0, wins: 0, losses: 0, draws: 0 });
+    const gameOf = (name) => (games[name] ??= { online: blank(), offline: blank(), legacy: { ...blank(), online: 0 }, vs: [] });
     const opponents = new Map();
     for (const [attribute, value] of Object.entries(item ?? {})) {
         const parts = attribute.split(SEP);
         const count = Number(value);
         if (!Number.isFinite(count)) continue;
-        if (parts.length === 2 && LETTER_FIELD[parts[0]] && isGameName(parts[1])) {
-            gameOf(parts[1])[LETTER_FIELD[parts[0]]] = count;
-        } else if (parts.length === 5 && parts[0] === 'v' && isGameName(parts[1]) && LETTER_FIELD[parts[4]]) {
+        if (parts.length === 2 && LEGACY_LETTER_FIELD[parts[0]] && isGameName(parts[1])) {
+            gameOf(parts[1]).legacy[LEGACY_LETTER_FIELD[parts[0]]] = count;
+        } else if (parts.length === 3 && (parts[0] === 'on' || parts[0] === 'off') && LETTER_FIELD[parts[2]] && isGameName(parts[1])) {
+            gameOf(parts[1])[parts[0] === 'on' ? 'online' : 'offline'][LETTER_FIELD[parts[2]]] = count;
+        } else if (parts.length === 5 && parts[0] === 'v' && parts[2] === 'h' && isGameName(parts[1]) && LETTER_FIELD[parts[4]]) {
             const id = parts.slice(1, 4).join(SEP);
             if (!opponents.has(id)) {
-                const opponent = { name: parts[3], cpu: parts[2] === 'c', plays: 0, wins: 0, losses: 0, draws: 0 };
+                const opponent = { name: parts[3], cpu: false, ...blank() };
                 opponents.set(id, opponent);
                 gameOf(parts[1]).vs.push(opponent);
             }
             opponents.get(id)[LETTER_FIELD[parts[4]]] = count;
         }
     }
-    for (const stats of Object.values(games)) stats.vs.sort((a, b) => b.plays - a.plays || a.name.localeCompare(b.name));
+    for (const stats of Object.values(games)) {
+        const { online, offline, legacy } = stats;
+        for (const field of Object.values(LETTER_FIELD)) stats[field] = online[field] + offline[field] + legacy[field];
+        if (Object.values(legacy).every(count => count === 0)) stats.legacy = null;
+        stats.vs.sort((a, b) => b.plays - a.plays || a.name.localeCompare(b.name));
+    }
     return { name: item?.name ?? fallbackName, games };
 }
 

@@ -333,6 +333,7 @@ web-games では、全ゲームを1つの WebSocket の API・Lambda・テーブ
 
 - サーバー：`RoomService` の `onMatchEnd` が、対戦の終わりを保存できたときに対戦ごとに1回だけ呼ばれる。`createHandler` は、環境変数 `STATS_TABLE_NAME` と `keyPrefix` があれば `stats.js` の `createMatchRecorder` をつなぎ、人の席の結果を `DynamoStatsStore` に書く（同じ対戦は二重に数えない）
 - 結果は定義の `result` があればそれ、なければ `stats.js` の `resultOf` が決まった形の項目から取り出す。取れなければ回数だけを数える
+- 記録はオンライン（`on|<ゲーム>|…`）とオフライン（`off|<ゲーム>|…`）を分けて数える。`GET /stats` は `games.<ゲーム>` に `online`・`offline`・`legacy`（分ける前の記録。なければ null）・合計・`vs`（人の相手だけ。CPU の相手ごとは残さない）を返す（形は docs/user-stats.md）。1.18.0 はサーバーだけの変更で、ゲームへの同期は要らない
 - HTTP API：`stats-handler.js`（`GET /stats?name=`・`POST /results`）。`startMultiDevServer` は同じポートの HTTP で、メモリの保存先で受け持つ
 - 画面：`client/user-stats.js`（ログイン・ローカル対戦の結果の待ち行列と送り直し・記録の読み込み）。デプロイしたら `DEPLOYED_STATS_URL` に API の URL を書いて同期する
 

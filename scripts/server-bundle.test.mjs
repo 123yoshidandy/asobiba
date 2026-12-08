@@ -195,7 +195,10 @@ test('記録の API（stats-handler.mjs）：ローカルの結果を受け取�
     assert.deepEqual(JSON.parse((await http('POST', '/results', { body })).body), { ok: true, duplicate: true });
     const response = await http('GET', '/stats', { query: { name: 'バンドル' } });
     assert.equal(response.statusCode, 200);
-    assert.deepEqual(JSON.parse(response.body).games.azul, { plays: 1, wins: 1, losses: 0, draws: 0, online: 0, vs: [] });
+    assert.deepEqual(JSON.parse(response.body).games.azul, {
+        online: { plays: 0, wins: 0, losses: 0, draws: 0 }, offline: { plays: 1, wins: 1, losses: 0, draws: 0 }, legacy: null,
+        plays: 1, wins: 1, losses: 0, draws: 0, vs: []
+    });
     assert.ok(fake.items.has('RESULT#local:azul:バンドル:azul-bundle-1'));
     // お気に入りは同じ項目に置き、記録の数には触らない
     const put = await http('PUT', '/favorites', { body: { name: 'バンドル', games: ['go', 'azul'] } });
