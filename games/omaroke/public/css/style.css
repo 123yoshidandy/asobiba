@@ -156,6 +156,8 @@ button:disabled { opacity: .4; pointer-events: none; }
 .turn-info { flex: 1; min-width: 0; font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .deck-info { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 14px; font-weight: 700; }
 .deck-info .deck { display: inline-flex; gap: 3px; align-items: center; }
+.wx { display: inline-flex; align-items: center; gap: 1px; }
+.wx-kanji { font-size: 1em; font-weight: 800; line-height: 1; }
 .weather { color: var(--gold); font-size: 18px; display: inline-flex; }
 
 .rivals {
@@ -320,7 +322,7 @@ button:disabled { opacity: .4; pointer-events: none; }
 .card.marked { transform: translateY(-6px); border-color: var(--red); }
 .card.idle { opacity: .55; }
 .card.pickable { border-color: var(--gold); }
-.card-weather { position: absolute; top: 2px; left: 3px; font-size: 11px; color: #7b7766; display: flex; }
+.card-weather { position: absolute; top: 2px; left: 3px; font-size: 12px; color: #7b7766; display: flex; }
 .card-art {
     width: 34px;
     height: 34px;
@@ -363,7 +365,10 @@ button:disabled { opacity: .4; pointer-events: none; }
 .offer.selected { border-color: var(--gold); background: var(--panel2); }
 .offer-name { font-weight: 800; font-size: 16px; }
 .offer-hp { font-weight: 800; color: var(--gold); }
-.offer-move, .offer-ability { font-size: 12px; color: var(--muted); }
+.offer-sub { font-size: 11px; color: var(--muted); }
+.offer-move { font-size: 12px; color: var(--text); font-weight: 700; }
+.offer-note, .offer-ability { font-size: 11px; line-height: 1.35; color: var(--muted); text-align: left; align-self: stretch; }
+.offer-ability b { color: var(--text); }
 .offer-order { position: absolute; top: 4px; right: 6px; font-size: 11px; color: var(--gold); font-weight: 800; }
 .choose .buttons { display: flex; }
 .choose .primary { min-width: 140px; }
@@ -451,12 +456,5 @@ button:disabled { opacity: .4; pointer-events: none; }
 #hint svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .buttons #hint { margin-right: 6px; }
 
-/* 動きの速さ（共通の部品 motion の切り替え）を、人数・ルールの切り替えと同じ見た目にする */
-#motion-setting { flex: 1; display: flex; }
-#motion-setting .motion-speed, #motion-setting .motion-speed-options { display: flex; flex: 1; border: none; border-radius: 12px; overflow: visible; background: rgba(0, 0, 0, .25); padding: 3px; }
-#motion-setting .motion-speed-options { padding: 0; }
-#motion-setting .motion-speed button { flex: 1; justify-content: center; min-height: 0; height: 36px; border-radius: 9px; font-weight: 700; color: var(--muted); font-size: 15px; }
-#motion-setting .motion-speed button + button { border-left: none; }
-#motion-setting .motion-speed button[aria-pressed="true"] { background: var(--panel2); color: var(--text); box-shadow: 0 2px 0 rgba(0, 0, 0, .3); }
 .hit-chip { width: 100%; height: 100%; display: grid; place-items: center; border-radius: 14px; background: var(--red); color: #fff; font-weight: 800; font-size: 15px; box-shadow: 0 2px 6px rgba(0, 0, 0, .4); }
 .rv-hand[data-mk], .me-hand[data-mk], .deck[data-mk] { display: inline-flex; }

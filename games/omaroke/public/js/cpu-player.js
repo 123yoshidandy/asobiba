@@ -8,7 +8,10 @@
  * 自分の役割から、各人をどれだけ倒したいか（hostility）を決め、攻撃・イベント・回復・救助の相手を選ぶ
  *   ジムリーダー・トレーナー：敵らしい人を倒す。ロケット団員：リーダーは最後まで守り、ほかを倒す。挑戦者：リーダーを狙い、味方らしい人も倒す
  *
- * 強さ：ふつう（normal）とやさしい（easy）。やさしいは、推測をリーダーへの行動だけにし、ときどき相手を誤る
+ * 強さ：やさしい（easy）・ふつう（normal）・つよい（strong）
+ *   やさしい：ほとんど合法手からの無作為（EASY_SENSIBLE の割合だけ、ふつうと同じ判断）
+ *   ふつう：上の推測で、攻撃・回復などの相手を選ぶ
+ *   つよい：ふつうに加えて、倒れかけの相手にとどめを刺し（FINISH_BONUS）、自分の回復を早めに（HP が 7 割以下で）使う
  * CPU の判断にはゲームの乱数を使わない（記録の再現がずれるため）。ビューから作った別の乱数を使う
  */
 
@@ -16,10 +19,16 @@ import { createRandom } from './random.js';
 import { CARDS, POKEMON, MODES } from './data.js';
 import { createGameView } from './game-view.js';
 
+export const EASY_SENSIBLE = 0.15; // やさしい CPU が、ふつうと同じ判断をする割合
+const FINISH_BONUS = 0.6; // つよい CPU が、残り HP 1 につき攻撃の相手の点に足す分
 export const LEVELS = {
-    normal: { inference: true, wild: 0, attackBar: 0.2 },
-    easy: { inference: false, wild: 0.35, attackBar: 0 }
+    easy: { inference: true, wild: 0, attackBar: 0.2, easy: true },
+    normal: { inference: true, wild: 0, attackBar: 0.2, blunder: 0.4 }, // 4 割の手は、打てる手から無作為（つよいとの差をつける）
+    strong: { inference: true, wild: 0, attackBar: 0.2, strong: true, healAt: 0.7 }
 };
+// 旧い id（hard など）や、知らない値を、今の id（easy / normal / strong）に直す。保存・部屋の設定・画面の読み込みで通す
+export const LEGACY_LEVELS = { hard: 'strong', expert: 'strong', master: 'strong', practice: 'easy', novice: 'easy', beginner: 'easy' };
+export const normalizeLevel = (id) => (Object.hasOwn(LEVELS, id ?? '') ? id : (LEGACY_LEVELS[id] ?? 'normal'));
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const ROLE_SCORE = { leader: 10, trainer: 6, challenger: -6, rocket: -3 };
@@ -160,11 +169,73 @@ function battleOf(view, seat) {
     return p.pokemon[p.battle];
 }
 
+// ---------- やさしい：合法手からの無作為 ----------
+
+const pickOne = (list, random) => list[Math.floor(random() * list.length)];
+
+// 無作為な合法手（決められない場面は null：ふつうの判断に任せる）。通らなければ、実行側が単純な手で進める
+function randomCommand(view, random) {
+    const hand = view.hand ?? [];
+    if (view.phase === 'choose') {
+        const offers = [...view.offers];
+        const picks = [];
+        while (picks.length < view.pick && offers.length) picks.push(offers.splice(Math.floor(random() * offers.length), 1)[0]);
+        return { type: 'choose', picks };
+    }
+    const pr = view.prompt;
+    if (pr) {
+        const has = key => hand.some(c => c.key === key);
+        switch (pr.kind) {
+            case 'dodge': return { type: 'respond', choice: pickOne(['take', ...(has('yokete') ? ['yokete'] : []), ...(pr.event && has('articuno') ? ['articuno'] : [])], random) };
+            case 'discardAttack': return { type: 'respond', choice: pickOne(['take', ...(has('kurae') ? ['kurae'] : []), ...(pr.canShield && has('articuno') ? ['articuno'] : [])], random) };
+            case 'shield': return { type: 'respond', choice: pickOne(['pass', ...(has('articuno') ? ['articuno'] : [])], random) };
+            case 'rescue': return { type: 'respond', choice: pickOne(['pass', ...hand.filter(c => c.key === 'potion' || c.key === 'revive').map(c => c.id)], random) };
+            case 'pick': {
+                const refs = view.cardRefs ?? [];
+                return { type: 'respond', choice: refs.length ? pickOne(refs, random).id : pr.cards[0] };
+            }
+            case 'trim': {
+                const ids = hand.map(c => c.id);
+                const discards = [];
+                while (discards.length < pr.count && ids.length) discards.push(ids.splice(Math.floor(random() * ids.length), 1)[0]);
+                return { type: 'respond', discards };
+            }
+            default: return null;
+        }
+    }
+    // 自分の番：使えるカード（相手や場所は無作為）と、番を終えるから無作為に（番を終えるは2倍の重み）
+    const opt = view.options;
+    const options = [{ type: 'end' }, { type: 'end' }];
+    hand.forEach(c => {
+        const o = opt.cards[c.id];
+        if (!o || !(o.usable || o.targets?.length > 0)) return;
+        const command = { type: 'play', card: c.id };
+        if (o.targets?.length) {
+            if (c.key === 'zapdos') command.targets = [pickOne(o.targets, random)];
+            else command.target = pickOne(o.targets, random);
+        }
+        if (o.slots?.length) command.slot = pickOne(o.slots, random);
+        options.push(command);
+    });
+    return pickOne(options, random);
+}
+
 // ---------- 判断 ----------
 
 export function chooseCommand(view, level = 'normal', random = viewRandom(view)) {
     if (!view.myAction) return null;
-    const conf = LEVELS[level] ?? LEVELS.normal;
+    level = normalizeLevel(level);
+    const conf = LEVELS[level];
+    if (conf.easy && random() >= EASY_SENSIBLE) return randomCommand(view, random);
+    return decide(view, level, conf, random);
+}
+
+// ヒント用の設定（CPU の強さによらない。迷わない前のふつうと同じ。役割の推測はふつうの level で行う）
+const HINT_CONF = { inference: true, wild: 0, attackBar: 0.2 };
+
+function decide(view, level, conf, random) {
+    // ふつうは、ときどき（blunder の割合）打てる手から無作為に選ぶ
+    if (conf.blunder && view.phase !== 'choose' && random() < conf.blunder) return randomCommand(view, random);
     if (view.phase === 'choose') {
         const picks = [...view.offers].sort((a, b) => monValue(b, view.mode) - monValue(a, view.mode)).slice(0, view.pick);
         return { type: 'choose', picks };
@@ -221,15 +292,17 @@ function decideTurn(view, host, conf, random) {
     const pickTarget = list => {
         if (list.length === 0) return null;
         if (conf.wild && random() < conf.wild) return list[Math.floor(random() * list.length)];
-        return list.slice().sort((a, b) => host[b] - host[a])[0];
+        // つよいは、倒れかけの相手にとどめを刺す（HP の低い相手を、少し優先する）
+        const finish = t => (conf.strong ? Math.max(0, 4 - battleOf(view, t).hp) * FINISH_BONUS : 0);
+        return list.slice().sort((a, b) => host[b] + finish(b) - host[a] - finish(a))[0];
     };
     const enemies = list => list.filter(t => host[t] > conf.attackBar);
 
     // 回復：自分が危ないとき、守りたい人が危ないとき
     for (const c of [...usable('potion'), ...usable('revive')]) {
         const targets = opt.cards[c.id].targets;
-        if (targets.includes(view.you) && mine.hp * 2 <= mine.maxHp) return { type: 'play', card: c.id, target: view.you };
-        const friend = targets.filter(t => t !== view.you && host[t] < -2 && battleOf(view, t).maxHp - battleOf(view, t).hp >= 2)
+        if (targets.includes(view.you) && mine.hp <= mine.maxHp * (conf.healAt ?? 0.5)) return { type: 'play', card: c.id, target: view.you };
+        const friend = targets.filter(t => t !== view.you && host[t] < (conf.friendBar ?? -2) && battleOf(view, t).maxHp - battleOf(view, t).hp >= (conf.friendGap ?? 2))
             .sort((a, b) => host[a] - host[b])[0];
         if (friend !== undefined) return { type: 'play', card: c.id, target: friend };
     }
@@ -304,7 +377,7 @@ export function isCpuTurn(game) {
 }
 
 // CPU の席を 1 つ選び、1 手打つ。決めた手が通らなければ、単純な手で進める
-export function runCpuStep(game, level = game.options.level ?? 'normal') {
+export function runCpuStep(game, level = normalizeLevel(game.options.level)) {
     const seat = game.actors().find(s => game.players[s].isCPU);
     if (seat === undefined) return false;
     const view = createGameView(game, seat);
@@ -333,5 +406,7 @@ export function fallbackCommands(game, seat) {
 // 状態は変えず、ゲームの乱数も使わないので、記録の再現に影響しない
 export function suggest(game, seat) {
     if (!(game.actors().includes(seat))) return null;
-    return chooseCommand(createGameView(game, seat), 'normal');
+    const view = createGameView(game, seat);
+    if (!view.myAction) return null;
+    return decide(view, 'normal', HINT_CONF, viewRandom(view));
 }

@@ -3,7 +3,7 @@
  * 線で描く 24×24 のアイコンを symbol としてページに 1 度だけ入れ、use で使い回す
  */
 
-import { CARDS, ELEMENTS, POKEMON } from './data.js';
+import { CARDS, ELEMENTS, POKEMON, WEATHERS } from './data.js';
 
 // 線のアイコン（stroke: currentColor）
 const LINE = {
@@ -84,6 +84,9 @@ export const CARD_COLORS = { attack: '#d9483b', dodge: '#3f86d6', tool: '#3a9a6a
 export function cardArt(key) {
     return `<span class="card-art" style="--card:${CARD_COLORS[CARDS[key].kind]}">${icon(key, 'card-icon')}</span>`;
 }
+
+// おてんきのマーク：アイコンに漢字 1 字を添える（晴・雨・砂・雪）
+export const weatherMark = (key, cls = 'icon') => `<span class="wx">${icon(key, cls)}<b class="wx-kanji">${WEATHERS[key].kanji}</b></span>`;
 
 // ポケモンの絵：属性の色の地に、属性の記号
 export function monArt(id, cls = 'mon-art') {

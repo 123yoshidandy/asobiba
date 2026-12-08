@@ -38,10 +38,10 @@ export const MODES = {
 
 // おてんきマーク（プレイカードの左上。おてんきチェックで山札の上をめくって使う）
 export const WEATHERS = {
-    sun: { name: 'はれ' },
-    rain: { name: 'あめ' },
-    sand: { name: 'すなあらし' },
-    snow: { name: 'ゆき' }
+    sun: { name: 'はれ', kanji: '晴' },
+    rain: { name: 'あめ', kanji: '雨' },
+    sand: { name: 'すなあらし', kanji: '砂' },
+    snow: { name: 'ゆき', kanji: '雪' }
 };
 export const WEATHER_KEYS = Object.keys(WEATHERS);
 

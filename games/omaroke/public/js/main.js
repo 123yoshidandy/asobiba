@@ -4,9 +4,10 @@
  */
 
 import LocalGameController, { loadSavedGame, clearSavedGame, CPU_STEP_DELAY_MS } from './game-controller.js';
-import { CARDS, POKEMON, ROLES, STATUSES, TYPES, ABILITIES, WEATHERS } from './data.js';
-import { spritesMarkup, icon, cardArt, monArt, titleArt } from './art.js';
+import { CARDS, POKEMON, ROLES, STATUSES, TYPES, ELEMENTS, ABILITIES, WEATHERS } from './data.js';
+import { spritesMarkup, icon, weatherMark, cardArt, monArt, titleArt } from './art.js';
 import { helpMarkup } from './help.js';
+import { normalizeLevel } from './cpu-player.js';
 import { createSeed } from './random.js';
 import { music } from './music.js';
 import * as Motion from './motion/motion.js';
@@ -35,6 +36,7 @@ const store = {
 const escapeHtml = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 let settings = { count: 5, mode: 'basic', level: 'normal', ...store.load(SETTINGS_KEY) };
+settings.level = normalizeLevel(settings.level); // 旧い保存の hard などは今の id に直す
 let controller = null;
 let view = null;
 let prevView = null;
@@ -52,7 +54,7 @@ const online = new NetplayLobby({
     maxPlayers: MAX_PLAYERS,
     settings: [
         { key: 'mode', label: 'ルール', options: [{ value: 'basic', label: '基本ルール' }, { value: 'expert', label: '玄人ルール' }] },
-        { key: 'level', label: 'CPU の強さ', options: [{ value: 'easy', label: 'やさしい' }, { value: 'normal', label: 'ふつう' }] }
+        { key: 'level', label: 'CPU の強さ', options: [{ value: 'easy', label: 'やさしい' }, { value: 'normal', label: 'ふつう' }, { value: 'strong', label: 'つよい' }] }
     ],
     onStart: (next) => beginGame(next),
     onUpdate: () => onUpdate(),
@@ -386,7 +388,7 @@ function renderTop() {
     else text = view.turn.seat === view.you ? 'あなたの番' : `${nameOf(view.turn.seat)}の番`;
     $('turn-info').innerHTML = `<b>${text}</b>`;
     const w = view.lastWeather;
-    $('deck-info').innerHTML = `${w ? `<span class="weather" title="さっきのおてんき：${WEATHERS[w.weather].name}">${icon(w.weather)}</span>` : ''}<span class="deck" data-mk="deck" data-mv="${view.deckCount}">${icon('deck')}${view.deckCount}</span>`;
+    $('deck-info').innerHTML = `${w ? `<span class="weather" title="さっきのおてんき：${WEATHERS[w.weather].name}">${weatherMark(w.weather)}</span>` : ''}<span class="deck" data-mk="deck" data-mv="${view.deckCount}">${icon('deck')}${view.deckCount}</span>`;
 }
 
 function roleIcon(p) {
@@ -596,7 +598,7 @@ function renderHand() {
 function cardButton(c, cls, attr) {
     const def = CARDS[c.key];
     return `<button type="button" class="card k-${def.kind} ${cls.filter(Boolean).join(' ')}" ${attr} aria-label="${def.name}">
-        <span class="card-weather">${icon(c.weather)}</span>${cardArt(c.key)}<span class="card-name">${def.name}</span>
+        <span class="card-weather">${weatherMark(c.weather)}</span>${cardArt(c.key)}<span class="card-name">${def.name}</span>
     </button>`;
 }
 
@@ -618,9 +620,12 @@ function renderChoose() {
             return `<button type="button" class="offer${order >= 0 ? ' selected' : ''}" data-offer="${id}">
                 ${order >= 0 && view.pick > 1 ? `<span class="offer-order">${order === 0 ? 'バトル' : 'ベンチ'}</span>` : ''}
                 ${monArt(id)}<span class="offer-name">${d.name}</span>
+                <span class="offer-sub">Lv${d.level}・${ELEMENTS[d.element].name}・${TYPES[d.type]}</span>
                 <span class="offer-hp">HP ${hp}</span>
-                <span class="offer-move">${d.move.name} ${d.move.damage}${d.move.hits > 1 ? `×${d.move.hits}` : ''}</span>
-                <span class="offer-ability">${d.ability ? ABILITIES[d.ability].name : TYPES[d.type]}</span>
+                <span class="offer-move">わざ ${d.move.name} ${d.move.damage}${d.move.hits > 1 ? `×${d.move.hits}` : ''}</span>
+                ${d.move.effect ? `<span class="offer-note">${effectText(d.move.effect)}</span>` : ''}
+                ${d.move.again ? `<span class="offer-note">当たったあと、おてんきチェックが「${WEATHERS[d.move.again].name}」ならもう 1 回</span>` : ''}
+                ${d.ability ? `<span class="offer-ability"><b>${ABILITIES[d.ability].name}</b>：${ABILITIES[d.ability].text}</span>` : ''}
             </button>`;
         }).join('')}</div>
         <div class="buttons">${view.myAction ? HINT_BUTTON : ''}${buttons([['choose', '決定', 'primary', ui.choose.length !== view.pick]])}</div>
@@ -752,7 +757,6 @@ function setup() {
     });
 
     $('online-button').addEventListener('click', () => online.open());
-    Motion.mountSpeedSetting($('motion-setting'), { label: '' });
     showScene('title');
     online.boot(); // 招待の URL（?room=）から入る、または前の部屋に戻る
     registerServiceWorker();

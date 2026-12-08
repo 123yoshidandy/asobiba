@@ -2,8 +2,8 @@
 /**
  * CPU 同士の試合をたくさん回して、止まらずに終わるか、役割ごとの勝率、手番の数を測る
  *
- * 使い方：node scripts/cpu-match.mjs [試合数] [人数] [強さ（normal・easy・mixed）] [ルール（basic・expert）]
- *   mixed は席ごとに強さを交互にし、役割 × 強さごとの勝率も出す
+ * 使い方：node scripts/cpu-match.mjs [試合数] [人数] [強さ（easy・normal・strong・mixed・normal+strong など）] [ルール（basic・expert）]
+ *   mixed と A+B は席ごとに強さを交互にし、役割 × 強さごとの勝率も出す
  */
 
 import Game from '../public/js/game.js';
@@ -13,6 +13,8 @@ const games = Number(process.argv[2] ?? 200);
 const n = Number(process.argv[3] ?? 5);
 const level = process.argv[4] ?? 'normal';
 const mode = process.argv[5] ?? 'basic';
+// 'normal+easy' のように、2つの強さを席ごとに交互にする（mixed は normal+easy）
+const pair = level === 'mixed' ? ['normal', 'easy'] : level.includes('+') ? level.split('+') : null;
 const STEP_LIMIT = 5000;
 
 const sides = { gym: 0, challenger: 0, rocket: 0 };
@@ -23,7 +25,7 @@ let turns = 0;
 let steps = 0;
 
 for (let g = 0; g < games; g++) {
-    const levels = Array.from({ length: n }, (_, i) => (level === 'mixed' ? ((i + g) % 2 ? 'easy' : 'normal') : level));
+    const levels = Array.from({ length: n }, (_, i) => (pair ? ((i + g) % 2 ? pair[1] : pair[0]) : level));
     const game = new Game(levels.map((l, i) => ({ name: `${l}${i}`, isCPU: true })), { seed: 9000 + g, mode });
     let k = 0;
     while (!game.isOver() && k < STEP_LIMIT) {
@@ -50,6 +52,11 @@ const done = games - stalls;
 console.log(`${games} 試合（${n} 人・${level}・${mode}）、止まった試合 ${stalls}`);
 console.log(`勝った側：ジム ${(100 * sides.gym / done).toFixed(1)}%・挑戦者 ${(100 * sides.challenger / done).toFixed(1)}%・ロケット団 ${(100 * sides.rocket / done).toFixed(1)}%`);
 console.log(`平均の手番 ${(turns / done).toFixed(1)}、平均の操作 ${(steps / games).toFixed(0)}`);
-if (level === 'mixed') {
+if (pair) {
     Object.entries(byRole).sort().forEach(([k, s]) => console.log(`${k.padEnd(18)} 勝率 ${(100 * s.wins / s.seats).toFixed(1)}%（${s.seats} 席）`));
+    // 強さごとの全体の勝率（同じ役割の席数が強さで違うので、役割ごとの勝率を同じ重みで平均する）
+    for (const lv of pair) {
+        const rows = Object.entries(byRole).filter(([k]) => k.endsWith(`/${lv}`)).map(([, s]) => s.wins / s.seats);
+        console.log(`${lv.padEnd(8)} 役割ごとの勝率の平均 ${(100 * rows.reduce((a, b) => a + b, 0) / rows.length).toFixed(1)}%`);
+    }
 }

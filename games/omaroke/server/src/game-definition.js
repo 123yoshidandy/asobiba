@@ -9,10 +9,10 @@
 
 import Game, { MIN_PLAYERS, MAX_PLAYERS, COMMAND_FIELDS } from '../../public/js/game.js';
 import { createGameView } from '../../public/js/game-view.js';
-import { runCpuStep, isCpuTurn } from '../../public/js/cpu-player.js';
+import { runCpuStep, isCpuTurn, LEGACY_LEVELS, normalizeLevel } from '../../public/js/cpu-player.js';
 
 const MODES = ['basic', 'expert'];
-const LEVELS = ['normal', 'easy'];
+const LEVELS = ['easy', 'normal', 'strong'];
 
 // 端末から届いた操作は、操作の種類ごとに決まった項目だけを取り出す（記録に余計なものを残さない）
 export function sanitize(command) {
@@ -35,15 +35,16 @@ export default {
         validate: (patch, current) => {
             const next = { ...current, ...patch };
             if (!MODES.includes(next.mode)) throw new Error('ルールが正しくありません');
-            if (!LEVELS.includes(next.level)) throw new Error('CPU の強さが正しくありません');
-            return { mode: next.mode, level: next.level };
+            // 旧い id（hard など）は今の id に直して受ける。知らない値は断る
+            if (!LEVELS.includes(next.level) && !Object.hasOwn(LEGACY_LEVELS, next.level)) throw new Error('CPU の強さが正しくありません');
+            return { mode: next.mode, level: normalizeLevel(next.level) };
         }
     },
 
     // シードは共通部品の乱数から作る（テストでは乱数を固定できる）
     create: ({ players, settings, random }) => new Game(
         players.map(p => ({ name: p.name, isCPU: !!p.isCPU })),
-        { seed: Math.floor(random() * 2 ** 32), mode: settings?.mode ?? 'basic', level: settings?.level ?? 'normal' }
+        { seed: Math.floor(random() * 2 ** 32), mode: settings?.mode ?? 'basic', level: normalizeLevel(settings?.level) }
     ),
 
     // 保存するのは記録だけ。読み込むたびに記録から再現する

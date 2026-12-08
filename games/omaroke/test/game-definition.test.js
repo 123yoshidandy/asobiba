@@ -64,6 +64,21 @@ describe('オンライン対戦用のゲームの定義', () => {
 
     it('設定は決まった値だけを受け付ける', () => {
         expect(() => definition.settings.validate({ mode: 'hard' }, definition.settings.defaults())).toThrow();
-        expect(() => definition.settings.validate({ level: 'strong' }, definition.settings.defaults())).toThrow();
+        expect(() => definition.settings.validate({ level: 'bogus' }, definition.settings.defaults())).toThrow();
+    });
+
+    it('CPU の強さは3段階で、旧い id は今の id に直して受ける', () => {
+        const base = definition.settings.defaults();
+        for (const level of ['easy', 'normal', 'strong']) expect(definition.settings.validate({ level }, base).level).toBe(level);
+        expect(definition.settings.validate({ level: 'hard' }, base).level).toBe('strong');
+        expect(definition.settings.validate({ level: 'practice' }, base).level).toBe('easy');
+    });
+});
+
+describe('おてんきの表示', () => {
+    it('どのおてんきにも、漢字が 1 字ある', async () => {
+        const { WEATHERS } = await import('../public/js/data.js');
+        for (const w of Object.values(WEATHERS)) expect([...w.kanji]).toHaveLength(1);
+        expect(new Set(Object.values(WEATHERS).map(w => w.kanji)).size).toBe(Object.keys(WEATHERS).length);
     });
 });

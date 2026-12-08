@@ -3,7 +3,7 @@
  */
 
 import { CARDS, STATUSES, WEATHERS, HAND_LIMIT } from './data.js';
-import { icon, cardArt } from './art.js';
+import { icon, weatherMark, cardArt } from './art.js';
 
 const KIND_NAMES = { attack: '攻撃', dodge: 'よける', tool: 'どうぐ', item: 'もちもの（バトルポケモンに 1 つ）', event: 'イベント' };
 
@@ -37,7 +37,7 @@ export function helpMarkup() {
     </section>
     <section>
         <h3>おてんきチェック</h3>
-        <p>山札の上を 1 枚めくり、左上のマーク（${Object.entries(WEATHERS).map(([k, w]) => `${icon(k, 'help-icon')}${w.name}`).join('・')}）で効果が決まる。わざの追加効果や特性で使う。</p>
+        <p>山札の上を 1 枚めくり、左上のマーク（${Object.entries(WEATHERS).map(([k, w]) => `${weatherMark(k, 'help-icon')}${w.name}`).join('・')}）で効果が決まる。わざの追加効果や特性で使う。</p>
     </section>
     <section>
         <h3>特殊状態</h3>

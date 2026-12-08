@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import Game from '../public/js/game.js';
 import { createGameView } from '../public/js/game-view.js';
-import { runCpuStep, chooseCommand, suspicions, hostilities } from '../public/js/cpu-player.js';
+import { runCpuStep, chooseCommand, suspicions, hostilities, normalizeLevel, LEVELS } from '../public/js/cpu-player.js';
 import { cpus, setupGame, cardOf, snapshot } from './helpers.js';
 
 function playOut(game, levelOf = () => 'normal', limit = 3000) {
@@ -20,7 +20,7 @@ describe('CPU', () => {
             for (let n = 4; n <= 6; n++) {
                 for (let seed = 1; seed <= 6; seed++) {
                     const game = new Game(cpus(n), { seed: seed * 31 + n, mode });
-                    playOut(game, seat => (seat + seed) % 2 ? 'easy' : 'normal');
+                    playOut(game, seat => ['easy', 'normal', 'strong'][(seat + seed) % 3]);
                     expect(['gym', 'challenger', 'rocket']).toContain(game.winnerSide);
                     expect(snapshot(Game.replay(cpus(n), game.options, game.commands))).toBe(snapshot(game));
                 }
@@ -33,7 +33,7 @@ describe('CPU', () => {
         const a = setupGame({ mons, hands: ['kurae potion', 'yokete yokete', 'kurae', 'nugget'] });
         const b = setupGame({ mons, hands: ['kurae potion', 'kurae mewtwo', 'potion', 'yokete'] });
         expect(JSON.stringify(createGameView(a, 0))).toBe(JSON.stringify(createGameView(b, 0)));
-        for (const level of ['normal', 'easy']) expect(chooseCommand(createGameView(a, 0), level)).toEqual(chooseCommand(createGameView(b, 0), level));
+        for (const level of ['normal', 'easy', 'strong']) expect(chooseCommand(createGameView(a, 0), level)).toEqual(chooseCommand(createGameView(b, 0), level));
     });
 
     it('ジムリーダーを攻撃した人を、敵らしいと推測する。リーダーを助けた人は味方らしい', () => {
@@ -75,5 +75,54 @@ describe('CPU', () => {
         game.applyCommand(0, { type: 'respond', choice: 'take' });
         expect(game.prompt).toMatchObject({ kind: 'rescue', seat: 0 });
         expect(chooseCommand(createGameView(game, 0))).toMatchObject({ type: 'respond', choice: cardOf(game, 0, 'potion') });
+    });
+
+    it('強さは3段階で、旧い id は読み替える', () => {
+        expect(Object.keys(LEVELS)).toEqual(['easy', 'normal', 'strong']);
+        expect(['easy', 'normal', 'strong', 'hard', 'expert', 'practice', 'novice', undefined, 'x'].map(normalizeLevel))
+            .toEqual(['easy', 'normal', 'strong', 'strong', 'strong', 'easy', 'easy', 'normal', 'normal']);
+        // 旧い id でも手を打てる
+        const game = new Game(cpus(5), { seed: 3, level: 'hard' });
+        expect(runCpuStep(game)).toBe(true);
+    });
+
+    it('やさしい < ふつう（固定シードの対戦で、同じ役割どうしの勝率の平均）、つよいはふつうに負けない', () => {
+        // 5 人戦を、席ごとに2つの強さを交互にして回す。役割で勝ちやすさが違うので、役割ごとの勝率を同じ重みで平均する
+        const average = (a, b, games) => {
+            const by = {};
+            for (let g = 0; g < games; g++) {
+                const levels = Array.from({ length: 5 }, (_, i) => ((i + g) % 2 ? b : a));
+                const game = new Game(cpus(5), { seed: 9000 + g });
+                playOut(game, seat => levels[seat]);
+                game.players.forEach(p => {
+                    const row = (by[`${p.role}/${levels[p.id]}`] ??= { seats: 0, wins: 0 });
+                    row.seats++;
+                    if (game.winners.includes(p.id)) row.wins++;
+                });
+            }
+            const mean = level => {
+                const rows = Object.entries(by).filter(([k]) => k.endsWith(`/${level}`)).map(([, v]) => v.wins / v.seats);
+                return rows.reduce((x, y) => x + y, 0) / rows.length;
+            };
+            return { a: mean(a), b: mean(b) };
+        };
+        const easy = average('normal', 'easy', 120);
+        expect(easy.b).toBeLessThan(easy.a - 0.1);
+        const strong = average('normal', 'strong', 300);
+        expect(strong.b).toBeGreaterThan(strong.a);
+    });
+
+    it('5 人で1席だけつよい（席を回す）と、全員ふつうのときのその席より 1.4 倍以上勝つ', () => {
+        const seatWins = (level) => {
+            let won = 0;
+            for (let g = 0; g < 300; g++) {
+                const levels = Array.from({ length: 5 }, (_, s) => (s === g % 5 ? level : 'normal'));
+                const game = new Game(cpus(5), { seed: 9000 + g });
+                playOut(game, seat => levels[seat]);
+                if (game.winners.includes(g % 5)) won++;
+            }
+            return won;
+        };
+        expect(seatWins('strong')).toBeGreaterThan(seatWins('normal') * 1.4);
     });
 });
