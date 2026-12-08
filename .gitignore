@@ -1,3 +1,17 @@
+# 最上位は、ここに挙げたものだけを管理する（作業用のフォルダやファイルが、うっかり入らないように）
+# 新しく最上位にフォルダやファイルを作るときは、ここに1行足す
+/*
+!/.github/
+!/.gitignore
+!/docs/
+!/games/
+!/packages/
+!/scripts/
+!/server/
+!/package.json
+!/package-lock.json
+!/README.md
+
 node_modules/
 _site/
 server/dist/
