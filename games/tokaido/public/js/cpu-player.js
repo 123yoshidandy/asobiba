@@ -6,7 +6,8 @@
  * ふつう：止まれるマスごとに「止まったら点がどれだけ増えそうか」を見積もり、飛ばすマスの数だけ割り引いて、一番よいマスへ進む
  *   お金は、残りの宿場の食事に要る分を残すように重みを変える。景色は完成と称号の見込み、店は土産の組の伸び、
  *   寺は残りのお金に余裕があるだけ寄付する。2人のときの中立の旅人は、相手にとって一番よいマスをふさぐ
- * やさしい：近いマスを好み、見積もりに大きな迷いを足す。土産と食事は気まぐれに選ぶ
+ * つよい：ふつうの見積もりから、迷いをなくす（旅人の選び方も同じ）
+ * やさしい：進むマス・土産・寄付・食事などを、ほとんど無作為に選ぶ（約15%だけ、ふつうと同じ手）
  */
 
 import { createRandom } from './random.js';
@@ -14,11 +15,22 @@ import { createGameView } from './game-view.js';
 import { BOARD, INN_POSITIONS, PANORAMAS, PANORAMA_KINDS, SOUVENIR_KIND_IDS, SOUVENIRS, encounterKind } from './data.js';
 import { souvenirGain, souvenirCost, mealCost } from './scoring.js';
 
-export const CPU_LEVELS = ['easy', 'normal'];
+export const CPU_LEVELS = ['easy', 'normal', 'strong'];
+
+// 旧い強さの名前（hard・expert・practice など）を今の3つに読み替える。保存・部屋の復元・画面の選択で使う
+export function normalizeLevel(id) {
+    if (['easy', 'practice', 'novice', '見習い'].includes(id)) return 'easy';
+    if (['strong', 'hard', 'expert', 'master'].includes(id)) return 'strong';
+    return 'normal';
+}
+// やさしいが、ふつうと同じ手を打つ割合（残りは、できる手から無作為）
+const EASY_SENSIBLE = 0.15;
 
 // 旅人の好み（ふつう）。旅人をランダムに配った「ふつう」どうしの3人戦 900 試合の、旅人ごとの勝率（%）
 const TRAVELER_RANK = { chuubei: 45, satsuki: 42, kinko: 41, umegae: 38, zenemon: 34, mitsukuni: 31, sasayakko: 27, hiroshige: 26, hirotada: 26, yoshiyasu: 24 };
-const SKIP_COST = { normal: 1.1, easy: 0.6 };
+// つよいが、マスの種類ごとに足す点（ふつうとの対戦で測って決めた：海の景色は取りすぎない、畑・温泉・寺の寄付は見合う分だけ）
+const STRONG_BONUS = { sea: -1.5, farm: 1.5, spring: 1.5, temple: -1 };
+const SKIP_COST = { normal: 1.1, easy: 0.6, strong: 1.1 };
 
 const cpuRandom = (game, seat) => createRandom((game.cpuSalt ^ Math.imul(game.commands.length + 1, 0x9E3779B1) ^ Math.imul(seat + 1, 0x85EBCA6B)) >>> 0);
 
@@ -52,9 +64,15 @@ function panoramaValue(view, p, kind) {
     return v + 0.3;
 }
 
+// つよいだけに足す、マスの種類ごとの上乗せ（chooseMove が決める）
+let bonus = {};
 // p がそのマスに止まったら増えそうな点
 export function spaceValue(view, p, pos, from) {
     const type = BOARD[pos].type;
+    return rawSpaceValue(view, p, pos, from, type) + (bonus[type] ?? 0);
+}
+
+function rawSpaceValue(view, p, pos, from, type) {
     const cv = coinValue(p, from);
     switch (type) {
         case 'village': {
@@ -92,9 +110,12 @@ function plannedDonation(p, pos) {
 // ---- 手を選ぶ ----
 
 export function chooseCommand(game, seat, level = game.players[seat].cpuLevel ?? 'normal') {
+    level = normalizeLevel(level);
     const view = createGameView(game, seat);
     if (!view.actors.includes(seat)) return null;
     const rand = cpuRandom(game, seat);
+    // やさしい：約15%だけ、ふつうと同じ手。ほかは、できる手から無作為に選ぶ
+    if (level === 'easy' && rand() < EASY_SENSIBLE) level = 'normal';
     const me = view.players[seat];
     if (view.phase === 'choose') {
         const offers = me.offers;
@@ -106,7 +127,7 @@ export function chooseCommand(game, seat, level = game.players[seat].cpuLevel ??
     if (pending) {
         switch (pending.kind) {
             case 'buy': return { type: 'buy', cards: chooseSouvenirs(me, pending.cards, pos, level, rand) };
-            case 'donate': return { type: 'donate', amount: level === 'easy' ? 1 : Math.min(pending.max, plannedDonation(me, pos)) };
+            case 'donate': return { type: 'donate', amount: level === 'easy' ? 1 + Math.floor(rand() * Math.max(1, pending.max)) : Math.min(pending.max, plannedDonation(me, pos)) };
             case 'encounter': return { type: 'encounter', card: chooseEncounter(view, me, pending.cards, pos, level, rand) };
             case 'panorama': return { type: 'panorama', kind: choosePanorama(view, me, pending.options, level, rand) };
             case 'meal': return { type: 'meal', card: chooseMeal(me, pending, level, rand) };
@@ -120,13 +141,15 @@ export function chooseCommand(game, seat, level = game.players[seat].cpuLevel ??
 }
 
 function chooseMove(view, me, from, level, rand) {
-    const noise = level === 'easy' ? 3 : 0.4;
+    if (level === 'easy') return view.moves[Math.floor(rand() * view.moves.length)];
+    const noise = level === 'strong' ? 0 : 0.4;
+    bonus = level === 'strong' ? STRONG_BONUS : {};
     let best = null;
     view.moves.forEach(pos => {
         const skipped = pos - from - 1;
         let v = spaceValue(view, me, pos, from) - SKIP_COST[level] * skipped + rand() * noise;
         // 宿場の手前で止まれるマスが少ないときは、宿場へ
-        if (BOARD[pos].type === 'inn') v -= level === 'easy' ? 0 : 1;
+        if (BOARD[pos].type === 'inn') v -= 1;
         if (best === null || v > best.v) best = { pos, v };
     });
     return best.pos;
@@ -134,7 +157,6 @@ function chooseMove(view, me, from, level, rand) {
 
 // 中立の旅人：相手が次に止まりたいマスをふさぐ（やさしいは、いちばん近いマス）
 function chooseNeutralMove(view, seat, level) {
-    if (level === 'easy') return view.moves[0];
     const other = view.players.find(p => p.id !== seat);
     const otherPos = view.tokens[other.id].pos;
     let best = null;
@@ -149,14 +171,14 @@ function chooseNeutralMove(view, seat, level) {
 // 買う土産：組み合わせを全部試し、増える点 − お金の重みが一番大きいもの
 function chooseSouvenirs(me, cards, pos, level, rand) {
     const cv = coinValue(me, pos);
-    let best = { cards: [], v: 0 };
+    let best = { cards: [], v: level === 'easy' ? 0.3 : 0 };
     for (let mask = 1; mask < 1 << cards.length; mask++) {
         const pick = cards.filter((_, i) => mask & (1 << i));
         const { pay, need } = souvenirCost(me.traveler, pick);
         if (need > me.coins) continue;
         const gain = souvenirGain(me.souvenirs, pick);
         const v = level === 'easy'
-            ? gain - pay * 0.8 + rand() * 3 - 1
+            ? rand() // やさしい：買えるうちから無作為に
             : gain - pay * cv + pick.length * 0.25;
         if (v > best.v) best = { cards: pick, v };
     }

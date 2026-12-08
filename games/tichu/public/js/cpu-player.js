@@ -15,11 +15,21 @@ import { MAHJONG, DOG, PHOENIX, DRAGON, rankOf, cardPoints, pointsOf, enumerateC
 import { partnerOf, teamOf, PLAYERS } from './game.js';
 import { createRandom } from './random.js';
 
+// easy は、mix の割合で、合法な手から無作為に選ぶ（残りは、犬と爆弾を作戦に使わない弱めの判断）
 export const PROFILES = {
     normal: { grandLine: 5, tichuLine: 1.5, whim: 0, tactics: true },
-    easy: { grandLine: 99, tichuLine: 2.5, whim: 0.15, tactics: false },
+    strong: { grandLine: 5, tichuLine: 1.5, whim: 0, tactics: true, limit: 30 },
+    easy: { grandLine: 99, tichuLine: 2.5, whim: 0.15, tactics: false, mix: 0.85 },
     random: { random: true } // でたらめに選ぶ（強さを測る比較用）
 };
+export const CPU_LEVELS = ['easy', 'normal', 'strong'];
+
+// 旧い強さの名前（hard・expert・practice など）を今の3つに読み替える。保存・部屋の復元・画面の選択で使う
+export function normalizeLevel(id) {
+    if (['easy', 'practice', 'novice', '見習い'].includes(id)) return 'easy';
+    if (['strong', 'hard', 'expert', 'master'].includes(id)) return 'strong';
+    return 'normal';
+}
 
 export const isCpuTurn = (game) => !game.isOver() && game.actors().some(s => game.players[s].isCPU);
 
@@ -224,7 +234,7 @@ function chooseFollow(game, seat, profile, options, random) {
     if (options.mustPlay) return playCommand(scored[0].c, hand);
     const nonBomb = scored.filter(x => x.c.type !== 'bomb');
     // 惜しくない手なら出す。急ぐときや点が多いときは、強い札も使う
-    const limit = (urgent ? 30 : 12) + points * 0.3 + (hand.length <= 4 ? 10 : 0);
+    const limit = (urgent ? 30 : (profile.limit ?? 12)) + points * 0.3 + (hand.length <= 4 ? 10 : 0);
     if (nonBomb.length && nonBomb[0].cost <= limit) return playCommand(nonBomb[0].c, hand);
     if (profile.tactics && urgent) {
         const bomb = scored.find(x => x.c.type === 'bomb');
@@ -237,6 +247,7 @@ function chooseFollow(game, seat, profile, options, random) {
 
 export function chooseCpuCommand(game, seat, profile = PROFILES.normal) {
     const random = cpuRandom(game, seat);
+    if (profile.mix && random() < profile.mix) profile = PROFILES.random;
     if (game.phase === 'grand') {
         if (profile.random) return { type: 'grand', call: false };
         const partnerCalled = !!game.calls[partnerOf(seat)];

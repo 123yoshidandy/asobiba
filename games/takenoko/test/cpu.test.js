@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import Game, { key } from '../public/js/game.js';
-import { chooseCommand, runCpuStep, isCpuTurn, CPU_STYLES } from '../public/js/cpu-player.js';
+import { chooseCommand, runCpuStep, isCpuTurn, CPU_STYLES, normalizeLevel } from '../public/js/cpu-player.js';
 import { progressOf } from '../public/js/progress.js';
 import { snapshot, put, freshTurn } from './helpers.js';
 
@@ -8,7 +8,7 @@ const CPUS = n => Array.from({ length: n }, (_, i) => ({ name: `C${i + 1}`, isCP
 
 describe('CPU', () => {
     for (const n of [2, 3, 4]) {
-        for (const style of ['easy', 'normal']) {
+        for (const style of ['easy', 'normal', 'strong']) {
             it(`${n}人・${style}：CPU だけの試合が最後まで進み、記録から再現できる`, () => {
                 for (let seed = 1; seed <= 8; seed++) {
                     const game = new Game(CPUS(n), { seed: seed * 31 });
@@ -25,6 +25,30 @@ describe('CPU', () => {
             });
         }
     }
+
+    it('旧い強さの名前を3つに読み替える', () => {
+        expect(['easy', 'practice', 'novice', '見習い'].map(normalizeLevel)).toEqual(['easy', 'easy', 'easy', 'easy']);
+        expect(['strong', 'hard', 'expert', 'master'].map(normalizeLevel)).toEqual(['strong', 'strong', 'strong', 'strong']);
+        expect(['normal', undefined, null, 'ほか'].map(normalizeLevel)).toEqual(['normal', 'normal', 'normal', 'normal']);
+    });
+
+    it('やさしい < ふつう < つよい（2人戦の勝ち数。席を入れ替えて、決まったシードで）', () => {
+        const wins = (a, b) => {
+            let w = 0;
+            for (let i = 0; i < 120; i++) {
+                const flip = i % 2;
+                const styles = flip ? [CPU_STYLES[b], CPU_STYLES[a]] : [CPU_STYLES[a], CPU_STYLES[b]];
+                const game = new Game(CPUS(2), { seed: 1000 + i * 7919 });
+                let steps = 0;
+                while (!game.isOver && steps++ < 4000) expect(game.applyCommand(game.current, chooseCommand(game, game.current, styles[game.current]))).toBe(true);
+                expect(game.isOver).toBe(true);
+                if (game.result.winners.includes(flip)) w += 1 / game.result.winners.length;
+            }
+            return w;
+        };
+        expect(wins('normal', 'easy')).toBeGreaterThan(100); // ふつうが、やさしいに（120試合中）
+        expect(wins('strong', 'normal')).toBeGreaterThan(62); // つよいが、ふつうに（半分より多く）
+    });
 
     it('同じ状態なら同じ命令。考えさせても、ゲームの乱数は進まない', () => {
         const a = new Game(CPUS(2), { seed: 5 });

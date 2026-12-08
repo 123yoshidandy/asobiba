@@ -9,7 +9,7 @@
 
 import Game from '../../public/js/game.js';
 import { createGameView } from '../../public/js/game-view.js';
-import { runCpuStep, hasCpuWork, LEVELS } from '../../public/js/cpu.js';
+import { runCpuStep, hasCpuWork, normalizeLevel } from '../../public/js/cpu.js';
 
 // 操作の種類ごとに、記録する項目（端末から余計な項目が届いても残さない）
 export const COMMAND_FIELDS = { play: ['card', 'pile'], end: [], signal: ['pile', 'mark'] };
@@ -25,14 +25,13 @@ export default {
         defaults: () => ({ level: 'normal' }),
         validate: (patch, current) => {
             const next = { ...current, ...patch };
-            if (!LEVELS.includes(next.level)) throw new Error('CPU の強さが正しくありません');
-            return { level: next.level };
+            return { level: normalizeLevel(next.level) };
         }
     },
 
     // シードは共通部品の乱数から作る（テストでは乱数を固定できる）
     create: ({ players, settings, random }) => new Game(
-        players.map(p => ({ name: p.name, isCPU: !!p.isCPU, level: settings?.level ?? 'normal' })),
+        players.map(p => ({ name: p.name, isCPU: !!p.isCPU, level: normalizeLevel(settings?.level) })),
         { seed: Math.floor(random() * 2 ** 32) }
     ),
 

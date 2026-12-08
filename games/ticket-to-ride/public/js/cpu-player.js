@@ -12,22 +12,29 @@
  * - 目的地を選ぶとき：残す組み合わせごとに、目的地の点と道の路線の点から、かかる手番（カード集めと引く手番）を差し引いて比べる。
  *   終わりまでの手番を超える計画は、つなぎきれない見込みが高いので低く見る
  *
- * 強さ：ふつう（normal）とやさしい（easy）。やさしいは、目的地を先頭から最少の枚数だけ残し、カードは山から引くことが多く、
- * 途中で目的地を引かず、長い路線を狙ってカードを集めることもしない
+ * 強さ：やさしい（easy）・ふつう（normal）・つよい（strong）。やさしいは、約85%、できる手から無作為に選ぶ（残りはふつうと同じ）。
+ * つよいは、ふつうに加えて、表の機関車をほとんど取らず（1枚で手番が終わるため）、2枚引ける手番を活かす
  * CPU の判断にはゲームの乱数を使わない（記録の再現がずれるため）。状態から作った別の乱数を使う
  */
 
 import { createRandom } from './random.js';
 import { ROUTES, TICKETS, CITIES, COLORS, LOCO, ROUTE_POINTS } from './map.js';
-import { routeBlockReason, paymentOptions, connected, DECK_SLOT } from './game.js';
+import { routeBlockReason, paymentOptions, connected, DECK_SLOT, normalizeLevel } from './game.js';
+
+export { normalizeLevel };
+export const CPU_LEVELS = ['easy', 'normal', 'strong'];
+// やさしいが、ふつうと同じ手を打つ割合（残りはできる手から無作為）
+const EASY_SENSIBLE = 0.15;
 import { createGameView } from './game-view.js';
 
 export const LEVELS = {
+    // やさしいは、ほとんど無作為（randomCommand）。残り（約15%）はふつうと同じ
+    // loco：表の機関車（1枚で手番が終わる）を引く値打ち。つよいは、ほとんど取らず、2枚引ける手番を無駄にしない
     // faceUp：表のカードを見る割合、ticketTrains・ticketTurns：新しい目的地を引く、自分の列車の数と終わりまでの手番の見込み（0 なら引かない）
     // turnValue：手番1回の重み（点）
     // farm：目的地をつないだあと、長い路線を狙ってカードを集めるか
     normal: { faceUp: 1, ticketTrains: 28, ticketTurns: 24, turnValue: 4, farm: true, noise: 0.2 },
-    easy: { faceUp: 0.35, ticketTrains: 0, ticketTurns: 12, turnValue: 2.2, farm: false, noise: 1.5 }
+    strong: { faceUp: 1, ticketTrains: 28, ticketTurns: 24, turnValue: 4, farm: true, noise: 0.2, loco: 0.2 }
 };
 
 // 引ける路線か（ほかの人の路線・複線の決まり・列車の数）
@@ -106,7 +113,6 @@ const turnsLeft = (view) => Math.min(...view.players.map(p => p.trains)) / 1.2;
 function chooseTickets(view, me, conf, random) {
     const offered = me.offered;
     const min = view.phase === 'choose' ? 2 : 1;
-    if (conf === LEVELS.easy) return offered.slice(0, Math.min(min, offered.length));
     let best = null;
     const n = offered.length;
     for (let mask = 1; mask < (1 << n); mask++) {
@@ -150,7 +156,7 @@ function chooseDraw(view, me, needs, conf, random) {
     view.faceUp.forEach((card, slot) => {
         if (card === null || card === undefined) return;
         if (card === LOCO) {
-            if (!view.drewOne) candidates.push({ slot, value: 1.2 });
+            if (!view.drewOne) candidates.push({ slot, value: conf.loco ?? 1.2 });
             return;
         }
         const need = needs[card] ?? 0;
@@ -175,10 +181,51 @@ function viewRandom(view) {
     return createRandom(h >>> 0);
 }
 
+// やさしい：できる手から無作為に選ぶ（目的地は最少の枚数、カードは表の機関車以外か山）
+function randomCommand(view, random) {
+    const me = view.players[view.you];
+    const pick = (list) => list[Math.floor(random() * list.length)];
+    if (me.offered) {
+        const min = view.phase === 'choose' ? 2 : 1;
+        const ids = [...me.offered];
+        const keep = [];
+        while (keep.length < Math.min(min, ids.length)) keep.push(ids.splice(Math.floor(random() * ids.length), 1)[0]);
+        return { type: 'keep', tickets: keep };
+    }
+    const drawSlots = () => {
+        const slots = [];
+        view.faceUp.forEach((card, slot) => { if (card !== null && card !== undefined && !(card === LOCO && view.drewOne)) slots.push(slot); });
+        if (view.deckCount + view.discardCount > 0) slots.push(DECK_SLOT);
+        return slots;
+    };
+    if (view.drewOne) {
+        const slots = drawSlots();
+        return slots.length ? { type: 'draw', slot: pick(slots) } : { type: 'pass' };
+    }
+    const claims = ROUTES.filter(r => usable(view, me, r.id) && paymentOptions(me.hand, r).length > 0);
+    const kinds = [];
+    if (claims.length) kinds.push('claim', 'claim');
+    if (drawSlots().length) kinds.push('draw', 'draw', 'draw');
+    if (view.ticketDeckCount > 0 && me.tickets.length < 6) kinds.push('tickets');
+    if (!kinds.length) return null;
+    const kind = pick(kinds);
+    if (kind === 'claim') {
+        const r = pick(claims);
+        return { type: 'claim', route: r.id, ...pick(paymentOptions(me.hand, r)) };
+    }
+    if (kind === 'draw') return { type: 'draw', slot: pick(drawSlots()) };
+    return { type: 'tickets' };
+}
+
 // ビューから、次の操作を1つ決める（手番でなければ null）
 export function chooseCommand(view, level = 'normal', random = viewRandom(view)) {
     if (view.phase === 'end' || !view.actors.includes(view.you)) return null;
-    const conf = LEVELS[level] ?? LEVELS.normal;
+    level = normalizeLevel(level);
+    if (level === 'easy' && random() >= EASY_SENSIBLE) {
+        const command = randomCommand(view, random);
+        if (command) return command;
+    }
+    const conf = level === 'easy' ? LEVELS.normal : LEVELS[level];
     const me = view.players[view.you];
     if (me.offered) return { type: 'keep', tickets: chooseTickets(view, me, conf, random) };
 
@@ -187,7 +234,7 @@ export function chooseCommand(view, level = 'normal', random = viewRandom(view))
     const lastRound = view.lastPlayer !== null;
     // 終わりが近い：最後の1周、自分の列車が少ない、ほかの人の列車が少ない
     const others = view.players.filter(p => p.id !== me.id).map(p => p.trains);
-    const short = lastRound || me.trains <= 8 || Math.min(...others) <= 5;
+    const short = lastRound || me.trains <= (conf.shortTrains ?? 8) || Math.min(...others) <= (conf.shortOthers ?? 5);
     // 目的地を全部つないだら、長い路線（終わり近くは、残りの列車に合う路線）を狙う
     const targets = (allDone && conf.farm) || short
         ? ROUTES.filter(r => r.len >= (short ? 1 : 4) && usable(view, me, r.id)).sort((a, b) => b.len - a.len).slice(0, 3).map(r => r.id)

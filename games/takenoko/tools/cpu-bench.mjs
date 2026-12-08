@@ -2,14 +2,15 @@
  * CPU の強さと試合の長さを測る
  *   node tools/cpu-bench.mjs [試合数] [名前で絞り込み]
  *
- * easy / normal：画面で使う CPU（見落としとぶれあり）
- * strong：見落としもぶれもない同じ CPU（比べる相手）
+ * easy：打てる手からの無作為が約85%、残りはふつうと同じ判断
+ * normal：見落としとぶれのある CPU
+ * strong：見落としもぶれもない同じ CPU
  * random：打てる手からランダムに選ぶ（ただし達成できる目標は達成する）
  */
 
 import Game from '../public/js/game.js';
 import { chooseCommand, CPU_STYLES } from '../public/js/cpu-player.js';
-import { randomCommand } from '../test/helpers.js';
+import { randomCommand } from '../public/js/cpu-player.js';
 import { createRandom } from '../public/js/random.js';
 
 const GAMES = Number(process.argv[2] ?? 100);
@@ -59,7 +60,7 @@ function bench(lineup) {
 
 const lineups = [
     ['normal', 'normal'], ['normal', 'normal', 'normal'], ['normal', 'normal', 'normal', 'normal'],
-    ['easy', 'easy'], ['normal', 'strong'], ['easy', 'normal'], ['normal', 'random'], ['easy', 'random']
+    ['easy', 'easy'], ['normal', 'strong'], ['easy', 'normal'], ['easy', 'strong'], ['normal', 'random'], ['easy', 'random']
 ];
 for (const lineup of lineups) {
     if (!only || lineup.includes(only)) bench(lineup);

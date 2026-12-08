@@ -5,7 +5,7 @@
  */
 
 import LocalGameController, { loadSavedGame, clearSavedGame } from './game-controller.js';
-import { LEVELS, suggestSetup } from './cpu-player.js';
+import { LEVELS, normalizeLevel, suggestSetup } from './cpu-player.js';
 import { paymentOptions, MIN_PLAYERS, MAX_PLAYERS } from './game.js';
 import {
     birdOf, goalOf, FOODS, FOOD_NAMES, HABITATS, HABITAT_NAMES, EGG_COST, ROW_SIZE, ACTION_AMOUNTS, BONUS_COLUMNS, GOAL_POINTS
@@ -46,7 +46,7 @@ export default class UI {
         installSymbols($('symbols'));
         this.settings = { cpus: 2, level: 'normal', ...store.load(SETTINGS_KEY) };
         if (![1, 2, 3, 4].includes(this.settings.cpus)) this.settings.cpus = 2;
-        if (!LEVELS[this.settings.level]) this.settings.level = 'normal';
+        this.settings.level = normalizeLevel(this.settings.level);
         this.controller = null;
         this.view = null;
         this.sel = {};
@@ -55,7 +55,6 @@ export default class UI {
         this.lastSeq = 0;
         this.resultShown = false;
         this.bind();
-        Motion.mountSpeedSetting($('motion-setting'), { label: '' });
         // オンライン対戦（入口とロビーは netplay-lobby.js の画面）
         this.online = new NetplayLobby({
             title: 'ウイングスパン',

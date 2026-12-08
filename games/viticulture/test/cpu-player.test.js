@@ -1,13 +1,13 @@
 import { describe, it, expect } from 'vitest';
 import Game from '../public/js/game.js';
-import { runCpuStep, isCpuTurn, decide } from '../public/js/cpu-player.js';
+import { runCpuStep, isCpuTurn, decide, normalizeLevel } from '../public/js/cpu-player.js';
 import { playMatch, runMatches, MAX_STEPS } from '../scripts/cpu-match.mjs';
 import { snapshot, toSummer, newGame, setHand, order } from './helpers.js';
 
 describe('CPU どうしの試合', () => {
     it('人数・強さ・シードを変えても、止まらずに最後まで進む', () => {
         for (let count = 2; count <= 6; count++) {
-            for (const mix of [['normal'], ['easy'], ['easy', 'normal']]) {
+            for (const mix of [['normal'], ['easy'], ['strong'], ['easy', 'normal', 'strong']]) {
                 const levels = Array.from({ length: count }, (_, i) => mix[i % mix.length]);
                 for (let seed = 1; seed <= 6; seed++) {
                     const game = playMatch({ levels, seed });
@@ -29,7 +29,19 @@ describe('CPU どうしの試合', () => {
     it('ふつうは、やさしいに勝ち越す', () => {
         const r = runMatches({ games: 60, levels: ['easy', 'normal'] });
         expect(r.stuck).toBe(0);
-        expect(r.wins[1]).toBeGreaterThan(42);
+        expect(r.wins[1]).toBeGreaterThan(55);
+    });
+
+    it('つよいは、ふつうに勝ち越す（固定シードの2人戦60試合）', () => {
+        const r = runMatches({ games: 60, levels: ['strong', 'normal'], seedBase: 1 });
+        expect(r.stuck).toBe(0);
+        expect(r.wins[0] / r.finished).toBeGreaterThan(0.6);
+    });
+
+    it('旧い強さの名前を3つに読み替える', () => {
+        expect(['easy', 'practice', 'novice', '見習い'].map(normalizeLevel)).toEqual(['easy', 'easy', 'easy', 'easy']);
+        expect(['strong', 'hard', 'expert', 'master'].map(normalizeLevel)).toEqual(['strong', 'strong', 'strong', 'strong']);
+        expect(['normal', undefined, null, 'ほか'].map(normalizeLevel)).toEqual(['normal', 'normal', 'normal', 'normal']);
     });
 
     it('CPU の試合も、操作の記録から同じ状態を再現できる', () => {

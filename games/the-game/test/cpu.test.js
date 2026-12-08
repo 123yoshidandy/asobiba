@@ -1,9 +1,21 @@
 import { describe, it, expect } from 'vitest';
 import Game from '../public/js/game.js';
-import { desiredSignals, hasCpuWork, runCpuStep, LEVELS } from '../public/js/cpu.js';
+import { desiredSignals, hasCpuWork, runCpuStep, chooseMove, LEVELS, normalizeLevel } from '../public/js/cpu.js';
 import { runMatches } from '../scripts/cpu-match.mjs';
 
 describe('CPU', () => {
+    it('旧い強さの名前を読み替える。やさしいは、いつも出せる手だけを選ぶ', () => {
+        expect(['hard', 'expert', 'strong', 'normal', 'easy', 'zzz', undefined].map(normalizeLevel)).toEqual(['strong', 'strong', 'strong', 'normal', 'easy', 'normal', 'normal']);
+        for (let seed = 1; seed <= 20; seed++) {
+            const game = new Game([{ name: 'a', isCPU: true, level: 'easy' }, { name: 'b', isCPU: true, level: 'hard' }], { seed });
+            for (let i = 0; i < 40 && !game.isOver; i++) {
+                const move = chooseMove(game, game.current);
+                if (!move) break;
+                expect(game.applyCommand(game.current, move), `${seed}:${i}`).toBe(true);
+            }
+        }
+    });
+
     it('どの強さ・人数でも、CPU だけで最後まで進む（止まらない）', () => {
         for (const level of LEVELS) {
             for (const count of [1, 2, 3, 5]) {
@@ -20,7 +32,7 @@ describe('CPU', () => {
             return r.remaining.reduce((s, v) => s + v, 0) / r.finished;
         };
         const [easy, normal, strong] = LEVELS.map(avg);
-        expect(normal).toBeLessThan(easy);
+        expect(normal).toBeLessThan(easy - 3); // やさしいは、ふつうよりはっきり多く残す
         expect(strong).toBeLessThan(normal);
         expect(normal).toBeLessThanOrEqual(15);
     });

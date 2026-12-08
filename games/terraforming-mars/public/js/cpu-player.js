@@ -9,12 +9,22 @@ import { SPACES, isOnMars, neighbors, TEMPERATURE, OXYGEN, OCEANS } from './data
 import { createGameView } from './game-view.js';
 import { createRandom } from './random.js';
 
+// easy は、mix の割合で、合法な手から無作為に選ぶ（残りはふつうと同じ判断）
 export const LEVELS = {
-    easy: { noise: 8, greed: 1.0 },
+    easy: { noise: 1.5, greed: 0.6, mix: 0.85 },
     normal: { noise: 1.5, greed: 0.6 },
-    strong: { noise: 0, greed: 0.6 },
+    strong: { noise: 0, greed: 0.3, keepMin: 6 },
     random: { random: true }
 };
+
+// 旧い強さの名前（hard・expert・practice など）を今の3つに読み替える。保存・部屋の復元・画面の選択で使う
+export function normalizeLevel(id) {
+    if (['easy', 'practice', 'novice', '見習い'].includes(id)) return 'easy';
+    if (['strong', 'hard', 'expert', 'master'].includes(id)) return 'strong';
+    return 'normal';
+}
+// 旧い名前も含めて、受け付ける強さの名前
+export const KNOWN_LEVELS = ['easy', 'normal', 'strong', 'hard', 'expert', 'master', 'practice', 'novice', '見習い'];
 
 function viewRandom(view) {
     let h = 2166136261;
@@ -131,7 +141,7 @@ function spaceValue(view, seat, tile, id) {
 
 function chooseKeep(view, cards, money, cfg, random) {
     const scored = cards.map(k => ({ k, v: cardValue(view, k) - cardOf(k).cost * cfg.greed + (random() - 0.5) * cfg.noise * 2 }))
-        .filter(x => x.v > 3).sort((a, b) => b.v - a.v);
+        .filter(x => x.v > (cfg.keepMin ?? 3)).sort((a, b) => b.v - a.v);
     return scored.slice(0, Math.floor(money / 3)).map(x => x.k);
 }
 
@@ -169,7 +179,7 @@ function chooseAction(view, cfg, random) {
 export function chooseCommand(view, cfg = LEVELS.normal, random = viewRandom(view)) {
     const d = view.decision;
     if (!d) return null;
-    if (cfg.random) return randomCommand(view, random);
+    if (cfg.random || (cfg.mix && random() < cfg.mix)) return randomCommand(view, random);
     const me = view.players[view.seat];
     switch (d.kind) {
         case 'setup': {
@@ -240,7 +250,8 @@ export function runCpuStep(game, levelOf = () => 'normal') {
     if (!isCpuToAct(game)) return false;
     const seat = game.decision.seat;
     const view = createGameView(game, seat);
-    const command = chooseCommand(view, LEVELS[levelOf(seat)] ?? LEVELS.normal);
+    const level = levelOf(seat);
+    const command = chooseCommand(view, LEVELS[level === 'random' ? 'random' : normalizeLevel(level)]); // random は測定用
     if (command && game.applyCommand(seat, command)) return true;
     for (let i = 0; i < 20; i++) {
         const retry = chooseCommand(view, LEVELS.random, createRandom(i * 7919 + seat));

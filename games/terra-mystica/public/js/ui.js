@@ -5,7 +5,7 @@
  */
 
 import Game, { MIN_PLAYERS, MAX_PLAYERS, CONVERSIONS, SPECIALS } from './game.js';
-import { LEVELS, paymentPlan } from './cpu-player.js';
+import { LEVELS, normalizeLevel, paymentPlan } from './cpu-player.js';
 import LocalGameController, { loadSavedGame, clearSavedGame, CPU_DELAY_MS } from './game-controller.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-stats.js';
@@ -64,7 +64,7 @@ function loadSettings() {
         const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
         return {
             count: Number.isInteger(saved.count) && saved.count >= MIN_PLAYERS && saved.count <= MAX_PLAYERS ? saved.count : fallback.count,
-            level: Object.hasOwn(LEVELS, saved.level) ? saved.level : fallback.level,
+            level: saved.level ? normalizeLevel(saved.level) : fallback.level,
             faction: Object.hasOwn(FACTIONS, saved.faction) ? saved.faction : null
         };
     } catch {
@@ -115,7 +115,6 @@ export default class UI {
             }
         });
         this.bindStatic();
-        Motion.mountSpeedSetting($('#motion-setting'), { label: '' });
         this.renderTitleArt();
         this.renderHelpWheel();
     }

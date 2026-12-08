@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import Game from '../public/js/game.js';
-import { runCpuStep, cpuActors, chooseCpuCommand, suggestSetup, PROFILES } from '../public/js/cpu-player.js';
+import { runCpuStep, cpuActors, chooseCpuCommand, suggestSetup, PROFILES, LEVELS, normalizeLevel } from '../public/js/cpu-player.js';
 import { playMatch, runMatches } from '../scripts/cpu-match.mjs';
 import { players, snapshot } from './helpers.js';
 
@@ -43,6 +43,27 @@ describe('CPU', () => {
         const r = runMatches({ games: 24, profiles: ['normal', 'easy', 'easy'], seedBase: 300 });
         expect(r.finished).toBe(24);
         expect(r.wins[0] / r.finished).toBeGreaterThan(0.6);
+    });
+
+    it('やさしい < ふつう、つよいも、やさしいに勝ち越す。全レベルとも最後まで止まらない', () => {
+        expect(Object.keys(LEVELS)).toEqual(['easy', 'normal', 'strong']);
+        const r = runMatches({ games: 24, profiles: ['easy', 'normal', 'strong'], seedBase: 300 });
+        expect(r.finished).toBe(24);
+        expect(r.wins[0]).toBeLessThan(r.wins[1]);
+        expect(r.wins[0]).toBeLessThan(r.wins[2]);
+    });
+
+    it('ふつう < つよい：固定シードの2人戦（席を入れ替えて30試合ずつ）で、つよいが勝ち越す', () => {
+        const a = runMatches({ games: 30, profiles: ['strong', 'normal'], seedBase: 1 });
+        const b = runMatches({ games: 30, profiles: ['normal', 'strong'], seedBase: 1 });
+        expect(a.stuck + b.stuck).toBe(0);
+        expect((a.wins[0] + b.wins[1]) / 60).toBeGreaterThan(0.6);
+    });
+
+    it('旧い強さの名前を3つに読み替える', () => {
+        expect(['easy', 'practice', 'novice', '見習い'].map(normalizeLevel)).toEqual(['easy', 'easy', 'easy', 'easy']);
+        expect(['strong', 'hard', 'expert', 'master'].map(normalizeLevel)).toEqual(['strong', 'strong', 'strong', 'strong']);
+        expect(['normal', undefined, null, 'ほか'].map(normalizeLevel)).toEqual(['normal', 'normal', 'normal', 'normal']);
     });
 
     it('選択待ちがあれば、CPU は必ず受け付けられる手を返す', () => {

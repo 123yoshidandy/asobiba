@@ -5,7 +5,8 @@
  * - 手番の行動（鳥を出す・3つの生息地の行動）は、候補ごとに手番の終わりまで進め、盤面の価値がいちばん高いものを選ぶ
  *   盤面の価値＝今の得点＋ラウンドの目標の見込み＋残りの手番で生きる分（餌・手札・列の鳥の数・茶色の能力）
  * - 手番の中の細かい選択（どの餌を取るか、どの鳥に卵を置くか、能力を使うか）は、その場の見積もりで選ぶ
- * - easy（やさしい）は先読みをせず、出せる鳥があれば出し、なければ足りないものを取る。ときどき迷う
+ * - easy（やさしい）は、手番の行動の約85%を、出せる鳥か3つの生息地から無作為に選ぶ（残りはふつうと同じ）
+ * - strong（つよい）は揺れのない判断。normal（ふつう）は、候補の価値に揺れを足して迷わせる
  */
 
 import Game, { paymentOptions, scoreOf, rankGoal } from './game.js';
@@ -20,13 +21,26 @@ export const WEIGHTS = {
     handExtra: 0.15, option: 0.5, row: 0.55, power: 1, eggRoom: 0.12
 };
 
+// easy は、mix の割合で、手番の行動を出せる手から無作為に選ぶ（残りはふつうと同じ判断）
 export const PROFILES = {
-    easy: { lookahead: false, blunder: 0.25 },
-    normal: { lookahead: true, blunder: 0, w: WEIGHTS, depth: 2 },
+    easy: { lookahead: true, blunder: 0, w: WEIGHTS, depth: 2, mix: 0.85 },
+    // ふつうは、候補の盤面の価値に揺れ（noise）を足して迷わせる。つよいは揺れのない判断
+    // （重みと読みの深さを変えても、揺れのない判断より強くできなかったので、差はふつうの揺れでつける）
+    normal: { lookahead: true, blunder: 0, w: WEIGHTS, depth: 2, noise: 3 },
+    strong: { lookahead: true, blunder: 0, w: WEIGHTS, depth: 2 },
+    // ヒント：前のふつう（揺れなし）のまま。CPU の強さによらない
+    hint: { lookahead: true, blunder: 0, w: WEIGHTS, depth: 2 },
     random: { random: true }
 };
 
-export const LEVELS = { easy: 'やさしい', normal: 'ふつう' };
+export const LEVELS = { easy: 'やさしい', normal: 'ふつう', strong: 'つよい' };
+
+// 旧い強さの名前（hard・expert・practice など）を今の3つに読み替える。保存・部屋の復元・画面の選択で使う
+export function normalizeLevel(id) {
+    if (['easy', 'practice', 'novice', '見習い'].includes(id)) return 'easy';
+    if (['strong', 'hard', 'expert', 'master'].includes(id)) return 'strong';
+    return 'normal';
+}
 
 export const cpuActors = (game) => game.actors().filter(seat => game.players[seat].isCPU);
 
@@ -387,7 +401,7 @@ function rollOwnTurns(sim, seat, depth) {
     }
 }
 
-function lookaheadTurn(game, seat, w = WEIGHTS, depth = 0) {
+function lookaheadTurn(game, seat, w = WEIGHTS, depth = 0, noise = 0, random = null) {
     const candidates = [...playCommands(game, seat), ...actionCommands(game, seat)];
     const seed = cpuSeed(game, seat);
     let best = null;
@@ -403,6 +417,7 @@ function lookaheadTurn(game, seat, w = WEIGHTS, depth = 0) {
         let v = evaluate(sim, seat, w);
         // 行動は、少しだけ鳥を出すより後回し（同じくらいなら場を育てる）
         if (cmd.type === 'action') v -= 0.05;
+        if (noise && random) v += (random() - 0.5) * 2 * noise;
         if (v > bestV) { bestV = v; best = cmd; }
     });
     return best;
@@ -511,17 +526,18 @@ export function chooseCpuCommand(game, seat, profile = PROFILES.normal) {
     const d = game.decision;
     if (!d || d.seat !== seat) return null;
     if (profile.random) return randomCommand(game, seat, random);
+    if (d.kind === 'turn' && profile.mix && random() < profile.mix) return randomCommand(game, seat, random);
     if (d.kind === 'turn') {
-        if (profile.lookahead) return lookaheadTurn(game, seat, profile.w, profile.depth ?? 0) ?? simpleTurn(game, seat, random, profile);
+        if (profile.lookahead) return lookaheadTurn(game, seat, profile.w, profile.depth ?? 0, profile.noise ?? 0, random) ?? simpleTurn(game, seat, random, profile);
         return simpleTurn(game, seat, random, profile);
     }
     return decideQuick(game, seat);
 }
 
-// ヒント：seat のおすすめの手（CPU の「ふつう」が選ぶ手）。seat が答える番でなければ null
+// ヒント：seat のおすすめの手（前のふつう＝揺れのない判断で選ぶ手）。seat が答える番でなければ null
 export function suggest(game, seat) {
     if (game.phase === 'end' || !game.actors().includes(seat)) return null;
-    return chooseCpuCommand(game, seat, PROFILES.normal);
+    return chooseCpuCommand(game, seat, PROFILES.hint);
 }
 
 // でたらめな手（強さを測る比較用）

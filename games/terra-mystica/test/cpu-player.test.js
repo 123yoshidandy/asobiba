@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import Game from '../public/js/game.js';
-import { runCpuStep, cpuActors, PROFILES, paymentPlan } from '../public/js/cpu-player.js';
+import { runCpuStep, cpuActors, PROFILES, LEVELS, paymentPlan, normalizeLevel } from '../public/js/cpu-player.js';
 import { FACTION_ORDER } from '../public/js/data.js';
-import { playMatch } from '../scripts/cpu-match.mjs';
+import { playMatch, runMatches } from '../scripts/cpu-match.mjs';
 import { players, snapshot, quickSetup, makeGame } from './helpers.js';
 
 // 14勢力を、地形が重ならない4人ずつの組に分ける
@@ -21,6 +21,24 @@ describe('CPU 同士の試合', () => {
             expect(game.state.round).toBe(6);
             expect(game.state.winners.length).toBeGreaterThan(0);
         });
+    });
+
+    it('やさしい < ふつう < つよい（2人戦の勝ち数と平均点。決まったシード）', () => {
+        const easy = runMatches({ games: 24, profiles: ['easy', 'normal'] });
+        expect(easy.stuck).toBe(0);
+        expect(easy.wins[1]).toBeGreaterThan(easy.wins[0] * 3);
+        expect(easy.scores[1].reduce((a, b) => a + b, 0)).toBeGreaterThan(easy.scores[0].reduce((a, b) => a + b, 0));
+        const top = runMatches({ games: 40, profiles: ['normal', 'strong'] });
+        expect(top.stuck).toBe(0);
+        expect(top.wins[1]).toBeGreaterThan(top.wins[0]);
+        expect(top.scores[1].reduce((a, b) => a + b, 0)).toBeGreaterThan(top.scores[0].reduce((a, b) => a + b, 0));
+    });
+
+    it('旧い強さの名前を3つに読み替える', () => {
+        expect(Object.keys(LEVELS)).toEqual(['easy', 'normal', 'strong']);
+        expect(['easy', 'practice', 'novice', '見習い'].map(normalizeLevel)).toEqual(['easy', 'easy', 'easy', 'easy']);
+        expect(['strong', 'hard', 'expert', 'master'].map(normalizeLevel)).toEqual(['strong', 'strong', 'strong', 'strong']);
+        expect(['normal', undefined, null, 'ほか'].map(normalizeLevel)).toEqual(['normal', 'normal', 'normal', 'normal']);
     });
 
     it('14勢力すべてで最後まで進み、記録から同じ結果を再現できる', () => {

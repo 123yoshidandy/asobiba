@@ -6,7 +6,7 @@
 
 import Game from './game.js';
 import { createGameView } from './game-view.js';
-import { runCpuStep, cpuActors, suggest, PROFILES } from './cpu-player.js';
+import { runCpuStep, cpuActors, suggest, PROFILES, normalizeLevel } from './cpu-player.js';
 import * as Motion from './motion/motion.js';
 
 // 以下の間は、動きが終わってから数える
@@ -36,7 +36,7 @@ export default class LocalGameController {
     // setup: { players, options, level, cpuDelay? } か、保存した { players, options, commands, level }。listeners: onUpdate()・onError(message)
     constructor(setup, listeners = {}) {
         this.listeners = listeners;
-        this.level = PROFILES[setup.level] && !PROFILES[setup.level].random ? setup.level : 'normal';
+        this.level = normalizeLevel(setup.level);
         this.cpuDelay = setup.cpuDelay ?? null; // 確かめるときに間を縮める
         this.game = setup.commands
             ? Game.replay(setup.players, setup.options, setup.commands)

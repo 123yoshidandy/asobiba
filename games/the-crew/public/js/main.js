@@ -852,9 +852,6 @@ function init() {
     // ヘッドレス Chrome での確認に使う
     window.__app = app;
     renderStaticArt();
-    // 動きの速さ（普通・速い・なし）。タイトルと、プレイ中にも開ける遊び方に置く
-    Motion.mountSpeedSetting($('#motion-setting'), { label: '' });
-    Motion.mountSpeedSetting($('#motion-setting-help'), { label: '' });
     $('#cpu-help').innerHTML = CPU_HELP.map(line => `<li>${escapeHtml(line)}</li>`).join('');
     $('#count-select').addEventListener('click', event => {
         const button = event.target.closest('button');

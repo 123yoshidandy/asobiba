@@ -9,7 +9,7 @@ import { battleFromRecord } from './match.js';
 import { TICKS_PER_SECOND, MAX_TICKS } from './arms.js';
 import { emptyTactic, normalizeTactic } from './rules.js';
 import { lineText, actText } from './rules-text.js';
-import { BUILTIN, CPU_LEVELS, builtinTactic, cpuId } from './cpu-tactics.js';
+import { BUILTIN, BUILTIN_LIST, CPU_LEVELS, builtinTactic, cpuTactic, cpuId, normalizeLevel } from './cpu-tactics.js';
 import { encodeTactic, decodeTactic, encodeRecord, decodeRecord } from './codec.js';
 import { createSeed } from './random.js';
 import { createBoard } from './board.js';
@@ -25,12 +25,12 @@ import * as Motion from './motion/motion.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const levelLabel = (id) => CPU_LEVELS.find((l) => l.id === cpuId(id))?.label ?? id;
+const levelLabel = (id) => CPU_LEVELS.find((l) => l.id === normalizeLevel(id))?.label ?? id;
 const SAVE_EVERY_TICKS = 120;
 
 let rulesets = loadRulesets();
 let settings = { tactic: 'b:sample', level: 'sample', ...store.load(KEYS.settings) };
-settings.level = cpuId(settings.level);
+settings.level = normalizeLevel(settings.level);
 if (settings.tactic?.startsWith('b:')) settings.tactic = `b:${cpuId(settings.tactic.slice(2))}`;
 let editing = null;   // エディタで開いている { id（保存前は null） }
 let run = null;       // 再生中の対戦
@@ -69,7 +69,7 @@ const saveSettings = () => store.save(KEYS.settings, settings);
 
 function tacticOptions(selected) {
     const own = rulesets.map((r) => `<option value="${r.id}"${r.id === selected ? ' selected' : ''}>${esc(r.tactic.name)}</option>`).join('');
-    const builtin = CPU_LEVELS.map((l) => `<option value="b:${l.id}"${`b:${l.id}` === selected ? ' selected' : ''}>${esc(BUILTIN[l.id].name)}（組み込み・${l.label}）</option>`).join('');
+    const builtin = BUILTIN_LIST.map((l) => `<option value="b:${l.id}"${`b:${l.id}` === selected ? ' selected' : ''}>${esc(BUILTIN[l.id].name)}（組み込み・${l.label}）</option>`).join('');
     return `${own ? `<optgroup label="自分の戦術">${own}</optgroup>` : ''}<optgroup label="組み込み">${builtin}</optgroup>`;
 }
 
@@ -248,7 +248,7 @@ function showResult(s) {
 
 function startCpu() {
     const tactic = myTactic();
-    const opponent = builtinTactic(settings.level);
+    const opponent = cpuTactic(settings.level);
     startBattle({ tactics: [tactic, opponent], names: [tactic.name, levelLabel(settings.level)], level: settings.level, mode: 'cpu' });
 }
 
@@ -309,7 +309,7 @@ function renderTactics() {
         <div class="info"><b>${esc(r.tactic.name)}</b><span>${r.tactic.rules.length}行・編成${r.tactic.formations.length}</span></div>
         ${iconButton('edit', '直す')}${iconButton('dup', '複製', rulesets.length >= MAX_SAVED ? 'disabled' : '')}${iconButton('share', '共有')}${iconButton('trash', '削除')}
     </li>`).join('') || '<li class="empty">まだありません。＋か、組み込みの戦術の写しから作ります</li>';
-    $('builtin-list').innerHTML = CPU_LEVELS.map((l) => `<li class="tactic-card" data-builtin="${l.id}">
+    $('builtin-list').innerHTML = BUILTIN_LIST.map((l) => `<li class="tactic-card" data-builtin="${l.id}">
         <div class="info"><b>${esc(BUILTIN[l.id].name)}</b><span>${l.label}・${BUILTIN[l.id].rules.length}行</span></div>
         ${iconButton('copy', '写して直す', rulesets.length >= MAX_SAVED ? 'disabled' : '')}${iconButton('share', '共有')}
     </li>`).join('');
@@ -424,7 +424,7 @@ async function runTrial() {
     $('trial').disabled = true;
     music.play('select');
     try {
-        const r = await compute('trial', { tactic, opponent: builtinTactic(settings.level), seeds: 10 });
+        const r = await compute('trial', { tactic, opponent: cpuTactic(settings.level), seeds: 10 });
         box.textContent = `${levelLabel(settings.level)}に ${r.wins}勝 ${r.losses}敗 ${r.draws}分（体力の差 平均 ${Math.round(r.diff / r.games)}）`;
         music.play(r.wins > r.losses ? 'gain' : 'notify');
     } catch (error) {
@@ -446,7 +446,7 @@ async function showHint() {
     music.play('select');
     $('hint').disabled = true;
     try {
-        const hint = await compute('suggest', { tactic, opponent: builtinTactic(settings.level) });
+        const hint = await compute('suggest', { tactic, opponent: cpuTactic(settings.level) });
         if (!$('hint-dialog').open) return;
         if (!hint) {
             body.innerHTML = '<p class="import-text">行がいっぱいです（12 行まで）。</p>';
@@ -599,11 +599,6 @@ function submitOnline() {
 
 function setup() {
     drawTitleArt();
-    // 動きの速さ：爆発や出撃の動きの長さに倍率を掛け、「なし」なら動かさない
-    const applyScale = () => document.documentElement.style.setProperty('--motion-scale', String(Motion.speedScale()));
-    applyScale();
-    Motion.onSpeedChange(applyScale);
-    Motion.mountSpeedSetting($('motion-setting'), { label: '' });
     $('help').innerHTML = helpMarkup();
     const openHelp = () => { $('help-dialog').showModal(); music.play('select'); };
     ['open-help-title', 'open-help-game', 'open-help-editor', 'open-help-submit'].forEach((id) => $(id).addEventListener('click', openHelp));

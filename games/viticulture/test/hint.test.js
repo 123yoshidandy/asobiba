@@ -6,7 +6,7 @@ import { players } from './helpers.js';
 const snapshot = (game) => JSON.stringify(game.persist());
 
 describe('ヒント（suggest）', () => {
-    it('人が操作する番に、CPU（ふつう）と同じ手をすすめ、その手が通る（ゲームの終わりまで）', () => {
+    it('人が操作する番に、揺れのない判断（hint）と同じ手をすすめ、その手が通る（ゲームの終わりまで）', () => {
         const game = new Game(players(3), { seed: 8 });
         game.players[0].cpuLevel = undefined;
         let suggested = 0;
@@ -15,7 +15,7 @@ describe('ヒント（suggest）', () => {
                 const before = snapshot(game);
                 const command = suggest(game, 0);
                 expect(snapshot(game)).toBe(before); // すすめるだけでは状態を変えない
-                expect(command).toEqual(decide(game, 0));
+                expect(command).toEqual(decide(game, 0, 'hint'));
                 if (game.applyCommand(0, command)) suggested++;
                 else {
                     game.players[0].isCPU = true;

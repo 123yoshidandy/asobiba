@@ -8,7 +8,8 @@
  * - 都市計画：そろえられるなら、すぐ達成する。そろいかけの計画にも少し加点する
  * 先に効果なしで全部の置き方を比べ、上位の置き方だけ、効果の使い方まで比べる
  *
- * 強さ：ふつう（normal）とやさしい（easy）。やさしいは、そろいかけの計画と派遣を軽く見て、候補の点数に大きなゆらぎを足す
+ * 強さ：やさしい（easy）・ふつう（normal）・つよい（strong）。やさしいは、約85%、建てられる置き方から無作為に選ぶ（残りはふつうと同じ）。
+ * つよいは、候補の点数のゆらぎがない。ふつうは、ゆらぎを大きくしてある（ヒントは前のふつうの小さなゆらぎ）
  * CPU の判断にはゲームの乱数を使わない（記録の再現がずれるため）。状態から作った別の乱数を使う
  */
 
@@ -18,14 +19,23 @@ import {
     cloneSheet, writableHouses, bisSpots, fenceSpots, canRaiseEstate, canAddPark, isPoolSpot, segments,
     planEstates, writeHouse, sheetScore, builtCount
 } from './sheet.js';
-import Game, { CHOICE_EFFECTS } from './game.js';
+import Game, { CHOICE_EFFECTS, normalizeLevel } from './game.js';
+
+export { normalizeLevel };
+export const CPU_LEVELS = ['easy', 'normal', 'strong'];
+// やさしいが、ふつうと同じ手を打つ割合（残りはできる手から無作為）
+const EASY_SENSIBLE = 0.15;
 import { createGameView } from './game-view.js';
 
 export const LEVELS = {
     // dead：埋まらない家の減点、soft：埋まりにくい家の減点、estate：家並みの見込みの重み、plan：そろいかけの計画の重み
     // noise：候補の点数に足すゆらぎ、choices：上位いくつから選ぶか、deep：効果の使い方まで比べる候補の数
-    normal: { dead: 2.2, soft: 0.7, estate: 0.8, plan: 0.5, temp: 1.1, noise: 0.3, choices: 1, deep: 8 },
-    easy: { dead: 2.2, soft: 0.7, estate: 0.6, plan: 0, temp: 0.6, noise: 3, choices: 1, deep: 3 }
+    // やさしいは、ほとんど無作為（約85%）。残りはふつうと同じ
+    // ふつうは、ゆらぎを大きくして、つよい（ゆらぎなし）との差をはっきりさせる
+    normal: { dead: 2.2, soft: 0.7, estate: 0.8, plan: 0.5, temp: 1.1, noise: 3, choices: 1, deep: 8 },
+    strong: { dead: 2.2, soft: 0.7, estate: 0.8, plan: 0.5, temp: 1.1, noise: 0, choices: 1, deep: 8 },
+    // ヒント：前のふつうのまま（CPU の強さによらない）
+    hint: { dead: 2.2, soft: 0.7, estate: 0.8, plan: 0.5, temp: 1.1, noise: 0.3, choices: 1, deep: 8 }
 };
 
 // 番号ごとの、出やすさ（カードの枚数。0・16・17 は派遣でしか書けない）
@@ -148,13 +158,24 @@ function viewRandom(view) {
 // ビューから、次の操作を1つ決める（手を終えていれば null）
 export function chooseCommand(view, level = 'normal', random = viewRandom(view)) {
     if (view.phase === 'end' || !view.actors.includes(view.you)) return null;
-    const conf = LEVELS[level] ?? LEVELS.normal;
+    const hint = level === 'hint';
+    level = hint ? 'normal' : normalizeLevel(level);
+    const easy = level === 'easy' && random() >= EASY_SENSIBLE;
+    const conf = hint ? LEVELS.hint : LEVELS[level] ?? LEVELS.normal;
     const me = view.players[view.you];
     const t = me.turn;
     const ctx = contextOf(view, me, conf);
 
     if (!t.built && !t.refused) {
         if (me.mustRefuse) return { type: 'refuse' };
+        if (easy) {
+            // やさしい：建てられる置き方から無作為に選ぶ
+            const all = [];
+            view.combos.forEach(combo => Game.values(combo).forEach(value => writableHouses(me.sheet, value).forEach(({ street, house }) => {
+                all.push({ type: 'build', num: combo.num, eff: combo.eff, value, street, house });
+            })));
+            if (all.length) return all[Math.floor(random() * all.length)];
+        }
         const candidates = [];
         view.combos.forEach(combo => {
             Game.values(combo).forEach(value => {
@@ -181,7 +202,10 @@ export function chooseCommand(view, level = 'normal', random = viewRandom(view))
     }
 
     // 効果
-    if (t.built && CHOICE_EFFECTS.includes(t.built.effect) && !t.effectUsed) {
+    if (easy && t.built && CHOICE_EFFECTS.includes(t.built.effect) && !t.effectUsed) {
+        const options = effectOptions(me.sheet, t.built.effect);
+        if (options.length && random() < 0.5) return options[Math.floor(random() * options.length)].command;
+    } else if (t.built && CHOICE_EFFECTS.includes(t.built.effect) && !t.effectUsed) {
         const base = evaluate(me.sheet, ctx);
         let best = null;
         effectOptions(me.sheet, t.built.effect).forEach(o => {
@@ -198,9 +222,9 @@ export function chooseCommand(view, level = 'normal', random = viewRandom(view))
     return { type: 'end' };
 }
 
-// ヒント：人のビューから、おすすめの手（CPU の「ふつう」が選ぶ手）を返す。自分の番でなければ null
+// ヒント：人のビューから、おすすめの手（前のふつう＝LEVELS.hint が選ぶ手）を返す。自分の番でなければ null
 export function suggest(view) {
-    return chooseCommand(view, 'normal');
+    return chooseCommand(view, 'hint');
 }
 
 // ---- ゲームを進める ----

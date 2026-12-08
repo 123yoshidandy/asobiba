@@ -3,7 +3,7 @@ import { suggest, chooseCpuCommand, runCpuStep, cpuActors, PROFILES } from '../p
 import { makeGame, snapshot } from './helpers.js';
 
 describe('ヒント（suggest）', () => {
-    it('人が答える番に、CPU（ふつう）と同じ手をすすめ、その手が通る（ゲームの終わりまで）', () => {
+    it('人が答える番に、揺れのない判断（PROFILES.hint）と同じ手をすすめ、その手が通る（ゲームの終わりまで）', () => {
         const game = makeGame(2, 6);
         game.players[1].isCPU = true;
         let suggested = 0;
@@ -12,7 +12,7 @@ describe('ヒント（suggest）', () => {
                 const before = snapshot(game);
                 const command = suggest(game, 0);
                 expect(snapshot(game)).toBe(before); // すすめるだけでは状態を変えない
-                expect(command).toEqual(chooseCpuCommand(game, 0, PROFILES.normal));
+                expect(command).toEqual(chooseCpuCommand(game, 0, PROFILES.hint));
                 if (game.applyCommand(0, command)) suggested++;
                 else runCpuStep(game, 0);
             } else runCpuStep(game, cpuActors(game)[0]);

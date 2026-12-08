@@ -5,7 +5,7 @@
 
 import LocalGameController from './game-controller.js';
 import { PILE_NAMES, MARK_NAMES, BACK_STEP, CARD_COUNT } from './game.js';
-import { CPU_HELP, LEVELS, LEVEL_NAMES } from './cpu.js';
+import { CPU_HELP, LEVELS, LEVEL_NAMES, normalizeLevel } from './cpu.js';
 import * as storage from './storage.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
@@ -28,7 +28,7 @@ const app = {
     signalPile: null,  // 合図を選んでいる山
     resultTimer: null,
     lastHoldCount: null, // カードの着地の動きを数えた、最後の手番の数
-    settings: { count: 3, level: 'normal', ...storage.load('settings', {}) }
+    settings: (s => ({ ...s, level: normalizeLevel(s.level) }))({ count: 3, level: 'normal', ...storage.load('settings', {}) })
 };
 
 const escapeHtml = text => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
@@ -399,11 +399,6 @@ function renderTitleArt() {
 function init() {
     // ヘッドレス Chrome での確認に使う
     window.__app = app;
-    // 動きの速さ：カードの着地の長さに倍率を掛け、「なし」なら動かさない
-    const applyScale = () => document.documentElement.style.setProperty('--motion-scale', String(Motion.speedScale()));
-    applyScale();
-    Motion.onSpeedChange(applyScale);
-    Motion.mountSpeedSetting($('#motion-setting'), { label: '' });
     renderTitleArt();
     $('#cpu-help').innerHTML = CPU_HELP.map(line => `<li>${escapeHtml(line)}</li>`).join('');
     $('#count-select').addEventListener('click', event => {

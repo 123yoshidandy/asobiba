@@ -7,7 +7,7 @@
 import * as Motion from './motion/motion.js';
 import Game from './game.js';
 import { createGameView } from './game-view.js';
-import { runCpuStep, isCpuTurn, cpuActor, suggest, PROFILES } from './cpu-player.js';
+import { runCpuStep, isCpuTurn, cpuActor, suggest, PROFILES, normalizeLevel } from './cpu-player.js';
 
 export const CPU_STEP_DELAY_MS = 800;   // CPU が札を出す・パスするときは、動きが見えるように間を置く
 const CPU_QUICK_DELAY_MS = 150;         // 宣言を決める・札を渡すなど、同時に決める場面は早く
@@ -33,8 +33,8 @@ export default class LocalGameController {
     // setup: { players, options, level } か、保存した { players, options, commands, level }。listeners: onUpdate()・onError(message)
     constructor(setup, listeners = {}) {
         this.listeners = listeners;
-        // CPU の強さ（easy・normal）。ゲームの記録とは別に保存する
-        this.level = PROFILES[setup.level] && setup.level !== 'random' ? setup.level : 'normal';
+        // CPU の強さ（easy・normal・strong）。ゲームの記録とは別に保存する
+        this.level = normalizeLevel(setup.level);
         this.game = setup.commands
             ? Game.replay(setup.players, setup.options, setup.commands)
             : new Game(setup.players, setup.options);

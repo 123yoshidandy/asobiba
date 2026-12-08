@@ -22,6 +22,7 @@ describe('オンライン対戦（ウボンゴ）', () => {
         const game = (await room()).game;
         expect(game.difficulty).toBe(4);
         expect(game.timeLimit).toBe(60000);
+        expect(game.level).toBe('strong'); // 昔の hard は strong として読む
         const view = clients[1].last('state').view;
         expect(view.you).toBe(1);
         expect(view.puzzle).toEqual(puzzleOf(game, 1));

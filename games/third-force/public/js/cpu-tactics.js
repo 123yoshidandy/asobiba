@@ -1,7 +1,9 @@
 /**
  * 組み込みの戦術（CPU）。どれもエディタで作れる形のルールで書いてある（写して直せる）
  * やさしい＝random、ふつう＝sample、つよい＝offense は、原作の JS の戦術3本をルールに書き直したもの
- * 守りは、ルールで足した型（ロケット砲とミサイルで中央を守り、お金がたまったら戦車で守った歩兵を送る）
+ * 守りは、ルールで足した型（ロケット砲とミサイルで中央を守り、お金がたまったら戦車で守った歩兵を送る）。
+ * CPU の強さの段階には入れない（つよいの攻めと引き分けが多く、段階の差にならない）。組み込みの戦術の一覧にだけ残す
+ * 強さの id は戦術の id のまま（random・sample・offense）。保存コードやテストが戦術の id を使っているので、easy・normal・strong には改めない
  */
 
 import { defaultArms, normalizeTactic } from './rules.js';
@@ -86,13 +88,14 @@ const RAW = {
     }
 };
 
-// 強さの並び（cpu-match の勝率で確かめた順）。タイトル画面の「相手」もこの順
+// 強さの並び（cpu-match の勝率で確かめた順）。タイトル画面の「相手」もこの順。やさしい・ふつう・つよいの3つだけ
 export const CPU_LEVELS = [
     { id: 'random', label: 'やさしい' },
     { id: 'sample', label: 'ふつう' },
-    { id: 'offense', label: 'つよい' },
-    { id: 'defense', label: '守り' }
+    { id: 'offense', label: 'つよい' }
 ];
+// 組み込みの戦術の一覧（強さの3つと、強さに入れない守り）
+export const BUILTIN_LIST = [...CPU_LEVELS, { id: 'defense', label: '守り' }];
 
 export const BUILTIN = Object.fromEntries(Object.entries(RAW).map(([id, raw]) => [id, normalizeTactic(raw)]));
 
@@ -101,3 +104,10 @@ const RENAMED = { kazuki: 'offense' };
 export const cpuId = (id) => RENAMED[id] ?? id;
 
 export const builtinTactic = (id) => structuredClone(BUILTIN[cpuId(id)] ?? BUILTIN.sample);
+
+// 旧い強さの id（保存した設定・遊びかけの部屋の設定）を今の3段階の id に読み替える。守りは つよい に畳んだ
+const LEGACY_LEVELS = { kazuki: 'offense', defense: 'offense', easy: 'random', normal: 'sample', strong: 'offense', hard: 'offense', expert: 'offense' };
+export const isKnownLevel = (id) => CPU_LEVELS.some((l) => l.id === id) || Object.hasOwn(LEGACY_LEVELS, id);
+export const normalizeLevel = (id) => (CPU_LEVELS.some((l) => l.id === id) ? id : (Object.hasOwn(LEGACY_LEVELS, id) ? LEGACY_LEVELS[id] : 'sample'));
+// CPU の相手の戦術（強さの id から）
+export const cpuTactic = (level) => builtinTactic(normalizeLevel(level));

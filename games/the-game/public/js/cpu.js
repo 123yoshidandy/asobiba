@@ -9,6 +9,7 @@
  */
 
 import { canPlace, jumpOf, BACK_STEP, PILES } from './game.js';
+import { createRandom } from './random.js';
 
 // 強さ
 // readSignals：仲間の合図を読む / giveSignals：合図を出す / depth：決まった枚数を何枚先まで組み合わせて考えるか
@@ -19,16 +20,21 @@ export const PROFILES = {
     strong: { readSignals: true, giveSignals: true, depth: 3, extra: 5, soloExtra: 1, spare: true, stopPenalty: 0.8, goodPenalty: 0.2, stopGap: 2, goodGap: 6, maxMarks: 2 }
 };
 export const LEVELS = ['easy', 'normal', 'strong'];
+// 旧い強さの名前（hard など）を今の名前に読み替える（保存・部屋の設定・画面で読むときに通す）
+const OLD_LEVELS = { hard: 'strong', expert: 'strong', master: 'strong', practice: 'easy', novice: 'easy' };
+export const normalizeLevel = (id) => (LEVELS.includes(id) ? id : (OLD_LEVELS[id] ?? 'normal'));
+// やさしいが、無作為でなく「その場で一番近いカード」を出す割合
+export const EASY_SENSIBLE = 0.15;
 export const LEVEL_NAMES = { easy: 'やさしい', normal: 'ふつう', strong: 'つよい' };
 
 export const CPU_HELP = [
     '山がどれだけ進むか（飛ばした数）が小さい手を選びます。ちょうど10戻せるなら、それを優先します',
-    'やさしい：1枚ずつ、その場で一番近いカードを出します。合図は出さず、読みません',
+    'やさしい：ほとんど、出せるカードと山を無作為に選びます（ときどきだけ、一番近いカードを出します）。合図は出さず、読みません',
     'ふつう：手札の2枚の組み合わせ（大きい方を出してから10戻すなど）まで考え、仲間の合図がある山を避けます。近いカードがある山に合図を置きます',
     'つよい：3枚先まで組み合わせを考え、残りの手札の出しやすさも見ます。決まった枚数のあとも、近いカードは続けて出します'
 ];
 
-const profileOf = (game, seat) => PROFILES[game.players[seat].level] ?? PROFILES.normal;
+const profileOf = (game, seat) => PROFILES[normalizeLevel(game.players[seat].level)];
 
 // 仲間の合図による重み（その山に d だけ飛ばして出すとき）
 function signalPenalty(game, seat, pile, jump, profile) {
@@ -103,7 +109,23 @@ function bestSequence(game, seat, count, profile) {
 // その席の次の手（番でなければ null）
 export function chooseMove(game, seat, level = game.players[seat]?.level) {
     if (game.isOver || seat !== game.current) return null;
-    const base = PROFILES[level] ?? PROFILES.normal;
+    level = normalizeLevel(level);
+    if (level === 'easy') {
+        // 状態から作る別の乱数（ゲームの乱数は使わない）。ほとんどは、出せる手から無作為に選ぶ
+        const hand = game.hands[seat];
+        let seed = Math.imul(game.seed ^ 0x9E3779B9, 0x85EBCA6B) ^ Math.imul(hand.length + 31 * game.played + 1009 * game.required, 0xC2B2AE35);
+        for (const card of hand) seed = Math.imul(seed ^ card, 0x165667B1);
+        for (const pile of game.piles) seed = Math.imul(seed ^ pile.top, 0x27D4EB2F);
+        const random = createRandom(seed >>> 0);
+        if (random() >= EASY_SENSIBLE) {
+            const options = [];
+            for (const card of new Set(hand)) game.piles.forEach((pile, p) => { if (canPlace(pile, card)) options.push({ type: 'play', card, pile: p }); });
+            const need0 = game.required - game.played;
+            if (need0 > 0) return options.length ? options[Math.floor(random() * options.length)] : null;
+            return options.length && random() < 0.5 ? options[Math.floor(random() * options.length)] : { type: 'end' };
+        }
+    }
+    const base = PROFILES[level];
     const profile = game.players.length === 1 ? { ...base, extra: base.soloExtra } : base;
     const need = game.required - game.played;
     if (need > 0) {

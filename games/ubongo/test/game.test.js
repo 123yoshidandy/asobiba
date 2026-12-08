@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
     createGame, applyCommand, replay, viewFor, rankingOf, puzzleOf, nextEventTime, takeOver, cpuFinishTime,
-    GEM_ROWS, GEMS_PER_ROW, ROUNDS, HINT_PENALTY_MS, SKIP_PENALTY_MS, DEFAULT_TIME_LIMIT
+    GEM_ROWS, GEMS_PER_ROW, ROUNDS, HINT_PENALTY_MS, SKIP_PENALTY_MS, DEFAULT_TIME_LIMIT, normalizeLevel
 } from '../public/js/game.js';
 import { solve } from '../public/js/solver.js';
 import { solutionFor, newRace, playThrough } from './helpers.js';
@@ -92,11 +92,17 @@ describe('解く', () => {
     it('CPU の時刻は強さで変わり、やさしいほど遅い', () => {
         const avg = (level) => {
             let sum = 0;
-            for (let round = 1; round <= 200; round++) sum += cpuFinishTime({ seed: 5, round, seat: 1, level, timeLimit: 10 ** 9 });
+            for (let round = 1; round <= 200; round++) sum += cpuFinishTime({ seed: 5, round, seat: 1, level });
             return sum / 200;
         };
         expect(avg('easy')).toBeGreaterThan(avg('normal'));
-        expect(avg('normal')).toBeGreaterThan(avg('hard'));
+        expect(avg('normal')).toBeGreaterThan(avg('strong'));
+        expect(avg('easy') / avg('normal')).toBeGreaterThanOrEqual(3);
+    });
+
+    it('昔の強さの名前は読むときに今の3つに直る', () => {
+        expect(['easy', 'normal', 'strong', 'hard', 'expert', undefined, 'x'].map(normalizeLevel))
+            .toEqual(['easy', 'normal', 'strong', 'strong', 'strong', 'normal', 'normal']);
     });
 });
 

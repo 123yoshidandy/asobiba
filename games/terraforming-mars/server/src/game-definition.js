@@ -7,9 +7,7 @@
 
 import Game, { MIN_PLAYERS, MAX_PLAYERS } from '../../public/js/game.js';
 import { createGameView } from '../../public/js/game-view.js';
-import { runCpuStep, isCpuToAct } from '../../public/js/cpu-player.js';
-
-const CPU_LEVELS = ['easy', 'normal'];
+import { runCpuStep, isCpuToAct, normalizeLevel, KNOWN_LEVELS } from '../../public/js/cpu-player.js';
 
 const int = v => (Number.isInteger(v) ? v : null);
 const str = v => (typeof v === 'string' ? v : null);
@@ -47,8 +45,9 @@ export default {
         defaults: () => ({ cpuLevel: 'normal' }),
         validate: (patch, current) => {
             const next = { ...current, ...patch };
-            if (!CPU_LEVELS.includes(next.cpuLevel)) throw new Error('CPU の強さが正しくありません');
-            return { cpuLevel: next.cpuLevel };
+            // 旧い名前（hard など）は、今の3つに読み替えてから受け付ける
+            if (!KNOWN_LEVELS.includes(next.cpuLevel)) throw new Error('CPU の強さが正しくありません');
+            return { cpuLevel: normalizeLevel(next.cpuLevel) };
         }
     },
 

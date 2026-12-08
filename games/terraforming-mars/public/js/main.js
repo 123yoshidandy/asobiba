@@ -10,7 +10,7 @@ import { STANDARD_PROJECTS, MILESTONES, AWARDS, MILESTONE_COST, AWARD_COSTS, RES
 import { boardSvg, tileName, effectLines, actionLines, reqText, vpText, tagsText, TYPE_NAMES, RES_SHORT, RES_COLORS, PLAYER_COLORS, RESOURCE_KIND, ONGOING_TEXT, describeEvent } from './art.js';
 import { createSeed } from './random.js';
 import { helpMarkup } from './help.js';
-import { suggest } from './cpu-player.js';
+import { suggest, normalizeLevel } from './cpu-player.js';
 import { music } from './music.js';
 import * as Motion from './motion/motion.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
@@ -33,6 +33,7 @@ const store = {
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 let settings = { count: 2, level: 'normal', ...store.load(KEYS.settings) };
+settings.level = normalizeLevel(settings.level);
 let controller = null;
 let view = null;
 let ui = { key: null, keep: [], corp: null, sell: [] };
@@ -198,7 +199,7 @@ const online = new NetplayLobby({
     cpuStepDelayMs: CPU_STEP_DELAY_MS,
     minPlayers: MIN_PLAYERS,
     maxPlayers: MAX_PLAYERS,
-    settings: [{ key: 'cpuLevel', label: 'CPU の強さ', options: [{ value: 'easy', label: 'やさしい' }, { value: 'normal', label: 'ふつう' }] }],
+    settings: [{ key: 'cpuLevel', label: 'CPU の強さ', options: [{ value: 'easy', label: 'やさしい' }, { value: 'normal', label: 'ふつう' }, { value: 'strong', label: 'つよい' }] }],
     onStart: (next) => beginGame(next),
     onUpdate: () => onUpdate(),
     onError: (message) => onError(message),
@@ -653,7 +654,6 @@ function setup() {
     $('title-art').innerHTML = '<svg viewBox="0 0 320 140" aria-hidden="true"><rect width="320" height="140" fill="#140806"/><circle cx="160" cy="150" r="120" fill="#b5562f"/><path d="M60 110q50-30 100-10t100-20" stroke="#3f9b3f" stroke-width="10" fill="none" opacity=".8"/><path d="M90 96q20-10 40 0" stroke="#2b7fd4" stroke-width="8" fill="none"/><circle cx="260" cy="30" r="6" fill="#ffe08a"/>' + Array.from({ length: 14 }, (_, i) => `<circle cx="${(i * 47) % 320}" cy="${(i * 29) % 70}" r="1.2" fill="#fff"/>`).join('') + '</svg>';
     setupDialogs();
     setupMapGestures();
-    Motion.mountSpeedSetting($('motion-setting'), { label: '' });
     const segment = (id, apply) => $(id).addEventListener('click', e => {
         const b = e.target.closest('button');
         if (!b) return;

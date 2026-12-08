@@ -11,7 +11,7 @@ import {
     ACHIEVEMENTS, COLORS, NEUTRAL_COLOR
 } from './data.js';
 import LocalGameController, { loadSavedGame, clearSavedGame } from './game-controller.js';
-import { CPU_LEVELS } from './cpu-player.js';
+import { normalizeLevel } from './cpu-player.js';
 import { souvenirCost, mealCost, mealPriceTotal } from './scoring.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
@@ -40,10 +40,10 @@ function loadSettings() {
         const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
         return {
             count: [2, 3, 4, 5].includes(saved.count) ? saved.count : 3,
-            level: CPU_LEVELS.includes(saved.level) ? saved.level : 'easy'
+            level: saved.level ? normalizeLevel(saved.level) : 'normal'
         };
     } catch {
-        return { count: 3, level: 'easy' };
+        return { count: 3, level: 'normal' };
     }
 }
 
@@ -74,11 +74,6 @@ export default class UI {
         this.resultTimer = null;
         $('#symbols').innerHTML = symbolsSvg();
         $('#title-art').innerHTML = titleArtSvg();
-        // 動きの速さ：旅人の移動の長さ（CSS の --motion-scale）に倍率を掛け、「なし」なら動かさない
-        const applyScale = () => document.documentElement.style.setProperty('--motion-scale', String(Motion.speedScale()));
-        applyScale();
-        Motion.onSpeedChange(applyScale);
-        Motion.mountSpeedSetting($('#motion-setting'), { label: '' });
         this.bindStatic();
         // オンライン対戦（入口とロビーは netplay-lobby.js の画面）
         this.online = new NetplayLobby({

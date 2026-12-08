@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import Game from '../public/js/game.js';
 import { createGameView } from '../public/js/game-view.js';
-import { decide, scoreMoves, runCpuStep } from '../public/js/cpu-player.js';
+import { decide, scoreMoves, runCpuStep, normalizeLevel } from '../public/js/cpu-player.js';
 import { runMatches } from '../scripts/cpu-match.mjs';
 import { newGame, startPlay, findTile, setHand, players } from './helpers.js';
 import { shuffle, createRandom } from '../public/js/random.js';
@@ -9,7 +9,7 @@ import { shuffle, createRandom } from '../public/js/random.js';
 describe('CPU', () => {
     it('CPU だけの試合が、2〜8人・多数のシードで止まらずに終わる', () => {
         for (let n = 2; n <= 8; n++) {
-            const levels = Array.from({ length: n }, (_, i) => (i % 2 ? 'easy' : 'normal'));
+            const levels = Array.from({ length: n }, (_, i) => (['easy', 'normal', 'strong'][i % 3]));
             const r = runMatches({ games: 12, levels, seedBase: n * 100 });
             expect(r.stuck, `${n}人`).toBe(0);
             expect(r.finished).toBe(12);
@@ -44,9 +44,23 @@ describe('CPU', () => {
         }
     });
 
-    it('ふつうは、やさしいに勝ち越す（2人で60試合）', () => {
+    it('ふつう・つよいは、やさしいに大きく勝ち越す（2人で60試合）', () => {
         const r = runMatches({ games: 60, levels: ['normal', 'easy'], seedBase: 700 });
         expect(r.wins[0] / r.finished).toBeGreaterThan(0.6);
+        const s = runMatches({ games: 60, levels: ['strong', 'easy'], seedBase: 700 });
+        expect(s.wins[0] / s.finished).toBeGreaterThan(0.75);
+    });
+
+    it('ふつう < つよい：固定シードの2人戦80試合で、つよいがふつうに勝ち越す', () => {
+        const r = runMatches({ games: 80, levels: ['strong', 'normal'], seedBase: 1 });
+        expect(r.stuck).toBe(0);
+        expect(r.wins[0] / r.finished).toBeGreaterThan(0.6);
+    });
+
+    it('旧い強さの名前を3つに読み替える', () => {
+        expect(['easy', 'practice', 'novice', '見習い'].map(normalizeLevel)).toEqual(['easy', 'easy', 'easy', 'easy']);
+        expect(['strong', 'hard', 'expert', 'master'].map(normalizeLevel)).toEqual(['strong', 'strong', 'strong', 'strong']);
+        expect(['normal', undefined, null, 'ほか'].map(normalizeLevel)).toEqual(['normal', 'normal', 'normal', 'normal']);
     });
 
     it('ふつう：生き残る手のうち、相手を盤の外へ出す手を選ぶ', () => {

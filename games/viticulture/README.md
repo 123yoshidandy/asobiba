@@ -70,7 +70,10 @@ Trellis＝ブドウ棚、Irrigation＝水路、Yoke＝くびき、Cottage＝離�
 
 - 選択肢と置き場所を、ゲームの写しで1つずつ試し、そのあとの自分の状態（点・リラ・残りの収入・畑とブドウ・ワイン・果たせる注文・建物・人・夏に残した人）を点数にして、一番よいものを選ぶ
 - 写しでは山札を CPU 自身の乱数で混ぜ直すので、まだ見えていないカードをのぞかない。ゲームの乱数も使わない（記録の再現がずれないように）
-- 「やさしい」は、決める場面の一部（約半分）でランダムに選ぶ
+- 強さは「やさしい」「ふつう」「つよい」（内部の id は easy・normal・strong。旧い id の hard・expert・practice などは読み込み時に `normalizeLevel` で読み替える）
+- 「やさしい」は、決める場面の約85%でランダムに選ぶ（春の起きる段・置き場所・選択）
+- 「つよい」は揺れのない判断。「ふつう」は同じ判断で、置き場所と選択の点数に ±4 の揺れを足す（`NOISE`。続く選択をすべて試す・評価の重みを変えるなどでは、つよいを強くできなかったので、差はふつうの揺れでつけた）。ヒントは揺れのない判断で出す
+- 2026-12-08 の測定：つよい 対 ふつう（2人）400試合で 67.8% 対 32.3%、つよい1・ふつう2（3人）150試合でつよい 49.3%（均等なら 33%）、やさしい 対 ふつう（2人）100試合で 1% 対 99%
 - `node scripts/cpu-match.mjs 100 easy,normal` で CPU 同士を対戦させ、勝率と平均点・平均の年数を出せる。手元では、ふつうがやさしいに 2人で約87%、3人（やさしい2人と）で 100% 勝ち、ふつう同士の2人で平均約9年、3〜6人で約7〜9年で終わった
 
 ## 開発
@@ -78,7 +81,7 @@ Trellis＝ブドウ棚、Irrigation＝水路、Yoke＝くびき、Cottage＝離�
 ```bash
 cd ~/MyProjects/web-games
 npm test -w games/viticulture        # ロジック・CPU・オンライン用の定義・PWA のテスト
-node games/viticulture/scripts/cpu-match.mjs 100 easy,normal
+node games/viticulture/scripts/cpu-match.mjs 100 easy,normal,strong
 cd games/viticulture/public && python3 -m http.server 8000
 ```
 

@@ -1,13 +1,13 @@
 import { describe, it, expect } from 'vitest';
 import Game from '../public/js/game.js';
-import { chooseCommand, runCpuStep, simplestCommand } from '../public/js/cpu-player.js';
+import { chooseCommand, runCpuStep, simplestCommand, normalizeLevel } from '../public/js/cpu-player.js';
 import { runMatches } from '../scripts/cpu-match.mjs';
 import { startTravel, place, moveTo } from './helpers.js';
 
 describe('CPU', () => {
     it('CPU どうしの試合が、人数（2〜5）・強さ・シードを変えても止まらずに終わる', () => {
         for (const n of [2, 3, 4, 5]) {
-            for (const levels of [Array(n).fill('normal'), Array(n).fill('easy'), Array.from({ length: n }, (_, i) => (i % 2 ? 'easy' : 'normal'))]) {
+            for (const levels of [Array(n).fill('normal'), Array(n).fill('easy'), Array(n).fill('strong'), Array.from({ length: n }, (_, i) => ['easy', 'normal', 'strong'][i % 3])]) {
                 const r = runMatches({ games: 12, levels, seedBase: n * 100 });
                 expect(r.stuck).toBe(0);
                 expect(r.finished).toBe(12);
@@ -20,6 +20,21 @@ describe('CPU', () => {
         expect(two.wins.normal / two.finished).toBeGreaterThan(0.65);
         const three = runMatches({ games: 90, levels: ['normal', 'easy', 'easy'], seedBase: 7 });
         expect(three.wins.normal / three.finished).toBeGreaterThan(0.45);
+    });
+
+    it('やさしい < ふつう < つよい（3人戦の1席あたりの勝率。決まったシード）', () => {
+        const r = runMatches({ games: 600, levels: ['easy', 'normal', 'strong'], seedBase: 31 });
+        expect(r.stuck).toBe(0);
+        expect(r.wins.easy).toBeLessThan(r.wins.normal);
+        expect(r.wins.normal).toBeLessThan(r.wins.strong);
+        const top = runMatches({ games: 600, levels: ['normal', 'strong', 'normal'], seedBase: 31 });
+        expect(top.wins.strong / top.seats.strong).toBeGreaterThan(top.wins.normal / top.seats.normal);
+    });
+
+    it('旧い強さの名前を3つに読み替える', () => {
+        expect(['easy', 'practice', 'novice', '見習い'].map(normalizeLevel)).toEqual(['easy', 'easy', 'easy', 'easy']);
+        expect(['strong', 'hard', 'expert', 'master'].map(normalizeLevel)).toEqual(['strong', 'strong', 'strong', 'strong']);
+        expect(['normal', undefined, null, 'ほか'].map(normalizeLevel)).toEqual(['normal', 'normal', 'normal', 'normal']);
     });
 
     it('CPU の手は、そのままゲームに受け付けられる（いちばん単純な答えに頼らない）', () => {

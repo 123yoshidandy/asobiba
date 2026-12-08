@@ -6,7 +6,7 @@
  */
 
 import { UPPER, LOWER, CATEGORY_NAMES, UPPER_BONUS_AT, UPPER_BONUS, faceOf, MIN_PLAYERS, MAX_PLAYERS } from './game.js';
-import { LEVELS } from './cpu-player.js';
+import { LEVELS, normalizeLevel } from './cpu-player.js';
 import LocalGameController, { loadSavedGame, clearSavedGame } from './game-controller.js';
 import { loadRecords, bestOf } from './records.js';
 import { dieSvg, miniDie, pipsSvg } from './art.js';
@@ -34,7 +34,7 @@ function loadSettings() {
         const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
         return {
             cpus: Number.isInteger(saved.cpus) && saved.cpus >= 0 && saved.cpus <= MAX_CPUS ? saved.cpus : fallback.cpus,
-            level: Object.hasOwn(LEVELS, saved.level) ? saved.level : fallback.level
+            level: normalizeLevel(saved.level)
         };
     } catch {
         return fallback;
@@ -59,11 +59,6 @@ export default class UI {
         this.resultTimer = null;
         this.rollTimers = [];
         this.bindStatic();
-        // 動きの速さ：CSS の動きの長さに倍率を掛け、「なし」なら動かさない
-        const applyScale = () => document.documentElement.style.setProperty('--motion-scale', String(Motion.speedScale()));
-        applyScale();
-        Motion.onSpeedChange(applyScale);
-        Motion.mountSpeedSetting($('#motion-setting'), { label: '' });
         // オンライン対戦（入口とロビーは netplay-lobby.js の画面）
         this.online = new NetplayLobby({
             title: 'ヤッツィー',
@@ -550,7 +545,7 @@ export default class UI {
             ? 'まだ記録はありません'
             : `${records.plays}回遊びました・平均 ${average}点`;
         $('#records-list').innerHTML = records.top.map((r, i) => {
-            const mode = r.opponents > 0 ? `CPU ${r.opponents}人・${LEVELS[r.level] ?? ''}${r.won ? '・勝ち' : ''}` : 'ひとり';
+            const mode = r.opponents > 0 ? `CPU ${r.opponents}人・${LEVELS[normalizeLevel(r.level)]}${r.won ? '・勝ち' : ''}` : 'ひとり';
             return `<li><span class="rank">${i + 1}</span><b>${r.score}</b><span class="muted">${escapeHtml(r.date ?? '')}</span><span class="muted mode">${mode}</span></li>`;
         }).join('');
         $('#records').showModal();

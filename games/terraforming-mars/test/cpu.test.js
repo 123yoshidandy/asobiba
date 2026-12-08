@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import Game from '../public/js/game.js';
 import { createGameView } from '../public/js/game-view.js';
-import { chooseCommand, runCpuStep, isCpuToAct, LEVELS } from '../public/js/cpu-player.js';
+import { chooseCommand, runCpuStep, isCpuToAct, LEVELS, normalizeLevel } from '../public/js/cpu-player.js';
 
 const cpus = n => Array.from({ length: n }, (_, i) => ({ name: `C${i}`, isCPU: true }));
 
@@ -36,6 +36,24 @@ describe('CPU', () => {
         const view = createGameView(game, 0);
         expect(view.players[1].hand).toBeUndefined();
         expect(JSON.stringify(chooseCommand(view, LEVELS.normal))).toBe(JSON.stringify(chooseCommand(structuredClone(view), LEVELS.normal)));
+    });
+
+    it('旧い強さの名前を3つに読み替える', () => {
+        expect(['easy', 'practice', 'novice', '見習い'].map(normalizeLevel)).toEqual(['easy', 'easy', 'easy', 'easy']);
+        expect(['strong', 'hard', 'expert', 'master'].map(normalizeLevel)).toEqual(['strong', 'strong', 'strong', 'strong']);
+        expect(['normal', undefined, null, 'ほか'].map(normalizeLevel)).toEqual(['normal', 'normal', 'normal', 'normal']);
+    });
+
+    it('やさしい < ふつう < つよい（3人戦の勝ち数。席を回して、決まったシード）', () => {
+        const order = ['easy', 'normal', 'strong'];
+        const wins = { easy: 0, normal: 0, strong: 0 };
+        for (let seed = 0; seed < 45; seed++) {
+            const game = new Game(cpus(3), { seed: 1000 + seed });
+            playOut(game, s => order[(s + seed) % 3]);
+            game.winners.forEach(w => { wins[order[(w + seed) % 3]] += 1 / game.winners.length; });
+        }
+        expect(wins.easy).toBeLessThan(wins.normal);
+        expect(wins.normal).toBeLessThan(wins.strong);
     });
 
     it('ふつうは無作為に選ぶ相手に勝ち越す', () => {

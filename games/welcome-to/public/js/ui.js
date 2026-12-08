@@ -4,7 +4,7 @@
  */
 
 import LocalGameController, { loadSavedGame, clearSavedGame, CPU_STEP_DELAY_MS } from './game-controller.js';
-import Game, { MIN_PLAYERS, MAX_PLAYERS, CHOICE_EFFECTS } from './game.js';
+import Game, { MIN_PLAYERS, MAX_PLAYERS, CHOICE_EFFECTS, normalizeLevel } from './game.js';
 import {
     EFFECT_NAMES, POOL_SCORES, BIS_PENALTY, ESTATE_VALUES, MAX_REFUSALS
 } from './cards.js';
@@ -37,7 +37,7 @@ function loadSettings() {
         const s = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
         return {
             count: Number.isInteger(s.count) && s.count >= MIN_PLAYERS && s.count <= MAX_PLAYERS ? s.count : 3,
-            level: s.level === 'easy' ? 'easy' : 'normal'
+            level: normalizeLevel(s.level)
         };
     } catch {
         return { count: 3, level: 'normal' };
@@ -71,8 +71,6 @@ export default class UI {
         $('open-others').innerHTML = LINE_ICONS.people;
         $('undo').innerHTML = LINE_ICONS.undo;
         this.flying = new Set();   // 飛んでいる最中の家（描き直しても番号を隠し続ける）
-        Motion.mountSpeedSetting($('motion-setting'), { label: '' });
-        Motion.mountSpeedSetting($('motion-setting-help'), { label: '動き' });
         $('help-body').innerHTML = HELP_HTML;
         $('title-art').innerHTML = this.titleArt();
         this.bindTitle();

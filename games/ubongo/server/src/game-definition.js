@@ -15,7 +15,7 @@
 import { GameError } from 'netplay-kit/server/room-service.js';
 import {
     createGame, applyCommand, viewFor, takeOver, nextEventTime, pickerOf, isOver,
-    LEVELS, TIME_LIMITS, DEFAULT_TIME_LIMIT, DIFFICULTIES, MAX_PLAYERS, rankingOf
+    normalizeLevel, TIME_LIMITS, DEFAULT_TIME_LIMIT, DIFFICULTIES, MAX_PLAYERS, rankingOf
 } from '../../public/js/game.js';
 import { cpuCommand, chooseRow } from '../../public/js/cpu-player.js';
 
@@ -64,7 +64,7 @@ export default {
             const next = { ...current, ...patch };
             next.difficulty = Number(next.difficulty);
             next.time = Number(next.time);
-            if (!LEVELS.includes(next.level)) throw new GameError('CPU の強さが違います');
+            next.level = normalizeLevel(next.level); // 昔の部屋の設定（hard など）も読めるようにする
             if (!DIFFICULTIES.includes(next.difficulty)) throw new GameError('ピースの数は3か4です');
             if (!TIME_LIMITS.includes(next.time)) throw new GameError('制限時間が違います');
             return { level: next.level, difficulty: next.difficulty, time: next.time };

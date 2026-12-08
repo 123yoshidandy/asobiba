@@ -8,7 +8,7 @@
 
 import { START_MARKS, SIZE, DISTINCT_ROTATIONS, simulate, trace, rowOf, colOf, SIDE } from './tiles.js';
 import LocalGameController, { loadSavedGame, clearSavedGame } from './game-controller.js';
-import { CPU_LEVELS, suggest } from './cpu-player.js';
+import { normalizeLevel, suggest } from './cpu-player.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-stats.js';
@@ -34,10 +34,10 @@ function loadSettings() {
         const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
         return {
             count: Number.isInteger(saved.count) && saved.count >= 2 && saved.count <= 8 ? saved.count : 4,
-            level: CPU_LEVELS.includes(saved.level) ? saved.level : 'easy'
+            level: saved.level ? normalizeLevel(saved.level) : 'normal'
         };
     } catch {
-        return { count: 4, level: 'easy' };
+        return { count: 4, level: 'normal' };
     }
 }
 
@@ -65,11 +65,6 @@ export default class UI {
         this.resultTimer = null;
         $('#symbols').innerHTML = symbolsSvg();
         this.bindStatic();
-        // 動きの速さ：CSS の動きの長さに倍率を掛け、「なし」なら動かさない
-        const applyScale = () => document.documentElement.style.setProperty('--motion-scale', String(Motion.speedScale()));
-        applyScale();
-        Motion.onSpeedChange(applyScale);
-        Motion.mountSpeedSetting($('#motion-setting'), { label: '' });
         // オンライン対戦（入口とロビーは netplay-lobby.js の画面）
         this.online = new NetplayLobby({
             title: 'ツォロ',

@@ -12,6 +12,7 @@ import { MAHJONG, DRAGON, classify, beats, rankOf, rankLabel, comboLabel, points
 import { teamOf, PLAYERS } from './game.js';
 import LocalGameController, { loadSavedGame, clearSavedGame } from './game-controller.js';
 import { cardHtml } from './art.js';
+import { normalizeLevel } from './cpu-player.js';
 import * as Motion from './motion/motion.js';
 import { measure, animate } from './animator.js';
 import { music } from './music.js';
@@ -33,7 +34,7 @@ const signed = (n) => (n > 0 ? `+${n}` : `${n}`);
 function loadSettings() {
     try {
         const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
-        return { level: ['easy', 'normal'].includes(saved.level) ? saved.level : 'normal', target: [1000, 500].includes(saved.target) ? saved.target : 1000 };
+        return { level: normalizeLevel(saved.level), target: [1000, 500].includes(saved.target) ? saved.target : 1000 };
     } catch {
         return { level: 'normal', target: 1000 };
     }
@@ -74,8 +75,6 @@ export default class UI {
         });
         $('#title-art').innerHTML = [DRAGON, 51, 38, 12, MAHJONG].map((c, i) => cardHtml(c, { cls: `fan fan-${i}` })).join('');
         $('#help-cards').innerHTML = [MAHJONG, 53, 54, DRAGON].map(c => cardHtml(c, { cls: 'mini' })).join('');
-        Motion.mountSpeedSetting($('#motion-setting'), { label: '' });
-        Motion.mountSpeedSetting($('#motion-setting-help'), { label: '' });
         window.addEventListener('resize', () => { if (this.view) this.fitHand(); });
     }
 

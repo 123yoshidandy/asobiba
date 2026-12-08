@@ -31,6 +31,13 @@ export const HAND_START = 4;
 export const FACE_UP = 5;
 export const DECK_SLOT = FACE_UP;      // draw の slot：0〜4 は表のカード、5 は山
 export const END_TRAINS = 2;
+
+// 旧い強さの名前（hard・expert・practice など）を今の3つ（easy・normal・strong）に読み替える。保存・部屋の復元・画面の選択で使う
+export function normalizeLevel(id) {
+    if (['easy', 'practice', 'novice', '見習い'].includes(id)) return 'easy';
+    if (['strong', 'hard', 'expert', 'master'].includes(id)) return 'strong';
+    return 'normal';
+}
 // 操作の種類ごとに、記録する項目
 // keep：tickets（残す目的地の id）、draw：slot、claim：route・color（払う色。機関車だけなら 'loco'）・locos（機関車の枚数）
 export const COMMAND_FIELDS = {
@@ -127,7 +134,7 @@ export default class Game {
     constructor(players, options = {}) {
         if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new Error(`人数は${MIN_PLAYERS}〜${MAX_PLAYERS}人です`);
         const seed = (options.seed ?? Math.floor(Math.random() * 2 ** 32)) >>> 0;
-        this.options = { seed, level: options.level === 'easy' ? 'easy' : 'normal' };
+        this.options = { seed, level: normalizeLevel(options.level) };
         this.random = createRandom(seed);
         this.commands = [];
         this.logs = [];

@@ -5,7 +5,7 @@
  */
 
 import LocalGameController from './game-controller.js';
-import { GEM_COLORS, COLOR_NAMES, formatTime, MAX_PLAYERS, HINT_PENALTY_MS, sortedCounts } from './game.js';
+import { GEM_COLORS, COLOR_NAMES, formatTime, MAX_PLAYERS, HINT_PENALTY_MS, sortedCounts, normalizeLevel } from './game.js';
 import { orient, placedCells, sizeOf, PIECE_COLORS, PIECES } from './pieces.js';
 import { hintMove, suggest } from './cpu-player.js';
 import ReplayPlayer from './replay-player.js';
@@ -52,6 +52,7 @@ const app = {
     giveUpArmed: null,
     cancelFinish: null
 };
+app.settings.level = normalizeLevel(app.settings.level); // 保存に昔の名前（hard）があっても読める
 
 // ===== 画面の切り替え =====
 
@@ -139,7 +140,7 @@ const online = new NetplayLobby({
     settings: [
         { key: 'difficulty', label: 'ピース', options: [{ value: 3, label: '3つ' }, { value: 4, label: '4つ' }] },
         { key: 'time', label: '時間', options: [{ value: 60000, label: '60秒' }, { value: 90000, label: '90秒' }, { value: 120000, label: '120秒' }] },
-        { key: 'level', label: 'CPU', options: [{ value: 'easy', label: 'やさしい' }, { value: 'normal', label: 'ふつう' }, { value: 'hard', label: 'つよい' }] }
+        { key: 'level', label: 'CPU', options: [{ value: 'easy', label: 'やさしい' }, { value: 'normal', label: 'ふつう' }, { value: 'strong', label: 'つよい' }] }
     ],
     onStart: (controller) => beginGame(controller),
     onUpdate: () => update(),
@@ -907,8 +908,6 @@ function init() {
     bindSegment('#difficulty-select', 'difficulty', Number);
     bindSegment('#time-select', 'time', Number);
     bindSegment('#level-select', 'level', String);
-    Motion.mountSpeedSetting($('#motion-setting'), { label: '' });
-    Motion.mountSpeedSetting($('#motion-setting-help'), { label: '動き' });
 
     $('#start').addEventListener('click', () => startGame(newSetup()));
     $('#online-button').addEventListener('click', () => online.open());

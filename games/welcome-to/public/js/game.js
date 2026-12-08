@@ -51,12 +51,19 @@ export const CHOICE_EFFECTS = ['surveyor', 'estate', 'bis'];
 const MAX_LOGS = 300;
 const isInt = (v) => Number.isInteger(v);
 
+// 旧い強さの名前（hard・expert・practice など）を今の3つ（easy・normal・strong）に読み替える。保存・部屋の復元・画面の選択で使う
+export function normalizeLevel(id) {
+    if (['easy', 'practice', 'novice', '見習い'].includes(id)) return 'easy';
+    if (['strong', 'hard', 'expert', 'master'].includes(id)) return 'strong';
+    return 'normal';
+}
+
 export default class Game {
     // players: [{ name, isCPU }]、options: { seed, level }
     constructor(players, options = {}) {
         if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new Error(`人数は${MIN_PLAYERS}〜${MAX_PLAYERS}人です`);
         const seed = (options.seed ?? Math.floor(Math.random() * 2 ** 32)) >>> 0;
-        this.options = { seed, level: options.level === 'easy' ? 'easy' : 'normal' };
+        this.options = { seed, level: normalizeLevel(options.level) };
         this.random = createRandom(seed);
         this.solo = players.length === 1;
         this.players = players.map((p, id) => ({

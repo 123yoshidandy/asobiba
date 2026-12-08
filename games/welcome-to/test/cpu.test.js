@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import Game from '../public/js/game.js';
-import { runCpuStep, chooseCommand, evaluate, LEVELS } from '../public/js/cpu-player.js';
+import { runCpuStep, chooseCommand, evaluate, LEVELS, normalizeLevel } from '../public/js/cpu-player.js';
 import { createGameView } from '../public/js/game-view.js';
 import { writeHouse } from '../public/js/sheet.js';
 import { players, sheetOf, snapshot } from './helpers.js';
@@ -18,7 +18,7 @@ function playAll(n, seed, level) {
 describe('CPU 同士の対戦', () => {
     it('1〜6人・ふつうとやさしい・いくつかのシードで、必ず最後まで進み、記録から再現できる', () => {
         for (let n = 1; n <= 6; n++) {
-            for (const level of ['normal', 'easy']) {
+            for (const level of ['normal', 'easy', 'strong']) {
                 for (let seed = 1; seed <= 2; seed++) {
                     const game = playAll(n, seed * 31 + n, level);
                     expect(game.isOver()).toBe(true);
@@ -40,7 +40,22 @@ describe('CPU 同士の対戦', () => {
         const n = r.byLevel.normal;
         const e = r.byLevel.easy;
         expect(n.total / n.n).toBeGreaterThan(e.total / e.n);
-        expect(n.wins).toBeGreaterThan(e.wins);
+        expect(n.wins).toBeGreaterThan(e.wins * 5);
+    });
+
+    it('つよいは、ふつうに勝ち越す（固定シードの2人戦40試合）', () => {
+        const r = runMatches({ games: 40, count: 2, level: 'strong,normal', seedBase: 1 });
+        expect(r.stuck).toBe(0);
+        const s = r.byLevel.strong;
+        expect(s.wins / s.n).toBeGreaterThan(0.6);
+    });
+
+    it('旧い強さの名前を3つに読み替える。ゲームの記録の level も読み替える', () => {
+        expect(['easy', 'practice', 'novice', '見習い'].map(normalizeLevel)).toEqual(['easy', 'easy', 'easy', 'easy']);
+        expect(['strong', 'hard', 'expert', 'master'].map(normalizeLevel)).toEqual(['strong', 'strong', 'strong', 'strong']);
+        expect(['normal', undefined, null, 'ほか'].map(normalizeLevel)).toEqual(['normal', 'normal', 'normal', 'normal']);
+        expect(new Game(players(2, true), { seed: 1, level: 'hard' }).options.level).toBe('strong');
+        expect(new Game(players(2, true), { seed: 1, level: 'practice' }).options.level).toBe('easy');
     });
 });
 

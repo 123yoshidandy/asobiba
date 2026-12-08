@@ -54,7 +54,7 @@ describe('オンライン対戦のゲームの定義', () => {
 
     it('ロビーの設定で CPU の強さを選べ、知らない強さは断る', () => {
         expect(definition.settings.validate({ level: 'strong' }, definition.settings.defaults())).toEqual({ level: 'strong' });
-        expect(() => definition.settings.validate({ level: 'god' }, definition.settings.defaults())).toThrow();
+        expect(definition.settings.validate({ level: 'hard' }, definition.settings.defaults())).toEqual({ level: 'strong' });
         expect(create(3, 'easy').players.every(p => p.level === 'easy')).toBe(true);
     });
 

@@ -4,6 +4,7 @@
  */
 
 import LocalGameController, { CPU_STEP_DELAY_MS } from './game-controller.js';
+import { normalizeLevel } from './cpu-player.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-stats.js';
 import { getServerUrl, GAME } from './online-config.js';
@@ -37,6 +38,7 @@ const app = {
     hint: null,        // ヒントのおすすめの手（画面だけ。記録には入れない）
     settings: { count: 2, level: 'normal', ...storage.load('settings', {}) }
 };
+app.settings.level = normalizeLevel(app.settings.level);
 
 // オンライン対戦（入口とロビーは netplay-lobby.js の画面）
 const online = new NetplayLobby({
@@ -620,7 +622,6 @@ function renderStaticArt() {
 function init() {
     $('#title-art').innerHTML = '<svg class="art-svg" xmlns="http://www.w3.org/2000/svg"></svg>';
     app.board = new BoardView($('#board'), { onTap: onBoardTap });
-    Motion.mountSpeedSetting($('#motion-setting'), { label: '' });
     $('#count-select').addEventListener('click', event => {
         const button = event.target.closest('button');
         if (!button) return;

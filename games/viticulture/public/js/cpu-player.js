@@ -3,15 +3,26 @@
  * - 選択肢と置き場所は、ゲームの写しで1つずつ試し、そのあとの自分の状態を点数にして一番よいものを選ぶ
  *   写しでは山札を CPU 自身の乱数で混ぜ直すので、まだ見えていないカードをのぞかない
  * - 試したあとに続く自分の選択（どのブドウを植えるかなど）は、簡単な決まりで答える（訪問者の効果を選ぶときだけ、もう1段試す）
- * - 「やさしい」は、決める場面の一部でランダムに選ぶ
+ * - 「やさしい」は、決める場面の約85%でランダムに選ぶ。「つよい」は揺れのない判断（試して点数で選ぶ）。「ふつう」は同じ判断の点数に揺れ（NOISE）を足す
  * ゲームの乱数は使わない（CPU の判断は記録されないので、使うと再現がずれる）。乱数が要るときは状態から作る
  */
 
 import { CARDS, STRUCTURE, WAKE_ROWS, vineValue, WIN_VP } from './cards.js';
 import { wineCount, matchOrder } from './game.js';
 
-export const CPU_LEVELS = ['easy', 'normal'];
-const EASY_RANDOM = 0.45;          // やさしい CPU がランダムに選ぶ割合
+export const CPU_LEVELS = ['easy', 'normal', 'strong'];
+
+// 旧い強さの名前（hard・expert・practice など）を今の3つに読み替える。保存・部屋の復元・画面の選択で使う
+export function normalizeLevel(id) {
+    if (['easy', 'practice', 'novice', '見習い'].includes(id)) return 'easy';
+    if (['strong', 'hard', 'expert', 'master'].includes(id)) return 'strong';
+    return 'normal';
+}
+const EASY_RANDOM = 0.85;          // やさしい CPU がランダムに選ぶ割合
+// 置き場所・選択の点数に足す揺れ。ふつうだけ揺らして、つよい（揺れなし）との差をはっきりさせる
+// ヒント（hint）は、前のふつう（揺れなし）のまま
+export const NOISE = { easy: 0, normal: 4, strong: 0, hint: 0 };
+
 const WINTER_NEED_VALUE = 12;       // 冬に要る人（収穫・醸造・注文）を夏に残した値打ち
 const SUMMER_RESERVE = [4, 2, 1, 0, 0, 0];  // それより多く残した人の値打ち
 
@@ -48,31 +59,34 @@ function simplestCommands(game) {
     return [{ type: 'pass' }];
 }
 
-// ヒント：seat のおすすめの手（CPU の「ふつう」が選ぶ手）。seat が操作する番でなければ null
+// ヒント：seat のおすすめの手（揺れのない判断で選ぶ手。CPU の強さによらない）。seat が操作する番でなければ null
 export function suggest(game, seat) {
     if (game.season === 'end' || !game.actors().includes(seat)) return null;
-    return decide(game, seat);
+    return decide(game, seat, 'hint');
 }
 
-export function decide(game, seat) {
+export function decide(game, seat, as = null) {
     const p = game.players[seat];
-    const easy = p.cpuLevel === 'easy';
+    const level = as ?? normalizeLevel(p.cpuLevel);
+    const easy = level === 'easy';
     const random = cpuRandom(game, seat);
+    const noise = NOISE[level] ?? 0;
+    const jitter = noise ? () => (random() - 0.5) * 2 * noise : () => 0;
     if (game.pending) {
         const n = game.pending.options.length;
         if (n === 1) return { type: 'choose', index: 0 };
         if (easy && random() < EASY_RANDOM) return { type: 'choose', index: Math.floor(random() * n) };
-        return { type: 'choose', index: bestChoice(game, seat, 0) };
+        return { type: 'choose', index: bestChoice(game, seat, 0, jitter) };
     }
     if (game.season === 'spring') return { type: 'wake', row: chooseWake(game, seat, easy ? random : null) };
-    return choosePlacement(game, seat, easy ? random : null);
+    return choosePlacement(game, seat, easy ? random : null, jitter);
 }
 
 // ---- 春 ----
 
 function chooseWake(game, seat, random) {
     const free = game.wakeTaken.map((s, row) => (s === null ? row : -1)).filter(row => row >= 0);
-    if (random && random() < 0.6) return free[Math.floor(random() * free.length)];
+    if (random && random() < EASY_RANDOM) return free[Math.floor(random() * free.length)];
     const p = game.players[seat];
     const early = game.year <= 3;
     const bonus = [0, 3, handCount(p, 'order') < 2 ? 6 : 3, 3, 3, 10, early ? 16 : 9];
@@ -82,7 +96,7 @@ function chooseWake(game, seat, random) {
 
 // ---- 夏と冬 ----
 
-function choosePlacement(game, seat, random) {
+function choosePlacement(game, seat, random, jitter = () => 0) {
     // 同じ場所なら、ふつうの人で置ける形を先に使う（大きいワーカーは枠が埋まっているときだけ）
     const legal = game.legalPlacements(seat);
     const candidates = legal.filter(c => !c.grande || !legal.some(o => o.action === c.action && !o.grande));
@@ -91,10 +105,10 @@ function choosePlacement(game, seat, random) {
         return k < candidates.length ? { type: 'place', ...candidates[k] } : { type: 'pass' };
     }
     let best = { type: 'pass' };
-    let bestScore = simulate(game, seat, { type: 'pass' }, 0);
+    let bestScore = simulate(game, seat, { type: 'pass' }, 0) + jitter();
     candidates.forEach(c => {
         const command = { type: 'place', ...c };
-        const score = simulate(game, seat, command, 0) - (c.grande ? 1 : 0);
+        const score = simulate(game, seat, command, 0) - (c.grande ? 1 : 0) + jitter();
         if (score > bestScore + 0.01) {
             best = command;
             bestScore = score;
@@ -106,12 +120,12 @@ function choosePlacement(game, seat, random) {
 // ---- 選択 ----
 
 // 今の選択の答えを1つずつ試して、一番よい番号を返す
-function bestChoice(game, seat, depth) {
+function bestChoice(game, seat, depth, jitter = () => 0) {
     const options = game.pending.options;
     let best = 0;
     let bestScore = -Infinity;
     options.forEach((_, index) => {
-        const score = simulate(game, seat, { type: 'choose', index }, depth);
+        const score = simulate(game, seat, { type: 'choose', index }, depth) + jitter();
         if (score > bestScore + 0.01) {
             best = index;
             bestScore = score;
@@ -231,7 +245,7 @@ export function evaluate(game, seat) {
             field.vines.forEach(id => { v += (6 + vineValue(CARDS[id]) * 3) * grow; });
         });
         p.structures.forEach(id => { v += structureValue(game, p, id); });
-        v += p.workers * (future >= 3 ? 18 : future === 2 ? 10 : 3);
+        v += p.workers * (future >= 3 ? 18 : future === 2 ? 10 : 3) ;
     }
     // 手札：役に立つ枚数まで
     const orders = p.hand.filter(id => CARDS[id].deck === 'order').map(id => cardValue(game, p, id)).sort((a, b) => b - a);

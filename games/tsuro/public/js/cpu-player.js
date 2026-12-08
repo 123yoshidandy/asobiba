@@ -11,17 +11,33 @@
  *   相手の生き残りやすさは、低いほどよい。盤の縁から遠いマスに面しているほうがよい
  * - どうしても脱落するなら、残りの全員を道連れにして引き分けにできる手を選ぶ
  * - 駒を置く：ほかの駒と同じマスに面さない、隅でない印を選ぶ
- * やさしい：置ける手から当てずっぽうに選ぶ（自分から脱落する手は、ルールで置けない）
+ * つよい：揺れのない見方（TUNING）。ふつうは同じ見方に、点の揺れと、ときどきの無作為な手を足したもの
+ * やさしい：約85%は、置ける手から当てずっぽうに選ぶ（自分から脱落する手は、ルールで置けない）。残りは、ふつうと同じ手
  */
 
 import { createRandom } from './random.js';
 import { createGameView } from './game-view.js';
 import { TILE_COUNT, SIZE, START_MARKS, DISTINCT_ROTATIONS, simulate, rowOf, colOf } from './tiles.js';
 
-export const CPU_LEVELS = ['easy', 'normal'];
+export const CPU_LEVELS = ['easy', 'normal', 'strong'];
+
+// 旧い強さの名前（hard・expert・practice など）を今の3つに読み替える。保存・部屋の復元・画面の選択で使う
+export function normalizeLevel(id) {
+    if (['easy', 'practice', 'novice', '見習い'].includes(id)) return 'easy';
+    if (['strong', 'hard', 'expert', 'master'].includes(id)) return 'strong';
+    return 'normal';
+}
+// やさしいが、ふつうと同じ手を打つ割合（残りは、置ける手から無作為）
+const EASY_SENSIBLE = 0.15;
 
 // 点の重み（scripts/cpu-match.mjs で勝率を比べて決めた）
 export const TUNING = { kill: 100, safety: 30, hand: 15, oppSafety: 12, edge: 1.5 };
+// つよい：ふつうの重みは、対戦で測って決めた最適に近く（重みを変えると、ふつうに負けるか互角）、ふつうと同じ。
+// 差は、ふつうがもつ迷い（同じ点の手の選び方）がないことだけ
+export const STRONG_TUNING = { ...TUNING };
+// ふつう：つよいとの差をはっきりさせるため、点に揺れ（noise）を足し、ときどき（blunder の割合）置ける手から無作為に選ぶ
+// ヒントは、前のふつう（TUNING・揺れなし）のまま
+export const NORMAL_TUNING = { ...TUNING, noise: 20, blunder: 0.1 };
 
 // 自分の手札（試合ごとに違う）も混ぜる。手数と席だけだと、最初に駒を置く印が毎試合同じになる
 const cpuRandom = (view) => {
@@ -94,7 +110,7 @@ const edgeDistance = (cell) => Math.min(rowOf(cell), colOf(cell), SIZE - 1 - row
 export function chooseMark(view, level) {
     const random = cpuRandom(view);
     const free = view.freeMarks;
-    if (level === 'easy') return free[Math.floor(random() * free.length)];
+    if (normalizeLevel(level) === 'easy' && random() >= EASY_SENSIBLE) return free[Math.floor(random() * free.length)];
     const faced = new Set(view.players.filter(p => p.pos).map(p => p.pos.cell));
     let best = free[0];
     let bestScore = -Infinity;
@@ -110,7 +126,7 @@ export function chooseMark(view, level) {
     return best;
 }
 
-export function scoreMoves(view) {
+export function scoreMoves(view, tuning = TUNING) {
     const seat = view.you;
     const me = view.players[seat];
     const board = view.board.map(b => b ? { tile: b.tile, rot: b.rot } : null);
@@ -135,22 +151,26 @@ export function scoreMoves(view) {
         const outlook = handOutlook(after.board, after.markers, seat, hand, unseen);
         const rivals = after.markers.filter(m => m.seat !== seat);
         const oppSafety = rivals.length ? rivals.reduce((s, m) => s + survival(after.board, after.markers, m.seat, pool), 0) / rivals.length : 0;
-        const score = TUNING.kill * killed + TUNING.safety * safety + TUNING.hand * outlook
-            - TUNING.oppSafety * oppSafety + TUNING.edge * edgeDistance(mine.pos.cell);
+        const score = tuning.kill * killed + tuning.safety * safety + tuning.hand * outlook
+            - tuning.oppSafety * oppSafety + tuning.edge * edgeDistance(mine.pos.cell);
         return { move, score };
     });
 }
 
 export function chooseMove(view, level) {
+    const hint = level === 'hint';
+    level = normalizeLevel(level);
     const random = cpuRandom(view);
     const allowed = view.moves.filter(m => m.allowed);
     if (!allowed.length) return null;
-    if (level === 'easy') return allowed[Math.floor(random() * allowed.length)];
-    // 同じ点の手は、迷いの乱数で選ぶ
+    if (level === 'easy' && random() >= EASY_SENSIBLE) return allowed[Math.floor(random() * allowed.length)];
+    const tuning = hint ? TUNING : level === 'strong' ? STRONG_TUNING : NORMAL_TUNING;
+    if (tuning.blunder && random() < tuning.blunder) return allowed[Math.floor(random() * allowed.length)];
+    // 同じ点の手は、迷いの乱数で選ぶ（ふつうは、点の揺れも足す）
     let best = null;
     let bestScore = -Infinity;
-    scoreMoves(view).forEach(({ move, score }) => {
-        const noisy = score + random() * 0.01;
+    scoreMoves(view, tuning).forEach(({ move, score }) => {
+        const noisy = score + random() * 0.01 + (tuning.noise ? (random() - 0.5) * 2 * tuning.noise : 0);
         if (noisy > bestScore) {
             bestScore = noisy;
             best = move;
@@ -165,11 +185,11 @@ export function decide(view, level) {
     return move ? { type: 'play', tile: move.tile, rotation: move.rot } : null;
 }
 
-// ヒント：人のビューから、おすすめの手（CPU の「ふつう」が選ぶ手）を返す。自分の番でなければ null
+// ヒント：人のビューから、おすすめの手（前のふつう＝揺れのない TUNING で選ぶ手）を返す。自分の番でなければ null
 export function suggest(view) {
     if (view.over || view.current !== view.you || !view.players[view.you]?.alive) return null;
     if (view.phase === 'play' && !view.moves?.length) return null;
-    return decide(view, 'normal');
+    return decide(view, 'hint');
 }
 
 // CPU の番なら1手打つ。打てたら true
@@ -177,7 +197,7 @@ export function runCpuStep(game) {
     if (!isCpuTurn(game)) return false;
     const seat = game.current;
     const p = game.players[seat];
-    const level = p.cpuLevel ?? 'normal';
+    const level = normalizeLevel(p.cpuLevel);
     const view = createGameView(game, seat);
     const command = decide(view, level);
     if (command && game.applyCommand(seat, command)) return true;

@@ -64,6 +64,21 @@ describe('オンライン対戦（3rd Force）', () => {
         expect(a.last('state').view.wins).toEqual([0, 1]);
     });
 
+    it('守り・easy・normal・strong など旧い強さの id を選んでも、今の3段階に読み替える', async () => {
+        for (const [old, expected] of [['defense', BUILTIN.offense], ['easy', BUILTIN.random], ['normal', BUILTIN.sample], ['strong', BUILTIN.offense]]) {
+            const server = createTestServer(definition);
+            const [a] = await server.createRoom(['あお']);
+            await a.send('setSettings', { settings: { cpu: old } });
+            await a.send('addCpu');
+            await a.send('start');
+            await submit(a, BUILTIN.random);
+            expect(a.last('state').view.battle.tactics[1], old).toBe(encodeTactic(expected));
+        }
+        const server = createTestServer(definition);
+        const [a] = await server.createRoom(['あお']);
+        await expect(a.send('setSettings', { settings: { cpu: 'bogus' } })).rejects.toThrow('CPU の戦術が正しくありません');
+    });
+
     it('名前を変える前の CPU の id を選んでも、今の戦術に読み替える', async () => {
         const server = createTestServer(definition);
         const [a] = await server.createRoom(['あお']);

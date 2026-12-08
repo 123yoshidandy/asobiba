@@ -6,7 +6,7 @@
 import { CARDS, STRUCTURES, STRUCTURE, ACTIONS, WAKE_ROWS, MAMAS, PAPAS, DECK_NAME, vineValue, orderText } from './cards.js';
 import { SEASON_NAME, MIN_PLAYERS, MAX_PLAYERS } from './game.js';
 import LocalGameController, { loadSavedGame, clearSavedGame } from './game-controller.js';
-import { CPU_LEVELS } from './cpu-player.js';
+import { normalizeLevel } from './cpu-player.js';
 import { symbolsSvg, sym, titleArtHtml } from './art.js';
 import { helpHtml } from './help.js';
 import { music } from './music.js';
@@ -42,10 +42,10 @@ function loadSettings() {
         const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
         return {
             count: [2, 3, 4, 5, 6].includes(saved.count) ? saved.count : 3,
-            level: CPU_LEVELS.includes(saved.level) ? saved.level : 'easy'
+            level: saved.level ? normalizeLevel(saved.level) : 'normal'
         };
     } catch {
-        return { count: 3, level: 'easy' };
+        return { count: 3, level: 'normal' };
     }
 }
 
@@ -89,7 +89,6 @@ export default class UI {
         $('#title-art').innerHTML = titleArtHtml();
         $('#help-body').innerHTML = helpHtml();
         this.bindStatic();
-        Motion.mountSpeedSetting($('#motion-setting'), { label: '' });
         // オンライン対戦（入口とロビーは netplay-lobby.js の画面）
         this.online = new NetplayLobby({
             title: 'ヴィティカルチャー',

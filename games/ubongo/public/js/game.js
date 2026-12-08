@@ -29,15 +29,20 @@ export const TIME_LIMITS = [60000, 90000, 120000];
 export const DEFAULT_TIME_LIMIT = 90000;
 export const HINT_PENALTY_MS = 10000;      // ヒント1回でタイムに足す時間
 export const SKIP_PENALTY_MS = 60000;      // タイムアタックで問題を飛ばしたときに足す時間
-export const LEVELS = ['easy', 'normal', 'hard'];
-export const LEVEL_NAMES = { easy: 'やさしい', normal: 'ふつう', hard: 'つよい' };
+export const LEVELS = ['easy', 'normal', 'strong'];
+export const LEVEL_NAMES = { easy: 'やさしい', normal: 'ふつう', strong: 'つよい' };
+// 保存・部屋の設定から読んだ強さの名前を、今の3つに直す（昔の hard・expert は strong。知らない名前は normal）
+export function normalizeLevel(id) {
+    if (id === 'hard' || id === 'expert') return 'strong';
+    return LEVELS.includes(id) ? id : 'normal';
+}
 export const DIFFICULTIES = [3, 4];
 
 // CPU が解くまでの時間（制限時間に対する割合の平均とばらつき）。制限時間を過ぎる回は解けない
 const CPU_PACE = {
-    easy: { mean: 0.8, spread: 0.35 },
+    easy: { mean: 2.1, spread: 0.35 },    // ふつうの3.5倍。制限時間のある対戦では、ほぼ解けない
     normal: { mean: 0.6, spread: 0.3 },
-    hard: { mean: 0.4, spread: 0.2 }
+    strong: { mean: 0.4, spread: 0.2 }
 };
 const SOLO_PACE_BASE = 60000; // タイムアタックには制限時間がないので、CPU の基準（使わないが形をそろえる）
 
@@ -66,7 +71,7 @@ function cpuRandom(seed, round, seat) {
 // CPU が解き終える時刻（ラウンドの始まりからのミリ秒）。解けないときは null
 export function cpuFinishTime({ seed, round, seat, level = 'normal', timeLimit, difficulty = 3 }) {
     const random = cpuRandom(seed, round, seat);
-    const pace = CPU_PACE[level] ?? CPU_PACE.normal;
+    const pace = CPU_PACE[normalizeLevel(level)];
     const base = timeLimit ?? SOLO_PACE_BASE;
     const harder = difficulty === 4 ? 1.08 : 1;
     const t = Math.round(base * harder * (pace.mean + pace.spread * (random() + random() - 1)));
@@ -85,7 +90,7 @@ export function createGame({ players, seed, difficulty = 3, timeLimit = DEFAULT_
         mode,
         difficulty,
         timeLimit: mode === 'race' ? timeLimit : null,
-        level: LEVELS.includes(level) ? level : 'normal',
+        level: normalizeLevel(level),
         rounds,
         players: players.map(p => ({ name: String(p.name), isCPU: Boolean(p.isCPU) })),
         seed: seed >>> 0,

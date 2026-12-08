@@ -25,7 +25,9 @@ export function playMatch({ count, levels, seed }) {
 export function runMatches({ games, count, level = 'normal', seedBase = 1 }) {
     const result = { finished: 0, stuck: 0, turns: 0, byLevel: {}, reasons: {} };
     for (let i = 0; i < games; i++) {
-        const levels = Array.from({ length: count }, (_, seat) => (level === 'mixed' ? ((seat + i) % 2 ? 'easy' : 'normal') : level));
+        // mixed：ふつうとやさしいを交互に。それ以外は、カンマ区切りの強さ（例 easy,normal,strong）を席ごとに回す
+        const cycle = level === 'mixed' ? ['normal', 'easy'] : level.split(',');
+        const levels = Array.from({ length: count }, (_, seat) => cycle[(seat + i) % cycle.length]);
         const game = playMatch({ count, levels, seed: seedBase + i });
         if (!game.isOver()) {
             result.stuck++;
@@ -56,6 +58,6 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     console.log(`終わり方：${Object.entries(r.reasons).map(([k, v]) => `${k} ${v}`).join('・')}`);
     Object.entries(r.byLevel).forEach(([lv, s]) => {
         const avg = (k) => (s[k] / s.n).toFixed(1);
-        console.log(`${lv === 'easy' ? 'やさしい' : 'ふつう'}：平均 ${avg('total')}点（計画 ${avg('plans')}・公園 ${avg('parks')}・プール ${avg('pools')}・派遣 ${avg('temps')}・家並み ${avg('estates')}・ビス −${avg('bis')}・断り −${avg('refusals')}）勝ち ${s.wins}/${s.n}`);
+        console.log(`${{ easy: 'やさしい', normal: 'ふつう', strong: 'つよい' }[lv]}：平均 ${avg('total')}点（計画 ${avg('plans')}・公園 ${avg('parks')}・プール ${avg('pools')}・派遣 ${avg('temps')}・家並み ${avg('estates')}・ビス −${avg('bis')}・断り −${avg('refusals')}）勝ち ${s.wins}/${s.n}`);
     });
 }

@@ -4,8 +4,8 @@
  * - 手番の行動は、候補ごとに状態を写して打ってみて、評価（勝利点＋収入・資源・宗教の段・つながりの見込み）が
  *   一番上がるものを選ぶ。足りない資源は魔力などの交換で補う。どれも上がらなければパスする
  * - 選択（恩恵タイル・町タイル・魔力のもらい・鋤の使い道など）は、簡単な決まりで選ぶ
- * - easy（やさしい）は、評価に大きな揺れと、ときどきの誤りを混ぜる。normal（ふつう）は揺れが小さい
- * - strong（強さを測る比較用）は揺れがない
+ * - easy（やさしい）は、約85%、打てる行動から無作為に選ぶ。残りはふつうと同じ。normal（ふつう）は揺れが小さい
+ * - strong（つよい）は揺れがない
  */
 
 import Game, { CONVERSIONS } from './game.js';
@@ -14,15 +14,24 @@ import { HEXES, LAND, ADJ, BRIDGE_PAIRS, hexDistance, wheelDistance } from './ma
 import { TERRAINS } from './data.js';
 import { createRandom } from './random.js';
 
+// easy は、randomRate の割合で、打てる行動から無作為に選ぶ（残りはふつうと同じ判断）
+const NORMAL = { noise: 0.4, blunder: 0, passMargin: 0.3, depth: 2, width: 5 };
 export const PROFILES = {
-    easy: { noise: 4, blunder: 0.2, passMargin: 1.5, depth: 1 },
-    normal: { noise: 0.4, blunder: 0, passMargin: 0.3, depth: 2, width: 5 },
-    strong: { noise: 0, blunder: 0, passMargin: 0.3, depth: 2, width: 5 },
+    easy: { ...NORMAL, randomRate: 0.85, passRate: 0.08 },
+    normal: NORMAL,
+    strong: { noise: 0, blunder: 0, passMargin: 0.3, depth: 2, width: 8, w: { income: 1.5, net: 1.4 } },
     flat: { noise: 0, blunder: 0, passMargin: 0.3, depth: 1 }
 };
 
 // 画面で選ぶ強さ
-export const LEVELS = { easy: 'やさしい', normal: 'ふつう' };
+export const LEVELS = { easy: 'やさしい', normal: 'ふつう', strong: 'つよい' };
+
+// 旧い強さの名前（hard・expert・practice など）を今の3つに読み替える。保存・部屋の復元・画面の選択で使う
+export function normalizeLevel(id) {
+    if (['easy', 'practice', 'novice', '見習い'].includes(id)) return 'easy';
+    if (['strong', 'hard', 'expert', 'master'].includes(id)) return 'strong';
+    return 'normal';
+}
 
 // 今操作が必要な CPU の席
 export const cpuActors = (game) => game.actors().filter(seat => game.players[seat].isCPU);
@@ -250,6 +259,20 @@ function chooseSpades(game, seat, w) {
 // ---- 手番の行動 ----
 
 function chooseAction(game, seat, profile, random) {
+    // やさしい：打てる行動から無作為に選ぶ（パスは、ほかに手があればまれに）。決めたら状態を写して打てることを確かめる
+    if (profile.randomRate && random() < profile.randomRate) {
+        const all = actionCandidates(game, seat);
+        const isPass = (plan) => plan.at(-1).type === 'pass';
+        const moves = all.filter(plan => !isPass(plan));
+        const passes = all.filter(isPass);
+        for (let tries = 0; tries < 6 && moves.length > 0; tries++) {
+            const plan = random() < profile.passRate && passes.length ? passes[0] : moves[Math.floor(random() * moves.length)];
+            if (isPass(plan)) return plan;
+            const after = game.clone();
+            if (plan.every(c => after.applyCommand(seat, c))) return plan;
+        }
+        if (passes.length) return passes[0];
+    }
     const weights = { ...WEIGHTS, ...profile.w };
     const base = evaluate(game, seat, weights);
     let scored = scorePlans(game, seat, weights, base);

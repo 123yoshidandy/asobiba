@@ -7,7 +7,7 @@
  *   - 振り終えたときの値は、記入できる欄のうち一番よい欄の値。欄の値は
  *     「点数 − その欄を後に取っておいたときの平均の点数」に、上段ボーナスに近づく分（ボーナスを取れる見込みの差 × 35）を足したもの
  * - つよいは揺れなし。ふつうは欄の値に揺れを混ぜ、ボーナスの見込みを軽く見る
- * - やさしい：期待値を計算しない。一番多い目（ストレートが見えたら続いた目）を残し、点数が一番高い欄に書く。揺れが大きい
+ * - やさしい：1手ごとに 85% は「でたらめ」（残す目も書く欄も無作為）。残りの 15% だけ、期待値を計算せず、一番多い目（ストレートが見えたら続いた目）を残し、点数が一番高い欄に書く
  */
 
 import { CATEGORIES, UPPER, faceOf, pointsFor, legalCategories, countsOf } from './game.js';
@@ -20,7 +20,7 @@ export const BASELINE = {
 };
 
 export const PROFILES = {
-    easy: { greedy: true, noise: 6 },
+    easy: { greedy: true, noise: 6, randomRate: 0.85 },
     normal: { bonusWeight: 0.5, noise: 4 },
     strong: { bonusWeight: 1.5, noise: 0 },
     random: { random: true } // でたらめに選ぶ（強さを測る比較用）
@@ -28,6 +28,10 @@ export const PROFILES = {
 
 // 画面で選ぶ強さ
 export const LEVELS = { easy: 'やさしい', normal: 'ふつう', strong: 'つよい' };
+
+// 旧い強さの名前（hard など）を今の名前に読み替える（保存・画面で読むときに通す）
+const OLD_LEVELS = { hard: 'strong', expert: 'strong', master: 'strong', practice: 'easy', novice: 'easy' };
+export const normalizeLevel = (id) => (Object.hasOwn(LEVELS, id) ? id : (OLD_LEVELS[id] ?? 'normal'));
 
 // 今操作が必要な CPU の席
 export const cpuActors = (game) => game.actors().filter(seat => game.players[seat].isCPU);
@@ -271,7 +275,7 @@ function greedyCategory(scores, dice, random, noise) {
 
 export function decide(state, random, profile = PROFILES.normal) {
     if (!state.rolled) return { type: 'roll', keep: [false, false, false, false, false] };
-    if (profile.random) {
+    if (profile.random || (profile.randomRate && random() < profile.randomRate)) {
         if (state.rollsLeft > 0 && random() < 0.5) {
             const keep = state.dice.map(() => random() < 0.5);
             if (!keep.every(Boolean)) return { type: 'roll', keep };

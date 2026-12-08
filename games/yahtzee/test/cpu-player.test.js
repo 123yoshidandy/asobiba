@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import Game, { emptyScores } from '../public/js/game.js';
-import { planTurn, decide, runCpuStep, cpuActors, bonusChance, PROFILES } from '../public/js/cpu-player.js';
+import { planTurn, decide, runCpuStep, cpuActors, bonusChance, PROFILES, normalizeLevel } from '../public/js/cpu-player.js';
 import { runMatches } from '../scripts/cpu-match.mjs';
 import { players, snapshot } from './helpers.js';
 import { createRandom } from '../public/js/random.js';
@@ -70,6 +70,10 @@ describe('CPU の判断', () => {
 });
 
 describe('CPU の強さ', () => {
+    it('旧い強さの名前を読み替える', () => {
+        expect(['hard', 'expert', 'strong', 'normal', 'easy', 'random', 'zzz', undefined].map(normalizeLevel)).toEqual(['strong', 'strong', 'strong', 'normal', 'easy', 'normal', 'normal', 'normal']);
+    });
+
     it('つよい > ふつう > やさしい > でたらめ の順に、平均点が高い', () => {
         const average = (level) => {
             const r = runMatches({ games: 60, profiles: [level], seedBase: 500 });
@@ -82,6 +86,7 @@ describe('CPU の強さ', () => {
         const random = average('random');
         expect(strong).toBeGreaterThan(220);
         expect(strong).toBeGreaterThan(normal);
+        expect(easy).toBeLessThan(normal / 2); // やさしいは、ふつうの半分にも届かない
         expect(normal).toBeGreaterThan(easy);
         expect(easy).toBeGreaterThan(random);
     });

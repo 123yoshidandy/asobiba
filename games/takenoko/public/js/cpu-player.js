@@ -10,16 +10,26 @@
  * CPU の判断には、ゲームの乱数を使わない（状態から作った別の乱数を使う）
  */
 
-import { CARDS, CARD_TYPES, COLORS, IMPROVEMENTS, MAX_BAMBOO, PLOTS, HAND_LIMIT } from './data.js';
+import { CARDS, CARD_TYPES, COLORS, IMPROVEMENTS, MAX_BAMBOO, PLOTS, HAND_LIMIT, WEATHERS } from './data.js';
 import { key, neighbors } from './game.js';
 import { progressOf } from './progress.js';
 import { createRandom } from './random.js';
 
+// easy は、randomRate の割合で、打てる手から無作為に選ぶ（残りはふつうと同じ判断）
 export const CPU_STYLES = {
-    easy: { overlook: 0.35, noise: 2.5 },
+    easy: { overlook: 0.12, noise: 0.8, randomRate: 0.85 },
     normal: { overlook: 0.12, noise: 0.8 },
-    strong: { overlook: 0, noise: 0 } // 強さを測るときの比べる相手。画面では使わない
+    strong: { overlook: 0, noise: 0, focus: true }
 };
+const RANDOM_ROUNDS = 30;
+export const CPU_LEVELS = ['easy', 'normal', 'strong'];
+
+// 旧い強さの名前（hard・expert・practice など）を今の3つに読み替える。保存・部屋の復元・画面の選択で使う
+export function normalizeLevel(id) {
+    if (['easy', 'practice', 'novice', '見習い'].includes(id)) return 'easy';
+    if (['strong', 'hard', 'expert', 'master'].includes(id)) return 'strong';
+    return 'normal';
+}
 
 function cpuRandom(game, seat) {
     const seed = (game.seed ^ Math.imul(game.commands.length + 1, 0x9E3779B1) ^ Math.imul(seat + 1, 0x85EBCA6B)) >>> 0;
@@ -150,9 +160,43 @@ function best(list, score, style, random) {
     return top === null ? null : { item: top, value: topValue };
 }
 
+// 打てる手からランダムに選ぶ。やさしいの CPU が使い、テストと測定でも使う
+export function randomCommand(game, random) {
+    const pick = list => list[Math.floor(random() * list.length)];
+    const seat = game.current;
+    const turn = game.turnState;
+    const completable = game.players[seat].hand.filter(id => game.canComplete(seat, id));
+    if (completable.length) return { type: 'complete', card: completable[0] };
+    if (turn.pending === 'choice') return { type: 'weather', weather: pick(WEATHERS.filter(w => w !== 'choice')) };
+    if (turn.pending === 'rain') return random() < 0.2 ? { type: 'skip' } : { type: 'rain', ...xy(pick(game.rainSpots())) };
+    if (turn.pending === 'storm') return random() < 0.2 ? { type: 'skip' } : { type: 'storm', ...xy(pick(game.plots().map(t => [t.q, t.r]))) };
+    if (turn.pending === 'clouds') {
+        const spot = pick(game.improvableSpots());
+        const kinds = IMPROVEMENTS.filter(i => game.tokens[i] > 0);
+        if (kinds.length) return { type: 'improve', improvement: pick(kinds), ...xy(spot) };
+        const movable = game.plots().filter(t => t.improvement && !t.fixed);
+        return movable.length ? { type: 'improve', from: [movable[0].q, movable[0].r], ...xy(spot) } : { type: 'skip' };
+    }
+    if (turn.drawn) return { type: 'placePlot', choice: Math.floor(random() * turn.drawn.length), ...xy(pick(game.plotSpots())) };
+    const actions = game.availableActions();
+    if (actions.length === 0 || game.canEndTurn() && random() < 0.1) return { type: 'endTurn' };
+    const action = pick(actions);
+    if (action === 'plot') return { type: 'drawPlots' };
+    if (action === 'irrigation') {
+        const [a, b] = pick(game.irrigationSpots());
+        return { type: 'irrigate', a, b };
+    }
+    if (action === 'gardener') return { type: 'gardener', ...xy(pick(game.reachable(game.gardener))) };
+    if (action === 'panda') return { type: 'panda', ...xy(pick(game.reachable(game.panda))) };
+    return { type: 'drawObjective', kind: pick(CARD_TYPES.filter(t => game.decks[t].length)) };
+}
+
+
 // CPU の命令を決める
 export function chooseCommand(game, seat = game.current, style = CPU_STYLES.normal) {
     const random = cpuRandom(game, seat);
+    // 無作為な手ばかりでは終わらない形（手札が達成できない目標で埋まる）があるので、長引いたらふつうの判断に切り替える
+    if (style.randomRate && game.round <= RANDOM_ROUNDS && random() < style.randomRate) return randomCommand(game, random);
     const turn = game.turnState;
     const player = game.players[seat];
 
@@ -211,7 +255,7 @@ export function chooseCommand(game, seat = game.current, style = CPU_STYLES.norm
     }
     if (actions.includes('objective')) {
         const h = player.hand.length;
-        const value = h <= 1 ? 7 : (HAND_LIMIT - h) * 1.1;
+        const value = h <= 1 ? 7 : (HAND_LIMIT - h) * (style.focus ? 2.4 : 1.1);
         // 達成しやすそうな種類：パンダは竹があれば早い、区画は庭が広いほど早い
         const kind = CARD_TYPES.filter(t => game.decks[t].length > 0)
             .sort((a, b) => kindValue(game, b) - kindValue(game, a))[0];

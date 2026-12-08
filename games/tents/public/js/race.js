@@ -15,9 +15,10 @@
 
 import { getType } from './puzzles/registry.js';
 import { planSet, buildPuzzle } from './puzzle-set.js';
-import { cpuDurations, cumulative, CPU_LEVEL_IDS } from './cpu-player.js';
+import { cpuDurations, cumulative, normalizeLevel } from './cpu-player.js';
 import { HINT_PENALTY_MS } from './session.js';
 
+export { CPU_LEVELS, normalizeLevel } from './cpu-player.js';
 export const COUNTDOWN_MS = 3500;
 export const TIME_LIMIT_MS = 30 * 60 * 1000;
 export const WRONG_PENALTY_MS = 30000;
@@ -56,7 +57,7 @@ export function scheduleCpu(game, seat, random, from) {
     const first = player.solvedAt.findIndex(at => at === null);
     if (first < 0) return;
     const rest = game.puzzles.slice(first);
-    const times = cumulative(cpuDurations(rest, CPU_LEVEL_IDS.includes(game.settings.cpuLevel) ? game.settings.cpuLevel : 'normal', random), from);
+    const times = cumulative(cpuDurations(rest, normalizeLevel(game.settings.cpuLevel), random), from);
     times.forEach((at, i) => { player.solvedAt[first + i] = at; });
 }
 

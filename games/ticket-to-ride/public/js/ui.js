@@ -4,7 +4,7 @@
  */
 
 import LocalGameController, { loadSavedGame, clearSavedGame, CPU_STEP_DELAY_MS } from './game-controller.js';
-import { MIN_PLAYERS, MAX_PLAYERS, DECK_SLOT, routeBlockReason, paymentOptions, connected } from './game.js';
+import { MIN_PLAYERS, MAX_PLAYERS, DECK_SLOT, routeBlockReason, paymentOptions, connected, normalizeLevel } from './game.js';
 import { CITIES, ROUTES, TICKETS, COLORS, LOCO, COLOR_NAMES, ROUTE_POINTS } from './map.js';
 import { mapSvg, cardSvg, nearestRoute, PLAYER_COLORS, LINE_ICONS } from './art.js';
 import { HELP_HTML } from './help.js';
@@ -29,7 +29,7 @@ function loadSettings() {
         const s = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
         return {
             count: Number.isInteger(s.count) && s.count >= MIN_PLAYERS && s.count <= MAX_PLAYERS ? s.count : 3,
-            level: s.level === 'easy' ? 'easy' : 'normal'
+            level: normalizeLevel(s.level)
         };
     } catch {
         return { count: 3, level: 'normal' };
@@ -81,7 +81,6 @@ export default class UI {
     // ---- タイトル ----
 
     bindTitle() {
-        Motion.mountSpeedSetting($('motion-setting'), { label: '' });
         $('count-down').addEventListener('click', () => this.changeCount(-1));
         $('count-up').addEventListener('click', () => this.changeCount(1));
         $('level').addEventListener('click', event => {

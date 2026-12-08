@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import Game from '../public/js/game.js';
-import { runCpuStep, chooseCommand, makePlan, shortestPath } from '../public/js/cpu-player.js';
+import { runCpuStep, chooseCommand, makePlan, shortestPath, normalizeLevel } from '../public/js/cpu-player.js';
 import { createGameView } from '../public/js/game-view.js';
 import { ROUTES, TICKETS } from '../public/js/map.js';
 import { players, started, setHand, snapshot } from './helpers.js';
@@ -20,7 +20,7 @@ function playAll(n, seed, level) {
 describe('CPU 同士の対戦', () => {
     it('2〜5人・ふつうとやさしい・いくつかのシードで、必ず最後まで進み、記録から再現できる', () => {
         for (let n = 2; n <= 5; n++) {
-            for (const level of ['normal', 'easy']) {
+            for (const level of ['normal', 'easy', 'strong']) {
                 for (let seed = 1; seed <= 3; seed++) {
                     const game = playAll(n, seed * 13 + n, level);
                     expect(game.isOver()).toBe(true);
@@ -35,10 +35,21 @@ describe('CPU 同士の対戦', () => {
         expect(snapshot(playAll(3, 77, 'normal'))).toBe(snapshot(playAll(3, 77, 'normal')));
     });
 
-    it('ふつうは、やさしいより多く勝つ', () => {
+    it('やさしい < ふつう < つよい（2人戦の勝ち数。席を入れ替えて、決まったシード）', () => {
         const r = runMatches({ games: 100, count: 2, level: 'mixed' });
         expect(r.stuck).toBe(0);
-        expect(r.byLevel.normal.wins).toBeGreaterThan(r.byLevel.easy.wins);
+        expect(r.byLevel.normal.wins).toBeGreaterThan(r.byLevel.easy.wins * 5);
+        const s = runMatches({ games: 200, count: 2, level: 'normal,strong' });
+        expect(s.stuck).toBe(0);
+        expect(s.byLevel.strong.wins).toBeGreaterThan(s.byLevel.normal.wins);
+    });
+
+    it('旧い強さの名前を3つに読み替える。ゲームの記録の level も読み替える', () => {
+        expect(['easy', 'practice', 'novice', '見習い'].map(normalizeLevel)).toEqual(['easy', 'easy', 'easy', 'easy']);
+        expect(['strong', 'hard', 'expert', 'master'].map(normalizeLevel)).toEqual(['strong', 'strong', 'strong', 'strong']);
+        expect(['normal', undefined, null, 'ほか'].map(normalizeLevel)).toEqual(['normal', 'normal', 'normal', 'normal']);
+        expect(new Game(players(2, true), { seed: 1, level: 'hard' }).options.level).toBe('strong');
+        expect(new Game(players(2, true), { seed: 1, level: 'practice' }).options.level).toBe('easy');
     });
 });
 
