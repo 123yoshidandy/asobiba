@@ -1,6 +1,7 @@
 // 入口のページの検索・絞り込みの画面。カードとボタンは build-site.mjs が HTML に書き出し、ここでは表示を切り替える
 // お気に入り：カードの ☆ で付け外しし、「★ お気に入り」で絞る。ログインしていればサーバーに置く（favorites.js）
 import { createFavorites } from './favorites.js';
+import { createRecent, SHOWN } from './recent.js';
 import { currentUser, resolveStatsUrl } from './user-stats.js';
 import { EMPTY_STATE, parseState, stateToSearch, isEmptyState, activeFilterCount, clearFilters, toggleGenre, matches, sortGames, unplayedOnly } from './filter.js';
 
@@ -31,27 +32,38 @@ const cards = [...list.querySelectorAll(':scope > li')].map((li) => ({
     played: false
 }));
 
-const unplayedSection = document.getElementById('unplayed');
-const unplayedList = document.getElementById('unplayed-list');
 const cardsByGame = new Map(cards.map((card) => [card.li.dataset.game, card]));
-// 遊んだゲームが分かるまでは出さない（分からないうちは、遊んだものまで対象になってしまうため）
+// 横並びの欄（「最近遊んだゲーム」「遊んだことのないゲーム」）：カードのリンクを複製して並べる。対象がなければ欄ごと隠す
+// 押したときに「最近」の印を付けられるよう、複製した li にもゲーム名を持たせる
+const createShelf = (sectionId, listId) => {
+    const section = document.getElementById(sectionId);
+    const shelf = document.getElementById(listId);
+    let key = null;
+    return (rest) => {
+        if (!section) return;
+        const next = rest.map((card) => card.li.dataset.game).join('|');
+        if (next !== key) {
+            key = next;
+            shelf.replaceChildren(...rest.map((card) => {
+                const li = document.createElement('li');
+                li.dataset.game = card.li.dataset.game;
+                li.append(card.li.querySelector('a').cloneNode(true));
+                return li;
+            }));
+        }
+        section.hidden = rest.length === 0;
+    };
+};
+const showRecent = createShelf('recent', 'recent-list');
+const showUnplayed = createShelf('unplayed', 'unplayed-list');
+// 遊んだゲームが分かるまでは「遊んだことのないゲーム」を出さない（分からないうちは、遊んだものまで対象になってしまうため）
 let playedReady = false;
-let unplayedKey = null;
-// 「遊んだことのないゲーム」の横並び：一覧の順のまま、カードのリンクを複製して並べる。対象がなければ欄ごと隠す
-const renderUnplayed = () => {
-    if (!unplayedSection) return;
+// 記録（stats.js）が知らせた、送れていない結果の遊んだ時刻
+let pendingRecent = [];
+const renderShelves = () => {
     const ordered = [...list.children].map((li) => cardsByGame.get(li.dataset.game)).filter(Boolean);
-    const rest = playedReady ? unplayedOnly(ordered) : [];
-    const key = rest.map((card) => card.li.dataset.game).join('|');
-    if (key !== unplayedKey) {
-        unplayedKey = key;
-        unplayedList.replaceChildren(...rest.map((card) => {
-            const li = document.createElement('li');
-            li.append(card.li.querySelector('a').cloneNode(true));
-            return li;
-        }));
-    }
-    unplayedSection.hidden = rest.length === 0;
+    showRecent(recent.list(pendingRecent).map(({ game }) => cardsByGame.get(game)).filter(Boolean).slice(0, SHOWN));
+    showUnplayed(playedReady ? unplayedOnly(ordered) : []);
 };
 
 const storage = (() => {
@@ -61,6 +73,7 @@ const storage = (() => {
         return null;
     }
 })();
+const recent = createRecent({ storage });
 const favorites = createFavorites({ storage, fetchImpl: globalThis.fetch?.bind(globalThis), user: currentUser, url: resolveStatsUrl });
 
 let state = parseState(location.search, genres);
@@ -106,7 +119,7 @@ const render = () => {
     count.textContent = filtered ? `${cards.length} 本中 ${shown} 本` : '';
     document.querySelectorAll('[data-reset]').forEach((b) => { b.disabled = !filtered; });
     empty.hidden = shown > 0;
-    renderUnplayed();
+    renderShelves();
 };
 
 const update = (next) => {
@@ -135,9 +148,15 @@ for (const card of cards) {
     card.star.addEventListener('click', () => favorites.toggle(card.li.dataset.game));
 }
 favorites.subscribe(render);
+// ゲームを開いたら「最近遊んだゲーム」に印を付ける（カード・横並びのどれからでも。押したあとは、そのゲームのページに移る）
+document.addEventListener('click', (event) => {
+    const li = event.target.closest?.('li[data-game]');
+    if (li && event.target.closest('a')) recent.touch(li.dataset.game);
+});
 // 記録（stats.js）が遊んだゲームを知らせたら、絞り込みに使う（ログインしていないときは、すべて「ない」）
 document.addEventListener('portal-stats', (event) => {
     const played = new Set(event.detail?.games ?? []);
+    pendingRecent = event.detail?.recent ?? [];
     for (const card of cards) card.played = played.has(card.li.dataset.game);
     playedReady = true;
     render();

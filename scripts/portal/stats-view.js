@@ -1,5 +1,6 @@
 // 入口のページの「自分の記録」の表示（文字と HTML を作るだけ。画面へのつなぎは stats.js）
-// 記録の形は netplay-kit の stats.js の statsFromItem：{ name, games: { <ゲーム>: { plays, wins, losses, draws, online, vs: [...] } } }
+// 記録の形は netplay-kit の stats.js の statsFromItem：{ name, games: { <ゲーム>: { online, offline, legacy, plays, wins, losses, draws, vs: [...] } } }
+// online・offline は { plays, wins, losses, draws }、legacy は分けられない以前の記録（なければ null）、plays などは3つの合計。vs は人の相手だけ
 
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
@@ -9,7 +10,13 @@ export function winLossText({ wins = 0, losses = 0, draws = 0 }) {
     return `${wins}勝${losses}敗${draws ? `${draws}分` : ''}`;
 }
 
-// カードに添える回数：「3回・2勝1敗」。遊んでいなければ空
+// 「オンライン」「オフライン」「以前の記録」の行：遊んでいなければ空。カードに添える回数と同じ書き方
+const partText = (label, part) => {
+    const text = cardBadgeText(part);
+    return text ? `${label} ${text}` : '';
+};
+
+// カードに添える回数（合計。オンライン・オフライン・以前の記録をすべて足したもの）：「3回・2勝1敗」。遊んでいなければ空
 export function cardBadgeText(stats) {
     if (!stats?.plays) return '';
     const record = winLossText(stats);
@@ -32,8 +39,12 @@ export function statsHtml(record, names = {}) {
         plays: sum.plays + g.plays, wins: sum.wins + g.wins, losses: sum.losses + g.losses, draws: sum.draws + g.draws
     }), { plays: 0, wins: 0, losses: 0, draws: 0 });
     const rows = games.map((g) => {
-        const opponents = g.vs.length === 0 ? '' : `<ul class="vs">${g.vs.map((o) => `<li><span class="vs-name">${escapeHtml(o.name)}</span>${o.cpu ? '<span class="cpu">CPU</span>' : ''}<span class="vs-record">${o.plays}戦 ${winLossText(o) || '―'}</span></li>`).join('')}</ul>`;
-        return `<tr><th scope="row"><a href="${encodeURIComponent(g.game)}/">${escapeHtml(g.name)}</a>${g.online ? `<small>オンライン ${g.online}回</small>` : ''}${opponents}</th>`
+        // CPU は出さない（人の相手だけ）
+        const parts = [partText('オンライン', g.online), partText('オフライン', g.offline), partText('以前の記録', g.legacy)]
+            .filter(Boolean).map((text) => `<small>${escapeHtml(text)}</small>`).join('');
+        const humans = (g.vs ?? []).filter((o) => !o.cpu);
+        const opponents = humans.length === 0 ? '' : `<ul class="vs">${humans.map((o) => `<li><span class="vs-name">${escapeHtml(o.name)}</span><span class="vs-record">${o.plays}戦 ${winLossText(o) || '―'}</span></li>`).join('')}</ul>`;
+        return `<tr><th scope="row"><a href="${encodeURIComponent(g.game)}/">${escapeHtml(g.name)}</a>${parts}${opponents}</th>`
             + `<td>${g.plays}</td><td>${g.wins}</td><td>${g.losses}</td><td>${g.draws}</td></tr>`;
     }).join('');
     return `<p class="stats-total">${games.length} 本・${total.plays}回（${winLossText(total) || '勝ち負けなし'}）</p>`

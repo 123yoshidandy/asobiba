@@ -114,17 +114,20 @@ export const sortGames = (games, sort) => {
     return [...games];
 };
 
-// カードに出す時間の表記（例：15分・20〜30分）。minutes は [短い, 長い]
-export const minutesLabel = (minutes) => {
-    if (!minutes) return '';
-    return minutes[0] === minutes[1] ? `${minutes[0]}分` : `${minutes[0]}〜${minutes[1]}分`;
+// 一覧の標準の並び：日本語の読みの順（ひらがな・カタカナは同じ扱い）。
+// 名前が仮名だけならそのまま読みとし、漢字や英字を含むときは、portal.aliases のうち仮名だけのもの（読み）を使う。
+// 読みがなければ名前のまま比べる（日本語の照合では、仮名のあとに英字・漢字が来る）
+const KANA_ONLY = /^[ぁ-ゖー]+$/;
+const kanaReading = (name, aliases) => {
+    const own = normalize(name);
+    if (KANA_ONLY.test(own)) return own;
+    return aliases.map(normalize).find((alias) => KANA_ONLY.test(alias)) ?? null;
 };
-
-// カードに出す人数の表記（例：2人・2〜4人・2人・4人）
-export const playersLabel = (players) => {
-    if (players.length === 0) return '';
-    if (players.length === 1) return `${players[0]}人`;
-    const contiguous = players.every((n, i) => i === 0 || n === players[i - 1] + 1);
-    if (contiguous) return `${players[0]}〜${players[players.length - 1]}人`;
-    return players.map((n) => `${n}人`).join('・');
-};
+export const readingKey = (name, aliases = []) => kanaReading(name, aliases) ?? normalize(name);
+// 読みの順に入れられるか（名前が仮名だけ、または仮名だけの別名がある）。入れられないと、並びの後ろに回る
+export const hasReading = (name, aliases = []) => kanaReading(name, aliases) !== null;
+const collator = new Intl.Collator('ja');
+// 並べ替えの比べ方。{ name, aliases, game } を持つもの。読みが同じなら名前、それも同じならフォルダ名
+export const compareByReading = (a, b) => collator.compare(readingKey(a.name, a.aliases), readingKey(b.name, b.aliases))
+    || collator.compare(a.name, b.name)
+    || (a.game < b.game ? -1 : a.game > b.game ? 1 : 0);

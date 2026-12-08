@@ -6,8 +6,8 @@ import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import {
-    normalize, parseState, stateToSearch, matches, playersLabel, toggleGenre, activeFilterCount, clearFilters, isEmptyState, EMPTY_STATE,
-    sortGames, minutesLabel, unplayedOnly
+    normalize, parseState, stateToSearch, matches, toggleGenre, activeFilterCount, clearFilters, isEmptyState, EMPTY_STATE,
+    sortGames, unplayedOnly, readingKey, compareByReading, hasReading
 } from './filter.js';
 import { gameMetadata, playersFromCode, parseMinutes } from './metadata.mjs';
 
@@ -195,10 +195,31 @@ test('短い順・かんたん順に並べ、同じなら一覧の順のまま�
     assert.equal(ids(list), 'abcde', 'もとの一覧は変えない');
 });
 
-test('時間の表記', () => {
-    assert.equal(minutesLabel([15, 15]), '15分');
-    assert.equal(minutesLabel([20, 30]), '20〜30分');
-    assert.equal(minutesLabel(null), '');
+test('標準の並びの鍵：仮名だけの名前はそのまま、漢字や英字の名前は仮名だけの別名（読み）を使い、なければ名前のまま', () => {
+    assert.equal(readingKey('カルカソンヌ'), 'かるかそんぬ', 'カタカナはひらがなにそろえる');
+    assert.equal(readingKey('ブラス：バーミンガム'), 'ぶらすばーみんがむ', '区切りの記号は除く');
+    assert.equal(readingKey('街コロ', ['まちころ', 'Machi Koro']), 'まちころ');
+    assert.equal(readingKey('KATAN', ['Catan', 'かたん']), 'かたん', '英字の別名は読みにしない');
+    assert.equal(readingKey('禁断の島', []), '禁断の島', '読みがなければ名前のまま');
+    assert.equal(hasReading('禁断の島', []), false);
+    assert.equal(hasReading('チェス'), true);
+    assert.equal(hasReading('街コロ', ['まちころ']), true);
+});
+
+test('標準の並びは名前の読みの順で、漢字・英字の名前も読みの場所に入り、フォルダ名の順とは関係しない', () => {
+    const list = [
+        { game: 'azul', name: 'アズール', aliases: [] },
+        { game: 'katan', name: 'KATAN', aliases: ['かたん'] },
+        { game: 'machi-koro', name: '街コロ', aliases: ['まちころ'] },
+        { game: 'chess', name: 'チェス', aliases: [] },
+        { game: 'carcassonne', name: 'カルカソンヌ', aliases: [] },
+        { game: 'omaroke', name: 'お前、もしかしてロケット団？', aliases: ['おまえもしかしてろけっとだん'] },
+        { game: 'ex-a', name: 'あ', aliases: [] },
+        { game: 'ex-b', name: 'ア', aliases: [] }
+    ];
+    const names = [...list].sort(compareByReading).map((g) => g.name);
+    assert.deepEqual(names, ['あ', 'ア', 'アズール', 'お前、もしかしてロケット団？', 'KATAN', 'カルカソンヌ', 'チェス', '街コロ']);
+    assert.deepEqual([...list].sort(compareByReading).map((g) => g.game).slice(0, 2), ['ex-a', 'ex-b'], '読みも名前も同じ扱いなら、フォルダ名の順');
 });
 
 test('portal.minutes は分数か小さい順の2つ、portal.weight は 1〜5。誤りは errors、書いていなければ warnings に入れる', () => {
@@ -223,12 +244,6 @@ test('portal.minutes は分数か小さい順の2つ、portal.weight は 1〜5�
     } finally {
         rmSync(dir, { recursive: true, force: true });
     }
-});
-
-test('人数の表記', () => {
-    assert.equal(playersLabel([2]), '2人');
-    assert.equal(playersLabel([2, 3, 4]), '2〜4人');
-    assert.equal(playersLabel([2, 4]), '2人・4人');
 });
 
 test('人数はコードの export から読み、オンライン対戦は画面とサーバーの両方があるときだけとし、portal の情報が足りなければ errors に入れる', () => {

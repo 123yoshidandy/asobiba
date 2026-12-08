@@ -56,8 +56,11 @@ const refresh = async () => {
     renderAccount();
     // 遊んだゲームの一覧を、絞り込み（page.js）に知らせる。送れていない結果（待ち行列）も、遊んだものにする
     const played = new Set(Object.keys(record?.games ?? {}).filter((game) => (record.games[game]?.plays ?? 0) > 0));
-    for (const result of pendingResults()) played.add(result.game);
-    document.dispatchEvent(new CustomEvent('portal-stats', { detail: { games: [...played] } }));
+    const pending = pendingResults();
+    for (const result of pending) played.add(result.game);
+    // 送れていない結果は、遊んだ時刻（at）も知らせる（「最近遊んだゲーム」に使う）
+    const recent = pending.map(({ game, at }) => ({ game, at }));
+    document.dispatchEvent(new CustomEvent('portal-stats', { detail: { games: [...played], recent } }));
 };
 
 // ログイン・ログアウトしたら、お気に入り（page.js）にも知らせる（同じタブの localStorage の変更は storage では届かない）
