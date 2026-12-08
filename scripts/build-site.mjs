@@ -4,6 +4,7 @@
 // - ゲームの一覧の入口のページ _site/index.html を、各ゲームの manifest と portal の情報（scripts/portal/metadata.mjs）から作る。
 //   検索・絞り込みの JS は scripts/portal/ から _site/portal/ に写す
 //   ログイン（名前だけ）と「自分の記録」の JS（scripts/portal/stats.js）も写し、netplay-kit の user-stats.js を横に置く（docs/user-stats.md）
+//   「記録」のダイアログの「履歴」タブ（月→日→1回ずつ。scripts/portal/history.js・history-view.js）も写す
 //   「いま立っている部屋」（全ゲームの待っている部屋。scripts/portal/rooms.js）も写す
 //   お気に入り（カードの ☆ と「★ お気に入り」の絞り込み。scripts/portal/favorites.js）も写す
 //   「最近遊んだゲーム」（端末に残した、開いた時刻。scripts/portal/recent.js）と「よく遊んでいるゲーム」（記録の回数の順。同じファイル）も写す
@@ -77,7 +78,7 @@ if (errors.length > 0) {
 }
 
 mkdirSync(join(site, PORTAL_DIR));
-for (const file of ['filter.js', 'favorites.js', 'page.js', 'stats.js', 'stats-view.js', 'rooms.js', 'rooms-view.js', 'recent.js']) cpSync(join(root, 'scripts', 'portal', file), join(site, PORTAL_DIR, file));
+for (const file of ['filter.js', 'favorites.js', 'page.js', 'stats.js', 'stats-view.js', 'history.js', 'history-view.js', 'rooms.js', 'rooms-view.js', 'recent.js']) cpSync(join(root, 'scripts', 'portal', file), join(site, PORTAL_DIR, file));
 // ログインと「自分の記録」は、ゲームと同じ netplay-kit の画面側の部品を使う（docs/user-stats.md）
 cpSync(join(root, 'packages', 'netplay-kit', 'client', 'user-stats.js'), join(site, PORTAL_DIR, 'user-stats.js'));
 
@@ -213,6 +214,39 @@ writeFileSync(join(site, 'index.html'), `<!DOCTYPE html>
         .stats-table td { text-align: right; font-variant-numeric: tabular-nums; width: 3em; }
         .stats-table tbody th a { color: inherit; font-weight: 600; }
         .stats-table small { display: block; font-weight: 400; font-size: 0.7rem; color: var(--muted); }
+        /* 「成績」「履歴」のタブ（history.js）。見出しの下に1行で並べる */
+        .stats-head { flex-wrap: wrap; padding-bottom: 0; }
+        .stats-tabs { flex-basis: 100%; display: flex; gap: 4px; }
+        #stats-dialog .stats-tabs button { border: none; border-bottom: 3px solid transparent; border-radius: 0; background: transparent; min-height: 40px; padding: 6px 14px; font-weight: 600; color: var(--muted); }
+        #stats-dialog .stats-tabs button[aria-selected="true"] { color: var(--fg); border-bottom-color: var(--accent); }
+        #stats-body[hidden], #history-body[hidden] { display: none; }
+        #history-body { padding: 8px 16px 16px; }
+        /* 履歴：月・日の一覧（押すと掘り下げる）と、1回ずつの一覧 */
+        .hist-periods, .hist-plays { list-style: none; margin: 0; padding: 0; }
+        #stats-dialog button.hist-period { width: 100%; display: block; text-align: left; white-space: normal; padding: 10px 10px 8px; margin: 0 0 8px; border-radius: 10px; }
+        .hist-period-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+        .hist-period-name { font-weight: 600; font-size: 0.95rem; }
+        .hist-count { font-variant-numeric: tabular-nums; font-weight: 600; color: var(--accent); }
+        .hist-bar { display: block; height: 6px; margin: 6px 0; border-radius: 3px; background: var(--line); overflow: hidden; }
+        .hist-bar span { display: block; height: 100%; border-radius: 3px; background: var(--accent); }
+        .hist-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+        .hist-chip { font-size: 0.72rem; padding: 2px 7px; border-radius: 999px; background: var(--bg); border: 1px solid var(--line); color: var(--fg); }
+        .hist-chip b { font-variant-numeric: tabular-nums; }
+        .hist-chip.more { color: var(--muted); }
+        .hist-note { display: block; margin-top: 4px; font-size: 0.7rem; color: var(--muted); }
+        .hist-help { margin: 8px 0 0; font-size: 0.72rem; color: var(--muted); line-height: 1.5; }
+        .hist-nav { display: flex; align-items: center; gap: 8px; margin: 4px 0 10px; flex-wrap: wrap; }
+        .hist-nav h3 { margin: 0; font-size: 1rem; }
+        .hist-play { display: grid; grid-template-columns: 4.2em 1fr auto; align-items: center; gap: 8px; padding: 8px 2px; border-bottom: 1px solid var(--line); font-size: 0.85rem; }
+        .hist-time { font-variant-numeric: tabular-nums; color: var(--muted); }
+        .hist-time.backfilled { font-size: 0.65rem; line-height: 1.2; border: 1px dashed var(--line); border-radius: 6px; padding: 2px 4px; text-align: center; }
+        .hist-play-main { min-width: 0; }
+        .hist-play-main a { color: inherit; font-weight: 600; overflow-wrap: anywhere; }
+        .hist-play-main small { display: block; font-size: 0.72rem; color: var(--muted); overflow-wrap: anywhere; }
+        .hist-outcome { font-weight: 600; font-size: 0.8rem; white-space: nowrap; }
+        .hist-outcome.win { color: var(--accent); }
+        .hist-outcome.none, .hist-outcome.draw { color: var(--muted); }
+        #stats-dialog button.hist-more { margin-top: 10px; width: 100%; justify-content: center; }
         .vs { list-style: none; margin: 4px 0 0; padding: 0; font-weight: 400; font-size: 0.75rem; color: var(--muted); display: grid; gap: 2px; }
         .vs li { display: flex; gap: 6px; align-items: baseline; }
         .vs .cpu { font-size: 0.65rem; padding: 0 5px; border-radius: 999px; border: 1px solid var(--line); }
@@ -268,8 +302,15 @@ writeFileSync(join(site, 'index.html'), `<!DOCTYPE html>
         </form>
     </dialog>
     <dialog id="stats-dialog" aria-labelledby="stats-title">
-        <div class="stats-head"><h2 id="stats-title">自分の記録</h2><button type="button" id="stats-close">閉じる</button></div>
-        <div id="stats-body"></div>
+        <div class="stats-head">
+            <h2 id="stats-title">自分の記録</h2><button type="button" id="stats-close">閉じる</button>
+            <div class="stats-tabs" role="tablist" aria-label="記録の見方">
+                <button type="button" role="tab" id="tab-stats" data-tab="stats" aria-controls="stats-body" aria-selected="true">成績</button>
+                <button type="button" role="tab" id="tab-history" data-tab="history" aria-controls="history-body" aria-selected="false" tabindex="-1">履歴</button>
+            </div>
+        </div>
+        <div id="stats-body" role="tabpanel" aria-labelledby="tab-stats"></div>
+        <div id="history-body" role="tabpanel" aria-labelledby="tab-history" hidden></div>
     </dialog>
     <section id="rooms" aria-labelledby="rooms-title" hidden>
         <h2 id="rooms-title">いま立っている部屋</h2>
@@ -314,6 +355,7 @@ ${cards}
     </main>
     <script type="module" src="${PORTAL_DIR}/page.js"></script>
     <script type="module" src="${PORTAL_DIR}/stats.js"></script>
+    <script type="module" src="${PORTAL_DIR}/history.js"></script>
     <script type="module" src="${PORTAL_DIR}/rooms.js"></script>
 </body>
 </html>

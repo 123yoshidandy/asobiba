@@ -1,6 +1,7 @@
 # 利用者ごとの記録（名前だけのログイン）
 
-ゲームごとに、遊んだ回数・勝ち・負け・引き分けを、利用者ごとに残す。オンラインとオフライン（ローカルの CPU・ひとり）は分けて数える。オンライン対戦は、人の相手ごとの勝ち負けも残す（CPU の相手ごとは残さない）。遊んだ時間は残さない。
+ゲームごとに、遊んだ回数・勝ち・負け・引き分けを、利用者ごとに残す。オンラインとオフライン（ローカルの CPU・ひとり）は分けて数える。オンライン対戦は、人の相手ごとの勝ち負けも残す（CPU の相手ごとは残さない）。遊んだ時間（長さ）は残さない。
+1回ごとの「いつ・どのゲームを」は、別のテーブルの遊んだ履歴に残す（1.20.0〜。下の「遊んだ履歴」）。
 
 ## 決めたこと
 
@@ -33,6 +34,10 @@
 | `server/src/stats-handler.js`・`server/template.yaml` | `StatsTable`（消さずに残す）・`StatsFunction`・HTTP API の `StatsApi`。対戦の `GameFunction` にも記録のテーブルの権限 |
 | `scripts/portal/stats.js`・`stats-view.js` | 入口のページのログインと「自分の記録」 |
 | `scripts/portal/favorites.js` | 入口のページのお気に入り（端末とサーバーの持ち方。画面のつなぎは `page.js`） |
+| `packages/netplay-kit/server/play-history.js` | 遊んだ履歴の項目の作り方・問い合わせの確かめ・期間ごとのまとめ（`DynamoStatsStore`・`MemoryStatsStore` が使う） |
+| `server/template.yaml` の `HistoryTable` | 遊んだ履歴のテーブル（`pk`・`sk`。消さずに残す。TTL なし）。`GameFunction`・`StatsFunction` に `HISTORY_TABLE_NAME` と権限 |
+| `scripts/portal/history.js`・`history-view.js` | 入口のページの「記録」の「履歴」タブ（月 → 日 → 1回ずつ） |
+| `scripts/history-backfill.mjs` | 履歴を残し始める前の数から、履歴を補う（下の「遊んだ履歴を補う」） |
 | `scripts/user-stats-coverage.mjs` | オンラインの結果を取り出せるゲームを数える（全員 CPU で終わりまで進めて試す） |
 
 記録の API の場所は、`user-stats.js` の `DEPLOYED_STATS_URL`（公開したページ）、手元では `http://localhost:8787`（`?server=ws://localhost:<ポート>` ならそのポート、`?stats=` で変えられる）。
@@ -58,7 +63,42 @@
 - **lastPlayedAt**（1.19.0〜）：最後に結果を受け付けた時刻（ミリ秒、サーバーの時計。オンラインは対戦の終わり、ローカルは `POST /results` を受け付けたとき。端末の時計は使わない）。メモリの保存先は大きいほうを残し、DynamoDB は受け付けるたびに置き換える（サーバーの「いま」なので、後のものほど新しい）。1.19.0 より前に遊んだだけのゲームは `null`
 - ゲームごとの値は、何か数があるゲームだけ入る
 
+## 遊んだ履歴（1.20.0〜）
+
+あとから「いつ・どのゲームを・どれだけ遊んだか」を見返すため、受け付けた結果1つにつき、人ごとに1件を `HistoryTable` に残す。
+
+- **キー**：`pk` = `USER#<名前のキー>`、`sk` = `<受け付けた時刻のミリ秒、13桁>#<ゲーム>#<記録の id の sha1 の先頭10文字>`。時刻の順に並ぶので、新しい順・期間で Query できる
+- **中身**：`at`（サーバーの時計）・`game`・`mode`（`online`／`offline`）・`outcome`（`win`／`loss`／`draw`／null）・`coop`（協力なら true。画面はクリア・失敗）・`opponents`（人の相手の名前。CPU は入れない）・`players`・`cpus`（分かれば。オンラインは部屋の席から、ローカルは `POST /results` の任意の項目）・`rid`（記録の id）・`backfilled`（補った記録なら true）
+- **書くところ**：数を足すのと同じ `store.record()`。数のトランザクションが通ったとき（＝初めての記録）だけ、そのあとに別に Put する（`sk` がもうあれば書かない）。送り直し・保存のやり直しは、数と同じ印（`RESULT#<id>`）で弾かれるので、履歴も増えない
+- **失敗しても数は失わない**：履歴はトランザクションに入れない。書けなければログに `history_failed` を1行残す（その1件は履歴に残らない）
+- **API**（`StatsApi`。受け付け上限はほかの記録の API と同じ `StatsThrottling*`）
+  - `GET /history?name=<名前>&from=<ミリ秒>&to=<ミリ秒>&cursor=<続き>&limit=<1〜200、既定 50>` → `{ name, items: [{ at, game, mode, outcome, opponents, coop?, players?, cpus?, backfilled? }], cursor }`（新しい順。`cursor` が null でなければ、付けて続きを引く。from・to は省けば全部、両端を含む）
+  - `GET /history/summary?name=<名前>&by=month|day&from=&to=` → `{ name, by, periods: [{ period: '2026-12' | '2026-12-07', total, backfilled, games: { <ゲーム>: 回数 } }] }`（新しい期間から。区切りは日本時間）
+  - まとめは**サーバーで数える**：`at`・`game`・`backfilled` だけを Query で読み（50 ページ＝50MB まで）、期間ごとに数えて返す。スマホに全件を送らずに済み、月の一覧が1回の要求で出る。2人で1日に数十回の規模なら、読む量は小さい
+  - 形の違う問い合わせ（名前なし・期間が数でない・始めが終わりより後・limit が範囲外・cursor の形が違う・by が month／day 以外）は 400
+- **画面**：入口のページの「記録」のダイアログに「成績」「履歴」のタブ。履歴は、月の一覧（月ごとの回数の棒と、ゲームごとの回数）→ 月を押すと日の一覧 → 日を押すとその日の1回ずつ（時刻（日本時間）・ゲーム・オンライン／オフライン・相手・勝ち負け）。補った記録は時刻の代わりに「補った記録」と出し、日時が正確でないことを書き添える
+
+### 遊んだ履歴を補う（scripts/history-backfill.mjs）
+
+履歴を残し始める前の数（`on|`・`off|`・`v|`）から、1回ずつの項目を作る（`backfilled: true`）。
+
+- オフライン：そのゲームを実装した日時（`games/<g>/package.json` を足した最初のコミット）。オンライン：その日時から 2026-12-07 23:59:59 JST までの一様な乱数（シード付き。何度作っても同じ）
+- 勝ち・負け・引き分け・結果なしの数は記録とちょうど同じ（並びは乱数）。オンラインの相手は、人の相手ごとの回数だけその人。両方の側に記録のある対戦は2人の履歴に同じ時刻で入れ、なるべく勝ち↔負けを組にする（協力は同じ結果どうし）
+- `t|<ゲーム>`（最後に遊んだ時刻）がまだないものは、作った中でいちばん新しい時刻を入れる（`if_not_exists`）
+- 履歴のテーブルにもうある（補ったのでない）項目の分は、数から引いてから作る（デプロイ後に遊んだ分を重ねない）
+
+手順（デプロイして `HistoryTable` ができてから）：
+
+1. `node scripts/history-backfill.mjs --dry-run --out <計画.json>`：まとめ（利用者ごと・ゲームごとの回数と勝ち負け、日付の範囲）を出し、計画を JSON に書く。書き込みはしない
+2. `node scripts/history-backfill.mjs --write --plan <計画.json>`：計画を書く（`batch-write-item`）。`sk` がもうある項目は飛ばすので、途中で止まっても流し直せば続きから
+
+AWS の資格情報は `AWS_PROFILE`・`AWS_REGION` で渡す（aws CLI を使う）。テーブル名は既定でスタック `web-games-online` から引く（`--stats-table`・`--history-table` でも渡せる）。
+
 ## デプロイ
+
+遊んだ履歴（1.20.0）：`npm run deploy:server` で `HistoryTable`・`StatsHistoryRoute`・`StatsHistorySummaryRoute` が足され、`GameFunction`・`StatsFunction`（環境変数 `HISTORY_TABLE_NAME`）とそれぞれの実行ロール（履歴のテーブルの権限）が変わる。置き換え（Replacement）は出ないはず。テーブルの名前は `web-games-online-HistoryTable-<乱数>` なので、`web-games-cfn-deploy` の今の権限で作れる。デプロイのあとに「遊んだ履歴を補う」を流す。入口のページは公開し直せば「履歴」タブが入る（ゲームへの同期は要らない）
+
+以下は、記録を初めて入れたときの手順：
 
 1. netplay-kit（1.18.0）の変更をコミットし、azul・seven-wonders を同期し直す（`node packages/netplay-kit/scripts/sync.mjs games/azul`。今の写しのヘッダーは `-dirty`）
 2. `npm run build:server`

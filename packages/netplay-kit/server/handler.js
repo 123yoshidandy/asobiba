@@ -78,11 +78,12 @@ function dispatch(createService) {
 // 対戦の記録もそのゲームのものとして付ける。渡さなければ、部屋の gameName は 'local' になる
 export function createHandler(game, {
     tableName = process.env.TABLE_NAME, keyPrefix = '',
-    statsTableName = process.env.STATS_TABLE_NAME, statsStore = null
+    statsTableName = process.env.STATS_TABLE_NAME, statsStore = null,
+    historyTableName = process.env.HISTORY_TABLE_NAME
 } = {}) {
     // 以下は Lambda の呼び出しをまたいで使い回す
     const store = new DynamoStore(tableName, undefined, { keyPrefix });
-    const stats = statsStore ?? (statsTableName && keyPrefix ? new DynamoStatsStore(statsTableName) : null);
+    const stats = statsStore ?? (statsTableName && keyPrefix ? new DynamoStatsStore(statsTableName, undefined, { historyTableName }) : null);
     const onMatchEnd = stats && keyPrefix ? createMatchRecorder({ gameName: keyPrefix, definition: game, store: stats }) : null;
     const clients = new Map();          // 送信用のクライアント
     const connectionCache = new Map();  // 接続→部屋番号
@@ -104,11 +105,13 @@ export function createHandler(game, {
 export function createUnifiedHandler({
     loadGame,
     tableName = process.env.TABLE_NAME, store = null,
-    statsTableName = process.env.STATS_TABLE_NAME, statsStore = null
+    statsTableName = process.env.STATS_TABLE_NAME, statsStore = null,
+    historyTableName = process.env.HISTORY_TABLE_NAME
 } = {}) {
     // 以下は Lambda の呼び出しをまたいで使い回す
+    // 遊んだ履歴（play-history.js）は HISTORY_TABLE_NAME があれば、数を足したあとに書く
     const roomStore = store ?? new DynamoStore(tableName);
-    const stats = statsStore ?? (statsTableName ? new DynamoStatsStore(statsTableName) : null);
+    const stats = statsStore ?? (statsTableName ? new DynamoStatsStore(statsTableName, undefined, { historyTableName }) : null);
     const clients = new Map();          // 送信用のクライアント
     const connectionCache = new Map();  // 接続→部屋番号
     const definitionCache = new Map();  // ゲームの名前→定義（RoomService と共有する）

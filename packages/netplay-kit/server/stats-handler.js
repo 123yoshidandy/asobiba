@@ -11,7 +11,13 @@
  *   GET  /favorites?name=<名前>  その名前のお気に入りのゲーム { name, games: [ゲーム…] }（入口のページ）
  *   PUT  /favorites          お気に入りを丸ごと置き換える。本文 { name, games: [ゲーム…] }。揃えた一覧を返す
  *                            保存先（store）が getFavorites・setFavorites を持つときだけ
- * 本文が読めない・形が違うものは 400 で断る（端末は送り直さずに捨てる）
+ *   GET  /history?name=<名前>&from=<ミリ秒>&to=<ミリ秒>&cursor=<続き>&limit=<1〜200>
+ *                            遊んだ履歴（1.20.0〜。play-history.js）を新しい順に { name, items: [{ at, game, mode, outcome, opponents, … }], cursor }
+ *                            cursor が null でなければ、それを付けて次を引く。from・to は省けば全部（両端を含む）
+ *   GET  /history/summary?name=<名前>&by=month|day&from=&to=
+ *                            期間（日本時間の月・日）ごと・ゲームごとの回数 { name, by, periods: [{ period, total, backfilled, games }] }（新しい順）
+ *                            保存先が history・historySummary を持つときだけ
+ * 本文が読めない・形が違うものは 400 で断る（端末は送り直さずに捨てる）。POST /results の本文の players・cpus（席・CPU の数）は任意で、履歴に残す
  *
  * 使い方（web-games の server/src/stats-handler.js）:
  *   import { createStatsHandler } from 'netplay-kit/server/stats-handler.js';
@@ -22,6 +28,7 @@
 
 import { isGameName } from './game-name.js';
 import { nameKey, normalizeFavorites, normalizeName, OUTCOMES } from './stats.js';
+import { parseHistoryQuery } from './play-history.js';
 
 const MAX_BODY_LENGTH = 2048;
 const MAX_FAVORITES_BODY_LENGTH = 20_000; // お気に入りは、ゲームの名前（64文字まで）が数百並ぶ
@@ -59,7 +66,12 @@ export function localRecord(body, now = Date.now()) {
     const outcome = body.outcome ?? null;
     if (outcome !== null && !OUTCOMES.includes(outcome)) return '結果の形が違います';
     // id は端末が付ける。人ごと・ゲームごとに分けて、ほかの人の記録とぶつからないようにする
-    return { id: `local:${body.game}:${nameKey(name)}:${body.id}`, game: body.game, at: now, entries: [{ name, outcome, online: false, vs: [] }] };
+    const record = { id: `local:${body.game}:${nameKey(name)}:${body.id}`, game: body.game, at: now, entries: [{ name, outcome, online: false, vs: [] }] };
+    // 席の数・CPU の数（任意。今の端末は送らない）。形が違えば読み捨てる（数の記録は断らない）
+    const seats = (value) => (Number.isInteger(value) && value >= 0 && value <= 20 ? value : null);
+    if (seats(body.players) !== null) record.players = body.players;
+    if (seats(body.cpus) !== null && (record.players === undefined || body.cpus < record.players)) record.cpus = body.cpus;
+    return record;
 }
 
 const OPEN_ROOMS_LIMIT = 30; // 入口のページに出す部屋の数
@@ -84,6 +96,16 @@ export function createStatsHandler({ store, rooms = null, now = () => Date.now()
                 if (typeof record === 'string') return reply(400, { error: record });
                 const counted = await store.record(record);
                 return reply(200, { ok: true, duplicate: !counted });
+            }
+            if (method === 'GET' && path.endsWith('/history/summary') && store.historySummary) {
+                const query = parseHistoryQuery(event.queryStringParameters ?? {}, { summary: true });
+                if (typeof query === 'string') return reply(400, { error: query });
+                return reply(200, await store.historySummary(query));
+            }
+            if (method === 'GET' && path.endsWith('/history') && store.history) {
+                const query = parseHistoryQuery(event.queryStringParameters ?? {});
+                if (typeof query === 'string') return reply(400, { error: query });
+                return reply(200, await store.history(query));
             }
             if (path.endsWith('/favorites') && store.getFavorites && store.setFavorites) {
                 if (method === 'GET') {

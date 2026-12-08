@@ -11,7 +11,10 @@ import { ConflictError } from '../server/room-service.js';
 vi.mock('@aws-sdk/client-dynamodb', () => ({ DynamoDBClient: class {} }));
 vi.mock('@aws-sdk/lib-dynamodb', () => {
     const command = (name) => class { constructor(input) { this.name = name; this.input = input; } };
-    return { DynamoDBDocumentClient: { from: () => null }, GetCommand: command('Get'), TransactWriteCommand: command('TransactWrite'), UpdateCommand: command('Update') };
+    return {
+        DynamoDBDocumentClient: { from: () => null }, GetCommand: command('Get'), TransactWriteCommand: command('TransactWrite'), UpdateCommand: command('Update'),
+        PutCommand: command('Put'), QueryCommand: command('Query')
+    };
 });
 const { DynamoStatsStore } = await import('../server/dynamo-stats-store.js');
 

@@ -15,9 +15,11 @@
  *   どちらか分けられないので、そのまま legacy として返す。以前の v|<ゲーム>|c|… は、もう足さず、返さない
  *   favorites   入口のページのお気に入りのゲーム（名前の一覧。並びはゲームの名前の順）
  * 平らにしておくと、DynamoDB の ADD で読まずに足せる（入れ子の map は、親がないと ADD できない）
+ * 1回ずつの遊んだ履歴（いつ・どのゲーム）は、別のテーブルに残す（play-history.js。1.20.0〜）
  */
 
 import { isGameName } from './game-name.js';
+import { historyItemsOf, pageOf, sortKeyRange, summarize } from './play-history.js';
 
 export const MAX_NAME_LENGTH = 12;          // ロビーの名前と同じ長さ
 export const OUTCOMES = ['win', 'loss', 'draw'];
@@ -144,9 +146,15 @@ export function matchRecord({ gameName, room, result, now = Date.now() }) {
                 cpu: false,
                 outcome: result?.ranks ? compare(result.ranks[seat], result.ranks[index]) : null
             }));
-        entries.push({ name: normalizeName(player.name), outcome, online: true, vs });
+        const entry = { name: normalizeName(player.name), outcome, online: true, vs };
+        if (result?.coop) entry.coop = true; // 履歴（play-history.js）で、勝ち負けでなくクリア・失敗として見せる
+        entries.push(entry);
     });
-    return { id: `online:${gameName}:${room.code}:${room.createdAt ?? 0}:${room.matchId}`, game: gameName, at: now, entries };
+    // players・cpus は履歴（play-history.js）に残す席の数（数の記録には使わない）
+    return {
+        id: `online:${gameName}:${room.code}:${room.createdAt ?? 0}:${room.matchId}`, game: gameName, at: now, entries,
+        players: players.length, cpus: players.filter((player) => player.isCPU).length
+    };
 }
 
 // RoomService の onMatchEnd に渡す関数を作る。記録に失敗しても、対戦の処理は止めない（ログに1行残す）
@@ -248,12 +256,18 @@ export class MemoryStatsStore {
     constructor() {
         this.users = new Map();     // キー → { name, 数… }
         this.recorded = new Set();  // 数えた記録の id（二重に数えない）
+        this.histories = new Map(); // キー → 遊んだ履歴の項目の一覧（play-history.js）
     }
 
-    // 同じ id の記録は2回目から数えない。数えたら true
+    // 同じ id の記録は2回目から数えない。数えたら true。数えたときだけ、遊んだ履歴にも1件ずつ足す
     async record(record) {
         if (this.recorded.has(record.id)) return false;
         this.recorded.add(record.id);
+        for (const { key, item } of historyItemsOf(record)) {
+            const list = this.histories.get(key) ?? [];
+            if (!list.some((other) => other.sk === item.sk)) list.push(item);
+            this.histories.set(key, list);
+        }
         for (const { key, name, counters } of groupByUser(record)) {
             const item = this.users.get(key) ?? {};
             for (const [counter, count] of Object.entries(counters)) item[counter] = (item[counter] ?? 0) + count;
@@ -269,6 +283,20 @@ export class MemoryStatsStore {
     async get(name) {
         const key = nameKey(name);
         return statsFromItem(key ? this.users.get(key) : null, normalizeName(name));
+    }
+
+    // 遊んだ履歴を新しい順に：{ name, items: [...], cursor }（引数は play-history.js の parseHistoryQuery の形）
+    async history({ name, from, to, limit, cursor }) {
+        const key = nameKey(name);
+        return { name: normalizeName(name), ...pageOf(key ? this.histories.get(key) ?? [] : [], { from, to, limit, cursor }) };
+    }
+
+    // 遊んだ履歴の、期間ごと・ゲームごとの回数：{ name, by, periods: [...] }
+    async historySummary({ name, from, to, by }) {
+        const key = nameKey(name);
+        const { low, high } = sortKeyRange(from, to);
+        const items = (key ? this.histories.get(key) ?? [] : []).filter((item) => item.sk >= low && item.sk <= high);
+        return { name: normalizeName(name), by, periods: summarize(items, by) };
     }
 
     // お気に入り：{ name, games: [ゲーム…] }

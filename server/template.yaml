@@ -3,6 +3,7 @@ Transform: AWS::Serverless-2016-10-31
 # web-games の全ゲームのオンライン対戦をまとめたスタック（web-games-online。docs/server-merge.md）
 # netplay-kit の template/template.yaml の写し。違いは、Lambda のメモリ（256 → 512）と、パラメーターの既定値と、
 # 利用者ごとの記録とお気に入り（StatsTable・StatsFunction・HTTP API の StatsApi。docs/user-stats.md）
+# 遊んだ履歴（HistoryTable。GET /history・GET /history/summary。docs/user-stats.md）
 # 要望・不具合の受け付け（FeedbackTable・FeedbackFunction。同じ HTTP API の POST /feedback。docs/feedback.md）
 # ポケモンいえるかな の共有図鑑（DexTable・DexFunction。同じ HTTP API の /dex。docs/shared-dex.md）
 # リソースの名前は CloudFormation が web-games-online-<論理ID>-<乱数> で付ける（web-games-cfn-deploy のロールが作れるのは、この形だけ）
@@ -98,11 +99,15 @@ Resources:
           TABLE_NAME: !Ref Table
           # 対戦が終わったら、人の席の結果を記録する（docs/user-stats.md）
           STATS_TABLE_NAME: !Ref StatsTable
+          # 遊んだ履歴（1回ごとに1件。docs/user-stats.md）も書く
+          HISTORY_TABLE_NAME: !Ref HistoryTable
       Policies:
         - DynamoDBCrudPolicy:
             TableName: !Ref Table
         - DynamoDBCrudPolicy:
             TableName: !Ref StatsTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref HistoryTable
         - Statement:
             - Effect: Allow
               Action: execute-api:ManageConnections
@@ -188,7 +193,26 @@ Resources:
         AttributeName: expiresAt
         Enabled: true
 
-  # GET /stats・POST /results・GET /rooms・GET /favorites・PUT /favorites を受け持つ（server/src/stats-handler.js を束ねた stats-handler.mjs）
+  # 遊んだ履歴：利用者（pk = USER#名前）ごとに、受け付けた結果1つにつき1件（sk = 13桁の時刻#ゲーム#短いid）
+  # 「いつ・どのゲームを・どれだけ」をあとから見返すため。消えない（TTL なし）。消すと戻せないので、スタックから外しても残す
+  HistoryTable:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: pk
+          AttributeType: S
+        - AttributeName: sk
+          AttributeType: S
+      KeySchema:
+        - AttributeName: pk
+          KeyType: HASH
+        - AttributeName: sk
+          KeyType: RANGE
+
+  # GET /stats・POST /results・GET /rooms・GET /favorites・PUT /favorites・GET /history・GET /history/summary を受け持つ（server/src/stats-handler.js を束ねた stats-handler.mjs）
   StatsFunction:
     Type: AWS::Serverless::Function
     Properties:
@@ -204,9 +228,13 @@ Resources:
           STATS_TABLE_NAME: !Ref StatsTable
           # GET /rooms で、部屋のテーブルの索引 OpenRooms を読む（読むだけ）
           TABLE_NAME: !Ref Table
+          # POST /results で遊んだ履歴を書き、GET /history で読む
+          HISTORY_TABLE_NAME: !Ref HistoryTable
       Policies:
         - DynamoDBCrudPolicy:
             TableName: !Ref StatsTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref HistoryTable
         - DynamoDBReadPolicy:
             TableName: !Ref Table
 
@@ -279,6 +307,21 @@ Resources:
       Target: !Sub integrations/${StatsIntegration}
 
   # 想定外のアクセスで料金が増えないよう、受け付ける数に上限を設ける
+  # 遊んだ履歴（読むだけ。受け付け上限はステージの既定 StatsThrottling* と同じ）
+  StatsHistoryRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref StatsApi
+      RouteKey: GET /history
+      Target: !Sub integrations/${StatsIntegration}
+
+  StatsHistorySummaryRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref StatsApi
+      RouteKey: GET /history/summary
+      Target: !Sub integrations/${StatsIntegration}
+
   StatsStage:
     Type: AWS::ApiGatewayV2::Stage
     # RouteSettings の経路が先にないと、ステージの更新が NotFound で失敗する
@@ -488,6 +531,9 @@ Outputs:
   StatsApiUrl:
     Description: URL of the per-user stats API (write it to DEPLOYED_STATS_URL in netplay-kit/client/user-stats.js)
     Value: !Sub https://${StatsApi}.execute-api.${AWS::Region}.amazonaws.com
+  HistoryTableName:
+    Description: Per-play history table (scripts/history-backfill.mjs writes the backfilled plays here)
+    Value: !Ref HistoryTable
   FeedbackTableName:
     Description: Table that scripts/feedback-to-issues.mjs reads (GitHub variable FEEDBACK_TABLE_NAME)
     Value: !Ref FeedbackTable

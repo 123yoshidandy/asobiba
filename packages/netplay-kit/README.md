@@ -335,6 +335,7 @@ web-games では、全ゲームを1つの WebSocket の API・Lambda・テーブ
 - 結果は定義の `result` があればそれ、なければ `stats.js` の `resultOf` が決まった形の項目から取り出す。取れなければ回数だけを数える
 - 記録はオンライン（`on|<ゲーム>|…`）とオフライン（`off|<ゲーム>|…`）を分けて数える。`GET /stats` は `games.<ゲーム>` に `online`・`offline`・`legacy`（分ける前の記録。なければ null）・合計・`vs`（人の相手だけ。CPU の相手ごとは残さない）を返す（形は docs/user-stats.md）。1.18.0 はサーバーだけの変更で、ゲームへの同期は要らない
 - 1.19.0：ゲームごとに最後に遊んだ時刻 `t|<ゲーム>`（結果を受け付けたときのサーバーの時計、ミリ秒）を残し、`GET /stats` の `games.<ゲーム>.lastPlayedAt` で返す（それより前の記録だけなら null）。入口のページの「最近遊んだゲーム」が使う。サーバーだけの変更で、ゲームへの同期は要らない
+- 1.20.0：遊んだ履歴（`play-history.js`）。受け付けた結果1つにつき、人ごとに1件を別のテーブル（`pk` = `USER#<名前>`、`sk` = `<13桁の時刻>#<ゲーム>#<記録の id から作った短い id>`）に残す。`DynamoStatsStore(table, client, { historyTableName })`（`handler.js`・`server/src` は環境変数 `HISTORY_TABLE_NAME`）が、数を足せたとき（＝初めての記録だけ）に Put する。トランザクションには入れないので、履歴が書けなくても数は失わない（ログに `history_failed`）。`createStatsHandler` は保存先が `history`・`historySummary` を持てば `GET /history?name=&from=&to=&cursor=&limit=`（新しい順、続きは `cursor`）と `GET /history/summary?name=&by=month|day&from=&to=`（日本時間の月・日ごと、ゲームごとの回数。サーバーで数える）を受ける。`MemoryStatsStore` も持つ。`POST /results` の本文の `players`・`cpus` は任意。サーバーだけの変更で、ゲームへの同期は要らない
 - HTTP API：`stats-handler.js`（`GET /stats?name=`・`POST /results`）。`startMultiDevServer` は同じポートの HTTP で、メモリの保存先で受け持つ
 - 画面：`client/user-stats.js`（ログイン・ローカル対戦の結果の待ち行列と送り直し・記録の読み込み）。デプロイしたら `DEPLOYED_STATS_URL` に API の URL を書いて同期する
 
