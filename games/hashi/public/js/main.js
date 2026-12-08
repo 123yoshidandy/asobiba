@@ -14,6 +14,7 @@ import { CPU_LEVELS, cpuDurations, cumulative, suggest, normalizeLevel } from '.
 import { solvedBy, nextIndex, totalOf, RACE_COUNTS } from './race.js';
 import { createRandom, createSeed, hashSeed } from './random.js';
 import { normalizeStats, recordFree, recordAttack, recordDaily, recordOnline, dailyStreak } from './stats.js';
+import { dailyStatus, dailyDone, dailyShareText, dateLabel } from './daily.js';
 import { helpHtml } from './help.js';
 import * as store from './storage.js';
 import { music } from './music.js';
@@ -38,7 +39,8 @@ const PLACE_SOUND_MS = 90;   // 置く音の間隔の下限（なぞると続け
 // ---------- 設定 ----------
 
 // online はオンラインの解きかけの盤面。共通のロビーの参加情報（<ゲーム>.online）と重ならない名前にする
-const KEYS = { settings: 'settings', save: 'save', stats: 'stats', online: 'race' };
+// daily は今日のパズルの解きかけか結果（daily.js）。ほかの遊びの続き（save）とは別に持ち、フリーを始めても消えない
+const KEYS = { settings: 'settings', save: 'save', stats: 'stats', online: 'race', daily: 'daily' };
 const settings = {
     mode: 'free',
     difficulty: 'normal',
@@ -175,22 +177,102 @@ function renderTitle() {
     } else if (mode === 'attack') {
         const best = stats.attack[bestKey()];
         note = best ? `自己ベスト <strong>${formatTime(best)}</strong>` : 'この設定の記録はまだありません。';
-    } else note = '3問の合計の時間を記録します。';
+    } else note = '3問の合計の時間を記録します。1日1回だけで、やめても続きから（時間もそのまま）です。';
     $('mode-note').innerHTML = note;
-    if (mode === 'daily') renderDaily(stats);
+    const status = mode === 'daily' ? renderDaily(stats) : null;
+    $('start').textContent = status === 'done' ? '結果を見る' : status === 'playing' ? '続きを解く' : 'はじめる';
 
-    $('resume').hidden = !store.load(KEYS.save);
+    // ほかの遊びの続き。今日のパズルの欄では、そのボタン自体が続きになるので出さない（前の版で保存した今日のパズルの続きだけは出す）
+    const resumable = store.load(KEYS.save);
+    $('resume').hidden = !resumable || (mode === 'daily' && resumable.setup?.mode !== 'daily');
     $('online-row').hidden = !online.available;
 }
 
+// 今日のパズルの欄（日付・3問・今日の状態・連続の日数）。今日の状態を返す
 function renderDaily(stats) {
     const key = dailyKey();
-    const [, month, day] = key.split('-').map(Number);
     const plan = dailyPlan(key);
-    const record = stats.daily[key];
+    const saved = store.load(KEYS.daily, null);
+    const status = dailyStatus(saved, key);
+    const streak = dailyStreak(stats, key);
+    let state = 'まだ解いていません';
+    if (status === 'done') state = `<strong>クリア ${formatTime(saved.done.total)}</strong>${saved.done.hints ? `（ヒント${saved.done.hints}回）` : ''}`;
+    else if (status === 'playing') state = `解きかけ（${formatTime(saved.t ?? 0)}）`;
     $('daily-info').innerHTML = `
-        <div class="daily-date">${month}月${day}日の${plan.length}問${record ? `（クリア ${formatTime(record)}）` : ''}</div>
-        <ol class="daily-list">${plan.map(p => `<li>${difficultyLabel(p.difficulty)}（${escape(PUZZLE_TYPE.difficulties[p.difficulty])}）</li>`).join('')}</ol>`;
+        <div class="daily-date">${dateLabel(key)}の${plan.length}問 <span class="daily-zone">日本時間</span></div>
+        <div class="daily-list">${plan.map(p => `<span>${difficultyLabel(p.difficulty)}<small>（${escape(PUZZLE_TYPE.difficulties[p.difficulty])}）</small></span>`).join(' → ')}</div>
+        <div class="daily-state">${state}${streak ? `<span class="daily-streak">連続 ${streak}日</span>` : ''}</div>`;
+    return status;
+}
+
+// 今日のパズルのボタン：解いていれば結果、解きかけなら続き、まだなら新しく始める
+function startDaily() {
+    const key = dailyKey();
+    const saved = store.load(KEYS.daily, null);
+    const status = dailyStatus(saved, key);
+    if (status === 'done') return showDailyRecord(saved);
+    if (status === 'playing') {
+        try {
+            return startLocal(saved.setup, { commands: saved.commands, t: saved.t });
+        } catch {
+            store.remove(KEYS.daily);
+        }
+    }
+    startLocal(newSetup());
+}
+
+// 解き終えた今日のパズルの結果を、タイトルから見せ直す
+function showDailyRecord(saved) {
+    const { done } = saved;
+    $('result-title').textContent = `${dateLabel(saved.key)}のパズル クリア`;
+    let summary = `合計 <strong>${formatTime(done.total)}</strong>`;
+    if (done.hints) summary += `<br>ヒント ${done.hints}回（+${formatTime(done.penaltyMs)}）`;
+    $('result-summary').innerHTML = summary;
+    $('log').innerHTML = done.times.map((ms, i) => `<li><span>${i + 1}. ${difficultyLabel(done.difficulties[i])}</span><span class="time">${ms === null || ms === undefined ? '—' : formatTime(ms)}</span></li>`).join('');
+    renderShare(saved);
+    $('again').hidden = true;
+    $('result-dialog').showModal();
+}
+
+// 結果の下の共有の欄（今日のパズルだけ）。index.html はゲームごとのファイルなので、ここで作る
+function renderShare(saved) {
+    let box = $('share-box');
+    if (!box) {
+        box = document.createElement('div');
+        box.id = 'share-box';
+        box.className = 'share-box';
+        box.innerHTML = '<pre id="share-text" class="share-text"></pre><button id="share-copy" type="button" class="secondary">結果をコピー</button>';
+        $('log').after(box);
+        $('share-copy').addEventListener('click', copyShare);
+    }
+    box.hidden = !saved;
+    if (!saved) return;
+    const labels = Object.fromEntries(DIFFICULTIES.map(d => [d.id, d.label]));
+    $('share-text').textContent = dailyShareText({
+        title: game.title,
+        key: saved.key,
+        done: saved.done,
+        streak: dailyStreak(loadStats(), saved.key),
+        labels,
+        url: location.protocol.startsWith('http') ? `${location.origin}${location.pathname}` : ''
+    });
+    $('share-copy').textContent = '結果をコピー';
+}
+
+async function copyShare() {
+    const text = $('share-text').textContent;
+    try {
+        await navigator.clipboard.writeText(text);
+        $('share-copy').textContent = 'コピーしました';
+        music.play('select');
+    } catch {
+        // クリップボードが使えないときは、文を選んでおく（長押しでコピーできる）
+        const range = document.createRange();
+        range.selectNodeContents($('share-text'));
+        const selection = getSelection();
+        selection.removeAllRanges();
+        selection.addRange(range);
+    }
 }
 
 const bestKey = () => `${settings.difficulty}:${settings.count}`;
@@ -263,7 +345,14 @@ function saveProgress(now = false) {
     clearTimeout(saveTimer);
     const write = () => {
         if (play?.kind !== 'local' || play.session.phase !== 'playing') return;
-        store.save(KEYS.save, { setup: play.session.setup, commands: play.session.commands, t: clock.now() });
+        const { setup } = play.session;
+        const data = { setup, commands: play.session.commands, t: clock.now() };
+        // 今日のパズルは日付つきで別に持つ（その日の結果を上書きしない）
+        if (setup.mode === 'daily' && setup.dailyKey) {
+            if (dailyStatus(store.load(KEYS.daily, null), setup.dailyKey) !== 'done') store.save(KEYS.daily, { key: setup.dailyKey, ...data });
+            return;
+        }
+        store.save(KEYS.save, data);
     };
     if (now) write();
     else saveTimer = setTimeout(write, 400);
@@ -277,17 +366,36 @@ function localCommand(command) {
 
 function finishLocal() {
     clock.stop();
-    store.remove(KEYS.save);
     const session = play.session;
     const total = totalTime(session);
     const setup = session.setup;
+    // 今日のパズルの途中は別に持っているので、ほかの遊びの続き（save）は消さない（前の版の保存で始めた今日のパズルは save にある）
+    const fromSave = store.load(KEYS.save)?.setup;
+    if (setup.mode !== 'daily' || JSON.stringify(fromSave) === JSON.stringify(setup)) store.remove(KEYS.save);
     let record = '';
+    let daily = null;
     const stats = loadStats();
     if (setup.mode === 'attack') {
         const result = recordAttack(stats, setup.bestKey, total);
         record = result.best ? '自己ベスト更新' : result.first ? '初めての記録' : '';
     } else if (setup.mode === 'daily') {
-        record = recordDaily(stats, setup.dailyKey, total).best ? '今日の記録を更新' : '';
+        // その日の最初の1回だけを記録する（結果を見せ直すために、1問ずつの時間も残す）
+        const key = setup.dailyKey ?? dailyKey();
+        const saved = store.load(KEYS.daily, null);
+        if (dailyStatus(saved, key) === 'done') daily = saved;
+        else {
+            recordDaily(stats, key, total);
+            daily = dailyDone(key, {
+                total,
+                penaltyMs: session.penaltyMs,
+                hints: session.hints.reduce((a, b) => a + b, 0),
+                times: puzzleTimes(session),
+                difficulties: setup.plan.map(p => p.difficulty)
+            });
+            store.save(KEYS.daily, daily);
+            const streak = dailyStreak(stats, key);
+            record = streak > 1 ? `${streak}日連続でクリア` : '';
+        }
     } else {
         const difficulty = setup.plan[0].difficulty;
         const before = stats.free[difficulty]?.best ?? null;
@@ -298,15 +406,16 @@ function finishLocal() {
     const lost = rivalTotal !== null && rivalTotal < total;
     onGameResult({ mode: setup.mode, id: `${GAME}-${setup.mode}-${setup.plan.map(p => p.seed).join('.')}`, outcome: rivalTotal === null ? null : (lost ? 'loss' : 'win'), totalMs: total, rank: null });
     music.play(lost ? 'lose' : 'win');
-    showLocalResult({ total, record, rivalTotal, lost });
+    showLocalResult({ total, record, rivalTotal, lost, daily });
 }
 
-function showLocalResult({ total, record, rivalTotal, lost }) {
+function showLocalResult({ total, record, rivalTotal, lost, daily = null }) {
     const session = play.session;
     const times = puzzleTimes(session);
     const hints = session.hints.reduce((a, b) => a + b, 0);
     const timed = isTimed(session);
-    $('result-title').textContent = rivalTotal === null ? 'クリア' : (lost ? 'ライバルの勝ち' : 'ライバルに勝ちました');
+    const dailyTitle = session.setup.mode === 'daily' && session.setup.dailyKey ? `${dateLabel(session.setup.dailyKey)}のパズル クリア` : 'クリア';
+    $('result-title').textContent = rivalTotal === null ? dailyTitle : (lost ? 'ライバルの勝ち' : 'ライバルに勝ちました');
     let summary = `合計 <strong>${formatTime(total)}</strong>`;
     if (timed && session.penaltyMs) summary += `<br>ヒント ${hints}回（+${formatTime(session.penaltyMs)}）`;
     else if (hints) summary += `<br>ヒント ${hints}回`;
@@ -320,6 +429,7 @@ function showLocalResult({ total, record, rivalTotal, lost }) {
     }).join('');
     $('again').textContent = session.setup.mode === 'free' ? 'もう1問' : 'もう一度';
     $('again').hidden = session.setup.mode === 'daily';
+    renderShare(daily);
     $('result-dialog').showModal();
 }
 
@@ -672,6 +782,7 @@ function showOnlineResult() {
     }).join('');
     $('again').textContent = 'もう一度';
     $('again').hidden = false;
+    renderShare(null);
     $('result-dialog').showModal();
 }
 
@@ -710,6 +821,7 @@ function setup() {
         renderTitle();
     }));
     $('start').addEventListener('click', () => {
+        if (settings.mode === 'daily') return startDaily();
         store.remove(KEYS.save);
         startLocal(newSetup());
     });

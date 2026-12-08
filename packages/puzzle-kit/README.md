@@ -12,7 +12,8 @@
 |---|---|
 | `client/js/main.js` | 画面（タイトル・遊ぶ画面・結果・遊び方・記録・オンライン）。`window.__app` で確かめられる |
 | `client/js/session.js` | 1人用の遊びのロジック（`applyCommand`・`replay`・時間とヒントの加算） |
-| `client/js/puzzle-set.js` | 問題の組（シードから難しさと問題のシードを決める）と、今日のパズル（日付で決まる、やさしい・ふつう・むずかしいの3問） |
+| `client/js/puzzle-set.js` | 問題の組（シードから難しさと問題のシードを決める）と、今日のパズル（日本時間の日付で決まる、やさしい・ふつう・むずかしいの3問） |
+| `client/js/daily.js` | 今日のパズルの日付（JST）・その日の状態（まだ・解きかけ・解いた。保存は `<頭>.daily`）・共有の文。1日1回で、始めたら続きから、解いたら結果を見るだけ |
 | `client/js/race.js` | オンラインの早解きのロジック |
 | `client/js/race-definition.js` | オンライン対戦の定義（netplay-kit）を作る `createRaceDefinition({ GameError })` |
 | `client/js/cpu-player.js` | CPU（解き終わる時間）とヒント（`suggest`） |

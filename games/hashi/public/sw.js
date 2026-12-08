@@ -4,8 +4,8 @@
 const CACHE = 'hashi-v1';
 const PRECACHE = [
     './', 'index.html', 'manifest.webmanifest', 'favicon.svg', 'favicon.png', 'apple-touch-icon.png', 'css/style.css',
-    'css/theme.css', 'js/cpu-player.js', 'js/game.js', 'js/help.js', 'js/main.js', 'js/motion/motion.js', 'js/music.js',
-    'js/netplay/netplay-client.js', 'js/netplay/netplay-client.mjs', 'js/netplay/netplay-lobby.js',
+    'css/theme.css', 'js/cpu-player.js', 'js/daily.js', 'js/game.js', 'js/help.js', 'js/main.js', 'js/motion/motion.js',
+    'js/music.js', 'js/netplay/netplay-client.js', 'js/netplay/netplay-client.mjs', 'js/netplay/netplay-lobby.js',
     'js/netplay/user-stats.js', 'js/online-config.js', 'js/puzzle-set.js', 'js/puzzles/common/dom.js',
     'js/puzzles/hashi/index.js', 'js/puzzles/hashi/logic.js', 'js/puzzles/hashi/render.js', 'js/puzzles/registry.js',
     'js/pwa.js', 'js/pwa.mjs', 'js/race-definition.js', 'js/race.js', 'js/random.js', 'js/result-hook.js',

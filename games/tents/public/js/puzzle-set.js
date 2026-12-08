@@ -6,6 +6,7 @@
 
 import { PUZZLE_TYPE, getType, DIFFICULTY_IDS } from './puzzles/registry.js';
 import { createRandom, hashSeed } from './random.js';
+import { jstDateKey } from './daily.js';
 
 export const SET_SIZES = [3, 5];
 
@@ -22,10 +23,9 @@ export function buildPuzzle({ type, difficulty, seed }) {
     return { type, difficulty, puzzle: puzzleType.generate(seed, difficulty) };
 }
 
-// 今日のパズル：日付（端末の地域の日付 YYYY-MM-DD）で決まる、やさしい・ふつう・むずかしいの3問。誰が開いても同じ問題になる
-export function dailyKey(date = new Date()) {
-    const pad = (n) => String(n).padStart(2, '0');
-    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+// 今日のパズル：日付（日本時間の YYYY-MM-DD）で決まる、やさしい・ふつう・むずかしいの3問。世界のどこで誰が開いても同じ問題になる
+export function dailyKey(now = Date.now()) {
+    return jstDateKey(now);
 }
 
 export function dailyPlan(key) {

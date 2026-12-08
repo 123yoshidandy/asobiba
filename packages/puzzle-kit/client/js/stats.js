@@ -10,6 +10,8 @@
  * 記録する関数は stats を書き換え、更新したかどうかを返す
  */
 
+import { addDays } from './daily.js';
+
 export const DAILY_KEEP = 60;
 
 export const emptyStats = () => ({ free: {}, attack: {}, daily: {}, online: { played: 0, wins: 0 } });
@@ -64,14 +66,11 @@ export function recordOnline(stats, rank) {
 
 // 今日のパズルを続けて解いた日数（today か、その前の日で終わる連続。today は 'YYYY-MM-DD'）
 export function dailyStreak(stats, today) {
-    const [y, m, d] = today.split('-').map(Number);
-    const key = (date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
-    const date = new Date(y, m - 1, d);
-    if (stats.daily[key(date)] === undefined) date.setDate(date.getDate() - 1);
+    let key = stats.daily[today] === undefined ? addDays(today, -1) : today;
     let streak = 0;
-    while (stats.daily[key(date)] !== undefined) {
+    while (stats.daily[key] !== undefined) {
         streak++;
-        date.setDate(date.getDate() - 1);
+        key = addDays(key, -1);
     }
     return streak;
 }

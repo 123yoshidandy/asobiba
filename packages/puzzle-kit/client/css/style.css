@@ -93,7 +93,16 @@ a.link { display: inline-flex; align-items: center; }
 .row .segmented { flex: 1; }
 .daily-info { display: flex; flex-direction: column; gap: 6px; font-size: 14px; }
 .daily-date { font-weight: 700; }
-.daily-list { margin: 0; padding-left: 1.3em; color: var(--ink-soft); }
+.daily-zone { margin-left: 4px; font-size: 11.5px; font-weight: 400; color: var(--ink-soft); }
+.daily-list { color: var(--ink-soft); font-size: 13px; line-height: 1.5; }
+.daily-list span { white-space: nowrap; }
+.daily-list small { font-size: 11.5px; }
+.daily-state { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.daily-state strong { color: var(--accent-strong); font-variant-numeric: tabular-nums; }
+.daily-streak { padding: 1px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent-strong); font-size: 12.5px; font-weight: 700; }
+.share-box { display: flex; flex-direction: column; gap: 6px; }
+.share-box[hidden] { display: none; }
+.share-text { margin: 0; padding: 8px 10px; border-radius: 8px; background: var(--clue-band); font: inherit; font-size: 13px; line-height: 1.5; white-space: pre-wrap; word-break: break-all; user-select: text; -webkit-user-select: text; }
 .mode-note { margin: 0; font-size: 13px; color: var(--ink-soft); min-height: 1.2em; }
 .mode-note strong { color: var(--accent-strong); }
 .buttons { display: flex; gap: 10px; justify-content: center; }
