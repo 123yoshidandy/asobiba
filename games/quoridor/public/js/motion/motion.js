@@ -1,83 +1,69 @@
-// packages/motion 0.2.0 からコピーしたファイル。ここでは直さず、packages/motion で直してから同期する
+// packages/motion 0.3.0 からコピーしたファイル。ここでは直さず、packages/motion で直してから同期する
 /**
  * 駒やカードの動き（共通の部品）
  *
- * - 動きの速さ（普通・速い・なし）を端末ごとに保存し、すべての動きの長さに掛ける
- *   選んでいなければ、OS の「動きを減らす」（prefers-reduced-motion）のときは「なし」
+ * - 動きの長さは決まった速さ（倍率 1）。OS の「動きを減らす」（prefers-reduced-motion）のときだけ、動きを止める（倍率 0）
  * - 動きの道具：fly（複製を飛ばす）・captureRects と flipFrom（FLIP：描き直す前後の位置の差を動かす）・fadeIn・flipCard・pulse
  * - 動いている間を数え、whenIdle で「動き終わってから」CPU を進められるようにする
  *
  * 画面のない環境（node のテスト）では何もせず、whenIdle はすぐに呼ぶ
  */
 
-export const STORAGE_KEY = 'web-games.motion-speed';
-export const SPEEDS = [
-    { id: 'normal', label: '普通', scale: 1 },
-    { id: 'fast', label: '速い', scale: 0.5 },
-    { id: 'off', label: 'なし', scale: 0 }
-];
+// 前の版で選べた速さの保存。今は読まず、あれば一度だけ消す
+const LEGACY_STORAGE_KEY = 'web-games.motion-speed';
 const EASE = 'cubic-bezier(.45,.05,.4,1)';
 const SLACK_MS = 400; // finished が来ないとき（裏のタブなど）に、待ちを打ち切るまでの余り
 const MAX_WAIT_MS = 4000; // whenIdle が待つ最長
 
 const hasDom = () => typeof window !== 'undefined' && typeof document !== 'undefined';
-const storage = () => {
-    try {
-        return globalThis.localStorage ?? null;
-    } catch {
-        return null;
-    }
-};
 
 // ===== 速さ =====
 
 const listeners = new Set();
-let memory = null; // 保存できないときだけ使う、この画面の間の選択
-
-export function storedSpeed() {
-    try {
-        const id = storage()?.getItem(STORAGE_KEY);
-        return SPEEDS.some(speed => speed.id === id) ? id : null;
-    } catch {
-        return null;
-    }
-}
+let watching = false;
 
 export function prefersReducedMotion() {
     return Boolean(globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
 }
 
-// 今の速さの id。選んでいなければ、動きを減らす設定のとき 'off'、ほかは 'normal'
-export function getSpeed() {
-    return storedSpeed() ?? memory ?? (prefersReducedMotion() ? 'off' : 'normal');
-}
-
-export function setSpeed(id) {
-    if (!SPEEDS.some(speed => speed.id === id)) return;
-    try {
-        storage().setItem(STORAGE_KEY, id);
-        memory = null;
-    } catch {
-        memory = id; // 保存できない環境でも、この画面の間は効かせる
-    }
-    if (id === 'off') cancelAll();
-    listeners.forEach(fn => fn(id));
-}
-
-// 動きの長さに掛ける倍率（0 なら動かさない）
+// 動きの長さに掛ける倍率。普通は 1、動きを減らす設定のときは 0（動かさない）
 export function speedScale() {
-    return SPEEDS.find(speed => speed.id === getSpeed()).scale;
+    return prefersReducedMotion() ? 0 : 1;
 }
 
 export const enabled = () => hasDom() && speedScale() > 0;
 
-// 普通の速さでの長さ（ミリ秒）を、今の速さに合わせる
+// 普通の長さ（ミリ秒）を、今の倍率に合わせる
 export const ms = (base) => Math.round(base * speedScale());
 
+// 動きを減らす設定が変わったときに fn を呼ぶ（引数は倍率）。返り値は、やめる関数
 export function onSpeedChange(fn) {
     listeners.add(fn);
+    watchReducedMotion();
     return () => listeners.delete(fn);
 }
+
+function watchReducedMotion() {
+    if (watching) return;
+    const query = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
+    if (!query?.addEventListener) return;
+    watching = true;
+    query.addEventListener('change', () => {
+        const scale = speedScale();
+        if (scale === 0) cancelAll();
+        listeners.forEach(fn => fn(scale));
+    });
+}
+
+// 前の版が保存した速さが端末に残っていても使わない。あれば消す
+function dropLegacySetting() {
+    try {
+        globalThis.localStorage?.removeItem(LEGACY_STORAGE_KEY);
+    } catch {
+        // 保存できない環境では、何もしない
+    }
+}
+if (hasDom()) dropLegacySetting();
 
 // ===== 動いている間を数える =====
 
@@ -152,7 +138,7 @@ function flushWaiters() {
     [...waiters].forEach(runWaiter);
 }
 
-// 動いているものをすべて止める（速さを「なし」にしたとき・ゲームを抜けるとき）
+// 動いているものをすべて止める（動きを減らす設定にしたとき・ゲームを抜けるとき）
 export function cancelAll() {
     [...pending].forEach(entry => entry.animation?.cancel?.());
 }
@@ -318,50 +304,4 @@ export function fly(from, to, { content = null, delay = 0, duration = 420, hide 
     animation.finished.then(done, done);
     setTimeout(done, length + wait + SLACK_MS);
     return track(animation, length + wait);
-}
-
-// ===== 設定の画面 =====
-
-const STYLE_ID = 'motion-speed-style';
-const STYLE = `
-:where(.motion-speed){display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}
-:where(.motion-speed) .motion-speed-label{font-size:.9em;opacity:.85}
-:where(.motion-speed) .motion-speed-options{display:inline-flex;border-radius:999px;overflow:hidden;border:1px solid currentColor}
-:where(.motion-speed) button{all:unset;cursor:pointer;padding:6px 12px;min-height:32px;box-sizing:border-box;display:inline-flex;align-items:center;font-size:.9em;touch-action:manipulation}
-:where(.motion-speed) button+button{border-left:1px solid currentColor}
-:where(.motion-speed) button[aria-pressed="true"]{background:rgba(127,127,127,.35);font-weight:bold}
-:where(.motion-speed) button:focus-visible{outline:2px solid currentColor;outline-offset:-3px}
-`;
-
-/**
- * 「動き：普通・速い・なし」の切り替えを container の中に作る。返り値は作った要素
- * label：前に出す文字（'' なら出さない）
- */
-export function mountSpeedSetting(container, { label = '動き', onChange = null } = {}) {
-    if (!hasDom() || !container) return null;
-    if (!document.getElementById(STYLE_ID)) {
-        const style = document.createElement('style');
-        style.id = STYLE_ID;
-        style.textContent = STYLE;
-        document.head.appendChild(style);
-    }
-    const root = document.createElement('div');
-    root.className = 'motion-speed';
-    root.setAttribute('role', 'group');
-    root.setAttribute('aria-label', '動きの速さ');
-    root.innerHTML = `${label ? `<span class="motion-speed-label">${label}</span>` : ''}<span class="motion-speed-options">${SPEEDS.map(speed =>
-        `<button type="button" data-motion-speed="${speed.id}" aria-pressed="false">${speed.label}</button>`).join('')}</span>`;
-    const paint = () => root.querySelectorAll('button').forEach(button => {
-        button.setAttribute('aria-pressed', String(button.dataset.motionSpeed === getSpeed()));
-    });
-    root.addEventListener('click', event => {
-        const button = event.target.closest('button[data-motion-speed]');
-        if (!button) return;
-        setSpeed(button.dataset.motionSpeed);
-        onChange?.(button.dataset.motionSpeed);
-    });
-    onSpeedChange(paint);
-    paint();
-    container.appendChild(root);
-    return root;
 }

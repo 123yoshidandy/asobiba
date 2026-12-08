@@ -4,7 +4,7 @@ import * as Motion from '../src/motion.js';
 // 小さな偽の画面：localStorage・matchMedia・animate を持つ要素
 function fakeStorage() {
     const data = new Map();
-    return { getItem: (key) => data.get(key) ?? null, setItem: (key, value) => data.set(key, String(value)), clear: () => data.clear() };
+    return { getItem: (key) => data.get(key) ?? null, setItem: (key, value) => data.set(key, String(value)), removeItem: (key) => data.delete(key), clear: () => data.clear() };
 }
 
 function deferred() {
@@ -52,33 +52,53 @@ afterEach(() => {
 });
 
 describe('速さ', () => {
-    it('選んでいなければ普通、動きを減らす設定ならなし', () => {
-        expect(Motion.getSpeed()).toBe('normal');
+    it('普通は倍率 1、動きを減らす設定なら 0 で動かさない', () => {
         expect(Motion.speedScale()).toBe(1);
+        expect(Motion.ms(400)).toBe(400);
+        expect(Motion.enabled()).toBe(true);
         reduce = true;
-        expect(Motion.getSpeed()).toBe('off');
-        expect(Motion.enabled()).toBe(false);
-    });
-
-    it('選んだ速さを保存し、動きを減らす設定より優先する', () => {
-        reduce = true;
-        Motion.setSpeed('fast');
-        expect(localStorage.getItem(Motion.STORAGE_KEY)).toBe('fast');
-        expect(Motion.getSpeed()).toBe('fast');
-        expect(Motion.ms(400)).toBe(200);
-        Motion.setSpeed('off');
+        expect(Motion.speedScale()).toBe(0);
         expect(Motion.ms(400)).toBe(0);
         expect(Motion.enabled()).toBe(false);
     });
 
-    it('知らない速さは無視し、変わったら知らせる', () => {
+    it('速さを選ぶ API はなく、前の版が保存した値は使わない', () => {
+        expect(Motion.getSpeed).toBeUndefined();
+        expect(Motion.setSpeed).toBeUndefined();
+        expect(Motion.mountSpeedSetting).toBeUndefined();
+        localStorage.setItem('web-games.motion-speed', 'fast');
+        expect(Motion.speedScale()).toBe(1);
+        localStorage.setItem('web-games.motion-speed', 'off');
+        expect(Motion.speedScale()).toBe(1);
+        expect(Motion.enabled()).toBe(true);
+    });
+
+    it('読み込んだとき、前の版が保存した速さを消す', async () => {
+        vi.resetModules();
+        localStorage.setItem('web-games.motion-speed', 'fast');
+        await import('../src/motion.js');
+        expect(localStorage.getItem('web-games.motion-speed')).toBeNull();
+    });
+
+    it('onSpeedChange は、動きを減らす設定が変わったときだけ知らせる', async () => {
+        vi.resetModules();
+        let onChange = null;
+        globalThis.matchMedia = () => ({ matches: reduce, addEventListener: (type, fn) => { if (type === 'change') onChange = fn; } });
+        const fresh = await import('../src/motion.js');
         const seen = [];
-        const stop = Motion.onSpeedChange(id => seen.push(id));
-        Motion.setSpeed('warp');
-        Motion.setSpeed('normal');
+        const stop = fresh.onSpeedChange(scale => seen.push(scale));
+        const animation = fakeAnimation();
+        fresh.track(animation, 1000);
+        reduce = true;
+        onChange();
+        expect(seen).toEqual([0]);
+        expect(animation.cancel).toHaveBeenCalled();
+        reduce = false;
+        onChange();
+        expect(seen).toEqual([0, 1]);
         stop();
-        Motion.setSpeed('fast');
-        expect(seen).toEqual(['normal']);
+        onChange();
+        expect(seen).toEqual([0, 1]);
     });
 
     it('画面のない環境では動かさない', () => {
@@ -143,21 +163,21 @@ describe('動き終わるのを待つ', () => {
         expect(cancelled).not.toHaveBeenCalled();
     });
 
-    it('hold は CSS の動きの長さだけ数え、なしのときは数えない', async () => {
+    it('hold は CSS の動きの長さだけ数え、動きを減らす設定のときは数えない', async () => {
         vi.useFakeTimers();
         Motion.hold(400);
         expect(Motion.isIdle()).toBe(false);
         await vi.advanceTimersByTimeAsync(400);
         expect(Motion.isIdle()).toBe(true);
-        Motion.setSpeed('off');
+        reduce = true;
         Motion.hold(400);
         expect(Motion.isIdle()).toBe(true);
     });
 
-    it('なしにすると、動いているものを止める', () => {
+    it('cancelAll は、動いているものを止める', () => {
         const animation = fakeAnimation();
         Motion.track(animation, 1000);
-        Motion.setSpeed('off');
+        Motion.cancelAll();
         expect(animation.cancel).toHaveBeenCalled();
     });
 });
@@ -180,13 +200,12 @@ describe('FLIP', () => {
         animations.forEach(animation => animation.finish());
     });
 
-    it('速いなら長さを半分に、なしなら動かさない', () => {
+    it('動きを減らす設定なら動かさない', () => {
         const el = fakeElement('a', rect(10, 0));
-        Motion.setSpeed('fast');
         Motion.flipFrom(new Map([['a', rect(0, 0)]]), root([el]), '.x', 'key', { duration: 300 });
-        expect(el.animations[0].timing.duration).toBe(150);
+        expect(el.animations[0].timing.duration).toBe(300);
         el.animations[0].animation.finish();
-        Motion.setSpeed('off');
+        reduce = true;
         expect(Motion.flipFrom(new Map([['a', rect(0, 0)]]), root([el]), '.x')).toEqual([]);
     });
 
@@ -198,8 +217,8 @@ describe('FLIP', () => {
 });
 
 describe('裏返す', () => {
-    it('なしのときは、中身だけ替える', async () => {
-        Motion.setSpeed('off');
+    it('動きを減らす設定のときは、中身だけ替える', async () => {
+        reduce = true;
         const onHalf = vi.fn();
         await Motion.flipCard(fakeElement('a', rect(0, 0)), { onHalf });
         expect(onHalf).toHaveBeenCalledTimes(1);
