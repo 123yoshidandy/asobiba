@@ -1,11 +1,11 @@
 /**
  * CPU とヒント
  * 強さ（game.options.level）
- * - easy（やさしい）：全員が「常時：最も近い敵を攻撃」の戦術ルールで動く
+ * - easy（やさしい）：85% は、動ける先と技と相手を合法な候補から無作為に選ぶ（攻撃しないこともある）。残りの 15% だけ「常時：最も近い敵を攻撃」の戦術ルールで動く
  * - normal（ふつう）：おすすめの戦術ルール（HPが減ったら離れて攻撃・射程内なら最も弱い敵・ほかは最も近い敵）で動く
- * - hard（つよい）：ルールを使わず、行動の候補をすべて比べる（与えるダメージ・たおせる見込み・動いた先で受ける反撃の見込み）
- * ヒント（suggest）は hard と同じ考え方で、その席の次の1手を返す。状態は変えない
- * 乱数は使わない（同じ局面なら同じ手）。CPU の手持ちはシードから決める
+ * - strong（つよい）：ルールを使わず、行動の候補をすべて比べる（与えるダメージ・たおせる見込み・動いた先で受ける反撃の見込み）
+ * ヒント（suggest）は strong と同じ考え方で、その席の次の1手を返す。状態は変えない
+ * 乱数は、やさしいだけが使う（シードと手数から作った別の乱数。ゲームの乱数は使わない）。CPU の手持ちはシードから決める
  */
 
 import { createRandom, shuffle } from './random.js';
@@ -13,23 +13,28 @@ import { SPECIES_IDS, SPECIES, TEAM_SIZE, MOVE_SLOTS, MOVES, DEFAULT_RULES } fro
 import { calcDamage, expectedDamage, ROLL_MIN } from './damage.js';
 import { reachable, attackOptions, distanceField, enemiesOf, unitsOf, dist, key } from './rules.js';
 
-export const LEVELS = ['easy', 'normal', 'hard'];
-export const LEVEL_NAMES = { easy: 'やさしい', normal: 'ふつう', hard: 'つよい' };
+export const LEVELS = ['easy', 'normal', 'strong'];
+export const LEVEL_NAMES = { easy: 'やさしい', normal: 'ふつう', strong: 'つよい' };
+// 旧い強さの名前（hard など）を今の名前に読み替える（保存・部屋の設定・画面で読むときに通す）
+const OLD_LEVELS = { hard: 'strong', expert: 'strong', master: 'strong', practice: 'easy', novice: 'easy' };
+export const normalizeLevel = (id) => (LEVELS.includes(id) ? id : (OLD_LEVELS[id] ?? 'normal'));
+// やさしいが、無作為でなく戦術ルールで動く割合
+export const EASY_SENSIBLE = 0.15;
 
 const RULES_BY_LEVEL = {
     easy: [{ cond: 'always', act: 'nearest' }],
     normal: DEFAULT_RULES,
-    hard: DEFAULT_RULES
+    strong: DEFAULT_RULES
 };
 
 // CPU の手持ち：シードと席から6体を選ぶ（技は最初の組）
 export function cpuTeam(seed, seat, level = 'normal') {
     const random = createRandom((seed ^ (0x9e3779b9 * (seat + 1))) >>> 0);
     const ids = shuffle([...SPECIES_IDS], random).slice(0, TEAM_SIZE);
-    return ids.map(id => ({ id, moves: SPECIES[id].pool.slice(0, MOVE_SLOTS), rules: (RULES_BY_LEVEL[level] ?? DEFAULT_RULES).map(r => ({ ...r })) }));
+    return ids.map(id => ({ id, moves: SPECIES[id].pool.slice(0, MOVE_SLOTS), rules: RULES_BY_LEVEL[normalizeLevel(level)].map(r => ({ ...r })) }));
 }
 
-const levelOf = (game) => (LEVELS.includes(game.options?.level) ? game.options.level : 'normal');
+const levelOf = (game) => normalizeLevel(game.options?.level);
 
 export function isCpuTurn(game) {
     return game.actors().some(s => game.players[s].isCPU);
@@ -119,14 +124,27 @@ function less(a, b) {
 export function chooseCommand(game, seat, level = levelOf(game)) {
     if (!game.actors().includes(seat)) return null;
     if (game.phase === 'setup') return { type: 'team', team: cpuTeam(game.options.seed, seat, level) };
-    if (level === 'hard') return bestAction(game, seat) ?? { type: 'end' };
+    level = normalizeLevel(level);
+    if (level === 'strong') return bestAction(game, seat) ?? { type: 'end' };
     const i = unitsOf(game, seat).findIndex(u => !u.fainted && !u.acted);
-    return i < 0 ? { type: 'end' } : { type: 'auto', unit: i };
+    if (i < 0) return { type: 'end' };
+    if (level === 'easy') {
+        const random = createRandom(((game.options.seed ^ Math.imul(game.commands.length + 1, 0x9E3779B1)) >>> 0));
+        if (random() >= EASY_SENSIBLE) {
+            // 動ける先に動くだけの手と、攻撃できる手（先・技・相手）のすべてから、無作為に1つ
+            const cells = reachable(game, seat, i);
+            const options = [...cells.values()].map(c => ({ to: { x: c.x, y: c.y }, move: null, target: null }));
+            for (const o of attackOptions(game, seat, i, cells)) options.push({ to: o.to, move: o.move, target: o.target });
+            const pick = options[Math.floor(random() * options.length)];
+            return { type: 'act', unit: i, to: pick.to, move: pick.move, target: pick.target };
+        }
+    }
+    return { type: 'auto', unit: i };
 }
 
 // ヒント：その席のおすすめの手（つよい CPU と同じ考え方）。状態は変えない
 export function suggest(game, seat) {
-    return chooseCommand(game, seat, 'hard');
+    return chooseCommand(game, seat, 'strong');
 }
 
 // CPU の席を1手進める。進めたら true

@@ -1,13 +1,24 @@
 import { describe, it, expect } from 'vitest';
 import Game from '../public/js/game.js';
 import { createGameView } from '../public/js/game-view.js';
-import { decide, scoreMoves, runCpuStep, CPU_LEVELS } from '../public/js/cpu-player.js';
+import { decide, scoreMoves, runCpuStep, CPU_LEVELS, normalizeLevel } from '../public/js/cpu-player.js';
 import { runMatches } from '../scripts/cpu-match.mjs';
 import { newGame, setPosition } from './helpers.js';
 
 const viewAt = (game) => createGameView(game, game.current);
 
 describe('CPU', () => {
+    it('旧い強さの名前を読み替え、やさしいはいつも合法手を指す', () => {
+        expect(CPU_LEVELS).toEqual(['easy', 'normal', 'strong']);
+        expect(['hard', 'expert', 'strong', 'normal', 'easy', 'zzz', undefined].map(normalizeLevel)).toEqual(['strong', 'strong', 'strong', 'normal', 'easy', 'normal', 'normal']);
+        expect(new Game([{ name: 'A', isCPU: true, cpuLevel: 'hard' }, { name: 'B' }], { seed: 1 }).players[0].cpuLevel).toBe('strong');
+        for (let seed = 1; seed <= 20; seed++) {
+            const game = newGame(seed, [true, true]);
+            const view = viewAt(game);
+            expect(game.applyCommand(game.current, decide(view, 'easy')), String(seed)).toBe(true);
+        }
+    });
+
     it('CPU どうしの試合が、強さとシードを変えても止まらずに終わる（千日手と手数の上限で必ず終わる）', () => {
         [['easy', 'easy'], ['normal', 'easy'], ['normal', 'normal']].forEach(([a, b]) => {
             const r = runMatches({ games: 30, a, b, seedBase: 50 });
@@ -18,8 +29,8 @@ describe('CPU', () => {
         expect(strong.finished).toBe(2);
     });
 
-    it('どの強さも、勝てる手（石の道・川の道）があれば必ず指す', () => {
-        CPU_LEVELS.forEach(level => {
+    it('ふつう・つよいは、勝てる手（石の道・川の道）があれば必ず指す', () => {
+        CPU_LEVELS.filter(level => level !== 'easy').forEach(level => {
             const stone = setPosition(newGame(1), { 22: '藍師', 17: '藍弟', 7: '朱師', 3: '朱弟' }, { hands: [['tiger', 'crab'], ['ox', 'eel']], side: 'dragon' });
             expect(decide(viewAt(stone), level), level).toEqual({ type: 'move', card: 'tiger', from: 17, to: 7 });
             const stream = setPosition(newGame(1), { 12: '藍師', 20: '藍弟', 4: '朱師', 0: '朱弟' }, { hands: [['crab', 'tiger'], ['ox', 'eel']], side: 'dragon' });
@@ -27,9 +38,9 @@ describe('CPU', () => {
         });
     });
 
-    it('どの強さも、すぐ負ける手（相手に師匠を取られる）は、ほかに手があれば指さない', () => {
+    it('ふつう・つよいは、すぐ負ける手（相手に師匠を取られる）は、ほかに手があれば指さない', () => {
         // 藍の師匠は 17。朱の弟子は 7 にいて、朱は虎（席1では下へ2）を持つ。藍が師匠を 12 に出すと取られない…などを全部の手で確かめる
-        CPU_LEVELS.forEach(level => {
+        CPU_LEVELS.filter(level => level !== 'easy').forEach(level => {
             for (let seed = 1; seed <= 15; seed++) {
                 const game = new Game([{ name: 'A', isCPU: true, cpuLevel: 'easy' }, { name: 'B', isCPU: true, cpuLevel: 'easy' }], { seed });
                 for (let i = 0; i < 6 && !game.isOver(); i++) runCpuStep(game);
@@ -54,7 +65,7 @@ describe('CPU', () => {
 
     it('ふつうはやさしいに、つよいはふつうに勝ち越す', () => {
         const a = runMatches({ games: 30, a: 'normal', b: 'easy', seedBase: 600 });
-        expect(a.winsA).toBeGreaterThan(a.winsB * 2);
+        expect(a.winsA).toBeGreaterThan(a.winsB * 5);
         const b = runMatches({ games: 6, a: 'strong', b: 'normal', seedBase: 700 });
         expect(b.winsA).toBeGreaterThan(b.winsB);
     });

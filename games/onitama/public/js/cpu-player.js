@@ -4,7 +4,7 @@
  * ゲームの乱数は使わない（使うと記録の再現がずれる）。同じ点の手の選び分けは、ビューから作った別の乱数で決める
  *
  * 読み：アルファベータ法のミニマックス（ネガマックス）。読む深さは手の数で決め、時間では打ち切らない（端末の速さで手が変わらないように）
- * - やさしい：2手（自分の手と相手の返し）。勝てる手と、すぐ負ける手は必ず分かる。点に大きな迷いを足す
+ * - やさしい：85% は合法手から無作為。残りの 15% だけ、2手（自分の手と相手の返し）読んで、点に大きな迷いを足して選ぶ
  * - ふつう：3手
  * - つよい：必ず5手まで読み、そのあとは読んだ局面の数が上限（NODE_LIMIT）に届くまで、1手ずつ深くする（8手まで）
  *   1手ずつ深くするとき、前の読みで良かった手から試す。上限に届いた読みは捨て、その前の深さの答えを使う
@@ -16,9 +16,11 @@
 
 import { createRandom } from './random.js';
 import { createGameView } from './game-view.js';
-import { CARDS, CELLS, TEMPLE, legalMoves, applyMove, isMaster, rowOf, colOf, target } from './rules.js';
+import { CARDS, CELLS, TEMPLE, legalMoves, applyMove, isMaster, rowOf, colOf, target, CPU_LEVELS, normalizeLevel } from './rules.js';
 
-export const CPU_LEVELS = ['easy', 'normal', 'strong'];
+export { CPU_LEVELS, normalizeLevel };
+// やさしいは、ほとんど合法手から無作為に選ぶ。この割合だけ、2手読みで選ぶ
+export const EASY_SENSIBLE = 0.15;
 export const DEPTH = { easy: { min: 2, max: 2 }, normal: { min: 3, max: 3 }, strong: { min: 5, max: 8 } };
 export const NODE_LIMIT = 150000;
 const ABORT = Symbol('abort');
@@ -126,6 +128,7 @@ function search(state, seat, depth, alpha, beta, ply, budget) {
 
 // 根の手それぞれの点（読みの深さ depth）
 export function scoreMoves(view, level = 'normal') {
+    level = normalizeLevel(level);
     const seat = view.you;
     const state = { board: view.board, hands: view.hands, side: view.side };
     let moves = view.moves.length ? view.moves : view.hands[seat].map(card => ({ card, pass: true }));
@@ -160,7 +163,13 @@ export function scoreMoves(view, level = 'normal') {
 }
 
 export function chooseMove(view, level = 'normal') {
+    level = normalizeLevel(level);
     const random = cpuRandom(view);
+    if (level === 'easy' && random() >= EASY_SENSIBLE) {
+        // 合法手から無作為（動けなければ、カードを脇と入れ替える）
+        const moves = view.moves.length ? view.moves : view.hands[view.you].map(card => ({ card, pass: true }));
+        return moves[Math.floor(random() * moves.length)];
+    }
     const { scored } = scoreMoves(view, level);
     const noise = level === 'easy' ? TUNING.noise : 0.5;
     let best = null;

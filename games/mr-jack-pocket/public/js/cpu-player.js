@@ -9,7 +9,8 @@
  *   ジャック側：自分の正体で、目撃のあとに残る容疑者の数と、砂時計を得るかを大きくしたい
  * - アリバイは、引く札が見えないので見込みで数える（刑事側は容疑者が減る見込み、ジャック側は砂時計の平均）
  * - 砂時計が6つに近いほど、砂時計の重みを上げる
- * やさしい：6割はでたらめな手、4割は1手だけ読んだ手
+ * やさしい：1手ごとに85% はでたらめな手、残りの15% は1手だけ読んだ手
+ * つよい：ふつうより1手深く読む（ラウンドの残りの手まで。手の数が多いときも3手）
  */
 
 import { createRandom } from './random.js';
@@ -18,7 +19,15 @@ import { JACK, DETECTIVE, pickOrder, visibleSuspects } from './game.js';
 import { TOKENS, DETECTIVES, SUSPECTS, HOURGLASSES_TO_WIN } from './data.js';
 import { SIZE, TRACK } from './board.js';
 
-export const CPU_LEVELS = ['easy', 'normal'];
+export const CPU_LEVELS = ['easy', 'normal', 'strong'];
+
+// 旧い強さの id（hard・expert・practice など）を今の id に読み替える（保存した設定や遊びかけを読むときに通す）
+const LEVEL_ALIASES = { hard: 'strong', expert: 'strong', master: 'strong', practice: 'easy', novice: 'easy', '見習い': 'easy' };
+export function normalizeLevel(id) {
+    if (CPU_LEVELS.includes(id)) return id;
+    return Object.hasOwn(LEVEL_ALIASES, id) ? LEVEL_ALIASES[id] : 'normal';
+}
+const EASY_RANDOM_RATE = 0.85;
 const LEAF_BUDGET = 40000;   // 3手読むときの、読む局面の数の上限の目安
 const AVG_ALIBI_GLASS = SUSPECTS.reduce((s, x) => s + x.hourglasses, 0) / SUSPECTS.length;
 
@@ -144,11 +153,11 @@ function search(state, me, depth, view, alpha, beta) {
 }
 
 // 読む深さ：このラウンドの残りの手まで。手が多ければ2手
-function depthFor(state, me) {
+function depthFor(state, me, bonus = 0) {
     const remaining = 4 - state.pick;
     if (remaining <= 2) return remaining;
     const n = legalCommands(state, me).length;
-    return n * n * 20 <= LEAF_BUDGET ? 3 : 2;
+    return Math.min(remaining, (n * n * 20 <= LEAF_BUDGET ? 3 : 2) + bonus);
 }
 
 // ---- 手を選ぶ（ビューだけを見る） ----
@@ -162,13 +171,14 @@ function viewRandom(view) {
 }
 
 export function chooseCommand(view, level = 'normal', rand = viewRandom(view)) {
+    level = normalizeLevel(level);
     const me = view.you;
     if (view.phase === 'end' || !view.answering.includes(me)) return null;
     const state = stateFromView(view);
     const moves = legalCommands(state, me);
     if (!moves.length) return null;
-    if (level === 'easy' && rand() < 0.6) return moves[Math.floor(rand() * moves.length)];
-    const depth = level === 'easy' ? 1 : depthFor(state, me);
+    if (level === 'easy' && rand() < EASY_RANDOM_RATE) return moves[Math.floor(rand() * moves.length)];
+    const depth = level === 'easy' ? 1 : depthFor(state, me, level === 'strong' ? 1 : 0);
     let best = null;
     for (const c of moves) {
         const v = search(apply(state, me, c, view), me, depth - 1, view, -Infinity, Infinity) + rand() * 0.01;
@@ -199,7 +209,7 @@ export function isCpuTurn(game) {
 export function runCpuStep(game, seat = nextCpuSeat(game), level) {
     if (seat === null) return null;
     const view = createGameView(game, seat);
-    const command = chooseCommand(view, level ?? game.players[seat].cpuLevel ?? 'normal', cpuRandom(game, seat));
+    const command = chooseCommand(view, level ?? game.players[seat].cpuLevel, cpuRandom(game, seat));
     if (command && game.applyCommand(seat, command)) return command;
     for (const c of legalCommands(stateFromView(view), seat)) {
         if (game.applyCommand(seat, c)) return c;

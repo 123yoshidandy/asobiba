@@ -10,7 +10,7 @@ import game from './game.js';
 import { PUZZLE_TYPE, getType, DIFFICULTIES, difficultyLabel } from './puzzles/registry.js';
 import { planSet, dailyPlan, dailyKey, SET_SIZES, isDifficulty } from './puzzle-set.js';
 import { createSession, applyCommand, replay, totalTime, puzzleTimes, solvedCount, isTimed, currentPuzzle, HINT_PENALTY_MS } from './session.js';
-import { CPU_LEVELS, cpuDurations, cumulative, suggest } from './cpu-player.js';
+import { CPU_LEVELS, cpuDurations, cumulative, suggest, normalizeLevel } from './cpu-player.js';
 import { solvedBy, nextIndex, totalOf, RACE_COUNTS } from './race.js';
 import { createRandom, createSeed, hashSeed } from './random.js';
 import { normalizeStats, recordFree, recordAttack, recordDaily, recordOnline, dailyStreak } from './stats.js';
@@ -48,6 +48,7 @@ const settings = {
 };
 if (!isDifficulty(settings.difficulty)) settings.difficulty = 'normal';
 if (!SET_SIZES.includes(settings.count)) settings.count = SET_SIZES[0];
+if (settings.rival !== 'none') settings.rival = normalizeLevel(settings.rival);
 const saveSettings = () => store.save(KEYS.settings, settings);
 
 const loadStats = () => normalizeStats(store.load(KEYS.stats, null));
@@ -701,7 +702,6 @@ function setup() {
     const applyScale = () => document.documentElement.style.setProperty('--motion-scale', String(Motion.speedScale()));
     applyScale();
     Motion.onSpeedChange(applyScale);
-    Motion.mountSpeedSetting($('motion-setting'), { label: '' });
 
     document.querySelectorAll('#mode-tabs button').forEach(button => button.addEventListener('click', () => {
         music.play('select');

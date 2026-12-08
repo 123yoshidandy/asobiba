@@ -16,8 +16,8 @@ export default {
     maxPlayers: MAX_PLAYERS,
     allowCpu: true,
 
-    // 先手とマップはシードで決める。部屋の CPU は「つよい」
-    create: ({ players, random }) => new Game(players, { seed: Math.floor(random() * 2 ** 32), level: 'hard' }),
+    // 先手とマップはシードで決める。部屋の CPU は「ふつう」
+    create: ({ players, random }) => new Game(players, { seed: Math.floor(random() * 2 ** 32), level: 'normal' }),
 
     persist: (game) => game.persist(),
     restore: (saved) => Game.replay(saved.players, saved.options, saved.commands),

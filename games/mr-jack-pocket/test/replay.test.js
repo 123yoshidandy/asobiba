@@ -74,7 +74,7 @@ describe('記録からの再現', () => {
 
 describe('CPU どうしの試合', () => {
     it('強さとシードを変えても、止まらずに8ラウンド以内に終わる', () => {
-        for (const [jack, detective] of [['easy', 'easy'], ['normal', 'easy'], ['easy', 'normal'], ['normal', 'normal']]) {
+        for (const [jack, detective] of [['easy', 'easy'], ['normal', 'easy'], ['easy', 'normal'], ['normal', 'normal'], ['strong', 'normal'], ['normal', 'strong']]) {
             for (let seed = 1; seed <= 15; seed++) {
                 const game = playOut(seed, jack, detective);
                 expect(game.isOver(), `${jack}/${detective} シード${seed}`).toBe(true);

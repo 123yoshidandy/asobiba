@@ -171,6 +171,9 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .stepper { display: inline-flex; align-items: center; gap: 4px; padding: 3px; border-radius: 10px; background: rgba(0, 0, 0, .22); }
 .step-btn { width: 40px; height: 36px; border: none; border-radius: 8px; background: rgba(255, 255, 255, .1); font-size: 20px; font-weight: 800; cursor: pointer; }
 .step-btn:disabled { opacity: .3; cursor: default; }
+.segmented { display: inline-flex; padding: 3px; border-radius: 10px; background: rgba(0, 0, 0, .25); }
+.segmented button { min-width: 64px; height: 36px; border: none; border-radius: 8px; background: none; color: var(--muted, #b9c5d6); font-size: 14px; font-weight: 800; cursor: pointer; }
+.segmented button[aria-checked="true"] { color: #1d2a1d; background: var(--accent, #f5c542); }
 .count-value { min-width: 52px; text-align: center; font-size: 17px; font-weight: 800; }
 
 /* ---- ゲーム画面 ---- */

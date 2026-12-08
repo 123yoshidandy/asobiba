@@ -6,7 +6,9 @@
  *   - 出す：始めた色には、間を飛ばさない小さいカードを優先して置く。新しい色は、手札とこれから引く見込みで20点を十分超えるときだけ始める
  *   - 捨てる：自分に要らず、相手の探検に役立たないカード
  *   - 引く：捨て場の一番上が自分の探検にすぐ役立つなら取る。そうでなければ山札
- * - normal（画面の CPU）は、評価に揺れがあり、ときどき2番目の手を選ぶ（強すぎないように）
+ * - easy（やさしい）は、1手ごとに85% は通る手からでたらめに選び、残りの15% だけ normal と同じ判断をする
+ * - normal（ふつう）は、評価に揺れがあり、ときどき2番目の手を選ぶ（強すぎないように）
+ * - strong（つよい）は、揺れも2番目の手もほとんどない
  */
 
 import { CARDS, COLORS, canPlace } from './game.js';
@@ -14,10 +16,21 @@ import { createGameView } from './game-view.js';
 import { createRandom } from './random.js';
 
 export const PROFILES = {
+    easy: { noise: 0.35, secondBest: 0.2, randomRate: 0.85 },
     normal: { noise: 0.35, secondBest: 0.2 },
     strong: { noise: 0.03, secondBest: 0 },
     random: { random: true } // 通る手からでたらめに選ぶ（強さを測る比較用）
 };
+
+// 画面で選ぶ強さ
+export const LEVELS = { easy: 'やさしい', normal: 'ふつう', strong: 'つよい' };
+
+// 旧い強さの id（hard・expert・practice など）を今の id に読み替える（保存した設定や遊びかけを読むときに通す）
+const LEVEL_ALIASES = { hard: 'strong', expert: 'strong', master: 'strong', practice: 'easy', novice: 'easy', '見習い': 'easy' };
+export function normalizeLevel(id) {
+    if (Object.hasOwn(LEVELS, id)) return id;
+    return Object.hasOwn(LEVEL_ALIASES, id) ? LEVEL_ALIASES[id] : 'normal';
+}
 
 const START_LINE = 24;          // 新しい色を始める見込みの点数（数字の合計）
 const WAGER_LINE = 30;          // 握手を置く見込みの点数
@@ -36,7 +49,7 @@ export function chooseCpuCommand(game, seat = game.current, profile = PROFILES.n
     const view = createGameView(game, seat, { since: game.logs.length, events: false });
     const random = cpuRandom(game, seat);
     const candidates = view.phase === 'draw' ? drawCandidates(view, seat) : playCandidates(view, seat);
-    if (profile.random) return candidates[Math.floor(random() * candidates.length)].command;
+    if (profile.random || (profile.randomRate && random() < profile.randomRate)) return candidates[Math.floor(random() * candidates.length)].command;
     candidates.forEach(c => { c.score += Math.abs(c.score + 1) * (random() * 2 - 1) * profile.noise; });
     candidates.sort((a, b) => b.score - a.score);
     if (candidates.length > 1 && random() < profile.secondBest) return candidates[1].command;

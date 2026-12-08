@@ -10,7 +10,7 @@ import game from './game.js';
 import { PUZZLE_TYPE, getType, DIFFICULTIES, difficultyLabel } from './puzzles/registry.js';
 import { planSet, dailyPlan, dailyKey, SET_SIZES, isDifficulty } from './puzzle-set.js';
 import { createSession, applyCommand, replay, totalTime, puzzleTimes, solvedCount, isTimed, currentPuzzle, HINT_PENALTY_MS } from './session.js';
-import { CPU_LEVELS, cpuDurations, cumulative, suggest } from './cpu-player.js';
+import { CPU_LEVELS, cpuDurations, cumulative, suggest, normalizeLevel } from './cpu-player.js';
 import { solvedBy, nextIndex, totalOf, RACE_COUNTS } from './race.js';
 import { createRandom, createSeed, hashSeed } from './random.js';
 import { normalizeStats, recordFree, recordAttack, recordDaily, recordOnline, dailyStreak } from './stats.js';
@@ -21,6 +21,7 @@ import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { currentUser } from './netplay/user-stats.js';
 import { onGameResult } from './result-hook.js';
 import { GAME, getServerUrl } from './online-config.js';
+import * as Motion from './motion/motion.js';
 
 const $ = (id) => document.getElementById(id);
 const escape = (text) => String(text).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -47,6 +48,7 @@ const settings = {
 };
 if (!isDifficulty(settings.difficulty)) settings.difficulty = 'normal';
 if (!SET_SIZES.includes(settings.count)) settings.count = SET_SIZES[0];
+if (settings.rival !== 'none') settings.rival = normalizeLevel(settings.rival);
 const saveSettings = () => store.save(KEYS.settings, settings);
 
 const loadStats = () => normalizeStats(store.load(KEYS.stats, null));
@@ -59,7 +61,13 @@ let play = null;        // 遊んでいるもの（1人用：{ kind: 'local', se
 let board = null;       // 種類の render が返したもの
 let boardKey = null;    // 描いている問題（変わったら描き直す）
 let decoration = {};    // 盤面の飾り（ヒントで光らせるマス・まちがい・解けた）
-let transition = null;  // 解けたあと、次の問題へ進むまでのタイマー
+let transition = null;  // 解けたあと、次の問題へ進むまでの待ち（Motion.afterIdle の取り消し関数）
+
+// 解けたあとの進みを取り消す
+const cancelTransition = () => {
+    transition?.();
+    transition = null;
+};
 let lastPlaceSound = 0;
 let ticker = null;
 
@@ -108,7 +116,7 @@ function showScene(name) {
     $('screen-game').hidden = name !== 'game';
     if (name === 'title') {
         stopTicker();
-        clearTimeout(transition);
+        cancelTransition();
         board?.destroy();
         board = null;
         boardKey = null;
@@ -399,7 +407,7 @@ function showSolved(index, finished) {
     if (!finished) music.play('gain');
     showOverlay('正解', '', { clear: true });
     setStatus(`${getType(entry.type).name}：解けました`);
-    transition = setTimeout(() => {
+    transition = Motion.afterIdle(() => {
         transition = null;
         hideOverlay();
         if (!play) return;
@@ -643,8 +651,7 @@ function showOnlineWaiting() {
 function showOnlineResult() {
     if (play.resultShown) return;
     play.resultShown = true;
-    clearTimeout(transition);
-    transition = null;
+    cancelTransition();
     hideOverlay();
     store.remove(KEYS.online);
     const view = play.view;
@@ -690,6 +697,11 @@ function goHome() {
 
 function setup() {
     $('help').innerHTML = helpHtml();
+
+    // 動きの速さ：CSS のアニメーションの長さに倍率を掛け、「なし」なら動かさない
+    const applyScale = () => document.documentElement.style.setProperty('--motion-scale', String(Motion.speedScale()));
+    applyScale();
+    Motion.onSpeedChange(applyScale);
 
     document.querySelectorAll('#mode-tabs button').forEach(button => button.addEventListener('click', () => {
         music.play('select');

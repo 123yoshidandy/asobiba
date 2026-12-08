@@ -9,7 +9,7 @@ import { getServerUrl } from './online-config.js';
 import { MIN_PLAYERS, MAX_PLAYERS } from './game.js';
 import { GOODS, GOOD_NAMES, ROLE_NAMES, ROLE_TEXT, BUILDINGS, buildingOf, CITY_SPACES } from './data.js';
 import { barrel, coin, vpIcon, colonistIcon, roleIcon, titleArt, describeEvent, GOOD_COLORS, TILE_NAMES, TILE_SHORT } from './art.js';
-import { arrangeColonists } from './cpu-player.js';
+import { arrangeColonists, normalizeLevel } from './cpu-player.js';
 import { createSeed } from './random.js';
 import { helpMarkup } from './help.js';
 import { music } from './music.js';
@@ -38,6 +38,7 @@ const store = {
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 let settings = { count: 3, level: 'normal', ...store.load(KEYS.settings) };
+settings.level = normalizeLevel(settings.level);
 let scene = 'title';
 let controller = null;
 let view = null;
@@ -54,7 +55,7 @@ const online = new NetplayLobby({
     cpuStepDelayMs: CPU_STEP_DELAY_MS,
     minPlayers: MIN_PLAYERS,
     maxPlayers: MAX_PLAYERS,
-    settings: [{ key: 'cpuLevel', label: 'CPU の強さ', options: [{ value: 'easy', label: 'やさしい' }, { value: 'normal', label: 'ふつう' }] }],
+    settings: [{ key: 'cpuLevel', label: 'CPU の強さ', options: [{ value: 'easy', label: 'やさしい' }, { value: 'normal', label: 'ふつう' }, { value: 'strong', label: 'つよい' }] }],
     onStart: (next) => beginGame(next),
     onUpdate: () => onUpdate(),
     onError: (message) => onError(message),
@@ -593,7 +594,6 @@ function onAct(act) {
 function setup() {
     $('title-art').innerHTML = titleArt();
     setupDialogs();
-    Motion.mountSpeedSetting($('motion-setting'), { label: '' });
     const segment = (id, apply) => $(id).addEventListener('click', e => {
         const b = e.target.closest('button');
         if (!b) return;

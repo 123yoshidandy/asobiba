@@ -4,21 +4,24 @@
  * 盤面を見て、入れ替えで消せる手を探し、人と同じ操作（パネルをつかむ・ドラッグ・離す）で動かす。
  * - 手を決めるまでの間と、つかむ位置までカーソルを動かす間を置いて、人が操作できる速さにする
  * - 先の連鎖を組む手は探さない。消えたあとに続けて消える連鎖だけを数える（強すぎないように）
- * - ときどき、いちばん良い手ではない消せる手を選ぶ
+ * - ときどき、いちばん良い手ではない消せる手を選ぶ。やさしいは、ほとんど（wild）の手を、消せるかどうかを見ずに無作為に選ぶ
  * - 乱数はゲームと分け、シードから作った CPU 専用のものを使う（同じシードなら同じ試合になる）
  */
 
 import { WIDTH, HEIGHT, BLOCK_SIZE, MANUAL_RAISE_FRAMES } from './constants.js';
 import { getRaiseOffset } from './game.js';
 import { createRandom } from './random.js';
+import { normalizeLevel } from './settings.js';
 
 // 強さ。think: 次の手を決めるまでの間（フレーム数の範囲）、perCell: カーソルを1マス動かす間、
 // focus: 手を探す範囲（カーソルの段から上下に何段まで見るか）、mistake: いちばん良い手でない手を選ぶ割合、
-// chain: 消えたあとに続く連鎖を見込むか、raise: 盤面が低いときにせり上げるか
+// chain: 消えたあとに続く連鎖を見込むか、raise: 盤面が低いときにせり上げるか、
+// wild: 消せるかどうかを見ずに、動かせる手から無作為に選ぶ割合（なければ 0）、
+// minScore: 積み上がっていない（DANGER_HEIGHT 以下）うちは、これ未満の小さな消しをがまんして、同時消し・連鎖を待つ（なければ待たない）
 export const CPU_LEVELS = {
-    practice: { think: [70, 120], perCell: 6, focus: 1, mistake: 0.5, chain: false, raise: false },
+    easy: { think: [70, 120], perCell: 6, focus: 1, mistake: 0.5, wild: 0.9, chain: false, raise: false },
     normal: { think: [40, 75], perCell: 4, focus: 2, mistake: 0.3, chain: true, raise: true },
-    hard: { think: [22, 42], perCell: 3, focus: HEIGHT, mistake: 0.12, chain: true, raise: true }
+    strong: { think: [22, 42], perCell: 3, focus: HEIGHT, mistake: 0.12, chain: true, raise: true, minScore: 6 }
 };
 
 const CPU_SEED_SALT = 0x2f6b9a1d; // ゲームの乱数と分けるため、シードに混ぜる値
@@ -129,6 +132,7 @@ function chooseMove(state, config, random, focusY) {
     const { board, airborne } = readBoard(state);
     const before = Math.max(...columnHeights(board));
     const moves = [];
+    const anyMoves = []; // 消せなくても動かせる手（やさしいが無作為に選ぶ）
     const seen = new Set();
     // 最上段のパネルはつかめない（game.js の applyPointerActions）
     for (let y = Math.max(1, focusY - config.focus); y <= Math.min(HEIGHT - 1, focusY + config.focus); ++y) {
@@ -139,6 +143,7 @@ function chooseMove(state, config, random, focusY) {
                 const result = simulateMove(board, airborne, x, y, tx);
                 if (!result || seen.has(`${x},${y},${result.to}`)) continue;
                 seen.add(`${x},${y},${result.to}`);
+                if (config.wild) anyMoves.push({ x, y, tx: result.to, score: 0 });
                 settle(result.board);
                 const { cleared, chains } = evaluate(result.board, config.chain);
                 let score = cleared ? cleared + (chains - 1) * CHAIN_SCORE : 0;
@@ -150,6 +155,13 @@ function chooseMove(state, config, random, focusY) {
                 if (score > 0) moves.push({ x, y, tx: result.to, score: score - Math.abs(result.to - x) * 0.1 });
             }
         }
+    }
+    if (config.wild && anyMoves.length && random() < config.wild) return anyMoves[Math.floor(random() * anyMoves.length)];
+    // 積み上がっていないうちは、小さな消しをがまんして、同時消し・連鎖（お邪魔を送れる手）を待つ
+    if (config.minScore && before <= DANGER_HEIGHT) {
+        const good = moves.filter(move => move.score >= config.minScore);
+        moves.length = 0;
+        moves.push(...good);
     }
     if (moves.length === 0) return null;
     if (random() < config.mistake) return moves[Math.floor(random() * moves.length)];
@@ -171,7 +183,7 @@ const cellPoint = (state, x, y) => ({ px: (x + 0.5) * BLOCK_SIZE, py: (y + 0.5) 
 
 // CPU を作る。step(state) を毎フレーム呼び、返した入力で updateGame を進める
 export function createCpu({ seed = 0, level = 'normal' } = {}) {
-    const config = CPU_LEVELS[level] ?? CPU_LEVELS.normal;
+    const config = CPU_LEVELS[normalizeLevel(level)];
     const random = createRandom((seed ^ CPU_SEED_SALT) >>> 0);
     const between = ([min, max]) => min + Math.floor(random() * (max - min + 1));
     let wait = between(config.think);

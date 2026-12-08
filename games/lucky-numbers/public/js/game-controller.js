@@ -7,7 +7,7 @@
 
 import Game from './game.js';
 import { createGameView, hydrateGameView } from './game-view.js';
-import { runLeveledCpuStep, isLevel, DEFAULT_LEVEL } from './cpu-level.js';
+import { runLeveledCpuStep, normalizeLevel } from './cpu-level.js';
 import * as Motion from './motion/motion.js';
 
 const CPU_STEP_DELAY_MS = 600; // CPUの手は1手ずつ間を置いて見せる
@@ -35,7 +35,7 @@ export default class LocalGameController {
     // listeners: onUpdate() / onError(message)
     constructor(setup, listeners = {}) {
         this.listeners = listeners;
-        this.level = isLevel(setup.level) ? setup.level : DEFAULT_LEVEL;
+        this.level = normalizeLevel(setup.level);
         this.game = setup.commands
             ? Game.replay(setup.players, setup.options, setup.commands)
             : new Game(setup.players, setup.options);

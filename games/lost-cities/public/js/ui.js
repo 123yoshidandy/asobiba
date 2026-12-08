@@ -8,6 +8,7 @@
 
 import { CARDS, COLORS, COLOR_NAMES, ROUND_OPTIONS, DEFAULT_ROUNDS, expeditionScore, canPlace } from './game.js';
 import LocalGameController, { loadSavedGame, clearSavedGame } from './game-controller.js';
+import { normalizeLevel } from './cpu-player.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl } from './online-config.js';
@@ -28,9 +29,9 @@ const scoreClass = (n) => (n > 0 ? 'plus' : n < 0 ? 'minus' : 'zero');
 function loadSettings() {
     try {
         const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
-        return { rounds: ROUND_OPTIONS.includes(saved.rounds) ? saved.rounds : DEFAULT_ROUNDS };
+        return { rounds: ROUND_OPTIONS.includes(saved.rounds) ? saved.rounds : DEFAULT_ROUNDS, level: normalizeLevel(saved.level) };
     } catch {
-        return { rounds: DEFAULT_ROUNDS };
+        return { rounds: DEFAULT_ROUNDS, level: 'normal' };
     }
 }
 
@@ -74,7 +75,6 @@ export default class UI {
         const applyScale = () => document.documentElement.style.setProperty('--motion-scale', String(Motion.speedScale()));
         applyScale();
         Motion.onSpeedChange(applyScale);
-        Motion.mountSpeedSetting($('#motion-setting'), { label: '' });
         this.renderTitleArt();
         this.renderHelpPictures();
     }
@@ -132,7 +132,7 @@ export default class UI {
     }
 
     newGame() {
-        this.startGame({ players: [{ name: currentUser() || 'あなた', isCPU: false }, { name: CPU_NAME, isCPU: true }], options: { rounds: this.settings.rounds } });
+        this.startGame({ players: [{ name: currentUser() || 'あなた', isCPU: false }, { name: CPU_NAME, isCPU: true }], options: { rounds: this.settings.rounds }, level: this.settings.level });
     }
 
     stopGame() {
@@ -150,6 +150,13 @@ export default class UI {
             const button = event.target.closest('button[data-rounds]');
             if (!button) return;
             this.settings.rounds = Number(button.dataset.rounds);
+            saveSettings(this.settings);
+            this.renderRoundsSelect();
+        });
+        $('#cpu-level').addEventListener('click', (event) => {
+            const button = event.target.closest('button[data-level]');
+            if (!button) return;
+            this.settings.level = normalizeLevel(button.dataset.level);
             saveSettings(this.settings);
             this.renderRoundsSelect();
         });
@@ -220,6 +227,9 @@ export default class UI {
     renderRoundsSelect() {
         document.querySelectorAll('#rounds-select button').forEach(button => {
             button.setAttribute('aria-checked', String(Number(button.dataset.rounds) === this.settings.rounds));
+        });
+        document.querySelectorAll('#cpu-level button').forEach(button => {
+            button.setAttribute('aria-checked', String(button.dataset.level === this.settings.level));
         });
     }
 

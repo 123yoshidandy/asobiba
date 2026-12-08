@@ -7,7 +7,7 @@ import { PLANT, RESOURCES, RESOURCE_NAMES, TYPE_NAMES, STEP3, HOUSES } from './d
 import { MAPS } from './maps.js';
 import { actualMarket, buildOptions, buyPrice, nextPrice, canStore, capacity } from './rules.js';
 import LocalGameController, { loadSavedGame, clearSavedGame } from './game-controller.js';
-import { CPU_LEVELS } from './cpu-player.js';
+import { normalizeLevel } from './cpu-player.js';
 import MapView from './map-view.js';
 import { symbolsSvg, plantHtml, resIcon, PLAYER_COLORS } from './art.js';
 import { helpHtml, titleArtHtml } from './help.js';
@@ -45,10 +45,10 @@ function loadSettings() {
         return {
             count: [2, 3, 4, 5, 6].includes(saved.count) ? saved.count : 4,
             map: MAPS[saved.map] ? saved.map : 'germany',
-            level: CPU_LEVELS.includes(saved.level) ? saved.level : 'easy'
+            level: saved.level === undefined ? 'normal' : normalizeLevel(saved.level)
         };
     } catch {
-        return { count: 4, map: 'germany', level: 'easy' };
+        return { count: 4, map: 'germany', level: 'normal' };
     }
 }
 
@@ -93,7 +93,6 @@ export default class UI {
             }
         });
         this.bindStatic();
-        Motion.mountSpeedSetting($('#motion-setting'), { label: '' });
     }
 
     // ---- 画面の切り替え ----

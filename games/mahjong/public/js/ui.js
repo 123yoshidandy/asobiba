@@ -6,7 +6,7 @@
 
 import LocalGameController, { loadSavedGame, clearSavedGame } from './game-controller.js';
 import { music } from './music.js';
-import { DRAW_REASONS, roundName, PLAYER_COUNT } from './game.js';
+import { DRAW_REASONS, roundName, PLAYER_COUNT, normalizeLevel } from './game.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { recordResult, outcomeFromWinners } from './netplay/user-stats.js';
 import { getServerUrl, GAME } from './online-config.js';
@@ -29,7 +29,7 @@ const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&am
 function loadSettings() {
     try {
         const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
-        return { length: saved.length === 'south' ? 'south' : 'east', level: saved.level === 'easy' ? 'easy' : 'normal', calls: saved.calls !== false };
+        return { length: saved.length === 'south' ? 'south' : 'east', level: normalizeLevel(saved.level), calls: saved.calls !== false };
     } catch {
         return { length: 'east', level: 'normal', calls: true };
     }
@@ -55,9 +55,6 @@ export default class UI {
         $('symbols').innerHTML = symbolsSvg();
         $('title-art').innerHTML = titleArtHtml();
         $('help-body').innerHTML = helpHtml();
-        // 動きの速さ（普通・速い・なし）。タイトルと、遊び方に置く
-        Motion.mountSpeedSetting($('motion-setting'));
-        Motion.mountSpeedSetting($('motion-setting-help'));
         // オンライン対戦（入口とロビーは netplay-lobby.js の画面）
         this.online = new NetplayLobby({
             title: '麻雀',

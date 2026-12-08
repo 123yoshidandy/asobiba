@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import Game, { CARD_COUNT } from '../public/js/game.js';
-import { chooseCpuCommand, runCpuStep, cpuActors, chooseRow, PROFILES } from '../public/js/cpu-player.js';
+import { chooseCpuCommand, runCpuStep, normalizeLevel, cpuActors, chooseRow, PROFILES } from '../public/js/cpu-player.js';
 import { players, setup, snapshot } from './helpers.js';
 import { runMatches } from '../scripts/cpu-match.mjs';
 
@@ -51,10 +51,18 @@ describe('CPU', () => {
         expect(r.wins[0] / r.finished).toBeGreaterThan(0.7);
     });
 
-    it('見えていないカードを数える CPU に、勝ち越さない（強すぎない）', () => {
-        const r = runMatches({ games: 200, profiles: ['normal', 'normal', 'normal', 'strong'] });
-        const normal = (r.wins[0] + r.wins[1] + r.wins[2]) / 3;
-        expect(normal).toBeLessThanOrEqual(r.wins[3]);
+    it('強さの順：やさしい < ふつう < つよい（4人戦。公平なら25%）', () => {
+        const easy = runMatches({ games: 100, profiles: ['normal', 'easy', 'easy', 'easy'] });
+        expect(easy.wins[0] / easy.finished).toBeGreaterThan(0.7);
+        const strong = runMatches({ games: 400, profiles: ['strong', 'normal', 'normal', 'normal'] });
+        expect(strong.wins[0] / strong.finished).toBeGreaterThan(0.28);
+    });
+
+    it('normalizeLevel：旧い id を読み替える', () => {
+        expect(['hard', 'expert', 'master'].map(normalizeLevel)).toEqual(['strong', 'strong', 'strong']);
+        expect(['practice', 'novice', '見習い'].map(normalizeLevel)).toEqual(['easy', 'easy', 'easy']);
+        expect(['easy', 'normal', 'strong'].map(normalizeLevel)).toEqual(['easy', 'normal', 'strong']);
+        expect([undefined, null, 'x', 'random', '__proto__'].map(normalizeLevel)).toEqual(Array(5).fill('normal'));
     });
 });
 

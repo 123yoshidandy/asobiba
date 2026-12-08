@@ -1,15 +1,32 @@
 import { describe, it, expect } from 'vitest';
 import Game from '../public/js/game.js';
-import { runCpuStep, chooseCommand, isCpuTurn } from '../public/js/cpu-player.js';
+import { runCpuStep, chooseCommand, isCpuTurn, normalizeLevel } from '../public/js/cpu-player.js';
 import { runMatches } from '../scripts/cpu-match.mjs';
 import { newGame, setRes, run, place, snapshot } from './helpers.js';
 
 const cpus = (levels) => levels.map((level, i) => ({ name: `C${i}`, isCPU: true, cpuLevel: level }));
 
+describe('CPU の強さ', () => {
+    it('強さの順：やさしい < ふつう < つよい（2人戦）', () => {
+        const a = runMatches({ games: 100, levels: ['normal', 'easy'] });
+        expect(a.wins[0] / a.finished).toBeGreaterThan(0.65);
+        // つよいがふつうに勝つ割合。ふつう同士なら5割
+        const b = runMatches({ games: 200, levels: ['strong', 'normal'] });
+        expect(b.wins[0] / b.finished).toBeGreaterThan(0.58);
+    });
+
+    it('normalizeLevel：旧い id を読み替える', () => {
+        expect(['hard', 'expert', 'master'].map(normalizeLevel)).toEqual(['strong', 'strong', 'strong']);
+        expect(['practice', 'novice', '見習い'].map(normalizeLevel)).toEqual(['easy', 'easy', 'easy']);
+        expect(['easy', 'normal', 'strong'].map(normalizeLevel)).toEqual(['easy', 'normal', 'strong']);
+        expect([undefined, null, 'x', 'random', '__proto__'].map(normalizeLevel)).toEqual(Array(5).fill('normal'));
+    });
+});
+
 describe('CPU', () => {
     it.each([2, 3, 4, 5])('%i人の CPU だけの試合が、最後まで進む', (n) => {
         for (let seed = 1; seed <= 4; seed++) {
-            const game = new Game(cpus(Array.from({ length: n }, (_, i) => (i % 2 ? 'easy' : 'normal'))), { seed: seed * 13 + n });
+            const game = new Game(cpus(Array.from({ length: n }, (_, i) => (['easy', 'normal', 'strong'][i % 3]))), { seed: seed * 13 + n });
             let steps = 0;
             while (!game.isOver() && steps++ < 3000) expect(runCpuStep(game)).toBe(true);
             expect(game.isOver()).toBe(true);

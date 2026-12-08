@@ -41,7 +41,6 @@ export function showTitle({ onSolo, onOnline }) {
                 <figcaption>同じ色を縦か横に3つ以上並べると消える</figcaption>
             </figure>
             <div class="settings">${settingGroups}</div>
-            <div id="motion-setting"></div>
             <div class="start-buttons">
                 <button type="button" class="start-button" data-mode="solo">CPU対戦</button>
                 <button type="button" class="start-button online" data-mode="online">オンライン対戦</button>
@@ -53,8 +52,6 @@ export function showTitle({ onSolo, onOnline }) {
         </div>
     `;
     document.body.appendChild(titleElement);
-    // 動きの速さ（画面の切り替えの動きに効く。盤面の動きはゲームの進行なので変えない）
-    Motion.mountSpeedSetting(titleElement.querySelector('#motion-setting'));
     paintPlayIllustration(titleElement.querySelector('.title-illustration canvas'));
 
     for (const button of titleElement.querySelectorAll('.start-button')) {

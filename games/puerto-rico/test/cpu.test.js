@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import Game from '../public/js/game.js';
 import { createGameView } from '../public/js/game-view.js';
-import { chooseCommand, runCpuStep, isCpuToAct, arrangeColonists, LEVELS } from '../public/js/cpu-player.js';
+import { chooseCommand, runCpuStep, isCpuToAct, arrangeColonists, normalizeLevel, LEVELS } from '../public/js/cpu-player.js';
 import { newGame, setCity, setIsland } from './helpers.js';
 
 const cpus = n => Array.from({ length: n }, (_, i) => ({ name: `C${i}`, isCPU: true }));
@@ -22,12 +22,41 @@ function playOut(game, levelOf) {
     return rejected;
 }
 
+// 3人戦を games 回（席を回しながら）CPU 同士で打たせ、levels の並びの強さごとの席あたり勝ち数を返す
+function winRates(levels, games, seedBase) {
+    const wins = Object.fromEntries(levels.map(l => [l, 0]));
+    const seats = Object.fromEntries(levels.map(l => [l, 0]));
+    for (let g = 0; g < games; g++) {
+        const order = levels.map((_, i) => levels[(i + g) % levels.length]);
+        const game = new Game(cpus(levels.length), { seed: seedBase + g });
+        for (let steps = 0; !game.isOver() && steps < 5000; steps++) runCpuStep(game, s => order[s]);
+        order.forEach((l, i) => { seats[l]++; if (game.winners.includes(i)) wins[l] += 1 / game.winners.length; });
+    }
+    return Object.fromEntries(Object.keys(wins).map(l => [l, wins[l] / seats[l]]));
+}
+
 describe('CPU', () => {
+    it('強さの順：やさしい < ふつう < つよい（3人戦の席あたり勝率）', () => {
+        const a = winRates(['normal', 'easy', 'easy'], 45, 1000);
+        expect(a.normal).toBeGreaterThan(0.8);
+        expect(a.easy).toBeLessThan(0.1);
+        const b = winRates(['strong', 'normal', 'normal'], 90, 1000);
+        expect(b.strong).toBeGreaterThan(0.4);
+        expect(b.strong).toBeGreaterThan(b.normal * 1.4);
+    });
+
+    it('normalizeLevel：旧い id を読み替える', () => {
+        expect(['hard', 'expert', 'master'].map(normalizeLevel)).toEqual(['strong', 'strong', 'strong']);
+        expect(['practice', 'novice', '見習い'].map(normalizeLevel)).toEqual(['easy', 'easy', 'easy']);
+        expect(['easy', 'normal', 'strong'].map(normalizeLevel)).toEqual(['easy', 'normal', 'strong']);
+        expect([undefined, null, 'x', 'random', '__proto__'].map(normalizeLevel)).toEqual(Array(5).fill('normal'));
+    });
+
     it('3〜5 人で、CPU だけで最後まで進み、手を断られない', () => {
         for (const n of [3, 4, 5]) {
             for (const seed of [1, 2]) {
                 const game = new Game(cpus(n), { seed });
-                expect(playOut(game, s => (s % 2 ? 'easy' : 'normal'))).toBe(0);
+                expect(playOut(game, s => (['easy', 'normal', 'strong'][s % 3]))).toBe(0);
                 expect(game.scores.length).toBe(n);
             }
         }

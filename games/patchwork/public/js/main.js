@@ -11,7 +11,7 @@ import {
     ORIENTATIONS, END, INCOME_SPACES, QUILT_SIZE, BONUS_POINTS, placementCells, rotateOrient, flipOrient
 } from './game.js';
 import { PATCHES } from './patches.js';
-import { placementScore } from './cpu-player.js';
+import { placementScore, normalizeLevel } from './cpu-player.js';
 import * as storage from './storage.js';
 import { music } from './music.js';
 import * as Motion from './motion/motion.js';
@@ -33,7 +33,7 @@ const app = {
     place: null, // { choice, orient, x, y }
     hint: null, // ヒントで示している手 { count, command }（その手番の間だけ）
     resultTimer: null, // 結果表示の待ち（Motion.afterIdle の取り消し）
-    settings: { level: 'normal', ...storage.load('settings', {}) }
+    settings: (() => { const s = { level: 'normal', ...storage.load('settings', {}) }; s.level = normalizeLevel(s.level); return s; })()
 };
 
 const escapeHtml = text => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
@@ -654,7 +654,6 @@ function init() {
     const applyScale = () => document.documentElement.style.setProperty('--motion-scale', String(Motion.speedScale()));
     applyScale();
     Motion.onSpeedChange(applyScale);
-    Motion.mountSpeedSetting($('#motion-setting'), { label: '' });
     $('#level-select').addEventListener('click', event => {
         const button = event.target.closest('button');
         if (!button) return;

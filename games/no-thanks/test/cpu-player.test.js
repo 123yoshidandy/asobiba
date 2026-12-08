@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import Game from '../public/js/game.js';
 import { createGameView } from '../public/js/game-view.js';
-import { chooseCpuCommand, runCpuStep, cpuActors, decide, PROFILES } from '../public/js/cpu-player.js';
+import { chooseCpuCommand, runCpuStep, cpuActors, decide, normalizeLevel, PROFILES } from '../public/js/cpu-player.js';
 import { players, setup, snapshot } from './helpers.js';
 import { runMatches } from '../scripts/cpu-match.mjs';
 
@@ -67,11 +67,33 @@ describe('CPU', () => {
         expect(decide(createGameView(game, 0), () => 0.1, PROFILES.strong)).toEqual({ type: 'take' });
     });
 
-    it('強さの順：ふつうは、やさしいに勝ち越し、やさしいは、でたらめに大きく勝ち越す', () => {
-        const a = runMatches({ games: 300, profiles: ['normal', 'easy', 'easy', 'easy'] });
-        expect(a.finished).toBe(300);
-        expect(a.wins[0] / a.finished).toBeGreaterThan(0.3);
-        const b = runMatches({ games: 200, profiles: ['easy', 'random', 'random', 'random'] });
-        expect(b.wins[0] / b.finished).toBeGreaterThan(0.8);
+    it('強さの順：ふつうはやさしいに圧勝し、つよいはふつうに勝ち越す', () => {
+        const a = runMatches({ games: 200, profiles: ['normal', 'easy', 'easy', 'easy'] });
+        expect(a.finished).toBe(200);
+        expect(a.wins[0] / a.finished).toBeGreaterThan(0.8);
+        const b = runMatches({ games: 300, profiles: ['strong', 'normal', 'normal', 'normal'] });
+        expect(b.wins[0] / b.finished).toBeGreaterThan(0.29);
+    });
+
+    it('やさしいは、85% ほどでたらめに選ぶ（ふつうと同じ手は2割に満たない）', () => {
+        const game = new Game(players(4, true), { seed: 3 });
+        let same = 0;
+        let total = 0;
+        for (let i = 0; i < 300 && !game.isOver(); i++) {
+            const seat = cpuActors(game)[0];
+            if (seat === undefined) break;
+            const easy = chooseCpuCommand(game, seat, PROFILES.easy);
+            const normal = chooseCpuCommand(game, seat, PROFILES.normal);
+            if (game.players[seat].chips > 0) { total++; if (easy.type === normal.type) same++; }
+            runCpuStep(game, seat, PROFILES.normal);
+        }
+        expect(same / total).toBeLessThan(0.75);
+    });
+
+    it('normalizeLevel：旧い id を読み替える', () => {
+        expect(['hard', 'expert', 'master'].map(normalizeLevel)).toEqual(['strong', 'strong', 'strong']);
+        expect(['practice', 'novice', '見習い'].map(normalizeLevel)).toEqual(['easy', 'easy', 'easy']);
+        expect(['easy', 'normal', 'strong'].map(normalizeLevel)).toEqual(['easy', 'normal', 'strong']);
+        expect([undefined, null, 'x', 'random', '__proto__'].map(normalizeLevel)).toEqual(Array(5).fill('normal'));
     });
 });

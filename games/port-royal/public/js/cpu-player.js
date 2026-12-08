@@ -8,14 +8,29 @@
  *   「今止めたときの港の価値」と「もう1枚めくったときの見込み」を比べる
  * - 取るカード：取れる枚数ぶん、取る順を全部試し、点（雇う人物の点と力の見込み）とコインの合計が最も大きい組を選ぶ
  * - 手番でないときは、1コイン払っても得になるときだけ取る。遠征は条件を満たしたらすぐ取る
- * やさしい：港が3〜4枚になるまでめくる。取るのは、雇えれば点の高い人物、そうでなければコインの多い船
+ * やさしい：1手ごとに85% は打てる手（めくる・止める・撃退・取る・取らない）からでたらめに選び、残りの15% だけふつうの判断をする
+ * つよい：ふつうと同じ見積もりで、「もう1枚めくって増える見込み」を小さく見る（欲張らない。TUNING）
  */
 
 import { createRandom } from './random.js';
 import { CARDS, CARD_COUNT, FIVE_PLAYER_EXPEDITION, WIN_POINTS } from './cards.js';
 import { countRole, swordsOf, pointsOf, traderBonus, hireCost, baseTakes, expeditionPayment } from './game.js';
 
-export const CPU_LEVELS = ['easy', 'normal'];
+export const CPU_LEVELS = ['easy', 'normal', 'strong'];
+
+// 旧い強さの id（hard・expert・practice など）を今の id に読み替える（保存した設定や遊びかけを読むときに通す）
+const LEVEL_ALIASES = { hard: 'strong', expert: 'strong', master: 'strong', practice: 'easy', novice: 'easy', '見習い': 'easy' };
+export function normalizeLevel(id) {
+    if (CPU_LEVELS.includes(id)) return id;
+    return Object.hasOwn(LEVEL_ALIASES, id) ? LEVEL_ALIASES[id] : 'normal';
+}
+
+// やさしい以外の判断の調整値
+export const TUNING = {
+    normal: { gainEarly: 1.2, gainLate: 0.35 },
+    strong: { gainEarly: 0.2, gainLate: 0.2 } // もう1枚めくる見込みを小さく見て、失敗しやすい欲張りをやめる
+};
+const EASY_RANDOM_RATE = 0.85;
 
 // 見えていないカード（山とコインとして持たれているもの）の一覧。見えているものだけから数える
 export function unseenCards(game) {
@@ -105,42 +120,51 @@ function harborValue(game, seat) {
     return values.slice(0, takes).reduce((s, v) => s + Math.max(0, v), 0);
 }
 
-export function chooseCommand(game, seat, level = game.players[seat].cpuLevel ?? 'normal') {
+// 打てる手から、でたらめに選ぶ（やさしいが使う）
+function randomCommand(game, seat, random) {
+    if (game.phase === 'repel') return { type: random() < 0.5 ? 'repel' : 'keep' };
+    if (game.phase === 'discover') {
+        if (game.drawnThisTurn === 0) return { type: 'draw' };
+        return { type: random() < 0.5 ? 'draw' : 'stop' };
+    }
+    if (game.phase === 'trade') {
+        const options = game.harbor.filter(id => game.canTake(seat, id));
+        const i = Math.floor(random() * (options.length + 1));
+        return i === options.length ? { type: 'pass' } : { type: 'take', card: options[i] };
+    }
+    return null;
+}
+
+export function chooseCommand(game, seat, level = game.players[seat].cpuLevel) {
     if (game.isOver() || !game.actors().includes(seat)) return null;
+    level = normalizeLevel(level);
     const random = createRandom((game.cpuSalt ^ Math.imul(game.commands.length + 1, 0x9E3779B1)) >>> 0);
-    const easy = level === 'easy';
+    if (level === 'easy' && random() < EASY_RANDOM_RATE) return randomCommand(game, seat, random);
+    const tuning = TUNING[level === 'strong' ? 'strong' : 'normal'];
     const p = game.players[seat];
     // 遠征は、取れたらすぐ取る
     if (seat === game.current && (game.phase === 'discover' || (game.phase === 'trade' && game.taker === seat))) {
         const e = game.expeditions.find(id => expeditionPayment(p, id));
-        if (e !== undefined && !easy) return { type: 'claim', card: e };
+        if (e !== undefined) return { type: 'claim', card: e };
     }
     if (game.phase === 'repel') {
-        // 同じ色の船なら撃退。そうでなければ、港の取れる枚数が増えるので置く（やさしいは撃退しない）
+        // 同じ色の船なら撃退。そうでなければ、港の取れる枚数が増えるので置く
         const c = CARDS[game.pendingShip];
         const clash = game.harbor.some(h => CARDS[h].kind === 'ship' && CARDS[h].color === c.color);
-        return { type: clash || (!easy && c.coins <= 1) ? 'repel' : 'keep' };
+        return { type: clash || c.coins <= 1 ? 'repel' : 'keep' };
     }
     if (game.phase === 'discover') {
         if (game.drawnThisTurn === 0) return { type: 'draw' };
-        if (easy) return { type: game.harbor.length < 3 + Math.floor(random() * 2) ? 'draw' : 'stop' };
         const risk = bustChance(game, seat);
         const now = harborValue(game, seat);
         // もう1枚で増える見込み（コイン）。港が少ないうちは良いカードが来やすく、色が増えると取れる枚数も増える
-        const gain = game.harbor.length < 3 ? 1.2 : 0.35;
+        const gain = game.harbor.length < 3 ? tuning.gainEarly : tuning.gainLate;
         // 失うもの（失敗の確率 × 今の価値）が、得るもの（成功の確率 × 増える見込み）より小さければ、もう1枚
         return { type: risk * now < (1 - risk) * gain ? 'draw' : 'stop' };
     }
     if (game.phase === 'trade') {
         const active = seat === game.current;
         const fee = active ? 0 : 1;
-        if (easy) {
-            const options = game.harbor.filter(id => game.canTake(seat, id));
-            if (!options.length || (!active && random() < 0.4)) return { type: 'pass' };
-            const persons = options.filter(id => CARDS[id].kind === 'person').sort((a, b) => CARDS[b].vp - CARDS[a].vp);
-            const ships = options.filter(id => CARDS[id].kind === 'ship').sort((a, b) => CARDS[b].coins - CARDS[a].coins);
-            return { type: 'take', card: persons[0] ?? ships[0] };
-        }
         const first = bestTake(game, seat, game.takesLeft, fee);
         return first === null ? { type: 'pass' } : { type: 'take', card: first };
     }

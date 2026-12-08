@@ -8,6 +8,7 @@
  * 強すぎないように、人間らしい見落としを入れる（LEVELS）
  *   noise   評価に足すゆらぎ
  *   forget  相手の手札を知っていても、忘れて推理する割合
+ *   randomRate  この割合で、でたらめに打つ（やさしいは 85%、ふつうは 25% のうっかり。残りは見落としのある判断）
  */
 
 import { createRandom } from './random.js';
@@ -15,20 +16,30 @@ import { CARDS, GUARD, PRIEST, BARON, HANDMAID, PRINCE, CHANCELLOR, KING, COUNTE
 import { createGameView } from './game-view.js';
 
 export const LEVELS = {
-    easy: { noise: 0.45, forget: 0.5 },
-    normal: { noise: 0.18, forget: 0.15 },
-    // 強さを測るための、見落としのない CPU（画面では使わない）
+    easy: { noise: 0.18, forget: 0.15, randomRate: 0.85 },
+    normal: { noise: 0.18, forget: 0.15, randomRate: 0.25 },
+    // つよい：見落としのない CPU
     strong: { noise: 0, forget: 0 },
     // 比べるための、でたらめに打つ CPU（画面では使わない）
     random: { noise: 100, forget: 1 }
 };
 
+// 画面で選ぶ強さ
+export const CPU_LEVELS = ['easy', 'normal', 'strong'];
+
+// 旧い強さの id（hard・expert・practice など）を今の id に読み替える（保存した設定や部屋の設定を読むときに通す）
+const LEVEL_ALIASES = { hard: 'strong', expert: 'strong', master: 'strong', practice: 'easy', novice: 'easy', '見習い': 'easy' };
+export function normalizeLevel(id) {
+    if (CPU_LEVELS.includes(id)) return id;
+    return Object.hasOwn(LEVEL_ALIASES, id) ? LEVEL_ALIASES[id] : 'normal';
+}
+
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
 // CPU の判断に使う乱数（ゲームの乱数とは別。同じ見え方なら同じ手になる）
+const viewSeed = (view) => (Math.imul(view.eventSeq + 1, 2654435761) ^ Math.imul(view.seat + 1, 40503) ^ Math.imul(view.round, 97)) >>> 0;
 function viewRandom(view) {
-    const seed = (Math.imul(view.eventSeq + 1, 2654435761) ^ Math.imul(view.seat + 1, 40503) ^ Math.imul(view.round, 97)) >>> 0;
-    return createRandom(seed);
+    return createRandom(viewSeed(view));
 }
 
 // 見えていないカードの枚数（値ごと）
@@ -150,6 +161,8 @@ export function chooseKeep(view, cfg = LEVELS.normal, random = viewRandom(view))
 }
 
 export function chooseCommand(view, cfg = LEVELS.normal) {
+    // やさしい：ほとんどはでたらめに打つ（判断用の乱数とは別の流れで決める）
+    if (cfg.randomRate && createRandom(viewSeed(view) ^ 0x5bd1e995)() < cfg.randomRate) cfg = LEVELS.random;
     if (view.phase === 'chancellor') return chooseKeep(view, cfg);
     let best = null;
     scoreCandidates(view, cfg).forEach(c => { if (!best || c.value > best.value) best = c; });
@@ -162,7 +175,8 @@ export function runCpuStep(game, levelOf = () => 'normal') {
     const seat = game.current;
     if (!game.players[seat].isCPU) return false;
     const view = createGameView(game, seat);
-    const command = chooseCommand(view, LEVELS[levelOf(seat)] ?? LEVELS.normal);
+    const level = levelOf(seat);
+    const command = chooseCommand(view, LEVELS[Object.hasOwn(LEVELS, level) ? level : normalizeLevel(level)]);
     if (command && game.applyCommand(seat, command)) return true;
     // 想定外の断りでも止めない：一番単純な手を順に試す
     if (game.phase === 'chancellor') {

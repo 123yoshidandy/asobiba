@@ -11,7 +11,7 @@ import {
     statsOf, moveRangeOf
 } from './data.js';
 import { reachable, attackOptions, targetsFrom, key, dist } from './rules.js';
-import { LEVELS } from './cpu-player.js';
+import { normalizeLevel } from './cpu-player.js';
 import { loadTeam, saveTeam, defaultTeam } from './team.js';
 import { HELP_HTML } from './help.js';
 import { music } from './music.js';
@@ -53,7 +53,7 @@ export const ICONS = {
 function loadSettings() {
     try {
         const s = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
-        return { level: LEVELS.includes(s.level) ? s.level : 'normal', auto: s.auto === true };
+        return { level: normalizeLevel(s.level), auto: s.auto === true };
     } catch {
         return { level: 'normal', auto: false };
     }
@@ -127,7 +127,6 @@ export default class UI {
         const applyScale = () => document.documentElement.style.setProperty('--motion-scale', String(Motion.speedScale()));
         applyScale();
         Motion.onSpeedChange(applyScale);
-        Motion.mountSpeedSetting($('motion-setting'), { label: '' });
         window.addEventListener('resize', () => this.fitBoard());
         document.addEventListener('contextmenu', event => {
             if (!event.target.closest('input, textarea, select')) event.preventDefault();

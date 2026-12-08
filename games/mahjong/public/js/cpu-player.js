@@ -6,26 +6,39 @@
  * - テンパイしたら、門前なら立直する（待ちが残っていないときはしない）
  * - 立直者（や3つ鳴いた人）がいて、手が遠いときは降りる（現物・筋・見えている字牌の順に安全とみる）
  * - 鳴くのは、役牌のポンと、喰いタンや役牌がすでにあるときで、向聴数が進むときだけ
- * 強さ：ふつう（normal）は上のとおり。やさしい（easy）は、鳴かず（ロンはする）、降りず、受け入れを見ずに向聴数と牌の惜しさだけで打牌する
+ * 強さ：ふつう（normal）は上のとおり。やさしい（easy）は、ツモとロンは必ずするが、打牌の85% は手牌からでたらめに捨て（立直中は引いた牌をそのまま）、鳴かず、残りの15% だけふつうの判断をする。ふつうは、打牌の10% をうっかり手牌からでたらめに捨てる。つよい（strong）は、うっかりのない判断（TUNING の値を変えても差は誤差の範囲だったので、差はうっかりの有無でつける）
  * ゲームの乱数は使わない（使うと記録の再現がずれる）
  */
 
 import { createGameView } from './game-view.js';
+import { createRandom } from './random.js';
+import { normalizeLevel } from './game.js';
 import {
     kindOf, toCounts, isRed, isHonor, isDragon, isYaochu, doraFromIndicator, suitOf, numberOf, KIND_COUNT
 } from './tiles.js';
 import { shanten, kokushiShanten } from './shanten.js';
+
+export { normalizeLevel };
+
+// やさしい以外の判断の調整値（easy は normal を使う）
+export const TUNING = {
+    normal: { foldShanten: 2, foldDanger: 2.5, dangerWeight: 20, ukeire: 4, keep: 6 },
+    strong: { foldShanten: 2, foldDanger: 2.5, dangerWeight: 20, ukeire: 4, keep: 6 }
+};
+const EASY_RANDOM_RATE = 0.85;
+const NORMAL_CARELESS_RATE = 0.1; // ふつうが、うっかり手牌からでたらめに捨てる割合（つよいとヒントは 0）
 
 export function cpuActors(game) {
     return game.actors().filter(seat => game.players[seat].isCPU);
 }
 
 // 1手進める。進んだら true
-export function runCpuStep(game, seat) {
+// level を渡すと、その席だけその強さにする（強さの比べ合いに使う。ふつうは、タイトルで選んだ game.options.level）
+export function runCpuStep(game, seat, level = game.options.level) {
     const view = createGameView(game, seat, { since: game.logs.length, events: false });
     let command = null;
     try {
-        command = decideCommand(view, game.options.level);
+        command = decideCommand(view, level);
     } catch (error) {
         console.error(error);
     }
@@ -43,19 +56,35 @@ export function simplestCommand(view) {
     return { type: 'discard', tile: o.discards.includes(view.players[view.you].drawn) ? view.players[view.you].drawn : o.discards[0] };
 }
 
-export function decideCommand(view, level = 'normal') {
+// やさしいの乱数。見えている局面から作る（同じ局面なら同じ手。ゲームの乱数は使わない）
+function viewRandom(view) {
+    const me = view.players[view.you];
+    let h = Math.imul(view.wallCount + 1, 2654435761) ^ Math.imul(view.you + 7, 40503) ^ Math.imul(me.discards.length + 1, 97);
+    h = Math.imul(h ^ (me.drawn ?? 0), 0x85EBCA6B);
+    view.players.forEach(p => { h = Math.imul(h ^ p.discards.length, 0xC2B2AE35); });
+    return createRandom(h >>> 0);
+}
+
+// careless：ふつうのうっかりを入れるか（ヒントは入れない）
+export function decideCommand(view, level = 'normal', careless = true) {
+    level = normalizeLevel(level);
     const o = view.options;
     if (!o) return null;
     if (o.type === 'next') return { type: 'next' };
-    if (o.type === 'call') return level === 'easy' ? { type: o.ron ? 'ron' : 'pass' } : decideCall(view, o);
-    return decideTurn(view, o, level);
+    if (o.type === 'call') {
+        if (o.ron) return { type: 'ron' };
+        // やさしい：85% は鳴かない（ほかの85% の手も、ふつうの判断をしない）
+        if (level === 'easy' && viewRandom(view)() < EASY_RANDOM_RATE) return { type: 'pass' };
+        return decideCall(view, o);
+    }
+    return decideTurn(view, o, level, careless);
 }
 
 // ヒント：その席の人に、ふつうの CPU が選ぶ手を返す（操作する番だけ）。自分のビューだけで決める
 // 状態は変えず、ゲームの乱数も使わないので、記録の再現に影響しない
 export function suggest(game, seat) {
     if (!game.actors().includes(seat)) return null;
-    return decideCommand(createGameView(game, seat, { since: game.logs.length, events: false }), 'normal');
+    return decideCommand(createGameView(game, seat, { since: game.logs.length, events: false }), 'normal', false);
 }
 
 // ---- 見立て ----
@@ -148,7 +177,7 @@ function evaluateDiscards(view, tiles) {
     return results;
 }
 
-function decideTurn(view, o, level = 'normal') {
+function decideTurn(view, o, level = 'normal', careless = true) {
     const me = view.players[view.you];
     if (o.tsumo) return { type: 'tsumo' };
     const counts = handCounts(view);
@@ -158,6 +187,18 @@ function decideTurn(view, o, level = 'normal') {
         if (o.kans.length) return { type: 'kan', kind: o.kans[0] };
         return { type: 'discard', tile: me.drawn };
     }
+
+    // やさしい：85% は手牌からでたらめに1枚捨てる
+    if (level === 'easy') {
+        const rand = viewRandom(view);
+        if (rand() < EASY_RANDOM_RATE) return { type: 'discard', tile: o.discards[Math.floor(rand() * o.discards.length)] };
+    }
+    // ふつう：10% はうっかり、手牌からでたらめに1枚捨てる
+    if (level === 'normal' && careless) {
+        const rand = viewRandom(view);
+        if (rand() < NORMAL_CARELESS_RATE) return { type: 'discard', tile: o.discards[Math.floor(rand() * o.discards.length)] };
+    }
+    const tuning = TUNING[level === 'strong' ? 'strong' : 'normal'];
 
     const options = evaluateDiscards(view, o.discards);
     const best = Math.min(...options.map(e => e.shanten));
@@ -183,30 +224,24 @@ function decideTurn(view, o, level = 'normal') {
         }
     }
 
-    // やさしい：受け入れも危なさも見ず、向聴数と牌の惜しさだけで選ぶ
-    if (level === 'easy') {
-        options.sort((a, b) => a.shanten - b.shanten || a.keep - b.keep);
-        return { type: 'discard', tile: options[0].tile };
-    }
-
     // 降りる：危ない相手がいて、手が遠い（1向聴でも、安全な牌が少ないとき）
     if (threatSeats.length) {
         options.forEach(e => { e.danger = maxDanger(view, threatSeats, e.kind); });
         const efficient = options.filter(e => e.shanten === best).sort((a, b) => b.ukeire - a.ukeire)[0];
-        const fold = best >= 2 || (best === 1 && efficient.danger > 2.5);
+        const fold = best >= tuning.foldShanten || (best === 1 && efficient.danger > tuning.foldDanger);
         if (fold) {
             options.sort((a, b) => a.danger - b.danger || a.shanten - b.shanten || b.ukeire - a.ukeire);
             return { type: 'discard', tile: options[0].tile };
         }
-        options.sort((a, b) => score(b) - score(a) + (a.danger - b.danger) * 20);
+        options.sort((a, b) => score(b, tuning) - score(a, tuning) + (a.danger - b.danger) * tuning.dangerWeight);
         return { type: 'discard', tile: options[0].tile };
     }
 
-    options.sort((a, b) => score(b) - score(a));
+    options.sort((a, b) => score(b, tuning) - score(a, tuning));
     return { type: 'discard', tile: options[0].tile };
 }
 
-const score = (e) => -e.shanten * 1000 + e.ukeire * 4 - e.keep * 6;
+const score = (e, t = TUNING.normal) => -e.shanten * 1000 + e.ukeire * t.ukeire - e.keep * t.keep;
 
 // ---- 鳴き ----
 

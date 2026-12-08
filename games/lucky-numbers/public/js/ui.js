@@ -4,7 +4,7 @@
  */
 
 import LocalGameController, { loadSavedGame, clearSavedGame } from './game-controller.js';
-import { isLevel, DEFAULT_LEVEL } from './cpu-level.js';
+import { normalizeLevel } from './cpu-level.js';
 import { suggest } from './cpu-player.js';
 import OnlineGameController, { loadOnlineSession } from './online-controller.js';
 import { getServerUrl } from './online-config.js';
@@ -63,7 +63,6 @@ export default class UI {
         const applyScale = () => document.documentElement.style.setProperty('--motion-scale', String(Motion.speedScale()));
         applyScale();
         Motion.onSpeedChange(applyScale);
-        Motion.mountSpeedSetting(document.querySelector('#motion-setting'), { label: '' });
         this.bindEvents();
         this.renderPictures();
     }
@@ -179,7 +178,7 @@ export default class UI {
 
     // CPU の強さを選ぶ
     setLevel(level) {
-        this.level = isLevel(level) ? level : DEFAULT_LEVEL;
+        this.level = normalizeLevel(level);
         $('level-select').querySelectorAll('button').forEach(button => {
             const selected = button.dataset.level === this.level;
             button.classList.toggle('selected', selected);

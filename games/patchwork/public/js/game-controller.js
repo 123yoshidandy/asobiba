@@ -6,7 +6,7 @@
 
 import Game from './game.js';
 import { createGameView } from './game-view.js';
-import { runCpuStep, isCpuTurn, CPU_STYLES, suggest } from './cpu-player.js';
+import { runCpuStep, isCpuTurn, CPU_STYLES, suggest, normalizeLevel } from './cpu-player.js';
 import { createSeed } from './random.js';
 import * as storage from './storage.js';
 import * as Motion from './motion/motion.js';
@@ -21,7 +21,7 @@ export default class LocalGameController {
         this.listeners = listeners;
         this.setup = {
             players: setup.players,
-            level: setup.level ?? 'normal',
+            level: normalizeLevel(setup.level),
             seed: setup.seed ?? createSeed()
         };
         this.style = CPU_STYLES[this.setup.level] ?? CPU_STYLES.normal;

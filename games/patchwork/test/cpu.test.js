@@ -1,13 +1,39 @@
 import { describe, it, expect } from 'vitest';
 import Game from '../public/js/game.js';
-import { chooseCommand, runCpuStep, isCpuTurn, placementScore, CPU_STYLES } from '../public/js/cpu-player.js';
+import { chooseCommand, runCpuStep, isCpuTurn, placementScore, normalizeLevel, CPU_STYLES } from '../public/js/cpu-player.js';
 import { PATCHES } from '../public/js/patches.js';
 import { snapshot, quiltFrom } from './helpers.js';
 
 const CPUS = () => [{ name: 'C1', isCPU: true }, { name: 'C2', isCPU: true }];
 
+// a の強さと b の強さで、席を入れ替えながら games 回打たせ、a の勝ち数（引き分けは半分）を返す
+function wins(a, b, games) {
+    let total = 0;
+    for (let i = 0; i < games; i++) {
+        const styles = i % 2 === 0 ? [a, b] : [b, a];
+        const game = new Game(CPUS(), { seed: 1000 + i * 7919 });
+        for (let steps = 0; isCpuTurn(game) && steps < 400; steps++) runCpuStep(game, CPU_STYLES[styles[game.current]]);
+        const winner = game.result.winner;
+        const mine = i % 2 === 0 ? 0 : 1;
+        total += winner === mine ? 1 : winner === null || winner === undefined ? 0.5 : 0;
+    }
+    return total / games;
+}
+
 describe('CPU', () => {
-    for (const style of ['easy', 'normal']) {
+    it('強さの順：やさしい < ふつう < つよい', () => {
+        expect(wins('easy', 'normal', 100)).toBeLessThan(0.15);
+        expect(wins('strong', 'normal', 150)).toBeGreaterThan(0.55);
+    });
+
+    it('normalizeLevel：旧い id を読み替える', () => {
+        expect(['hard', 'expert', 'master'].map(normalizeLevel)).toEqual(['strong', 'strong', 'strong']);
+        expect(['practice', 'novice', '見習い'].map(normalizeLevel)).toEqual(['easy', 'easy', 'easy']);
+        expect(['easy', 'normal', 'strong'].map(normalizeLevel)).toEqual(['easy', 'normal', 'strong']);
+        expect([undefined, null, 'x', 'random', '__proto__'].map(normalizeLevel)).toEqual(Array(5).fill('normal'));
+    });
+
+    for (const style of ['easy', 'normal', 'strong']) {
         it(`${style}：CPU だけの試合が最後まで進み、記録から再現できる`, () => {
             for (let seed = 1; seed <= 25; seed++) {
                 const game = new Game(CPUS(), { seed: seed * 31 });

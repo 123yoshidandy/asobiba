@@ -6,6 +6,7 @@
  *       置き場所の良さも少し足し、いちばん高いものが「進む」より良ければ買う
  * 置く：キルトの縁やほかのパッチに接するほど良く、1マスだけ孤立した空きを作るほど悪い
  * 強すぎないように、人間らしい見落とし（パッチや置き場所を見ない）と見積もりのぶれを入れる。
+ * やさしい（easy）は、1手ごとに85% は打てる手からでたらめに選び、残りの15% だけふつうの判断をする。
  * CPU の判断には、ゲームの乱数を使わない（状態から作った別の乱数を使う）
  */
 
@@ -16,10 +17,20 @@ import { PATCHES } from './patches.js';
 import { createRandom } from './random.js';
 
 export const CPU_STYLES = {
-    easy: { overlook: 0.35, noise: 3 },
+    easy: { overlook: 0.15, noise: 1.2, randomRate: 0.85 },
     normal: { overlook: 0.15, noise: 1.2 },
-    strong: { overlook: 0, noise: 0 } // 強さを測るときの比べる相手。画面では使わない
+    strong: { overlook: 0, noise: 0 } // 見落としもぶれもない。ヒントも同じ
 };
+
+// 画面で選ぶ強さ
+export const CPU_LEVELS = ['easy', 'normal', 'strong'];
+
+// 旧い強さの id（hard・expert・practice など）を今の id に読み替える（保存した設定を読むときに通す）
+const LEVEL_ALIASES = { hard: 'strong', expert: 'strong', master: 'strong', practice: 'easy', novice: 'easy', '見習い': 'easy' };
+export function normalizeLevel(id) {
+    if (CPU_LEVELS.includes(id)) return id;
+    return Object.hasOwn(LEVEL_ALIASES, id) ? LEVEL_ALIASES[id] : 'normal';
+}
 
 function cpuRandom(game, seat) {
     const seed = (game.seed ^ Math.imul(game.commands.length + 1, 0x9E3779B1) ^ Math.imul(seat + 1, 0x85EBCA6B)) >>> 0;
@@ -103,11 +114,25 @@ function chooseLeather(quilt) {
     return best;
 }
 
+// 打てる手（進む・買える各パッチを合法な置き場所に置く）から、一様にでたらめに選ぶ
+function randomCommand(game, seat, random) {
+    const options = [{ type: 'advance' }];
+    game.offer.forEach((id, choice) => {
+        if (!game.canBuy(seat, choice)) return;
+        const list = legalPlacements(game.players[seat].quilt, id);
+        if (list.length === 0) return;
+        const p = list[Math.floor(random() * list.length)];
+        options.push({ type: 'buy', choice, orient: p.orient, x: p.x, y: p.y });
+    });
+    return options[Math.floor(random() * options.length)];
+}
+
 // CPU の手（操作）を決める
 export function chooseCommand(game, seat = game.current, style = CPU_STYLES.normal) {
     const random = cpuRandom(game, seat);
     const quilt = game.players[seat].quilt;
     if (game.pendingLeather) return { type: 'leather', ...chooseLeather(quilt) };
+    if (style.randomRate && random() < style.randomRate) return randomCommand(game, seat, random);
 
     let best = { type: 'advance' };
     let bestValue = (random() * 2 - 1) * style.noise; // 進む手の価値は 0（ボタンと時間がつり合う）

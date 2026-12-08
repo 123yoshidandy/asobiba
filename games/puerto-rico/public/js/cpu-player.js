@@ -1,7 +1,7 @@
 /**
  * CPU：自分のビュー（全員の島・都市・品・お金、自分の判断の材料）だけを見て選ぶ
  * 役割は「自分の得 − ほかの人の得 ＋ 役割に乗ったお金」で選ぶ。入植者は、生産の組（農園と建物）・紫の建物・石切り場の順に価値の高いところへ
- * ゆらぎ（noise）で強さを変える。random は合法な手から無作為に選ぶ（測定用）
+ * ゆらぎ（noise）で強さを変える。random は合法な手から無作為に選ぶ（測定用）。やさしい（easy）は、1手ごとに85% は random と同じに選び、残りの15% だけふつうの判断をする
  */
 
 import { GOODS, GOOD_PRICE, buildingOf, BUILDINGS } from './data.js';
@@ -9,11 +9,21 @@ import { createGameView } from './game-view.js';
 import { createRandom } from './random.js';
 
 export const LEVELS = {
-    easy: { noise: 2.2, others: 0.3 },
+    easy: { noise: 0.6, others: 0.7, randomRate: 0.85 },
     normal: { noise: 0.6, others: 0.7 },
     strong: { noise: 0, others: 0.7 },
     random: { random: true }
 };
+
+// 画面で選ぶ強さ
+export const CPU_LEVELS = ['easy', 'normal', 'strong'];
+
+// 旧い強さの id（hard・expert・practice など）を今の id に読み替える（保存した設定や部屋の設定を読むときに通す）
+const LEVEL_ALIASES = { hard: 'strong', expert: 'strong', master: 'strong', practice: 'easy', novice: 'easy', '見習い': 'easy' };
+export function normalizeLevel(id) {
+    if (CPU_LEVELS.includes(id)) return id;
+    return Object.hasOwn(LEVEL_ALIASES, id) ? LEVEL_ALIASES[id] : 'normal';
+}
 
 function viewRandom(view) {
     let h = 2166136261;
@@ -182,7 +192,7 @@ function chooseStore(view, d) {
 export function chooseCommand(view, cfg = LEVELS.normal, random = viewRandom(view)) {
     const d = view.decision;
     if (!d) return null;
-    if (cfg.random) return randomCommand(view, random);
+    if (cfg.random || (cfg.randomRate && random() < cfg.randomRate)) return randomCommand(view, random);
     const p = view.players[view.seat];
     switch (d.kind) {
         case 'role': return chooseRole(view, cfg, random);
@@ -226,7 +236,8 @@ export function runCpuStep(game, levelOf = () => 'normal') {
     if (!isCpuToAct(game)) return false;
     const seat = game.decision.seat;
     const view = createGameView(game, seat);
-    const command = chooseCommand(view, LEVELS[levelOf(seat)] ?? LEVELS.normal);
+    const level = levelOf(seat);
+    const command = chooseCommand(view, LEVELS[Object.hasOwn(LEVELS, level) ? level : normalizeLevel(level)]);
     if (command && game.applyCommand(seat, command)) return true;
     // 想定外の断りでも止めない：無作為な合法手を何度か試す
     for (let i = 0; i < 20; i++) {

@@ -1,12 +1,36 @@
 import { describe, it, expect } from 'vitest';
 import Game from '../public/js/game.js';
 import { createGameView } from '../public/js/game-view.js';
-import { runCpuStep, chooseCommand, unseenCounts, handDistribution, LEVELS } from '../public/js/cpu-player.js';
+import { runCpuStep, chooseCommand, unseenCounts, handDistribution, normalizeLevel, LEVELS } from '../public/js/cpu-player.js';
 import { setupRound, snapshot, players } from './helpers.js';
 
 const cpus = n => players(n).map(p => ({ ...p, isCPU: true }));
 
+// 2人戦を seeds 回、席を入れ替えながら CPU 同士で打たせ、a の勝率を返す（決まったシードなので、いつも同じ値）
+function winRate(a, b, games) {
+    let wins = 0;
+    for (let g = 0; g < games; g++) {
+        const levels = g % 2 ? [a, b] : [b, a];
+        const game = new Game(cpus(2), { seed: 7000 + g });
+        for (let steps = 0; !game.isOver() && steps < 5000; steps++) runCpuStep(game, seat => levels[seat]);
+        if (levels[game.winner] === a) wins++;
+    }
+    return wins / games;
+}
+
 describe('CPU', () => {
+    it('強さの順：やさしいはふつうに大きく負け、つよいはふつうにはっきり勝つ', () => {
+        expect(winRate('normal', 'easy', 150)).toBeGreaterThan(0.7);
+        expect(winRate('strong', 'normal', 200)).toBeGreaterThan(0.6);
+    });
+
+    it('normalizeLevel：旧い id を読み替える', () => {
+        expect(['hard', 'expert', 'master'].map(normalizeLevel)).toEqual(['strong', 'strong', 'strong']);
+        expect(['practice', 'novice', '見習い'].map(normalizeLevel)).toEqual(['easy', 'easy', 'easy']);
+        expect(['easy', 'normal', 'strong'].map(normalizeLevel)).toEqual(['easy', 'normal', 'strong']);
+        expect([undefined, null, 'x', 'random', '__proto__'].map(normalizeLevel)).toEqual(Array(5).fill('normal'));
+    });
+
     it('CPU だけの試合が、2〜6 人・強さを変えても最後まで進み、記録から再現できる', () => {
         const levels = ['easy', 'normal', 'strong'];
         for (let n = 2; n <= 6; n++) {

@@ -1,12 +1,12 @@
 import { describe, it, expect } from 'vitest';
 import Game from '../public/js/game.js';
-import { chooseCommand, isCpuTurn } from '../public/js/cpu-player.js';
+import { chooseCommand, isCpuTurn, normalizeLevel } from '../public/js/cpu-player.js';
 import { playMatch, runMatches, MAX_STEPS } from '../scripts/cpu-match.mjs';
 import { newGame, setCity, fixDice } from './helpers.js';
 
 describe('CPU どうしの試合', () => {
     it('人数・強さ・シードを変えても、止まらずに最後まで進む', () => {
-        const mixes = { 2: [['normal', 'normal'], ['easy', 'easy'], ['easy', 'normal']], 3: [['normal', 'easy', 'normal']], 4: [['easy', 'normal', 'easy', 'normal'], ['normal', 'normal', 'normal', 'normal']] };
+        const mixes = { 2: [['normal', 'normal'], ['easy', 'easy'], ['easy', 'normal'], ['strong', 'easy']], 3: [['normal', 'easy', 'strong']], 4: [['easy', 'normal', 'easy', 'normal'], ['normal', 'normal', 'normal', 'normal']] };
         for (const [count, list] of Object.entries(mixes)) {
             for (const levels of list) {
                 for (let seed = 1; seed <= 20; seed++) {
@@ -18,10 +18,24 @@ describe('CPU どうしの試合', () => {
         }
     });
 
-    it('ふつうは、やさしいに勝ち越す', () => {
+    it('強さの順：ふつう・つよいは、やさしいにほぼ負けない', () => {
         const r = runMatches({ games: 100, count: 2, levels: ['easy', 'normal'] });
         expect(r.stuck).toBe(0);
-        expect(r.wins[1]).toBeGreaterThan(70);
+        expect(r.wins[1]).toBeGreaterThan(95);
+        const s = runMatches({ games: 100, count: 2, levels: ['strong', 'easy'] });
+        expect(s.wins[0]).toBeGreaterThan(95);
+    });
+
+    it('強さの順：つよいは、ふつうにはっきり勝つ（2人戦）', () => {
+        const r = runMatches({ games: 200, count: 2, levels: ['strong', 'normal'] });
+        expect(r.wins[0] / r.finished).toBeGreaterThan(0.6);
+    });
+
+    it('normalizeLevel：旧い id を読み替える', () => {
+        expect(['hard', 'expert', 'master'].map(normalizeLevel)).toEqual(['strong', 'strong', 'strong']);
+        expect(['practice', 'novice', '見習い'].map(normalizeLevel)).toEqual(['easy', 'easy', 'easy']);
+        expect(['easy', 'normal', 'strong'].map(normalizeLevel)).toEqual(['easy', 'normal', 'strong']);
+        expect([undefined, null, 'x', 'random', '__proto__'].map(normalizeLevel)).toEqual(Array(5).fill('normal'));
     });
 });
 

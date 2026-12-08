@@ -18,7 +18,7 @@
  */
 
 import { createRandom, shuffle } from './random.js';
-import { CARD_IDS, CARDS, SEAT_COLORS, initialBoard, legalMoves, applyMove, positionKey, seatOf, isMaster, CELLS } from './rules.js';
+import { CARD_IDS, CARDS, SEAT_COLORS, initialBoard, legalMoves, applyMove, positionKey, seatOf, isMaster, CELLS, normalizeLevel } from './rules.js';
 
 export const PLAYERS = 2;
 export const REPEAT_LIMIT = 3;
@@ -39,7 +39,7 @@ export default class Game {
         this.options = { seed };
         const deck = shuffle([...CARD_IDS], this.random);
         this.players = players.map((p, id) => ({
-            id, name: String(p.name ?? `プレイヤー${id + 1}`), isCPU: !!p.isCPU, cpuLevel: p.cpuLevel ?? null, color: SEAT_COLORS[id]
+            id, name: String(p.name ?? `プレイヤー${id + 1}`), isCPU: !!p.isCPU, cpuLevel: p.cpuLevel ? normalizeLevel(p.cpuLevel) : null, color: SEAT_COLORS[id]
         }));
         this.board = initialBoard();
         this.hands = [[deck[0], deck[1]], [deck[2], deck[3]]];

@@ -10,7 +10,7 @@
 
 import { CARDS, CARD_IDS, TEMPLE, seatOf, isMaster } from './rules.js';
 import LocalGameController, { loadSavedGame, clearSavedGame } from './game-controller.js';
-import { CPU_LEVELS } from './cpu-player.js';
+import { normalizeLevel } from './rules.js';
 import { symbolsSvg, pieceSvg, templeSvg, cardHtml, gridSvg, SEAT_NAME } from './art.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
@@ -29,7 +29,7 @@ const reduceMotion = () => !Motion.enabled(); // 速さが「なし」（動き�
 function loadSettings() {
     try {
         const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
-        return { level: CPU_LEVELS.includes(saved.level) ? saved.level : 'normal' };
+        return { level: normalizeLevel(saved.level) };
     } catch {
         return { level: 'normal' };
     }
@@ -75,7 +75,6 @@ export default class UI {
         const applyScale = () => document.documentElement.style.setProperty('--motion-scale', String(Motion.speedScale()));
         applyScale();
         Motion.onSpeedChange(applyScale);
-        Motion.mountSpeedSetting($('#motion-setting'), { label: '' });
         this.renderTitleArt();
         this.renderHelp();
     }

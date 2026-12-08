@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import Game, { CARDS, COLORS, HAND_SIZE } from '../public/js/game.js';
-import { chooseCpuCommand, runCpuStep, PROFILES } from '../public/js/cpu-player.js';
+import { chooseCpuCommand, runCpuStep, normalizeLevel, PROFILES } from '../public/js/cpu-player.js';
 import { players, card, setup, snapshot } from './helpers.js';
 import { runMatches } from '../scripts/cpu-match.mjs';
 
@@ -52,6 +52,20 @@ describe('CPU', () => {
         const hand = [card('blue', 9), card('green', 2)];
         setup(game, { hands: [hand, []], expeditions: [{ blue: [card('blue', 10)], green: [card('green', 4)] }, { blue: [card('blue', 3)] }] });
         expect(chooseCpuCommand(game, 0, PROFILES.strong)).toEqual({ type: 'play', card: card('green', 2), to: 'discard' });
+    });
+
+    it('強さの順：やさしい < ふつう < つよい', () => {
+        const easy = runMatches({ games: 100, profiles: ['normal', 'easy'] });
+        expect(easy.wins[0] / easy.finished).toBeGreaterThan(0.9);
+        const strong = runMatches({ games: 300, profiles: ['strong', 'normal'] });
+        expect(strong.wins[0] / strong.finished).toBeGreaterThan(0.52);
+    });
+
+    it('normalizeLevel：旧い id を読み替える', () => {
+        expect(['hard', 'expert', 'master'].map(normalizeLevel)).toEqual(['strong', 'strong', 'strong']);
+        expect(['practice', 'novice', '見習い'].map(normalizeLevel)).toEqual(['easy', 'easy', 'easy']);
+        expect(['easy', 'normal', 'strong'].map(normalizeLevel)).toEqual(['easy', 'normal', 'strong']);
+        expect([undefined, null, 'x', 'random', '__proto__'].map(normalizeLevel)).toEqual(Array(5).fill('normal'));
     });
 
     it('でたらめに打つ CPU には大きく勝ち越し、揺れのない CPU には負け越す（強すぎない）', () => {

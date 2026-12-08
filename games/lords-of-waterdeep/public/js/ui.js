@@ -9,7 +9,7 @@ import {
 } from './cards.js';
 import { meets, MIN_PLAYERS, MAX_PLAYERS } from './game.js';
 import LocalGameController, { loadSavedGame, clearSavedGame } from './game-controller.js';
-import { CPU_LEVELS } from './cpu-player.js';
+import { normalizeLevel } from './cpu-player.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl } from './online-config.js';
@@ -57,7 +57,7 @@ function loadSettings() {
         const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
         return {
             count: [2, 3, 4, 5].includes(saved.count) ? saved.count : 3,
-            level: CPU_LEVELS.includes(saved.level) ? saved.level : 'normal'
+            level: normalizeLevel(saved.level)
         };
     } catch {
         return { count: 3, level: 'normal' };
@@ -164,7 +164,6 @@ export default class UI {
             }
         });
         this.bindStatic();
-        Motion.mountSpeedSetting($('#motion-setting'), { label: '' });
     }
 
     // ---- 画面の切り替え ----

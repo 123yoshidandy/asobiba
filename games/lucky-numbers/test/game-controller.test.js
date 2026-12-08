@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import LocalGameController, { loadSavedGame, clearSavedGame } from '../public/js/game-controller.js';
-import { chooseLeveledCommand, runLeveledCpuStep } from '../public/js/cpu-level.js';
+import { chooseLeveledCommand, runLeveledCpuStep, normalizeLevel } from '../public/js/cpu-level.js';
+import { runMatches } from '../scripts/cpu-match.mjs';
 import Game from '../public/js/game.js';
 
 // Node には localStorage がないので、中身を Map に持つ代わりを置く
@@ -100,7 +101,7 @@ describe('CPU の強さ', () => {
         }
     });
 
-    it.each(['easy', 'normal'])('%s の CPU だけで最後まで進む', (level) => {
+    it.each(['easy', 'normal', 'strong'])('%s の CPU だけで最後まで進む', (level) => {
         for (let seed = 1; seed <= 20; seed++) {
             const game = new Game([1, 2, 3].map(i => ({ name: `CPU${i}`, isCPU: true })), { seed });
             let steps = 0;
@@ -110,5 +111,20 @@ describe('CPU の強さ', () => {
             }
             expect(game.phase).toBe('end');
         }
+    });
+
+    it('強さの順：やさしいはふつうにまったく勝てず、つよいはふつうにはっきり勝つ', () => {
+        const a = runMatches({ games: 200, levels: ['normal', 'easy'] });
+        expect(a.wins[0] / a.finished).toBeGreaterThan(0.95);
+        // 2人戦。ふつう同士なら5割
+        const b = runMatches({ games: 200, levels: ['strong', 'normal'] });
+        expect(b.wins[0] / b.finished).toBeGreaterThan(0.6);
+    });
+
+    it('normalizeLevel：旧い id を読み替える', () => {
+        expect(['hard', 'expert', 'master'].map(normalizeLevel)).toEqual(['strong', 'strong', 'strong']);
+        expect(['practice', 'novice', '見習い'].map(normalizeLevel)).toEqual(['easy', 'easy', 'easy']);
+        expect(['easy', 'normal', 'strong'].map(normalizeLevel)).toEqual(['easy', 'normal', 'strong']);
+        expect([undefined, null, 'x', 'random', '__proto__'].map(normalizeLevel)).toEqual(Array(5).fill('normal'));
     });
 });

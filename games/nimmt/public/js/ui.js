@@ -8,6 +8,7 @@
 
 import { ROW_LIMIT, MIN_PLAYERS, MAX_PLAYERS, HAND_SIZE, END_SCORE, sumBulls } from './game.js';
 import LocalGameController, { loadSavedGame, clearSavedGame } from './game-controller.js';
+import { normalizeLevel } from './cpu-player.js';
 import { symbolsSvg, bullIcon, cardHtml } from './art.js';
 import { fly, rectOf, DURATION_MS } from './animator.js';
 import * as Motion from './motion/motion.js';
@@ -27,9 +28,9 @@ const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&am
 function loadSettings() {
     try {
         const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
-        return { count: Number.isInteger(saved.count) && saved.count >= MIN_PLAYERS && saved.count <= MAX_PLAYERS ? saved.count : 4 };
+        return { count: Number.isInteger(saved.count) && saved.count >= MIN_PLAYERS && saved.count <= MAX_PLAYERS ? saved.count : 4, level: normalizeLevel(saved.level) };
     } catch {
-        return { count: 4 };
+        return { count: 4, level: 'normal' };
     }
 }
 
@@ -73,7 +74,6 @@ export default class UI {
         const applyScale = () => document.documentElement.style.setProperty('--motion-scale', String(Motion.speedScale()));
         applyScale();
         Motion.onSpeedChange(applyScale);
-        Motion.mountSpeedSetting($('#motion-setting'), { label: '' });
         this.renderTitleArt();
         this.renderHelpPictures();
     }
@@ -135,7 +135,7 @@ export default class UI {
     newGame() {
         const count = this.settings.count;
         const players = [{ name: currentUser() || 'あなた', isCPU: false }, ...CPU_NAMES.slice(0, count - 1).map(name => ({ name, isCPU: true }))];
-        this.startGame({ players, options: {} });
+        this.startGame({ players, options: {}, level: this.settings.level });
     }
 
     stopGame() {
@@ -151,6 +151,13 @@ export default class UI {
     bindStatic() {
         $('#count-down').addEventListener('click', () => this.changeCount(-1));
         $('#count-up').addEventListener('click', () => this.changeCount(1));
+        $('#cpu-level').addEventListener('click', (event) => {
+            const button = event.target.closest('button[data-level]');
+            if (!button) return;
+            this.settings.level = normalizeLevel(button.dataset.level);
+            saveSettings(this.settings);
+            this.renderCount();
+        });
         $('#start').addEventListener('click', () => this.newGame());
         $('#resume').addEventListener('click', () => {
             const saved = loadSavedGame();
@@ -217,6 +224,9 @@ export default class UI {
         $('#count-value').textContent = `${this.settings.count}人`;
         $('#count-down').disabled = this.settings.count <= MIN_PLAYERS;
         $('#count-up').disabled = this.settings.count >= MAX_PLAYERS;
+        document.querySelectorAll('#cpu-level button').forEach(button => {
+            button.setAttribute('aria-checked', String(button.dataset.level === this.settings.level));
+        });
     }
 
     renderTitleArt() {

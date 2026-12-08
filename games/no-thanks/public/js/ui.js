@@ -5,7 +5,7 @@
  */
 
 import { MIN_PLAYERS, MAX_PLAYERS, addedPoints } from './game.js';
-import { LEVELS } from './cpu-player.js';
+import { LEVELS, normalizeLevel } from './cpu-player.js';
 import LocalGameController, { loadSavedGame, clearSavedGame } from './game-controller.js';
 import { symbolsSvg, chipIcon, cardHtml, cardBackHtml, runsHtml, potHtml } from './art.js';
 import { fly, rectOf, reducedMotion } from './animator.js';
@@ -31,7 +31,7 @@ function loadSettings() {
         const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
         return {
             count: Number.isInteger(saved.count) && saved.count >= MIN_PLAYERS && saved.count <= MAX_PLAYERS ? saved.count : fallback.count,
-            level: Object.hasOwn(LEVELS, saved.level) ? saved.level : fallback.level
+            level: saved.level === undefined ? fallback.level : normalizeLevel(saved.level)
         };
     } catch {
         return fallback;
@@ -75,7 +75,6 @@ export default class UI {
         const applyScale = () => document.documentElement.style.setProperty('--motion-scale', String(Motion.speedScale()));
         applyScale();
         Motion.onSpeedChange(applyScale);
-        Motion.mountSpeedSetting($('#motion-setting'), { label: '' });
         this.renderTitleArt();
         this.renderHelpPictures();
     }

@@ -5,7 +5,7 @@ import {
 import { WIDTH, HEIGHT, BLOCK_SIZE, VERSUS_GARBAGE_DELAY } from '../public/js/constants.js';
 
 const NO_INPUT = { raise: false, flatten: false, actions: [] };
-const PRACTICE = { difficulty: 'practice', sound: 'off', bgm: 'off' };
+const PRACTICE = { difficulty: 'easy', sound: 'off', bgm: 'off' };
 
 // 盤面を並べて始める（せり上がりは止めておく）
 function start(rows, { settings = PRACTICE, ...options } = {}) {
@@ -191,9 +191,9 @@ describe('ゲームの進行', () => {
             }
             return frames;
         };
-        expect(framesPerRow('practice')).toBe(18);
+        expect(framesPerRow('easy')).toBe(18);
         expect(framesPerRow('normal')).toBe(18);
-        expect(framesPerRow('hard')).toBe(18);
+        expect(framesPerRow('strong')).toBe(18);
     });
 
     it('上まで積み上がった状態でせり上がるとゲームオーバー', () => {
@@ -224,7 +224,7 @@ describe('ゲームの進行', () => {
         expect(getSnapshot().cells).not.toBe(a.cells);
     });
 
-    it('むずかしいでは6色、それ以外では5色を使う', () => {
+    it('つよいでは6色、それ以外では5色を使う', () => {
         const colors = (difficulty) => {
             const seen = new Set();
             for (let seed = 0; seed < 20; ++seed) {
@@ -234,6 +234,6 @@ describe('ゲームの進行', () => {
             return [...seen].sort().join('');
         };
         expect(colors('normal')).toBe('01234');
-        expect(colors('hard')).toBe('012345');
+        expect(colors('strong')).toBe('012345');
     });
 });

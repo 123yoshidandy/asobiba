@@ -7,7 +7,7 @@ import LocalGameController from './game-controller.js';
 import { CARDS, cardName, GUARD, PRINCE, PRINCESS } from './cards.js';
 import { cardFace, cardBack, emblemSvg } from './card-art.js';
 import { describeEvent } from './log.js';
-import { unseenCounts } from './cpu-player.js';
+import { unseenCounts, normalizeLevel } from './cpu-player.js';
 import { createSeed } from './random.js';
 import { helpMarkup } from './help.js';
 import { music } from './music.js';
@@ -41,6 +41,7 @@ const store = {
 const escapeHtml = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 let settings = { count: 3, level: 'normal', ...store.load(KEYS.settings) };
+settings.level = normalizeLevel(settings.level);
 let scene = 'title';
 let controller = null;
 let view = null;
@@ -145,7 +146,7 @@ const online = new NetplayLobby({
     cpuStepDelayMs: 1400,
     minPlayers: MIN_PLAYERS,
     maxPlayers: MAX_PLAYERS,
-    settings: [{ key: 'cpuLevel', label: 'CPU の強さ', options: [{ value: 'easy', label: 'やさしい' }, { value: 'normal', label: 'ふつう' }] }],
+    settings: [{ key: 'cpuLevel', label: 'CPU の強さ', options: [{ value: 'easy', label: 'やさしい' }, { value: 'normal', label: 'ふつう' }, { value: 'strong', label: 'つよい' }] }],
     onStart: (next) => beginGame(next),
     onUpdate: () => onUpdate(),
     onError: (message) => onError(message),
@@ -490,8 +491,6 @@ function showRound() {
 
 function setup() {
     drawTitleArt();
-    Motion.mountSpeedSetting($('motion-setting'), { label: '' });
-    Motion.mountSpeedSetting($('motion-setting-help'), { label: '動き' });
     setupDialogs();
 
     $('player-count').addEventListener('click', e => {

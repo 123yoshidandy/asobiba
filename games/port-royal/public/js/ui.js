@@ -6,7 +6,7 @@
 
 import { CARDS, ROLES, ROLE_ORDER, SHIP_COLORS, SHIP_NAMES, WIN_POINTS } from './cards.js';
 import LocalGameController, { loadSavedGame, clearSavedGame } from './game-controller.js';
-import { CPU_LEVELS } from './cpu-player.js';
+import { normalizeLevel } from './cpu-player.js';
 import { symbolsSvg, cardHtml, icon, coinHtml, vpHtml, roleText } from './art.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
@@ -34,10 +34,10 @@ function loadSettings() {
         const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
         return {
             count: [2, 3, 4, 5].includes(saved.count) ? saved.count : 3,
-            level: CPU_LEVELS.includes(saved.level) ? saved.level : 'easy'
+            level: saved.level === undefined ? 'normal' : normalizeLevel(saved.level)
         };
     } catch {
-        return { count: 3, level: 'easy' };
+        return { count: 3, level: 'normal' };
     }
 }
 
@@ -77,7 +77,6 @@ export default class UI {
         const applyScale = () => document.documentElement.style.setProperty('--motion-scale', String(Motion.speedScale()));
         applyScale();
         Motion.onSpeedChange(applyScale);
-        Motion.mountSpeedSetting($('#motion-setting'), { label: '' });
         this.renderTitleArt();
         this.renderHelp();
     }

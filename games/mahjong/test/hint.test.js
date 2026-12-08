@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import Game from '../public/js/game.js';
-import { suggest, runCpuStep, cpuActors } from '../public/js/cpu-player.js';
+import { suggest, runCpuStep, cpuActors, normalizeLevel } from '../public/js/cpu-player.js';
+import { runMatches } from '../scripts/cpu-match.mjs';
 import { makeGame, players, snapshot } from './helpers.js';
 
 describe('ヒント（おすすめの手）', () => {
@@ -35,7 +36,32 @@ describe('CPU の強さ', () => {
         expect(snapshot(Game.replay(saved.players, saved.options, saved.commands))).toBe(snapshot(game));
     });
 
-    it('知らない強さは、ふつうにする', () => {
+    it('知らない強さは、ふつうにする。旧い id は読み替える', () => {
         expect(new Game(players(true), { seed: 1, level: 'x' }).options.level).toBe('normal');
+        expect(new Game(players(true), { seed: 1, level: 'hard' }).options.level).toBe('strong');
+        expect(new Game(players(true), { seed: 1, level: 'practice' }).options.level).toBe('easy');
+        expect(new Game(players(true), { seed: 1, level: 'strong' }).options.level).toBe('strong');
+    });
+
+    it('normalizeLevel：旧い id を読み替える', () => {
+        expect(['hard', 'expert', 'master'].map(normalizeLevel)).toEqual(['strong', 'strong', 'strong']);
+        expect(['practice', 'novice', '見習い'].map(normalizeLevel)).toEqual(['easy', 'easy', 'easy']);
+        expect(['easy', 'normal', 'strong'].map(normalizeLevel)).toEqual(['easy', 'normal', 'strong']);
+        expect([undefined, null, 'x', 'random', '__proto__'].map(normalizeLevel)).toEqual(Array(5).fill('normal'));
+    });
+
+    it('強さの順：ふつう1 対 やさしい3 で、ふつうが平均順位 1.5 位より上。つよいも最後まで進む', () => {
+        const r = runMatches({ games: 24, levels: ['normal', 'easy', 'easy', 'easy'] });
+        expect(r.finished).toBe(24);
+        expect(r.rankSum[0] / r.finished).toBeLessThan(1.5);
+        const s = runMatches({ games: 8, levels: ['strong', 'normal', 'strong', 'easy'] });
+        expect(s.finished).toBe(8);
+    });
+
+    it('強さの順：つよい1 対 ふつう3 で、つよいの1位が 35% 以上（決まったシードの40対局）', () => {
+        const r = runMatches({ games: 40, levels: ['strong', 'normal', 'normal', 'normal'] });
+        expect(r.finished).toBe(40);
+        expect(r.firsts[0] / r.finished).toBeGreaterThanOrEqual(0.35);
+        expect(r.rankSum[0] / r.finished).toBeLessThan(2.3);
     });
 });

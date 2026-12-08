@@ -6,18 +6,30 @@
  * - 試した後に出る決めごとは、簡単な決め方（greedy）で答えて先へ進めてから点数を付ける
  *
  * 強さ
- * - easy（やさしい）：ロードの目標・プロット・建物の値打ちを考えない
+ * - easy（やさしい）：1手ごとに85% は打てる手（置く場所・選ぶもの）からでたらめに選び、残りの15% だけふつうの判断をする
  * - normal（ふつう）：ロードの目標に合うクエストを重く見て、建物とプロットの先の値打ちも数える
+ * - strong（つよい）：ふつうと同じ見方で、手元の陰謀カードの値打ちを軽く見る（1.6 → 0.3。使わずに抱えるより、クエストと建物に手を回す）
  */
 
+import { createRandom } from './random.js';
 import {
     QUEST_BY_ID, LORD_BY_ID, BUILDING_BY_ID, CUBES, RESOURCES, UNIT, units, FAVOR_OPTIONS, ROUNDS
 } from './cards.js';
 
-export const CPU_LEVELS = ['easy', 'normal'];
-// クエストの見込みの付け方 [そろっていなくても見込む割合, そろい具合の効き方, 重く見るクエストの数]
-// ふつう（直線）はやさしいに 2人で約9割勝つ（scripts/cpu-match.mjs で測った）
-const TUNING = { easy: [0.15, 2, 3], normal: [0.2, 1, 4] };
+export const CPU_LEVELS = ['easy', 'normal', 'strong'];
+
+// 旧い強さの id（hard・expert・practice など）を今の id に読み替える（保存した設定や遊びかけを読むときに通す）
+const LEVEL_ALIASES = { hard: 'strong', expert: 'strong', master: 'strong', practice: 'easy', novice: 'easy', '見習い': 'easy' };
+export function normalizeLevel(id) {
+    if (CPU_LEVELS.includes(id)) return id;
+    return Object.hasOwn(LEVEL_ALIASES, id) ? LEVEL_ALIASES[id] : 'normal';
+}
+
+// クエストの見込みの付け方 [そろっていなくても見込む割合, そろい具合の効き方, 重く見るクエストの数]（easy は normal の判断を使う）
+export const TUNING = { normal: [0.2, 1, 4], strong: [0.2, 1, 4] };
+// 評価の重み { capacity: 1手あたりの集められる量, building: 建物1つ・残り1回あたりの点, intrigue: 陰謀1枚の点 }
+export const WEIGHTS = { normal: { capacity: 2.4, building: 0.9, intrigue: 1.6 }, strong: { capacity: 2.4, building: 0.9, intrigue: 0.3 } };
+const EASY_RANDOM_RATE = 0.85;
 
 export function isCpuTurn(game) {
     const [seat] = game.actors();
@@ -28,7 +40,7 @@ export function isCpuTurn(game) {
 export function runCpuStep(game) {
     const [seat] = game.actors();
     if (seat === undefined) return false;
-    const level = game.players[seat].cpuLevel ?? 'normal';
+    const level = game.players[seat].cpuLevel;
     let command = null;
     try {
         command = chooseCommand(game, seat, level);
@@ -79,13 +91,20 @@ export function candidates(game, seat) {
 // ---- 決める ----
 
 export function chooseCommand(game, seat, level) {
+    level = normalizeLevel(level);
     const head = game.queue[0];
     if (head?.type === 'opponent') return chooseOpponent(game, seat, head);
     let list = candidates(game, seat);
-    // 達成できるなら必ず達成する（そろった資源を持ち越す得はほとんどない）
-    if (head?.type === 'complete' && list.length > 1) list = list.filter(c => c.quest !== null);
     if (list.length <= 1) return list[0] ?? null;
     const salt = hashSalt(game, seat);
+    if (level === 'easy') {
+        // やさしい：ほとんどはでたらめに選ぶ（置く場所も、クエストの達成も、見送りも）
+        const rand = createRandom(salt ^ 0x5bd1e995);
+        if (rand() < EASY_RANDOM_RATE) return list[Math.floor(rand() * list.length)];
+    }
+    // 達成できるなら必ず達成する（そろった資源を持ち越す得はほとんどない）
+    if (head?.type === 'complete') list = list.filter(c => c.quest !== null);
+    if (list.length <= 1) return list[0] ?? null;
     let best = null;
     let bestScore = -Infinity;
     for (const command of list) {
@@ -249,7 +268,6 @@ export function questValue(game, seat, q, level) {
         const plot = QUEST_BY_ID[id].plot;
         if (plot.kind === 'typeVp' && plot.qtype === q.type) value += 2;
     });
-    if (level === 'easy') return value + (q.plot ? 2 : 0);
     const lord = LORD_BY_ID[p.lord];
     if (lord.types.includes(q.type)) value += 4;
     if (q.plot) value += plotValue(q.plot, left);
@@ -279,7 +297,8 @@ export function evaluate(game, seat, level) {
     if (game.isOver()) return p.vp;
     const lord = LORD_BY_ID[p.lord];
     const left = roundsLeft(game);
-    const capacity = placementsLeft(game, p) * 2.4;
+    const w = WEIGHTS[level === 'strong' ? 'strong' : 'normal'];
+    const capacity = placementsLeft(game, p) * w.capacity;
     let v = p.vp;
     const res = { ...p.res };
     rankQuests(game, seat, level).forEach(({ q, value }, i) => {
@@ -293,24 +312,20 @@ export function evaluate(game, seat, level) {
         const missing = total - covered;
         const frac = total ? covered / total : 1;
         const feasible = missing <= 0 ? 1 : Math.max(0, Math.min(1, 1 - missing / (capacity + 0.01)));
-        // ふつうは集めた分だけ見込みが増える（直線）。やさしいは、ほぼそろうまで見込みを低く見る
-        const [base, exp, keep] = TUNING[level] ?? TUNING.normal;
+        // 集めた分だけ見込みが増える（直線）
+        const [base, exp, keep] = TUNING[level === 'strong' ? 'strong' : 'normal'];
         v += Math.min(value, 60) * (base + (1 - base) * frac ** exp) * feasible * (i < keep ? 1 : 0.35);
     });
     // 割り当てなかった資源（終わりには冒険者1体1点・金貨2で1点になる）
     v += (res.f + res.r) * 0.8 + (res.w + res.c) * 1.2 + res.g * 0.4;
-    v += p.intrigue.length * (left > 0 || p.agentsLeft > 0 ? (level === 'easy' ? 1 : 1.6) : 0.1);
+    v += p.intrigue.length * (left > 0 || p.agentsLeft > 0 ? w.intrigue : 0.1);
     const owned = game.buildings.filter(b => b.owner === seat).length;
-    if (level !== 'easy') {
-        v += owned * left * 0.9;
-        if (lord.buildings) v += owned * 6;
-        else v += p.completed.filter(id => lord.types.includes(QUEST_BY_ID[id].type)).length * 4;
-        p.plots.forEach(id => { v += plotValue(QUEST_BY_ID[id].plot, left); });
-        if (game.ambassador.holder === seat) v += 2;
-        if (game.firstPlayer === seat) v += 0.6;
-    } else {
-        v += owned * left * 0.3;
-    }
+    v += owned * left * w.building;
+    if (lord.buildings) v += owned * 6;
+    else v += p.completed.filter(id => lord.types.includes(QUEST_BY_ID[id].type)).length * 4;
+    p.plots.forEach(id => { v += plotValue(QUEST_BY_ID[id].plot, left); });
+    if (game.ambassador.holder === seat) v += 2;
+    if (game.firstPlayer === seat) v += 0.6;
     return v;
 }
 

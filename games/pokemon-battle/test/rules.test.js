@@ -241,7 +241,7 @@ describe('記録からの再現', () => {
         let steps = 0;
         while (!game.isOver() && steps++ < 2000) {
             const seat = game.actors()[0];
-            const level = seat === 0 ? 'hard' : 'normal';
+            const level = seat === 0 ? 'strong' : 'normal';
             expect(game.applyCommand(seat, chooseCommand(game, seat, level)), game.lastError).toBe(true);
             if (steps === 20) {
                 const saved = game.persist();

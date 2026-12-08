@@ -6,14 +6,29 @@
  * ふつう：出目の確率から、1周（全員が1回ずつ振る）あたりに入るコインの見込みを計算し、
  *        「残りのランドマークの費用 ÷ 1周の見込み」（勝つまでにかかる周の数）が一番小さくなる手を選ぶ
  *        サイコロの数、振り直し、テレビ局の相手、ビジネスセンターの交換も、同じ見込みで決める
- * やさしい：ランドマークが建てられれば一番安いものを建て、そうでなければ、買える施設から適当に選ぶ（ときどき見送る）
- *        サイコロは持っている施設の出目で決め、何も入らなかったときだけ振り直す。交換はしない
+ * ふつうは、1手ごとに15% をうっかり（打てる手からでたらめに）打つ
+ * やさしい：1手ごとに85% は打てる手（サイコロの数・振り直し・テレビ局の相手・交換・建てるもの）からでたらめに選び、残りの15% だけふつうの判断をする
+ * つよい：ふつうと同じ見込みで決め、うっかりがない（調整値 TUNING を変えても差が出なかったので、差はうっかりの有無でつける）
  */
 
 import { createRandom } from './random.js';
 import { ESTABLISHMENTS, ESTABLISHMENT_ORDER, LANDMARKS, LANDMARK_ORDER, cardIncome, landmarkCount } from './game.js';
 
-export const CPU_LEVELS = ['easy', 'normal'];
+export const CPU_LEVELS = ['easy', 'normal', 'strong'];
+
+// 旧い強さの id（hard・expert・practice など）を今の id に読み替える（保存した設定や遊びかけを読むときに通す）
+const LEVEL_ALIASES = { hard: 'strong', expert: 'strong', master: 'strong', practice: 'easy', novice: 'easy', '見習い': 'easy' };
+export function normalizeLevel(id) {
+    if (CPU_LEVELS.includes(id)) return id;
+    return Object.hasOwn(LEVEL_ALIASES, id) ? LEVEL_ALIASES[id] : 'normal';
+}
+
+// やさしい以外の判断の調整値（easy は normal を使う）
+export const TUNING = {
+    normal: { rerollMargin: 0.25, tradeGain: 0.15, landmarkBonus: 0.05, landmarkRate: 0.02, minIncome: 0.3 },
+    strong: { rerollMargin: 0.25, tradeGain: 0.15, landmarkBonus: 0.05, landmarkRate: 0.02, minIncome: 0.3 }
+};
+const RANDOM_RATE = { easy: 0.85, normal: 0.15 }; // この割合で、打てる手からでたらめに選ぶ（ふつうはうっかり。ヒントでは入れない）
 
 // 出目の確率（1個と2個）
 const DIST = {
@@ -21,7 +36,6 @@ const DIST = {
     2: Array.from({ length: 13 }, (_, s) => (s >= 2 ? (6 - Math.abs(s - 7)) / 36 : 0))
 };
 
-const MIN_INCOME = 0.3;
 
 const cloneMe = (p) => ({ ...p, cards: { ...p.cards }, landmarks: { ...p.landmarks } });
 
@@ -79,10 +93,10 @@ export function incomePerRound(me, others, n) {
 const remainingCost = (me) => LANDMARK_ORDER.reduce((s, k) => s + (me.landmarks[k] ? 0 : LANDMARKS[k].cost), 0);
 
 // 勝つまでにかかる周の数の見積もり（小さいほどよい）
-function roundsToWin(me, others, n) {
+function roundsToWin(me, others, n, minIncome = 0.3) {
     const need = remainingCost(me) - me.coins;
     if (need <= 0) return 0;
-    return need / Math.max(MIN_INCOME, incomePerRound(me, others, n));
+    return need / Math.max(minIncome, incomePerRound(me, others, n));
 }
 
 // 建てたあとの自分
@@ -103,57 +117,75 @@ const cpuRandom = (game, seat) => createRandom((game.options.seed ^ Math.imul(ga
 
 // ---- 手を選ぶ ----
 
-export function chooseCommand(game, seat = game.current, level = game.players[seat].cpuLevel ?? 'normal') {
+// 打てる手から、でたらめに選ぶ（やさしいが使う）
+function randomCommand(game, seat, rand) {
+    const pick = (list) => list[Math.floor(rand() * list.length)];
+    switch (game.phase) {
+        case 'roll': return { type: 'roll', dice: game.canRollTwo(seat) && rand() < 0.5 ? 2 : 1 };
+        case 'reroll': return { type: rand() < 0.5 ? 'keep' : 'reroll' };
+        case 'tv': return { type: 'tv', target: pick(game.tvTargets(seat)) };
+        case 'trade': {
+            const targets = game.players.filter(p => p.id !== seat && game.tradeable(p.id).length);
+            const mine = game.tradeable(seat);
+            if (!targets.length || !mine.length || rand() < 0.5) return { type: 'skipTrade' };
+            const target = pick(targets);
+            return { type: 'trade', give: pick(mine), target: target.id, take: pick(game.tradeable(target.id)) };
+        }
+        case 'build': {
+            const list = game.buildable(seat);
+            const i = Math.floor(rand() * (list.length + 1));
+            return i === list.length ? { type: 'pass' } : { type: 'build', card: list[i] };
+        }
+        default: return null;
+    }
+}
+
+export function chooseCommand(game, seat = game.current, level = game.players[seat].cpuLevel, careless = true) {
     const me = game.players[seat];
     const others = game.players.filter(p => p.id !== seat);
     const n = game.players.length;
-    const easy = level === 'easy';
+    level = normalizeLevel(level);
     const rand = cpuRandom(game, seat);
+    if (careless && RANDOM_RATE[level] && rand() < RANDOM_RATE[level]) return randomCommand(game, seat, rand);
+    const tuning = TUNING[level === 'strong' ? 'strong' : 'normal'];
 
     switch (game.phase) {
         case 'roll': {
             if (!game.canRollTwo(seat)) return { type: 'roll', dice: 1 };
-            if (easy) {
-                const high = ESTABLISHMENT_ORDER.filter(k => me.cards[k] && ESTABLISHMENTS[k].rolls[0] >= 7).reduce((s, k) => s + me.cards[k], 0);
-                const low = ESTABLISHMENT_ORDER.filter(k => me.cards[k] && ESTABLISHMENTS[k].rolls[0] <= 6).reduce((s, k) => s + me.cards[k], 0);
-                return { type: 'roll', dice: high > low ? 2 : 1 };
-            }
             return { type: 'roll', dice: bestDice(me, others, n) };
         }
         case 'reroll': {
             const actual = ownGain(me, game.diceSum, others, n);
-            if (easy) return { type: actual > 0 ? 'keep' : 'reroll' };
             const dice = game.dice.length;
             let expected = 0;
             for (let s = 1; s <= 12; s++) expected += DIST[dice][s] * ownGain(me, s, others, n);
             const bonus = game.isDoubles && me.landmarks.park ? expected : 0;
-            return { type: actual + bonus < expected - 0.25 ? 'reroll' : 'keep' };
+            return { type: actual + bonus < expected - tuning.rerollMargin ? 'reroll' : 'keep' };
         }
         case 'tv': {
             const targets = game.tvTargets(seat).map(id => game.players[id]);
-            if (easy) return { type: 'tv', target: targets[Math.floor(rand() * targets.length)].id };
             targets.sort((a, b) => (b.coins - a.coins) || (landmarkCount(b) - landmarkCount(a)) || (a.id - b.id));
             return { type: 'tv', target: targets[0].id };
         }
         case 'trade':
-            return easy ? { type: 'skipTrade' } : chooseTrade(game, seat);
+            return chooseTrade(game, seat, tuning);
         case 'build':
-            return easy ? chooseBuildEasy(game, seat, rand) : chooseBuild(game, seat);
+            return chooseBuild(game, seat, tuning);
         default:
             return null;
     }
 }
 
-function chooseBuild(game, seat) {
+function chooseBuild(game, seat, tuning) {
     const me = game.players[seat];
     const others = game.players.filter(p => p.id !== seat);
     const n = game.players.length;
     let best = { type: 'pass' };
     // 見送りより少しでもよい手だけを選ぶ。ランドマークは、コインを相手に取られなくなるので少し有利に見る
-    let bestScore = roundsToWin(me, others, n);
+    let bestScore = roundsToWin(me, others, n, tuning.minIncome);
     for (const key of game.buildable(seat)) {
         const next = afterBuild(me, key);
-        const score = roundsToWin(next, others, n) - (LANDMARKS[key] ? 0.05 + bestScore * 0.02 : 0);
+        const score = roundsToWin(next, others, n, tuning.minIncome) - (LANDMARKS[key] ? tuning.landmarkBonus + bestScore * tuning.landmarkRate : 0);
         if (score < bestScore - 1e-9) {
             bestScore = score;
             best = { type: 'build', card: key };
@@ -162,27 +194,13 @@ function chooseBuild(game, seat) {
     return best;
 }
 
-function chooseBuildEasy(game, seat, rand) {
-    const me = game.players[seat];
-    const list = game.buildable(seat);
-    const landmark = LANDMARK_ORDER.find(k => list.includes(k));
-    if (landmark) return { type: 'build', card: landmark };
-    const cards = list.filter(k => ESTABLISHMENTS[k]);
-    if (!cards.length || rand() < 0.25) return { type: 'pass' };
-    // 安いものほど選びやすい
-    const weights = cards.map(k => 1 / ESTABLISHMENTS[k].cost);
-    let r = rand() * weights.reduce((s, w) => s + w, 0);
-    const pick = cards.find((k, i) => (r -= weights[i]) <= 0) ?? cards.at(-1);
-    return me.coins >= ESTABLISHMENTS[pick].cost ? { type: 'build', card: pick } : { type: 'pass' };
-}
-
-function chooseTrade(game, seat) {
+function chooseTrade(game, seat, tuning) {
     const me = game.players[seat];
     const n = game.players.length;
     const others = game.players.filter(p => p.id !== seat);
     const base = incomePerRound(me, others, n);
     let best = null;
-    let bestGain = 0.15;
+    let bestGain = tuning.tradeGain;
     for (const target of others) {
         for (const give of game.tradeable(seat)) {
             for (const take of game.tradeable(target.id)) {
@@ -222,5 +240,5 @@ export function runCpuStep(game, seat = game.current, level) {
 // 状態は変えず、ゲームの乱数も使わないので、記録の再現に影響しない
 export function suggest(game, seat) {
     if (!(!game.isOver() && game.current === seat)) return null;
-    return chooseCommand(game, seat, 'normal');
+    return chooseCommand(game, seat, 'normal', false);
 }

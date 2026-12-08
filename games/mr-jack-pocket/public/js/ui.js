@@ -12,7 +12,7 @@
  */
 
 import LocalGameController, { loadSavedGame, clearSavedGame } from './game-controller.js';
-import { CPU_LEVELS } from './cpu-player.js';
+import { normalizeLevel } from './cpu-player.js';
 import { JACK, DETECTIVE, visibleSuspects, wallOf, pickOrder } from './game.js';
 import { SUSPECTS, DETECTIVES, TOKENS, ACTION_NAMES, ROUNDS, HOURGLASSES_TO_WIN } from './data.js';
 import { TRACK, spaceCell } from './board.js';
@@ -45,10 +45,10 @@ function loadSettings() {
         const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
         return {
             role: saved.role === DETECTIVE ? DETECTIVE : JACK,
-            level: CPU_LEVELS.includes(saved.level) ? saved.level : 'easy'
+            level: saved.level === undefined ? 'normal' : normalizeLevel(saved.level)
         };
     } catch {
-        return { role: JACK, level: 'easy' };
+        return { role: JACK, level: 'normal' };
     }
 }
 
@@ -171,7 +171,6 @@ export default class UI {
         });
         segment('#role', 'data-role', (v) => { this.settings.role = Number(v); });
         segment('#cpu-level', 'data-level', (v) => { this.settings.level = v; });
-        Motion.mountSpeedSetting($('#motion-setting'), { label: '' });
         $('#start').addEventListener('click', () => this.newGame());
         $('#resume').addEventListener('click', () => {
             const saved = loadSavedGame();

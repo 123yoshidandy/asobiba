@@ -569,7 +569,6 @@ async function boot() {
     const applyScale = () => document.documentElement.style.setProperty('--motion-scale', String(Motion.speedScale()));
     applyScale();
     Motion.onSpeedChange(applyScale);
-    Motion.mountSpeedSetting($('motion-setting'), { label: '' });
     showTitle();
     fetchSharedDecks().then(() => { if (scene === 'title') renderDeckSelect(); }, () => {});
     // 招待のURL（?room=部屋番号）で開いたら、その部屋に参加する

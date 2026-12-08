@@ -6,9 +6,9 @@
  *   - がまんできる値は、手元のチップが少ないほど上がる（チップが尽きると、何でも取るしかなくなるため）
  *   - 自分の数につながるカードで、ほかの人にはつながらないなら、あえて回してチップを集める（milk）
  *   - ほかの人の数につながるカードは、取られる前に早めに取る（deny）
- * - easy（やさしい）は、チップの残りをあまり気にせず、集めも邪魔もせず、揺れと誤りが大きい
+ * - easy（やさしい）は、85% は取る・回すをでたらめに選び、残りの15% だけふつうの判断をする
  * - normal（ふつう）は、上の全部を使うが、揺れとときどきの誤りを混ぜる（強すぎないように）
- * - strong（強さを測る比較用）は、揺れも誤りもない
+ * - strong（つよい）は、揺れも誤りもない
  */
 
 import { addedPoints } from './game.js';
@@ -16,14 +16,21 @@ import { createGameView } from './game-view.js';
 import { createRandom } from './random.js';
 
 export const PROFILES = {
-    easy: { base: 9, scarcity: 0.4, milk: 0, deny: 0, noise: 5, blunder: 0.15 },
+    easy: { base: 7, scarcity: 1.4, milk: 0.6, deny: 3, noise: 2.5, blunder: 0.05, randomRate: 0.85 }, // ふつうの判断を15%だけ混ぜる
     normal: { base: 7, scarcity: 1.4, milk: 0.6, deny: 3, noise: 2.5, blunder: 0.05 },
-    strong: { base: 7, scarcity: 1.4, milk: 1, deny: 3, noise: 0, blunder: 0 },
+    strong: { base: 8, scarcity: 2, milk: 1, deny: 3, noise: 0, blunder: 0 }, // 揺れも誤りもなく、チップが減る前から早めに取る
     random: { random: true } // でたらめに選ぶ（強さを測る比較用）
 };
 
 // 画面で選ぶ強さ
-export const LEVELS = { easy: 'やさしい', normal: 'ふつう' };
+export const LEVELS = { easy: 'やさしい', normal: 'ふつう', strong: 'つよい' };
+
+// 旧い強さの id（hard・expert・practice など）を今の id に読み替える（保存した設定や部屋の設定を読むときに通す）
+const LEVEL_ALIASES = { hard: 'strong', expert: 'strong', master: 'strong', practice: 'easy', novice: 'easy', '見習い': 'easy' };
+export function normalizeLevel(id) {
+    if (Object.hasOwn(LEVELS, id)) return id;
+    return Object.hasOwn(LEVEL_ALIASES, id) ? LEVEL_ALIASES[id] : 'normal';
+}
 
 // 今操作が必要な CPU の席
 export const cpuActors = (game) => game.actors().filter(seat => game.players[seat].isCPU);
@@ -77,7 +84,7 @@ export function tolerance(view, profile) {
 export function decide(view, random, profile = PROFILES.normal) {
     const me = view.players[view.you];
     if (me.chips === 0) return { type: 'take' };
-    if (profile.random) return { type: random() < 0.5 ? 'pass' : 'take' };
+    if (profile.random || (profile.randomRate && random() < profile.randomRate)) return { type: random() < 0.5 ? 'pass' : 'take' };
     const card = view.current;
     const added = addedPoints(me.cards, card);
     const cost = added - view.pot;
