@@ -1,9 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import Game from '../public/js/game.js';
 import { createGameView } from '../public/js/game-view.js';
-import { runCpuStep, chooseCommand, suspicions, hostilities } from '../public/js/cpu-player.js';
+import { runCpuStep, chooseCommand, suspicions, hostilities, normalizeLevel } from '../public/js/cpu-player.js';
 import { players, setup, snapshot } from './helpers.js';
-import { runMatches } from '../scripts/cpu-match.mjs';
+import { runMatches, playMatch } from '../scripts/cpu-match.mjs';
 
 const ROLES5 = ['sheriff', 'outlaw', 'deputy', 'outlaw', 'renegade'];
 
@@ -19,7 +19,7 @@ function playAll(n, seed, level) {
 describe('CPU 同士の対戦', () => {
     it('3〜8人・ふつうとやさしい・多数のシードで、必ず最後まで進み、記録から再現できる', () => {
         for (let n = 3; n <= 8; n++) {
-            for (const level of ['normal', 'easy']) {
+            for (const level of ['normal', 'easy', 'strong']) {
                 for (let seed = 1; seed <= 25; seed++) {
                     const game = playAll(n, seed * 31 + n, level);
                     expect(game.isOver()).toBe(true);
@@ -34,6 +34,39 @@ describe('CPU 同士の対戦', () => {
         expect(snapshot(playAll(6, 77, 'normal'))).toBe(snapshot(playAll(6, 77, 'normal')));
     });
 
+    it('normalizeLevel：古い名前を3つへ読み替える', () => {
+        for (const [id, want] of [['easy', 'easy'], ['practice', 'easy'], ['novice', 'easy'], ['見習い', 'easy'], ['normal', 'normal'], ['strong', 'strong'], ['hard', 'strong'], ['expert', 'strong'], ['master', 'strong'], [undefined, 'normal'], ['x', 'normal']]) {
+            expect(normalizeLevel(id)).toBe(want);
+        }
+    });
+
+    it('つよいは、ふつうより勝つ（5〜7人、席ごとに強さを交互にして勝率を比べる）', () => {
+        const won = { strong: 0, normal: 0 };
+        const total = { strong: 0, normal: 0 };
+        for (const count of [5, 6, 7]) {
+            const r = runMatches({ games: 1500, count, level: 'strong+normal' });
+            expect(r.stuck).toBe(0);
+            for (const [key, v] of Object.entries(r.roles)) {
+                const lv = key.split(':')[1];
+                won[lv] += v.won;
+                total[lv] += v.total;
+            }
+        }
+        expect(won.strong / total.strong).toBeGreaterThan(won.normal / total.normal);
+    });
+
+    it('5人で1席だけつよい（席を回す）と、全員ふつうのときのその席より勝つ', () => {
+        const seatWins = (level) => {
+            let won = 0;
+            for (let i = 0; i < 500; i++) {
+                const levels = Array.from({ length: 5 }, (_, s) => (s === i % 5 ? level : 'normal'));
+                if (playMatch({ count: 5, levels, seed: 1 + i }).winners.includes(i % 5)) won++;
+            }
+            return won;
+        };
+        expect(seatWins('strong')).toBeGreaterThan(seatWins('normal') * 1.3);
+    });
+
     it('どの役割も勝つことがあり、ふつうはやさしいより勝つ', () => {
         const r = runMatches({ games: 300, count: 5, level: 'mixed' });
         expect(r.stuck).toBe(0);
@@ -45,7 +78,7 @@ describe('CPU 同士の対戦', () => {
             const list = Object.entries(r.roles).filter(([k]) => k.endsWith(lv)).map(([, v]) => v);
             return list.reduce((s, v) => s + v.won, 0) / list.reduce((s, v) => s + v.total, 0);
         };
-        expect(rate('normal')).toBeGreaterThan(rate('easy'));
+        expect(rate('normal')).toBeGreaterThan(rate('easy') * 1.5);
     });
 });
 
@@ -95,10 +128,10 @@ describe('CPU の判断', () => {
         expect(reroll.dice).toContain(0);
     });
 
-    it('分からない人に副保安官が残っていなければ、保安官は全員を敵と見る', () => {
+    it('分からない人に副保安官が残っていなければ、保安官は全員を敵と見る（推測を使うヒント）', () => {
         const game = setup(new Game(players(4, true), { seed: 3 }), { roles: ['sheriff', 'renegade', 'outlaw', 'outlaw'], characters: ['blackjack', 'lucky', 'suzy', 'vulture'] });
         game.acts.push({ type: 'beer', from: 1, to: 0 });
-        const h = hostilities(createGameView(game, 0));
+        const h = hostilities(createGameView(game, 0), 'hint');
         expect(h.slice(1).every(v => v > 0)).toBe(true);
     });
 });

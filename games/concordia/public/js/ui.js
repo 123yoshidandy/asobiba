@@ -5,6 +5,7 @@
  */
 
 import LocalGameController, { loadSavedGame, clearSavedGame, CPU_STEP_DELAY_MS } from './game-controller.js';
+import { normalizeLevel } from './cpu-player.js';
 import Game from './game.js';
 import { CARD_TYPES, GOODS, GOOD_NAMES, PRICE, BUILD_VALUE, DISPLAY_SURCHARGE, STORE_SIZE, BONUS_COINS, ROMAN, GOD_NAMES, GODS, COLONIST_MONEY_BASE } from './cards.js';
 import { CITY, ROAD, ROADS, PROVINCES, ROME } from './map.js';
@@ -42,7 +43,7 @@ const colonistSpots = (root) => new Map([...(root?.querySelectorAll('.colonist[d
 function loadSettings() {
     try {
         const s = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
-        return { count: [2, 3, 4, 5].includes(s.count) ? s.count : 3, level: s.level === 'easy' ? 'easy' : 'normal' };
+        return { count: [2, 3, 4, 5].includes(s.count) ? s.count : 3, level: normalizeLevel(s.level) };
     } catch {
         return { count: 3, level: 'normal' };
     }
@@ -74,7 +75,6 @@ export default class UI {
         this.selected = null;   // 建築家で選んだ植民者
         this.sending = false;
         this.bindTitle();
-        Motion.mountSpeedSetting($('motion-setting'), { label: '' });
         this.bindGame();
         // オンライン対戦（入口とロビーは netplay-lobby.js の画面）
         this.online = new NetplayLobby({

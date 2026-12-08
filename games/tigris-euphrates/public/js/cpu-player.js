@@ -20,9 +20,25 @@ import { NEIGHBORS, START_TEMPLES } from './board.js';
 import { finalValues } from './game.js';
 import { simFromView, cloneSim, tileCells, leaderCells } from './sim.js';
 
-export const CPU_LEVELS = ['easy', 'normal'];
+export const CPU_LEVELS = ['easy', 'normal', 'strong'];
+
+// 旧い強さの名前（hard・expert・practice など）を今の3つに読み替える。保存・部屋の復元・画面の選択で使う
+export function normalizeLevel(id) {
+    if (['easy', 'practice', 'novice', '見習い'].includes(id)) return 'easy';
+    if (['strong', 'hard', 'expert', 'master'].includes(id)) return 'strong';
+    return 'normal';
+}
+// やさしいが、ふつうと同じ手を打つ割合（残りはできる手から無作為）
+const EASY_SENSIBLE = 0.15;
 const WEIGHTS = [10, 4, 1.6, 0.6]; // 低い色から順の重み
 const OTHER_POINT = 2.5;           // ほかの人に1点入るときの値
+// 強さごとの調整（chooseCommand の頭で決める）。other：ほかの人の1点の重み、noise：手の評価の揺れ
+const TUNES = {
+    hint: { other: OTHER_POINT, noise: 0.3 }, // ヒント（前のふつうと同じ）
+    normal: { other: OTHER_POINT, noise: 15 }, // 評価の揺れを大きくし（いちばん低い色の1点が10）、ときどき次善の手を選ぶ
+    strong: { other: 3.5, noise: 0 } // ほかの人の点を重く見て、評価の揺れをなくす（ふつうとの対戦で 74%）
+};
+let tune = TUNES.normal;
 const ATTACK_SURE = 0.8;           // 攻めるとき、この見込みに届く最小の枚数を出す
 const ATTACK_MIN = 0.45;           // 全部出してもこの見込みに届かなければ出さない
 
@@ -34,7 +50,7 @@ function valueOf(sim, me) {
     let v = values.reduce((s, x, i) => s + x * WEIGHTS[i], 0);
     // ほかの人の点（先読みの中で増えた分）
     sim.players.forEach(q => {
-        if (q.id !== me) v -= OTHER_POINT * COLORS.reduce((s, c) => s + q.scores[c], 0);
+        if (q.id !== me) v -= tune.other * COLORS.reduce((s, c) => s + q.scores[c], 0);
     });
     // 盤の指導者の見込み
     COLORS.forEach(color => {
@@ -190,8 +206,15 @@ function viewRandom(view) {
 }
 
 export function chooseCommand(view, level = 'normal', rand = viewRandom(view)) {
+    return choose(view, normalizeLevel(level), rand, null);
+}
+
+function choose(view, level, rand, forcedTune) {
     const me = view.you;
     if (view.phase === 'end' || !view.answering.includes(me)) return null;
+    // やさしい：約15%だけ、ふつうと同じ手。ほかは、できる手から無作為に選ぶ
+    if (level === 'easy' && rand() < EASY_SENSIBLE) level = 'normal';
+    tune = forcedTune ?? TUNES[level] ?? TUNES.normal;
     const p = view.players[me];
     if (view.phase === 'support') return { type: 'support', count: supportCount(view, level, rand) };
     if (view.phase === 'warOrder') {
@@ -200,7 +223,7 @@ export function chooseCommand(view, level = 'normal', rand = viewRandom(view)) {
     }
     if (view.phase === 'monument') {
         const sim = simFromView(view);
-        const id = level === 'easy' && rand() < 0.3 ? null : bestMonument(sim, me);
+        const id = level === 'easy' && rand() < 0.5 ? null : bestMonument(sim, me);
         return id === null ? { type: 'skip' } : { type: 'monument', cell: view.monumentChoice.squares[0], monument: id };
     }
     const sim = simFromView(view);
@@ -214,7 +237,7 @@ export function chooseCommand(view, level = 'normal', rand = viewRandom(view)) {
         if (!s.applyCommand(me, command)) continue;
         let v = settle(s, me, view) - base;
         if (moving) v -= 1.2; // 動かすのは、置くより得が少ないことが多い
-        v += rand() * 0.3;
+        v += rand() * tune.noise;
         if (!best || v > best.v) best = { command, v };
     }
     // 得のある手がなければ、使わない色を取り替える
@@ -229,19 +252,6 @@ export function chooseCommand(view, level = 'normal', rand = viewRandom(view)) {
 function chooseEasy(view, sim, moves, rand) {
     const me = view.you;
     if (!moves.length) return fallback(view, sim);
-    if (rand() < 0.5) {
-        const scoring = moves.filter(m => {
-            const s = cloneSim(sim);
-            const { moving, ...command } = m;
-            const before = COLORS.reduce((t, c) => t + s.players[me].scores[c], 0);
-            if (!s.applyCommand(me, command)) return false;
-            return COLORS.reduce((t, c) => t + s.players[me].scores[c], 0) > before;
-        });
-        if (scoring.length) {
-            const { moving, ...command } = scoring[Math.floor(rand() * scoring.length)];
-            return command;
-        }
-    }
     // 指導者は盤にいない人だけ置く（でたらめに動かし続けないように）
     const pool = moves.filter(m => m.type === 'tile' || !m.moving);
     const { moving, ...command } = pool[Math.floor(rand() * pool.length)] ?? moves[0];
@@ -275,7 +285,7 @@ export const cpuRandom = (game, seat) => createRandom((game.cpuSalt ^ Math.imul(
 
 // ヒント：人のビューから、おすすめの手（CPU の「ふつう」が選ぶ手）を返す。答える番でなければ null
 export function suggest(view) {
-    return chooseCommand(view, 'normal');
+    return choose(view, 'normal', viewRandom(view), TUNES.hint);
 }
 
 export function nextCpuSeat(game) {

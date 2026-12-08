@@ -13,10 +13,21 @@ import { scorePlayer } from './scoring.js';
 import { createRandom } from './random.js';
 
 // noise：候補の評価に足す揺れの大きさ。lookahead：建築家の寄せ方で、まだ払えない都市も目指すか
+// sensible：やさしいが、ふつうの手を打つ割合（残りは通る手からでたらめに選ぶ）
 export const PROFILES = {
-    easy: { noise: 9, trades: true, diplomat: false, lookahead: true },
-    normal: { noise: 0.6, trades: true, diplomat: true, lookahead: true }
+    easy: { noise: 0.6, trades: true, diplomat: true, lookahead: true, sensible: 0.12 },
+    normal: { noise: 5, trades: true, diplomat: true, lookahead: true }, // 揺れを大きくし、ときどき次善の手を選ぶ（つよいとの差をつける）
+    strong: { noise: 0, trades: true, diplomat: true, lookahead: true }
 };
+// ヒント（CPU の強さによらない。揺れの小さい前のふつうと同じ）
+const HINT_PROFILE = { noise: 0.6, trades: true, diplomat: true, lookahead: true };
+
+// 画面で選べる強さは3つ。古い保存や部屋の設定に残っている名前も読み替える（知らない名前はふつう）
+export function normalizeLevel(level) {
+    if (level === 'easy' || level === 'practice' || level === 'novice' || level === '見習い') return 'easy';
+    if (level === 'strong' || level === 'hard' || level === 'expert' || level === 'master') return 'strong';
+    return 'normal';
+}
 
 export function isCpuTurn(game) {
     return !game.isOver() && game.players[game.current]?.isCPU;
@@ -37,13 +48,14 @@ export function fallbackCommands(game, seat) {
 // ヒント：人の番に、CPU（ふつう）が選ぶ操作。CPU と同じく、自分の手札と公開の盤から決める。手は打たない
 export function suggest(game, seat) {
     if (game.phase === 'end' || game.current !== seat) return null;
-    if (game.phase === 'architect') return architectStep(game, seat, PROFILES.normal);
-    return chooseCommand(game, seat, PROFILES.normal);
+    if (game.phase === 'architect') return architectStep(game, seat, HINT_PROFILE);
+    return chooseCommand(game, seat, HINT_PROFILE);
 }
 
-export function runCpuStep(game, seat = game.current, profile = PROFILES[game.players[seat].cpuLevel] ?? PROFILES.normal) {
+export function runCpuStep(game, seat = game.current, profile = PROFILES[normalizeLevel(game.players[seat].cpuLevel)]) {
     if (game.phase === 'architect') {
-        return game.applyCommand(seat, architectStep(game, seat, profile));
+        if (game.applyCommand(seat, architectStep(game, seat, profile))) return true;
+        return game.applyCommand(seat, { type: 'finish' });
     }
     const choice = chooseCommand(game, seat, profile);
     if (choice && game.applyCommand(seat, choice)) return true;
@@ -87,6 +99,8 @@ export function evaluate(game, seat, t = progress(game)) {
 
 function chooseCommand(game, seat, profile) {
     const random = createRandom(hashState(game, seat));
+    if (profile.sensible !== undefined && random() >= profile.sensible) return randomCommand(game, seat, profile, random);
+    const { sensible, ...sim } = profile; // 評価で試す続き（建築家）は、でたらめにしない
     const t = progress(game);
     const before = evaluate(game, seat, t);
     let best = null;
@@ -97,7 +111,7 @@ function chooseCommand(game, seat, profile) {
         // 建築家は、続きを最後まで打ってから比べる
         let guard = 0;
         while (copy.phase === 'architect' && copy.current === seat && guard++ < 60) {
-            if (!copy.applyCommand(seat, architectStep(copy, seat, profile))) copy.applyCommand(seat, { type: 'finish' });
+            if (!copy.applyCommand(seat, architectStep(copy, seat, sim))) copy.applyCommand(seat, { type: 'finish' });
         }
         const value = evaluate(copy, seat, t) - before + adjust(game, seat, command) + (random() - 0.5) * profile.noise * 2;
         if (value > bestValue) {
@@ -106,6 +120,36 @@ function chooseCommand(game, seat, profile) {
         }
     });
     return best;
+}
+
+// やさしい：通る手の候補から、でたらめに1つ選ぶ（評価はしない）
+function randomCommand(game, seat, profile, random) {
+    const list = candidates(game, seat, profile);
+    while (list.length) {
+        const command = list.splice(Math.floor(random() * list.length), 1)[0];
+        if (game.clone().applyCommand(seat, command)) return command;
+    }
+    return null;
+}
+
+// やさしい：建築家の1手をでたらめに選ぶ（終える・払える都市に建てる・動かせる植民者を動かす）
+function randomArchitectStep(game, seat, random) {
+    const p = game.players[seat];
+    const arch = game.architect;
+    if (random() < 0.3) return { type: 'finish' };
+    const builds = game.buildableCities(seat).filter(city => game.canPay(p, game.buildCost(city)) && game.housesLeft(seat) > 0);
+    if (builds.length && random() < 0.5) return { type: 'build', city: builds[Math.floor(random() * builds.length)] };
+    if (!arch.built && arch.steps > 0) {
+        const moves = [];
+        game.colonists.filter(c => c.owner === seat && game.onBoard(c)).forEach(c => {
+            ROADS.forEach(r => {
+                if (r.kind !== c.kind || r.id === c.road || game.roadOccupied(r.id)) return;
+                if (game.distance(c, r.id) <= arch.steps) moves.push({ type: 'move', colonist: c.id, road: r.id });
+            });
+        });
+        if (moves.length) return moves[Math.floor(random() * moves.length)];
+    }
+    return builds.length ? { type: 'build', city: builds[0] } : { type: 'finish' };
 }
 
 // 評価だけでは見えない、手札の回し方の補正
@@ -397,6 +441,10 @@ function roadValue(info, road, affordableOnly) {
 export function architectStep(game, seat, profile = PROFILES.normal) {
     const p = game.players[seat];
     const arch = game.architect;
+    if (profile.sensible !== undefined) {
+        const random = createRandom(hashState(game, seat) ^ Math.imul(arch.steps + 1, 0x9E3779B1) ^ Math.imul(game.commands.length + 1, 0x85EBCA6B));
+        if (random() >= profile.sensible) return randomArchitectStep(game, seat, random);
+    }
     if (!arch.built && arch.steps > 0) {
         const move = bestMove(game, seat, profile);
         if (move) return move;

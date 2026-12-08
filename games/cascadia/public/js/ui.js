@@ -8,7 +8,7 @@
  */
 
 import LocalGameController, { loadSavedGame, clearSavedGame } from './game-controller.js';
-import { CPU_LEVELS, bestRotation, suggest } from './cpu-player.js';
+import { normalizeLevel, bestRotation, suggest } from './cpu-player.js';
 import { TILES } from './tiles.js';
 import { CARD_IDS, scoreEnv } from './scoring.js';
 import { CARD_TEXT, CARD_TITLES } from './cards.js';
@@ -40,7 +40,7 @@ function loadSettings() {
         ANIMAL_ORDER.forEach(a => { picked[a] = CARD_IDS.includes(saved.picked?.[a]) ? saved.picked[a] : 'A'; });
         return {
             count: [1, 2, 3, 4].includes(saved.count) ? saved.count : fallback.count,
-            level: CPU_LEVELS.includes(saved.level) ? saved.level : fallback.level,
+            level: normalizeLevel(saved.level),
             cardMode: ['A', 'random', 'pick'].includes(saved.cardMode) ? saved.cardMode : 'A',
             picked
         };
@@ -76,7 +76,6 @@ export default class UI {
         const applyScale = () => document.documentElement.style.setProperty('--motion-scale', String(Motion.speedScale()));
         applyScale();
         Motion.onSpeedChange(applyScale);
-        Motion.mountSpeedSetting($('#motion-setting'), { label: '' });
         // オンライン対戦（入口とロビーは netplay-lobby.js の画面）
         this.online = new NetplayLobby({
             title: 'カスカディア',

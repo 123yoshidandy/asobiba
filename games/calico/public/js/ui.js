@@ -7,7 +7,7 @@
  */
 
 import LocalGameController, { loadSavedGame, clearSavedGame } from './game-controller.js';
-import { CPU_LEVELS, suggest } from './cpu-player.js';
+import { normalizeLevel, suggest } from './cpu-player.js';
 import { TILES, CATS, GOALS, COLORS, PATTERNS } from './data.js';
 import { BORDER, GOAL_CELLS, OPEN_CELLS, CELL_COUNT, cellCenter } from './board.js';
 import { patchAt, awardsFor, scorePlayer, goalResult } from './scoring.js';
@@ -33,7 +33,7 @@ function loadSettings() {
         const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
         return {
             count: [1, 2, 3, 4].includes(saved.count) ? saved.count : 2,
-            level: CPU_LEVELS.includes(saved.level) ? saved.level : 'normal',
+            level: normalizeLevel(saved.level),
             setup: ['beginner', 'standard'].includes(saved.setup) ? saved.setup : 'beginner'
         };
     } catch {
@@ -97,7 +97,6 @@ export default class UI {
         const applyScale = () => document.documentElement.style.setProperty('--motion-scale', String(Motion.speedScale()));
         applyScale();
         Motion.onSpeedChange(applyScale);
-        Motion.mountSpeedSetting($('#motion-setting'), { label: '' });
         // オンライン対戦（入口とロビーは netplay-lobby.js の画面）
         this.online = new NetplayLobby({
             title: 'キャリコ',

@@ -5,7 +5,7 @@
 
 import { CARDS, ARTISTS, TYPES, END_COUNT, ROUNDS, MIN_PLAYERS, MAX_PLAYERS } from './cards.js';
 import LocalGameController, { loadSavedGame, clearSavedGame } from './game-controller.js';
-import { CPU_LEVELS, suggest } from './cpu-player.js';
+import { normalizeLevel, suggest } from './cpu-player.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { currentUser, recordResult, outcomeFromWinners } from './netplay/user-stats.js';
@@ -31,9 +31,9 @@ const sortHand = (hand) => [...hand].sort((a, b) => CARDS[a].artist - CARDS[b].a
 function loadSettings() {
     try {
         const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
-        return { count: [3, 4, 5].includes(saved.count) ? saved.count : 4, level: CPU_LEVELS.includes(saved.level) ? saved.level : 'easy' };
+        return { count: [3, 4, 5].includes(saved.count) ? saved.count : 4, level: saved.level === undefined ? 'normal' : normalizeLevel(saved.level) };
     } catch {
-        return { count: 4, level: 'easy' };
+        return { count: 4, level: 'normal' };
     }
 }
 
@@ -80,9 +80,6 @@ export default class UI {
         $('#title-art').innerHTML = titleArtHtml();
         $('#help-body').innerHTML = helpHtml();
         this.bindStatic();
-        // 動きの速さ（普通・速い・なし）。タイトルと、遊び方のダイアログに置く
-        Motion.mountSpeedSetting($('#motion-setting'), { label: '' });
-        Motion.mountSpeedSetting($('#motion-setting-help'), { label: '' });
     }
 
     // ---- 画面の切り替え ----

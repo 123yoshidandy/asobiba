@@ -63,7 +63,7 @@ export default class Game {
     constructor(players, options = {}) {
         if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new Error(`人数は${MIN_PLAYERS}〜${MAX_PLAYERS}人です`);
         const seed = (options.seed ?? Math.floor(Math.random() * 2 ** 32)) >>> 0;
-        this.options = { seed, level: options.level === 'easy' ? 'easy' : 'normal' };
+        this.options = { seed, level: typeof options.level === 'string' ? options.level : 'normal' };
         this.random = createRandom(seed);
         const n = players.length;
         const roles = shuffle([...ROLES_BY_PLAYERS[n]], this.random);

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import Game from '../public/js/game.js';
-import { chooseCommand, runCpuStep, simplestCommand, atLeast, probability } from '../public/js/cpu-player.js';
+import { chooseCommand, runCpuStep, simplestCommand, atLeast, probability, normalizeLevel } from '../public/js/cpu-player.js';
 import { createGameView } from '../public/js/game-view.js';
 import { STAR } from '../public/js/bids.js';
 import { runMatches } from '../scripts/cpu-match.mjs';
@@ -25,7 +25,7 @@ describe('CPU', () => {
 
     it('CPU どうしの試合が、人数（2〜6）・強さ・設定・シードを変えても止まらずに終わる', () => {
         for (const n of [2, 3, 4, 5, 6]) {
-            for (const levels of [Array(n).fill('normal'), Array(n).fill('easy'), Array.from({ length: n }, (_, i) => (i % 2 ? 'easy' : 'normal'))]) {
+            for (const levels of [Array(n).fill('normal'), Array(n).fill('easy'), Array(n).fill('strong'), Array.from({ length: n }, (_, i) => ['easy', 'normal', 'strong'][i % 3])]) {
                 for (const lossOne of [false, true]) {
                     const r = runMatches({ games: 5, levels, seedBase: n * 100, lossOne });
                     expect(r.stuck).toBe(0);
@@ -35,11 +35,22 @@ describe('CPU', () => {
         }
     });
 
-    it('ふつうは、やさしいに勝ち越す（2人・4人）', () => {
-        const two = runMatches({ games: 150, levels: ['normal', 'easy'], seedBase: 7 });
-        expect(two.wins.normal / two.finished).toBeGreaterThan(0.75);
-        const four = runMatches({ games: 120, levels: ['normal', 'easy', 'easy', 'easy'], seedBase: 7 });
-        expect(four.wins.normal / four.finished).toBeGreaterThan(0.45);
+    it('normalizeLevel：古い名前を3つへ読み替える', () => {
+        for (const [id, want] of [['easy', 'easy'], ['practice', 'easy'], ['novice', 'easy'], ['見習い', 'easy'], ['normal', 'normal'], ['strong', 'strong'], ['hard', 'strong'], ['expert', 'strong'], ['master', 'strong'], [undefined, 'normal'], ['x', 'normal']]) {
+            expect(normalizeLevel(id)).toBe(want);
+        }
+    });
+
+    it('やさしい < ふつう < つよい（2人・4人。席を回して勝率を比べる）', () => {
+        const two = runMatches({ games: 100, levels: ['normal', 'easy'], seedBase: 7 });
+        expect(two.wins.normal / two.finished).toBeGreaterThan(0.9);
+        const four = runMatches({ games: 80, levels: ['normal', 'easy', 'easy', 'easy'], seedBase: 7 });
+        expect(four.wins.normal / four.finished).toBeGreaterThan(0.9);
+        const strongTwo = runMatches({ games: 300, levels: ['strong', 'normal'], seedBase: 77 });
+        expect(strongTwo.wins.strong / strongTwo.finished).toBeGreaterThan(0.6);
+        // 3人：公平なら 33%
+        const strongThree = runMatches({ games: 300, levels: ['strong', 'normal', 'normal'], seedBase: 77 });
+        expect(strongThree.wins.strong / strongThree.finished).toBeGreaterThan(0.42);
     });
 
     it('CPU の手は、そのままゲームに受け付けられる', () => {

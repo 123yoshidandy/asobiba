@@ -10,7 +10,8 @@
  *   人数がいれば、最大のつながりのボーナスの見込みも足す（ほかの人のつながりと比べる）
  * - キーストーンに置いて得る自然トークンは NATURE_VALUE 点。自然トークンで別々に取るのは、その分を引いても得なときだけ
  * - 3つ同じの流し直しと、自然トークンでの流し直しは使わない
- * やさしい：半分は今の点の増えだけで選び、半分はでたらめ（置ける場所と向きもでたらめ）
+ * つよい：ふつうの見積もりで、先の動物の見込みを軽くし、自然トークンでの別々取りを控える
+ * やさしい：ほとんど（EASY_SENSIBLE を除く）、取る組・置く場所・向き・トークンの置き場をでたらめに選ぶ。ときどきだけ、ふつうと同じ手を選ぶ
  */
 
 import { createRandom } from './random.js';
@@ -21,12 +22,23 @@ import { scoreAnimal, habitatBonus } from './scoring.js';
 import { corridors } from './habitat.js';
 import { tokenMap } from './score-tools.js';
 
-export const CPU_LEVELS = ['easy', 'normal'];
-const LOOKAHEAD = 0.5;
-const SECOND = 0.25;
-const EDGE = 0.12;
-const NATURE_VALUE = 1.6;
-const SPLIT_COST = 1.4;   // 自然トークンを1つ使う重さ（1点＋使い道の分）
+export const CPU_LEVELS = ['easy', 'normal', 'strong'];
+const EASY_SENSIBLE = 0.15;
+
+// 強さの id を easy / normal / strong にそろえる。旧 id（hard・expert・master…）と入門系は読み替え、知らない値は normal
+export function normalizeLevel(id) {
+    if (id === 'easy' || id === 'normal' || id === 'strong') return id;
+    if (['hard', 'expert', 'master'].includes(id)) return 'strong';
+    if (['practice', 'novice', '見習い'].includes(id)) return 'easy';
+    return 'normal';
+}
+// 見積もりの重み（chooseCommand が強さに合わせて T を切り替える。同期で動くので、入れ替わらない）
+// つよい：先の動物の見込みを軽くし、自然トークンでの別々取りを控える（対戦で比べて決めた。README を参照）
+const TUNING = {
+    normal: { LOOKAHEAD: 0.5, SECOND: 0.25, EDGE: 0.12, NATURE_VALUE: 1.6, SPLIT_COST: 1.4 },
+    strong: { LOOKAHEAD: 0.3, SECOND: 0.25, EDGE: 0.12, NATURE_VALUE: 1.6, SPLIT_COST: 2.0 }
+};
+let T = TUNING.normal;
 
 // ---- 地の計算（ビューから） ----
 
@@ -72,7 +84,7 @@ export function bestRotation(env, tile, q, r) {
 // 地形の値（いちばん大きいつながり＋2番目＋伸びしろ）
 function habitatValue(env, habitat) {
     const groups = corridors(env, habitat).map(g => g.length).sort((a, b) => b - a);
-    return (groups[0] ?? 0) + SECOND * (groups[1] ?? 0);
+    return (groups[0] ?? 0) + T.SECOND * (groups[1] ?? 0);
 }
 
 // 地形ごとの、いちばん大きいつながりの大きさ
@@ -138,7 +150,7 @@ function evaluateNormal(view, seat) {
     const env = me.env;
     const cards = view.cards;
     const left = view.turns - me.turns; // この手番を含む残り
-    const look = LOOKAHEAD * Math.min(1, (left - 1) / 6);
+    const look = T.LOOKAHEAD * Math.min(1, (left - 1) / 6);
     const tokens = tokenMap(env);
     const base = {};
     ANIMALS.forEach(a => { base[a] = animalValue(env, tokens, a, cards[a], look); });
@@ -159,7 +171,7 @@ function evaluateNormal(view, seat) {
         const set = new Set([animal, ...TILES[spot.tile].wildlife, ...extra]);
         const env3 = { ...envX, [k]: { ...spot, token: animal } };
         const gain = valueOf(env3, { ...tokens, [k]: animal }, set) - baseOf(set);
-        return gain + (TILES[spot.tile].keystone ? NATURE_VALUE : 0);
+        return gain + (TILES[spot.tile].keystone ? T.NATURE_VALUE : 0);
     };
 
     const bestExisting = {};
@@ -192,8 +204,8 @@ function evaluateNormal(view, seat) {
                 tile.habitats.forEach(h => {
                     const size = largest(env2, h);
                     hab += habitatValue(env2, h) + bonusOf(h, size) - habBase[h];
-                    hab += EDGE * openEdges(env2, h);
-                    hab -= EDGE * openEdges(env, h);
+                    hab += T.EDGE * openEdges(env2, h);
+                    hab -= T.EDGE * openEdges(env, h);
                 });
                 if (!bestRot || hab > bestRot.hab) bestRot = { rot, hab, env2 };
             });
@@ -206,7 +218,7 @@ function evaluateNormal(view, seat) {
                 const g = tokenGain(animal, k, env2, tile.wildlife);
                 if (g > tok.gain) tok = { gain: g, at: [q, r] };
             }
-            const value = bestRot.hab + tok.gain - (split ? SPLIT_COST : 0);
+            const value = bestRot.hab + tok.gain - (split ? T.SPLIT_COST : 0);
             if (!best || value > best.value) best = { value, command: { type: 'place', tile: t, token: w, q, r, rot: bestRot.rot, at: tok.at } };
         });
         if (best) choices.push(best);
@@ -235,6 +247,7 @@ function openEdges(env, habitat) {
 // ---- やさしい ----
 
 function chooseEasy(view, seat, rand) {
+    if (rand() < EASY_SENSIBLE) return chooseCommand(view, 'normal', rand);
     const me = view.players[seat];
     const env = me.env;
     const spots = openSpots(env);
@@ -242,26 +255,6 @@ function chooseEasy(view, seat, rand) {
     const tileId = view.display.tiles[t];
     const animal = view.display.tokens[t];
     const tile = TILES[tileId];
-    if (rand() < 0.5) {
-        // 今の点の増えだけで選ぶ
-        const tokens = tokenMap(env);
-        let best = null;
-        spots.forEach(([q, r]) => {
-            const rot = bestRotation(env, tile, q, r);
-            const env2 = { ...env, [key(q, r)]: { tile: tileId, rot, token: null } };
-            const hab = tile.habitats.reduce((s, h) => s + largest(env2, h) - largest(env, h), 0);
-            const targets = Object.keys(env2).filter(k => !env2[k].token && TILES[env2[k].tile].wildlife.includes(animal));
-            let tok = { gain: 0, at: null };
-            const now = scoreAnimal(tokens, animal, view.cards[animal]);
-            targets.forEach(k => {
-                const g = scoreAnimal({ ...tokens, [k]: animal }, animal, view.cards[animal]) - now + (TILES[env2[k].tile].keystone ? 1 : 0);
-                if (g > tok.gain || (tok.at === null && g >= 0)) tok = { gain: g, at: parseKey(k) };
-            });
-            const value = hab + tok.gain + rand() * 0.5;
-            if (!best || value > best.value) best = { value, command: { type: 'place', tile: t, token: t, q, r, rot, at: tok.at } };
-        });
-        return best.command;
-    }
     const [q, r] = spots[Math.floor(rand() * spots.length)];
     const rot = tile.habitats.length === 1 ? 0 : Math.floor(rand() * 6);
     const env2 = { ...env, [key(q, r)]: { tile: tileId, rot, token: null } };
@@ -279,19 +272,29 @@ function viewRandom(view) {
 }
 
 // ヒント：自分の番に、CPU（ふつう）が選ぶ置き方。ビュー（自分に見えるもの）だけで決める
+// 最善からこの点差以内の手を、迷いで選ぶ。ふつうは広めにして、ときどき次善の手を選ぶ。ヒントは CPU の強さによらず狭いまま
+export const NEAR = { hint: 0.05, normal: 1, strong: 0.05 };
+
 export function suggest(view) {
-    return chooseCommand(view, 'normal');
+    if (view.phase === 'end' || view.current !== view.you) return null;
+    return decide(view, view.you, 'hint', viewRandom(view));
 }
 
 export function chooseCommand(view, level = 'normal', rand = viewRandom(view)) {
     const seat = view.you;
     if (view.phase === 'end' || view.current !== seat) return null;
+    level = normalizeLevel(level);
     if (level === 'easy') return chooseEasy(view, seat, rand);
+    return decide(view, seat, level, rand);
+}
+
+function decide(view, seat, level, rand) {
+    T = TUNING[level] ?? TUNING.normal;
     const choices = evaluateNormal(view, seat);
     if (!choices.length) return null;
-    // ほぼ同じ値の手は、迷いで選ぶ
+    // 近い値の手は、迷いで選ぶ
     const top = Math.max(...choices.map(c => c.value));
-    const near = choices.filter(c => c.value >= top - 0.05);
+    const near = choices.filter(c => c.value >= top - (NEAR[level] ?? NEAR.normal));
     return near[Math.floor(rand() * near.length)].command;
 }
 
@@ -314,7 +317,7 @@ export function runCpuStep(game, seat = nextCpuSeat(game), level) {
     const view = createGameView(game, seat);
     let command = null;
     try {
-        command = chooseCommand(view, level ?? game.players[seat].cpuLevel ?? 'normal', cpuRandom(game, seat));
+        command = chooseCommand(view, normalizeLevel(level ?? game.players[seat].cpuLevel), cpuRandom(game, seat));
     } catch (error) {
         console.error(error);
     }

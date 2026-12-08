@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import Game from '../public/js/game.js';
-import { chooseCommand, legalPlacements, bestRotation } from '../public/js/cpu-player.js';
+import { chooseCommand, legalPlacements, bestRotation, normalizeLevel } from '../public/js/cpu-player.js';
 import { createGameView } from '../public/js/game-view.js';
 import { TILES } from '../public/js/tiles.js';
 import { scoreEnv } from '../public/js/scoring.js';
@@ -9,7 +9,7 @@ import { playMatch, runMatches, MAX_STEPS, cardsFor } from '../scripts/cpu-match
 describe('CPU どうしの試合', () => {
     for (const count of [1, 2, 3, 4]) {
         it(`${count}人：強さ・得点カード・シードを変えても、止まらずに最後まで進む`, () => {
-            const cases = [[['easy'], 'A', 4], [['easy', 'normal'], 'random', 2], [['normal'], 'BCDBC', 1]];
+            const cases = [[['easy'], 'A', 4], [['easy', 'normal'], 'random', 2], [['normal'], 'BCDBC', 1], [['strong', 'normal'], 'A', 1]];
             for (const [mix, cards, seeds] of cases) {
                 const levels = Array.from({ length: count }, (_, i) => mix[i % mix.length]);
                 for (let seed = 1; seed <= seeds; seed++) {
@@ -25,6 +25,19 @@ describe('CPU どうしの試合', () => {
         const r = runMatches({ games: 10, count: 2, levels: ['easy', 'normal'] });
         expect(r.finished).toBe(10);
         expect(r.wins[1]).toBeGreaterThanOrEqual(9);
+    });
+
+    it('つよいは、ふつうに勝ち越す（決まったシード）', () => {
+        const r = runMatches({ games: 10, count: 2, levels: ['strong', 'normal'] });
+        expect(r.finished).toBe(10);
+        expect(r.wins[0]).toBeGreaterThanOrEqual(7);
+    }, 120000);
+
+    it('強さの id を3段階にそろえる', () => {
+        expect(['easy', 'normal', 'strong'].map(normalizeLevel)).toEqual(['easy', 'normal', 'strong']);
+        ['hard', 'expert', 'master'].forEach(id => expect(normalizeLevel(id)).toBe('strong'));
+        ['practice', 'novice', '見習い'].forEach(id => expect(normalizeLevel(id)).toBe('easy'));
+        [undefined, null, 'random', 'x'].forEach(id => expect(normalizeLevel(id)).toBe('normal'));
     });
 });
 

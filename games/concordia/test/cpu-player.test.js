@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import Game from '../public/js/game.js';
-import { runCpuStep, PROFILES } from '../public/js/cpu-player.js';
+import { runCpuStep, normalizeLevel, PROFILES } from '../public/js/cpu-player.js';
 import { players, snapshot } from './helpers.js';
+import { runMatches } from '../scripts/cpu-match.mjs';
 
 function playOut(game, limit = 3000) {
     let steps = 0;
@@ -48,7 +49,35 @@ describe('CPU', () => {
         expect(JSON.stringify(a.commands)).toBe(JSON.stringify(b.commands));
     });
 
-    it('強さの設定は やさしい・ふつう の2つ', () => {
-        expect(Object.keys(PROFILES).sort()).toEqual(['easy', 'normal']);
+    it('強さの設定は やさしい・ふつう・つよい の3つ', () => {
+        expect(Object.keys(PROFILES).sort()).toEqual(['easy', 'normal', 'strong']);
     });
+
+    it('古い名前は3段階に読み替え、知らない名前はふつうにする', () => {
+        for (const old of ['easy', 'practice', 'novice', '見習い']) expect(normalizeLevel(old)).toBe('easy');
+        for (const old of ['strong', 'hard', 'expert', 'master']) expect(normalizeLevel(old)).toBe('strong');
+        for (const other of ['normal', undefined, null, 'random', 'zzz']) expect(normalizeLevel(other)).toBe('normal');
+    });
+
+    it('旧名（hard）の席も、つよいとして最後まで進む', () => {
+        const game = playOut(new Game(players(3, true).map((p, i) => ({ ...p, cpuLevel: ['hard', 'easy', 'practice'][i] })), { seed: 21 }));
+        expect(game.isOver()).toBe(true);
+    });
+
+    it('やさしい < ふつう（同じシードの3人戦で、ふつうの得点が大きく上回る）', () => {
+        const total = [0, 0];
+        [1, 2, 3].forEach(seed => {
+            const game = playOut(new Game(players(3, true).map((p, i) => ({ ...p, cpuLevel: i === 0 ? 'normal' : 'easy' })), { seed }));
+            expect(game.isOver()).toBe(true);
+            total[0] += game.results.find(r => r.id === 0).total;
+            total[1] += game.results.filter(r => r.id !== 0).reduce((s, r) => s + r.total, 0) / 2;
+        });
+        expect(total[0]).toBeGreaterThan(total[1] * 1.5);
+    });
+
+    it('ふつう < つよい（2人戦、席を入れ替えて、決まったシード）', () => {
+        const r = runMatches({ games: 40, profiles: ['strong', 'normal'], seedBase: 1 });
+        expect(r.finished).toBe(40);
+        expect(r.wins.strong).toBeGreaterThanOrEqual(26);
+    }, 120000);
 });

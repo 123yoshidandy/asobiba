@@ -9,7 +9,7 @@
  */
 
 import LocalGameController, { loadSavedGame, clearSavedGame } from './game-controller.js';
-import { CPU_LEVELS, suggest } from './cpu-player.js';
+import { normalizeLevel, suggest } from './cpu-player.js';
 import { music } from './music.js';
 import * as Motion from './motion/motion.js';
 import * as PieceMotion from './piece-motion.js';
@@ -40,10 +40,10 @@ function loadSettings() {
         const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
         return {
             count: [2, 3, 4].includes(saved.count) ? saved.count : 2,
-            level: CPU_LEVELS.includes(saved.level) ? saved.level : 'easy'
+            level: saved.level ? normalizeLevel(saved.level) : 'normal'
         };
     } catch {
-        return { count: 2, level: 'easy' };
+        return { count: 2, level: 'normal' };
     }
 }
 
@@ -67,7 +67,6 @@ export default class UI {
         this.cancelResult = null;
         $('#symbols').innerHTML = symbolsSvg();
         this.bindStatic();
-        Motion.mountSpeedSetting($('#motion-setting'), { label: '' });
         // オンライン対戦（入口とロビーは netplay-lobby.js の画面）
         this.online = new NetplayLobby({
             title: 'チグリス・ユーフラテス',

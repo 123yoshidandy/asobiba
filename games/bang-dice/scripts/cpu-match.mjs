@@ -1,7 +1,7 @@
 /**
  * CPU 同士を多数回対戦させて、役割ごとの勝率・手番の数・進まなくなった試合を数える
- * 使い方: node scripts/cpu-match.mjs [試合数] [人数] [強さ（normal・easy・mixed）]
- *   mixed は、席ごとに強さを交互に変え、同じ役割での「ふつう」と「やさしい」の勝率を比べる
+ * 使い方: node scripts/cpu-match.mjs [試合数] [人数] [強さ（easy・normal・strong・mixed・strong+normal のように + でつないだ2つ）]
+ *   mixed（easy+normal）や a+b は、席ごとに強さを交互に変え、同じ役割での2つの強さの勝率を比べる
  *   例: node scripts/cpu-match.mjs 1000 5 normal
  */
 
@@ -25,7 +25,8 @@ export function runMatches({ games, count, level = 'normal', seedBase = 1 }) {
     const result = { finished: 0, stuck: 0, turns: [], sides: {}, roles: {} };
     for (let i = 0; i < games; i++) {
         const seed = seedBase + i;
-        const levels = Array.from({ length: count }, (_, seat) => (level === 'mixed' ? ((seat + i) % 2 ? 'easy' : 'normal') : level));
+        const pair = (level === 'mixed' ? 'easy+normal' : level).split('+');
+        const levels = Array.from({ length: count }, (_, seat) => (pair.length === 2 ? pair[(seat + i) % 2] : level));
         const game = playMatch({ count, levels, seed });
         if (!game.isOver()) {
             result.stuck++;
@@ -58,6 +59,6 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     console.log('勝った側：' + Object.entries(r.sides).map(([k, v]) => `${sideNames[k] ?? k} ${pct(v, r.finished)}`).join('・'));
     console.log('役割ごとの勝率：' + Object.entries(r.roles).sort().map(([k, v]) => {
         const [role, lv] = k.split(':');
-        return `${ROLE_NAMES[role]}${level === 'mixed' ? `（${lv === 'easy' ? 'やさしい' : 'ふつう'}）` : ''} ${pct(v.won, v.total)}`;
+        return `${ROLE_NAMES[role]}${level.includes('+') || level === 'mixed' ? `（${{ easy: 'やさしい', normal: 'ふつう', strong: 'つよい' }[lv] ?? lv}）` : ''} ${pct(v.won, v.total)}`;
     }).join('・'));
 }

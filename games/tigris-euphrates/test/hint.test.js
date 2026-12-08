@@ -4,7 +4,7 @@ import { createGameView } from '../public/js/game-view.js';
 import { newGame, snapshot } from './helpers.js';
 
 describe('ヒント（suggest）', () => {
-    it('人が答える番に、CPU（ふつう）と同じ手をすすめ、その手が通る（ゲームの終わりまで）', () => {
+    it('人が答える番に、揺れの小さい前のふつうの手をすすめ、その手が通る（ゲームの終わりまで）', () => {
         const game = newGame(3, 5);
         let suggested = 0;
         for (let i = 0; i < 4000 && !game.isOver(); i++) {
@@ -13,7 +13,8 @@ describe('ヒント（suggest）', () => {
                 const before = snapshot(game);
                 const command = suggest(view);
                 expect(snapshot(game)).toBe(before); // すすめるだけでは状態を変えない
-                expect(command).toEqual(chooseCommand(view, 'normal'));
+                expect(suggest(view)).toEqual(command); // 同じ局面なら同じ手（CPU の強さによらない）
+                expect(command).toBeTruthy();
                 if (game.applyCommand(0, command)) suggested++;
                 else {
                     game.players[0].isCPU = true;

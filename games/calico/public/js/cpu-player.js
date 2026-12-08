@@ -11,7 +11,8 @@
  * - 置く：置いたあとの値に、手札に残す1枚の次の手番の伸びを keep 倍して足す
  * - 取る：市場の3枚それぞれについて、手札の1枚と合わせた2枚の「どちらを先に置くか」まで見て比べる
  * - 目標タイルは、点と合わせやすさ（EASE）を掛けた値の高い3枚を選ぶ
- * やさしい：半分はすぐ取れる点だけで選び、半分はでたらめ
+ * つよい：ふつうの評価で、置くときに「このあと市場から取れる3枚」まで見て、次の手番の置き方を比べる
+ * やさしい：ほとんど（EASY_SENSIBLE を除く）合法な手からでたらめに選ぶ。ときどきだけ、ふつうと同じ手を選ぶ
  */
 
 import { createRandom } from './random.js';
@@ -20,9 +21,20 @@ import { TILES, GOALS, CATS, COLORS, BUTTON_POINTS, RAINBOW_POINTS } from './dat
 import { OPEN_CELLS, NEIGHBORS, GOAL_CELLS, BORDER } from './board.js';
 import { groupAt, patchAt, awardsFor, goalFeasible, catFits } from './scoring.js';
 
-export const CPU_LEVELS = ['easy', 'normal'];
+export const CPU_LEVELS = ['easy', 'normal', 'strong'];
+const EASY_SENSIBLE = 0.15;
+
+// 強さの id を easy / normal / strong にそろえる。旧 id（hard・expert・master…）と入門系は読み替え、知らない値は normal
+export function normalizeLevel(id) {
+    if (id === 'easy' || id === 'normal' || id === 'strong') return id;
+    if (['hard', 'expert', 'master'].includes(id)) return 'strong';
+    if (['practice', 'novice', '見習い'].includes(id)) return 'easy';
+    return 'normal';
+}
 // 見込みの重み（scripts で比べて決めた。README を参照）
 export const TUNING = { buttonHope: 0.55, catHope: 0.5, goalBase: 0.12, goalGrow: 0.9, rainbow: 0.5, keep: 0.8 };
+// 手の評価に足す揺れ（点）。ふつうは大きめにして、ときどき次善の手を選ぶ。ヒントは CPU の強さによらず小さいまま
+export const NOISE = { hint: 0.01, normal: 3, strong: 0.01 };
 const EASE = { aabbcd: 0.9, aaabbc: 0.8, aabbcc: 0.7, diff: 0.55, aaabbb: 0.55, aaaabb: 0.5 };
 
 // ---- 盤の値 ----
@@ -117,7 +129,7 @@ function bestCell(player, cats, tileId) {
 
 function chooseGoals(view, level, rand) {
     const offered = view.players[view.you].offered;
-    const order = offered.map((g, i) => ({ i, v: level === 'easy' ? rand() : GOALS[g].one * EASE[g] + rand() * 0.01 }))
+    const order = offered.map((g, i) => ({ i, v: GOALS[g].one * EASE[g] + rand() * 0.01 }))
         .sort((a, b) => b.v - a.v);
     return { type: 'goals', pick: order.slice(0, 3).map(o => o.i) };
 }
@@ -132,42 +144,90 @@ function viewRandom(view) {
 
 // ヒント：自分が操作する番に、CPU（ふつう）が選ぶ操作。ビュー（自分に見えるもの）だけで決める
 export function suggest(view) {
-    return chooseCommand(view, 'normal');
+    if (!view.answering.includes(view.you)) return null;
+    return decide(view, 'hint', viewRandom(view));
+}
+
+// やさしい：合法な手からでたらめに選ぶ（ときどきだけ、ふつうの手）
+function chooseEasy(view, rand) {
+    if (rand() < EASY_SENSIBLE) return chooseCommand(view, 'normal', rand);
+    const me = view.players[view.you];
+    if (view.phase === 'goals') {
+        const idx = view.players[view.you].offered.map((_, i) => i);
+        const pick = [];
+        while (pick.length < 3 && idx.length > 0) pick.push(idx.splice(Math.floor(rand() * idx.length), 1)[0]);
+        return { type: 'goals', pick };
+    }
+    if (view.phase === 'place') {
+        const cells = openCells(me);
+        return { type: 'place', hand: Math.floor(rand() * me.hand.length), cell: cells[Math.floor(rand() * cells.length)] };
+    }
+    if (view.phase === 'take') {
+        const choices = view.market.map((tileId, market) => ({ tileId, market })).filter(x => x.tileId != null);
+        return { type: 'take', market: choices[Math.floor(rand() * choices.length)].market };
+    }
+    return null;
+}
+
+// つよい：置いたあと、市場から取る1枚（見えている）まで含めて、次の手番の値を見る
+function nextTurnValue(me, cats, afterPlayer, kept, market) {
+    let best = -Infinity;
+    market.forEach((tileId) => {
+        if (tileId == null) return;
+        [[tileId, kept], [kept, tileId]].forEach(([first, second]) => {
+            if (first == null) return;
+            const b = bestCell(afterPlayer, cats, first);
+            if (!b) return;
+            let value = b.value;
+            if (second != null) {
+                const c = bestCell(afterPlace(afterPlayer, cats, first, b.cell), cats, second);
+                if (c) value += TUNING.keep * (c.value - b.value);
+            }
+            best = Math.max(best, value);
+        });
+    });
+    return best;
 }
 
 export function chooseCommand(view, level = 'normal', rand = viewRandom(view)) {
     const seat = view.you;
     if (!view.answering.includes(seat)) return null;
+    level = normalizeLevel(level);
+    if (level === 'easy') return chooseEasy(view, rand);
+    return decide(view, level, rand);
+}
+
+function decide(view, level, rand) {
+    const seat = view.you;
+    const noise = NOISE[level] ?? NOISE.normal;
     const me = view.players[seat];
     if (view.phase === 'goals') return chooseGoals(view, level, rand);
     const cats = view.cats;
     if (view.phase === 'place') {
         const cells = openCells(me);
-        if (level === 'easy' && rand() < 0.5) {
-            return { type: 'place', hand: Math.floor(rand() * me.hand.length), cell: cells[Math.floor(rand() * cells.length)] };
-        }
         let best = null;
         me.hand.forEach((tileId, hand) => cells.forEach(cell => {
             const next = afterPlace(me, cats, tileId, cell);
-            let v;
-            if (level === 'easy') v = next.buttons.length * 3 + next.cats.length * 4 + rand();
-            else {
-                v = estimate(next, cats);
-                // 手札に残す1枚の、次の手番の伸び
-                const kept = me.hand[1 - hand];
-                if (kept != null && TUNING.keep > 0 && cells.length > 1) {
+            let v = estimate(next, cats);
+            // 手札に残す1枚の、次の手番の伸び
+            const kept = me.hand[1 - hand];
+            if (kept != null && TUNING.keep > 0 && cells.length > 1) {
+                if (level === 'strong') {
+                    const nv = nextTurnValue(me, cats, next, kept, view.market);
+                    if (nv > -Infinity) v += TUNING.keep * (nv - v);
+                } else {
                     const b = bestCell(next, cats, kept);
                     if (b) v += TUNING.keep * (b.value - v);
                 }
-                v += rand() * 0.01;
             }
+            v += rand() * noise;
             if (!best || v > best.value) best = { value: v, command: { type: 'place', hand, cell } };
         }));
         return best.command;
     }
     if (view.phase === 'take') {
         const choices = view.market.map((tileId, market) => ({ tileId, market })).filter(x => x.tileId != null);
-        if (level === 'easy' || openCells(me).length === 0) return { type: 'take', market: choices[Math.floor(rand() * choices.length)].market };
+        if (openCells(me).length === 0) return { type: 'take', market: choices[Math.floor(rand() * choices.length)].market };
         let best = null;
         const held = me.hand[0];
         choices.forEach(({ tileId, market }) => {
@@ -185,7 +245,7 @@ export function chooseCommand(view, level = 'normal', rand = viewRandom(view)) {
                 }
                 v = Math.max(v, value);
             });
-            v += rand() * 0.01;
+            v += rand() * noise;
             if (!best || v > best.value) best = { value: v, market };
         });
         return { type: 'take', market: best.market };
@@ -212,7 +272,7 @@ export function runCpuStep(game, seat = nextCpuSeat(game), level) {
     const view = createGameView(game, seat);
     let command = null;
     try {
-        command = chooseCommand(view, level ?? game.players[seat].cpuLevel ?? 'normal', cpuRandom(game, seat));
+        command = chooseCommand(view, normalizeLevel(level ?? game.players[seat].cpuLevel), cpuRandom(game, seat));
     } catch (error) {
         console.error(error);
     }

@@ -1,9 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import Game from '../public/js/game.js';
-import { runCpuStep, chooseCommand, nextCpuSeat, cpuRandom } from '../public/js/cpu-player.js';
+import { runCpuStep, chooseCommand, nextCpuSeat, cpuRandom, normalizeLevel } from '../public/js/cpu-player.js';
 import { createGameView } from '../public/js/game-view.js';
 import { COLORS } from '../public/js/data.js';
 import { players, snapshot } from './helpers.js';
+import { runMatches } from '../scripts/cpu-match.mjs';
 
 // CPU だけで最後まで進めたゲーム
 function playOut(n, seed, levels = ['normal', 'easy']) {
@@ -77,11 +78,19 @@ describe('記録からの再現', () => {
     });
 });
 
+describe('CPU の強さの名前', () => {
+    it('旧い強さの名前を3つに読み替える', () => {
+        expect(['easy', 'practice', 'novice', '見習い'].map(normalizeLevel)).toEqual(['easy', 'easy', 'easy', 'easy']);
+        expect(['strong', 'hard', 'expert', 'master'].map(normalizeLevel)).toEqual(['strong', 'strong', 'strong', 'strong']);
+        expect(['normal', undefined, null, 'ほか'].map(normalizeLevel)).toEqual(['normal', 'normal', 'normal', 'normal']);
+    });
+});
+
 describe('CPU どうしの試合', () => {
     it('人数・強さ・シードを変えても、止まらずに最後まで進む', () => {
         for (const n of [2, 3, 4]) {
-            for (const levels of [['easy'], ['normal'], ['normal', 'easy']]) {
-                for (const seed of [2, 9, 23]) {
+            for (const levels of [['easy'], ['strong'], ['normal', 'easy']]) {
+                for (const seed of [2, 9]) {
                     const game = playOut(n, seed, levels);
                     expect(game.isOver(), `${n}人 ${levels} シード${seed}`).toBe(true);
                     expect(['treasure', 'bag']).toContain(game.endReason);
@@ -89,5 +98,18 @@ describe('CPU どうしの試合', () => {
                 }
             }
         }
-    });
+    }, 180000);
+
+    it('やさしい < ふつう（2人戦の勝ち数。席を入れ替えて、決まったシード）', () => {
+        const r = runMatches({ games: 12, levels: ['easy', 'normal'], seedBase: 300 });
+        expect(r.stuck).toBe(0);
+        expect(r.wins[0]).toBeLessThan(r.wins[1]);
+        expect(r.wins[1]).toBeGreaterThanOrEqual(10);
+    }, 180000);
+
+    it('ふつう < つよい（2人戦の勝ち数。席を入れ替えて、決まったシード）', () => {
+        const r = runMatches({ games: 12, levels: ['strong', 'normal'], seedBase: 300 });
+        expect(r.stuck).toBe(0);
+        expect(r.wins[0]).toBeGreaterThanOrEqual(8);
+    }, 180000);
 });

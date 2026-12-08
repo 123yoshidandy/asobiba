@@ -346,7 +346,3 @@ dialog h2:focus-visible { outline: none; }
     .status { gap: 5px; }
 }
 
-/* 動きの速さ（js/motion/motion.js の切り替え）を、ほかの選択肢と同じ見た目にする */
-#motion-setting .motion-speed-options { display: inline-flex; border: none; gap: 2px; padding: 3px; border-radius: 10px; background: rgba(84, 104, 72, .14); }
-#motion-setting .motion-speed button { justify-content: center; min-width: 64px; height: 36px; padding: 0 8px; border: none; border-radius: 8px; background: none; color: var(--muted); font-size: 15px; font-weight: 800; cursor: pointer; }
-#motion-setting .motion-speed button[aria-pressed="true"] { color: #fff; background: var(--moss); }

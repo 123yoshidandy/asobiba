@@ -8,7 +8,8 @@
  * - 味方らしい人を撃つ → 敵らしい。敵らしい人を撃つ → 味方らしい（回復はその逆）
  * 自分の役割から、各人をどれだけ倒したいか（hostility）を決め、ダイスを残す・撃つ相手・回復する相手を選ぶ
  *
- * 強さ：ふつう（normal）とやさしい（easy）。やさしいは、推測を保安官への行動だけにし、ときどき手を誤る
+ * 強さ：やさしい（easy）・ふつう（normal）・つよい（strong）
+ *   やさしいは、1割ほどだけふつうの手を選び、あとは打てる手からでたらめに選ぶ。つよいは、公開の行動から、分からない人の役割を確率で推測する（残りの役割の並べ方すべてについて、行動の確からしさで重みを付ける）
  * CPU の判断にはゲームの乱数を使わない（記録の再現がずれるため）。状態から作った別の乱数を使う
  */
 
@@ -18,9 +19,20 @@ import { createGameView } from './game-view.js';
 import { TARGET_OF } from './game.js';
 
 export const LEVELS = {
-    normal: { inference: true, mistake: 0, wildTarget: 0 },
-    easy: { inference: false, mistake: 0.3, wildTarget: 0.35 }
+    hint: { inference: true, mistake: 0, wildTarget: 0 }, // ヒント（CPU の強さによらない。前のふつうと同じ）
+    // ふつう：3割の手を、打てる手から無作為に選ぶ（つよいとの差をつける）
+    normal: { inference: true, mistake: 0, wildTarget: 0, blunder: 0.3 },
+    strong: { inference: true, mistake: 0, wildTarget: 0, posterior: true },
+    easy: { inference: false, mistake: 0, wildTarget: 0, random: true, sensible: 0.1 }
 };
+export const CPU_LEVELS = ['easy', 'normal', 'strong'];
+
+// 強さの名前を今の3つへ読み替える（保存・設定から読むとき）。知らない名前は normal
+export function normalizeLevel(id) {
+    if (id === 'easy' || id === 'practice' || id === 'novice' || id === '見習い') return 'easy';
+    if (id === 'strong' || id === 'hard' || id === 'expert' || id === 'master') return 'strong';
+    return 'normal';
+}
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
@@ -54,10 +66,97 @@ export function suspicions(view, level = 'normal') {
     return s;
 }
 
+// ---- つよい：役割の確率で推測する ----
+
+// 公開の行動をする人が、相手の役割ごとに、その行動をとる確からしさ（役割ごとの目安）
+const SHOT_LIKELY = {
+    sheriff: { sheriff: 0, deputy: 0.1, outlaw: 0.45, renegade: 0.35 },
+    deputy: { sheriff: 0.03, deputy: 0.12, outlaw: 0.5, renegade: 0.35 },
+    outlaw: { sheriff: 0.75, deputy: 0.35, outlaw: 0.1, renegade: 0.3 },
+    renegade: { sheriff: 0.2, deputy: 0.35, outlaw: 0.4, renegade: 0.2 }
+};
+const BEER_LIKELY = {
+    sheriff: { sheriff: 0, deputy: 0.35, outlaw: 0.05, renegade: 0.15 },
+    deputy: { sheriff: 0.6, deputy: 0.35, outlaw: 0.05, renegade: 0.15 },
+    outlaw: { sheriff: 0.03, deputy: 0.05, outlaw: 0.4, renegade: 0.15 },
+    renegade: { sheriff: 0.25, deputy: 0.15, outlaw: 0.1, renegade: 0.1 }
+};
+const GATLING_LIKELY = { deputy: 0.1, outlaw: 0.5, renegade: 0.4 };
+// 自分の役割から見て、相手がその役割のときに倒したい度合い
+const WANT = {
+    sheriff: { sheriff: 0, deputy: -6, outlaw: 6, renegade: 3 },
+    deputy: { sheriff: -10, deputy: -6, outlaw: 6, renegade: 3 },
+    outlaw: { sheriff: 10, deputy: 5, outlaw: -4.5, renegade: 0.5 },
+    renegade: { sheriff: 0, deputy: 1, outlaw: 4, renegade: 1 }
+};
+
+// 分からない人の役割を、残りの役割の並べ方すべてについて、公開の行動の確からしさで重みを付けて数える（0〜1 の確率）
+export function rolePosterior(view) {
+    const players = view.players;
+    const pool = { deputy: 0, outlaw: 0, renegade: 0, sheriff: 0 };
+    (ROLES_BY_PLAYERS[players.length] ?? []).forEach(r => { pool[r]++; });
+    players.forEach(p => { if (p.role) pool[p.role]--; });
+    const unknown = players.filter(p => !p.role).map(p => p.id);
+    const result = players.map(() => ({ sheriff: 0, deputy: 0, outlaw: 0, renegade: 0 }));
+    players.forEach((p, i) => { if (p.role) result[i][p.role] = 1; });
+    if (unknown.length === 0) return result;
+    const assign = new Map();
+    const roleOf = (i) => players[i].role ?? assign.get(i);
+    const weightOf = () => {
+        let w = 1;
+        for (const act of view.acts) {
+            const a = act.from;
+            const ra = roleOf(a);
+            if (a === view.you || players[a].role) continue; // 役割が見えている人の行動は、推測に使わない
+            if (act.type === 'shot') w *= SHOT_LIKELY[ra][roleOf(act.to)] ** Math.min(2, act.amount ?? 1) + 0.02;
+            else if (act.type === 'beer' && act.to !== a) w *= BEER_LIKELY[ra][roleOf(act.to)] + 0.02;
+            else if (act.type === 'gatling') w *= (GATLING_LIKELY[ra] ?? 0.3) + 0.02;
+        }
+        return w;
+    };
+    let total = 0;
+    const recurse = (k) => {
+        if (k === unknown.length) {
+            const w = weightOf();
+            total += w;
+            unknown.forEach(i => { result[i][assign.get(i)] += w; });
+            return;
+        }
+        for (const r of ['deputy', 'outlaw', 'renegade', 'sheriff']) {
+            if (pool[r] <= 0) continue;
+            pool[r]--;
+            assign.set(unknown[k], r);
+            recurse(k + 1);
+            pool[r]++;
+        }
+        assign.delete(unknown[k]);
+    };
+    recurse(0);
+    if (total > 0) unknown.forEach(i => { Object.keys(result[i]).forEach(r => { result[i][r] /= total; }); });
+    return result;
+}
+
+// つよい：役割の確率から、各人を倒したい度合いを出す
+function hostilitiesByPosterior(view) {
+    const me = view.you;
+    const myRole = view.players[me].role;
+    const alive = view.players.filter(p => p.alive);
+    const post = rolePosterior(view);
+    return view.players.map((p, i) => {
+        if (i === me) return -8;
+        if (!p.alive) return 0;
+        if (p.role === 'sheriff' && myRole === 'renegade') return alive.length > 2 ? -3 : 10;
+        const want = WANT[myRole];
+        if (!want) return 0;
+        return Object.entries(post[i]).reduce((sum, [role, prob]) => sum + prob * want[role], 0);
+    });
+}
+
 // 自分から見て、各人をどれだけ倒したいか（＋：倒したい、−：守りたい）
 export function hostilities(view, level = 'normal') {
     const me = view.you;
     const myRole = view.players[me].role;
+    if (LEVELS[level]?.posterior && !view.threePlayer) return hostilitiesByPosterior(view);
     const s = suspicions(view, level);
     const alive = view.players.filter(p => p.alive);
     // まだ分からない役割の残り（配った役割から、見えている役割を引く）。ふつうの CPU は、これで推測を補う
@@ -135,13 +234,54 @@ function viewRandom(view) {
 // ビューから、次の操作を1つ決める（操作する番でなければ null）
 // ヒント：自分の番に、CPU（ふつう）が選ぶ操作。ビュー（自分に見えるもの）だけで決めるので、隠れた役は使わない
 export function suggest(view) {
-    return chooseCommand(view, 'normal');
+    if (view.phase === 'end' || !view.actors.includes(view.you)) return null;
+    return decide(view, 'hint', viewRandom(view));
+}
+
+// やさしい：打てる手（操作する番の人に見えている選択肢）からでたらめに選ぶ
+function randomCommand(view, random) {
+    const pick = (list) => list[Math.floor(random() * list.length)];
+    const alive = view.players.filter(p => p.alive).map(p => p.id);
+    if (view.pending) return { type: view.pending.type, arrows: Math.floor(random() * (view.pending.max + 1)) };
+    const t = view.turn;
+    if (t.stage === 'sid') return { type: 'sid', target: pick(alive) };
+    if (t.stage === 'roll') {
+        if (t.rolls === 0) return { type: 'roll', dice: [0, 1, 2, 3, 4] };
+        const me = view.players[view.you];
+        const free = [0, 1, 2, 3, 4].filter(i => t.dice[i] !== 'dynamite' || me.character === 'blackjack');
+        const dice = free.filter(() => random() < 0.5);
+        return dice.length === 0 || random() < 0.2 ? { type: 'stop' } : { type: 'roll', dice };
+    }
+    const opts = view.options;
+    if (opts.shots.length > 0) {
+        const die = pick(opts.shots);
+        return { type: 'shoot', die, target: pick(opts.targets[die]), double: null };
+    }
+    if (opts.beers.length > 0) return { type: 'beer', die: pick(opts.beers), target: pick(alive) };
+    if (opts.kits.length > 0) return { type: 'kit', die: pick(opts.kits), target: null };
+    return null;
 }
 
 export function chooseCommand(view, level = 'normal', random = viewRandom(view)) {
     const me = view.you;
     if (view.phase === 'end' || !view.actors.includes(me)) return null;
-    const conf = LEVELS[level] ?? LEVELS.normal;
+    level = normalizeLevel(level);
+    if (LEVELS[level].random) {
+        // 1割ほどはふつうの手
+        if (random() >= LEVELS[level].sensible) return randomCommand(view, random) ?? decide(view, 'normal', random);
+        level = 'normal';
+    }
+    return decide(view, level, random);
+}
+
+function decide(view, level, random) {
+    const me = view.you;
+    const conf = LEVELS[level];
+    // ふつうは、ときどき（blunder の割合）打てる手から無作為に選ぶ
+    if (conf.blunder && random() < conf.blunder) {
+        const wild = randomCommand(view, random);
+        if (wild) return wild;
+    }
     const host = hostilities(view, level);
     const players = view.players;
     const myself = players[me];

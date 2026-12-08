@@ -1,6 +1,6 @@
 /**
  * CPU 同士を多数回対戦させて、勝率と点を数える
- * 使い方: node scripts/cpu-match.mjs [試合数] [人数] [席ごとの強さ（easy,normal）] [得点カード（A・random・例 ABCDA）]
+ * 使い方: node scripts/cpu-match.mjs [試合数] [人数] [席ごとの強さ（easy,normal,strong）] [得点カード（A・random・例 ABCDA）]
  *   例: node scripts/cpu-match.mjs 100 2 easy,normal
  * 席の並びによる有利・不利をならすため、最初の人は試合ごとに入れ替える。同点で勝ちを分け合ったら、勝ちを人数で割って数える
  * random は試合ごとにカードを選び直す（シードから決める）
