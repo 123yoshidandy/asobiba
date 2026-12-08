@@ -13,7 +13,7 @@
 
 import { createRace, applyRaceCommand, raceView, scheduleCpu, finishIfDone, nextIndex, standings, defaultRaceSettings, RACE_COUNTS } from './race.js';
 import { getType, DIFFICULTY_IDS } from './puzzles/registry.js';
-import { CPU_LEVEL_IDS } from './cpu-player.js';
+import { normalizeLevel } from './cpu-player.js';
 
 export function createRaceDefinition({ GameError }) {
     return {
@@ -30,8 +30,8 @@ export function createRaceDefinition({ GameError }) {
                 if (!DIFFICULTY_IDS.includes(next.difficulty)) throw new GameError('難しさを選んでください');
                 next.count = Number(next.count);
                 if (!RACE_COUNTS.includes(next.count)) throw new GameError(`問題の数は ${RACE_COUNTS.join('・')} から選んでください`);
-                if (!CPU_LEVEL_IDS.includes(next.cpuLevel)) throw new GameError('CPU の強さを選んでください');
-                return { difficulty: next.difficulty, count: next.count, cpuLevel: next.cpuLevel };
+                // 昔の部屋の設定（hard など）も読めるように、今の3つに直す
+                return { difficulty: next.difficulty, count: next.count, cpuLevel: normalizeLevel(next.cpuLevel) };
             }
         },
 

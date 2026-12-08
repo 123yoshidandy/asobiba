@@ -114,7 +114,7 @@ a.link { display: inline-flex; align-items: center; }
 .racer-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .racer.me .racer-name { font-weight: 700; }
 .racer-bar { height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; }
-.racer-bar i { display: block; height: 100%; background: var(--accent); border-radius: 4px; transition: width .3s; }
+.racer-bar i { display: block; height: 100%; background: var(--accent); border-radius: 4px; transition: width calc(.3s * var(--motion-scale, 1)); }
 .racer.cpu .racer-bar i { background: var(--ink-soft); }
 .racer-time { text-align: right; font-variant-numeric: tabular-nums; color: var(--ink-soft); }
 .status { display: flex; align-items: center; gap: 6px; padding: 4px 12px; min-height: 34px; }
@@ -131,7 +131,7 @@ a.link { display: inline-flex; align-items: center; }
 .overlay-text { font-size: 26px; font-weight: 800; color: var(--accent-strong); letter-spacing: .08em; }
 .overlay-sub { margin-top: 4px; font-size: 13px; color: var(--ink-soft); }
 .overlay-sub:empty { display: none; }
-.overlay.pop .overlay-card { animation: pop .35s ease-out backwards; }
+.overlay.pop .overlay-card { animation: pop calc(.35s * var(--motion-scale, 1)) ease-out backwards; }
 @keyframes pop { from { transform: scale(.85); opacity: 0; } }
 
 /* ---------- ダイアログ ---------- */

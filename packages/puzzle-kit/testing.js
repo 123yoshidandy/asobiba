@@ -225,6 +225,32 @@ export function testRace({ definition, type, race, session }) {
         return { server, clients };
     }
 
+    const { CPU_LEVELS, normalizeLevel } = race;
+
+    describe('CPU の強さ', () => {
+        it('名前はやさしい・ふつう・つよいの3つで、昔の名前は読むときに直る', () => {
+            expect(CPU_LEVELS.map(l => [l.id, l.label])).toEqual([['easy', 'やさしい'], ['normal', 'ふつう'], ['strong', 'つよい']]);
+            expect(['easy', 'normal', 'strong', 'hard', 'expert', 'novice', undefined, null, 'x'].map(normalizeLevel))
+                .toEqual(['easy', 'normal', 'strong', 'strong', 'strong', 'normal', 'normal', 'normal', 'normal']);
+        });
+
+        it('同じシードなら、解き終わる時刻は やさしい > ふつう > つよい の順に遅く、やさしいはふつうの3倍以上', () => {
+            const finish = (cpuLevel) => {
+                const game = race.createRace({
+                    players: [{ name: 'あお' }, { name: 'CPU', isCPU: true }],
+                    settings: { difficulty: 'normal', count: 3, cpuLevel },
+                    random: createRandom(12345),
+                    now: 0
+                });
+                return game.players[1].solvedAt.at(-1);
+            };
+            const [easy, normal, strong] = ['easy', 'normal', 'strong'].map(finish);
+            expect(easy).toBeGreaterThan(normal);
+            expect(normal).toBeGreaterThan(strong);
+            expect(easy / normal).toBeGreaterThanOrEqual(3);
+        });
+    });
+
     describe('オンライン対戦（早解きレース）', () => {
         it('全員に同じ問題が届き、ビューにシードも答えも入らない', async () => {
             const { clients } = await startRace();
@@ -270,6 +296,7 @@ export function testRace({ definition, type, race, session }) {
             const server = createTestServer(definition);
             const [a] = await server.createRoom(['あお']);
             await a.send('setSettings', { settings: { count: 3, difficulty: 'easy', cpuLevel: 'hard' } });
+            expect(a.last('lobby').settings.cpuLevel).toBe('strong');
             await a.send('addCpu');
             await a.send('start');
             const view = a.last('state').view;
