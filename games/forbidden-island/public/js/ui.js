@@ -6,7 +6,7 @@
 
 import LocalGameController, { loadSavedGame, clearSavedGame, CPU_STEP_DELAY_MS } from './game-controller.js';
 import { MIN_PLAYERS, MAX_PLAYERS, END_REASONS, FLOODED } from './game.js';
-import { TILES, TREASURES, TREASURE_KEYS, ROLE, LEVELS, SPECIALS, MAX_WATER, FLOOD_RATES, HAND_LIMIT, FOOLS, isTreasureCard, cardName } from './data.js';
+import { TILES, TREASURES, TREASURE_KEYS, ROLE, LEVELS, RISES, SPECIALS, MAX_WATER, FLOOD_RATES, HAND_LIMIT, FOOLS, isTreasureCard, cardName } from './data.js';
 import { islandHtml, titleArtHtml, treasureIcon, pawnHtml, viewGame } from './board.js';
 import { HELP_HTML } from './help.js';
 import { music } from './music.js';
@@ -64,10 +64,11 @@ function loadSettings() {
         return {
             count: Number.isInteger(s.count) && s.count >= MIN_PLAYERS && s.count <= MAX_PLAYERS ? s.count : 2,
             level: Object.hasOwn(LEVELS, s.level) ? s.level : 'novice',
+            rise: RISES.some(r => r.value === s.rise) ? s.rise : 0,
             mode: s.mode === 'all' ? 'all' : 'team'
         };
     } catch {
-        return { count: 2, level: 'novice', mode: 'team' };
+        return { count: 2, level: 'novice', rise: 0, mode: 'team' };
     }
 }
 
@@ -108,7 +109,10 @@ export default class UI {
             cpuStepDelayMs: CPU_STEP_DELAY_MS,
             minPlayers: MIN_PLAYERS,
             maxPlayers: MAX_PLAYERS,
-            settings: [{ key: 'level', label: '難易度', options: LEVEL_KEYS.map(value => ({ value, label: LEVELS[value].name })) }],
+            settings: [
+                { key: 'level', label: '難易度', options: LEVEL_KEYS.map(value => ({ value, label: LEVELS[value].name })) },
+                { key: 'rise', label: '水位', options: RISES.map(({ value, label }) => ({ value, label })) }
+            ],
             onStart: (net) => this.beginGame(this.controller?.net === net ? this.controller : onlineAdapter(net)),
             onUpdate: () => this.update(),
             onError: (message) => {
@@ -124,7 +128,6 @@ export default class UI {
         const applyScale = () => document.documentElement.style.setProperty('--motion-scale', String(Motion.speedScale()));
         applyScale();
         Motion.onSpeedChange(applyScale);
-        Motion.mountSpeedSetting($('motion-setting'), { label: '' });
         this.bindTitle();
         this.bindGame();
         document.addEventListener('contextmenu', event => {
@@ -145,6 +148,7 @@ export default class UI {
         });
         seg('count', 'count', Number);
         seg('level', 'level');
+        seg('rise', 'rise', Number);
         seg('mode', 'mode');
         $('start').addEventListener('click', () => this.start());
         $('resume').addEventListener('click', () => {
@@ -159,6 +163,8 @@ export default class UI {
         const mark = (id, key) => $(id).querySelectorAll('button').forEach(b => b.classList.toggle('on', String(this.settings[key]) === b.dataset[key]));
         mark('count', 'count');
         mark('level', 'level');
+        mark('rise', 'rise');
+        $('rise-note').textContent = `水位：${RISES.find(r => r.value === this.settings.rise).note}（始まりは水位${LEVELS[this.settings.level].water + this.settings.rise}）`;
         mark('mode', 'mode');
         $('resume').hidden = !loadSavedGame();
         $('online-button').hidden = !this.online.available;
@@ -179,12 +185,12 @@ export default class UI {
     }
 
     start() {
-        const { count, level, mode } = this.settings;
+        const { count, level, rise, mode } = this.settings;
         const players = Array.from({ length: count }, (_, i) => (mode === 'team'
             ? { name: i === 0 ? 'あなた' : CPU_NAMES[i - 1], isCPU: i > 0 }
             : { name: `${i + 1}P`, isCPU: false }));
         clearSavedGame();
-        this.startWith({ players, options: { level }, mode });
+        this.startWith({ players, options: { level, rise }, mode });
     }
 
     startWith(setup) {
@@ -713,7 +719,7 @@ export default class UI {
             kind: 'result',
             title: v.result.won ? '脱出成功' : '島に沈んだ',
             html: `<p class="sheet-text">${END_REASONS[v.result.reason]}</p><div class="result-treasures">${got}</div>`
-                + `<p class="sheet-sub">${LEVELS[v.level].name}・${v.players.length}人・${v.turnNo}手番目・水位${v.water}</p>`,
+                + `<p class="sheet-sub">${LEVELS[v.level].name}${v.rise ? `（水位アップ+${v.rise}）` : ''}・${v.players.length}人・${v.turnNo}手番目・水位${v.water}</p>`,
             items: [
                 // オンラインは、ロビーを出し、ホストの「もう一度」で再戦する
                 { label: 'もう一度', primary: true, run: () => (this.controller?.isOnline ? this.online.rematch() : this.start()) },

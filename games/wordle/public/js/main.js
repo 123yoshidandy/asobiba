@@ -3,14 +3,16 @@
  * 判定は logic.js、部屋と通信は online.js が行う
  */
 
-import { BLANK, MAX_ROWS, baseKana, boardWidth, createRandom, cycleVariant, evaluateGuess, gameResult, keyToLetter, normalizeLetter, pickAnswer, strongerStatus, submitError, suggest, trimBlanks, usesBlank } from './logic.js';
+import { BLANK, MAX_ROWS, PLAY_VARIANTS, baseKana, boardCount, boardWidth, cycleVariant, dailySeed, evaluateGuess, jstDate, keyToLetter, maxRows, normalizeLetter, pickAnswers, shareText, strongerStatus, submitError, suggest, trimBlanks, usesBlank, variantResult } from './logic.js';
 import { resultMessage, setupOnline } from './online.js';
 import { music } from './music.js';
 import { recordResult } from './netplay/user-stats.js';
 import * as Motion from './motion/motion.js';
 
 const MODE_STORAGE_KEY = 'wordle-mode';
-const GAME_STORAGE_KEY = 'wordle-game'; // 1人プレイの途中経過（モード・シード・入れた単語）
+const VARIANT_STORAGE_KEY = 'wordle-variant'; // 遊び方（ふつう・毎日の1問・ハードコア・ダブル）
+const GAME_STORAGE_KEY = 'wordle-game'; // 1人プレイの途中経過（モード・遊び方・シード・入れた単語）。毎日の1問は別に持つ
+const DAILY_STORAGE_KEY = 'wordle-daily'; // 毎日の1問：その日に入れた単語（モードごと）。1日1回なので、日付が変わるまで残す
 const RESULT_DELAY_MS = 1500; // 最後の行をめくり終えてから結果を出すまで
 const FLIP_MS = 450; // 1マスをめくる時間（css/style.css の .flip と同じ）
 const FLIP_STAGGER_MS = 200; // となりのマスをめくり始めるまで
@@ -26,11 +28,25 @@ const KEY_ROWS = [
 const BLANK_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v5h16v-5"/></svg>';
 const BACKSPACE_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5h12a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H8l-6-7z"/><path d="M11 9l6 6M17 9l-6 6"/></svg>';
 
+// 遊び方の表示（button は短い名前、name は結果などに出す名前、desc はタイトルの1行の説明）
+const VARIANT_INFO = {
+    standard: { button: 'ふつう', name: 'ふつう', desc: 'ふつうのルール。10回まで挑戦できます' },
+    daily: { button: '毎日', name: '毎日の1問', desc: '日替わりの1問。1日1回、みんな同じ答え' },
+    hardcore: { button: 'ハード', name: 'ハードコア', desc: '挑戦できるのは4回だけ。ヒントもなし' },
+    double: { button: 'ダブル', name: 'ダブル・ワードル', desc: '2つの盤を同時に。7回で両方当てよう' }
+};
+const MODE_NAMES = { word: 'ことば', pokemon: 'ポケモン' };
+
 // ゲームの状態
 const state = {
     mode: loadMode(),
+    variant: loadVariant(),
     screen: 'title', // title・game
-    secret: '',
+    secrets: [], // 盤ごとの答え（ダブルだけ2つ。オンライン対戦は端末に持たない）
+    solved: [], // 盤ごとに、当て終えたか
+    boards: 1,
+    maxRows: MAX_ROWS,
+    dailyDate: '', // 毎日の1問の日付（JST）
     seed: 0,
     words: [], // 1人プレイで決定した単語（続きからで並べ直す）
     length: 5,
@@ -58,22 +74,64 @@ function saveMode(mode) {
     }
 }
 
-// 1人プレイの途中経過。答えはシードから作り直す
-function saveGame() {
+function loadVariant() {
     try {
-        if (state.gameOver) localStorage.removeItem(GAME_STORAGE_KEY);
-        else localStorage.setItem(GAME_STORAGE_KEY, JSON.stringify({ mode: state.mode, seed: state.seed, words: state.words }));
+        const variant = localStorage.getItem(VARIANT_STORAGE_KEY);
+        return PLAY_VARIANTS.includes(variant) ? variant : 'standard';
+    } catch (e) {
+        return 'standard';
+    }
+}
+
+function saveVariant(variant) {
+    try {
+        localStorage.setItem(VARIANT_STORAGE_KEY, variant);
     } catch (e) {
         // 保存できなくても遊べるので無視する
     }
 }
 
-// 続きから遊べる途中のゲーム（1つも決定していなければ、続きとみなさない）
+// 毎日の1問：その日・そのモードで入れた単語（なければ null）
+function loadDaily(date, mode) {
+    try {
+        const record = JSON.parse(localStorage.getItem(DAILY_STORAGE_KEY));
+        const words = record?.date === date ? record.words?.[mode] : null;
+        return Array.isArray(words) && words.every(word => typeof word === 'string') ? words : null;
+    } catch (e) {
+        return null;
+    }
+}
+
+function saveDaily(date, mode, words) {
+    try {
+        let record = JSON.parse(localStorage.getItem(DAILY_STORAGE_KEY));
+        if (record?.date !== date) record = { date, words: {} };
+        record.words[mode] = words;
+        localStorage.setItem(DAILY_STORAGE_KEY, JSON.stringify(record));
+    } catch (e) {
+        // 保存できなくても遊べるので無視する
+    }
+}
+
+// 1人プレイの途中経過。答えはシードから作り直す（毎日の1問は、日付ごとの記録に入れた単語を残す）
+function saveGame() {
+    try {
+        if (state.variant === 'daily') saveDaily(state.dailyDate, state.mode, state.words);
+        else if (state.gameOver) localStorage.removeItem(GAME_STORAGE_KEY);
+        else localStorage.setItem(GAME_STORAGE_KEY, JSON.stringify({ mode: state.mode, variant: state.variant, seed: state.seed, words: state.words }));
+    } catch (e) {
+        // 保存できなくても遊べるので無視する
+    }
+}
+
+// 続きから遊べる途中のゲーム（1つも決定していなければ、続きとみなさない。古い保存は遊び方がなく、ふつうとして読む）
 function loadGame() {
     try {
         const game = JSON.parse(localStorage.getItem(GAME_STORAGE_KEY));
         if (!game || !['word', 'pokemon'].includes(game.mode) || !Number.isInteger(game.seed) || !Array.isArray(game.words)) return null;
-        return game.words.length > 0 && game.words.length < MAX_ROWS ? game : null;
+        const variant = game.variant ?? 'standard';
+        if (!PLAY_VARIANTS.includes(variant) || variant === 'daily') return null;
+        return game.words.length > 0 && game.words.length < maxRows(variant) ? { ...game, variant } : null;
     } catch (e) {
         return null;
     }
@@ -91,6 +149,7 @@ function showScreen(name) {
 // タイトルへ戻る（途中のゲームは保存してあるので、「続きから」で再開できる）
 function showTitle() {
     showScreen('title');
+    updateStartLabel();
 }
 
 // ===== 盤面 =====
@@ -100,19 +159,32 @@ function initializeBoard() {
     const board = document.getElementById('board');
     board.innerHTML = '';
     board.style.setProperty('--len', state.length); // マスの大きさは CSS が、あいた場所と文字数から決める
+    board.style.setProperty('--rows', state.maxRows);
+    board.style.setProperty('--half', Math.ceil(state.maxRows / 2));
+    board.classList.toggle('one-col', state.maxRows <= 7); // 回数が少ない遊び方は、いつも1列
+    board.classList.toggle('double', state.boards > 1);
 
-    for (let i = 0; i < MAX_ROWS; i++) {
+    for (let i = 0; i < state.maxRows; i++) {
         const row = document.createElement('div');
         row.classList.add('row');
         row.dataset.row = i;
         row.dataset.number = i + 1; // 2列に折り返すときに、行の順が分かるよう番号を出す
 
-        for (let j = 0; j < state.length; j++) {
-            const tile = document.createElement('div');
-            tile.classList.add('tile');
-            tile.dataset.row = i;
-            tile.dataset.col = j;
-            row.appendChild(tile);
+        // ダブルは、同じ行に2つの盤のマスを並べる（入力した文字は、まだ当てていない盤の両方に出る）
+        for (let b = 0; b < state.boards; b++) {
+            if (b > 0) {
+                const gap = document.createElement('div');
+                gap.classList.add('board-gap');
+                row.appendChild(gap);
+            }
+            for (let j = 0; j < state.length; j++) {
+                const tile = document.createElement('div');
+                tile.classList.add('tile');
+                tile.dataset.row = i;
+                tile.dataset.col = j;
+                tile.dataset.board = b;
+                row.appendChild(tile);
+            }
         }
 
         board.appendChild(row);
@@ -121,7 +193,7 @@ function initializeBoard() {
 
 // 盤面と入力の状態を空にする
 function resetBoard() {
-    state.grid = Array(MAX_ROWS).fill().map(() => Array(state.length).fill(''));
+    state.grid = Array(state.maxRows).fill().map(() => Array(state.length).fill(''));
     state.currentRow = 0;
     state.currentCol = 0;
     state.gameOver = false;
@@ -132,11 +204,20 @@ function resetBoard() {
     document.querySelectorAll('#keyboard .key').forEach(key => {
         key.classList.remove('correct', 'present', 'absent');
         delete key.dataset.variant;
+        delete key.dataset.b0;
+        delete key.dataset.b1;
     });
+    document.getElementById('board').classList.toggle('double', state.boards > 1);
+    document.getElementById('keyboard').classList.toggle('double', state.boards > 1);
 }
 
-function rowTiles(row) {
-    return document.querySelectorAll(`.tile[data-row="${row}"]`);
+function rowTiles(row, board) {
+    return document.querySelectorAll(`.tile[data-row="${row}"][data-board="${board}"]`);
+}
+
+// 入力中の字を出すマス（まだ当てていない盤の、その行・その列）
+function typingTiles(row, col) {
+    return [...document.querySelectorAll(`.tile[data-row="${row}"][data-col="${col}"]`)].filter(tile => !state.solved[tile.dataset.board]);
 }
 
 // マスに字を置く（空白は字を出さず、印を CSS で描く）
@@ -147,35 +228,55 @@ function setTileLetter(tile, letter) {
 
 // 行に文字を入れる（入力中の文字も含めて置き換える）
 function fillRow(row, word) {
-    const tiles = rowTiles(row);
     [...word].forEach((letter, i) => {
         state.grid[row][i] = letter;
-        setTileLetter(tiles[i], letter);
+        typingTiles(row, i).forEach(tile => setTileLetter(tile, letter));
     });
 }
 
-// 判定した行をめくる
-function flipRow(row, word, statuses) {
-    const tiles = rowTiles(row);
-
+// 判定した行をめくる（results は盤ごとの判定。当て終えた盤は null で、めくらない）
+function flipRow(row, word, results) {
     document.querySelector(`.row[data-row="${row}"]`)?.classList.remove('pending');
 
     // めくりの長さ（速さ設定に連動）。結果の表示は、この動きが終わるまで待たせる
-    const flipTotal = (statuses.length - 1) * FLIP_STAGGER_MS + FLIP_MS;
+    const flipTotal = (state.length - 1) * FLIP_STAGGER_MS + FLIP_MS;
     Motion.hold(flipTotal);
 
     // 1マスずつめくり、真横を向いた（見えない）ところで色を付ける
-    for (let i = 0; i < statuses.length; i++) {
-        const tile = tiles[i];
-        setTimeout(() => {
-            tile.classList.add('flip');
-            setTimeout(() => tile.classList.add(statuses[i]), Motion.ms(FLIP_MS) / 2);
-        }, Motion.ms(i * FLIP_STAGGER_MS));
-    }
+    results.forEach((statuses, board) => {
+        if (!statuses) return;
+        const tiles = rowTiles(row, board);
+        for (let i = 0; i < statuses.length; i++) {
+            const tile = tiles[i];
+            setTimeout(() => {
+                tile.classList.add('flip');
+                setTimeout(() => tile.classList.add(statuses[i]), Motion.ms(FLIP_MS) / 2);
+            }, Motion.ms(i * FLIP_STAGGER_MS));
+        }
+    });
     // キーボードは、行をめくり終えてからまとめて塗る（マスより先に色が付かないように）
     setTimeout(() => {
-        statuses.forEach((status, i) => updateKeyboard(word[i], status));
+        results.forEach((statuses, board) => statuses?.forEach((status, i) => updateKeyboard(word[i], status, board)));
     }, Motion.ms(flipTotal));
+}
+
+// 1人プレイで決定した単語を盤に出して判定する（決定したときも、続きからの並べ直しも同じ）
+function applyWord(row, word) {
+    fillRow(row, word);
+    const results = state.secrets.map((secret, board) => (state.solved[board] ? null : evaluateGuess(word, secret)));
+    flipRow(row, word, results);
+    results.forEach((_, board) => {
+        if (results[board] && word === state.secrets[board]) markSolved(board, row);
+    });
+}
+
+// 盤を当て終えた：あとの行は、その盤を薄くして入力しない（ダブルだけ）
+function markSolved(board, row) {
+    state.solved[board] = true;
+    if (state.boards < 2) return;
+    document.querySelectorAll(`.tile[data-board="${board}"]`).forEach(tile => {
+        if (Number(tile.dataset.row) > row) tile.classList.add('done');
+    });
 }
 
 // 決定できない入力のとき、今の行を横に揺らす
@@ -189,13 +290,18 @@ function shakeRow(row) {
 
 // キーボードの色を更新（強い判定で上書きし、弱い判定では戻さない）
 // 濁音・半濁音・小さい字の判定は、清音のキーの角の点で見せる
-function updateKeyboard(letter, status) {
+// ダブルは盤ごとに色を持ち、キーの左半分が1つ目・右半分が2つ目の盤の判定になる
+function updateKeyboard(letter, status, board = 0) {
     const base = baseKana(letter);
     const key = document.querySelector(`#keyboard .key[data-key="${base}"]`);
     if (!key) return;
 
     if (base !== letter) {
         key.dataset.variant = strongerStatus(key.dataset.variant, status);
+        return;
+    }
+    if (state.boards > 1) {
+        key.dataset[`b${board}`] = strongerStatus(key.dataset[`b${board}`], status);
         return;
     }
     const current = ['correct', 'present', 'absent'].find(name => key.classList.contains(name));
@@ -292,10 +398,12 @@ function handleModifier() {
     if (!next) return;
 
     state.grid[state.currentRow][col] = next;
-    const tile = document.querySelector(`.tile[data-row="${state.currentRow}"][data-col="${col}"]`);
-    tile.textContent = next;
-    tile.classList.add('pop');
-    setTimeout(() => tile.classList.remove('pop'), Motion.ms(100));
+    const tiles = typingTiles(state.currentRow, col);
+    tiles.forEach(tile => {
+        tile.textContent = next;
+        tile.classList.add('pop');
+    });
+    setTimeout(() => tiles.forEach(tile => tile.classList.remove('pop')), Motion.ms(100));
     music.play('select');
 }
 
@@ -320,13 +428,15 @@ function handleLetter(key) {
     if (!canType()) return;
     if (state.currentCol >= state.length) return;
 
-    const tile = document.querySelector(`.tile[data-row="${state.currentRow}"][data-col="${state.currentCol}"]`);
+    const tiles = typingTiles(state.currentRow, state.currentCol);
     state.grid[state.currentRow][state.currentCol] = key;
 
-    setTileLetter(tile, key);
-    tile.classList.add('pop');
+    tiles.forEach(tile => {
+        setTileLetter(tile, key);
+        tile.classList.add('pop');
+    });
     setTimeout(() => {
-        tile.classList.remove('pop');
+        tiles.forEach(tile => tile.classList.remove('pop'));
     }, Motion.ms(100));
 
     state.currentCol++;
@@ -343,8 +453,7 @@ function handleBackspace() {
     state.currentCol--;
     state.grid[state.currentRow][state.currentCol] = '';
 
-    const tile = document.querySelector(`.tile[data-row="${state.currentRow}"][data-col="${state.currentCol}"]`);
-    setTileLetter(tile, '');
+    typingTiles(state.currentRow, state.currentCol).forEach(tile => setTileLetter(tile, ''));
     clearHint();
     music.play('cancel');
     updateCurrentRowFocus();
@@ -368,10 +477,10 @@ function handleEnterKey() {
         submitOnline(word);
         return;
     }
-    // 当たり・最後の行は、結果を出すときに勝ち負けを鳴らす
-    if (word !== state.secret && state.currentRow + 1 < MAX_ROWS) music.play('place');
+    // 決着の行は、結果を出すときに勝ち負けを鳴らす
+    if (!variantResult(state.variant, [...state.words, word], state.secrets)) music.play('place');
 
-    flipRow(state.currentRow, word, evaluateGuess(word, state.secret));
+    applyWord(state.currentRow, word);
     state.currentRow++;
     state.currentCol = 0;
     state.words.push(word);
@@ -389,7 +498,9 @@ function showHint() {
         return;
     }
     if (!canType()) return;
-    const guesses = state.words.map(word => ({ word, result: evaluateGuess(word, state.secret) }));
+    // ダブルは、まだ当てていない最初の盤について考える
+    const secret = state.secrets[Math.max(0, state.solved.indexOf(false))];
+    const guesses = state.words.map(word => ({ word, result: evaluateGuess(word, secret) }));
     const word = suggest(state.mode, guesses);
     if (!word) {
         music.play('error');
@@ -412,47 +523,94 @@ function clearHint() {
 
 // ゲーム終了の確認
 function checkGameEnd() {
-    const result = gameResult(state.words, state.secret);
+    const result = variantResult(state.variant, state.words, state.secrets);
     if (result) {
         state.gameOver = true;
         // ひとり用の結果を、ログインしている人の記録に送る（当てたら勝ち、外したら負け）
-        // id はシードから作る（同じ対戦を2回数えない）。オンライン対戦はサーバーが記録する
-        if (!state.online) recordResult({ game: 'wordle', id: `wordle-${state.seed}`, outcome: result === 'win' ? 'win' : 'loss' });
+        // id はシードから作る（同じ対戦を2回数えない。毎日の1問は日付とモードで1日1回）。オンライン対戦はサーバーが記録する
+        if (!state.online) recordResult({ game: 'wordle', id: resultId(), outcome: result === 'win' ? 'win' : 'loss' });
+        updateResultButton();
     }
 
-    const secret = state.secret;
+    const seed = state.seed;
+    const answer = state.secrets.map(trimBlanks).join(' と ');
     // 最後の行のめくりが終わってから結果を出す（速さ設定でめくりが短くなれば、待つ間も短くする）
     const flipTotal = (state.length - 1) * FLIP_STAGGER_MS + FLIP_MS;
     resultTimer?.();
     resultTimer = Motion.afterIdle(() => {
         resultTimer = null;
-        if (secret !== state.secret || state.online) return; // 待つ間に新しいゲームが始まった
+        if (seed !== state.seed || state.online) return; // 待つ間に新しいゲームが始まった
 
         if (result === 'win') {
             music.play('win');
-            showMessage('素晴らしい！正解です！');
+            showMessage(state.boards > 1 ? '素晴らしい！2つとも正解です！' : '素晴らしい！正解です！');
         } else if (result === 'lose') {
             music.play('lose');
-            showMessage(`ゲームオーバー! 正解は ${trimBlanks(secret)} でした`);
+            showMessage(`ゲームオーバー! 正解は ${answer} でした`);
         }
+        if (result && state.variant === 'daily') openResult();
     }, Math.max(0, Motion.ms(RESULT_DELAY_MS) - Motion.ms(flipTotal)));
 }
 
+// ユーザーごとの記録に送る id（同じ対戦を2回数えないための印）
+function resultId() {
+    if (state.variant === 'daily') return `wordle-daily-${state.dailyDate}-${state.mode}`;
+    return state.variant === 'standard' ? `wordle-${state.seed}` : `wordle-${state.variant}-${state.seed}`;
+}
+
+// 盤をその遊び方の形にそろえ、答えをシードから決める（文字数は伏せ、マスの数はモードで一番長い答えに合わせる。短い答えは後ろが空白になる）
+function setupBoard(variant, seed) {
+    state.variant = variant;
+    state.seed = seed;
+    state.secrets = pickAnswers(state.mode, variant, seed);
+    state.boards = boardCount(variant);
+    state.maxRows = maxRows(variant);
+    state.length = boardWidth(state.mode);
+    state.solved = Array(state.boards).fill(false);
+    state.words = [];
+    resetBoard();
+}
+
+// 保存した単語を並べ直す。決着していれば、入力を止める
+function replayWords(words) {
+    words.forEach(word => {
+        applyWord(state.currentRow, word);
+        state.currentRow++;
+        state.words.push(word);
+    });
+    if (variantResult(state.variant, state.words, state.secrets)) state.gameOver = true;
+    setTimeout(updateCurrentRowFocus, 800);
+}
+
 // 新しいゲームを開始（ページを開いたときは、開始の案内を出さない）
-// 答えの文字数は伏せる。マスの数はモードで一番長い答えに合わせ、短い答えは後ろが空白になる
 function startNewGame(announce = true) {
     resultTimer?.();
     resultTimer = null;
-    state.seed = Math.floor(Math.random() * 2 ** 32); // 答えはこの seed から決まる
-    state.secret = pickAnswer(state.mode, createRandom(state.seed));
-    state.length = boardWidth(state.mode);
-    state.words = [];
-    resetBoard();
+    if (state.variant === 'daily') {
+        startDaily(announce);
+        return;
+    }
+    setupBoard(state.variant, Math.floor(Math.random() * 2 ** 32)); // 答えはこの seed から決まる
     saveGame();
+    updateResultButton();
 
     if (announce) {
         music.play('shuffle');
         showMessage('新しいゲームを開始しました');
+    }
+}
+
+// 毎日の1問：今日（JST）の答えで始める。入れた単語は残してあるので、開き直すと続きから。決着していれば結果を見せる
+function startDaily(announce) {
+    state.dailyDate = jstDate(Date.now());
+    setupBoard('daily', dailySeed(state.dailyDate, state.mode));
+    const words = loadDaily(state.dailyDate, state.mode) ?? [];
+    replayWords(words);
+    updateResultButton();
+    if (state.gameOver) {
+        showMessage('今日の1問は挑戦済みです');
+    } else if (announce) {
+        showMessage(words.length > 0 ? '続きから再開します' : '今日の1問です');
     }
 }
 
@@ -461,45 +619,118 @@ function resumeGame() {
     const game = loadGame();
     if (!game) return false;
     state.mode = game.mode;
+    state.variant = game.variant;
     saveMode(state.mode);
+    saveVariant(state.variant);
     applyMode();
-    state.seed = game.seed;
-    state.secret = pickAnswer(state.mode, createRandom(state.seed));
-    state.length = boardWidth(state.mode);
-    state.words = [];
-    resetBoard();
-    game.words.forEach(word => {
-        fillRow(state.currentRow, word);
-        flipRow(state.currentRow, word, evaluateGuess(word, state.secret));
-        state.currentRow++;
-        state.words.push(word);
-    });
-    setTimeout(updateCurrentRowFocus, 800);
+    setupBoard(game.variant, game.seed);
+    replayWords(game.words);
+    updateResultButton();
     return true;
 }
 
-// モードに合わせて表示を切り替える
+// ===== 毎日の1問の結果（絵文字の升目をコピーして共有する） =====
+
+// 盤ごとの判定（その盤を当てた行まで）
+function boardRows() {
+    return state.secrets.map(secret => {
+        const rows = [];
+        for (const word of state.words) {
+            rows.push({ word, result: evaluateGuess(word, secret) });
+            if (word === secret) break;
+        }
+        return rows;
+    });
+}
+
+function currentShareText() {
+    return shareText({
+        title: `Wordle ${MODE_NAMES[state.mode]}・${VARIANT_INFO[state.variant].name}`,
+        date: state.dailyDate,
+        variant: state.variant,
+        boards: boardRows(),
+        solved: variantResult(state.variant, state.words, state.secrets) === 'win',
+        url: location.origin + location.pathname
+    });
+}
+
+function openResult() {
+    document.getElementById('share-text').textContent = currentShareText();
+    document.getElementById('result-modal').classList.remove('hidden');
+}
+
+// 結果のボタンは、毎日の1問が決着したときだけ出す
+function updateResultButton() {
+    document.getElementById('open-result').classList.toggle('hidden', !(state.variant === 'daily' && state.gameOver));
+}
+
+async function copyResult() {
+    try {
+        await navigator.clipboard.writeText(currentShareText());
+        showMessage('結果をコピーしました');
+    } catch (e) {
+        // コピーできなければ、文を選んでもらう
+        const range = document.createRange();
+        range.selectNodeContents(document.getElementById('share-text'));
+        getSelection().removeAllRanges();
+        getSelection().addRange(range);
+        showMessage('コピーできませんでした。選んだ文をコピーしてください');
+    }
+}
+
+// モード（答えの種類）と遊び方に合わせて表示を切り替える
 function applyMode() {
     document.querySelectorAll('.mode-button[data-mode]').forEach(button => {
         button.classList.toggle('active', button.dataset.mode === state.mode);
     });
+    document.querySelectorAll('.mode-button[data-variant]').forEach(button => {
+        button.classList.toggle('active', button.dataset.variant === state.variant);
+    });
 
     const width = boardWidth(state.mode);
-    document.getElementById('mode-label').textContent = state.mode === 'pokemon' ? 'ポケモン' : 'ことば';
+    const rows = maxRows(state.variant);
+    const info = VARIANT_INFO[state.variant];
+    document.getElementById('mode-label').textContent = [MODE_NAMES[state.mode], state.variant === 'standard' ? '' : info.name].filter(Boolean).join('・');
+    document.getElementById('variant-desc').textContent = info.desc;
     document.getElementById('rule-text').textContent = state.mode === 'pokemon'
-        ? `ポケモンの名前をカタカナで当ててください。文字数は伏せてあり、${width}文字より短い名前は、後ろを空白で埋めた形が答えです。図鑑にある名前だけ入力できます。10回まで挑戦できます。`
-        : `${width}文字のひらがなの単語を当ててください。10回まで挑戦できます。`;
+        ? `ポケモンの名前をカタカナで当ててください。文字数は伏せてあり、${width}文字より短い名前は、後ろを空白で埋めた形が答えです。図鑑にある名前だけ入力できます。${rows}回まで挑戦できます。`
+        : `${width}文字のひらがなの単語を当ててください。${rows}回まで挑戦できます。`;
     document.getElementById('blank-example').classList.toggle('hidden', !usesBlank(state.mode));
+    document.body.classList.toggle('variant-daily', state.variant === 'daily');
+    document.body.classList.toggle('no-hint', state.variant === 'daily' || state.variant === 'hardcore');
 
     updateKeyboardLabels();
+    updateStartLabel();
 }
 
-// モード切り替え（タイトル画面で選ぶ。選んだモードは次に開いたときも残る）
+// 毎日の1問は、今日の進み具合を「はじめる」の文字に出す
+function updateStartLabel() {
+    const start = document.getElementById('start');
+    if (!start || state.online) return;
+    let label = 'はじめる';
+    if (state.variant === 'daily') {
+        const words = loadDaily(jstDate(Date.now()), state.mode);
+        if (words?.length) {
+            const done = variantResult('daily', words, pickAnswers(state.mode, 'daily', dailySeed(jstDate(Date.now()), state.mode)));
+            label = done ? '今日の結果を見る' : '今日の続きから';
+        }
+    }
+    start.textContent = label;
+}
+
+// モード・遊び方の切り替え（タイトル画面で選ぶ。選んだものは次に開いたときも残る）
 function setupModeToggle() {
     document.querySelectorAll('.mode-button[data-mode]').forEach(button => {
         button.addEventListener('click', () => {
             state.mode = button.dataset.mode;
             saveMode(state.mode);
+            applyMode();
+        });
+    });
+    document.querySelectorAll('.mode-button[data-variant]').forEach(button => {
+        button.addEventListener('click', () => {
+            state.variant = button.dataset.variant;
+            saveVariant(state.variant);
             applyMode();
         });
     });
@@ -552,8 +783,12 @@ function applyOnlineView({ view, seat, matchId }) {
     if (state.online?.matchId !== matchId) {
         state.online = { matchId, seat, waiting: false, view, resultShown: false };
         state.mode = view.mode;
+        state.variant = view.variant ?? 'standard';
         state.length = view.length;
-        state.secret = '';
+        state.maxRows = view.maxRows ?? MAX_ROWS;
+        state.boards = 1;
+        state.solved = [false];
+        state.secrets = [];
         applyMode();
         resetBoard();
         music.play('notify');
@@ -568,7 +803,7 @@ function applyOnlineView({ view, seat, matchId }) {
     while (state.currentRow < me.rows.length) {
         const { word, result } = me.rows[state.currentRow];
         fillRow(state.currentRow, word);
-        flipRow(state.currentRow, word, result);
+        flipRow(state.currentRow, word, [result]);
         state.currentRow++;
         state.currentCol = 0;
     }
@@ -684,6 +919,7 @@ function exitOnline() {
     document.body.classList.remove('is-online');
     document.getElementById('opponents').classList.add('hidden');
     state.mode = loadMode();
+    state.variant = loadVariant();
     applyMode();
     showTitle();
 }
@@ -729,16 +965,14 @@ document.getElementById('new-game').addEventListener('click', startNewGame);
 document.getElementById('hint').addEventListener('click', showHint);
 // ヘッドレス Chrome での確認に使う
 window.__app = { state, online };
-// 動きの速さ：めくり・はね・揺れの長さに倍率を掛け、「なし」なら動かさない
-const applyMotionScale = () => document.documentElement.style.setProperty('--motion-scale', String(Motion.speedScale()));
-applyMotionScale();
-Motion.onSpeedChange(applyMotionScale);
-Motion.mountSpeedSetting(document.querySelector('#motion-setting'), { label: '' });
 setupKeyboard();
 setupModeToggle();
 setupTitle();
 setupModal('info-modal', 'close-info', 'open-help-title', 'open-help-game');
 setupModal('player-modal', 'player-close');
+setupModal('result-modal', 'result-close');
+document.getElementById('open-result').addEventListener('click', openResult);
+document.getElementById('share-copy').addEventListener('click', copyResult);
 applyMode();
 showTitle();
 online.init();

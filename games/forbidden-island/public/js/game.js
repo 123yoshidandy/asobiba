@@ -21,7 +21,7 @@
 import { createRandom, shuffle } from './random.js';
 import {
     GRID, CELLS, rowOf, colOf, cellAt, TREASURES, TREASURE_KEYS, TILES, TILE_COUNT, FOOLS, TEMPLES, ROLES, TREASURE_DECK,
-    isTreasureCard, isSpecialCard, cardName, MAX_WATER, FLOOD_RATES, LEVELS, ACTIONS_PER_TURN, HAND_LIMIT, START_CARDS, INITIAL_FLOODS
+    isTreasureCard, isSpecialCard, cardName, MAX_WATER, FLOOD_RATES, LEVELS, RISES, ACTIONS_PER_TURN, HAND_LIMIT, START_CARDS, INITIAL_FLOODS
 } from './data.js';
 
 export const MIN_PLAYERS = 2;
@@ -64,16 +64,17 @@ const ORTHO = [[-1, 0], [1, 0], [0, -1], [0, 1]];
 const DIAG = [[-1, -1], [-1, 1], [1, -1], [1, 1]];
 
 export default class Game {
-    // players: [{ name, isCPU }]、options: { seed, level（novice・normal・elite・legendary）, roles（役割の key の並び。省くとランダム）}
+    // players: [{ name, isCPU }]、options: { seed, level（novice・normal・elite・legendary）, rise（水位アップ 0〜3。始まりの水位に足す。省くと 0）, roles（役割の key の並び。省くとランダム）}
     constructor(players, options = {}) {
         if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new Error(`人数は${MIN_PLAYERS}〜${MAX_PLAYERS}人です`);
         const seed = (options.seed ?? Math.floor(Math.random() * 2 ** 32)) >>> 0;
         const level = Object.hasOwn(LEVELS, options.level) ? options.level : 'normal';
+        const rise = RISES.some(r => r.value === options.rise) ? options.rise : 0;
         const roleKeys = ROLES.map(r => r.key);
         const fixedRoles = Array.isArray(options.roles) && options.roles.length === players.length
             && options.roles.every(k => roleKeys.includes(k)) && new Set(options.roles).size === players.length
             ? [...options.roles] : null;
-        this.options = { seed, level, ...(fixedRoles ? { roles: fixedRoles } : {}) };
+        this.options = { seed, level, ...(rise ? { rise } : {}), ...(fixedRoles ? { roles: fixedRoles } : {}) };
         this.random = createRandom(seed);
 
         // 島：24 枚のタイルを、ランダムに並べる
@@ -85,7 +86,7 @@ export default class Game {
         });
         this.tiles = Array(TILE_COUNT).fill(DRY);
         this.captured = [false, false, false, false];
-        this.water = LEVELS[level].water;
+        this.water = LEVELS[level].water + rise;
         this.commands = [];
         this.logs = [];
         this.logTotal = 0;

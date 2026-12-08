@@ -12,11 +12,12 @@ describe('オンライン対戦（禁断の砂漠）', () => {
         const server = createTestServer(definition);
         const [a, b] = await server.createRoom(['あお', 'みどり']);
         await a.send('setSettings', { settings: { level: 'elite' } });
-        expect(b.last('lobby').settings).toEqual({ level: 'elite' });
+        expect(b.last('lobby').settings).toEqual({ level: 'elite', windUp: 0 });
         await a.send('start');
         const view = b.last('state').view;
         expect(view.you).toBe(1);
         expect(view.level).toBe('elite');
+        expect(view.windUp).toBe(0);
         expect(view.stormDeckCount).toBeGreaterThan(0);
         expect(view).not.toHaveProperty('stormDeck');
         expect(view).not.toHaveProperty('gearDeck');

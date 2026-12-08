@@ -17,9 +17,11 @@
  * CPU は自分の手札の中身を見ない（ヒントで分かったことと、見えている札の数だけで考える）。
  * ヒントを出すときは、受け取る人が知っていることだけで約束事どおりに読めるかを確かめてから出す。
  * CPU の判断に乱数は使わない
+ * 虹色（6色目）のバリアント：色のヒントは虹色の札も指す。受け取る人は「その色か虹色」と読む（game.js の colorsAfterClue）ので、
+ * 約束事の読み方も、ヒントを出す前の確かめも、そのままで読み違えない
  */
 
-import { COPIES, MAX_CLUES, bitsToColors, bitsToRanks, colorBit, rankBit, touches } from './game.js';
+import { BASE_COLORS, COPIES, MAX_CLUES, bitsToColors, bitsToRanks, colorsAfterClue, rankBit, touches } from './game.js';
 
 const key = (color, rank) => color * 10 + rank;
 
@@ -103,7 +105,7 @@ export function simulateClue(game, giver, target, kind, value) {
     const newly = touched.filter(order => !game.knowledge[order].clued);
     const focus = newly[0] ?? touched[0];
     const k = game.knowledge[focus];
-    const colors = kind === 'color' ? colorBit(value) : k.colors;
+    const colors = kind === 'color' ? colorsAfterClue(k.colors, value, true) : k.colors;
     const ranks = kind === 'rank' ? rankBit(value) : k.ranks;
     const poss = possibilities(colors, ranks, visibleCounts(game, [giver, target]));
     let reading = 'save';
@@ -128,7 +130,7 @@ function clueCandidates(game, seat) {
     const list = [];
     for (const player of game.players) {
         if (player.seat === seat) continue;
-        for (let c = 0; c < 5; c++) list.push({ target: player.seat, kind: 'color', value: c });
+        for (let c = 0; c < BASE_COLORS; c++) list.push({ target: player.seat, kind: 'color', value: c });
         for (let r = 1; r <= 5; r++) list.push({ target: player.seat, kind: 'rank', value: r });
     }
     return list;
@@ -173,6 +175,7 @@ function saveClue(game, seat) {
     if (!(card.rank === 5 || isCritical(game, card))) return null;
     if (isPlayable(game.fireworks, card)) return null; // 出せるなら、出せる合図で教える
     for (const [kind, value] of [['rank', card.rank], ['color', card.color]]) {
+        if (kind === 'color' && value >= BASE_COLORS) continue; // 虹色だけのヒントはない
         const sim = simulateClue(game, seat, next, kind, value);
         if (sim && sim.focus === chop && sim.reading === 'save') return { target: next, kind, value };
     }

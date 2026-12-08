@@ -20,7 +20,20 @@ describe('オンライン対戦のゲームの定義', () => {
     it('難易度の設定を受け、知らない値は前の値のままにする', () => {
         expect(create({ level: 'heroic' }).epidemicsTotal).toBe(6);
         expect(create().epidemicsTotal).toBe(5);
-        expect(definition.settings.validate({ level: 'x' }, { level: 'intro' })).toEqual({ level: 'intro' });
+        expect(definition.settings.validate({ level: 'x' }, { level: 'intro' })).toEqual({ level: 'intro', events: 'none' });
+    });
+
+    it('遊び方（ランダムイベント）の設定を受け、知らない値は前の値のままにする。記録にも残る', () => {
+        expect(definition.settings.defaults()).toEqual({ level: 'standard', events: 'none' });
+        expect(definition.settings.validate({ events: 'random' }, { level: 'intro', events: 'none' })).toEqual({ level: 'intro', events: 'random' });
+        expect(definition.settings.validate({ events: 'x' }, { level: 'intro', events: 'random' })).toEqual({ level: 'intro', events: 'random' });
+        expect(definition.settings.validate({}, { level: 'intro' })).toEqual({ level: 'intro', events: 'none' });
+        expect(create().options.events).toBeUndefined();
+        const game = create({ level: 'standard', events: 'random' });
+        expect(game.options.events).toBe('random');
+        const saved = JSON.parse(JSON.stringify(definition.persist(game)));
+        expect(definition.restore(saved).options.events).toBe('random');
+        expect(definition.view(game, 0, {}).randomEvents).toBe(true);
     });
 
     it('操作を受け付け、記録から同じ状態を再現できる。余計な項目は記録しない', () => {

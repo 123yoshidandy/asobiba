@@ -11,11 +11,13 @@ describe('オンライン対戦（フラッシュポイント）', () => {
         const server = createTestServer(definition);
         const [a, b] = await server.createRoom(['あお', 'みどり']);
         await a.send('setSettings', { settings: { mode: 'experienced', level: 'veteran' } });
-        expect(b.last('lobby').settings).toEqual({ mode: 'experienced', level: 'veteran' });
+        expect(b.last('lobby').settings).toEqual({ mode: 'experienced', level: 'veteran', blaze: 'off' });
+        await a.send('setSettings', { settings: { blaze: 'on' } });
+        expect(b.last('lobby').settings.blaze).toBe('on');
         await a.send('start');
         const view = b.last('state').view;
         expect(view.you).toBe(1);
-        expect(view).toMatchObject({ mode: 'experienced', level: 'veteran', phase: 'role' });
+        expect(view).toMatchObject({ mode: 'experienced', level: 'veteran', phase: 'role', blaze: true });
         expect(view.pois.every(x => x.revealed || x.victim === null)).toBe(true);
         expect(view).not.toHaveProperty('poiPool');
         expect(typeof view.poiLeft).toBe('number');

@@ -10,6 +10,7 @@ import { getServerUrl } from './online-config.js';
 const NAME_STORAGE_KEY = 'wordle.name';
 const RESULT_PANEL_DELAY_MS = 3500; // 最後の行をめくって結果を見せてから、部屋の画面を開くまで
 const MODE_LABELS = { word: 'ことば', pokemon: 'ポケモン' }; // 一覧に出す、部屋の答えの種類
+const VARIANT_LABELS = { hardcore: 'ハードコア' }; // 一覧に出す、部屋の遊び方（ふつうは出さない）
 
 // 対戦の結果の文
 export function resultMessage(view, seat) {
@@ -110,7 +111,7 @@ export function setupOnline({ onView, onExit, showMessage }) {
                 host.textContent = `${room.hostName} の部屋`;
                 const meta = document.createElement('span');
                 meta.className = 'room-meta';
-                meta.textContent = [`${room.players}/${room.maxPlayers}人`, MODE_LABELS[room.settings?.mode]].filter(Boolean).join('・');
+                meta.textContent = [`${room.players}/${room.maxPlayers}人`, MODE_LABELS[room.settings?.mode], VARIANT_LABELS[room.settings?.variant]].filter(Boolean).join('・');
                 button.append(host, meta);
                 button.addEventListener('click', () => join(room.roomCode));
                 item.appendChild(button);
@@ -191,7 +192,11 @@ export function setupOnline({ onView, onExit, showMessage }) {
             button.classList.toggle('active', button.dataset.onlineMode === lobby.settings.mode);
             button.disabled = !canChangeMode;
         });
-        document.querySelector('.online-mode').classList.toggle('hidden', status === 'playing');
+        document.querySelectorAll('[data-online-variant]').forEach(button => {
+            button.classList.toggle('active', button.dataset.onlineVariant === (lobby.settings.variant ?? 'standard'));
+            button.disabled = !canChangeMode;
+        });
+        document.querySelectorAll('.online-mode').forEach(group => group.classList.toggle('hidden', status === 'playing'));
 
         const me = lobby.players.find(player => player.seat === net.seat);
         el('online-start').classList.toggle('hidden', !(isHost && status === 'lobby'));
@@ -237,6 +242,9 @@ export function setupOnline({ onView, onExit, showMessage }) {
 
         document.querySelectorAll('[data-online-mode]').forEach(button => {
             button.addEventListener('click', () => net.setSettings({ mode: button.dataset.onlineMode }));
+        });
+        document.querySelectorAll('[data-online-variant]').forEach(button => {
+            button.addEventListener('click', () => net.setSettings({ variant: button.dataset.onlineVariant }));
         });
         el('online-start').addEventListener('click', () => net.start());
         el('online-ready').addEventListener('click', () => {

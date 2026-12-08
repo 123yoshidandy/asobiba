@@ -2,7 +2,7 @@ import Game, { DRY } from '../public/js/game.js';
 import { GRID, CELLS, TILES } from '../public/js/data.js';
 
 export const players = (n = 2, cpu = false) => Array.from({ length: n }, (_, i) => ({ name: `P${i + 1}`, isCPU: cpu }));
-export const makeGame = (n = 2, { seed = 1, level = 'normal', roles } = {}) => new Game(players(n), { seed, level, roles });
+export const makeGame = (n = 2, { seed = 1, level = 'normal', roles, rise } = {}) => new Game(players(n), { seed, level, roles, rise });
 export const T = (key) => TILES.find(t => t.key === key).id;
 
 // 島の並びを、タイルの番号順に固定する（タイル i をマス CELLS[i] に置く）

@@ -107,6 +107,14 @@ export const LEVELS = {
     legendary: { name: '伝説', start: 3 }
 };
 
+// 風速アップ：難易度の始まりの目盛りに足す段数（0 = 従来どおり）。説明は画面とヘルプに使う
+export const WINDS = [
+    { value: 0, label: 'なし', note: '難易度どおりの目盛りから始めます' },
+    { value: 1, label: '+1', note: '嵐が1段強い状態で始めます' },
+    { value: 2, label: '+2', note: '嵐が2段強く、序盤から引く枚数が多い' },
+    { value: 3, label: '+3', note: '嵐が3段強い。最初から暴風の激辛' }
+];
+
 export const rowOf = (pos) => Math.floor(pos / SIZE);
 export const colOf = (pos) => pos % SIZE;
 export const posAt = (r, c) => (r >= 0 && r < SIZE && c >= 0 && c < SIZE ? r * SIZE + c : -1);

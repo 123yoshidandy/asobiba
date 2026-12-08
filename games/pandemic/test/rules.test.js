@@ -563,3 +563,91 @@ describe('操作の受け付け', () => {
         expect(() => new Game(players(5))).toThrow();
     });
 });
+
+describe('遊び方：伝染の枚数とランダムイベント', () => {
+    const play = (seed, turns) => {
+        const game = makeGame(3, { seed, level: 'standard', events: 'random' });
+        while (game.turnNo < turns && !game.isOver()) {
+            pass(game);
+            while (!game.isOver() && game.phase !== 'actions') {
+                const type = { draw: 'draw', infect: 'infect', epidemic: 'intensify', between: 'continue' }[game.phase];
+                if (type) game.applyCommand(game.current, { type });
+                else game.overLimit().forEach(s => game.applyCommand(s, { type: 'discard', card: game.players[s].hand[0] }));
+            }
+        }
+        return game;
+    };
+    const eventsSeen = (game) => game.logs.filter(l => l.text.startsWith('ランダムイベント')).length;
+
+    it('伝染カードの枚数は 4・5・6。既定の記録の形は変わらない', () => {
+        expect(Object.values(LEVELS).map(l => l.epidemics)).toEqual([4, 5, 6]);
+        expect(makeGame(2, { seed: 3 }).options).toEqual({ seed: 3, level: 'standard' });
+        expect(makeGame(2, { seed: 3, events: 'x' }).options.events).toBeUndefined();
+        expect(makeGame(2, { seed: 3, events: 'random' }).options.events).toBe('random');
+    });
+
+    it('ふつうのモードでは、イベントは起きず、アクションは4回', () => {
+        const game = makeGame(2, { seed: 4 });
+        for (let i = 0; i < 6 && !game.isOver(); i++) pass(game), game.applyCommand(game.current, { type: 'draw' });
+        expect(game.turnEvent).toBe(null);
+        expect(eventsSeen(game)).toBe(0);
+    });
+
+    it('ランダムイベントは、同じシードなら同じ手番に同じものが起き、山の並びは変わらない', () => {
+        const a = play(21, 40);
+        const b = play(21, 40);
+        expect(eventsSeen(a)).toBeGreaterThan(0);
+        expect(a.logs.filter(l => l.text.startsWith('ランダムイベント')).map(l => l.text)).toEqual(b.logs.filter(l => l.text.startsWith('ランダムイベント')).map(l => l.text));
+        const plain = makeGame(3, { seed: 21, level: 'standard' });
+        const rand = makeGame(3, { seed: 21, level: 'standard', events: 'random' });
+        expect(rand.playerDeck).toEqual(plain.playerDeck);
+        expect(rand.infectionDeck).toEqual(plain.infectionDeck);
+    });
+
+    it('記録から再現できる（イベントの効果も同じ）', () => {
+        const game = play(8, 30);
+        const saved = JSON.parse(JSON.stringify(game.persist()));
+        expect(saved.options.events).toBe('random');
+        expect(snapshot(Game.replay(saved.players, saved.options, saved.commands))).toBe(snapshot(game));
+    });
+
+    it('追い風・向かい風・医療支援・小康状態・感染急増・局地的な拡大が、それぞれ効く', () => {
+        const seen = new Set();
+        for (let seed = 1; seed <= 40 && seen.size < 6; seed++) {
+            const game = play(seed, 60);
+            game.logs.forEach(l => { const m = l.text.match(/^ランダムイベント「(.+?)」/); if (m) seen.add(m[1]); });
+        }
+        expect([...seen].sort()).toEqual(['追い風', '向かい風', '医療支援', '小康状態', '感染急増', '局地的な拡大'].sort());
+    });
+
+    it('効果：追い風は5回・向かい風は3回、感染急増は感染率+1枚、小康状態は静かな夜になる', () => {
+        // 実際のルール関数で確かめるため、イベントが起きる手番を探す
+        const found = {};
+        for (let seed = 1; seed <= 60; seed++) {
+            const game = makeGame(2, { seed, events: 'random' });
+            for (let i = 0; i < 30 && !game.isOver(); i++) {
+                if (game.turnEvent && !found[game.turnEvent]) found[game.turnEvent] = { actions: game.actionsLeft, total: game.turnActions, quiet: game.quiet, turn: game.turnNo };
+                pass(game);
+                if (game.phase === 'draw') game.applyCommand(game.current, { type: 'draw' });
+                while (game.phase === 'epidemic' || game.phase === 'between') game.applyCommand(game.current, { type: game.phase === 'epidemic' ? 'intensify' : 'continue' });
+                game.overLimit().forEach(s => game.applyCommand(s, { type: 'discard', card: game.players[s].hand[0] }));
+                if (game.phase === 'infect') game.applyCommand(game.current, { type: 'infect' });
+            }
+        }
+        expect(found.tailwind.actions).toBe(5);
+        expect(found.tailwind.total).toBe(5);
+        expect(found.headwind.actions).toBe(3);
+        expect(found.calm.quiet).toBe(true);
+        expect(found.surge.actions).toBe(4);
+    });
+
+    it('感染急増の手番は、感染率+1枚をめくる', () => {
+        const game = makeGame(2, { seed: 5, events: 'random' });
+        game.turnEvent = 'surge';
+        game.stage = 'infect';
+        game.phase = 'infect';
+        const before = game.infectionDeck.length;
+        game.applyCommand(game.current, { type: 'infect' });
+        expect(before - game.infectionDeck.length).toBe(game.infectionRate() + 1);
+    });
+});

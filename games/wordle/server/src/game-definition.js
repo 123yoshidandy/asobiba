@@ -3,13 +3,13 @@
  * 部屋の作成・参加・再接続・保存・送信などは netplay-kit の共通部品（packages/netplay-kit）が行い、ここでは対戦の中身だけを決める
  *
  * 2〜4人が同じ答えを当てる。毎ラウンド全員が1つずつ答えを出し、全員がそろったら全員の結果をいっせいに公開する
- * そのラウンドで当てた人が勝ち（同じラウンドなら同着）。10ラウンドで誰も当てられなければ引き分け
+ * そのラウンドで当てた人が勝ち（同じラウンドなら同着）。10ラウンド（ハードコアは4ラウンド）で誰も当てられなければ引き分け
  * 答えはサーバーだけが持ち、決着するまで端末には送らない。出したばかりの答えも、公開するまで本人にしか見せない
  * ラウンドの番号（round）で、前のラウンドの遅れた操作や二重の操作を黙って捨てる
  */
 
 import { GameError } from 'netplay-kit/server/room-service.js';
-import { MAX_ROWS, MODES, boardWidth, checkGuess, evaluateGuess, pickAnswer, trimBlanks } from '../../public/js/logic.js';
+import { MAX_ROWS, MODES, ONLINE_VARIANTS, boardWidth, checkGuess, evaluateGuess, maxRows, pickAnswer, trimBlanks } from '../../public/js/logic.js';
 
 export default {
     minPlayers: 2,
@@ -17,13 +17,15 @@ export default {
     rematch: 'ready',             // 対戦のあとは、全員が「もう1回」を押したら、同じ顔ぶれで次の対戦を始める
     roomTtlSeconds: 24 * 60 * 60, // 部屋は最後の操作から1日で消える
 
-    // ロビーの設定：ことば／ポケモン
+    // ロビーの設定：ことば／ポケモン、遊び方（ふつう／ハードコア＝4ラウンド）。毎日の1問とダブルは1人用だけ
     settings: {
-        defaults: () => ({ mode: 'word' }),
+        defaults: () => ({ mode: 'word', variant: 'standard' }),
         validate(patch, current) {
             const mode = patch.mode ?? current.mode;
+            const variant = patch.variant ?? current.variant ?? 'standard';
             if (!MODES.includes(mode)) throw new GameError('モードの指定が正しくありません');
-            return { ...current, mode };
+            if (!ONLINE_VARIANTS.includes(variant)) throw new GameError('遊び方の指定が正しくありません');
+            return { ...current, mode, variant };
         }
     },
 
@@ -33,6 +35,8 @@ export default {
             mode: settings.mode,
             secret,
             length: boardWidth(settings.mode), // 答えの文字数は伏せ、短い答えは後ろを空白で埋める
+            variant: settings.variant ?? 'standard',
+            maxRows: maxRows(settings.variant ?? 'standard'),
             round: 1,
             phase: 'playing',
             names: players.map(player => player.name),
@@ -46,7 +50,8 @@ export default {
         return {
             mode: game.mode,
             length: game.length,
-            maxRows: MAX_ROWS,
+            variant: game.variant ?? 'standard',
+            maxRows: game.maxRows ?? MAX_ROWS,
             round: game.round,
             phase: game.phase,
             players: game.names.map((name, s) => ({
@@ -106,7 +111,7 @@ function revealIfReady(ctx) {
     }
     game.pending = game.names.map(() => null);
 
-    if (game.winners.length > 0 || game.round >= MAX_ROWS) {
+    if (game.winners.length > 0 || game.round >= (game.maxRows ?? MAX_ROWS)) {
         game.phase = 'end';
     } else {
         game.round += 1;

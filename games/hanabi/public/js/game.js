@@ -10,6 +10,10 @@
  *   { type: 'play', order }                                  手札の札を出す
  *   { type: 'discard', order }                               手札の札を捨てる
  *
+ * バリアント（options.variant）：'standard'（5色・最高25点）/ 'rainbow'（虹色の6色目を足す・最高30点）
+ *   虹色の札は、どの色のヒントにも指される（色のヒントは「その色の札と虹色の札」を指す）。虹色だけのヒントはない。
+ *   虹色の札は 1が3枚・2〜4が2枚・5が1枚の10枚で、花火は1→5の順に打つ（ほかの色と同じ）
+ *
  * 札は「配られた順の番号」（order）で区別する。ビューで自分の札の中身が分からないようにするため。
  * 手札は、新しく引いた札を右（配列の後ろ）に足す
  */
@@ -18,31 +22,46 @@ import { createRandom, createSeed, shuffle } from './random.js';
 
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 5;
-export const COLORS = ['red', 'yellow', 'green', 'blue', 'white'];
-export const COLOR_NAMES = ['赤', '黄', '緑', '青', '白'];
+export const COLORS = ['red', 'yellow', 'green', 'blue', 'white', 'rainbow'];
+export const COLOR_NAMES = ['赤', '黄', '緑', '青', '白', '虹'];
+export const BASE_COLORS = 5;       // ヒントで指せる色の数（虹色は、どの色のヒントにも指される）
+export const RAINBOW = 5;           // 虹色の色番号
+export const VARIANTS = ['standard', 'rainbow'];
+export const VARIANT_NAMES = { standard: '標準', rainbow: '虹色（6色目）' };
+export const colorCountFor = variant => (variant === 'rainbow' ? 6 : 5);
+export const maxScoreFor = variant => colorCountFor(variant) * 5;
 export const RANKS = [1, 2, 3, 4, 5];
 export const COPIES = { 1: 3, 2: 2, 3: 2, 4: 2, 5: 1 };
 export const MAX_CLUES = 8;
 export const MAX_MISTAKES = 3;
 export const handSizeFor = players => (players <= 3 ? 5 : 4);
 
-const ALL = 0b11111;
+const ALL_RANKS = 0b11111;
 export const colorBit = color => 1 << color;
 export const rankBit = rank => 1 << (rank - 1);
-export const bitsToColors = bits => [0, 1, 2, 3, 4].filter(c => bits & colorBit(c));
+export const allColorBits = variant => (1 << colorCountFor(variant)) - 1;
+export const bitsToColors = bits => COLORS.map((_, c) => c).filter(c => bits & colorBit(c));
 export const bitsToRanks = bits => RANKS.filter(r => bits & rankBit(r));
-export const touches = (card, kind, value) => (kind === 'color' ? card.color === value : card.rank === value);
+// 色のヒントが指す札：その色の札と、虹色の札（標準ルールには虹色の札がないので、従来どおり）
+export const touches = (card, kind, value) => (kind === 'color' ? card.color === value || card.color === RAINBOW : card.rank === value);
+// 色のヒントのあとに、その札があり得る色の集まり（hit：その札が指されたか）。指された札は「その色か虹色」、指されない札は「その色でも虹色でもない」
+export const colorsAfterClue = (colors, value, hit) => (hit ? colors & (colorBit(value) | colorBit(RAINBOW)) : colors & ~(colorBit(value) | colorBit(RAINBOW)));
 export const clueText = (kind, value) => (kind === 'color' ? COLOR_NAMES[value] : String(value));
 
 export default class Game {
-    // players: [{ name, isCPU }] / options: { seed }
+    // players: [{ name, isCPU }] / options: { seed, variant: 'standard' | 'rainbow' }
     constructor(players, options = {}) {
         if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new Error('人数は2〜5人です');
+        const variant = options.variant ?? 'standard';
+        if (!VARIANTS.includes(variant)) throw new Error('バリアントが正しくありません');
+        this.variant = variant;
+        this.colorCount = colorCountFor(variant);
+        this.maxScore = maxScoreFor(variant);
         this.seed = (options.seed ?? createSeed()) >>> 0;
         this.random = createRandom(this.seed);
         this.players = players.map((player, seat) => ({ seat, name: player.name, isCPU: !!player.isCPU }));
         const deck = [];
-        for (let color = 0; color < COLORS.length; color++) {
+        for (let color = 0; color < this.colorCount; color++) {
             for (const rank of RANKS) {
                 for (let i = 0; i < COPIES[rank]; i++) deck.push({ color, rank });
             }
@@ -55,7 +74,7 @@ export default class Game {
         for (let i = 0; i < this.handSize; i++) {
             for (const player of this.players) this.draw(player.seat);
         }
-        this.fireworks = [0, 0, 0, 0, 0];
+        this.fireworks = Array(this.colorCount).fill(0);
         this.discards = [];   // 捨てた札と、出して失敗した札の order
         this.clues = MAX_CLUES;
         this.mistakes = 0;
@@ -94,7 +113,7 @@ export default class Game {
         if (!card) return null;
         const order = this.cards.length;
         this.cards.push({ order, ...card });
-        this.knowledge.push({ colors: ALL, ranks: ALL, clued: false });
+        this.knowledge.push({ colors: allColorBits(this.variant), ranks: ALL_RANKS, clued: false });
         this.hands[seat].push(order);
         return order;
     }
@@ -118,7 +137,7 @@ export default class Game {
         if (!Number.isInteger(target) || target < 0 || target >= this.players.length || target === seat) {
             return this.fail('ヒントを出す相手が正しくありません');
         }
-        if (kind === 'color' ? !(Number.isInteger(value) && value >= 0 && value < 5) : !(kind === 'rank' && RANKS.includes(value))) {
+        if (kind === 'color' ? !(Number.isInteger(value) && value >= 0 && value < BASE_COLORS) : !(kind === 'rank' && RANKS.includes(value))) {
             return this.fail('ヒントの内容が正しくありません');
         }
         if (this.clues <= 0) return this.fail('ヒントが残っていません');
@@ -129,7 +148,7 @@ export default class Game {
         for (const order of this.hands[target]) {
             const k = this.knowledge[order];
             const hit = touched.includes(order);
-            if (kind === 'color') k.colors = hit ? colorBit(value) : k.colors & ~colorBit(value);
+            if (kind === 'color') k.colors = colorsAfterClue(k.colors, value, hit);
             else k.ranks = hit ? rankBit(value) : k.ranks & ~rankBit(value);
             if (hit) k.clued = true;
         }
@@ -179,7 +198,7 @@ export default class Game {
     endTurn() {
         this.turn++;
         if (this.mistakes >= MAX_MISTAKES) return this.finish('mistakes');
-        if (this.score === 25) return this.finish('perfect');
+        if (this.score === this.maxScore) return this.finish('perfect');
         if (this.turnsLeft !== null) {
             this.turnsLeft--;
             if (this.turnsLeft === 0) return this.finish('deck');

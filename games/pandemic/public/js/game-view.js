@@ -5,7 +5,7 @@
  * 画面はビューだけを見て描く。オンライン対戦では、このビューをそのまま各端末に送る
  */
 
-import { LEVELS } from './cities.js';
+import { LEVELS, TURN_EVENT_BY_KEY } from './cities.js';
 
 export function createGameView(game, seat, { since = 0, events = true } = {}) {
     return {
@@ -14,6 +14,9 @@ export function createGameView(game, seat, { since = 0, events = true } = {}) {
         epidemicsTotal: game.epidemicsTotal,
         epidemicsDrawn: game.epidemicsDrawn,
         levelName: LEVELS[game.options.level].name,
+        randomEvents: game.options.events === 'random',
+        turnEvent: game.turnEvent ? { key: game.turnEvent, name: TURN_EVENT_BY_KEY[game.turnEvent].name, text: TURN_EVENT_BY_KEY[game.turnEvent].text, good: TURN_EVENT_BY_KEY[game.turnEvent].good } : null,
+        turnActions: game.turnActions,
         turnNo: game.turnNo,
         current: game.current,
         stage: game.stage,

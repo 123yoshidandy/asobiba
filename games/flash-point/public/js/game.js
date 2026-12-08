@@ -13,6 +13,9 @@
  * - family（家族向け）：決まった場所の火と印で始め、全員が4AP の消防士
  * - experienced（上級）：はじめの爆発・危険物・ホットスポット、専門職、救急車と消防車（放水）。難しさは新人・ベテラン・ヒーロー
  *
+ * 超高難度「炎が拡大」（options.blaze）：手番を終えたときの延焼のダイスを、2回振る（1回目と2回目はそれぞれ、ホットスポットに当たれば振り直す）。
+ *   そのあとの「フラッシュオーバー」「倒れる・失われる」「印を補う」は、2回分をまとめて1回だけ行う。ほかのルールは変えない
+ *
  * 自分で決めた点（README の「決めたこと」）
  * - 倒れた消防士は、家族向けではいちばん近い救急車の駐車場へ、上級では救急車のいる駐車場へ移る
  * - 運べるのは1人（か危険物1つ）まで。手当てした要救助者は1APで連れて歩ける（運ぶのと同じ扱いで、1人まで）
@@ -60,13 +63,14 @@ const isInt = (v) => Number.isInteger(v);
 const DOOR_OPEN = (e) => !e || e.t === 'broken' || (e.t === 'door' && e.s === 'open');
 
 export default class Game {
-    // players: [{ name, isCPU }]、options: { seed, mode（family・experienced）, level（recruit・veteran・heroic）}
+    // players: [{ name, isCPU }]、options: { seed, mode（family・experienced）, level（recruit・veteran・heroic）, blaze（true で「炎が拡大」。省くと基本ルール）}
     constructor(players, options = {}) {
         if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new Error(`人数は${MIN_PLAYERS}〜${MAX_PLAYERS}人です`);
         const seed = (options.seed ?? Math.floor(Math.random() * 2 ** 32)) >>> 0;
         const mode = options.mode === 'experienced' ? 'experienced' : 'family';
         const level = Object.hasOwn(LEVELS, options.level) ? options.level : 'recruit';
-        this.options = { seed, mode, level };
+        const blaze = options.blaze === true;
+        this.options = { seed, mode, level, ...(blaze ? { blaze } : {}) };
         this.random = createRandom(seed);
         this.commands = [];
         this.logs = [];
@@ -111,6 +115,7 @@ export default class Game {
         this.log(mode === 'experienced'
             ? `上級（${LEVELS[level].name}）：専門職を選んでください`
             : '家族向け：建物の外の、始める場所を選んでください', { head: true });
+        if (blaze) this.log('炎が拡大：手番の終わりの延焼が、2回になります', { head: true });
     }
 
     // ---- 準備 ----
@@ -614,8 +619,17 @@ export default class Game {
         this.startTurn();
     }
 
-    // 火が広がる。ホットスポットに当たったら、もう一度振る
+    // 火が広がる。ホットスポットに当たったら、もう一度振る。「炎が拡大」では、これを2回続けて行う（そのあとの処理は1回）
     advanceFire() {
+        const spreads = this.options.blaze ? 2 : 1;
+        for (let n = 0; n < spreads && this.phase !== 'end'; n++) this.spreadFire();
+        if (this.phase === 'end') return;
+        this.resolveEffects();
+        if (this.phase === 'end') return;
+        this.replenish();
+    }
+
+    spreadFire() {
         for (let k = 0; k < 6 && this.phase !== 'end'; k++) {
             const cell = this.rollDice();
             this.lastRoll = { r: rowOf(cell), c: colOf(cell) };
@@ -635,10 +649,6 @@ export default class Game {
             if (!this.hotspots.includes(cell)) break;
             this.log('ホットスポット：もう一度広がります');
         }
-        if (this.phase === 'end') return;
-        this.resolveEffects();
-        if (this.phase === 'end') return;
-        this.replenish();
     }
 
     // 爆発：4つの向きへ。壁にはダメージ、閉じた扉は吹き飛び止まる。火のマスは衝撃波が突き抜ける
@@ -808,7 +818,7 @@ export default class Game {
     static fromView(view) {
         const g = Object.create(Game.prototype);
         Object.assign(g, {
-            options: { mode: view.mode, level: view.level }, fire: view.fire, edges: view.edges, damage: view.damage,
+            options: { mode: view.mode, level: view.level, ...(view.blaze ? { blaze: true } : {}) }, fire: view.fire, edges: view.edges, damage: view.damage,
             pois: view.pois, hazmats: view.hazmats, hotspots: view.hotspots, vehicles: view.vehicles, players: view.players,
             current: view.current, phase: view.phase, result: view.result, logs: null, events: null
         });

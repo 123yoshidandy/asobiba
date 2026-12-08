@@ -13,6 +13,15 @@ describe('CPU', () => {
         });
     });
 
+    it('炎が拡大でも、CPU だけの試合が最後まで進む', () => {
+        ['family', 'experienced'].forEach((mode, k) => {
+            const game = new Game(players(3, true), { seed: 90 + k, mode, level: 'veteran', blaze: true });
+            let steps = 0;
+            while (!game.isOver() && steps++ < 6000) expect(runCpuStep(game)).toBe(true);
+            expect(game.isOver()).toBe(true);
+        });
+    });
+
     it('見つけた要救助者を運び、外へ出す', () => {
         const game = setup(new Game(players(2), { seed: 5 }), [C(3, 0), C(0, 9)]);
         clearBoard(game);

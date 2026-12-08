@@ -11,7 +11,7 @@ describe('オンライン対戦（禁断の島）', () => {
         const server = createTestServer(definition);
         const [a, b] = await server.createRoom(['あお', 'みどり']);
         await a.send('setSettings', { settings: { level: 'elite' } });
-        expect(b.last('lobby').settings).toEqual({ level: 'elite' });
+        expect(b.last('lobby').settings).toEqual({ level: 'elite', rise: 0 });
         await a.send('start');
         const view = b.last('state').view;
         expect(view.you).toBe(1);
@@ -24,6 +24,20 @@ describe('オンライン対戦（禁断の島）', () => {
         expect(view).not.toHaveProperty('treasureDeck');
         expect(view).not.toHaveProperty('floodDeck');
         expect(text).not.toMatch(/"(treasureDeck|floodDeck|random|options)"/);
+    });
+
+    it('ロビーで水位アップを選べる。不正な値は無視され、始まりの水位に足される', async () => {
+        const server = createTestServer(definition);
+        const [a, b] = await server.createRoom(['あお', 'みどり']);
+        await a.send('setSettings', { settings: { rise: 2 } });
+        expect(b.last('lobby').settings).toEqual({ level: 'normal', rise: 2 });
+        await a.send('setSettings', { settings: { rise: 9 } });
+        expect(b.last('lobby').settings.rise).toBe(2);
+        await a.send('start');
+        const view = b.last('state').view;
+        expect(view.rise).toBe(2);
+        expect(view.water).toBe(4);
+        expect(definition.settings.defaults()).toEqual({ level: 'normal', rise: 0 });
     });
 
     it('手番でない人も特別なカードを使える。断られた操作は記録に残らない', async () => {

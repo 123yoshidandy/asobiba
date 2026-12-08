@@ -1,7 +1,7 @@
 /**
  * アシスト（おすすめの手）モジュール
  * 想定解のうち、まだその場所に置けていないピースを1つ選び、置き場で選んだ状態にして、盤の置き先を光らせる
- * 解く速さを競うチャレンジとオンライン対戦では使えない
+ * 解く速さを競うチャレンジとオンライン対戦では使えない（タイムアタックは、旗なしでは使えず、お助け1回では1問に1回だけ）
  */
 
 // ピースを (row, col) に置いたときに覆うマス [[行, 列], …]
@@ -34,6 +34,9 @@ function setupAssist() {
 }
 
 function assistAvailable() {
+    if (attackState.active) {
+        return !attackState.finished && attackAssistsLeft(attackState.mode, attackState.assistUsed) > 0;
+    }
     return !challengeState.active && !isOnlineActive();
 }
 
@@ -52,6 +55,7 @@ function showAssist() {
     if (!assistAvailable() || !gameState.solution) return;
     const hint = suggestPiece(gameState.solution, gameState.board, gameState.blocks);
     if (!hint) return;
+    if (attackState.active) useAttackAssist(); // 光らせると決まってから数える
     const tray = elements.blocksContainer.children[hint.blockIndex];
     // 置き場にあるピースなら選んでおく（光ったマスを押せば置ける）。盤の別の場所にあるなら、置き先だけを光らせる
     if (tray && !tray.classList.contains('used')) {

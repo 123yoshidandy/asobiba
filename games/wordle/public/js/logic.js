@@ -8,6 +8,22 @@ import { POKEMON_NAMES } from './pokemon-names.js';
 export const MAX_ROWS = 10;
 export const MODES = ['word', 'pokemon'];
 
+// 遊び方（モード＝答えの種類とは別の軸）。standard が従来のルール
+// daily：日付（JST）から答えが決まる、1日1回の問題　hardcore：4回まで　double：2つの盤に同じ答えを入れる（2つとも当てたら勝ち）
+export const PLAY_VARIANTS = ['standard', 'daily', 'hardcore', 'double'];
+export const ONLINE_VARIANTS = ['standard', 'hardcore']; // 対戦の部屋で選べる遊び方
+export const VARIANT_ROWS = { standard: MAX_ROWS, daily: 6, hardcore: 4, double: 7 };
+
+// その遊び方で挑戦できる回数
+export function maxRows(variant) {
+    return VARIANT_ROWS[variant] ?? MAX_ROWS;
+}
+
+// 盤の数（ダブルは2つ）
+export function boardCount(variant) {
+    return variant === 'double' ? 2 : 1;
+}
+
 const POKEMON_NAME_SET = new Set(POKEMON_NAMES);
 
 // ひらがな⇔カタカナの変換（1文字）
@@ -98,6 +114,31 @@ export function pickAnswer(mode, random) {
     return answer + BLANK.repeat(boardWidth(mode) - answer.length);
 }
 
+// 答えを選ぶ（盤の数だけ。ダブルは同じ答えにならないよう引き直す）。1つ目は pickAnswer と同じなので、従来のシードから同じ答えが決まる
+export function pickAnswers(mode, variant, seed) {
+    const random = createRandom(seed);
+    const answers = [pickAnswer(mode, random)];
+    while (answers.length < boardCount(variant)) {
+        const next = pickAnswer(mode, random);
+        if (!answers.includes(next)) answers.push(next);
+    }
+    return answers;
+}
+
+// 日本時間（JST）の日付 'YYYY-MM-DD'（毎日の1問は、世界のどこで開いても同じ日付になる）
+export function jstDate(nowMs) {
+    return new Date(nowMs + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
+}
+
+// 毎日の1問のシード：日付とモードから決める（FNV-1a）。同じ日・同じモードなら、だれでも同じ答え
+export function dailySeed(date, mode) {
+    let hash = 0x811C9DC5;
+    for (const ch of `wordle-daily:${date}:${mode}`) {
+        hash = Math.imul(hash ^ ch.charCodeAt(0), 0x01000193) >>> 0;
+    }
+    return hash;
+}
+
 // 決定できる入力か。だめなら理由を返し、よければ null
 export function checkGuess(mode, guess, length) {
     if (typeof guess !== 'string' || guess.length !== length) {
@@ -158,6 +199,28 @@ export function strongerStatus(current, status) {
 export function gameResult(words, secret) {
     if (words.includes(secret)) return 'win';
     return words.length >= MAX_ROWS ? 'lose' : null;
+}
+
+// 遊び方ごとの決着：すべての盤で答えを当てたら 'win'、回数を使い切ったら 'lose'、まだなら null（words は決定した単語の順、secrets は盤ごとの答え）
+export function variantResult(variant, words, secrets) {
+    if (secrets.every(secret => words.includes(secret))) return 'win';
+    return words.length >= maxRows(variant) ? 'lose' : null;
+}
+
+// 共有する結果の文（絵文字の升目）。盤が2つなら、盤ごとに升目を並べる。boards は盤ごとの [{ word, result }]（その盤で判定した行だけ）
+const EMOJI = { correct: '🟩', present: '🟨', absent: '⬛' };
+export function shareText({ title, date, variant, boards, solved, url = '' }) {
+    const rows = maxRows(variant);
+    const used = Math.max(...boards.map(board => board.length));
+    const score = solved ? `${used}/${rows}` : `X/${rows}`;
+    const lines = [`${title} ${date} ${score}`, ''];
+    boards.forEach((board, i) => {
+        if (boards.length > 1) lines.push(`${i + 1}つ目`);
+        board.forEach(({ result }) => lines.push(result.map(status => EMOJI[status]).join('')));
+        if (boards.length > 1 && i < boards.length - 1) lines.push('');
+    });
+    if (url) lines.push('', url);
+    return lines.join('\n');
 }
 
 // ヒント：これまでの答えと判定にすべて合う答えの候補から1つ選ぶ（guesses は [{ word, result }]）

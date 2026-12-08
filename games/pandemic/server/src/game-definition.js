@@ -10,22 +10,26 @@
 import Game, { MIN_PLAYERS, MAX_PLAYERS, COMMAND_FIELDS } from '../../public/js/game.js';
 import { createGameView } from '../../public/js/game-view.js';
 import { runCpuStep, isCpuTurn } from '../../public/js/cpu-player.js';
-import { LEVELS } from '../../public/js/cities.js';
+import { LEVELS, EVENT_MODES } from '../../public/js/cities.js';
 
 export default {
     minPlayers: MIN_PLAYERS,
     maxPlayers: MAX_PLAYERS,
     allowCpu: true,
 
-    // ロビーの設定：難易度（入門・標準・英雄 = intro・standard・heroic）
+    // ロビーの設定：難易度（入門・標準・英雄 = intro・standard・heroic。伝染カードが4・5・6枚）と、遊び方（none・random = ふつう・ランダムイベント）
     settings: {
-        defaults: () => ({ level: 'standard' }),
-        validate: (patch, current) => ({ level: Object.hasOwn(LEVELS, patch?.level) ? patch.level : current.level })
+        defaults: () => ({ level: 'standard', events: 'none' }),
+        validate: (patch, current) => ({
+            level: Object.hasOwn(LEVELS, patch?.level) ? patch.level : current.level,
+            events: Object.hasOwn(EVENT_MODES, patch?.events) ? patch.events : (current.events ?? 'none')
+        })
     },
 
     create: ({ players, settings = {}, random }) => new Game(players, {
         seed: Math.floor(random() * 2 ** 32),
-        level: Object.hasOwn(LEVELS, settings.level) ? settings.level : 'standard'
+        level: Object.hasOwn(LEVELS, settings.level) ? settings.level : 'standard',
+        events: settings.events === 'random' ? 'random' : 'none'
     }),
 
     // 利用者ごとの記録：協力のゲームなので、全員が同じ結果（4色の治療薬がそろえば勝ち）

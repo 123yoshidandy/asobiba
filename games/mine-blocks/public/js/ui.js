@@ -28,6 +28,7 @@ function setupEventListeners() {
 
     // トップ画面（オンライン対戦の招待URLで開いたときは出さないので、setupOnline のあとに準備する）
     setupTop();
+    setupAttack();
 
     // チャレンジ結果画面のボタン
     elements.challengeRetryButton.addEventListener('click', startChallenge);

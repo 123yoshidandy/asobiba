@@ -41,6 +41,16 @@ describe('準備', () => {
         });
     });
 
+    it('風速アップで嵐の目盛りの始まりが上がる（既定は従来どおり。不正な値は0）', () => {
+        expect([0, 1, 2, 3].map(windUp => makeGame(3, { level: 'normal', windUp }).meter)).toEqual([1, 2, 3, 4]);
+        expect(makeGame(3, { level: 'legendary', windUp: 3 }).stormDraws()).toBe(METER[3][6]);
+        for (const windUp of [-1, 4, 1.5, '2', null]) expect(makeGame(3, { windUp }).meter).toBe(1);
+        expect(makeGame(3, {}).options).not.toHaveProperty('windUp');
+        expect(makeGame(3, { windUp: 2 }).options.windUp).toBe(2);
+        expect(createGameView(makeGame(3, { windUp: 2 }), 0).windUp).toBe(2);
+        expect(createGameView(makeGame(3), 0).windUp).toBe(0);
+    });
+
     it('役割は6種から重ならずに選ばれ、同じシードなら同じ準備になる', () => {
         const game = makeGame(5, { seed: 9 });
         expect(new Set(game.players.map(p => p.role)).size).toBe(5);
@@ -357,6 +367,17 @@ describe('記録からの再現', () => {
         game.applyCommand(1, { type: 'pass' });
         const saved = JSON.parse(JSON.stringify(game.persist()));
         expect(snapshot(Game.replay(saved.players, saved.options, saved.commands))).toBe(snapshot(game));
+    });
+
+    it('風速アップの試合も、記録（JSON 経由）から同じ局面に再現できる。古い記録（windUp なし）も読める', () => {
+        const game = makeGame(3, { seed: 21, windUp: 2 });
+        game.applyCommand(0, { type: 'excavate' });
+        game.applyCommand(0, { type: 'pass' });
+        while (game.phase === 'storm') game.applyCommand(0, { type: 'storm' });
+        const saved = JSON.parse(JSON.stringify(game.persist()));
+        expect(saved.options.windUp).toBe(2);
+        expect(snapshot(Game.replay(saved.players, saved.options, saved.commands))).toBe(snapshot(game));
+        expect(Game.replay(saved.players, { seed: 21, level: 'normal' }, []).meter).toBe(1);
     });
 
     it('人数の上限・下限を守る', () => {

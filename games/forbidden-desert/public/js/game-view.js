@@ -30,6 +30,7 @@ export function createGameView(game, seat, { since = 0, events = true } = {}) {
     return {
         you: seat,
         level: game.options.level,
+        windUp: game.options.windUp ?? 0,
         levelName: LEVELS[game.options.level].name,
         turnNo: game.turnNo,
         current: game.current,

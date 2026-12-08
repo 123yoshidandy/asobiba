@@ -334,6 +334,12 @@ function checkBoardCompletion() {
             return;
         }
 
+        // タイムアタックではクリア画面を出さず、次の問題へ進む（5問目は結果を出す）
+        if (attackState.active) {
+            onAttackPuzzleSolved();
+            return;
+        }
+
         // チャレンジモードではクリア画面を出さず、持ち時間を加算して次の問題へ進む
         if (challengeState.active) {
             onChallengePuzzleSolved();

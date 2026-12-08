@@ -76,6 +76,13 @@ export const cardName = (card) => (isTreasureCard(card) ? TREASURES[TREASURE_KEY
 
 // 水位（1〜10）。数は浸水のカードを引く枚数。10 に達すると島が沈んで負け
 export const MAX_WATER = 10;
+// 水位アップ：難易度の始まりの水位に足す段数（0 = 従来どおり）。説明は画面とヘルプに使う
+export const RISES = [
+    { value: 0, label: 'なし', note: '難易度どおりの水位から始めます' },
+    { value: 1, label: '+1', note: '水位が1段高い状態で始めます' },
+    { value: 2, label: '+2', note: '水位が2段高く、序盤から浸水が多い' },
+    { value: 3, label: '+3', note: '水位が3段高い。最初から崖っぷちの激辛' }
+];
 export const FLOOD_RATES = [0, 2, 2, 3, 3, 3, 4, 4, 5, 5, 5];
 export const LEVELS = {
     novice: { name: '見習い', water: 1 },

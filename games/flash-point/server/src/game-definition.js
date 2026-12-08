@@ -13,6 +13,8 @@ import { LEVELS } from '../../public/js/board.js';
 
 // ロビーの設定：遊び方（家族向け・上級）と、上級の難しさ（新人・ベテラン・ヒーロー）
 const MODES = ['family', 'experienced'];
+// 超高難度「炎が拡大」（off・on）
+const BLAZE = ['off', 'on'];
 
 export default {
     minPlayers: MIN_PLAYERS,
@@ -20,17 +22,19 @@ export default {
     allowCpu: true,
 
     settings: {
-        defaults: () => ({ mode: 'family', level: 'recruit' }),
+        defaults: () => ({ mode: 'family', level: 'recruit', blaze: 'off' }),
         validate: (patch, current) => ({
             mode: MODES.includes(patch?.mode) ? patch.mode : current.mode,
-            level: Object.hasOwn(LEVELS, patch?.level) ? patch.level : current.level
+            level: Object.hasOwn(LEVELS, patch?.level) ? patch.level : current.level,
+            blaze: BLAZE.includes(patch?.blaze) ? patch.blaze : (current.blaze ?? 'off')
         })
     },
 
     create: ({ players, settings = {}, random }) => new Game(players, {
         seed: Math.floor(random() * 2 ** 32),
         mode: MODES.includes(settings.mode) ? settings.mode : 'family',
-        level: Object.hasOwn(LEVELS, settings.level) ? settings.level : 'recruit'
+        level: Object.hasOwn(LEVELS, settings.level) ? settings.level : 'recruit',
+        blaze: settings.blaze === 'on'
     }),
 
     persist: (game) => game.persist(),

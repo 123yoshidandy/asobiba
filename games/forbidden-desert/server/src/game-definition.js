@@ -10,22 +10,26 @@
 import Game, { MIN_PLAYERS, MAX_PLAYERS, COMMAND_FIELDS } from '../../public/js/game.js';
 import { createGameView } from '../../public/js/game-view.js';
 import { runCpuStep, isCpuTurn } from '../../public/js/cpu-player.js';
-import { LEVELS } from '../../public/js/data.js';
+import { LEVELS, WINDS } from '../../public/js/data.js';
 
 export default {
     minPlayers: MIN_PLAYERS,
     maxPlayers: MAX_PLAYERS,
     allowCpu: true,
 
-    // ロビーの設定：難易度（見習い・標準・熟練・伝説 = novice・normal・elite・legendary）
+    // ロビーの設定：風速アップ（windUp 0〜3。嵐の目盛りの始まりに足す）と、難易度（見習い・標準・熟練・伝説 = novice・normal・elite・legendary）
     settings: {
-        defaults: () => ({ level: 'normal' }),
-        validate: (patch, current) => ({ level: Object.hasOwn(LEVELS, patch?.level) ? patch.level : current.level })
+        defaults: () => ({ level: 'normal', windUp: 0 }),
+        validate: (patch, current) => ({
+            level: Object.hasOwn(LEVELS, patch?.level) ? patch.level : current.level,
+            windUp: WINDS.some(w => w.value === patch?.windUp) ? patch.windUp : (current.windUp ?? 0)
+        })
     },
 
     create: ({ players, settings = {}, random }) => new Game(players, {
         seed: Math.floor(random() * 2 ** 32),
-        level: Object.hasOwn(LEVELS, settings.level) ? settings.level : 'normal'
+        level: Object.hasOwn(LEVELS, settings.level) ? settings.level : 'normal',
+        windUp: WINDS.some(w => w.value === settings.windUp) ? settings.windUp : 0
     }),
 
     // persist は今の isCPU も保存する（抜けた席を CPU が引き継いだことが、再現のあとも残る）

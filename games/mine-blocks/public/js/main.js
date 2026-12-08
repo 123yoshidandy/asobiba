@@ -60,6 +60,7 @@ document.addEventListener('DOMContentLoaded', initGame);
 window.__app = {
     gameState,
     challengeState,
+    attackState,
     loadSavedProgress,
     resumeSavedGame,
     generateGame

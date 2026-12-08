@@ -19,7 +19,16 @@ describe('オンライン対戦のゲームの定義', () => {
     it('難易度の設定を受け、知らない値は前の値のままにする', () => {
         expect(create({ level: 'legendary' }).meter).toBe(3);
         expect(create().options.level).toBe('normal');
-        expect(definition.settings.validate({ level: 'x' }, { level: 'novice' })).toEqual({ level: 'novice' });
+        expect(definition.settings.validate({ level: 'x' }, { level: 'novice' })).toEqual({ level: 'novice', windUp: 0 });
+    });
+
+    it('風速アップの設定を受け、不正な値は前の値のままにする。始まりの目盛りに足される', () => {
+        expect(definition.settings.defaults()).toEqual({ level: 'normal', windUp: 0 });
+        expect(create({ level: 'normal', windUp: 2 }).meter).toBe(3);
+        expect(create({ level: 'normal', windUp: 9 }).options).not.toHaveProperty('windUp');
+        expect(definition.settings.validate({ windUp: 3 }, { level: 'novice', windUp: 0 })).toEqual({ level: 'novice', windUp: 3 });
+        expect(definition.settings.validate({ windUp: 7 }, { level: 'novice', windUp: 1 })).toEqual({ level: 'novice', windUp: 1 });
+        expect(definition.settings.validate({}, { level: 'novice' })).toEqual({ level: 'novice', windUp: 0 });
     });
 
     it('操作を受け付け、記録から同じ状態を再現できる。余計な項目は記録しない', () => {

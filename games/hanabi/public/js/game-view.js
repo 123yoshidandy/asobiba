@@ -19,6 +19,9 @@ export function createGameView(game, viewer = null) {
     };
     return {
         viewer,
+        variant: game.variant,
+        colorCount: game.colorCount,
+        maxScore: game.maxScore,
         phase: game.phase,
         endReason: game.endReason,
         current: game.current,

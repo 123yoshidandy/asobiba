@@ -252,6 +252,22 @@ body.in-room .solo-only {
     font-size: 15px;
 }
 
+.title-variant .mode-button {
+    padding: 0;
+    font-size: 14px;
+}
+
+/* 遊び方の説明は、2行ぶんの高さを空けて、切り替えても下が動かないようにする */
+.variant-desc {
+    width: min(100%, 280px);
+    min-height: 2.8em;
+    margin-top: -6px;
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.4;
+    text-align: center;
+}
+
 .title-actions {
     display: flex;
     flex-direction: column;
@@ -341,9 +357,9 @@ body.in-room .solo-only {
 /* 2列のときは、左に行の番号の幅（--number）を空け、1つの盤面を折り返していると分かるようにする */
 #board {
     --number: 14px;
-    --tile: min(calc((100cqw - 18px - 2 * var(--number)) / (2 * var(--len, 5)) - 5px), calc(100cqh / 5 - 7px), 58px);
+    --tile: min(calc((100cqw - 18px - 2 * var(--number)) / (2 * var(--len, 5)) - 5px), calc(100cqh / var(--half, 5) - 7px), 58px);
     display: grid;
-    grid-template-rows: repeat(5, auto);
+    grid-template-rows: repeat(var(--half, 5), auto);
     grid-auto-flow: column;
     column-gap: calc(18px + var(--number));
     row-gap: 6px;
@@ -372,14 +388,46 @@ body.in-room .solo-only {
 /* 10行が1列に、マスを小さくしすぎずに入る高さなら、ふつうの Wordle と同じ1列にする（番号は出さない） */
 @container (min-height: 480px) {
     #board {
-        --tile: min(calc(100cqw / var(--len, 5) - 5px), calc(100cqh / 10 - 7px), 58px);
-        grid-template-rows: repeat(10, auto);
+        --tile: min(calc(100cqw / var(--len, 5) - 5px), calc(100cqh / var(--rows, 10) - 7px), 58px);
+        grid-template-rows: repeat(var(--rows, 10), auto);
         padding-left: 0;
     }
 
     .row::before {
         content: none;
     }
+}
+
+/* 回数の少ない遊び方（ハードコア・毎日の1問・ダブル）は、いつも1列（番号は出さない） */
+#board.one-col {
+    --tile: min(calc(100cqw / var(--len, 5) - 5px), calc(100cqh / var(--rows, 10) - 7px), 58px);
+    grid-template-rows: repeat(var(--rows, 10), auto);
+    grid-auto-flow: row;
+    padding-left: 0;
+}
+
+#board.one-col .row::before {
+    content: none;
+}
+
+/* ダブル：1行に2つの盤。マスは、2つぶんの幅と、行数の高さに収まる大きさ */
+#board.one-col.double {
+    --tile: min(calc((100cqw - 24px) / (2 * var(--len, 5)) - 5px), calc(100cqh / var(--rows, 10) - 7px), 58px);
+}
+
+#board.double .row {
+    grid-template-columns: repeat(var(--len, 5), var(--tile)) 14px repeat(var(--len, 5), var(--tile));
+}
+
+.board-gap {
+    width: 14px;
+}
+
+/* ダブルで、当て終えた盤のあとの行は薄くして、入力しないと分かるようにする */
+.tile.done, .row.current-row .tile.done {
+    background: transparent;
+    border-color: transparent;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
 }
 
 /* 決定できない入力のとき、今の行を横に揺らす */
@@ -569,6 +617,20 @@ body.in-room .solo-only {
     box-shadow: 0 2px 0 var(--absent-edge);
     color: #8d929b;
 }
+
+/* ダブル：キーの左半分が1つ目、右半分が2つ目の盤の判定 */
+#keyboard.double .key[data-b0], #keyboard.double .key[data-b1] {
+    --k0: var(--key);
+    --k1: var(--key);
+    background: linear-gradient(90deg, var(--k0) 50%, var(--k1) 50%);
+}
+
+#keyboard.double .key[data-b0="correct"] { --k0: var(--correct); }
+#keyboard.double .key[data-b0="present"] { --k0: var(--present); }
+#keyboard.double .key[data-b0="absent"] { --k0: var(--absent); }
+#keyboard.double .key[data-b1="correct"] { --k1: var(--correct); }
+#keyboard.double .key[data-b1="present"] { --k1: var(--present); }
+#keyboard.double .key[data-b1="absent"] { --k1: var(--absent); }
 
 /* 濁点・半濁点・小さい字の判定は、キーの角の点で見せる */
 .key[data-variant]::after {
@@ -972,7 +1034,7 @@ body.in-room .solo-only {
     @container (max-height: 479.98px) {
         #board {
             --number: 12px;
-            --tile: min(calc((100cqw - 12px - 2 * var(--number)) / (2 * var(--len, 5)) - 4px), calc(100cqh / 5 - 7px), 58px);
+            --tile: min(calc((100cqw - 12px - 2 * var(--number)) / (2 * var(--len, 5)) - 4px), calc(100cqh / var(--half, 5) - 7px), 58px);
             column-gap: calc(12px + var(--number));
         }
 
@@ -992,6 +1054,37 @@ body.in-room .solo-only {
     .key {
         font-size: 15px;
     }
+}
+
+/* 遊び方によって出さないボタン：毎日の1問は新しいゲームなし、毎日の1問とハードコアはヒントなし */
+body.variant-daily #new-game,
+body.no-hint #hint {
+    display: none;
+}
+
+.variant-help ul {
+    margin: 4px 0 6px;
+    padding-left: 1.2em;
+}
+
+.variant-help li {
+    margin-bottom: 4px;
+}
+
+.share-text {
+    margin: 0 0 12px;
+    padding: 12px;
+    border-radius: 8px;
+    background: var(--raised);
+    font: inherit;
+    line-height: 1.4;
+    white-space: pre-wrap;
+    word-break: break-all;
+    user-select: text;
+}
+
+.online-variant {
+    margin-top: -4px;
 }
 
 /* BGM の ON/OFF（js/music.js） */

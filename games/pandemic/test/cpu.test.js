@@ -15,6 +15,15 @@ describe('CPU', () => {
         }));
     });
 
+    it('ランダムイベントの試合も最後まで進み、記録から再現できる', () => {
+        for (let seed = 1; seed <= 6; seed++) {
+            const game = playMatch({ count: 3, level: 'standard', seed, events: 'random' });
+            expect(game.isOver(), String(seed)).toBe(true);
+            const saved = game.persist();
+            expect(snapshot(Game.replay(saved.players, saved.options, saved.commands))).toBe(snapshot(game));
+        }
+    });
+
     it('どの役割でも最後まで進む', () => {
         const keys = ROLES.map(r => r.key);
         for (let i = 0; i < keys.length; i++) {

@@ -190,3 +190,16 @@ export const HAND_LIMIT = 7;
 export const ACTIONS_PER_TURN = 4;
 export const HAND_SIZES = { 2: 4, 3: 3, 4: 2 };
 export const LEVELS = { intro: { epidemics: 4, name: '入門' }, standard: { epidemics: 5, name: '標準' }, heroic: { epidemics: 6, name: '英雄' } };
+
+// ランダムイベントモード（options.events === 'random'）：2手番目から、手番の初めに約4割の確率で、次のどれかが起きる
+export const TURN_EVENTS = [
+    { key: 'tailwind', name: '追い風', good: true, text: 'この手番はアクションが5回' },
+    { key: 'headwind', name: '向かい風', good: false, text: 'この手番はアクションが3回' },
+    { key: 'aid', name: '医療支援', good: true, text: '病原体のいちばん多い都市から、病原体を1個取り除く' },
+    { key: 'calm', name: '小康状態', good: true, text: '次の感染を1回とばす' },
+    { key: 'surge', name: '感染急増', good: false, text: 'この手番の感染で、感染カードをもう1枚めくる' },
+    { key: 'spike', name: '局地的な拡大', good: false, text: '病原体が1〜2個ある都市に、もう1個置かれる（アウトブレイクはしない）' }
+];
+export const TURN_EVENT_BY_KEY = Object.fromEntries(TURN_EVENTS.map(e => [e.key, e]));
+export const EVENT_CHANCE = 0.4;
+export const EVENT_MODES = { none: { name: 'ふつう', text: '基本ルールのまま' }, random: { name: 'ランダムイベント', text: '手番の初めに追い風や感染急増などが起きる' } };

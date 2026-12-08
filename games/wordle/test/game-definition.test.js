@@ -177,3 +177,51 @@ describe('ポケモンモード', () => {
         expect(a.last('lobby').settings.mode).toBe('word');
     });
 });
+
+describe('ハードコア（遊び方の設定）', () => {
+    it('既定はふつう（10ラウンド）。設定にない値は断る', async () => {
+        const server = createTestServer(game);
+        const [a] = await server.createRoom(['あお', 'みどり']);
+        expect(a.last('lobby').settings).toMatchObject({ mode: 'word', variant: 'standard' });
+
+        await a.send('setSettings', { settings: { variant: 'daily' } });
+        expect(a.last('error').message).toBe('遊び方の指定が正しくありません');
+        await a.send('setSettings', { settings: { variant: 'double' } });
+        expect(a.last('error').message).toBe('遊び方の指定が正しくありません');
+        expect(a.last('lobby').settings.variant).toBe('standard');
+    });
+
+    it('4ラウンドで誰も当てられなければ引き分け。ビューに回数と遊び方が出る', async () => {
+        const { clients: [a, b], secret, matchId } = await startMatch(['あお', 'みどり'], { variant: 'hardcore' });
+        expect(view(a)).toMatchObject({ variant: 'hardcore', maxRows: 4 });
+        for (let round = 1; round <= 3; round++) {
+            await guess(a, matchId, round, wrongWord(secret));
+            await guess(b, matchId, round, wrongWord(secret));
+            expect(view(a).phase).toBe('playing');
+        }
+        await guess(a, matchId, 4, wrongWord(secret));
+        await guess(b, matchId, 4, wrongWord(secret));
+        expect(view(a)).toMatchObject({ phase: 'end', winners: [], secret });
+    });
+
+    it('4ラウンド目に当てれば勝ち。遊び方を変えても、ことば・ポケモンの設定は残る', async () => {
+        const { clients: [a, b], secret, matchId } = await startMatch(['あお', 'みどり'], { mode: 'pokemon', variant: 'hardcore' });
+        const wrong = secret === 'ピカチュウ_' ? 'ミュウ___' : 'ピカチュウ_';
+        for (let round = 1; round <= 3; round++) {
+            await guess(a, matchId, round, wrong);
+            await guess(b, matchId, round, wrong);
+        }
+        await guess(a, matchId, 4, secret);
+        await guess(b, matchId, 4, wrong);
+        expect(view(b)).toMatchObject({ mode: 'pokemon', variant: 'hardcore', phase: 'end', winners: [0] });
+    });
+
+    it('もう1回でも遊び方を引き継ぐ', async () => {
+        const { server, clients: [a, b], secret, matchId } = await startMatch(['あお', 'みどり'], { variant: 'hardcore' });
+        await guess(a, matchId, 1, secret);
+        await guess(b, matchId, 1, wrongWord(secret));
+        await a.send('ready', { ready: true });
+        await b.send('ready', { ready: true });
+        expect(view(a)).toMatchObject({ variant: 'hardcore', maxRows: 4, round: 1, phase: 'playing' });
+    });
+});

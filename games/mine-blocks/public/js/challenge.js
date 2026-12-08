@@ -126,11 +126,18 @@ function updateChallengeDisplay() {
 // チャレンジの開始はトップ画面から、終了はロゴでトップに戻るか結果画面から行う
 function updateModeDisplay() {
     const isChallenge = challengeState.active;
+    const isAttack = attackState.active;
 
     // チャレンジ中の降参はチャレンジの終了になることを、降参ボタンの説明で示す
-    const surrenderLabel = isChallenge ? '降参してチャレンジを終了' : '降参して想定解を見る';
+    // タイムアタックの旗なしでは降参できない（旗のボタンを押せなくする）
+    let surrenderLabel = isChallenge ? '降参してチャレンジを終了' : '降参して想定解を見る';
+    if (isAttack) {
+        surrenderLabel = ATTACK_MODES[attackState.mode].surrender ? '降参してタイムアタックを終了' : '旗なし：降参はできません';
+    }
     elements.surrenderButton.title = surrenderLabel;
     elements.surrenderButton.setAttribute('aria-label', surrenderLabel);
+    elements.surrenderButton.disabled = isAttack && !ATTACK_MODES[attackState.mode].surrender;
     elements.challengeStats.hidden = !isChallenge;
+    elements.attackStats.hidden = !isAttack;
 }
 

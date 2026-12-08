@@ -2,7 +2,7 @@ import Game from '../public/js/game.js';
 import { cityId, CITIES } from '../public/js/cities.js';
 
 export const players = (n = 2, cpu = false) => Array.from({ length: n }, (_, i) => ({ name: `P${i + 1}`, isCPU: cpu }));
-export const makeGame = (n = 2, { seed = 1, level = 'standard', roles } = {}) => new Game(players(n), { seed, level, roles });
+export const makeGame = (n = 2, { seed = 1, level = 'standard', roles, events } = {}) => new Game(players(n), { seed, level, roles, events });
 export const C = (name) => cityId(name);
 
 // 盤面を空にする（病原体・感染カードの捨て札・強化のまとまり）

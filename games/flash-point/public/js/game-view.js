@@ -10,6 +10,7 @@ export function createGameView(game, seat, { since = 0 } = {}) {
         you: seat,
         mode: game.options.mode,
         level: game.options.level,
+        blaze: game.options.blaze === true,
         turnNo: game.turnNo,
         current: game.current,
         phase: game.phase,

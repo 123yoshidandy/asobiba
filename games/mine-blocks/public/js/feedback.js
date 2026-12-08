@@ -46,6 +46,7 @@ function getFeedbackContext() {
     if (isTop) mode = 'トップ画面';
     else if (isOnlineActive()) mode = 'オンライン対戦';
     else if (challengeState.active) mode = 'チャレンジ';
+    else if (attackState.active) mode = `タイムアタック（${ATTACK_MODES[attackState.mode].label}）`;
 
     const lines = [`モード: ${mode}`];
     if (!isTop && gameState.seed !== null) lines.push(`問題番号: ${gameState.seed}`);

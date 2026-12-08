@@ -63,13 +63,14 @@ export const ICONS = {
 };
 
 function loadSettings() {
-    const fallback = { count: 3, mode: 'family', level: 'recruit', control: 'team' };
+    const fallback = { count: 3, mode: 'family', level: 'recruit', blaze: false, control: 'team' };
     try {
         const s = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
         return {
             count: Number.isInteger(s.count) && s.count >= MIN_PLAYERS && s.count <= MAX_PLAYERS ? s.count : fallback.count,
             mode: Object.hasOwn(MODES, s.mode) ? s.mode : fallback.mode,
             level: Object.hasOwn(LEVELS, s.level) ? s.level : fallback.level,
+            blaze: s.blaze === true,
             control: s.control === 'all' ? 'all' : 'team'
         };
     } catch {
@@ -113,7 +114,8 @@ export default class UI {
             maxPlayers: MAX_PLAYERS,
             settings: [
                 { key: 'mode', label: '遊び方', options: [{ value: 'family', label: '家族向け' }, { value: 'experienced', label: '上級' }] },
-                { key: 'level', label: '上級の難しさ', options: Object.entries(LEVELS).map(([value, l]) => ({ value, label: l.name })) }
+                { key: 'level', label: '上級の難しさ', options: Object.entries(LEVELS).map(([value, l]) => ({ value, label: l.name })) },
+                { key: 'blaze', label: '炎', options: [{ value: 'off', label: 'ふつう' }, { value: 'on', label: '炎が拡大（超高難度）' }] }
             ],
             onStart: (net) => this.beginGame(this.controller?.net === net ? this.controller : onlineAdapter(net)),
             onUpdate: () => this.update(),
@@ -136,7 +138,6 @@ export default class UI {
     // ---- タイトル ----
 
     bindTitle() {
-        Motion.mountSpeedSetting($('motion-setting'), { label: '' });
         const seg = (id, key, parse = (v) => v) => $(id).addEventListener('click', event => {
             const button = event.target.closest('button');
             if (!button) return;
@@ -148,6 +149,14 @@ export default class UI {
         seg('count', 'count', Number);
         seg('mode', 'mode');
         seg('level', 'level');
+        $('blaze').addEventListener('click', event => {
+            const button = event.target.closest('button');
+            if (!button) return;
+            this.settings.blaze = button.dataset.blaze === 'on';
+            saveSettings(this.settings);
+            music.play('select');
+            this.renderTitle();
+        });
         seg('control', 'control');
         $('start').addEventListener('click', () => this.start());
         $('resume').addEventListener('click', () => {
@@ -164,6 +173,8 @@ export default class UI {
         mark('mode', 'mode');
         mark('level', 'level');
         mark('control', 'control');
+        $('blaze').querySelectorAll('button').forEach(b => b.classList.toggle('on', (b.dataset.blaze === 'on') === this.settings.blaze));
+        $('blaze-note').textContent = this.settings.blaze ? '手番の終わりの延焼が2回になる。難しい' : '延焼は1回（基本ルール）';
         $('level-row').classList.toggle('off', this.settings.mode !== 'experienced');
         $('resume').hidden = !loadSavedGame();
         $('online-button').hidden = !this.online.available;
@@ -181,12 +192,12 @@ export default class UI {
     }
 
     start() {
-        const { count, mode, level, control } = this.settings;
+        const { count, mode, level, blaze, control } = this.settings;
         const players = Array.from({ length: count }, (_, i) => (control === 'team'
             ? { name: i === 0 ? 'あなた' : CPU_NAMES[i - 1], isCPU: i > 0 }
             : { name: `${i + 1}P`, isCPU: false }));
         clearSavedGame();
-        this.startWith({ players, options: { mode, level }, mode: control });
+        this.startWith({ players, options: { mode, level, ...(blaze ? { blaze } : {}) }, mode: control });
     }
 
     startWith(setup) {
@@ -647,7 +658,7 @@ export default class UI {
     openResult() {
         const v = this.view;
         if (!v?.result) return;
-        const mode = v.mode === 'experienced' ? `上級・${LEVELS[v.level].name}` : '家族向け';
+        const mode = (v.mode === 'experienced' ? `上級・${LEVELS[v.level].name}` : '家族向け') + (v.blaze ? '・炎が拡大' : '');
         this.openSheet({
             kind: 'result',
             title: v.result.won ? '勝利' : '敗北',

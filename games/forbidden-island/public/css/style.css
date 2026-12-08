@@ -107,6 +107,7 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .setup { display: flex; flex-direction: column; align-items: center; gap: 8px; }
 .setup-row { display: flex; align-items: center; gap: 8px; font-size: 14px; }
 .setup-row > span { width: 44px; color: var(--muted); text-align: right; font-size: 13px; }
+.setup-note { margin: -2px 0 0; font-size: 12px; color: var(--muted); text-align: center; }
 .segment { display: inline-flex; border-radius: 10px; overflow: hidden; border: 1px solid var(--panel-line); }
 .segment button { min-width: 50px; height: 36px; padding: 0 9px; border: none; background: rgba(255, 255, 255, .06); font-size: 13px; font-weight: 700; cursor: pointer; white-space: nowrap; }
 .segment button + button { border-left: 1px solid var(--panel-line); }

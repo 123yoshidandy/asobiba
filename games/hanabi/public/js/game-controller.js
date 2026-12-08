@@ -15,13 +15,12 @@ export const CPU_STEP_DELAY_MS = 1100; // CPU の手は、何をしたか読め�
 const SAVE_KEY = 'save';
 
 export default class LocalGameController {
-    // setup: { players: [{ name, isCPU }], seed?, commands? } / listeners: onUpdate() / onError(message)
+    // setup: { players: [{ name, isCPU }], seed?, variant?, commands? } / listeners: onUpdate() / onError(message)
     constructor(setup, listeners = {}) {
         this.listeners = listeners;
-        this.setup = { players: setup.players, seed: setup.seed ?? createSeed() };
-        this.game = setup.commands
-            ? Game.replay(this.setup.players, { seed: this.setup.seed }, setup.commands)
-            : new Game(this.setup.players, { seed: this.setup.seed });
+        this.setup = { players: setup.players, seed: setup.seed ?? createSeed(), variant: setup.variant ?? 'standard' };
+        const options = { seed: this.setup.seed, variant: this.setup.variant };
+        this.game = setup.commands ? Game.replay(this.setup.players, options, setup.commands) : new Game(this.setup.players, options);
         this.humanSeat = this.setup.players.findIndex(player => !player.isCPU);
         this.cancelCpu = null;
         this.paused = false;
@@ -34,7 +33,7 @@ export default class LocalGameController {
         const saved = storage.load(SAVE_KEY);
         if (!saved || !Array.isArray(saved.players) || !Array.isArray(saved.commands)) return null;
         try {
-            Game.replay(saved.players, { seed: saved.seed }, saved.commands);
+            Game.replay(saved.players, { seed: saved.seed, variant: saved.variant }, saved.commands);
             return saved;
         } catch {
             storage.remove(SAVE_KEY);

@@ -40,6 +40,16 @@ describe('準備', () => {
         expect(FLOOD_RATES.slice(1, 10)).toEqual([2, 2, 3, 3, 3, 4, 4, 5, 5]);
     });
 
+    it('水位アップで始まりの水位が上がる（既定は従来どおり。不正な値は0）', () => {
+        expect([0, 1, 2, 3].map(rise => makeGame(2, { level: 'normal', rise }).water)).toEqual([2, 3, 4, 5]);
+        expect(makeGame(2, { level: 'legendary', rise: 3 }).floodRate()).toBe(FLOOD_RATES[7]);
+        for (const rise of [-1, 4, 1.5, '2', null]) expect(makeGame(2, { rise }).water).toBe(2);
+        expect(makeGame(2, {}).options).not.toHaveProperty('rise');
+        expect(makeGame(2, { rise: 2 }).options.rise).toBe(2);
+        expect(createGameView(makeGame(2, { rise: 2 }), 0).rise).toBe(2);
+        expect(createGameView(makeGame(2), 0).rise).toBe(0);
+    });
+
     it('同じシードなら同じ島と山になる', () => {
         expect(snapshot(makeGame(3, { seed: 9 }))).toBe(snapshot(makeGame(3, { seed: 9 })));
         expect(snapshot(makeGame(3, { seed: 9 }))).not.toBe(snapshot(makeGame(3, { seed: 10 })));
@@ -399,6 +409,25 @@ describe('記録からの再現', () => {
         const again = Game.replay(saved.players, saved.options, saved.commands);
         expect(snapshot(again)).toBe(snapshot(game));
         expect(again.result).toEqual(game.result);
+    });
+
+    it('水位アップの試合も、記録（JSON 経由）から同じ局面に再現できる。古い記録（rise なし）も読める', () => {
+        const game = makeGame(2, { seed: 7, rise: 2 });
+        for (let i = 0; i < 60 && !game.isOver(); i++) runCpuStep(game);
+        const saved = JSON.parse(JSON.stringify(game.persist()));
+        expect(saved.options.rise).toBe(2);
+        expect(snapshot(Game.replay(saved.players, saved.options, saved.commands))).toBe(snapshot(game));
+        const old = makeGame(2, { seed: 7 });
+        expect(Game.replay(old.persist().players, { seed: 7, level: 'normal' }, []).water).toBe(2);
+    });
+
+    it('水位アップでも CPU は最後まで打ち切る', () => {
+        for (const rise of [1, 3]) {
+            const game = new Game(Array.from({ length: 2 }, (_, i) => ({ name: `C${i}`, isCPU: true })), { seed: 4, level: 'normal', rise });
+            let steps = 0;
+            while (!game.isOver() && steps++ < 3000) runCpuStep(game);
+            expect(game.isOver()).toBe(true);
+        }
     });
 
     it('途中の記録からも、同じ局面に戻る', () => {

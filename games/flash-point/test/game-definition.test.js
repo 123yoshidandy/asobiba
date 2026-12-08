@@ -19,7 +19,20 @@ describe('オンライン対戦のゲームの定義', () => {
     it('遊び方と難しさの設定を受け、知らない値は前の値のままにする', () => {
         expect(create({ mode: 'experienced', level: 'heroic' }).hazmats.length).toBe(5);
         expect(create().options.mode).toBe('family');
-        expect(definition.settings.validate({ mode: 'x', level: 'y' }, { mode: 'family', level: 'veteran' })).toEqual({ mode: 'family', level: 'veteran' });
+        expect(definition.settings.validate({ mode: 'x', level: 'y' }, { mode: 'family', level: 'veteran' })).toEqual({ mode: 'family', level: 'veteran', blaze: 'off' });
+    });
+
+    it('炎の設定（ふつう・炎が拡大）を受け、知らない値は前の値のままにする。記録にも残る', () => {
+        expect(definition.settings.defaults()).toEqual({ mode: 'family', level: 'recruit', blaze: 'off' });
+        expect(definition.settings.validate({ blaze: 'on' }, { mode: 'family', level: 'recruit', blaze: 'off' }).blaze).toBe('on');
+        expect(definition.settings.validate({ blaze: 'x' }, { mode: 'family', level: 'recruit', blaze: 'on' }).blaze).toBe('on');
+        expect(definition.settings.validate({}, { mode: 'family', level: 'recruit' }).blaze).toBe('off');
+        expect(create().options.blaze).toBeUndefined();
+        const game = create({ mode: 'family', level: 'recruit', blaze: 'on' });
+        expect(game.options.blaze).toBe(true);
+        const saved = JSON.parse(JSON.stringify(definition.persist(game)));
+        expect(definition.restore(saved).options.blaze).toBe(true);
+        expect(definition.view(game, 0, {}).blaze).toBe(true);
     });
 
     it('操作を受け付け、記録から同じ状態を再現できる。余計な項目は記録しない', () => {

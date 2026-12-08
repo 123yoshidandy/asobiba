@@ -467,7 +467,7 @@ function wantedEvent(game, seats) {
         if (f && !game.quiet && hot) return cmd(f);
         return null;
     }
-    if (game.phase === 'actions' && seats.includes(game.current) && game.actionsLeft === 4) {
+    if (game.phase === 'actions' && seats.includes(game.current) && game.actionsLeft === game.turnActions) {
         const me = game.players[game.current];
         const dS = stationDistances(game);
         const ready = [0, 1, 2, 3].some(color => !game.cures[color]

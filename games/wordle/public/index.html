@@ -39,7 +39,14 @@
                 <button class="mode-button" type="button" data-mode="word">ことば</button>
                 <button class="mode-button" type="button" data-mode="pokemon">ポケモン</button>
             </div>
-            <div id="motion-setting"></div>
+            <!-- 遊び方：ふつう・毎日の1問・ハードコア・ダブル。選んだ遊び方の説明を1行で出す -->
+            <div class="mode-toggle title-mode title-variant" role="group" aria-label="遊び方">
+                <button class="mode-button" type="button" data-variant="standard">ふつう</button>
+                <button class="mode-button" type="button" data-variant="daily">毎日</button>
+                <button class="mode-button" type="button" data-variant="hardcore">ハード</button>
+                <button class="mode-button" type="button" data-variant="double">ダブル</button>
+            </div>
+            <p id="variant-desc" class="variant-desc" aria-live="polite"></p>
             <div class="title-actions">
                 <button id="resume" type="button" class="secondary-button title-button hidden">続きから</button>
                 <button id="start" type="button" class="primary-button title-button">はじめる</button>
@@ -66,6 +73,9 @@
             <div class="header-buttons">
                 <button id="new-game" type="button" class="icon-button solo-only" title="新しいゲーム" aria-label="新しいゲーム">
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><polyline points="20 4 20 9 15 9"/></svg>
+                </button>
+                <button id="open-result" type="button" class="icon-button solo-only hidden" title="結果を共有" aria-label="結果を共有">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M8 8l4-4 4 4"/><path d="M5 12v7h14v-7"/></svg>
                 </button>
                 <button id="hint" type="button" class="icon-button solo-only" title="ヒント" aria-label="ヒント">
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.7.5 1.1 1.3 1.1 2.1V16h5v-.1c0-.8.4-1.6 1.1-2.1A6 6 0 0 0 12 3z"/></svg>
@@ -145,6 +155,15 @@
                 <p>空白も1文字として判定します。答えは4文字以下です</p>
             </div>
             <p class="rule-note">濁点・半濁点・小さい字は、入れた直後に<span class="nowrap">「゛゜小」</span>で切り替えます（か→が、は→ば→ぱ、つ→っ→づ）。キーの角の点は、その字の濁点や小さい字の判定です。</p>
+            <div class="rule-note variant-help">
+                <p><b>遊び方</b>（タイトルで選びます）</p>
+                <ul>
+                    <li><b>毎日の1問</b>：日本時間の日付で答えが決まり、その日はだれでも同じ答えです。挑戦できるのは1日1回・6回まで（ことばとポケモンは別々に1回ずつ）。終わると、絵文字の升目の結果をコピーして共有できます。ヒントはありません。</li>
+                    <li><b>ハードコア</b>：挑戦できるのは4回だけ。ヒントもありません。</li>
+                    <li><b>ダブル・ワードル</b>：2つの盤に同じ入力を使い、7回以内に2つとも当てたら勝ちです。当てた盤は止まります。キーの左半分が1つ目、右半分が2つ目の盤の色です。</li>
+                </ul>
+                <p>ふつうとハードコアは、オンライン対戦の部屋でも選べます（毎日の1問とダブルは1人用だけです）。</p>
+            </div>
             <p class="rule-note">対戦では、全員が1つずつ答えを出し、そろったらいっせいに結果を公開します。先に当てた人の勝ちです。</p>
             <p class="rule-note">左上の家のボタンでタイトルに戻れます。途中のゲームは、タイトルの「続きから」で再開できます。</p>
         </div>
@@ -180,6 +199,10 @@
                     <button class="mode-button" type="button" data-online-mode="word">ことば</button>
                     <button class="mode-button" type="button" data-online-mode="pokemon">ポケモン</button>
                 </div>
+                <div class="mode-toggle online-mode online-variant">
+                    <button class="mode-button" type="button" data-online-variant="standard">ふつう</button>
+                    <button class="mode-button" type="button" data-online-variant="hardcore">ハードコア（4回）</button>
+                </div>
                 <div class="online-actions">
                     <button id="online-start" type="button" class="primary-button">開始</button>
                     <button id="online-ready" type="button" class="primary-button">もう1回</button>
@@ -187,6 +210,18 @@
                     <button id="online-leave" type="button" class="secondary-button">部屋を出る</button>
                 </div>
             </div>
+        </div>
+    </div>
+
+    <div id="result-modal" class="modal hidden">
+        <div class="modal-content">
+            <div class="modal-head">
+                <h2>今日の結果</h2>
+                <button id="result-close" type="button" class="close-x" aria-label="閉じる">×</button>
+            </div>
+            <pre id="share-text" class="share-text"></pre>
+            <button id="share-copy" type="button" class="primary-button">結果をコピー</button>
+            <p class="rule-note">次の1問は、日本時間の0時に変わります。</p>
         </div>
     </div>
 

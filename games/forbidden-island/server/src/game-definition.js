@@ -10,22 +10,26 @@
 import Game, { MIN_PLAYERS, MAX_PLAYERS, COMMAND_FIELDS } from '../../public/js/game.js';
 import { createGameView } from '../../public/js/game-view.js';
 import { runCpuStep, isCpuTurn } from '../../public/js/cpu-player.js';
-import { LEVELS } from '../../public/js/data.js';
+import { LEVELS, RISES } from '../../public/js/data.js';
 
 export default {
     minPlayers: MIN_PLAYERS,
     maxPlayers: MAX_PLAYERS,
     allowCpu: true,
 
-    // ロビーの設定：難易度（見習い・標準・熟練・伝説 = novice・normal・elite・legendary。始まりの水位が違う）
+    // ロビーの設定：水位アップ（rise 0〜3。始まりの水位に足す）と、難易度（見習い・標準・熟練・伝説 = novice・normal・elite・legendary。始まりの水位が違う）
     settings: {
-        defaults: () => ({ level: 'normal' }),
-        validate: (patch, current) => ({ level: Object.hasOwn(LEVELS, patch?.level) ? patch.level : current.level })
+        defaults: () => ({ level: 'normal', rise: 0 }),
+        validate: (patch, current) => ({
+            level: Object.hasOwn(LEVELS, patch?.level) ? patch.level : current.level,
+            rise: RISES.some(r => r.value === patch?.rise) ? patch.rise : (current.rise ?? 0)
+        })
     },
 
     create: ({ players, settings = {}, random }) => new Game(players, {
         seed: Math.floor(random() * 2 ** 32),
-        level: Object.hasOwn(LEVELS, settings.level) ? settings.level : 'normal'
+        level: Object.hasOwn(LEVELS, settings.level) ? settings.level : 'normal',
+        rise: RISES.some(r => r.value === settings.rise) ? settings.rise : 0
     }),
 
     persist: (game) => game.persist(),

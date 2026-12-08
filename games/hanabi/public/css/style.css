@@ -9,6 +9,7 @@
     --c2: #3aa85a;
     --c3: #3a7bd5;
     --c4: #eef0f5;
+    --c5: #c26be0;
     --cw: 48px;
     --mw: 64px;
     --fw: 40px;
@@ -126,7 +127,19 @@ button { font: inherit; color: inherit; touch-action: manipulation; }
 .c2 { --cc: var(--c2); }
 .c3 { --cc: var(--c3); }
 .c4 { --cc: var(--c4); }
+.c5 { --cc: var(--c5); }
 .card.face.c1, .card.face.c4 { color: #3a3020; }
+/* 虹色（6色目）：どの色のヒントにも指される札。虹の帯で見分ける */
+.card.face.c5 {
+    background: linear-gradient(160deg, #e04a3f 0%, #f0bf2c 25%, #3aa85a 50%, #3a7bd5 75%, #a05ad8 100%);
+    color: #fff;
+    text-shadow: 0 0 0.05em rgba(0, 0, 0, 0.7);
+}
+.card.back.known-color.c5 { background: linear-gradient(160deg, rgba(224, 74, 63, 0.7), rgba(240, 191, 44, 0.6), rgba(58, 168, 90, 0.6), rgba(58, 123, 213, 0.7)); }
+.clue-btn.c5 { background: linear-gradient(90deg, #e04a3f, #f0bf2c, #3aa85a, #3a7bd5); }
+.token.variant { color: var(--gold); font-size: 13px; }
+.variant-note { margin: 4px 0 0; font-size: 12px; line-height: 1.5; color: var(--ink-soft); max-width: 18em; }
+.clue-colors { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
 .card .sym {
     position: absolute;
     left: 0.06em;
@@ -505,11 +518,6 @@ body.landscape #right { margin-top: 0; }
 #hint:disabled { opacity: .35; cursor: default; }
 .recommended { outline: 3px solid #fff; outline-offset: 1px; box-shadow: 0 0 0 6px rgba(255, 210, 87, .7), 0 0 18px rgba(255, 210, 87, .8); }
 
-/* 動きの速さ（js/motion/motion.js の切り替え）を、人数などと同じ見た目にする */
-#motion-setting .motion-speed-options { display: inline-flex; background: rgba(0, 0, 0, 0.3); border-radius: 12px; padding: 3px; gap: 3px; }
-#motion-setting .motion-speed button { border: none; background: transparent; padding: 8px 14px; border-radius: 9px; font-size: 15px; font-weight: 800; color: var(--ink-soft); cursor: pointer; }
-#motion-setting .motion-speed button + button { border-left: none; }
-#motion-setting .motion-speed button[aria-pressed="true"] { color: var(--bg); background: var(--ink); }
 
 /* 動きの速さが「なし」のとき（動きを減らす設定のときも）は、CSS の動きも止める。速さの倍率は --motion-scale（js/motion/motion.js） */
 :root[data-motion="off"] *, :root[data-motion="off"] *::before, :root[data-motion="off"] *::after { animation: none !important; transition: none !important; }

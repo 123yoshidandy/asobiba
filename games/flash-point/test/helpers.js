@@ -2,7 +2,7 @@ import Game from '../public/js/game.js';
 import { cellOf } from '../public/js/board.js';
 
 export const players = (n = 2, cpu = false) => Array.from({ length: n }, (_, i) => ({ name: `P${i + 1}`, isCPU: cpu }));
-export const makeGame = (n = 2, { seed = 1, mode = 'family', level = 'recruit' } = {}) => new Game(players(n), { seed, mode, level });
+export const makeGame = (n = 2, { seed = 1, mode = 'family', level = 'recruit', blaze } = {}) => new Game(players(n), { seed, mode, level, blaze });
 export const C = (r, c) => cellOf(r, c);
 
 // 準備（専門職・始める場所）を済ませる。roles を省くと好みの順

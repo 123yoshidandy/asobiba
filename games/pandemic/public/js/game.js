@@ -19,7 +19,7 @@
 import { createRandom, shuffle } from './random.js';
 import {
     CITIES, CITY_COUNT, NEIGHBORS, COLOR_NAMES, ROLES, START_CITY, EVENTS, EPIDEMIC_BASE,
-    INFECTION_RATES, MAX_OUTBREAKS, CUBES_PER_COLOR, MAX_STATIONS, HAND_LIMIT, ACTIONS_PER_TURN, HAND_SIZES, LEVELS,
+    INFECTION_RATES, MAX_OUTBREAKS, TURN_EVENTS, EVENT_CHANCE, CUBES_PER_COLOR, MAX_STATIONS, HAND_LIMIT, ACTIONS_PER_TURN, HAND_SIZES, LEVELS,
     isCityCard, isEventCard, isEpidemicCard, eventOf, cardColor, cardName
 } from './cities.js';
 
@@ -62,7 +62,7 @@ const isInt = (v) => Number.isInteger(v);
 const isCity = (v) => isInt(v) && v >= 0 && v < CITY_COUNT;
 
 export default class Game {
-    // players: [{ name, isCPU }]、options: { seed, level（intro・standard・heroic）, roles（役割の key の並び。省くとランダム）}
+    // players: [{ name, isCPU }]、options: { seed, level（intro・standard・heroic）, roles（役割の key の並び。省くとランダム）, events（'random' でランダムイベント。省くと基本ルール）}
     constructor(players, options = {}) {
         if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new Error(`人数は${MIN_PLAYERS}〜${MAX_PLAYERS}人です`);
         const seed = (options.seed ?? Math.floor(Math.random() * 2 ** 32)) >>> 0;
@@ -71,7 +71,8 @@ export default class Game {
         const fixedRoles = Array.isArray(options.roles) && options.roles.length === players.length
             && options.roles.every(k => roleKeys.includes(k)) && new Set(options.roles).size === players.length
             ? [...options.roles] : null;
-        this.options = { seed, level, ...(fixedRoles ? { roles: fixedRoles } : {}) };
+        const events = options.events === 'random' ? 'random' : 'none';
+        this.options = { seed, level, ...(fixedRoles ? { roles: fixedRoles } : {}), ...(events === 'random' ? { events } : {}) };
         this.random = createRandom(seed);
 
         this.cubes = CITIES.map(() => [0, 0, 0, 0]);
@@ -149,6 +150,8 @@ export default class Game {
         this.stage = 'actions';
         this.phase = 'actions';
         this.actionsLeft = ACTIONS_PER_TURN;
+        this.turnActions = ACTIONS_PER_TURN;  // この手番のアクションの数（ランダムイベントで増減する）
+        this.turnEvent = null;              // この手番に起きたランダムイベントの key（なければ null）
         this.opsMoveUsed = false;
         this.drawLeft = 0;
         this.drawn = [];                    // この手番に引いたカード（伝染を含む）
@@ -645,7 +648,7 @@ export default class Game {
             this.quiet = false;
             this.log('静かな夜：感染をとばしました');
         } else {
-            const n = this.infectionRate();
+            const n = this.infectionRate() + (this.turnEvent === 'surge' ? 1 : 0);
             for (let i = 0; i < n && this.phase !== 'end'; i++) {
                 if (!this.infectionDeck.length) {
                     // 原作では起きない想定。捨て札を切り直して続ける
@@ -718,11 +721,58 @@ export default class Game {
         this.stage = 'actions';
         this.phase = 'actions';
         this.actionsLeft = ACTIONS_PER_TURN;
+        this.turnActions = ACTIONS_PER_TURN;
+        this.turnEvent = null;
         this.opsMoveUsed = false;
         this.drawn = [];
         const p = this.players[this.current];
         this.log(`${p.name}（${this.roleName(p.id)}）の手番`, { head: true });
         this.emit({ type: 'turn', seat: p.id });
+        if (this.options.events === 'random') this.rollTurnEvent();
+    }
+
+    // ランダムイベント：手番の番号とシードだけから決める（ゲームの乱数を使わないので、山の並びに響かず、記録から同じに再現できる）
+    rollTurnEvent() {
+        const rnd = createRandom((this.options.seed ^ Math.imul(this.turnNo, 0x9E3779B1)) >>> 0);
+        if (rnd() >= EVENT_CHANCE) return;
+        let key = TURN_EVENTS[Math.floor(rnd() * TURN_EVENTS.length)].key;
+        const pick = (list) => list[Math.floor(rnd() * list.length)];
+        let target = null;
+        if (key === 'aid') {
+            const total = (c) => this.cubes[c.id].reduce((a, b) => a + b, 0);
+            const max = Math.max(...CITIES.map(total));
+            if (max > 0) target = pick(CITIES.filter(c => total(c) === max)).id;
+            else key = 'tailwind';
+        } else if (key === 'spike') {
+            const cands = CITIES.filter(c => { const k = this.cubes[c.id][c.color]; return k >= 1 && k <= 2 && this.supply[c.color] > 0 && this.cures[c.color] !== 2 && !this.prevented(c.id, c.color); });
+            if (cands.length) target = pick(cands).id;
+            else key = 'headwind';
+        } else if (key === 'calm' && this.quiet) {
+            key = 'tailwind';
+        }
+        const ev = TURN_EVENTS.find(e => e.key === key);
+        this.turnEvent = key;
+        this.log(`ランダムイベント「${ev.name}」：${ev.text}`, { head: true });
+        this.emit({ type: 'turnEvent', key, city: target });
+        switch (key) {
+            case 'tailwind': this.turnActions = this.actionsLeft = ACTIONS_PER_TURN + 1; break;
+            case 'headwind': this.turnActions = this.actionsLeft = ACTIONS_PER_TURN - 1; break;
+            case 'aid': {
+                const color = this.cubes[target].indexOf(Math.max(...this.cubes[target]));
+                this.removeCubes(target, color, 1);
+                this.log(`${CITIES[target].name}の${COLOR_NAMES[color]}を1個取り除きました`);
+                this.checkEradicated(color);
+                break;
+            }
+            case 'calm': this.quiet = true; break;
+            case 'spike': {
+                const color = CITIES[target].color;
+                this.cubes[target][color]++;
+                this.supply[color]--;
+                this.log(`${CITIES[target].name}に${COLOR_NAMES[color]}が1個増えました`);
+                break;
+            }
+        }
     }
 
     finish(won, reason) {
@@ -788,6 +838,8 @@ export default class Game {
         g.stage = this.stage;
         g.phase = this.phase;
         g.actionsLeft = this.actionsLeft;
+        g.turnActions = this.turnActions;
+        g.turnEvent = this.turnEvent;
         g.opsMoveUsed = this.opsMoveUsed;
         g.result = null;
         g.infected = [];

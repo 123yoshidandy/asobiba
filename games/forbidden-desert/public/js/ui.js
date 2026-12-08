@@ -5,7 +5,7 @@
 
 import LocalGameController, { loadSavedGame, clearSavedGame, CPU_STEP_DELAY_MS } from './game-controller.js';
 import {
-    MIN_PLAYERS, MAX_PLAYERS, CELLS, BLOCKED, PARTS, ROLE_BY_KEY, GEAR_BY_KEY, DIRS, LEVELS, TILE_NAMES,
+    MIN_PLAYERS, MAX_PLAYERS, CELLS, BLOCKED, PARTS, ROLE_BY_KEY, GEAR_BY_KEY, DIRS, LEVELS, WINDS, TILE_NAMES,
     rowOf, colOf, adjacent
 } from './data.js';
 import { END_REASONS } from './game.js';
@@ -84,10 +84,11 @@ function loadSettings() {
         return {
             count: Number.isInteger(s.count) && s.count >= MIN_PLAYERS && s.count <= MAX_PLAYERS ? s.count : 3,
             level: Object.hasOwn(LEVELS, s.level) ? s.level : 'novice',
+            windUp: WINDS.some(w => w.value === s.windUp) ? s.windUp : 0,
             mode: s.mode === 'all' ? 'all' : 'team'
         };
     } catch {
-        return { count: 3, level: 'novice', mode: 'team' };
+        return { count: 3, level: 'novice', windUp: 0, mode: 'team' };
     }
 }
 
@@ -181,7 +182,10 @@ export default class UI {
             cpuStepDelayMs: CPU_STEP_DELAY_MS,
             minPlayers: MIN_PLAYERS,
             maxPlayers: MAX_PLAYERS,
-            settings: [{ key: 'level', label: '難易度', options: Object.entries(LEVELS).map(([value, l]) => ({ value, label: l.name })) }],
+            settings: [
+                { key: 'level', label: '難易度', options: Object.entries(LEVELS).map(([value, l]) => ({ value, label: l.name })) },
+                { key: 'windUp', label: '風速', options: WINDS.map(({ value, label }) => ({ value, label })) }
+            ],
             onStart: (net) => this.beginGame(this.controller?.net === net ? this.controller : onlineAdapter(net)),
             onUpdate: () => this.update(),
             onError: (message) => {
@@ -225,6 +229,7 @@ export default class UI {
         });
         seg('count', 'count', Number);
         seg('level', 'level');
+        seg('windUp', 'windUp', Number);
         seg('mode', 'mode');
         $('start').addEventListener('click', () => this.start());
         $('resume').addEventListener('click', () => {
@@ -239,6 +244,8 @@ export default class UI {
         const mark = (id, key) => $(id).querySelectorAll('button').forEach(b => b.classList.toggle('on', String(this.settings[key]) === b.dataset[key]));
         mark('count', 'count');
         mark('level', 'level');
+        $('windUp').querySelectorAll('button').forEach(b => b.classList.toggle('on', String(this.settings.windUp) === b.dataset.windUp));
+        $('wind-note').textContent = `風速：${WINDS.find(w => w.value === this.settings.windUp).note}（始まりは目盛り${LEVELS[this.settings.level].start + this.settings.windUp}段目）`;
         mark('mode', 'mode');
         $('resume').hidden = !loadSavedGame();
         $('online-button').hidden = !this.online.available;
@@ -255,12 +262,12 @@ export default class UI {
     }
 
     start() {
-        const { count, level, mode } = this.settings;
+        const { count, level, windUp, mode } = this.settings;
         const players = Array.from({ length: count }, (_, i) => (mode === 'team'
             ? { name: i === 0 ? 'あなた' : CPU_NAMES[i - 1], isCPU: i > 0 }
             : { name: `${i + 1}P`, isCPU: false }));
         clearSavedGame();
-        this.startWith({ players, options: { level }, mode });
+        this.startWith({ players, options: { level, windUp }, mode });
     }
 
     startWith(setup) {
@@ -807,7 +814,7 @@ export default class UI {
         this.openSheet({
             kind: 'result',
             title: v.result.won ? '脱出成功' : '遭難',
-            html: `<p class="sheet-text">${END_REASONS[v.result.reason]}</p><p class="sheet-sub">${v.levelName}・${v.players.length}人・${v.turnNo}手番目・部品 ${found}/4・砂 ${v.sand}/${v.sandTotal}</p>`,
+            html: `<p class="sheet-text">${END_REASONS[v.result.reason]}</p><p class="sheet-sub">${v.levelName}${v.windUp ? `（風速アップ+${v.windUp}）` : ''}・${v.players.length}人・${v.turnNo}手番目・部品 ${found}/4・砂 ${v.sand}/${v.sandTotal}</p>`,
             items: [
                 { label: 'もう一度', primary: true, run: () => (this.controller?.isOnline ? this.online.rematch() : this.start()) },
                 { label: 'タイトルへ', id: 'result-home', run: () => (this.controller?.isOnline ? this.online.confirmLeave() : this.showTitle()) },

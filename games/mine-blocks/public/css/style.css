@@ -1949,6 +1949,16 @@ body.is-top {
     --button-edge: #c56a06;
 }
 
+.top-attack {
+    --button-color: #d9467a;
+    --button-edge: #ad2c5c;
+}
+
+.top-attack-assist {
+    --button-color: #7c5cf0;
+    --button-edge: #5b3fc9;
+}
+
 .top-online {
     --button-color: #22a06b;
     --button-edge: #157a4f;
@@ -2385,4 +2395,95 @@ body.is-top {
 .cell.recommended {
     position: relative;
     z-index: 1;
+}
+
+/* チャレンジとタイムアタックを1行に並べる（絵は外し、文字を中央にそろえる） */
+.top-pair {
+    display: flex;
+    gap: 10px;
+    width: 100%;
+}
+
+.top-pair .top-button {
+    flex: 1;
+    min-width: 0;
+    flex-direction: column;
+    justify-content: center;
+    gap: 0;
+    padding: 10px 8px;
+    text-align: center;
+}
+
+.top-pair .top-button svg {
+    display: none;
+}
+
+.top-pair .top-button-label {
+    align-items: center;
+    font-size: 1.1rem;
+    white-space: nowrap;
+}
+
+.top-pair .top-button-label small {
+    font-size: 0.72rem;
+}
+
+/* タイムアタック：経過時間・問題の番号・おすすめの手の残り（表示する項目の数だけ列を作る） */
+.stats-attack {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+}
+
+.stats-attack .stat[hidden] {
+    display: none;
+}
+
+/* タイムアタックのモード選択：色つきのボタンを縦に並べる */
+.attack-menu {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin: 14px 0 18px;
+}
+
+.attack-menu .top-button {
+    padding: 12px 16px;
+}
+
+.attack-menu .top-button-label {
+    font-size: 1.1rem;
+}
+
+.attack-menu .top-button-label small {
+    font-size: 0.75rem;
+    font-weight: 600;
+}
+
+/* タイムアタックの結果：タイムは「1分02.3秒」でも1行に収まる大きさ */
+.attack-time {
+    font-size: 2.4rem;
+}
+
+.attack-best-note {
+    min-height: 1.4em;
+    margin: 4px 0 8px;
+    font-size: 0.9rem;
+    font-weight: 700;
+    color: var(--text-sub);
+}
+
+.attack-best-note.is-new-best {
+    color: var(--accent-dark);
+}
+
+.attack-splits {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 4px 12px;
+    margin: 0 0 16px;
+    font-size: 0.8rem;
+    color: var(--text-sub);
+    font-variant-numeric: tabular-nums;
 }

@@ -42,10 +42,17 @@
                         <span class="top-button-label">続きから</span>
                     </button>
                 </div>
+                <!-- チャレンジとタイムアタックは1行に並べる（1画面に収めるため、段を増やさない） -->
+                <div class="top-pair">
                 <button id="topChallenge" class="top-button top-challenge">
                     <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13.5" r="7.5"/><polyline points="12 10 12 13.5 14.5 15.5"/><line x1="9.5" y1="2.5" x2="14.5" y2="2.5"/><line x1="12" y1="2.5" x2="12" y2="6"/></svg>
                     <span class="top-button-label">チャレンジ<small>60秒で何問解ける？</small></span>
                 </button>
+                <button id="topAttack" class="top-button top-attack">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2.5 5 13.5h6l-1 8 8-11h-6z"/></svg>
+                    <span class="top-button-label">タイムアタック<small>5問を最速で解く</small></span>
+                </button>
+                </div>
                 <button id="topOnline" class="top-button top-online">
                     <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6.5 6.5-6.5s6.5 2.9 6.5 6.5"/><path d="M16 4.8a3.5 3.5 0 0 1 0 6.4"/><path d="M18 13.8c2.1.9 3.5 3 3.5 5.7"/></svg>
                     <span class="top-button-label">オンライン対戦<small>2〜4人で早解き</small></span>
@@ -67,7 +74,6 @@
                      ホーム画面に置いたアプリとして開いたときは、一覧へ移ると外のページになるので隠す -->
                 <a class="top-portal portal-link" href="../">← ゲーム一覧</a>
             </div>
-            <div id="motion-setting"></div>
             <!-- 音の切り替え（設定はこの端末に保存する）と、ご意見・不具合の報告。1画面に収めるため1行に並べる -->
             <div class="top-sound">
                 <button type="button" id="topSound" class="top-sound-toggle sound-toggle" aria-pressed="true">サウンド</button>
@@ -153,6 +159,22 @@
                 </div>
             </div>
 
+            <!-- タイムアタック中だけ、経過時間と問題の番号（お助け1回ではおすすめの手の残り）を表示 -->
+            <div class="stats stats-attack" id="attackStats" hidden>
+                <div class="stat stat-remaining">
+                    <span class="stat-label">タイム</span>
+                    <span class="stat-value" id="attackTime">0.0秒</span>
+                </div>
+                <div class="stat">
+                    <span class="stat-label">問題</span>
+                    <span class="stat-value" id="attackProgress">1/5</span>
+                </div>
+                <div class="stat" id="attackAssistStat" hidden>
+                    <span class="stat-label">おすすめ残り</span>
+                    <span class="stat-value"><span id="attackAssistLeft">1</span><small>回</small></span>
+                </div>
+            </div>
+
             <!-- オンライン対戦中だけ、問題の番号と全員の勝ち数を表示 -->
             <div class="online-bar" id="onlineBar" hidden></div>
 
@@ -190,6 +212,42 @@
                 <div class="modal-actions">
                     <button id="challengeRetry" class="primary-button">もう一度挑戦</button>
                     <button id="challengeExit" class="secondary-button">ホームに戻る</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- タイムアタックのモード選択：旗なし・お助け1回（ベストタイムはこの端末に保存） -->
+        <div class="modal" id="attackPicker">
+            <div class="modal-content" role="dialog" aria-labelledby="attackPickerTitle">
+                <h2 id="attackPickerTitle">タイムアタック</h2>
+                <p class="result-note">続けて5問を解き終えるまでのタイムを競います</p>
+                <div class="attack-menu">
+                    <button type="button" class="top-button top-attack" data-attack-mode="noflag">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/><line x1="3" y1="3" x2="21" y2="21"/></svg>
+                        <span class="top-button-label">旗なし<small>降参もおすすめの手もなし。腕だけで解く</small><small data-attack-best="noflag"></small></span>
+                    </button>
+                    <button type="button" class="top-button top-attack top-attack-assist" data-attack-mode="assist1">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/></svg>
+                        <span class="top-button-label">お助け1回<small>1問につき、おすすめの手を1回だけ使える</small><small data-attack-best="assist1"></small></span>
+                    </button>
+                </div>
+                <div class="modal-actions">
+                    <button type="button" id="attackPickerClose" class="secondary-button">やめる</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- タイムアタックの結果画面：クリア（タイムとベスト）でも降参（お助け1回のみ）でも同じ形 -->
+        <div class="modal" id="attackModal">
+            <div class="modal-content">
+                <h2 id="attackResultTitle">タイムアタック クリア！</h2>
+                <p class="result-note" id="attackResultMode"></p>
+                <p class="result-highlight attack-time" id="attackResultTime"></p>
+                <p class="attack-best-note" id="attackResultBest"></p>
+                <p class="attack-splits" id="attackResultSplits"></p>
+                <div class="modal-actions">
+                    <button id="attackRetry" class="primary-button">もう一度挑戦</button>
+                    <button id="attackExit" class="secondary-button">ホームに戻る</button>
                 </div>
             </div>
         </div>
@@ -354,6 +412,15 @@
                     </ul>
                 </section>
 
+                <section class="hint-slide">
+                    <h3>タイムアタック</h3>
+                    <p>トップ画面の「タイムアタック」から。続けて5問を解き終えるまでのタイムを競います。ベストタイムはこの端末に残ります。</p>
+                    <ul class="hint-tips">
+                        <li><span class="tip-icon tip-timer"></span><b>旗なし</b>：降参（旗のボタン）もおすすめの手も使えません</li>
+                        <li><span class="tip-icon tip-timer"></span><b>お助け1回</b>：1問につき、おすすめの手を1回だけ使えます（降参するとそこで終わり）</li>
+                    </ul>
+                </section>
+
                 <div class="hint-dots" id="hintDots"></div>
                 <div class="hint-actions">
                     <button id="hintPrev" class="secondary-button">戻る</button>
@@ -378,6 +445,7 @@
     <script src="js/ui.js"></script>
     <script src="js/interaction.js"></script>
     <script src="js/challenge.js"></script>
+    <script src="js/timeattack.js"></script>
     <script src="js/hint.js"></script>
     <script src="js/assist.js"></script>
     <script src="js/surrender.js"></script>
@@ -390,6 +458,5 @@
     <script src="js/online.js"></script>
     <script src="js/pwa.js"></script>
     <script src="js/main.js"></script>
-    <script type="module" src="js/motion-setting.js"></script>
 </body>
 </html>

@@ -21,7 +21,7 @@
 import { createRandom, shuffle } from './random.js';
 import {
     CELLS, MIN_PLAYERS, MAX_PLAYERS, ACTIONS_PER_TURN, SAND_TOTAL, BLOCKED, START_SAND, STORM_START,
-    PARTS, TILES, TILE_NAMES, GEAR_KINDS, ROLES, ROLE_BY_KEY, GEAR_CARDS, GEAR_BY_KEY, DIRS, STORM_CARDS, METER, LEVELS,
+    PARTS, TILES, TILE_NAMES, GEAR_KINDS, ROLES, ROLE_BY_KEY, GEAR_CARDS, GEAR_BY_KEY, DIRS, STORM_CARDS, METER, LEVELS, WINDS,
     rowOf, colOf, posAt, adjacent
 } from './data.js';
 
@@ -61,16 +61,17 @@ const isInt = (v) => Number.isInteger(v);
 const isPos = (v) => isInt(v) && v >= 0 && v < CELLS;
 
 export default class Game {
-    // players: [{ name, isCPU }]、options: { seed, level（novice・normal・elite・legendary）, roles（役割の key の並び。省くとランダム）}
+    // players: [{ name, isCPU }]、options: { seed, level（novice・normal・elite・legendary）, windUp（風速アップ 0〜3。嵐の目盛りの始まりに足す。省くと 0）, roles（役割の key の並び。省くとランダム）}
     constructor(players, options = {}) {
         if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new Error(`人数は${MIN_PLAYERS}〜${MAX_PLAYERS}人です`);
         const seed = (options.seed ?? Math.floor(Math.random() * 2 ** 32)) >>> 0;
         const level = Object.hasOwn(LEVELS, options.level) ? options.level : 'normal';
+        const windUp = WINDS.some(w => w.value === options.windUp) ? options.windUp : 0;
         const roleKeys = ROLES.map(r => r.key);
         const fixedRoles = Array.isArray(options.roles) && options.roles.length === players.length
             && options.roles.every(k => roleKeys.includes(k)) && new Set(options.roles).size === players.length
             ? [...options.roles] : null;
-        this.options = { seed, level, ...(fixedRoles ? { roles: fixedRoles } : {}) };
+        this.options = { seed, level, ...(windUp ? { windUp } : {}), ...(fixedRoles ? { roles: fixedRoles } : {}) };
         this.random = createRandom(seed);
 
         // タイル：裏向きに並べ、真ん中を嵐の目にする
@@ -90,7 +91,7 @@ export default class Game {
         this.gearDeck = shuffle(GEAR_CARDS.map((_, i) => i), this.random);
         this.stormDeck = shuffle(STORM_CARDS.map(c => c.id), this.random);
         this.stormDiscard = [];
-        this.meter = LEVELS[level].start;
+        this.meter = LEVELS[level].start + windUp;
         this.ladder = METER[players.length];
 
         const roles = fixedRoles ?? shuffle([...roleKeys], this.random).slice(0, players.length);

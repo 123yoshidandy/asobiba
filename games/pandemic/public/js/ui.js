@@ -6,7 +6,7 @@
 import LocalGameController, { loadSavedGame, clearSavedGame, CPU_STEP_DELAY_MS } from './game-controller.js';
 import { MIN_PLAYERS, MAX_PLAYERS } from './game.js';
 import {
-    CITIES, NEIGHBORS, COLOR_NAMES, ROLES, EVENTS, LEVELS, INFECTION_RATES, MAX_OUTBREAKS, MAX_STATIONS, HAND_LIMIT,
+    CITIES, NEIGHBORS, COLOR_NAMES, ROLES, EVENTS, LEVELS, EVENT_MODES, INFECTION_RATES, MAX_OUTBREAKS, MAX_STATIONS, HAND_LIMIT,
     isCityCard, isEventCard, eventOf, cardColor, cardName
 } from './cities.js';
 import { mapSvg, miniMapSvg, shortestPath, pawnPositions, DISEASE_COLORS } from './map.js';
@@ -73,10 +73,11 @@ function loadSettings() {
         return {
             count: Number.isInteger(s.count) && s.count >= MIN_PLAYERS && s.count <= MAX_PLAYERS ? s.count : 2,
             level: Object.hasOwn(LEVELS, s.level) ? s.level : 'intro',
+            events: s.events === 'random' ? 'random' : 'none',
             mode: s.mode === 'team' ? 'team' : 'all'
         };
     } catch {
-        return { count: 2, level: 'intro', mode: 'all' };
+        return { count: 2, level: 'intro', events: 'none', mode: 'all' };
     }
 }
 
@@ -138,7 +139,10 @@ export default class UI {
             cpuStepDelayMs: CPU_STEP_DELAY_MS,
             minPlayers: MIN_PLAYERS,
             maxPlayers: MAX_PLAYERS,
-            settings: [{ key: 'level', label: '難易度', options: [{ value: 'intro', label: '入門' }, { value: 'standard', label: '標準' }, { value: 'heroic', label: '英雄' }] }],
+            settings: [
+                { key: 'level', label: '難易度（伝染の枚数）', options: [{ value: 'intro', label: '入門（4枚）' }, { value: 'standard', label: '標準（5枚）' }, { value: 'heroic', label: '英雄（6枚）' }] },
+                { key: 'events', label: '遊び方', options: [{ value: 'none', label: 'ふつう' }, { value: 'random', label: 'ランダムイベント' }] }
+            ],
             onStart: (net) => this.beginGame(this.controller?.net === net ? this.controller : onlineAdapter(net)),
             onUpdate: () => this.update(),
             onError: (message) => {
@@ -169,8 +173,8 @@ export default class UI {
         });
         seg('count', 'count', Number);
         seg('level', 'level');
+        seg('events', 'events');
         seg('mode', 'mode');
-        Motion.mountSpeedSetting($('motion-setting'), { label: '' });
         $('start').addEventListener('click', () => this.start());
         $('resume').addEventListener('click', () => {
             const saved = loadSavedGame();
@@ -184,7 +188,9 @@ export default class UI {
         const mark = (id, key) => $(id).querySelectorAll('button').forEach(b => b.classList.toggle('on', String(this.settings[key]) === b.dataset[key]));
         mark('count', 'count');
         mark('level', 'level');
+        mark('events', 'events');
         mark('mode', 'mode');
+        $('setup-note').textContent = `伝染カード${LEVELS[this.settings.level].epidemics}枚・${EVENT_MODES[this.settings.events].text}`;
         $('resume').hidden = !loadSavedGame();
         $('online-button').hidden = !this.online.available;
     }
@@ -200,12 +206,12 @@ export default class UI {
     }
 
     start() {
-        const { count, level, mode } = this.settings;
+        const { count, level, events, mode } = this.settings;
         const players = Array.from({ length: count }, (_, i) => (mode === 'team'
             ? { name: i === 0 ? 'あなた' : CPU_NAMES[i - 1], isCPU: i > 0 }
             : { name: `${i + 1}P`, isCPU: false }));
         clearSavedGame();
-        this.startWith({ players, options: { level }, mode });
+        this.startWith({ players, options: { level, ...(events === 'random' ? { events } : {}) }, mode });
     }
 
     startWith(setup) {
@@ -488,10 +494,12 @@ export default class UI {
         const fp = v.players[focus];
         const owner = v.players.length && fp.name;
         const pips = focus === v.current && v.phase === 'actions'
-            ? `<span class="pips">${[0, 1, 2, 3].map(i => `<i class="${i < v.actionsLeft ? 'on' : ''}"></i>`).join('')}</span>` : '';
+            ? `<span class="pips">${Array.from({ length: v.turnActions ?? 4 }, (_, i) => `<i class="${i < v.actionsLeft ? 'on' : ''}"></i>`).join('')}</span>` : '';
+        const evt = v.turnEvent && focus === v.current && !v.result
+            ? `<span class="evt ${v.turnEvent.good ? 'good' : ''}" title="${escapeHtml(v.turnEvent.text)}">${v.turnEvent.name}</span>` : '';
         const phaseText = this.phaseText(v, focus);
         $('who').innerHTML = `<div class="who-role">${pawnHtml(fp.role)}<b>${ROLE[fp.role].name}</b></div>`
-            + `<div class="who-sub">${escapeHtml(owner)}${pips}</div><div class="who-phase">${phaseText}</div>`;
+            + `<div class="who-sub">${escapeHtml(owner)}${pips}${evt}</div><div class="who-phase">${phaseText}</div>`;
         $('who').title = ROLE[fp.role].text;
         const handCards = fp.hand.map(c => cardHtml(c, isEventCard(c) && this.can(fp.id) ? 'usable' : ''));
         if (fp.stored !== null) handCards.push(cardHtml(fp.stored, `stored ${this.can(fp.id) ? 'usable' : ''}`).replace('data-card', 'data-stored="1" data-card'));
@@ -910,7 +918,7 @@ export default class UI {
         this.openSheet({
             kind: 'result',
             title: v.result.won ? '勝利' : '敗北',
-            html: `<p class="sheet-text">${reasons[v.result.reason]}</p><p class="sheet-sub">${LEVELS[v.level].name}・${v.players.length}人・${v.turnNo}手番目・治療薬 ${v.cures.filter(Boolean).length}色</p>`,
+            html: `<p class="sheet-text">${reasons[v.result.reason]}</p><p class="sheet-sub">${LEVELS[v.level].name}（伝染${v.epidemicsTotal}枚）${v.randomEvents ? '・ランダムイベント' : ''}・${v.players.length}人・${v.turnNo}手番目・治療薬 ${v.cures.filter(Boolean).length}色</p>`,
             items: [
                 // オンラインは、ロビーを出し、ホストの「もう一度」で再戦する
                 { label: 'もう一度', primary: true, run: () => (this.controller?.isOnline ? this.online.rematch() : this.start()) },

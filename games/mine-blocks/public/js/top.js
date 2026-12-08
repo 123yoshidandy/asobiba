@@ -29,6 +29,7 @@ function setupTop() {
         hideTop();
         startChallenge();
     });
+    // タイムアタックのモード選択は attack の setupAttack（timeattack.js）が受け持つ
     // 参加画面はトップ画面の上に開く（部屋に入ったらトップ画面を閉じる。× で閉じたらトップ画面のまま）
     elements.topOnline.addEventListener('click', openOnline);
     elements.topHint.addEventListener('click', openHint);
@@ -67,7 +68,10 @@ function goToTop() {
         leaveOnline();
     } else if (challengeState.active) {
         exitChallenge();
+    } else if (attackState.active) {
+        exitAttack();
     }
+    closeAttackPicker();
     elements.clearModal.classList.remove('active');
     elements.surrenderModal.classList.remove('active');
     showTop();

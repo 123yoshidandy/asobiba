@@ -4,7 +4,7 @@
  */
 
 import LocalGameController from './game-controller.js';
-import { COLOR_NAMES, MAX_CLUES, MAX_MISTAKES, MIN_PLAYERS, MAX_PLAYERS, bitsToColors, bitsToRanks, clueText } from './game.js';
+import { BASE_COLORS, COLOR_NAMES, MAX_CLUES, MAX_MISTAKES, MIN_PLAYERS, MAX_PLAYERS, RAINBOW, VARIANTS, VARIANT_NAMES, bitsToColors, bitsToRanks, clueText, touches } from './game.js';
 import * as storage from './storage.js';
 import { suggest } from './cpu-player.js';
 import { music } from './music.js';
@@ -18,14 +18,13 @@ const FLY_MS = 450;
 
 const $ = selector => document.querySelector(selector);
 
-// 動きの速さを、CSS（--motion-scale・data-motion）に伝え、タイトルの切り替えを作る
+// 動きの速さを、CSS（--motion-scale・data-motion）に伝える
 const paintMotion = () => {
     document.documentElement.style.setProperty('--motion-scale', Motion.speedScale());
-    document.documentElement.dataset.motion = Motion.getSpeed();
+    document.documentElement.dataset.motion = Motion.speedScale() > 0 ? 'normal' : 'off';
 };
 paintMotion();
 Motion.onSpeedChange(paintMotion);
-Motion.mountSpeedSetting(document.getElementById('motion-setting'), { label: '' });
 
 const app = {
     scene: 'title',
@@ -34,7 +33,13 @@ const app = {
     selection: null, // { seat, order }
     hint: null,      // { at: 手数, command }
     cancelResult: null, // 結果を出す待ちの取り消し（再戦などで古い対戦の結果が出ないようにする）
-    settings: { count: 3, ...storage.load('settings', {}) }
+    settings: { count: 3, variant: 'standard', ...storage.load('settings', {}) }
+};
+if (!VARIANTS.includes(app.settings.variant)) app.settings.variant = 'standard'; // 古い・壊れた保存は標準に戻す
+
+const VARIANT_NOTES = {
+    standard: '5色の花火を打ち上げる、基本のルール（最高25点）',
+    rainbow: '虹色の花火が1色増える。色のヒントは虹色の札も指す（最高30点）'
 };
 
 const escapeHtml = text => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
@@ -61,13 +66,13 @@ function knownMark(card) {
 }
 
 // 自分の札（裏）。ヒントで分かったことを表に出し、下にまだあり得る色と数字を並べる
-function myCardHtml(card, extra) {
+function myCardHtml(card, extra, colorCount) {
     const colors = bitsToColors(card.colors);
     const ranks = bitsToRanks(card.ranks);
     const colorClass = colors.length === 1 ? ` c${colors[0]} known-color` : '';
     const sym = colors.length === 1 ? `<svg class="sym"><use href="#s${colors[0]}"/></svg>` : '';
     const rank = ranks.length === 1 ? ranks[0] : '?';
-    const possColors = colors.length < 5
+    const possColors = colors.length < colorCount
         ? colors.map(c => `<svg class="mark-sym c${c}"><use href="#s${c}"/></svg>`).join('') : '';
     const possRanks = ranks.length < 5 ? ranks.join('') : '';
     return `<span class="slot" data-seat="me" data-order="${card.order}">
@@ -87,6 +92,8 @@ function showScene(scene) {
 
 function renderTitle() {
     for (const b of document.querySelectorAll('#count-select button')) b.classList.toggle('on', Number(b.dataset.value) === app.settings.count);
+    for (const b of document.querySelectorAll('#variant-select button')) b.classList.toggle('on', b.dataset.value === app.settings.variant);
+    $('#variant-note').textContent = VARIANT_NOTES[app.settings.variant];
     $('#resume-button').hidden = !LocalGameController.loadSaved();
     $('#online-button').hidden = !online.available;
 }
@@ -94,7 +101,7 @@ function renderTitle() {
 function newSetup() {
     const players = [{ name: currentUser() || 'あなた', isCPU: false }];
     for (let i = 1; i < app.settings.count; i++) players.push({ name: CPU_NAMES[i - 1], isCPU: true });
-    return { players };
+    return { players, variant: app.settings.variant };
 }
 
 function startGame(setup) {
@@ -130,7 +137,7 @@ const online = new NetplayLobby({
     cpuStepDelayMs: 1100,
     minPlayers: MIN_PLAYERS,
     maxPlayers: MAX_PLAYERS,
-    settings: [],
+    settings: [{ key: 'variant', label: 'ルール', options: VARIANTS.map(value => ({ value, label: VARIANT_NAMES[value] })) }],
     onStart: (controller) => beginGame(controller),
     onUpdate: () => update(),
     onError: () => {
@@ -218,7 +225,7 @@ function showHint() {
     if (!command) return;
     music.play('select');
     if (command.type === 'clue') {
-        const card = view.players[command.target].hand.find(c => (command.kind === 'color' ? c.color : c.rank) === command.value);
+        const card = view.players[command.target].hand.find(c => touches(c, command.kind, command.value));
         app.selection = { seat: command.target, order: card.order };
     } else {
         app.selection = { seat: view.viewer, order: command.order };
@@ -236,7 +243,7 @@ function markHint(view) {
     if (!hint || !sel) return;
     const order = hint.type === 'clue' ? sel.order : hint.order;
     document.querySelector(`.slot[data-order="${order}"] .card`)?.classList.add('recommended');
-    if (sel.order === order) $(`#actions [data-action="${hint.type === 'clue' ? `clue-${hint.kind}` : hint.type}"]`)?.classList.add('recommended');
+    if (sel.order === order) $(`#actions [data-action="${hint.type === 'clue' ? `clue-${hint.kind}` : hint.type}"]${hint.type === 'clue' && hint.kind === 'color' ? `[data-value="${hint.value}"]` : ''}`)?.classList.add('recommended');
 }
 
 function render(view) {
@@ -257,7 +264,7 @@ function renderTokens(view) {
     $('#tokens').innerHTML = `
         <span class="token" title="ヒント"><span class="clue-dot"></span>${view.clues}</span>
         <span class="token" title="ミス">${mistakes}</span>
-        <span class="token" title="山札"><span class="deck-icon"></span>${view.deckCount}</span>${last}`;
+        <span class="token" title="山札"><span class="deck-icon"></span>${view.deckCount}</span>${view.variant === 'rainbow' ? '<span class="token variant">虹色</span>' : ''}${last}`;
 }
 
 function renderFireworks(view) {
@@ -286,7 +293,7 @@ function renderOthers(view) {
             if (sel && sel.seat === player.seat) {
                 const picked = view.players[sel.seat].hand.find(c => c.order === sel.order);
                 if (card.order === sel.order) extra += ' selected';
-                else if (picked && (card.color === picked.color || card.rank === picked.rank)) extra += ' related';
+                else if (picked && (touches(card, 'rank', picked.rank) || (picked.color === RAINBOW ? card.color === RAINBOW : touches(card, 'color', picked.color)))) extra += ' related';
             }
             return `<span class="slot" data-seat="${player.seat}" data-order="${card.order}">
                 ${faceHtml(card.color, card.rank, extra, ` data-order="${card.order}"`)}${knownMark(card)}</span>`;
@@ -306,7 +313,7 @@ function renderMe(view) {
         if (touched.includes(card.order)) extra += ' touched';
         if (sel && sel.seat === view.viewer && sel.order === card.order) extra += ' selected';
         if (card.order === drawn) extra += ' dealt';
-        return myCardHtml(card, extra);
+        return myCardHtml(card, extra, view.colorCount);
     }).join('');
     $('#me').innerHTML = `<div class="me-head"><span class="pname">${escapeHtml(me.name)}</span><span class="score">${view.score}<small>点</small></span></div>
         <div class="hand mine">${cards}</div>`;
@@ -323,11 +330,12 @@ function renderActions(view) {
         } else {
             const target = view.players[sel.seat];
             const card = target.hand.find(c => c.order === sel.order);
-            const colorCount = target.hand.filter(c => c.color === card.color).length;
             const rankCount = target.hand.filter(c => c.rank === card.rank).length;
             const disabled = view.clues <= 0 ? ' disabled' : '';
-            html = `<button type="button" class="btn clue-btn c${card.color}" data-action="clue-color"${disabled}>
-                    <svg class="sym"><use href="#s${card.color}"/></svg>${COLOR_NAMES[card.color]}<small>${colorCount}枚</small></button>
+            // 色のヒントは虹色の札も指す。虹色の札を選んだときは、5色から選べる
+            const colors = card.color === RAINBOW ? Array.from({ length: BASE_COLORS }, (_, c) => c) : [card.color];
+            html = colors.map(c => `<button type="button" class="btn clue-btn c${c}" data-action="clue-color" data-value="${c}"${disabled}>
+                    <svg class="sym"><use href="#s${c}"/></svg>${COLOR_NAMES[c]}<small>${target.hand.filter(h => touches(h, 'color', c)).length}枚</small></button>`).join('') + `
                 <button type="button" class="btn clue-btn rank-btn" data-action="clue-rank"${disabled}>
                     <b>${card.rank}</b><small>${rankCount}枚</small></button>`;
         }
@@ -381,6 +389,7 @@ function fitLayout(view) {
     const landscape = width > height && width >= 600;
     document.body.classList.toggle('landscape', landscape);
     const others = view.players.length - 1;
+    const piles = view.colorCount;
     const hs = view.handSize;
     const TOP = 44;
     const STATUS = 24;
@@ -391,7 +400,7 @@ function fitLayout(view) {
         const w = Math.min(width, 560) - 16;
         cw = Math.min(others <= 2 ? 64 : 54, (w - NAME - (hs - 1) * 4) / hs);
         mw = Math.min(74, (w - 24 - (hs - 1) * 6) / hs); // 自分の手札の枠の余白と枠線（24）を引く
-        fw = Math.min(44, (w - 70 - 4 * 6) / 5);
+        fw = Math.min(44, (w - 70 - (piles - 1) * 6) / piles);
         // 1行 = 札 + 分かっていることの印（12）+ すき間・余白・枠線（16）。自分 = 札 + 見出し（22）+ 候補（24）+ 余白・枠線（14）
         const need = () => TOP + (fw * 1.4 + 10) + others * (cw * 1.4 + 28) + STATUS + (mw * 1.4 + 66) + ACTIONS + 32;
         let guard = 0;
@@ -403,7 +412,7 @@ function fitLayout(view) {
     } else {
         const leftW = Math.min(width * 0.52, 640) - 16;
         const rightW = Math.min(width - leftW - 48, 620);
-        fw = Math.min(60, (leftW - 70 - 24) / 5, (height - TOP) * 0.12);
+        fw = Math.min(60, (leftW - 70 - (piles - 1) * 6) / piles, (height - TOP) * 0.12);
         cw = Math.min(84, (leftW - NAME - (hs - 1) * 4) / hs, ((height - TOP - (fw * 1.4 + 10) - 20) / others - 28) / 1.4);
         mw = Math.min(104, (rightW - 24 - (hs - 1) * 6) / hs, (height - TOP - STATUS - ACTIONS - 66 - 30) / 1.4);
     }
@@ -427,7 +436,8 @@ function onPlayClick(event) {
     if ((action === 'clue-color' || action === 'clue-rank') && sel) {
         const card = view.players[sel.seat].hand.find(c => c.order === sel.order);
         const kind = action === 'clue-color' ? 'color' : 'rank';
-        return app.controller.send({ type: 'clue', target: sel.seat, kind, value: kind === 'color' ? card.color : card.rank });
+        const picked = Number(event.target.closest('[data-action]').dataset.value);
+        return app.controller.send({ type: 'clue', target: sel.seat, kind, value: kind === 'color' ? (Number.isInteger(picked) ? picked : card.color) : card.rank });
     }
     const slot = event.target.closest('.slot');
     if (slot) {
@@ -451,7 +461,7 @@ function onDialogClose() {
 
 function openDiscards() {
     const view = app.view;
-    const rows = [0, 1, 2, 3, 4].map(color => {
+    const rows = Array.from({ length: view.colorCount }, (_, color) => color).map(color => {
         const cards = view.discards.filter(c => c.color === color).sort((a, b) => a.rank - b.rank)
             .map(c => faceHtml(c.color, c.rank)).join('');
         return `<div class="discard-row"><svg class="mark-sym c${color}"><use href="#s${color}"/></svg><div class="discard-cards">${cards || '<span class="none">なし</span>'}</div></div>`;
@@ -469,8 +479,10 @@ function openLog() {
 
 // ===== 結果 =====
 
-function verdict(score) {
-    if (score === 25) return '完璧な花火';
+// 25点満点に直して評価する（虹色の30点満点も同じ割合）
+function verdict(score, maxScore = 25) {
+    if (score === maxScore) return '完璧な花火';
+    score = Math.round(score * 25 / maxScore);
     if (score >= 21) return '見事な花火';
     if (score >= 16) return '上々の花火';
     if (score >= 11) return 'まずまずの花火';
@@ -482,15 +494,16 @@ function showResult() {
     const view = app.view;
     if (!view || view.phase !== 'end' || app.scene !== 'game') return;
     const exploded = view.endReason === 'mistakes';
-    $('#result-title').textContent = exploded ? '爆発：全員の負け' : `${view.score}点：${verdict(view.score)}`;
+    $('#result-title').textContent = exploded ? '爆発：全員の負け' : `${view.score}点：${verdict(view.score, view.maxScore)}`;
     $('#result-title').classList.toggle('lost', exploded);
     const reason = {
         mistakes: 'ミスが3回になり、花火が爆発しました（0点）',
-        perfect: '25点で終了',
+        perfect: `${view.maxScore}点で終了`,
         deck: '山札が尽きて終了'
     }[view.endReason];
     const piles = view.fireworks.map((top, color) => top ? faceHtml(color, top) : `<span class="card empty c${color}"><svg class="sym"><use href="#s${color}"/></svg></span>`).join('');
-    $('#result-body').innerHTML = `<p class="result-note">${reason}</p><div class="result-piles${exploded ? ' exploded' : ''}">${piles}</div>`;
+    const mode = view.variant === 'rainbow' ? `<p class="result-note">ルール：${VARIANT_NAMES.rainbow}</p>` : '';
+    $('#result-body').innerHTML = `${mode}<p class="result-note">${reason}</p><div class="result-piles${exploded ? ' exploded' : ''}">${piles}</div>`;
     openDialog($('#result-dialog'));
 }
 
@@ -511,6 +524,13 @@ function init() {
         const button = event.target.closest('button');
         if (!button) return;
         app.settings.count = Number(button.dataset.value);
+        storage.save('settings', app.settings);
+        renderTitle();
+    });
+    $('#variant-select').addEventListener('click', event => {
+        const button = event.target.closest('button');
+        if (!button || !VARIANTS.includes(button.dataset.value)) return;
+        app.settings.variant = button.dataset.value;
         storage.save('settings', app.settings);
         renderTitle();
     });
@@ -543,7 +563,7 @@ function init() {
             app.cancelResult?.();
             app.cancelResult = null;
             $('#result-dialog').close();
-            startGame(setup ? { players: setup.players } : newSetup());
+            startGame(setup ? { players: setup.players, variant: setup.variant } : newSetup());
         }
     });
     for (const dialog of document.querySelectorAll('dialog')) {

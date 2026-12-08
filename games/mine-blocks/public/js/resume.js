@@ -11,7 +11,7 @@ const RESUME_SAVE_VERSION = 1;
 let restoringSave = false;
 
 function isEndlessPlaying() {
-    return !challengeState.active && !isOnlineActive();
+    return !challengeState.active && !attackState.active && !isOnlineActive();
 }
 
 // ピースを置いた・外したあとに呼ぶ。1つも置いていなければ、保存を消す（新しい問題と変わらないため）

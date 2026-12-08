@@ -7,7 +7,7 @@
  * 協力ゲームなので、CPU は味方。足りない席と、部屋を出た人の席を CPU が受け持つ
  */
 
-import Game, { MIN_PLAYERS, MAX_PLAYERS } from '../../public/js/game.js';
+import Game, { MIN_PLAYERS, MAX_PLAYERS, VARIANTS } from '../../public/js/game.js';
 import { createGameView } from '../../public/js/game-view.js';
 import { runCpuStep, isCpuTurn } from '../../public/js/cpu-player.js';
 
@@ -24,16 +24,26 @@ export default {
     maxPlayers: MAX_PLAYERS,
     allowCpu: true,
 
+    // ロビーの設定：バリアント（standard：5色 / rainbow：虹色の6色目を足す）
+    settings: {
+        defaults: () => ({ variant: 'standard' }),
+        validate: (patch, current) => ({ variant: VARIANTS.includes(patch?.variant) ? patch.variant : current.variant })
+    },
+
     // シードは共通部品の乱数から作る（テストでは乱数を固定できる）
-    create: ({ players, random }) => new Game(players.map(p => ({ name: p.name, isCPU: !!p.isCPU })), { seed: Math.floor(random() * 2 ** 32) }),
+    create: ({ players, settings = {}, random }) => new Game(players.map(p => ({ name: p.name, isCPU: !!p.isCPU })), {
+        seed: Math.floor(random() * 2 ** 32),
+        variant: VARIANTS.includes(settings.variant) ? settings.variant : 'standard'
+    }),
 
     // 保存するのは参加者・シード・記録だけ。読み込むたびに記録から再現する
     persist: (game) => ({
         players: game.players.map(p => ({ name: p.name, isCPU: p.isCPU })),
         seed: game.seed,
+        variant: game.variant,
         commands: game.commands.map(entry => structuredClone(entry))
     }),
-    restore: (saved) => Game.replay(saved.players, { seed: saved.seed }, saved.commands),
+    restore: (saved) => Game.replay(saved.players, { seed: saved.seed, variant: saved.variant }, saved.commands),
 
     view: (game, seat) => createGameView(game, seat),
     spectatorView: (game) => createGameView(game, null),

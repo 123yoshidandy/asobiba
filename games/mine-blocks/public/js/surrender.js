@@ -24,6 +24,11 @@ function surrender() {
         return;
     }
 
+    if (attackState.active) {
+        surrenderAttack();
+        return;
+    }
+
     if (challengeState.active) {
         finishChallenge();
         return;

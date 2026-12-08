@@ -358,3 +358,75 @@ describe('記録からの再現', () => {
         expect(initialEdges()).toEqual(makeGame(2).edges);
     });
 });
+
+describe('超高難度「炎が拡大」', () => {
+    const ready = (blaze) => {
+        const game = setup(makeGame(2, { blaze }), [C(0, 1), C(0, 1)]);
+        clearBoard(game);
+        game.poiPool = [];
+        return game;
+    };
+
+    it('指定しなければ基本ルールのまま（記録の形も変わらない）。不正な値は無視する', () => {
+        expect(makeGame(2).options).toEqual({ seed: 1, mode: 'family', level: 'recruit' });
+        expect(new Game(players(2), { seed: 1, blaze: 'on' }).options.blaze).toBeUndefined();
+        expect(makeGame(2, { blaze: true }).options.blaze).toBe(true);
+        expect(createGameView(makeGame(2, { blaze: true }), 0).blaze).toBe(true);
+        expect(createGameView(makeGame(2), 0).blaze).toBe(false);
+    });
+
+    it('手番の終わりに、延焼のダイスを2回振る（ふつうは1回）', () => {
+        const plain = ready(false);
+        forceRolls(plain, [[2, 2], [5, 5]]);
+        plain.applyCommand(0, { type: 'end' });
+        expect(plain.fire[C(2, 2)]).toBe(1);
+        expect(plain.fire[C(5, 5)]).toBe(0);
+
+        const game = ready(true);
+        forceRolls(game, [[2, 2], [5, 5]]);
+        game.applyCommand(0, { type: 'end' });
+        expect(game.fire[C(2, 2)]).toBe(1);
+        expect(game.fire[C(5, 5)]).toBe(1);
+        expect(game.logs.filter(l => l.text.startsWith('延焼')).length).toBe(2);
+    });
+
+    it('同じマスが2回出ると、煙が火になる。フラッシュオーバーは2回分のあとに1回', () => {
+        const game = ready(true);
+        game.fire[C(3, 2)] = 2;
+        game.fire[C(3, 4)] = 1;
+        forceRolls(game, [[3, 3], [3, 3]]);
+        game.applyCommand(0, { type: 'end' });
+        expect(game.fire[C(3, 3)]).toBe(2);
+        expect(game.fire[C(3, 4)]).toBe(2);
+    });
+
+    it('ホットスポットの振り直しは、1回目・2回目それぞれで起きる', () => {
+        const game = ready(true);
+        game.hotspots = [C(2, 2), C(5, 5)];
+        forceRolls(game, [[2, 2], [1, 3], [5, 5], [6, 6]]);
+        game.applyCommand(0, { type: 'end' });
+        expect([C(2, 2), C(1, 3), C(5, 5), C(6, 6)].map(c => game.fire[c])).toEqual([1, 1, 1, 1]);
+    });
+
+    it('記録から再現できる（炎が拡大のまま）', async () => {
+        const { runCpuStep } = await import('../public/js/cpu-player.js');
+        const game = new Game(players(3, true), { seed: 12, mode: 'experienced', level: 'veteran', blaze: true });
+        for (let i = 0; i < 300 && !game.isOver(); i++) runCpuStep(game);
+        const saved = JSON.parse(JSON.stringify(game.persist()));
+        expect(saved.options.blaze).toBe(true);
+        expect(snapshot(Game.replay(saved.players, saved.options, saved.commands))).toBe(snapshot(game));
+    });
+
+    it('ふつうより、延焼が速い（同じシードで、手番を同じ数だけ進めた火の数）', () => {
+        let more = 0;
+        for (let seed = 1; seed <= 10; seed++) {
+            const count = (blaze) => {
+                const game = setup(makeGame(2, { seed, blaze }));
+                for (let i = 0; i < 4 && !game.isOver(); i++) game.applyCommand(game.current, { type: 'end' });
+                return game.fire.filter(Boolean).length + game.damage;
+            };
+            if (count(true) > count(false)) more++;
+        }
+        expect(more).toBeGreaterThanOrEqual(7);
+    });
+});

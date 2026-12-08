@@ -97,16 +97,12 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .subtitle { margin: 0 0 8px; color: var(--muted); font-size: 13px; letter-spacing: .3em; }
 .setup { display: flex; flex-direction: column; align-items: center; gap: 7px; }
 .setup-row { display: flex; align-items: center; gap: 10px; font-size: 14px; }
+.setup-note { margin: 0; font-size: 11px; line-height: 1.2; white-space: nowrap; color: var(--muted); text-align: center; }
 .setup-row > span { width: 48px; color: var(--muted); text-align: right; }
 .segment { display: inline-flex; border-radius: 10px; overflow: hidden; border: 1px solid var(--panel-line); }
 .segment button { min-width: 64px; height: 34px; padding: 0 10px; border: none; background: rgba(255, 255, 255, .06); font-size: 14px; font-weight: 800; cursor: pointer; }
 .segment button + button { border-left: 1px solid var(--panel-line); }
 .segment button.on { background: var(--accent); color: #2c1d00; }
-/* 動きの速さ（共通の部品 motion の切り替え）を、ほかの切り替えと同じ見た目にする */
-#motion-setting .motion-speed-options { display: inline-flex; border-radius: 10px; overflow: hidden; border: 1px solid var(--panel-line); }
-#motion-setting .motion-speed button { min-width: 64px; height: 34px; padding: 0 10px; border: none; background: rgba(255, 255, 255, .06); font-size: 14px; font-weight: 800; color: inherit; justify-content: center; }
-#motion-setting .motion-speed button + button { border-left: 1px solid var(--panel-line); }
-#motion-setting .motion-speed button[aria-pressed="true"] { background: var(--accent); color: #2c1d00; }
 /* 駒・病原体・研究所がはねる動きは、その形の中心を基準にする */
 .m-cubes, .m-station { transform-box: fill-box; transform-origin: center; }
 .buttons { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 4px; }
@@ -200,6 +196,8 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .pips { display: inline-flex; gap: 3px; }
 .pips i { width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid var(--accent); }
 .pips i.on { background: var(--accent); }
+.evt { padding: 0 6px; border-radius: 8px; font-size: 10px; font-weight: 800; background: #6b3a2a; color: #ffd9c9; }
+.evt.good { background: #1f5b43; color: #cdf5e1; }
 
 .hand { flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: 27px; gap: 3px; align-content: center; }
 .hand.over { box-shadow: 0 0 0 2px var(--danger); border-radius: 6px; }

@@ -10,9 +10,9 @@ import { LEVELS } from '../public/js/cities.js';
 
 const MAX_STEPS = 3000;
 
-export function playMatch({ count, level, seed, roles }) {
+export function playMatch({ count, level, seed, roles, events }) {
     const players = Array.from({ length: count }, (_, i) => ({ name: `CPU${i + 1}`, isCPU: true }));
-    const game = new Game(players, { seed, level, roles });
+    const game = new Game(players, { seed, level, roles, events });
     let steps = 0;
     while (!game.isOver() && steps < MAX_STEPS) {
         if (!runCpuStep(game)) break;
