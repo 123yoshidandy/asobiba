@@ -272,6 +272,8 @@ Resources:
   # 想定外のアクセスで料金が増えないよう、受け付ける数に上限を設ける
   StatsStage:
     Type: AWS::ApiGatewayV2::Stage
+    # RouteSettings の経路が先にないと、ステージの更新が NotFound で失敗する
+    DependsOn: FeedbackPostRoute
     Properties:
       ApiId: !Ref StatsApi
       StageName: $default
