@@ -61,7 +61,7 @@ describe('オンライン対戦用のゲームの定義', () => {
     });
 
     it('設定は決まった値だけを受け付ける。上級ルールは 2 人のときだけ', () => {
-        expect(() => definition.settings.validate({ cpuLevel: 'strong' }, definition.settings.defaults())).toThrow();
+        expect(() => definition.settings.validate({ cpuLevel: 42 }, definition.settings.defaults())).toThrow();
         expect(() => definition.settings.validate({ advanced: 'yes' }, definition.settings.defaults())).toThrow();
         expect(newMatch({ advanced: true }).options.advanced).toBe(false);
     });

@@ -7,7 +7,7 @@
 import { LocalGameController, ReplayController } from './game-controller.js';
 import { MAX_BID, MAX_PLAYERS } from './game.js';
 import { slide, applyMoves, reached, targetInfo, ROBOT_NAMES, DIR_NAMES, SIZE } from './board.js';
-import { LEVEL_NAMES } from './cpu-player.js';
+import { LEVEL_NAMES, normalizeLevel } from './cpu-player.js';
 import { solve } from './solver.js';
 import { staticBoard, robotElements, centerOf, targetMark, targetIcon, trailPath, ghostRobots, arrowsFor, titleArt, UNIT } from './render.js';
 import * as storage from './storage.js';
@@ -28,7 +28,7 @@ const app = {
     scene: 'title',
     controller: null,
     view: null,
-    settings: { mode: 'race', count: 2, level: 'normal', targets: 9, silver: 'off', ...storage.load('settings', {}) },
+    settings: (s => ({ ...s, level: normalizeLevel(s.level) }))({ mode: 'race', count: 2, level: 'normal', targets: 9, silver: 'off', ...storage.load('settings', {}) }),
     boardKey: null,
     robotCells: [],
     selected: null,
@@ -848,11 +848,6 @@ function fitLayout() {
 function init() {
     $('#title-art').innerHTML = titleArt();
     $('#help-art').innerHTML = titleArt();
-    // 動きの速さ：ロボットの滑りの長さに倍率を掛け、「なし」なら動かさない
-    const applyScale = () => document.documentElement.style.setProperty('--motion-scale', String(Motion.speedScale()));
-    applyScale();
-    Motion.onSpeedChange(applyScale);
-    Motion.mountSpeedSetting($('#motion-setting'), { label: '' });
 
     const segments = { 'mode-select': 'mode', 'count-select': 'count', 'level-select': 'level', 'targets-select': 'targets', 'silver-select': 'silver' };
     for (const [id, key] of Object.entries(segments)) {

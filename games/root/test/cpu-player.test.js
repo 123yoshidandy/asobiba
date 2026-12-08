@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { runMatches } from '../scripts/cpu-match.mjs';
-import { chooseCpuCommand, runCpuStep, cpuActors } from '../public/js/cpu-player.js';
+import { chooseCpuCommand, runCpuStep, cpuActors, normalizeLevel } from '../public/js/cpu-player.js';
 import Game from '../public/js/game.js';
 import { finishSetup, makeGame, snapshot } from './helpers.js';
 
@@ -35,5 +35,48 @@ describe('CPU の強さ', () => {
         const saved = game.persist();
         expect(saved.options.level).toBe('easy');
         expect(snapshot(Game.replay(saved.players, saved.options, saved.commands))).toBe(snapshot(game));
+    });
+
+    it('旧い強さの id を、やさしい・ふつう・つよいに読み替える', () => {
+        expect(['easy', 'normal', 'strong'].map(normalizeLevel)).toEqual(['easy', 'normal', 'strong']);
+        expect(['hard', 'expert', 'master'].map(normalizeLevel)).toEqual(['strong', 'strong', 'strong']);
+        expect(['practice', 'novice', '見習い'].map(normalizeLevel)).toEqual(['easy', 'easy', 'easy']);
+        expect([undefined, null, 'ふしぎ'].map(normalizeLevel)).toEqual(['normal', 'normal', 'normal']);
+        const players = ['marquise', 'eyrie'].map((faction, i) => ({ name: `P${i}`, faction, isCPU: true }));
+        expect(new Game(players, { seed: 1, level: 'hard' }).options.level).toBe('strong');
+        expect(new Game(players, { seed: 1, level: 'practice' }).options.level).toBe('easy');
+        expect(new Game(players, { seed: 1 }).options.level).toBeUndefined();
+    });
+
+    it('やさしい < ふつう：2人の対戦（陣営を入れ替え・固定シード）で、ふつうがやさしいに大きく勝ち越す', () => {
+        let normalWins = 0;
+        let finished = 0;
+        for (const [a, b] of [['marquise', 'eyrie'], ['eyrie', 'marquise'], ['alliance', 'vagabond'], ['vagabond', 'alliance']]) {
+            const r = runMatches({ games: 8, factions: [a, b], seedBase: 300, levels: { [a]: 'normal', [b]: 'easy' } });
+            expect(r.stuck).toBe(0);
+            normalWins += r.wins[a];
+            finished += r.finished;
+        }
+        expect(normalWins / finished).toBeGreaterThan(0.8);
+    });
+
+    it('ふつう < つよい：侯爵と鷹の2人の対戦（陣営を入れ替え・固定シード）で、つよいがふつうに6割以上勝つ', () => {
+        let strongWins = 0;
+        let finished = 0;
+        for (const [a, b] of [['marquise', 'eyrie'], ['eyrie', 'marquise']]) {
+            const r = runMatches({ games: 30, factions: [a, b], seedBase: 500, levels: { [a]: 'strong', [b]: 'normal' } });
+            expect(r.stuck).toBe(0);
+            strongWins += r.wins[a];
+            finished += r.finished;
+        }
+        expect(strongWins / finished).toBeGreaterThan(0.6);
+    });
+
+    it('全員がやさしい・つよいでも、最後まで進む', () => {
+        const factions = ['marquise', 'eyrie', 'alliance', 'vagabond'];
+        for (const level of ['easy', 'strong']) {
+            const r = runMatches({ games: 6, factions, seedBase: 77, levels: Object.fromEntries(factions.map(f => [f, level])) });
+            expect(r.stuck, level).toBe(0);
+        }
     });
 });

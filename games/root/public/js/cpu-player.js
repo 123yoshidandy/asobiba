@@ -8,11 +8,21 @@
  *   - 鷲の王朝：布告は果たせそうな列にだけ足す。止まり木を増やす
  *   - 森林連合：同調者を広げ、支持者がそろえば暴動。官吏を育てて夕方に組織する
  *   - 放浪者：遺跡の探索・クエスト・援助を目当てに動く。守りのない建物は攻める
+ * - 強さ：やさしい（取れる手から無作為に。15%だけふつうの手）・ふつう・つよい（ふつうの点数の重みを、測って少し変えたもの。差は小さい）
  */
 
 import { CLEARINGS, adjacency, CARDS, FORESTS, QUESTS, MARQUISE_COST, MARQUISE_VP } from './data.js';
 import { createRandom } from './random.js';
-import { matches } from './game.js';
+import { matches, normalizeLevel } from './game.js';
+
+export { normalizeLevel };
+
+const EASY_SENSIBLE = 0.15; // やさしい：この確率でだけ、ふつうの手を選ぶ
+const NORMAL_CARELESS = 0.25; // ふつう：この確率で、うっかり取れる手から無作為に選ぶ（つよいとヒントはしない）
+
+// 点数の重み。strong（つよい）は、測って詰めた値（ふつうは NORMAL_TUNING）
+export const NORMAL_TUNING = { moveGain: 3, battleLeader: 0.8, battlePieces: 0.8, build: 4.5, recruit: 3, craft: 3, exposed: 1 };
+export const STRONG_TUNING = { ...NORMAL_TUNING, exposed: 0.5, battleLeader: 0 };
 
 export const cpuActors = (game) => game.actors().filter(seat => game.players[seat].isCPU);
 
@@ -24,11 +34,11 @@ function cpuRandom(game, seat) {
 }
 
 // seat の CPU に1手打たせる。決めた手が断られたら、一覧の最後（次へ・答えない）か最初の手で必ず進める
-export function runCpuStep(game, seat) {
+export function runCpuStep(game, seat, level) {
     if (!game.actors().includes(seat)) return false;
     let command = null;
     try {
-        command = chooseCpuCommand(game, seat);
+        command = chooseCpuCommand(game, seat, level);
     } catch (error) {
         console.error(error);
     }
@@ -50,17 +60,23 @@ function fallbackCommand(game, seat, action) {
 // 人の席のおすすめの手（ヒント）。CPU と同じ判断（公開された情報と自分の手札だけを見る）。画面に出すだけで、記録には入れない
 export function suggest(game, seat) {
     if (game.isOver?.() || !game.actors().includes(seat)) return null;
-    return chooseCpuCommand(game, seat, 'normal');
+    return chooseCpuCommand(game, seat, 'normal', false);
 }
 
-// level：'easy' は判断の揺れを大きくして、ときどき甘い手を選ぶ
-export function chooseCpuCommand(game, seat, level = game.options.level ?? 'normal') {
-    const noise = level === 'easy' ? 3 : 0.05;
+// level：'easy' は取れる手から無作為に選ぶ（15%だけふつうの手）。'normal' はときどきうっかり無作為に選ぶ。'strong' はうっかりがなく、点数の重みを少し変える
+// careless：ふつうのうっかりを入れるか（ヒントは入れない）
+export function chooseCpuCommand(game, seat, level = game.options.level, careless = true) {
+    level = normalizeLevel(level);
+    const noise = 0.05;
     const legal = game.legalActions(seat);
     if (legal.length === 0) return null;
     const random = cpuRandom(game, seat);
-    const ctx = new Context(game, seat, random);
-    if (legal[0].type === 'discard') return { type: 'discard', cards: ctx.cardsToDiscard(legal[0].count) };
+    const ctx = new Context(game, seat, random, level === 'strong');
+    if (legal[0].type === 'discard') return { type: 'discard', cards: level === 'easy' && random() >= EASY_SENSIBLE ? ctx.p.hand.slice(0, legal[0].count) : ctx.cardsToDiscard(legal[0].count) };
+    if ((level === 'easy' && random() >= EASY_SENSIBLE) || (level === 'normal' && careless && random() < NORMAL_CARELESS)) {
+        const pool = legal.map(action => ctx.evaluate(action)?.command ?? (action.type === 'next' ? action : null)).filter(Boolean);
+        if (pool.length) return pool[Math.floor(random() * pool.length)];
+    }
     let best = null;
     let bestValue = -Infinity;
     legal.forEach(action => {
@@ -78,7 +94,9 @@ export function chooseCpuCommand(game, seat, level = game.options.level ?? 'norm
 }
 
 class Context {
-    constructor(game, seat, random) {
+    constructor(game, seat, random, strong = false) {
+        this.strong = strong;
+        this.t = strong ? STRONG_TUNING : NORMAL_TUNING;
         this.game = game;
         this.seat = seat;
         this.random = random;
@@ -142,7 +160,7 @@ class Context {
         counts.forEach(count => {
             const left = n - count;
             const hasBuildings = g.map[action.from].buildings.some(b => b.faction === this.f);
-            let v = this.moveGain(action.from, action.to, count) * 3;
+            let v = this.moveGain(action.from, action.to, count) * this.t.moveGain;
             if (hasBuildings && left === 0) v -= 3;
             if (left > 0 && left < this.enemyStrength(action.from)) v -= 1;
             const toEnemies = this.enemyStrength(action.to);
@@ -151,7 +169,7 @@ class Context {
             // 守りのない敵の建物・トークン（とくに首位の陣営の）へ向かう
             const exposed = ['marquise', 'eyrie', 'alliance'].filter(f => f !== this.f && g.has(f) && g.warriors(action.to, f) === 0
                 && (g.map[action.to].buildings.some(b => b.faction === f) || g.map[action.to].tokens.some(t => t.faction === f)));
-            if (exposed.length > 0) v += exposed.some(f => this.isLeader(f) || f === 'alliance') ? 1 : 0.4;
+            if (exposed.length > 0) v += exposed.some(f => this.isLeader(f) || f === 'alliance') ? this.t.exposed : 0.4;
             // 同調者のある空き地に入ると、憤激でカードを渡す。連合が脅威で、勝てる数で崩しに入るときだけ値打ちがある
             if (this.f !== 'alliance' && this.sympathetic(action.to)) {
                 const strong = count + g.warriors(action.to, this.f) > g.warriors(action.to, 'alliance');
@@ -177,11 +195,11 @@ class Context {
         else if (mine >= theirs + 1 && mine >= 2) {
             // 兵だけを相手にする戦闘は点にならない。自分の建物を守るか、支配を取り返せるときだけ
             const mineHere = g.map[c].buildings.some(b => b.faction === this.f);
-            v = pieces > 0 ? 0.8 + pieces * 0.8 : (mineHere || g.rules(def, c) ? 0.6 : 0.05);
+            v = pieces > 0 ? 0.8 + pieces * this.t.battlePieces : (mineHere || g.rules(def, c) ? 0.6 : 0.05);
         }
         if (this.f === 'vagabond' && theirs > 0 && g.fs.vagabond.relations[def] !== 'hostile') v -= 1;
         // 得点の首位と、森林連合の同調者は、崩す値打ちが高い
-        if (v > 0 && this.isLeader(def)) v += 0.8;
+        if (v > 0 && this.isLeader(def)) v += this.t.battleLeader;
         if (v > 0 && def === 'alliance') {
             v += g.map[c].tokens.filter(t => t.kind === 'sympathy').length * 0.8;
             if (this.allianceThreat()) v += 2 + (g.hasBuilding(c, 'alliance', 'base') ? 2 : 0);
@@ -252,7 +270,7 @@ class Context {
         // 共通
         if (type === 'craft') {
             const scored = this.evaluateCraft(action);
-            if (this.f === 'marquise' && scored.value > 0) scored.value += 3;
+            if (this.f === 'marquise' && scored.value > 0) scored.value += this.t.craft;
             return scored;
         }
         if (type === 'dominance') {
@@ -284,12 +302,12 @@ class Context {
         const g = this.game;
         const t = g.tt;
         switch (action.type) {
-            case 'recruit': return { value: g.supply('marquise') >= 1 ? 3 : -1, command: action };
+            case 'recruit': return { value: g.supply('marquise') >= 1 ? this.t.recruit : -1, command: action };
             case 'build': {
                 const placed = g.buildingCount('marquise', action.kind);
                 const vp = MARQUISE_VP[action.kind][placed];
                 const wood = g.tokenCount('marquise', 'wood');
-                let v = 4.5 + vp - MARQUISE_COST[placed] * 0.3;
+                let v = this.t.build + vp - MARQUISE_COST[placed] * 0.3;
                 if (action.kind === 'sawmill' && wood <= 2) v += 1;
                 if (action.kind === 'recruiter' && g.buildingCount('marquise', 'recruiter') >= 3) v -= 0.5;
                 v += Math.min(2, this.myWarriors(action.clearing)) * 0.2 - this.enemyStrength(action.clearing) * 0.3;

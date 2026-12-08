@@ -7,9 +7,7 @@
 
 import Game, { MIN_PLAYERS, MAX_PLAYERS } from '../../public/js/game.js';
 import { createGameView } from '../../public/js/game-view.js';
-import { runCpuStep, cpuSeatsToAct } from '../../public/js/cpu-player.js';
-
-const CPU_LEVELS = ['easy', 'normal'];
+import { runCpuStep, cpuSeatsToAct, normalizeLevel } from '../../public/js/cpu-player.js';
 
 const str = v => (typeof v === 'string' ? v : null);
 const strs = v => (Array.isArray(v) ? v.map(str) : null);
@@ -54,7 +52,8 @@ export default {
         defaults: () => ({ cpuLevel: 'normal', advanced: false }),
         validate: (patch, current) => {
             const next = { ...current, ...patch };
-            if (!CPU_LEVELS.includes(next.cpuLevel)) throw new Error('CPU の強さが正しくありません');
+            if (typeof next.cpuLevel !== 'string') throw new Error('CPU の強さが正しくありません');
+            next.cpuLevel = normalizeLevel(next.cpuLevel); // 旧い id（hard など）は今の3段階に直す
             if (typeof next.advanced !== 'boolean') throw new Error('上級ルールの設定が正しくありません');
             return { cpuLevel: next.cpuLevel, advanced: next.advanced };
         }
@@ -93,7 +92,7 @@ export default {
         needsStep: game => cpuSeatsToAct(game).length > 0,
         step: game => {
             const seat = cpuSeatsToAct(game)[0];
-            return seat !== undefined && runCpuStep(game, seat, () => game.options.cpuLevel ?? 'normal');
+            return seat !== undefined && runCpuStep(game, seat, () => normalizeLevel(game.options.cpuLevel));
         },
         progress: game => game.commands.length
     },

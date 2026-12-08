@@ -11,6 +11,7 @@ import { stateFromView } from './game-view.js';
 import * as Motion from './motion/motion.js';
 import { wallReason, applyAction, distances, paths, SIZE, SLOTS, xOf, yOf } from './rules.js';
 import { wallMessage } from './game.js';
+import { normalizeLevel } from './cpu-player.js';
 import * as art from './art.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
@@ -37,7 +38,7 @@ const wallToLogic = (w, rot) => repeat(rotWall, w, (4 - rot) % 4);
 function loadSettings() {
     try {
         const s = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? 'null');
-        return { count: s?.count === 4 ? 4 : 2, level: s?.level === 'easy' ? 'easy' : 'normal' };
+        return { count: s?.count === 4 ? 4 : 2, level: normalizeLevel(s?.level) };
     } catch {
         return { count: 2, level: 'normal' };
     }
@@ -74,7 +75,7 @@ export default class UI {
             cpuStepDelayMs: CPU_STEP_DELAY_MS,
             minPlayers: 2,
             maxPlayers: 4,
-            settings: [{ key: 'level', label: 'CPU の強さ', options: [{ value: 'easy', label: 'やさしい' }, { value: 'normal', label: 'ふつう' }] }],
+            settings: [{ key: 'level', label: 'CPU の強さ', options: [{ value: 'easy', label: 'やさしい' }, { value: 'normal', label: 'ふつう' }, { value: 'strong', label: 'つよい' }] }],
             onStart: (controller) => this.beginGame(controller),
             onUpdate: () => this.onControllerUpdate(),
             onError: (message) => this.onControllerError(message),
@@ -87,7 +88,6 @@ export default class UI {
         const applyScale = () => document.documentElement.style.setProperty('--motion-scale', String(Motion.speedScale()));
         applyScale();
         Motion.onSpeedChange(applyScale);
-        Motion.mountSpeedSetting($('motion-setting'), { label: '' });
     }
 
     // ---- 組み立て ----

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * CPU 同士の対戦：強さの違う CPU を同じ卓に座らせて、勝ち数・チップの平均・止まった試合の数を出す
- * 使い方: npm run cpu-match -- [試合数] [強さの並び] [目標の枚数]（例：npm run cpu-match -- 100 easy,normal,hard 9）
+ * 使い方: npm run cpu-match -- [試合数] [強さの並び] [目標の枚数]（例：npm run cpu-match -- 100 easy,normal,strong 9）
  * 時計は人がいないので早送りで進む（宣言の時刻は計画どおりに入るので、早く見つけた CPU が勝つ）
  */
 
@@ -9,7 +9,7 @@ import Game from '../public/js/game.js';
 import { runDue } from '../public/js/cpu-player.js';
 
 const games = Number(process.argv[2] ?? 60);
-const levels = (process.argv[3] ?? 'easy,normal,hard').split(',');
+const levels = (process.argv[3] ?? 'easy,normal,strong').split(',');
 const targets = Number(process.argv[4] ?? 17);
 const wins = levels.map(() => 0);
 const chips = levels.map(() => 0);

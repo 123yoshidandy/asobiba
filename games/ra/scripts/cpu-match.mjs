@@ -1,6 +1,6 @@
 /**
  * CPU 同士を多数回対戦させて、勝率と得点を数える
- * 使い方: node scripts/cpu-match.mjs [試合数] [人数] [席ごとの強さ（easy,normal）]
+ * 使い方: node scripts/cpu-match.mjs [試合数] [人数] [席ごとの強さ（easy,normal,strong）]
  *   例: node scripts/cpu-match.mjs 500 3 easy,normal,easy
  * 太陽駒の組と最初の人はシードで変わるので、試合を重ねれば席の有利・不利はならされる
  */

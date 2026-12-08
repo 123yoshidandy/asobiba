@@ -1,14 +1,14 @@
 import { describe, it, expect } from 'vitest';
 import Game from '../public/js/game.js';
-import { decide, runCpuStep } from '../public/js/cpu-player.js';
-import { playMatch } from '../scripts/cpu-match.mjs';
+import { decide, runCpuStep, normalizeLevel } from '../public/js/cpu-player.js';
+import { playMatch, runMatches } from '../scripts/cpu-match.mjs';
 import { T, setBoard, snapshot } from './helpers.js';
 
 const cpus = (n, level = 'normal') => Array.from({ length: n }, (_, i) => ({ name: `C${i}`, isCPU: true, level }));
 
 describe('CPU', () => {
     it('CPU だけの試合が、人数・強さ・シードを変えても最後まで進む', () => {
-        [2, 3, 4].forEach(count => ['easy', 'normal'].forEach(level => {
+        [2, 3, 4].forEach(count => ['easy', 'normal', 'strong'].forEach(level => {
             for (let seed = 1; seed <= 4; seed++) {
                 const game = playMatch({ count, levels: Array(count).fill(level), seed: seed * 13 + count });
                 expect(game.isOver(), `${count}人 ${level} ${seed}`).toBe(true);
@@ -53,5 +53,33 @@ describe('CPU', () => {
         game.bag = [];
         expect(decide(game, game.current).type).toBe('pass');
         expect(runCpuStep(game)).toBe(true);
+    });
+
+    it('旧い強さの id を、やさしい・ふつう・つよいに読み替える', () => {
+        expect(['easy', 'normal', 'strong'].map(normalizeLevel)).toEqual(['easy', 'normal', 'strong']);
+        expect(['hard', 'expert', 'master'].map(normalizeLevel)).toEqual(['strong', 'strong', 'strong']);
+        expect(['practice', 'novice', '見習い'].map(normalizeLevel)).toEqual(['easy', 'easy', 'easy']);
+        expect([undefined, null, 'ふしぎ'].map(normalizeLevel)).toEqual(['normal', 'normal', 'normal']);
+        const game = new Game([{ name: 'A', isCPU: true, level: 'hard' }, { name: 'B', isCPU: true, level: 'expert' }], { seed: 1 });
+        expect(game.players.map(p => p.level)).toEqual(['strong', 'strong']);
+    });
+
+    it('やさしいは、ふつう・つよいに大きく負ける（固定シードの小さな対戦）', () => {
+        const easy = runMatches({ games: 10, count: 2, level: 'mixed', seedBase: 31 });
+        expect(easy.byLevel.normal.wins).toBeGreaterThanOrEqual(9);
+        expect(easy.byLevel.easy.score).toBeLessThan(easy.byLevel.normal.score * 0.8);
+        let strongWins = 0;
+        for (let i = 0; i < 10; i++) {
+            const game = playMatch({ count: 2, levels: i % 2 ? ['easy', 'strong'] : ['strong', 'easy'], seed: 61 + i });
+            if (game.winners.includes(game.players.find(p => p.level === 'strong').id)) strongWins++;
+        }
+        expect(strongWins).toBeGreaterThanOrEqual(9);
+    });
+
+    it('つよいは、ふつうにはっきり勝つ（固定シードの2人戦40試合で6割以上）', () => {
+        const r = runMatches({ games: 40, count: 2, level: 'strong-normal' });
+        expect(r.finished).toBe(40);
+        expect(r.byLevel.strong.wins).toBeGreaterThanOrEqual(24);
+        expect(r.byLevel.strong.score).toBeGreaterThan(r.byLevel.normal.score);
     });
 });

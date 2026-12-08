@@ -8,7 +8,7 @@
 
 import { SIZE, colorOf, sqName } from './rules.js';
 import LocalGameController, { loadSavedGame, clearSavedGame } from './game-controller.js';
-import { CPU_LEVELS } from './cpu-player.js';
+import { normalizeLevel } from './cpu-player.js';
 import { symbolsSvg, stoneSvg, COLOR_NAME } from './art.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
@@ -21,7 +21,7 @@ const GAME = 'reversi';
 const SETTINGS_KEY = 'reversi.settings';
 const RESULT_DELAY_MS = 1100;
 const FLIP_STEP_MS = 70;
-const LEVEL_NAMES = { easy: 'やさしい', normal: 'ふつう', strong: 'つよい', expert: 'とてもつよい' };
+const LEVEL_NAMES = { easy: 'やさしい', normal: 'ふつう', strong: 'つよい' };
 
 const $ = (selector) => document.querySelector(selector);
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
@@ -33,7 +33,7 @@ function loadSettings() {
         const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
         return {
             mode: ['cpu', 'two'].includes(saved.mode) ? saved.mode : defaults.mode,
-            level: CPU_LEVELS.includes(saved.level) ? saved.level : defaults.level,
+            level: normalizeLevel(saved.level ?? defaults.level),
             color: [1, 2].includes(saved.color) ? saved.color : defaults.color
         };
     } catch {
@@ -80,7 +80,6 @@ export default class UI {
         const applyScale = () => document.documentElement.style.setProperty('--motion-scale', String(Motion.speedScale()));
         applyScale();
         Motion.onSpeedChange(applyScale);
-        Motion.mountSpeedSetting($('#motion-setting'), { label: '' });
         this.renderTitleArt();
         this.renderHelp();
     }

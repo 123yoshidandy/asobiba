@@ -20,7 +20,7 @@ import * as PieceMotion from './piece-motion.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl, GAME } from './online-config.js';
 import { currentUser, recordResult, outcomeFromWinners } from './netplay/user-stats.js';
-import { MIN_PLAYERS, MAX_PLAYERS } from './game.js';
+import { MIN_PLAYERS, MAX_PLAYERS, normalizeLevel } from './game.js';
 
 // 自分の操作の音（書いていない行動は place）
 const COMMAND_SOUND = {
@@ -67,7 +67,7 @@ function loadSettings() {
         return {
             faction: FACTIONS.includes(saved.faction) ? saved.faction : fallback.faction,
             cpus: Number.isInteger(saved.cpus) && saved.cpus >= 1 && saved.cpus <= 3 ? saved.cpus : fallback.cpus,
-            level: saved.level === 'easy' ? 'easy' : fallback.level
+            level: normalizeLevel(saved.level)
         };
     } catch {
         return fallback;
@@ -115,7 +115,6 @@ export default class UI {
             }
         });
         this.bindStatic();
-        Motion.mountSpeedSetting($('#motion-setting'), { label: '' });
         this.renderTitleArt();
     }
 
@@ -174,7 +173,7 @@ export default class UI {
         const { faction, cpus, level } = this.settings;
         const players = [{ name: currentUser() || 'あなた', faction, isCPU: false },
             ...opponentsFor(faction, cpus).map(f => ({ name: FACTION_INFO[f].name, faction: f, isCPU: true }))];
-        this.startGame({ players, options: level === 'easy' ? { level } : {} });
+        this.startGame({ players, options: level === 'normal' ? {} : { level } });
     }
 
     stopGame() {

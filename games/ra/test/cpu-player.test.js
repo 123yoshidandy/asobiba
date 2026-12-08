@@ -1,14 +1,14 @@
 import { describe, it, expect } from 'vitest';
 import Game from '../public/js/game.js';
 import { createGameView } from '../public/js/game-view.js';
-import { chooseCommand, tilesValue } from '../public/js/cpu-player.js';
+import { chooseCommand, tilesValue, normalizeLevel } from '../public/js/cpu-player.js';
 import { runMatches } from '../scripts/cpu-match.mjs';
 import { players, newGame, setTiles, setTurn, setSuns } from './helpers.js';
 
 describe('CPU どうしの試合', () => {
     it('人数（2〜5）・強さ・シードを変えても、最後まで進む', () => {
         for (const count of [2, 3, 4, 5]) {
-            for (const levels of [Array(count).fill('easy'), Array(count).fill('normal'), Array.from({ length: count }, (_, i) => (i % 2 ? 'normal' : 'easy'))]) {
+            for (const levels of [Array(count).fill('easy'), Array(count).fill('normal'), Array(count).fill('strong'), Array.from({ length: count }, (_, i) => (i % 2 ? 'normal' : 'easy'))]) {
                 const r = runMatches({ games: 6, count, levels, seedBase: count * 100 });
                 expect(r.stuck, `${count}人 ${levels.join(',')}`).toBe(0);
                 expect(r.finished).toBe(6);
@@ -16,9 +16,19 @@ describe('CPU どうしの試合', () => {
         }
     });
 
-    it('ふつうは、やさしいに勝ち越す（2人）', () => {
-        const r = runMatches({ games: 200, count: 2, levels: ['easy', 'normal'] });
-        expect(r.wins[1] / r.finished).toBeGreaterThan(0.62);
+    it('やさしい < ふつう < つよい：ふつうはやさしいに大きく勝ち越し、つよいはふつうに勝ち越す（2人・固定シード）', () => {
+        const easy = runMatches({ games: 100, count: 2, levels: ['easy', 'normal'] });
+        expect(easy.wins[1] / easy.finished).toBeGreaterThan(0.8);
+        const a = runMatches({ games: 150, count: 2, levels: ['strong', 'normal'], seedBase: 1000 });
+        const b = runMatches({ games: 150, count: 2, levels: ['normal', 'strong'], seedBase: 3000 });
+        expect((a.wins[0] + b.wins[1]) / (a.finished + b.finished)).toBeGreaterThan(0.5);
+    });
+
+    it('旧い強さの id を、やさしい・ふつう・つよいに読み替える', () => {
+        expect(['easy', 'normal', 'strong'].map(normalizeLevel)).toEqual(['easy', 'normal', 'strong']);
+        expect(['hard', 'expert', 'master'].map(normalizeLevel)).toEqual(['strong', 'strong', 'strong']);
+        expect(['practice', 'novice', '見習い'].map(normalizeLevel)).toEqual(['easy', 'easy', 'easy']);
+        expect([undefined, null, 'ふしぎ'].map(normalizeLevel)).toEqual(['normal', 'normal', 'normal']);
     });
 });
 

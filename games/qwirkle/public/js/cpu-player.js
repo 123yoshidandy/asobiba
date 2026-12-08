@@ -1,14 +1,18 @@
 /**
  * CPU
  * - ふつう：置ける手をすべて調べ、「得点 − 相手にクワークルを作らせる危うさ ＋ 残る手札の良さ」が一番高い手を打つ
- *   よい手がなく手札が悪いときは、要らないタイル（重複・ほかと組めないもの）を交換する
- * - やさしい：得点に大きなゆらぎを足して選ぶ。守りは考えない。置けないときだけ交換する
+ *   よい手がなく手札が悪いときは、要らないタイル（重複・ほかと組めないもの）を交換する。20% の番は、うっかり置ける手から無作為に選ぶ
+ * - つよい：うっかりがなく、ふつうと同じ評価を、守り（相手にクワークルを作らせない）に寄せた重みで使う
+ * - やさしい：置ける手からほぼ無作為に選ぶ（ときどきだけ、ふつうの手）。置けないときだけ交換する
  * - 見てよい情報だけを使う（盤・自分の手札・袋の枚数）。ほかの人の手札と袋の中身はのぞかない
  * - ゲームの乱数は使わない（記録の再現がずれないように）。ゆらぎは状態から作った別の乱数
  */
 
 import { createRandom } from './random.js';
+import { normalizeLevel } from './game.js';
 import { keyOf, lineThrough, kindOf, colorOf, shapeOf, END_BONUS, HAND_SIZE } from './board.js';
+
+export { normalizeLevel };
 
 export const W = {
     danger5: 1,        // 5枚の列を残す（あと1枚でクワークル）：相手がその1枚を持っている見込み × 12点 に掛ける
@@ -17,8 +21,12 @@ export const W = {
     pair: 0.35,        // 残る手札の、色か形の合うタイルの組1つあたり
     keepQwirkle: 3,    // 自分の手札で、5枚の列を次に完成できる見込み
     tradeBelow: 4,     // ふつう：一番よい手がこれ未満で、要らないタイルが多ければ交換する
-    easyNoise: 12
+    easySensible: 0.15, // やさしい：この確率でだけ、ふつうの手を選ぶ
+    normalCareless: 0.2 // ふつう：この確率で、うっかり置ける手から無作為に選ぶ（つよいとヒントはしない）
 };
+
+// つよい：ふつうの評価の重みを、守りと手札づくりに寄せて調整したもの
+export const WS = { ...W, danger5: 1.4, danger4: 0.5, keepQwirkle: 4 };
 
 export function isCpuTurn(game) {
     return !game.isOver() && game.players[game.current].isCPU;
@@ -43,38 +51,36 @@ function seedOf(game, seat) {
     return h >>> 0;
 }
 
-export function decide(game, seat) {
+// careless：ふつうのうっかりを入れるか（ヒントは入れない）
+export function decide(game, seat, careless = true) {
     const me = game.players[seat];
     const moves = game.movesFor(seat);
     if (!moves.length) {
         if (game.bag.length && !game.isFirstMove()) return { type: 'trade', tiles: tradePick(me.hand, game.bag.length, true) };
         return { type: 'pass' };
     }
-    if (me.level === 'easy') {
+    const level = normalizeLevel(me.level);
+    if (level === 'easy') {
         const random = createRandom(seedOf(game, seat));
-        let best = moves[0];
-        let bestValue = -Infinity;
-        moves.forEach(m => {
-            const v = m.score + random() * W.easyNoise;
-            if (v > bestValue) {
-                bestValue = v;
-                best = m;
-            }
-        });
-        return { type: 'play', placements: best.placements };
+        if (random() >= W.easySensible) return { type: 'play', placements: moves[Math.floor(random() * moves.length)].placements };
     }
+    if (level === 'normal' && careless) {
+        const random = createRandom(seedOf(game, seat));
+        if (random() < W.normalCareless) return { type: 'play', placements: moves[Math.floor(random() * moves.length)].placements };
+    }
+    const w = level === 'strong' ? WS : W;
     const seen = seenKinds(game, me.hand);
     let best = null;
     let bestValue = -Infinity;
     moves.forEach(m => {
-        const v = moveValue(game, me, m, seen);
+        const v = moveValue(game, me, m, seen, w);
         if (v > bestValue) {
             bestValue = v;
             best = m;
         }
     });
     // よい手がなく、要らないタイルが多ければ交換する
-    if (bestValue < W.tradeBelow && game.bag.length >= 3 && !game.isFirstMove()) {
+    if (bestValue < w.tradeBelow && game.bag.length >= 3 && !game.isFirstMove()) {
         const junk = tradePick(me.hand, game.bag.length, false);
         if (junk.length >= 3) return { type: 'trade', tiles: junk };
     }
@@ -89,7 +95,7 @@ function seenKinds(game, hand) {
     return seen;
 }
 
-export function moveValue(game, me, move, seen) {
+export function moveValue(game, me, move, seen, w = W) {
     let v = move.score;
     const rest = [...me.hand];
     move.placements.forEach(p => rest.splice(rest.indexOf(p.tile), 1));
@@ -115,15 +121,15 @@ export function moveValue(game, me, move, seen) {
             const odds = Math.min(1, left * others / Math.max(1, unseen));
             const mineToo = missing.some(k => rest.some(t => kindOf(t) === k));
             if (line.length === 5) {
-                v -= W.danger5 * 12 * odds;
-                if (mineToo) v += W.keepQwirkle * (1 - odds);
+                v -= w.danger5 * 12 * odds;
+                if (mineToo) v += w.keepQwirkle * (1 - odds);
             } else {
-                v -= W.danger4 * 12 * odds * odds;
+                v -= w.danger4 * 12 * odds * odds;
             }
         });
     });
     // 残る手札の良さ
-    v += handQuality(rest);
+    v += handQuality(rest, w);
     return v;
 }
 
@@ -141,14 +147,14 @@ function missingKinds(tiles) {
     return [...new Set(out)];
 }
 
-function handQuality(hand) {
+function handQuality(hand, w) {
     let q = 0;
     for (let i = 0; i < hand.length; i++) {
         for (let j = i + 1; j < hand.length; j++) {
             const a = hand[i];
             const b = hand[j];
-            if (kindOf(a) === kindOf(b)) q -= W.duplicate;
-            else if (colorOf(a) === colorOf(b) || shapeOf(a) === shapeOf(b)) q += W.pair;
+            if (kindOf(a) === kindOf(b)) q -= w.duplicate;
+            else if (colorOf(a) === colorOf(b) || shapeOf(a) === shapeOf(b)) q += w.pair;
         }
     }
     return q;
@@ -179,7 +185,7 @@ export function suggest(game, seat) {
     const level = me.level;
     me.level = 'normal'; // 人の席にやさしいの印があっても、ふつうの判断で出す
     try {
-        return decide(game, seat);
+        return decide(game, seat, false);
     } finally {
         if (had) me.level = level;
         else delete me.level;

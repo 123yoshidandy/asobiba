@@ -24,6 +24,14 @@ import { scoreBoard } from './scoring.js';
 
 export const MIN_PLAYERS = 1;
 export const MAX_PLAYERS = 6;
+export const CPU_LEVELS = ['easy', 'normal', 'strong'];
+
+// 旧い強さの id（保存・部屋の設定に残っているもの）を今の3段階に直す
+const OLD_LEVELS = { hard: 'strong', expert: 'strong', master: 'strong', practice: 'easy', novice: 'easy', 見習い: 'easy' };
+export function normalizeLevel(id) {
+    if (CPU_LEVELS.includes(id)) return id;
+    return OLD_LEVELS[id] ?? 'normal';
+}
 // 操作の種類ごとに、記録する項目。source は 'd0'〜'd3'（ダイス）か 's1'〜's6'（特別なタイル）、o は向き（0〜7）
 export const COMMAND_FIELDS = { place: ['source', 'x', 'y', 'o'], undo: [], end: [] };
 const MAX_LOGS = 300;
@@ -34,7 +42,7 @@ export default class Game {
     constructor(players, options = {}) {
         if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new Error(`人数は${MIN_PLAYERS}〜${MAX_PLAYERS}人です`);
         const seed = (options.seed ?? Math.floor(Math.random() * 2 ** 32)) >>> 0;
-        this.options = { seed, level: options.level === 'easy' ? 'easy' : 'normal' };
+        this.options = { seed, level: normalizeLevel(options.level) };
         this.random = createRandom(seed);
         this.players = players.map((p, id) => ({
             id, name: String(p.name ?? `プレイヤー${id + 1}`), isCPU: !!p.isCPU,

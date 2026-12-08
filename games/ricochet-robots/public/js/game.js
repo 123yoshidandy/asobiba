@@ -25,6 +25,10 @@ export const MODES = ['solo', 'race'];
 export const TARGET_OPTIONS = [5, 9, 17];
 export const DEFAULT_TARGETS = 9;
 export const MAX_BID = 20;
+export const LEVEL_KEYS = ['easy', 'normal', 'strong'];
+// 旧い強さの名前（hard など）を今の名前に読み替える（保存・部屋の設定・画面で読むときに通す）
+const OLD_LEVELS = { hard: 'strong', expert: 'strong', master: 'strong', practice: 'easy', novice: 'easy' };
+export const normalizeLevel = (id) => (LEVEL_KEYS.includes(id) ? id : (OLD_LEVELS[id] ?? 'normal'));
 export const START_DELAY_MS = 3000;   // 最初の目標を見せるまで
 export const COUNTDOWN_MS = 60000;    // 最初の宣言からの砂時計
 export const SEARCH_LIMIT_MS = 180000; // 誰も宣言しないとき、目標を流すまで
@@ -44,14 +48,14 @@ export default class Game {
     // players: [{ name, isCPU }]、options: { seed, mode, targets, silver, level, startAt }
     constructor(players, options = {}) {
         // level は席ごとの CPU の強さ（CPU 同士の対戦で使う。なければ options.level）
-        this.players = players.map((player, seat) => ({ seat, name: String(player.name ?? `P${seat + 1}`), isCPU: Boolean(player.isCPU), ...(player.level ? { level: player.level } : {}) }));
+        this.players = players.map((player, seat) => ({ seat, name: String(player.name ?? `P${seat + 1}`), isCPU: Boolean(player.isCPU), ...(player.level ? { level: normalizeLevel(player.level) } : {}) }));
         const mode = MODES.includes(options.mode) ? options.mode : 'race';
         this.options = {
             seed: options.seed >>> 0,
             mode,
             targets: TARGET_OPTIONS.includes(options.targets) ? options.targets : DEFAULT_TARGETS,
             silver: Boolean(options.silver),
-            level: options.level ?? 'normal',
+            level: normalizeLevel(options.level),
             startAt: Number.isFinite(options.startAt) ? options.startAt : 0
         };
         this.mode = mode;

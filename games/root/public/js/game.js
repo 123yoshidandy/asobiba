@@ -27,6 +27,14 @@ import {
 
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 4;
+export const CPU_LEVELS = ['easy', 'normal', 'strong'];
+
+// 旧い強さの id（保存・部屋の設定に残っているもの）を今の3段階に直す
+const OLD_LEVELS = { hard: 'strong', expert: 'strong', master: 'strong', practice: 'easy', novice: 'easy', 見習い: 'easy' };
+export function normalizeLevel(id) {
+    if (CPU_LEVELS.includes(id)) return id;
+    return OLD_LEVELS[id] ?? 'normal';
+}
 const MAX_LOGS = 400;
 const MAX_EVENTS = 200;
 const WARRIOR_TOTAL = { marquise: MARQUISE_WARRIORS, eyrie: EYRIE_WARRIORS, alliance: ALLIANCE_WARRIORS, vagabond: 0 };
@@ -61,8 +69,9 @@ export default class Game {
         const factions = players.map(p => p.faction);
         if (factions.some(f => !FACTIONS.includes(f)) || new Set(factions).size !== factions.length) throw new Error('陣営が正しくありません');
         const seed = (options.seed ?? Math.floor(Math.random() * 2 ** 32)) >>> 0;
-        // level：CPU の強さ（'easy' のときだけ持つ。ふつうは省く）
-        this.options = { seed, ...(options.level === 'easy' ? { level: 'easy' } : {}) };
+        // level：CPU の強さ（'easy'・'strong' のときだけ持つ。ふつうは省く）
+        const level = normalizeLevel(options.level);
+        this.options = { seed, ...(level === 'normal' ? {} : { level }) };
         this.random = createRandom(seed);
         this.players = players.map((p, id) => ({
             id, name: String(p.name ?? `プレイヤー${id + 1}`), isCPU: !!p.isCPU, faction: p.faction,

@@ -11,7 +11,7 @@
 import { GameError } from 'netplay-kit/server/room-service.js';
 import Game, { TARGET_OPTIONS, DEFAULT_TARGETS, MAX_BID } from '../../public/js/game.js';
 import { createGameView } from '../../public/js/game-view.js';
-import { nextEventTime, runDue, stepDue, LEVEL_KEYS } from '../../public/js/cpu-player.js';
+import { nextEventTime, runDue, stepDue, normalizeLevel } from '../../public/js/cpu-player.js';
 import { isMoveList } from '../../public/js/board.js';
 
 const SILVER = ['off', 'on'];
@@ -43,7 +43,7 @@ export default {
         defaults: () => ({ level: 'normal', targets: String(DEFAULT_TARGETS), silver: 'off' }),
         validate(patch, current) {
             const next = { ...current, ...patch };
-            if (!LEVEL_KEYS.includes(next.level)) throw new GameError('CPU の強さが正しくありません');
+            next.level = normalizeLevel(next.level);
             if (!TARGET_OPTIONS.map(String).includes(String(next.targets))) throw new GameError('目標の数が正しくありません');
             if (!SILVER.includes(next.silver)) throw new GameError('銀のロボットの設定が正しくありません');
             return { level: next.level, targets: String(next.targets), silver: next.silver };
@@ -54,7 +54,7 @@ export default {
         const options = {
             seed: Math.floor(random() * 2 ** 32),
             mode: 'race',
-            level: settings.level,
+            level: normalizeLevel(settings.level),
             targets: Number(settings.targets),
             silver: settings.silver === 'on',
             startAt: now

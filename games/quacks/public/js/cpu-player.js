@@ -4,11 +4,10 @@
  * - ゲームの乱数は使わない。判断の揺れには、シードと手数と席から作った別の乱数を使う（記録の再現がずれないように）
  * - 止める判断
  *   - normal（ふつう）：もう1つ引いたときの見込み（爆発の確率と、進んだマスの点・お金・ルビー）と、今止めた値を比べる
- *   - easy（やさしい）：爆発の確率がしきい値（毎回揺れる）を超えたら止める。損得は見ない
+ *   - easy（やさしい）：1手ごとに85% はでたらめ（random）に選び、残りの15% だけ normal の判断をする
  * - 買い物
  *   - normal：材料ごとの値打ち（進む量・効果・残りの回数）で、買える組み合わせのいちばんよいものを選ぶ。ルビーでしずくを進める
- *   - easy：買えるものから気まぐれに選ぶ。ルビーはフラスコにしか使わない
- * - strong（強さを測る比較用）は、normal から揺れを除いたもの。random は、でたらめに選ぶ
+ * - strong（つよい）は、normal から揺れを除いたもの。random は、でたらめに選ぶ（強さを測る比較用）
  */
 
 import { createGameView } from './game-view.js';
@@ -18,14 +17,21 @@ import {
 } from './data.js';
 
 export const PROFILES = {
-    easy: { name: 'easy', ev: false, risk: 0.28, riskSpread: 0.22, smartShop: false, useRubies: false, noise: 0 },
+    easy: { name: 'easy', ev: true, optimism: 0.1, noise: 0.35, smartShop: true, useRubies: true, shopNoise: 0.15, randomRate: 0.85 },
     normal: { name: 'normal', ev: true, optimism: 0.1, noise: 0.35, smartShop: true, useRubies: true, shopNoise: 0.15 },
-    strong: { name: 'strong', ev: true, optimism: 0.1, noise: 0, smartShop: true, useRubies: true, shopNoise: 0 },
+    strong: { name: 'strong', ev: true, optimism: 0.7, noise: 0, smartShop: true, useRubies: true, shopNoise: 0 },
     random: { name: 'random', random: true }
 };
 
 // 画面で選ぶ強さ
-export const LEVELS = { easy: 'やさしい', normal: 'ふつう' };
+export const LEVELS = { easy: 'やさしい', normal: 'ふつう', strong: 'つよい' };
+
+// 旧い強さの id（hard・expert・practice など）を今の id に読み替える（保存した設定や部屋の設定を読むときに通す）
+const LEVEL_ALIASES = { hard: 'strong', expert: 'strong', master: 'strong', practice: 'easy', novice: 'easy', '見習い': 'easy' };
+export function normalizeLevel(id) {
+    if (Object.hasOwn(LEVELS, id)) return id;
+    return Object.hasOwn(LEVEL_ALIASES, id) ? LEVEL_ALIASES[id] : 'normal';
+}
 
 // 今操作が必要な CPU の席
 export const cpuActors = (game) => game.actors().filter(seat => game.players[seat].isCPU);
@@ -71,6 +77,8 @@ export function runCpuStep(game, seat, profile = PROFILES.normal) {
 // ---- 判断 ----
 
 export function decide(view, random, profile = PROFILES.normal) {
+    // やさしい：1手ごとに、ほとんどはでたらめに選ぶ
+    if (profile.randomRate && random() < profile.randomRate) profile = PROFILES.random;
     const me = view.me;
     if (me.prompt) return { type: 'choose', option: choosePrompt(view, me.prompt, random, profile) };
     if (me.pending) return { type: 'pick', index: pickChip(view, me.pending.chips, random, profile) };

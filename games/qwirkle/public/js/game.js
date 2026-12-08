@@ -27,7 +27,14 @@ import {
 
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 4;
-export const LEVELS = ['easy', 'normal'];
+export const LEVELS = ['easy', 'normal', 'strong'];
+
+// 旧い強さの id（保存・部屋の設定に残っているもの）を今の3段階に直す
+const OLD_LEVELS = { hard: 'strong', expert: 'strong', master: 'strong', practice: 'easy', novice: 'easy', 見習い: 'easy' };
+export function normalizeLevel(id) {
+    if (LEVELS.includes(id)) return id;
+    return OLD_LEVELS[id] ?? 'normal';
+}
 // 操作の種類ごとに、記録する項目
 export const COMMAND_FIELDS = {
     play: ['placements'],
@@ -48,7 +55,7 @@ export default class Game {
             id,
             name: String(p.name ?? `プレイヤー${id + 1}`),
             isCPU: !!p.isCPU,
-            level: LEVELS.includes(p.level) ? p.level : 'normal',
+            level: normalizeLevel(p.level),
             hand: this.bag.splice(0, HAND_SIZE),
             score: 0
         }));

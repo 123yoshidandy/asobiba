@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import Game from '../public/js/game.js';
 import { createGameView } from '../public/js/game-view.js';
-import { chooseCommand, runCpuStep, cpuSeatsToAct, LEVELS } from '../public/js/cpu-player.js';
+import { chooseCommand, runCpuStep, cpuSeatsToAct, normalizeLevel, LEVELS } from '../public/js/cpu-player.js';
 import { newGame, setHand, setTableau, skipStart, choose } from './helpers.js';
 
 function playOut(game, levelOf) {
@@ -28,7 +28,7 @@ describe('CPU', () => {
         for (const [n, advanced] of [[2, false], [3, false], [4, false], [2, true]]) {
             for (const seed of [1, 2, 3]) {
                 const game = new Game(cpus(n), { seed, advanced });
-                expect(playOut(game, s => ['normal', 'easy', 'normal', 'easy'][s])).toBe(0);
+                expect(playOut(game, s => ['normal', 'easy', 'strong', 'easy'][s])).toBe(0);
                 expect(game.scores.length).toBe(n);
             }
         }
@@ -52,6 +52,27 @@ describe('CPU', () => {
         expect(runCpuStep(game, 0)).toBe(true);
         expect(game.choices[0].card).toBe('gemWorld');
         expect(game.choices[0].pay.length).toBe(2);
+    });
+
+    it('旧い強さの id を、やさしい・ふつう・つよいに読み替える', () => {
+        expect(['easy', 'normal', 'strong'].map(normalizeLevel)).toEqual(['easy', 'normal', 'strong']);
+        expect(['hard', 'expert', 'master'].map(normalizeLevel)).toEqual(['strong', 'strong', 'strong']);
+        expect(['practice', 'novice', '見習い'].map(normalizeLevel)).toEqual(['easy', 'easy', 'easy']);
+        expect([undefined, null, 'ふしぎ'].map(normalizeLevel)).toEqual(['normal', 'normal', 'normal']);
+    });
+
+    it('やさしい < ふつう < つよい：固定シードの2人の対戦で、ふつうはやさしいに大きく、つよいはふつうに勝ち越す', () => {
+        const rate = (strong, weak, n, base) => {
+            let wins = 0;
+            for (let seed = base; seed < base + n; seed++) {
+                const game = new Game(cpus(2), { seed });
+                playOut(game, s => (s === seed % 2 ? strong : weak));
+                if (game.winners.includes(seed % 2)) wins++;
+            }
+            return wins / n;
+        };
+        expect(rate('normal', 'easy', 30, 100)).toBeGreaterThan(0.8);
+        expect(rate('strong', 'normal', 120, 1000)).toBeGreaterThan(0.5);
     });
 
     it('ふつうは無作為に選ぶ相手に大きく勝ち越す', () => {

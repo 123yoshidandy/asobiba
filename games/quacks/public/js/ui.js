@@ -6,7 +6,7 @@
  */
 
 import { MIN_PLAYERS, MAX_PLAYERS, chipName } from './game.js';
-import { LEVELS } from './cpu-player.js';
+import { LEVELS, normalizeLevel } from './cpu-player.js';
 import LocalGameController, { loadSavedGame, clearSavedGame } from './game-controller.js';
 import {
     INGREDIENTS, MARKET, RUBY_COST, DIE_LABELS, space, chipColor, chipCost, available
@@ -41,7 +41,7 @@ function loadSettings() {
         const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
         return {
             count: Number.isInteger(saved.count) && saved.count >= MIN_PLAYERS && saved.count <= MAX_PLAYERS ? saved.count : fallback.count,
-            level: Object.hasOwn(LEVELS, saved.level) ? saved.level : fallback.level
+            level: saved.level === undefined ? fallback.level : normalizeLevel(saved.level)
         };
     } catch {
         return fallback;
@@ -92,7 +92,6 @@ export default class UI {
         const applyScale = () => document.documentElement.style.setProperty('--motion-scale', String(Motion.speedScale()));
         applyScale();
         Motion.onSpeedChange(applyScale);
-        Motion.mountSpeedSetting($('#motion-setting'), { label: '' });
         $('#title-art').innerHTML = titleArt();
         $('#home').innerHTML = icon('home');
         $('#open-help-game').innerHTML = icon('help');

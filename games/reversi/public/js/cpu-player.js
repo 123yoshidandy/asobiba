@@ -3,10 +3,10 @@
  * CPU は自分の席のビュー（盤・手番。隠す情報はない）だけを見て決める。乱数はゲームのものを使わず、ビューから作る
  *
  * 強さ（読みは engine.js。深さと局面の数で打ち切り、時間は使わない）
- * - やさしい：2手読み（相手を全部返す手と、全部返される手は分かる）。点に大きな迷いを足す
+ * - やさしい：ほとんど合法手からの無作為（読まない）。1割強だけ、2手読み（相手を全部返す手と、全部返される手は分かる）に点の大きな迷いを足して指す
  * - ふつう：3手読み。残り8マスから読み切る
  * - つよい：必ず4手、局面の上限まで深く（7手まで）。残り12マスから読み切る
- * - とてもつよい：必ず6手、局面の上限まで深く（9手まで）。残り14マスから読み切る（読み切れなければ中盤の読み）
+ * 旧い保存の強さ（expert・hard）は normalizeLevel で つよい に読み替える
  * 局面の上限は、スマホで1手1秒ほどに収まるように決めた（README に測った値を書く）
  */
 
@@ -15,13 +15,17 @@ import { createGameView } from './game-view.js';
 import { analyze, WIN } from './engine.js';
 import { colorOf } from './rules.js';
 
-export const CPU_LEVELS = ['easy', 'normal', 'strong', 'expert'];
+export const CPU_LEVELS = ['easy', 'normal', 'strong'];
 export const LEVELS = {
     easy: { depth: 2, exact: 0, noise: 60, margin: Infinity },
     normal: { depth: 3, exact: 8 },
-    strong: { depth: 4, maxDepth: 7, nodeLimit: 60000, exact: 12, exactLimit: 300000 },
-    expert: { depth: 6, maxDepth: 9, nodeLimit: 200000, exact: 14, exactLimit: 350000 }
+    strong: { depth: 4, maxDepth: 7, nodeLimit: 60000, exact: 12, exactLimit: 300000 }
 };
+// やさしいが、無作為ではなく読んで指す割合
+const EASY_SENSIBLE = 0.12;
+// 旧い強さの id（保存した設定・遊びかけの対局・部屋の保存）を今の3段階に読み替える。知らない id は ふつう
+const LEGACY_LEVELS = { expert: 'strong', hard: 'strong', master: 'strong' };
+export const normalizeLevel = (id) => (CPU_LEVELS.includes(id) ? id : (Object.hasOwn(LEGACY_LEVELS, id) ? LEGACY_LEVELS[id] : 'normal'));
 
 const cpuRandom = (view) => {
     let seed = Math.imul(view.ply + 1, 0x9E3779B1) ^ Math.imul(view.current + 1, 0x85EBCA6B);
@@ -32,15 +36,20 @@ const cpuRandom = (view) => {
 export const isCpuTurn = (game) => !game.isOver() && game.players[game.current]?.isCPU;
 
 export function think(view, level = 'normal') {
-    const opt = LEVELS[level] ?? LEVELS.normal;
+    const opt = LEVELS[normalizeLevel(level)];
     return analyze(view.board, colorOf(view.current, view.blackSeat ?? 0), opt);
 }
 
 export function chooseMove(view, level = 'normal') {
-    const opt = LEVELS[level] ?? LEVELS.normal;
+    level = normalizeLevel(level);
+    const opt = LEVELS[level];
+    const random = cpuRandom(view);
+    if (level === 'easy' && view.moves?.length && random() >= EASY_SENSIBLE) {
+        // 読まずに、合法手から無作為に選ぶ
+        return view.moves[Math.floor(random() * view.moves.length)];
+    }
     const { scored } = think(view, level);
     if (!scored.length) return null;
-    const random = cpuRandom(view);
     let best = null;
     let bestScore = -Infinity;
     scored.forEach(({ sq, score }) => {

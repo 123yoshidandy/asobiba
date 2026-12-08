@@ -9,9 +9,8 @@
 
 import Game, { PLAYER_COUNTS, COMMAND_FIELDS } from '../../public/js/game.js';
 import { createGameView } from '../../public/js/game-view.js';
-import { runCpuStep, isCpuTurn, PROFILES } from '../../public/js/cpu-player.js';
+import { runCpuStep, isCpuTurn, PROFILES, normalizeLevel } from '../../public/js/cpu-player.js';
 
-const LEVELS = ['easy', 'normal'];
 
 export default {
     minPlayers: 2,
@@ -23,7 +22,7 @@ export default {
     // CPU の強さ（部屋で1つ）
     settings: {
         defaults: () => ({ level: 'normal' }),
-        validate: (patch, current) => ({ level: LEVELS.includes(patch?.level) ? patch.level : current.level })
+        validate: (patch, current) => ({ level: typeof patch?.level === 'string' ? normalizeLevel(patch.level) : normalizeLevel(current.level) })
     },
 
     canStart: (lobby) => PLAYER_COUNTS.includes(lobby.players.length) ? null : '2人か4人で始めます',
@@ -31,13 +30,13 @@ export default {
     // シードは共通部品の乱数から作る（テストでは乱数を固定できる）。CPU の強さは記録とは別に持つ
     create: ({ players, random, settings }) => {
         const game = new Game(players, { seed: Math.floor(random() * 2 ** 32) });
-        game.level = LEVELS.includes(settings?.level) ? settings.level : 'normal';
+        game.level = normalizeLevel(settings?.level);
         return game;
     },
 
     // 保存するのは記録だけ。読み込むたびに記録から再現する
     persist: (game) => ({ ...game.persist(), level: game.level }),
-    restore: (saved) => Object.assign(Game.replay(saved.players, saved.options, saved.commands), { level: saved.level ?? 'normal' }),
+    restore: (saved) => Object.assign(Game.replay(saved.players, saved.options, saved.commands), { level: normalizeLevel(saved.level) }),
 
     view: (game, seat, { since } = {}) => createGameView(game, seat, { since: since ?? 0 }),
     spectatorView: (game, { since } = {}) => createGameView(game, null, { since: since ?? 0 }),

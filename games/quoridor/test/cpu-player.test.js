@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import Game from '../public/js/game.js';
-import { chooseCpuCommand, runCpuStep, PROFILES, evaluate, candidateActions } from '../public/js/cpu-player.js';
+import { chooseCpuCommand, runCpuStep, PROFILES, evaluate, candidateActions, normalizeLevel } from '../public/js/cpu-player.js';
 import { createState, cellOf, legalActions, actionKey, SLOTS } from '../public/js/rules.js';
 import { runMatches } from '../scripts/cpu-match.mjs';
 
@@ -8,7 +8,7 @@ const cpuGame = (n, seed) => new Game(Array.from({ length: n }, (_, i) => ({ nam
 
 describe('CPU', () => {
     it('2人でも4人でも、どの強さでも最後まで進む', () => {
-        for (const profiles of [['normal', 'easy'], ['easy', 'easy'], ['normal', 'easy', 'easy', 'normal']]) {
+        for (const profiles of [['normal', 'easy'], ['easy', 'easy'], ['strong', 'normal'], ['normal', 'easy', 'easy', 'strong']]) {
             const r = runMatches({ games: profiles.length === 2 ? 6 : 4, profiles });
             expect(r.long + r.stuck).toBe(0);
         }
@@ -24,8 +24,8 @@ describe('CPU', () => {
         }
     });
 
-    it('すぐ勝てる手は見逃さない（やさしいでも）', () => {
-        for (const level of ['easy', 'normal']) {
+    it('すぐ勝てる手は見逃さない（やさしいを除く。やさしいは、ほとんどでたらめに選ぶ）', () => {
+        for (const level of ['normal', 'strong']) {
             for (let seed = 1; seed <= 5; seed++) {
                 const game = cpuGame(2, seed);
                 game.state = createState({ players: 2, first: 0 });
@@ -84,6 +84,33 @@ describe('CPU', () => {
         } finally {
             vi.useRealTimers();
         }
+    });
+
+    it('つよいは、ふつうに勝ち越す（席を入れ替えて）', () => {
+        vi.useFakeTimers({ toFake: ['Date'] });
+        try {
+            const r = runMatches({ games: 40, profiles: ['strong', 'normal'] });
+            expect(r.wins[0]).toBeGreaterThan(r.wins[1]);
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it('やさしいは、ふつうに圧倒的に負ける（勝てても1割まで）', () => {
+        vi.useFakeTimers({ toFake: ['Date'] });
+        try {
+            const r = runMatches({ games: 30, profiles: ['normal', 'easy'] });
+            expect(r.wins[1]).toBeLessThanOrEqual(3);
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it('normalizeLevel：旧い id を読み替える', () => {
+        expect(['hard', 'expert', 'master'].map(normalizeLevel)).toEqual(['strong', 'strong', 'strong']);
+        expect(['practice', 'novice', '見習い'].map(normalizeLevel)).toEqual(['easy', 'easy', 'easy']);
+        expect(['easy', 'normal', 'strong'].map(normalizeLevel)).toEqual(['easy', 'normal', 'strong']);
+        expect([undefined, null, 'x', 'random', '__proto__'].map(normalizeLevel)).toEqual(Array(5).fill('normal'));
     });
 
     it('1手の考える時間は1秒より短い', () => {

@@ -6,7 +6,7 @@
 
 import { TILES, TILE_ORDER, CIVS, MONUMENTS, AUCTION_MAX, SUN_SETS, RA_TRACK } from './data.js';
 import LocalGameController, { loadSavedGame, clearSavedGame } from './game-controller.js';
-import { CPU_LEVELS } from './cpu-player.js';
+import { normalizeLevel } from './cpu-player.js';
 import { symbolsSvg, icon, tileHtml, sunHtml } from './art.js';
 import { music } from './music.js';
 import * as Motion from './motion/motion.js';
@@ -35,9 +35,9 @@ const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&am
 function loadSettings() {
     try {
         const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
-        return { count: [2, 3, 4, 5].includes(saved.count) ? saved.count : 3, level: CPU_LEVELS.includes(saved.level) ? saved.level : 'easy' };
+        return { count: [2, 3, 4, 5].includes(saved.count) ? saved.count : 3, level: saved.level == null ? 'normal' : normalizeLevel(saved.level) };
     } catch {
-        return { count: 3, level: 'easy' };
+        return { count: 3, level: 'normal' };
     }
 }
 
@@ -63,7 +63,6 @@ export default class UI {
         this.godPicks = [];
         this.discardPicks = [];
         this.resultTimer = null;   // Motion.afterIdle の取り消す関数
-        Motion.mountSpeedSetting($('#motion-setting'), { label: '' });
         $('#symbols').innerHTML = symbolsSvg();
         // オンライン対戦（入口とロビーは netplay-lobby.js の画面）。足りない席は CPU
         this.online = new NetplayLobby({

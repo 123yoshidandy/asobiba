@@ -7,6 +7,7 @@ import LocalGameController, { CPU_STEP_DELAY_MS } from './game-controller.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl } from './online-config.js';
 import { MIN_PLAYERS, MAX_PLAYERS } from './game.js';
+import { normalizeLevel } from './cpu-player.js';
 import { cardOf, GOOD_NAMES, TRADE_VALUE } from './cards.js';
 import { ACTION_NAMES, PHASE_NAMES, HAND_LIMIT } from './game.js';
 import { fullText, shortText, kindText, powerText } from './card-text.js';
@@ -42,6 +43,7 @@ const store = {
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 let settings = { count: 3, level: 'normal', advanced: false, ...store.load(KEYS.settings) };
+settings.level = normalizeLevel(settings.level);
 let scene = 'title';
 let controller = null;
 let view = null;
@@ -61,7 +63,7 @@ const online = new NetplayLobby({
     minPlayers: MIN_PLAYERS,
     maxPlayers: MAX_PLAYERS,
     settings: [
-        { key: 'cpuLevel', label: 'CPU の強さ', options: [{ value: 'easy', label: 'やさしい' }, { value: 'normal', label: 'ふつう' }] },
+        { key: 'cpuLevel', label: 'CPU の強さ', options: [{ value: 'easy', label: 'やさしい' }, { value: 'normal', label: 'ふつう' }, { value: 'strong', label: 'つよい' }] },
         { key: 'advanced', label: '2人の上級ルール', options: [{ value: false, label: 'なし' }, { value: true, label: 'あり' }] }
     ],
     onStart: (next) => beginGame(next),
@@ -743,7 +745,6 @@ function onAct(act) {
 function setup() {
     $('title-art').innerHTML = titleArt();
     setupDialogs();
-    Motion.mountSpeedSetting($('motion-setting'), { label: '' });
     const segment = (id, apply) => $(id).addEventListener('click', e => {
         const b = e.target.closest('button');
         if (!b) return;

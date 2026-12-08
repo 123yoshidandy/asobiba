@@ -12,18 +12,19 @@
 
 import { solve } from './solver.js';
 import { createRandom, mixSeed } from './random.js';
-import { MAX_BID } from './game.js';
+import { MAX_BID, LEVEL_KEYS, normalizeLevel } from './game.js';
+
+export { LEVEL_KEYS, normalizeLevel };
 
 // miss：その目標はどうしても見えず、パスする割合（人も、ときどき詰まる）
 // 見つけるまでの時間 = (base + perMove × 最短の手数) × ひらめきのばらつき（対数正規。spread が広いほど目標ごとの当たり外れが大きい）
 // 人の速さに合わせる：6手の目標で、やさしい 約45秒・ふつう 約24秒・つよい 約15秒（手数が多いほど長くかかる）
 export const CPU_LEVELS = {
-    easy: { miss: 0.2, base: 22000, perMove: 3800, spread: 0.7, exact: 0.5, slack: 2, improve: 0.4, improveAfter: [10000, 25000], giveUp: 11, giveUpAfter: [80000, 140000] },
+    easy: { miss: 0.55, base: 40000, perMove: 9000, spread: 0.7, exact: 0.15, slack: 4, improve: 0.1, improveAfter: [10000, 25000], giveUp: 7, giveUpAfter: [80000, 140000] },
     normal: { miss: 0.15, base: 11000, perMove: 2200, spread: 0.7, exact: 0.62, slack: 2, improve: 0.45, improveAfter: [8000, 18000], giveUp: 15, giveUpAfter: [100000, 160000] },
-    hard: { miss: 0.12, base: 7500, perMove: 1300, spread: 0.7, exact: 0.7, slack: 1, improve: 0.55, improveAfter: [4000, 10000], giveUp: MAX_BID, giveUpAfter: [120000, 170000] }
+    strong: { miss: 0.12, base: 7500, perMove: 1300, spread: 0.7, exact: 0.7, slack: 1, improve: 0.55, improveAfter: [4000, 10000], giveUp: MAX_BID, giveUpAfter: [120000, 170000] }
 };
-export const LEVEL_KEYS = ['easy', 'normal', 'hard'];
-export const LEVEL_NAMES = { easy: 'やさしい', normal: 'ふつう', hard: 'つよい' };
+export const LEVEL_NAMES = { easy: 'やさしい', normal: 'ふつう', strong: 'つよい' };
 
 const plans = new Map();
 const PLAN_LIMIT = 100;
@@ -37,8 +38,7 @@ export function solveRound(game) {
 // CPU の計画：{ solution, steps: [{ at, count }], passAt }
 export function cpuPlan(game, seat) {
     const round = game.round;
-    const wanted = game.players[seat]?.level ?? game.options.level;
-    const levelKey = CPU_LEVELS[wanted] ? wanted : 'normal';
+    const levelKey = normalizeLevel(game.players[seat]?.level ?? game.options.level);
     const key = `${game.options.seed}|${round.number}|${round.revealAt}|${round.target}|${seat}|${levelKey}`;
     if (plans.has(key)) return plans.get(key);
     const level = CPU_LEVELS[levelKey];

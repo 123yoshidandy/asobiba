@@ -149,7 +149,7 @@ describe('早解き', () => {
     });
 
     it('人と CPU で終局まで進み、チップの多い人が勝つ', () => {
-        const game = playOut(race({ targets: 9, level: 'hard' }));
+        const game = playOut(race({ targets: 9, level: 'strong' }));
         expect(game.isOver()).toBe(true);
         expect(game.rounds).toHaveLength(9);
         const { standings, winners } = game.result();

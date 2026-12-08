@@ -10,8 +10,8 @@ describe('オンライン対戦（リコシェロボット）', () => {
     it('ビューに目標をめくる順は入らず、ロビーの設定で始まる', async () => {
         const server = createTestServer(definition);
         const [a, b] = await server.createRoom(['あか', 'あお']);
-        await a.send('setSettings', { settings: { level: 'hard', targets: '5', silver: 'on' } });
-        expect(b.last('lobby').settings).toEqual({ level: 'hard', targets: '5', silver: 'on' });
+        await a.send('setSettings', { settings: { level: 'strong', targets: '5', silver: 'on' } });
+        expect(b.last('lobby').settings).toEqual({ level: 'strong', targets: '5', silver: 'on' });
         await a.send('start');
         const view = b.last('state').view;
         expect(view.viewer).toBe(1);

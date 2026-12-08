@@ -4,7 +4,7 @@
  */
 
 import LocalGameController, { loadSavedGame, clearSavedGame, CPU_STEP_DELAY_MS } from './game-controller.js';
-import { MIN_PLAYERS, MAX_PLAYERS } from './game.js';
+import { MIN_PLAYERS, MAX_PLAYERS, normalizeLevel } from './game.js';
 import {
     SIZE, ROUNDS, MAX_SPECIALS, TILES, SPECIALS, index, placementError, legalPlacements, canPlaceAnywhere
 } from './tiles.js';
@@ -34,7 +34,7 @@ function loadSettings() {
         const s = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
         return {
             count: Number.isInteger(s.count) && s.count >= MIN_PLAYERS && s.count <= MAX_PLAYERS ? s.count : 3,
-            level: s.level === 'easy' ? 'easy' : 'normal'
+            level: normalizeLevel(s.level)
         };
     } catch {
         return { count: 3, level: 'normal' };
@@ -88,8 +88,6 @@ export default class UI {
         });
         this.bindTitle();
         this.bindGame();
-        Motion.mountSpeedSetting($('motion-setting'), { label: '' });
-        Motion.mountSpeedSetting($('motion-setting-help'), { label: '動き' });
         document.addEventListener('contextmenu', event => event.preventDefault());
     }
 

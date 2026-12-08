@@ -7,7 +7,9 @@
  * - つながっていない端は、ラウンドが進むほど重く減点する（最後には本当に減点になるため）
  * 特別なタイルは、ダイスの目を描き終えたあと、点が十分に上がるときだけ使う。残りのラウンドで使い切れなくなるなら、必ず使う
  *
- * 強さ：ふつう（normal）とやさしい（easy）。やさしいは、長い道・線路を考えず、ダイスを決まった順に描き、上位の候補からランダムに選ぶ
+ * 強さ：やさしい（easy）・ふつう（normal）・つよい（strong）
+ * - やさしい：描ける目・場所・向きから無作為に選ぶ。1手ごとに15%だけ、ふつうの手を選ぶ
+ * - つよい：ふつうと同じ評価で、ゆらぎを小さくし、特別なタイルを早めに使う。2手先まで読む（lookahead）
  * CPU の判断にはゲームの乱数を使わない（記録の再現がずれるため）。状態から作った別の乱数を使う
  */
 
@@ -15,17 +17,45 @@ import { createRandom } from './random.js';
 import { SIZE, DIR, EXITS, ROUNDS, MAX_SPECIALS, SPECIALS, legalPlacements, index } from './tiles.js';
 import { buildGraph, networks, longestRoute, NETWORK_POINTS } from './scoring.js';
 import { createGameView } from './game-view.js';
+import { normalizeLevel } from './game.js';
+
+export { normalizeLevel };
+
+const EASY_SENSIBLE = 0.15; // やさしい：この確率でだけ、ふつうの手を選ぶ
 
 export const LEVELS = {
     // dead：描いたマスに向いた端の減点の重み。live・liveLate：空いたマスに向いた端の重み（ラウンドが進むほど live + liveLate に近づく）
     // noise：候補の点数に足すゆらぎ（同じ目でも、CPU ごとに違う盤になるように）
     normal: { longest: true, choices: 1, noise: 0.8, specialCost: 3, dead: 1.2, live: 0.15, liveLate: 0.85, reach: 3 },
-    easy: { longest: false, choices: 4, noise: 0.8, specialCost: 1, dead: 1.2, live: 0.15, liveLate: 0.85, reach: 3 }
+    // lookahead：点数の上位この数の手について、残りの目をもう1つ描いたあとの一番良い点数で比べ直す（2手先まで読む）
+    strong: { longest: true, choices: 1, noise: 0.1, specialCost: 1, dead: 1.5, live: 0.3, liveLate: 0.85, reach: 4, lookahead: 6 }
 };
+
+// 2手先まで読む：上位 conf.lookahead 個の手について、残りの目のどれかをもう1つ一番良く描いたときの点数をつける
+function lookahead(candidates, cells, view, unplaced, level, conf) {
+    candidates.sort((a, b) => b.value - a.value);
+    const top = candidates.slice(0, conf.lookahead);
+    top.forEach(c => {
+        const after = cells.slice();
+        after[index(c.x, c.y)] = { kind: view.dice[Number(c.source.slice(1))], o: c.o };
+        let best = -Infinity;
+        for (const i of unplaced) {
+            if (`d${i}` === c.source) continue;
+            const kind = view.dice[i];
+            for (const p of legalPlacements(after, kind)) {
+                const next = after.slice();
+                next[index(p.x, p.y)] = { kind, o: p.o };
+                best = Math.max(best, evaluate(next, view.round, level));
+            }
+        }
+        if (best > -Infinity) c.value = best;
+    });
+    return top;
+}
 
 // 盤の良さ（round：いまのラウンド）
 export function evaluate(cells, round, level = 'normal') {
-    const conf = LEVELS[level] ?? LEVELS.normal;
+    const conf = LEVELS[level] ?? LEVELS.normal; // easy は LEVELS に持たず、ふつうの評価を使う
     const graph = buildGraph(cells);
     const nets = networks(graph);
     const netExits = new Array(graph.nodes.length).fill(0);
@@ -79,22 +109,24 @@ function viewRandom(view) {
 export function chooseCommand(view, level = 'normal', random = viewRandom(view)) {
     const me = view.players[view.you];
     if (view.phase === 'end' || !view.actors.includes(view.you)) return null;
-    const conf = LEVELS[level] ?? LEVELS.normal;
+    level = normalizeLevel(level);
     const cells = me.cells;
     const unplaced = [0, 1, 2, 3].filter(i => !me.placed.some(p => p.source === `d${i}`));
-    // やさしいは、ダイスを決まった順に1つずつ描く
-    const sources = level === 'easy' ? unplaced.slice(0, 1).concat(unplaced.slice(1)) : unplaced;
+    if (level === 'easy') {
+        if (random() >= EASY_SENSIBLE) return randomCommand(view, unplaced, random);
+        level = 'normal';
+    }
+    const conf = LEVELS[level];
     const candidates = [];
-    for (const i of sources) {
+    for (const i of unplaced) {
         const kind = view.dice[i];
         for (const p of legalPlacements(cells, kind)) {
             const next = cells.slice();
             next[index(p.x, p.y)] = { kind, o: p.o };
             candidates.push({ source: `d${i}`, ...p, value: evaluate(next, view.round, level) });
         }
-        if (level === 'easy' && candidates.length > 0) break;
     }
-    if (candidates.length > 0) return pick(candidates, conf, random);
+    if (candidates.length > 0) return pick(conf.lookahead ? lookahead(candidates, cells, view, unplaced, level, conf) : candidates, conf, random);
 
     // ダイスを描き終えた（描けない目は飛ばす）。特別なタイルを使うか
     const usedThisRound = me.placed.some(p => SPECIALS.includes(p.source));
@@ -117,6 +149,20 @@ export function chooseCommand(view, level = 'normal', random = viewRandom(view))
         }
     }
     return { type: 'end' };
+}
+
+// やさしい：まだ描いていないダイスのうち、描けるものから、場所と向きを無作為に選ぶ。どれも描けなければ、ラウンドを終える
+function randomCommand(view, unplaced, random) {
+    const cells = view.players[view.you].cells;
+    const options = [];
+    for (const i of unplaced) {
+        const places = legalPlacements(cells, view.dice[i]);
+        if (places.length > 0) options.push({ source: `d${i}`, places });
+    }
+    if (!options.length) return { type: 'end' };
+    const { source, places } = options[Math.floor(random() * options.length)];
+    const p = places[Math.floor(random() * places.length)];
+    return { type: 'place', source, x: p.x, y: p.y, o: p.o };
 }
 
 // ゆらぎを足して点数の高い順に並べ、上位 choices 個からランダムに選ぶ

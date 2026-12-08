@@ -12,24 +12,24 @@ import { createRandom, shuffle } from '../public/js/random.js';
 
 const MAX_STEPS = 20000;
 
-export function playMatch({ factions, seed }) {
+export function playMatch({ factions, seed, levels = {} }) {
     const order = shuffle([...factions], createRandom(seed ^ 0x5bd1e995));
     const game = new Game(order.map(f => ({ name: FACTION_INFO[f].name, faction: f, isCPU: true })), { seed });
     let steps = 0;
     while (!game.isOver() && steps < MAX_STEPS) {
         const seat = cpuActors(game)[0];
-        if (seat === undefined || !runCpuStep(game, seat)) break; // 進まなかった
+        if (seat === undefined || !runCpuStep(game, seat, levels[game.players[seat].faction])) break; // 進まなかった
         steps++;
     }
     return game;
 }
 
-export function runMatches({ games, factions, seedBase = 1 }) {
+export function runMatches({ games, factions, seedBase = 1, levels = {} }) {
     const wins = Object.fromEntries(factions.map(f => [f, 0]));
     const scores = Object.fromEntries(factions.map(f => [f, []]));
     const result = { finished: 0, stuck: 0, rounds: [], reasons: {}, wins, scores, steps: [] };
     for (let i = 0; i < games; i++) {
-        const game = playMatch({ factions, seed: seedBase + i });
+        const game = playMatch({ factions, seed: seedBase + i, levels });
         if (!game.isOver()) {
             result.stuck++;
             continue;

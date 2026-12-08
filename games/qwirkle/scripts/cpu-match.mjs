@@ -1,7 +1,8 @@
 /**
  * CPU 同士を多数回対戦させて、平均点・勝ち数・進まなくなった試合を数える
- * 使い方: node scripts/cpu-match.mjs [試合数] [人数] [強さ（normal・easy・mixed）]
- *   mixed は、席ごとに強さを交互に変えて、ふつうとやさしいを比べる
+ * 使い方: node scripts/cpu-match.mjs [試合数] [人数] [強さ（easy・normal・strong・mixed・strong-normal）]
+ *   mixed は、席ごとに強さを交互に変えて、ふつうとやさしいを比べる。strong-normal は、つよいとふつうを比べる
+ *   strong1 は、つよい1人とふつう（ほかの全員）を比べる（つよいの席は試合ごとにずらす）
  */
 
 import Game from '../public/js/game.js';
@@ -21,7 +22,7 @@ export function playMatch({ count, levels, seed }) {
 export function runMatches({ games, count, level = 'normal', seedBase = 1 }) {
     const r = { finished: 0, stuck: 0, turns: 0, qwirkles: 0, byLevel: {}, reasons: {} };
     for (let i = 0; i < games; i++) {
-        const levels = Array.from({ length: count }, (_, seat) => (level === 'mixed' ? ((seat + i) % 2 ? 'easy' : 'normal') : level));
+        const levels = Array.from({ length: count }, (_, seat) => (level === 'mixed' ? ((seat + i) % 2 ? 'easy' : 'normal') : level === 'strong-normal' ? ((seat + i) % 2 ? 'strong' : 'normal') : level === 'strong1' ? (seat === i % count ? 'strong' : 'normal') : level));
         const game = playMatch({ count, levels, seed: seedBase + i });
         if (!game.isOver()) {
             r.stuck++;
@@ -50,6 +51,6 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     console.log(`終わった ${r.finished}・進まなくなった ${r.stuck}・平均 ${(r.turns / Math.max(1, r.finished)).toFixed(1)}手`
         + `（手札を出し切って終わり ${r.reasons.out ?? 0}・誰も置けず終わり ${r.reasons.stuck ?? 0}）`);
     Object.entries(r.byLevel).forEach(([lv, s]) => {
-        console.log(`${lv === 'easy' ? 'やさしい' : 'ふつう'}：平均 ${(s.score / s.n).toFixed(1)}点・勝ち ${s.wins}/${s.n}`);
+        console.log(`${{ easy: 'やさしい', strong: 'つよい' }[lv] ?? 'ふつう'}：平均 ${(s.score / s.n).toFixed(1)}点・勝ち ${s.wins}/${s.n}`);
     });
 }

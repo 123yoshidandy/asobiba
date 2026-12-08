@@ -1,7 +1,8 @@
 /**
  * CPU：自分のビュー（自分の手札・全員の場札・自分の判断と費用の材料）だけを見て選ぶ
  * カードの値打ち（勝利点・力・6 コストの開発の得点の見込み）で、行動・残すカード・開発・入植・消費を決める
- * ゆらぎ（noise）で強さを変える。random は合法な手から無作為に選ぶ（測定用）
+ * ゆらぎ（noise）で強さを変える。random は合法な手から無作為に選ぶ
+ * やさしい（easy）は、ほぼ random で、1割だけふつうの手を選ぶ
  */
 
 import { cardOf, keyOf, TRADE_VALUE } from './cards.js';
@@ -9,11 +10,21 @@ import { createGameView } from './game-view.js';
 import { createRandom } from './random.js';
 
 export const LEVELS = {
-    easy: { noise: 2.5, actionNoise: 3, plan: 0.5 },
+    easy: { random: true, sensible: 0.1 },
     normal: { noise: 0.8, actionNoise: 1, plan: 1 },
     strong: { noise: 0, actionNoise: 0, plan: 1 },
     random: { random: true }
 };
+
+// 画面で選べる強さ（やさしい・ふつう・つよい）
+export const CPU_LEVELS = ['easy', 'normal', 'strong'];
+
+// 旧い強さの id（保存・部屋の設定に残っているもの）を今の3段階に直す
+const OLD_LEVELS = { hard: 'strong', expert: 'strong', master: 'strong', practice: 'easy', novice: 'easy', 見習い: 'easy' };
+export function normalizeLevel(id) {
+    if (CPU_LEVELS.includes(id)) return id;
+    return OLD_LEVELS[id] ?? 'normal';
+}
 
 // ビューから CPU 用の乱数を作る（ゲームの乱数は使わない）
 function viewRandom(view) {
@@ -168,7 +179,10 @@ function chooseConsume(view, d, cfg, random) {
 export function chooseCommand(view, cfg = LEVELS.normal, random = viewRandom(view)) {
     const d = view.decision;
     if (!d) return null;
-    if (cfg.random) return randomCommand(view, random);
+    if (cfg.random) {
+        if (!(cfg.sensible && random() < cfg.sensible)) return randomCommand(view, random);
+        cfg = LEVELS.normal;
+    }
     const noisy = id => keepValue(id, view) + (random() - 0.5) * cfg.noise * 2;
     switch (d.kind) {
         case 'startDiscard':
@@ -259,8 +273,9 @@ const FALLBACK = {
 export function runCpuStep(game, seat, levelOf = () => 'normal') {
     if (!game.players[seat]?.isCPU || !game.pending[seat]) return false;
     const view = createGameView(game, seat);
-    const level = levelOf(seat);
-    const command = chooseCommand(view, LEVELS[level] ?? LEVELS.normal);
+    const id = levelOf(seat);
+    const level = id === 'random' ? 'random' : normalizeLevel(id); // random は測定用
+    const command = chooseCommand(view, LEVELS[level]);
     if (command && game.applyCommand(seat, command)) return true;
     // 想定外の断りでも止めない：無作為な合法手を何度か試す
     for (let i = 0; i < 20; i++) {

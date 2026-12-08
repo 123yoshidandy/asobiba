@@ -5,7 +5,7 @@
  */
 
 import LocalGameController, { loadSavedGame, clearSavedGame, CPU_STEP_DELAY_MS } from './game-controller.js';
-import { MIN_PLAYERS, MAX_PLAYERS } from './game.js';
+import { MIN_PLAYERS, MAX_PLAYERS, normalizeLevel } from './game.js';
 import { checkPlacements, keyOf, frontier, generateMoves, HAND_SIZE } from './board.js';
 import { tileDefs, tileGroup, tileSvg } from './art.js';
 import { HELP_HTML } from './help.js';
@@ -45,7 +45,7 @@ function loadSettings() {
         const s = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
         return {
             count: Number.isInteger(s.count) && s.count >= MIN_PLAYERS && s.count <= MAX_PLAYERS ? s.count : 2,
-            level: s.level === 'easy' ? 'easy' : 'normal'
+            level: normalizeLevel(s.level)
         };
     } catch {
         return { count: 2, level: 'normal' };
@@ -75,7 +75,6 @@ export default class UI {
         $('hint').innerHTML = ICONS.hint;
         $('open-log').innerHTML = ICONS.log;
         $('title-art').innerHTML = this.titleArt();
-        Motion.mountSpeedSetting($('motion-setting'), { label: '' });
         // オンライン対戦（入口とロビーは netplay-lobby.js の画面）。足りない席は CPU
         this.online = new NetplayLobby({
             title: 'クワークル',

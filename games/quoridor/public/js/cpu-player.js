@@ -5,8 +5,9 @@
  * - 局面の値打ち＝相手（4人では一番ゴールに近い相手）の最短の歩数 − 自分の最短の歩数 ＋ 残りの壁の差 × 壁の値打ち
  * - 候補の手は、駒の動ける先と、相手の最短の道を切る壁だけ（ほかの壁は、その場では誰の歩数も変えない）
  * - ふつう：次の手番の人の応手まで2手を読む（応手は、その人にとって一番良い手とみなす）
- *   やさしい：自分の1手だけを読み、壁をあまり使わず、評価の揺れが大きく、ときどき3番目までの手を選ぶ
- * - どちらも、すぐ勝てる手は見逃さない。前に出た局面へ戻る手は少し下げる
+ *   やさしい：85% は通る手からでたらめに選び、残りの15% だけ自分の1手を読んで選ぶ
+ *   つよい：ふつうと同じ2手読みで、揺れをなくし、残りの壁の値打ちを高めに見る
+ * - どれも（でたらめに選ぶときを除いて）、すぐ勝てる手は見逃さない。前に出た局面へ戻る手は少し下げる
  * - 1手の考える時間は TIME_LIMIT_MS で打ち切る（ふつうは読める数で決まり、時間は安全弁）
  */
 
@@ -14,10 +15,21 @@ import { legalActions, applyAction, pawnMoves, wallReason, paths, distances, xOf
 import { createRandom } from './random.js';
 
 export const PROFILES = {
-    easy: { depth: 1, noise: 1.2, sloppy: 0.3, wallValue: 1.1 },
+    easy: { depth: 1, noise: 1.2, sloppy: 0.3, wallValue: 1.1, randomRate: 0.85 },
     normal: { depth: 2, noise: 0.3, sloppy: 0, wallValue: 0.45 },
+    strong: { depth: 2, noise: 0, sloppy: 0, wallValue: 1.4 }, // 壁をよく使い、残りの壁を持つ値打ちを高く見る
     random: { random: true } // 通る手からでたらめに選ぶ（強さを測る比較用）
 };
+
+// 画面で選ぶ強さ
+export const CPU_LEVELS = ['easy', 'normal', 'strong'];
+
+// 旧い強さの id（hard・expert・practice など）を今の id に読み替える（保存した設定や部屋の設定を読むときに通す）
+const LEVEL_ALIASES = { hard: 'strong', expert: 'strong', master: 'strong', practice: 'easy', novice: 'easy', '見習い': 'easy' };
+export function normalizeLevel(id) {
+    if (CPU_LEVELS.includes(id)) return id;
+    return Object.hasOwn(LEVEL_ALIASES, id) ? LEVEL_ALIASES[id] : 'normal';
+}
 
 export const TIME_LIMIT_MS = 800;
 const WIN = 1000;
@@ -134,7 +146,7 @@ export function chooseCpuCommand(game, seat = game.current, profile = PROFILES.n
     if (actions.length === 0) return null;
     if (actions.length === 1) return actions[0];
     const random = cpuRandom(game, seat);
-    if (profile.random) return actions[Math.floor(random() * actions.length)];
+    if (profile.random || (profile.randomRate && random() < profile.randomRate)) return actions[Math.floor(random() * actions.length)];
     const scored = scoreActions(state, profile);
     // すぐ勝てる手は必ず選ぶ
     const winning = scored.find(x => x.next.result?.winner === seat);

@@ -1,10 +1,17 @@
 import { describe, it, expect } from 'vitest';
 import Game, { RESULT_MS } from '../public/js/game.js';
 import { cpuPlan, runDue, nextEvent } from '../public/js/cpu-player.js';
+import { normalizeLevel, LEVEL_KEYS } from '../public/js/game.js';
 
 const cpuGame = (level, seed = 5) => new Game([{ name: 'A' }, { name: 'C', isCPU: true }], { seed, targets: 5, level, startAt: 0 });
 
 describe('CPU', () => {
+    it('旧い強さの名前を読み替える', () => {
+        expect(LEVEL_KEYS).toEqual(['easy', 'normal', 'strong']);
+        expect(['hard', 'expert', 'strong', 'normal', 'easy', 'zzz', undefined].map(normalizeLevel)).toEqual(['strong', 'strong', 'strong', 'normal', 'easy', 'normal', 'normal']);
+        expect(cpuGame('hard').options.level).toBe('strong');
+    });
+
     it('計画（いつ何手を宣言するか）はシードから決まり、ゲームの乱数を使わない', () => {
         const a = cpuGame('normal');
         const b = cpuGame('normal');
@@ -14,7 +21,7 @@ describe('CPU', () => {
 
     it('強いほど早く、最短を見つけやすい（多くの目標で比べる）', () => {
         const stats = {};
-        for (const level of ['easy', 'normal', 'hard']) {
+        for (const level of ['easy', 'normal', 'strong']) {
             let time = 0, exact = 0, n = 0;
             for (let seed = 1; seed <= 40; seed++) {
                 const game = cpuGame(level, seed);
@@ -26,9 +33,9 @@ describe('CPU', () => {
             }
             stats[level] = { time: time / n, exact: exact / n };
         }
-        expect(stats.hard.time).toBeLessThan(stats.normal.time);
+        expect(stats.strong.time).toBeLessThan(stats.normal.time);
         expect(stats.normal.time).toBeLessThan(stats.easy.time);
-        expect(stats.hard.exact).toBeGreaterThan(stats.easy.exact);
+        expect(stats.strong.exact).toBeGreaterThan(stats.easy.exact);
     });
 
     it('CPU の宣言は計画した時刻に入り、人が全員パスすると待たずに今の時刻で先へ進む', () => {

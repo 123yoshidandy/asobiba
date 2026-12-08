@@ -370,9 +370,4 @@ dialog h2:focus-visible { outline: none; }
 .sound-toggle[aria-pressed="true"] .sound-off { display: none; }
 .sound-toggle svg { fill: none; stroke: currentColor; }
 
-/* 動きの速さ（共通の部品 motion の切り替え）を、CPU の強さの切り替えと同じ見た目にする。動く部品は、その形の中心を基準に拡大する */
-#motion-setting .motion-speed-options { display: inline-flex; gap: 2px; padding: 3px; border: none; border-radius: 10px; background: rgba(0, 0, 0, .25); }
-#motion-setting .motion-speed button { height: 36px; padding: 0 12px; border: none; border-radius: 8px; font-size: 13px; font-weight: 800; color: var(--muted); }
-#motion-setting .motion-speed button + button { border-left: none; }
-#motion-setting .motion-speed button[aria-pressed="true"] { color: #3a2a00; background: var(--accent); }
 [data-mk] { transform-box: fill-box; transform-origin: center; }
