@@ -6,7 +6,7 @@
 //   ログイン（名前だけ）と「自分の記録」の JS（scripts/portal/stats.js）も写し、netplay-kit の user-stats.js を横に置く（docs/user-stats.md）
 //   「いま立っている部屋」（全ゲームの待っている部屋。scripts/portal/rooms.js）も写す
 //   お気に入り（カードの ☆ と「★ お気に入り」の絞り込み。scripts/portal/favorites.js）も写す
-//   「最近遊んだゲーム」（端末に残した、開いた時刻。scripts/portal/recent.js）も写す
+//   「最近遊んだゲーム」（端末に残した、開いた時刻。scripts/portal/recent.js）と「よく遊んでいるゲーム」（記録の回数の順。同じファイル）も写す
 //   一覧の標準の並びは、名前の読みの順（filter.js の compareByReading。フォルダ名の順ではない）
 // - service worker が先に読むファイルが、写した先にすべてあるかを確かめる
 // 使い方: node scripts/build-site.mjs
@@ -166,7 +166,7 @@ writeFileSync(join(site, 'index.html'), `<!DOCTYPE html>
         #games a, .shelf-list a { height: 100%; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 16px 8px 14px; border-radius: 14px; background: var(--card); color: inherit; text-decoration: none; border-top: 4px solid var(--color); box-shadow: 0 1px 3px rgb(0 0 0 / 0.12); transition: transform 0.12s; }
         #games a:hover, #games a:focus-visible, .shelf-list a:hover, .shelf-list a:focus-visible { transform: translateY(-2px); }
         #games img, .shelf-list img { border-radius: 16px; }
-        /* 「最近遊んだゲーム」「遊んだことのないゲーム」の横並び（page.js がカードのリンクを複製して入れる。対象がなければ欄ごと隠す） */
+        /* 「最近遊んだゲーム」「よく遊んでいるゲーム」「遊んだことのないゲーム」の横並び（page.js がカードのリンクを複製して入れる。対象がなければ欄ごと隠す） */
         .shelf { max-width: 1080px; margin: 0 auto; padding: 16px 16px 0; }
         .shelf[hidden] { display: none; }
         .shelf h2 { margin: 0 0 6px; font-size: 0.9rem; color: var(--muted); }
@@ -295,6 +295,10 @@ ${filters}
         <section id="recent" class="shelf" aria-labelledby="recent-title" hidden>
             <h2 id="recent-title">最近遊んだゲーム</h2>
             <ul id="recent-list" class="shelf-list"></ul>
+        </section>
+        <section id="frequent" class="shelf" aria-labelledby="frequent-title" hidden>
+            <h2 id="frequent-title">よく遊んでいるゲーム</h2>
+            <ul id="frequent-list" class="shelf-list"></ul>
         </section>
         <section id="unplayed" class="shelf" aria-labelledby="unplayed-title" hidden>
             <h2 id="unplayed-title">遊んだことのないゲーム</h2>

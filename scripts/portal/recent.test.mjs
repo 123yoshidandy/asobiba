@@ -2,7 +2,7 @@
 // 使い方: node --test scripts/portal/recent.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createRecent, mergeRecent, recentShelf, RECENT_KEY, KEEP } from './recent.js';
+import { createRecent, mergeRecent, recentShelf, frequentShelf, RECENT_KEY, KEEP } from './recent.js';
 
 const memoryStorage = (initial = {}) => {
     const data = new Map(Object.entries(initial));
@@ -57,18 +57,24 @@ test('壊れた保存・形の違う値・保存できない端末でも落ち�
     assert.deepEqual(mergeRecent([{ game: 'x', at: NaN }]), []);
 });
 
-test('欄の並び：時刻の分かるもの（端末・待ち行列・サーバー）を新しい順、その後ろを回数の多い順で埋める', () => {
+test('「最近遊んだゲーム」は時刻の分かるもの（端末・待ち行列・サーバー）だけを新しい順。回数では埋めない', () => {
     const timed = [
         { game: 'azul', at: 100 },          // 端末で開いた印
         { game: 'chess', at: 300 },         // 送れていない結果
         { game: 'azul', at: 500 },          // サーバーの lastPlayedAt（新しいほうを使う）
         { game: 'go', at: 200 }
     ];
-    const plays = { azul: 9, chess: 1, qwixx: 2, hanabi: 5, splendor: 2, zero: 0 };
-    // 回数が同じ（qwixx・splendor）なら一覧の読みの順（order）。0 回は出さない。order にないものは後ろ
-    const order = ['splendor', 'qwixx', 'go', 'azul', 'chess'];
-    assert.deepEqual(recentShelf({ timed, plays, order }), ['azul', 'chess', 'go', 'hanabi', 'splendor', 'qwixx']);
-    assert.deepEqual(recentShelf({ plays: { b: 1, a: 1 } }), ['a', 'b'], 'order になければ名前の順');
+    assert.deepEqual(recentShelf({ timed, plays: { hanabi: 9 } }), ['azul', 'chess', 'go']);
     assert.deepEqual(recentShelf(), []);
-    assert.deepEqual(recentShelf({ timed: [{ game: 'x', at: 1 }], plays: null }), ['x']);
+    assert.deepEqual(recentShelf({ timed: [{ game: 'x', at: NaN }] }), []);
+});
+
+test('「よく遊んでいるゲーム」は記録のあるゲームを回数の多い順、同じ回数なら一覧の読みの順', () => {
+    const plays = { azul: 9, chess: 1, qwixx: 2, hanabi: 5, splendor: 2, zero: 0, bad: NaN };
+    // 回数が同じ（qwixx・splendor）なら一覧の読みの順（order）。0 回・数でないものは出さない
+    const order = ['splendor', 'qwixx', 'go', 'azul', 'chess', 'hanabi'];
+    assert.deepEqual(frequentShelf({ plays, order }), ['azul', 'hanabi', 'splendor', 'qwixx', 'chess']);
+    assert.deepEqual(frequentShelf({ plays: { b: 1, a: 1, c: 1 }, order: ['c'] }), ['c', 'a', 'b'], 'order にないものは後ろに名前の順');
+    assert.deepEqual(frequentShelf(), [], '名前・記録がなければ空（欄は隠れる）');
+    assert.deepEqual(frequentShelf({ plays: null }), []);
 });

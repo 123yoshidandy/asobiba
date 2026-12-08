@@ -58,9 +58,9 @@ const refresh = async () => {
     const played = new Set(Object.keys(record?.games ?? {}).filter((game) => (record.games[game]?.plays ?? 0) > 0));
     const pending = pendingResults();
     for (const result of pending) played.add(result.game);
-    // 「最近遊んだゲーム」（page.js・recent.js の recentShelf）に使うもの：
-    //   recent：遊んだ時刻の分かるもの。送れていない結果の at と、サーバーの記録の lastPlayedAt（1.19.0 より前の記録にはない）
-    //   plays：ゲームごとの回数。時刻の分かるものが欄の数に足りないとき、よく遊んだ順に後ろを埋める
+    // 横並びの欄（page.js・recent.js）に使うもの：
+    //   recent：「最近遊んだゲーム」。遊んだ時刻の分かるもの。送れていない結果の at と、サーバーの記録の lastPlayedAt（1.19.0 より前の記録にはない）
+    //   plays：「よく遊んでいるゲーム」。ゲームごとの回数（記録の plays＝オンライン・オフライン・以前の記録の合計）
     const recent = [
         ...pending.map(({ game, at }) => ({ game, at })),
         ...Object.entries(record?.games ?? {})

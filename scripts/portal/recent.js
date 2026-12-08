@@ -4,6 +4,7 @@
 //   (b) 送れていない結果（user-stats.js の待ち行列。遊んだ時刻 at を持つ）
 //   (c) 記録の API の、ゲームごとの最後に遊んだ時刻（lastPlayedAt。netplay-kit 1.19.0〜。ログインしているときだけ。別の端末の分も入る）
 // (b)・(c) は記録（stats.js）が portal-stats で知らせ、page.js が recentShelf でまとめる
+// 「よく遊んでいるゲーム」（記録の回数の多い順。frequentShelf）も、ここに置く
 
 export const RECENT_KEY = 'portal.recent';
 // 残す数と、欄に出す数
@@ -46,20 +47,18 @@ export function createRecent({ storage, now = Date.now }) {
     };
 }
 
-// 欄に出すゲームの並び（ゲームの名前の一覧。重なりなし。欄に出す数で切るのは呼ぶ側）
-//   1. 遊んだ時刻が分かるもの（timed：上の (a)・(b)・(c) の { game, at }）を、新しい順
-//   2. その後ろに、記録のあるゲーム（plays：{ ゲーム: 回数 } のうち 1 回以上）を、回数の多い順。同じ回数なら order の順
-//      （order は一覧の標準の並び＝名前の読みの順。order にないゲームは、その後ろに名前の順）
-// 2 は過去の分を埋めるため：lastPlayedAt がない以前の記録（1.19.0 より前）や、別の端末で遊んだゲームも、
-// 時刻の分かるものが欄の数に足りないときに、よく遊んだ順で出る（時刻の分かるものより前には来ない）
-export const recentShelf = ({ timed = [], plays = {}, order = [] } = {}) => {
-    const games = mergeRecent(timed).map(({ game }) => game);
-    const seen = new Set(games);
+// 「最近遊んだゲーム」の並び（ゲームの名前の一覧。重なりなし。欄に出す数で切るのは呼ぶ側）
+//   遊んだ時刻が分かるもの（timed：上の (a)・(b)・(c) の { game, at }）だけを、新しい順。時刻の分からない記録では埋めない
+export const recentShelf = ({ timed = [] } = {}) => mergeRecent(timed).map(({ game }) => game);
+
+// 「よく遊んでいるゲーム」の並び（ゲームの名前の一覧。欄に出す数で切るのは呼ぶ側）
+//   記録のあるゲーム（plays：{ ゲーム: 回数 } のうち 1 回以上。回数はオンライン・オフライン・以前の記録の合計）を、回数の多い順。
+//   同じ回数なら order の順（order は一覧の標準の並び＝名前の読みの順。order にないゲームは、その後ろに名前の順）
+export const frequentShelf = ({ plays = {}, order = [] } = {}) => {
     const rank = new Map(order.map((game, index) => [game, index]));
     const position = (game) => rank.get(game) ?? Infinity;
-    const frequent = Object.entries(plays ?? {})
-        .filter(([game, count]) => !seen.has(game) && Number.isFinite(count) && count > 0)
+    return Object.entries(plays ?? {})
+        .filter(([, count]) => Number.isFinite(count) && count > 0)
         .sort(([a, x], [b, y]) => y - x || position(a) - position(b) || (a < b ? -1 : a > b ? 1 : 0))
         .map(([game]) => game);
-    return [...games, ...frequent];
 };

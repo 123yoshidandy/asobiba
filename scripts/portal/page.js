@@ -1,7 +1,7 @@
 // 入口のページの検索・絞り込みの画面。カードとボタンは build-site.mjs が HTML に書き出し、ここでは表示を切り替える
 // お気に入り：カードの ☆ で付け外しし、「★ お気に入り」で絞る。ログインしていればサーバーに置く（favorites.js）
 import { createFavorites } from './favorites.js';
-import { createRecent, recentShelf, SHOWN } from './recent.js';
+import { createRecent, recentShelf, frequentShelf, SHOWN } from './recent.js';
 import { currentUser, resolveStatsUrl } from './user-stats.js';
 import { EMPTY_STATE, parseState, stateToSearch, isEmptyState, activeFilterCount, clearFilters, toggleGenre, matches, sortGames, unplayedOnly } from './filter.js';
 
@@ -33,7 +33,7 @@ const cards = [...list.querySelectorAll(':scope > li')].map((li) => ({
 }));
 
 const cardsByGame = new Map(cards.map((card) => [card.li.dataset.game, card]));
-// 横並びの欄（「最近遊んだゲーム」「遊んだことのないゲーム」）：カードのリンクを複製して並べる。対象がなければ欄ごと隠す
+// 横並びの欄（「最近遊んだゲーム」「よく遊んでいるゲーム」「遊んだことのないゲーム」）：カードのリンクを複製して並べる。対象がなければ欄ごと隠す
 // 押したときに「最近」の印を付けられるよう、複製した li にもゲーム名を持たせる
 const createShelf = (sectionId, listId) => {
     const section = document.getElementById(sectionId);
@@ -55,6 +55,7 @@ const createShelf = (sectionId, listId) => {
     };
 };
 const showRecent = createShelf('recent', 'recent-list');
+const showFrequent = createShelf('frequent', 'frequent-list');
 const showUnplayed = createShelf('unplayed', 'unplayed-list');
 // 遊んだゲームが分かるまでは「遊んだことのないゲーム」を出さない（分からないうちは、遊んだものまで対象になってしまうため）
 let playedReady = false;
@@ -65,9 +66,11 @@ let playCounts = {};
 const readingOrder = cards.map((card) => card.li.dataset.game);
 const renderShelves = () => {
     const ordered = [...list.children].map((li) => cardsByGame.get(li.dataset.game)).filter(Boolean);
-    // 時刻の分かるものを新しい順、足りなければ記録のあるゲームを回数の多い順で埋める（recent.js の recentShelf）
-    const shelf = recentShelf({ timed: recent.list(pendingRecent), plays: playCounts, order: readingOrder });
-    showRecent(shelf.map((game) => cardsByGame.get(game)).filter(Boolean).slice(0, SHOWN));
+    const toCards = (games) => games.map((game) => cardsByGame.get(game)).filter(Boolean).slice(0, SHOWN);
+    // 最近：時刻の分かるもの（端末・待ち行列・サーバーの lastPlayedAt）だけを新しい順（recent.js の recentShelf）
+    showRecent(toCards(recentShelf({ timed: recent.list(pendingRecent) })));
+    // よく遊んでいる：記録のあるゲームを回数の多い順、同じ回数なら読みの順（recent.js の frequentShelf）。名前・記録がなければ隠れる
+    showFrequent(toCards(frequentShelf({ plays: playCounts, order: readingOrder })));
     showUnplayed(playedReady ? unplayedOnly(ordered) : []);
 };
 
