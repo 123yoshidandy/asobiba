@@ -3,6 +3,7 @@ Transform: AWS::Serverless-2016-10-31
 # web-games の全ゲームのオンライン対戦をまとめたスタック（web-games-online。docs/server-merge.md）
 # netplay-kit の template/template.yaml の写し。違いは、Lambda のメモリ（256 → 512）と、パラメーターの既定値と、
 # 利用者ごとの記録とお気に入り（StatsTable・StatsFunction・HTTP API の StatsApi。docs/user-stats.md）
+# 要望・不具合の受け付け（FeedbackTable・FeedbackFunction。同じ HTTP API の POST /feedback。docs/feedback.md）
 # リソースの名前は CloudFormation が web-games-online-<論理ID>-<乱数> で付ける（web-games-cfn-deploy のロールが作れるのは、この形だけ）
 # 名前と受け付け上限は samconfig.toml の parameter_overrides で変えられる
 Description: web-games online play (API Gateway WebSocket + Lambda + DynamoDB)
@@ -28,6 +29,14 @@ Parameters:
     Type: Number
     Default: 20
     Description: Burst requests accepted by the stats HTTP API
+  FeedbackThrottlingRateLimit:
+    Type: Number
+    Default: 1
+    Description: Requests per second accepted by POST /feedback
+  FeedbackThrottlingBurstLimit:
+    Type: Number
+    Default: 3
+    Description: Burst requests accepted by POST /feedback
 
 Resources:
   # 部屋（ROOM#ゲーム#部屋番号）・接続（CONN#接続ID）・接続のゲーム（GAME#接続ID）を入れるテーブル。使った分だけの課金で、expiresAt を過ぎると消える
@@ -270,12 +279,86 @@ Resources:
       DefaultRouteSettings:
         ThrottlingBurstLimit: !Ref StatsThrottlingBurstLimit
         ThrottlingRateLimit: !Ref StatsThrottlingRateLimit
+      # 要望・不具合の受け付けは、記録より低くする（1人あたりの上限は feedback.js が日ごとに数える）
+      RouteSettings:
+        POST /feedback:
+          ThrottlingBurstLimit: !Ref FeedbackThrottlingBurstLimit
+          ThrottlingRateLimit: !Ref FeedbackThrottlingRateLimit
 
   StatsInvokePermission:
     Type: AWS::Lambda::Permission
     Properties:
       Action: lambda:InvokeFunction
       FunctionName: !Ref StatsFunction
+      Principal: apigateway.amazonaws.com
+      SourceArn: !Sub arn:aws:execute-api:${AWS::Region}:${AWS::AccountId}:${StatsApi}/*
+
+  # ===== 要望・不具合の受け付け（GitHub のアカウントなしで送れる。docs/feedback.md） =====
+
+  # 受け付けた内容（FEEDBACK#…）と、1日の上限・二度押しの印（FBRATE#…・FBDUP#…）。expiresAt で消えるので、溜まらない
+  # 記録（StatsTable）とは分ける：GitHub Actions が読む権限を、このテーブルだけに絞るため
+  FeedbackTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: pk
+          AttributeType: S
+      KeySchema:
+        - AttributeName: pk
+          KeyType: HASH
+      TimeToLiveSpecification:
+        AttributeName: expiresAt
+        Enabled: true
+
+  # POST /feedback を受け持つ（server/src/feedback-handler.js を束ねた feedback-handler.mjs）。書くだけで、読む権限は持たない
+  FeedbackFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: dist/
+      Handler: feedback-handler.handler
+      Runtime: nodejs22.x
+      Architectures:
+        - arm64
+      MemorySize: 256
+      Timeout: 10
+      Environment:
+        Variables:
+          FEEDBACK_TABLE_NAME: !Ref FeedbackTable
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action:
+                - dynamodb:PutItem
+                - dynamodb:UpdateItem
+              Resource: !GetAtt FeedbackTable.Arn
+
+  FeedbackFunctionLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/${FeedbackFunction}
+      RetentionInDays: 7
+
+  FeedbackIntegration:
+    Type: AWS::ApiGatewayV2::Integration
+    Properties:
+      ApiId: !Ref StatsApi
+      IntegrationType: AWS_PROXY
+      IntegrationUri: !GetAtt FeedbackFunction.Arn
+      PayloadFormatVersion: '2.0'
+
+  FeedbackPostRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref StatsApi
+      RouteKey: POST /feedback
+      Target: !Sub integrations/${FeedbackIntegration}
+
+  FeedbackInvokePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !Ref FeedbackFunction
       Principal: apigateway.amazonaws.com
       SourceArn: !Sub arn:aws:execute-api:${AWS::Region}:${AWS::AccountId}:${StatsApi}/*
 
@@ -286,3 +369,6 @@ Outputs:
   StatsApiUrl:
     Description: URL of the per-user stats API (write it to DEPLOYED_STATS_URL in netplay-kit/client/user-stats.js)
     Value: !Sub https://${StatsApi}.execute-api.${AWS::Region}.amazonaws.com
+  FeedbackTableName:
+    Description: Table that scripts/feedback-to-issues.mjs reads (GitHub variable FEEDBACK_TABLE_NAME)
+    Value: !Ref FeedbackTable

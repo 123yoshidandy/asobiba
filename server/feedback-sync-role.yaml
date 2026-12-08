@@ -1,0 +1,51 @@
+AWSTemplateFormatVersion: '2010-09-09'
+# GitHub Actions の feedback-to-issues.yml（scripts/feedback-to-issues.mjs）が使うロール。docs/feedback.md
+# 入れるのは main ブランチだけ（デプロイ用の web-games-github-deploy と同じ信頼）。できるのは、要望・不具合のテーブルを読むことと、
+# 受け付けの項目を done に書き換えることだけ（デプロイや、ほかのテーブルには触れない）
+# テーブルの名前は CloudFormation が web-games-online-FeedbackTable-<乱数> で付けるので、名前の形で絞る
+Parameters:
+  GitHubRepository:
+    Type: String
+    Default: 123yoshidandy/web-games
+    Description: GitHub repository (owner/name) that may assume the role
+
+Resources:
+  FeedbackSyncRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: web-games-feedback-sync
+      Description: Reads pending feedback and marks it done (feedback-to-issues.yml, main branch only)
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Federated: !Sub arn:aws:iam::${AWS::AccountId}:oidc-provider/token.actions.githubusercontent.com
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+              # sub は、名前の形か、ID の形（repo:オーナー@ID/リポジトリ@ID:…）で届く。どちらも受け付ける
+              StringLike:
+                token.actions.githubusercontent.com:sub:
+                  - !Sub repo:${GitHubRepository}:ref:refs/heads/main
+                  - !Sub
+                    - repo:${Owner}@*/${Name}@*:ref:refs/heads/main
+                    - Owner: !Select [0, !Split ['/', !Ref GitHubRepository]]
+                      Name: !Select [1, !Split ['/', !Ref GitHubRepository]]
+      Policies:
+        - PolicyName: feedback-table
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action:
+                  - dynamodb:Scan
+                  - dynamodb:UpdateItem
+                Resource: !Sub arn:aws:dynamodb:${AWS::Region}:${AWS::AccountId}:table/web-games-online-FeedbackTable-*
+
+Outputs:
+  RoleArn:
+    Description: GitHub Secret AWS_FEEDBACK_ROLE_ARN
+    Value: !GetAtt FeedbackSyncRole.Arn

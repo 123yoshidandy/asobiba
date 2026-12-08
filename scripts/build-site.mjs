@@ -6,6 +6,8 @@
 //   ログイン（名前だけ）と「自分の記録」の JS（scripts/portal/stats.js）も写し、netplay-kit の user-stats.js を横に置く（docs/user-stats.md）
 //   「いま立っている部屋」（全ゲームの待っている部屋。scripts/portal/rooms.js）も写す
 //   お気に入り（カードの ☆ と「★ お気に入り」の絞り込み。scripts/portal/favorites.js）も写す
+//   「最近遊んだゲーム」（端末に残した、開いた時刻。scripts/portal/recent.js）も写す
+//   一覧の標準の並びは、名前の読みの順（filter.js の compareByReading。フォルダ名の順ではない）
 // - service worker が先に読むファイルが、写した先にすべてあるかを確かめる
 // 使い方: node scripts/build-site.mjs
 import { readdirSync, readFileSync, writeFileSync, existsSync, rmSync, mkdirSync, cpSync } from 'node:fs';
@@ -14,9 +16,10 @@ import { fileURLToPath } from 'node:url';
 import { GENRES, PRIVATE, gameMetadata } from './portal/metadata.mjs';
 import {
     PLAYER_CHOICES, MANY_PLAYERS, TIME_CHOICES, TIME_LABELS, WEIGHT_CHOICES, WEIGHT_LABELS,
-    normalize, playersLabel, minutesLabel
+    normalize, compareByReading, hasReading
 } from './portal/filter.js';
 import { newIssueUrl } from './portal/links.js';
+import { writeFeedbackPage } from './feedback/page.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const gamesDir = join(root, 'games');
@@ -65,25 +68,25 @@ for (const game of games) {
     });
 }
 
+// 一覧の標準の並びは、画面に出る名前の読みの順（フォルダ名は英語なので、そのままだと画面の名前と順が合わない）
+entries.sort(compareByReading);
+
 if (errors.length > 0) {
     console.error(errors.join('\n'));
     process.exit(1);
 }
 
 mkdirSync(join(site, PORTAL_DIR));
-for (const file of ['filter.js', 'favorites.js', 'page.js', 'stats.js', 'stats-view.js', 'rooms.js', 'rooms-view.js']) cpSync(join(root, 'scripts', 'portal', file), join(site, PORTAL_DIR, file));
+for (const file of ['filter.js', 'favorites.js', 'page.js', 'stats.js', 'stats-view.js', 'rooms.js', 'rooms-view.js', 'recent.js']) cpSync(join(root, 'scripts', 'portal', file), join(site, PORTAL_DIR, file));
 // ログインと「自分の記録」は、ゲームと同じ netplay-kit の画面側の部品を使う（docs/user-stats.md）
 cpSync(join(root, 'packages', 'netplay-kit', 'client', 'user-stats.js'), join(site, PORTAL_DIR, 'user-stats.js'));
 
-const cards = entries.map(({ game, name, shortName, icon, color, players, online, original, aliases, genres, minutes, weight }) => {
+const cards = entries.map(({ game, name, shortName, icon, color, players, original, aliases, genres, minutes, weight }) => {
     // 名前・短い名前・原題・読み・フォルダ名を、区切り文字でつないで1つにする（語をまたいで当たらないように）
     const search = [name, shortName, original, ...aliases, game].map(normalize).join('/');
-    // 難しさは札に出さない（スマホで札が3行以上になるため。絞り込みと並べ替えで使う）
-    const tags = [playersLabel(players), minutesLabel(minutes), online ? 'オンライン' : ''].filter(Boolean);
     return `            <li data-game="${escapeHtml(game)}" data-search="${escapeHtml(search)}" data-players="${players.join(' ')}" data-genres="${escapeHtml(genres.join('|'))}" data-minutes="${minutes ? minutes.join(' ') : ''}" data-weight="${weight ?? ''}"><a href="${game}/" style="--color: ${escapeHtml(color)}">
                 ${icon ? `<img src="${escapeHtml(icon)}" alt="" width="72" height="72" loading="lazy">` : ''}
                 <span class="name">${escapeHtml(name)}</span>
-                ${tags.length > 0 ? `<span class="tags">${tags.map((t) => `<span>${escapeHtml(t)}</span>`).join('')}</span>` : ''}
                 <span class="mine" hidden></span>
             </a><button type="button" class="fav" data-fav="${escapeHtml(game)}" aria-pressed="false" aria-label="${escapeHtml(name)} をお気に入りにする" hidden>☆</button></li>`;
 }).join('\n');
@@ -160,18 +163,16 @@ writeFileSync(join(site, 'index.html'), `<!DOCTYPE html>
         .fav[hidden] { display: none; }
         .fav[aria-pressed="true"] { color: var(--star); }
         .fav:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-        #games a, #unplayed-list a { height: 100%; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 16px 8px 14px; border-radius: 14px; background: var(--card); color: inherit; text-decoration: none; border-top: 4px solid var(--color); box-shadow: 0 1px 3px rgb(0 0 0 / 0.12); transition: transform 0.12s; }
-        #games a:hover, #games a:focus-visible, #unplayed-list a:hover, #unplayed-list a:focus-visible { transform: translateY(-2px); }
-        #games img, #unplayed-list img { border-radius: 16px; }
-        /* 「遊んだことのないゲーム」の横並び（page.js がカードのリンクを複製して入れる。対象がなければ欄ごと隠す） */
-        #unplayed { max-width: 1080px; margin: 0 auto; padding: 16px 16px 0; }
-        #unplayed[hidden] { display: none; }
-        #unplayed h2 { margin: 0 0 6px; font-size: 0.9rem; color: var(--muted); }
-        #unplayed-list { list-style: none; margin: 0; padding: 2px 2px 10px; display: flex; gap: 12px; overflow-x: auto; }
-        #unplayed-list li { flex: 0 0 140px; }
+        #games a, .shelf-list a { height: 100%; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 16px 8px 14px; border-radius: 14px; background: var(--card); color: inherit; text-decoration: none; border-top: 4px solid var(--color); box-shadow: 0 1px 3px rgb(0 0 0 / 0.12); transition: transform 0.12s; }
+        #games a:hover, #games a:focus-visible, .shelf-list a:hover, .shelf-list a:focus-visible { transform: translateY(-2px); }
+        #games img, .shelf-list img { border-radius: 16px; }
+        /* 「最近遊んだゲーム」「遊んだことのないゲーム」の横並び（page.js がカードのリンクを複製して入れる。対象がなければ欄ごと隠す） */
+        .shelf { max-width: 1080px; margin: 0 auto; padding: 16px 16px 0; }
+        .shelf[hidden] { display: none; }
+        .shelf h2 { margin: 0 0 6px; font-size: 0.9rem; color: var(--muted); }
+        .shelf-list { list-style: none; margin: 0; padding: 2px 2px 10px; display: flex; gap: 12px; overflow-x: auto; }
+        .shelf-list li { flex: 0 0 140px; }
         .name { font-size: 0.85rem; text-align: center; line-height: 1.35; overflow-wrap: anywhere; }
-        .tags { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; margin-top: auto; }
-        .tags span { font-size: 0.7rem; line-height: 1.4; padding: 1px 7px; border-radius: 999px; background: var(--bg); color: var(--muted); white-space: nowrap; }
         .mine { font-size: 0.7rem; font-weight: 600; color: var(--accent); white-space: nowrap; }
         .mine[hidden] { display: none; }
         /* 右上の道具（要望・不具合、ログイン／記録・ログアウト）。入りきらなければ右寄せのまま次の行に回す */
@@ -233,7 +234,7 @@ writeFileSync(join(site, 'index.html'), `<!DOCTYPE html>
             .chips { flex: 1 1 auto; gap: 5px; }
             #filters button { font-size: 0.8rem; padding: 5px 10px; min-height: 32px; }
             #games { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px; } #games img { width: 60px; height: 60px; }
-            #unplayed-list { gap: 10px; } #unplayed-list li { flex-basis: 104px; } #unplayed-list img { width: 60px; height: 60px; }
+            .shelf-list { gap: 10px; } .shelf-list li { flex-basis: 104px; } .shelf-list img { width: 60px; height: 60px; }
         }
     </style>
 </head>
@@ -291,9 +292,13 @@ ${filters}
         </div>
     </section>
     <main>
-        <section id="unplayed" aria-labelledby="unplayed-title" hidden>
+        <section id="recent" class="shelf" aria-labelledby="recent-title" hidden>
+            <h2 id="recent-title">最近遊んだゲーム</h2>
+            <ul id="recent-list" class="shelf-list"></ul>
+        </section>
+        <section id="unplayed" class="shelf" aria-labelledby="unplayed-title" hidden>
             <h2 id="unplayed-title">遊んだことのないゲーム</h2>
-            <ul id="unplayed-list"></ul>
+            <ul id="unplayed-list" class="shelf-list"></ul>
         </section>
         <ul id="games">
 ${cards}
@@ -310,5 +315,10 @@ ${cards}
 </html>
 `);
 
+// GitHub のアカウントなしで要望・不具合を送るページ _site/feedback/（scripts/feedback/。docs/feedback.md）
+writeFeedbackPage(site);
+
 console.log(`${entries.length} 本を _site/ に集めました`);
+const unread = entries.filter((e) => !hasReading(e.name, e.aliases)).map((e) => e.game);
+if (unread.length > 0) console.warn(`名前に漢字・英字があり、読み（portal.aliases の仮名だけの別名）がないため、一覧の並びの後ろに回るゲーム: ${unread.join(', ')}`);
 if (missing.length > 0) console.warn(`検索・絞り込みの情報が足りないゲーム（check-games.mjs で確かめる）: ${missing.join(', ')}`);

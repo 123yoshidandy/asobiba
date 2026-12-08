@@ -22,7 +22,7 @@ export async function buildServer({ outdir = join(root, 'server', 'dist') } = {}
     rmSync(outdir, { recursive: true, force: true });
     const result = await build({
         absWorkingDir: root,
-        entryPoints: ['server/src/handler.js', 'server/src/stats-handler.js'],
+        entryPoints: ['server/src/handler.js', 'server/src/stats-handler.js', 'server/src/feedback-handler.js'],
         bundle: true,
         splitting: true,
         platform: 'node',

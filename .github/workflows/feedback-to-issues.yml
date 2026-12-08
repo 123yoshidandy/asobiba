@@ -1,0 +1,78 @@
+name: Feedback to Issues
+
+# GitHub のアカウントなしで送られた要望・不具合（DynamoDB に溜まっている。docs/feedback.md）を、Issue にする
+# - 30分おきと、手で動かしたとき。受け付けがなければ、数秒で終わる
+# - Issue は GITHUB_TOKEN で作る（Issue を書く権限だけ）。AWS には OIDC で入り、使うロールはテーブルを読み書きするだけ
+# - Secret の AWS_FEEDBACK_ROLE_ARN と、変数（Variables）の FEEDBACK_TABLE_NAME がないあいだは、何もせず終わる
+#   （AWS の準備の前に、失敗の知らせが来ないように）
+on:
+  schedule:
+    - cron: '*/30 * * * *'
+  workflow_dispatch:
+    inputs:
+      dry-run:
+        description: Issue を作らず、作るはずの内容をログに出すだけ（true で有効）
+        required: false
+        default: 'false'
+
+permissions:
+  id-token: write
+  issues: write
+  contents: read
+
+# 同時に2つ動かさない（同じ受け付けを2回 Issue にしないため）。待っているものがあれば、新しいものに置き換わる
+concurrency:
+  group: feedback-to-issues
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      ROLE_ARN: ${{ secrets.AWS_FEEDBACK_ROLE_ARN }}
+      FEEDBACK_TABLE_NAME: ${{ vars.FEEDBACK_TABLE_NAME }}
+    steps:
+      # ロールの Secret とテーブルの名前があるかを調べる（ステップの if では secrets を読めないので、環境変数に入れて見る）
+      - name: Check settings
+        id: check
+        run: |
+          if [ -n "$ROLE_ARN" ] && [ -n "$FEEDBACK_TABLE_NAME" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Secret の AWS_FEEDBACK_ROLE_ARN か、変数の FEEDBACK_TABLE_NAME がないので、何もしません（docs/feedback.md の手順）"
+          fi
+
+      - name: Checkout
+        if: steps.check.outputs.enabled == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Node.js 22
+        if: steps.check.outputs.enabled == 'true'
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+
+      # AWS に OIDC で認証する
+      - name: Configure AWS credentials (OIDC)
+        if: steps.check.outputs.enabled == 'true'
+        uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+        with:
+          role-to-assume: ${{ secrets.AWS_FEEDBACK_ROLE_ARN }}
+          aws-region: ap-northeast-1
+          mask-aws-account-id: true
+
+      # 依存はない（AWS CLI はランナーに入っている）
+      - name: Create issues from feedback
+        if: steps.check.outputs.enabled == 'true'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          DRY_RUN: ${{ inputs.dry-run || 'false' }}
+        run: |
+          if [ "$DRY_RUN" = "true" ]; then
+            node scripts/feedback-to-issues.mjs --dry-run
+          else
+            node scripts/feedback-to-issues.mjs
+          fi
