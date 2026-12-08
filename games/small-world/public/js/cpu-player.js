@@ -6,7 +6,7 @@
  * - 征服：領域の値打ち（毎番のコイン・種族や特殊能力のボーナス・相手を削る分・守りやすさ）から、要る部隊の数を引いた点が一番高い領域
  *         部隊が足りなくなったら、届く見込みが一番高い領域にサイコロで賭ける（外れても失うものはない）
  * - 衰退：この番に取れそうな領域が少なく、持っている領域が多いとき。最後のラウンドでは衰退しない
- * 強さ：やさしい（揺れが大きく、ときどき早めに止まる）・ふつう
+ * 強さ：やさしい（通る手からほぼ無作為に。1手ごとに15%だけ、ふつうの手）・ふつう・つよい（ふつうの重みを測って変えたもの）
  */
 
 import { createRandom } from './random.js';
@@ -16,11 +16,22 @@ import {
     canFinishRedeploy, peaceOptions, canStoutDecline, threatOf, seatOf, canAttack, conquestCost
 } from './rules.js';
 
-export const CPU_LEVELS = ['easy', 'normal'];
+export const CPU_LEVELS = ['easy', 'normal', 'strong'];
 
+// 旧い強さの id（保存・部屋の設定に残っているもの）を今の3段階に直す
+const OLD_LEVELS = { hard: 'strong', expert: 'strong', master: 'strong', practice: 'easy', novice: 'easy', 見習い: 'easy' };
+export function normalizeLevel(id) {
+    if (CPU_LEVELS.includes(id)) return id;
+    return OLD_LEVELS[id] ?? 'normal';
+}
+
+const EASY_SENSIBLE = 0.15; // やさしい：この確率でだけ、ふつうの手を選ぶ
+
+// costWeight：征服に要る部隊の重み／bonus：種族・特殊能力の強さの目安の重み／declineMine：衰退を考え始める領域の数
 export const PROFILES = {
-    easy: { level: 'easy', jitter: 1.2, stopEarly: 0.12, costWeight: 0.35 },
-    normal: { level: 'normal', jitter: 0.05, stopEarly: 0, costWeight: 0.45 }
+    easy: { level: 'easy', jitter: 1.2, stopEarly: 0.12, costWeight: 0.35, bonus: 1, declineMine: 3 },
+    normal: { level: 'normal', jitter: 0.05, stopEarly: 0, costWeight: 0.45, bonus: 1, declineMine: 3 },
+    strong: { level: 'strong', jitter: 0.05, stopEarly: 0, costWeight: 0.8, bonus: 1, declineMine: 2 }
 };
 
 const RACE_BONUS = {
@@ -33,7 +44,7 @@ const POWER_BONUS = {
     stout: 1.5, swamp: 1, underworld: 1, wealthy: 4.5
 };
 
-const profileOf = (game, seat) => PROFILES[game.players[seat]?.cpuLevel] ?? PROFILES.normal;
+const profileOf = (game, seat) => PROFILES[normalizeLevel(game.players[seat]?.cpuLevel)];
 
 export const isCpuTurn = (game) => game.phase === 'play' && game.players[game.current].isCPU;
 export const cpuActors = (game) => (isCpuTurn(game) ? [game.current] : []);
@@ -119,8 +130,7 @@ function shouldDecline(game, seat, profile, random) {
     const mine = regionsOf(game, race).length;
     const est = estimateConquests(game, race, hand);
     if (mine === 0) return hand < 3;
-    if (profile.level === 'easy') return est < 1 || (est <= 1 && random() < 0.3);
-    return (est <= 1 && mine >= 3) || (est <= 2 && hand <= 3 && mine >= 5);
+    return (est <= 1 && mine >= profile.declineMine) || (est <= 2 && hand <= 3 && mine >= profile.declineMine + 2);
 }
 
 function pickCombo(game, seat, profile, random) {
@@ -128,7 +138,7 @@ function pickCombo(game, seat, profile, random) {
     const roundsLeft = game.rounds - game.round + 1;
     const options = game.row.map((c, i) => ({ ...c, i })).filter(c => c.i <= player.coins);
     const value = (c) => {
-        let v = RACES[c.race].tokens + POWERS[c.power].tokens + RACE_BONUS[c.race] + POWER_BONUS[c.power] + c.coins - c.i;
+        let v = RACES[c.race].tokens + POWERS[c.power].tokens + (RACE_BONUS[c.race] + POWER_BONUS[c.power]) * profile.bonus + c.coins - c.i;
         if (c.power === 'alchemist') v += Math.min(roundsLeft, 4) * 0.8;
         if (roundsLeft <= 2 && c.power === 'spirit') v -= 1;
         return v + (random() - 0.5) * profile.jitter * 4;
@@ -158,7 +168,6 @@ function conquerStep(game, seat, profile, random) {
     }
     const finals = targets.filter(t => t.final);
     if (finals.length && hand >= 1) {
-        if (profile.level === 'easy' && random() < 0.4) return { type: 'redeploy' };
         const best = bestOf(finals, t => regionValue(game, race, t.id) * 0.3 - (t.cost - hand));
         return { type: 'conquer', region: best.id };
     }
@@ -188,14 +197,43 @@ function redeployStep(game, seat, profile) {
         const race = game.acting;
         const mine = regionsOf(game, race);
         const spare = mine.reduce((s, id) => s + game.regions[id].count - 1, 0);
-        if (mine.length >= 3 && spare <= (profile.level === 'easy' ? 1 : 2)) command.decline = true;
+        if (mine.length >= 3 && spare <= 2) command.decline = true;
     }
     return command;
+}
+
+// やさしい：通る手から無作為に選ぶ
+function randomCommand(game, seat, random) {
+    const pick = (list) => list[Math.floor(random() * list.length)];
+    switch (game.stage) {
+        case 'pick': {
+            const options = game.row.map((c, i) => i).filter(i => i <= game.players[seat].coins);
+            return { type: 'pick', index: pick(options) };
+        }
+        case 'conquer': {
+            if (canDecline(game) && random() < 0.15) return { type: 'decline' };
+            const sorcery = sorceryTargets(game);
+            if (sorcery.length) return { type: 'sorcery', region: pick(sorcery) };
+            if (canRoll(game)) return { type: 'roll' };
+            const targets = conquestTargets(game);
+            const dragon = dragonTargets(game);
+            const hand = readyHand(game, game.acting);
+            const options = [...targets.filter(t => !t.final || hand >= 1).map(t => ({ type: 'conquer', region: t.id })), ...dragon.map(id => ({ type: 'dragon', region: id }))];
+            if (!options.length || (game.step.conquered.length > 0 && random() < 0.3)) return { type: 'redeploy' };
+            return pick(options);
+        }
+        default: return redeployStep(game, seat, PROFILES.normal);
+    }
 }
 
 // CPU の次の操作
 export function chooseCommand(game, seat = game.current, profile = profileOf(game, seat)) {
     const random = rngFor(game, seat);
+    // やさしい：1手ごとに15%だけふつうの手、それ以外は通る手から無作為に
+    if (profile.level === 'easy') {
+        if (random() >= EASY_SENSIBLE) return randomCommand(game, seat, random);
+        profile = PROFILES.normal;
+    }
     switch (game.stage) {
         case 'pick': return pickCombo(game, seat, profile, random);
         case 'conquer': return conquerStep(game, seat, profile, random);

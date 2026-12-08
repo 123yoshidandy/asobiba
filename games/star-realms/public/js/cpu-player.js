@@ -8,19 +8,29 @@
  * - 獲得：カードの値（費用＋引く効果・前哨・廃棄の効果の上乗せ＋持っている同じ勢力の数）がいちばん高いものから、交易が続く限り買う
  * - 攻撃：とどめを刺せるなら権威へ。前哨は先に壊す。ほかの基地は、壊せて値打ちがあれば壊し、残りで権威を攻撃する
  * - 選ぶもの：権威が少なければ権威を、交易が足りそうなら交易を選ぶ。廃棄のエクスプローラーは、とどめのときと後半に使う
- * やさしい：手札を順に全部出し、買えるものからでたらめに買い、前哨から攻撃する。廃棄の効果は使わない
+ * つよい：ふつうに加えて、廃棄の能力を早めに使い、耐久3以上の基地も壊し、交易の列の高いカードも廃棄して入れ替える
+ * やさしい：できる手（出す・買う・攻撃・終わる）から無作為に選ぶ。約15%だけ、ふつうと同じ手を打つ
  */
 
 import { createRandom } from './random.js';
 import { createGameView } from './game-view.js';
 import { CARDS, EXPLORER } from './cards.js';
 
-export const CPU_LEVELS = ['easy', 'normal'];
+export const CPU_LEVELS = ['easy', 'normal', 'strong'];
+
+// 旧い強さの名前（hard・expert・practice など）を今の3つに読み替える。保存・部屋の復元・画面の選択で使う
+export function normalizeLevel(id) {
+    if (['easy', 'practice', 'novice', '見習い'].includes(id)) return 'easy';
+    if (['strong', 'hard', 'expert', 'master'].includes(id)) return 'strong';
+    return 'normal';
+}
+// やさしいが、ふつうと同じ手を打つ割合（残りはできる手から無作為）
+const EASY_SENSIBLE = 0.15;
 const WEAK = new Set(['scout', 'viper']);
 
 // ---- カードの値 ----
 
-function cardValue(key, view) {
+function cardValue(key, view, strong = false) {
     const c = CARDS[key];
     let v = c.cost;
     const all = [...c.primary, ...c.ally, ...c.scrap];
@@ -31,7 +41,13 @@ function cardValue(key, view) {
     // 同じ勢力を集めると同盟の能力が出やすい
     const me = view.players[view.you];
     const owned = [...(me.hand ?? []), ...me.discard, ...me.inPlay, ...me.bases].filter(x => CARDS[x.key].faction === c.faction && c.faction !== 'none').length;
-    v += 0.5 * Math.min(5, owned);
+    v += (strong ? 0.9 : 0.5) * Math.min(5, owned);
+    if (strong) {
+        // 出したときに入る数（交易・戦力・権威）も見る。ゲームが進むほど、買ったカードが回ってくる回数が減るので安いカードは見送る
+        const gain = c.primary.reduce((s, e) => s + (e.trade ?? 0) + (e.combat ?? 0) + (e.authority ?? 0) * 0.5, 0);
+        v += 0.35 * gain;
+        if (view.turnNumber >= 18 && c.cost <= 2) v -= 1;
+    }
     if (key === 'explorer') v = view.turnNumber < 8 ? 1.6 : 0.8;
     return v;
 }
@@ -48,7 +64,6 @@ function answerPrompt(view, level, rand) {
     const pick = (list, n) => list.slice(0, n).map(x => x.id);
     const byLow = (list) => [...list].sort((a, b) => lowValue(a.key) - lowValue(b.key));
     if (pr.kind === 'or') {
-        if (level === 'easy') return { type: 'choose', option: Math.floor(rand() * pr.options.length) };
         const score = (effects) => effects.reduce((s, e) => s
             + (e.authority ? e.authority * (me.authority < 20 ? 1.5 : 0.4) : 0)
             + (e.trade ? e.trade * (view.turn.trade + e.trade >= 3 ? 1.2 : 0.8) : 0)
@@ -62,14 +77,12 @@ function answerPrompt(view, level, rand) {
     if (pr.kind === 'discard') return { type: 'choose', cards: pick(byLow(hand), pr.count) };
     if (pr.kind === 'scrapHand') return { type: 'choose', cards: pick(byLow(hand), 1) };
     if (pr.kind === 'scrapCards' || pr.kind === 'brainWorld') {
-        if (level === 'easy') return { type: 'choose', cards: [] };
         // 捨て札のバイパー・スカウトを先に（手札のスカウトはこの手番の交易になるため後）
         const weak = [...me.discard.filter(x => WEAK.has(x.key)), ...hand.filter(x => x.key === 'viper'), ...hand.filter(x => x.key === 'scout')];
         return { type: 'choose', cards: pick(weak, pr.max) };
     }
     if (pr.kind === 'recycle') return { type: 'choose', cards: pick(hand.filter(x => WEAK.has(x.key)), pr.max) };
     if (pr.kind === 'scrapRow') {
-        if (level === 'easy') return { type: 'choose', cards: [] };
         const big = [...view.tradeRow].sort((a, b) => CARDS[b.key].cost - CARDS[a.key].cost)[0];
         return { type: 'choose', cards: big && CARDS[big.key].cost >= 6 && CARDS[big.key].cost > view.turn.trade ? [big.id] : [] };
     }
@@ -100,15 +113,56 @@ function viewRandom(view) {
     return createRandom(h >>> 0);
 }
 
+// やさしい：できる手から無作為に選ぶ
+function randomCommand(view, rand) {
+    const me = view.players[view.you];
+    const opp = view.players[1 - view.you];
+    const pick = (list) => list[Math.floor(rand() * list.length)];
+    if (view.prompt) {
+        const pr = view.prompt;
+        const hand = me.hand ?? [];
+        if (pr.kind === 'or') return { type: 'choose', option: Math.floor(rand() * pr.options.length) };
+        if (pr.kind === 'discard' || pr.kind === 'scrapHand') {
+            const n = pr.kind === 'discard' ? pr.count : 1;
+            const ids = hand.map(x => x.id);
+            const cards = [];
+            while (cards.length < n && ids.length) cards.push(ids.splice(Math.floor(rand() * ids.length), 1)[0]);
+            return { type: 'choose', cards };
+        }
+        return null; // それ以外の選択は、ふつうの答えで進める
+    }
+    const hand = me.hand ?? [];
+    const actions = hand.map(x => ({ type: 'play', card: x.id }));
+    const outposts = opp.bases.filter(b => CARDS[b.key].type === 'outpost');
+    const combat = view.turn.combat;
+    if (combat > 0) {
+        if (!outposts.length && combat >= opp.authority) actions.push({ type: 'attack', target: 'player' });
+        if (!outposts.length) actions.push({ type: 'attack', target: 'player' });
+        const targets = (outposts.length ? outposts : opp.bases).filter(b => CARDS[b.key].defense <= combat);
+        targets.forEach(b => actions.push({ type: 'attack', target: b.id }));
+    }
+    view.tradeRow.filter(x => CARDS[x.key].cost <= view.turn.trade).forEach(x => actions.push({ type: 'buy', card: x.id }));
+    if (view.explorers > 0 && view.turn.trade >= EXPLORER.cost) actions.push({ type: 'buy', card: 'explorer' });
+    actions.push({ type: 'end' });
+    return pick(actions);
+}
+
 export function chooseCommand(view, level = 'normal', rand = viewRandom(view)) {
+    level = normalizeLevel(level);
     const me = view.players[view.you];
     const opp = view.players[1 - view.you];
     if (view.phase === 'end' || !view.answering.includes(view.you)) return null;
+    if (level === 'easy') {
+        if (rand() >= EASY_SENSIBLE) {
+            const command = randomCommand(view, rand);
+            if (command) return command;
+        }
+        level = 'normal';
+    }
     if (view.prompt) return answerPrompt(view, level, rand);
     const hand = me.hand ?? [];
     // 1. 手札を出す（ふつうは、廃棄の効果のあるカードを後に出して、スカウトから交易を得てから廃棄する）
     if (hand.length) {
-        if (level === 'easy') return { type: 'play', card: hand[0].id };
         const order = [...hand].sort((a, b) => {
             const s = (k) => (CARDS[k].primary.some(e => e.scrapHandOrDiscard) ? 1 : 0);
             return s(a.key) - s(b.key);
@@ -118,7 +172,7 @@ export function chooseCommand(view, level = 'normal', rand = viewRandom(view)) {
     const outposts = opp.bases.filter(b => CARDS[b.key].type === 'outpost');
     const combat = view.turn.combat;
     // 2. 廃棄の能力（ふつう）：とどめを刺せるとき、または後半のエクスプローラー
-    if (level === 'normal') {
+    {
         const scrappable = [...me.inPlay, ...me.bases].filter(x => CARDS[view.turn.used[x.id]?.as ?? x.key].scrap.length);
         const combatFrom = (x) => CARDS[view.turn.used[x.id]?.as ?? x.key].scrap.reduce((s, e) => s + (e.combat ?? 0), 0);
         const extra = scrappable.reduce((s, x) => s + (me.inPlay.some(y => y.id === x.id) ? combatFrom(x) : 0), 0);
@@ -126,7 +180,7 @@ export function chooseCommand(view, level = 'normal', rand = viewRandom(view)) {
             const x = scrappable.find(y => me.inPlay.some(z => z.id === y.id) && combatFrom(y) > 0);
             if (x) return { type: 'scrap', card: x.id };
         }
-        const late = view.turnNumber >= 14;
+        const late = view.turnNumber >= (level === 'strong' ? 10 : 14);
         const explorer = me.inPlay.find(x => x.key === 'explorer');
         if (late && explorer) return { type: 'scrap', card: explorer.id };
     }
@@ -139,7 +193,7 @@ export function chooseCommand(view, level = 'normal', rand = viewRandom(view)) {
             if (o) return { type: 'attack', target: o.id };
         } else {
             const bases = breakable(opp.bases);
-            if (level === 'normal' && bases.length && CARDS[bases[0].key].defense >= 4) return { type: 'attack', target: bases[0].id };
+            if (bases.length && CARDS[bases[0].key].defense >= (level === 'strong' ? 3 : 4)) return { type: 'attack', target: bases[0].id };
             return { type: 'attack', target: 'player' };
         }
     }
@@ -147,13 +201,8 @@ export function chooseCommand(view, level = 'normal', rand = viewRandom(view)) {
     const affordable = [...view.tradeRow.filter(x => CARDS[x.key].cost <= view.turn.trade).map(x => ({ id: x.id, key: x.key })),
         ...(view.explorers > 0 && view.turn.trade >= EXPLORER.cost ? [{ id: 'explorer', key: 'explorer' }] : [])];
     if (affordable.length) {
-        if (level === 'easy') {
-            const x = affordable[Math.floor(rand() * affordable.length)];
-            if (rand() < 0.85) return { type: 'buy', card: x.id };
-        } else {
-            const best = affordable.sort((a, b) => cardValue(b.key, view) - cardValue(a.key, view))[0];
-            return { type: 'buy', card: best.id };
-        }
+        const best = affordable.sort((a, b) => cardValue(b.key, view, level === 'strong') - cardValue(a.key, view, level === 'strong'))[0];
+        return { type: 'buy', card: best.id };
     }
     return { type: 'end' };
 }

@@ -34,13 +34,19 @@
                         <button type="button" role="radio" data-count="4">4人</button>
                     </div>
                 </div>
+                <div class="row">CPU
+                    <div id="cpu-level" class="segmented" role="radiogroup" aria-label="CPU の強さ">
+                        <button type="button" role="radio" data-level="easy">やさしい</button>
+                        <button type="button" role="radio" data-level="normal">ふつう</button>
+                        <button type="button" role="radio" data-level="strong">つよい</button>
+                    </div>
+                </div>
                 <div class="buttons">
                     <button id="start" class="btn primary">ゲーム開始</button>
                     <button id="resume" class="btn secondary" hidden>続きから</button>
                     <!-- オンライン対戦の接続先がないとき（デプロイ前の公開ページ）は隠す -->
                     <button type="button" id="online-button" class="btn secondary" hidden>オンラインで遊ぶ</button>
                 </div>
-                <div id="motion-setting"></div>
                 <div class="title-links">
                     <button id="open-help-title" class="icon-btn" aria-label="遊び方" title="遊び方"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.2 9a2.8 2.8 0 0 1 5.5.8c0 1.8-2.7 2.2-2.7 3.7"/><path d="M12 16.5h.01"/></svg></button>
                     <button type="button" class="icon-btn sound-toggle" aria-pressed="true" aria-label="サウンド" title="サウンド"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/><path class="sound-off" d="M3 3l18 18"/></svg></button>
@@ -117,6 +123,8 @@
             <p>手番の終わりに、黄金を含めて10個を超えていたら、超えた分を選んで返します。</p>
             <h3>操作</h3>
             <p>宝石は右の列から選んで「取る」。カードと山札は、タップして「買う」「予約」。光っているカードは、今買えるカードです。相手の行をタップすると、予約しているカードが見られます。</p>
+            <h3>CPU の強さ</h3>
+            <p>タイトルで「やさしい」「ふつう」「つよい」から選べます。やさしいはほとんど思いつきで打ち、つよいは見落としなく、貴族と終盤の点数をねらいます。オンラインでは部屋の設定で選びます。</p>
         </div>
         <div class="buttons"><button class="btn secondary close">閉じる</button></div>
     </dialog>

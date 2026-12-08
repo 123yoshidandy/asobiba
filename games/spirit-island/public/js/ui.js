@@ -135,7 +135,6 @@ export default class UI {
             }
         });
         this.bindTitle();
-        Motion.mountSpeedSetting($('motion-setting'), { label: '' });
         this.bindGame();
         document.addEventListener('contextmenu', event => {
             if (!event.target.closest('input, textarea')) event.preventDefault();

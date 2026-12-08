@@ -3,18 +3,32 @@
  * - 見るのは、その席のビューだけ（山札の並びや、ほかの人が伏せて予約したカードはのぞかない）
  * - ゲームの乱数は使わない。判断の揺れには、シードと手数と席から作った別の乱数を使う（記録の再現がずれないように）
  * - 方針：場と予約のカードから「ねらうカード」を決め、その不足分の宝石を集め、買えるようになったら買う
- * - 強すぎないように、人間らしい見落としを混ぜる（場のカードの一部を見ていない・評価が揺れる・買えるのに見送る）
+ * - 強さはタイトルで選ぶ（既定はふつう）
+ *   - easy（やさしい）：1手ごとに85% は通る手からでたらめに選び、残りの15% だけふつうと同じ判断をする
+ *   - normal（ふつう）：人間らしい見落としを混ぜる（場のカードの一部を見ていない・評価が揺れる・買えるのに見送る）
+ *   - strong（つよい）：見落としがなく、揺れも小さい。貴族を重く見て、終盤は15点に届く点数を重く見る
  */
 
 import { CARDS, NOBLES, COLORS, GOLD, LEVELS, TOKEN_LIMIT, RESERVE_LIMIT, countTokens } from './game.js';
 import { createGameView } from './game-view.js';
 import { createRandom } from './random.js';
 
-// 強さの設定。normal が画面で使う CPU。strong は見落としのない比較用（強さを測るときだけ使う）
+// 強さの設定（画面で選ぶ easy・normal・strong）
 export const PROFILES = {
+    easy: { overlook: 0.3, noise: 0.35, skipBuy: 0.15, reserveRate: 0.25, nobleWeight: 0.5, lookahead: false, randomRate: 0.85 },
     normal: { overlook: 0.3, noise: 0.35, skipBuy: 0.15, reserveRate: 0.25, nobleWeight: 0.5, lookahead: false },
     strong: { overlook: 0, noise: 0.05, skipBuy: 0, reserveRate: 0.4, nobleWeight: 0.8, lookahead: true }
 };
+
+// 画面で選ぶ強さ（game.js の LEVELS はカードの段なので、名前を分ける）
+export const CPU_LEVELS = { easy: 'やさしい', normal: 'ふつう', strong: 'つよい' };
+
+// 旧い強さの id（hard・expert・practice など）や不明な値を、今の id に読み替える（保存した設定や遊びかけ・部屋の設定を読むときに通す）
+const LEVEL_ALIASES = { hard: 'strong', expert: 'strong', master: 'strong', practice: 'easy', novice: 'easy', '見習い': 'easy' };
+export function normalizeLevel(id) {
+    if (Object.hasOwn(CPU_LEVELS, id)) return id;
+    return Object.hasOwn(LEVEL_ALIASES, id) ? LEVEL_ALIASES[id] : 'normal';
+}
 
 export const isCpuTurn = (game) => game.phase !== 'end' && game.players[game.current].isCPU;
 
@@ -27,7 +41,7 @@ function cpuRandom(game, seat) {
 }
 
 // 手番の CPU の操作を1つ決める
-export function chooseCpuCommand(game, seat = game.current, profile = PROFILES[game.players[seat].cpuLevel ?? 'normal'] ?? PROFILES.normal) {
+export function chooseCpuCommand(game, seat = game.current, profile = PROFILES.normal) {
     const view = createGameView(game, seat);
     return decide(view, seat, cpuRandom(game, seat), profile);
 }
@@ -83,6 +97,10 @@ function decide(view, seat, random, profile) {
     const me = view.players[seat];
     if (view.phase === 'noble') return { type: 'noble', noble: view.nobleChoices[0] };
     if (view.phase === 'discard') return { type: 'discard', tokens: chooseDiscard(view, me, random, profile) };
+    if (profile.randomRate && random() < profile.randomRate) {
+        const command = randomAction(view, me, random);
+        if (command) return command;
+    }
 
     const plans = evaluateCards(view, me, random, profile);
     const affordable = plans.filter(p => p.missing === 0).sort((a, b) => b.value - a.value);
@@ -119,6 +137,29 @@ function decide(view, seat, random, profile) {
         if (level) return { type: 'reserve', level };
     }
     return { type: 'pass' };
+}
+
+// 通る手からでたらめに1つ選ぶ（やさしい）。まず「買う・取る・予約する」のどれにするかを選び、その中から選ぶ
+function randomAction(view, me, random) {
+    const pick = (list) => list[Math.floor(random() * list.length)];
+    const cards = [...LEVELS.flatMap(l => view.board[l]).filter(id => id !== null), ...me.reserved.map(r => r.id).filter(id => id !== null)];
+    const buys = cards.filter(id => {
+        const lack = COLORS.reduce((sum, c) => sum + Math.max(0, CARDS[id].cost[c] - me.bonuses[c] - me.tokens[c]), 0);
+        return lack <= me.tokens[GOLD];
+    }).map(card => ({ type: 'buy', card }));
+    const available = COLORS.filter(c => view.bank[c] > 0);
+    const takes = [];
+    if (available.length > 0) {
+        const shuffled = [...available].sort(() => random() - 0.5);
+        takes.push({ type: 'take', tokens: Object.fromEntries(shuffled.slice(0, 3).map(c => [c, 1])) });
+        available.filter(c => view.bank[c] >= 4).forEach(c => takes.push({ type: 'take', tokens: { [c]: 2 } }));
+    }
+    const reserves = me.reserved.length >= RESERVE_LIMIT ? [] : [
+        ...LEVELS.flatMap(l => view.board[l]).filter(id => id !== null).map(card => ({ type: 'reserve', card })),
+        ...LEVELS.filter(l => view.deckCounts[l] > 0).map(level => ({ type: 'reserve', level }))
+    ];
+    const groups = [buys, takes, reserves].filter(g => g.length > 0);
+    return groups.length > 0 ? pick(pick(groups)) : null;
 }
 
 const canTakeAnything = (view) => COLORS.some(c => view.bank[c] > 0);

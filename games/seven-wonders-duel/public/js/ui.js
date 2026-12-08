@@ -10,7 +10,7 @@ import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl, GAME } from './online-config.js';
 import { currentUser, recordResult } from './netplay/user-stats.js';
 import { PLAYERS } from './game.js';
-import { CPU_LEVELS } from './cpu-player.js';
+import { normalizeLevel } from './cpu-player.js';
 import { music } from './music.js';
 import * as Motion from './motion/motion.js';
 import {
@@ -39,9 +39,9 @@ const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&am
 function loadSettings() {
     try {
         const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
-        return { level: CPU_LEVELS.includes(saved.level) ? saved.level : 'easy' };
+        return { level: saved.level == null ? 'normal' : normalizeLevel(saved.level) };
     } catch {
-        return { level: 'easy' };
+        return { level: 'normal' };
     }
 }
 
@@ -103,7 +103,6 @@ export default class UI {
         this.bindStatic();
         this.renderTitleArt();
         this.renderHelp();
-        Motion.mountSpeedSetting($('#motion-setting'), { label: '' });
         window.addEventListener('resize', () => {
             if (this.controller) this.renderStructure();
         });

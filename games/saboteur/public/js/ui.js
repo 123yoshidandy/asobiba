@@ -17,6 +17,7 @@ import { symbolsSvg, icon, toolIcon, pathSvg, startSvg, goalSvg, handCardHtml, C
 import { captureAnchors, playEvents } from './animator.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
+import { normalizeLevel, LEVELS } from './cpu-player.js';
 import { getServerUrl, GAME } from './online-config.js';
 import { recordResult, currentUser } from './netplay/user-stats.js';
 import * as Motion from './motion/motion.js';
@@ -39,9 +40,9 @@ const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&am
 function loadSettings() {
     try {
         const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
-        return { count: Number.isInteger(saved.count) && saved.count >= MIN_PLAYERS && saved.count <= MAX_PLAYERS ? saved.count : 5 };
+        return { count: Number.isInteger(saved.count) && saved.count >= MIN_PLAYERS && saved.count <= MAX_PLAYERS ? saved.count : 5, level: normalizeLevel(saved.level) };
     } catch {
-        return { count: 5 };
+        return { count: 5, level: 'normal' };
     }
 }
 
@@ -72,7 +73,7 @@ export default class UI {
             cpuStepDelayMs: 900,
             minPlayers: MIN_PLAYERS,
             maxPlayers: MAX_PLAYERS,
-            settings: [],
+            settings: [{ key: 'level', label: 'CPU の強さ', options: Object.entries(LEVELS).map(([value, label]) => ({ value, label })) }],
             onStart: (controller) => this.beginGame(controller),
             onUpdate: () => this.onControllerUpdate(),
             onError: (message) => this.onControllerError(message),
@@ -84,11 +85,6 @@ export default class UI {
         this.bindStatic();
         this.bindBoard();
         this.renderTitleArt();
-        // 動きの速さ：カードの動きの長さに倍率を掛け、「なし」なら動かさない
-        const applyScale = () => document.documentElement.style.setProperty('--motion-scale', String(Motion.speedScale()));
-        applyScale();
-        Motion.onSpeedChange(applyScale);
-        Motion.mountSpeedSetting($('#motion-setting'), { label: '' });
     }
 
     // ---- 画面の切り替え ----
@@ -153,7 +149,7 @@ export default class UI {
 
     newGame() {
         const players = [{ name: currentUser() || 'あなた', isCPU: false }, ...CPU_NAMES.slice(0, this.settings.count - 1).map(name => ({ name, isCPU: true }))];
-        this.startGame({ players, options: {} });
+        this.startGame({ players, options: {}, level: this.settings.level });
     }
 
     stopGame() {
@@ -174,6 +170,13 @@ export default class UI {
     bindStatic() {
         $('#count-down').addEventListener('click', () => this.changeCount(-1));
         $('#count-up').addEventListener('click', () => this.changeCount(1));
+        $('#cpu-level').addEventListener('click', (event) => {
+            const button = event.target.closest('button[data-level]');
+            if (!button) return;
+            this.settings.level = normalizeLevel(button.dataset.level);
+            saveSettings(this.settings);
+            this.renderCount();
+        });
         $('#start').addEventListener('click', () => this.newGame());
         $('#resume').addEventListener('click', () => {
             const saved = loadSavedGame();
@@ -270,6 +273,9 @@ export default class UI {
         $('#count-value').textContent = `${this.settings.count}人`;
         $('#count-down').disabled = this.settings.count <= MIN_PLAYERS;
         $('#count-up').disabled = this.settings.count >= MAX_PLAYERS;
+        document.querySelectorAll('#cpu-level button').forEach(button => {
+            button.setAttribute('aria-checked', String(button.dataset.level === this.settings.level));
+        });
     }
 
     renderTitleArt() {

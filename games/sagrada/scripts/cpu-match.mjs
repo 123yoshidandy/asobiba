@@ -1,6 +1,6 @@
 /**
  * CPU 同士を多数回対戦させて、勝率と平均点を数える
- * 使い方: node scripts/cpu-match.mjs [試合数] [人数] [席ごとの強さ（easy,normal）]
+ * 使い方: node scripts/cpu-match.mjs [試合数] [人数] [席ごとの強さ（easy,normal,strong）]
  *   例: node scripts/cpu-match.mjs 400 2 easy,normal
  *   1人のとき：node scripts/cpu-match.mjs 400 1 normal [道具の枚数 1〜5]。目標の点（ラウンドトラックの合計）より多く取れた割合を数える
  * 席による有利を消すため、試合ごとに強さの並びを1つずつずらす（席0の強さは、試合 i では levels[(0 + i) % 人数]）

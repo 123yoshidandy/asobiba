@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import Game from '../public/js/game.js';
 import { createRandom } from '../public/js/random.js';
-import { skullChance, successChance, chooseCpuCommand, runCpuStep, cpuActor, isCpuTurn, PROFILES } from '../public/js/cpu-player.js';
+import { skullChance, successChance, chooseCpuCommand, runCpuStep, cpuActor, isCpuTurn, PROFILES, normalizeLevel } from '../public/js/cpu-player.js';
 import { playMatch, runMatches } from '../scripts/cpu-match.mjs';
 
 const cpus = (n) => Array.from({ length: n }, (_, i) => ({ name: `C${i}`, isCPU: true }));
@@ -34,7 +34,7 @@ describe('推し量り', () => {
         const before = skullChance(g, 2, 1, PROFILES.normal);
         g.applyCommand(1, { type: 'challenge', bid: 1 });
         expect(skullChance(g, 2, 1, PROFILES.normal)).toBeLessThan(before * 0.5);
-        expect(skullChance(g, 2, 1, PROFILES.easy)).toBeCloseTo(skullChance(g, 2, 1, { ...PROFILES.easy }), 5);
+        expect(skullChance(g, 2, 1, PROFILES.normal)).toBeCloseTo(skullChance(g, 2, 1, { ...PROFILES.normal }), 5);
     });
 
     it('自分の山の、めくる分にドクロがあれば、成功の見込みは 0', () => {
@@ -118,7 +118,7 @@ describe('CPU の判断', () => {
 describe('CPU 同士', () => {
     it.each([3, 4, 5, 6])('%i人で、最後まで止まらずに進む', (n) => {
         for (let seed = 1; seed <= 5; seed++) {
-            const profiles = Array.from({ length: n }, (_, i) => (i % 2 ? 'easy' : 'normal'));
+            const profiles = Array.from({ length: n }, (_, i) => (['easy', 'normal', 'strong'][i % 3]));
             const game = playMatch({ profiles, seed });
             expect(game.isOver()).toBe(true);
             const saved = game.persist();
@@ -126,10 +126,17 @@ describe('CPU 同士', () => {
         }
     });
 
-    it('ふつうはやさしいより勝ち、やさしいはでたらめより勝つ', () => {
-        const a = runMatches({ games: 120, profiles: ['normal', 'easy', 'easy', 'easy'] });
-        expect(a.wins.normal / a.seats.normal).toBeGreaterThan(a.wins.easy / a.seats.easy);
-        const b = runMatches({ games: 120, profiles: ['easy', 'random', 'random'] });
-        expect(b.wins.easy / b.seats.easy).toBeGreaterThan(b.wins.random / b.seats.random);
+    it('やさしい < ふつう < つよい：4人戦の1席あたりの勝率がこの順になる（固定シード）', () => {
+        const a = runMatches({ games: 300, profiles: ['normal', 'easy', 'easy', 'easy'] });
+        expect(a.wins.normal / a.seats.normal).toBeGreaterThan(a.wins.easy / a.seats.easy * 1.5);
+        const b = runMatches({ games: 600, profiles: ['strong', 'normal', 'normal', 'normal'] });
+        expect(b.wins.strong / b.seats.strong).toBeGreaterThan(b.wins.normal / b.seats.normal * 1.5);
+    });
+
+    it('旧い強さの id を、やさしい・ふつう・つよいに読み替える', () => {
+        expect(['easy', 'normal', 'strong'].map(normalizeLevel)).toEqual(['easy', 'normal', 'strong']);
+        expect(['hard', 'expert', 'master'].map(normalizeLevel)).toEqual(['strong', 'strong', 'strong']);
+        expect(['practice', 'novice', '見習い'].map(normalizeLevel)).toEqual(['easy', 'easy', 'easy']);
+        expect([undefined, null, 'ふしぎ', 'random'].map(normalizeLevel)).toEqual(['normal', 'normal', 'normal', 'normal']);
     });
 });

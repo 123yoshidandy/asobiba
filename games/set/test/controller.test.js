@@ -13,7 +13,7 @@ beforeEach(() => {
     };
 });
 
-const setup = { mode: 'cpu', players: [{ name: 'あなた' }, { name: 'C1', isCPU: true }, { name: 'C2', isCPU: true }], level: 'hard', seed: 21 };
+const setup = { mode: 'cpu', players: [{ name: 'あなた' }, { name: 'C1', isCPU: true }, { name: 'C2', isCPU: true }], level: 'strong', seed: 21 };
 
 describe('ローカルのコントローラー', () => {
     it('時計が進むと CPU が取る。止めている間は時計も CPU も止まる', () => {

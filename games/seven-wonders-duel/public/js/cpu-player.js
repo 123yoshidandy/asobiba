@@ -5,7 +5,8 @@
  *
  * ふつう：手ごとに「自分の得（点・コイン・資源・軍事・科学・連鎖）− 払うコイン ＋ 相手に渡さない分 − 相手に新しく見せるカードの危険」を
  *        点に直して比べ、一番大きい手を選ぶ。その場で勝てる手は必ず打ち、相手が次に勝てるカードは取るか、見せないようにする
- * やさしい：建てられるカードから気まぐれに選び、ときどき七不思議を建て、建てられなければ捨てる
+ * つよい：ふつうと同じ見積もりで、相手に渡さない分と見せる危険の重み（STRONG_TUNING）を測って変えたもの
+ * やさしい：選べる手（建てる・捨てる・七不思議）からほぼ無作為に選ぶ（1手ごとに15%だけ、ふつうの手）
  */
 
 import { createRandom } from './random.js';
@@ -15,7 +16,23 @@ import {
 } from './cards.js';
 import { fixedProduction, scienceSymbols, cardsOfColor, builtWonders, hasChain } from './game.js';
 
-export const CPU_LEVELS = ['easy', 'normal'];
+export const CPU_LEVELS = ['easy', 'normal', 'strong'];
+
+// 旧い強さの id（保存・部屋の設定に残っているもの）を今の3段階に直す
+const OLD_LEVELS = { hard: 'strong', expert: 'strong', master: 'strong', practice: 'easy', novice: 'easy', 見習い: 'easy' };
+export function normalizeLevel(id) {
+    if (CPU_LEVELS.includes(id)) return id;
+    return OLD_LEVELS[id] ?? 'normal';
+}
+
+const EASY_SENSIBLE = 0.15; // やさしい：この確率でだけ、ふつうの手を選ぶ
+
+// 手の見積もりの重み：deny＝相手に渡さない分／exposure＝相手に新しく見せるカードの危険／discard＝捨てる手の減点
+// noise＝手ごとの見積もりの揺れ（ふつうだけ。つよいとの差をはっきりさせる）
+// ヒント（HINT_TUNING）は、前のふつう（揺れなし）のまま変えない
+const HINT_TUNING = { deny: 0.5, exposure: 0.3, discard: 0.6, noise: 0 };
+export const NORMAL_TUNING = { ...HINT_TUNING, noise: 2.5 };
+export const STRONG_TUNING = { ...HINT_TUNING, exposure: 0.6, discard: 1.2 };
 const WIN = 500;
 const other = (seat) => 1 - seat;
 
@@ -160,7 +177,7 @@ function opponentValue(game, seat, key) {
     return price.coins <= game.players[opp].coins ? value : Math.min(value, WIN / 10) * 0.4;
 }
 
-function normalCommand(game, seat, view) {
+function normalCommand(game, seat, view, T = NORMAL_TUNING, random = () => 0.5) {
     const age = ageOf(game);
     const cw = coinWeight(age);
     const player = game.players[seat];
@@ -169,20 +186,21 @@ function normalCommand(game, seat, view) {
     const oppValues = Object.fromEntries(slots.map(i => [i, opponentValue(game, seat, view.structure[i].key)]));
     let best = null;
     const consider = (command, score) => {
+        if (T.noise) score += (random() - 0.5) * 2 * T.noise;
         if (!best || score > best.score) best = { command, score };
     };
     for (const slot of slots) {
         const key = view.structure[slot].key;
         // 相手に渡さない分と、新しく見せるカードの危険
-        const deny = 0.5 * Math.max(0, oppValues[slot]);
+        const deny = T.deny * Math.max(0, oppValues[slot]);
         const restBest = Math.max(0, ...slots.filter(i => i !== slot).map(i => oppValues[i]));
         const exposed = exposedAfter(view.structure, slot);
         const exposedBest = Math.max(0, ...exposed.map(i => (view.structure[i].faceUp ? opponentValue(game, seat, view.structure[i].key) : UNKNOWN_EXPOSED)));
-        const exposure = exposedBest >= WIN / 2 ? WIN / 2 : 0.3 * Math.max(0, exposedBest - restBest);
+        const exposure = exposedBest >= WIN / 2 ? WIN / 2 : T.exposure * Math.max(0, exposedBest - restBest);
         const base = deny - exposure;
         const o = options.cards[slot];
         if (o.canBuild) consider({ type: 'build', slot }, base + cardValue(game, seat, key) - o.price * cw);
-        consider({ type: 'discard', slot }, base + options.discard * cw - 0.6);
+        consider({ type: 'discard', slot }, base + options.discard * cw - T.discard);
         for (const [wonder, wo] of Object.entries(options.wonders)) {
             if (wo.canBuild) consider({ type: 'wonder', slot, wonder }, base + wonderValue(game, seat, wonder) - wo.price * cw - 0.3);
         }
@@ -190,25 +208,17 @@ function normalCommand(game, seat, view) {
     return best.command;
 }
 
+// やさしい：選べる手（建てる・捨てる・七不思議）を全部並べて、無作為に1つ選ぶ
 function easyCommand(game, seat, view, random) {
     const options = view.options;
     const slots = Object.keys(options.cards).map(Number);
-    const buildable = slots.filter(i => options.cards[i].canBuild);
-    const wonders = Object.entries(options.wonders).filter(([, w]) => w.canBuild).map(([k]) => k);
-    if (wonders.length && random() < 0.25) {
-        return { type: 'wonder', slot: slots[Math.floor(random() * slots.length)], wonder: wonders[Math.floor(random() * wonders.length)] };
-    }
-    if (buildable.length && random() < 0.85) {
-        // 安いものほど選びやすく
-        const weights = buildable.map(i => 1 / (1 + options.cards[i].price));
-        let r = random() * weights.reduce((s, w) => s + w, 0);
-        for (let k = 0; k < buildable.length; k++) {
-            r -= weights[k];
-            if (r <= 0) return { type: 'build', slot: buildable[k] };
-        }
-        return { type: 'build', slot: buildable.at(-1) };
-    }
-    return { type: 'discard', slot: slots[Math.floor(random() * slots.length)] };
+    const moves = [];
+    slots.forEach(slot => {
+        if (options.cards[slot].canBuild) moves.push({ type: 'build', slot });
+        moves.push({ type: 'discard', slot });
+        Object.entries(options.wonders).forEach(([wonder, w]) => { if (w.canBuild) moves.push({ type: 'wonder', slot, wonder }); });
+    });
+    return moves[Math.floor(random() * moves.length)];
 }
 
 function pickBest(list, score) {
@@ -225,10 +235,11 @@ function pickBest(list, score) {
 }
 
 // CPU の席 seat が次に打つ操作
-export function chooseCommand(game, seat, level = game.players[seat].cpuLevel ?? 'normal') {
+export function chooseCommand(game, seat, level = game.players[seat].cpuLevel, tuning = null) {
+    level = normalizeLevel(level);
     const view = createGameView(game, seat);
     const random = createRandom((game.cpuSalt ^ Math.imul(game.commands.length + 1, 0x9E3779B1)) >>> 0);
-    const easy = level === 'easy';
+    const easy = level === 'easy' && random() >= EASY_SENSIBLE;
     const opponent = game.players[other(seat)];
     switch (game.phase) {
         case 'draft': {
@@ -237,17 +248,17 @@ export function chooseCommand(game, seat, level = game.players[seat].cpuLevel ??
             return { type: 'pickWonder', wonder: pickBest(offer, k => wonderValue(game, seat, k) - WONDERS[k].cost.coins * 0 - totalCost(WONDERS[k].cost) * 0.25) };
         }
         case 'play':
-            return easy ? easyCommand(game, seat, view, random) : normalCommand(game, seat, view);
+            return easy ? easyCommand(game, seat, view, random) : normalCommand(game, seat, view, tuning ?? (level === 'strong' ? STRONG_TUNING : NORMAL_TUNING), random);
         case 'progress':
-            return { type: 'progress', token: easy ? view.tokensBoard[0] : pickBest(view.tokensBoard, t => tokenValue(game, seat, t)) };
+            return { type: 'progress', token: easy ? view.tokensBoard[Math.floor(random() * view.tokensBoard.length)] : pickBest(view.tokensBoard, t => tokenValue(game, seat, t)) };
         case 'library':
-            return { type: 'progress', token: easy ? view.libraryDraw[0] : pickBest(view.libraryDraw, t => tokenValue(game, seat, t)) };
+            return { type: 'progress', token: easy ? view.libraryDraw[Math.floor(random() * view.libraryDraw.length)] : pickBest(view.libraryDraw, t => tokenValue(game, seat, t)) };
         case 'destroy': {
             const targets = cardsOfColor(opponent, view.pending.color);
             return { type: 'destroy', card: pickBest(targets, k => resourceValue(game, other(seat), CARDS[k].produce ?? {})) };
         }
         case 'revive':
-            return { type: 'revive', card: easy ? view.discard[0] : pickBest(view.discard, k => cardValue(game, seat, k)) };
+            return { type: 'revive', card: easy ? view.discard[Math.floor(random() * view.discard.length)] : pickBest(view.discard, k => cardValue(game, seat, k)) };
         case 'starter':
             return { type: 'starter', seat };
         default:
@@ -266,10 +277,10 @@ export function isCpuTurn(game) {
     return !game.isOver() && nextCpuSeat(game) !== null;
 }
 
-// 人の席のおすすめの手（ヒント）。CPU（ふつう）と同じ判断（公開された情報だけ）。画面に出すだけで、記録には入れない
+// 人の席のおすすめの手（ヒント）。前のふつう（揺れなし）と同じ判断（公開された情報だけ）。画面に出すだけで、記録には入れない
 export function suggest(game, seat) {
     if (game.isOver() || !game.actors().includes(seat)) return null;
-    return chooseCommand(game, seat, 'normal');
+    return chooseCommand(game, seat, 'normal', HINT_TUNING);
 }
 
 // CPU の1手を打つ。思わぬ答えで断られたら、条件を満たす最小の答え（捨てる・最初の候補）で必ず進める

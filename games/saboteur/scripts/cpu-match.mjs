@@ -1,7 +1,9 @@
 /**
  * CPU 同士を多数回対戦させて、金鉱掘りとお邪魔者の勝ち数・ラウンドの手数・正体の当たり方を数える
- * 使い方: node scripts/cpu-match.mjs [試合数] [人数] [強さ（normal・strong・random。全員同じ）]
+ * 使い方: node scripts/cpu-match.mjs [試合数] [人数] [強さ（easy・normal・strong・random）]
+ *   強さを1つ書くと全員同じ。カンマで人数分書くと席ごと（試合ごとに1席ずつずらし、強さごとの勝ちの取り分を数える）
  *   例: node scripts/cpu-match.mjs 100 5 normal
+ *       node scripts/cpu-match.mjs 400 5 strong,normal,normal,normal,normal
  */
 
 import Game from '../public/js/game.js';
@@ -37,15 +39,23 @@ export function playMatch({ count, profile, seed, profiles }) {
     return { game, guesses };
 }
 
-export function runMatches({ games, count, profile = 'normal', seedBase = 1 }) {
-    const result = { finished: 0, stuck: 0, rounds: 0, diggers: 0, saboteurs: 0, turns: [], right: 0, total: 0, midRight: 0, midTotal: 0 };
+export function runMatches({ games, count, profile = 'normal', profiles = null, seedBase = 1 }) {
+    const result = { finished: 0, stuck: 0, rounds: 0, diggers: 0, saboteurs: 0, turns: [], right: 0, total: 0, midRight: 0, midTotal: 0, wins: {}, gold: {}, seats: {} };
     for (let i = 0; i < games; i++) {
-        const { game, guesses } = playMatch({ count, profile, seed: seedBase + i });
+        // 席ごとの強さは、試合ごとに1席ずつずらす（席の順による有利・不利をならす）
+        const seated = profiles ? profiles.map((_, s) => profiles[(s + i) % count]) : null;
+        const { game, guesses } = playMatch({ count, profile, profiles: seated, seed: seedBase + i });
         if (!game.isOver()) {
             result.stuck++;
             continue;
         }
         result.finished++;
+        game.players.forEach((p, s) => {
+            const name = seated ? seated[s] : profile;
+            result.seats[name] = (result.seats[name] ?? 0) + 1;
+            result.gold[name] = (result.gold[name] ?? 0) + p.gold;
+            if (game.winners.includes(s)) result.wins[name] = (result.wins[name] ?? 0) + 1 / game.winners.length;
+        });
         game.history.forEach(h => {
             result.rounds++;
             if (h.winner === 'diggers') result.diggers++;
@@ -63,13 +73,23 @@ export function runMatches({ games, count, profile = 'normal', seedBase = 1 }) {
 if (import.meta.url === `file://${process.argv[1]}`) {
     const games = Number(process.argv[2] ?? 100);
     const count = Number(process.argv[3] ?? 5);
-    const profile = process.argv[4] ?? 'normal';
+    const arg = process.argv[4] ?? 'normal';
+    const profiles = arg.includes(',') ? arg.split(',') : null;
+    if (profiles && profiles.length !== count) throw new Error('席の数と強さの数が合いません');
+    const profile = profiles ? 'normal' : arg;
     const started = Date.now();
-    const r = runMatches({ games, count, profile });
+    const r = runMatches({ games, count, profile, profiles });
     const avg = (list) => (list.reduce((s, v) => s + v, 0) / Math.max(1, list.length)).toFixed(1);
-    console.log(`${games}試合（${count}人・${profile}）${Date.now() - started}ms`);
+    console.log(`${games}試合（${count}人・${arg}）${Date.now() - started}ms`);
     console.log(`終わった ${r.finished}・進まなくなった ${r.stuck}`);
     console.log(`ラウンド ${r.rounds}：金鉱掘りの勝ち ${(r.diggers / Math.max(1, r.rounds) * 100).toFixed(1)}%・お邪魔者の勝ち ${(r.saboteurs / Math.max(1, r.rounds) * 100).toFixed(1)}%・1ラウンドの手数 平均 ${avg(r.turns)}`);
     console.log(`金鉱掘りがいちばん疑った人がお邪魔者だった割合（中盤） ${(r.midRight / Math.max(1, r.midTotal) * 100).toFixed(1)}%（${r.midTotal}回）`);
     console.log(`金鉱掘りがいちばん疑った人がお邪魔者だった割合（終盤） ${(r.right / Math.max(1, r.total) * 100).toFixed(1)}%（${r.total}回）`);
+    if (profiles) {
+        Object.keys(r.seats).forEach(name => {
+            const seats = r.seats[name] / Math.max(1, r.finished);
+            const share = (r.wins[name] ?? 0) / Math.max(1, r.finished);
+            console.log(`${name}（${seats}席）：勝ちの取り分 ${(share * 100).toFixed(1)}%（公平な取り分 ${(seats / count * 100).toFixed(1)}%）・1席あたりの金 平均 ${(r.gold[name] / r.seats[name]).toFixed(2)}`);
+        });
+    }
 }

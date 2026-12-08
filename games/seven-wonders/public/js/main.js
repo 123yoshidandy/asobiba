@@ -11,6 +11,7 @@ import { createSeed } from './random.js';
 import { helpMarkup } from './help.js';
 import { music } from './music.js';
 import { MIN_PLAYERS, MAX_PLAYERS } from './game.js';
+import { normalizeLevel } from './cpu-player.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { currentUser, recordResult, outcomeFromWinners } from './netplay/user-stats.js';
 import { getServerUrl, GAME } from './online-config.js';
@@ -43,6 +44,7 @@ const store = {
 const escapeHtml = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 let settings = { count: 4, sides: 'A', level: 'normal', ...store.load(KEYS.settings) };
+settings.level = normalizeLevel(settings.level);
 let scene = 'title';
 let controller = null;
 let view = null;
@@ -67,7 +69,7 @@ const online = new NetplayLobby({
     maxPlayers: MAX_PLAYERS,
     settings: [
         { key: 'sides', label: '不思議の面', options: [{ value: 'A', label: 'A面' }, { value: 'B', label: 'B面' }, { value: 'random', label: 'ランダム' }] },
-        { key: 'cpuLevel', label: 'CPU の強さ', options: [{ value: 'easy', label: 'やさしい' }, { value: 'normal', label: 'ふつう' }] }
+        { key: 'cpuLevel', label: 'CPU の強さ', options: [{ value: 'easy', label: 'やさしい' }, { value: 'normal', label: 'ふつう' }, { value: 'strong', label: 'つよい' }] }
     ],
     onStart: (next) => beginGame(next),
     onUpdate: () => onUpdate(),
@@ -582,7 +584,6 @@ function showResult() {
 function setup() {
     drawTitleArt();
     setupDialogs();
-    Motion.mountSpeedSetting($('motion-setting'), { label: '' });
     const segment = (id, apply) => $(id).addEventListener('click', e => {
         const b = e.target.closest('button');
         if (!b) return;

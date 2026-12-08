@@ -6,7 +6,7 @@
  *   軍事：両隣との勝ち負けが変わるか（時代の点）
  *   資源・交易：まだ持っていない資源ほど、早い時代ほど高い
  *   払うコイン：1 コインを約 0.4 点として引く（隣に払うと、隣が得をする分も少し引く）
- * 強すぎないように、人間らしいゆらぎを入れる（LEVELS）
+ * 強さ（LEVELS）：つよい（strong）はゆらぎなし、ふつう（normal）は人間らしいゆらぎ、やさしい（easy）はほぼでたらめ（1手ごとに15%だけふつうの手）
  */
 
 import { createRandom } from './random.js';
@@ -15,13 +15,24 @@ import { scoreOf, shieldsOf, stagesOf, producersOf, leftOf, rightOf } from './ci
 import { createGameView } from './game-view.js';
 
 export const LEVELS = {
-    easy: { noise: 1.5, militaryCare: 0.5, resourceCare: 0.8, wonderCare: 0.9 },
+    // やさしい：ほぼでたらめ（random）。sensible の確率でだけ、ふつうの手
+    easy: { noise: 100, militaryCare: 0, resourceCare: 0, wonderCare: 0, sensible: 0.15 },
     normal: { noise: 1.1, militaryCare: 0.8, resourceCare: 1, wonderCare: 1 },
-    // 強さを測るための、ゆらぎのない CPU（画面では使わない）
+    // つよい：ゆらぎのない CPU
     strong: { noise: 0, militaryCare: 1, resourceCare: 1, wonderCare: 1 },
     // 比べるための、でたらめに打つ CPU（画面では使わない）
     random: { noise: 100, militaryCare: 0, resourceCare: 0, wonderCare: 0 }
 };
+
+// 画面で選べる強さ
+export const CPU_LEVELS = ['easy', 'normal', 'strong'];
+
+// 旧い強さの id（保存・部屋の設定に残っているもの）を今の3段階に直す
+const OLD_LEVELS = { hard: 'strong', expert: 'strong', master: 'strong', practice: 'easy', novice: 'easy', 見習い: 'easy' };
+export function normalizeLevel(id) {
+    if (CPU_LEVELS.includes(id)) return id;
+    return OLD_LEVELS[id] ?? 'normal';
+}
 
 const COIN_VALUE = 0.4;
 
@@ -160,16 +171,19 @@ export function scoreCandidates(view, cfg = LEVELS.normal, random = viewRandom(v
 }
 
 export function chooseCommand(view, cfg = LEVELS.normal) {
+    const random = viewRandom(view);
+    // やさしい：1手ごとに、15%だけふつうの手、それ以外はでたらめ
+    if (cfg.sensible !== undefined) cfg = random() < cfg.sensible ? LEVELS.normal : LEVELS.random;
     if (view.phase === 'discardBuild') {
         let best = null;
         view.discardBuildable.forEach(card => {
-            const value = cardValue(view, view.seat, card, cfg);
+            const value = cardValue(view, view.seat, card, cfg) + (cfg === LEVELS.random ? (random() * 2 - 1) * cfg.noise : 0);
             if (!best || value > best.value) best = { card, value };
         });
         return { type: 'discardBuild', card: best?.card ?? null };
     }
     let best = null;
-    scoreCandidates(view, cfg).forEach(c => { if (!best || c.value > best.value) best = c; });
+    scoreCandidates(view, cfg, random).forEach(c => { if (!best || c.value > best.value) best = c; });
     return best?.command ?? null;
 }
 
@@ -189,7 +203,8 @@ export function suggest(game, seat) {
 export function runCpuStep(game, seat, levelOf = () => 'normal') {
     if (!cpuSeatsToAct(game).includes(seat)) return false;
     const view = createGameView(game, seat);
-    const command = chooseCommand(view, LEVELS[levelOf(seat)] ?? LEVELS.normal);
+    const id = levelOf(seat);
+    const command = chooseCommand(view, LEVELS[id === 'random' ? 'random' : normalizeLevel(id)]); // random は測定用
     if (command && game.applyCommand(seat, command)) return true;
     // 想定外の断りでも止めない：捨てる（捨て札から建てるときは、建てない）
     if (game.phase === 'discardBuild') return game.applyCommand(seat, { type: 'discardBuild', card: null });

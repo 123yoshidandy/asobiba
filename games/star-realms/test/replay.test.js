@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import Game from '../public/js/game.js';
-import { runCpuStep, chooseCommand, nextCpuSeat, cpuRandom } from '../public/js/cpu-player.js';
+import { runCpuStep, chooseCommand, nextCpuSeat, cpuRandom, normalizeLevel } from '../public/js/cpu-player.js';
 import { createGameView } from '../public/js/game-view.js';
 import { snapshot } from './helpers.js';
 
@@ -81,7 +81,7 @@ describe('記録からの再現', () => {
 
 describe('CPU どうしの試合', () => {
     it('強さとシードを変えても、止まらずに最後まで進む', () => {
-        for (const [a, b] of [['easy', 'easy'], ['normal', 'easy'], ['easy', 'normal'], ['normal', 'normal']]) {
+        for (const [a, b] of [['easy', 'easy'], ['normal', 'easy'], ['easy', 'normal'], ['normal', 'normal'], ['strong', 'normal'], ['easy', 'strong']]) {
             for (let seed = 1; seed <= 12; seed++) {
                 const game = playOut(seed, a, b);
                 expect(game.isOver(), `${a}/${b} シード${seed}`).toBe(true);
@@ -100,10 +100,26 @@ describe('CPU どうしの試合', () => {
         expect(wins).toBeGreaterThanOrEqual(18);
     });
 
+    it('つよいは、ふつうに勝ち越す（席を入れ替えても）', () => {
+        let wins = 0;
+        for (let seed = 1; seed <= 120; seed++) {
+            const strongSeat = seed % 2;
+            const game = playOut(seed, strongSeat === 0 ? 'strong' : 'normal', strongSeat === 0 ? 'normal' : 'strong');
+            if (game.winner === strongSeat) wins++;
+        }
+        expect(wins).toBeGreaterThan(60);
+    });
+
+    it('旧い強さの名前を3つに読み替える', () => {
+        expect(['easy', 'practice', 'novice', '見習い'].map(normalizeLevel)).toEqual(['easy', 'easy', 'easy', 'easy']);
+        expect(['strong', 'hard', 'expert', 'master'].map(normalizeLevel)).toEqual(['strong', 'strong', 'strong', 'strong']);
+        expect(['normal', undefined, null, 'ほか'].map(normalizeLevel)).toEqual(['normal', 'normal', 'normal', 'normal']);
+    });
+
     it('交易カードのほとんどの種類が、CPU どうしの試合で獲得され、効果が使われる', () => {
         const bought = new Set();
         for (let seed = 1; seed <= 40; seed++) {
-            playOut(seed, 'normal', 'easy', (game, c) => {
+            playOut(seed, 'normal', 'strong', (game, c) => {
                 if (c?.type === 'buy' && c.card !== 'explorer') bought.add(game.keyOf(c.card));
             });
         }

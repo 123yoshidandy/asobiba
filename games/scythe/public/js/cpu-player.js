@@ -5,8 +5,9 @@
  * ゲームの乱数は使わない（ゆらぎは状態から作った数で決める）ので、記録の再現はずれない
  *
  * 強さ
- *   easy：ゆらぎが大きく、移動は1体ずつしか考えない。戦闘の見積もりも甘い
+ *   easy：通る手からほぼ無作為に選ぶ（1手ごとに15%だけ、ふつうの手）。戦闘の力の使い方も当てずっぽう
  *   normal：上段の候補の上位3つと下段を組み合わせて比べる。勝てる見込みのある戦闘だけを仕掛ける
+ *   strong：ふつうと同じ見積もりで、上段の候補を5つまで調べ、ゆらぎを小さくする
  */
 
 import { MAP, FACTIONS, MATS, RESOURCES, BOTTOMS, TOP_UPGRADES, ONE_TIME, STRUCTURES, ENCOUNTER_CARDS, FACTORY_CARDS } from './data.js';
@@ -15,11 +16,19 @@ import {
     controlledHexes, resourceTotals, reachable, stepTargets, tierOf, structureBonusOf, territoryCount
 } from './rules.js';
 
-export const LEVELS = { easy: 'やさしい', normal: 'ふつう' };
+export const LEVELS = { easy: 'やさしい', normal: 'ふつう', strong: 'つよい' };
 export const PROFILES = {
-    easy: { name: 'easy', noise: 4, moveUnits: 1, lookahead: 1, careful: false },
-    normal: { name: 'normal', noise: 0.6, moveUnits: 3, lookahead: 3, careful: true }
+    easy: { name: 'easy', noise: 4, moveUnits: 1, lookahead: 1, careful: false, sensible: 0.15 }, // sensible：この確率でだけ、ふつうの手
+    normal: { name: 'normal', noise: 0.6, moveUnits: 3, lookahead: 3, careful: true },
+    strong: { name: 'strong', noise: 0.1, moveUnits: 3, lookahead: 5, careful: true }
 };
+
+// 旧い強さの id（保存・部屋の設定に残っているもの）を今の3段階に直す
+const OLD_LEVELS = { hard: 'strong', expert: 'strong', master: 'strong', practice: 'easy', novice: 'easy', 見習い: 'easy' };
+export function normalizeLevel(id) {
+    if (Object.hasOwn(LEVELS, id)) return id;
+    return OLD_LEVELS[id] ?? 'normal';
+}
 
 const STAR_VALUE = 10;
 const TOP_SPOT_VALUE = { moveUnits: 1.5, gainCoins: 0.6, power: 0.8, cards: 0.8, popularity: 1.5, produce: 2.4 };
@@ -456,7 +465,40 @@ function factoryChoice(game, seat) {
 
 // ---- 1手 ----
 
+// やさしい：通る手の中から、状態から作ったゆらぎで無作為に選ぶ
+function randomDecide(game, seat) {
+    const pick = (list, salt) => list[Math.min(list.length - 1, Math.floor((jitter(game, seat, salt) + 1) / 2 * list.length))];
+    switch (game.step) {
+        case 'choose': {
+            const valid = [0, 1, 2, 3, 4].filter(index => apply(game, seat, [{ type: 'section', index }]));
+            return valid.length ? { type: 'section', index: pick(valid, 11) } : null;
+        }
+        case 'top': {
+            const valid = topCandidates(game, seat, PROFILES.easy).map(t => t.command).filter(c => apply(game, seat, [c]));
+            return valid.length ? pick(valid, 12) : { type: 'skip' };
+        }
+        case 'bottom': {
+            if (game.section === 4) return { type: 'skip' };
+            const valid = bottomCandidates(game, seat).filter(c => apply(game, seat, [c]));
+            return valid.length ? pick(valid, 13) : { type: 'skip' };
+        }
+        case 'combat': {
+            const P = game.players[seat];
+            const maxDial = Math.min(7, P.power);
+            const cards = jitter(game, seat, 14) > 0 ? topCards(P.cards, game.cardAllowance(seat, game.combat.hex)) : [];
+            return { type: 'combat', power: Math.floor((jitter(game, seat, 15) + 1) / 2 * (maxDial + 1)), cards };
+        }
+        case 'encounter': return { type: 'encounter', options: [Math.min(2, Math.floor((jitter(game, seat, 16) + 1) / 2 * 3))] };
+        case 'factory': return factoryChoice(game, seat);
+        default: return null;
+    }
+}
+
 export function decide(game, seat, prof = PROFILES.normal) {
+    if (prof.sensible !== undefined) {
+        if ((jitter(game, seat, 99) + 1) / 2 >= prof.sensible) return randomDecide(game, seat);
+        prof = PROFILES.normal;
+    }
     switch (game.step) {
         case 'choose': return chooseSection(game, seat, prof);
         case 'top': return planSection(game, seat, prof)?.top ?? { type: 'skip' };

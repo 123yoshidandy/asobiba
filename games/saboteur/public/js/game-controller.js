@@ -6,7 +6,7 @@
 
 import Game from './game.js';
 import { createGameView } from './game-view.js';
-import { runCpuStep, isCpuTurn, suggest } from './cpu-player.js';
+import { runCpuStep, isCpuTurn, suggest, normalizeLevel, PROFILES } from './cpu-player.js';
 import * as Motion from './motion/motion.js';
 
 export const CPU_STEP_DELAY_MS = 900;   // CPU の手は、何をしたか見えるように間を置く
@@ -29,8 +29,9 @@ export function clearSavedGame() {
 }
 
 export default class LocalGameController {
-    // setup: { players, options } か、保存した { players, options, commands }。listeners: onUpdate()・onError(message)
+    // setup: { players, options, level } か、保存した { players, options, commands, level }。listeners: onUpdate()・onError(message)
     constructor(setup, listeners = {}) {
+        this.level = normalizeLevel(setup.level);
         this.listeners = listeners;
         this.game = setup.commands
             ? Game.replay(setup.players, setup.options, setup.commands)
@@ -84,7 +85,7 @@ export default class LocalGameController {
         this.cancelCpu = Motion.afterIdle(() => {
             this.cancelCpu = null;
             try {
-                runCpuStep(this.game);
+                runCpuStep(this.game, this.game.current, PROFILES[this.level]);
             } catch (error) {
                 console.error(error);
             } finally {
@@ -101,7 +102,7 @@ export default class LocalGameController {
     save() {
         try {
             if (this.game.isOver()) localStorage.removeItem(SAVE_KEY);
-            else localStorage.setItem(SAVE_KEY, JSON.stringify(this.game.persist()));
+            else localStorage.setItem(SAVE_KEY, JSON.stringify({ ...this.game.persist(), level: this.level }));
         } catch { /* 保存できない環境でも遊べるようにする */ }
     }
 

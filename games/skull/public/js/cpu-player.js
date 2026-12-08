@@ -8,7 +8,8 @@
  *   自分の山の、めくる分にドクロがあれば 0
  * - 手番：伏せた札が十分あり、成功の見込みの高い数があれば挑戦する。なければ伏せる（ときどきドクロ。相手が1回成功していると多め）
  * - 上げ下げ：次の数の成功の見込みが十分なら上げる。自分の山にドクロがあるときは、ときどきはったりで上げてほかの人を誘う
- * - やさしい：宣言から推し量らず、見込みの線が甘く、はったりをしない
+ * - つよい：ふつうと同じ推し量りで、見込みの試行を増やし、ドクロの見込み・上げる線・ドクロを伏せる割合を測って変えたもの（4人戦600試合で、つよい46%・ふつう18%ずつ）
+ * - やさしい：通る手からほぼ無作為に選ぶ（1手ごとに15%だけ、ふつうの手）
  */
 
 import { FLOWER, SKULL } from './game.js';
@@ -16,9 +17,22 @@ import { createRandom } from './random.js';
 
 export const PROFILES = {
     normal: { readBids: true, skullBias: 1.4, challengeLine: 0.55, raiseLine: 0.4, bluff: 0.05, skullRate: 0.25, samples: 300 },
-    easy: { readBids: false, skullBias: 1, challengeLine: 0.55, raiseLine: 0.45, bluff: 0, skullRate: 0.25, samples: 120, noise: 0.15 },
+    strong: { readBids: true, skullBias: 0.9, challengeLine: 0.55, raiseLine: 0.3, bluff: 0.05, skullRate: 0.1, samples: 600 },
+    easy: { random: true, sensible: 0.15 }, // ほぼでたらめ。sensible の確率でだけ、ふつうの手
     random: { random: true } // でたらめに選ぶ（強さを測る比較用）
 };
+
+// でたらめな CPU が札を伏せるときの設定（宣言から推し量らず、見込みの線が甘い）
+const CARELESS = { readBids: false, skullBias: 1, challengeLine: 0.55, raiseLine: 0.45, bluff: 0, skullRate: 0.25, samples: 120, noise: 0.15 };
+
+export const CPU_LEVELS = ['easy', 'normal', 'strong'];
+
+// 旧い強さの id（保存・部屋の設定に残っているもの）を今の3段階に直す
+const OLD_LEVELS = { hard: 'strong', expert: 'strong', master: 'strong', practice: 'easy', novice: 'easy', 見習い: 'easy' };
+export function normalizeLevel(id) {
+    if (CPU_LEVELS.includes(id)) return id;
+    return OLD_LEVELS[id] ?? 'normal';
+}
 
 export const isCpuTurn = (game) => !game.isOver() && game.actors().some(s => game.players[s].isCPU);
 export const cpuActor = (game) => game.actors().find(s => game.players[s].isCPU) ?? null;
@@ -138,6 +152,8 @@ function bestBid(game, seat, from, profile, random, line) {
 export function chooseCpuCommand(game, seat, profile = PROFILES.normal) {
     const random = cpuRandom(game, seat);
     const me = game.players[seat];
+    // やさしい：1手ごとに15%だけ、ふつうの手
+    if (profile.sensible !== undefined && random() < profile.sensible) profile = PROFILES.normal;
     if (game.phase === 'lose') {
         // 花が2枚以上あれば花を、なければドクロを手放す
         return { type: 'lose', disc: me.discs.F >= 2 || me.discs.S === 0 ? FLOWER : SKULL };
@@ -159,7 +175,7 @@ export function chooseCpuCommand(game, seat, profile = PROFILES.normal) {
     if (game.phase === 'turn') {
         const hand = game.handCount(seat);
         if (profile.random) {
-            if (hand > 0 && random() < 0.6) return chooseDisc(game, seat, PROFILES.easy, random);
+            if (hand > 0 && random() < 0.6) return chooseDisc(game, seat, CARELESS, random);
             return { type: 'challenge', bid: 1 + Math.floor(random() * total) };
         }
         const active = game.players.filter(p => !p.out).length;

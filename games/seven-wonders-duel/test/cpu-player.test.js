@@ -1,11 +1,11 @@
 import { describe, it, expect } from 'vitest';
-import { chooseCommand } from '../public/js/cpu-player.js';
+import { chooseCommand, normalizeLevel } from '../public/js/cpu-player.js';
 import { runMatches, playMatch } from '../scripts/cpu-match.mjs';
 import { playGame, setCity, placeCard } from './helpers.js';
 
 describe('CPU', () => {
     it('CPU どうしの試合が、強さとシードを変えても止まらない', () => {
-        for (const levels of [['easy', 'easy'], ['normal', 'normal'], ['easy', 'normal'], ['normal', 'easy']]) {
+        for (const levels of [['easy', 'easy'], ['normal', 'normal'], ['easy', 'normal'], ['normal', 'easy'], ['strong', 'normal'], ['easy', 'strong']]) {
             const r = runMatches({ games: 25, levels, seedBase: 100 });
             expect(r.stuck, levels.join()).toBe(0);
             expect(r.finished).toBe(25);
@@ -19,10 +19,26 @@ describe('CPU', () => {
         expect(r.victories.civil).toBeGreaterThan(0);
     });
 
-    it('ふつうは、やさしいに大きく勝ち越す', () => {
-        const a = runMatches({ games: 100, levels: ['normal', 'easy'], seedBase: 500 });
-        const b = runMatches({ games: 100, levels: ['easy', 'normal'], seedBase: 500 });
-        expect(a.wins[0] + b.wins[1]).toBeGreaterThan(140);
+    it('やさしい < ふつう：ふつうは、やさしいに大きく勝ち越す（つよいも同じ）', () => {
+        const a = runMatches({ games: 60, levels: ['normal', 'easy'], seedBase: 500 });
+        const b = runMatches({ games: 60, levels: ['easy', 'normal'], seedBase: 500 });
+        expect(a.wins[0] + b.wins[1]).toBeGreaterThan(108);
+        const c = runMatches({ games: 40, levels: ['strong', 'easy'], seedBase: 700 });
+        const d = runMatches({ games: 40, levels: ['easy', 'strong'], seedBase: 700 });
+        expect(c.wins[0] + d.wins[1]).toBeGreaterThan(72);
+    });
+
+    it('ふつう < つよい：固定シードの60試合で、つよいがふつうに勝ち越す', () => {
+        const r = runMatches({ games: 60, levels: ['strong', 'normal'], seedBase: 1 });
+        expect(r.stuck).toBe(0);
+        expect(r.wins[0] / r.finished).toBeGreaterThan(0.6);
+    });
+
+    it('旧い強さの id を、やさしい・ふつう・つよいに読み替える', () => {
+        expect(['easy', 'normal', 'strong'].map(normalizeLevel)).toEqual(['easy', 'normal', 'strong']);
+        expect(['hard', 'expert', 'master'].map(normalizeLevel)).toEqual(['strong', 'strong', 'strong']);
+        expect(['practice', 'novice', '見習い'].map(normalizeLevel)).toEqual(['easy', 'easy', 'easy']);
+        expect([undefined, null, 'ふしぎ'].map(normalizeLevel)).toEqual(['normal', 'normal', 'normal']);
     });
 
     it('その場で勝てる手は打つ（科学の6種類目）', () => {

@@ -10,11 +10,11 @@ describe('オンライン対戦（SET）', () => {
     it('ビューに山札の並びとシードは入らず、ロビーで決めた CPU の強さで始まる', async () => {
         const server = createTestServer(definition);
         const [a, b] = await server.createRoom(['あお', 'みどり']);
-        await a.send('setSettings', { settings: { level: 'hard' } });
-        expect(b.last('lobby').settings).toEqual({ level: 'hard' });
+        await a.send('setSettings', { settings: { level: 'strong' } });
+        expect(b.last('lobby').settings).toEqual({ level: 'strong' });
         await a.send('start');
         const room = await server.store.getRoom(a.last('joined').roomCode);
-        expect(room.game.options.level).toBe('hard');
+        expect(room.game.options.level).toBe('strong');
         const view = b.last('state').view;
         expect(view.viewer).toBe(1);
         expect(view.deckCount).toBe(69);

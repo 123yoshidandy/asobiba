@@ -31,10 +31,8 @@
                     <div id="cpu-level" class="segmented" role="radiogroup" aria-label="CPU の強さ">
                         <button type="button" role="radio" data-level="easy">やさしい</button>
                         <button type="button" role="radio" data-level="normal">ふつう</button>
+                        <button type="button" role="radio" data-level="strong">つよい</button>
                     </div>
-                </div>
-                <div class="row">動き
-                    <div id="motion-setting" class="motion-setting"></div>
                 </div>
                 <div class="buttons">
                     <button id="start" class="btn primary">ゲーム開始</button>
@@ -112,9 +110,6 @@
     <!-- 遊び方 -->
     <dialog id="help" class="sheet help">
         <h2 tabindex="-1" autofocus>遊び方</h2>
-        <div class="row help-setting">動き
-            <div id="motion-setting-help" class="motion-setting"></div>
-        </div>
         <div class="help-body">
             <h3>目的</h3>
             <p>艦隊を育てて相手を攻撃し、相手の権威（はじめは50）を0にした人の勝ち。</p>

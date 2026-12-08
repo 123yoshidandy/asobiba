@@ -9,13 +9,16 @@
 
 import { createRandom } from './random.js';
 import { createGameView } from './game-view.js';
+import { CPU_LEVELS, normalizeLevel } from './game.js';
 import {
     SLOTS, SLOT_IDS, canPlace, canPlaceWithReserve, place, openMandatory, cloneBoard, trackEnd, gearCount, planesLeft,
     advanceFor, isFinalRound, landingFailures, AXIS_LIMIT
 } from './rules.js';
 
-export const CPU_LEVELS = ['easy', 'normal', 'hard'];
-const SAMPLES = { easy: 2, normal: 10, hard: 24 };
+export { CPU_LEVELS, normalizeLevel };
+const SAMPLES = { easy: 2, normal: 10, strong: 24 };
+// やさしいは、ほとんど置ける手から無作為に選ぶ。この割合だけ、ふつうと同じ考え方で選ぶ
+const EASY_SENSIBLE = 0.15;
 const WIN = 1e6;
 const LOSS = -1e6;
 const COFFEE_COST = 6; // コーヒー1個を使う重み
@@ -288,6 +291,7 @@ function valueAfter(b, me, myDice, move, sample) {
  * ビューから、その席の手を選ぶ（打てなければ null）
  */
 export function chooseCommand(view, level = 'normal') {
+    level = normalizeLevel(level);
     if (!view || view.phase !== 'place' || view.seat === null || view.turn !== view.seat) return null;
     const me = view.seat;
     const partner = 1 - me;
@@ -296,6 +300,14 @@ export function chooseCommand(view, level = 'normal') {
     if (myDice.length === 0) return null;
     const rand = createRandom(hashView(view));
     const k = view.players[partner].diceLeft;
+    if (level === 'easy') {
+        // 置ける手から無作為に選ぶ（置ける場所がなければ外す）。ときどきだけ、ふつうの考え方で選ぶ
+        if (rand() >= EASY_SENSIBLE) {
+            const moves = legalMoves(b, me, myDice);
+            return moves.length === 0 ? { type: 'discard', die: myDice[0].i } : moves[Math.floor(rand() * moves.length)];
+        }
+        level = 'normal';
+    }
     const count = k === 0 ? 1 : SAMPLES[level] ?? SAMPLES.normal;
     const roll = () => 1 + Math.floor(rand() * 6);
     const samples = Array.from({ length: count }, () => Array.from({ length: k }, () => ({ i: -1, v: roll() })));
@@ -307,7 +319,7 @@ export function chooseCommand(view, level = 'normal') {
 
     // 振り直し：今の目の見込みより、振り直した目の見込みのほうがはっきりよければ使う
     const plans = samples.map(s => bestPlan(b, hands(myDice, s)));
-    if (b.rerolls > 0 && level !== 'easy') {
+    if (b.rerolls > 0) {
         const now = average(plans.map(p => p.value));
         const again = average(samples.map(s => bestPlan(b, hands(myDice.map(d => ({ i: d.i, v: roll() })), s)).value));
         if (again > now + 40 && now < WIN / 2) return { type: 'reroll', dice: myDice.map(d => d.i) };

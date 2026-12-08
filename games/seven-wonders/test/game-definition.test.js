@@ -58,6 +58,8 @@ describe('オンライン対戦用のゲームの定義', () => {
 
     it('設定は決まった値だけを受け付ける', () => {
         expect(() => definition.settings.validate({ sides: 'C' }, definition.settings.defaults())).toThrow();
-        expect(() => definition.settings.validate({ cpuLevel: 'strong' }, definition.settings.defaults())).toThrow();
+        expect(() => definition.settings.validate({ cpuLevel: 42 }, definition.settings.defaults())).toThrow();
+        expect(definition.settings.validate({ cpuLevel: 'strong' }, definition.settings.defaults()).cpuLevel).toBe('strong');
+        expect(definition.settings.validate({ cpuLevel: 'hard' }, definition.settings.defaults()).cpuLevel).toBe('strong');
     });
 });

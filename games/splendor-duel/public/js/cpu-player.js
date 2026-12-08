@@ -15,13 +15,22 @@ import {
 import { createGameView } from './game-view.js';
 import { createRandom } from './random.js';
 
-// 強さの設定。easy・normal が画面で選べる CPU。strong は見落としのない比較用（強さを測るときだけ使う）
+// 強さの設定（画面で選べるのは やさしい・ふつう・つよい）
+// easy は、randomRate の割合で、できる手から無作為に選ぶ。残りの手はふつうと同じ判断
+const NORMAL = { overlook: 0.2, noise: 0.25, lineSlip: 0.2, skipBuy: 0.1, reserveRate: 0.25, block: 0.5, privilegeUse: 0.8 };
 export const PROFILES = {
-    easy: { overlook: 0.4, noise: 0.5, lineSlip: 0.45, skipBuy: 0.25, reserveRate: 0.1, block: 0, privilegeUse: 0.4 },
-    normal: { overlook: 0.2, noise: 0.25, lineSlip: 0.2, skipBuy: 0.1, reserveRate: 0.25, block: 0.5, privilegeUse: 0.8 },
+    easy: { ...NORMAL, randomRate: 0.85 },
+    normal: NORMAL,
     strong: { overlook: 0, noise: 0.05, lineSlip: 0, skipBuy: 0, reserveRate: 0.35, block: 1, privilegeUse: 1 }
 };
-export const CPU_LEVELS = ['easy', 'normal'];
+export const CPU_LEVELS = ['easy', 'normal', 'strong'];
+
+// 旧い強さの名前（hard・expert・practice など）を今の3つに読み替える。保存・部屋の復元・画面の選択で使う
+export function normalizeLevel(id) {
+    if (['easy', 'practice', 'novice', '見習い'].includes(id)) return 'easy';
+    if (['strong', 'hard', 'expert', 'master'].includes(id)) return 'strong';
+    return 'normal';
+}
 
 export const isCpuTurn = (game) => game.phase !== 'end' && game.players[game.current].isCPU;
 
@@ -33,12 +42,20 @@ function cpuRandom(game, seat) {
     return createRandom(h);
 }
 
-const profileOf = (game, seat) => PROFILES[game.players[seat].cpuLevel ?? 'normal'] ?? PROFILES.normal;
+const profileOf = (game, seat) => PROFILES[normalizeLevel(game.players[seat].cpuLevel)];
 
 // 手番の CPU の操作を1つ決める
 export function chooseCpuCommand(game, seat = game.current, profile = profileOf(game, seat)) {
     const view = createGameView(game, seat);
-    return decide(view, seat, cpuRandom(game, seat), profile);
+    const random = cpuRandom(game, seat);
+    if (profile.randomRate && seat === game.current && random() < profile.randomRate) {
+        // やさしい：できる手から無作為に選ぶ（パスは、ほかに手があれば選ばない）
+        const legal = game.legalCommands();
+        const moves = legal.filter(c => c.type !== 'pass');
+        const pool = moves.length > 0 ? moves : legal;
+        if (pool.length > 0) return pool[Math.floor(random() * pool.length)];
+    }
+    return decide(view, seat, random, profile);
 }
 
 // 人の席のおすすめの手（ヒント）。CPU（ふつう）と同じ判断を、その席のビューだけで出す。画面に出すだけで、記録には入れない

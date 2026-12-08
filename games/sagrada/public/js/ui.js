@@ -9,7 +9,7 @@
 import { COLOR_INFO, PATTERNS, TOOLS, OBJECTIVES, ROUNDS } from './data.js';
 import { legalCells, canMove, applyMove, objectiveScore, privateScore } from './rules.js';
 import LocalGameController, { loadSavedGame, clearSavedGame } from './game-controller.js';
-import { CPU_LEVELS } from './cpu-player.js';
+import { normalizeLevel } from './cpu-player.js';
 import { symbolsSvg, icon, dieHtml, windowHtml, difficultyDots, colorChip, titleArtSvg } from './art.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
@@ -57,11 +57,11 @@ function loadSettings() {
         const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
         return {
             count: [1, 2, 3, 4].includes(saved.count) ? saved.count : 2,
-            level: CPU_LEVELS.includes(saved.level) ? saved.level : 'easy',
+            level: saved.level == null ? 'normal' : normalizeLevel(saved.level),
             soloTools: [1, 2, 3, 4, 5].includes(saved.soloTools) ? saved.soloTools : 3
         };
     } catch {
-        return { count: 2, level: 'easy', soloTools: 3 };
+        return { count: 2, level: 'normal', soloTools: 3 };
     }
 }
 
@@ -105,8 +105,6 @@ export default class UI {
         });
         this.bindStatic();
         this.renderHelp();
-        Motion.mountSpeedSetting($('#motion-setting'), { label: '' });
-        Motion.mountSpeedSetting($('#motion-setting-help'), { label: '動き' });
     }
 
     // ---- 画面の切り替え ----

@@ -4,10 +4,10 @@
  * 乱数はゲームのものを使わず、局面から作る（同じ局面なら同じ手）
  *
  * 強さ（読みは engine.js。深さと局面の数で打ち切り、時間は使わない）
- * - やさしい：1手読み（取り合いは読む）。点に大きな迷いを足す
+ * - やさしい：ほとんど合法手からの無作為（読まない）。1割強だけ、1手読み（取り合いは読む）に点の大きな迷いを足して指す
  * - ふつう：2手読み。点に少し迷いを足す
  * - つよい：3手読み
- * - とてもつよい：必ず3手、局面の上限まで深く（6手まで）
+ * 旧い保存の強さ（expert・hard）は normalizeLevel で つよい に読み替える
  * 局面の上限は、スマホで1手数秒以内に収まるように決めた（README に測った値を書く）
  * 持ち時間があるときは、残りの時間から1手に使う時間を決め（clock.js の cpuBudget）、読みをその時間で打ち切る（時間切れにならない）
  */
@@ -21,13 +21,17 @@ import { cpuBudget } from './clock.js';
 
 const THINK_SHARE = 0.7;   // 1手の時間のうち、読みに使う割合（残りは手を見せる間と、やり取りの分）
 
-export const CPU_LEVELS = ['easy', 'normal', 'strong', 'expert'];
+export const CPU_LEVELS = ['easy', 'normal', 'strong'];
 export const LEVELS = {
     easy: { depth: 1, exact: true, noise: 300, qDepth: 2 },
     normal: { depth: 2, exact: true, noise: 40, qDepth: 4, nodeLimit: 40000 },
-    strong: { depth: 3, nodeLimit: 60000 },
-    expert: { depth: 3, maxDepth: 6, nodeLimit: 250000 }
+    strong: { depth: 3, nodeLimit: 60000 }
 };
+// やさしいが、無作為ではなく読んで指す割合
+const EASY_SENSIBLE = 0.12;
+// 旧い強さの id（保存した設定・遊びかけの対局・部屋の保存）を今の3段階に読み替える。知らない id は ふつう
+const LEGACY_LEVELS = { expert: 'strong', hard: 'strong', master: 'strong' };
+export const normalizeLevel = (id) => (CPU_LEVELS.includes(id) ? id : (Object.hasOwn(LEGACY_LEVELS, id) ? LEGACY_LEVELS[id] : 'normal'));
 
 export const isCpuTurn = (game) => !game.isOver() && game.players[game.current]?.isCPU;
 
@@ -67,7 +71,7 @@ function repetitionScores(game, pos, moves) {
 // 局面を読んで、手ごとの点を返す
 // clock：持ち時間があれば、手番の側の残りの時間で読みを打ち切る（ヒントは時計を見ない）
 export function think(game, level = 'normal', { clock = true } = {}) {
-    const opt = LEVELS[level] ?? LEVELS.normal;
+    const opt = LEVELS[normalizeLevel(level)];
     const pos = game.pos.clone();
     const moves = pos.legalMoves();
     const seen = new Set(game.history.map(sfen => Position.fromSfen(sfen).key));
@@ -76,10 +80,16 @@ export function think(game, level = 'normal', { clock = true } = {}) {
 }
 
 export function chooseMove(game, level = 'normal', options = {}) {
-    const opt = LEVELS[level] ?? LEVELS.normal;
+    level = normalizeLevel(level);
+    const opt = LEVELS[level];
+    const random = cpuRandom(game.pos, game.ply);
+    if (level === 'easy' && random() >= EASY_SENSIBLE) {
+        // 読まずに、合法手から無作為に選ぶ
+        const moves = game.pos.legalMoves();
+        return moves.length ? moves[Math.floor(random() * moves.length)] : null;
+    }
     const { scored } = think(game, level, options);
     if (!scored.length) return null;
-    const random = cpuRandom(game.pos, game.ply);
     let best = null;
     let bestScore = -Infinity;
     scored.forEach(({ move, score }) => {

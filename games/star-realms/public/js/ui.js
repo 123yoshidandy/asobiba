@@ -10,7 +10,7 @@ import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-stats.js';
 import { getServerUrl, GAME } from './online-config.js';
 
-import { CPU_LEVELS } from './cpu-player.js';
+import { normalizeLevel } from './cpu-player.js';
 import { symbolsSvg, cardHtml, icon, emblem } from './art.js';
 import { cardLines, effectsText, typeName } from './card-text.js';
 import { music } from './music.js';
@@ -18,7 +18,7 @@ import * as Motion from './motion/motion.js';
 import { measure, animate } from './animator.js';
 
 const SETTINGS_KEY = 'star-realms.settings';
-const CPU_NAMES = { easy: 'アルタイル', normal: 'ベガ' };
+const CPU_NAMES = { easy: 'アルタイル', normal: 'ベガ', strong: 'シリウス' };
 const RESULT_DELAY_MS = 800;
 const LONG_PRESS_MS = 450;
 
@@ -28,9 +28,9 @@ const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&am
 function loadSettings() {
     try {
         const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
-        return { level: CPU_LEVELS.includes(saved.level) ? saved.level : 'easy' };
+        return { level: saved.level ? normalizeLevel(saved.level) : 'normal' };
     } catch {
-        return { level: 'easy' };
+        return { level: 'normal' };
     }
 }
 
@@ -88,9 +88,6 @@ export default class UI {
             }
         });
         this.bindStatic();
-        // 動きの速さ（普通・速い・なし）。タイトルと、遊び方のダイアログに置く
-        Motion.mountSpeedSetting($('#motion-setting'), { label: '' });
-        Motion.mountSpeedSetting($('#motion-setting-help'), { label: '' });
         this.renderTitleArt();
         this.renderHelp();
     }

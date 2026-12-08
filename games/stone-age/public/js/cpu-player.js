@@ -7,7 +7,8 @@
  * - 1人で使う場所（文明カード・建物・畑・道具作り・小屋）に、見合う価値があれば先に置く
  * - なければ、食べさせる分の食料が足りないときは狩り場、足りていれば資源の場所に残りを置く
  * - 行動は、道具作り → 畑 → 小屋 → 道具のカード → サイコロの場所 → 建物 → 文明カードの順に使う
- * やさしい：見積もりに大きな迷いを足し、人数もばらばらに置く。道具はあるだけ使い、食料の備えも甘い
+ * つよい：ふつうの見積もりに加えて、食べさせる備えと建物・文明カードの点をより細かく見る
+ * やさしい：置く場所と人数、行動の順を、ほとんど無作為に選ぶ（約15%だけ見積もる）。道具はあるだけ使い、食料の備えも甘い
  */
 
 import {
@@ -18,7 +19,16 @@ import {
 import { cultureScore, multiplierCounts, toolTotal } from './scoring.js';
 import { createGameView } from './game-view.js';
 
-export const CPU_LEVELS = ['easy', 'normal'];
+export const CPU_LEVELS = ['easy', 'normal', 'strong'];
+
+// 旧い強さの名前（hard・expert・practice など）を今の3つに読み替える。保存・部屋の復元・画面の選択で使う
+export function normalizeLevel(id) {
+    if (['easy', 'practice', 'novice', '見習い'].includes(id)) return 'easy';
+    if (['strong', 'hard', 'expert', 'master'].includes(id)) return 'strong';
+    return 'normal';
+}
+// やさしいが、置く場所を見積もって選ぶ割合（残りは置ける場所と人数から無作為）
+const EASY_SENSIBLE = 0.15;
 
 // 資源1つの価値（建物で点に変わる分を、少し割り引いて見る）
 const UNIT = { wood: 2, clay: 2.6, stone: 3.2, gold: 3.9 };
@@ -62,7 +72,7 @@ export function suggest(game, seat) {
 export function runCpuStep(game) {
     const seat = nextCpuSeat(game);
     if (seat === null) return null;
-    const level = game.players[seat].cpuLevel ?? 'normal';
+    const level = normalizeLevel(game.players[seat].cpuLevel);
     // 記録（ログ）は判断に使わないので入れない
     const view = createGameView(game, seat, { since: game.logs.length, events: false });
     let command = null;
@@ -92,6 +102,7 @@ export function fallbackCommands(view) {
 
 // view：その席のビュー（view.you が CPU の席）
 export function chooseCommand(view, level = 'normal') {
+    level = normalizeLevel(level);
     const pending = view.pending;
     const ctx = makeContext(view, level);
     if (pending?.kind === 'tools') return chooseTools(ctx, pending);
@@ -116,7 +127,7 @@ function makeContext(view, level) {
     const mults = multiplierCounts(p.cards);
     // ふつうは20ラウンドもかからない。長引いたら、払えるカードと建物は必ず取って終わらせる
     const hurry = view.round > 30;
-    return { view, seat, p, level, rounds, mults, easy: level === 'easy', hurry };
+    return { view, seat, p, level, rounds, mults, easy: level === 'easy', strong: level === 'strong', hurry };
 }
 
 // 食料の価値：この先の食べさせる分に足りないうちは高い
@@ -137,8 +148,8 @@ const toolValue = (ctx) => {
     if (p.tools.length >= MAX_TOOL_TILES && Math.min(...p.tools) >= MAX_TOOL_VALUE) return 0;
     return ctx.rounds * 0.8 + ctx.mults.toolmaker;
 };
-const agriValue = (ctx) => (ctx.p.agri >= MAX_AGRI ? 0 : ctx.rounds * 1.0 + ctx.mults.farmer);
-const hutValue = (ctx) => (ctx.p.people >= MAX_PEOPLE ? 0 : Math.max(0, ctx.rounds - 1) * 1.6 - ctx.rounds * 0.6 + ctx.mults.shaman);
+const agriValue = (ctx) => (ctx.p.agri >= MAX_AGRI ? 0 : ctx.rounds * (ctx.strong ? 2.2 : 1.0) + ctx.mults.farmer);
+const hutValue = (ctx) => (ctx.p.people >= MAX_PEOPLE ? 0 : (Math.max(0, ctx.rounds - 1) * 1.6 - ctx.rounds * 0.6) * (ctx.strong ? 0.8 : 1) + ctx.mults.shaman);
 
 // 文明カードの下半分の価値
 function bottomValue(ctx, card) {
@@ -234,7 +245,7 @@ function buildingValue(ctx, building, res = ctx.p.res) {
     const pay = bestBuildingPay(building, res);
     if (!pay) return null;
     const points = buildingPoints(building, pay);
-    return points - payValue(pay, res) * 0.55 + ctx.mults.builder + 1;
+    return points - payValue(pay, res) * (ctx.strong ? 0.4 : 0.55) + ctx.mults.builder + 1;
 }
 
 // ---- 置く ----
@@ -242,6 +253,11 @@ function buildingValue(ctx, building, res = ctx.p.res) {
 function choosePlacement(ctx) {
     const { view, seat, p, easy } = ctx;
     const legal = view.placements;
+    // やさしい：ほとんど、置ける場所と人数から無作為に置く
+    if (easy && legal.length && noise(view, seat, 97) >= EASY_SENSIBLE) {
+        const spot = legal[Math.floor(noise(view, seat, 96) * legal.length)];
+        return { type: 'place', place: spot.place, count: spot.count };
+    }
     // 食べさせる分の食料を狩り場で得るのに要る人数は、1人の場所に使わずに残す
     const huntNeed = !easy && !view.placed[seat].hunt ? huntCount(p) : 0;
     const singles = [];
@@ -253,7 +269,7 @@ function choosePlacement(ctx) {
         singles.push({ place, count, value: value + (easy ? (noise(view, seat, k) - 0.5) * 12 : 0) });
     });
     singles.sort((a, b) => b.value - a.value);
-    const threshold = ctx.hurry ? -Infinity : easy ? 2 : 2.5;
+    const threshold = ctx.hurry ? -Infinity : easy ? 2 : ctx.strong ? 1.2 : 2.5;
     if (singles.length && singles[0].value >= threshold) return { type: 'place', place: singles[0].place, count: singles[0].count };
 
     const can = (place, count) => legal.some(l => l.place === place && l.count === count);
@@ -281,7 +297,7 @@ function choosePlacement(ctx) {
             const div = GATHER[spot].divisor;
             const count = Math.min(max, p.available);
             const units = Math.max(0, (3.5 * count + tools - (div - 1) / 2) / div);
-            const value = units * (worth(p.res, r) + Math.min(1.5, needs[r] * 0.75)) / count;
+            const value = units * (worth(p.res, r) + (ctx.strong ? Math.min(3.5, needs[r] * 1.5) : Math.min(1.5, needs[r] * 0.75))) / count;
             if (!best || value > best.value) best = { spot, count, value };
         });
         const huntPer = foodValue(ctx, 1.75 * p.available) / Math.max(1, p.available);
@@ -369,6 +385,7 @@ function chooseResolve(ctx) {
     const { view, seat, p } = ctx;
     if (p.choice2.length) return { type: 'choice2', take: choice2Take(ctx) };
     const places = Object.keys(view.placed[seat]);
+    if (ctx.easy && places.length && noise(view, seat, 95) >= EASY_SENSIBLE) return { type: 'resolve', place: places[Math.floor(noise(view, seat, 94) * places.length)] };
     const rank = (place) => {
         if (place === 'toolmaker') return 0;
         if (place === 'field') return 1;
@@ -418,7 +435,7 @@ function choosePayCiv(ctx, pending) {
     const card = CIV_CARDS[view.civSlots[pending.slot]];
     const pay = cheapestPay(p.res, pending.cost, reserveForBuildings(ctx));
     if (!pay) return { type: 'decline' };
-    const gain = cardValue(ctx, card) - payValue(pay, p.res) * 0.8 + (easy ? 2 : 0);
+    const gain = cardValue(ctx, card) - payValue(pay, p.res) * 0.8 + (easy ? 2 : ctx.strong ? 1 : 0);
     return gain >= 0 || ctx.hurry ? { type: 'pay', pay } : { type: 'decline' };
 }
 

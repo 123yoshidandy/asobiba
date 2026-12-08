@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import Game, { GOLD, countTokens } from '../public/js/game.js';
-import { chooseCpuCommand, runCpuStep, PROFILES, CPU_LEVELS } from '../public/js/cpu-player.js';
+import { chooseCpuCommand, runCpuStep, PROFILES, CPU_LEVELS, normalizeLevel } from '../public/js/cpu-player.js';
 import { runMatches } from '../scripts/cpu-match.mjs';
 import { makeGame, setBoard, giveTokens, giveBonuses, findCard, placeInPyramid, snapshot } from './helpers.js';
 
@@ -37,7 +37,7 @@ describe('CPU', () => {
         const id = findCard(c => c.level === 1 && c.color === null); // 3点。赤4 パール1
         placeInPyramid(game, 1, 0, id);
         giveTokens(game.players[0], { red: 4, pearl: 1 });
-        for (const level of CPU_LEVELS) expect(chooseCpuCommand(game, 0, PROFILES[level])).toEqual({ type: 'buy', card: id });
+        for (const level of CPU_LEVELS.filter(l => l !== 'easy')) expect(chooseCpuCommand(game, 0, PROFILES[level])).toEqual({ type: 'buy', card: id });
     });
 
     it('相手があと少しで勝てる場のカードを、見落としのない CPU は予約して止める', () => {
@@ -74,6 +74,13 @@ describe('CPU', () => {
         expect(g2.phase).toBe('discard');
         expect(g2.applyCommand(0, chooseCpuCommand(g2, 0))).toBe(true);
         expect(countTokens(g2.players[0].tokens)).toBe(10);
+    });
+
+    it('旧い強さの名前を3つに読み替える', () => {
+        expect(['easy', 'practice', 'novice', '見習い'].map(normalizeLevel)).toEqual(['easy', 'easy', 'easy', 'easy']);
+        expect(['strong', 'hard', 'expert', 'master'].map(normalizeLevel)).toEqual(['strong', 'strong', 'strong', 'strong']);
+        expect(['normal', undefined, null, 'ほか'].map(normalizeLevel)).toEqual(['normal', 'normal', 'normal', 'normal']);
+        expect(CPU_LEVELS).toEqual(['easy', 'normal', 'strong']);
     });
 
     it('強さの順（やさしい＜ふつう＜つよい）になっている', () => {

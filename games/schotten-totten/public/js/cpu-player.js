@@ -8,7 +8,8 @@
  *   相手：まだ出ていないカード（相手の手札を含む）で作れる組を、足りない枚数ごとに割り引く
  * - 見込みの合計と、隣り合う3つを取れる見込みがいちばん増える手を選ぶ。戦術カードは、使うことの損を少し引いて同じように比べる
  * - 主張できる石は、すべて主張する
- * - easy（やさしい）・normal（ふつう）は、評価に揺れがあり、ときどき2番目以下の手を選ぶ（強すぎないように）
+ * - normal（ふつう）は、評価に揺れがあり、ときどき2番目以下の手を選ぶ（強すぎないように）。strong（つよい）は揺れをなくす
+ * - easy（やさしい）は、通る手からほぼ無作為に選ぶ（1手ごとに15%だけ、ふつうの手）
  */
 
 import { isClan, isTactic, isJoker, wildChoices, wildKind, WILDS, MODES, STONES } from './game.js';
@@ -17,13 +18,20 @@ import { bestFormation, kindOf, COLORS, VALUES, colorOf, valueOf } from './forma
 import { createRandom } from './random.js';
 
 export const PROFILES = {
-    easy: { noise: 0.4, mistake: 0.4 },
+    easy: { random: true, sensible: 0.15 }, // 通る手からほぼ無作為に。sensible の確率でだけ、ふつうの手
     normal: { noise: 0.06, mistake: 0.08 },
-    strong: { noise: 0, mistake: 0 },   // 揺れのない比較用
+    strong: { noise: 0, mistake: 0 },   // つよい（揺れなし）
     random: { random: true }            // 通る手からでたらめに選ぶ（強さを測る比較用）
 };
-export const LEVELS = ['easy', 'normal'];
-export const LEVEL_NAMES = { easy: 'やさしい', normal: 'ふつう' };
+export const LEVELS = ['easy', 'normal', 'strong'];
+export const LEVEL_NAMES = { easy: 'やさしい', normal: 'ふつう', strong: 'つよい' };
+
+// 旧い強さの id（保存・部屋の設定に残っているもの）を今の3段階に直す
+const OLD_LEVELS = { hard: 'strong', expert: 'strong', master: 'strong', practice: 'easy', novice: 'easy', 見習い: 'easy' };
+export function normalizeLevel(id) {
+    if (LEVELS.includes(id)) return id;
+    return OLD_LEVELS[id] ?? 'normal';
+}
 
 // まだ出ていないカードを当てにする組は、足りない1枚ごとにこれだけ割り引く
 // 大きくしすぎると、空いた石に1枚置くだけで見込みが上がり、組をそろえる手より好まれてしまう
@@ -238,7 +246,10 @@ export function chooseCpuCommand(game, seat = game.actor(), profile = PROFILES.n
     if (view.phase === 'recruit') return { type: 'return', cards: chooseReturn(view, seat) };
     const candidates = candidateActions(view, seat);
     if (candidates.length === 0) return { type: 'pass' };
-    if (profile.random) return candidates[Math.floor(random() * candidates.length)].command;
+    if (profile.random) {
+        if (profile.sensible === undefined || random() >= profile.sensible) return candidates[Math.floor(random() * candidates.length)].command;
+        profile = PROFILES.normal;
+    }
     candidates.forEach(c => { c.score += (random() * 2 - 1) * profile.noise; });
     candidates.sort((a, b) => b.score - a.score);
     if (candidates.length > 1 && random() < profile.mistake) {

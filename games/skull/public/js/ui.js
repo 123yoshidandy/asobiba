@@ -15,6 +15,7 @@ import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { currentUser, recordResult, outcomeFromWinners } from './netplay/user-stats.js';
 import { getServerUrl, GAME } from './online-config.js';
 import { MIN_PLAYERS, MAX_PLAYERS } from './game.js';
+import { normalizeLevel } from './cpu-player.js';
 import { discHtml, coasterHtml, PLAYER_COLORS } from './art.js';
 import { music } from './music.js';
 import * as Motion from './motion/motion.js';
@@ -30,7 +31,7 @@ const reducedMotion = () => !Motion.enabled(); // 速さが「なし」（動き
 function loadSettings() {
     try {
         const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
-        return { count: [3, 4, 5, 6].includes(saved.count) ? saved.count : 4, level: ['easy', 'normal'].includes(saved.level) ? saved.level : 'normal' };
+        return { count: [3, 4, 5, 6].includes(saved.count) ? saved.count : 4, level: normalizeLevel(saved.level) };
     } catch {
         return { count: 4, level: 'normal' };
     }
@@ -70,11 +71,6 @@ export default class UI {
             }
         });
         this.bindStatic();
-        // 動きの速さ：CSS の動きの長さに倍率を掛け、「なし」なら動かさない
-        const applyScale = () => document.documentElement.style.setProperty('--motion-scale', String(Motion.speedScale()));
-        applyScale();
-        Motion.onSpeedChange(applyScale);
-        Motion.mountSpeedSetting($('#motion-setting'), { label: '' });
         $('#title-art').innerHTML = [[FLOWER, 0], [null, 1], [SKULL, 3], [null, 2], [FLOWER, 4]].map(([d, c], i) => discHtml(d, PLAYER_COLORS[c], { cls: `t${i}` })).join('');
         $('#help-discs').innerHTML = discHtml(FLOWER, PLAYER_COLORS[0]) + discHtml(SKULL, PLAYER_COLORS[0]);
     }

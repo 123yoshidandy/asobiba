@@ -7,7 +7,8 @@
  *   天ぷら・刺身はそろう見込み（残りの番の数と、手札の同じ札）、餃子は増える点、にぎりはわさびの有無、
  *   わさびはあとでにぎりを載せられる見込み、巻き寿司はほかの人との差で順位が上がるか、プリンは最後の順位、
  *   箸は残りの番が多いほど高く見る。2枚目も十分に高ければ、箸で2枚取る
- * やさしい：札ごとの決まった値に大きな迷いを足して選ぶ。箸はほとんど使わない
+ * つよい：ふつうの見積もりから迷いをなくす
+ * やさしい：ほとんど手札から無作為に取る（箸も無作為）。ときどき（約15%）だけ、ふつうと同じ手を打つ
  */
 
 import { createRandom } from './random.js';
@@ -15,9 +16,19 @@ import { createGameView } from './game-view.js';
 import { CARDS } from './cards.js';
 import { makiScores, makiIcons, puddingScores, countOf } from './scoring.js';
 
-export const CPU_LEVELS = ['easy', 'normal'];
+export const CPU_LEVELS = ['easy', 'normal', 'strong'];
+
+// 旧い強さの名前（hard・expert・practice など）を今の3つに読み替える。保存・部屋の復元・画面の選択で使う
+export function normalizeLevel(id) {
+    if (['easy', 'practice', 'novice', '見習い'].includes(id)) return 'easy';
+    if (['strong', 'hard', 'expert', 'master'].includes(id)) return 'strong';
+    return 'normal';
+}
+// やさしいが、ふつうと同じ手を打つ割合（残りは手札から無作為）
+const EASY_SENSIBLE = 0.15;
+// つよいが、次の人への値打ちをどれだけ見るか
+const DENY = 0.7;
 const DUMPLING = [0, 1, 3, 6, 10, 15];
-const EASY_VALUE = { tempura: 2.5, sashimi: 3.3, dumpling: 2, maki1: 1.5, maki2: 3, maki3: 4.5, egg: 1, salmon: 2, squid: 3, wasabi: 2, pudding: 2, chopsticks: 1 };
 
 const cpuRandom = (game, seat) => createRandom((game.cpuSalt ^ Math.imul(game.commands.length + 1, 0x9E3779B1) ^ Math.imul(seat + 1, 0x85EBCA6B)) >>> 0);
 
@@ -94,6 +105,7 @@ export function cardValue(view, tableau, card, future, hand) {
 // ---- 手を選ぶ ----
 
 export function chooseCommand(game, seat, level = game.players[seat].cpuLevel ?? 'normal') {
+    level = normalizeLevel(level);
     const view = createGameView(game, seat);
     const me = view.players[seat];
     if (view.phase !== 'pick' || me.picked) return null;
@@ -101,18 +113,29 @@ export function chooseCommand(game, seat, level = game.players[seat].cpuLevel ??
     const hand = me.hand;
     const kinds = [...new Set(hand)];
     if (level === 'easy') {
-        const scored = kinds.map(c => ({ c, v: EASY_VALUE[c] + rand() * 3 })).sort((a, b) => b.v - a.v);
-        const command = { type: 'pick', card: scored[0].c };
-        if (view.canUseChopsticks && scored.length > 1 && rand() < 0.2) command.second = scored[1].c;
+        // ほとんど手札から無作為に取る（箸も無作為）。ときどきだけ、ふつうと同じ手を打つ
+        if (rand() < EASY_SENSIBLE) return chooseCommand(game, seat, 'normal');
+        const first = kinds[Math.floor(rand() * kinds.length)];
+        const command = { type: 'pick', card: first };
+        if (view.canUseChopsticks && hand.length > 1 && rand() < 0.3) {
+            const rest = [...hand];
+            rest.splice(rest.indexOf(first), 1);
+            command.second = rest[Math.floor(rand() * rest.length)];
+        }
         return command;
     }
+    const noise = level === 'strong' ? 0 : 0.3;
     const future = hand.length - 1;
     const without = (list, card) => {
         const rest = [...list];
         rest.splice(rest.indexOf(card), 1);
         return rest;
     };
-    const scored = kinds.map(c => ({ c, v: cardValue(view, me.tableau, c, future, without(hand, c)) + rand() * 0.3 }))
+    // つよい：手札を渡す次の人にとっての値打ちも見て、相手に渡したくない札を先に取る（取らずに渡すと相手が得をする札）
+    const next = view.players[(seat + 1) % view.players.length];
+    const deny = (c) => level !== 'strong' || /^maki|^pudding$/.test(c) ? 0
+        : DENY * Math.max(0, cardValue(view, next.tableau, c, future, without(hand, c)));
+    const scored = kinds.map(c => ({ c, v: cardValue(view, me.tableau, c, future, without(hand, c)) + deny(c) + rand() * noise }))
         .sort((a, b) => b.v - a.v);
     const first = scored[0].c;
     const command = { type: 'pick', card: first };

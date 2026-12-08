@@ -3,13 +3,7 @@
  */
 
 import UI from './ui.js';
-import * as Motion from './motion/motion.js';
 
-// 動きの速さ：駒の動きの長さに倍率を掛け、「なし」なら動かさない
-const applyScale = () => document.documentElement.style.setProperty('--motion-scale', String(Motion.speedScale()));
-applyScale();
-Motion.onSpeedChange(applyScale);
-Motion.mountSpeedSetting(document.querySelector('#motion-setting'), { label: '' });
 
 // 画面を拡大させない（ふつうは style.css の touch-action で止まる。古い iOS は2本指の操作を止める）
 // touchmove は止めない（passive でない touchmove があると、スクロールの始まりが遅れるため）

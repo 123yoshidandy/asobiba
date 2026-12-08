@@ -7,6 +7,7 @@
 
 import LocalGameController, { loadSavedGame, clearSavedGame, CPU_STEP_DELAY_MS } from './game-controller.js';
 import { GODS, GOD_NAMES, GOD_POWERS } from './game.js';
+import { normalizeLevel } from './cpu-player.js';
 import { N, xOf, yOf } from './rules.js';
 import * as art from './art.js';
 import { music } from './music.js';
@@ -24,7 +25,7 @@ function loadSettings() {
         const s = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? 'null');
         return {
             count: s?.count === 3 ? 3 : 2,
-            level: s?.level === 'easy' ? 'easy' : 'normal',
+            level: normalizeLevel(s?.level),
             gods: !!s?.gods,
             myGod: GODS.includes(s?.myGod) ? s.myGod : 'random'
         };
@@ -60,7 +61,7 @@ export default class UI {
             minPlayers: 2,
             maxPlayers: 3,
             settings: [
-                { key: 'level', label: 'CPU の強さ', options: [{ value: 'easy', label: 'やさしい' }, { value: 'normal', label: 'ふつう' }] },
+                { key: 'level', label: 'CPU の強さ', options: [{ value: 'easy', label: 'やさしい' }, { value: 'normal', label: 'ふつう' }, { value: 'strong', label: 'つよい' }] },
                 { key: 'gods', label: '神の力（2人のとき）', options: [{ value: false, label: 'なし' }, { value: true, label: 'あり' }] }
             ],
             onStart: (controller) => this.beginGame(controller),
@@ -69,11 +70,6 @@ export default class UI {
             onExit: () => this.showTitle()
         });
         this.bind();
-        // 動きの速さ：CSS の動きの長さに倍率を掛け、「なし」なら動かさない
-        const applyScale = () => document.documentElement.style.setProperty('--motion-scale', String(Motion.speedScale()));
-        applyScale();
-        Motion.onSpeedChange(applyScale);
-        Motion.mountSpeedSetting($('motion-setting'), { label: '' });
         this.drawStaticArt();
     }
 

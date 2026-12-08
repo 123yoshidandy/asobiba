@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import Game, { COLORS, GOLD, countTokens } from '../public/js/game.js';
-import { chooseCpuCommand, runCpuStep, PROFILES } from '../public/js/cpu-player.js';
+import { chooseCpuCommand, runCpuStep, PROFILES, normalizeLevel, suggest } from '../public/js/cpu-player.js';
 import { players, tokens, snapshot } from './helpers.js';
 import { runMatches } from '../scripts/cpu-match.mjs';
 
@@ -83,6 +83,31 @@ describe('CPU', () => {
                 expect(game.applyCommand(game.current, command), `${JSON.stringify(command)} ${game.lastError}`).toBe(true);
             }
         });
+    });
+});
+
+describe('CPU の強さ', () => {
+    it('normalizeLevel：今の id はそのまま、旧い id は読み替え、不明な値は ふつう', () => {
+        ['easy', 'normal', 'strong'].forEach(id => expect(normalizeLevel(id)).toBe(id));
+        expect(normalizeLevel('hard')).toBe('strong');
+        expect(normalizeLevel('expert')).toBe('strong');
+        expect(normalizeLevel('practice')).toBe('easy');
+        [undefined, null, '', 'foo', 3, 'constructor'].forEach(v => expect(normalizeLevel(v)).toBe('normal'));
+    });
+
+    it('固定シードの対戦で、やさしい < ふつう < つよい の順に強い', () => {
+        const easy = runMatches({ games: 60, count: 2, profiles: ['easy', 'normal'] });
+        expect(easy.finished).toBe(60);
+        expect(easy.wins[0] / easy.finished).toBeLessThan(0.2);
+        const strong = runMatches({ games: 100, count: 2, profiles: ['normal', 'strong'] });
+        expect(strong.finished).toBe(100);
+        expect(strong.wins[1] / strong.finished).toBeGreaterThan(0.6);
+    });
+
+    it('ヒントは強さによらず ふつう と同じ手', () => {
+        const game = new Game(players(2), { seed: 9 });
+        const seat = game.current;
+        expect(suggest(game, seat)).toEqual(chooseCpuCommand(game, seat, PROFILES.normal));
     });
 });
 

@@ -60,4 +60,20 @@ describe('オンライン対戦のゲームの定義', () => {
         expect(ctx2.ignored).toBe(true);
         expect(game.players[1].isCPU).toBe(false);
     });
+
+    it('CPU の強さを部屋の設定に持ち、不明な値と設定のない旧い部屋は ふつう', () => {
+        expect(definition.settings.defaults()).toEqual({ level: 'normal' });
+        expect(definition.settings.validate({ level: 'strong' }, { level: 'normal' })).toEqual({ level: 'strong' });
+        expect(definition.settings.validate({ level: 'hard' }, { level: 'normal' })).toEqual({ level: 'strong' });
+        expect(definition.settings.validate({ level: 'xyz' }, { level: 'easy' })).toEqual({ level: 'normal' });
+        expect(definition.settings.validate({}, { level: 'easy' })).toEqual({ level: 'easy' });
+        const players = [{ name: 'A' }, { name: 'B', isCPU: true }];
+        const game = definition.create({ players, random: createRandom(5), settings: { level: 'easy' } });
+        expect(game.level).toBe('easy');
+        expect(definition.restore(JSON.parse(JSON.stringify(definition.persist(game)))).level).toBe('easy');
+        // 設定を持たない旧い部屋の保存も読める
+        const old = game.persist();
+        expect(definition.restore(JSON.parse(JSON.stringify(old))).level).toBe('normal');
+        expect(definition.create({ players, random: createRandom(5) }).level).toBe('normal');
+    });
 });

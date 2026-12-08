@@ -1,13 +1,13 @@
 import { describe, it, expect } from 'vitest';
 import Game from '../public/js/game.js';
-import { chooseCpuCommand, PROFILES } from '../public/js/cpu-player.js';
+import { chooseCpuCommand, PROFILES, normalizeLevel } from '../public/js/cpu-player.js';
 import { runMatches } from '../scripts/cpu-match.mjs';
 import { players, makeGame, setup, snapshot, card } from './helpers.js';
 
 describe('CPU', () => {
     [false, true].forEach(tactics => {
         it(`CPU だけの試合が、どの強さでも必ず終わる。選んだ手は必ず通る（戦術カード${tactics ? 'あり' : 'なし'}）`, () => {
-            ['easy', 'normal', 'random'].forEach(level => {
+            ['easy', 'normal', 'strong', 'random'].forEach(level => {
                 for (let seed = 1; seed <= 8; seed++) {
                     const game = new Game(players(true), { seed, tactics });
                     let steps = 0;
@@ -56,9 +56,19 @@ describe('CPU', () => {
         expect(chooseCpuCommand(game, 0, PROFILES.strong)).toEqual({ type: 'play', card: card('r9'), stone: 5 });
     });
 
-    it('強さの順に勝ちやすい（席を入れ替えて60試合）', () => {
-        const r = runMatches({ games: 60, a: 'normal', b: 'easy' });
-        expect(r.stuck).toBe(0);
-        expect(r.wins[0]).toBeGreaterThan(r.wins[1]);
+    it('やさしい < ふつう < つよい：強さの順に勝ちやすい（席を入れ替えた固定シードの対戦）', () => {
+        const easy = runMatches({ games: 40, a: 'normal', b: 'easy' });
+        expect(easy.stuck).toBe(0);
+        expect(easy.wins[0]).toBeGreaterThan(easy.wins[1] * 4);
+        const strong = runMatches({ games: 200, a: 'strong', b: 'normal' });
+        expect(strong.stuck).toBe(0);
+        expect(strong.wins[0]).toBeGreaterThan(strong.wins[1]);
+    });
+
+    it('旧い強さの id を、やさしい・ふつう・つよいに読み替える', () => {
+        expect(['easy', 'normal', 'strong'].map(normalizeLevel)).toEqual(['easy', 'normal', 'strong']);
+        expect(['hard', 'expert', 'master'].map(normalizeLevel)).toEqual(['strong', 'strong', 'strong']);
+        expect(['practice', 'novice', '見習い'].map(normalizeLevel)).toEqual(['easy', 'easy', 'easy']);
+        expect([undefined, null, 'ふしぎ', 'random'].map(normalizeLevel)).toEqual(['normal', 'normal', 'normal', 'normal']);
     });
 });

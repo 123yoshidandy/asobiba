@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import Game, { CARDS } from '../public/js/game.js';
 import { createGameView } from '../public/js/game-view.js';
-import { chooseCpuCommand, runCpuStep, suspicions, frontierDistance, targetGoals, PROFILES } from '../public/js/cpu-player.js';
+import { chooseCpuCommand, runCpuStep, suspicions, frontierDistance, targetGoals, PROFILES, normalizeLevel, suggest } from '../public/js/cpu-player.js';
 import { key, liveCells, cellEdges } from '../public/js/board.js';
 import { DIRS } from '../public/js/cards.js';
 import { players, pathCard, actionCard, setup, snapshot } from './helpers.js';
@@ -91,6 +91,31 @@ describe('CPU', () => {
         const rate = r.diggers / r.rounds;
         expect(rate).toBeGreaterThan(0.25);
         expect(rate).toBeLessThan(0.85);
+    });
+});
+
+describe('CPU の強さ', () => {
+    it('normalizeLevel：今の id はそのまま、旧い id は読み替え、不明な値は ふつう', () => {
+        ['easy', 'normal', 'strong'].forEach(id => expect(normalizeLevel(id)).toBe(id));
+        expect(normalizeLevel('hard')).toBe('strong');
+        expect(normalizeLevel('expert')).toBe('strong');
+        expect(normalizeLevel('practice')).toBe('easy');
+        [undefined, null, '', 'foo', 3, 'constructor'].forEach(v => expect(normalizeLevel(v)).toBe('normal'));
+    });
+
+    it('固定シードの3人戦（1席だけ変え、残りは ふつう）で、やさしい < 公平な取り分 < つよい', () => {
+        const share = (level) => {
+            const r = runMatches({ games: 40, count: 3, profiles: [level, 'normal', 'normal'] });
+            expect(r.finished).toBe(40);
+            return (r.wins[level] ?? 0) / r.finished;
+        };
+        expect(share('easy')).toBeLessThan(0.3);
+        expect(share('strong')).toBeGreaterThan(0.4);
+    }, 30000);
+
+    it('ヒントは強さによらず ふつう と同じ手', () => {
+        const game = new Game(players(4), { seed: 9 });
+        expect(suggest(game, game.current)).toEqual(chooseCpuCommand(game, game.current, PROFILES.normal));
     });
 });
 

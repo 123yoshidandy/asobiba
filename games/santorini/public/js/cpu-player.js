@@ -5,8 +5,10 @@
  * - 手番を、操作の列（動く→建てる、神の力の追加の操作を含む）として数え上げ、同じ結果になる列は1つにまとめる
  * - 局面の値打ち＝自分の職人の良さ − 相手（3人では一番良い相手）の職人の良さ
  *   職人の良さ：段の高さ・上れる先・2段にいて隣に3段がある（次に勝てる）・中央への近さ
- * - ふつう：相手（3人では次の人）の応手まで読む。やさしい：自分の番だけを読み、揺れが大きく、ときどき3番目までの手を選ぶ
- * - どちらも、すぐ勝てる手は見逃さない
+ * - ふつう：相手（3人では次の人）の応手まで読む
+ * - つよい：ふつうと同じ読みで、揺れをなくし、応手の枝を広く読む
+ * - やさしい：通る操作からほぼ無作為に選ぶ（1手ごとに15%だけ、ふつうの手）
+ * - ふつう・つよいは、すぐ勝てる手は見逃さない
  * - 置く番は、1人ずつ、中央に近く相手に近いマスを選ぶ
  * - 1手の考える時間は TIME_LIMIT_MS で打ち切る（安全弁）
  */
@@ -15,10 +17,20 @@ import { legalSteps, applyStep, NEIGHBORS, ownerAt, xOf, yOf, stepKey } from './
 import { createRandom } from './random.js';
 
 export const PROFILES = {
-    easy: { depth: 1, noise: 4, sloppy: 0.4, naive: true },
+    easy: { random: true, sensible: 0.15 }, // 通る手からほぼ無作為に選ぶ。sensible の確率でだけ、ふつうの手
     normal: { depth: 2, noise: 0.4, sloppy: 0 },
+    strong: { depth: 2, noise: 0, sloppy: 0, replyNodes: 300 },
     random: { random: true } // 通る手からでたらめに選ぶ（強さを測る比較用）
 };
+
+export const CPU_LEVELS = ['easy', 'normal', 'strong'];
+
+// 旧い強さの id（保存・部屋の設定に残っているもの）を今の3段階に直す
+const OLD_LEVELS = { hard: 'strong', expert: 'strong', master: 'strong', practice: 'easy', novice: 'easy', 見習い: 'easy' };
+export function normalizeLevel(id) {
+    if (CPU_LEVELS.includes(id)) return id;
+    return OLD_LEVELS[id] ?? 'normal';
+}
 
 export const TIME_LIMIT_MS = 800;
 const WIN = 100000;
@@ -140,8 +152,11 @@ export function chooseCpuTurn(game, seat = game.current, profile = PROFILES.norm
     if (game.isOver() || s.current !== seat) return [];
     const random = cpuRandom(game, seat);
     if (profile.random) {
-        const steps = game.legalSteps();
-        return [steps[Math.floor(random() * steps.length)]];
+        if (profile.sensible === undefined || random() >= profile.sensible) {
+            const steps = game.legalSteps();
+            return [steps[Math.floor(random() * steps.length)]];
+        }
+        profile = PROFILES.normal;
     }
     if (s.phase === 'place') return choosePlacement(game, random, profile);
     const deadline = Date.now() + TIME_LIMIT_MS;
@@ -156,7 +171,7 @@ export function chooseCpuTurn(game, seat = game.current, profile = PROFILES.norm
     const winning = turns.find(t => t.state.result?.winner === seat);
     if (winning) return winning.steps;
     let scored = turns.map(t => ({ ...t, score: evaluate(t.state, seat, !!profile.naive) }));
-    if ((profile.depth ?? 2) >= 2) scored = readReplies(scored, seat, deadline);
+    if ((profile.depth ?? 2) >= 2) scored = readReplies(scored, seat, deadline, profile.replyNodes ?? REPLY_NODES);
     const noisy = scored
         .map(x => ({ ...x, score: x.score + (random() - 0.5) * 2 * (profile.noise ?? 0) }))
         .sort((a, b) => b.score - a.score);
@@ -169,7 +184,7 @@ export function chooseCpuTurn(game, seat = game.current, profile = PROFILES.norm
 
 // 次の手番の人の応手を読む。その人は、自分から見た値打ちが一番高い手を選ぶとみなす
 // 2人なら、相手の一番良い手は自分の一番悪い手なので、自分の値打ちの最小で枝刈りする
-function readReplies(scored, seat, deadline) {
+function readReplies(scored, seat, deadline, replyNodes = REPLY_NODES) {
     scored.sort((a, b) => b.score - a.score);
     const out = [];
     let best = -Infinity;
@@ -185,7 +200,7 @@ function readReplies(scored, seat, deadline) {
             const twoPlayers = s.alive.filter(Boolean).length === 2;
             let mine = Infinity;
             let theirsBest = -Infinity;
-            for (const reply of enumerateTurns(s, { deadline, maxNodes: REPLY_NODES })) {
+            for (const reply of enumerateTurns(s, { deadline, maxNodes: replyNodes })) {
                 const after = reply.state;
                 const m = evaluate(after, seat);
                 if (twoPlayers) {

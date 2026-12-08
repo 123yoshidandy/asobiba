@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import Game from '../public/js/game.js';
-import { chooseCpuTurn, runCpuStep, PROFILES, evaluate, enumerateTurns } from '../public/js/cpu-player.js';
+import { chooseCpuTurn, runCpuStep, PROFILES, evaluate, enumerateTurns, normalizeLevel } from '../public/js/cpu-player.js';
 import { cellOf, stepKey, GODS } from '../public/js/rules.js';
 import { runMatches } from '../scripts/cpu-match.mjs';
 
@@ -19,7 +19,7 @@ function placed(game, workers, heights = {}) {
 
 describe('CPU', () => {
     it('2人でも3人でも、神があってもなくても、最後まで進む', () => {
-        for (const [profiles, gods, games] of [[['normal', 'easy'], null, 4], [['easy', 'easy'], 'all', 10], [['normal', 'easy', 'easy'], null, 3]]) {
+        for (const [profiles, gods, games] of [[['normal', 'easy'], null, 4], [['easy', 'easy'], 'all', 10], [['normal', 'easy', 'easy'], null, 3], [['strong', 'easy'], null, 3]]) {
             const r = runMatches({ games, profiles, gods });
             expect(r.long + r.stuck).toBe(0);
         }
@@ -47,8 +47,8 @@ describe('CPU', () => {
         }
     });
 
-    it('すぐ勝てる手は見逃さない（やさしいでも）', () => {
-        for (const level of ['easy', 'normal']) {
+    it('すぐ勝てる手は見逃さない（ふつう・つよい）', () => {
+        for (const level of ['normal', 'strong']) {
             for (let seed = 1; seed <= 5; seed++) {
                 const game = placed(cpuGame(2, seed), [[[0, 0], [4, 4]], [[2, 4], [4, 0]]], { [C(0, 0)]: 2, [C(1, 1)]: 3 });
                 const plan = chooseCpuTurn(game, 0, PROFILES[level]);
@@ -96,13 +96,30 @@ describe('CPU', () => {
         }
     });
 
-    it('ふつうは、やさしいに勝ち越す', () => {
+    it('旧い強さの id を、やさしい・ふつう・つよいに読み替える', () => {
+        expect(['easy', 'normal', 'strong'].map(normalizeLevel)).toEqual(['easy', 'normal', 'strong']);
+        expect(['hard', 'expert', 'master'].map(normalizeLevel)).toEqual(['strong', 'strong', 'strong']);
+        expect(['practice', 'novice', '見習い'].map(normalizeLevel)).toEqual(['easy', 'easy', 'easy']);
+        expect([undefined, null, 'ふしぎ', 'random'].map(normalizeLevel)).toEqual(['normal', 'normal', 'normal', 'normal']);
+    });
+
+    it('つよいは、ふつうに勝ち越す', () => {
+        vi.useFakeTimers({ toFake: ['Date'] });
+        try {
+            const r = runMatches({ games: 24, profiles: ['strong', 'normal'] });
+            expect(r.wins[0]).toBeGreaterThan(r.wins[1] * 2);
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it('ふつうは、やさしいに大きく勝ち越す', () => {
         // 考える時間の打ち切り（Date.now）で結果が変わらないように、時計を止めて、調べる局面の数の上限だけで読ませる
         // （マシンの速さに左右されず、同じシードなら同じ対局になる）
         vi.useFakeTimers({ toFake: ['Date'] });
         try {
             const r = runMatches({ games: 30, profiles: ['normal', 'easy'] });
-            expect(r.wins[0]).toBeGreaterThan(r.wins[1]);
+            expect(r.wins[0]).toBeGreaterThan(r.wins[1] * 4);
         } finally {
             vi.useRealTimers();
         }

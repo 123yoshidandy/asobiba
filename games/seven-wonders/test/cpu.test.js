@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import Game from '../public/js/game.js';
 import { createGameView } from '../public/js/game-view.js';
-import { runCpuRound, chooseCommand, scoreCandidates, LEVELS } from '../public/js/cpu-player.js';
+import { runCpuRound, chooseCommand, scoreCandidates, normalizeLevel, LEVELS } from '../public/js/cpu-player.js';
 import { setupGame, city, snapshot, players, id } from './helpers.js';
 
 const cpus = n => players(n).map(p => ({ ...p, isCPU: true }));
@@ -20,6 +20,29 @@ describe('CPU', () => {
                 expect(snapshot(Game.replay(cpus(n), game.options, game.commands))).toBe(snapshot(game));
             }
         }
+    });
+
+    it('旧い強さの id を、やさしい・ふつう・つよいに読み替える', () => {
+        expect(['easy', 'normal', 'strong'].map(normalizeLevel)).toEqual(['easy', 'normal', 'strong']);
+        expect(['hard', 'expert', 'master'].map(normalizeLevel)).toEqual(['strong', 'strong', 'strong']);
+        expect(['practice', 'novice', '見習い'].map(normalizeLevel)).toEqual(['easy', 'easy', 'easy']);
+        expect([undefined, null, 'ふしぎ', 'random'].map(normalizeLevel)).toEqual(['normal', 'normal', 'normal', 'normal']);
+    });
+
+    it('やさしい < ふつう < つよい：固定シードの3人戦で、平均点がこの順になる', () => {
+        const levels = ['easy', 'normal', 'strong'];
+        const total = Object.fromEntries(levels.map(l => [l, 0]));
+        const games = 12;
+        for (let g = 0; g < games; g++) {
+            const seatLevels = levels.map((_, i) => levels[(i + g) % 3]);
+            const game = new Game(cpus(3), { seed: 9000 + g });
+            let steps = 0;
+            while (!game.isOver() && steps++ < 100) runCpuRound(game, seat => seatLevels[seat]);
+            expect(game.isOver()).toBe(true);
+            game.scores.forEach((s, seat) => { total[seatLevels[seat]] += s.total; });
+        }
+        expect(total.easy).toBeLessThan(total.normal * 0.7);
+        expect(total.normal).toBeLessThan(total.strong);
     });
 
     it('ほかの人の手札をのぞかない（ビューが同じなら、隠れた手札が違っても同じ手）', () => {

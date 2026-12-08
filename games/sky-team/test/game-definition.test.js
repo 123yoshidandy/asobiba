@@ -60,6 +60,6 @@ describe('オンライン対戦用のゲームの定義', () => {
 
     it('設定は決まった値だけを受け付ける', () => {
         expect(() => definition.settings.validate({ airport: 'XXX' }, definition.settings.defaults())).toThrow();
-        expect(() => definition.settings.validate({ cpuLevel: 'max' }, definition.settings.defaults())).toThrow();
+        expect(definition.settings.validate({ cpuLevel: 'hard' }, definition.settings.defaults()).cpuLevel).toBe('strong');
     });
 });

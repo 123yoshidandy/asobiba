@@ -1,7 +1,7 @@
 /**
  * CPU 同士を多数回対戦させて、強さごとの勝率・ラウンドの数・挑戦の成功率を数える
  * 席の並びは試合ごとにずらす（最初に始める人の有利をならす）
- * 使い方: node scripts/cpu-match.mjs [試合数] [席ごとの強さ（normal,easy,...）]
+ * 使い方: node scripts/cpu-match.mjs [試合数] [席ごとの強さ（easy,normal,strong,...）]
  *   例: node scripts/cpu-match.mjs 200 normal,easy,easy,easy
  */
 
@@ -46,7 +46,7 @@ export function runMatches({ games, profiles, seedBase = 1 }) {
 if (import.meta.url === `file://${process.argv[1]}`) {
     const games = Number(process.argv[2] ?? 100);
     const profiles = (process.argv[3] ?? 'normal,easy,easy').split(',');
-    if (profiles.length < 3 || profiles.length > 6 || profiles.some(p => !PROFILES[p])) throw new Error('3〜6席の強さ（easy・normal・random）');
+    if (profiles.length < 3 || profiles.length > 6 || profiles.some(p => !PROFILES[p])) throw new Error('3〜6席の強さ（easy・normal・strong・random）');
     const started = Date.now();
     const r = runMatches({ games, profiles });
     const avg = (list) => (list.reduce((s, v) => s + v, 0) / Math.max(1, list.length)).toFixed(1);

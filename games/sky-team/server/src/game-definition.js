@@ -7,7 +7,7 @@
 
 import Game, { PLAYERS } from '../../public/js/game.js';
 import { createGameView } from '../../public/js/game-view.js';
-import { runCpuStep, cpuSeatsToAct, CPU_LEVELS } from '../../public/js/cpu-player.js';
+import { runCpuStep, cpuSeatsToAct, normalizeLevel } from '../../public/js/cpu-player.js';
 import { AIRPORT_KEYS } from '../../public/js/rules.js';
 
 // 端末から届いた操作は、決まった種類と項目だけを取り出す
@@ -30,14 +30,13 @@ export default {
         validate: (patch, current) => {
             const next = { ...current, ...patch };
             if (!AIRPORT_KEYS.includes(next.airport)) throw new Error('空港が正しくありません');
-            if (!CPU_LEVELS.includes(next.cpuLevel)) throw new Error('CPU の強さが正しくありません');
-            return { airport: next.airport, cpuLevel: next.cpuLevel };
+            return { airport: next.airport, cpuLevel: normalizeLevel(next.cpuLevel) };
         }
     },
 
     create: ({ players, settings, random }) => new Game(
         players.map(p => ({ name: p.name, isCPU: !!p.isCPU })),
-        { seed: Math.floor(random() * 2 ** 32), airport: settings.airport, cpuLevel: settings.cpuLevel }
+        { seed: Math.floor(random() * 2 ** 32), airport: settings.airport, cpuLevel: normalizeLevel(settings.cpuLevel) }
     ),
     persist: game => ({
         players: game.players.map(p => ({ name: p.name, isCPU: p.isCPU })),

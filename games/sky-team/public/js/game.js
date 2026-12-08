@@ -6,6 +6,11 @@
  */
 
 import { createRandom } from './random.js';
+
+export const CPU_LEVELS = ['easy', 'normal', 'strong'];
+// 旧い強さの名前（hard など）を今の名前に読み替える（保存・部屋の設定・画面で読むときに通す）
+const OLD_LEVELS = { hard: 'strong', expert: 'strong', master: 'strong', practice: 'easy', novice: 'easy' };
+export const normalizeLevel = (id) => (CPU_LEVELS.includes(id) ? id : (OLD_LEVELS[id] ?? 'normal'));
 import {
     createBoard, cloneBoard, canPlaceWithReserve, place, endRound, firstSeatOf, SLOT_IDS, SLOTS, AIRPORTS
 } from './rules.js';
@@ -18,7 +23,7 @@ export default class Game {
     constructor(players, options = {}) {
         if (players.length !== PLAYERS) throw new Error('スカイチームは2人で遊びます');
         this.players = players.map((p, id) => ({ id, name: p.name, isCPU: !!p.isCPU }));
-        this.options = { seed: options.seed >>> 0, airport: AIRPORTS[options.airport] ? options.airport : 'YUL', cpuLevel: options.cpuLevel ?? 'normal' };
+        this.options = { seed: options.seed >>> 0, airport: AIRPORTS[options.airport] ? options.airport : 'YUL', cpuLevel: normalizeLevel(options.cpuLevel) };
         this.random = createRandom(this.options.seed);
         this.board = createBoard(this.options.airport);
         this.dice = [[], []];

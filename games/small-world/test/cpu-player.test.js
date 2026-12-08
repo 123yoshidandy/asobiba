@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import Game, { COMMAND_FIELDS } from '../public/js/game.js';
 import { RACE_IDS, POWER_IDS } from '../public/js/data.js';
-import { runCpuStep } from '../public/js/cpu-player.js';
+import { runCpuStep, normalizeLevel } from '../public/js/cpu-player.js';
 import { createRandom } from '../public/js/random.js';
 import { playMatch, runMatches } from '../scripts/cpu-match.mjs';
 import { players, snapshot } from './helpers.js';
@@ -9,7 +9,7 @@ import { players, snapshot } from './helpers.js';
 describe('CPU だけの試合', () => {
     it.each([2, 3, 4, 5])('%i人：最後まで進み、記録から同じ結果を再現できる', (n) => {
         for (let seed = 1; seed <= 8; seed++) {
-            const levels = Array.from({ length: n }, (_, i) => (i % 2 ? 'easy' : 'normal'));
+            const levels = Array.from({ length: n }, (_, i) => (['easy', 'normal', 'strong'][i % 3]));
             const game = playMatch({ profiles: levels, seed });
             expect(game.isOver()).toBe(true);
             expect(game.winners.length).toBeGreaterThan(0);
@@ -40,12 +40,21 @@ describe('CPU だけの試合', () => {
         expect([...powers].sort()).toEqual([...POWER_IDS].sort());
     });
 
-    it('ふつうは、やさしいより勝つ', () => {
-        const two = runMatches({ games: 120, profiles: ['normal', 'easy'] });
-        expect(two.finished).toBe(120);
-        expect(two.wins[0] / two.finished).toBeGreaterThan(0.6);
-        const three = runMatches({ games: 120, profiles: ['easy', 'easy', 'normal'] });
-        expect(three.wins[2] / three.finished).toBeGreaterThan(0.4);
+    it('やさしい < ふつう < つよい：固定シードの対戦で、この順に勝つ', () => {
+        const two = runMatches({ games: 60, profiles: ['normal', 'easy'] });
+        expect(two.finished).toBe(60);
+        expect(two.wins[0] / two.finished).toBeGreaterThan(0.9);
+        const three = runMatches({ games: 60, profiles: ['easy', 'easy', 'normal'] });
+        expect(three.wins[2] / three.finished).toBeGreaterThan(0.8);
+        const four = runMatches({ games: 400, profiles: ['strong', 'normal', 'normal', 'normal'], seedBase: 8000 });
+        expect(four.wins[0] / four.finished).toBeGreaterThan(0.27); // 公平なら 25%
+    }, 120000);
+
+    it('旧い強さの id を、やさしい・ふつう・つよいに読み替える', () => {
+        expect(['easy', 'normal', 'strong'].map(normalizeLevel)).toEqual(['easy', 'normal', 'strong']);
+        expect(['hard', 'expert', 'master'].map(normalizeLevel)).toEqual(['strong', 'strong', 'strong']);
+        expect(['practice', 'novice', '見習い'].map(normalizeLevel)).toEqual(['easy', 'easy', 'easy']);
+        expect([undefined, null, 'ふしぎ'].map(normalizeLevel)).toEqual(['normal', 'normal', 'normal']);
     });
 });
 

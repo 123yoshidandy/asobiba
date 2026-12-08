@@ -4,6 +4,7 @@
  */
 
 import LocalGameController from './game-controller.js';
+import { normalizeLevel } from './game.js';
 import { createSeed } from './random.js';
 import { helpMarkup } from './help.js';
 import { music } from './music.js';
@@ -41,6 +42,7 @@ const store = {
 const escapeHtml = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 let settings = { role: 0, airport: 'YUL', level: 'normal', ...store.load(KEYS.settings) };
+settings.level = normalizeLevel(settings.level);
 if (!AIRPORTS[settings.airport]) settings.airport = 'YUL';
 let scene = 'title';
 let controller = null;
@@ -70,7 +72,7 @@ const online = new NetplayLobby({
     maxPlayers: PLAYERS,
     settings: [
         { key: 'airport', label: '空港', options: AIRPORT_KEYS.map(key => ({ value: key, label: AIRPORTS[key].name })) },
-        { key: 'cpuLevel', label: 'CPU の強さ', options: [{ value: 'easy', label: 'やさしい' }, { value: 'normal', label: 'ふつう' }, { value: 'hard', label: 'つよい' }] }
+        { key: 'cpuLevel', label: 'CPU の強さ', options: [{ value: 'easy', label: 'やさしい' }, { value: 'normal', label: 'ふつう' }, { value: 'strong', label: 'つよい' }] }
     ],
     onStart: next => beginGame(next),
     onUpdate: () => onUpdate(),
@@ -581,8 +583,6 @@ function setupDialogs() {
         });
     });
     $('help').innerHTML = helpMarkup();
-    Motion.mountSpeedSetting($('motion-setting'), { label: '' });
-    Motion.mountSpeedSetting($('motion-setting-help'), { label: '動き' });
 }
 
 function showResult() {

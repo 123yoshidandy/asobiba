@@ -115,7 +115,7 @@ a.link { display: inline-flex; align-items: center; }
 .racer-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .racer.me .racer-name { font-weight: 700; }
 .racer-bar { height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; }
-.racer-bar i { display: block; height: 100%; background: var(--accent); border-radius: 4px; transition: width .3s; }
+.racer-bar i { display: block; height: 100%; background: var(--accent); border-radius: 4px; transition: width calc(.3s * var(--motion-scale, 1)); }
 .racer.cpu .racer-bar i { background: var(--ink-soft); }
 .racer-time { text-align: right; font-variant-numeric: tabular-nums; color: var(--ink-soft); }
 .status { display: flex; align-items: center; gap: 6px; padding: 4px 12px; min-height: 34px; }

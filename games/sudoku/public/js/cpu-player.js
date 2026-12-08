@@ -10,11 +10,17 @@
 import { getType } from './puzzles/registry.js';
 
 export const CPU_LEVELS = [
-    { id: 'easy', label: 'やさしい', factor: 1.8 },
+    { id: 'easy', label: 'やさしい', factor: 3.5 },
     { id: 'normal', label: 'ふつう', factor: 1 },
-    { id: 'hard', label: 'つよい', factor: 0.55 }
+    { id: 'strong', label: 'つよい', factor: 0.55 }
 ];
 export const CPU_LEVEL_IDS = CPU_LEVELS.map(level => level.id);
+
+// 保存・部屋の設定から読んだ強さの名前を、今の3つに直す（昔の hard・expert は strong。知らない名前は normal）
+export function normalizeLevel(id) {
+    if (id === 'hard' || id === 'expert') return 'strong';
+    return CPU_LEVEL_IDS.includes(id) ? id : 'normal';
+}
 const THINK_SECONDS = 4;
 const MAX_STEPS = 3000;
 
@@ -38,7 +44,7 @@ export function hintSteps(typeId, puzzle) {
 
 // 問題ごとに、CPU が解くのにかかる時間（ミリ秒）。entries は [{ type, puzzle }]
 export function cpuDurations(entries, levelId, random) {
-    const level = CPU_LEVELS.find(l => l.id === levelId) ?? CPU_LEVELS[1];
+    const level = CPU_LEVELS.find(l => l.id === normalizeLevel(levelId));
     return entries.map(({ type, puzzle }) => {
         const seconds = THINK_SECONDS + hintSteps(type, puzzle) * getType(type).cpuSecondsPerStep;
         return Math.round(seconds * 1000 * level.factor * (0.8 + random() * 0.4));

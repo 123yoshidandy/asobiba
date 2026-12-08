@@ -12,7 +12,7 @@ import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-stats.js';
 import { getServerUrl, GAME } from './online-config.js';
 import { MIN_PLAYERS as ONLINE_MIN, MAX_PLAYERS as ONLINE_MAX } from './game.js';
-import { CPU_LEVELS, bestBuildingPay } from './cpu-player.js';
+import { normalizeLevel, bestBuildingPay } from './cpu-player.js';
 import { finalBonus, multiplierCounts, multiplierBase } from './scoring.js';
 import { symbolsSvg, sym, civCardHtml, buildingFaceHtml, buildingText, cardText, dieHtml, amountHtml } from './art.js';
 import { helpHtml, titleArtHtml } from './help.js';
@@ -43,10 +43,10 @@ function loadSettings() {
         const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
         return {
             count: [2, 3, 4].includes(saved.count) ? saved.count : 3,
-            level: CPU_LEVELS.includes(saved.level) ? saved.level : 'easy'
+            level: saved.level ? normalizeLevel(saved.level) : 'normal'
         };
     } catch {
-        return { count: 3, level: 'easy' };
+        return { count: 3, level: 'normal' };
     }
 }
 
@@ -119,7 +119,6 @@ export default class UI {
             }
         });
         this.bindStatic();
-        Motion.mountSpeedSetting($('#motion-setting'), { label: '' });
     }
 
     // ---- 画面の切り替え ----

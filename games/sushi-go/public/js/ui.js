@@ -9,7 +9,7 @@ import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-stats.js';
 import { getServerUrl, GAME } from './online-config.js';
 import { MIN_PLAYERS as ONLINE_MIN, MAX_PLAYERS as ONLINE_MAX } from './game.js';
-import { CPU_LEVELS } from './cpu-player.js';
+import { normalizeLevel } from './cpu-player.js';
 import { symbolsSvg, cardHtml, miniHtml, icon } from './art.js';
 import { makiIcons } from './scoring.js';
 import { music } from './music.js';
@@ -28,10 +28,10 @@ function loadSettings() {
         const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
         return {
             count: [2, 3, 4, 5].includes(saved.count) ? saved.count : 4,
-            level: CPU_LEVELS.includes(saved.level) ? saved.level : 'easy'
+            level: saved.level ? normalizeLevel(saved.level) : 'normal'
         };
     } catch {
-        return { count: 4, level: 'easy' };
+        return { count: 4, level: 'normal' };
     }
 }
 
@@ -79,8 +79,6 @@ export default class UI {
             }
         });
         this.bindStatic();
-        Motion.mountSpeedSetting($('#motion-setting'), { label: '' });
-        Motion.mountSpeedSetting($('#motion-setting-help'), { label: '' });
         this.renderTitleArt();
         this.renderHelp();
     }

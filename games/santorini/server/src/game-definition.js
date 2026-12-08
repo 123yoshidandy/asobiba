@@ -9,9 +9,8 @@
 
 import Game, { PLAYER_COUNTS, COMMAND_FIELDS } from '../../public/js/game.js';
 import { createGameView } from '../../public/js/game-view.js';
-import { runCpuStep, isCpuTurn, PROFILES } from '../../public/js/cpu-player.js';
+import { runCpuStep, isCpuTurn, PROFILES, normalizeLevel } from '../../public/js/cpu-player.js';
 
-const LEVELS = ['easy', 'normal'];
 
 export default {
     minPlayers: 2,
@@ -24,7 +23,7 @@ export default {
     settings: {
         defaults: () => ({ level: 'normal', gods: false }),
         validate: (patch, current) => ({
-            level: LEVELS.includes(patch?.level) ? patch.level : current.level,
+            level: typeof patch?.level === 'string' ? normalizeLevel(patch.level) : current.level,
             gods: typeof patch?.gods === 'boolean' ? patch.gods : current.gods
         })
     },
@@ -35,13 +34,13 @@ export default {
     create: ({ players, random, settings }) => {
         const gods = settings?.gods && players.length === 2 ? players.map(() => 'random') : null;
         const game = new Game(players, { seed: Math.floor(random() * 2 ** 32), gods });
-        game.level = LEVELS.includes(settings?.level) ? settings.level : 'normal';
+        game.level = normalizeLevel(settings?.level);
         return game;
     },
 
     // 保存するのは記録だけ。読み込むたびに記録から再現する
     persist: (game) => ({ ...game.persist(), level: game.level }),
-    restore: (saved) => Object.assign(Game.replay(saved.players, saved.options, saved.commands), { level: saved.level ?? 'normal' }),
+    restore: (saved) => Object.assign(Game.replay(saved.players, saved.options, saved.commands), { level: normalizeLevel(saved.level) }),
 
     view: (game, seat, { since } = {}) => createGameView(game, seat, { since: since ?? 0 }),
     spectatorView: (game, { since } = {}) => createGameView(game, null, { since: since ?? 0 }),
@@ -64,7 +63,7 @@ export default {
     // CPU の手番なら、番の終わりまで進める
     cpu: {
         needsStep: (game) => isCpuTurn(game),
-        step: (game) => runCpuStep(game, game.current, PROFILES[game.level ?? 'normal']),
+        step: (game) => runCpuStep(game, game.current, PROFILES[normalizeLevel(game.level)]),
         progress: (game) => game.commands.length
     },
 

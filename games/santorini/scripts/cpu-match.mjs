@@ -57,7 +57,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     const profiles = (process.argv[3] ?? 'normal,easy').split(',');
     const godArg = process.argv[4] ?? '-';
     const gods = godArg === '-' ? null : godArg === 'all' ? 'all' : godArg.split(',').map(g => g === '-' ? null : g);
-    if (![2, 3].includes(profiles.length) || profiles.some(p => !PROFILES[p])) throw new Error('強さを2つか3つ（easy・normal・random）');
+    if (![2, 3].includes(profiles.length) || profiles.some(p => !PROFILES[p])) throw new Error('強さを2つか3つ（easy・normal・strong・random）');
     const started = Date.now();
     const r = runMatches({ games, profiles, gods });
     const avg = (list) => (list.reduce((s, v) => s + v, 0) / Math.max(1, list.length)).toFixed(1);

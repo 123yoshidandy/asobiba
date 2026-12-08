@@ -13,7 +13,7 @@ import {
     OBJECTIVES, STRUCTURE_BONUSES, structureBonusOf, terrainName, WORKERS_MAX
 } from './rules.js';
 import { MIN_PLAYERS, MAX_PLAYERS } from './game.js';
-import { LEVELS } from './cpu-player.js';
+import { LEVELS, normalizeLevel } from './cpu-player.js';
 import LocalGameController, { loadSavedGame, clearSavedGame } from './game-controller.js';
 import BoardView, { RES_COLORS, RES_GLYPH } from './board-view.js';
 import { music } from './music.js';
@@ -46,7 +46,7 @@ function loadSettings() {
         const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
         return {
             cpus: Number.isInteger(saved.cpus) && saved.cpus >= MIN_PLAYERS - 1 && saved.cpus <= MAX_PLAYERS - 1 ? saved.cpus : fallback.cpus,
-            level: Object.hasOwn(LEVELS, saved.level) ? saved.level : fallback.level,
+            level: normalizeLevel(saved.level),
             faction: saved.faction === 'random' || FACTION_KEYS.includes(saved.faction) ? saved.faction : fallback.faction,
             mat: saved.mat === 'random' || MAT_KEYS.includes(saved.mat) ? saved.mat : fallback.mat
         };
@@ -105,7 +105,6 @@ export default class UI {
             onExit: () => this.showTitle()
         });
         this.bindStatic();
-        Motion.mountSpeedSetting($('#motion-setting'), { label: '' });
     }
 
     // ---- タイトル ----

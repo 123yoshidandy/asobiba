@@ -10,7 +10,7 @@
 import { isClan, isTactic, isJoker, WILDS, MODES, TACTICS, TACTIC_NAMES, COLOR_NAMES, wildChoices, cardLabel } from './game.js';
 import { KIND_NAMES, kindOf, COLORS } from './formation.js';
 import LocalGameController, { loadSavedGame, clearSavedGame, CPU_STEP_DELAY_MS } from './game-controller.js';
-import { LEVELS } from './cpu-player.js';
+import { normalizeLevel } from './cpu-player.js';
 import { symbolsSvg, cardHtml, chipHtml, cardBackHtml, shape, TACTIC_MARKS } from './art.js';
 import { captureAnchors, playEvents } from './animator.js';
 import * as Motion from './motion/motion.js';
@@ -43,7 +43,7 @@ const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&am
 function load(key, allowed, fallback) {
     try {
         const value = localStorage.getItem(key);
-        return allowed.includes(value) ? value : fallback;
+        return value === null ? fallback : (allowed === null || allowed.includes(value) ? value : fallback);
     } catch {
         return fallback;
     }
@@ -60,14 +60,9 @@ export default class UI {
         this.controller = null;
         this.view = null;
         this.lastSeq = 0;
-        this.level = load(LEVEL_KEY, LEVELS, 'normal');
+        this.level = normalizeLevel(load(LEVEL_KEY, null, 'normal'));
         this.tactics = load(TACTICS_KEY, ['on', 'off'], 'off');
         this.prevHand = [];
-        // 動きの速さ：カードの動きの長さに倍率を掛け、「なし」なら動かさない
-        const applyScale = () => document.documentElement.style.setProperty('--motion-scale', String(Motion.speedScale()));
-        applyScale();
-        Motion.onSpeedChange(applyScale);
-        Motion.mountSpeedSetting(document.querySelector('#motion-setting'), { label: '' });
         this.resetSelection();
         $('#symbols').innerHTML = symbolsSvg();
         // オンライン対戦（入口とロビーは netplay-lobby.js の画面）。2人で、足りない席は CPU

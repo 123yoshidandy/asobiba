@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import Game from '../public/js/game.js';
-import { chooseCommand, isCpuTurn } from '../public/js/cpu-player.js';
+import { chooseCommand, isCpuTurn, normalizeLevel } from '../public/js/cpu-player.js';
 import { playMatch, runMatches, MAX_STEPS } from '../scripts/cpu-match.mjs';
 import { setHand, setTableau } from './helpers.js';
 
@@ -9,7 +9,7 @@ const cpuGame = (n) => new Game([{ name: 'A' }, ...Array.from({ length: n - 1 },
 describe('CPU どうしの試合', () => {
     it('人数・強さ・シードを変えても、止まらずに最後まで進む', () => {
         for (let count = 2; count <= 5; count++) {
-            for (const mix of [['normal'], ['easy'], ['easy', 'normal']]) {
+            for (const mix of [['normal'], ['easy'], ['strong'], ['easy', 'normal', 'strong']]) {
                 const levels = Array.from({ length: count }, (_, i) => mix[i % mix.length]);
                 for (let seed = 1; seed <= 20; seed++) {
                     const game = playMatch({ count, levels, seed });
@@ -23,7 +23,21 @@ describe('CPU どうしの試合', () => {
     it('ふつうは、やさしいに勝ち越す', () => {
         const r = runMatches({ games: 200, count: 2, levels: ['easy', 'normal'] });
         expect(r.stuck).toBe(0);
-        expect(r.wins[1]).toBeGreaterThan(140);
+        expect(r.wins[1]).toBeGreaterThan(170);
+    });
+
+    it('やさしい < ふつう < つよい（4人戦の勝率）', () => {
+        const r = runMatches({ games: 300, count: 4, levels: ['easy', 'normal', 'strong', 'normal'] });
+        expect(r.stuck).toBe(0);
+        expect(r.wins[1] + r.wins[3]).toBeGreaterThan(r.wins[0] * 3);
+        expect(r.wins[2]).toBeGreaterThan(r.wins[1]);
+        expect(r.wins[2]).toBeGreaterThan(r.wins[3]);
+    });
+
+    it('旧い強さの名前を3つに読み替える', () => {
+        expect(['easy', 'practice', 'novice', '見習い'].map(normalizeLevel)).toEqual(['easy', 'easy', 'easy', 'easy']);
+        expect(['strong', 'hard', 'expert', 'master'].map(normalizeLevel)).toEqual(['strong', 'strong', 'strong', 'strong']);
+        expect(['normal', undefined, null, 'ほか'].map(normalizeLevel)).toEqual(['normal', 'normal', 'normal', 'normal']);
     });
 });
 

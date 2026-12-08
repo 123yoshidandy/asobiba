@@ -11,6 +11,11 @@
  *
  * 金鉱掘り：金に近づく道を置く。金の場所が分からなければ地図を使う。疑わしい人を壊し、信用できる人を直す
  * お邪魔者：道がゴールから遠いうちは、金鉱掘りのふりをすることが多い。近づくほど、行き止まり・壊す・落盤で邪魔をする
+ *
+ * 強さはタイトルで選ぶ（既定はふつう）
+ * - easy（やさしい）：1手ごとに85% は通る手からでたらめに選び、残りの15% だけふつうと同じ判断をする
+ * - normal（ふつう）：評価に揺れがあり、ときどき2番目の手を選ぶ（強すぎないように）
+ * - strong（つよい）：揺れがほとんどなく、金鉱掘りのときは、この手でゴールに道がつながるなら取りにいく（見つけた人が金を先に選べる）
  */
 
 import { CARDS, GOAL_POSITIONS, DIRS, START_POS } from './cards.js';
@@ -19,10 +24,21 @@ import { createGameView } from './game-view.js';
 import { createRandom } from './random.js';
 
 export const PROFILES = {
+    easy: { noise: 0.5, secondBest: 0.2, disguise: 0.7, randomRate: 0.85 },
     normal: { noise: 0.5, secondBest: 0.2, disguise: 0.7 },
-    strong: { noise: 0.05, secondBest: 0, disguise: 0.5 },
+    strong: { noise: 0.05, secondBest: 0, disguise: 0.5, finder: 8 },
     random: { random: true } // 通る手からでたらめに選ぶ（強さを測る比較用）
 };
+
+// 画面で選ぶ強さ
+export const LEVELS = { easy: 'やさしい', normal: 'ふつう', strong: 'つよい' };
+
+// 旧い強さの id（hard・expert・practice など）や不明な値を、今の id に読み替える（保存した設定や遊びかけ・部屋の設定を読むときに通す）
+const LEVEL_ALIASES = { hard: 'strong', expert: 'strong', master: 'strong', practice: 'easy', novice: 'easy', '見習い': 'easy' };
+export function normalizeLevel(id) {
+    if (Object.hasOwn(LEVELS, id)) return id;
+    return Object.hasOwn(LEVEL_ALIASES, id) ? LEVEL_ALIASES[id] : 'normal';
+}
 
 const FAR = 20;                 // 道の先端がないときの距離
 const NEAR = 4;                 // これより近いと、お邪魔者が本気で邪魔をする
@@ -123,7 +139,7 @@ export function chooseCpuCommand(game, seat = game.current, profile = PROFILES.n
     const view = createGameView(game, seat, { since: game.logs.length });
     const random = cpuRandom(game, seat);
     const candidates = candidateActions(view, random, profile);
-    if (profile.random) {
+    if (profile.random || (profile.randomRate && random() < profile.randomRate)) {
         // 出せるカードがなければ、捨てる手から選ぶ
         const playable = candidates.filter(c => !c.fallback);
         const pool = playable.length ? playable : candidates;
@@ -173,6 +189,8 @@ function candidateActions(view, random, profile) {
                     // 金鉱掘り（とふりをするお邪魔者）：先端を縮める道。行き止まりは置かない
                     score = gain * 2 - (card.connected ? 0 : 3) + (disguised ? -Math.max(0, gain - 1) * 1.5 : 0);
                     if (!saboteur && reachesKnownGold(after, view, x, y)) score += 20;
+                    // つよい：まだめくれていない目指すゴールに、この手で道がつながるなら取りにいく（見つけた人が金を先に選べる）
+                    else if (!saboteur && profile.finder && targets.some(g => reachesGoal(after, view, x, y, g))) score += profile.finder;
                 } else if (distance <= NEAR) {
                     // お邪魔者（ゴールが近い）：先端を延ばさない・ふさぐ道
                     score = -gain * 4 + (card.connected ? 0 : 3) - 1;
@@ -238,8 +256,13 @@ function discardValue(card, saboteur) {
 // 道を置いた結果、地図で金と分かっているゴールに届くか
 function reachesKnownGold(board, view, x, y) {
     const gold = Object.entries(view.knownGoals).find(([, v]) => v === 'gold');
-    if (!gold) return false;
-    const [gx, gy] = view.goals[Number(gold[0])].pos;
+    return gold ? reachesGoal(board, view, x, y, Number(gold[0])) : false;
+}
+
+// 道を置いた結果、そのゴールに届くか（置いた道が入口からつながり、ゴールの側に口がある）
+function reachesGoal(board, view, x, y, goal) {
+    if (view.goals[goal].revealed) return false;
+    const [gx, gy] = view.goals[goal].pos;
     if (Math.abs(gx - x) + Math.abs(gy - y) !== 1) return false;
     const live = liveCells(board, view.goals);
     if (!live.has(key(x, y))) return false;

@@ -7,6 +7,7 @@ import { CARDS, NOBLES, COLORS, GOLD, TOKEN_COLORS, LEVELS, RESERVE_LIMIT, canAf
 import { COLOR_NAMES } from './cards.js';
 import LocalGameController, { loadSavedGame, clearSavedGame, CPU_STEP_DELAY_MS } from './game-controller.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
+import { normalizeLevel, CPU_LEVELS } from './cpu-player.js';
 import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-stats.js';
 import { getServerUrl, GAME } from './online-config.js';
 import { MIN_PLAYERS as ONLINE_MIN, MAX_PLAYERS as ONLINE_MAX } from './game.js';
@@ -26,9 +27,9 @@ const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&am
 function loadSettings() {
     try {
         const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
-        return { count: [2, 3, 4].includes(saved.count) ? saved.count : 2 };
+        return { count: [2, 3, 4].includes(saved.count) ? saved.count : 2, level: normalizeLevel(saved.level) };
     } catch {
-        return { count: 2 };
+        return { count: 2, level: 'normal' };
     }
 }
 
@@ -65,7 +66,7 @@ export default class UI {
             cpuStepDelayMs: CPU_STEP_DELAY_MS,
             minPlayers: ONLINE_MIN,
             maxPlayers: ONLINE_MAX,
-            settings: [],
+            settings: [{ key: 'level', label: 'CPU の強さ', options: Object.entries(CPU_LEVELS).map(([value, label]) => ({ value, label })) }],
             onStart: (controller) => this.beginGame(controller),
             onUpdate: () => this.render(),
             onError: (message) => {
@@ -78,11 +79,6 @@ export default class UI {
             }
         });
         this.bindStatic();
-        // 動きの速さ：CSS の動きの長さに倍率を掛け、「なし」なら動かさない
-        const applyScale = () => document.documentElement.style.setProperty('--motion-scale', String(Motion.speedScale()));
-        applyScale();
-        Motion.onSpeedChange(applyScale);
-        Motion.mountSpeedSetting($('#motion-setting'), { label: '' });
         this.renderTitleArt();
         this.renderHelpPictures();
     }
@@ -148,7 +144,7 @@ export default class UI {
     newGame() {
         const count = this.settings.count;
         const players = [{ name: currentUser() || 'あなた', isCPU: false }, ...CPU_NAMES.slice(0, count - 1).map(name => ({ name, isCPU: true }))];
-        this.startGame({ players, options: {} });
+        this.startGame({ players, options: {}, level: this.settings.level });
     }
 
     stopGame() {
@@ -167,6 +163,13 @@ export default class UI {
             const button = event.target.closest('button[data-count]');
             if (!button) return;
             this.settings.count = Number(button.dataset.count);
+            saveSettings(this.settings);
+            this.renderCountSelect();
+        });
+        $('#cpu-level').addEventListener('click', (event) => {
+            const button = event.target.closest('button[data-level]');
+            if (!button) return;
+            this.settings.level = normalizeLevel(button.dataset.level);
             saveSettings(this.settings);
             this.renderCountSelect();
         });
@@ -238,6 +241,9 @@ export default class UI {
     renderCountSelect() {
         document.querySelectorAll('#player-count button').forEach(button => {
             button.setAttribute('aria-checked', String(Number(button.dataset.count) === this.settings.count));
+        });
+        document.querySelectorAll('#cpu-level button').forEach(button => {
+            button.setAttribute('aria-checked', String(button.dataset.level === this.settings.level));
         });
     }
 

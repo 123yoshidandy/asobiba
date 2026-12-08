@@ -7,14 +7,14 @@
  * CPU はまちがえない。取った操作は人と同じ applyCommand を通るので、そのまま記録・再現できる
  */
 
-import { findSets } from './game.js';
+import { findSets, normalizeLevel } from './game.js';
 import { createRandom } from './random.js';
 
 // 強さごとの、見つけるまでの時間（場にセットが1つのときのミリ秒）
 export const CPU_LEVELS = {
-    easy: { base: 26000, min: 6000 },
+    easy: { base: 75000, min: 20000 },
     normal: { base: 15000, min: 3500 },
-    hard: { base: 8500, min: 2000 }
+    strong: { base: 8500, min: 2000 }
 };
 
 // 2つの数を混ぜて 32 ビットにする
@@ -35,7 +35,7 @@ export function cpuDueTime(game, seat, level = game.level) {
     if (!player?.isCPU || game.isOver) return Infinity;
     const count = findSets(game.board).length;
     if (count === 0) return Infinity;
-    const speed = CPU_LEVELS[level] ?? CPU_LEVELS.normal;
+    const speed = CPU_LEVELS[normalizeLevel(level)];
     const random = cpuRandom(game, seat);
     const spread = 0.6 + random() * 0.8;
     const delay = Math.max(speed.min, Math.round(speed.base * spread / Math.sqrt(count)));

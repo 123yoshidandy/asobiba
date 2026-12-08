@@ -8,6 +8,7 @@ import {
     WIN_POINTS, WIN_CROWNS, WIN_COLOR_POINTS, CELLS, asLine, isGemOrPearl, countTokens
 } from './game.js';
 import LocalGameController, { loadSavedGame, clearSavedGame, CPU_STEP_DELAY_MS } from './game-controller.js';
+import { normalizeLevel } from './cpu-player.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-stats.js';
 import { getServerUrl, GAME } from './online-config.js';
@@ -41,7 +42,7 @@ const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&am
 function loadSettings() {
     try {
         const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
-        return { level: ['easy', 'normal'].includes(saved.level) ? saved.level : 'normal' };
+        return { level: normalizeLevel(saved.level) };
     } catch {
         return { level: 'normal' };
     }
@@ -88,7 +89,6 @@ export default class UI {
             }
         });
         this.bindStatic();
-        Motion.mountSpeedSetting($('#motion-setting'), { label: '' });
         this.renderTitleArt();
         this.renderHelpPictures();
     }

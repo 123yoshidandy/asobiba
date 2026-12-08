@@ -8,7 +8,9 @@
  *   - 目標に寄せる：行・列の目標は、まだ重なりのない行・列を埋まり具合で見込み、組の目標は今の組の数で数える
  *   - 置けないときや、点が十分に上がるときは、やっとこ・砥石・コルクの定規を使う（ほかの道具は使わない）
  *   - 1人用は、取ったダイスと道具の払いに使ったダイスの目だけ目標の点が下がるので、その分を足して比べる
- * やさしい：置けるところから、点の見積もりに大きな迷いを足して選ぶ。道具は使わない
+ *   - ダイスを取る手の30% は、うっかり置ける手から無作為に選ぶ（NORMAL_CARELESS。ヒントはしない）
+ * つよい：うっかりがなく、ふつうと同じ見積もりで、個人の目標と「置けなくなるマス」を重く見る（TUNING.strong）
+ * やさしい：置けるところから、ほぼ無作為に選ぶ（1手ごとに15%だけ、ふつうの手）。道具は使わない
  */
 
 import { createRandom } from './random.js';
@@ -16,7 +18,24 @@ import { createGameView } from './game-view.js';
 import { COLORS, CELLS, PATTERNS, TOOLS, OBJECTIVES } from './data.js';
 import { canPlace, legalCells, orthogonal, matchesCell, objectiveScore, privateScore } from './rules.js';
 
-export const CPU_LEVELS = ['easy', 'normal'];
+export const CPU_LEVELS = ['easy', 'normal', 'strong'];
+
+// 旧い強さの id（保存・部屋の設定に残っているもの）を今の3段階に直す
+const OLD_LEVELS = { hard: 'strong', expert: 'strong', master: 'strong', practice: 'easy', novice: 'easy', 見習い: 'easy' };
+export function normalizeLevel(id) {
+    if (CPU_LEVELS.includes(id)) return id;
+    return OLD_LEVELS[id] ?? 'normal';
+}
+
+const EASY_SENSIBLE = 0.15; // やさしい：この確率でだけ、ふつうの手を選ぶ
+const NORMAL_CARELESS = 0.3; // ふつう：ダイスを取る手のうち、この確率でうっかり置ける手から無作為に選ぶ（つよいとヒントはしない）
+
+// 道具を使うとき、置くより良いと言える点の差（小さいほど道具を使う）。normal・strong ごと
+export const TUNING = {
+    normal: { toolMargin: 1.2, filled: 1, priv: 0.9, obj: 0.9, zero: 2.2, few: 0.6, some: 0.2 },
+    strong: { toolMargin: 1.2, filled: 1, priv: 1.3, obj: 0.9, zero: 3.5, few: 1, some: 0.2 }
+};
+let W = TUNING.normal; // いま決めている CPU の重み（chooseCommand が強さに応じて入れ替える）
 const CPU_TOOLS = ['grozing', 'grinding', 'cork'];
 
 const cpuRandom = (game, seat) => createRandom((game.cpuSalt ^ Math.imul(game.commands.length + 1, 0x9E3779B1) ^ Math.imul(seat + 1, 0x85EBCA6B)) >>> 0);
@@ -54,23 +73,23 @@ function linePotential(window, lines, key, points) {
 export function evaluate(window, pattern, { objectives, privates }) {
     let score = 0;
     const filled = window.filter(Boolean).length;
-    score += filled * 1.0;
-    score += Math.max(...privates.map(c => privateScore(window, c))) * 0.9;
+    score += filled * W.filled;
+    score += Math.max(...privates.map(c => privateScore(window, c))) * W.priv;
     for (const id of objectives) {
         const points = OBJECTIVES[id].points;
         if (id === 'rowColor') score += linePotential(window, ROW_LINES, 'color', points);
         else if (id === 'colColor') score += linePotential(window, COL_LINES, 'color', points);
         else if (id === 'rowShade') score += linePotential(window, ROW_LINES, 'value', points);
         else if (id === 'colShade') score += linePotential(window, COL_LINES, 'value', points);
-        else score += objectiveScore(window, id) * 0.9;
+        else score += objectiveScore(window, id) * W.obj;
     }
     // 置ける場所を残す
     for (let i = 0; i < CELLS; i++) {
         if (window[i]) continue;
         const n = options(window, pattern, i);
-        if (n === 0) score -= 2.2;
-        else if (n <= 2) score -= 0.6;
-        else if (n <= 5) score -= 0.2;
+        if (n === 0) score -= W.zero;
+        else if (n <= 2) score -= W.few;
+        else if (n <= 5) score -= W.some;
     }
     return score;
 }
@@ -136,15 +155,32 @@ function toolOptions(view, me, pattern, context) {
 // 人の席のおすすめの手（ヒント）。CPU（ふつう）と同じ判断を、その席のビューだけで出す。画面に出すだけで、記録には入れない
 export function suggest(game, seat) {
     if (game.isOver()) return null;
-    return chooseCommand(game, seat, 'normal');
+    return chooseCommand(game, seat, 'normal', false);
 }
 
-export function chooseCommand(game, seat, level = game.players[seat].cpuLevel ?? 'normal') {
+// careless：ふつうのうっかりを入れるか（ヒントは入れない）
+export function chooseCommand(game, seat, level = game.players[seat].cpuLevel, careless = true) {
+    const prev = W;
+    W = TUNING[normalizeLevel(level) === 'strong' ? 'strong' : 'normal'];
+    try {
+        return decideCommand(game, seat, level, careless);
+    } finally {
+        W = prev;
+    }
+}
+
+function decideCommand(game, seat, level, careless = true) {
+    level = normalizeLevel(level);
     const view = createGameView(game, seat);
     if (!view.actors.includes(seat)) return null;
     const rand = cpuRandom(game, seat);
+    // やさしいは、1手ごとに15%だけふつうの手を選ぶ（それ以外は無作為）
+    const random = level === 'easy' && rand() >= EASY_SENSIBLE;
+    // ふつうのうっかり（ダイスを取る手だけ）
+    const slip = level === 'normal' && careless && rand() < NORMAL_CARELESS;
+    if (level === 'easy' && !random) level = 'normal';
     const me = view.players[seat];
-    if (view.phase === 'choose') return { type: 'choose', pattern: choosePattern(me, level, rand) };
+    if (view.phase === 'choose') return { type: 'choose', pattern: random ? me.offers[Math.floor(rand() * me.offers.length)] : choosePattern(me, rand) };
     const pattern = PATTERNS[me.pattern];
     const context = { objectives: view.objectives, privates: me.privates };
     const pending = view.pending;
@@ -158,33 +194,33 @@ export function chooseCommand(game, seat, level = game.players[seat].cpuLevel ??
                 if (v > best.v) best = { value, v };
             }
         }
-        return { type: 'fluxValue', value: best.value };
+        return { type: 'fluxValue', value: random ? 1 + Math.floor(rand() * 6) : best.value };
     }
     if (pending?.kind === 'place') {
         const die = view.pool.find(d => d.id === pending.die);
         const cells = legalCells(me.window, pattern, die);
         if (!cells.length) return { type: 'place', cell: null };
+        if (random) return { type: 'place', cell: cells[Math.floor(rand() * cells.length)] };
         const best = cells.map(cell => ({ cell, v: evaluate(placed(me.window, cell, die), pattern, context) })).sort((a, b) => b.v - a.v)[0];
         return { type: 'place', cell: best.cell };
     }
     if (view.turn.drafted) return { type: 'end' };
     const drafts = draftOptions(view, me, pattern, context);
-    if (level === 'easy') {
+    if (random || (slip && drafts.length)) {
         if (!drafts.length) return { type: 'end' };
-        return drafts.map(o => ({ ...o, v: o.value + rand() * 12 })).sort((a, b) => b.v - a.v)[0].command;
+        return drafts[Math.floor(rand() * drafts.length)].command;
     }
     const tools = toolOptions(view, me, pattern, context);
     const bestDraft = drafts.sort((a, b) => b.value - a.value)[0] ?? null;
     const bestTool = tools.sort((a, b) => b.value - a.value)[0] ?? null;
     // 道具は、置けないときか、置くより十分に良いときだけ
-    if (bestTool && (!bestDraft || bestTool.value > bestDraft.value + 1.2)) return bestTool.command;
+    if (bestTool && (!bestDraft || bestTool.value > bestDraft.value + W.toolMargin)) return bestTool.command;
     if (bestDraft) return bestDraft.command;
     return { type: 'end' };
 }
 
-// 窓：個人の目標の色のマスが多く、難しすぎないもの（やさしいは、配られた中から気まぐれに）
-function choosePattern(me, level, rand) {
-    if (level === 'easy') return me.offers[Math.floor(rand() * me.offers.length)];
+// 窓：個人の目標の色のマスが多く、難しすぎないもの
+function choosePattern(me, rand) {
     const score = (id) => {
         const p = PATTERNS[id];
         const mine = p.cells.filter(c => c && c.color && me.privates.includes(c.color)).length;

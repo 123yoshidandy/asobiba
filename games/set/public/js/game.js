@@ -20,7 +20,10 @@ export const LOCK_MS = 3000;        // セットでない3枚を取ったら、�
 export const WRONG_PENALTY = 1;     // セットでない3枚を取ったら1点減らす（0 より下にはしない）
 export const HINT_COST = 1;         // CPU・オンラインの対戦で、ヒントを使うと1点減らす（タイムアタックはベストに数えない）
 export const MODES = ['solo', 'cpu', 'online'];
-export const LEVELS = ['easy', 'normal', 'hard'];
+export const LEVELS = ['easy', 'normal', 'strong'];
+// 旧い強さの名前（hard など）を今の名前に読み替える（保存・部屋の設定・画面で読むときに通す）
+const OLD_LEVELS = { hard: 'strong', expert: 'strong', master: 'strong', practice: 'easy', novice: 'easy' };
+export const normalizeLevel = (id) => (LEVELS.includes(id) ? id : (OLD_LEVELS[id] ?? 'normal'));
 const LOG_LIMIT = 200;
 
 export const ATTRIBUTES = ['number', 'shape', 'shading', 'color'];
@@ -87,7 +90,7 @@ export default class Game {
         }
         this.seed = seed >>> 0;
         this.mode = MODES.includes(mode) ? mode : 'solo';
-        this.level = LEVELS.includes(level) ? level : 'normal';
+        this.level = normalizeLevel(level);
         this.players = players.map((player, seat) => ({
             seat,
             name: String(player.name ?? `P${seat + 1}`),

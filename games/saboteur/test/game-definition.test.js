@@ -55,4 +55,19 @@ describe('オンライン対戦のゲームの定義', () => {
         definition.onPlayerGone(ctx, { seat: 1, reason: 'disconnected' });
         expect(ctx.ignored).toBe(true);
     });
+
+    it('CPU の強さを部屋の設定に持ち、不明な値と設定のない旧い部屋は ふつう', () => {
+        expect(definition.settings.defaults()).toEqual({ level: 'normal' });
+        expect(definition.settings.validate({ level: 'strong' }, { level: 'normal' })).toEqual({ level: 'strong' });
+        expect(definition.settings.validate({ level: 'hard' }, { level: 'normal' })).toEqual({ level: 'strong' });
+        expect(definition.settings.validate({ level: 'xyz' }, { level: 'easy' })).toEqual({ level: 'normal' });
+        expect(definition.settings.validate({}, { level: 'easy' })).toEqual({ level: 'easy' });
+        const players = [{ name: 'A' }, { name: 'B', isCPU: true }, { name: 'C', isCPU: true }];
+        const game = definition.create({ players, random: createRandom(5), settings: { level: 'easy' } });
+        expect(game.level).toBe('easy');
+        expect(definition.restore(JSON.parse(JSON.stringify(definition.persist(game)))).level).toBe('easy');
+        // 設定を持たない旧い部屋の保存も読める
+        expect(definition.restore(JSON.parse(JSON.stringify(game.persist()))).level).toBe('normal');
+        expect(definition.create({ players, random: createRandom(5) }).level).toBe('normal');
+    });
 });

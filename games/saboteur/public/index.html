@@ -34,13 +34,19 @@
                         <button id="count-up" class="step-btn" aria-label="増やす">＋</button>
                     </div>
                 </div>
+                <div class="setup-row">CPU
+                    <div id="cpu-level" class="segmented" role="radiogroup" aria-label="CPU の強さ">
+                        <button type="button" role="radio" data-level="easy">やさしい</button>
+                        <button type="button" role="radio" data-level="normal">ふつう</button>
+                        <button type="button" role="radio" data-level="strong">つよい</button>
+                    </div>
+                </div>
                 <div class="buttons">
                     <button id="start" class="btn primary">ゲーム開始</button>
                     <button id="resume" class="btn secondary" hidden>続きから</button>
                     <!-- オンライン対戦の接続先がないとき（デプロイ前の公開ページ）は隠す -->
                     <button type="button" id="online-button" class="btn secondary" hidden>オンラインで遊ぶ</button>
                 </div>
-                <div id="motion-setting"></div>
                 <div class="title-links">
                     <button id="open-help-title" class="icon-btn" aria-label="遊び方" title="遊び方"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.2 9a2.8 2.8 0 0 1 5.5.8c0 1.8-2.7 2.2-2.7 3.7"/><path d="M12 16.5h.01"/></svg></button>
                     <button type="button" class="icon-btn sound-toggle" aria-pressed="true" aria-label="サウンド" title="サウンド"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/><path class="sound-off" d="M3 3l18 18"/></svg></button>
@@ -133,6 +139,8 @@
             <p>金鉱掘りの勝ちなら、人数ぶんの金塊を、金にたどり着いた人から順に金鉱掘りが1枚ずつ取ります。お邪魔者の勝ちなら、お邪魔者がそれぞれ金塊をもらいます（1人なら4、2〜3人なら3、4人なら2）。3ラウンドの合計がいちばん多い人の勝ちです。</p>
             <h3>画面</h3>
             <p>盤面は指で動かし、2本指で拡大できます（＋・−・全体のボタンもあります）。手札を押すと、出せる場所が光ります。道は、押した場所にそのまま置けます。地図で見たゴールには印が残ります。上の記録のボタンで、だれが何をしたかを見られます。</p>
+            <h3>CPU の強さ</h3>
+            <p>タイトルで「やさしい」「ふつう」「つよい」から選べます。やさしいはほとんど思いつきで打ち、つよいは迷わず、ゴールに道をつなげる機会を逃しません。オンラインでは部屋の設定で選びます。</p>
         </div>
         <div class="buttons"><button class="btn secondary close">閉じる</button></div>
     </dialog>

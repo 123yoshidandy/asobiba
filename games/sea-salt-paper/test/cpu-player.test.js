@@ -1,8 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import Game from '../public/js/game.js';
-import { runCpuStep, chooseCpuCommand, isCpuTurn, simpleCommands } from '../public/js/cpu-player.js';
+import { runCpuStep, chooseCpuCommand, isCpuTurn, simpleCommands, normalizeLevel } from '../public/js/cpu-player.js';
 import { createRandom } from '../public/js/random.js';
 import { players, snapshot, pick } from './helpers.js';
+import { runMatches } from '../scripts/cpu-match.mjs';
 
 function playAll(game, limit = 20000) {
     let steps = 0;
@@ -18,13 +19,32 @@ describe('CPU', () => {
     it('CPU だけの試合が、人数とシードを変えても最後まで進む', () => {
         for (let n = 2; n <= 4; n++) {
             for (let seed = 1; seed <= 12; seed++) {
-                const level = seed % 2 ? 'easy' : 'normal';
+                const level = ['easy', 'normal', 'strong'][seed % 3];
                 const game = playAll(new Game(players(n, true).map(p => ({ ...p, cpuLevel: level })), { seed }));
                 expect(game.isOver(), `${n}人・シード${seed}`).toBe(true);
                 expect(game.winners.length).toBe(1);
                 if (game.endReason === 'target') expect(Math.max(...game.players.map(p => p.score))).toBeGreaterThanOrEqual(game.target);
             }
         }
+    });
+
+    it('旧い強さの id を、やさしい・ふつう・つよいに読み替える', () => {
+        expect(['easy', 'normal', 'strong'].map(normalizeLevel)).toEqual(['easy', 'normal', 'strong']);
+        expect(['hard', 'expert', 'master'].map(normalizeLevel)).toEqual(['strong', 'strong', 'strong']);
+        expect(['practice', 'novice', '見習い'].map(normalizeLevel)).toEqual(['easy', 'easy', 'easy']);
+        expect([undefined, null, 'ふしぎ'].map(normalizeLevel)).toEqual(['normal', 'normal', 'normal']);
+    });
+
+    it('やさしい < ふつう：固定シードの2人戦で、ふつうがやさしいに大きく勝ち越す', () => {
+        const r = runMatches({ games: 40, count: 2, profiles: ['easy', 'normal'], seedBase: 50 });
+        expect(r.stuck).toBe(0);
+        expect(r.wins[1] / r.finished).toBeGreaterThan(0.9);
+    });
+
+    it('ふつう < つよい：固定シードの2人戦で、つよいがふつうに勝ち越す', () => {
+        const r = runMatches({ games: 60, count: 2, profiles: ['strong', 'normal'], seedBase: 300 });
+        expect(r.stuck).toBe(0);
+        expect(r.wins[0] / r.finished).toBeGreaterThan(0.6);
     });
 
     it('同じ場面では同じ手を選び、記録から同じ試合を再現できる', () => {

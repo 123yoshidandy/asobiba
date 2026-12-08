@@ -4,6 +4,7 @@
  * 時計：ローカルはコントローラーの now()、オンラインはサーバーの時刻から始まりの時刻を引いたもの
  */
 
+import { normalizeLevel } from './game.js';
 import LocalGameController, { ReplayController } from './game-controller.js';
 import { cardDefs, cardSvg, cardLabel } from './card-art.js';
 import * as storage from './storage.js';
@@ -15,7 +16,7 @@ import * as Motion from './motion/motion.js';
 
 const CPU_NAMES = ['ミナ', 'ソウタ', 'リオ'];
 const humanName = () => currentUser() || 'あなた';
-const LEVELS = [{ value: 'easy', label: 'やさしい' }, { value: 'normal', label: 'ふつう' }, { value: 'hard', label: 'つよい' }];
+const LEVELS = [{ value: 'easy', label: 'やさしい' }, { value: 'normal', label: 'ふつう' }, { value: 'strong', label: 'つよい' }];
 const BEST_LIMIT = 5;
 const RESULT_DELAY_MS = 1000;
 const CLOCK_MS = 100;
@@ -37,7 +38,7 @@ const app = {
     resultShown: false,
     resultTimer: null,
     bestRank: null,         // 今のタイムがベストの何位か
-    settings: { mode: 'solo', cpus: 1, level: 'normal', marks: false, ...storage.load('settings', {}) },
+    settings: (s => ({ ...s, level: normalizeLevel(s.level) }))({ mode: 'solo', cpus: 1, level: 'normal', marks: false, ...storage.load('settings', {}) }),
     clockTimer: null,
     pingTimer: null,
     toastTimer: null
@@ -573,11 +574,6 @@ function saveSettings() {
 
 function init() {
     $('#card-defs').innerHTML = cardDefs();
-    // 動きの速さ：カードの動きの長さに倍率を掛け、「なし」なら動かさない
-    const applyScale = () => document.documentElement.style.setProperty('--motion-scale', String(Motion.speedScale()));
-    applyScale();
-    Motion.onSpeedChange(applyScale);
-    Motion.mountSpeedSetting($('#motion-setting'), { label: '' });
     renderHelpArt();
 
     $('#mode-select').addEventListener('click', event => {

@@ -17,7 +17,7 @@ import { getServerUrl, GAME } from './online-config.js';
 import { recordResult, currentUser } from './netplay/user-stats.js';
 import { PLAYERS, CLOCK_PRESETS } from './game.js';
 import { reading, isLow, formatClock } from './clock.js';
-import { CPU_LEVELS } from './cpu-player.js';
+import { normalizeLevel } from './cpu-player.js';
 import { symbolsSvg, pieceHtml } from './art.js';
 import { music } from './music.js';
 import * as Motion from './motion/motion.js';
@@ -40,7 +40,7 @@ function loadSettings() {
         const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
         return {
             mode: ['cpu', 'two'].includes(saved.mode) ? saved.mode : defaults.mode,
-            level: CPU_LEVELS.includes(saved.level) ? saved.level : defaults.level,
+            level: normalizeLevel(saved.level ?? defaults.level),
             side: [0, 1].includes(saved.side) ? saved.side : defaults.side,
             clock: Object.hasOwn(CLOCK_PRESETS, saved.clock) ? saved.clock : defaults.clock
         };
@@ -362,7 +362,7 @@ export default class UI {
             <p>タイトル画面（オンラインはロビー）で選べます。<strong>切れ負け</strong>（3分・5分・10分）は、持ち時間を使い切ると負けです。<strong>3分+10秒</strong>・<strong>10分+30秒</strong>は、持ち時間を使い切ったあと、1手10秒・30秒の<strong>秒読み</strong>になります。秒読みの間に指せば、次の手もまた10秒・30秒から数えます。秒読みを超えると負けです。</p>
             <p>時計は手番の側の分が減ります。残り10秒で時計が赤くなり、音で知らせます。秒読みに入ると、時計に「秒読み」と出ます。CPU 戦では、アプリを閉じている間は時計が止まります（オンラインでは止まりません）。</p>
             <h3>CPU の強さ</h3>
-            <p>やさしい・ふつう・つよい・とてもつよい の4つ。強いほど先の手まで読みます。</p>`;
+            <p>やさしい・ふつう・つよい の3つ。やさしいはほとんど読まずに指し、強いほど先の手まで読みます。</p>`;
     }
 
     // ---- 対局の画面 ----

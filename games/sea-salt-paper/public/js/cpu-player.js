@@ -12,15 +12,26 @@ import { createRandom } from './random.js';
 import { cardPoints, colorBonus, countTypes } from './scoring.js';
 import { DECK_SIZE, COLLECT_POINTS, MULTIPLIERS } from './cards.js';
 
-// 強さ。easy・normal は画面で選べる。strong は揺れのない比較用（強さを測るときだけ使う）
+// 強さ。easy（やさしい）・normal（ふつう）・strong（つよい）は画面で選べる
 // noise：見積もりの揺れ／stopAt：ストップを考え始める点／lead：ラストチャンスに必要な見積もりの差／rash：7点で早めに止める割合
+// easy は通る手からほぼ無作為に選ぶ（random）。sensible の確率でだけ、ふつうの手を選ぶ
 export const PROFILES = {
-    easy: { noise: 1.2, stopAt: 7, lead: 6, rash: 0.6, potential: 0.4 },
-    normal: { noise: 0.35, stopAt: 9, lead: 3, rash: 0.1, potential: 1 },
+    easy: { random: true, sensible: 0.15 },
+    // ふつうは見積もりの揺れを大きくして、つよいとの差をはっきりさせる（2026-12）
+    normal: { noise: 1.2, stopAt: 9, lead: 3, rash: 0.1, potential: 1 },
     strong: { noise: 0.05, stopAt: 9, lead: 3, rash: 0, potential: 1 }
 };
-export const CPU_LEVELS = ['easy', 'normal'];
-export const CPU_LEVEL_NAMES = { easy: 'やさしい', normal: 'ふつう' };
+// ヒント（おすすめの手）は、前のふつうの値のまま変えない
+const HINT = { noise: 0.35, stopAt: 9, lead: 3, rash: 0.1, potential: 1 };
+export const CPU_LEVELS = ['easy', 'normal', 'strong'];
+export const CPU_LEVEL_NAMES = { easy: 'やさしい', normal: 'ふつう', strong: 'つよい' };
+
+// 旧い強さの id（保存・部屋の設定に残っているもの）を今の3段階に直す
+const OLD_LEVELS = { hard: 'strong', expert: 'strong', master: 'strong', practice: 'easy', novice: 'easy', 見習い: 'easy' };
+export function normalizeLevel(id) {
+    if (CPU_LEVELS.includes(id)) return id;
+    return OLD_LEVELS[id] ?? 'normal';
+}
 
 // CPU が操作する番か。ラウンドの結果は、全員が CPU のときだけ CPU が進める（人がいれば、人が結果を見て進める）
 export function isCpuTurn(game) {
@@ -37,17 +48,17 @@ function cpuRandom(game, seat) {
     return createRandom(h);
 }
 
-const profileOf = (game, seat) => PROFILES[game.players[seat].cpuLevel ?? 'normal'] ?? PROFILES.normal;
+const profileOf = (game, seat) => PROFILES[normalizeLevel(game.players[seat].cpuLevel)];
 
 export function chooseCpuCommand(game, seat = game.current, profile = profileOf(game, seat)) {
     const view = createGameView(game, seat);
     return decide(view, seat, cpuRandom(game, seat), profile);
 }
 
-// 人の席のおすすめの手（ヒント）。CPU（ふつう）と同じ判断を、その席のビューだけで出す。画面に出すだけで、記録には入れない
+// 人の席のおすすめの手（ヒント）。前のふつうと同じ判断（HINT）を、その席のビューだけで出す。画面に出すだけで、記録には入れない
 export function suggest(game, seat) {
     if (game.phase === 'end' || game.phase === 'roundEnd' || seat !== game.current) return null;
-    return chooseCpuCommand(game, seat, PROFILES.normal);
+    return chooseCpuCommand(game, seat, HINT);
 }
 
 // CPU に1手打たせる。決めた手が断られたら、通る手を順に試す（必ず前に進める）
@@ -132,7 +143,51 @@ function estimateOpponent(p) {
 
 // ---- 決める ----
 
+// やさしい：通る手から、無作為に選ぶ
+function randomDecide(view, seat, random) {
+    const me = view.players[seat];
+    const pick = (list) => list[Math.floor(random() * list.length)];
+    switch (view.phase) {
+        case 'roundEnd': return { type: 'nextRound' };
+        case 'draw': {
+            const options = [];
+            view.discards.forEach((pile, i) => { if (pile.top !== null) options.push({ type: 'takeDiscard', pile: i }); });
+            if (view.deckCount > 0) options.push({ type: 'drawDeck' }, { type: 'drawDeck' });
+            return options.length ? pick(options) : { type: 'drawDeck' };
+        }
+        case 'keep': return { type: 'keep', card: pick(view.drawn), pile: pick([0, 1]) };
+        case 'crab':
+            if (view.crab.pile === null) {
+                const piles = [0, 1].filter(i => view.discards[i].count > 0);
+                return { type: 'crabLook', pile: pick(piles.length ? piles : [0]) };
+            }
+            return { type: 'crabTake', card: pick(view.crab.cards) };
+        case 'play': {
+            const hand = me.hand ?? [];
+            const duos = [];
+            for (let i = 0; i < hand.length; i++) for (let j = i + 1; j < hand.length; j++) if (duoEffect(hand[i], hand[j])) duos.push([hand[i], hand[j]]);
+            if (duos.length && random() < 0.5) {
+                const cards = pick(duos);
+                const command = { type: 'duo', cards };
+                if (duoEffect(cards[0], cards[1]) === 'steal' && view.stealTargets.length > 0) command.target = pick(view.stealTargets);
+                return command;
+            }
+            if (view.canEnd) {
+                const r = random();
+                if (r < 0.08) return { type: 'stop' };
+                if (r < 0.12) return { type: 'lastChance' };
+            }
+            return { type: 'endTurn' };
+        }
+        default: return null;
+    }
+}
+
 export function decide(view, seat, random, profile) {
+    if (profile.random) {
+        if (random() >= profile.sensible) return randomDecide(view, seat, random);
+        profile = PROFILES.normal;
+    }
     const me = view.players[seat];
     const hand = me.hand ?? [];
     const mine = Object.assign([...hand, ...me.duos.flat()], { handOnly: hand });

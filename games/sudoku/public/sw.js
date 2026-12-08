@@ -7,13 +7,12 @@ const CACHE_PREFIX = CACHE.replace(/\d+$/, '');
 // 先に読むファイルの一覧は、npm run sw（packages/puzzle-kit/tools/precache.mjs）で作り直す。手で直さない
 const PRECACHE = [
     './', 'index.html', 'manifest.webmanifest', 'favicon.svg', 'favicon.png', 'apple-touch-icon.png', 'css/style.css',
-    'css/theme.css', 'js/cpu-player.js', 'js/game.js', 'js/help.js', 'js/main.js', 'js/motion-ui.js',
-    'js/motion/motion.js', 'js/music.js', 'js/netplay/netplay-client.js', 'js/netplay/netplay-client.mjs',
-    'js/netplay/netplay-lobby.js', 'js/netplay/user-stats.js', 'js/online-config.js', 'js/puzzle-set.js',
-    'js/puzzles/common/dom.js', 'js/puzzles/registry.js', 'js/puzzles/sudoku/index.js', 'js/puzzles/sudoku/logic.js',
-    'js/puzzles/sudoku/render.js', 'js/race-definition.js', 'js/race.js', 'js/random.js', 'js/result-hook.js',
-    'js/session.js', 'js/sound/bgm.js', 'js/sound/effects.js', 'js/sound/engine.js', 'js/sound/engine.mjs',
-    'js/stats.js', 'js/storage.js'
+    'css/theme.css', 'js/cpu-player.js', 'js/game.js', 'js/help.js', 'js/main.js', 'js/motion/motion.js', 'js/music.js',
+    'js/netplay/netplay-client.js', 'js/netplay/netplay-client.mjs', 'js/netplay/netplay-lobby.js',
+    'js/netplay/user-stats.js', 'js/online-config.js', 'js/puzzle-set.js', 'js/puzzles/common/dom.js',
+    'js/puzzles/registry.js', 'js/puzzles/sudoku/index.js', 'js/puzzles/sudoku/logic.js', 'js/puzzles/sudoku/render.js',
+    'js/race-definition.js', 'js/race.js', 'js/random.js', 'js/result-hook.js', 'js/session.js', 'js/sound/bgm.js',
+    'js/sound/effects.js', 'js/sound/engine.js', 'js/sound/engine.mjs', 'js/stats.js', 'js/storage.js'
 ];
 
 self.addEventListener('install', event => {

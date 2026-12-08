@@ -220,7 +220,7 @@ describe('持ち時間（ローカルのコントローラー）', () => {
     // 本当の時計で動かす（偽のタイマーでは、読んでいる間 Date.now が止まる）
     const cpuMatch = async (clock, plies) => {
         const controller = new LocalGameController({
-            players: [{ name: 'A', isCPU: true, cpuLevel: 'normal' }, { name: 'B', isCPU: true, cpuLevel: 'expert' }],
+            players: [{ name: 'A', isCPU: true, cpuLevel: 'normal' }, { name: 'B', isCPU: true, cpuLevel: 'strong' }],
             options: { clock }
         });
         controller.scheduleCpu();
@@ -255,7 +255,7 @@ describe('持ち時間（CPU の考える時間）', () => {
         expect(long).toBeGreaterThan(short);
         expect(short).toBeLessThan(3000 * 0.25 + 1);
         const started = Date.now();
-        const command = decide(game, 'expert');
+        const command = decide(game, 'strong');
         expect(Date.now() - started).toBeLessThan(1000);
         expect(game.applyCommand(0, command)).toBe(true);
     });
