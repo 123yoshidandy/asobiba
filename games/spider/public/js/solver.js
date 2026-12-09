@@ -1,0 +1,224 @@
+/**
+ * スパイダーソリティアのソルバー（DOM に触れない。乱数を使わない）
+ *
+ * 伏せた札と山札の並びも見て、上がりまでの手順を深さ優先で探す。調べる局面の数（maxNodes）で打ち切る
+ * 手の数を抑えるため、役に立ちにくい手（ほかのマークの上から、ほかのマークの上への横すべりなど）は調べない
+ * 手順が長くなりすぎる枝は切り（MAX_DEPTH）、見つからなければ手の並びを少し変えて探し直す（RESTARTS）
+ * そのため、見つからなくても「上がれない」とは言えない（status は 'solved' か 'unknown'）。マーク4種類は、ほとんど見つからない
+ *
+ * 中では、札を「マーク×13＋ランク」の数で持つ（同じマーク・同じランクの札は区別しない）
+ */
+
+import { PILES, RANKS, SETS, KING, rankOf, suitOf, mixSeed, createGame } from './game.js';
+
+export const DAILY_MAX_NODES = 60000; // 今日の問題の候補1つを調べる局面の数
+export const DAILY_TRIES = 12; // 今日の問題で調べる候補の数
+
+const rank = (code) => code % RANKS;
+const sameSuit = (a, b) => Math.floor(a / RANKS) === Math.floor(b / RANKS);
+
+function toNode(game) {
+    const code = (card) => suitOf(card, game.suits) * RANKS + rankOf(card);
+    return {
+        cols: game.tableau.map(pile => pile.up.map(code)),
+        down: game.tableau.map(pile => pile.down.map(code)), // 伏せた札（探している間は書き換えず、枚数だけ downN で持つ）
+        downN: game.tableau.map(pile => pile.down.length),
+        stock: game.stock.map(code),
+        stockN: game.stock.length,
+        sets: game.sets.length
+    };
+}
+
+const cloneNode = (node) => ({ ...node, cols: node.cols.map(col => col.slice()), downN: node.downN.slice() });
+
+function nodeKey(node) {
+    let key = String(node.stockN);
+    for (let i = 0; i < PILES; i++) {
+        key += `/${node.downN[i]}`;
+        const col = node.cols[i];
+        for (let j = 0; j < col.length; j++) key += String.fromCharCode(48 + col[j]);
+    }
+    return key;
+}
+
+// 列の上から、同じマークで順に続いている枚数
+function runOf(col) {
+    if (!col.length) return 0;
+    let count = 1;
+    while (count < col.length && sameSuit(col[col.length - count], col[col.length - count - 1]) && rank(col[col.length - count]) + 1 === rank(col[col.length - count - 1])) count++;
+    return count;
+}
+
+function settle(node, index) {
+    const col = node.cols[index];
+    if (col.length >= RANKS && rank(col[col.length - 1]) === 0 && rank(col[col.length - RANKS]) === KING && runOf(col) >= RANKS) {
+        col.length -= RANKS;
+        node.sets++;
+    }
+    if (!col.length && node.downN[index] > 0) col.push(node.down[index][--node.downN[index]]);
+}
+
+function applyTo(node, command) {
+    if (command.type === 'deal') {
+        for (let i = 0; i < PILES && node.stockN > 0; i++) node.cols[i].push(node.stock[--node.stockN]);
+        for (let i = 0; i < PILES; i++) settle(node, i);
+        return;
+    }
+    const from = node.cols[command.from];
+    const moved = from.splice(from.length - command.count);
+    node.cols[command.to].push(...moved);
+    settle(node, command.from);
+    settle(node, command.to);
+}
+
+const cardCount = (node) => node.cols.reduce((sum, col, i) => sum + col.length + node.downN[i], 0);
+
+/**
+ * 調べる手を、よさそうな順に並べて返す（{ command, value }）
+ * 価値の目安：同じマークにつなぐ > 伏せた札をめくる・列を空ける > ほかのマークに重ねる > 空いた列へ > 配る
+ */
+export function orderedMoves(node) {
+    const moves = [];
+    const runs = node.cols.map(runOf);
+    const emptyIndex = node.cols.findIndex(col => !col.length);
+    const hasEmpty = emptyIndex >= 0;
+    for (let from = 0; from < PILES; from++) {
+        const col = node.cols[from];
+        const run = runs[from];
+        if (!run) continue;
+        for (let count = 1; count <= run; count++) {
+            const head = col[col.length - count];
+            const whole = count === run; // 続いている札をそっくり動かす
+            const below = col.length > count ? col[col.length - count - 1] : null;
+            const seated = below !== null && rank(below) === rank(head) + 1; // いまも、数字が1つ大きい札の上にある
+            const reveals = col.length === count && node.downN[from] > 0;
+            const clears = col.length === count && node.downN[from] === 0;
+            for (let to = 0; to < PILES; to++) {
+                if (to === from) continue;
+                const target = node.cols[to];
+                if (!target.length) {
+                    // 空いた列へ：最初の空きだけ。続きをそっくり動かし、下の札が新しく使えるようになる手だけ
+                    if (to !== emptyIndex || !whole || clears || seated) continue;
+                    moves.push({ command: { type: 'move', from, to, count }, value: (reveals ? 45 : 8) + count });
+                    continue;
+                }
+                const top = target[target.length - 1];
+                if (rank(top) !== rank(head) + 1) continue;
+                const joins = sameSuit(top, head);
+                if (!whole) {
+                    // 続きを途中で分けるのは、同じマークにつないで、もっと長い続きになるときだけ
+                    if (!joins || runs[to] + count <= run) continue;
+                } else if (!joins && seated) {
+                    continue; // ほかのマークの上から、ほかのマークの上へ移すだけ
+                }
+                let value = joins ? 100 + runs[to] + count : 20;
+                if (reveals) value += 60;
+                else if (clears) value += 50;
+                else if (!seated) value += 10;
+                moves.push({ command: { type: 'move', from, to, count }, value });
+            }
+        }
+    }
+    if (node.stockN > 0) {
+        if (!hasEmpty || cardCount(node) < PILES) {
+            moves.push({ command: { type: 'deal' }, value: 0 });
+        } else {
+            // 配るには空いた列を埋める必要がある。上のどの手でも埋まらないときのために、1枚か続きを空いた列へ置く手も足す
+            for (let from = 0; from < PILES; from++) {
+                const col = node.cols[from];
+                if (col.length < 2 && !(col.length === 1 && node.downN[from] > 0)) continue;
+                for (const count of new Set([runs[from], 1])) {
+                    if (col.length === count && node.downN[from] === 0) continue;
+                    if (moves.some(m => m.command.from === from && m.command.to === emptyIndex && m.command.count === count)) continue;
+                    moves.push({ command: { type: 'move', from, to: emptyIndex, count }, value: 1 });
+                }
+            }
+        }
+    }
+    return moves.sort((a, b) => b.value - a.value);
+}
+
+export const MAX_DEPTH = 300; // 手順の長さの上限（これを超える枝は切る）
+export const RESTARTS = 24; // 見つからないとき、手の並びを変えて探し直す回数
+
+/**
+ * 深さ優先で、上がりまでの手順を探す。手順が MAX_DEPTH 手を超える枝は切る（遠回りの手順になるため）
+ * variant が 0 でなければ、手の並びに小さなずれを入れて、別の枝から探し直す
+ */
+function search(game, maxNodes, variant) {
+    const root = toNode(game);
+    const seen = new Set([nodeKey(root)]);
+    const order = (node) => {
+        const moves = orderedMoves(node);
+        if (!variant) return moves;
+        moves.forEach((m, i) => { m.value += ((Math.imul(i + 1, 0x9E3779B1) ^ Math.imul(variant, 0x85EBCA6B)) >>> 0) % 40 - 10; });
+        return moves.sort((a, b) => b.value - a.value);
+    };
+    const stack = [{ node: root, moves: order(root), index: 0 }];
+    const path = [];
+    let nodes = 1;
+    while (stack.length) {
+        const frame = stack[stack.length - 1];
+        if (frame.index >= frame.moves.length || path.length >= MAX_DEPTH) {
+            stack.pop();
+            path.pop();
+            continue;
+        }
+        const { command } = frame.moves[frame.index++];
+        const next = cloneNode(frame.node);
+        applyTo(next, command);
+        if (next.sets === SETS) return { status: 'solved', commands: [...path, command], nodes };
+        const key = nodeKey(next);
+        if (seen.has(key)) continue;
+        seen.add(key);
+        if (++nodes > maxNodes) return { status: 'unknown', commands: [], nodes };
+        path.push(command);
+        stack.push({ node: next, moves: order(next), index: 0 });
+    }
+    return { status: 'unknown', commands: [], nodes };
+}
+
+/**
+ * 上がりまでの手順を探す
+ * 返り値：{ status: 'solved' | 'unknown', commands（'solved' のときの、game.js の操作の列）, nodes }
+ */
+export function solve(game, { maxNodes = 30000 } = {}) {
+    if (game.won) return { status: 'solved', commands: [], nodes: 0 };
+    const share = Math.floor(maxNodes / RESTARTS);
+    let nodes = 0;
+    for (let variant = 0; variant < RESTARTS; variant++) {
+        const result = search(game, share, variant);
+        nodes += result.nodes;
+        if (result.status === 'solved') return { ...result, nodes: Math.min(nodes, maxNodes) };
+    }
+    return { status: 'unknown', commands: [], nodes: Math.min(nodes, maxNodes) };
+}
+
+// 手順が決まらないときの、よさそうな手（なければ null）
+export function firstChoice(game) {
+    if (game.won) return null;
+    return orderedMoves(toNode(game))[0]?.command ?? null;
+}
+
+/**
+ * 上がれる配置の候補を、順に調べる（1つ調べるたびに { seed, solved } を返す。画面は、その間に描画へ戻れる）
+ * base と番号から決まるシードを順に試し、上がれると分かったところで終わる
+ */
+export function* solvableCandidates(base, suits, { tries = DAILY_TRIES, maxNodes = DAILY_MAX_NODES } = {}) {
+    for (let i = 0; i < tries; i++) {
+        const seed = mixSeed(base, i);
+        const solved = solve(createGame({ seed, suits }), { maxNodes }).status === 'solved';
+        yield { seed, solved };
+        if (solved) return;
+    }
+}
+
+// 上がれる配置のシード（見つからなければ、最初の候補）
+export function pickSolvableSeed(base, suits, options) {
+    let first = null;
+    for (const { seed, solved } of solvableCandidates(base, suits, options)) {
+        first ??= seed;
+        if (solved) return seed;
+    }
+    return first;
+}
