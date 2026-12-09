@@ -1,0 +1,40 @@
+{
+  "name": "shisen-sho",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "solver-bench": "node scripts/solver-bench.mjs"
+  },
+  "portal": {
+    "original": "Shisen-Sho",
+    "aliases": [
+      "しせんしょう",
+      "四川省",
+      "上海",
+      "麻雀牌のペアを消すパズル"
+    ],
+    "genres": [
+      "パズル"
+    ],
+    "players": [
+      1
+    ],
+    "minutes": [
+      5,
+      15
+    ],
+    "weight": 1
+  },
+  "standards": {
+    "skip": {
+      "cpu": "1人で解くパズルで、競う相手がいない（CPU の相手は要らない）。代わりに、ソルバーによるヒントと、必ず消し切れる問題の作り方を持つ",
+      "game-definition": "1人用で、部屋を作って対戦する場面がない",
+      "online": "1人用で、オンライン対戦はない（成績を送るために、netplay-kit の画面側の写しだけを持つ）"
+    }
+  },
+  "dependencies": {
+    "netplay-kit": "*"
+  }
+}
