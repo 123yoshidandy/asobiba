@@ -8,6 +8,7 @@
 //   「いま立っている部屋」（全ゲームの待っている部屋。scripts/portal/rooms.js）も写す
 //   お気に入り（カードの ☆ と「★ お気に入り」の絞り込み。scripts/portal/favorites.js）も写す
 //   「最近遊んだゲーム」（端末に残した、開いた時刻。scripts/portal/recent.js）と「よく遊んでいるゲーム」（記録の回数の順。同じファイル）も写す
+//   右上の歯車の「設定」ダイアログ（ログイン・横並びの欄の表示・サウンドの初期値。scripts/portal/settings.js・settings-model.js）も写す
 //   一覧の標準の並びは、名前の読みの順（filter.js の compareByReading。フォルダ名の順ではない）
 // - service worker が先に読むファイルが、写した先にすべてあるかを確かめる
 // 使い方: node scripts/build-site.mjs
@@ -77,7 +78,7 @@ if (errors.length > 0) {
 }
 
 mkdirSync(join(site, PORTAL_DIR));
-for (const file of ['filter.js', 'favorites.js', 'page.js', 'stats.js', 'stats-view.js', 'history.js', 'history-view.js', 'rooms.js', 'rooms-view.js', 'recent.js']) cpSync(join(root, 'scripts', 'portal', file), join(site, PORTAL_DIR, file));
+for (const file of ['filter.js', 'favorites.js', 'page.js', 'stats.js', 'stats-view.js', 'history.js', 'history-view.js', 'rooms.js', 'rooms-view.js', 'recent.js', 'settings-model.js', 'settings.js']) cpSync(join(root, 'scripts', 'portal', file), join(site, PORTAL_DIR, file));
 // ログインと「自分の記録」は、ゲームと同じ netplay-kit の画面側の部品を使う（docs/user-stats.md）
 cpSync(join(root, 'packages', 'netplay-kit', 'client', 'user-stats.js'), join(site, PORTAL_DIR, 'user-stats.js'));
 
@@ -90,6 +91,23 @@ const cards = entries.map(({ game, name, shortName, icon, color, players, origin
                 <span class="mine" hidden></span>
             </a><button type="button" class="fav" data-fav="${escapeHtml(game)}" aria-pressed="false" aria-label="${escapeHtml(name)} をお気に入りにする" hidden>☆</button></li>`;
 }).join('\n');
+
+// 設定の歯車の絵（自作）。8つの歯と、まんなかの穴（evenodd で抜く）
+const gearPath = (() => {
+    const teeth = 8;
+    const points = [];
+    for (let i = 0; i < teeth; i++) {
+        const base = (i / teeth) * Math.PI * 2;
+        const step = (Math.PI * 2) / teeth;
+        // 歯の根もと → 歯の先（少しすぼめる）→ 根もと
+        for (const [offset, radius] of [[0.06, 7.4], [0.2, 10.2], [0.5 - 0.2, 10.2], [0.5 - 0.06, 7.4]]) {
+            const angle = base + step * offset - Math.PI / 2;
+            points.push([12 + radius * Math.cos(angle), 12 + radius * Math.sin(angle)]);
+        }
+    }
+    const outline = `M${points.map(([x, y]) => `${x.toFixed(2)} ${y.toFixed(2)}`).join('L')}Z`;
+    return `${outline}M12 8.6a3.4 3.4 0 1 0 0 6.8a3.4 3.4 0 1 0 0-6.8Z`;
+})();
 
 const chip = (key, value, label) => `<button type="button" data-key="${key}" data-value="${escapeHtml(value)}" aria-pressed="false">${escapeHtml(label)}</button>`;
 const group = (id, label, buttons) => `                <div class="group" role="group" aria-labelledby="${id}">
@@ -210,7 +228,10 @@ writeFileSync(join(site, 'index.html'), `<!DOCTYPE html>
         .tool .short { display: none; }
         .tool, #stats-dialog button, #login-dialog button { font: inherit; font-size: 0.8rem; line-height: 1.2; padding: 7px 11px; min-height: 34px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: inherit; cursor: pointer; white-space: nowrap; text-decoration: none; display: inline-flex; align-items: center; }
         .tool.primary, #login-dialog button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
-        .tool:focus-visible, #login-dialog button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+        /* 設定の歯車（絵だけのボタン。スマホの縦でも押しやすい 40px） */
+        .tool.icon { width: 40px; min-height: 40px; padding: 0; justify-content: center; }
+        .tool.icon svg { width: 22px; height: 22px; fill: currentColor; fill-rule: evenodd; }
+        .tool:focus-visible, #login-dialog button:focus-visible, #settings-dialog button:focus-visible, #settings-dialog input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
         #account-name { max-width: 8em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.8rem; color: var(--muted); }
         #account-note { margin: 4px 0 0; font-size: 0.8rem; color: var(--muted); }
         #login-dialog { width: min(360px, calc(100vw - 32px)); padding: 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); color: var(--fg); }
@@ -218,6 +239,21 @@ writeFileSync(join(site, 'index.html'), `<!DOCTYPE html>
         #login-dialog h2 { margin: 0 0 6px; font-size: 1.1rem; }
         #login-dialog p { margin: 0 0 12px; font-size: 0.8rem; color: var(--muted); line-height: 1.5; }
         #login-dialog input { width: 100%; font: inherit; font-size: 1rem; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: inherit; }
+        /* 設定のダイアログ：1行ずつ、押しやすい高さ（44px 以上）で並べる。変えたらすぐ効く */
+        #settings-dialog { width: min(420px, calc(100vw - 32px)); max-height: calc(100dvh - 48px); padding: 0; border: 1px solid var(--line); border-radius: 14px; background: var(--card); color: var(--fg); }
+        #settings-dialog::backdrop { background: rgb(0 0 0 / 0.4); }
+        #settings-dialog [hidden] { display: none; }
+        .settings-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 16px; background: var(--card); border-bottom: 1px solid var(--line); }
+        .settings-head h2 { margin: 0; font-size: 1.1rem; }
+        #settings-dialog .tool { min-height: 44px; font-size: 0.9rem; padding: 8px 14px; }
+        .settings-section { margin: 0; padding: 12px 16px 6px; border: 0; }
+        .settings-section h3, .settings-section legend { margin: 0 0 4px; padding: 0; font-size: 0.85rem; font-weight: 600; color: var(--muted); }
+        .settings-note { margin: 4px 0 8px; font-size: 0.75rem; color: var(--muted); line-height: 1.5; }
+        .settings-account { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 6px 0 8px; }
+        #settings-account-state { flex: 1 1 10em; min-width: 0; font-size: 0.95rem; overflow-wrap: anywhere; }
+        .settings-row { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 0.95rem; cursor: pointer; }
+        .settings-row:last-of-type { border-bottom: 0; }
+        .settings-row input { flex: 0 0 auto; width: 22px; height: 22px; margin: 0; accent-color: var(--accent); }
         .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
         /* 狭い画面では名前を省き、見出しを少し小さくする（360〜390px で1行に収める） */
         @media (max-width: 420px) {
@@ -318,6 +354,7 @@ writeFileSync(join(site, 'index.html'), `<!DOCTYPE html>
             <h1>あそびば</h1>
             <div class="toolbar">
                 <a class="tool" href="feedback/" title="要望・不具合を送る" aria-label="要望・不具合"><span class="long">要望・不具合</span><span class="short">要望</span></a>
+                <button type="button" id="settings-open" class="tool icon" aria-label="設定" title="設定" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="${gearPath}"/></svg></button>
                 <div id="account" class="account" hidden>
                     <button type="button" id="login-open" class="tool primary">ログイン</button>
                     <span id="account-user" hidden>
@@ -340,6 +377,32 @@ writeFileSync(join(site, 'index.html'), `<!DOCTYPE html>
                 <button type="submit" class="primary">ログイン</button>
             </div>
         </form>
+    </dialog>
+    <dialog id="settings-dialog" aria-labelledby="settings-title">
+        <div class="settings-head">
+            <h2 id="settings-title">設定</h2><button type="button" id="settings-close" class="tool">閉じる</button>
+        </div>
+        <section class="settings-section" aria-labelledby="settings-account-title">
+            <h3 id="settings-account-title">ログイン</h3>
+            <div class="settings-account">
+                <span id="settings-account-state" aria-live="polite"></span>
+                <button type="button" id="settings-login" class="tool primary">ログイン</button>
+                <button type="button" id="settings-stats" class="tool primary" hidden>記録</button>
+                <button type="button" id="settings-logout" class="tool" hidden>ログアウト</button>
+            </div>
+        </section>
+        <fieldset class="settings-section">
+            <legend>一覧の上に出す欄</legend>
+            <label class="settings-row"><input type="checkbox" data-shelf="recent">最近遊んだゲーム</label>
+            <label class="settings-row"><input type="checkbox" data-shelf="frequent">よく遊んでいるゲーム</label>
+            <label class="settings-row"><input type="checkbox" data-shelf="unplayed">遊んだことのないゲーム</label>
+        </fieldset>
+        <fieldset class="settings-section">
+            <legend>サウンドの初期値</legend>
+            <label class="settings-row"><input type="radio" name="sound-default" value="on">オン</label>
+            <label class="settings-row"><input type="radio" name="sound-default" value="off">オフ</label>
+            <p class="settings-note">まだサウンドのボタンを切り替えていないゲームを開いたときの状態です。ゲームの中で切り替えたあとは、そのゲームの選んだ状態が優先されます</p>
+        </fieldset>
     </dialog>
     <dialog id="stats-dialog" aria-labelledby="stats-title">
         <div class="stats-head">
@@ -401,6 +464,7 @@ ${cards}
     </main>
     <script type="module" src="${PORTAL_DIR}/page.js"></script>
     <script type="module" src="${PORTAL_DIR}/stats.js"></script>
+    <script type="module" src="${PORTAL_DIR}/settings.js"></script>
     <script type="module" src="${PORTAL_DIR}/history.js"></script>
     <script type="module" src="${PORTAL_DIR}/rooms.js"></script>
 </body>
