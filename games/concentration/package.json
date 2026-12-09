@@ -1,0 +1,29 @@
+{
+  "name": "concentration",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "cpu-match": "node scripts/cpu-match.mjs"
+  },
+  "portal": {
+    "original": "Concentration",
+    "genres": [
+      "カードゲーム"
+    ],
+    "minutes": [
+      5,
+      10
+    ],
+    "weight": 1
+  },
+  "standards": {
+    "skip": {
+      "undo": "めくったカードを見たあとで戻せると、中身を覚えた分だけ有利になる"
+    }
+  },
+  "dependencies": {
+    "netplay-kit": "*"
+  }
+}
