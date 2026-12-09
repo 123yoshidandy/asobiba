@@ -21,8 +21,9 @@ function readmeNames() {
 }
 
 // プレイヤーが使うブラウザの部品を、偽物で置く（音は出さない）
-function withBrowser(saved, run) {
-    const store = new Map(saved ? [['game.sound', JSON.stringify(saved)]] : []);
+// extra：ほかのキーの保存（入口のページの設定 'asobiba.default-sound' など）
+function withBrowser(saved, run, extra = []) {
+    const store = new Map([...(saved ? [['game.sound', JSON.stringify(saved)]] : []), ...extra]);
     const contexts = [];
     Object.assign(sandbox, {
         window: {
@@ -126,6 +127,27 @@ describe('ON/OFF の保存（1つのボタンで、BGM と効果音をまとめ�
         withBrowser({ effects: true, bgm: true }, () => {
             expect(Sound.createPlayer({ storageKey: 'game.sound' }).getSettings()).toEqual({ effects: true, bgm: true });
         });
+    });
+
+    it('入口のページの設定が「オフ」なら、まだ切り替えていないゲームは両方 OFF で始まり、書き戻さない', () => {
+        withBrowser(null, ({ store }) => {
+            expect(Sound.createPlayer({ storageKey: 'game.sound' }).getSettings()).toEqual({ effects: false, bgm: false });
+            expect(store.has('game.sound')).toBe(false);
+        }, [['asobiba.default-sound', 'off']]);
+    });
+
+    it('入口のページの設定が「オフ」でも、そのゲームで切り替えたあとは、ゲームの保存が優先', () => {
+        withBrowser({ effects: true, bgm: true, version: 2 }, () => {
+            expect(Sound.createPlayer({ storageKey: 'game.sound' }).getSettings()).toEqual({ effects: true, bgm: true });
+        }, [['asobiba.default-sound', 'off']]);
+    });
+
+    it('入口のページの設定が「オン」・空・知らない値なら、両方 ON', () => {
+        for (const value of ['on', '', 'x']) {
+            withBrowser(null, () => {
+                expect(Sound.createPlayer({ storageKey: 'game.sound' }).getSettings()).toEqual({ effects: true, bgm: true });
+            }, [['asobiba.default-sound', value]]);
+        }
     });
 
     it('保存がなければ、両方 ON。toggleAll で両方 OFF・両方 ON を行き来する', () => {

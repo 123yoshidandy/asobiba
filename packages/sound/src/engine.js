@@ -23,10 +23,12 @@
 (function () {
     'use strict';
 
-    const VERSION = '0.4.0';
+    const VERSION = '0.5.0';
     const LOOKAHEAD_SEC = 0.35;   // BGM は、この先の分まで前もって予約する
     const SCHEDULE_MS = 60;       // 予約を確かめる間隔
     const UNLOCK_EVENTS = ['pointerdown', 'touchend', 'click', 'keydown'];
+    // 入口のページ（あそびば）の設定の「サウンドの初期値」。'off' のとき、まだ自分で切り替えていないゲームを OFF で始める（それ以外は ON）
+    const DEFAULT_KEY = 'asobiba.default-sound';
     const SETTINGS_VERSION = 2;   // ON/OFF の保存の形（2：効果音と BGM を、1つのボタンでまとめて切り替える）
 
     // ===== 音名と和音 =====
@@ -1754,9 +1756,20 @@
             saveSettings(); // 移したことを version で残し、次からは移さない（1回だけ）
         }
 
+        // そのゲームの保存がまだないときの初期値（入口のページの設定。書き戻さないので、設定を変えれば次から変わる）
+        function defaultSettings() {
+            try {
+                const on = localStorage.getItem(DEFAULT_KEY) !== 'off';
+                return { effects: on, bgm: on };
+            } catch {
+                return { effects: true, bgm: true };
+            }
+        }
+
         function loadSettings() {
             try {
                 const saved = storageKey ? JSON.parse(localStorage.getItem(storageKey) || 'null') : null;
+                if (!saved) return defaultSettings();
                 // 0.3.0 より前の保存（version がない）は、BGM の ON/OFF だけを選べた。効果音を BGM に合わせる
                 // （BGM を消していた人に、効果音が急に鳴り出さないように）。すぐに version を付けて書き戻す
                 if (saved && saved.version === undefined) return { effects: saved.bgm ?? true, bgm: saved.bgm ?? true, migrated: true };
