@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#1f2a4d">
+    <title>和菓子ならべ</title>
+    <link rel="icon" href="favicon.svg" type="image/svg+xml">
+    <link rel="icon" href="favicon.png" type="image/png" sizes="64x64">
+    <link rel="apple-touch-icon" href="apple-touch-icon.png">
+    <link rel="manifest" href="manifest.webmanifest">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black">
+    <meta name="apple-mobile-web-app-title" content="和菓子ならべ">
+    <link rel="stylesheet" href="./css/style.css">
+</head>
+<body>
+    <div id="symbols"></div>
+    <main id="app">
+        <!-- タイトル画面 -->
+        <section id="screen-title" class="screen">
+            <div class="title-art" id="title-art" aria-hidden="true"></div>
+            <h1 class="logo">和菓子ならべ</h1>
+            <p class="subtitle">3つそろえて消すパズル</p>
+            <div class="setup">
+                <div class="row"><span class="row-label" id="mode-label-title">モード</span>
+                    <div class="seg" id="mode-seg" role="radiogroup" aria-labelledby="mode-label-title">
+                        <button type="button" role="radio" aria-checked="true" data-value="moves">手数制限</button>
+                        <button type="button" role="radio" aria-checked="false" data-value="time">時間制限</button>
+                        <button type="button" role="radio" aria-checked="false" data-value="relax">ゆっくり</button>
+                    </div>
+                </div>
+                <p id="mode-note" class="field-note"></p>
+                <div class="buttons">
+                    <button id="start" class="btn primary">ゲーム開始</button>
+                    <button id="resume" class="btn secondary" hidden>続きから</button>
+                    <button type="button" id="daily" class="btn secondary daily-button"><span>今日の問題</span><small id="daily-note"></small></button>
+                </div>
+                <p id="record" class="record"></p>
+                <div class="title-links">
+                    <button id="open-help-title" class="icon-btn" aria-label="遊び方" title="遊び方"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.2 9a2.8 2.8 0 0 1 5.5.8c0 1.8-2.7 2.2-2.7 3.7"/><path d="M12 16.5h.01"/></svg></button>
+                    <button type="button" class="icon-btn sound-toggle" aria-pressed="true" aria-label="サウンド" title="サウンド"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/><path class="sound-off" d="M3 3l18 18"/></svg></button>
+                    <a class="icon-btn portal-link" href="../" aria-label="ゲーム一覧" title="ゲーム一覧"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></a>
+                </div>
+            </div>
+        </section>
+
+        <!-- ゲーム画面 -->
+        <section id="screen-game" class="screen" hidden>
+            <div class="topbar">
+                <button id="home" class="icon-btn" aria-label="ホーム" title="ホーム"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg></button>
+                <div class="info" id="info">
+                    <span id="mode-label" class="mode-label"></span>
+                    <span class="counts"><span id="score">0</span>点<span class="sep">・</span><span id="limit"></span></span>
+                </div>
+                <button type="button" class="icon-btn sound-toggle" aria-pressed="true" aria-label="サウンド" title="サウンド"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/><path class="sound-off" d="M3 3l18 18"/></svg></button>
+                <button id="open-help-game" class="icon-btn" aria-label="遊び方" title="遊び方"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17.2v.1"/></svg></button>
+                <a class="icon-btn feedback-link" href="../feedback/?game=wagashi-match" target="_blank" rel="noopener" aria-label="要望・不具合" title="要望・不具合"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-7 12h-2v-2h2v2zm0-4h-2V6h2v4z"/></svg></a>
+            </div>
+            <div class="meter" id="meter" aria-hidden="true"><span id="meter-fill"></span></div>
+            <div id="board" class="board" aria-label="盤"></div>
+            <div class="actions">
+                <button type="button" id="hint" class="action"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/></svg><span>ヒント</span></button>
+                <button type="button" id="menu" class="action"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>メニュー</span></button>
+            </div>
+        </section>
+    </main>
+
+    <!-- メニュー（やり直す・新しいゲーム・終わる・履歴） -->
+    <dialog id="menu-dialog" class="sheet">
+        <h2 tabindex="-1" autofocus>メニュー</h2>
+        <div class="buttons column">
+            <button id="restart" class="btn secondary">最初からやり直す</button>
+            <button id="new-game" class="btn secondary">新しいゲーム</button>
+            <button id="finish" class="btn secondary" hidden>ここで終わる</button>
+        </div>
+        <h3>履歴</h3>
+        <ol id="log" class="log"></ol>
+        <div class="buttons"><button class="btn secondary close">閉じる</button></div>
+    </dialog>
+
+    <!-- 結果 -->
+    <dialog id="result" class="sheet">
+        <h2 id="result-title" tabindex="-1" autofocus></h2>
+        <p id="result-sub" class="muted note"></p>
+        <dl id="result-list" class="result-list"></dl>
+        <p id="result-best" class="best" hidden></p>
+        <div class="buttons">
+            <button id="again" class="btn primary">もう一度</button>
+            <button id="result-home" class="btn secondary">ホーム</button>
+        </div>
+    </dialog>
+
+    <!-- 遊び方 -->
+    <dialog id="help" class="sheet help">
+        <div class="help-body" data-help-tabs>
+            <h2 tabindex="-1" autofocus>遊び方</h2>
+            <h3>入れ替える</h3>
+            <p>隣り合う2つの和菓子を入れ替えて、<strong>同じ種類を縦か横に3つ以上</strong>並べると消えます。消えたあとは上の和菓子が落ち、上から新しい和菓子が落ちてきます。</p>
+            <div data-pic="match"></div>
+            <p>入れ替えは、<strong>押して選んでから隣を押す</strong>か、<strong>指でなぞる</strong>（スワイプ）とできます。並ばない入れ替えは、元に戻ります（手数は減りません）。</p>
+            <h3>特別な和菓子</h3>
+            <p>たくさん並べると、特別な和菓子ができます。色だけでなく、印の形でも見分けられます。</p>
+            <div data-pic="four"></div>
+            <div data-pic="corner"></div>
+            <div data-pic="five"></div>
+            <p>特別な和菓子は、<strong>3つ並べて消す</strong>と働きます。消された特別な和菓子が、ほかの特別な和菓子を巻き込めば、つられて働きます。</p>
+            <div data-pic="line"></div>
+            <div data-pic="star"></div>
+            <h3>連鎖と得点</h3>
+            <p>落ちてきた和菓子がまた並ぶと、<strong>連鎖</strong>になります。得点は、消えた和菓子の数に連鎖の回数をかけたもの（特別な和菓子ができると、おまけがつきます）。</p>
+            <div data-pic="chain"></div>
+            <p>動かせる手がなくなったら、盤を自動で<strong>ならべ直し</strong>ます。</p>
+            <h3>モード</h3>
+            <p><strong>手数制限</strong>は、決まった手数で目標の点をめざします。<strong>時間制限</strong>は、60 秒でできるだけ高い点を取ります（最初の1手から時間が進みます）。<strong>ゆっくり</strong>は、手数も時間も無制限で、やめるまで遊べます。</p>
+            <div data-pic="modes"></div>
+            <h3>今日の問題・記録</h3>
+            <p><strong>今日の問題</strong>は、日本時間の日付で決まる1日1つの問題で、だれが開いても同じ盤から始まります。手数制限です。途中でやめても、続きから遊べます。</p>
+            <p>記録は、モードごとの<strong>最高点</strong>（ゆっくりは最大連鎖）です。最高点は、ヒントを使わずに終わったときだけ更新します。</p>
+            <p><strong>ヒント</strong>は、いちばん点が増える入れ替えを光らせます。</p>
+        </div>
+        <div class="buttons"><button class="btn secondary close">閉じる</button></div>
+    </dialog>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+    <script type="module" src="./js/music.js"></script>
+    <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/help-tabs/help-tabs.js"></script>
+</body>
+</html>

@@ -1,0 +1,43 @@
+{
+  "name": "wagashi-match",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "score-bench": "node scripts/score-bench.mjs"
+  },
+  "portal": {
+    "original": "Match-3",
+    "aliases": [
+      "わがしならべ",
+      "マッチ3",
+      "マッチスリー",
+      "3マッチ",
+      "和菓子パズル",
+      "消すパズル"
+    ],
+    "genres": [
+      "パズル"
+    ],
+    "players": [
+      1
+    ],
+    "minutes": [
+      3,
+      10
+    ],
+    "weight": 1
+  },
+  "standards": {
+    "skip": {
+      "cpu": "1人で遊ぶパズルで、競う相手がいない（CPU の相手は要らない。代わりに、いちばん点が増える手を教えるヒントを持つ）",
+      "undo": "手数制限と時間制限の趣旨に合わない。落ちてくる和菓子は乱数で決まるので、戻して別の手を試せると、手数や時間を使わずに高得点が取れてしまう",
+      "game-definition": "1人用で、部屋を作って対戦する場面がない",
+      "online": "1人用で、オンライン対戦はない（成績を送るために、netplay-kit の画面側の写しだけを持つ）"
+    }
+  },
+  "dependencies": {
+    "netplay-kit": "*"
+  }
+}
