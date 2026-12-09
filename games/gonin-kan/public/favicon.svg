@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+<rect width="64" height="64" rx="14" fill="#173a4a"/>
+<g transform="rotate(-14 24 34)">
+<rect x="10" y="14" width="26" height="36" rx="4" fill="#f7f4ec" stroke="#0b1c26" stroke-width="1.6"/>
+<text x="14" y="28" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="700" fill="#1d2230">A</text>
+<g fill="#1d2230"><circle cx="23" cy="36" r="3.4"/><circle cx="18.6" cy="41" r="3.4"/><circle cx="27.4" cy="41" r="3.4"/><path d="M23 38.5 21.2 47h3.6z"/></g>
+</g>
+<g transform="rotate(12 42 34)">
+<rect x="29" y="14" width="26" height="36" rx="4" fill="#f4eefb" stroke="#0b1c26" stroke-width="1.6"/>
+<path d="M42 21l2.5 5.6 6 .7-4.5 4 1.3 6L42 34.3 36.7 37.3 38 31.3l-4.5-4 6-.7z" fill="#f2c14e" stroke="#a47a16" stroke-width="1.2" stroke-linejoin="round"/>
+</g>
+<text x="32" y="60" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="9" font-weight="700" fill="#f2c14e">? ?</text>
+</svg>
