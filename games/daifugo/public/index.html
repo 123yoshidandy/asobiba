@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#17503a">
+    <title>大富豪</title>
+    <link rel="icon" href="favicon.svg" type="image/svg+xml">
+    <link rel="icon" href="favicon.png" type="image/png" sizes="64x64">
+    <link rel="apple-touch-icon" href="apple-touch-icon.png">
+    <link rel="manifest" href="manifest.webmanifest">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black">
+    <meta name="apple-mobile-web-app-title" content="大富豪">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800&display=swap">
+    <link rel="stylesheet" href="./css/style.css">
+</head>
+<body>
+    <div id="symbols"></div>
+    <main id="app">
+        <!-- タイトル画面 -->
+        <section id="screen-title" class="screen">
+            <div class="title-art" id="title-art" aria-hidden="true"></div>
+            <h1 class="logo">大富豪</h1>
+            <p class="subtitle">だいふごう</p>
+            <div class="setup">
+                <div class="row"><span class="row-label">人数</span>
+                    <div class="segment" id="count" role="radiogroup" aria-label="人数"></div>
+                </div>
+                <div class="row"><span class="row-label">CPU</span>
+                    <div class="segment" id="level" role="radiogroup" aria-label="CPU の強さ"></div>
+                </div>
+                <div class="row"><span class="row-label">ラウンド</span>
+                    <div class="segment" id="rounds" role="radiogroup" aria-label="ラウンドの数"></div>
+                </div>
+                <div class="rule-chips" id="rules" role="group" aria-label="ローカルルール"></div>
+                <div class="buttons">
+                    <button id="start" class="btn primary">ゲーム開始</button>
+                    <button id="resume" class="btn secondary" hidden>続きから</button>
+                    <!-- オンライン対戦の接続先がないとき（デプロイ前の公開ページ）は隠す -->
+                    <button type="button" id="online-button" class="btn secondary" hidden>オンラインで遊ぶ</button>
+                </div>
+                <div class="title-links">
+                    <button id="open-help-title" class="icon-btn" aria-label="遊び方" title="遊び方"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.2 9a2.8 2.8 0 0 1 5.5.8c0 1.8-2.7 2.2-2.7 3.7"/><path d="M12 16.5h.01"/></svg></button>
+                    <button type="button" class="icon-btn sound-toggle" aria-pressed="true" aria-label="サウンド" title="サウンド"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/><path class="sound-off" d="M3 3l18 18"/></svg></button>
+                    <a class="icon-btn portal-link" href="../" aria-label="ゲーム一覧" title="ゲーム一覧"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></a>
+                </div>
+            </div>
+        </section>
+
+        <!-- ゲーム画面 -->
+        <section id="screen-game" class="screen" hidden>
+            <div class="topbar">
+                <button id="home" class="icon-btn" aria-label="ホーム" title="ホーム">
+                    <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg>
+                </button>
+                <span id="round-info" class="round-info"></span>
+                <button type="button" id="hint" class="icon-btn" aria-label="ヒント" title="おすすめの手"><svg class="line-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/></svg></button>
+                <button type="button" id="open-log" class="icon-btn" aria-label="履歴" title="履歴"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6h14M5 12h14M5 18h9"/></svg></button>
+                <button type="button" class="icon-btn sound-toggle" aria-pressed="true" aria-label="サウンド" title="サウンド"><svg class="line-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/><path class="sound-off" d="M3 3l18 18"/></svg></button>
+                <button id="open-help-game" class="icon-btn" aria-label="遊び方" title="遊び方">
+                    <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17.2v.1"/></svg>
+                </button>
+                <a class="icon-btn feedback-link" href="../feedback/?game=daifugo" target="_blank" rel="noopener" aria-label="要望・不具合" title="要望・不具合"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-7 12h-2v-2h2v2zm0-4h-2V6h2v4z"/></svg></a>
+            </div>
+            <div id="seats" class="seats"></div>
+            <div id="table" class="table">
+                <div id="flags" class="flags"></div>
+                <div id="field" class="field"></div>
+                <div id="field-note" class="field-note"></div>
+                <div id="banner" class="banner" aria-live="polite"></div>
+            </div>
+            <div id="me" class="me"></div>
+            <div id="hand" class="hand"></div>
+            <div id="actions" class="actions"></div>
+        </section>
+    </main>
+
+    <!-- ラウンドの結果 -->
+    <dialog id="round-result" class="sheet">
+        <h2 id="round-title" tabindex="-1" autofocus></h2>
+        <ol id="round-list" class="result-list"></ol>
+        <p id="round-note" class="muted note"></p>
+        <div class="buttons"><button id="next-round" class="btn primary">次へ</button></div>
+    </dialog>
+
+    <!-- 最後の結果 -->
+    <dialog id="result" class="sheet">
+        <h2 id="result-title" tabindex="-1" autofocus></h2>
+        <ol id="result-list" class="result-list"></ol>
+        <div class="buttons">
+            <button id="again" class="btn primary">もう一度</button>
+            <button id="result-home" class="btn secondary">ホーム</button>
+        </div>
+    </dialog>
+
+    <!-- 履歴 -->
+    <dialog id="log-dialog" class="sheet">
+        <h2 tabindex="-1" autofocus>履歴</h2>
+        <ol id="log" class="log-list"></ol>
+        <div class="buttons"><button class="btn secondary close">閉じる</button></div>
+    </dialog>
+
+    <!-- 遊び方 -->
+    <dialog id="help" class="sheet help">
+        <div class="help-body" data-help-tabs>
+            <h2 tabindex="-1" autofocus>遊び方</h2>
+            <h3>目的</h3>
+            <p>手札を早くなくした人から、<strong>大富豪</strong>・富豪・平民・貧民・<strong>大貧民</strong>になります。順位の点を足していき、決めたラウンドが終わったとき、点が一番多い人の勝ちです。</p>
+            <div data-pic="titles"></div>
+            <p>強さは 3 がいちばん弱く、2 がいちばん強い札です。ジョーカーは、どれよりも強い札です。</p>
+            <div data-pic="strength"></div>
+            <h3>出し方</h3>
+            <p>出せる形は3つです。ジョーカーは、どの札の代わりにもなります。</p>
+            <div data-pic="shapes"></div>
+            <p>場に札があるときは、<strong>同じ形・同じ枚数</strong>で、場より強い札を出します。出せないとき・出したくないときはパスします。パスしても、番が回ればまた出せます。</p>
+            <div data-pic="follow"></div>
+            <p>階段は、場の階段のいちばん強い札より、出す階段のいちばん弱い札が強くなければなりません。</p>
+            <div data-pic="stairs"></div>
+            <h3>流れ</h3>
+            <p>ほかの全員がパスしたら、場の札を流します。最後に出した人が、好きな札から始めます。その人があがっていたら、次の人から始めます。</p>
+            <p>1ラウンド目は、ダイヤの3を持つ人から始めます。</p>
+            <h3 data-tab="交換">階級と交換</h3>
+            <p>2ラウンド目からは、配ったあとに札を交換します。大貧民は<strong>強い2枚</strong>を大富豪へ渡し、大富豪は好きな2枚を大貧民へ渡します。4人以上のときは、貧民と富豪も1枚ずつ交換します。交換のあと、大貧民から始めます。</p>
+            <div data-pic="exchange"></div>
+            <h3 data-tab="ルール">ローカルルール</h3>
+            <p>始める前に、使うルールを選べます。</p>
+            <p><strong>革命</strong>：同じ数字を4枚以上出すと、ラウンドの終わりまで強さが逆になります。ジョーカーは強いままです。もう一度起きると戻ります。</p>
+            <div data-pic="revolution"></div>
+            <p><strong>8切り</strong>：8を含む札を出すと、場を流して、続けて自分から始めます。</p>
+            <p><strong>都落ち</strong>：前のラウンドの大富豪が1位であがれなかったら、その場で大貧民になります。</p>
+            <p><strong>縛り</strong>：場と同じマークの札が続けて出たら、場が流れるまで、そのマークしか出せません。</p>
+            <div data-pic="bind"></div>
+            <p><strong>スペ3返し</strong>：1枚のジョーカーには、スペードの3だけが勝てます。出すと場が流れます。</p>
+            <p><strong>11バック</strong>：J を含む札を出すと、場が流れるまで強さが逆になります。</p>
+            <h3>操作</h3>
+            <p>札を押して選び、「出す」で出します。何枚でも選べます。今は出せない札は暗くなります。出さないときは「パス」を押します。</p>
+            <p>電球のボタンで、おすすめの手が光ります。</p>
+        </div>
+        <div class="buttons"><button class="btn secondary close">閉じる</button></div>
+    </dialog>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+    <script type="module" src="./js/music.js"></script>
+    <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/help-tabs/help-tabs.js"></script>
+</body>
+</html>
