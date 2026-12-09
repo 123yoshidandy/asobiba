@@ -1,0 +1,39 @@
+{
+  "name": "jigsaw",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "portal": {
+    "original": "Jigsaw Puzzle",
+    "aliases": [
+      "ジグソー",
+      "ジグソーパズル",
+      "パズル",
+      "ピース"
+    ],
+    "genres": [
+      "パズル"
+    ],
+    "players": [
+      1
+    ],
+    "minutes": [
+      5,
+      40
+    ],
+    "weight": 1
+  },
+  "standards": {
+    "skip": {
+      "cpu": "1人で絵を完成させるパズルで、競う相手がいない（CPU の相手は要らない）。代わりに、はめるべきピースを示すヒント（hint.js の suggest）を持つ",
+      "game-definition": "1人用で、部屋を作って対戦する場面がない",
+      "online": "1人用で、オンライン対戦はない（成績を送るために、netplay-kit の画面側の写しだけを持つ）"
+    }
+  },
+  "dependencies": {
+    "netplay-kit": "*"
+  }
+}
