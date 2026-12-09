@@ -1,7 +1,7 @@
 import Game, { DECK_SIZE } from '../public/js/game.js';
 
-export const versus = (seed = 1, { level = 'normal', cpus = 2, auto = false, ...options } = {}) => new Game(
-    [{ name: 'あなた', auto }, ...Array.from({ length: cpus }, (_, i) => ({ name: `C${i + 1}`, isCPU: true }))],
+export const versus = (seed = 1, { level = 'normal', cpus = 2, ...options } = {}) => new Game(
+    [{ name: 'あなた' }, ...Array.from({ length: cpus }, (_, i) => ({ name: `C${i + 1}`, isCPU: true }))],
     { seed, mode: 'cpu', level, ...options }
 );
 
@@ -16,10 +16,8 @@ export function setPiles(game, piles) {
     piles.forEach((pile, index) => {
         if (!pile) return;
         for (const card of pile) {
-            for (const player of game.players) {
-                const i = player.deck.indexOf(card);
-                if (i >= 0) player.deck.splice(i, 1);
-            }
+            const i = game.stock.indexOf(card);
+            if (i >= 0) game.stock.splice(i, 1);
         }
         game.piles[index] = [...pile];
     });
@@ -32,11 +30,12 @@ export function card(fruit, count, nth = 0) {
     return fruit * 14 + index;
 }
 
-export const totalCards = (game) => game.players.reduce((sum, p) => sum + p.deck.length, 0) + game.piles.reduce((sum, pile) => sum + pile.length, 0);
+// 山札・場・もらった枚数の合計（いつも 56 枚）
+export const totalCards = (game) => game.stock.length + game.players.reduce((sum, p) => sum + p.cards, 0) + game.piles.reduce((sum, pile) => sum + pile.length, 0);
 export { DECK_SIZE };
 
 export const snapshot = (game) => JSON.stringify({
-    players: game.players, piles: game.piles, pileIndex: game.pileIndex, turn: game.turn, turnStartedAt: game.turnStartedAt, pauseUntil: game.pauseUntil,
+    players: game.players, piles: game.piles, pileIndex: game.pileIndex, stock: game.stock, lastFlipAt: game.lastFlipAt, pauseUntil: game.pauseUntil,
     phase: game.phase, commands: game.commands, tableVersion: game.tableVersion, changedAt: game.changedAt, lastT: game.lastT,
     logs: game.logs, result: game.result
 });

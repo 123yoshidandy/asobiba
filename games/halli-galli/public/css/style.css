@@ -102,8 +102,6 @@ main { height: 100%; }
 .player-chip { display: flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 99px; background: var(--panel); font-size: 12px; white-space: nowrap; }
 .player-chip .player-name { overflow: hidden; text-overflow: ellipsis; max-width: 90px; }
 .player-chip .player-count { font-weight: 800; font-variant-numeric: tabular-nums; }
-.player-chip.turn { outline: 2px solid var(--accent); }
-.player-chip.out { opacity: .45; }
 
 /* 卓：席ごとに名前・山札の枚数・表の一番上のカード */
 .table-wrap { position: relative; flex: 1; min-height: 0; display: grid; place-items: center; }
@@ -133,7 +131,7 @@ main { height: 100%; }
 .banner.show { animation: banner calc(.25s * var(--motion-scale, 1)) ease-out; }
 @keyframes banner { from { transform: translate(-50%, -50%) scale(.8); opacity: 0; } }
 
-/* 操作：左に山札（めくる）、真ん中に大きなベル、右に自動 */
+/* 操作：左に山札（残りを見せるだけ。めくるのは時間で自動）、真ん中に大きなベル、右に場の枚数 */
 .controls { flex: none; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; padding: 2px 4px; }
 .deck-button {
     justify-self: start; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 4px; border: 0;
@@ -141,11 +139,6 @@ main { height: 100%; }
 }
 .deck-art { position: relative; display: block; width: 66px; height: 66px; filter: drop-shadow(0 3px 0 rgba(0, 0, 0, .35)); }
 .deck-label { font-size: 12px; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
-.deck-button.ready .deck-art { animation: ready 1s ease-in-out infinite; }
-.deck-button.ready .deck-label { color: var(--accent); font-weight: 800; }
-.deck-button:disabled .deck-art { opacity: .5; }
-.deck-button.recommended .deck-art { outline: 3px dashed #9be8b5; outline-offset: 3px; border-radius: 10px; }
-@keyframes ready { 50% { transform: translateY(-4px); } }
 
 .bell-wrap { position: relative; display: grid; place-items: center; }
 .bell {
@@ -169,8 +162,6 @@ main { height: 100%; }
 
 .side-controls { justify-self: end; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
 .small-button { height: 36px; padding: 0 14px; background: var(--primary); color: var(--accent-ink); font-size: 14px; }
-.auto-toggle { background: rgba(255, 255, 255, .1); color: var(--muted); box-shadow: 0 3px 0 rgba(0, 0, 0, .3); min-width: 64px; }
-.auto-toggle[aria-pressed="true"] { background: var(--secondary); color: #fff; }
 .turn-label { font-size: 12px; color: var(--muted); }
 
 .toast {
@@ -209,7 +200,6 @@ main { height: 100%; }
 .pic .seat-head { padding: 0; background: none; }
 .pic .card.pic-hit { outline: 3px solid var(--accent); outline-offset: -1px; border-radius: 6px; }
 .pic .card.pic-small { --cw: 30px; }
-.pic .card.pic-none { border: 2px dashed rgba(255, 255, 255, .3); filter: none; }
 .pic-pile { display: flex; }
 .pic-pile .card + .card { margin-left: -18px; }
 .pic-pays { display: flex; gap: 6px; }

@@ -5,16 +5,8 @@ import definition from '../server/src/game-definition.js';
 import { suggest } from '../public/js/cpu-player.js';
 import { fiveFruits } from '../public/js/game.js';
 
-// 共通の検査は時計を進めずに打つので、CPU の番（抜けた人の席を含む）は、人の「めくる」で進める（定義が受け付ける）
-const pick = (game, seat) => {
-    const move = suggest(game, seat);
-    if (move) return move;
-    const player = game.players[seat];
-    if (!game.isOver && player && !player.out && !player.isCPU && game.players[game.turn].isCPU) return { type: 'flip' };
-    return null;
-};
-
-testOnline({ definition, pick });
+// 共通の検査は時計を進めずに打つので、suggest は5つでなければ人の「めくる」（待たずに次をめくる早送り。定義が受け付ける）を選ぶ
+testOnline({ definition, suggest });
 
 const roomOf = async (server, client) => definition.restore(structuredClone((await server.store.getRoom(client.last('joined').roomCode)).game));
 
@@ -22,15 +14,16 @@ describe('オンライン対戦（ハリガリ）', () => {
     it('ビューに山札の並びとシードは入らず、表の一番上と枚数だけ。ロビーで決めた設定で始まる', async () => {
         const server = createTestServer(definition);
         const [a, b] = await server.createRoom(['あお', 'みどり']);
-        await a.send('setSettings', { settings: { level: 'strong', speed: 'fast', timeLimit: 'short' } });
-        expect(b.last('lobby').settings).toEqual({ level: 'strong', speed: 'fast', timeLimit: 'short' });
+        await a.send('setSettings', { settings: { level: 'strong', speed: 'fast' } });
+        expect(b.last('lobby').settings).toEqual({ level: 'strong', speed: 'fast' });
         await a.send('start');
         const room = await server.store.getRoom(a.last('joined').roomCode);
-        expect(room.game.options).toMatchObject({ level: 'strong', speed: 'fast', timeLimit: 'short' });
+        expect(room.game.options).toMatchObject({ level: 'strong', speed: 'fast' });
         const view = b.last('state').view;
         expect(view.viewer).toBe(1);
-        expect(view.players.map(p => p.deckCount)).toEqual([28, 28]);
-        expect(view.players.every(p => p.auto)).toBe(true);
+        expect(view.players.map(p => p.cards)).toEqual([0, 0]);
+        expect(view.stockCount).toBe(56);
+        expect(view.interval).toBe(1000);
         expect(JSON.stringify(view)).not.toMatch(/"deck"|"pile"|"seed"|"pot"/);
     });
 
@@ -38,11 +31,11 @@ describe('オンライン対戦（ハリガリ）', () => {
         const server = createTestServer(definition);
         const [a, b] = await server.createRoom(['あお', 'みどり']);
         await a.send('start');
-        // 5つになるまでめくる（めくるのは手番の人。時計は進めない）
+        // 5つになるまでめくる（待たずに次をめくる早送りで。時計は進めない）
         let game = await roomOf(server, a);
         let guard = 0;
         while (fiveFruits(game.tops()).length === 0 && guard++ < 200) {
-            await [a, b][game.turn].send('command', { command: { type: 'flip' } });
+            await a.send('command', { command: { type: 'flip' } });
             game = await roomOf(server, a);
         }
         const version = game.tableVersion;
@@ -53,7 +46,8 @@ describe('オンライン対戦（ハリガリ）', () => {
         expect(a.last('error').message).toBe('間に合いませんでした');
         const view = a.last('state').view;
         expect(view.players[1].bells).toBe(1);
-        expect(view.players[0]).toMatchObject({ bells: 0, misses: 0 });
+        expect(view.players[0]).toMatchObject({ bells: 0, misses: 0, cards: 0 });
+        expect(view.players[1].cards).toBeGreaterThan(0);
         const after = await roomOf(server, a);
         expect(after.commands.at(-1)).toEqual({ seat: 1, type: 'ring', version, t: 700 });
     });
@@ -75,20 +69,16 @@ describe('オンライン対戦（ハリガリ）', () => {
         expect(commands[0]).toEqual({ seat: 0, type: 'flip', t: due - game.startedAt });
     });
 
-    it('自分の番でない人のめくりは断る。CPU の番は人のめくりでも進む', async () => {
+    it('人の「めくる」は、待たずに次をめくる（時刻はサーバーの時計）。ベルのあとの間は延ばさない', async () => {
         const server = createTestServer(definition);
         const [a, b] = await server.createRoom(['あお', 'みどり']);
-        await a.send('addCpu');
         await a.send('start');
+        server.clock.now += 300;
         await b.send('command', { command: { type: 'flip' } });
-        expect(b.last('error').message).toBe('あなたの番ではありません');
-        await a.send('command', { command: { type: 'flip' } });
-        await b.send('command', { command: { type: 'flip' } });
-        expect((await roomOf(server, a)).turn).toBe(2);
-        await a.send('command', { command: { type: 'flip' } });
         const game = await roomOf(server, a);
-        expect(game.commands.at(-1)).toMatchObject({ seat: 2, type: 'flip' });
-        expect(game.turn).toBe(0);
+        expect(game.commands.at(-1)).toMatchObject({ seat: 1, type: 'flip', t: 300 });
+        expect(game.fieldCount()).toBe(1);
+        expect(game.stock).toHaveLength(55);
     });
 
     it('抜けた人の席は CPU になり、保存と再現のあとも CPU のまま', async () => {

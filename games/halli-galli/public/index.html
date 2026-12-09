@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#1c3a2e">
     <title>ハリガリ（Halli Galli）</title>
-    <meta name="description" content="果物がちょうど5つになったら、誰よりも早くベルを鳴らす。CPU 対戦・れんしゅう・オンライン対戦">
+    <meta name="description" content="果物がちょうど5つになったら、誰よりも早くベルを鳴らして、場の札をもらう。CPU 対戦・れんしゅう・オンライン対戦">
     <link rel="icon" href="favicon.svg" type="image/svg+xml">
     <link rel="icon" href="favicon.png" type="image/png" sizes="64x64">
     <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -59,13 +59,6 @@
                         <button type="button" role="radio" data-speed="fast">はやい</button>
                     </div>
                 </div>
-                <div class="row"><span class="row-label">時間</span>
-                    <div id="time-select" class="segmented" role="radiogroup" aria-label="時間">
-                        <button type="button" role="radio" data-time="short">3分</button>
-                        <button type="button" role="radio" data-time="normal">5分</button>
-                        <button type="button" role="radio" data-time="long">10分</button>
-                    </div>
-                </div>
                 <div class="buttons">
                     <button id="start" type="button" class="primary">ゲーム開始</button>
                     <button id="resume" type="button" class="secondary" hidden>続きから</button>
@@ -89,7 +82,7 @@
                     <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg>
                 </button>
                 <div class="status">
-                    <span id="clock" class="clock">残り 5:00</span>
+                    <span id="clock" class="clock">残り 56枚</span>
                     <span id="replay-label" class="replay-label" hidden>リプレイ</span>
                 </div>
                 <button id="speed" type="button" class="icon-button speed" aria-label="速さ" title="速さ" hidden>×1</button>
@@ -104,7 +97,7 @@
                 <a class="icon-button feedback-link" href="../feedback/?game=halli-galli" target="_blank" rel="noopener" aria-label="要望・不具合" title="要望・不具合"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-7 12h-2v-2h2v2zm0-4h-2V6h2v4z"/></svg></a>
             </header>
 
-            <div id="players" class="players" aria-label="残りの枚数"></div>
+            <div id="players" class="players" aria-label="もらった枚数"></div>
 
             <div id="table-wrap" class="table-wrap">
                 <div id="table" class="table"></div>
@@ -112,16 +105,15 @@
             </div>
 
             <div class="controls">
-                <button id="deck" type="button" class="deck-button" aria-label="めくる">
+                <button id="deck" type="button" class="deck-button" aria-label="山札" disabled tabindex="-1">
                     <span id="deck-art" class="deck-art"></span>
-                    <span id="deck-label" class="deck-label">めくる</span>
+                    <span id="deck-label" class="deck-label">山札</span>
                 </button>
                 <div class="bell-wrap">
                     <span id="five-flash" class="five-flash" hidden>いま5つ！</span>
                     <button id="bell" type="button" class="bell" aria-label="ベルを鳴らす"></button>
                 </div>
                 <div class="side-controls">
-                    <button id="auto" type="button" class="small-button auto-toggle" aria-pressed="false">自動</button>
                     <span id="turn-label" class="turn-label"></span>
                     <button id="result-button" type="button" class="small-button" hidden>結果</button>
                 </div>
@@ -136,40 +128,35 @@
             <div class="dialog-head"><h2>遊び方</h2><button type="button" class="icon-button close" aria-label="閉じる" data-close>
                 <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
             <div id="help" class="help" data-help-tabs>
-                <p>みんなの表のカードを見て、<b>どれかの果物がちょうど5つ</b>になったら、誰よりも早くベルを鳴らします。</p>
+                <p>場の表のカードを見て、<b>どれかの果物がちょうど5つ</b>になったら、誰よりも早くベルを鳴らして、場の札をもらいます。</p>
                 <h3>カード</h3>
-                <p>56枚。いちご・バナナ・ライム・プラムが、1〜5個かいてあります。全部を裏のまま配って始めます。</p>
+                <p>56枚。いちご・バナナ・ライム・プラムが、1〜5個かいてあります。全部をみんなの山札にして始めます。</p>
                 <div class="example"><div id="help-five" class="example-cards"></div><p class="example-note ok">いちごが 2＋3＝5つ → ベル！</p></div>
                 <div class="example"><div id="help-miss" class="example-cards"></div><p class="example-note ng">バナナが 4＋2＝6つ → 鳴らさない</p></div>
                 <h3>進み方</h3>
                 <ul>
-                    <li>順番に、自分の山札の一番上を表にして、場の6つの配置に順番に重ねます。配置は人数によらず全部で6つで、誰のものでもありません。見るのは、6つの配置の一番上のカードだけです</li>
+                    <li>山札の一番上が、時間でひとりでに1枚ずつ表になり、場の6つの配置に順番に重なっていきます（めくる速さは「速さ」で選べます）。配置は誰のものでもありません。見るのは、6つの配置の一番上のカードだけです</li>
                 </ul>
                 <div data-pic="field"></div>
                 <ul>
-                    <li>自分の番は、左下の山札をタップしてめくります。「自動」にすると、時間でめくります</li>
-                    <li>5つのときに一番早く鳴らすと、表のカードを全部もらえます（山札の下へ）。次はその人からめくります</li>
+                    <li>5つのときに一番早くベルを鳴らすと、場にある札をすべてもらえます。もらった枚数がそのまま、あなたの持ち札です</li>
                 </ul>
                 <div data-pic="bell"></div>
                 <ul>
-                    <li>5つでないのに鳴らすと、ほかの全員に1枚ずつ払います</li>
+                    <li>5つでないのに鳴らすと、場の札から、ほかの全員に1枚ずつ渡ってしまいます（新しくめくられた札から）。しばらく鳴らせません</li>
                 </ul>
                 <div data-pic="pay"></div>
                 <ul>
-                    <li>めくる番が来たときや払うときに山札がなければ脱落。場のカードはそのまま残り、次にベルを当てた人のものです</li>
-                </ul>
-                <div data-pic="out"></div>
-                <ul>
-                    <li>最後の1人になるか、時間切れで終わります。時間切れなら、山札の枚数の多い人の勝ち</li>
+                    <li>山札がなくなったら終わりです。もらった枚数が一番多い人の勝ち（場に残った札は誰のものでもありません）。抜ける人はいません</li>
                 </ul>
                 <h3>モード</h3>
                 <ul>
                     <li><b>れんしゅう</b>：5つになると、ベルの上に「いま5つ！」がそっと出ます（電球のボタンで消せます）</li>
                     <li><b>CPU 対戦</b>：ヒントなしで CPU と早押し</li>
-                    <li><b>オンライン</b>：全員が時間でめくります。サーバーに先に届いたベルが勝ち</li>
+                    <li><b>オンライン</b>：山札は時間でめくれます（CPU 対戦と同じ速さ）。サーバーに先に届いたベルが勝ち</li>
                 </ul>
                 <h3>操作</h3>
-                <p>キーボードでは、スペースでベル、Enter でめくります。</p>
+                <p>右下の大きなベルをタップします。キーボードでは、スペースでベルです。</p>
             </div>
         </div>
     </dialog>

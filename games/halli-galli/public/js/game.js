@@ -2,12 +2,12 @@
  * ハリガリのルールと状態（DOM に依存しない。ブラウザ・サーバー・テストで同じものを使う）
  *
  * カードは 56 枚。果物（いちご・バナナ・ライム・プラム）ごとに 14 枚で、果物の数は 1 が5枚・2 が3枚・3 が3枚・4 が2枚・5 が1枚
- * 全部を裏のまま配り、手番の順に、自分の山札の一番上を表にして、場の 6 つの配置に順番に重ねる
- * 配置は人数によらず全部で 6 つで、誰のものでもない。めくるたびに次の配置へ置いていく
- * 6 つの配置の一番上のカードを見て、どれかの果物がちょうど5つなら、ベルを先に鳴らした人が表のカードを全部もらう（山札の下へ）
- * 5つでないのに鳴らしたら、ほかの全員に1枚ずつ払う
- * 山札が要るとき（めくる番が来た・払う）に山札がなければ脱落。場のカードはそのまま残り、次にベルを当てた人がもらう
- * 残りが1人になるか、時間切れで終わる。時間切れなら、山札の枚数の多い人の勝ち
+ * 全員で共通の山札から、時間でひとりでに1枚ずつ表にして、場の 6 つの配置に順番に重ねていく（めくる間隔は速さの設定。ベルのあとは少し待つ）
+ * 配置は人数によらず全部で6つで、誰のものでもない。6 つの配置の一番上のカードを見て、どれかの果物がちょうど5つなら、
+ * ベルを先に鳴らした人が、場にある札をすべてもらう（もらった枚数がそのまま持ち札）
+ * 5つでないのに鳴らしたら、場の札から（新しくめくられた札から順に）ほかの全員に1枚ずつ渡す
+ * 山札がなくなり、最後のカードのあとの間（めくる間隔）が過ぎたら終わり。もらった枚数の多い人の勝ち（場に残った札は誰のものでもない）
+ * 抜ける人はいない（持ち札がなくなっても続ける）
  *
  * 早さを競うゲームなので、操作には時刻 t（対戦の始まりからのミリ秒）が付く。時刻は記録に入り、記録から同じ展開を再現できる
  * ロジックは時計を見ない。t は操作を送る側（ローカルの時計・サーバーの時計）が決める
@@ -31,10 +31,8 @@ export const LEVELS = ['easy', 'normal', 'strong'];
 // 旧い強さの名前（hard など）を今の名前に読み替える（保存・部屋の設定・画面で読むときに通す）
 const OLD_LEVELS = { hard: 'strong', expert: 'strong', master: 'strong', practice: 'easy', novice: 'easy' };
 export const normalizeLevel = (id) => (LEVELS.includes(id) ? id : (OLD_LEVELS[id] ?? 'normal'));
-// めくる間隔（自動でめくる人の、手番が来てからめくるまで）
+// めくる間隔（前のカードをめくってから、次をめくるまで。ローカルでもオンラインでも同じ）
 export const SPEEDS = { slow: 2000, normal: 1500, fast: 1000 };
-// 時間の制限
-export const TIME_LIMITS = { short: 180000, normal: 300000, long: 600000 };
 const LOG_LIMIT = 200;
 
 export const cardFruit = card => Math.floor(card / COUNTS.length);
@@ -52,8 +50,8 @@ export function fruitTotals(tops) {
 export const fiveFruits = tops => fruitTotals(tops).flatMap((total, fruit) => (total === TARGET ? [fruit] : []));
 
 export default class Game {
-    // players: [{ name, isCPU, auto? }]、options: { seed, mode, level, speed, timeLimit, stopWhenHumansOut }
-    constructor(players, { seed = 1, mode = 'cpu', level = 'normal', speed = 'normal', timeLimit = 'normal', stopWhenHumansOut = false } = {}) {
+    // players: [{ name, isCPU }]、options: { seed, mode, level, speed }
+    constructor(players, { seed = 1, mode = 'cpu', level = 'normal', speed = 'normal' } = {}) {
         if (!Array.isArray(players) || players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) {
             throw new Error('人数が正しくありません');
         }
@@ -61,17 +59,11 @@ export default class Game {
         this.mode = MODES.includes(mode) ? mode : 'cpu';
         this.level = normalizeLevel(level);
         this.speed = speed in SPEEDS ? speed : 'normal';
-        this.timeLimit = timeLimit in TIME_LIMITS ? timeLimit : 'normal';
-        this.stopWhenHumansOut = Boolean(stopWhenHumansOut);
         this.players = players.map((player, seat) => ({
             seat,
             name: String(player.name ?? `P${seat + 1}`),
             isCPU: Boolean(player.isCPU),
-            auto: Boolean(player.auto),   // 人の自動めくり（CPU はいつも自動）
-            deck: [],                     // 裏の山札（末尾が一番上。もらったカードは先頭＝一番下に入れる）
-            out: false,
-            outAt: null,
-            outOrder: 0,                  // 脱落した順（1から）
+            cards: 0,                     // もらった札の枚数（持ち札）
             bells: 0,
             misses: 0,
             lockUntil: 0,
@@ -80,12 +72,9 @@ export default class Game {
         // 場の 6 つの配置（誰のものでもない。末尾が一番上）。次に置く配置を順に使う
         this.piles = Array.from({ length: FIELD_PILES }, () => []);
         this.pileIndex = 0;
-        const random = createRandom(this.seed);
-        const cards = shuffle(Array.from({ length: DECK_SIZE }, (_, i) => i), random);
-        cards.forEach((card, i) => this.players[i % this.players.length].deck.push(card));
-        this.outCount = 0;
-        this.turn = 0;
-        this.turnStartedAt = 0;
+        // 全員で共通の山札（末尾が一番上）
+        this.stock = shuffle(Array.from({ length: DECK_SIZE }, (_, i) => i), createRandom(this.seed));
+        this.lastFlipAt = 0;              // 最後にめくった（か、ベルが当たった）時刻。次のめくりはここから間隔のあと
         this.pauseUntil = 0;
         this.tableVersion = 0;            // 見えているカードが変わるたびに増える
         this.bellVersion = -1;            // 最後にベルが当たったときの場の版（押し負けたベルを罰なしで断るため）
@@ -120,10 +109,6 @@ export default class Game {
         return SPEEDS[this.speed];
     }
 
-    get limitMs() {
-        return TIME_LIMITS[this.timeLimit];
-    }
-
     // 見えているカード（6 つの配置の一番上。配置の順。配置が空なら null）
     tops() {
         return this.piles.map(pile => (pile.length ? pile[pile.length - 1] : null));
@@ -133,25 +118,21 @@ export default class Game {
         return fiveFruits(this.tops());
     }
 
-    alive() {
-        return this.players.filter(player => !player.out);
+    // 場にある札の枚数
+    fieldCount() {
+        return this.piles.reduce((sum, pile) => sum + pile.length, 0);
     }
 
-    // 席が自動でめくるか（CPU はいつも自動）
-    autoFlips(seat) {
-        const player = this.players[seat];
-        return Boolean(player) && (player.isCPU || player.auto);
-    }
-
-    // 手番の人が自動でめくる時刻（自動でなければ Infinity）
+    // 次に自動でめくる時刻（山札がなくなっていれば、終わる時刻）
     flipDue() {
-        if (this.isOver || !this.autoFlips(this.turn)) return Infinity;
-        return Math.max(this.turnStartedAt + this.interval, this.pauseUntil, this.lastT);
+        if (this.isOver) return Infinity;
+        return Math.max(this.lastFlipAt + this.interval, this.pauseUntil, this.lastT);
     }
 
     // ===== 操作 =====
 
-    // command: { type: 'flip', t } / { type: 'ring', t, version? } / { type: 'auto', on, t } / { type: 'timeup', t }
+    // command: { type: 'flip', t } / { type: 'ring', t, version? }
+    // flip は時間でひとりでに起きるもの（記録の席は 0）。オンラインでは端末からも、待たずに次をめくるために送れる
     applyCommand(seat, command) {
         this.lastError = null;
         const player = Number.isInteger(seat) ? this.players[seat] : null;
@@ -165,24 +146,25 @@ export default class Game {
         switch (command.type) {
             case 'flip': return this.flip(player, t);
             case 'ring': return this.ring(player, command.version, t);
-            case 'auto': return this.setAuto(player, command.on, t);
-            case 'timeup': return this.timeup(player, t);
             default: return this.fail('今はその操作はできません');
         }
     }
 
+    // 山札の一番上を、次の配置へ置く。山札がなければ、これで終わり
     flip(player, t) {
-        if (player.out) return this.fail('もう脱落しています');
-        if (this.turn !== player.seat) return this.fail('あなたの番ではありません');
-        if (player.deck.length === 0) return this.fail('山札がありません');
         this.record(player.seat, { type: 'flip', t });
-        const card = player.deck.pop();
+        if (this.stock.length === 0) {
+            this.log('山札がなくなった');
+            this.finish(t, 'deck');
+            return true;
+        }
+        const card = this.stock.pop();
         const pile = this.pileIndex;
         this.piles[pile].push(card);
         this.pileIndex = (pile + 1) % FIELD_PILES;
+        this.lastFlipAt = t;
         this.tableChanged(t);
-        this.emit({ type: 'flip', seat: player.seat, pile, card, t });
-        this.advanceTurn(player.seat, t);
+        this.emit({ type: 'flip', pile, card, t });
         return true;
     }
 
@@ -190,7 +172,6 @@ export default class Game {
     // ベルが当たった直後の間も同じ：画面は切り替わっていても（カードが飛ぶ演出の途中でも）、取られた5つへ
     // 押し負けて鳴らしただけなら罰なしで断る。当たったときの版より新しい場を見て鳴らした場合は通常のお手つき
     ring(player, version, t) {
-        if (player.out) return this.fail('もう脱落しています');
         if (t < player.lockUntil) return this.fail('少し待ってから鳴らせます');
         const fives = this.fives();
         const stale = Number.isInteger(version) && version !== this.tableVersion;
@@ -202,136 +183,70 @@ export default class Game {
         this.record(player.seat, Number.isInteger(version) ? { type: 'ring', version, t } : { type: 'ring', t });
         player.rangVersion = this.tableVersion;
         if (fives.length > 0) {
-            const cards = [];
+            let gained = 0;
             for (const pile of this.piles) {
-                cards.push(...pile);
+                gained += pile.length;
                 pile.length = 0;
             }
-            player.deck.unshift(...cards);
+            player.cards += gained;
             player.bells += 1;
-            this.log(`${player.name}：ベル！ ${fives.map(fruit => FRUIT_NAMES[fruit]).join('と')}が5つ。${cards.length}枚をもらう`);
-            this.emit({ type: 'ring', seat: player.seat, ok: true, fruits: fives, gained: cards.length, t });
+            this.log(`${player.name}：ベル！ ${fives.map(fruit => FRUIT_NAMES[fruit]).join('と')}が5つ。${gained}枚をもらう`);
+            this.emit({ type: 'ring', seat: player.seat, ok: true, fruits: fives, gained, t });
             this.tableChanged(t);
             this.bellVersion = this.tableVersion;
-            this.turn = player.seat;
-            this.turnStartedAt = t;
+            this.lastFlipAt = t;
             this.pauseUntil = t + BELL_PAUSE_MS;
             return true;
         }
 
+        // まちがい：場の札から、新しくめくられた札から順に、ほかの全員に1枚ずつ渡す（場が足りなければ、渡せる分だけ）
         player.misses += 1;
         player.lockUntil = t + WRONG_LOCK_MS;
         let paid = 0;
         for (let i = 1; i < this.players.length; i++) {
-            const other = this.players[(player.seat + i) % this.players.length];
-            if (other.out) continue;
-            if (player.deck.length === 0) break;
-            other.deck.unshift(player.deck.pop());
+            const pile = this.latestPile();
+            if (pile < 0) break;
+            this.piles[pile].pop();
+            this.players[(player.seat + i) % this.players.length].cards += 1;
             paid += 1;
         }
-        this.log(`${player.name}：まちがえてベル。${paid}枚を払う`);
+        if (paid > 0) this.tableChanged(t);
+        this.log(`${player.name}：まちがえてベル。場の札${paid}枚をほかの人に渡す`);
         this.emit({ type: 'ring', seat: player.seat, ok: false, paid, t });
-        if (player.deck.length === 0) {
-            this.eliminate(player, t);
-            if (this.turn === player.seat) this.advanceTurn(player.seat, t);
-            else this.checkEnd(t);
+        return true;
+    }
+
+    // 札が残っている配置のうち、一番新しくめくられたもの（なければ -1）
+    latestPile() {
+        for (let k = 1; k <= FIELD_PILES; k++) {
+            const index = (this.pileIndex - k + FIELD_PILES * 2) % FIELD_PILES;
+            if (this.piles[index].length > 0) return index;
         }
-        return true;
-    }
-
-    // 人の自動めくりの切り替え（記録に入る。自動でめくる時刻が変わるため）
-    setAuto(player, on, t) {
-        if (player.isCPU) return this.fail('今はその操作はできません');
-        if (typeof on !== 'boolean') return this.fail('今はその操作はできません');
-        if (player.auto === on) return this.fail('もうその設定です');
-        this.record(player.seat, { type: 'auto', on, t });
-        player.auto = on;
-        // 自動にしたら、そのときからめくる間隔を数える
-        if (on && this.turn === player.seat) this.turnStartedAt = Math.max(this.turnStartedAt, t);
-        return true;
-    }
-
-    // 時間切れ（時刻が制限を過ぎていなければ断る。どの席から送っても同じ）
-    timeup(player, t) {
-        if (t < this.limitMs) return this.fail('まだ時間があります');
-        this.record(player.seat, { type: 'timeup', t });
-        this.log('時間切れ');
-        this.finish(t, 'time');
-        return true;
+        return -1;
     }
 
     // ===== 進行 =====
-
-    // from の次の、脱落していない人へ手番を渡す。山札のない人は、手番が来たところで脱落する
-    advanceTurn(from, t) {
-        const count = this.players.length;
-        for (let i = 1; i <= count; i++) {
-            const seat = (from + i) % count;
-            const player = this.players[seat];
-            if (player.out) continue;
-            if (player.deck.length === 0) {
-                this.eliminate(player, t);
-                continue;
-            }
-            this.turn = seat;
-            this.turnStartedAt = t;
-            break;
-        }
-        this.checkEnd(t);
-    }
-
-    eliminate(player, t) {
-        player.out = true;
-        player.outAt = t;
-        this.outCount += 1;
-        player.outOrder = this.outCount;
-        // 場の配置は誰のものでもないので、そのまま残る（次にベルを当てた人がもらう）
-        this.log(`${player.name}：カードがなくなり脱落`);
-        this.emit({ type: 'out', seat: player.seat, t });
-    }
-
-    checkEnd(t) {
-        if (this.isOver) return;
-        const alive = this.alive();
-        if (alive.length <= 1) {
-            this.finish(t, 'last');
-            return;
-        }
-        // ローカルの CPU 対戦：人が全員脱落したら、残りを待たずに終わる
-        if (this.stopWhenHumansOut && this.players.some(player => !player.isCPU) && alive.every(player => player.isCPU)) {
-            this.finish(t, 'humansOut');
-            return;
-        }
-        // 山札のない人しか残っていなければ、誰もめくれないので終わる
-        if (alive.every(player => player.deck.length === 0)) this.finish(t, 'stuck');
-    }
 
     tableChanged(t) {
         this.tableVersion += 1;
         this.changedAt = t;
     }
 
-    // 順位：残っている人は枚数の多い順（同じ枚数は同じ順位）、脱落した人は後に脱落した順
+    // 順位：もらった枚数の多い順（同じ枚数は同じ順位）
     finish(t, reason) {
         this.phase = 'end';
         this.endT = t;
-        const cardsOf = player => (player.out ? 0 : player.deck.length);
-        const order = [...this.players].sort((a, b) => {
-            if (a.out !== b.out) return a.out ? 1 : -1;
-            if (!a.out) return cardsOf(b) - cardsOf(a) || a.seat - b.seat;
-            return b.outOrder - a.outOrder;
-        });
+        const order = [...this.players].sort((a, b) => b.cards - a.cards || a.seat - b.seat);
         const standings = order.map(player => ({
             seat: player.seat,
-            cards: cardsOf(player),
+            cards: player.cards,
             bells: player.bells,
             misses: player.misses,
-            out: player.out,
             rank: 0
         }));
         standings.forEach((entry, i) => {
             const previous = standings[i - 1];
-            entry.rank = previous && !entry.out && !previous.out && previous.cards === entry.cards ? previous.rank : i + 1;
+            entry.rank = previous && previous.cards === entry.cards ? previous.rank : i + 1;
         });
         this.result = {
             time: t,
@@ -339,8 +254,7 @@ export default class Game {
             standings,
             winners: standings.filter(entry => entry.rank === 1).map(entry => entry.seat)
         };
-        const why = { last: '残りが1人になった', time: '時間切れ', humansOut: 'あなたが脱落した', stuck: '誰もめくれない' }[reason] ?? '';
-        this.log(`終わり（${why}）`);
+        this.log('終わり（山札がなくなった）');
         this.emit({ type: 'end', reason, t });
     }
 

@@ -76,17 +76,17 @@ describe('CPU', () => {
         expect(next.type).toBe('flip');
         expect(runUntil(game, next.due - 1)).toBe(0);
         expect(runUntil(game, next.due)).toBe(1);
-        expect(game.commands[0]).toEqual({ seat: 0, type: 'flip', t: next.due });
+        expect(game.commands[0]).toEqual({ seat: 0, type: 'flip', t: next.due }); // めくるのは共通の山札。記録の席は 0
     });
 
     it('CPU だけの試合が、どの強さ・人数でも終わりまで進み、記録から再現できる', () => {
         for (const level of ['easy', 'normal', 'strong']) {
             for (let seed = 1; seed <= 5; seed++) {
                 const count = 2 + seed % 5;
-                const game = allCpu(seed, count, { level, timeLimit: 'short', speed: 'fast' });
+                const game = allCpu(seed, count, { level, speed: 'fast' });
                 runUntil(game, Infinity, 100000);
                 expect(game.isOver).toBe(true);
-                const copy = Game.replay(game.players.map(p => ({ name: p.name, isCPU: true })), { seed, mode: 'cpu', level, timeLimit: 'short', speed: 'fast' }, game.commands);
+                const copy = Game.replay(game.players.map(p => ({ name: p.name, isCPU: true })), { seed, mode: 'cpu', level, speed: 'fast' }, game.commands);
                 expect(snapshot(copy)).toBe(snapshot(game));
             }
         }

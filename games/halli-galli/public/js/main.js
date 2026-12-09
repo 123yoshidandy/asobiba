@@ -19,7 +19,6 @@ const CPU_NAMES = ['ミナ', 'ソウタ', 'リオ', 'ハル', 'ユイ'];
 const humanName = () => currentUser() || 'あなた';
 const LEVELS = [{ value: 'easy', label: 'やさしい' }, { value: 'normal', label: 'ふつう' }, { value: 'strong', label: 'つよい' }];
 const SPEED_OPTIONS = [{ value: 'slow', label: 'ゆっくり' }, { value: 'normal', label: 'ふつう' }, { value: 'fast', label: 'はやい' }];
-const TIME_OPTIONS = [{ value: 'short', label: '3分' }, { value: 'normal', label: '5分' }, { value: 'long', label: '10分' }];
 const RESULT_DELAY_MS = 1200;
 const CLOCK_MS = 100;
 const TOAST_MS = 1800;
@@ -50,7 +49,7 @@ const app = {
     lastEventId: null,      // 演出と音を出したできごとの番号
     resultShown: false,
     cancelResult: null,     // 結果を出す待ちの取り消し（再戦などで古い対戦の結果が出ないようにする）
-    settings: (s => ({ ...s, level: normalizeLevel(s.level) }))({ mode: 'practice', cpus: 2, level: 'normal', speed: 'normal', timeLimit: 'normal', auto: false, hint: true, ...storage.load('settings', {}) }),
+    settings: (s => ({ ...s, level: normalizeLevel(s.level) }))({ mode: 'practice', cpus: 2, level: 'normal', speed: 'normal', hint: true, ...storage.load('settings', {}) }),
     clockTimer: null,
     pingTimer: null,
     toastTimer: null,
@@ -58,12 +57,6 @@ const app = {
 };
 
 const escapeHtml = text => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
-
-// 4:05 の形
-function formatTime(ms) {
-    const seconds = Math.max(0, Math.ceil(ms / 1000));
-    return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
-}
 
 // ===== 画面の切り替え =====
 
@@ -82,7 +75,7 @@ function showScene(scene) {
 }
 
 function renderTitle() {
-    const { mode, cpus, level, speed, timeLimit } = app.settings;
+    const { mode, cpus, level, speed } = app.settings;
     const mark = (selector, attr, value) => document.querySelectorAll(`${selector} button`).forEach(button => {
         const on = button.dataset[attr] === String(value);
         button.classList.toggle('on', on);
@@ -92,16 +85,15 @@ function renderTitle() {
     mark('#cpu-count', 'count', cpus);
     mark('#level-select', 'level', level);
     mark('#speed-select', 'speed', speed);
-    mark('#time-select', 'time', timeLimit);
     $('#resume').hidden = !LocalGameController.loadSaved();
     $('#online-row').hidden = !online.available;
 }
 
 function newSetup() {
-    const { mode, cpus, level, speed, timeLimit, auto } = app.settings;
-    const players = [{ name: humanName(), isCPU: false, auto }];
+    const { mode, cpus, level, speed } = app.settings;
+    const players = [{ name: humanName(), isCPU: false }];
     for (let i = 0; i < Math.min(cpus, MAX_PLAYERS - 1); i++) players.push({ name: CPU_NAMES[i], isCPU: true });
-    return { mode, players, level, speed, timeLimit };
+    return { mode, players, level, speed };
 }
 
 function startGame(setup) {
@@ -149,8 +141,7 @@ const online = new NetplayLobby({
     maxPlayers: MAX_PLAYERS,
     settings: [
         { key: 'level', label: 'CPU の強さ', options: LEVELS },
-        { key: 'speed', label: 'めくる速さ', options: SPEED_OPTIONS },
-        { key: 'timeLimit', label: '時間', options: TIME_OPTIONS }
+        { key: 'speed', label: 'めくる速さ', options: SPEED_OPTIONS }
     ],
     onStart: (controller) => beginGame(controller),
     onUpdate: () => update(),
@@ -168,7 +159,7 @@ const online = new NetplayLobby({
 });
 app.online = online;
 
-// オンラインの対戦中は、自動でめくる時刻・CPU のベル・時間切れをサーバーに確かめさせるため ping を送る
+// オンラインの対戦中は、自動でめくる時刻・CPU のベルをサーバーに確かめさせるため ping を送る
 // 次に起きる時刻（めくる時刻はビューにある）に合わせ、5つが見えている間は短い間隔で送る
 function schedulePing(view) {
     clearTimeout(app.pingTimer);
@@ -176,7 +167,7 @@ function schedulePing(view) {
     if (!view || !app.controller?.isOnline || view.phase !== 'play' || !view.startedAt) return;
     const net = app.controller.net;
     const now = net.serverNow() - view.startedAt;
-    const wakes = [now + PING_MAX_MS, view.limitMs + 30];
+    const wakes = [now + PING_MAX_MS];
     if (view.nextFlipAt !== null) wakes.push(view.nextFlipAt + 30);
     if (fiveFruits(view.piles.map(pile => pile.top)).length > 0) wakes.push(now + PING_FIVE_MS);
     const delay = Math.min(PING_MAX_MS, Math.max(PING_MIN_MS, Math.min(...wakes) - now));
@@ -186,22 +177,14 @@ function schedulePing(view) {
     }, delay);
 }
 
-// ===== 時計 =====
+// ===== 山札の残り =====
 
-// 始まりからの経過ミリ秒（終わっていれば終わりの時刻）
-function clockNow(view = app.view) {
-    if (!view || !app.controller) return 0;
-    if (view.phase === 'end') return view.endT ?? view.lastT;
-    if (app.controller.isOnline) return view.startedAt ? Math.max(0, app.controller.net.serverNow() - view.startedAt) : 0;
-    return app.controller.now();
-}
-
+// 山札の残り（めくるたびに減る）
 function tickClock() {
     const view = app.view;
     if (!view) return;
-    const left = view.limitMs - clockNow(view);
-    $('#clock').textContent = `残り ${formatTime(left)}`;
-    $('#clock').classList.toggle('low', left < 30000 && view.phase === 'play');
+    $('#clock').textContent = view.stockCount > 0 ? `残り ${view.stockCount}枚` : '最後のカード';
+    $('#clock').classList.toggle('low', view.stockCount <= 6 && view.phase === 'play');
 }
 
 // ===== 描画 =====
@@ -220,7 +203,7 @@ function update() {
     app.view = view;
     render(view, previous, fresh);
     animate(fresh, before, view);
-    if (previous) playSounds(fresh, view, previous);
+    if (previous) playSounds(fresh, view);
     schedulePing(view);
 
     if (view.phase === 'end' && !app.resultShown) {
@@ -269,37 +252,26 @@ function renderTable(view, fresh) {
     }).join('');
 }
 
-// 誰が何枚残っているか（各配置の枚数は表示しない）
+// 誰が何枚もらっているか（各配置の枚数は表示しない）
 function renderPlayers(view) {
-    $('#players').innerHTML = view.players.map(player => {
-        const classes = ['player-chip', player.seat === view.turn && view.phase === 'play' ? 'turn' : '', player.out ? 'out' : ''].join(' ').trim();
-        const count = player.out ? '脱落' : `${player.deckCount}枚`;
-        return `<span class="${classes}"><span class="player-name">${escapeHtml(player.name)}</span><span class="player-count">${count}</span></span>`;
-    }).join('');
+    $('#players').innerHTML = view.players.map(player => (
+        `<span class="player-chip" data-seat="${player.seat}"><span class="player-name">${escapeHtml(player.name)}</span><span class="player-count">${player.cards}枚</span></span>`
+    )).join('');
 }
 
 function renderControls(view) {
     const me = view.viewer === null ? null : view.players[view.viewer];
-    const playing = view.phase === 'play' && !app.controller?.isReplay && me && !me.out;
-    const myTurn = Boolean(playing && view.turn === view.viewer);
-    const local = isLocal();
-    $('#deck-art').innerHTML = me && me.deckCount > 0 ? backSvg() : '';
-    $('#deck').disabled = !myTurn;
-    $('#deck').classList.toggle('ready', myTurn && !me.auto);
-    $('#deck-label').textContent = !me ? '' : me.out ? '脱落' : myTurn && !me.auto ? `めくる（${me.deckCount}）` : `山札 ${me.deckCount}`;
+    const playing = view.phase === 'play' && !app.controller?.isReplay && Boolean(me);
+    // 山札は共通で、時間でひとりでにめくれる（押すところではない。残りの枚数を見せる）
+    $('#deck-art').innerHTML = view.stockCount > 0 ? backSvg() : '';
+    $('#deck-label').textContent = `山札 ${view.stockCount}`;
     $('#bell').disabled = !playing;
-    $('#auto').hidden = !local;
-    $('#auto').setAttribute('aria-pressed', String(Boolean(me?.auto)));
-    // 誰の番か（配置は誰のものでもないので、ここで知らせる）
-    const turnPlayer = view.phase === 'play' ? view.players[view.turn] : null;
-    $('#turn-label').textContent = !turnPlayer ? '' : turnPlayer.seat === view.viewer ? 'あなたの番' : `${turnPlayer.name}の番`;
+    $('#turn-label').textContent = view.phase === 'play' ? `場 ${view.fieldCount}枚` : '';
 
-    // れんしゅうのヒント：5つならベルに「いま5つ！」、自分の番なら山札に印
-    const showHint = playing && hintOn(view);
-    const five = showHint && fiveFruits(view.piles.map(pile => pile.top)).length > 0;
+    // れんしゅうのヒント：5つならベルに「いま5つ！」
+    const five = playing && hintOn(view) && fiveFruits(view.piles.map(pile => pile.top)).length > 0;
     $('#five-flash').hidden = !five;
     $('#bell').classList.toggle('recommended', five);
-    $('#deck').classList.toggle('recommended', Boolean(showHint && !five && myTurn && !me.auto));
 }
 
 // 卓の広さに収まる一番大きなカード（正方形）と列の数を選ぶ
@@ -337,15 +309,15 @@ function measureTable() {
 function animate(events, before, view) {
     for (const event of events) {
         if (event.type !== 'ring') continue;
-        // 表のカードは、鳴らした人の山札へ飛ぶ（自分なら山札ボタン、ほかの人ならベルへ）
-        const target = event.seat === view.viewer ? $('#deck') : $('#bell');
+        // 表のカードは、鳴らした人の枚数の札へ飛ぶ
+        const target = document.querySelector(`#players .player-chip[data-seat="${event.seat}"]`) ?? $('#bell');
         const name = view.players[event.seat]?.name ?? '';
         const me = event.seat === view.viewer;
         if (event.ok) {
             showBanner(`${me ? humanName() : name}：ベル！ ${event.fruits.map(fruit => FRUIT_NAMES[fruit]).join('・')}が5つ　+${event.gained}枚`, false);
             if (!reducedMotion() && target) [...before.values()].forEach((from, i) => fly(from, target, i));
         } else {
-            showBanner(`${me ? humanName() : name}：まちがい　-${event.paid}枚`, true);
+            showBanner(`${me ? humanName() : name}：まちがい　場の札${event.paid}枚を渡す`, true);
         }
         if (me || !app.controller?.isOnline) ringBell();
     }
@@ -380,8 +352,8 @@ function fly(from, target, index) {
 }
 
 // 効果音：1回の更新に1つだけ。終わりは勝ち・負け、自分の当たりのベルは得た音、自分のまちがいは払う音、
-// ほかの人のベルと脱落は知らせ、自分のカードをめくったら引く音、手動のときに自分の番が来たら自分の番の音
-function playSounds(events, view, previous) {
+// ほかの人のベルは知らせ、カードがめくれたら引く音
+function playSounds(events, view) {
     const mine = (type, test = () => true) => events.some(event => event.type === type && event.seat === view.viewer && test(event));
     if (events.some(event => event.type === 'end')) {
         const winners = view.result?.winners ?? [];
@@ -392,13 +364,10 @@ function playSounds(events, view, previous) {
         music.play('gain');
     } else if (mine('ring', event => !event.ok)) {
         music.play('pay');
-    } else if (events.some(event => event.type === 'ring' || event.type === 'out')) {
+    } else if (events.some(event => event.type === 'ring')) {
         music.play('notify');
-    } else if (mine('flip')) {
+    } else if (events.some(event => event.type === 'flip')) {
         music.play('draw');
-    } else if (view.viewer !== null && view.phase === 'play' && view.turn === view.viewer && previous.turn !== view.viewer
-        && !view.players[view.viewer].auto && !view.players[view.viewer].out) {
-        music.play('turn');
     }
 }
 
@@ -446,29 +415,11 @@ function ring(event) {
     event?.preventDefault?.();
     const view = app.view;
     if (!view || !app.controller || app.controller.isReplay || view.phase !== 'play' || view.viewer === null) return;
-    if (view.players[view.viewer].out || app.pendingRing) return;
+    if (app.pendingRing) return;
     app.pendingRing = Boolean(app.controller.isOnline);
     $('#bell').classList.add('pressed');
     setTimeout(() => $('#bell').classList.remove('pressed'), 120);
     if (!app.controller.send({ type: 'ring', version: view.tableVersion })) app.pendingRing = false;
-}
-
-function flip(event) {
-    event?.preventDefault?.();
-    const view = app.view;
-    if (!view || !app.controller || app.controller.isReplay || view.phase !== 'play' || view.viewer === null) return;
-    if (view.turn !== view.viewer) return;
-    app.controller.send({ type: 'flip' });
-}
-
-function toggleAuto() {
-    if (!isLocal() || !app.view) return;
-    const on = !app.view.players[app.view.viewer].auto;
-    app.settings.auto = on;
-    storage.save('settings', app.settings);
-    if (app.view.phase === 'play') app.controller.setAuto(on);
-    music.play('select');
-    update();
 }
 
 function toggleHint() {
@@ -480,7 +431,6 @@ function toggleHint() {
 function onKey(event) {
     if (app.scene !== 'game' || document.querySelector('dialog[open]') || event.repeat) return;
     if (event.key === ' ' || event.code === 'Space') ring(event);
-    else if (event.key === 'Enter') flip(event);
 }
 
 function showLog() {
@@ -522,12 +472,12 @@ function showResult() {
     else title = `${winners.map(seat => view.players[seat].name).join('・')}の勝ち`;
     if (app.controller?.isReplay) title = `リプレイ：${title}`;
     $('#result-title').textContent = title;
-    const why = { last: '残りが1人になりました', time: '時間切れ。カードの多い人の勝ち', humansOut: 'あなたのカードがなくなりました', stuck: '誰もめくれなくなりました' }[reason] ?? '';
+    const why = { deck: '山札がなくなりました。もらった枚数の多い人の勝ち' }[reason] ?? '';
     $('#result-sub').textContent = why;
     $('#result-body').innerHTML = standings.map(entry => {
         const player = view.players[entry.seat];
-        const classes = [entry.seat === view.viewer ? 'me' : '', entry.out ? 'out' : ''].join(' ').trim();
-        return `<tr class="${classes}"><td>${entry.rank}</td><td>${escapeHtml(player.name)}</td><td>${entry.bells}</td><td>${entry.misses}</td><td class="total">${entry.out ? '脱落' : entry.cards}</td></tr>`;
+        const classes = entry.seat === view.viewer ? 'me' : '';
+        return `<tr class="${classes}"><td>${entry.rank}</td><td>${escapeHtml(player.name)}</td><td>${entry.bells}</td><td>${entry.misses}</td><td class="total">${entry.cards}</td></tr>`;
     }).join('');
     $('#replay').hidden = Boolean(app.controller?.isOnline);
     $('#again').textContent = app.controller?.isOnline ? '再戦' : 'もう一度';
@@ -544,8 +494,7 @@ function rematch() {
     }
     const setup = app.controller?.isReplay ? app.controller.record : app.controller?.setup;
     if (!setup) return startGame(newSetup());
-    const players = setup.players.map(player => (player.isCPU ? player : { ...player, auto: app.settings.auto }));
-    startGame({ mode: setup.mode, players, level: setup.level, speed: setup.speed, timeLimit: setup.timeLimit });
+    startGame({ mode: setup.mode, players: setup.players, level: setup.level, speed: setup.speed });
 }
 
 function startReplay() {
@@ -604,7 +553,6 @@ function init() {
     bindSegmented('#cpu-count', data => { app.settings.cpus = Number(data.count); });
     bindSegmented('#level-select', data => { app.settings.level = data.level; });
     bindSegmented('#speed-select', data => { app.settings.speed = data.speed; });
-    bindSegmented('#time-select', data => { app.settings.timeLimit = data.time; });
     $('#start').addEventListener('click', () => startGame(newSetup()));
     $('#resume').addEventListener('click', () => {
         const saved = LocalGameController.loadSaved();
@@ -626,8 +574,6 @@ function init() {
     });
     $('#bell').addEventListener('pointerdown', ring);
     $('#bell').addEventListener('click', event => event.preventDefault());
-    $('#deck').addEventListener('pointerdown', flip);
-    $('#auto').addEventListener('click', toggleAuto);
     $('#toast').addEventListener('click', hideToast);
     document.addEventListener('keydown', onKey);
 

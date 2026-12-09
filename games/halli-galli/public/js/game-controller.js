@@ -3,8 +3,8 @@
  * 画面には getView() でビューを渡し、操作は send() で受け取る（オンライン対戦のコントローラーも同じ形）
  *
  * 時計：始まりからの経過ミリ秒（now()）。遊び方などを開いている間と、別のタブを見ている間は止める
- * 一定の間隔で時計を見て、時刻が来たこと（自動でめくる・CPU のベル・時間切れ）を起こす（記録の時刻は、来た時刻そのもの）
- * 操作のたびに { mode, players, level, speed, timeLimit, seed, commands, elapsed } を保存し、「続きから」で記録から再現する
+ * 一定の間隔で時計を見て、時刻が来たこと（自動でめくる・CPU のベル）を起こす（記録の時刻は、来た時刻そのもの）
+ * 操作のたびに { mode, players, level, speed, seed, commands, elapsed } を保存し、「続きから」で記録から再現する
  */
 
 import Game from './game.js';
@@ -22,13 +22,11 @@ const optionsOf = setup => ({
     seed: setup.seed,
     mode: setup.mode,
     level: setup.level,
-    speed: setup.speed,
-    timeLimit: setup.timeLimit,
-    stopWhenHumansOut: true
+    speed: setup.speed
 });
 
 export default class LocalGameController {
-    // setup: { mode, players: [{ name, isCPU, auto }], level, speed, timeLimit, seed?, commands?, elapsed? }
+    // setup: { mode, players: [{ name, isCPU }], level, speed, seed?, commands?, elapsed? }
     // listeners: onUpdate() / onError(message)
     constructor(setup, listeners = {}, { clock = systemClock, autoStart = true } = {}) {
         this.listeners = listeners;
@@ -38,7 +36,6 @@ export default class LocalGameController {
             players: setup.players,
             level: setup.level ?? 'normal',
             speed: setup.speed ?? 'normal',
-            timeLimit: setup.timeLimit ?? 'normal',
             seed: setup.seed ?? createSeed()
         };
         const options = optionsOf(this.setup);
@@ -111,9 +108,9 @@ export default class LocalGameController {
         }
     }
 
-    // 人の操作。時刻は今の時計で付ける（先に、その時刻までに来たことを起こす）
+    // 人の操作（ベルだけ。めくるのは時間で自動）。時刻は今の時計で付ける（先に、その時刻までに来たことを起こす）
     send(command) {
-        if (this.paused || this.game.isOver || !command) return false;
+        if (this.paused || this.game.isOver || command?.type !== 'ring') return false;
         const t = this.now();
         const moved = runUntil(this.game, t);
         const ok = this.game.applyCommand(this.humanSeat, { ...command, t });
@@ -125,13 +122,6 @@ export default class LocalGameController {
         }
         this.listeners.onUpdate?.();
         return true;
-    }
-
-    // 自動めくりの切り替え（記録に入る）
-    setAuto(on) {
-        const player = this.game.players[this.humanSeat];
-        if (!player || player.auto === on) return true;
-        return this.send({ type: 'auto', on });
     }
 
     // おすすめの手（れんしゅうのヒント。記録には入らない）
@@ -235,7 +225,6 @@ export class ReplayController {
     }
 
     send() { return false; }
-    setAuto() { return false; }
     hint() { return null; }
     pause() { this.paused = true; }
     resume() { this.paused = false; this.last = this.clock(); }

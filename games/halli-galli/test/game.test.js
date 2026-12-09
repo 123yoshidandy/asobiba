@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import Game, { cardFruit, cardCount, fruitTotals, fiveFruits, DECK_SIZE, FIELD_PILES, BELL_PAUSE_MS, WRONG_LOCK_MS, SPEEDS, TIME_LIMITS } from '../public/js/game.js';
+import Game, { cardFruit, cardCount, fruitTotals, fiveFruits, DECK_SIZE, FIELD_PILES, BELL_PAUSE_MS, WRONG_LOCK_MS, SPEEDS } from '../public/js/game.js';
 import { versus, allCpu, setPiles, card, totalCards, snapshot } from './helpers.js';
 import { runUntil } from '../public/js/cpu-player.js';
 
@@ -22,12 +22,12 @@ describe('カード', () => {
 });
 
 describe('ゲームの進み方', () => {
-    it('全部を裏のまま、席の順に配る（2〜6人）', () => {
+    it('56枚が全員の共通の山札になり、持ち札は0枚から始まる（2〜6人）', () => {
         for (let n = 2; n <= 6; n++) {
             const game = allCpu(n, n);
-            const sizes = game.players.map(p => p.deck.length);
-            expect(sizes.reduce((a, b) => a + b)).toBe(DECK_SIZE);
-            expect(Math.max(...sizes) - Math.min(...sizes)).toBeLessThanOrEqual(1);
+            expect(game.stock).toHaveLength(DECK_SIZE);
+            expect(new Set(game.stock).size).toBe(DECK_SIZE);
+            expect(game.players.every(p => p.cards === 0)).toBe(true);
             expect(game.piles).toHaveLength(FIELD_PILES);
             expect(game.piles.every(pile => pile.length === 0)).toBe(true);
         }
@@ -41,79 +41,86 @@ describe('ゲームの進み方', () => {
             expect(game.piles).toHaveLength(FIELD_PILES);
             expect(game.pileIndex).toBe(0);
             expect(game.tops()).toHaveLength(FIELD_PILES);
-            expect(game.players.every(p => !('piles' in p))).toBe(true);
+            expect(game.players.every(p => !('piles' in p) && !('deck' in p))).toBe(true);
         }
     });
 
-    it('めくるたびに次の配置へ置いていく。見えているカードは6つの配置の一番上', () => {
-        const game = versus(3, { cpus: 1 }); // 2人でめくる
-        const tops = [];
+    it('めくるたびに、共通の山札から次の配置へ置いていく。見えているカードは6つの配置の一番上', () => {
+        const game = versus(3, { cpus: 1 });
+        const order = [...game.stock].reverse();
         for (let i = 0; i < 6; i++) {
-            const seat = game.turn;
-            tops.push(game.players[seat].deck.at(-1));
-            expect(game.applyCommand(seat, { type: 'flip', t: 100 + i })).toBe(true);
-            expect(game.piles[i]).toEqual([tops[i]]);
+            expect(game.applyCommand(0, { type: 'flip', t: 100 + i })).toBe(true);
+            expect(game.piles[i]).toEqual([order[i]]);
             expect(game.pileIndex).toBe((i + 1) % 6);
         }
-        expect(game.tops().filter(card => card !== null)).toHaveLength(6);
-        expect(game.tops()).toEqual(tops);
+        expect(game.tops()).toEqual(order.slice(0, 6));
+        expect(game.stock).toHaveLength(DECK_SIZE - 6);
         // 7枚目は配置1へ戻る
-        const seat = game.turn;
-        const top = game.players[seat].deck.at(-1);
-        expect(game.applyCommand(seat, { type: 'flip', t: 200 })).toBe(true);
-        expect(game.piles[0]).toEqual([tops[0], top]);
+        expect(game.applyCommand(0, { type: 'flip', t: 200 })).toBe(true);
+        expect(game.piles[0]).toEqual([order[0], order[6]]);
         expect(game.pileIndex).toBe(1);
+        expect(totalCards(game)).toBe(DECK_SIZE);
     });
 
-    it('同じシードなら同じ配り方、違うシードなら違う配り方', () => {
-        expect(versus(7).players[0].deck).toEqual(versus(7).players[0].deck);
-        expect(versus(7).players[0].deck).not.toEqual(versus(8).players[0].deck);
+    it('同じシードなら同じ山札、違うシードなら違う山札', () => {
+        expect(versus(7).stock).toEqual(versus(7).stock);
+        expect(versus(7).stock).not.toEqual(versus(8).stock);
     });
 
-    it('手番の人だけがめくれ、めくると次の人の番になる', () => {
+    it('めくる操作は時刻と版を進め、できごとに残る（席は関係ない）', () => {
         const game = versus(3);
-        expect(game.applyCommand(1, { type: 'flip', t: 100 })).toBe(false);
-        expect(game.lastError).toBe('あなたの番ではありません');
-        const top = game.players[0].deck.at(-1);
-        expect(game.applyCommand(0, { type: 'flip', t: 100 })).toBe(true);
+        const top = game.stock.at(-1);
+        expect(game.applyCommand(1, { type: 'flip', t: 100 })).toBe(true);
         expect(game.piles[0]).toEqual([top]);
-        expect(game.turn).toBe(1);
-        expect(game.turnStartedAt).toBe(100);
+        expect(game.lastFlipAt).toBe(100);
         expect(game.tableVersion).toBe(1);
-        expect(game.events.at(-1)).toMatchObject({ type: 'flip', seat: 0, card: top, t: 100 });
+        expect(game.events.at(-1)).toMatchObject({ type: 'flip', pile: 0, card: top, t: 100 });
     });
 
-    it('5つのときのベルは、表のカードを全部もらって山札の下に入れ、次はその人からめくる', () => {
+    it('5つのときのベルは、場の札をすべてもらい、その枚数が持ち札になる。次のめくりは少し待つ', () => {
         const game = versus(4);
         setPiles(game, [[card(1, 1), card(0, 2)], [card(0, 3)], [card(2, 1)]]);
-        game.turn = 2;
         const before = totalCards(game);
-        const bottom = game.players[1].deck.length;
         expect(game.applyCommand(1, { type: 'ring', t: 500 })).toBe(true);
-        expect(game.players[1].bells).toBe(1);
-        expect(game.players[1].deck.length).toBe(bottom + 4);
-        expect(game.players[1].deck.slice(0, 4).sort((a, b) => a - b)).toEqual([card(1, 1), card(0, 2), card(0, 3), card(2, 1)].sort((a, b) => a - b));
+        expect(game.players[1]).toMatchObject({ bells: 1, cards: 4 });
         expect(game.piles.every(pile => pile.length === 0)).toBe(true);
         expect(totalCards(game)).toBe(before);
-        expect(game.turn).toBe(1);
         expect(game.pauseUntil).toBe(500 + BELL_PAUSE_MS);
         expect(game.events.at(-1)).toMatchObject({ type: 'ring', seat: 1, ok: true, fruits: [0], gained: 4 });
+        // 先に押した人だけがもらえる（同じ5つへの2人目は、場が変わっているので断られる）
+        expect(game.applyCommand(0, { type: 'ring', version: game.tableVersion - 1, t: 510 })).toBe(false);
+        expect(game.players[0].cards).toBe(0);
     });
 
-    it('5つでないのに鳴らすと、ほかの全員に1枚ずつ払い、少しの間は鳴らせない', () => {
+    it('5つでないのに鳴らすと、場の札から新しくめくられた順に、ほかの全員に1枚ずつ渡し、少しの間は鳴らせない', () => {
         const game = versus(5, { cpus: 3 });
-        setPiles(game, [[card(0, 4)], [card(1, 2)]]);
-        const decks = game.players.map(p => p.deck.length);
+        setPiles(game, [[card(0, 4)], [card(1, 2)], [card(2, 1), card(3, 1)]]);
+        game.pileIndex = 3;
         expect(game.applyCommand(0, { type: 'ring', t: 300 })).toBe(true);
-        expect(game.players.map(p => p.deck.length)).toEqual([decks[0] - 3, decks[1] + 1, decks[2] + 1, decks[3] + 1]);
+        // 新しい順：配置3の上（プラム）→ 配置3の下（ライム）→ 配置2（バナナ）。席1・2・3へ
+        expect(game.players.map(p => p.cards)).toEqual([0, 1, 1, 1]);
+        expect(game.piles.map(pile => pile.length)).toEqual([1, 0, 0, 0, 0, 0]);
         expect(game.players[0]).toMatchObject({ misses: 1, lockUntil: 300 + WRONG_LOCK_MS });
         const before = snapshot(game);
         expect(game.applyCommand(0, { type: 'ring', t: 300 + WRONG_LOCK_MS - 1 })).toBe(false);
         expect(snapshot(game)).toBe(before);
         expect(game.events.at(-1)).toMatchObject({ type: 'ring', seat: 0, ok: false, paid: 3 });
+        expect(totalCards(game)).toBe(DECK_SIZE);
     });
 
-    it('見ていた場から変わっていて今は5つでないベルは、払わずに断る。今も5つなら当たり', () => {
+    it('場の札が足りないときのまちがいは、渡せる分だけ。場が空なら誰にも渡さない（鳴らした人のカードは減らない）', () => {
+        const game = versus(5, { cpus: 3 });
+        setPiles(game, [[card(0, 4)]]);
+        game.applyCommand(0, { type: 'ring', t: 300 });
+        expect(game.players.map(p => p.cards)).toEqual([0, 1, 0, 0]);
+        expect(game.events.at(-1)).toMatchObject({ ok: false, paid: 1 });
+        game.applyCommand(1, { type: 'ring', t: 400 });
+        expect(game.events.at(-1)).toMatchObject({ ok: false, paid: 0 });
+        expect(game.players.map(p => p.cards)).toEqual([0, 1, 0, 0]);
+        expect(totalCards(game)).toBe(DECK_SIZE);
+    });
+
+    it('見ていた場から変わっていて今は5つでないベルは、渡さずに断る。今も5つなら当たり', () => {
         const game = versus(6);
         setPiles(game, [[card(0, 4)]]);
         const before = snapshot(game);
@@ -125,77 +132,64 @@ describe('ゲームの進み方', () => {
         expect(game.players[1].bells).toBe(1);
     });
 
-    it('ベルが当たった直後に押し負けて鳴らしても、払わずに断る。ポーズが終われば通常のお手つき', () => {
+    it('ベルが当たった直後に押し負けて鳴らしても、断る。ポーズが終われば通常のお手つき', () => {
         const game = versus(6);
         setPiles(game, [[card(0, 4)], [card(0, 1)]]);
         expect(game.applyCommand(1, { type: 'ring', version: game.tableVersion, t: 100 })).toBe(true);
         expect(game.players[1].bells).toBe(1);
-        // 画面は切り替わったあとの版で鳴らしても、ポーズの間は押し負けとして断る
         const before = snapshot(game);
         expect(game.applyCommand(0, { type: 'ring', version: game.tableVersion, t: 200 })).toBe(false);
         expect(game.lastError).toBe('間に合いませんでした');
         expect(snapshot(game)).toBe(before);
         expect(game.players[0].misses).toBe(0);
-        // ポーズが終わったあとのベルは、通常のお手つき（ほかの全員に1枚ずつ払う）
-        const decks = game.players.map(p => p.deck.length);
+        // ポーズが終わったあとのベルは、通常のお手つき（場が空なら渡すものはないが、ミスは数える）
         expect(game.applyCommand(0, { type: 'ring', version: game.tableVersion, t: 100 + BELL_PAUSE_MS })).toBe(true);
         expect(game.players[0].misses).toBe(1);
-        expect(game.players.map(p => p.deck.length)).toEqual([decks[0] - 2, decks[1] + 1, decks[2] + 1]);
     });
 
-    it('払う山札がなくなったら脱落し、場のカードはそのまま残り、次にベルを当てた人がもらう', () => {
+    it('持ち札が0枚でもまちがえられ、抜ける人はいない', () => {
         const game = versus(7, { cpus: 2 });
-        setPiles(game, [[card(3, 1)], [card(1, 3)], []]);
-        const deck = game.players[0].deck.splice(0);
-        game.players[1].deck.push(...deck.slice(0, -1));
-        game.players[0].deck = [deck.at(-1)];
+        expect(game.players.map(p => p.cards)).toEqual([0, 0, 0]);
+        setPiles(game, [[card(3, 1)], [card(1, 3)]]);
         expect(game.applyCommand(0, { type: 'ring', t: 100 })).toBe(true);
-        expect(game.players[0]).toMatchObject({ out: true, deck: [] });
-        expect(game.piles[0]).toEqual([card(3, 1)]); // 場のカードはそのまま残る
-        expect(game.turn).toBe(1);
-        expect(game.applyCommand(0, { type: 'ring', t: 200 })).toBe(false);
-        setPiles(game, [undefined, [card(1, 3)], [card(1, 2)]]);
-        game.applyCommand(2, { type: 'ring', t: 300 });
-        expect(game.players[2].deck.slice(0, 3)).toContain(card(3, 1));
-        expect(totalCards(game)).toBe(DECK_SIZE);
+        expect(game.players[0]).not.toHaveProperty('out');
+        expect(game.isOver).toBe(false);
+        expect(game.applyCommand(0, { type: 'ring', t: 100 + WRONG_LOCK_MS })).toBe(true);
     });
 
-    it('めくる番が来たとき山札がなければ脱落し、残りが1人なら終わる', () => {
-        const game = versus(8, { cpus: 1 });
-        game.players[1].deck.splice(0);
-        game.applyCommand(0, { type: 'flip', t: 1000 });
-        expect(game.players[1].out).toBe(true);
+    it('山札がなくなったあと、次のめくりの時刻に終わる。もらった枚数の多い人の勝ちで、同じ枚数は同じ順位', () => {
+        const game = versus(9, { cpus: 2 });
+        game.stock.splice(0);
+        game.players[0].cards = 20;
+        game.players[1].cards = 20;
+        game.players[2].cards = 10;
+        expect(game.isOver).toBe(false);
+        expect(game.flipDue()).toBe(SPEEDS.normal);
+        expect(game.applyCommand(0, { type: 'flip', t: game.flipDue() })).toBe(true);
         expect(game.isOver).toBe(true);
-        expect(game.result).toMatchObject({ reason: 'last', winners: [0] });
-        expect(game.result.standings.map(s => s.seat)).toEqual([0, 1]);
-    });
-
-    it('時間切れは制限を過ぎてから。枚数の多い人の勝ちで、同じ枚数は同じ順位', () => {
-        const game = versus(9, { cpus: 2, timeLimit: 'short' });
-        expect(game.applyCommand(0, { type: 'timeup', t: TIME_LIMITS.short - 1 })).toBe(false);
-        expect(game.applyCommand(1, { type: 'timeup', t: TIME_LIMITS.short })).toBe(true);
-        expect(game.result.reason).toBe('time');
-        const [first, second, third] = game.result.standings;
-        expect(first.cards).toBeGreaterThanOrEqual(second.cards);
-        expect(second.cards).toBeGreaterThanOrEqual(third.cards);
-        // 56 枚を3人に配ると 19・19・18
+        expect(game.result.reason).toBe('deck');
         expect(game.result.winners).toEqual([0, 1]);
-        expect(first.rank).toBe(1);
-        expect(second.rank).toBe(1);
-        expect(third.rank).toBe(3);
+        expect(game.result.standings.map(s => [s.seat, s.rank, s.cards])).toEqual([[0, 1, 20], [1, 1, 20], [2, 3, 10]]);
+        expect(game.applyCommand(0, { type: 'ring', t: 99999 })).toBe(false);
     });
 
-    it('自動でめくる時刻：手番が来てから間隔のあと。ベルのあとは少し待つ。人は自動にしなければ待つ', () => {
+    it('自動でめくる時刻：前のめくりから間隔のあと。ベルのあとは少し待つ（人も CPU も同じ）', () => {
         const game = versus(10, { speed: 'fast' });
-        expect(game.flipDue()).toBe(Infinity);
-        game.applyCommand(0, { type: 'auto', on: true, t: 400 });
-        expect(game.flipDue()).toBe(400 + SPEEDS.fast);
+        expect(game.flipDue()).toBe(SPEEDS.fast);
         game.applyCommand(0, { type: 'flip', t: 700 });
         expect(game.flipDue()).toBe(700 + SPEEDS.fast);
         setPiles(game, [[card(2, 5)]]);
         game.applyCommand(2, { type: 'ring', t: 900 });
         expect(game.flipDue()).toBe(900 + Math.max(SPEEDS.fast, BELL_PAUSE_MS));
-        expect(game.applyCommand(0, { type: 'auto', on: true, t: 950 })).toBe(false);
+        const slow = versus(10, { speed: 'slow' });
+        expect(slow.flipDue()).toBe(SPEEDS.slow);
+    });
+
+    it('速さは、人の席があっても CPU だけでも同じ（手動のめくりも自動切り替えもない）', () => {
+        const human = versus(11);
+        const bots = allCpu(11, 3);
+        expect(human.flipDue()).toBe(bots.flipDue());
+        expect(human.applyCommand(0, { type: 'auto', on: true, t: 0 })).toBe(false);
     });
 
     it('通らない操作は断り、状態を変えない', () => {
@@ -203,8 +197,8 @@ describe('ゲームの進み方', () => {
         const before = snapshot(game);
         const bad = [
             [0, null], [0, 'flip'], [0, { type: 'proxy', t: 0 }], [9, { type: 'flip', t: 0 }], [-1, { type: 'flip', t: 0 }],
-            [0, { type: 'flip', t: -1 }], [0, { type: 'flip', t: NaN }], [0, { type: 'flip' }], [1, { type: 'flip', t: 0 }],
-            [1, { type: 'auto', on: true, t: 0 }], [0, { type: 'auto', on: 'yes', t: 0 }], [0, { type: 'timeup', t: 10 }]
+            [0, { type: 'flip', t: -1 }], [0, { type: 'flip', t: NaN }], [0, { type: 'flip' }],
+            [0, { type: 'auto', on: true, t: 0 }], [0, { type: 'timeup', t: 99999999 }]
         ];
         bad.forEach(([seat, command]) => expect(game.applyCommand(seat, command)).toBe(false));
         expect(snapshot(game)).toBe(before);
@@ -217,20 +211,24 @@ describe('ゲームの進み方', () => {
         expect(game.commands.map(c => c.t)).toEqual([5000, 5000]);
     });
 
-    it('CPU だけの試合は、どの人数でも終わり、カードは 56 枚のまま', () => {
+    it('CPU だけの試合は、どの人数でも山札を使い切って終わり、カードは 56 枚のまま', () => {
         for (let n = 2; n <= 6; n++) {
-            const game = allCpu(100 + n, n, { timeLimit: 'short' });
+            const game = allCpu(100 + n, n);
             runUntil(game, Infinity, 100000);
             expect(game.isOver).toBe(true);
+            expect(game.stock).toHaveLength(0);
+            expect(game.result.reason).toBe('deck');
             expect(totalCards(game)).toBe(DECK_SIZE);
+            // 山札 56 枚をめくる時間（ベルのあとの待ちで少し延びる）で終わる
+            expect(game.result.time).toBeGreaterThanOrEqual(DECK_SIZE * SPEEDS.normal);
         }
     });
 });
 
 describe('記録からの再現', () => {
-    it('めくる・ベル（当たり・まちがい・遅れ）・自動・時間切れの記録（時刻つき）から、同じ局面と結果になる', () => {
+    it('めくる・ベル（当たり・まちがい・遅れ）の記録（時刻つき）から、同じ局面と結果になる', () => {
         for (let seed = 1; seed <= 12; seed++) {
-            const game = versus(seed, { cpus: 1 + seed % 4, timeLimit: 'short' });
+            const game = versus(seed, { cpus: 1 + seed % 4 });
             let t = 0;
             let n = 0;
             while (!game.isOver && n < 2000) {
@@ -239,16 +237,14 @@ describe('記録からの再現', () => {
                 if (game.isOver) break;
                 if (n % 9 === 4) game.applyCommand(0, { type: 'ring', version: game.tableVersion, t });
                 else if (n % 23 === 7) game.applyCommand(0, { type: 'ring', version: game.tableVersion - 1, t });
-                else if (n % 31 === 3) game.applyCommand(0, { type: 'auto', on: !game.players[0].auto, t });
                 else if (game.fives().length && n % 2 === 0) game.applyCommand(0, { type: 'ring', version: game.tableVersion, t });
-                else if (game.turn === 0) game.applyCommand(0, { type: 'flip', t });
                 n++;
             }
             runUntil(game, Infinity, 100000);
             expect(game.isOver).toBe(true);
             const copy = Game.replay(
-                game.players.map((p, i) => ({ name: p.name, isCPU: p.isCPU, auto: i === 0 ? false : undefined })),
-                { seed, mode: 'cpu', level: 'normal', timeLimit: 'short' },
+                game.players.map(p => ({ name: p.name, isCPU: p.isCPU })),
+                { seed, mode: 'cpu', level: 'normal' },
                 JSON.parse(JSON.stringify(game.commands))
             );
             expect(snapshot(copy)).toBe(snapshot(game));
@@ -267,6 +263,6 @@ describe('記録からの再現', () => {
     });
 
     it('通らない記録は、再現でエラーになる', () => {
-        expect(() => Game.replay([{ name: 'A' }, { name: 'B' }], { seed: 1 }, [{ seat: 1, type: 'flip', t: 0 }])).toThrow();
+        expect(() => Game.replay([{ name: 'A' }, { name: 'B' }], { seed: 1 }, [{ seat: 1, type: 'auto', on: true, t: 0 }])).toThrow();
     });
 });

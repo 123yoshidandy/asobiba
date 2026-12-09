@@ -15,12 +15,12 @@ beforeEach(() => {
 
 const setup = {
     mode: 'cpu',
-    players: [{ name: 'あなた', auto: true }, { name: 'C1', isCPU: true }, { name: 'C2', isCPU: true }],
-    level: 'strong', speed: 'fast', timeLimit: 'short', seed: 21
+    players: [{ name: 'あなた' }, { name: 'C1', isCPU: true }, { name: 'C2', isCPU: true }],
+    level: 'strong', speed: 'fast', seed: 21
 };
 
 describe('ローカルのコントローラー', () => {
-    it('時計が進むと自動でめくり、CPU が鳴らす。止めている間は時計も止まる', () => {
+    it('時計が進むと、人が何もしなくても自動でめくり、CPU が鳴らす。止めている間は時計も止まる', () => {
         let now = 1000;
         const c = new LocalGameController(setup, {}, { clock: () => now, autoStart: false });
         expect(c.now()).toBe(0);
@@ -28,7 +28,7 @@ describe('ローカルのコントローラー', () => {
         now += 60000;
         c.tick();
         expect(c.game.commands).toHaveLength(0);
-        expect(c.send({ type: 'flip' })).toBe(false);
+        expect(c.send({ type: 'ring' })).toBe(false);
         c.resume();
         expect(c.now()).toBe(0);
         now += 30000;
@@ -37,31 +37,24 @@ describe('ローカルのコントローラー', () => {
         expect(c.game.commands.some(cmd => cmd.type === 'ring')).toBe(true);
     });
 
-    it('人の操作の前に、その時刻までに来たことを先に起こす', () => {
+    it('人の席があっても、同じ速さで自動でめくる。手でめくる操作は受けない', () => {
         let now = 0;
-        const c = new LocalGameController({ ...setup, players: [{ name: 'あなた' }, ...setup.players.slice(1)] }, {}, { clock: () => now, autoStart: false });
-        expect(c.send({ type: 'flip' })).toBe(true);
-        now = 5000;
-        // 席1と席2は自動でめくり、席0（人・自動なし）の番で止まっている
+        const c = new LocalGameController(setup, {}, { clock: () => now, autoStart: false });
+        expect(c.send({ type: 'flip' })).toBe(false);
+        now = 2500;
         c.tick();
-        expect(c.game.turn).toBe(0);
-        const count = c.game.commands.length;
-        expect(c.send({ type: 'flip' })).toBe(true);
-        expect(c.game.commands.at(-1)).toMatchObject({ seat: 0, type: 'flip', t: 5000 });
-        expect(c.game.commands.length).toBe(count + 1);
+        // 速さ「はやい」は 1 秒おき：1 秒・2 秒にめくる（時刻はちょうどその時刻）
+        expect(c.game.commands.filter(cmd => cmd.type === 'flip').slice(0, 2).map(cmd => cmd.t)).toEqual([1000, 2000]);
     });
 
-    it('自動めくりの切り替えは記録に入り、人の番が自動で進むようになる', () => {
+    it('人のベルの前に、その時刻までに来たことを先に起こし、時刻は今の時計で付ける', () => {
         let now = 0;
-        const c = new LocalGameController({ ...setup, players: [{ name: 'あなた' }, ...setup.players.slice(1)] }, {}, { clock: () => now, autoStart: false });
-        now = 3000;
-        c.tick();
-        expect(c.game.commands).toHaveLength(0);
-        expect(c.setAuto(true)).toBe(true);
-        expect(c.game.commands[0]).toEqual({ seat: 0, type: 'auto', on: true, t: 3000 });
-        now = 8000;
-        c.tick();
-        expect(c.game.commands.some(cmd => cmd.seat === 0 && cmd.type === 'flip')).toBe(true);
+        const c = new LocalGameController(setup, {}, { clock: () => now, autoStart: false });
+        now = 5000;
+        const before = c.game.commands.length;
+        expect(c.send({ type: 'ring' })).toBe(true); // 5つでなければお手つきだが、受け付けて記録する
+        expect(c.game.commands.length).toBeGreaterThan(before + 1);
+        expect(c.game.commands.at(-1)).toMatchObject({ seat: 0, type: 'ring', t: 5000 });
     });
 
     it('途中経過（記録と経過時間）を保存し、「続きから」で同じ局面と時刻に戻る', () => {
@@ -114,7 +107,7 @@ describe('記録からの再現', () => {
         expect(snapshot(r.game)).toBe(snapshot(c.game));
         expect(r.game.result).toEqual(c.game.result);
         expect(updates.length).toBeGreaterThan(0);
-        const options = { seed: record.seed, mode: record.mode, level: record.level, speed: record.speed, timeLimit: record.timeLimit, stopWhenHumansOut: true };
+        const options = { seed: record.seed, mode: record.mode, level: record.level, speed: record.speed };
         expect(Game.replay(record.players, options, record.commands).result).toEqual(c.game.result);
     });
 });

@@ -1,4 +1,5 @@
 // CPU どうしの対戦：強さの組ごとに多くのシードで戦わせ、勝率・当たりとまちがいのベル・試合の長さを出す。止まる試合がないかも確かめる
+// 共通の山札を使い切って終わる（もらった枚数の多い方が勝ち）
 // 使い方: node scripts/cpu-match.mjs [--games 200] [--players 2]
 import Game from '../public/js/game.js';
 import { runUntil } from '../public/js/cpu-player.js';
@@ -19,7 +20,6 @@ for (const pair of PAIRS) {
     const bells = [0, 0];
     const misses = [0, 0];
     let time = 0;
-    let byLast = 0;
     for (let i = 0; i < GAMES; i++) {
         // 席の並びの有利をなくすため、組の2つを席に交互に割り当て、半分は始まりの席をずらす
         const shift = i % 2;
@@ -32,7 +32,7 @@ for (const pair of PAIRS) {
             continue;
         }
         const side = (seat) => (seat + shift) % 2; // 席 → 組の何番目か
-        const { winners, reason } = game.result;
+        const { winners } = game.result;
         const sides = new Set(winners.map(side));
         if (sides.size > 1) draws++;
         else wins[[...sides][0]]++;
@@ -41,13 +41,12 @@ for (const pair of PAIRS) {
             misses[side(seat)] += player.misses;
         });
         time += game.result.time;
-        if (reason === 'last') byLast++;
     }
     const rate = (n) => `${((n / GAMES) * 100).toFixed(1)}%`;
     const avg = (n) => (n / GAMES).toFixed(1);
     console.log(`${NAMES[pair[0]]} 対 ${NAMES[pair[1]]}（${PLAYERS}人）：${rate(wins[0])} / ${rate(wins[1])}（引き分け ${rate(draws)}）`
         + `　当たり ${avg(bells[0])} / ${avg(bells[1])}　まちがい ${avg(misses[0])} / ${avg(misses[1])}`
-        + `　平均の長さ ${fmt(time / GAMES)}　最後の1人で決着 ${rate(byLast)}`);
+        + `　平均の長さ ${fmt(time / GAMES)}`);
 }
 console.log(stalls ? `止まった試合が ${stalls} 件` : `止まった試合はありません（${PAIRS.length * GAMES} 試合）`);
 process.exitCode = stalls ? 1 : 0;

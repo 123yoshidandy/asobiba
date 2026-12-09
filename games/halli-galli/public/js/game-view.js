@@ -1,6 +1,6 @@
 /**
  * ビュー：ある席から見てよい情報だけを JSON にしたもの（ローカルでもオンラインでも同じ形）
- * 山札の並びとシードは入れない（入れると、これから出るカードを計算できてしまう）。山札と場の配置は枚数と、配置それぞれの一番上だけ
+ * 山札の並びとシードは入れない（入れると、これから出るカードを計算できてしまう）。山札は枚数だけ、場の配置は枚数と、配置それぞれの一番上だけ
  */
 
 const LOG_LIMIT = 40;
@@ -13,11 +13,8 @@ export function createGameView(game, viewer = null) {
         level: game.level,
         speed: game.speed,
         interval: game.interval,
-        timeLimit: game.timeLimit,
-        limitMs: game.limitMs,
         phase: game.phase,
-        turn: game.turn,
-        turnStartedAt: game.turnStartedAt,
+        lastFlipAt: game.lastFlipAt,
         pauseUntil: game.pauseUntil,
         nextFlipAt: Number.isFinite(flipDue) ? flipDue : null,
         tableVersion: game.tableVersion,
@@ -27,13 +24,13 @@ export function createGameView(game, viewer = null) {
         startedAt: game.startedAt ?? null, // オンラインだけ：サーバーの時刻での始まり
         piles: game.piles.map(pile => ({ count: pile.length, top: pile.length ? pile[pile.length - 1] : null })),
         pileIndex: game.pileIndex, // 次に置く配置
+        stockCount: game.stock.length, // 共通の山札の残り
+        fieldCount: game.fieldCount(), // 場にある札の枚数
         players: game.players.map(player => ({
             seat: player.seat,
             name: player.name,
             isCPU: player.isCPU,
-            auto: player.isCPU || player.auto,
-            deckCount: player.deck.length,
-            out: player.out,
+            cards: player.cards,
             bells: player.bells,
             misses: player.misses,
             lockUntil: player.lockUntil

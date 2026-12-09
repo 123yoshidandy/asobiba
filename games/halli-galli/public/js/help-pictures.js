@@ -2,7 +2,7 @@
  * 遊び方の図：画面と同じカード・山札・ベル（cardSvg・backSvg・bellSvg）と、場の配置（seat・slot）で、小さな場面を描く（docs/help-pictures.md）
  * 遊び方は index.html に直書きなので、節の中の [data-pic] に renderHelpPictures(root) で中身を入れる
  * （「ベル！」「鳴らさない」の2つの例は、前からある #help-five・#help-miss のまま）
- *   場面：field / bell / pay / out
+ *   場面：field / bell / pay
  */
 
 import { cardSvg, backSvg, bellSvg } from './card-art.js';
@@ -37,14 +37,11 @@ const SCENES = {
         ])}`);
     },
 
-    // ベルが当たったら、表のカードを全部もらう（山札の下へ）
-    bell: () => row(`${unit(bell(), `ちょうど${TARGET}つ`)}${arrow}${unit(`<div class="pic-pile">${card(cardOf(0, 2))}${card(cardOf(1, 3))}${card(cardOf(0, 3))}</div>`, '表のカード全部')}${arrow}${unit(deck(), '山札の下へ')}`),
+    // ベルが当たったら、場の札を全部もらう（もらった枚数が持ち札）
+    bell: () => row(`${unit(bell(), `ちょうど${TARGET}つ`)}${arrow}${unit(`<div class="pic-pile">${card(cardOf(0, 2))}${card(cardOf(1, 3))}${card(cardOf(0, 3))}</div>`, '場の札全部')}${arrow}${unit(deck(), 'あなたの枚数に')}`),
 
-    // 5つでないのに鳴らしたら、ほかの全員に1枚ずつ払う
-    pay: () => row(`${unit(bell(), `${TARGET}つでない`)}<span class="pic-arrow ng" aria-hidden="true">✕</span>${caption(['ほかの全員に', '1枚ずつ払う'], 'fit')}<div class="pic-pays">${['A', 'B', 'C'].map(n => unit(deck('pic-small'), n)).join('')}</div>`),
-
-    // 山札がなくなったら脱落。場のカードは次にベルを当てた人のもの
-    out: () => row(`${unit('<div class="card pic-none"></div>', '山札なし')}${arrow}${mark(false, '脱落')}${caption(['場のカードはそのまま残り、', '次にベルを当てた人のもの'])}`)
+    // 5つでないのに鳴らしたら、場の札をほかの全員に1枚ずつ渡す
+    pay: () => row(`${unit(bell(), `${TARGET}つでない`)}<span class="pic-arrow ng" aria-hidden="true">✕</span>${caption(['場の札を、ほかの全員に', '1枚ずつ渡す'], 'fit')}<div class="pic-pays">${['A', 'B', 'C'].map(n => unit(deck('pic-small'), n)).join('')}</div>`)
 };
 
 export function renderHelpPictures(root = document) {
