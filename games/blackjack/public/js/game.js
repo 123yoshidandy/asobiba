@@ -1,0 +1,588 @@
+/**
+ * ブラックジャックのゲームの進行
+ * DOM に依存しないので、ブラウザ・テスト・オンライン対戦のサーバーのどこでも動く
+ * 受け付けた操作を commands に記録し、Game.replay で同じゲームを再現できる（シューの並びはシードから決まる）
+ *
+ * カードは「ランク＋スート」の2文字（例：'AS'・'7D'・'TH'・'KC'）。T は10。スートは S♠・H♥・D♦・C♣
+ * 席は 0 から。ディーラーは席ではなく、サーバー（このクラス）が進める
+ *
+ * ルール
+ * - 1〜5人の席が、ディーラーと1対1で勝負する（席どうしは競わない）。全員が同時に進める
+ * - 初期チップは 1000。ラウンドの初めに、全員がベットする（10 から、手持ちか 500 まで）
+ * - 各席に2枚、ディーラーに2枚（1枚は伏せる）。席の札は全員に見える
+ * - 手番はなく、各席が同時に、ヒット（1枚引く）・スタンド（やめる）・ダブルダウン・スプリットを選ぶ
+ *   - ダブルダウン：最初の2枚のとき、ベットを倍にして、あと1枚だけ引いて終わる（スプリットした手でもできる）
+ *   - スプリット：同じ数え方の2枚（10・J・Q・K はどれも10）のとき、ベットを足して2つの手に分ける（1回まで）
+ *     分けたエースは、1枚ずつ引いて終わる。分けた手の 21 は、ブラックジャックではなく、ふつうの 21
+ * - 21 を超えたらバスト（その手の負け）。21 ちょうどは、そこで終わる
+ * - ディーラーは 16 までヒットし、17 でスタンド（ソフト17は設定。既定はスタンド）。全員がバストかブラックジャックなら引かない
+ * - 勝つと賭け金と同じだけ（等倍）、ブラックジャック（最初の2枚の 21）は 3対2。同点は賭け金が戻る
+ * - ディーラーの見せ札がエースか10のときは、伏せ札を先にのぞく。ブラックジャックなら、その場で全員の勝負が決まる
+ *   （ブラックジャックの人は引き分け、ほかは負け）。違えば、のぞいたことは伝えず、そのまま続ける
+ * - インシュランス（ディーラーがブラックジャックのときの保険）は入れない。基本戦略では損な賭けのため
+ * - ラウンド数（10・20・30）を終えるか、全員のチップがなくなるか、人間の席がすべてなくなったら終わる。最後のチップが初期より多ければ勝ち
+ *
+ * 時間（オンライン対戦）：ベット・手の選択・次へ、には時間があり、切れたら自動で進む
+ *   ベットは前回と同じ額、手はスタンド。端末から時刻は送らせず、サーバーが付けた t（始まりからの経過ミリ秒）を記録して再現する
+ *
+ * 公式のルールの揺れは、次のように決めた
+ * - サレンダー・ダブルのあとのヒット・ブラックジャック以外の特別な払いは入れない
+ * - シューは、残りが少なくなったら（カットカード）ラウンドの初めにシャッフルし直す
+ */
+
+import { createRandom, shuffle } from './random.js';
+
+export const MIN_PLAYERS = 1;
+export const MAX_PLAYERS = 5;
+export const START_CHIPS = 1000;
+export const MIN_BET = 10;
+export const MAX_BET = 500;
+export const BET_STEPS = [10, 50, 100, 500];
+export const DECK_COUNTS = [1, 2, 6];
+export const ROUND_COUNTS = [10, 20, 30];
+export const SOFT17 = ['stand', 'hit'];
+// 時間（ミリ秒）。オンライン対戦のサーバーだけが使う
+export const TIME_LIMITS = { bet: 20000, play: 40000, result: 15000 };
+export const SUITS = ['S', 'H', 'D', 'C'];
+export const RANKS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', 'T', 'J', 'Q', 'K'];
+export const DECK = SUITS.flatMap(s => RANKS.map(r => r + s));
+const MAX_LOGS = 200;
+const MAX_EVENTS = 80;
+// 操作の種類ごとに、記録する項目（timeup はサーバーだけが記録する）
+export const COMMAND_FIELDS = { bet: ['amount'], hit: [], stand: [], double: [], split: [], next: [], timeup: [] };
+export const CLIENT_COMMANDS = ['bet', 'hit', 'stand', 'double', 'split', 'next'];
+
+export const suitOf = (card) => card[1];
+export const isCard = (card) => typeof card === 'string' && DECK.includes(card);
+// 数え方：A は 11（あとで 1 に下がる）、10・J・Q・K は 10
+export const cardValue = (card) => (card[0] === 'A' ? 11 : 'TJQK'.includes(card[0]) ? 10 : Number(card[0]));
+
+// 手の合計。soft：A を 11 として数えている（まだ下げられる）
+export function handValue(cards) {
+    let total = 0;
+    let aces = 0;
+    for (const card of cards) {
+        total += cardValue(card);
+        if (card[0] === 'A') aces++;
+    }
+    while (total > 21 && aces > 0) {
+        total -= 10;
+        aces--;
+    }
+    return { total, soft: aces > 0 };
+}
+
+export const isBust = (cards) => handValue(cards).total > 21;
+// ブラックジャック：最初の2枚の 21（スプリットした手は除く）
+export const isNatural = (hand) => hand.cards.length === 2 && !hand.fromSplit && handValue(hand.cards).total === 21;
+
+const clampInt = (value, fallback, min, max) => (Number.isInteger(value) && value >= min && value <= max ? value : fallback);
+
+export const defaultBetFor = (chips, last = 0) => Math.min(chips, MAX_BET, Math.max(MIN_BET, last || MIN_BET));
+export const betRange = (chips) => ({ min: Math.min(MIN_BET, chips), max: Math.min(MAX_BET, chips) });
+
+export default class Game {
+    // players: [{ name, isCPU, human? }]、options: { seed, decks, rounds, soft17, level, startChips }
+    constructor(players, options = {}) {
+        if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new Error(`人数は${MIN_PLAYERS}〜${MAX_PLAYERS}人です`);
+        const seed = (options.seed ?? Math.floor(Math.random() * 2 ** 32)) >>> 0;
+        this.options = {
+            seed,
+            decks: DECK_COUNTS.includes(options.decks) ? options.decks : 6,
+            rounds: clampInt(options.rounds, 20, 1, 1000000),
+            soft17: options.soft17 === 'hit' ? 'hit' : 'stand',
+            startChips: clampInt(options.startChips, START_CHIPS, MIN_BET, 1e12)
+        };
+        if (options.level !== undefined) this.options.level = String(options.level); // CPU の強さ（オンライン対戦で、部屋の設定を残す）
+        this.random = createRandom(seed);
+        this.players = players.map((p, id) => ({
+            id, name: String(p.name ?? `プレイヤー${id + 1}`), isCPU: !!p.isCPU,
+            human: p.human ?? !p.isCPU,      // 最初から人間の席（途中で CPU に替わっても変わらない。終わり方の判定に使う）
+            chips: this.options.startChips, status: 'seated', // seated：遊んでいる / broke：チップがなくなった
+            hands: [], ready: false, lastBet: 0
+        }));
+        this.dealer = [];            // ディーラーの手札。伏せ札は 2枚目
+        this.dealerHidden = true;
+        this.shoe = [];
+        this.phase = 'bet';          // bet：ベット / play：手の選択 / result：ラウンドの結果 / end：終わり
+        this.round = 0;
+        this.clock = 0;              // 最後に受け付けた操作の時刻（始まりからのミリ秒。サーバーが付ける）
+        this.phaseSince = 0;         // いまの段階が始まった時刻
+        this.winners = [];
+        this.result = null;
+        this.commands = [];
+        this.logs = [];
+        this.events = [];
+        this.eventSeq = 0;
+        this.lastError = null;
+        this.wagered = this.players.map(() => 0); // 席ごとの賭けた合計（ダブル・スプリットも含む。強さを測るためで、保存しない）
+        this.quiet = false;          // true なら、演出用のイベントとログを作らない（CPU 同士の多数回の試合用）
+        this.newShoe();
+        this.startRound();
+    }
+
+    isOver() {
+        return this.phase === 'end';
+    }
+
+    seatsInGame() {
+        return this.players.filter(p => p.status === 'seated');
+    }
+
+    // seat の今の手（まだ終わっていない最初の手）
+    currentHand(seat) {
+        return this.players[seat]?.hands.find(h => !h.done) ?? null;
+    }
+
+    // seat が今できること
+    legalFor(seat) {
+        const none = { bet: null, hit: false, stand: false, double: false, split: false, next: false };
+        const player = this.players[seat];
+        if (!player || this.phase === 'end' || player.status !== 'seated') return none;
+        if (this.phase === 'bet') return player.hands.length === 0 ? { ...none, bet: betRange(player.chips) } : none;
+        if (this.phase === 'result') return { ...none, next: !player.ready };
+        const hand = this.currentHand(seat);
+        if (!hand) return none;
+        const first = hand.cards.length === 2;
+        return {
+            ...none, hit: true, stand: true,
+            double: first && player.chips >= hand.bet,
+            split: first && player.hands.length === 1 && cardValue(hand.cards[0]) === cardValue(hand.cards[1]) && player.chips >= hand.bet
+        };
+    }
+
+    // 今、その席の操作が必要か（ベット前・手の途中・次へを押す前）
+    needsAction(seat) {
+        const legal = this.legalFor(seat);
+        return legal.bet !== null || legal.hit || legal.next;
+    }
+
+    // 今操作が必要な席
+    actors() {
+        return this.players.filter(p => this.needsAction(p.id)).map(p => p.id);
+    }
+
+    // playerId のプレイヤーの操作を受け付ける。受け付けたら true、できなければ lastError に理由を入れて false
+    // 断る操作は状態を変えない（判定をすべて先に行い、受け付けが決まってから変える）
+    // t：サーバーが付ける、始まりからの経過ミリ秒（段階が始まった時刻に使う）
+    applyCommand(playerId, command, t) {
+        this.lastError = null;
+        if (this.phase === 'end') return this.fail('ゲームは終わっています');
+        if (!command || typeof command !== 'object' || !Object.hasOwn(COMMAND_FIELDS, command.type)) return this.fail('今はその操作はできません');
+        const before = this.clock;
+        if (Number.isFinite(t)) this.clock = Math.max(this.clock, t);
+        let ok;
+        if (command.type === 'timeup') {
+            ok = playerId === null ? this.timeup() : this.fail('今はその操作はできません');
+        } else if (!this.players[playerId]) {
+            ok = this.fail('参加していません');
+        } else {
+            const handler = { bet: this.bet, hit: this.hit, stand: this.stand, double: this.double, split: this.split, next: this.next }[command.type];
+            ok = handler.call(this, playerId, command);
+        }
+        if (!ok) {
+            this.clock = before;
+            return false;
+        }
+        const recorded = { type: command.type };
+        COMMAND_FIELDS[command.type].forEach(key => { recorded[key] = command[key]; });
+        const entry = { playerId, command: recorded };
+        if (Number.isFinite(t)) entry.t = t;
+        this.commands.push(entry);
+        return true;
+    }
+
+    // { type: 'bet', amount }
+    bet(seat, { amount }) {
+        const player = this.players[seat];
+        if (this.phase !== 'bet') return this.fail('今はベットできません');
+        if (player.status !== 'seated') return this.fail('チップがありません');
+        if (player.hands.length > 0) return this.fail('ベット済みです');
+        const { min, max } = betRange(player.chips);
+        if (!Number.isInteger(amount) || amount < min || amount > max) return this.fail(`ベットは ${min}〜${max} です`);
+        this.placeBet(player, amount);
+        this.checkBets();
+        return true;
+    }
+
+    // { type: 'hit' }：1枚引く
+    hit(seat) {
+        const hand = this.handToPlay(seat);
+        if (!hand) return false;
+        const player = this.players[seat];
+        const card = this.draw();
+        hand.cards.push(card);
+        const { total } = handValue(hand.cards);
+        this.emit({ type: 'hit', seat, hand: player.hands.indexOf(hand), card });
+        this.log(`${player.name}：ヒット ${cardText(card)}（${this.totalText(hand.cards)}）`);
+        if (total >= 21) this.finishHand(hand, total > 21 ? 'バスト' : null);
+        this.checkRoundDone();
+        return true;
+    }
+
+    // { type: 'stand' }：やめる
+    stand(seat) {
+        const hand = this.handToPlay(seat);
+        if (!hand) return false;
+        const player = this.players[seat];
+        this.emit({ type: 'stand', seat, hand: player.hands.indexOf(hand) });
+        this.log(`${player.name}：スタンド（${this.totalText(hand.cards)}）`);
+        hand.done = true;
+        this.checkRoundDone();
+        return true;
+    }
+
+    // { type: 'double' }：ベットを倍にして、あと1枚だけ引く
+    double(seat) {
+        const hand = this.handToPlay(seat);
+        if (!hand) return false;
+        const player = this.players[seat];
+        if (hand.cards.length !== 2) return this.fail('ダブルダウンは、最初の2枚のときだけです');
+        if (player.chips < hand.bet) return this.fail('チップが足りません');
+        player.chips -= hand.bet;
+        this.wagered[seat] += hand.bet;
+        hand.bet *= 2;
+        hand.doubled = true;
+        const card = this.draw();
+        hand.cards.push(card);
+        this.emit({ type: 'double', seat, hand: player.hands.indexOf(hand), card });
+        this.log(`${player.name}：ダブルダウン ${cardText(card)}（${this.totalText(hand.cards)}）`);
+        hand.done = true;
+        this.checkRoundDone();
+        return true;
+    }
+
+    // { type: 'split' }：同じ数え方の2枚を、2つの手に分ける（1回まで）
+    split(seat) {
+        const hand = this.handToPlay(seat);
+        if (!hand) return false;
+        const player = this.players[seat];
+        if (hand.cards.length !== 2 || player.hands.length !== 1 || cardValue(hand.cards[0]) !== cardValue(hand.cards[1])) return this.fail('スプリットできません');
+        if (player.chips < hand.bet) return this.fail('チップが足りません');
+        player.chips -= hand.bet;
+        this.wagered[seat] += hand.bet;
+        const aces = hand.cards[0][0] === 'A';
+        const make = (card) => ({ cards: [card, this.draw()], bet: hand.bet, doubled: false, fromSplit: true, done: false, outcome: null, net: 0 });
+        const hands = hand.cards.map(make);
+        player.hands = hands;
+        hands.forEach(h => {
+            // 分けたエースは1枚で終わり。21 になった手もそこで終わり
+            if (aces || handValue(h.cards).total >= 21) h.done = true;
+        });
+        this.emit({ type: 'split', seat });
+        this.log(`${player.name}：スプリット（${hands.map(h => cardText(h.cards[1])).join('・')}）`);
+        this.checkRoundDone();
+        return true;
+    }
+
+    // { type: 'next' }：結果を見終わった
+    next(seat) {
+        const player = this.players[seat];
+        if (this.phase !== 'result') return this.fail('今は進められません');
+        if (player.status !== 'seated' || player.ready) return this.fail('もう進めています');
+        player.ready = true;
+        this.checkReady();
+        return true;
+    }
+
+    // 時間切れ：ベットしていない席は前回と同じ額をベット、手の途中の席はスタンド、次へを押していない席は次へ
+    timeup() {
+        if (this.phase === 'bet') {
+            const waiting = this.seatsInGame().filter(p => p.hands.length === 0);
+            if (waiting.length === 0) return false;
+            waiting.forEach(p => this.placeBet(p, defaultBetFor(p.chips, p.lastBet)));
+            this.emit({ type: 'timeup' });
+            this.log('時間切れ：ベットしていない席は、前回と同じ額をベット');
+            this.checkBets();
+            return true;
+        }
+        if (this.phase === 'play') {
+            const waiting = this.seatsInGame().filter(p => p.hands.some(h => !h.done));
+            if (waiting.length === 0) return false;
+            this.emit({ type: 'timeup' });
+            this.log('時間切れ：選んでいない手は、スタンド');
+            waiting.forEach(p => p.hands.forEach(h => { h.done = true; }));
+            this.checkRoundDone();
+            return true;
+        }
+        if (this.phase === 'result') {
+            const waiting = this.seatsInGame().filter(p => !p.ready);
+            if (waiting.length === 0) return false;
+            waiting.forEach(p => { p.ready = true; });
+            this.checkReady();
+            return true;
+        }
+        return false;
+    }
+
+    // ---- 進行 ----
+
+    // 手を打てる席の、いまの手（打てなければ失敗にして null）
+    handToPlay(seat) {
+        if (this.phase !== 'play') {
+            this.fail('今は選べません');
+            return null;
+        }
+        const hand = this.currentHand(seat);
+        if (!hand) this.fail('あなたの手は終わっています');
+        return hand;
+    }
+
+    newShoe() {
+        const cards = [];
+        for (let i = 0; i < this.options.decks; i++) cards.push(...DECK);
+        this.shoe = shuffle(cards, this.random);
+        this.emit({ type: 'shuffle' });
+        this.log('シューをシャッフルしました');
+    }
+
+    // シューの残りが、この枚数を下回ったら、ラウンドの初めにシャッフルし直す（カットカード）
+    cutAt() {
+        const total = 52 * this.options.decks;
+        return Math.min(total * 0.5, Math.max(total * 0.25, this.players.length * 6 + 12));
+    }
+
+    draw() {
+        if (this.shoe.length === 0) {
+            // ラウンドの途中で尽きたら、新しいシューを足す（ごくまれ）
+            this.newShoe();
+        }
+        return this.shoe.pop();
+    }
+
+    startRound() {
+        if (this.round > 0 && this.shoe.length < this.cutAt()) this.newShoe();
+        this.round++;
+        this.dealer = [];
+        this.dealerHidden = true;
+        this.players.forEach(p => {
+            p.hands = [];
+            p.ready = false;
+        });
+        this.phase = 'bet';
+        this.phaseSince = this.clock;
+        this.emit({ type: 'round', round: this.round });
+        this.log(`ラウンド ${this.round}/${this.options.rounds}`);
+    }
+
+    placeBet(player, amount) {
+        player.chips -= amount;
+        this.wagered[player.id] += amount;
+        player.lastBet = amount;
+        player.hands = [{ cards: [], bet: amount, doubled: false, fromSplit: false, done: false, outcome: null, net: 0 }];
+        this.emit({ type: 'bet', seat: player.id, amount });
+        this.log(`${player.name}：${amount} をベット`);
+    }
+
+    // 全員がベットしたら配る
+    checkBets() {
+        if (this.seatsInGame().every(p => p.hands.length > 0)) this.deal();
+    }
+
+    deal() {
+        const seats = this.seatsInGame();
+        const order = [];
+        for (let pass = 0; pass < 2; pass++) {
+            seats.forEach(p => {
+                const card = this.draw();
+                p.hands[0].cards.push(card);
+                order.push({ to: p.id, card });
+            });
+            const card = this.draw();
+            this.dealer.push(card);
+            order.push({ to: 'dealer', card: pass === 0 ? card : null }); // 伏せ札は、開くまで送らない
+        }
+        this.phase = 'play';
+        this.phaseSince = this.clock;
+        this.emit({ type: 'deal', order });
+        this.log(`配りました。ディーラーの見せ札は ${cardText(this.dealer[0])}`);
+        seats.forEach(p => {
+            if (isNatural(p.hands[0])) {
+                p.hands[0].done = true;
+                this.log(`${p.name}：ブラックジャック`);
+            }
+        });
+        // 見せ札がエースか10なら、伏せ札をのぞく。ブラックジャックなら、その場で決まる
+        if (isNatural({ cards: this.dealer })) {
+            this.dealerHidden = false;
+            this.emit({ type: 'reveal', card: this.dealer[1], blackjack: true });
+            this.log('ディーラーはブラックジャックです');
+            return this.settle();
+        }
+        this.checkRoundDone();
+    }
+
+    // 手が終わった：バストなどを知らせる
+    finishHand(hand, why) {
+        hand.done = true;
+        if (why) {
+            const seat = this.players.find(p => p.hands.includes(hand));
+            this.emit({ type: 'bust', seat: seat.id, hand: seat.hands.indexOf(hand) });
+            this.log(`${seat.name}：${why}`);
+        }
+    }
+
+    checkRoundDone() {
+        if (this.phase !== 'play') return;
+        if (this.players.every(p => p.hands.every(h => h.done))) this.dealerTurn();
+    }
+
+    shouldDealerHit() {
+        const { total, soft } = handValue(this.dealer);
+        return total < 17 || (total === 17 && soft && this.options.soft17 === 'hit');
+    }
+
+    dealerTurn() {
+        this.dealerHidden = false;
+        this.emit({ type: 'reveal', card: this.dealer[1], blackjack: false });
+        this.log(`ディーラーの伏せ札は ${cardText(this.dealer[1])}（${this.totalText(this.dealer)}）`);
+        // 全員がバストかブラックジャックなら、引かない
+        const live = this.players.some(p => p.hands.some(h => handValue(h.cards).total <= 21 && !isNatural(h)));
+        if (live) {
+            while (this.shouldDealerHit()) {
+                const card = this.draw();
+                this.dealer.push(card);
+                this.emit({ type: 'dealerHit', card });
+                this.log(`ディーラー：ヒット ${cardText(card)}（${this.totalText(this.dealer)}）`);
+            }
+        }
+        this.settle();
+    }
+
+    // 勝敗を決めて、チップを払う
+    settle() {
+        this.dealerHidden = false;
+        const dealer = handValue(this.dealer);
+        const dealerNatural = isNatural({ cards: this.dealer });
+        const dealerBust = dealer.total > 21;
+        this.players.forEach(p => p.hands.forEach(hand => {
+            const { total } = handValue(hand.cards);
+            let outcome;
+            let back;   // 戻るチップ（賭け金を含む）
+            if (total > 21) {
+                outcome = 'bust';
+                back = 0;
+            } else if (isNatural(hand)) {
+                outcome = dealerNatural ? 'push' : 'blackjack';
+                back = dealerNatural ? hand.bet : hand.bet * 2.5;
+            } else if (dealerNatural) {
+                outcome = 'lose';
+                back = 0;
+            } else if (dealerBust || total > dealer.total) {
+                outcome = 'win';
+                back = hand.bet * 2;
+            } else if (total === dealer.total) {
+                outcome = 'push';
+                back = hand.bet;
+            } else {
+                outcome = 'lose';
+                back = 0;
+            }
+            // 3対2の払いで端数（0.5）が出たら、切り捨てる
+            back = Math.floor(back);
+            hand.outcome = outcome;
+            hand.net = back - hand.bet;
+            p.chips += back;
+        }));
+        this.emit({ type: 'settle' });
+        this.players.forEach(p => {
+            const net = p.hands.reduce((sum, h) => sum + h.net, 0);
+            this.log(`${p.name}：${p.hands.map(h => OUTCOME_TEXT[h.outcome]).join('・')}（${net >= 0 ? '+' : ''}${net}）→ ${p.chips}`);
+        });
+        this.players.forEach(p => {
+            if (p.chips <= 0) p.status = 'broke';
+        });
+        const humans = this.players.filter(p => p.human);
+        const humansOut = humans.length > 0 && humans.every(p => p.status === 'broke');
+        if (this.round >= this.options.rounds || humansOut || this.seatsInGame().length === 0) return this.endGame();
+        this.phase = 'result';
+        this.phaseSince = this.clock;
+        this.players.forEach(p => { p.ready = p.status !== 'seated'; });
+    }
+
+    // 全員が次へ進めたら、次のラウンドを始める
+    checkReady() {
+        if (this.phase === 'result' && this.players.every(p => p.ready)) this.startRound();
+    }
+
+    endGame() {
+        const start = this.options.startChips;
+        this.phase = 'end';
+        this.winners = this.players.filter(p => p.chips > start).map(p => p.id);
+        this.result = { standings: this.ranking(), winners: [...this.winners] };
+        this.emit({ type: 'end', ranking: this.ranking() });
+        this.log(this.winners.length > 0 ? `${this.winners.map(id => this.players[id].name).join('と')}が、初めより増やしました` : '初めより増えた席はありません');
+    }
+
+    // 順位（[{ seat, rank, chips }]、チップの多い順。同じ額は同じ順位）
+    ranking() {
+        const sorted = [...this.players].sort((a, b) => b.chips - a.chips || a.id - b.id);
+        return sorted.map(p => ({ seat: p.id, rank: 1 + sorted.filter(q => q.chips > p.chips).length, chips: p.chips }));
+    }
+
+    // ---- 道具 ----
+
+    totalText(cards) {
+        const { total, soft } = handValue(cards);
+        return total > 21 ? `${total}・バスト` : soft && total < 21 ? `${total - 10}/${total}` : String(total);
+    }
+
+    // 全員に見せてよい状態。ディーラーの伏せ札は、開くまで入れない（nullにする）
+    publicState() {
+        const dealerCards = this.dealerHidden ? this.dealer.map((card, i) => (i === 0 ? card : null)) : [...this.dealer];
+        return {
+            phase: this.phase,
+            round: this.round,
+            rules: { decks: this.options.decks, rounds: this.options.rounds, soft17: this.options.soft17, startChips: this.options.startChips },
+            shoeLeft: this.shoe.length,
+            dealer: { cards: dealerCards, hidden: this.dealerHidden && this.dealer.length > 0 },
+            players: this.players.map(p => ({
+                id: p.id, name: p.name, isCPU: p.isCPU, chips: p.chips, status: p.status, ready: p.ready,
+                betPlaced: p.hands.length > 0,
+                hands: p.hands.map(h => ({ cards: [...h.cards], bet: h.bet, doubled: h.doubled, done: h.done, outcome: h.outcome, net: h.net }))
+            }))
+        };
+    }
+
+    emit(event) {
+        if (this.quiet) return;
+        this.events.push({ seq: ++this.eventSeq, ...event, state: this.publicState() });
+        if (this.events.length > MAX_EVENTS) this.events.splice(0, this.events.length - MAX_EVENTS);
+    }
+
+    log(text) {
+        if (this.quiet) return;
+        this.logs.push(text);
+        if (this.logs.length > MAX_LOGS) this.logs.splice(0, this.logs.length - MAX_LOGS);
+    }
+
+    fail(message) {
+        this.lastError = message;
+        return false;
+    }
+
+    // 保存する形（参加者・設定・操作の記録）。オンライン対戦のサーバーもこの形で保存する
+    persist() {
+        return {
+            players: this.players.map(p => ({ name: p.name, isCPU: p.isCPU, human: p.human })),
+            options: { ...this.options },
+            commands: structuredClone(this.commands)
+        };
+    }
+
+    // 操作の記録から同じゲームを作り直す
+    static replay(players, options, commands) {
+        const game = new Game(players, options);
+        commands.forEach(({ playerId, command, t }, index) => {
+            if (!game.applyCommand(playerId, command, t)) {
+                throw new Error(`操作 ${index} を再現できませんでした: ${game.lastError}`);
+            }
+        });
+        return game;
+    }
+}
+
+export const OUTCOME_TEXT = { blackjack: 'ブラックジャック', win: '勝ち', push: '引き分け', lose: '負け', bust: 'バスト' };
+const SUIT_MARKS = { S: '♠', H: '♥', D: '♦', C: '♣' };
+// ログに書く札の名前（♠10 など）
+export const cardText = (card) => `${SUIT_MARKS[suitOf(card)]}${card[0] === 'T' ? '10' : card[0]}`;

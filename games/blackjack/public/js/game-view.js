@@ -1,0 +1,24 @@
+/**
+ * プレイヤーから見てよい情報だけを集めたビュー（JSON にできる形）
+ * - 席の札は全員に見える。ディーラーの伏せ札は、開くまで入れない（null）
+ * - シュー（残りの札の並び）・シード・CPU の強さは入れない
+ * 画面はビューだけを見て描く。オンライン対戦では、このビューをそのまま各端末に送る
+ */
+
+const NO_LEGAL = { bet: null, hit: false, stand: false, double: false, split: false, next: false };
+
+// seat：見る人の席（null なら観戦者）。since：このログの数より後だけを送る。events：演出用のイベントを入れるか
+export function createGameView(game, seat, { since = 0, events = true } = {}) {
+    const mine = seat !== null && seat !== undefined;
+    return {
+        you: mine ? seat : null,
+        ...game.publicState(),
+        legal: mine ? game.legalFor(seat) : { ...NO_LEGAL },
+        ranking: game.isOver() ? game.ranking() : [],
+        winners: [...game.winners],
+        moves: game.commands.length,
+        logs: game.logs.slice(Math.max(0, since)),
+        logCount: game.logs.length,
+        events: events ? structuredClone(game.events) : []
+    };
+}

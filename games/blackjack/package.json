@@ -1,0 +1,26 @@
+{
+  "name": "blackjack",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "cpu-match": "node scripts/cpu-match.mjs"
+  },
+  "portal": {
+    "original": "ブラックジャック",
+    "genres": [
+      "カードゲーム"
+    ],
+    "minutes": 10,
+    "weight": 1
+  },
+  "dependencies": {
+    "netplay-kit": "*"
+  },
+  "standards": {
+    "skip": {
+      "undo": "引いた札が見えるので、1手戻すと有利になる（賭けたあとに戻せてしまう）"
+    }
+  }
+}
