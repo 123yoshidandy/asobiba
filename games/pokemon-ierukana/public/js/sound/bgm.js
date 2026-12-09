@@ -108,5 +108,5 @@
         loop: ['A', 'A2', 'B', 'C', 'A3']
     };
 
-    Sound.register('ierukana', { songs: { zukan } });
+    Sound.register('pokemon-ierukana', { songs: { zukan } });
 })();

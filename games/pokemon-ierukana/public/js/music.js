@@ -4,7 +4,7 @@ import Sound from './sound/engine.mjs';
 import './sound/effects.js';
 import './sound/bgm.js';
 
-export const music = Sound.createPlayer({ library: 'ierukana', storageKey: 'ierukana.sound' });
+export const music = Sound.createPlayer({ library: 'pokemon-ierukana', storageKey: 'ierukana.sound' });
 music.setup();
 music.playBgm('zukan');
 
