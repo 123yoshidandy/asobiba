@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#12323c">
+    <title>スピード（Speed）</title>
+    <meta name="description" content="トランプの早出しゲーム。台札と1つ違いのカードを、相手より早く出し切る。CPU 対戦・オンライン対戦">
+    <link rel="icon" href="favicon.svg" type="image/svg+xml">
+    <link rel="icon" href="favicon.png" type="image/png" sizes="64x64">
+    <link rel="apple-touch-icon" href="apple-touch-icon.png">
+    <link rel="manifest" href="manifest.webmanifest">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black">
+    <meta name="apple-mobile-web-app-title" content="スピード">
+    <link rel="stylesheet" href="./css/style.css">
+</head>
+<body>
+    <!-- スートの記号。カードは use で使い回す -->
+    <svg id="card-defs" width="0" height="0" aria-hidden="true" focusable="false"></svg>
+
+    <main>
+        <!-- タイトル -->
+        <section id="screen-title" class="screen title-screen">
+            <div id="title-art" class="title-art" aria-hidden="true"></div>
+            <h1 class="logo">スピード</h1>
+            <p class="logo-sub">1つ違いのカードを、相手より早く</p>
+            <div class="panel">
+                <div class="row"><span class="row-label">強さ</span>
+                    <div id="level-select" class="segmented" role="radiogroup" aria-label="CPU の強さ">
+                        <button type="button" role="radio" data-level="easy">やさしい</button>
+                        <button type="button" role="radio" data-level="normal">ふつう</button>
+                        <button type="button" role="radio" data-level="strong">つよい</button>
+                    </div>
+                </div>
+                <div class="row"><span class="row-label">ジョーカー</span>
+                    <div id="joker-select" class="segmented" role="radiogroup" aria-label="ジョーカー">
+                        <button type="button" role="radio" data-joker="off">なし</button>
+                        <button type="button" role="radio" data-joker="on">あり</button>
+                    </div>
+                </div>
+                <div class="buttons">
+                    <button id="start" type="button" class="primary">ゲーム開始</button>
+                </div>
+                <!-- オンライン対戦の接続先がないとき（デプロイ前の公開ページ）は隠す -->
+                <div class="buttons" id="online-row" hidden>
+                    <button id="online" type="button" class="secondary">オンラインで遊ぶ</button>
+                </div>
+                <div class="title-links">
+                    <button id="open-help-title" type="button" class="link">遊び方</button>
+                    <button type="button" class="link sound-toggle" aria-pressed="true">サウンド</button>
+                    <a class="link portal-link" href="../">← ゲーム一覧</a>
+                </div>
+            </div>
+        </section>
+
+        <!-- ゲーム -->
+        <section id="screen-game" class="screen game-screen" hidden>
+            <header class="topbar">
+                <button id="home" type="button" class="icon-button" aria-label="ホーム" title="ホーム">
+                    <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg>
+                </button>
+                <div class="status">
+                    <span id="clock" class="clock">0:00</span>
+                    <span id="replay-label" class="replay-label" hidden>リプレイ</span>
+                </div>
+                <button id="speed" type="button" class="icon-button speed" aria-label="速さ" title="速さ" hidden>×1</button>
+                <button id="log-button" type="button" class="icon-button" aria-label="ログ" title="ログ">
+                    <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12"/><path d="M4 6h.01M4 12h.01M4 18h.01"/></svg>
+                </button>
+                <button type="button" class="icon-button sound-toggle" aria-pressed="true" aria-label="サウンド" title="サウンド"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/><path class="sound-off" d="M3 3l18 18"/></svg></button>
+                <button id="open-help-game" type="button" class="icon-button" aria-label="遊び方" title="遊び方">
+                    <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.3a2.6 2.6 0 0 1 5 .9c0 1.8-2.5 2.2-2.5 3.8"/><path d="M12 17.2v.1"/></svg>
+                </button>
+                <a class="icon-button feedback-link" href="../feedback/?game=speed" target="_blank" rel="noopener" aria-label="要望・不具合" title="要望・不具合"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-7 12h-2v-2h2v2zm0-4h-2V6h2v4z"/></svg></a>
+            </header>
+
+            <!-- 相手：名前・残りの枚数と、場札（小さめ） -->
+            <div class="side opp">
+                <div class="who"><span id="opp-name" class="who-name"></span><span id="opp-left" class="who-left"></span></div>
+                <div id="opp-tableau" class="tableau small" aria-label="相手の場札"></div>
+            </div>
+
+            <!-- 真ん中：相手の山札・台札2か所・自分の山札 -->
+            <div class="center-wrap">
+                <div id="center" class="center"></div>
+                <div id="wait" class="wait" hidden></div>
+                <div id="banner" class="banner" hidden></div>
+            </div>
+
+            <!-- 自分：場札（親指で押す）と、名前・残りの枚数 -->
+            <div class="side me">
+                <div id="my-tableau" class="tableau" aria-label="あなたの場札"></div>
+                <div class="who"><span id="my-name" class="who-name"></span><span id="my-left" class="who-left"></span>
+                    <button id="result-button" type="button" class="small-button" hidden>結果</button></div>
+            </div>
+            <div id="toast" class="toast" hidden></div>
+        </section>
+    </main>
+
+    <!-- 遊び方 -->
+    <dialog id="help-dialog" class="dialog">
+        <div class="dialog-body" tabindex="-1" autofocus>
+            <div class="dialog-head"><h2>遊び方</h2><button type="button" class="icon-button close" aria-label="閉じる" data-close>
+                <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+            <div id="help" class="help" data-help-tabs>
+                <p>手番はありません。台札と<b>数字が1つ違い</b>のカードを、相手より早く出していき、先に全部なくした人の勝ちです。</p>
+                <h3>準備</h3>
+                <ul>
+                    <li>トランプを赤（ハート・ダイヤ）と黒（スペード・クラブ）に分け、26枚ずつを山札にします。あなたは赤、相手は黒です（オンラインでは、部屋を作った人が赤）</li>
+                    <li>山札から4枚を表にして、自分の前に場札として並べます。相手の場札も見えています</li>
+                    <li>「スピード！」の合図で、2人が同時に山札の一番上を真ん中に出します。これが2か所の台札です</li>
+                </ul>
+                <div data-pic="board"></div>
+                <h3>出し方</h3>
+                <ul>
+                    <li>場札のうち、台札と数字が1つ違いのカードを出せます。台札はどちらに出してもかまいません。スートと色は関係ありません</li>
+                </ul>
+                <div data-pic="play"></div>
+                <ul>
+                    <li>K と A はつながります（Q − K − A − 2）</li>
+                </ul>
+                <div data-pic="wrap"></div>
+                <ul>
+                    <li>同じ数字や、2つ以上離れた数字は出せません</li>
+                </ul>
+                <div data-pic="ng"></div>
+                <ul>
+                    <li>出して空いた場所には、山札からすぐ1枚が補われます。山札がなくなると、空いたままになります</li>
+                    <li>早い者勝ちです。相手が先に出して台札が変わると、出そうとしたカードは出せなくなることがあります</li>
+                </ul>
+                <h3>スピード！</h3>
+                <ul>
+                    <li>どちらも出せなくなったら、「スピード！」でもう一度、2人が同時に山札の一番上を台札に出します</li>
+                </ul>
+                <div data-pic="speed"></div>
+                <ul>
+                    <li>山札がない人は、場札の左端の1枚を出します</li>
+                    <li>出せるカードがあるのに、10秒のあいだどちらも出さないときも、めくり直します</li>
+                </ul>
+                <h3>勝ち負け</h3>
+                <ul>
+                    <li>先に山札と場札をすべてなくした人の勝ちです</li>
+                    <li>「スピード！」で2人が同時になくなったら、引き分けです</li>
+                </ul>
+                <div data-pic="win"></div>
+                <h3>ジョーカー</h3>
+                <p>設定で「あり」にすると、1人に1枚ずつ入ります。ジョーカーはどのカードの上にも出せ、ジョーカーの上にはどのカードも出せます。</p>
+                <div data-pic="joker"></div>
+                <h3>操作</h3>
+                <ul>
+                    <li>場札を押すと、出せる台札へ出ます</li>
+                    <li>どちらの台札にも出せるときは、場札が選ばれるので、出したい台札を押します</li>
+                    <li>キーボードでは、1〜4 で場札、← → で台札を選びます</li>
+                </ul>
+                <div data-pic="choose"></div>
+            </div>
+        </div>
+    </dialog>
+
+    <!-- ログ -->
+    <dialog id="log" class="dialog">
+        <div class="dialog-body" tabindex="-1" autofocus>
+            <div class="dialog-head"><h2>ログ</h2><button type="button" class="icon-button close" aria-label="閉じる" data-close>
+                <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+            <ol id="log-list" class="log-list"></ol>
+        </div>
+    </dialog>
+
+    <!-- 結果 -->
+    <dialog id="result-dialog" class="dialog">
+        <div class="dialog-body" tabindex="-1" autofocus>
+            <div class="dialog-head"><h2 id="result-title">結果</h2><button type="button" class="icon-button close" aria-label="盤面を見る" data-close>
+                <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+            <p id="result-sub" class="result-sub"></p>
+            <table class="result-table"><thead><tr><th>名前</th><th>出した枚数</th><th>残り</th></tr></thead><tbody id="result-body"></tbody></table>
+            <div class="buttons">
+                <button id="again" type="button" class="primary">もう一度</button>
+                <button id="replay" type="button" class="secondary">リプレイ</button>
+                <button id="result-home" type="button" class="secondary">ホーム</button>
+            </div>
+        </div>
+    </dialog>
+
+    <script type="module" src="./js/music.js"></script>
+    <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/help-tabs/help-tabs.js"></script>
+</body>
+</html>

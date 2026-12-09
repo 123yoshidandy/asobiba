@@ -1,0 +1,36 @@
+{
+  "name": "speed",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "cpu-match": "node scripts/cpu-match.mjs"
+  },
+  "portal": {
+    "original": "Speed",
+    "aliases": [
+      "スピード",
+      "トランプ"
+    ],
+    "genres": [
+      "カードゲーム",
+      "リアルタイム"
+    ],
+    "players": [
+      2
+    ],
+    "minutes": 3,
+    "weight": 1
+  },
+  "standards": {
+    "skip": {
+      "resume": "手番のない早出しのゲームで、1回が1〜3分で終わる。途中で止めて後から続けると、止まった場を読んでから再開できてしまう",
+      "hint": "出せるカードを早く見つけることを競うゲームで、出せるカードを教えると競う中身がなくなる",
+      "undo": "手番のないリアルタイムのゲームで、出したカードを戻すと時間を巻き戻せてしまう"
+    }
+  },
+  "dependencies": {
+    "netplay-kit": "*"
+  }
+}
