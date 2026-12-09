@@ -1,0 +1,19 @@
+{
+    "name": "うすのろ（スラップジャック）",
+    "short_name": "うすのろ",
+    "description": "ジャックが出たら、誰よりも早く押して場のカードを取る。CPU 対戦・れんしゅう・オンライン対戦",
+    "lang": "ja",
+    "start_url": "./",
+    "scope": "./",
+    "display": "fullscreen",
+    "orientation": "portrait",
+    "display_override": ["fullscreen", "standalone"],
+    "background_color": "#1c3a2e",
+    "theme_color": "#1c3a2e",
+    "icons": [
+        { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+        { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+        { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+        { "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+    ]
+}

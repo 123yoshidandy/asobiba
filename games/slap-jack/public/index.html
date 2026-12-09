@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#1c3a2e">
+    <title>うすのろ（スラップジャック）</title>
+    <meta name="description" content="ジャックが出たら、誰よりも早く押して場のカードを取る。CPU 対戦・れんしゅう・オンライン対戦">
+    <link rel="icon" href="favicon.svg" type="image/svg+xml">
+    <link rel="icon" href="favicon.png" type="image/png" sizes="64x64">
+    <link rel="apple-touch-icon" href="apple-touch-icon.png">
+    <link rel="manifest" href="manifest.webmanifest">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black">
+    <meta name="apple-mobile-web-app-title" content="うすのろ">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800&display=swap">
+    <link rel="stylesheet" href="./css/style.css">
+</head>
+<body>
+    <!-- スートの図柄。カードは use で使い回す -->
+    <svg id="card-defs" width="0" height="0" aria-hidden="true" focusable="false"></svg>
+
+    <main>
+        <!-- タイトル -->
+        <section id="screen-title" class="screen title-screen">
+            <div id="title-art" class="title-art" aria-hidden="true"></div>
+            <h1 class="logo">うすのろ</h1>
+            <p class="logo-sub">ジャックが出たら、すかさず押せ</p>
+            <div class="panel">
+                <div class="row"><span class="row-label">モード</span>
+                    <div id="mode-select" class="segmented" role="radiogroup" aria-label="モード">
+                        <button type="button" role="radio" data-mode="practice">れんしゅう</button>
+                        <button type="button" role="radio" data-mode="cpu">CPU 対戦</button>
+                    </div>
+                </div>
+                <div class="row"><span class="row-label">CPU</span>
+                    <div id="cpu-count" class="segmented" role="radiogroup" aria-label="CPU の人数">
+                        <button type="button" role="radio" data-count="1">1人</button>
+                        <button type="button" role="radio" data-count="2">2人</button>
+                        <button type="button" role="radio" data-count="3">3人</button>
+                    </div>
+                </div>
+                <div class="row"><span class="row-label">強さ</span>
+                    <div id="level-select" class="segmented" role="radiogroup" aria-label="CPU の強さ">
+                        <button type="button" role="radio" data-level="easy">やさしい</button>
+                        <button type="button" role="radio" data-level="normal">ふつう</button>
+                        <button type="button" role="radio" data-level="strong">つよい</button>
+                    </div>
+                </div>
+                <div class="row"><span class="row-label">速さ</span>
+                    <div id="speed-select" class="segmented" role="radiogroup" aria-label="めくる速さ">
+                        <button type="button" role="radio" data-speed="slow">ゆっくり</button>
+                        <button type="button" role="radio" data-speed="normal">ふつう</button>
+                        <button type="button" role="radio" data-speed="fast">はやい</button>
+                    </div>
+                </div>
+                <div class="row"><span class="row-label">ルール</span>
+                    <div id="same-select" class="segmented" role="radiogroup" aria-label="同じ数字が続いたときも押す">
+                        <button type="button" role="radio" data-same="off">ジャックだけ</button>
+                        <button type="button" role="radio" data-same="on">同じ数字も押す</button>
+                    </div>
+                </div>
+                <div class="row"><span class="row-label">時間</span>
+                    <div id="time-select" class="segmented" role="radiogroup" aria-label="時間">
+                        <button type="button" role="radio" data-time="short">3分</button>
+                        <button type="button" role="radio" data-time="normal">5分</button>
+                        <button type="button" role="radio" data-time="long">10分</button>
+                    </div>
+                </div>
+                <div class="buttons">
+                    <button id="start" type="button" class="primary">ゲーム開始</button>
+                    <button id="resume" type="button" class="secondary" hidden>続きから</button>
+                </div>
+                <!-- オンライン対戦の接続先がないとき（デプロイ前の公開ページ）は隠す -->
+                <div class="buttons" id="online-row" hidden>
+                    <button id="online" type="button" class="secondary">オンラインで遊ぶ</button>
+                </div>
+                <div class="title-links">
+                    <button id="open-help-title" type="button" class="icon-button" aria-label="遊び方" title="遊び方"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.2 9a2.8 2.8 0 0 1 5.5.8c0 1.8-2.7 2.2-2.7 3.7"/><path d="M12 16.5h.01"/></svg></button>
+                    <button type="button" class="icon-button sound-toggle" aria-pressed="true" aria-label="サウンド" title="サウンド"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/><path class="sound-off" d="M3 3l18 18"/></svg></button>
+                    <a class="icon-button portal-link" href="../" aria-label="ゲーム一覧" title="ゲーム一覧"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></a>
+                </div>
+            </div>
+        </section>
+
+        <!-- ゲーム -->
+        <section id="screen-game" class="screen game-screen" hidden>
+            <header class="topbar">
+                <button id="home" type="button" class="icon-button" aria-label="ホーム" title="ホーム">
+                    <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg>
+                </button>
+                <div class="status">
+                    <span id="clock" class="clock">残り 5:00</span>
+                    <span id="replay-label" class="replay-label" hidden>リプレイ</span>
+                </div>
+                <button id="speed" type="button" class="icon-button speed" aria-label="速さ" title="速さ" hidden>×1</button>
+                <button id="hint" type="button" class="icon-button" aria-label="ヒント" title="ヒント" aria-pressed="true"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.5 1.1 1.3 1.1 2.1V16h5v-.1c0-.8.4-1.6 1.1-2.1A6 6 0 0 0 12 3z"/></svg></button>
+                <button id="log-button" type="button" class="icon-button" aria-label="ログ" title="ログ">
+                    <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12"/><path d="M4 6h.01M4 12h.01M4 18h.01"/></svg>
+                </button>
+                <button type="button" class="icon-button sound-toggle" aria-pressed="true" aria-label="サウンド" title="サウンド"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/><path class="sound-off" d="M3 3l18 18"/></svg></button>
+                <button id="open-help-game" type="button" class="icon-button" aria-label="遊び方" title="遊び方">
+                    <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.3a2.6 2.6 0 0 1 5 .9c0 1.8-2.5 2.2-2.5 3.8"/><path d="M12 17.2v.1"/></svg>
+                </button>
+                <a class="icon-button feedback-link" href="../feedback/?game=slap-jack" target="_blank" rel="noopener" aria-label="要望・不具合" title="要望・不具合"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-7 12h-2v-2h2v2zm0-4h-2V6h2v4z"/></svg></a>
+            </header>
+
+            <div id="players" class="players" aria-label="持っている枚数"></div>
+
+            <div id="table-wrap" class="table-wrap">
+                <div id="table" class="table" aria-label="場の山"></div>
+                <div id="banner" class="banner" hidden></div>
+            </div>
+
+            <div class="controls">
+                <button id="deck" type="button" class="deck-button" aria-label="めくる">
+                    <span id="deck-art" class="deck-art"></span>
+                    <span id="deck-label" class="deck-label">めくる</span>
+                </button>
+                <div class="slap-wrap">
+                    <span id="slap-flash" class="slap-flash" hidden>いま押せる！</span>
+                    <button id="slap" type="button" class="slap" aria-label="押す"><span id="slap-art" class="slap-art"></span><span class="slap-label">押す</span></button>
+                </div>
+                <div class="side-controls">
+                    <button id="auto" type="button" class="small-button auto-toggle" aria-pressed="false">自動</button>
+                    <span id="turn-label" class="turn-label"></span>
+                    <button id="result-button" type="button" class="small-button" hidden>結果</button>
+                </div>
+            </div>
+            <div id="toast" class="toast" hidden></div>
+        </section>
+    </main>
+
+    <!-- 遊び方 -->
+    <dialog id="help-dialog" class="dialog">
+        <div class="dialog-body" tabindex="-1" autofocus>
+            <div class="dialog-head"><h2>遊び方</h2><button type="button" class="icon-button close" aria-label="閉じる" data-close>
+                <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+            <div id="help" class="help" data-help-tabs>
+                <p>場に出たカードが<b>ジャック（J）</b>のとき、誰よりも早く押して、場のカードを全部もらいます。カードを全部集めた人の勝ちです。地方によってルールがちがうので、ここでは次のルールで遊びます。</p>
+                <h3>進み方</h3>
+                <ul>
+                    <li>トランプ52枚（ジョーカーなし）を、全員に裏のまま配り切ります（2〜4人）</li>
+                    <li>順番に、自分の山札の一番上を1枚ずつ、場の真ん中に表向きに重ねます。自分の番は、左下の山札をタップしてめくります。「自動」にすると、時間でめくります</li>
+                </ul>
+                <div data-pic="flip"></div>
+                <h3>ジャックを押す</h3>
+                <ul>
+                    <li>場の一番上がジャックになったら、大きな「押す」ボタンを、誰よりも早く押します</li>
+                    <li>いちばん早く押した人が、場のカードを全部もらいます（自分の山札の下へ）。次はその人からめくります</li>
+                </ul>
+                <div data-pic="jack"></div>
+                <div data-pic="take"></div>
+                <h3>お手つき</h3>
+                <ul>
+                    <li>ジャックでないのに押すと、ほかの全員に自分の山札から1枚ずつ払います</li>
+                    <li>押すのがほんの少し遅れて、先にほかの人が取ったあとだったときは、お手つきにはなりません</li>
+                </ul>
+                <div data-pic="miss"></div>
+                <h3>ラストチャンス</h3>
+                <ul>
+                    <li>山札がなくなった人は、すぐには負けません。次にジャックが出たとき、押せたら復活して場のカードをもらいます</li>
+                    <li>ジャックが出たのに押せなかったとき（ほかの人が取った・次のカードがめくられた）は脱落します。ラストチャンスのお手つきも脱落です</li>
+                </ul>
+                <div data-pic="last"></div>
+                <h3>同じ数字</h3>
+                <ul>
+                    <li>設定「同じ数字も押す」（はじめはなし）をONにすると、場の一番上と、その1枚下が同じ数字のときも押せます（例：7のあとに7）</li>
+                </ul>
+                <div data-pic="pair"></div>
+                <h3>終わり</h3>
+                <ul>
+                    <li>全部のカードを集めた人の勝ち。残りが1人になるか、時間切れで終わります。時間切れなら、山札の枚数の多い人の勝ち</li>
+                </ul>
+                <div data-pic="end"></div>
+                <h3>モード</h3>
+                <ul>
+                    <li><b>れんしゅう</b>：押せる場になると、「押す」の上に「いま押せる！」がそっと出ます（電球のボタンで消せます）</li>
+                    <li><b>CPU 対戦</b>：ヒントなしで CPU と早押し。CPU の強さは、反応の速さとお手つきの多さで変わります</li>
+                    <li><b>オンライン</b>：全員が時間でめくります。サーバーに先に届いた「押す」が勝ち</li>
+                </ul>
+                <h3>操作</h3>
+                <p>キーボードでは、スペースで押す、Enter でめくります。</p>
+            </div>
+        </div>
+    </dialog>
+
+    <!-- ログ -->
+    <dialog id="log" class="dialog">
+        <div class="dialog-body" tabindex="-1" autofocus>
+            <div class="dialog-head"><h2>ログ</h2><button type="button" class="icon-button close" aria-label="閉じる" data-close>
+                <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+            <ol id="log-list" class="log-list"></ol>
+        </div>
+    </dialog>
+
+    <!-- 結果 -->
+    <dialog id="result-dialog" class="dialog">
+        <div class="dialog-body" tabindex="-1" autofocus>
+            <div class="dialog-head"><h2 id="result-title">結果</h2><button type="button" class="icon-button close" aria-label="盤面を見る" data-close>
+                <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+            <p id="result-sub" class="result-sub"></p>
+            <table class="result-table"><thead><tr><th></th><th>名前</th><th>押した</th><th>お手つき</th><th>カード</th></tr></thead><tbody id="result-body"></tbody></table>
+            <div class="buttons">
+                <button id="again" type="button" class="primary">もう一度</button>
+                <button id="replay" type="button" class="secondary">リプレイ</button>
+                <button id="result-home" type="button" class="secondary">ホーム</button>
+            </div>
+        </div>
+    </dialog>
+
+    <script type="module" src="./js/music.js"></script>
+    <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/help-tabs/help-tabs.js"></script>
+</body>
+</html>

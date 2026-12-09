@@ -1,0 +1,30 @@
+{
+  "name": "slap-jack",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "cpu-match": "node scripts/cpu-match.mjs"
+  },
+  "portal": {
+    "original": "Slap Jack",
+    "aliases": [
+      "スラップジャック"
+    ],
+    "genres": [
+      "カードゲーム",
+      "リアルタイム"
+    ],
+    "minutes": 10,
+    "weight": 1
+  },
+  "standards": {
+    "skip": {
+      "undo": "早押しのリアルタイムのゲームで、めくったカードや取った場を戻すと時間を巻き戻せてしまう"
+    }
+  },
+  "dependencies": {
+    "netplay-kit": "*"
+  }
+}
