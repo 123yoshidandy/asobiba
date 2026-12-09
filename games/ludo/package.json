@@ -1,0 +1,21 @@
+{
+  "name": "ludo",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "cpu-match": "node scripts/cpu-match.mjs"
+  },
+  "portal": {
+    "original": "Ludo",
+    "genres": [
+      "ダイス"
+    ],
+    "minutes": 20,
+    "weight": 1
+  },
+  "dependencies": {
+    "netplay-kit": "*"
+  }
+}

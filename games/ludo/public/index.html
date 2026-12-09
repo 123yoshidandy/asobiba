@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#1c2a3d">
+    <title>ルドー</title>
+    <link rel="icon" href="favicon.svg" type="image/svg+xml">
+    <link rel="icon" href="favicon.png" type="image/png" sizes="64x64">
+    <link rel="apple-touch-icon" href="apple-touch-icon.png">
+    <link rel="manifest" href="manifest.webmanifest">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black">
+    <meta name="apple-mobile-web-app-title" content="ルドー">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800&display=swap">
+    <link rel="stylesheet" href="./css/style.css">
+</head>
+<body>
+    <main id="app">
+        <!-- タイトル画面 -->
+        <section id="screen-title" class="screen">
+            <div class="title-art" id="title-art" aria-hidden="true"></div>
+            <h1 class="logo">ルドー</h1>
+            <p class="subtitle">LUDO</p>
+            <div class="setup">
+                <div class="setup-row"><span class="setup-label">人数</span>
+                    <div id="players" class="segmented" role="radiogroup" aria-label="人数（CPU を含む）">
+                        <button type="button" role="radio" data-count="2">2人</button>
+                        <button type="button" role="radio" data-count="3">3人</button>
+                        <button type="button" role="radio" data-count="4">4人</button>
+                    </div>
+                </div>
+                <div class="setup-row"><span class="setup-label">CPU</span>
+                    <div id="level" class="segmented" role="radiogroup" aria-label="CPU の強さ">
+                        <button type="button" role="radio" data-level="easy">やさしい</button>
+                        <button type="button" role="radio" data-level="normal">ふつう</button>
+                        <button type="button" role="radio" data-level="strong">つよい</button>
+                    </div>
+                </div>
+                <label class="check"><input type="checkbox" id="void-sixes"><span>6が3回続いたら無効</span></label>
+                <label class="check"><input type="checkbox" id="loose-goal"><span>ぴったりでなくてもゴール</span></label>
+                <div class="buttons">
+                    <button id="start" class="btn primary">ゲーム開始</button>
+                    <button id="resume" class="btn secondary" hidden>続きから</button>
+                    <!-- オンライン対戦の接続先がないとき（デプロイ前の公開ページ）は隠す -->
+                    <button type="button" id="online-button" class="btn secondary" hidden>オンラインで遊ぶ</button>
+                </div>
+                <div class="title-links">
+                    <button id="open-help-title" class="icon-btn" aria-label="遊び方" title="遊び方"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.2 9a2.8 2.8 0 0 1 5.5.8c0 1.8-2.7 2.2-2.7 3.7"/><path d="M12 16.5h.01"/></svg></button>
+                    <button type="button" class="icon-btn sound-toggle" aria-pressed="true" aria-label="サウンド" title="サウンド"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/><path class="sound-off" d="M3 3l18 18"/></svg></button>
+                    <a class="icon-btn portal-link" href="../" aria-label="ゲーム一覧" title="ゲーム一覧"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></a>
+                </div>
+            </div>
+        </section>
+
+        <!-- ゲーム画面 -->
+        <section id="screen-game" class="screen" hidden>
+            <div class="topbar">
+                <button id="home" class="icon-btn" aria-label="ホーム" title="ホーム">
+                    <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg>
+                </button>
+                <span id="turn-info" class="turn-info"></span>
+                <button type="button" id="hint" class="icon-btn" aria-label="ヒント" title="おすすめの駒">
+                    <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/></svg>
+                </button>
+                <button type="button" id="open-log" class="icon-btn" aria-label="履歴" title="履歴">
+                    <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r=".6" fill="currentColor"/><circle cx="4" cy="12" r=".6" fill="currentColor"/><circle cx="4" cy="18" r=".6" fill="currentColor"/></svg>
+                </button>
+                <button type="button" class="icon-btn sound-toggle" aria-pressed="true" aria-label="サウンド" title="サウンド"><svg class="line-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/><path class="sound-off" d="M3 3l18 18"/></svg></button>
+                <button id="open-help-game" class="icon-btn" aria-label="遊び方" title="遊び方">
+                    <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17.2v.1"/></svg>
+                </button>
+                <a class="icon-btn feedback-link" href="../feedback/?game=ludo" target="_blank" rel="noopener" aria-label="要望・不具合" title="要望・不具合"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-7 12h-2v-2h2v2zm0-4h-2V6h2v4z"/></svg></a>
+            </div>
+            <div id="status" class="status"></div>
+            <div id="board-wrap" class="board-wrap">
+                <svg id="board" class="board-main" aria-label="盤"></svg>
+                <div id="callout" class="callout" role="status" aria-live="polite"></div>
+            </div>
+            <div class="bottom">
+                <button type="button" id="dice" class="dice" aria-label="サイコロ"></button>
+                <div id="actions" class="actions"></div>
+            </div>
+        </section>
+    </main>
+
+    <!-- 履歴（新しい順） -->
+    <dialog id="log-dialog" class="sheet">
+        <h2 tabindex="-1" autofocus>履歴</h2>
+        <ol id="log" class="log-list"></ol>
+        <div class="buttons"><button class="btn secondary close">閉じる</button></div>
+    </dialog>
+
+    <!-- 結果 -->
+    <dialog id="result" class="sheet">
+        <h2 id="result-title" tabindex="-1" autofocus></h2>
+        <p id="result-detail" class="result-detail"></p>
+        <div class="buttons">
+            <button id="look" class="btn ghost">盤を見る</button>
+            <button id="again" class="btn primary">もう一度</button>
+        </div>
+        <div class="buttons"><button id="result-home" class="link">ホーム</button></div>
+    </dialog>
+
+    <!-- 遊び方 -->
+    <dialog id="help" class="sheet help">
+        <div class="help-body" data-help-tabs>
+            <h2 tabindex="-1" autofocus>遊び方</h2>
+            <h3>目的</h3>
+            <p>サイコロを振って4つの駒を進め、十字の道を1周してゴールに入れる双六です。<strong>4つの駒を、先に全部ゴールに入れた人</strong>が勝ちです。2〜4人（CPU を含む）で遊びます。</p>
+            <div data-pic="board"></div>
+            <h3 data-tab="出す">駒を出す</h3>
+            <p>駒は、はじめは自分の色の陣地にあります。サイコロで<strong>6</strong>が出たら、1つ選んで、自分の色の出口に出せます。6以外では出せません。<strong>6を出したら、動かしたあとにもう一度振れます。</strong></p>
+            <div data-pic="enter"></div>
+            <p>盤に駒が1つもないあいだは、6が出るまで<strong>3回まで</strong>振れます。</p>
+            <h3 data-tab="進む">駒を進める</h3>
+            <p>出た目の数だけ、時計まわりに、好きな駒を1つ進めます。動かせる駒が1つだけなら、自動で動きます。動かせる駒がなければ、番が移ります。</p>
+            <div data-pic="move"></div>
+            <h3 data-tab="取る">取る・安全なマス</h3>
+            <p>ほかの色の駒がいるマスにぴったり着いたら、その駒を<strong>陣地に戻せます</strong>（そのマスの駒は、すべて戻ります）。自分の色の駒どうしは、同じマスに重なれます。</p>
+            <div data-pic="capture"></div>
+            <p>次のマスでは取れません。どの色の駒も、同じマスに並べます。</p>
+            <ul class="help-list">
+                <li><strong>出口</strong>（色のついたマス）</li>
+                <li><strong>星のマス</strong>（出口から8マス進んだ所）</li>
+                <li><strong>ゴール前の道</strong>（自分の色だけが入れる、中央への道）</li>
+            </ul>
+            <div data-pic="safe"></div>
+            <h3 data-tab="ゴール">ゴールに入る</h3>
+            <p>1周してゴール前の道に入り、<strong>ぴったりの目</strong>で中央のゴールに入ります。目が大きすぎるときは、その駒は動かせません（設定で「ぴったりでなくてもゴール」を入れると、大きい目でも入れます）。</p>
+            <div data-pic="goal"></div>
+            <h3 data-tab="6">6が続いたら</h3>
+            <p>6を出すと、もう一度振れます。ただし<strong>6が3回続いたら、3回目は無効</strong>で、番が移ります（設定で外せます）。</p>
+            <div data-pic="sixes"></div>
+            <h3 data-tab="画面">画面の操作</h3>
+            <ul class="help-list">
+                <li><strong>振る</strong>：下の「サイコロを振る」か、サイコロを押します</li>
+                <li><strong>駒を選ぶ</strong>：動かせる駒が光ります。押すと動きます。行き先が丸で示されます</li>
+                <li>4色は、色だけでなく、駒の模様（赤＝丸・青＝三角・黄＝四角・緑＝十字）でも見分けられます</li>
+                <li>上の欄に、それぞれのゴールの数が出ます。「ヒント」で、おすすめの駒が光ります</li>
+            </ul>
+        </div>
+        <div class="buttons"><button class="btn secondary close">閉じる</button></div>
+    </dialog>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+    <script type="module" src="./js/music.js"></script>
+    <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/help-tabs/help-tabs.js"></script>
+</body>
+</html>
