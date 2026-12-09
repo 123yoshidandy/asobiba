@@ -1,0 +1,21 @@
+{
+  "name": "battleship",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "cpu-match": "node scripts/cpu-match.mjs"
+  },
+  "portal": {
+    "original": "Battleship",
+    "genres": [
+      "アブストラクト"
+    ],
+    "minutes": 10,
+    "weight": 1
+  },
+  "dependencies": {
+    "netplay-kit": "*"
+  }
+}

@@ -1,0 +1,291 @@
+/* 海戦ゲーム
+ * 縦持ちのスマホ（最小 375×548）で、大きな海が残りの高さを使う。海は正方形の SVG で、幅と高さの小さい方に合わせる
+ * 下に、小さな海（自分の海）と操作を置く
+ */
+
+:root {
+    --bg: #061a28;
+    --bg2: #0e3a52;
+    --panel: rgba(200, 235, 255, .07);
+    --panel-line: rgba(200, 235, 255, .18);
+    --text: #eaf4fb;
+    --muted: #a9c6d8;
+    --accent: #ffb347;
+    --accent-deep: #b56a12;
+    --water: #15597a;
+    --water-line: rgba(255, 255, 255, .16);
+    --water-mine: #176567;
+    --ship: #c3ccd5;
+    --ship-edge: #34424f;
+    --ship-deck: #8696a5;
+    --wreck: #4b535b;
+    --ok: #ffd45c;
+    --ng: #ff6f5e;
+    --font: 'M PLUS Rounded 1c', 'Hiragino Maru Gothic ProN', 'Hiragino Sans', sans-serif;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+html { height: 100%; touch-action: pan-x pan-y; overscroll-behavior: none; -webkit-text-size-adjust: 100%; }
+
+body {
+    margin: 0;
+    height: 100dvh;
+    overflow: hidden;
+    overscroll-behavior: none;
+    color: var(--text);
+    font-family: var(--font);
+    font-weight: 500;
+    background:
+        radial-gradient(ellipse at 15% 0%, rgba(120, 200, 255, .16), transparent 55%),
+        radial-gradient(ellipse at 100% 100%, rgba(255, 140, 60, .09), transparent 50%),
+        linear-gradient(170deg, var(--bg2), var(--bg));
+    -webkit-tap-highlight-color: transparent;
+    -webkit-touch-callout: none;
+    user-select: none;
+}
+
+button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent; }
+
+#app {
+    position: relative;
+    height: 100%;
+    max-width: 640px;
+    margin: 0 auto;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+.screen { height: 100%; }
+
+/* ---- 海の絵（art.js） ---- */
+
+.sea { display: block; overflow: visible; }
+.water { fill: var(--water); stroke: var(--water-line); stroke-width: 1; }
+.label { fill: var(--muted); font-size: 11px; font-weight: 800; text-anchor: middle; dominant-baseline: middle; }
+.ship .hull { fill: var(--ship); stroke: var(--ship-edge); stroke-width: 1.6; stroke-linejoin: round; }
+.ship .deck { fill: none; stroke: var(--ship-deck); stroke-width: 2; stroke-linecap: round; }
+.ship .bridge { fill: #e8edf2; stroke: var(--ship-edge); stroke-width: 1; }
+.ship.wreck .hull { fill: var(--wreck); stroke: #20262c; }
+.ship.wreck .deck { stroke: #373e45; }
+.ship.wreck .bridge { fill: #636c75; }
+.ship.reveal { opacity: .6; }
+.ship.reveal .hull { stroke-dasharray: 4 3; }
+
+/* はずれ：水柱と波紋 */
+.shot .ring { fill: none; stroke: rgba(255, 255, 255, .6); stroke-width: 1.5; }
+.shot .column { fill: #eaf7ff; stroke: #9fd3ee; stroke-width: 1; }
+.shot .drop { fill: #eaf7ff; }
+/* 命中：炎と光 */
+.shot .glow { fill: rgba(255, 150, 40, .35); }
+.shot .flame-out { fill: #ff5a2a; stroke: #b02a0c; stroke-width: 1; }
+.shot .flame-in { fill: #ffd23f; }
+.shot.new .column { transform-box: fill-box; transform-origin: 50% 100%; animation: splash-up calc(.5s * var(--motion-scale, 1)) ease-out backwards; }
+.shot.new .drop { animation: splash-drop calc(.6s * var(--motion-scale, 1)) ease-out backwards; }
+.shot.new .ring { transform-box: fill-box; transform-origin: center; animation: ring calc(.8s * var(--motion-scale, 1)) ease-out backwards; }
+.shot.new .flame { transform-box: fill-box; transform-origin: 50% 100%; animation: flame-in calc(.45s * var(--motion-scale, 1)) ease-out backwards; }
+.shot.new .glow { animation: glow-in calc(.7s * var(--motion-scale, 1)) ease-out backwards; }
+.shot.hit .flame { transform-box: fill-box; transform-origin: 50% 100%; animation: flicker calc(1.1s * var(--motion-scale, 1)) ease-in-out infinite alternate; }
+@keyframes splash-up { from { transform: scaleY(0); opacity: 0; } 60% { transform: scaleY(1.25); } }
+@keyframes splash-drop { from { opacity: 0; transform: translateY(8px); } }
+@keyframes ring { from { opacity: 0; transform: scale(.3); } 40% { opacity: 1; } }
+@keyframes flame-in { from { transform: scale(.2); opacity: 0; } 60% { transform: scale(1.3); } }
+@keyframes glow-in { from { opacity: 0; } 30% { opacity: 1; } }
+@keyframes flicker { from { transform: scale(1, 1); } to { transform: scale(.94, 1.1); } }
+
+.crosshair circle, .crosshair path { fill: none; stroke: #ff5a4a; stroke-width: 2; stroke-linecap: round; }
+.crosshair .frame { fill: rgba(255, 90, 74, .18); stroke: #ff5a4a; stroke-width: 2; }
+.target-dot { fill: var(--accent); stroke: rgba(0, 0, 0, .35); stroke-width: 1; }
+.preview { stroke-width: 2; }
+.preview.ok { fill: rgba(255, 212, 92, .45); stroke: var(--ok); }
+.preview.ng { fill: rgba(255, 111, 94, .5); stroke: #fff; stroke-dasharray: 4 3; }
+.suggested-cell { fill: rgba(245, 197, 66, .4); stroke: #f5c542; stroke-width: 3; pointer-events: none; }
+
+/* ---- ボタン ---- */
+
+.btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-width: 120px;
+    height: 46px;
+    padding: 0 22px;
+    border: none;
+    border-radius: 12px;
+    font-size: 16px;
+    font-weight: 800;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: transform .08s, box-shadow .08s;
+}
+.btn.primary { color: #3d2900; background: linear-gradient(#fbd77e, var(--accent)); box-shadow: 0 4px 0 var(--accent-deep); }
+.btn.secondary { color: #fff; background: linear-gradient(#a8693c, #7d4a26); box-shadow: 0 4px 0 #4e2c14; }
+.btn.ghost { color: var(--muted); background: rgba(255, 255, 255, .1); box-shadow: 0 3px 0 rgba(0, 0, 0, .3); }
+.btn:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 rgba(0, 0, 0, .3); }
+.btn:disabled { opacity: .4; cursor: default; }
+.btn.small { min-width: 0; height: 42px; padding: 0 14px; font-size: 15px; }
+.btn.square { min-width: 0; width: 42px; height: 42px; padding: 0; }
+
+.icon-btn { display: grid; place-items: center; flex: none; width: 34px; height: 34px; border: none; border-radius: 10px; color: var(--muted); background: rgba(255, 255, 255, .08); cursor: pointer; }
+.line-icon { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.link { border: none; background: none; color: var(--muted); font-size: 15px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; padding: 8px; }
+
+.segmented { display: inline-flex; padding: 3px; border-radius: 10px; background: rgba(0, 0, 0, .25); }
+.segmented button { min-width: 84px; height: 36px; border: none; border-radius: 8px; background: none; color: var(--muted); font-size: 15px; font-weight: 800; cursor: pointer; }
+.segmented button[aria-checked="true"] { color: #3d2900; background: var(--accent); }
+
+/* ---- タイトル ---- */
+
+#screen-title:not([hidden]) { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 16px; touch-action: none; }
+.title-art { width: 170px; height: 170px; }
+.title-art svg { width: 100%; height: 100%; border-radius: 10px; filter: drop-shadow(0 6px 10px rgba(0, 0, 0, .45)); }
+.logo { margin: 10px 0 0; font-size: 42px; font-weight: 800; letter-spacing: .06em; color: var(--accent); text-shadow: 0 3px 0 rgba(0, 0, 0, .35); }
+.subtitle { margin: -6px 0 10px; color: var(--muted); font-size: 13px; letter-spacing: .4em; }
+.setup { display: flex; flex-direction: column; align-items: center; gap: 12px; max-width: 360px; }
+.setup .setup-row { display: flex; align-items: center; justify-content: center; gap: 10px; font-weight: 800; }
+.setup-label { width: 3em; text-align: right; color: var(--muted); }
+.setup .buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 4px; }
+.check { display: flex; align-items: center; gap: 10px; min-height: 44px; font-weight: 800; color: var(--muted); cursor: pointer; }
+.check input { width: 22px; height: 22px; accent-color: var(--accent); }
+
+/* ---- ゲーム画面 ---- */
+
+#screen-game:not([hidden]) { display: flex; flex-direction: column; gap: 6px; padding: 6px 8px; touch-action: none; }
+
+.topbar { display: flex; align-items: center; gap: 6px; flex: none; height: 34px; }
+.turn-info { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: center; font-size: 14px; font-weight: 800; }
+
+/* 人の欄（名前・残りの艦の数・撃った数・艦隊） */
+.status { flex: none; display: flex; gap: 6px; height: 50px; }
+.panel { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 4px; min-width: 0; padding: 0 8px; border: 1px solid var(--panel-line); border-radius: 10px; background: var(--panel); }
+.panel.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.panel.won { border-color: #fff; }
+.who { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
+.name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 13px; font-weight: 800; }
+.stats { flex: none; margin-left: auto; font-size: 12px; color: var(--muted); white-space: nowrap; }
+.stats b { color: var(--text); font-size: 14px; }
+.stats .muted { color: var(--muted); }
+.fleet { display: flex; gap: 5px; }
+.chip { display: inline-flex; gap: 1px; padding: 1px; border-radius: 2px; }
+.chip i { display: block; width: 6px; height: 8px; border-radius: 1px; background: var(--ship); }
+.chip.sunk i { background: var(--wreck); box-shadow: inset 0 0 0 1px var(--ng); }
+
+/* 海 */
+.sea-wrap { position: relative; flex: 1; min-height: 0; container-type: size; display: grid; place-items: center; }
+.sea-main { width: min(100cqw, 100cqh); height: min(100cqw, 100cqh); touch-action: none; cursor: pointer; border-radius: 8px; }
+.sea-wrap[data-sea="mine"] { --water: var(--water-mine); }
+.sea-wrap[data-mode="view"], .sea-wrap[data-mode="place"] .sea-main { cursor: default; }
+
+/* 命中・はずれ・撃沈の知らせ（海の上に大きく） */
+.callout { position: absolute; left: 50%; top: 42%; z-index: 5; max-width: 94%; padding: 8px 18px; border-radius: 14px; border: 2px solid currentColor; background: rgba(4, 14, 22, .82); font-size: 30px; font-weight: 800; white-space: nowrap; text-align: center; opacity: 0; pointer-events: none; transform: translate(-50%, -50%); }
+.callout.rival { font-size: 20px; }
+.callout.miss { color: #bfe6ff; }
+.callout.hit { color: #ffb347; }
+.callout.sunk { color: #ff7a6a; }
+.callout.show { animation: callout-pop calc(1.5s * var(--motion-scale, 1)) ease-out forwards; }
+@keyframes callout-pop { 0% { opacity: 0; transform: translate(-50%, -50%) scale(.6); } 12% { opacity: 1; transform: translate(-50%, -50%) scale(1.1); } 22% { transform: translate(-50%, -50%) scale(1); } 80% { opacity: 1; } 100% { opacity: 0; } }
+
+/* 下の欄（小さな海と操作） */
+.bottom { flex: none; display: flex; align-items: stretch; gap: 8px; min-height: 96px; }
+.mini { position: relative; flex: none; align-self: center; width: 92px; height: 92px; padding: 0; border: 2px solid var(--panel-line); border-radius: 10px; overflow: hidden; background: var(--water-mine); cursor: pointer; }
+.sea-mini { width: 100%; height: 100%; }
+.mini-cap { position: absolute; left: 0; right: 0; bottom: 0; padding: 1px 0; font-size: 11px; font-weight: 800; text-align: center; background: rgba(4, 14, 22, .7); }
+.actions { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: stretch; justify-content: center; gap: 8px; }
+.aim { font-size: 14px; color: var(--muted); text-align: center; }
+.aim b { color: var(--text); font-size: 18px; }
+.actions .btn { width: 100%; height: 52px; font-size: 18px; }
+
+/* 配置 */
+.place-tools { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 8px; }
+.tray { display: flex; gap: 4px; }
+.ship-chip { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 5px 2px; border: 2px solid var(--panel-line); border-radius: 10px; background: var(--panel); cursor: pointer; }
+.ship-chip .nm { font-size: 12px; font-weight: 800; white-space: nowrap; }
+.ship-chip .pips { display: flex; gap: 1px; }
+.ship-chip .pips i { display: block; width: 7px; height: 10px; border-radius: 1px; background: var(--ship); }
+.ship-chip.placed { color: var(--muted); }
+.ship-chip.placed .pips i { opacity: .45; }
+.ship-chip.selected { border-color: var(--accent); background: rgba(255, 179, 71, .18); }
+.place-actions { display: flex; gap: 5px; }
+.place-actions .btn { flex: 1; min-width: 0; padding: 0 4px; font-size: 14px; }
+
+/* ---- ダイアログ ---- */
+
+dialog.sheet {
+    width: min(440px, calc(100% - 20px));
+    max-height: calc(100dvh - 24px);
+    padding: 16px 12px;
+    border: 1px solid var(--panel-line);
+    border-radius: 16px;
+    color: var(--text);
+    background: linear-gradient(170deg, #4b3221, #2a1b10);
+    box-shadow: 0 12px 40px rgba(0, 0, 0, .6);
+}
+dialog.sheet[open] { display: flex; flex-direction: column; gap: 10px; }
+dialog::backdrop { background: rgba(8, 4, 2, .55); }
+dialog h2 { margin: 0; font-size: 20px; text-align: center; outline: none; }
+dialog h3 { margin: 8px 0 2px; font-size: 14px; color: var(--accent); }
+dialog .buttons { display: flex; justify-content: center; gap: 12px; flex: none; }
+dialog :focus-visible { outline: 2px solid rgba(242, 182, 50, .7); outline-offset: 2px; }
+dialog h2:focus-visible { outline: none; }
+.result-detail { margin: 0; text-align: center; font-size: 14px; color: var(--muted); }
+
+.help-body { overflow-y: auto; overscroll-behavior: contain; touch-action: pan-x pan-y; padding-right: 4px; }
+.help-body p, .help-list { margin: 2px 0 6px; font-size: 14px; line-height: 1.65; }
+.help-list { padding-left: 1.2em; }
+.help-body strong { color: var(--accent); }
+
+/* ===== 遊び方の図（help-pictures.js）。画面と同じ海の部品で、小さな場面を描く ===== */
+.pic { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 6px 0 10px; }
+.pic-panel { display: flex; align-items: flex-start; gap: 8px; padding: 6px; border-radius: 10px; background: var(--panel); border: 1px solid var(--panel-line); }
+.pic-labeled { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.pic svg { display: block; max-width: none; border-radius: 4px; }
+.pic-note { font-size: 11.5px; font-weight: 700; color: var(--muted); }
+.pic-arrow { align-self: center; font-size: 18px; color: var(--muted); }
+.pic-cap { flex: 1 1 130px; font-size: 13.5px; line-height: 1.6; }
+.pic-cap b { color: var(--accent); }
+
+.toast {
+    position: fixed;
+    left: 50%;
+    bottom: 90px;
+    z-index: 80;
+    max-width: calc(100% - 32px);
+    padding: 8px 14px;
+    border-radius: 10px;
+    background: rgba(12, 6, 2, .92);
+    color: #fff;
+    font-size: 14px;
+    transform: translateX(-50%);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .2s;
+}
+.toast.show { opacity: 1; }
+
+@media (prefers-reduced-motion: reduce) {
+    .btn { transition: none; }
+    .shot .flame, .shot .column, .shot .drop, .shot .ring, .shot .glow { animation: none; }
+    .callout.show { animation: none; opacity: 1; }
+}
+
+/* ---- ゲーム一覧へのリンク ----
+   タイトル画面だけに置く。ホーム画面に置いたアプリとして開いたときは、一覧へ移ると外のページになるので隠す */
+.title-links { display: flex; align-items: center; justify-content: center; gap: 12px; }
+.title-links .icon-btn { width: 44px; height: 44px; }
+.portal-link { display: inline-flex; align-items: center; min-height: 44px; }
+.portal-link:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; border-radius: 6px; }
+@media (display-mode: standalone), (display-mode: fullscreen) {
+    .portal-link { display: none; }
+}
+
+/* BGM の ON/OFF（js/music.js） */
+.sound-toggle[aria-pressed="false"] { opacity: .5; text-decoration: line-through; }
+.sound-toggle[aria-pressed="true"] .sound-off { display: none; }
+.sound-toggle svg { fill: none; stroke: currentColor; }
+
+/* ヒント（おすすめの手）と履歴 */
+.icon-btn:disabled { opacity: .35; }
+.suggested { outline: 3px solid #f5c542 !important; outline-offset: 2px; box-shadow: 0 0 0 6px rgba(245, 197, 66, .35) !important; }
+.suggested-cell { fill: rgba(245, 197, 66, .55); stroke: #f5c542; stroke-width: 3; pointer-events: none; }
+.log-list { margin: 0; padding: 0 0 0 1.6em; overflow-y: auto; overscroll-behavior: contain; font-size: 14px; line-height: 1.6; }
+.log-list .empty { list-style: none; color: var(--muted); }
