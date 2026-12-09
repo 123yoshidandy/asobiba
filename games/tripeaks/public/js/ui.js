@@ -1,0 +1,668 @@
+/**
+ * トライピークスの画面
+ *
+ * 札は52枚の要素を作り置きし、局面から決まる位置へ transform で動かす（動きは CSS の transition）
+ * 場札を取った札は、台札の位置へ飛んで重なる。操作はすべて play() から game.js の applyCommand に通す
+ * 途中経過は、操作のたびに端末へ保存する
+ */
+
+import {
+    createGame, applyCommand, replay, undo, isExposed, isStuck, takeError, slotPlace,
+    cardOf, SUITS, RANKS
+} from './game.js';
+import { solvableCandidates } from './solver.js';
+import { suggest, commandText } from './hint.js';
+import { jstDateKey, dateLabel, dailyBaseSeed, dailyResultId, dailyStatus, withDailyEntry } from './daily.js';
+import { normalizeStats, recordGame, recordDaily, dailyStreak, formatTime } from './stats.js';
+import { load, save } from './storage.js';
+import { symbolsSvg, createCardElement, cardHtml } from './art.js';
+import { renderHelpPictures } from './help-pictures.js';
+import { music } from './music.js';
+import { createSeed } from './random.js';
+import * as Motion from './motion/motion.js';
+import { recordResult } from './netplay/user-stats.js';
+
+const GAME = 'tripeaks';
+const BIG = 1.3;
+
+const $ = (id) => document.getElementById(id);
+const wait = (ms) => new Promise(resolve => setTimeout(resolve, ms));
+
+export default class UI {
+    constructor() {
+        this.els = {
+            title: $('screen-title'), game: $('screen-game'), board: $('board'), busy: $('busy'), busyText: $('busy-text'),
+            solvable: $('solvable'), start: $('start'), resume: $('resume'), daily: $('daily'), dailyNote: $('daily-note'), record: $('record'),
+            modeLabel: $('mode-label'), moves: $('moves'), time: $('time'),
+            undo: $('undo'), hint: $('hint'), menu: $('menu'),
+            menuDialog: $('menu-dialog'), log: $('log'), restart: $('restart'), newGame: $('new-game'),
+            result: $('result'), resultTitle: $('result-title'), resultSub: $('result-sub'), resultList: $('result-list'), resultBest: $('result-best'), again: $('again'),
+            help: $('help'), toast: $('toast')
+        };
+        this.settings = this.loadSettings();
+        this.stats = normalizeStats(load('stats'));
+        this.game = null;
+        this.session = null;
+        this.metrics = null;
+        this.where = null; // 札ごとの位置と場所（render が作る）
+        this.faceDown = new Array(SUITS * RANKS).fill(true); // 札ごとの、伏せているか（めくる動きの途中でも、最後の向きに合わせる）
+        this.locked = false; // 配置を選ぶ間は、操作を受けない
+        this.dealToken = 0;
+        this.timerSince = null;
+        this.hinted = [];
+
+        $('symbols').innerHTML = symbolsSvg();
+        $('title-art').innerHTML = [cardOf(0, 0), cardOf(1, 12), cardOf(3, 6), cardOf(2, 5)].map((card, i) => cardHtml(card, { cls: `fan-${i}` })).join('');
+        renderHelpPictures(document);
+        this.buildBoard();
+        this.bind();
+        setInterval(() => this.updateInfo(), 500);
+    }
+
+    loadSettings() {
+        const raw = load('settings');
+        return { solvable: raw?.solvable !== false };
+    }
+
+    // ---- 場の部品 ----
+
+    buildBoard() {
+        const { board } = this.els;
+        this.slots = {};
+        for (const place of ['s', 'f']) {
+            const slot = document.createElement('div');
+            slot.className = 'slot';
+            slot.dataset.place = place;
+            board.append(slot);
+            this.slots[place] = slot;
+        }
+        this.cardEls = Array.from({ length: SUITS * RANKS }, (_, card) => {
+            const el = createCardElement(card);
+            el.hidden = true;
+            board.append(el);
+            return el;
+        });
+        this.hud = document.createElement('div');
+        this.hud.className = 'hud';
+        this.hud.innerHTML = '<span>得点<b data-hud="score">0</b></span><span>連続<b data-hud="streak">0</b></span><span>頂点<b data-hud="peaks">0/3</b></span><span>山札<b data-hud="stock">0</b></span>';
+        board.append(this.hud);
+        this.hudEls = Object.fromEntries([...this.hud.querySelectorAll('[data-hud]')].map(el => [el.dataset.hud, el]));
+        new ResizeObserver(() => {
+            if (this.els.game.hidden) return;
+            this.measure();
+            this.render(true);
+        }).observe(board);
+    }
+
+    // 場の大きさから、札の大きさと置き場所を決める（横は10枚が収まる幅）
+    measure() {
+        const { board } = this.els;
+        const W = board.clientWidth;
+        const H = board.clientHeight;
+        if (!W || !H) return;
+        const gap = W < 430 ? 3 : 5;
+        const hudH = 30;
+        const gapMin = 14;
+        const big = BIG; // 山札と台札は、場札より大きく描く
+        let cw = Math.floor((W - gap * 9) / 10);
+        let ch = Math.round(cw * 1.5);
+        // 高さが足りない画面では、札を小さくする（段は、札の高さの 0.5 倍ずつ重ねるまで詰める）
+        const maxCh = Math.floor((H - hudH - gapMin - 4) / (1 + 3 * 0.5 + big));
+        if (ch > maxCh) {
+            ch = maxCh;
+            cw = Math.round(ch / 1.5);
+        }
+        const pitch = cw + gap;
+        const left = Math.floor((W - (9 * pitch + cw)) / 2);
+        const step = Math.min(ch * 0.9, (H - hudH - gapMin - ch - ch * big - 4) / 3);
+        // 余った高さは、上と、場札と山札の間に分ける
+        const rest = Math.max(0, H - (hudH + 3 * step + ch + gapMin + ch * big));
+        const top = Math.min(50, Math.round(rest * 0.25));
+        const gapY = gapMin + Math.min(40, Math.round(rest * 0.3));
+        const bigW = Math.round(cw * big);
+        const stockX = Math.round((W - (2 * bigW + 12)) / 2);
+        this.metrics = { W, H, cw, ch, gap, pitch, left, step, hudH, top, big, bigW, stockX, foundationX: stockX + bigW + 12, lowY: Math.round(top + hudH + 3 * step + ch + gapY) };
+        board.style.setProperty('--cw', `${cw}px`);
+        board.style.setProperty('--ch', `${ch}px`);
+        const put = (el, x, y, scale = 1) => { el.style.transform = `translate(${x}px, ${y}px) scale(${scale})`; };
+        put(this.slots.s, this.stockX(), this.metrics.lowY, big);
+        put(this.slots.f, this.foundationX(), this.metrics.lowY, big);
+        put(this.hud, 0, top);
+        this.hud.style.width = `${W}px`;
+        this.hud.style.height = `${hudH}px`;
+    }
+
+    stockX() { return this.metrics.stockX; }
+    foundationX() { return this.metrics.foundationX; }
+
+    // 場札の位置
+    slotPos(index) {
+        const { left, pitch, step, top, hudH } = this.metrics;
+        const { row, x } = slotPlace(index);
+        return { x: Math.round(left + x * pitch), y: Math.round(top + hudH + row * step) };
+    }
+
+    // 局面から、札ごとの位置を決める
+    positions(game) {
+        const { lowY } = this.metrics;
+        const out = new Array(SUITS * RANKS);
+        game.tableau.forEach((card, index) => {
+            if (card >= 0) out[card] = { ...this.slotPos(index), z: 10 + slotPlace(index).row, up: true, place: 't', index, blocked: !isExposed(game, index) };
+        });
+        game.stock.forEach((card, index) => {
+            out[card] = { x: this.stockX(), y: lowY, z: index, up: false, place: 's', index, scale: this.metrics.big };
+        });
+        game.foundation.forEach((card, index) => {
+            out[card] = { x: this.foundationX(), y: lowY, z: 40 + index, up: true, place: 'f', index, scale: this.metrics.big };
+        });
+        return out;
+    }
+
+    render(instant = false) {
+        const game = this.game;
+        if (!game || !this.metrics) return;
+        const before = this.where;
+        const next = this.positions(game);
+        this.cardEls.forEach((el, card) => {
+            const p = next[card];
+            el.hidden = false;
+            if (instant) el.classList.add('no-anim');
+            const moved = !before || !before[card] || before[card].x !== p.x || before[card].y !== p.y;
+            el.style.transform = `translate(${p.x}px, ${p.y}px) scale(${p.scale ?? 1})`;
+            if (moved && !instant && Motion.enabled()) {
+                // 動いている間は、ほかの札の上を通す
+                el.style.zIndex = String(1000 + p.z);
+                setTimeout(() => {
+                    if (this.where?.[card] === p) el.style.zIndex = String(p.z);
+                }, 230);
+            } else {
+                el.style.zIndex = String(p.z);
+            }
+            el.classList.toggle('blocked', Boolean(p.blocked));
+            // 台札の下の札は見えないので、描かない（重なった札の数を減らす）
+            el.classList.toggle('buried', p.place === 'f' && p.index < game.foundation.length - 3);
+            this.setFace(card, !p.up, instant);
+        });
+        if (instant) {
+            void this.els.board.offsetWidth;
+            this.cardEls.forEach(el => el.classList.remove('no-anim'));
+        }
+        this.where = next;
+        this.slots.s.classList.toggle('spent', !game.stock.length);
+        this.hudEls.score.textContent = String(game.score);
+        this.hudEls.streak.textContent = String(game.streak);
+        this.hudEls.peaks.textContent = `${game.peaks}/3`;
+        this.hudEls.stock.textContent = String(game.stock.length);
+        this.updateInfo();
+        this.updateActions();
+    }
+
+    // 札の向きを変える（動きがあれば、半分回したところで表と裏を入れ替える）
+    setFace(card, down, instant) {
+        const el = this.cardEls[card];
+        const was = this.faceDown[card];
+        this.faceDown[card] = down;
+        const apply = () => el.classList.toggle('down', this.faceDown[card]);
+        if (was === down || instant || !Motion.enabled()) apply();
+        else Motion.flipCard(el.firstElementChild, { duration: 220, onHalf: apply });
+    }
+
+    // 点が入った知らせ（台札のあたりに浮かべる）
+    pop(text, kind = '') {
+        if (!this.metrics || !Motion.enabled()) return;
+        const el = document.createElement('div');
+        el.className = `pop ${kind}`;
+        el.textContent = text;
+        el.style.left = `${this.foundationX() + this.metrics.bigW / 2}px`;
+        el.style.top = `${this.metrics.lowY - 6}px`;
+        this.els.board.append(el);
+        setTimeout(() => el.remove(), 900);
+    }
+
+    // ---- 画面の切り替え ----
+
+    showTitle() {
+        this.dealToken++;
+        this.setBusy(null);
+        this.locked = false;
+        this.persist();
+        this.stopTimer();
+        this.cancelResult?.();
+        this.els.game.hidden = true;
+        this.els.title.hidden = false;
+        this.refreshTitle();
+    }
+
+    showGame() {
+        this.els.title.hidden = true;
+        this.els.game.hidden = false;
+        this.measure();
+    }
+
+    freeSave() {
+        const raw = load('save');
+        if (!raw || !Number.isInteger(raw.seed) || !Array.isArray(raw.commands)) return null;
+        return raw;
+    }
+
+    refreshTitle() {
+        const { solvable } = this.settings;
+        this.els.solvable.setAttribute('aria-checked', String(solvable));
+        this.els.resume.hidden = !this.freeSave();
+        const key = jstDateKey();
+        const { status, entry } = dailyStatus(load('daily'), key);
+        const note = { new: '', playing: '・途中', done: entry?.done ? `・済 ${entry.done.score}点` : '' }[status];
+        this.els.dailyNote.textContent = `${dateLabel(key)}${note}`;
+        const row = this.stats.free;
+        const parts = [];
+        if (row.played) parts.push(`${row.won}勝（${row.played}回）`);
+        if (row.bestScore) parts.push(`最高 ${row.bestScore}点`);
+        if (row.bestMs) parts.push(`最短 ${formatTime(row.bestMs)}`);
+        const streak = dailyStreak(this.stats, key);
+        if (streak > 1) parts.push(`今日の問題 ${streak}日連続`);
+        this.els.record.textContent = parts.join('・');
+    }
+
+    setBusy(text) {
+        this.els.busy.hidden = !text;
+        if (text) this.els.busyText.textContent = text;
+    }
+
+    // ---- 始める ----
+
+    // 解ける配置を探す（1つ調べるたびに描画へ戻る）。途中でやめたら null
+    async pickSeed(base, mustSolve) {
+        if (!mustSolve) return base;
+        const token = ++this.dealToken;
+        this.locked = true;
+        this.setBusy('配置を選んでいます…');
+        await wait(30);
+        let seed = null;
+        let first = null;
+        for (const candidate of solvableCandidates(base)) {
+            first ??= candidate.seed;
+            if (candidate.solved) seed = candidate.seed;
+            else await wait(0);
+            if (token !== this.dealToken) return null;
+        }
+        this.setBusy(null);
+        this.locked = false;
+        return seed ?? first;
+    }
+
+    // 上がらずにやめた（1手でも動かしていれば、負けとして数える）
+    abandonFreeSave() {
+        const raw = this.freeSave();
+        if (!raw) return;
+        save('save', null);
+        if (!raw.commands.length) return;
+        recordGame(this.stats, { won: false });
+        save('stats', this.stats);
+        recordResult({ game: GAME, id: `${GAME}-${raw.seed}`, outcome: 'loss' });
+    }
+
+    hideCards() {
+        this.game = null;
+        this.session = null;
+        this.where = null;
+        this.cardEls.forEach(el => { el.hidden = true; });
+        this.updateInfo();
+        this.updateActions();
+    }
+
+    async startFree() {
+        this.closeDialogs();
+        this.stopTimer();
+        this.abandonFreeSave();
+        const { solvable } = this.settings;
+        this.hideCards();
+        this.showGame();
+        const seed = await this.pickSeed(createSeed(), solvable);
+        if (seed === null) return;
+        this.begin({ mode: 'free', seed, solvable, elapsed: 0, hints: 0 }, [], true);
+    }
+
+    resumeFree() {
+        const raw = this.freeSave();
+        if (!raw) return this.refreshTitle();
+        this.showGame();
+        this.begin({ mode: 'free', seed: raw.seed, solvable: raw.solvable !== false, elapsed: Number(raw.elapsed) || 0, hints: Number(raw.hints) || 0 }, raw.commands, false);
+    }
+
+    async startDaily() {
+        const key = jstDateKey();
+        const { status, entry } = dailyStatus(load('daily'), key);
+        if (status === 'done') {
+            const { score, ms, hints = 0, streak = 0 } = entry.done;
+            return this.showResult({ daily: key, score, streak, ms, hints, best: {} });
+        }
+        this.persist();
+        this.stopTimer();
+        this.hideCards();
+        this.showGame();
+        if (status === 'playing') {
+            return this.begin({ mode: 'daily', dailyKey: key, seed: entry.seed, solvable: true, elapsed: Number(entry.elapsed) || 0, hints: Number(entry.hints) || 0 }, entry.commands, false);
+        }
+        const seed = await this.pickSeed(dailyBaseSeed(key), true);
+        if (seed === null) return;
+        this.begin({ mode: 'daily', dailyKey: key, seed, solvable: true, elapsed: 0, hints: 0 }, [], true);
+    }
+
+    begin(session, commands, deal) {
+        let game;
+        try {
+            game = replay({ seed: session.seed, commands });
+        } catch {
+            // 保存が壊れていたら、同じ配置の最初から
+            game = createGame({ seed: session.seed });
+        }
+        this.session = { ...session, done: game.won };
+        this.game = game;
+        this.clearHint();
+        this.where = null;
+        this.els.modeLabel.textContent = session.mode === 'daily' ? `今日の問題 ${dateLabel(session.dailyKey)}` : session.solvable ? '解ける配置' : 'シードのままの配置';
+        if (deal && Motion.enabled()) {
+            // 山札の位置に重ねてから、配る
+            this.cardEls.forEach((el, card) => {
+                el.hidden = false;
+                el.classList.add('no-anim');
+                el.style.transform = `translate(${this.stockX()}px, ${this.metrics.lowY}px) scale(${this.metrics.big})`;
+                this.setFace(card, true, true);
+            });
+            void this.els.board.offsetWidth;
+            this.cardEls.forEach(el => el.classList.remove('no-anim'));
+            music.play('shuffle');
+            requestAnimationFrame(() => this.render());
+        } else {
+            this.render(true);
+        }
+        this.persist();
+        if (commands.length && !game.won) this.startTimer();
+    }
+
+    // ---- 時間と保存 ----
+
+    elapsedNow() {
+        if (!this.session) return 0;
+        return this.session.elapsed + (this.timerSince === null ? 0 : performance.now() - this.timerSince);
+    }
+
+    startTimer() {
+        if (this.timerSince === null && this.session && !this.session.done && !document.hidden) this.timerSince = performance.now();
+    }
+
+    stopTimer() {
+        if (this.timerSince === null) return;
+        if (this.session) this.session.elapsed = this.elapsedNow();
+        this.timerSince = null;
+    }
+
+    persist() {
+        const s = this.session;
+        if (!s || !this.game || s.done) return;
+        if (this.timerSince !== null) {
+            s.elapsed = this.elapsedNow();
+            this.timerSince = performance.now();
+        }
+        const entry = { seed: s.seed, commands: this.game.commands, elapsed: Math.round(s.elapsed), hints: s.hints };
+        if (s.mode === 'daily') save('daily', withDailyEntry(s.dailyKey, entry));
+        else save('save', { ...entry, solvable: s.solvable });
+    }
+
+    updateInfo() {
+        this.els.moves.textContent = String(this.game ? this.game.commands.length : 0);
+        this.els.time.textContent = formatTime(this.elapsedNow());
+    }
+
+    updateActions() {
+        const game = this.game;
+        const playing = Boolean(game) && !game.won;
+        this.els.undo.disabled = !playing || !game.commands.length || this.locked;
+        this.els.hint.disabled = !playing || this.locked;
+    }
+
+    // ---- 操作 ----
+
+    play(command, { quiet = false } = {}) {
+        const game = this.game;
+        if (!game || game.won) return false;
+        const result = applyCommand(game, command);
+        if (!result.ok) return false;
+        this.clearHint();
+        this.startTimer();
+        const won = result.events.some(event => event.type === 'win');
+        if (!quiet) {
+            const first = result.events[0];
+            if (first.type === 'draw') music.play('draw');
+            else if (!won) music.play('gain');
+            if (first.type === 'take') this.pop(`+${first.points}`);
+            const peak = result.events.find(event => event.type === 'peak');
+            if (peak) this.pop(`頂点 +${peak.bonus}`, 'bonus');
+        }
+        this.render();
+        if (won) this.finish();
+        else {
+            this.persist();
+            if (!quiet && isStuck(game)) this.toast('動かせる手がありません。元に戻すか、新しいゲームを始めてください', 4200);
+        }
+        return true;
+    }
+
+    undoMove() {
+        if (!this.game || this.game.won || this.locked) return;
+        const before = undo(this.game);
+        if (!before) return;
+        this.game = before;
+        this.clearHint();
+        music.play('cancel');
+        this.render();
+        this.persist();
+    }
+
+    restart() {
+        const s = this.session;
+        if (!s || this.locked) return;
+        this.cancelResult?.();
+        this.closeDialogs();
+        if (s.done) {
+            // 上がったあとのやり直しは、記録に入れない新しい回として始める
+            this.begin({ ...s, mode: 'free', elapsed: 0, hints: 0 }, [], true);
+            return;
+        }
+        this.begin(s, [], true);
+    }
+
+    shake(el) {
+        music.play('error');
+        if (!el) return;
+        el.classList.add('shake');
+        setTimeout(() => el.classList.remove('shake'), 300);
+    }
+
+    // 場札を押した：台札と続く数なら取る
+    tapTableau(index) {
+        const error = takeError(this.game, index);
+        if (error) return this.shake(this.cardEls[this.game.tableau[index]]);
+        if (!this.play({ type: 'take', index })) this.shake(this.cardEls[this.game.tableau[index]]);
+    }
+
+    onBoardClick(event) {
+        if (this.locked || !this.game || this.game.won) return;
+        const cardEl = event.target.closest('.card');
+        const slotEl = event.target.closest('.slot');
+        if (!cardEl && slotEl?.dataset.place === 's') {
+            if (!this.play({ type: 'draw' })) music.play('error');
+            return;
+        }
+        if (!cardEl) return;
+        const p = this.where?.[Number(cardEl.dataset.card)];
+        if (!p) return;
+        if (p.place === 's') {
+            if (!this.play({ type: 'draw' })) music.play('error');
+            return;
+        }
+        if (p.place === 't') this.tapTableau(p.index);
+    }
+
+    // ---- ヒント ----
+
+    clearHint() {
+        this.hinted.forEach(el => el.classList.remove('recommended'));
+        this.hinted = [];
+    }
+
+    mark(el) {
+        if (!el) return;
+        el.classList.add('recommended');
+        this.hinted.push(el);
+    }
+
+    async showHint() {
+        const game = this.game;
+        if (!game || game.won || this.locked) return;
+        this.clearHint();
+        this.locked = true;
+        this.updateActions();
+        await wait(20);
+        const hint = suggest(game);
+        this.locked = false;
+        this.updateActions();
+        if (this.game !== game) return;
+        this.session.hints++;
+        this.persist();
+        music.play('select');
+        if (hint.kind === 'dead') {
+            const back = hint.undo ? `${hint.undo}手 戻すと、上がれる局面に戻ります` : '元に戻すか、新しいゲームを始めてください';
+            return this.toast(`ここからは上がれません。${back}`, 4200);
+        }
+        if (!hint.command) return this.toast('動かせる手がありません。元に戻すか、新しいゲームを始めてください', 4200);
+        this.markCommand(hint.command);
+        this.toast(`${commandText(game, hint.command)}${hint.kind === 'guess' ? '（上がれるかは分かりません）' : ''}`);
+    }
+
+    markCommand(command) {
+        const game = this.game;
+        if (command.type === 'draw') {
+            if (game.stock.length) this.mark(this.cardEls[game.stock[game.stock.length - 1]]);
+            else this.mark(this.slots.s);
+            return;
+        }
+        this.mark(this.cardEls[game.tableau[command.index]]);
+    }
+
+    // ---- 上がり ----
+
+    finish() {
+        const s = this.session;
+        this.stopTimer();
+        s.done = true;
+        const { score, bestStreak } = this.game;
+        const ms = Math.round(s.elapsed);
+        let best = {};
+        if (s.mode === 'daily') {
+            recordDaily(this.stats, s.dailyKey, { score, ms });
+            save('daily', withDailyEntry(s.dailyKey, { seed: s.seed, done: { score, ms, hints: s.hints, streak: bestStreak } }));
+            recordResult({ game: GAME, id: dailyResultId(s.dailyKey), outcome: 'win' });
+        } else {
+            best = recordGame(this.stats, { won: true, score, ms, hints: s.hints });
+            save('save', null);
+            recordResult({ game: GAME, id: `${GAME}-${s.seed}`, outcome: 'win' });
+        }
+        save('stats', this.stats);
+        music.play('win');
+        this.updateActions();
+        this.cancelResult = Motion.afterIdle(() => this.showResult({ daily: s.mode === 'daily' ? s.dailyKey : null, score, streak: bestStreak, ms, hints: s.hints, best }), 600);
+    }
+
+    showResult({ daily, score, streak, ms, hints, best }) {
+        const { resultTitle, resultSub, resultList, resultBest, again, result } = this.els;
+        resultTitle.textContent = '3つの山を取りきった！';
+        const days = daily ? dailyStreak(this.stats, daily) : 0;
+        resultSub.textContent = daily ? `今日の問題 ${dateLabel(daily)}${days > 1 ? `・${days}日連続` : ''}` : '';
+        const rows = [['得点', `${score}点`], ['最大の連続', `${streak}枚`], ['タイム', formatTime(ms)], ['ヒント', hints ? `${hints}回` : 'なし']];
+        resultList.innerHTML = rows.map(([name, value]) => `<dt>${name}</dt><dd>${value}</dd>`).join('');
+        const updated = [best.bestScore && '最高の得点', best.bestMs && '最短のタイム'].filter(Boolean);
+        resultBest.hidden = !updated.length;
+        resultBest.textContent = updated.length ? `${updated.join('と')}を更新しました` : '';
+        again.textContent = daily ? '新しいゲーム' : 'もう一度';
+        if (!result.open) result.showModal();
+    }
+
+    // ---- メニュー・知らせ ----
+
+    openMenu() {
+        const s = this.session;
+        const lines = [];
+        if (this.game && s) {
+            const sim = createGame({ seed: s.seed });
+            for (const command of this.game.commands) {
+                lines.push(commandText(sim, command));
+                applyCommand(sim, command);
+            }
+        }
+        this.els.log.innerHTML = lines.map(line => `<li>${line}</li>`).join('');
+        this.els.restart.disabled = !this.game;
+        this.els.menuDialog.showModal();
+        this.els.log.scrollTop = this.els.log.scrollHeight;
+    }
+
+    closeDialogs() {
+        document.querySelectorAll('dialog[open]').forEach(dialog => dialog.close());
+    }
+
+    toast(text, ms = 2800) {
+        const { toast } = this.els;
+        toast.textContent = text;
+        toast.classList.add('show');
+        clearTimeout(this.toastTimer);
+        this.toastTimer = setTimeout(() => toast.classList.remove('show'), ms);
+    }
+
+    bind() {
+        const { els } = this;
+        els.solvable.addEventListener('click', () => {
+            this.settings.solvable = !this.settings.solvable;
+            save('settings', this.settings);
+            music.play('select');
+            this.refreshTitle();
+        });
+        els.start.addEventListener('click', () => this.startFree());
+        els.resume.addEventListener('click', () => this.resumeFree());
+        els.daily.addEventListener('click', () => this.startDaily());
+        $('home').addEventListener('click', () => this.showTitle());
+        $('open-help-title').addEventListener('click', () => els.help.showModal());
+        $('open-help-game').addEventListener('click', () => els.help.showModal());
+        document.querySelectorAll('dialog .close').forEach(button => button.addEventListener('click', () => button.closest('dialog').close()));
+        // 外側（背景）を押したら閉じる
+        document.querySelectorAll('dialog').forEach(dialog => dialog.addEventListener('click', event => {
+            if (event.target === dialog && dialog !== els.result) dialog.close();
+        }));
+
+        els.board.addEventListener('click', event => this.onBoardClick(event));
+
+        els.undo.addEventListener('click', () => this.undoMove());
+        els.hint.addEventListener('click', () => this.showHint());
+        els.menu.addEventListener('click', () => this.openMenu());
+        els.restart.addEventListener('click', () => this.restart());
+        els.newGame.addEventListener('click', () => {
+            if (this.session?.mode === 'daily') this.persist();
+            this.startFree();
+        });
+        els.again.addEventListener('click', () => this.startFree());
+        $('result-home').addEventListener('click', () => {
+            this.closeDialogs();
+            this.showTitle();
+        });
+
+        // 別のタブを見ている間は、時間を止める
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden) {
+                this.persist();
+                this.stopTimer();
+            } else if (!els.game.hidden && this.game?.commands.length && !this.game.won) {
+                this.startTimer();
+            }
+        });
+        window.addEventListener('pagehide', () => this.persist());
+    }
+}

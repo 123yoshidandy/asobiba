@@ -1,0 +1,19 @@
+{
+    "name": "トライピークス",
+    "short_name": "トライピークス",
+    "description": "トランプの1人用のソリティア。3つの山の札を、台札と1つ違いの数でつないで取る。連続ボーナス、解ける配置だけ、今日の問題、ヒントつき",
+    "lang": "ja",
+    "start_url": "./",
+    "scope": "./",
+    "display": "fullscreen",
+    "display_override": ["fullscreen", "standalone"],
+    "orientation": "portrait",
+    "background_color": "#123b4a",
+    "theme_color": "#1c5a6e",
+    "icons": [
+        { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+        { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+        { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+        { "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+    ]
+}
