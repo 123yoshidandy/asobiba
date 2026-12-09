@@ -171,7 +171,7 @@ button { font: inherit; color: inherit; }
     cursor: pointer;
 }
 .segment-item.active { background: var(--ink); color: var(--bg-1); }
-.title-buttons { display: flex; gap: 14px; }
+.title-buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; max-width: 100%; }
 
 .corner-btn {
     position: fixed;

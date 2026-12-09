@@ -134,6 +134,7 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .game { display: flex; flex-direction: column; }
 .topbar { flex: none; display: flex; align-items: center; gap: 4px; height: 42px; padding: 4px 6px; }
 .topbar .spacer { flex: 1; }
+@media (max-width: 400px) { .topbar { gap: 2px; padding: 4px 4px; } .topbar .icon-btn { width: 30px; } }
 .meter {
     display: inline-flex; align-items: center; gap: 3px; height: 30px; padding: 0 6px;
     border-radius: 9px; background: var(--panel); border: 1px solid var(--panel-line); font-size: 12px; white-space: nowrap;
