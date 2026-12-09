@@ -1,0 +1,40 @@
+{
+  "name": "video-poker",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "ev-check": "node scripts/ev-check.mjs"
+  },
+  "portal": {
+    "original": "Video Poker",
+    "aliases": [
+      "ジャックス・オア・ベター",
+      "ドローポーカー",
+      "カジノ"
+    ],
+    "genres": [
+      "カードゲーム"
+    ],
+    "players": [
+      1
+    ],
+    "minutes": [
+      5,
+      20
+    ],
+    "weight": 1
+  },
+  "standards": {
+    "skip": {
+      "cpu": "1人で遊ぶカジノのゲームで、競う相手がいない（CPU の相手は要らない）。代わりに、期待値が最大になる残し方を全部の組み合わせから計算するヒントを持つ",
+      "game-definition": "1人用で、部屋を作って対戦する場面がない",
+      "online": "1人用で、オンライン対戦はない（成績を送るために、netplay-kit の画面側の写しだけを持つ）",
+      "undo": "引き換えの札が配った時点で決まっている（シード）ので、戻して別の残し方を選べば、結果を見てから選び直せてしまう。賭けたあとに戻せるのも同じ"
+    }
+  },
+  "dependencies": {
+    "netplay-kit": "*"
+  }
+}

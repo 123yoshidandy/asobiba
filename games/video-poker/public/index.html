@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#14385f">
+    <title>ビデオポーカー</title>
+    <link rel="icon" href="favicon.svg" type="image/svg+xml">
+    <link rel="icon" href="favicon.png" type="image/png" sizes="64x64">
+    <link rel="apple-touch-icon" href="apple-touch-icon.png">
+    <link rel="manifest" href="manifest.webmanifest">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black">
+    <meta name="apple-mobile-web-app-title" content="ビデオポーカー">
+    <link rel="stylesheet" href="./css/style.css">
+</head>
+<body>
+    <div id="symbols"></div>
+    <main id="app">
+        <!-- タイトル画面 -->
+        <section id="screen-title" class="screen">
+            <div class="title-art" id="title-art" aria-hidden="true"></div>
+            <h1 class="logo">Video Poker</h1>
+            <p class="subtitle">ビデオポーカー</p>
+            <div class="setup">
+                <div class="row"><span class="row-label">遊ぶ回数</span>
+                    <div class="segment" id="rounds" role="radiogroup" aria-label="遊ぶ回数">
+                        <button type="button" role="radio" data-rounds="50" aria-checked="false">50回</button>
+                        <button type="button" role="radio" data-rounds="100" aria-checked="true">100回</button>
+                        <button type="button" role="radio" data-rounds="200" aria-checked="false">200回</button>
+                    </div>
+                </div>
+                <div class="row"><span class="row-label">配当表</span>
+                    <div class="segment" id="paytable" role="radiogroup" aria-label="配当表（フルハウス/フラッシュの配当）">
+                        <button type="button" role="radio" data-paytable="9/6" aria-checked="true">9/6</button>
+                        <button type="button" role="radio" data-paytable="8/5" aria-checked="false">8/5</button>
+                        <button type="button" role="radio" data-paytable="7/5" aria-checked="false">7/5</button>
+                    </div>
+                </div>
+                <div class="row"><span class="row-label">ダブルアップ</span>
+                    <button type="button" id="double-option" class="switch" role="switch" aria-checked="false" aria-label="ダブルアップ"><span class="knob"></span></button>
+                </div>
+                <div class="buttons">
+                    <button id="start" class="btn primary">ゲーム開始</button>
+                    <button id="resume" class="btn secondary" hidden>続きから</button>
+                    <button type="button" id="daily" class="btn secondary daily-button"><span>今日の問題</span><small id="daily-note"></small></button>
+                </div>
+                <p id="record" class="record"></p>
+                <div class="title-links">
+                    <button id="open-help-title" class="icon-btn" aria-label="遊び方" title="遊び方"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.2 9a2.8 2.8 0 0 1 5.5.8c0 1.8-2.7 2.2-2.7 3.7"/><path d="M12 16.5h.01"/></svg></button>
+                    <button type="button" class="icon-btn sound-toggle" aria-pressed="true" aria-label="サウンド" title="サウンド"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/><path class="sound-off" d="M3 3l18 18"/></svg></button>
+                    <a class="icon-btn portal-link" href="../" aria-label="ゲーム一覧" title="ゲーム一覧"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></a>
+                </div>
+            </div>
+        </section>
+
+        <!-- ゲーム画面 -->
+        <section id="screen-game" class="screen" hidden>
+            <div class="topbar">
+                <button id="home" class="icon-btn" aria-label="ホーム" title="ホーム"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg></button>
+                <div class="info" id="info">
+                    <span id="mode-label" class="mode-label"></span>
+                    <span class="counts">クレジット <span id="credits">0</span></span>
+                </div>
+                <button type="button" class="icon-btn sound-toggle" aria-pressed="true" aria-label="サウンド" title="サウンド"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/><path class="sound-off" d="M3 3l18 18"/></svg></button>
+                <button id="open-help-game" class="icon-btn" aria-label="遊び方" title="遊び方"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17.2v.1"/></svg></button>
+                <a class="icon-btn feedback-link" href="../feedback/?game=video-poker" target="_blank" rel="noopener" aria-label="要望・不具合" title="要望・不具合"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-7 12h-2v-2h2v2zm0-4h-2V6h2v4z"/></svg></a>
+            </div>
+            <div id="paytable-view" class="paytable" aria-label="配当表"></div>
+            <div id="board" class="board" aria-label="手札">
+                <div id="hand" class="hand"></div>
+                <div id="double-panel" class="double-panel" hidden>
+                    <p id="double-text" class="double-text"></p>
+                    <div class="double-cards">
+                        <button type="button" class="double-pick" data-pick="0" aria-label="左の札"></button>
+                        <button type="button" class="double-pick" data-pick="1" aria-label="右の札"></button>
+                    </div>
+                </div>
+            </div>
+            <p id="message" class="message" role="status" aria-live="polite"></p>
+            <div class="betbar">
+                <span class="betbar-label">賭け</span>
+                <div class="segment" id="bet" role="radiogroup" aria-label="賭け枚数">
+                    <button type="button" role="radio" data-bet="1" aria-checked="false">1</button>
+                    <button type="button" role="radio" data-bet="2" aria-checked="false">2</button>
+                    <button type="button" role="radio" data-bet="3" aria-checked="false">3</button>
+                    <button type="button" role="radio" data-bet="4" aria-checked="false">4</button>
+                    <button type="button" role="radio" data-bet="5" aria-checked="true">5</button>
+                </div>
+            </div>
+            <div class="actions">
+                <button type="button" id="hint" class="action"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/></svg><span>ヒント</span></button>
+                <button type="button" id="main" class="action primary-action"><span id="main-text">配る</span></button>
+                <button type="button" id="collect" class="action accent" hidden><span>受け取る</span></button>
+                <button type="button" id="menu" class="action"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>メニュー</span></button>
+            </div>
+        </section>
+    </main>
+
+    <!-- メニュー（やり直す・新しいゲーム・履歴） -->
+    <dialog id="menu-dialog" class="sheet">
+        <h2 tabindex="-1" autofocus>メニュー</h2>
+        <div class="buttons column">
+            <button id="new-game" class="btn secondary">新しいゲーム</button>
+        </div>
+        <h3>履歴</h3>
+        <ol id="log" class="log"></ol>
+        <div class="buttons"><button class="btn secondary close">閉じる</button></div>
+    </dialog>
+
+    <!-- 結果 -->
+    <dialog id="result" class="sheet">
+        <h2 id="result-title" tabindex="-1" autofocus></h2>
+        <p id="result-sub" class="muted note"></p>
+        <dl id="result-list" class="result-list"></dl>
+        <p id="result-hands" class="muted note"></p>
+        <p id="result-best" class="best" hidden></p>
+        <div class="buttons">
+            <button id="again" class="btn primary">もう一度</button>
+            <button id="result-home" class="btn secondary">ホーム</button>
+        </div>
+    </dialog>
+
+    <!-- 遊び方 -->
+    <dialog id="help" class="sheet help">
+        <div class="help-body" data-help-tabs>
+            <h2 tabindex="-1" autofocus>遊び方</h2>
+            <h3>目的</h3>
+            <p>カジノにある1人用のポーカー「ビデオポーカー」です。クレジット（初めは1000）を賭けて5枚の札を配り、残す札を選んで引き換え、できた<strong>役</strong>に応じた配当を受け取ります。決めた回数まで遊んで、<strong>最後のクレジットが初めより多ければ勝ち</strong>です。クレジットがなくなったら、そこで終わりです。</p>
+            <div data-pic="goal"></div>
+            <h3>1回の流れ</h3>
+            <p>1. <strong>賭け</strong>を1〜5枚から選んで「配る」。5枚の札が配られます。</p>
+            <p>2. 残したい札を押して<strong>ホールド</strong>します（もう一度押すと外れます）。</p>
+            <p>3. 「引き換える」を押すと、ホールドしなかった札が山札から引き換えられ、役が決まります。</p>
+            <div data-pic="flow"></div>
+            <h3>役と配当</h3>
+            <p>役が強いほど配当が大きくなります。配当は賭けた枚数に比例します（ロイヤルフラッシュだけは、5枚賭けのとき4000になります）。「ジャックス・オア・ベター」は、J・Q・K・A のどれかのペアのことで、10 以下のペアは配当がありません。</p>
+            <div data-pic="hands"></div>
+            <div data-pic="hands2"></div>
+            <p>ロイヤルフラッシュを狙うなら、<strong>5枚賭け</strong>が得です。</p>
+            <h3>ダブルアップ</h3>
+            <p>設定で「ダブルアップ」を入れると、勝った配当を賭けて、さらに増やせます。伏せた2枚の札のうち、<strong>高い方</strong>を選んで当てると配当が2倍、外れると0になります（A が一番高く、同じ数字なら引き分けでやり直し）。何度でも続けられますが、続けられるのは8回までです。いつでも「受け取る」でやめられます。</p>
+            <div data-pic="double"></div>
+            <h3>配当表と回数</h3>
+            <p><strong>配当表</strong>は、フルハウスとフラッシュの配当で呼びます。「9/6」（フルハウス9・フラッシュ6）が一番有利な標準の表で、初めはこれです。「8/5」「7/5」は配当が少なく、長く遊ぶと負けやすくなります。</p>
+            <p>遊ぶ回数は 50・100・200 回から選びます。</p>
+            <p><strong>今日の問題</strong>は、日本時間の日付で決まる、だれが開いても同じ配札の10回です。賭けは5枚で固定、ダブルアップはなし、配当表は 9/6 です。残し方の腕だけで、最後のクレジットを競います。</p>
+            <h3>ヒント</h3>
+            <p><strong>ヒント</strong>は、配られた5枚から、残し方32通りすべてを計算して、<strong>配当の期待値が一番高い残し方</strong>を光らせます。山札の中身は見ません。使った回数は記録され、使った回の最高記録は更新されません。</p>
+            <p>記録は、遊ぶ回数ごとに「最後のクレジットの最高」と「1回の最高の配当」を端末に残します。</p>
+        </div>
+        <div class="buttons"><button class="btn secondary close">閉じる</button></div>
+    </dialog>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+    <script type="module" src="./js/music.js"></script>
+    <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/help-tabs/help-tabs.js"></script>
+</body>
+</html>

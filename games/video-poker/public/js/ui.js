@@ -1,0 +1,630 @@
+/**
+ * ビデオポーカーの画面
+ *
+ * 手札は5枚の要素を作り置きし、局面（game.js）に合わせて表と裏・中身を替える（めくる動きは Motion.flipCard）
+ * 操作はすべて play() から game.js の applyCommand に通す。途中経過は、操作のたびに端末へ保存する
+ */
+
+import {
+    createGame, applyCommand, replay, payout, maxBetFor, normalizeBet, normalizeRounds, normalizePaytable,
+    cardOf, HANDS, HAND_NAMES, HAND_SIZE, MAX_BET, START_CREDITS, DAILY_ROUNDS, DOUBLE_LIMIT
+} from './game.js';
+import { suggest, holdText } from './hint.js';
+import { jstDateKey, dateLabel, dailyOptions, dailyResultId, dailyStatus } from './daily.js';
+import { normalizeStats, recordGame, recordDaily, recordHint, dailyStreak, formatDelta } from './stats.js';
+import { load, save } from './storage.js';
+import { symbolsSvg, createCardElement, setCard, cardHtml, cardName, shortName } from './art.js';
+import { renderHelpPictures } from './help-pictures.js';
+import { music } from './music.js';
+import { createSeed } from './random.js';
+import * as Motion from './motion/motion.js';
+import { recordResult } from './netplay/user-stats.js';
+
+const GAME = 'video-poker';
+const FLIP_MS = 260;
+const REVEAL_MS = 1100; // ダブルアップで、2枚を見せておく時間
+
+const $ = (id) => document.getElementById(id);
+const wait = (ms) => new Promise(resolve => setTimeout(resolve, ms));
+
+export default class UI {
+    constructor() {
+        this.els = {
+            title: $('screen-title'), game: $('screen-game'), board: $('board'), hand: $('hand'),
+            rounds: $('rounds'), paytable: $('paytable'), doubleOption: $('double-option'),
+            start: $('start'), resume: $('resume'), daily: $('daily'), dailyNote: $('daily-note'), record: $('record'),
+            modeLabel: $('mode-label'), credits: $('credits'),
+            payView: $('paytable-view'), message: $('message'), bet: $('bet'),
+            hint: $('hint'), main: $('main'), mainText: $('main-text'), collect: $('collect'), menu: $('menu'),
+            doublePanel: $('double-panel'), doubleText: $('double-text'), picks: [...document.querySelectorAll('.double-pick')],
+            menuDialog: $('menu-dialog'), log: $('log'), newGame: $('new-game'),
+            result: $('result'), resultTitle: $('result-title'), resultSub: $('result-sub'), resultList: $('result-list'), resultHands: $('result-hands'), resultBest: $('result-best'), again: $('again'),
+            help: $('help'), toast: $('toast')
+        };
+        this.settings = this.loadSettings();
+        this.stats = normalizeStats(load('stats'));
+        this.game = null;
+        this.session = null;
+        this.faces = new Array(HAND_SIZE).fill(null); // 手札の位置ごとの、見せている札（null は裏向き）
+        this.hinted = null; // 光らせている、残す札の位置
+        this.holds = null; // 残すと決めた札の位置（配ってから引き換えるまで）
+        this.reveal = null; // ダブルアップで見せている2枚：{ cards, pick, result }
+        this.locked = false; // ダブルアップの結果を見せている間は、操作を受けない
+        this.message = '';
+        this.hintText = '';
+
+        $('symbols').innerHTML = symbolsSvg();
+        $('title-art').innerHTML = [cardOf(0, 12), cardOf(0, 11), cardOf(0, 10), cardOf(0, 9), cardOf(0, 8)].map((card, i) => cardHtml(card, { cls: `fan-${i}` })).join('');
+        renderHelpPictures(document);
+        this.buildHand();
+        this.bind();
+        this.renderPayView();
+    }
+
+    loadSettings() {
+        const raw = load('settings');
+        return {
+            rounds: normalizeRounds(raw?.rounds),
+            paytable: normalizePaytable(raw?.paytable),
+            double: raw?.double === true,
+            bet: Math.min(MAX_BET, Math.max(1, Math.floor(Number(raw?.bet)) || MAX_BET))
+        };
+    }
+
+    // ---- 手札 ----
+
+    buildHand() {
+        const { hand, board } = this.els;
+        this.cardEls = Array.from({ length: HAND_SIZE }, (_, i) => {
+            const cell = document.createElement('div');
+            cell.className = 'hand-cell';
+            const el = createCardElement();
+            el.dataset.index = String(i);
+            const badge = document.createElement('span');
+            badge.className = 'hold-badge';
+            badge.textContent = 'ホールド';
+            cell.append(el, badge);
+            hand.append(cell);
+            return el;
+        });
+        this.cellEls = this.cardEls.map(el => el.parentElement);
+        // 札の大きさは、場の幅と高さから決める
+        new ResizeObserver(() => this.measure()).observe(board);
+    }
+
+    measure() {
+        const { board } = this.els;
+        const W = board.clientWidth - 8; // 左右に、光る縁の分の余白
+        const H = board.clientHeight;
+        if (W <= 0 || !H) return;
+        const gap = W < 430 ? 5 : 8;
+        let cw = Math.min(84, Math.floor((W - gap * (HAND_SIZE - 1)) / HAND_SIZE));
+        let ch = Math.round(cw * 1.42);
+        const maxCh = H - 30; // ホールドの札を載せる分
+        if (ch > maxCh) {
+            ch = Math.max(40, maxCh);
+            cw = Math.round(ch / 1.42);
+        }
+        board.style.setProperty('--cw', `${cw}px`);
+        board.style.setProperty('--ch', `${ch}px`);
+        board.style.setProperty('--gap', `${gap}px`);
+    }
+
+    // 位置 i の札を card（null は裏向き）に替える（動きがあれば、めくりながら）
+    setSlot(i, card, { delay = 0, instant = false } = {}) {
+        if (this.faces[i] === card) return;
+        const el = this.cardEls[i];
+        this.faces[i] = card;
+        const apply = () => {
+            if (this.faces[i] === null) {
+                el.classList.add('down');
+                el.removeAttribute('aria-label');
+                return;
+            }
+            setCard(el, this.faces[i]);
+            el.classList.remove('down');
+        };
+        if (instant || !Motion.enabled()) apply();
+        else Motion.flipCard(el.firstElementChild, { duration: FLIP_MS, delay, onHalf: apply });
+    }
+
+    // ---- 画面の切り替え ----
+
+    showTitle() {
+        this.persist();
+        this.cancelResult?.();
+        this.closeDialogs();
+        this.els.game.hidden = true;
+        this.els.title.hidden = false;
+        this.refreshTitle();
+    }
+
+    showGame() {
+        this.els.title.hidden = true;
+        this.els.game.hidden = false;
+        this.measure();
+    }
+
+    refreshTitle() {
+        const { rounds, paytable, doubleOption, resume, record, dailyNote } = this.els;
+        const s = this.settings;
+        rounds.querySelectorAll('button').forEach(b => b.setAttribute('aria-checked', String(Number(b.dataset.rounds) === s.rounds)));
+        paytable.querySelectorAll('button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.paytable === s.paytable)));
+        doubleOption.setAttribute('aria-checked', String(s.double));
+        resume.hidden = !this.freeSave();
+        const row = this.stats.free[s.rounds];
+        const parts = [];
+        if (row.played) {
+            parts.push(`${s.rounds}回：${row.played}回遊んで${row.won}勝${row.bestCredits !== null ? `・最高 ${row.bestCredits}` : ''}`);
+            if (row.bestPayout) parts.push(`1回の最高の配当 ${row.bestPayout}`);
+        }
+        if (this.stats.hints) parts.push(`ヒントを使った回数 ${this.stats.hints}`);
+        record.textContent = parts.join(' ／ ');
+        const key = jstDateKey();
+        const { status, entry } = dailyStatus(load('daily'), key);
+        dailyNote.textContent = status === 'done' ? `${dateLabel(key)}・${entry.done.credits}` : status === 'playing' ? `${dateLabel(key)}・途中` : dateLabel(key);
+    }
+
+    // ---- 始める ----
+
+    freeSave() {
+        const raw = load('save');
+        if (!raw || typeof raw !== 'object' || !Number.isInteger(raw.seed) || !Array.isArray(raw.commands)) return null;
+        return raw;
+    }
+
+    // 上がらずにやめた（1回でも配っていれば、負けとして数える）
+    abandonFreeSave() {
+        const raw = this.freeSave();
+        if (!raw) return;
+        save('save', null);
+        if (!raw.commands.length) return;
+        recordGame(this.stats, raw.rounds, { won: false });
+        save('stats', this.stats);
+        recordResult({ game: GAME, id: `${GAME}-${raw.seed}-${normalizeRounds(raw.rounds)}`, outcome: 'loss' });
+    }
+
+    startFree() {
+        this.closeDialogs();
+        this.cancelResult?.();
+        this.abandonFreeSave();
+        const { rounds, paytable, double } = this.settings;
+        this.showGame();
+        this.begin({ mode: 'free', opts: { seed: createSeed(), rounds, paytable, double }, hints: 0 }, []);
+    }
+
+    resumeFree() {
+        const raw = this.freeSave();
+        if (!raw) return this.refreshTitle();
+        this.showGame();
+        this.begin({
+            mode: 'free',
+            opts: { seed: raw.seed, rounds: normalizeRounds(raw.rounds), paytable: normalizePaytable(raw.paytable), double: raw.double === true },
+            hints: Number(raw.hints) || 0
+        }, raw.commands);
+    }
+
+    startDaily() {
+        const key = jstDateKey();
+        const { status, entry } = dailyStatus(load('daily'), key);
+        if (status === 'done') return this.showResult({ daily: key, credits: entry.done.credits, hints: entry.done.hints ?? 0, hands: null, best: {} });
+        this.persist();
+        this.showGame();
+        this.begin({ mode: 'daily', dailyKey: key, opts: dailyOptions(key), hints: status === 'playing' ? Number(entry.hints) || 0 : 0 }, status === 'playing' ? entry.commands : []);
+    }
+
+    begin(session, commands) {
+        let game;
+        try {
+            game = replay({ ...session.opts, commands });
+        } catch {
+            // 保存が壊れていたら、同じ配札の最初から
+            game = createGame(session.opts);
+        }
+        this.session = { ...session, done: game.phase === 'over' };
+        this.game = game;
+        this.locked = false;
+        this.reveal = null;
+        this.holds = game.phase === 'hold' ? new Set() : null;
+        this.clearHint();
+        this.faces.fill(undefined);
+        this.message = '';
+        this.renderPayView();
+        this.render({ instant: true });
+        if (game.phase === 'over') this.showResultFromGame();
+        else this.persist();
+    }
+
+    // ---- 描画 ----
+
+    renderPayView() {
+        const game = this.game;
+        const paytable = game?.paytable ?? this.settings.paytable;
+        const bet = game ? (game.phase === 'ready' ? this.currentBet() : game.bet || this.currentBet()) : this.currentBet();
+        const head = `<div class="pay-row pay-head"><span class="pay-name">役</span>${[1, 2, 3, 4, 5].map(b => `<span class="pay-cell${b === bet ? ' on' : ''}">${b}</span>`).join('')}</div>`;
+        const rows = HANDS.filter(id => id !== 'none').map(id => `<div class="pay-row" data-hand="${id}"><span class="pay-name">${HAND_NAMES[id]}</span>${[1, 2, 3, 4, 5].map(b => `<span class="pay-cell${b === bet ? ' on' : ''}">${payout(id, b, paytable)}</span>`).join('')}</div>`).join('');
+        this.els.payView.innerHTML = head + rows;
+        this.markPayRow();
+    }
+
+    // 今の役の行を光らせる
+    markPayRow() {
+        const game = this.game;
+        const active = game && game.result && game.phase !== 'hold' ? game.result.hand : null;
+        this.els.payView.querySelectorAll('.pay-row[data-hand]').forEach(row => row.classList.toggle('hit', row.dataset.hand === active));
+    }
+
+    currentBet() {
+        const game = this.game;
+        if (!game) return this.settings.bet;
+        if (game.phase === 'hold' || game.phase === 'win') return game.bet;
+        return game.phase === 'over' ? game.bet || this.settings.bet : normalizeBet(game, this.settings.bet);
+    }
+
+    render({ instant = false } = {}) {
+        const game = this.game;
+        if (!game) return;
+        const { credits, bet, main, mainText, collect, hint, doublePanel } = this.els;
+        const phase = game.phase;
+        credits.textContent = String(game.credits);
+        this.els.modeLabel.textContent = this.modeLabelText();
+
+        // 手札：配る前は裏、引き換えを終えたら表のまま
+        const showFaces = phase === 'hold' || phase === 'win' || (phase === 'ready' && game.cards.length === HAND_SIZE && game.hand > 0) || (phase === 'over' && game.cards.length === HAND_SIZE);
+        this.cardEls.forEach((el, i) => {
+            const card = showFaces ? game.cards[i] : null;
+            this.setSlot(i, card, { delay: instant ? 0 : i * 70, instant });
+            const held = phase === 'hold' ? Boolean(this.holds?.has(i)) : game.held.includes(i) && (phase === 'win' || phase === 'ready' || phase === 'over');
+            this.cellEls[i].classList.toggle('held', held);
+            this.cellEls[i].classList.toggle('spent', phase === 'ready' && showFaces);
+            this.cellEls[i].classList.toggle('winner', Boolean(game.result) && game.result.payout > 0 && phase !== 'hold');
+            el.classList.toggle('recommended', phase === 'hold' && Boolean(this.hinted?.includes(i)));
+        });
+
+        // 賭け
+        const limit = maxBetFor(game);
+        bet.querySelectorAll('button').forEach(b => {
+            const n = Number(b.dataset.bet);
+            b.setAttribute('aria-checked', String(n === this.currentBet()));
+            b.disabled = phase !== 'ready' || n > limit || Boolean(game.fixedBet && n !== game.fixedBet);
+        });
+
+        // ボタン
+        main.hidden = phase === 'win';
+        collect.hidden = phase !== 'win' || this.locked;
+        main.disabled = phase === 'over' || this.locked;
+        mainText.textContent = phase === 'hold' ? '引き換える' : phase === 'over' ? '終了' : '配る';
+        hint.disabled = phase !== 'hold' || this.locked;
+
+        // ダブルアップ
+        const dueling = phase === 'win' || Boolean(this.reveal);
+        doublePanel.hidden = !dueling;
+        if (dueling) this.renderDouble();
+
+        this.els.message.textContent = this.reveal ? this.revealText() : this.messageText();
+        this.renderPayViewBets();
+        this.markPayRow();
+    }
+
+    // 上の帯の小さい表示：今のハンド・決めた回数・設定
+    modeLabelText() {
+        const game = this.game;
+        const n = game.phase === 'over' ? game.hand : game.hand + 1;
+        if (this.session?.mode === 'daily') return `今日の問題・${n}/${game.rounds}回`;
+        return `${n}/${game.rounds}回・${game.paytable}${game.double ? '・ダブルアップ' : ''}`;
+    }
+
+    // 賭け枚数の列を光らせる
+    renderPayViewBets() {
+        const bet = this.currentBet();
+        this.els.payView.querySelectorAll('.pay-row').forEach(row => {
+            [...row.querySelectorAll('.pay-cell')].forEach((cell, i) => cell.classList.toggle('on', i + 1 === bet));
+        });
+    }
+
+    messageText() {
+        const game = this.game;
+        const r = game.result;
+        switch (game.phase) {
+            case 'ready':
+                if (this.message) return this.message;
+                if (!r) return '賭けを決めて「配る」を押してください';
+                return r.payout > 0 ? `${HAND_NAMES[r.hand]}　+${r.payout}` : `${HAND_NAMES[r.hand]}　はずれ（−${r.bet}）`;
+            case 'hold':
+                return this.hintText || '残す札を押して、「引き換える」を押してください';
+            case 'win':
+                return `${HAND_NAMES[r.hand]}！　配当 ${game.pending}。ダブルアップか、受け取るか`;
+            default:
+                return game.won ? '終わりました（勝ち）' : '終わりました';
+        }
+    }
+
+    revealText() {
+        const { result, pick } = this.reveal;
+        const side = pick === 0 ? '左' : '右';
+        return result === 'win' ? `${side}の札が高い！　当たり` : result === 'lose' ? `${side}の札が低い…　はずれ` : '同じ数字で引き分け';
+    }
+
+    renderDouble() {
+        const game = this.game;
+        const { picks, doubleText } = this.els;
+        const left = Math.max(0, DOUBLE_LIMIT - game.doubles);
+        doubleText.textContent = this.reveal
+            ? `配当 ${this.reveal.result === 'lose' ? 0 : this.reveal.pending}`
+            : `配当 ${game.pending}：高い方の札を選ぶ（あと${left}回）`;
+        picks.forEach((button, i) => {
+            const card = this.reveal ? this.reveal.cards[i] : null;
+            button.innerHTML = '';
+            const el = createCardElement();
+            el.classList.add('static');
+            if (this.reveal && i === this.reveal.pick) el.classList.add('picked');
+            button.append(el);
+            if (card !== null) {
+                const show = () => { setCard(el, card); el.classList.remove('down'); };
+                if (this.reveal.shown) show();
+                else Motion.flipCard(el.firstElementChild, { duration: FLIP_MS, delay: i * 80, onHalf: show });
+            }
+            button.disabled = Boolean(this.reveal) || this.locked;
+            button.setAttribute('aria-label', this.reveal ? cardName(card) : i === 0 ? '左の札' : '右の札');
+        });
+        if (this.reveal) this.reveal.shown = true;
+    }
+
+    // ---- 操作 ----
+
+    // ホールドの選び：配ったあと、まだ引き換えていない間だけ
+    toggleHold(i) {
+        const game = this.game;
+        if (!game || game.phase !== 'hold' || this.locked) return;
+        this.holds ??= new Set();
+        if (this.holds.has(i)) this.holds.delete(i);
+        else this.holds.add(i);
+        music.play('select');
+        this.render({ instant: true });
+    }
+
+    play(command) {
+        const game = this.game;
+        if (!game || game.phase === 'over') return null;
+        const result = applyCommand(game, command);
+        if (!result.ok) {
+            music.play('error');
+            return null;
+        }
+        this.persist();
+        return result;
+    }
+
+    deal() {
+        const game = this.game;
+        if (!game || game.phase !== 'ready' || this.locked) return;
+        const bet = normalizeBet(game, this.settings.bet);
+        const result = this.play({ type: 'deal', bet });
+        if (!result) return;
+        this.holds = new Set();
+        this.clearHint();
+        this.message = '';
+        music.play('draw');
+        this.render();
+    }
+
+    draw() {
+        const game = this.game;
+        if (!game || game.phase !== 'hold' || this.locked) return;
+        const holds = [...(this.holds ?? [])].sort();
+        const result = this.play({ type: 'draw', holds });
+        if (!result) return;
+        this.holds = null;
+        this.clearHint();
+        const drawn = result.events.find(e => e.type === 'draw');
+        music.play(drawn.payout > 0 ? 'gain' : 'place');
+        this.render();
+        if (game.phase === 'ready' || game.phase === 'over') this.afterHand();
+    }
+
+    collect() {
+        const game = this.game;
+        if (!game || game.phase !== 'win' || this.locked) return;
+        const result = this.play({ type: 'collect' });
+        if (!result) return;
+        music.play('gain');
+        this.render();
+        this.afterHand();
+    }
+
+    async double(pick) {
+        const game = this.game;
+        if (!game || game.phase !== 'win' || this.locked) return;
+        const before = game.pending;
+        const result = this.play({ type: 'double', pick });
+        if (!result) return;
+        const event = result.events.find(e => e.type === 'double');
+        this.reveal = { cards: event.cards, pick, result: event.result, pending: event.result === 'win' ? before * 2 : event.result === 'lose' ? 0 : before, shown: false };
+        this.locked = true;
+        music.play(event.result === 'win' ? 'gain' : event.result === 'lose' ? 'pay' : 'notify');
+        this.render({ instant: true });
+        await wait(Motion.enabled() ? REVEAL_MS : 700);
+        this.reveal = null;
+        this.locked = false;
+        this.render({ instant: true });
+        if (game.phase === 'ready' || game.phase === 'over') this.afterHand();
+    }
+
+    // ハンドが終わったあと：ゲームが終わったなら、記録して結果を出す
+    afterHand() {
+        const game = this.game;
+        this.message = '';
+        if (game.phase === 'over') this.finish();
+    }
+
+    // ---- ヒント ----
+
+    clearHint() {
+        this.hinted = null;
+        this.hintText = '';
+        this.cardEls?.forEach(el => el.classList.remove('recommended'));
+    }
+
+    showHint() {
+        const game = this.game;
+        if (!game || game.phase !== 'hold' || this.locked) return;
+        music.play('select');
+        const result = suggest(game);
+        this.hinted = result.holds;
+        recordHint(this.stats);
+        save('stats', this.stats);
+        this.session.hints++;
+        this.persist();
+        this.hintText = `ヒント：${holdText(result.holds, (i) => shortName(game.cards[i]))}（期待値 ${(result.ev / game.bet).toFixed(2)}倍）`;
+        this.render({ instant: true });
+    }
+
+    // ---- 保存 ----
+
+    persist() {
+        const s = this.session;
+        if (!s || !this.game || s.done) return;
+        if (s.mode === 'daily') save('daily', { key: s.dailyKey, commands: this.game.commands, hints: s.hints });
+        else save('save', { ...s.opts, commands: this.game.commands, hints: s.hints });
+    }
+
+    // ---- 終わり ----
+
+    finish() {
+        const s = this.session;
+        const game = this.game;
+        if (s.done) return;
+        s.done = true;
+        const last = game.credits;
+        let best = {};
+        if (s.mode === 'daily') {
+            recordDaily(this.stats, s.dailyKey, { credits: last, hints: s.hints });
+            save('daily', { key: s.dailyKey, done: { credits: last, hints: s.hints } });
+            recordResult({ game: GAME, id: dailyResultId(s.dailyKey), outcome: last > START_CREDITS ? 'win' : last < START_CREDITS ? 'loss' : 'draw' });
+        } else {
+            best = recordGame(this.stats, game.rounds, { won: game.won, credits: last, bestPayout: game.stats.best, hints: s.hints });
+            save('save', null);
+            recordResult({ game: GAME, id: `${GAME}-${s.opts.seed}-${game.rounds}`, outcome: game.won ? 'win' : last < START_CREDITS ? 'loss' : 'draw' });
+        }
+        save('stats', this.stats);
+        music.play(game.won ? 'win' : 'lose');
+        this.render({ instant: true });
+        this.cancelResult = Motion.afterIdle(() => this.showResultFromGame(best), 800);
+    }
+
+    showResultFromGame(best = {}) {
+        const s = this.session;
+        const game = this.game;
+        this.showResult({ daily: s.mode === 'daily' ? s.dailyKey : null, credits: game.credits, hints: s.hints, hands: game.stats, played: game.hand, best, game });
+    }
+
+    showResult({ daily, credits, hints, hands, played, best, game }) {
+        const { resultTitle, resultSub, resultList, resultBest, again, result } = this.els;
+        const won = credits > START_CREDITS;
+        resultTitle.textContent = won ? '勝ち！' : credits === START_CREDITS ? '引き分け' : credits < 1 ? 'クレジットがなくなりました' : '負け';
+        const streak = daily ? dailyStreak(this.stats, daily) : 0;
+        resultSub.textContent = daily
+            ? `今日の問題 ${dateLabel(daily)}・${DAILY_ROUNDS}回${streak > 1 ? `・${streak}日連続` : ''}`
+            : game ? `${game.rounds}回・配当表 ${game.paytable}${game.double ? '・ダブルアップ' : ''}` : '';
+        const rows = [['最後のクレジット', String(credits)], ['増減', formatDelta(credits)]];
+        let handsText = '';
+        if (hands) {
+            rows.push(['遊んだ回数', `${played}回`], ['1回の最高の配当', String(hands.best)]);
+            handsText = HANDS.filter(id => id !== 'none' && hands.hands[id]).map(id => `${HAND_NAMES[id]} ${hands.hands[id]}回`).join('、');
+        }
+        rows.push(['ヒント', hints ? `${hints}回` : 'なし']);
+        this.els.resultHands.textContent = handsText ? `できた役：${handsText}` : '';
+        resultList.innerHTML = rows.map(([name, value]) => `<dt>${name}</dt><dd>${value}</dd>`).join('');
+        resultBest.hidden = !best.bestCredits;
+        resultBest.textContent = best.bestCredits ? '最後のクレジットの最高を更新しました' : '';
+        again.textContent = daily ? '新しいゲーム' : 'もう一度';
+        if (!result.open) result.showModal();
+    }
+
+    // ---- メニュー・知らせ ----
+
+    openMenu() {
+        const game = this.game;
+        const lines = (game?.history ?? []).map((h, i) => {
+            const gain = h.payout > 0 ? `+${h.payout}` : `−${h.bet}`;
+            return `${i + 1}回目：${HAND_NAMES[h.hand]}（賭け${h.bet}）${h.doubled ? `・ダブルアップ${h.doubled}回` : ''}　${h.payout > 0 && h.doubled ? `配当 ${h.payout}` : gain}`;
+        });
+        this.els.log.innerHTML = lines.map(line => `<li>${line}</li>`).join('');
+        this.els.menuDialog.showModal();
+        this.els.log.scrollTop = this.els.log.scrollHeight;
+    }
+
+    closeDialogs() {
+        document.querySelectorAll('dialog[open]').forEach(dialog => dialog.close());
+    }
+
+    toast(text, ms = 2800) {
+        const { toast } = this.els;
+        toast.textContent = text;
+        toast.classList.add('show');
+        clearTimeout(this.toastTimer);
+        this.toastTimer = setTimeout(() => toast.classList.remove('show'), ms);
+    }
+
+    bind() {
+        const { els } = this;
+        const setting = (name, value) => {
+            this.settings[name] = value;
+            save('settings', this.settings);
+            music.play('select');
+            this.refreshTitle();
+        };
+        els.rounds.addEventListener('click', event => {
+            const button = event.target.closest('button[data-rounds]');
+            if (button) setting('rounds', normalizeRounds(button.dataset.rounds));
+        });
+        els.paytable.addEventListener('click', event => {
+            const button = event.target.closest('button[data-paytable]');
+            if (button) setting('paytable', normalizePaytable(button.dataset.paytable));
+        });
+        els.doubleOption.addEventListener('click', () => setting('double', !this.settings.double));
+        els.start.addEventListener('click', () => this.startFree());
+        els.resume.addEventListener('click', () => this.resumeFree());
+        els.daily.addEventListener('click', () => this.startDaily());
+        $('home').addEventListener('click', () => this.showTitle());
+        $('open-help-title').addEventListener('click', () => els.help.showModal());
+        $('open-help-game').addEventListener('click', () => els.help.showModal());
+        document.querySelectorAll('dialog .close').forEach(button => button.addEventListener('click', () => button.closest('dialog').close()));
+        // 外側（背景）を押したら閉じる
+        document.querySelectorAll('dialog').forEach(dialog => dialog.addEventListener('click', event => {
+            if (event.target === dialog && dialog !== els.result) dialog.close();
+        }));
+
+        els.hand.addEventListener('click', event => {
+            const cell = event.target.closest('.hand-cell');
+            if (cell) this.toggleHold(this.cellEls.indexOf(cell));
+        });
+        els.bet.addEventListener('click', event => {
+            const button = event.target.closest('button[data-bet]');
+            if (!button || button.disabled || !this.game || this.game.phase !== 'ready') return;
+            this.settings.bet = Number(button.dataset.bet);
+            save('settings', this.settings);
+            music.play('select');
+            this.render({ instant: true });
+        });
+        els.main.addEventListener('click', () => {
+            if (this.game?.phase === 'hold') this.draw();
+            else this.deal();
+        });
+        els.collect.addEventListener('click', () => this.collect());
+        els.picks.forEach(button => button.addEventListener('click', () => this.double(Number(button.dataset.pick))));
+        els.hint.addEventListener('click', () => this.showHint());
+        els.menu.addEventListener('click', () => this.openMenu());
+        els.newGame.addEventListener('click', () => {
+            if (this.session?.mode === 'daily') this.persist();
+            this.startFree();
+        });
+        els.again.addEventListener('click', () => this.startFree());
+        $('result-home').addEventListener('click', () => {
+            this.closeDialogs();
+            this.showTitle();
+        });
+        document.addEventListener('visibilitychange', () => { if (document.hidden) this.persist(); });
+        window.addEventListener('pagehide', () => this.persist());
+    }
+}
