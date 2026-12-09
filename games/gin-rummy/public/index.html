@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#17503a">
+    <title>ジンラミー</title>
+    <link rel="icon" href="favicon.svg" type="image/svg+xml">
+    <link rel="icon" href="favicon.png" type="image/png" sizes="64x64">
+    <link rel="apple-touch-icon" href="apple-touch-icon.png">
+    <link rel="manifest" href="manifest.webmanifest">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black">
+    <meta name="apple-mobile-web-app-title" content="ジンラミー">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800&display=swap">
+    <link rel="stylesheet" href="./css/style.css">
+</head>
+<body>
+    <div id="symbols"></div>
+    <main id="app">
+        <!-- タイトル画面 -->
+        <section id="screen-title" class="screen">
+            <div class="title-art" id="title-art" aria-hidden="true"></div>
+            <h1 class="logo">ジンラミー</h1>
+            <p class="subtitle">じんらみー</p>
+            <div class="setup">
+                <div class="row"><span class="row-label">CPU</span>
+                    <div class="segment" id="level" role="radiogroup" aria-label="CPU の強さ"></div>
+                </div>
+                <div class="row"><span class="row-label">目標点</span>
+                    <div class="segment" id="target" role="radiogroup" aria-label="目標の点"></div>
+                </div>
+                <div class="buttons">
+                    <button id="start" class="btn primary">ゲーム開始</button>
+                    <button id="resume" class="btn secondary" hidden>続きから</button>
+                    <!-- オンライン対戦の接続先がないとき（デプロイ前の公開ページ）は隠す -->
+                    <button type="button" id="online-button" class="btn secondary" hidden>オンラインで遊ぶ</button>
+                </div>
+                <div class="title-links">
+                    <button id="open-help-title" class="icon-btn" aria-label="遊び方" title="遊び方"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.2 9a2.8 2.8 0 0 1 5.5.8c0 1.8-2.7 2.2-2.7 3.7"/><path d="M12 16.5h.01"/></svg></button>
+                    <button type="button" class="icon-btn sound-toggle" aria-pressed="true" aria-label="サウンド" title="サウンド"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/><path class="sound-off" d="M3 3l18 18"/></svg></button>
+                    <a class="icon-btn portal-link" href="../" aria-label="ゲーム一覧" title="ゲーム一覧"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></a>
+                </div>
+            </div>
+        </section>
+
+        <!-- ゲーム画面 -->
+        <section id="screen-game" class="screen" hidden>
+            <div class="topbar">
+                <button id="home" class="icon-btn" aria-label="ホーム" title="ホーム">
+                    <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg>
+                </button>
+                <span id="round-info" class="round-info"></span>
+                <button type="button" id="hint" class="icon-btn" aria-label="ヒント" title="おすすめの手"><svg class="line-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/></svg></button>
+                <button type="button" id="open-log" class="icon-btn" aria-label="履歴" title="履歴"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6h14M5 12h14M5 18h9"/></svg></button>
+                <button type="button" class="icon-btn sound-toggle" aria-pressed="true" aria-label="サウンド" title="サウンド"><svg class="line-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/><path class="sound-off" d="M3 3l18 18"/></svg></button>
+                <button id="open-help-game" class="icon-btn" aria-label="遊び方" title="遊び方">
+                    <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17.2v.1"/></svg>
+                </button>
+                <a class="icon-btn feedback-link" href="../feedback/?game=gin-rummy" target="_blank" rel="noopener" aria-label="要望・不具合" title="要望・不具合"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-7 12h-2v-2h2v2zm0-4h-2V6h2v4z"/></svg></a>
+            </div>
+            <div id="seats" class="seats"></div>
+            <div id="table" class="table">
+                <div class="piles">
+                    <button type="button" id="stock-btn" class="pile" aria-label="山札"></button>
+                    <button type="button" id="discard-btn" class="pile" aria-label="捨て札"></button>
+                    <div id="field-note" class="field-note"></div>
+                </div>
+                <div id="melds" class="melds" aria-label="ノックされた手札"></div>
+                <div id="banner" class="banner" aria-live="polite"></div>
+            </div>
+            <div id="me" class="me"></div>
+            <div id="hand" class="hand"></div>
+            <div id="actions" class="actions"></div>
+        </section>
+    </main>
+
+    <!-- ハンドの結果 -->
+    <dialog id="round-result" class="sheet">
+        <h2 id="round-title" tabindex="-1" autofocus></h2>
+        <ol id="round-list" class="result-list"></ol>
+        <p id="round-note" class="muted note"></p>
+        <div class="buttons"><button id="next-round" class="btn primary">次のハンドへ</button></div>
+    </dialog>
+
+    <!-- 最後の結果 -->
+    <dialog id="result" class="sheet">
+        <h2 id="result-title" tabindex="-1" autofocus></h2>
+        <ol id="result-list" class="result-list"></ol>
+        <div class="buttons">
+            <button id="again" class="btn primary">もう一度</button>
+            <button id="result-home" class="btn secondary">ホーム</button>
+        </div>
+    </dialog>
+
+    <!-- 履歴 -->
+    <dialog id="log-dialog" class="sheet">
+        <h2 tabindex="-1" autofocus>履歴</h2>
+        <ol id="log" class="log-list"></ol>
+        <div class="buttons"><button class="btn secondary close">閉じる</button></div>
+    </dialog>
+
+    <!-- 遊び方 -->
+    <dialog id="help" class="sheet help">
+        <div class="help-body" data-help-tabs>
+            <h2 tabindex="-1" autofocus>遊び方</h2>
+            <h3>目的</h3>
+            <p>2人で遊ぶ、トランプのラミーです。手札の10枚を<strong>組</strong>にして、組に入らない札（<strong>デッドウッド</strong>）の点を減らし、相手より少ない点で「ノック」で終わらせると、その差の点がもらえます。先に目標の点（50・100・150）に着いた人の勝ちです。</p>
+            <p>ジョーカーなしの52枚を使います。</p>
+            <h3>番の流れ</h3>
+            <div data-pic="flow"></div>
+            <p>自分の番は、<strong>①取る</strong>：山札から1枚引くか、捨て札の一番上を取ります。<strong>②捨てる</strong>：手札から1枚を捨てて、番を終えます。捨て札から取った札は、その番には捨てられません。</p>
+            <p>はじめだけ、配る人でない人から、最初の捨て札（上札）を取るか、パスするかを決めます。パスしたら、もう1人が取るかパスします。2人ともパスしたら、配る人でない人が山札から引いて始めます。</p>
+            <div data-pic="start"></div>
+            <h3>組とデッドウッド</h3>
+            <p>組は2種類です。<strong>セット</strong>は、同じ数字の3〜4枚（マークは別々）。<strong>ラン</strong>は、同じマークで数字が続く3枚以上です。A は1として使い、K の次には続きません（Q K A は組になりません）。</p>
+            <div data-pic="meld"></div>
+            <p>組に入らない札の点の合計が、デッドウッドです。A は1点、2〜10 はその数、J・Q・K は10点です。手札は、デッドウッドが最も少なくなるように分けて数えます。</p>
+            <div data-pic="deadwood"></div>
+            <h3>ノックとジン</h3>
+            <p>引いたあと、1枚を捨てて残った10枚のデッドウッドが<strong>10点以下</strong>なら、捨てるかわりに<strong>ノック</strong>して、そのハンドを終わらせられます。デッドウッドが<strong>0点</strong>のときは<strong>ジン</strong>です（ボーナスがつきます）。</p>
+            <div data-pic="knock"></div>
+            <p>山札が2枚になって、引いた人がノックせずに捨てたら、そのハンドは流れて、点は動きません。</p>
+            <h3 data-tab="レイオフ">レイオフ</h3>
+            <p>ノックされた相手は、ノックした人の組に自分の札を足して、デッドウッドを減らせます。足せるのは、セットの4枚目と、ランの両端に続く札です。ジンのときは足せません。</p>
+            <div data-pic="layoff"></div>
+            <p>足せる札がなければ、すぐに点を数えます。足し終えたら「レイオフを終える」を押します。</p>
+            <h3 data-tab="点">点の数え方</h3>
+            <p><strong>ノック</strong>：ノックした人のデッドウッドが、相手より少なければ、その差の点をもらいます。<strong>ジン</strong>：相手のデッドウッドの点に、ボーナス25点が加わります。<strong>アンダーカット</strong>：相手のデッドウッドが、ノックした人と同じか少ないと、相手が、その差の点にボーナス25点を加えてもらいます。</p>
+            <div data-pic="score"></div>
+            <p>ゲームの終わりのボーナスはありません。先に目標の点に着いた人の勝ちです。</p>
+            <h3>操作</h3>
+            <p>最初に「山札から引く」か「捨て札を取る」を押します（山札と捨て札を直接押しても取れます）。次に、捨てる札を押して選び、「捨てる」を押します。デッドウッドが10点以下になる札を選ぶと、「ノック」（0点なら「ジン」）が押せます。</p>
+            <p>レイオフは、足す札を選んでから、足したい組を押します。手札の並びは「組順・数字順・マーク順」から選べます。電球のボタンで、おすすめの手が光ります。</p>
+        </div>
+        <div class="buttons"><button class="btn secondary close">閉じる</button></div>
+    </dialog>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+    <script type="module" src="./js/music.js"></script>
+    <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/help-tabs/help-tabs.js"></script>
+</body>
+</html>
