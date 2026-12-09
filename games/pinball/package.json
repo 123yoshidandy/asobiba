@@ -1,0 +1,43 @@
+{
+  "name": "pinball",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "physics-bench": "node scripts/physics-bench.mjs"
+  },
+  "portal": {
+    "original": "Pinball",
+    "aliases": [
+      "ぴんぼーる",
+      "ピンボール",
+      "フリッパー",
+      "弾く"
+    ],
+    "genres": [
+      "リアルタイム"
+    ],
+    "players": [
+      1
+    ],
+    "minutes": [
+      3,
+      8
+    ],
+    "weight": 1
+  },
+  "standards": {
+    "skip": {
+      "cpu": "1人で点を競うアクションで、競う相手がいない（CPU の相手は要らない）",
+      "resume": "リアルタイムの物理で動き続けるゲームで、1回は数分。画面を離れたり手を止めたりすると自動で一時停止するので、途中で閉じて続きから遊ぶ作りにしない",
+      "undo": "リアルタイムで、ボールの動きを1手戻すことがない",
+      "hint": "リアルタイムのアクションで、考えて選ぶ手番がない（おすすめの手を示す場面がない）",
+      "game-definition": "1人用で、部屋を作って対戦する場面がない",
+      "online": "1人用で、オンライン対戦はない（成績を送るために、netplay-kit の画面側の写しだけを持つ）"
+    }
+  },
+  "dependencies": {
+    "netplay-kit": "*"
+  }
+}
