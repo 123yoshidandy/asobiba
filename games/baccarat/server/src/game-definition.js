@@ -1,0 +1,115 @@
+/**
+ * オンライン対戦に差し込むゲームの定義（netplay-kit の「ゲームの定義」の形）
+ * server/src/handler.js（AWS）と、web-games の npm run dev:online（手元のテスト用サーバー）が、この定義を使う
+ *
+ * 部屋には参加者・設定・シード・操作の記録・始まりの時刻だけを保存し、操作を受けるたびに記録から再現する
+ * ディーラー（サーバー）が配って進める。札は全部表向きで隠すものはないが、シューの並びとシードは送らない
+ * ベットは全員が同時に行う。時間切れ（ベットは前回と同じ賭け、次へ）は、Lambda がタイマーを持てないので
+ * 期限（deadline）にして、届いたメッセージ（端末が送る ping を含む）のたびに確かめる。時刻はサーバーが付けて記録する
+ */
+
+import Game, { MAX_PLAYERS, CLIENT_COMMANDS, DECK_COUNTS, ROUND_COUNTS, COMMISSIONS, TIME_LIMITS, START_CHIPS } from '../../public/js/game.js';
+import { createGameView } from '../../public/js/game-view.js';
+import { runCpuStep, cpuActors, normalizeLevel, PROFILES } from '../../public/js/cpu-player.js';
+
+const pickNumber = (value, allowed, fallback) => (allowed.includes(Number(value)) ? Number(value) : fallback);
+const elapsed = (game, now) => {
+    const t = now - (game.startedAt ?? Number.NaN);
+    return Number.isFinite(t) ? Math.max(0, t) : undefined;
+};
+
+export default {
+    minPlayers: 2,
+    maxPlayers: MAX_PLAYERS,
+    allowCpu: true,
+    rematch: 'host',
+
+    // 部屋の設定：CPU の強さ・デッキ数・ラウンド数・コミッション（どれもロビーでホストが決める）
+    settings: {
+        defaults: () => ({ level: 'normal', decks: '8', rounds: '20', commission: 'normal' }),
+        validate: (patch, current) => {
+            const next = { ...current, ...patch };
+            // 古い強さの名前（hard など）は読み替える
+            return {
+                level: normalizeLevel(next.level),
+                decks: String(pickNumber(next.decks, DECK_COUNTS, 8)),
+                rounds: String(pickNumber(next.rounds, ROUND_COUNTS, 20)),
+                commission: COMMISSIONS.includes(next.commission) ? next.commission : 'normal'
+            };
+        }
+    },
+
+    // シードは共通部品の乱数から作る（テストでは乱数を固定できる）
+    create: ({ players, settings, random, now }) => {
+        const game = new Game(
+            players.map(p => ({ name: p.name, isCPU: !!p.isCPU })),
+            {
+                seed: Math.floor(random() * 2 ** 32),
+                decks: pickNumber(settings?.decks, DECK_COUNTS, 8),
+                rounds: pickNumber(settings?.rounds, ROUND_COUNTS, 20),
+                commission: COMMISSIONS.includes(settings?.commission) ? settings.commission : 'normal',
+                startChips: START_CHIPS,
+                level: normalizeLevel(settings?.level)
+            }
+        );
+        game.startedAt = now;
+        return game;
+    },
+
+    // 保存するのは記録だけ。読み込むたびに記録から再現する
+    persist: (game) => ({ ...game.persist(), startedAt: game.startedAt }),
+    restore: (saved) => Object.assign(Game.replay(saved.players, saved.options, saved.commands), { startedAt: saved.startedAt }),
+
+    view: (game, seat, { since } = {}) => createGameView(game, seat, { since: since ?? 0 }),
+    spectatorView: (game, { since } = {}) => createGameView(game, null, { since: since ?? 0 }),
+    mark: (game) => game.logs.length,
+    joinMark: (game) => Math.max(0, game.logs.length - 50),
+
+    actions: {
+        command({ game, seat, message, reject, now }) {
+            // 操作の中身の検証と、記録する項目の絞り込みは Game.applyCommand が行う（断るときは状態を変えない）
+            // 端末から送れるのは、ベットと次へ。時刻と時間切れはサーバーが付ける
+            const command = message?.command;
+            if (!command || typeof command !== 'object' || !CLIENT_COMMANDS.includes(command.type)) {
+                return reject('今はその操作はできません');
+            }
+            if (!game.applyCommand(seat, command, elapsed(game, now()))) return reject(game.lastError ?? '今はその操作はできません');
+        }
+    },
+
+    isOver: (game) => game.isOver(),
+    // 利用者ごとの記録：初めより増やした席が勝ち。全員が勝ち（か全員が負け）のときは、引き分けにならないよう、全員同じ勝敗にする
+    result: (game) => {
+        const won = game.players.map(p => p.chips > game.options.startChips);
+        if (won.every(Boolean)) return { coop: true, won: true };
+        if (!won.some(Boolean)) return { coop: true, won: false };
+        return { ranks: won.map(w => (w ? 1 : 2)) };
+    },
+
+    // 人の操作が必要でない CPU の席は、すぐに進める。強さは部屋の設定
+    cpu: {
+        needsStep: (game) => cpuActors(game).length > 0,
+        step: (game, { now } = {}) => runCpuStep(game, cpuActors(game)[0], PROFILES[normalizeLevel(game.options.level)], elapsed(game, now)),
+        progress: (game) => game.commands.length
+    },
+
+    // 時間切れの時刻（いまの段階が始まった時刻 + 制限）
+    deadline: (game) => {
+        if (game.isOver() || game.startedAt === undefined || !TIME_LIMITS[game.phase]) return null;
+        return game.startedAt + game.phaseSince + TIME_LIMITS[game.phase];
+    },
+    onDeadline(ctx) {
+        const { game } = ctx;
+        const t = elapsed(game, ctx.now());
+        // 期限の時刻そのものを記録する（届くのが遅れても、再現がずれないように）
+        const due = game.phaseSince + TIME_LIMITS[game.phase];
+        if (!game.applyCommand(null, { type: 'timeup' }, Math.max(t ?? 0, due))) ctx.ignore();
+    },
+
+    // 対戦中に部屋を出た人の席は、CPU が代わりに続ける（人間の席の印は残るので、終わり方の判定は変わらない。記録の再現もずれない）
+    // 切断は戻ってくるかもしれないので待つ
+    onPlayerGone(ctx, { seat, reason }) {
+        if (reason !== 'left' || ctx.game.isOver()) return ctx.ignore();
+        ctx.game.players[seat].isCPU = true;
+    }
+};

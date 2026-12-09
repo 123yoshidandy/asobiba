@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#1d5a40">
+    <title>バカラ</title>
+    <link rel="icon" href="favicon.svg" type="image/svg+xml">
+    <link rel="icon" href="favicon.png" type="image/png" sizes="64x64">
+    <link rel="apple-touch-icon" href="apple-touch-icon.png">
+    <link rel="manifest" href="manifest.webmanifest">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black">
+    <meta name="apple-mobile-web-app-title" content="バカラ">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800&display=swap">
+    <link rel="stylesheet" href="./css/style.css">
+</head>
+<body>
+    <div id="symbols"></div>
+    <main id="app">
+        <!-- タイトル画面 -->
+        <section id="screen-title" class="screen">
+            <div class="title-art" id="title-art" aria-hidden="true"></div>
+            <h1 class="logo">バカラ</h1>
+            <p class="subtitle">BACCARAT</p>
+            <div class="setup">
+                <div class="row"><span class="row-label">人数</span>
+                    <div class="segment" id="count" role="radiogroup" aria-label="人数"></div>
+                </div>
+                <div class="row" id="row-level"><span class="row-label">CPU</span>
+                    <div class="segment" id="level" role="radiogroup" aria-label="CPU の強さ"></div>
+                </div>
+                <div class="row"><span class="row-label">デッキ数</span>
+                    <div class="segment" id="decks" role="radiogroup" aria-label="デッキ数"></div>
+                </div>
+                <div class="row"><span class="row-label">回数</span>
+                    <div class="segment" id="rounds" role="radiogroup" aria-label="ラウンド数"></div>
+                </div>
+                <div class="row"><span class="row-label">コミッション</span>
+                    <div class="segment" id="commission" role="radiogroup" aria-label="バンカーのコミッション"></div>
+                </div>
+                <div class="buttons">
+                    <button id="start" class="btn primary">ゲーム開始</button>
+                    <button id="resume" class="btn secondary" hidden>続きから</button>
+                    <!-- オンライン対戦の接続先がないとき（デプロイ前の公開ページ）は隠す -->
+                    <button type="button" id="online-button" class="btn secondary" hidden>オンラインで遊ぶ</button>
+                </div>
+                <div class="title-links">
+                    <button id="open-help-title" class="icon-btn" aria-label="遊び方" title="遊び方"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.2 9a2.8 2.8 0 0 1 5.5.8c0 1.8-2.7 2.2-2.7 3.7"/><path d="M12 16.5h.01"/></svg></button>
+                    <button type="button" class="icon-btn sound-toggle" aria-pressed="true" aria-label="サウンド" title="サウンド"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/><path class="sound-off" d="M3 3l18 18"/></svg></button>
+                    <a class="icon-btn portal-link" href="../" aria-label="ゲーム一覧" title="ゲーム一覧"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></a>
+                </div>
+            </div>
+        </section>
+
+        <!-- ゲーム画面 -->
+        <section id="screen-game" class="screen" hidden>
+            <div class="topbar">
+                <button id="home" class="icon-btn" aria-label="ホーム" title="ホーム">
+                    <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg>
+                </button>
+                <span id="turn-info" class="turn-info"></span>
+                <button type="button" id="open-log" class="icon-btn" aria-label="履歴" title="履歴"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg></button>
+                <button type="button" id="hint" class="icon-btn" aria-label="ヒント" title="おすすめの手"><svg class="line-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/></svg></button>
+                <button type="button" class="icon-btn sound-toggle" aria-pressed="true" aria-label="サウンド" title="サウンド"><svg class="line-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/><path class="sound-off" d="M3 3l18 18"/></svg></button>
+                <button id="open-help-game" class="icon-btn" aria-label="遊び方" title="遊び方">
+                    <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17.2v.1"/></svg>
+                </button>
+                <a class="icon-btn feedback-link" href="../feedback/?game=baccarat" target="_blank" rel="noopener" aria-label="要望・不具合" title="要望・不具合"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-7 12h-2v-2h2v2zm0-4h-2V6h2v4z"/></svg></a>
+            </div>
+            <div id="table" class="table"></div>
+            <div id="seats" class="seats"></div>
+            <div id="me" class="me"></div>
+            <div id="hand" class="hand"></div>
+            <div id="actions" class="actions"></div>
+        </section>
+    </main>
+
+    <!-- 結果 -->
+    <dialog id="result" class="sheet">
+        <h2 id="result-title" tabindex="-1" autofocus></h2>
+        <ol id="result-list" class="result-list"></ol>
+        <div class="buttons">
+            <button id="again" class="btn primary">もう一度</button>
+            <button id="result-home" class="btn secondary">ホーム</button>
+        </div>
+    </dialog>
+
+    <!-- 履歴 -->
+    <dialog id="log-dialog" class="sheet">
+        <h2 tabindex="-1" autofocus>履歴</h2>
+        <ol id="log" class="log-list"></ol>
+        <div class="buttons"><button class="btn secondary close">閉じる</button></div>
+    </dialog>
+
+    <!-- 遊び方 -->
+    <dialog id="help" class="sheet help">
+        <div class="help-body" data-help-tabs>
+            <h2 tabindex="-1" autofocus>遊び方</h2>
+            <h3>目的</h3>
+            <p>卓には<strong>プレイヤー</strong>と<strong>バンカー</strong>の2つの手があり、合計が <strong>9 に近いほう</strong>が勝ちます。あなたは、どちらが勝つかに、チップを賭けます。札は自動で配られ、引くかどうかを選ぶ場面はありません。</p>
+            <p>数え方は、A は 1、2〜9 はその数、10・J・Q・K は 0。合計の<strong>1の位</strong>が、その手の点です（7 と 8 なら 15 で、点は 5）。</p>
+            <div data-pic="value"></div>
+            <h3 data-tab="賭け">賭け先</h3>
+            <p>賭け先は5つ。複数に分けて賭けてもかまいません（プレイヤーとバンカーの両方は不可）。1つの賭け先は 500 までです。</p>
+            <div data-pic="bets"></div>
+            <p><strong>プレイヤー</strong>は1倍。<strong>バンカー</strong>も1倍ですが、5%のコミッションを引かれます（10 の賭けなら 9 の増え）。<strong>タイ</strong>は同じ点で、8倍。タイのとき、プレイヤーとバンカーへの賭けは戻ります。<strong>ペア</strong>は、その手の最初の2枚が同じ数字（K と K など）なら11倍で、プレイヤーペアとバンカーペアがあります。</p>
+            <h3 data-tab="配る">配り方</h3>
+            <p>プレイヤー・バンカー・プレイヤー・バンカーの順に、2枚ずつ配ります。どちらかが <strong>8 か 9（ナチュラル）</strong>なら、そこで終わりです。</p>
+            <div data-pic="deal"></div>
+            <h3 data-tab="配る">3枚目</h3>
+            <p>ナチュラルでなければ、決まりの表どおりに3枚目を引きます。プレイヤーは <strong>0〜5 で引き、6・7 で止まります</strong>。</p>
+            <div data-pic="player"></div>
+            <p>バンカーは、プレイヤーが引かなかったなら 0〜5 で引きます。プレイヤーが引いたなら、バンカーの点とプレイヤーの3枚目で決まります。</p>
+            <div data-pic="banker"></div>
+            <h3 data-tab="配当">勝ち負けと払い</h3>
+            <p>賭けた先が当たれば増え、外れれば賭け金を失います。</p>
+            <div data-pic="payout"></div>
+            <h3 data-tab="配当">ノーコミッション</h3>
+            <p>設定で「ノーコミッション」にすると、バンカーの勝ちからコミッションを引きません。そのかわり、<strong>バンカーが 6 で勝ったときだけ半額</strong>（0.5倍）の払いになります。</p>
+            <div data-pic="six"></div>
+            <h3 data-tab="設定">設定と終わり</h3>
+            <p><strong>デッキ数</strong>は、シューに入れるトランプの組の数（1・6・8）。決めた回数（10・20・30）を終えるか、チップがなくなったら終わりです。最後のチップが初めの 1000 より多ければ勝ちです。</p>
+            <p>席どうしは競いません。みんなが同じ卓の勝負に、それぞれ賭けます。オンライン対戦では、時間切れになると、前回と同じ賭けで進みます。</p>
+            <h3 data-tab="設定">ヒント</h3>
+            <p>電球のボタンで、<strong>各賭けの期待値</strong>（賭け金あたり、長い目で何%増減するか）が出て、いちばん損の少ない賭け先が光ります。どの賭け先も長い目では少し損をします。</p>
+        </div>
+        <div class="buttons"><button class="btn secondary close">閉じる</button></div>
+    </dialog>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+    <script type="module" src="./js/music.js"></script>
+    <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/help-tabs/help-tabs.js"></script>
+</body>
+</html>

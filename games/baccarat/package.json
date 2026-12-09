@@ -1,0 +1,26 @@
+{
+  "name": "baccarat",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "cpu-match": "node scripts/cpu-match.mjs"
+  },
+  "portal": {
+    "original": "バカラ",
+    "genres": [
+      "カードゲーム"
+    ],
+    "minutes": 15,
+    "weight": 1
+  },
+  "dependencies": {
+    "netplay-kit": "*"
+  },
+  "standards": {
+    "skip": {
+      "undo": "賭けが決まると、結果がすぐ決まる。1手戻せると、結果を見てから賭け直せてしまう"
+    }
+  }
+}
