@@ -154,7 +154,7 @@ netplay-kit の `template/deploy-server.yml` をもとに、次を変える。
 既存のロールは変えない。新しいロールのスタックを1つ作る。
 
 - netplay-kit の `template/github-deploy.yaml` はゲームの名前を受け取る作りなので、そのまま `GameName=web-games` で作れる
-  - できるもの：スタック `web-games-github-deploy`、ロール `web-games-github-deploy`（信頼するのは `repo:123yoshidandy/web-games:ref:refs/heads/main` だけ）と `web-games-cfn-deploy`
+  - できるもの：スタック `web-games-github-deploy`、ロール `web-games-github-deploy`（信頼するのは `repo:123yoshidandy/asobiba:ref:refs/heads/main` だけ）と `web-games-cfn-deploy`
   - `web-games-cfn-deploy` が作れるのは、`web-games-online-*` の Lambda・テーブル・ロググループ・実行ロールと、成果物の `web-games-online/` の下だけ。スタック `web-games-online` のリソースの名前は、この形になる
 - 実行（ユーザー）：`packages/netplay-kit/scripts/setup-github-deploy.sh <プロフィール> web-games`
   - ロールのスタックを作り、ロールの ARN を web-games の Secret `AWS_DEPLOY_ROLE_ARN` に入れる（GitHub に web-games のリポジトリができてから）
@@ -167,14 +167,14 @@ netplay-kit の `template/deploy-server.yml` をもとに、次を変える。
 3. IAM のロールのスタックを作る（5、ユーザー）
 4. 最初のデプロイは手元から行う（ユーザー）：`npm run deploy:server`。出力の `WebSocketUrl` を控える
 5. 新しいスタックで遊べるかを確かめる。画面は今の接続先のまま、URL で接続先だけを変えて開く（`?server=` の値は、`?` と `=` を含むので URL エンコードする）
-   - 例：`https://123yoshidandy.github.io/web-games/dominion/?server=wss%3A%2F%2F<API>.execute-api.ap-northeast-1.amazonaws.com%2Fprod%3Fgame%3Ddominion`
+   - 例：`https://123yoshidandy.github.io/asobiba/dominion/?server=wss%3A%2F%2F<API>.execute-api.ap-northeast-1.amazonaws.com%2Fprod%3Fgame%3Ddominion`
    - 7本と、新しく入れたゲームのいくつかで、部屋を作る・2人目が入る・CPU を足す・始める・再接続、を確かめる。別のゲームの部屋番号で入れないことも確かめる
 6. pokemon-card-game の共有デッキを、古いテーブルから新しいテーブルへ写す（ユーザー。古いテーブルの `SHARED_DECK#` の項目を Scan して、新しいテーブルに BatchWrite する。部屋・接続は期限で消えるものなので写さない）
 7. 接続先を書く。前からの7本は、定数（上の表）を `wss://<API>.execute-api.ap-northeast-1.amazonaws.com/prod?game=<g>` に書き換える。新しく入れたゲームは、各 `public/js/online-config.js` の `DEPLOYED_SERVER_URL` に `wss://<API>.execute-api.ap-northeast-1.amazonaws.com/prod` を書く（`?game=` は付けない）。書いたゲームから、公開したページに「オンラインで遊ぶ」が出て、ゲーム一覧に「オンライン」の印が付く
    - 全部に書くスクリプト：`node scripts/set-online-url.mjs <wss-url> [--dry-run]`（テストは `scripts/set-online-url.test.mjs`）
    - 前からの7本は、`server/src/handler.js` が `keyPrefix: '<名前>'` を渡しているものだけ書く（今は7本とも渡しているので、全部書かれる。渡していないうちに新しいサーバーへ向けると、部屋のキーにゲームの名前が付かず、7本どうしで部屋番号がぶつかりうる）。書かなかったものは、ファイル・定数・書く値を一覧で出す
 8. web-games の `deploy-server.yml` を置き、以後は main への push でデプロイされるようにする（4。ファイルは置いた。Secret の `AWS_DEPLOY_ROLE_ARN` が入ると動き出す）
-9. web-games の GitHub Pages を公開する（別の作業）。ここで、新しい URL（`https://123yoshidandy.github.io/web-games/<g>/`）の画面が、新しいサーバーにつながる
+9. web-games の GitHub Pages を公開する（別の作業）。ここで、新しい URL（`https://123yoshidandy.github.io/asobiba/<g>/`）の画面が、新しいサーバーにつながる
 
 ## ユーザーが流すコマンド（切り替えの順番の3〜8）
 
@@ -209,8 +209,8 @@ node scripts/set-online-url.mjs "$url"
 git diff --stat   # 確かめてからコミット・push
 
 # 6. ワークフローを手で動かして確かめる（deploy-server.yml が main に入ってから。Secret がなければ deploy は skipped）
-gh workflow run deploy-server.yml --repo 123yoshidandy/web-games
-gh run list --workflow deploy-server.yml --repo 123yoshidandy/web-games --limit 1
+gh workflow run deploy-server.yml --repo 123yoshidandy/asobiba
+gh run list --workflow deploy-server.yml --repo 123yoshidandy/asobiba --limit 1
 ```
 
 - 5 は、前からの7本（`?game=<名前>` 付き）と新しく入れたゲーム（そのままの URL）を一度に書く。7本の定数を新しい URL に変えると、新しい URL の画面は新しいスタックにつながる（元のリポジトリの Pages は元のスタックのまま）
@@ -220,7 +220,7 @@ gh run list --workflow deploy-server.yml --repo 123yoshidandy/web-games --limit 
 
 元のリポジトリの GitHub Pages（`https://123yoshidandy.github.io/<g>/`）は、元のサーバーにつながったまま動き続ける。すぐには消さない。
 
-1. 元のリポジトリの Pages を、新しい URL へ移す（直下の `index.html` を `https://123yoshidandy.github.io/web-games/<g>/` への転送にする。招待の `?room=` も引き継ぐ。今の転送用の index.html と同じ書き方）。ただし、元のリポジトリの `public/` の中を開いている PWA（ホーム画面に置いたもの）は、転送を通らない。`public/index.html` も転送にするか、画面に「新しい場所に移りました」と出す
+1. 元のリポジトリの Pages を、新しい URL へ移す（直下の `index.html` を `https://123yoshidandy.github.io/asobiba/<g>/` への転送にする。招待の `?room=` も引き継ぐ。今の転送用の index.html と同じ書き方）。ただし、元のリポジトリの `public/` の中を開いている PWA（ホーム画面に置いたもの）は、転送を通らない。`public/index.html` も転送にするか、画面に「新しい場所に移りました」と出す
 2. 元のリポジトリの `deploy-server.yml` を止める（ファイルを消すか、リポジトリをアーカイブする）。止めないと、元のリポジトリに push したときに、古いスタックが更新される
 3. 転送を入れてから、少なくとも2週間あける（部屋の期限が切れ、PWA が新しい版を読み込むのを待つ。CloudWatch のログで、古い Lambda が呼ばれなくなったことを確かめる）
 4. 古いスタックを消す（ユーザー）：`<g>-online` を7つ。テーブルもスタックと一緒に消えるので、共有デッキを写し終えてから

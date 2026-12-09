@@ -169,7 +169,7 @@ test('要望・不具合は、自分のフォルダ名を付けた要望・不�
         };
         make('link', '<a class="icon-btn feedback-link" href="../feedback/?game=link" target="_blank" rel="noopener">');
         make('script', '<button id="feedbackButton"></button>', "window.open('../feedback/?game=script', '_blank', 'noopener');");
-        make('github', '<a class="feedback-link" href="https://github.com/123yoshidandy/web-games/issues/new?title=%5B%E3%82%B2%E3%83%BC%E3%83%A0%5D+">');
+        make('github', '<a class="feedback-link" href="https://github.com/123yoshidandy/asobiba/issues/new?title=%5B%E3%82%B2%E3%83%BC%E3%83%A0%5D+">');
         make('other', '<a class="feedback-link" href="../feedback/?game=link">');
         const feedback = (name) => evaluateGame(dir, name).results.feedback;
         assert.equal(feedback('link'), OK);

@@ -13,7 +13,7 @@
 - コマンドは web-games の直下で実行する：`npm install`（直下で1回）、`npm test -w games/katan`、`npm run dev:server -w games/katan`、`npm run build:server -w games/katan`、`npm run deploy:server -w games/katan`
 - 部屋の仕組みのサーバー側は、web-games の `packages/netplay-kit/server/` を `netplay-kit/server/*.js` として import する（写しは持たない。esbuild で Lambda 用に1つにまとめる）
 - 画面側の `public/js/netplay/` は netplay-kit の写し（ビルドの仕組みがないため）。直すときは netplay-kit で直し、直下で `node packages/netplay-kit/scripts/sync.mjs games/katan` を実行する（`check` を付けると、手で直されていないかを確かめる）。版は `netplay-kit.lock.json`
-- 公開先は https://123yoshidandy.github.io/web-games/katan/ になる予定。サーバーの自動デプロイ（GitHub Actions）は、web-games の直下にまとめる予定で、今はない。サーバーを1つにまとめる計画は `docs/server-merge.md`
+- 公開先は https://123yoshidandy.github.io/asobiba/katan/ になる予定。サーバーの自動デプロイ（GitHub Actions）は、web-games の直下にまとめる予定で、今はない。サーバーを1つにまとめる計画は `docs/server-merge.md`
 - 下の説明のうち、リポジトリ単体のときの手順（`.github/workflows/`・GitHub Pages への公開など）は、もとのリポジトリでの話
 
 ## ルール

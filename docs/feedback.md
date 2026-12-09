@@ -62,8 +62,8 @@ table=$(aws cloudformation describe-stacks \
   --stack-name web-games-online \
   --query 'Stacks[0].Outputs[?OutputKey==`FeedbackTableName`].OutputValue' \
   --output text)
-gh secret set AWS_FEEDBACK_ROLE_ARN --repo 123yoshidandy/web-games --body "$role"
-gh variable set FEEDBACK_TABLE_NAME --repo 123yoshidandy/web-games --body "$table"
+gh secret set AWS_FEEDBACK_ROLE_ARN --repo 123yoshidandy/asobiba --body "$role"
+gh variable set FEEDBACK_TABLE_NAME --repo 123yoshidandy/asobiba --body "$table"
 ```
 
 動作確認：ページから1件送り、Actions の「Feedback to Issues」を `dry-run: true` で手動で動かすと、作るはずの Issue がログに出る。`false` で動かすと、実際に作る。

@@ -1,6 +1,6 @@
 // 入口のページから開く外のページ（build-site.mjs が HTML に書く）
 
-export const REPOSITORY = '123yoshidandy/web-games';
+export const REPOSITORY = '123yoshidandy/asobiba';
 export const ISSUE_TITLE_PREFIX = '【要望・不具合】';
 
 // GitHub の新しい Issue のページ。タイトルの頭を入れておく

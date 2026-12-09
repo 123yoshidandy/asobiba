@@ -1,4 +1,4 @@
-# web-games
+# あそびば（asobiba）
 
 ブラウザで遊ぶゲームの作品集です。
 
@@ -60,7 +60,7 @@ node scripts/build-site.mjs   # _site/ に集める（_site/<名前>/ と、ゲ�
   - 人数は、公開するコードの `export const MIN_PLAYERS`・`MAX_PLAYERS`・`PLAYERS`・`PLAYER_COUNT`・`PLAYER_COUNTS` から取ります。オンライン対戦は、ゲームのフォルダに `server/` があるかで決まります
   - 原題とジャンルは、ゲームの package.json に書きます（例：`"portal": { "original": "Azul", "genres": ["タイル配置"] }`）。ジャンルは `scripts/portal/metadata.mjs` の `GENRES` から選びます。人数の定数がないゲームは `"players": [2]` のように遊べる人数を、名前が漢字や英字だけのゲームは `"aliases": ["しょうぎ"]` のように読みを足します
   - 検索・絞り込みの JS は `scripts/portal/` にあり、`_site/portal/` に写します。テストは `node --test scripts/portal/portal.test.mjs`
-- 公開の URL は `https://123yoshidandy.github.io/web-games/<名前>/` です
+- 公開の URL は `https://123yoshidandy.github.io/asobiba/<名前>/` です
 - 同じサイトに並ぶので、service worker は自分のゲームの古いキャッシュだけを消します（`CACHE_PREFIX`）。保存の名前（localStorage）も、ゲームごとに頭を変えています
 
 ## GitHub Actions
