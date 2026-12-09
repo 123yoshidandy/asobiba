@@ -1,0 +1,29 @@
+{
+  "name": "seven-card-stud",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "cpu-match": "node scripts/cpu-match.mjs"
+  },
+  "portal": {
+    "original": "7カードスタッド",
+    "genres": [
+      "カードゲーム"
+    ],
+    "minutes": [
+      10,
+      30
+    ],
+    "weight": 3
+  },
+  "dependencies": {
+    "netplay-kit": "*"
+  },
+  "standards": {
+    "skip": {
+      "undo": "ベットのたびに、ほかの人に見える情報（賭け方・新しく配った表の札）が増える。戻して別の手を打てると、相手の読みを見てから選べてしまう"
+    }
+  }
+}
