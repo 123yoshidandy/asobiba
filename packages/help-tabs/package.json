@@ -1,0 +1,14 @@
+{
+  "name": "help-tabs",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "sync": "node scripts/sync.mjs",
+    "check": "node scripts/sync.mjs check"
+  },
+  "devDependencies": {
+    "vitest": "^5.0.3"
+  }
+}
