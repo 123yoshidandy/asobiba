@@ -1,0 +1,26 @@
+{
+  "name": "doubt",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "cpu-match": "node scripts/cpu-match.mjs"
+  },
+  "portal": {
+    "original": "ダウト",
+    "genres": [
+      "カードゲーム"
+    ],
+    "minutes": 15,
+    "weight": 1
+  },
+  "standards": {
+    "skip": {
+      "undo": "出されたカードを見てから返事を選び直せてしまう（うそを見やぶる遊びが成り立たなくなる）"
+    }
+  },
+  "dependencies": {
+    "netplay-kit": "*"
+  }
+}
