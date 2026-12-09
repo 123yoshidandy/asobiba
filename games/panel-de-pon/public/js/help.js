@@ -1,5 +1,7 @@
 // 遊び方の画面と、確認のダイアログ（タイトル・プレイ中の画面の上に重ねて出す）
 
+import { pic } from './help-pictures.js';
+
 let overlay = null;
 
 function open(html, actions) {
@@ -31,11 +33,19 @@ export function showHelp({ versus = false, onClose = () => {} } = {}) {
                 <h3>ルール</h3>
                 <ul>
                     <li>パネルを左右に入れ替えて、同じ色を縦か横に3つ以上並べると消えます</li>
+                </ul>
+                ${pic('swap')}
+                <ul>
                     <li>パネルは下から少しずつせり上がってきます。一番上まで積み上がった状態でさらにせり上がると、ゲームオーバーです</li>
                     <li>パネルが消えている間は、せり上がりが止まります</li>
                     <li>4つ以上を一度に消すと<strong>同時消し</strong>、消えたあとに落ちてきたパネルでまた消えると<strong>連鎖</strong>になります</li>
+                </ul>
+                ${pic('combo')}
+                ${pic('chain')}
+                <ul>
                     <li>お邪魔ブロックは、接しているパネルを消すとパネルに変わります</li>
                 </ul>
+                ${pic('garbage')}
             </section>
             <section>
                 <h3>操作</h3>

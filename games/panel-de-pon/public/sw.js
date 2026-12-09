@@ -12,11 +12,11 @@ const FONT_HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com'];
 const PRECACHE = [
     './', 'index.html', 'manifest.webmanifest', 'css/style.css',
     'favicon.svg', 'favicon.png', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png',
-    'js/constants.js', 'js/cpu-match.js', 'js/cpu.js', 'js/game.js', 'js/help.js', 'js/input.js',
+    'js/constants.js', 'js/cpu-match.js', 'js/cpu.js', 'js/game.js', 'js/help.js', 'js/help-pictures.js', 'js/input.js',
     'js/layout.js', 'js/lobby.js', 'js/main.js', 'js/motion/motion.js', 'js/online-config.js', 'js/panel-art.js', 'js/random.js',
-    'js/renderer.js', 'js/settings.js', 'js/sound.js', 'js/title.js',
-    'js/netplay/netplay-client.mjs', 'js/netplay/netplay-client.js', 'js/netplay/netplay-lobby.js', 'js/netplay/user-stats.js',
-    'sounds/swap.m4a', 'sounds/pop.m4a', 'sounds/chain.m4a', 'sounds/combo.m4a', 'sounds/land.m4a', 'sounds/gameover.m4a', 'sounds/bgm.m4a'
+    'js/renderer.js', 'js/settings.js', 'js/title.js',
+    'js/music.js', 'js/sound/engine.js', 'js/sound/engine.mjs', 'js/sound/effects.js', 'js/sound/bgm.js',
+    'js/netplay/netplay-client.mjs', 'js/netplay/netplay-client.js', 'js/netplay/netplay-lobby.js', 'js/netplay/user-stats.js'
 ];
 
 self.addEventListener('install', event => {

@@ -34,7 +34,7 @@ web-games のゲームは、作った時期と作りがまちまちで、同じ�
 
 例外として決めているもの：
 
-- **独自の音**：panel-de-pon は、自前の BGM と効果音（`js/sound.js`）を持ち、共通の音のエンジン（`packages/sound`）は使わない（lucky-numbers・mine-blocks は 2026-11-28 に共通の音のエンジンへ移した）（`packages/sound/README.md`）。`bgm` を宣言で n/a にする。音の ON/OFF（`sound-toggle`）は自前の作りでも備え、判定もそれを認める
+- **独自の音**：今は、どのゲームも共通の音のエンジン（`packages/sound`）を使う（lucky-numbers・mine-blocks は 2026-11-28、panel-de-pon は 2026-12-09 に移した）（`packages/sound/README.md`）。判定に残る独自の音（`js/sound.js`）の扱い（`sound-toggle`・`effects` と layout-check の分岐）は、当てはまるゲームがない
 - **リアルタイム**：panel-de-pon は、`resume`・`replay`（と `replay-test`）・`undo` を n/a にする
 - **CPU のいないパズル**：mine-blocks・wordle は、1人で解くパズルで、競う相手はオンラインの人だけ。`cpu`（と CPU の項目）と、問題と入力がそのまま局面になるので `replay`（と `replay-test`）を n/a にする
 
@@ -94,7 +94,7 @@ web-games のゲームは、作った時期と作りがまちまちで、同じ�
 | 項目 | そろえる書き方 | 今認めている書き方 |
 |---|---|---|
 | title | タイトル画面の要素は `id="screen-title"`（87本がこれ） | `#title-screen`（server なしの6本）・`#screen-setup`（lucky-numbers）・`#topScreen`（mine-blocks）・JS で作る `.title-screen`（dominion）・`showTitle()`（panel-de-pon） |
-| help | 遊び方を開くボタンは、タイトル画面に `id="open-help-title"`、プレイ中に `id="open-help-game"`。遊び方の中身は `id="help"` | 「遊び方」「ルール」の button・a が2つ以上 |
+| help | 遊び方を開くボタンは、タイトル画面に `id="open-help-title"`、プレイ中に `id="open-help-game"`。遊び方の中身は `id="help"`。節は `h3` で分け、節の入れ物に `data-help-tabs` を付けてタブにする（[help-tabs.md](help-tabs.md)、展開中） | 「遊び方」「ルール」の button・a が2つ以上 |
 | feedback | プレイ中の遊び方ボタンの直後に、`<a class="… feedback-link" href="../feedback/?game=<フォルダ名>" target="_blank" rel="noopener">` を置く | mine-blocks は2つのボタンから JS（`public/js/feedback.js`）で開く。panel-de-pon は `renderer.js` のメニューに書く |
 | home | プレイ中からタイトルへ戻るボタンは `id="home"`（結果の画面からは `id="result-home"`） | aria-label の「ホーム」など |
 | sound-toggle | 音の ON/OFF のボタンは `<button type="button" class="sound-toggle" aria-pressed="true">` で、押すと `toggleAll()`（タイトル画面は「サウンド」の文字、プレイ中はスピーカーのアイコンに `aria-label="サウンド"`。保存は `<頭>.sound`。`packages/sound/README.md` の「音の ON/OFF」） | 独自の音の3本の、自前の切り替え |
@@ -192,4 +192,4 @@ NG があれば終了コード1。ゲームは本番と同じ `/<ゲーム>/` �
 - `bgmToggle`：BGM の切り替えの CSS セレクタ。独自の音（`bgm` を宣言で n/a にしたゲーム）は、これを書かないと BGM の切り替えを確かめない
 - `portalOpen`：「← ゲーム一覧」が遊び方などのダイアログの中にあるとき、開くボタンの CSS セレクタ
 
-今書いているのは2本だけ：mine-blocks（開始）・panel-de-pon（開始と BGM の切り替え。独自の音）。`start: null` と `portalOpen` を使うゲームは、今はない。
+今書いているのは2本だけ：mine-blocks（開始）・panel-de-pon（開始と、タイトル画面のラジオボタンのサウンドの切り替え）。`start: null` と `portalOpen` を使うゲームは、今はない。

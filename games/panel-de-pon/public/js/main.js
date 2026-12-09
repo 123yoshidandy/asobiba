@@ -13,7 +13,7 @@ import { showOnlineEntry, showRoomList, isRoomListShown, getInvitedRoomCode, cle
 import NetplayClient from './netplay/netplay-client.mjs';
 import { recordResult } from './netplay/user-stats.js';
 import { getServerUrl } from './online-config.js';
-import { playEventSounds, playSound, setSoundEnabled, setBgmEnabled, startBgm, stopBgm } from './sound.js';
+import { playEventSounds, playResult, setSoundSettings, startBgm, stopBgm } from './music.js';
 import { FRAME_MS, SNAPSHOT_INTERVAL } from './constants.js';
 import * as Motion from './motion/motion.js';
 
@@ -67,8 +67,7 @@ function ensureSetup() {
 }
 
 function applySoundSettings() {
-    setSoundEnabled(settings.sound === 'on');
-    setBgmEnabled(settings.bgm === 'on');
+    setSoundSettings({ effects: settings.sound === 'on', bgm: settings.bgm === 'on' });
     setSoundToggle(settings.sound === 'on' || settings.bgm === 'on');
 }
 
@@ -208,13 +207,13 @@ function stepCpuMatch() {
     playEventSounds(cpuMatch.player.events);
     if (!loser) return;
     scene = 'gameover';
-    stopBgm(1);
+    stopBgm();
     if (loser === 'cpu') cpuWins[0]++;
     if (loser === 'player') cpuWins[1]++;
     resultTitle = loser === 'cpu' ? 'WIN' : loser === 'player' ? 'LOSE' : 'DRAW';
     // ログインしていれば、結果を記録する（オンライン対戦はサーバーが記録する。id は盤面のシードから作り、同じ対戦を2回数えない）
     recordResult({ game: 'panel-de-pon', id: `panel-de-pon-${cpuSeed}`, outcome: resultTitle === 'WIN' ? 'win' : resultTitle === 'LOSE' ? 'loss' : 'draw' });
-    playSound(resultTitle === 'WIN' ? 'chain' : 'gameover', resultTitle === 'WIN' ? 1.5 : 1);
+    playResult(resultTitle);
     showVersusResult(resultTitle, `${cpuWins[0]} - ${cpuWins[1]}`, { labels: { rematch: 'リトライ', room: 'タイトルへ' } });
 }
 
@@ -424,8 +423,8 @@ function stepVersus() {
     if (gameOver) {
         // 負けをサーバーに伝え、結果が届くのを待つ
         scene = 'versus-end';
-        stopBgm(1);
-        playSound('gameover');
+        stopBgm();
+        playResult('LOSE');
         net?.send('lose');
     }
 }
@@ -441,10 +440,10 @@ function receiveResult(loser) {
     if (scene === 'versus') {
         // 相手が先にゲームオーバーになった（または部屋を出た）
         scene = 'versus-end';
-        stopBgm(1);
+        stopBgm();
     }
     resultTitle = loser === null ? '中止' : loser === mySeat() ? 'LOSE' : 'WIN';
-    if (resultTitle === 'WIN') playSound('chain', 1.5);
+    if (resultTitle === 'WIN') playResult('WIN');
     updateResult();
 }
 

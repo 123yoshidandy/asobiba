@@ -26,6 +26,7 @@
   - フィールドの外をダブルタップ（ダブルクリック）：段差をならす（台を揺らして、高い列のパネルを隣の低い列へずらす）
 - **遊び方**：タイトル画面とプレイ中の画面から、ルールと操作方法を表示できる。プレイ中は「ホーム」でタイトルに戻れる（CPU 対戦では、遊び方や確認の表示中はゲームが止まる）
 - **設定**：難易度（やさしい／ふつう／つよい。せり上がりの速さと CPU の強さが変わる。パネルは5色で、つよいだけ1色増えて6色）、サウンド（BGM と効果音をまとめて ON/OFF）。設定と名前はブラウザに保存する
+- **音**：BGM は、ほかのゲームと同じ共通の音のエンジン（packages/sound）で鳴らすオリジナルの曲「ぽんぽんパレード」（ヘ長調・132 BPM・ループ約87秒。試合の開始で頭から流し、試合が終わると止める）。パネルの入れ替え・消える・連鎖・同時消し・着地は、このゲームだけの効果音を同じエンジンで合成して鳴らし（消える順に音階を上がり、連鎖が続くほど高くなる）、勝ち負けは共通の効果音。音声ファイルは使わない
 
 ## 遊び方
 
@@ -83,7 +84,7 @@ URLに `?server=wss://...` を付けると、接続先のサーバーを変え�
 
 ```
 public/           公開するファイル（ほかのゲームと同じ置き場。URL は /panel-de-pon/ のまま）
-  index.html css/ sounds/   画面
+  index.html css/   画面
   favicon.svg favicon.png apple-touch-icon.png icon-*.png  アイコン（manifest もこれを読む）
   sw.js              オフラインで開くためのキャッシュ（自分のファイルはネットワークを先に使う）
   manifest.webmanifest ホーム画面に追加したときの名前・アイコン・全画面と縦向きの設定
@@ -93,7 +94,9 @@ public/           公開するファイル（ほかのゲームと同じ置き�
     cpu-match.js     CPU 対戦の進行（自分と CPU の盤面を同じシードで作り、攻撃を届け合う）
     panel-art.js     パネルとお邪魔ブロックの絵
     constants.js settings.js random.js
-    renderer.js layout.js input.js sound.js title.js
+    renderer.js layout.js input.js title.js
+    music.js         音（共通の音のエンジンのプレイヤー。ON/OFF はゲームの設定に合わせる。出来事ごとの効果音の当て方）
+    sound/           bgm.js が BGM「ぽんぽんパレード」と遊びの中の効果音のデータ（元のファイル）。engine.js・engine.mjs・effects.js は packages/sound の写し（sound.lock.json。手で直さない）
     help.js          遊び方の画面と、確認のダイアログ
     netplay/         サーバーとの通信（netplay-kit からコピーしたもの。ここでは直さない）
     online-config.js 接続先のサーバーの URL

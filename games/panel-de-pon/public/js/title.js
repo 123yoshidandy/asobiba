@@ -1,6 +1,6 @@
 import { paintPlayIllustration } from './panel-art.js';
 import { SETTING_OPTIONS, loadSettings, saveSettings } from './settings.js';
-import { initSound } from './sound.js';
+import { initSound } from './music.js';
 import { showHelp } from './help.js';
 import * as Motion from './motion/motion.js';
 

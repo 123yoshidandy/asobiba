@@ -730,6 +730,18 @@ button {
     font-weight: 700;
 }
 
+/* ===== 遊び方の図（help-pictures.js）。フィールドと同じパネルの絵で、小さな場面を描く ===== */
+.pic { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 8px 0; }
+.pic-panel { display: flex; align-items: flex-end; gap: 6px; }
+.pic-labeled { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.pic-field { position: relative; display: inline-grid; grid-auto-rows: 26px; padding: 4px; border-radius: 8px; background: #2a2160; }
+.pic-field img { display: block; }
+.pic-cursor { position: absolute; width: 52px; height: 26px; border: 3px solid #fff; border-radius: 6px; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.5); box-sizing: border-box; }
+.pic-tag { display: inline-block; padding: 0 6px; border-radius: 8px; color: #fff; font-weight: 800; }
+.pic-note { font-size: 11.5px; font-weight: 700; color: var(--ink-soft); }
+.pic-arrow { align-self: center; font-size: 18px; font-weight: 800; color: var(--accent-text); }
+.pic-cap { flex: 1 1 130px; font-size: 13px; line-height: 1.6; }
+
 .help-detail {
     margin: 6px 0 0;
     font-size: 12px;
