@@ -154,11 +154,17 @@ test('ページ：送り先を埋め込み、ハニーポットを見えない�
     assert.match(html, /<script type="module" src="client\.js">/);
 });
 
+test('ページ：ゲームは全般か一覧から選べ、連絡先と GitHub の案内はない', () => {
+    const html = feedbackPageHtml({ apiUrl: 'https://api.example/', games: [{ game: 'azul', name: 'アズール' }, { game: 'hanabi', name: '花火<' }] });
+    assert.match(html, /<select id="game" name="game"><option value="">全般（ゲームを限らない）<\/option><option value="azul">アズール<\/option><option value="hanabi">花火&lt;<\/option><\/select>/);
+    assert.doesNotMatch(html, /contact|連絡先|GitHub/);
+});
+
 test('クライアント：入力を整えて本文にし、タイトルなしは断る', () => {
     assert.equal(buildPayload({ title: '  ', body: 'x' }).error, 'タイトルを書いてください');
-    const { error, payload } = buildPayload({ title: ' t ', body: ' b ', kind: 'hack', game: 'Bad Game', contact: ' c ', website: '' });
+    const { error, payload } = buildPayload({ title: ' t ', body: ' b ', kind: 'hack', game: 'Bad Game', website: '' });
     assert.equal(error, null);
-    assert.deepEqual(payload, { title: 't', body: 'b', kind: 'other', contact: 'c', game: '', website: '' });
+    assert.deepEqual(payload, { title: 't', body: 'b', kind: 'other', game: '', website: '' });
 });
 
 test('クライアント：送れたら成功、断られたらサーバーの理由、通信できなければ入力を残す案内', async () => {

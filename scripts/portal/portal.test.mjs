@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import {
     normalize, parseState, stateToSearch, matches, toggleGenre, activeFilterCount, clearFilters, isEmptyState, EMPTY_STATE,
-    sortGames, unplayedOnly, readingKey, compareByReading, hasReading
+    sortGames, unplayedOnly, readingKey, compareByReading, hasReading, isBeginnerGame
 } from './filter.js';
 import { gameMetadata, playersFromCode, parseMinutes } from './metadata.mjs';
 
@@ -140,6 +140,21 @@ test('お気に入りだけを出す（fav=1）。欄の外の条件なので、
     assert.ok(!isEmptyState(state({ fav: true })));
     assert.equal(activeFilterCount(state({ fav: true })), 0);
     assert.equal(clearFilters(state({ fav: true, players: 2 })).fav, true);
+});
+
+test('初心者向け（easy=1）は難しさ1で長くても15分のもの。欄の外の条件なので、数と「解除」には入らない', () => {
+    assert.ok(isBeginnerGame(game({ weight: 1, minutes: [10, 15] })));
+    assert.ok(isBeginnerGame(game({ weight: 1, minutes: [5] })));
+    assert.ok(!isBeginnerGame(game({ weight: 2, minutes: [10, 15] })));
+    assert.ok(!isBeginnerGame(game({ weight: 1, minutes: [10, 20] })));
+    assert.ok(!isBeginnerGame(game({ weight: null, minutes: null })));
+    assert.ok(matches(game({ weight: 1, minutes: [10, 15] }), state({ easy: true })));
+    assert.ok(!matches(game(), state({ easy: true })));
+    assert.equal(stateToSearch(state({ easy: true, fav: true })), '?fav=1&easy=1');
+    assert.deepEqual(parseState('?easy=1', GENRES), state({ easy: true }));
+    assert.ok(!isEmptyState(state({ easy: true })));
+    assert.equal(activeFilterCount(state({ easy: true })), 0);
+    assert.equal(clearFilters(state({ easy: true, players: 2 })).easy, true);
 });
 
 test('遊ぶ時間は短いほうの時間で「〜N分」に入れ、「60分〜」は長いほうが60分を超えるもの', () => {

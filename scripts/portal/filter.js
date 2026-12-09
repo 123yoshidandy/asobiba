@@ -1,8 +1,8 @@
 // 入口のページの検索・絞り込みの判定（画面を持たない部分）。ブラウザと node のテストの両方で読む
-// 状態は { q, players, genres, time, weight, sort, fav, open, played } の形。
-// URL の ?q=...&players=2&genre=協力&genre=パズル&time=30&weight=easy&sort=time&fav=1&panel=open と行き来する
+// 状態は { q, players, genres, time, weight, sort, fav, easy, open, played } の形。
+// URL の ?q=...&players=2&genre=協力&genre=パズル&time=30&weight=easy&sort=time&fav=1&easy=1&panel=open と行き来する
 // ジャンルはいくつでも選べ、どれか1つに当たれば残す（選んでいなければすべて）。種類の違う条件どうしは、すべてを満たすものだけ残す
-// fav はお気に入りだけを出すか（「絞り込み」の欄の外のボタン。欄の数と「解除」には数えない）
+// fav はお気に入りだけを出すか、easy は初心者向けだけを出すか（どちらも「絞り込み」の欄の外のボタン。欄の数と「解除」には数えない）
 // open は「絞り込み」の欄を開いているか、sort は並べる順（どちらも条件ではないので、本数の表示や「解除」には数えない）
 
 // 「6人以上」のボタンの値（5人までは、その人数ちょうどで遊べるもの）
@@ -20,6 +20,11 @@ export const WEIGHT_LEVELS = Object.freeze({ easy: [1, 2], normal: [3], hard: [4
 export const WEIGHT_CHOICES = Object.keys(WEIGHT_LEVELS);
 export const WEIGHT_LABELS = { easy: 'かんたん', normal: 'ふつう', hard: 'むずかしい' };
 
+// 初心者向け：プレイ時間が短く、ルールがわかりやすいもの。難しさが1（かんたん）で、長くても15分で遊べる
+export const BEGINNER = Object.freeze({ weight: 1, minutes: 15 });
+export const isBeginnerGame = (game) => game.weight != null && game.weight <= BEGINNER.weight
+    && Array.isArray(game.minutes) && game.minutes.length > 0 && game.minutes[game.minutes.length - 1] <= BEGINNER.minutes;
+
 // 遊んだこと（記録にあるもの。ログインしていないときは、すべて「ない」）のボタン
 export const PLAYED_CHOICES = ['yes', 'no'];
 
@@ -27,7 +32,7 @@ export const PLAYED_CHOICES = ['yes', 'no'];
 export const SORT_CHOICES = ['time', 'weight'];
 
 export const EMPTY_STATE = Object.freeze({
-    q: '', players: null, genres: Object.freeze([]), time: null, weight: null, sort: null, fav: false, open: false, played: null
+    q: '', players: null, genres: Object.freeze([]), time: null, weight: null, sort: null, fav: false, easy: false, open: false, played: null
 });
 
 // 検索のための文字の正規化：全角・半角をそろえ、大文字を小文字に、欧文のアクセントを外し（é → e）、
@@ -54,6 +59,7 @@ export const parseState = (search, genres) => {
         weight: pick('weight', WEIGHT_CHOICES),
         sort: pick('sort', SORT_CHOICES),
         fav: params.get('fav') === '1',
+        easy: params.get('easy') === '1',
         open: params.get('panel') === 'open',
         played: pick('played', PLAYED_CHOICES)
     };
@@ -67,13 +73,14 @@ export const stateToSearch = (state) => {
     for (const genre of state.genres) params.append('genre', genre);
     for (const key of ['time', 'weight', 'sort']) if (state[key]) params.set(key, state[key]);
     if (state.fav) params.set('fav', '1');
+    if (state.easy) params.set('easy', '1');
     if (state.open) params.set('panel', 'open');
     if (state.played) params.set('played', state.played);
     const text = params.toString();
     return text ? `?${text}` : '';
 };
 
-export const isEmptyState = (state) => !state.q.trim() && !state.fav && activeFilterCount(state) === 0;
+export const isEmptyState = (state) => !state.q.trim() && !state.fav && !state.easy && activeFilterCount(state) === 0;
 
 // 「絞り込み」の欄の中で選んでいる条件の数（人数・時間・難しさ・遊んだことは1つ、ジャンルは選んだ数）。閉じていても「絞り込み（2）」と出す
 export const activeFilterCount = (state) => ['players', 'time', 'weight', 'played'].filter((key) => state[key]).length + state.genres.length;
@@ -90,6 +97,7 @@ export const matches = (game, state) => {
     const words = state.q.split(/[\s　]+/).map(normalize).filter(Boolean);
     if (!words.every((word) => game.search.includes(word))) return false;
     if (state.fav && !game.fav) return false;
+    if (state.easy && !isBeginnerGame(game)) return false;
     if (state.players === MANY_PLAYERS && !game.players.some((n) => n >= MANY_PLAYERS)) return false;
     if (state.players && state.players !== MANY_PLAYERS && !game.players.includes(state.players)) return false;
     if (state.played === 'yes' && !game.played) return false;

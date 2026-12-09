@@ -19,7 +19,6 @@ import {
     PLAYER_CHOICES, MANY_PLAYERS, TIME_CHOICES, TIME_LABELS, WEIGHT_CHOICES, WEIGHT_LABELS,
     normalize, compareByReading, hasReading
 } from './portal/filter.js';
-import { newIssueUrl } from './portal/links.js';
 import { writeFeedbackPage } from './feedback/page.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -118,12 +117,39 @@ const filters = [
 writeFileSync(join(site, 'games.json'), JSON.stringify(entries.filter(entry => entry.online)
     .map(({ game, name }) => ({ game, name, online: true }))) + '\n');
 
+// 入口のページのアイコン（「遊」の字。#68）とホーム画面の名前。アイコンは scripts/portal/icons/ に作ってある
+// 字の形は M PLUS Rounded 1c ExtraBold（SIL Open Font License）から path にしたもの
+// 作り直すとき: scripts/portal/icon-art.svg を packages/puzzle-kit/tools/icons.mjs の makeIcons に渡す（背景 #f2693a、publicDir は scripts/portal/icons）
+cpSync(join(root, 'scripts', 'portal', 'icons'), site, { recursive: true });
+writeFileSync(join(site, 'manifest.webmanifest'), JSON.stringify({
+    name: 'あそびば',
+    short_name: 'あそびば',
+    description: 'ブラウザで遊べるボードゲーム・カードゲーム・パズルの遊び場',
+    lang: 'ja',
+    start_url: './',
+    scope: './',
+    display: 'standalone',
+    background_color: '#f4f1ea',
+    theme_color: '#f2693a',
+    icons: [
+        { src: 'icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+        { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+        { src: 'icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+        { src: 'favicon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' }
+    ]
+}, null, 4) + '\n');
+
 writeFileSync(join(site, 'index.html'), `<!DOCTYPE html>
 <html lang="ja">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>web-games</title>
+    <title>あそびば</title>
+    <link rel="icon" href="favicon.svg" type="image/svg+xml">
+    <link rel="icon" href="favicon.png" type="image/png" sizes="64x64">
+    <link rel="apple-touch-icon" href="apple-touch-icon.png">
+    <link rel="manifest" href="manifest.webmanifest">
+    <meta name="apple-mobile-web-app-title" content="あそびば">
     <style>
         :root { color-scheme: light dark; --bg: #f4f1ea; --fg: #1f1d1a; --card: #fff; --muted: #6b665d; --line: #d9d3c7; --accent: #2f6fd0; --on-accent: #fff; --star: #e0a100; }
         @media (prefers-color-scheme: dark) { :root { --bg: #16151a; --fg: #ece8e1; --card: #23222a; --muted: #a09a90; --line: #3a3842; --accent: #7aa7ff; --on-accent: #10131a; --star: #ffc940; } }
@@ -275,9 +301,9 @@ writeFileSync(join(site, 'index.html'), `<!DOCTYPE html>
 <body>
     <header>
         <div class="head-row">
-            <h1>web-games</h1>
+            <h1>あそびば</h1>
             <div class="toolbar">
-                <a class="tool" href="${escapeHtml(newIssueUrl())}" target="_blank" rel="noopener" title="要望・不具合を GitHub の Issue に書く（新しいタブ）" aria-label="要望・不具合"><span class="long">要望・不具合</span><span class="short">要望</span></a>
+                <a class="tool" href="feedback/" title="要望・不具合を送る" aria-label="要望・不具合"><span class="long">要望・不具合</span><span class="short">要望</span></a>
                 <div id="account" class="account" hidden>
                     <button type="button" id="login-open" class="tool primary">ログイン</button>
                     <span id="account-user" hidden>
@@ -324,6 +350,7 @@ writeFileSync(join(site, 'index.html'), `<!DOCTYPE html>
             <div class="actions">
                 <button type="button" id="filter-toggle" class="toggle" aria-expanded="false" aria-controls="filter-groups">絞り込み<span id="filter-count"></span></button>
                 <button type="button" id="fav-filter" aria-pressed="false" title="お気に入りにしたゲームだけを出す">★ お気に入り</button>
+                <button type="button" id="easy-filter" aria-pressed="false" title="プレイ時間が短く、ルールがわかりやすいゲームだけを出す">初心者向け</button>
                 <button type="button" id="filter-clear" class="reset" hidden>解除</button>
             </div>
             <p id="count" aria-live="polite"></p>
@@ -362,7 +389,7 @@ ${cards}
 `);
 
 // GitHub のアカウントなしで要望・不具合を送るページ _site/feedback/（scripts/feedback/。docs/feedback.md）
-writeFeedbackPage(site);
+writeFeedbackPage(site, { games: entries.map(({ game, name }) => ({ game, name })) });
 
 console.log(`${entries.length} 本を _site/ に集めました`);
 const unread = entries.filter((e) => !hasReading(e.name, e.aliases)).map((e) => e.game);

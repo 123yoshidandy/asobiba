@@ -3,12 +3,13 @@ import { cpSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DEPLOYED_STATS_URL } from '../../packages/netplay-kit/client/user-stats.js';
-import { ISSUE_TITLE_PREFIX, newIssueUrl } from '../portal/links.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const escapeHtml = (text) => String(text).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
-export function feedbackPageHtml({ apiUrl = DEPLOYED_STATS_URL } = {}) {
+// games: [{ game, name }]（一覧と同じ並び）。先頭の「全般」は、ゲームを限らない要望・不具合
+export function feedbackPageHtml({ apiUrl = DEPLOYED_STATS_URL, games = [] } = {}) {
+    const gameOptions = games.map(({ game, name }) => `<option value="${escapeHtml(game)}">${escapeHtml(name)}</option>`).join('');
     return `<!DOCTYPE html>
 <html lang="ja" data-api="${escapeHtml(apiUrl)}">
 <head>
@@ -16,7 +17,9 @@ export function feedbackPageHtml({ apiUrl = DEPLOYED_STATS_URL } = {}) {
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex">
     <meta name="color-scheme" content="light dark">
-    <title>要望・不具合を送る - web-games</title>
+    <title>要望・不具合を送る - あそびば</title>
+    <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+    <link rel="icon" href="../favicon.png" type="image/png" sizes="64x64">
     <style>
         :root { --bg: #f5f6f8; --card: #fff; --fg: #1d2026; --muted: #5d6572; --line: #cfd4dc; --accent: #2457c5; --on-accent: #fff; --ok: #1b7a3a; --error: #b3261e; }
         @media (prefers-color-scheme: dark) { :root { --bg: #14171c; --card: #1e232b; --fg: #e8eaee; --muted: #a0a8b5; --line: #3a4250; --accent: #7aa2ff; --on-accent: #0c1220; --ok: #6fd391; --error: #ff8a80; } }
@@ -31,14 +34,13 @@ export function feedbackPageHtml({ apiUrl = DEPLOYED_STATS_URL } = {}) {
         fieldset { border: 0; margin: 0; padding: 0; }
         .req { color: var(--error); font-weight: 400; font-size: 0.8rem; }
         .count { float: right; font-weight: 400; font-size: 0.75rem; color: var(--muted); }
-        input[type=text], textarea { width: 100%; margin-top: 4px; font: inherit; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: inherit; }
+        input[type=text], textarea, select { width: 100%; margin-top: 4px; font: inherit; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: inherit; }
         textarea { min-height: 9em; resize: vertical; }
         input:focus-visible, textarea:focus-visible, button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
         .kinds { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
         .kinds label { display: inline-flex; align-items: center; gap: 6px; font-weight: 400; min-height: 44px; padding: 0 14px; border: 1px solid var(--line); border-radius: 999px; cursor: pointer; }
         .kinds input { margin: 0; width: 18px; height: 18px; }
-        #game-row { margin: 0; font-size: 0.95rem; }
-        #game-row[hidden] { display: none; }
+        select { min-height: 44px; }
         .trap { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
         .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
         button { font: inherit; font-weight: 600; min-height: 44px; padding: 0 24px; border-radius: 10px; border: 1px solid var(--accent); background: var(--accent); color: var(--on-accent); cursor: pointer; }
@@ -52,9 +54,12 @@ export function feedbackPageHtml({ apiUrl = DEPLOYED_STATS_URL } = {}) {
 <body>
     <main>
         <h1>要望・不具合を送る</h1>
-        <p class="note">GitHub のアカウントがなくても送れます。送った内容は、しばらくすると GitHub の Issue（${escapeHtml(ISSUE_TITLE_PREFIX)}）になり、だれでも読めるようになります。名前やメールアドレスなど、公開したくないことは書かないでください。</p>
+        <p class="note">送った内容は公開されます。名前など、公開したくないことは書かないでください。</p>
         <form id="feedback-form" novalidate>
-            <p id="game-row" hidden>ゲーム: <strong id="game-name"></strong></p>
+            <div>
+                <label for="game">ゲーム</label>
+                <select id="game" name="game"><option value="">全般（ゲームを限らない）</option>${gameOptions}</select>
+            </div>
             <fieldset>
                 <legend>種別</legend>
                 <div class="kinds">
@@ -71,11 +76,6 @@ export function feedbackPageHtml({ apiUrl = DEPLOYED_STATS_URL } = {}) {
                 <label for="body">くわしく<span class="count" id="body-count"></span></label>
                 <textarea id="body" name="body" maxlength="4000" placeholder="何をしたら、どうなりましたか（不具合）／どうなってほしいですか（要望）。機種や、使っているブラウザも書くと助かります"></textarea>
             </div>
-            <div>
-                <label for="contact">連絡先（なくてもかまいません）<span class="count" id="contact-count"></span></label>
-                <input type="text" id="contact" name="contact" maxlength="100" autocomplete="off">
-                <p class="note">書くと Issue にそのまま載り、だれでも読めます。</p>
-            </div>
             <div class="trap" aria-hidden="true">
                 <label for="website">このままにしてください</label>
                 <input type="text" id="website" name="website" tabindex="-1" autocomplete="off">
@@ -85,7 +85,7 @@ export function feedbackPageHtml({ apiUrl = DEPLOYED_STATS_URL } = {}) {
                 <p id="status" role="status" aria-live="polite"></p>
             </div>
         </form>
-        <p class="links"><a id="back" href="../">ゲームの一覧にもどる</a>　／　GitHub のアカウントがある人は、<a href="${escapeHtml(newIssueUrl())}" target="_blank" rel="noopener">GitHub で直接書く</a>こともできます</p>
+        <p class="links"><a id="back" href="../">ゲームの一覧にもどる</a></p>
     </main>
     <script type="module" src="client.js"></script>
 </body>

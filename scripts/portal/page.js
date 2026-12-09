@@ -15,6 +15,7 @@ const groups = document.getElementById('filter-groups');
 const clear = document.getElementById('filter-clear');
 const chips = [...panel.querySelectorAll('button[data-key]')];
 const favFilter = document.getElementById('fav-filter');
+const easyFilter = document.getElementById('easy-filter');
 const emptyText = document.getElementById('empty-text');
 const genres = chips.filter((b) => b.dataset.key === 'genre' && b.dataset.value).map((b) => b.dataset.value);
 
@@ -113,6 +114,7 @@ const render = () => {
     }
     if (input.value !== state.q) input.value = state.q;
     favFilter.setAttribute('aria-pressed', String(state.fav));
+    easyFilter.setAttribute('aria-pressed', String(state.easy));
     emptyText.textContent = state.fav && favs.size === 0
         ? 'お気に入りはまだありません。カードの ☆ を押すと足せます'
         : '条件に合うゲームはありません';
@@ -150,6 +152,7 @@ for (const chip of chips) {
 
 toggle.addEventListener('click', () => update({ open: !state.open }));
 favFilter.addEventListener('click', () => update({ fav: !state.fav }));
+easyFilter.addEventListener('click', () => update({ easy: !state.easy }));
 
 for (const card of cards) {
     card.star.hidden = false;
