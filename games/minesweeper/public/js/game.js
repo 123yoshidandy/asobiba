@@ -1,0 +1,261 @@
+/**
+ * マインスイーパーのルール（DOM に触れない。乱数はシード付きだけ）
+ *
+ * マスは 0〜(cols*rows-1) の整数（行 * cols + 列）。盤は level（初級・中級・上級）で決まる
+ * 地雷の置き方は layout（シード）と、最初に開けたマス（start）で決まる。start とそのまわり8マスには地雷を置かない
+ *   ふつうのゲーム：最初に開けたマスが start になる（それまで地雷はない。最初の1手で地雷を踏まない）
+ *   今日の問題など：作るときに start を渡し、そのマスを開けた状態で始める
+ * 操作（command）はすべて applyCommand に通す：
+ *   { type: 'open', i, layout? }   マスを開く。最初の1手だけ、地雷の置き方のシード layout を添えられる（省くと game.seed）
+ *   { type: 'mark', i, mark }      印を付ける・外す（0 なし・1 旗・2 はてな）
+ *   { type: 'chord', i }           数字のマスのまわりを一度に開ける（まわりの旗の数が数字と同じときだけ）
+ * 局面は、シード・level・start・layout・操作の列から再現できる（replay）。「元に戻す」は、最後の操作を除いて再現する
+ */
+
+import { createRandom, shuffle } from './random.js';
+
+export const LEVELS = {
+    beginner: { id: 'beginner', label: '初級', cols: 9, rows: 9, mines: 10 },
+    intermediate: { id: 'intermediate', label: '中級', cols: 16, rows: 16, mines: 40 },
+    expert: { id: 'expert', label: '上級', cols: 30, rows: 16, mines: 99 }
+};
+export const LEVEL_IDS = Object.keys(LEVELS);
+export const normalizeLevel = (id) => (Object.hasOwn(LEVELS, id) ? id : 'beginner');
+
+export const MARK_NONE = 0;
+export const MARK_FLAG = 1;
+export const MARK_QUESTION = 2;
+
+// 同じ問題の候補を順に作るためのシード（base と番号から決まる。運に頼らず解ける盤を探すときに使う）
+export function mixSeed(base, index) {
+    let h = (base ^ Math.imul(index + 1, 0x9E3779B1)) >>> 0;
+    h = Math.imul(h ^ (h >>> 16), 0x85EBCA6B) >>> 0;
+    h = Math.imul(h ^ (h >>> 13), 0xC2B2AE35) >>> 0;
+    return (h ^ (h >>> 16)) >>> 0;
+}
+
+// 文字列（日付など）からシードを作る
+export function seedFromText(text) {
+    let h = 2166136261;
+    for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619) >>> 0;
+    return h >>> 0;
+}
+
+// 盤の大きさごとの、各マスのとなり（8方向）。同じ大きさの盤では使い回す
+const NEIGHBOR_CACHE = new Map();
+export function neighborsOf(cols, rows) {
+    const key = `${cols}x${rows}`;
+    let table = NEIGHBOR_CACHE.get(key);
+    if (!table) {
+        table = [];
+        for (let y = 0; y < rows; y++) {
+            for (let x = 0; x < cols; x++) {
+                const list = [];
+                for (let dy = -1; dy <= 1; dy++) {
+                    for (let dx = -1; dx <= 1; dx++) {
+                        const nx = x + dx;
+                        const ny = y + dy;
+                        if ((dx || dy) && nx >= 0 && nx < cols && ny >= 0 && ny < rows) list.push(ny * cols + nx);
+                    }
+                }
+                table.push(list);
+            }
+        }
+        NEIGHBOR_CACHE.set(key, table);
+    }
+    return table;
+}
+
+// シードから決まる、盤の中のマス（今日の問題の、最初に開けるマスを決める）
+export function randomCell(level, seed) {
+    const { cols, rows } = LEVELS[normalizeLevel(level)];
+    return Math.floor(createRandom(seed)() * cols * rows);
+}
+
+// 地雷の置き方（0・1 の配列）。start とそのまわりには置かない。layout が同じなら、同じ置き方
+export function makeMines(level, layout, start) {
+    const { cols, rows, mines } = LEVELS[normalizeLevel(level)];
+    const nb = neighborsOf(cols, rows);
+    const safe = new Set([start, ...nb[start]]);
+    const pool = [];
+    for (let i = 0; i < cols * rows; i++) if (!safe.has(i)) pool.push(i);
+    shuffle(pool, createRandom(layout));
+    const out = new Array(cols * rows).fill(0);
+    for (let k = 0; k < mines; k++) out[pool[k]] = 1;
+    return out;
+}
+
+// 地雷の置き方から、各マスのとなりの地雷の数
+export function countNumbers(cols, rows, mines) {
+    const nb = neighborsOf(cols, rows);
+    return mines.map((_, i) => nb[i].reduce((sum, j) => sum + mines[j], 0));
+}
+
+// 数字が 0 のマスをたどって開く。開いたマスの番号を返す（旗の付いたマスは開かない）
+function flood(game, from, out) {
+    const nb = neighborsOf(game.cols, game.rows);
+    const stack = [from];
+    while (stack.length) {
+        const i = stack.pop();
+        if (game.opened[i] || game.marks[i] === MARK_FLAG || game.mines[i]) continue;
+        game.opened[i] = 1;
+        game.marks[i] = MARK_NONE;
+        game.openedCount++;
+        out.push(i);
+        if (game.numbers[i] === 0) for (const j of nb[i]) if (!game.opened[j]) stack.push(j);
+    }
+}
+
+function placeMines(game, layout, start) {
+    game.start = start;
+    game.mines = makeMines(game.level, layout, start);
+    game.numbers = countNumbers(game.cols, game.rows, game.mines);
+    game.status = 'playing';
+}
+
+/**
+ * 新しい局面。start を渡すと、そのマスを開けた状態で始まる（layout は地雷の置き方のシード。省くと seed）
+ * start を渡さなければ、最初の open で地雷を置く（status は 'ready'）
+ */
+export function createGame({ seed, level = 'beginner', start = null, layout = null }) {
+    const id = normalizeLevel(level);
+    const { cols, rows, mines } = LEVELS[id];
+    const cells = cols * rows;
+    const game = {
+        seed: seed >>> 0,
+        level: id,
+        cols,
+        rows,
+        mineCount: mines,
+        fixedStart: start, // 作るときに渡した start（ふつうのゲームは null）
+        start: null, // 地雷を置くときの、最初に開けたマス
+        layout: start === null ? null : (layout ?? seed) >>> 0,
+        mines: null, // 地雷の置き方（最初の1手まで null）
+        numbers: null, // となりの地雷の数
+        opened: new Array(cells).fill(0),
+        marks: new Array(cells).fill(MARK_NONE),
+        openedCount: 0,
+        status: 'ready', // 'ready'（地雷はまだない）・'playing'・'won'・'lost'
+        lost: -1, // 地雷を踏んだマス
+        commands: []
+    };
+    if (start !== null) {
+        if (!Number.isInteger(start) || start < 0 || start >= cells) throw new Error('start が盤の外です');
+        placeMines(game, game.layout, start);
+        flood(game, start, []);
+    }
+    return game;
+}
+
+export const cloneGame = (game) => ({
+    ...game,
+    mines: game.mines && game.mines.slice(),
+    numbers: game.numbers && game.numbers.slice(),
+    opened: game.opened.slice(),
+    marks: game.marks.slice(),
+    commands: game.commands.slice()
+});
+
+const isCell = (game, i) => Number.isInteger(i) && i >= 0 && i < game.cols * game.rows;
+
+// 操作が通らない理由（通るなら null）
+export function commandError(game, command) {
+    if (!command || typeof command !== 'object') return '操作の形が正しくありません';
+    if (game.status === 'won' || game.status === 'lost') return 'ゲームは終わっています';
+    if (!isCell(game, command.i)) return 'マスが盤の外です';
+    const { i } = command;
+    switch (command.type) {
+        case 'open':
+            if (game.opened[i]) return 'もう開いています';
+            if (game.marks[i] === MARK_FLAG) return '旗が立っています';
+            if (command.layout !== undefined && (!Number.isInteger(command.layout) || command.layout < 0)) return '地雷の置き方が正しくありません';
+            return null;
+        case 'mark':
+            if (game.opened[i]) return '開いたマスには印を付けられません';
+            if (![MARK_NONE, MARK_FLAG, MARK_QUESTION].includes(command.mark)) return '印の種類が正しくありません';
+            if (game.marks[i] === command.mark) return 'もう同じ印です';
+            return null;
+        case 'chord': {
+            if (!game.opened[i] || !game.numbers[i]) return '数字のマスではありません';
+            const around = neighborsOf(game.cols, game.rows)[i];
+            if (around.filter(j => game.marks[j] === MARK_FLAG).length !== game.numbers[i]) return '旗の数が数字と合いません';
+            if (!around.some(j => !game.opened[j] && game.marks[j] !== MARK_FLAG)) return '開くマスがありません';
+            return null;
+        }
+        default:
+            return '知らない操作です';
+    }
+}
+
+// 記録に残す形（余計な項目を落とす）
+function normalized(command) {
+    if (command.type === 'mark') return { type: 'mark', i: command.i, mark: command.mark };
+    if (command.type === 'open' && command.layout !== undefined) return { type: 'open', i: command.i, layout: command.layout };
+    return { type: command.type, i: command.i };
+}
+
+/**
+ * 操作を打つ（game を書き換える）。返り値：{ ok: true, events } か { ok: false, error }
+ * events：{ type: 'open', cells: [開いたマス] }・{ type: 'mark', i, mark }・{ type: 'boom', i }・{ type: 'win' }
+ */
+export function applyCommand(game, command) {
+    const error = commandError(game, command);
+    if (error) return { ok: false, error };
+    const events = [];
+    const { i } = command;
+    if (command.type === 'mark') {
+        game.marks[i] = command.mark;
+        events.push({ type: 'mark', i, mark: command.mark });
+    } else {
+        // 最初の open だけ、ここで地雷を置く（chord は、開いたマスにしか打てないので、置いたあと）
+        if (game.mines === null) placeMines(game, command.layout ?? game.seed, i);
+        const targets = command.type === 'open'
+            ? [i]
+            : neighborsOf(game.cols, game.rows)[i].filter(j => !game.opened[j] && game.marks[j] !== MARK_FLAG);
+        const cells = [];
+        for (const target of targets) {
+            if (game.opened[target]) continue;
+            if (game.mines[target]) {
+                if (game.lost < 0) game.lost = target;
+                continue;
+            }
+            flood(game, target, cells);
+        }
+        events.push({ type: 'open', cells, chord: command.type === 'chord' });
+        if (game.lost >= 0) {
+            game.status = 'lost';
+            events.push({ type: 'boom', i: game.lost });
+        } else if (game.openedCount === game.cols * game.rows - game.mineCount) {
+            game.status = 'won';
+            events.push({ type: 'win' });
+        }
+    }
+    game.commands.push(normalized(command));
+    return { ok: true, events };
+}
+
+// 記録（seed・level・start（作るときに渡したもの）・layout・commands）から局面を再現する。正しくない操作があれば投げる
+export function replay({ seed, level, start = null, layout = null, commands }) {
+    const game = createGame({ seed, level, start, layout });
+    for (const command of commands) {
+        const result = applyCommand(game, command);
+        if (!result.ok) throw new Error(`記録の操作が通りません：${result.error}`);
+    }
+    return game;
+}
+
+// 最後の操作を戻した局面（戻す操作がなければ null）
+export function undo(game) {
+    if (!game.commands.length) return null;
+    return replay({ seed: game.seed, level: game.level, start: game.fixedStart, layout: game.layout, commands: game.commands.slice(0, -1) });
+}
+
+// 立てた旗の数と、残りの地雷の数（旗を立てすぎると負になる）
+export function flagCount(game) {
+    return game.marks.reduce((sum, mark) => sum + (mark === MARK_FLAG ? 1 : 0), 0);
+}
+export const minesLeft = (game) => game.mineCount - flagCount(game);
+
+// 遊びの中の問い合わせ：マスの行・列
+export const cellRow = (game, i) => Math.floor(i / game.cols);
+export const cellCol = (game, i) => i % game.cols;
