@@ -7,7 +7,7 @@ import { join, dirname } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { build } from 'esbuild';
-import { createFeedbackHandler, MemoryFeedbackStore, normalizeFeedback, cleanText, LIMITS } from '../server/src/feedback.js';
+import { createFeedbackHandler, MemoryFeedbackStore, normalizeFeedback, cleanText, LIMITS, PER_IP_PER_DAY, ALL_PER_DAY } from '../server/src/feedback.js';
 import { buildPayload, submitFeedback } from './feedback/client.js';
 import { feedbackPageHtml } from './feedback/page.mjs';
 
@@ -72,20 +72,20 @@ test('同じ内容の送り直しは1件だけ。内容が違えば別の件', a
     assert.equal(stored(store).length, 2);
 });
 
-test('1つのIPは1日5件まで。6件目は429で、日が変われば送れる。IPをそのまま保存しない', async () => {
+test(`1つのIPは1日${PER_IP_PER_DAY}件まで。超えたら429で、日が変われば送れる。IPをそのまま保存しない`, async () => {
     const { store, post, advance } = setup();
-    for (let i = 0; i < 5; i += 1) assert.equal((await post({ title: `t${i}` })).statusCode, 200);
-    assert.equal((await post({ title: 't5' })).statusCode, 429);
-    assert.equal((await post({ title: 't5' }, { ip: '203.0.113.2' })).statusCode, 200);
-    assert.equal(stored(store).length, 6);
+    for (let i = 0; i < PER_IP_PER_DAY; i += 1) assert.equal((await post({ title: `t${i}` })).statusCode, 200);
+    assert.equal((await post({ title: 'over' })).statusCode, 429);
+    assert.equal((await post({ title: 'other' }, { ip: '203.0.113.2' })).statusCode, 200);
+    assert.equal(stored(store).length, PER_IP_PER_DAY + 1);
     assert.ok(![...store.items.keys()].some((key) => key.includes('203.0.113')));
     advance(24 * 60 * 60 * 1000);
     assert.equal((await post({ title: 't5' })).statusCode, 200);
 });
 
-test('全体も1日100件まで（IPを変えても超えられない）', async () => {
+test(`全体も1日${ALL_PER_DAY}件まで（IPを変えても超えられない）`, async () => {
     const { post } = setup();
-    for (let i = 0; i < 100; i += 1) assert.equal((await post({ title: `t${i}` }, { ip: `10.0.${Math.floor(i / 250)}.${i % 250}` })).statusCode, 200, String(i));
+    for (let i = 0; i < ALL_PER_DAY; i += 1) assert.equal((await post({ title: `t${i}` }, { ip: `10.0.${Math.floor(i / 250)}.${i % 250}` })).statusCode, 200, String(i));
     assert.equal((await post({ title: 'over' }, { ip: '10.9.9.9' })).statusCode, 429);
 });
 

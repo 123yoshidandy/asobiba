@@ -13,8 +13,8 @@ import { isGameName } from 'netplay-kit/server/game-name.js';
 export const LIMITS = { title: 100, body: 4000, contact: 100 };
 export const KINDS = ['bug', 'request', 'other'];
 const MAX_REQUEST_LENGTH = 12_000; // 本文の上限（JSON の飾りと、\u の書き方の分を見込む）
-const PER_IP_PER_DAY = 5;
-const ALL_PER_DAY = 100; // 全体の上限。荒らされても Issue を埋め尽くされない
+export const PER_IP_PER_DAY = 100;
+export const ALL_PER_DAY = 1000; // 全体の上限。荒らされても Issue を埋め尽くされない
 const PENDING_TTL_SECONDS = 30 * 24 * 60 * 60; // Issue にならなかった受け付けを残す長さ
 const DAY_SECONDS = 24 * 60 * 60;
 const HEADERS = {
