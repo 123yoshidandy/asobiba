@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#3a1f24">
+    <title>こいこい</title>
+    <link rel="icon" href="favicon.svg" type="image/svg+xml">
+    <link rel="icon" href="favicon.png" type="image/png" sizes="64x64">
+    <link rel="apple-touch-icon" href="apple-touch-icon.png">
+    <link rel="manifest" href="manifest.webmanifest">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black">
+    <meta name="apple-mobile-web-app-title" content="こいこい">
+    <link rel="stylesheet" href="./css/style.css">
+</head>
+<body>
+    <div id="symbols"></div>
+    <main id="app">
+        <!-- タイトル画面 -->
+        <section id="screen-title" class="screen">
+            <div class="title-art" id="title-art" aria-hidden="true"></div>
+            <h1 class="logo">こいこい</h1>
+            <p class="subtitle">花札</p>
+            <div class="setup">
+                <div class="row"><span class="row-label">CPU</span>
+                    <div class="segment" id="level" role="radiogroup" aria-label="CPU の強さ"></div>
+                </div>
+                <div class="row"><span class="row-label">回数</span>
+                    <div class="segment" id="rounds" role="radiogroup" aria-label="回数"></div>
+                </div>
+                <div class="row"><span class="row-label">花見・月見</span>
+                    <div class="segment" id="sake" role="radiogroup" aria-label="花見で一杯・月見で一杯"></div>
+                </div>
+                <div class="buttons">
+                    <button id="start" class="btn primary">ゲーム開始</button>
+                    <button id="resume" class="btn secondary" hidden>続きから</button>
+                    <!-- オンライン対戦の接続先がないとき（デプロイ前の公開ページ）は隠す -->
+                    <button type="button" id="online-button" class="btn secondary" hidden>オンラインで遊ぶ</button>
+                </div>
+                <div class="title-links">
+                    <button id="open-help-title" class="icon-btn" aria-label="遊び方" title="遊び方"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.2 9a2.8 2.8 0 0 1 5.5.8c0 1.8-2.7 2.2-2.7 3.7"/><path d="M12 16.5h.01"/></svg></button>
+                    <button type="button" class="icon-btn sound-toggle" aria-pressed="true" aria-label="サウンド" title="サウンド"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/><path class="sound-off" d="M3 3l18 18"/></svg></button>
+                    <a class="icon-btn portal-link" href="../" aria-label="ゲーム一覧" title="ゲーム一覧"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></a>
+                </div>
+            </div>
+        </section>
+
+        <!-- ゲーム画面 -->
+        <section id="screen-game" class="screen" hidden>
+            <div class="topbar">
+                <button id="home" class="icon-btn" aria-label="ホーム" title="ホーム">
+                    <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg>
+                </button>
+                <span id="round-info" class="round-info"></span>
+                <button type="button" id="hint" class="icon-btn" aria-label="ヒント" title="おすすめの手"><svg class="line-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/></svg></button>
+                <button type="button" id="open-log" class="icon-btn" aria-label="履歴" title="履歴"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6h14M5 12h14M5 18h9"/></svg></button>
+                <button type="button" class="icon-btn sound-toggle" aria-pressed="true" aria-label="サウンド" title="サウンド"><svg class="line-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/><path class="sound-off" d="M3 3l18 18"/></svg></button>
+                <button id="open-help-game" class="icon-btn" aria-label="遊び方" title="遊び方">
+                    <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17.2v.1"/></svg>
+                </button>
+                <a class="icon-btn feedback-link" href="../feedback/?game=koi-koi" target="_blank" rel="noopener" aria-label="要望・不具合" title="要望・不具合"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-7 12h-2v-2h2v2zm0-4h-2V6h2v4z"/></svg></a>
+            </div>
+            <div id="opp" class="side opp"></div>
+            <div id="field" class="field">
+                <div class="stock-col"><div id="stock" class="stock"></div><div id="drawn" class="drawn-slot"></div></div>
+                <div id="field-grid" class="field-grid"></div>
+            </div>
+            <div id="me" class="side me"></div>
+            <div id="hand" class="hand"></div>
+            <div id="actions" class="actions"></div>
+        </section>
+    </main>
+
+    <!-- 1回ごとの結果 -->
+    <dialog id="round-result" class="sheet">
+        <h2 id="round-title" tabindex="-1" autofocus></h2>
+        <div id="round-body" class="round-body"></div>
+        <div class="buttons"><button id="next-round" class="btn primary">次へ</button></div>
+    </dialog>
+
+    <!-- 最後の結果 -->
+    <dialog id="result" class="sheet">
+        <h2 id="result-title" tabindex="-1" autofocus></h2>
+        <ol id="result-list" class="result-list"></ol>
+        <div class="buttons">
+            <button id="again" class="btn primary">もう一度</button>
+            <button id="result-home" class="btn secondary">ホーム</button>
+        </div>
+    </dialog>
+
+    <!-- 取った札と役 -->
+    <dialog id="yaku-dialog" class="sheet">
+        <h2 id="yaku-title" tabindex="-1" autofocus></h2>
+        <div id="yaku-body" class="yaku-body"></div>
+        <div class="buttons"><button class="btn secondary close">閉じる</button></div>
+    </dialog>
+
+    <!-- 履歴 -->
+    <dialog id="log-dialog" class="sheet">
+        <h2 tabindex="-1" autofocus>履歴</h2>
+        <ol id="log" class="log"></ol>
+        <div class="buttons"><button class="btn secondary close">閉じる</button></div>
+    </dialog>
+
+    <!-- 遊び方 -->
+    <dialog id="help" class="sheet help">
+        <div class="help-body" data-help-tabs>
+            <h2 tabindex="-1" autofocus>遊び方</h2>
+            <h3>目的</h3>
+            <p>花札48枚で遊ぶ、2人のゲームです。場の札と<strong>同じ月の札</strong>を合わせて取り、取った札で<strong>役</strong>を作ります。役の点を重ねて、決めた回数（6回か12回）の合計が多い人の勝ちです。</p>
+            <h3>札</h3>
+            <p>札は1月から12月まで、月ごとに4枚あります。左上の数字が月です。種類は、光・タネ・短冊・カスの4つです。</p>
+            <div data-pic="kinds"></div>
+            <h3>手番</h3>
+            <p>手札を1枚出します。場に同じ月の札があれば、合わせて2枚とも取ります。なければ、出した札は場に残ります。</p>
+            <div data-pic="match"></div>
+            <p>続けて、山から1枚めくります。めくった札も、同じように場の札と合わせます。</p>
+            <p>同じ月の札が場に2枚あるときは、取る1枚を選びます。3枚あるときは、4枚まとめて取ります。</p>
+            <div data-pic="choose"></div>
+            <h3>こいこい</h3>
+            <p>役ができたら、<strong>勝負</strong>で上がって点を得るか、<strong>こいこい</strong>で続けてさらに役を重ねるかを選びます。こいこいのあとに相手が先に上がると、自分の役は点にならず、相手の点が2倍になります。</p>
+            <div data-pic="koikoi"></div>
+            <p>どちらも上がらないまま手札がなくなると、その回は流れ（どちらも0点）です。</p>
+            <h3 data-tab="役">役の一覧</h3>
+            <p>光の役は、一番高いもの1つだけを数えます。ほかの役は、すべて足します。</p>
+            <div data-pic="yaku"></div>
+            <p>猪鹿蝶・赤短・青短は、決まった3枚がそろうと5点です。</p>
+            <div data-pic="yaku2"></div>
+            <p>花見で一杯・月見で一杯は、タイトル画面の設定で外せます。</p>
+            <div data-pic="yaku3"></div>
+            <p>タネ・タン・カスは、枚数がそろうと1点で、1枚増えるごとに1点ずつ増えます。</p>
+            <div data-pic="yaku4"></div>
+            <h3>点</h3>
+            <p>上がった人が、役の点の合計を得ます。合計が7点以上なら2倍。相手がこいこいをしていたら、さらに2倍です。</p>
+            <div data-pic="double"></div>
+            <p>配られた手札に、同じ月が4枚（手四）か、同じ月2枚の組が4つ（くっつき）あれば、その場で6点を得て次の回へ進みます。</p>
+            <div data-pic="teshi"></div>
+            <p>上がった人が、次の回の親（先に出す人）になります。</p>
+            <h3>操作</h3>
+            <p>手札を押して選ぶと、取れる場の札が光ります。もう一度押すか「出す」で出します。取る札を選ぶときは、場の札を押します。自分や相手の取った札を押すと、役の進み具合を見られます。</p>
+        </div>
+        <div class="buttons"><button class="btn secondary close">閉じる</button></div>
+    </dialog>
+
+    <div id="banner" class="banner" aria-hidden="true"></div>
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+    <script type="module" src="./js/music.js"></script>
+    <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/help-tabs/help-tabs.js"></script>
+</body>
+</html>
