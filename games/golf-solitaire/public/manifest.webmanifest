@@ -1,0 +1,19 @@
+{
+    "name": "ゴルフ",
+    "short_name": "ゴルフ",
+    "description": "トランプの1人用のソリティア。7列の札を、捨て札と1つ違いの数で取って、残りを減らす。9ホールのラウンド、解ける配置だけ、今日の問題、ヒントつき",
+    "lang": "ja",
+    "start_url": "./",
+    "scope": "./",
+    "display": "fullscreen",
+    "display_override": ["fullscreen", "standalone"],
+    "orientation": "portrait",
+    "background_color": "#0f3b2c",
+    "theme_color": "#1d6045",
+    "icons": [
+        { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+        { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+        { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+        { "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+    ]
+}

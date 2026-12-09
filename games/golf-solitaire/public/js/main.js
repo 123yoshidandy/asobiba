@@ -1,0 +1,24 @@
+/**
+ * ゴルフ・ソリティアの起動
+ */
+
+import UI from './ui.js';
+import { solve } from './solver.js';
+import { preventZoom, registerServiceWorker } from './pwa.mjs';
+
+// 画面を拡大させない（ふつうは style.css の touch-action で止まる。古い iOS は gesturestart を止める）
+preventZoom();
+
+const ui = new UI();
+ui.showTitle();
+
+// 確かめるときに、ページの外から状態を見られるようにする（debugSolve は、ソルバーの手順で上がりまで進める）
+window.__app = ui;
+ui.debugSolve = (leave = 0) => {
+    const { commands } = solve(ui.game, { maxNodes: 400000 });
+    commands.slice(0, commands.length - leave).forEach(command => ui.play(command, { quiet: true }));
+    return commands.length;
+};
+
+// ホーム画面に置いて、オフラインでも開けるようにする（PWA）
+registerServiceWorker();
