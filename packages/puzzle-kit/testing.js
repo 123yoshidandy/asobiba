@@ -133,6 +133,27 @@ export function testPuzzleType(type, { plan = PLAN } = {}) {
                 expect(type.applyInput(puzzle, initial, input)).toBe(initial);
             });
         });
+
+        // 遊び方の図（なくてもよい）。図の ○・✕ と、種類の判定が食い違わないこと
+        if (type.examples !== undefined) {
+            it('遊び方の図（examples）は 4〜8場面で、○ の例はまちがいがなく、✕ の例はまちがいがあるか解けていない', () => {
+                expect(Array.isArray(type.examples)).toBe(true);
+                expect(type.examples.length).toBeGreaterThanOrEqual(4);
+                expect(type.examples.length).toBeLessThanOrEqual(8);
+                type.examples.forEach((example, i) => {
+                    const name = `examples[${i}]`;
+                    expect(typeof example.caption === 'string' && example.caption.length > 0, `${name}.caption`).toBe(true);
+                    expect([undefined, 'ok', 'ng'], `${name}.verdict`).toContain(example.verdict);
+                    if (example.rule !== undefined) expect(example.rule >= 0 && example.rule < type.rules.length, `${name}.rule`).toBe(true);
+                    if (example.size !== undefined) expect(example.size[0] <= 180 && example.size[1] <= 200, `${name}.size`).toBe(true);
+                    expect(clone(example.puzzle), `${name}.puzzle は JSON にできる`).toEqual(example.puzzle);
+                    const result = type.check(example.puzzle, deepFreeze(clone(example.state)));
+                    if (example.verdict === 'ok') expect(result.errors, `${name} は ○ なのにまちがいがある`).toEqual([]);
+                    if (example.verdict === 'ng') expect(result.errors.length > 0 || !result.solved, `${name} は ✕ なのに解けている`).toBe(true);
+                    if (example.solved) expect(result.solved, `${name} は解けているはず`).toBe(true);
+                });
+            });
+        }
     });
 }
 

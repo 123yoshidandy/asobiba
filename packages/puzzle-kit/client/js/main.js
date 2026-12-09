@@ -14,7 +14,7 @@ import { solvedBy, nextIndex, totalOf, RACE_COUNTS } from './race.js';
 import { createRandom, createSeed, hashSeed } from './random.js';
 import { normalizeStats, recordFree, recordAttack, recordDaily, recordOnline, dailyStreak } from './stats.js';
 import { dailyStatus, dailyDone, dailyShareText, dateLabel } from './daily.js';
-import { helpHtml } from './help.js';
+import { helpHtml, renderHelpPictures } from './help.js';
 import * as store from './storage.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
@@ -807,6 +807,7 @@ function goHome() {
 
 function setup() {
     $('help').innerHTML = helpHtml();
+    renderHelpPictures($('help'));
 
     // 動きの速さ：CSS のアニメーションの長さに倍率を掛け、「なし」なら動かさない
     const applyScale = () => document.documentElement.style.setProperty('--motion-scale', String(Motion.speedScale()));

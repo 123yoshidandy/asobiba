@@ -1,19 +1,23 @@
 /**
- * 遊び方の中身（種類の rules・controls・difficulties と、遊び方の種類の説明）
+ * 遊び方の中身（種類の rules・controls・difficulties と、遊び方の種類の説明）。ルールの例の図は help-pictures.js
  */
 
 import { PUZZLE_TYPE, DIFFICULTIES } from './puzzles/registry.js';
 import { HINT_PENALTY_MS } from './session.js';
 import { WRONG_PENALTY_MS } from './race.js';
+import { examplesHtml, renderExamples } from './help-pictures.js';
 
 const escape = (text) => String(text).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+
+// ルールの例の図（種類の examples）を、helpHtml() を入れた要素の中に描く
+export const renderHelpPictures = (root) => renderExamples(root, PUZZLE_TYPE);
 
 export function helpHtml() {
     const type = PUZZLE_TYPE;
     const hint = HINT_PENALTY_MS / 1000;
     return `
         <h3>ルール</h3>
-        ${type.rules.map(text => `<p>${escape(text)}</p>`).join('')}
+        ${type.rules.map((text, i) => `<p>${escape(text)}</p>${examplesHtml(type, i)}`).join('')}
         <h3>操作</h3>
         <p>${escape(type.controls)}</p>
         <p class="sizes">${DIFFICULTIES.map(d => `${d.label} ${escape(type.difficulties[d.id])}`).join('・')}</p>

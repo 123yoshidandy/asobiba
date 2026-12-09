@@ -20,6 +20,7 @@
 | `client/js/result-hook.js` | 遊びが終わったときの知らせの入口 `onGameResult(info)`（1問・組・レースが終わるたびに1回）。サイト全体の利用者ごとの記録は、ここだけでつなぐ |
 | `client/js/stats.js` | 端末の記録（フリーの最短・タイムアタックの自己ベスト・今日のパズルの連続・オンラインの回数） |
 | `client/js/storage.js`・`music.js`・`help.js`・`random.js` | 保存・音・遊び方の中身・シード付きの乱数 |
+| `client/js/help-pictures.js` | 遊び方の図。種類の `examples`（ルールの例の小さな盤面）を、ルールの段落のあとに種類の `render`（読むだけ）で描く。○・✕ の印は文字で、まちがいの印と完成の色は種類の `check` から付ける |
 | `client/js/puzzles/registry.js` | ゲームの種類（`js/game.js` の `type`）を引く。**種類の形の決まりは、このファイルの先頭のコメント** |
 | `client/js/puzzles/common/dom.js` | 種類の画面で使う道具（`injectStyle`・`el`・`svg`・`observeSize`・`cellAt`） |
 | `client/css/style.css` | 共通の見た目。色は変数で、ゲームの `css/theme.css` が上書きする。種類の画面の道具のボタンは `class="tool"` と `aria-pressed` |
@@ -61,7 +62,7 @@ node packages/puzzle-kit/scripts/sync.mjs check --all         # puzzle-kit.lock.
 
 | 関数 | 確かめること |
 |---|---|
-| `testPuzzleType(type)` | 種類の共通の決まり：同じシードなら同じ問題・作る時間（この PC で、やさしい 200ms・ふつう 400ms・むずかしい 800ms）・シードと答えを含まない・解は1つ・何も書いていない状態とでたらめに書いた状態から、ヒントで解ける・入力が状態を書き換えない・おかしな状態と入力で投げない |
+| `testPuzzleType(type)` | 種類の共通の決まり：同じシードなら同じ問題・作る時間（この PC で、やさしい 200ms・ふつう 400ms・むずかしい 800ms）・シードと答えを含まない・解は1つ・何も書いていない状態とでたらめに書いた状態から、ヒントで解ける・入力が状態を書き換えない・おかしな状態と入力で投げない・遊び方の図（`examples`）が 4〜8場面で、○ の例にまちがいがなく ✕ の例はまちがいがあるか解けていない |
 | `testReplay({ session, puzzleSet })` | 記録から同じ局面・同じ時間になる。`describe('記録からの再現', …)` の中で呼ぶ |
 | `testRace({ definition, type, race, session })` | オンラインの早解き。test-kit の `testOnline({ definition })` と一緒に呼ぶ |
 | `testPrecache(gameDir)` | sw.js の PRECACHE が public/ のファイルと合っている |
