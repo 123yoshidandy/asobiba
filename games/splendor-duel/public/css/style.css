@@ -602,6 +602,60 @@ dialog h2:focus-visible { outline: none; }
 .help-pic { display: flex; align-items: center; gap: 2px; flex: none; width: 70px; }
 .help-pic .chip { --size: 24px; }
 .help-pic .card.tiny, .help-pic .card-back.tiny { --card-w: 34px; --card-h: 48px; width: 34px; height: 48px; }
+
+/* ===== 遊び方の図（help-pictures.js）。盤と同じマス・トークン・カードを、少し小さくして薄い板に載せる（splendor と同じ形） ===== */
+.pic { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 8px 0 10px; }
+.pic-panel {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    max-width: 100%;
+    padding: 8px;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, .08);
+    box-shadow: inset 0 0 0 1px var(--panel-line);
+}
+.pic-panel > .pic-note { flex-basis: 100%; }
+.pic-labeled { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.pic-row { display: flex; align-items: center; gap: 7px; }
+.pic-col { display: flex; flex-direction: column; gap: 6px; }
+.pic-note { font-size: 11.5px; font-weight: 700; color: var(--muted); }
+.pic-cap { flex: 1 1 130px; font-size: 13.5px; line-height: 1.6; }
+.pic-cap b { color: var(--gold); }
+.pic-arrow { font-size: 16px; font-weight: 800; color: var(--gold); }
+.pic-big { font-size: 22px; font-weight: 800; line-height: 1; color: var(--gold); }
+.pic-crown .line-icon { width: 26px; height: 26px; color: var(--gold); }
+.pic .chip { --size: 26px; }
+.pic .card.pic-card { --card-w: 46px; --card-h: 64px; }
+.pic .card.pic-mini { --card-w: 28px; --card-h: 39px; }
+.pic .card.pic-mini .costs { display: none; }
+.pic .royal.pic-royal { --royal: 46px; }
+.pic .scroll.pic-scroll { width: 30px; height: 30px; }
+.pic-owned { position: relative; display: inline-flex; }
+.pic-owned:has(b) { padding-right: 8px; }
+.pic-owned b {
+    position: absolute;
+    right: -2px;
+    bottom: -4px;
+    padding: 0 4px;
+    border-radius: 8px;
+    background: #1d0f19;
+    color: #fff;
+    font-size: 11px;
+    line-height: 16px;
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, .25);
+}
+.pic-cap .chip.pic-inline { --size: 18px; vertical-align: -4px; margin: 0 2px; }
+/* 盤の一部（3×3）。選んだマスは盤と同じ白い輪、ほかは薄く */
+.pic .board.pic-board { width: 96px; height: 96px; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr); }
+.pic-board .cell { cursor: default; }
+.pic .pic-board .cell .chip { --size: 92%; }
+.pic-board .cell.filled:not(.selected) { opacity: .35; }
+/* できる・できないは、色だけでなく ○・✕ の記号で */
+.pic-mark { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; font-size: 13px; font-weight: 800; }
+.pic-mark.ok { background: #e9f6ee; color: #16703f; box-shadow: 0 0 0 2px #4dbd7e; }
+.pic-mark.ng { background: #fbe3e4; color: #a8222c; box-shadow: 0 0 0 2px #ee6670; }
 .help-line { display: grid; grid-template-columns: repeat(3, 20px); gap: 2px; width: 70px; }
 .mini-cell { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: rgba(0, 0, 0, .25); }
 .mini-cell .chip { --size: 20px; }

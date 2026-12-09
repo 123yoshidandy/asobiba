@@ -85,19 +85,24 @@
 
     <!-- 遊び方 -->
     <dialog id="help" class="sheet help">
-        <div class="help-body">
+        <div class="help-body" data-help-tabs>
             <h2 tabindex="-1" autofocus>遊び方</h2>
             <h3>目的</h3>
             <p>前半の競りで物件を買い、後半にそれを売って小切手に換えます。最後に<strong>小切手とコインの合計</strong>が一番多い人の勝ちです。</p>
             <h3>前半：競り</h3>
             <div class="help-pic" id="help-bid"></div>
             <p>人数分の物件が並びます。手番の人は、今の最高額より多いコインを出して<strong>上げる</strong>か、<strong>降りる</strong>かを選びます。</p>
+            <div data-pic="raise"></div>
             <p>降りたら、残っている中で<strong>一番安い物件</strong>を取り、出したコインの<strong>半分</strong>（切り捨て）が戻ります。最後に残った人は一番高い物件を取り、出したコインを全部払います。その人が次の競りを始めます。</p>
+            <div data-pic="pass"></div>
+            <div data-pic="last"></div>
             <h3>後半：売り</h3>
             <div class="help-pic" id="help-sell"></div>
             <p>人数分の小切手が並びます。全員が同時に物件を1枚出し、<strong>高い物件から順に、高い小切手</strong>をもらいます。</p>
+            <div data-pic="sell"></div>
             <h3>終わり</h3>
             <p>小切手を配り終えたら終わりです。同点なら残りのコインが多い人、それでも同点なら競りで買った一番高い物件の人が勝ちです。</p>
+            <div data-pic="score"></div>
             <h3>人数</h3>
             <p>3〜4人はコイン18枚、5〜6人は14枚で始めます。3人なら物件と小切手を6枚ずつ、4人なら2枚ずつ、伏せて除きます。小切手は 0 と 2〜15 が2枚ずつ（単位は千ドル）です。</p>
         </div>
@@ -108,5 +113,6 @@
 
     <script type="module" src="./js/music.js"></script>
     <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/help-tabs/help-tabs.js"></script>
 </body>
 </html>

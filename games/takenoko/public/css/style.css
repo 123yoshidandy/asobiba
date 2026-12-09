@@ -405,6 +405,30 @@ dialog.sheet::backdrop { background: rgba(10, 20, 10, 0.6); }
 .help h3 { margin: 0 0 4px; font-size: 15px; color: #2f4a32; }
 .help p, .help li { margin: 0 0 4px; font-size: 14px; line-height: 1.6; }
 .help ul, .help ol { margin: 0 0 4px; padding-left: 1.3em; }
+/* 遊び方の図（help-pictures.js）。盤面と同じ区画・竹・水路・駒を、盤の色の板に載せる */
+.pic { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 6px 0 10px; padding: 8px; border-radius: 12px; background: #e9e1c8; }
+.pic-stack { flex-direction: column; align-items: flex-start; }
+.pic-stack > .pic-garden, .pic-stack > .pic-objs { align-self: center; }
+.pic-cap { flex: 1 1 130px; font-size: 13px; line-height: 1.7; }
+.pic-stack .pic-cap { flex: none; }
+.pic-plain .pic-cap { flex: 1 1 100%; }
+.pic-cap b { color: #8a4b0a; }
+.pic-garden { flex: none; display: block; max-width: 100%; height: auto; padding: 4px; border-radius: 10px; background: var(--bg); }
+.pic-hl { fill: none; stroke: var(--gold); stroke-width: 4; }
+.pic-new { fill: none; stroke: #fff; stroke-width: 4; }
+.pic-empty { fill: rgba(255, 255, 255, .08); stroke: rgba(255, 255, 255, .45); stroke-width: 2; stroke-dasharray: 5 4; }
+.pic-ng circle { fill: rgba(20, 14, 10, .8); stroke: #fff; stroke-width: 1.5; }
+.pic-ng path { stroke: #fff; stroke-width: 3; stroke-linecap: round; }
+.pic-path { stroke: #fff; stroke-width: 4; stroke-dasharray: 2 8; stroke-linecap: round; }
+.pic-arrow { flex: none; font-weight: 800; color: #8a4b0a; }
+.pic .bamboo-icon { vertical-align: -3px; }
+.pic-imp { width: 20px; height: 20px; flex: none; vertical-align: -5px; }
+.pic-imps { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+.pic-imps span { display: flex; align-items: center; gap: 6px; }
+.pic-imps b { min-width: 2.5em; }
+.pic-objs { display: flex; gap: 8px; }
+.pic-obj { width: 70px; }
+.pic-obj .obj-body .shape { max-height: 30px; width: auto; }
 
 .result-note { text-align: center; margin: -4px 0 10px; font-size: 13px; color: #6d5f40; }
 .standings { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }

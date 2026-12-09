@@ -11,6 +11,7 @@ import { getServerUrl, GAME } from './online-config.js';
 import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-stats.js';
 import { MIN_PLAYERS, MAX_PLAYERS } from './game.js';
 import { normalizeLevel } from './cpu-player.js';
+import { renderHelpPictures } from './help-pictures.js';
 import { symbolsSvg, cardHtml, cardBackHtml, icon, CARD_TEXT, cardName } from './art.js';
 import { music } from './music.js';
 import * as Motion from './motion/motion.js';
@@ -280,6 +281,7 @@ export default class UI {
         Object.entries(groups).forEach(([group, selector]) => {
             $(selector).innerHTML = TYPE_ORDER.filter(t => TYPES[t].group === group).map(item).join('');
         });
+        renderHelpPictures($('#help'));
     }
 
     // ---- 操作 ----

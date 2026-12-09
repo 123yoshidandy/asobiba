@@ -235,6 +235,35 @@ dialog h2:focus-visible { outline: none; }
 .help-diagram svg { display: block; width: 150px; height: auto; margin: 4px auto 0; overflow: visible; }
 .help-diagram .caption { margin: 0 0 4px; text-align: center; color: var(--muted); font-size: 13px; }
 
+/* ===== 遊び方の図（help-pictures.js）。盤のマス・タイル・得点のチップを、暗い画面で沈まない板に載せる ===== */
+.pic { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 6px 0 10px; }
+.pic-stack { flex-direction: column; align-items: flex-start; }
+.pic-stack .pic-cap { flex: none; }
+.pic-panel { display: flex; align-items: center; gap: 6px; padding: 6px; background: var(--bg2); border: 1px solid var(--panel-line); border-radius: 10px; }
+.pic-panel.pic-col { flex-direction: column; align-items: flex-start; gap: 4px; }
+.pic-row { display: flex; align-items: center; gap: 4px; }
+.pic-who { width: 14px; font-size: 12px; font-weight: 800; color: var(--muted); }
+.pic .chip { width: 38px; font-size: 13px; --sym: 14px; }
+.pic-board { display: block; flex: none; overflow: visible; }
+.pic-board .cell { cursor: default; }
+.pic-board .cell.pic-ring3 { fill: #b9c4d6; }
+.pic-board .cell.pic-ring4 { fill: #7d8aa6; }
+.pic-hand { display: flex; gap: 3px; }
+.pic-htile { display: block; width: 20px; height: 34px; border-radius: 4px; }
+/* 選んだタイルは金の枠と持ち上げ（色だけに頼らない） */
+.pic-htile.sel { box-shadow: 0 0 0 2px var(--gold); transform: translateY(-3px); }
+.pic-cap { flex: 1 1 130px; font-size: 13.5px; line-height: 1.7; --sym: 15px; }
+.pic-arrow { font-size: 18px; font-weight: 800; color: var(--gold); }
+.pic-track { display: flex; gap: 1px; --sym: 16px; }
+.pic-step { width: 11px; height: 14px; border-radius: 2px; background: rgba(255, 255, 255, .12); }
+.pic-step.on { background: #ef8a2c; }
+.pic-step.new { background: var(--gold); box-shadow: inset 0 -3px 0 var(--gold-deep); }
+.pic-max { font-size: 14px; color: var(--gold); }
+.pic-key { display: inline-block; width: 12px; height: 12px; margin-right: 4px; border-radius: 3px; vertical-align: -1px; }
+.pic-key.k2 { background: var(--cell); }
+.pic-key.k3 { background: #b9c4d6; }
+.pic-key.k4 { background: #7d8aa6; }
+
 .toast {
     position: fixed;
     left: 50%;

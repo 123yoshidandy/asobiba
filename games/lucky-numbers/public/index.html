@@ -201,13 +201,14 @@
             <h2>遊び方</h2>
             <button id="close-help" class="small icon" aria-label="閉じる">✕</button>
         </div>
-        <div class="help-body">
+        <div class="help-body" data-help-tabs>
             <section>
                 <h3>🎯 目的</h3>
                 <p>自分の庭（4×4 の16マス）を、数字のクローバーで<strong>最初に全部埋めた人の勝ち</strong>です。クローバーは 1〜20 が人数分あり、最初に4枚が左上から右下への斜めに置かれます。</p>
+                <div data-pic="setup"></div>
             </section>
             <section>
-                <h3>📏 置き方のルール</h3>
+                <h3 data-tab="📏 置き方">📏 置き方のルール</h3>
                 <p>どの<strong>行も左から右へ</strong>、どの<strong>列も上から下へ</strong>、数字が大きくなるように置きます。同じ行・列に同じ数字は置けません。斜めは関係ありません。</p>
                 <div class="demo">
                     <div class="demo-row" data-numbers="3,8,12,17"></div>
@@ -219,16 +220,23 @@
                 </div>
             </section>
             <section>
-                <h3>🔁 手番の流れ</h3>
+                <h3 data-tab="🔁 手番">🔁 手番の流れ</h3>
                 <ol>
                     <li><strong>山札を引く</strong>か、<strong>場のクローバーを取る</strong>（タップ）</li>
+                </ol>
+                <div data-pic="draw"></div>
+                <ol start="2">
                     <li>光っているマスをタップして<strong>庭に置く</strong>。空いたマスに置くか、置いてあるクローバーと入れ替えます（外したクローバーは場へ）</li>
+                </ol>
+                <div data-pic="place"></div>
+                <div data-pic="swap"></div>
+                <ol start="3">
                     <li>山札から引いたクローバーは、置かずに<strong>「場に出す」</strong>こともできます。場から取ったクローバーは必ず置きます</li>
                     <li>すでに<strong>1・20</strong>を置いている人は、山札から 1・20 を引きません（飛ばして次のクローバーを引きます）</li>
                 </ol>
             </section>
             <section>
-                <h3>🏁 ゲームの終わり</h3>
+                <h3 data-tab="🏁 終わり">🏁 ゲームの終わり</h3>
                 <p>誰かが16マスを埋めたら、その人の勝ち。山札がなくなったら、庭のクローバーが一番多い人の勝ちです。</p>
             </section>
             <section>
@@ -241,5 +249,6 @@
     <div id="toast" class="toast hidden" role="alert"></div>
 
     <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/help-tabs/help-tabs.js"></script>
 </body>
 </html>

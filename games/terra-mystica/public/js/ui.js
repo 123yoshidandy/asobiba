@@ -18,6 +18,7 @@ import {
 } from './data.js';
 import { HEXES, LAND, BRIDGE_PAIRS } from './map.js';
 import { music } from './music.js';
+import { renderHelpPictures } from './help-pictures.js';
 import * as Motion from './motion/motion.js';
 import * as PieceMotion from './piece-motion.js';
 
@@ -117,6 +118,7 @@ export default class UI {
         this.bindStatic();
         this.renderTitleArt();
         this.renderHelpWheel();
+        renderHelpPictures(document.querySelector('#help') ?? document);
     }
 
     // ---- 画面の切り替え ----

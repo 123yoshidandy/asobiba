@@ -13,6 +13,7 @@ import { getServerUrl, GAME } from './online-config.js';
 import { MIN_PLAYERS as ONLINE_MIN, MAX_PLAYERS as ONLINE_MAX } from './game.js';
 import { gemSymbolsSvg, tokenChip, cardHtml, cardBackHtml, nobleHtml, gemIcon } from './art.js';
 import { captureAnchors, playEvents } from './animator.js';
+import { renderHelpPictures as renderHelpScenes } from './help-pictures.js';
 import { music } from './music.js';
 import * as Motion from './motion/motion.js';
 
@@ -259,6 +260,7 @@ export default class UI {
         $('#help-reserve').innerHTML = cardBackHtml(2, { cls: 'tiny' }) + tokenChip('gold');
         const card = CARDS.find(c => c.level === 1 && c.bonus === 'black' && c.points === 1);
         $('#help-buy').innerHTML = cardHtml(card.id, { cls: 'tiny' });
+        renderHelpScenes($('#help'));
     }
 
     // ---- 選ぶ操作 ----

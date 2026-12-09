@@ -281,6 +281,40 @@ dialog h2:focus-visible { outline: none; }
 .help-list li { margin-bottom: 4px; }
 .help-body strong { color: var(--accent); }
 
+/* ---- 遊び方の図（help-pictures.js）。画面と同じダイス・役割の印を小さくして並べる ---- */
+.pic { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 8px 0 12px; padding: 8px; border-radius: 12px; background: var(--panel); font-size: 13px; }
+.pic-stack { flex-direction: column; align-items: flex-start; }
+.pic-stack .pic-cap { flex: none; }
+.pic-row { display: flex; align-items: center; gap: 6px; }
+.pic-panel { flex: none; padding: 6px; border-radius: 10px; background: #3a1d12; border: 1px solid var(--panel-line); }
+.pic-dice { display: inline-flex; gap: 4px; }
+.pic .die { width: 34px; height: 34px; padding: 3px; border-radius: 7px; cursor: default; }
+.pic .die.tiny { width: 22px; height: 22px; padding: 2px; border-radius: 5px; }
+.pic .die.reroll { transform: translateY(-4px); box-shadow: 0 0 0 2px var(--accent), 0 3px 6px rgba(0, 0, 0, .5); }
+.pic .die.reroll::before { top: -17px; font-size: 12px; }
+.pic .die.locked::after { width: 10px; height: 10px; }
+.pic-step { display: flex; align-items: center; gap: 8px; padding-top: 10px; }
+.pic-step .die { width: 30px; height: 30px; }
+.pic-step .pic-note { width: 4.6em; flex: none; }
+.pic-note { font-size: 11.5px; font-weight: 800; color: var(--muted); white-space: nowrap; }
+.pic-arrow { font-size: 18px; font-weight: 800; color: var(--accent); }
+.pic-cap { flex: 1 1 140px; font-size: 13px; line-height: 1.75; }
+.pic-chip { padding: 4px 8px; border-radius: 8px; background: #3a1d12; font-weight: 800; }
+.pic .icon { width: 14px; height: 14px; }
+.pic .life, .pic .arrows { font-weight: 800; white-space: nowrap; }
+.pic-down { position: relative; display: inline-grid; opacity: .55; }
+.pic-down::after { content: '✕'; position: absolute; inset: 0; display: grid; place-items: center; color: #ff4f3d; font-size: 20px; font-weight: 800; }
+.pic-ring { fill: none; stroke: var(--panel-line); stroke-width: 2; stroke-dasharray: 4 4; }
+.pic-seat { stroke: var(--panel-line); stroke-width: 1.5; fill: #4a2718; }
+.pic-seat.me { fill: var(--accent-deep); stroke: var(--accent); }
+.pic-seat.d1 { stroke: var(--good); stroke-width: 2.5; }
+.pic-seat.d2 { stroke: var(--accent); stroke-width: 2.5; }
+.pic-seat.dead { fill: #2a140d; opacity: .7; }
+.pic-seat-num, .pic-seat-me, .pic-seat-dead { font-family: var(--font); font-weight: 800; text-anchor: middle; }
+.pic-seat-num { font-size: 14px; fill: var(--text); }
+.pic-seat-me { font-size: 11px; fill: #fff; }
+.pic-seat-dead { font-size: 13px; fill: #ff4f3d; }
+
 .toast {
     position: fixed;
     left: 50%;

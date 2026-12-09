@@ -17,6 +17,7 @@ import { getServerUrl, GAME } from './online-config.js';
 import { MIN_PLAYERS, MAX_PLAYERS } from './game.js';
 import { normalizeLevel } from './cpu-player.js';
 import { discHtml, coasterHtml, PLAYER_COLORS } from './art.js';
+import { renderHelpPictures as renderHelpScenes } from './help-pictures.js';
 import { music } from './music.js';
 import * as Motion from './motion/motion.js';
 
@@ -73,6 +74,7 @@ export default class UI {
         this.bindStatic();
         $('#title-art').innerHTML = [[FLOWER, 0], [null, 1], [SKULL, 3], [null, 2], [FLOWER, 4]].map(([d, c], i) => discHtml(d, PLAYER_COLORS[c], { cls: `t${i}` })).join('');
         $('#help-discs').innerHTML = discHtml(FLOWER, PLAYER_COLORS[0]) + discHtml(SKULL, PLAYER_COLORS[0]);
+        renderHelpScenes($('#help'));
     }
 
     // ---- 画面の切り替え ----

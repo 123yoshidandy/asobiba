@@ -119,24 +119,36 @@
 
     <!-- 遊び方 -->
     <dialog id="help" class="sheet help">
-        <div class="help-body">
+        <div class="help-body" data-help-tabs>
             <h2 tabindex="-1" autofocus>遊び方</h2>
             <h3>役割</h3>
             <p>ラウンドの始めに、だれにも見せずに役割が配られます。<strong>金鉱掘り</strong>はスタートから金のゴールまで道をつなげたい。<strong>お邪魔者</strong>はそれを止めたい。ほかの人の役割は、ラウンドの終わりまで分かりません。</p>
-            <h3>手番（どれか1つ）</h3>
+            <div data-pic="board"></div>
+            <h3 data-tab="手番">手番（どれか1つ）</h3>
             <ul class="help-list">
                 <li><strong>道を置く</strong>：隣のカードと道がすべて合い、スタートからつながる場所に置く。180度回してもよい</li>
+            </ul>
+            <div data-pic="place"></div>
+            <ul class="help-list">
                 <li><strong>壊す</strong>：ほかの人の道具（つるはし・ランプ・トロッコ）を壊す。1つでも壊れていると道を置けない</li>
                 <li><strong>直す</strong>：自分かほかの人の、壊れた道具を直す</li>
+            </ul>
+            <div data-pic="tools"></div>
+            <ul class="help-list">
                 <li><strong>地図</strong>：伏せたゴールを1枚、自分だけ見る</li>
+            </ul>
+            <div data-pic="map"></div>
+            <ul class="help-list">
                 <li><strong>落盤</strong>：道のカードを1枚取り除く（スタートとゴールは取り除けない）</li>
                 <li><strong>捨てる</strong>：何もできないときや、したくないときは、1枚を伏せて捨てる</li>
             </ul>
             <p>そのあと、山札があれば1枚引きます。</p>
-            <h3>ラウンドの終わり</h3>
+            <h3 data-tab="終わり">ラウンドの終わり</h3>
             <p>道が金のゴールに届いたら金鉱掘りの勝ち。山札と全員の手札がなくなったら、お邪魔者の勝ちです。</p>
+            <div data-pic="reach"></div>
             <h3>金塊</h3>
             <p>金鉱掘りの勝ちなら、人数ぶんの金塊を、金にたどり着いた人から順に金鉱掘りが1枚ずつ取ります。お邪魔者の勝ちなら、お邪魔者がそれぞれ金塊をもらいます（1人なら4、2〜3人なら3、4人なら2）。3ラウンドの合計がいちばん多い人の勝ちです。</p>
+            <div data-pic="gold"></div>
             <h3>画面</h3>
             <p>盤面は指で動かし、2本指で拡大できます（＋・−・全体のボタンもあります）。手札を押すと、出せる場所が光ります。道は、押した場所にそのまま置けます。地図で見たゴールには印が残ります。上の記録のボタンで、だれが何をしたかを見られます。</p>
             <h3>CPU の強さ</h3>
@@ -149,5 +161,6 @@
 
     <script type="module" src="./js/music.js"></script>
     <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/help-tabs/help-tabs.js"></script>
 </body>
 </html>

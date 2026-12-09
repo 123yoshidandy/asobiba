@@ -241,6 +241,34 @@ dialog h2:focus-visible { outline: none; }
 .help-list li { display: grid; grid-template-columns: 5.5em 1fr; gap: 6px; align-items: baseline; }
 .help-list strong { color: var(--gold); }
 
+/* ===== 遊び方の図（help-pictures.js）。画面と同じタイルと太陽駒を、場の色の板に載せる ===== */
+.pic { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 8px 0 12px; }
+.pic-panel { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 8px 10px; border-radius: 12px; background: rgba(0, 0, 0, .28); box-shadow: inset 0 0 0 1px var(--panel-line); }
+.pic-note { font-size: 11.5px; font-weight: 800; color: var(--muted); }
+.pic-cap { flex: 1 1 130px; font-size: 13.5px; line-height: 1.65; }
+.pic-cap b, .pic-score b { color: var(--gold); }
+.pic-arrow, .pic-plus { font-size: 15px; font-weight: 800; color: var(--gold); }
+.pic-line { display: flex; align-items: center; gap: 4px; }
+.pic-labeled { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.pic .tile { margin: 0; }
+.pic-track { display: flex; gap: 4px; --t: 26px; }
+.pic .slot { --t: 26px; }
+.pic .ra-track { gap: 3px; }
+/* 引いたタイル・取るタイルは枠で示す（図の中では動かさない） */
+.pic .tile.pic-new, .pic .tile.picked { box-shadow: 0 0 0 2.5px #fff, 0 0 0 4px var(--gold); transform: translateY(-3px); animation: none; }
+.pic .tile.pic-out { opacity: .6; }
+.pic .tile.pic-out::after { content: "✕"; position: absolute; inset: 0; display: grid; place-items: center; color: #fff; font-size: 18px; font-weight: 800; text-shadow: 0 0 3px #000; }
+.pic-bids { display: grid; gap: 5px; }
+.pic-bid { display: flex; align-items: center; gap: 8px; min-height: 24px; font-size: 12.5px; }
+.pic-bid > span:first-child { width: 4.8em; color: var(--muted); }
+.pic-bid.pic-win > span:first-child { color: #e07a5f; font-weight: 800; }
+.pic-bid b { color: var(--gold); font-size: 12.5px; }
+.pic .tag.pass { color: var(--muted); background: rgba(255, 255, 255, .1); }
+.pic .sun.small { margin: 2px; }
+.pic-score { display: grid; gap: 6px; }
+.pic-srow { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.pic-srow .pic-line { min-width: 118px; gap: 3px; }
+
 .toast {
     position: fixed; left: 50%; top: 42%; z-index: 80; max-width: calc(100% - 32px); padding: 8px 14px; border-radius: 10px;
     background: rgba(20, 12, 4, .92); box-shadow: inset 0 0 0 1px var(--gold-deep); color: #fff; font-size: 14px; line-height: 1.5;

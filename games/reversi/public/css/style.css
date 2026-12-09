@@ -183,10 +183,20 @@ dialog h2:focus-visible { outline: none; }
 
 .help-body { overflow-y: auto; overscroll-behavior: contain; touch-action: pan-x pan-y; padding-right: 4px; }
 .help-body p { margin: 2px 0 6px; font-size: 14px; line-height: 1.7; }
-.help-figure { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 6px 0 8px; }
-.help-row { display: inline-grid; grid-template-columns: repeat(4, 30px); gap: 2px; padding: 3px; border-radius: 6px; background: var(--line); }
-.help-cell { display: grid; place-items: center; width: 30px; height: 30px; background: var(--felt); }
-.help-cell .stone { width: 26px; height: 26px; }
+
+/* ===== 遊び方の図（help-pictures.js）。盤と同じ羅紗のマスに石を置く ===== */
+.pic { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 6px 0 10px; }
+.pic-panel { display: flex; align-items: center; gap: 6px; }
+.pic-grid { --pc: 26px; display: inline-grid; gap: 2px; padding: 3px; border-radius: 6px; background: var(--line); flex: none; }
+.pic-cell { position: relative; display: grid; place-items: center; width: var(--pc); height: var(--pc); background: var(--felt); }
+.pic-cell .stone { width: 22px; height: 22px; }
+.pic-cell.put { box-shadow: inset 0 0 0 2px var(--gold-light); }
+.pic-dot { position: absolute; width: 6px; height: 6px; border-radius: 50%; background: var(--gold-light); }
+.pic-hint { width: 38%; height: 38%; border-radius: 50%; background: rgba(8, 10, 10, .45); box-shadow: 0 0 0 2px var(--gold-light); }
+.pic-x { color: #ff8a73; font-weight: 800; font-size: 15px; }
+.pic-arrow { font-size: 18px; font-weight: 800; color: var(--gold); }
+.pic-cap { flex: 1 1 130px; font-size: 13.5px; line-height: 1.6; }
+.pic-cap b { color: var(--gold-light); }
 .arrow { color: var(--gold); font-weight: 800; }
 
 .toast {

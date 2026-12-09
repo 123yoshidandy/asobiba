@@ -192,6 +192,24 @@ dialog h2:focus-visible { outline: none; }
 .chip { display: inline-flex; align-items: center; gap: 3px; padding: 2px 8px 2px 3px; border-radius: 8px; background: var(--panel); font-size: 13px; }
 .hlist { margin: 4px 0 8px; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
 .hlist li { display: flex; align-items: flex-start; gap: 6px; font-size: 13px; line-height: 1.55; }
+/* 遊び方の図（help-pictures.js）。盤面と同じ地形の六角形・家・光るマスを、海の色の板に数マスだけ並べる */
+.pic { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 4px 0 10px; padding: 8px; border-radius: 12px; background: var(--panel); box-shadow: inset 0 0 0 1px var(--panel-line); }
+.pic-stack { flex-direction: column; align-items: flex-start; }
+.pic-stack > .pic-hexes, .pic-stack > .pic-card { align-self: center; }
+.pic-cap { flex: 1 1 130px; font-size: 13px; line-height: 1.75; }
+.pic-stack .pic-cap { flex: none; }
+.pic-plain .pic-cap { flex: 1 1 100%; }
+.pic-full { justify-content: center; }
+.pic-full .pic-cap { flex: 1 1 100%; }
+.pic-cap .thex, .pic-cap .hs { display: inline-block; vertical-align: -4px; }
+.pic-hexes { flex: none; display: block; max-width: 100%; height: auto; padding: 4px; border-radius: 8px; background: radial-gradient(ellipse at 50% 40%, #4a87b8, #2c5a85); }
+.pic-pick { fill: rgba(255, 228, 120, .3); stroke: #ffd54a; stroke-width: 1.7; }
+.pic-ng circle { fill: rgba(20, 10, 8, .75); stroke: #fff; stroke-width: .7; }
+.pic-ng path { stroke: #fff; stroke-width: 1.2; stroke-linecap: round; }
+.pic-num circle { fill: var(--gold); stroke: #6c4f12; stroke-width: .5; }
+.pic-num text { font-family: var(--font); font-size: 5.6px; font-weight: 800; fill: #2d1f04; }
+.pic-arrow { flex: none; font-weight: 800; color: var(--gold); }
+.pic-card { display: inline-flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px 6px; border-radius: 8px; background: #f3ead2; color: #3a2a14; font-size: 12px; font-weight: 800; }
 .toast { position: fixed; left: 50%; bottom: 104px; z-index: 80; width: max-content; max-width: calc(100% - 32px); padding: 8px 14px; border-radius: 10px; background: rgba(5, 8, 18, .92); color: #fff; font-size: 14px; line-height: 1.5; transform: translateX(-50%); opacity: 0; pointer-events: none; transition: opacity .2s; }
 .toast.show { opacity: 1; }
 @media (prefers-reduced-motion: reduce) { .board .pick, .tile.can { animation: none; } }

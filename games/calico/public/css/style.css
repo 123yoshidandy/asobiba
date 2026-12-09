@@ -287,6 +287,24 @@ dialog h2:focus-visible { outline: none; }
 .help-legend { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; margin: 4px 0 8px; font-size: 11px; text-align: center; }
 .help-legend span { display: flex; flex-direction: column; align-items: center; gap: 2px; }
 
+/* ===== 遊び方の図（help-pictures.js）。盤と同じパッチ・猫・ボタンを、キルトの色の板に載せる ===== */
+.pic { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 6px 0 10px; }
+.pic-panel { display: flex; align-items: center; gap: 4px; padding: 6px; background: #f7efe3; border: 1px solid var(--panel-line); border-radius: 10px; }
+.pic-panel.pic-col { flex-direction: column; align-items: flex-start; gap: 6px; }
+.pic-row { display: flex; align-items: center; gap: 4px; }
+.pic-hex { display: block; flex: none; overflow: visible; }
+.pic-note { font-size: 12px; font-weight: 800; color: var(--muted); }
+.pic-cap { flex: 1 1 130px; font-size: 13.5px; line-height: 1.7; }
+.pic-cap .button-svg, .pic-cap .pic-chip, .pic-item .cat-svg { display: inline-block; vertical-align: -3px; margin-right: 2px; }
+.pic-arrow { font-size: 18px; font-weight: 800; color: var(--plum-deep); }
+/* 選ぶパッチは金の枠と持ち上げ、選ばないものは薄く（色だけに頼らない） */
+.pic-sel { display: block; border-radius: 8px; box-shadow: 0 0 0 2px var(--glow); background: rgba(240, 167, 58, .2); transform: translateY(-3px); }
+.pic-dim { display: block; opacity: .45; }
+.pic-items { gap: 10px; }
+.pic-item { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; font-size: 12.5px; }
+.pic-one { color: #2b8399; }
+.pic-both { color: #c9842b; }
+
 .toast {
     position: fixed;
     left: 50%;

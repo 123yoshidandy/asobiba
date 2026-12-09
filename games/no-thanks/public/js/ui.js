@@ -8,6 +8,7 @@ import { MIN_PLAYERS, MAX_PLAYERS, addedPoints } from './game.js';
 import { LEVELS, normalizeLevel } from './cpu-player.js';
 import LocalGameController, { loadSavedGame, clearSavedGame } from './game-controller.js';
 import { symbolsSvg, chipIcon, cardHtml, cardBackHtml, runsHtml, potHtml } from './art.js';
+import { renderHelpPictures as renderHelpScenes } from './help-pictures.js';
 import { fly, rectOf, reducedMotion } from './animator.js';
 import * as Motion from './motion/motion.js';
 import { music } from './music.js';
@@ -224,10 +225,7 @@ export default class UI {
     }
 
     renderHelpPictures() {
-        $('#help-turn').innerHTML = `<div class="mini-stage">${cardHtml(26)}<span class="mini-pot">${chipIcon()}<b>×4</b></span>
-            <span class="mini-offer">取ると <b class="up">+22</b></span></div>`;
-        $('#help-run').innerHTML = `<div class="mini-runs">${[13, 14, 15, 16].map(c => cardHtml(c)).join('')}<span class="arrow">→</span>
-            <span class="runs">${runsHtml([13, 14, 15, 16])}</span><span class="mini-eq">13点</span></div>`;
+        renderHelpScenes($('#help'));
     }
 
     // ---- 操作 ----

@@ -318,9 +318,40 @@ a.link { display: inline-flex; align-items: center; }
 .sheet .buttons .btn { flex: 1 1 40%; }
 .sheet .buttons.list { flex-direction: column; flex-wrap: nowrap; max-height: 42dvh; overflow-y: auto; touch-action: pan-y; overscroll-behavior: contain; }
 .sheet .buttons.list .btn { flex: 0 0 auto; min-height: 40px; padding: 8px 12px; font-size: 14px; }
-.help h3 { margin: 12px 0 4px; font-size: 15px; color: var(--accent); }
-.help p, .help ul { margin: 4px 0; }
-.help ul { padding-left: 18px; }
+.help h3, .help-tabs-panel h3 { margin: 12px 0 4px; font-size: 15px; color: var(--accent); }
+.help p, .help ul, .help-tabs-panel p, .help-tabs-panel ul { margin: 4px 0; }
+.help ul, .help-tabs-panel ul { padding-left: 18px; }
+
+/* 遊び方の図（help-pictures.js）。タイル・砂・駒・部品・嵐の目を、盤と同じクラスで数マスだけ並べる */
+.pic { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 6px 0 10px; padding: 8px; border-radius: 12px; background: var(--panel-2); box-shadow: inset 0 0 0 1px var(--line); }
+.pic-stack { flex-direction: column; align-items: stretch; }
+.pic-stack .pic-cap { flex: none; }
+.pic-cap { flex: 1 1 120px; font-size: 13px; line-height: 1.7; }
+.pic-cap b { color: var(--accent); }
+.pic .board.pic-board { --cell: 52px; flex: none; width: calc(var(--cols) * var(--cell)); height: calc(var(--rows) * var(--cell)); }
+.pic .pic-board .tile, .pic .pic-board .storm-eye { left: calc(var(--c) * var(--cell)); top: calc(var(--r) * var(--cell)); width: var(--cell); height: var(--cell); transition: none; cursor: default; }
+.pic .pic-board .storm-icon { animation: none; }
+.pic .tl { font-size: 11px; }
+.pic .clue { font-size: 13px; }
+.pic .sand b { font-size: 10px; padding: 0 4px; line-height: 14px; }
+.pic .part { left: 3px; bottom: 3px; width: 18px; height: 18px; font-size: 10px; }
+.pic .pawns .pawn { width: 17px; height: 17px; font-size: 10px; }
+.pic-mark.ng { position: absolute; left: 3px; bottom: 3px; display: grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; background: var(--danger); color: #fff; font-size: 10px; font-weight: 800; }
+.pic-pair { display: flex; align-items: center; justify-content: center; gap: 6px; }
+.pic-col { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.pic-sun { flex: none; gap: 10px; }
+.pic .drops { display: inline-flex; vertical-align: -1px; }
+.pic-arrow { font-weight: 800; color: var(--accent); }
+.pic-wind { padding: 1px 6px; border-radius: 6px; background: var(--accent); color: #2a1606; font-size: 13px; font-weight: 800; }
+.pic-num { display: inline-grid; place-items: center; flex: none; width: 18px; height: 18px; border-radius: 50%; background: var(--accent); color: #2a1606; font-size: 12px; font-weight: 800; }
+.pic-flow { display: flex; flex-wrap: wrap; gap: 6px; }
+.pic-step { display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px 3px 4px; border-radius: 999px; background: var(--panel); font-size: 13px; }
+.pic-ladder { display: flex; align-items: center; gap: 6px; font-size: 13px; }
+.pic-ladder b { color: var(--accent); }
+.pic-ladder .ladder { gap: 2px; }
+.pic-ladder .ladder i { width: 16px; font-size: 12px; line-height: 18px; }
+.pic-parts { display: inline-flex; gap: 8px; padding: 4px 4px 0; }
+.pic-parts .part { position: static; }
 .log { margin: 0; padding-left: 0; list-style: none; font-size: 13px; }
 .log li { padding: 2px 0; border-bottom: 1px solid #ffffff10; }
 .log li.head { color: var(--accent); }

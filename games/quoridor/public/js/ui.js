@@ -13,6 +13,7 @@ import { wallReason, applyAction, distances, paths, SIZE, SLOTS, xOf, yOf } from
 import { wallMessage } from './game.js';
 import { normalizeLevel } from './cpu-player.js';
 import * as art from './art.js';
+import { renderHelpPictures } from './help-pictures.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl } from './online-config.js';
@@ -108,9 +109,7 @@ export default class UI {
             walls: [{ x: 3, y: 4, o: 'h' }, { x: 5, y: 2, o: 'v' }, { x: 1, y: 2, o: 'h' }, { x: 2, y: 6, o: 'v' }, { x: 6, y: 5, o: 'h' }],
             goals: [{ side: 2, seat: 0 }, { side: 0, seat: 1 }]
         }));
-        // 遊び方の図（3×3 の切り出し）
-        $('fig-jump').appendChild(art.diagram({ n: 3, pawns: [{ x: 1, y: 2, seat: 0 }, { x: 1, y: 1, seat: 1 }], targets: [[1, 0], [0, 2], [2, 2]] }));
-        $('fig-diag').appendChild(art.diagram({ n: 3, pawns: [{ x: 1, y: 2, seat: 0 }, { x: 1, y: 1, seat: 1 }], walls: [{ x: 0, y: 0, o: 'h' }], targets: [[0, 1], [2, 1], [0, 2], [2, 2]] }));
+        renderHelpPictures($('help'));
     }
 
     bind() {

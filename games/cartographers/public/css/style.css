@@ -401,6 +401,33 @@ dialog .buttons { display: flex; justify-content: center; gap: 12px; flex: none;
 .help-body strong { color: var(--gold); }
 .coin-inline .icon, #help-clock .icon { vertical-align: -2px; }
 
+/* ===== 遊び方の図（help-pictures.js）。地図の切れ端とカード欄を、盤と同じクラスで小さく描く ===== */
+.pic { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 6px 0 10px; }
+.pic-labeled { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.pic-note { font-size: 12px; font-weight: 800; color: var(--muted); }
+.pic-cap { flex: 1 1 130px; font-size: 13.5px; line-height: 1.65; }
+.pic-cap b { color: var(--gold); }
+.pic-cap .icon { vertical-align: -2px; }
+.pic-arrow { font-size: 18px; font-weight: 800; color: var(--gold); }
+.map.pic-map {
+    width: auto;
+    height: auto;
+    grid-template-columns: repeat(var(--cols), 24px);
+    grid-template-rows: repeat(var(--rows), 24px);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, .4);
+}
+.pic-map .cell { cursor: default; }
+.pic-map .cell.t-farm .icon { color: #6a4d10; }
+.pic-map .cell.ghost.bad.t-mountain { opacity: .9; box-shadow: inset 0 0 0 2px #e0443a; }
+.pic-minus { color: #9c2f22 !important; font-size: 11px; font-weight: 800; background: repeating-linear-gradient(45deg, #f0cfc0 0 3px, var(--paper) 3px 6px) !important; }
+.pic-card { height: auto; min-height: 58px; }
+.pic-card .variant { cursor: default; }
+.pic-card .card-head { max-width: none; }
+.pic-seasons { display: grid; grid-template-columns: repeat(4, 52px); gap: 4px; }
+.pic-season { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 4px 0; border-radius: 8px; background: var(--panel); box-shadow: inset 0 0 0 1px var(--panel-line); font-size: 12px; }
+.pic-season b { font-size: 14px; color: var(--gold); }
+.pic-letters { font-family: 'Cinzel', serif; font-weight: 700; }
+
 .toast {
     position: fixed;
     left: 50%;

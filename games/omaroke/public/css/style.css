@@ -405,6 +405,32 @@ button:disabled { opacity: .4; pointer-events: none; }
 .help .card-icon { width: 17px; height: 17px; }
 .help-icon { width: 16px; height: 16px; vertical-align: -3px; margin: 0 2px; }
 
+/* 遊び方の図（help-pictures.js）。相手の席・プレイカード・ポケモンの絵を、画面と同じクラスで並べる */
+.pic { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 6px 0 10px; padding: 8px; border-radius: 12px; background: var(--bg2); }
+.pic-stack { flex-direction: column; align-items: stretch; }
+.pic-stack .pic-cap { flex: none; }
+.pic-cap { flex: 1 1 130px; font-size: 13px; line-height: 1.6; }
+.pic-cap b { color: var(--gold); }
+.pic-arrow { font-weight: 800; color: var(--gold); }
+.pic-note { font-size: 11px; line-height: 1.2; text-align: center; color: var(--muted); font-weight: 700; }
+.pic-line { display: flex; align-items: center; gap: 6px; font-size: 13px; }
+.pic-seats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.pic .rival.pic-seat { flex: 1 1 0; }
+.pic-line .rival.pic-seat { flex: 0 1 112px; }
+.pic .rival.pic-hit { border-color: var(--red); }
+.pic .rival.pic-zero .rv-hp { color: var(--red); }
+.pic .card { flex: none; width: 56px; height: 72px; }
+.pic .card .card-art { width: 30px; height: 30px; }
+.pic .card .card-icon { width: 19px; height: 19px; }
+.pic .card.pic-mark-wx .card-weather { outline: 2px solid var(--gold); outline-offset: 1px; border-radius: 4px; color: #2b2a35; }
+.pic .mon-art { --size: 40px; }
+.pic-flow { display: flex; align-items: center; justify-content: center; gap: 6px; }
+.pic-step { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.pic-hand { display: flex; gap: 3px; }
+.pic-deck { display: inline-flex; align-items: center; gap: 2px; height: 72px; font-size: 26px; font-weight: 800; color: var(--muted); }
+.pic-wxs { display: flex; gap: 8px; flex-wrap: wrap; }
+.pic-wx { display: flex; flex-direction: column; align-items: center; gap: 2px; color: var(--gold); font-size: 14px; }
+
 .log-list { margin: 0; padding: 0 16px 16px 36px; font-size: 13px; line-height: 1.5; }
 .log-list .l-turn { color: var(--gold); margin-top: 6px; }
 .log-list .l-win { color: var(--gold); font-weight: 800; }

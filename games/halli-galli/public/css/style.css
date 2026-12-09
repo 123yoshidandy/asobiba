@@ -199,6 +199,30 @@ main { height: 100%; }
 .example-note { font-size: 13px; }
 .example-note.ok { color: #9be8b5; }
 .example-note.ng { color: #ff9c86; }
+.example-note.ng { color: #ff9c86; }
+
+/* ---------- 遊び方の図（help-pictures.js）。画面と同じカード・配置・ベルを小さくして並べる ---------- */
+.pic { --cw: 38px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 8px 0 12px; padding: 8px; border-radius: 12px; background: var(--panel); }
+.pic-field { display: flex; gap: 4px; flex: none; }
+.pic .seat { gap: 2px; }
+.pic .seat-name { font-size: 11px; }
+.pic .seat-head { padding: 0; background: none; }
+.pic .card.pic-hit { outline: 3px solid var(--accent); outline-offset: -1px; border-radius: 6px; }
+.pic .card.pic-small { --cw: 30px; }
+.pic .card.pic-none { border: 2px dashed rgba(255, 255, 255, .3); filter: none; }
+.pic-pile { display: flex; }
+.pic-pile .card + .card { margin-left: -18px; }
+.pic-pays { display: flex; gap: 6px; }
+.pic-bell { width: 52px; height: 52px; padding: 5px; border-radius: 50%; border: 3px solid rgba(255, 255, 255, .25); background: radial-gradient(circle at 50% 40%, #3f7d63, #183d2e 75%); }
+.pic-unit { display: flex; flex-direction: column; align-items: center; gap: 3px; flex: none; }
+.pic-note { font-size: 11.5px; font-weight: 800; color: var(--muted); white-space: nowrap; }
+.pic-arrow { font-size: 18px; font-weight: 800; color: var(--accent); }
+.pic-arrow.ng { color: #ff9c86; }
+.pic-cap { flex: 1 1 110px; font-size: 13px; line-height: 1.7; }
+.pic-cap.fit { flex: 0 1 auto; }
+.pic-mark { font-size: 12.5px; font-weight: 800; white-space: nowrap; }
+.pic-mark.ok { color: #9be8b5; }
+.pic-mark.ng { color: #ff9c86; }
 
 .log-list { margin: 0; padding-left: 1.6em; font-size: 14px; line-height: 1.7; max-height: 60dvh; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; }
 

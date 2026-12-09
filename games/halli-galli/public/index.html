@@ -135,7 +135,7 @@
         <div class="dialog-body" tabindex="-1" autofocus>
             <div class="dialog-head"><h2>遊び方</h2><button type="button" class="icon-button close" aria-label="閉じる" data-close>
                 <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
-            <div id="help" class="help">
+            <div id="help" class="help" data-help-tabs>
                 <p>みんなの表のカードを見て、<b>どれかの果物がちょうど5つ</b>になったら、誰よりも早くベルを鳴らします。</p>
                 <h3>カード</h3>
                 <p>56枚。いちご・バナナ・ライム・プラムが、1〜5個かいてあります。全部を裏のまま配って始めます。</p>
@@ -144,10 +144,22 @@
                 <h3>進み方</h3>
                 <ul>
                     <li>順番に、自分の山札の一番上を表にして、場の6つの配置に順番に重ねます。配置は人数によらず全部で6つで、誰のものでもありません。見るのは、6つの配置の一番上のカードだけです</li>
+                </ul>
+                <div data-pic="field"></div>
+                <ul>
                     <li>自分の番は、左下の山札をタップしてめくります。「自動」にすると、時間でめくります</li>
                     <li>5つのときに一番早く鳴らすと、表のカードを全部もらえます（山札の下へ）。次はその人からめくります</li>
+                </ul>
+                <div data-pic="bell"></div>
+                <ul>
                     <li>5つでないのに鳴らすと、ほかの全員に1枚ずつ払います</li>
+                </ul>
+                <div data-pic="pay"></div>
+                <ul>
                     <li>めくる番が来たときや払うときに山札がなければ脱落。場のカードはそのまま残り、次にベルを当てた人のものです</li>
+                </ul>
+                <div data-pic="out"></div>
+                <ul>
                     <li>最後の1人になるか、時間切れで終わります。時間切れなら、山札の枚数の多い人の勝ち</li>
                 </ul>
                 <h3>モード</h3>
@@ -188,5 +200,6 @@
 
     <script type="module" src="./js/music.js"></script>
     <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/help-tabs/help-tabs.js"></script>
 </body>
 </html>

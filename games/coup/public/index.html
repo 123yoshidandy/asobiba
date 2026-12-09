@@ -103,16 +103,22 @@
     <!-- 遊び方 -->
     <dialog id="help" class="sheet help">
         <h2 tabindex="-1" autofocus>遊び方</h2>
-        <div class="help-body">
+        <div class="help-body" data-help-tabs>
             <h3>目的</h3>
             <p>伏せた2枚の札が影響力です。2枚とも失うと脱落。最後まで残った人の勝ちです。はじめは2枚と2コイン（2人のときは、最初の人だけ1コイン）。</p>
+            <div data-pic="lose"></div>
             <h3>手番</h3>
             <p>行動を1つ選びます。役割の行動は、その札を持っていなくても名乗れます（はったり）。10コイン以上なら、クーしかできません。</p>
             <ul class="help-actions" id="help-actions"></ul>
+            <div data-pic="claim"></div>
+            <div data-pic="coup"></div>
             <h3>チャレンジ</h3>
             <p>名乗りを疑うなら「チャレンジ」。名乗った人がその札を持っていなければ、名乗った人が1枚失い、行動は失敗します（払ったコインは戻る）。持っていれば見せて山に戻し、引き直します。チャレンジした人が1枚失います。</p>
+            <div data-pic="caught"></div>
+            <div data-pic="proved"></div>
             <h3>ブロック</h3>
             <p>援助は公爵（だれでも）、暗殺は伯爵夫人、強奪は船長か大使（狙われた人）でブロックできます。ブロックも名乗りなので、チャレンジできます。ブロックされた行動は失敗し、払ったコインは戻りません。</p>
+            <div data-pic="block"></div>
             <p>暗殺へのチャレンジに負けたり、伯爵夫人のはったりがばれたりすると、1回の暗殺で2枚失うことがあります。</p>
             <p>迷ったら上の電球のボタンを押すと、おすすめの操作が光ります。</p>
             <h3>役割</h3>
@@ -125,5 +131,6 @@
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
     <script type="module" src="./js/music.js"></script>
     <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/help-tabs/help-tabs.js"></script>
 </body>
 </html>

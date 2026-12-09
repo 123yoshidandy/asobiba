@@ -425,6 +425,25 @@ button.icard { border: none; text-align: left; cursor: pointer; display: flex; f
 .help-body b { color: var(--gold); }
 .help-body .cb { --cb: 11px; }
 
+/* ===== 遊び方の図（help-pictures.js）。画面と同じ場所の札とクエストのカードを、暗い板に載せる ===== */
+.pic { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 6px 0 10px; }
+.pic-panel { display: flex; align-items: center; gap: 6px; padding: 6px; border-radius: 10px; background: rgba(0, 0, 0, .25); box-shadow: inset 0 0 0 1px var(--panel-line); --cb: 12px; }
+.pic-cap { flex: 1 1 120px; font-size: 13.5px; line-height: 1.6; }
+.pic-cap .amt { vertical-align: -1px; }
+.pic-arrow { font-size: 17px; font-weight: 800; color: var(--gold); }
+.pic-labeled { display: inline-flex; flex-direction: column; align-items: center; gap: 3px; }
+.pic-note { font-size: 11.5px; font-weight: 800; color: var(--muted); white-space: nowrap; }
+.pic .tile { width: 72px; height: 44px; cursor: default; }
+.pic .tile-name, .pic .tile-gain { font-size: 11px; --cb: 11px; }
+.pic .tile.pic-ok { box-shadow: inset 0 0 0 2px var(--gold); }
+.pic .tile .who { width: 15px; height: 15px; }
+.pic .qc { width: 92px; cursor: default; }
+.pic .qc.pic-dim { opacity: .5; }
+.pic-ng { position: relative; display: inline-flex; }
+.pic-mark.ng { position: absolute; top: 50%; left: 50%; display: grid; place-items: center; width: 20px; height: 20px; margin: -10px 0 0 -10px; border-radius: 50%; background: #b23a26; color: #fff; font-size: 12px; font-weight: 800; }
+.pic-cubes { display: inline-flex; flex-wrap: wrap; gap: 2px; max-width: 64px; }
+.pic-vp { color: var(--gold); font-size: 14px; }
+
 .toast {
     position: fixed;
     left: 50%;

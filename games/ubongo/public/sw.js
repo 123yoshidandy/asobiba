@@ -9,7 +9,7 @@ const FONT_HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com'];
 const PRECACHE = [
     './', 'index.html', 'manifest.webmanifest', 'favicon.svg', 'favicon.png', 'apple-touch-icon.png',
     'icon-192.png', 'icon-512.png', 'icon-maskable-512.png',
-    'css/style.css', 'js/main.js', 'js/game.js', 'js/pieces.js', 'js/puzzles.js', 'js/solver.js', 'js/cpu-player.js',
+    'css/style.css', 'js/main.js', 'js/help-pictures.js', 'js/game.js', 'js/pieces.js', 'js/puzzles.js', 'js/solver.js', 'js/cpu-player.js',
     'js/game-controller.js', 'js/replay-player.js', 'js/random.js', 'js/storage.js',
     'js/motion/motion.js',
     'js/music.js', 'js/sound/engine.js', 'js/sound/engine.mjs', 'js/sound/effects.js', 'js/sound/bgm.js',

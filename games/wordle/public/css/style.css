@@ -832,6 +832,22 @@ body.in-room .solo-only {
     border-color: var(--absent);
 }
 
+/* ===== 遊び方の図（help-pictures.js）。例のタイルとキーで、小さな場面を描く ===== */
+.pic { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 12px 0; }
+.pic-stack { flex-direction: column; align-items: flex-start; }
+.pic-panel { display: flex; align-items: center; gap: 8px; }
+.pic-col { flex-direction: column; align-items: flex-start; }
+.pic-labeled { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; }
+.pic-row { display: flex; align-items: center; gap: 6px; }
+.pic .example-row { margin-bottom: 0; }
+.pic-key { display: inline-grid; place-items: center; min-width: 34px; height: 38px; padding: 0 6px; font-size: 15px; }
+.pic-key[data-mod] { background: #4a4f59; font-size: 13px; }
+.pic-key[style*='--k0'] { min-width: 28px; height: 28px; vertical-align: middle; background: linear-gradient(90deg, var(--k0) 50%, var(--k1) 50%); }
+.pic-note { font-size: 11.5px; font-weight: 700; color: var(--muted); }
+.pic-arrow { font-size: 16px; font-weight: 800; color: var(--muted); }
+#info-modal .pic-cap { font-size: 13.5px; line-height: 1.6; }
+#info-modal .pic-cap div { margin: 0; }
+
 #info-modal .rule-note {
     margin-top: 10px;
     color: var(--muted);

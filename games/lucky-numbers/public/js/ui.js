@@ -11,6 +11,7 @@ import { getServerUrl } from './online-config.js';
 import { recordResult, outcomeFromWinners } from './netplay/user-stats.js';
 import { SIZE, MIN_PLAYERS, MAX_PLAYERS, canPlace } from './game.js';
 import { element, cloverTile, renderPictureGarden } from './tiles.js';
+import { renderHelpPictures } from './help-pictures.js';
 import { captureLayout, detectChanges, animateChanges, FLY_MS } from './tile-motion.js';
 import { music } from './music.js';
 import * as Motion from './motion/motion.js';
@@ -745,5 +746,6 @@ export default class UI {
         document.querySelectorAll('.demo-row').forEach(el => {
             el.replaceChildren(...el.dataset.numbers.split(',').map(n => cloverTile(Number(n))));
         });
+        renderHelpPictures($('help-dialog'));
     }
 }

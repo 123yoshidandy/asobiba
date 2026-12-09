@@ -10,6 +10,7 @@ import { slide, applyMoves, reached, targetInfo, ROBOT_NAMES, DIR_NAMES, SIZE } 
 import { LEVEL_NAMES, normalizeLevel } from './cpu-player.js';
 import { solve } from './solver.js';
 import { staticBoard, robotElements, centerOf, targetMark, targetIcon, trailPath, ghostRobots, arrowsFor, titleArt, UNIT } from './render.js';
+import { renderHelpPictures } from './help-pictures.js';
 import * as storage from './storage.js';
 import { music } from './music.js';
 import * as Motion from './motion/motion.js';
@@ -847,7 +848,7 @@ function fitLayout() {
 
 function init() {
     $('#title-art').innerHTML = titleArt();
-    $('#help-art').innerHTML = titleArt();
+    renderHelpPictures($('#help-dialog'));
 
     const segments = { 'mode-select': 'mode', 'count-select': 'count', 'level-select': 'level', 'targets-select': 'targets', 'silver-select': 'silver' };
     for (const [id, key] of Object.entries(segments)) {

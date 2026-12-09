@@ -3,6 +3,7 @@
  */
 
 import { TILES, POWERS, COLOR_NAMES, LEVELS, HAUNT_LIMIT } from './data.js';
+import { pic } from './help-pictures.js';
 
 const levels = Object.values(LEVELS).map(l => `<tr><td>${l.name}</td><td>${l.deck}枚</td><td>${l.below}枚</td><td>${l.qi}</td></tr>`).join('');
 
@@ -13,6 +14,8 @@ export const HELP_HTML = `
 <li><b>勝ち</b>：山の底の近くにいる<b>魔王の化身</b>を祓う</li>
 <li><b>負け</b>：呪われたタイルが${HAUNT_LIMIT}枚になる／僧が全員倒れる／魔王が残ったまま幽霊の山が尽きる</li>
 </ul>
+${pic('win')}
+${pic('board')}
 <h3>手番の流れ</h3>
 <p><b>陰の段階</b>（自動）</p>
 <ol>
@@ -20,6 +23,8 @@ export const HELP_HTML = `
 <li>ボードの3か所が埋まっていれば、気を1つ失う</li>
 <li>幽霊が1体来る。色の幽霊はその色のボード、黒い幽霊は手番の僧のボードへ。置き場は手番の人が選ぶ（埋まっていれば、どこかの空き）</li>
 </ol>
+${pic('full')}
+${pic('arrive')}
 <p><b>陽の段階</b></p>
 <ol>
 <li>となりのタイル（斜めも）へ動いてよい（盤のタイルを押す）</li>
@@ -31,12 +36,20 @@ export const HELP_HTML = `
   </ul>
 </li>
 </ol>
+${pic('move')}
+${pic('exorcise')}
 <p>仏像（仏堂で受け取る）と真言（青の僧）は、手番を使わずに置けます。</p>
 <h3>幽霊</h3>
 <p>札の数字の玉が抵抗。印は、来たときの効果・陰の段階の効果・祓ったごほうび。札を押すと説明が出ます。</p>
 <ul>
 <li><b>憑き手</b>：陰の段階ごとに村へ1歩。前のタイルに出て、次の陰でそのタイルを呪い、札へ戻る</li>
+</ul>
+${pic('haunter')}
+<ul>
 <li><b>呪いのダイス</b>：何もなし（2面）・気を失う・道の札をすべて失う・前のタイルが呪われる・幽霊がもう1体来る</li>
+</ul>
+${pic('curse')}
+<ul>
 <li><b>ダイスを奪う</b>・<b>力を封じる</b>：その幽霊がいる間ずっと</li>
 </ul>
 <h3>村のタイル</h3>

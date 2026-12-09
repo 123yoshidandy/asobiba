@@ -94,7 +94,7 @@
 
     <!-- 遊び方 -->
     <dialog id="help" class="sheet help">
-        <div class="help-body">
+        <div class="help-body" data-help-tabs>
             <h2 tabindex="-1" autofocus>遊び方</h2>
             <h3>目的</h3>
             <p>5つの探検（黄・青・白・緑・赤）にカードを並べて、得点を競います。決めた数のラウンドの合計が多い方の勝ちです。</p>
@@ -104,13 +104,19 @@
                 <li><strong>出す</strong>：自分の探検に置くか、その色の捨て場に捨てる</li>
                 <li><strong>引く</strong>：山札か、どれかの捨て場の一番上から。今捨てたカードは引けない</li>
             </ul>
+            <div data-pic="play"></div>
+            <div data-pic="draw"></div>
             <h3>探検の決まり</h3>
             <p>同じ色のカードを<strong>小さい順</strong>にしか置けません（間を飛ばしてもよい）。<strong>握手</strong>のカードは、その色の数字より前にだけ置けます。</p>
+            <div data-pic="order"></div>
+            <div data-pic="wager"></div>
             <h3>得点</h3>
-            <div class="help-pic" id="help-expedition"></div>
             <p>始めた探検ごとに、（数字の合計 − <strong>20</strong>）×（握手の枚数 + 1）。8枚以上なら、さらに <strong>+20</strong>。始めていない色は0点です。少ない数字で始めると、マイナスになります。</p>
-            <h3>ラウンドの終わり</h3>
+            <div data-pic="score"></div>
+            <div data-pic="long"></div>
+            <h3 data-tab="終わり">ラウンドの終わり</h3>
             <p>山札の最後の1枚を引いたら、すぐに終わります。</p>
+            <div data-pic="end"></div>
             <h3>操作</h3>
             <p>手札を押すと、出せる探検と捨て場が光ります。光った場所を押すか、下のボタンで決めます。ボタンには、出したあとの得点が出ます。</p>
         </div>
@@ -121,5 +127,6 @@
 
     <script type="module" src="./js/music.js"></script>
     <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/help-tabs/help-tabs.js"></script>
 </body>
 </html>

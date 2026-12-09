@@ -290,6 +290,26 @@ dialog .buttons { flex: none; display: flex; justify-content: center; gap: 12px;
 .help-body p { margin: 4px 0; }
 .help-body ul { margin: 4px 0; padding-left: 1.2em; }
 .tool-list li { margin-bottom: 4px; }
+
+/* ===== 遊び方の図（help-pictures.js）。画面と同じ窓とダイスを、小さくして薄い板に載せる ===== */
+.pic { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 6px 0 12px; }
+.pic-panel {
+    display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 6px;
+    background: rgba(255, 255, 255, .06); border: 1px solid rgba(255, 255, 255, .12); border-radius: 10px;
+}
+.pic .window.pic-win { --cell: 28px; box-shadow: none; }
+.pic .cell.can::after { animation: none; box-shadow: inset 0 0 0 2.5px var(--gold); }
+.pic-pool { display: flex; gap: 6px; }
+.pic-adj { gap: 8px; }
+.pic-adj .pic-panel { flex: 1 1 0; }
+.pic-cap { flex: 1 1 130px; font-size: 13.5px; line-height: 1.7; }
+.pic-cap b { color: var(--gold); }
+.pic-cap .die.tiny { display: inline-block; vertical-align: -4px; margin-right: 3px; }
+.pic-note { font-size: 12px; font-weight: 700; color: var(--muted); text-align: center; line-height: 1.6; }
+/* できる・できないは、色に加えて ○ ✕ の記号と文字で示す */
+.pic-tag { display: inline-block; font-size: 12px; font-weight: 800; padding: 1px 8px; border-radius: 999px; }
+.pic-tag.ok { background: #e3eedd; color: #24502c; }
+.pic-tag.ng { background: var(--red); color: #fff; }
 .card-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 0; border-bottom: 1px solid rgba(255, 255, 255, .08); font-size: 13px; line-height: 1.5; }
 .card-row .now { flex: none; color: var(--gold); font-weight: 700; }
 .detail-line { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 0 0 8px; color: var(--muted); --ico: 15px; }

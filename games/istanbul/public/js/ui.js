@@ -16,6 +16,7 @@ import { currentUser, recordResult, outcomeFromWinners } from './netplay/user-st
 import { getServerUrl } from './online-config.js';
 import LocalGameController, { loadSavedGame, clearSavedGame } from './game-controller.js';
 import * as Motion from './motion/motion.js';
+import { renderHelpPictures } from './help-pictures.js';
 import { GOOD_COLORS, PLAYER_COLORS, goodIcon, anyIcon, rubyIcon, coinIcon, cardIcon, merchantToken, assistantToken, familyToken } from './art.js';
 
 const SETTINGS_KEY = 'istanbul.settings';
@@ -227,6 +228,7 @@ export default class UI {
         $('#home').addEventListener('click', () => this.goHome());
         $('#open-help-title').addEventListener('click', () => $('#help').showModal());
         $('#open-help-game').addEventListener('click', () => $('#help').showModal());
+        renderHelpPictures($('#help'));
         $('#open-log').addEventListener('click', () => this.openLog());
         document.querySelectorAll('dialog .close').forEach(button => button.addEventListener('click', () => button.closest('dialog').close()));
         // シートの外をタップしたら閉じる（結果は閉じない）

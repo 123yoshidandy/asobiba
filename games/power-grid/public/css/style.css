@@ -196,6 +196,49 @@ dialog h2:focus-visible { outline: none; }
 .htable th, .htable td { padding: 3px 2px; text-align: center; border-bottom: 1px solid var(--panel-line); }
 .htable.pay td { font-size: 10px; color: var(--muted); }
 .htable.pay td b { color: var(--text); font-size: 12px; }
+
+/* ===== 遊び方の図（help-pictures.js）。発電所・資源・地図の部品を、薄い板に載せる ===== */
+.pic { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 8px 0 10px; }
+.pic-panel {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    max-width: 100%;
+    padding: 8px;
+    border-radius: 10px;
+    background: rgba(225, 235, 250, .08);
+    box-shadow: inset 0 0 0 1px var(--panel-line);
+}
+.pic-panel.pic-col { flex-direction: column; align-items: flex-start; }
+.pic-panel > .pic-note { flex-basis: 100%; }
+.pic-labeled { display: flex; flex-direction: column; align-items: center; gap: 3px; text-align: center; }
+.pic-row { display: flex; align-items: center; gap: 4px; }
+.pic-row.pic-tight { gap: 1px; }
+.pic-note { font-size: 11.5px; font-weight: 700; line-height: 1.35; color: var(--muted); }
+.pic-cap { flex: 1 1 130px; font-size: 13.5px; line-height: 1.6; }
+.pic-cap .res { vertical-align: -3px; }
+.pic-arrow { font-size: 16px; font-weight: 800; color: var(--gold); }
+.pic-big { font-size: 20px; font-weight: 800; line-height: 1; color: var(--gold); }
+.help-body .pic .plant { display: grid; }
+.pic-ghost { opacity: .3; }
+.pic-big-plant .plant { width: 60px; height: 78px; grid-template-rows: 1fr 20px; }
+.pic-big-plant .plant::after { height: 22px; }
+.pic-big-plant .plant .num { font-size: 26px; }
+.pic-keys { font-size: 13px; }
+/* 資源の市場：値段のマスに、残っている資源を置く。買う分は金の枠 */
+.pic-market { display: flex; gap: 4px; }
+.pic-price { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 3px; border-radius: 6px; background: rgba(0, 0, 0, .25); }
+.pic-price b { font-size: 12px; color: var(--text); }
+.pic-slots { display: flex; gap: 1px; }
+.pic-slot { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 4px; background: rgba(255, 255, 255, .08); }
+.pic-slot.buy { box-shadow: 0 0 0 2px var(--gold); background: rgba(242, 194, 48, .2); }
+/* 地図の切り抜き（map-svg のクラスをそのまま使う。大きさだけ止める） */
+.pic .map-svg.pic-map { width: auto; height: auto; max-width: 100%; cursor: default; touch-action: auto; }
+.pic-map .pic-pick { fill: none; stroke: var(--gold); stroke-width: 3; }
+/* できない印は、色だけでなく ✕ の記号で */
+.pic-mark { display: grid; place-items: center; width: 18px; height: 18px; margin-left: 2px; border-radius: 50%; font-size: 12px; font-weight: 800; }
+.pic-mark.ng { background: #fbe3e4; color: #a8222c; box-shadow: 0 0 0 2px #ee6670; }
 .toast { position: fixed; left: 50%; bottom: 200px; z-index: 80; width: max-content; max-width: calc(100% - 32px); padding: 8px 14px; border-radius: 10px; background: rgba(4, 6, 10, .92); color: #fff; font-size: 14px; line-height: 1.5; transform: translateX(-50%); opacity: 0; pointer-events: none; transition: opacity .2s; }
 .toast.show { opacity: 1; }
 @media (prefers-reduced-motion: reduce) { .map-svg .pick circle { animation: none; } }

@@ -23,6 +23,7 @@ import { reading, isLow, formatClock } from './clock.js';
 import { toSgf, sgfFileName } from './sgf.js';
 import * as Motion from './motion/motion.js';
 import { symbolsSvg, stoneSvg, boardBaseSvg, boardExtent, pointXY, stoneAt, MARGIN } from './art.js';
+import { pic } from './help-pictures.js';
 
 const SETTINGS_KEY = 'go.settings';
 const RESULT_DELAY_MS = 700;
@@ -442,35 +443,30 @@ export default class UI {
     }
 
     renderHelp() {
-        // 3×3 の小さな盤（X 黒・O 白・. 空き）
-        const mini = (rows) => {
-            const n = rows.length;
-            const lines = [];
-            for (let i = 0; i < n; i++) lines.push(`M0 ${i + 0.5}H${n}`, `M${i + 0.5} 0V${n}`);
-            const stones = rows.join('').split('').map((ch, i) => (ch === '.' ? '' : `<use href="#s-${ch === 'X' ? 'black' : 'white'}" x="${(i % n) + 0.03}" y="${Math.floor(i / n) + 0.03}" width="0.94" height="0.94"/>`)).join('');
-            return `<svg viewBox="0 0 ${n} ${n}" aria-hidden="true"><rect width="${n}" height="${n}" rx="0.15" fill="url(#g-wood)"/><path d="${lines.join('')}" stroke="#3a2a14" stroke-width="0.04"/>${stones}</svg>`;
-        };
         $('#help-body').innerHTML = `
-            <h3>目的</h3>
+            <h3 data-tab="目的">目的</h3>
             <p>黒と白が交互に、盤の線の交わる点に石を1つずつ打ちます。石で囲んだ「地」と、取った石（アゲハマ）の多い方が勝ちです。黒が先に打ち、後から打つ白にはコミ（ふつう6目半）を足します。</p>
-            <h3>取る</h3>
+            <h3 data-tab="ルール">取る</h3>
             <p>縦横でつながった相手の石のまわりを、すべて自分の石でふさぐと、その石を取れます。</p>
-            <div class="help-figure">${mini(['.X.', 'XO.', '.X.'])}<span class="arrow">→</span>${mini(['.X.', 'X.X', '.X.'])}</div>
+            ${pic('capture')}
             <p>まわりがすべてふさがれる点には打てません（自殺手）。ただし、打つことで相手の石を取れるなら打てます。</p>
-            <h3>コウ</h3>
+            ${pic('suicide')}
+            <h3 data-tab="ルール">コウ</h3>
             <p>1子を取り合う形で、取られた直後にすぐ取り返すと同じ形に戻ってしまう点には、ほかに1手打つまで打てません。打てない点には赤い四角が付きます。</p>
-            <h3>終わり方</h3>
+            ${pic('ko')}
+            <h3 data-tab="ルール">終わり方</h3>
             <p>打つ手がなくなったらパスします。2人が続けてパスしたら終局です。CPU が死に石（取られるしかない石）を見込みで決めるので、違っていたら石を押して直し、確定します。続けたいときは「対局再開」。</p>
             <p>点は 地＋アゲハマ（相手の死に石を含む）。白にはコミを足します。投了（旗のボタン）もできます。</p>
-            <h3>操作</h3>
+            ${pic('score')}
+            <h3 data-tab="操作">操作</h3>
             <p>点を押すと打ちます。盤が小さく表示されるとき（スマホの13路・19路）は、押すと仮に置かれ、指を動かすと位置を直せます。もう一度押すか「ここに打つ」で打ちます。</p>
             <p>上のボタン：待った（1手戻す。CPU 戦では CPU の手もいっしょに戻します）・棋譜の保存（SGF）・投了・遊び方。</p>
-            <h3>持ち時間</h3>
+            <h3 data-tab="操作">持ち時間</h3>
             <p>タイトル画面（オンラインはロビー）で選べます。<strong>切れ負け</strong>（3分・5分・10分）は、持ち時間を使い切ると負けです。<strong>5分+30秒×3</strong>・<strong>10分+30秒×3</strong>は秒読みつきで、持ち時間を使い切ったあとは1手30秒以内に打ちます。30秒を超えると秒読みが1回減り、3回とも使い切ると負けです（「0:28×3」は、今の秒読みの残りと残りの回数）。</p>
             <p>時計は、手番の人の分が減ります。死に石を決めている間は止まります。残り10秒で時計が赤くなり、音で知らせます。CPU 戦では、アプリを閉じている間は時計が止まります（オンラインでは止まりません）。</p>
-            <h3>置き碁</h3>
+            <h3 data-tab="設定">置き碁</h3>
             <p>置き石を付けると、黒が先に星へ石を置き、白から打ちます。置き碁のコミはふつう半目です。</p>
-            <h3>CPU の強さ</h3>
+            <h3 data-tab="設定">CPU の強さ</h3>
             <p>やさしい・ふつう・つよい・とてもつよい。強いほど多くの手を試して考えます（19路のとてもつよいは、スマホで数秒かかります）。</p>`;
     }
 

@@ -112,7 +112,7 @@
     <!-- 遊び方 -->
     <dialog id="help" class="sheet help">
         <h2 tabindex="-1" autofocus>遊び方</h2>
-        <div class="help-body">
+        <div class="help-body" data-help-tabs>
             <h3>目的</h3>
             <p>カードを集めて点を取り、ラウンドを重ねて目標の点（2人 40点・3人 35点・4人 30点）を目指します。人魚を4枚そろえたら、その場で勝ちです。</p>
             <h3>手番</h3>
@@ -121,17 +121,24 @@
                 <li><strong>2枚組を出す</strong>（出さなくてもよい）：出すと効果が働く</li>
                 <li><strong>終える</strong>：手札と出した組で7点以上なら、ストップかラストチャンスでラウンドを終えられる</li>
             </ol>
-            <h3>2枚組（1組 1点）</h3>
+            <div data-pic="draw"></div>
+            <h3 data-tab="2枚組">2枚組（1組 1点）</h3>
             <ul class="help-cards" id="help-duo"></ul>
+            <div data-pic="duo"></div>
             <h3>集める</h3>
             <ul class="help-cards" id="help-collect"></ul>
+            <div data-pic="collect"></div>
             <h3>倍にする</h3>
             <ul class="help-cards" id="help-multi"></ul>
+            <div data-pic="multi"></div>
             <h3>人魚</h3>
             <ul class="help-cards" id="help-mermaid"></ul>
-            <h3>ラウンドの終わり</h3>
+            <div data-pic="mermaid"></div>
+            <h3 data-tab="終わり">ラウンドの終わり</h3>
             <p><strong>ストップ</strong>：すぐに終わり、全員がカードの点を得ます。</p>
+            <div data-pic="stop"></div>
             <p><strong>ラストチャンス</strong>：ほかの人が1手番ずつ行ってから終わります。宣言した人の点が一番多ければ（同点を含む）、宣言した人はカードの点と色のボーナス（一番多い色の枚数）、ほかの人は色のボーナスだけ。そうでなければ、宣言した人は色のボーナスだけ、ほかの人はカードの点を得ます。</p>
+            <div data-pic="last"></div>
             <p>手番の終わりに山札がなくなっていたら、そのラウンドは点なしで終わります。</p>
         </div>
         <div class="buttons"><button class="btn secondary" data-close>閉じる</button></div>
@@ -140,5 +147,6 @@
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
     <script type="module" src="./js/music.js"></script>
     <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/help-tabs/help-tabs.js"></script>
 </body>
 </html>

@@ -428,10 +428,27 @@ button.link {
 .help h3 { margin: 6px 0 6px; font-size: 16px; color: var(--gold); }
 .help p, .help li { font-size: 14px; line-height: 1.7; margin: 4px 0; }
 .help ol, .help ul { padding-left: 1.3em; margin: 4px 0; }
-.help-pics { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin: 8px 0; }
-.help-pics figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; max-width: 46%; }
-.help-pics figcaption { font-size: 12px; color: var(--muted); text-align: center; line-height: 1.4; }
-.help-pic { height: 92px; width: auto; display: block; }
+/* ===== 遊び方の図（help-pictures.js）。盤と同じタイルの絵を、暗い画面でも沈まない薄い板に載せる ===== */
+.pic { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 8px 0 12px; }
+.pic-panel {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    padding: 6px;
+    background: rgba(255, 244, 220, .12);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+}
+.pic-board { display: block; border-radius: 3px; box-shadow: 0 2px 4px rgba(0, 0, 0, .4); }
+.pic-fresh { fill: none; stroke: var(--gold); stroke-width: 6; }
+.pic-cap { flex: 1 1 130px; font-size: 13.5px; line-height: 1.6; }
+.pic-cap b { color: var(--gold); }
+.pic-note { font-size: 12px; font-weight: 700; color: var(--muted); }
+/* できる・できないは、色に加えて ○ ✕ の記号と文字で示す */
+.pic-tag { font-size: 12px; font-weight: 800; padding: 1px 8px; border-radius: 999px; }
+.pic-tag.ok { background: #e9f2dc; color: #2d5a1c; }
+.pic-tag.ng { background: #b23a26; color: #fff; }
 .ok-mark { fill: none; stroke: #fff; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 2px #000); }
 .ng-mark { fill: none; stroke: #ff5a4a; stroke-width: 6; stroke-linecap: round; filter: drop-shadow(0 0 2px #000); }
 .help-table { width: 100%; border-collapse: collapse; font-size: 13px; }

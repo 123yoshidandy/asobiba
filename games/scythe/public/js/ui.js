@@ -16,6 +16,7 @@ import { MIN_PLAYERS, MAX_PLAYERS } from './game.js';
 import { LEVELS, normalizeLevel } from './cpu-player.js';
 import LocalGameController, { loadSavedGame, clearSavedGame } from './game-controller.js';
 import BoardView, { RES_COLORS, RES_GLYPH } from './board-view.js';
+import { renderHelpPictures } from './help-pictures.js';
 import { music } from './music.js';
 import * as Motion from './motion/motion.js';
 import * as PieceMotion from './piece-motion.js';
@@ -90,6 +91,7 @@ export default class UI {
         this.dialogKey = null;
         this.board = new BoardView($('#board'));
         this.board.onTap = (hex) => this.onHexTap(hex);
+        renderHelpPictures($('#help'));
         // オンライン対戦（入口とロビーは netplay-lobby.js の画面）。勢力と個人ボードは部屋が決め、足りない席は CPU
         this.online = new NetplayLobby({
             title: '大鎌戦役',

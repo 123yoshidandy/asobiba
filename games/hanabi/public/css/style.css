@@ -502,6 +502,30 @@ dialog.sheet::backdrop { background: rgba(5, 8, 20, 0.65); }
 .help p, .help li { margin: 0 0 4px; font-size: 14px; line-height: 1.6; }
 .help ul { margin: 0 0 4px; padding-left: 1.3em; }
 
+/* ---------- 遊び方の図（help-pictures.js）。ゲーム画面と同じ札を、暗い板に載せて並べる ---------- */
+.pic { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 8px 0 12px; padding: 8px; border-radius: 12px; background: var(--bg); color: var(--ink); }
+.pic-hand { display: flex; gap: 5px; font-size: 38px; }
+.pic-hand.pic-mine { font-size: 40px; gap: 8px; }
+.pic-hand.pic-piles { font-size: 36px; gap: 4px; }
+.pic-hand.pic-tiny { font-size: 22px; gap: 3px; }
+.pic .slot { cursor: default; }
+.pic .card { font-size: inherit; }
+.pic .card.pic-play { transform: translateY(-3px); box-shadow: 0 0 0 0.06em #fff, 0 0.1em 0.2em rgba(0, 0, 0, 0.5); }
+.pic-unit { display: flex; flex-direction: column; align-items: center; gap: 3px; flex: none; }
+.pic-stack { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.pic-line { display: flex; align-items: center; gap: 8px; }
+.pic-note { font-size: 11.5px; font-weight: 800; color: var(--ink-soft); white-space: nowrap; }
+.pic-arrow { font-size: 18px; font-weight: 800; color: var(--gold); }
+.pic-clues { display: inline-flex; gap: 3px; }
+.pic-clues .clue-dot { width: 12px; height: 12px; }
+.pic-fuses { display: inline-flex; gap: 3px; }
+.pic-cap { flex: 1 1 120px; font-size: 13px; line-height: 1.7; }
+.pic-cap b { color: var(--gold); }
+.pic-txt { font-size: 13px; font-weight: 800; }
+.pic-mark { font-size: 12.5px; font-weight: 800; }
+.pic-mark.ok { color: #8fe0a0; }
+.pic-mark.ng { color: #ff9a8e; }
+
 /* ===== 横長の画面（横持ち・PC） ===== */
 
 body.landscape #play {

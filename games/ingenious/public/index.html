@@ -108,23 +108,29 @@
     <!-- 遊び方 -->
     <dialog id="help" class="sheet help">
         <h2 tabindex="-1" autofocus>遊び方</h2>
-        <div class="help-body">
+        <div class="help-body" data-help-tabs>
             <h3>目的</h3>
             <p>6色の記号の得点を伸ばします。最後に比べるのは<strong>いちばん低い色の点</strong>。どの色も置いていかないように伸ばした人の勝ちです。同じなら、次に低い色で比べます。</p>
             <div id="help-colors" class="help-colors"></div>
+            <div data-pic="lowest"></div>
             <h3>手番</h3>
             <p>手札6枚から1枚を選び、盤の空いたとなり合う2マスに置きます。最初の手番は、まだだれも置いていない印刷の記号のとなりに置きます。</p>
+            <div data-pic="turn"></div>
+            <div data-pic="first"></div>
             <h3>得点</h3>
             <p>置いた2つの記号から、それぞれ5方向に<strong>まっすぐ同じ記号が続く数</strong>が、その色の得点になります（もう一方の記号の向きは数えません）。得点は18まで。</p>
             <div id="help-diagram" class="help-diagram"></div>
-            <h3>インジーニアス！</h3>
+            <h3 data-tab="得点">インジーニアス！</h3>
             <p>ある色が18に届いたら、補充の前に<strong>もう1枚置けます</strong>。</p>
-            <h3>補充と取り替え</h3>
+            <div data-pic="ingenious"></div>
+            <h3 data-tab="補充・終わり">補充と取り替え</h3>
             <p>手札を6枚に補充して、次の人へ。補充の前に、いちばん低い色の記号が手札に1枚もなければ、手札を全部取り替えられます。</p>
-            <h3>終わり</h3>
+            <div data-pic="swap"></div>
+            <h3 data-tab="補充・終わり">終わり</h3>
             <p>置ける2マスがなくなったら終わりです。6色とも18に届いたら、その場で勝ち。</p>
-            <h3>人数と盤</h3>
+            <h3 data-tab="操作">人数と盤</h3>
             <p>2人は内側の白いマス、3人はその外の1列まで、4人は盤の全部を使います。4人はペア戦（向かいの2人で得点を共有。得点は36まで、18と36でもう1枚）もできます。1人用は手札を持たず、袋から1枚引いてすぐ置きます（得点は36まで、もう1枚はなし）。</p>
+            <div data-pic="board"></div>
             <h3>操作</h3>
             <p>手札のタイルを押して選び（もう一度押すと上下が入れ替わる）、盤のマスを押すと置く場所が出ます。となりのマスを押すか回転のボタンで向きを変え、「置く」で決めます。盤のマスが小さいときは、最初に押した辺りが大きく出ます。</p>
         </div>
@@ -134,5 +140,6 @@
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
     <script type="module" src="./js/music.js"></script>
     <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/help-tabs/help-tabs.js"></script>
 </body>
 </html>

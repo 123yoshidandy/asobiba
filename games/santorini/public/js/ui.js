@@ -10,6 +10,7 @@ import { GODS, GOD_NAMES, GOD_POWERS } from './game.js';
 import { normalizeLevel } from './cpu-player.js';
 import { N, xOf, yOf } from './rules.js';
 import * as art from './art.js';
+import { renderHelpPictures } from './help-pictures.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl, GAME } from './online-config.js';
@@ -94,17 +95,7 @@ export default class UI {
             domes: ['2,0'],
             workers: [{ x: 1, y: 1, seat: 0 }, { x: 2, y: 2, seat: 1 }]
         }));
-        $('fig-move').appendChild(art.diagram({
-            heights: { '1,1': 1, '0,0': 2, '1,0': 3, '2,0': 1, '0,1': 0, '2,1': 2, '0,2': 1, '2,2': 3 },
-            workers: [{ x: 1, y: 1, seat: 0 }],
-            marks: [{ x: 0, y: 0, kind: 'move' }, { x: 2, y: 0, kind: 'move' }, { x: 0, y: 1, kind: 'move' }, { x: 2, y: 1, kind: 'move' }, { x: 0, y: 2, kind: 'move' }, { x: 1, y: 2, kind: 'move' }]
-        }));
-        $('fig-win').appendChild(art.diagram({
-            heights: { '0,1': 1, '1,1': 2, '2,1': 3, '1,0': 3, '2,0': 3, '0,2': 0 },
-            domes: ['1,0'],
-            workers: [{ x: 1, y: 1, seat: 0 }],
-            marks: [{ x: 2, y: 1, kind: 'move' }, { x: 2, y: 0, kind: 'move' }]
-        }));
+        renderHelpPictures($('help'));
         $('help-gods').innerHTML = GODS.map(g => `<p><b>${GOD_NAMES[g]}</b>：${GOD_POWERS[g]}</p>`).join('');
         $('god-list').innerHTML = ['random', ...GODS].map(g => `<button type="button" class="god-item" role="radio" data-god="${g}">
             <b>${g === 'random' ? 'おまかせ' : GOD_NAMES[g]}</b><span>${g === 'random' ? 'CPU と重ならない神を、くじで選びます' : GOD_POWERS[g]}</span></button>`).join('');

@@ -24,6 +24,7 @@ import { createSeed } from './random.js';
 import { reading, isLow, formatClock } from './clock.js';
 import * as Motion from './motion/motion.js';
 import { symbolsSvg, stoneSvg, boardBaseSvg, boardExtent, pointXY, stoneAt, MARGIN } from './art.js';
+import { pic } from './help-pictures.js';
 
 const SETTINGS_KEY = 'gomoku.settings';
 const RESULT_DELAY_MS = 900;
@@ -402,32 +403,25 @@ export default class UI {
     }
 
     renderHelp() {
-        // 小さな盤（X 黒・O 白・. 空き）
-        const mini = (rows) => {
-            const h = rows.length;
-            const w = rows[0].length;
-            const lines = [];
-            for (let i = 0; i < h; i++) lines.push(`M0.5 ${i + 0.5}H${w - 0.5}`);
-            for (let i = 0; i < w; i++) lines.push(`M${i + 0.5} 0.5V${h - 0.5}`);
-            const stones = rows.join('').split('').map((ch, i) => (ch === '.' ? '' : `<use href="#s-${ch === 'X' ? 'black' : 'white'}" x="${(i % w) + 0.06}" y="${Math.floor(i / w) + 0.06}" width="0.88" height="0.88"/>`)).join('');
-            return `<svg viewBox="0 0 ${w} ${h}" style="width:${w * 22}px;height:${h * 22}px" aria-hidden="true"><rect width="${w}" height="${h}" rx="0.15" fill="url(#g-wood)"/><path d="${lines.join('')}" stroke="#3a2a14" stroke-width="0.04"/>${stones}</svg>`;
-        };
         $('#help-body').innerHTML = `
             <h3>目的</h3>
             <p>黒と白が交互に、盤の線の交わる点に石を1つずつ置きます。縦・横・斜めのどれかに、自分の石を<strong>5つ以上</strong>並べたら勝ちです。黒が先に置きます。</p>
-            <div class="help-figure">${mini(['.......', '.XXXXX.', '..OOOO.'])}</div>
+            ${pic('win')}
             <p>置いた石は動かさず、取ることもありません。6つ以上（長連）でも勝ちです。禁じ手はありません（自由ルール）。盤が埋まったら引き分け。投了（旗のボタン）もできます。</p>
             <h3>こつ</h3>
             <p>両端の空いた3つ（<strong>活三</strong>）は、次に両端の空いた4つ（止められない四）になります。相手の活三は、すぐ端を止めましょう。四と三、三と三を同時に作ると、相手は止めきれません。</p>
-            <div class="help-figure">${mini(['.......', '..XXX..', '.......'])}<span class="arrow">→</span>${mini(['.......', '.XXXX..', '.......'])}</div>
+            ${pic('three')}
+            ${pic('block')}
+            ${pic('double')}
             <h3>操作</h3>
             <p>点を押すと置きます。盤が小さく表示されるとき（スマホの15路）は、押すと仮に置かれ、指を動かすと位置を直せます。もう一度押すか「ここに打つ」で置きます。直前の手には金の輪が付きます。</p>
             <p>上のボタン：待った（1手戻す。CPU 戦では CPU の手もいっしょに戻します）・棋譜・目隠し・投了・ヒント（おすすめの手を黄色の輪で示す）・サウンド・遊び方。</p>
             <h3>目隠し</h3>
             <p>石を見せずに、どこに置いたかを覚えて打ちます。直前の手の点だけが金の四角で示されます。石のある点に置こうとすると知らせます。終わると石が見えます。タイトル画面と、対局中の目のボタンで切り替えられます。</p>
-            <h3>遊び方：消える石</h3>
+            <h3 data-tab="消える石">遊び方：消える石</h3>
             <p>タイトル画面（オンラインはロビー）で「消える石」を選ぶと、盤に置ける自分の石が<strong>${VANISH_LIMIT}つまで</strong>になります。${VANISH_LIMIT + 1}つ目を置くと、自分の<strong>いちばん古い石が消えて</strong>から置かれます。消えた石は並びに数えません。</p>
             <p>次に消える石は薄く、点線の輪で示します（相手の分も）。その点には置けません。古い石で止めた相手の三・四は、やがて息を吹き返します。盤は埋まらないので、${VANISH_MAX_MOVES}手で引き分けです。CPU とも遊べます。</p>
+            ${pic('vanish')}
             <h3>持ち時間</h3>
             <p>タイトル画面（オンラインはロビー）で選べます。<strong>3分・5分・10分</strong>は切れ負けで、使い切ると負けです。<strong>3分+2秒・5分+5秒</strong>は、1手置くたびに2秒・5秒が足されます。</p>
             <p>時計は手番の人の分が減ります。残り10秒で時計が赤くなり、音で知らせます。CPU 戦では、アプリを閉じている間は時計が止まります（オンラインでは止まりません）。</p>

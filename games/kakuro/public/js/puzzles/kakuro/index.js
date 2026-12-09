@@ -6,6 +6,7 @@
 
 import { generate, countSolutions, layout, validPuzzle, initialCandidates, narrow, findPlacement, bitCount, SPECS } from './logic.js';
 import { render } from './render.js';
+import examples from './examples.js';
 import { randomInt } from '../../random.js';
 
 // 答え（数字の盤）。ヒントで何度も使うので、問題ごとに覚えておく
@@ -41,6 +42,8 @@ const kakuro = {
     difficulties: { easy: sizeLabel('easy'), normal: sizeLabel('normal'), hard: sizeLabel('hard') },
     // CPU が1手（ヒント1つ分：数字1つ）にかける秒数の目安（ふつうの強さ）
     cpuSecondsPerStep: 4,
+    // 遊び方の図（examples.js）
+    examples,
 
     generate,
 

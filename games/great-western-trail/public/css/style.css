@@ -351,6 +351,32 @@ dialog h2 { margin: 0; font-size: 18px; color: var(--accent); outline: none; }
 .help-body h3 { font-size: 15px; margin: 12px 0 2px; color: var(--accent); }
 .help-body p { margin: 4px 0; }
 .help-body ul { margin: 4px 0; padding-left: 18px; }
+
+/* ===== 遊び方の図（help-pictures.js）。道と鉄道の盤・牛のカードを、暗い板に載せる ===== */
+.pic { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 6px 0 10px; }
+.pic.pic-stack { flex-direction: column; align-items: stretch; }
+.pic-stack .pic-cap { flex: none; }
+.pic-panel { display: flex; align-items: center; gap: 6px; padding: 6px; border-radius: 10px; background: rgba(0, 0, 0, .28); box-shadow: inset 0 0 0 1px rgba(255, 240, 220, .12); }
+.pic-cap { flex: 1 1 130px; font-size: 13.5px; line-height: 1.6; }
+.pic-cap strong { color: var(--accent); }
+.pic-arrow { font-size: 17px; font-weight: 700; color: var(--accent); }
+.pic-svg { display: block; flex: none; }
+.pic-trail { width: 100%; max-width: 342px; height: auto; }
+.pic-toll { width: 120px; height: auto; }
+.pic-tile { width: 52px; height: auto; }
+.pic-step { font-size: 17px; font-weight: 700; fill: #b5362a; }
+.pic-step.zero { fill: #8a7656; font-weight: 400; }
+.pic .rail-svg { height: auto; background: #2b2118; border-radius: 8px; }
+.pic-rail { width: 100%; max-width: 310px; }
+.pic-station { width: 216px; }
+.pic-hand { display: inline-block; width: 11px; height: 11px; margin: 0 2px; border-radius: 50%; border: 1px solid #2a1d14; vertical-align: -1px; }
+.pic-hand.g { background: #4fbf5f; }
+.pic-hand.b { background: #1a1a1a; border-color: #ccc; }
+.pic-cow { position: relative; display: inline-flex; }
+.pic .card { height: 52px; }
+.pic-mark.ng { position: absolute; top: 50%; left: 50%; display: grid; place-items: center; width: 20px; height: 20px; margin: -10px 0 0 -10px; border-radius: 50%; background: #b23a26; color: #fff; font-size: 12px; font-weight: 800; }
+.pic-row { display: flex; gap: 2px; }
+.pic-money { font-size: 15px; font-weight: 700; color: var(--accent); }
 .log-list { min-height: 0; margin: 0; padding-left: 0; list-style: none; font-size: 13px; }
 .log-list li { padding: 3px 0; border-bottom: 1px solid rgba(255, 230, 200, .06); }
 .result-body { min-height: 0; }

@@ -134,14 +134,30 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .sheet-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; }
 .sheet .buttons { margin-top: 12px; }
 .sheet-text { margin: 4px 0 10px; font-size: 14px; line-height: 1.5; color: var(--muted); }
+
+/* ===== 遊び方の図（help-pictures.js）。盤と同じタイルを、黒いタイルが沈まない明るめの板に載せる ===== */
+.pic { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 6px 0 12px; }
+.pic-panel {
+    display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 8px;
+    background: rgba(255, 255, 255, .14); border: 1px solid var(--panel-line); border-radius: 10px;
+}
+.pic-board { display: block; }
+.pic-line { display: flex; align-items: center; gap: 6px; align-self: stretch; font-size: 12.5px; }
+.pic-cap { flex: 1 1 130px; font-size: 13.5px; line-height: 1.6; }
+.pic-cap b { color: var(--accent); }
+.pic-note { font-size: 12px; font-weight: 700; color: var(--muted); }
+/* できる・できないは、色に加えて ○ ✕ の記号で示す */
+.pic-tag { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 4px; border-radius: 10px; font-size: 12px; font-weight: 800; }
+.pic-tag.ok { background: #d9efe3; color: #1d5a3a; }
+.pic-tag.ng { background: #c8402f; color: #fff; }
 .score-table { width: 100%; border-collapse: collapse; font-size: 16px; }
 .score-table td { padding: 6px 8px; border-bottom: 1px solid var(--panel-line); }
 .score-table td + td { text-align: right; font-weight: 800; }
 .score-table tr.win td { color: #f6d77a; }
-.help { font-size: 14px; line-height: 1.6; }
-.help h3 { margin: 10px 0 4px; font-size: 15px; color: var(--accent); }
-.help ul { margin: 4px 0; padding-left: 20px; }
-.help p { margin: 4px 0; }
+.help, .help-tabs-panel { font-size: 14px; line-height: 1.6; }
+.help h3, .help-tabs-panel h3 { margin: 10px 0 4px; font-size: 15px; color: var(--accent); }
+.help ul, .help-tabs-panel ul { margin: 4px 0; padding-left: 20px; }
+.help p, .help-tabs-panel p { margin: 4px 0; }
 
 .toast {
     position: fixed; left: 50%; bottom: 140px; z-index: 30; transform: translate(-50%, 10px);

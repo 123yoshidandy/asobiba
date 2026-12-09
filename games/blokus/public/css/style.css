@@ -132,8 +132,8 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 
 #screen-title { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 16px; }
 .title-art svg { display: block; width: 150px; height: 150px; }
-.title-art rect, .help-figure rect { fill: var(--pc); }
-.title-art rect.empty, .help-figure rect.empty { fill: rgba(255, 255, 255, .1); }
+.title-art rect, .pic-grid rect { fill: var(--pc); }
+.title-art rect.empty, .pic-grid rect.empty { fill: rgba(255, 255, 255, .1); }
 .logo { margin: 4px 0 0; color: var(--gold); font-family: var(--logo); font-weight: 600; font-size: 46px; letter-spacing: .08em; text-shadow: 0 3px 0 rgba(0, 0, 0, .3); }
 .subtitle { margin: -8px 0 6px; color: var(--muted); font-size: 15px; letter-spacing: .4em; }
 .setup { display: flex; flex-direction: column; align-items: center; gap: 10px; }
@@ -280,11 +280,20 @@ dialog h2:focus-visible { outline: none; }
 .help-body p, .help-body ul { margin: 2px 0 6px; font-size: 14px; line-height: 1.65; }
 .help-body ul { padding-left: 1.2em; }
 .help-body strong { color: var(--gold); }
-.help-figure { display: flex; justify-content: center; gap: 18px; margin: 6px 0; }
-.help-figure .fig { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 13px; }
-.help-figure svg { width: 100px; height: 80px; }
-.help-figure rect.new { opacity: .55; }
-.help-figure .ng span { color: #ff9a8e; }
+
+/* ===== 遊び方の図（help-pictures.js）。盤と同じ色のマスで、盤の一部とピースを描く ===== */
+.pic { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 6px 0 10px; }
+.pic-panel { display: flex; align-items: flex-start; gap: 12px; }
+.pic-labeled { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.pic-row { display: flex; align-items: center; gap: 6px; }
+.pic-grid { display: block; flex: none; }
+.pic-grid rect.pic-new { stroke: var(--gold); stroke-width: .08; }
+.pic-corner { fill: var(--blue); }
+.pic-note { font-size: 11.5px; font-weight: 700; color: var(--muted); }
+.pic-labeled.ok .pic-note { color: #8fe0a8; }
+.pic-labeled.ng .pic-note { color: #ff9a8e; }
+.pic-cap { flex: 1 1 130px; font-size: 13.5px; line-height: 1.6; }
+.pic-cap b { color: var(--gold); }
 
 .toast {
     position: fixed;

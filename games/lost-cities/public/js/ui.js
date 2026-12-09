@@ -14,6 +14,7 @@ import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl } from './online-config.js';
 import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-stats.js';
 import { symbolsSvg, icon, cardHtml, chipHtml, cardBackHtml } from './art.js';
+import { renderHelpPictures as renderHelpScenes } from './help-pictures.js';
 import { captureAnchors, playEvents } from './animator.js';
 import * as Motion from './motion/motion.js';
 
@@ -239,9 +240,7 @@ export default class UI {
     }
 
     renderHelpPictures() {
-        const red = (value, nth = 0) => CARDS.filter(c => c.color === 'red' && c.value === value)[nth].id;
-        $('#help-expedition').innerHTML = [red(0), red(0, 1), red(4), red(6), red(9)].map(id => chipHtml(id)).join('')
-            + `<span class="help-score">（19 − 20）× 3 ＝ −3</span>`;
+        renderHelpScenes($('#help'));
     }
 
     // ---- 状態 ----

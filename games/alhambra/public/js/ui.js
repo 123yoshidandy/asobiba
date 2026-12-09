@@ -8,6 +8,7 @@ import { keyOf, parseKey, placeSpots, placeError, removeError, swapError, longes
 import { bestPayment, normalizeLevel } from './cpu-player.js';
 import LocalGameController, { loadSavedGame, clearSavedGame } from './game-controller.js';
 import { symbolsSvg, tileHtml, moneyHtml, coinHtml } from './art.js';
+import { renderHelpPictures } from './help-pictures.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl, GAME } from './online-config.js';
@@ -68,6 +69,7 @@ export default class UI {
         this.seenRounds = 0;
         this.resultTimer = () => {}; // 結果を出す予約を取り消す関数
         $('#symbols').innerHTML = symbolsSvg();
+        renderHelpPictures($('#help'));
         this.bindStatic();
         // 動きの速さ：CSS の動きの長さに倍率を掛け、「なし」なら動かさない
         const applyScale = () => document.documentElement.style.setProperty('--motion-scale', String(Motion.speedScale()));

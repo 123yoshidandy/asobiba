@@ -146,6 +146,33 @@ dialog::backdrop { background: rgba(10, 4, 2, .7); }
 .help h3 { font-size: 15px; margin: 12px 0 4px; color: var(--accent); }
 .help p, .help li { font-size: 13.5px; line-height: 1.6; }
 .help ol, .help ul { padding-left: 1.3em; margin: 4px 0; }
+
+/* ---------- 遊び方の図（help-pictures.js）。画面と同じ棒・資源の箱・カードと、切り取った地図を並べる ---------- */
+.pic { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 8px 0 12px; padding: 8px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); }
+.pic.pic-col { flex-direction: column; align-items: flex-start; }
+.pic-stack { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.pic-note { font-size: 11.5px; font-weight: 800; color: var(--muted); white-space: nowrap; }
+.pic-arrow { font-size: 18px; font-weight: 800; color: var(--accent); }
+.pic-op { font-size: 15px; font-weight: 800; color: var(--muted); }
+.pic-cap { flex: 1 1 100px; font-size: 13px; line-height: 1.7; }
+.pic .params.pic-params { grid-template-columns: 1fr; width: 92px; gap: 3px; }
+.pic .params.pic-params.one { width: 92px; }
+.pic .param { background: var(--panel2); }
+.pic .pic-up { box-shadow: 0 0 0 2px var(--accent); }
+.pic-res { display: flex; gap: 3px; }
+.pic .res { width: 40px; flex: none; background: var(--panel2); }
+.pic-pay { display: flex; align-items: center; gap: 4px; }
+.pic .pic-tm-card { width: 150px; cursor: default; flex: none; }
+.pic .pic-tm-card .card-head b { font-size: 13px; white-space: nowrap; }
+.pic-conv { display: flex; align-items: center; gap: 8px; }
+.board-svg.pic-map { width: auto; height: auto; flex: none; border-radius: 8px; background: #1f0d07; }
+.pic-hexmark circle { stroke-width: 1.5; }
+.pic-hexmark text { font-size: 12px; font-weight: 800; text-anchor: middle; }
+.pic-hexmark.ng circle { fill: #5a1a28; stroke: #ff6b81; }
+.pic-hexmark.ng text { fill: #ffb3c0; }
+.pic-hexmark.ok circle { fill: #fff36b; stroke: #6b5a00; }
+.pic-hexmark.ok text { fill: #3b2a00; }
+.pic-dot { display: inline-block; width: 11px; height: 11px; border-radius: 50%; background: var(--c); border: 1px solid #111; vertical-align: -1px; }
 .score-table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .score-table th { font-size: 11px; color: var(--muted); font-weight: 500; }
 .score-table td, .score-table th { padding: 5px 3px; text-align: center; }

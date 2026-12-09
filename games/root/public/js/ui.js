@@ -13,6 +13,7 @@ import {
 } from './data.js';
 import LocalGameController, { loadSavedGame, clearSavedGame } from './game-controller.js';
 import BoardView from './board-view.js';
+import { renderHelpPictures } from './help-pictures.js';
 import { cardHtml, cardText, suitDot, questHtml, emblemSvg, FACTION_COLORS } from './art.js';
 import { music } from './music.js';
 import * as Motion from './motion/motion.js';
@@ -213,6 +214,7 @@ export default class UI {
         // オンライン対戦は、確かめてから部屋を出る（抜けた席は CPU が引き継ぐ）
         $('#home').addEventListener('click', () => (this.controller?.isOnline ? this.online.confirmLeave() : this.showTitle()));
         $('#online-button').addEventListener('click', () => this.online.open());
+        renderHelpPictures($('#help'));
         $('#open-help-title').addEventListener('click', () => $('#help').showModal());
         $('#open-help-game').addEventListener('click', () => $('#help').showModal());
         $('#hint').addEventListener('click', () => this.showHint());

@@ -313,6 +313,35 @@ h2[tabindex]:focus { outline: none; }
 .pc-tag.brown { background: var(--brown); }
 .pc-tag.white { background: #fff; color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--white-power); }
 
+/* ---------- 遊び方の図（help-pictures.js）。盤と同じ部品を、紙の色の板に載せる ---------- */
+.pic { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 6px 0 12px; padding: 8px; border-radius: 12px; background: var(--bg2); box-shadow: inset 0 0 0 1px var(--line); }
+.pic.pic-col { flex-direction: column; align-items: flex-start; }
+.pic.pic-col .pic-cap { flex: none; }
+.pic-panel { display: flex; align-items: center; gap: 5px; flex: none; }
+.pic-labeled { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; flex: none; }
+.pic-note { font-size: 11.5px; font-weight: 800; color: var(--muted); white-space: nowrap; }
+.pic-cap { flex: 1 1 130px; font-size: 13px; line-height: 1.7; }
+.pic-cap .ic { width: 17px; height: 17px; vertical-align: -4px; }
+.pic-arrow { font-size: 18px; font-weight: 800; color: var(--accent); }
+.pic .row { width: 290px; height: 68px; }
+.pic-break { flex-basis: 100%; height: 0; }
+.pic .act { width: 40px; }
+.pic .act-name { font-size: 10px; }
+.pic .slot { height: 100%; }
+.pic .slot-name { font-size: 9px; padding-right: 4px; }
+.pic .card.pic-hand { width: 54px; height: 72px; }
+.pic-slot { position: relative; min-width: 0; }
+.pic-order { position: absolute; left: 50%; bottom: -7px; transform: translateX(-50%); min-width: 16px; height: 16px; border-radius: 8px; background: var(--brown); color: #fff; font-size: 11px; font-weight: 800; display: grid; place-items: center; }
+.pic-feeder { display: flex; gap: 4px; }
+.pic .die.pic-pick { box-shadow: 0 0 0 2.5px var(--gold), 0 2px 0 #b9a985; transform: translateY(-3px); }
+.pic-birds { display: flex; gap: 4px; }
+.pic-birds .slot { width: 64px; height: 64px; }
+.pic .slot.pic-full { opacity: .7; }
+.pic .token .ic { width: 22px; height: 22px; }
+.pic-goal { border-collapse: collapse; font-size: 13px; }
+.pic-goal th, .pic-goal td { padding: 2px 7px; text-align: center; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.pic-goal td { font-weight: 800; }
+
 .toast { position: fixed; left: 50%; bottom: calc(70px + env(safe-area-inset-bottom)); transform: translate(-50%, 12px); max-width: calc(100vw - 32px); padding: 9px 16px; border-radius: 12px; background: rgba(40, 34, 24, .92); color: #fff; font-size: 13.5px; font-weight: 800; opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; z-index: 10; }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
 

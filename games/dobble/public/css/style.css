@@ -167,6 +167,26 @@ main { height: 100%; }
 .example-note { font-size: 13px; text-align: center; }
 .example-note.ok { color: #8be3c4; }
 
+/* ---------- 遊び方の図（help-pictures.js）。画面と同じカードを小さくして並べる ---------- */
+.pic { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 10px; margin: 8px 0 12px; padding: 8px; border-radius: 12px; background: var(--panel); }
+.pic .card.pic-md { width: 92px; height: 92px; flex: none; }
+.pic .card.pic-sm { width: 56px; height: 56px; flex: none; }
+.pic .card.pic-new { box-shadow: 0 0 0 3px var(--accent); }
+.pic .sym.recommended .hit { animation: none; }
+.pic-unit { display: flex; flex-direction: column; align-items: center; gap: 4px; flex: none; }
+.pic-note { font-size: 11.5px; font-weight: 800; color: var(--muted); white-space: nowrap; }
+.pic-arrow { font-size: 18px; font-weight: 800; color: var(--accent); }
+.pic-cap { flex: 1 1 100%; font-size: 13px; line-height: 1.7; text-align: center; }
+.pic-mark { font-size: 12.5px; font-weight: 800; }
+.pic-mark.ok { color: #8be3c4; }
+.pic-mark.ng { color: #ff9c86; }
+.pic-bars { display: flex; flex-direction: column; gap: 6px; width: 100%; }
+.pic-bar { display: grid; grid-template-columns: 3.6em 1fr 2.6em 2.6em; align-items: center; gap: 6px; font-size: 12.5px; }
+.pic-who { font-weight: 800; }
+.pic-fill { display: block; height: 12px; border-radius: 6px; background: rgba(255, 255, 255, .35); }
+.pic-fill.win { background: var(--accent); }
+.pic-win { color: var(--accent); font-weight: 800; }
+
 .log-list { margin: 0; padding-left: 1.6em; font-size: 14px; line-height: 1.7; max-height: 60dvh; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; }
 
 .result-sub { margin: 0 0 8px; color: var(--accent); font-weight: 800; }

@@ -155,6 +155,14 @@ a.link { display: inline-flex; align-items: center; }
 .help p { margin: 0 0 6px; }
 .help ul { margin: 0 0 6px; padding-left: 1.2em; }
 .help .sizes { color: var(--ink-soft); font-size: 13px; }
+/* 遊び方の図（help-pictures.js）：左に読むだけの盤面、右に説明の行。幅が足りなければ説明が下に回る */
+.help .pic { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 4px 0 12px; }
+.help .pic-panel { flex: none; padding: 6px; border-radius: var(--radius); background: var(--paper); border: 1px solid var(--line); }
+.help .pic-board { display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.help .pic-cap { flex: 1 1 130px; margin: 0; font-size: 13px; line-height: 1.55; }
+.help .pic-mark { display: inline-block; margin-right: 6px; padding: 0 6px; border: 1.5px solid currentColor; border-radius: 999px; font-size: 12px; font-weight: 700; line-height: 1.5; }
+.help .pic-mark.ok { color: var(--accent-strong); }
+.help .pic-mark.ng { color: var(--error); }
 .stats { font-size: 14px; display: flex; flex-direction: column; gap: 4px; }
 .stats h3 { font-size: 15px; margin: 10px 0 2px; color: var(--accent-strong); }
 .stats h3:first-child { margin-top: 0; }

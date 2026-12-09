@@ -127,7 +127,7 @@
 
     <!-- 遊び方 -->
     <dialog id="help" class="sheet help">
-        <div class="help-body">
+        <div class="help-body" data-help-tabs>
             <h2 tabindex="-1" autofocus>遊び方</h2>
             <h3>目的</h3>
             <p>向かいの人と組んだ2対2のチーム戦です。先に手札をなくし、点の札を取って、チームで<strong>目標の点</strong>（1000点）を目指します。</p>
@@ -136,18 +136,35 @@
             <ul class="help-list">
                 <li><strong>麻雀</strong>：1として出す。持つ人が最初に出す。出すとき、数を1つ<strong>願える</strong>。その数を持ち、組にして出せる人は出さなければならない</li>
                 <li><strong>犬</strong>：最初に1枚だけで出し、<strong>味方に出す番を渡す</strong></li>
+            </ul>
+            <div data-pic="dog"></div>
+            <ul class="help-list">
                 <li><strong>不死鳥</strong>：1枚出しなら直前の札の0.5上（竜には勝てない）。組の中では好きな数の代わり。−25点</li>
+            </ul>
+            <div data-pic="phoenix"></div>
+            <ul class="help-list">
                 <li><strong>竜</strong>：1枚出しでいちばん強い。竜で取った場は<strong>相手のどちらかに渡す</strong>。25点</li>
             </ul>
-            <h3>ラウンドの流れ</h3>
+            <h3 data-tab="流れ">ラウンドの流れ</h3>
             <ul class="help-list">
                 <li>8枚ずつ配られたら、<strong>大ティチュー</strong>（200点）を宣言するか決める。残り6枚が配られる</li>
                 <li>左・味方・右に1枚ずつ渡す（押した順に 左→味方→右）</li>
+            </ul>
+            <div data-pic="exchange"></div>
+            <ul class="help-list">
                 <li>最初の札を出す前なら、<strong>ティチュー</strong>（100点）を宣言できる。宣言した人が1番に上がれば得点、上がれなければ失点</li>
                 <li>出せる組：1枚・ペア・連続したペア・3枚組・フルハウス・5枚以上の階段。前の人と<strong>同じ形の強い組</strong>を出すか、パス。ほかの3人が続けてパスしたら、最後に出した人が場を取って次を出す</li>
+            </ul>
+            <div data-pic="combos"></div>
+            <div data-pic="beat"></div>
+            <ul class="help-list">
                 <li><strong>爆弾</strong>（同じ数の4枚・同じ色の5枚以上の階段）は、自分の番でなくても、場にどの組があっても出せる</li>
+            </ul>
+            <div data-pic="bomb"></div>
+            <ul class="help-list">
                 <li>味方どうしが1・2番目に上がれば<strong>ダブル勝利</strong>（200点）。そうでなければ、最後の人の手札は相手のチームへ、取った札は1番目の人へ。札の点（5は5点・10とKは10点・竜25・不死鳥−25）を数える</li>
             </ul>
+            <div data-pic="score"></div>
             <h3>画面</h3>
             <p>手札は数の順に並びます。札を押して選ぶか、下の<strong>組の候補</strong>を押すと、その札がまとめて選ばれます。番でないときに爆弾が出せると「爆弾」のボタンが出ます。</p>
             <h3>CPU の考え方</h3>
@@ -160,5 +177,6 @@
 
     <script type="module" src="./js/music.js"></script>
     <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/help-tabs/help-tabs.js"></script>
 </body>
 </html>

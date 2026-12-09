@@ -94,15 +94,19 @@
 
     <!-- 遊び方 -->
     <dialog id="help" class="sheet help">
-        <div class="help-body">
+        <div class="help-body" data-help-tabs>
             <h2 tabindex="-1" autofocus>遊び方</h2>
             <h3>目的</h3>
             <p>5個のサイコロで役を作り、得点表の13の欄を埋めます。13回の合計点が高いほどよく、CPU と遊ぶときは一番高い人の勝ちです。</p>
             <h3>手番</h3>
             <p>サイコロは<strong>3回まで</strong>振れます。2回目と3回目は、<strong>残したいサイコロをタップ</strong>してから、ほかを振り直します。</p>
+            <div data-pic="roll"></div>
             <p>振り終えたら（途中でもよい）、得点表の空いている欄に記入します。欄をタップして選び、もう一度タップするか「記入」のボタンで決めます。欄には、書いたら何点になるかが薄く出ます。条件に合わない欄に書くと0点です。</p>
+            <div data-pic="score"></div>
             <h3>上段</h3>
             <p>1〜6の目の欄には、その目の合計を書きます。上段の合計が<strong>63点以上</strong>なら、ボーナス<strong>35点</strong>。どの目も3個ずつそろえると、ちょうど63点です。</p>
+            <div data-pic="upper"></div>
+            <div data-pic="bonus"></div>
             <h3>下段</h3>
             <table class="help-table">
                 <tr><th>スリーカード</th><td>同じ目が3個以上</td><td>5個の合計</td></tr>
@@ -113,9 +117,11 @@
                 <tr><th>ヤッツィー</th><td>5個とも同じ目</td><td>50点</td></tr>
                 <tr><th>チャンス</th><td>なんでも</td><td>5個の合計</td></tr>
             </table>
-            <h3>ヤッツィーボーナスとジョーカー</h3>
+            <div data-pic="lower"></div>
+            <h3 data-tab="ヤッツィー">ヤッツィーボーナスとジョーカー</h3>
             <p>ヤッツィーの欄に50点を書いたあと、またヤッツィーを出したら、<strong>100点</strong>のボーナス。</p>
             <p>ヤッツィーの欄が埋まっているときのヤッツィーは、ジョーカーになります。その目の上段が空いていればそこへ。埋まっていれば下段のどこでもよく、フルハウスやストレートも満点です。下段も埋まっていれば、空いている上段に0点を書きます。</p>
+            <div data-pic="joker"></div>
         </div>
         <div class="buttons"><button class="btn secondary close">閉じる</button></div>
     </dialog>
@@ -125,5 +131,6 @@
 
     <script type="module" src="./js/music.js"></script>
     <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/help-tabs/help-tabs.js"></script>
 </body>
 </html>

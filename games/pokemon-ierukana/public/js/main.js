@@ -16,6 +16,7 @@ import { music } from './music.js';
 import { currentUser, login, recordResult } from './netplay/user-stats.js';
 import { GAME as GAME_ID, getDexApiUrl } from './dex-config.js';
 import { preventZoom, registerServiceWorker } from './pwa.mjs';
+import { renderHelpPictures } from './help-pictures.js';
 
 const SPRITE_URL = no => `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${no}.png`;
 const HISTORY_LIMIT = 50;
@@ -921,6 +922,7 @@ setupTitle();
 setupShared();
 setupImport();
 setupModal('info-modal', 'close-info', 'open-help-title', 'open-help-game');
+renderHelpPictures(document.getElementById('info-modal'));
 setupModal('history-modal', 'close-history', 'open-history');
 renderTitle();
 registerServiceWorker();

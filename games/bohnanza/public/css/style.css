@@ -166,6 +166,28 @@ dialog h2:focus-visible { outline: none; }
 .help-body { overflow-y: auto; overscroll-behavior: contain; touch-action: pan-x pan-y; padding-right: 4px; }
 .help-body p { margin: 2px 0 6px; font-size: 14px; line-height: 1.65; }
 .help-body b { color: var(--gold); }
+/* ---------- 遊び方の図（help-pictures.js）。画面と同じ豆・畑を少し小さくして並べる ---------- */
+.pic { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 8px 0 12px; padding: 8px; border-radius: 12px; background: var(--panel); box-shadow: inset 0 0 0 1px var(--panel-line); }
+.pic .bean.small { --w: 44px; }
+.pic .pic-field { flex: none; width: 62px; height: 78px; cursor: default; }
+.pic .pic-field .fname { font-size: 10.5px; }
+.pic-hand { display: flex; gap: 3px; }
+.pic .pic-front { box-shadow: inset 0 0 0 3px var(--bc), 0 0 0 3px var(--gold); transform: translateY(-3px); }
+.pic .pic-new { box-shadow: inset 0 0 0 3px var(--bc), 0 0 0 2px #fff; }
+.pic .pic-face { padding: 3px; border-radius: 8px; outline: 1px dashed var(--gold); }
+.pic-hand-note { display: flex; justify-content: space-between; gap: 8px; font-size: 11.5px; font-weight: 800; color: var(--muted, #cdd9b8); }
+.pic-note { font-size: 11.5px; font-weight: 800; color: var(--gold); white-space: nowrap; }
+.pic-stack { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.pic-line { display: flex; align-items: center; gap: 8px; }
+.pic-arrow { font-size: 18px; font-weight: 800; color: var(--gold); }
+.pic-arrow.ng { color: #ff9a8a; }
+.pic-cap { flex: 1 1 120px; font-size: 13px; line-height: 1.7; }
+.pic-mark { font-size: 12px; font-weight: 800; white-space: nowrap; }
+.pic-mark.ok { color: #b8e08a; }
+.pic-mark.ng { color: #ffb3a6; }
+.pic-deck { display: inline-flex; flex-direction: column; align-items: center; gap: 2px; font-size: 11px; --s: 26px; opacity: .85; }
+.pic-field-buy { display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px; border-radius: 10px; background: rgba(255, 244, 210, .08); box-shadow: inset 0 0 0 1px var(--panel-line); font-size: 11px; line-height: 1.3; --s: 22px; }
+
 .htable { width: 100%; border-collapse: collapse; font-size: 12px; margin: 4px 0; }
 .htable th, .htable td { padding: 2px 3px; text-align: center; border-bottom: 1px solid var(--panel-line); }
 .htable tbody th { text-align: left; display: flex; align-items: center; gap: 3px; --s: 16px; font-weight: 500; }

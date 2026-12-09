@@ -115,21 +115,32 @@
         <div class="dialog-body" tabindex="-1" autofocus>
             <div class="dialog-head"><h2>遊び方</h2><button type="button" class="icon-button close" aria-label="閉じる" data-close>
                 <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
-            <div id="help" class="help">
+            <div id="help" class="help" data-help-tabs>
                 <p>カードには8個のマークが描いてあり、<b>どの2枚にも、同じマークがちょうど1つ</b>だけあります。</p>
                 <div class="example"><div id="help-cards" class="example-cards"></div><p class="example-note ok">この2枚の同じマークは「<span id="help-symbol"></span>」</p></div>
                 <h3>タワー</h3>
                 <ul>
                     <li>全員に1枚ずつ配り、残りは真ん中に表向きで積みます</li>
                     <li><b>自分のカード</b>と<b>真ん中のカード</b>の、同じマークをタップします（どちらのカードのマークでもよい）</li>
+                </ul>
+                <div data-pic="tap"></div>
+                <ul>
                     <li>正しければ真ん中のカードを取ります。取ったカードが、新しい自分のカードになります</li>
+                </ul>
+                <div data-pic="take"></div>
+                <ul>
                     <li>違うマークをタップすると、2秒は取れません</li>
+                </ul>
+                <div data-pic="ng"></div>
+                <ul>
                     <li>真ん中の山がなくなったら終わり。取った枚数の多い人の勝ちです</li>
                 </ul>
-                <h3>タイムアタック</h3>
+                <div data-pic="end"></div>
+                <h3 data-tab="タイム">タイムアタック</h3>
                 <p>1人で、真ん中の山（54枚）を取り切るまでのタイムを競います。ベスト5が残ります。</p>
                 <h3>ヒント</h3>
                 <p>真ん中のカードの、同じマークを光らせます。対戦では1点減り、タイムアタックではタイムに5秒足されます。</p>
+                <div data-pic="hint"></div>
                 <h3>オンライン</h3>
                 <p>2〜4人（足りなければ CPU）で、同じ真ん中のカードを取り合います。サーバーに先に届いたタップが取ります。</p>
                 <h3>コツ</h3>
@@ -165,5 +176,6 @@
 
     <script type="module" src="./js/music.js"></script>
     <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/help-tabs/help-tabs.js"></script>
 </body>
 </html>

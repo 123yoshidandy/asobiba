@@ -835,7 +835,7 @@ export default class UI {
 
     openHelp() {
         music.play('select');
-        this.openSheet({ kind: 'help', title: '遊び方', html: `<div id="help" class="help">${HELP_HTML}</div>`, items: [{ label: '閉じる', run: () => this.closeSheet() }] });
+        this.openSheet({ kind: 'help', title: '遊び方', html: `<div id="help" class="help" data-help-tabs>${HELP_HTML}</div>`, items: [{ label: '閉じる', run: () => this.closeSheet() }] });
     }
 
     openLog() {

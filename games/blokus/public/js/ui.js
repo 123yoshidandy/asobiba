@@ -17,6 +17,7 @@ import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-stats.js';
 import { getServerUrl } from './online-config.js';
 import * as Motion from './motion/motion.js';
+import { renderHelpPictures } from './help-pictures.js';
 
 const GAME = 'blokus';
 const SETTINGS_KEY = 'blokus.settings';
@@ -91,7 +92,7 @@ export default class UI {
             onExit: () => this.showTitle()
         });
         this.renderTitleArt();
-        this.renderHelpFigure();
+        renderHelpPictures(document.getElementById('help'));
     }
 
     // ---- 画面の切り替え ----
@@ -227,12 +228,6 @@ export default class UI {
         ];
         const color = { B: 'blue', Y: 'yellow', R: 'red', G: 'green' };
         $('#title-art').innerHTML = `<svg viewBox="0 0 7 7" aria-hidden="true">${rows.flatMap((row, y) => [...row].map((ch, x) => (ch === '.' ? `<rect class="empty" x="${x + 0.05}" y="${y + 0.05}" width=".9" height=".9" rx=".1"/>` : `<rect class="c-${color[ch]}" x="${x + 0.05}" y="${y + 0.05}" width=".9" height=".9" rx=".14"/>`))).join('')}</svg>`;
-    }
-
-    renderHelpFigure() {
-        // 置ける（角で接する）と、置けない（辺で接する）の図
-        const fig = (rows, ok) => `<div class="fig ${ok ? 'ok' : 'ng'}"><svg viewBox="0 0 5 4">${rows.flatMap((row, y) => [...row].map((ch, x) => (ch === '.' ? `<rect class="empty" x="${x + 0.05}" y="${y + 0.05}" width=".9" height=".9" rx=".1"/>` : `<rect class="${ch === 'A' ? 'c-blue' : 'c-blue new'}" x="${x + 0.05}" y="${y + 0.05}" width=".9" height=".9" rx=".14"/>`))).join('')}</svg><span>${ok ? '○ 角で接する' : '× 辺で接する'}</span></div>`;
-        $('#help-figure').innerHTML = fig(['AA...', 'A....', '.NNN.', '...N.'], true) + fig(['AA...', 'A....', 'NNN..', '..N..'], false);
     }
 
     // ---- 盤 ----

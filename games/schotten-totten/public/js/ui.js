@@ -12,6 +12,7 @@ import { KIND_NAMES, kindOf, COLORS } from './formation.js';
 import LocalGameController, { loadSavedGame, clearSavedGame, CPU_STEP_DELAY_MS } from './game-controller.js';
 import { normalizeLevel } from './cpu-player.js';
 import { symbolsSvg, cardHtml, chipHtml, cardBackHtml, shape, TACTIC_MARKS } from './art.js';
+import { renderHelpPictures as renderHelpScenes } from './help-pictures.js';
 import { captureAnchors, playEvents } from './animator.js';
 import * as Motion from './motion/motion.js';
 import { music } from './music.js';
@@ -312,6 +313,7 @@ export default class UI {
             ${cards.map(([c, v]) => chipHtml({ card: c * 9 + v - 1, c, v })).join('')}</div>`).join('');
         const once = TACTICS.filter(t => t !== 'joker2');
         $('#help-tactics').innerHTML = once.map(t => `<li><strong>${TACTIC_NAMES[t]}</strong>${t === 'joker1' ? '（2枚）' : ''}：${TACTIC_HELP[t]}</li>`).join('');
+        renderHelpScenes($('#help'));
     }
 
     // ---- 選ぶ ----

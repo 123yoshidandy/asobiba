@@ -188,6 +188,43 @@ dialog::backdrop { background: rgba(10, 25, 35, .6); }
 .role-list { list-style: none; padding-left: 0 !important; }
 .role-list li { display: flex; gap: 6px; align-items: flex-start; margin-bottom: 4px; }
 .role-list .role-icon { margin-top: 3px; }
+
+/* ===== 遊び方の図（help-pictures.js）。島・都市の部品は紙の色の板に、船・役割・商館は画面と同じ海の色の板に載せる ===== */
+.pic { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 8px 0 10px; }
+.pic-panel {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    max-width: 100%;
+    padding: 7px;
+    border-radius: 10px;
+    background: var(--panel2);
+    border: 1px solid var(--line);
+}
+.pic-panel.pic-sea { background: var(--bg2); border-color: #0d2a3c; color: var(--text); }
+.pic-panel.pic-sea .pic-note { color: #cfe0ea; }
+.pic-panel > .pic-note { flex-basis: 100%; }
+.pic-labeled { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.pic-row { display: flex; align-items: center; gap: 5px; }
+.pic-row.pic-tight { gap: 2px; }
+.pic-col { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.pic-note { font-size: 11.5px; font-weight: 700; color: var(--muted); }
+.pic-cap { flex: 1 1 130px; font-size: 13.5px; line-height: 1.6; }
+.pic-cap b { color: var(--accent); }
+.pic-arrow { font-size: 16px; font-weight: 800; color: var(--accent); }
+.pic-sea .pic-arrow { color: #ffe39a; }
+.pic .tile { width: 46px; flex: none; }
+.pic .bld { width: 68px; min-height: 36px; flex: none; }
+.pic .role-chip { padding: 2px 4px; font-size: 12px; }
+.pic .ship i { width: 9px; height: 13px; }
+/* 腐る品は薄く、斜線を引く（色だけに頼らない） */
+.pic-rot { position: relative; display: inline-flex; gap: 2px; opacity: .45; }
+.pic-rot::after { content: ''; position: absolute; left: -2px; right: -2px; top: 50%; border-top: 2px solid var(--accent); transform: rotate(-12deg); }
+/* できる・できないは、色だけでなく ○・✕ の記号で */
+.pic-mark { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; font-size: 12px; font-weight: 800; }
+.pic-mark.ok { background: #e6f3e6; color: var(--ok); box-shadow: 0 0 0 2px #6fbf6f; }
+.pic-mark.ng { background: #fbe3e1; color: var(--accent); box-shadow: 0 0 0 2px #e8867f; }
 .score-table { width: 100%; border-collapse: collapse; font-size: 14px; }
 .score-table th { font-size: 12px; color: var(--muted); font-weight: 500; }
 .score-table td, .score-table th { padding: 6px 4px; text-align: center; }

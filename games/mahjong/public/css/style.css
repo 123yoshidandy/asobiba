@@ -493,8 +493,20 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .help-table { border-collapse: collapse; font-size: 12px; margin: 4px 0; width: 100%; }
 .help-table th, .help-table td { border: 1px solid rgba(255, 255, 255, .12); padding: 2px 6px; text-align: left; }
 .help-table th { color: var(--muted); font-weight: 500; }
-.help-pic { display: flex; align-items: flex-end; gap: 1px; margin: 4px 0; flex-wrap: wrap; }
-.help-pic .gap { width: 8px; }
+
+/* ---------- 遊び方の図（help-pictures.js）。画面と同じ牌を、卓の色の板に並べる ---------- */
+.pic { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 10px; margin: 8px 0 12px; padding: 8px; border-radius: 12px; background: var(--felt2); border: 1px solid var(--panel-line); }
+.pic-groups { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 6px 8px; }
+.pic-group { display: flex; flex-direction: column; align-items: center; gap: 3px; flex: none; }
+.pic-group .meld { gap: 1px; }
+.pic-note { font-size: 11.5px; font-weight: 800; color: var(--muted); white-space: nowrap; }
+.pic-head .pic-note { color: var(--accent); }
+.pic-arrow { align-self: center; font-size: 18px; font-weight: 800; color: var(--accent); }
+.pic-cap { flex: 1 1 140px; align-self: center; font-size: 13px; line-height: 1.6; }
+.pic .tile.pic-new { outline: 2px solid var(--accent); outline-offset: 1px; transform: translateY(-3px); }
+.pic .tile.pic-ng { opacity: .45; }
+.pic-tag { display: inline-block; padding: 0 5px; border-radius: 6px; font-size: 12px; font-weight: 800; }
+.pic-tag.ng { background: var(--red-deep); color: #fff; border: 1px solid var(--red); }
 
 .toast {
     position: absolute;

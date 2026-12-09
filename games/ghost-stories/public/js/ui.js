@@ -721,7 +721,7 @@ export default class UI {
     }
 
     openHelp() {
-        this.openSheet('遊び方', `<div class="help">${HELP_HTML}</div>`, undefined, 'help');
+        this.openSheet('遊び方', HELP_HTML, undefined, 'help');
     }
 
     openLog() {

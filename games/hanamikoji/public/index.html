@@ -92,11 +92,12 @@
 
     <!-- 遊び方 -->
     <dialog id="help" class="sheet help">
-        <div class="help-body">
+        <div class="help-body" data-help-tabs>
             <h2 tabindex="-1" autofocus>遊び方</h2>
             <h3>目的</h3>
             <p>7人の芸者の好意を競います。好意を得た芸者の点数の合計が<strong>11点</strong>以上か、<strong>4人</strong>以上の好意を得た方の勝ちです（11点の方が先）。</p>
             <div class="help-geisha" id="help-geisha"></div>
+            <div data-pic="win"></div>
             <h3>手番</h3>
             <p>山札から1枚引き、まだ使っていない行動を1つ行います。4つの行動は、各ラウンドに1回ずつ使います。</p>
             <ul class="help-list">
@@ -105,8 +106,13 @@
                 <li><strong>贈り物</strong>（3枚）：見せた3枚から相手が1枚取り、残りの2枚は自分の側に置きます</li>
                 <li><strong>競争</strong>（2枚×2組）：相手が1組取り、残りの1組は自分の側に置きます</li>
             </ul>
-            <h3>ラウンドの終わり</h3>
+            <div data-pic="secret"></div>
+            <div data-pic="discard"></div>
+            <div data-pic="gift"></div>
+            <div data-pic="compete"></div>
+            <h3 data-tab="終わり">ラウンドの終わり</h3>
             <p>両者が4つの行動を使い終えたら、秘密のカードを開けます。芸者ごとに、置いたカードの多い方が好意を得ます。同じ数なら、好意の印は動きません。</p>
+            <div data-pic="favor"></div>
             <p>勝負がつかなければ、好意の印をそのままにして、次のラウンドを行います。</p>
             <h3>操作</h3>
             <p>手札を選んだ枚数で行動が決まります（1枚で秘密、2枚で放棄、3枚で贈り物、4枚で競争）。競争は、選んだ順に前の2枚と後の2枚が組になります。</p>
@@ -121,5 +127,6 @@
 
     <script type="module" src="./js/music.js"></script>
     <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/help-tabs/help-tabs.js"></script>
 </body>
 </html>

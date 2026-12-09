@@ -7,6 +7,7 @@
 import { normalizeLevel, normalizeVariant, VARIANTS, RACE_TARGET, PUZZLE_SETS } from './game.js';
 import LocalGameController, { ReplayController } from './game-controller.js';
 import { cardDefs, cardSvg, cardLabel } from './card-art.js';
+import { renderHelpPictures } from './help-pictures.js';
 import * as storage from './storage.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
@@ -593,6 +594,7 @@ function renderHelpArt() {
     $('#help-set').innerHTML = row([0, 1 + 3 + 9 + 27, 2 + 6 + 18 + 54]);
     $('#help-set2').innerHTML = row([1 + 3, 1 + 3 + 27, 1 + 3 + 54]);
     $('#help-miss').innerHTML = row([2, 2 + 3 + 27, 2 + 6]);
+    renderHelpPictures($('#help'), { marks: app.settings.marks });
 }
 
 // ===== 初期化 =====

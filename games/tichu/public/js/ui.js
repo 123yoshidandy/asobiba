@@ -12,6 +12,7 @@ import { MAHJONG, DRAGON, classify, beats, rankOf, rankLabel, comboLabel, points
 import { teamOf, PLAYERS } from './game.js';
 import LocalGameController, { loadSavedGame, clearSavedGame } from './game-controller.js';
 import { cardHtml } from './art.js';
+import { renderHelpPictures } from './help-pictures.js';
 import { normalizeLevel } from './cpu-player.js';
 import * as Motion from './motion/motion.js';
 import { measure, animate } from './animator.js';
@@ -75,6 +76,7 @@ export default class UI {
         });
         $('#title-art').innerHTML = [DRAGON, 51, 38, 12, MAHJONG].map((c, i) => cardHtml(c, { cls: `fan fan-${i}` })).join('');
         $('#help-cards').innerHTML = [MAHJONG, 53, 54, DRAGON].map(c => cardHtml(c, { cls: 'mini' })).join('');
+        renderHelpPictures($('#help'));
         window.addEventListener('resize', () => { if (this.view) this.fitHand(); });
     }
 

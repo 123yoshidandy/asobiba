@@ -11,6 +11,7 @@ import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-stats.js';
 import { getServerUrl } from './online-config.js';
 import { MIN_PLAYERS, MAX_PLAYERS } from './game.js';
+import { renderHelpPictures } from './help-pictures.js';
 import { symbolsSvg, cardHtml, backHtml, kindTag, critter, icon } from './art.js';
 import * as Motion from './motion/motion.js';
 
@@ -267,6 +268,7 @@ export default class UI {
 
     renderHelp() {
         $('#help-kinds').innerHTML = KIND_ORDER.map(kind => `<li>${kindTag(kind)}</li>`).join('');
+        renderHelpPictures($('#help'));
     }
 
     // ---- ゲーム画面 ----

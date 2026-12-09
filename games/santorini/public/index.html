@@ -114,25 +114,25 @@
 
     <!-- 遊び方 -->
     <dialog id="help" class="sheet help">
-        <div class="help-body">
+        <div class="help-body" data-help-tabs>
             <h2 tabindex="-1" autofocus>遊び方</h2>
             <h3>目的</h3>
             <p>自分の職人を、<strong>3段目の建物の上に上らせれば勝ち</strong>です。相手が動けなくなっても勝ちです。</p>
             <h3>準備</h3>
             <p>最初の手番の人から順に、職人を2人ずつ、空いたマスに置きます。</p>
-            <h3>手番（動いて、建てる）</h3>
+            <h3 data-tab="手番">手番（動いて、建てる）</h3>
             <ul class="help-list">
                 <li><strong>動く</strong>：職人を1人選び、まわり8マスのどこかへ1マス動かす。上れるのは<strong>1段まで</strong>、下りるのは何段でもよい。職人やドームのマスへは動けません</li>
                 <li><strong>建てる</strong>：動いた職人のまわり8マスのどこかに、1段建てる。3段の上にはドームを建てます。ドームの上には何も建てられません</li>
             </ul>
-            <div class="help-figs">
-                <figure><div id="fig-move"></div><figcaption>上れるのは1段まで</figcaption></figure>
-                <figure><div id="fig-win"></div><figcaption>3段目に上れば勝ち</figcaption></figure>
-            </div>
+            <div data-pic="move"></div>
+            <div data-pic="build"></div>
+            <div data-pic="win"></div>
             <h3>負け</h3>
             <p>番の初めに動ける職人がいないか、動いたあとに建てられなければ負けです。3人では、負けた人の職人を盤から取り除いて続け、最後に残った人が勝ちます。</p>
             <p>ブロックは 1段22・2段18・3段14・ドーム18 個までで、尽きた段は建てられません。</p>
-            <h3>神の力（2人のとき）</h3>
+            <div data-pic="stuck"></div>
+            <h3 data-tab="神の力">神の力（2人のとき）</h3>
             <p>設定で「あり」にすると、それぞれが神の力を1つ持ちます。決まりを変えるのは、書かれたところだけです。押し出された（入れ替わった）職人は「動いた」とはみなさず、3段目に移っても勝ちになりません。</p>
             <div id="help-gods" class="help-gods"></div>
             <h3>画面</h3>
@@ -145,5 +145,6 @@
 
     <script type="module" src="./js/music.js"></script>
     <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/help-tabs/help-tabs.js"></script>
 </body>
 </html>

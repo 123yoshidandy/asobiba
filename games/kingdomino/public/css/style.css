@@ -569,6 +569,31 @@ dialog.sheet::backdrop { background: rgba(8, 14, 30, 0.6); }
 .help-example { display: flex; gap: 12px; align-items: center; }
 .help-example ul { flex: 1; }
 
+/* ===== 遊び方の図（help-pictures.js）。画面と同じマス・札・王様を、少し小さくして羊皮紙の板に載せる ===== */
+.pic { --d: 22px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 6px 0 10px; }
+.pic-stack { flex-direction: column; align-items: flex-start; }
+.pic-stack .pic-cap { flex: none; }
+.pic-panel { display: flex; align-items: center; gap: 6px; padding: 8px 6px; background: var(--parchment); border-radius: 10px; box-shadow: 0 2px 0 var(--parchment-edge); }
+.pic-panel.pic-col { flex-direction: column; align-items: flex-start; gap: 10px; }
+.pic-panel .sample { padding: 0; background: none; }
+.pic-small .sample { --c: 20px; }
+.pic .row-label { color: #6d5f40; }
+.pic-cap { flex: 1 1 130px; font-size: 13.5px; line-height: 1.7; }
+.pic-cap .crowns { position: static; display: inline-flex; vertical-align: -1px; }
+.pic-cap .crown { width: 14px; height: 10px; }
+/* 選んだ札・置いたマスは金の枠と持ち上げ、離れた札・関係のないマスは薄く（色だけに頼らない） */
+.pic .card.pic-sel { box-shadow: 0 3px 0 var(--parchment-edge), 0 0 0 3px var(--gold); transform: translateY(-3px); }
+.pic .card.pic-gone { opacity: .45; }
+.pic .cell.pic-new .tile { box-shadow: 0 0 0 2px var(--gold); }
+.pic .cell.pic-new { z-index: 1; }
+.pic .cell.pic-dim { opacity: .4; }
+.pic .cell.pic-ng .tile { opacity: .45; outline: 2px dashed #b23a26; outline-offset: -2px; }
+.pic-items { gap: 10px; }
+.pic-item { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; font-size: 12.5px; line-height: 1.5; }
+.pic-mark { display: grid; place-items: center; flex: none; width: 22px; height: 22px; border-radius: 50%; color: #fff; font-size: 13px; font-weight: 800; }
+.pic-mark.ok { background: #2f7d4a; }
+.pic-mark.ng { background: #b23a26; }
+
 .result-note { margin: -4px 0 10px; text-align: center; font-size: 13px; color: #6d5f40; }
 .standings { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .standings li {

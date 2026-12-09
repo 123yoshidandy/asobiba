@@ -14,6 +14,7 @@
 import { MERCHANTS, POINT_CARDS, CARAVAN_LIMIT, GOLD_POINTS, SILVER_POINTS, maxTrades, applyUpgrades, total, MIN_PLAYERS, MAX_PLAYERS } from './game.js';
 import LocalGameController, { loadSavedGame, clearSavedGame, CPU_STEP_DELAY_MS } from './game-controller.js';
 import { normalizeLevel } from './cpu-player.js';
+import { renderHelpPictures } from './help-pictures.js';
 import { merchantHtml, pointHtml, coinHtml, cubeHtml, cubesHtml, countChipsHtml, spiceWords } from './art.js';
 import { captureAnchors, playEvents } from './animator.js';
 import { music } from './music.js';
@@ -98,6 +99,7 @@ export default class UI {
         $('#title-art').innerHTML = [8, 22, 1, 36].map((card, i) => merchantHtml(card, { cls: `fan fan-${i}` })).join('');
         $('#help-cubes').innerHTML = [0, 1, 2, 3].map(c => cubeHtml(c)).join('<span class="lt">＜</span>');
         $('#help-cards').innerHTML = [0, 20, 1].map(card => merchantHtml(card)).join('');
+        renderHelpPictures($('#help'));
     }
 
     // ヒント：CPU（ふつう）が選ぶ操作を、選んだ状態にして、押すボタンに印を付ける

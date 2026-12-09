@@ -255,6 +255,27 @@ dialog h2:focus-visible { outline: none; }
 .help-chips { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px 8px; margin: 4px 0 6px; font-size: 13px; --mini: 20px; }
 .help-chip { display: inline-flex; align-items: center; gap: 4px; }
 
+/* ===== 遊び方の図（help-pictures.js）。盤と同じ街区・刑事・行動タイルを小さく描く ===== */
+.pic { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 6px 0 10px; }
+.pic-stack { flex-direction: column; align-items: flex-start; }
+.pic-stack .pic-cap { flex: none; }
+.pic-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.pic-row .pic-cap { flex: 1 1 100px; }
+.pic-labeled { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.pic-note { font-size: 12px; font-weight: 800; color: var(--muted); }
+.pic-cap { flex: 1 1 130px; font-size: 13.5px; line-height: 1.65; }
+.pic-cap .ico { --ico: 16px; vertical-align: -3px; }
+.pic-arrow { font-size: 18px; font-weight: 800; color: var(--gold); }
+.pic-board { display: block; border-radius: 6px; }
+.pic .hint { animation: none; }
+.pic-tokens { display: grid; grid-template-columns: repeat(4, 64px); gap: 6px; }
+.pic-token-pair { display: flex; flex-direction: column; gap: 4px; }
+.pic .token { height: 48px; cursor: default; font-size: 11px; }
+.pic .token.back { opacity: .7; height: 42px; }
+.pic .token .act-ico { width: 22px; height: 22px; }
+.pic .token .ico { --ico: 20px; }
+.pic-hourglasses { display: grid; grid-template-columns: repeat(3, 26px); gap: 4px; color: var(--gold); --ico: 24px; }
+
 .toast {
     position: fixed;
     left: 50%;

@@ -322,6 +322,31 @@ dialog .buttons { flex: none; display: flex; justify-content: center; gap: 12px;
 .help-spaces { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .help-spaces li { display: flex; align-items: center; gap: 10px; line-height: 1.4; }
 .help-travelers { display: grid; gap: 6px; }
+
+/* ===== 遊び方の図（help-pictures.js）。道のマス・こま・札を、盤と同じ形で小さく描く ===== */
+.pic { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 6px 0 12px; }
+.pic-stack { flex-direction: column; align-items: flex-start; }
+.pic-stack .pic-cap { flex: none; }
+.pic-labeled { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.pic-note { font-size: 12px; font-weight: 800; color: var(--muted); }
+.pic-cap { flex: 1 1 130px; font-size: 13.5px; line-height: 1.65; }
+.pic-cap b { color: var(--shu); }
+.pic-cap .pic-pawn { width: 16px; height: 16px; vertical-align: -3px; }
+.pic-road { display: block; overflow: visible; }
+.pic .node .ring { animation: none; }
+.pic-ng { stroke: var(--shu); stroke-width: 3.5; stroke-linecap: round; }
+.pic .token circle:first-child { stroke: #fffaf0; stroke-width: 2.2; }
+.pic .token.mover circle:first-child { stroke: var(--gold); stroke-width: 3; }
+.pic-cards { display: flex; gap: 5px; }
+.pic-cards .card { flex: none; width: 58px; max-width: none; }
+.pic-ng-card { position: relative; }
+.pic-ng-card .pic-mark { position: absolute; right: -4px; top: -6px; }
+.pic-mark.ng { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--shu); color: #fff; font-size: 12px; font-weight: 800; }
+.pic-rank { display: grid; gap: 3px; font-size: 13px; --ico: 14px; }
+.pic-rank > span { display: grid; grid-template-columns: 18px 44px 36px; align-items: center; gap: 4px; }
+.pic-rank .pic-pawn { width: 18px; height: 18px; }
+.pic-rank .ico { vertical-align: -2px; color: #8a6a22; }
+.pic-rank b { color: var(--shu); text-align: right; }
 .detail-stats { display: flex; align-items: center; gap: 2px; flex-wrap: wrap; font-size: 14px; --ico: 15px; margin: 8px 0 0; }
 .log-list { margin: 0; padding: 0 0 0 1.6em; font-size: 13px; line-height: 1.55; }
 

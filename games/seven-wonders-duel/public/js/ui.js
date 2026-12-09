@@ -17,6 +17,7 @@ import {
     symbolsSvg, icon, resourceIcon, scienceIcon, coinHtml, vpHtml, cardHtml, cardBackHtml, wonderHtml,
     tokenHtml, cardText, wonderText, costHtml
 } from './art.js';
+import { renderHelpPictures } from './help-pictures.js';
 
 const SETTINGS_KEY = 'seven-wonders-duel.settings';
 const CPU_NAME = 'クレオ';
@@ -275,6 +276,7 @@ export default class UI {
     renderHelp() {
         $('#help-wonders').innerHTML = WONDER_ORDER.map(k => `<li><div class="help-wonder">${wonderHtml(k)}</div><span><strong>${WONDERS[k].name}</strong>　${wonderText(k).join('・')}</span></li>`).join('');
         $('#help-tokens').innerHTML = TOKEN_ORDER.map(k => `<li>${tokenHtml(k)}<span><strong>${TOKENS[k].name}</strong>　${TOKENS[k].text}</span></li>`).join('');
+        renderHelpPictures($('#help'));
     }
 
     // ---- 描く ----

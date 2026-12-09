@@ -102,24 +102,31 @@
 
     <!-- 遊び方 -->
     <dialog id="help" class="sheet help">
-        <div class="help-body">
+        <div class="help-body" data-help-tabs>
             <h2 tabindex="-1" autofocus>遊び方</h2>
             <h3>目的</h3>
             <p>9つの境界石を取り合います。<strong>5つ</strong>か、<strong>隣り合う3つ</strong>を取った方の勝ちです。</p>
+            <div data-pic="win"></div>
             <h3>手番</h3>
             <ul class="help-list">
                 <li>手札から1枚を、自分の側の境界石に出す（各石3枚まで）</li>
                 <li>取れる境界石があれば主張する（何個でも）</li>
                 <li>1枚引く</li>
             </ul>
+            <div data-pic="play"></div>
+            <div data-pic="limit"></div>
             <h3>組の強さ</h3>
             <div class="help-ranks" id="help-ranks"></div>
             <p>同じ種類なら、数の合計が大きい方が強く、それも同じなら先に3枚そろえた方の勝ちです。</p>
+            <div data-pic="tie"></div>
             <h3>主張</h3>
             <p>自分の側に3枚そろっていて、相手より強ければ、その石を取れます。相手がまだそろっていなくても、<strong>場に出ているカード</strong>から、相手がどう埋めても勝てないと分かれば取れます（手札は数えません）。取れる石には「主張」の札が光ります。</p>
-            <h3>戦術カード（設定であり）</h3>
+            <div data-pic="claim"></div>
+            <h3 data-tab="戦術カード">戦術カード（設定であり）</h3>
             <p>手札は7枚になり、引くときに氏族か戦術の山札を選びます。戦術カードは、相手が出した枚数＋1枚までしか出せません。</p>
             <ul class="help-list" id="help-tactics"></ul>
+            <div data-pic="joker"></div>
+            <div data-pic="mud"></div>
         </div>
         <div class="buttons"><button class="btn secondary close">閉じる</button></div>
     </dialog>
@@ -128,5 +135,6 @@
 
     <script type="module" src="./js/music.js"></script>
     <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/help-tabs/help-tabs.js"></script>
 </body>
 </html>

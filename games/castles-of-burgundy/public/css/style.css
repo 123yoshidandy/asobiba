@@ -263,6 +263,35 @@ dialog h2:focus-visible { outline: none; }
 .help-list { margin: 0 0 6px; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 5px; font-size: 13px; line-height: 1.5; }
 .help-list li { display: grid; grid-template-columns: 5.5em 1fr; gap: 6px; align-items: baseline; }
 .help-list.k li { grid-template-columns: 2em 1fr; }
+
+/* ===== 遊び方の図（help-pictures.js）。盤と同じタイル・ダイス・商品を、薄い板に載せる ===== */
+.pic { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 6px 0 10px; }
+.pic-stack { flex-direction: column; align-items: flex-start; gap: 6px; }
+.pic-panel {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    padding: 5px;
+    border: 1px solid var(--panel-line);
+    border-radius: 10px;
+    background: rgba(255, 255, 255, .1);
+}
+.pic-labeled { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.pic-note { font-size: 11.5px; font-weight: 800; color: var(--muted); }
+.pic-cap { flex: 1 1 130px; font-size: 13.5px; line-height: 1.6; }
+.pic-cap b { color: var(--gold); }
+.pic-cap .res-ico, .pic-line .res-ico { width: 16px; height: 16px; vertical-align: -3px; }
+.pic-arrow { font-size: 18px; font-weight: 800; color: var(--gold); }
+.pic-die { display: inline-block; width: 26px; height: 26px; flex: none; }
+.pic-die.pic-used { outline: 2px solid var(--gold); outline-offset: 1px; border-radius: 6px; }
+.pic-depot { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.pic-depot .pic-die { width: 20px; height: 20px; }
+.pic-hexes { display: flex; gap: 2px; --w: 36px; }
+.pic .hex.pic-picked { transform: translateY(-3px); }
+.pic .hex.pic-picked::before { box-shadow: inset 0 0 0 3px var(--gold); }
+.pic-estate { display: block; }
+.pic .estate-svg .cell.target { animation: none; }
+.pic-line { display: flex; align-items: center; gap: 8px; font-size: 13.5px; line-height: 1.4; }
 .help-list strong { color: var(--gold); }
 .kind-chip { display: inline-block; width: 12px; height: 12px; margin-right: 3px; border-radius: 3px; background: var(--c); vertical-align: -1px; }
 

@@ -13,6 +13,7 @@ import { getServerUrl, GAME } from './online-config.js';
 import { windName } from './tiles.js';
 import { handPoints } from './scoring.js';
 import { symbolsSvg, tileHtml, kindTileHtml, titleArtHtml } from './art.js';
+import { pic } from './help-pictures.js';
 import * as Motion from './motion/motion.js';
 import { measure, animate, dealHand } from './animator.js';
 
@@ -658,11 +659,6 @@ export default class UI {
 // ---- 遊び方 ----
 
 function helpHtml() {
-    const t = (text) => text.split(' ').map(code => {
-        const m = code.match(/^(\d)([mpsz])$/);
-        const kind = m[2] === 'z' ? 26 + Number(m[1]) : 'mps'.indexOf(m[2]) * 9 + Number(m[1]) - 1;
-        return kindTileHtml(kind, { size: 'sm' });
-    }).join('');
     const yaku = [
         ['1翻', '立直・一発・門前清自摸和・平和・断幺九・一盃口・役牌（三元牌・自風・場風）・海底摸月・河底撈魚・嶺上開花・槍槓'],
         ['2翻', 'ダブル立直・七対子・三色同順※・一気通貫※・混全帯幺九※・対々和・三暗刻・三色同刻・三槓子・小三元・混老頭'],
@@ -680,19 +676,33 @@ function helpHtml() {
         <h3>目的</h3>
         <p>4人で点数を取り合い、終局のときに一番点数が多い人の勝ちです。25,000点から始めます。</p>
         <p>手牌13枚に1枚を足して、<strong>4つの面子と1つの雀頭</strong>（または七対子・国士無双）を作ると和了（あがり）です。和了には1つ以上の<strong>役</strong>が要ります。</p>
-        <div class="help-pic">${t('1m 2m 3m')}<span class="gap"></span>${t('5p 5p 5p')}<span class="gap"></span>${t('7s 8s 9s')}<span class="gap"></span>${t('1z 1z 1z')}<span class="gap"></span>${t('7z 7z')}</div>
+        ${pic('shape')}
         <h3>手番</h3>
         <ul>
             <li>山から1枚ツモり、1枚捨てます。牌を1回タップで選び、もう1回で捨てます</li>
+        </ul>
+        ${pic('turn')}
+        <ul>
             <li>和了れる牌をツモったら「ツモ」、ほかの人の捨て牌なら「ロン」</li>
+        </ul>
+        ${pic('wait')}
+        <ul>
             <li>門前（鳴いていない）でテンパイしたら「リーチ」できます（1,000点を供託）。そのあとは手を変えられません</li>
+        </ul>
+        ${pic('riichi')}
+        <ul>
             <li>ほかの人の捨て牌で、ポン（同じ牌3枚）・チー（上家からだけ、3枚の連番）・カン（同じ牌4枚）ができます。鳴きの確認は、左上の吹き出しのボタンで切れます</li>
         </ul>
+        ${pic('pon')}
+        ${pic('chi')}
         <h3>フリテン</h3>
         <p>待ちの牌を自分で捨てていると、ロンできません（ツモはできます）。ロンできる牌を見送ると、次に自分が捨てるまでロンできません。リーチのあとに見送ると、その局はずっとロンできません。</p>
         <h3>役</h3>
         <table class="help-table">${yaku.map(([han, list]) => `<tr><th>${han}</th><td>${list}</td></tr>`).join('')}</table>
         <p>※は鳴くと1翻下がります（清一色は5翻、ほかは1翻少なく）。ドラ・赤ドラ・裏ドラは役ではなく、役があるときに1枚1翻を足します。</p>
+        <p>よく出る役の例です。</p>
+        ${pic('tanyao')}
+        ${pic('yakuhai')}
         <h3>点数</h3>
         <p>点数は翻と符で決まります。和了の画面に、符と翻、点数を出します。</p>
         <table class="help-table"><tr><th></th><th>子のロン</th><th>親のロン</th></tr>${points}</table>

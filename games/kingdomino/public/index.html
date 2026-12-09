@@ -193,48 +193,56 @@
     <dialog id="help-dialog" class="sheet help">
         <div class="sheet-body" tabindex="-1" autofocus>
             <h2 class="sheet-title">遊び方</h2>
-            <section>
-                <h3>目的</h3>
-                <p>ドミノをつないで、城のまわりに 5×5 マスの王国を作ります。同じ地形がつながった領域ごとに「マスの数 × 王冠の数」が点になり、合計がいちばん高い人の勝ちです。</p>
-            </section>
-            <section>
-                <h3>並びと王様</h3>
-                <p>ドミノは番号の小さい順に左から並びます。番号が大きいほど王冠が多く、価値の高いドミノです。</p>
-                <p>2人のときは1人2つ、3・4人のときは1人1つの王様を使います。</p>
-            </section>
-            <section>
-                <h3>手番</h3>
-                <p>「今」の並びの、番号の小さいドミノに乗った王様から順に動きます。</p>
-                <ol>
-                    <li>「次」の並びから好きなドミノを選び、王様を移します</li>
-                    <li>王様が離れたドミノを、自分の王国に置きます</li>
-                </ol>
-                <p>小さい番号を選ぶと、次の回は先に選べます。大きい番号を選ぶと、良いドミノが取れる代わりに後回しになります。</p>
-            </section>
-            <section>
-                <h3>置き方</h3>
-                <div class="help-example">
-                    <div id="help-art" class="help-art"></div>
+            <div data-help-tabs>
+                <section>
+                    <h3>目的</h3>
+                    <p>ドミノをつないで、城のまわりに 5×5 マスの王国を作ります。同じ地形がつながった領域ごとに「マスの数 × 王冠の数」が点になり、合計がいちばん高い人の勝ちです。</p>
+                </section>
+                <section>
+                    <h3>並びと王様</h3>
+                    <p>ドミノは番号の小さい順に左から並びます。番号が大きいほど王冠が多く、価値の高いドミノです。</p>
+                    <p>2人のときは1人2つ、3・4人のときは1人1つの王様を使います。</p>
+                    <div data-pic="lines"></div>
+                </section>
+                <section>
+                    <h3>手番</h3>
+                    <p>「今」の並びの、番号の小さいドミノに乗った王様から順に動きます。</p>
+                    <ol>
+                        <li>「次」の並びから好きなドミノを選び、王様を移します</li>
+                        <li>王様が離れたドミノを、自分の王国に置きます</li>
+                    </ol>
+                    <div data-pic="turn"></div>
+                    <p>小さい番号を選ぶと、次の回は先に選べます。大きい番号を選ぶと、良いドミノが取れる代わりに後回しになります。</p>
+                </section>
+                <section>
+                    <h3>置き方</h3>
+                    <div class="help-example">
+                        <div id="help-art" class="help-art"></div>
+                        <ul>
+                            <li>どちらかのマスが、城か同じ地形のマスに接していれば置けます</li>
+                            <li>城を含めて 5×5 に収まるように置きます</li>
+                            <li>どこにも置けないドミノは捨てます（点になりません）</li>
+                        </ul>
+                    </div>
+                    <div data-pic="connect"></div>
+                    <div data-pic="limit"></div>
+                    <p>王国のマスを押すと、そこに置いたときの形が出ます。回転ボタンかもう一度押すと向きが変わります。</p>
+                </section>
+                <section>
+                    <h3>得点</h3>
+                    <p>同じ地形がつながった領域ごとに、マスの数 × 領域の中の王冠の数。王冠のない領域は0点です。例：森が5マスつながり、王冠が2つなら 5 × 2 = 10点。</p>
+                    <div data-pic="score"></div>
+                    <p>同点なら、いちばん広い領域が広い人、それも同じなら王冠が多い人が上です。</p>
+                </section>
+                <section>
+                    <h3>追加ルール</h3>
                     <ul>
-                        <li>どちらかのマスが、城か同じ地形のマスに接していれば置けます</li>
-                        <li>城を含めて 5×5 に収まるように置きます</li>
-                        <li>どこにも置けないドミノは捨てます（点になりません）</li>
+                        <li>中王国：城が 5×5 の真ん中にあれば +10点</li>
+                        <li>調和：ドミノを1枚も捨てなければ +5点</li>
                     </ul>
-                </div>
-                <p>王国のマスを押すと、そこに置いたときの形が出ます。回転ボタンかもう一度押すと向きが変わります。</p>
-            </section>
-            <section>
-                <h3>得点</h3>
-                <p>同じ地形がつながった領域ごとに、マスの数 × 領域の中の王冠の数。王冠のない領域は0点です。例：森が5マスつながり、王冠が2つなら 5 × 2 = 10点。</p>
-                <p>同点なら、いちばん広い領域が広い人、それも同じなら王冠が多い人が上です。</p>
-            </section>
-            <section>
-                <h3>追加ルール</h3>
-                <ul>
-                    <li>中王国：城が 5×5 の真ん中にあれば +10点</li>
-                    <li>調和：ドミノを1枚も捨てなければ +5点</li>
-                </ul>
-            </section>
+                    <div data-pic="bonus"></div>
+                </section>
+            </div>
             <div class="sheet-buttons">
                 <button type="button" class="btn btn-primary" data-action="close-help">閉じる</button>
             </div>
@@ -243,5 +251,6 @@
 
     <script type="module" src="./js/music.js"></script>
     <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/help-tabs/help-tabs.js"></script>
 </body>
 </html>

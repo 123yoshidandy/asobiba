@@ -6,6 +6,7 @@
 
 import { generate, countSolutions, deduce, isSolution, neighborsOf, validPuzzle, EMPTY, WALL, DOT, SPECS } from './logic.js';
 import { render } from './render.js';
+import examples from './examples.js';
 import { randomInt } from '../../random.js';
 
 // 解き方の中の値（logic.js と同じ）：-1 未定・0 島・1 壁
@@ -89,6 +90,8 @@ const nurikabe = {
     difficulties: { easy: sizeLabel('easy'), normal: sizeLabel('normal'), hard: `${sizeLabel('hard')}（仮に置いて考える）` },
     // CPU が1手（ヒント1つ分：1つの理屈で決まるマス）にかける秒数の目安（ふつうの強さ）
     cpuSecondsPerStep: 4,
+    // 遊び方の図（examples.js）
+    examples,
 
     generate,
 

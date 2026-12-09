@@ -796,7 +796,7 @@ export default class UI {
     }
 
     openHelp() {
-        this.openSheet({ kind: 'help', title: '遊び方', html: `<div class="help">${HELP_HTML}</div>`, close: '閉じる' });
+        this.openSheet({ kind: 'help', title: '遊び方', html: HELP_HTML, close: '閉じる' });
     }
 
     // ローカル対戦（人1人と CPU）の結果を、ログインしている人の記録に送る。オンライン対戦はサーバーが記録する

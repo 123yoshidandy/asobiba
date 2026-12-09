@@ -244,6 +244,34 @@ button, select { font: inherit; color: inherit; -webkit-tap-highlight-color: tra
 .help ul { margin: 4px 0; padding-left: 20px; }
 .help p { margin: 4px 0; }
 
+/* 遊び方の図（help-pictures.js）。フィールドの一部・ポケモンの丸・HPのバーを、画面と同じクラスで小さく描く */
+.pic { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 6px 0 10px; padding: 8px; border-radius: 12px; background: var(--bg2); }
+.pic-stack { flex-direction: column; align-items: stretch; }
+.pic-stack .pic-cap { flex: none; }
+.pic-cap { flex: 1 1 110px; font-size: 13px; line-height: 1.6; }
+.pic-cap b { color: var(--accent); }
+.pic-arrow { font-weight: 800; color: var(--accent); }
+.pic .board.pic-field { --cell: 24px; flex: none; align-self: center; display: grid; grid-template-columns: repeat(8, var(--cell)); overflow: hidden; touch-action: auto; }
+.pic-field .cell { cursor: default; }
+.pic-field .unit { position: relative; width: 100%; height: 100%; padding: 1px; gap: 0; cursor: default; }
+.pic-field .unit .ball { border-width: 2px; font-size: 8.5px; }
+.pic-field .unit .hp { height: 2px; }
+.pic-field .unit.pic-target .ball { box-shadow: 0 0 0 3px rgba(255, 90, 80, .9); }
+.pic .avatar.own { border-color: var(--own); }
+.pic .avatar.foe { border-color: var(--foe); }
+.pic-teams { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 6px 8px; font-size: 12px; }
+.pic-side { color: var(--muted); font-weight: 800; }
+.pic-avs { display: flex; gap: 3px; }
+.pic-line { display: flex; align-items: center; gap: 6px; }
+.pic-move { display: inline-flex; flex-direction: column; align-items: center; gap: 2px; font-size: 12px; font-weight: 800; }
+.pic-hp { display: inline-block; width: 60px; vertical-align: middle; }
+.pic-rules { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+.pic-rules li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 4px 8px; border: 1px solid var(--panel-line); border-radius: 8px; background: rgba(255, 255, 255, .05); }
+.pic-rules li.on { border-color: var(--accent); background: rgba(244, 200, 74, .18); }
+.pic-rules li.ng { opacity: .6; }
+.pic-no { color: var(--accent); font-weight: 800; }
+.pic-mark { margin-left: auto; font-size: 11px; font-weight: 800; }
+
 .toast {
     position: fixed; left: 50%; bottom: 160px; z-index: 30; transform: translate(-50%, 10px);
     max-width: calc(100vw - 40px); padding: 8px 14px; border-radius: 10px; background: rgba(12, 20, 38, .97); border: 1px solid var(--panel-line);

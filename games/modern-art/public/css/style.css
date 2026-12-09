@@ -212,6 +212,31 @@ dialog h2:focus-visible { outline: none; }
 .htable { width: 100%; border-collapse: collapse; font-size: 12px; margin: 4px 0; }
 .htable th, .htable td { padding: 3px 2px; text-align: center; border-bottom: 1px solid var(--panel-line); }
 .htable tbody th { display: flex; align-items: center; gap: 4px; text-align: left; font-weight: 500; }
+
+/* ---------- 遊び方の図（help-pictures.js）。画面と同じカードと画家の印 ---------- */
+.pic { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 8px 0 12px; padding: 8px; border-radius: 12px; background: var(--panel); }
+.pic-cap, .pic-lines { flex: 1 1 140px; font-size: 13px; line-height: 1.7; }
+.pic-lines .pic-arrow { font-size: 13px; }
+.pic-note { font-size: 11px; font-weight: 800; color: var(--muted); white-space: nowrap; }
+.pic-arrow { font-size: 18px; font-weight: 800; color: var(--gold); }
+.pic-card { display: flex; flex-direction: column; align-items: center; gap: 3px; flex: none; }
+.pic .card { width: 54px; height: 76px; padding: 3px 3px 13px; transition: none; }
+.pic .card .cname { height: 13px; font-size: 10px; line-height: 13px; }
+.pic-card.pic-hot .card { box-shadow: 0 0 0 3px #fff, 0 4px 8px rgba(0, 0, 0, .5); transform: translateY(-3px); }
+.pic-fan { display: flex; flex: none; padding-top: 3px; }
+.pic-fan .pic-card + .pic-card { margin-left: -30px; }
+.pic-money { display: inline-block; min-width: 26px; padding: 0 5px; border-radius: 9px; background: var(--gold); color: #3a2806; font-size: 12px; font-weight: 800; line-height: 18px; text-align: center; }
+.pic-type { display: inline-grid; place-items: center; width: 18px; height: 18px; margin: 0 2px; border-radius: 50%; background: #fffaf0; color: #2f6430; vertical-align: -4px; }
+.pic-type .ticon { width: 12px; height: 12px; }
+.pic-rank { display: flex; flex-direction: column; gap: 4px; flex: none; font-size: 12px; }
+.pic-rank-row { display: flex; align-items: center; gap: 6px; }
+.pic-rank-row.out { opacity: .6; }
+.pic-rank-name { display: inline-flex; align-items: center; gap: 4px; width: 66px; font-weight: 800; white-space: nowrap; }
+.pic-bar { display: flex; gap: 2px; width: 70px; }
+.pic-bar i { width: 11px; height: 14px; border-radius: 2px; background: var(--muted); }
+.pic-rank-n { width: 26px; color: var(--muted); }
+.pic-sum { width: 64px; text-align: right; color: var(--muted); }
+.pic-rank-row .pic-arrow { font-size: 13px; }
 .toast { position: fixed; left: 50%; bottom: 150px; z-index: 80; width: max-content; max-width: calc(100% - 32px); padding: 8px 14px; border-radius: 10px; background: rgba(8, 6, 6, .92); color: #fff; font-size: 14px; line-height: 1.5; transform: translateX(-50%); opacity: 0; pointer-events: none; transition: opacity .2s; }
 .toast.show { opacity: 1; }
 @media (prefers-reduced-motion: reduce) { .card { transition: none; } }

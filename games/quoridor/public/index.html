@@ -104,25 +104,27 @@
 
     <!-- 遊び方 -->
     <dialog id="help" class="sheet help">
-        <div class="help-body">
+        <div class="help-body" data-help-tabs>
             <h2 tabindex="-1" autofocus>遊び方</h2>
             <h3>目的</h3>
             <p>自分の駒を、<strong>向かいの辺</strong>のどこかのマスへ、だれよりも先に着かせれば勝ちです。ゴールの辺は、盤の外側に同じ色の帯で示しています。</p>
-            <h3>手番（どちらか1つ）</h3>
+            <h3 data-tab="手番">手番（どちらか1つ）</h3>
             <ul class="help-list">
                 <li><strong>駒を動かす</strong>：上下左右に1マス。壁は越えられません</li>
                 <li><strong>壁を置く</strong>：2マス分の長さの壁を、マスの間の溝に置く。壁は2人なら10枚、4人なら5枚ずつ</li>
             </ul>
+            <div data-pic="move"></div>
+            <div data-pic="wall"></div>
             <h3>壁の決まり</h3>
             <ul class="help-list">
                 <li>ほかの壁と<strong>重ねたり、十字に交差させたり</strong>はできません</li>
                 <li>だれかのゴールへの道を<strong>完全にふさぐ</strong>壁は置けません（駒は道をふさぎません）</li>
             </ul>
+            <div data-pic="ng"></div>
+            <div data-pic="block"></div>
             <h3>飛び越す</h3>
-            <div class="help-figs">
-                <figure><div id="fig-jump"></div><figcaption>向かい合ったら、相手を飛び越せます</figcaption></figure>
-                <figure><div id="fig-diag"></div><figcaption>相手の後ろが壁や盤の端なら、斜めへ進めます</figcaption></figure>
-            </div>
+            <div data-pic="jump"></div>
+            <div data-pic="diag"></div>
             <p>4人では、2つ以上の駒を続けて飛び越せません（後ろに別の駒がいれば、斜めへ進めます）。</p>
             <h3>画面</h3>
             <p>点の出たマスを押すと、駒が動きます。盤のほかの場所を押すか「壁」を押すと、壁を置いたときの姿が出ます。指でずらして位置を、同じ場所をもう一度押すか<strong>向き</strong>のボタンで向きを変え、「置く」で置きます。「あと◯歩」は、ゴールまでの最短の歩数です。</p>
@@ -134,5 +136,6 @@
 
     <script type="module" src="./js/music.js"></script>
     <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/help-tabs/help-tabs.js"></script>
 </body>
 </html>

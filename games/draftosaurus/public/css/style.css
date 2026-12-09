@@ -272,6 +272,31 @@ button.link { border: none; background: none; color: var(--muted); text-decorati
 .help .points td { font-size: 11px; color: var(--muted); padding: 2px 6px; text-align: center; border: 1px solid var(--line); }
 .help .points b { display: block; font-size: 14px; color: var(--ink); }
 
+/* ===== 遊び方の図（help-pictures.js）。盤と同じ囲い・手・ダイスを小さくして並べる ===== */
+.pic { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 6px 0 12px; }
+.pic-stack { flex-direction: column; align-items: flex-start; }
+.pic-stack .pic-cap { flex: none; }
+.pic-row { display: flex; align-items: center; gap: 8px; }
+.pic-labeled { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.pic-note { font-size: 12px; font-weight: 800; color: var(--muted); }
+.pic-cap { flex: 1 1 130px; font-size: 13.5px; line-height: 1.7; }
+.pic-cap b { color: var(--gold); }
+.pic-cap .dino.mini { display: inline-block; vertical-align: -4px; }
+.pic-arrow { font-size: 18px; font-weight: 800; color: var(--gold); }
+.pic-mark { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; font-size: 11px; font-weight: 800; vertical-align: -3px; color: #fff; }
+.pic-mark.ng { background: #b23a26; }
+.pic-mark.ok { background: #2f7d3c; }
+.pic-hand { display: flex; gap: 5px; padding-top: 8px; }
+.pic-hand .token { width: 42px; height: 38px; display: block; }
+.pic-die { width: 34px; height: 34px; }
+.pic-park { display: flex; width: 296px; height: 162px; }
+.pic-park .zone-pts { display: none; }
+.pic .zone.legal { animation: none; box-shadow: inset 0 0 0 100px rgba(243, 198, 78, .22); }
+.pic-zone { flex: none; width: 124px; height: 78px; }
+.pic-zone.pic-cap3 { height: 50px; }
+.pic-zone.pic-cap1 { width: 96px; height: 54px; }
+.pic-zone.pic-ok { outline: 3px solid var(--gold); outline-offset: -1px; }
+
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 
 /* ---- ゲーム一覧へのリンク ----

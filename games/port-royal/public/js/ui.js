@@ -8,6 +8,7 @@ import { CARDS, ROLES, ROLE_ORDER, SHIP_COLORS, SHIP_NAMES, WIN_POINTS } from '.
 import LocalGameController, { loadSavedGame, clearSavedGame } from './game-controller.js';
 import { normalizeLevel } from './cpu-player.js';
 import { symbolsSvg, cardHtml, icon, coinHtml, vpHtml, roleText } from './art.js';
+import { renderHelpPictures } from './help-pictures.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl } from './online-config.js';
@@ -269,6 +270,7 @@ export default class UI {
             const variants = [...new Set(examples.map(c => `${c.cost}コインで${c.vp}点`))].join('・');
             return `<li><span class="help-icon">${icon(`r-${role}`)}</span><span><strong>${ROLES[role].name}</strong>（${examples.length}枚：${variants}）<br>${roleText(role)}</span></li>`;
         }).join('');
+        renderHelpPictures($('#help'));
     }
 
     // ---- 描く ----

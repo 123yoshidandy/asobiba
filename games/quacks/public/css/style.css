@@ -428,6 +428,32 @@ dialog.help[open] { gap: 10px; }
 .ing-row small { margin-left: 8px; font-size: 11px; color: var(--muted); }
 .ing-row p { margin: 0; font-size: 13px; line-height: 1.5; }
 
+/* ---------- 遊び方の図（help-pictures.js）。画面と同じ材料の札と、鍋のまん中の切り取り ---------- */
+.pic { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 8px 0 12px; padding: 8px; border-radius: 12px; background: var(--panel); }
+.pic-cap { flex: 1 1 130px; font-size: 13px; line-height: 1.7; }
+.pic-cap svg.chip { display: inline-block; width: 18px; height: 18px; vertical-align: -4px; }
+.pic-cap .mark { vertical-align: -2px; }
+.pic-note { font-size: 11.5px; font-weight: 800; color: var(--muted); white-space: nowrap; }
+.pic-arrow { font-size: 18px; font-weight: 800; color: var(--gold); }
+.pic .pot-svg { flex: none; width: 160px; height: 151px; overflow: hidden; border-radius: 12px; }
+.pic-pot .pic-cap { flex-basis: 100px; font-size: 12.5px; line-height: 1.6; }
+.pic .sp.scoring circle { animation: none; }
+.pic .pot-chip.fresh .pc-inner { animation: none; }
+.pic .pot-chip.fresh circle:first-child { stroke: var(--gold); stroke-width: 4; }
+.pic-chips { display: flex; align-items: flex-start; gap: 4px; flex: none; }
+.pic-chip { display: flex; flex-direction: column; align-items: center; gap: 2px; flex: none; }
+.pic-chip svg.chip { width: 32px; height: 32px; }
+.pic-chips .pic-arrow { align-self: center; margin-top: -6px; }
+.pic-chip.pic-hot svg.chip { border-radius: 50%; box-shadow: 0 0 0 3px var(--gold); transform: translateY(-3px); }
+.pic-chip.pic-dim { opacity: .5; }
+.pic-big { display: inline-flex; flex: none; width: 30px; height: 30px; color: var(--text); }
+.pic-big svg { width: 100%; height: 100%; }
+.pic-big .line-icon { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.pic-ok { font-size: 18px; font-weight: 800; color: var(--green); }
+.pic-mark.ng { display: inline-grid; place-items: center; width: 22px; height: 22px; border: 2px solid var(--gold); border-radius: 50%; color: var(--bad); font-size: 13px; font-weight: 800; }
+.pic-tag { display: inline-block; margin-left: 4px; padding: 0 6px; border-radius: 6px; font-size: 12px; font-weight: 800; }
+.pic-tag.out { background: #5a1a22; color: #ffb3b0; border: 1px solid var(--bad); }
+
 .toast {
     position: fixed;
     left: 50%;

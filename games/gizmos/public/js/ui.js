@@ -14,6 +14,7 @@ import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl, GAME } from './online-config.js';
 import { currentUser, recordResult, outcomeFromWinners } from './netplay/user-stats.js';
 import { symbolsSvg, sphere, cardHtml, cardBackHtml, tileHtml, icon, typeIcon } from './art.js';
+import { renderHelpPictures } from './help-pictures.js';
 import { captureAnchors, playEvents, resetTicker } from './animator.js';
 import * as Motion from './motion/motion.js';
 
@@ -289,6 +290,7 @@ export default class UI {
         $('#help-pick').innerHTML = icon('pick');
         $('#help-build').innerHTML = icon('build');
         $('#help-research').innerHTML = icon('research');
+        renderHelpPictures($('#help'));
     }
 
     // ---- 選ぶ操作 ----

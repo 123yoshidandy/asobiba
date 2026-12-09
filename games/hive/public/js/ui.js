@@ -19,6 +19,7 @@ import { recordResult, currentUser } from './netplay/user-stats.js';
 import { getServerUrl } from './online-config.js';
 import * as Motion from './motion/motion.js';
 import { symbolsSvg, pieceShape, pieceSvg, cellCenter, hexPoints, HEX_R } from './art.js';
+import { renderHelpPictures } from './help-pictures.js';
 
 const SETTINGS_KEY = 'hive.settings';
 const CPU_NAME = 'CPU';
@@ -86,6 +87,7 @@ export default class UI {
         this.bindStatic();
         this.bindBoard();
         $('#title-art').innerHTML = ['G', 'Q', 'A', 'B', 'S'].map((k, i) => pieceSvg(k, i % 2, `t${i}`)).join('');
+        renderHelpPictures($('#help'));
         $('#help-pieces').innerHTML = [
             ['Q', '女王蜂', '1マス滑る。1つだけ'],
             ['B', 'カブトムシ', '1マス動く。駒の上に乗れる。乗られた駒は動けず、そのマスはカブトムシの色になる'],

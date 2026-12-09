@@ -97,18 +97,24 @@
     <!-- 遊び方 -->
     <dialog id="help" class="sheet help">
         <h2 tabindex="-1" autofocus>遊び方</h2>
-        <div class="help-body">
+        <div class="help-body" data-help-tabs>
             <h3>目的</h3>
             <p>ペンギンを動かして氷を取り、氷にいる<strong>魚をたくさん集めた人</strong>の勝ちです。同じなら、取った氷の枚数が多い人の勝ち。</p>
+            <div data-pic="tiles"></div>
             <h3>はじめ</h3>
             <p>ペンギンは 2人なら4羽、3人なら3羽、4人なら2羽ずつ。順に1羽ずつ、<strong>魚1匹の氷</strong>に置きます。</p>
+            <div data-pic="setup"></div>
             <h3>手番</h3>
             <p>自分のペンギン1羽を、6方向のどれかへ<strong>まっすぐ何マスでも</strong>動かします。途中で向きは変えられず、穴とほかのペンギンは越えられません。動かしたら、<strong>出発した氷を取ります</strong>。</p>
+            <div data-pic="dirs"></div>
             <div id="help-diagram" class="help-diagram"></div>
-            <h3>動けなくなったら</h3>
+            <div data-pic="take"></div>
+            <h3 data-tab="動けない">動けなくなったら</h3>
             <p>手番の始めにどのペンギンも動けない人は、そこで抜けます。ペンギンの足もとの氷も取れます。全員が抜けたら終わりです。</p>
+            <div data-pic="stuck"></div>
             <h3>コツ</h3>
             <p>氷が割れて島に分かれたら、ほかのペンギンがいない島の魚は、ゆっくり全部取れます。相手のペンギンを閉じ込めるのも手です。</p>
+            <div data-pic="island"></div>
         </div>
         <div class="buttons"><button class="btn secondary" data-close>閉じる</button></div>
     </dialog>
@@ -116,5 +122,6 @@
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
     <script type="module" src="./js/music.js"></script>
     <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/help-tabs/help-tabs.js"></script>
 </body>
 </html>

@@ -73,7 +73,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     dotButton.addEventListener('click', () => setMode(DOT));
 
     const stopObserving = observeSize(container, ({ width, height }) => {
-        const cell = Math.max(16, Math.floor(Math.min((width - 8) / w, (height - TOOLS_HEIGHT - 8) / h, 56)));
+        const cell = Math.max(16, Math.floor(Math.min((width - 8) / w, (height - (readOnly ? 0 : TOOLS_HEIGHT) - 8) / h, 56)));
         root.style.setProperty('--cell', `${cell}px`);
     });
 

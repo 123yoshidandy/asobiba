@@ -14,6 +14,7 @@ import { recordResult, currentUser } from './netplay/user-stats.js';
 import { getServerUrl, GAME } from './online-config.js';
 import * as Motion from './motion/motion.js';
 import { measure, animate, trickKey } from './animator.js';
+import { renderHelpPictures } from './help-pictures.js';
 
 const CPU_NAMES = ['ハル', 'ミオ', 'ソラ', 'レン'];
 const HUMAN_NAME = () => currentUser() || 'あなた';
@@ -853,6 +854,7 @@ function init() {
     window.__app = app;
     renderStaticArt();
     $('#cpu-help').innerHTML = CPU_HELP.map(line => `<li>${escapeHtml(line)}</li>`).join('');
+    renderHelpPictures($('#help-dialog'));
     $('#count-select').addEventListener('click', event => {
         const button = event.target.closest('button');
         if (!button) return;

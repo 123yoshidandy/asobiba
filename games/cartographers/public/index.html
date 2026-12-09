@@ -103,20 +103,27 @@
 
     <!-- 遊び方 -->
     <dialog id="help" class="sheet help">
-        <div class="help-body">
+        <div class="help-body" data-help-tabs>
             <h2 tabindex="-1" autofocus>遊び方</h2>
             <h3>目的</h3>
             <p>王の命を受けた地図職人として、4つの季節のあいだ地図を描き、王の勅令（得点カード）でできるだけ多くの点を集めます。全員が同じカードを、それぞれの地図に描きます。</p>
             <h3>探索カード</h3>
             <p>カードに描かれた<strong>形と地形の組</strong>を1つ選び、回転・裏返しして、地図の空いたマスに描きます。山のマスや、描いたマスには重ねられません。<span class="coin-inline" id="help-coin"></span>のついた形を描くと、コインを1枚得ます。どの形も描けないときは、1×1 を好きな地形で描きます。</p>
+            <div data-pic="card"></div>
+            <div data-pic="place"></div>
             <h3>廃墟</h3>
             <p>廃墟のカードが出たら、次の形は<strong>廃墟のマス</strong>にかけて描きます。かけられないときは、1×1 を好きな地形で描きます。</p>
+            <div data-pic="ruins"></div>
             <h3>季節</h3>
             <p>カードの時間（<span id="help-clock"></span>）の合計が季節の長さに達したら、季節の得点を数えます。春は勅令 A と B、夏は B と C、秋は C と D、冬は D と A。これにコインの数を足し、<strong>異形に接する空きマス</strong>1つにつき1点を引きます。</p>
+            <div data-pic="season"></div>
+            <div data-pic="monster"></div>
             <h3>襲撃</h3>
             <p>襲撃のカードが出たら、隣の人の地図に異形の形を描きます（矢印の向きで、だれの地図に描くかが決まります）。ソロでは、カードに示された角から自動で描かれます。</p>
+            <div data-pic="ambush"></div>
             <h3>山</h3>
             <p>山の上下左右の4マスがすべて埋まると、コインを1枚得ます。コインは、そのあとの季節のたびに1点になります。</p>
+            <div data-pic="mountain"></div>
             <h3>操作</h3>
             <p>形を選び、地図のマスを押すと、そのマスを中心に置いたときの姿が出ます。回転・裏返しのボタンで向きを変え、「描く」で描きます。上の勅令を押すと、得点の数え方と今の点が見られます。電球のボタンを押すと、おすすめの形・向き・場所を選んだ状態にします。</p>
         </div>
@@ -127,5 +134,6 @@
 
     <script type="module" src="./js/music.js"></script>
     <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/help-tabs/help-tabs.js"></script>
 </body>
 </html>

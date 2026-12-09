@@ -232,6 +232,25 @@ dialog h2:focus-visible { outline: none; }
 .help-tiles { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 6px; }
 .help-tile { width: 38px; height: 38px; padding: 1px; border-radius: 6px; background: #fbf7ec; }
 
+/* ===== 遊び方の図（help-pictures.js）。本物のボードの左上を切り取り、薄い板に載せる ===== */
+.pic { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 6px 0 12px; }
+.pic-panel {
+    display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px;
+    background: var(--panel); border: 1px solid var(--panel-line); border-radius: 10px;
+}
+.pic-board { display: block; border-radius: 6px; }
+.pic-tiles { display: flex; gap: 6px; }
+.pic-cap { flex: 1 1 140px; font-size: 13.5px; line-height: 1.6; }
+.pic-cap b { color: var(--accent); }
+.pic-note { font-size: 12px; font-weight: 700; color: var(--muted); }
+.pic-arrow { font-size: 18px; font-weight: 800; color: var(--accent); }
+.pic-end circle { fill: var(--danger); stroke: #fff; stroke-width: 3; }
+.pic-end text { fill: #fff; font-size: 20px; font-weight: 800; text-anchor: middle; dominant-baseline: central; }
+/* できる・できないは、色に加えて ○ ✕ の記号と文字で示す */
+.pic-tag { display: inline-block; font-size: 12px; font-weight: 800; padding: 1px 8px; border-radius: 999px; }
+.pic-tag.ok { background: #d6f0dc; color: #1f5f35; }
+.pic-tag.ng { background: var(--danger); color: #fff; }
+
 .toast {
     position: fixed;
     left: 50%;

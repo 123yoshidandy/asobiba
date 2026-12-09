@@ -614,6 +614,18 @@ dialog.sheet::backdrop { background: rgba(3, 5, 18, 0.7); }
 .help p, .help li { margin: 0 0 4px; font-size: 14px; line-height: 1.6; }
 .help ul { margin: 0 0 4px; padding-left: 1.3em; }
 
+/* ---------- 遊び方の図（help-pictures.js）。画面と同じカードを、宇宙の色の板に並べる ---------- */
+.pic { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 10px; margin: 6px 0 10px; padding: 10px 8px 8px; border-radius: 12px; background: var(--bg); color: var(--ink); font-size: 34px; }
+.pic .card .big { right: 0; bottom: 0; width: 0.72em; height: 0.72em; } /* 画面では右下に少しはみ出して切れる透かし。図の中では枠に収める */
+.pic-item { display: flex; flex-direction: column; align-items: center; gap: 4px; flex: none; line-height: 0; }
+.pic-note { font-size: 11.5px; line-height: 1.2; font-weight: 800; color: var(--ink-soft); white-space: nowrap; }
+.pic-arrow { align-self: center; font-size: 18px; line-height: 1; font-weight: 800; color: var(--gold); }
+.pic-cap { flex: 1 1 120px; align-self: center; font-size: 13px; line-height: 1.6; }
+.pic .card.pic-new { box-shadow: 0 0 0 0.06em var(--gold), 0 0.04em 0.08em rgba(0, 0, 0, 0.5); transform: translateY(-3px); }
+.pic .card.pic-win { box-shadow: 0 0 0 0.06em var(--gold), 0 0 0.2em rgba(246, 196, 83, 0.7); }
+.pic-tag { display: inline-block; padding: 0 5px; border-radius: 6px; font-size: 12px; line-height: 1.5; font-weight: 800; }
+.pic-tag.ng { background: #7a2018; color: #fff; border: 1px solid #e0644f; }
+
 /* ===== 横持ち（高さの低い横長の画面）：左にほかの人、右に場と手札 ===== */
 
 #right { display: contents; }

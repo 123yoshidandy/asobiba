@@ -17,6 +17,7 @@ import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-stats.js';
 import { getServerUrl, GAME } from './online-config.js';
 import { COLORS, COLOR_INFO, DYNASTIES } from './data.js';
+import { pic } from './help-pictures.js';
 import { COLS, ROWS, CELL_COUNT, RIVER, rowOf, colOf, squareCells } from './board.js';
 import { finalValues, compareFinal, cellName } from './game.js';
 import { simFromView, cloneSim, tileCells, leaderCells, catastropheCells } from './sim.js';
@@ -446,19 +447,26 @@ export default class UI {
         $('#help-body').innerHTML = `
             <h3>目的</h3>
             <p>4色（${COLORS.map(c => COLOR_INFO[c].name).join('・')}）の点を集めます。最後に比べるのは<strong>いちばん低い色の点</strong>。宝物は好きな色に足せます。同じなら次に低い色で比べます。点は自分にしか見えません。</p>
+            ${pic('score')}
             <div class="help-chips">${COLORS.map(t).join('')}</div>
             <h3>手番</h3>
             <p>アクションを2回します。手番の終わりに手札を6枚に補充します。</p>
             <p><strong>タイルを置く</strong>：農地（青）は川だけ、ほかは陸だけ。指導者のいる地域（王国）に置くと、同じ色の指導者の持ち主がその色の1点。いなければ王の持ち主が1点。</p>
+            ${pic('place')}
+            ${pic('river')}
             <p><strong>指導者を置く・動かす</strong>：神殿（赤）のとなりの空いた陸に。2つの王国をつなぐ場所には置けません。盤の自分の指導者を押すと、動かすか手元に戻せます。</p>
+            ${pic('leader')}
             <p><strong>大災害</strong>（2回まで）：タイルを壊すか、空きマスをふさぎます。指導者・記念碑・宝物には置けません。神殿を失った指導者は手元に戻ります。</p>
             <p><strong>交換</strong>：手札を1〜6枚捨てて引き直します。</p>
             <h3>内乱</h3>
             <p>同じ色の指導者がいる王国に指導者を置くと内乱。強さは<strong>となりの神殿の数</strong>＋手札から出した神殿。攻める側が先に出し、同点は守る側の勝ち。負けた指導者は手元に戻り、勝った側は赤1点。出したタイルは捨てます。</p>
+            ${pic('revolt')}
             <h3>外乱</h3>
             <p>タイルで2つの王国をつなぎ、両方に同じ色の指導者がいると外乱。強さは<strong>自分の側の王国のその色のタイルの数</strong>＋手札から出した同じ色。負けた指導者と、負けた側のその色のタイルが取り除かれ（宝物の神殿と、ほかの指導者を支える神殿は残る）、勝った側はその数＋1点。</p>
+            ${pic('war')}
             <h3>記念碑と宝物</h3>
             <p>同じ色のタイルが2×2にそろったら、記念碑を建てられます。手番の終わりに、記念碑の色の指導者がその王国にいれば、その色の1点。</p>
+            ${pic('monument')}
             <p>宝物が2つ以上ある王国に商人（緑）がいると、その持ち主が1つを残して取ります。</p>
             <h3>終わり</h3>
             <p>盤の宝物が2つ以下になるか、袋のタイルで補充できなくなったら終わりです。</p>

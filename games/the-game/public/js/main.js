@@ -12,6 +12,7 @@ import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { recordResult, currentUser } from './netplay/user-stats.js';
 import { getServerUrl, GAME } from './online-config.js';
 import * as Motion from './motion/motion.js';
+import { renderHelpPictures } from './help-pictures.js';
 
 const CPU_NAMES = ['ハル', 'ミオ', 'ソラ', 'レン'];
 const HUMAN_NAME = () => currentUser() || 'あなた';
@@ -400,6 +401,7 @@ function init() {
     // ヘッドレス Chrome での確認に使う
     window.__app = app;
     renderTitleArt();
+    renderHelpPictures($('#help'));
     $('#cpu-help').innerHTML = CPU_HELP.map(line => `<li>${escapeHtml(line)}</li>`).join('');
     $('#count-select').addEventListener('click', event => {
         const button = event.target.closest('button');

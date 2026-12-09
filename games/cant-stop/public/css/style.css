@@ -301,6 +301,25 @@ button.link {
 .help ol, .help ul { padding-left: 1.3em; margin: 4px 0; }
 .help-dice { display: inline-flex; gap: 2px; vertical-align: -7px; }
 
+/* ---------- 遊び方の図（help-pictures.js）。盤と同じマス・ランナー・ダイスを小さくして並べる ---------- */
+.pic { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 8px 0 12px; padding: 8px; border-radius: 12px; background: var(--panel); }
+.pic-stack { flex-direction: column; align-items: flex-start; }
+.pic-stack .pic-cap { flex: none; }
+.pic-row { display: flex; align-items: center; gap: 8px; }
+.pic-panel { flex: none; padding: 4px; border-radius: 10px; background: rgba(8, 13, 22, .45); }
+.pic-board { display: block; }
+.pic-dice { display: inline-flex; gap: 2px; }
+.pic-pairs { display: flex; flex-direction: column; gap: 4px; }
+.pic-pair { display: inline-flex; align-items: center; gap: 4px; padding: 3px 6px; border-radius: 9px; background: rgba(255, 255, 255, .08); }
+.pic-pair b { min-width: 18px; font-size: 15px; color: var(--gold); text-align: center; }
+.pic-pair.pic-pick { outline: 2px solid var(--gold); }
+.pic-bust .die-face { fill: #f3d3cd; }
+.pic-arrow { font-size: 18px; font-weight: 800; color: var(--gold); }
+.pic-cap { flex: 1 1 140px; font-size: 13px; line-height: 1.7; }
+.pic-runner { vertical-align: -3px; }
+.pic-tag { display: inline-block; padding: 0 6px; border-radius: 6px; font-size: 12px; font-weight: 800; }
+.pic-tag.bust { background: #c42a1e; color: #fff; border: 1px solid #ff8a7a; }
+
 .result-list { display: flex; flex-direction: column; gap: 6px; }
 .result-row { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; background: rgba(255, 255, 255, .06); }
 .result-row.me { background: rgba(241, 199, 91, .14); }

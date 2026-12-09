@@ -350,3 +350,16 @@ dialog h2:focus-visible { outline: none; }
 /* ヒント（おすすめの手） */
 #hint:disabled { opacity: .35; }
 .suggested { outline: 3px solid #f5c542 !important; outline-offset: 2px; box-shadow: 0 0 0 6px rgba(245, 197, 66, .35) !important; }
+
+/* ---- 遊び方の図（help-pictures.js）。画面と同じカード・トークンを小さくして並べる ---- */
+.pic { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 6px 0 10px; padding: 8px; border-radius: 12px; background: var(--panel); }
+.pic .card { --cw: 34px; --ch: 47px; }
+.pic .token { width: 24px; height: 24px; font-size: 12px; }
+.pic-card { display: flex; flex-direction: column; align-items: center; gap: 4px; flex: none; }
+.pic-row { display: flex; gap: 3px; align-items: center; }
+.pic .card.picked { transform: translateY(-3px); }
+.pic .card.pic-ng { opacity: .55; }
+.pic-note { font-size: 11px; font-weight: 800; color: var(--muted); white-space: nowrap; }
+.pic-arrow { font-size: 18px; font-weight: 800; color: var(--gold); }
+.pic-cap { flex: 1 1 130px; font-size: 13px; line-height: 1.7; }
+.pic-mark.ng { display: inline-block; padding: 0 5px; border-radius: 6px; font-size: 12px; font-weight: 800; color: #ff9a8a; border: 1px solid #ff9a8a; white-space: nowrap; }

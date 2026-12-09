@@ -101,7 +101,7 @@
 
     <!-- 遊び方 -->
     <dialog id="help" class="sheet help">
-        <div class="help-body">
+        <div class="help-body" data-help-tabs>
             <h2 tabindex="-1" autofocus>遊び方</h2>
             <h3>勝ち方</h3>
             <p>手番の終わりに、次のどれかに達したら勝ちです。</p>
@@ -110,6 +110,7 @@
                 <li>王冠が<strong>10個</strong></li>
                 <li>同じ色のカードで<strong>10点</strong></li>
             </ul>
+            <div data-pic="win"></div>
             <h3>手番の流れ</h3>
             <p>してもしなくてもよい行動（この順）のあと、必ず行う行動を1つ行います。</p>
             <ul class="help-actions">
@@ -122,12 +123,17 @@
                 <li><span class="help-pic" id="help-reserve"></span><span><strong>予約する</strong>：黄金を1個取り、カードか山札の一番上を手元に置く（3枚まで）</span></li>
                 <li><span class="help-pic" id="help-buy"></span><span><strong>買う</strong>：場か予約したカード。ボーナスの分だけ安くなる（パールは安くならない）。黄金はどの色の代わりにもなる</span></li>
             </ul>
+            <div data-pic="take"></div>
+            <div data-pic="privilege"></div>
+            <div data-pic="buy"></div>
             <h3>カードの能力</h3>
             <ul class="help-abilities" id="help-abilities"></ul>
-            <h3>王冠と王族のカード</h3>
+            <h3 data-tab="王冠・王族">王冠と王族のカード</h3>
             <p>王冠が<strong>3個</strong>と<strong>6個</strong>になったとき、王族のカードを1枚取ります。</p>
-            <h3>トークンは10個まで</h3>
+            <div data-pic="royal"></div>
+            <h3 data-tab="トークン上限">トークンは10個まで</h3>
             <p>手番の終わりに10個を超えていたら、超えた分を選んで袋に返します。</p>
+            <div data-pic="limit"></div>
             <h3>操作</h3>
             <p>盤のトークンを押すと、続けて取れるトークンが光ります。カードと山札は押して「買う」「予約」。光っているカードは、今買えるカードです。相手の欄を押すと、持ち物が見られます。</p>
         </div>
@@ -138,5 +144,6 @@
 
     <script type="module" src="./js/music.js"></script>
     <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/help-tabs/help-tabs.js"></script>
 </body>
 </html>

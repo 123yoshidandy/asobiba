@@ -127,15 +127,18 @@
     <!-- 遊び方 -->
     <dialog id="help" class="sheet help">
         <h2 tabindex="-1" autofocus>遊び方</h2>
-        <div class="help-body">
+        <div class="help-body" data-help-tabs>
             <h3>目的</h3>
             <p>施設を建ててコインを稼ぎ、ランドマーク4つ（駅・ショッピングモール・遊園地・電波塔）を最初に完成させた人の勝ちです。はじめは麦畑とパン屋が1つずつと、3コイン。</p>
+            <div data-pic="goal"></div>
             <h3>手番</h3>
             <ol class="help-steps">
                 <li><strong>振る</strong>：サイコロを1個（駅があれば2個も選べる）</li>
                 <li><strong>受け取る</strong>：出た目の施設が働く</li>
                 <li><strong>建てる</strong>：施設1つかランドマーク1つ（建てなくてもよい）。市場のカードを押して建てる</li>
             </ol>
+            <div data-pic="roll"></div>
+            <div data-pic="build"></div>
             <h3>施設の色</h3>
             <ul class="help-colors">
                 <li><span class="dot blue"></span><strong>青</strong>　誰の番でも、銀行から</li>
@@ -143,9 +146,14 @@
                 <li><span class="dot red"></span><strong>赤</strong>　ほかの人が出したら、その人から</li>
                 <li><span class="dot purple"></span><strong>紫</strong>　自分の番だけ、ほかの人から。同じものは1つまで</li>
             </ul>
+            <div data-pic="others"></div>
+            <div data-pic="red"></div>
+            <div data-pic="purple"></div>
             <p>同じ目で色の違う施設が働くときは、赤 → 緑と青 → 紫の順。赤が何人もいるときは、振った人から反時計回り（手番と逆の順）に払います。足りない分は払わずに済みます。</p>
+            <div data-pic="order"></div>
             <h3>施設</h3>
             <ul class="help-cards" id="help-cards"></ul>
+            <div data-pic="factory"></div>
             <h3>ランドマーク</h3>
             <ul class="help-cards" id="help-landmarks"></ul>
         </div>
@@ -155,5 +163,6 @@
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
     <script type="module" src="./js/music.js"></script>
     <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/help-tabs/help-tabs.js"></script>
 </body>
 </html>

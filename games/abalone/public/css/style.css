@@ -177,6 +177,19 @@ dialog h2:focus-visible { outline: none; }
 .help-list { padding-left: 1.2em; }
 .help-body strong { color: var(--accent); }
 
+/* ===== 遊び方の図（help-pictures.js）。盤の1〜2段を切り取り、板の色の上に載せる ===== */
+.pic { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 6px 0 10px; }
+.pic-panel { display: flex; align-items: center; gap: 6px; padding: 6px 8px; border-radius: 10px; background: var(--panel); border: 1px solid var(--panel-line); }
+.pic-col { flex-direction: column; align-items: flex-start; }
+.pic-labeled { display: flex; flex-direction: column; gap: 2px; }
+.pic-row { display: flex; align-items: center; gap: 6px; }
+.pic svg { display: block; }
+.pic-note { font-size: 11.5px; font-weight: 700; color: var(--muted); }
+.pic-cap { flex: 1 1 130px; font-size: 13.5px; line-height: 1.6; }
+.pic-cap b { color: var(--accent); }
+.pic-off { fill: none; stroke: rgba(255, 255, 255, .45); stroke-width: 1.5; stroke-dasharray: 4 3; }
+.pic-mark.ng { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--push); color: #fff; font-weight: 800; font-size: 14px; }
+
 .toast {
     position: fixed;
     left: 50%;

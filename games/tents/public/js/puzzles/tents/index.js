@@ -6,6 +6,7 @@
 
 import { generate, countSolutions, propagate, blankValues, shapeOf, canPair, EMPTY, TENT, GRASS, SIZES } from './logic.js';
 import { render } from './render.js';
+import examples from './examples.js';
 import { randomInt } from '../../random.js';
 
 const lineName = (line) => (line.kind === 'row' ? `上から${line.index + 1}行目` : `左から${line.index + 1}列目`);
@@ -35,6 +36,8 @@ const tents = {
     difficulties: { easy: `${SIZES.easy}×${SIZES.easy}`, normal: `${SIZES.normal}×${SIZES.normal}`, hard: `${SIZES.hard}×${SIZES.hard}` },
     // CPU が1手（ヒント1つ分：行・列1本や木1本の理屈）にかける秒数の目安（ふつうの強さ）
     cpuSecondsPerStep: 10,
+    // 遊び方の図（examples.js）
+    examples,
 
     generate,
 

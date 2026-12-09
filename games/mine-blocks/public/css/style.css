@@ -902,6 +902,25 @@ button:focus-visible {
     background-color: var(--surface-sub);
 }
 
+/* ===== 遊び方の図（help-pictures.js）。スライドのデモと同じマスとピースで、動かない場面を描く ===== */
+.pic { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 12px; margin: 10px 0; text-align: left; }
+.pic .pic-board { --c: 30px; --g: 3px; --p: 6px; flex: none; font-size: 0.9rem; }
+.pic-striped {
+    background-color: var(--board-bg);
+    background-image: repeating-linear-gradient(45deg, rgba(31, 42, 55, 0.18) 0, rgba(31, 42, 55, 0.18) 3px, transparent 3px, transparent 6px);
+    box-shadow: none;
+}
+.pic-covered { background-color: var(--piece-color); }
+.pic-tray { display: grid; grid-template-columns: repeat(4, 26px); gap: 6px; padding: 6px; border-radius: 10px; background-color: var(--surface-sub); flex: none; }
+.pic-piece { display: grid; grid-template-columns: repeat(2, 12px); grid-auto-rows: 12px; gap: 1px; }
+.pic-piece span.on { background-color: var(--piece-color); border-radius: 2px; }
+.pic-piece.unused { opacity: 0.35; }
+.pic-progress { display: flex; gap: 4px; flex: none; }
+.pic-progress span { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background-color: var(--surface-sub); font-size: 0.8rem; font-weight: 700; color: var(--text-sub); }
+.pic-progress span.done { background-color: var(--success); color: white; }
+.pic-progress span.now { box-shadow: 0 0 0 2px var(--success); color: var(--text); }
+.pic-cap { flex: 1 1 130px; font-size: 0.85rem; line-height: 1.6; }
+
 .demo-board {
     position: relative;
     display: grid;

@@ -4,6 +4,7 @@
 
 import { res, coin, sci, shield, vp, COLOR_HEX } from './card-text.js';
 import { COLOR_NAMES } from './cards.js';
+import { pic } from './help-pictures.js';
 
 export function helpMarkup() {
     const colors = Object.entries(COLOR_NAMES).map(([k, name]) => `<span class="color-chip" style="--c:${COLOR_HEX[k]}">${name}</span>`).join('');
@@ -25,19 +26,24 @@ export function helpMarkup() {
             </li>
             <li>残りの手札を隣に渡します（第1・第3時代は左、第2時代は右）。6回選んだら、最後の1枚は捨てます。</li>
         </ol>
+        ${pic('turn')}
+        ${pic('pass')}
     </section>
     <section>
         <h3>費用と交易</h3>
         <p>資源（${res('W')}${res('S')}${res('C')}${res('O')} 原材料、${res('G')}${res('L')}${res('P')} 加工品）は、自分の都市の生産で払います。足りなければ、両隣が生産している資源を、1つ${coin(2)}で隣から買えます（隣の資源は減りません。交易所・市場があれば${coin(1)}）。払い方は一番安いものを選んでおくので、変えたいときは候補から選び直してください。</p>
+        ${pic('trade')}
         <p>前の時代の決まった建物を持っていれば、無料で建てられます（連鎖）。同じ名前の建物は2つ建てられません。</p>
+        ${pic('chain')}
     </section>
     <section>
         <h3>カードの色</h3>
         <p class="colors">${colors}</p>
     </section>
     <section>
-        <h3>時代の終わり：軍事</h3>
+        <h3 data-tab="軍事">時代の終わり：軍事</h3>
         <p>両隣と盾${shield(1)}の数を比べ、多ければ時代ごとに${vp(1)}・${vp(3)}・${vp(5)}、少なければ -1 点です。</p>
+        ${pic('military')}
     </section>
     <section>
         <h3>最後の得点</h3>
@@ -46,6 +52,7 @@ export function helpMarkup() {
             <li>科学（緑）：同じ記号（${sci('c')}${sci('g')}${sci('t')}）の数の2乗の合計と、3種そろうごとに7点</li>
             <li>商業（黄）とギルド（紫）の点</li>
         </ul>
+        ${pic('science')}
     </section>
     <section>
         <h3>操作</h3>

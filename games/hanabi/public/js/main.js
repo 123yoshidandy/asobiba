@@ -12,6 +12,7 @@ import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl, GAME } from './online-config.js';
 import { recordResult, currentUser } from './netplay/user-stats.js';
 import * as Motion from './motion/motion.js';
+import { renderHelpPictures } from './help-pictures.js';
 
 const CPU_NAMES = ['ハル', 'ミオ', 'ソラ', 'レン'];
 const FLY_MS = 450;
@@ -520,6 +521,7 @@ function renderStaticArt() {
 function init() {
     window.__app = app; // ヘッドレス Chrome での確認用
     renderStaticArt();
+    renderHelpPictures($('#help-dialog'));
     $('#count-select').addEventListener('click', event => {
         const button = event.target.closest('button');
         if (!button) return;

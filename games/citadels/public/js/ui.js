@@ -13,6 +13,7 @@ import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-stats.js';
 import { getServerUrl } from './online-config.js';
 import { MIN_PLAYERS, MAX_PLAYERS } from './game.js';
+import { pic } from './help-pictures.js';
 import { symbolsSvg, icon, coinHtml, characterCard, characterTag, districtCard, districtChip } from './art.js';
 
 const GAME = 'citadels';
@@ -268,14 +269,22 @@ export default class UI {
             <p>各自2金と地区カード4枚。地区は5色：${colors}。</p>
             <h3>役割を選ぶ</h3>
             <p>王冠を持つ人から順に、8枚の役割から1枚ずつ選びます。1枚は伏せて捨て、4人なら2枚、5人なら1枚を表で捨てます（王様は表で捨てない）。7人のときは、最後の人が残りの1枚か伏せた1枚を選べます。</p>
+            ${pic('pick')}
             <p>2〜3人では1人が2役。2人のときは、2人目から、選んだあとに1枚を伏せて捨てます。</p>
             <h3>手番</h3>
             <p>役割を番号の順に呼び、その役割の人が手番を行います。</p>
             <p><strong>行動</strong>：2金を取るか、地区カードを2枚引いて1枚を残す。<br><strong>建てる</strong>：行動のあと、費用を払って地区を1つ（建築家は3つまで）。同じ名前の地区は建てられません。<br><strong>収入と能力</strong>：手番の中でいつでも1回。収入は、役割の色の地区1つにつき1金（取らずに終えると自動で受け取る）。</p>
+            ${pic('action')}
+            ${pic('build')}
+            ${pic('income')}
             <p>上の電球のボタンを押すと、おすすめの操作を選んだ状態にし、押すボタンを光らせます。</p>
             <h3>終わりと得点</h3>
             <p>地区の費用の合計（大学と竜の門は8点）。5色そろえば+3。最初に8地区にした人は+4、ほかに8地区にした人は+2。同点なら、地区の費用の合計が多い人、それも同じなら金の多い人が上です。</p>
+            ${pic('score')}
             <h3>役割</h3>
+            <p>よく使う効果の例です。</p>
+            ${pic('assassin')}
+            ${pic('warlord')}
             <ul class="help-roles">${roles}</ul>
             <h3>紫の地区</h3>
             <ul class="help-specials">${specials}</ul>`;

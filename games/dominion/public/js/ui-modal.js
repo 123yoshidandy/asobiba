@@ -9,6 +9,7 @@ import { CARD_SETS, CARD_SET_LABELS, LANDSCAPE_KIND_LABELS } from './card-types.
 import { ALL_CARDS } from './card-data.js';
 import { getCardArt, CARD_BACK } from './card-art.js';
 import * as Motion from './motion/motion.js';
+import { pic } from './help-pictures.js';
 
 // 使うカードのセットの表示名（「基本・海辺」のように並べる）
 const cardSetLabel = (sets) => Object.values(CARD_SETS).filter(set => sets.includes(set)).map(set => CARD_SET_LABELS[set]).join('・');
@@ -235,14 +236,22 @@ class UIModal {
                 ${section('ゲームの目的', `
                     <p>自分のデッキ（山札・手札・捨て札）を、カードを買って強くしていきます。ゲームが終わったとき、デッキの勝利点がいちばん多い人の勝ちです。</p>
                     <p>最初は銅貨7枚と屋敷3枚の10枚から始め、毎ターン5枚を手札に引きます。</p>
+                    ${pic('start')}
                 `, true)}
                 ${section('ターンの流れ', `
                     <ol>
                         <li><b>アクション</b>：手札のアクションカードを1枚プレイできます（カードの効果でアクションが増えれば、さらにプレイできます）。</li>
+                    </ol>
+                    ${pic('action')}
+                    <ol start="2">
                         <li><b>購入</b>：手札の財宝をプレイしてコインを出し、サプライからカードを1枚買えます（購入が増えれば何枚でも）。財宝は1枚ずつタップしなくてかまいません。「購入へ」を押すと、手札の財宝がまとめて自動で場に出て、そのぶんのコインになります。</li>
+                    </ol>
+                    ${pic('buy')}
+                    <ol start="3">
                         <li><b>クリーンアップ</b>：手札と場のカードを捨て札にし、山札から5枚引いて、次の人の番になります。</li>
                     </ol>
                     <p>山札がなくなったら、捨て札をシャッフルして山札にします。買ったカードは捨て札に入るので、何ターンか後に手札に来ます。</p>
+                    ${pic('cleanup')}
                 `)}
                 ${section('操作のしかた', `
                     <ul>
@@ -262,9 +271,11 @@ class UIModal {
                         <li><b>アクション</b>：アクションフェーズにプレイして効果を使います。毎ゲーム、10種がサプライに並びます。</li>
                         <li><b>呪い</b>：-1点。他のプレイヤーのアタックで押しつけられます。</li>
                     </ul>
+                    ${pic('types')}
                 `)}
                 ${section('ゲームの終わり', `
                     <p>属州の山がなくなるか、サプライの山が3つなくなったら、そのターンの終わりでゲームが終わります。白金貨・植民地を使うゲームでは、植民地の山がなくなっても終わります。</p>
+                    ${pic('end')}
                 `)}
                 ${section('拡張のしくみ（用語）', `
                     <dl class="help-terms">

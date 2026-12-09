@@ -89,20 +89,25 @@
 
     <!-- 遊び方 -->
     <dialog id="help" class="sheet help">
-        <div class="help-body">
+        <div class="help-body" data-help-tabs>
             <h2 tabindex="-1" autofocus>遊び方</h2>
             <h3>目的</h3>
             <p>カードはどれも<strong>失点</strong>です。カードの数の合計からチップの数を引いた得点が、いちばん<strong>少ない人の勝ち</strong>です。</p>
+            <div data-pic="score"></div>
             <h3>手番</h3>
-            <div class="help-pic" id="help-turn"></div>
             <p>めくられたカードを見て、どちらかを選びます。</p>
             <p><strong>ノーサンキュー</strong>：チップを1枚カードに置き、次の人の番へ。<br><strong>取る</strong>：カードと、上のチップを全部もらいます。次のカードがめくられ、続けてあなたが選びます。</p>
             <p>チップがなければ、取るしかありません。ほかの人のチップの数は分かりません。</p>
+            <div data-pic="pass"></div>
+            <div data-pic="take"></div>
+            <div data-pic="nochips"></div>
             <h3>連続した数</h3>
-            <div class="help-pic" id="help-run"></div>
             <p>連続した数は、その中でいちばん<strong>小さい数だけ</strong>を数えます。13・14・15・16 なら 13 点です。</p>
+            <div data-pic="run"></div>
+            <div data-pic="fill"></div>
             <h3>終わり</h3>
             <p>カードは3〜35。そのうち9枚は伏せて除かれ、24枚を使います。最後のカードが取られたら終わりです。同点なら勝ちを分け合います。</p>
+            <div data-pic="end"></div>
             <h3>人数とチップ</h3>
             <p>3〜5人は11枚、6人は9枚、7人は7枚ずつ持って始めます。</p>
         </div>
@@ -113,5 +118,6 @@
 
     <script type="module" src="./js/music.js"></script>
     <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/help-tabs/help-tabs.js"></script>
 </body>
 </html>

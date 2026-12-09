@@ -292,6 +292,22 @@ dialog h2:focus-visible { outline: none; }
 .help-legend { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; margin: 4px 0 8px; font-size: 12px; text-align: center; }
 .help-legend span { display: flex; flex-direction: column; align-items: center; gap: 2px; }
 
+/* ===== 遊び方の図（help-pictures.js）。盤と同じタイル・トークンを、場の組と同じ色の板に載せる ===== */
+.pic { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 6px 0 10px; }
+.pic-panel { display: flex; align-items: center; gap: 4px; padding: 6px; background: var(--bg2); border: 1px solid var(--panel-line); border-radius: 10px; }
+.pic-panel.pic-col { flex-direction: column; align-items: flex-start; gap: 6px; }
+.pic-row { display: flex; align-items: center; gap: 3px; }
+.pic-hex { display: block; flex: none; overflow: visible; }
+.pic-note { margin-left: 4px; font-size: 12px; font-weight: 800; color: var(--muted); }
+.pic-cap { flex: 1 1 130px; font-size: 13.5px; line-height: 1.7; }
+.pic-cap .token-svg, .pic-cap .hab-svg { display: inline-block; vertical-align: -4px; margin-right: 2px; }
+.pic-arrow, .pic-plus { font-size: 18px; font-weight: 800; color: var(--moss-deep); }
+/* 取る組は金の枠と持ち上げ、取らない組は薄く（色だけに頼らない） */
+.pic-pair { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 2px; border-radius: 8px; }
+.pic-pair.sel { box-shadow: 0 0 0 2px var(--glow); background: rgba(240, 167, 58, .2); transform: translateY(-3px); }
+.pic-pair.dim { opacity: .45; }
+.pic-mark.ng { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: #b23a26; color: #fff; font-size: 13px; font-weight: 800; }
+
 .toast {
     position: fixed;
     left: 50%;

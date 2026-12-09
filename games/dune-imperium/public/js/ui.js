@@ -42,7 +42,7 @@ const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&am
 
 // ヒントのボタン（操作の欄と、ダイアログに出す）
 const HINT_BUTTON = '<button type="button" id="hint" class="icon-btn" data-act="hint" aria-label="ヒント" title="おすすめの手"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/></svg></button>';
-const SWORD = '<svg class="ico sword" aria-hidden="true"><use href="#i-sword"/></svg>';
+export const SWORD = '<svg class="ico sword" aria-hidden="true"><use href="#i-sword"/></svg>';
 
 function loadSettings() {
     const fallback = { count: 3, level: 'normal', leader: 'random' };
@@ -70,7 +70,7 @@ const res = (k, n) => `<span class="amt${n ? '' : ' zero'}"><i class="rs ${k}"><
 const iconChip = (i) => `<i class="ic ic-${i}" title="${ICON_NAME[i]}">${ICON_SHORT[i]}</i>`;
 
 // 効果の短い表記（盤面のマス）
-function shortText(effects) {
+export function shortText(effects) {
     return (effects ?? []).map(e => {
         if (e.solari) return `<span class="amt"><i class="rs solari"></i>${e.solari}</span>`;
         if (e.spice) return `<span class="amt"><i class="rs spice"></i>${e.spice}</span>`;
@@ -115,7 +115,7 @@ function cardText(id) {
     return `<b>${escapeHtml(c.name)}</b>（${c.cost ? `説得${c.cost}` : '初期'}）${parts.join('。')}`;
 }
 
-function cardHtml(id, { attrs = '', cls = '' } = {}) {
+export function cardHtml(id, { attrs = '', cls = '' } = {}) {
     const c = CARD_BY_ID[id];
     return `<button type="button" class="card f-${c.faction ?? 'none'} ${cls}" ${attrs}>
         <span class="c-name">${escapeHtml(c.name)}</span>
@@ -957,7 +957,7 @@ function costFor(v, s) {
     return cost;
 }
 
-function shortCost(cost) {
+export function shortCost(cost) {
     return Object.entries(cost).map(([k, n]) => `<span class="amt"><i class="rs ${k}"></i>${n}</span>`).join('');
 }
 

@@ -7,6 +7,7 @@
 
 import { generate, countSolutions, findDeduction, propagate, isSolution, geometryOf, LINE, CROSS, EMPTY, SIZES } from './logic.js';
 import { render } from './render.js';
+import examples from './examples.js';
 import { randomInt } from '../../random.js';
 
 // 答え（辺ごとに 1 線・0 ×）。ヒントで何度も使うので、問題ごとに覚えておく
@@ -47,6 +48,8 @@ const slitherlink = {
     difficulties: { easy: `${SIZES.easy}×${SIZES.easy}`, normal: `${SIZES.normal}×${SIZES.normal}`, hard: `${SIZES.hard}×${SIZES.hard}` },
     // CPU が1手（ヒント1つ分：1つの決まりで決まる辺）にかける秒数の目安（ふつうの強さ）
     cpuSecondsPerStep: 2,
+    // 遊び方の図（examples.js）
+    examples,
 
     generate,
 

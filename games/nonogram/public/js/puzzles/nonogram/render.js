@@ -92,7 +92,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     const maxRowChars = Math.max(1, ...puzzle.rows.map(clue => (clue.length ? clue : [0]).reduce((sum, n) => sum + String(n).length + 0.6, 0.4)));
     const maxColCount = Math.max(1, ...puzzle.cols.map(clue => Math.max(1, clue.length)));
     const stopObserving = observeSize(container, ({ width, height }) => {
-        const availableH = height - TOOLS_HEIGHT;
+        const availableH = readOnly ? height : height - TOOLS_HEIGHT;
         let cell = 40;
         let font = 14;
         for (let i = 0; i < 3; i++) {

@@ -18,6 +18,7 @@ import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-st
 import { getServerUrl } from './online-config.js';
 import { symbolsSvg, patchSvg, tileSvg, goalSvg, goalTileSvg, catSvg, buttonSvg, patternSwatch, colorSwatch, hexPoints, COLOR_INFO } from './art.js';
 import * as Motion from './motion/motion.js';
+import { pic } from './help-pictures.js';
 
 const GAME = 'calico';
 const SETTINGS_KEY = 'calico.settings';
@@ -648,23 +649,29 @@ export default class UI {
         const legendC = COLORS.map(c => `<span>${colorSwatch(c, 22)}${COLOR_INFO[c].name}</span>`).join('');
         const legendP = PATTERNS.map(p => `<span>${patternSwatch(p, 22)}${patternName(p)}</span>`).join('');
         $('#help-body').innerHTML = `
-            <h3>目的</h3>
+            <h3 data-tab="目的">目的</h3>
             <p>パッチ（6色×6模様）を自分のキルトに縫い付けて、<strong>目標タイル</strong>・<strong>猫</strong>・<strong>ボタン</strong>の点を集めます。キルトが埋まったら（22手番）、点の多い人の勝ちです。</p>
             <div class="help-legend">${legendC}</div>
             <div class="help-legend">${legendP}</div>
-            <h3>手番</h3>
+            ${pic('board')}
+            <h3 data-tab="手番">手番</h3>
             <p>手札の2枚から1枚を、キルトの空きマスに置きます。そのあと、市場の3枚から1枚を手札に取ります（市場は袋から補います）。</p>
-            <h3>ボタン</h3>
+            ${pic('turn')}
+            <h3 data-tab="手番">ボタン</h3>
             <p>同じ<strong>色</strong>が3枚以上つながると、ボタン1つ（3点）。広げても増えません。2つ目は、離れた別のまとまりで。6色そろうと<strong>虹のボタン</strong>（3点）。盤の縁のパッチも数えます。</p>
-            <h3>猫</h3>
+            ${pic('button')}
+            ${pic('rainbow')}
+            <h3 data-tab="猫・目標">猫</h3>
             <p>3匹の猫には、それぞれ好きな<strong>模様</strong>が2つあります。好きな模様のまとまりが、猫ごとの枚数か形になると、猫が来ます（上の猫の欄を押すと詳しく見られます）。猫のいるまとまりに、もう猫は来ません。縁のパッチも数えます。</p>
-            <h3>目標タイル</h3>
+            ${pic('cat')}
+            <h3 data-tab="猫・目標">目標タイル</h3>
             <p>まわりの6枚の<strong>色</strong>か<strong>模様</strong>の数が、タイルの形（AAA-BBB なら「3つと3つ」、≠ なら「すべて違う」）に合うと、青い数の点。色と模様の両方で合うと、金の数の点だけをもらいます。</p>
-            <h3>準備</h3>
+            ${pic('goal')}
+            <h3 data-tab="準備・終わり">準備</h3>
             <p>「はじめて」は、猫がミリー・ティビット・ココナッツ、目標が ≠・AA-BB-CC・AAA-BBB。「ふつう」は、猫を札の・の数ごとに1匹ずつ選び、目標は配られた4枚から3枚を選んで置きます。</p>
-            <h3>終わり</h3>
+            <h3 data-tab="準備・終わり">終わり</h3>
             <p>全員のキルトが埋まったら終わり。同点なら猫が多い人、次にボタンが多い人の勝ちです。1人用は、市場から取るたびに、いちばん右のパッチを捨てて詰めます。</p>
-            <h3>ヒント</h3>
+            <h3 data-tab="ヒント">ヒント</h3>
             <p>上の電球のボタンを押すと、おすすめの置き方（パッチと場所）を選んだ状態にするか、取るパッチを光らせます。</p>`;
     }
 

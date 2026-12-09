@@ -4,6 +4,7 @@
 
 import { roleIcon, barrel, coin, vpIcon } from './art.js';
 import { ROLE_NAMES } from './data.js';
+import { pic } from './help-pictures.js';
 
 export function helpMarkup() {
     const role = (key, text) => `<li>${roleIcon(key)}<span><b>${ROLE_NAMES[key]}</b>：${text}</span></li>`;
@@ -19,6 +20,7 @@ export function helpMarkup() {
             <li>選んだ役割は、<b>選んだ人から順に全員</b>が行います。選んだ人には特権があります。</li>
             <li>全員が選んだら、選ばれなかった役割に1ドゥブロン${coin}ずつ載ります（次に選んだ人がもらえる）。総督は左の人へ。</li>
         </ol>
+        ${pic('round')}
     </section>
     <section>
         <h3>役割</h3>
@@ -26,9 +28,22 @@ export function helpMarkup() {
             ${role('settler', '表の農園から1枚取る。選んだ人は石切り場も選べる（石切り場は建物を安くする）')}
             ${role('mayor', '船の入植者を配り、全員が島と都市に並べ直す。選んだ人は1人多く。空いたマスがあるうちはサンフアン（置き場）に残せない')}
             ${role('builder', '建物を1つ建てられる。選んだ人は1安い。入植者のいる石切り場1つにつき、建物の列の数まで1ずつ安い')}
+        </ul>
+        ${pic('build')}
+        <ul class="role-list">
             ${role('craftsman', '入植者のいる農園と、生産の建物の入植者の少ない方の数だけ品を作る（とうもろこしは建物なし）。選んだ人は1つ多く')}
+        </ul>
+        ${pic('craft')}
+        <ul class="role-list">
             ${role('trader', '商館に品を1つ売れる。商館に同じ品は売れない。4つで空になる。選んだ人は+1')}
+        </ul>
+        ${pic('trade')}
+        <ul class="role-list">
             ${role('captain', '品を船に積み、1つにつき1点。同じ品は同じ船に、船ごとに1種類。積めるなら積まなければならない。選んだ人は+1点。終わりに、品は1つ（と倉庫の分）だけ残して腐る')}
+        </ul>
+        ${pic('ship')}
+        ${pic('keep')}
+        <ul class="role-list">
             ${role('prospector', '選んだ人が1ドゥブロン（4人から）')}
         </ul>
     </section>
@@ -37,7 +52,7 @@ export function helpMarkup() {
         <p>${barrel('corn')}とうもろこし0　${barrel('indigo')}藍1　${barrel('sugar')}砂糖2　${barrel('tobacco')}タバコ3　${barrel('coffee')}コーヒー4（売るときのドゥブロン）</p>
     </section>
     <section>
-        <h3>ゲームの終わり</h3>
+        <h3 data-tab="終わり">ゲームの終わり</h3>
         <p>入植者が足りずに船を満たせない、勝利点チップが尽きた、だれかの都市の12マスが埋まった、のどれかが起きたら、<b>そのラウンドの終わり</b>に終わります。同点なら、お金と品の合計が多い人の勝ち。</p>
     </section>
     <section>

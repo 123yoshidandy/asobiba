@@ -8,6 +8,7 @@ import { TILES, TILE_ORDER, CIVS, MONUMENTS, AUCTION_MAX, SUN_SETS, RA_TRACK } f
 import LocalGameController, { loadSavedGame, clearSavedGame } from './game-controller.js';
 import { normalizeLevel } from './cpu-player.js';
 import { symbolsSvg, icon, tileHtml, sunHtml } from './art.js';
+import { pic } from './help-pictures.js';
 import { music } from './music.js';
 import * as Motion from './motion/motion.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
@@ -432,12 +433,18 @@ export default class UI {
                 <li><strong>ラー</strong><span>競りを始める。ほかの全員が見送ったら、ラー宣言した人は太陽駒を出さなければならない（トラックが8枚のときを除く）</span></li>
                 <li><strong>神</strong><span>持っている神1枚につき、競りのトラックから1枚取る（神は取れない）</span></li>
             </ul>
+            ${pic('draw')}
+            ${pic('god')}
             <h3>競り</h3>
             <p>ラーの人の左から順に1回ずつ、前より大きい太陽駒を1枚出すか見送ります。ラーの人は最後。勝った人は、トラックのタイルをすべて取り、出した太陽駒を中央に置いて、中央の太陽駒を裏向きで受け取ります（この時代では使えない）。表の太陽駒がなくなった人は、時代の終わりまで休みです。</p>
+            ${pic('auction')}
+            ${pic('swap')}
             <h3>災害</h3>
             <p>${list(['funeral', 'drought', 'unrest', 'earthquake'])} 取った人は、それぞれ2枚捨てます：葬式はファラオ、干ばつは洪水（足りなければナイル河）、内乱は文明、地震はモニュメント。</p>
+            ${pic('disaster')}
             <h3>時代の終わり</h3>
             <p>ラーのトラックが埋まるか、全員の太陽駒が裏になったら終わり（ラーのトラックが埋まったときは、競りのトラックのタイルも捨てる）。得点のあと、太陽駒を表に戻します。</p>
+            ${pic('end')}
             <ul class="help-list">
                 <li><strong>神</strong><span>1枚2点（捨てる）</span></li>
                 <li><strong>金</strong><span>1枚3点（捨てる）</span></li>
@@ -447,10 +454,11 @@ export default class UI {
                 <li><strong>モニュメント</strong><span>最後だけ：種類の数で1〜6点（7種10、8種15）、同じ種類3/4/5枚で+5/10/15（残る）</span></li>
                 <li><strong>太陽駒</strong><span>最後だけ：合計の一番大きい人+5、一番小さい人-5</span></li>
             </ul>
+            ${pic('score')}
             <p>点は0より下がりません。同点なら、一番大きい太陽駒を持つ人が上です。</p>
             <h3>太陽駒の組</h3>
             <ul class="help-list">${suns}</ul>
-            <h3>タイル（180枚）</h3>
+            <h3 data-tab="タイル">タイル（180枚）</h3>
             <p>${list(['ra', 'god', 'gold', 'pharaoh', 'nile', 'flood'])}<br>${list(CIVS)}<br>${list(MONUMENTS)}</p>`;
     }
 

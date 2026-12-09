@@ -235,6 +235,33 @@ button.link { border: none; background: none; color: var(--muted); text-decorati
 .colors { display: flex; flex-wrap: wrap; gap: 6px; }
 .color-chip { padding: 2px 10px; border-radius: 6px; background: var(--c); color: #fff; font-size: 13px; font-weight: 800; }
 
+/* ---------- 遊び方の図（help-pictures.js）。画面と同じ手札のカードと記号を並べる ---------- */
+.pic { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 8px 0 12px; padding: 8px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); }
+.pic-card { display: flex; flex-direction: column; align-items: center; gap: 3px; flex: none; }
+.pic .pic-hand { width: 128px; height: 44px; }
+.pic.pic-tight { gap: 8px 5px; }
+.pic .pic-hand.selected { transform: translateY(-3px); }
+.pic-note { font-size: 11.5px; font-weight: 800; color: var(--muted); white-space: nowrap; display: inline-flex; align-items: center; gap: 2px; }
+.pic-stack { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.pic-arrow { font-size: 18px; font-weight: 800; color: var(--gold); }
+.pic-cap { flex: 1 1 130px; font-size: 13px; line-height: 1.75; }
+.pic-cap .res, .pic-cap .coin, .pic-cap .vp, .pic-note .res, .pic-note .coin { vertical-align: -4px; }
+.pic-acts { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+.pic-act { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.pic-act span:last-child { display: inline-flex; align-items: center; gap: 2px; }
+.pic-tag { display: inline-block; min-width: 3.4em; padding: 0 6px; border-radius: 6px; font-size: 12px; font-weight: 800; text-align: center; background: var(--secondary); color: #fff; }
+.pic-tag.out { min-width: 0; background: #5a1a28; color: #ffb3c0; border: 1px solid #ff6b81; }
+.pic-city { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 52px; padding: 4px 6px; border-radius: 10px; border: 1px solid var(--line); background: rgba(255, 255, 255, .05); font-size: 12px; }
+.pic-city.me { border-color: var(--gold); background: rgba(241, 199, 91, .12); }
+.pic-city span { display: inline-flex; align-items: center; gap: 2px; min-height: 14px; }
+.pic-pass { display: flex; flex-direction: column; gap: 6px; }
+.pic-pass-row { display: flex; align-items: center; gap: 6px; }
+.pic-pass-row .pic-note { width: 6.6em; }
+.pic-versus { display: flex; align-items: center; gap: 5px; }
+.pic-versus b { font-size: 11px; color: var(--gold); }
+.pic-sci { display: flex; gap: 3px; }
+.pic-sci .sci { width: 24px; height: 24px; font-size: 14px; }
+
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 
 /* ---- ゲーム一覧へのリンク ----

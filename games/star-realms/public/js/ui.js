@@ -13,6 +13,7 @@ import { getServerUrl, GAME } from './online-config.js';
 import { normalizeLevel } from './cpu-player.js';
 import { symbolsSvg, cardHtml, icon, emblem } from './art.js';
 import { cardLines, effectsText, typeName } from './card-text.js';
+import { renderHelpPictures } from './help-pictures.js';
 import { music } from './music.js';
 import * as Motion from './motion/motion.js';
 import { measure, animate } from './animator.js';
@@ -380,6 +381,7 @@ export default class UI {
     }
 
     renderHelp() {
+        renderHelpPictures($('#help'));
         const groups = ['federation', 'blob', 'machine', 'empire'].map(f => ({
             title: `${emblem(f)}${FACTIONS[f].name}`,
             cards: TRADE_CARDS.filter(c => c.faction === f)

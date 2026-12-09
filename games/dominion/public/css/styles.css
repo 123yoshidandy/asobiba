@@ -2581,6 +2581,29 @@ button.primary.online {
     width: 100%;
 }
 
+/* ---------- 遊び方の図（help-pictures.js）。サプライの札・カード・山札を、卓の色の板に載せる ---------- */
+.pic { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 6px 0 12px; }
+.pic-panel { display: flex; align-items: center; gap: 6px; padding: 8px; border-radius: 10px; color: var(--on-felt); background: var(--felt); }
+.pic-panel.pic-col { flex-direction: column; align-items: flex-start; }
+.pic-line { display: flex; align-items: center; gap: 6px; }
+.pic-card { flex: none; display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.pic .card { cursor: default; }
+.pic .card:hover { transform: none; }
+.pic .supply-tile { width: 46px; }
+.pic .supply-tile.empty { opacity: 0.45; }
+.pic .card:not(.supply-tile) { width: 84px; height: 118px; }
+.pic .card-art { height: 32px; }
+.pic .card-description { font-size: 10px; }
+.pic .pile-slot { width: 46px; height: 64px; }
+.pic .pile-label { font-size: 11px; font-weight: 700; }
+.pic .pic-pick { box-shadow: 0 0 0 2px var(--gold), 0 2px 6px rgba(0, 0, 0, 0.35); transform: translateY(-3px); }
+.pic-note { font-size: 11px; font-weight: 700; color: var(--on-felt-muted); white-space: nowrap; }
+.pic-arrow { font-size: 18px; font-weight: 800; color: var(--gold); }
+.pic-coin { width: 26px; height: 26px; font-size: 14px; }
+.pic-or { font-size: 11px; font-weight: 700; color: var(--on-felt-muted); }
+.pic-mark.ng { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 26px; font-weight: 900; color: var(--danger); }
+.pic-cap { flex: 1 1 140px; font-size: 13px; line-height: 1.7; }
+
 /* スマホの横画面：高さが足りないので、絵と入力欄を小さくしてスクロールなしで収める */
 @media (orientation: landscape) and (max-height: 500px) {
     .title-screen {

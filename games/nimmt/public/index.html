@@ -99,23 +99,25 @@
 
     <!-- 遊び方 -->
     <dialog id="help" class="sheet help">
-        <div class="help-body">
+        <div class="help-body" data-help-tabs>
             <h2 tabindex="-1" autofocus>遊び方</h2>
             <h3>目的</h3>
             <p>引き取るカードの<strong>牛の頭</strong>をできるだけ少なくします。だれかの失点が<strong>66点</strong>以上になったら終わり、失点のいちばん少ない人が勝ちです。</p>
             <h3>出す</h3>
             <p>全員が同時に手札から1枚を出します。カードを選んで「出す」（選んだカードをもう一度押しても出せます）。そろったら公開し、<strong>小さい順</strong>に列へ置きます。</p>
+            <div data-pic="order"></div>
             <h3>置く列</h3>
-            <div class="help-pic" id="help-place"></div>
             <p>末尾がそのカードより小さい列のうち、<strong>差がいちばん小さい列</strong>の後ろに置きます。</p>
+            <div data-pic="place"></div>
             <h3>6枚目</h3>
-            <div class="help-pic" id="help-sixth"></div>
             <p>6枚目になるときは、その列の5枚を引き取り、出したカードが新しい列の先頭になります。</p>
-            <h3>どの列にも置けないとき</h3>
+            <div data-pic="sixth"></div>
+            <h3 data-tab="置けないとき">どの列にも置けないとき</h3>
             <p>どの列の末尾よりも小さいカードを出したら、好きな列を選んで引き取り、そのカードが新しい列の先頭になります。</p>
+            <div data-pic="lower"></div>
             <h3>牛の頭</h3>
-            <div class="help-pic bulls" id="help-bulls"></div>
             <p>ふつうは1頭。5の倍数は2頭、10の倍数は3頭、ぞろ目は5頭、55は7頭です。</p>
+            <div data-pic="bulls"></div>
             <h3>ラウンド</h3>
             <p>10回出したらラウンドの終わり。引き取った牛の頭の数を失点に足し、配り直します。</p>
         </div>
@@ -126,5 +128,6 @@
 
     <script type="module" src="./js/music.js"></script>
     <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/help-tabs/help-tabs.js"></script>
 </body>
 </html>

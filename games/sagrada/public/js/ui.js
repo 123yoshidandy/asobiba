@@ -11,6 +11,7 @@ import { legalCells, canMove, applyMove, objectiveScore, privateScore } from './
 import LocalGameController, { loadSavedGame, clearSavedGame } from './game-controller.js';
 import { normalizeLevel } from './cpu-player.js';
 import { symbolsSvg, icon, dieHtml, windowHtml, difficultyDots, colorChip, titleArtSvg } from './art.js';
+import { pic } from './help-pictures.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl, GAME } from './online-config.js';
@@ -583,27 +584,36 @@ export default class UI {
 
     renderHelp() {
         $('#help-body').innerHTML = `
-            <h3>目的</h3>
+            <h3 data-tab="目的">目的</h3>
             <p>10ラウンドで、ダイスを自分の窓（4行×5列）に置いてステンドグラスを作ります。公共の目標・個人の目標（自分の色のダイスの目の合計）・残りの好意トークンで点を取り、空きマスは1つ −1点。点の多い人の勝ち。</p>
-            <h3>ラウンド</h3>
+            ${pic('score')}
+            <h3 data-tab="手番">ラウンド</h3>
             <p>人数×2＋1個のダイスを振ってプールに並べます。手番はスタートの人から順に1周し、最後の人から逆に戻ります（1人2回）。手番では、プールのダイスを1個選んで窓に置く・道具を1枚使う、を好きな順に行えます（どちらもしなくてよい）。残ったダイスはラウンドトラックへ。</p>
-            <h3>置き方</h3>
+            ${pic('round')}
+            <h3 data-tab="手番">置き方</h3>
             <ul>
                 <li>最初のダイスは縁か角のマスに</li>
+            </ul>
+            ${pic('first')}
+            <ul>
                 <li>2個目からは、すでにあるダイスに縦横斜めのどこかで接するマスに</li>
                 <li>色のマスにはその色、目のマスにはその目のダイスだけ。白いマスは何でも</li>
+            </ul>
+            ${pic('touch')}
+            <ul>
                 <li>縦横に同じ色・同じ目のダイスを並べない（斜めはよい）</li>
             </ul>
+            ${pic('adjacent')}
             <p>ダイスを押して光るマスを押すか、ダイスをマスまで引っ張って置きます。</p>
-            <h3>道具と好意トークン</h3>
+            <h3 data-tab="道具">道具と好意トークン</h3>
             <p>好意トークン（窓の難しさの数だけ持つ）を、だれも使っていない道具には1つ、使われた道具には2つ置いて使います。残ったトークンは1つ1点。</p>
-            <h3>1人用</h3>
+            <h3 data-tab="その他">1人用</h3>
             <p>好意トークンはなく、道具（1〜5枚。多いほどやさしい）はプールの同じ色のダイスで払って1回ずつ使えます。毎ラウンド4個を振って2回の手番。公共の目標2枚・個人の目標2枚（点の多い方）。空きマスは1つ −3点。ラウンドトラックのダイスの目の合計より多く取れば勝ち。</p>
-            <h3>同点</h3>
+            <h3 data-tab="その他">同点</h3>
             <p>個人の目標の点 → 残りの好意トークン → 最終ラウンドで手番があとだった人、の順で決めます。</p>
-            <h3>道具</h3>
+            <h3 data-tab="一覧">道具</h3>
             <ul class="tool-list">${Object.values(TOOLS).map(t => `<li><strong>${t.name}</strong>（${COLOR_INFO[t.color].name}）　${t.text}</li>`).join('')}</ul>
-            <h3>公共の目標</h3>
+            <h3 data-tab="一覧">公共の目標</h3>
             <ul class="tool-list">${Object.values(OBJECTIVES).map(o => `<li><strong>${o.name}</strong>（${o.points}点）　${o.text}</li>`).join('')}</ul>`;
     }
 

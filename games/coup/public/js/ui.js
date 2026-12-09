@@ -13,6 +13,7 @@ import { getServerUrl } from './online-config.js';
 import { MIN_PLAYERS, MAX_PLAYERS } from './game.js';
 import * as Motion from './motion/motion.js';
 import { measure, animate, dealExchange } from './animator.js';
+import { renderHelpPictures } from './help-pictures.js';
 import { symbolsSvg, cardHtml, backHtml, roleTag, coinHtml } from './art.js';
 
 const GAME = 'coup';
@@ -290,6 +291,7 @@ export default class UI {
             return `<li><span class="ha-name"><strong>${a.name}</strong>${a.claim ? roleTag(a.claim) : ''}</span><span>${a.text}${block}</span></li>`;
         }).join('');
         $('#help-roles').innerHTML = ROLE_ORDER.map(role => `<li>${cardHtml(role, { cls: 'small' })}<div><strong>${ROLES[role].name}</strong><br>${ROLES[role].text}</div></li>`).join('');
+        renderHelpPictures($('#help'));
     }
 
     // ---- ゲーム画面 ----

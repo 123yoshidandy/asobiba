@@ -13,6 +13,7 @@ import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { currentUser, recordResult, outcomeFromWinners } from './netplay/user-stats.js';
 import { getServerUrl } from './online-config.js';
 import LocalGameController, { loadSavedGame, clearSavedGame } from './game-controller.js';
+import { renderHelpPictures as renderScenes } from './help-pictures.js';
 import { symbolsSvg, coinIcon, propertyHtml, checkHtml, propTagHtml, checkTagHtml, money } from './art.js';
 import { fly, rectOf, reducedMotion } from './animator.js';
 import * as Motion from './motion/motion.js';
@@ -238,6 +239,7 @@ export default class UI {
             <span class="mini-bid">${coinIcon()}<b>×6</b></span></div>`;
         $('#help-sell').innerHTML = `<div class="mini-row">${[[13, 28], [9, 20], [0, 8]].map(([check, card]) =>
             `<div class="mini-pair">${checkHtml(check)}${propertyHtml(card)}</div>`).join('')}</div>`;
+        renderScenes($('#help'));
     }
 
     // ---- 操作 ----

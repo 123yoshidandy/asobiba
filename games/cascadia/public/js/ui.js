@@ -19,6 +19,7 @@ import { getServerUrl } from './online-config.js';
 import { key, parseKey, toPixel, fromPixel, neighbors } from './hex.js';
 import { symbolsSvg, tileSvg, tokenSvg, tileOnlySvg, habitatSwatch, natureSvg, hexPoints, ANIMALS, HABITATS, HABITAT_ORDER, ANIMAL_ORDER } from './art.js';
 import * as Motion from './motion/motion.js';
+import { pic } from './help-pictures.js';
 
 const GAME = 'cascadia';
 const SETTINGS_KEY = 'cascadia.settings';
@@ -768,12 +769,19 @@ export default class UI {
             <div class="help-legend">${legendA}</div>
             <h3>手番</h3>
             <p>場の4組から、タイルとトークンの組を1つ取ります。タイルは自分の地のとなりに好きな向きで置き、トークンはその動物の印があって、まだトークンのないタイルに置きます（取ったタイルでなくてよい）。置かずに袋へ戻してもかまいません。</p>
-            <h3>キーストーンと自然トークン</h3>
+            ${pic('take')}
+            ${pic('place')}
+            ${pic('ng')}
+            <h3 data-tab="トークン">キーストーンと自然トークン</h3>
             <p>1つの地形だけのタイル（キーストーン）に動物を置くと、自然トークン ${natureSvg(16)} を1つもらえます。自然トークンを1つ使うと、<strong>タイルとトークンを別々の組から</strong>取るか、<strong>好きなトークンを好きな数だけ流し直せ</strong>ます。残った自然トークンは1つ1点です。</p>
+            ${pic('keystone')}
             <h3>流し直し</h3>
             <p>場のトークンが4つとも同じ動物なら、自動で流し直します。3つ同じなら、手番の初めに1回だけ、その3つを流し直せます。</p>
+            ${pic('wipe')}
             <h3>得点</h3>
             <p>動物は、各動物の得点カード（A〜D のどれか）の形に並べると点になります（右上のカードのボタンで確かめられます）。地形は、それぞれの<strong>いちばん大きいつながり</strong>のタイル数が点になり、その大きさで勝った人にボーナスがあります（2人：+2、同じなら +1ずつ。3〜4人：1番 +3、2番 +1）。</p>
+            ${pic('bear')}
+            ${pic('habitat')}
             <h3>操作</h3>
             <p>場の組を押して選び、自分の地の光るマスを押すとタイルが出ます。同じマスをもう一度押すか ${'<svg class="ico" style="--ico:16px" aria-hidden="true"><use href="#i-rotate"/></svg>'} で回します。光るタイルを押してトークンを置き、「決定」。別の組のトークンを押すと、自然トークンを使って別々に取れます。地は指で動かし、2本指で広げられます。相手の名前を押すと、相手の地が見られます。電球のボタンを押すと、おすすめの置き方を選んだ状態にします。</p>`;
     }

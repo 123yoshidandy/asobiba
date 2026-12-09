@@ -132,30 +132,39 @@
 
     <!-- 遊び方 -->
     <dialog id="help" class="sheet help">
-        <div class="help-body">
+        <div class="help-body" data-help-tabs>
             <h2 tabindex="-1" autofocus>遊び方</h2>
             <h3>目的</h3>
             <p>森の動物たちの街を、カードで作ります。冬から秋までの1年が終わったとき、<strong>点がいちばん多い人の勝ち</strong>です。</p>
             <h3>手番</h3>
             <p>手番では、次のどれか1つを行います。</p>
             <p><strong>ワーカーを置く</strong>：場所に置いて、資源やカードを得ます。丸が1つの場所は1人だけ、それ以外は何人でも置けます。</p>
+            <div data-pic="place"></div>
             <p><strong>カードを出す</strong>：手札か草原（8枚の共有のカード）から1枚を、費用を払って街に出します。</p>
+            <div data-pic="play"></div>
             <p><strong>季節の準備</strong>：ワーカーを全部置いたら、ワーカーを戻して次の季節へ進みます。</p>
-            <h3>資源</h3>
+            <h3 data-tab="資源・カード">資源</h3>
             <div class="help-pic" id="help-res"></div>
             <p>建造物は小枝・樹脂・小石で、住民はベリーで出します。</p>
-            <h3>建造物と住民</h3>
+            <h3 data-tab="資源・カード">建造物と住民</h3>
             <p>建造物を持っていれば、対応する住民を<strong>無料で</strong>出せます（建造物1枚につき1回）。たとえば農場があれば、夫か妻を1人無料で迎えられます。</p>
-            <h3>カードの色</h3>
-            <div class="help-pic" id="help-types"></div>
+            <div data-pic="free"></div>
+            <h3 data-tab="資源・カード">カードの色</h3>
+            <div data-pic="types"></div>
             <p><strong>緑の生産</strong>は、出したときと、春と秋の準備のときに効果が出ます。<strong>赤の目的地</strong>にはワーカーを置けます（宿屋と郵便局は、ほかの人も使えます）。<strong>青の統治</strong>は、ずっと効く効果です。<strong>茶の旅人</strong>は、出したときに1回だけ効きます。<strong>紫の繁栄</strong>は、終わりに点が増えます。</p>
-            <h3>街</h3>
+            <h3 data-tab="街と季節">街</h3>
             <p>街に置けるのは15枚まで、手札は8枚までです。<strong>ユニーク</strong>なカードは、同じものを1枚しか置けません。</p>
-            <h3>季節</h3>
+            <h3 data-tab="街と季節">季節</h3>
             <p>ワーカーは冬に2人。春の準備で1人増えて緑のカードが動き、夏の準備で1人増えて草原から2枚まで取れ、秋の準備で2人増えて緑のカードがまた動きます。季節は人ごとに進みます。</p>
-            <h3>行事・港・旅</h3>
-            <p><strong>行事</strong>は、条件のカードが街にそろったらワーカーを置いて達成します。基本の行事は3点です。<strong>港</strong>では、手札2枚を好きな資源1つにかえられます。<strong>旅</strong>は秋だけ使え、手札を捨てた数だけ点になります。</p>
-            <h3>終わり</h3>
+            <div data-pic="season"></div>
+            <h3 data-tab="行事・終わり">行事・港・旅</h3>
+            <p><strong>行事</strong>は、条件のカードが街にそろったらワーカーを置いて達成します。基本の行事は3点です。</p>
+            <div data-pic="event"></div>
+            <p><strong>港</strong>では、手札2枚を好きな資源1つにかえられます。</p>
+            <div data-pic="haven"></div>
+            <p><strong>旅</strong>は秋だけ使え、手札を捨てた数だけ点になります。</p>
+            <div data-pic="journey"></div>
+            <h3 data-tab="行事・終わり">終わり</h3>
             <p>秋に、もう何もしないときは「終える」を押します。全員が終えたら終わりです。カードの点・紫の加点・点数トークン・行事・旅の合計で比べ、同点なら行事の多い人、次に残った資源の多い人の勝ちです。</p>
         </div>
         <div class="buttons"><button class="btn secondary close">閉じる</button></div>
@@ -165,5 +174,6 @@
 
     <script type="module" src="./js/music.js"></script>
     <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/help-tabs/help-tabs.js"></script>
 </body>
 </html>

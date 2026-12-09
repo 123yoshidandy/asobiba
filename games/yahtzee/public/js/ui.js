@@ -10,6 +10,7 @@ import { LEVELS, normalizeLevel } from './cpu-player.js';
 import LocalGameController, { loadSavedGame, clearSavedGame } from './game-controller.js';
 import { loadRecords, bestOf } from './records.js';
 import { dieSvg, miniDie, pipsSvg } from './art.js';
+import { renderHelpPictures } from './help-pictures.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { currentUser, recordResult, outcomeFromWinners } from './netplay/user-stats.js';
@@ -77,6 +78,7 @@ export default class UI {
             onExit: () => this.showTitle()
         });
         this.renderTitleArt();
+        renderHelpPictures($('#help'));
     }
 
     // ---- 画面の切り替え ----

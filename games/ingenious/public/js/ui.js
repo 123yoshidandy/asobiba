@@ -16,6 +16,7 @@ import { COLORS, COLOR_ORDER } from './colors.js';
 import { CELLS, CELL_COUNT, NEIGHBORS, START_SYMBOLS } from './board.js';
 import { symbolsSvg, hexPoints, symbolUse, symbolIcon, tileSvg, icon } from './art.js';
 import * as Motion from './motion/motion.js';
+import { renderHelpPictures } from './help-pictures.js';
 
 const SETTINGS_KEY = 'ingenious.settings';
 const CPU_NAMES = ['ハルカ', 'ソウタ', 'ミオ'];
@@ -456,6 +457,7 @@ export default class UI {
         }).join('');
         $('#help-diagram').innerHTML = `<svg viewBox="-27 -28 68 73">${body}</svg>
             <p class="caption">光るタイルを置くと、赤は右上へ2つで2点、青は下へ1つで1点</p>`;
+        renderHelpPictures($('#help'));
     }
 
     // ---- ゲーム画面 ----

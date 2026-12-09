@@ -28,6 +28,7 @@ let hintSlideIndex = 0;
 
 // 遊び方のボタン・スライドを準備する
 function setupHint() {
+    renderHelpPictures(elements.hintModal);
     document.querySelectorAll('.demo').forEach(demo => {
         buildHintDemo(demo, HINT_SCENES[demo.dataset.scene]);
     });

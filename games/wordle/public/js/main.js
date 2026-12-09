@@ -8,6 +8,7 @@ import { resultMessage, setupOnline } from './online.js';
 import { music } from './music.js';
 import { recordResult } from './netplay/user-stats.js';
 import * as Motion from './motion/motion.js';
+import { renderHelpPictures } from './help-pictures.js';
 
 const MODE_STORAGE_KEY = 'wordle-mode';
 const VARIANT_STORAGE_KEY = 'wordle-variant'; // 遊び方（ふつう・毎日の1問・ハードコア・ダブル）
@@ -969,6 +970,7 @@ setupKeyboard();
 setupModeToggle();
 setupTitle();
 setupModal('info-modal', 'close-info', 'open-help-title', 'open-help-game');
+renderHelpPictures(document.getElementById('info-modal'));
 setupModal('player-modal', 'player-close');
 setupModal('result-modal', 'result-close');
 document.getElementById('open-result').addEventListener('click', openResult);

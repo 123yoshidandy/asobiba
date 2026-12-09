@@ -106,24 +106,38 @@
 
     <!-- 遊び方 -->
     <dialog id="help" class="sheet help">
-        <div class="help-body">
+        <div class="help-body" data-help-tabs>
             <h2 tabindex="-1" autofocus>遊び方</h2>
             <h3>目的</h3>
             <p>エネルギーを集めてギズモ（発明品）を建て、点を集めます。建てたギズモは機械になり、行動のたびに働いて、次々と効果がつながります。</p>
-            <h3>手番にすること（どれか1つ）</h3>
+            <h3 data-tab="手番">手番にすること（どれか1つ）</h3>
             <ul class="help-list">
                 <li><span class="help-pic" id="help-file"></span><span><strong>保管</strong>：場のギズモを1枚、保管庫に置く。あとで建てられる</span></li>
+            </ul>
+            <div data-pic="file"></div>
+            <ul class="help-list">
                 <li><span class="help-pic" id="help-pick"></span><span><strong>取る</strong>：列のエネルギーを1個取る</span></li>
+            </ul>
+            <div data-pic="pick"></div>
+            <ul class="help-list">
                 <li><span class="help-pic" id="help-build"></span><span><strong>建てる</strong>：場か保管庫のギズモを、その色のエネルギーを払って建てる</span></li>
+            </ul>
+            <div data-pic="build"></div>
+            <ul class="help-list">
                 <li><span class="help-pic" id="help-research"></span><span><strong>研究</strong>：山札を選んで何枚か引き、1枚を建てるか保管する</span></li>
             </ul>
+            <div data-pic="research"></div>
             <h3>連鎖</h3>
-            <p>保管・取る・建てるのあと、それに合うギズモが働きます。効果で取ったり建てたりすると、さらに別のギズモが働きます。各ギズモは1巡に1回だけです。建てたギズモは、その建てた行動では働きません。</p>
+            <p>保管・取る・建てるのあと、それに合うギズモが働きます。</p>
+            <div data-pic="chain"></div>
+            <p>効果で取ったり建てたりすると、さらに別のギズモが働きます。各ギズモは1巡に1回だけです。建てたギズモは、その建てた行動では働きません。</p>
             <p>変換のギズモは、建てるときにエネルギーの色や数を変えます。重ねて使えます。</p>
+            <div data-pic="convert"></div>
             <h3>上限</h3>
             <p>はじめは、エネルギー5個・保管庫1枚・研究3枚まで。強化のギズモで増えます。</p>
             <h3>終わり</h3>
             <p>だれかがギズモを<strong>16枚</strong>（最初のギズモを含む）建てるか、レベル3を<strong>4枚</strong>建てたら、その巡の終わりまで続けて終わります。</p>
+            <div data-pic="end"></div>
             <p>点は、ギズモの点と得点チップの合計です。同点なら、建てた枚数が多い人、残りのエネルギーが多い人、最初の手番の人から遠い人の順に勝ちです。</p>
             <h3>操作</h3>
             <p>カード・山札・エネルギーをタップして選び、下のボタンで行動します。光っているカードは、今建てられるものです。連鎖の番では、働いたギズモを選び、光っている相手（エネルギー・カード・山札）をタップします。機械の札をタップすると、説明が出ます。</p>
@@ -135,5 +149,6 @@
 
     <script type="module" src="./js/music.js"></script>
     <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/help-tabs/help-tabs.js"></script>
 </body>
 </html>

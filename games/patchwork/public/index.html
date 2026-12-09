@@ -134,34 +134,42 @@
     <dialog id="help-dialog" class="sheet help">
         <div class="sheet-body" tabindex="-1" autofocus>
             <h2 class="sheet-title">遊び方</h2>
-            <section>
-                <h3>目的</h3>
-                <p>パッチを買って自分の 9×9 のキルトに縫いつけ、ボタンを集めます。最後に「ボタン − 空きマス×2」が多い人の勝ちです。</p>
-            </section>
-            <section>
-                <h3>手番</h3>
-                <p>時間の盤で<b>後ろにいる人</b>が手番です（同じマスなら、あとから来た人）。続けて何回か手番になることもあります。</p>
-                <ul>
-                    <li><b>買う</b>：中立の駒の先の3枚から1枚選び、ボタンを払ってキルトに置きます。パッチに書かれた時間だけ駒が進みます。回転・裏返しもできます</li>
-                    <li><b>進む</b>：相手の1マス先まで進み、進んだマスの数だけボタンをもらいます</li>
-                </ul>
-            </section>
-            <section>
-                <h3>時間の盤</h3>
-                <ul>
-                    <li><b>ボタンのマス</b>を通ると、キルトのパッチに付いたボタンの数だけ収入があります</li>
-                    <li><b>革のパッチ</b>のマスを最初に通った人は、1×1 のパッチをもらい、すぐ置きます</li>
-                    <li>2人ともゴールに着いたら終わりです</li>
-                </ul>
-            </section>
-            <section>
-                <h3>得点</h3>
-                <p>ボタン − 空きマス×2。7×7 の正方形を最初に埋めた人は +7。同点なら先にゴールした人の勝ちです。</p>
-            </section>
-            <section>
-                <h3>置き方</h3>
-                <p>パッチを押すと、キルトに置き場所の候補が出ます。マスを押すとそこへ動き、回転・裏返しのボタンで向きを変えて「置く」で決めます。点の付いたマスが、今の向きで覆えるマスです。</p>
-            </section>
+            <div data-help-tabs>
+                <section>
+                    <h3>目的</h3>
+                    <p>パッチを買って自分の 9×9 のキルトに縫いつけ、ボタンを集めます。最後に「ボタン − 空きマス×2」が多い人の勝ちです。</p>
+                </section>
+                <section>
+                    <h3>手番</h3>
+                    <p>時間の盤で<b>後ろにいる人</b>が手番です（同じマスなら、あとから来た人）。続けて何回か手番になることもあります。</p>
+                    <div data-pic="who"></div>
+                    <ul>
+                        <li><b>買う</b>：中立の駒の先の3枚から1枚選び、ボタンを払ってキルトに置きます。パッチに書かれた時間だけ駒が進みます。回転・裏返しもできます</li>
+                        <li><b>進む</b>：相手の1マス先まで進み、進んだマスの数だけボタンをもらいます</li>
+                    </ul>
+                    <div data-pic="buy"></div>
+                    <div data-pic="advance"></div>
+                </section>
+                <section>
+                    <h3>時間の盤</h3>
+                    <ul>
+                        <li><b>ボタンのマス</b>を通ると、キルトのパッチに付いたボタンの数だけ収入があります</li>
+                        <li><b>革のパッチ</b>のマスを最初に通った人は、1×1 のパッチをもらい、すぐ置きます</li>
+                        <li>2人ともゴールに着いたら終わりです</li>
+                    </ul>
+                    <div data-pic="income"></div>
+                    <div data-pic="leather"></div>
+                </section>
+                <section>
+                    <h3>得点</h3>
+                    <p>ボタン − 空きマス×2。7×7 の正方形を最初に埋めた人は +7。同点なら先にゴールした人の勝ちです。</p>
+                    <div data-pic="score"></div>
+                </section>
+                <section>
+                    <h3>置き方</h3>
+                    <p>パッチを押すと、キルトに置き場所の候補が出ます。マスを押すとそこへ動き、回転・裏返しのボタンで向きを変えて「置く」で決めます。点の付いたマスが、今の向きで覆えるマスです。</p>
+                </section>
+            </div>
             <div class="sheet-buttons">
                 <button type="button" class="btn btn-primary" data-action="close-help">閉じる</button>
             </div>
@@ -170,5 +178,6 @@
 
     <script type="module" src="./js/music.js"></script>
     <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/help-tabs/help-tabs.js"></script>
 </body>
 </html>

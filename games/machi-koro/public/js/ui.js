@@ -12,6 +12,7 @@ import { currentUser, recordResult, outcomeFromWinners } from './netplay/user-st
 import { getServerUrl, GAME } from './online-config.js';
 import { MIN_PLAYERS, MAX_PLAYERS } from './game.js';
 import { symbolsSvg, cardHtml, chipHtml, landmarkHtml, artSvg, coinHtml, dieHtml, icon } from './art.js';
+import { renderHelpPictures } from './help-pictures.js';
 import * as Motion from './motion/motion.js';
 
 const SETTINGS_KEY = 'machi-koro.settings';
@@ -290,6 +291,7 @@ export default class UI {
             const l = LANDMARKS[key];
             return `<li><div class="chip landmark-chip">${artSvg(key)}</div><div><strong>${l.name}</strong><span class="meta">${l.cost}コイン</span><br>${l.text}</div></li>`;
         }).join('');
+        renderHelpPictures($('#help'));
     }
 
     // ---- ゲーム画面 ----

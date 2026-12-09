@@ -832,7 +832,7 @@ export default class UI {
     }
 
     openHelp() {
-        this.openSheet('help', '遊び方', `<div class="help" id="help">${HELP_HTML}</div>`, [{ label: '閉じる', run: () => {} }]);
+        this.openSheet('help', '遊び方', HELP_HTML, [{ label: '閉じる', run: () => {} }]);
         $('sheet-body').scrollTop = 0;
     }
 

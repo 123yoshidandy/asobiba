@@ -15,6 +15,7 @@ import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-stats.js';
 import { getServerUrl, GAME } from './online-config.js';
 import * as Motion from './motion/motion.js';
+import { renderHelpPictures } from './help-pictures.js';
 
 const CPU_NAMES = ['ゾラ', 'キボ', 'ネマ'];
 const HUMAN_NAME = () => currentUser() || 'あなた';
@@ -896,6 +897,7 @@ function stopReplay() {
 // ===== 起動 =====
 
 function init() {
+    renderHelpPictures($('#help'));
     const bindSegment = (selector, key, parse) => $(selector).addEventListener('click', event => {
         const button = event.target.closest('button');
         if (!button) return;

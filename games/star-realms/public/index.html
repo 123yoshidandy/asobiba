@@ -110,19 +110,25 @@
     <!-- 遊び方 -->
     <dialog id="help" class="sheet help">
         <h2 tabindex="-1" autofocus>遊び方</h2>
-        <div class="help-body">
+        <div class="help-body" data-help-tabs>
             <h3>目的</h3>
             <p>艦隊を育てて相手を攻撃し、相手の権威（はじめは50）を0にした人の勝ち。</p>
+            <div data-pic="goal"></div>
             <h3>手番の流れ</h3>
             <p>手札を押して出すと、すぐに効果が出ます（<b class="fx-t">2</b>交易・<b class="fx-c">3</b>戦闘・<b class="fx-a">4</b>権威・<b class="fx-d">+1</b>引く）。</p>
+            <div data-pic="play"></div>
             <p>交易で、交易の列やエクスプローラーのカードを獲得します（捨て札へ）。戦闘で、相手の基地や権威を攻撃します。押せるものは金色に光ります。</p>
+            <div data-pic="buy"></div>
             <p>手番を終えると、出した艦と残りの手札を捨て札にして5枚引きます。山札がなくなったら、捨て札を混ぜて山札にします。はじめの手番の人は3枚、もう一人は5枚で始めます。</p>
             <h3>勢力と同盟</h3>
             <p>カードには4つの勢力があります。同じ勢力のカードがほかに場（この手番に出した艦か、自分の基地）にあると、印<svg class="emblem" viewBox="0 0 24 24" aria-hidden="true"><use href="#e-blob"/></svg>の付いた同盟の効果も出ます（1手番に1回）。</p>
+            <div data-pic="ally"></div>
             <h3>基地と前哨</h3>
             <p>基地は場に残り、毎手番の始めに効果が出ます。右上の数が耐久で、それ以上の戦闘で壊せます。盾が塗りつぶしの基地は前哨で、前哨がある間は、ほかの基地も権威も攻撃できません。</p>
+            <div data-pic="outpost"></div>
             <h3>廃棄</h3>
             <p><svg class="ico inline" aria-hidden="true"><use href="#i-scrap"/></svg>の効果は、場のそのカードを押して「廃棄して使う」で使います。カードはゲームから取り除かれます（エクスプローラーは山に戻ります）。</p>
+            <div data-pic="scrap"></div>
             <h3>操作</h3>
             <p>手札は押すと出ます。交易の列は、交易が足りれば押すと獲得します。光っている相手の基地は、押すと攻撃します。長押しで、どのカードも説明が見られます。</p>
             <h3>カード</h3>
@@ -134,5 +140,6 @@
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
     <script type="module" src="./js/music.js"></script>
     <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/help-tabs/help-tabs.js"></script>
 </body>
 </html>

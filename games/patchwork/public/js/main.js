@@ -15,6 +15,7 @@ import { placementScore, normalizeLevel } from './cpu-player.js';
 import * as storage from './storage.js';
 import { music } from './music.js';
 import * as Motion from './motion/motion.js';
+import { renderHelpPictures } from './help-pictures.js';
 
 // 自分の操作の音：買って置く・革のパッチを置く・進んでボタンを得る
 const COMMAND_SOUND = { buy: 'place', leather: 'place', advance: 'gain' };
@@ -644,6 +645,7 @@ function showResult() {
 function renderStaticArt() {
     $('#title-art').innerHTML = [4, 20, 9, 26, 5].map((id, i) =>
         `<span class="art-patch" style="--i:${i}">${shapeSvg(id, 18)}</span>`).join('');
+    renderHelpPictures($('#help-dialog'));
 }
 
 // ===== 初期化 =====

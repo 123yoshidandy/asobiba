@@ -8,6 +8,7 @@ import { normalizeLevel } from './cpu-player.js';
 import { DOMINOES, DIRS, KINGDOM_SIZE, TERRAIN_NAMES, BONUS, dominoCells, MIN_PLAYERS, MAX_PLAYERS } from './game.js';
 import { measureBefore, playAfter } from './motion.js';
 import * as Motion from './motion/motion.js';
+import { renderHelpPictures } from './help-pictures.js';
 import * as storage from './storage.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
@@ -565,6 +566,7 @@ function renderStaticArt() {
         'W C L',
         'W1 . L'
     ])}</div>`;
+    renderHelpPictures($('#help-dialog'));
 }
 
 // ===== 初期化 =====

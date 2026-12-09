@@ -15,6 +15,7 @@ import { key, placements } from './board.js';
 import LocalGameController, { loadSavedGame, clearSavedGame } from './game-controller.js';
 import { symbolsSvg, icon, toolIcon, pathSvg, startSvg, goalSvg, handCardHtml, CARD_W, CARD_H } from './art.js';
 import { captureAnchors, playEvents } from './animator.js';
+import { renderHelpPictures } from './help-pictures.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { normalizeLevel, LEVELS } from './cpu-player.js';
@@ -65,6 +66,7 @@ export default class UI {
         this.camera = { scale: 1, tx: 0, ty: 0 };
         this.roundShown = 0;
         $('#symbols').innerHTML = symbolsSvg();
+        renderHelpPictures($('#help'));
         // オンライン対戦（入口とロビーは netplay-lobby.js の画面）。足りない席は CPU
         this.online = new NetplayLobby({
             title: 'お邪魔者',

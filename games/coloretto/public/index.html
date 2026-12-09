@@ -96,23 +96,29 @@
 
     <!-- 遊び方 -->
     <dialog id="help" class="sheet help">
-        <div class="help-body">
+        <div class="help-body" data-help-tabs>
             <h2 tabindex="-1" autofocus>遊び方</h2>
             <h3>目的</h3>
             <p>カメレオンを集めて得点を競います。得点になるのは多く集めた<strong>3色</strong>だけで、残りの色は<strong>マイナス</strong>になります。</p>
-            <h3>手番（どちらか1つ）</h3>
+            <h3 data-tab="手番">手番（どちらか1つ）</h3>
             <ul class="help-list">
                 <li><strong>山から引く</strong>：1枚引いて表にし、好きな列に置く（列は<strong>3枚</strong>まで）</li>
                 <li><strong>列を取る</strong>：カードのある列を1つ取る。取ったら、そのラウンドはもう手番がない</li>
             </ul>
+            <div data-pic="draw"></div>
+            <div data-pic="full"></div>
+            <div data-pic="take"></div>
             <p>全員が列を取ったらラウンドの終わり。最後に列を取った人から、次のラウンドを始めます。</p>
             <h3>終わり方</h3>
             <p>山の終わり近くにある「最後のラウンド」のカードが出たら、そのラウンドで終わりです。</p>
+            <div data-pic="last"></div>
             <h3>得点</h3>
             <table id="help-table" class="help-table"></table>
             <p>色ごとの枚数で点が決まります。多い3色がプラス、残りはマイナス。</p>
+            <div data-pic="score"></div>
             <div class="help-pic" id="help-cards"></div>
             <p><strong>ジョーカー</strong>は、最後に好きな色として数えます（いちばん得になる色に自動で数えます）。<strong>+2</strong> は1枚2点です。</p>
+            <div data-pic="joker"></div>
             <h3>画面</h3>
             <p>自分の手番には、各列の下に「今取ったら何点増えるか」が出ます。列を押して選び、「この列を取る」で取ります。上の電球のボタンを押すと、おすすめの操作を選んで光らせます。</p>
         </div>
@@ -123,5 +129,6 @@
 
     <script type="module" src="./js/music.js"></script>
     <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/help-tabs/help-tabs.js"></script>
 </body>
 </html>

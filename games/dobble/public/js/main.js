@@ -6,6 +6,7 @@
 
 import { normalizeLevel } from './game.js';
 import LocalGameController, { ReplayController } from './game-controller.js';
+import { renderHelpPictures } from './help-pictures.js';
 import { symbolDefs, cardSvg, cardLabel } from './symbol-art.js';
 import { commonSymbol, SYMBOL_NAMES } from './deck.js';
 import * as storage from './storage.js';
@@ -571,6 +572,7 @@ function renderArt() {
     $('#title-art').innerHTML = pairHtml(3, 20, 'art');
     $('#help-cards').innerHTML = pairHtml(10, 41, 'mini');
     $('#help-symbol').textContent = SYMBOL_NAMES[commonSymbol(10, 41)];
+    renderHelpPictures($('#help'));
 }
 
 // ===== 初期化 =====

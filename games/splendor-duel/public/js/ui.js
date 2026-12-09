@@ -16,6 +16,7 @@ import * as Motion from './motion/motion.js';
 
 import { symbolsSvg, tokenChip, cardHtml, cardBackHtml, royalHtml, gemIcon, lineIcon, scrollIcon } from './art.js';
 import { captureAnchors, playEvents } from './animator.js';
+import { renderHelpPictures as renderHelpScenes } from './help-pictures.js';
 import { music } from './music.js';
 
 const SETTINGS_KEY = 'splendor-duel.settings';
@@ -270,6 +271,7 @@ export default class UI {
         }).join('');
         $('#help-reserve').innerHTML = cardBackHtml(2, { cls: 'tiny' }) + tokenChip('gold');
         $('#help-buy').innerHTML = cardHtml(CARDS.find(c => c.level === 1 && c.color === 'black' && c.points === 1).id, { cls: 'tiny' });
+        renderHelpScenes($('#help'));
         $('#help-abilities').innerHTML = ['turn', 'token', 'privilege', 'steal', 'wild'].map(a => `<li>
             <span class="ability-badge">${lineIcon(a === 'wild' ? 'wild' : a)}</span>
             <span><strong>${a === 'wild' ? '色なし' : ABILITY_NAMES[a]}</strong>：${ABILITY_TEXT[a]}</span></li>`).join('');

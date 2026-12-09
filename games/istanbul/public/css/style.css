@@ -414,6 +414,31 @@ dialog .buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 
 
 .help .help-body h3 { margin: 14px 0 4px; font-size: 15px; color: var(--accent); }
 
+/* ===== 遊び方の図（help-pictures.js）。画面と同じ場所のタイルと駒を、暗い板に載せる ===== */
+.pic { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 6px 0 10px; }
+.pic.pic-stack { flex-direction: column; align-items: flex-start; }
+.pic-stack .pic-cap { flex: none; }
+.pic-panel { display: flex; align-items: center; gap: 6px; padding: 6px; border-radius: 10px; background: rgba(0, 0, 0, .25); box-shadow: inset 0 0 0 1px var(--panel-line); }
+.pic-cap { flex: 1 1 108px; font-size: 13.5px; line-height: 1.6; }
+.pic-cap svg.ic { display: inline-block; vertical-align: -3px; }
+.pic-arrow { font-size: 17px; font-weight: 800; color: var(--accent); }
+.pic-labeled { display: inline-flex; flex-direction: column; align-items: center; gap: 2px; font-size: 12px; }
+.pic-note { font-size: 11.5px; font-weight: 800; color: var(--muted); white-space: nowrap; }
+.pic .tile { width: 66px; height: 54px; cursor: default; }
+.pic .tile.mine { box-shadow: inset 0 0 0 2.5px var(--accent), 0 2px 4px rgba(0, 0, 0, .35); }
+.pic .tok.merchant { width: 21px; height: 21px; font-size: 12px; }
+.pic .tok.assistant { width: 10px; height: 10px; }
+.pic .tok.family { width: 12px; height: 13px; }
+.pic-grid { display: grid; grid-template-columns: repeat(3, 52px); gap: 3px; }
+.pic-grid .tile { width: 52px; height: 42px; }
+.pic .t-name { line-height: 1.3; white-space: normal; }
+.pic-grid .t-name { font-size: 9.5px; }
+.pic-steps { position: absolute; right: 4px; bottom: 2px; font-size: 16px; font-weight: 800; color: #8c2f1d; }
+.pic-lira { display: inline-flex; align-items: center; gap: 2px; font-weight: 800; }
+.pic-cart { display: flex; align-items: center; gap: 6px; }
+.pic-pay { display: flex; gap: 6px; }
+.pic-pay b { font-size: 11.5px; color: var(--muted); }
+
 .toast {
     position: fixed;
     left: 50%;

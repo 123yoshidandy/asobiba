@@ -15,6 +15,7 @@ import GameScreen from './ui/game-screen.js';
 import DeckScreens from './ui/deck-screen.js';
 import BestDecksScreen from './ui/best-decks.js';
 import { cardFace } from './ui/card-view.js';
+import { renderHelpPictures } from './help-pictures.js';
 import { unlockSound } from './sound.js';
 import { closeOnBackdrop, showDeckPicker, showConfirm } from './ui/sheets.js';
 import { loadCachedSharedDecks, fetchSharedDecks } from './shared-decks.js';
@@ -517,6 +518,7 @@ $('go-home').addEventListener('click', () => {
 });
 ['open-rules', 'open-rules-game'].forEach(id => $(id).addEventListener('click', () => $('rules').showModal()));
 closeOnBackdrop($('rules'));
+renderHelpPictures($('rules'));
 // 効果音：ブラウザの制限で、画面に触れたときに使えるようにする。ON/OFF は「サウンド」のボタン（music.js）
 document.addEventListener('pointerdown', unlockSound, { passive: true });
 // 縦向きのスマホは、画面を回して描くだけだと、キーボードが縦に出る。できる端末（Android）では、端末の向きを横に固定する

@@ -193,8 +193,14 @@ dialog .link { align-self: center; padding: 2px 8px; }
 
 .help-body { overflow-y: auto; overscroll-behavior: contain; touch-action: pan-x pan-y; padding-right: 4px; }
 .help-body p { margin: 2px 0 6px; font-size: 14px; line-height: 1.7; }
-.help-figure { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 6px 0 8px; }
-.help-figure svg { width: 96px; height: 96px; }
+
+/* ===== 遊び方の図（help-pictures.js）。木目の小さな盤を、説明の左に置く ===== */
+.pic { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 6px 0 10px; }
+.pic-panel { display: flex; align-items: center; gap: 6px; padding: 6px; border-radius: 10px; background: rgba(255, 255, 255, .06); border: 1px solid rgba(255, 255, 255, .14); }
+.pic svg { display: block; flex: none; }
+.pic-arrow { font-size: 18px; font-weight: 800; color: var(--gold); }
+.pic-cap { flex: 1 1 130px; font-size: 13.5px; line-height: 1.6; }
+.pic-cap b { color: var(--gold-light); }
 .arrow { color: var(--gold); font-weight: 800; }
 
 .toast {

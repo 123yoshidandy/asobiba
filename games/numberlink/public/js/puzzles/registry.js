@@ -10,6 +10,14 @@
  *   controls      操作の説明（1文）
  *   difficulties  { easy, normal, hard } のそれぞれの説明（「5×5」など。難しさの名前は共通）
  *   cpuSecondsPerStep  CPU（ふつう）がヒント1つ分の手にかける秒数の目安
+ *   examples      （なくてもよい）遊び方の図にする、ルールの例の小さな盤面の配列（4〜8場面）。1つずつ
+ *                 { puzzle, state, caption, verdict, rule, highlight, solved, size }
+ *                   puzzle・state  問題と状態の形（小さく手で書く。解が1つでなくてよい）
+ *                   caption        説明の行（1〜2文）。verdict は 'ok'（○ よい）か 'ng'（✕ だめ）か、なし（ただの説明）
+ *                   rule           rules の何段落目のあとに置くか（0 から。なければ最後）
+ *                   highlight      光らせるマス（hint の cells と同じ形）。solved: true なら check で解けている例
+ *                   size           盤面の入れ物の [幅, 高さ]（px。既定 120×120。幅は 180 まで）
+ *                 'ok' は check の errors が空、'ng' は errors があるか解けていない（testPuzzleType で確かめる）
  *   generate(seed, difficulty)        問題（JSON にできる値。答えとシードは入れない）。同じ引数なら同じ問題。解は必ず1つ
  *   solve(puzzle, limit = 2)          { count（limit まで数えた解の数）, solution（1つ目の解を「状態」の形で。なければ null）}
  *   initialState(puzzle)              何も書いていない状態（JSON にできる値）

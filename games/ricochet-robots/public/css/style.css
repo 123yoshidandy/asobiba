@@ -339,7 +339,23 @@ dialog.sheet::backdrop { background: rgba(6, 9, 14, .6); }
 .help h3 { margin: 0 0 4px; font-size: 15px; color: var(--accent); }
 .help p, .help li { font-size: 14px; line-height: 1.6; margin: 0 0 6px; }
 .help ul { padding-left: 1.2em; margin: 0; }
-.help-art { display: flex; justify-content: center; margin: 4px 0 8px; }
+
+/* ===== 遊び方の図（help-pictures.js）。盤と同じ床・壁・ロボットで、盤の一部を描く ===== */
+.pic { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 6px 0 10px; }
+.pic-panel { display: flex; align-items: center; gap: 6px; }
+.pic-board { display: block; flex: none; }
+.pic-dark { gap: 14px; padding: 6px 10px; border-radius: 10px; background: #ebe6da; }
+.pic-labeled { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.pic-icon { width: 34px; height: 34px; }
+.pic-dark .pic-note { color: #3b465e; }
+.pic-note { font-size: 11.5px; font-weight: 700; color: var(--muted); }
+.pic-flow { flex-wrap: wrap; gap: 4px; }
+.pic-step { padding: 4px 8px; border-radius: 8px; background: var(--panel); border: 1px solid var(--line); font-size: 12.5px; font-weight: 700; }
+.pic-step b { color: var(--accent); }
+.pic-chip { width: 18px; height: 18px; vertical-align: -4px; }
+.pic-arrow { font-size: 16px; font-weight: 800; color: var(--accent); }
+.pic-cap { flex: 1 1 130px; font-size: 13.5px; line-height: 1.6; }
+.pic-cap b { color: var(--accent); }
 .log-list { list-style: none; margin: 0; padding: 0; max-height: 60dvh; overflow-y: auto; font-size: 14px; }
 .log-list li { padding: 5px 2px; border-bottom: 1px solid var(--line); }
 .log-time { color: var(--muted); font-variant-numeric: tabular-nums; margin-right: 8px; }

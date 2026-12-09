@@ -14,6 +14,7 @@ import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl, GAME } from './online-config.js';
 import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-stats.js';
+import { renderHelpPictures } from './help-pictures.js';
 import { symbolsSvg, cardHtml, cardBackHtml, geishaHtml, chipHtml, actionTokenHtml, markerHtml } from './art.js';
 import * as Motion from './motion/motion.js';
 import { captureAnchors, playEvents } from './animator.js';
@@ -239,6 +240,7 @@ export default class UI {
 
     renderHelpPictures() {
         $('#help-geisha').innerHTML = GEISHA.map((_, g) => geishaHtml(g, 'tiny')).join('');
+        renderHelpPictures($('#help'));
     }
 
     // ---- 選ぶ ----

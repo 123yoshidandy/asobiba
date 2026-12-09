@@ -11,6 +11,7 @@ import LocalGameController, { loadSavedGame, clearSavedGame, CPU_STEP_DELAY_MS }
 import { createBoard, legalPlays, nextSteps, playSteps, applyStep, diceList, KIND_NAMES } from './rules.js';
 import { MATCH_LENGTHS } from './game.js';
 import * as art from './art.js';
+import { renderHelpPictures } from './help-pictures.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl, GAME } from './online-config.js';
@@ -57,6 +58,7 @@ export default class UI {
         this.resultShownFor = 0;
         this.buildBoard();
         this.buildTitleArt();
+        renderHelpPictures($('help'));
         this.bind();
         // 動きの速さ：CSS の動きの長さに倍率を掛け、「なし」なら動かさない
         const applyScale = () => document.documentElement.style.setProperty('--motion-scale', String(Motion.speedScale()));

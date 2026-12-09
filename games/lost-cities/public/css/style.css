@@ -313,3 +313,23 @@ dialog h2:focus-visible { outline: none; }
 #hint:disabled { opacity: .35; }
 .suggested { outline: 3px solid #f5c542 !important; outline-offset: 2px; box-shadow: 0 0 0 6px rgba(245, 197, 66, .35) !important; }
 .me-row #hint { width: 34px; height: 26px; }
+
+/* ---- 遊び方の図（help-pictures.js）。画面と同じカードと探検の札を並べる ---- */
+.pic { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 6px 0 10px; padding: 8px; border-radius: 12px; background: var(--panel); }
+.pic .card { --cw: 38px; --ch: 54px; }
+.pic .card.picked { transform: translateY(-3px); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .6), 0 0 0 3px var(--accent), 0 3px 6px rgba(0, 0, 0, .5); }
+.pic .card.pic-ng { opacity: .55; }
+.pic-card { display: flex; flex-direction: column; align-items: center; gap: 4px; flex: none; }
+.pic-exp { padding: 4px; border-radius: 8px; background: color-mix(in srgb, var(--c) 14%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 40%, transparent); }
+.pic .chips { flex-wrap: nowrap; gap: 3px; justify-content: flex-start; }
+.pic .chip { width: 22px; height: 20px; font-size: 13px; }
+.pic .chip .icon { width: 16px; height: 16px; }
+.pic-new { display: inline-grid; border-radius: 5px; box-shadow: 0 0 0 2px var(--accent); }
+.pic-note { font-size: 11px; font-weight: 800; color: var(--muted); white-space: nowrap; }
+.pic-arrow { font-size: 18px; font-weight: 800; color: var(--accent); }
+.pic-cap { flex: 1 1 130px; font-size: 13px; line-height: 1.7; }
+.pic-cap b { color: var(--accent); }
+.pic-cap b.minus { color: var(--minus); }
+.pic-mark { display: inline-block; padding: 0 5px; border-radius: 6px; font-size: 12px; font-weight: 800; white-space: nowrap; }
+.pic-mark.ng { color: var(--minus); border: 1px solid var(--minus); }
+.pic-mark.ok { color: var(--accent); font-size: 18px; padding: 0; }

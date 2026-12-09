@@ -11,6 +11,7 @@ import * as Motion from './motion/motion.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { currentUser, recordResult, outcomeFromWinners } from './netplay/user-stats.js';
 import { getServerUrl } from './online-config.js';
+import { renderHelpPictures } from './help-pictures.js';
 import LocalGameController, { loadSavedGame, clearSavedGame } from './game-controller.js';
 import { symbolsSvg, icon, workerIcon, resHtml, costHtml, cardHtml, cardDetailHtml, typeChip, PLAYER_COLORS } from './art.js';
 
@@ -287,7 +288,7 @@ export default class UI {
     renderHelpPictures() {
         $('#help-res').innerHTML = `<div class="help-res">${RESOURCES.map(r => `<span class="res">${icon(r)}${RESOURCE_NAMES[r]}</span>`).join('')}
             <span class="res">${icon('point')}点</span><span class="res">${icon('card')}カード</span></div>`;
-        $('#help-types').innerHTML = `<div class="help-types">${Object.keys(TYPES).map(t => typeChip(t)).join('')}</div>`;
+        renderHelpPictures($('#help'));
     }
 
     // ---- 更新 ----

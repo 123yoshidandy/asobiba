@@ -162,6 +162,26 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .sheet h2 { margin: 0 0 8px; font-size: 17px; }
 .sheet h3 { margin: 12px 0 4px; font-size: 14px; color: #ffb066; }
 .sheet p, .sheet li { font-size: 13px; line-height: 1.65; margin: 4px 0; }
+
+/* 遊び方の図（help-pictures.js）。盤面（boardSvg）の数マスを切り取って並べる */
+.pic { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 6px 0 10px; padding: 8px; border-radius: 12px; background: rgba(255, 200, 160, .07); box-shadow: inset 0 0 0 1px var(--panel-line); }
+.pic-stack { flex-direction: column; align-items: stretch; }
+.pic-stack .pic-cap { flex: none; }
+.pic-plain .pic-cap { flex-basis: 100%; }
+.pic-cap { flex: 1 1 120px; font-size: 13px; line-height: 1.75; }
+.pic-cap b { color: var(--accent); }
+.pic .board-svg.pic-board { flex: none; height: auto; border-radius: 6px; box-shadow: 0 2px 6px rgba(0, 0, 0, .4); }
+.pic .board-svg .hit { cursor: default; }
+.pic .board-svg .hit.reach, .pic .board-svg .roll { animation: none; }
+.pic .pic-ap { font: 800 2.6px var(--font); fill: #2b1a15; paint-order: stroke; stroke: #fff6e8; stroke-width: .7px; stroke-linejoin: round; }
+.pic-pair { display: flex; align-items: center; justify-content: center; gap: 5px; }
+.pic-pair small { font-size: 11px; color: var(--muted); }
+.pic-arrow { font-weight: 800; color: var(--accent); }
+.pic-poi { width: 22px; height: 22px; vertical-align: -6px; }
+.pic-lines { display: flex; flex-direction: column; gap: 4px; }
+.pic-line { display: flex; align-items: center; gap: 6px; font-size: 12px; }
+.pic-line > span { color: var(--muted); }
+.pic-boom { display: inline-grid; place-items: center; width: 36px; height: 36px; border-radius: 6px; background: #e8492b; color: #fff; font-size: 11px; }
 .sheet ul { margin: 4px 0; padding-left: 18px; }
 .sheet-body { overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; min-height: 0; }
 .sheet-text { font-size: 14px; }

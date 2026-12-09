@@ -16,6 +16,7 @@ import {
 import { LEVELS, normalizeLevel, suggestDiscard } from './cpu-player.js';
 import LocalGameController, { loadSavedGame, clearSavedGame } from './game-controller.js';
 import MapView from './map-view.js';
+import { renderHelpPictures } from './help-pictures.js';
 import { industryBadge } from './art.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
@@ -86,6 +87,7 @@ export default class UI {
         this.cancelResult = null; // 結果を出す待ちの取り消し（再戦などで古い対戦の結果が出ないようにする）
         this.resultShown = false;
         this.map = new MapView($('#map'), { onPick: (kind, id) => this.onMapPick(kind, id) });
+        renderHelpPictures($('#help'));
         this.bindStatic();
         // オンライン対戦（入口とロビーは netplay-lobby.js の画面）
         this.online = new NetplayLobby({

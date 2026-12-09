@@ -225,6 +225,15 @@ dialog h2:focus-visible { outline: none; }
 .help-piece .piece-svg { flex: none; width: 36px; height: 38px; }
 .help-piece p { margin: 0; font-size: 13px; line-height: 1.55; }
 
+/* ===== 遊び方の図（help-pictures.js）。盤と同じ六角形の駒と点線で、巣の一部を描く ===== */
+.pic { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 6px 0 10px; }
+.pic-panel { display: flex; align-items: center; padding: 6px; border-radius: 10px; background: var(--panel); border: 1px solid var(--panel-line); }
+.pic-hive { display: block; flex: none; }
+.pic-sel { fill: none; stroke: var(--accent); stroke-width: 4; }
+.pic-ng path { stroke: #ff6a55; stroke-width: 5; stroke-linecap: round; }
+.pic-cap { flex: 1 1 130px; font-size: 13.5px; line-height: 1.6; }
+.pic-cap b { color: var(--accent); }
+
 .toast {
     position: fixed;
     left: 50%;

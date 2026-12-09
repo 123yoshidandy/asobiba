@@ -264,6 +264,20 @@ dialog .note { margin: 0; text-align: center; color: var(--muted); font-size: 14
 .help-body { overflow-y: auto; overscroll-behavior: contain; touch-action: pan-x pan-y; padding-right: 4px; }
 .help-body p { margin: 2px 0 6px; font-size: 14px; line-height: 1.7; }
 
+/* ===== 遊び方の図（help-pictures.js）。盤と同じ木の盤・駒・升の印で、盤の一部を描く ===== */
+.pic { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 6px 0 10px; }
+.pic-panel { display: flex; align-items: center; gap: 6px; }
+.pic-labeled { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.pic-board { --cw: 30px; display: inline-grid; grid-auto-rows: calc(var(--cw) * 1.1); padding: 3px; border-radius: 4px; flex: none; background: linear-gradient(160deg, var(--wood), var(--wood2)); box-shadow: inset 0 0 0 1.5px var(--line); }
+.pic-board .cell { position: relative; display: grid; place-items: center; box-shadow: inset -1px -1px 0 var(--line); }
+.pic-board .cell.pic-zone { background: rgba(200, 56, 44, .16); }
+.pic-ng { color: var(--red); font-weight: 800; font-size: 16px; }
+.pic .chip { --cw: 30px; }
+.pic-note { font-size: 11.5px; font-weight: 700; color: var(--muted); }
+.pic-arrow { font-size: 18px; font-weight: 800; color: var(--gold); }
+.pic-cap { flex: 1 1 130px; font-size: 13.5px; line-height: 1.6; }
+.pic-cap b { color: var(--gold-light); }
+
 .toast {
     position: fixed; left: 50%; top: 42%; z-index: 80; max-width: calc(100% - 32px); padding: 8px 18px; border-radius: 10px;
     background: rgba(20, 10, 5, .94); box-shadow: inset 0 0 0 1px var(--gold-deep); color: #fff; font-size: 16px; font-weight: 800; line-height: 1.5;

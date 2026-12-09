@@ -5,6 +5,7 @@
  * 道と鉄道は、光った場所をタップしても選べる
  */
 
+import { renderHelpPictures } from './help-pictures.js';
 import {
     MIN_PLAYERS, MAX_PLAYERS, PLAYER_COLORS, BREEDS, BREED_ORDER, card, OBJECTIVES, TASK_SHORT, TASK_NAMES, OBJECTIVE_ACTION_NAMES,
     BUILDINGS, WORKERS, WORKER_TYPES, JOB_COSTS, HAZARD_TYPES, TRADE_SPOTS, TRADE_VALUES, STATIONS, MASTERS,
@@ -341,6 +342,7 @@ export default class UI {
         $('#home').addEventListener('click', () => this.goHome());
         $('#open-help-title').addEventListener('click', () => this.openDialog('#help'));
         $('#open-help-game').addEventListener('click', () => this.openDialog('#help'));
+        renderHelpPictures($('#help'));
         $('#open-log').addEventListener('click', () => this.showLog());
         $('#hint').addEventListener('click', () => this.showHint());
         $('#zoom-in').addEventListener('click', () => this.board.zoomBy(1.6));

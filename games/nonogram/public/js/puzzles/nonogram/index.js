@@ -5,6 +5,7 @@
 
 import { generate, countSolutions, linesOf, solveLine, propagate, runsOf, FILLED, CROSS, EMPTY, SIZES } from './logic.js';
 import { render } from './render.js';
+import examples from './examples.js';
 import { randomInt } from '../../random.js';
 
 const lineName = (line) => (line.kind === 'row' ? `上から${line.index + 1}行目` : `左から${line.index + 1}列目`);
@@ -37,6 +38,8 @@ const nonogram = {
     difficulties: { easy: `${SIZES.easy}×${SIZES.easy}`, normal: `${SIZES.normal}×${SIZES.normal}`, hard: `${SIZES.hard}×${SIZES.hard}` },
     // CPU が1手（ヒント1つ分：行か列1本の理屈）にかける秒数の目安（ふつうの強さ）
     cpuSecondsPerStep: 3,
+    // 遊び方の図（examples.js）
+    examples,
 
     generate,
 

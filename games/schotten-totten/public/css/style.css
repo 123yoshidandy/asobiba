@@ -385,3 +385,28 @@ dialog.result { margin-bottom: 16px; }
 
 /* ヒントのおすすめ：金の枠 */
 .recommended { outline: 3px solid var(--gold); outline-offset: 1px; }
+
+/* ---- 遊び方の図（help-pictures.js）。画面と同じカード・札・境界石を小さくして並べる ---- */
+.pic { --chip: 20px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 6px 0 10px; padding: 8px; border-radius: 12px; background: var(--panel); }
+.pic .card { --cw: 42px; --ch: 58px; }
+.pic .card.picked { transform: translateY(-3px); }
+.pic .card.pic-ng { opacity: .55; }
+.pic .chip { width: 40px; }
+.pic .chip.pic-new { outline: 2px solid var(--gold); outline-offset: 1px; }
+.pic .stone { transform: none; height: 26px; font-size: 14px; }
+.pic .claim { animation: none; cursor: default; display: grid; place-items: center; }
+.pic-card { display: flex; flex-direction: column; align-items: center; gap: 4px; flex: none; }
+.pic-col { display: flex; flex-direction: column; gap: 4px; width: 56px; flex: none; }
+.pic-col .pic-side:first-child { justify-content: flex-end; }
+.pic-side { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.pic-stack { display: flex; flex-direction: column; gap: 6px; flex: none; }
+.pic-row { display: flex; align-items: center; gap: 3px; }
+.pic-who { width: 64px; font-size: 12px; font-weight: 800; color: var(--muted); }
+.pic-sum { margin-left: 4px; font-size: 13px; font-weight: 800; color: var(--gold); }
+.pic-stones { display: grid; grid-template-columns: repeat(9, 26px); gap: 2px; }
+.pic-stones .stone { height: 22px; font-size: 12px; }
+.pic-note { font-size: 11px; font-weight: 800; color: var(--muted); white-space: nowrap; }
+.pic-arrow { font-size: 18px; font-weight: 800; color: var(--gold); }
+.pic-cap { flex: 1 1 130px; font-size: 13px; line-height: 1.7; }
+.pic-cap b { color: var(--gold); }
+.pic-mark.ng { display: inline-block; padding: 0 5px; border-radius: 6px; font-size: 12px; font-weight: 800; color: #ff9a8a; border: 1px solid #ff9a8a; white-space: nowrap; }

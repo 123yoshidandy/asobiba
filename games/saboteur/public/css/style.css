@@ -270,6 +270,36 @@ dialog h2:focus-visible { outline: none; }
 .help-list { padding-left: 1.2em; }
 .help-body strong { color: var(--accent); }
 
+/* ---------- 遊び方の図（help-pictures.js）。盤のマス・手札・道具を、薄い板の上に小さく並べる ---------- */
+.pic { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 6px 0 10px; }
+.pic-panel { display: flex; align-items: center; gap: 4px; padding: 8px; border-radius: 12px; background: var(--panel); border: 1px solid var(--panel-line); flex: none; }
+.pic-panel.pic-col { flex-direction: column; align-items: flex-start; gap: 6px; }
+.pic-line { display: flex; align-items: center; gap: 4px; }
+.pic-cell { position: relative; display: block; flex: none; width: 30px; height: 42px; }
+.pic-cell .known { font-size: 10px; }
+.pic-cell.pic-target { outline: 2px dashed var(--good); outline-offset: 1px; border-radius: 3px; }
+.pic-cell.pic-ng { opacity: .5; outline-color: var(--danger); }
+.pic-cell.pic-ok { outline: 2px solid var(--accent); outline-offset: 1px; border-radius: 3px; }
+.pic-goals { display: flex; flex-direction: column; gap: 2px; margin-left: 4px; }
+.pic-goals .pic-cell { width: 22px; height: 31px; }
+.pic .hcard { --hw: 38px; }
+.pic .hcard .act-icons .icon { width: 18px; height: 18px; }
+.pic .hcard .act-name { font-size: 10px; }
+.pic-tools { display: inline-flex; gap: 2px; padding: 2px 4px; border-radius: 8px; background: rgba(0, 0, 0, .25); }
+.pic-gold { display: flex; align-items: center; gap: 6px; }
+.pic-gold .pic-note { width: 4.2em; }
+.pic-gold b { font-size: 13px; color: var(--accent); }
+.pic-nuggets { display: inline-flex; gap: 1px; color: #f0c03c; }
+.pic-nuggets .icon { width: 16px; height: 16px; }
+.pic-note { font-size: 11.5px; font-weight: 700; color: var(--muted); white-space: nowrap; }
+.pic-arrow { font-size: 18px; font-weight: 800; color: var(--accent); }
+.pic-cap { flex: 1 1 140px; font-size: 13px; line-height: 1.75; }
+.pic-cap .role { padding: 1px 6px; font-size: 12px; vertical-align: 1px; }
+.pic-cap .role .icon { width: 14px; height: 14px; }
+.pic-mark { font-weight: 900; }
+.pic-mark.ok { color: var(--good); }
+.pic-mark.ng { color: var(--danger); }
+
 .toast {
     position: fixed;
     left: 50%;

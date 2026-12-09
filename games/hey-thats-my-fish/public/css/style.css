@@ -219,6 +219,30 @@ dialog h2:focus-visible { outline: none; }
 .help-diagram svg { display: block; width: 100%; max-width: 300px; height: auto; margin: 4px auto 0; overflow: visible; }
 .help-diagram .caption { margin: 0 0 4px; text-align: center; color: var(--muted); font-size: 13px; }
 
+/* ===== 遊び方の図（help-pictures.js）。盤と同じ氷とペンギンを、海の色の板に載せる ===== */
+.pic { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 6px 0 10px; }
+.pic-stack { flex-direction: column; align-items: flex-start; }
+.pic-stack .pic-cap { flex: none; }
+.pic-row { display: flex; align-items: center; gap: 6px; }
+.pic-panel {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    padding: 6px 8px;
+    border-radius: 10px;
+    background: var(--sea);
+    box-shadow: inset 0 0 0 1px var(--panel-line), 0 2px 0 var(--sea-deep);
+}
+.pic-field { display: block; overflow: visible; }
+.pic-from { fill: rgba(255, 210, 94, .28); stroke: var(--gold); stroke-width: 1.5; stroke-dasharray: 3 2; }
+.pic-move { stroke: var(--gold); stroke-width: 3; stroke-linecap: round; }
+.pic-note { font-size: 12px; font-weight: 800; color: var(--text); }
+.pic-cap { flex: 1 1 130px; font-size: 13.5px; line-height: 1.6; }
+.pic-arrow { font-size: 18px; font-weight: 800; color: var(--gold); }
+.pic-fish { display: inline-flex; gap: 1px; vertical-align: -3px; }
+.pic-fish .fish-icon { width: 18px; height: 12px; }
+
 .toast {
     position: fixed;
     left: 50%;

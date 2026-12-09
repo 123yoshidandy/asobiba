@@ -15,6 +15,7 @@ import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-stats.js';
 import { getServerUrl } from './online-config.js';
 import { symbolsSvg, icon, resIcon, artKey, tileTag, hexHtml, dieSvg, goodsHtml } from './art.js';
+import { renderHelpPictures } from './help-pictures.js';
 import * as Motion from './motion/motion.js';
 
 const GAME = 'castles-of-burgundy';
@@ -474,37 +475,53 @@ export default class UI {
         const knowledge = Object.entries(KNOWLEDGE).map(([k, info]) => `<li><strong>${k}</strong><span>${info.text}</span></li>`).join('');
         const kinds = KIND_ORDER.map(k => `<span class="kind-chip" style="--c:${KINDS[k].hex}"></span>${KINDS[k].name}`).join('　');
         $('#help-body').innerHTML = `
-            <h3>目的</h3>
+            <h3 data-tab="目的">目的</h3>
             <p>ダイスを使って中央の盤からタイルを取り、自分の公国に置いて点を集めます。5フェーズ（A〜E）×5ラウンドで終わり、点の多い人の勝ちです。</p>
-            <h3>公国</h3>
+            <h3 data-tab="目的">公国</h3>
             <p>37マスの六角形。色は6種類：${kinds}。マスの数（1〜6）は、置くときに要るダイスの目です。最初は中央に城が1つあります。</p>
-            <h3>手番</h3>
+            <div data-pic="estate"></div>
+            <h3 data-tab="手番">手番</h3>
             <p>ダイス2つで、行動を2回。</p>
             <ul class="help-list">
                 <li><strong>取る</strong><span>目と同じ番号の区域から、タイルを1枚取って保管場所（3マス）へ。いっぱいなら1枚捨てる</span></li>
+            </ul>
+            <div data-pic="take"></div>
+            <ul class="help-list">
                 <li><strong>置く</strong><span>保管場所のタイルを、色が同じで、目と同じ数のマスに置く。置いたタイルのとなりだけ。同じ都市（建物の地域）に同じ建物は置けない</span></li>
+            </ul>
+            <div data-pic="place"></div>
+            <ul class="help-list">
                 <li><strong>売る</strong><span>目と同じ色の商品をすべて売る。1枚につき${SELL_POINTS[2]}〜${SELL_POINTS[4]}点（2〜4人）と、銀貨1枚</span></li>
+            </ul>
+            <div data-pic="sell"></div>
+            <ul class="help-list">
                 <li><strong>労働者</strong><span>目に関係なく、労働者を2つ得る</span></li>
             </ul>
             <p>労働者1つで、ダイスの目を1つ上げ下げできます（6と1はつながる）。手番に1回、銀貨2枚で黒の区域からタイルを買えます。</p>
-            <h3>タイル</h3>
+            <div data-pic="workers"></div>
+            <h3 data-tab="タイル・点">タイル</h3>
             <ul class="help-list">
                 <li><strong>城</strong><span>好きな目で、もう1つ行動</span></li>
                 <li><strong>鉱山</strong><span>フェーズの終わりごとに銀貨1枚</span></li>
                 <li><strong>船</strong><span>区域を1つ選んで商品をすべて取り（3種類まで）、手番の順が1つ前へ</span></li>
                 <li><strong>家畜</strong><span>頭数の点。同じ牧草地の同じ家畜も、もう一度数える</span></li>
+            </ul>
+            <div data-pic="animal"></div>
+            <ul class="help-list">
                 <li><strong>知識</strong><span>下の26種の効果</span></li>
                 <li><strong>建物</strong><span>下の8種の効果（置いたときに1回）</span></li>
             </ul>
-            <h3>点</h3>
+            <h3 data-tab="タイル・点">点</h3>
             <p>地域を埋めると、大きさの点（1マス${REGION_POINTS[1]}・2マス${REGION_POINTS[2]}・3マス${REGION_POINTS[3]}・4マス${REGION_POINTS[4]}・5マス${REGION_POINTS[5]}・6マス${REGION_POINTS[6]}…）と、フェーズの点（A${PHASE_BONUS[0]}・B${PHASE_BONUS[1]}・C${PHASE_BONUS[2]}・D${PHASE_BONUS[3]}・E${PHASE_BONUS[4]}）。ある色のマスをすべて埋めると、1番目と2番目の人にボーナス（2人${COLOR_BONUS[2].join('・')}、3人${COLOR_BONUS[3].join('・')}、4人${COLOR_BONUS[4].join('・')}）。</p>
+            <div data-pic="region"></div>
             <p>終わりに、残った商品・銀貨1つにつき1点、労働者2つにつき1点、知識の点。同点なら、空いたマスの多い人、次に手番の順の後ろの人が上です。</p>
-            <h3>建物</h3>
+            <h3 data-tab="建物・知識">建物</h3>
             <ul class="help-list">${buildings}</ul>
-            <h3>知識</h3>
+            <h3 data-tab="建物・知識">知識</h3>
             <ul class="help-list k">${knowledge}</ul>
-            <h3>ヒント</h3>
+            <h3 data-tab="ヒント">ヒント</h3>
             <p>上の電球のボタンを押すと、おすすめの操作（使うダイスと、取るタイル・置くマスなど）を選んで光らせます。</p>`;
+        renderHelpPictures($('#help-body'));
     }
 
     // ---- ゲーム画面 ----

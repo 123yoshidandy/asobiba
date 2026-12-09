@@ -108,7 +108,7 @@
     <!-- 遊び方 -->
     <dialog id="help" class="sheet help">
         <h2 tabindex="-1" autofocus>遊び方</h2>
-        <div class="help-body">
+        <div class="help-body" data-help-tabs>
             <h3>目的</h3>
             <p>コインで人物を雇い、遠征を果たして、先に<strong>12点</strong>を目指します。誰かが12点に届いたら、その巡の終わりで終わり。点の多い人の勝ち（同点はコインの多い人）。</p>
             <h3>コイン</h3>
@@ -117,17 +117,29 @@
             <p>山から1枚ずつ港にめくります。めくるたびに、続けるか止めるかを決めます。</p>
             <ul>
                 <li><strong>船</strong>：港にある船と<strong>同じ色</strong>の船が来たら失敗。港を全部捨てて手番は終わり</li>
+            </ul>
+            <div data-pic="bust"></div>
+            <ul>
                 <li>自分の剣（船乗り・海賊）が船の剣以上なら、その船を撃退して捨てられる（ドクロの船は撃退できない）</li>
+            </ul>
+            <div data-pic="repel"></div>
+            <ul>
                 <li><strong>遠征</strong>：港とは別に置く。条件の人物（司祭・船長・定住者。何でも屋はどれにもなる）を捨てると、点とコインが得られる。自分の手番ならいつでも</li>
+            </ul>
+            <div data-pic="expedition"></div>
+            <ul>
                 <li><strong>税金</strong>：12コイン以上の人は半分を捨てる。そのあと、剣が最も多い人か点が最も少ない人が1コイン</li>
             </ul>
-            <h3>2. 取引と雇用</h3>
+            <div data-pic="tax"></div>
+            <h3 data-tab="2. 取引">2. 取引と雇用</h3>
             <p>止めたら、港から取ります。港の船の色が0〜3なら1枚、4なら2枚、5なら3枚。</p>
+            <div data-pic="take"></div>
             <ul>
                 <li>船を取ると、そのコインを得る</li>
                 <li>人物を取るときは、費用を払って雇う。人物の力は、雇った次の1枚から使える</li>
                 <li>そのあと、ほかの人も順に1枚取れる。手番の人に1コイン払う（船なら、そのコインから払える）</li>
             </ul>
+            <div data-pic="others"></div>
             <h3>人物</h3>
             <ul class="help-list" id="help-persons"></ul>
         </div>
@@ -137,5 +149,6 @@
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
     <script type="module" src="./js/music.js"></script>
     <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/help-tabs/help-tabs.js"></script>
 </body>
 </html>

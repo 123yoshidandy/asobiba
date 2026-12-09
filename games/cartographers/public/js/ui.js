@@ -10,6 +10,7 @@ import { normalize, rotate, flip, sizeOf } from './shapes.js';
 import { normalizeLevel } from './cpu-player.js';
 import LocalGameController, { loadSavedGame, clearSavedGame } from './game-controller.js';
 import { symbolsSvg, icon, shapeHtml, terrainChip } from './art.js';
+import { renderHelpPictures } from './help-pictures.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-stats.js';
@@ -100,6 +101,7 @@ export default class UI {
         this.renderTitleArt();
         $('#help-coin').innerHTML = icon('coin');
         $('#help-clock').innerHTML = icon('clock');
+        renderHelpPictures($('#help'));
     }
 
     // ---- 画面の切り替え ----

@@ -16,6 +16,7 @@ import { getServerUrl } from './online-config.js';
 import { MIN_PLAYERS, MAX_PLAYERS } from './game.js';
 import * as Motion from './motion/motion.js';
 import { symbolsSvg, dieHtml, hiddenDie, faceSvg, cupSvg, titleArtSvg } from './art.js';
+import { pic } from './help-pictures.js';
 
 const GAME = 'bluff';
 const SETTINGS_KEY = 'bluff.settings';
@@ -317,10 +318,14 @@ export default class UI {
             <p>各人5個。目は1〜5と星（${dieHtml(STAR, { cls: 'tiny inline' })}）。星は何の目にもなります。</p>
             <h3>宣言</h3>
             <p>「全員のダイスの中に、この目が少なくともこの数ある」と宣言します。数の宣言はその目と星を合わせて数え、星の宣言は星だけを数えます。</p>
+            ${pic('count')}
+            ${pic('star')}
             <p>次の人は、宣言を上げるか「ブラフ！」と疑います（パスはできません）。上げるときは、盤のより先のマスへ（目は自由）、または同じ数のまま目を上げます。星のマスは、数のマスの間にあります（星1つは、数2つくらいの重み）。</p>
+            ${pic('raise')}
             <p>盤のマスを押して数を選び、目を選んで「宣言する」。</p>
             <h3>振り直し</h3>
             <p>宣言したあと、宣言に合うダイスを見せて（カップの外に出して）、残りを振り直せます。1個はカップに残します。見せたダイスはラウンドの終わりまでそのまま。宣言を選んでから、自分のダイスを押すと選べます。</p>
+            ${pic('reroll')}
             <h3>ブラフ！</h3>
             <p>全員のダイスを見せて数えます。</p>
             <ul>
@@ -328,6 +333,7 @@ export default class UI {
                 <li>宣言より多い：疑った人が、差の数だけダイスを失う</li>
                 <li>ぴったり：宣言した人以外の全員が、1個ずつ失う</li>
             </ul>
+            ${pic('challenge')}
             <p>正しかった側が、次のラウンドを始めます。</p>
             <h3>設定</h3>
             <p>「失う数：1個」は Perudo（Dudo）風で、負けた側が1個だけ失います（ぴったりなら疑った人が1個）。「振り直し：なし」で、振り直しをなくせます。</p>

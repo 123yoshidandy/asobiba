@@ -10,6 +10,7 @@ import { ROW_LIMIT, MIN_PLAYERS, MAX_PLAYERS, HAND_SIZE, END_SCORE, sumBulls } f
 import LocalGameController, { loadSavedGame, clearSavedGame } from './game-controller.js';
 import { normalizeLevel } from './cpu-player.js';
 import { symbolsSvg, bullIcon, cardHtml } from './art.js';
+import { renderHelpPictures as renderHelpScenes } from './help-pictures.js';
 import { fly, rectOf, DURATION_MS } from './animator.js';
 import * as Motion from './motion/motion.js';
 import { music } from './music.js';
@@ -234,12 +235,7 @@ export default class UI {
     }
 
     renderHelpPictures() {
-        // 置く列：末尾がカードより小さく、差がいちばん小さい列
-        $('#help-place').innerHTML = `
-            <div class="mini-row">${[12, 18].map(c => cardHtml(c)).join('')}<span class="arrow">←</span>${cardHtml(21, { cls: 'new' })}</div>
-            <div class="mini-row">${[30, 33].map(c => cardHtml(c)).join('')}</div>`;
-        $('#help-sixth').innerHTML = `<div class="mini-row">${[40, 44, 47, 50, 52].map(c => cardHtml(c)).join('')}<span class="arrow">←</span>${cardHtml(58, { cls: 'new' })}</div>`;
-        $('#help-bulls').innerHTML = [3, 5, 10, 11, 55].map(c => cardHtml(c)).join('');
+        renderHelpScenes($('#help'));
     }
 
     // ---- 操作 ----

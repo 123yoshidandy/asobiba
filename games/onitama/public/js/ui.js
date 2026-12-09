@@ -12,6 +12,7 @@ import { CARDS, CARD_IDS, TEMPLE, seatOf, isMaster } from './rules.js';
 import LocalGameController, { loadSavedGame, clearSavedGame } from './game-controller.js';
 import { normalizeLevel } from './rules.js';
 import { symbolsSvg, pieceSvg, templeSvg, cardHtml, gridSvg, SEAT_NAME } from './art.js';
+import { pic } from './help-pictures.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { currentUser, recordResult, outcomeFromWinners } from './netplay/user-stats.js';
@@ -276,6 +277,8 @@ export default class UI {
         $('#help-body').innerHTML = `
             <h3>目的</h3>
             <p>5×5 の盤で、師匠1つと弟子4つを動かします。相手の師匠を取るか（石の道）、自分の師匠を相手の神殿の門（相手の師匠が最初にいたマス）に入れたら（川の道）勝ちです。</p>
+            ${pic('stone')}
+            ${pic('stream')}
             <h3>はじめに</h3>
             <p>動きのカード16枚から5枚を使います。各自2枚を手札にし、1枚を脇に置きます。脇のカードの右上の印の色（藍か朱）の人が先手です。</p>
             <h3>手番</h3>
@@ -284,12 +287,14 @@ export default class UI {
                 <li><strong>取る</strong><span>相手の駒のマスに動いたら、その駒を取る。ほかの駒は飛び越えてよい。盤の外と自分の駒のマスには動けない</span></li>
                 <li><strong>入れ替える</strong><span>使ったカードを、相手の向きに回して脇に置き、脇にあったカードを手札に入れる</span></li>
             </ul>
+            ${pic('move')}
+            ${pic('swap')}
             <p>動ける手があれば必ず動きます。どのカードでも動けないときだけ、駒を動かさずにカード1枚を脇と入れ替えます。</p>
             <h3>引き分け</h3>
             <p>同じ局面（盤・手札・脇・手番）が3回目に現れたら千日手で引き分け。300手で決着がつかないときも引き分けです。</p>
             <h3>操作</h3>
             <p>自分の駒を押すと、行ける先が光ります。光るマスを押すと動きます。先にカードを押すと、そのカードの動きだけが光ります。2枚のどちらでも行けるマスでは、使うカードを押して選びます。</p>
-            <h3>動きのカード（16枚）</h3>
+            <h3 data-tab="動きのカード">動きのカード（16枚）</h3>
             <ul class="card-list">${cards}</ul>`;
     }
 

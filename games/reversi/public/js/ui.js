@@ -10,6 +10,7 @@ import { SIZE, colorOf, sqName } from './rules.js';
 import LocalGameController, { loadSavedGame, clearSavedGame } from './game-controller.js';
 import { normalizeLevel } from './cpu-player.js';
 import { symbolsSvg, stoneSvg, COLOR_NAME } from './art.js';
+import { pic } from './help-pictures.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl } from './online-config.js';
@@ -258,16 +259,18 @@ export default class UI {
     }
 
     renderHelp() {
-        const row = (stones) => `<span class="help-row">${stones.map(s => `<span class="help-cell">${s ? stoneSvg(s) : ''}</span>`).join('')}</span>`;
         $('#help-body').innerHTML = `
             <h3>目的</h3>
             <p>8×8 の盤に黒と白の石を交互に置き、最後に石の多い方が勝ちです。黒が先手です。</p>
             <h3>置き方</h3>
             <p>相手の石を、縦・横・斜めのどれかで自分の石ではさめるマスにだけ置けます。はさんだ石はすべて自分の色に返ります。</p>
-            <div class="help-figure">${row([1, 2, 2, 0])}<span class="arrow">→</span>${row([1, 1, 1, 1])}</div>
+            ${pic('flip')}
+            ${pic('lines')}
             <p>返るのは、置いた石と元からある自分の石ではさんだ石だけです。返った石が、さらに別の石をはさんでも返りません。</p>
+            ${pic('chain')}
             <h3>パスと終わり</h3>
             <p>置けるマスがあれば必ず置きます。置けるマスがないときだけパスになり、相手がもう一度置きます。両者とも置けなくなったら終わりです。</p>
+            ${pic('legal')}
             <h3>操作</h3>
             <p>置けるマスが光ります。押すと置きます。右上の矢印で1手戻せます（待った。CPU 戦では、あなたの手とそのあとの CPU の手を戻します）。</p>
             <h3>CPU の強さ</h3>

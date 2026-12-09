@@ -352,6 +352,28 @@ dialog h2 { margin: 0; font-size: 18px; color: var(--brass); outline: none; disp
 .help-body h3 { margin: 14px 0 4px; font-size: 15px; color: var(--brass); }
 .help-body p { margin: 4px 0; }
 
+/* ===== 遊び方の図（help-pictures.js）。地図を切り取った図とカードを、薄い板に載せる ===== */
+.pic { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 6px 0 10px; }
+.pic-panel {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px;
+    border: 1px solid var(--panel-line);
+    border-radius: 10px;
+    background: #e9dcc0;
+}
+.pic-map { display: block; max-width: 100%; height: auto; }
+.pic-map .last-mark { stroke: #d2561a; }
+.pic-svg-arrow { font-size: 18px; font-weight: 700; text-anchor: middle; fill: #4b3a2c; }
+.pic-cards { display: flex; flex-direction: column; gap: 4px; }
+.pic .card { width: 104px; }
+.pic-cap { flex: 1 1 130px; font-size: 13.5px; line-height: 1.6; }
+.pic-cap b { color: var(--brass); }
+.pic-cap .ind-badge { vertical-align: -3px; }
+.pic-cap .pic-who { color: var(--c); }
+.pic-arrow { font-size: 18px; font-weight: 800; color: #4b3a2c; }
+
 .mat-sum { margin: 0 0 8px; font-size: 14px; line-height: 1.6; }
 .mat-table { width: 100%; border-collapse: collapse; font-size: 12px; }
 .mat-table th, .mat-table td { padding: 3px 2px; text-align: left; white-space: nowrap; }

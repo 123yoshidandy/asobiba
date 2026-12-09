@@ -16,6 +16,7 @@ import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl } from './online-config.js';
 import { currentUser, recordResult } from './netplay/user-stats.js';
 import { symbolsSvg, icon, cardHtml, cardBackHtml, tokenHtml, sealHtml } from './art.js';
+import { renderHelpPictures as renderHelpScenes } from './help-pictures.js';
 import { captureAnchors, playEvents } from './animator.js';
 import * as Motion from './motion/motion.js';
 
@@ -233,7 +234,7 @@ export default class UI {
     renderHelpPictures() {
         $('#help-goods').innerHTML = GOODS.map(g => `<div class="help-good">${cardHtml(g, { cls: 'tiny' })}<span class="help-tokens">${
             this.tokenRow(g)}</span></div>`).join('');
-        $('#help-exchange').innerHTML = `${cardHtml('diamond', { cls: 'tiny' })}${cardHtml('gold', { cls: 'tiny' })}<span class="arrow">⇄</span>${cardHtml('leather', { cls: 'tiny' })}${cardHtml('camel', { cls: 'tiny' })}`;
+        renderHelpScenes($('#help'));
     }
 
     tokenRow(good) {

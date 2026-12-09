@@ -14,6 +14,7 @@ import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-st
 import { getServerUrl, GAME } from './online-config.js';
 import { preventZoom, registerServiceWorker } from './pwa.mjs';
 import * as Motion from './motion/motion.js';
+import { renderHelpPictures } from './help-pictures.js';
 
 const CPU_NAMES = ['ルシア', 'マテウス', 'イネス'];
 const HUMAN_NAME = () => currentUser() || 'あなた';
@@ -510,6 +511,7 @@ function renderStaticArt() {
     $('#title-art').innerHTML = `<div class="wall art-wall">${miniWallHtml(titlePlaced)}</div>`;
     const helpPlaced = [[1, 2], [2, 0], [2, 1], [2, 2], [3, 2], [4, 2]];
     $('#help-wall').innerHTML = `<div class="wall">${miniWallHtml(helpPlaced, [2, 2])}</div>`;
+    renderHelpPictures($('#help-dialog'));
 }
 
 // ===== 初期化 =====

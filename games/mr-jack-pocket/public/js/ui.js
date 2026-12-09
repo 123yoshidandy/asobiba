@@ -18,6 +18,7 @@ import { SUSPECTS, DETECTIVES, TOKENS, ACTION_NAMES, ROUNDS, HOURGLASSES_TO_WIN 
 import { TRACK, spaceCell } from './board.js';
 import * as Motion from './motion/motion.js';
 import { symbolsSvg, icon, districtShape, detectiveShape, actionIcon, portraitSvg } from './art.js';
+import { pic } from './help-pictures.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { currentUser, recordResult, outcomeFromWinners } from './netplay/user-stats.js';
@@ -343,14 +344,21 @@ export default class UI {
         $('#help-body').innerHTML = `
             <h3>目的</h3>
             <p>9人の容疑者のうち1人が切り裂きジャック。<strong>ジャック側</strong>は正体を隠して逃げ切り、<strong>刑事側</strong>は8ラウンドのうちに正体を突き止めます。</p>
+            ${pic('board')}
             <h3>ラウンド</h3>
             <p>行動タイル4枚を、奇数ラウンドは刑事側1枚 → ジャック側2枚 → 刑事側1枚、偶数ラウンドはジャック側1枚 → 刑事側2枚 → ジャック側1枚の順に選んで使います。奇数ラウンドは4枚を投げて面を決め、偶数ラウンドは前のラウンドの4枚を裏返します。</p>
+            ${pic('tokens')}
             <h3>行動</h3>
             <p><strong>ホームズ・ワトソン・トビー</strong>：その刑事を時計回りに1〜2マス。<strong>ジョーカー</strong>：どの刑事でも1マス（ジャック側は動かさなくてもよい）。<strong>回転</strong>：タイル1枚の向きを変える（そのラウンドに回したタイルは回せない）。<strong>入れ替え</strong>：タイル2枚を入れ替える。<strong>アリバイ</strong>：刑事側は引いた容疑者が無実に、ジャック側は伏せて持ち、札の砂時計を得る。</p>
+            ${pic('move')}
+            ${pic('turn')}
             <h3>目撃</h3>
             <p>ラウンドの終わりに、刑事から通りをまっすぐ見て、壁にさえぎられずに見える容疑者を調べます。ジャックが見えていれば、見えていない容疑者が全員無実。見えていなければ、見えている容疑者が全員無実になり、ジャック側が砂時計を1つ得ます。目の印は、今の盤で見えている容疑者です。</p>
+            ${pic('sight')}
+            ${pic('clear')}
             <h3>勝ち</h3>
             <p>ラウンドの終わりに、残った容疑者がジャックだけなら刑事側の勝ち。ジャック側の砂時計（アリバイの分も含む）が6つになればジャック側の勝ち。両方を同時に満たしたらゲームは続き、そのあとジャックが見えたラウンドで刑事側の勝ち、8ラウンドの終わりまで見えなければジャック側の勝ち。8ラウンドで決まらなければジャック側の勝ちです。</p>
+            ${pic('win')}
             <h3>操作</h3>
             <p>下の行動タイルを選び、盤の光る行き先やタイルを押して、「決定」。回転は、同じタイルを押すたびに向きが変わります。</p>`;
     }

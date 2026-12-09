@@ -100,16 +100,20 @@
     <!-- 遊び方 -->
     <dialog id="help" class="sheet help">
         <h2 tabindex="-1" autofocus>遊び方</h2>
-        <div class="help-body">
+        <div class="help-body" data-help-tabs>
             <h3>目的</h3>
             <p>おばけや夜の生き物のカードを押しつけ合うゲームです。自分の前に<strong>同じ種類が4枚</strong>たまった人の負け。親になったのに手札がない人も負けです。負けた1人以外は、全員の勝ち。</p>
             <ul class="help-kinds" id="help-kinds"></ul>
             <p>8種類×8枚の64枚を、全員に配ります。</p>
+            <div data-pic="lose"></div>
             <h3>親</h3>
             <p>手札から1枚を伏せてだれかに渡し、「これは○○」と種類を言います。本当でも嘘でもかまいません。</p>
+            <div data-pic="give"></div>
             <h3>受けた人</h3>
             <p><strong>受ける</strong>：「本当」か「うそ」と答えて、カードを表にします。当たれば渡した人が、外れたら受けた人が、そのカードを自分の前に置きます。</p>
+            <div data-pic="answer"></div>
             <p><strong>見て回す</strong>：カードをこっそり見てから、まだ見ていない人に伏せて渡し、同じ種類か別の種類を言います。全員が見たカードは、受けるしかありません。</p>
+            <div data-pic="pass"></div>
             <p>カードを置いた人が、次の親です。</p>
             <h3>2人のとき</h3>
             <p>最初に10枚を伏せたまま除きます。見て回すことはできません。同じ種類が<strong>5枚</strong>で負けです。</p>
@@ -122,5 +126,6 @@
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
     <script type="module" src="./js/music.js"></script>
     <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/help-tabs/help-tabs.js"></script>
 </body>
 </html>

@@ -13,6 +13,7 @@ import { getServerUrl } from './online-config.js';
 import { MIN_PLAYERS, MAX_PLAYERS } from './game.js';
 import { CELLS, CELL_COUNT, ROWS } from './board.js';
 import * as Motion from './motion/motion.js';
+import { renderHelpPictures } from './help-pictures.js';
 import { symbolsSvg, iceTile, penguinUse, penguinIcon, fishIcon, hexPoints, HEX_W, HEX_H, PLAYER_COLORS } from './art.js';
 
 const SETTINGS_KEY = 'hey-thats-my-fish.settings';
@@ -280,6 +281,7 @@ export default class UI {
         const pg = `<g style="color:${PLAYER_COLORS[0]}" transform="translate(24 36)">${penguinUse(0.8)}</g>`;
         $('#help-diagram').innerHTML = `<svg viewBox="0 0 256 58">${tiles}${pg}</svg>
             <p class="caption">金の縁まで行ける。穴の先（×）へは行けない</p>`;
+        renderHelpPictures($('#help'));
     }
 
     // ---- ゲーム画面 ----

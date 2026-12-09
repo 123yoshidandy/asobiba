@@ -103,25 +103,38 @@
 
     <!-- 遊び方 -->
     <dialog id="help" class="sheet help">
-        <div class="help-body">
+        <div class="help-body" data-help-tabs>
             <h2 tabindex="-1" autofocus>遊び方</h2>
             <h3>目的</h3>
             <p>お金で建物を買い、自分のアルハンブラを広げます。3回の得点で、建物の種類ごとに<strong>枚数の多い人</strong>が点を得ます。外側の<strong>最も長い城壁</strong>も1区画1点です。</p>
-            <h3>手番（どれか1つ）</h3>
+            <h3 data-tab="手番">手番（どれか1つ）</h3>
             <ul class="help-list">
                 <li><strong>お金を取る</strong>：市場の1枚か、合計5までの何枚か</li>
+            </ul>
+            <div data-pic="take"></div>
+            <ul class="help-list">
                 <li><strong>建物を買う</strong>：その場所の通貨で、値段以上を払う。おつりはありません。<strong>ちょうどの額</strong>なら、もう一度行動できます</li>
+            </ul>
+            <div data-pic="buy"></div>
+            <ul class="help-list">
                 <li><strong>作り直す</strong>：予備の建物を足す・建物を予備へ戻す・同じ場所で入れ替える</li>
             </ul>
             <p>手番の終わりに、買った建物をアルハンブラか予備に置きます。</p>
             <h3>置く決まり</h3>
             <ul class="help-list">
                 <li>向きは変えない。接する辺は、両方に城壁があるか、両方にない</li>
+            </ul>
+            <div data-pic="walls"></div>
+            <ul class="help-list">
                 <li>噴水から、城壁を越えずに歩いて行ける</li>
                 <li>辺で接する（角だけはだめ）。四方を囲まれた空きを作らない</li>
             </ul>
+            <div data-pic="reach"></div>
             <h3>得点</h3>
             <p>お金の山から得点のカードが出たとき（1回目・2回目）と、終わり（3回目）。1回目は1位だけ、2回目は2位まで、3回目は3位まで。同じ枚数なら点を等分します（切り捨て）。予備の建物は数えません。</p>
+            <div data-pic="score"></div>
+            <p>外側の城壁は、いちばん長くつながった分だけ、1区画1点です。</p>
+            <div data-pic="wall"></div>
             <h3>終わり</h3>
             <p>建物の袋で市場を4枚にできなくなったら終わりです。市場に残った建物は、その通貨を最も多く持つ人が受け取ります。</p>
             <h3>2人のとき</h3>
@@ -136,5 +149,6 @@
 
     <script type="module" src="./js/music.js"></script>
     <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/help-tabs/help-tabs.js"></script>
 </body>
 </html>

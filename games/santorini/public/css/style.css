@@ -210,12 +210,17 @@ dialog h2:focus-visible { outline: none; }
 .help-body p, .help-list { margin: 2px 0 6px; font-size: 14px; line-height: 1.65; }
 .help-list { padding-left: 1.2em; }
 .help-body strong { color: var(--accent); }
-.help-figs { display: flex; gap: 10px; justify-content: center; }
-.help-figs figure { margin: 4px 0; width: 140px; text-align: center; }
-.help-figs svg { width: 130px; height: auto; }
-.help-figs figcaption { font-size: 12px; line-height: 1.5; color: var(--muted); }
 .help-gods p { margin: 2px 0 4px; font-size: 13px; }
 .help-gods b { color: var(--accent); }
+
+/* ===== 遊び方の図（help-pictures.js）。盤と同じ 3×3 の図を、説明の左に置く ===== */
+.pic { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 6px 0 10px; }
+.pic-panel { display: flex; align-items: center; gap: 6px; padding: 4px 6px; border-radius: 10px; background: var(--panel); border: 1px solid var(--panel-line); }
+.pic-labeled { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.pic svg { display: block; width: 132px; height: auto; }
+.pic-note { font-size: 11.5px; font-weight: 700; color: var(--muted); }
+.pic-cap { flex: 1 1 130px; font-size: 13.5px; line-height: 1.6; }
+.pic-cap b { color: var(--accent); }
 
 .toast {
     position: fixed;

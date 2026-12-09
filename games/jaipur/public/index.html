@@ -96,25 +96,31 @@
 
     <!-- 遊び方 -->
     <dialog id="help" class="sheet help">
-        <div class="help-body">
+        <div class="help-body" data-help-tabs>
             <h2 tabindex="-1" autofocus>遊び方</h2>
             <h3>目的</h3>
             <p>市場で商品を集めて売り、トークンの点数を競います。ラウンドに勝つと<strong>印</strong>を1つもらい、<strong>2つ</strong>集めた方の勝ちです。</p>
-            <h3>手番にできること（どれか1つ）</h3>
+            <h3 data-tab="手番">手番にできること（どれか1つ）</h3>
             <ul class="help-list">
                 <li><strong>1枚取る</strong>：市場の商品を1枚取る</li>
                 <li><strong>ラクダを全部取る</strong>：市場のラクダを全部、自分の群れに入れる</li>
                 <li><strong>交換</strong>：市場の商品を2枚以上取り、同じ枚数の手札かラクダを市場に返す。取った種類と同じ商品は返せない</li>
                 <li><strong>売る</strong>：手札の1種類を好きな枚数売り、その商品のトークンを上から枚数分もらう</li>
             </ul>
-            <div class="help-pic" id="help-exchange"></div>
-            <h3>売るときの決まり</h3>
+            <div data-pic="take"></div>
+            <div data-pic="camels"></div>
+            <div data-pic="exchange"></div>
+            <div data-pic="same"></div>
+            <h3 data-tab="売り方">売るときの決まり</h3>
             <p>ダイヤ・金・銀は<strong>2枚以上</strong>でないと売れません。トークンは先に売るほど高く、なくなったらもらえません。<strong>3・4・5枚以上</strong>まとめて売ると、ボーナスのトークン（伏せたまま）をもらえます。</p>
+            <div data-pic="sell"></div>
+            <div data-pic="precious"></div>
             <div class="help-goods" id="help-goods"></div>
             <h3>手札</h3>
             <p>手札は<strong>7枚</strong>まで。ラクダは数えません。</p>
-            <h3>ラウンドの終わり</h3>
+            <h3 data-tab="終わり">ラウンドの終わり</h3>
             <p>商品のトークンの山が<strong>3種類</strong>なくなるか、山札が尽きて市場を補充できなくなったら終わりです。ラクダの多い方が<strong>5点</strong>をもらい、点数の多い方の勝ち。同点なら、ボーナスのトークンの多い方、それも同じなら商品のトークンの多い方が勝ちです。</p>
+            <div data-pic="end"></div>
             <h3>操作</h3>
             <p>市場の商品・手札・ラクダをタップして選ぶと、下に今できる操作が出ます。交換で返すラクダは、ラクダを押した回数だけ返します。</p>
         </div>
@@ -125,5 +131,6 @@
 
     <script type="module" src="./js/music.js"></script>
     <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/help-tabs/help-tabs.js"></script>
 </body>
 </html>

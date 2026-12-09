@@ -195,6 +195,31 @@ button:disabled { opacity: .4; cursor: default; }
 .help h3 { font-size: 15px; margin: 12px 0 4px; color: var(--gold); }
 .help ul { margin: 0; padding-left: 18px; }
 .help p { margin: 4px 0; }
+
+/* ---------- 遊び方の図（help-pictures.js）。操縦席と同じダイス・置き場・計器・マスを小さくして並べる ---------- */
+.pic { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 8px 0 12px; padding: 8px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); font-size: 13px; line-height: 1.5; }
+.pic-stack { flex-direction: column; align-items: flex-start; }
+.pic-stack .pic-cap { flex: none; }
+.pic-row { display: flex; align-items: center; gap: 4px; }
+.pic .die, .pic .die.placed { width: 24px; height: 24px; flex: none; }
+.pic .die.pic-inline { display: inline-block; width: 16px; height: 16px; vertical-align: -3px; }
+.pic .slot { width: 32px; height: 32px; }
+.pic .slot.pic-ng { opacity: .5; }
+.pic .slot.pic-ng::after { content: '✕'; position: absolute; inset: 0; display: grid; place-items: center; color: #ff8a7a; font-size: 18px; font-weight: 800; }
+.pic-inst { align-self: stretch; }
+.pic-track { flex: 0 0 170px; padding: 4px; }
+.pic .cell { height: 38px; }
+.pic .traffic.pic-gone { opacity: .25; }
+.pic .cell.pic-ngcell::after { content: '✕'; position: absolute; inset: 0; display: grid; place-items: center; color: #ff8a7a; font-size: 20px; font-weight: 800; }
+.pic-z { display: inline-block; width: 9px; height: 9px; margin-right: 2px; border-radius: 2px; }
+.pic-z.z0 { background: rgba(120, 140, 170, .6); }
+.pic-z.z1 { background: var(--pilot); }
+.pic-z.z2 { background: var(--copilot); }
+.pic-note { font-size: 11.5px; font-weight: 800; color: var(--muted); white-space: nowrap; }
+.pic-row > .pic-note:first-child { width: 4.8em; flex: none; }
+.pic-arrow { font-size: 18px; font-weight: 800; color: var(--gold); }
+.pic-cap { flex: 1 1 140px; font-size: 13px; line-height: 1.75; }
+.pic .cups { margin-left: 0; }
 .log { margin: 0; padding-left: 0; list-style: none; font-size: 13px; line-height: 1.5; max-height: 70dvh; overflow: auto; }
 .log li { padding: 3px 0; border-bottom: 1px solid rgba(255, 255, 255, .06); }
 .result-art svg { display: block; width: 100%; max-width: 240px; margin: 0 auto 6px; }

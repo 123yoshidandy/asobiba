@@ -9,6 +9,7 @@ import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-stats.js';
 import { getServerUrl, GAME } from './online-config.js';
 import BoardView, { TILE_COLORS, improvementIcon } from './board.js';
+import { renderHelpPictures } from './help-pictures.js';
 import {
     CARDS, SHAPES, COLOR_NAMES, IMPROVEMENTS, IMPROVEMENT_NAMES, CARD_TYPES, CARD_TYPE_NAMES, WEATHER_NAMES,
     ACTIONS, ACTION_NAMES, OBJECTIVES_TO_END, EMPEROR_POINTS
@@ -622,6 +623,7 @@ function renderStaticArt() {
 function init() {
     $('#title-art').innerHTML = '<svg class="art-svg" xmlns="http://www.w3.org/2000/svg"></svg>';
     app.board = new BoardView($('#board'), { onTap: onBoardTap });
+    renderHelpPictures($('#help-dialog'));
     $('#count-select').addEventListener('click', event => {
         const button = event.target.closest('button');
         if (!button) return;

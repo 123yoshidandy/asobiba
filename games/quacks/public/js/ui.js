@@ -12,6 +12,7 @@ import {
     INGREDIENTS, MARKET, RUBY_COST, DIE_LABELS, space, chipColor, chipCost, available
 } from './data.js';
 import { chipSvg, potSvg, icon, titleArt, rubyMark, dropMark, starMark, flaskMark } from './art.js';
+import { renderHelpPictures } from './help-pictures.js';
 import { fly, land, explode, bump, rectOf, reducedMotion } from './animator.js';
 import * as Motion from './motion/motion.js';
 import { music } from './music.js';
@@ -96,6 +97,7 @@ export default class UI {
         $('#home').innerHTML = icon('home');
         $('#open-help-game').innerHTML = icon('help');
         this.renderHelp();
+        renderHelpPictures($('#help'));
     }
 
     // ---- 画面の切り替え ----

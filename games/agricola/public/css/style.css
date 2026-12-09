@@ -272,6 +272,32 @@ dialog h2:focus-visible { outline: none; }
 .help-list li { display: flex; align-items: flex-start; gap: 8px; font-size: 13px; line-height: 1.5; --s: 22px; }
 .help-list strong, .help-body b { color: var(--gold); }
 
+/* ---- 遊び方の図（help-pictures.js）。行動スペースと農場のマスを、少し小さくして薄い板に載せる ---- */
+.pic { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 6px 0 12px; padding: 8px; border-radius: 12px; background: var(--panel); box-shadow: inset 0 0 0 1px var(--panel-line); }
+.pic.pic-stack { flex-direction: column; align-items: flex-start; }
+.pic.pic-stack .pic-cap { flex: none; }
+.pic-labeled { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; flex: none; }
+.pic-panel { display: flex; align-items: center; gap: 5px; flex: none; --s: 18px; font-size: 13px; }
+.pic-note { font-size: 11.5px; font-weight: 800; color: var(--muted); white-space: nowrap; }
+.pic-cap { flex: 1 1 130px; font-size: 13px; line-height: 1.7; --s: 16px; }
+.pic-cap .sym, .pic-cap .amt { vertical-align: -3px; }
+.pic-arrow { font-size: 18px; font-weight: 800; color: var(--gold); }
+.pic-plus { font-weight: 800; color: var(--gold); }
+.pic .space { width: 50px; height: 44px; flex: none; cursor: default; }
+.pic .space .sp-goods { --s: 14px; }
+.pic-farm { flex: none; grid-template-rows: 38px; }
+.pic-farm .cell { cursor: default; }
+.pic-farm .cell .crop, .pic-farm .cell .animal, .pic-farm .cell .who { --s: 18px; font-size: 12px; }
+.pic-ng { position: relative; display: inline-flex; }
+.pic-ng .pic-mark { position: absolute; top: -5px; right: -5px; }
+.pic-mark.ng { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: #5a1a10; color: #ffb3a0; border: 1px solid var(--gold); font-size: 11px; font-weight: 800; line-height: 1; vertical-align: -3px; }
+.pic-score { border-collapse: collapse; font-size: 12px; --s: 16px; }
+.pic.pic-stack:has(.pic-score) { gap: 4px; }
+.pic-score th, .pic-score td { padding: 0 6px; line-height: 19px; text-align: center; white-space: nowrap; }
+.pic-score thead th { color: var(--gold); font-weight: 800; }
+.pic-score tbody th { display: flex; align-items: center; gap: 3px; text-align: left; color: var(--muted); font-weight: 800; }
+.pic-score tbody tr:nth-child(odd) { background: rgba(255, 244, 210, .06); }
+
 .toast {
     position: fixed; left: 50%; bottom: 60px; z-index: 80; max-width: calc(100% - 32px);
     padding: 8px 14px; border-radius: 10px; background: rgba(10, 8, 2, .92); color: #fff; font-size: 14px;

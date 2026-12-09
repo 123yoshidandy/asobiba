@@ -222,6 +222,17 @@ dialog h2:focus-visible { outline: none; }
 .help-piece { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 6px; background: var(--light); }
 .help-piece .piece { width: 30px; height: 30px; }
 
+/* ===== 遊び方の図（help-pictures.js）。盤と同じ升・駒・点で、盤の一部を描く ===== */
+.pic { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 6px 0 10px; }
+.pic-panel { display: flex; align-items: center; gap: 6px; }
+.pic-col { flex-direction: column; align-items: flex-start; }
+.pic-labeled { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.pic-board { --pc: 26px; display: inline-grid; grid-auto-rows: var(--pc); padding: 3px; border-radius: 4px; background: var(--frame); flex: none; }
+.pic-note { font-size: 11.5px; font-weight: 700; color: var(--muted); }
+.pic-arrow { font-size: 18px; font-weight: 800; color: var(--gold); }
+.pic-cap { flex: 1 1 130px; font-size: 13.5px; line-height: 1.6; }
+.pic-cap b { color: var(--gold-light); }
+
 .toast {
     position: fixed; left: 50%; top: 42%; z-index: 80; max-width: calc(100% - 32px); padding: 8px 16px; border-radius: 10px;
     background: rgba(12, 9, 6, .94); box-shadow: inset 0 0 0 1px var(--gold-deep); color: #fff; font-size: 15px; font-weight: 700; line-height: 1.5;

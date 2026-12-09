@@ -15,6 +15,7 @@ import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-st
 import { getServerUrl, GAME } from './online-config.js';
 import { MIN_PLAYERS, MAX_PLAYERS } from './game.js';
 import { symbolsSvg, tileGroup, tileSvg, stoneSvg, trailPath, pointXY, dotHtml, dragonBadge, U, PAD, COLORS } from './art.js';
+import { pic } from './help-pictures.js';
 import * as Motion from './motion/motion.js';
 
 const SETTINGS_KEY = 'tsuro.settings';
@@ -305,15 +306,20 @@ export default class UI {
             <p>タイルを置いて、自分の駒の道をのばします。盤の外に出るか、ほかの駒とぶつかると脱落。最後まで盤に残った人の勝ちです。</p>
             <h3>はじめに</h3>
             <p>道のタイルは35枚。どれも4本の道で、縁の8つの点を2つずつつないでいます。各自3枚を手札に持ち、順に盤の縁の印へ駒を置きます。</p>
+            ${pic('tile')}
             <h3>手番</h3>
             <ul class="help-list">
                 <li><strong>置く</strong><span>手札から1枚を、自分の駒の前のマスに置く。どの向きでもよい</span></li>
                 <li><strong>進む</strong><span>自分の駒と、そのタイルに面しているほかの駒が、道の終わりまで進む</span></li>
                 <li><strong>引く</strong><span>山から1枚引く。手札が3枚に満たない人がいれば、順に3枚まで引く</span></li>
             </ul>
+            ${pic('play')}
+            ${pic('push')}
             <p>自分の駒が盤の外に出る置き方や、ほかの駒にぶつかる置き方は、ほかに置き方がないときしかできません。</p>
+            ${pic('ng')}
             <h3>脱落</h3>
             <p>盤の外に出た駒と、出会った2つの駒は脱落します。脱落した人の手札は、山に戻して混ぜます。</p>
+            ${pic('out')}
             <h3>竜のタイル</h3>
             <p>${dragonBadge('inline')} 3人以上のとき。山が空で引けなかった人が取ります。あとでタイルが山に戻ったら、竜のタイルの人から順に引きます。</p>
             <h3>終わり</h3>

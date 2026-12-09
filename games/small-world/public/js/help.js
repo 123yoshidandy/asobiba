@@ -5,28 +5,36 @@
 import { RACES, POWERS, TERRAINS, ROUNDS } from './data.js';
 import { getMap, cellNeighbor } from './map.js';
 import { HEX_R, HEX_W, PLAYER_COLORS, PLAYER_LINES, PLAYER_TEXT, markSvg, terrainHex, tokenSvg, coinIcon } from './art.js';
+import { pic } from './help-pictures.js';
 
 export function helpHtml() {
     const races = Object.values(RACES).map(r => `<li><b>${r.name}</b><span class="n">${r.tokens}</span>${r.text}</li>`).join('');
     const powers = Object.values(POWERS).map(p => `<li><b>${p.name}</b><span class="n">+${p.tokens}</span>${p.text}</li>`).join('');
     const terrains = ['farm', 'forest', 'hill', 'swamp', 'mountain', 'sea', 'lake'].map(t => `<span class="chip">${terrainHex(t, 20)}${TERRAINS[t].name}</span>`).join('');
     return `
-        <h3>目的</h3>
+        <h3 data-tab="目的">目的</h3>
         <p>小さすぎる世界を、種族と特殊能力の組で奪い合う。決まったラウンド（2・3人 ${ROUNDS[2]}、4人 ${ROUNDS[4]}、5人 ${ROUNDS[5]}）が終わったとき、コイン ${coinIcon()} が一番多い人の勝ち。</p>
-        <h3>組を選ぶ</h3>
+        <h3 data-tab="手番">組を選ぶ</h3>
         <p>並んだ6組から1つ選ぶ。上から順に0金・1金・2金…で、飛ばした組には1金ずつ置いていく。選んだ組に乗っていたコインはもらえる。部隊の数は、種族と特殊能力の数の合計。</p>
-        <h3>征服</h3>
+        ${pic('pick')}
+        <h3 data-tab="手番">征服</h3>
         <p>領域を取るには <b>2＋そこにいる部隊＋山・トロルの巣・砦・野営地</b> の数だけ部隊を置く。最初は地図の縁（縁の海に面した領域を含む）から入り、そのあとは自分の領域の隣を取っていく。海と湖は取れない。</p>
+        ${pic('cost')}
         <p>部隊が足りなくなったら、最後に1回だけ援軍のサイコロ（0・0・0・1・2・3）に賭けられる。足りれば、手の部隊を全部置いて征服する。</p>
+        ${pic('dice')}
         <p>攻められた側は1体を失い、残りは手に戻って、攻めた人の番の終わりに自分の領域へ置き直される。</p>
+        ${pic('attack')}
         <p>番の初めには、各領域に1体ずつ残して部隊を手に戻してから征服する。征服の前なら、領域を放棄して部隊を手に戻せる。</p>
-        <h3>再配置</h3>
+        ${pic('start')}
+        <h3 data-tab="手番">再配置</h3>
         <p>征服を終えたら、手の部隊を自分の領域に置き直す。自分の領域を選び、＋−で数を変える。英雄・野営地・砦もここで置く。</p>
-        <h3>衰退</h3>
+        <h3 data-tab="衰退・得点">衰退</h3>
         <p>部隊が減って伸びなくなったら、番の初めに征服の代わりに衰退する。各領域に1体だけ残り、種族も特殊能力も（書いてあるもの以外は）力を失う。前に衰退していた種族は地図から消える。その番はそのまま得点し、次の番に新しい組を選ぶ。</p>
-        <h3>得点</h3>
+        ${pic('decline')}
+        <h3 data-tab="衰退・得点">得点</h3>
         <p>番の終わりに、自分の種族（衰退した種族も）がいる領域1つにつき1金。種族や特殊能力のボーナスも、ここでもらう。</p>
-        <h3>地形と特別な領域</h3>
+        ${pic('score')}
+        <h3 data-tab="地形">地形と特別な領域</h3>
         <div class="chips">${terrains}</div>
         <div class="chips">
             <span class="chip">${markSvg('magic')}魔法の源</span><span class="chip">${markSvg('mine')}鉱山</span><span class="chip">${markSvg('cavern')}洞窟</span>
@@ -37,9 +45,9 @@ export function helpHtml() {
             <span class="chip">${markSvg('hero')}英雄</span><span class="chip">${markSvg('hole')}穴</span><span class="chip">${markSvg('dragon')}竜</span>
         </div>
         <p>${tokenSvg(0, 3)} は部隊の数。灰色 ${tokenSvg(0, 1, true)} は衰退した種族。</p>
-        <h3>種族</h3>
+        <h3 data-tab="種族">種族</h3>
         <ul class="hlist">${races}</ul>
-        <h3>特殊能力</h3>
+        <h3 data-tab="種族">特殊能力</h3>
         <ul class="hlist">${powers}</ul>`;
 }
 

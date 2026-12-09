@@ -233,6 +233,33 @@ dialog h2:focus-visible { outline: none; }
 .help-list { padding-left: 1.2em; }
 .help-body strong { color: var(--accent); }
 
+/* ===== 遊び方の図（help-pictures.js）。画面と同じ盤を描き、viewBox で一部を切り取る ===== */
+.pic { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 8px 0 12px; }
+.pic-stack { flex-direction: column; align-items: flex-start; }
+.pic-stack .pic-cap { flex: none; }
+.pic-board { display: block; flex: none; border-radius: 8px; }
+.pic-cap { flex: 1 1 130px; font-size: 13.5px; line-height: 1.65; }
+.pic-cap b { color: var(--accent); }
+.pic-cap.pic-side { flex: 1 1 80px; }
+.pic-labeled { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.pic-note { font-size: 11.5px; font-weight: 800; color: var(--muted); }
+.pic-cube { display: block; }
+/* 切り取ると番号が小さく見えるので、図の中だけ大きくする（全体図では読めないので消す） */
+.pic .point-no { font-size: 13px; fill: rgba(255, 236, 210, .8); }
+.pic-whole .point-no { display: none; }
+.pic-home { fill: rgba(255, 211, 106, .14); stroke: var(--glow); stroke-width: 3; stroke-dasharray: 8 5; }
+.pic-route { fill: none; stroke: var(--glow); stroke-width: 7; stroke-linejoin: round; opacity: .85; }
+.pic-route-head { fill: var(--glow); }
+.pic-label { font-size: 30px; font-weight: 800; fill: #fff; text-anchor: middle; paint-order: stroke; stroke: rgba(0, 0, 0, .7); stroke-width: 5px; }
+.pic .selected { animation: none; }
+.pic-path { fill: none; stroke: #fff; stroke-width: 3; stroke-dasharray: 6 4; }
+.pic-path-head { fill: #fff; }
+.pic-path.hit { stroke: #ff9a7a; }
+.pic-bar { font-size: 15px; font-weight: 800; fill: #fff; text-anchor: middle; }
+.pic-ghost { fill: none; stroke: rgba(255, 255, 255, .6); stroke-width: 2; stroke-dasharray: 4 3; }
+/* 止まれない行き先は、赤い点線と ✕ */
+.pic-ng .target-ring { stroke: #ff6a55; fill: rgba(60, 10, 5, .7); }
+
 .toast {
     position: fixed;
     left: 50%;

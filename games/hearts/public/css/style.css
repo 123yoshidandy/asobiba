@@ -291,6 +291,23 @@ dialog h2:focus-visible { outline: none; }
 .mini-row .card { --cw: 38px; --ch: 52px; }
 .mini-pts { font-weight: 800; margin-right: 6px; }
 
+/* ---- 遊び方の図（help-pictures.js）。画面と同じトランプを小さくして並べる ---- */
+.pic { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 8px; margin: 6px 0 10px; padding: 8px; border-radius: 12px; background: var(--panel); border: 1px solid var(--panel-line); }
+.pic .card { --cw: 40px; --ch: 55px; }
+.pic-card { display: flex; flex-direction: column; align-items: center; gap: 4px; flex: none; }
+.pic-row { display: inline-flex; gap: 4px; }
+.pic .card.pic-ng { opacity: .45; filter: grayscale(.6); }
+.pic .card.pic-win { box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .18), 0 0 0 3px var(--gold), 0 2px 4px rgba(0, 0, 0, .4); transform: translateY(-3px); }
+.pic-score { display: grid; place-items: center; min-width: 40px; height: 32px; padding: 0 6px; border-radius: 8px; background: rgba(0, 0, 0, .25); font-size: 17px; font-weight: 800; }
+.pic-score.best { color: #3a2500; background: var(--gold); }
+.pic-turns { display: inline-flex; flex-wrap: wrap; justify-content: center; gap: 2px 8px; max-width: 120px; font-size: 12.5px; font-weight: 800; line-height: 1.4; }
+.pic-turns b { display: inline-grid; place-items: center; width: 16px; height: 16px; margin-right: 2px; border-radius: 50%; color: #3a2500; background: var(--gold); font-size: 11px; }
+.pic-note { font-size: 11.5px; font-weight: 800; color: var(--muted); white-space: nowrap; }
+.pic-arrow { flex: none; font-size: 18px; font-weight: 800; color: var(--gold); }
+.pic-cap { flex: 1 1 130px; font-size: 13px; line-height: 1.7; }
+.pic-cap b { color: var(--gold); }
+.pic-mark.ng { display: inline-block; padding: 0 5px; border-radius: 6px; font-size: 12px; font-weight: 800; color: #ff9a8a; border: 1px solid #ff9a8a; }
+
 .toast {
     position: fixed;
     left: 50%;

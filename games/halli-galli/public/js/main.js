@@ -6,6 +6,7 @@
 
 import LocalGameController, { ReplayController } from './game-controller.js';
 import { fiveFruits, FRUIT_NAMES, MAX_PLAYERS, FIELD_PILES, normalizeLevel } from './game.js';
+import { renderHelpPictures } from './help-pictures.js';
 import { cardDefs, cardSvg, backSvg, bellSvg, cardLabel } from './card-art.js';
 import * as storage from './storage.js';
 import { music } from './music.js';
@@ -574,6 +575,7 @@ function renderArt() {
     const row = list => list.map(card => `<div class="card">${cardSvg(card)}</div>`).join('');
     $('#help-five').innerHTML = row([5, 8, 14 * 2 + 0]);
     $('#help-miss').innerHTML = row([14 + 11, 14 + 5, 14 * 3 + 0]);
+    renderHelpPictures($('#help'));
     $('#bell').innerHTML = bellSvg();
 }
 

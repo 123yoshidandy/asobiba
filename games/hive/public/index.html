@@ -111,21 +111,25 @@
 
     <!-- 遊び方 -->
     <dialog id="help" class="sheet help">
-        <div class="help-body">
+        <div class="help-body" data-help-tabs>
             <h2 tabindex="-1" autofocus>遊び方</h2>
             <h3>目的</h3>
             <p>相手の<strong>女王蜂</strong>のまわり6方向を、どの駒でもよいのでふさげば勝ちです。両方の女王蜂が同時にふさがれたら引き分けです。</p>
-            <h3>手番（どちらか1つ）</h3>
+            <div data-pic="win"></div>
+            <h3 data-tab="手番">手番（どちらか1つ）</h3>
             <ul class="help-list">
                 <li><strong>置く</strong>：手持ちの駒を1つ置く。最初の1手は中央、2手目はそれに接して置く。そのあとは、<strong>自分の駒に接し、相手の駒に接しない</strong>マスに置く（積み重なったマスは、いちばん上の駒の色）</li>
                 <li><strong>動かす</strong>：盤の自分の駒を1つ動かす。<strong>女王蜂を置くまでは動かせません</strong></li>
             </ul>
+            <div data-pic="place"></div>
             <p>女王蜂は<strong>4手目までに</strong>置きます。トーナメントルールでは、最初の手に女王蜂を置けません。置くことも動かすこともできないときはパスします。同じ局面が3回目になったら引き分けです。</p>
-            <h3>動かすときの決まり</h3>
+            <h3 data-tab="動かし方">動かすときの決まり</h3>
             <ul class="help-list">
                 <li><strong>ひとつながり</strong>：駒を取り除いたとき、巣が2つに分かれる駒は動かせません。動かす途中も、巣に接したまま進みます</li>
                 <li><strong>すき間</strong>：両側がふさがったすき間は、滑って通れません</li>
             </ul>
+            <div data-pic="hive"></div>
+            <div data-pic="gate"></div>
             <h3>駒</h3>
             <div id="help-pieces" class="help-pieces"></div>
             <h3>画面</h3>
@@ -138,5 +142,6 @@
 
     <script type="module" src="./js/music.js"></script>
     <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/help-tabs/help-tabs.js"></script>
 </body>
 </html>

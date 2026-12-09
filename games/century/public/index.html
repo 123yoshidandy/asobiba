@@ -103,11 +103,11 @@
 
     <!-- 遊び方 -->
     <dialog id="help" class="sheet help">
-        <div class="help-body">
+        <div class="help-body" data-help-tabs>
             <h2 tabindex="-1" autofocus>遊び方</h2>
             <h3>目的</h3>
             <p>香辛料を集めて<strong>得点カード</strong>を買い、点数を競います。香辛料は <span id="help-cubes" class="help-cubes"></span> の順に価値が上がります。</p>
-            <h3>手番（どれか1つ）</h3>
+            <h3 data-tab="手番">手番（どれか1つ）</h3>
             <ul class="help-list">
                 <li><strong>出す</strong>：手札の商人カードを1枚使う。使ったカードは「使用済み」になる
                     <div class="help-pic" id="help-cards"></div>
@@ -116,12 +116,20 @@
                 <li><strong>休む</strong>：使用済みのカードを全部手札に戻す</li>
                 <li><strong>買う</strong>：得点カードに描かれた香辛料を払って取る。左端なら<strong>金貨</strong>（3点）、2番目なら<strong>銀貨</strong>（1点）ももらえる。金貨が尽きたら、銀貨が左端に移る</li>
             </ul>
+            <div data-pic="trade"></div>
+            <div data-pic="upgrade"></div>
+            <div data-pic="take"></div>
+            <div data-pic="rest"></div>
+            <div data-pic="claim"></div>
+            <div data-pic="coins"></div>
             <h3>キャラバン</h3>
             <p>香辛料は<strong>10個</strong>まで。手番の終わりに超えていたら、選んで戻します。</p>
+            <div data-pic="limit"></div>
             <h3>終わり方</h3>
             <p>だれかが得点カードを<strong>2〜3人なら6枚、4〜5人なら5枚</strong>取ったら、その巡の終わり（最初の人の前）で終わりです。</p>
             <h3>得点</h3>
             <p>得点カードの点＋金貨3点・銀貨1点＋<strong>黄以外</strong>の香辛料1個1点。同点なら、手番の順が後の人の勝ちです。</p>
+            <div data-pic="score"></div>
             <h3>画面</h3>
             <p>カードを押して選ぶと、下に操作が出ます。格上げと、香辛料を戻すときは、自分の香辛料（下の色の数）を押します。取るときに置く香辛料は、ふつうは安い色から自動で選びます。自分で選ぶときは、香辛料を押します。上の電球のボタンを押すと、おすすめの操作を選んだ状態にし、押すボタンを光らせます。</p>
         </div>
@@ -132,5 +140,6 @@
 
     <script type="module" src="./js/music.js"></script>
     <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/help-tabs/help-tabs.js"></script>
 </body>
 </html>

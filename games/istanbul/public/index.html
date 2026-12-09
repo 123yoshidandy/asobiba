@@ -106,20 +106,30 @@
 
     <!-- 遊び方 -->
     <dialog id="help" class="sheet help">
-        <div class="help-body">
+        <div class="help-body" data-help-tabs>
             <h2 tabindex="-1" autofocus>遊び方</h2>
             <h3>目的</h3>
             <p>市場の16の場所を回って品物とお金を集め、<strong>ルビー</strong>を集めます。だれかが5個（2人なら6個）になったら、そのラウンドの最後の人まで遊んで終わり。ルビーの多い人の勝ちです。</p>
             <h3>手番</h3>
-            <p><strong>商人</strong>（大きい丸）を<strong>1〜2マス</strong>動かします（斜めは2マス）。行き先で行動するには、<strong>助手</strong>を1人そこに置いて手伝わせます。自分の助手が置いてある場所なら、その助手を連れ戻して行動できます。</p>
+            <p><strong>商人</strong>（大きい丸）を<strong>1〜2マス</strong>動かします（斜めは2マス）。</p>
+            <div data-pic="move"></div>
+            <p>行き先で行動するには、<strong>助手</strong>を1人そこに置いて手伝わせます。自分の助手が置いてある場所なら、その助手を連れ戻して行動できます。</p>
+            <div data-pic="assistant"></div>
             <p>連れている助手がいなくなったら行動できません。<strong>噴水</strong>では、助手がいなくても行動でき、置いた助手を呼び戻せます。</p>
             <p>行き先にほかの商人がいれば、<strong>1人に2リラ</strong>ずつ払います（噴水では払いません）。</p>
+            <div data-pic="pay"></div>
             <h3>主な場所</h3>
-            <p><strong>倉庫</strong>：その品物を手押し車いっぱいまで。<strong>工房</strong>：7リラで手押し車を広げる（3回目でルビー）。<strong>市場</strong>：需要の品物を売る。<strong>郵便局・茶屋</strong>：お金や品物。<strong>闇市</strong>：品物1つとサイコロで宝石。<strong>宝石商</strong>：お金でルビー。<strong>宮殿</strong>：品物のセットでルビー。<strong>モスク</strong>：品物をそろえて特技のタイル。同じモスクの2枚でルビー。<strong>警察署</strong>：家族を好きな場所へ送り、そこの行動をする。<strong>隊商宿</strong>：ボーナスカード。</p>
+            <p><strong>倉庫</strong>：その品物を手押し車いっぱいまで。</p>
+            <div data-pic="warehouse"></div>
+            <p><strong>工房</strong>：7リラで手押し車を広げる（3回目でルビー）。<strong>市場</strong>：需要の品物を売る。</p>
+            <div data-pic="market"></div>
+            <p><strong>郵便局・茶屋</strong>：お金や品物。<strong>闇市</strong>：品物1つとサイコロで宝石。<strong>宝石商</strong>：お金でルビー。<strong>宮殿</strong>：品物のセットでルビー。<strong>モスク</strong>：品物をそろえて特技のタイル。同じモスクの2枚でルビー。<strong>警察署</strong>：家族を好きな場所へ送り、そこの行動をする。<strong>隊商宿</strong>：ボーナスカード。</p>
             <p>場所を長押し（PC では右クリック）すると、くわしい説明が出ます。</p>
             <h3>出会い</h3>
-            <p>行動のあと、ほかの人の<strong>家族</strong>がいれば警察署へ送り、3リラかカードをもらえます。<strong>総督</strong>（総）からは2リラか手札1枚でカードを、<strong>密輸人</strong>（密）からは2リラか品物1つで好きな品物をもらえます。</p>
-            <h3>ボーナスカード</h3>
+            <p>行動のあと、ほかの人の<strong>家族</strong>がいれば警察署へ送り、3リラかカードをもらえます。</p>
+            <div data-pic="family"></div>
+            <p><strong>総督</strong>（総）からは2リラか手札1枚でカードを、<strong>密輸人</strong>（密）からは2リラか品物1つで好きな品物をもらえます。</p>
+            <h3 data-tab="ボーナス">ボーナスカード</h3>
             <p>自分の番ならいつでも使えます。手札をタップすると説明が出ます。</p>
             <h3>終わり</h3>
             <p>同じルビーの数なら、リラ → 品物 → カードの多い人が上です。</p>
@@ -131,5 +141,6 @@
 
     <script type="module" src="./js/music.js"></script>
     <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/help-tabs/help-tabs.js"></script>
 </body>
 </html>

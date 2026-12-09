@@ -11,6 +11,7 @@ import { createState, lineAxis, STEP, SIZE, BLACK, WHITE, LAYOUTS } from './rule
 import { normalizeLevel } from './cpu-player.js';
 import { COLOR_NAMES, PLAYERS } from './game.js';
 import * as art from './art.js';
+import { renderHelpPictures } from './help-pictures.js';
 import * as Motion from './motion/motion.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
@@ -82,6 +83,7 @@ export default class UI {
             }
         });
         $('title-art').appendChild(art.diagram(createState().board));
+        renderHelpPictures($('help'));
     }
 
     // ---- 組み立て ----

@@ -104,18 +104,22 @@
 
     <!-- 遊び方 -->
     <dialog id="help" class="sheet help">
-        <div class="help-body">
+        <div class="help-body" data-help-tabs>
             <h2 tabindex="-1" autofocus>遊び方</h2>
             <h3>目的</h3>
             <p>相手の玉を<strong>6個、盤の外へ押し出せば勝ち</strong>です。玉は14個ずつ。先手は黒です。</p>
-            <h3>手番（動かす）</h3>
+            <h3 data-tab="手番">手番（動かす）</h3>
             <ul class="help-list">
                 <li>自分の玉を<strong>1〜3個</strong>選んで、1マス動かします。2個以上のときは、一列に並んだ玉です</li>
                 <li><strong>列の向き</strong>に動かす：先頭の玉の前が空いていれば進みます</li>
                 <li><strong>列の横</strong>に動かす（平行移動）：動く先がすべて空いているときだけ。横に動かして押すことはできません</li>
             </ul>
+            <div data-pic="inline"></div>
+            <div data-pic="side"></div>
             <h3>押し出し</h3>
             <p>列の向きに動かすとき、前に相手の玉が並んでいて、<strong>自分のほうが多ければ</strong>押せます（3対2・3対1・2対1）。同じ数か相手のほうが多いとき、相手の玉の後ろに自分の玉があるときは押せません。押された玉が盤の外に出たら、押し出した数に入ります。</p>
+            <div data-pic="push"></div>
+            <div data-pic="ng"></div>
             <h3>並べ方</h3>
             <p>標準のほかに、7個ずつの花の形のかたまりを2つ並べた<strong>ベルギーデイジー</strong>と<strong>ジャーマンデイジー</strong>を選べます。最初から相手と向き合うので、決着しやすくなります。</p>
             <h3>画面</h3>
@@ -128,5 +132,6 @@
 
     <script type="module" src="./js/music.js"></script>
     <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/help-tabs/help-tabs.js"></script>
 </body>
 </html>

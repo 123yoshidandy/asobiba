@@ -115,32 +115,39 @@
     <!-- 遊び方 -->
     <dialog id="help" class="sheet help">
         <h2 tabindex="-1" autofocus>遊び方</h2>
-        <div class="help-body">
-            <h3>目的</h3>
+        <div class="help-body" data-help-tabs>
+            <h3 data-tab="目的">目的</h3>
             <p>3つの時代でカードを取り合い、都市を発展させます。勝ち方は3つ。</p>
             <ul>
                 <li><strong>軍事</strong>：駒を相手の都（端）まで進めたら、その場で勝ち</li>
                 <li><strong>科学</strong>：違う科学の印を6種類そろえたら、その場で勝ち</li>
                 <li><strong>点</strong>：時代IIIの終わりに、点の多い方の勝ち（同点なら青のカードの点で比べる）</li>
             </ul>
-            <h3>準備</h3>
+            <h3 data-tab="目的">準備</h3>
             <p>はじめは7コイン。七不思議を4枚ずつ2回、交互に選び、各自4つを持ちます（1回目は先手1枚 → 後手2枚 → 先手が残り、2回目は逆）。</p>
-            <h3>手番</h3>
+            <h3 data-tab="手番">手番</h3>
             <p>ほかのカードに覆われていないカードを1枚取り、どれかに使います。取って覆いがなくなった裏のカードは表になります。</p>
+            <div data-pic="take"></div>
             <ol class="help-steps">
                 <li><strong>建てる</strong>：費用を払って都市に置く。連鎖の印（右上の印）を持っていれば無料</li>
                 <li><strong>捨てる</strong>：2コイン＋自分の黄のカードの数だけコインを得る</li>
                 <li><strong>七不思議</strong>：カードを使って、自分の七不思議を1つ建てる。2人合わせて7つまで</li>
             </ol>
-            <h3>資源と買い物</h3>
+            <div data-pic="actions"></div>
+            <div data-pic="chain"></div>
+            <h3 data-tab="手番">資源と買い物</h3>
             <p>茶と灰のカードが資源を生みます。足りない資源は、1つにつき「2＋相手の茶と灰のカードが生むその資源の数」コインで買えます。黄のカードや七不思議の「どれか1つ」は、相手の値段に数えません。</p>
-            <h3>軍事と科学</h3>
-            <p>盾1つで駒が相手側へ1マス進みます。3マス目と6マス目では、相手が2コイン・5コインを失います。同じ科学の印を2つそろえると、進歩トークンを1枚取れます。</p>
-            <h3>時代の終わり</h3>
+            <div data-pic="buy"></div>
+            <h3 data-tab="勝ち方">軍事と科学</h3>
+            <p>盾1つで駒が相手側へ1マス進みます。3マス目と6マス目では、相手が2コイン・5コインを失います。</p>
+            <div data-pic="military"></div>
+            <p>同じ科学の印を2つそろえると、進歩トークンを1枚取れます。</p>
+            <div data-pic="science"></div>
+            <h3 data-tab="勝ち方">時代の終わり</h3>
             <p>カードがなくなったら時代が終わります。軍事で負けている方が、次の時代の先手を決めます（並んでいれば、最後のカードを取った人）。</p>
-            <h3>点</h3>
+            <h3 data-tab="得点・カード">点</h3>
             <p>カードと七不思議と進歩トークンの点、軍事の位置の点（2・5・10点）、3コインにつき1点を合わせます。</p>
-            <h3>カードの色</h3>
+            <h3 data-tab="得点・カード">カードの色</h3>
             <ul class="help-colors">
                 <li><span class="swatch c-brown"></span>茶：原料（木・粘土・石）</li>
                 <li><span class="swatch c-grey"></span>灰：製品（ガラス・パピルス）</li>
@@ -150,9 +157,9 @@
                 <li><span class="swatch c-yellow"></span>黄：コインと買い物</li>
                 <li><span class="swatch c-purple"></span>紫：ギルド（時代IIIだけ）</li>
             </ul>
-            <h3>七不思議</h3>
+            <h3 data-tab="七不思議">七不思議</h3>
             <ul class="help-list" id="help-wonders"></ul>
-            <h3>進歩トークン</h3>
+            <h3 data-tab="七不思議">進歩トークン</h3>
             <ul class="help-list" id="help-tokens"></ul>
         </div>
         <div class="buttons"><button class="btn secondary" data-close>閉じる</button></div>
@@ -161,5 +168,6 @@
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
     <script type="module" src="./js/music.js"></script>
     <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/help-tabs/help-tabs.js"></script>
 </body>
 </html>

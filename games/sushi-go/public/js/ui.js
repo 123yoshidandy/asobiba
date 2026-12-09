@@ -10,6 +10,7 @@ import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-st
 import { getServerUrl, GAME } from './online-config.js';
 import { MIN_PLAYERS as ONLINE_MIN, MAX_PLAYERS as ONLINE_MAX } from './game.js';
 import { normalizeLevel } from './cpu-player.js';
+import { renderHelpPictures } from './help-pictures.js';
 import { symbolsSvg, cardHtml, miniHtml, icon } from './art.js';
 import { makiIcons } from './scoring.js';
 import { music } from './music.js';
@@ -276,6 +277,7 @@ export default class UI {
             const c = CARDS[type];
             return `<li>${cardHtml(type, { cls: 'small' })}<div><strong>${counts[type] ?? `${c.name}（${c.count}枚）`}</strong><br>${texts[type] ?? c.text}</div></li>`;
         }).join('');
+        renderHelpPictures($('#help'));
     }
 
     // ---- ゲーム画面 ----

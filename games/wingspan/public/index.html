@@ -102,7 +102,7 @@
 
     <!-- 遊び方 -->
     <dialog id="help" class="sheet help">
-        <div class="sheet-body help-body">
+        <div class="sheet-body help-body" data-help-tabs>
             <h2 tabindex="-1" autofocus>遊び方</h2>
             <h3>目的</h3>
             <p>鳥を集めて、自分の生息地（森林・草原・湿地）に出していきます。4ラウンドの終わりに<strong>得点がいちばん多い人の勝ち</strong>です。</p>
@@ -110,15 +110,28 @@
             <p>手番は第1ラウンドから 8・7・6・5 回。手番ごとに次のどれか1つを行います。</p>
             <ul>
                 <li><strong>鳥を出す</strong>：手札の鳥を、住める生息地の左から置きます。カードの左上の餌を払い、2羽目からは卵も払います（2・3羽目は1個、4・5羽目は2個）。餌は<strong>どれでも2つで、好きな1つの代わり</strong>にできます。</li>
+            </ul>
+            <div data-pic="play"></div>
+            <div data-pic="pay"></div>
+            <ul>
                 <li><span class="hab-tag forest">森林</span><strong>餌を取る</strong>：餌箱のサイコロから取ります。サイコロがすべて同じ面なら振り直せます。</li>
+            </ul>
+            <div data-pic="food"></div>
+            <ul>
                 <li><span class="hab-tag grassland">草原</span><strong>卵を産む</strong>：場の鳥に卵を置きます。鳥ごとに上限があります。</li>
+            </ul>
+            <div data-pic="lay"></div>
+            <ul>
                 <li><span class="hab-tag wetland">湿地</span><strong>カードを引く</strong>：場の3枚か山札から引きます。場は手番の終わりに補充します。</li>
             </ul>
             <p>森林・草原・湿地の行動は、その列の鳥が多いほど量が増えます。列の2・4・6番目の位置では、ボーナスの交換（森林はカード→餌、草原は餌→卵、湿地は卵→カード）を1回できます。</p>
+            <div data-pic="amount"></div>
             <h3>能力</h3>
             <p><span class="pc-tag brown">茶</span>森林・草原・湿地の行動のあと、その列の鳥の能力を<strong>右から順に</strong>使えます。<span class="pc-tag white">白</span>は出したときに1回だけ働きます。</p>
-            <h3>ラウンドの目標</h3>
+            <div data-pic="brown"></div>
+            <h3 data-tab="目標">ラウンドの目標</h3>
             <p>ラウンドの終わりに、そのラウンドの目標の数を比べ、1〜3位に点が入ります（同じ数なら点を分け合います。0の人は点なし）。場の3枚は入れ替わり、先手が次の人に移ります。</p>
+            <div data-pic="goal"></div>
             <h3>得点</h3>
             <p>鳥の点・ボーナスカード・ラウンドの目標・卵・貯えた餌・差し込んだカード（1つ1点）。同点なら、残った餌の多い人の勝ちです。</p>
             <h3>操作</h3>
@@ -131,5 +144,6 @@
 
     <script type="module" src="./js/music.js"></script>
     <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/help-tabs/help-tabs.js"></script>
 </body>
 </html>

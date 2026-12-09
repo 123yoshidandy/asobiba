@@ -11,6 +11,7 @@ import { JOKER, PLUS2, ROW_LIMIT, COLOR_NAMES, MIN_PLAYERS, MAX_PLAYERS } from '
 import LocalGameController, { loadSavedGame, clearSavedGame, CPU_STEP_DELAY_MS } from './game-controller.js';
 import { gainOf, normalizeLevel } from './cpu-player.js';
 import { symbolsSvg, chameleon, cardHtml, cardBackHtml } from './art.js';
+import { renderHelpPictures } from './help-pictures.js';
 import { captureAnchors, playEvents } from './animator.js';
 import * as Motion from './motion/motion.js';
 import { music } from './music.js';
@@ -243,6 +244,7 @@ export default class UI {
             <tr><th>ふつう</th>${[1, 3, 6, 10, 15, 21].map(n => `<td>${n}</td>`).join('')}</tr>
             <tr><th>上級</th>${[1, 4, 8, 7, 6, 5].map(n => `<td>${n}</td>`).join('')}</tr>`;
         $('#help-cards').innerHTML = cardHtml(JOKER) + cardHtml(PLUS2);
+        renderHelpPictures($('#help'));
     }
 
     // ---- 状態 ----

@@ -104,23 +104,30 @@
 
     <!-- 遊び方 -->
     <dialog id="help" class="sheet help">
-        <div class="help-body">
+        <div class="help-body" data-help-tabs>
             <h2 tabindex="-1" autofocus>遊び方</h2>
             <h3>目的</h3>
             <p>宝石を集めてカードを買い、<strong>15点</strong>を目指します。だれかが15点に達したら、その巡の終わりまで続け、点数の多い人が勝ちです。同点なら、買ったカードの少ない人が勝ちです。</p>
-            <h3>手番にできること（どれか1つ）</h3>
+            <div data-pic="goal"></div>
+            <h3 data-tab="手番">手番にできること（どれか1つ）</h3>
             <ul class="help-actions">
                 <li><span class="help-pic" id="help-take3"></span><span>違う色の宝石を<strong>3個</strong>取る</span></li>
                 <li><span class="help-pic" id="help-take2"></span><span>同じ色の宝石を<strong>2個</strong>取る（その色が4個以上残っているときだけ）</span></li>
                 <li><span class="help-pic" id="help-reserve"></span><span>カードを<strong>予約</strong>して、黄金を1個取る。山札の一番上を伏せたまま予約してもよい。予約は3枚まで</span></li>
                 <li><span class="help-pic" id="help-buy"></span><span>場か予約したカードを<strong>買う</strong>。黄金はどの色の代わりにもなる</span></li>
             </ul>
+            <div data-pic="take2"></div>
+            <div data-pic="reserve"></div>
+            <div data-pic="gold"></div>
             <h3>ボーナス</h3>
             <p>買ったカードの右上の宝石は、ずっと使える割引です。その色のコストが1つずつ安くなります。</p>
+            <div data-pic="bonus"></div>
             <h3>貴族</h3>
             <p>手番の終わりに、ボーナス（カード）の数が条件を満たすと、貴族が訪れて<strong>3点</strong>になります。1手番に1人までです。</p>
-            <h3>宝石は10個まで</h3>
+            <div data-pic="noble"></div>
+            <h3 data-tab="宝石の上限">宝石は10個まで</h3>
             <p>手番の終わりに、黄金を含めて10個を超えていたら、超えた分を選んで返します。</p>
+            <div data-pic="limit"></div>
             <h3>操作</h3>
             <p>宝石は右の列から選んで「取る」。カードと山札は、タップして「買う」「予約」。光っているカードは、今買えるカードです。相手の行をタップすると、予約しているカードが見られます。</p>
             <h3>CPU の強さ</h3>
@@ -133,5 +140,6 @@
 
     <script type="module" src="./js/music.js"></script>
     <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/help-tabs/help-tabs.js"></script>
 </body>
 </html>

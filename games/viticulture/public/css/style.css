@@ -382,6 +382,34 @@ dialog h2 { margin: 0; font-size: 17px; outline: none; }
 .help-table td, .help-table th { padding: 4px; border-bottom: 1px solid var(--line); vertical-align: top; text-align: left; }
 .help-table td:first-child { white-space: nowrap; }
 
+/* ---------- 遊び方の図（help-pictures.js）。盤と同じ部品を、薄い板に載せる ---------- */
+.pic { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 6px 0 12px; padding: 8px; border-radius: 12px; background: var(--panel); box-shadow: inset 0 0 0 1px var(--line); }
+.pic.pic-col { flex-direction: column; align-items: flex-start; }
+.pic.pic-col .pic-cap { flex: none; }
+.pic-panel { display: flex; align-items: center; gap: 6px; flex: none; }
+.pic-labeled { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; flex: none; }
+.pic-note { font-size: 11.5px; font-weight: 800; color: var(--muted); white-space: nowrap; }
+.pic-cap { flex: 1 1 130px; font-size: 13px; line-height: 1.7; }
+.pic-cap .sym { --s: 16px; vertical-align: -3px; }
+.pic-arrow { font-size: 18px; font-weight: 800; color: var(--gold); }
+.pic .field { width: 120px; height: 54px; flex: none; }
+.pic .cellar { width: 210px; grid-auto-rows: 16px; }
+.pic .cc, .pic .cl { line-height: 16px; font-size: 11px; }
+.pic .cc.pic-from { outline: 2px dashed var(--gold); outline-offset: -2px; color: var(--text); }
+.pic-chip { display: inline-block; width: 22px; height: 22px; line-height: 22px !important; font-size: 13px !important; }
+.pic-recipes { display: flex; flex-direction: column; gap: 5px; }
+.pic-recipe { display: flex; align-items: center; gap: 4px; font-weight: 800; }
+.pic-recipe .pic-note { margin-left: 4px; }
+.pic-wakes { display: grid; grid-template-rows: repeat(3, 28px); gap: 3px; width: 260px; }
+.pic .wake { cursor: default; }
+.pic-tiles { width: 190px; }
+.pic .tile { height: 48px; cursor: default; }
+.pic .card { width: 150px; padding: 6px 8px; }
+.pic .c-text { font-size: 12px; }
+.pic-ng { display: inline-flex; align-items: center; gap: 3px; }
+.pic-ng .vine { opacity: .6; text-decoration: line-through; }
+.pic-mark.ng { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: #5a1a28; color: #ffb3c0; border: 1px solid var(--gold); font-size: 11px; font-weight: 800; line-height: 1; }
+
 .score-table table { width: 100%; border-collapse: collapse; font-size: 15px; }
 .score-table th { font-size: 12px; color: var(--muted); font-weight: 500; }
 .score-table td, .score-table th { padding: 6px 4px; text-align: center; border-bottom: 1px solid var(--line); }

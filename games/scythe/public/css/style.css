@@ -251,6 +251,53 @@ dialog h2:focus-visible { outline: none; }
 .help-body { display: flex; flex-direction: column; gap: 6px; }
 .help-body p { font-size: 13px; }
 
+/* ===== 遊び方の図（help-pictures.js）。地図の切り取り・マットの区画・戦闘カードを、薄い板に載せる ===== */
+.pic { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 4px 0 6px; }
+.pic-stack { flex-direction: column; align-items: stretch; }
+.pic-stack .pic-cap { flex: none; }
+.pic-panel {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    max-width: 100%;
+    padding: 6px;
+    border-radius: 10px;
+    background: var(--bg2);
+    box-shadow: inset 0 0 0 1px var(--line);
+}
+.pic-panel > .pic-note { flex-basis: 100%; }
+.pic-side { flex-wrap: nowrap; }
+.pic-panel.pic-col { flex-direction: column; align-items: flex-start; }
+.pic-col .pic-labeled { align-items: flex-start; }
+.pic-side .pic-cap { flex: 1 1 0; min-width: 0; }
+.pic-labeled { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.pic-row { display: flex; align-items: center; gap: 4px; }
+.pic-note { font-size: 11.5px; font-weight: 700; color: var(--muted); }
+.pic-cap { flex: 1 1 130px; font-size: 13px; line-height: 1.6; }
+.pic-cap b { color: var(--gold); }
+.pic-cap .res-chip { display: inline-flex; align-items: center; gap: 2px; vertical-align: -3px; font-weight: 700; }
+.pic-cap .res-chip i { display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 4px; font-size: 10px; font-style: normal; }
+/* 地図の切り取り（board-svg の大きさの決まりだけ止める） */
+.pic .board-svg.pic-map { display: block; width: auto; max-width: 100%; height: auto; touch-action: auto; border-radius: 6px; }
+.pic-cross circle { fill: #fbe3e1; stroke: var(--accent-deep); stroke-width: .5; }
+.pic-cross path { stroke: var(--accent-deep); stroke-width: .8; stroke-linecap: round; }
+/* マットの区画（画面の mat-row と同じ形。押せないので span） */
+.mat-row.pic-mat { height: 74px; padding: 0; }
+.pic-mat .sec-top { font-size: 10px; padding: 3px 4px; }
+.pic-mat .sec-bottom { font-size: 10px; padding: 2px 4px; }
+.pic-mat .sec { display: flex; flex-direction: column; text-align: left; overflow: hidden; border-radius: 7px; color: var(--ink); }
+/* 戦闘：力の数字と戦闘カード */
+.pic-power { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--f); color: var(--fi); font-size: 16px; box-shadow: 0 0 0 2px #111; }
+.ccard.pic-ccard { display: inline-grid; place-items: center; width: 26px; height: 36px; font-size: 15px; cursor: default; }
+.pic-vs { font-size: 13px; font-weight: 700; color: var(--muted); }
+/* 得点の段（今の段は金の枠） */
+.pic-tiers { display: flex; gap: 4px; }
+.pic-tier { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 4px 6px; border-radius: 6px; font-size: 11.5px; background: rgba(0, 0, 0, .2); }
+.pic-tier b { font-size: 11px; color: var(--muted); }
+.pic-tier.on { box-shadow: 0 0 0 2px var(--gold); background: rgba(230, 184, 74, .16); }
+.pic-tier.on b { color: var(--gold); }
+
 .toast {
     position: fixed; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom)); transform: translateX(-50%);
     background: rgba(20, 15, 8, .92); color: var(--text); padding: 9px 14px; border-radius: 10px; font-size: 13px;

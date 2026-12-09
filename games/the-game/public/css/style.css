@@ -470,6 +470,36 @@ dialog.sheet::backdrop { background: rgba(4, 6, 16, 0.7); }
 .help p, .help li { margin: 0 0 4px; font-size: 14px; line-height: 1.6; }
 .help ul { margin: 0 0 4px; padding-left: 1.3em; }
 
+/* ---------- 遊び方の図（help-pictures.js）。盤と同じ暗い板に、画面と同じカード・山・合図を小さく並べる ---------- */
+.pic { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 8px 0 12px; }
+.pic.pic-stack { flex-direction: column; align-items: flex-start; }
+.pic-stack .pic-cap { flex: none; }
+.pic-panel { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 12px; background: var(--bg); color: var(--ink); flex: none; }
+.pic .card { font-size: 40px; }
+.pic .card.pic-mini { font-size: 18px; vertical-align: -4px; margin-right: 2px; }
+.pic .card.pic-ng { opacity: .45; }
+.pic .card.pic-ok { box-shadow: 0 0 0 2px var(--paper), 0 0.04em 0.08em rgba(0, 0, 0, 0.5); }
+.pic .card.pic-play { transform: translateY(-5px); box-shadow: 0 0 0 2px var(--accent), 0 4px 8px rgba(0, 0, 0, 0.5); }
+.pic-pile { gap: 3px; flex: none; }
+.pic-slot { position: relative; display: block; line-height: 0; }
+.pic-slot .card { display: block; }
+.pic .pile-jump { bottom: -6px; font-size: 10.5px; padding: 2px 5px; }
+.pic .pile-marks { min-height: 0; margin-top: 6px; }
+.pic-item { display: flex; flex-direction: column; align-items: center; gap: 4px; flex: none; }
+.pic-panel .pic-note { color: var(--ink-soft); }
+.pic-note { font-size: 11.5px; font-weight: 800; white-space: nowrap; }
+.pic-arrow { font-size: 18px; font-weight: 800; color: var(--accent); }
+.pic-hand { display: flex; gap: 4px; padding-top: 5px; }
+.pic-hand .card { font-size: 34px; }
+.pic-cap { flex: 1 1 140px; font-size: 13px; line-height: 1.7; }
+.pic-cap svg { width: 14px; height: 14px; vertical-align: -2px; }
+.pic-cap .mark { height: 18px; padding: 0 3px; vertical-align: -4px; }
+.pic-mark { font-weight: 900; }
+.pic-mark.ok { color: #7fe0a8; }
+.pic-mark.ng { color: var(--stop); }
+.pic-cap .pic-mark.ok { color: #1b7a4a; }
+.pic-cap .pic-mark.ng { color: #c2362a; }
+
 @media (max-height: 600px) {
     #play { gap: 4px; }
     .hand { min-height: 72px; padding-top: 8px; }

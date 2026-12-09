@@ -78,16 +78,20 @@
 
     <!-- 遊び方 -->
     <dialog id="help" class="sheet help">
-        <div class="help-body">
+        <div class="help-body" data-help-tabs>
             <h2 tabindex="-1" autofocus>遊び方</h2>
             <h3>目的</h3>
             <p>あやしい薬売りになって、9回の調合で<strong>いちばん点を集めた人の勝ち</strong>です。</p>
             <h3>調合</h3>
             <p>袋から材料を1つずつ引き、鍋の渦にそって、材料の値の数だけ先のマスに置きます。好きなときに<strong>止め</strong>られます。全員が同時に引きます。</p>
+            <div data-pic="draw"></div>
             <p><strong>白（かんしゃく玉）</strong>の合計が<strong>7を超えると爆発</strong>。爆発したら、点か買い物のどちらか一方しかもらえません。</p>
+            <div data-pic="boom"></div>
             <p><strong>フラスコ</strong>が満ちていれば、引いた白を袋に戻せます（爆発させた白は戻せません）。</p>
+            <div data-pic="flask"></div>
             <h3>評価</h3>
             <p>最後に置いた材料の<strong>次のマス</strong>を見ます。</p>
+            <div data-pic="score"></div>
             <ul>
                 <li>爆発せずにいちばん先まで進んだ人は、ボーナスのサイコロを振ります</li>
                 <li>クモ・ゴースト・ドクロガの効果</li>
@@ -96,12 +100,17 @@
                 <li>マスのお金で材料を買う（違う色を2つまで）</li>
                 <li>ルビー2つで、しずくを1マス進める（次からその先に置き始めます）か、フラスコを満たす</li>
             </ul>
+            <div data-pic="buy"></div>
             <h3>ネズミ</h3>
             <p>回の始めに、いちばん点の多い人との差にあるネズミのしっぽの数だけ、しずくの先にネズミが置かれ、そこから置き始めます。</p>
+            <div data-pic="rat"></div>
             <h3>占い</h3>
             <p>毎回、占いカードを1枚めくります。その回だけのルールや、すぐもらえるものがあります。</p>
             <h3>材料</h3>
             <div id="help-ingredients" class="help-ingredients"></div>
+            <p>わかりにくい効果の例です。</p>
+            <div data-pic="red"></div>
+            <div data-pic="spider"></div>
             <h3>移り変わり</h3>
             <p>マンドラゴラは2回目から、ゴーストは3回目から買えます。6回目に、全員の袋に白1が1つ入ります。</p>
             <p>9回目は買い物をせず、お金5につき1点、ルビー2つにつき1点に替えます。同点なら、最後の回に先まで進んだ人の勝ちです。</p>
@@ -113,5 +122,6 @@
 
     <script type="module" src="./js/music.js"></script>
     <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/help-tabs/help-tabs.js"></script>
 </body>
 </html>

@@ -563,6 +563,34 @@ dialog h2:focus-visible { outline: none; }
 .help-list li { display: flex; align-items: center; gap: 10px; font-size: 13px; line-height: 1.5; }
 .help-wonder { flex: none; width: 104px; height: 70px; }
 
+/* ---- 遊び方の図（help-pictures.js）。盤と同じカードと軍事の列を小さく並べる ---- */
+.pic { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 6px 0 12px; padding: 8px; border-radius: 12px; background: var(--panel); border: 1px solid var(--panel-line); }
+.pic.pic-col { flex-direction: column; align-items: stretch; }
+.pic.pic-col .pic-cap { flex: none; }
+.pic-card { display: flex; flex-direction: column; align-items: center; gap: 3px; flex: none; }
+.pic-face { width: 56px; height: 70px; }
+.pic-note { font-size: 11.5px; font-weight: 800; color: var(--muted); white-space: nowrap; display: inline-flex; align-items: center; gap: 2px; }
+.pic-stack { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.pic-arrow { font-size: 18px; font-weight: 800; color: var(--gold); }
+.pic-cap { flex: 1 1 110px; font-size: 13px; line-height: 1.7; }
+.pic-cap .coin, .pic-cap .vp, .pic-note .coin, .pic-act .coin, .pic-act .ico, .pic-who .ico, .pic-cap .ico { --ico: 18px; vertical-align: -4px; }
+.pic-acts { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+.pic-act { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.pic-act > span:last-child { display: inline-flex; align-items: center; gap: 2px; }
+.pic-tag { display: inline-block; min-width: 4.4em; padding: 0 6px; border-radius: 6px; font-size: 12px; font-weight: 800; text-align: center; background: var(--teal-deep); color: #fff; box-shadow: inset 0 0 0 1px var(--teal); }
+.pic-who { display: inline-flex; align-items: center; gap: 2px; padding: 3px 7px; border-radius: 8px; border: 1px solid var(--panel-line); font-size: 12px; font-weight: 800; }
+.pic-pyramid { position: relative; flex: none; }
+.pic-slot { position: absolute; width: 46px; height: 58px; }
+.pic-slot.open { border-radius: 6px; box-shadow: 0 0 0 2px var(--gold); }
+.pic-slot.covered { opacity: .8; }
+.pic-ng-at { position: absolute; z-index: 5; }
+.pic-mark.ng { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: #5a1a28; color: #ffb3c0; border: 1px solid #ff6b81; font-size: 11px; font-weight: 800; line-height: 1; vertical-align: -3px; }
+.pic-track { width: 100%; max-width: 290px; }
+.pic-track .track { height: 20px; }
+.pic-track-ends { display: flex; justify-content: space-between; font-size: 11px; font-weight: 800; color: var(--muted); margin-top: 2px; }
+.pic-sci { display: flex; gap: 3px; color: var(--c-green); --ico: 26px; }
+.pic .token { flex: none; }
+
 .toast {
     position: fixed;
     left: 50%;

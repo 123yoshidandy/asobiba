@@ -91,20 +91,27 @@
 
     <!-- 遊び方 -->
     <dialog id="help" class="sheet help">
-        <div class="help-body">
+        <div class="help-body" data-help-tabs>
             <h2 tabindex="-1" autofocus>遊び方</h2>
             <h3>目的</h3>
             <p><strong>ハート</strong>は1枚1点、<strong>スペードのクイーン</strong>は13点の失点です。取らないように札を出し、だれかが100点に達したとき、失点が一番少ない人の勝ちです。</p>
             <div class="help-pic" id="help-points"></div>
+            <div data-pic="end"></div>
             <h3>渡す</h3>
             <p>配られたら、3枚を選んで渡します。ラウンドごとに、左 → 右 → 向かい → 渡さない、をくり返します。</p>
+            <div data-pic="pass"></div>
             <h3>出す</h3>
             <p>クラブの2を持つ人から始め、時計回りに1枚ずつ出します。最初に出されたスートを持っていれば、それを出します。なければ何を出してもかまいません。</p>
+            <div data-pic="follow"></div>
             <p>最初のスートの一番高い札（A が最強）を出した人が4枚を取り、次を始めます。</p>
+            <div data-pic="trick"></div>
             <h3>決まり</h3>
             <p>最初のトリックでは、ハートとスペードのクイーンは出せません。ハートが一度出されるまで、ハートで始めることはできません。</p>
-            <h3>シュート・ザ・ムーン</h3>
+            <div data-pic="first"></div>
+            <div data-pic="broken"></div>
+            <h3 data-tab="シュート">シュート・ザ・ムーン</h3>
             <p>ハート13枚とスペードのクイーンを1人で全部取ったら、その人は0点、ほかの全員が26点になります。</p>
+            <div data-pic="shoot"></div>
             <h3>操作</h3>
             <p>札を押して選び、もう一度押すか「出す」で出します。出せない札は暗くなります。</p>
         </div>
@@ -115,5 +122,6 @@
 
     <script type="module" src="./js/music.js"></script>
     <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/help-tabs/help-tabs.js"></script>
 </body>
 </html>

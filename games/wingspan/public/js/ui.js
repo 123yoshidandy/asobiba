@@ -19,6 +19,7 @@ import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { currentUser, recordResult, outcomeFromWinners } from './netplay/user-stats.js';
 import { getServerUrl, GAME } from './online-config.js';
 import * as Motion from './motion/motion.js';
+import { renderHelpPictures } from './help-pictures.js';
 
 const $ = (id) => document.getElementById(id);
 const SETTINGS_KEY = 'wingspan.settings';
@@ -44,6 +45,7 @@ const sameRef = (a, b) => a && b && a.h === b.h && a.i === b.i;
 export default class UI {
     constructor() {
         installSymbols($('symbols'));
+        renderHelpPictures($('help'));
         this.settings = { cpus: 2, level: 'normal', ...store.load(SETTINGS_KEY) };
         if (![1, 2, 3, 4].includes(this.settings.cpus)) this.settings.cpus = 2;
         this.settings.level = normalizeLevel(this.settings.level);

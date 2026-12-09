@@ -203,6 +203,30 @@ dialog .buttons { flex: none; display: flex; justify-content: center; gap: 12px;
 .help-body { font-size: 14px; line-height: 1.6; }
 .help-body p { margin: 4px 0; }
 .help-body ul { margin: 4px 0; padding-left: 1.2em; }
+
+/* ===== 遊び方の図（help-pictures.js）。画面と同じダイス・宣言の札・盤のマスを、フェルトの板に載せる ===== */
+.pic { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 8px 0 12px; }
+.pic-stack { flex-direction: column; align-items: flex-start; }
+.pic-stack .pic-cap { flex: none; }
+.pic-panel { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 8px 10px; border-radius: 12px; background: rgba(0, 0, 0, .25); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .1); }
+.pic-note { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 800; color: var(--muted); }
+.pic-note .bid, .pic-cap .bid { font-size: 13px; padding: 1px 6px 1px 2px; }
+.pic-note .bid .die, .pic-cap .bid .die { --d: 17px; border-radius: 4px; }
+.pic-cap { flex: 1 1 130px; font-size: 13.5px; line-height: 1.75; }
+.pic-cap b { color: var(--gold); }
+.pic-hands { display: grid; gap: 4px; }
+.pic-hand { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
+.pic-hand > span:first-child { width: 3.6em; }
+.pic-dice { display: flex; gap: 4px; }
+/* 宣言に合うダイスは金の枠、合わないダイスは薄く（印を付けるのは画面の .hit・.miss と同じ） */
+.pic-lift { gap: 6px; padding-top: 6px; }
+.pic .die.sel { transform: translateY(-5px); }
+.pic-board { grid-template-columns: repeat(7, 32px); padding: 4px; }
+.pic-board .field { height: 30px; font-size: 13px; }
+.pic-result { display: flex; align-items: baseline; gap: 10px; font-size: 13px; }
+.pic-result > span:first-child { width: 4.6em; color: var(--muted); }
+.pic-result b { color: var(--gold); }
+.pic-result .pic-loss { color: #ff8a7a; }
 .log-list { margin: 0; padding: 0 0 0 1.6em; font-size: 13px; line-height: 1.55; }
 
 .toast { position: fixed; left: 50%; bottom: calc(130px + env(safe-area-inset-bottom)); transform: translateX(-50%); padding: 8px 16px; border-radius: 999px; background: rgba(0, 0, 0, .8); color: #fff; font-size: 14px; opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 60; }

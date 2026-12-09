@@ -533,6 +533,29 @@ dialog h2:focus-visible { outline: none; }
 .help-body { overflow-y: auto; overscroll-behavior: contain; touch-action: pan-x pan-y; padding-right: 4px; }
 .help-body p { margin: 2px 0 6px; font-size: 14px; line-height: 1.65; }
 .help-body strong { color: var(--gold); }
+/* ---------- 遊び方の図（help-pictures.js）。画面と同じカードを少し小さくして並べる ---------- */
+.pic { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 8px 0 12px; padding: 8px; border-radius: 12px; background: var(--panel); box-shadow: inset 0 0 0 1px var(--panel-line); }
+.pic .card.char, .pic .card.district, .pic .card.back { --w: 48px; }
+.pic .card.district.mini { --w: 31px; }
+.pic .card.district.pic-keep, .pic .card.pic-hit { box-shadow: 0 0 0 3px var(--gold), 0 2px 4px rgba(0, 0, 0, .45); transform: translateY(-3px); }
+.pic .card.pic-dead { filter: grayscale(.9) brightness(.6); }
+.pic-hand { display: flex; gap: 4px; }
+.pic .pic-hand .card.district.mini { margin: 0 -1px; }
+.pic-unit { display: flex; flex-direction: column; align-items: center; gap: 3px; flex: none; }
+.pic-stack { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.pic-line { display: flex; align-items: center; gap: 6px; }
+.pic-lead { font-size: 12px; color: var(--gold); min-width: 3em; }
+.pic-note { font-size: 11.5px; font-weight: 800; color: var(--muted); }
+.pic-unit .pic-note { white-space: nowrap; }
+.pic-arrow { font-size: 18px; font-weight: 800; color: var(--gold); }
+.pic-arrow.ng { color: #ff9a8a; }
+.pic-cap { flex: 1 1 110px; font-size: 13px; line-height: 1.7; }
+.pic-cap b { color: var(--gold); }
+.pic-mark { font-size: 12px; font-weight: 800; }
+.pic-mark.ok { color: #9fdc9a; }
+.pic-mark.ng { color: #ffb3a6; }
+.pic .coin { vertical-align: -4px; }
+
 .help-roles { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
 .help-roles li { display: flex; align-items: center; gap: 10px; font-size: 13px; line-height: 1.5; }
 .help-specials { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; font-size: 13px; line-height: 1.5; }

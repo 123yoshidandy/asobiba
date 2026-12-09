@@ -124,7 +124,7 @@
         <div class="dialog-body" tabindex="-1" autofocus>
             <div class="dialog-head"><h2>遊び方</h2><button type="button" class="icon-button close" aria-label="閉じる" data-close>
                 <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
-            <div id="help" class="help">
+            <div id="help" class="help" data-help-tabs>
                 <p>場に並んだカードから、<b>セット</b>になる3枚を見つけて取ります。早い者勝ちです。</p>
                 <h3>カード</h3>
                 <p>カードには4つの特徴があり、それぞれ3通りです。</p>
@@ -134,16 +134,24 @@
                     <li><b>塗り</b>：塗り・しま・白抜き</li>
                     <li><b>色</b>：朱・緑・青</li>
                 </ul>
+                <div data-pic="traits"></div>
                 <h3>セット</h3>
                 <p>3枚の組で、4つの特徴のどれも「3枚とも同じ」か「3枚とも違う」ならセットです。1つでも「2枚だけ同じ」があればセットではありません。</p>
                 <div class="example"><div id="help-set" class="example-cards"></div><p class="example-note ok">セット：数も形も塗りも色も、全部違う</p></div>
                 <div class="example"><div id="help-set2" class="example-cards"></div><p class="example-note ok">セット：数と形と塗りは同じ、色は全部違う</p></div>
                 <div class="example"><div id="help-miss" class="example-cards"></div><p class="example-note ng">セットではない：色が2枚だけ同じ</p></div>
+                <div data-pic="check"></div>
                 <h3>進み方</h3>
                 <ul>
                     <li>12枚が並んで始まります。カードを3枚タップすると、その3枚を取りにいきます</li>
                     <li>セットなら1点。空いた所に山札から足します</li>
+                </ul>
+                <div data-pic="take"></div>
+                <ul>
                     <li>セットでなければ1点減り、3秒は取れません</li>
+                </ul>
+                <div data-pic="wrong"></div>
+                <ul>
                     <li>場にセットがないときは、自動で3枚足します</li>
                     <li>山札がなくなり、場にセットが残っていなければ終わりです</li>
                 </ul>
@@ -153,7 +161,7 @@
                     <li><b>CPU 対戦</b>：CPU と早い者勝ち。点の多い人の勝ち。ヒントを使うと1点減ります</li>
                     <li><b>オンライン</b>：同じ場を見て早い者勝ち。サーバーに先に届いた組が取ります</li>
                 </ul>
-                <h3>遊び方（ルールの変わる遊び）</h3>
+                <h3 data-tab="変わる遊び">遊び方（ルールの変わる遊び）</h3>
                 <p>タイトル画面（オンラインはロビー）で選びます。どのモードでも遊べます。ベストは遊び方ごとに残ります。</p>
                 <ul>
                     <li><b>ふつう</b>：上のルールのとおり、山札がなくなるまで</li>
@@ -162,6 +170,7 @@
                 </ul>
                 <h3>コツ</h3>
                 <p>2枚を決めれば、セットになる3枚目は1通りに決まります。「この2枚なら3枚目は…」と探すと速くなります。</p>
+                <div data-pic="third"></div>
             </div>
         </div>
     </dialog>
@@ -193,5 +202,6 @@
 
     <script type="module" src="./js/music.js"></script>
     <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/help-tabs/help-tabs.js"></script>
 </body>
 </html>

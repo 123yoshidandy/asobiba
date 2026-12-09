@@ -499,6 +499,19 @@ details.gen[open] .gen-title::before {
     font-size: 0.74rem;
 }
 
+/* ---- 遊び方の図（help-pictures.js）。図鑑と同じマスで、小さな場面を描く ---- */
+
+.pic { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 10px 0; }
+.pic-panel { display: flex; align-items: center; gap: 4px; }
+.pic .card { width: 78px; min-height: 100px; flex: none; }
+.pic .card-dot { width: 32px; height: 32px; margin: 8px 0; }
+.pic-labeled { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.pic-input { padding: 6px 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--panel); font-size: 0.8rem; white-space: nowrap; }
+.pic-note { font-size: 0.72rem; font-weight: 700; color: var(--muted); }
+.pic-arrow { font-size: 16px; font-weight: 800; color: var(--accent); }
+.pic-cap { flex: 1 1 130px; font-size: 0.85rem; line-height: 1.6; }
+.pic-cap b { color: var(--accent); }
+
 /* ---- ダイアログ ---- */
 
 .modal {

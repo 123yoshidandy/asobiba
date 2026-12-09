@@ -337,6 +337,19 @@ dialog h2:focus-visible { outline: none; }
 .mini-row .prop { --cw: 36px; --ch: 50px; }
 .mini-row .check { --kw: 48px; --kh: 29px; }
 .mini-pair { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+/* ---- 遊び方の図（help-pictures.js）。画面と同じ物件・小切手・コインの印を小さくして並べる ---- */
+.pic { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 8px; margin: 6px 0 10px; padding: 8px; border-radius: 12px; background: var(--panel); border: 1px solid var(--panel-line); }
+.pic .prop { --cw: 38px; --ch: 53px; }
+.pic .check { --kw: 56px; --kh: 34px; }
+.pic-card { display: flex; flex-direction: column; align-items: center; gap: 4px; flex: none; }
+.pic-col { display: flex; flex-direction: column; align-items: center; gap: 3px; flex: none; }
+.pic-row { display: inline-flex; gap: 4px; }
+.pic .prop.pic-pick { box-shadow: 0 0 0 3px var(--accent), 0 2px 5px rgba(0, 0, 0, .45); transform: translateY(-3px); }
+.pic-note { font-size: 11.5px; font-weight: 800; color: var(--muted); white-space: nowrap; }
+.pic-arrow { flex: none; font-size: 18px; font-weight: 800; color: var(--accent); }
+.pic-cap { flex: 1 1 130px; font-size: 13px; line-height: 1.7; }
+.pic-cap b { color: var(--accent); }
+.pic-mark.ng { display: inline-block; padding: 0 5px; border-radius: 6px; font-size: 12px; font-weight: 800; color: #ff9a8a; border: 1px solid #ff9a8a; }
 .mini-bid { display: inline-flex; align-items: center; gap: 2px; margin-left: 6px; color: var(--coin); font-size: 16px; align-self: center; }
 
 .toast {

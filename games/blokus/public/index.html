@@ -114,7 +114,7 @@
     <!-- 遊び方 -->
     <dialog id="help" class="sheet help">
         <h2 tabindex="-1" autofocus>遊び方</h2>
-        <div class="help-body">
+        <div class="help-body" data-help-tabs>
             <h3>目的</h3>
             <p>自分の色のピース21個（1〜5マス、合わせて89マス）を、盤にできるだけ多く置きます。</p>
             <h3>置き方</h3>
@@ -125,7 +125,9 @@
                 <li>ほかの色とは、辺で接してもよい</li>
                 <li>置けなくなった色は、そこで終わり。どの色も置けなくなったらゲームの終わり</li>
             </ul>
-            <div class="help-figure" id="help-figure" aria-hidden="true"></div>
+            <div data-pic="first"></div>
+            <div data-pic="touch"></div>
+            <div data-pic="others"></div>
             <h3>人数</h3>
             <ul>
                 <li>4人：1人1色</li>
@@ -137,6 +139,7 @@
                 <li>基本：残ったピースのマスの数が少ない人の勝ち</li>
                 <li>上級：残り1マスにつき−1点。全部置けたら+15点、最後に置いたのが1マスのピースなら、さらに+5点</li>
             </ul>
+            <div data-pic="score"></div>
             <h3>操作</h3>
             <ul>
                 <li>下のピースを押して選ぶ。盤の上で指を動かすとピースが動き、押したマスに寄せられる</li>
@@ -151,5 +154,6 @@
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
     <script type="module" src="./js/music.js"></script>
     <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/help-tabs/help-tabs.js"></script>
 </body>
 </html>

@@ -108,25 +108,35 @@
 
     <!-- 遊び方 -->
     <dialog id="help" class="sheet help">
-        <div class="help-body">
+        <div class="help-body" data-help-tabs>
             <h2 tabindex="-1" autofocus>遊び方</h2>
             <h3>目的</h3>
             <p>15個の駒をすべて自分の<strong>インナーボード</strong>（右下の 1〜6）に集め、先に盤の外へ出し切った（ベアオフした）人がゲームに勝ちます。あなたは白で、24 から 1 へ向かって進みます。</p>
+            <div data-pic="board"></div>
             <h3>動かし方</h3>
             <ul class="help-list">
                 <li>ダイスを2つ振り、出た目の数だけ駒を進めます。1個の駒で2つの目を続けて使っても、2個の駒に分けてもかまいません。<strong>ゾロ目は4回</strong>動かせます</li>
+            </ul>
+            <div data-pic="move"></div>
+            <ul class="help-list">
                 <li>相手の駒が<strong>2個以上</strong>あるポイントには止まれません</li>
+            </ul>
+            <div data-pic="block"></div>
+            <ul class="help-list">
                 <li>使える目は<strong>できるだけ多く使います</strong>。片方の目しか使えず、どちらでも使えるときは<strong>大きい目</strong>を使います。動かせなければ相手の番です</li>
                 <li>最初は1個ずつ振り、大きい目を出した人がその2つの目で動かします</li>
             </ul>
             <h3>ヒットとバー</h3>
             <p>駒が1個だけのポイント（<strong>ブロット</strong>）に止まると、相手の駒を打って<strong>バー</strong>（真ん中の帯）に送れます。バーに駒がある人は、先にそれを相手のインナーボードへ入れないと、ほかの駒を動かせません。</p>
+            <div data-pic="hit"></div>
             <h3>ベアオフ</h3>
             <p>15個すべてがインナーボードに入ったら、目の数のポイントから駒を外へ出せます。目より大きい数のポイントに駒がなければ、いちばん高いポイントの駒を出せます。</p>
+            <div data-pic="bearoff"></div>
             <h3>勝ちの点数</h3>
             <p>ふつうの勝ちは1点。負けた人が1個もベアオフしていなければ<strong>ギャモン</strong>で2点、さらにバーか勝った人のインナーボードに駒が残っていれば<strong>バックギャモン</strong>で3点です。</p>
-            <h3>ダブリングキューブとマッチ</h3>
+            <h3 data-tab="ダブリング">ダブリングキューブとマッチ</h3>
             <p>決めた点数を先に取った人がマッチの勝ちです。自分の番のダイスを振る前に<strong>ダブル</strong>を提案できます。相手は<strong>受ける</strong>（ゲームの点が2倍になり、次にダブルできるのは受けた人）か、<strong>降りる</strong>（今の点で負け）を選びます。どちらかが初めてマッチの1点前になった次のゲームは、ダブルできません（クロフォード・ルール）。</p>
+            <div data-pic="cube"></div>
             <h3>画面</h3>
             <p>動かせる駒の上の輪が光ります。駒を押すと、行き先に<strong>使う目の数</strong>が出るので、押して動かします。「取り消し」でその番の動きを1つずつ戻し、「決定」で番を終えます。下の数字は<strong>ピップ数</strong>（ベアオフまでに要る目の合計）です。電球のボタンで、おすすめの手（動かす駒の点の番号と行き先）が出ます。一覧のボタンで、これまでの記録を見られます。</p>
         </div>
@@ -137,5 +147,6 @@
 
     <script type="module" src="./js/music.js"></script>
     <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/help-tabs/help-tabs.js"></script>
 </body>
 </html>

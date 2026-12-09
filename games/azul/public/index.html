@@ -170,47 +170,52 @@
     <dialog id="help-dialog" class="sheet help">
         <div class="sheet-body" tabindex="-1" autofocus>
             <h2 class="sheet-title">遊び方</h2>
-            <section>
-                <h3>目的</h3>
-                <p>工房からタイルを集めて自分の壁に並べ、点を稼ぎます。ゲームの終わりにいちばん点の高い人の勝ちです。</p>
-            </section>
-            <section>
-                <h3>手番</h3>
-                <p>工房か中央から、<b>1色を全部</b>取ります。工房の残りのタイルは中央へ移ります。</p>
-                <p>その回で中央から最初に取った人は、先手マーカー <svg class="inline-tile"><use href="#tile-first"/></svg> も受け取って床に置きます。次のラウンドはその人から始めます。</p>
-            </section>
-            <section>
-                <h3>置き方</h3>
-                <p>取ったタイルは、左のパターンラインの1段に置きます（1段目は1枚、5段目は5枚まで）。</p>
-                <ul>
-                    <li>1つの段には同じ色だけ</li>
-                    <li>壁の同じ段にもうある色は、その段に置けない</li>
-                    <li>入りきらない分は床へ。床は1枚ごとに失点（−1 −1 −2 −2 −2 −3 −3）</li>
-                </ul>
-            </section>
-            <section>
-                <h3>ラウンドの終わり</h3>
-                <p>工房と中央が空になったら、埋まった段から1枚ずつ、壁の同じ色の場所へ移します。残りは箱へ戻ります。埋まっていない段は、そのまま次のラウンドへ持ち越します。</p>
-                <div class="help-example">
-                    <div id="help-wall" class="help-wall"></div>
-                    <p>置いたタイルから縦横につながった数が点になります。つながりがなければ1点。例：横に3枚、縦に4枚なら <b>3 + 4 = 7点</b>。</p>
-                </div>
-                <p>最後に床の失点を引きます（0点より下にはなりません）。</p>
-            </section>
-            <section>
-                <h3>ゲームの終わり</h3>
-                <p>誰かの壁で横1列がそろったラウンドで終わります。ボーナスを足して順位を決めます。</p>
-                <ul>
-                    <li>横1列：+2点</li>
-                    <li>縦1列：+7点</li>
-                    <li>同じ色5枚：+10点</li>
-                </ul>
-                <p>同点なら、横の列が多い方が上です。</p>
-            </section>
-            <section>
-                <h3>コツ</h3>
-                <p>壁の中央寄りにまとめて置くと、つながりで点が伸びます。取りすぎて床に落とすと失点がかさむので、相手が欲しい色を残さない取り方も考えてみてください。迷ったら上の電球のボタンを押すと、おすすめのタイルを選び、置く段を光らせます。</p>
-            </section>
+            <div data-help-tabs>
+                <section>
+                    <h3>目的</h3>
+                    <p>工房からタイルを集めて自分の壁に並べ、点を稼ぎます。ゲームの終わりにいちばん点の高い人の勝ちです。</p>
+                    <div data-pic="board"></div>
+                </section>
+                <section>
+                    <h3>手番</h3>
+                    <p>工房か中央から、<b>1色を全部</b>取ります。工房の残りのタイルは中央へ移ります。</p>
+                    <div data-pic="take"></div>
+                    <p>その回で中央から最初に取った人は、先手マーカー <svg class="inline-tile"><use href="#tile-first"/></svg> も受け取って床に置きます。次のラウンドはその人から始めます。</p>
+                    <div data-pic="first"></div>
+                </section>
+                <section>
+                    <h3>置き方</h3>
+                    <p>取ったタイルは、左のパターンラインの1段に置きます（1段目は1枚、5段目は5枚まで）。</p>
+                    <div data-pic="place"></div>
+                    <ul>
+                        <li>1つの段には同じ色だけ</li>
+                        <li>壁の同じ段にもうある色は、その段に置けない</li>
+                        <li>入りきらない分は床へ。床は1枚ごとに失点（−1 −1 −2 −2 −2 −3 −3）</li>
+                    </ul>
+                    <div data-pic="ng"></div>
+                </section>
+                <section>
+                    <h3 data-tab="ラウンド終了">ラウンドの終わり</h3>
+                    <p>工房と中央が空になったら、埋まった段から1枚ずつ、壁の同じ色の場所へ移します。残りは箱へ戻ります。埋まっていない段は、そのまま次のラウンドへ持ち越します。</p>
+                    <div data-pic="move"></div>
+                    <div class="help-example">
+                        <div id="help-wall" class="help-wall"></div>
+                        <p>置いたタイルから縦横につながった数が点になります。つながりがなければ1点。例：横に3枚、縦に4枚なら <b>3 + 4 = 7点</b>。</p>
+                    </div>
+                    <p>最後に床の失点を引きます（0点より下にはなりません）。</p>
+                    <div data-pic="floor"></div>
+                </section>
+                <section>
+                    <h3 data-tab="ゲーム終了">ゲームの終わり</h3>
+                    <p>誰かの壁で横1列がそろったラウンドで終わります。ボーナスを足して順位を決めます。</p>
+                    <div data-pic="bonus"></div>
+                    <p>同点なら、横の列が多い方が上です。</p>
+                </section>
+                <section>
+                    <h3>コツ</h3>
+                    <p>壁の中央寄りにまとめて置くと、つながりで点が伸びます。取りすぎて床に落とすと失点がかさむので、相手が欲しい色を残さない取り方も考えてみてください。迷ったら上の電球のボタンを押すと、おすすめのタイルを選び、置く段を光らせます。</p>
+                </section>
+            </div>
             <div class="sheet-buttons">
                 <button type="button" class="btn btn-primary" data-action="close-help">閉じる</button>
             </div>
@@ -219,5 +224,6 @@
 
     <script type="module" src="./js/music.js"></script>
     <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/help-tabs/help-tabs.js"></script>
 </body>
 </html>

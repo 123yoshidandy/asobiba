@@ -101,20 +101,27 @@
     <!-- 遊び方 -->
     <dialog id="help" class="sheet help">
         <h2 tabindex="-1" autofocus>遊び方</h2>
-        <div class="help-body">
+        <div class="help-body" data-help-tabs>
             <h3>目的</h3>
             <p>3ラウンドで、すしを取って点を集めます。合計点の多い人の勝ち（同点ならプリンの多い人）。</p>
             <h3>番の流れ</h3>
             <p>全員が同時に手札から1枚を選び、そろったら表にして自分の前に置きます。残りの手札は次の人へ渡し、渡された手札からまた1枚選びます。手札がなくなったらラウンドの終わりです。</p>
+            <div data-pic="flow"></div>
             <p>手札を配る枚数：2人10枚・3人9枚・4人8枚・5人7枚。</p>
             <h3>札</h3>
             <ul class="help-cards" id="help-cards"></ul>
+            <div data-pic="sets"></div>
+            <div data-pic="dumpling"></div>
             <h3>巻き寿司</h3>
             <p>ラウンドの終わりに、巻き寿司の数（●）が最多の人に6点、2番目に3点。同点は等分（端数は切り捨て）。最多が同点なら、2番目の点はありません。</p>
+            <div data-pic="maki"></div>
             <h3>プリン</h3>
             <p>プリンはゲームの終わりまで残し、最多の人に6点、最少の人（0枚も含む）に−6点。同点は等分。全員同じなら点なし。2人のときは減点しません。</p>
+            <div data-pic="pudding"></div>
             <h3>わさびと箸</h3>
             <p>わさびのあとに取ったにぎりは、わさびに載って3倍。箸が前にあれば、あとの番に「箸」を押して2枚を取れます。使った箸は手札に戻り、次の人へ渡ります。</p>
+            <div data-pic="wasabi"></div>
+            <div data-pic="chopsticks"></div>
         </div>
         <div class="buttons"><button class="btn secondary" data-close>閉じる</button></div>
     </dialog>
@@ -122,5 +129,6 @@
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
     <script type="module" src="./js/music.js"></script>
     <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/help-tabs/help-tabs.js"></script>
 </body>
 </html>

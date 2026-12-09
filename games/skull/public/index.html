@@ -98,18 +98,32 @@
 
     <!-- 遊び方 -->
     <dialog id="help" class="sheet help">
-        <div class="help-body">
+        <div class="help-body" data-help-tabs>
             <h2 tabindex="-1" autofocus>遊び方</h2>
             <h3>目的</h3>
             <p>挑戦に<strong>2回成功</strong>するか、<strong>最後の1人</strong>になれば勝ちです。各自、<span id="help-discs" class="help-discs"></span> 花3枚とドクロ1枚の札と、コースターを持ちます。</p>
-            <h3>ラウンドの流れ</h3>
+            <h3 data-tab="流れ">ラウンドの流れ</h3>
             <ul class="help-list">
                 <li>全員が手札から1枚を伏せます</li>
                 <li>手番には、<strong>もう1枚伏せる</strong>か、<strong>挑戦</strong>する（めくる枚数を宣言する）。手札がなければ挑戦します</li>
+            </ul>
+            <div data-pic="place"></div>
+            <div data-pic="add"></div>
+            <ul class="help-list">
                 <li>挑戦が始まったら、順に<strong>より大きな数に上げる</strong>か<strong>パス</strong>（そのラウンドは降りる）。1人だけ残るか、伏せた札の合計まで上がったら終わり</li>
+            </ul>
+            <div data-pic="bid"></div>
+            <ul class="help-list">
                 <li>いちばん大きな数を宣言した人が、まず<strong>自分の山を上から全部</strong>めくり、それから<strong>ほかの人の山の上から</strong>好きにめくります</li>
+            </ul>
+            <div data-pic="flip"></div>
+            <ul class="help-list">
                 <li>宣言の数だけ花が出たら<strong>成功</strong>：コースターを裏返します（2回目で勝ち）</li>
                 <li>ドクロが出たら<strong>失敗</strong>：ほかの人のドクロなら、札が1枚、見ずに取り除かれます。自分のドクロなら、自分で選んで1枚取り除きます。札がなくなったら脱落です</li>
+            </ul>
+            <div data-pic="win"></div>
+            <div data-pic="fail"></div>
+            <ul class="help-list">
                 <li>次のラウンドは挑戦した人から（脱落したら、ドクロの持ち主から。自分のドクロで脱落したら、次の人から）</li>
             </ul>
             <h3>画面</h3>
@@ -125,5 +139,6 @@
 
     <script type="module" src="./js/music.js"></script>
     <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/help-tabs/help-tabs.js"></script>
 </body>
 </html>

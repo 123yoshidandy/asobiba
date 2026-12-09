@@ -14,6 +14,7 @@ import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-stats.js';
 import { getServerUrl } from './online-config.js';
 import LocalGameController, { loadSavedGame, clearSavedGame } from './game-controller.js';
+import { renderHelpPictures as renderScenes } from './help-pictures.js';
 import { symbolsSvg, suitIcon, cardHtml } from './art.js';
 import { fly, rectOf, reducedMotion } from './animator.js';
 import * as Motion from './motion/motion.js';
@@ -227,6 +228,7 @@ export default class UI {
 
     renderHelpPictures() {
         $('#help-points').innerHTML = `<div class="mini-row">${cardHtml('7H')}<span class="mini-pts">1点</span>${cardHtml(QUEEN)}<span class="mini-pts">13点</span></div>`;
+        renderScenes($('#help'));
     }
 
     // ---- 操作 ----

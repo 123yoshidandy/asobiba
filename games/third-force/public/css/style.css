@@ -237,6 +237,32 @@ a.link { display: inline-flex; align-items: center; min-height: 44px; color: var
 .help table { border-collapse: collapse; font-size: 12px; width: 100%; }
 .help td, .help th { border-bottom: 1px solid var(--line); padding: 2px 3px; text-align: center; }
 .help th:first-child, .help td:first-child { text-align: left; }
+
+/* ===== 遊び方の図（help-pictures.js）。画面と同じ兵器の絵と戦術の行で、小さな場面を描く ===== */
+.pic { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 6px 0 10px; }
+.pic-stack { flex-direction: column; align-items: stretch; }
+.pic-panel { display: flex; align-items: center; gap: 6px; }
+.pic-col { flex-direction: column; align-items: stretch; }
+.pic-field { display: block; max-width: 100%; height: auto; }
+.pic-ground { fill: #3b4a3a; }
+.pic-base.own { fill: var(--own); }
+.pic-base.enemy { fill: var(--enemy); }
+.pic-band { fill: rgba(232, 176, 74, .18); stroke: rgba(232, 176, 74, .6); stroke-dasharray: 4 3; }
+.pic-shot { stroke: var(--accent); stroke-width: 2; stroke-dasharray: 4 3; }
+.pic-hit { fill: #ffd0c8; font-size: 12px; font-weight: 800; }
+.pic-no { fill: #ffb08a; font-size: 14px; font-weight: 800; }
+.pic-rule { min-height: 40px; padding: 6px 8px; }
+.pic-rule.hit { outline: 2px solid var(--accent); outline-offset: 1px; }
+.pic-rule.miss { opacity: .75; }
+.pic-rule.skip { opacity: .4; }
+.pic-rule .chip { font-size: 12px; }
+.pic-mark { flex: none; font-size: 12px; font-weight: 800; color: var(--accent); }
+.pic-rule.miss .pic-mark { color: #ffb08a; }
+.pic-money { position: relative; height: 22px; border-radius: 8px; background: rgba(255, 255, 255, .08); overflow: hidden; }
+.pic-money span { position: absolute; inset: 0 auto 0 0; background: rgba(232, 176, 74, .45); }
+.pic-money b { position: relative; display: block; padding: 0 8px; font-size: 12px; line-height: 22px; }
+.pic-cap { font-size: 13.5px; line-height: 1.6; }
+.pic-cap b { color: var(--accent); }
 .dialog form { margin: 12px 0 0; }
 .dialog form .buttons { margin-top: 12px; }
 .share-url { width: 100%; padding: 10px; border-radius: 10px; border: 1px solid var(--line); background: rgba(0, 0, 0, .3); color: var(--ink); font-size: 14px; margin-bottom: 12px; user-select: text; -webkit-user-select: text; }

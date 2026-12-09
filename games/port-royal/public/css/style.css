@@ -290,6 +290,24 @@ dialog h2:focus-visible { outline: none; }
 .help-list li { display: flex; align-items: flex-start; gap: 10px; font-size: 13px; line-height: 1.5; }
 .help-icon { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 8px; background: var(--paper); color: #4a3a22; --ico: 22px; }
 
+/* ---------- 遊び方の図（help-pictures.js）。画面と同じカードを港と同じ大きさで並べる ---------- */
+.pic { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 8px 0 12px; padding: 8px; border-radius: 12px; background: var(--panel); }
+.pic-cap { flex: 1 1 140px; font-size: 13px; line-height: 1.7; }
+.pic-cap .coin, .pic-cap .vp { font-size: 13px; vertical-align: -4px; }
+.pic-note { font-size: 11px; font-weight: 800; color: var(--muted); white-space: nowrap; }
+.pic-arrow { font-size: 18px; font-weight: 800; color: var(--gold); }
+.pic-cards { display: flex; align-items: flex-start; gap: 6px; flex: none; }
+.pic-cards > .pic-arrow { align-self: center; margin-top: -14px; }
+.pic-card { display: flex; flex-direction: column; align-items: center; gap: 3px; flex: none; }
+.pic-slot { width: 72px; height: 100px; }
+.pic-card.small .pic-slot { width: 44px; height: 60px; }
+.pic-card.pic-bad .pic-slot { border-radius: 7px; box-shadow: 0 0 0 3px #ff8a7a; transform: translateY(-3px); }
+.pic-card.pic-gone .pic-slot { opacity: .55; transform: rotate(-6deg); }
+.pic-inline { --ico: 16px; vertical-align: -3px; margin-right: 2px; }
+.pic-pay { display: flex; flex-direction: column; align-items: center; gap: 3px; flex: none; }
+.pic-tag { display: inline-block; padding: 0 6px; border-radius: 6px; font-size: 12px; font-weight: 800; }
+.pic-tag.out { background: #5a1a14; color: #ffb3a8; border: 1px solid #ff8a7a; }
+
 .toast {
     position: fixed;
     left: 50%;

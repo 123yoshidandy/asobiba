@@ -455,6 +455,26 @@ dialog h2:focus-visible, dialog .detail-body:focus-visible { outline: none; }
 .help-cards strong { color: var(--gold); }
 .help-cards .line { display: block; }
 
+/* ---------- 遊び方の図（help-pictures.js）。カードの中の絵の入れ物も .pic（span）なので div.pic に限る ---------- */
+div.pic { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 4px 0 12px; }
+.pic-panel { display: flex; align-items: center; gap: 6px; padding: 8px; border-radius: 10px; background: rgba(5, 9, 26, .55); box-shadow: inset 0 0 0 1px var(--panel-line); }
+.pic-card { flex: none; display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.pic-panel .card { --w: 64px; }
+.pic-panel .pic-pick { box-shadow: inset 0 0 0 2px var(--fc), 0 0 0 2px var(--gold); transform: translateY(-3px); }
+.pic-panel .pic-ally .fx.ally, .pic-panel .pic-scrap .fx.scrap { box-shadow: inset 0 0 0 2px var(--gold); }
+.pic-off-wrap { position: relative; }
+.pic-panel .pic-off { opacity: .45; filter: grayscale(.8); }
+.pic-mark.ng { position: absolute; inset: 0; display: grid; place-items: center; font-size: 28px; font-weight: 900; color: #ff8f84; text-shadow: 0 1px 3px #000; }
+.pic-note { font-size: 11px; font-weight: 800; color: var(--muted); white-space: nowrap; }
+.pic-arrow { font-size: 18px; font-weight: 800; color: var(--gold); }
+.pic-plus { font-size: 16px; font-weight: 800; color: var(--muted); }
+.pic-pool { display: flex; gap: 3px; font-size: 15px; }
+.pic-panel > .fx-c { font-size: 15px; }
+/* 画面の権威（.stats .authority）と同じ見た目 */
+.pic-auth { min-width: 34px; padding: 1px 7px; border-radius: 9px; color: #fff; background: linear-gradient(#4cc26f, #2c8a49); font-size: 16px; font-weight: 800; text-align: center; line-height: 1.3; }
+.pic-cap { flex: 1 1 140px; font-size: 13px; line-height: 1.7; }
+.help-body .pic-cap .fx-t, .help-body .pic-cap .fx-c { font-size: 11px; }
+
 .toast {
     position: fixed;
     left: 50%;

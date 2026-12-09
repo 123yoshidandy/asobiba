@@ -331,6 +331,34 @@ dialog h2:focus-visible { outline: none; }
 
 .help-body { overflow-y: auto; overscroll-behavior: contain; touch-action: pan-x pan-y; padding-right: 4px; }
 .help-body p { margin: 2px 0 6px; font-size: 14px; line-height: 1.65; }
+/* ---------- 遊び方の図（help-pictures.js）。画面と同じ札を小さくして並べる ---------- */
+.pic { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 8px 0 12px; padding: 8px; border-radius: 12px; background: var(--panel); box-shadow: inset 0 0 0 1px var(--panel-line); }
+.pic .card.small { --w: 46px; }
+.pic .card.pic-pick { transform: translateY(-4px); box-shadow: 0 2px 4px rgba(0, 0, 0, .4), inset 0 0 0 3px var(--cc), 0 0 0 3px var(--gold); }
+.pic .mini { width: 30px; height: 38px; }
+.pic .mini .art { width: 26px; height: 26px; }
+.pic .mini .dots { min-width: 15px; height: 15px; line-height: 15px; }
+.pic-minis { display: inline-flex; gap: 5px; min-width: 70px; }
+.pic-minis.pic-wide { min-width: 108px; }
+.pic-cards { display: flex; gap: 4px; }
+.pic-unit { display: flex; flex-direction: column; align-items: center; gap: 3px; flex: none; }
+.pic-stack { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.pic-line { display: flex; align-items: center; gap: 8px; }
+.pic-who { flex: none; width: 3.6em; font-size: 12.5px; font-weight: 800; }
+.pic-txt { font-size: 13px; font-weight: 800; white-space: nowrap; }
+.pic-note { font-size: 11.5px; font-weight: 800; color: var(--muted); }
+.pic-unit .pic-note { white-space: nowrap; }
+.pic-arrow { font-size: 18px; font-weight: 800; color: var(--gold); }
+.pic-pt { font-size: 14px; color: var(--gold); white-space: nowrap; }
+.pic-pt.minus { color: #ffb3a6; }
+.pic-mark { font-size: 12.5px; font-weight: 800; line-height: 1.4; }
+.pic-mark.ok { color: #9fdc9a; }
+.pic-mark.ng { color: #ffb3a6; }
+.pic-cap { flex: 1 1 110px; font-size: 13px; line-height: 1.7; }
+.pic-table { border-collapse: collapse; font-size: 13px; text-align: center; }
+.pic-table th, .pic-table td { padding: 4px 8px; border-bottom: 1px solid var(--panel-line); }
+.pic-table td { color: var(--gold); font-weight: 800; font-size: 15px; }
+
 .help-cards { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
 .help-cards li { display: flex; align-items: center; gap: 10px; font-size: 13px; line-height: 1.5; }
 .help-cards strong { color: var(--gold); }
