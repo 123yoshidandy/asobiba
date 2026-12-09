@@ -49,7 +49,7 @@ export const timeLabel = (at) => new Date(at + JST_OFFSET_MS).toISOString().slic
 
 const query = (params) => new URLSearchParams(Object.entries(params).filter(([, v]) => v !== null && v !== undefined && v !== '').map(([k, v]) => [k, String(v)])).toString();
 
-export const summaryUrl = (base, { name, by, from, to }) => `${base}/history/summary?${query({ name, by, from, to })}`;
+export const summaryUrl = (base, { name, by, from, to, mode }) => `${base}/history/summary?${query({ name, by, from, to, mode })}`;
 export const historyUrl = (base, { name, from, to, cursor, limit = PLAYS_PAGE }) => `${base}/history?${query({ name, from, to, cursor, limit })}`;
 
 // 読めなければ null（画面は「読み込めませんでした」を出す）
@@ -84,6 +84,10 @@ const chipsHtml = (games, names) => {
 
 const backfilledNote = (count, total) => (count > 0 ? `<small class="hist-note">${count === total ? 'すべて' : `うち ${count} 回は`}補った記録</small>` : '');
 const BACKFILL_HELP = '<p class="hist-help">「補った記録」は、履歴を残し始める前の回数から作ったものです。日時は正確ではありません</p>';
+
+// オンライン・オフラインの絞り込みのボタン（mode は null・'online'・'offline'）
+export const MODE_FILTERS = [[null, 'すべて'], ['online', 'オンライン'], ['offline', 'オフライン']];
+export const filterHtml = (mode = null) => `<div class="hist-filter" role="group" aria-label="絞り込み">${MODE_FILTERS.map(([value, label]) => `<button type="button" data-action="mode" data-period="${value ?? ''}" aria-pressed="${value === mode}">${label}</button>`).join('')}</div>`;
 
 // 期間の一覧（月・日の共通）。棒の長さは、いちばん多い期間を 100% にする
 const periodListHtml = (periods, names, { action, label }) => {
@@ -150,8 +154,8 @@ const playHtml = (play, names) => {
 export function playsHtml(day, plays, names = {}, { more = false } = {}) {
     const month = day.slice(0, 7);
     const head = `<div class="hist-nav">${backHtml('month', monthLabel(month), month)}<h3>${escapeHtml(dayLabel(day))}・${plays.length}${more ? '+' : ''}回</h3></div>`;
-    if (plays.length === 0) return `${head}<p class="stats-empty">この日の履歴はありません</p>`;
-    const help = plays.some((p) => p.backfilled) ? BACKFILL_HELP : '';
     const moreButton = more ? '<button type="button" class="hist-more" data-action="more">もっと見る</button>' : '';
+    if (plays.length === 0) return `${head}<p class="stats-empty">この日の履歴はありません</p>${moreButton}`;
+    const help = plays.some((p) => p.backfilled) ? BACKFILL_HELP : '';
     return `${head}<ul class="hist-plays">${plays.map((p) => playHtml(p, names)).join('')}</ul>${moreButton}${help}`;
 }

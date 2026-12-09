@@ -26,6 +26,7 @@ export const HISTORY_PAGE_LIMIT = 50;      // GET /history の1回の既定の�
 export const HISTORY_MAX_LIMIT = 200;      // 1回に返す件数の上限
 export const MAX_TIME = 9_999_999_999_999; // 13桁に収まる時刻（2286年まで）
 export const PERIODS = ['month', 'day'];
+export const MODES = ['online', 'offline'];
 const JST_OFFSET_MS = 9 * 60 * 60 * 1000;  // 月・日の区切りは日本時間（遊ぶ人は日本にいる）
 
 // sk の時刻の部分（13桁にそろえて、文字の順と時刻の順を同じにする）
@@ -98,7 +99,7 @@ const parseTime = (value, fallback) => {
 };
 
 // GET /history・GET /history/summary の問い合わせを確かめる。形が違えば理由の文字
-//   name（必須）、from・to（ミリ秒。省けば全部）、cursor（続き）、limit（1〜200）、by（month・day。summary だけ）
+//   name（必須）、from・to（ミリ秒。省けば全部）、cursor（続き）、limit（1〜200）、by（month・day。summary だけ）、mode（online・offline。summary だけ。省けば両方）
 export function parseHistoryQuery(query = {}, { summary = false } = {}) {
     const name = query.name ?? '';
     if (!nameKey(name)) return '名前がありません';
@@ -109,7 +110,9 @@ export function parseHistoryQuery(query = {}, { summary = false } = {}) {
     if (summary) {
         const by = query.by ?? 'month';
         if (!PERIODS.includes(by)) return 'by は month か day です';
-        return { name, from, to, by };
+        const mode = query.mode ?? null;
+        if (mode !== null && mode !== '' && !MODES.includes(mode)) return 'mode は online か offline です';
+        return { name, from, to, by, mode: mode || null };
     }
     let limit = HISTORY_PAGE_LIMIT;
     if (query.limit !== undefined && query.limit !== '') {
@@ -134,11 +137,12 @@ export function periodOf(at, by) {
     return by === 'day' ? date.slice(0, 10) : date.slice(0, 7);
 }
 
-// 項目（{ at, game, backfilled }）を、期間ごと・ゲームごとの回数にまとめる。新しい期間から
+// 項目（{ at, game, backfilled, mode }）を、期間ごと・ゲームごとの回数にまとめる。mode を渡せば、そのモードだけ。新しい期間から
 //   [{ period, total, backfilled, games: { <ゲーム>: 回数 } }]
-export function summarize(items, by) {
+export function summarize(items, by, mode = null) {
     const periods = new Map();
     for (const item of items) {
+        if (mode && (item.mode === 'online' ? 'online' : 'offline') !== mode) continue;
         const at = Number(item.at);
         if (!Number.isFinite(at) || !isGameName(item.game)) continue;
         const period = periodOf(at, by);

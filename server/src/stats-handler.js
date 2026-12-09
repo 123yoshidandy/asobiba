@@ -1,6 +1,7 @@
 /**
  * 利用者ごとの記録の HTTP API（API Gateway の HTTP API から呼ばれる Lambda の入口。docs/user-stats.md）
  *   GET /stats?name=<名前> / POST /results（ローカル対戦の結果）
+ *   GET /stats/online?game=&limit=（オンラインの、みんなの順位。ログイン不要。StatsTable の Scan を60秒覚える）
  *   GET /rooms（全ゲームの、ロビーで人を待っている部屋。部屋のテーブルの索引 OpenRooms を引く。入口のページが使う）
  *   GET /favorites?name=<名前> / PUT /favorites（入口のページのお気に入り。ログインした人のものをサーバーに置く）
  *   GET /history?name=<名前>&from&to&cursor&limit / GET /history/summary?name=<名前>&by=month|day（遊んだ履歴。HistoryTable）

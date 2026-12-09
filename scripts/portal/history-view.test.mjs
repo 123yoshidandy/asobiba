@@ -27,6 +27,7 @@ test('月・日・時刻の文字（曜日つき、日本時間）', () => {
 
 test('API の URL：空の値は付けず、名前は逃がす', () => {
     assert.equal(summaryUrl('https://x', { name: 'あお', by: 'month' }), `https://x/history/summary?name=${encodeURIComponent('あお')}&by=month`);
+    assert.equal(summaryUrl('https://x', { name: 'a', by: 'day', mode: 'online' }), 'https://x/history/summary?name=a&by=day&mode=online');
     assert.equal(historyUrl('https://x', { name: 'a&b', from: 1, to: 2, cursor: null, limit: 5 }), 'https://x/history?name=a%26b&from=1&to=2&limit=5');
 });
 

@@ -15,7 +15,10 @@
   - 対戦の終わりを保存できたときに、対戦ごとに1回だけ記録する（どの対戦まで記録したかを部屋に残す。保存がぶつかったやり直しでも二重にならない）。記録の失敗は対戦を止めない
 - **ローカル対戦（CPU・ひとり）の結果は画面が送る**（`netplay/user-stats.js` の `recordResult`）。端末の待ち行列に入れてから送り、送れなければ残して、次の読み込み・通信の回復・次の結果のときに送り直す。id は同じ対戦なら同じ（シードから作る）なので、サーバーは二重に数えない
   - 1台で複数の人が交代で遊ぶ対戦は、誰の記録か分からないので送らない（人の席が1つのときだけ送る）
-- 入口のページ：ログインの欄、「自分の記録」（ゲームごとの、オンラインとオフラインそれぞれの回数・勝ち・負け・引分と、オンラインの人の相手ごとの勝ち負け。分ける前の記録が残っていれば「以前の記録」として1回だけ出す）、カードに小さく「3回・2勝1敗」
+- 入口のページ：ログインの欄、「記録」のダイアログ（タブは「オンライン」「オフライン」「履歴」。開くと「オンライン」）、カードに小さく「3回・2勝1敗」
+  - **オンライン**：みんなの順位（`GET /stats/online`）。ログインに関係なく同じ表で、ログインしていなくても見られる（読むだけ）。ゲームを選んで絞れる（既定は全ゲームの合計）。勝ちの多い順（勝ち・負けが同じなら同じ順位）で、名前・勝ち・負け・引分・回数。ログインしていれば自分の行を目立たせる（「あなた」の印）
+  - **オフライン**：自分の、CPU・ひとり用の成績（ゲームごとの回数・勝ち・負け・引分）。ログインしているときだけ。分ける前の記録が残っていれば「以前の記録」として小さく添える
+  - **履歴**：「すべて／オンライン／オフライン」で絞れる（月・日の一覧はサーバーで絞り、1日の1回ずつは読んだ分から選ぶ）
 - **お気に入り**（入口のページ。カードの右上の ☆ で付け外しし、「★ お気に入り」で絞る。URL は `?fav=1`）
   - ログインしていなければ端末（localStorage の `portal.favorites`）だけに置く
   - ログインしていればサーバー（`USER#<名前>` の `favorites`）に置き、ほかのスマホでも同じになる。端末には写し（`portal.favorites.account`）を持ち、送れなかった変更は次に合わせるときに送る
@@ -27,16 +30,16 @@
 |---|---|
 | `packages/netplay-kit/server/stats.js` | 名前の揃え方・結果の取り出し（`resultOf`）・記録の組み立て・保存の形・メモリの保存先 |
 | `packages/netplay-kit/server/dynamo-stats-store.js` | DynamoDB の保存先。`USER#<名前>` に平らな数（`on|azul|p`・`off|azul|w` など）を ADD で足し、`RESULT#<id>`（90日で消える）の印と1つのトランザクションにする |
-| `packages/netplay-kit/server/stats-handler.js` | HTTP API：`GET /stats?name=`・`POST /results`（本文 `{ id, name, game, outcome }`）・`GET /favorites?name=`・`PUT /favorites`（本文 `{ name, games }`） |
+| `packages/netplay-kit/server/stats-handler.js` | HTTP API：`GET /stats?name=`・`GET /stats/online`・`POST /results`（本文 `{ id, name, game, outcome }`）・`GET /favorites?name=`・`PUT /favorites`（本文 `{ name, games }`） |
 | `packages/netplay-kit/server/room-service.js` | `onMatchEnd`（任意）。`handler.js` は `STATS_TABLE_NAME` と `keyPrefix` があればつなぐ（全ゲームでゲーム側の変更は要らない） |
 | `packages/netplay-kit/server/dev-server.js` | `startMultiDevServer`（`npm run dev:online`）が、同じポートの HTTP で記録の API を受け持つ（メモリ） |
 | `packages/netplay-kit/client/user-stats.js` | 画面側：ログイン・待ち行列・送り直し・記録の読み込み。各ゲームの `public/js/netplay/` に同期する |
 | `server/src/stats-handler.js`・`server/template.yaml` | `StatsTable`（消さずに残す）・`StatsFunction`・HTTP API の `StatsApi`。対戦の `GameFunction` にも記録のテーブルの権限 |
-| `scripts/portal/stats.js`・`stats-view.js` | 入口のページのログインと「自分の記録」 |
+| `scripts/portal/stats.js`・`stats-view.js` | 入口のページのログインと、「記録」の「オンライン」（みんなの順位）・「オフライン」（自分の成績） |
 | `scripts/portal/favorites.js` | 入口のページのお気に入り（端末とサーバーの持ち方。画面のつなぎは `page.js`） |
 | `packages/netplay-kit/server/play-history.js` | 遊んだ履歴の項目の作り方・問い合わせの確かめ・期間ごとのまとめ（`DynamoStatsStore`・`MemoryStatsStore` が使う） |
 | `server/template.yaml` の `HistoryTable` | 遊んだ履歴のテーブル（`pk`・`sk`。消さずに残す。TTL なし）。`GameFunction`・`StatsFunction` に `HISTORY_TABLE_NAME` と権限 |
-| `scripts/portal/history.js`・`history-view.js` | 入口のページの「記録」の「履歴」タブ（月 → 日 → 1回ずつ） |
+| `scripts/portal/history.js`・`history-view.js` | 入口のページの「記録」のタブの切り替えと「履歴」タブ（月 → 日 → 1回ずつ。オンライン・オフラインで絞る） |
 | `scripts/history-backfill.mjs` | 履歴を残し始める前の数から、履歴を補う（下の「遊んだ履歴を補う」） |
 | `scripts/user-stats-coverage.mjs` | オンラインの結果を取り出せるゲームを数える（全員 CPU で終わりまで進めて試す） |
 
@@ -63,6 +66,19 @@
 - **lastPlayedAt**（1.19.0〜）：最後に結果を受け付けた時刻（ミリ秒、サーバーの時計。オンラインは対戦の終わり、ローカルは `POST /results` を受け付けたとき。端末の時計は使わない）。メモリの保存先は大きいほうを残し、DynamoDB は受け付けるたびに置き換える（サーバーの「いま」なので、後のものほど新しい）。1.19.0 より前に遊んだだけのゲームは `null`
 - ゲームごとの値は、何か数があるゲームだけ入る
 
+## GET /stats/online（オンラインの、みんなの順位）
+
+ログインに関係なく誰でも読める、ユーザーごとのオンラインの勝ち負けの順位。入口のページの「記録」の「オンライン」タブが使う。
+
+`GET /stats/online?game=<ゲーム>&limit=<1〜100、既定 30>` → `{ game, total, users: [{ name, plays, wins, losses, draws }], partial, at }`
+
+- **順位**：勝ちの多い順（同じなら負けの少ない順、名前の順）。`game` を省けば全ゲームの合計。`users` は上位 `limit` 人、`total` はオンラインで遊んだ人の数（オフラインだけの人は入らない）
+- **名前と数だけ**を返す（保存の項目の、ほかのもの（お気に入りなど）は返さない）。ユーザー名はもともと公開の名前
+- **集計は Scan**：StatsTable は「1利用者1項目」なので、全員の分は `USER#` の項目の Scan で読む（`DynamoStatsStore.onlineTotals`）。ページは 20 回（1MB ずつ）まで。超えたら `partial: true`（読めた分だけで順位を作る）。数千人までは足りる
+- **覚える**：`stats-handler.js` が集計を60秒覚える（Lambda の同じ実行環境のあいだ。ゲームを変えても読み直さない）。応答の `Cache-Control` も `public, max-age=60`。`at` は集計した時刻（サーバーの時計）
+- 形の違う問い合わせ（ゲームの名前が違う・limit が範囲外）は 400
+- IAM は今のまま（`StatsFunction` の `DynamoDBCrudPolicy` に Scan が入っている）。足したのはルート `StatsOnlineRoute`（`GET /stats/online`）だけ。受け付け上限は、ほかの記録の API と同じ `StatsThrottling*`
+
 ## 遊んだ履歴（1.20.0〜）
 
 あとから「いつ・どのゲームを・どれだけ遊んだか」を見返すため、受け付けた結果1つにつき、人ごとに1件を `HistoryTable` に残す。
@@ -73,10 +89,10 @@
 - **失敗しても数は失わない**：履歴はトランザクションに入れない。書けなければログに `history_failed` を1行残す（その1件は履歴に残らない）
 - **API**（`StatsApi`。受け付け上限はほかの記録の API と同じ `StatsThrottling*`）
   - `GET /history?name=<名前>&from=<ミリ秒>&to=<ミリ秒>&cursor=<続き>&limit=<1〜200、既定 50>` → `{ name, items: [{ at, game, mode, outcome, opponents, coop?, players?, cpus?, backfilled? }], cursor }`（新しい順。`cursor` が null でなければ、付けて続きを引く。from・to は省けば全部、両端を含む）
-  - `GET /history/summary?name=<名前>&by=month|day&from=&to=` → `{ name, by, periods: [{ period: '2026-12' | '2026-12-07', total, backfilled, games: { <ゲーム>: 回数 } }] }`（新しい期間から。区切りは日本時間）
+  - `GET /history/summary?name=<名前>&by=month|day&from=&to=&mode=online|offline`（mode は省けば両方）→ `{ name, by, periods: [{ period: '2026-12' | '2026-12-07', total, backfilled, games: { <ゲーム>: 回数 } }] }`（新しい期間から。区切りは日本時間）
   - まとめは**サーバーで数える**：`at`・`game`・`backfilled` だけを Query で読み（50 ページ＝50MB まで）、期間ごとに数えて返す。スマホに全件を送らずに済み、月の一覧が1回の要求で出る。2人で1日に数十回の規模なら、読む量は小さい
   - 形の違う問い合わせ（名前なし・期間が数でない・始めが終わりより後・limit が範囲外・cursor の形が違う・by が month／day 以外）は 400
-- **画面**：入口のページの「記録」のダイアログに「成績」「履歴」のタブ。履歴は、月の一覧（月ごとの回数の棒と、ゲームごとの回数）→ 月を押すと日の一覧 → 日を押すとその日の1回ずつ（時刻（日本時間）・ゲーム・オンライン／オフライン・相手・勝ち負け）。補った記録は時刻の代わりに「補った記録」と出し、日時が正確でないことを書き添える
+- **画面**：入口のページの「記録」のダイアログの「履歴」タブ（「すべて／オンライン／オフライン」で絞れる）。履歴は、月の一覧（月ごとの回数の棒と、ゲームごとの回数）→ 月を押すと日の一覧 → 日を押すとその日の1回ずつ（時刻（日本時間）・ゲーム・オンライン／オフライン・相手・勝ち負け）。補った記録は時刻の代わりに「補った記録」と出し、日時が正確でないことを書き添える
 
 ### 遊んだ履歴を補う（scripts/history-backfill.mjs）
 
@@ -95,6 +111,8 @@
 AWS の資格情報は `AWS_PROFILE`・`AWS_REGION` で渡す（aws CLI を使う）。テーブル名は既定でスタック `web-games-online` から引く（`--stats-table`・`--history-table` でも渡せる）。
 
 ## デプロイ
+
+みんなのオンラインの順位（`GET /stats/online`）：`npm run build:server` のあと `npm run deploy:server`。足されるのは `StatsOnlineRoute` 1つと、`StatsFunction` のコードの更新だけ（IAM・テーブルは変わらない）。入口のページは公開し直せば入る
 
 遊んだ履歴（1.20.0）：`npm run deploy:server` で `HistoryTable`・`StatsHistoryRoute`・`StatsHistorySummaryRoute` が足され、`GameFunction`・`StatsFunction`（環境変数 `HISTORY_TABLE_NAME`）とそれぞれの実行ロール（履歴のテーブルの権限）が変わる。置き換え（Replacement）は出ないはず。テーブルの名前は `web-games-online-HistoryTable-<乱数>` なので、`web-games-cfn-deploy` の今の権限で作れる。デプロイのあとに「遊んだ履歴を補う」を流す。入口のページは公開し直せば「履歴」タブが入る（ゲームへの同期は要らない）
 

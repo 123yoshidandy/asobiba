@@ -231,7 +231,7 @@ writeFileSync(join(site, 'index.html'), `<!DOCTYPE html>
         #stats-dialog::backdrop { background: rgb(0 0 0 / 0.4); }
         .stats-head { position: sticky; top: 0; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 16px; background: var(--card); border-bottom: 1px solid var(--line); }
         .stats-head h2 { margin: 0; font-size: 1.1rem; }
-        #stats-body { padding: 8px 16px 16px; }
+        #offline-body, #online-body { padding: 8px 16px 16px; }
         .stats-total, .stats-empty { margin: 4px 0 10px; font-size: 0.9rem; color: var(--muted); }
         .stats-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
         .stats-table th, .stats-table td { padding: 6px 4px; border-bottom: 1px solid var(--line); vertical-align: top; }
@@ -240,12 +240,26 @@ writeFileSync(join(site, 'index.html'), `<!DOCTYPE html>
         .stats-table td { text-align: right; font-variant-numeric: tabular-nums; width: 3em; }
         .stats-table tbody th a { color: inherit; font-weight: 600; }
         .stats-table small { display: block; font-weight: 400; font-size: 0.7rem; color: var(--muted); }
-        /* 「成績」「履歴」のタブ（history.js）。見出しの下に1行で並べる */
+        /* 「オンライン」「オフライン」「履歴」のタブ（history.js）。見出しの下に1行で並べる */
         .stats-head { flex-wrap: wrap; padding-bottom: 0; }
         .stats-tabs { flex-basis: 100%; display: flex; gap: 4px; }
         #stats-dialog .stats-tabs button { border: none; border-bottom: 3px solid transparent; border-radius: 0; background: transparent; min-height: 40px; padding: 6px 14px; font-weight: 600; color: var(--muted); }
         #stats-dialog .stats-tabs button[aria-selected="true"] { color: var(--fg); border-bottom-color: var(--accent); }
-        #stats-body[hidden], #history-body[hidden] { display: none; }
+        #offline-body[hidden], #online-body[hidden], #history-body[hidden] { display: none; }
+        /* オンライン：みんなの順位（ゲームを選ぶ）。自分の行は目立たせる */
+        .online-filter { display: flex; align-items: center; gap: 8px; margin: 4px 0 8px; font-size: 0.85rem; }
+        .online-filter select { flex: 1; min-width: 0; font: inherit; font-size: 0.9rem; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: inherit; }
+        .rank-table thead th { white-space: nowrap; }
+        .rank-table thead th:nth-child(2) { text-align: left; }
+        .rank-table td.rank { width: 2em; color: var(--muted); }
+        .rank-table tbody th { font-weight: 600; overflow-wrap: anywhere; }
+        .rank-table tr.me { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+        .rank-table tr.me th { color: var(--accent); }
+        .rank-me { font-size: 0.65rem; font-weight: 600; margin-left: 6px; padding: 0 6px; border-radius: 999px; border: 1px solid var(--accent); white-space: nowrap; }
+        /* 履歴：オンライン・オフラインの絞り込み */
+        .hist-filter { display: flex; gap: 6px; margin: 4px 0 10px; }
+        #stats-dialog .hist-filter button { padding: 5px 12px; min-height: 32px; border-radius: 999px; }
+        #stats-dialog .hist-filter button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
         #history-body { padding: 8px 16px 16px; }
         /* 履歴：月・日の一覧（押すと掘り下げる）と、1回ずつの一覧 */
         .hist-periods, .hist-plays { list-style: none; margin: 0; padding: 0; }
@@ -329,13 +343,18 @@ writeFileSync(join(site, 'index.html'), `<!DOCTYPE html>
     </dialog>
     <dialog id="stats-dialog" aria-labelledby="stats-title">
         <div class="stats-head">
-            <h2 id="stats-title">自分の記録</h2><button type="button" id="stats-close">閉じる</button>
+            <h2 id="stats-title">記録</h2><button type="button" id="stats-close">閉じる</button>
             <div class="stats-tabs" role="tablist" aria-label="記録の見方">
-                <button type="button" role="tab" id="tab-stats" data-tab="stats" aria-controls="stats-body" aria-selected="true">成績</button>
+                <button type="button" role="tab" id="tab-online" data-tab="online" aria-controls="online-body" aria-selected="true">オンライン</button>
+                <button type="button" role="tab" id="tab-offline" data-tab="offline" aria-controls="offline-body" aria-selected="false" tabindex="-1">オフライン</button>
                 <button type="button" role="tab" id="tab-history" data-tab="history" aria-controls="history-body" aria-selected="false" tabindex="-1">履歴</button>
             </div>
         </div>
-        <div id="stats-body" role="tabpanel" aria-labelledby="tab-stats"></div>
+        <div id="online-body" role="tabpanel" aria-labelledby="tab-online">
+            <div class="online-filter"><label for="online-game">ゲーム</label><select id="online-game"><option value="">すべてのゲーム（合計）</option></select></div>
+            <div id="online-list"></div>
+        </div>
+        <div id="offline-body" role="tabpanel" aria-labelledby="tab-offline" hidden></div>
         <div id="history-body" role="tabpanel" aria-labelledby="tab-history" hidden></div>
     </dialog>
     <section id="rooms" aria-labelledby="rooms-title" hidden>

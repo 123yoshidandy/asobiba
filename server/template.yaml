@@ -4,6 +4,7 @@ Transform: AWS::Serverless-2016-10-31
 # netplay-kit の template/template.yaml の写し。違いは、Lambda のメモリ（256 → 512）と、パラメーターの既定値と、
 # 利用者ごとの記録とお気に入り（StatsTable・StatsFunction・HTTP API の StatsApi。docs/user-stats.md）
 # 遊んだ履歴（HistoryTable。GET /history・GET /history/summary。docs/user-stats.md）
+# みんなのオンラインの順位（GET /stats/online。StatsTable の Scan。docs/user-stats.md）
 # 要望・不具合の受け付け（FeedbackTable・FeedbackFunction。同じ HTTP API の POST /feedback。docs/feedback.md）
 # ポケモンいえるかな の共有図鑑（DexTable・DexFunction。同じ HTTP API の /dex。docs/shared-dex.md）
 # リソースの名前は CloudFormation が web-games-online-<論理ID>-<乱数> で付ける（web-games-cfn-deploy のロールが作れるのは、この形だけ）
@@ -212,7 +213,7 @@ Resources:
         - AttributeName: sk
           KeyType: RANGE
 
-  # GET /stats・POST /results・GET /rooms・GET /favorites・PUT /favorites・GET /history・GET /history/summary を受け持つ（server/src/stats-handler.js を束ねた stats-handler.mjs）
+  # GET /stats・GET /stats/online・POST /results・GET /rooms・GET /favorites・PUT /favorites・GET /history・GET /history/summary を受け持つ（server/src/stats-handler.js を束ねた stats-handler.mjs）
   StatsFunction:
     Type: AWS::Serverless::Function
     Properties:
@@ -320,6 +321,14 @@ Resources:
     Properties:
       ApiId: !Ref StatsApi
       RouteKey: GET /history/summary
+      Target: !Sub integrations/${StatsIntegration}
+
+  # みんなのオンラインの順位（読むだけ。StatsFunction が StatsTable を Scan して数え、60秒は覚えた集計を使う。権限は今の DynamoDBCrudPolicy のまま）
+  StatsOnlineRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref StatsApi
+      RouteKey: GET /stats/online
       Target: !Sub integrations/${StatsIntegration}
 
   StatsStage:

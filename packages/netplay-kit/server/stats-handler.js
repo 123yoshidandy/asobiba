@@ -5,6 +5,11 @@
  *   POST /results            ローカル対戦（CPU・ひとり）の結果を1つ受け取る
  *                            本文 { id, name, game, outcome }。outcome は win / loss / draw / null（回数だけ）
  *                            同じ id は2回目から数えない（端末は届いたか分からなければ送り直す）
+ *   GET  /stats/online?game=<ゲーム>&limit=<1〜100、既定 30>
+ *                            オンラインの、みんなの順位（ログインに関係なく誰でも読める）。勝ちの多い順
+ *                            { game, total, users: [{ name, plays, wins, losses, draws }], partial, at }（game を省けば全ゲームの合計）
+ *                            名前と数だけ（ほかの情報は返さない）。全員の分の Scan は重いので、60秒は覚えた集計を使う（Cache-Control も 60秒）
+ *                            保存先（store）が onlineTotals を持つときだけ
  *   GET  /rooms              全ゲームの、ロビーで人を待っている部屋（入口のページの「いま立っている部屋」）
  *                            rooms（listOpenRooms を持つ保存先。DynamoStore・MemoryStore）を渡したときだけ
  *                            { rooms: [{ game, roomCode, hostName, players, maxPlayers, createdAt }] }（新しい順）
@@ -27,7 +32,7 @@
  */
 
 import { isGameName } from './game-name.js';
-import { nameKey, normalizeFavorites, normalizeName, OUTCOMES } from './stats.js';
+import { nameKey, normalizeFavorites, normalizeName, ONLINE_RANK_LIMIT, ONLINE_RANK_MAX_LIMIT, OUTCOMES, rankOnline } from './stats.js';
 import { parseHistoryQuery } from './play-history.js';
 
 const MAX_BODY_LENGTH = 2048;
@@ -75,8 +80,15 @@ export function localRecord(body, now = Date.now()) {
 }
 
 const OPEN_ROOMS_LIMIT = 30; // 入口のページに出す部屋の数
+export const ONLINE_CACHE_SECONDS = 60; // みんなのオンラインの集計を覚えておく長さ
 
 export function createStatsHandler({ store, rooms = null, now = () => Date.now(), log = (entry) => console.log(JSON.stringify(entry)) }) {
+    // 全員の分の集計（Scan）は、ゲームを絞る・人数を変えるたびには読み直さず、60秒は同じものから順位を作る（Lambda の同じ実行環境のあいだ）
+    let online = null; // { at, totals: { users, partial } }
+    const onlineTotals = async () => {
+        if (!online || now() - online.at >= ONLINE_CACHE_SECONDS * 1000) online = { at: now(), totals: await store.onlineTotals() };
+        return online;
+    };
     return async (event) => {
         const method = event.requestContext?.http?.method ?? event.httpMethod ?? 'GET';
         const path = (event.rawPath ?? event.path ?? '/').replace(/\/+$/, '') || '/';
@@ -85,6 +97,20 @@ export function createStatsHandler({ store, rooms = null, now = () => Date.now()
             if (method === 'GET' && path.endsWith('/rooms') && rooms) {
                 const open = await rooms.listOpenRooms(Math.floor(now() / 1000), { limit: OPEN_ROOMS_LIMIT });
                 return reply(200, { rooms: open.slice(0, OPEN_ROOMS_LIMIT) });
+            }
+            if (method === 'GET' && path.endsWith('/stats/online') && store.onlineTotals) {
+                const query = event.queryStringParameters ?? {};
+                const game = query.game ? String(query.game) : null;
+                if (game && !isGameName(game)) return reply(400, { error: 'ゲームの名前が違います' });
+                let limit = ONLINE_RANK_LIMIT;
+                if (query.limit !== undefined && query.limit !== '') {
+                    if (!/^\d{1,3}$/.test(String(query.limit)) || Number(query.limit) < 1 || Number(query.limit) > ONLINE_RANK_MAX_LIMIT) return reply(400, { error: `limit は 1〜${ONLINE_RANK_MAX_LIMIT} です` });
+                    limit = Number(query.limit);
+                }
+                const { at, totals } = await onlineTotals();
+                const response = reply(200, { ...rankOnline(totals.users, { game, limit }), partial: totals.partial, at });
+                response.headers = { ...HEADERS, 'Cache-Control': `public, max-age=${ONLINE_CACHE_SECONDS}` };
+                return response;
             }
             if (method === 'GET' && path.endsWith('/stats')) {
                 const name = event.queryStringParameters?.name ?? '';

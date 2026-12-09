@@ -87,7 +87,7 @@ describe('問い合わせの確かめ（parseHistoryQuery）', () => {
     });
 
     it('まとめは by が month か day（省けば month）', () => {
-        expect(parseHistoryQuery({ name: 'あお' }, { summary: true })).toEqual({ name: 'あお', from: 0, to: 9_999_999_999_999, by: 'month' });
+        expect(parseHistoryQuery({ name: 'あお' }, { summary: true })).toEqual({ name: 'あお', from: 0, to: 9_999_999_999_999, by: 'month', mode: null });
         expect(parseHistoryQuery({ name: 'あお', by: 'day' }, { summary: true }).by).toBe('day');
         expect(parseHistoryQuery({ name: 'あお', by: 'week' }, { summary: true })).toBe('by は month か day です');
     });
@@ -238,7 +238,7 @@ describe('DynamoStatsStore の履歴', () => {
         const client = fakeClient(() => pages.shift());
         const summary = await new DynamoStatsStore('stats', client, { historyTableName: 'history' }).historySummary({ name: 'A', from: 0, to: NOON, by: 'month' });
         expect(summary).toEqual({ name: 'A', by: 'month', periods: [{ period: '2026-12', total: 2, backfilled: 1, games: { azul: 1, chess: 1 } }] });
-        expect(client.sent[0].input.ProjectionExpression).toBe('#at, #game, #backfilled');
+        expect(client.sent[0].input.ProjectionExpression).toBe('#at, #game, #backfilled, #mode');
         expect(client.sent[1].input.ExclusiveStartKey).toEqual({ pk: 'USER#a', sk: 'x' });
     });
 

@@ -1,8 +1,8 @@
-// 入口のページのログイン（名前だけ）と「自分の記録」。ボタンとダイアログは build-site.mjs が HTML に書き出す
+// 入口のページのログイン（名前だけ）と「記録」の「オフライン」（自分の成績）・「オンライン」（みんなの順位）。ボタンとダイアログは build-site.mjs が HTML に書き出す
 // 右上：ログイン前は「ログイン」（押すと名前の入力のダイアログ）、ログイン後は「記録」と「ログアウト」（幅があれば名前も）
 // user-stats.js は netplay-kit の画面側の部品の写し（build-site.mjs が _site/portal/ に置く）。ログインの名前はロビーと同じ
 import { currentUser, login, logout, fetchStats, flushResults, pendingResults, resolveStatsUrl } from './user-stats.js';
-import { cardBadgeText, statsHtml } from './stats-view.js';
+import { cardBadgeText, fetchOnline, onlineHtml, statsHtml } from './stats-view.js';
 
 const $ = (id) => document.getElementById(id);
 const account = $('account');
@@ -13,12 +13,16 @@ const nameInput = $('login-name');
 const userBox = $('account-user');
 const note = $('account-note');
 const dialog = $('stats-dialog');
-const body = $('stats-body');
+const body = $('offline-body');
+const onlineList = $('online-list');
+const onlineGame = $('online-game');
+const fetchImpl = globalThis.fetch?.bind(globalThis);
 
 const cards = [...document.querySelectorAll('#games > li[data-game]')];
 const names = Object.fromEntries(cards.map((li) => [li.dataset.game, li.querySelector('.name')?.textContent ?? li.dataset.game]));
 
 let record = null;
+let onlineToken = 0; // 古い読み込みの結果で、新しい表示を上書きしない
 
 const renderCards = () => {
     for (const li of cards) {
@@ -41,8 +45,40 @@ const renderAccount = () => {
     if (user && pending > 0) messages.push(`送れていない結果が ${pending} 件あります（つながったら送ります）`);
     note.textContent = messages.join('。');
     note.hidden = messages.length === 0;
-    if (dialog.open) body.innerHTML = record ? statsHtml(record, names) : '<p class="stats-empty">記録を読み込めませんでした</p>';
+    if (dialog.open) renderOffline();
 };
+
+// 「オフライン」：自分の成績（ログインしているときだけ）
+const renderOffline = () => {
+    if (!currentUser()) body.innerHTML = '<p class="stats-empty">ログインすると、自分のオフライン（CPU・ひとり）の成績が見られます</p>';
+    else body.innerHTML = record ? statsHtml(record, names) : '<p class="stats-empty">記録を読み込めませんでした</p>';
+};
+
+// 「オンライン」：みんなの順位。ログインしていなくても見られる（読むだけ）。ログインしていれば自分の行を目立たせる
+const loadOnline = async () => {
+    const url = resolveStatsUrl();
+    if (!url || !fetchImpl) {
+        onlineList.innerHTML = '<p class="stats-empty">記録のサーバーがまだ用意されていません</p>';
+        return;
+    }
+    const mine = ++onlineToken;
+    onlineList.innerHTML = '<p class="stats-empty">読み込み中…</p>';
+    const game = onlineGame.value;
+    const data = await fetchOnline(fetchImpl, url, { game });
+    if (mine !== onlineToken) return;
+    onlineList.innerHTML = data ? onlineHtml(data, { me: currentUser(), gameName: game ? names[game] ?? game : '' }) : '<p class="stats-empty">順位を読み込めませんでした</p>';
+};
+
+// ゲームの選び（名前の順）
+for (const [game, name] of Object.entries(names).sort((a, b) => a[1].localeCompare(b[1], 'ja'))) {
+    const option = document.createElement('option');
+    option.value = game;
+    option.textContent = name;
+    onlineGame.append(option);
+}
+onlineGame.addEventListener('change', loadOnline);
+// タブを切り替えたとき（history.js が知らせる）。「オンライン」に来たら順位を読み直す
+document.addEventListener('stats-tab', (event) => { if (event.detail.tab === 'online') loadOnline(); });
 
 const refresh = async () => {
     const user = currentUser();
@@ -106,6 +142,8 @@ $('stats-open').addEventListener('click', () => {
     dialog.showModal();
     refresh();
 });
+// ログインやログアウトで自分の行が変わるので、開いているオンラインの表も読み直す
+document.addEventListener('portal-account', () => { if (dialog.open && !$('online-body').hidden) loadOnline(); });
 $('stats-close').addEventListener('click', () => dialog.close());
 dialog.addEventListener('click', (event) => { if (event.target === dialog) dialog.close(); });
 

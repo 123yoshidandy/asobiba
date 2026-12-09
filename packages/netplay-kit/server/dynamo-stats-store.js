@@ -11,11 +11,12 @@
  */
 
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
-import { DynamoDBDocumentClient, GetCommand, PutCommand, QueryCommand, TransactWriteCommand, UpdateCommand } from '@aws-sdk/lib-dynamodb';
-import { favoritesFromItem, groupByUser, lastPlayedAttribute, nameKey, normalizeName, statsFromItem } from './stats.js';
+import { DynamoDBDocumentClient, GetCommand, PutCommand, QueryCommand, ScanCommand, TransactWriteCommand, UpdateCommand } from '@aws-sdk/lib-dynamodb';
+import { favoritesFromItem, groupByUser, lastPlayedAttribute, nameKey, normalizeName, onlineTotalsFromItems, statsFromItem } from './stats.js';
 import { encodeCursor, historyEntry, historyItemsOf, sortKeyRange, summarize } from './play-history.js';
 
 const RESULT_TTL_SECONDS = 90 * 24 * 60 * 60; // 印を残す長さ（端末の未送信の記録が、これより長く残ることはない）
+const ONLINE_SCAN_MAX_PAGES = 20; // みんなのオンラインの数を集めるときに読む Scan の回数の上限（1回 1MB まで。数千人ぶん。超えたら partial）
 const SUMMARY_MAX_PAGES = 50; // 期間ごとの回数を数えるときに読む Query の回数の上限（1回 1MB まで。数十万件ぶん）
 
 export class DynamoStatsStore {
@@ -106,7 +107,7 @@ export class DynamoStatsStore {
     }
 
     // 遊んだ履歴の、期間ごと・ゲームごとの回数：{ name, by, periods }。時刻・ゲーム・補った印だけを読み、サーバーで数える
-    async historySummary({ name, from, to, by }) {
+    async historySummary({ name, from, to, by, mode = null }) {
         const key = nameKey(name);
         if (!key || !this.historyTableName) return { name: normalizeName(name), by, periods: [] };
         const { low, high } = sortKeyRange(from, to);
@@ -117,15 +118,36 @@ export class DynamoStatsStore {
                 TableName: this.historyTableName,
                 KeyConditionExpression: 'pk = :pk AND sk BETWEEN :low AND :high',
                 ExpressionAttributeValues: { ':pk': `USER#${key}`, ':low': low, ':high': high },
-                ProjectionExpression: '#at, #game, #backfilled',
-                ExpressionAttributeNames: { '#at': 'at', '#game': 'game', '#backfilled': 'backfilled' },
+                ProjectionExpression: '#at, #game, #backfilled, #mode',
+                ExpressionAttributeNames: { '#at': 'at', '#game': 'game', '#backfilled': 'backfilled', '#mode': 'mode' },
                 ...(start ? { ExclusiveStartKey: start } : {})
             }));
             items.push(...Items);
             start = LastEvaluatedKey;
             if (!start) break;
         }
-        return { name: normalizeName(name), by, periods: summarize(items, by) };
+        return { name: normalizeName(name), by, periods: summarize(items, by, mode) };
+    }
+
+    // みんなのオンラインの数（GET /stats/online）：利用者の項目（USER#）を Scan で読み、オンラインの数だけ残す
+    // { users: onlineTotalsFromItems の形, partial }。partial は、ページの上限で読み切れなかったとき（呼び出す側が60秒ほど覚える）
+    async onlineTotals() {
+        const items = [];
+        let start;
+        let partial = false;
+        for (let page = 0; ; page++) {
+            if (page >= ONLINE_SCAN_MAX_PAGES) { partial = true; break; }
+            const { Items = [], LastEvaluatedKey } = await this.client.send(new ScanCommand({
+                TableName: this.tableName,
+                FilterExpression: 'begins_with(pk, :user)',
+                ExpressionAttributeValues: { ':user': 'USER#' },
+                ...(start ? { ExclusiveStartKey: start } : {})
+            }));
+            items.push(...Items);
+            start = LastEvaluatedKey;
+            if (!start) break;
+        }
+        return { users: onlineTotalsFromItems(items), partial };
     }
 
     async get(name) {
