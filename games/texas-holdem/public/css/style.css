@@ -1,0 +1,500 @@
+/* テキサスホールデム
+ * 縦持ちのスマホに、スクロールなしで収める。真ん中の卓（ポットと場のカード）だけが、残りの高さを使う
+ * 上から、ほかの人の席・卓・自分の欄・自分の手札・ベットの操作
+ */
+
+:root {
+    --bg: #0b2a20;
+    --bg2: #14513c;
+    --panel: rgba(255, 255, 255, .08);
+    --panel-line: rgba(255, 255, 255, .16);
+    --text: #f4f6f1;
+    --muted: #a9c7b8;
+    --accent: #f2c14e;
+    --accent-deep: #9b7424;
+    --danger: #e0475b;
+    --danger-deep: #8f2236;
+    --gold: #f2c14e;
+    --red: #cf3240;
+    --black: #1c2a2b;
+    --felt: #1b6e50;
+    --felt-deep: #0f4733;
+    --font: 'M PLUS Rounded 1c', 'Hiragino Maru Gothic ProN', 'Hiragino Sans', sans-serif;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+html {
+    height: 100%;
+    touch-action: pan-x pan-y;
+    overscroll-behavior: none;
+    -webkit-text-size-adjust: 100%;
+}
+
+body {
+    margin: 0;
+    height: 100dvh;
+    overflow: hidden;
+    overscroll-behavior: none;
+    color: var(--text);
+    font-family: var(--font);
+    font-weight: 500;
+    background:
+        radial-gradient(ellipse at 50% 40%, rgba(242, 193, 78, .1), transparent 58%),
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22' viewBox='0 0 22 22'%3E%3Ccircle cx='11' cy='11' r='1' fill='%23ffffff' fill-opacity='.05'/%3E%3C/svg%3E") 0 0 / 22px 22px,
+        linear-gradient(170deg, var(--bg2), var(--bg));
+    -webkit-tap-highlight-color: transparent;
+    -webkit-touch-callout: none;
+    user-select: none;
+}
+
+button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent; }
+b { font-weight: 800; }
+
+#app {
+    position: relative;
+    height: 100%;
+    max-width: 540px;
+    margin: 0 auto;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+.screen { height: 100%; }
+
+.suit { display: block; flex: none; width: 14px; height: 14px; }
+.suit.red { fill: var(--red); }
+.suit.black { fill: var(--black); }
+
+/* ---- カード ---- */
+
+.card {
+    position: relative;
+    flex: none;
+    width: var(--cw, 48px);
+    height: var(--ch, 66px);
+    container-type: inline-size;
+    overflow: hidden;
+    border-radius: 6px;
+    background: linear-gradient(170deg, #ffffff, #f3f1ea);
+    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .2), 0 2px 4px rgba(0, 0, 0, .4);
+    transition: transform .14s, opacity .14s, filter .14s;
+}
+.card.red { color: var(--red); }
+.card.black { color: var(--black); }
+.corner { position: absolute; left: 7cqw; top: 5cqw; display: flex; flex-direction: column; align-items: center; gap: 1cqw; line-height: 1; }
+.corner b { font-size: 34cqw; font-weight: 800; letter-spacing: -.06em; }
+.corner .suit { width: 26cqw; height: 26cqw; }
+.pip { position: absolute; right: 8cqw; bottom: 8cqw; width: 52cqw !important; height: 52cqw !important; }
+.pip.small { right: 7cqw; bottom: 6cqw; width: 24cqw !important; height: 24cqw !important; }
+.face { position: absolute; left: 30cqw; right: 6cqw; top: 28cqw; text-align: center; font-size: 50cqw; font-weight: 800; line-height: 1; }
+.card.back {
+    background:
+        radial-gradient(circle at 50% 50%, rgba(242, 193, 78, .9) 0 9%, transparent 10%),
+        repeating-linear-gradient(45deg, #8f2a2f 0 4px, #7a2227 4px 8px);
+    box-shadow: inset 0 0 0 2px rgba(255, 244, 220, .75), inset 0 0 0 3px rgba(0, 0, 0, .25), 0 2px 4px rgba(0, 0, 0, .4);
+}
+.card.tiny { --cw: 24px; --ch: 34px; border-radius: 3px; }
+.card.slot { background: rgba(0, 0, 0, .18); box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .22); border-radius: 6px; }
+.card.use { box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .2), 0 0 0 3px var(--gold), 0 0 14px rgba(242, 193, 78, .8); transform: translateY(-3px); }
+.card.dim { opacity: .45; filter: grayscale(.4); }
+
+/* ---- チップ ---- */
+
+.chip {
+    display: inline-block;
+    flex: none;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    vertical-align: -2px;
+    background:
+        radial-gradient(circle, var(--chip-in, #fff) 0 22%, transparent 24%),
+        repeating-conic-gradient(var(--chip-edge, #fff) 0 12deg, transparent 12deg 30deg),
+        var(--chip, #d9483b);
+    box-shadow: inset 0 0 0 1.5px rgba(0, 0, 0, .28), 0 1px 2px rgba(0, 0, 0, .4);
+}
+.chip.red { --chip: #d9483b; }
+.chip.green { --chip: #2f9d62; }
+.chip.blue { --chip: #3b6fc9; }
+.chip.black { --chip: #2b2f36; --chip-in: #f2c14e; }
+.chip.gold { --chip: #d9a63a; --chip-in: #fff; }
+
+/* ---- ボタン ---- */
+
+.btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    min-width: 110px;
+    height: 44px;
+    padding: 0 16px;
+    border: none;
+    border-radius: 12px;
+    font-size: 16px;
+    font-weight: 800;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: transform .08s, box-shadow .08s;
+}
+.btn.primary { color: #2b1a08; background: linear-gradient(#ffd97a, var(--accent)); box-shadow: 0 4px 0 var(--accent-deep); }
+.btn.secondary { color: #fff; background: linear-gradient(#3f9a76, #2c7658); box-shadow: 0 4px 0 #17493a; }
+.btn.danger { color: #fff; background: linear-gradient(#ef6577, var(--danger)); box-shadow: 0 4px 0 var(--danger-deep); }
+.btn small { font-size: 11px; font-weight: 500; opacity: .85; }
+.btn:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 rgba(0, 0, 0, .3); }
+.btn:disabled { opacity: .4; cursor: default; }
+
+.icon-btn {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 36px;
+    height: 36px;
+    border: none;
+    border-radius: 10px;
+    color: var(--muted);
+    background: rgba(255, 255, 255, .08);
+    cursor: pointer;
+}
+.line-icon { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+/* ---- タイトル ---- */
+
+#screen-title:not([hidden]) {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 16px;
+    touch-action: none;
+}
+.title-art { position: relative; width: 260px; height: 120px; }
+.title-art .card { --cw: 52px; --ch: 73px; position: absolute; left: calc(50% - 26px); top: 24px; transform-origin: 50% 170%; }
+.title-art .fan-0 { transform: rotate(-28deg); }
+.title-art .fan-1 { transform: rotate(-14deg); }
+.title-art .fan-2 { transform: rotate(0deg) translateY(-14px); z-index: 1; }
+.title-art .fan-3 { transform: rotate(14deg); z-index: 2; }
+.title-art .fan-4 { transform: rotate(28deg); z-index: 3; }
+.title-chips { position: absolute; left: 6px; bottom: 0; z-index: 4; display: flex; gap: 2px; }
+.title-chips .chip { width: 26px; height: 26px; }
+.title-bubble { position: absolute; right: -8px; top: -4px; z-index: 5; padding: 3px 10px; border-radius: 12px; color: #fff; background: var(--danger); font-size: 14px; font-weight: 800; transform: rotate(8deg); box-shadow: 0 3px 0 var(--danger-deep); }
+.title-bubble::after { content: ''; position: absolute; left: 10px; bottom: -6px; border: 6px solid transparent; border-top-color: var(--danger); border-bottom: 0; }
+.logo { margin: 4px 0 0; font-size: 34px; font-weight: 800; letter-spacing: .04em; color: var(--gold); text-shadow: 0 3px 0 rgba(0, 0, 0, .35); white-space: nowrap; }
+.subtitle { margin: -2px 0 8px; color: var(--muted); font-size: 13px; letter-spacing: .4em; }
+.setup { display: flex; flex-direction: column; align-items: center; gap: 9px; }
+.setup .row { display: flex; align-items: center; gap: 12px; font-weight: 800; }
+.row-label { min-width: 78px; text-align: right; font-size: 14px; color: var(--muted); }
+.setup .buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 4px; }
+.segment { display: inline-flex; align-items: center; gap: 4px; padding: 3px; border-radius: 10px; background: rgba(0, 0, 0, .25); }
+.segment button { min-width: 48px; height: 36px; padding: 0 9px; border: none; border-radius: 8px; background: none; color: var(--muted); font-size: 15px; font-weight: 800; cursor: pointer; }
+.segment button.on { color: #2b1a08; background: var(--gold); }
+
+/* ---- ゲーム画面 ---- */
+
+#screen-game:not([hidden]) {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    padding: 6px 8px;
+    touch-action: none;
+}
+
+.topbar { display: flex; align-items: center; gap: 6px; flex: none; height: 36px; }
+.mode-info { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 36px; padding: 0 6px; border-radius: 10px; background: var(--panel); font-size: 14px; font-weight: 800; line-height: 1.15; white-space: nowrap; overflow: hidden; }
+.mode-info small { font-size: 10px; font-weight: 500; color: var(--muted); }
+
+/* ほかの人の席：名前・チップ・手札・直前の動き。左から、自分の次の席の順 */
+.seats { flex: none; display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; --cols: 3; }
+.seats[data-count="1"] { --cols: 1; }
+.seats[data-count="2"] { --cols: 2; }
+.seats[data-count="4"] { --cols: 2; }
+.seat {
+    flex: 0 0 calc((100% - (var(--cols) - 1) * 5px) / var(--cols));
+    min-width: 0;
+    max-width: 230px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 4px 7px;
+    border: 1px solid var(--panel-line);
+    border-radius: 9px;
+    background: var(--panel);
+    transition: border-color .2s, box-shadow .2s, opacity .2s;
+}
+.seat.active, .me.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 0 14px rgba(242, 193, 78, .4); }
+.seat.winner, .me.winner { border-color: var(--gold); box-shadow: 0 0 0 2px var(--gold); }
+.seat.folded { opacity: .5; }
+.seat.out { opacity: .35; }
+.s-head { display: flex; align-items: center; gap: 4px; height: 17px; }
+.s-name { flex: 0 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 13px; font-weight: 800; }
+.s-row { display: flex; align-items: center; justify-content: space-between; gap: 4px; height: 34px; }
+.s-cards { display: flex; gap: 2px; }
+.s-chips { font-size: 12px; color: var(--muted); white-space: nowrap; }
+.s-chips b { font-size: 16px; color: var(--text); }
+.s-foot { display: flex; align-items: center; justify-content: space-between; gap: 4px; height: 17px; font-size: 11.5px; }
+.s-status { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--muted); font-weight: 800; }
+.bet { display: inline-flex; align-items: center; gap: 3px; flex: none; font-weight: 800; color: var(--gold); }
+.gain { flex: none; padding: 0 6px; border-radius: 6px; color: #2b1a08; background: var(--gold); font-weight: 800; line-height: 17px; }
+.thinking { display: inline-flex; gap: 2px; flex: none; margin-left: auto; }
+.thinking i { width: 4px; height: 4px; border-radius: 50%; background: var(--accent); animation: think 1s ease-in-out infinite; }
+.thinking i:nth-child(2) { animation-delay: .15s; }
+.thinking i:nth-child(3) { animation-delay: .3s; }
+@keyframes think { 50% { opacity: .2; transform: translateY(-2px); } }
+.tag { flex: none; display: inline-grid; place-items: center; min-width: 17px; height: 15px; padding: 0 3px; border-radius: 8px; font-size: 10px; font-weight: 800; line-height: 1; }
+.tag.dealer { color: #2b1a08; background: #fff; box-shadow: 0 0 0 1.5px var(--gold); }
+.tag.blind { color: var(--text); background: rgba(0, 0, 0, .35); }
+
+/* 卓：ポット・場のカード・今の状況 */
+.table {
+    flex: 1 1 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    padding: 6px 8px;
+    border-radius: 26px;
+    background: radial-gradient(ellipse at 50% 35%, var(--felt), var(--felt-deep) 78%);
+    box-shadow: inset 0 0 0 3px rgba(0, 0, 0, .28), inset 0 0 0 5px rgba(242, 193, 78, .28), 0 2px 8px rgba(0, 0, 0, .35);
+    overflow: hidden;
+}
+.pot-line { flex: none; display: flex; align-items: center; justify-content: center; gap: 10px; }
+.pot { display: inline-flex; align-items: center; gap: 6px; padding: 2px 12px; border-radius: 14px; background: rgba(0, 0, 0, .3); font-size: 13px; color: var(--muted); white-space: nowrap; }
+.pot .chip { width: 16px; height: 16px; }
+.pot b { font-size: 17px; color: var(--text); }
+.street { padding: 1px 9px; border-radius: 10px; color: #2b1a08; background: var(--gold); font-size: 12px; font-weight: 800; white-space: nowrap; }
+.board { flex: none; container-type: inline-size; display: flex; justify-content: center; gap: 6px; width: 100%; }
+.board .card { --cw: min(52px, calc((100cqw - 24px) / 5)); --ch: calc(var(--cw) * 1.4); }
+/* 席が5つ（6人）のときは、席が高くなる分、場のカードを小さく */
+.seats[data-count="5"] + .table .board .card { --cw: min(44px, calc((100cqw - 24px) / 5)); }
+.message { flex: 0 1 auto; min-height: 20px; max-height: 64px; width: 100%; overflow: hidden; text-align: center; font-size: 13.5px; line-height: 1.45; color: var(--muted); }
+.message b { color: var(--text); }
+.message b.you, .advice b { color: var(--gold); }
+.msg-title { font-size: 14.5px; }
+.msg-pot { font-size: 12.5px; }
+
+/* 持ち時間（オンライン対戦） */
+.window { flex: none; width: min(260px, 70%); height: 5px; border-radius: 3px; background: rgba(255, 255, 255, .14); overflow: hidden; }
+.window i { display: block; height: 100%; border-radius: 3px; background: var(--danger); transform-origin: left center; }
+
+.me {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    height: 34px;
+    padding: 0 10px;
+    border: 1px solid var(--panel-line);
+    border-radius: 9px;
+    background: var(--panel);
+    transition: border-color .2s, box-shadow .2s;
+}
+.me.folded { opacity: .7; }
+.me-name { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 14px; font-weight: 800; color: var(--accent); }
+.me .s-status { flex: 1 1 0; font-size: 12px; }
+.me-chips { margin-left: auto; flex: none; font-size: 12px; color: var(--muted); white-space: nowrap; }
+.me-chips b { font-size: 16px; color: var(--text); }
+
+/* 自分の手札と、いまの役・勝つ確率の目安 */
+.hole { flex: none; display: flex; align-items: center; justify-content: center; gap: 14px; min-height: 84px; }
+.hole-cards { display: flex; gap: 6px; }
+.hole-cards .card { --cw: 56px; --ch: 78px; }
+.hole-cards.folded { opacity: .45; filter: grayscale(.5); }
+.hand-info { display: flex; flex-direction: column; justify-content: center; gap: 3px; min-width: 0; flex: 1 1 0; max-width: 190px; }
+.hand-name { display: flex; flex-direction: column; font-size: 11px; color: var(--muted); line-height: 1.2; }
+.hand-name b { font-size: 15px; color: var(--text); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.equity { display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: 6px; row-gap: 2px; font-size: 11px; color: var(--muted); }
+.equity b { font-size: 16px; color: var(--text); }
+.equity-bar { grid-column: 1 / -1; height: 5px; border-radius: 3px; background: rgba(0, 0, 0, .3); overflow: hidden; }
+.equity-bar i { display: block; height: 100%; border-radius: 3px; background: linear-gradient(90deg, #ef6577, var(--gold) 50%, #6fd39a); }
+.odds-toggle { align-self: flex-start; height: 24px; padding: 0 9px; border: 1px solid var(--panel-line); border-radius: 12px; background: none; color: var(--muted); font-size: 11px; font-weight: 800; cursor: pointer; }
+.odds-toggle[aria-pressed="true"] { color: #2b1a08; background: var(--gold); border-color: var(--gold); }
+
+.advice { flex: none; padding: 4px 10px; border-radius: 9px; background: rgba(242, 193, 78, .16); border: 1px solid rgba(242, 193, 78, .5); font-size: 13px; line-height: 1.4; text-align: center; }
+.advice-note { display: block; font-size: 11.5px; color: var(--muted); }
+
+/* 上げる額の選び方 */
+.raise-panel { flex: none; display: flex; flex-direction: column; gap: 4px; }
+.presets { display: flex; gap: 4px; }
+.presets button { flex: 1 1 0; min-width: 0; height: 28px; padding: 0 2px; border: 1px solid var(--panel-line); border-radius: 8px; background: rgba(0, 0, 0, .25); color: var(--text); font-size: 12px; font-weight: 800; cursor: pointer; }
+.presets button.on { color: #2b1a08; background: var(--gold); border-color: var(--gold); }
+.slider-row { display: flex; align-items: center; gap: 8px; }
+.step-btn { flex: none; width: 36px; height: 30px; border: none; border-radius: 8px; background: rgba(255, 255, 255, .12); color: var(--text); font-size: 18px; font-weight: 800; cursor: pointer; }
+#raise-range { flex: 1 1 0; min-width: 0; height: 30px; margin: 0; accent-color: var(--gold); touch-action: pan-x; }
+
+.actions { flex: none; display: flex; align-items: center; justify-content: center; gap: 8px; height: 50px; }
+.actions .btn { flex: 1 1 0; min-width: 0; padding: 0 6px; }
+.actions .btn.wide { flex: 0 1 280px; }
+.act-label { display: inline-flex; align-items: center; gap: 6px; font-size: 15px; font-weight: 800; }
+.act-label.muted { color: var(--muted); font-weight: 500; }
+
+/* ---- ダイアログ ---- */
+
+dialog.sheet {
+    width: min(400px, calc(100% - 24px));
+    max-height: calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    padding: 16px;
+    border: 1px solid var(--panel-line);
+    border-radius: 16px;
+    color: var(--text);
+    background: linear-gradient(170deg, #1d6b50, #0f3b2b);
+    box-shadow: 0 12px 40px rgba(0, 0, 0, .6);
+}
+dialog.sheet[open] { display: flex; flex-direction: column; gap: 10px; }
+dialog::backdrop { background: rgba(2, 14, 10, .6); }
+dialog h2 { margin: 0; font-size: 19px; text-align: center; outline: none; }
+dialog h3 { margin: 8px 0 2px; font-size: 14px; color: var(--gold); }
+dialog .buttons { display: flex; justify-content: center; gap: 12px; flex: none; }
+dialog :focus-visible { outline: 2px solid rgba(242, 193, 78, .7); outline-offset: 2px; }
+dialog h2:focus-visible { outline: none; }
+.muted { color: var(--muted); }
+.note { margin: 0; font-size: 13px; text-align: center; }
+.note:empty { display: none; }
+
+.result-list, .log-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 5px; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-x pan-y; }
+.result-list li { display: flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 10px; background: var(--panel); }
+.result-list li.mine .r-name { color: var(--accent); }
+.result-list li.winner { box-shadow: inset 0 0 0 2px var(--gold); }
+.r-place { min-width: 40px; font-weight: 800; color: var(--gold); }
+.r-name { font-weight: 800; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.r-card { margin-left: auto; font-size: 13px; color: var(--muted); white-space: nowrap; }
+.log-list { gap: 2px; font-size: 13px; line-height: 1.6; }
+.log-list li { padding: 2px 6px; border-bottom: 1px solid rgba(255, 255, 255, .07); }
+
+.help-body { overflow-y: auto; overscroll-behavior: contain; touch-action: pan-x pan-y; padding-right: 4px; }
+.help-body p { margin: 2px 0 6px; font-size: 14px; line-height: 1.65; }
+.help-body strong { color: var(--gold); }
+
+/* ---- 遊び方の図（help-pictures.js）。画面と同じトランプとチップを小さくして並べる ---- */
+.pic { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 8px; margin: 6px 0 10px; padding: 8px; border-radius: 12px; background: var(--panel); border: 1px solid var(--panel-line); }
+.pic .card { --cw: 34px; --ch: 48px; }
+.pic .card.tiny { --cw: 24px; --ch: 34px; }
+.pic-card { display: flex; flex-direction: column; align-items: center; gap: 4px; flex: none; }
+.pic-row { display: inline-flex; align-items: flex-end; gap: 3px; padding-top: 6px; }
+.pic-row.tight .card + .card { margin-left: -12px; }
+.pic-stack { flex-direction: column; align-items: stretch; }
+.pic-line { display: flex; align-items: center; gap: 8px; }
+.pic-name { flex: 1 1 0; min-width: 0; font-size: 12.5px; font-weight: 800; line-height: 1.35; }
+.pic-name small { display: block; font-weight: 500; font-size: 11px; color: var(--muted); }
+.pic-rank { flex: none; width: 18px; font-size: 12px; font-weight: 800; color: var(--gold); text-align: right; }
+.pic-panel { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 8px 10px; border-radius: 12px; background: radial-gradient(ellipse at 50% 35%, var(--felt), var(--felt-deep) 80%); box-shadow: inset 0 0 0 2px rgba(0, 0, 0, .28); }
+.pic .card.pic-pick { box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .2), 0 0 0 3px var(--gold), 0 2px 4px rgba(0, 0, 0, .4); transform: translateY(-4px); }
+.pic .card.pic-ng { opacity: .5; filter: grayscale(.5); }
+.pic-note { font-size: 11.5px; font-weight: 800; color: var(--muted); white-space: nowrap; }
+.pic-arrow { flex: none; font-size: 18px; font-weight: 800; color: var(--gold); }
+.pic-cap { flex: 1 1 130px; font-size: 13px; line-height: 1.7; }
+.pic-cap b { color: var(--gold); }
+.pic-mark { display: inline-block; padding: 0 6px; border-radius: 6px; font-size: 12px; font-weight: 800; white-space: nowrap; }
+.pic-mark.ok { color: #9fe3b4; border: 1px solid #9fe3b4; }
+.pic-mark.ng { color: #ff9a8a; border: 1px solid #ff9a8a; }
+.pic-score { display: grid; place-items: center; min-width: 38px; height: 28px; padding: 0 8px; border-radius: 8px; background: rgba(0, 0, 0, .25); font-size: 13px; font-weight: 800; white-space: nowrap; }
+.pic-score.best { color: #2b1a08; background: var(--gold); }
+.pic-score.worst { color: #ff9a8a; box-shadow: inset 0 0 0 1px #ff9a8a; }
+.pic-btn { display: inline-grid; place-items: center; height: 28px; padding: 0 10px; border-radius: 8px; font-size: 12.5px; font-weight: 800; white-space: nowrap; color: #fff; }
+.pic-btn.fold { background: var(--danger); }
+.pic-btn.call { background: #2c7658; }
+.pic-btn.raise { color: #2b1a08; background: var(--accent); }
+.pic-bar { display: flex; flex-direction: column-reverse; align-items: center; gap: 1px; width: 54px; }
+.pic-bar .seg { width: 100%; height: 12px; border-radius: 3px; font-size: 10px; font-weight: 800; line-height: 12px; text-align: center; color: #fff; }
+.pic-bar .seg.a { background: #3b6fc9; }
+.pic-bar .seg.b { background: #2f9d62; }
+.pic-bar .seg.c { background: #d9483b; }
+.pic-bar .seg.back { background: rgba(255, 255, 255, .2); color: var(--muted); }
+
+.toast {
+    position: fixed;
+    left: 50%;
+    top: calc(52px + env(safe-area-inset-top));
+    z-index: 80;
+    max-width: calc(100% - 32px);
+    padding: 8px 14px;
+    border-radius: 10px;
+    background: rgba(6, 20, 18, .92);
+    color: #fff;
+    font-size: 14px;
+    transform: translateX(-50%);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .2s;
+}
+.toast.show { opacity: 1; }
+
+/* ---- 動き ---- */
+
+.flyer { position: fixed; z-index: 60; pointer-events: none; }
+.flyer > .card { --cw: 100%; --ch: 100%; width: 100%; height: 100%; }
+.flyer > .chip { width: 100%; height: 100%; }
+
+@media (prefers-reduced-motion: reduce) {
+    .thinking i { animation: none; }
+    .btn, .seat, .card { transition: none; }
+}
+
+/* 高さの足りない画面では、手札と卓を小さく */
+@media (max-height: 620px) and (orientation: portrait) {
+    .hole { min-height: 70px; }
+    .hole-cards .card { --cw: 46px; --ch: 64px; }
+    .board .card { --cw: min(44px, calc((100cqw - 24px) / 5)); }
+    .msg-pot, .msg-title { font-size: 12.5px; }
+    .odds-toggle { display: none; }
+}
+
+/* 高さに余裕のある画面では、ボタンを大きく */
+@media (min-height: 700px) {
+    .actions { height: 58px; }
+    .btn { height: 50px; }
+    .me { height: 38px; }
+}
+
+/* 横にした低い画面：左に席と卓、右に自分の欄・手札・ボタンを並べる。タイトルは絵を省く */
+@media (orientation: landscape) and (max-height: 500px) {
+    #app { max-width: 900px; }
+    #screen-game:not([hidden]) {
+        display: grid;
+        grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+        grid-template-rows: 36px auto minmax(0, 1fr) auto auto auto;
+        grid-template-areas: "top top" "seats me" "table hole" "table advice" "table raise" "table actions";
+        column-gap: 10px;
+        row-gap: 5px;
+    }
+    .topbar { grid-area: top; }
+    .seats { grid-area: seats; grid-row: 2 / 3; align-self: start; }
+    .table { grid-area: table; grid-row: 3 / 7; }
+    .me { grid-area: me; align-self: start; }
+    .hole { grid-area: hole; min-height: 0; }
+    .advice { grid-area: advice; }
+    .raise-panel { grid-area: raise; }
+    .actions { grid-area: actions; height: 46px; }
+    .seat .s-row { height: 30px; }
+    .hole-cards .card { --cw: 44px; --ch: 62px; }
+    .odds-toggle { display: none; }
+    .title-art { display: none; }
+    .logo { font-size: 30px; }
+    .subtitle { margin-bottom: 2px; }
+    .setup { gap: 5px; }
+    #screen-title:not([hidden]) { gap: 2px; padding: 8px 16px; }
+    .segment button { height: 32px; }
+}
+
+/* ---- ゲーム一覧へのリンク ----
+   タイトル画面だけに置く。ホーム画面に置いたアプリとして開いたときは、一覧へ移ると外のページになるので隠す */
+.title-links { display: flex; align-items: center; justify-content: center; gap: 12px; }
+.portal-link { display: inline-grid; min-height: 36px; }
+.portal-link:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; border-radius: 6px; }
+@media (display-mode: standalone), (display-mode: fullscreen) {
+    .portal-link { display: none; }
+}
+
+/* サウンドの ON/OFF（js/music.js） */
+.sound-toggle[aria-pressed="false"] { opacity: .5; }
+.sound-toggle[aria-pressed="true"] .sound-off { display: none; }
+.sound-toggle svg { fill: none; stroke: currentColor; }
+
+/* ヒント（おすすめの手） */
+#hint:disabled { opacity: .35; cursor: default; }
+.recommended { outline: 3px solid #fff; outline-offset: 1px; box-shadow: 0 0 0 6px rgba(255, 210, 87, .7), 0 0 18px rgba(255, 210, 87, .8) !important; }
+
+/* 動きを減らす設定のときは、CSS の動きも止める（js/motion/motion.js が data-motion を付ける） */
+:root[data-motion="off"] *, :root[data-motion="off"] *::before, :root[data-motion="off"] *::after { animation: none !important; transition: none !important; }

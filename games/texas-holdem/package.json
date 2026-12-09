@@ -1,0 +1,29 @@
+{
+  "name": "texas-holdem",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "cpu-match": "node scripts/cpu-match.mjs"
+  },
+  "portal": {
+    "original": "テキサスホールデム",
+    "genres": [
+      "カードゲーム"
+    ],
+    "minutes": [
+      15,
+      25
+    ],
+    "weight": 2
+  },
+  "standards": {
+    "skip": {
+      "undo": "相手の手札や、これから開く場のカードが、配った時点で決まっていて、見てから1手戻すと有利になる"
+    }
+  },
+  "dependencies": {
+    "netplay-kit": "*"
+  }
+}
