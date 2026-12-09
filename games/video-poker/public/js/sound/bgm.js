@@ -9,7 +9,7 @@
     const CHORDS_A = 'Dm7 | G7 | Cmaj7 | Am7 | Dm7 | G7 | Cmaj7 | A7';
     // 主題（8小節）。長い音は和音の音に置く
     const THEME_HEAD = `D5:4 F5:4 A5:6 G5:2 | F5:6 D5:2 B4:8 | E5:4 G5:4 C6:6 B5:2 | A5:6 G5:2 E5:8 |
-                        F5:4 A5:4 D6:6 C6:2 | B5:6 G5:2 D5:8 | E5:4 G5:4 E5:4 C5:4`;
+                        F5:4 A5:4 D6:6 C6:2 | B5:6 G5:2 D5:8 | E5:4 G5:4 E5:4 D5:4`;
     const THEME = `${THEME_HEAD} | E5:6 G5:2 A4:8`;
     // A' の終わり：A7 から、B の Fmaj7 へ下りる
     const THEME_TURN = `${THEME_HEAD} | G5:8 E5:8`;
