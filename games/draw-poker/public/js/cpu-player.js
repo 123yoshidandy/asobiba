@@ -1,0 +1,299 @@
+/**
+ * CPU の手を決める（DOM に依存しない）
+ * - 見るのは、その席のビューだけ（ほかの人の手札はのぞかない）
+ * - ゲームの乱数は使わない。判断の揺れには、シードと手数と席から作った別の乱数を使う（記録の再現がずれないように）
+ * - 手の強さ（strengthOf）：5枚の手が、ランダムな5枚の手の何割に勝つか（0〜1）。役ごとの出やすさの表に、役の中の数字の大きさを足して出す
+ * - 交換の前は、その手が交換でどこまで伸びるか（見込み）で判断する（planDraw：捨てる札の組み合わせごとに、山札から引いた手の強さの平均を調べる）
+ * - 相手に勝つ確率（equity）は、相手ごとに「自分が上回る確率」を掛け合わせて出し、ポットオッズ（コールに出す額 ÷ コールしたあとのポット）と比べる
+ *
+ * - easy（やさしい）は、いまの手の強さだけで素直に動く（強ければ賭ける・弱ければ降りる。ポットオッズは見ない）。ときどきでたらめな手も打つ
+ *   交換は、ペアなどを残す決まりきったやり方
+ * - normal（ふつう）は、ポットオッズと手の強さで判断する。相手は「ふつうの手」とみなす（何枚替えたかや賭け方は読まない）。判断に少し揺れがある
+ *   交換は、ペアなどを残す決まりきったやり方
+ * - strong（つよい）は、ふつうに加えて、相手が何枚替えたか・賭けてきたかから相手の手を読み、交換は見込みを数えて決める。
+ *   ときどきブラフ（弱い手での賭け）とスロー（強い手で、わざと控えめに見せる）を使う。ヒントは、ブラフとスローを使わない
+ */
+
+import { DECK, HAND_SIZE, SUITS, evaluate, maxDraw, rankValue, sortCards } from './game.js';
+import { createGameView } from './game-view.js';
+import { createRandom } from './random.js';
+
+export const PROFILES = {
+    easy: { simple: true, wild: 0.18, ruleDraw: true },
+    normal: { noise: 0.12, ruleDraw: true },
+    strong: { samples: 48, model: true, bluff: 0.18, slow: 0.2 },
+    random: { random: true } // でたらめに選ぶ（強さを測る比較用。選べる強さではない）
+};
+
+// 画面で選ぶ強さ
+export const LEVELS = { easy: 'やさしい', normal: 'ふつう', strong: 'つよい' };
+
+// 保存や部屋の設定に残った古い強さの名前も、今の3段階に読み替える（知らない名前はふつう）
+export function normalizeLevel(id) {
+    if (id === 'easy' || id === 'practice' || id === 'novice') return 'easy';
+    if (id === 'strong' || id === 'hard' || id === 'expert' || id === 'master') return 'strong';
+    return 'normal';
+}
+
+// 今操作が必要な CPU の席
+export const cpuActors = (game) => game.actors().filter(seat => game.players[seat].isCPU);
+
+function cpuRandom(seed, moves, seat) {
+    let h = (seed ^ 0x9E3779B9) >>> 0;
+    h = Math.imul(h ^ moves, 0x85EBCA6B) >>> 0;
+    h = Math.imul(h ^ (seat + 1) * 0x27D4EB2F, 0xC2B2AE35) >>> 0;
+    return createRandom(h);
+}
+
+export function chooseCpuCommand(game, seat, profile = PROFILES.normal) {
+    const view = createGameView(game, seat, { since: game.logs.length, events: false });
+    return decide(view, cpuRandom(game.options.seed, game.commands.length, seat), profile);
+}
+
+// seat の CPU に1手打たせる。決めた手が断られたら、いちばん単純な手を試す（必ず前に進める）
+export function runCpuStep(game, seat, profile) {
+    if (!game.actors().includes(seat)) return false;
+    let command = null;
+    try {
+        command = chooseCpuCommand(game, seat, profile);
+    } catch (error) {
+        console.error(error);
+    }
+    if (command && game.applyCommand(seat, command)) return true;
+    return game.applyCommand(seat, simplest(game.legalFor(seat)));
+}
+
+// ---- 手の強さ ----
+
+// 役ごとの「それより弱い手の割合」（5枚の手 2,598,960 通りでの出現数から）
+const BELOW = [0, 0.501177, 0.923746, 0.971274, 0.992402, 0.996327, 0.998292, 0.999733, 0.999973, 0.999987];
+const WIDTH = [0.501177, 0.422569, 0.047528, 0.021128, 0.003925, 0.001965, 0.001441, 0.00024, 0.000014, 0.000013];
+
+// 役の中の大きさ（0〜1）。決め手の最初の数字で見る
+const within = (ev) => Math.min(1, Math.max(0, ((ev.tiebreak[0] ?? 2) - 2) / 12));
+
+export function strengthOf(ev) {
+    return BELOW[ev.category] + WIDTH[ev.category] * within(ev);
+}
+
+export const strength = (hand) => strengthOf(evaluate(hand));
+
+// 「上位○%」（画面に出す）
+export const topPercent = (s) => Math.max(1, Math.round((1 - s) * 100));
+
+// ---- 勝つ確率 ----
+
+const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
+// 自分の強さ s が、平均 mu・幅 w（mu±w に散らばる）の相手を上回る確率
+const beat = (s, mu, w) => {
+    const lo = Math.max(0, mu - w);
+    const hi = Math.min(1, mu + w);
+    return clamp((s - lo) / Math.max(1e-6, hi - lo), 0.01, 0.99);
+};
+
+// 交換のあとの「ふつうの手」の強さの平均と散らばり（交換のあとの手は、配られたままの手より強い）
+const MU_GENERIC = 0.7;
+const W_GENERIC = 0.38;
+
+// ---- 交換 ----
+
+// いまの手に、どの札を残して引くか。限り（limit）枚までの捨て方を全部試し、山札から引いた手が、n 人の相手に勝つ確率の平均が最大のものを選ぶ
+// 相手は、交換のあとの「ふつうの手」（平均 MU_GENERIC）とみなす
+// 戻り値：{ discard: 捨てる札, equity: 勝つ確率の平均, value: 強さの平均 }
+export function planDraw(hand, random, samples, limit = maxDraw(hand), n = 1, mu = MU_GENERIC, w = W_GENERIC) {
+    const pool = DECK.filter(card => !hand.includes(card));
+    // 捨てる枚数の少ない順に並べる（同じ見込みなら、残すほうを選ぶ）
+    const masks = Array.from({ length: 32 }, (_, mask) => mask)
+        .filter(mask => HAND_SIZE - popcount(mask) <= limit)
+        .sort((a, b) => popcount(b) - popcount(a));
+    const wins = masks.map(() => 0);
+    const values = masks.map(() => 0);
+    const keeps = masks.map(mask => hand.filter((_, i) => mask & (1 << i)));
+    for (let s = 0; s < samples; s++) {
+        // 先頭の limit 枚だけを入れ替える（部分的なシャッフル）。どの捨て方も、同じ引き方で比べる
+        for (let i = 0; i < limit; i++) {
+            const j = i + Math.floor(random() * (pool.length - i));
+            [pool[i], pool[j]] = [pool[j], pool[i]];
+        }
+        masks.forEach((_, k) => {
+            const v = strengthOf(evaluate([...keeps[k], ...pool.slice(0, HAND_SIZE - keeps[k].length)]));
+            values[k] += v;
+            wins[k] += beat(v, mu, w) ** n;
+        });
+    }
+    let best = 0;
+    wins.forEach((win, k) => { if (win > wins[best] + 1e-9) best = k; });
+    return { discard: hand.filter(card => !keeps[best].includes(card)), equity: wins[best] / samples, value: values[best] / samples };
+}
+
+function popcount(n) {
+    let count = 0;
+    for (; n; n >>= 1) count += n & 1;
+    return count;
+}
+
+// 決まりきった交換（やさしい・ふつう）：役になっている札を残す。あと1枚で伸びる4枚（フラッシュ・つながった4枚）も残す
+export function ruleDiscard(hand) {
+    const ev = evaluate(hand);
+    const discards = (keep) => hand.filter(c => !keep.includes(c));
+    if (ev.category >= 4 && ev.category !== 7) return []; // ストレート以上（フォーカードを除く）は、そのまま
+    const byRank = new Map();
+    hand.forEach(c => byRank.set(c[0], [...(byRank.get(c[0]) ?? []), c]));
+    const groups = [...byRank.values()].sort((a, b) => b.length - a.length || rankValue(b[0]) - rankValue(a[0]));
+    if (ev.category === 7 || ev.category === 3 || ev.category === 1) return discards(groups[0]);
+    if (ev.category === 2) return discards([...groups[0], ...groups[1]]);
+    for (const suit of SUITS) {
+        const same = hand.filter(c => c[1] === suit);
+        if (same.length === 4) return discards(same);
+    }
+    const values = [...new Set(hand.map(rankValue))].sort((a, b) => b - a);
+    for (let i = 0; i + 3 < values.length; i++) {
+        if (values[i] - values[i + 3] === 3) return discards(hand.filter(c => rankValue(c) <= values[i] && rankValue(c) >= values[i + 3]));
+    }
+    // 何もなければ、強い札を残す（Aがあれば A だけ、なければ上の2枚）
+    const sorted = sortCards(hand);
+    return discards(sorted[0][0] === 'A' ? [sorted[0]] : sorted.slice(0, 2));
+}
+
+// ---- 賭け ----
+
+// 交換のあとの相手の手の強さの平均（何枚替えたかで見込む）と、交換の前の見込み
+// （この CPU どうしで、替えた枚数ごとの交換後の強さの平均を測って決めた。交換のあとの手は、配られたままの手より強い）
+const CHECK_DROP = 0.1;
+export const MU_AFTER_DRAW = { 0: 0.97, 1: 0.8, 2: 0.78, 3: 0.7, 4: 0.66 };
+
+// 相手の人数（降りていない人）
+const opponentsOf = (view) => view.players.filter(p => p.id !== view.you && p.inHand);
+
+// 勝つ確率（相手ごとに上回る確率の積）。s：自分のいまの強さ
+// model：つよいだけ。相手が何枚替えたか・賭けてきたかで、相手の強さを見込む。ほかは、交換のあとなら「ふつうの手」、交換の前ならランダムな手とみなす
+export function equityOf(view, s, model) {
+    const drawn = view.phase === 'bet2';
+    return opponentsOf(view).reduce((eq, p) => {
+        let mu = drawn && model ? (MU_AFTER_DRAW[p.drew ?? 3] ?? MU_GENERIC) : drawn ? MU_GENERIC : 0.5;
+        let w = drawn && model ? Math.min(mu, 1 - mu, 0.4) + 0.08 : drawn ? W_GENERIC : 0.5;
+        if (model && view.current > 0 && p.street > 0) {
+            mu = Math.min(0.98, mu + 0.05 + 0.05 * view.raises); // 賭けてきた相手は、強めに見る
+            w = Math.min(mu, 1 - mu, 0.4) + 0.08;
+        } else if (model && drawn && view.current === 0 && p.acted) {
+            mu = Math.max(0.3, mu - CHECK_DROP); // 先にチェックした相手は、弱めに見る
+            w = Math.min(mu, 1 - mu, 0.4) + 0.08;
+        }
+        return eq * beat(s, mu, w);
+    }, 1);
+}
+
+// 意図（'fold'・'passive'・'aggressive'）を、いま打てる手にする
+function finalize(legal, intent) {
+    if (intent === 'fold' && legal.fold) return { type: 'fold' };
+    if (intent === 'aggressive') {
+        if (legal.bet !== null) return { type: 'bet' };
+        if (legal.raise !== null) return { type: 'raise' };
+    }
+    return simplest(legal);
+}
+
+// いちばん単純な手（チェックできればチェック、なければコール、できなければ降りる、交換なら替えない）
+function simplest(legal) {
+    if (legal.draw !== null) return { type: 'draw', cards: [] };
+    if (legal.check) return { type: 'check' };
+    if (legal.call !== null) return { type: 'call' };
+    return { type: 'fold' };
+}
+
+// 打てる手のうち、でたらめに1つ
+function randomMove(legal, random) {
+    if (legal.draw !== null) {
+        return { type: 'draw', cards: [] };
+    }
+    const moves = [];
+    if (legal.fold) moves.push({ type: 'fold' });
+    if (legal.check) moves.push({ type: 'check' });
+    if (legal.call !== null) moves.push({ type: 'call' });
+    if (legal.bet !== null) moves.push({ type: 'bet' });
+    if (legal.raise !== null) moves.push({ type: 'raise' });
+    return moves[Math.floor(random() * moves.length)];
+}
+
+// やさしい：いまの手の強さだけで素直に動く
+function simpleBet(view, s) {
+    const { legal } = view;
+    if (legal.call !== null) {
+        if (s >= 0.92) return 'aggressive';
+        return s >= 0.5 ? 'passive' : 'fold';
+    }
+    return s >= 0.6 ? 'aggressive' : 'passive';
+}
+
+// 交換のあとの賭け：勝つ確率とポットオッズで決める。意図を返す
+function oddsBet(view, equity, profile) {
+    const { legal } = view;
+    const n = opponentsOf(view).length;
+    const fair = 1 / (n + 1);
+    if (legal.call !== null) {
+        const odds = legal.call / (view.pot + legal.call);
+        if (equity < odds * (profile.foldFactor ?? 1)) return 'fold';
+        return equity > fair + (profile.raiseMargin ?? 0.15) ? 'aggressive' : 'passive';
+    }
+    return equity > fair + (profile.betMargin ?? 0.08) ? 'aggressive' : 'passive';
+}
+
+// ブラフ・スロー（つよいだけ）：意図をひっくり返す
+function showy(view, s, equity, intent, profile, random) {
+    const { legal } = view;
+    const n = opponentsOf(view).length;
+    const late = view.phase === 'bet2';
+    // スロー：とても強い手で、控えめに見せる（賭けずに待つ・上げずにコールする）
+    if (s >= 0.97 && intent === 'aggressive' && random() < profile.slow) return 'passive';
+    // ブラフ：誰も賭けていない場面で、弱い手でも賭ける。相手が少なく、替えた枚数が多い（弱そうな）ときだけ
+    if (late && legal.check && legal.bet !== null && s < 0.5 && n <= 2 && intent === 'passive'
+        && opponentsOf(view).every(p => (p.drew ?? 0) >= 2) && random() < profile.bluff) return 'aggressive';
+    return intent;
+}
+
+// ビューから手を決める（その席から見える情報だけ）
+// profile.hint：ヒントのとき（ブラフとスローを使わない）
+export function decide(view, random, profile = PROFILES.normal) {
+    const { legal, hand } = view;
+    if (profile.random) return randomMove(legal, random);
+    if (legal.draw !== null) {
+        if (profile.ruleDraw) {
+            // 決まりきった交換。やさしいは、ときどき適当に捨てる
+            if (profile.wild && random() < profile.wild) {
+                const count = Math.floor(random() * (legal.draw + 1));
+                return { type: 'draw', cards: sortCards(hand).slice(HAND_SIZE - count) };
+            }
+            return { type: 'draw', cards: ruleDiscard(hand) };
+        }
+        return { type: 'draw', cards: planDraw(hand, random, profile.samples).discard };
+    }
+    if (profile.wild && random() < profile.wild) return randomMove(legal, random);
+    if (profile.simple) return finalize(legal, simpleBet(view, strength(hand)));
+    // 交換の前は、見込み（つよい）かいまの手の強さ（ふつう）。交換のあとは、いまの手の強さ
+    const foresee = view.phase === 'bet1' && !!profile.foresee;
+    const s = strength(hand);
+    let equity = foresee
+        ? planDraw(hand, random, profile.samples, undefined, opponentsOf(view).length, profile.foreMu, profile.foreW).equity
+        : equityOf(view, s, !!profile.model);
+    if (profile.noise) equity = clamp(equity + (random() * 2 - 1) * profile.noise, 0, 1);
+    let intent = oddsBet(view, equity, profile);
+    if (profile.model && !profile.hint) intent = showy(view, s, equity, intent, profile, random);
+    return finalize(legal, intent);
+}
+
+// ヒント：人が操作する番に、CPU（つよい）が選ぶ手と、いまの手の強さを返す。その席から見える情報だけで決める
+// 状態は変えず、ゲームの乱数も使わないので、記録の再現に影響しない。CPU の強さの設定には左右されない
+export function adviceFromView(view) {
+    if (!view || view.phase === 'end' || view.you === null || view.turn !== view.you) return null;
+    const random = cpuRandom(view.pot * 131 + view.hand.length, view.moves ?? 0, view.you);
+    const command = decide(view, random, { ...PROFILES.strong, hint: true });
+    const ev = evaluate(view.hand);
+    return { command, label: ev.label, name: ev.name, top: topPercent(strengthOf(ev)) };
+}
+
+export const suggestFromView = (view) => adviceFromView(view)?.command ?? null;
+
+export function suggest(game, seat) {
+    if (game.isOver() || !game.actors().includes(seat)) return null;
+    return suggestFromView(createGameView(game, seat, { since: game.logs.length, events: false }));
+}
