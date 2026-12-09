@@ -18,6 +18,14 @@ Parameters:
     Type: String
     Default: 123yoshidandy
     Description: Owner of the game repository
+  RepositoryName:
+    Type: String
+    Default: ''
+    AllowedPattern: '^([A-Za-z0-9._-]+)?$'
+    Description: Repository name when it differs from GameName (e.g. after the repository was renamed). Empty means the same as GameName
+
+Conditions:
+  HasRepositoryName: !Not [!Equals [!Ref RepositoryName, '']]
 
 Resources:
   # GitHub Actions が使うロール。使えるのは <オーナー>/<ゲーム> の main ブランチだけ
@@ -42,6 +50,9 @@ Resources:
                 token.actions.githubusercontent.com:sub:
                   - !Sub repo:${GitHubOwner}/${GameName}:ref:refs/heads/main
                   - !Sub repo:${GitHubOwner}@*/${GameName}@*:ref:refs/heads/main
+                  # リポジトリの名前を変えたあと（スタックとロールの名前は GameName のまま残す）
+                  - !If [HasRepositoryName, !Sub 'repo:${GitHubOwner}/${RepositoryName}:ref:refs/heads/main', !Ref 'AWS::NoValue']
+                  - !If [HasRepositoryName, !Sub 'repo:${GitHubOwner}@*/${RepositoryName}@*:ref:refs/heads/main', !Ref 'AWS::NoValue']
       Policies:
         - PolicyName: sam-deploy
           PolicyDocument:

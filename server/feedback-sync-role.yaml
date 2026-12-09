@@ -6,8 +6,15 @@ AWSTemplateFormatVersion: '2010-09-09'
 Parameters:
   GitHubRepository:
     Type: String
-    Default: 123yoshidandy/web-games
+    Default: 123yoshidandy/asobiba
     Description: GitHub repository (owner/name) that may assume the role
+  PreviousRepository:
+    Type: String
+    Default: ''
+    Description: Former owner/name, trusted too while the repository is being renamed. Empty means none
+
+Conditions:
+  HasPreviousRepository: !Not [!Equals [!Ref PreviousRepository, '']]
 
 Resources:
   FeedbackSyncRole:
@@ -34,6 +41,15 @@ Resources:
                     - repo:${Owner}@*/${Name}@*:ref:refs/heads/main
                     - Owner: !Select [0, !Split ['/', !Ref GitHubRepository]]
                       Name: !Select [1, !Split ['/', !Ref GitHubRepository]]
+                  # 名前を変える前後は、前の名前も受け付ける（変え終わったら PreviousRepository を空にする）
+                  - !If [HasPreviousRepository, !Sub 'repo:${PreviousRepository}:ref:refs/heads/main', !Ref 'AWS::NoValue']
+                  - !If
+                    - HasPreviousRepository
+                    - !Sub
+                      - repo:${Owner}@*/${Name}@*:ref:refs/heads/main
+                      - Owner: !Select [0, !Split ['/', !Ref PreviousRepository]]
+                        Name: !Select [1, !Split ['/', !Ref PreviousRepository]]
+                    - !Ref 'AWS::NoValue'
       Policies:
         - PolicyName: feedback-table
           PolicyDocument:
