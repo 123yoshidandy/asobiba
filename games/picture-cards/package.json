@@ -1,0 +1,24 @@
+{
+  "name": "picture-cards",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "cpu-match": "node scripts/cpu-match.mjs"
+  },
+  "portal": {
+    "original": "絵札とり",
+    "genres": [
+      "カードゲーム"
+    ],
+    "minutes": [
+      10,
+      20
+    ],
+    "weight": 1
+  },
+  "dependencies": {
+    "netplay-kit": "*"
+  }
+}
