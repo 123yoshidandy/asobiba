@@ -79,7 +79,7 @@ Trellis＝ブドウ棚、Irrigation＝水路、Yoke＝くびき、Cottage＝離�
 ## 開発
 
 ```bash
-cd ~/MyProjects/web-games
+cd ~/MyProjects/asobiba
 npm test -w games/viticulture        # ロジック・CPU・オンライン用の定義・PWA のテスト
 node games/viticulture/scripts/cpu-match.mjs 100 easy,normal,strong
 cd games/viticulture/public && python3 -m http.server 8000

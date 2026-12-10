@@ -47,7 +47,7 @@
 `server/template.yaml` と `server/src/` が変わるので、スタック `web-games-online` を更新する。main への push で `deploy-server.yml` が動くか、手元で：
 
 ```sh
-cd /Users/kazuki.yoshida/MyProjects/web-games && \
+cd /Users/kazuki.yoshida/MyProjects/asobiba && \
   npm run deploy:server
 ```
 

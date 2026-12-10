@@ -40,7 +40,7 @@
 
 ```sh
 # 1（プロフィール名は自分のもの）
-cd /Users/kazuki.yoshida/MyProjects/web-games && \
+cd /Users/kazuki.yoshida/MyProjects/asobiba && \
   npm run deploy:server
 
 # 2
