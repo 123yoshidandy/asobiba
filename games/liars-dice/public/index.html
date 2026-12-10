@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#1b1a14">
+    <title>ライアーズダイス</title>
+    <link rel="icon" href="favicon.svg" type="image/svg+xml">
+    <link rel="icon" href="favicon.png" type="image/png" sizes="64x64">
+    <link rel="apple-touch-icon" href="apple-touch-icon.png">
+    <link rel="manifest" href="manifest.webmanifest">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black">
+    <meta name="apple-mobile-web-app-title" content="ライアーズダイス">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800&display=swap">
+    <link rel="stylesheet" href="./css/style.css">
+</head>
+<body>
+    <main id="app">
+        <!-- タイトル画面 -->
+        <section id="screen-title" class="screen">
+            <div class="title-art" id="title-art" aria-hidden="true"></div>
+            <h1 class="logo">Liar's Dice</h1>
+            <p class="subtitle">ライアーズダイス</p>
+            <div class="setup">
+                <div class="setup-row">人数
+                    <div id="player-count" class="segmented" role="radiogroup" aria-label="人数">
+                        <button type="button" role="radio" data-count="2">2人</button>
+                        <button type="button" role="radio" data-count="3">3人</button>
+                        <button type="button" role="radio" data-count="4">4人</button>
+                        <button type="button" role="radio" data-count="5">5人</button>
+                    </div>
+                </div>
+                <div class="setup-row">CPU
+                    <div id="level" class="segmented" role="radiogroup" aria-label="CPU の強さ">
+                        <button type="button" role="radio" data-level="easy">やさしい</button>
+                        <button type="button" role="radio" data-level="normal">ふつう</button>
+                        <button type="button" role="radio" data-level="strong">つよい</button>
+                    </div>
+                </div>
+                <div class="setup-row">1の目
+                    <div id="wild" class="segmented" role="radiogroup" aria-label="1の目">
+                        <button type="button" role="radio" data-wild="on">ワイルド</button>
+                        <button type="button" role="radio" data-wild="off">そのまま</button>
+                    </div>
+                </div>
+                <div class="buttons">
+                    <button id="start" class="btn primary">ゲーム開始</button>
+                    <button id="resume" class="btn secondary" hidden>続きから</button>
+                    <!-- オンライン対戦の接続先がないとき（デプロイ前の公開ページ）は隠す -->
+                    <button type="button" id="online-button" class="btn secondary" hidden>オンラインで遊ぶ</button>
+                </div>
+                <div class="title-links">
+                    <button id="open-help-title" class="icon-btn" aria-label="遊び方" title="遊び方"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.2 9a2.8 2.8 0 0 1 5.5.8c0 1.8-2.7 2.2-2.7 3.7"/><path d="M12 16.5h.01"/></svg></button>
+                    <button type="button" class="icon-btn sound-toggle" aria-pressed="true" aria-label="サウンド" title="サウンド"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/><path class="sound-off" d="M3 3l18 18"/></svg></button>
+                    <a class="icon-btn portal-link" href="../" aria-label="ゲーム一覧" title="ゲーム一覧"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></a>
+                </div>
+            </div>
+        </section>
+
+        <!-- ゲーム画面 -->
+        <section id="screen-game" class="screen" hidden>
+            <div class="topbar">
+                <button id="home" class="icon-btn" aria-label="ホーム" title="ホーム">
+                    <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg>
+                </button>
+                <span id="round-info" class="round-info"></span>
+                <button id="open-log" class="icon-btn" aria-label="記録" title="記録">
+                    <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h11v16H7zM4 7v13M10 8.5h5M10 12h5M10 15.5h3"/></svg>
+                </button>
+                <button type="button" class="icon-btn sound-toggle" aria-pressed="true" aria-label="サウンド" title="サウンド"><svg class="line-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/><path class="sound-off" d="M3 3l18 18"/></svg></button>
+                <button id="hint" type="button" class="icon-btn" aria-label="ヒント" title="ヒント"><svg class="line-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.5 1.1 1.3 1.1 2.1V16h5v-.1c0-.8.4-1.6 1.1-2.1A6 6 0 0 0 12 3z"/></svg></button>
+                <button id="open-help-game" class="icon-btn" aria-label="遊び方" title="遊び方">
+                    <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17.2v.1"/></svg>
+                </button>
+                <a class="icon-btn feedback-link" href="../feedback/?game=liars-dice" target="_blank" rel="noopener" aria-label="要望・不具合" title="要望・不具合"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-7 12h-2v-2h2v2zm0-4h-2V6h2v4z"/></svg></a>
+            </div>
+            <div id="opponents" class="opponents"></div>
+            <div id="center" class="center"></div>
+            <div id="me" class="mat me" data-seat="0"></div>
+            <div id="actions" class="actions"></div>
+        </section>
+        <!-- 疑ったあと、カップを開けて数える場面（js/reveal.js） -->
+        <div id="reveal" class="reveal" hidden></div>
+    </main>
+
+    <!-- 結果 -->
+    <dialog id="result" class="sheet">
+        <h2 id="result-title" tabindex="-1" autofocus></h2>
+        <p id="result-detail" class="result-detail"></p>
+        <div class="buttons">
+            <button id="again" class="btn primary">もう一度</button>
+            <button id="result-home" class="btn secondary">ホーム</button>
+        </div>
+    </dialog>
+
+    <!-- 記録 -->
+    <dialog id="log" class="sheet">
+        <h2 tabindex="-1" autofocus>記録</h2>
+        <ol id="log-list" class="log-list"></ol>
+        <div class="buttons"><button class="btn secondary close">閉じる</button></div>
+    </dialog>
+
+    <!-- 遊び方 -->
+    <dialog id="help" class="sheet help">
+        <div class="help-body" data-help-tabs>
+            <h2 tabindex="-1" autofocus>遊び方</h2>
+            <h3>目的</h3>
+            <p>各自、サイコロ<strong>5個</strong>を<span id="help-dice" class="help-dice"></span>カップの中に持ちます。サイコロを失わないように、はったりと読み合いで宣言を上げていき、<strong>最後の1人</strong>になれば勝ちです。</p>
+            <div data-pic="dice"></div>
+            <h3 data-tab="宣言">ラウンドの流れ</h3>
+            <ul class="help-list">
+                <li>ラウンドの始めに、全員がサイコロを振ります。自分のサイコロは自分だけが見られます</li>
+                <li>順番に、「全員のサイコロの中に、<strong>◯の目が△個以上</strong>ある」と<strong>宣言</strong>します（個数は場のサイコロの数まで）。ウソでも構いません</li>
+                <li>次の人は、宣言を<strong>上げる</strong>か、<strong>疑う</strong>（「ウソだ！」）。上げる宣言は、前の宣言より<strong>個数が多い</strong>か、<strong>同じ個数で大きい目</strong>（1 &lt; 2 &lt; … &lt; 6）</li>
+            </ul>
+            <div data-pic="bid"></div>
+            <div data-pic="ng"></div>
+            <h3 data-tab="疑う">「ウソだ！」で開ける</h3>
+            <ul class="help-list">
+                <li>前の人の宣言を疑ったら、<strong>全員のカップを開けて</strong>、宣言の目を数えます。最初の人は疑えません</li>
+                <li>宣言の個数<strong>以上あれば</strong>宣言は本当：<strong>疑った人</strong>がサイコロを1個失います</li>
+                <li>足りなければ宣言はウソ：<strong>宣言した人</strong>がサイコロを1個失います</li>
+            </ul>
+            <div data-pic="true"></div>
+            <div data-pic="false"></div>
+            <h3 data-tab="1の目">1の目はワイルド</h3>
+            <p>タイトル画面（オンラインは部屋の設定）で「1の目：ワイルド」にすると、<strong>1は、どの目としても数えます</strong>。ただし、1を宣言したときは、1だけを数えます。「そのまま」なら、1もふつうの目です。</p>
+            <div data-pic="wild"></div>
+            <h3 data-tab="脱落">脱落と勝ち</h3>
+            <ul class="help-list">
+                <li>サイコロを失った人から、次のラウンドを始めます（サイコロがなくなって<strong>脱落</strong>したら、その次の人から）</li>
+                <li>最後の1人になれば勝ちです。サイコロが減るほど、場の目が少なくなり、宣言を読みやすくなります</li>
+            </ul>
+            <div data-pic="lose"></div>
+            <h3 data-tab="画面">画面と CPU</h3>
+            <p>目のボタンと −／＋ で宣言を選び、「宣言する」を押します。前の宣言より小さくなる目を選ぶと、個数を自動で1つ上げます。疑うときは「ウソだ！」を押すと、カップが1つずつ開いて数えていきます（画面を押すと飛ばします）。自分のサイコロのうち、今の宣言の目に当たるものは光ります。</p>
+            <p>CPU は、自分のサイコロと、だれが何個持っているか・どんな宣言が出たかから、宣言が本当である確率を計算します。確率が低ければ疑い、そうでなければ、本当らしい宣言に上げます。「つよい」は、その目を宣言した人は持っていそうと読みます。「やさしい」はほとんど無作為に選びます。</p>
+        </div>
+        <div class="buttons"><button class="btn secondary close">閉じる</button></div>
+    </dialog>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+    <script type="module" src="./js/music.js"></script>
+    <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/help-tabs/help-tabs.js"></script>
+</body>
+</html>
