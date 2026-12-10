@@ -113,6 +113,31 @@ describe('ロン', () => {
         // 門前清自摸和・平和・断幺九 3翻20符 700/1300
         expect(game.result.deltas).toEqual([-1300, 2700, -700, -700]);
     });
+
+    it('人がツモ和了しても、結果で止まり、その人が「次へ」を押すまで進まない', () => {
+        const game = fresh();
+        arrange(game, { hands: [JUNK.a, `${PINFU}6s`, JUNK.b, JUNK.c], turn: 1 });
+        act(game, 1, { type: 'tsumo' });
+        expect(game.phase).toBe('result');
+        expect(game.acks.has(1)).toBe(false);
+        expect(game.actors().sort()).toEqual([0, 1, 2, 3]);
+        expect(game.optionsFor(1)).toEqual({ type: 'next' });
+        [0, 2, 3].forEach(seat => act(game, seat, { type: 'next' }));
+        expect(game.phase).toBe('result');
+        expect(game.actors()).toEqual([1]);
+        act(game, 1, { type: 'next' });
+        expect(game.phase).not.toBe('result');
+    });
+
+    it('人がロン和了しても、結果で止まり、その人が「次へ」を押すまで進まない', () => {
+        const game = fresh();
+        arrange(game, { hands: [`${JUNK.a}3s`, PINFU, JUNK.b, JUNK.c], turn: 0 });
+        act(game, 0, { type: 'discard', tile: pick(game, 0, '3s') });
+        act(game, 1, { type: 'ron' });
+        expect(game.phase).toBe('result');
+        expect(game.acks.has(1)).toBe(false);
+        expect(game.optionsFor(1)).toEqual({ type: 'next' });
+    });
 });
 
 describe('鳴き', () => {

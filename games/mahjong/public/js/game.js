@@ -278,6 +278,7 @@ export default class Game {
         COMMAND_FIELDS[command.type].forEach(key => {
             if (command[key] !== undefined) recorded[key] = structuredClone(command[key]);
         });
+        const wasResult = this.phase === 'result'; // この命令で結果に入った場合は、「次へ」と数えない
         let ok;
         if (this.phase === 'turn') {
             if (!TURN_COMMANDS.includes(command.type)) return this.fail('今はその操作はできません');
@@ -293,7 +294,7 @@ export default class Game {
         }
         if (!ok) return false;
         this.commands.push({ playerId, command: recorded });
-        if (this.phase === 'result') {
+        if (wasResult) {
             this.acks.add(playerId);
             if (this.acks.size === PLAYER_COUNT) this.advance();
         }

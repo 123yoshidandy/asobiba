@@ -13,7 +13,7 @@ const BASE_H = 375;
 const MAX_W = 900;
 
 // 高さ 375px の舞台を画面に合わせて拡大・縮小する。横に余裕があれば、舞台の横幅を広げる（最大 900px）
-// 縦持ちのスマホでは body が回っているので、body の縦横（回す前の大きさ）で測る
+// 縦向きは CSS が実寸で縦に積むので、この拡大・縮小は使わない
 // ノッチなどを避ける余白（body の padding）は除く
 function fit() {
     const style = getComputedStyle(document.body);
