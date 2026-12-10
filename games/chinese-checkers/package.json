@@ -1,0 +1,28 @@
+{
+  "name": "chinese-checkers",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "cpu-match": "node scripts/cpu-match.mjs"
+  },
+  "dependencies": {
+    "netplay-kit": "*"
+  },
+  "devDependencies": {
+    "test-kit": "*"
+  },
+  "portal": {
+    "original": "Chinese Checkers",
+    "aliases": [
+      "ダイヤモンドゲーム",
+      "チャイニーズチェッカー"
+    ],
+    "genres": [
+      "アブストラクト"
+    ],
+    "minutes": 30,
+    "weight": 2
+  }
+}
