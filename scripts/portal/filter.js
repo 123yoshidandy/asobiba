@@ -82,6 +82,9 @@ export const stateToSearch = (state) => {
 
 export const isEmptyState = (state) => !state.q.trim() && !state.fav && !state.easy && activeFilterCount(state) === 0;
 
+// 一覧の見出し。何も絞っていなければ「すべてのゲーム（176本）」、絞っていれば「条件に合うゲーム（12本）」
+export const resultsHeading = (filtered, shown, total) => filtered ? `条件に合うゲーム（${shown}本）` : `すべてのゲーム（${total}本）`;
+
 // 「絞り込み」の欄の中で選んでいる条件の数（人数・時間・難しさ・遊んだことは1つ、ジャンルは選んだ数）。閉じていても「絞り込み（2）」と出す
 export const activeFilterCount = (state) => ['players', 'time', 'weight', 'played'].filter((key) => state[key]).length + state.genres.length;
 

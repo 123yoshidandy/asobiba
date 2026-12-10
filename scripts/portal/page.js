@@ -4,7 +4,7 @@ import { createFavorites } from './favorites.js';
 import { sharedSettings } from './settings-model.js';
 import { createRecent, recentShelf, frequentShelf, SHOWN } from './recent.js';
 import { currentUser, resolveStatsUrl } from './user-stats.js';
-import { EMPTY_STATE, parseState, stateToSearch, isEmptyState, activeFilterCount, clearFilters, toggleGenre, matches, sortGames, unplayedOnly } from './filter.js';
+import { EMPTY_STATE, parseState, stateToSearch, isEmptyState, activeFilterCount, clearFilters, toggleGenre, matches, sortGames, unplayedOnly, resultsHeading } from './filter.js';
 
 const panel = document.getElementById('filters');
 const input = document.getElementById('q');
@@ -18,6 +18,9 @@ const chips = [...panel.querySelectorAll('button[data-key]')];
 const favFilter = document.getElementById('fav-filter');
 const easyFilter = document.getElementById('easy-filter');
 const emptyText = document.getElementById('empty-text');
+const main = document.querySelector('main');
+const results = document.getElementById('results');
+const resultsTitle = document.getElementById('results-title');
 const genres = chips.filter((b) => b.dataset.key === 'genre' && b.dataset.value).map((b) => b.dataset.value);
 
 const list = document.getElementById('games');
@@ -133,6 +136,10 @@ const render = () => {
     count.textContent = filtered ? `${cards.length} 本中 ${shown} 本` : '';
     document.querySelectorAll('[data-reset]').forEach((b) => { b.disabled = !filtered; });
     empty.hidden = shown > 0;
+    resultsTitle.textContent = resultsHeading(filtered, shown, cards.length);
+    // 絞っているあいだは、結果を検索欄のすぐ下（横並びの欄の上）に出す。順番を入れ替えるので、読み上げ・Tab の順も見た目と同じになる
+    if (filtered) { if (main.firstElementChild !== results) main.prepend(results); }
+    else if (main.lastElementChild !== results) main.append(results);
     renderShelves();
 };
 

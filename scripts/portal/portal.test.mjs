@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import {
     normalize, parseState, stateToSearch, matches, toggleGenre, activeFilterCount, clearFilters, isEmptyState, EMPTY_STATE,
-    sortGames, unplayedOnly, readingKey, compareByReading, hasReading, isBeginnerGame
+    sortGames, unplayedOnly, readingKey, compareByReading, hasReading, isBeginnerGame, resultsHeading
 } from './filter.js';
 import { gameMetadata, playersFromCode, parseMinutes } from './metadata.mjs';
 
@@ -299,4 +299,10 @@ test('人数はコードの export から読み、オンライン対戦は画面
     } finally {
         rmSync(dir, { recursive: true, force: true });
     }
+});
+
+test('一覧の見出しは、絞っていなければ全部の本数、絞っていれば合う本数を出す', () => {
+    assert.equal(resultsHeading(false, 176, 176), 'すべてのゲーム（176本）');
+    assert.equal(resultsHeading(true, 12, 176), '条件に合うゲーム（12本）');
+    assert.equal(resultsHeading(true, 0, 176), '条件に合うゲーム（0本）');
 });

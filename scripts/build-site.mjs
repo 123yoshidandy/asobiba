@@ -169,12 +169,17 @@ writeFileSync(join(site, 'index.html'), `<!DOCTYPE html>
     <link rel="manifest" href="manifest.webmanifest">
     <meta name="apple-mobile-web-app-title" content="あそびば">
     <style>
-        :root { color-scheme: light dark; --bg: #f4f1ea; --fg: #1f1d1a; --card: #fff; --muted: #6b665d; --line: #d9d3c7; --accent: #2f6fd0; --on-accent: #fff; --star: #e0a100; }
-        @media (prefers-color-scheme: dark) { :root { --bg: #16151a; --fg: #ece8e1; --card: #23222a; --muted: #a09a90; --line: #3a3842; --accent: #7aa7ff; --on-accent: #10131a; --star: #ffc940; } }
+        :root { color-scheme: light dark; --bg: #f4f1ea; --fg: #1f1d1a; --card: #fff; --muted: #6b665d; --line: #d9d3c7; --accent: #2f6fd0; --on-accent: #fff; --star: #e0a100; --brand-from: #d6420f; --brand-to: #c27200; --brand-shadow: rgb(255 255 255 / 0.7); }
+        @media (prefers-color-scheme: dark) { :root { --bg: #16151a; --fg: #ece8e1; --card: #23222a; --muted: #a09a90; --line: #3a3842; --accent: #7aa7ff; --on-accent: #10131a; --star: #ffc940; --brand-from: #ff8a5c; --brand-to: #ffc94d; --brand-shadow: rgb(0 0 0 / 0.4); } }
         * { box-sizing: border-box; }
         body { margin: 0; background: var(--bg); color: var(--fg); font-family: system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif; }
         header { padding: 32px 16px 8px; max-width: 1080px; margin: 0 auto; }
         h1 { margin: 0; font-size: 1.6rem; letter-spacing: 0.02em; }
+        /* 見出し：アイコン＋暖色のグラデーションの丸ゴシック。文字は「あそびば」のまま（飾りは aria-hidden の SVG） */
+        .brand { display: flex; align-items: center; gap: 10px; }
+        .brand img { flex: none; width: 40px; height: 40px; border-radius: 9px; box-shadow: 0 1px 3px rgb(0 0 0 / 0.2); }
+        .brand-text { font-family: "Hiragino Maru Gothic ProN", "Yu Gothic", "Hiragino Sans", "Noto Sans JP", system-ui, sans-serif; font-size: 1.9rem; font-weight: 800; line-height: 1.1; letter-spacing: 0.1em; background: linear-gradient(100deg, var(--brand-from), var(--brand-to)); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; color: var(--brand-from); filter: drop-shadow(0 1px 0 var(--brand-shadow)); padding-right: 0.1em; }
+        .brand-spark { flex: none; width: 14px; height: 14px; margin-left: -4px; align-self: flex-start; margin-top: 2px; fill: var(--brand-to); }
         header p { margin: 6px 0 0; color: var(--muted); font-size: 0.9rem; }
         #filters { max-width: 1080px; margin: 0 auto; padding: 8px 16px 0; display: grid; gap: 10px; }
         #filters[hidden] { display: none; }
@@ -190,8 +195,11 @@ writeFileSync(join(site, 'index.html'), `<!DOCTYPE html>
         #filters button { font: inherit; font-size: 0.85rem; padding: 6px 12px; min-height: 34px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); color: inherit; cursor: pointer; }
         #filters button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
         #filters button:focus-visible, #empty button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-        .status { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+        .status { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; }
+        .actions button { white-space: nowrap; }
         .actions { display: flex; align-items: center; gap: 6px; }
+        #filters .with-icon { display: inline-flex; align-items: center; gap: 5px; }
+        #filters .with-icon svg { width: 16px; height: 16px; flex: none; fill: currentColor; }
         #filters .toggle { font-weight: 600; }
         #filters .toggle::after { content: "▾"; margin-left: 4px; }
         #filters .toggle[aria-expanded="true"]::after { content: "▴"; }
@@ -200,7 +208,8 @@ writeFileSync(join(site, 'index.html'), `<!DOCTYPE html>
         #filters .reset, #empty button { border-radius: 8px; font: inherit; font-size: 0.85rem; padding: 6px 12px; min-height: 34px; border: 1px solid var(--line); background: transparent; color: var(--accent); cursor: pointer; }
         #empty { max-width: 1080px; margin: 0 auto; padding: 24px 16px; text-align: center; color: var(--muted); }
         #empty p { margin: 0 0 12px; }
-        #games { list-style: none; margin: 0 auto; padding: 16px; max-width: 1080px; display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+        #results-title { max-width: 1080px; margin: 0 auto; padding: 16px 16px 0; font-size: 0.9rem; color: var(--muted); }
+        #games { list-style: none; margin: 0 auto; padding: 8px 16px 16px; max-width: 1080px; display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
         #games li[hidden] { display: none; }
         #games li { position: relative; }
         /* カードの右上の ☆（押すとお気に入り）。カードの角に重ね、押せる広さは 36px 取る */
@@ -258,6 +267,8 @@ writeFileSync(join(site, 'index.html'), `<!DOCTYPE html>
         /* 狭い画面では名前を省き、見出しを少し小さくする（360〜390px で1行に収める） */
         @media (max-width: 420px) {
             h1 { font-size: 1.35rem; }
+            .brand img { width: 36px; height: 36px; }
+            .brand { gap: 8px; } .brand-text { font-size: 1.4rem; letter-spacing: 0.05em; } .brand-spark { display: none; }
             #account-name, .tool .long { display: none; }
             .tool .short { display: inline; }
             .toolbar, .account, #account-user { gap: 4px; }
@@ -351,7 +362,7 @@ writeFileSync(join(site, 'index.html'), `<!DOCTYPE html>
 <body>
     <header>
         <div class="head-row">
-            <h1>あそびば</h1>
+            <h1 class="brand"><img src="favicon.svg" alt="" width="40" height="40"><span class="brand-text">あそびば</span><svg class="brand-spark" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 0c1 7 5 11 12 12-7 1-11 5-12 12-1-7-5-11-12-12 7-1 11-5 12-12z"/></svg></h1>
             <div class="toolbar">
                 <a class="tool" href="feedback/" title="要望・不具合を送る" aria-label="要望・不具合"><span class="long">要望・不具合</span><span class="short">要望</span></a>
                 <button type="button" id="settings-open" class="tool icon" aria-label="設定" title="設定" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="${gearPath}"/></svg></button>
@@ -432,7 +443,7 @@ writeFileSync(join(site, 'index.html'), `<!DOCTYPE html>
             <div class="actions">
                 <button type="button" id="filter-toggle" class="toggle" aria-expanded="false" aria-controls="filter-groups">絞り込み<span id="filter-count"></span></button>
                 <button type="button" id="fav-filter" aria-pressed="false" title="お気に入りにしたゲームだけを出す">★ お気に入り</button>
-                <button type="button" id="easy-filter" aria-pressed="false" title="プレイ時間が短く、ルールがわかりやすいゲームだけを出す">初心者向け</button>
+                <button type="button" id="easy-filter" class="with-icon" aria-pressed="false" title="プレイ時間が短く、ルールがわかりやすいゲームだけを出す"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M11 22V12h2v10z"/><path d="M12 13C12 8 8.500 5.500 3 5.500 3 10.500 6 13.500 12 13z"/><path d="M12 11C12 6.500 15 3 21 3 21 8 18 11.500 12 11z"/></svg>初心者向け</button>
                 <button type="button" id="filter-clear" class="reset" hidden>解除</button>
             </div>
             <p id="count" aria-live="polite"></p>
@@ -442,6 +453,7 @@ ${filters}
         </div>
     </section>
     <main>
+        <div id="shelves">
         <section id="recent" class="shelf" aria-labelledby="recent-title" hidden>
             <h2 id="recent-title">最近遊んだゲーム</h2>
             <ul id="recent-list" class="shelf-list"></ul>
@@ -454,6 +466,9 @@ ${filters}
             <h2 id="unplayed-title">遊んだことのないゲーム</h2>
             <ul id="unplayed-list" class="shelf-list"></ul>
         </section>
+        </div>
+        <section id="results" aria-labelledby="results-title">
+        <h2 id="results-title">すべてのゲーム（${entries.length}本）</h2>
         <ul id="games">
 ${cards}
         </ul>
@@ -461,6 +476,7 @@ ${cards}
             <p id="empty-text">条件に合うゲームはありません</p>
             <button type="button" data-reset>条件をクリア</button>
         </div>
+        </section>
     </main>
     <script type="module" src="${PORTAL_DIR}/page.js"></script>
     <script type="module" src="${PORTAL_DIR}/stats.js"></script>
