@@ -11,6 +11,7 @@
 
 import { createRandom } from './random.js';
 import { COLUMNS, COLUMN_LENGTH, COLUMNS_TO_WIN, MAX_RUNNERS, moveOptions, simulate, bustChance } from './game.js';
+import { createNormalizeLevel } from './cpu-levels.js';
 
 export const LEVELS = {
     // やさしい：決めるたびに、sensible の確率だけふつう、残りはでたらめ（random）で打つ
@@ -26,12 +27,7 @@ export const LEVELS = {
 
 // 強さの id を easy / normal / strong にそろえる。旧 id（hard・expert・master…）と入門系は読み替え、知らない値は normal
 // （測定用の random・naive は画面に出さない別の道具なので、ここでは normal になる）
-export function normalizeLevel(id) {
-    if (id === 'easy' || id === 'normal' || id === 'strong') return id;
-    if (['hard', 'expert', 'master'].includes(id)) return 'strong';
-    if (['practice', 'novice', '見習い'].includes(id)) return 'easy';
-    return 'normal';
-}
+export const normalizeLevel = createNormalizeLevel();
 
 // やさしいは、1回ごとにふつうかでたらめかを、状態から作った乱数で選ぶ
 const resolveCfg = (cfg, random) => (cfg.sensible === undefined ? cfg : random() < cfg.sensible ? LEVELS.normal : LEVELS.random);

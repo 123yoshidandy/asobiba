@@ -12,6 +12,7 @@ import {
     floorPenaltyFor, placementScore, wallColumn, BONUS
 } from './game.js';
 import { createRandom } from './random.js';
+import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
 
 // 強さの設定。overlook：場所ごとの見落としの確率、noise：見積もりのぶれ（点）
 // easy：1割（sensible）ほどだけふつうの手を選び、あとは打てる手からでたらめに選ぶ
@@ -20,14 +21,10 @@ export const CPU_STYLES = {
     normal: { overlook: 0.22, noise: 1.6 },
     strong: { overlook: 0, noise: 0 }
 };
-export const CPU_LEVELS = ['easy', 'normal', 'strong'];
+export { CPU_LEVELS };
 
 // 強さの名前を今の3つへ読み替える（保存・部屋の設定・画面の選択から読むとき）。知らない名前は normal
-export function normalizeLevel(id) {
-    if (id === 'easy' || id === 'practice' || id === 'novice' || id === '見習い') return 'easy';
-    if (id === 'strong' || id === 'hard' || id === 'expert' || id === 'master') return 'strong';
-    return 'normal';
-}
+export const normalizeLevel = createNormalizeLevel();
 
 function cpuRandom(game, seat) {
     let seed = (game.seed ^ Math.imul(game.commands.length + 1, 0x9E3779B1) ^ Math.imul(seat + 1, 0x85EBCA6B)) >>> 0;

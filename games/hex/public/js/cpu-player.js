@@ -16,8 +16,9 @@ import { createRandom } from './random.js';
 import { createGameView } from './game-view.js';
 import { analyze, evaluate, WIN } from './engine.js';
 import { RED, SIZE, cellOf, colorOf, legalMoves } from './rules.js';
+import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
 
-export const CPU_LEVELS = ['easy', 'normal', 'strong'];
+export { CPU_LEVELS };
 export const LEVELS = {
     easy: { depth: 1, noise: 40, sensible: 0.12 },
     normal: { depth: 1, noise: 2.5 },
@@ -26,8 +27,7 @@ export const LEVELS = {
 // スワップする1手目の有利さ（赤から見た評価の差）。これ以上なら、後手はスワップする
 export const SWAP_LINE = 8;
 // 旧い強さの id を今の3段階に読み替える。知らない id は ふつう
-const LEGACY_LEVELS = { expert: 'strong', hard: 'strong', master: 'strong' };
-export const normalizeLevel = (id) => (CPU_LEVELS.includes(id) ? id : (Object.hasOwn(LEGACY_LEVELS, id) ? LEGACY_LEVELS[id] : 'normal'));
+export const normalizeLevel = createNormalizeLevel({ aliases: { hard: 'strong', expert: 'strong', master: 'strong' } });
 
 const cpuRandom = (view) => {
     let seed = Math.imul(view.ply + 1, 0x9E3779B1) ^ Math.imul(view.current + 1, 0x85EBCA6B);

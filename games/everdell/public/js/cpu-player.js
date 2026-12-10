@@ -14,11 +14,11 @@
 import { CARDS, RESOURCES, BASIC_LOCATIONS, FOREST_LOCATIONS, BASIC_EVENTS, SPECIAL_EVENTS } from './cards.js';
 import { HAND_LIMIT } from './game.js';
 import { createRandom, shuffle } from './random.js';
+import { createNormalizeLevel } from './cpu-levels.js';
 
 export const LEVELS = { easy: 'やさしい', normal: 'ふつう', strong: 'つよい' };
-const LEGACY_LEVELS = { hard: 'strong', expert: 'strong', master: 'strong', practice: 'easy', novice: 'easy', beginner: 'easy' };
 // 旧い id（hard など）や、知らない値を、今の id（easy / normal / strong）に直す。保存・画面の読み込みで通す
-export const normalizeLevel = (id) => (Object.hasOwn(LEVELS, id ?? '') ? id : (LEGACY_LEVELS[id] ?? 'normal'));
+export const normalizeLevel = createNormalizeLevel({ aliases: { hard: 'strong', expert: 'strong', master: 'strong', practice: 'easy', novice: 'easy', beginner: 'easy' } });
 export const EASY_SENSIBLE = 0.15; // やさしい CPU が、ふつうと同じ手を打つ割合
 export const PROFILES = {
     random: { random: true },

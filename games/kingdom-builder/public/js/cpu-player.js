@@ -13,15 +13,12 @@ import { LOCATIONS } from './boards.js';
 import { NEIGHBORS } from './hex.js';
 import { MANDATORY } from './game.js';
 import { buildTargets, tileTargets, moveSources, usableTiles, scorePlayer, sectorCounts } from './rules.js';
+import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
 
-export const CPU_LEVELS = ['easy', 'normal', 'strong'];
+export { CPU_LEVELS };
 
 // 保存や部屋の設定に残った古い強さの名前も、今の3段階に読み替える（知らない名前はふつう）
-export function normalizeLevel(id) {
-    if (id === 'easy' || id === 'practice' || id === 'novice' || id === '見習い') return 'easy';
-    if (id === 'strong' || id === 'hard' || id === 'expert' || id === 'master') return 'strong';
-    return 'normal';
-}
+export const normalizeLevel = createNormalizeLevel();
 
 export const isCpuTurn = (game) => game.phase === 'play' && game.players[game.active].isCPU;
 

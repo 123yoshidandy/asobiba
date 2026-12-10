@@ -19,15 +19,12 @@ import { COLORS, BAG_COUNTS, HAND_SIZE } from './data.js';
 import { NEIGHBORS, START_TEMPLES } from './board.js';
 import { finalValues } from './game.js';
 import { simFromView, cloneSim, tileCells, leaderCells } from './sim.js';
+import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
 
-export const CPU_LEVELS = ['easy', 'normal', 'strong'];
+export { CPU_LEVELS };
 
 // 旧い強さの名前（hard・expert・practice など）を今の3つに読み替える。保存・部屋の復元・画面の選択で使う
-export function normalizeLevel(id) {
-    if (['easy', 'practice', 'novice', '見習い'].includes(id)) return 'easy';
-    if (['strong', 'hard', 'expert', 'master'].includes(id)) return 'strong';
-    return 'normal';
-}
+export const normalizeLevel = createNormalizeLevel();
 // やさしいが、ふつうと同じ手を打つ割合（残りはできる手から無作為）
 const EASY_SENSIBLE = 0.15;
 const WEIGHTS = [10, 4, 1.6, 0.6]; // 低い色から順の重み

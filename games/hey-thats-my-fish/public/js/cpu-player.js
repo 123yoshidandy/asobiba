@@ -19,15 +19,11 @@
 import { createRandom } from './random.js';
 import { createGameView } from './game-view.js';
 import { NEIGHBORS, slides } from './board.js';
+import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
 
-export const CPU_LEVELS = ['easy', 'normal', 'strong'];
+export { CPU_LEVELS };
 // 保存や部屋の設定に残った古い強さの名前も、今の3段階に読み替える（知らない名前はふつう）。greedy は比べる相手なので、そのまま通す
-export function normalizeLevel(id) {
-    if (id === 'greedy') return 'greedy';
-    if (id === 'easy' || id === 'practice' || id === 'novice' || id === '見習い') return 'easy';
-    if (id === 'strong' || id === 'hard' || id === 'expert' || id === 'master') return 'strong';
-    return 'normal';
-}
+export const normalizeLevel = createNormalizeLevel({ extraIds: ['greedy'] });
 const SENSIBLE = 0.15;      // やさしいが、ふつうの手を選ぶ割合
 const SHORTLIST = 5;        // 先を読む自分の手の数
 const STRONG_SHORTLIST = 10;

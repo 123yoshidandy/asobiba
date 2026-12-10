@@ -22,6 +22,7 @@ import { CARDS, GOAL_POSITIONS, DIRS, START_POS } from './cards.js';
 import { key, parseKey, liveCells, cellEdges, placements } from './board.js';
 import { createGameView } from './game-view.js';
 import { createRandom } from './random.js';
+import { createNormalizeLevel } from './cpu-levels.js';
 
 export const PROFILES = {
     easy: { noise: 0.5, secondBest: 0.2, disguise: 0.7, randomRate: 0.85 },
@@ -34,11 +35,7 @@ export const PROFILES = {
 export const LEVELS = { easy: 'やさしい', normal: 'ふつう', strong: 'つよい' };
 
 // 旧い強さの id（hard・expert・practice など）や不明な値を、今の id に読み替える（保存した設定や遊びかけ・部屋の設定を読むときに通す）
-const LEVEL_ALIASES = { hard: 'strong', expert: 'strong', master: 'strong', practice: 'easy', novice: 'easy', '見習い': 'easy' };
-export function normalizeLevel(id) {
-    if (Object.hasOwn(LEVELS, id)) return id;
-    return Object.hasOwn(LEVEL_ALIASES, id) ? LEVEL_ALIASES[id] : 'normal';
-}
+export const normalizeLevel = createNormalizeLevel();
 
 const FAR = 20;                 // 道の先端がないときの距離
 const NEAR = 4;                 // これより近いと、お邪魔者が本気で邪魔をする

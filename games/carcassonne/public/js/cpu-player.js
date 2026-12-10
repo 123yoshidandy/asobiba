@@ -14,6 +14,7 @@
 import { createRandom } from './random.js';
 import { rotatedTile, oppositeSide, oppositeHalf } from './tiles.js';
 import { majority, regionPoints } from './board.js';
+import { createNormalizeLevel } from './cpu-levels.js';
 
 export const LEVELS = {
     // やさしい：決めるたびに、sensible の確率だけふつう、残りはでたらめ（random）で打つ
@@ -202,12 +203,7 @@ export function suggest(game, seat) {
 
 // 強さの id を easy / normal / strong にそろえる。旧 id（hard・expert・master…）と入門系は読み替え、知らない値は normal
 // （測定用の random は画面に出さない別の道具なので、ここでは normal になる）
-export function normalizeLevel(id) {
-    if (id === 'easy' || id === 'normal' || id === 'strong') return id;
-    if (['hard', 'expert', 'master'].includes(id)) return 'strong';
-    if (['practice', 'novice', '見習い'].includes(id)) return 'easy';
-    return 'normal';
-}
+export const normalizeLevel = createNormalizeLevel();
 
 export function chooseCommand(game, seat, level = 'normal') {
     let cfg = LEVELS[level] ?? LEVELS[normalizeLevel(level)];

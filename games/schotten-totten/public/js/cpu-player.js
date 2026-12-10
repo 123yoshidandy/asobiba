@@ -16,6 +16,7 @@ import { isClan, isTactic, isJoker, wildChoices, wildKind, WILDS, MODES, STONES 
 import { createGameView } from './game-view.js';
 import { bestFormation, kindOf, COLORS, VALUES, colorOf, valueOf } from './formation.js';
 import { createRandom } from './random.js';
+import { createNormalizeLevel } from './cpu-levels.js';
 
 export const PROFILES = {
     easy: { random: true, sensible: 0.15 }, // 通る手からほぼ無作為に。sensible の確率でだけ、ふつうの手
@@ -27,11 +28,7 @@ export const LEVELS = ['easy', 'normal', 'strong'];
 export const LEVEL_NAMES = { easy: 'やさしい', normal: 'ふつう', strong: 'つよい' };
 
 // 旧い強さの id（保存・部屋の設定に残っているもの）を今の3段階に直す
-const OLD_LEVELS = { hard: 'strong', expert: 'strong', master: 'strong', practice: 'easy', novice: 'easy', 見習い: 'easy' };
-export function normalizeLevel(id) {
-    if (LEVELS.includes(id)) return id;
-    return OLD_LEVELS[id] ?? 'normal';
-}
+export const normalizeLevel = createNormalizeLevel();
 
 // まだ出ていないカードを当てにする組は、足りない1枚ごとにこれだけ割り引く
 // 大きくしすぎると、空いた石に1枚置くだけで見込みが上がり、組をそろえる手より好まれてしまう

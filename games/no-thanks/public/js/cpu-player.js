@@ -14,6 +14,7 @@
 import { addedPoints } from './game.js';
 import { createGameView } from './game-view.js';
 import { createRandom } from './random.js';
+import { createNormalizeLevel } from './cpu-levels.js';
 
 export const PROFILES = {
     easy: { base: 7, scarcity: 1.4, milk: 0.6, deny: 3, noise: 2.5, blunder: 0.05, randomRate: 0.85 }, // ふつうの判断を15%だけ混ぜる
@@ -26,11 +27,7 @@ export const PROFILES = {
 export const LEVELS = { easy: 'やさしい', normal: 'ふつう', strong: 'つよい' };
 
 // 旧い強さの id（hard・expert・practice など）を今の id に読み替える（保存した設定や部屋の設定を読むときに通す）
-const LEVEL_ALIASES = { hard: 'strong', expert: 'strong', master: 'strong', practice: 'easy', novice: 'easy', '見習い': 'easy' };
-export function normalizeLevel(id) {
-    if (Object.hasOwn(LEVELS, id)) return id;
-    return Object.hasOwn(LEVEL_ALIASES, id) ? LEVEL_ALIASES[id] : 'normal';
-}
+export const normalizeLevel = createNormalizeLevel();
 
 // 今操作が必要な CPU の席
 export const cpuActors = (game) => game.actors().filter(seat => game.players[seat].isCPU);

@@ -18,16 +18,13 @@ import {
 } from './farm.js';
 import { cookRates, canCook, bakeFood, maxBake, crafts } from './cooking.js';
 import { createGameView } from './game-view.js';
+import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
 
-export const CPU_LEVELS = ['easy', 'normal', 'strong'];
+export { CPU_LEVELS };
 const EASY_SENSIBLE = 0.12;
 
 // 強さの名前を今の3つへ読み替える（保存・設定・部屋の設定から読むとき）。知らない名前は normal
-export function normalizeLevel(id) {
-    if (id === 'easy' || id === 'practice' || id === 'novice' || id === '見習い') return 'easy';
-    if (id === 'strong' || id === 'hard' || id === 'expert' || id === 'master') return 'strong';
-    return 'normal';
-}
+export const normalizeLevel = createNormalizeLevel();
 
 // 見積もりの重み。ふつうは 1（変えない）
 const TUNE = {

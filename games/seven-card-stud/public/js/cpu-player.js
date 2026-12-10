@@ -15,6 +15,7 @@
 import { DECK, CARDS_EACH, evaluateBest, rankValue, suitOf } from './game.js';
 import { createGameView } from './game-view.js';
 import { createRandom } from './random.js';
+import { createNormalizeLevel } from './cpu-levels.js';
 
 export const PROFILES = {
     easy: { simple: true, wild: 0.15 },
@@ -27,11 +28,7 @@ export const PROFILES = {
 export const LEVELS = { easy: 'やさしい', normal: 'ふつう', strong: 'つよい' };
 
 // 保存や部屋の設定に残った古い強さの名前も、今の3段階に読み替える（知らない名前はふつう）
-export function normalizeLevel(id) {
-    if (id === 'easy' || id === 'practice' || id === 'novice') return 'easy';
-    if (id === 'strong' || id === 'hard' || id === 'expert' || id === 'master') return 'strong';
-    return 'normal';
-}
+export const normalizeLevel = createNormalizeLevel({ aliases: { hard: 'strong', expert: 'strong', master: 'strong', practice: 'easy', novice: 'easy' } });
 
 // 今操作が必要な CPU の席
 export const cpuActors = (game) => game.actors().filter(seat => game.players[seat].isCPU);

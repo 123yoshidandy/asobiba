@@ -16,6 +16,7 @@
 import { RANKS, BOOK_SIZE, rankOf } from './game.js';
 import { createGameView } from './game-view.js';
 import { createRandom } from './random.js';
+import { createNormalizeLevel } from './cpu-levels.js';
 
 const HOLD_CHANCE = 0.95;    // たずねられていた数字を、まだ持っている見込み
 const LACK_FACTOR = 0.15;    // 持っていないと答えた数字を、そのあと持つ見込み（元の見込みに掛ける）
@@ -31,11 +32,7 @@ export const PROFILES = {
 export const LEVELS = { easy: 'やさしい', normal: 'ふつう', strong: 'つよい' };
 
 // 保存や部屋の設定に残った古い強さの名前も、今の3段階に読み替える（知らない名前はふつう）
-export function normalizeLevel(id) {
-    if (id === 'easy' || id === 'practice' || id === 'novice' || id === '見習い') return 'easy';
-    if (id === 'strong' || id === 'hard' || id === 'expert' || id === 'master') return 'strong';
-    return 'normal';
-}
+export const normalizeLevel = createNormalizeLevel();
 
 // やさしいは、1手ごとに「でたらめ」か「ふつう」かを引く
 const resolve = (profile, random) => (profile.sensible === undefined ? profile : random() < profile.sensible ? PROFILES.normal : PROFILES.random);

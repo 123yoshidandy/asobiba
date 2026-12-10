@@ -18,15 +18,12 @@
 import { createRandom } from './random.js';
 import { createGameView } from './game-view.js';
 import { TILES, CIVS, MONUMENTS, DISASTER_TARGETS, POINTS, EPOCHS, AUCTION_MAX } from './data.js';
+import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
 
-export const CPU_LEVELS = ['easy', 'normal', 'strong'];
+export { CPU_LEVELS };
 
 // 旧い強さの id（保存・部屋の設定に残っているもの）を今の3段階に直す
-const OLD_LEVELS = { hard: 'strong', expert: 'strong', master: 'strong', practice: 'easy', novice: 'easy', 見習い: 'easy' };
-export function normalizeLevel(id) {
-    if (CPU_LEVELS.includes(id)) return id;
-    return OLD_LEVELS[id] ?? 'normal';
-}
+export const normalizeLevel = createNormalizeLevel();
 
 const EASY_SENSIBLE = 0.1; // やさしい：この確率でだけ、ふつうの手を選ぶ
 

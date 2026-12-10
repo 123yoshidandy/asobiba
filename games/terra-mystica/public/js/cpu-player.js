@@ -13,6 +13,7 @@ import { FACTIONS, CULTS, BONUS_CARDS, FAVOR_TILES, TOWN_TILES, NETWORK_VP, CULT
 import { HEXES, LAND, ADJ, BRIDGE_PAIRS, hexDistance, wheelDistance } from './map.js';
 import { TERRAINS } from './data.js';
 import { createRandom } from './random.js';
+import { createNormalizeLevel } from './cpu-levels.js';
 
 // easy は、randomRate の割合で、打てる行動から無作為に選ぶ（残りはふつうと同じ判断）
 const NORMAL = { noise: 0.4, blunder: 0, passMargin: 0.3, depth: 2, width: 5 };
@@ -27,11 +28,7 @@ export const PROFILES = {
 export const LEVELS = { easy: 'やさしい', normal: 'ふつう', strong: 'つよい' };
 
 // 旧い強さの名前（hard・expert・practice など）を今の3つに読み替える。保存・部屋の復元・画面の選択で使う
-export function normalizeLevel(id) {
-    if (['easy', 'practice', 'novice', '見習い'].includes(id)) return 'easy';
-    if (['strong', 'hard', 'expert', 'master'].includes(id)) return 'strong';
-    return 'normal';
-}
+export const normalizeLevel = createNormalizeLevel();
 
 // 今操作が必要な CPU の席
 export const cpuActors = (game) => game.actors().filter(seat => game.players[seat].isCPU);

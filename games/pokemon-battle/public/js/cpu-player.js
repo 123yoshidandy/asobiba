@@ -12,12 +12,12 @@ import { createRandom, shuffle } from './random.js';
 import { SPECIES_IDS, SPECIES, TEAM_SIZE, MOVE_SLOTS, MOVES, DEFAULT_RULES } from './data.js';
 import { calcDamage, expectedDamage, ROLL_MIN } from './damage.js';
 import { reachable, attackOptions, distanceField, enemiesOf, unitsOf, dist, key } from './rules.js';
+import { createNormalizeLevel } from './cpu-levels.js';
 
 export const LEVELS = ['easy', 'normal', 'strong'];
 export const LEVEL_NAMES = { easy: 'やさしい', normal: 'ふつう', strong: 'つよい' };
 // 旧い強さの名前（hard など）を今の名前に読み替える（保存・部屋の設定・画面で読むときに通す）
-const OLD_LEVELS = { hard: 'strong', expert: 'strong', master: 'strong', practice: 'easy', novice: 'easy' };
-export const normalizeLevel = (id) => (LEVELS.includes(id) ? id : (OLD_LEVELS[id] ?? 'normal'));
+export const normalizeLevel = createNormalizeLevel({ aliases: { hard: 'strong', expert: 'strong', master: 'strong', practice: 'easy', novice: 'easy' } });
 // やさしいが、無作為でなく戦術ルールで動く割合
 export const EASY_SENSIBLE = 0.15;
 

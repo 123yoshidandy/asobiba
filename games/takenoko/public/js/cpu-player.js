@@ -14,6 +14,7 @@ import { CARDS, CARD_TYPES, COLORS, IMPROVEMENTS, MAX_BAMBOO, PLOTS, HAND_LIMIT,
 import { key, neighbors } from './game.js';
 import { progressOf } from './progress.js';
 import { createRandom } from './random.js';
+import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
 
 // easy は、randomRate の割合で、打てる手から無作為に選ぶ（残りはふつうと同じ判断）
 export const CPU_STYLES = {
@@ -22,14 +23,10 @@ export const CPU_STYLES = {
     strong: { overlook: 0, noise: 0, focus: true }
 };
 const RANDOM_ROUNDS = 30;
-export const CPU_LEVELS = ['easy', 'normal', 'strong'];
+export { CPU_LEVELS };
 
 // 旧い強さの名前（hard・expert・practice など）を今の3つに読み替える。保存・部屋の復元・画面の選択で使う
-export function normalizeLevel(id) {
-    if (['easy', 'practice', 'novice', '見習い'].includes(id)) return 'easy';
-    if (['strong', 'hard', 'expert', 'master'].includes(id)) return 'strong';
-    return 'normal';
-}
+export const normalizeLevel = createNormalizeLevel();
 
 function cpuRandom(game, seat) {
     const seed = (game.seed ^ Math.imul(game.commands.length + 1, 0x9E3779B1) ^ Math.imul(seat + 1, 0x85EBCA6B)) >>> 0;

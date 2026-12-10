@@ -17,15 +17,12 @@
 import { createRandom } from './random.js';
 import { createGameView } from './game-view.js';
 import { KIND_ORDER, COPIES } from './kinds.js';
+import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
 
-export const CPU_LEVELS = ['easy', 'normal', 'strong'];
+export { CPU_LEVELS };
 
 // 保存や部屋の設定に残っている古い強さの名前も読めるようにする（知らない名前はふつう）
-export function normalizeLevel(level) {
-    if (level === 'easy' || level === 'practice' || level === 'novice' || level === '見習い') return 'easy';
-    if (level === 'strong' || level === 'hard' || level === 'expert' || level === 'master') return 'strong';
-    return 'normal';
-}
+export const normalizeLevel = createNormalizeLevel();
 
 // 迷いのゆらぎの大きさ（ふつう=1）
 export const WOBBLE = { normal: 1, strong: 0.15 };

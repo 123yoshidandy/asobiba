@@ -21,17 +21,13 @@
 import { createRandom } from './random.js';
 import { createGameView } from './game-view.js';
 import { CHARACTERS, CHARACTER_ORDER, DISTRICTS, COLOR_ORDER, cardType, cardInfo, districtPoints } from './cards.js';
+import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
 
-export const CPU_LEVELS = ['easy', 'normal', 'strong'];
+export { CPU_LEVELS };
 const EASY_SENSIBLE = 0.15;
 
 // 強さの id を easy / normal / strong にそろえる。旧 id（hard・expert・master…）と入門系は読み替え、知らない値は normal
-export function normalizeLevel(id) {
-    if (id === 'easy' || id === 'normal' || id === 'strong') return id;
-    if (['hard', 'expert', 'master'].includes(id)) return 'strong';
-    if (['practice', 'novice', '見習い'].includes(id)) return 'easy';
-    return 'normal';
-}
+export const normalizeLevel = createNormalizeLevel();
 
 // CPU 用の乱数（ゲームの乱数とは別）
 const cpuRandom = (game, seat) => createRandom((game.cpuSalt ^ Math.imul(game.commands.length + 1, 0x9E3779B1) ^ Math.imul(seat + 1, 0x85EBCA6B)) >>> 0);

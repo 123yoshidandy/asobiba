@@ -12,6 +12,7 @@
 import { createRandom } from './random.js';
 import { cardOf, keyOf, WIN_POINTS } from './cards.js';
 import { createGameView } from './game-view.js';
+import { createNormalizeLevel } from './cpu-levels.js';
 
 export const LEVELS = {
     // やさしい：判断ごとに、15% だけふつう、85% は「random」（でたらめ）で決める
@@ -31,11 +32,7 @@ export const LEVEL_IDS = ['easy', 'normal', 'strong'];
 export const LEVEL_NAMES = { easy: 'やさしい', normal: 'ふつう', strong: 'つよい' };
 
 // 保存や部屋の設定に残った古い強さの名前も、今の3段階に読み替える（知らない名前はふつう）
-export function normalizeLevel(id) {
-    if (id === 'easy' || id === 'practice' || id === 'novice' || id === '見習い') return 'easy';
-    if (id === 'strong' || id === 'hard' || id === 'expert' || id === 'master') return 'strong';
-    return 'normal';
-}
+export const normalizeLevel = createNormalizeLevel();
 
 // カードの値打ち（勝利点の目安。持ち続けるカードは、ゲームの残りで得る見込み）
 const CARD_VALUE = {

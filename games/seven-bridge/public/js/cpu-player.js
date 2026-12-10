@@ -18,6 +18,7 @@ import {
 } from './game.js';
 import { createGameView } from './game-view.js';
 import { createRandom } from './random.js';
+import { createNormalizeLevel } from './cpu-levels.js';
 
 export const PROFILES = {
     easy: { greedy: false, attach: false, swap: false, takeDiscard: false, discard: 'random' },
@@ -30,11 +31,7 @@ export const PROFILES = {
 export const LEVELS = { easy: 'やさしい', normal: 'ふつう', strong: 'つよい' };
 
 // 保存や部屋の設定に残った古い強さの名前も、今の3段階に読み替える（知らない名前はふつう）
-export function normalizeLevel(id) {
-    if (id === 'easy' || id === 'practice' || id === 'novice') return 'easy';
-    if (id === 'strong' || id === 'hard' || id === 'expert' || id === 'master') return 'strong';
-    return 'normal';
-}
+export const normalizeLevel = createNormalizeLevel({ aliases: { hard: 'strong', expert: 'strong', master: 'strong', practice: 'easy', novice: 'easy' } });
 
 const MAX_TURN_ACTIONS = 24;   // 1回の番にする操作の数の上限（ぐるぐる回らないように）
 const DANGER_COUNT = 3;        // だれかの手札がこの枚数以下なら、上がりを警戒する

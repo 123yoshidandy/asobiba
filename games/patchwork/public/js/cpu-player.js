@@ -15,6 +15,7 @@ import {
 } from './game.js';
 import { PATCHES } from './patches.js';
 import { createRandom } from './random.js';
+import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
 
 export const CPU_STYLES = {
     easy: { overlook: 0.15, noise: 1.2, randomRate: 0.85 },
@@ -23,14 +24,10 @@ export const CPU_STYLES = {
 };
 
 // 画面で選ぶ強さ
-export const CPU_LEVELS = ['easy', 'normal', 'strong'];
+export { CPU_LEVELS };
 
 // 旧い強さの id（hard・expert・practice など）を今の id に読み替える（保存した設定を読むときに通す）
-const LEVEL_ALIASES = { hard: 'strong', expert: 'strong', master: 'strong', practice: 'easy', novice: 'easy', '見習い': 'easy' };
-export function normalizeLevel(id) {
-    if (CPU_LEVELS.includes(id)) return id;
-    return Object.hasOwn(LEVEL_ALIASES, id) ? LEVEL_ALIASES[id] : 'normal';
-}
+export const normalizeLevel = createNormalizeLevel();
 
 function cpuRandom(game, seat) {
     const seed = (game.seed ^ Math.imul(game.commands.length + 1, 0x9E3779B1) ^ Math.imul(seat + 1, 0x85EBCA6B)) >>> 0;

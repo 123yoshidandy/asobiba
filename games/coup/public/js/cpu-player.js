@@ -18,16 +18,13 @@
 import { createRandom } from './random.js';
 import { createGameView } from './game-view.js';
 import { ROLE_ORDER, ACTIONS } from './roles.js';
+import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
 
-export const CPU_LEVELS = ['easy', 'normal', 'strong'];
+export { CPU_LEVELS };
 const EASY_SENSIBLE = 0.12; // やさしいが、ふつうの手を打つ割合
 
 // 保存や部屋の設定に残っている古い強さの名前も読めるようにする（知らない名前はふつう）
-export function normalizeLevel(level) {
-    if (level === 'easy' || level === 'practice' || level === 'novice' || level === '見習い') return 'easy';
-    if (level === 'strong' || level === 'hard' || level === 'expert' || level === 'master') return 'strong';
-    return 'normal';
-}
+export const normalizeLevel = createNormalizeLevel();
 const COPIES = 3;
 const VALUE = { duke: 5, assassin: 4.5, captain: 4, contessa: 3.5, ambassador: 2.5 };
 

@@ -11,6 +11,7 @@
 import { SEASONS, RUIN_SET, TERRAINS, exploreCard, ambushCard, legalPlacements, mustFallback } from './game.js';
 import { scoreEdict, monsterPenalty, surroundedMountains, neighbors, isEdge } from './scoring.js';
 import { createRandom } from './random.js';
+import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
 
 // 強さの設定。easy・normal・strong が画面で選べる CPU。easy は、決めるたびに sensible の確率だけ normal、残りは合法な手のでたらめ
 export const PROFILES = {
@@ -18,17 +19,12 @@ export const PROFILES = {
     normal: { overlook: 0.6, noise: 3, future: 0.3, randomMonster: false },
     strong: { overlook: 0, noise: 0, future: 0.7, randomMonster: false }
 };
-export const CPU_LEVELS = ['easy', 'normal', 'strong'];
+export { CPU_LEVELS };
 // でたらめに打つときの設定（評価の揺れが大きすぎて、合法な手からの無作為と同じになる）
 const RANDOM_PROFILE = { overlook: 0, noise: 1e9, future: 0, randomMonster: true };
 
 // 強さの id を easy / normal / strong にそろえる。旧 id（hard・expert・master…）と入門系は読み替え、知らない値は normal
-export function normalizeLevel(id) {
-    if (id === 'easy' || id === 'normal' || id === 'strong') return id;
-    if (['hard', 'expert', 'master'].includes(id)) return 'strong';
-    if (['practice', 'novice', '見習い'].includes(id)) return 'easy';
-    return 'normal';
-}
+export const normalizeLevel = createNormalizeLevel();
 const MAX_CANDIDATES = 700;
 
 export const isCpuTurn = (game) => game.phase !== 'end' && game.pending.some(seat => game.players[seat].isCPU);

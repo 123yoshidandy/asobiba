@@ -14,6 +14,7 @@
 import { CARDS, COLORS, canPlace } from './game.js';
 import { createGameView } from './game-view.js';
 import { createRandom } from './random.js';
+import { createNormalizeLevel } from './cpu-levels.js';
 
 export const PROFILES = {
     easy: { noise: 0.35, secondBest: 0.2, randomRate: 0.85 },
@@ -26,11 +27,7 @@ export const PROFILES = {
 export const LEVELS = { easy: 'やさしい', normal: 'ふつう', strong: 'つよい' };
 
 // 旧い強さの id（hard・expert・practice など）を今の id に読み替える（保存した設定や遊びかけを読むときに通す）
-const LEVEL_ALIASES = { hard: 'strong', expert: 'strong', master: 'strong', practice: 'easy', novice: 'easy', '見習い': 'easy' };
-export function normalizeLevel(id) {
-    if (Object.hasOwn(LEVELS, id)) return id;
-    return Object.hasOwn(LEVEL_ALIASES, id) ? LEVEL_ALIASES[id] : 'normal';
-}
+export const normalizeLevel = createNormalizeLevel();
 
 const START_LINE = 24;          // 新しい色を始める見込みの点数（数字の合計）
 const WAGER_LINE = 30;          // 握手を置く見込みの点数

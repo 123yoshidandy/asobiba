@@ -15,6 +15,7 @@
 import { CHECKS } from './game.js';
 import { createGameView } from './game-view.js';
 import { createRandom } from './random.js';
+import { createNormalizeLevel } from './cpu-levels.js';
 
 export const PROFILES = {
     // sensible：ふつうの手を打つ割合（残りは、打てる手からでたらめに選ぶ）
@@ -28,11 +29,7 @@ export const PROFILES = {
 export const LEVELS = { easy: 'やさしい', normal: 'ふつう', strong: 'つよい' };
 
 // 古い保存や部屋の設定に残っている強さの名前も、3つのどれかに読み替える（知らない名前・比較用の random はふつう）
-export function normalizeLevel(level) {
-    if (level === 'easy' || level === 'practice' || level === 'novice' || level === '見習い') return 'easy';
-    if (level === 'strong' || level === 'hard' || level === 'expert' || level === 'master') return 'strong';
-    return 'normal';
-}
+export const normalizeLevel = createNormalizeLevel();
 
 // 今操作が必要な CPU の席
 export const cpuActors = (game) => game.actors().filter(seat => game.players[seat].isCPU);

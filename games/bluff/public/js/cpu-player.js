@@ -16,16 +16,13 @@
 import { createRandom } from './random.js';
 import { createGameView } from './game-view.js';
 import { STAR, matches, legalBids, position } from './bids.js';
+import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
 
-export const CPU_LEVELS = ['easy', 'normal', 'strong'];
+export { CPU_LEVELS };
 const EASY_SENSIBLE = 0.1;
 
 // 強さの名前を今の3つへ読み替える（保存・設定から読むとき）。知らない名前は normal
-export function normalizeLevel(id) {
-    if (id === 'easy' || id === 'practice' || id === 'novice' || id === '見習い') return 'easy';
-    if (id === 'strong' || id === 'hard' || id === 'expert' || id === 'master') return 'strong';
-    return 'normal';
-}
+export const normalizeLevel = createNormalizeLevel();
 
 // ふつう・つよいの判断の重み。noise：選ぶときの迷い、step：上げ幅の減点、open：開くときに欲しい確率、bluff：はったりの確率、doubt：疑うときに上乗せを求める確率、hint：同じ目を宣言した人を多めに見る度合い
 export const TUNE = {

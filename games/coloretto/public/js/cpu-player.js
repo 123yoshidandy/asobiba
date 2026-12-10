@@ -13,6 +13,7 @@
 import { JOKER, PLUS2, ROW_LIMIT, bestScore } from './game.js';
 import { createGameView } from './game-view.js';
 import { createRandom } from './random.js';
+import { createNormalizeLevel } from './cpu-levels.js';
 
 export const PROFILES = {
     easy: { noise: 0.4, secondBest: 0.2, takeLine: 4, sensible: 0.12 },
@@ -22,11 +23,7 @@ export const PROFILES = {
 };
 
 // 画面で選べる強さは3つ。古い保存や部屋の設定に残っている名前も読み替える（知らない名前・でたらめの比較用はふつう）
-export function normalizeLevel(level) {
-    if (level === 'easy' || level === 'practice' || level === 'novice' || level === '見習い') return 'easy';
-    if (level === 'strong' || level === 'hard' || level === 'expert' || level === 'master') return 'strong';
-    return 'normal';
-}
+export const normalizeLevel = createNormalizeLevel();
 
 const RIVAL_WEIGHT = 0.6; // 置くときに、ほかの人の得をどれだけ嫌うか
 

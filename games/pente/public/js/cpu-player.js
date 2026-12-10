@@ -13,16 +13,16 @@ import { createRandom } from './random.js';
 import { createGameView } from './game-view.js';
 import { analyze, WIN } from './engine.js';
 import { colorOf, BLACK, WHITE } from './rules.js';
+import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
 
-export const CPU_LEVELS = ['easy', 'normal', 'strong'];
+export { CPU_LEVELS };
 export const LEVELS = {
     easy: { depth: 2, rootLimit: 10, breadth: { 1: 8 }, noise: 20, sensible: 0.15 },
     normal: { depth: 2, rootLimit: 10, breadth: { 1: 8 }, noise: 20 },
     strong: { depth: 5, rootLimit: 12, breadth: { 4: 10, 3: 8, 2: 7, 1: 6 }, noise: 0 }
 };
 // 旧い強さの id を今の3段階に読み替える。知らない id は ふつう
-const LEGACY_LEVELS = { expert: 'strong', hard: 'strong', master: 'strong' };
-export const normalizeLevel = (id) => (CPU_LEVELS.includes(id) ? id : (Object.hasOwn(LEGACY_LEVELS, id) ? LEGACY_LEVELS[id] : 'normal'));
+export const normalizeLevel = createNormalizeLevel({ aliases: { hard: 'strong', expert: 'strong', master: 'strong' } });
 
 const cpuRandom = (view) => {
     let seed = Math.imul(view.ply + 1, 0x9E3779B1) ^ Math.imul(view.current + 1, 0x85EBCA6B);

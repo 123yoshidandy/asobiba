@@ -15,15 +15,12 @@ import { createRandom } from './random.js';
 import { createGameView } from './game-view.js';
 import { CARDS } from './cards.js';
 import { makiScores, makiIcons, puddingScores, countOf } from './scoring.js';
+import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
 
-export const CPU_LEVELS = ['easy', 'normal', 'strong'];
+export { CPU_LEVELS };
 
 // 旧い強さの名前（hard・expert・practice など）を今の3つに読み替える。保存・部屋の復元・画面の選択で使う
-export function normalizeLevel(id) {
-    if (['easy', 'practice', 'novice', '見習い'].includes(id)) return 'easy';
-    if (['strong', 'hard', 'expert', 'master'].includes(id)) return 'strong';
-    return 'normal';
-}
+export const normalizeLevel = createNormalizeLevel();
 // やさしいが、ふつうと同じ手を打つ割合（残りは手札から無作為）
 const EASY_SENSIBLE = 0.15;
 // つよいが、次の人への値打ちをどれだけ見るか

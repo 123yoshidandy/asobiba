@@ -13,6 +13,7 @@
 import { GEISHA, ACTIONS, ACTION_SIZES, countOf } from './game.js';
 import { createGameView } from './game-view.js';
 import { createRandom } from './random.js';
+import { createNormalizeLevel } from './cpu-levels.js';
 
 export const PROFILES = {
     easy: { random: true, sensible: 0.15 },  // 通る手からでたらめに選ぶ。15% だけ、ふつうの手を選ぶ
@@ -24,11 +25,7 @@ export const LEVELS = ['easy', 'normal', 'strong'];
 export const LEVEL_NAMES = { easy: 'やさしい', normal: 'ふつう', strong: 'つよい' };
 
 // 保存や部屋の設定に残った古い強さの名前も、今の3段階に読み替える（知らない名前はふつう）
-export function normalizeLevel(id) {
-    if (id === 'easy' || id === 'practice' || id === 'novice' || id === '見習い') return 'easy';
-    if (id === 'strong' || id === 'hard' || id === 'expert' || id === 'master') return 'strong';
-    return 'normal';
-}
+export const normalizeLevel = createNormalizeLevel();
 
 const KEEP = { secret: 1, discard: 0, gift: 2, compete: 2 };  // 行動で自分の側に残る枚数
 const GIVE = { secret: 0, discard: 0, gift: 1, compete: 2 };  // 行動で相手の側に渡る枚数

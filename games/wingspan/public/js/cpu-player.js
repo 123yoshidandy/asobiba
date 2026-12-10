@@ -14,6 +14,7 @@ import {
     FOODS, HABITATS, EGG_COST, ROW_SIZE, TURNS_PER_ROUND, ROUNDS, birdOf, bonusOf, bonusPoints, goalOf, boardBirds, BONUS_CARDS
 } from './birds.js';
 import { createRandom } from './random.js';
+import { createNormalizeLevel } from './cpu-levels.js';
 
 // 盤面の価値の重み
 export const WEIGHTS = {
@@ -36,11 +37,7 @@ export const PROFILES = {
 export const LEVELS = { easy: 'やさしい', normal: 'ふつう', strong: 'つよい' };
 
 // 旧い強さの名前（hard・expert・practice など）を今の3つに読み替える。保存・部屋の復元・画面の選択で使う
-export function normalizeLevel(id) {
-    if (['easy', 'practice', 'novice', '見習い'].includes(id)) return 'easy';
-    if (['strong', 'hard', 'expert', 'master'].includes(id)) return 'strong';
-    return 'normal';
-}
+export const normalizeLevel = createNormalizeLevel();
 
 export const cpuActors = (game) => game.actors().filter(seat => game.players[seat].isCPU);
 

@@ -11,6 +11,7 @@ import { GOODS, PRICE, CARD_TYPES, STORE_SIZE, HOUSES } from './cards.js';
 import { CITIES, CITY, PROVINCES, ROADS, ROAD, ROME } from './map.js';
 import { scorePlayer } from './scoring.js';
 import { createRandom } from './random.js';
+import { createNormalizeLevel } from './cpu-levels.js';
 
 // noise：候補の評価に足す揺れの大きさ。lookahead：建築家の寄せ方で、まだ払えない都市も目指すか
 // sensible：やさしいが、ふつうの手を打つ割合（残りは通る手からでたらめに選ぶ）
@@ -23,11 +24,7 @@ export const PROFILES = {
 const HINT_PROFILE = { noise: 0.6, trades: true, diplomat: true, lookahead: true };
 
 // 画面で選べる強さは3つ。古い保存や部屋の設定に残っている名前も読み替える（知らない名前はふつう）
-export function normalizeLevel(level) {
-    if (level === 'easy' || level === 'practice' || level === 'novice' || level === '見習い') return 'easy';
-    if (level === 'strong' || level === 'hard' || level === 'expert' || level === 'master') return 'strong';
-    return 'normal';
-}
+export const normalizeLevel = createNormalizeLevel();
 
 export function isCpuTurn(game) {
     return !game.isOver() && game.players[game.current]?.isCPU;

@@ -15,6 +15,7 @@ import {
     WORKERS_MAX, hexOf, isBoard, isFighter, unitsAt, structureAt, workersOnBoard, hasAbility, controllerOf,
     controlledHexes, resourceTotals, reachable, stepTargets, tierOf, structureBonusOf, territoryCount
 } from './rules.js';
+import { createNormalizeLevel } from './cpu-levels.js';
 
 export const LEVELS = { easy: 'やさしい', normal: 'ふつう', strong: 'つよい' };
 export const PROFILES = {
@@ -24,11 +25,7 @@ export const PROFILES = {
 };
 
 // 旧い強さの id（保存・部屋の設定に残っているもの）を今の3段階に直す
-const OLD_LEVELS = { hard: 'strong', expert: 'strong', master: 'strong', practice: 'easy', novice: 'easy', 見習い: 'easy' };
-export function normalizeLevel(id) {
-    if (Object.hasOwn(LEVELS, id)) return id;
-    return OLD_LEVELS[id] ?? 'normal';
-}
+export const normalizeLevel = createNormalizeLevel();
 
 const STAR_VALUE = 10;
 const TOP_SPOT_VALUE = { moveUnits: 1.5, gainCoins: 0.6, power: 0.8, cards: 0.8, popularity: 1.5, produce: 2.4 };

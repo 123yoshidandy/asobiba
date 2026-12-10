@@ -15,6 +15,7 @@
 
 import { createRandom } from './random.js';
 import { FACES, bidRank } from './game.js';
+import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
 
 export const PROFILES = {
     normal: { trust: 0.1, trustAll: false, doubtLine: 0.3, raiseLine: 0.45, bluff: 0.06, bluffLine: 0.2, openLine: 0.85, noise: 0.1 },
@@ -23,14 +24,10 @@ export const PROFILES = {
     random: { random: true } // でたらめに選ぶ（強さを測る比較用）
 };
 
-export const CPU_LEVELS = ['easy', 'normal', 'strong'];
+export { CPU_LEVELS };
 
 // 旧い強さの id（保存・部屋の設定に残っているもの）を今の3段階に直す
-const OLD_LEVELS = { hard: 'strong', expert: 'strong', master: 'strong', practice: 'easy', novice: 'easy', 見習い: 'easy' };
-export function normalizeLevel(id) {
-    if (CPU_LEVELS.includes(id)) return id;
-    return OLD_LEVELS[id] ?? 'normal';
-}
+export const normalizeLevel = createNormalizeLevel();
 
 export const isCpuTurn = (game) => !game.isOver() && game.actors().some(s => game.players[s].isCPU);
 export const cpuActor = (game) => game.actors().find(s => game.players[s].isCPU) ?? null;

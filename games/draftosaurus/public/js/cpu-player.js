@@ -13,6 +13,7 @@ import { createRandom } from './random.js';
 import { SPECIES_KEYS, FOREST_POINTS, MEADOW_POINTS, LOVE_PAIR_POINTS, TRIO_POINTS, KING_POINTS, ISLAND_POINTS } from './dinos.js';
 import { clonePark, countSpecies, legalZones, placementGain } from './park.js';
 import { createGameView } from './game-view.js';
+import { createNormalizeLevel } from './cpu-levels.js';
 
 export const LEVELS = {
     // sensible：ふつうの手を打つ割合（残りは、通る手からでたらめに選ぶ）
@@ -24,11 +25,7 @@ export const LEVELS = {
 };
 
 // 画面で選べる強さは3つ。古い保存や部屋の設定に残っている名前も読み替える（知らない名前・測定用の random はふつう）
-export function normalizeLevel(level) {
-    if (level === 'easy' || level === 'practice' || level === 'novice' || level === '見習い') return 'easy';
-    if (level === 'strong' || level === 'hard' || level === 'expert' || level === 'master') return 'strong';
-    return 'normal';
-}
+export const normalizeLevel = createNormalizeLevel();
 
 function viewRandom(view) {
     return createRandom((Math.imul(view.eventSeq + 1, 2654435761) ^ Math.imul(view.seat + 1, 40503) ^ (view.round * 977)) >>> 0);

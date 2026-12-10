@@ -15,15 +15,12 @@ import { createRandom } from './random.js';
 import {
     QUEST_BY_ID, LORD_BY_ID, BUILDING_BY_ID, CUBES, RESOURCES, UNIT, units, FAVOR_OPTIONS, ROUNDS
 } from './cards.js';
+import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
 
-export const CPU_LEVELS = ['easy', 'normal', 'strong'];
+export { CPU_LEVELS };
 
 // 旧い強さの id（hard・expert・practice など）を今の id に読み替える（保存した設定や遊びかけを読むときに通す）
-const LEVEL_ALIASES = { hard: 'strong', expert: 'strong', master: 'strong', practice: 'easy', novice: 'easy', '見習い': 'easy' };
-export function normalizeLevel(id) {
-    if (CPU_LEVELS.includes(id)) return id;
-    return Object.hasOwn(LEVEL_ALIASES, id) ? LEVEL_ALIASES[id] : 'normal';
-}
+export const normalizeLevel = createNormalizeLevel();
 
 // クエストの見込みの付け方 [そろっていなくても見込む割合, そろい具合の効き方, 重く見るクエストの数]（easy は normal の判断を使う）
 export const TUNING = { normal: [0.2, 1, 4], strong: [0.2, 1, 4] };

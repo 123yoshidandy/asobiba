@@ -12,6 +12,7 @@
 
 import { legalPlays, diceList, pipCount, hasContact, BAR, OFF } from './rules.js';
 import { createRandom } from './random.js';
+import { createNormalizeLevel } from './cpu-levels.js';
 
 export const PROFILES = {
     easy: { random: true, sensible: 0.1 },
@@ -23,11 +24,7 @@ export const PROFILES = {
 export const LEVELS = ['easy', 'normal', 'strong'];
 
 // 強さの名前を今の3つへ読み替える（保存・部屋の設定・画面の選択から読むとき）。知らない名前は normal
-export function normalizeLevel(id) {
-    if (id === 'easy' || id === 'practice' || id === 'novice' || id === '見習い') return 'easy';
-    if (id === 'strong' || id === 'hard' || id === 'expert' || id === 'master') return 'strong';
-    return 'normal';
-}
+export const normalizeLevel = createNormalizeLevel();
 
 // 作ったポイント（2個以上）の値打ち。自分から見たポイントごと（1〜6 インナーボード、7 バーポイント、19〜24 は相手陣のアンカー）
 const POINT_VALUE = [0, 1, 2, 3, 4.5, 6, 5.5, 4.5, 3, 2, 1.5, 1, 1, 0.5, 0.5, 0.5, 0.5, 0.5, 1, 2.5, 4, 4, 2, 1.5, 1];

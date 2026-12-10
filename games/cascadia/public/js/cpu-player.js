@@ -21,17 +21,13 @@ import { key, parseKey, neighbors, neighbor, opposite, edgeHabitat } from './hex
 import { scoreAnimal, habitatBonus } from './scoring.js';
 import { corridors } from './habitat.js';
 import { tokenMap } from './score-tools.js';
+import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
 
-export const CPU_LEVELS = ['easy', 'normal', 'strong'];
+export { CPU_LEVELS };
 const EASY_SENSIBLE = 0.15;
 
 // 強さの id を easy / normal / strong にそろえる。旧 id（hard・expert・master…）と入門系は読み替え、知らない値は normal
-export function normalizeLevel(id) {
-    if (id === 'easy' || id === 'normal' || id === 'strong') return id;
-    if (['hard', 'expert', 'master'].includes(id)) return 'strong';
-    if (['practice', 'novice', '見習い'].includes(id)) return 'easy';
-    return 'normal';
-}
+export const normalizeLevel = createNormalizeLevel();
 // 見積もりの重み（chooseCommand が強さに合わせて T を切り替える。同期で動くので、入れ替わらない）
 // つよい：先の動物の見込みを軽くし、自然トークンでの別々取りを控える（対戦で比べて決めた。README を参照）
 const TUNING = {

@@ -13,12 +13,12 @@ import { BREEDS, BUILDINGS, PLOT_SPOTS, TRAIL, JOB_COSTS, DISCS, card } from './
 import {
     trial, commandCandidates, scoreOf, ownedCards, handLimit, permCerts, clone, pathToll
 } from './rules.js';
+import { createNormalizeLevel } from './cpu-levels.js';
 
 export const EASY_SENSIBLE = 0.15; // やさしい CPU が、ふつうと同じ手を打つ割合
 export const LEVELS = ['easy', 'normal', 'strong'];
-const LEGACY_LEVELS = { hard: 'strong', expert: 'strong', master: 'strong', practice: 'easy', novice: 'easy', beginner: 'easy' };
 // 旧い id（hard など）や、知らない値を、今の id（easy / normal / strong）に直す。保存・画面の読み込みで通す
-export const normalizeLevel = (id) => (LEVELS.includes(id) ? id : (LEGACY_LEVELS[id] ?? 'normal'));
+export const normalizeLevel = createNormalizeLevel({ aliases: { hard: 'strong', expert: 'strong', master: 'strong', practice: 'easy', novice: 'easy', beginner: 'easy' } });
 
 export const PROFILES = {
     // moveNoise：移動先の点数に混ぜる揺れ。noise：アクションの中の選択に混ぜる揺れ

@@ -11,6 +11,7 @@ import { createGameView } from './game-view.js';
 import { createRandom } from './random.js';
 import { cardPoints, colorBonus, countTypes } from './scoring.js';
 import { DECK_SIZE, COLLECT_POINTS, MULTIPLIERS } from './cards.js';
+import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
 
 // 強さ。easy（やさしい）・normal（ふつう）・strong（つよい）は画面で選べる
 // noise：見積もりの揺れ／stopAt：ストップを考え始める点／lead：ラストチャンスに必要な見積もりの差／rash：7点で早めに止める割合
@@ -23,15 +24,11 @@ export const PROFILES = {
 };
 // ヒント（おすすめの手）は、前のふつうの値のまま変えない
 const HINT = { noise: 0.35, stopAt: 9, lead: 3, rash: 0.1, potential: 1 };
-export const CPU_LEVELS = ['easy', 'normal', 'strong'];
+export { CPU_LEVELS };
 export const CPU_LEVEL_NAMES = { easy: 'やさしい', normal: 'ふつう', strong: 'つよい' };
 
 // 旧い強さの id（保存・部屋の設定に残っているもの）を今の3段階に直す
-const OLD_LEVELS = { hard: 'strong', expert: 'strong', master: 'strong', practice: 'easy', novice: 'easy', 見習い: 'easy' };
-export function normalizeLevel(id) {
-    if (CPU_LEVELS.includes(id)) return id;
-    return OLD_LEVELS[id] ?? 'normal';
-}
+export const normalizeLevel = createNormalizeLevel();
 
 // CPU が操作する番か。ラウンドの結果は、全員が CPU のときだけ CPU が進める（人がいれば、人が結果を見て進める）
 export function isCpuTurn(game) {

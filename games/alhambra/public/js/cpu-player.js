@@ -12,6 +12,7 @@
 import { TILES, SCORING, CURRENCIES, TAKE_LIMIT, rankPoints } from './game.js';
 import { placeSpots, longestWall, countTypes, keyOf } from './layout.js';
 import { createRandom } from './random.js';
+import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
 
 // 強さの設定。easy・normal・strong が画面で選べる CPU。strong は見落としがなく、お金を取るのを控えめに見て、安い建物へ寄らない
 // easy は、1割ほどだけ normal の手を選び、あとは打てる手からでたらめに選ぶ（random）
@@ -20,14 +21,10 @@ export const PROFILES = {
     normal: { overlook: 0.25, noise: 2, future: 0.6, skipBuy: 0.15, looseSpot: 0.3, majority: 0.8 },
     strong: { overlook: 0, noise: 0, future: 0.8, skipBuy: 0, looseSpot: 0, majority: 1, money: 0.25, costPenalty: 0 }
 };
-export const CPU_LEVELS = ['easy', 'normal', 'strong'];
+export { CPU_LEVELS };
 
 // 強さの名前を今の3つへ読み替える（保存・設定から読むとき）。知らない名前は normal
-export function normalizeLevel(id) {
-    if (id === 'easy' || id === 'practice' || id === 'novice' || id === '見習い') return 'easy';
-    if (id === 'strong' || id === 'hard' || id === 'expert' || id === 'master') return 'strong';
-    return 'normal';
-}
+export const normalizeLevel = createNormalizeLevel();
 
 export const isCpuTurn = (game) => !game.isOver() && game.players[game.actors()[0]]?.isCPU === true;
 

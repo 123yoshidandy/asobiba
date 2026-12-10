@@ -17,6 +17,7 @@
 
 import { estimateEquity, startPercentile, evaluate, describeHand } from './hand.js';
 import { createRandom } from './random.js';
+import { createNormalizeLevel } from './cpu-levels.js';
 
 export const PROFILES = {
     easy: { kind: 'simple', samples: 40, mistake: 0.3 },
@@ -40,11 +41,7 @@ export const PROFILES = {
 export const LEVELS = { easy: 'やさしい', normal: 'ふつう', strong: 'つよい' };
 
 // 保存や部屋の設定に残った古い強さの名前も、今の3段階に読み替える（知らない名前はふつう）
-export function normalizeLevel(id) {
-    if (id === 'easy' || id === 'practice' || id === 'novice' || id === '見習い') return 'easy';
-    if (id === 'strong' || id === 'hard' || id === 'expert' || id === 'master') return 'strong';
-    return 'normal';
-}
+export const normalizeLevel = createNormalizeLevel();
 
 // 今動かす CPU の席：手番の CPU か、ハンドの結果の「次へ」を押していない CPU
 export function cpuActors(game) {

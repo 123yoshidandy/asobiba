@@ -11,17 +11,14 @@
 
 import { createRandom } from './random.js';
 import { SIZE, COLORS, PIECES, SHARED, anchors, placedCells, legalMoves } from './game.js';
+import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
 
-export const CPU_LEVELS = ['easy', 'normal', 'strong'];
+export { CPU_LEVELS };
 const CENTER = (SIZE - 1) / 2;
 const EASY_SENSIBLE = 0.1;
 
 // 強さの名前を今の3つへ読み替える（保存・設定から読むとき）。知らない名前は normal
-export function normalizeLevel(id) {
-    if (id === 'easy' || id === 'practice' || id === 'novice' || id === '見習い') return 'easy';
-    if (id === 'strong' || id === 'hard' || id === 'expert' || id === 'master') return 'strong';
-    return 'normal';
-}
+export const normalizeLevel = createNormalizeLevel();
 
 // 見積もりの重み。sample：詳しく調べる手の数の上限（大きいピースから）、size：ピースの大きさ、gain：自分の起点の増え方、mine：自分の起点の数、block：相手の起点を塞いだ数
 // rolloutAt・rolloutTop・rollout：終盤の先読み（残りのピースの数・調べる手の数・重み）

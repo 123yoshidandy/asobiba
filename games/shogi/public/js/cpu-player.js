@@ -18,10 +18,11 @@ import { analyze, MATE } from './engine.js';
 import { moveInfo } from './game-view.js';
 import { REPETITION, repetitionWinner } from './game.js';
 import { cpuBudget } from './clock.js';
+import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
 
 const THINK_SHARE = 0.7;   // 1手の時間のうち、読みに使う割合（残りは手を見せる間と、やり取りの分）
 
-export const CPU_LEVELS = ['easy', 'normal', 'strong'];
+export { CPU_LEVELS };
 export const LEVELS = {
     easy: { depth: 1, exact: true, noise: 300, qDepth: 2 },
     normal: { depth: 2, exact: true, noise: 40, qDepth: 4, nodeLimit: 40000 },
@@ -30,8 +31,7 @@ export const LEVELS = {
 // やさしいが、無作為ではなく読んで指す割合
 const EASY_SENSIBLE = 0.12;
 // 旧い強さの id（保存した設定・遊びかけの対局・部屋の保存）を今の3段階に読み替える。知らない id は ふつう
-const LEGACY_LEVELS = { expert: 'strong', hard: 'strong', master: 'strong' };
-export const normalizeLevel = (id) => (CPU_LEVELS.includes(id) ? id : (Object.hasOwn(LEGACY_LEVELS, id) ? LEGACY_LEVELS[id] : 'normal'));
+export const normalizeLevel = createNormalizeLevel({ aliases: { hard: 'strong', expert: 'strong', master: 'strong' } });
 
 export const isCpuTurn = (game) => !game.isOver() && game.players[game.current]?.isCPU;
 

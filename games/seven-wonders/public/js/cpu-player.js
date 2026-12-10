@@ -13,6 +13,7 @@ import { createRandom } from './random.js';
 import { cardOf, MILITARY_WIN, RAW } from './cards.js';
 import { scoreOf, shieldsOf, stagesOf, producersOf, leftOf, rightOf } from './city.js';
 import { createGameView } from './game-view.js';
+import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
 
 export const LEVELS = {
     // やさしい：ほぼでたらめ（random）。sensible の確率でだけ、ふつうの手
@@ -25,14 +26,10 @@ export const LEVELS = {
 };
 
 // 画面で選べる強さ
-export const CPU_LEVELS = ['easy', 'normal', 'strong'];
+export { CPU_LEVELS };
 
 // 旧い強さの id（保存・部屋の設定に残っているもの）を今の3段階に直す
-const OLD_LEVELS = { hard: 'strong', expert: 'strong', master: 'strong', practice: 'easy', novice: 'easy', 見習い: 'easy' };
-export function normalizeLevel(id) {
-    if (CPU_LEVELS.includes(id)) return id;
-    return OLD_LEVELS[id] ?? 'normal';
-}
+export const normalizeLevel = createNormalizeLevel();
 
 const COIN_VALUE = 0.4;
 

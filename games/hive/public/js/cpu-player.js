@@ -11,6 +11,7 @@
 
 import { legalActions, applyAction, articulationPoints, queenCell, neighbors, parseKey, positionKey, REPETITION_LIMIT, KINDS } from './rules.js';
 import { createRandom } from './random.js';
+import { createNormalizeLevel } from './cpu-levels.js';
 
 export const PROFILES = {
     // やさしい：ほとんど通る手からでたらめに選び、sensible の割合だけふつうの手を選ぶ
@@ -22,11 +23,7 @@ export const PROFILES = {
 };
 
 // 保存や部屋の設定に残った古い強さの名前も、今の3段階に読み替える（知らない名前はふつう）
-export function normalizeLevel(id) {
-    if (id === 'easy' || id === 'practice' || id === 'novice' || id === '見習い') return 'easy';
-    if (id === 'strong' || id === 'hard' || id === 'expert' || id === 'master') return 'strong';
-    return 'normal';
-}
+export const normalizeLevel = createNormalizeLevel();
 
 export const TIME_LIMIT_MS = 800;
 const WIN = 100000;

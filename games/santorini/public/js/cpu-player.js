@@ -15,6 +15,7 @@
 
 import { legalSteps, applyStep, NEIGHBORS, ownerAt, xOf, yOf, stepKey } from './rules.js';
 import { createRandom } from './random.js';
+import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
 
 export const PROFILES = {
     easy: { random: true, sensible: 0.15 }, // 通る手からほぼ無作為に選ぶ。sensible の確率でだけ、ふつうの手
@@ -23,14 +24,10 @@ export const PROFILES = {
     random: { random: true } // 通る手からでたらめに選ぶ（強さを測る比較用）
 };
 
-export const CPU_LEVELS = ['easy', 'normal', 'strong'];
+export { CPU_LEVELS };
 
 // 旧い強さの id（保存・部屋の設定に残っているもの）を今の3段階に直す
-const OLD_LEVELS = { hard: 'strong', expert: 'strong', master: 'strong', practice: 'easy', novice: 'easy', 見習い: 'easy' };
-export function normalizeLevel(id) {
-    if (CPU_LEVELS.includes(id)) return id;
-    return OLD_LEVELS[id] ?? 'normal';
-}
+export const normalizeLevel = createNormalizeLevel();
 
 export const TIME_LIMIT_MS = 800;
 const WIN = 100000;

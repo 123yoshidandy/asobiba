@@ -14,6 +14,7 @@
 import { createRandom } from './random.js';
 import { CARDS, GUARD, PRIEST, BARON, HANDMAID, PRINCE, CHANCELLOR, KING, COUNTESS, PRINCESS, SPY } from './cards.js';
 import { createGameView } from './game-view.js';
+import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
 
 export const LEVELS = {
     easy: { noise: 0.18, forget: 0.15, randomRate: 0.85 },
@@ -25,14 +26,10 @@ export const LEVELS = {
 };
 
 // 画面で選ぶ強さ
-export const CPU_LEVELS = ['easy', 'normal', 'strong'];
+export { CPU_LEVELS };
 
 // 旧い強さの id（hard・expert・practice など）を今の id に読み替える（保存した設定や部屋の設定を読むときに通す）
-const LEVEL_ALIASES = { hard: 'strong', expert: 'strong', master: 'strong', practice: 'easy', novice: 'easy', '見習い': 'easy' };
-export function normalizeLevel(id) {
-    if (CPU_LEVELS.includes(id)) return id;
-    return Object.hasOwn(LEVEL_ALIASES, id) ? LEVEL_ALIASES[id] : 'normal';
-}
+export const normalizeLevel = createNormalizeLevel();
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 

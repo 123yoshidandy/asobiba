@@ -14,6 +14,7 @@
 
 import { applyAction, legalActions, capturingEdges, hasCapture, gives, completes, geometry } from './rules.js';
 import { createRandom } from './random.js';
+import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
 
 export const PROFILES = {
     easy: { kind: 'easy', take: 0.9, sensible: 0.15 },
@@ -23,14 +24,10 @@ export const PROFILES = {
 };
 
 // 画面で選ぶ強さ
-export const CPU_LEVELS = ['easy', 'normal', 'strong'];
+export { CPU_LEVELS };
 
 // 旧い強さの id（hard・expert など）を今の id に読み替える（保存した設定や部屋の設定を読むときに通す）
-const LEVEL_ALIASES = { hard: 'strong', expert: 'strong', master: 'strong', practice: 'easy', novice: 'easy', '見習い': 'easy' };
-export function normalizeLevel(id) {
-    if (CPU_LEVELS.includes(id)) return id;
-    return Object.hasOwn(LEVEL_ALIASES, id) ? LEVEL_ALIASES[id] : 'normal';
-}
+export const normalizeLevel = createNormalizeLevel();
 
 // つよいが、終局まで読み切ろうとする、残りの線の数の上限と、読む局面の数の上限
 export const SEARCH_EDGES = 27;

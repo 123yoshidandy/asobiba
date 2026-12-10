@@ -12,6 +12,7 @@
 import { createRandom, shuffle } from './random.js';
 import { GOODS, POLICE, MOSQUE_TILES, GEM_MAX, MAX_EXTENSIONS, EXTENSION_COST } from './data.js';
 import { distance, capacityOf, ownsCard, sultanNeed, demandOf, blackMarketJewels } from './game.js';
+import { createNormalizeLevel } from './cpu-levels.js';
 
 export const EASY_SENSIBLE = 0.15; // やさしい CPU が、ふつうと同じ判断をする割合
 export const PROFILES = {
@@ -25,8 +26,7 @@ export const PROFILES = {
 export const LEVELS = { easy: 'やさしい', normal: 'ふつう', strong: 'つよい' };
 // 旧い id（hard など）や、知らない値を、今の id（easy / normal / strong）に直す。保存・画面の読み込みで通す
 // （旧い easy は今の normal 相当の強さだったが、保存の easy はそのまま、やさしいとして読む）
-const LEGACY_LEVELS = { hard: 'strong', expert: 'strong', master: 'strong', practice: 'easy', novice: 'easy', beginner: 'easy' };
-export const normalizeLevel = (id) => (Object.hasOwn(LEVELS, id ?? '') ? id : (LEGACY_LEVELS[id] ?? 'normal'));
+export const normalizeLevel = createNormalizeLevel({ aliases: { hard: 'strong', expert: 'strong', master: 'strong', practice: 'easy', novice: 'easy', beginner: 'easy' } });
 
 // 今操作が必要な CPU の席
 export const cpuActors = (game) => game.actors().filter(seat => game.players[seat].isCPU);

@@ -17,11 +17,12 @@ import { createGameView } from './game-view.js';
 import { search, positionFrom, MATE } from './engine.js';
 import { moveToUci } from './rules.js';
 import { cpuBudget } from './clock.js';
+import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
 
 const DEFAULT_MAX_MS = 8000;
 const THINK_SHARE = 0.7;   // 1手の時間のうち、読みに使う割合（残りは手を見せる間と、やり取りの分）
 
-export const CPU_LEVELS = ['easy', 'normal', 'strong'];
+export { CPU_LEVELS };
 export const LEVELS = {
     easy: { maxDepth: 1, nodeLimit: 20000, scoreAll: true, noise: 220, nullMove: false },
     normal: { maxDepth: 3, nodeLimit: 20000, scoreAll: true, noise: 35 },
@@ -30,8 +31,7 @@ export const LEVELS = {
 // やさしいが、無作為ではなく読んで指す割合
 const EASY_SENSIBLE = 0.12;
 // 旧い強さの id（保存した設定・遊びかけの対局・部屋の保存）を今の3段階に読み替える。知らない id は ふつう
-const LEGACY_LEVELS = { expert: 'strong', hard: 'strong', master: 'strong' };
-export const normalizeLevel = (id) => (CPU_LEVELS.includes(id) ? id : (Object.hasOwn(LEGACY_LEVELS, id) ? LEGACY_LEVELS[id] : 'normal'));
+export const normalizeLevel = createNormalizeLevel({ aliases: { hard: 'strong', expert: 'strong', master: 'strong' } });
 // 引き分けの提案に答えるための読み
 const DRAW_THINK = { maxDepth: 30, nodeLimit: 40000 };
 

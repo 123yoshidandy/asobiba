@@ -20,17 +20,13 @@ import { createGameView } from './game-view.js';
 import { TILES, GOALS, CATS, COLORS, BUTTON_POINTS, RAINBOW_POINTS } from './data.js';
 import { OPEN_CELLS, NEIGHBORS, GOAL_CELLS, BORDER } from './board.js';
 import { groupAt, patchAt, awardsFor, goalFeasible, catFits } from './scoring.js';
+import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
 
-export const CPU_LEVELS = ['easy', 'normal', 'strong'];
+export { CPU_LEVELS };
 const EASY_SENSIBLE = 0.15;
 
 // 強さの id を easy / normal / strong にそろえる。旧 id（hard・expert・master…）と入門系は読み替え、知らない値は normal
-export function normalizeLevel(id) {
-    if (id === 'easy' || id === 'normal' || id === 'strong') return id;
-    if (['hard', 'expert', 'master'].includes(id)) return 'strong';
-    if (['practice', 'novice', '見習い'].includes(id)) return 'easy';
-    return 'normal';
-}
+export const normalizeLevel = createNormalizeLevel();
 // 見込みの重み（scripts で比べて決めた。README を参照）
 export const TUNING = { buttonHope: 0.55, catHope: 0.5, goalBase: 0.12, goalGrow: 0.9, rainbow: 0.5, keep: 0.8 };
 // 手の評価に足す揺れ（点）。ふつうは大きめにして、ときどき次善の手を選ぶ。ヒントは CPU の強さによらず小さいまま

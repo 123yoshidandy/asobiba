@@ -11,6 +11,7 @@ import {
     distances, slotLoc, merchantAccepts, networkOf, nextLevel, buildBlocker, currentSeat, locationLinkValue
 } from './rules.js';
 import { LINK_BY_ID } from './data.js';
+import { createNormalizeLevel } from './cpu-levels.js';
 
 export const PROFILES = {
     // やさしい：たいてい合法な手の中から無作為に選ぶ。ときどき（easyBest）だけ、ふつうと同じ評価で選ぶ
@@ -27,12 +28,7 @@ const LOAN_WHEN_BELOW = 12;  // パスしかないとき、お金がこれより
 export const LEVELS = Object.fromEntries(Object.entries(PROFILES).map(([k, v]) => [k, v.name]));
 
 // 強さの id を easy / normal / strong にそろえる。旧 id（hard・expert・master…）と入門系は読み替え、知らない値は normal
-export function normalizeLevel(id) {
-    if (id === 'easy' || id === 'normal' || id === 'strong') return id;
-    if (['hard', 'expert', 'master'].includes(id)) return 'strong';
-    if (['practice', 'novice', '見習い'].includes(id)) return 'easy';
-    return 'normal';
-}
+export const normalizeLevel = createNormalizeLevel();
 
 export function cpuActors(game) {
     const seat = game.turn;

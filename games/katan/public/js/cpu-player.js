@@ -18,6 +18,7 @@ import {
     RESOURCES, COSTS, countCards, hasCards, emptyCards, WIN_POINTS
 } from './game.js';
 import { GEOMETRY, pips, otherEnd } from './board.js';
+import { createNormalizeLevel } from './cpu-levels.js';
 
 const isControlledByCpu = (player) => player.isCPU || player.proxy;
 
@@ -82,9 +83,8 @@ function casualMind(game, seat) {
 // やさしい：ほとんど合法手からの無作為（まともな手は EASY_SENSIBLE の割合だけ）／ふつう：見落とす（CASUAL）／つよい：見落とさない（SHARP）
 // オンライン対戦の CPU は、ふつう
 export const CPU_LEVELS = { easy: 'やさしい', normal: 'ふつう', strong: 'つよい' };
-const LEGACY_LEVELS = { hard: 'strong', expert: 'strong', master: 'strong', practice: 'easy', novice: 'easy', beginner: 'easy' };
 // 旧い id（hard など）や、知らない値を、今の id（easy / normal / strong）に直す。保存・部屋・画面の読み込みで通す
-export const normalizeLevel = (id) => (Object.hasOwn(CPU_LEVELS, id ?? '') ? id : (LEGACY_LEVELS[id] ?? 'normal'));
+export const normalizeLevel = createNormalizeLevel({ aliases: { hard: 'strong', expert: 'strong', master: 'strong', practice: 'easy', novice: 'easy', beginner: 'easy' } });
 const mindOf = (game, seat, level) => (level === 'strong' ? SHARP : casualMind(game, seat));
 
 // やさしい CPU：この割合だけ、ふつうの CPU と同じ手を打つ。残りは合法手から無作為（シード・手数・席から決まる）

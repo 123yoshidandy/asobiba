@@ -12,6 +12,7 @@
 import { CARDS, NOBLES, COLORS, GOLD, LEVELS, TOKEN_LIMIT, RESERVE_LIMIT, countTokens } from './game.js';
 import { createGameView } from './game-view.js';
 import { createRandom } from './random.js';
+import { createNormalizeLevel } from './cpu-levels.js';
 
 // 強さの設定（画面で選ぶ easy・normal・strong）
 export const PROFILES = {
@@ -24,11 +25,7 @@ export const PROFILES = {
 export const CPU_LEVELS = { easy: 'やさしい', normal: 'ふつう', strong: 'つよい' };
 
 // 旧い強さの id（hard・expert・practice など）や不明な値を、今の id に読み替える（保存した設定や遊びかけ・部屋の設定を読むときに通す）
-const LEVEL_ALIASES = { hard: 'strong', expert: 'strong', master: 'strong', practice: 'easy', novice: 'easy', '見習い': 'easy' };
-export function normalizeLevel(id) {
-    if (Object.hasOwn(CPU_LEVELS, id)) return id;
-    return Object.hasOwn(LEVEL_ALIASES, id) ? LEVEL_ALIASES[id] : 'normal';
-}
+export const normalizeLevel = createNormalizeLevel();
 
 export const isCpuTurn = (game) => game.phase !== 'end' && game.players[game.current].isCPU;
 

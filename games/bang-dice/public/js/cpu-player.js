@@ -17,6 +17,7 @@ import { createRandom } from './random.js';
 import { DICE_COUNT, ROLES_BY_PLAYERS } from './characters.js';
 import { createGameView } from './game-view.js';
 import { TARGET_OF } from './game.js';
+import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
 
 export const LEVELS = {
     hint: { inference: true, mistake: 0, wildTarget: 0 }, // ヒント（CPU の強さによらない。前のふつうと同じ）
@@ -25,14 +26,10 @@ export const LEVELS = {
     strong: { inference: true, mistake: 0, wildTarget: 0, posterior: true },
     easy: { inference: false, mistake: 0, wildTarget: 0, random: true, sensible: 0.1 }
 };
-export const CPU_LEVELS = ['easy', 'normal', 'strong'];
+export { CPU_LEVELS };
 
 // 強さの名前を今の3つへ読み替える（保存・設定から読むとき）。知らない名前は normal
-export function normalizeLevel(id) {
-    if (id === 'easy' || id === 'practice' || id === 'novice' || id === '見習い') return 'easy';
-    if (id === 'strong' || id === 'hard' || id === 'expert' || id === 'master') return 'strong';
-    return 'normal';
-}
+export const normalizeLevel = createNormalizeLevel();
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 

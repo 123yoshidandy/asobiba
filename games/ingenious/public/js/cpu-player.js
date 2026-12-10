@@ -18,15 +18,11 @@ import { createRandom } from './random.js';
 import { createGameView } from './game-view.js';
 import { COLOR_ORDER } from './colors.js';
 import { CELLS, CELL_COUNT, NEIGHBORS } from './board.js';
+import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
 
-export const CPU_LEVELS = ['easy', 'normal', 'strong'];
+export { CPU_LEVELS };
 // 保存や部屋の設定に残った古い強さの名前も、今の3段階に読み替える（知らない名前はふつう）。grow は比べる相手なので、そのまま通す
-export function normalizeLevel(id) {
-    if (id === 'grow') return 'grow';
-    if (id === 'easy' || id === 'practice' || id === 'novice' || id === '見習い') return 'easy';
-    if (id === 'strong' || id === 'hard' || id === 'expert' || id === 'master') return 'strong';
-    return 'normal';
-}
+export const normalizeLevel = createNormalizeLevel({ extraIds: ['grow'] });
 const SENSIBLE = 0.15;   // やさしいが、ふつうの手を選ぶ割合
 const WEIGHTS = [16, 6, 3, 1.5, 0.8, 0.4]; // 低い色から順の重み
 const BONUS_VALUE = 30;  // インジーニアス1回の値

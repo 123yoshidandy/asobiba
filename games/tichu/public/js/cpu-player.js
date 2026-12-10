@@ -14,6 +14,7 @@
 import { MAHJONG, DOG, PHOENIX, DRAGON, rankOf, cardPoints, pointsOf, enumerateCombos, classify, sortCards } from './cards.js';
 import { partnerOf, teamOf, PLAYERS } from './game.js';
 import { createRandom } from './random.js';
+import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
 
 // easy は、mix の割合で、合法な手から無作為に選ぶ（残りは、犬と爆弾を作戦に使わない弱めの判断）
 export const PROFILES = {
@@ -22,14 +23,10 @@ export const PROFILES = {
     easy: { grandLine: 99, tichuLine: 2.5, whim: 0.15, tactics: false, mix: 0.85 },
     random: { random: true } // でたらめに選ぶ（強さを測る比較用）
 };
-export const CPU_LEVELS = ['easy', 'normal', 'strong'];
+export { CPU_LEVELS };
 
 // 旧い強さの名前（hard・expert・practice など）を今の3つに読み替える。保存・部屋の復元・画面の選択で使う
-export function normalizeLevel(id) {
-    if (['easy', 'practice', 'novice', '見習い'].includes(id)) return 'easy';
-    if (['strong', 'hard', 'expert', 'master'].includes(id)) return 'strong';
-    return 'normal';
-}
+export const normalizeLevel = createNormalizeLevel();
 
 export const isCpuTurn = (game) => !game.isOver() && game.actors().some(s => game.players[s].isCPU);
 

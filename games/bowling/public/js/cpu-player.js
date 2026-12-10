@@ -12,6 +12,7 @@ import { createRandom } from './random.js';
 import {
     PIN_LAYOUT, ALL_STANDING, X_RANGE, listOf, solveAngle, simulateThrow, normalizeParams
 } from './physics.js';
+import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
 
 export const PROFILES = {
     easy: { plan: 'straight', sx: 0.14, sa: 0.017, sp: 0.15, sh: 0.4 },
@@ -21,14 +22,10 @@ export const PROFILES = {
 };
 
 // 画面で選ぶ強さ
-export const CPU_LEVELS = ['easy', 'normal', 'strong'];
+export { CPU_LEVELS };
 
 // 旧い強さの id を今の id に読み替える（保存した設定や部屋の設定を読むときに通す）
-const LEVEL_ALIASES = { hard: 'strong', expert: 'strong', master: 'strong', practice: 'easy', novice: 'easy', '見習い': 'easy' };
-export function normalizeLevel(id) {
-    if (CPU_LEVELS.includes(id)) return id;
-    return Object.hasOwn(LEVEL_ALIASES, id) ? LEVEL_ALIASES[id] : 'normal';
-}
+export const normalizeLevel = createNormalizeLevel();
 
 // 今、操作できる CPU の席（なければ null）
 export function cpuSeat(game) {

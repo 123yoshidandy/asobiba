@@ -13,6 +13,7 @@
 
 import { legalActions, applyAction, pawnMoves, wallReason, paths, distances, xOf, yOf, SIZE, SLOTS, positionKey } from './rules.js';
 import { createRandom } from './random.js';
+import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
 
 export const PROFILES = {
     easy: { depth: 1, noise: 1.2, sloppy: 0.3, wallValue: 1.1, randomRate: 0.85 },
@@ -22,14 +23,10 @@ export const PROFILES = {
 };
 
 // 画面で選ぶ強さ
-export const CPU_LEVELS = ['easy', 'normal', 'strong'];
+export { CPU_LEVELS };
 
 // 旧い強さの id（hard・expert・practice など）を今の id に読み替える（保存した設定や部屋の設定を読むときに通す）
-const LEVEL_ALIASES = { hard: 'strong', expert: 'strong', master: 'strong', practice: 'easy', novice: 'easy', '見習い': 'easy' };
-export function normalizeLevel(id) {
-    if (CPU_LEVELS.includes(id)) return id;
-    return Object.hasOwn(LEVEL_ALIASES, id) ? LEVEL_ALIASES[id] : 'normal';
-}
+export const normalizeLevel = createNormalizeLevel();
 
 export const TIME_LIMIT_MS = 800;
 const WIN = 1000;

@@ -15,15 +15,12 @@
 import { createRandom } from './random.js';
 import { CARDS, CARD_COUNT, FIVE_PLAYER_EXPEDITION, WIN_POINTS } from './cards.js';
 import { countRole, swordsOf, pointsOf, traderBonus, hireCost, baseTakes, expeditionPayment } from './game.js';
+import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
 
-export const CPU_LEVELS = ['easy', 'normal', 'strong'];
+export { CPU_LEVELS };
 
 // 旧い強さの id（hard・expert・practice など）を今の id に読み替える（保存した設定や遊びかけを読むときに通す）
-const LEVEL_ALIASES = { hard: 'strong', expert: 'strong', master: 'strong', practice: 'easy', novice: 'easy', '見習い': 'easy' };
-export function normalizeLevel(id) {
-    if (CPU_LEVELS.includes(id)) return id;
-    return Object.hasOwn(LEVEL_ALIASES, id) ? LEVEL_ALIASES[id] : 'normal';
-}
+export const normalizeLevel = createNormalizeLevel();
 
 // やさしい以外の判断の調整値
 export const TUNING = {

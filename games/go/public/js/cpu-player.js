@@ -18,8 +18,9 @@ import { createRandom } from './random.js';
 import { estimateDead } from './game.js';
 import { createGameView } from './game-view.js';
 import { cpuBudget } from './clock.js';
+import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
 
-export const CPU_LEVELS = ['easy', 'normal', 'strong'];
+export { CPU_LEVELS };
 export const LEVEL_NAMES = { easy: 'やさしい', normal: 'ふつう', strong: 'つよい' };
 export const PLAYOUTS = {
     easy: { 9: 300, 13: 300, 19: 300 },
@@ -29,8 +30,7 @@ export const PLAYOUTS = {
 // やさしいが、無作為ではなく読んで指す割合
 const EASY_SENSIBLE = 0.12;
 // 旧い強さの id（保存した設定・遊びかけの対局・部屋の保存）を今の3段階に読み替える。知らない id は ふつう
-const LEGACY_LEVELS = { expert: 'strong', hard: 'strong', master: 'strong' };
-export const normalizeLevel = (id) => (CPU_LEVELS.includes(id) ? id : (Object.hasOwn(LEGACY_LEVELS, id) ? LEGACY_LEVELS[id] : 'normal'));
+export const normalizeLevel = createNormalizeLevel({ aliases: { hard: 'strong', expert: 'strong', master: 'strong' } });
 const RESIGN_LEVELS = ['strong'];
 const RESIGN_RATE = 0.05;
 const MAX_MS = 12000;   // 安全弁。ふつうは回数で終わる

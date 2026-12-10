@@ -18,6 +18,7 @@
 import { createRandom } from './random.js';
 import { CARDS, POKEMON, MODES } from './data.js';
 import { createGameView } from './game-view.js';
+import { createNormalizeLevel } from './cpu-levels.js';
 
 export const EASY_SENSIBLE = 0.15; // やさしい CPU が、ふつうと同じ判断をする割合
 const FINISH_BONUS = 0.6; // つよい CPU が、残り HP 1 につき攻撃の相手の点に足す分
@@ -28,7 +29,7 @@ export const LEVELS = {
 };
 // 旧い id（hard など）や、知らない値を、今の id（easy / normal / strong）に直す。保存・部屋の設定・画面の読み込みで通す
 export const LEGACY_LEVELS = { hard: 'strong', expert: 'strong', master: 'strong', practice: 'easy', novice: 'easy', beginner: 'easy' };
-export const normalizeLevel = (id) => (Object.hasOwn(LEVELS, id ?? '') ? id : (LEGACY_LEVELS[id] ?? 'normal'));
+export const normalizeLevel = createNormalizeLevel({ aliases: { hard: 'strong', expert: 'strong', master: 'strong', practice: 'easy', novice: 'easy', beginner: 'easy' } });
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const ROLE_SCORE = { leader: 10, trainer: 6, challenger: -6, rocket: -3 };

@@ -11,6 +11,7 @@ import {
     DOMINOES, DIRS, KINGDOM_SIZE, cellKey, dominoCells, kingdomBounds, legalPlacements
 } from './game.js';
 import { createRandom } from './random.js';
+import { createNormalizeLevel } from './cpu-levels.js';
 
 // overlook：置ける場所・ドミノを見落とす確率、noise：見積もりのぶれ（点）
 // sensible：やさしい。判断ごとに、この確率でふつう、それ以外はでたらめな合法手（random）
@@ -24,11 +25,7 @@ export const LEVELS = ['easy', 'normal', 'strong'];
 export const LEVEL_NAMES = { easy: 'やさしい', normal: 'ふつう', strong: 'つよい' };
 
 // 保存や部屋の設定に残った古い強さの名前も、今の3段階に読み替える（知らない名前はふつう）
-export function normalizeLevel(id) {
-    if (id === 'easy' || id === 'practice' || id === 'novice' || id === '見習い') return 'easy';
-    if (id === 'strong' || id === 'hard' || id === 'expert' || id === 'master') return 'strong';
-    return 'normal';
-}
+export const normalizeLevel = createNormalizeLevel();
 
 const resolveStyle = (style, random) => (style.sensible === undefined ? style : random() < style.sensible ? CPU_STYLES.normal : CPU_STYLES.random);
 

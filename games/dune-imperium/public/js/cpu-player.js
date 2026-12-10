@@ -10,16 +10,13 @@
 import { CARD_BY_ID, SPACE_BY_ID, INTRIGUE_BY_ID, CONFLICT_BY_ID, LEADER_BY_ID, FACTIONS, SELL_RATES, RESERVE } from './cards.js';
 import { canPay } from './game.js';
 import { createRandom } from './random.js';
+import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
 
-export const CPU_LEVELS = ['easy', 'normal', 'strong'];
+export { CPU_LEVELS };
 const EASY_SENSIBLE = 0.12; // やさしいが、ふつうの手を打つ割合
 
 // 画面で選べる強さは3つ。古い保存や部屋の設定に残っている名前も読み替える（知らない名前はふつう）
-export function normalizeLevel(level) {
-    if (level === 'easy' || level === 'practice' || level === 'novice' || level === '見習い') return 'easy';
-    if (level === 'strong' || level === 'hard' || level === 'expert' || level === 'master') return 'strong';
-    return 'normal';
-}
+export const normalizeLevel = createNormalizeLevel();
 
 // 陰謀カード1枚の値打ち（つよいは高く見る。chooseCommand が強さに合わせて決め、終わったら戻す）
 const INTRIGUE_WORTH = { normal: 1.6, strong: 5 };

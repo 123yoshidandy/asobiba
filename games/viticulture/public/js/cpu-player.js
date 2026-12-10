@@ -9,15 +9,12 @@
 
 import { CARDS, STRUCTURE, WAKE_ROWS, vineValue, WIN_VP } from './cards.js';
 import { wineCount, matchOrder } from './game.js';
+import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
 
-export const CPU_LEVELS = ['easy', 'normal', 'strong'];
+export { CPU_LEVELS };
 
 // 旧い強さの名前（hard・expert・practice など）を今の3つに読み替える。保存・部屋の復元・画面の選択で使う
-export function normalizeLevel(id) {
-    if (['easy', 'practice', 'novice', '見習い'].includes(id)) return 'easy';
-    if (['strong', 'hard', 'expert', 'master'].includes(id)) return 'strong';
-    return 'normal';
-}
+export const normalizeLevel = createNormalizeLevel();
 const EASY_RANDOM = 0.85;          // やさしい CPU がランダムに選ぶ割合
 // 置き場所・選択の点数に足す揺れ。ふつうだけ揺らして、つよい（揺れなし）との差をはっきりさせる
 // ヒント（hint）は、前のふつう（揺れなし）のまま

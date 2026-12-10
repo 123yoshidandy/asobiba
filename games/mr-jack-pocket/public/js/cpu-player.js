@@ -18,15 +18,12 @@ import { createGameView } from './game-view.js';
 import { JACK, DETECTIVE, pickOrder, visibleSuspects } from './game.js';
 import { TOKENS, DETECTIVES, SUSPECTS, HOURGLASSES_TO_WIN } from './data.js';
 import { SIZE, TRACK } from './board.js';
+import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
 
-export const CPU_LEVELS = ['easy', 'normal', 'strong'];
+export { CPU_LEVELS };
 
 // 旧い強さの id（hard・expert・practice など）を今の id に読み替える（保存した設定や遊びかけを読むときに通す）
-const LEVEL_ALIASES = { hard: 'strong', expert: 'strong', master: 'strong', practice: 'easy', novice: 'easy', '見習い': 'easy' };
-export function normalizeLevel(id) {
-    if (CPU_LEVELS.includes(id)) return id;
-    return Object.hasOwn(LEVEL_ALIASES, id) ? LEVEL_ALIASES[id] : 'normal';
-}
+export const normalizeLevel = createNormalizeLevel();
 const EASY_RANDOM_RATE = 0.85;
 const LEAF_BUDGET = 40000;   // 3手読むときの、読む局面の数の上限の目安
 const AVG_ALIBI_GLASS = SUSPECTS.reduce((s, x) => s + x.hourglasses, 0) / SUSPECTS.length;

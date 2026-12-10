@@ -8,6 +8,7 @@ import { cardOf } from './cards.js';
 import { SPACES, isOnMars, neighbors, TEMPERATURE, OXYGEN, OCEANS } from './data.js';
 import { createGameView } from './game-view.js';
 import { createRandom } from './random.js';
+import { createNormalizeLevel } from './cpu-levels.js';
 
 // easy は、mix の割合で、合法な手から無作為に選ぶ（残りはふつうと同じ判断）
 export const LEVELS = {
@@ -18,11 +19,7 @@ export const LEVELS = {
 };
 
 // 旧い強さの名前（hard・expert・practice など）を今の3つに読み替える。保存・部屋の復元・画面の選択で使う
-export function normalizeLevel(id) {
-    if (['easy', 'practice', 'novice', '見習い'].includes(id)) return 'easy';
-    if (['strong', 'hard', 'expert', 'master'].includes(id)) return 'strong';
-    return 'normal';
-}
+export const normalizeLevel = createNormalizeLevel();
 // 旧い名前も含めて、受け付ける強さの名前
 export const KNOWN_LEVELS = ['easy', 'normal', 'strong', 'hard', 'expert', 'master', 'practice', 'novice', '見習い'];
 

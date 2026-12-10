@@ -10,6 +10,7 @@
 
 import { legalMoves, examineMove, applyMove, positionKey, other, RING, STEP, SIZE, BLACK, WIN_CAPTURES } from './rules.js';
 import { createRandom } from './random.js';
+import { createNormalizeLevel } from './cpu-levels.js';
 
 export const PROFILES = {
     // やさしい：ほぼ通る手からでたらめ。1割ほどだけ、ふつうの手を選ぶ
@@ -24,11 +25,7 @@ export const PROFILES = {
 export const LEVELS = ['easy', 'normal', 'strong'];
 
 // 強さの名前を今の3つへ読み替える（保存・部屋の設定・画面の選択から読むとき）。知らない名前は normal
-export function normalizeLevel(id) {
-    if (id === 'easy' || id === 'practice' || id === 'novice' || id === '見習い') return 'easy';
-    if (id === 'strong' || id === 'hard' || id === 'expert' || id === 'master') return 'strong';
-    return 'normal';
-}
+export const normalizeLevel = createNormalizeLevel();
 
 export const TIME_LIMIT_MS = 800;
 export const NODE_BUDGET = 40000;
