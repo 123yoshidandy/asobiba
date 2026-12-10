@@ -1,0 +1,19 @@
+{
+    "name": "ミニゴルフ",
+    "short_name": "ミニゴルフ",
+    "description": "ボールを引いて打つ、9ホールのミニゴルフ。壁・砂・水たまり・斜面・風車をかわして、少ない打数でカップへ。CPU やオンラインの相手と遊べます",
+    "lang": "ja",
+    "start_url": "./",
+    "scope": "./",
+    "display": "fullscreen",
+    "display_override": ["fullscreen", "standalone"],
+    "orientation": "any",
+    "background_color": "#123222",
+    "theme_color": "#1f4d2e",
+    "icons": [
+        { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+        { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+        { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+        { "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+    ]
+}
