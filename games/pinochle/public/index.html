@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#5a2a42">
+    <title>ピノクル</title>
+    <link rel="icon" href="favicon.svg" type="image/svg+xml">
+    <link rel="icon" href="favicon.png" type="image/png" sizes="64x64">
+    <link rel="apple-touch-icon" href="apple-touch-icon.png">
+    <link rel="manifest" href="manifest.webmanifest">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black">
+    <meta name="apple-mobile-web-app-title" content="ピノクル">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800&display=swap">
+    <link rel="stylesheet" href="./css/style.css">
+</head>
+<body>
+    <div id="symbols"></div>
+    <main id="app">
+        <!-- タイトル画面 -->
+        <section id="screen-title" class="screen">
+            <div class="title-art" id="title-art" aria-hidden="true"></div>
+            <h1 class="logo">Pinochle</h1>
+            <p class="subtitle">ピノクル</p>
+            <div class="setup">
+                <div class="row"><span class="row-label">CPU</span>
+                    <div class="segment" id="level" role="radiogroup" aria-label="CPU の強さ"></div>
+                </div>
+                <div class="row"><span class="row-label">勝負</span>
+                    <div class="segment" id="goal" role="radiogroup" aria-label="決着の付け方"></div>
+                </div>
+                <div class="buttons">
+                    <button id="start" class="btn primary">ゲーム開始</button>
+                    <button id="resume" class="btn secondary" hidden>続きから</button>
+                    <!-- オンライン対戦の接続先がないとき（デプロイ前の公開ページ）は隠す -->
+                    <button type="button" id="online-button" class="btn secondary" hidden>オンラインで遊ぶ</button>
+                </div>
+                <div class="title-links">
+                    <button id="open-help-title" class="icon-btn" aria-label="遊び方" title="遊び方"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.2 9a2.8 2.8 0 0 1 5.5.8c0 1.8-2.7 2.2-2.7 3.7"/><path d="M12 16.5h.01"/></svg></button>
+                    <button type="button" class="icon-btn sound-toggle" aria-pressed="true" aria-label="サウンド" title="サウンド"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/><path class="sound-off" d="M3 3l18 18"/></svg></button>
+                    <a class="icon-btn portal-link" href="../" aria-label="ゲーム一覧" title="ゲーム一覧"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></a>
+                </div>
+            </div>
+        </section>
+
+        <!-- ゲーム画面 -->
+        <section id="screen-game" class="screen" hidden>
+            <div class="topbar">
+                <button id="home" class="icon-btn" aria-label="ホーム" title="ホーム">
+                    <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg>
+                </button>
+                <span id="round-info" class="round-info"></span>
+                <button type="button" id="hint" class="icon-btn" aria-label="ヒント" title="おすすめの手"><svg class="line-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/></svg></button>
+                <button type="button" class="icon-btn sound-toggle" aria-pressed="true" aria-label="サウンド" title="サウンド"><svg class="line-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/><path class="sound-off" d="M3 3l18 18"/></svg></button>
+                <button id="open-help-game" class="icon-btn" aria-label="遊び方" title="遊び方">
+                    <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17.2v.1"/></svg>
+                </button>
+                <a class="icon-btn feedback-link" href="../feedback/?game=pinochle" target="_blank" rel="noopener" aria-label="要望・不具合" title="要望・不具合"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-7 12h-2v-2h2v2zm0-4h-2V6h2v4z"/></svg></a>
+            </div>
+            <div id="status" class="status"></div>
+            <div id="table" class="table">
+                <div class="seat seat-top" data-pos="top"></div>
+                <div id="opp-melds" class="melds opp-melds"></div>
+                <div id="stock" class="stock"></div>
+                <div id="trick" class="trick"></div>
+            </div>
+            <div id="me" class="me"></div>
+            <div id="my-melds" class="melds my-melds"></div>
+            <div id="hand" class="hand"></div>
+            <div id="actions" class="actions"></div>
+        </section>
+    </main>
+
+    <!-- 役の宣言 -->
+    <dialog id="meld-dialog" class="sheet meld-sheet">
+        <h2 id="meld-title" tabindex="-1" autofocus>トリックを取りました</h2>
+        <p class="muted note">役を1つだけ宣言できます。選んでから「宣言する」を押します</p>
+        <div id="meld-list" class="meld-list" role="listbox" aria-label="宣言できる役"></div>
+        <div class="buttons">
+            <button type="button" id="meld-hint" class="btn secondary" aria-label="ヒント" title="おすすめの手">ヒント</button>
+            <button id="meld-pass" class="btn secondary" data-act="pass">宣言しない</button>
+            <button id="meld-go" class="btn primary" data-act="meld" disabled>宣言する</button>
+        </div>
+    </dialog>
+
+    <!-- 配りの結果 -->
+    <dialog id="round-result" class="sheet">
+        <h2 id="round-title" tabindex="-1" autofocus></h2>
+        <div id="round-summary" class="summary"></div>
+        <ol id="round-list" class="result-list"></ol>
+        <p id="round-goal" class="muted note"></p>
+        <div class="buttons"><button id="next-round" class="btn primary">次へ</button></div>
+    </dialog>
+
+    <!-- 最後の結果 -->
+    <dialog id="result" class="sheet">
+        <h2 id="result-title" tabindex="-1" autofocus></h2>
+        <ol id="result-list" class="result-list"></ol>
+        <div class="buttons">
+            <button id="again" class="btn primary">もう一度</button>
+            <button id="result-home" class="btn secondary">ホーム</button>
+        </div>
+    </dialog>
+
+    <!-- 遊び方 -->
+    <dialog id="help" class="sheet help">
+        <div class="help-body" data-help-tabs>
+            <h2 tabindex="-1" autofocus>遊び方</h2>
+            <h3>目的</h3>
+            <p>2人で戦うトランプのトリックテイキングです。トリック（1枚ずつ出して、強い札を出した人が取る勝負）で<strong>点札</strong>を集め、取った人だけが出せる<strong>役（メルド）</strong>で点を稼ぎます。<strong>1000点</strong>を先に取るか、<strong>決めた局数（1・3・5局）</strong>の合計が高いほうの勝ちです（はじめに選びます）。同点なら続けます。</p>
+            <div data-pic="end"></div>
+            <h3 data-tab="配り">配りと切り札</h3>
+            <p>各スートの 9・10・J・Q・K・A を2枚ずつ、<strong>48枚</strong>を使います。12枚ずつ配り、次の1枚を表向きにして、そのスートを<strong>切り札</strong>にします。表向きの札は山札（24枚）の一番下に置きます（最後に引く札です）。親でない人が最初の札を出します。表向きの札が9なら、親に10点（ディクス）が入ります。</p>
+            <div data-pic="deal"></div>
+            <h3 data-tab="出す">トリック</h3>
+            <p>札の強さは <strong>A &gt; 10 &gt; K &gt; Q &gt; J &gt; 9</strong> です。最初に出されたスートで強い札を出した人が取ります。別のスートを出したら負けです。ただし<strong>切り札</strong>を出すと、ほかのスートに勝ちます。同じ札が並んだら、先に出したほうが取ります。取った人が次を始めます。</p>
+            <div data-pic="rank"></div>
+            <h3 data-tab="出す">山札があるあいだ</h3>
+            <p>最初の12トリックは、どの札を出してもかまいません（スートを合わせなくてよい）。トリックを取った人は、まず<strong>役を1つだけ</strong>宣言でき、そのあと<strong>取った人から</strong>山札を1枚ずつ引いて、手札を12枚に戻します。</p>
+            <div data-pic="draw"></div>
+            <h3 data-tab="役">役（メルド）</h3>
+            <p>役は、<strong>いま手札にある札</strong>で作ります。宣言した役の札は手札に残り、相手にも見えるようになります。同じ名前の役は、1回の配りで1回だけ出せます（ディクスは、手札にある切り札の9の数だけ）。別の種類の役には、同じ札をまた使えます。役を宣言できるのは、山札があるあいだだけです。</p>
+            <div data-pic="meld"></div>
+            <div data-meld-table></div>
+            <h3 data-tab="終盤">山札がなくなったら</h3>
+            <p>最後の12トリックは、<strong>マスト・フォロー</strong>です。最初のスートを持っていれば出し、<strong>勝てる札があれば勝つ札を出します</strong>。持っていなければ切り札を出します（なければ何でも）。役の宣言はもうできません。</p>
+            <div data-pic="last"></div>
+            <h3 data-tab="点数">点数</h3>
+            <p>取った札の<strong>点札</strong>（A=11・10=10・K=4・Q=3・J=2・9=0）と、宣言した<strong>役の点</strong>、<strong>最後のトリック</strong>を取った人の10点が、その配りの得点です。</p>
+            <div data-pic="score"></div>
+            <h3 data-tab="操作">操作</h3>
+            <p>札を押して選び、もう一度押すか「出す」で出します。出せない札は暗くなります。トリックを取ると、宣言できる役の一覧が出ます。1つ選んで「宣言する」、または「宣言しない」を押します。相手の役の名前を押すと、使った札が見えます。ヒント（電球）で、おすすめの手を見られます。</p>
+        </div>
+        <div class="buttons"><button class="btn secondary close">閉じる</button></div>
+    </dialog>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+    <script type="module" src="./js/music.js"></script>
+    <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/help-tabs/help-tabs.js"></script>
+</body>
+</html>

@@ -1,0 +1,24 @@
+{
+  "name": "pinochle",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "cpu-match": "node scripts/cpu-match.mjs"
+  },
+  "portal": {
+    "original": "Pinochle",
+    "genres": [
+      "カードゲーム"
+    ],
+    "minutes": [
+      15,
+      25
+    ],
+    "weight": 3
+  },
+  "dependencies": {
+    "netplay-kit": "*"
+  }
+}
