@@ -191,4 +191,20 @@ describe('ヒント', () => {
         expect(hint.message).toContain('あと 3 手');
         expect(hint.message).toContain('2 回');
     });
+
+    it('puzzle-kit のステージ：全36面を難しさごとに並べ、シードで同じ面になる。記録欄は手数と押した数（保存は sokoban.best の形）', () => {
+        expect(sokoban.stages).toHaveLength(36);
+        LEVELS.forEach(level => {
+            const group = sokoban.stages.filter(s => s.difficulty === level);
+            expect(group.map(s => s.seed)).toEqual(STAGES[level].map((_, i) => i));
+            group.forEach(({ seed }) => expect(sokoban.generate(seed, level).rows).toEqual(STAGES[level][seed]));
+        });
+        const puzzle = room(['#######', '#@ $ .#', '#######']);
+        const { records } = sokoban;
+        expect(records.storageKey).toBe('best');
+        expect(records.key(puzzle)).toBe(puzzle.rows.join('/'));
+        expect(records.metrics.map(m => m.id)).toEqual(['steps', 'pushes']);
+        expect(records.measure(puzzle, play(puzzle, 'rr'))).toEqual([2, 1]);
+        expect(records.measure(puzzle, { moves: 'q' })).toEqual([]);
+    });
 });

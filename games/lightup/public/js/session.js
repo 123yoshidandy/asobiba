@@ -20,10 +20,11 @@ export const HINT_PENALTY_MS = 15000;
 export const MODES = {
     free: { label: 'フリープレイ', timed: false },
     daily: { label: '今日のパズル', timed: true },
-    attack: { label: 'タイムアタック', timed: true }
+    attack: { label: 'タイムアタック', timed: true },
+    stage: { label: 'ステージ', timed: false } // 種類に stages があるときだけ（stages.js）。setup に stageId を持つ
 };
 
-// setup: { mode, plan: [{ type, difficulty, seed }], cpuLevel?, dailyKey? }
+// setup: { mode, plan: [{ type, difficulty, seed }], cpuLevel?, dailyKey?, stageId? }
 export function createSession(setup) {
     const puzzles = setup.plan.map(buildPuzzle);
     return {

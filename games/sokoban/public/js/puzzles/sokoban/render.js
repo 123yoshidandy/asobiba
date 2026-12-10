@@ -2,7 +2,7 @@
  * 倉庫番の画面
  * 盤をなぞる（スワイプ）・盤をタップ（その向きに1マス）・下の矢印ボタン・キーボード（矢印キー、WASD）で動く
  * 盤の大きさは、入れ物に合わせて拡大・縮小する。盤の下に、ステージ・手数・押した数を出す
- * クリアしたとき、そのステージの最少の手数・押した数をこの端末に覚える（localStorage。使えなくても遊べる）
+ * 最少の記録は、puzzle-kit が覚えて結果の窓に出す（index.js の records）。ここでは覚えない
  */
 
 import { injectStyle, el, svg, observeSize } from '../common/dom.js';
@@ -51,33 +51,7 @@ const KEYS = {
 const ARROWS = { u: '↑', d: '↓', l: '←', r: '→' };
 const ARROW_LABELS = { u: '上へ', d: '下へ', l: '左へ', r: '右へ' };
 const PAD_ORDER = ['l', 'u', 'd', 'r'];
-const BEST_KEY = 'sokoban.best';
 const FACE = { u: [0, -0.07], d: [0, 0.07], l: [-0.07, 0], r: [0.07, 0] };
-
-// ---------- 最少の記録（端末ごと。ステージの盤そのものを鍵にする）----------
-
-const readBest = () => {
-    try {
-        const data = JSON.parse(localStorage.getItem(BEST_KEY));
-        return data && typeof data === 'object' ? data : {};
-    } catch {
-        return {};
-    }
-};
-
-// 記録を更新して、{ steps, pushes（これまでの最少）, newSteps, newPushes, first } を返す
-function recordBest(puzzle, steps, pushes) {
-    const key = puzzle.rows.join('/');
-    const all = readBest();
-    const old = all[key];
-    const valid = Array.isArray(old) && old.length === 2 && old.every(Number.isInteger);
-    const best = valid ? [Math.min(old[0], steps), Math.min(old[1], pushes)] : [steps, pushes];
-    try {
-        all[key] = best;
-        localStorage.setItem(BEST_KEY, JSON.stringify(all));
-    } catch { /* 保存できなくても遊べる */ }
-    return { steps: best[0], pushes: best[1], first: !valid, newSteps: valid && steps < old[0], newPushes: valid && pushes < old[1] };
-}
 
 export function render(container, puzzle, initial, { onInput = () => {}, readOnly = false } = {}) {
     injectStyle('sokoban', CSS);
@@ -85,7 +59,6 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     const { width: W, height: H } = info;
     let state = initial;
     let decoration = {};
-    let recorded = false;
 
     const root = el('div', { class: 'sokoban' });
     const area = el('div', { class: 'area' });
@@ -190,16 +163,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         pad.querySelectorAll('button').forEach(button => { button.disabled = Boolean(decoration.solved); });
         const stage = `ステージ ${puzzle.stage}/${puzzle.total}`;
         if (decoration.solved) {
-            let text = `クリア！ 手数 ${now.steps}・押した ${now.pushes}`;
-            if (!readOnly && !recorded) {
-                recorded = true;
-                const best = recordBest(puzzle, now.steps, now.pushes);
-                const notes = [];
-                if (best.newSteps) notes.push('手数の最少を更新');
-                if (best.newPushes) notes.push('押した数の最少を更新');
-                text += notes.length ? `（${notes.join('・')}）` : best.first ? '' : `（最少 ${best.steps}手・押した ${best.pushes}）`;
-            }
-            count.textContent = text;
+            count.textContent = `クリア！ 手数 ${now.steps}・押した ${now.pushes}`;
         } else {
             count.innerHTML = `${stage}　手数 <b>${now.steps}</b>　押した <b>${now.pushes}</b>`;
         }

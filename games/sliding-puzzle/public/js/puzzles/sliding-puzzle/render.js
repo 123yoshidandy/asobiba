@@ -9,7 +9,6 @@
 import { injectStyle, el, observeSize, cellAt } from '../common/dom.js';
 import { tilesAfter, chainMoves, cellForDirection } from './logic.js';
 
-const BEST_KEY = 'sliding-puzzle.bestMoves';
 const KEYS = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' };
 const TAP_DISTANCE = 10;
 
@@ -44,29 +43,6 @@ const CSS = `
 }
 `;
 
-// 手数の自己ベスト（盤の大きさごと。端末に保存。保存できなくても遊べる）
-function loadBest() {
-    try {
-        const value = JSON.parse(localStorage.getItem(BEST_KEY) ?? '{}');
-        return value && typeof value === 'object' ? value : {};
-    } catch {
-        return {};
-    }
-}
-// 自己ベストを更新したか（初めてのときは false）
-function saveBest(size, moves) {
-    try {
-        const best = loadBest();
-        const before = Number.isInteger(best[size]) ? best[size] : null;
-        if (before !== null && before <= moves) return { before, updated: false };
-        best[size] = moves;
-        localStorage.setItem(BEST_KEY, JSON.stringify(best));
-        return { before, updated: before !== null };
-    } catch {
-        return { before: null, updated: false };
-    }
-}
-
 export function render(container, puzzle, initial, { onInput = () => {}, readOnly = false } = {}) {
     injectStyle('sliding-puzzle', CSS);
     const n = puzzle.size;
@@ -74,8 +50,6 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     let decoration = {};
     let tiles = tilesAfter(puzzle, state?.moves) ?? puzzle.tiles;
     let down = null;
-    let recorded = null; // 自己ベストを記録した手数（同じ解けた盤で2回記録しない）
-    let bestNote = '';
 
     const root = el('div', { class: 'sliding-puzzle' });
     const field = el('div', { class: 'field', role: 'group', 'aria-label': '盤面' });
@@ -134,14 +108,8 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         count.classList.toggle('solved', Boolean(decoration.solved));
         const moves = state?.moves?.length ?? 0;
         if (decoration.solved) {
-            if (recorded !== moves && !readOnly) {
-                recorded = moves;
-                const { before, updated } = saveBest(n, moves);
-                bestNote = before === null ? '（はじめての記録）' : updated ? `（自己ベスト更新。これまで ${before} 手）` : `（自己ベスト ${before} 手）`;
-            }
-            count.textContent = `クリア！ ${moves} 手${bestNote}`;
+            count.textContent = `クリア！ ${moves} 手`;
         } else {
-            recorded = null;
             count.innerHTML = `<b>${moves}</b> 手　合っている ${home} / ${n * n - 1} 枚`;
         }
     };

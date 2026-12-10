@@ -13,8 +13,8 @@ const PRECACHE = [
     'js/netplay/user-stats.js', 'js/online-config.js', 'js/puzzle-set.js', 'js/puzzles/common/dom.js',
     'js/puzzles/registry.js', 'js/puzzles/sudoku/examples.js', 'js/puzzles/sudoku/index.js',
     'js/puzzles/sudoku/logic.js', 'js/puzzles/sudoku/render.js', 'js/race-definition.js', 'js/race.js', 'js/random.js',
-    'js/result-hook.js', 'js/session.js', 'js/sound/bgm.js', 'js/sound/effects.js', 'js/sound/engine.js',
-    'js/sound/engine.mjs', 'js/stats.js', 'js/storage.js'
+    'js/records.js', 'js/result-hook.js', 'js/session.js', 'js/sound/bgm.js', 'js/sound/effects.js',
+    'js/sound/engine.js', 'js/sound/engine.mjs', 'js/stages.js', 'js/stats.js', 'js/storage.js'
 ];
 
 self.addEventListener('install', event => {

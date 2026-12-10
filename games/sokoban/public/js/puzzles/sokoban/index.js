@@ -2,6 +2,7 @@
  * 倉庫番
  * 荷物を押して（引けない）、全部の荷物を置き場に運ぶ。問題・状態・入力の形は logic.js の先頭
  * ステージは自作で、難しさごとに12面（stages.js。逆算で作り、解けることをテストで確かめている）。シードは、その難しさの何面目かを決める
+ * puzzle-kit には、この12面×3を「ステージ」（stages）として渡す（面を選ぶ・順に進む）。手数・押した数の最少は records で渡す
  * 解は何通りもあるので、solve の count は「運べるか」（1 か 0）。check は「全部の荷物が置き場に乗ったか」で判定する
  * ヒントは、今の盤から運びきれる手順を探して、その最初の1手を出す。運びきれない盤（行き詰まり）では、戻すよう伝える
  */
@@ -22,6 +23,9 @@ const boxRange = (difficulty) => {
     return `荷物 ${low === high ? low : `${low}〜${high}`}個・${STAGES[difficulty].length}面`;
 };
 
+// puzzle-kit のステージ：難しさごとに並べる（シード = その難しさの何面目か - 1）
+const STAGE_LIST = DIFFICULTY_IDS.flatMap(difficulty => STAGES[difficulty].map((_, seed) => ({ difficulty, seed })));
+
 const sokoban = {
     id: 'sokoban',
     name: '倉庫番',
@@ -37,6 +41,20 @@ const sokoban = {
     cpuSecondsPerStep: 1.8,
     // 遊び方の図（examples.js）
     examples,
+
+    // ステージ（面を選ぶ・順に進む）。puzzle-kit の「ステージ」の遊びになる
+    stages: STAGE_LIST,
+
+    // 追加の記録欄：クリアした面ごとの、手数・押した数の最少（保存は sokoban.best。[手数, 押した数]。昔から同じ形）
+    records: {
+        storageKey: 'best',
+        key: (puzzle) => puzzle.rows.join('/'),
+        metrics: [{ id: 'steps', label: '手数' }, { id: 'pushes', label: '押した数' }],
+        measure(puzzle, state) {
+            const now = playedState(puzzle, state);
+            return now ? [now.steps, now.pushes] : [];
+        }
+    },
 
     // シードで、その難しさのステージを1つ選ぶ（同じシードなら同じステージ）
     generate(seed, difficulty) {

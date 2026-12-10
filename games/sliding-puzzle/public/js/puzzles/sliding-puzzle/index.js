@@ -3,6 +3,7 @@
  * 問題・状態・入力の形は logic.js の先頭。数字のタイルを、空きマスにすべらせて、1 から順に並べればクリア
  * 難しさは、盤の大きさで決まる（やさしい 3×3（8パズル）/ ふつう 4×4（15パズル）/ むずかしい 5×5（24パズル））。必ず解ける並びだけを出す
  * 並べ方は何通りもあるので、solve の count は「解けるか」（1 か 0）。check は「並んだか」で判定する（まちがいというものはない）
+ * 手数の自己ベスト（盤の大きさごと）は、records で puzzle-kit に渡す。結果の窓に、手数と自己ベストが出る
  * ヒントは、今の盤からの手順の、最初の1手（3×3 は最短。4×4 は最短かそれに近い手順。5×5 は段階解法で、最短ではない）
  */
 
@@ -41,6 +42,14 @@ const slidingPuzzle = {
     cpuSecondsPerStep: 1.6,
     // 遊び方の図（examples.js）
     examples,
+
+    // 追加の記録欄：手数の自己ベスト（盤の大きさごと。保存は sliding-puzzle.bestMoves。{ 大きさ: 手数 } で、昔から同じ形）
+    records: {
+        storageKey: 'bestMoves',
+        key: (puzzle) => String(puzzle.size),
+        metrics: [{ id: 'moves', label: '手数' }],
+        measure: (puzzle, state) => [validMoves(state) ? state.moves.length : 0]
+    },
 
     generate,
 

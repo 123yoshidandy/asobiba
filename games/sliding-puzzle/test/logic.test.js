@@ -191,4 +191,14 @@ describe('スライドパズルのロジック', () => {
         const random = createRandom(3);
         for (let i = 0; i < 20; i++) expect(slidingPuzzle.applyInput(puzzle, state, slidingPuzzle.randomInput(puzzle, state, random))).not.toBe(state);
     });
+
+    it('puzzle-kit の記録欄：手数（盤の大きさごと）。保存は sliding-puzzle.bestMoves の { 大きさ: 手数 }', () => {
+        const { records } = slidingPuzzle;
+        expect(records.storageKey).toBe('bestMoves');
+        expect(records.key(generate(1, 'easy'))).toBe('3');
+        expect(records.key(generate(1, 'hard'))).toBe('5');
+        expect(records.metrics).toEqual([{ id: 'moves', label: '手数' }]);
+        expect(records.measure(generate(1, 'easy'), { moves: [1, 2, 3] })).toEqual([3]);
+        expect(records.measure(generate(1, 'easy'), null)).toEqual([0]);
+    });
 });
