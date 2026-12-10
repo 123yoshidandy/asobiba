@@ -1,0 +1,36 @@
+{
+  "name": "hit-and-blow",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "portal": {
+    "original": "Hit and Blow",
+    "aliases": [
+      "ヒットアンドブロー",
+      "ヒット&ブロー",
+      "数あて",
+      "色あて"
+    ],
+    "genres": [
+      "パズル"
+    ],
+    "players": [
+      1,
+      2
+    ],
+    "minutes": 5,
+    "weight": 1
+  },
+  "standards": {
+    "skip": {
+      "cpu": "隠された並びを推理して当てる1人用のパズルで、競う相手は2人対戦の人だけ（CPU の相手がいない）",
+      "undo": "出した予想は、答えを絞り込む情報になる。取り消して打ち直せるとヒントを覗けてしまうので、待ったは設けない"
+    }
+  },
+  "dependencies": {
+    "netplay-kit": "*"
+  }
+}

@@ -1,0 +1,56 @@
+/**
+ * オンライン対戦に差し込むゲームの定義（netplay-kit の「ゲームの定義」の形）
+ * server/src/handler.js（AWS）と、web-games の npm run dev:online（手元のテスト用サーバー）が、この定義を使う
+ *
+ * 2人で遊ぶ。1人が並びを決め（出題）、もう1人が当てる。出題と回答を交代して2回行い、少ない回数で当てた人の勝ち
+ * 部屋には参加者・シード・操作の記録だけを保存し、操作を受けるたびに記録からゲームを再現する
+ * 答えは、出題した人と、その回が終わったあとの全員にだけ届く。ビューにシードは入れない
+ */
+
+import Game, { normalizeLevel } from '../../public/js/game.js';
+import { createGameView } from '../../public/js/game-view.js';
+
+const playersOf = (game) => game.players.map(player => ({ name: player.name }));
+
+export default {
+    minPlayers: 2,
+    maxPlayers: 2,
+    rematch: 'ready', // 対戦のあとは、2人が「もう1回」を押したら、同じ顔ぶれで次の対戦を始める
+
+    settings: {
+        defaults: () => ({ level: 'normal' }),
+        validate: (patch, current) => ({ level: patch?.level != null ? normalizeLevel(patch.level) : current.level })
+    },
+
+    create: ({ players, random, settings }) => new Game(players.map(player => ({ name: player.name })), {
+        level: normalizeLevel(settings?.level),
+        seed: Math.floor(random() * 2 ** 32)
+    }),
+
+    // 保存するのは記録だけ。読み込むたびに記録から再現する
+    persist: (game) => ({ players: playersOf(game), seed: game.seed, level: game.level, commands: game.commands }),
+    restore: (saved) => Game.replay(saved.players, { seed: saved.seed, level: saved.level }, saved.commands),
+
+    view: (game, seat) => createGameView(game, seat),
+
+    actions: {
+        command({ game, seat, message, reject }) {
+            // 操作の中身の検証は Game.applyCommand が行う（断るときは状態を変えない）。記録するのは決まった項目だけ
+            const command = message?.command;
+            if (!command || typeof command !== 'object') return reject('今はその操作はできません');
+            if (command.type === 'abandon') return reject('今はその操作はできません');
+            if (!game.applyCommand(seat, { type: command.type, code: command.code })) return reject(game.lastError ?? '今はその操作はできません');
+        }
+    },
+
+    isOver: (game) => game.isOver,
+
+    // 利用者ごとの記録に使う結果：勝った席（同じ回数なら2人とも）
+    result: (game) => (game.result ? { winners: game.result.winners } : null),
+
+    // 対戦中に部屋を出た人は負け（相手の勝ちで終わる）。切断は戻ってくるかもしれないので待つ
+    onPlayerGone(ctx, { seat, reason }) {
+        if (reason !== 'left' || ctx.game.isOver) return ctx.ignore();
+        ctx.game.applyCommand(seat, { type: 'abandon' });
+    }
+};

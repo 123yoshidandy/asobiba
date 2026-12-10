@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#14202e">
+    <title>ヒット&ブロー</title>
+    <link rel="icon" href="favicon.svg" type="image/svg+xml">
+    <link rel="icon" href="favicon.png" type="image/png" sizes="64x64">
+    <link rel="apple-touch-icon" href="apple-touch-icon.png">
+    <link rel="manifest" href="manifest.webmanifest">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black">
+    <meta name="apple-mobile-web-app-title" content="ヒット&ブロー">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800&display=swap">
+    <link rel="stylesheet" href="./css/style.css">
+</head>
+<body>
+    <!-- 駒の図柄（自作）。色に加えて図柄を重ね、色だけに頼らず見分けられるようにする -->
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true" focusable="false">
+        <defs>
+            <symbol id="g0" viewBox="0 0 24 24"><polygon points="12,3.5 14.6,9.2 20.8,9.8 16.1,14 17.5,20 12,16.9 6.5,20 7.9,14 3.2,9.8 9.4,9.2" fill="currentColor"/></symbol>
+            <symbol id="g1" viewBox="0 0 24 24"><polygon points="12,4 21,19.5 3,19.5" fill="currentColor"/></symbol>
+            <symbol id="g2" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2" fill="currentColor"/></symbol>
+            <symbol id="g3" viewBox="0 0 24 24"><polygon points="12,2.5 21.5,12 12,21.5 2.5,12" fill="currentColor"/></symbol>
+            <symbol id="g4" viewBox="0 0 24 24"><path d="M9.5 4h5v5.5H20v5h-5.5V20h-5v-5.5H4v-5h5.5z" fill="currentColor"/></symbol>
+            <symbol id="g5" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.2" fill="none" stroke="currentColor" stroke-width="3.4"/></symbol>
+            <symbol id="g6" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round"/></symbol>
+        </defs>
+    </svg>
+
+    <!-- タイトル -->
+    <section id="screen-title" class="screen">
+        <div class="title-inner">
+            <div class="title-left">
+                <div id="title-art" class="title-art" aria-hidden="true"></div>
+                <h1 class="logo">ヒット&amp;ブロー</h1>
+                <p class="logo-sub">隠された並びを推理して当てる</p>
+            </div>
+            <div class="title-right">
+            <div class="settings">
+                <div class="setting">
+                    <span class="setting-label">人数</span>
+                    <div class="segment" id="mode-select">
+                        <button type="button" data-value="solo">ひとり</button>
+                        <button type="button" data-value="duel">ふたり</button>
+                    </div>
+                </div>
+                <div class="setting">
+                    <span class="setting-label">難しさ</span>
+                    <div class="segment" id="level-select">
+                        <button type="button" data-value="easy">かんたん</button>
+                        <button type="button" data-value="normal">ふつう</button>
+                        <button type="button" data-value="hard">むずかしい</button>
+                    </div>
+                </div>
+                <p id="level-desc" class="level-desc" aria-live="polite"></p>
+            </div>
+            <div class="title-buttons">
+                <button type="button" id="start-button" class="btn btn-primary">はじめる</button>
+                <button type="button" id="resume-button" class="btn btn-secondary" hidden>続きから</button>
+                <!-- オンライン対戦の接続先がないとき（デプロイ前の公開ページ）は隠す -->
+                <button type="button" id="online-button" class="btn btn-secondary" hidden>オンラインで遊ぶ</button>
+            </div>
+            </div>
+        </div>
+        <a class="icon-btn portal-link" href="../" aria-label="ゲーム一覧" title="ゲーム一覧"><svg class="line-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></a>
+        <button type="button" class="icon-btn title-bgm sound-toggle" aria-pressed="true" aria-label="サウンド" title="サウンド"><svg class="line-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/><path class="sound-off" d="M3 3l18 18"/></svg></button>
+        <button type="button" id="open-help-title" class="icon-btn title-help" data-action="help" aria-label="遊び方" title="遊び方">
+            <svg class="line-icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M9.3 9.3a2.8 2.8 0 1 1 3.9 2.6c-.8.4-1.2 1-1.2 1.9v.6"/><circle cx="12" cy="17.3" r=".6" fill="currentColor"/></svg>
+        </button>
+    </section>
+
+    <!-- プレイ中 -->
+    <section id="screen-game" class="screen" hidden>
+        <header id="topbar">
+            <button type="button" id="home" class="icon-btn" data-action="home" aria-label="ホーム" title="ホーム">
+                <svg class="line-icon" viewBox="0 0 24 24"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg>
+            </button>
+            <div id="status" class="round-label" aria-live="polite"></div>
+            <button type="button" id="memo-toggle" class="icon-btn" data-action="memo" aria-pressed="false" aria-label="メモ" title="メモ"><svg class="line-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></button>
+            <button type="button" id="hint" class="icon-btn" data-action="hint" aria-label="ヒント" title="ヒント"><svg class="line-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/></svg></button>
+            <button type="button" class="icon-btn sound-toggle" aria-pressed="true" aria-label="サウンド" title="サウンド"><svg class="line-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/><path class="sound-off" d="M3 3l18 18"/></svg></button>
+            <button type="button" id="open-help-game" class="icon-btn" data-action="help" aria-label="遊び方" title="遊び方">
+                <svg class="line-icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M9.3 9.3a2.8 2.8 0 1 1 3.9 2.6c-.8.4-1.2 1-1.2 1.9v.6"/><circle cx="12" cy="17.3" r=".6" fill="currentColor"/></svg>
+            </button>
+            <a class="icon-btn feedback-link" href="../feedback/?game=hit-and-blow" target="_blank" rel="noopener" aria-label="要望・不具合" title="要望・不具合"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-7 12h-2v-2h2v2zm0-4h-2V6h2v4z"/></svg></a>
+        </header>
+        <main id="play">
+            <div id="board-wrap">
+                <div id="history" class="history" role="list" aria-label="履歴"></div>
+            </div>
+            <div id="dock">
+                <p id="message" class="message" role="status" aria-live="polite"></p>
+                <div id="secret-row" class="secret-row" hidden></div>
+                <div id="input-line" class="input-line">
+                    <div id="guess-row" class="guess-row"></div>
+                    <button type="button" id="erase" class="act-btn" aria-label="1つ消す" title="1つ消す"><svg class="line-icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 5H9l-6 7 6 7h12z"/><path d="M13 9l4 6M17 9l-4 6"/></svg></button>
+                    <button type="button" id="submit" class="act-btn act-ok">決定</button>
+                </div>
+                <div id="palette" class="palette"></div>
+                <div id="end-bar" class="end-bar" hidden>
+                    <button type="button" class="act-btn" data-action="result">結果</button>
+                    <button type="button" class="act-btn act-ok" data-action="again">もう一度</button>
+                </div>
+            </div>
+        </main>
+        <!-- 1台で2人が交代で遊ぶとき、相手に見えないように、渡すたびに画面を隠す -->
+        <div id="pass" class="pass" hidden>
+            <div class="pass-card">
+                <p id="pass-title" class="pass-title"></p>
+                <p id="pass-text" class="pass-text"></p>
+                <button type="button" id="pass-ok" class="btn btn-primary">表示する</button>
+            </div>
+        </div>
+    </section>
+
+    <!-- 遊び方 -->
+    <dialog id="help" class="sheet help">
+        <div class="sheet-body" tabindex="-1" autofocus>
+            <h2 class="sheet-title">遊び方</h2>
+            <div class="help-body" data-help-tabs>
+                <h3>目的</h3>
+                <p>隠された色の並びを、回数の中で当てます。予想を出すと、答えとの近さが「ヒット」と「ブロー」で返ってきます。ヒントから推理して、並びを絞り込んでいきます。</p>
+                <div data-pic="goal"></div>
+                <h3 data-tab="ヒント">ヒットとブロー</h3>
+                <p><b>ヒット</b>は、色も位置も合っている駒の数です。</p>
+                <div data-pic="hit"></div>
+                <p><b>ブロー</b>は、色は答えにあるものの、位置が違う駒の数です。</p>
+                <div data-pic="blow"></div>
+                <p>同じ色を重ねられるときも、数えるのは答えにある数までです。</p>
+                <div data-pic="repeat"></div>
+                <h3>操作</h3>
+                <p>下の色を押すと、枠に入ります。枠を押すと、その色を外せます。枠がそろったら「決定」を押します。</p>
+                <div data-pic="input"></div>
+                <p>メモを入れると、色ごとに「使わない（✕）」「使う（○）」の印を付けられます。ヒントを押すと、これまでのヒントと矛盾しない並びを、1つ示します。</p>
+                <div data-pic="memo"></div>
+                <h3>難しさ</h3>
+                <p>色の数・並びの長さ・同じ色を重ねられるか・回数が変わります。</p>
+                <div data-pic="levels"></div>
+                <h3>ふたり</h3>
+                <p>1人が並びを決めて出題し、もう1人が当てます。出題と回答を交代して2回行い、当てるまでの回数が少ない人の勝ちです。1台で交代するときは、出題の前に画面を隠します。オンラインでも同じように遊べます。</p>
+                <div data-pic="duel"></div>
+            </div>
+            <div class="sheet-buttons">
+                <button type="button" class="btn btn-primary" data-action="close-help">閉じる</button>
+            </div>
+        </div>
+    </dialog>
+
+    <!-- 回の終わり（ふたり）・メッセージ -->
+    <dialog id="note" class="sheet">
+        <div class="sheet-body" tabindex="-1" autofocus>
+            <h2 id="note-title" class="sheet-title"></h2>
+            <div id="note-body" class="sheet-text"></div>
+            <div class="sheet-buttons">
+                <button type="button" class="btn btn-primary" data-action="close-note">閉じる</button>
+            </div>
+        </div>
+    </dialog>
+
+    <!-- 結果 -->
+    <dialog id="result-dialog" class="sheet">
+        <div class="sheet-body" tabindex="-1" autofocus>
+            <h2 id="result-title" class="sheet-title"></h2>
+            <div id="result-body" class="sheet-text"></div>
+            <div class="sheet-buttons">
+                <button type="button" id="result-again" class="btn btn-primary" data-action="again">もう一度</button>
+                <button type="button" id="result-home" class="btn btn-secondary" data-action="home">タイトルへ</button>
+            </div>
+        </div>
+    </dialog>
+
+    <script type="module" src="./js/music.js"></script>
+    <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/help-tabs/help-tabs.js"></script>
+</body>
+</html>
