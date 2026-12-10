@@ -1,0 +1,21 @@
+{
+  "name": "cribbage",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "cpu-match": "node scripts/cpu-match.mjs"
+  },
+  "portal": {
+    "original": "クリベッジ",
+    "genres": [
+      "カードゲーム"
+    ],
+    "minutes": 15,
+    "weight": 2
+  },
+  "dependencies": {
+    "netplay-kit": "*"
+  }
+}

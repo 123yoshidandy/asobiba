@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#1a4a52">
+    <title>クリベッジ</title>
+    <link rel="icon" href="favicon.svg" type="image/svg+xml">
+    <link rel="icon" href="favicon.png" type="image/png" sizes="64x64">
+    <link rel="apple-touch-icon" href="apple-touch-icon.png">
+    <link rel="manifest" href="manifest.webmanifest">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black">
+    <meta name="apple-mobile-web-app-title" content="クリベッジ">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800&display=swap">
+    <link rel="stylesheet" href="./css/style.css">
+</head>
+<body>
+    <div id="symbols"></div>
+    <main id="app">
+        <!-- タイトル画面 -->
+        <section id="screen-title" class="screen">
+            <a class="portal-link" href="../" aria-label="ゲーム一覧に戻る" title="ゲーム一覧に戻る"><svg class="line-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span>ゲーム一覧</span></a>
+            <div class="title-art" id="title-art" aria-hidden="true"></div>
+            <h1 class="logo">クリベッジ</h1>
+            <p class="subtitle">CRIBBAGE</p>
+            <div class="setup">
+                <div class="row"><span class="row-label">あいて</span>
+                    <div class="segment" id="opponent" role="radiogroup" aria-label="対戦相手"></div>
+                </div>
+                <div class="row" id="level-row"><span class="row-label">CPU</span>
+                    <div class="segment" id="level" role="radiogroup" aria-label="CPU の強さ"></div>
+                </div>
+                <div class="row"><span class="row-label">目標点</span>
+                    <div class="segment" id="target" role="radiogroup" aria-label="目標の点"></div>
+                </div>
+                <div class="buttons">
+                    <button id="start" class="btn primary">ゲーム開始</button>
+                    <button id="resume" class="btn secondary" hidden>続きから</button>
+                    <!-- オンライン対戦の接続先がないとき（デプロイ前の公開ページ）は隠す -->
+                    <button type="button" id="online-button" class="btn secondary" hidden>オンラインで遊ぶ</button>
+                </div>
+                <div class="title-links">
+                    <button id="open-help-title" class="icon-btn" aria-label="遊び方" title="遊び方"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.2 9a2.8 2.8 0 0 1 5.5.8c0 1.8-2.7 2.2-2.7 3.7"/><path d="M12 16.5h.01"/></svg></button>
+                    <button type="button" class="icon-btn sound-toggle" aria-pressed="true" aria-label="サウンド" title="サウンド"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/><path class="sound-off" d="M3 3l18 18"/></svg></button>
+                </div>
+            </div>
+        </section>
+
+        <!-- ゲーム画面 -->
+        <section id="screen-game" class="screen" hidden>
+            <div class="topbar">
+                <button id="home" class="icon-btn" aria-label="ホーム" title="ホーム">
+                    <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg>
+                </button>
+                <span id="round-info" class="round-info"></span>
+                <button type="button" id="hint" class="icon-btn" aria-label="ヒント" title="おすすめの手"><svg class="line-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/></svg></button>
+                <button type="button" id="open-log" class="icon-btn" aria-label="履歴" title="履歴"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6h14M5 12h14M5 18h9"/></svg></button>
+                <button type="button" class="icon-btn sound-toggle" aria-pressed="true" aria-label="サウンド" title="サウンド"><svg class="line-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/><path class="sound-off" d="M3 3l18 18"/></svg></button>
+                <button id="open-help-game" class="icon-btn" aria-label="遊び方" title="遊び方">
+                    <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17.2v.1"/></svg>
+                </button>
+                <a class="icon-btn feedback-link" href="../feedback/?game=cribbage" target="_blank" rel="noopener" aria-label="要望・不具合" title="要望・不具合"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-7 12h-2v-2h2v2zm0-4h-2V6h2v4z"/></svg></a>
+            </div>
+            <div class="col-left">
+                <div id="board" class="board"></div>
+                <div id="seats" class="seats"></div>
+                <div id="me" class="me"></div>
+            </div>
+            <div class="col-right">
+                <div id="table" class="table">
+                    <div id="center" class="center"></div>
+                    <div id="banner" class="banner" aria-live="polite"></div>
+                </div>
+                <div id="hand" class="hand"></div>
+                <div id="actions" class="actions"></div>
+            </div>
+        </section>
+    </main>
+
+    <!-- 最後の結果 -->
+    <dialog id="result" class="sheet">
+        <h2 id="result-title" tabindex="-1" autofocus></h2>
+        <ol id="result-list" class="result-list"></ol>
+        <p id="result-note" class="muted note"></p>
+        <div class="buttons">
+            <button id="again" class="btn primary">もう一度</button>
+            <button id="result-home" class="btn secondary">ホーム</button>
+        </div>
+    </dialog>
+
+    <!-- 履歴 -->
+    <dialog id="log-dialog" class="sheet">
+        <h2 tabindex="-1" autofocus>履歴</h2>
+        <ol id="log" class="log-list"></ol>
+        <div class="buttons"><button class="btn secondary close">閉じる</button></div>
+    </dialog>
+
+    <!-- 遊び方 -->
+    <dialog id="help" class="sheet help">
+        <div class="help-body" data-help-tabs>
+            <h2 tabindex="-1" autofocus>遊び方</h2>
+            <h3>目的</h3>
+            <p>2人で遊ぶ、トランプの点取りゲームです。札を出し合う「ペギング」と、手札を見せ合う「ショウ」で点を取り、得点盤のペグを先に<strong>121点</strong>まで進めた人の勝ちです（短く遊ぶなら61点）。点は、ゲームが自動で数えて、内訳を見せます。</p>
+            <div data-pic="board"></div>
+            <p>ジョーカーなしの52枚を使います。札の点は、A が1・2〜10 はその数・J Q K が10です。</p>
+            <h3 data-tab="流れ">1ハンドの流れ</h3>
+            <p>はじめに、6枚ずつ配ります。配る人（<strong>親</strong>）は、1ハンドごとに交代します。各自、6枚から<strong>2枚</strong>を選んで「<strong>クリブ</strong>」に出し、手札を4枚にします。クリブは親の得点用の札で、あとで親が数えます。</p>
+            <div data-pic="deal"></div>
+            <p>次に、山札から1枚めくって「<strong>スターター</strong>」にします。スターターがジャックなら、親に2点が入ります。そのあと、<strong>ペギング</strong>（札を出し合う）、<strong>ショウ</strong>（手札を数える）の順で進み、1ハンドが終わります。</p>
+            <h3>ペギング</h3>
+            <p>親でない人から、手札を1枚ずつ交代で場に出します。場の札の<strong>合計が31を超えない</strong>ように出します。出した札で、次の点が入ります。</p>
+            <div data-pic="peg15"></div>
+            <p>直前の札と同じ数字なら<strong>ペア</strong>（2点）・3枚続けば6点・4枚続けば12点。直前の3枚以上が、順番は問わず数字が連続していれば<strong>ラン</strong>（その枚数の点）です。</p>
+            <div data-pic="pegrun"></div>
+            <p>出せる札がない人は、自動でパス（ゴー）になり、相手が続けて出します。2人とも出せなくなったら、最後に出した人に<strong>1点</strong>が入り、場を流して続けます。最後の札を出した人も1点です。</p>
+            <div data-pic="go"></div>
+            <h3 data-tab="数え方">ショウ（点の数え方）</h3>
+            <p>ペギングのあと、親でない人の手札、親の手札、クリブの順に、4枚の札とスターターの5枚で点を数えます。</p>
+            <ul class="help-list">
+                <li><strong>15</strong>：合わせて15になる札の組み合わせ1つにつき2点</li>
+                <li><strong>ペア</strong>：同じ数字の組み合わせ1つにつき2点</li>
+                <li><strong>ラン</strong>：3枚以上の連続。枚数の点（同じ数字が重なれば、その分も数える）</li>
+                <li><strong>フラッシュ</strong>：手札4枚が同じマークで4点。スターターも同じなら5点（クリブは5枚そろったときだけ）</li>
+                <li><strong>ジャック</strong>：手札のジャックが、スターターと同じマークなら1点</li>
+            </ul>
+            <div data-pic="show"></div>
+            <div data-pic="show2"></div>
+            <p>点が入った瞬間に、ペグを動かします。目標の点に着いた人が、その場で勝ちです（数える順番が大事なので、親でない人が少し有利です）。</p>
+            <h3>操作</h3>
+            <p>クリブに出す2枚を押して選び、「クリブに出す」を押します。ペギングは、出す札を押して選び、「出す」を押します（出せない札は薄くなります）。数えたあとは「次へ」を押すと進みます。電球のボタンで、おすすめの手が光ります。</p>
+            <p>「あいて」を「2人（交代）」にすると、1台で2人が交代で遊べます。手札が見える人が変わるときは、端末を渡してから「手札を見る」を押します。</p>
+        </div>
+        <div class="buttons"><button class="btn secondary close">閉じる</button></div>
+    </dialog>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+    <script type="module" src="./js/music.js"></script>
+    <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/help-tabs/help-tabs.js"></script>
+</body>
+</html>
