@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#0f2c44">
+    <title>カーリング</title>
+    <link rel="icon" href="favicon.svg" type="image/svg+xml">
+    <link rel="icon" href="favicon.png" type="image/png" sizes="64x64">
+    <link rel="apple-touch-icon" href="apple-touch-icon.png">
+    <link rel="manifest" href="manifest.webmanifest">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black">
+    <meta name="apple-mobile-web-app-title" content="カーリング">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800&display=swap">
+    <link rel="stylesheet" href="./css/style.css">
+</head>
+<body>
+    <main id="app">
+        <!-- タイトル画面 -->
+        <section id="screen-title" class="screen">
+            <div class="title-art" id="title-art" aria-hidden="true"></div>
+            <h1 class="logo">カーリング</h1>
+            <p class="subtitle">CURLING</p>
+            <div class="setup">
+                <div class="setup-row"><span class="setup-label">CPU</span>
+                    <div id="level" class="segmented" role="radiogroup" aria-label="CPU の強さ">
+                        <button type="button" role="radio" data-level="easy">やさしい</button>
+                        <button type="button" role="radio" data-level="normal">ふつう</button>
+                        <button type="button" role="radio" data-level="strong">つよい</button>
+                    </div>
+                </div>
+                <div class="buttons">
+                    <button id="start" class="btn primary">ゲーム開始</button>
+                    <button id="resume" class="btn secondary" hidden>続きから</button>
+                    <!-- オンライン対戦の接続先がないとき（デプロイ前の公開ページ）は隠す -->
+                    <button type="button" id="online-button" class="btn secondary" hidden>オンラインで遊ぶ</button>
+                </div>
+                <div class="title-links">
+                    <button id="open-help-title" class="icon-btn" aria-label="遊び方" title="遊び方"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.2 9a2.8 2.8 0 0 1 5.5.8c0 1.8-2.7 2.2-2.7 3.7"/><path d="M12 16.5h.01"/></svg></button>
+                    <button type="button" class="icon-btn sound-toggle" aria-pressed="true" aria-label="サウンド" title="サウンド"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/><path class="sound-off" d="M3 3l18 18"/></svg></button>
+                    <a class="icon-btn portal-link" href="../" aria-label="ゲーム一覧" title="ゲーム一覧"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></a>
+                </div>
+            </div>
+        </section>
+
+        <!-- ゲーム画面 -->
+        <section id="screen-game" class="screen" hidden>
+            <div class="topbar">
+                <button id="home" class="icon-btn" aria-label="ホーム" title="ホーム">
+                    <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg>
+                </button>
+                <span id="turn-info" class="turn-info"></span>
+                <button type="button" id="hint" class="icon-btn" aria-label="ヒント" title="狙う位置と強さの目安">
+                    <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/></svg>
+                </button>
+                <button type="button" id="open-log" class="icon-btn" aria-label="履歴" title="履歴">
+                    <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r=".6" fill="currentColor"/><circle cx="4" cy="12" r=".6" fill="currentColor"/><circle cx="4" cy="18" r=".6" fill="currentColor"/></svg>
+                </button>
+                <button type="button" class="icon-btn sound-toggle" aria-pressed="true" aria-label="サウンド" title="サウンド"><svg class="line-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/><path class="sound-off" d="M3 3l18 18"/></svg></button>
+                <button id="open-help-game" class="icon-btn" aria-label="遊び方" title="遊び方">
+                    <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17.2v.1"/></svg>
+                </button>
+                <a class="icon-btn feedback-link" href="../feedback/?game=curling" target="_blank" rel="noopener" aria-label="要望・不具合" title="要望・不具合"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-7 12h-2v-2h2v2zm0-4h-2V6h2v4z"/></svg></a>
+            </div>
+            <div id="scoreboard" class="scoreboard"></div>
+            <div id="status" class="status" role="status" aria-live="polite"></div>
+            <div class="play">
+            <div id="stage" class="stage">
+                <canvas id="sheet" aria-label="カーリングのシート"></canvas>
+                <div id="callout" class="callout" role="status" aria-live="polite"></div>
+            </div>
+            <div id="controls" class="controls">
+                <div id="curl" class="segmented curl-switch" role="radiogroup" aria-label="カール（曲がる向き）">
+                    <button type="button" role="radio" data-curl="in" aria-checked="true">インターン<small>右へ曲がる</small></button>
+                    <button type="button" role="radio" data-curl="out" aria-checked="false">アウトターン<small>左へ曲がる</small></button>
+                </div>
+                <div class="meters">
+                    <div class="meter-row"><span class="meter-label">向き</span><span id="aim-text" class="meter-val">まっすぐ</span></div>
+                    <div class="meter-row"><span class="meter-label">強さ</span>
+                        <div class="bar" id="power-bar"><i id="power-fill"></i><b id="power-hint" hidden></b></div>
+                        <span id="power-text" class="meter-val">52</span></div>
+                    <div class="meter-row"><span class="meter-label">スイープ</span>
+                        <div class="bar sweep-bar" id="sweep-bar"><i id="sweep-fill"></i></div></div>
+                </div>
+                <div class="control-buttons">
+                    <button type="button" id="sweep" class="btn secondary hold" disabled>スイープ<small>押している間</small></button>
+                    <button type="button" id="throw" class="btn primary">投げる</button>
+                    <button type="button" id="skip" class="btn ghost" hidden>早送り</button>
+                </div>
+            </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- 履歴（新しい順） -->
+    <dialog id="log-dialog" class="sheet">
+        <h2 tabindex="-1" autofocus>履歴</h2>
+        <ol id="log" class="log-list"></ol>
+        <div class="buttons"><button class="btn secondary close">閉じる</button></div>
+    </dialog>
+
+    <!-- 結果 -->
+    <dialog id="result" class="sheet">
+        <h2 id="result-title" tabindex="-1" autofocus></h2>
+        <div id="result-board" class="result-board"></div>
+        <p id="result-detail" class="result-detail"></p>
+        <div class="buttons">
+            <button id="look" class="btn ghost">盤を見る</button>
+            <button id="again" class="btn primary">もう一度</button>
+        </div>
+        <div class="buttons"><button id="result-home" class="link">ホーム</button></div>
+    </dialog>
+
+    <!-- 遊び方 -->
+    <dialog id="help" class="sheet help">
+        <div class="help-body" data-help-tabs>
+            <h2 tabindex="-1" autofocus>遊び方</h2>
+            <h3>目的</h3>
+            <p>氷のシートの上で、石（ストーン）を滑らせて、奥の<strong>ハウス（円）の中心</strong>に近づけるゲームです。自分と相手が<strong>交互に1個ずつ</strong>投げ、そのエンドの得点を競います。<strong>4エンドの合計点が多い方</strong>の勝ちです。</p>
+            <div data-pic="sheet"></div>
+            <h3 data-tab="投げ方">石を投げる</h3>
+            <p>自分の番に、<strong>向き</strong>・<strong>強さ</strong>・<strong>カール</strong>を決めて、「投げる」を押します。</p>
+            <div data-pic="aim"></div>
+            <ul class="help-list">
+                <li><strong>向きと強さ</strong>：シートの上を<strong>ドラッグ</strong>します。横にずらすと向き、長く引くほど強くなります（引いたのと反対へ飛びます）。強さは「強さ」の棒で見られます</li>
+                <li><strong>カール</strong>：「インターン」は右へ、「アウトターン」は左へ曲がりながら進みます</li>
+                <li>強さがちょうどよくないと、ハウスの手前で止まったり、奥へ行きすぎたりします。「ヒント」で、狙う位置と強さの目安が出ます</li>
+            </ul>
+            <div data-pic="curl"></div>
+            <h3 data-tab="スイープ">スイープ</h3>
+            <p>石が動いているあいだ、<strong>「スイープ」ボタンを押し続ける</strong>（石の動く間、画面を押し続けてもできます）と、氷の摩擦が減ります。石は<strong>遠くまで</strong>すべり、<strong>曲がりも小さく</strong>なります。掃けるのは、1投でおよそ3秒ぶんまで（棒で残りが分かります）。</p>
+            <div data-pic="sweep"></div>
+            <h3 data-tab="はじく">石に当てる</h3>
+            <p>石どうしは、ぶつかると押し合って動きます。強く投げて相手の石に当てると、<strong>はじき出せます</strong>（テイクアウト）。ハウスの前に石を置いて、相手の石が通りにくくする使い方もあります（ガード）。</p>
+            <div data-pic="takeout"></div>
+            <h3 data-tab="除外">石が除外される</h3>
+            <p>次の石は、その場で取り除かれます。</p>
+            <div data-pic="out"></div>
+            <ul class="help-list">
+                <li><strong>ホッグライン</strong>（手前の赤い線）を、石の全部が越えなかった</li>
+                <li><strong>バックライン</strong>（ハウスの奥の線）を、石の全部が越えた</li>
+                <li><strong>サイドライン</strong>（シートの左右の端）に触れた</li>
+            </ul>
+            <h3 data-tab="得点">エンドと得点</h3>
+            <p>1チーム4個ずつ、全部で8投が<strong>1エンド</strong>です。全部投げ終わったら、ボタン（円の中心）にいちばん近い石のチームが得点します。点は、<strong>相手のいちばん近い石より近い自分の石の数</strong>です。</p>
+            <div data-pic="score"></div>
+            <p>ハウスの外の石は数えません。ハウスに石がなければ、そのエンドは得点なしです。</p>
+            <h3 data-tab="順番">順番とハンマー</h3>
+            <p>先攻と後攻が交互に1個ずつ投げます。後攻の<strong>最後の1投</strong>を「ハンマー」といい、有利です。次のエンドは<strong>得点した側が先攻</strong>になります（得点しなかった側がハンマー）。得点なしのときは、同じ順です。</p>
+            <div data-pic="order"></div>
+            <h3 data-tab="勝ち負け">勝ち負け</h3>
+            <p>4エンドが終わって、合計点が多い方の勝ちです。同点なら、どちらかが得点するまで<strong>延長エンド</strong>を続けます（最大2エンド。それでも同点なら引き分け）。</p>
+            <h3 data-tab="画面">画面の操作</h3>
+            <ul class="help-list">
+                <li><strong>投げる</strong>：シートをドラッグして向きと強さを決め、「投げる」。キーボードは、←→が向き、↑↓が強さ、Cがカール、Enterが投げる、Sがスイープ</li>
+                <li><strong>早送り</strong>：石の動きを待たずに、止まるところまで進めます</li>
+                <li>上の表に、エンドごとの得点と合計が出ます。Hの印は、そのエンドのハンマーです</li>
+                <li>赤い石は点（●）、黄色い石は棒（━）の模様でも見分けられます</li>
+            </ul>
+        </div>
+        <div class="buttons"><button class="btn secondary close">閉じる</button></div>
+    </dialog>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+    <script type="module" src="./js/music.js"></script>
+    <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/help-tabs/help-tabs.js"></script>
+</body>
+</html>

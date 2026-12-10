@@ -1,0 +1,37 @@
+{
+  "name": "curling",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "cpu-match": "node scripts/cpu-match.mjs"
+  },
+  "portal": {
+    "original": "Curling",
+    "aliases": [
+      "カーリング",
+      "かーりんぐ",
+      "氷",
+      "ストーン",
+      "スポーツ"
+    ],
+    "genres": [
+      "スポーツ"
+    ],
+    "minutes": [
+      6,
+      12
+    ],
+    "weight": 2
+  },
+  "standards": {
+    "orientation": "any",
+    "skip": {
+      "undo": "石の動きは投げ方と腕前（向き・強さ・スイープ）で決まる対戦で、1投を戻して投げ直せると、うまく行くまで何度も試せてしまい、勝負にならない"
+    }
+  },
+  "dependencies": {
+    "netplay-kit": "*"
+  }
+}
