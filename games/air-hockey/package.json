@@ -1,0 +1,38 @@
+{
+  "name": "air-hockey",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "cpu-match": "node scripts/cpu-match.mjs"
+  },
+  "portal": {
+    "original": "Air Hockey",
+    "aliases": [
+      "えあほっけー",
+      "エアホッケー",
+      "ホッケー",
+      "パック"
+    ],
+    "genres": [
+      "リアルタイム"
+    ],
+    "minutes": 3,
+    "weight": 1
+  },
+  "standards": {
+    "orientation": "any",
+    "skip": {
+      "resume": "リアルタイムの対戦で、1試合は数分。画面を離れたり手を止めたりすると自動で一時停止するので、途中で閉じて続きから遊ぶ作りにしない",
+      "undo": "リアルタイムで、1手戻すことがない",
+      "hint": "リアルタイムの対戦で、考えて選ぶ手番がない（おすすめの手を示す場面がない）"
+    }
+  },
+  "dependencies": {
+    "netplay-kit": "*"
+  },
+  "devDependencies": {
+    "test-kit": "*"
+  }
+}
