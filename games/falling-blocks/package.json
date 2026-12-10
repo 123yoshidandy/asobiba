@@ -1,0 +1,45 @@
+{
+  "name": "falling-blocks",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "bot-bench": "node scripts/bot-bench.mjs"
+  },
+  "portal": {
+    "original": "Falling Blocks",
+    "aliases": [
+      "おちものぶろっく",
+      "落ち物パズル",
+      "ブロック",
+      "積む"
+    ],
+    "genres": [
+      "パズル",
+      "リアルタイム"
+    ],
+    "players": [
+      1
+    ],
+    "minutes": [
+      3,
+      10
+    ],
+    "weight": 2
+  },
+  "standards": {
+    "orientation": "any",
+    "skip": {
+      "cpu": "1人で点やタイムを競うアーケードで、競う相手がいない（CPU の相手は要らない）",
+      "resume": "リアルタイムの落ち物パズルで、1回は数分。画面を離れたり手を止めたりすると自動で一時停止するので、途中で閉じて続きから遊ぶ作りにしない",
+      "undo": "リアルタイムで、1手戻すことがない",
+      "hint": "リアルタイムの落ち物パズルで、考えて選ぶ手番がない（おすすめの手を示す場面がない。落ちる場所の影は常に出す）",
+      "game-definition": "1人用で、部屋を作って対戦する場面がない",
+      "online": "1人用で、オンライン対戦はない（成績を送るために、netplay-kit の画面側の写しだけを持つ）"
+    }
+  },
+  "dependencies": {
+    "netplay-kit": "*"
+  }
+}

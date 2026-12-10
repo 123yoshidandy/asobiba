@@ -1,0 +1,19 @@
+{
+    "name": "落ちものブロック",
+    "short_name": "落ちものブロック",
+    "description": "上から落ちてくる 7 種のブロックを積んで、横一列をそろえて消す 1 人用のアーケード。マラソン・40列ラン・2分アタックの 3 モード、ホールド・影・次のブロックつき",
+    "lang": "ja",
+    "start_url": "./",
+    "scope": "./",
+    "display": "fullscreen",
+    "display_override": ["fullscreen", "standalone"],
+    "orientation": "any",
+    "background_color": "#100d24",
+    "theme_color": "#1c1640",
+    "icons": [
+        { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+        { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+        { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+        { "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+    ]
+}
