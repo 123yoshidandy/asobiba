@@ -9,6 +9,7 @@
 !/scripts/
 !/server/
 !/online-url.js
+!/vitest.base.js
 !/package.json
 !/package-lock.json
 !/README.md
