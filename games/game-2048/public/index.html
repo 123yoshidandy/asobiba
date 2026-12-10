@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#1b2342">
+    <title>2048 スライド</title>
+    <link rel="icon" href="favicon.svg" type="image/svg+xml">
+    <link rel="icon" href="favicon.png" type="image/png" sizes="64x64">
+    <link rel="apple-touch-icon" href="apple-touch-icon.png">
+    <link rel="manifest" href="manifest.webmanifest">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black">
+    <meta name="apple-mobile-web-app-title" content="2048 スライド">
+    <link rel="stylesheet" href="./css/style.css">
+</head>
+<body>
+    <main id="app">
+        <!-- タイトル画面 -->
+        <section id="screen-title" class="screen">
+            <div class="title-art" id="title-art" aria-hidden="true"></div>
+            <h1 class="logo">2048 Slide</h1>
+            <p class="subtitle">2048 スライド</p>
+            <div class="setup">
+                <div class="row"><span class="row-label">難しさ</span>
+                    <div class="segment" id="level" role="radiogroup" aria-label="難しさ">
+                        <button type="button" role="radio" data-level="easy" aria-checked="false">やさしい</button>
+                        <button type="button" role="radio" data-level="normal" aria-checked="true">ふつう</button>
+                        <button type="button" role="radio" data-level="hard" aria-checked="false">むずかしい</button>
+                    </div>
+                </div>
+                <p id="level-note" class="level-note"></p>
+                <div class="buttons">
+                    <button id="start" class="btn primary">ゲーム開始</button>
+                    <button id="resume" class="btn secondary" hidden>続きから</button>
+                </div>
+                <p id="record" class="record"></p>
+                <div class="title-links">
+                    <button id="open-help-title" class="icon-btn" aria-label="遊び方" title="遊び方"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.2 9a2.8 2.8 0 0 1 5.5.8c0 1.8-2.7 2.2-2.7 3.7"/><path d="M12 16.5h.01"/></svg></button>
+                    <button type="button" class="icon-btn sound-toggle" aria-pressed="true" aria-label="サウンド" title="サウンド"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/><path class="sound-off" d="M3 3l18 18"/></svg></button>
+                    <a class="icon-btn portal-link" href="../" aria-label="ゲーム一覧" title="ゲーム一覧"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></a>
+                </div>
+            </div>
+        </section>
+
+        <!-- ゲーム画面 -->
+        <section id="screen-game" class="screen" hidden>
+            <div class="topbar">
+                <button id="home" class="icon-btn" aria-label="ホーム" title="ホーム"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg></button>
+                <div class="info" id="info"><span id="mode-label" class="mode-label"></span></div>
+                <button type="button" class="icon-btn sound-toggle" aria-pressed="true" aria-label="サウンド" title="サウンド"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/><path class="sound-off" d="M3 3l18 18"/></svg></button>
+                <button id="open-help-game" class="icon-btn" aria-label="遊び方" title="遊び方"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17.2v.1"/></svg></button>
+                <a class="icon-btn feedback-link" href="../feedback/?game=game-2048" target="_blank" rel="noopener" aria-label="要望・不具合" title="要望・不具合"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-7 12h-2v-2h2v2zm0-4h-2V6h2v4z"/></svg></a>
+            </div>
+            <div class="body">
+                <div class="stats" aria-live="off">
+                    <div class="stat"><span class="stat-label">得点</span><b id="score">0</b><i id="score-pop" class="score-pop" aria-hidden="true"></i></div>
+                    <div class="stat"><span class="stat-label">ベスト</span><b id="best">0</b></div>
+                    <div class="stat"><span class="stat-label">手数</span><b id="moves">0</b></div>
+                </div>
+                <div id="stage" class="stage">
+                    <div id="board" class="board" role="application" aria-label="盤。上下左右にスワイプかキーの矢印でタイルを動かす">
+                        <div id="board-bg" class="board-bg" aria-hidden="true"></div>
+                        <div id="tiles" class="tiles"></div>
+                    </div>
+                </div>
+                <div class="controls">
+                    <div class="dpad" role="group" aria-label="動かす向き">
+                        <button type="button" class="dir up" data-dir="up" aria-label="上"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V6M6 11l6-6 6 6"/></svg></button>
+                        <button type="button" class="dir left" data-dir="left" aria-label="左"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H6M11 6l-6 6 6 6"/></svg></button>
+                        <button type="button" class="dir right" data-dir="right" aria-label="右"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6"/></svg></button>
+                        <button type="button" class="dir down" data-dir="down" aria-label="下"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v13M6 13l6 6 6-6"/></svg></button>
+                    </div>
+                    <div class="actions">
+                        <button type="button" id="undo" class="action" disabled><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg><span>1手戻す</span></button>
+                        <button type="button" id="hint" class="action"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/></svg><span>ヒント</span></button>
+                        <button type="button" id="menu" class="action"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>メニュー</span></button>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- メニュー（新しいゲーム・履歴） -->
+    <dialog id="menu-dialog" class="sheet">
+        <h2 tabindex="-1" autofocus>メニュー</h2>
+        <div class="buttons column">
+            <button id="new-game" class="btn secondary">新しいゲーム</button>
+        </div>
+        <h3>履歴</h3>
+        <ol id="log" class="log"></ol>
+        <div class="buttons"><button class="btn secondary close">閉じる</button></div>
+    </dialog>
+
+    <!-- 結果（目標を作ったとき・動かせなくなったとき） -->
+    <dialog id="result" class="sheet">
+        <h2 id="result-title" tabindex="-1" autofocus></h2>
+        <p id="result-sub" class="muted note"></p>
+        <dl id="result-list" class="result-list"></dl>
+        <p id="result-best" class="best" hidden></p>
+        <div class="buttons wrap">
+            <button id="result-continue" class="btn primary" hidden>続ける</button>
+            <button id="again" class="btn primary">もう一度</button>
+            <button id="result-undo" class="btn secondary" hidden>1手戻す</button>
+            <button id="result-view" class="btn secondary" hidden>盤を見る</button>
+            <button id="result-home" class="btn secondary">ホーム</button>
+        </div>
+    </dialog>
+
+    <!-- 遊び方 -->
+    <dialog id="help" class="sheet help">
+        <div class="help-body" data-help-tabs>
+            <h2 tabindex="-1" autofocus>遊び方</h2>
+            <h3>目的</h3>
+            <p>数字のタイルが並んだ盤を、上下左右に動かします。<strong>同じ数字を合体させて、目標の数のタイルを作る</strong>とクリアです。クリアしたあとも、続けて遊べます。</p>
+            <div data-pic="goal"></div>
+            <h3>動かし方</h3>
+            <p>盤を<strong>上下左右にスワイプ</strong>すると、全部のタイルがその向きに滑ります。キーボードの矢印（W・A・S・D も）や、下の向きのボタンでも動かせます。</p>
+            <div data-pic="slide"></div>
+            <p>動かすたびに、空きマスに <strong>2 か 4</strong> のタイルが1つ現れます。動かせない向きに動かしても、何も起きません。</p>
+            <div data-pic="spawn"></div>
+            <h3>合体</h3>
+            <p>同じ数字のタイルがぶつかると、<strong>合体して2倍</strong>になり、できた数が得点に入ります。</p>
+            <div data-pic="merge"></div>
+            <p>1回の操作で、1つのタイルが合体できるのは<strong>1回だけ</strong>です。合体してできたタイルは、その手ではもう合体しません。</p>
+            <div data-pic="once"></div>
+            <h3>終わり</h3>
+            <p>盤が埋まって、<strong>合体できる組もなくなる</strong>と、ゲームオーバーです。大きな数を隅に寄せて、空きマスを残すようにしましょう。</p>
+            <div data-pic="stuck"></div>
+            <h3>難しさ</h3>
+            <p>難しさは、盤の大きさと目標の数で決まります。<strong>やさしい</strong>は 5×5 で目標 2048、<strong>ふつう</strong>は 4×4 で目標 2048、<strong>むずかしい</strong>は 3×3 で目標 256 です。</p>
+            <div data-pic="levels"></div>
+            <h3>ヒント・記録</h3>
+            <p><strong>ヒント</strong>は、先の展開を読んで、よい向きのボタンを光らせます。<strong>1手戻す</strong>は、直前の1手を取り消します（続けては戻せません）。</p>
+            <div data-pic="hint"></div>
+            <p>記録は、難しさごとの<strong>ベストの得点</strong>と<strong>最大のタイル</strong>です。ヒントか1手戻すを使ったゲームは、ベストの記録の対象外です。</p>
+        </div>
+        <div class="buttons"><button class="btn secondary close">閉じる</button></div>
+    </dialog>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+    <script type="module" src="./js/music.js"></script>
+    <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/help-tabs/help-tabs.js"></script>
+</body>
+</html>

@@ -1,0 +1,42 @@
+{
+  "name": "game-2048",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "hint-bench": "node scripts/hint-bench.mjs"
+  },
+  "portal": {
+    "original": "2048 Slide",
+    "aliases": [
+      "にせんよんじゅうはち",
+      "2048",
+      "スライド",
+      "数字合わせ",
+      "合体"
+    ],
+    "genres": [
+      "パズル"
+    ],
+    "players": [
+      1
+    ],
+    "minutes": [
+      3,
+      20
+    ],
+    "weight": 2
+  },
+  "standards": {
+    "orientation": "any",
+    "skip": {
+      "cpu": "1人で遊ぶ数字のパズルで、競う相手がいない（CPU の相手は要らない）。代わりに、期待値の探索によるヒントを持つ",
+      "game-definition": "1人用で、部屋を作って対戦する場面がない",
+      "online": "1人用で、オンライン対戦はない（成績を送るために、netplay-kit の画面側の写しだけを持つ）"
+    }
+  },
+  "dependencies": {
+    "netplay-kit": "*"
+  }
+}

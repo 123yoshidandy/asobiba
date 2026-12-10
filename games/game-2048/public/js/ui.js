@@ -1,0 +1,497 @@
+/**
+ * 2048 スライドの画面
+ *
+ * 操作はすべて move() / undo() から game.js の applyCommand に通す。途中経過は、操作のたびに端末へ保存する（シード・難しさ・操作の列）
+ * タイルは作り置きせず、局面に合わせて作る。動かしたときは、滑る → 合体（できたタイルがふくらむ）→ 新しいタイルが現れる、の順に見せる
+ * 動きの長さは CSS の --slide・--pop で決める。OS の「視差効果を減らす」のときは 0（Motion.enabled() も false になる）
+ */
+
+import {
+    GAME, createGame, applyCommand, replay, canMove, LEVELS, normalizeLevel, DIR_ARROWS, DIR_LABELS, logText
+} from './game.js';
+import { suggest } from './hint.js';
+import { normalizeStats, recordProgress, recordGame, formatScore } from './stats.js';
+import { load, save } from './storage.js';
+import { tileClass, titleArtHtml } from './art.js';
+import { renderHelpPictures } from './help-pictures.js';
+import { music } from './music.js';
+import { createSeed } from './random.js';
+import * as Motion from './motion/motion.js';
+import { recordResult } from './netplay/user-stats.js';
+
+const SLIDE_MS = 110; // 滑る長さ（style.css の --slide と同じ）
+const RESULT_DELAY_MS = 520; // 目標を作った・動かせなくなってから、結果を出すまで
+const SWIPE_MIN = 22; // スワイプとみなす距離（px）
+const MAX_BOARD = 560; // 盤の大きさの上限（px）
+
+const $ = (id) => document.getElementById(id);
+
+const KEY_DIRS = {
+    ArrowUp: 'up', ArrowRight: 'right', ArrowDown: 'down', ArrowLeft: 'left',
+    w: 'up', d: 'right', s: 'down', a: 'left', W: 'up', D: 'right', S: 'down', A: 'left'
+};
+
+export default class UI {
+    constructor() {
+        this.els = {
+            title: $('screen-title'), game: $('screen-game'), stage: $('stage'), board: $('board'), boardBg: $('board-bg'), tiles: $('tiles'),
+            level: $('level'), levelNote: $('level-note'), start: $('start'), resume: $('resume'), record: $('record'),
+            modeLabel: $('mode-label'), score: $('score'), best: $('best'), moves: $('moves'), scorePop: $('score-pop'),
+            undo: $('undo'), hint: $('hint'), menu: $('menu'), menuDialog: $('menu-dialog'), log: $('log'), newGame: $('new-game'),
+            result: $('result'), resultTitle: $('result-title'), resultSub: $('result-sub'), resultList: $('result-list'), resultBest: $('result-best'),
+            resultContinue: $('result-continue'), again: $('again'), resultUndo: $('result-undo'), resultView: $('result-view'),
+            help: $('help'), toast: $('toast')
+        };
+        this.settings = this.loadSettings();
+        this.stats = normalizeStats(load('stats'));
+        this.game = null;
+        this.session = null; // { counted（成績に数えたか）, debug（確かめる用の盤。記録しない）, bestShown }
+        this.tiles = []; // マスごとのタイルの要素（なければ null）
+        this.pending = null; // 動いている最中の { leaving（あとで消す要素）, timer }
+        this.hintDir = null;
+        this.swipe = null;
+        this.resultTimer = null;
+
+        $('title-art').innerHTML = titleArtHtml();
+        renderHelpPictures(document);
+        this.bind();
+        new ResizeObserver(() => {
+            if (!this.els.game.hidden) this.layout();
+        }).observe(this.els.stage);
+    }
+
+    loadSettings() {
+        const raw = load('settings') ?? {};
+        return { level: normalizeLevel(raw.level) };
+    }
+
+    saveSettings() {
+        save('settings', this.settings);
+    }
+
+    // ---- 画面の切り替え ----
+
+    showTitle() {
+        this.cancelResult();
+        this.persist();
+        this.closeDialogs();
+        this.els.game.hidden = true;
+        this.els.title.hidden = false;
+        this.refreshTitle();
+    }
+
+    showGame() {
+        this.els.title.hidden = true;
+        this.els.game.hidden = false;
+    }
+
+    // 続きから遊べる保存（操作が1つもなければ、続きとは言わない）
+    freeSave() {
+        const raw = load('save');
+        if (!raw || !Number.isInteger(raw.seed) || typeof raw.commands !== 'string' || !raw.commands.length) return null;
+        return raw;
+    }
+
+    refreshTitle() {
+        const { level } = this.settings;
+        this.els.level.querySelectorAll('button').forEach(button => button.setAttribute('aria-checked', String(button.dataset.level === level)));
+        this.els.levelNote.textContent = LEVELS[level].note;
+        this.els.resume.hidden = !this.freeSave();
+        const row = this.stats[level];
+        const parts = [];
+        if (row.played) parts.push(`${LEVELS[level].label}：${row.won}勝（${row.played}回）`);
+        if (row.bestScore) parts.push(`ベスト ${formatScore(row.bestScore)}`);
+        if (row.bestTile) parts.push(`最大 ${row.bestTile}`);
+        this.els.record.textContent = parts.join('・');
+    }
+
+    // ---- 盤 ----
+
+    // 難しさに合わせて、盤の背景のマスを作り直す
+    buildBoard() {
+        const { board, boardBg } = this.els;
+        const n = this.game.size;
+        board.style.setProperty('--n', String(n));
+        boardBg.textContent = '';
+        for (let i = 0; i < n * n; i++) boardBg.append(document.createElement('i'));
+        this.layout();
+    }
+
+    // 場の大きさから、盤の大きさを決める
+    layout() {
+        const { stage, board } = this.els;
+        if (!stage.clientWidth || !stage.clientHeight) return;
+        const size = Math.floor(Math.min(stage.clientWidth - 16, stage.clientHeight - 14, MAX_BOARD));
+        board.style.setProperty('--b', `${Math.max(120, size)}px`);
+    }
+
+    makeTile(value, i, extra = '') {
+        const { size } = this.game;
+        const el = document.createElement('div');
+        el.className = `${tileClass(value)}${extra}`;
+        el.dataset.value = String(value);
+        el.style.setProperty('--x', String(i % size));
+        el.style.setProperty('--y', String(Math.floor(i / size)));
+        const span = document.createElement('span');
+        span.textContent = String(value);
+        el.append(span);
+        this.els.tiles.append(el);
+        return el;
+    }
+
+    setPos(el, i) {
+        const { size } = this.game;
+        el.style.setProperty('--x', String(i % size));
+        el.style.setProperty('--y', String(Math.floor(i / size)));
+    }
+
+    // 動いている最中なら、終わらせる（古い要素を片づける）
+    settle() {
+        if (!this.pending) return;
+        clearTimeout(this.pending.timer);
+        this.pending.leaving.forEach(el => el.remove());
+        this.pending = null;
+    }
+
+    // 局面どおりに、タイルを作り直す（動きなし）
+    renderBoard() {
+        this.settle();
+        const { tiles } = this.els;
+        tiles.textContent = '';
+        this.tiles = this.game.board.map((value, i) => (value ? this.makeTile(value, i) : null));
+    }
+
+    // 動かした結果を、滑る → 合体 → 出現 の動きで見せる
+    animate(result) {
+        this.settle();
+        const { game } = this;
+        const next = new Array(game.board.length).fill(null);
+        const leaving = [];
+        for (const m of result.moves) {
+            const el = this.tiles[m.from];
+            if (!el) continue;
+            this.setPos(el, m.to);
+            if (m.merged) {
+                // 先に着いたタイルと、いま着いたタイルが消えて、合体した数字のタイルがふくらむ
+                leaving.push(el);
+                if (next[m.to]) leaving.push(next[m.to]);
+                for (const gone of leaving.slice(-2)) gone.classList.add('leaving');
+                next[m.to] = this.makeTile(game.board[m.to], m.to, ' merged');
+            } else {
+                next[m.to] = el;
+            }
+        }
+        if (result.spawn) next[result.spawn.i] = this.makeTile(result.spawn.value, result.spawn.i, ' spawn');
+        this.tiles = next;
+        const wait = Motion.enabled() ? Motion.ms(SLIDE_MS) + 20 : 0;
+        if (!wait) leaving.forEach(el => el.remove());
+        else this.pending = { leaving, timer: setTimeout(() => this.settle(), wait) };
+    }
+
+    // ---- 始める・続ける ----
+
+    start(level = this.settings.level) {
+        save('save', null);
+        this.begin(createGame({ seed: createSeed(), level }), { counted: false });
+    }
+
+    resume() {
+        const raw = this.freeSave();
+        if (!raw) return this.start();
+        const game = replay({ seed: raw.seed, level: normalizeLevel(raw.level), commands: raw.commands });
+        game.hints = Number.isInteger(raw.hints) ? raw.hints : 0;
+        if (game.over) {
+            save('save', null);
+            return this.start(game.level);
+        }
+        this.begin(game, { counted: raw.counted === true });
+    }
+
+    begin(game, { counted }) {
+        this.cancelResult();
+        this.closeDialogs();
+        this.game = game;
+        this.session = { counted, debug: false, bestShown: false };
+        this.hintDir = null;
+        this.settings.level = game.level;
+        this.saveSettings();
+        this.showGame();
+        this.buildBoard();
+        this.renderBoard();
+        this.updateHud();
+        this.persist();
+    }
+
+    // 途中経過を保存する（終わったゲームは、続きから遊べないので消す）
+    persist() {
+        const { game, session } = this;
+        if (!game || session?.debug) return;
+        if (game.over) save('save', null);
+        else if (game.commands.length) save('save', { seed: game.seed, level: game.level, commands: game.commands, hints: game.hints, counted: session.counted });
+    }
+
+    // ---- 操作 ----
+
+    move(dir) {
+        const { game } = this;
+        if (!game || this.els.game.hidden || document.querySelector('dialog[open]')) return;
+        const result = applyCommand(game, { type: 'move', dir });
+        if (!result.ok) {
+            if (result.reason === 'no-move') {
+                music.play('error');
+                this.shakeBoard();
+            }
+            return;
+        }
+        this.clearHint();
+        this.animate(result);
+        this.playMoveSound(result);
+        this.afterMove(result);
+        this.updateHud(result);
+    }
+
+    shakeBoard() {
+        const { board } = this.els;
+        if (!Motion.enabled()) return;
+        board.animate([{ translate: '0 0' }, { translate: '-4px 0' }, { translate: '4px 0' }, { translate: '0 0' }], { duration: 160 });
+    }
+
+    // 1つの操作に1つの音。大きな合体は、ほめる音
+    playMoveSound(result) {
+        if (result.newlyWon || result.over) return;
+        if (result.biggest >= 256) music.play('gain');
+        else if (result.merges) music.play('capture');
+        else music.play('place');
+    }
+
+    // 得点・ベストの記録と、終わりの判定
+    afterMove(result) {
+        const { game, session } = this;
+        if (!session.debug) {
+            const updated = recordProgress(this.stats, game.level, { score: game.score, tile: Math.max(...game.board), assisted: game.hints > 0 || game.undos > 0 });
+            save('stats', this.stats);
+            if (updated.score && !session.bestShown && this.stats[game.level].played > 0) {
+                session.bestShown = true;
+                this.toast('ベストの得点を更新しました');
+            }
+        }
+        this.persist();
+        if (result.newlyWon) {
+            music.play('win');
+            this.finish(true);
+        } else if (result.over) {
+            music.play('lose');
+            this.finish(false);
+        }
+    }
+
+    // 目標を作った（won）・動かせなくなった（!won）。成績に数えるのは1ゲームにつき1回
+    finish(won) {
+        const { game, session } = this;
+        if (!session.debug && !session.counted) {
+            session.counted = true;
+            recordGame(this.stats, game.level, { won });
+            save('stats', this.stats);
+            recordResult({ game: GAME, id: `${GAME}-${game.seed}-${game.level}-${won ? 'w' : 'l'}`, outcome: won ? 'win' : 'loss' });
+            this.persist();
+        }
+        this.cancelResult();
+        this.resultTimer = setTimeout(() => this.showResult(won ? 'won' : 'over'), Motion.enabled() ? RESULT_DELAY_MS : 0);
+    }
+
+    cancelResult() {
+        clearTimeout(this.resultTimer);
+        this.resultTimer = null;
+    }
+
+    undo() {
+        const { game } = this;
+        if (!game || !game.prev) return;
+        if (!applyCommand(game, { type: 'undo' }).ok) return;
+        this.cancelResult();
+        this.els.result.close();
+        this.clearHint();
+        music.play('cancel');
+        this.renderBoard();
+        this.updateHud();
+        this.persist();
+    }
+
+    // ヒント：期待値の探索でよい向きを選び、向きのボタンを光らせる
+    showHint() {
+        const { game } = this;
+        if (!game || game.over) return;
+        const { dir } = suggest(game);
+        if (!dir) return;
+        game.hints++;
+        this.clearHint();
+        this.hintDir = dir;
+        document.querySelector(`.dir[data-dir="${dir}"]`)?.classList.add('recommended');
+        music.play('select');
+        this.toast(`おすすめ：${DIR_ARROWS[dir]} ${DIR_LABELS[dir]}`, 3000);
+        this.persist();
+    }
+
+    clearHint() {
+        this.hintDir = null;
+        document.querySelectorAll('.dir.recommended').forEach(el => el.classList.remove('recommended'));
+    }
+
+    // ---- 表示 ----
+
+    updateHud(result = null) {
+        const { game, els } = this;
+        const spec = LEVELS[game.level];
+        els.modeLabel.textContent = `${spec.label}　${spec.size}×${spec.size}・目標 ${spec.target}`;
+        els.score.textContent = formatScore(game.score);
+        els.best.textContent = formatScore(Math.max(this.stats[game.level].bestScore, 0));
+        els.moves.textContent = String(game.moves);
+        els.undo.disabled = !game.prev;
+        els.board.classList.toggle('over', game.over);
+        if (result?.gained && Motion.enabled()) {
+            const pop = els.scorePop;
+            pop.textContent = `+${result.gained}`;
+            pop.classList.remove('show');
+            void pop.offsetWidth;
+            pop.classList.add('show');
+        }
+    }
+
+    showResult(kind) {
+        const { game, els } = this;
+        if (!game) return;
+        const spec = LEVELS[game.level];
+        const won = kind === 'won';
+        els.resultTitle.textContent = won ? `${spec.target} を作りました！` : 'ゲームオーバー';
+        els.resultSub.textContent = won ? `${spec.label}　${spec.size}×${spec.size}・そのまま続けて、さらに大きな数も目指せます` : `${spec.label}　${spec.size}×${spec.size}・動かせる向きがなくなりました`;
+        const rows = [['得点', formatScore(game.score)], ['最大のタイル', String(Math.max(...game.board))], ['手数', `${game.moves}手`], ['ヒント', game.hints ? `${game.hints}回` : 'なし'], ['1手戻す', game.undos ? `${game.undos}回` : 'なし']];
+        els.resultList.innerHTML = rows.map(([name, value]) => `<dt>${name}</dt><dd>${value}</dd>`).join('');
+        const assisted = game.hints > 0 || game.undos > 0;
+        const isBest = !assisted && game.score > 0 && game.score >= this.stats[game.level].bestScore;
+        els.resultBest.hidden = !isBest;
+        els.resultBest.textContent = isBest ? 'ベストの得点です' : '';
+        els.resultContinue.hidden = !won;
+        els.again.className = won ? 'btn secondary' : 'btn primary';
+        els.resultUndo.hidden = won || !game.prev;
+        els.resultView.hidden = won;
+        if (!els.result.open) els.result.showModal();
+    }
+
+    openMenu() {
+        const lines = this.game ? this.game.log.map(entry => `<li>${logText(entry)}</li>`) : [];
+        this.els.log.innerHTML = lines.join('');
+        this.els.menuDialog.showModal();
+        this.els.log.scrollTop = this.els.log.scrollHeight;
+    }
+
+    closeDialogs() {
+        document.querySelectorAll('dialog[open]').forEach(dialog => dialog.close());
+    }
+
+    toast(text, ms = 2600) {
+        const { toast } = this.els;
+        toast.textContent = text;
+        toast.classList.add('show');
+        clearTimeout(this.toastTimer);
+        this.toastTimer = setTimeout(() => toast.classList.remove('show'), ms);
+    }
+
+    // ---- 確かめる用 ----
+
+    debugMove(dir) {
+        this.move(dir);
+        this.settle();
+    }
+
+    // 盤の並びを差し替える（記録には数えない）
+    debugSet(board, score = this.game.score) {
+        this.session.debug = true;
+        this.game.board = board.slice();
+        this.game.score = score;
+        this.game.over = !canMove(board, this.game.size);
+        this.game.prev = null;
+        this.renderBoard();
+        this.updateHud();
+    }
+
+    // ---- 入力 ----
+
+    bind() {
+        const { els } = this;
+        els.level.addEventListener('click', event => {
+            const button = event.target.closest('button[data-level]');
+            if (!button) return;
+            this.settings.level = normalizeLevel(button.dataset.level);
+            this.saveSettings();
+            music.play('select');
+            this.refreshTitle();
+        });
+        els.start.addEventListener('click', () => {
+            music.play('select');
+            this.start();
+        });
+        els.resume.addEventListener('click', () => {
+            music.play('select');
+            this.resume();
+        });
+        $('home').addEventListener('click', () => this.showTitle());
+        $('open-help-title').addEventListener('click', () => els.help.showModal());
+        $('open-help-game').addEventListener('click', () => els.help.showModal());
+        document.querySelectorAll('dialog .close').forEach(button => button.addEventListener('click', () => button.closest('dialog').close()));
+        // 外側（背景）を押したら閉じる（結果は、選ばせたいので閉じない）
+        document.querySelectorAll('dialog').forEach(dialog => dialog.addEventListener('click', event => {
+            if (event.target === dialog && dialog !== els.result) dialog.close();
+        }));
+
+        document.querySelectorAll('.dir').forEach(button => button.addEventListener('click', () => this.move(button.dataset.dir)));
+        els.undo.addEventListener('click', () => this.undo());
+        els.hint.addEventListener('click', () => this.showHint());
+        els.menu.addEventListener('click', () => this.openMenu());
+        els.newGame.addEventListener('click', () => {
+            music.play('select');
+            this.start(this.game?.level ?? this.settings.level);
+        });
+        els.again.addEventListener('click', () => this.start(this.game?.level ?? this.settings.level));
+        els.resultContinue.addEventListener('click', () => els.result.close());
+        els.resultUndo.addEventListener('click', () => this.undo());
+        els.resultView.addEventListener('click', () => els.result.close());
+        $('result-home').addEventListener('click', () => this.showTitle());
+
+        // スワイプ（指でも、マウスのドラッグでも）。しきい値を超えたら、その場で動かす
+        const { stage } = els;
+        stage.addEventListener('pointerdown', event => {
+            this.swipe = { id: event.pointerId, x: event.clientX, y: event.clientY, fired: false };
+        });
+        stage.addEventListener('pointermove', event => {
+            const s = this.swipe;
+            if (!s || s.fired || s.id !== event.pointerId) return;
+            const dx = event.clientX - s.x;
+            const dy = event.clientY - s.y;
+            if (Math.max(Math.abs(dx), Math.abs(dy)) < SWIPE_MIN) return;
+            s.fired = true;
+            this.move(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up'));
+        });
+        const endSwipe = () => { this.swipe = null; };
+        stage.addEventListener('pointerup', endSwipe);
+        stage.addEventListener('pointercancel', endSwipe);
+
+        // キーボード：矢印・W A S D で動かす。Z で1手戻す、H でヒント
+        document.addEventListener('keydown', event => {
+            if (event.repeat || event.altKey || event.metaKey || event.ctrlKey || this.els.game.hidden || document.querySelector('dialog[open]')) return;
+            const dir = KEY_DIRS[event.key];
+            if (dir) {
+                event.preventDefault();
+                this.move(dir);
+            } else if (event.key === 'z' || event.key === 'Z') {
+                this.undo();
+            } else if (event.key === 'h' || event.key === 'H') {
+                this.showHint();
+            }
+        });
+
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden) this.persist();
+        });
+        window.addEventListener('pagehide', () => this.persist());
+    }
+}
