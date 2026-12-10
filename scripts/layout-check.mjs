@@ -567,6 +567,26 @@ async function checkOne(cdp, baseUrl, config, sizeName, { out, timeout, infoOnly
     };
 }
 
+// Chrome を起動してつなぐ。起動待ち（launchChrome の 10 秒）に間に合わないことが、CI で時々ある（#99）ので、
+// 「起動しませんでした」と「つなげませんでした」のときだけ、ポートを取り直して数回やり直す
+const LAUNCH_ATTEMPTS = 3;
+async function startChrome() {
+    for (let attempt = 1; ; attempt++) {
+        const port = await freePort();
+        let chrome = null;
+        try {
+            chrome = await launchChrome({ port });
+            return { chrome, cdp: await connect(port) };
+        } catch (error) {
+            await chrome?.close().catch(() => {});
+            const retryable = /起動しませんでした|つなげませんでした/.test(error.message);
+            if (!retryable || attempt >= LAUNCH_ATTEMPTS) throw error;
+            console.warn(`Chrome の起動に失敗しました（${attempt}/${LAUNCH_ATTEMPTS} 回目）：${error.message}。やり直します`);
+            await sleep(1000 * attempt);
+        }
+    }
+}
+
 // ---- 結果を集める（--report）
 
 function collectResults(dir) {
@@ -609,9 +629,7 @@ async function main() {
     const results = [];
     const started = Date.now();
     try {
-        const port = await freePort();
-        chrome = await launchChrome({ port });
-        cdp = await connect(port);
+        ({ chrome, cdp } = await startChrome());
         let next = 0;
         const worker = async () => {
             while (next < tasks.length) {

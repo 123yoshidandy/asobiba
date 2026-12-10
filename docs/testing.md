@@ -74,6 +74,7 @@
 ## layout-check と online-e2e
 
 - layout-check は、直したゲームだけを、ゲームの向きのスマホの大きさで流す（数秒）。全ゲームを3つの大きさで流すのは CI。結果の見方は [mobile-and-layout.md](mobile-and-layout.md)
+- CI では Chrome の起動が間に合わず「Chrome が起動しませんでした」で落ちることがあったため（#99）、layout-check は起動の失敗を3回までやり直す。ワークフローは、ラッパーに `--disable-dev-shm-usage --disable-gpu` を付け、字体のキャッシュと Chrome の空起動を先に済ませる
 - online-e2e は、空いているポートで手元のサーバーと画面の配信を立て、ヘッドレス Chrome の2ページ（`localhost` と `127.0.0.1`。参加情報が混ざらない）で、部屋の作成・一覧からの参加・開始・数手・再読み込みで同じ席・退出・ページのエラーなしを確かめて、全部止める。`--finish` を付けると終局まで打ち、記録（[user-stats.md](user-stats.md)）に両方の結果が入ったかも見る。NG があれば終了コード 1
 - 手で遊ぶときは `npm run dev:online`（全ゲームのテスト用サーバー）に、`?server=ws://localhost:<ポート>` でつなぐ。手元のサーバーではメッセージがほぼ同時に届くが、AWS では時間差があるので、届く順番に頼る画面は本番でも確かめる
 

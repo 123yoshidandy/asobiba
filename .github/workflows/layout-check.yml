@@ -32,14 +32,18 @@ jobs:
         run: |
           sudo apt-get update -q
           sudo apt-get install -y -q fonts-noto-cjk
+          # 字体のキャッシュを先に作る（CJK 字体の読み込みが、最初の Chrome の起動を遅らせる疑い。#99）
+          fc-cache -f
       # Chrome（ランナーにあるものを、サンドボックスなしで起動する）
       - name: Set up Chrome
         run: |
           # Ubuntu 24.04 は、権限のないユーザー名前空間を制限していて、Chrome のサンドボックスが使えない
-          printf '#!/bin/sh\nexec /usr/bin/google-chrome --no-sandbox "$@"\n' > "$RUNNER_TEMP/chrome"
+          printf '#!/bin/sh\nexec /usr/bin/google-chrome --no-sandbox --disable-dev-shm-usage --disable-gpu "$@"\n' > "$RUNNER_TEMP/chrome"
           chmod +x "$RUNNER_TEMP/chrome"
           echo "CHROME_PATH=$RUNNER_TEMP/chrome" >> "$GITHUB_ENV"
           google-chrome --version
+          # 一度空起動して、初回の遅さ（プロファイル・字体の準備）をここで済ませる。失敗しても進む
+          "$RUNNER_TEMP/chrome" --headless=new --user-data-dir="$RUNNER_TEMP/chrome-warmup" --dump-dom about:blank > /dev/null || true
       # 公開するファイルを _site/ に集める
       - name: Build site
         run: node scripts/build-site.mjs
