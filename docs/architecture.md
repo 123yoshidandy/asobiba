@@ -1,0 +1,161 @@
+# 設計（コードの構成と共通の決まり）
+
+ゲームのコードをどう分け、共通の部品をどう配るか、新しいゲームをどう足すかをまとめる。ゲームが備えるべき項目の一覧は [standards.md](standards.md)、オンライン対戦は [online.md](online.md)、スマホと画面の崩れは [mobile-and-layout.md](mobile-and-layout.md)、確かめ方は [testing.md](testing.md) にある。ここでは重ねて書かない。
+
+## 全体の構成
+
+web-games（GitHub では asobiba）は、ブラウザで遊ぶゲーム170本あまりの npm workspaces のモノレポ。
+
+| 場所 | 中身 |
+|---|---|
+| `games/<名前>/` | ゲーム1本。`public/`（公開するファイル）・`test/`・`server/`（オンライン対戦があれば）・`scripts/`・`package.json` |
+| `packages/` | 共通の部品。`netplay-kit`・`sound`・`motion`・`random`・`pwa`・`help-tabs`・`clock`・`puzzle-kit`・`test-kit` |
+| `scripts/` | 公開・検査の道具（`build-site.mjs`・`check-games.mjs`・`standards.mjs`・`layout-check.mjs`・`online-e2e.mjs` など）と、入口のページの JS（`scripts/portal/`） |
+| `server/` | オンライン対戦と記録などのサーバー（AWS SAM）。全ゲームで1つ |
+| `_site/` | 公開するファイルの集め先。`scripts/build-site.mjs` が作る生成物で、Git の管理には入れない |
+| `docs/` | 開発の文書 |
+| `.github/workflows/` | CI（[testing.md](testing.md)） |
+
+- 画面は素の HTML / CSS / JavaScript（ES Modules）で、フレームワークもビルドもない。`python3 -m http.server --directory public` だけで動く
+- テストは Vitest（Node 22）。サーバーは esbuild で束ねる（`scripts/build-server.mjs`）
+- 入口のページ（`_site/index.html`）は、各ゲームの manifest と `package.json` の `portal` から作る。検索と絞り込みの JS は `scripts/portal/`
+- 例外として、mine-blocks だけは ES Modules ではなく、`<script>` の順読みとグローバルの構成（古い作り）
+
+### ゲームのフォルダ（azul の例）
+
+```
+games/azul/
+  package.json            test・portal・dependencies（netplay-kit）
+  vitest.config.js        testTimeout: 60000
+  *.lock.json             共通部品の写しの記録（下の「共通部品の写し」）
+  public/
+    index.html・manifest.webmanifest・sw.js・アイコン一式・css/style.css
+    js/
+      game.js             ルールと状態（DOM に触れない）
+      game-view.js        ビュー（その席から見てよい情報）
+      cpu-player.js       CPU とヒント（suggest）
+      game-controller.js  ローカル対戦のコントローラー
+      main.js             画面（scene の切り替え・描画・入力）
+      online-config.js    オンラインの接続先
+      music.js            音の組み込み
+      netplay/ sound/ motion/ help-tabs/  共通部品の写し
+  server/src/             handler.js・game-definition.js
+  test/                   game・cpu・hint・online・pwa など
+```
+
+## ロジックと画面の分け方
+
+- ルールと状態は `game.js` に集め、DOM・音・演出を知らない。同じ `game.js` を、ブラウザ・サーバー（オンライン対戦）・Vitest がそのまま使う
+- 操作の入口は `applyCommand(seat, command)` の1つ。受け付けたら `true`、断ったら `false` にして理由を `lastError` に入れる
+- ロジックが起きたことを知らせるときは、`events` や `logs` の配列に積む。描画と音の側が拾う。演出の状態はロジックに持たせず、描画の側が計算する
+- ビュー（`game-view.js` の `createGameView(game, seat)`）は、その席から見てよい情報だけの JSON。相手の手札や山札の並びは枚数だけを入れる。画面はビューだけを見て描く
+- コントローラーは `getView()`・`send(command)` の形にそろえる。ローカル対戦は `game-controller.js`、オンライン対戦は netplay-kit の `OnlineGameController`（`isOnline: true`）。画面はどちらで遊んでいるかを意識しない
+- 画面の状態は `scene`（`title`・`game` など）を1か所で持ち、切り替えは `showScene(scene)` を通す。「前の画面を隠す → 新しい状態を描く → 見せる」の順にする
+- 手触りを決める数値（待ち時間、枚数、速さ）は定数にまとめる
+- 描画は、動き続けるゲームは Canvas 2D、カードやボードは DOM + CSS、形のあるピースを置くものは DOM + SVG が多い
+
+### 動かす要素の描き方
+
+- 動かすものは1つの要素（1つの SVG など）で描く。マスごとの div を `transform` で動かすと、つなぎ目に細い線が出る
+- 1ピクセル未満の位置になる動きは避ける。`animation-fill-mode: both` は終わったあとも別の層で描かれるので、`backwards` を使う
+- 同じ見た目は、描き方を1つにまとめる（盤面・置き場・結果で別々に描くと、一部の画面だけずれる）
+- 駒やカードの移動・飛ばす動き・裏返しは `packages/motion` を使う。CPU の手番は `Motion.afterIdle` で予約し、動き終わってから打つ
+
+## 乱数と記録の再現
+
+- ルールの乱数は、`packages/random` の `createRandom(seed)`（mulberry32）と `shuffle` を使う。`Math.random` は `createSeed()` でシードを決めるときだけ（標準の `seeded-rng`）
+- 計算式（mulberry32）は変えない。変えると、保存した途中経過と記録が再現できなくなる
+- **演出の乱数は、ルールの乱数と分ける。** 演出が乱数を消費すると、同じシードでも違う展開になる
+- **CPU の判断に、ルールの乱数を使わない。** CPU の手は記録に残らないので、消費すると再現がずれる。迷いが要るときは、ゲームの状態（シード・手数・席）から作ったシード付きの別の乱数を使う（azul の `cpuRandom`）
+- 受け付けた操作だけを `commands` に記録し、`Game.replay(players, options, commands)` で同じ状態を作り直す。CPU も人と同じ入口を通すので、CPU の手も記録される
+- **断る操作は状態を変えない。** 判定をすべて終えてから状態を変える。破ると、断った操作の途中の変更が再現で消えて、記録がずれる
+- 「続きから」は、操作のたびに `{ seed, players, commands }` を localStorage に保存し、`replay` で戻す。決着したら消す
+- オンライン対戦では、サーバーが配るシードで全員が同じ局面を作る。サーバーは参加者・シード・操作の記録だけを保存して、操作のたびに `replay` する（[online.md](online.md)）
+- リアルタイムのゲーム（panel-de-pon）は、記録の再現を当てはめない（`standards.skip` で宣言する）。固定ステップ（`FRAME_MS`）で進め、1回の描画で進めるフレーム数に上限を付ける
+- タイマーは残り秒数を減らす方式にしない。締切の時刻を持ち、表示だけを一定間隔で更新する。オンラインでは時刻の基準をサーバーにする
+
+## CPU（強さ3段階）
+
+- CPU は DOM に依存しない関数にする（`cpu-player.js`）。画面からは、一定の間隔（azul は `CPU_STEP_DELAY_MS` = 650ms）で1手ずつ `applyCommand` する
+- 強さは3段階にそろえる。id は `easy`・`normal`・`strong`（画面の名前は「やさしい・ふつう・つよい」）。`CPU_STYLES` に段階ごとの設定、`CPU_LEVELS` に一覧、`normalizeLevel(id)` に読み替えを置く。保存された古い値や知らない値は `normal` にする
+  - 例（azul）：`easy` は1割だけふつうの手を選び、あとは打てる手からでたらめに選ぶ。`normal` は見落としと見積もりのぶれを入れる。`strong` は見落としなし
+- 想定していない場面でも必ず進める。選べる手がなければ最小の答えで答え、手が進まなかったら例外処理で抜ける（`game-controller.js` の `stalls`）
+- 終わらない試合を検出する：CPU の手数に上限を付け、CPU だけの試合を多数のシードで回す
+- **強さは勝率で測る。** `scripts/cpu-match.mjs`（npm `cpu-match`）で、強さどうしを何百試合も対戦させる。古い書き方の `scripts/cpu-sim.mjs`・`tools/cpu-bench.mjs` も残っている（[standards.md](standards.md) の「要統一の決まり」）
+- 先読みする CPU は、見えない情報（相手の手札・山札）を混ぜ直してから手を試し、のぞきをしない。打ち切りは時間ではなく試す数で決める（pokemon-card-game の `SIM_BUDGET`）。時間で切ると、端末の速さで手が変わり、テストで再現できない
+- オンラインで抜けた人の席は、CPU が引き継ぐ（[online.md](online.md)）
+
+## ヒント（suggest）
+
+- おすすめの手は、CPU の判断と同じ関数から出す。`cpu-player.js` が `suggest(game, seat)` を export し、自分の番でなければ `null`。ヒントと CPU の判断がずれず、「ヒントの手だけを打っても最後まで進む」をテストで確かめられる
+- コントローラーの `hint()` が `suggest` を呼ぶ（手は打たず、記録にも入れない）。画面は `id="hint"` のボタンで出し、おすすめの要素に `class="recommended"` を付ける。テストは `test/hint.test.js`
+- 隠れた情報を使わない判断なら、ビューに入れても漏れない
+- オンラインでは、`OnlineGameController` の `hint()` が `null` を返し、ヒントのボタンを隠す。サーバーがビューにヒントを入れて配るなら、オンラインでも出せる（katan の作り）
+- 初心者向けの説明は、手だけでなく「目標 → 必要なもの → だからこうする」の流れで出す。説明の文は、ビューから作る DOM 非依存の関数にする（katan の `coach.js`）。出来事の演出は、ビューの差分から推測せず、ゲームが記録したイベントの番号つきの列から再生する（`animator.js`）
+- アシストは ON/OFF を付け、初めは ON、設定は localStorage に保存する（オンラインでも各自の設定で、相手には影響しない）。★はボタンと盤面の場所の両方に付け、説明の「だから」と同じ手にする
+- 狭い列に長い文を置かない（横画面の右の列では、1行は全角15字ほどまで）。★が背景に溶けないよう、縁や光を付ける。クラス名は既存のものとぶつけない
+- テスト：全員がおすすめの手だけを打って最後まで進むこと、操作する番でない人に出さないこと、説明の文（部品を文字列にして比べる）、イベントの記録と秘密が漏れないこと（katan の `test/assist.test.js`・`coach.test.js`・`events.test.js`）
+
+## 共通部品の写し
+
+ゲームはビルドせずに配るので、画面で動く共通部品は、各ゲームに写しを置く。元は `packages/<部品>/`、ゲームの `<部品>.lock.json` に版と写しの sha256 を記録する。
+
+| 部品 | 中身 | 写しの置き場所 |
+|---|---|---|
+| netplay-kit | オンライン対戦（画面側） | `public/js/netplay/`（`netplay-client.js`・`.mjs`・`netplay-lobby.js`・`user-stats.js`） |
+| sound | BGM と効果音のエンジン | `public/js/sound/`（`engine.js`・`engine.mjs`・`effects.js`）。曲 `bgm.js` はゲームが持つ |
+| motion | 動きの部品 | `public/js/motion/motion.js` |
+| random | シード付きの乱数 | `public/js/random.js` |
+| pwa | service worker の本体と手伝い | `public/js/`（`sw-core.js`・`pwa.js`・`pwa.mjs`） |
+| help-tabs | 遊び方のタブ | `public/js/help-tabs/help-tabs.js`（[help-tabs.md](help-tabs.md)） |
+| clock | 対局時計（chess・shogi・go・gomoku） | `public/js/clock.js` |
+| puzzle-kit | 論理パズルの画面・早解き・CPU | `client/` を `public/` に写す（`npm run sw` で先読みの一覧を作り直す） |
+
+- 同期は `node packages/<部品>/scripts/sync.mjs <ゲーム>`。確かめは `sync.mjs check <ゲーム>`（手で直されていたら終了コード 1）。`check --all` は、lock を持つゲームをすべて確かめる（netplay-kit には `--all` がなく、`games/<ゲーム>` の形でゲームを渡す。画面側だけを写すので、初めての同期は `--client-only`）。pwa・clock・puzzle-kit は、使うゲームだけが写しを持つ
+- **写しは直さない。** 直すときは `packages/<部品>/` で直してテストし、全ゲームに同期する。写しの先頭に、元と版を書いた1行が付く
+- **元の変更と、全ゲームへの写し直しは、同じ流れでコミットする。** 元だけを先に入れると、CI の写しの確認が落ちる。ゲームを編集している最中のゲームには、写し直さない（同じファイルがぶつかる）
+- 写しを足したら、`sw.js` の `PRECACHE` に写しのファイルを足す（標準の `sw`）。`const CACHE` の名前は変えない
+- CI は、`sound`・`clock`・`motion`・`random`・`pwa` の `check --all` を Test で流し、`sound`・`motion`・`help-tabs` の写しは `check-games.mjs` も見る。部品を変えると、写しを持つゲームのテストも流れる（`scripts/changed-games.mjs` の `COPIED_PACKAGES`）
+- netplay-kit のサーバー側は写さない。ゲームの `package.json` の `dependencies` に `"netplay-kit": "*"` を書き、`netplay-kit/server/*.js` として import する（esbuild でまとめる）。`test-kit`（`describePwa`・`testOnline`）も workspace の import で使い、写さない
+
+## 新しいゲームを足す手順
+
+1. **手本を選ぶ。** 近い型のゲーム（手番制のカード・ボード・リアルタイム・パズル）のフォルダを手本にして `games/<名前>/` を作る。フォルダ名は、保存の名前の頭・音のライブラリ名・オンラインの `?game=` に、そのまま使う。論理パズルは puzzle-kit の README の「種類をゲームにする」に従う
+2. **`package.json`。** `name`・`private`・`type: module`・`scripts.test`（`vitest run`）・`dependencies`（netplay-kit）・`portal`（`original`・`genres`・`minutes`・`weight`、必要なら `players`・`aliases`）。当てはまらない標準の項目は `standards.skip` に理由付きで宣言する
+3. **公開するファイル。** `public/` に `index.html`（viewport・theme-color・アイコン）・`manifest.webmanifest`・`sw.js`・アイコン6種・`css/style.css`。タイトル画面・遊び方・ホーム・要望のリンクなどは [standards.md](standards.md) の表に従う
+4. **共通部品を同期する。** sound・motion・random・pwa・help-tabs と、オンライン対戦があれば netplay-kit（`--client-only`）。`sw.js` の `PRECACHE` に写しを足す
+5. **ロジックとテスト。** `game.js`・`game-view.js`・`cpu-player.js`・`game-controller.js` を分け、`test/` に、ルール・CPU・記録からの再現・ヒント（`hint.test.js`）・`pwa.test.js`（`describePwa`）を置く。`vitest.config.js` の `testTimeout` は 60000
+6. **オンライン対戦（あれば）。** `server/src/game-definition.js` と `handler.js`、`public/js/online-config.js`（`GAME`）、`test/online.test.js`（`testOnline`）。[online.md](online.md) に従う
+7. **標準と検査を通す。** 次を、どれも終了コード 0 にする（詳しくは [testing.md](testing.md)）
+
+   ```bash
+   npm install                                   # 直下で。新しい workspace を結ぶ
+   npm test -w games/<名前>
+   node scripts/standards.mjs --check <名前>
+   node scripts/check-games.mjs
+   node scripts/layout-check.mjs <名前>
+   ```
+
+8. **登録。** 一覧のページと公開に、ゲームの一覧への登録はいらない。`scripts/build-site.mjs` が `games/*/package.json` のあるフォルダをすべて拾う。`node scripts/standards.mjs` で `docs/standards-status.md` を作り直し、main にコミットすると、`pages.yml` が公開する。オンライン対戦は、サーバーの配備のあと `online-config.js` の `DEPLOYED_SERVER_URL` に接続先を書く（空のあいだは、公開したページに「オンラインで遊ぶ」が出ない）
+
+## ゲーム固有の設計メモ
+
+多くのゲームに当てはまる型だけを挙げる。細部は、近い型のゲームのコードを読む。
+
+- **カードの効果の進め方（dominion）：** 効果は「手順の列」で進め、選択待ち（`promptSelect`・`promptChoose`・`promptConfirm`）で止まる。先頭に積む `runNext` は、呼んだ順と実行の順が逆になるので、続けたい処理は1回の呼び出しにまとめる。誘発する効果は選択を直接出さず、必ず列に積む（選択待ちが同時に2つ出て片方が消えるため）
+- **選択に id を付ける。** 画面は、答えた選択の id を覚え、返事が来るまで同じ選択を出し直さない（オンラインの二重回答を防ぐ）。返事待ちの間も、前のビューを描いたままにする
+- **「前の相手の番に〜した」の条件を、「最後に〜した番」の1つだけで持たない。** 別の出来事で上書きされ、条件が外れる。相手の番の出来事だけを別に記録するか、番ごとの一覧を持つ
+- **保存：** 設定・名前・オンラインの参加情報を localStorage に保存する。読み書きは `try` / `catch` で包み、使えない環境でも遊べるようにする。キーは「`<頭>.<種類>`」の形で、頭はゲームごとに1つ（同じオリジンを共有するので、標準の `storage-prefix` と `check-games.mjs` が重なりを見る）。選択肢を廃止したら、古い保存値を移す処理を入れる
+- **大量のデータを扱うゲーム（pokemon-card-game）：** 外部のデータから作ったファイルは手で直さず、誤りは直しの表に書いて、生成のたびに当てる。生成したあとに怪しいものを数え上げて確かめる。ID の付け方を変えたら、古い ID の読み替えの表（`LEGACY_IDS`）を置く。カードのデータとデッキの検証は、画面とサーバーで同じファイルを使う
+- **問題を自動で作るゲーム（パズル）：** 問題の質（別解がある、易しすぎる）は、スクリプトで大量に生成して割合を測り、生成のルールを詰める
+- **文字の表示：** プレイヤー名・ログ・選択肢など、外から来た文字や組み立てた文字を `innerHTML` に入れるときは、エスケープする。オンラインでは、相手が付けた名前がそのまま入る
+
+## 画面とことばの指針
+
+見た目・押しやすさ・文言・色覚への配慮は、[mobile-and-layout.md](mobile-and-layout.md) の「見た目と文言の指針」にまとめた。
+
+## そのまま持ち込まないこと
+
+- 記録の再現は、ターン制で操作が少ないから成り立つ。リアルタイムには当てはめない
+- 手触りの数値（入れ替えのフレーム数、CPU の購入リストなど）は、そのゲーム専用
+- 「同じ問題のリトライは不要」は、答えを知ってしまうパズルの話。アクションやスコアアタックでは、リトライは必須

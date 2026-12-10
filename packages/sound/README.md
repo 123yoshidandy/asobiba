@@ -43,13 +43,13 @@ node packages/sound/tools/lint-songs.mjs --list
 
 ## ゲームへの組み込み方
 
-97 本のゲームは、どれも同じ形で組み込んでいます。
+曲を持つゲームは、どれも同じ形で組み込んでいます。
 
 - `js/music.js`（ゲームのファイル）：プレイヤーを作り（`library` はフォルダ名、`storageKey` はそのゲームの保存の名前の頭に `.sound`）、`setup()` と `playBgm('<曲>')` を呼ぶ。`index.html` で `js/main.js` の前に `<script type="module">` で読む
-- ボタン：`class="bgm-toggle"` を付けた要素を置くだけで、`music.js` が押されたときの切り替えと、表示（`aria-pressed`。チェックボックスなら `checked`）を合わせる。あとから JS で描いたボタンにも合わせる
-  - タイトル画面：遊び方・ゲーム一覧の並び（`.title-links`）の、遊び方の次に「BGM」の文字のボタン。並びがないゲームは、右上の遊び方のアイコンの左など
-  - 遊ぶ画面：上の帯の遊び方のアイコンの前に、音符のアイコン（OFF のときは斜線が入り、薄くなる）
-  - katan：タイトルは効果音のアイコンの隣、遊ぶ画面では設定のダイアログのチェックボックス
+- ボタン：`class="sound-toggle"` を付けた「サウンド」のボタン1つで、BGM と効果音をまとめて ON/OFF する。`music.js` が、押されたときの `toggleAll()` と、表示（`aria-pressed`。チェックボックスなら `checked`）を合わせる。あとから JS で描いたボタンにも合わせる（決まりは下の「音の ON/OFF（1つのボタン）」）
+  - タイトル画面：遊び方・ゲーム一覧の並び（`.title-links`）の、遊び方の次に「サウンド」の文字のボタン
+  - 遊ぶ画面：上の帯の遊び方のアイコンの前に、スピーカーのアイコン（OFF のときは斜線が入り、薄くなる）
+  - 設定のダイアログを持つゲーム（katan）は、そのチェックボックスを「サウンド」にする
 - `sw.js`：先に読むファイルの一覧（`PRECACHE`）に `js/music.js`・`js/sound/engine.js`・`js/sound/engine.mjs`・`js/sound/bgm.js` を足す（キャッシュの名前は変えない）
 - 保存の名前：katan と pokemon-card-game は、自前の効果音の ON/OFF が `.sound`（`:sound`）を使っているので、`katan.bgm`・`pokemon-card-game.bgm` にしている
 
@@ -89,8 +89,8 @@ sound.setOverrides('<曲>', { lead: { instrument: 'flute', volume: 0.5 } }); // 
 
 - **自動再生の制限**：ブラウザは、ユーザーが操作するまで音を出させません。`setup()` は最初のタップ・クリック・キー入力で音を使えるようにします。それまでの `play()` は鳴らずに捨てられます
 - **別のタブ**：見ていない間は止め、戻ったら BGM を続きから鳴らします
-- **ON/OFF の保存**：効果音と BGM の ON/OFF を `storageKey` の localStorage に保存します（初めは両方 ON。ゲームでは1つのボタンでまとめて切り替える。上の「音の ON/OFF」）
-- **全体の初期値**：入口のページ（あそびば）の「設定」で、サウンドの初期値を「オフ」にした人は、localStorage の `asobiba.default-sound` が `'off'` になる。`createPlayer` は、そのゲームの保存（`storageKey`）がまだないときだけ、これを読んで両方 OFF で始める（書き戻さない）。ゲームで一度でも切り替えたあとは、ゲームの保存が優先。`'off'` 以外（なし・`'on'`・知らない値）は、今までどおり両方 ON。ゲーム側の変更は要らない（写しの同期だけ）。キー名を `.sound` で終わらない形にしているのは、`scripts/check-games.mjs` が「頭.sound」を保存の名前と数えるため（下の「同期」の最後の注意と同じ）
+- **ON/OFF の保存**：効果音と BGM の ON/OFF を `storageKey` の localStorage に保存します（初めは両方 ON。ゲームでは1つのボタンでまとめて切り替える。下の「音の ON/OFF（1つのボタン）」）
+- **全体の初期値**（エンジン 0.5.0）：入口のページ（あそびば）の「設定」で、サウンドの初期値を「オフ」にした人は、localStorage の `asobiba.default-sound` が `'off'` になる。`createPlayer` は、そのゲームの保存（`storageKey`）がまだないときだけ、これを読んで両方 OFF で始める（書き戻さない）。ゲームで一度でも切り替えたあとは、ゲームの保存が優先。`'off'` 以外（なし・`'on'`・知らない値）は、今までどおり両方 ON。ゲーム側の変更は要らない（写しの同期だけ）。キー名を `.sound` で終わらない形にしているのは、`scripts/check-games.mjs` が「頭.sound」を保存の名前と数えるため（下の「同期」の最後の注意と同じ）
 - **保存の名前**：`scripts/check-games.mjs` の決まり（「頭.残り」の頭がゲームどうしで重ならない）に合わせ、そのゲームが今使っている頭に `.sound` を付けます。同じキーをゲームがほかの用途で使っているときは、`<頭>.bgm` などぶつからない名前にします
 - **iPhone の消音モード**：Web Audio の音は、iPhone の消音モード（横のスイッチ）では鳴りません。ゲームではこれに従います。曲を聞き比べるページを作るときは、対応するブラウザでは消音モードでも鳴らせます（`ignoreSilentSwitch: true`。iOS 17 以降の `navigator.audioSession`）
 
@@ -176,7 +176,7 @@ BGM と効果音は、**1つの「サウンド」のボタンでまとめて ON/
    new MutationObserver(() => syncButtons()).observe(document.body, { childList: true, subtree: true });
    ```
 
-3. `index.html`・CSS・ボタンを描く JS：`bgm-toggle` を `sound-toggle` にし、文言を上の「音の ON/OFF」に合わせる（「BGM」→「サウンド」、アイコンは音符からスピーカーへ）
+3. `index.html`・CSS・ボタンを描く JS：前の名前の `bgm-toggle` が残っていれば `sound-toggle` にし（`scripts/standards.mjs` は、移す途中だけ前の名前も認める）、文言を上の「音の ON/OFF」に合わせる（「BGM」→「サウンド」、アイコンは音符からスピーカーへ）
 
 4. ゲームのできごとで鳴らす。`music.js` から書き出したプレイヤーを使う（BGM と同じプレイヤー）
 

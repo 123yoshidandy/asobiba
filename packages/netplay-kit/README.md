@@ -1,45 +1,47 @@
 # netplay-kit
 
-ブラウザゲーム（dominion・lucky-numbers・panel-de-pon・mine-blocks・wordle・katan）に共通の、オンライン対戦の部屋の仕組み。
+web-games のオンライン対戦のあるゲームに共通の、オンライン対戦の部屋の仕組み（版は `package.json` の `version`、今は 1.20.0）。全体の構成と決まりは [docs/online.md](../../docs/online.md)。この README は、部品そのものの仕様（ゲームの定義・`ctx`・メッセージ・NetplayClient・同期）を書く。
 
 - 部屋の作成・参加・再接続・退出・ホストの引き継ぎ・開始・再戦・CPU・スタンプ・接続の生存確認を、ゲームに共通の部品として持つ
 - ゲームの中身は「ゲームの定義」として外から差し込む（共通部品からゲームのコードは import しない）
-- 配り方は「コピーして同期」。このリポジトリを正の版とし、各ゲームの決まったフォルダにコピーしてコミットする（npm パッケージや git submodule にはしない）
-- 各ゲームは今までどおり、GitHub Pages と自分の SAM スタックで別々にデプロイする
+- サーバーは全ゲームで1つ（スタック `web-games-online`）。直下の `server/src/handler.js` が `createRouter({ loadGame })` で、つながったゲームの `games/<名前>/server/src/game-definition.js` を直接読む
+- サーバー側は、npm workspaces の `netplay-kit/server/*.js` として import する（写しは持たない）。画面側だけは、ビルドの仕組みがないので、各ゲームの `public/js/netplay/` に写す（「同期」の節）
 
 ## フォルダ構成
 
-- `server/`: サーバー側（各ゲームの `server/netplay/` にコピーする）
-  - `room-service.js`: 部屋の処理（ゲームに共通の部分）
-  - `handler.js`: `createHandler(ゲームの定義)` で Lambda の入口を作る
+- `server/`: サーバー側（ゲームは `netplay-kit/server/<ファイル>` として import する）
+  - `room-service.js`: 部屋の処理（ゲームに共通の部分）。`GameError` もここ
+  - `router.js`: `createRouter({ loadGame })` で、1つの Lambda に全ゲームをまとめる入口を作る（`?game=` で選ぶ。直下の `server/src/handler.js` が使う）
+  - `handler.js`: `createHandler(ゲームの定義, { keyPrefix })`（1ゲームだけの入口）と、全ゲーム共通の `createUnifiedHandler`
   - `dynamo-store.js` / `memory-store.js`: DynamoDB／メモリへの保存
-  - `dev-server.js`: `startDevServer(ゲームの定義)` で手元のテスト用サーバーを動かす。`startMultiDevServer({ load })` は1つのポートで全ゲーム（`?game=` で選ぶ）
-  - `router.js`: `createRouter({ load })` で、1つの Lambda に複数のゲームをまとめる入口を作る（`?game=` で選ぶ）
+  - `dev-server.js`: `startMultiDevServer({ load })` は1つのポートで全ゲーム（`?game=` で選ぶ。直下の `npm run dev:online` が使う）。`startDevServer(ゲームの定義)` は1ゲームだけ
   - `game-name.js`: `?game=` で受け付けるゲームの名前の形
+  - `stats.js` / `dynamo-stats-store.js` / `stats-handler.js` / `play-history.js`: 利用者ごとの記録・履歴・お気に入り（「利用者ごとの記録」の節）
   - `testing.js`: テストの道具（メモリの保存先、時刻・乱数の固定、N人分の接続）
-- `client/`: 画面側（各ゲームの `js/netplay/`、`public/js` があるゲームは `public/js/netplay/` にコピーする）
+- `client/`: 画面側（各ゲームの `public/js/netplay/` に写す。`public/js` がなければ `js/netplay/`）
   - `netplay-client.js`: 本体（普通の `<script>` で読むと `window.NetplayClient` になる）
   - `netplay-client.mjs`: ES モジュールから使うための入口
   - `netplay-lobby.js`: 入口とロビーの画面（`NetplayLobby`）と、ローカル対戦と同じ形のコントローラー（`OnlineGameController`）。ES モジュール
+  - `user-stats.js`: 利用者ごとの記録の画面側（ログイン・結果の待ち行列と送り直し・記録の読み込み）
 - `examples/`: 3つの型のサンプルゲーム（テストに使う。コピーはしない）
   - `turn-game.js`: ①サーバーがゲームを進める型（dominion・lucky-numbers）
   - `relay-game.js`: ②中継の型（panel-de-pon）
   - `race-game.js`: ③早解きの型（mine-blocks）
   - `web/index.html` / `e2e.mjs`: 最小の画面と、ヘッドレス Chrome での通し試験の例
 - `tools/chrome.mjs`: 通し試験の道具（ヘッドレス Chrome を DevTools Protocol で操作する。コピーはしない）
-- `template/template.yaml`: AWS SAM のテンプレートの見本（同期はしない）
-- `template/github-oidc.yaml` / `github-deploy.yaml`: GitHub Actions から自動デプロイするための設定（アカウントに1つの OIDC プロバイダと、ゲームごとのロール。同期はしない）
-- `template/deploy-server.yml`: GitHub Actions のワークフローの見本（各ゲームの `.github/workflows/` にそのままコピーする。同期はしない）
-- `scripts/sync.mjs`: 各ゲームへの同期と確認
-- `scripts/setup-github-deploy.sh`: ゲームの自動デプロイの用意（ロールのスタックと Secret）
-- `test/`: テスト（Vitest）
+- `template/template.yaml`: ゲームを単独のスタックで配備するときの AWS SAM のテンプレートの見本（web-games の今のスタックは、直下の `server/template.yaml`。同期はしない）
+- `template/github-oidc.yaml` / `github-deploy.yaml`: GitHub Actions から自動デプロイするための設定（アカウントに1つの OIDC プロバイダと、ロール。同期はしない）
+- `template/deploy-server.yml`: GitHub Actions のワークフローの見本（同期はしない）
+- `scripts/sync.mjs`: 各ゲームへの画面側の同期と確認
+- `scripts/setup-github-deploy.sh`: ゲームごとの自動デプロイの用意（ロールのスタックと Secret）
+- `test/`: テスト（Vitest。web-games の直下で `npm test -w packages/netplay-kit`）
 
 ## ゲームの定義
 
-各ゲームは、次の形のオブジェクトを `server/src/game-definition.js` などに書き、`createHandler` と `startDevServer` に渡す。省略した項目は既定値になる。
+各ゲームは、次の形のオブジェクトを `games/<名前>/server/src/game-definition.js` に書き、`export default` する。サーバー（`createRouter` の `loadGame`）と、手元のテスト用サーバー（`startMultiDevServer`）が、これを直接読む。1ゲームだけを受け持つ入口（`server/src/handler.js`）は、`createHandler(定義, { keyPrefix })` に渡す。省略した項目は既定値になる。
 
 ```js
-import { GameError } from '../netplay/room-service.js';
+import { GameError } from 'netplay-kit/server/room-service.js';
 import Game from '../../public/js/game.js'; // ゲームのコードは、ゲームの側で import する
 
 export default {
@@ -323,7 +325,7 @@ if (roomCode) {
 web-games では、全ゲームを1つの WebSocket の API・Lambda・テーブルで受け持つ（docs/server-merge.md）。ゲームは、つなぐときの URL の `?game=<名前>` で選ぶ。
 
 - 保存先の `keyPrefix`：`createHandler(定義, { keyPrefix: '<名前>' })` で、部屋のキーが `ROOM#<名前>#部屋番号` になる（部屋番号がゲームどうしで重なっても、ほかのゲームの部屋には入れない）。公開の部屋の一覧も、そのゲームの部屋だけ。渡さなければ今までどおり
-- `createRouter({ load })`（`router.js`）：`$connect` で `?game=` を確かめ（`game-name.js` の形で、`load(name)` が handler を返すときだけ。ほかは 400）、`GAME#接続ID` に記録する。以降のメッセージと切断は、そのゲームの handler に渡す。`load` は使うゲームだけを読み込む関数（`(name) => import('../../games/' + name + '/server/src/handler.js')` なら esbuild がゲームごとに分けてまとめる）
+- `createRouter({ loadGame })`（`router.js`）：`$connect` で `?game=` を確かめ（`game-name.js` の形で、`loadGame(name)` が定義を返すときだけ。ほかは 400）、`GAME#接続ID` に記録する。以降のメッセージと切断は、全ゲーム共通の handler（`createUnifiedHandler`）に、ゲームの名前と一緒に渡す。`loadGame` は、そのゲームの定義（か、定義を default で export するモジュール）を返す関数で、使うゲームだけを読み込む。直下の `server/src/handler.js` は `` loadGame: (name) => import(`../../games/${name}/server/src/game-definition.js`) `` と書いていて、esbuild がこの形の `import()` を、ゲームごとの chunk にまとめる（`scripts/build-server.mjs`）
 - `startMultiDevServer({ load })`（`dev-server.js`）：手元のテスト用サーバーを1つのポートで全ゲーム分動かす。`load(name)` はゲームの定義（かそのモジュール）を返す。保存先は1つの MemoryStore を共有し、ゲームごとに `keyPrefix` を付ける（AWS と同じ形）。知らないゲームの接続は 4004 で閉じる。web-games の `npm run dev:online` がこれを使う
 - MemoryStore も `new MemoryStore({ keyPrefix, from })` で同じ形を試せる（`from` に渡した MemoryStore と保存場所を共有する）
 
@@ -374,71 +376,55 @@ web-games では、全ゲームを1つの WebSocket の API・Lambda・テーブ
 
 ## 同期
 
-```bash
-# 各ゲームにコピーする（ゲームの直下に netplay-kit.lock.json を置く）
-node scripts/sync.mjs ~/MyProjects/mine-blocks
+画面側（`client/`）だけを、各ゲームに写す。web-games の直下で実行する。
 
-# コピー先が手で直されていないか確かめる（直されていたら終了コード1）
-node scripts/sync.mjs check ~/MyProjects/mine-blocks
+```bash
+# 初めて：画面側だけを写す（lock の serverDir は null になる）
+node packages/netplay-kit/scripts/sync.mjs games/<ゲーム> --client-only
+
+# 2回目から：lock の場所を使って同期する
+node packages/netplay-kit/scripts/sync.mjs games/<ゲーム>
+
+# コピー先が手で直されていないか確かめる（直されていたら終了コード1。netplay-kit より古ければ知らせる）
+node packages/netplay-kit/scripts/sync.mjs check games/<ゲーム>
 ```
 
-- サーバー側は `server/netplay/`、画面側は `public/js` があれば `public/js/netplay/`、なければ `js/netplay/` にコピーする（`--server-dir` / `--client-dir` で変えられる。2回目からは lock の場所を使う）
-- コピーしたファイルの先頭には、版とコミットを書いた1行が付く
-- `netplay-kit.lock.json` には、版（package.json の version）・コミット・各ファイルの sha256 が入る。コピー先が手で直されていたら、同期は止まる（`--force` で上書きする）
-- 直したいところがあれば、netplay-kit で直してテストし、コミットしてから各ゲームに同期する
+- 写すのは `netplay-client.js`・`netplay-client.mjs`・`netplay-lobby.js`・`user-stats.js`。場所は、`public/js` があれば `public/js/netplay/`、なければ `js/netplay/`（`--client-dir` で変えられる。2回目からは lock の場所を使う）
+- 写しの先頭には、版とコミットを書いた1行が付く
+- ゲームの直下の `netplay-kit.lock.json` には、版（package.json の version）・コミット・`serverDir`（web-games では null）・`clientDir`・各ファイルの sha256 が入る。コピー先が手で直されていたら、同期は止まる（`--force` で上書きする）
+- 直したいところがあれば、netplay-kit で直してテストし、コミットしてから各ゲームに同期する。写しの流れ（元の変更と写し直しを同じ流れでコミットする）は、[docs/architecture.md](../../docs/architecture.md) の「共通部品の写し」
 - netplay-kit の `server/`・`client/` にコミットしていない変更があれば、同期は止まる（ほかの作業の途中のコードを配らないように）。作業中のまま試しに配るときだけ `--allow-dirty` を付ける（lock のコミットに `-dirty` が付く）
+- web-games の外のリポジトリには、サーバー側も写せる（`--server-dir`。lock の `serverDir` が null でないとき）
 
-### web-games の中のゲーム
+### サーバー側は写さない
 
-web-games（npm workspaces）の中では、netplay-kit は `packages/netplay-kit` にあり、サーバー側は写さない。
-
-- サーバー側は `netplay-kit/server/*.js` として import する（`import { createHandler } from 'netplay-kit/server/handler.js'`、テストは `netplay-kit/server/testing.js`）。ゲームの `package.json` の `dependencies` に `"netplay-kit": "*"` を書く。Lambda 用には esbuild でまとめるので、写しは要らない
-- 画面側は、ビルドの仕組みがないので写す。web-games の直下で次のように実行する
-
-  ```bash
-  # 初めて：画面側だけを写す（lock の serverDir は null になる）
-  node packages/netplay-kit/scripts/sync.mjs games/<ゲーム> --client-only
-
-  # 2回目から：lock の serverDir が null なので、画面側だけを同期・確認する
-  node packages/netplay-kit/scripts/sync.mjs games/<ゲーム>
-  node packages/netplay-kit/scripts/sync.mjs check games/<ゲーム>
-  ```
-
-- サーバー側は import しているので、netplay-kit を直すと、使っている全ゲームのサーバーがすぐ新しい版になる。直したら、使っているゲームのテストを流す（`node scripts/test-games.mjs dominion katan lucky-numbers mine-blocks panel-de-pon pokemon-card-game wordle`）
+- サーバー側は `netplay-kit/server/*.js` として import する（`import { createHandler } from 'netplay-kit/server/handler.js'`、テストは `netplay-kit/server/testing.js`）。ゲームの `package.json` の `dependencies` に `"netplay-kit": "*"` を書く。Lambda 用には esbuild でまとめる（直下の `npm run build:server`）ので、写しは要らない
+- サーバー側は import しているので、netplay-kit を直すと、使っている全ゲームのサーバーがすぐ新しい版になる。直したら `npm test -w packages/netplay-kit` と、使っているゲームのテスト（`npm run test:game -- <ゲーム>...`）を流す。CI の `test.yml` は、netplay-kit を直すと、依存に書くか、テストで import しているゲームのテストも流す（`scripts/changed-games.mjs`）
 - 画面側の写しは、同期するまで古い版のまま。サーバーは古い版の画面とも話せるように、項目を足すだけの変更にする
 
-## 各ゲームへの移し方
+## 新しいゲームに入れる
 
-1. `node scripts/sync.mjs <ゲームのリポジトリ>` でコピーする
-2. `server/src/room-service.js` を、ゲームの定義（`server/src/game-definition.js`）に書き換える
-3. `server/src/handler.js` と `server/dev-server.js` を、それぞれ数行にする
+手順の全体は [docs/architecture.md](../../docs/architecture.md) の「新しいゲームを足す手順」と [docs/online.md](../../docs/online.md)。オンライン対戦の部分は、次のとおり。
+
+1. `games/<名前>/server/src/game-definition.js` に、ゲームの定義を書く（`export default`。ルールのコードは画面側の `public/js/` から import する）
+2. `games/<名前>/server/src/handler.js` を、数行で書く
 
    ```js
-   // server/src/handler.js
-   import { createHandler } from '../netplay/handler.js';
+   import { createHandler } from 'netplay-kit/server/handler.js';
    import game from './game-definition.js';
-   export const handler = createHandler(game);
-
-   // server/dev-server.js
-   import { startDevServer } from './netplay/dev-server.js';
-   import game from './src/game-definition.js';
-   startDevServer(game);
+   export const handler = createHandler(game, { keyPrefix: '<名前>' });
    ```
 
-4. `server/src/dynamo-store.js` と `server/src/memory-store.js` は消す（`server/netplay/` のものを使う）。テストは `server/netplay/testing.js` の `createTestServer` を使うと短く書ける
-5. 画面側の接続の処理を NetplayClient に置き換える
-6. `package.json` の `build:server`・`dev:server`・`deploy:server` は今のままでよい
-
-接続の記録（CONN#）から seat がなくなる以外、DynamoDB のテーブルの形は今と同じ。デプロイしたときに残っていた部屋は、形が違うので使えなくなる（部屋は TTL で消える）。
+3. ゲームの `package.json` の `dependencies` に `"netplay-kit": "*"` を書く
+4. 画面側を `node packages/netplay-kit/scripts/sync.mjs games/<名前> --client-only` で写し、`public/js/online-config.js`（`GAME` と `DEPLOYED_SERVER_URL`）を書いて、画面の接続を `NetplayLobby`・`NetplayClient` につなぐ
+5. `test/online.test.js` で `testOnline({ definition, suggest })`（`test-kit/online.js`）を呼ぶ
+6. 手元では、直下の `npm run dev:online`（全ゲームを1つのポートで）で試す
 
 ## サーバー（AWS）
 
-`template/template.yaml` は見本で、同期はしない。各ゲームの `server/template.yaml` はこれと同じ形にそろえ、名前と受け付け上限を変える。
+web-games の本番は、全ゲームで1つのスタック `web-games-online`（東京リージョン）。テンプレート（`template.yaml`）と `samconfig.toml` は直下の `server/` にあり、配備は `npm run deploy:server` か `deploy-server.yml`（[docs/online.md](../../docs/online.md) の「配備」、[docs/server-merge.md](../../docs/server-merge.md)）。受け付けの上限は、`samconfig.toml` の `ThrottlingRateLimit`・`ThrottlingBurstLimit`（全ゲームの合計）と、1接続あたりの定義の `messagesPerSecond`。
 
-| ゲーム | ThrottlingRateLimit | ThrottlingBurstLimit |
-| --- | --- | --- |
-| ターン制（dominion・lucky-numbers・mine-blocks） | 10 | 20 |
-| 中継（panel-de-pon。1人あたり毎秒5回ほど送る） | 50 | 100 |
+`template/template.yaml` は、ゲームを単独のスタックで配備するときの見本で、同期はしない。
 
 - 料金の通知（AWS Budgets）は、組織が管理するアカウント全体の通知（実績・予測が 20 ドルごとに知らせる）に任せる。ゲームのスタックには入れない
 - ping も受け付け上限に数える（1人あたり5分に1回と、部屋で10秒何も届かなかったときに1回なので、ほとんど増えない。版を添えた ping は部屋を1回読む）
@@ -448,6 +434,8 @@ web-games（npm workspaces）の中では、netplay-kit は `packages/netplay-ki
 - 送り直しても届かなかった `lobby`・`state` は、端末が10秒後に版を添えた ping で取り直す（429 の原因はわかっていない。受け付け上限には数えられず、ping を毎秒9件送り続けても断られなかった）
 
 ### GitHub Actions での自動デプロイ
+
+web-games の自動デプロイは、直下の `.github/workflows/deploy-server.yml`（スタック `web-games-online`。[docs/online.md](../../docs/online.md) の「配備」）。以下は、ゲームを単独のリポジトリ・スタックで配備するときの設定の見本で、`template/` のファイルを使う。
 
 各ゲームの main への push を起点に、GitHub Actions からサーバー（`<ゲーム>-online` のスタック）をデプロイするための設定。どちらも同期はしない。
 
@@ -538,29 +526,29 @@ gh secret set AWS_DEPLOY_ROLE_ARN --repo 123yoshidandy/<ゲーム> --body "$ARN"
 
 ## 開発
 
-必要なもの：Node.js 22 以上（通し試験には Google Chrome も）
+必要なもの：Node.js 22 以上（通し試験には Google Chrome も）。web-games の直下で実行する。
 
 ```bash
-npm install
+npm ci
 
 # テスト
-npm test
+npm test -w packages/netplay-kit
 
 # 通し試験の例（ヘッドレス Chrome で2人分のページを動かす。公開の部屋の一覧から入る流れと、観戦も確かめる）
-node examples/e2e.mjs
+node packages/netplay-kit/examples/e2e.mjs
 
 # ポートを変えるとき（画面・テスト用サーバー・Chrome のリモートデバッグ）
-WEB_PORT=8191 PORT=8192 CHROME_PORT=9371 node examples/e2e.mjs
+WEB_PORT=8191 PORT=8192 CHROME_PORT=9371 node packages/netplay-kit/examples/e2e.mjs
 ```
 
-### 手元で複数のゲームを同時に動かす
+### 手元で全ゲームを動かす
 
-テスト用サーバーの既定のポートは 8787。ほかのゲームのテスト用サーバーと同時に動かすときは、`PORT=8788 npm run dev:server` のようにポートを変え、画面は `?server=ws://localhost:8788` を付けて開く。招待URLにも `?server=` が残るので、招待された側も同じサーバーにつながる。
+テスト用サーバーは、直下の `npm run dev:online`（`startMultiDevServer`）で、全ゲームを1つのポートで動かす。既定のポートは 8787。ほかのサーバーと同時に動かすときは、`PORT=8788 npm run dev:online` のようにポートを変え、画面は `?server=ws://localhost:8788` を付けて開く。招待URLにも `?server=` が残るので、招待された側も同じサーバーにつながる。
 
 ### テストの道具
 
 ```js
-import { createTestServer } from '../server/netplay/testing.js';
+import { createTestServer } from 'netplay-kit/server/testing.js';
 import game from '../server/src/game-definition.js';
 
 const server = createTestServer(game);              // 時刻は server.clock.now で進められる

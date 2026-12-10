@@ -53,7 +53,7 @@ web-games のゲームは、作った時期と作りがまちまちで、同じ�
 | 5 | sw-register | service worker の登録 | PWA | 必須 | 起動のときに service worker を登録する | JS・HTML の `serviceWorker.register` |
 | 6 | pwa-test | PWA のテスト | 品質 | 必須 | テストで `describePwa`（packages/test-kit）を呼び、すべての検査を通す | テストの `describePwa` があり、`pending: [...]`（まだ満たさない検査を it.todo にする）が空。**要統一** |
 | 7 | offline-font | 字体のオフライン | PWA | 推奨 | Google Fonts を読むなら、`sw.js` がその字体をキャッシュする | index.html の `fonts.googleapis` と、sw.js の `FONT_HOSTS`・`fonts.gstatic`。Google Fonts を読まなければ n/a |
-| 8 | portal-link | ゲーム一覧へのリンク | 画面の流れ | 必須 | タイトル画面に `<a class="portal-link" href="../">← ゲーム一覧</a>` がある（JS で作ってもよい） | HTML と JS の `class="…portal-link…"` と `href="../"`。タイトル画面の中にあるかまでは見ない |
+| 8 | portal-link | ゲーム一覧へのリンク | 画面の流れ | 必須 | タイトル画面に `<a class="portal-link" href="../">← ゲーム一覧</a>` がある（JS で作ってもよい）。横持ちなど高さの低い画面でタイトルが画面より長くなっても、スクロールなしで見える（`@media (max-height: …)` で `position: fixed` にして左上に置く。#75） | HTML と JS の `class="…portal-link…"` と `href="../"`。タイトル画面の中にあるかと、見える位置かは見ない（見える位置は、下の手動の確認と、スマホ縦・横の確認で見る） |
 | 9 | title | タイトル画面 | 画面の流れ | 必須 | 設定（人数・強さなど）を選んで始める画面がある | `id="screen-title"`、前からの書き方の `id="title-screen"`・`id="screen-setup"`・`id="topScreen"`・`class="title-screen"`・`function showTitle`（HTML と JS）。**要統一** |
 | 10 | help | 遊び方 | 画面の流れ | 必須 | 遊び方を、タイトル画面とプレイ中の両方から開ける | `id="open-help-title"` と `id="open-help-game"` の両方か、「遊び方」「ルール」を含む button・a が2つ以上（HTML と JS）。**要統一** |
 | 11 | feedback | 要望・不具合の報告 | 画面の流れ | 必須 | プレイ中に、要望・不具合のページ（`/feedback/`。GitHub のアカウントなしで送れる。docs/feedback.md）を新しいタブで開けるリンクがある。`?game=<フォルダ名>` でゲームを伝える。mine-blocks のように JS から開く形もよい | HTML・JS に `../feedback/?game=<フォルダ名>` がある |
@@ -119,7 +119,7 @@ node --test scripts/standards.test.mjs      # 判定と宣言の読み方のテ�
 
 人か、ブラウザでの確認が要る。標準の項目にはしていないが、ゲームを仕上げるときに見る。
 
-- 一番小さいスマホ（縦持ちなら 360×640 前後、横なら 640×360）で、スクロールなしに収まり、文字が重ならない（`screens.mjs` で数値と画像は取れるが、通すかどうかの判断は人）
+- 一番小さいスマホ（縦持ちなら 390×664、横なら 844×390。`layout-check` の大きさ。[mobile-and-layout.md](mobile-and-layout.md) は、さらに小さい 375×667・667×375 でも見る）で、スクロールなしに収まり、文字が重ならない（`screens.mjs` で数値と画像は取れるが、通すかどうかの判断は人）
 - 横向きのゲームを縦持ちで、縦向きのゲームを横で開いたときの見え方
 - 遊び方の中身がルールとして正しく、足りていて、短く控えめな文体になっている
 - CPU の強さの段階が、実際に強さの差になっている。段階は3つ（やさしい・ふつう・つよい。id は `easy`・`normal`・`strong`）にそろえ、保存された古い値や知らない値は `normalizeLevel` で3つのどれかに直す（既定は `normal`）
@@ -128,6 +128,7 @@ node --test scripts/standards.test.mjs      # 判定と宣言の読み方のテ�
 - タッチの操作（ダブルタップのズームが起きない、ドラッグとスクロールがぶつからない、押す場所が 44px 前後）
 - 結果の画面と「もう一度」の流れ、終局で操作が止まること
 - 「← ゲーム一覧」のリンクがタイトル画面の中にあり、プレイ中に誤って押されない位置にある
+- 「← ゲーム一覧」のリンクが、スマホ縦（390×664・375×667）・スマホ横（844×390・667×375）のタイトル画面で、スクロールなしに見え、ほかのボタンと重ならない（高さの低い画面では左上に固定する）
 
 ## 任意：駒やカードの動き
 

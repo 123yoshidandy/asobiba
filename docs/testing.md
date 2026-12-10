@@ -1,0 +1,96 @@
+# テストと確かめ方
+
+ゲームを足したり直したりしたら、変えた範囲を小さく確かめ、公開のあとに CI で全体を確かめる。流す道具と、結果の読み方をまとめる。標準の項目の定義は [standards.md](standards.md)、画面の崩れの見方は [mobile-and-layout.md](mobile-and-layout.md)、オンライン対戦は [online.md](online.md)。
+
+## 道具の一覧
+
+| 道具 | 何を確かめるか | 流し方（web-games の直下） |
+|---|---|---|
+| ゲームのテスト | ルール・CPU・記録からの再現・ヒント・PWA・オンライン | `npm test -w games/<名前>` |
+| 名前を挙げたゲームのテスト | 同上を、数本まとめて（1本ずつ流して、失敗を最後に集める） | `npm run test:game -- <名前>...`、全部は `npm run test:all` |
+| 直下のスクリプトのテスト | 一覧のページ・標準の判定・画面の検査の判定・サーバーの束ね方など | `node --test "scripts/**/*.test.mjs"` |
+| 標準の確認 | 必須の項目が欠けていないか、宣言の誤り | `node scripts/standards.mjs --check <名前>`（省くと全ゲーム）。表の作り直しは `node scripts/standards.mjs` |
+| ゲームをまたぐ確認 | キャッシュ・保存の名前が重ならない、写しが元と同じ、入口の情報がそろう、標準の必須 | `node scripts/check-games.mjs`（`--skip-standards` で標準を省く） |
+| 共通部品の写しの確認 | 手で直されていないか、元と同じか | `node packages/<部品>/scripts/sync.mjs check --all`（[architecture.md](architecture.md)） |
+| 画面の検査 | はみ出し・主要なボタン・開始・BGM・エラー | `node scripts/layout-check.mjs <名前>`（[mobile-and-layout.md](mobile-and-layout.md)） |
+| オンラインの通し試験 | 2人分の画面で、部屋・開始・数手・再読み込み・退出 | `node scripts/online-e2e.mjs <名前> --moves 6 --shots <フォルダ>` |
+| CPU の強さの測定 | 強さどうしの勝率、止まらず終わるか、速さ | `npm run cpu-match -w games/<名前>`（古い書き方は `sim`・`bench:cpu`） |
+| 公開物の組み立て | `_site/` ができ、先読みのファイルがそろう | `node scripts/build-site.mjs` |
+
+**コミットの前に、テストの終了コードを見る。** `npm test | grep ...` のようにパイプを挟むと、失敗が見えなくなる。`standards.mjs`・`sync.mjs` は、1度に1ゲームずつ渡す（複数を並べると最後の1本しか見ないものがある）。何本も流すときは、`for` で1本ずつ流して終了コードを見る。
+
+## ゲームのテスト（Vitest）
+
+- 場所は `games/<名前>/test/`。設定は `vitest.config.js`（`testTimeout: 60000`。先読みの重いテストが CI で時間切れにならないように）
+- 盤面や手札を、短い記法やテスト用の関数から作る道具を `test/helpers.js` に用意する。状態を直接書き換えて、見たい場面を作る
+- **シードは必ず固定する。** 固定しないテストは、まれに失敗する
+- 確かめておくこと：
+  - 同じシードなら同じ盤面・同じ展開になる
+  - 操作の記録から、同じ結果を再現できる（`describe('記録からの再現', …)` にまとめる。標準の `replay-test`）
+  - 断った操作で、状態が変わらない
+  - ビューに、隠すべき情報（相手の手札、山札の並び、シード）が入らない
+  - CPU だけの試合が、人数とシードを変えても最後まで進む
+  - ヒントの手だけを打っても、最後まで進む（`test/hint.test.js`）
+- 機能（拡張など）を足すたびに、足した部分のテスト、CPU どうしの試合が最後まで進むか、足したもの全部を使った試合で全部が使われるか、記録の再現、の4つを確かめる
+- ランダムな操作で長く回して不変条件（ブロックが重ならない、範囲を出ない）を調べるファズも役に立つ
+- 共通の検査は `packages/test-kit`：
+  - `describePwa(publicDir)`：manifest・先読み・アイコンの大きさ・HTML のリンク（標準の `pwa-test`。`test/pwa.test.js`）
+  - `testOnline({ definition, suggest })`：オンライン対戦の通し（`test/online.test.js`。[online.md](online.md)）
+  - パズルは puzzle-kit の `testPuzzleType`・`testReplay`・`testRace`
+- 共通の部品（`packages/<部品>`）を変えたら、それを使う全ゲームのテストを流す。CI は `scripts/changed-games.mjs` で選ぶ
+
+## 標準と、ゲームをまたぐ確認
+
+- `standards.mjs --check` は、必須の項目の欠けと宣言の誤りを1行ずつ出し、あれば終了コード 1。判定はファイルの文字列を見るだけなので、誤ることがある（誤りは判定か宣言を直す）
+- ゲームを直したら、`node scripts/standards.mjs` で `docs/standards-status.md` を作り直して、一緒にコミットする（表は手で直さない）
+- `check-games.mjs` は、service worker のキャッシュの名前と localStorage の名前の頭がゲームどうしで重ならないこと、ほかのゲームのキャッシュを消さないこと、入口の情報（人数・原題・ジャンル）、sound・motion・help-tabs の写しが元と同じこと、標準の必須の項目を見る
+
+## ヘッドレス Chrome での画面の確かめ
+
+ロジックのテストが全部通っても、見た目の違和感（記号が一瞬消える、前の盤面が見える、文字が重なる）は捕まらない。画面を変えたら、画像と数値の両方で確かめる。
+
+- 道具は `packages/netplay-kit/tools/chrome.mjs`（依存なし。Node 22 標準の WebSocket で DevTools Protocol を直接使う）。`launchChrome({ port })`・`openPage`・`eval`・`waitFor`・`shot`・`createChecklist`。確認用のスクリプトはリポジトリに入れず、作業用の場所に置く
+- 画面の大きさ：縦 375×667（バーが出た状態で約 375×548）・390×664、横 667×375・844×390、PC 1280×800。`Emulation.setDeviceMetricsOverride` で指定する（`--window-size` は幅が合わないことがある）。スマホの表示では、中身が画面より大きいと縮小表示になり `innerWidth` も広がるので、指定した大きさと比べる
+- **画像は必ず見る。** 全項目が OK でも、文字の重なり・小ささ・スクロール位置・絵とゲームの食い違いは、画像でしか分からない
+- **数値でも確かめる。** はみ出し（`scrollHeight - clientHeight === 0`・`scrollWidth <= clientWidth`）、ボタンが画面内にあり他の要素と重ならないか（`getBoundingClientRect`）、要素の数、止まるべきときに止まるか。`pageerror` と `console.error` が 0 件であること。結果は OK / NG の一覧で出す
+- 状況は遊んで再現せず、内部から作る：ページの中で `import('./js/game.js')` して状態を書き換える、ゲームの関数を直接呼ぶ。`window.__app`（標準の `debug-hook`）から状態を見る
+- ランダムな状態のまま撮ると、思わぬ画面が重なる。localStorage でシードや設定を固定する。アニメーションの途中は暗く・小さく写るので、少し待って撮る
+- pointer のイベントで受けているボタンは `click()` で押せない。画面のコントローラーに直接送る。ドラッグのような本物の入力が要る操作は、`Input.dispatchMouseEvent` で送る
+- 外部の読み込み：Google Fonts が詰まって、読み込みが終わらないことがある。`localhost` 以外を `Network.setBlockedURLs` で止めて、代わりの字体で確かめる。Service Worker が入ったあとは `Network.setBypassServiceWorker` も併せる
+- 落とし穴：
+  - 古い JS をキャッシュして、直したのに直っていないように見える → `Network.setCacheDisabled`
+  - 古いスクリーンショットを最新と見間違える → ファイルの日時を確かめるか、毎回名前を変える
+  - 文言で判定する確認スクリプトは、文言を変えると動かなくなる → id や data 属性で判定する
+  - ヘッドレスでも音は鳴る → `launchChrome` は既定で `--mute-audio`（音を確かめるときだけ `{ mute: false }`）
+  - 検証用の Chrome は、作業用のプロファイルで起動し、`try` / `finally` で必ず閉じる。終わったら `pgrep -fl 'user-data-dir=.*<作業用の名前>'` で残りを確かめる。「ポートが使用中」と出たら、別のポートへ逃げる前に、残った Chrome を確かめる
+  - macOS には `timeout` コマンドがない
+
+### ポート
+
+- 既定のポートを決め打ちしない。起動する前に `lsof -nP -iTCP:<port> -sTCP:LISTEN` で空きを確かめる。画面の配信・テスト用サーバー（既定 8787）・Chrome のデバッグ（既定 9333）は、環境変数か引数で変えられる
+- 8080 は、手元で遊ぶときに使うので、検証では避ける
+- 自分が起動したサーバーと Chrome は、終わったら止める（`kill $(lsof -t -nP -iTCP:<port> -sTCP:LISTEN)`）
+
+## layout-check と online-e2e
+
+- layout-check は、直したゲームだけを、ゲームの向きのスマホの大きさで流す（数秒）。全ゲームを3つの大きさで流すのは CI。結果の見方は [mobile-and-layout.md](mobile-and-layout.md)
+- online-e2e は、空いているポートで手元のサーバーと画面の配信を立て、ヘッドレス Chrome の2ページ（`localhost` と `127.0.0.1`。参加情報が混ざらない）で、部屋の作成・一覧からの参加・開始・数手・再読み込みで同じ席・退出・ページのエラーなしを確かめて、全部止める。`--finish` を付けると終局まで打ち、記録（[user-stats.md](user-stats.md)）に両方の結果が入ったかも見る。NG があれば終了コード 1
+- 手で遊ぶときは `npm run dev:online`（全ゲームのテスト用サーバー）に、`?server=ws://localhost:<ポート>` でつなぐ。手元のサーバーではメッセージがほぼ同時に届くが、AWS では時間差があるので、届く順番に頼る画面は本番でも確かめる
+
+## CI の流れ
+
+どれも main へのプッシュで動く。**テストと画面の検査が失敗しても、公開は止まらない**（個人用のリポジトリなので、CI は知らせるだけ）。
+
+| ワークフロー | 役割 | 所要時間の目安 |
+|---|---|---|
+| Test（`test.yml`） | 3つの仕事に分かれる。`checks`：ゲームをまたぐ確認・標準の必須・直下のスクリプトのテスト・写しの確認（sound・clock・motion・random・pwa・help-tabs）。`plan`：流すゲームと共通の部品を選び、8個ごとに1つ、最大8つの仕事に分ける。`test`：分けた仕事を並列で流す。プルリクエストでも動く。同じブランチの古い実行は取りやめる | 変更の範囲による。新しいゲームの追加だけなら数分。共通の部品（音のエンジン・netplay-kit など）を変えて全部を流すときは、分けた並列で5〜10分の見込み（分ける前は約40分） |
+| Layout Check（`layout-check.yml`） | `_site/` を集め、全ゲームを3つの大きさで、4つに分けて画面の検査。結果の表をジョブの概要に出し、失敗した画面の PNG を artifact に残す | 約3〜4分（上限 15分） |
+| Pages（`pages.yml`） | `check-games.mjs --skip-standards` のあと `_site/` を集め、GitHub Pages に載せる。キャッシュや保存の名前が重なるなど、サイトが壊れる問題があれば止める | 約1分 |
+| Deploy Server（`deploy-server.yml`） | `server/`・netplay-kit のサーバー側・`games/*/server/`・ゲームのロジックが変わったときだけ、サーバーを `sam deploy`。デプロイ用のロールの Secret がないあいだは飛ばす。同時に2つは動かさない | 約4〜6分 |
+
+そのほか、`feedback-to-issues.yml`（30分おきに、要望・不具合を Issue にする。[feedback.md](feedback.md)）と、`deck-search.yml`（毎週、ポケモンカードゲームのデッキ探索）がある。
+
+- Test の `plan` は、前に流れきった実行のコミットと比べて、流すものを選ぶ（`scripts/changed-games.mjs`）。共通の部品を変えると、それを依存に書くか、テストで import しているゲームも流れる。直下の `package.json` が変わったら全部、`package-lock.json` はワークスペース以外の依存が変わったときだけ全部（新しいゲームの登録だけなら流さない）。直下の `scripts/` の変更は、ゲームのテストを流さない（`checks` の中のスクリプトのテストで見る）。比べる元がないときは全部流す
+- 流すものが多いときの仕事の分け方は `scripts/test-shards.mjs`（名前の順に1つずつ配る）
+- 失敗したら、Actions のログと、Layout Check の artifact（PNG）を見る。直したあと、手元で同じ道具を、そのゲームだけ流して確かめる
+- 公開の確認は、プッシュのあと Pages の完了を待ってから、`https://123yoshidandy.github.io/asobiba/<名前>/` を開く

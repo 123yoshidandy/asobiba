@@ -1,21 +1,23 @@
 # あそびば（asobiba）
 
-ブラウザで遊ぶゲームの作品集です。
+ブラウザで遊ぶゲーム170本あまりの作品集です。公開のページは https://123yoshidandy.github.io/asobiba/ です（GitHub のリポジトリ名は asobiba）。
 
 ## 構成
 
-- `games/<名前>/` … ゲームごとのフォルダ。それぞれに `package.json`・`public/`（公開するファイル）・`test/` があります
+- `games/<名前>/` … ゲームごとのフォルダ。それぞれに `package.json`・`public/`（公開するファイル）・`test/` があります。オンライン対戦のあるゲームは `server/src/`（ゲームの定義）も持ちます
 - `packages/` … 複数のゲームで使う共通の部品。画面で動くコードは、ビルドの仕組みがないので、ゲームごとに写しを持っています
   - `netplay-kit` … オンライン対戦（サーバー側と、画面側の写しの元）
-  - `sound` … BGM の再生エンジン（各ゲームの写しの元）と、曲の検査
-  - `test-kit` … テストの道具（PWA の検査 `describePwa`。全ゲームのテストが使う）
+  - `sound` … BGM と効果音の再生エンジン（各ゲームの写しの元）と、曲の検査
+  - `test-kit` … テストの道具（PWA の検査 `describePwa`・オンライン対戦の検査 `testOnline`。全ゲームのテストが使う）
+  - `motion`・`random`・`pwa`・`help-tabs`・`clock`・`puzzle-kit` … 動き・シード付きの乱数・service worker・遊び方のタブ・対局時計・論理パズルの部品（[docs/architecture.md](docs/architecture.md) の「共通部品の写し」）
+- `server/` … オンライン対戦と記録などのサーバー（AWS SAM）。全ゲームで1つ
 - `scripts/` … テストや公開、決まりと画面の検査の道具
-- `docs/` … ゲームの標準（[standards.md](docs/standards.md)・[standards-status.md](docs/standards-status.md)）や計画などの文書
+- `docs/` … 開発の文書。ゲームを足す・直すときに読むものは、[docs/README.md](docs/README.md) から選べます（ゲームの標準は [standards.md](docs/standards.md)・[standards-status.md](docs/standards-status.md)）
 
 ## 使い方
 
 ```sh
-npm install                          # 直下で1回だけ
+npm ci                               # 直下で1回だけ（Node.js 22）
 npm test -w games/no-thanks          # 1つのゲームのテスト
 npm run test:game -- no-thanks katan # 名前を挙げたゲームのテスト
 npm run test:all                     # 全ゲームのテスト
@@ -28,7 +30,7 @@ node --test "scripts/**/*.test.mjs"  # 直下のスクリプトのテスト（�
 
 ## ゲームの標準
 
-全ゲームの完成度をそろえるための項目（タイトル画面・遊び方・BGM の ON/OFF・PWA のテストなど）を [docs/standards.md](docs/standards.md) に、各ゲームの達成状況の表を [docs/standards-status.md](docs/standards-status.md) にまとめています。ゲームを足したり直したりしたら、標準を満たすようにします。
+全ゲームの完成度をそろえるための項目（タイトル画面・遊び方・サウンドの ON/OFF・PWA のテストなど）を [docs/standards.md](docs/standards.md) に、各ゲームの達成状況の表を [docs/standards-status.md](docs/standards-status.md) にまとめています。ゲームを足したり直したりしたら、標準を満たすようにします。
 
 ```sh
 node scripts/standards.mjs                  # docs/standards-status.md を作り直す（手で直さない）
@@ -39,7 +41,7 @@ node scripts/standards.mjs --check katan    # 必須の項目が欠けていれ�
 
 ### 画面の検査
 
-ヘッドレス Chrome でゲームを開き、はみ出し・主要なボタン（「← ゲーム一覧」・BGM の切り替え・開始・遊び方）・開始・BGM・エラーを確かめます（`scripts/layout-check.mjs`。決まりと閾値は standards.md の「ブラウザでの画面の検査」）。
+ヘッドレス Chrome でゲームを開き、はみ出し・主要なボタン（「← ゲーム一覧」・サウンドの切り替え・開始・遊び方）・開始・BGM・エラーを確かめます（`scripts/layout-check.mjs`。決まりと閾値は standards.md の「ブラウザでの画面の検査」）。
 
 ```sh
 node scripts/layout-check.mjs abalone azul   # 手元：指定したゲームを、ゲームの向きのスマホの大きさだけで
@@ -70,36 +72,35 @@ node scripts/build-site.mjs   # _site/ に集める（_site/<名前>/ と、ゲ�
 - `pages.yml`：main へのプッシュで、`_site/` を集めて GitHub Pages に載せます（リポジトリの設定で、Pages の公開元を GitHub Actions にしておく）。集める前に `check-games.mjs --skip-standards` を流し、キャッシュや保存の名前が重なるなど、サイトが壊れる問題があれば止めます
 - 3つは別々に流れます。テスト・標準の必須の項目・画面の検査が失敗しても、公開は止まりません
 
-## 前からの7本（オンライン対戦あり）
+## オンライン対戦
 
-もとは単独のリポジトリで公開していた7本も、ここに入っています：dominion・katan・lucky-numbers・mine-blocks・panel-de-pon・pokemon-card-game・wordle。
+オンライン対戦のあるゲームは、`games/<名前>/server/src/` に、ゲームの定義（`game-definition.js`）と、1ゲームだけを受け持つ入口（`handler.js`）を持ちます。サーバーは全ゲームで1つ（スタック `web-games-online`、東京リージョン）で、直下の `server/`（AWS SAM。API Gateway の WebSocket・Lambda・DynamoDB）が、つながったゲームの定義を読み込みます。
 
-- オンライン対戦のサーバー（AWS SAM。API Gateway の WebSocket・Lambda・DynamoDB）を、今はゲームごとに持っています（`games/<名前>/server/`）
-- 保存の名前（localStorage）は、もとの公開先と同じです（新しい公開先には、もとのデータは引き継がれません）
+- 作りと決まりは [docs/online.md](docs/online.md)、サーバーを1つにまとめた経緯と AWS の手順は [docs/server-merge.md](docs/server-merge.md)、部品の仕様は [packages/netplay-kit/README.md](packages/netplay-kit/README.md)
+- 前から単独のリポジトリで公開していた7本（dominion・katan・lucky-numbers・mine-blocks・panel-de-pon・pokemon-card-game・wordle）も、ここに入っています。保存の名前（localStorage）は、もとの公開先と同じです（新しい公開先には、もとのデータは引き継がれません）。この7本の `games/<名前>/server/` には、まとめる前のスタック用の `template.yaml`・`samconfig.toml` と、1ゲームだけの `dev-server.js` が残っています。今の配備は、下の1つのスタックです
 
 ### サーバーのスクリプト
 
-直下で、`-w games/<名前>` を付けて実行します。
+直下で実行します（`-w games/<名前>` は付けません）。
 
 ```sh
-npm run dev:server -w games/katan      # 手元のテスト用サーバー（ws://localhost:8787。PORT=8788 などで変えられる）
-npm run build:server -w games/katan    # Lambda 用に esbuild でまとめる（games/katan/server/dist/handler.mjs）
-AWS_PROFILE=<プロフィール> npm run deploy:server -w games/katan   # まとめて sam deploy（スタック katan-online）
+npm run dev:online                                 # 手元のテスト用サーバー。全ゲームを1つのポートで（ws://localhost:8787。PORT=8788 などで変えられる）
+npm run build:server                               # Lambda 用に esbuild でまとめる（scripts/build-server.mjs。出力は server/dist/）
+AWS_PROFILE=<プロフィール> npm run deploy:server   # build:server のあと、server/ で sam deploy
 ```
 
-- `deploy:server` は、ゲームのフォルダで `cd server && sam deploy` します（`samconfig.toml` はゲームごと）
-- サーバーの自動デプロイ（GitHub Actions）は、まだ置いていません。もとのリポジトリのワークフローが動いています
-- 7本のサーバーを1つのスタックにまとめる計画は `docs/server-merge.md`
+- 配備は、手元から `npm run deploy:server` するか、`deploy-server.yml`（main へのプッシュで動く。サーバーと、サーバーが読み込むゲームのロジックが変わったときだけ）に任せます
+- 配備したら、出力の `WebSocketUrl` を各ゲームの `public/js/online-config.js` の `DEPLOYED_SERVER_URL` に書きます（`scripts/set-online-url.mjs`）
+- 手元の画面は、`?server=ws://localhost:<ポート>` で、テスト用サーバーにつなげます
 
 ### netplay-kit（オンライン対戦の共通部品）
 
-- サーバー側は、各ゲームが `packages/netplay-kit/server/` を `netplay-kit/server/*.js` として import します（写しは持ちません）。netplay-kit を直すと、7本のサーバーがすぐ新しい版になるので、7本のテストを流します
+- サーバー側は、各ゲームが `packages/netplay-kit/server/` を `netplay-kit/server/*.js` として import します（写しは持ちません）。netplay-kit を直すと、使っているゲームのサーバーがすぐ新しい版になるので、使っているゲームのテストを流します（CI は自動で流します）
 - 画面側は、ビルドの仕組みがないので、各ゲームに写しを持たせています（`public/js/netplay/` か `js/netplay/`）。写しを新しくするときは `node packages/netplay-kit/scripts/sync.mjs games/<名前>`、手で直されていないかは `node packages/netplay-kit/scripts/sync.mjs check games/<名前>` で確かめます（版は各ゲームの `netplay-kit.lock.json`）
 
-### sound（BGM の再生エンジン）
+### sound（BGM と効果音のエンジン）
 
-- 曲は各ゲームが持ちます（`public/js/sound/bgm.js`。wordle は `js/sound/bgm.js`）。ゲームの `js/music.js` が曲を流し、タイトル画面と遊ぶ画面の BGM のボタンで ON/OFF を切り替えます
-- 再生エンジン（`engine.js`・`engine.mjs`）は、ビルドの仕組みがないので、各ゲームに写しを持たせています。元は `packages/sound/src/` で、写しを新しくするときは `node packages/sound/scripts/sync.mjs <名前>` で同期します（記録は各ゲームの `sound.lock.json`）
+- 曲は各ゲームが持ちます（`public/js/sound/bgm.js`。`public/` がないゲームは `js/sound/bgm.js`）。ゲームの `js/music.js` が曲を流し、タイトル画面と遊ぶ画面の「サウンド」のボタン（`.sound-toggle`）1つで、BGM と効果音をまとめて ON/OFF します。入口のページの「設定」で、サウンドの初期値を「オフ」にできます（ゲームごとの保存がないときだけ効きます）
+- 再生エンジン（`engine.js`・`engine.mjs`）と共通の効果音（`effects.js`）は、ビルドの仕組みがないので、各ゲームに写しを持たせています。元は `packages/sound/src/` で、写しを新しくするときは `node packages/sound/scripts/sync.mjs <名前>` で同期します（記録は各ゲームの `sound.lock.json`）
 - 曲の検査（`npm test -w packages/sound`・`node packages/sound/tools/lint-songs.mjs`）は、曲を持つすべてのゲームの曲を読みます。曲を直したときも packages/sound のテストを流します
-- panel-de-pon は、自前の BGM（`sound.js`）を持ち、このエンジンは使いません（lucky-numbers・mine-blocks は 2026-11-28 にこのエンジンへ移した）
 - 詳しくは `packages/sound/README.md`
