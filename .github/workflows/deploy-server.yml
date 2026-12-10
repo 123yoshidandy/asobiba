@@ -20,7 +20,7 @@ on:
       - 'packages/netplay-kit/server/**'
       - 'games/*/server/**'
       - 'games/*/public/js/**'
-      # paths は {a,b} の書き方を使えないので、1行ずつ並べる。下の「Check bundle inputs」の手順の正規表現と同じものにする
+      # paths は {a,b} の書き方を使えないので、1行ずつ並べる。サーバーの入力との突き合わせは scripts/server-inputs.mjs（「Check bundle inputs」の手順とテスト）
       - '!games/*/public/js/netplay/**'
       - '!games/*/public/js/sound/**'
       - '!games/*/public/js/main.js'
@@ -160,16 +160,11 @@ jobs:
       - name: Build server
         run: npm run build:server
 
-      # 束ねた出力には、元のファイルを示す「// games/<名前>/public/js/<ファイル>」の注記が残る
-      # on.push.paths で外した画面だけのファイルが入り込んでいたら、そのファイルの変更ではデプロイが動かないので、警告する
-      # （デプロイは止めない。直すのは on.push.paths のほう）
+      # esbuild の metafile から「サーバーが読む入力」の一覧を出し、on.push.paths の引き金になっているかを確かめる（scripts/server-inputs.mjs）
+      # サーバーが読むのに引き金から外れているファイルがあれば、そのファイルの変更ではデプロイが動かないので、警告する（デプロイは止めない）
+      # （直すのは on.push.paths のほう。手元では node scripts/server-inputs.mjs --report で、余分に入っているファイルも見られる）
       - name: Check bundle inputs
-        run: |
-          leaked=$(grep -rhoE '^// games/[^/]+/(public/js/((netplay|sound)/.*|(main|online-config|music|game-controller|ui|art|help|animator|storage|board-view|sound)\.js))$' server/dist | sort -u || true)
-          if [ -n "$leaked" ]; then
-            echo "::warning::on.push.paths で外したファイルがサーバーに入っています。deploy-server.yml の paths を直してください:"
-            echo "$leaked"
-          fi
+        run: node scripts/server-inputs.mjs --warn
 
       # GitHub 用のロールにできるのは、CloudFormation 用のロール（web-games-cfn-deploy）を渡して変更セットを作ることと、
       # 成果物を共有のバケットの web-games-online/ の下に置くことだけ

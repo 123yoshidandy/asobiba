@@ -45,7 +45,7 @@ export async function buildServer({ outdir = join(root, 'server', 'dist') } = {}
     }
     const games = onlineGames();
     const missing = games.filter((name) => !chunkOf.has(name));
-    return { outdir, games, chunkOf, missing };
+    return { outdir, games, chunkOf, missing, metafile: result.metafile };
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
