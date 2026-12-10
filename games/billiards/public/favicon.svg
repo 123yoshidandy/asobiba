@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100">
+  <defs><clipPath id="c9"><circle r="17"/></clipPath></defs>
+  <rect x="1" y="1" width="98" height="98" rx="18" fill="#6b3f21"/>
+  <rect x="9" y="9" width="82" height="82" rx="10" fill="#1b7a55"/>
+  <circle cx="17" cy="17" r="9" fill="#0c0c0c"/>
+  <circle cx="83" cy="17" r="9" fill="#0c0c0c"/>
+  <g transform="translate(60 38)"><circle r="17" fill="#f6f3ea"/>
+    <g clip-path="url(#c9)"><rect x="-17" y="-9.5" width="34" height="19" fill="#f1c232"/></g>
+    <circle r="8.6" fill="#fbfaf4"/><text y="4.8" text-anchor="middle" font-size="12.5" font-weight="800" font-family="system-ui,sans-serif" fill="#1b1b1b">9</text>
+    <circle r="17" fill="none" stroke="#00000066" stroke-width="1.5"/>
+    <ellipse cx="-7" cy="-9" rx="5" ry="3" fill="#ffffff77" transform="rotate(-35 -7 -9)"/></g>
+  <g transform="translate(33 71)"><circle r="14" fill="#f6f3ea" stroke="#00000066" stroke-width="1.5"/>
+    <ellipse cx="-5" cy="-5.5" rx="4.4" ry="2.8" fill="#ffffffaa" transform="rotate(-35 -5 -5.5)"/></g>
+  <path d="M42 61L52 52" stroke="#ffffffcc" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="3 3"/>
+</svg>

@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#0c3b2b">
+    <title>ビリヤード</title>
+    <link rel="icon" href="favicon.svg" type="image/svg+xml">
+    <link rel="icon" href="favicon.png" type="image/png" sizes="64x64">
+    <link rel="apple-touch-icon" href="apple-touch-icon.png">
+    <link rel="manifest" href="manifest.webmanifest">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black">
+    <meta name="apple-mobile-web-app-title" content="ビリヤード">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800&display=swap">
+    <link rel="stylesheet" href="./css/style.css">
+</head>
+<body>
+    <main id="app">
+        <!-- タイトル画面 -->
+        <section id="screen-title" class="screen">
+            <div class="title-art" id="title-art" aria-hidden="true"></div>
+            <h1 class="logo">ビリヤード</h1>
+            <p class="subtitle">NINE-BALL</p>
+            <div class="setup">
+                <div class="setup-row"><span class="setup-label">CPU</span>
+                    <div id="level" class="segmented" role="radiogroup" aria-label="CPU の強さ">
+                        <button type="button" role="radio" data-level="easy">やさしい</button>
+                        <button type="button" role="radio" data-level="normal">ふつう</button>
+                        <button type="button" role="radio" data-level="strong">つよい</button>
+                    </div>
+                </div>
+                <label class="check"><input type="checkbox" id="assist"><span>狙いの補助線を出す</span></label>
+                <div class="buttons">
+                    <button id="start" class="btn primary">ゲーム開始</button>
+                    <button id="resume" class="btn secondary" hidden>続きから</button>
+                    <!-- オンライン対戦の接続先がないとき（デプロイ前の公開ページ）は隠す -->
+                    <button type="button" id="online-button" class="btn secondary" hidden>オンラインで遊ぶ</button>
+                </div>
+                <div class="title-links">
+                    <button id="open-help-title" class="icon-btn" aria-label="遊び方" title="遊び方"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.2 9a2.8 2.8 0 0 1 5.5.8c0 1.8-2.7 2.2-2.7 3.7"/><path d="M12 16.5h.01"/></svg></button>
+                    <button type="button" class="icon-btn sound-toggle" aria-pressed="true" aria-label="サウンド" title="サウンド"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/><path class="sound-off" d="M3 3l18 18"/></svg></button>
+                    <a class="icon-btn portal-link" href="../" aria-label="ゲーム一覧" title="ゲーム一覧"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></a>
+                </div>
+            </div>
+        </section>
+
+        <!-- ゲーム画面 -->
+        <section id="screen-game" class="screen" hidden>
+            <div class="topbar">
+                <button id="home" class="icon-btn" aria-label="ホーム" title="ホーム">
+                    <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg>
+                </button>
+                <span id="turn-info" class="turn-info"></span>
+                <button type="button" id="hint" class="icon-btn" aria-label="ヒント" title="おすすめの手">
+                    <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/></svg>
+                </button>
+                <button type="button" id="open-log" class="icon-btn" aria-label="履歴" title="履歴">
+                    <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r=".6" fill="currentColor"/><circle cx="4" cy="12" r=".6" fill="currentColor"/><circle cx="4" cy="18" r=".6" fill="currentColor"/></svg>
+                </button>
+                <button type="button" class="icon-btn sound-toggle" aria-pressed="true" aria-label="サウンド" title="サウンド"><svg class="line-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/><path class="sound-off" d="M3 3l18 18"/></svg></button>
+                <button id="open-help-game" class="icon-btn" aria-label="遊び方" title="遊び方">
+                    <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17.2v.1"/></svg>
+                </button>
+                <a class="icon-btn feedback-link" href="../feedback/?game=billiards" target="_blank" rel="noopener" aria-label="要望・不具合" title="要望・不具合"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-7 12h-2v-2h2v2zm0-4h-2V6h2v4z"/></svg></a>
+            </div>
+            <div id="stage" class="stage">
+                <canvas id="table" class="table" aria-label="ビリヤード台"></canvas>
+                <div id="callout" class="callout" role="status" aria-live="polite"></div>
+            </div>
+            <div id="side" class="side">
+                <div id="scores" class="scores"></div>
+                <div id="status" class="status" role="status" aria-live="polite"></div>
+                <div class="controls">
+                    <div id="spin" class="spin" role="group" aria-label="手球を打つ位置（打点）">
+                        <button type="button" data-spin="1" aria-pressed="false"></button>
+                        <button type="button" data-spin="0" aria-pressed="true"></button>
+                        <button type="button" data-spin="-1" aria-pressed="false"></button>
+                    </div>
+                    <div class="shoot-row">
+                        <div class="aimfine" role="group" aria-label="向きの微調整">
+                            <button type="button" id="aim-left" class="btn-aim" aria-label="向きを左へ少し">◀</button>
+                            <span class="aimfine-label">向き</span>
+                            <button type="button" id="aim-right" class="btn-aim" aria-label="向きを右へ少し">▶</button>
+                        </div>
+                        <div id="power" class="gauge" role="slider" tabindex="0" aria-label="強さ" aria-valuemin="1" aria-valuemax="100" aria-valuenow="55">
+                            <div id="power-fill" class="gauge-fill"></div>
+                            <span id="power-hint" class="gauge-hint" hidden></span>
+                            <span class="gauge-label">強さ <b id="power-value">55</b></span>
+                        </div>
+                        <button type="button" id="shoot" class="btn primary shoot">打つ</button>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- 履歴（新しい順） -->
+    <dialog id="log-dialog" class="sheet">
+        <h2 tabindex="-1" autofocus>履歴</h2>
+        <ol id="log" class="log-list"></ol>
+        <div class="buttons"><button class="btn secondary close">閉じる</button></div>
+    </dialog>
+
+    <!-- 結果 -->
+    <dialog id="result" class="sheet">
+        <h2 id="result-title" tabindex="-1" autofocus></h2>
+        <p id="result-detail" class="result-detail"></p>
+        <div class="buttons">
+            <button id="look" class="btn ghost">台を見る</button>
+            <button id="again" class="btn primary">もう一度</button>
+        </div>
+        <div class="buttons"><button id="result-home" class="link">ホーム</button></div>
+    </dialog>
+
+    <!-- 遊び方 -->
+    <dialog id="help" class="sheet help">
+        <div class="help-body" data-help-tabs>
+            <h2 tabindex="-1" autofocus>遊び方</h2>
+            <h3 data-tab="目的">目的</h3>
+            <p>ナインボールは、<strong>手球</strong>（白）で、1〜9番のボールを打ってポケットに落とす2人用のゲームです。<strong>9番を落とした方が勝ち</strong>です。</p>
+            <div data-pic="rack"></div>
+            <p>最初の1打（ブレイク）は、三角に並んだボールに当てて散らします。手球は、薄い線（ヘッドストリング）より手前の好きな所に置けます。</p>
+            <h3 data-tab="当てる順">当てる順</h3>
+            <p>手球は、まず<strong>台にある最小の番号のボール</strong>に当てます（最初は1番）。そのあとは、どのボールをどう動かして落としてもかまいません。</p>
+            <div data-pic="first"></div>
+            <p>9番は、最小の番号に先に当てていれば、<strong>どんな入り方でも勝ち</strong>です（1番で押し出して入れてもよい）。</p>
+            <div data-pic="nine"></div>
+            <h3 data-tab="続ける・交代">続ける・交代</h3>
+            <p>正しく当てて、ボールを1つでも落とせたら、<strong>続けて打てます</strong>。何も落とせなかったら、相手の番です。</p>
+            <div data-pic="pot"></div>
+            <h3 data-tab="ファウル">ファウル</h3>
+            <p>次のどれかをすると<strong>ファウル</strong>です。相手は、手球を台の<strong>好きな所に置いて</strong>打てます（フリーボール）。</p>
+            <ul class="help-list">
+                <li>手球が、どのボールにも当たらなかった</li>
+                <li>最小の番号でないボールに、先に当たった</li>
+                <li>手球がポケットに落ちた</li>
+            </ul>
+            <div data-pic="foul"></div>
+            <p>ファウルのときに落ちたボールは、落ちたままです。ただし<strong>9番が落ちたときは勝ちにならず</strong>、台の上（三角の先頭の位置）に戻します。</p>
+            <h3 data-tab="狙い方">狙い方</h3>
+            <p>手球から狙う向きを、台をなぞって決めます。細かい調整は「◀ ▶」で。<strong>狙いの補助線</strong>が、最初に当たる位置（白い輪）と、当たったあとのボールの向きを示します。</p>
+            <div data-pic="aim"></div>
+            <ul class="help-list">
+                <li><strong>黄色の線</strong>：当たったボールが進む向き。この線の先にポケットがあれば、落とせます</li>
+                <li><strong>白い矢印</strong>：当たったあとの手球の向き</li>
+                <li>右上か左上の丸い窓は、当たる所を大きく見せる拡大鏡です</li>
+            </ul>
+            <h3 data-tab="打点・強さ">打点と強さ</h3>
+            <p>手球のどこを打つか（打点）を選べます。<strong>強さ</strong>は、ゲージを左右になぞって決め、「打つ」で打ちます。</p>
+            <div data-pic="spin"></div>
+            <ul class="help-list">
+                <li><strong>フォロー</strong>（上）：当たったあとも、手球が前へ進みます</li>
+                <li><strong>ストップ</strong>（中）：真っ直ぐ当てると、手球がその場で止まります</li>
+                <li><strong>ドロー</strong>（下）：当たったあと、手球が手前へ戻ります</li>
+            </ul>
+            <h3 data-tab="画面">画面の操作</h3>
+            <ul class="help-list">
+                <li><strong>狙う</strong>：台を押す（なぞる）と、手球からその向きに狙います。「◀ ▶」で少しずつ回せます</li>
+                <li><strong>手球を置く</strong>：ブレイクとファウルのあとは、手球をドラッグして置きます（置けない所は赤い輪）</li>
+                <li><strong>ヒント</strong>：電球のボタンで、おすすめの狙い・強さ・打点と、狙うボールとポケットを示します</li>
+                <li>上の欄に、お互いが落としたボールと、次に最初に当てるボールが出ます</li>
+            </ul>
+        </div>
+        <div class="buttons"><button class="btn secondary close">閉じる</button></div>
+    </dialog>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+    <script type="module" src="./js/music.js"></script>
+    <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/help-tabs/help-tabs.js"></script>
+</body>
+</html>

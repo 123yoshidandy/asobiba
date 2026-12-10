@@ -1,0 +1,36 @@
+{
+  "name": "billiards",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "cpu-match": "node scripts/cpu-match.mjs"
+  },
+  "portal": {
+    "original": "Nine-ball",
+    "aliases": [
+      "ビリヤード",
+      "ナインボール",
+      "玉突き",
+      "ポケット"
+    ],
+    "genres": [
+      "スポーツ"
+    ],
+    "minutes": [
+      5,
+      15
+    ],
+    "weight": 2
+  },
+  "standards": {
+    "orientation": "any",
+    "skip": {
+      "undo": "1打ごとに結果が決まり、打ち直せると狙いを何度でも試せて勝負にならない（打つ前の狙いは、補助線とヒントで確かめられる）"
+    }
+  },
+  "dependencies": {
+    "netplay-kit": "*"
+  }
+}
