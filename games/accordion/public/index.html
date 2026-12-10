@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#7a2f3b">
+    <title>アコーディオン</title>
+    <link rel="icon" href="favicon.svg" type="image/svg+xml">
+    <link rel="icon" href="favicon.png" type="image/png" sizes="64x64">
+    <link rel="apple-touch-icon" href="apple-touch-icon.png">
+    <link rel="manifest" href="manifest.webmanifest">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black">
+    <meta name="apple-mobile-web-app-title" content="アコーディオン">
+    <link rel="stylesheet" href="./css/style.css">
+</head>
+<body>
+    <div id="symbols"></div>
+    <main id="app">
+        <!-- タイトル画面 -->
+        <section id="screen-title" class="screen">
+            <div class="title-head">
+                <div class="title-art" id="title-art" aria-hidden="true"></div>
+                <h1 class="logo">Accordion</h1>
+                <p class="subtitle">アコーディオン</p>
+            </div>
+            <div class="setup">
+                <div class="row"><label class="row-label" for="deal">ディール番号</label>
+                    <input type="text" id="deal" class="deal-input" inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="ランダム" autocomplete="off" aria-label="ディール番号（空なら新しい配置）">
+                </div>
+                <div class="row"><span class="row-label">解ける配置だけ</span>
+                    <button type="button" id="solvable" class="switch" role="switch" aria-checked="true" aria-label="解ける配置だけ"><span class="knob"></span></button>
+                </div>
+                <div class="row"><span class="row-label">動かせる札を光らせる</span>
+                    <button type="button" id="glow" class="switch" role="switch" aria-checked="true" aria-label="動かせる札を光らせる"><span class="knob"></span></button>
+                </div>
+                <div class="buttons">
+                    <button id="start" class="btn primary">ゲーム開始</button>
+                    <button id="resume" class="btn secondary" hidden>続きから</button>
+                </div>
+                <p id="record" class="record"></p>
+                <div class="title-links">
+                    <button id="open-help-title" class="icon-btn" aria-label="遊び方" title="遊び方"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.2 9a2.8 2.8 0 0 1 5.5.8c0 1.8-2.7 2.2-2.7 3.7"/><path d="M12 16.5h.01"/></svg></button>
+                    <button type="button" class="icon-btn sound-toggle" aria-pressed="true" aria-label="サウンド" title="サウンド"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/><path class="sound-off" d="M3 3l18 18"/></svg></button>
+                    <a class="icon-btn portal-link" href="../" aria-label="一覧に戻る" title="一覧に戻る"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5 8 12l7 7"/></svg><span>一覧に戻る</span></a>
+                </div>
+            </div>
+        </section>
+
+        <!-- ゲーム画面 -->
+        <section id="screen-game" class="screen" hidden>
+            <div class="topbar">
+                <button id="home" class="icon-btn" aria-label="ホーム" title="ホーム"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg></button>
+                <div class="info" id="info">
+                    <span id="mode-label" class="mode-label"></span>
+                    <span class="counts">残り <span id="piles">52</span>山<span class="sep">・</span><span id="time">0:00</span></span>
+                </div>
+                <button type="button" class="icon-btn sound-toggle" aria-pressed="true" aria-label="サウンド" title="サウンド"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/><path class="sound-off" d="M3 3l18 18"/></svg></button>
+                <button id="open-help-game" class="icon-btn" aria-label="遊び方" title="遊び方"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17.2v.1"/></svg></button>
+                <a class="icon-btn feedback-link" href="../feedback/?game=accordion" target="_blank" rel="noopener" aria-label="要望・不具合" title="要望・不具合"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-7 12h-2v-2h2v2zm0-4h-2V6h2v4z"/></svg></a>
+            </div>
+            <div id="board" class="board" aria-label="場"></div>
+            <div class="actions">
+                <button type="button" id="undo" class="action" disabled><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg><span>1手戻す</span></button>
+                <button type="button" id="hint" class="action"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/></svg><span>ヒント</span></button>
+                <button type="button" id="menu" class="action"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>メニュー</span></button>
+            </div>
+            <div id="busy" class="busy" hidden><span id="busy-text">配置を選んでいます…</span></div>
+        </section>
+    </main>
+
+    <!-- メニュー（やり直す・新しいゲーム・履歴） -->
+    <dialog id="menu-dialog" class="sheet">
+        <h2 tabindex="-1" autofocus>メニュー</h2>
+        <div class="buttons column">
+            <button id="restart" class="btn secondary">同じディールをやり直す</button>
+            <button id="new-game" class="btn secondary">新しいゲーム</button>
+        </div>
+        <h3>履歴</h3>
+        <ol id="log" class="log"></ol>
+        <div class="buttons"><button class="btn secondary close">閉じる</button></div>
+    </dialog>
+
+    <!-- 結果（1つの山にできた） -->
+    <dialog id="result" class="sheet">
+        <h2 id="result-title" tabindex="-1" autofocus></h2>
+        <p id="result-sub" class="muted note"></p>
+        <dl id="result-list" class="result-list"></dl>
+        <p id="result-best" class="best" hidden></p>
+        <div class="buttons">
+            <button id="again" class="btn primary">もう一度</button>
+            <button id="result-home" class="btn secondary">ホーム</button>
+        </div>
+    </dialog>
+
+    <!-- 行き詰まり（動かせる手がなくなった） -->
+    <dialog id="stuck" class="sheet">
+        <h2 tabindex="-1" autofocus>行き詰まり</h2>
+        <p id="stuck-sub" class="muted note"></p>
+        <div class="buttons column">
+            <button id="stuck-undo" class="btn secondary">1手戻す</button>
+            <button id="stuck-retry" class="btn secondary">同じディールで再挑戦</button>
+            <button id="stuck-new" class="btn primary">新しいゲーム</button>
+            <button id="stuck-home" class="btn secondary">ホーム</button>
+        </div>
+    </dialog>
+
+    <!-- 遊び方 -->
+    <dialog id="help" class="sheet help">
+        <div class="help-body" data-help-tabs>
+            <h2 tabindex="-1" autofocus>遊び方</h2>
+            <h3>目的</h3>
+            <p>52枚の札が、1枚ずつ1列に並んでいます。札を左へ重ねて列を縮め、<strong>全部を1つの山</strong>にできれば上がりです。</p>
+            <div data-pic="goal"></div>
+            <h3>重ね方</h3>
+            <p>山は、一番上の札が<strong>スート（柄）か数字が同じ</strong>なら、<strong>すぐ左</strong>か<strong>3つ左</strong>の山に重ねられます。山ごと動き、列が1つ短くなります。</p>
+            <div data-pic="reach"></div>
+            <div data-pic="match"></div>
+            <p>重ねたあとは、一番上の札だけで次の手が決まります。下に隠れた札は使えません。重なった山には、枚数が出ます。</p>
+            <div data-pic="stack"></div>
+            <h3>終わり方</h3>
+            <p>全部が1山になれば上がりです。重ねられる手がなくなると<strong>行き詰まり</strong>で、残った山が少ないほどよい終わり方です。</p>
+            <div data-pic="stuck"></div>
+            <h3>操作</h3>
+            <p>動かせる札は、金の枠で光ります。札を押すと、重ねる先が1つなら、すぐ動きます。先が2つあるときは、先の札が光るので、押して選びます。もう一度同じ札を押すと、選びをやめます。</p>
+            <p><strong>1手戻す</strong>は、何手でも戻せます。<strong>ヒント</strong>は、上がりまでの手順を探して、次の1手を光らせます。上がれなくなっていたら、何手戻せばよいかを伝えます。</p>
+            <h3>設定</h3>
+            <p><strong>解ける配置だけ</strong>を入れると、上がれる手順があると確かめた配置だけを配ります。切ると、上がれない配置も混ざります。</p>
+            <p><strong>ディール番号</strong>は、配置の番号です。同じ番号なら、だれが開いても同じ配置になります。番号を入れて始めると、その配置で遊べます（このとき、「解ける配置だけ」は使いません）。</p>
+            <p>記録は、上がったときの<strong>タイム</strong>と、行き詰まったときに残った<strong>山の少なさ</strong>です。どちらも、ヒントを使わずに終えたときだけ更新します。</p>
+        </div>
+        <div class="buttons"><button class="btn secondary close">閉じる</button></div>
+    </dialog>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+    <script type="module" src="./js/music.js"></script>
+    <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/help-tabs/help-tabs.js"></script>
+</body>
+</html>

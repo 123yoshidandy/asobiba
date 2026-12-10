@@ -1,0 +1,38 @@
+{
+  "name": "accordion",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "solver-bench": "node scripts/solver-bench.mjs"
+  },
+  "portal": {
+    "original": "Accordion",
+    "aliases": [
+      "アコーディオン",
+      "トランプ",
+      "ソリティア",
+      "1人用"
+    ],
+    "genres": [
+      "カードゲーム",
+      "パズル"
+    ],
+    "players": [
+      1
+    ],
+    "minutes": 5,
+    "weight": 1
+  },
+  "standards": {
+    "skip": {
+      "cpu": "1人で遊ぶトランプのソリティアで、競う相手がいない（CPU の相手は要らない）。代わりに、ソルバーによるヒントと「解ける配置だけ」の設定を持つ",
+      "game-definition": "1人用で、部屋を作って対戦する場面がない",
+      "online": "1人用で、オンライン対戦はない（成績を送るために、netplay-kit の画面側の写しだけを持つ）"
+    }
+  },
+  "dependencies": {
+    "netplay-kit": "*"
+  }
+}

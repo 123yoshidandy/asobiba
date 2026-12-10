@@ -1,0 +1,630 @@
+/**
+ * アコーディオンの画面
+ *
+ * 札は52枚の要素を作り置きし、局面から決まる位置へ transform で動かす（動きは CSS の transition）
+ * 山の位置は、左から数えた番号を、場の幅に合わせた列数で折り返して決める（山が減ると、右の山が1つずつ左へ詰まる）
+ * 操作はすべて play() から game.js の applyCommand に通す。途中経過は、操作のたびに端末へ保存する
+ */
+
+import {
+    createGame, applyCommand, replay, undo, destinations, movablePiles, topOf, isStuck, normalizeDeal,
+    cardOf, CARDS, DEAL_MAX
+} from './game.js';
+import { solvableCandidates } from './solver.js';
+import { suggest, commandText } from './hint.js';
+import { normalizeStats, recordGame, formatTime } from './stats.js';
+import { load, save } from './storage.js';
+import { symbolsSvg, createCardElement, cardHtml } from './art.js';
+import { renderHelpPictures } from './help-pictures.js';
+import { music } from './music.js';
+import { createSeed } from './random.js';
+import * as Motion from './motion/motion.js';
+import { recordResult } from './netplay/user-stats.js';
+
+const GAME = 'accordion';
+const CARD_RATIO = 1.42; // 札の高さ / 幅
+const GAP_X = 5;
+const GAP_Y = 7;
+const PEEK = 2; // 下の札を、上の札の左上へのぞかせる幅（2枚分まで）
+
+const $ = (id) => document.getElementById(id);
+const wait = (ms) => new Promise(resolve => setTimeout(resolve, ms));
+// 新しいディール番号（1〜DEAL_MAX）
+const randomDeal = () => 1 + (createSeed() % DEAL_MAX);
+
+export default class UI {
+    constructor() {
+        this.els = {
+            title: $('screen-title'), game: $('screen-game'), board: $('board'), busy: $('busy'), busyText: $('busy-text'),
+            deal: $('deal'), solvable: $('solvable'), glow: $('glow'), start: $('start'), resume: $('resume'), record: $('record'),
+            modeLabel: $('mode-label'), piles: $('piles'), time: $('time'),
+            undo: $('undo'), hint: $('hint'), menu: $('menu'),
+            menuDialog: $('menu-dialog'), log: $('log'), restart: $('restart'), newGame: $('new-game'),
+            result: $('result'), resultTitle: $('result-title'), resultSub: $('result-sub'), resultList: $('result-list'), resultBest: $('result-best'), again: $('again'),
+            stuck: $('stuck'), stuckSub: $('stuck-sub'), stuckUndo: $('stuck-undo'), stuckRetry: $('stuck-retry'), stuckNew: $('stuck-new'),
+            help: $('help'), toast: $('toast')
+        };
+        this.settings = this.loadSettings();
+        this.stats = normalizeStats(load('stats'));
+        this.game = null;
+        this.session = null;
+        this.metrics = null;
+        this.where = null; // 札ごとの位置と山の番号（render が作る）
+        this.selected = null; // 行き先を選んでいる山の番号
+        this.locked = false; // 配置を選ぶ間は、操作を受けない
+        this.dealToken = 0;
+        this.timerSince = null;
+        this.hinted = [];
+        this.marked = [];
+
+        $('symbols').innerHTML = symbolsSvg();
+        $('title-art').innerHTML = [cardOf(0, 7), cardOf(1, 7), cardOf(1, 2), cardOf(3, 2)].map((card, i) => cardHtml(card, { cls: `fan-${i}` })).join('');
+        renderHelpPictures(document);
+        this.buildBoard();
+        this.bind();
+        setInterval(() => this.updateInfo(), 500);
+    }
+
+    loadSettings() {
+        const raw = load('settings');
+        return { solvable: raw?.solvable !== false, glow: raw?.glow !== false };
+    }
+
+    // ---- 場の部品 ----
+
+    buildBoard() {
+        const { board } = this.els;
+        this.cardEls = Array.from({ length: CARDS }, (_, card) => {
+            const el = createCardElement(card);
+            el.hidden = true;
+            board.append(el);
+            return el;
+        });
+        new ResizeObserver(() => {
+            if (this.els.game.hidden) return;
+            this.measure();
+            this.render(true);
+        }).observe(board);
+    }
+
+    // 場の大きさから、列数と札の大きさを決める（52枚が全部入る中で、札が一番大きくなる列数）
+    measure() {
+        const { board } = this.els;
+        const W = board.clientWidth;
+        const H = board.clientHeight;
+        if (!W || !H) return;
+        let best = null;
+        for (let cols = 4; cols <= 26; cols++) {
+            const rows = Math.ceil(CARDS / cols);
+            const byWidth = Math.floor((W - GAP_X * (cols - 1)) / cols);
+            const byHeight = Math.floor((H - GAP_Y * (rows - 1)) / rows / CARD_RATIO);
+            const cw = Math.min(byWidth, byHeight, 76);
+            if (!best || cw > best.cw) best = { cols, rows, cw };
+        }
+        const { cols, rows, cw } = best;
+        const ch = Math.round(cw * CARD_RATIO);
+        const left = Math.floor((W - (cols * cw + (cols - 1) * GAP_X)) / 2);
+        const top = Math.max(0, Math.floor((H - (rows * ch + (rows - 1) * GAP_Y)) / 2));
+        this.metrics = { W, H, cols, rows, cw, ch, left, top };
+        board.style.setProperty('--cw', `${cw}px`);
+        board.style.setProperty('--ch', `${ch}px`);
+    }
+
+    // 山 p の左上
+    slotAt(p) {
+        const { cols, cw, ch, left, top } = this.metrics;
+        return { x: left + (p % cols) * (cw + GAP_X), y: top + Math.floor(p / cols) * (ch + GAP_Y) };
+    }
+
+    // 局面から、札ごとの位置を決める
+    positions(game) {
+        const out = new Array(CARDS);
+        game.piles.forEach((pile, p) => {
+            const { x, y } = this.slotAt(p);
+            pile.forEach((card, index) => {
+                const depth = Math.min(pile.length - 1 - index, 2);
+                out[card] = { x: x - depth * PEEK, y: y - depth * PEEK, z: index, pile: p, top: index === pile.length - 1, count: pile.length };
+            });
+        });
+        return out;
+    }
+
+    render(instant = false) {
+        const game = this.game;
+        if (!game || !this.metrics) return;
+        const next = this.positions(game);
+        const before = this.where;
+        this.cardEls.forEach((el, card) => {
+            const p = next[card];
+            el.hidden = false;
+            if (instant) el.classList.add('no-anim');
+            const moved = !before || !before[card] || before[card].x !== p.x || before[card].y !== p.y;
+            el.style.transform = `translate(${p.x}px, ${p.y}px)`;
+            if (moved && !instant && Motion.enabled()) {
+                // 動いている間は、ほかの札の上を通す
+                el.style.zIndex = String(1000 + p.z);
+                setTimeout(() => {
+                    if (this.where?.[card] === p) el.style.zIndex = String(p.z);
+                }, 230);
+            } else {
+                el.style.zIndex = String(p.z);
+            }
+            el.classList.toggle('top', p.top);
+            if (p.top && p.count > 1) el.dataset.count = String(p.count);
+            else delete el.dataset.count;
+        });
+        if (instant) {
+            void this.els.board.offsetWidth;
+            this.cardEls.forEach(el => el.classList.remove('no-anim'));
+        }
+        this.where = next;
+        this.updateInfo();
+        this.updateActions();
+        this.updateMarks();
+    }
+
+    // 動かせる札・選んだ札・行き先の札に、枠を付ける
+    updateMarks() {
+        this.marked.forEach(([el, name]) => el.classList.remove(name));
+        this.marked = [];
+        const game = this.game;
+        if (!game || game.won) return;
+        const mark = (pile, name) => {
+            const el = this.cardEls[topOf(game.piles[pile])];
+            el.classList.add(name);
+            this.marked.push([el, name]);
+        };
+        if (this.selected !== null) {
+            mark(this.selected, 'selected');
+            destinations(game, this.selected).forEach(to => mark(to, 'target'));
+        } else if (this.settings.glow) {
+            movablePiles(game).forEach(p => mark(p, 'movable'));
+        }
+    }
+
+    // ---- 画面の切り替え ----
+
+    showTitle() {
+        this.dealToken++;
+        this.setBusy(null);
+        this.locked = false;
+        this.persist();
+        this.stopTimer();
+        this.cancelResult?.();
+        this.closeDialogs();
+        this.els.game.hidden = true;
+        this.els.title.hidden = false;
+        this.refreshTitle();
+    }
+
+    showGame() {
+        this.els.title.hidden = true;
+        this.els.game.hidden = false;
+        this.measure();
+    }
+
+    savedGame() {
+        const raw = load('save');
+        if (!raw || !Number.isInteger(raw.seed) || !Array.isArray(raw.commands)) return null;
+        return raw;
+    }
+
+    refreshTitle() {
+        const { solvable, glow } = this.settings;
+        this.els.solvable.setAttribute('aria-checked', String(solvable));
+        this.els.glow.setAttribute('aria-checked', String(glow));
+        this.els.resume.hidden = !this.savedGame();
+        const { played, won, fewest, bestMs } = this.stats;
+        const parts = [];
+        if (played) parts.push(`${won}勝（${played}回）`);
+        if (fewest && fewest > 1) parts.push(`最少 ${fewest}山`);
+        if (bestMs) parts.push(`最短 ${formatTime(bestMs)}`);
+        this.els.record.textContent = parts.join('・');
+    }
+
+    setBusy(text) {
+        this.els.busy.hidden = !text;
+        if (text) this.els.busyText.textContent = text;
+    }
+
+    // ---- 始める ----
+
+    // 解ける配置を探す（1つ調べるたびに描画へ戻る）。途中でやめたら null
+    async pickDeal(base, mustSolve) {
+        if (!mustSolve) return base;
+        const token = ++this.dealToken;
+        this.locked = true;
+        this.setBusy('配置を選んでいます…');
+        await wait(30);
+        let seed = null;
+        let first = null;
+        for (const candidate of solvableCandidates(base)) {
+            first ??= candidate.seed;
+            if (candidate.solved) seed = candidate.seed;
+            else await wait(0);
+            if (token !== this.dealToken) return null;
+        }
+        this.setBusy(null);
+        this.locked = false;
+        return seed ?? first;
+    }
+
+    // 上がらずにやめた（1手でも動かしていれば、負けとして数える）
+    abandonSave() {
+        const raw = this.savedGame();
+        if (!raw) return;
+        save('save', null);
+        if (!raw.commands.length) return;
+        const piles = replay({ seed: raw.seed, commands: raw.commands }).piles.length;
+        recordGame(this.stats, { won: false, piles, hints: Number(raw.hints) || 0 });
+        save('stats', this.stats);
+        recordResult({ game: GAME, id: `${GAME}-${raw.id ?? raw.seed}`, outcome: 'loss' });
+    }
+
+    hideCards() {
+        this.game = null;
+        this.session = null;
+        this.where = null;
+        this.selected = null;
+        this.cardEls.forEach(el => { el.hidden = true; });
+        this.updateInfo();
+        this.updateActions();
+    }
+
+    // 新しいゲーム。deal を渡せばそのディール番号、なければ、タイトルの欄の番号か、新しい番号
+    async startNew(deal = null) {
+        let seed = deal;
+        if (seed === null) {
+            const typed = this.els.deal.value.trim();
+            if (typed && !this.els.title.hidden) {
+                seed = normalizeDeal(typed);
+                if (seed === null) return this.toast(`ディール番号は 1〜${DEAL_MAX} の数字で入れてください`);
+            }
+        }
+        this.closeDialogs();
+        this.stopTimer();
+        this.abandonSave();
+        this.els.deal.value = '';
+        this.hideCards();
+        this.showGame();
+        if (seed === null) seed = await this.pickDeal(randomDeal(), this.settings.solvable);
+        if (seed === null) return;
+        this.begin({ seed, id: `${seed}-${Date.now().toString(36)}`, elapsed: 0, hints: 0 }, [], true);
+    }
+
+    resume() {
+        const raw = this.savedGame();
+        if (!raw) return this.refreshTitle();
+        this.showGame();
+        this.begin({ seed: raw.seed, id: raw.id ?? `${raw.seed}`, elapsed: Number(raw.elapsed) || 0, hints: Number(raw.hints) || 0 }, raw.commands, false);
+    }
+
+    begin(session, commands, deal) {
+        let game;
+        try {
+            game = replay({ seed: session.seed, commands });
+        } catch {
+            // 保存が壊れていたら、同じ配置の最初から
+            game = createGame({ seed: session.seed });
+        }
+        this.session = { ...session, done: game.won };
+        this.game = game;
+        this.selected = null;
+        this.clearHint();
+        this.where = null;
+        this.els.modeLabel.textContent = `ディール ${session.seed}`;
+        if (deal && Motion.enabled()) {
+            // 左上に重ねてから、配る
+            const { left, top } = this.metrics;
+            this.cardEls.forEach(el => {
+                el.hidden = false;
+                el.classList.add('no-anim');
+                el.style.transform = `translate(${left}px, ${top}px)`;
+            });
+            void this.els.board.offsetWidth;
+            this.cardEls.forEach(el => el.classList.remove('no-anim'));
+            music.play('shuffle');
+            requestAnimationFrame(() => this.render());
+        } else {
+            this.render(true);
+        }
+        this.persist();
+        if (commands.length && !game.won) this.startTimer();
+        if (isStuck(game)) this.showStuck();
+    }
+
+    // ---- 時間と保存 ----
+
+    elapsedNow() {
+        if (!this.session) return 0;
+        return this.session.elapsed + (this.timerSince === null ? 0 : performance.now() - this.timerSince);
+    }
+
+    startTimer() {
+        if (this.timerSince === null && this.session && !this.session.done && !document.hidden) this.timerSince = performance.now();
+    }
+
+    stopTimer() {
+        if (this.timerSince === null) return;
+        if (this.session) this.session.elapsed = this.elapsedNow();
+        this.timerSince = null;
+    }
+
+    persist() {
+        const s = this.session;
+        if (!s || !this.game || s.done) return;
+        if (this.timerSince !== null) {
+            s.elapsed = this.elapsedNow();
+            this.timerSince = performance.now();
+        }
+        save('save', { seed: s.seed, id: s.id, commands: this.game.commands, elapsed: Math.round(s.elapsed), hints: s.hints });
+    }
+
+    updateInfo() {
+        this.els.piles.textContent = String(this.game ? this.game.piles.length : CARDS);
+        this.els.time.textContent = formatTime(this.elapsedNow());
+    }
+
+    updateActions() {
+        const game = this.game;
+        const playing = Boolean(game) && !game.won;
+        this.els.undo.disabled = !playing || !game.commands.length || this.locked;
+        this.els.hint.disabled = !playing || this.locked;
+    }
+
+    // ---- 操作 ----
+
+    play(command, { quiet = false } = {}) {
+        const game = this.game;
+        if (!game || game.won) return false;
+        const result = applyCommand(game, command);
+        if (!result.ok) return false;
+        this.selected = null;
+        this.clearHint();
+        this.startTimer();
+        const won = result.events.some(event => event.type === 'win');
+        if (!quiet && !won) music.play(result.events.some(event => event.type === 'stuck') ? 'lose' : 'place');
+        this.render();
+        if (won) this.finish();
+        else {
+            this.persist();
+            if (result.events.some(event => event.type === 'stuck')) this.cancelResult = Motion.afterIdle(() => this.showStuck(), 450);
+        }
+        return true;
+    }
+
+    undoMove() {
+        if (!this.game || this.game.won || this.locked) return;
+        const before = undo(this.game);
+        if (!before) return;
+        this.cancelResult?.();
+        this.game = before;
+        this.selected = null;
+        this.clearHint();
+        music.play('cancel');
+        this.render();
+        this.persist();
+        if (!isStuck(before)) this.startTimer();
+    }
+
+    // 最初からやり直す（同じディール番号。ここまでの回は、負けとして数える）
+    restart() {
+        const s = this.session;
+        if (!s || this.locked) return;
+        this.cancelResult?.();
+        this.closeDialogs();
+        this.abandonSave();
+        this.begin({ seed: s.seed, id: `${s.seed}-${Date.now().toString(36)}`, elapsed: 0, hints: 0 }, [], true);
+    }
+
+    shake(card) {
+        music.play('error');
+        const el = this.cardEls[card];
+        el.classList.add('shake');
+        setTimeout(() => el.classList.remove('shake'), 300);
+    }
+
+    // 山 p を押した。行き先が1つならすぐ動かし、2つなら、選んでもらう
+    tapPile(p) {
+        const game = this.game;
+        if (!game || game.won || this.locked) return;
+        if (this.selected !== null) {
+            const from = this.selected;
+            if (destinations(game, from).includes(p)) {
+                this.play({ type: 'move', from, to: p });
+                return;
+            }
+            this.selected = null;
+            if (p === from) {
+                music.play('cancel');
+                this.updateMarks();
+                return;
+            }
+        }
+        this.clearHint();
+        const list = destinations(game, p);
+        if (!list.length) return this.shake(topOf(game.piles[p]));
+        if (list.length === 1) {
+            this.play({ type: 'move', from: p, to: list[0] });
+            return;
+        }
+        this.selected = p;
+        music.play('select');
+        this.updateMarks();
+    }
+
+    onBoardClick(event) {
+        const cardEl = event.target.closest('.card');
+        if (!cardEl || !this.where) return;
+        const place = this.where[Number(cardEl.dataset.card)];
+        if (place) this.tapPile(place.pile);
+    }
+
+    // ---- ヒント ----
+
+    clearHint() {
+        this.hinted.forEach(el => el.classList.remove('recommended'));
+        this.hinted = [];
+    }
+
+    mark(el) {
+        el.classList.add('recommended');
+        this.hinted.push(el);
+    }
+
+    async showHint() {
+        const game = this.game;
+        if (!game || game.won || this.locked) return;
+        this.clearHint();
+        this.selected = null;
+        this.updateMarks();
+        this.locked = true;
+        this.updateActions();
+        await wait(20);
+        const hint = suggest(game);
+        this.locked = false;
+        this.updateActions();
+        if (this.game !== game) return;
+        this.session.hints++;
+        this.persist();
+        music.play('select');
+        if (hint.kind === 'dead') {
+            const back = hint.undo ? `${hint.undo}手 戻すと、上がれる局面に戻ります` : '1手戻すか、新しいゲームを始めてください';
+            return this.toast(`ここからは上がれません。${back}`, 4200);
+        }
+        if (!hint.command) return this.toast('動かせる手がありません。1手戻すか、新しいゲームを始めてください', 4200);
+        this.mark(this.cardEls[topOf(game.piles[hint.command.from])]);
+        this.mark(this.cardEls[topOf(game.piles[hint.command.to])]);
+        this.toast(`${commandText(game, hint.command)}${hint.kind === 'guess' ? '（上がれるかは分かりません）' : ''}`);
+    }
+
+    // ---- 終わり ----
+
+    finish() {
+        const s = this.session;
+        this.stopTimer();
+        s.done = true;
+        const ms = Math.round(s.elapsed);
+        const best = recordGame(this.stats, { won: true, piles: 1, ms, hints: s.hints });
+        save('save', null);
+        recordResult({ game: GAME, id: `${GAME}-${s.id}`, outcome: 'win' });
+        save('stats', this.stats);
+        music.play('win');
+        this.updateActions();
+        this.cancelResult = Motion.afterIdle(() => this.showResult({ seed: s.seed, ms, hints: s.hints, best }), 600);
+    }
+
+    showResult({ seed, ms, hints, best }) {
+        const { resultTitle, resultSub, resultList, resultBest, result } = this.els;
+        resultTitle.textContent = '1つの山にできました';
+        resultSub.textContent = `ディール ${seed}`;
+        const rows = [['タイム', formatTime(ms)], ['ヒント', hints ? `${hints}回` : 'なし']];
+        resultList.innerHTML = rows.map(([name, value]) => `<dt>${name}</dt><dd>${value}</dd>`).join('');
+        resultBest.hidden = !best.bestMs;
+        resultBest.textContent = best.bestMs ? '最短のタイムを更新しました' : '';
+        if (!result.open) result.showModal();
+    }
+
+    // 行き詰まり：動かせる手がなくなった。負けの記録は、やめるとき（abandonSave）に付ける
+    showStuck() {
+        const game = this.game;
+        if (!game || game.won || !isStuck(game) || this.els.stuck.open) return;
+        this.stopTimer();
+        this.els.stuckSub.textContent = `山が${game.piles.length}つ残りました。ディール ${this.session.seed}`;
+        this.els.stuck.showModal();
+    }
+
+    // ---- メニュー・知らせ ----
+
+    openMenu() {
+        const s = this.session;
+        const lines = [];
+        if (this.game && s) {
+            const sim = createGame({ seed: s.seed });
+            for (const command of this.game.commands) {
+                lines.push(commandText(sim, command));
+                applyCommand(sim, command);
+            }
+        }
+        this.els.log.innerHTML = lines.map(line => `<li>${line}</li>`).join('');
+        this.els.restart.disabled = !this.game;
+        this.els.menuDialog.showModal();
+        this.els.log.scrollTop = this.els.log.scrollHeight;
+    }
+
+    closeDialogs() {
+        document.querySelectorAll('dialog[open]').forEach(dialog => dialog.close());
+    }
+
+    toast(text, ms = 2800) {
+        const { toast } = this.els;
+        toast.textContent = text;
+        toast.classList.add('show');
+        clearTimeout(this.toastTimer);
+        this.toastTimer = setTimeout(() => toast.classList.remove('show'), ms);
+    }
+
+    bind() {
+        const { els } = this;
+        const toggle = (key, el) => el.addEventListener('click', () => {
+            this.settings[key] = !this.settings[key];
+            save('settings', this.settings);
+            music.play('select');
+            this.refreshTitle();
+            this.updateMarks();
+        });
+        toggle('solvable', els.solvable);
+        toggle('glow', els.glow);
+        els.start.addEventListener('click', () => this.startNew());
+        els.deal.addEventListener('keydown', event => {
+            if (event.key === 'Enter') this.startNew();
+        });
+        els.resume.addEventListener('click', () => this.resume());
+        $('home').addEventListener('click', () => this.showTitle());
+        $('open-help-title').addEventListener('click', () => els.help.showModal());
+        $('open-help-game').addEventListener('click', () => els.help.showModal());
+        document.querySelectorAll('dialog .close').forEach(button => button.addEventListener('click', () => button.closest('dialog').close()));
+        // 外側（背景）を押したら閉じる
+        document.querySelectorAll('dialog').forEach(dialog => dialog.addEventListener('click', event => {
+            if (event.target === dialog && dialog !== els.result) dialog.close();
+        }));
+
+        els.board.addEventListener('click', event => this.onBoardClick(event));
+        // 空いた場所を押したら、選びを解く
+        els.game.addEventListener('click', event => {
+            if (this.selected !== null && !event.target.closest('.card') && !event.target.closest('button')) {
+                this.selected = null;
+                this.updateMarks();
+            }
+        });
+
+        els.undo.addEventListener('click', () => this.undoMove());
+        els.hint.addEventListener('click', () => this.showHint());
+        els.menu.addEventListener('click', () => this.openMenu());
+        els.restart.addEventListener('click', () => this.restart());
+        els.newGame.addEventListener('click', () => this.startNew());
+        els.again.addEventListener('click', () => this.startNew());
+        els.stuckUndo.addEventListener('click', () => {
+            els.stuck.close();
+            this.undoMove();
+        });
+        els.stuckRetry.addEventListener('click', () => this.restart());
+        els.stuckNew.addEventListener('click', () => this.startNew());
+        $('result-home').addEventListener('click', () => {
+            this.closeDialogs();
+            this.showTitle();
+        });
+        $('stuck-home').addEventListener('click', () => this.showTitle());
+
+        // 別のタブを見ている間は、時間を止める
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden) {
+                this.persist();
+                this.stopTimer();
+            } else if (!els.game.hidden && this.game?.commands.length && !this.game.won && !isStuck(this.game)) {
+                this.startTimer();
+            }
+        });
+        window.addEventListener('pagehide', () => this.persist());
+    }
+}

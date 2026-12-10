@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <rect width="64" height="64" rx="14" fill="#7a2f3b"/>
+  <g stroke="#3f1822" stroke-width="1.4">
+    <g><rect x="7" y="17" width="20" height="32" rx="3.5" fill="#fff"/><path transform="translate(10 21) scale(.5)" d="M12 2.6c-3.6 4.6-8.2 7-8.2 11a4 4 0 0 0 7 2.7l-1.4 5.3h5.2l-1.4-5.3a4 4 0 0 0 7-2.7c0-4-4.6-6.4-8.2-11z" fill="#1d2638" stroke="none"/></g>
+    <g><rect x="17" y="13" width="20" height="32" rx="3.5" fill="#fff"/><path transform="translate(20 17) scale(.5)" d="M12 21s-8.4-5.3-8.4-11.2A4.5 4.5 0 0 1 12 7.4a4.5 4.5 0 0 1 8.4 2.4C20.4 15.7 12 21 12 21z" fill="#c9303e" stroke="none"/></g>
+    <g><rect x="27" y="17" width="20" height="32" rx="3.5" fill="#fff"/><path transform="translate(30 21) scale(.5)" d="M12 2.4 19.4 12 12 21.6 4.6 12z" fill="#c9303e" stroke="none"/></g>
+    <g><rect x="37" y="13" width="20" height="32" rx="3.5" fill="#fff"/><path transform="translate(40 17) scale(.5)" d="M12 2.4 19.4 12 12 21.6 4.6 12z" fill="#c9303e" stroke="none"/><path transform="translate(42.5 26) scale(.75)" d="M12 2.4 19.4 12 12 21.6 4.6 12z" fill="#c9303e" stroke="none"/></g>
+  </g>
+</svg>
