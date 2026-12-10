@@ -12,7 +12,7 @@ const PRECACHE = [
     'js/game.js', 'js/scoring.js', 'js/game-view.js', 'js/cpu-player.js', 'js/random.js', 'js/help.js', 'js/help-pictures.js',
     'js/music.js', 'js/sound/engine.js', 'js/sound/engine.mjs', 'js/sound/effects.js', 'js/sound/bgm.js',
     'js/online-config.js', 'js/netplay/netplay-client.js', 'js/netplay/netplay-client.mjs', 'js/netplay/netplay-lobby.js', 'js/netplay/user-stats.js',
-    'js/motion/motion.js', 'js/help-tabs/help-tabs.js', 'js/anim.js'
+    'js/motion/motion.js', 'js/help-tabs/help-tabs.js', 'js/anim.js', 'js/map-zoom.js'
 ];
 
 self.addEventListener('install', event => {

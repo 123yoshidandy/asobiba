@@ -87,6 +87,11 @@
                     <a class="icon-btn feedback-link" href="../feedback/?game=pandemic" target="_blank" rel="noopener" aria-label="要望・不具合" title="要望・不具合"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-7 12h-2v-2h2v2zm0-4h-2V6h2v4z"/></svg></a>
                     <button id="home" class="icon-btn" aria-label="ホーム" title="ホーム"></button>
                 </div>
+                <div id="map-zoom" class="map-zoom" role="group" aria-label="地図の拡大・縮小">
+                    <button type="button" data-zoom="out" aria-label="縮小">－</button>
+                    <button type="button" data-zoom="in" aria-label="拡大">＋</button>
+                    <button type="button" data-zoom="fit" aria-label="地図の全体を見る">全体</button>
+                </div>
                 <div class="hud hud-bl team" id="team"></div>
                 <div class="news" id="news" aria-live="polite"></div>
                 <div class="pick-banner" id="pick-banner" hidden>
@@ -114,7 +119,7 @@
         </section>
     </main>
 
-    <!-- 選択・情報のシート（body の回転を受けるよう、dialog ではなく div で作る） -->
+    <!-- 選択・情報のシート -->
     <div class="overlay" id="overlay" hidden>
         <div class="sheet" id="sheet" role="dialog" aria-modal="true">
             <h2 id="sheet-title"></h2>

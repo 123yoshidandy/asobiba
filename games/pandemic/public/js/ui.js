@@ -10,6 +10,7 @@ import {
     isCityCard, isEventCard, eventOf, cardColor, cardName
 } from './cities.js';
 import { mapSvg, miniMapSvg, shortestPath, pawnPositions, DISEASE_COLORS } from './map.js';
+import { applyMapZoom, initMapZoom } from './map-zoom.js';
 import { HELP_HTML } from './help.js';
 import { music } from './music.js';
 import * as Motion from './motion/motion.js';
@@ -269,6 +270,7 @@ export default class UI {
             const g = event.target.closest('[data-city]');
             if (g) this.tapCity(Number(g.dataset.city));
         });
+        initMapZoom($('map'), $('map-zoom'));
         $('team').addEventListener('click', event => {
             const row = event.target.closest('[data-seat]');
             if (!row) return;
@@ -471,6 +473,7 @@ export default class UI {
             if (v.stations.includes(from)) v.stations.forEach(s => s !== from && reach.add(s));
         }
         $('map').innerHTML = mapSvg(v, { reach, picks: this.pick?.cities ?? null, mover: mover !== v.current ? mover : null });
+        applyMapZoom($('map'));
         // 上の欄
         $('outbreaks').innerHTML = `<span class="mk ob">!</span><b>${v.outbreaks}</b><small>/${MAX_OUTBREAKS}</small>`;
         $('outbreaks').classList.toggle('warn', v.outbreaks >= MAX_OUTBREAKS - 2);

@@ -521,32 +521,6 @@ closeOnBackdrop($('rules'));
 renderHelpPictures($('rules'));
 // 効果音：ブラウザの制限で、画面に触れたときに使えるようにする。ON/OFF は「サウンド」のボタン（music.js）
 document.addEventListener('pointerdown', unlockSound, { passive: true });
-// 縦向きのスマホは、画面を回して描くだけだと、キーボードが縦に出る。できる端末（Android）では、端末の向きを横に固定する
-// ホーム画面のアプリならそのまま固定できる。ブラウザでは全画面のときだけ固定できるので、全画面にしてから固定する
-// 自分で全画面を抜けたら、もう試さない（触るたびに全画面に戻らないように）。iOS は固定できないので、回して描くだけ
-let landscapeGivenUp = false;
-let enteredFullscreen = false;
-async function lockLandscape() {
-    if (landscapeGivenUp || !window.screen.orientation?.lock || !matchMedia('(orientation: portrait) and (pointer: coarse)').matches) return;
-    try {
-        await window.screen.orientation.lock('landscape');
-        return;
-    } catch {
-        // 全画面でないと固定できない
-    }
-    if (!document.documentElement.requestFullscreen || document.fullscreenElement) return;
-    try {
-        await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
-        enteredFullscreen = true;
-        await window.screen.orientation.lock('landscape');
-    } catch {
-        landscapeGivenUp = true; // 固定できない端末
-    }
-}
-document.addEventListener('pointerup', lockLandscape);
-document.addEventListener('fullscreenchange', () => {
-    if (!document.fullscreenElement && enteredFullscreen) landscapeGivenUp = true;
-});
 // 横向きの iPhone は、ノッチのない側にも同じ幅の余白（safe-area-inset）を返す。端末の向きからノッチのある側を調べ、
 // style.css でその側だけ余白を取る（ノッチのない側が空いて、盤面が左に寄って見えないように）
 // 角度 90 は端末の上（ノッチ）が左、270（iOS の window.orientation では -90）は右

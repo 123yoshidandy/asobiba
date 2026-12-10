@@ -10,6 +10,7 @@ import Game from './game.js';
 import { CARD_TYPES, GOODS, GOOD_NAMES, PRICE, BUILD_VALUE, DISPLAY_SURCHARGE, STORE_SIZE, BONUS_COINS, ROMAN, GOD_NAMES, GODS, COLONIST_MONEY_BASE } from './cards.js';
 import { CITY, ROAD, ROADS, PROVINCES, ROME } from './map.js';
 import { renderMap } from './map-view.js';
+import { applyMapZoom, initMapZoom } from './map-zoom.js';
 import { insertSymbols, goodIcon, cardText, godText, GOD_COLORS, PLAYER_COLORS } from './art.js';
 import { helpHtml } from './help.js';
 import { music } from './music.js';
@@ -209,6 +210,7 @@ export default class UI {
             this.openDialog('log');
         });
         $('map').addEventListener('click', e => this.onMapClick(e));
+        initMapZoom($('map'), $('map-zoom'));
         $('hand').addEventListener('click', e => {
             const b = e.target.closest('[data-card]');
             if (b) this.openCard(Number(b.dataset.card));
@@ -403,6 +405,7 @@ export default class UI {
             if (this.colonistsLeft() > 0) ui.glowCities = this.colonistCities();
         }
         $('map').innerHTML = renderMap(v, ui) + this.statusHtml();
+        applyMapZoom($('map'));
         this.markHint();
     }
 

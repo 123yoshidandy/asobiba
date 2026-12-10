@@ -19,15 +19,7 @@ const centerAt = rect => `translate(${rect.left + rect.width / 2}px, ${rect.top 
 
 const reducedMotion = () => !Motion.enabled(); // 速さが「なし」（動きを減らす設定を含む）
 
-// 縦向きのスマホでは、body ごと時計回りに90度回して描く（style.css）。
-// #fx は body の中にあるので、画面の上の位置を、回す前の body の中の位置に直して使う
-const rotated = () => window.matchMedia?.('(orientation: portrait) and (pointer: coarse)').matches;
-function localRect(element) {
-    if (!element) return null;
-    const rect = element.getBoundingClientRect();
-    if (!rotated()) return rect;
-    return { left: rect.top, top: window.innerWidth - rect.right, width: rect.height, height: rect.width };
-}
+const localRect = element => element?.getBoundingClientRect() ?? null;
 
 export default class Animator {
     constructor(layer) {
@@ -95,7 +87,7 @@ export default class Animator {
 
     // 使ったトレーナーズを、盤面に一瞬大きく見せてから、トラッシュ（スタジアムは場）へ送る。どうぐはポケモンにつくので送らない
     reveal(cardId, mine) {
-        const field = localRect(document.querySelector('#game-screen .field'));
+        const field = localRect(document.querySelector('#game-screen .midline'));
         if (!field) return;
         Motion.hold(950); // 見せる動き（CSS の .95s）が終わるまで、CPU の手を待たせる
         const element = this.add('fx-reveal', cardFace(cardId));
@@ -165,7 +157,7 @@ export default class Animator {
 
     // コイン：盤面の中央で回り、オモテかウラで止まる（何枚もなら横に並べる）
     coin(heads, slot) {
-        const field = localRect(document.querySelector('#game-screen .field'));
+        const field = localRect(document.querySelector('#game-screen .midline'));
         if (!field) return;
         Motion.hold(1400); // 回る動き（CSS の 1.4s）が終わるまで、CPU の手を待たせる
         const element = this.add(`fx-coin ${heads ? 'heads' : 'tails'}`, `<span>${heads ? 'オモテ' : 'ウラ'}</span>`);
