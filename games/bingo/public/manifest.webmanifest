@@ -1,0 +1,42 @@
+{
+    "name": "ビンゴ",
+    "short_name": "ビンゴ",
+    "description": "ガラガラ抽選機から出る玉を、自分のカードに見つけて印をつけ、先にそろえて「ビンゴ！」と宣言した人の勝ち。形（ビンゴ・4隅・全部）とカードの枚数を選べる。CPU と最大6人で遊べます",
+    "lang": "ja",
+    "start_url": "./",
+    "scope": "./",
+    "display": "fullscreen",
+    "display_override": [
+        "fullscreen",
+        "standalone"
+    ],
+    "orientation": "any",
+    "background_color": "#12304a",
+    "theme_color": "#16314f",
+    "icons": [
+        {
+            "src": "icon-192.png",
+            "sizes": "192x192",
+            "type": "image/png",
+            "purpose": "any"
+        },
+        {
+            "src": "icon-512.png",
+            "sizes": "512x512",
+            "type": "image/png",
+            "purpose": "any"
+        },
+        {
+            "src": "icon-maskable-512.png",
+            "sizes": "512x512",
+            "type": "image/png",
+            "purpose": "maskable"
+        },
+        {
+            "src": "favicon.svg",
+            "sizes": "any",
+            "type": "image/svg+xml",
+            "purpose": "any"
+        }
+    ]
+}

@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#16314f">
+    <title>ビンゴ</title>
+    <link rel="icon" href="favicon.svg" type="image/svg+xml">
+    <link rel="icon" href="favicon.png" type="image/png" sizes="64x64">
+    <link rel="apple-touch-icon" href="apple-touch-icon.png">
+    <link rel="manifest" href="manifest.webmanifest">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black">
+    <meta name="apple-mobile-web-app-title" content="ビンゴ">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800&display=swap">
+    <link rel="stylesheet" href="./css/style.css">
+</head>
+<body>
+    <main id="app">
+        <!-- タイトル画面 -->
+        <section id="screen-title" class="screen">
+            <div class="title-art" id="title-art" aria-hidden="true"></div>
+            <h1 class="logo">ビンゴ</h1>
+            <p class="subtitle">BINGO</p>
+            <div class="setup">
+                <div class="row"><span class="row-label">相手</span>
+                    <div class="stepper">
+                        <button id="cpus-down" class="step-btn" aria-label="減らす">−</button>
+                        <span id="cpus-value" class="count-value"></span>
+                        <button id="cpus-up" class="step-btn" aria-label="増やす">＋</button>
+                    </div>
+                </div>
+                <div class="row"><span class="row-label">形</span>
+                    <div class="segment" id="mode-pick" role="radiogroup" aria-label="そろえる形"></div>
+                </div>
+                <div class="row"><span class="row-label">カード</span>
+                    <div class="segment" id="cards-pick" role="radiogroup" aria-label="カードの枚数"></div>
+                </div>
+                <div class="row"><span class="row-label">印</span>
+                    <div class="segment" id="auto-pick" role="radiogroup" aria-label="印のつけ方"></div>
+                </div>
+                <p id="setup-note" class="setup-note"></p>
+                <div class="row" id="level-row"><span class="row-label">CPU</span>
+                    <div class="segment" id="level" role="radiogroup" aria-label="CPU の強さ"></div>
+                </div>
+                <div class="buttons">
+                    <button id="start" class="btn primary">ゲーム開始</button>
+                    <button id="resume" class="btn secondary" hidden>続きから</button>
+                    <!-- オンライン対戦の接続先がないとき（デプロイ前の公開ページ）は隠す -->
+                    <button type="button" id="online-button" class="btn secondary" hidden>オンラインで遊ぶ</button>
+                </div>
+                <div class="title-links">
+                    <button id="open-records" class="link">記録<span id="best-line" class="best-line"></span></button>
+                    <button id="open-help-title" class="icon-btn" aria-label="遊び方" title="遊び方"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.2 9a2.8 2.8 0 0 1 5.5.8c0 1.8-2.7 2.2-2.7 3.7"/><path d="M12 16.5h.01"/></svg></button>
+                    <button type="button" class="icon-btn sound-toggle" aria-pressed="true" aria-label="サウンド" title="サウンド"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/><path class="sound-off" d="M3 3l18 18"/></svg></button>
+                    <a class="icon-btn portal-link" href="../" aria-label="ゲーム一覧" title="ゲーム一覧"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></a>
+                </div>
+            </div>
+        </section>
+
+        <!-- ゲーム画面 -->
+        <section id="screen-game" class="screen" hidden>
+            <div class="topbar">
+                <button id="home" class="icon-btn" aria-label="ホーム" title="ホーム">
+                    <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg>
+                </button>
+                <span id="round-info" class="round-info"></span>
+                <button id="hint" class="icon-btn" aria-label="ヒント" title="ヒント"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.7.5 1.1 1.3 1.1 2.1V16h5v-.1c0-.8.4-1.6 1.1-2.1A6 6 0 0 0 12 3z"/></svg></button>
+                <button type="button" class="icon-btn sound-toggle" aria-pressed="true" aria-label="サウンド" title="サウンド"><svg class="line-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/><path class="sound-off" d="M3 3l18 18"/></svg></button>
+                <button id="open-help-game" class="icon-btn" aria-label="遊び方" title="遊び方">
+                    <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17.2v.1"/></svg>
+                </button>
+                <a class="icon-btn feedback-link" href="../feedback/?game=bingo" target="_blank" rel="noopener" aria-label="要望・不具合" title="要望・不具合"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-7 12h-2v-2h2v2zm0-4h-2V6h2v4z"/></svg></a>
+            </div>
+            <div id="players" class="players" aria-label="参加者"></div>
+            <div id="machine" class="machine" aria-label="抽選機">
+                <div id="drum-box" class="drum-box"></div>
+                <div class="ball-stage">
+                    <div id="ball" class="ball-now" aria-live="polite"></div>
+                    <div id="next-bar" class="next-bar" aria-hidden="true"><i></i></div>
+                </div>
+                <div id="recent" class="recent" aria-label="さっきまでの玉"></div>
+            </div>
+            <div id="cards" class="cards" aria-label="あなたのカード"></div>
+            <div class="tray">
+                <p id="status" class="status" aria-live="polite"></p>
+                <div class="tray-row">
+                    <button id="called-open" class="btn secondary called-open" type="button">出た数字</button>
+                    <button id="bingo" class="btn primary bingo-btn" type="button">ビンゴ！</button>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- 最後の結果 -->
+    <dialog id="result" class="sheet">
+        <h2 id="result-title" tabindex="-1" autofocus></h2>
+        <p id="result-sub" class="result-sub"></p>
+        <p id="result-record" class="result-record"></p>
+        <ol id="result-list" class="result-list"></ol>
+        <div class="buttons">
+            <button id="again" class="btn primary">もう一度</button>
+            <button id="result-home" class="btn secondary">ホーム</button>
+        </div>
+    </dialog>
+
+    <!-- 出た数字 -->
+    <dialog id="called" class="sheet">
+        <h2 tabindex="-1" autofocus>出た数字</h2>
+        <p id="called-summary" class="muted note"></p>
+        <div id="called-board" class="called-board"></div>
+        <div class="buttons"><button class="btn secondary close">閉じる</button></div>
+    </dialog>
+
+    <!-- 記録 -->
+    <dialog id="records" class="sheet">
+        <h2 tabindex="-1" autofocus>記録</h2>
+        <p id="records-summary" class="muted note"></p>
+        <ol id="records-list" class="records-list"></ol>
+        <div class="buttons"><button class="btn secondary close">閉じる</button></div>
+    </dialog>
+
+    <!-- 遊び方 -->
+    <dialog id="help" class="sheet help">
+        <div class="help-body" data-help-tabs>
+            <h2 tabindex="-1" autofocus>遊び方</h2>
+            <h3>目的</h3>
+            <p>ガラガラ抽選機から出る数字の玉を、自分のカードに見つけて印をつけ、<strong>形をそろえて「ビンゴ！」と宣言した人の勝ち</strong>です（2〜6人）。人が多いほど、にぎやかになります。</p>
+            <h3 data-tab="カード">カード</h3>
+            <p>5×5のカードに、1〜75の数字が並びます。列ごとに範囲が決まっていて、<strong>B列は1〜15、I列は16〜30、N列は31〜45、G列は46〜60、O列は61〜75</strong>。真ん中の「フリー」は、最初から印がついています。</p>
+            <div data-pic="card"></div>
+            <h3 data-tab="進み方">玉が出る</h3>
+            <p>一定の間隔で、数字の玉がひとつずつ出ます。「B-12」なら、B列の12です。自分のカードにその数字があれば、<strong>マスをタップして印をつけます</strong>。まだ出ていない数字には、印をつけられません。</p>
+            <div data-pic="draw"></div>
+            <p>印をつけ忘れても、あとから出た数字には印をつけられます。ただし、その間にだれかが先にそろえるかもしれません。タイトルで「印」を「自動」にすると、出た数字に自動で印がつきます（宣言は自分で押します）。</p>
+            <h3 data-tab="進み方">複数のカード</h3>
+            <p>カードは1〜4枚から選べます。枚数が多いほど、そろうチャンスは増えますが、見落としやすくなります。</p>
+            <h3 data-tab="宣言">ビンゴ！の宣言</h3>
+            <p>形がそろったら、「ビンゴ！」のボタンを押します。<strong>最初に宣言した人が勝ち</strong>です。宣言のあと少しの間（1.5秒ほど）に宣言した人も、同着で勝ちになります。その間、玉は出ません。</p>
+            <div data-pic="claim"></div>
+            <p><strong>お手つき</strong>：そろっていないのに宣言すると、お手つきです。そのゲームの間は、もう宣言できません。</p>
+            <h3 data-tab="形">そろえる形</h3>
+            <p>タイトルの「形」で選びます。<strong>ビンゴ</strong>は、縦・横・斜めのどれか1本。<strong>4隅</strong>は、カードの四隅の4つ。<strong>全部</strong>は、フリー以外の24マスすべて（玉が出る間隔は短くなります）。</p>
+            <div data-pic="modes"></div>
+            <p>あと1マスでそろう状態を「リーチ」といいます。カードの上に、リーチの印が出ます。</p>
+            <h3 data-tab="形">ゲームの終わり</h3>
+            <p>最初の宣言のあと、同着の間が過ぎたら、勝ちが決まります。75個の玉がすべて出ても、だれもそろわなかったときは、勝者なしで終わります。</p>
+            <h3 data-tab="CPU">CPU の強さ</h3>
+            <p>運のゲームなので、CPU の強さは、印をつける早さと見逃しの少なさ、宣言の早さに出ます。<strong>やさしい</strong>はときどき見逃し、あわててお手つきをすることも。<strong>つよい</strong>は見逃さず、そろったらすぐ宣言します。</p>
+        </div>
+        <div class="buttons"><button class="btn secondary close">閉じる</button></div>
+    </dialog>
+
+    <div id="banner" class="banner" aria-live="polite"></div>
+    <div id="confetti" class="confetti" aria-hidden="true"></div>
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+    <script type="module" src="./js/music.js"></script>
+    <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/help-tabs/help-tabs.js"></script>
+</body>
+</html>
