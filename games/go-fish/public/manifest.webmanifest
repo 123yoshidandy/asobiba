@@ -1,0 +1,42 @@
+{
+    "name": "ゴーフィッシュ",
+    "short_name": "ゴーフィッシュ",
+    "description": "同じ数字の4枚をそろえて「ブック」を作るトランプのゲーム。相手に数字をたずね、持っていなければ山札から引きます。2〜4人で、CPU やオンラインの相手と遊べます",
+    "lang": "ja",
+    "start_url": "./",
+    "scope": "./",
+    "display": "fullscreen",
+    "display_override": [
+        "fullscreen",
+        "standalone"
+    ],
+    "orientation": "any",
+    "background_color": "#082a3d",
+    "theme_color": "#14607f",
+    "icons": [
+        {
+            "src": "icon-192.png",
+            "sizes": "192x192",
+            "type": "image/png",
+            "purpose": "any"
+        },
+        {
+            "src": "icon-512.png",
+            "sizes": "512x512",
+            "type": "image/png",
+            "purpose": "any"
+        },
+        {
+            "src": "icon-maskable-512.png",
+            "sizes": "512x512",
+            "type": "image/png",
+            "purpose": "maskable"
+        },
+        {
+            "src": "favicon.svg",
+            "sizes": "any",
+            "type": "image/svg+xml",
+            "purpose": "any"
+        }
+    ]
+}
