@@ -1,0 +1,130 @@
+/**
+ * マンカラ（カラハ方式。2人）の進行
+ * DOM に依存しないので、ブラウザ・テスト・オンライン対戦のサーバーのどこでも動く
+ * 受け付けた操作を commands に記録し、Game.replay で同じゲームを再現できる（乱数は使わない）
+ *
+ * ルール（カラハ。6穴・各4個・合計48個）
+ * - 盤は向かい合う2段の6穴と、両端のストア。各穴に4個ずつ入れて始める。先手は部屋ごとに決まる（options.firstSeat、既定は席0）
+ * - 自分の側の穴を1つ選び、種を全部取って、反時計回りに隣の穴から1つずつ蒔く。自分のストアには入れ、相手のストアは飛ばす
+ * - 最後の1つがストアに入ったら、続けてもう一度蒔く
+ * - 最後の1つが自分の側の空の穴に入り、向かいの穴に種があれば、向かいの種と最後の1つを自分のストアへ取る（向かいが空なら取らない）
+ * - どちらかの側の穴がすべて空になったら終わり。残った種は、その側の持ち主のストアに入る。ストアの種が多い方の勝ち。同じなら引き分け
+ *
+ * ルールにない点・画面の都合で決めた点（README にも書く）
+ * - 13個以上の穴は、1周して元の穴にも入れる。元の穴は空とみなす（最後がそこなら取る）
+ * - 24個を超えたら勝ちは決まるが、終わりの決まりどおり最後まで進める
+ */
+
+import { initialBoard, legalMoves, applyMove, scoresOf, pitName } from './rules.js';
+
+export const PLAYERS = 2;
+const MAX_LOGS = 500;
+const MAX_EVENTS = 60;
+
+export const COMMAND_FIELDS = { move: ['pit'] };
+
+export default class Game {
+    // players: [{ name, isCPU, cpuLevel }]（先手の席は options.firstSeat、既定は席0）
+    constructor(players, options = {}) {
+        if (players.length !== PLAYERS) throw new Error('2人で遊びます');
+        this.options = { ...options };
+        this.players = players.map((p, id) => ({ id, name: String(p.name ?? `プレイヤー${id + 1}`), isCPU: !!p.isCPU, cpuLevel: p.cpuLevel ?? null }));
+        this.board = initialBoard();
+        this.firstSeat = options.firstSeat === 1 ? 1 : 0;
+        this.current = this.firstSeat;
+        this.ply = 0;
+        this.phase = 'play';
+        this.winner = null;      // 勝った席（引き分けは null）
+        this.lastMove = null;
+        this.commands = [];
+        this.logs = [];
+        this.events = [];
+        this.eventSeq = 0;
+        this.lastError = null;
+    }
+
+    isOver() {
+        return this.phase === 'end';
+    }
+
+    actors() {
+        return this.isOver() ? [] : [this.current];
+    }
+
+    // 席が選べる穴の番号
+    moves(seat = this.current) {
+        return legalMoves(this.board, seat);
+    }
+
+    scores() {
+        return scoresOf(this.board);
+    }
+
+    applyCommand(playerId, command) {
+        this.lastError = null;
+        if (this.isOver()) return this.fail('ゲームは終わっています');
+        if (!this.actors().includes(playerId)) return this.fail('今はあなたの番ではありません');
+        if (!command || typeof command !== 'object' || command.type !== 'move') return this.fail('操作が正しくありません');
+        const { pit } = command;
+        if (!Number.isInteger(pit) || pit < 0 || pit > 12 || pit === 6) return this.fail('穴が正しくありません');
+        if (!this.moves(playerId).includes(pit)) return this.fail('その穴は選べません');
+        this.play(playerId, pit);
+        this.commands.push({ playerId, command: { type: 'move', pit } });
+        return true;
+    }
+
+    play(seat, pit) {
+        const before = [...this.board];
+        const result = applyMove(this.board, seat, pit);
+        this.board = result.board;
+        this.ply++;
+        const { path, captured, extra, swept } = result;
+        this.lastMove = { seat, pit, path: [...path], captured, extra };
+        this.log(`${this.players[seat].name}：${pitName(pit)}（${before[pit]}個）${extra ? '・もう一度' : ''}${captured ? `・${captured.count}個を取る` : ''}`);
+        this.pushEvent({ type: 'move', seat, pit, before, path, captured, extra, swept });
+        if (result.over) this.finish(swept);
+        else this.current = extra ? seat : 1 - seat;
+    }
+
+    finish(swept) {
+        const [a, b] = this.scores();
+        this.phase = 'end';
+        this.winner = a > b ? 0 : b > a ? 1 : null;
+        if (swept) this.log(`残りの${swept.count}個は${this.players[swept.seat].name}のストアへ`);
+        this.log(`終わり：${a} 対 ${b}。${this.winner === null ? '引き分け' : `${this.players[this.winner].name}の勝ち`}`);
+        this.pushEvent({ type: 'end', winner: this.winner, scores: [a, b] });
+    }
+
+    // ---- 記録 ----
+
+    log(text) {
+        this.logs.push(text);
+        if (this.logs.length > MAX_LOGS) this.logs.splice(0, this.logs.length - MAX_LOGS);
+    }
+
+    pushEvent(event) {
+        this.events.push({ ...event, seq: ++this.eventSeq });
+        if (this.events.length > MAX_EVENTS) this.events.splice(0, this.events.length - MAX_EVENTS);
+    }
+
+    fail(message) {
+        this.lastError = message;
+        return false;
+    }
+
+    persist() {
+        return {
+            players: this.players.map(p => ({ name: p.name, isCPU: p.isCPU, cpuLevel: p.cpuLevel })),
+            options: { ...this.options },
+            commands: structuredClone(this.commands)
+        };
+    }
+
+    static replay(players, options, commands) {
+        const game = new Game(players, options);
+        commands.forEach(({ playerId, command }, index) => {
+            if (!game.applyCommand(playerId, command)) throw new Error(`操作 ${index} を再現できませんでした: ${game.lastError}`);
+        });
+        return game;
+    }
+}

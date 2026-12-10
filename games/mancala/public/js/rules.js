@@ -1,0 +1,85 @@
+/**
+ * マンカラ（カラハ方式）のルール：盤は14マスの配列と、そこへ種をまく・取る計算だけ（DOM に依存しない）
+ *
+ * 盤の番号（反時計回りに進む）
+ *   席0：穴 0〜5、ストア 6　　席1：穴 7〜12、ストア 13
+ *   画面では、自分の穴を下の段に左から右へ（0〜5）、ストアを右端に置く。相手の穴は上の段に右から左へ（7〜12）、ストアは左端
+ *   穴 i の向かいの穴は 12 - i
+ */
+
+export const PITS = 6;
+export const SEEDS = 4;
+export const TOTAL = PITS * 2 * SEEDS;
+export const SIZE = 14;
+
+export const storeOf = (seat) => seat * 7 + PITS;
+export const pitsOf = (seat) => Array.from({ length: PITS }, (_, k) => seat * 7 + k);
+export const sideOf = (index) => (index < 7 ? 0 : 1);
+export const isStore = (index) => index === 6 || index === 13;
+export const oppositeOf = (index) => 12 - index;
+
+export const initialBoard = () => {
+    const board = new Array(SIZE).fill(SEEDS);
+    board[6] = 0;
+    board[13] = 0;
+    return board;
+};
+
+// 席が選べる穴（種が入っているもの）
+export const legalMoves = (board, seat) => pitsOf(seat).filter(i => board[i] > 0);
+
+export const sideSeeds = (board, seat) => pitsOf(seat).reduce((sum, i) => sum + board[i], 0);
+
+// 穴の名前（持ち主から見て左から 1〜6）
+export const pitName = (index) => `${index % 7 + 1}番`;
+
+/**
+ * 席 seat が穴 pit から種を取って1つずつ蒔く
+ * - 反時計回りに、次の穴へ1つずつ。相手のストアには入れない。13個以上なら、元の穴にも入れて回り続ける
+ * - 最後の1つが自分のストアなら、続けてもう一度（extra）
+ * - 最後の1つが自分の空の穴（元の穴を含む）で、向かいの穴に種があれば、向かいの全部と最後の1つを自分のストアへ（captured）
+ * - どちらかの側の穴が全部空になったら終わり。残りの種は、その側の持ち主のストアへ入る（swept）
+ * 返り値の board は新しい配列。path は種を入れた穴の順
+ */
+export function applyMove(board, seat, pit) {
+    const next = [...board];
+    const mine = storeOf(seat);
+    const theirs = storeOf(1 - seat);
+    let hand = next[pit];
+    next[pit] = 0;
+    const path = [];
+    let at = pit;
+    while (hand > 0) {
+        at = (at + 1) % SIZE;
+        if (at === theirs) continue;
+        next[at]++;
+        path.push(at);
+        hand--;
+    }
+    let captured = null;
+    if (sideOf(at) === seat && !isStore(at) && next[at] === 1 && next[oppositeOf(at)] > 0) {
+        const from = oppositeOf(at);
+        const count = next[from];
+        next[mine] += count + 1;
+        next[from] = 0;
+        next[at] = 0;
+        captured = { pit: at, from, count: count + 1 };
+    }
+    const lastIsStore = at === mine;
+    let swept = null;
+    const empty = [0, 1].filter(s => sideSeeds(next, s) === 0);
+    const over = empty.length > 0;
+    if (over) {
+        const rest = [0, 1].map(s => sideSeeds(next, s));
+        [0, 1].forEach(s => {
+            if (rest[s] > 0) {
+                next[storeOf(s)] += rest[s];
+                pitsOf(s).forEach(i => { next[i] = 0; });
+                swept = { seat: s, count: rest[s] };
+            }
+        });
+    }
+    return { board: next, path, captured, extra: lastIsStore && !over, over, swept };
+}
+
+export const scoresOf = (board) => [board[6], board[13]];
