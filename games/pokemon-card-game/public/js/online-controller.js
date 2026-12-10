@@ -6,12 +6,12 @@
  */
 
 import NetplayClient from './netplay/netplay-client.mjs';
+import { getServerUrl } from './online-config.js';
 import { DECKS, expandDeck } from './decks.js';
 
 const STORAGE_KEY = 'pokemon-card-game.online'; // 再接続に使う部屋番号とトークン
 const CPU_STEP_DELAY_MS = 650;                   // CPU の手は CPU 対戦と同じ間隔で順に見せる
 const RESPONSE_TIMEOUT_MS = 5000;                // 操作の返事がこれだけ来なければ、入り直して今の状態を受け取り直す
-export const DEPLOYED_SERVER_URL = 'wss://kuhds82pzk.execute-api.ap-northeast-1.amazonaws.com/prod?game=pokemon-card-game'; // スタック pokemon-card-game-online の WebSocketUrl
 
 export function loadOnlineSession() {
     try {
@@ -31,7 +31,7 @@ export default class OnlineGameController {
         this.awaitingResponse = false; // 操作を送ってから返事が届くまで
         this.deckSentFor = null;       // デッキを送った対戦の matchId
         this.net = new NetplayClient({
-            serverUrl: NetplayClient.resolveServerUrl({ deployed: DEPLOYED_SERVER_URL }),
+            serverUrl: getServerUrl(),
             storageKey: STORAGE_KEY,
             cpuStepDelayMs: CPU_STEP_DELAY_MS
         });

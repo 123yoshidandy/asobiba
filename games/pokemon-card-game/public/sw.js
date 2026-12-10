@@ -25,6 +25,7 @@ const PRECACHE = [
     'js/ui/motifs.js', 'js/ui/press.js', 'js/ui/sheets.js', 'js/ui/trainer-motifs.js',
     'js/sound/engine.js', 'js/sound/engine.mjs', 'js/sound/effects.js', 'js/sound/bgm.js',
     'js/netplay/netplay-client.mjs', 'js/netplay/netplay-client.js', 'js/netplay/user-stats.js',
+    'js/online-config.js', 'js/netplay/netplay-lobby.js',
     // 最強のデッキ（scripts/deck-search.mjs が GitHub Actions で更新する）
     'data/best-decks.json'
 ];

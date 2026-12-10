@@ -8,8 +8,7 @@
 
 import { DECKS } from './decks.js';
 import { resolveCardId } from './card-data.js';
-import NetplayClient from './netplay/netplay-client.mjs';
-import { DEPLOYED_SERVER_URL } from './online-controller.js';
+import { getServerUrl } from './online-config.js';
 
 const STORAGE_KEY = 'pokemon-card-game:shared-decks';
 const RESPONSE_TIMEOUT_MS = 8000;
@@ -78,7 +77,9 @@ function request(message) {
             resolve(reply);
         };
         try {
-            socket = new WebSocket(NetplayClient.resolveServerUrl({ deployed: DEPLOYED_SERVER_URL }));
+            const url = getServerUrl();
+            if (!url) return finish(new Error('サーバーにつながりません'));
+            socket = new WebSocket(url);
         } catch {
             return finish(new Error('サーバーにつながりません'));
         }

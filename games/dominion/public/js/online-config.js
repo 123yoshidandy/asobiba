@@ -1,17 +1,12 @@
 /**
- * オンライン対戦のサーバーの URL
- * AWS にデプロイしたら、出力された WebSocketUrl を DEPLOYED_SERVER_URL に書く
+ * オンライン対戦の接続先
+ * GAME はフォルダ名。配備先の URL は、サイトの直下の online-url.js に1か所だけ書く（node scripts/set-online-url.mjs <wss://...>。手元では npm run dev:online のサーバーにつなぐ）
+ * 空のあいだは、公開したページでは「オンラインで遊ぶ」を出さない
  */
 
-const DEPLOYED_SERVER_URL = 'wss://kuhds82pzk.execute-api.ap-northeast-1.amazonaws.com/prod?game=dominion';
-const LOCAL_SERVER_URL = 'ws://localhost:8787'; // npm run dev:server で起動するテスト用サーバー
+import { createServerUrlGetter } from './netplay/netplay-lobby.js';
 
-// ?server=wss://... で接続先を変えられる。手元（localhost）で開いたときはテスト用サーバーにつなぐ
-export function getServerUrl() {
-    const override = new URLSearchParams(location.search).get('server');
-    if (override) return override;
-    if (['localhost', '127.0.0.1'].includes(location.hostname) || location.protocol === 'file:') {
-        return LOCAL_SERVER_URL;
-    }
-    return DEPLOYED_SERVER_URL;
-}
+export const GAME = 'dominion';
+
+// ?server= で接続先を変えられる。手元（localhost）で開いたときはテスト用サーバーにつなぐ。どの接続先にも ?game=dominion を付ける
+export const getServerUrl = await createServerUrlGetter(GAME);

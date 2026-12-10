@@ -1,13 +1,12 @@
 /**
  * オンライン対戦の接続先
- * DEPLOYED_SERVER_URL は、web-games のサーバー（web-games-online）をデプロイしたら、出力された WebSocketUrl を書く
- * 空のあいだは、公開したページでは「オンラインで遊ぶ」を出さない（手元では npm run dev:online のサーバーにつなぐ）
+ * GAME はフォルダ名。配備先の URL は、サイトの直下の online-url.js に1か所だけ書く（node scripts/set-online-url.mjs <wss://...>。手元では npm run dev:online のサーバーにつなぐ）
+ * 空のあいだは、公開したページでは「オンラインで遊ぶ」を出さない
  */
 
-import { resolveOnlineServerUrl } from './netplay/netplay-lobby.js';
+import { createServerUrlGetter } from './netplay/netplay-lobby.js';
 
 export const GAME = 'hanabi';
-export const DEPLOYED_SERVER_URL = 'wss://kuhds82pzk.execute-api.ap-northeast-1.amazonaws.com/prod';
 
 // ?server= で接続先を変えられる。どの接続先にも ?game=hanabi を付ける。つなぐ先がなければ null
-export const getServerUrl = () => resolveOnlineServerUrl({ game: GAME, deployed: DEPLOYED_SERVER_URL });
+export const getServerUrl = await createServerUrlGetter(GAME);
