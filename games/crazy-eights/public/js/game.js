@@ -1,0 +1,332 @@
+/**
+ * 8切り（クレイジーエイト）のゲームの進行
+ * DOM に依存しないので、ブラウザ・テスト・オンライン対戦のサーバーのどこでも動く
+ * 受け付けた操作を commands に記録し、Game.replay で同じゲームを再現できる（配り方・山札の戻し方はシードから決まる）
+ *
+ * カードは「ランク＋スート」の2文字（例：'AS'・'TD'・'8H'）。T は10。ジョーカーは使わない
+ * 席は 0 から順に回る
+ *
+ * ルール
+ * - 2〜4人。52枚を使う。2人は7枚、3〜4人は5枚を配り、残りを山札にして、1枚めくって場に置く（8がめくれたら山札の底へ戻して、めくり直す）
+ * - 自分の番には、場の札と同じスートか同じ数字の札を1枚出す。8はいつでも出せて、次のスートを宣言する（8切り）
+ * - 出せる札がないときは、山札から1枚引く。引いた札が出せるなら、出してもよい（出さずにパスもできる）。出せなければ番が移る
+ * - 出せる札があるときは、山札から引けない
+ * - 手札を最初になくした人が、その局の勝ち。ほかの人は、手札に残った札が点になる（少ないほどよい）
+ *   点：A は1点、2〜9はその数、10・J・Q・K は10点、8は50点
+ * - 1局戦か3局戦（3局戦は、3局の点の合計が最も少ない人が勝ち。同じなら同着）
+ *
+ * 細かい所は、次のように決めた
+ * - 最初に出す人は、シードから決める。次の局は、1つ隣の席から始める
+ * - 山札がなくなったら、場の一番上以外の札を切り直して山札にする（シードの乱数を使う）
+ * - 山札も切り直す札もなく、だれも出せなくなったら、その局は終わり。手札の点が最も少ない人（同点なら全員）をその局の勝ちとする（blocked）。点は、全員が手札の分を受ける
+ * - 山札も切り直す札もなく、出せる札もない人の番は、自動でパスになる
+ * - 手札は、いつもスート・数字の順に並べる（並べ替えの操作はない）
+ *
+ * だれが何を知っているか：その席から見える情報だけが、ビュー（game-view.js）に入る。CPU とヒントもビューだけで決める
+ * - lacks[席]：その席が持っていないと分かるスート（山札から引いたとき、場のスートの札がなかったと分かる）
+ */
+
+import { createRandom, shuffle } from './random.js';
+
+export const MIN_PLAYERS = 2;
+export const MAX_PLAYERS = 4;
+export const SUITS = ['S', 'H', 'C', 'D'];     // 手札の並び順（黒・赤が交互）
+export const RANKS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', 'T', 'J', 'Q', 'K'];
+export const DECK = SUITS.flatMap(s => RANKS.map(r => r + s));
+export const ROUND_CHOICES = [1, 3];
+export const WILD = '8';
+const MAX_LOGS = 300;
+const MAX_EVENTS = 120;
+// 操作の種類ごとに、記録する項目
+export const COMMAND_FIELDS = { play: ['card', 'suit'], draw: [], pass: [] };
+
+export const rankOf = (card) => card[0];
+export const suitOf = (card) => card[1];
+export const isWild = (card) => card[0] === WILD;
+export const normalizeRounds = (value) => (Number(value) === 1 ? 1 : 3);
+
+// 手札に残ったときの点
+export function pointsOf(card) {
+    const rank = rankOf(card);
+    if (rank === WILD) return 50;
+    if (rank === 'A') return 1;
+    if ('TJQK'.includes(rank)) return 10;
+    return Number(rank);
+}
+export const handPoints = (hand) => hand.reduce((sum, card) => sum + pointsOf(card), 0);
+
+// 手札の並び：スートの順、同じスートの中は数字の順
+const sortKey = (card) => SUITS.indexOf(suitOf(card)) * 13 + RANKS.indexOf(rankOf(card));
+export const sortHand = (hand) => hand.sort((a, b) => sortKey(a) - sortKey(b));
+
+// 場の札（top）と宣言されたスート（suit）に対して、card が出せるか
+export const isPlayable = (card, top, suit) => isWild(card) || suitOf(card) === suit || rankOf(card) === rankOf(top);
+
+export default class Game {
+    // players: [{ name, isCPU }]、options: { seed, rounds }
+    constructor(players, options = {}) {
+        if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new Error(`人数は${MIN_PLAYERS}〜${MAX_PLAYERS}人です`);
+        const seed = (options.seed ?? Math.floor(Math.random() * 2 ** 32)) >>> 0;
+        this.options = { seed, rounds: normalizeRounds(options.rounds) };
+        if (options.cpuLevel !== undefined) this.options.cpuLevel = options.cpuLevel;
+        this.random = createRandom(seed);
+        this.rounds = this.options.rounds;
+        this.players = players.map((p, id) => ({
+            id, name: String(p.name ?? `プレイヤー${id + 1}`), isCPU: !!p.isCPU, hand: []
+        }));
+        this.phase = 'play';          // play：遊んでいる / end：終わり
+        this.round = 0;               // 今の局（0 から）
+        this.first = 0;               // 今の局で最初に出す席
+        this.turn = null;
+        this.drawPile = [];
+        this.discardPile = [];        // 一番上（最後）が場の札
+        this.suit = null;             // 宣言されたスート（8を出したとき）か、場の札のスート
+        this.drew = false;            // 今の番で、山札から引いたか
+        this.lacks = this.players.map(() => []);
+        this.totals = this.players.map(() => 0);
+        this.history = [];            // 終わった局：{ winner, blocked, points }
+        this.winners = [];
+        this.commands = [];
+        this.logs = [];
+        this.events = [];
+        this.eventSeq = 0;
+        this.lastError = null;
+        this.first = Math.floor(this.random() * this.players.length);
+        this.startRound();
+    }
+
+    isOver() {
+        return this.phase === 'end';
+    }
+
+    // 今操作が必要な人
+    actors() {
+        return this.phase === 'play' && this.turn !== null ? [this.turn] : [];
+    }
+
+    get top() {
+        return this.discardPile.at(-1) ?? null;
+    }
+
+    // 山札から引ける（山札があるか、切り直せる札がある）
+    drawable() {
+        return this.drawPile.length > 0 || this.discardPile.length > 1;
+    }
+
+    // seat が今出せる札
+    playable(seat) {
+        return this.players[seat].hand.filter(card => isPlayable(card, this.top, this.suit));
+    }
+
+    // playerId のプレイヤーの操作を受け付ける。受け付けたら true、できなければ lastError に理由を入れて false
+    // 断る操作は状態を変えない（判定をすべて先に行い、受け付けが決まってから変える）
+    applyCommand(playerId, command) {
+        this.lastError = null;
+        if (this.phase === 'end') return this.fail('ゲームは終わっています');
+        if (!this.players[playerId]) return this.fail('参加していません');
+        if (!command || typeof command !== 'object') return this.fail('操作が正しくありません');
+        if (!Object.hasOwn(COMMAND_FIELDS, command.type)) return this.fail('今はその操作はできません');
+        const handler = { play: this.play, draw: this.draw, pass: this.pass }[command.type];
+        if (!handler.call(this, playerId, command)) return false;
+        const recorded = { type: command.type };
+        COMMAND_FIELDS[command.type].forEach(key => { recorded[key] = command[key] ?? null; });
+        if (command.type === 'play' && !isWild(command.card)) recorded.suit = null;
+        this.commands.push({ playerId, command: recorded });
+        return true;
+    }
+
+    // { type: 'play', card, suit }：card を場に出す。8なら、suit に次のスートを宣言する
+    play(seat, { card, suit }) {
+        if (seat !== this.turn) return this.fail('あなたの番ではありません');
+        const me = this.players[seat];
+        if (typeof card !== 'string' || !me.hand.includes(card)) return this.fail('その札は持っていません');
+        if (!isPlayable(card, this.top, this.suit)) return this.fail('その札は出せません');
+        if (isWild(card) && !SUITS.includes(suit)) return this.fail('次のスートを選んでください');
+
+        me.hand.splice(me.hand.indexOf(card), 1);
+        this.discardPile.push(card);
+        this.suit = isWild(card) ? suit : suitOf(card);
+        this.drew = false;
+        const out = me.hand.length === 0;
+        this.log(isWild(card) ? `${me.name}が8を出して、${SUIT_NAMES[suit]}にした` : `${me.name}が${cardText(card)}を出した`);
+        this.emit({ type: 'play', seat, card, suit: this.suit, out });
+        if (out) this.endRound(seat, false);
+        else this.nextTurn(seat);
+        return true;
+    }
+
+    // { type: 'draw' }：山札から1枚引く（出せる札がないときだけ）
+    draw(seat) {
+        if (seat !== this.turn) return this.fail('あなたの番ではありません');
+        if (this.drew) return this.fail('山札から引くのは、1回だけです');
+        if (this.playable(seat).length > 0) return this.fail('出せる札があるときは、山札から引けません');
+        if (!this.drawable()) return this.fail('山札がありません');
+
+        if (this.drawPile.length === 0) this.reshuffle();
+        const me = this.players[seat];
+        const card = this.drawPile.pop();
+        me.hand.push(card);
+        sortHand(me.hand);
+        // 引く前は、場のスートの札を持っていなかった。引いた札は、出せなければそのスートではない
+        this.lacks[seat] = [this.suit];
+        this.drew = true;
+        const playable = isPlayable(card, this.top, this.suit);
+        this.log(`${me.name}が山札から1枚引いた`);
+        this.emit({ type: 'draw', seat, card, playable });
+        if (!playable) this.nextTurn(seat);
+        return true;
+    }
+
+    // { type: 'pass' }：山札から引いた札を出さずに、番を移す
+    pass(seat) {
+        if (seat !== this.turn) return this.fail('あなたの番ではありません');
+        if (!this.drew) return this.fail('出せる札があるときは、パスできません');
+        // 引いた札を持ち続けるので、持っていないスートはもう言えない
+        this.lacks[seat] = [];
+        this.log(`${this.players[seat].name}は出さずにパス`);
+        this.emit({ type: 'pass', seat });
+        this.nextTurn(seat);
+        return true;
+    }
+
+    // ---- 進行 ----
+
+    // 局を始める：配って、場に1枚めくる
+    startRound() {
+        const count = this.players.length;
+        const size = count === 2 ? 7 : 5;
+        const deck = shuffle([...DECK], this.random);
+        this.players.forEach(p => { p.hand = sortHand(deck.splice(0, size)); });
+        // 8がめくれたら、山札の底へ戻して、めくり直す
+        let starter = deck.pop();
+        while (isWild(starter)) {
+            deck.unshift(starter);
+            starter = deck.pop();
+        }
+        this.drawPile = deck;
+        this.discardPile = [starter];
+        this.suit = suitOf(starter);
+        this.drew = false;
+        this.lacks = this.players.map(() => []);
+        this.turn = (this.first + this.round) % count;
+        this.log(this.rounds > 1 ? `第${this.round + 1}局を始めます` : '始めます');
+        this.emit({ type: 'deal', round: this.round });
+        this.settle();
+    }
+
+    // 次の席へ。出せる札も引ける札もない人は、自動でパスにする
+    nextTurn(seat) {
+        this.turn = (seat + 1) % this.players.length;
+        this.drew = false;
+        this.settle();
+    }
+
+    // 今の席が動けるまで、動けない席を飛ばす。全員が動けなくなったら、その局を終える
+    settle() {
+        const count = this.players.length;
+        for (let guard = 0; guard < count; guard++) {
+            if (this.playable(this.turn).length > 0 || this.drawable()) return;
+            this.log(`${this.players[this.turn].name}は出せる札も引く札もなく、パス`);
+            this.emit({ type: 'skip', seat: this.turn });
+            this.turn = (this.turn + 1) % count;
+        }
+        this.endRound(null, true);
+    }
+
+    // 山札がなくなったとき：場の一番上以外を切り直して山札にする
+    reshuffle() {
+        const top = this.discardPile.pop();
+        this.drawPile = shuffle(this.discardPile, this.random);
+        this.discardPile = [top];
+        this.log('山札がなくなったので、場の札を切り直した');
+        this.emit({ type: 'reshuffle' });
+    }
+
+    // winner：手札をなくした席（だれも出せなくなって終わったときは null）
+    endRound(winner, blocked) {
+        const points = this.players.map(p => handPoints(p.hand));
+        const best = Math.min(...points);
+        const roundWinners = winner !== null ? [winner] : this.players.filter(p => points[p.id] === best).map(p => p.id);
+        points.forEach((value, seat) => { this.totals[seat] += value; });
+        this.history.push({ winner, blocked, points });
+        const reveal = this.players.map(p => [...p.hand]);
+        this.turn = null;
+        this.log(blocked ? 'だれも出せなくなったので、この局は終わり' : `${this.players[winner].name}が手札をなくして、この局の勝ち`);
+        this.emit({ type: 'roundEnd', round: this.round, winner, winners: roundWinners, blocked, points, reveal });
+        if (this.round + 1 >= this.rounds) return this.endGame();
+        this.round++;
+        this.startRound();
+    }
+
+    endGame() {
+        this.phase = 'end';
+        this.turn = null;
+        const best = Math.min(...this.totals);
+        this.winners = this.players.filter(p => this.totals[p.id] === best).map(p => p.id);
+        this.log(`終わり。${this.winners.map(id => this.players[id].name).join('・')}の勝ち`);
+        this.emit({ type: 'end', winners: [...this.winners] });
+    }
+
+    // ---- 道具 ----
+
+    // 全員に見せてよい状態（イベントに付けて、画面がその時点の様子を描けるようにする）
+    publicState() {
+        return {
+            phase: this.phase,
+            round: this.round,
+            rounds: this.rounds,
+            turn: this.turn,
+            top: this.top,
+            suit: this.suit,
+            drawCount: this.drawPile.length,
+            discardCount: this.discardPile.length,
+            drew: this.drew,
+            totals: [...this.totals],
+            history: this.history.map(h => ({ winner: h.winner, blocked: h.blocked, points: [...h.points] })),
+            players: this.players.map(p => ({ id: p.id, name: p.name, isCPU: p.isCPU, count: p.hand.length, total: this.totals[p.id] }))
+        };
+    }
+
+    // イベントには全員の手札を付けておき、ビューを作るときに本人の分だけを残す（game-view.js）
+    emit(event) {
+        this.events.push({ seq: ++this.eventSeq, ...event, hands: this.players.map(p => [...p.hand]), state: this.publicState() });
+        if (this.events.length > MAX_EVENTS) this.events.splice(0, this.events.length - MAX_EVENTS);
+    }
+
+    log(text) {
+        this.logs.push(text);
+        if (this.logs.length > MAX_LOGS) this.logs.splice(0, this.logs.length - MAX_LOGS);
+    }
+
+    fail(message) {
+        this.lastError = message;
+        return false;
+    }
+
+    // 保存する形（参加者・設定・操作の記録）。オンライン対戦のサーバーもこの形で保存する
+    persist() {
+        return {
+            players: this.players.map(p => ({ name: p.name, isCPU: p.isCPU })),
+            options: { ...this.options },
+            commands: structuredClone(this.commands)
+        };
+    }
+
+    // 操作の記録から同じゲームを作り直す
+    static replay(players, options, commands) {
+        const game = new Game(players, options);
+        commands.forEach(({ playerId, command }, index) => {
+            if (!game.applyCommand(playerId, command)) {
+                throw new Error(`操作 ${index} を再現できませんでした: ${game.lastError}`);
+            }
+        });
+        return game;
+    }
+}
+
+export const SUIT_NAMES = { S: 'スペード', H: 'ハート', C: 'クラブ', D: 'ダイヤ' };
+
+// ログに出す札（10 は T と書かない）
+export function cardText(card) {
+    return `${SUIT_NAMES[suitOf(card)]}の${rankOf(card) === 'T' ? '10' : rankOf(card)}`;
+}

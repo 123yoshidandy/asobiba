@@ -1,0 +1,33 @@
+/**
+ * プレイヤーから見てよい情報だけを集めたビュー（JSON にできる形）
+ * - 手札の中身は本人だけ（ほかの人は、枚数だけ）
+ * - 山札の中身と順番は入れない（枚数だけ）。場に出た札（discards）は全員が見えている
+ * - 山札から引いた札は、引いた人だけ。出したときは全員
+ * - シードや乱数の状態は入れない
+ * 画面はビューだけを見て描く。オンライン対戦では、このビューをそのまま各端末に送る
+ */
+
+// seat：見る人の席（null なら観戦者）。since：このログの数より後だけを送る。events：演出用のイベントを入れるか
+export function createGameView(game, seat, { since = 0, events = true } = {}) {
+    const mine = seat !== null && seat !== undefined;
+    return {
+        you: mine ? seat : null,
+        ...game.publicState(),
+        hand: mine ? [...game.players[seat].hand] : [],
+        playable: mine && game.turn === seat ? game.playable(seat) : [],
+        discards: [...game.discardPile],
+        lacks: game.lacks.map(list => [...list]),
+        winners: [...game.winners],
+        logs: game.logs.slice(Math.max(0, since)),
+        logCount: game.logs.length,
+        events: events ? game.events.map(event => hideEvent(event, mine ? seat : null)) : []
+    };
+}
+
+// 手札は本人の分だけを見せる。引いた札は、引いた本人にだけ
+function hideEvent(event, seat) {
+    const { hands, ...rest } = event;
+    const shown = { ...structuredClone(rest), hand: seat === null ? [] : [...hands[seat]] };
+    if (event.type === 'draw' && seat !== event.seat) shown.card = null;
+    return shown;
+}
