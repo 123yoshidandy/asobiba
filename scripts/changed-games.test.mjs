@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { selectWorkspaces } from './changed-games.mjs';
+import { selectWorkspaces, lockDepsChanged } from './changed-games.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const withTest = { test: 'vitest run' };
@@ -40,9 +40,29 @@ test('曲が変わったら、packages/sound も流す', () => {
     assert.deepEqual(select(['games/c/public/js/sound/bgm.js']), ['packages/sound', 'games/c']);
 });
 
-test('直下の設定や scripts/ が変わったら全部、docs だけならなし', () => {
-    assert.deepEqual(select(['scripts/check-games.mjs']), ['packages/netplay-kit', 'packages/sound', 'games/a', 'games/b', 'games/c']);
+test('直下の package.json が変わったら全部、scripts/ や docs だけならなし', () => {
+    assert.deepEqual(select(['package.json']), ['packages/netplay-kit', 'packages/sound', 'games/a', 'games/b', 'games/c']);
+    assert.deepEqual(select(['scripts/check-games.mjs']), []);
     assert.deepEqual(select(['README.md', 'docs/standards.md']), []);
+});
+
+test('package-lock.json は、ワークスペース以外の依存が変わったときだけ全部', () => {
+    const all = ['packages/netplay-kit', 'packages/sound', 'games/a', 'games/b', 'games/c'];
+    assert.deepEqual(selectWorkspaces(['package-lock.json'], { games, packages, lockChanged: true }), all);
+    assert.deepEqual(selectWorkspaces(['package-lock.json', 'games/c/package.json'], { games, packages, lockChanged: false }), ['games/c']);
+    assert.deepEqual(selectWorkspaces(['package-lock.json'], { games, packages, lockChanged: false }), []);
+});
+
+test('lockDepsChanged：ワークスペースの追加だけなら false、外の依存が変わったら true、読めなければ true', () => {
+    const lock = (packages) => JSON.stringify({ packages });
+    const base = lock({ '': { dependencies: { x: '1' }, workspaces: ['games/*'] }, 'node_modules/x': { version: '1.0.0' }, 'games/a': { dependencies: { 'netplay-kit': '*' } }, 'node_modules/a': { link: true, resolved: 'games/a' } });
+    const added = lock({ '': { dependencies: { x: '1' }, workspaces: ['games/*'] }, 'node_modules/x': { version: '1.0.0' }, 'games/a': { dependencies: { 'netplay-kit': '*' } }, 'node_modules/a': { link: true, resolved: 'games/a' }, 'games/b': { dependencies: { 'netplay-kit': '*' } }, 'node_modules/b': { link: true, resolved: 'games/b' } });
+    const bumped = lock({ '': { dependencies: { x: '1' }, workspaces: ['games/*'] }, 'node_modules/x': { version: '1.0.1' }, 'games/a': { dependencies: { 'netplay-kit': '*' } }, 'node_modules/a': { link: true, resolved: 'games/a' } });
+    const rootDep = lock({ '': { dependencies: { x: '1', y: '2' }, workspaces: ['games/*'] }, 'node_modules/x': { version: '1.0.0' }, 'games/a': { dependencies: { 'netplay-kit': '*' } }, 'node_modules/a': { link: true, resolved: 'games/a' } });
+    assert.equal(lockDepsChanged(base, added), false);
+    assert.equal(lockDepsChanged(base, bumped), true);
+    assert.equal(lockDepsChanged(base, rootDep), true);
+    assert.equal(lockDepsChanged('壊れている', added), true);
 });
 
 test('このリポジトリで test-kit を変えたら、全ゲームと test-kit 自身のテストを流す', () => {

@@ -1,6 +1,7 @@
 name: Test
 
 # ゲームをまたいだ確認と直下のスクリプトのテストは毎回流し、ゲームと共通の部品のテストは変わったものだけ流す（scripts/changed-games.mjs）
+# 変わったものが多いときは、いくつかの仕事（shard）に分けて並列で流す（plan が分け方を決める）
 # 公開（pages.yml）とは別に流れ、公開は止めない
 on:
   pull_request:
@@ -18,12 +19,11 @@ permissions:
   actions: read
 
 jobs:
-  test:
+  # ゲームをまたいだ確認と、直下のスクリプトのテスト、共通の部品の写しの確認（短い）
+  checks:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -50,11 +50,28 @@ jobs:
       # PWA の写し（service worker の本体 sw-core.js と、画面の側の pwa.js）が、元とそろっているか
       - name: Check pwa copies
         run: node packages/pwa/scripts/sync.mjs check --all
-      # 変わったゲームと共通の部品のテスト
-      # push の比べる元は、同じブランチで最後に流れきった（成功か失敗の）テストのコミット
-      # github.event.before だと、取りやめになった push の変更を、次の実行が見落とす（取りやめたコミットが比べる元になるため）
-      # 失敗も数えるのは、失敗が続いても比べる範囲が広がり続けないように（失敗は、その実行で一度知らせてある）
-      - name: Test changed games
+      # 遊び方のタブの部品の写しが、元とそろっているか
+      - name: Check help-tabs copies
+        run: node packages/help-tabs/scripts/sync.mjs check --all
+
+  # テストを流すゲームと共通の部品を選び、仕事の数（shard）に分ける
+  # push の比べる元は、同じブランチで最後に流れきった（成功か失敗の）テストのコミット
+  # github.event.before だと、取りやめになった push の変更を、次の実行が見落とす（取りやめたコミットが比べる元になるため）
+  # 失敗も数えるのは、失敗が続いても比べる範囲が広がり続けないように（失敗は、その実行で一度知らせてある）
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      has_targets: ${{ steps.plan.outputs.has_targets }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Select targets
+        id: plan
         env:
           GH_TOKEN: ${{ github.token }}
           EVENT: ${{ github.event_name }}
@@ -75,12 +92,32 @@ jobs:
           else
             targets=$(node scripts/changed-games.mjs "$BASE")
           fi
-          if [ -z "$targets" ]; then
-            echo "テストを流すゲームはありません"
-            exit 0
-          fi
+          echo "流すもの:"; echo "$targets"
+          # 仕事の数：8個ごとに1つ、最大 8 つ。名前の順に1つずつ割り振るので、重いゲームも分かれる
+          node scripts/test-shards.mjs "$targets" >> "$GITHUB_OUTPUT"
+
+  # 変わったゲームと共通の部品のテスト（shard ごとに並列）
+  test:
+    needs: plan
+    if: needs.plan.outputs.has_targets == 'true'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJson(needs.plan.outputs.matrix) }}
+    name: test (${{ matrix.shard }})
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Test changed games
+        env:
+          TARGETS: ${{ matrix.targets }}
+        run: |
           failed=""
-          for target in $targets; do
+          for target in $TARGETS; do
             echo "::group::$target"
             npm test --if-present -w "$target" || failed="$failed $target"
             echo "::endgroup::"
