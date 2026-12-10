@@ -11,7 +11,7 @@
 | 直下のスクリプトのテスト | 一覧のページ・標準の判定・画面の検査の判定・サーバーの束ね方など | `node --test "scripts/**/*.test.mjs"` |
 | 標準の確認 | 必須の項目が欠けていないか、宣言の誤り | `node scripts/standards.mjs --check <名前>`（省くと全ゲーム）。表の作り直しは `node scripts/standards.mjs` |
 | ゲームをまたぐ確認 | キャッシュ・保存の名前が重ならない、写しが元と同じ、入口の情報がそろう、標準の必須 | `node scripts/check-games.mjs`（`--skip-standards` で標準を省く） |
-| 共通部品の写しの確認 | 手で直されていないか、元と同じか | `node packages/<部品>/scripts/sync.mjs check --all`（[architecture.md](architecture.md)） |
+| 共通部品の写しの確認 | 手で直されていないか、元と同じか（上の `check-games.mjs` が全部品を見る。部品ごとに見るなら） | `node packages/<部品>/scripts/sync.mjs check --all`（[architecture.md](architecture.md)） |
 | 画面の検査 | はみ出し・主要なボタン・開始・BGM・エラー | `node scripts/layout-check.mjs <名前>`（[mobile-and-layout.md](mobile-and-layout.md)） |
 | オンラインの通し試験 | 2人分の画面で、部屋・開始・数手・再読み込み・退出 | `node scripts/online-e2e.mjs <名前> --moves 6 --shots <フォルダ>` |
 | CPU の強さの測定 | 強さどうしの勝率、止まらず終わるか、速さ | `npm run cpu-match -w games/<名前>`（古い書き方は `sim`・`bench:cpu`） |
@@ -43,7 +43,7 @@
 
 - `standards.mjs --check` は、必須の項目の欠けと宣言の誤りを1行ずつ出し、あれば終了コード 1。判定はファイルの文字列を見るだけなので、誤ることがある（誤りは判定か宣言を直す）
 - ゲームを直したら、`node scripts/standards.mjs` で `docs/standards-status.md` を作り直して、一緒にコミットする（表は手で直さない）
-- `check-games.mjs` は、service worker のキャッシュの名前と localStorage の名前の頭がゲームどうしで重ならないこと、ほかのゲームのキャッシュを消さないこと、入口の情報（人数・原題・ジャンル）、sound・motion・help-tabs の写しが元と同じこと、標準の必須の項目を見る
+- `check-games.mjs` は、service worker のキャッシュの名前と localStorage の名前の頭がゲームどうしで重ならないこと、ほかのゲームのキャッシュを消さないこと、入口の情報（人数・原題・ジャンル）、共通の部品（lock を持つ全部品）の写しが元と同じこと、標準の必須の項目を見る
 
 ## ヘッドレス Chrome での画面の確かめ
 

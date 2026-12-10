@@ -11,16 +11,21 @@
  *
  *   node scripts/sync.mjs check <ゲームのリポジトリ>
  *     コピー先が手で直されていないかを確かめる（直されていたら終了コード1）。netplay-kit より古ければ知らせる
+ *
+ *   node scripts/sync.mjs check --all
+ *     games/ の下で netplay-kit.lock.json を持つゲームを、すべて確かめる（手で直されたものが1つでもあれば終了コード1）
  */
 
 import fs from 'node:fs';
 import path from 'node:path';
-import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { checkAllGames, findModified, hashContent as hash, readLock as readLockFile } from '../../../scripts/create-sync.mjs';
 
 const KIT_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const LOCK_FILE = 'netplay-kit.lock.json';
+// web-games の games/（packages/netplay-kit から2つ上）
+const GAMES_ROOT = path.resolve(KIT_ROOT, '../../games');
+export const LOCK_FILE = 'netplay-kit.lock.json';
 const SERVER_FILES = ['room-service.js', 'handler.js', 'dynamo-store.js', 'memory-store.js', 'dev-server.js', 'testing.js', 'router.js', 'game-name.js',
     'stats.js', 'dynamo-stats-store.js', 'stats-handler.js'];
 const CLIENT_FILES = ['netplay-client.js', 'netplay-client.mjs', 'netplay-lobby.js', 'user-stats.js'];
@@ -28,10 +33,11 @@ const CLIENT_FILES = ['netplay-client.js', 'netplay-client.mjs', 'netplay-lobby.
 // ===== 入口 =====
 
 // dirty: netplay-kit にコミットしていない変更があるか（テストで決めるため。省略すると git で確かめる）
-export function main(argv, { dirty } = {}) {
+export function main(argv, { dirty, gamesRoot = GAMES_ROOT } = {}) {
     const args = parseArgs(argv);
+    if (args.command === 'check' && args.all) return checkAll(gamesRoot);
     if (!args.repo) {
-        console.error('使い方: node scripts/sync.mjs [check] <ゲームのリポジトリ> [--server-dir 場所] [--client-dir 場所] [--client-only] [--force] [--allow-dirty]');
+        console.error('使い方: node scripts/sync.mjs [check] <ゲームのリポジトリ> [--server-dir 場所] [--client-dir 場所] [--client-only] [--force] [--allow-dirty]　／　node scripts/sync.mjs check --all');
         return 2;
     }
     const repo = path.resolve(args.repo);
@@ -43,12 +49,13 @@ export function main(argv, { dirty } = {}) {
 }
 
 function parseArgs(argv) {
-    const args = { command: 'sync', repo: null, serverDir: null, clientDir: null, clientOnly: false, force: false, allowDirty: false };
+    const args = { command: 'sync', repo: null, serverDir: null, clientDir: null, clientOnly: false, force: false, allowDirty: false, all: false };
     const rest = [...argv];
     if (rest[0] === 'check' || rest[0] === 'sync') args.command = rest.shift();
     while (rest.length > 0) {
         const arg = rest.shift();
         if (arg === '--force') args.force = true;
+        else if (arg === '--all') args.all = true;
         else if (arg === '--allow-dirty') args.allowDirty = true;
         else if (arg === '--client-only') args.clientOnly = true;
         else if (arg === '--server-dir') args.serverDir = rest.shift();
@@ -120,13 +127,26 @@ function detectClientDir(repo) {
 
 // ===== 確認 =====
 
+// 写しの問題（手で直された・消された・同期していないファイルがある）の一覧。なければ空（scripts/check-games.mjs から使う）
+// 版が古いだけでは問題にしない（check は知らせるだけ）
+export function copyProblems(repo) {
+    const lock = readLock(repo);
+    if (!lock) return [`${LOCK_FILE} がありません`];
+    return [...findModified(repo, lock), ...findExtra(repo, lock)];
+}
+
+// games/ の下で lock を持つゲームを、すべて確かめる（1つでも手で直されていれば終了コード1）
+function checkAll(gamesRoot) {
+    return checkAllGames({ gamesRoot, lockFile: LOCK_FILE, label: 'netplay-kit', failedText: '手で直されています', okText: '手で直されたものはありません', checkOne: check });
+}
+
 function check(repo) {
     const lock = readLock(repo);
     if (!lock) {
         console.error(`${LOCK_FILE} がありません。先に node scripts/sync.mjs ${repo} で同期してください`);
         return 1;
     }
-    const problems = [...findModified(repo, lock), ...findExtra(repo, lock)];
+    const problems = copyProblems(repo);
     const { version, commit } = kitVersion();
     if (problems.length > 0) {
         console.error('コピー先が手で直されています:');
@@ -138,14 +158,6 @@ function check(repo) {
         console.log(`netplay-kit の今の版は ${version}（${commit}）です。node scripts/sync.mjs ${repo} で更新できます`);
     }
     return 0;
-}
-
-function findModified(repo, lock) {
-    return Object.entries(lock.files).flatMap(([file, expected]) => {
-        const full = path.join(repo, file);
-        if (!fs.existsSync(full)) return [`見つかりません: ${file}`];
-        return hash(fs.readFileSync(full, 'utf8')) === expected ? [] : [`直されています: ${file}`];
-    });
 }
 
 // 同期したフォルダに、同期していないファイルが置かれていないか
@@ -171,14 +183,7 @@ function findUnmanaged(repo, dirs) {
 
 // ===== 補助 =====
 
-function readLock(repo) {
-    const file = path.join(repo, LOCK_FILE);
-    return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : null;
-}
-
-function hash(content) {
-    return crypto.createHash('sha256').update(content).digest('hex');
-}
+const readLock = (repo) => readLockFile(repo, LOCK_FILE);
 
 // package.json の版と、git のコミット（配るファイルにコミットしていない変更があれば -dirty を付ける）
 function kitVersion() {

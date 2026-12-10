@@ -4,9 +4,8 @@
 // - 保存の名前（localStorage）の頭が、ゲームどうしで重ならない
 // - 入口のページの検索・絞り込みに使う情報（人数・原題・ジャンル）がそろっている（scripts/portal/metadata.mjs）。
 //   遊ぶ時間・難しさは、書き方の誤りだけを落とし、書いていないものは警告として出す
-// - BGM の再生エンジンの写し（sound/engine.js・engine.mjs）が、packages/sound の今の本体と同じ（packages/sound/scripts/sync.mjs）
-// - 駒やカードの動きの部品の写し（motion/motion.js）が、packages/motion の今の本体と同じ（packages/motion/scripts/sync.mjs）
-// - 遊び方のタブの部品の写し（help-tabs/help-tabs.js）が、packages/help-tabs の今の本体と同じ（packages/help-tabs/scripts/sync.mjs）
+// - 共通の部品の写し（lock を持つ全部品。下の COPIED_PARTS）が、同期したときのまま、元と同じ（packages/<部品>/scripts/sync.mjs の copyProblems）
+//   部品を足したら、COPIED_PARTS に1行足す（CI の test.yml に個別のステップは要らない）
 // - ゲームの標準（docs/standards.md）の必須の項目を満たし、宣言に誤りがない（scripts/standards.mjs の checkRequired）
 //   公開（pages.yml）では --skip-standards を付けて、この確認だけを省く（標準の欠けで公開を止めない）
 // 使い方: node scripts/check-games.mjs [--skip-standards]
@@ -14,12 +13,30 @@ import { readdirSync, readFileSync, existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gameMetadata } from './portal/metadata.mjs';
-import { LOCK_FILE as SOUND_LOCK, copyProblems } from '../packages/sound/scripts/sync.mjs';
-import { LOCK_FILE as MOTION_LOCK, copyProblems as motionCopyProblems } from '../packages/motion/scripts/sync.mjs';
-import { LOCK_FILE as HELP_TABS_LOCK, copyProblems as helpTabsCopyProblems } from '../packages/help-tabs/scripts/sync.mjs';
+import * as sound from '../packages/sound/scripts/sync.mjs';
+import * as motion from '../packages/motion/scripts/sync.mjs';
+import * as helpTabs from '../packages/help-tabs/scripts/sync.mjs';
+import * as clock from '../packages/clock/scripts/sync.mjs';
+import * as random from '../packages/random/scripts/sync.mjs';
+import * as pwa from '../packages/pwa/scripts/sync.mjs';
+import * as puzzleKit from '../packages/puzzle-kit/scripts/sync.mjs';
+import * as netplayKit from '../packages/netplay-kit/scripts/sync.mjs';
 import { checkRequired, readServiceWorker } from './standards.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+
+// 写しを持つ共通の部品の一覧（ここが1か所）。<部品>.lock.json を持つゲームは、写しが元と同じかを確かめる
+// （sync は、それぞれの packages/<部品>/scripts/sync.mjs。LOCK_FILE と copyProblems を export している）
+const COPIED_PARTS = [
+    { pkg: 'sound', label: 'BGM のエンジンの写し', sync: sound },
+    { pkg: 'motion', label: '動きの部品の写し', sync: motion },
+    { pkg: 'help-tabs', label: '遊び方のタブの部品の写し', sync: helpTabs },
+    { pkg: 'clock', label: '対局時計の写し', sync: clock },
+    { pkg: 'random', label: '乱数の写し', sync: random },
+    { pkg: 'pwa', label: 'PWA の写し', sync: pwa },
+    { pkg: 'puzzle-kit', label: 'パズルの部品の写し', sync: puzzleKit },
+    { pkg: 'netplay-kit', label: 'オンライン対戦の部品の写し', sync: netplayKit }
+];
 
 // netplay/ は netplay-kit のクライアントの写し。使い方の例に、ほかのゲームの保存の名前が書いてあるので読まない
 const SKIP_DIRS = ['node_modules', 'netplay'];
@@ -43,20 +60,15 @@ export function checkGames(gamesDir, games = listGames(gamesDir), { standards = 
     };
     for (const game of games) {
         for (const error of gameMetadata(gamesDir, game).errors) errors.push(`${game}: ${error}`);
-        // BGM のエンジンの写しは、同期したときのまま、packages/sound と同じであること
-        const hasEngine = existsSync(join(gamesDir, game, 'public/js/sound/engine.js'));
-        if (existsSync(join(gamesDir, game, SOUND_LOCK))) {
-            for (const problem of copyProblems(join(gamesDir, game))) errors.push(`${game}: BGM のエンジンの写しが packages/sound と違う（${problem}）。node packages/sound/scripts/sync.mjs ${game} で同期する`);
-        } else if (hasEngine) {
-            errors.push(`${game}: BGM のエンジンの写しに ${SOUND_LOCK} がない`);
+        // 共通の部品の写しは、同期したときのまま、元と同じであること
+        for (const { pkg, label, sync } of COPIED_PARTS) {
+            if (existsSync(join(gamesDir, game, sync.LOCK_FILE))) {
+                for (const problem of sync.copyProblems(join(gamesDir, game))) errors.push(`${game}: ${label}が packages/${pkg} と違う（${problem}）。node packages/${pkg}/scripts/sync.mjs ${game} で同期する`);
+            }
         }
-        // 動きの部品の写しも、同期したときのまま、packages/motion と同じであること
-        if (existsSync(join(gamesDir, game, MOTION_LOCK))) {
-            for (const problem of motionCopyProblems(join(gamesDir, game))) errors.push(`${game}: 動きの部品の写しが packages/motion と違う（${problem}）。node packages/motion/scripts/sync.mjs ${game} で同期する`);
-        }
-        // 遊び方のタブの部品の写しも、同期したときのまま、packages/help-tabs と同じであること
-        if (existsSync(join(gamesDir, game, HELP_TABS_LOCK))) {
-            for (const problem of helpTabsCopyProblems(join(gamesDir, game))) errors.push(`${game}: 遊び方のタブの部品の写しが packages/help-tabs と違う（${problem}）。node packages/help-tabs/scripts/sync.mjs ${game} で同期する`);
+        // BGM のエンジンの写しは、lock がないのも誤り（全ゲームが持つ）
+        if (existsSync(join(gamesDir, game, 'public/js/sound/engine.js')) && !existsSync(join(gamesDir, game, sound.LOCK_FILE))) {
+            errors.push(`${game}: BGM のエンジンの写しに ${sound.LOCK_FILE} がない`);
         }
         const publicDir = existsSync(join(gamesDir, game, 'public')) ? join(gamesDir, game, 'public') : join(gamesDir, game);
         const swPath = join(publicDir, 'sw.js');

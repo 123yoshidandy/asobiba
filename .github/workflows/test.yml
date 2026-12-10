@@ -19,7 +19,7 @@ permissions:
   actions: read
 
 jobs:
-  # ゲームをまたいだ確認と、直下のスクリプトのテスト、共通の部品の写しの確認（短い）
+  # ゲームをまたいだ確認（共通の部品の写しを含む）と、直下のスクリプトのテスト（短い）
   checks:
     runs-on: ubuntu-latest
     steps:
@@ -29,30 +29,12 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      # ゲームをまたいだ確認と、標準の必須の項目
+      # ゲームをまたいだ確認と、標準の必須の項目、共通の部品の写し（lock を持つ全部品。一覧は check-games.mjs の COPIED_PARTS）
       - name: Check games
         run: node scripts/check-games.mjs
       # 直下のスクリプトのテスト（一覧のページの検索・決まりの表・画面の検査の判定・テストを流すゲームの選び方）
       - name: Test scripts
         run: node --test "scripts/**/*.test.mjs"
-      # BGM のエンジンの写しが、元とそろっているか
-      - name: Check BGM engine copies
-        run: node packages/sound/scripts/sync.mjs check --all
-      # 対局時計の写し（chess・shogi・go・gomoku の clock.js）が、元とそろっているか
-      - name: Check clock copies
-        run: node packages/clock/scripts/sync.mjs check --all
-      # 動きの部品の写しが、元とそろっているか
-      - name: Check motion copies
-        run: node packages/motion/scripts/sync.mjs check --all
-      # シード付きの乱数の写し（random.js）が、元とそろっているか
-      - name: Check random copies
-        run: node packages/random/scripts/sync.mjs check --all
-      # PWA の写し（service worker の本体 sw-core.js と、画面の側の pwa.js）が、元とそろっているか
-      - name: Check pwa copies
-        run: node packages/pwa/scripts/sync.mjs check --all
-      # 遊び方のタブの部品の写しが、元とそろっているか
-      - name: Check help-tabs copies
-        run: node packages/help-tabs/scripts/sync.mjs check --all
 
   # テストを流すゲームと共通の部品を選び、仕事の数（shard）に分ける
   # push の比べる元は、同じブランチで最後に流れきった（成功か失敗の）テストのコミット

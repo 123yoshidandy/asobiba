@@ -6,7 +6,7 @@
   "scripts": {
     "test": "vitest run",
     "sync": "node scripts/sync.mjs",
-    "check": "node scripts/sync.mjs check"
+    "check": "node scripts/sync.mjs check --all"
   },
   "devDependencies": {
     "esbuild": "^0.28.2",

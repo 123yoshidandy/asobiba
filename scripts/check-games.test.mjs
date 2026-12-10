@@ -29,3 +29,20 @@ test('標準の必須の項目が欠けたゲームを、エラーにする', ()
 test('このリポジトリの全ゲームは、決まりと標準の必須の項目を満たす', () => {
     assert.deepEqual(checkGames(join(root, 'games')), []);
 });
+
+// 写しを持つ全部品（clock・random・netplay-kit など）の写しを、まとめて確かめる
+test('どの部品の写しも、lock があれば確かめる（消された写しを見つける）', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'check-games-copies-'));
+    try {
+        for (const lock of ['clock.lock.json', 'netplay-kit.lock.json']) {
+            mkdirSync(join(dir, 'g'), { recursive: true });
+            writeFileSync(join(dir, 'g/package.json'), '{"name":"g"}');
+            writeFileSync(join(dir, 'g', lock), JSON.stringify({ version: '0.0.0', commit: 'x', dir: 'js', clientDir: 'js', files: { 'js/gone.js': 'abc' } }));
+        }
+        const errors = checkGames(dir, ['g'], { standards: false });
+        assert.ok(errors.some((e) => e.includes('対局時計の写し') && e.includes('js/gone.js')), errors.join('\n'));
+        assert.ok(errors.some((e) => e.includes('オンライン対戦の部品の写し') && e.includes('js/gone.js')), errors.join('\n'));
+    } finally {
+        rmSync(dir, { recursive: true, force: true });
+    }
+});
