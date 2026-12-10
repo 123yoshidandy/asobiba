@@ -1,0 +1,30 @@
+{
+  "name": "hnefatafl",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "cpu-match": "node scripts/cpu-match.mjs"
+  },
+  "dependencies": {
+    "netplay-kit": "*"
+  },
+  "devDependencies": {
+    "test-kit": "*"
+  },
+  "portal": {
+    "original": "Hnefatafl",
+    "aliases": [
+      "ネフタフル",
+      "ヘネフタフル",
+      "タフル",
+      "バイキングチェス"
+    ],
+    "genres": [
+      "アブストラクト"
+    ],
+    "minutes": 25,
+    "weight": 3
+  }
+}
