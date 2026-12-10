@@ -20,5 +20,8 @@
   },
   "dependencies": {
     "netplay-kit": "*"
+  },
+  "standards": {
+    "orientation": "any"
   }
 }

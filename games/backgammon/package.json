@@ -15,6 +15,9 @@
     "minutes": 15,
     "weight": 2
   },
+  "standards": {
+    "orientation": "any"
+  },
   "dependencies": {
     "netplay-kit": "*"
   }

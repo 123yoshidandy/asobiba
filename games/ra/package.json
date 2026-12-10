@@ -7,6 +7,9 @@
     "test:watch": "vitest",
     "cpu-match": "node scripts/cpu-match.mjs"
   },
+  "standards": {
+    "orientation": "any"
+  },
   "dependencies": {
     "netplay-kit": "*"
   },

@@ -27,6 +27,7 @@
     "weight": 3
   },
   "standards": {
+    "orientation": "any",
     "skip": {
       "undo": "山札・手札・サイドが隠れていて、引く・混ぜる・コインの乱数もあるので、戻すと有利になる"
     }
