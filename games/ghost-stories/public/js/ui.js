@@ -18,6 +18,7 @@ import * as Motion from './motion/motion.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { currentUser, recordResult } from './netplay/user-stats.js';
 import { getServerUrl, GAME } from './online-config.js';
+import { loadJson, saveJson } from './safe-storage.js';
 
 // オンラインのコントローラーを、画面が使うローカルの形（send(seat, command)・canControl(seat) など）に合わせる
 // オンラインでは自分の席の僧だけを動かす。ヒントはない
@@ -63,7 +64,7 @@ const at = ([r, c]) => `grid-row:${r + 1};grid-column:${c + 1}`;
 
 function loadSettings() {
     try {
-        const s = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
+        const s = loadJson(SETTINGS_KEY, {});
         return {
             level: Object.hasOwn(LEVELS, s.level) ? s.level : 'initiation',
             mode: s.mode === 'all' ? 'all' : 'team'
@@ -74,9 +75,7 @@ function loadSettings() {
 }
 
 function saveSettings(settings) {
-    try {
-        localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
-    } catch { /* 保存できない環境でも遊べるようにする */ }
+    saveJson(SETTINGS_KEY, settings);
 }
 
 // 幽霊の説明（シートと札の title）

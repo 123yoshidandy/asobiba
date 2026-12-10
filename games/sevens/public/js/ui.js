@@ -17,6 +17,7 @@ import { renderHelpPictures } from './help-pictures.js';
 import { symbolsSvg, cardHtml, slotHtml, backHtml } from './art.js';
 import { fly, rectOf, reducedMotion } from './animator.js';
 import * as Motion from './motion/motion.js';
+import { loadJson, saveJson } from './safe-storage.js';
 
 const GAME = 'sevens';
 const SETTINGS_KEY = 'sevens.settings';
@@ -33,7 +34,7 @@ const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&am
 
 function loadSettings() {
     try {
-        const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
+        const saved = loadJson(SETTINGS_KEY, {});
         return { count: saved.count === 3 ? 3 : 4, level: normalizeLevel(saved.level), joker: !!saved.joker, tunnel: !!saved.tunnel };
     } catch {
         return { count: 4, level: 'normal', joker: false, tunnel: false };
@@ -41,9 +42,7 @@ function loadSettings() {
 }
 
 function saveSettings(settings) {
-    try {
-        localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
-    } catch { /* 保存できない環境でも遊べるようにする */ }
+    saveJson(SETTINGS_KEY, settings);
 }
 
 const onOff = (options) => Object.entries(options).map(([value, label]) => ({ value, label }));

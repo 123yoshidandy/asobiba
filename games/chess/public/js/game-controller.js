@@ -16,6 +16,7 @@ import Game from './game.js';
 import { createGameView, clockView } from './game-view.js';
 import { decide, isCpuTurn, applyDecision, clockBudget } from './cpu-player.js';
 import * as Motion from './motion/motion.js';
+import { loadJson, saveJson, removeItem } from './safe-storage.js';
 
 const CPU_MOVE_MS = 450;    // 前の手で駒が動くのが見えるように待ってから考え始める（持ち時間が少ないときは縮める）
 const FLAG_SLACK_MS = 5;    // 時間切れのタイマーを、ちょうどの時刻より少しあとにする
@@ -23,7 +24,7 @@ const SAVE_KEY = 'chess.save';
 
 export function loadSavedGame() {
     try {
-        const saved = JSON.parse(localStorage.getItem(SAVE_KEY) ?? 'null');
+        const saved = loadJson(SAVE_KEY, null);
         if (!Array.isArray(saved?.players) || saved.players.length !== 2 || !Array.isArray(saved.commands)) return null;
         return saved;
     } catch {
@@ -32,9 +33,7 @@ export function loadSavedGame() {
 }
 
 export function clearSavedGame() {
-    try {
-        localStorage.removeItem(SAVE_KEY);
-    } catch { /* 保存できない環境でも遊べるようにする */ }
+    removeItem(SAVE_KEY);
 }
 
 const localDecider = (view, level) => Promise.resolve(decide(view, level));
@@ -244,8 +243,8 @@ export default class LocalGameController {
 
     save() {
         try {
-            if (this.game.isOver()) localStorage.removeItem(SAVE_KEY);
-            else localStorage.setItem(SAVE_KEY, JSON.stringify(this.game.persist()));
+            if (this.game.isOver()) removeItem(SAVE_KEY);
+            else saveJson(SAVE_KEY, this.game.persist());
         } catch { /* 保存できない環境でも遊べるようにする */ }
     }
 

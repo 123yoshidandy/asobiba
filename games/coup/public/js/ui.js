@@ -15,6 +15,7 @@ import * as Motion from './motion/motion.js';
 import { measure, animate, dealExchange } from './animator.js';
 import { renderHelpPictures } from './help-pictures.js';
 import { symbolsSvg, cardHtml, backHtml, roleTag, coinHtml } from './art.js';
+import { loadJson, saveJson } from './safe-storage.js';
 
 const GAME = 'coup';
 const SETTINGS_KEY = 'coup.settings';
@@ -28,7 +29,7 @@ const reduceMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)
 
 function loadSettings() {
     try {
-        const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
+        const saved = loadJson(SETTINGS_KEY, {});
         return {
             count: [2, 3, 4, 5, 6].includes(saved.count) ? saved.count : 4,
             level: normalizeLevel(saved.level)
@@ -39,9 +40,7 @@ function loadSettings() {
 }
 
 function saveSettings(settings) {
-    try {
-        localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
-    } catch { /* 保存できない環境でも遊べるようにする */ }
+    saveJson(SETTINGS_KEY, settings);
 }
 
 export default class UI {

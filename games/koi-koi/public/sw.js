@@ -9,7 +9,7 @@ const FONT_HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com'];
 const PRECACHE = [
     'js/motion/motion.js', 'js/help-tabs/help-tabs.js',
     './', 'index.html', 'manifest.webmanifest', 'favicon.svg', 'favicon.png', 'css/style.css',
-    'js/main.js', 'js/ui.js', 'js/art.js', 'js/help-pictures.js', 'js/animator.js', 'js/game-controller.js', 'js/game.js',
+    'js/main.js', 'js/ui.js', 'js/art.js', 'js/help-pictures.js', 'js/animator.js', 'js/game-controller.js', 'js/safe-storage.js', 'js/game.js',
     'js/game-view.js', 'js/cpu-player.js', 'js/cpu-levels.js', 'js/random.js', 'js/cards.js', 'js/yaku.js',
     'js/music.js', 'js/sound/engine.js', 'js/sound/engine.mjs', 'js/sound/effects.js', 'js/sound/bgm.js',
     'js/online-config.js', 'js/netplay/netplay-client.js', 'js/netplay/netplay-client.mjs', 'js/netplay/netplay-lobby.js', 'js/netplay/user-stats.js'

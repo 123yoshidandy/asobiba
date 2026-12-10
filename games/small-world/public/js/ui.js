@@ -21,6 +21,7 @@ import { helpHtml, titleArtHtml } from './help.js';
 import { music } from './music.js';
 import * as Motion from './motion/motion.js';
 import * as PieceMotion from './piece-motion.js';
+import { loadJson, saveJson } from './safe-storage.js';
 
 const SETTINGS_KEY = 'small-world.settings';
 const CPU_NAMES = ['ハルカ', 'ソウタ', 'ミオ', 'レン'];
@@ -33,7 +34,7 @@ const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&am
 
 function loadSettings() {
     try {
-        const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
+        const saved = loadJson(SETTINGS_KEY, {});
         return { count: [2, 3, 4, 5].includes(saved.count) ? saved.count : 3, level: saved.level == null ? 'normal' : normalizeLevel(saved.level) };
     } catch {
         return { count: 3, level: 'normal' };
@@ -41,9 +42,7 @@ function loadSettings() {
 }
 
 function saveSettings(settings) {
-    try {
-        localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
-    } catch { /* 保存できない環境でも遊べるようにする */ }
+    saveJson(SETTINGS_KEY, settings);
 }
 
 export default class UI {

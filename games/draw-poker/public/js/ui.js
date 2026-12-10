@@ -17,6 +17,7 @@ import { renderHelpPictures } from './help-pictures.js';
 import { symbolsSvg, cardHtml, backHtml, chipHtml } from './art.js';
 import { fly, rectOf, reducedMotion } from './animator.js';
 import * as Motion from './motion/motion.js';
+import { loadJson, saveJson } from './safe-storage.js';
 
 const GAME = 'draw-poker';
 const SETTINGS_KEY = 'draw-poker.settings';
@@ -31,7 +32,7 @@ const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&am
 
 function loadSettings() {
     try {
-        const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
+        const saved = loadJson(SETTINGS_KEY, {});
         const count = Number(saved.count);
         return {
             count: count >= 2 && count <= 5 ? count : 4,
@@ -44,9 +45,7 @@ function loadSettings() {
 }
 
 function saveSettings(settings) {
-    try {
-        localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
-    } catch { /* 保存できない環境でも遊べるようにする */ }
+    saveJson(SETTINGS_KEY, settings);
 }
 
 const options = (map) => Object.entries(map).map(([value, label]) => ({ value, label }));

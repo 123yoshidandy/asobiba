@@ -20,6 +20,7 @@ import { key, parseKey, toPixel, fromPixel, neighbors } from './hex.js';
 import { symbolsSvg, tileSvg, tokenSvg, tileOnlySvg, habitatSwatch, natureSvg, hexPoints, ANIMALS, HABITATS, HABITAT_ORDER, ANIMAL_ORDER } from './art.js';
 import * as Motion from './motion/motion.js';
 import { pic } from './help-pictures.js';
+import { loadJson, saveJson } from './safe-storage.js';
 
 const GAME = 'cascadia';
 const SETTINGS_KEY = 'cascadia.settings';
@@ -36,7 +37,7 @@ const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&am
 function loadSettings() {
     const fallback = { count: 2, level: 'normal', cardMode: 'A', picked: { bear: 'A', elk: 'A', salmon: 'A', hawk: 'A', fox: 'A' } };
     try {
-        const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
+        const saved = loadJson(SETTINGS_KEY, {});
         const picked = {};
         ANIMAL_ORDER.forEach(a => { picked[a] = CARD_IDS.includes(saved.picked?.[a]) ? saved.picked[a] : 'A'; });
         return {
@@ -51,9 +52,7 @@ function loadSettings() {
 }
 
 function saveSettings(settings) {
-    try {
-        localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
-    } catch { /* 保存できない環境でも遊べるようにする */ }
+    saveJson(SETTINGS_KEY, settings);
 }
 
 export default class UI {

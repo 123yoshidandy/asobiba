@@ -17,6 +17,7 @@ import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl, GAME } from './online-config.js';
 import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-stats.js';
 import * as Motion from './motion/motion.js';
+import { loadJson, saveJson } from './safe-storage.js';
 
 const SETTINGS_KEY = 'backgammon.settings';
 const STEP_MS = 340;
@@ -27,7 +28,7 @@ const wait = (ms) => new Promise(resolve => setTimeout(resolve, Motion.ms(ms)));
 function loadSettings() {
     const fallback = { level: 'normal', matchLength: 3, cube: true };
     try {
-        const s = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? 'null');
+        const s = loadJson(SETTINGS_KEY, null);
         return {
             level: normalizeLevel(s?.level),
             matchLength: MATCH_LENGTHS.includes(s?.matchLength) ? s.matchLength : fallback.matchLength,
@@ -39,9 +40,7 @@ function loadSettings() {
 }
 
 function saveSettings(settings) {
-    try {
-        localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
-    } catch { /* 保存できない環境でも遊べるようにする */ }
+    saveJson(SETTINGS_KEY, settings);
 }
 
 export default class UI {

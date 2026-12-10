@@ -17,6 +17,7 @@ import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl } from './online-config.js';
 import { recordResult, currentUser } from './netplay/user-stats.js';
 import * as Motion from './motion/motion.js';
+import { loadJson, saveJson } from './safe-storage.js';
 
 const GAME = 'mancala';
 
@@ -31,7 +32,7 @@ const reduceMotion = () => !Motion.enabled(); // OS の「視差効果を減ら�
 function loadSettings() {
     const defaults = { mode: 'cpu', level: 'normal', first: 0 };
     try {
-        const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
+        const saved = loadJson(SETTINGS_KEY, {});
         return {
             mode: ['cpu', 'two'].includes(saved.mode) ? saved.mode : defaults.mode,
             level: normalizeLevel(saved.level ?? defaults.level),
@@ -43,9 +44,7 @@ function loadSettings() {
 }
 
 function saveSettings(settings) {
-    try {
-        localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
-    } catch { /* 保存できない環境でも遊べるようにする */ }
+    saveJson(SETTINGS_KEY, settings);
 }
 
 // 盤の升の座標。自分の側（me）と相手の側（opp）、k は穴の順（0〜5）、k = 6 はストア

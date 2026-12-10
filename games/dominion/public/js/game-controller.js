@@ -10,13 +10,14 @@ import Game from './game.js';
 import { createGameView, hydrateGameView } from './game-view.js';
 import { runCpuStep, isCpuToMove, suggest } from './cpu-player.js';
 import { createSeed } from './random.js';
+import { loadJson, saveJson, removeItem } from './safe-storage.js';
 
 const SAVE_KEY = 'dominion.save';
 
 // 保存したローカル対戦の途中経過。なければ null
 export function loadSavedGame() {
     try {
-        const saved = JSON.parse(localStorage.getItem(SAVE_KEY) ?? 'null');
+        const saved = loadJson(SAVE_KEY, null);
         if (!Array.isArray(saved?.players) || !saved.options || !Array.isArray(saved.commands)) return null;
         return saved;
     } catch {
@@ -25,9 +26,7 @@ export function loadSavedGame() {
 }
 
 export function clearSavedGame() {
-    try {
-        localStorage.removeItem(SAVE_KEY);
-    } catch { /* 保存できない環境でも遊べるようにする */ }
+    removeItem(SAVE_KEY);
 }
 
 class GameController {
@@ -76,8 +75,8 @@ class GameController {
     save() {
         if (!this.game) return;
         try {
-            if (this.game.phase === 'end') localStorage.removeItem(SAVE_KEY);
-            else localStorage.setItem(SAVE_KEY, JSON.stringify({ ...this.setup, commands: this.game.commands }));
+            if (this.game.phase === 'end') removeItem(SAVE_KEY);
+            else saveJson(SAVE_KEY, { ...this.setup, commands: this.game.commands });
         } catch { /* 保存できない環境でも遊べるようにする */ }
     }
 

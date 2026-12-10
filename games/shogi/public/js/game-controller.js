@@ -14,6 +14,7 @@ import Game from './game.js';
 import { createGameView } from './game-view.js';
 import { runCpuStep, isCpuTurn, suggest, clockBudget } from './cpu-player.js';
 import * as Motion from './motion/motion.js';
+import { loadJson, saveJson, removeItem } from './safe-storage.js';
 
 export const CPU_MOVE_MS = 450;    // 前の手が見えるように、少し待ってから考える（持ち時間が少ないときは縮める）
 const FLAG_SLACK_MS = 5;    // 時間切れのタイマーを、ちょうどの時刻より少しあとにする
@@ -21,7 +22,7 @@ const SAVE_KEY = 'shogi.save';
 
 export function loadSavedGame() {
     try {
-        const saved = JSON.parse(localStorage.getItem(SAVE_KEY) ?? 'null');
+        const saved = loadJson(SAVE_KEY, null);
         if (!Array.isArray(saved?.players) || saved.players.length !== 2 || !Array.isArray(saved.commands)) return null;
         return saved;
     } catch {
@@ -30,9 +31,7 @@ export function loadSavedGame() {
 }
 
 export function clearSavedGame() {
-    try {
-        localStorage.removeItem(SAVE_KEY);
-    } catch { /* 保存できない環境でも遊べるようにする */ }
+    removeItem(SAVE_KEY);
 }
 
 export default class LocalGameController {
@@ -298,8 +297,8 @@ export default class LocalGameController {
 
     save() {
         try {
-            if (this.game.isOver()) localStorage.removeItem(SAVE_KEY);
-            else localStorage.setItem(SAVE_KEY, JSON.stringify(this.game.persist()));
+            if (this.game.isOver()) removeItem(SAVE_KEY);
+            else saveJson(SAVE_KEY, this.game.persist());
         } catch { /* 保存できない環境でも遊べるようにする */ }
     }
 

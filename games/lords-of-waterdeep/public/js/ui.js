@@ -20,6 +20,7 @@ import { snapshot, animateDiff, flyIn } from './anim.js';
 // 自分の操作の効果音（依頼を果たしたら gain）
 const COMMAND_SOUNDS = { place: 'place', pick: 'gain', quest: 'draw', buy: 'pay', intrigue: 'place', opponent: 'select', option: 'select', target: 'select' };
 import { helpHtml, titleArtHtml } from './help.js';
+import { loadJson, saveJson } from './safe-storage.js';
 
 const SETTINGS_KEY = 'lords-of-waterdeep.settings';
 const CPU_NAMES = ['ハルカ', 'ソウタ', 'ミオ', 'レン'];
@@ -54,7 +55,7 @@ const HINT_BUTTON = '<button type="button" id="hint" class="icon-btn" data-act="
 
 function loadSettings() {
     try {
-        const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
+        const saved = loadJson(SETTINGS_KEY, {});
         return {
             count: [2, 3, 4, 5].includes(saved.count) ? saved.count : 3,
             level: normalizeLevel(saved.level)
@@ -65,9 +66,7 @@ function loadSettings() {
 }
 
 function saveSettings(settings) {
-    try {
-        localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
-    } catch { /* 保存できない環境でも遊べるようにする */ }
+    saveJson(SETTINGS_KEY, settings);
 }
 
 // ---- 図柄 ----

@@ -23,6 +23,7 @@ import * as PieceMotion from './piece-motion.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl, GAME } from './online-config.js';
 import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-stats.js';
+import { loadJson, saveJson } from './safe-storage.js';
 
 // 自分の操作の音（書いていない行動は place）
 const COMMAND_SOUND = {
@@ -44,7 +45,7 @@ const plural = (obj) => amountText(obj);
 function loadSettings() {
     const fallback = { cpus: 2, level: 'normal', faction: 'random', mat: 'random' };
     try {
-        const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
+        const saved = loadJson(SETTINGS_KEY, {});
         return {
             cpus: Number.isInteger(saved.cpus) && saved.cpus >= MIN_PLAYERS - 1 && saved.cpus <= MAX_PLAYERS - 1 ? saved.cpus : fallback.cpus,
             level: normalizeLevel(saved.level),
@@ -57,9 +58,7 @@ function loadSettings() {
 }
 
 function saveSettings(settings) {
-    try {
-        localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
-    } catch { /* 保存できない環境でも遊べるようにする */ }
+    saveJson(SETTINGS_KEY, settings);
 }
 
 const resChip = (k, n) => `<span class="res-chip"><i style="background:${RES_COLORS[k]};color:${k === 'food' ? '#2b2210' : '#fff'}">${RES_GLYPH[k]}</i>${n}</span>`;

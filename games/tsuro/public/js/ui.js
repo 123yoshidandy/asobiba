@@ -17,6 +17,7 @@ import { MIN_PLAYERS, MAX_PLAYERS } from './game.js';
 import { symbolsSvg, tileGroup, tileSvg, stoneSvg, trailPath, pointXY, dotHtml, dragonBadge, U, PAD, COLORS } from './art.js';
 import { pic } from './help-pictures.js';
 import * as Motion from './motion/motion.js';
+import { loadJson, saveJson } from './safe-storage.js';
 
 const SETTINGS_KEY = 'tsuro.settings';
 const CPU_NAMES = ['ハルカ', 'ソウタ', 'ミオ', 'レン', 'アオイ', 'カイ', 'ユイ'];
@@ -32,7 +33,7 @@ const reduceMotion = () => !Motion.enabled(); // 速さが「なし」（動き�
 
 function loadSettings() {
     try {
-        const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
+        const saved = loadJson(SETTINGS_KEY, {});
         return {
             count: Number.isInteger(saved.count) && saved.count >= 2 && saved.count <= 8 ? saved.count : 4,
             level: saved.level ? normalizeLevel(saved.level) : 'normal'
@@ -43,9 +44,7 @@ function loadSettings() {
 }
 
 function saveSettings(settings) {
-    try {
-        localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
-    } catch { /* 保存できない環境でも遊べるようにする */ }
+    saveJson(SETTINGS_KEY, settings);
 }
 
 const rotKey = (tile, rot) => rot % DISTINCT_ROTATIONS[tile];

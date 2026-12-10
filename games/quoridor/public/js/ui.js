@@ -18,6 +18,7 @@ import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl } from './online-config.js';
 import { currentUser, recordResult, outcomeFromWinners } from './netplay/user-stats.js';
+import { loadJson, saveJson } from './safe-storage.js';
 
 const GAME = 'quoridor';
 
@@ -38,7 +39,7 @@ const wallToLogic = (w, rot) => repeat(rotWall, w, (4 - rot) % 4);
 
 function loadSettings() {
     try {
-        const s = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? 'null');
+        const s = loadJson(SETTINGS_KEY, null);
         return { count: s?.count === 4 ? 4 : 2, level: normalizeLevel(s?.level) };
     } catch {
         return { count: 2, level: 'normal' };
@@ -46,9 +47,7 @@ function loadSettings() {
 }
 
 function saveSettings(settings) {
-    try {
-        localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
-    } catch { /* 保存できない環境でも遊べるようにする */ }
+    saveJson(SETTINGS_KEY, settings);
 }
 
 const escapeHtml = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

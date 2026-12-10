@@ -14,6 +14,7 @@ import * as Motion from './motion/motion.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-stats.js';
 import { getServerUrl, GAME } from './online-config.js';
+import { loadJson, saveJson } from './safe-storage.js';
 
 const SETTINGS_KEY = 'ticket-to-ride.settings';
 const CPU_NAMES = ['ジョー', 'メイ', 'サム', 'ルーシー'];
@@ -26,7 +27,7 @@ const routeName = (r) => `${CITIES[r.a].name}–${CITIES[r.b].name}`;
 
 function loadSettings() {
     try {
-        const s = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
+        const s = loadJson(SETTINGS_KEY, {});
         return {
             count: Number.isInteger(s.count) && s.count >= MIN_PLAYERS && s.count <= MAX_PLAYERS ? s.count : 3,
             level: normalizeLevel(s.level)
@@ -37,9 +38,7 @@ function loadSettings() {
 }
 
 function saveSettings(settings) {
-    try {
-        localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
-    } catch { /* 保存できない環境でも遊べるようにする */ }
+    saveJson(SETTINGS_KEY, settings);
 }
 
 export default class UI {

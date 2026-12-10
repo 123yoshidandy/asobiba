@@ -10,6 +10,7 @@ import { GEOMETRY } from './board.js';
 import { createGameView, hydrateGameView } from './game-view.js';
 import { runCpuStep, isCpuTurn, cpuActor, setupCpuSeats, setupCpuDelay } from './cpu-player.js';
 import * as Motion from './motion/motion.js';
+import { loadJson, saveJson, removeItem } from './safe-storage.js';
 
 const CPU_STEP_DELAY_MS = 700; // CPUの手は1手ずつ間を置いて見せる
 const REALTIME_CPU_STEP_DELAY_MS = 350; // リアルタイムモードでは、CPU が並んで動くので間を短くする
@@ -19,7 +20,7 @@ const SAVE_KEY = 'katan.save';
 // 途中のローカル対戦（なければ null）
 export function loadSavedGame() {
     try {
-        const saved = JSON.parse(localStorage.getItem(SAVE_KEY) ?? 'null');
+        const saved = loadJson(SAVE_KEY, null);
         if (!Array.isArray(saved?.players) || !saved.options || !Array.isArray(saved.commands)) return null;
         return saved;
     } catch {
@@ -29,7 +30,7 @@ export function loadSavedGame() {
 
 export function clearSavedGame() {
     try {
-        localStorage.removeItem(SAVE_KEY);
+        removeItem(SAVE_KEY);
     } catch {
         // 保存できない環境では何もしない
     }
@@ -58,7 +59,7 @@ export default class LocalGameController {
             }
             const players = this.game.players.map(({ name, isCPU }) => ({ name, isCPU }));
             const options = { seed: this.game.seed, mode: this.game.mode };
-            localStorage.setItem(SAVE_KEY, JSON.stringify({ players, options, commands: this.game.commands }));
+            saveJson(SAVE_KEY, { players, options, commands: this.game.commands });
         } catch {
             // 保存できない環境（プライベートブラウズなど）でも遊べるようにする
         }

@@ -15,6 +15,7 @@ import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl } from './online-config.js';
 import { MIN_PLAYERS, MAX_PLAYERS } from './game.js';
 import { currentUser, recordResult, outcomeFromWinners } from './netplay/user-stats.js';
+import { loadJson, saveJson } from './safe-storage.js';
 
 const GAME = 'ra';
 
@@ -35,7 +36,7 @@ const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&am
 
 function loadSettings() {
     try {
-        const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
+        const saved = loadJson(SETTINGS_KEY, {});
         return { count: [2, 3, 4, 5].includes(saved.count) ? saved.count : 3, level: saved.level == null ? 'normal' : normalizeLevel(saved.level) };
     } catch {
         return { count: 3, level: 'normal' };
@@ -43,9 +44,7 @@ function loadSettings() {
 }
 
 function saveSettings(settings) {
-    try {
-        localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
-    } catch { /* 保存できない環境でも遊べるようにする */ }
+    saveJson(SETTINGS_KEY, settings);
 }
 
 // 手元のタイル（種類ごとに枚数）

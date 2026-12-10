@@ -16,6 +16,7 @@ import { captureAnchors, playEvents } from './animator.js';
 import { renderHelpPictures as renderHelpScenes } from './help-pictures.js';
 import { music } from './music.js';
 import * as Motion from './motion/motion.js';
+import { loadJson, saveJson } from './safe-storage.js';
 
 const SETTINGS_KEY = 'splendor.settings';
 const CPU_NAMES = ['エレナ', 'マルコ', 'ルカ'];
@@ -27,7 +28,7 @@ const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&am
 
 function loadSettings() {
     try {
-        const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
+        const saved = loadJson(SETTINGS_KEY, {});
         return { count: [2, 3, 4].includes(saved.count) ? saved.count : 2, level: normalizeLevel(saved.level) };
     } catch {
         return { count: 2, level: 'normal' };
@@ -35,9 +36,7 @@ function loadSettings() {
 }
 
 function saveSettings(settings) {
-    try {
-        localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
-    } catch { /* 保存できない環境でも遊べるようにする */ }
+    saveJson(SETTINGS_KEY, settings);
 }
 
 // 黄金のほかに、手番の操作が1つでもできるか（ビューから判断する）

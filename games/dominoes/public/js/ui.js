@@ -17,6 +17,7 @@ import { renderHelpPictures } from './help-pictures.js';
 import { tileHtml, endHtml, startHtml, backHtml } from './art.js';
 import { fly, rectOf, reducedMotion } from './animator.js';
 import * as Motion from './motion/motion.js';
+import { loadJson, saveJson } from './safe-storage.js';
 
 const GAME = 'dominoes';
 const SETTINGS_KEY = 'dominoes.settings';
@@ -31,7 +32,7 @@ const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&am
 
 function loadSettings() {
     try {
-        const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
+        const saved = loadJson(SETTINGS_KEY, {});
         return { count: [2, 3, 4].includes(saved.count) ? saved.count : 4, level: normalizeLevel(saved.level) };
     } catch {
         return { count: 4, level: 'normal' };
@@ -39,9 +40,7 @@ function loadSettings() {
 }
 
 function saveSettings(settings) {
-    try {
-        localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
-    } catch { /* 保存できない環境でも遊べるようにする */ }
+    saveJson(SETTINGS_KEY, settings);
 }
 
 const options = (map) => Object.entries(map).map(([value, label]) => ({ value, label }));

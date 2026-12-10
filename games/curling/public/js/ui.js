@@ -21,6 +21,7 @@ import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl } from './online-config.js';
 import { currentUser, recordResult, outcomeFromWinners } from './netplay/user-stats.js';
+import { loadJson, saveJson } from './safe-storage.js';
 
 const GAME = 'curling';
 const SETTINGS_KEY = 'curling.settings';
@@ -42,7 +43,7 @@ const round3 = (v) => Math.round(v * 1000) / 1000;
 
 function loadSettings() {
     try {
-        const s = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? 'null');
+        const s = loadJson(SETTINGS_KEY, null);
         return { level: normalizeLevel(s?.level) };
     } catch {
         return { level: 'normal' };
@@ -50,9 +51,7 @@ function loadSettings() {
 }
 
 function saveSettings(settings) {
-    try {
-        localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
-    } catch { /* 保存できない環境でも遊べるようにする */ }
+    saveJson(SETTINGS_KEY, settings);
 }
 
 // 向きの文（−1〜1）

@@ -9,6 +9,7 @@ import Game from './game.js';
 import { createGameView, hydrateGameView } from './game-view.js';
 import { runLeveledCpuStep, normalizeLevel } from './cpu-level.js';
 import * as Motion from './motion/motion.js';
+import { loadJson, removeItem } from './safe-storage.js';
 
 const CPU_STEP_DELAY_MS = 600; // CPUの手は1手ずつ間を置いて見せる
 const SAVE_KEY = 'lucky-numbers.save';
@@ -16,7 +17,7 @@ const SAVE_KEY = 'lucky-numbers.save';
 // 保存した途中のゲーム（なければ null）
 export function loadSavedGame() {
     try {
-        const saved = JSON.parse(localStorage.getItem(SAVE_KEY) ?? 'null');
+        const saved = loadJson(SAVE_KEY, null);
         if (!Array.isArray(saved?.players) || !saved.options || !Array.isArray(saved.commands)) return null;
         return saved;
     } catch {
@@ -25,9 +26,7 @@ export function loadSavedGame() {
 }
 
 export function clearSavedGame() {
-    try {
-        localStorage.removeItem(SAVE_KEY);
-    } catch { /* 保存できない環境でも遊べるようにする */ }
+    removeItem(SAVE_KEY);
 }
 
 export default class LocalGameController {

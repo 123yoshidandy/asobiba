@@ -17,6 +17,7 @@ import * as Motion from './motion/motion.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl, GAME } from './online-config.js';
 import { recordResult, currentUser } from './netplay/user-stats.js';
+import { loadJson, saveJson } from './safe-storage.js';
 
 // オンラインのコントローラーを、画面が使うローカルの形（send(seat, command)・canControl(seat) など）に合わせる
 // オンラインでは自分の席だけを動かす。ヒントはない
@@ -60,7 +61,7 @@ export const ICONS = {
 
 function loadSettings() {
     try {
-        const s = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
+        const s = loadJson(SETTINGS_KEY, {});
         return {
             count: Number.isInteger(s.count) && s.count >= MIN_PLAYERS && s.count <= MAX_PLAYERS ? s.count : 2,
             level: [1, 2, 3].includes(s.level) ? s.level : 1,
@@ -72,9 +73,7 @@ function loadSettings() {
 }
 
 function saveSettings(settings) {
-    try {
-        localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
-    } catch { /* 保存できない環境でも遊べるようにする */ }
+    saveJson(SETTINGS_KEY, settings);
 }
 
 const stealthHtml = (n) => Array.from({ length: START_STEALTH }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('');

@@ -18,6 +18,7 @@ import { snapshot, animateDiff, flyIn } from './anim.js';
 import { getServerUrl } from './online-config.js';
 import { MIN_PLAYERS, MAX_PLAYERS } from './game.js';
 import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-stats.js';
+import { loadJson, saveJson } from './safe-storage.js';
 
 const GAME = 'power-grid';
 
@@ -41,7 +42,7 @@ const PHASE_NAMES = { auction: '発電所の競り', resources: '資源を買う
 
 function loadSettings() {
     try {
-        const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
+        const saved = loadJson(SETTINGS_KEY, {});
         return {
             count: [2, 3, 4, 5, 6].includes(saved.count) ? saved.count : 4,
             map: MAPS[saved.map] ? saved.map : 'germany',
@@ -53,9 +54,7 @@ function loadSettings() {
 }
 
 function saveSettings(settings) {
-    try {
-        localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
-    } catch { /* 保存できない環境でも遊べるようにする */ }
+    saveJson(SETTINGS_KEY, settings);
 }
 
 export default class UI {

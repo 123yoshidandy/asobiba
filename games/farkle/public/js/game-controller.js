@@ -10,6 +10,7 @@ import { createGameView } from './game-view.js';
 import { runCpuStep, cpuActors, suggest, PROFILES, normalizeLevel } from './cpu-player.js';
 import { addRecord } from './records.js';
 import * as Motion from './motion/motion.js';
+import { loadJson, saveJson, removeItem } from './safe-storage.js';
 
 const CPU_DELAY_MS = [750, 1000];   // CPU が振る・書くまでの間（毎回少しずつ違う）
 const CPU_AFTER_TURN_MS = 500;      // 手番が CPU に移ったときは、前の人の記入を見せる分だけ長く待つ
@@ -17,7 +18,7 @@ const SAVE_KEY = 'farkle.save';
 
 export function loadSavedGame() {
     try {
-        const saved = JSON.parse(localStorage.getItem(SAVE_KEY) ?? 'null');
+        const saved = loadJson(SAVE_KEY, null);
         if (!saved?.players || !saved.options || !Array.isArray(saved.commands)) return null;
         return saved;
     } catch {
@@ -26,9 +27,7 @@ export function loadSavedGame() {
 }
 
 export function clearSavedGame() {
-    try {
-        localStorage.removeItem(SAVE_KEY);
-    } catch { /* 保存できない環境でも遊べるようにする */ }
+    removeItem(SAVE_KEY);
 }
 
 export default class LocalGameController {
@@ -113,8 +112,8 @@ export default class LocalGameController {
 
     save() {
         try {
-            if (this.game.isOver()) localStorage.removeItem(SAVE_KEY);
-            else localStorage.setItem(SAVE_KEY, JSON.stringify({ ...this.game.persist(), level: this.level }));
+            if (this.game.isOver()) removeItem(SAVE_KEY);
+            else saveJson(SAVE_KEY, { ...this.game.persist(), level: this.level });
         } catch { /* 保存できない環境でも遊べるようにする */ }
         if (this.game.isOver() && !this.recorded) {
             this.recorded = true;

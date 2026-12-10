@@ -20,6 +20,7 @@ import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { recordResult, outcomeFromWinners } from './netplay/user-stats.js';
 import { getServerUrl, GAME } from './online-config.js';
+import { loadJson, saveJson } from './safe-storage.js';
 
 const SETTINGS_KEY = 'tichu.settings';
 const NAMES = ['あなた', 'ロン', '味方のメイ', 'ハク'];
@@ -34,7 +35,7 @@ const signed = (n) => (n > 0 ? `+${n}` : `${n}`);
 
 function loadSettings() {
     try {
-        const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
+        const saved = loadJson(SETTINGS_KEY, {});
         return { level: normalizeLevel(saved.level), target: [1000, 500].includes(saved.target) ? saved.target : 1000 };
     } catch {
         return { level: 'normal', target: 1000 };
@@ -42,9 +43,7 @@ function loadSettings() {
 }
 
 function saveSettings(settings) {
-    try {
-        localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
-    } catch { /* 保存できない環境でも遊べるようにする */ }
+    saveJson(SETTINGS_KEY, settings);
 }
 
 export default class UI {

@@ -25,6 +25,7 @@ import { reading, isLow, formatClock } from './clock.js';
 import * as Motion from './motion/motion.js';
 import { symbolsSvg, stoneSvg, boardBaseSvg, boardExtent, pointXY, stoneAt, MARGIN } from './art.js';
 import { pic } from './help-pictures.js';
+import { loadJson, saveJson } from './safe-storage.js';
 
 const SETTINGS_KEY = 'gomoku.settings';
 const RESULT_DELAY_MS = 900;
@@ -45,7 +46,7 @@ const coarsePointer = () => window.matchMedia?.('(pointer: coarse)').matches;
 function loadSettings() {
     const defaults = { mode: 'cpu', size: 15, level: 'normal', color: 1, blind: false, clock: 'none', variant: 'standard' };
     try {
-        const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
+        const saved = loadJson(SETTINGS_KEY, {});
         return {
             mode: ['cpu', 'two'].includes(saved.mode) ? saved.mode : defaults.mode,
             size: SIZES.includes(saved.size) ? saved.size : defaults.size,
@@ -61,9 +62,7 @@ function loadSettings() {
 }
 
 function saveSettings(settings) {
-    try {
-        localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
-    } catch { /* 保存できない環境でも遊べるようにする */ }
+    saveJson(SETTINGS_KEY, settings);
 }
 
 export default class UI {

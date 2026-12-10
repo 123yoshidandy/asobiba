@@ -16,6 +16,7 @@ import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { currentUser, recordResult, outcomeFromWinners } from './netplay/user-stats.js';
 import { getServerUrl, GAME } from './online-config.js';
 import * as Motion from './motion/motion.js';
+import { loadJson, saveJson } from './safe-storage.js';
 
 const SETTINGS_KEY = 'shut-the-box.settings';
 const MIN_CPUS = Math.max(1, MIN_PLAYERS - 1);
@@ -34,7 +35,7 @@ const sum = (list) => list.reduce((s, n) => s + n, 0);
 function loadSettings() {
     const fallback = { cpus: MIN_CPUS, level: 'normal', rounds: DEFAULT_ROUNDS };
     try {
-        const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
+        const saved = loadJson(SETTINGS_KEY, {});
         return {
             cpus: Number.isInteger(saved.cpus) && saved.cpus >= MIN_CPUS && saved.cpus <= MAX_CPUS ? saved.cpus : fallback.cpus,
             level: normalizeLevel(saved.level),
@@ -46,9 +47,7 @@ function loadSettings() {
 }
 
 function saveSettings(settings) {
-    try {
-        localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
-    } catch { /* 保存できない環境でも遊べるようにする */ }
+    saveJson(SETTINGS_KEY, settings);
 }
 
 export default class UI {

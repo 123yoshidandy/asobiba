@@ -18,6 +18,7 @@ import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl } from './online-config.js';
 import { currentUser, recordResult, outcomeFromWinners } from './netplay/user-stats.js';
+import { loadJson, saveJson } from './safe-storage.js';
 
 const GAME = 'darts';
 const SETTINGS_KEY = 'darts.settings';
@@ -33,7 +34,7 @@ const DEFAULT_SETTINGS = { level: 'normal', mode: '01', start: 501, doubleOut: f
 
 function loadSettings() {
     try {
-        const s = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? 'null');
+        const s = loadJson(SETTINGS_KEY, null);
         return {
             level: normalizeLevel(s?.level),
             mode: MODES.includes(s?.mode) ? s.mode : DEFAULT_SETTINGS.mode,
@@ -47,9 +48,7 @@ function loadSettings() {
 }
 
 function saveSettings(settings) {
-    try {
-        localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
-    } catch { /* 保存できない環境でも遊べるようにする */ }
+    saveJson(SETTINGS_KEY, settings);
 }
 
 export default class UI {

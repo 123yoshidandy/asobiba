@@ -23,6 +23,7 @@ import { MIN_PLAYERS, MAX_PLAYERS } from './game.js';
 import {
     symbolsSvg, icon, SPACE_COLORS, spaceBadge, souvenirCard, mealCard, encounterCard, panoramaCard, springCard, travelerCard, titleArtSvg
 } from './art.js';
+import { loadJson, saveJson } from './safe-storage.js';
 
 const SETTINGS_KEY = 'tokaido.settings';
 const CPU_NAMES = ['オハル', 'ゲンタ', 'オミツ', 'ヘイジ'];
@@ -38,7 +39,7 @@ const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&am
 
 function loadSettings() {
     try {
-        const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
+        const saved = loadJson(SETTINGS_KEY, {});
         return {
             count: [2, 3, 4, 5].includes(saved.count) ? saved.count : 3,
             level: saved.level ? normalizeLevel(saved.level) : 'normal'
@@ -49,9 +50,7 @@ function loadSettings() {
 }
 
 function saveSettings(settings) {
-    try {
-        localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
-    } catch { /* 保存できない環境でも遊べるようにする */ }
+    saveJson(SETTINGS_KEY, settings);
 }
 
 const tokenColor = (token) => (token.player === null ? NEUTRAL_COLOR : COLORS[token.player]);

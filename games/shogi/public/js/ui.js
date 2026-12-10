@@ -22,6 +22,7 @@ import { symbolsSvg, pieceHtml } from './art.js';
 import { pic } from './help-pictures.js';
 import { music } from './music.js';
 import * as Motion from './motion/motion.js';
+import { loadJson, saveJson } from './safe-storage.js';
 
 const SETTINGS_KEY = 'shogi.settings';
 const RESULT_DELAY_MS = 900;
@@ -38,7 +39,7 @@ const reduceMotion = () => !Motion.enabled(); // 速さが「なし」（動き�
 function loadSettings() {
     const defaults = { mode: 'cpu', level: 'normal', side: 0, clock: 'none' };
     try {
-        const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
+        const saved = loadJson(SETTINGS_KEY, {});
         return {
             mode: ['cpu', 'two'].includes(saved.mode) ? saved.mode : defaults.mode,
             level: normalizeLevel(saved.level ?? defaults.level),
@@ -51,9 +52,7 @@ function loadSettings() {
 }
 
 function saveSettings(settings) {
-    try {
-        localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
-    } catch { /* 保存できない環境でも遊べるようにする */ }
+    saveJson(SETTINGS_KEY, settings);
 }
 
 export default class UI {

@@ -1,31 +1,20 @@
 /**
- * localStorage の読み書き（使えない環境でも遊べるよう、必ず try/catch で包む）
+ * localStorage の読み書き。使えない環境でも落ちない処理は、共通の safe-storage.js（packages/storage の写し）にある
  * GitHub Pages ではほかのゲームとオリジンを共有するので、キーに接頭辞を付ける
  */
+
+import { loadJson, saveJson, removeItem } from './safe-storage.js';
 
 const PREFIX = 'ubongo.';
 
 export function load(key, fallback = null) {
-    try {
-        const raw = localStorage.getItem(PREFIX + key);
-        return raw === null ? fallback : JSON.parse(raw);
-    } catch {
-        return fallback;
-    }
+    return loadJson(PREFIX + key, fallback);
 }
 
 export function save(key, value) {
-    try {
-        localStorage.setItem(PREFIX + key, JSON.stringify(value));
-    } catch {
-        // 保存できなくても遊べる
-    }
+    saveJson(PREFIX + key, value);
 }
 
 export function remove(key) {
-    try {
-        localStorage.removeItem(PREFIX + key);
-    } catch {
-        // 何もしない
-    }
+    removeItem(PREFIX + key);
 }

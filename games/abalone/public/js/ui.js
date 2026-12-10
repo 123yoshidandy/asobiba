@@ -17,6 +17,7 @@ import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl, GAME } from './online-config.js';
 import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-stats.js';
+import { loadJson, saveJson } from './safe-storage.js';
 
 const SETTINGS_KEY = 'abalone.settings';
 const $ = (id) => document.getElementById(id);
@@ -25,7 +26,7 @@ const keyOf = (cells) => cells.slice().sort((a, b) => a - b).join(',');
 
 function loadSettings() {
     try {
-        const s = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? 'null');
+        const s = loadJson(SETTINGS_KEY, null);
         return { level: normalizeLevel(s?.level), layout: Object.hasOwn(LAYOUTS, s?.layout ?? '') ? s.layout : 'standard' };
     } catch {
         return { level: 'normal', layout: 'standard' };
@@ -33,9 +34,7 @@ function loadSettings() {
 }
 
 function saveSettings(settings) {
-    try {
-        localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
-    } catch { /* 保存できない環境でも遊べるようにする */ }
+    saveJson(SETTINGS_KEY, settings);
 }
 
 export default class UI {

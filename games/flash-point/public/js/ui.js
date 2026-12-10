@@ -17,6 +17,7 @@ import * as Motion from './motion/motion.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { recordResult } from './netplay/user-stats.js';
 import { getServerUrl, GAME } from './online-config.js';
+import { loadJson, saveJson } from './safe-storage.js';
 
 // オンラインのコントローラーを、画面が使うローカルの形（send(seat, command)・canControl(seat) など）に合わせる
 // オンラインでは自分の席だけを動かす。ヒント・待った・任せる・自動で終える処理はない
@@ -65,7 +66,7 @@ export const ICONS = {
 function loadSettings() {
     const fallback = { count: 3, mode: 'family', level: 'recruit', blaze: false, control: 'team' };
     try {
-        const s = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
+        const s = loadJson(SETTINGS_KEY, {});
         return {
             count: Number.isInteger(s.count) && s.count >= MIN_PLAYERS && s.count <= MAX_PLAYERS ? s.count : fallback.count,
             mode: Object.hasOwn(MODES, s.mode) ? s.mode : fallback.mode,
@@ -79,9 +80,7 @@ function loadSettings() {
 }
 
 function saveSettings(settings) {
-    try {
-        localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
-    } catch { /* 保存できない環境でも遊べるようにする */ }
+    saveJson(SETTINGS_KEY, settings);
 }
 
 const pawn = (seat) => `<span class="pawn" style="--pc:${PLAYER_COLORS[seat % PLAYER_COLORS.length]}">${seat + 1}</span>`;

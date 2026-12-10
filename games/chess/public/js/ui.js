@@ -21,6 +21,7 @@ import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-stats.js';
 import { getServerUrl } from './online-config.js';
 import * as Motion from './motion/motion.js';
+import { loadJson, saveJson } from './safe-storage.js';
 
 const GAME = 'chess';
 const SETTINGS_KEY = 'chess.settings';
@@ -43,7 +44,7 @@ const colorOfCode = (code) => (code === code.toUpperCase() ? 0 : 1);
 function loadSettings() {
     const defaults = { mode: 'cpu', level: 'normal', color: 'w', clock: 'none', variant: 'standard' };
     try {
-        const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
+        const saved = loadJson(SETTINGS_KEY, {});
         return {
             mode: ['cpu', 'two'].includes(saved.mode) ? saved.mode : defaults.mode,
             level: normalizeLevel(saved.level ?? defaults.level),
@@ -57,9 +58,7 @@ function loadSettings() {
 }
 
 function saveSettings(settings) {
-    try {
-        localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
-    } catch { /* 保存できない環境でも遊べるようにする */ }
+    saveJson(SETTINGS_KEY, settings);
 }
 
 // CPU を Web Worker で考えさせる。Worker が使えない・壊れたときは、その場で計算する

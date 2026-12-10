@@ -9,13 +9,14 @@ import Game from './game.js';
 import { createGameView } from './game-view.js';
 import { runCpuStep, isCpuTurn, suggest } from './cpu-player.js';
 import * as Motion from './motion/motion.js';
+import { loadJson, saveJson, removeItem } from './safe-storage.js';
 
 const CPU_MOVE_MS = 750;    // 前の手の動きが見えるように待つ
 const SAVE_KEY = 'nine-mens-morris.save';
 
 export function loadSavedGame() {
     try {
-        const saved = JSON.parse(localStorage.getItem(SAVE_KEY) ?? 'null');
+        const saved = loadJson(SAVE_KEY, null);
         if (!Array.isArray(saved?.players) || saved.players.length !== 2 || !Array.isArray(saved.commands)) return null;
         return saved;
     } catch {
@@ -24,9 +25,7 @@ export function loadSavedGame() {
 }
 
 export function clearSavedGame() {
-    try {
-        localStorage.removeItem(SAVE_KEY);
-    } catch { /* 保存できない環境でも遊べるようにする */ }
+    removeItem(SAVE_KEY);
 }
 
 export default class LocalGameController {
@@ -151,8 +150,8 @@ export default class LocalGameController {
 
     save() {
         try {
-            if (this.game.isOver()) localStorage.removeItem(SAVE_KEY);
-            else localStorage.setItem(SAVE_KEY, JSON.stringify(this.game.persist()));
+            if (this.game.isOver()) removeItem(SAVE_KEY);
+            else saveJson(SAVE_KEY, this.game.persist());
         } catch { /* 保存できない環境でも遊べるようにする */ }
     }
 

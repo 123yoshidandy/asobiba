@@ -24,6 +24,7 @@ import { getServerUrl, GAME } from './online-config.js';
 import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-stats.js';
 import * as Motion from './motion/motion.js';
 import { snapshot, animateDiff } from './anim.js';
+import { loadJson, saveJson } from './safe-storage.js';
 
 // 動きの目印：タイルは場所、線は「線:何本目」、数は欄ごとの何番目か
 const TILES = { key: el => el.getAttribute('data-slot'), value: el => el.innerHTML };
@@ -46,7 +47,7 @@ const eraName = (era) => (era === 'canal' ? '運河' : '鉄道');
 function loadSettings() {
     const fallback = { count: 3, level: 'normal' };
     try {
-        const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
+        const saved = loadJson(SETTINGS_KEY, {});
         return {
             count: Number.isInteger(saved.count) && saved.count >= MIN_PLAYERS && saved.count <= MAX_PLAYERS ? saved.count : fallback.count,
             level: normalizeLevel(saved.level)
@@ -57,9 +58,7 @@ function loadSettings() {
 }
 
 function saveSettings(settings) {
-    try {
-        localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
-    } catch { /* 保存できない環境でも遊べるようにする */ }
+    saveJson(SETTINGS_KEY, settings);
 }
 
 // カードの表示

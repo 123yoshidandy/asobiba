@@ -20,6 +20,7 @@ import { discHtml, coasterHtml, PLAYER_COLORS } from './art.js';
 import { renderHelpPictures as renderHelpScenes } from './help-pictures.js';
 import { music } from './music.js';
 import * as Motion from './motion/motion.js';
+import { loadJson, saveJson } from './safe-storage.js';
 
 const SETTINGS_KEY = 'skull.settings';
 const CPU_NAMES = ['ジャック', 'ローズ', 'ダン', 'ミア', 'ケン'];
@@ -31,7 +32,7 @@ const reducedMotion = () => !Motion.enabled(); // 速さが「なし」（動き
 
 function loadSettings() {
     try {
-        const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
+        const saved = loadJson(SETTINGS_KEY, {});
         return { count: [3, 4, 5, 6].includes(saved.count) ? saved.count : 4, level: normalizeLevel(saved.level) };
     } catch {
         return { count: 4, level: 'normal' };
@@ -39,9 +40,7 @@ function loadSettings() {
 }
 
 function saveSettings(settings) {
-    try {
-        localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
-    } catch { /* 保存できない環境でも遊べるようにする */ }
+    saveJson(SETTINGS_KEY, settings);
 }
 
 export default class UI {

@@ -20,6 +20,7 @@ import { getServerUrl } from './online-config.js';
 import * as Motion from './motion/motion.js';
 import { symbolsSvg, pieceShape, pieceSvg, cellCenter, hexPoints, HEX_R } from './art.js';
 import { renderHelpPictures } from './help-pictures.js';
+import { loadJson, saveJson } from './safe-storage.js';
 
 const SETTINGS_KEY = 'hive.settings';
 const CPU_NAME = 'CPU';
@@ -37,7 +38,7 @@ const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&am
 function loadSettings() {
     const fallback = { level: 'normal', expansions: [], tournament: true };
     try {
-        const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
+        const saved = loadJson(SETTINGS_KEY, {});
         return {
             level: normalizeLevel(saved.level),
             expansions: Array.isArray(saved.expansions) ? saved.expansions.filter(k => ['L', 'M', 'P'].includes(k)) : [],
@@ -49,9 +50,7 @@ function loadSettings() {
 }
 
 function saveSettings(settings) {
-    try {
-        localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
-    } catch { /* 保存できない環境でも遊べるようにする */ }
+    saveJson(SETTINGS_KEY, settings);
 }
 
 export default class UI {

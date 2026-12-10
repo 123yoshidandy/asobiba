@@ -8,7 +8,7 @@ const CACHE_PREFIX = CACHE.replace(/\d+$/, '');
 const FONT_HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com'];
 const PRECACHE = [
     './', 'index.html', 'manifest.webmanifest', 'favicon.svg', 'favicon.png', 'css/style.css',
-    'apple-touch-icon.png', 'js/art.js', 'js/cpu-player.js', 'js/cpu-levels.js', 'js/game-controller.js', 'js/game-view.js', 'js/game.js',
+    'apple-touch-icon.png', 'js/art.js', 'js/cpu-player.js', 'js/cpu-levels.js', 'js/game-controller.js', 'js/safe-storage.js', 'js/game-view.js', 'js/game.js',
     'js/help-pictures.js', 'js/main.js', 'js/music.js', 'js/online-config.js', 'js/physics.js', 'js/random.js',
     'js/render.js', 'js/scoreboard.js', 'js/scoring.js', 'js/ui.js',
     'js/help-tabs/help-tabs.js', 'js/motion/motion.js', 'js/sound/bgm.js', 'js/sound/effects.js', 'js/sound/engine.js', 'js/sound/engine.mjs',

@@ -19,7 +19,7 @@ const PRECACHE = [
     'js/card-data-menagerie.js', 'js/card-data-nocturne.js', 'js/card-data-plunder.js', 'js/card-data-prosperity.js',
     'js/card-data-renaissance.js', 'js/card-data-rising-sun.js', 'js/card-data-seaside.js', 'js/card-data.js',
     'js/card-helpers.js', 'js/card-types.js', 'js/card.js', 'js/cpu-player.js', 'js/game-allies.js',
-    'js/game-controller.js', 'js/game-landscapes.js', 'js/game-menagerie.js', 'js/game-nocturne.js',
+    'js/game-controller.js', 'js/safe-storage.js', 'js/game-landscapes.js', 'js/game-menagerie.js', 'js/game-nocturne.js',
     'js/game-plunder.js', 'js/game-realtime.js', 'js/game-rising-sun.js', 'js/game-view.js', 'js/game.js',
     'js/help-pictures.js', 'js/main.js', 'js/motion/motion.js', 'js/music.js', 'js/netplay/netplay-client.js', 'js/netplay/netplay-client.mjs', 'js/netplay/user-stats.js',
     'js/online-config.js', 'js/online-controller.js', 'js/player.js', 'js/press-handler.js', 'js/random.js',

@@ -16,6 +16,7 @@ import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl, GAME } from './online-config.js';
 import { recordResult, currentUser } from './netplay/user-stats.js';
 import * as Motion from './motion/motion.js';
+import { loadJson, saveJson } from './safe-storage.js';
 
 const SETTINGS_KEY = 'connect-four.settings';
 const RESULT_DELAY_MS = 1300;
@@ -30,7 +31,7 @@ const fallMs = (row) => (FALL_BASE_MS + FALL_STEP_MS * row) * Motion.speedScale(
 function loadSettings() {
     const defaults = { mode: 'cpu', level: 'normal', color: 1 };
     try {
-        const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
+        const saved = loadJson(SETTINGS_KEY, {});
         return {
             mode: ['cpu', 'two'].includes(saved.mode) ? saved.mode : defaults.mode,
             level: normalizeLevel(saved.level ?? defaults.level),
@@ -42,9 +43,7 @@ function loadSettings() {
 }
 
 function saveSettings(settings) {
-    try {
-        localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
-    } catch { /* 保存できない環境でも遊べるようにする */ }
+    saveJson(SETTINGS_KEY, settings);
 }
 
 // タイトルの絵：赤が右上がりの斜めに4つ並んだ盤（4段ぶん。R 赤・Y 黄・. 空き）

@@ -8,13 +8,14 @@ import Game from './game.js';
 import { createGameView } from './game-view.js';
 import { runCpuStep, isCpuTurn } from './cpu-player.js';
 import * as Motion from './motion/motion.js';
+import { loadJson, saveJson, removeItem } from './safe-storage.js';
 
 export const CPU_STEP_DELAY_MS = 40;    // 全員が同時に建てるので、CPU は裏で短い間をはさんで進める（画面を止めないため。動きが終わってから数える）
 const SAVE_KEY = 'welcome-to.save';
 
 export function loadSavedGame() {
     try {
-        const saved = JSON.parse(localStorage.getItem(SAVE_KEY) ?? 'null');
+        const saved = loadJson(SAVE_KEY, null);
         if (!saved?.players || !saved.options || !Array.isArray(saved.commands)) return null;
         return saved;
     } catch {
@@ -23,9 +24,7 @@ export function loadSavedGame() {
 }
 
 export function clearSavedGame() {
-    try {
-        localStorage.removeItem(SAVE_KEY);
-    } catch { /* 保存できない環境でも遊べるようにする */ }
+    removeItem(SAVE_KEY);
 }
 
 export default class LocalGameController {
@@ -94,8 +93,8 @@ export default class LocalGameController {
 
     save() {
         try {
-            if (this.game.isOver()) localStorage.removeItem(SAVE_KEY);
-            else localStorage.setItem(SAVE_KEY, JSON.stringify(this.game.persist()));
+            if (this.game.isOver()) removeItem(SAVE_KEY);
+            else saveJson(SAVE_KEY, this.game.persist());
         } catch { /* 保存できない環境でも遊べるようにする */ }
     }
 

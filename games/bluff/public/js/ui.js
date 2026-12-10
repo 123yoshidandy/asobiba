@@ -17,6 +17,7 @@ import { MIN_PLAYERS, MAX_PLAYERS } from './game.js';
 import * as Motion from './motion/motion.js';
 import { symbolsSvg, dieHtml, hiddenDie, faceSvg, cupSvg, titleArtSvg } from './art.js';
 import { pic } from './help-pictures.js';
+import { loadJson, saveJson } from './safe-storage.js';
 
 const GAME = 'bluff';
 const SETTINGS_KEY = 'bluff.settings';
@@ -33,7 +34,7 @@ const bidHtml = (bid) => `<span class="bid">${dieHtml(bid.face, { cls: 'tiny' })
 
 function loadSettings() {
     try {
-        const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
+        const saved = loadJson(SETTINGS_KEY, {});
         return {
             count: [2, 3, 4, 5, 6].includes(saved.count) ? saved.count : 4,
             level: normalizeLevel(saved.level),
@@ -46,9 +47,7 @@ function loadSettings() {
 }
 
 function saveSettings(settings) {
-    try {
-        localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
-    } catch { /* 保存できない環境でも遊べるようにする */ }
+    saveJson(SETTINGS_KEY, settings);
 }
 
 export default class UI {

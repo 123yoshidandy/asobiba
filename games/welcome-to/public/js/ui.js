@@ -19,6 +19,7 @@ import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-stats.js';
 import { getServerUrl, GAME } from './online-config.js';
 import * as Motion from './motion/motion.js';
+import { loadJson, saveJson } from './safe-storage.js';
 
 const SETTINGS_KEY = 'welcome-to.settings';
 // 動き（普通の速さでの長さ。部品が速さの設定を掛ける）
@@ -34,7 +35,7 @@ const escapeHtml = (text) => String(text).replace(/[&<>"']/g, c => ({ '&': '&amp
 
 function loadSettings() {
     try {
-        const s = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
+        const s = loadJson(SETTINGS_KEY, {});
         return {
             count: Number.isInteger(s.count) && s.count >= MIN_PLAYERS && s.count <= MAX_PLAYERS ? s.count : 3,
             level: normalizeLevel(s.level)
@@ -45,9 +46,7 @@ function loadSettings() {
 }
 
 function saveSettings(settings) {
-    try {
-        localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
-    } catch { /* 保存できない環境でも遊べるようにする */ }
+    saveJson(SETTINGS_KEY, settings);
 }
 
 // 得点の内訳（短い表記）

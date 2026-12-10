@@ -21,6 +21,7 @@ import { music } from './music.js';
 import { renderHelpPictures } from './help-pictures.js';
 import * as Motion from './motion/motion.js';
 import * as PieceMotion from './piece-motion.js';
+import { loadJson, saveJson } from './safe-storage.js';
 
 const SETTINGS_KEY = 'terra-mystica.settings';
 const RESULT_DELAY_MS = 900;
@@ -62,7 +63,7 @@ const planText = (plan) => plan.map(c => PLAN_TEXT[c.kind]?.(c.n ?? 1) ?? '').jo
 function loadSettings() {
     const fallback = { count: 4, level: 'normal', faction: null };
     try {
-        const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
+        const saved = loadJson(SETTINGS_KEY, {});
         return {
             count: Number.isInteger(saved.count) && saved.count >= MIN_PLAYERS && saved.count <= MAX_PLAYERS ? saved.count : fallback.count,
             level: saved.level ? normalizeLevel(saved.level) : fallback.level,
@@ -74,9 +75,7 @@ function loadSettings() {
 }
 
 function saveSettings(settings) {
-    try {
-        localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
-    } catch { /* 保存できない環境でも遊べるようにする */ }
+    saveJson(SETTINGS_KEY, settings);
 }
 
 export default class UI {

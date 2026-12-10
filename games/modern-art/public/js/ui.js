@@ -17,6 +17,7 @@ import { symbolsSvg, cardHtml, artistMark, typeIcon } from './art.js';
 import { helpHtml, titleArtHtml } from './help.js';
 import * as Motion from './motion/motion.js';
 import { measure, animate } from './animator.js';
+import { loadJson, saveJson } from './safe-storage.js';
 
 const SETTINGS_KEY = 'modern-art.settings';
 const DIALOG_DELAY_MS = 250;   // 動き終わってから、結果を出すまでの間
@@ -30,7 +31,7 @@ const sortHand = (hand) => [...hand].sort((a, b) => CARDS[a].artist - CARDS[b].a
 
 function loadSettings() {
     try {
-        const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
+        const saved = loadJson(SETTINGS_KEY, {});
         return { count: [3, 4, 5].includes(saved.count) ? saved.count : 4, level: saved.level === undefined ? 'normal' : normalizeLevel(saved.level) };
     } catch {
         return { count: 4, level: 'normal' };
@@ -38,9 +39,7 @@ function loadSettings() {
 }
 
 function saveSettings(settings) {
-    try {
-        localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
-    } catch { /* 保存できない環境でも遊べるようにする */ }
+    saveJson(SETTINGS_KEY, settings);
 }
 
 export default class UI {

@@ -18,6 +18,7 @@ import { symbolsSvg, tokenChip, cardHtml, cardBackHtml, royalHtml, gemIcon, line
 import { captureAnchors, playEvents } from './animator.js';
 import { renderHelpPictures as renderHelpScenes } from './help-pictures.js';
 import { music } from './music.js';
+import { loadJson, saveJson } from './safe-storage.js';
 
 const SETTINGS_KEY = 'splendor-duel.settings';
 const CPU_NAME = 'ルカ';
@@ -42,7 +43,7 @@ const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&am
 
 function loadSettings() {
     try {
-        const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
+        const saved = loadJson(SETTINGS_KEY, {});
         return { level: normalizeLevel(saved.level) };
     } catch {
         return { level: 'normal' };
@@ -50,9 +51,7 @@ function loadSettings() {
 }
 
 function saveSettings(settings) {
-    try {
-        localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
-    } catch { /* 保存できない環境でも遊べるようにする */ }
+    saveJson(SETTINGS_KEY, settings);
 }
 
 export default class UI {

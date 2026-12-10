@@ -19,6 +19,7 @@ import { renderHelpPictures as renderScenes } from './help-pictures.js';
 import { symbolsSvg, cardHtml, backHtml, boardHtml } from './art.js';
 import { fly, rectOf, reducedMotion } from './animator.js';
 import * as Motion from './motion/motion.js';
+import { loadJson, saveJson } from './safe-storage.js';
 
 const GAME = 'kings-corner';
 const SETTINGS_KEY = 'kings-corner.settings';
@@ -32,7 +33,7 @@ const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&am
 
 function loadSettings() {
     try {
-        const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
+        const saved = loadJson(SETTINGS_KEY, {});
         const count = COUNTS.includes(saved.count) ? saved.count : 3;
         return { count, level: normalizeLevel(saved.level), rounds: normalizeRounds(saved.rounds) };
     } catch {
@@ -41,9 +42,7 @@ function loadSettings() {
 }
 
 function saveSettings(settings) {
-    try {
-        localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
-    } catch { /* 保存できない環境でも遊べるようにする */ }
+    saveJson(SETTINGS_KEY, settings);
 }
 
 export default class UI {

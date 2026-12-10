@@ -18,6 +18,7 @@ import {
     tokenHtml, cardText, wonderText, costHtml
 } from './art.js';
 import { renderHelpPictures } from './help-pictures.js';
+import { loadJson, saveJson } from './safe-storage.js';
 
 const SETTINGS_KEY = 'seven-wonders-duel.settings';
 const CPU_NAME = 'クレオ';
@@ -39,7 +40,7 @@ const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&am
 
 function loadSettings() {
     try {
-        const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
+        const saved = loadJson(SETTINGS_KEY, {});
         return { level: saved.level == null ? 'normal' : normalizeLevel(saved.level) };
     } catch {
         return { level: 'normal' };
@@ -47,9 +48,7 @@ function loadSettings() {
 }
 
 function saveSettings(settings) {
-    try {
-        localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
-    } catch { /* 保存できない環境でも遊べるようにする */ }
+    saveJson(SETTINGS_KEY, settings);
 }
 
 // 都市で生む資源（茶と灰）と、「どれか1つ」

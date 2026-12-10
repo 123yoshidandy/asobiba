@@ -17,6 +17,7 @@ import { renderHelpPictures } from './help-pictures.js';
 import { music } from './music.js';
 import * as Motion from './motion/motion.js';
 import { measure, animate } from './animator.js';
+import { loadJson, saveJson } from './safe-storage.js';
 
 const SETTINGS_KEY = 'star-realms.settings';
 const CPU_NAMES = { easy: 'アルタイル', normal: 'ベガ', strong: 'シリウス' };
@@ -28,7 +29,7 @@ const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&am
 
 function loadSettings() {
     try {
-        const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
+        const saved = loadJson(SETTINGS_KEY, {});
         return { level: saved.level ? normalizeLevel(saved.level) : 'normal' };
     } catch {
         return { level: 'normal' };
@@ -36,9 +37,7 @@ function loadSettings() {
 }
 
 function saveSettings(settings) {
-    try {
-        localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
-    } catch { /* 保存できない環境でも遊べるようにする */ }
+    saveJson(SETTINGS_KEY, settings);
 }
 
 // 効果で選ぶもの：題・説明・候補・選ぶ数

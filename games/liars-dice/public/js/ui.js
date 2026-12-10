@@ -20,6 +20,7 @@ import { playReveal } from './reveal.js';
 import { renderHelpPictures as renderHelpScenes } from './help-pictures.js';
 import { music } from './music.js';
 import * as Motion from './motion/motion.js';
+import { loadJson, saveJson } from './safe-storage.js';
 
 const SETTINGS_KEY = 'liars-dice.settings';
 const CPU_NAMES = ['ジャック', 'ローズ', 'ダン', 'ミア'];
@@ -31,7 +32,7 @@ const reducedMotion = () => !Motion.enabled(); // 動きを減らす設定
 
 function loadSettings() {
     try {
-        const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
+        const saved = loadJson(SETTINGS_KEY, {});
         const counts = [2, 3, 4, 5];
         return { count: counts.includes(saved.count) ? saved.count : 4, level: normalizeLevel(saved.level), wild: saved.wild === 'off' ? 'off' : 'on' };
     } catch {
@@ -40,9 +41,7 @@ function loadSettings() {
 }
 
 function saveSettings(settings) {
-    try {
-        localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
-    } catch { /* 保存できない環境でも遊べるようにする */ }
+    saveJson(SETTINGS_KEY, settings);
 }
 
 export default class UI {

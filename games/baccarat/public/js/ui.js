@@ -18,6 +18,7 @@ import { renderHelpPictures } from './help-pictures.js';
 import { symbolsSvg, cardHtml, backHtml, chipHtml } from './art.js';
 import { fly, rectOf, reducedMotion } from './animator.js';
 import * as Motion from './motion/motion.js';
+import { loadJson, saveJson } from './safe-storage.js';
 
 const GAME = 'baccarat';
 const SETTINGS_KEY = 'baccarat.settings';
@@ -37,7 +38,7 @@ const oddsText = (spot, commission) => ({ player: '1倍', banker: commission ===
 function loadSettings() {
     const fallback = { count: 3, level: 'normal', decks: 8, rounds: 20, commission: 'normal' };
     try {
-        const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
+        const saved = loadJson(SETTINGS_KEY, {});
         return {
             count: Object.hasOwn(COUNTS, saved.count) ? Number(saved.count) : fallback.count,
             level: normalizeLevel(saved.level),
@@ -51,9 +52,7 @@ function loadSettings() {
 }
 
 function saveSettings(settings) {
-    try {
-        localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
-    } catch { /* 保存できない環境でも遊べるようにする */ }
+    saveJson(SETTINGS_KEY, settings);
 }
 
 const options = (map) => Object.entries(map).map(([value, label]) => ({ value, label }));

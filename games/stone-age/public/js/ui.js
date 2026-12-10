@@ -19,6 +19,7 @@ import { helpHtml, titleArtHtml } from './help.js';
 import { music } from './music.js';
 import * as Motion from './motion/motion.js';
 import { snapshot, animateDiff, flyIn } from './anim.js';
+import { loadJson, saveJson } from './safe-storage.js';
 
 const SETTINGS_KEY = 'stone-age.settings';
 const CPU_NAMES = ['ハルカ', 'ソウタ', 'ミオ'];
@@ -40,7 +41,7 @@ const zero = () => ({ wood: 0, clay: 0, stone: 0, gold: 0 });
 
 function loadSettings() {
     try {
-        const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
+        const saved = loadJson(SETTINGS_KEY, {});
         return {
             count: [2, 3, 4].includes(saved.count) ? saved.count : 3,
             level: saved.level ? normalizeLevel(saved.level) : 'normal'
@@ -51,9 +52,7 @@ function loadSettings() {
 }
 
 function saveSettings(settings) {
-    try {
-        localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
-    } catch { /* 保存できない環境でも遊べるようにする */ }
+    saveJson(SETTINGS_KEY, settings);
 }
 
 // 道具の初めの選び方：道具のタイルだけで得る数が一番多くなる、いちばん少ない足し方（1回だけの道具は選ばない）

@@ -8,6 +8,7 @@ import Game from './game.js';
 import { createGameView } from './game-view.js';
 import { runCpuStep, isCpuTurn, PROFILES, normalizeLevel, suggest } from './cpu-player.js';
 import * as Motion from './motion/motion.js';
+import { loadJson, saveJson, removeItem } from './safe-storage.js';
 
 export const CPU_STEP_DELAY_MS = 900;    // CPU がカードを出す手は、考えているように少し間を置く
 export const CPU_QUICK_DELAY_MS = 450;   // 主張・番の終わり・新兵募集で戻す手は、短めの間
@@ -15,7 +16,7 @@ const SAVE_KEY = 'schotten-totten.save';
 
 export function loadSavedGame() {
     try {
-        const saved = JSON.parse(localStorage.getItem(SAVE_KEY) ?? 'null');
+        const saved = loadJson(SAVE_KEY, null);
         if (!saved?.players || !saved.options || !Array.isArray(saved.commands)) return null;
         return saved;
     } catch {
@@ -24,9 +25,7 @@ export function loadSavedGame() {
 }
 
 export function clearSavedGame() {
-    try {
-        localStorage.removeItem(SAVE_KEY);
-    } catch { /* 保存できない環境でも遊べるようにする */ }
+    removeItem(SAVE_KEY);
 }
 
 export default class LocalGameController {
@@ -109,8 +108,8 @@ export default class LocalGameController {
 
     save() {
         try {
-            if (this.game.isOver()) localStorage.removeItem(SAVE_KEY);
-            else localStorage.setItem(SAVE_KEY, JSON.stringify({ ...this.game.persist(), level: this.level }));
+            if (this.game.isOver()) removeItem(SAVE_KEY);
+            else saveJson(SAVE_KEY, { ...this.game.persist(), level: this.level });
         } catch { /* 保存できない環境でも遊べるようにする */ }
     }
 

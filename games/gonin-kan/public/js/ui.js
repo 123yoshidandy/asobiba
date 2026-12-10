@@ -21,6 +21,7 @@ import { renderHelpPictures } from './help-pictures.js';
 import { symbolsSvg, suitIcon, cardHtml, backHtml } from './art.js';
 import { fly, rectOf, reducedMotion } from './animator.js';
 import * as Motion from './motion/motion.js';
+import { loadJson, saveJson } from './safe-storage.js';
 
 const GAME = 'gonin-kan';
 const SETTINGS_KEY = 'gonin-kan.settings';
@@ -40,7 +41,7 @@ const cardChip = (card) => (card === JOKER ? '<span class="chip-card joker">ジ�
 
 function loadSettings() {
     try {
-        const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
+        const saved = loadJson(SETTINGS_KEY, {});
         return { level: normalizeLevel(saved.level), rounds: normalizeRounds(saved.rounds), rules: normalizeRules(saved.rules) };
     } catch {
         return { level: 'normal', rounds: normalizeRounds(), rules: normalizeRules() };
@@ -48,9 +49,7 @@ function loadSettings() {
 }
 
 function saveSettings(settings) {
-    try {
-        localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
-    } catch { /* 保存できない環境でも遊べるようにする */ }
+    saveJson(SETTINGS_KEY, settings);
 }
 
 export default class UI {

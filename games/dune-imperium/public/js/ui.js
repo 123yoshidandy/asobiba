@@ -17,6 +17,7 @@ import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { currentUser, recordResult, outcomeFromWinners } from './netplay/user-stats.js';
 import { getServerUrl } from './online-config.js';
 import { helpHtml, titleArtHtml } from './help.js';
+import { loadJson, saveJson } from './safe-storage.js';
 
 // 自分の操作の効果音
 const GAME = 'dune-imperium';
@@ -47,7 +48,7 @@ export const SWORD = '<svg class="ico sword" aria-hidden="true"><use href="#i-sw
 function loadSettings() {
     const fallback = { count: 3, level: 'normal', leader: 'random' };
     try {
-        const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
+        const saved = loadJson(SETTINGS_KEY, {});
         return {
             count: [2, 3, 4].includes(saved.count) ? saved.count : fallback.count,
             level: normalizeLevel(saved.level),
@@ -59,9 +60,7 @@ function loadSettings() {
 }
 
 function saveSettings(settings) {
-    try {
-        localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
-    } catch { /* 保存できない環境でも遊べるようにする */ }
+    saveJson(SETTINGS_KEY, settings);
 }
 
 // ---- 図柄 ----

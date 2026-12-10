@@ -14,6 +14,7 @@ import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-st
 import { getServerUrl } from './online-config.js';
 import * as Motion from './motion/motion.js';
 import { measure, animate, dealHand } from './animator.js';
+import { loadJson, saveJson } from './safe-storage.js';
 
 const GAME = 'bohnanza';
 const SETTINGS_KEY = 'bohnanza.settings';
@@ -27,7 +28,7 @@ const names = (cards) => cards.map(t => BEANS[t].name).join('・');
 
 function loadSettings() {
     try {
-        const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
+        const saved = loadJson(SETTINGS_KEY, {});
         return { count: [3, 4, 5].includes(saved.count) ? saved.count : 4, level: normalizeLevel(saved.level) };
     } catch {
         return { count: 4, level: 'normal' };
@@ -35,9 +36,7 @@ function loadSettings() {
 }
 
 function saveSettings(settings) {
-    try {
-        localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
-    } catch { /* 保存できない環境でも遊べるようにする */ }
+    saveJson(SETTINGS_KEY, settings);
 }
 
 export default class UI {

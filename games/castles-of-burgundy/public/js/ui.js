@@ -17,6 +17,7 @@ import { getServerUrl } from './online-config.js';
 import { symbolsSvg, icon, resIcon, artKey, tileTag, hexHtml, dieSvg, goodsHtml } from './art.js';
 import { renderHelpPictures } from './help-pictures.js';
 import * as Motion from './motion/motion.js';
+import { loadJson, saveJson } from './safe-storage.js';
 
 const GAME = 'castles-of-burgundy';
 const SETTINGS_KEY = 'burgundy.settings';
@@ -39,7 +40,7 @@ const reduceMotion = () => !Motion.enabled(); // 速さが「なし」（動き�
 
 function loadSettings() {
     try {
-        const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
+        const saved = loadJson(SETTINGS_KEY, {});
         return { count: [2, 3, 4].includes(saved.count) ? saved.count : 2, level: normalizeLevel(saved.level) };
     } catch {
         return { count: 2, level: 'normal' };
@@ -47,9 +48,7 @@ function loadSettings() {
 }
 
 function saveSettings(settings) {
-    try {
-        localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
-    } catch { /* 保存できない環境でも遊べるようにする */ }
+    saveJson(SETTINGS_KEY, settings);
 }
 
 // タイルの説明

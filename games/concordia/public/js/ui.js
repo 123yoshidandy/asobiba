@@ -20,6 +20,7 @@ import { getServerUrl } from './online-config.js';
 import * as Motion from './motion/motion.js';
 import { snapshot, animateDiff, flyIn } from './anim.js';
 import { MIN_PLAYERS, MAX_PLAYERS } from './game.js';
+import { loadJson, saveJson } from './safe-storage.js';
 
 const GAME = 'concordia';
 const SETTINGS_KEY = 'concordia.settings';
@@ -43,7 +44,7 @@ const colonistSpots = (root) => new Map([...(root?.querySelectorAll('.colonist[d
 
 function loadSettings() {
     try {
-        const s = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
+        const s = loadJson(SETTINGS_KEY, {});
         return { count: [2, 3, 4, 5].includes(s.count) ? s.count : 3, level: normalizeLevel(s.level) };
     } catch {
         return { count: 3, level: 'normal' };
@@ -51,9 +52,7 @@ function loadSettings() {
 }
 
 function saveSettings(settings) {
-    try {
-        localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
-    } catch { /* 保存できない環境でも遊べるようにする */ }
+    saveJson(SETTINGS_KEY, settings);
 }
 
 // 費用 { goods, wild, money } を、品のアイコンの並びにする

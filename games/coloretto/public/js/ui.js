@@ -18,6 +18,7 @@ import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { currentUser, recordResult, outcomeFromWinners } from './netplay/user-stats.js';
 import { getServerUrl } from './online-config.js';
+import { loadJson, saveJson } from './safe-storage.js';
 
 const GAME = 'coloretto';
 const SETTINGS_KEY = 'coloretto.settings';
@@ -29,7 +30,7 @@ const signed = (n) => (n > 0 ? `+${n}` : `${n}`);
 
 function loadSettings() {
     try {
-        const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
+        const saved = loadJson(SETTINGS_KEY, {});
         return {
             count: [3, 4, 5].includes(saved.count) ? saved.count : 4,
             table: saved.table === 'gray' ? 'gray' : 'brown',
@@ -41,9 +42,7 @@ function loadSettings() {
 }
 
 function saveSettings(settings) {
-    try {
-        localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
-    } catch { /* 保存できない環境でも遊べるようにする */ }
+    saveJson(SETTINGS_KEY, settings);
 }
 
 export default class UI {

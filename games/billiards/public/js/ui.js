@@ -21,6 +21,7 @@ import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl } from './online-config.js';
 import { currentUser, recordResult, outcomeFromWinners } from './netplay/user-stats.js';
+import { loadJson, saveJson } from './safe-storage.js';
 
 const GAME = 'billiards';
 const SETTINGS_KEY = 'billiards.settings';
@@ -34,7 +35,7 @@ const POCKET_NAME = POCKETS.map(p => p.name);
 
 function loadSettings() {
     try {
-        const s = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? 'null');
+        const s = loadJson(SETTINGS_KEY, null);
         return { level: normalizeLevel(s?.level), assist: s?.assist !== false };
     } catch {
         return { level: 'normal', assist: true };
@@ -42,9 +43,7 @@ function loadSettings() {
 }
 
 function saveSettings(settings) {
-    try {
-        localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
-    } catch { /* 保存できない環境でも遊べるようにする */ }
+    saveJson(SETTINGS_KEY, settings);
 }
 
 // ボールの小さな札（番号の文字と、9番の縞で見分ける）

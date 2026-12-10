@@ -14,6 +14,7 @@ import { getServerUrl } from './online-config.js';
 import { renderHelpPictures } from './help-pictures.js';
 import LocalGameController, { loadSavedGame, clearSavedGame } from './game-controller.js';
 import { symbolsSvg, icon, workerIcon, resHtml, costHtml, cardHtml, cardDetailHtml, typeChip, PLAYER_COLORS } from './art.js';
+import { loadJson, saveJson } from './safe-storage.js';
 
 const GAME = 'everdell';
 const SETTINGS_KEY = 'everdell.settings';
@@ -41,7 +42,7 @@ const PLACE_TITLES = {
 function loadSettings() {
     const fallback = { cpus: 2, level: 'normal' };
     try {
-        const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
+        const saved = loadJson(SETTINGS_KEY, {});
         return {
             cpus: Number.isInteger(saved.cpus) && saved.cpus >= MIN_PLAYERS - 1 && saved.cpus <= MAX_PLAYERS - 1 ? saved.cpus : fallback.cpus,
             level: normalizeLevel(saved.level)
@@ -52,9 +53,7 @@ function loadSettings() {
 }
 
 function saveSettings(settings) {
-    try {
-        localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
-    } catch { /* 保存できない環境でも遊べるようにする */ }
+    saveJson(SETTINGS_KEY, settings);
 }
 
 // 場所の得られるもの（図柄）

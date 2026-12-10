@@ -17,6 +17,7 @@ import { symbolsSvg, icon, cardHtml, chipHtml, cardBackHtml } from './art.js';
 import { renderHelpPictures as renderHelpScenes } from './help-pictures.js';
 import { captureAnchors, playEvents } from './animator.js';
 import * as Motion from './motion/motion.js';
+import { loadJson, saveJson } from './safe-storage.js';
 
 const CPU_NAME = 'インディ';
 const SETTINGS_KEY = 'lost-cities.settings';
@@ -29,7 +30,7 @@ const scoreClass = (n) => (n > 0 ? 'plus' : n < 0 ? 'minus' : 'zero');
 
 function loadSettings() {
     try {
-        const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
+        const saved = loadJson(SETTINGS_KEY, {});
         return { rounds: ROUND_OPTIONS.includes(saved.rounds) ? saved.rounds : DEFAULT_ROUNDS, level: normalizeLevel(saved.level) };
     } catch {
         return { rounds: DEFAULT_ROUNDS, level: 'normal' };
@@ -37,9 +38,7 @@ function loadSettings() {
 }
 
 function saveSettings(settings) {
-    try {
-        localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
-    } catch { /* 保存できない環境でも遊べるようにする */ }
+    saveJson(SETTINGS_KEY, settings);
 }
 
 export default class UI {

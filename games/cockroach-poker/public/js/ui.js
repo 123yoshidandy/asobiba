@@ -14,6 +14,7 @@ import { MIN_PLAYERS, MAX_PLAYERS } from './game.js';
 import { renderHelpPictures } from './help-pictures.js';
 import { symbolsSvg, cardHtml, backHtml, kindTag, critter, icon } from './art.js';
 import * as Motion from './motion/motion.js';
+import { loadJson, saveJson } from './safe-storage.js';
 
 const GAME = 'cockroach-poker';
 const SETTINGS_KEY = 'cockroach-poker.settings';
@@ -28,7 +29,7 @@ const countOf = (list, item) => list.filter(x => x === item).length;
 
 function loadSettings() {
     try {
-        const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
+        const saved = loadJson(SETTINGS_KEY, {});
         return {
             count: [2, 3, 4, 5, 6].includes(saved.count) ? saved.count : 4,
             level: normalizeLevel(saved.level)
@@ -39,9 +40,7 @@ function loadSettings() {
 }
 
 function saveSettings(settings) {
-    try {
-        localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
-    } catch { /* 保存できない環境でも遊べるようにする */ }
+    saveJson(SETTINGS_KEY, settings);
 }
 
 export default class UI {

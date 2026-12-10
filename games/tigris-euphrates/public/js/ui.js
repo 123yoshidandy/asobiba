@@ -25,6 +25,7 @@ import {
     symbolsSvg, icon, tileShape, treasureShape, leaderShape, catastropheShape, monumentShape,
     tileSvg, leaderSvg, dynastySvg, treasureSvg, monumentSvg, SEAT_COLORS
 } from './art.js';
+import { loadJson, saveJson } from './safe-storage.js';
 
 const SETTINGS_KEY = 'tigris-euphrates.settings';
 const CPU_NAMES = ['ハルカ', 'ソウタ', 'ミオ'];
@@ -38,7 +39,7 @@ const xy = (cell) => ({ x: colOf(cell) * U, y: rowOf(cell) * U });
 
 function loadSettings() {
     try {
-        const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
+        const saved = loadJson(SETTINGS_KEY, {});
         return {
             count: [2, 3, 4].includes(saved.count) ? saved.count : 2,
             level: saved.level ? normalizeLevel(saved.level) : 'normal'
@@ -49,9 +50,7 @@ function loadSettings() {
 }
 
 function saveSettings(settings) {
-    try {
-        localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
-    } catch { /* 保存できない環境でも遊べるようにする */ }
+    saveJson(SETTINGS_KEY, settings);
 }
 
 export default class UI {

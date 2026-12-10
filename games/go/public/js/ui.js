@@ -24,6 +24,7 @@ import { toSgf, sgfFileName } from './sgf.js';
 import * as Motion from './motion/motion.js';
 import { symbolsSvg, stoneSvg, boardBaseSvg, boardExtent, pointXY, stoneAt, MARGIN } from './art.js';
 import { pic } from './help-pictures.js';
+import { loadJson, saveJson } from './safe-storage.js';
 
 const SETTINGS_KEY = 'go.settings';
 const RESULT_DELAY_MS = 700;
@@ -46,7 +47,7 @@ const handicapText = (n) => (n === 0 ? 'なし' : `${n}子`);
 function loadSettings() {
     const defaults = { mode: 'cpu', size: 9, level: 'normal', color: 1, handicap: 0, komi: 6.5, clock: 'none' };
     try {
-        const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
+        const saved = loadJson(SETTINGS_KEY, {});
         const size = SIZES.includes(saved.size) ? saved.size : defaults.size;
         const handicap = Number.isInteger(saved.handicap) && saved.handicap !== 1 && saved.handicap >= 0 && saved.handicap <= MAX_HANDICAP[size] ? saved.handicap : 0;
         return {
@@ -64,9 +65,7 @@ function loadSettings() {
 }
 
 function saveSettings(settings) {
-    try {
-        localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
-    } catch { /* 保存できない環境でも遊べるようにする */ }
+    saveJson(SETTINGS_KEY, settings);
 }
 
 export default class UI {

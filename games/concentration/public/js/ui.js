@@ -17,6 +17,7 @@ import LocalGameController, { loadSavedGame, clearSavedGame } from './game-contr
 import { renderHelpPictures } from './help-pictures.js';
 import { symbolsSvg, faceHtml, backHtml, cardName } from './art.js';
 import * as Motion from './motion/motion.js';
+import { loadJson, saveJson } from './safe-storage.js';
 
 const GAME = 'concentration';
 const SETTINGS_KEY = 'concentration.settings';
@@ -36,7 +37,7 @@ export const formatTime = (ms) => {
 
 function loadSettings() {
     try {
-        const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
+        const saved = loadJson(SETTINGS_KEY, {});
         const players = Number(saved.players);
         return {
             players: Number.isInteger(players) && players >= 1 && players <= MAX_PLAYERS ? players : 2,
@@ -49,15 +50,13 @@ function loadSettings() {
 }
 
 function saveSettings(settings) {
-    try {
-        localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
-    } catch { /* 保存できない環境でも遊べるようにする */ }
+    saveJson(SETTINGS_KEY, settings);
 }
 
 // 1人のときの、枚数ごとの一番よい記録 { [枚数]: { turns, ms } }
 function loadBest() {
     try {
-        const best = JSON.parse(localStorage.getItem(BEST_KEY) ?? '{}');
+        const best = loadJson(BEST_KEY, {});
         return best && typeof best === 'object' ? best : {};
     } catch {
         return {};
@@ -552,9 +551,7 @@ export default class UI {
             const isBest = first && better(mine, best[view.count]);
             if (isBest) {
                 best[view.count] = mine;
-                try {
-                    localStorage.setItem(BEST_KEY, JSON.stringify(best));
-                } catch { /* 保存できない環境でも遊べるようにする */ }
+                saveJson(BEST_KEY, best);
             }
             const record = best[view.count];
             $('#result-title').textContent = 'そろいました';
