@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#1c5a3f">
+    <title>ルーレット</title>
+    <link rel="icon" href="favicon.svg" type="image/svg+xml">
+    <link rel="icon" href="favicon.png" type="image/png" sizes="64x64">
+    <link rel="apple-touch-icon" href="apple-touch-icon.png">
+    <link rel="manifest" href="manifest.webmanifest">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black">
+    <meta name="apple-mobile-web-app-title" content="ルーレット">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800&display=swap">
+    <link rel="stylesheet" href="./css/style.css">
+</head>
+<body>
+    <div id="symbols"></div>
+    <main id="app">
+        <!-- タイトル画面 -->
+        <section id="screen-title" class="screen">
+            <div class="title-art" id="title-art" aria-hidden="true"></div>
+            <h1 class="logo">ルーレット</h1>
+            <p class="subtitle">ROULETTE</p>
+            <div class="setup">
+                <div class="row"><span class="row-label">モード</span>
+                    <div class="segment" id="mode" role="radiogroup" aria-label="モード"></div>
+                </div>
+                <div class="row" id="row-cpus"><span class="row-label">CPU の人数</span>
+                    <div class="segment" id="cpus" role="radiogroup" aria-label="CPU の人数"></div>
+                </div>
+                <div class="row" id="row-level"><span class="row-label">CPU の強さ</span>
+                    <div class="segment" id="level" role="radiogroup" aria-label="CPU の強さ"></div>
+                </div>
+                <div class="row" id="row-rounds"><span class="row-label">回数</span>
+                    <div class="segment" id="rounds" role="radiogroup" aria-label="ラウンド数"></div>
+                </div>
+                <p class="setup-note" id="mode-note"></p>
+                <div class="buttons">
+                    <button id="start" class="btn primary">ゲーム開始</button>
+                    <button id="resume" class="btn secondary" hidden>続きから</button>
+                    <!-- オンライン対戦の接続先がないとき（デプロイ前の公開ページ）は隠す -->
+                    <button type="button" id="online-button" class="btn secondary" hidden>オンラインで遊ぶ</button>
+                </div>
+                <div class="title-links">
+                    <button id="open-help-title" class="icon-btn" aria-label="遊び方" title="遊び方"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.2 9a2.8 2.8 0 0 1 5.5.8c0 1.8-2.7 2.2-2.7 3.7"/><path d="M12 16.5h.01"/></svg></button>
+                    <button type="button" class="icon-btn sound-toggle" aria-pressed="true" aria-label="サウンド" title="サウンド"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/><path class="sound-off" d="M3 3l18 18"/></svg></button>
+                    <a class="icon-btn portal-link" href="../" aria-label="ゲーム一覧" title="ゲーム一覧"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></a>
+                </div>
+            </div>
+        </section>
+
+        <!-- ゲーム画面 -->
+        <section id="screen-game" class="screen" hidden>
+            <div class="topbar">
+                <button id="home" class="icon-btn" aria-label="ホーム" title="ホーム">
+                    <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg>
+                </button>
+                <span id="turn-info" class="turn-info"></span>
+                <button type="button" id="open-stats" class="icon-btn" aria-label="出た目の統計" title="出た目の統計"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V12M10 20V5M15 20V9M20 20V14"/></svg></button>
+                <button type="button" id="open-log" class="icon-btn" aria-label="履歴" title="履歴"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg></button>
+                <button type="button" id="hint" class="icon-btn" aria-label="ヒント" title="おすすめの手"><svg class="line-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/></svg></button>
+                <button type="button" class="icon-btn sound-toggle" aria-pressed="true" aria-label="サウンド" title="サウンド"><svg class="line-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/><path class="sound-off" d="M3 3l18 18"/></svg></button>
+                <button id="open-help-game" class="icon-btn" aria-label="遊び方" title="遊び方">
+                    <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17.2v.1"/></svg>
+                </button>
+                <a class="icon-btn feedback-link" href="../feedback/?game=roulette" target="_blank" rel="noopener" aria-label="要望・不具合" title="要望・不具合"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-7 12h-2v-2h2v2zm0-4h-2V6h2v4z"/></svg></a>
+            </div>
+            <div class="stage">
+                <div id="wheel" class="wheel"></div>
+                <div class="board-info">
+                    <div id="result-badge" class="result-badge"></div>
+                    <div id="history" class="history" aria-label="出た目の履歴"></div>
+                </div>
+            </div>
+            <div id="seats" class="seats"></div>
+            <div class="betbox" id="betbox">
+                <div id="table-wrap" class="table-wrap"><div id="table"></div></div>
+            </div>
+            <div class="chip-bar">
+                <div id="chips" class="chip-row" role="radiogroup" aria-label="チップの額"></div>
+                <button type="button" id="zoom" class="zoom-btn" aria-pressed="false" title="数字を大きく">拡大</button>
+            </div>
+            <div id="actions" class="actions"></div>
+        </section>
+    </main>
+
+    <!-- 結果 -->
+    <dialog id="result" class="sheet">
+        <h2 id="result-title" tabindex="-1" autofocus></h2>
+        <ol id="result-list" class="result-list"></ol>
+        <div class="buttons">
+            <button id="again" class="btn primary">もう一度</button>
+            <button id="result-home" class="btn secondary">ホーム</button>
+        </div>
+    </dialog>
+
+    <!-- 履歴 -->
+    <dialog id="log-dialog" class="sheet">
+        <h2 tabindex="-1" autofocus>履歴</h2>
+        <ol id="log" class="log-list"></ol>
+        <div class="buttons"><button class="btn secondary close">閉じる</button></div>
+    </dialog>
+
+    <!-- 統計 -->
+    <dialog id="stats-dialog" class="sheet">
+        <h2 tabindex="-1" autofocus>出た目の統計</h2>
+        <div id="stats-body" class="stats-body"></div>
+        <div class="buttons">
+            <button class="btn secondary close">閉じる</button>
+            <button id="stats-end" class="btn primary" hidden>終わりにする</button>
+        </div>
+    </dialog>
+
+    <!-- 遊び方 -->
+    <dialog id="help" class="sheet help">
+        <div class="help-body" data-help-tabs>
+            <h2 tabindex="-1" autofocus>遊び方</h2>
+            <h3>目的</h3>
+            <p>回る円盤に、玉が落ちます。玉が入る<strong>数字（0〜36 の37マス）</strong>を予想して、盤にチップを置いて賭けます。当たると、賭け方に応じた倍率で払い戻されます。</p>
+            <p><strong>チップはゲームの中だけの持ち点で、お金ではありません。換金もできません。</strong>はじめの持ち点は 1000 です。</p>
+            <div data-pic="wheel"></div>
+            <h3 data-tab="盤と賭け">盤の見かた</h3>
+            <p>盤は、横3つが1行（1・2・3 / 4・5・6 / …）で12行、いちばん上に 0 があります。左のダズン、右の赤黒・偶奇・ハイロー、下のコラムは、大きな<strong>外側の賭け</strong>です。</p>
+            <div data-pic="table"></div>
+            <h3 data-tab="盤と賭け">内側の賭け</h3>
+            <p>数字のマスをタップすると、その1つに賭けます（<strong>ストレート</strong>）。数字のあいだや角にある<strong>小さな丸</strong>をタップすると、まとめて賭けられます。</p>
+            <div data-pic="straight"></div>
+            <p><strong>ストリート</strong>は横3つ、<strong>ライン</strong>は横の6つ、<strong>コーナー</strong>は四角の4つです。ストリートとラインの丸は、盤の左の端にあります。「拡大」を押すと、数字が大きくなって、丸を押しやすくなります。</p>
+            <div data-pic="street"></div>
+            <h3 data-tab="盤と賭け">外側の賭け</h3>
+            <p><strong>コラム</strong>と<strong>ダズン</strong>は12個で3倍。<strong>赤／黒・偶数／奇数・ハイ（19〜36）／ロー（1〜18）</strong>は18個で2倍です。</p>
+            <div data-pic="outside"></div>
+            <h3 data-tab="配当">払い戻し</h3>
+            <p>当たった賭けは、賭けた額の倍率で戻ります（賭けた分を含む）。</p>
+            <div data-pic="payout"></div>
+            <h3 data-tab="配当">0 のとき</h3>
+            <p>0 は<strong>数字の賭け</strong>（ストレート・スプリット・ストリート・コーナー・ライン）にだけ当たります。赤黒・偶奇・ハイロー・ダズン・コラムは、0 が出ると<strong>外れ</strong>です（返金はありません）。</p>
+            <div data-pic="zero"></div>
+            <h3 data-tab="操作">賭け方</h3>
+            <p>下のチップ（5・10・50・100・500）から額を選び、盤のマスをタップして置きます。同じ場所に何度でも足せます。置かなくてもかまいません（見送り）。</p>
+            <p><strong>やり直し</strong>は直前に置いたチップを戻し、<strong>全部戻す</strong>はすべて戻し、<strong>前回と同じ</strong>は前の回の賭けをもう一度置きます（持ち点に収まる分だけ）。決まったら「ベット」を押します。全員が賭け終わると、玉が回ります。</p>
+            <h3 data-tab="設定">モードと終わり</h3>
+            <p><strong>対戦</strong>は、決めた回数（10・20・30）を終えるか、全員の持ち点がなくなったら終わりです。持ち点がいちばん多い人の勝ちです（CPU も一緒に賭けます。オンラインは2〜5人）。</p>
+            <p><strong>遊び放題</strong>は1人用で、持ち点がなくなるか、自分でやめるまで続きます。「出た目の統計」のボタンで、出た目の履歴と、偏りのグラフを見られます。</p>
+            <p>オンライン対戦では、時間切れになると、ベットは前回と同じ賭けで進みます。</p>
+            <h3 data-tab="設定">ヒント</h3>
+            <p>電球のボタンで、おすすめの賭け方が盤に置かれます。どの賭けも、当たる確率と払いは釣り合っていて（0 の分だけ少し不利）、勝ち方に近道はありません。順位を見て、先頭なら見送り、追いかけるなら最後の回に勝負をかける、という考え方です。</p>
+        </div>
+        <div class="buttons"><button class="btn secondary close">閉じる</button></div>
+    </dialog>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+    <script type="module" src="./js/music.js"></script>
+    <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/help-tabs/help-tabs.js"></script>
+</body>
+</html>

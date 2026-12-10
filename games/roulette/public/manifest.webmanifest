@@ -1,0 +1,19 @@
+{
+    "name": "ルーレット",
+    "short_name": "ルーレット",
+    "description": "回る円盤に玉が落ちる、ヨーロピアン・ルーレット。ゲーム内の持ち点を盤に置いて賭けます（お金ではなく、換金もできません）。CPU の席やオンライン対戦、遊び放題もできます",
+    "lang": "ja",
+    "start_url": "./",
+    "scope": "./",
+    "display": "fullscreen",
+    "display_override": ["fullscreen", "standalone"],
+    "orientation": "any",
+    "background_color": "#0d3324",
+    "theme_color": "#1c5a3f",
+    "icons": [
+        { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+        { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+        { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+        { "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+    ]
+}
