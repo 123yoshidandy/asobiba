@@ -7,7 +7,7 @@
     "scope": "./",
     "display": "fullscreen",
     "display_override": ["fullscreen", "standalone"],
-    "orientation": "portrait",
+    "orientation": "any",
     "background_color": "#082236",
     "theme_color": "#0f3550",
     "icons": [
