@@ -1,0 +1,6 @@
+/* ライツアウトの色（共通の css/style.css の変数を上書きする）：紙の地に、藍色の差し色 */
+:root {
+    --accent: #3b4f9a;
+    --accent-strong: #2b3a78;
+    --accent-soft: rgba(59, 79, 154, .12);
+}

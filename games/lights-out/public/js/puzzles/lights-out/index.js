@@ -1,0 +1,74 @@
+/**
+ * ライツアウト
+ * 問題・状態・入力の形は logic.js の先頭。ライトを押すと、そのライトと上下左右が反転する。全部消せばクリア
+ * 難しさは盤の大きさと、最少手数で決まる（やさしい 4×4・ふつう 5×5・むずかしい 6×6）。必ず解ける問題を、全部消えた盤から逆に押して作る
+ * ヒントは、今の盤を全部消す最少の押し方（GF(2) の連立方程式）の1手を出す。まちがえた押し方をしたあとでも、そこから最少で解ける
+ */
+
+import { generate, lightsOf, minSolution, minMoves, isOff, SIZES } from './logic.js';
+import { render } from './render.js';
+import examples from './examples.js';
+import { randomInt } from '../../random.js';
+
+const validBits = (list, length) => Array.isArray(list) && list.length === length && list.every(v => v === 0 || v === 1);
+const validPuzzle = (puzzle) => Number.isInteger(puzzle?.size) && puzzle.size >= 2 && puzzle.size <= 8 && validBits(puzzle.lights, puzzle.size ** 2);
+const validState = (puzzle, state) => validBits(state?.presses, puzzle.size ** 2) && Number.isInteger(state.moves) && state.moves >= 0;
+
+const lightsOut = {
+    id: 'lights-out',
+    name: 'ライツアウト',
+    rules: [
+        'ライトを押すと、そのライトと上下左右のライトが反転します（点灯は消灯に、消灯は点灯になります）。',
+        '盤のライトをすべて消せばクリアです。押す回数が少ないほどよく、最少の手数も表示されます。'
+    ],
+    controls: 'ライトを押して、すべて消しましょう。',
+    difficulties: { easy: `${SIZES.easy}×${SIZES.easy}`, normal: `${SIZES.normal}×${SIZES.normal}`, hard: `${SIZES.hard}×${SIZES.hard}` },
+    // CPU が1手（ヒント1つ分：1マス押す）にかける秒数の目安（ふつうの強さ）
+    cpuSecondsPerStep: 10,
+    // 遊び方の図（examples.js）
+    examples,
+
+    generate,
+
+    // 最少の押し方を答えにする（4×4・5×5 は押し方が複数あるが、最少が1つの問題だけを作っている）
+    solve(puzzle) {
+        const best = minSolution(puzzle.size, puzzle.lights);
+        if (!best) return { count: 0, solution: null };
+        return { count: best.count, solution: { presses: best.presses, moves: best.weight } };
+    },
+
+    initialState: (puzzle) => ({ presses: new Array(puzzle.size ** 2).fill(0), moves: 0 }),
+
+    applyInput(puzzle, state, input) {
+        if (!validPuzzle(puzzle) || !validState(puzzle, state)) return state;
+        const cell = input?.cell;
+        if (!Number.isInteger(cell) || cell < 0 || cell >= puzzle.size ** 2) return state;
+        const presses = state.presses.slice();
+        presses[cell] ^= 1;
+        return { presses, moves: state.moves + 1 };
+    },
+
+    // 解けたか（すべて消えたか）。まちがいというものはないので、errors は常に空
+    check(puzzle, state) {
+        if (!validPuzzle(puzzle) || !validState(puzzle, state)) return { solved: false, errors: [] };
+        return { solved: isOff(lightsOf(puzzle, state.presses)), errors: [] };
+    },
+
+    // 次の一手：今の盤を全部消す最少の押し方の、先頭の1マス
+    hint(puzzle, state) {
+        if (!validPuzzle(puzzle) || !validState(puzzle, state)) return null;
+        const lights = lightsOf(puzzle, state.presses);
+        if (isOff(lights)) return null;
+        const best = minSolution(puzzle.size, lights);
+        const cell = best.presses.indexOf(1);
+        return { input: { cell }, cells: [cell], message: `ここを押します。あと ${best.weight} 手で、すべて消せます` };
+    },
+
+    // 試験用：でたらめな1手
+    randomInput: (puzzle, state, random) => ({ cell: randomInt(random, puzzle.size ** 2) }),
+
+    minMoves,
+    render
+};
+
+export default lightsOut;
