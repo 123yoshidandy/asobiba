@@ -7,9 +7,9 @@
 
 ## 要約
 
-- ゲーム：194 本、項目：40（必須 22・推奨 14・ゲームによる 4）
-- 必須をすべて満たすゲーム：194 本
-- 必須の ✗：0 件／推奨の ✗：3 件／ゲームによるの ✗：88 件
+- ゲーム：200 本、項目：40（必須 22・推奨 14・ゲームによる 4）
+- 必須をすべて満たすゲーム：200 本
+- 必須の ✗：0 件／推奨の ✗：3 件／ゲームによるの ✗：91 件
 
 ## 項目ごと
 
@@ -17,46 +17,46 @@
 
 | # | id | 項目 | 段階 | ✓ | ✗ | n/a | ✗ のゲーム |
 |--:|---|---|---|--:|--:|--:|---|
-| 1 | manifest | manifest の必須項目 | 必須 | 194 | 0 | 0 | — |
-| 2 | orientation | 向きの宣言 | 必須 | 194 | 0 | 0 | — |
-| 3 | icons | アイコン一式 | 必須 | 194 | 0 | 0 | — |
-| 4 | sw | service worker の先読み | 必須 | 194 | 0 | 0 | — |
-| 5 | sw-register | service worker の登録 | 必須 | 194 | 0 | 0 | — |
-| 6 | pwa-test | PWA のテスト | 必須 | 194 | 0 | 0 | — |
-| 8 | portal-link | ゲーム一覧へのリンク | 必須 | 194 | 0 | 0 | — |
-| 9 | title | タイトル画面 | 必須 | 194 | 0 | 0 | — |
-| 10 | help | 遊び方 | 必須 | 194 | 0 | 0 | — |
-| 11 | feedback | 要望・不具合の報告 | 必須 | 194 | 0 | 0 | — |
-| 12 | home | タイトルへ戻る | 必須 | 194 | 0 | 0 | — |
-| 14 | resume | 続きから | 必須 | 191 | 0 | 3 | — |
-| 15 | bgm | BGM と効果音 | 必須 | 194 | 0 | 0 | — |
-| 16 | sound-toggle | 音の ON/OFF | 必須 | 194 | 0 | 0 | — |
-| 19 | seeded-rng | シード付きの乱数 | 必須 | 194 | 0 | 0 | — |
-| 21 | replay | 記録と再現 | 必須 | 191 | 0 | 3 | — |
-| 22 | replay-test | 再現のテスト | 必須 | 191 | 0 | 3 | — |
-| 30 | no-zoom | ズームの無効化 | 必須 | 194 | 0 | 0 | — |
-| 31 | touch-css | タッチの CSS | 必須 | 194 | 0 | 0 | — |
-| 34 | tests | テスト | 必須 | 194 | 0 | 0 | — |
-| 37 | portal-meta | 入口のページの情報 | 必須 | 194 | 0 | 0 | — |
-| 38 | storage-prefix | 保存の名前 | 必須 | 194 | 0 | 0 | — |
-| 39 | names-match | 名前と色の一致 | 推奨 | 191 | 3 | 0 | dots-and-boxes, high-low, texas-holdem |
-| 7 | offline-font | 字体のオフライン | 推奨 | 152 | 0 | 42 | — |
-| 13 | result | 結果と「もう一度」 | 推奨 | 194 | 0 | 0 | — |
-| 18 | cpu-level | CPU の強さ | 推奨 | 170 | 0 | 24 | — |
-| 20 | cpu-rng | CPU の乱数も決定的 | 推奨 | 172 | 0 | 22 | — |
-| 23 | log | 履歴 | 推奨 | 194 | 0 | 0 | — |
-| 25 | hint | アシスト | 推奨 | 190 | 0 | 4 | — |
-| 26 | debug-hook | 確かめる口 | 推奨 | 194 | 0 | 0 | — |
-| 27 | game-definition | オンラインの定義 | 推奨 | 176 | 0 | 18 | — |
-| 28 | game-definition-test | 定義のテスト | 推奨 | 176 | 0 | 18 | — |
-| 32 | reduced-motion | 動きを減らす | 推奨 | 194 | 0 | 0 | — |
-| 35 | cpu-match | CPU 同士の対戦 | 推奨 | 172 | 0 | 22 | — |
-| 36 | readme | README の節 | 推奨 | 194 | 0 | 0 | — |
-| 40 | effects | 効果音 | 推奨 | 194 | 0 | 0 | — |
-| 24 | undo | 待った | ゲームによる | 63 | 88 | 43 | abalone, agricola, alhambra, azul, backgammon, bang-dice, battleship, blokus, bluff, bohnanza, bowling, brass-birmingham, calico, cant-stop, carcassonne, cartographers, cascadia, castles-of-burgundy, century, citadels, cockroach-poker, coloretto, concordia, coup, cribbage, daifugo, dominion, draftosaurus, euchre, everdell, for-sale, gin-rummy, gizmos, gonin-kan, great-western-trail, hanabi, hanamikoji, hearts, hey-thats-my-fish, hive, istanbul, king-of-tokyo, kingdomino, lords-of-waterdeep, love-letter, ludo, mahjong, mini-golf, modern-art, mr-jack-pocket, napoleon, oh-hell, omaroke, page-one, pandemic, patchwork, picture-cards, pig-tail, port-royal, power-grid, puerto-rico, qwirkle, ra, race-for-the-galaxy, railroad-ink, root, rummy, saboteur, sagrada, santorini, scythe, seven-bridge, seven-wonders, seven-wonders-duel, sevens, spades, takenoko, terraforming-mars, the-crew, tichu, ticket-to-ride, tigris-euphrates, tokaido, viticulture, welcome-to, wingspan, wordle, yahtzee |
-| 17 | cpu | CPU 対戦 | ゲームによる | 172 | 0 | 22 | — |
-| 29 | online | オンライン対戦 | ゲームによる | 176 | 0 | 18 | — |
-| 33 | rotate | 縦持ちで横のゲーム | ゲームによる | 0 | 0 | 194 | — |
+| 1 | manifest | manifest の必須項目 | 必須 | 200 | 0 | 0 | — |
+| 2 | orientation | 向きの宣言 | 必須 | 200 | 0 | 0 | — |
+| 3 | icons | アイコン一式 | 必須 | 200 | 0 | 0 | — |
+| 4 | sw | service worker の先読み | 必須 | 200 | 0 | 0 | — |
+| 5 | sw-register | service worker の登録 | 必須 | 200 | 0 | 0 | — |
+| 6 | pwa-test | PWA のテスト | 必須 | 200 | 0 | 0 | — |
+| 8 | portal-link | ゲーム一覧へのリンク | 必須 | 200 | 0 | 0 | — |
+| 9 | title | タイトル画面 | 必須 | 200 | 0 | 0 | — |
+| 10 | help | 遊び方 | 必須 | 200 | 0 | 0 | — |
+| 11 | feedback | 要望・不具合の報告 | 必須 | 200 | 0 | 0 | — |
+| 12 | home | タイトルへ戻る | 必須 | 200 | 0 | 0 | — |
+| 14 | resume | 続きから | 必須 | 197 | 0 | 3 | — |
+| 15 | bgm | BGM と効果音 | 必須 | 200 | 0 | 0 | — |
+| 16 | sound-toggle | 音の ON/OFF | 必須 | 200 | 0 | 0 | — |
+| 19 | seeded-rng | シード付きの乱数 | 必須 | 200 | 0 | 0 | — |
+| 21 | replay | 記録と再現 | 必須 | 197 | 0 | 3 | — |
+| 22 | replay-test | 再現のテスト | 必須 | 197 | 0 | 3 | — |
+| 30 | no-zoom | ズームの無効化 | 必須 | 200 | 0 | 0 | — |
+| 31 | touch-css | タッチの CSS | 必須 | 200 | 0 | 0 | — |
+| 34 | tests | テスト | 必須 | 200 | 0 | 0 | — |
+| 37 | portal-meta | 入口のページの情報 | 必須 | 200 | 0 | 0 | — |
+| 38 | storage-prefix | 保存の名前 | 必須 | 200 | 0 | 0 | — |
+| 39 | names-match | 名前と色の一致 | 推奨 | 197 | 3 | 0 | dots-and-boxes, high-low, texas-holdem |
+| 7 | offline-font | 字体のオフライン | 推奨 | 157 | 0 | 43 | — |
+| 13 | result | 結果と「もう一度」 | 推奨 | 200 | 0 | 0 | — |
+| 18 | cpu-level | CPU の強さ | 推奨 | 176 | 0 | 24 | — |
+| 20 | cpu-rng | CPU の乱数も決定的 | 推奨 | 178 | 0 | 22 | — |
+| 23 | log | 履歴 | 推奨 | 200 | 0 | 0 | — |
+| 25 | hint | アシスト | 推奨 | 196 | 0 | 4 | — |
+| 26 | debug-hook | 確かめる口 | 推奨 | 200 | 0 | 0 | — |
+| 27 | game-definition | オンラインの定義 | 推奨 | 182 | 0 | 18 | — |
+| 28 | game-definition-test | 定義のテスト | 推奨 | 182 | 0 | 18 | — |
+| 32 | reduced-motion | 動きを減らす | 推奨 | 200 | 0 | 0 | — |
+| 35 | cpu-match | CPU 同士の対戦 | 推奨 | 178 | 0 | 22 | — |
+| 36 | readme | README の節 | 推奨 | 200 | 0 | 0 | — |
+| 40 | effects | 効果音 | 推奨 | 200 | 0 | 0 | — |
+| 24 | undo | 待った | ゲームによる | 65 | 91 | 44 | abalone, agricola, alhambra, azul, backgammon, bang-dice, battleship, blokus, bluff, bohnanza, bowling, brass-birmingham, calico, cant-stop, carcassonne, cartographers, cascadia, castles-of-burgundy, century, citadels, cockroach-poker, coloretto, concordia, coup, cribbage, daifugo, dominion, draftosaurus, euchre, everdell, farkle, for-sale, gin-rummy, gizmos, gonin-kan, great-western-trail, hanabi, hanamikoji, hearts, hey-thats-my-fish, hive, istanbul, king-of-tokyo, kingdomino, lords-of-waterdeep, love-letter, ludo, mahjong, mini-golf, modern-art, mr-jack-pocket, napoleon, oh-hell, omaroke, page-one, pandemic, patchwork, picture-cards, pig-tail, port-royal, power-grid, puerto-rico, qwirkle, ra, race-for-the-galaxy, railroad-ink, root, rummy, saboteur, sagrada, santorini, scythe, seven-bridge, seven-wonders, seven-wonders-duel, sevens, shut-the-box, spades, takenoko, terraforming-mars, the-crew, tichu, ticket-to-ride, tigris-euphrates, tokaido, viticulture, welcome-to, whist, wingspan, wordle, yahtzee |
+| 17 | cpu | CPU 対戦 | ゲームによる | 178 | 0 | 22 | — |
+| 29 | online | オンライン対戦 | ゲームによる | 182 | 0 | 18 | — |
+| 33 | rotate | 縦持ちで横のゲーム | ゲームによる | 0 | 0 | 200 | — |
 
 ## ゲームごと
 
@@ -97,6 +97,7 @@
 | draftosaurus | — | — | 1：undo |
 | euchre | — | — | 1：undo |
 | everdell | — | — | 1：undo |
+| farkle | — | — | 1：undo |
 | for-sale | — | — | 1：undo |
 | gin-rummy | — | — | 1：undo |
 | gizmos | — | — | 1：undo |
@@ -142,6 +143,7 @@
 | seven-wonders | — | — | 1：undo |
 | seven-wonders-duel | — | — | 1：undo |
 | sevens | — | — | 1：undo |
+| shut-the-box | — | — | 1：undo |
 | spades | — | — | 1：undo |
 | takenoko | — | — | 1：undo |
 | terraforming-mars | — | — | 1：undo |
@@ -152,6 +154,7 @@
 | tokaido | — | — | 1：undo |
 | viticulture | — | — | 1：undo |
 | welcome-to | — | — | 1：undo |
+| whist | — | — | 1：undo |
 | wingspan | — | — | 1：undo |
 | wordle | — | — | 1：undo |
 | yahtzee | — | — | 1：undo |
@@ -185,6 +188,7 @@
 | darts | undo | 投げた位置は、狙いとばらつきを自分で決める技のゲームで、1手戻して投げ直せると、同じ番をやり直して点を稼げてしまう（記録も変わる） | ✗ |
 | dobble | undo | 早い者勝ちのリアルタイムのゲームで、取ったカードを戻すと時間を巻き戻せてしまう | ✗ |
 | dominion | cpu-level | CPU はカードごとに手で調整した動き方を1組だけ持ち、強さを変える仕組みがない | ✗ |
+| dominoes | undo | パスで分かる相手の牌の情報が、1手戻すと見えてしまい、戻して打ち直すと有利になる | ✗ |
 | doubt | undo | 出されたカードを見てから返事を選び直せてしまう（うそを見やぶる遊びが成り立たなくなる） | ✗ |
 | draw-poker | undo | 賭けや札の交換のたびに、ほかの人に見える情報（賭け・替えた枚数）が増える。戻して別の手を打てると、相手の読みを見てから選べてしまう | ✗ |
 | dune-imperium | undo | カードを引く・山札を混ぜる・陰謀カードを奪うなど、隠れた情報と乱数があり、戻すと先が見えて有利になる | ✗ |
@@ -328,6 +332,7 @@
 | darts | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | n/a | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | n/a | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | dobble | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | n/a | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | n/a | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | dominion | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | n/a | ✓ | ✓ | ✓ | ✓ | ✓ | ✗ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | n/a | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| dominoes | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | n/a | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | n/a | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | dots-and-boxes | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | n/a | ✓ | ✓ | ✓ | ✓ | ✓ | ✗ | ✓ |
 | doubt | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | n/a | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | n/a | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | draftosaurus | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✗ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | n/a | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
@@ -336,6 +341,7 @@
 | durak | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | n/a | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | n/a | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | euchre | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✗ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | n/a | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | everdell | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✗ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | n/a | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| farkle | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✗ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | n/a | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | flash-point | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | n/a | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | for-sale | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✗ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | n/a | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | forbidden-desert | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | n/a | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | n/a | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
@@ -358,6 +364,7 @@
 | hanamikoji | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✗ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | n/a | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | hashi | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | n/a | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | n/a | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | hearts | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✗ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | n/a | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| hex | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | n/a | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | hey-thats-my-fish | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✗ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | n/a | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | high-low | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | n/a | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | n/a | ✓ | ✓ | ✓ | ✓ | ✓ | ✗ | ✓ |
 | hit-and-blow | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | n/a | n/a | ✓ | n/a | ✓ | ✓ | ✓ | n/a | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | n/a | ✓ | n/a | ✓ | ✓ | ✓ | ✓ | ✓ |
@@ -405,6 +412,7 @@
 | pandemic | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✗ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | n/a | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | panel-de-pon | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | n/a | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | n/a | n/a | ✓ | n/a | n/a | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | n/a | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | patchwork | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✗ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | n/a | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| peg-solitaire | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | n/a | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | n/a | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | picture-cards | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✗ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | n/a | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | pig-tail | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✗ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | n/a | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | pinball | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | n/a | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | n/a | ✓ | ✓ | n/a | n/a | ✓ | n/a | ✓ | ✓ | ✓ | n/a | n/a | ✓ | n/a | n/a | n/a | ✓ | ✓ | ✓ | n/a | ✓ | n/a | ✓ | ✓ | ✓ | ✓ | ✓ |
@@ -441,6 +449,7 @@
 | shikaku | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | n/a | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | n/a | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | shisen-sho | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | n/a | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | n/a | n/a | ✓ | n/a | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | n/a | n/a | n/a | ✓ | ✓ | ✓ | n/a | ✓ | n/a | ✓ | ✓ | ✓ | ✓ | ✓ |
 | shogi | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | n/a | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| shut-the-box | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✗ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | n/a | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | skull | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | n/a | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | sky-team | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | n/a | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | n/a | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | slap-jack | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | n/a | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | n/a | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
@@ -475,6 +484,7 @@
 | viticulture | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✗ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | n/a | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | wagashi-match | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | n/a | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | n/a | n/a | ✓ | n/a | ✓ | ✓ | ✓ | n/a | ✓ | ✓ | n/a | n/a | n/a | ✓ | ✓ | ✓ | n/a | ✓ | n/a | ✓ | ✓ | ✓ | ✓ | ✓ |
 | welcome-to | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✗ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | n/a | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| whist | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✗ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | n/a | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | wingspan | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✗ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | n/a | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | wordle | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | n/a | n/a | ✓ | n/a | n/a | n/a | ✓ | ✗ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | n/a | ✓ | n/a | ✓ | ✓ | ✓ | ✓ | ✓ |
 | yahtzee | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✗ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | n/a | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
