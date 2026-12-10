@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#14213a">
+    <title>ちんちろりん</title>
+    <link rel="icon" href="favicon.svg" type="image/svg+xml">
+    <link rel="icon" href="favicon.png" type="image/png" sizes="64x64">
+    <link rel="apple-touch-icon" href="apple-touch-icon.png">
+    <link rel="manifest" href="manifest.webmanifest">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black">
+    <meta name="apple-mobile-web-app-title" content="ちんちろりん">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800&display=swap">
+    <link rel="stylesheet" href="./css/style.css">
+</head>
+<body>
+    <main id="app">
+        <!-- タイトル画面 -->
+        <section id="screen-title" class="screen">
+            <div class="title-art" id="title-art" aria-hidden="true"></div>
+            <h1 class="logo">ちんちろりん</h1>
+            <p class="subtitle">CHINCHIRORIN</p>
+            <div class="setup">
+                <div class="row"><span class="row-label">相手</span>
+                    <div class="stepper">
+                        <button id="cpus-down" class="step-btn" aria-label="減らす">−</button>
+                        <span id="cpus-value" class="count-value"></span>
+                        <button id="cpus-up" class="step-btn" aria-label="増やす">＋</button>
+                    </div>
+                </div>
+                <div class="row"><span class="row-label">回数</span>
+                    <div class="stepper">
+                        <button id="rounds-down" class="step-btn" aria-label="減らす">−</button>
+                        <span id="rounds-value" class="count-value"></span>
+                        <button id="rounds-up" class="step-btn" aria-label="増やす">＋</button>
+                    </div>
+                </div>
+                <div class="row" id="level-row"><span class="row-label">CPU</span>
+                    <div class="segment" id="level" role="radiogroup" aria-label="CPU の強さ"></div>
+                </div>
+                <div class="buttons">
+                    <button id="start" class="btn primary">ゲーム開始</button>
+                    <button id="resume" class="btn secondary" hidden>続きから</button>
+                    <!-- オンライン対戦の接続先がないとき（デプロイ前の公開ページ）は隠す -->
+                    <button type="button" id="online-button" class="btn secondary" hidden>オンラインで遊ぶ</button>
+                </div>
+                <div class="title-links">
+                    <button id="open-records" class="link">記録<span id="best-line" class="best-line"></span></button>
+                    <button id="open-help-title" class="icon-btn" aria-label="遊び方" title="遊び方"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.2 9a2.8 2.8 0 0 1 5.5.8c0 1.8-2.7 2.2-2.7 3.7"/><path d="M12 16.5h.01"/></svg></button>
+                    <button type="button" class="icon-btn sound-toggle" aria-pressed="true" aria-label="サウンド" title="サウンド"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/><path class="sound-off" d="M3 3l18 18"/></svg></button>
+                    <a class="icon-btn portal-link" href="../" aria-label="ゲーム一覧" title="ゲーム一覧"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></a>
+                </div>
+            </div>
+        </section>
+
+        <!-- ゲーム画面 -->
+        <section id="screen-game" class="screen" hidden>
+            <div class="topbar">
+                <button id="home" class="icon-btn" aria-label="ホーム" title="ホーム">
+                    <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg>
+                </button>
+                <span id="round-info" class="round-info"></span>
+                <button id="hint" class="icon-btn" aria-label="ヒント" title="ヒント"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.7.5 1.1 1.3 1.1 2.1V16h5v-.1c0-.8.4-1.6 1.1-2.1A6 6 0 0 0 12 3z"/></svg></button>
+                <button type="button" class="icon-btn sound-toggle" aria-pressed="true" aria-label="サウンド" title="サウンド"><svg class="line-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/><path class="sound-off" d="M3 3l18 18"/></svg></button>
+                <button id="open-help-game" class="icon-btn" aria-label="遊び方" title="遊び方">
+                    <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17.2v.1"/></svg>
+                </button>
+                <a class="icon-btn feedback-link" href="../feedback/?game=chinchirorin" target="_blank" rel="noopener" aria-label="要望・不具合" title="要望・不具合"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-7 12h-2v-2h2v2zm0-4h-2V6h2v4z"/></svg></a>
+            </div>
+            <div id="board" class="board" aria-label="持ち点"></div>
+            <div id="stage" class="stage" aria-live="polite">
+                <p id="status" class="status"></p>
+                <div id="hand-label" class="hand-label"></div>
+            </div>
+            <div id="arena" class="arena">
+                <div id="bowl" class="bowl"><div id="cdice" class="cdice"></div></div>
+                <div id="settle" class="settle" hidden></div>
+            </div>
+            <div class="tray">
+                <p id="bet-head" class="bet-head" hidden></p>
+                <div id="actions" class="actions"></div>
+            </div>
+        </section>
+    </main>
+
+    <!-- 最後の結果 -->
+    <dialog id="result" class="sheet">
+        <h2 id="result-title" tabindex="-1" autofocus></h2>
+        <p id="result-record" class="result-record"></p>
+        <ol id="result-list" class="result-list"></ol>
+        <div class="buttons">
+            <button id="again" class="btn primary">もう一度</button>
+            <button id="result-home" class="btn secondary">ホーム</button>
+        </div>
+    </dialog>
+
+    <!-- 記録 -->
+    <dialog id="records" class="sheet">
+        <h2 tabindex="-1" autofocus>記録</h2>
+        <p id="records-summary" class="muted note"></p>
+        <ol id="records-list" class="records-list"></ol>
+        <div class="buttons"><button class="btn secondary close">閉じる</button></div>
+    </dialog>
+
+    <!-- 遊び方 -->
+    <dialog id="help" class="sheet help">
+        <div class="help-body" data-help-tabs>
+            <h2 tabindex="-1" autofocus>遊び方</h2>
+            <h3>目的</h3>
+            <p>サイコロ3個をお椀に振って、出た<strong>役</strong>の強さを競う、昔ながらのサイコロ遊びです。親と子に分かれ、賭けた点（持ち点）を取り合います。親は1回ごとに順番に交代します（2〜5人）。<strong>持ち点が0になると脱落</strong>。最後の1人になるか、決めた回数が終わったとき<strong>持ち点が一番多い人</strong>の勝ちです。はじめの持ち点は1000点です。</p>
+            <h3 data-tab="流れ">1回の流れ</h3>
+            <p>1回ごとに、親が1人、残りの人が子になります。</p>
+            <p><strong>1. 賭け</strong>：子が、それぞれ賭け点を決めます（10〜100点、持ち点まで）。<br><strong>2. 親が振る</strong>：親がお椀にサイコロを振ります。<br><strong>3. 倍賭け</strong>：親の役が出目か目なしのときは、子は親の役を見て、賭け点を2倍にする（倍賭け）かどうかを選べます。<br><strong>4. 子が振る</strong>：子が順に振ります。<br><strong>5. 精算</strong>：親と子が1人ずつ、役の強さを比べて、負けた側が勝った側に払います。</p>
+            <div data-pic="flow"></div>
+            <h3 data-tab="流れ">親の一発勝負</h3>
+            <p>親が最初に<strong>ピンゾロ・ゾロ目・シゴロ</strong>を出したら、子は振らずに親の勝ち。全員から「賭け点 × 役の倍率」を取ります。親が<strong>ヒフミ</strong>を出したら、子は振らずに全員の勝ち。親は全員に賭け点の2倍を払います。</p>
+            <div data-pic="instant"></div>
+            <h3 data-tab="振り方">振り方</h3>
+            <p>振れるのは<strong>1人3回まで</strong>。役が出れば、そこで決まります。役のない出目（<strong>目なし</strong>）なら振り直し。3回振っても役が出なければ「目なし」です。</p>
+            <div data-pic="reroll"></div>
+            <h3 data-tab="振り方">出目</h3>
+            <p>2個がそろい、残る1個が目になる役が<strong>出目</strong>です（4・4・2なら「2の目」）。出目が出たときは、そのままにするか、残りの回数で<strong>振り直す</strong>かを選べます。振り直すと、前の出目は捨てて、新しい出目だけが残ります（ヒフミが出ることもあります）。</p>
+            <div data-pic="choice"></div>
+            <h3 data-tab="振り方">お椀から出たら</h3>
+            <p>サイコロがお椀から飛び出したら、その振りは<strong>無効</strong>です。役なしと同じに数え、1回分を使います。</p>
+            <div data-pic="out"></div>
+            <h3 data-tab="得点表">得点表（役の強さと配当）</h3>
+            <table class="help-table">
+                <tr><th>ピンゾロ</th><td>1・1・1（最強）</td><td>5倍</td></tr>
+                <tr><th>ゾロ目</th><td>2〜6が3個（6が強い）</td><td>3倍</td></tr>
+                <tr><th>シゴロ</th><td>4・5・6</td><td>2倍</td></tr>
+                <tr><th>出目</th><td>ペア＋1個（その目。6が強い）</td><td>1倍</td></tr>
+                <tr><th>目なし</th><td>役なし</td><td>1倍</td></tr>
+                <tr><th>ヒフミ</th><td>1・2・3（最弱）</td><td>負け2倍</td></tr>
+            </table>
+            <p>強い順に、ピンゾロ ＞ ゾロ目 ＞ シゴロ ＞ 出目 ＞ 目なし ＞ ヒフミ。同じ強さは引き分けで、やりとりはありません。</p>
+            <div data-pic="hands"></div>
+            <h3 data-tab="得点表">払い方</h3>
+            <p>負けた側が、<strong>賭け点 × 勝った側の役の倍率</strong>を払います。ヒフミで負けたときは、倍率がさらに2倍です。払えるのは持ち点までで、足りなければ持ち点がなくなるまで払います（親が払うときは、子の席の順に払います）。</p>
+            <div data-pic="settle"></div>
+            <h3 data-tab="流れ">倍賭け</h3>
+            <p>親の役が出目か目なしのとき、子は親の役を見てから、賭け点を<strong>2倍</strong>にするかを選べます（持ち点が賭け点の2倍以上あるときだけ）。親の出目が小さいほど、子には有利です。</p>
+            <div data-pic="double"></div>
+            <h3 data-tab="終わり">ゲームの終わり</h3>
+            <p>持ち点が0になった人は脱落。1人だけ残ったら、その人の勝ちです。決めた回数が終わったら、持ち点が一番多い人の勝ち（同点は分け合い）。</p>
+            <h3 data-tab="終わり">このゲームで決めたこと</h3>
+            <p>お椀から出る確率は、1回の振りにつき約7%。倍賭けは、このゲームのための決まりです。同じ強さは引き分け（親の勝ちにはしません）。</p>
+        </div>
+        <div class="buttons"><button class="btn secondary close">閉じる</button></div>
+    </dialog>
+
+    <div id="banner" class="banner" aria-live="polite"></div>
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+    <script type="module" src="./js/music.js"></script>
+    <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/help-tabs/help-tabs.js"></script>
+</body>
+</html>
