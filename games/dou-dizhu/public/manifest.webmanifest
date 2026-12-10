@@ -1,0 +1,19 @@
+{
+    "name": "闘地主",
+    "short_name": "闘地主",
+    "description": "地主1人と農民2人に分かれて戦う、3人用のトランプのゲーム。爆弾・ロケットで点が倍になる。CPU やオンラインの相手と遊べます",
+    "lang": "ja",
+    "start_url": "./",
+    "scope": "./",
+    "display": "fullscreen",
+    "display_override": ["fullscreen", "standalone"],
+    "orientation": "any",
+    "background_color": "#2a0c11",
+    "theme_color": "#7a1f26",
+    "icons": [
+        { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+        { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+        { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+        { "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+    ]
+}
