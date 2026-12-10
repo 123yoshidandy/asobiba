@@ -1,0 +1,528 @@
+/**
+ * 画面の流れ（タイトル・ゲーム・一時停止・結果）と、入力・描画のループ
+ *
+ * 時間は、60 分の 1 秒の「フレーム」で game を進める。描画の速さ（requestAnimationFrame）には依存せず、
+ * 足りなかった分は、次のフレームで続けて進める（1 回に進めるフレームの数には上限がある）
+ * 入力：
+ *   キーボード  矢印・W A S D で向きを変える・P 一時停止
+ *   スマホ      「スワイプ」（盤をなぞる。gesture.js）か「ボタン」（画面の下の 4 つ）をタイトルで選ぶ
+ */
+
+import { FPS, MODES, SPEEDS, MODE_IDS, SPEED_IDS, applyCommand, createGame, currentInterval, normalizeMode, normalizeSpeed, step, summary } from './game.js';
+import { createSwipe } from './gesture.js';
+import { CELL, GEO, COLORS, drawBoard, drawField, sceneOf } from './render.js';
+import { renderHelpPictures } from './help-pictures.js';
+import { createSeed } from './random.js';
+import { bestText, formatClock, formatScore, normalizeStats, recordGame } from './stats.js';
+import { load, save } from './storage.js';
+import { music, playSong, songForInterval } from './music.js';
+import { recordResult } from './netplay/user-stats.js';
+
+const GAME = 'snake';
+const DT = 1 / FPS;
+const MAX_STEPS_PER_FRAME = 6;
+const MAX_LOG = 60;
+const RESULT_DELAY_MS = 800;   // 終わってから、結果を出すまで（ぶつかった盤を見せる）
+
+const $ = (id) => document.getElementById(id);
+
+export const normalizeSettings = (raw) => ({
+    mode: normalizeMode(raw?.mode),
+    speed: normalizeSpeed(raw?.speed),
+    touch: raw?.touch === 'buttons' ? 'buttons' : 'swipe'
+});
+
+const KEY_DIRS = {
+    ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right',
+    KeyW: 'up', KeyS: 'down', KeyA: 'left', KeyD: 'right'
+};
+
+const REASONS = { wall: '壁にぶつかった', rock: '岩にぶつかった', self: '自分の体にぶつかった', full: '盤がヘビでいっぱいになった' };
+
+export default class UI {
+    constructor() {
+        this.settings = normalizeSettings(load('settings'));
+        this.stats = normalizeStats(load('stats'));
+        this.game = null;
+        this.paused = false;
+        this.resultShown = false;
+        this.endedAt = 0;
+        this.started = 0;
+        this.swipe = createSwipe();
+        this.swipePointer = null;
+        this.fx = [];                  // [{ x, y, k, color }]
+        this.flash = 0;
+        this.acc = 0;
+        this.last = 0;
+        this.logLines = [];
+        this.shown = {};
+        this.lastCount = 0;
+        this.reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+        this.canvas = $('board');
+        this.ctx = this.canvas.getContext('2d');
+        this.view = { scale: 1, dpr: 1 };
+        this.raf = 0;
+        this.bind();
+        this.applySettings();
+    }
+
+    // ---------- 設定（モード・速さ・スマホの操作） ----------
+
+    applySettings() {
+        const { mode, speed, touch } = this.settings;
+        document.querySelectorAll('.mode-btn').forEach(b => b.setAttribute('aria-checked', String(b.dataset.mode === mode)));
+        document.querySelectorAll('.speed-btn').forEach(b => b.setAttribute('aria-checked', String(b.dataset.speed === speed)));
+        document.querySelectorAll('.touch-btn').forEach(b => b.setAttribute('aria-checked', String(b.dataset.touch === touch)));
+        $('mode-note').textContent = MODES[mode].note;
+        $('pad').dataset.touch = touch;
+        this.renderRecord();
+        if (this.game) this.resize();
+    }
+
+    setSetting(name, value) {
+        this.settings = normalizeSettings({ ...this.settings, [name]: value });
+        save('settings', this.settings);
+        this.applySettings();
+    }
+
+    // ---------- 画面 ----------
+
+    showScreen(name) {
+        $('screen-title').hidden = name !== 'title';
+        $('screen-game').hidden = name !== 'game';
+    }
+
+    showTitle() {
+        this.stopLoop();
+        this.game = null;
+        this.releaseInputs();
+        this.showScreen('title');
+        this.renderRecord();
+        this.drawTitleArt();
+        renderHelpPictures($('help'));
+        playSong('calm');
+    }
+
+    renderRecord() {
+        $('record').textContent = bestText(this.stats, this.settings.mode, this.settings.speed);
+    }
+
+    // タイトルの絵：草原に、ヘビ・エサ・岩
+    drawTitleArt() {
+        const canvas = $('title-art');
+        const cols = 10;
+        const rows = 6;
+        const cell = 26;
+        const width = cols * cell;
+        const height = rows * cell;
+        const ratio = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = width * ratio;
+        canvas.height = height * ratio;
+        canvas.style.width = `${width}px`;
+        canvas.style.height = `${height}px`;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return;
+        ctx.scale(ratio, ratio);
+        ctx.fillStyle = COLORS.bg;
+        ctx.fillRect(0, 0, width, height);
+        const path = [[7, 1], [6, 1], [5, 1], [4, 1], [3, 1], [3, 2], [3, 3], [4, 3], [5, 3], [6, 3], [6, 4], [5, 4]];
+        drawField(ctx, {
+            x: 0, y: 0, cell, cols, rows, calm: true, frame: 0,
+            snake: path.map(([x, y]) => ({ x, y })), dir: 'right',
+            rocks: [{ x: 1, y: 4 }, { x: 8, y: 3 }],
+            foods: [{ kind: 'apple', x: 9, y: 1 }, { kind: 'gold', x: 1, y: 1, ttl: 270 }]
+        });
+    }
+
+    // ---------- ゲームの始まり・終わり ----------
+
+    startGame() {
+        const seed = createSeed();
+        this.game = createGame(seed, this.settings.mode, this.settings.speed);
+        this.game.emit = (event) => this.onEvent(event);
+        this.started = Date.now();
+        this.paused = false;
+        this.resultShown = false;
+        this.endedAt = 0;
+        this.logLines = [];
+        this.fx = [];
+        this.flash = 0;
+        this.shown = {};
+        this.lastCount = 0;
+        this.releaseInputs();
+        this.acc = 0;
+        this.addLog(`${MODES[this.settings.mode].label}（${SPEEDS[this.settings.speed].label}）を始めた`);
+        this.showScreen('game');
+        for (const id of ['menu-dialog', 'result', 'leave-dialog', 'help']) if ($(id).open) $(id).close();
+        this.resize();
+        this.updateHud();
+        this.updateSong();
+        this.startLoop();
+    }
+
+    finish() {
+        this.resultShown = true;
+        const game = this.game;
+        const result = summary(game);
+        const { best } = recordGame(this.stats, result);
+        save('stats', this.stats);
+        recordResult({ game: GAME, id: `${GAME}-${game.seed}-${result.mode}-${result.speed}-${this.started}`, outcome: null });
+        this.releaseInputs();
+
+        music.play(result.full ? 'win' : best ? 'win' : 'lose');
+        $('result-title').textContent = result.full ? '盤がいっぱい！' : best ? '新記録！' : 'ゲームオーバー';
+        $('result-mode').textContent = `${MODES[result.mode].label}・${SPEEDS[result.speed].label}`;
+        $('result-main').textContent = `${formatScore(result.score)} 点`;
+        const rows = [
+            ['長さ（いちばん長いとき）', `${result.maxLength}`],
+            ['食べたエサ', `${result.eaten} 個`],
+            ['金のエサ', `${result.golds} 個`],
+            ['レベル', `${result.level}`],
+            ['遊んだ時間', formatClock(result.frames)],
+            ['終わったわけ', REASONS[result.reason] ?? '']
+        ];
+        $('result-list').innerHTML = rows.map(([name, value]) => `<dt>${name}</dt><dd>${value}</dd>`).join('');
+        const bestLine = $('result-best');
+        bestLine.hidden = false;
+        bestLine.textContent = best ? '記録を更新しました' : bestText(this.stats, result.mode, result.speed);
+        this.openDialog($('result'));
+    }
+
+    // ---------- ループ ----------
+
+    startLoop() {
+        this.stopLoop();
+        this.last = performance.now();
+        const frame = (now) => {
+            this.raf = requestAnimationFrame(frame);
+            this.frame(now);
+        };
+        this.raf = requestAnimationFrame(frame);
+    }
+
+    stopLoop() {
+        if (this.raf) cancelAnimationFrame(this.raf);
+        this.raf = 0;
+    }
+
+    tick() {
+        const game = this.game;
+        step(game);
+        const count = Math.ceil(game.countdown / FPS);
+        if (game.phase === 'countdown' && count !== this.lastCount) {
+            this.lastCount = count;
+            if (count > 0) music.play('select');
+        }
+    }
+
+    frame(now) {
+        const game = this.game;
+        if (!game) return;
+        const dt = Math.min(0.1, Math.max(0, (now - this.last) / 1000));
+        this.last = now;
+        const running = game.phase === 'countdown' || game.phase === 'play';
+        if (!this.paused && running) {
+            this.acc += dt;
+            let steps = 0;
+            while (this.acc >= DT && steps < MAX_STEPS_PER_FRAME && (game.phase === 'countdown' || game.phase === 'play')) {
+                this.tick();
+                this.acc -= DT;
+                steps++;
+            }
+            if (steps >= MAX_STEPS_PER_FRAME) this.acc = 0;
+        }
+        this.decay(dt);
+        this.render();
+        this.updateHud();
+        if ((game.phase === 'over' || game.phase === 'done') && !this.resultShown) {
+            if (!this.endedAt) this.endedAt = now;
+            else if (now - this.endedAt > RESULT_DELAY_MS) this.finish();
+        }
+    }
+
+    decay(dt) {
+        for (const item of this.fx) item.k = Math.max(0, item.k - dt * 3);
+        this.fx = this.fx.filter(item => item.k > 0);
+        this.flash = Math.max(0, this.flash - dt * 2);
+    }
+
+    // ---------- 描画・表示 ----------
+
+    resize() {
+        const field = $('field');
+        const rect = field.getBoundingClientRect();
+        if (!rect.width || !rect.height) return;
+        const scale = Math.min((rect.width - 4) / GEO.W, (rect.height - 4) / GEO.H);
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        this.view = { scale, dpr };
+        this.canvas.style.width = `${Math.floor(GEO.W * scale)}px`;
+        this.canvas.style.height = `${Math.floor(GEO.H * scale)}px`;
+        this.canvas.width = Math.floor(GEO.W * scale * dpr);
+        this.canvas.height = Math.floor(GEO.H * scale * dpr);
+        this.swipe.setThreshold(CELL * scale * 0.9);
+    }
+
+    render() {
+        const { ctx, game } = this;
+        if (!ctx || !game) return;
+        const k = this.canvas.width / GEO.W;
+        ctx.setTransform(k, 0, 0, k, 0, 0);
+        const calm = this.reduceMotion.matches;
+        drawBoard(ctx, sceneOf(game, { calm, fx: calm ? [] : this.fx, flash: calm ? 0 : this.flash }));
+        // 始まる前の数え
+        if (game.phase === 'countdown') {
+            const count = Math.ceil(game.countdown / FPS);
+            ctx.save();
+            ctx.fillStyle = 'rgba(6, 16, 13, .55)';
+            ctx.fillRect(0, GEO.H * 0.36, GEO.W, GEO.H * 0.2);
+            ctx.fillStyle = COLORS.gold;
+            ctx.font = `800 ${CELL * 2.2}px ${'Georgia, serif'}`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(String(count), GEO.W / 2, GEO.H * 0.46);
+            ctx.restore();
+        }
+    }
+
+    setText(id, text) {
+        if (this.shown[id] === text) return;
+        this.shown[id] = text;
+        $(id).textContent = text;
+    }
+
+    updateHud() {
+        const game = this.game;
+        if (!game) return;
+        this.setText('score', formatScore(game.score));
+        this.setText('level', `Lv ${game.level}`);
+        this.setText('length', `長さ ${game.snake.length}`);
+        this.setText('clock', formatClock(game.t));
+    }
+
+    toast(text) {
+        const el = $('toast');
+        el.textContent = text;
+        el.classList.add('show');
+        clearTimeout(this.toastTimer);
+        this.toastTimer = setTimeout(() => el.classList.remove('show'), 1500);
+    }
+
+    addLog(text) {
+        this.logLines.push(text);
+        if (this.logLines.length > MAX_LOG) this.logLines.shift();
+    }
+
+    renderLog() {
+        $('log').innerHTML = [...this.logLines].reverse().map(line => `<li>${line}</li>`).join('');
+    }
+
+    updateSong() {
+        playSong(songForInterval(currentInterval(this.game)));
+    }
+
+    // ---------- ゲームのできごと（音・光り・履歴） ----------
+
+    onEvent(event) {
+        switch (event.type) {
+            case 'start':
+                music.play('turn');
+                break;
+            case 'turn':
+                music.play('place', { volume: 0.35 });
+                break;
+            case 'eat': {
+                const color = event.kind === 'gold' ? COLORS.gold : event.kind === 'shrink' ? '#b8c8ff' : COLORS.red;
+                this.fx.push({ x: event.x, y: event.y, k: 1, color });
+                if (event.kind === 'gold') {
+                    music.play('sparkle');
+                    this.toast(`金のエサ！ +${formatScore(event.gained)}`);
+                    this.addLog(`金のエサを食べた（+${formatScore(event.gained)}）`);
+                } else if (event.kind === 'shrink') {
+                    music.play('shrink');
+                    this.addLog('短くなる実を食べた');
+                } else {
+                    music.play('chomp');
+                }
+                if (this.game) this.updateSong();
+                break;
+            }
+            case 'special':
+                music.play('notify', { volume: 0.6 });
+                this.toast(event.kind === 'gold' ? '金のエサが出た！' : '短くなる実が出た');
+                break;
+            case 'shrink':
+                this.toast(`体が ${event.removed.length} つ短くなった`);
+                break;
+            case 'level':
+                music.play('notify', { delay: 0.25 });
+                this.toast(`レベル ${event.level}`);
+                this.addLog(`レベル ${event.level} になった`);
+                break;
+            case 'rocks':
+                this.addLog(`岩が ${event.added} つ増えた`);
+                break;
+            case 'over':
+                this.flash = 1;
+                music.play('crash');
+                this.addLog(`${REASONS[event.reason]}（長さ ${this.game.snake.length}）`);
+                break;
+            case 'done':
+                this.addLog(REASONS.full);
+                break;
+            default:
+        }
+    }
+
+    // ---------- 入力 ----------
+
+    turn(dir) {
+        const game = this.game;
+        if (!game || this.paused || game.phase !== 'play') return false;
+        return applyCommand(game, { type: 'turn', dir });
+    }
+
+    releaseInputs() {
+        for (const command of this.swipe.cancel()) this.turn(command.dir);
+        this.swipePointer = null;
+        document.querySelectorAll('.pad-btn.down').forEach(b => b.classList.remove('down'));
+    }
+
+    gameActive() {
+        return !$('screen-game').hidden && this.game && !this.paused && !document.querySelector('dialog[open]');
+    }
+
+    onPadDown(event) {
+        const button = event.target.closest('.pad-btn');
+        if (!button || !this.gameActive() || event.button > 0) return;
+        button.classList.add('down');
+        this.turn(button.dataset.dir);
+        event.preventDefault();
+    }
+
+    onPadUp(event) {
+        event.target.closest?.('.pad-btn')?.classList.remove('down');
+    }
+
+    onFieldDown(event) {
+        if (this.settings.touch !== 'swipe' || !this.gameActive() || event.button > 0 || this.swipePointer !== null) return;
+        this.swipePointer = event.pointerId;
+        try { $('field').setPointerCapture(event.pointerId); } catch { /* 取れなくても遊べる */ }
+        this.swipe.down(event.clientX, event.clientY);
+        event.preventDefault();
+    }
+
+    onFieldMove(event) {
+        if (event.pointerId !== this.swipePointer) return;
+        for (const command of this.swipe.move(event.clientX, event.clientY)) this.turn(command.dir);
+    }
+
+    onFieldUp(event) {
+        if (event.pointerId !== this.swipePointer) return;
+        this.swipePointer = null;
+        this.swipe.up();
+    }
+
+    onKeyDown(event) {
+        if (event.code === 'KeyP' && this.game && !event.repeat && !$('screen-game').hidden && !document.querySelector('dialog[open]')) {
+            this.pause();
+            return;
+        }
+        const dir = KEY_DIRS[event.code];
+        if (!dir || !this.gameActive()) return;
+        event.preventDefault();
+        if (event.repeat) return;
+        this.turn(dir);
+    }
+
+    // ---------- 一時停止・ダイアログ ----------
+
+    // 一時停止にする（ダイアログは出さない）
+    holdGame() {
+        const game = this.game;
+        if (!game || this.paused || $('screen-game').hidden || (game.phase !== 'play' && game.phase !== 'countdown')) return false;
+        this.paused = true;
+        this.releaseInputs();
+        return true;
+    }
+
+    pause(note = '') {
+        if (this.holdGame()) this.openMenu(note);
+    }
+
+    resume() {
+        if (!this.game || !this.paused) return;
+        this.paused = false;
+        this.last = performance.now();
+        this.acc = 0;
+    }
+
+    openMenu(note = '') {
+        $('pause-note').textContent = note;
+        this.renderLog();
+        this.openDialog($('menu-dialog'));
+    }
+
+    openDialog(dialog) {
+        if (dialog.open) return;
+        try { dialog.showModal(); } catch { dialog.setAttribute('open', ''); }
+        dialog.querySelector('h2')?.focus();
+    }
+
+    bind() {
+        const field = $('field');
+        field.addEventListener('pointerdown', (e) => this.onFieldDown(e));
+        field.addEventListener('pointermove', (e) => this.onFieldMove(e));
+        field.addEventListener('pointerup', (e) => this.onFieldUp(e));
+        field.addEventListener('pointercancel', (e) => this.onFieldUp(e));
+        field.addEventListener('contextmenu', (e) => e.preventDefault());
+        const pad = $('pad');
+        pad.addEventListener('pointerdown', (e) => this.onPadDown(e));
+        pad.addEventListener('pointerup', (e) => this.onPadUp(e));
+        pad.addEventListener('pointercancel', (e) => this.onPadUp(e));
+        pad.addEventListener('contextmenu', (e) => e.preventDefault());
+        document.addEventListener('keydown', (e) => this.onKeyDown(e));
+        window.addEventListener('resize', () => this.resize());
+        window.addEventListener('orientationchange', () => setTimeout(() => this.resize(), 200));
+
+        // 画面を離れたら、自動で一時停止する
+        document.addEventListener('visibilitychange', () => { if (document.hidden) this.pause('画面を離れたので、一時停止しました'); });
+        window.addEventListener('blur', () => this.pause('画面を離れたので、一時停止しました'));
+        window.addEventListener('pagehide', () => this.pause());
+
+        document.querySelectorAll('.mode-btn').forEach(b => b.addEventListener('click', () => this.setSetting('mode', b.dataset.mode)));
+        document.querySelectorAll('.speed-btn').forEach(b => b.addEventListener('click', () => this.setSetting('speed', b.dataset.speed)));
+        document.querySelectorAll('.touch-btn').forEach(b => b.addEventListener('click', () => this.setSetting('touch', b.dataset.touch)));
+        $('start').addEventListener('click', () => this.startGame());
+        $('again').addEventListener('click', () => { $('result').close(); this.startGame(); });
+        $('result-home').addEventListener('click', () => { $('result').close(); this.showTitle(); });
+        $('pause').addEventListener('click', () => this.pause());
+        $('resume-game').addEventListener('click', () => $('menu-dialog').close());
+        $('new-game').addEventListener('click', () => { this.menuAction = 'new'; $('menu-dialog').close(); });
+        $('menu-dialog').addEventListener('close', () => {
+            const action = this.menuAction;
+            this.menuAction = null;
+            if (action === 'new') this.startGame();
+            else this.resume();
+        });
+        $('home').addEventListener('click', () => {
+            const g = this.game;
+            if (!g || g.phase === 'over' || g.phase === 'done' || (g.phase === 'countdown')) {
+                this.showTitle(); // まだ何も始まっていないときと、終わったあとは、確かめずに戻る
+                return;
+            }
+            this.holdGame();
+            this.openDialog($('leave-dialog'));
+        });
+        $('leave-yes').addEventListener('click', () => { $('leave-dialog').close(); this.showTitle(); });
+        $('leave-no').addEventListener('click', () => $('leave-dialog').close());
+        $('leave-dialog').addEventListener('close', () => { if (!$('screen-game').hidden) this.openMenu(); });
+
+        const openHelp = () => this.openDialog($('help'));
+        $('open-help-title').addEventListener('click', openHelp);
+        $('open-help-game').addEventListener('click', () => { this.holdGame(); openHelp(); });
+        $('help').addEventListener('click', (e) => { if (e.target.closest('.close')) $('help').close(); });
+        $('help').addEventListener('close', () => { if (!$('screen-game').hidden && this.paused) this.openMenu(); });
+    }
+}
+
+export { MODE_IDS, SPEED_IDS };

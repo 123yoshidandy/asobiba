@@ -1,0 +1,45 @@
+{
+  "name": "snake",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "bot-bench": "node scripts/bot-bench.mjs"
+  },
+  "portal": {
+    "original": "Snake",
+    "aliases": [
+      "すねーく",
+      "へび",
+      "ヘビ",
+      "蛇",
+      "エサ"
+    ],
+    "genres": [
+      "リアルタイム"
+    ],
+    "players": [
+      1
+    ],
+    "minutes": [
+      2,
+      10
+    ],
+    "weight": 1
+  },
+  "standards": {
+    "orientation": "any",
+    "skip": {
+      "cpu": "1人で点を競うアーケードで、競う相手がいない（CPU の相手は要らない）",
+      "resume": "リアルタイムのアーケードで、1回は数分。画面を離れたり手を止めたりすると自動で一時停止するので、途中で閉じて続きから遊ぶ作りにしない",
+      "undo": "リアルタイムで、1手戻すことがない",
+      "hint": "リアルタイムのアーケードで、考えて選ぶ手番がない（おすすめの手を示す場面がない）",
+      "game-definition": "1人用で、部屋を作って対戦する場面がない",
+      "online": "1人用で、オンライン対戦はない（成績を送るために、netplay-kit の画面側の写しだけを持つ）"
+    }
+  },
+  "dependencies": {
+    "netplay-kit": "*"
+  }
+}

@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#0b1a16">
+    <title>スネーク</title>
+    <link rel="icon" href="favicon.svg" type="image/svg+xml">
+    <link rel="icon" href="favicon.png" type="image/png" sizes="64x64">
+    <link rel="apple-touch-icon" href="apple-touch-icon.png">
+    <link rel="manifest" href="manifest.webmanifest">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black">
+    <meta name="apple-mobile-web-app-title" content="スネーク">
+    <link rel="stylesheet" href="./css/style.css">
+</head>
+<body>
+    <main id="app">
+        <!-- タイトル画面 -->
+        <section id="screen-title" class="screen">
+            <canvas id="title-art" class="title-art" aria-hidden="true"></canvas>
+            <h1 class="logo">Snake</h1>
+            <p class="subtitle">スネーク</p>
+            <div class="setup">
+                <div class="field-group" role="radiogroup" aria-label="モード">
+                    <button type="button" class="seg mode-btn" role="radio" data-mode="classic" aria-checked="true">クラシック</button>
+                    <button type="button" class="seg mode-btn" role="radio" data-mode="warp" aria-checked="false">ワープ</button>
+                    <button type="button" class="seg mode-btn" role="radio" data-mode="rocks" aria-checked="false">障害物</button>
+                </div>
+                <p id="mode-note" class="mode-note"></p>
+                <div class="field-group" role="radiogroup" aria-label="速さ">
+                    <span class="field-label">速さ</span>
+                    <button type="button" class="seg speed-btn" role="radio" data-speed="easy" aria-checked="false">やさしい</button>
+                    <button type="button" class="seg speed-btn" role="radio" data-speed="normal" aria-checked="true">ふつう</button>
+                    <button type="button" class="seg speed-btn" role="radio" data-speed="hard" aria-checked="false">むずかしい</button>
+                </div>
+                <div class="field-group touch-group" role="radiogroup" aria-label="スマホの操作">
+                    <span class="field-label">スマホの操作</span>
+                    <button type="button" class="seg touch-btn" role="radio" data-touch="swipe" aria-checked="true">スワイプ</button>
+                    <button type="button" class="seg touch-btn" role="radio" data-touch="buttons" aria-checked="false">ボタン</button>
+                </div>
+                <div class="buttons">
+                    <button id="start" class="btn primary">ゲーム開始</button>
+                </div>
+                <p id="record" class="record"></p>
+                <div class="title-links">
+                    <button id="open-help-title" class="icon-btn" aria-label="遊び方" title="遊び方"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.2 9a2.8 2.8 0 0 1 5.5.8c0 1.8-2.7 2.2-2.7 3.7"/><path d="M12 16.5h.01"/></svg></button>
+                    <button type="button" class="icon-btn sound-toggle" aria-pressed="true" aria-label="サウンド" title="サウンド"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/><path class="sound-off" d="M3 3l18 18"/></svg></button>
+                    <a class="icon-btn portal-link" href="../" aria-label="ゲーム一覧" title="ゲーム一覧"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></a>
+                </div>
+            </div>
+        </section>
+
+        <!-- ゲーム画面 -->
+        <section id="screen-game" class="screen" hidden>
+            <div class="topbar">
+                <button id="home" class="icon-btn" aria-label="ホーム" title="ホーム"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg></button>
+                <div class="info" id="info">
+                    <span id="score" class="score" aria-label="得点">0</span>
+                    <span class="counts"><span id="level" aria-label="レベル">Lv 1</span><span class="sep">・</span><span id="length" aria-label="ヘビの長さ">長さ 3</span><span class="sep">・</span><span id="clock" aria-label="時間">0:00</span></span>
+                </div>
+                <button type="button" class="icon-btn sound-toggle" aria-pressed="true" aria-label="サウンド" title="サウンド"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/><path class="sound-off" d="M3 3l18 18"/></svg></button>
+                <button id="pause" class="icon-btn" aria-label="一時停止" title="一時停止"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg></button>
+                <button id="open-help-game" class="icon-btn" aria-label="遊び方" title="遊び方"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17.2v.1"/></svg></button>
+                <a class="icon-btn feedback-link" href="../feedback/?game=snake" target="_blank" rel="noopener" aria-label="要望・不具合" title="要望・不具合"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-7 12h-2v-2h2v2zm0-4h-2V6h2v4z"/></svg></a>
+            </div>
+            <div id="field" class="field" aria-label="盤。スワイプの操作のときは、ここを指でなぞって向きを変える">
+                <canvas id="board" class="board" aria-hidden="true"></canvas>
+            </div>
+            <div id="pad" class="pad" data-touch="swipe">
+                <button type="button" class="pad-btn" data-dir="up" aria-label="上"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 15l7-7 7 7"/></svg></button>
+                <button type="button" class="pad-btn" data-dir="left" aria-label="左"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+                <button type="button" class="pad-btn" data-dir="down" aria-label="下"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></button>
+                <button type="button" class="pad-btn" data-dir="right" aria-label="右"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+            </div>
+        </section>
+    </main>
+
+    <!-- 一時停止（履歴つき） -->
+    <dialog id="menu-dialog" class="sheet">
+        <h2 tabindex="-1" autofocus>一時停止</h2>
+        <p id="pause-note" class="muted note"></p>
+        <div class="buttons column">
+            <button id="resume-game" class="btn primary">再開</button>
+            <button id="new-game" class="btn secondary">最初から</button>
+        </div>
+        <h3>履歴</h3>
+        <ol id="log" class="log"></ol>
+    </dialog>
+
+    <!-- タイトルへ戻る確認 -->
+    <dialog id="leave-dialog" class="sheet">
+        <h2 tabindex="-1" autofocus>タイトルへ戻りますか？</h2>
+        <p class="muted note">今のゲームは、ここで終わります（記録には残りません）。</p>
+        <div class="buttons wrap">
+            <button id="leave-yes" class="btn secondary">戻る</button>
+            <button id="leave-no" class="btn primary">続ける</button>
+        </div>
+    </dialog>
+
+    <!-- 結果 -->
+    <dialog id="result" class="sheet">
+        <h2 id="result-title" tabindex="-1" autofocus>ゲーム終了</h2>
+        <p id="result-mode" class="muted note"></p>
+        <p id="result-main" class="result-score"></p>
+        <dl id="result-list" class="result-list"></dl>
+        <p id="result-best" class="best" hidden></p>
+        <div class="buttons wrap">
+            <button id="again" class="btn primary">もう一度</button>
+            <button id="result-home" class="btn secondary">ホーム</button>
+        </div>
+    </dialog>
+
+    <!-- 遊び方 -->
+    <dialog id="help" class="sheet help">
+        <div class="help-body" data-help-tabs>
+            <h2 tabindex="-1" autofocus>遊び方</h2>
+            <h3>目的</h3>
+            <p><strong>ヘビ</strong>は、止まらずに進み続けます。<strong>向きを変えて</strong>エサを食べると、体が 1 つ伸びて得点です。壁や<strong>自分の体</strong>にぶつかると、ゲームオーバーです。長く伸ばして、高い得点をめざします。</p>
+            <div data-pic="goal"></div>
+            <p>エサは、食べるたびに、盤のどこかに次のものが出ます。食べた数が <span data-num="perLevel"></span> 個増えるごとに<strong>レベル</strong>が上がります。</p>
+            <h3>向きを変える</h3>
+            <p>上下左右に向きを変えます。<strong>真後ろへは、すぐに引き返せません</strong>（自分にぶつかってしまうため）。曲がり角は、1 マス進むごとに 1 つずつ使います。素早く 2 回押しても、順に反映されます（先に入れておけるのは 3 つまで）。</p>
+            <div data-pic="turn"></div>
+            <h3>エサ</h3>
+            <p><strong>ふつうのエサ</strong>は、いつも盤に 1 つあります。食べると体が <span data-num="appleGrow"></span> つ伸び、<span data-num="apple"></span> 点（レベルをかけます）。</p>
+            <p><strong>金のエサ</strong>は、ふつうのエサを食べたあと、ときどき出て、<span data-num="goldSeconds"></span> 秒たつと消えます。食べると体が <span data-num="goldGrow"></span> つ伸び、<span data-num="gold"></span> 点。まわりの輪が、残りの時間です。</p>
+            <p><strong>短くなる実</strong>も、ときどき出て、<span data-num="shrinkSeconds"></span> 秒で消えます（ヘビがある程度長いときだけ）。食べると体が <span data-num="shrinkAmount"></span> つ短くなって動きやすくなり、<span data-num="shrink"></span> 点。金のエサと短くなる実は、同時には 1 つだけです。</p>
+            <div data-pic="foods"></div>
+            <h3>モード</h3>
+            <p><strong>クラシック</strong>：壁にぶつかると終わりです。</p>
+            <p><strong>ワープ</strong>：壁がなく、盤の端から出ると、反対側から出てきます（点線の枠が目印）。</p>
+            <div data-pic="warp"></div>
+            <p><strong>障害物</strong>：盤に<strong>岩</strong>があり、ぶつかると終わりです（壁もクラシックと同じ）。はじめに <span data-num="startRocks"></span> つあり、レベルが上がるごとに <span data-num="rocksPerLevel"></span> つ増えます（ヘビの近くや、進む先には出ません）。</p>
+            <div data-pic="rocks"></div>
+            <h3>速さ</h3>
+            <p>ヘビの速さは、<strong>やさしい・ふつう・むずかしい</strong>から選びます。どれも、エサを食べるごとに少しずつ速くなり、それぞれの上限で止まります。曲も、速くなるほど速いものに替わります。</p>
+            <p>はじめに 2 秒の待ちがあります。手を止めたり、ほかの画面に切り替えたりすると、<strong>自動で一時停止</strong>します。</p>
+            <h3>操作</h3>
+            <p><strong>キーボード</strong>：矢印キー か W・A・S・D で向きを変える、P で一時停止。</p>
+            <p><strong>スマホのスワイプ</strong>：盤の上を、指でなぞった向きに曲がります。指を離さずに続けてなぞると、続けて曲がれます。</p>
+            <div data-pic="swipe"></div>
+            <p><strong>スマホのボタン</strong>：画面の下の 4 つのボタンで、向きを変えます。タイトル画面で、スワイプとボタンを選べます。</p>
+            <p>エサは、色のほかに、形と印も違います。「視差効果を減らす」の設定のときは、画面の揺れと点滅を出しません。</p>
+        </div>
+        <div class="buttons"><button class="btn secondary close">閉じる</button></div>
+    </dialog>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+    <script type="module" src="./js/music.js"></script>
+    <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/help-tabs/help-tabs.js"></script>
+</body>
+</html>
