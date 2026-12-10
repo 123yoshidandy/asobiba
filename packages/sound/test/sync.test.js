@@ -113,7 +113,7 @@ describe('packages/sound の本体が変わったとき', () => {
         fs.writeFileSync(lockFile, JSON.stringify(lock));
         fs.rmSync(path.join(repo, 'js/sound/effects.js'));
         expect(main(['check', repo], { kitRoot })).toBe(1);
-        expect(copyProblems(repo, kitRoot)).toEqual(['コピーするファイルが変わりました（engine.js・engine.mjs）']);
+        expect(copyProblems(repo, kitRoot)).toEqual(['コピーするファイルが変わりました（足りない: effects.js、余分: なし）']);
         expect(main([repo], { kitRoot })).toBe(0);
         expect(fs.existsSync(path.join(repo, 'js/sound/effects.js'))).toBe(true);
         expect(main(['check', repo], { kitRoot })).toBe(0);
