@@ -1,6 +1,6 @@
 # netplay-kit
 
-web-games のオンライン対戦のあるゲームに共通の、オンライン対戦の部屋の仕組み（版は `package.json` の `version`、今は 1.20.0）。全体の構成と決まりは [docs/online.md](../../docs/online.md)。この README は、部品そのものの仕様（ゲームの定義・`ctx`・メッセージ・NetplayClient・同期）を書く。
+web-games のオンライン対戦のあるゲームに共通の、オンライン対戦の部屋の仕組み（版は `package.json` の `version`、今は 1.21.0）。全体の構成と決まりは [docs/online.md](../../docs/online.md)。この README は、部品そのものの仕様（ゲームの定義・`ctx`・メッセージ・NetplayClient・同期）を書く。
 
 - 部屋の作成・参加・再接続・退出・ホストの引き継ぎ・開始・再戦・CPU・スタンプ・接続の生存確認を、ゲームに共通の部品として持つ
 - ゲームの中身は「ゲームの定義」として外から差し込む（共通部品からゲームのコードは import しない）
@@ -338,6 +338,7 @@ web-games では、全ゲームを1つの WebSocket の API・Lambda・テーブ
 - 記録はオンライン（`on|<ゲーム>|…`）とオフライン（`off|<ゲーム>|…`）を分けて数える。`GET /stats` は `games.<ゲーム>` に `online`・`offline`・`legacy`（分ける前の記録。なければ null）・合計・`vs`（人の相手だけ。CPU の相手ごとは残さない）を返す（形は docs/user-stats.md）。1.18.0 はサーバーだけの変更で、ゲームへの同期は要らない
 - 1.19.0：ゲームごとに最後に遊んだ時刻 `t|<ゲーム>`（結果を受け付けたときのサーバーの時計、ミリ秒）を残し、`GET /stats` の `games.<ゲーム>.lastPlayedAt` で返す（それより前の記録だけなら null）。入口のページの「最近遊んだゲーム」が使う。サーバーだけの変更で、ゲームへの同期は要らない
 - 1.20.0：遊んだ履歴（`play-history.js`）。受け付けた結果1つにつき、人ごとに1件を別のテーブル（`pk` = `USER#<名前>`、`sk` = `<13桁の時刻>#<ゲーム>#<記録の id から作った短い id>`）に残す。`DynamoStatsStore(table, client, { historyTableName })`（`handler.js`・`server/src` は環境変数 `HISTORY_TABLE_NAME`）が、数を足せたとき（＝初めての記録だけ）に Put する。トランザクションには入れないので、履歴が書けなくても数は失わない（ログに `history_failed`）。`createStatsHandler` は保存先が `history`・`historySummary` を持てば `GET /history?name=&from=&to=&cursor=&limit=`（新しい順、続きは `cursor`）と `GET /history/summary?name=&by=month|day&from=&to=`（日本時間の月・日ごと、ゲームごとの回数。サーバーで数える）を受ける。`MemoryStatsStore` も持つ。`POST /results` の本文の `players`・`cpus` は任意。サーバーだけの変更で、ゲームへの同期は要らない
+- 1.21.0：`netplay-lobby.js` に `loadDeployedServerUrl`・`createServerUrlGetter(game)` を足した。配備先の URL を、各ゲームの `online-config.js` に書かず、サイトの直下の `online-url.js`（`globalThis.DEPLOYED_SERVER_URL`）から、`js/netplay/` の3つ上として読む。手元（localhost・`file:`）と `?server=` のときは読まず、なくても止まらない。ゲームへの同期が要る
 - HTTP API：`stats-handler.js`（`GET /stats?name=`・`POST /results`）。`startMultiDevServer` は同じポートの HTTP で、メモリの保存先で受け持つ
 - 画面：`client/user-stats.js`（ログイン・ローカル対戦の結果の待ち行列と送り直し・記録の読み込み）。デプロイしたら `DEPLOYED_STATS_URL` に API の URL を書いて同期する
 
@@ -409,7 +410,7 @@ node packages/netplay-kit/scripts/sync.mjs check games/<ゲーム>
 1. `games/<名前>/server/src/game-definition.js` に、ゲームの定義を書く（`export default`。ルールのコードは画面側の `public/js/` から import する）
 2. `handler.js` は書かない（まとめたサーバーが `game-definition.js` を直接読む。個別デプロイ用の `handler.js` が残るのは前からの7本だけ）
 3. ゲームの `package.json` の `dependencies` に `"netplay-kit": "*"` を書く
-4. 画面側を `node packages/netplay-kit/scripts/sync.mjs games/<名前> --client-only` で写し、`public/js/online-config.js`（`GAME` と `DEPLOYED_SERVER_URL`）を書いて、画面の接続を `NetplayLobby`・`NetplayClient` につなぐ
+4. 画面側を `node packages/netplay-kit/scripts/sync.mjs games/<名前> --client-only` で写し、`public/js/online-config.js`（`GAME` だけを書き、`export const getServerUrl = await createServerUrlGetter(GAME);`。配備先の URL はリポジトリ直下の `online-url.js` に1か所ある）を書いて、画面の接続を `NetplayLobby`・`NetplayClient` につなぐ
 5. `test/online.test.js` で `testOnline({ definition, suggest })`（`test-kit/online.js`）を呼ぶ
 6. 手元では、直下の `npm run dev:online`（全ゲームを1つのポートで）で試す
 

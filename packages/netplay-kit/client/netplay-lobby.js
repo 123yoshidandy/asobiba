@@ -40,6 +40,32 @@ export function resolveOnlineServerUrl({ game, deployed = '', local = LOCAL_SERV
     return deployed ? withGame(deployed, game) : null;
 }
 
+// 配備先の接続先は、サイトの直下の online-url.js に1か所だけ書く（GitHub Pages では /asobiba/online-url.js）
+// - ゲームの js/netplay/ から見て3つ上。ビルドなしの手元（ゲームの public/ だけを配る）にはないので、なくても止まらず「配備先なし」になる
+// - 普通の <script> でも読めるように、export はなく globalThis.DEPLOYED_SERVER_URL に入れる（mine-blocks は index.html から <script> で読む）
+// - 手元（localhost・file:）と ?server= のときは、配備先を使わないので読みにいかない（なくて 404 になるのを避ける）
+export const DEPLOYED_URL_MODULE = '../../../online-url.js';
+
+export async function loadDeployedServerUrl(specifier = DEPLOYED_URL_MODULE) {
+    if (typeof location === 'undefined') return '';
+    const local = ['localhost', '127.0.0.1'].includes(location.hostname) || location.protocol === 'file:';
+    if (local || new URLSearchParams(location.search).get('server')) return '';
+    try {
+        await import(/* @vite-ignore */ specifier);
+    } catch {
+        return '';
+    }
+    const url = globalThis.DEPLOYED_SERVER_URL;
+    return typeof url === 'string' ? url : '';
+}
+
+// ゲームの online-config.js から呼ぶ：getServerUrl（接続先。つなぐ先がなければ null）を返す。トップレベルの await で使う
+//   export const getServerUrl = await createServerUrlGetter('azul');
+export async function createServerUrlGetter(game, { specifier } = {}) {
+    const deployed = await loadDeployedServerUrl(specifier);
+    return () => resolveOnlineServerUrl({ game, deployed });
+}
+
 function withGame(url, game) {
     if (!game) return url;
     const parsed = new URL(url);

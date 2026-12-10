@@ -1,11 +1,37 @@
 import { describe, it, expect, afterEach, beforeEach, beforeAll, afterAll } from 'vitest';
-import { resolveOnlineServerUrl, OnlineGameController, NetplayLobby } from '../client/netplay-lobby.js';
+import { resolveOnlineServerUrl, loadDeployedServerUrl, createServerUrlGetter, OnlineGameController, NetplayLobby } from '../client/netplay-lobby.js';
 import NetplayClient from '../client/netplay-client.mjs';
 import { startDevServer, startMultiDevServer } from '../server/dev-server.js';
 import raceGame from '../examples/race-game.js';
 import { installFakeDom, visibleText } from './fixtures/fake-dom.mjs';
 
 const at = (href) => { globalThis.location = new URL(href); };
+
+describe('loadDeployedServerUrl（サイト直下の online-url.js から配備先を読む）', () => {
+    const urlModule = (url) => `data:text/javascript,${encodeURIComponent(`globalThis.DEPLOYED_SERVER_URL = '${url}';`)}`;
+    afterEach(() => { delete globalThis.location; delete globalThis.DEPLOYED_SERVER_URL; });
+
+    it('公開したページでは、読んだ URL に ?game= を付けて返す', async () => {
+        at('https://123yoshidandy.github.io/asobiba/azul/');
+        const getServerUrl = await createServerUrlGetter('azul', { specifier: urlModule('wss://x.example/prod') });
+        expect(getServerUrl()).toBe('wss://x.example/prod?game=azul');
+    });
+
+    it('URL が空・ファイルがない・読めないときは配備先なし（null。オンラインのボタンを隠す）', async () => {
+        at('https://123yoshidandy.github.io/asobiba/azul/');
+        expect(await loadDeployedServerUrl(urlModule(''))).toBe('');
+        expect(await loadDeployedServerUrl('data:text/javascript,throw new Error("x")')).toBe('');
+        expect(await loadDeployedServerUrl('./no-such-online-url.js')).toBe('');
+        expect((await createServerUrlGetter('azul', { specifier: urlModule('') }))()).toBeNull();
+    });
+
+    it('手元（localhost）と ?server= のときは読みにいかない（なくて 404 にならないように）', async () => {
+        at('http://localhost:5173/');
+        expect(await loadDeployedServerUrl(urlModule('wss://x.example/prod'))).toBe('');
+        at('https://example.com/azul/?server=ws%3A%2F%2Flocalhost%3A9999');
+        expect(await loadDeployedServerUrl(urlModule('wss://x.example/prod'))).toBe('');
+    });
+});
 
 describe('resolveOnlineServerUrl（オンラインの接続先）', () => {
     afterEach(() => { delete globalThis.location; });
