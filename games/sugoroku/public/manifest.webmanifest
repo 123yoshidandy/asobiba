@@ -1,0 +1,42 @@
+{
+    "name": "双六",
+    "short_name": "双六",
+    "description": "サイコロを振って盤の道を進む、昔ながらの絵双六。東海道・お菓子の国・宇宙の3つの盤。マスの効果（戻る・休み・もう1回・ワープ）を楽しみながら、先にゴールを目指す。CPU と最大4人で遊べます",
+    "lang": "ja",
+    "start_url": "./",
+    "scope": "./",
+    "display": "fullscreen",
+    "display_override": [
+        "fullscreen",
+        "standalone"
+    ],
+    "orientation": "any",
+    "background_color": "#1d2848",
+    "theme_color": "#26334f",
+    "icons": [
+        {
+            "src": "icon-192.png",
+            "sizes": "192x192",
+            "type": "image/png",
+            "purpose": "any"
+        },
+        {
+            "src": "icon-512.png",
+            "sizes": "512x512",
+            "type": "image/png",
+            "purpose": "any"
+        },
+        {
+            "src": "icon-maskable-512.png",
+            "sizes": "512x512",
+            "type": "image/png",
+            "purpose": "maskable"
+        },
+        {
+            "src": "favicon.svg",
+            "sizes": "any",
+            "type": "image/svg+xml",
+            "purpose": "any"
+        }
+    ]
+}
