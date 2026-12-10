@@ -1,0 +1,42 @@
+{
+  "name": "high-low",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "cpu-match": "node scripts/cpu-match.mjs"
+  },
+  "portal": {
+    "original": "ハイ&ロー",
+    "aliases": [
+      "ハイアンドロー",
+      "ハイロー",
+      "High-Low",
+      "High and Low",
+      "トランプ"
+    ],
+    "genres": [
+      "カードゲーム"
+    ],
+    "players": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "minutes": [
+      3,
+      5
+    ],
+    "weight": 1
+  },
+  "standards": {
+    "skip": {
+      "undo": "めくった札を見たあとで1手戻すと、次の札を知ったうえで選び直せてしまう"
+    }
+  },
+  "dependencies": {
+    "netplay-kit": "*"
+  }
+}
