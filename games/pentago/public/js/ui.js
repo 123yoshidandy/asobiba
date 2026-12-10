@@ -1,0 +1,553 @@
+/**
+ * 画面（タイトル・ゲーム・終わり・遊び方）
+ * 画面はビューだけを見て描く。操作は controller.send() に送る
+ * - 盤は4枚の小盤（board-svg.js）。1手は2段：(1) 空きマスを押して石を置く場所を決める（まだ盤には反映しない）
+ *   (2) 盤の角に出る8つのボタンから、回す小盤と向きを選ぶ。選ぶと、置いて回した1手として送る
+ * - 打たれた手は、石が置かれて、そのあと小盤がくるっと回る動きで見せる（動きを減らす設定のときは、すぐ盤を更新する）
+ * - 5つ並んだら、並んだ石を金の輪で光らせて知らせる
+ */
+
+import { BLACK, WHITE, colorOf, rotated, inverseDir, movedTo, fiveLines, QUAD_NAMES, DIR_NAMES } from './rules.js';
+import LocalGameController, { loadSavedGame, clearSavedGame } from './game-controller.js';
+import { normalizeLevel } from './cpu-player.js';
+import { symbolsSvg, stoneSvg, COLOR_NAME } from './art.js';
+import { boardSvg } from './board-svg.js';
+import { pic } from './help-pictures.js';
+import { music } from './music.js';
+import { NetplayLobby } from './netplay/netplay-lobby.js';
+import { getServerUrl, GAME } from './online-config.js';
+import { recordResult, currentUser } from './netplay/user-stats.js';
+import * as Motion from './motion/motion.js';
+import { loadJson, saveJson } from './safe-storage.js';
+
+const SETTINGS_KEY = 'pentago.settings';
+const RESULT_DELAY_MS = 1300;
+const POP_MS = 300;      // 石が現れる動き
+const TURN_MS = 700;     // 小盤が回る動き
+
+const $ = (selector) => document.querySelector(selector);
+const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+const reduceMotion = () => !Motion.enabled(); // 動きを減らす設定のとき
+
+function loadSettings() {
+    const defaults = { mode: 'cpu', level: 'normal', color: 1 };
+    try {
+        const saved = loadJson(SETTINGS_KEY, {});
+        return {
+            mode: ['cpu', 'two'].includes(saved.mode) ? saved.mode : defaults.mode,
+            level: normalizeLevel(saved.level ?? defaults.level),
+            color: [1, 2].includes(saved.color) ? saved.color : defaults.color
+        };
+    } catch {
+        return defaults;
+    }
+}
+
+function saveSettings(settings) {
+    saveJson(SETTINGS_KEY, settings);
+}
+
+// タイトルの絵：黒が1行目に5つ並んだ盤（並んだ石を金の輪で囲む）
+const TITLE_BLACK = [0, 1, 2, 3, 4, 14, 21, 28];
+const TITLE_WHITE = [7, 8, 13, 15, 22, 27, 33];
+
+export default class UI {
+    constructor() {
+        this.settings = loadSettings();
+        this.controller = null;
+        this.hintCmd = null;
+        this.view = null;
+        this.lastSeq = 0;
+        this.pending = null;     // 置くことにしたマス（まだ送っていない）
+        this.awaiting = false;   // 回す向きを選んで、手を送ったところか（結果が来るまで、置いた石を見せ続ける）
+        this.busy = false;       // 手の動き（石が現れる→小盤が回る）の最中か
+        this.busyTimers = [];
+        this.resultTimer = null;
+        this.resultShown = false;
+        $('#symbols').innerHTML = symbolsSvg();
+        // オンライン対戦（入口とロビーは netplay-lobby.js の画面）。2人で、足りない席は CPU
+        this.online = new NetplayLobby({
+            title: 'ペンタゴ',
+            game: GAME,
+            serverUrl: getServerUrl(),
+            cpuStepDelayMs: 700,
+            minPlayers: 2,
+            maxPlayers: 2,
+            settings: [],
+            onStart: (controller) => this.beginGame(controller),
+            onUpdate: () => this.onControllerUpdate(),
+            onError: (message) => this.onControllerError(message),
+            onExit: () => {
+                this.stopGame();
+                this.showTitle();
+            }
+        });
+        this.bindStatic();
+        // 動きを減らす設定：CSS の動きの長さに倍率（1 か 0）を掛ける
+        const applyScale = () => document.documentElement.style.setProperty('--motion-scale', String(Motion.speedScale()));
+        applyScale();
+        Motion.onSpeedChange(applyScale);
+        this.renderTitleArt();
+        this.renderHelp();
+    }
+
+    // ---- 画面の切り替え ----
+
+    showTitle() {
+        this.stopGame();
+        $('#screen-game').hidden = true;
+        $('#screen-title').hidden = false;
+        $('#resume').hidden = !loadSavedGame();
+        $('#online-button').hidden = !this.online.available;
+        this.renderSetup();
+    }
+
+    startGame(setup) {
+        let controller;
+        try {
+            controller = new LocalGameController(setup, {
+                onUpdate: () => this.onControllerUpdate(),
+                onError: (message) => this.onControllerError(message)
+            });
+        } catch (error) {
+            console.error(error);
+            clearSavedGame();
+            this.showTitle();
+            return;
+        }
+        this.beginGame(controller);
+        controller.scheduleCpu();
+    }
+
+    onControllerUpdate() {
+        // ヒントを出している間は、今の場面のおすすめに出し直す
+        if (this.hintCmd) this.hintCmd = this.controller.hint();
+        this.render();
+    }
+
+    onControllerError(message) {
+        music.play('error');
+        this.toast(message);
+        if (this.awaiting) {
+            this.awaiting = false;
+            this.render();
+        }
+    }
+
+    // ローカル対戦（人1人と CPU）の結果を、ログインしている人の記録に送る。オンライン対戦はサーバーが記録する
+    // id は始めた時刻から作る（同じ対戦を2回数えない）。2人で1台を使う対戦は送らない
+    recordLocalResult(view) {
+        const controller = this.controller;
+        if (!controller || controller.isOnline || this.hotseat(view) || !controller.game.options.startedAt) return;
+        const outcome = view.draw ? 'draw' : view.winner === view.you ? 'win' : 'loss';
+        recordResult({ game: GAME, id: `${GAME}-${controller.game.options.startedAt}`, outcome });
+    }
+
+    // 同じ端末で2人が交代で打つ遊び方か（オンラインは、それぞれの端末で自分の席だけを打つ）
+    hotseat(view) {
+        return !this.controller?.isOnline && view.players.every(p => !p.isCPU);
+    }
+
+    // 手の動きの待ち時間を止める
+    clearBusy() {
+        this.busyTimers.forEach(clearTimeout);
+        this.busyTimers = [];
+        this.busy = false;
+        this.busyBoard = null;
+    }
+
+    // ローカル対戦とオンライン対戦で同じ：前の対戦の表示を消して、コントローラーのビューを描く
+    beginGame(controller) {
+        if (this.controller !== controller) this.controller?.stop();
+        this.hintCmd = null;
+        this.pending = null;
+        this.awaiting = false;
+        this.clearBusy();
+        this.resultTimer?.();
+        this.resultTimer = null;
+        document.querySelectorAll('dialog[open]').forEach(d => d.close());
+        this.controller = controller;
+        this.view = null;
+        this.resultShown = false;
+        $('#screen-title').hidden = true;
+        $('#screen-game').hidden = false;
+        this.lastSeq = this.controller.getView().events.at(-1)?.seq ?? 0;
+        this.render();
+    }
+
+    newGame() {
+        const { mode, level, color } = this.settings;
+        const players = mode === 'two'
+            ? [{ name: 'プレイヤー1', isCPU: false }, { name: 'プレイヤー2', isCPU: false }]
+            : [{ name: currentUser() || 'あなた', isCPU: false }, { name: 'CPU', isCPU: true, cpuLevel: level }];
+        if (mode === 'cpu' && color === 2) players.reverse();
+        this.startGame({ players, options: { startedAt: Date.now() } });
+    }
+
+    stopGame() {
+        this.controller?.stop();
+        this.controller = null;
+        this.hintCmd = null;
+        this.pending = null;
+        this.clearBusy();
+        this.resultTimer?.();
+        this.resultTimer = null;
+        document.querySelectorAll('dialog[open]').forEach(d => d.close());
+    }
+
+    bindStatic() {
+        const pick = (selector, key, parse = (v) => v) => $(selector).addEventListener('click', (event) => {
+            const button = event.target.closest('button[data-value]');
+            if (!button) return;
+            this.settings[key] = parse(button.dataset.value);
+            saveSettings(this.settings);
+            this.renderSetup();
+        });
+        pick('#mode', 'mode');
+        pick('#cpu-level', 'level');
+        pick('#color', 'color', Number);
+        $('#start').addEventListener('click', () => this.newGame());
+        $('#resume').addEventListener('click', () => {
+            const saved = loadSavedGame();
+            if (saved) this.startGame(saved);
+        });
+        $('#again').addEventListener('click', () => {
+            if (this.controller?.isOnline) {
+                $('#result').close();
+                this.online.rematch(); // ロビーを出し、ホストの「もう一度」で再戦する
+                return;
+            }
+            this.newGame();
+        });
+        $('#online-button').addEventListener('click', () => this.online.open());
+        $('#result-board').addEventListener('click', () => $('#result').close());
+        // オンライン対戦は、確かめてから部屋を出る（抜けた席は CPU が引き継ぐ）
+        $('#home').addEventListener('click', () => (this.controller?.isOnline ? this.online.confirmLeave() : this.showTitle()));
+        $('#undo').addEventListener('click', () => this.undo());
+        $('#open-help-title').addEventListener('click', () => $('#help').showModal());
+        $('#open-help-game').addEventListener('click', () => $('#help').showModal());
+        $('#hint').addEventListener('click', () => this.showHint());
+        document.querySelectorAll('dialog').forEach(dialog => {
+            dialog.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => dialog.close()));
+            dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); });
+        });
+        const board = $('#board');
+        board.addEventListener('click', (event) => {
+            const turn = event.target.closest('.turn-btn');
+            if (turn) return this.onTurn(Number(turn.dataset.quad), turn.dataset.dir);
+            const cell = event.target.closest('[data-sq]');
+            if (cell) this.onCell(Number(cell.dataset.sq));
+        });
+        board.addEventListener('keydown', (event) => {
+            const turn = event.target.closest?.('.turn-btn');
+            if (turn && (event.key === 'Enter' || event.key === ' ')) {
+                event.preventDefault();
+                this.onTurn(Number(turn.dataset.quad), turn.dataset.dir);
+            }
+        });
+        // 回すボタンに触れている間は、回す小盤に印を付ける
+        const preview = (event, on) => {
+            const turn = event.target.closest?.('.turn-btn');
+            if (!turn) return;
+            board.querySelectorAll('.quad').forEach(q => q.classList.toggle('preview', on && q.dataset.quad === turn.dataset.quad));
+        };
+        board.addEventListener('pointerover', (event) => preview(event, true));
+        board.addEventListener('pointerout', (event) => preview(event, false));
+        board.addEventListener('focusin', (event) => preview(event, true));
+        board.addEventListener('focusout', (event) => preview(event, false));
+    }
+
+    // ---- 操作 ----
+
+    myTurn() {
+        const v = this.view;
+        return !!v && !v.over && v.myTurn && !this.busy && !this.awaiting;
+    }
+
+    // (1) 石を置く場所を決める（もう一度同じマスを押すと取り消し、別のマスを押すと置き直し）
+    onCell(sq) {
+        if (!this.myTurn()) return;
+        if (this.view.board[sq]) {
+            music.play('error');
+            this.toast('そのマスには石があります');
+            return;
+        }
+        this.hintCmd = null;
+        this.pending = this.pending === sq ? null : sq;
+        music.play('select');
+        this.render();
+    }
+
+    // (2) 回す小盤と向きを決めて、1手として送る
+    onTurn(quad, dir) {
+        if (!this.myTurn() || this.pending === null) return;
+        const sq = this.pending;
+        this.hintCmd = null;
+        this.awaiting = true;
+        this.sentSq = sq;
+        const ok = this.controller?.send({ type: 'move', sq, quad, dir });
+        if (ok === false) this.awaiting = false;
+        // オンラインで手が届かなかったときに、操作できないまま止まらないようにする
+        clearTimeout(this.awaitTimer);
+        this.awaitTimer = setTimeout(() => {
+            if (!this.awaiting) return;
+            this.awaiting = false;
+            this.render();
+        }, 5000);
+    }
+
+    undo() {
+        if (!this.controller?.undo()) return;
+        music.play('cancel');
+        this.clearBusy();
+        this.pending = null;
+        this.awaiting = false;
+        this.hintCmd = null;
+        this.resultTimer?.();
+        this.resultTimer = null;
+        $('#result').close();
+        this.render();
+    }
+
+    // ---- タイトル・遊び方 ----
+
+    renderSetup() {
+        const { mode, level, color } = this.settings;
+        const mark = (selector, value) => document.querySelectorAll(`${selector} button`).forEach(b => b.setAttribute('aria-checked', String(b.dataset.value === String(value))));
+        mark('#mode', mode);
+        mark('#cpu-level', level);
+        mark('#color', color);
+        document.querySelectorAll('.cpu-only').forEach(el => el.classList.toggle('off', mode !== 'cpu'));
+    }
+
+    // 盤全体の小さな絵。黒が1行目に5つ並んだ場面
+    renderTitleArt() {
+        const board = Array(36).fill(0);
+        TITLE_BLACK.forEach(sq => { board[sq] = BLACK; });
+        TITLE_WHITE.forEach(sq => { board[sq] = WHITE; });
+        $('#title-art').innerHTML = boardSvg({ board, plain: true, winLines: fiveLines(board), label: '黒が5つ並んだ盤' });
+    }
+
+    renderHelp() {
+        $('#help-body').innerHTML = `
+            <h3>目的</h3>
+            <p>6×6 の盤に、黒と白の石を交互に置きます。縦・横・斜めのどれかに、自分の石を<b>5つ</b>並べた方が勝ちです。盤は、3×3 の<b>4枚の小盤</b>に分かれていて、小盤は回せます。黒が先手です。</p>
+            ${pic('goal')}
+            <h3>1手は2段</h3>
+            <p>自分の番には、続けて2つのことをします。</p>
+            <p><b>(1) 石を置く</b>：空いているマスを押すと、そこに置く石が出ます。別のマスを押すと置き直せます。</p>
+            <p><b>(2) 小盤を回す</b>：盤の四方に出る8つのボタンから、回す小盤と向き（時計回りか反時計回り）を選びます。選ぶと、置いて回した1手が決まります。<b>回さずに終えることはできません</b>。</p>
+            ${pic('turn')}
+            <h3>回すと並びが変わる</h3>
+            <p>回すと、その小盤の中の石は、ぜんぶ一緒に90度動きます。自分の並びを作るだけでなく、相手の並びを崩すためにも回します。</p>
+            ${pic('rotate')}
+            <h3>5つ並ぶ</h3>
+            <p>勝ちの判定は、<b>回したあとの盤</b>で行います。置いただけで5つ並んでも、回して崩れたら勝ちではありません。逆に、自分が回した結果、<b>相手の5つ並びができたら、相手の勝ち</b>です。6つ並んでもかまいません。</p>
+            ${pic('win')}
+            <h3>引き分け</h3>
+            <p>回した結果、<b>両方に5つ並びができたら引き分け</b>です。盤が埋まって（36個）、誰も並んでいないときも引き分けです。</p>
+            ${pic('both')}
+            <h3>操作</h3>
+            <p>最後に置いた石には白い点、最後に回した小盤には金の枠が付きます。上の帯の矢印で1手戻せます（待った。CPU 戦では、あなたの手とそのあとの CPU の手を戻します）。電球は、おすすめの手を教えます。</p>
+            <h3>CPU の強さ</h3>
+            <p>やさしい・ふつう・つよい の3つ。やさしいはほとんど思いつきで置きます。ふつうは、置いて回したあとの盤が一番よくなる手を選びます。つよいは、数手先まで読みます。</p>`;
+    }
+
+    // ---- ゲーム画面 ----
+
+    render() {
+        if (!this.controller) return;
+        const view = this.controller.getView();
+        const prev = this.view;
+        this.view = view;
+        // 手の動きの最中は、描くのを動きの終わりまで待つ（終わったら描き直す）
+        if (this.busy) return;
+        this.playEvents(view, prev);
+        if (this.busy) return;
+        if (!view.myTurn || view.over) {
+            this.pending = null;
+            this.awaiting = false;
+        }
+        this.renderPlayers(view);
+        this.renderStatus(view);
+        this.renderBoard(view);
+        $('#undo').disabled = !view.canUndo || this.busy;
+        // ヒントと「一手戻す」はローカル対戦だけ
+        $('#undo').hidden = Boolean(this.controller.isOnline);
+        $('#hint').hidden = Boolean(this.controller.isOnline);
+        if (!view.over) this.resultShown = false;
+        if (view.over && !this.busy && !$('#result').open && !this.resultTimer && !this.resultShown) {
+            this.resultTimer = Motion.afterIdle(() => {
+                this.resultTimer = null;
+                this.showResult();
+            }, RESULT_DELAY_MS);
+        }
+    }
+
+    // 席の呼び名（CPU 戦は「あなた」「CPU」、2人で遊ぶときは「プレイヤー1」「プレイヤー2」）
+    nameOf(seat) {
+        return this.view.players[seat].name;
+    }
+
+    renderPlayers(view) {
+        const first = view.firstSeat ?? 0;
+        $('#players').innerHTML = [0, 1].map(seat => {
+            const active = !view.over && view.current === seat;
+            const thinking = active && view.players[seat].isCPU;
+            const won = view.over && view.winner === seat;
+            const color = colorOf(seat, first);
+            return `<div class="player ${active ? 'active' : ''} ${thinking ? 'thinking' : ''} ${won ? 'won' : ''}" data-seat="${seat}">
+                ${stoneSvg(color)}<span class="who"><span class="name">${escapeHtml(this.nameOf(seat))}</span><span class="goal">${COLOR_NAME[color]}${color === BLACK ? '（先手）' : '（後手）'}</span></span></div>`;
+        }).join('');
+    }
+
+    renderStatus(view) {
+        let text = '';
+        if (!view.over) {
+            const mine = view.myTurn;
+            const who = this.hotseat(view) ? `${this.nameOf(view.current)}：` : '';
+            if (mine) text = this.pending === null ? `${who}① 石を置くマスを選んでください` : `${who}② 回す小盤と向きを選んでください`;
+            else text = view.players[view.current].isCPU ? 'CPU が考えています' : `${this.nameOf(view.current)}の番です`;
+        }
+        $('#status').textContent = text;
+    }
+
+    renderBoard(view) {
+        const mine = this.myTurn();
+        const showStone = this.awaiting || mine;
+        const open = new Set(mine ? view.moves : []);
+        const board = this.busyBoard ?? view.board;
+        const hint = this.hintCmd && mine ? this.hintCmd : null;
+        const pendingColor = colorOf(view.current, view.firstSeat ?? 0);
+        const lastMove = view.lastMove;
+        $('#board').innerHTML = boardSvg({
+            board,
+            open,
+            pending: showStone && this.pending !== null ? { sq: this.pending, color: pendingColor } : null,
+            arrows: mine && this.pending !== null,
+            hintTurn: hint && hint.sq === this.pending ? hint : null,
+            hint: hint ? hint.sq : -1,
+            lastCell: lastMove ? movedTo(lastMove.sq, lastMove.quad, lastMove.dir) : -1,
+            lastQuad: lastMove ? lastMove.quad : -1,
+            winLines: view.winLines,
+            className: open.size ? 'mine' : '',
+            label: '盤'
+        });
+        $('#board').dataset.turn = String(pendingColor);
+    }
+
+    // ---- 出来事の演出 ----
+
+    playEvents(view, prev) {
+        // 待ったで記録が縮むと、出来事の番号も戻る。戻った分は、新しい出来事として数えない
+        const top = view.events.at(-1)?.seq ?? 0;
+        if (top < this.lastSeq) this.lastSeq = top;
+        const fresh = view.events.filter(e => e.seq > this.lastSeq);
+        this.lastSeq = top || this.lastSeq;
+        if (!prev || !fresh.length) return;
+        const move = [...fresh].reverse().find(e => e.type === 'move');
+        // 音：自分の手は「置く」、CPU の手のあとは自分の番（2人で遊ぶときは、どちらの手も自分の手）。終わったら勝ち負け
+        const twoPlayers = this.hotseat(view);
+        const ending = view.over && !prev.over;
+        if (move) {
+            const mine = twoPlayers || move.seat === view.you;
+            const name = mine ? 'place' : (view.myTurn ? 'turn' : 'notify');
+            music.play(ending ? 'place' : name);
+        }
+        if (ending) {
+            const result = view.draw ? 'draw' : twoPlayers || view.winner === view.you ? 'win' : 'lose';
+            setTimeout(() => music.play(result === 'draw' ? 'notify' : result), 600 + (reduceMotion() ? 0 : TURN_MS));
+            this.recordLocalResult(view);
+        }
+        if (move) {
+            // 自分が送った手は、石をもう見せているので、現れる動きを省く
+            const skip = this.awaiting && move.sq === this.sentSq;
+            this.pending = null;
+            this.awaiting = false;
+            this.hintCmd = null;
+            if (!reduceMotion()) this.animateMove(move, view, skip);
+        }
+    }
+
+    // 石が現れる → 小盤が回る。終わったら、今の盤を描き直す
+    animateMove(move, view, skip) {
+        this.clearBusy();
+        this.busy = true;
+        // 回す前の盤（石を置いただけの盤）：今の盤の、回した小盤を逆に回して戻す
+        const before = rotated(view.board, move.quad, inverseDir(move.dir));
+        this.busyBoard = before;
+        const skipPop = skip;
+        const popMs = skipPop ? 0 : POP_MS;
+        Motion.hold(popMs + TURN_MS + 100);
+        const draw = () => {
+            $('#board').innerHTML = boardSvg({ board: before, pop: skipPop ? -1 : move.sq, lastCell: move.sq, label: '盤' });
+        };
+        draw();
+        this.renderPlayers(view);
+        this.renderStatus({ ...view, over: view.over, myTurn: false });
+        const turn = () => {
+            const group = $('#board').querySelector(`.quad[data-quad="${move.quad}"]`);
+            const sign = move.dir === 'cw' ? 1 : -1;
+            if (group?.animate) {
+                group.classList.add('turning');
+                group.parentNode.appendChild(group);   // 回る小盤を、ほかの小盤の上に出す
+                group.animate([
+                    { transform: 'rotate(0deg) scale(1)' },
+                    { transform: `rotate(${sign * 45}deg) scale(1.03)`, offset: 0.5 },
+                    { transform: `rotate(${sign * 90}deg) scale(1)` }
+                ], { duration: TURN_MS * Motion.speedScale(), easing: 'cubic-bezier(.45,.05,.25,1)', fill: 'forwards' });
+            }
+        };
+        this.busyTimers.push(setTimeout(turn, popMs));
+        this.busyTimers.push(setTimeout(() => {
+            this.busyTimers = [];
+            this.busy = false;
+            this.busyBoard = null;
+            this.render();
+        }, popMs + TURN_MS * Motion.speedScale() + 60));
+    }
+
+    // ---- ダイアログ ----
+
+    showResult() {
+        const v = this.view;
+        if (!v || !v.over) return;
+        this.resultShown = true;
+        const twoPlayers = this.hotseat(v);
+        if (v.draw) {
+            $('#result-title').textContent = '引き分け';
+            const both = v.winLines.some(l => l.color === BLACK) && v.winLines.some(l => l.color === WHITE);
+            $('#result-text').innerHTML = `<span class="score">${stoneSvg(BLACK)}${stoneSvg(WHITE)}${both ? '両方に5つ並びができた' : '盤が埋まった'}</span>`;
+        } else {
+            const winnerColor = colorOf(v.winner, v.firstSeat ?? 0);
+            const title = twoPlayers ? `${this.nameOf(v.winner)}（${COLOR_NAME[winnerColor]}）の勝ち`
+                : v.winner === v.you ? 'あなたの勝ち' : this.controller?.isOnline ? `${this.nameOf(v.winner)}の勝ち` : 'CPU の勝ち';
+            $('#result-title').textContent = title;
+            const line = v.winLines.find(l => l.color === winnerColor);
+            $('#result-text').innerHTML = `<span class="score">${stoneSvg(winnerColor)}${line ? line.cells.length : 5}個の石が一列に並んだ</span>`;
+        }
+        $('#result').showModal();
+    }
+
+    // ---- ヒント ----
+
+    // おすすめの手に印を付ける（画面だけ。記録には入れず、自分が打ったら消す）。置くマスに★を付け、そのマスを置き予定にして、回すボタンを光らせる
+    showHint() {
+        const command = this.myTurn() ? this.controller?.hint() : null;
+        if (!command) return this.toast('いまはあなたの番ではありません');
+        this.hintCmd = command;
+        this.pending = command.sq;
+        music.play('select');
+        this.render();
+        this.toast(`おすすめ：${QUAD_NAMES[command.quad]}の小盤を${DIR_NAMES[command.dir]}に回す（光るボタン）`);
+    }
+
+    toast(message) {
+        const el = $('#toast');
+        el.textContent = message;
+        el.classList.add('show');
+        clearTimeout(this.toastTimer);
+        this.toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
+    }
+}
+
