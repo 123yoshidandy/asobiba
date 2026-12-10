@@ -1,0 +1,19 @@
+{
+    "name": "ブレイクスルー",
+    "short_name": "ブレイクスルー",
+    "description": "前か斜め前に進む駒で、相手の最奥の列を目指す2人の抽象戦略ゲーム。引き分けなし。CPU とも、2人で1台でも、オンラインでも遊べます",
+    "lang": "ja",
+    "start_url": "./",
+    "scope": "./",
+    "display": "fullscreen",
+    "display_override": ["fullscreen", "standalone"],
+    "orientation": "any",
+    "background_color": "#171c33",
+    "theme_color": "#171c33",
+    "icons": [
+        { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+        { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+        { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+        { "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+    ]
+}
