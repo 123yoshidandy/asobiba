@@ -34,6 +34,14 @@ on:
       - '!games/*/public/js/storage.js'
       - '!games/*/public/js/board-view.js'
       - '!games/*/public/js/sound.js'
+      # 画面専用（metafile のサーバー入力に、この名前のものが1つもない）。同じ名前でもサーバーが読むゲームがあるもの（motion/motion.js・daily.js など）は除外しない
+      - '!games/*/public/js/help-pictures.js'
+      - '!games/*/public/js/help-tabs/help-tabs.js'
+      - '!games/*/public/js/stats.js'
+      - '!games/*/public/js/pwa.js'
+      - '!games/*/public/js/pwa.mjs'
+      - '!games/*/public/js/sw-core.js'
+      - '!games/*/public/js/safe-storage.js'
   workflow_dispatch:
 
 permissions:
