@@ -1,0 +1,106 @@
+/**
+ * ドット&ボックスの進行（2〜4人）
+ * ルールの中身は rules.js。ここでは、席と最初の手番、操作の受け付けと記録、出来事の記録を受け持つ
+ * 受け付けた操作を commands に記録し、Game.replay で同じゲームを再現できる（最初の手番はシードから決まる）
+ */
+
+import { createRandom } from './random.js';
+import { createState, legalActions, applyAction, actionKey, edgeReason, completes, SIZES, PLAYER_COUNTS } from './rules.js';
+
+export { PLAYER_COUNTS, SIZES };
+// 操作の種類ごとに、記録する項目
+export const COMMAND_FIELDS = { line: ['e'] };
+export const DEFAULT_SIZE = 4;
+const MAX_EVENTS = 80;
+
+// 盤の大きさの選択肢（画面の「小・中・大」）
+export const SIZE_LABELS = { 3: '小', 4: '中', 5: '大' };
+
+export default class Game {
+    // players: [{ name, isCPU }]（2〜4人）、options: { seed, size }
+    constructor(players, options = {}) {
+        if (!PLAYER_COUNTS.includes(players.length)) throw new Error('2人から4人で遊びます');
+        const seed = (options.seed ?? Math.floor(Math.random() * 2 ** 32)) >>> 0;
+        const size = options.size ?? DEFAULT_SIZE;
+        if (!SIZES.includes(size)) throw new Error('盤の大きさが正しくありません');
+        this.options = { seed, size };
+        const random = createRandom(seed);
+        this.first = Math.floor(random() * players.length);
+        this.players = players.map((p, id) => ({ id, name: String(p.name ?? `プレイヤー${id + 1}`), isCPU: !!p.isCPU }));
+        this.state = createState({ size, players: players.length, first: this.first });
+        this.commands = [];
+        this.events = [];
+        this.eventSeq = 0;
+        this.lastError = null;
+    }
+
+    get current() {
+        return this.state.result ? null : this.state.current;
+    }
+
+    isOver() {
+        return !!this.state.result;
+    }
+
+    get winners() {
+        return this.state.result ? this.state.result.winners : null;
+    }
+
+    actors() {
+        return this.isOver() ? [] : [this.current];
+    }
+
+    legalActions() {
+        return legalActions(this.state);
+    }
+
+    // playerId のプレイヤーの操作を受け付ける。受け付けたら true、できなければ lastError に理由を入れて false（状態は変えない）
+    applyCommand(playerId, command) {
+        this.lastError = null;
+        if (this.isOver()) return this.fail('ゲームは終わっています');
+        if (playerId !== this.current) return this.fail('あなたの手番ではありません');
+        if (!command || typeof command !== 'object' || !Object.hasOwn(COMMAND_FIELDS, command.type)) return this.fail('操作が正しくありません');
+        const recorded = { type: command.type };
+        COMMAND_FIELDS[command.type].forEach(k => { if (command[k] !== undefined && command[k] !== null) recorded[k] = command[k]; });
+        const reason = edgeReason(this.state, recorded.e);
+        if (reason) return this.fail(reason.code === 'drawn' ? 'その線はもう引かれています' : 'その線は引けません');
+        const taken = completes(this.state, recorded.e);
+        this.state = applyAction(this.state, { type: 'line', e: recorded.e });
+        this.commands.push({ playerId, command: recorded });
+        this.emit({ type: 'line', seat: playerId, e: recorded.e, taken });
+        if (this.state.result) this.emit({ type: 'end', winners: [...this.state.result.winners] });
+        return true;
+    }
+
+    // ---- 道具 ----
+
+    emit(event) {
+        this.events.push({ seq: ++this.eventSeq, ...event });
+        if (this.events.length > MAX_EVENTS) this.events.splice(0, this.events.length - MAX_EVENTS);
+    }
+
+    fail(message) {
+        this.lastError = message;
+        return false;
+    }
+
+    persist() {
+        return {
+            players: this.players.map(p => ({ name: p.name, isCPU: p.isCPU })),
+            options: structuredClone(this.options),
+            commands: structuredClone(this.commands)
+        };
+    }
+
+    static replay(players, options, commands) {
+        const game = new Game(players, options);
+        commands.forEach(({ playerId, command }, index) => {
+            if (!game.applyCommand(playerId, command)) {
+                throw new Error(`操作 ${index} を再現できませんでした: ${game.lastError}`);
+            }
+        });
+        return game;
+    }
+}
+
+export { actionKey };

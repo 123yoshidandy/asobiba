@@ -1,0 +1,514 @@
+/**
+ * ドット&ボックスの画面
+ * - 盤は向きを変えない（どの席からも同じ見え方）。人の欄は、席の順に並べる
+ * - 線は、近くを押すと引く線が光り、指を動かして選び直し、離すと引く（離した場所に近い線がなければやめる）。マウスは、動かすと光り、押すと引く
+ * - 取れる四角（3 辺引かれた四角）は、自分の番に金色の枠で示す
+ */
+
+import LocalGameController, { loadSavedGame, clearSavedGame, CPU_STEP_DELAY_MS } from './game-controller.js';
+import { stateFromView } from './game-view.js';
+import * as Motion from './motion/motion.js';
+import { completes, SIZES } from './rules.js';
+import { SIZE_LABELS, DEFAULT_SIZE } from './game.js';
+import { normalizeLevel } from './cpu-player.js';
+import * as art from './art.js';
+import { renderHelpPictures } from './help-pictures.js';
+import { music } from './music.js';
+import { NetplayLobby } from './netplay/netplay-lobby.js';
+import { getServerUrl } from './online-config.js';
+import { currentUser, recordResult, outcomeFromWinners } from './netplay/user-stats.js';
+
+const GAME = 'dots-and-boxes';
+
+const SETTINGS_KEY = 'dots-and-boxes.settings';
+const $ = (id) => document.getElementById(id);
+
+// 押した位置から線を選ぶ許容（点の間隔を 1 とした長さ）：線に垂直な向きと、線に沿った向き
+const HIT_ACROSS = 0.36;
+const HIT_ALONG = 0.56;
+
+function loadSettings() {
+    try {
+        const s = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? 'null');
+        return {
+            count: [2, 3, 4].includes(s?.count) ? s.count : 2,
+            size: SIZES.includes(s?.size) ? s.size : DEFAULT_SIZE,
+            level: normalizeLevel(s?.level)
+        };
+    } catch {
+        return { count: 2, size: DEFAULT_SIZE, level: 'normal' };
+    }
+}
+
+function saveSettings(settings) {
+    try {
+        localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+    } catch { /* 保存できない環境でも遊べるようにする */ }
+}
+
+const escapeHtml = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+export default class UI {
+    constructor() {
+        this.settings = loadSettings();
+        this.controller = null;
+        this.view = null;
+        this.layers = null;
+        this.builtSize = 0;
+        this.drag = null;
+        this.previewEdge = null;   // 光らせている線
+        this.resultShown = false;
+        this.resultTimer = null;   // 結果の表示の予約（Motion.afterIdle の取り消し）
+        this.lastHoldSeq = 0;      // 線の動きを数えた、最後の出来事の番号
+        this.knownLines = new Set();
+        this.knownBoxes = new Set();
+        this.lastScores = null;
+        this.hint = null;          // ヒントで示している線 { seq, command }（その手番の間だけ）
+        this.log = [];             // 履歴の行（ビューの出来事から作る）
+        // オンライン対戦（入口とロビーは netplay-lobby.js の画面）。2人から4人で、足りない席は CPU
+        this.online = new NetplayLobby({
+            title: 'ドット&ボックス',
+            game: GAME,
+            serverUrl: getServerUrl(),
+            cpuStepDelayMs: CPU_STEP_DELAY_MS,
+            minPlayers: 2,
+            maxPlayers: 4,
+            settings: [
+                { key: 'size', label: '盤の大きさ', options: SIZES.map(n => ({ value: n, label: `${SIZE_LABELS[n]} ${n}×${n}` })) },
+                { key: 'level', label: 'CPU の強さ', options: [{ value: 'easy', label: 'やさしい' }, { value: 'normal', label: 'ふつう' }, { value: 'strong', label: 'つよい' }] }
+            ],
+            onStart: (controller) => this.beginGame(controller),
+            onUpdate: () => this.onControllerUpdate(),
+            onError: (message) => this.onControllerError(message),
+            onExit: () => this.showTitle()
+        });
+        this.bind();
+        this.drawStaticArt();
+        // 動きの速さ：CSS の動きの長さに倍率を掛け、「なし」なら動かさない
+        const applyScale = () => document.documentElement.style.setProperty('--motion-scale', String(Motion.speedScale()));
+        applyScale();
+        Motion.onSpeedChange(applyScale);
+    }
+
+    // ---- 組み立て ----
+
+    buildBoard(n) {
+        const { layers } = art.createBoardSvg(n, $('board'));
+        this.layers = layers;
+        this.builtSize = n;
+    }
+
+    drawStaticArt() {
+        // タイトルの絵：3×3 マスの途中の盤（赤が2つ・青が2つ取って、右の列に3辺そろった四角がある）
+        $('title-art').appendChild(art.diagram({
+            n: 3,
+            lines: [0, 1, 3, 4, 6, 7, 12, 13, 14, 16, 17, 18, 5, 19, 9, 10, 22],
+            boxes: [{ b: 0, seat: 0 }, { b: 1, seat: 0 }, { b: 3, seat: 1 }, { b: 4, seat: 1 }],
+            hints: [5]
+        }));
+        renderHelpPictures($('help'));
+    }
+
+    bind() {
+        // 設定
+        $('count').addEventListener('click', e => {
+            const b = e.target.closest('button[data-count]');
+            if (!b) return;
+            this.settings.count = Number(b.dataset.count);
+            saveSettings(this.settings);
+            this.renderSettings();
+        });
+        $('size').addEventListener('click', e => {
+            const b = e.target.closest('button[data-size]');
+            if (!b) return;
+            this.settings.size = Number(b.dataset.size);
+            saveSettings(this.settings);
+            this.renderSettings();
+        });
+        $('level').addEventListener('click', e => {
+            const b = e.target.closest('button[data-level]');
+            if (!b) return;
+            this.settings.level = b.dataset.level;
+            saveSettings(this.settings);
+            this.renderSettings();
+        });
+        $('start').addEventListener('click', () => this.startNew());
+        $('resume').addEventListener('click', () => {
+            const saved = loadSavedGame();
+            if (saved) this.start(saved);
+        });
+        // オンライン対戦は、確かめてから部屋を出る（抜けた席は CPU が引き継ぐ）
+        $('home').addEventListener('click', () => (this.controller?.isOnline ? this.online.confirmLeave() : this.showTitle()));
+        $('online-button').addEventListener('click', () => this.online.open());
+        $('hint').addEventListener('click', () => this.showHint());
+        $('open-log').addEventListener('click', () => {
+            this.renderLog();
+            $('log-dialog').showModal();
+        });
+        // 遊び方
+        const help = $('help');
+        $('open-help-title').addEventListener('click', () => help.showModal());
+        $('open-help-game').addEventListener('click', () => {
+            this.controller?.pause?.(); // ローカル対戦だけ、読んでいる間 CPU を止める
+            help.showModal();
+        });
+        help.addEventListener('close', () => this.controller?.resume?.());
+        document.querySelectorAll('dialog').forEach(d => {
+            d.querySelector('.close')?.addEventListener('click', () => d.close());
+            // 外側を押したら閉じる（結果は閉じない）
+            if (d.id !== 'result') d.addEventListener('click', e => { if (e.target === d) d.close(); });
+        });
+        // 結果
+        $('look').addEventListener('click', () => $('result').close());
+        $('again').addEventListener('click', () => {
+            $('result').close();
+            if (this.controller?.isOnline) this.online.rematch(); // ロビーを出し、ホストの「もう一度」で再戦する
+            else this.startNew();
+        });
+        $('result-home').addEventListener('click', () => {
+            $('result').close();
+            if (this.controller?.isOnline) this.online.leave();
+            else this.showTitle();
+        });
+        // 盤
+        const board = $('board');
+        board.addEventListener('pointerdown', e => this.onPointerDown(e));
+        board.addEventListener('pointermove', e => this.onPointerMove(e));
+        board.addEventListener('pointerup', e => this.onPointerUp(e));
+        board.addEventListener('pointercancel', () => this.cancelDrag());
+        board.addEventListener('pointerleave', () => { if (!this.drag) this.setPreview(null); });
+        // 長押しのメニューを出さない
+        document.addEventListener('contextmenu', e => e.preventDefault());
+    }
+
+    // ---- 画面の切り替え ----
+
+    showTitle() {
+        this.controller?.stop();
+        this.controller = null;
+        this.resultTimer?.();
+        this.resultTimer = null;
+        this.renderSettings();
+        $('resume').hidden = !loadSavedGame();
+        $('online-button').hidden = !this.online.available;
+        $('screen-game').hidden = true;
+        $('screen-title').hidden = false;
+    }
+
+    renderSettings() {
+        document.querySelectorAll('#count button').forEach(b => b.setAttribute('aria-checked', String(Number(b.dataset.count) === this.settings.count)));
+        document.querySelectorAll('#size button').forEach(b => b.setAttribute('aria-checked', String(Number(b.dataset.size) === this.settings.size)));
+        document.querySelectorAll('#level button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.level === this.settings.level)));
+    }
+
+    startNew() {
+        const { count, size, level } = this.settings;
+        const players = [{ name: currentUser() || 'あなた' }];
+        for (let i = 1; i < count; i++) players.push({ name: count === 2 ? 'CPU' : `CPU ${i}`, isCPU: true });
+        clearSavedGame();
+        this.start({ players, options: { size }, level });
+    }
+
+    start(setup) {
+        const controller = new LocalGameController(setup, {
+            onUpdate: () => this.onControllerUpdate(),
+            onError: (message) => this.onControllerError(message)
+        });
+        this.beginGame(controller);
+        controller.scheduleCpu();
+    }
+
+    onControllerUpdate() {
+        const previous = this.view;
+        this.render();
+        this.playUpdateSound(previous);
+    }
+
+    onControllerError(message) {
+        music.play('error');
+        this.toast(message);
+    }
+
+    // ローカル対戦とオンライン対戦で同じ：前の対戦の表示を消して、コントローラーのビューを描く
+    beginGame(controller) {
+        if (this.controller !== controller) this.controller?.stop();
+        this.resultTimer?.();
+        this.resultTimer = null;
+        document.querySelectorAll('dialog[open]').forEach(d => d.close());
+        this.controller = controller;
+        const view = controller.getView();
+        this.view = null;
+        this.resultShown = view.over;
+        this.hint = null;
+        this.log = [];
+        this.drag = null;
+        this.previewEdge = null;
+        this.knownLines = new Set();
+        this.knownBoxes = new Set();
+        this.lastScores = null;
+        this.buildBoard(view.size);
+        $('screen-title').hidden = true;
+        $('screen-game').hidden = false;
+        this.render({ still: true });
+    }
+
+    // ---- 描画 ----
+
+    get myTurn() {
+        const v = this.view;
+        return !!v && !v.over && v.seat !== null && v.current === v.seat;
+    }
+
+    render({ still = false } = {}) {
+        const view = this.controller.getView();
+        this.view = view;
+        if (this.builtSize !== view.size) this.buildBoard(view.size);
+        if (!this.myTurn) this.cancelDrag();
+        if (this.hint && this.hint.seq !== view.eventSeq) this.hint = null;
+        $('hint').disabled = !this.myTurn;
+        $('hint').hidden = Boolean(this.controller?.isOnline); // ヒントはローカル対戦だけ
+        this.collectLog(view);
+        this.renderTurn();
+        this.renderPlayers(still);
+        this.renderBoard(still);
+        // 新しい出来事があれば、線の動きが終わるまで CPU の手を待たせる
+        if (view.eventSeq !== this.lastHoldSeq) {
+            this.lastHoldSeq = view.eventSeq;
+            if (view.events.some(e => e.type === 'line')) Motion.hold(220);
+        }
+        if (view.over && !this.resultShown) {
+            this.resultShown = true;
+            this.resultTimer = Motion.afterIdle(() => {
+                this.resultTimer = null;
+                this.showResult();
+            }, 700);
+        }
+    }
+
+    // ローカル対戦（人1人と CPU）の結果を、ログインしている人の記録に送る。オンライン対戦はサーバーが記録する
+    // id はシードから作る（同じ対戦を2回数えない）。1台で人が交代する対戦（人が2人以上）は送らない
+    recordLocalResult(v) {
+        const controller = this.controller;
+        if (!controller || controller.isOnline || controller.game.players.filter(p => !p.isCPU).length !== 1) return;
+        recordResult({ game: GAME, id: `${GAME}-${controller.game.options.seed}`, outcome: outcomeFromWinners(v.winners, v.seat, v.players.length) });
+    }
+
+    // 1回の更新に1つの音。自分の線の音は send で鳴らす。CPU の手番が終わったら知らせ、自分の番になったらチャイム
+    playUpdateSound(previous) {
+        const v = this.view;
+        if (!previous) return;
+        if (v.over) {
+            if (!previous.over) {
+                const mine = v.winners.includes(v.seat);
+                music.play(!mine ? 'lose' : v.winners.length > 1 ? 'notify' : 'win');
+                this.recordLocalResult(v);
+            }
+            return;
+        }
+        if (this.sending) return;
+        const wasMine = !previous.over && previous.current === previous.seat;
+        if (this.myTurn && !wasMine) music.play('turn');
+        else if (previous.current !== v.current) music.play('notify'); // 続けて取っている間は鳴らさない
+    }
+
+    send(command) {
+        this.sending = true;
+        const gained = completes(stateFromView(this.view), command.e).length;
+        const ok = this.controller.send(command);
+        this.sending = false;
+        if (ok && !this.view.over) music.play(gained ? 'gain' : 'place');
+        return ok;
+    }
+
+    nameOf(seat) {
+        return seat === this.view.seat ? (currentUser() || 'あなた') : this.view.players[seat].name;
+    }
+
+    renderTurn() {
+        const v = this.view;
+        let text;
+        if (v.over) text = v.winners.length > 1 ? '同点' : `${this.nameOf(v.winners[0])}の勝ち`;
+        else text = v.current === v.seat ? 'あなたの番' : `${this.nameOf(v.current)}の番`;
+        $('turn-info').textContent = text;
+    }
+
+    renderPlayers(still) {
+        const v = this.view;
+        const prev = this.lastScores;
+        $('players').classList.toggle('many', v.players.length > 2);
+        $('players').classList.toggle('four', v.players.length === 4);
+        $('players').innerHTML = v.players.map(p => {
+            const cls = ['panel', v.current === p.id ? 'active' : '', v.over && v.winners.includes(p.id) ? 'won' : '', !still && prev && p.score > prev[p.id] ? 'bump' : ''].join(' ');
+            return `<div class="${cls}" data-seat="${p.id}">${art.seatBadge(p.id)}
+                <span class="name">${escapeHtml(this.nameOf(p.id))}</span><b class="score" title="取った四角">${p.score}</b></div>`;
+        }).join('');
+        this.lastScores = v.players.map(p => p.score);
+    }
+
+    renderBoard(still) {
+        const v = this.view;
+        const n = v.size;
+        const L = this.layers;
+        const lastLine = [...v.events].reverse().find(e => e.type === 'line');
+        // 取った四角
+        L.boxes.replaceChildren();
+        v.boxes.forEach((owner, b) => {
+            if (owner < 0) return;
+            const g = art.drawBox(L.boxes, n, b, owner);
+            if (!still && !this.knownBoxes.has(b)) g.classList.add('pop');
+            this.knownBoxes.add(b);
+        });
+        // 引いた線（最後の1本は、引いた人の色で。新しい線は、引かれる動きをつける）
+        L.lines.replaceChildren();
+        v.edges.forEach((owner, e) => {
+            if (owner < 0) return;
+            const line = art.drawLine(L.lines, n, e);
+            if (lastLine && lastLine.e === e) {
+                line.classList.add('last');
+                line.style.stroke = art.SEAT_COLORS[owner];
+            }
+            if (!still && !this.knownLines.has(e)) line.classList.add('in');
+            this.knownLines.add(e);
+        });
+        // 取れる四角と、ヒントの線
+        L.hints.replaceChildren();
+        if (this.myTurn) {
+            v.sides.forEach((s, b) => {
+                if (s !== 3 || v.boxes[b] >= 0) return;
+                art.el('rect', { class: 'can-take', x: art.at(b % n) + 3, y: art.at(Math.floor(b / n)) + 3, width: art.PITCH - 6, height: art.PITCH - 6, rx: 9 }, L.hints);
+            });
+            if (this.hint) art.drawLine(L.hints, n, this.hint.command.e, 'line suggested');
+        }
+        this.renderPreview();
+    }
+
+    renderPreview() {
+        const L = this.layers;
+        if (!L) return;
+        L.preview.replaceChildren();
+        if (this.previewEdge !== null && this.myTurn) art.drawLine(L.preview, this.view.size, this.previewEdge, 'line preview ok');
+    }
+
+    // ---- 操作 ----
+
+    // 押した位置（点の格子の単位。点 (0, 0) が左上）
+    boardPoint(e) {
+        const svg = $('board');
+        const pt = svg.createSVGPoint();
+        pt.x = e.clientX;
+        pt.y = e.clientY;
+        const p = pt.matrixTransform(svg.getScreenCTM().inverse());
+        return { x: (p.x - art.MARGIN) / art.PITCH, y: (p.y - art.MARGIN) / art.PITCH };
+    }
+
+    // 押した位置にいちばん近い、まだ引かれていない線（なければ null）。線のすぐ近くだけを当たりにする
+    edgeAt(pt) {
+        const v = this.view;
+        let best = null;
+        let bestScore = Infinity;
+        v.edges.forEach((owner, e) => {
+            if (owner >= 0) return;
+            const m = art.edgeMid(v.size, e);
+            const along = Math.abs(m.o === 'h' ? pt.x - m.x : pt.y - m.y);
+            const across = Math.abs(m.o === 'h' ? pt.y - m.y : pt.x - m.x);
+            if (along > HIT_ALONG || across > HIT_ACROSS) return;
+            const score = across + along * 0.35;
+            if (score < bestScore) {
+                best = e;
+                bestScore = score;
+            }
+        });
+        return best;
+    }
+
+    setPreview(edge) {
+        if (edge === this.previewEdge) return;
+        this.previewEdge = edge;
+        this.renderPreview();
+    }
+
+    cancelDrag() {
+        this.drag = null;
+        this.setPreview(null);
+    }
+
+    onPointerDown(e) {
+        if (!this.myTurn || e.button > 0) return;
+        this.drag = { id: e.pointerId };
+        this.setPreview(this.edgeAt(this.boardPoint(e)));
+        try {
+            $('board').setPointerCapture(e.pointerId);
+        } catch { /* 取れなくても動く */ }
+    }
+
+    onPointerMove(e) {
+        if (!this.myTurn) return;
+        if (this.drag) {
+            if (this.drag.id === e.pointerId) this.setPreview(this.edgeAt(this.boardPoint(e)));
+        } else if (e.pointerType === 'mouse') {
+            this.setPreview(this.edgeAt(this.boardPoint(e)));
+        }
+    }
+
+    onPointerUp(e) {
+        if (!this.drag || this.drag.id !== e.pointerId) return;
+        // 光っていた線を引く（光っていなければ、やめる）
+        const edge = this.previewEdge;
+        this.drag = null;
+        this.setPreview(null);
+        if (edge !== null && this.myTurn) this.send({ type: 'line', e: edge });
+    }
+
+    // ---- ヒント・履歴 ----
+
+    // おすすめの線を光らせる（取れる四角があれば、その線。ふつうは、安全な線か、渡すなら小さいほう）
+    showHint() {
+        if (!this.myTurn) return;
+        const command = this.controller.suggest();
+        if (!command) return;
+        this.hint = { seq: this.view.eventSeq, command };
+        music.play('select');
+        this.render();
+    }
+
+    // ビューの出来事から、履歴の行を足していく（同じ出来事は1度だけ）
+    collectLog(view) {
+        const last = this.log.at(-1)?.seq ?? 0;
+        for (const e of view.events) {
+            if (e.seq <= last) continue;
+            let text = null;
+            if (e.type === 'line') text = e.taken.length ? `${this.nameOf(e.seat)}：四角を${e.taken.length}つ取った` : `${this.nameOf(e.seat)}：線を引いた`;
+            else if (e.type === 'end') text = e.winners.length > 1 ? `同点（${e.winners.map(w => this.nameOf(w)).join('・')}）` : `${this.nameOf(e.winners[0])}の勝ち`;
+            if (text) this.log.push({ seq: e.seq, text });
+        }
+    }
+
+    renderLog() {
+        $('log').innerHTML = this.log.length
+            ? this.log.map(l => `<li>${escapeHtml(l.text)}</li>`).reverse().join('')
+            : '<li class="empty">まだ何も起きていません</li>';
+    }
+
+    // ---- 結果・知らせ ----
+
+    showResult() {
+        const v = this.view;
+        if (!v?.over || $('screen-game').hidden) return;
+        const mine = v.winners.includes(v.seat);
+        let title;
+        if (v.winners.length === 1) title = mine ? 'あなたの勝ち' : `${this.nameOf(v.winners[0])}の勝ち`;
+        else title = `${v.winners.map(w => this.nameOf(w)).join('・')}が同点`;
+        $('result-title').textContent = title;
+        const ranked = [...v.players].sort((a, b) => b.score - a.score || a.id - b.id);
+        $('result-scores').innerHTML = ranked.map(p => `<li class="${v.winners.includes(p.id) ? 'won' : ''}">${art.seatBadge(p.id)}<span class="name">${escapeHtml(this.nameOf(p.id))}</span><b class="score">${p.score}</b></li>`).join('');
+        $('result').showModal();
+    }
+
+    toast(message) {
+        const t = $('toast');
+        t.textContent = message;
+        t.classList.add('show');
+        clearTimeout(this.toastTimer);
+        this.toastTimer = setTimeout(() => t.classList.remove('show'), 2200);
+    }
+}
