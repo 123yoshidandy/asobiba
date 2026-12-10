@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createTestServer } from 'netplay-kit/server/testing.js';
-import { parseArgs, freePorts, createE2EPicker, publicDirOf, viewportOf } from './online-e2e.mjs';
+import { parseArgs, freePorts, createE2EPicker, publicDirOf, viewportOf, viewportFor } from './online-e2e.mjs';
 import { loadDefinition } from './dev-online.mjs';
 
 test('引数：ゲーム・手数・画面の置き場所・終わりまで打つか', () => {
@@ -38,7 +38,14 @@ test('選んだ手は、サーバーの部屋の処理に受け付けられる�
     }
 });
 
-test('ページの大きさは、ゲームの向きに合わせる（横のゲームは 844×390、縦は 390×664）', () => {
-    assert.deepEqual(viewportOf('dominion'), { width: 844, height: 390 });
-    assert.deepEqual(viewportOf('azul'), { width: 390, height: 664 });
+test('ページの大きさは、ゲームの向きに合わせる（横のゲームは 844×390、縦や any は 390×664）', () => {
+    assert.deepEqual(viewportFor('landscape'), { width: 844, height: 390 });
+    assert.deepEqual(viewportFor('landscape-primary'), { width: 844, height: 390 });
+    assert.deepEqual(viewportFor('portrait'), { width: 390, height: 664 });
+    assert.deepEqual(viewportFor('any'), { width: 390, height: 664 });
+    // 実際のゲームの宣言から読む（向きは、ゲームの直しで変わるので、形だけ確かめる）
+    for (const game of ['azul', 'chess']) {
+        const { width, height } = viewportOf(game);
+        assert.ok([[844, 390], [390, 664]].some(([w, h]) => w === width && h === height), `${game}: ${width}×${height}`);
+    }
 });

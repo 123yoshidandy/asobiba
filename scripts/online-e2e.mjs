@@ -64,13 +64,17 @@ export const publicDirOf = (game) => (existsSync(join(root, 'games', game, 'publ
 
 // ページの大きさ：ゲームの向き（manifest の orientation。package.json の standards.orientation が any なら any）に合わせて、
 // 画面の検査（layout-check）と同じスマホの大きさにする。横のゲームは 844×390、それ以外は 390×664
+// 向きの宣言（landscape・landscape-primary など横、portrait・any・未記載は縦）から、大きさを決める
+export function viewportFor(orientation) {
+    const { width, height } = SIZES[phoneSize(String(orientation).startsWith('landscape') ? 'landscape' : orientation)];
+    return { width, height };
+}
+
 export function viewportOf(game) {
     const readJson = (file) => { try { return JSON.parse(readFileSync(file, 'utf8')); } catch { return {}; } };
     const pkg = readJson(join(root, 'games', game, 'package.json'));
     const manifest = readJson(join(publicDirOf(game), 'manifest.webmanifest'));
-    const orientation = pkg.standards?.orientation === 'any' ? 'any' : (manifest.orientation ?? 'any');
-    const { width, height } = SIZES[phoneSize(String(orientation).startsWith('landscape') ? 'landscape' : orientation)];
-    return { width, height };
+    return viewportFor(pkg.standards?.orientation === 'any' ? 'any' : (manifest.orientation ?? 'any'));
 }
 
 // 席の一手を選ぶ。まず定義の CPU（どのゲームでも同じ形で動く）、選べなければゲームの suggest（形が違えば使わない）
