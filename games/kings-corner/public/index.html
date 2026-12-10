@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#1c4a3d">
+    <title>キングスコーナー</title>
+    <link rel="icon" href="favicon.svg" type="image/svg+xml">
+    <link rel="icon" href="favicon.png" type="image/png" sizes="64x64">
+    <link rel="apple-touch-icon" href="apple-touch-icon.png">
+    <link rel="manifest" href="manifest.webmanifest">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black">
+    <meta name="apple-mobile-web-app-title" content="キングスコーナー">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800&display=swap">
+    <link rel="stylesheet" href="./css/style.css">
+</head>
+<body>
+    <div id="symbols"></div>
+    <main id="app">
+        <!-- タイトル画面 -->
+        <section id="screen-title" class="screen">
+            <div class="title-art" id="title-art" aria-hidden="true"></div>
+            <h1 class="logo">Kings Corner</h1>
+            <p class="subtitle">キングスコーナー</p>
+            <div class="setup">
+                <div class="row"><span class="row-label">人数</span>
+                    <div class="segment" id="count" role="radiogroup" aria-label="人数"></div>
+                </div>
+                <div class="row"><span class="row-label">CPU</span>
+                    <div class="segment" id="level" role="radiogroup" aria-label="CPU の強さ"></div>
+                </div>
+                <div class="row"><span class="row-label">回数</span>
+                    <div class="segment" id="rounds" role="radiogroup" aria-label="続ける回数"></div>
+                </div>
+                <div class="buttons">
+                    <button id="start" class="btn primary">ゲーム開始</button>
+                    <button id="resume" class="btn secondary" hidden>続きから</button>
+                    <!-- オンライン対戦の接続先がないとき（デプロイ前の公開ページ）は隠す -->
+                    <button type="button" id="online-button" class="btn secondary" hidden>オンラインで遊ぶ</button>
+                </div>
+                <div class="title-links">
+                    <button id="open-help-title" class="icon-btn" aria-label="遊び方" title="遊び方"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.2 9a2.8 2.8 0 0 1 5.5.8c0 1.8-2.7 2.2-2.7 3.7"/><path d="M12 16.5h.01"/></svg></button>
+                    <button type="button" class="icon-btn sound-toggle" aria-pressed="true" aria-label="サウンド" title="サウンド"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/><path class="sound-off" d="M3 3l18 18"/></svg></button>
+                    <a class="icon-btn portal-link" href="../" aria-label="ゲーム一覧" title="ゲーム一覧"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></a>
+                </div>
+            </div>
+        </section>
+
+        <!-- ゲーム画面 -->
+        <section id="screen-game" class="screen" hidden>
+            <div class="topbar">
+                <button id="home" class="icon-btn" aria-label="ホーム" title="ホーム">
+                    <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg>
+                </button>
+                <span id="round-info" class="round-info"></span>
+                <button type="button" id="hint" class="icon-btn" aria-label="ヒント" title="おすすめの手"><svg class="line-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/></svg></button>
+                <button type="button" id="open-log" class="icon-btn" aria-label="履歴" title="履歴"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg></button>
+                <button type="button" class="icon-btn sound-toggle" aria-pressed="true" aria-label="サウンド" title="サウンド"><svg class="line-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/><path class="sound-off" d="M3 3l18 18"/></svg></button>
+                <button id="open-help-game" class="icon-btn" aria-label="遊び方" title="遊び方">
+                    <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17.2v.1"/></svg>
+                </button>
+                <a class="icon-btn feedback-link" href="../feedback/?game=kings-corner" target="_blank" rel="noopener" aria-label="要望・不具合" title="要望・不具合"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-7 12h-2v-2h2v2zm0-4h-2V6h2v4z"/></svg></a>
+            </div>
+            <div id="players" class="players"></div>
+            <div id="table" class="table">
+                <div id="board" class="board"></div>
+            </div>
+            <div id="hand" class="hand"></div>
+            <div id="actions" class="actions"></div>
+        </section>
+    </main>
+
+    <!-- 1回の結果 -->
+    <dialog id="round-result" class="sheet">
+        <h2 id="round-title" tabindex="-1" autofocus></h2>
+        <div id="round-summary" class="summary"></div>
+        <ol id="round-list" class="result-list"></ol>
+        <p id="round-goal" class="muted note"></p>
+        <div class="buttons"><button id="next-round" class="btn primary">次へ</button></div>
+    </dialog>
+
+    <!-- 最後の結果 -->
+    <dialog id="result" class="sheet">
+        <h2 id="result-title" tabindex="-1" autofocus></h2>
+        <ol id="result-list" class="result-list"></ol>
+        <div class="buttons">
+            <button id="again" class="btn primary">もう一度</button>
+            <button id="result-home" class="btn secondary">ホーム</button>
+        </div>
+    </dialog>
+
+    <!-- 履歴 -->
+    <dialog id="log-dialog" class="sheet">
+        <h2 tabindex="-1" autofocus>履歴</h2>
+        <ol id="log" class="log-list"></ol>
+        <div class="buttons"><button class="btn secondary close">閉じる</button></div>
+    </dialog>
+
+    <!-- 遊び方 -->
+    <dialog id="help" class="sheet help">
+        <div class="help-body" data-help-tabs>
+            <h2 tabindex="-1" autofocus>遊び方</h2>
+            <h3>目的</h3>
+            <p>トランプ52枚で、<strong>手札を先になくした人</strong>が勝ちです。場の4つの列（北・東・南・西）に、数字が1つずつ小さくなるように札を続けて置いていきます。2〜4人で遊び、はじめに選んだ回数（1・3・5回）の合計で勝負します。</p>
+            <div data-pic="goal"></div>
+            <h3 data-tab="配り">配りと場</h3>
+            <p>はじめに7枚ずつ配ります。場の北・東・南・西の4か所に、山札から1枚ずつ表向きに置きます（K は使いません）。この4つの列を<strong>辺の列</strong>と呼びます。斜めの4つの角（北東・南東・南西・北西）は、はじめは空いています。</p>
+            <div data-pic="layout"></div>
+            <h3 data-tab="番">自分の番</h3>
+            <p>番が来たら、<strong>山札から1枚引いて</strong>から、出せる札をいくらでも出せます。もう出せない（出したくない）ときは「番を終える」を押します。何も出せなくても、引いた札は手札に入ります。</p>
+            <div data-pic="turn"></div>
+            <h3 data-tab="置く">列に置く</h3>
+            <p>列の一番下の札に、<strong>色（赤・黒）が違い、数字が1つ小さい札</strong>を続けて置けます（K → Q → J → 10 → … → 2 → A の順に下がります）。A の次はありません。</p>
+            <div data-pic="build"></div>
+            <p>辺の列が空いたら、<strong>K 以外のどの札でも</strong>置いて、新しい列を作れます。</p>
+            <div data-pic="empty"></div>
+            <h3 data-tab="K と角">K は角へ</h3>
+            <p><strong>K は、空いている角にだけ</strong>置けます。角の列は K から始まり、下へ続けていきます。角には K 以外は置けません。K を引いたら、すぐに角へ置いて手札を軽くしましょう。</p>
+            <div data-pic="king"></div>
+            <h3 data-tab="つなぐ">列をつなぐ</h3>
+            <p>辺の列は、<strong>列ごと</strong>ほかの列の上に動かせます。動かす列の一番上の札（土台）が、動かし先の一番下の札に続けられるとき（色が違い、1つ小さい）に動かせます。動かして空いた辺には、新しい列を作れます。角の列（土台が K）は動かせません。</p>
+            <div data-pic="join"></div>
+            <h3>得点</h3>
+            <p>手札を出し切った人が、その回の勝ちです。<strong>ほかの人の残りの札の点数</strong>が、勝った人の得点になります（札の点数：A は1、2〜10 はその数、J は11、Q は12、K は13）。山札がなくなったあと、全員が続けて何も出せないと行き詰まりで終わり、残りの点数が一番少ない人が勝ちます（同点なら引き分け）。</p>
+            <div data-pic="score"></div>
+            <h3>操作</h3>
+            <p>手札の札を押して選ぶと、置ける列が光ります。光った列を押すと置けます（選んだ札をもう一度押しても、置ける列が1つだけならそこへ置きます）。列をつなぐときは、動かす辺の列を押して選び、光った列を押します。ヒント（電球）で、おすすめの手を見られます。</p>
+        </div>
+        <div class="buttons"><button class="btn secondary close">閉じる</button></div>
+    </dialog>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+    <script type="module" src="./js/music.js"></script>
+    <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/help-tabs/help-tabs.js"></script>
+</body>
+</html>
