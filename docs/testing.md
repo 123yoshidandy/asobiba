@@ -21,7 +21,7 @@
 
 ## ゲームのテスト（Vitest）
 
-- 場所は `games/<名前>/test/`。設定は `vitest.config.js`（`testTimeout: 60000`。先読みの重いテストが CI で時間切れにならないように）
+- 場所は `games/<名前>/test/`。設定は `vitest.config.js`。リポジトリ直下の `vitest.base.js`（`testTimeout: 60000`。先読みの重いテストが CI で時間切れにならないように）を import して export するだけの2行にする（`import base from '../../vitest.base.js'; export default base;`）。ゲーム固有の設定が要るときだけ、自分で `defineConfig` を書く
 - 盤面や手札を、短い記法やテスト用の関数から作る道具を `test/helpers.js` に用意する。状態を直接書き換えて、見たい場面を作る
 - **シードは必ず固定する。** 固定しないテストは、まれに失敗する
 - 確かめておくこと：

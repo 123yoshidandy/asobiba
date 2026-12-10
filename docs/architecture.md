@@ -9,7 +9,7 @@ web-games（GitHub では asobiba）は、ブラウザで遊ぶゲームを `gam
 | 場所 | 中身 |
 |---|---|
 | `games/<名前>/` | ゲーム1本。`public/`（公開するファイル）・`test/`・`server/`（オンライン対戦があれば）・`scripts/`・`package.json` |
-| `packages/` | 共通の部品。`netplay-kit`・`sound`・`motion`・`random`・`pwa`・`help-tabs`・`clock`・`puzzle-kit`・`test-kit` |
+| `packages/` | 共通の部品。`netplay-kit`・`sound`・`motion`・`random`・`cpu-level`・`pwa`・`help-tabs`・`clock`・`puzzle-kit`・`test-kit` |
 | `scripts/` | 公開・検査の道具（`build-site.mjs`・`check-games.mjs`・`standards.mjs`・`layout-check.mjs`・`online-e2e.mjs` など）と、入口のページの JS（`scripts/portal/`） |
 | `server/` | オンライン対戦と記録などのサーバー（AWS SAM）。全ゲームで1つ |
 | `_site/` | 公開するファイルの集め先。`scripts/build-site.mjs` が作る生成物で、Git の管理には入れない |
@@ -26,7 +26,7 @@ web-games（GitHub では asobiba）は、ブラウザで遊ぶゲームを `gam
 ```
 games/azul/
   package.json            test・portal・dependencies（netplay-kit）
-  vitest.config.js        testTimeout: 60000
+  vitest.config.js        ../../vitest.base.js（testTimeout: 60000）を import して export する
   *.lock.json             共通部品の写しの記録（下の「共通部品の写し」）
   public/
     index.html・manifest.webmanifest・sw.js・アイコン一式・css/style.css
@@ -78,6 +78,7 @@ games/azul/
 
 - CPU は DOM に依存しない関数にする（`cpu-player.js`）。画面からは、一定の間隔（azul は `CPU_STEP_DELAY_MS` = 650ms）で1手ずつ `applyCommand` する
 - 強さは3段階にそろえる。id は `easy`・`normal`・`strong`（画面の名前は「やさしい・ふつう・つよい」）。`CPU_STYLES` に段階ごとの設定、`CPU_LEVELS` に一覧、`normalizeLevel(id)` に読み替えを置く。保存された古い値や知らない値は `normal` にする
+  - `CPU_LEVELS` と `normalizeLevel` は、`packages/cpu-level` の写し（`public/js/cpu-levels.js`）を使う。ゲームの `cpu-player.js` は `export const normalizeLevel = createNormalizeLevel();` と書く（旧い id の読み替え表がゲームで違うときだけ `{ aliases }`、3つ以外の id を持つときは `{ extraIds }` を渡す）。同じ関数を各ゲームに書かない
   - 例（azul）：`easy` は1割だけふつうの手を選び、あとは打てる手からでたらめに選ぶ。`normal` は見落としと見積もりのぶれを入れる。`strong` は見落としなし
 - 想定していない場面でも必ず進める。選べる手がなければ最小の答えで答え、手が進まなかったら例外処理で抜ける（`game-controller.js` の `stalls`）
 - 終わらない試合を検出する：CPU の手数に上限を付け、CPU だけの試合を多数のシードで回す
@@ -106,6 +107,7 @@ games/azul/
 | sound | BGM と効果音のエンジン | `public/js/sound/`（`engine.js`・`engine.mjs`・`effects.js`）。曲 `bgm.js` はゲームが持つ |
 | motion | 動きの部品 | `public/js/motion/motion.js` |
 | random | シード付きの乱数 | `public/js/random.js` |
+| cpu-level | CPU の強さの id と読み替え（`CPU_LEVELS`・`createNormalizeLevel`） | `public/js/cpu-levels.js` |
 | pwa | service worker の本体と手伝い | `public/js/`（`sw-core.js`・`pwa.js`・`pwa.mjs`） |
 | help-tabs | 遊び方のタブ | `public/js/help-tabs/help-tabs.js`（[help-tabs.md](help-tabs.md)） |
 | clock | 対局時計（chess・shogi・go・gomoku） | `public/js/clock.js` |
@@ -115,7 +117,7 @@ games/azul/
 - **写しは直さない。** 直すときは `packages/<部品>/` で直してテストし、全ゲームに同期する。写しの先頭に、元と版を書いた1行が付く
 - **元の変更と、全ゲームへの写し直しは、同じ流れでコミットする。** 元だけを先に入れると、CI の写しの確認が落ちる。ゲームを編集している最中のゲームには、写し直さない（同じファイルがぶつかる）
 - 写しを足したら、`sw.js` の `PRECACHE` に写しのファイルを足す（標準の `sw`）。`const CACHE` の名前は変えない
-- CI は、写しを持つ全部品（`sound`・`motion`・`help-tabs`・`clock`・`random`・`pwa`・`puzzle-kit`・`netplay-kit`）の写しを、`check-games.mjs` の1つのループで確かめる（部品の一覧は `COPIED_PARTS` の1か所。部品を足したらそこに足す）。部品を変えると、写しを持つゲームのテストも流れる（`scripts/changed-games.mjs` の `COPIED_PACKAGES`）
+- CI は、写しを持つ全部品（`sound`・`motion`・`help-tabs`・`clock`・`random`・`cpu-level`・`pwa`・`puzzle-kit`・`netplay-kit`）の写しを、`check-games.mjs` の1つのループで確かめる（部品の一覧は `COPIED_PARTS` の1か所。部品を足したらそこに足す）。部品を変えると、写しを持つゲームのテストも流れる（`scripts/changed-games.mjs` の `COPIED_PACKAGES`）
 - netplay-kit のサーバー側は写さない。ゲームの `package.json` の `dependencies` に `"netplay-kit": "*"` を書き、`netplay-kit/server/*.js` として import する（esbuild でまとめる）。`test-kit`（`describePwa`・`testOnline`）も workspace の import で使い、写さない
 
 ## 新しいゲームを足す手順
@@ -124,7 +126,7 @@ games/azul/
 2. **`package.json`。** `name`・`private`・`type: module`・`scripts.test`（`vitest run`）・`dependencies`（netplay-kit）・`portal`（`original`・`genres`・`minutes`・`weight`、必要なら `players`・`aliases`）。当てはまらない標準の項目は `standards.skip` に理由付きで宣言する
 3. **公開するファイル。** `public/` に `index.html`（viewport・theme-color・アイコン）・`manifest.webmanifest`・`sw.js`・アイコン6種・`css/style.css`。タイトル画面・遊び方・ホーム・要望のリンクなどは [standards.md](standards.md) の表に従う
 4. **共通部品を同期する。** sound・motion・random・pwa・help-tabs と、オンライン対戦があれば netplay-kit（`--client-only`）。`sw.js` の `PRECACHE` に写しを足す
-5. **ロジックとテスト。** `game.js`・`game-view.js`・`cpu-player.js`・`game-controller.js` を分け、`test/` に、ルール・CPU・記録からの再現・ヒント（`hint.test.js`）・`pwa.test.js`（`describePwa`）を置く。`vitest.config.js` の `testTimeout` は 60000
+5. **ロジックとテスト。** `game.js`・`game-view.js`・`cpu-player.js`・`game-controller.js` を分け、`test/` に、ルール・CPU・記録からの再現・ヒント（`hint.test.js`）・`pwa.test.js`（`describePwa`）を置く。`vitest.config.js` は `../../vitest.base.js` を import する（`testTimeout` は 60000）
 6. **オンライン対戦（あれば）。** `server/src/game-definition.js`（`handler.js` は書かない。まとめたサーバーが game-definition.js を直接読む）、`public/js/online-config.js`（`GAME` と `createServerUrlGetter(GAME)` だけの3行。ほかのゲームのファイルを写す）、`test/online.test.js`（`testOnline`）。[online.md](online.md) に従う
 7. **標準と検査を通す。** 次を、どれも終了コード 0 にする（詳しくは [testing.md](testing.md)）
 

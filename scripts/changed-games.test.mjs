@@ -76,6 +76,14 @@ test('このリポジトリで packages/clock を変えたら、時計の写し�
     assert.deepEqual(selectWorkspaces(['packages/clock/src/clock.js']), ['packages/clock', 'games/chess', 'games/go', 'games/gomoku', 'games/shogi']);
 });
 
+test('このリポジトリで packages/cpu-level を変えたら、CPU の強さの写しを持つゲームも流す', () => {
+    const withCopy = readdirSync(join(root, 'games')).filter((name) => existsSync(join(root, 'games', name, 'cpu-level.lock.json')));
+    assert.ok(withCopy.length > 0);
+    const selected = selectWorkspaces(['packages/cpu-level/src/cpu-levels.js']);
+    for (const name of withCopy) assert.ok(selected.includes(`games/${name}`), name);
+    assert.ok(selected.includes('packages/cpu-level'));
+});
+
 test('このリポジトリで packages/random を変えたら、乱数の写しを持つゲームも流す', () => {
     const withCopy = readdirSync(join(root, 'games')).filter((name) => existsSync(join(root, 'games', name, 'random.lock.json')));
     assert.ok(withCopy.length > 100);
