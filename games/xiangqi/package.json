@@ -1,0 +1,33 @@
+{
+  "name": "xiangqi",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "cpu-match": "node scripts/cpu-match.mjs"
+  },
+  "dependencies": {
+    "netplay-kit": "*"
+  },
+  "devDependencies": {
+    "test-kit": "*"
+  },
+  "portal": {
+    "original": "Xiangqi",
+    "aliases": [
+      "シャンチー",
+      "中国象棋",
+      "象棋",
+      "Chinese Chess"
+    ],
+    "genres": [
+      "アブストラクト"
+    ],
+    "minutes": [
+      20,
+      40
+    ],
+    "weight": 3
+  }
+}

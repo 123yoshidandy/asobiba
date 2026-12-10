@@ -1,0 +1,98 @@
+/**
+ * CPU の判断（DOM に依存しない）
+ * CPU は自分の席のビュー（盤・手番・指せる手。隠す情報はない）だけを見て決める。乱数はゲームのものを使わず、ビューから作る
+ *
+ * 強さ（読みは engine.js。駒の価値と位置で評価し、深さか局面の数で打ち切る。時間は使わない）
+ * - やさしい：ほとんど指せる手からの無作為（読まない）。1割強だけ、1手読みで指す
+ * - ふつう：2手読み（自分・相手）。評価に小さな迷いを足す
+ * - つよい：探索する局面の数を決めて、深さを増やしながら読む（通常 4〜5 手）。迷いなし
+ * 同じ局面が3回目になる手（千日手）は、点を 0（引き分け）に置き換える。同じ局面の2回目は、少し避ける
+ */
+
+import { createRandom } from './random.js';
+import { createGameView } from './game-view.js';
+import { analyze, WIN } from './engine.js';
+import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
+import { positionKey } from './rules.js';
+
+export { CPU_LEVELS };
+export const LEVELS = {
+    easy: { depth: 1, noise: 40, sensible: 0.12 },
+    normal: { depth: 2, noise: 10 },
+    strong: { nodes: 400000, maxDepth: 8, noise: 0 }
+};
+// 旧い強さの id を今の3段階に読み替える。知らない id は ふつう
+export const normalizeLevel = createNormalizeLevel();
+
+const cpuRandom = (view) => {
+    let seed = Math.imul(view.ply + 1, 0x9E3779B1) ^ Math.imul(view.current + 1, 0x85EBCA6B);
+    view.board.forEach((p, i) => { if (p) seed = Math.imul(seed ^ (p * 67 + i), 0x165667B1); });
+    return createRandom(seed >>> 0);
+};
+
+export const isCpuTurn = (game) => !game.isOver() && game.players[game.current]?.isCPU;
+
+// 局面を読む（手番の側から見た点つきの手の一覧）
+export function think(view, level = 'normal') {
+    level = normalizeLevel(level);
+    const opt = LEVELS[level];
+    const side = view.current === view.redSeat ? 0 : 1;
+    return analyze(view.board, side, opt.nodes ? { nodes: opt.nodes, maxDepth: opt.maxDepth } : { depth: opt.depth });
+}
+
+// 指す手 { from, to }（なければ null）。seen(board, side)：その局面が、ここまでに何回出たか（千日手を避けるため。なくてもよい）
+export function chooseMove(view, level = 'normal', seen = null) {
+    level = normalizeLevel(level);
+    const opt = LEVELS[level];
+    const random = cpuRandom(view);
+    if (!view.moves?.length) return null;
+    if (level === 'easy' && random() >= opt.sensible) {
+        // 読まずに、指せる手から無作為に選ぶ
+        const m = view.moves[Math.floor(random() * view.moves.length)];
+        return { from: m.from, to: m.to };
+    }
+    const { scored } = think(view, level);
+    if (!scored.length) return { from: view.moves[0].from, to: view.moves[0].to };
+    const side = view.current === view.redSeat ? 0 : 1;
+    let best = null;
+    let bestScore = -Infinity;
+    scored.forEach(({ from, to, score }) => {
+        const decided = Math.abs(score) > WIN / 2;
+        let value = score + (decided ? 0 : random() * (opt.noise ?? 0));
+        if (seen && !decided) {
+            const after = [...view.board];
+            after[to] = after[from];
+            after[from] = 0;
+            const count = seen(after, 1 - side);
+            if (count >= 2) value = 0;          // 3回目になる：引き分け
+            else if (count === 1) value -= 8;   // 2回目：少し避ける
+        }
+        if (value > bestScore) {
+            bestScore = value;
+            best = { from, to };
+        }
+    });
+    return best;
+}
+
+export function decide(view, level = 'normal', seen = null) {
+    const move = chooseMove(view, level, seen);
+    return move ? { type: 'move', from: move.from, to: move.to } : null;
+}
+
+// 人の席のおすすめの手（ヒント）。CPU（つよい）と同じ読みを、その席のビューで出す。画面に出すだけで、記録には入れない
+export function suggest(game, seat) {
+    if (game.isOver() || game.current !== seat) return null;
+    return decide(createGameView(game, seat), 'strong', (board, side) => game.countOf(board, side));
+}
+
+// CPU の番なら1手打つ。打てたら true
+export function runCpuStep(game) {
+    if (!isCpuTurn(game)) return false;
+    const seat = game.current;
+    const view = createGameView(game, seat);
+    const command = decide(view, game.players[seat].cpuLevel ?? 'normal', (board, side) => game.countOf(board, side));
+    if (command && game.applyCommand(seat, command)) return true;
+    const fallback = view.moves[0];
+    return fallback !== undefined && game.applyCommand(seat, { type: 'move', from: fallback.from, to: fallback.to });
+}
