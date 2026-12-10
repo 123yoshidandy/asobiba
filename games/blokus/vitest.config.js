@@ -1,7 +1,3 @@
-import { defineConfig } from 'vitest/config';
+import base from '../../vitest.base.js';
 
-export default defineConfig({
-    test: {
-        testTimeout: 60000
-    }
-});
+export default base;
