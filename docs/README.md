@@ -41,6 +41,7 @@ web-games（あそびば）の開発の文書。ゲームを足す・直すと�
 | [motion](../packages/motion/README.md) | 駒やカードの動き、CPU を動き終わってから進める待ち |
 | [random](../packages/random/README.md) | シード付きの乱数 |
 | [cpu-level](../packages/cpu-level/README.md) | CPU の強さの id と、古い id の読み替え |
+| [storage](../packages/storage/README.md) | localStorage の安全な読み書き（loadJson・saveJson・removeItem） |
 | [pwa](../packages/pwa/README.md) | service worker の本体と、画面側の手伝い |
 | [help-tabs](../packages/help-tabs/README.md) | 遊び方のタブ |
 | [clock](../packages/clock/README.md) | 対局時計 |

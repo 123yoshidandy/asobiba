@@ -19,6 +19,7 @@ import * as helpTabs from '../packages/help-tabs/scripts/sync.mjs';
 import * as clock from '../packages/clock/scripts/sync.mjs';
 import * as random from '../packages/random/scripts/sync.mjs';
 import * as cpuLevel from '../packages/cpu-level/scripts/sync.mjs';
+import * as storage from '../packages/storage/scripts/sync.mjs';
 import * as pwa from '../packages/pwa/scripts/sync.mjs';
 import * as puzzleKit from '../packages/puzzle-kit/scripts/sync.mjs';
 import * as netplayKit from '../packages/netplay-kit/scripts/sync.mjs';
@@ -35,6 +36,7 @@ const COPIED_PARTS = [
     { pkg: 'clock', label: '対局時計の写し', sync: clock },
     { pkg: 'random', label: '乱数の写し', sync: random },
     { pkg: 'cpu-level', label: 'CPU の強さの読み替えの写し', sync: cpuLevel },
+    { pkg: 'storage', label: '保存（localStorage）の部品の写し', sync: storage },
     { pkg: 'pwa', label: 'PWA の写し', sync: pwa },
     { pkg: 'puzzle-kit', label: 'パズルの部品の写し', sync: puzzleKit },
     { pkg: 'netplay-kit', label: 'オンライン対戦の部品の写し', sync: netplayKit }

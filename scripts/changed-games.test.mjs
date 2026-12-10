@@ -84,6 +84,14 @@ test('このリポジトリで packages/cpu-level を変えたら、CPU の強�
     assert.ok(selected.includes('packages/cpu-level'));
 });
 
+test('このリポジトリで packages/storage を変えたら、保存の部品の写しを持つゲームも流す', () => {
+    const withCopy = readdirSync(join(root, 'games')).filter((name) => existsSync(join(root, 'games', name, 'storage.lock.json')));
+    assert.ok(withCopy.length > 0);
+    const selected = selectWorkspaces(['packages/storage/src/safe-storage.js']);
+    for (const name of withCopy) assert.ok(selected.includes(`games/${name}`), name);
+    assert.ok(selected.includes('packages/storage'));
+});
+
 test('このリポジトリで packages/random を変えたら、乱数の写しを持つゲームも流す', () => {
     const withCopy = readdirSync(join(root, 'games')).filter((name) => existsSync(join(root, 'games', name, 'random.lock.json')));
     assert.ok(withCopy.length > 100);

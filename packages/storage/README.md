@@ -1,0 +1,53 @@
+# storage
+
+web-games の localStorage の安全な読み書きです。プライベートモード・容量いっぱい・保存の禁止などで localStorage が例外を投げても、壊れた JSON が入っていても、例外を外に出さず、保存されていないものとして動きます（保存できなくても遊べる）。
+
+- 配り方は packages/cpu-level と同じ「コピーして同期」です。ゲームはビルドせずに配るので、各ゲームに写しを置きます。元はここの `src/safe-storage.js` だけです
+- **保存の名前（キー）は、呼ぶ側が決める。** 保存済みの値が読めなくなるので、既存のゲームでは変えない
+
+## 関数
+
+| 関数 | 中身 |
+|---|---|
+| `loadJson(key, fallback = null)` | JSON を読む。キーがない・JSON が壊れている・localStorage が使えない（例外・未定義）ときは `fallback`。保存された `null` は `null` のまま返す |
+| `saveJson(key, value)` | JSON にして書く。書けたら `true`、書けなければ `false`（循環参照など JSON にできない値も `false`）。`undefined` は、従来の `setItem(k, JSON.stringify(v))` と同じく文字列 `"undefined"` が書かれる |
+| `loadText(key, fallback = null)` / `saveText(key, value)` | 文字列のまま読み書きする |
+| `removeItem(key)` | 消す。消せたら `true`、使えなければ `false` |
+
+入出力は `test/safe-storage.test.js` で固定している。
+
+## ゲームの中のファイル
+
+```
+games/<ゲーム>/
+  storage.lock.json          同期の記録（版・場所・写しの sha256）
+  public/js/
+    safe-storage.js          本体の写し（同期で置く。手で直さない）
+```
+
+service worker（`sw.js`）のキャッシュの一覧には `js/safe-storage.js` を書いておきます。ゲームの `public/js/storage.js`（接頭辞を付ける薄い包み）とは別のファイルです。
+
+## 使い方
+
+```js
+import { loadJson, saveJson, removeItem } from './safe-storage.js';
+
+export function loadSavedGame() {
+    try {
+        const saved = loadJson(SAVE_KEY, null);
+        if (!saved?.players) return null;
+        return saved;
+    } catch { return null; }
+}
+export const clearSavedGame = () => removeItem(SAVE_KEY);
+```
+
+## 置き換えの方針（#91 の②）
+
+置き換えたのは、挙動が完全に同じになる単純な形だけ（`JSON.parse(localStorage.getItem(K) ?? 'null' | '{}')`、1文だけの `try { setItem/removeItem } catch {}`）。置き換え前後で、同じ入力（キーなし・正しい JSON・壊れた JSON・localStorage が例外を投げる・未定義）への出力と書き込みが一致することを、ゲームごとに確かめた。壊れた JSON のときの既定値が、キーなしのときと違うゲーム（`catch` で別の既定値を返すもの）は、置き換えていない。
+
+## フォルダ構成
+
+- `src/safe-storage.js`：本体
+- `scripts/sync.mjs`：各ゲームへ本体をコピーし、写しが元と同じかを確かめる
+- `test/`：テスト（Vitest）。読み書きの入出力と、同期のスクリプト
