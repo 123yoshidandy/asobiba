@@ -16,7 +16,7 @@ public/js/netplay/   →   netplay-client / lobby   →   server/src/handler.js�
 | `packages/netplay-kit/server/` | 部屋の処理（`room-service.js`）・入口（`router.js`・`handler.js`）・保存（`dynamo-store.js`・`memory-store.js`）・手元のサーバー（`dev-server.js`）・記録（`stats.js` ほか）・テストの道具（`testing.js`） |
 | `packages/netplay-kit/client/` | 画面側。`netplay-client.js`（通信）・`netplay-lobby.js`（入口とロビーの画面）・`user-stats.js`（記録）。ゲームに写す（[architecture.md](architecture.md) の「共通部品の写し」） |
 | `games/<名前>/server/src/game-definition.js` | そのゲームの「ゲームの定義」。ルールのコードは画面側の `public/js/` から import する |
-| `games/<名前>/server/src/handler.js` | 1ゲームだけを受け持つ入口（`createHandler(定義, { keyPrefix })`）。まとめたサーバーは使わず `game-definition.js` を読むが、標準の判定（オンライン対戦の有無）がこのファイルを見るので置く |
+| `games/<名前>/server/src/handler.js` | 前からの7本（dominion・katan・lucky-numbers・mine-blocks・panel-de-pon・pokemon-card-game・wordle）だけにある、1ゲームだけを受け持つ個別デプロイ用の入口（`createHandler(定義, { keyPrefix })`）。まとめたサーバーは使わず `game-definition.js` を読む。新しいゲームには置かない |
 | `server/` | 全ゲームのサーバー。`src/handler.js` が `createRouter({ loadGame })`、`template.yaml`（API Gateway の WebSocket・Lambda・DynamoDB）、`samconfig.toml` |
 | `public/js/online-config.js` | 接続先。`GAME`（フォルダ名）と `DEPLOYED_SERVER_URL` |
 

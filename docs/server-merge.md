@@ -54,18 +54,18 @@ AWS の操作（デプロイ、IAM のスタックの作成・削除）と GitHu
 
 - `server/dynamo-store.js`・`server/memory-store.js`：キーの頭（`keyPrefix`）。部屋は `ROOM#<game>#部屋番号`、公開の部屋の一覧の Scan も `begins_with(pk, 'ROOM#<game>#')`。接続 `CONN#接続ID` は頭を付けない。`keyPrefix` を渡さなければ今と同じ（今の各スタックのテーブルとも合う）
 - `server/handler.js`：`createHandler(game, { tableName, keyPrefix })`
-- `server/router.js`：`createRouter({ load, tableName })`
-  - `load(name)` は、ゲームの名前からそのゲームの handler（か、handler を export するモジュール）を返す関数。決め打ちの一覧は持たない（ゲームが増えても router を直さない）。読み込むのは、つながったゲームだけ
-  - `$connect`：`event.queryStringParameters?.game` が `server/game-name.js` の形（`games/` のフォルダ名と同じ形）で、`load` が handler を返すときだけ受け付ける。ほかは `{ statusCode: 400 }`。受け付けたら `GAME#接続ID` に `{ game, expiresAt }` を書く
+- `server/router.js`：`createRouter({ loadGame, tableName })`
+  - `loadGame(name)` は、ゲームの名前からそのゲームの定義（か、定義を export するモジュール）を返す関数。決め打ちの一覧は持たない（ゲームが増えても router を直さない）。読み込むのは、つながったゲームだけ
+  - `$connect`：`event.queryStringParameters?.game` が `server/game-name.js` の形（`games/` のフォルダ名と同じ形）で、`loadGame` が定義を返すときだけ受け付ける。ほかは `{ statusCode: 400 }`。受け付けたら `GAME#接続ID` に `{ game, expiresAt }` を書く
     - `CONN#接続ID` とは別の項目にする。`CONN#` は部屋を出る（leave）と消えるが、接続はつながったままで、次の部屋を作れるようにするため
-  - `$default`・`$disconnect`：Lambda の中のキャッシュ（接続ID → ゲーム）か、なければ `GAME#接続ID` を読み、そのゲームの handler に渡す。`$disconnect` のあとで `GAME#接続ID` を消す。ゲームの分からない接続のメッセージは 400
+  - `$default`・`$disconnect`：Lambda の中のキャッシュ（接続ID → ゲーム）か、なければ `GAME#接続ID` を読み、そのゲームの定義で処理する。`$disconnect` のあとで `GAME#接続ID` を消す。ゲームの分からない接続のメッセージは 400
 - `server/dev-server.js`：`startMultiDevServer({ load })`。手元のテスト用サーバーを1つのポートで全ゲーム分動かす（`?game=` で選ぶ。保存先は1つの MemoryStore を共有し、ゲームごとに `keyPrefix` を付ける。AWS と同じ形）
 - `client/netplay-lobby.js`：入口とロビーの共通の画面と、接続先の `resolveOnlineServerUrl`（各ゲームに同期する）
 - テスト：`test/router.test.js`（知らないゲームを断る、ゲームごとに1回だけ読み込む、Lambda が入れ替わっても保存先から読む、別のゲームの部屋番号では入れない、公開の部屋の一覧はそのゲームだけ）、`test/dynamo-store.test.js`（キーの形）、`test/multi-dev-server.test.js`（実際の WebSocket で2つのゲーム）
 
-### 2. 各ゲーム（`games/<g>/server/src/handler.js`）… 済み（100本すべて）
+### 2. 各ゲーム（`games/<g>/server/src/`）… 済み
 
-- `createHandler(game, { keyPrefix: '<g>' })` にする。新しく入れるゲームは、はじめからこの形（azul・seven-wonders で済み）。前からの7本も済み（pokemon-card-game は、共有デッキの処理の後ろにある `roomHandler` に渡す）
+- 各ゲームは `game-definition.js` だけを置く（`handler.js` は書かない）。まとめたサーバーは `keyPrefix` を渡さず、部屋は `ROOM#部屋番号` で全ゲーム共通（ゲームの名前は部屋の `gameName` に持つ）。`handler.js`（`createHandler(game, { keyPrefix: '<g>' })`）が残るのは、前からの7本の個別デプロイ用だけ（pokemon-card-game は、共有デッキの処理の後ろにある `roomHandler` に渡す）
   - web-games の handler は、元のリポジトリのデプロイには使われない（元のスタックは元のリポジトリからデプロイする）ので、元のスタックには響かない。ただし、web-games に残した7本の `samconfig.toml` で元のスタックをデプロイし直すと、そのスタックの部屋のキーにも頭が付く（その時点で開いている部屋は見えなくなるが、部屋はもともと期限で消えるもの）
 - pokemon-card-game は、共有デッキ（`SHARED_DECK#`）を同じテーブルに置いている。キーがほかのゲームと重ならないので、そのままでよい
 - 前からの7本の `server/template.yaml`・`samconfig.toml`・`package.json` の `deploy:server` は、切り替えが済むまで残す（元のスタックを直すときのため）。消すのは「元のスタックを消す」の段階
@@ -74,7 +74,7 @@ AWS の操作（デプロイ、IAM のスタックの作成・削除）と GitHu
 
 ```
 server/
-  src/handler.js    … createRouter に、ゲームの handler を読み込む関数を渡す
+  src/handler.js    … createRouter に、ゲームの定義を読み込む関数を渡す
   template.yaml     … netplay-kit の template/template.yaml の写し（AppName と上限は samconfig.toml で渡す）
   samconfig.toml
 ```
@@ -84,13 +84,13 @@ server/
   ```js
   import { createRouter } from 'netplay-kit/server/router.js';
 
-  // ゲームの一覧は書かない。esbuild は、この形の import() を games/*/server/src/handler.js の全部としてまとめる
+  // ゲームの一覧は書かない。esbuild は、この形の import() を games/*/server/src/game-definition.js の全部としてまとめる
   export const handler = createRouter({
-      load: (name) => import(`../../games/${name}/server/src/handler.js`)
+      loadGame: (name) => import(`../../games/${name}/server/src/game-definition.js`)
   });
   ```
 
-  - オンライン対戦を入れたゲーム（`server/src/handler.js` があるゲーム）は、ビルドし直すだけで加わる。`load` に渡る名前は router が形を確かめてから使う
+  - オンライン対戦を入れたゲーム（`server/src/game-definition.js` があるゲーム）は、ビルドし直すだけで加わる。`loadGame` に渡る名前は router が形を確かめてから使う
   - ビルドしたあとで、`server/dist/` にゲームごとの chunk ができていることを確かめる（esbuild が import() の形をまとめられないと、実行時に読み込みで失敗し、そのゲームの接続が 400 になる）
 
 - `server/samconfig.toml`
@@ -119,7 +119,7 @@ server/
 
   - `scripts/build-server.mjs` は、esbuild を `--bundle --splitting --platform=node --format=esm --target=node22 --external:@aws-sdk/*`（出力は `server/dist/`、拡張子 `.mjs`、chunk は `server/dist/chunks/`）で動かす
   - `--splitting` でゲームごとに別のファイル（chunk）になり、`import()` したゲームだけが読み込まれる。入口は `server/dist/handler.mjs` のまま（template の `Handler: handler.handler` を変えなくてよい）
-  - 束ねた後で、`server/src/handler.js` のある全ゲームが chunk になったかを metafile で確かめ、欠けていれば失敗する（CLI の1行ではこれができないので、スクリプトにした）
+  - 束ねた後で、`server/src/game-definition.js` のある全ゲームが chunk になったかを metafile で確かめ、欠けていれば失敗する（CLI の1行ではこれができないので、スクリプトにした）
   - テスト `scripts/server-bundle.test.mjs`：一時フォルダに束ね、偽の `@aws-sdk`（DynamoDB はメモリ、送信は記録だけ）で `handler.mjs` を読み込み、`?game=azul` の接続・部屋づくり（キーが `ROOM#azul#`）・知らないゲームの 400・切断、全ゲームの chunk の読み込みを確かめる（AWS にはつながない）
   - `server/dist/`・`server/.aws-sam/` は `.gitignore` 済み
 - 手元で試すサーバーは、直下の `npm run dev:online`（`scripts/dev-online.mjs`。全ゲームを1つのポートで。`startMultiDevServer`）。前からの7本の `npm run dev:server -w games/<g>` も、切り替えまでは残る
@@ -172,7 +172,7 @@ netplay-kit の `template/deploy-server.yml` をもとに、次を変える。
 6. pokemon-card-game の共有デッキを、古いテーブルから新しいテーブルへ写す（ユーザー。古いテーブルの `SHARED_DECK#` の項目を Scan して、新しいテーブルに BatchWrite する。部屋・接続は期限で消えるものなので写さない）
 7. 接続先を書く。前からの7本は、定数（上の表）を `wss://<API>.execute-api.ap-northeast-1.amazonaws.com/prod?game=<g>` に書き換える。新しく入れたゲームは、各 `public/js/online-config.js` の `DEPLOYED_SERVER_URL` に `wss://<API>.execute-api.ap-northeast-1.amazonaws.com/prod` を書く（`?game=` は付けない）。書いたゲームから、公開したページに「オンラインで遊ぶ」が出て、ゲーム一覧に「オンライン」の印が付く
    - 全部に書くスクリプト：`node scripts/set-online-url.mjs <wss-url> [--dry-run]`（テストは `scripts/set-online-url.test.mjs`）
-   - 前からの7本は、`server/src/handler.js` が `keyPrefix: '<名前>'` を渡しているものだけ書く（今は7本とも渡しているので、全部書かれる。渡していないうちに新しいサーバーへ向けると、部屋のキーにゲームの名前が付かず、7本どうしで部屋番号がぶつかりうる）。書かなかったものは、ファイル・定数・書く値を一覧で出す
+   - 前からのもの（`scripts/set-online-url.mjs` の `LEGACY_GAMES`）は、`server/src/handler.js` が `keyPrefix: '<名前>'` を渡しているものだけ書く（渡していないうちに新しいサーバーへ向けると、部屋のキーにゲームの名前が付かず、前からのものどうしで部屋番号がぶつかりうる）。書かなかったものは、ファイル・定数・書く値を一覧で出す
 8. web-games の `deploy-server.yml` を置き、以後は main への push でデプロイされるようにする（4。ファイルは置いた。Secret の `AWS_DEPLOY_ROLE_ARN` が入ると動き出す）
 9. web-games の GitHub Pages を公開する（別の作業）。ここで、新しい URL（`https://123yoshidandy.github.io/asobiba/<g>/`）の画面が、新しいサーバーにつながる
 

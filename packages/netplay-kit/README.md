@@ -38,7 +38,7 @@ web-games のオンライン対戦のあるゲームに共通の、オンライ�
 
 ## ゲームの定義
 
-各ゲームは、次の形のオブジェクトを `games/<名前>/server/src/game-definition.js` に書き、`export default` する。サーバー（`createRouter` の `loadGame`）と、手元のテスト用サーバー（`startMultiDevServer`）が、これを直接読む。1ゲームだけを受け持つ入口（`server/src/handler.js`）は、`createHandler(定義, { keyPrefix })` に渡す。省略した項目は既定値になる。
+各ゲームは、次の形のオブジェクトを `games/<名前>/server/src/game-definition.js` に書き、`export default` する。サーバー（`createRouter` の `loadGame`）と、手元のテスト用サーバー（`startMultiDevServer`）が、これを直接読む。`createHandler(定義, { keyPrefix })`（1ゲームだけを受け持つ入口）は、前からの7本の個別デプロイ用の `server/src/handler.js` だけが使う。省略した項目は既定値になる。
 
 ```js
 import { GameError } from 'netplay-kit/server/room-service.js';
@@ -407,14 +407,7 @@ node packages/netplay-kit/scripts/sync.mjs check games/<ゲーム>
 手順の全体は [docs/architecture.md](../../docs/architecture.md) の「新しいゲームを足す手順」と [docs/online.md](../../docs/online.md)。オンライン対戦の部分は、次のとおり。
 
 1. `games/<名前>/server/src/game-definition.js` に、ゲームの定義を書く（`export default`。ルールのコードは画面側の `public/js/` から import する）
-2. `games/<名前>/server/src/handler.js` を、数行で書く
-
-   ```js
-   import { createHandler } from 'netplay-kit/server/handler.js';
-   import game from './game-definition.js';
-   export const handler = createHandler(game, { keyPrefix: '<名前>' });
-   ```
-
+2. `handler.js` は書かない（まとめたサーバーが `game-definition.js` を直接読む。個別デプロイ用の `handler.js` が残るのは前からの7本だけ）
 3. ゲームの `package.json` の `dependencies` に `"netplay-kit": "*"` を書く
 4. 画面側を `node packages/netplay-kit/scripts/sync.mjs games/<名前> --client-only` で写し、`public/js/online-config.js`（`GAME` と `DEPLOYED_SERVER_URL`）を書いて、画面の接続を `NetplayLobby`・`NetplayClient` につなぐ
 5. `test/online.test.js` で `testOnline({ definition, suggest })`（`test-kit/online.js`）を呼ぶ

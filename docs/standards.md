@@ -74,7 +74,7 @@ web-games のゲームは、作った時期と作りがまちまちで、同じ�
 | 26 | debug-hook | 確かめる口 | 品質 | 推奨 | `window.__app` から状態を見られる（ヘッドレス Chrome での確認に使う） | JS の `window.__app` |
 | 27 | game-definition | オンラインの定義 | オンライン | 推奨 | netplay-kit の「ゲームの定義」（`server/src/game-definition.js`）がある | ファイルの有無 |
 | 28 | game-definition-test | 定義のテスト | オンライン | 推奨 | 定義を通して遊べることを、テストで確かめる | テストのファイル名か中身の `game-definition`。`game-definition` が n/a か、定義がなければ n/a |
-| 29 | online | オンライン対戦 | オンライン | ゲームによる | 画面からオンライン対戦ができる（画面側の netplay-kit の写しとサーバーがある） | `<公開>/js/netplay/` と `server/src/handler.js` の両方（`scripts/portal/metadata.mjs` の `hasOnlinePlay`） |
+| 29 | online | オンライン対戦 | オンライン | ゲームによる | 画面からオンライン対戦ができる（画面側の netplay-kit の写しとサーバーがある） | `<公開>/js/netplay/` と `server/src/game-definition.js` の両方（`scripts/portal/metadata.mjs` の `hasOnlinePlay`） |
 | 30 | no-zoom | ズームの無効化 | スマホ | 必須 | ピンチやダブルタップで画面が拡大しない | viewport の `user-scalable=no` と、`gesturestart` の処理 |
 | 31 | touch-css | タッチの CSS | スマホ | 必須 | `touch-action`・`overscroll-behavior`・`dvh` の高さ・`safe-area-inset` の余白を使う。viewport に `viewport-fit=cover` を書く（ないと `env(safe-area-inset-*)` が 0 になる）。ホーム画面から開くと、画面がステータスバーの下まで広がり、上端がぼかされることがある（#6）。上の帯のボタンも、ダイアログ（`max-height` から上下の inset を引き、`top`・`bottom` に inset を入れて、その間で中央に置く）も、inset の内側に置く | CSS と HTML に4つすべてがあるかと、viewport の `viewport-fit=cover`（当たる要素までは見ない） |
 | 32 | reduced-motion | 動きを減らす | スマホ | 推奨 | `prefers-reduced-motion` のとき、動きを止める・減らす | CSS・JS の `prefers-reduced-motion` |
@@ -93,7 +93,7 @@ web-games のゲームは、作った時期と作りがまちまちで、同じ�
 
 | 項目 | そろえる書き方 | 今認めている書き方 |
 |---|---|---|
-| title | タイトル画面の要素は `id="screen-title"`（87本がこれ） | `#title-screen`（server なしの6本）・`#screen-setup`（lucky-numbers）・`#topScreen`（mine-blocks）・JS で作る `.title-screen`（dominion）・`showTitle()`（panel-de-pon） |
+| title | タイトル画面の要素は `id="screen-title"` | `#title-screen`（server なしの6本）・`#screen-setup`（lucky-numbers）・`#topScreen`（mine-blocks）・JS で作る `.title-screen`（dominion）・`showTitle()`（panel-de-pon） |
 | help | 遊び方を開くボタンは、タイトル画面に `id="open-help-title"`、プレイ中に `id="open-help-game"`。遊び方の中身は `id="help"`。節は `h3` で分け、節の入れ物に `data-help-tabs` を付けてタブにする（[help-tabs.md](help-tabs.md)、展開中） | 「遊び方」「ルール」の button・a が2つ以上 |
 | feedback | プレイ中の遊び方ボタンの直後に、`<a class="… feedback-link" href="../feedback/?game=<フォルダ名>" target="_blank" rel="noopener">` を置く | mine-blocks は2つのボタンから JS（`public/js/feedback.js`）で開く。panel-de-pon は `renderer.js` のメニューに書く |
 | home | プレイ中からタイトルへ戻るボタンは `id="home"`（結果の画面からは `id="result-home"`） | aria-label の「ホーム」など |
@@ -101,7 +101,7 @@ web-games のゲームは、作った時期と作りがまちまちで、同じ�
 | pwa-test | `test/pwa.test.js` で `describePwa(公開するフォルダ, { css })` を呼ぶ。CSS の場所が `css/style.css` でなければ `css` で渡す | 同じ（自前の PWA のテストは認めない。`pending` は直すまでの印で、残っている間は ✗） |
 | replay-test | 再現のテストは `describe('記録からの再現', …)` にまとめる | テストの中の `replay`・「再現」 |
 | hint | ヒントのボタンは `id="hint"`。おすすめの手は、CPU のファイル（`cpu*.js`）から export する `suggest(…)` で選び、画面ではおすすめの手の要素に `class="recommended"` を付ける。テストは `test/hint.test.js` | katan の `class="assist-toggle"`（アシストの ON/OFF。`suggest` は `cpu-player.js`、テストは `test/assist.test.js`） |
-| cpu-match | `scripts/cpu-match.mjs` と npm の `cpu-match`（78本がこれ） | `scripts/cpu-sim.mjs`（npm `sim`、8本）・`tools/cpu-bench.mjs`（npm `bench:cpu`、6本） |
+| cpu-match | `scripts/cpu-match.mjs` と npm の `cpu-match` | `scripts/cpu-sim.mjs`（npm `sim`）・`tools/cpu-bench.mjs`（npm `bench:cpu`） |
 | readme | 見出しは `## 遊び方`・`## CPU`・`## 開発`（任意で `## 決めたこと`・`## オンライン対戦`） | 「ルール」「遊ぶ」「テスト」「構成」「ファイルの構成」など |
 
 ## 表を作り直す

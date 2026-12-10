@@ -42,7 +42,7 @@
 | `public/js/sound/bgm.js` | ゲームの曲 |
 | `public/css/theme.css` | ゲームの色 |
 | `public/index.html`・`manifest.webmanifest`・`sw.js`・アイコン | ページと PWA |
-| `server/src/handler.js`・`game-definition.js` | サーバーの入口と定義（`createRaceDefinition` を呼ぶだけ） |
+| `server/src/game-definition.js` | サーバーの定義（`createRaceDefinition` を呼ぶだけ。`handler.js` は書かない） |
 
 ## 同期
 
@@ -91,7 +91,6 @@ cp -R games/puzzle-collection/public/js/puzzles/$G games/$G/public/js/puzzles/
 |---|---|
 | `public/js/game.js` | 種類の import、`id`、`title`、`bgm`（曲の名前）、`STORAGE_PREFIX = '<id>.'` |
 | `public/js/online-config.js` | `GAME = '<id>'`、注釈の `?game=` |
-| `server/src/handler.js` | `keyPrefix: '<id>'`、注釈の `?game=` |
 | `server/src/game-definition.js` | 注釈のゲームの名前 |
 | `public/index.html` | `<title>`・`apple-mobile-web-app-title`・`<h1 class="logo">`、タイトルの絵（`#title-art` の SVG。その種類の小さな問題を描く。`var(--accent)` などの変数を使う） |
 | `public/manifest.webmanifest` | `name`・`short_name`・`description` |
