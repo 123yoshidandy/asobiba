@@ -112,7 +112,7 @@ games/azul/
 | pwa | service worker の本体と手伝い | `public/js/`（`sw-core.js`・`pwa.js`・`pwa.mjs`） |
 | help-tabs | 遊び方のタブ | `public/js/help-tabs/help-tabs.js`（[help-tabs.md](help-tabs.md)） |
 | clock | 対局時計（chess・shogi・go・gomoku） | `public/js/clock.js` |
-| puzzle-kit | 論理パズルの画面・早解き・CPU | `client/` を `public/` に写す（`npm run sw` で先読みの一覧を作り直す） |
+| puzzle-kit | 論理パズルの画面・早解き・CPU。種類は `records`（手数などの追加の記録欄）・`stages`（ステージ選択）を足せる（使わないゲームは変わらない。[README](../packages/puzzle-kit/README.md)） | `client/` を `public/` に写す（`npm run sw` で先読みの一覧を作り直す） |
 
 - 同期は `node packages/<部品>/scripts/sync.mjs <ゲーム>`。確かめは `sync.mjs check <ゲーム>`（手で直されていたら終了コード 1）。`check --all` は、lock を持つゲームをすべて確かめる（netplay-kit だけは、ゲームを `games/<ゲーム>` の形で渡す。画面側だけを写すので、初めての同期は `--client-only`。確かめるのは手で直されていないことで、版が古いのは知らせるだけ）。pwa・clock・puzzle-kit は、使うゲームだけが写しを持つ
 - **写しは直さない。** 直すときは `packages/<部品>/` で直してテストし、全ゲームに同期する。写しの先頭に、元と版を書いた1行が付く

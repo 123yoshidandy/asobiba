@@ -87,6 +87,7 @@ a.link { display: inline-flex; align-items: center; }
 .logo { margin: 0; font-size: 26px; letter-spacing: .12em; font-weight: 800; }
 .panel { width: min(100%, 420px); display: flex; flex-direction: column; gap: 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 14px; box-shadow: 0 2px 10px rgba(39, 48, 66, .06); }
 .mode-tabs button { font-size: 13.5px; }
+.mode-tabs.four button { padding: 0 3px; font-size: 12.5px; } /* ステージのタブが加わって4つのとき */
 .options { display: flex; flex-direction: column; gap: 10px; min-height: 92px; }
 .row { display: flex; align-items: center; gap: 10px; }
 .row-label { flex: none; width: 64px; font-size: 13px; color: var(--ink-soft); }
@@ -103,6 +104,13 @@ a.link { display: inline-flex; align-items: center; }
 .share-box { display: flex; flex-direction: column; gap: 6px; }
 .share-box[hidden] { display: none; }
 .share-text { margin: 0; padding: 8px 10px; border-radius: 8px; background: var(--clue-band); font: inherit; font-size: 13px; line-height: 1.5; white-space: pre-wrap; word-break: break-all; user-select: text; -webkit-user-select: text; }
+/* ステージの一覧（種類に stages があるとき）。クリア済みは ✓、次の面は太い枠と「次」の文字で示す（色だけにしない） */
+.stage-list { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+.stage { position: relative; min-height: 44px; padding: 0; border: 1.5px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--ink); font-weight: 700; font-variant-numeric: tabular-nums; }
+.stage:active { background: var(--accent-soft); }
+.stage.cleared { background: var(--accent-soft); color: var(--accent-strong); }
+.stage.next { border: 2.5px solid var(--accent); }
+.stage-mark { position: absolute; top: 1px; right: 4px; font-size: 10px; line-height: 1.2; color: var(--accent-strong); }
 .mode-note { margin: 0; font-size: 13px; color: var(--ink-soft); min-height: 1.2em; }
 .mode-note strong { color: var(--accent-strong); }
 .buttons { display: flex; gap: 10px; justify-content: center; }

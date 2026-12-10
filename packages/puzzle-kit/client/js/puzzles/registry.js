@@ -25,6 +25,14 @@
  *                                     state がおかしな形でも投げずに { solved: false, errors: [] } を返す
  *   hint(puzzle, state)               次の一手 { input, cells, message }（input は applyInput に渡せる形、cells は光らせるマス）。解けていれば null
  *                                     まちがいがある状態からでも、ヒントを当て続ければ必ず解ける
+ *   records       （なくてもよい）追加の記録欄（手数・押した数など。小さいほど良い整数）。あれば、解いたときに端末へ最少を覚え、結果に出す
+ *                 { storageKey, key(puzzle), metrics, measure(puzzle, state) }
+ *                   storageKey  保存の名前（ゲームの STORAGE_PREFIX の後ろ。例 'best' → 'sokoban.best'）。形は { <key>: 値 }（metrics が2つ以上なら値は配列）
+ *                   key(puzzle) 記録を分ける鍵（同じ問題・同じ盤の大きさなら同じ文字列）
+ *                   metrics     [{ id, label }]（label は結果に出す名前。例 { id: 'steps', label: '手数' }）
+ *                   measure(puzzle, state)  解けた状態の値の配列（metrics と同じ順・同じ長さ。0 以上の整数）
+ *   stages        （なくてもよい）ステージ（面1・面2…）の並び [{ difficulty, seed, label? }]。あれば、タイトルに「ステージ」の遊びが増える
+ *                 1面は generate(seed, difficulty) の問題。クリア済みは <頭>.stages に覚える（stages.js）。難しさごとにまとめて並べる
  *   randomInput(puzzle, state, random)  試験用のでたらめな入力（random は [0, 1) の乱数の関数）
  *   render(container, puzzle, state, { onInput, readOnly })
  *                                     盤面を描き、{ update(state, { highlight, errors, solved }), destroy() } を返す

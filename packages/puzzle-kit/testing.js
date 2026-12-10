@@ -15,6 +15,8 @@ import { randomKeysIn } from 'test-kit/online.js';
 import { createTestServer } from 'netplay-kit/server/testing.js';
 import { createRandom } from './client/js/random.js';
 import { precacheList, renderPrecache } from './tools/precache.mjs';
+import { recordsProblem, measureOf } from './client/js/records.js';
+import { stagesProblem } from './client/js/stages.js';
 
 const DIFFICULTY_IDS = ['easy', 'normal', 'hard'];
 // 難しさごとの、試すシードの数と、1問を作る時間の上限（ミリ秒。この PC での値。スマホでは 3〜4 倍かかる）
@@ -151,6 +153,32 @@ export function testPuzzleType(type, { plan = PLAN } = {}) {
                     if (example.verdict === 'ok') expect(result.errors, `${name} は ○ なのにまちがいがある`).toEqual([]);
                     if (example.verdict === 'ng') expect(result.errors.length > 0 || !result.solved, `${name} は ✕ なのに解けている`).toBe(true);
                     if (example.solved) expect(result.solved, `${name} は解けているはず`).toBe(true);
+                });
+            });
+        }
+
+        // 追加の記録欄（なくてもよい）：決まりどおりで、解けた状態で measure できる
+        if (type.records !== undefined) {
+            it('追加の記録欄（records）は決まりどおりで、解けた状態を measure できる', () => {
+                expect(recordsProblem(type.records)).toBeNull();
+                [1000, 1000 + 7919].forEach(seed => {
+                    const puzzle = type.generate(seed, 'easy');
+                    const { solution } = type.solve(puzzle);
+                    expect(measureOf(type.records, puzzle, solution), `シード ${seed} の measure`).not.toBeNull();
+                    expect(typeof type.records.key(puzzle)).toBe('string');
+                    expect(type.records.key(clone(puzzle))).toBe(type.records.key(puzzle));
+                });
+            });
+        }
+
+        // ステージ（なくてもよい）：決まりどおりで、どの面も作れて、はじめは解けていない
+        if (type.stages !== undefined) {
+            it('ステージ（stages）は決まりどおりで、どの面も同じ問題を作れて、はじめは解けていない', () => {
+                expect(stagesProblem(type.stages)).toBeNull();
+                type.stages.forEach(({ difficulty, seed }) => {
+                    const puzzle = type.generate(seed, difficulty);
+                    expect(type.generate(seed, difficulty)).toEqual(puzzle);
+                    expect(type.check(puzzle, type.initialState(puzzle)).solved, `${difficulty}:${seed} は、はじめは解けていない`).toBe(false);
                 });
             });
         }

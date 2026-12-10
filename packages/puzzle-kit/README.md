@@ -18,6 +18,8 @@
 | `client/js/race-definition.js` | オンライン対戦の定義（netplay-kit）を作る `createRaceDefinition({ GameError })` |
 | `client/js/cpu-player.js` | CPU（解き終わる時間）とヒント（`suggest`） |
 | `client/js/result-hook.js` | 遊びが終わったときの知らせの入口 `onGameResult(info)`（1問・組・レースが終わるたびに1回）。サイト全体の利用者ごとの記録は、ここだけでつなぐ |
+| `client/js/records.js` | 種類の追加の記録欄（`records`：手数・押した数など）の最少を、端末に覚える・比べる（DOM に触れない） |
+| `client/js/stages.js` | 種類のステージ（`stages`：面を選ぶ・順に進む）の一覧・クリア済み・次の面（DOM に触れない） |
 | `client/js/stats.js` | 端末の記録（フリーの最短・タイムアタックの自己ベスト・今日のパズルの連続・オンラインの回数） |
 | `client/js/storage.js`・`music.js`・`help.js`・`random.js` | 保存・音・遊び方の中身・シード付きの乱数 |
 | `client/js/help-pictures.js` | 遊び方の図。種類の `examples`（ルールの例の小さな盤面）を、ルールの段落のあとに種類の `render`（読むだけ）で描く。○・✕ の印は文字で、まちがいの印と完成の色は種類の `check` から付ける |
@@ -44,6 +46,21 @@
 | `public/index.html`・`manifest.webmanifest`・`sw.js`・アイコン | ページと PWA |
 | `server/src/game-definition.js` | サーバーの定義（`createRaceDefinition` を呼ぶだけ。`handler.js` は書かない） |
 
+## 種類が足せる口（なくてもよい。使わないゲームは何も変わらない）
+
+種類（`js/puzzles/<id>/index.js`）に次を足すと、puzzle-kit の画面が使う。形は `client/js/puzzles/registry.js` の先頭のコメント。
+
+- **追加の記録欄 `records`**：手数・押した数・最少記録のような、時間のほかの記録。`{ storageKey, key(puzzle), metrics: [{ id, label }], measure(puzzle, state) }`。
+  - 解いたとき（1人用もオンラインも）、`measure` の値（小さいほど良い整数）を端末の `<頭>.<storageKey>` に、`key` ごとの最少で覚える。結果の窓に、値と「初めての記録」「最少を更新」「最少 N」を出す（問題が1つなら窓の上、組なら1問ごとの行）
+  - 保存の形は `{ <key>: 値 }`（`metrics` が1つなら数、2つ以上なら `metrics` と同じ順の配列）。倉庫番の `sokoban.best`（`[手数, 押した数]`）・スライドパズルの `sliding-puzzle.bestMoves`（`{ 大きさ: 手数 }`）は、この形のまま読める。形のおかしい項目は捨てる
+  - 盤の画面（`render`）は、記録を覚えない。盤の下に今の手数を出すのは、盤の画面のままでよい
+- **ステージ `stages`**：`[{ difficulty, seed, label? }]`（並べた順が進む順。難しさごとにまとめる）。1面は `generate(seed, difficulty)` の問題なので、`generate` は同じシードなら同じ面を返す。
+  - タイトルに「ステージ」のタブ（先頭。`stages` があるゲームは初めてのとき、これを選ぶ）が増える。難しさの欄で難しさを選ぶと、その難しさの面の一覧（番号のボタン。クリア済みは ✓、次の面は太い枠と「次」）が出て、どの面も選んで遊べる（順に解かなくてもよい）。「はじめる」は、その難しさのまだの最初の面（全部済みなら最初の面）。結果の窓の「次のステージ」は、同じ難しさの次の面（最後の面は「もう一度」）
+  - ステージの遊びは、時間を計らない（ヒントの加算もない）。解いた面は `<頭>.stages`（`{ cleared: { '<難しさ>:<シード>': 1 } }`）に覚える。面の並びを変えても、(難しさ, シード) が同じなら記録は残る
+  - 既存の遊び（フリー・今日のパズル・タイムアタック・オンライン）との関係：どれも変わらない。フリーは、これまでどおり難しさごとのランダムな1問（`stages` のある種類では、ランダムな面）。今日のパズル・タイムアタックは、`generate` がシードで選んだ面で遊ぶ
+  - タブと一覧は main.js が作るので、`index.html` は直さない
+- **`solve` の `count`**：解が何通りもある種類（倉庫番・スライドパズル・ペグソリテア）は、「解けるか」（1 か 0）を返す。共通のテスト `testPuzzleType` は `count: 1` を求めるので、解が複数ある種類は、この意味で作る
+
 ## 同期
 
 ```bash
@@ -66,6 +83,8 @@ node packages/puzzle-kit/scripts/sync.mjs check --all         # puzzle-kit.lock.
 | `testReplay({ session, puzzleSet })` | 記録から同じ局面・同じ時間になる。`describe('記録からの再現', …)` の中で呼ぶ |
 | `testRace({ definition, type, race, session })` | オンラインの早解き。test-kit の `testOnline({ definition })` と一緒に呼ぶ |
 | `testPrecache(gameDir)` | sw.js の PRECACHE が public/ のファイルと合っている |
+
+`testPuzzleType` は、種類に `records`・`stages` があれば、その形（決まりどおりか・解けた状態を `measure` できるか・どの面も同じ問題を作れて、はじめは解けていないか）も確かめる。
 
 ## 種類をゲームにする
 

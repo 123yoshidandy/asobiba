@@ -3,7 +3,7 @@
  * 1問（フリー）・組（今日のパズル・タイムアタック）・オンラインのレースが終わるたびに、main.js が1回呼ぶ
  *
  * info：{
- *   mode:    'free' | 'daily' | 'attack' | 'online',
+ *   mode:    'free' | 'daily' | 'attack' | 'stage' | 'online',
  *   id:      同じ問題の組なら同じになる文字列（二重に数えないため）,
  *   outcome: 'win' | 'loss' | null（ライバル・相手がいなければ null：解いた回数だけ）,
  *   totalMs: 合計の時間（ミリ秒。オンラインで解き終えていなければ null）,
