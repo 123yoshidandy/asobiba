@@ -1,0 +1,6 @@
+/* ペグソリティアの色（共通の css/style.css の変数を上書きする）：紙の地に、赤ワイン色の差し色（木の盤と象牙の駒の色に合わせる） */
+:root {
+    --accent: #9a3b4f;
+    --accent-strong: #782b3c;
+    --accent-soft: rgba(154, 59, 79, .12);
+}

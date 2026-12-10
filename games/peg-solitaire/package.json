@@ -1,0 +1,36 @@
+{
+  "name": "peg-solitaire",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "cpu-match": "node scripts/cpu-match.mjs",
+    "sw": "node ../../packages/puzzle-kit/tools/precache.mjs ."
+  },
+  "portal": {
+    "original": "Peg Solitaire",
+    "aliases": [
+      "ぺぐそりてぃあ",
+      "ペグソリティア",
+      "ペグソリテア",
+      "一人ぼっちゲーム",
+      "ひとりぼっち",
+      "ソリティア",
+      "ハイQ",
+      "Hi-Q"
+    ],
+    "genres": [
+      "パズル"
+    ],
+    "players": [
+      1
+    ],
+    "minutes": 5,
+    "weight": 2
+  },
+  "dependencies": {
+    "netplay-kit": "*",
+    "puzzle-kit": "*"
+  }
+}
