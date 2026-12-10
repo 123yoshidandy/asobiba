@@ -1,6 +1,6 @@
 # ゲームの標準
 
-web-games のゲームは、作った時期と作りがまちまちで、同じ「完成」でも備えているものが違う。この文書は、どのゲームも備えるものを1か所で決める。項目の定義の元はこの文書で、判定は `scripts/standards.mjs`、今の達成状況の表は `node scripts/standards.mjs` が作る（`_site/standards-status.md`。リポジトリには置かない。公開の Job summary にも出る）。
+web-games のゲームは、作った時期と作りがまちまちで、同じ「完成」でも備えているものが違う。この文書は、どのゲームも備えるものを1か所で決める。項目の定義の元はこの文書で、判定は `scripts/standards/`（入口は `scripts/standards.mjs`。rules.mjs が項目と判定、scan.mjs・files.mjs が走査、evaluate.mjs が判定の実行、render.mjs が表の出力）、今の達成状況の表は `node scripts/standards.mjs` が作る（`_site/standards-status.md`。リポジトリには置かない。公開の Job summary にも出る）。
 
 ## 段階
 
@@ -10,7 +10,7 @@ web-games のゲームは、作った時期と作りがまちまちで、同じ�
 | 推奨 | 備えるのがよい | 表に出して、順に直していく。落とさない |
 | ゲームによる | 当てはまるゲームだけが備える | 表に出す。当てはまらないゲームは宣言で n/a にする（宣言がなければ ✗ のまま表に出る）。落とさない |
 
-項目を足したり段階を変えたりするときは、この文書の表と `scripts/standards.mjs` の `ITEMS` を一緒に直す（`scripts/standards.test.mjs` が、id・名前・段階の食い違いを見つける）。
+項目を足したり段階を変えたりするときは、この文書の表と `scripts/standards/rules.mjs` の `ITEMS` を一緒に直す（`scripts/standards.test.mjs` が、id・名前・段階の食い違いを見つける）。
 
 ## 当てはまらない項目の宣言
 

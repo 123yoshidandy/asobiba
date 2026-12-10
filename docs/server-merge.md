@@ -109,6 +109,7 @@ server/
   - `scripts/build-server.mjs` は、esbuild を `--bundle --splitting --platform=node --format=esm --target=node22 --external:@aws-sdk/*`（出力は `server/dist/`、拡張子 `.mjs`、chunk は `server/dist/chunks/`）で動かす
   - `--splitting` でゲームごとに別のファイル（chunk）になり、`import()` したゲームだけが読み込まれる。入口は `server/dist/handler.mjs` のまま（template の `Handler: handler.handler` を変えなくてよい）
   - 束ねた後で、`server/src/game-definition.js` のある全ゲームが chunk になったかを metafile で確かめ、欠けていれば失敗する（CLI の1行ではこれができないので、スクリプトにした）
+  - `scripts/server-inputs.mjs`：metafile から「サーバーが読む入力のファイル」の一覧を出し、`deploy-server.yml` の `on.push.paths`（デプロイの引き金）と突き合わせる。サーバーが読むのに引き金から外れているファイルは「見落とし」（テスト `scripts/server-inputs.test.mjs` が落とす。CI の「Check bundle inputs」は警告だけ）、引き金だがサーバーが読まないファイルは「余分」（`node scripts/server-inputs.mjs --report` で一覧する。画面だけの変更でデプロイが動くだけで、止めはしない）
   - テスト `scripts/server-bundle.test.mjs`：一時フォルダに束ね、偽の `@aws-sdk`（DynamoDB はメモリ、送信は記録だけ）で `handler.mjs` を読み込み、`?game=azul` の接続・部屋づくり（キーが `ROOM#azul#`）・知らないゲームの 400・切断、全ゲームの chunk の読み込みを確かめる（AWS にはつながない）
   - `server/dist/`・`server/.aws-sam/` は `.gitignore` 済み
 - 手元で試すサーバーは、直下の `npm run dev:online`（`scripts/dev-online.mjs`。全ゲームを1つのポートで。`startMultiDevServer`）。前からの7本の `npm run dev:server -w games/<g>` も、切り替えまでは残る
