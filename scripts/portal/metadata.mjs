@@ -1,8 +1,8 @@
 // 入口のページ（ゲームの一覧）の検索・絞り込みに使う、ゲームごとの情報を集める
 // - 人数：公開するコードの export const MIN_PLAYERS・MAX_PLAYERS・PLAYERS・PLAYER_COUNT・PLAYER_COUNTS から取る。
 //   ないときは package.json の portal.players（[2] や [1, 2, 3, 4] のような、遊べる人数の一覧）を使う
-// - オンライン対戦：画面側の netplay-kit の写し（公開するフォルダの js/netplay/）と、サーバーの入口（server/src/handler.js）の両方があるか。
-//   server/src/game-definition.js（ゲームの定義）だけのゲームは、まだ画面から対戦できないので含めない
+// - オンライン対戦：画面側の netplay-kit の写し（公開するフォルダの js/netplay/）と、サーバーの定義（server/src/game-definition.js）の両方があるか。
+//   画面側の写しがなく、server/src/game-definition.js（ゲームの定義）だけのゲームは、まだ画面から対戦できないので含めない
 // - 原題とジャンル：package.json の portal.original と portal.genres に書く（コードからは分からないため）。
 //   portal.aliases（読みや別名）は任意
 // - 遊ぶ時間と難しさ：package.json の portal.minutes と portal.weight に書く（docs/standards.md の portal-meta）
@@ -58,9 +58,9 @@ export const playersFromCode = (dir) => {
     return null;
 };
 
-// オンライン対戦が画面から遊べるか（画面側の写しとサーバーの入口がそろっている。手元のテスト用サーバーでは遊べる）
+// オンライン対戦が画面から遊べるか（画面側の写しとサーバーの定義がそろっている。手元のテスト用サーバーでは遊べる）
 export const hasOnlinePlay = (gameDir, publicDir) => existsSync(join(publicDir, 'js', 'netplay'))
-    && existsSync(join(gameDir, 'server', 'src', 'handler.js'));
+    && existsSync(join(gameDir, 'server', 'src', 'game-definition.js'));
 
 // 配備したサーバーの接続先（js/ の直下のファイルの DEPLOYED_SERVER_URL に書いた wss:// の URL）
 const DEPLOYED_URL = /\bDEPLOYED_SERVER_URL\s*=\s*(['"`])wss:\/\/[^'"`\s]+\1/;

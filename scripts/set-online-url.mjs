@@ -1,8 +1,8 @@
 // まとめたサーバー（web-games-online）の接続先を、全ゲームの画面に書く（docs/server-merge.md の「切り替えの順番」の7）
 // - 新しい形のゲーム：public/js/online-config.js の DEPLOYED_SERVER_URL に、そのままの URL（wss://<API>/prod）を書く
 //   ?game=<名前> は、画面の resolveOnlineServerUrl が付ける
-// - 前からのもの（7本のうち、新しい形に移していない4本）：それぞれの定数（LEGACY_GAMES）に、URL と ?game=<名前> を書く
-//   ただし、サーバーの handler.js が keyPrefix: '<名前>' を渡していないうちは書かない（部屋のキーにゲームの名前が付かず、7本どうしでぶつかりうるため）
+// - 前からのもの（新しい形に移していないもの。LEGACY_GAMES）：それぞれの定数（LEGACY_GAMES）に、URL と ?game=<名前> を書く
+//   ただし、サーバーの handler.js が keyPrefix: '<名前>' を渡していないうちは書かない（部屋のキーにゲームの名前が付かず、前からのものどうしでぶつかりうるため）
 //   書かなかったものは、ファイル・定数・書く値を一覧で出す
 // 使い方: node scripts/set-online-url.mjs <wss://...> [--dry-run]
 //   --dry-run … 書き換えずに、何が変わるかだけを出す

@@ -264,7 +264,7 @@ test('portal.minutes は分数か小さい順の2つ、portal.weight は 1〜5�
 test('人数はコードの export から読み、オンライン対戦は画面とサーバーの両方があるときだけとし、portal の情報が足りなければ errors に入れる', () => {
     const dir = mkdtempSync(join(tmpdir(), 'portal-'));
     try {
-        // online：画面側の js/netplay/ とサーバーの server/src/handler.js を置く。definition：ゲームの定義だけを置く
+        // online：画面側の js/netplay/ とサーバーの server/src/game-definition.js を置く。definition：ゲームの定義だけを置く
         const make = (name, pkg, code, { online = false, definition = false, deployed = online } = {}) => {
             mkdirSync(join(dir, name, 'public', 'js'), { recursive: true });
             writeFileSync(join(dir, name, 'package.json'), JSON.stringify(pkg));
@@ -273,7 +273,7 @@ test('人数はコードの export から読み、オンライン対戦は画面
             if (definition) writeFileSync(join(dir, name, 'server', 'src', 'game-definition.js'), '');
             if (online) {
                 mkdirSync(join(dir, name, 'public', 'js', 'netplay'));
-                writeFileSync(join(dir, name, 'server', 'src', 'handler.js'), '');
+                writeFileSync(join(dir, name, 'server', 'src', 'game-definition.js'), '');
                 writeFileSync(join(dir, name, 'public', 'js', 'online-config.js'), deployed
                     ? "export const DEPLOYED_SERVER_URL = 'wss://example.execute-api.ap-northeast-1.amazonaws.com/prod';"
                     : "export const DEPLOYED_SERVER_URL = ''; // デプロイしたら書く");
