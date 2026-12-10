@@ -1,6 +1,6 @@
 # ゲームの標準
 
-web-games のゲームは、作った時期と作りがまちまちで、同じ「完成」でも備えているものが違う。この文書は、どのゲームも備えるものを1か所で決める。項目の定義の元はこの文書で、判定は `scripts/standards.mjs`、今の達成状況は [standards-status.md](standards-status.md)（スクリプトが作る）にある。
+web-games のゲームは、作った時期と作りがまちまちで、同じ「完成」でも備えているものが違う。この文書は、どのゲームも備えるものを1か所で決める。項目の定義の元はこの文書で、判定は `scripts/standards.mjs`、今の達成状況の表は `node scripts/standards.mjs` が作る（`_site/standards-status.md`。リポジトリには置かない。公開の Job summary にも出る）。
 
 ## 段階
 
@@ -30,7 +30,7 @@ web-games のゲームは、作った時期と作りがまちまちで、同じ�
 - `requires` のある項目（下の表の「判定の方法」に「◯◯ が n/a なら n/a」と書いたもの）は、もとの項目を宣言すれば自動で n/a になる。たとえば `cpu` を宣言すれば、`cpu-level`・`cpu-rng`・`cpu-match` も n/a になる
 - 宣言がなくても、判定の条件で n/a になる項目がある（Google Fonts を使わないゲームの `offline-font`、landscape でないゲームの `rotate` など。表に書いた）
 
-今の宣言の一覧は [standards-status.md](standards-status.md) の「宣言」の節にある。宣言と一緒に、宣言がなかったときの判定も出すので、✓ になっている宣言は外せる。
+今の宣言の一覧は、達成状況の表（`node scripts/standards.mjs`）の「宣言」の節にある。宣言と一緒に、宣言がなかったときの判定も出すので、✓ になっている宣言は外せる。
 
 例外として決めているもの：
 
@@ -107,7 +107,7 @@ web-games のゲームは、作った時期と作りがまちまちで、同じ�
 ## 表を作り直す
 
 ```bash
-node scripts/standards.mjs                  # docs/standards-status.md を作り直す（判定日は入れない。同じファイルなら同じ表になる）
+node scripts/standards.mjs                  # 表を _site/standards-status.md に作る（コミットしない。判定日は入れない。同じファイルなら同じ表になる）
 node scripts/standards.mjs --check          # 必須の項目が欠けているゲームと、宣言の誤りを出す（あれば終了コード1）
 node scripts/standards.mjs --check abalone  # ゲームを指定して確かめる
 node --test scripts/standards.test.mjs      # 判定と宣言の読み方のテスト

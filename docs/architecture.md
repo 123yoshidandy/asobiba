@@ -4,7 +4,7 @@
 
 ## 全体の構成
 
-web-games（GitHub では asobiba）は、ブラウザで遊ぶゲームを `games/` に並べた npm workspaces のモノレポ（ゲームの一覧・本数は [standards-status.md](standards-status.md)）。
+web-games（GitHub では asobiba）は、ブラウザで遊ぶゲームを `games/` に並べた npm workspaces のモノレポ（ゲームの一覧・本数は `games/` を見る。標準の達成状況の表は `node scripts/standards.mjs` で作る）。
 
 | 場所 | 中身 |
 |---|---|
@@ -136,7 +136,7 @@ games/azul/
    node scripts/layout-check.mjs <名前>
    ```
 
-8. **登録。** 一覧のページと公開に、ゲームの一覧への登録はいらない。`scripts/build-site.mjs` が `games/*/package.json` のあるフォルダをすべて拾う。`node scripts/standards.mjs` で `docs/standards-status.md` を作り直し、main にコミットすると、`pages.yml` が公開する。オンライン対戦は、サーバーの配備のあと `online-config.js` の `DEPLOYED_SERVER_URL` に接続先を書く（空のあいだは、公開したページに「オンラインで遊ぶ」が出ない）
+8. **登録。** 一覧のページと公開に、ゲームの一覧への登録はいらない。`scripts/build-site.mjs` が `games/*/package.json` のあるフォルダをすべて拾う。main にコミットすると、`pages.yml` が公開する（標準の達成状況の表は、その Job summary に出る）。オンライン対戦は、サーバーの配備のあと `online-config.js` の `DEPLOYED_SERVER_URL` に接続先を書く（空のあいだは、公開したページに「オンラインで遊ぶ」が出ない）
 
 ## ゲーム固有の設計メモ
 

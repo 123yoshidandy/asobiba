@@ -2,9 +2,10 @@
 // - 判定は静的な文字列の検査（ブラウザで動かして確かめるものではない）。項目の定義と判定の方法は docs/standards.md が元
 // - 当てはまらない項目は、ゲームの package.json に理由付きで宣言する（"standards": { "skip": { "<id>": "理由" } }）
 // 使い方:
-//   node scripts/standards.mjs                     docs/standards-status.md（全ゲーム × 項目の表）を作り直す
+//   node scripts/standards.mjs                     全ゲーム × 項目の表を _site/standards-status.md に作る（生成物。コミットしない）
+//   node scripts/standards.mjs --stdout            同じ表を標準出力に出す（CI の Job summary 用）
 //   node scripts/standards.mjs --check [ゲーム…]    必須の項目が欠けていれば一覧を出し、終了コード1（ゲームを省くと全部）
-import { readdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { readdirSync, readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
 import { join, dirname, basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gameMetadata, hasOnlinePlay } from './portal/metadata.mjs';
@@ -389,7 +390,7 @@ export const requiredProblems = (evaluations) => evaluations.flatMap(({ game, re
 
 export const checkRequired = (gamesDir, games) => requiredProblems(evaluateGames(gamesDir, games));
 
-// ---- docs/standards-status.md の組み立て
+// ---- 達成状況の表（_site/standards-status.md）の組み立て
 
 const gapsOf = (evaluation, level) => ITEMS.filter((item) => item.level === level && evaluation.results[item.id] === NG).map((item) => item.id);
 const countOf = (evaluations, id, value) => evaluations.filter((e) => e.results[id] === value).length;
@@ -403,7 +404,7 @@ export const renderStatus = (evaluations) => {
     push(
         '# 標準の達成状況',
         '',
-        '`node scripts/standards.mjs` で作る表です（手で直さない）。項目の定義・判定の方法・宣言の書き方は [standards.md](standards.md) にあります。',
+        '`node scripts/standards.mjs` で作る表です（手で直さない）。項目の定義・判定の方法・宣言の書き方は docs/standards.md にあります。',
         '',
         `- ✓：満たしている／✗：満たしていない／n/a：当てはまらない（ゲームの package.json の宣言か、判定の条件で決まる）`,
         '- 判定はファイルの文字列を見るだけなので、誤ることがあります。誤りに気づいたら、判定（scripts/standards.mjs）か宣言を直します',
@@ -482,13 +483,18 @@ const main = () => {
         console.log(`${targets.length} 本とも、標準の必須の項目を満たしています`);
         return;
     }
+    if (args.length === 1 && args[0] === '--stdout') {
+        process.stdout.write(renderStatus(evaluateGames(gamesDir)));
+        return;
+    }
     if (args.length > 0) {
-        console.error('使い方: node scripts/standards.mjs [--check [ゲーム…]]');
+        console.error('使い方: node scripts/standards.mjs [--check [ゲーム…] | --stdout]');
         process.exit(1);
     }
     const evaluations = evaluateGames(gamesDir);
-    writeFileSync(join(root, 'docs', 'standards-status.md'), renderStatus(evaluations));
-    console.log(`docs/standards-status.md を作りました（${evaluations.length} 本 × ${ITEMS.length} 項目）`);
+    mkdirSync(join(root, '_site'), { recursive: true });
+    writeFileSync(join(root, '_site', 'standards-status.md'), renderStatus(evaluations));
+    console.log(`_site/standards-status.md を作りました（${evaluations.length} 本 × ${ITEMS.length} 項目）`);
 };
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) main();

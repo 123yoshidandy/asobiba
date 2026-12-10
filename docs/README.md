@@ -23,7 +23,6 @@ web-games（あそびば）の開発の文書。ゲームを足す・直すと�
 | [mobile-and-layout.md](mobile-and-layout.md) | スマホ対応（ズームとスクロール・縦横・PWA・タップ）、見た目と文言の指針、layout-check の見方 |
 | [testing.md](testing.md) | ゲームのテスト、標準・ゲームをまたぐ確認、ヘッドレス Chrome での確かめ、online-e2e、CI（Test・Layout Check・Pages・Deploy Server） |
 | [standards.md](standards.md) | ゲームの標準。全ゲームが備える項目の定義・判定の方法・宣言の書き方、画面の検査の決まり |
-| [standards-status.md](standards-status.md) | 標準の達成状況の表（`node scripts/standards.mjs` が作る。手で直さない） |
 | [server-merge.md](server-merge.md) | オンライン対戦のサーバーを1つにまとめた経緯と、AWS の手順・コマンド、部屋をゲームに縛らない設計 |
 | [user-stats.md](user-stats.md) | 利用者ごとの記録（名前だけのログイン）、遊んだ履歴、お気に入り、記録の API |
 | [feedback.md](feedback.md) | GitHub のアカウントなしで要望・不具合を送る仕組みと、準備の手順 |

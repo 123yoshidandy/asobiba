@@ -12,7 +12,7 @@
   - `motion`・`random`・`pwa`・`help-tabs`・`clock`・`puzzle-kit` … 動き・シード付きの乱数・service worker・遊び方のタブ・対局時計・論理パズルの部品（[docs/architecture.md](docs/architecture.md) の「共通部品の写し」）
 - `server/` … オンライン対戦と記録などのサーバー（AWS SAM）。全ゲームで1つ
 - `scripts/` … テストや公開、決まりと画面の検査の道具
-- `docs/` … 開発の文書。ゲームを足す・直すときに読むものは、[docs/README.md](docs/README.md) から選べます（ゲームの標準は [standards.md](docs/standards.md)・[standards-status.md](docs/standards-status.md)）
+- `docs/` … 開発の文書。ゲームを足す・直すときに読むものは、[docs/README.md](docs/README.md) から選べます（ゲームの標準は [standards.md](docs/standards.md)）
 
 ## 使い方
 
@@ -30,10 +30,10 @@ node --test "scripts/**/*.test.mjs"  # 直下のスクリプトのテスト（�
 
 ## ゲームの標準
 
-全ゲームの完成度をそろえるための項目（タイトル画面・遊び方・サウンドの ON/OFF・PWA のテストなど）を [docs/standards.md](docs/standards.md) に、各ゲームの達成状況の表を [docs/standards-status.md](docs/standards-status.md) にまとめています。ゲームを足したり直したりしたら、標準を満たすようにします。
+全ゲームの完成度をそろえるための項目（タイトル画面・遊び方・サウンドの ON/OFF・PWA のテストなど）を [docs/standards.md](docs/standards.md) に、各ゲームの達成状況の表は `node scripts/standards.mjs` で作れます（`_site/standards-status.md`。リポジトリには置かず、公開（pages.yml）の Job summary にも出ます）。ゲームを足したり直したりしたら、標準を満たすようにします。
 
 ```sh
-node scripts/standards.mjs                  # docs/standards-status.md を作り直す（手で直さない）
+node scripts/standards.mjs                  # 達成状況の表を _site/standards-status.md に作る（生成物。コミットしない）
 node scripts/standards.mjs --check katan    # 必須の項目が欠けていれば一覧を出し、終了コード1（ゲームを省くと全部）
 ```
 

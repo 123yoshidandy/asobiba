@@ -42,7 +42,7 @@
 ## 標準と、ゲームをまたぐ確認
 
 - `standards.mjs --check` は、必須の項目の欠けと宣言の誤りを1行ずつ出し、あれば終了コード 1。判定はファイルの文字列を見るだけなので、誤ることがある（誤りは判定か宣言を直す）
-- ゲームを直したら、`node scripts/standards.mjs` で `docs/standards-status.md` を作り直して、一緒にコミットする（表は手で直さない）
+- 標準の達成状況の表は生成物で、コミットしない。見たいときは `node scripts/standards.mjs`（`_site/standards-status.md`）。公開（pages.yml）の Job summary にも出る
 - `check-games.mjs` は、service worker のキャッシュの名前と localStorage の名前の頭がゲームどうしで重ならないこと、ほかのゲームのキャッシュを消さないこと、入口の情報（人数・原題・ジャンル）、共通の部品（lock を持つ全部品）の写しが元と同じこと、標準の必須の項目を見る
 
 ## ヘッドレス Chrome での画面の確かめ

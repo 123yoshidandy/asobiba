@@ -26,6 +26,10 @@ jobs:
       # ゲームをまたいだ確認（標準の必須の項目は test.yml で見て、公開は止めない）
       - name: Check games
         run: node scripts/check-games.mjs --skip-standards
+      # 標準の達成状況の表を Job summary に出す（リポジトリには置かない。公開は止めない）
+      - name: Standards status
+        run: node scripts/standards.mjs --stdout >> "$GITHUB_STEP_SUMMARY"
+        continue-on-error: true
       # 公開するファイルを _site/ に集める
       - name: Build site
         run: node scripts/build-site.mjs
