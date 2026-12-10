@@ -1,0 +1,19 @@
+{
+    "name": "ブタ",
+    "short_name": "ブタ",
+    "description": "順番に札を出して、絵札が出たら相手に札を返させるトランプのゲーム（ベガー・マイ・ネイバー）。2〜3人で、自動で眺めても、1枚ずつ進めても遊べます",
+    "lang": "ja",
+    "start_url": "./",
+    "scope": "./",
+    "display": "fullscreen",
+    "display_override": ["fullscreen", "standalone"],
+    "orientation": "any",
+    "background_color": "#1d2a22",
+    "theme_color": "#2f3b2c",
+    "icons": [
+        { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+        { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+        { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+        { "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+    ]
+}

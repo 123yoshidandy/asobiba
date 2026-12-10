@@ -1,0 +1,37 @@
+{
+  "name": "beggar-my-neighbour",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "sim": "node scripts/sim.mjs"
+  },
+  "portal": {
+    "original": "Beggar My Neighbour",
+    "aliases": [
+      "ブタ",
+      "ベガー",
+      "トランプ"
+    ],
+    "genres": [
+      "カードゲーム"
+    ],
+    "players": [
+      2,
+      3
+    ],
+    "minutes": 5,
+    "weight": 1
+  },
+  "standards": {
+    "skip": {
+      "cpu": "出す札も、取る札も、ルールで決まっていて、選ぶ手がない。ローカルの相手は、自分の番が来たら自動でめくる席で、強さの差がない",
+      "undo": "札の順は決まっていて選ぶ手がない。戻しても同じ札が出るだけで、1手戻す意味がない",
+      "hint": "選ぶ手がないので、おすすめの手がない"
+    }
+  },
+  "dependencies": {
+    "netplay-kit": "*"
+  }
+}
