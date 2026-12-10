@@ -1,0 +1,38 @@
+{
+  "name": "killer-sudoku",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "cpu-match": "node scripts/cpu-match.mjs",
+    "sw": "node ../../packages/puzzle-kit/tools/precache.mjs ."
+  },
+  "portal": {
+    "original": "Killer Sudoku",
+    "aliases": [
+      "キラーナンプレ",
+      "きらーなんぷれ",
+      "キラーサドク",
+      "きらーさどく",
+      "キラー数独",
+      "きらーすうどく",
+      "ナンプレ",
+      "Sudoku",
+      "Killer",
+      "Samunamupure"
+    ],
+    "genres": [
+      "パズル"
+    ],
+    "players": [
+      1
+    ],
+    "minutes": 15,
+    "weight": 3
+  },
+  "dependencies": {
+    "netplay-kit": "*",
+    "puzzle-kit": "*"
+  }
+}

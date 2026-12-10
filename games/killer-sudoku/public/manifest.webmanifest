@@ -1,0 +1,42 @@
+{
+    "name": "キラーナンプレ",
+    "short_name": "キラーナンプレ",
+    "description": "ナンプレに「ケージ」の合計が加わった一人用の数字パズル（キラーサドク）。点線で囲んだ数字の合計が角の数字になり、答えは1つ。やさしい6×6・ふつう9×9・むずかしい9×9（数字なし）。ステージ・今日のパズル・タイムアタックつき",
+    "lang": "ja",
+    "start_url": "./",
+    "scope": "./",
+    "display": "fullscreen",
+    "orientation": "any",
+    "display_override": [
+        "fullscreen",
+        "standalone"
+    ],
+    "background_color": "#f4efe4",
+    "theme_color": "#f4efe4",
+    "icons": [
+        {
+            "src": "icon-192.png",
+            "sizes": "192x192",
+            "type": "image/png",
+            "purpose": "any"
+        },
+        {
+            "src": "icon-512.png",
+            "sizes": "512x512",
+            "type": "image/png",
+            "purpose": "any"
+        },
+        {
+            "src": "icon-maskable-512.png",
+            "sizes": "512x512",
+            "type": "image/png",
+            "purpose": "maskable"
+        },
+        {
+            "src": "favicon.svg",
+            "sizes": "any",
+            "type": "image/svg+xml",
+            "purpose": "any"
+        }
+    ]
+}
