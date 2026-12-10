@@ -1,0 +1,289 @@
+/**
+ * ドミノ（ダブルシックスのブロックドミノ）のゲームの進行
+ * DOM に依存しないので、ブラウザ・テスト・オンライン対戦のサーバーのどこでも動く
+ * 受け付けた操作を commands に記録し、Game.replay で同じゲームを再現できる（配り方はシードから決まる）
+ *
+ * 牌は「小さい目＋大きい目」の2文字（例：'35'・'66'・'04'）。目は 0（空白）〜6。全部で28枚
+ * 席は時計回りに 0→1→2→3
+ *
+ * ルール（ブロックゲーム：山札から引かない）
+ * - 2〜4人。28枚から、1人に7枚ずつ配る（残りは使わない）
+ * - 配られた牌のうち、いちばん大きいダブル（66・55・…）を持っている人から始め、その牌を出す
+ *   ダブルを持っている人がいなければ、目の合計がいちばん大きい牌（同じなら大きいほうの目が大きい牌）を持っている人から
+ * - 場は1本の列。手番では、列の左右どちらかの端の目と同じ目の牌を、その端につなげて1枚出す
+ * - 出せる牌がなければパス（自動で進む）。出せる牌があるときはパスできない
+ * - 手札がなくなった人がいたら、その人の勝ちで終わり
+ * - 全員が続けてパスして、だれも出せなくなったら「詰まり」で終わり。手札の目の合計（残りの点）が少ない人の勝ち
+ *
+ * 順位：手札を出し切った人が1位。それ以外は、残りの点が少ない順（同点は同じ順位）
+ * 同点で1位が並んだら、その人たちみんなが勝ち（全員が同点なら引き分け）
+ */
+
+import { createRandom, shuffle } from './random.js';
+
+export const MIN_PLAYERS = 2;
+export const MAX_PLAYERS = 4;
+export const HAND_SIZE = 7;
+export const MAX_PIP = 6;
+const MAX_LOGS = 200;
+const MAX_EVENTS = 30;
+// 操作の種類ごとに、記録する項目（side：L＝列の左端、R＝右端）
+export const COMMAND_FIELDS = { play: ['tile', 'side'] };
+
+export const TILES = Array.from({ length: MAX_PIP + 1 }, (_, a) => Array.from({ length: MAX_PIP + 1 - a }, (_, i) => `${a}${a + i}`)).flat();
+export const isTile = (tile) => typeof tile === 'string' && TILES.includes(tile);
+export const pipsOf = (tile) => [Number(tile[0]), Number(tile[1])];
+export const tileOf = (a, b) => (a <= b ? `${a}${b}` : `${b}${a}`);
+export const isDouble = (tile) => tile[0] === tile[1];
+export const pointsOf = (tile) => Number(tile[0]) + Number(tile[1]);
+export const handPoints = (hand) => hand.reduce((sum, tile) => sum + pointsOf(tile), 0);
+
+// 手札の並び（小さい順）
+export const sortTiles = (tiles) => [...tiles].sort((x, y) => TILES.indexOf(x) - TILES.indexOf(y));
+
+// 列の両端の目 [左, 右]。まだ何もなければ null
+export function endsOf(table) {
+    return table.length === 0 ? null : [table[0].a, table[table.length - 1].b];
+}
+
+// 牌 tile を列の side 側につなげたときの、列の中の向き（a：左側の目、b：右側の目）。つながらなければ null
+export function orient(table, tile, side) {
+    const [x, y] = pipsOf(tile);
+    const ends = endsOf(table);
+    if (!ends) return { tile, a: x, b: y };
+    if (side === 'R') {
+        if (x === ends[1]) return { tile, a: x, b: y };
+        if (y === ends[1]) return { tile, a: y, b: x };
+        return null;
+    }
+    if (y === ends[0]) return { tile, a: x, b: y };
+    if (x === ends[0]) return { tile, a: y, b: x };
+    return null;
+}
+
+// 手札から、今できること：[{ tile, side }]。first：まだ何もない列に最初に出す牌（決まっていなければ手札のどれでも）
+export function legalMoves(hand, table, first = null) {
+    if (table.length === 0) {
+        return (first ? hand.filter(tile => tile === first) : hand).map(tile => ({ tile, side: 'R' }));
+    }
+    const moves = [];
+    for (const tile of new Set(hand)) {
+        for (const side of ['L', 'R']) {
+            if (orient(table, tile, side)) moves.push({ tile, side });
+        }
+    }
+    return moves;
+}
+
+// 手札の中で、最初に出す牌（いちばん大きいダブル。なければ、目の合計がいちばん大きい牌）
+export function openingTile(hand) {
+    const doubles = hand.filter(isDouble);
+    if (doubles.length > 0) return doubles.reduce((best, tile) => (pointsOf(tile) > pointsOf(best) ? tile : best));
+    return hand.reduce((best, tile) => {
+        const key = (t) => pointsOf(t) * 10 + Number(t[1]);
+        return key(tile) > key(best) ? tile : best;
+    });
+}
+
+export default class Game {
+    // players: [{ name, isCPU }]、options: { seed, level }
+    constructor(players, options = {}) {
+        if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new Error(`人数は${MIN_PLAYERS}〜${MAX_PLAYERS}人です`);
+        const seed = (options.seed ?? Math.floor(Math.random() * 2 ** 32)) >>> 0;
+        this.options = { seed };
+        if (options.level !== undefined) this.options.level = String(options.level); // CPU の強さ（オンライン対戦で、部屋の設定を残す）
+        this.random = createRandom(seed);
+        this.players = players.map((p, id) => ({
+            id, name: String(p.name ?? `プレイヤー${id + 1}`), isCPU: !!p.isCPU,
+            hand: [], missing: [], status: 'play', rank: null, points: null // status：play（遊んでいる）・out（出し切った）・stuck（詰まりで終わった）
+        }));
+        this.phase = 'play';         // play：遊んでいる / end：終わり
+        this.table = [];             // 場の列：[{ tile, a, b }]（a：左側の目、b：右側の目）
+        this.opener = null;          // 最初に出す牌
+        this.turn = null;
+        this.passStreak = 0;         // 続けてパスした人の数
+        this.reason = null;          // 終わり方：out（出し切った）・blocked（詰まり）
+        this.winners = [];
+        this.result = null;          // 終わったら { standings: [{ seat, rank }], reason }
+        this.commands = [];
+        this.logs = [];
+        this.events = [];
+        this.eventSeq = 0;
+        this.lastError = null;
+        this.deal();
+    }
+
+    isOver() {
+        return this.phase === 'end';
+    }
+
+    // 今操作が必要な人
+    actors() {
+        return this.phase === 'play' ? [this.turn] : [];
+    }
+
+    // seat の人が今できること（手番でなければ何もない）
+    legalFor(seat) {
+        if (this.phase !== 'play' || seat !== this.turn) return { moves: [] };
+        return { moves: legalMoves(this.players[seat].hand, this.table, this.opener) };
+    }
+
+    // playerId のプレイヤーの操作を受け付ける。受け付けたら true、できなければ lastError に理由を入れて false
+    // 断る操作は状態を変えない（判定をすべて先に行い、受け付けが決まってから変える）
+    applyCommand(playerId, command) {
+        this.lastError = null;
+        if (this.phase === 'end') return this.fail('ゲームは終わっています');
+        if (!this.players[playerId]) return this.fail('参加していません');
+        if (!command || typeof command !== 'object' || !Object.hasOwn(COMMAND_FIELDS, command.type)) return this.fail('今はその操作はできません');
+        if (playerId !== this.turn) return this.fail('あなたの番ではありません');
+        if (!this.play(playerId, command)) return false;
+        const recorded = { type: command.type };
+        COMMAND_FIELDS[command.type].forEach(key => { recorded[key] = command[key]; });
+        this.commands.push({ playerId, command: recorded });
+        return true;
+    }
+
+    // { type: 'play', tile, side }：手番の人が1枚、列の side（L：左端・R：右端）につなげる
+    play(seat, { tile, side }) {
+        const player = this.players[seat];
+        if (!isTile(tile) || !player.hand.includes(tile)) return this.fail('持っていない牌です');
+        if (side !== 'L' && side !== 'R') return this.fail('置く側を選んでください');
+        if (this.table.length === 0) {
+            if (tile !== this.opener) return this.fail(`最初は ${tileText(this.opener)} を出します`); // 最初の1枚は、どちら側でもよい
+        } else if (!this.legalFor(seat).moves.some(m => m.tile === tile && m.side === side)) {
+            return this.fail('列の端の目とつながっていません');
+        }
+        const first = this.table.length === 0;
+        const entry = orient(this.table, tile, side);
+        player.hand.splice(player.hand.indexOf(tile), 1);
+        if (side === 'L' && !first) this.table.unshift(entry);
+        else this.table.push(entry);
+        this.passStreak = 0;
+        this.emit({ type: 'play', seat, tile, side, a: entry.a, b: entry.b, first });
+        this.log(first ? `${player.name}：${tileText(tile)} から始める` : `${player.name}：${tileText(tile)} を${side === 'L' ? '左' : '右'}に`);
+        if (player.hand.length === 0) this.endGame('out', seat);
+        else this.advance(seat);
+        return true;
+    }
+
+    // ---- 進行 ----
+
+    deal() {
+        const tiles = shuffle([...TILES], this.random);
+        this.players.forEach(p => { p.hand = sortTiles(tiles.splice(0, HAND_SIZE)); });
+        const candidates = this.players.map(p => openingTile(p.hand));
+        // いちばん大きいダブル（なければ、いちばん大きい牌）を持っている人から
+        const key = (t) => (isDouble(t) ? 1000 : 0) + pointsOf(t) * 10 + Number(t[1]);
+        let first = 0;
+        candidates.forEach((tile, seat) => { if (key(tile) > key(candidates[first])) first = seat; });
+        this.opener = candidates[first];
+        this.turn = first;
+        this.emit({ type: 'deal', first, opener: this.opener });
+        this.log(`${this.players[first].name}から始めます`);
+    }
+
+    // seat の次の人へ手番を移す
+    advance(seat) {
+        this.settle((seat + 1) % this.players.length);
+    }
+
+    // seat の番を始める。出せる牌がなければパスして次の人へ。全員が続けてパスしたら、詰まりで終わり
+    settle(seat) {
+        for (let guard = 0; guard <= this.players.length; guard++) {
+            this.turn = seat;
+            const player = this.players[seat];
+            if (legalMoves(player.hand, this.table, this.opener).length > 0) return;
+            const ends = endsOf(this.table);
+            ends.forEach(pip => { if (!player.missing.includes(pip)) player.missing.push(pip); });
+            player.missing.sort((x, y) => x - y);
+            this.passStreak++;
+            this.emit({ type: 'pass', seat });
+            this.log(`${player.name}：パス（出せる牌がない）`);
+            if (this.passStreak >= this.players.length) return this.endGame('blocked', null);
+            seat = (seat + 1) % this.players.length;
+        }
+    }
+
+    endGame(reason, outSeat) {
+        this.reason = reason;
+        this.players.forEach(p => {
+            p.points = handPoints(p.hand);
+            p.status = p.id === outSeat ? 'out' : 'stuck';
+        });
+        // 出し切った人は、残りの点が0でも、ほかの人より上
+        const key = (p) => (p.id === outSeat ? -1 : p.points);
+        this.players.forEach(p => { p.rank = 1 + this.players.filter(q => key(q) < key(p)).length; });
+        this.phase = 'end';
+        this.turn = null;
+        this.winners = this.players.filter(p => p.rank === 1).map(p => p.id);
+        this.result = { standings: this.ranking(), reason };
+        if (reason === 'blocked') this.log('どの牌も出せなくなりました（詰まり）');
+        this.emit({ type: 'end', ranking: this.ranking(), reason });
+        this.log(`${this.winners.map(id => this.players[id].name).join('と')}の勝ちです`);
+    }
+
+    // 順位（[{ seat, rank }]、上から）。終わるまでは空
+    ranking() {
+        return this.players.filter(p => p.rank !== null).map(p => ({ seat: p.id, rank: p.rank })).sort((a, b) => a.rank - b.rank || a.seat - b.seat);
+    }
+
+    // ---- 道具 ----
+
+    // 全員に見せてよい状態（イベントに付けて、画面がその時点の様子を描けるようにする）
+    // 残りの牌（remaining）は、終わってから全員に見せる
+    publicState() {
+        const over = this.phase === 'end';
+        return {
+            phase: this.phase,
+            turn: this.turn,
+            table: this.table.map(entry => ({ ...entry })),
+            ends: endsOf(this.table),
+            passStreak: this.passStreak,
+            reason: this.reason,
+            players: this.players.map(p => ({
+                id: p.id, name: p.name, isCPU: p.isCPU, count: p.hand.length,
+                missing: [...p.missing], status: p.status, rank: p.rank, points: p.points,
+                remaining: over ? [...p.hand] : []
+            }))
+        };
+    }
+
+    // hands は、その時点の全員の手札（ビューを作るときに、本人の分だけを残す）
+    emit(event) {
+        this.events.push({ seq: ++this.eventSeq, ...event, state: this.publicState(), hands: this.players.map(p => [...p.hand]) });
+        if (this.events.length > MAX_EVENTS) this.events.splice(0, this.events.length - MAX_EVENTS);
+    }
+
+    log(text) {
+        this.logs.push(text);
+        if (this.logs.length > MAX_LOGS) this.logs.splice(0, this.logs.length - MAX_LOGS);
+    }
+
+    fail(message) {
+        this.lastError = message;
+        return false;
+    }
+
+    // 保存する形（参加者・設定・操作の記録）。オンライン対戦のサーバーもこの形で保存する
+    persist() {
+        return {
+            players: this.players.map(p => ({ name: p.name, isCPU: p.isCPU })),
+            options: { ...this.options },
+            commands: structuredClone(this.commands)
+        };
+    }
+
+    // 操作の記録から同じゲームを作り直す
+    static replay(players, options, commands) {
+        const game = new Game(players, options);
+        commands.forEach(({ playerId, command }, index) => {
+            if (!game.applyCommand(playerId, command)) {
+                throw new Error(`操作 ${index} を再現できませんでした: ${game.lastError}`);
+            }
+        });
+        return game;
+    }
+}
+
+// ログに書く牌の名前（3-5 など）
+export const tileText = (tile) => `${tile[0]}-${tile[1]}`;

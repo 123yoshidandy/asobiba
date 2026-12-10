@@ -1,0 +1,615 @@
+/**
+ * 画面（タイトル・ゲーム・結果・履歴・遊び方）
+ * 画面はビューだけを見て描く。操作は controller.send() に送る
+ *
+ * 届いたイベントを順に再生して見せる（各イベントには、その時点の全員に見せてよい状態と、自分の手札が付いている）
+ * 場は、牌の列（左端から右端へ、折り返しながら並べる）。ほかの人の席は上に横に並べ、自分の手札は下に立てて置く
+ */
+
+import { tileText, handPoints } from './game.js';
+import { LEVELS, normalizeLevel, suggestFromView } from './cpu-player.js';
+import { music } from './music.js';
+import { NetplayLobby } from './netplay/netplay-lobby.js';
+import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-stats.js';
+import { getServerUrl } from './online-config.js';
+import LocalGameController, { loadSavedGame, clearSavedGame } from './game-controller.js';
+import { renderHelpPictures } from './help-pictures.js';
+import { tileHtml, endHtml, startHtml, backHtml } from './art.js';
+import { fly, rectOf, reducedMotion } from './animator.js';
+import * as Motion from './motion/motion.js';
+
+const GAME = 'dominoes';
+const SETTINGS_KEY = 'dominoes.settings';
+const CPU_NAMES = ['ハル', 'ナツ', 'アキ'];
+const COUNTS = { 2: '2人', 3: '3人', 4: '4人' };
+// 再生の間（ミリ秒）
+const STEP_MS = { deal: 650, play: 560, pass: 850 };
+const SIDE_NAMES = { L: '左', R: '右' };
+
+const $ = (selector) => document.querySelector(selector);
+const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+
+function loadSettings() {
+    try {
+        const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
+        return { count: [2, 3, 4].includes(saved.count) ? saved.count : 4, level: normalizeLevel(saved.level) };
+    } catch {
+        return { count: 4, level: 'normal' };
+    }
+}
+
+function saveSettings(settings) {
+    try {
+        localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+    } catch { /* 保存できない環境でも遊べるようにする */ }
+}
+
+const options = (map) => Object.entries(map).map(([value, label]) => ({ value, label }));
+
+export default class UI {
+    constructor() {
+        this.settings = loadSettings();
+        this.controller = null;
+        this.view = null;
+        this.display = null;    // 画面に描いている状態（再生の途中ではビューより遅れている）
+        this.queue = [];        // まだ再生していないイベント
+        this.timer = null;
+        this.lastSeq = 0;
+        this.picked = null;     // 出すために選んだ牌
+        this.hint = null;
+        // オンライン対戦（入口とロビーは netplay-lobby.js の画面）
+        this.online = new NetplayLobby({
+            title: 'ドミノ',
+            game: GAME,
+            serverUrl: getServerUrl(),
+            cpuStepDelayMs: 900,
+            minPlayers: 2,
+            maxPlayers: 4,
+            settings: [
+                { key: 'level', label: 'CPU の強さ', options: options(LEVELS) }
+            ],
+            onStart: (controller) => this.beginGame(controller),
+            onUpdate: () => this.onUpdate(),
+            onError: (message) => {
+                music.play('error');
+                this.toast(message);
+            },
+            onExit: () => {
+                this.controller = null;
+                this.showTitle();
+            }
+        });
+        this.bindStatic();
+        this.renderTitleArt();
+        renderHelpPictures($('#help'));
+    }
+
+    // ---- 画面の切り替え ----
+
+    showTitle() {
+        this.stopGame();
+        $('#screen-game').hidden = true;
+        $('#screen-title').hidden = false;
+        $('#resume').hidden = !loadSavedGame();
+        $('#online-button').hidden = !this.online.available;
+        this.renderSetup();
+    }
+
+    startGame(setup) {
+        let controller;
+        try {
+            controller = new LocalGameController(setup, {
+                onUpdate: () => this.onUpdate(),
+                onError: (message) => {
+                    music.play('error');
+                    this.toast(message);
+                }
+            });
+        } catch (error) {
+            // 保存が壊れていたら消して、タイトルに戻る
+            console.error(error);
+            clearSavedGame();
+            this.showTitle();
+            return;
+        }
+        this.beginGame(controller);
+    }
+
+    // ローカル対戦とオンライン対戦で同じ：前の対戦の表示を消して、コントローラーのビューを描く
+    beginGame(controller) {
+        if (this.controller !== controller) this.stopGame();
+        else document.querySelectorAll('dialog[open]').forEach(d => d.close());
+        this.controller = controller;
+        this.hint = null;
+        this.picked = null;
+        this.queue = [];
+        this.couldAct = false;
+        this.view = this.controller.getView();
+        this.lastSeq = this.view.events.at(-1)?.seq ?? 0; // 始めた時点までの出来事は再生しない
+        this.display = this.fromView(this.view);
+        $('#screen-title').hidden = true;
+        $('#screen-game').hidden = false;
+        this.render();
+        this.dealIn();
+        this.afterIdle();
+        if (!this.controller.isOnline) this.controller.scheduleCpu();
+    }
+
+    // オンライン対戦は、確かめてから部屋を出る（抜けた席は CPU が引き継ぐ）
+    goHome() {
+        if (this.controller?.isOnline) return this.online.confirmLeave();
+        this.showTitle();
+    }
+
+    newGame() {
+        const { count, level } = this.settings;
+        const players = [{ name: currentUser() || 'あなた', isCPU: false }, ...CPU_NAMES.slice(0, count - 1).map(name => ({ name, isCPU: true }))];
+        this.startGame({ players, options: {}, level });
+    }
+
+    stopGame() {
+        this.controller?.stop();
+        this.controller = null;
+        clearTimeout(this.timer);
+        this.timer = null;
+        ['#result', '#log-dialog'].forEach(id => { if ($(id).open) $(id).close(); });
+    }
+
+    // ---- 固定の部品 ----
+
+    bindStatic() {
+        const choose = (id, key, parse) => $(id).addEventListener('click', (event) => {
+            const button = event.target.closest('button[data-value]');
+            if (!button) return;
+            this.settings[key] = parse(button.dataset.value);
+            saveSettings(this.settings);
+            this.renderSetup();
+        });
+        choose('#count', 'count', Number);
+        choose('#level', 'level', normalizeLevel);
+        $('#start').addEventListener('click', () => this.newGame());
+        $('#online-button').addEventListener('click', () => this.online.open());
+        $('#resume').addEventListener('click', () => {
+            const saved = loadSavedGame();
+            if (saved) this.startGame(saved);
+        });
+        $('#again').addEventListener('click', () => {
+            if (!this.controller?.isOnline) return this.newGame();
+            $('#result').close();
+            this.online.rematch(); // ロビーを出し、ホストの「もう一度」で再戦する
+        });
+        $('#result-home').addEventListener('click', () => (this.controller?.isOnline ? this.online.leave() : this.showTitle()));
+        $('#home').addEventListener('click', () => this.goHome());
+        $('#open-help-title').addEventListener('click', () => $('#help').showModal());
+        $('#open-help-game').addEventListener('click', () => $('#help').showModal());
+        $('#open-log').addEventListener('click', () => this.showLog());
+
+        // ダイアログは外側のタップと「閉じる」で閉じる（結果は、外側では閉じない）
+        document.querySelectorAll('dialog').forEach(dialog => {
+            dialog.querySelector('.close')?.addEventListener('click', () => dialog.close());
+            if (dialog.id === 'result') {
+                dialog.addEventListener('cancel', event => event.preventDefault());
+                return;
+            }
+            dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); });
+        });
+
+        $('#hint').addEventListener('click', () => this.showHint());
+        $('#hand').addEventListener('click', (event) => {
+            const tile = event.target.closest('.tile[data-tile]');
+            if (tile) this.pickTile(tile.dataset.tile);
+        });
+        $('#board').addEventListener('click', (event) => {
+            const end = event.target.closest('.end[data-side]');
+            if (end) this.pickSide(end.dataset.side);
+        });
+        $('#actions').addEventListener('click', (event) => {
+            const button = event.target.closest('button[data-act="play"]');
+            if (!button || button.disabled || !this.canAct()) return;
+            if (this.picked) this.playPicked(button.dataset.side);
+        });
+
+        // 長押しでメニューが出ないようにする
+        document.addEventListener('contextmenu', event => {
+            if (!event.target.closest('input, textarea')) event.preventDefault();
+        });
+    }
+
+    renderSetup() {
+        const segment = (id, map, current) => {
+            $(id).innerHTML = Object.entries(map).map(([value, label]) =>
+                `<button data-value="${value}" ${id === '#level' ? `data-level="${value}"` : ''} role="radio" aria-checked="${value === String(current)}" class="${value === String(current) ? 'on' : ''}">${label}</button>`).join('');
+        };
+        segment('#count', COUNTS, this.settings.count);
+        segment('#level', LEVELS, this.settings.level);
+    }
+
+    // タイトルの絵：つながった3枚の牌
+    renderTitleArt() {
+        $('#title-art').innerHTML = [['24', 2, 4], ['14', 4, 1], ['16', 1, 6]].map(([tile, a, b]) => tileHtml(tile, { a, b })).join('');
+    }
+
+    // ---- 操作 ----
+
+    idle() {
+        return this.queue.length === 0 && this.timer === null;
+    }
+
+    // 自分の番で、操作できるか
+    canAct() {
+        const view = this.view;
+        return !!view && this.idle() && view.phase === 'play' && view.you !== null && view.turn === view.you;
+    }
+
+    // tile を出せる側（L・R）
+    sidesOf(tile) {
+        return this.view.legal.moves.filter(m => m.tile === tile).map(m => m.side);
+    }
+
+    pickTile(tile) {
+        if (!this.canAct()) return;
+        const sides = this.sidesOf(tile);
+        if (sides.length === 0) {
+            music.play('error');
+            this.toast(this.view.table.length === 0 ? '最初は、いちばん大きいダブルを出します' : '列の端の目とつながっていません');
+            return;
+        }
+        // 選んだ牌をもう一度押したら出す（出せる側が1つのとき）
+        if (this.picked === tile) {
+            if (sides.length === 1) return this.playPicked(sides[0]);
+            music.play('error');
+            this.toast('置く側（左・右）を選んでください');
+            return;
+        }
+        music.play('select');
+        this.picked = tile;
+        this.renderPick();
+    }
+
+    // 列の端を押す：選んだ牌がそこに出せれば出す。選んでいなければ、そこに出せる牌が1つのときに選ぶ
+    pickSide(side) {
+        if (!this.canAct()) return;
+        if (this.picked && this.sidesOf(this.picked).includes(side)) return this.playPicked(side);
+        const tiles = [...new Set(this.view.legal.moves.filter(m => m.side === side).map(m => m.tile))];
+        if (tiles.length === 1) {
+            music.play('select');
+            this.picked = tiles[0];
+            return this.renderPick();
+        }
+        music.play('error');
+        this.toast(tiles.length === 0 ? 'そこには出せる牌がありません' : '出す牌を選んでください');
+    }
+
+    playPicked(side) {
+        const tile = this.picked;
+        if (!tile || !this.sidesOf(tile).includes(side)) return;
+        this.picked = null;
+        this.controller?.send({ type: 'play', tile, side });
+    }
+
+    renderPick() {
+        this.renderBoard();
+        this.renderHand();
+        this.renderActions();
+    }
+
+    // ---- 再生 ----
+
+    onUpdate() {
+        if (!this.controller) return;
+        this.view = this.controller.getView();
+        const fresh = this.view.events.filter(e => e.seq > this.lastSeq);
+        this.lastSeq = this.view.events.at(-1)?.seq ?? this.lastSeq;
+        this.queue.push(...fresh);
+        if (this.timer === null) this.pump();
+    }
+
+    // イベントを1つ再生し、間を置いて次へ。なくなったらビューにそろえる
+    pump() {
+        this.timer = null;
+        if (!this.controller) return;
+        if (this.queue.length === 0) {
+            this.display = this.fromView(this.view);
+            this.render();
+            this.afterIdle();
+            return;
+        }
+        const event = this.queue.shift();
+        const delay = this.step(event);
+        if (delay === null) return;
+        const wait = Motion.ms(delay);
+        if (wait === 0) return this.pump();
+        Motion.hold(delay);
+        this.timer = setTimeout(() => this.pump(), wait);
+    }
+
+    fromView(view) {
+        return { ...structuredClone(view), says: null, fresh: [] };
+    }
+
+    // イベントの状態に、自分の手札と、席の吹き出し（says）・置かれたばかりの牌（fresh）を足す
+    withState(event, change = {}) {
+        return { ...structuredClone(event.state), you: this.view.you, hand: event.hand ?? [], says: null, fresh: [], ...change };
+    }
+
+    // イベントを display に当てて描く。次までの間（ミリ秒）を返す。null なら止める
+    step(event) {
+        const you = this.view.you;
+        const name = (seat) => (seat === you ? 'あなた' : this.view.players[seat].name);
+        this.playSound(event);
+        switch (event.type) {
+        case 'deal':
+            this.display = this.withState(event);
+            this.render();
+            this.dealIn();
+            this.toast(`${name(event.first)}から始めます（${tileText(event.opener)}）`);
+            return STEP_MS.deal;
+        case 'play': {
+            const from = event.seat === you ? rectOf($(`#hand .tile[data-tile="${event.tile}"]`)) : rectOf(this.seatEl(event.seat));
+            this.display = this.withState(event, { fresh: [event.tile] });
+            this.render();
+            const target = $(`#board .tile[data-tile="${event.tile}"]`);
+            fly(tileHtml(event.tile, { a: event.a, b: event.b }), from, rectOf(target), { hide: target, size: rectOf(target) });
+            return STEP_MS.play;
+        }
+        case 'pass':
+            this.display = this.withState(event, { says: { seat: event.seat, text: 'パス' } });
+            this.render();
+            this.toast(`${name(event.seat)}は出せる牌がなくてパス`);
+            return STEP_MS.pass;
+        case 'end':
+            this.display = this.withState(event);
+            this.render();
+            this.showResult();
+            return null;
+        default:
+            return 0;
+        }
+    }
+
+    // 出来事の音。自分の牌は置く、ほかの人の手は notify
+    playSound(event) {
+        const you = this.view.you;
+        const mine = event.seat === you;
+        switch (event.type) {
+        case 'deal': return music.play('shuffle');
+        case 'play': return music.play(mine ? 'place' : 'notify');
+        case 'pass': return music.play(mine ? 'cancel' : 'notify');
+        case 'end': {
+            const rank = event.ranking.find(r => r.seat === you)?.rank;
+            if (rank === undefined) return music.play('notify');
+            return music.play(rank === 1 ? 'win' : 'lose');
+        }
+        }
+    }
+
+    // ---- ヒント ----
+
+    showHint() {
+        if (!this.canAct()) return;
+        const command = suggestFromView(this.view);
+        if (!command) return;
+        music.play('select');
+        this.hint = { at: this.view.moves, command };
+        this.picked = command.tile;
+        this.renderPick();
+    }
+
+    // おすすめの牌・端・ボタンに .recommended を付ける。盤面が進んだら消す
+    markHint() {
+        const can = this.canAct();
+        $('#hint').disabled = !can;
+        document.querySelectorAll('.recommended').forEach(el => el.classList.remove('recommended'));
+        const hint = this.hint;
+        if (!hint || hint.at !== this.view?.moves || !can) {
+            this.hint = null;
+            return;
+        }
+        const c = hint.command;
+        $(`#hand .tile[data-tile="${c.tile}"]`)?.classList.add('recommended');
+        $(`#board .end[data-side="${c.side}"]`)?.classList.add('recommended');
+        const buttons = document.querySelectorAll('#actions [data-act="play"]');
+        (buttons.length === 1 ? buttons[0] : $(`#actions [data-act="play"][data-side="${c.side}"]`))?.classList.add('recommended');
+    }
+
+    // 席の要素（自分は自分の欄）
+    seatEl(seat) {
+        return seat === this.view.you ? $('#me') : $(`.seat[data-seat="${seat}"]`);
+    }
+
+    // 配った手札を、左から順に置く
+    dealIn() {
+        if (reducedMotion()) return;
+        document.querySelectorAll('#hand .tile').forEach((el, i) => {
+            el.animate([{ transform: 'translateY(-30px)', opacity: 0 }, { transform: 'none', opacity: 1 }],
+                { duration: Motion.ms(260), delay: Motion.ms(i * 30), easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'backwards' });
+        });
+    }
+
+    // 再生が終わったあと：選んでいた牌を、今できることに合わせる。終わっていれば結果を出す
+    afterIdle() {
+        const can = this.canAct();
+        if (!can || !this.sidesOf(this.picked).length) this.picked = null;
+        // 出せる牌が1種類だけなら、選んだ状態にしておく
+        if (can) {
+            const tiles = [...new Set(this.view.legal.moves.map(m => m.tile))];
+            if (tiles.length === 1) this.picked = tiles[0];
+        }
+        this.renderPick();
+        // 自分が操作できるようになったら知らせる
+        if (can && !this.couldAct) music.play('turn', { delay: 0.15 });
+        this.couldAct = can;
+        if (this.view.phase === 'end' && !$('#result').open) this.showResult();
+    }
+
+    // ---- 描く ----
+
+    render() {
+        if (!this.display) return;
+        this.renderTop();
+        this.renderSeats();
+        this.renderBoard();
+        this.renderMe();
+        this.renderHand();
+        this.renderActions();
+    }
+
+    renderTop() {
+        const d = this.display;
+        const you = this.view.you;
+        $('#turn-info').textContent = d.phase === 'end' ? '結果' : d.turn === you ? 'あなたの番' : `${d.players[d.turn].name}の番`;
+    }
+
+    saysHtml(seat) {
+        const says = this.display.says;
+        return says && says.seat === seat ? `<span class="says">${escapeHtml(says.text)}</span>` : '';
+    }
+
+    renderSeats() {
+        const d = this.display;
+        const you = this.view.you ?? 0;
+        const count = d.players.length;
+        const skip = this.view.you === null ? 0 : 1;
+        const others = Array.from({ length: count - skip }, (_, i) => d.players[(you + skip + i) % count]);
+        $('#seats').innerHTML = others.map(p => {
+            const active = d.phase === 'play' && d.turn === p.id;
+            return `<div class="seat ${active ? 'active' : ''}" data-seat="${p.id}">
+                <div class="s-head"><span class="s-name">${escapeHtml(p.name)}</span>${active ? '<span class="thinking" aria-label="考えています"><i></i><i></i><i></i></span>' : ''}</div>
+                <div class="s-info"><span class="s-count" aria-label="残り${p.count}枚">${backHtml('tiny')}<b>${p.count}</b></span>${p.points !== null ? `<span class="s-points">${p.points}点</span>` : ''}</div>
+                ${this.saysHtml(p.id)}
+            </div>`;
+        }).join('');
+    }
+
+    // 場：牌の列を、左端から右端へ、折り返しながら並べる。両端の目の印は、出せるときに光る
+    renderBoard() {
+        const d = this.display;
+        if (!d) return;
+        const can = this.canAct();
+        const moves = can ? this.view.legal.moves : [];
+        const mark = (side) => {
+            const mine = moves.some(m => m.side === side);
+            const target = this.picked && moves.some(m => m.side === side && m.tile === this.picked);
+            return { cls: `${mine ? 'mine' : ''} ${target ? 'target' : ''}`, attrs: mine ? 'role="button"' : '' };
+        };
+        let html;
+        if (d.table.length === 0) {
+            html = startHtml(mark('R'));
+        } else {
+            const tiles = d.table.map(entry => tileHtml(entry.tile, { a: entry.a, b: entry.b, cls: d.fresh.includes(entry.tile) ? 'fresh' : '' }));
+            html = d.phase === 'end'
+                ? tiles.join('')
+                : endHtml(d.ends[0], 'L', { ...mark('L'), attrs: `${mark('L').attrs} data-label="左" aria-label="左の端：${d.ends[0]}"` })
+                    + tiles.join('')
+                    + endHtml(d.ends[1], 'R', { ...mark('R'), attrs: `${mark('R').attrs} data-label="右" aria-label="右の端：${d.ends[1]}"` });
+        }
+        // 数に合わせて、1段に並べる枚数を決める（牌の大きさは CSS が決める）
+        const n = d.table.length + 2;
+        const k = n <= 8 ? 4 : n <= 15 ? 5 : n <= 24 ? 6 : 8;
+        $('#board').style.setProperty('--k', k);
+        $('#board').style.setProperty('--rows', Math.ceil(n / k) + (n > 8 ? 0 : 1));
+        $('#board').innerHTML = html;
+    }
+
+    renderMe() {
+        const d = this.display;
+        const you = this.view.you;
+        if (you === null) {
+            $('#me').className = 'me';
+            $('#me').innerHTML = '<span class="me-name">観戦中</span>';
+            return;
+        }
+        const me = d.players[you];
+        const active = d.phase === 'play' && d.turn === you;
+        $('#me').className = `me ${active ? 'active' : ''}`;
+        $('#me').innerHTML = `<span class="me-name">${escapeHtml(me.name)}</span>${this.saysHtml(you)}
+            <span class="me-info"><span class="s-points">残りの点 <b>${handPoints(d.hand)}</b></span></span>`;
+    }
+
+    renderHand() {
+        const d = this.display;
+        if (!d) return;
+        const can = this.canAct();
+        const playable = (tile) => this.view.legal.moves.some(m => m.tile === tile);
+        $('#hand').className = `hand ${can ? 'playable' : ''}`;
+        $('#hand').innerHTML = d.hand.map(tile => {
+            const cls = [can && !playable(tile) ? 'disabled' : '', tile === this.picked ? 'picked' : ''].join(' ');
+            return tileHtml(tile, { cls, vertical: true, attrs: can ? 'role="button"' : '' });
+        }).join('');
+    }
+
+    renderActions() {
+        const view = this.view;
+        const d = this.display;
+        if (!view || !d) return;
+        let html = '';
+        if (this.canAct()) {
+            const sides = this.picked ? this.sidesOf(this.picked) : [];
+            if (sides.length === 1) {
+                html = `<button class="btn primary" data-act="play" data-side="${sides[0]}">出す</button>`;
+            } else if (sides.length === 2) {
+                const [left, right] = view.ends;
+                html = `<button class="btn primary" data-act="play" data-side="L">◀ 左に出す<small>${left}</small></button>
+                    <button class="btn primary" data-act="play" data-side="R">右に出す ▶<small>${right}</small></button>`;
+            } else {
+                html = '<span class="act-label">出す牌を選んでください</span>';
+            }
+        } else if (this.idle() && view.phase === 'play') {
+            html = `<span class="act-label muted">${escapeHtml(view.players[view.turn].name)}の番</span>`;
+        }
+        $('#actions').innerHTML = html;
+        this.markHint();
+    }
+
+    // ---- ダイアログ ----
+
+    showLog() {
+        $('#log').innerHTML = (this.view?.logs ?? []).map(line => `<li>${escapeHtml(line)}</li>`).join('');
+        $('#log-dialog').showModal();
+        $('#log').scrollTop = $('#log').scrollHeight;
+    }
+
+    // ローカル対戦（人1人と CPU）の結果を、ログインしている人の記録に送る。オンライン対戦はサーバーが記録する
+    // id はシードから作る（同じ対戦を2回数えない）
+    recordLocalResult(view) {
+        const controller = this.controller;
+        if (!controller || controller.isOnline || !view || view.phase !== 'end') return;
+        const id = `${GAME}-${controller.game.options.seed}`;
+        if (this.recordedId === id) return;
+        this.recordedId = id;
+        recordResult({ game: GAME, id, outcome: outcomeFromWinners(view.winners, view.you, view.players.length) });
+    }
+
+    showResult() {
+        const view = this.view;
+        if (view.phase !== 'end') return;
+        this.recordLocalResult(view);
+        if ($('#result').open) return;
+        const you = view.you;
+        const mine = view.ranking.find(r => r.seat === you);
+        const allTied = view.winners.length === view.players.length;
+        $('#result-title').textContent = !mine ? '結果' : allTied ? '引き分け' : mine.rank === 1 ? 'あなたの勝ち' : `あなたは${mine.rank}位`;
+        $('#result-note').textContent = view.reason === 'out'
+            ? '手札を出し切った人の勝ちです'
+            : 'だれも出せなくなりました（詰まり）。残りの点が少ない人の勝ちです';
+        $('#result-list').innerHTML = view.ranking.map(({ seat, rank }) => {
+            const p = view.players[seat];
+            const how = p.status === 'out' ? '出し切り' : `${p.points}点`;
+            const tiles = p.remaining.map(tile => tileHtml(tile, { cls: 'mini' })).join('');
+            return `<li class="${rank === 1 ? 'winner' : ''} ${seat === you ? 'mine' : ''}">
+                <b class="r-rank">${rank}位</b>
+                <span class="r-name">${escapeHtml(p.name)}</span>
+                <span class="r-how ${p.status}">${how}</span>
+                <span class="r-tiles">${tiles}</span></li>`;
+        }).join('');
+        $('#result').showModal();
+    }
+
+    toast(message) {
+        const el = $('#toast');
+        el.textContent = message;
+        el.classList.add('show');
+        clearTimeout(this.toastTimer);
+        this.toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
+    }
+}

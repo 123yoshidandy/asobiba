@@ -1,0 +1,26 @@
+{
+  "name": "dominoes",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "cpu-match": "node scripts/cpu-match.mjs"
+  },
+  "portal": {
+    "original": "ドミノ",
+    "genres": [
+      "タイル配置"
+    ],
+    "minutes": 10,
+    "weight": 1
+  },
+  "standards": {
+    "skip": {
+      "undo": "パスで分かる相手の牌の情報が、1手戻すと見えてしまい、戻して打ち直すと有利になる"
+    }
+  },
+  "dependencies": {
+    "netplay-kit": "*"
+  }
+}
