@@ -623,3 +623,11 @@ dialog h2:focus-visible { outline: none; }
 
 /* ヒント：おすすめの印 */
 .recommended { outline: 3px solid #fff8d6 !important; outline-offset: 1px; box-shadow: 0 0 0 5px rgba(255, 214, 102, .55), 0 0 14px 4px rgba(255, 214, 102, .75) !important; }
+
+/* 横持ちなど高さの低い画面：プレイ画面も、手札と操作が画面の外に切れないよう、固定の高さを少し詰める（#77） */
+@media (max-height: 520px) and (orientation: landscape) {
+    #screen-game { gap: 3px; padding-top: 3px; }
+    .bar { height: 36px; }
+    .actions { height: 44px; }
+    .opponents { grid-auto-rows: 42px; }
+}

@@ -416,3 +416,18 @@ dialog .buttons { flex: none; display: flex; justify-content: center; gap: 12px;
 
 /* ヒントのおすすめ */
 .btn.recommended { box-shadow: 0 0 0 2px #7fe8ff, 0 0 12px rgba(127, 232, 255, .6); }
+
+/* 横持ちなど高さの低い画面では、タイトルが画面より長くなり、一覧へのリンクが下にはみ出て見えない。
+   左上に固定して、スクロールなしで押せるようにする（#75） */
+@media (max-height: 600px) {
+    .portal-link {
+        position: fixed;
+        top: calc(6px + env(safe-area-inset-top, 0px));
+        left: calc(8px + env(safe-area-inset-left, 0px));
+        z-index: 30;
+        border-radius: 10px;
+        background: color-mix(in srgb, currentColor 10%, transparent);
+        backdrop-filter: blur(4px);
+        -webkit-backdrop-filter: blur(4px);
+    }
+}

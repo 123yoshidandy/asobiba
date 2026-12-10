@@ -260,3 +260,18 @@ dialog h2:focus-visible { outline: none; }
 /* ---- 低い横画面のタイトル ----
    画面に収まらないときは縦にスクロールできるようにし、上から並べて、下のボタンまで届くようにする */
 #screen-title { overflow-y: auto; overscroll-behavior: contain; touch-action: pan-x pan-y; justify-content: safe center; }
+
+/* 横持ちなど高さの低い画面では、タイトルが画面より長くなり、一覧へのリンクが下にはみ出て見えない。
+   左上に固定して、スクロールなしで押せるようにする（#75） */
+@media (max-height: 600px) {
+    .portal-link {
+        position: fixed;
+        top: calc(6px + env(safe-area-inset-top, 0px));
+        left: calc(8px + env(safe-area-inset-left, 0px));
+        z-index: 30;
+        border-radius: 10px;
+        background: color-mix(in srgb, currentColor 10%, transparent);
+        backdrop-filter: blur(4px);
+        -webkit-backdrop-filter: blur(4px);
+    }
+}

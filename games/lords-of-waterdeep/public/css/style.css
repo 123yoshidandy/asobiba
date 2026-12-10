@@ -485,3 +485,38 @@ button.icard { border: none; text-align: left; cursor: pointer; display: flex; f
 .suggested { outline: 3px solid #f5c542 !important; outline-offset: 2px; box-shadow: 0 0 0 6px rgba(245, 197, 66, .35) !important; }
 #hint svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 #decide-buttons #hint { margin-right: auto; }
+
+/* 横持ちなど高さの低い画面：タイトルを詰め、収まらなければスクロールで届くようにする（#77） */
+@media (orientation: landscape) and (max-height: 520px) {
+    #screen-title:not([hidden]) { overflow-y: auto; justify-content: safe center; gap: 6px; padding-top: 10px; padding-bottom: 10px; touch-action: pan-y; }
+    #screen-title > * { flex-shrink: 0; }
+    #screen-title .title-art { display: none; }
+    #screen-title .logo { font-size: 30px; margin: 0; }
+    #screen-title .subtitle { margin: -2px 0 4px; }
+    #screen-title .setup { gap: 8px; }
+}
+
+/* 横持ち（#77）：盤を左に大きく、ほかの人・崖見の宿・自分の手元・操作を右の列に積む */
+@media (orientation: landscape) and (max-height: 520px) {
+    :root { --side-w: clamp(300px, 42vw, 360px); }
+    #app { max-width: none; }
+    #screen-game:not([hidden]) {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) var(--side-w);
+        grid-template-rows: 36px auto auto auto minmax(0, 1fr);
+        grid-template-areas: "bar bar" "board players" "board inn" "board me" "board actions";
+        gap: 4px 6px;
+    }
+    .bar { grid-area: bar; }
+    .players { grid-area: players; }
+    .pl { height: auto; min-height: 34px; padding: 2px 4px 2px 6px; }
+    .pl-bottom { flex-wrap: wrap; gap: 0 3px; --cb: 8px; }
+    .board { grid-area: board; grid-auto-rows: minmax(0, 72px); }
+    .inn-row { grid-area: inn; }
+    #me { grid-area: me; }
+    .actions { grid-area: actions; align-self: start; }
+}
+@media (orientation: landscape) and (max-height: 520px) and (min-width: 760px) {
+    .tile-name { font-size: 12px; }
+    .tile-gain { font-size: 11px; --cb: 10px; }
+}

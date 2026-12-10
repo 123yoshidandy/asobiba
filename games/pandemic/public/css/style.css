@@ -1,6 +1,6 @@
 /* パンデミック
  * 横画面を基準に作る（最小 667×375）。地図が残りの高さを全部使い、下の欄（手札と操作）は高さを固定する
- * 縦持ちのスマホでは、body ごと90度回して横画面で描く
+ * 縦持ちでは、数字・仲間・地図・手札と操作を上から積む（地図は拡大して見る。末尾の「縦向き」の節）
  */
 
 :root {
@@ -337,21 +337,6 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
     .m-city.target .m-ring, .m-city.hit .m-ring { animation: none; }
 }
 
-/* ===== 縦向きのスマホ：横向きに回して描く ===== */
-@media (orientation: portrait) and (pointer: coarse) {
-    :root {
-        --app-w: 100dvh;
-        --app-h: 100vw;
-    }
-    body {
-        position: fixed;
-        top: 0;
-        left: 0;
-        transform-origin: top left;
-        transform: translateX(100vw) rotate(90deg);
-    }
-}
-
 /* ---- ゲーム一覧へのリンク ----
    タイトル画面だけに置く。ホーム画面に置いたアプリとして開いたときは、一覧へ移ると外のページになるので隠す */
 .title-links { display: flex; align-items: center; justify-content: center; gap: 12px; }
@@ -371,3 +356,59 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .suggested { outline: 3px solid #f5c542 !important; outline-offset: 2px; box-shadow: 0 0 0 6px rgba(245, 197, 66, .35) !important; }
 #hint svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 #map .suggested { outline: none !important; box-shadow: none !important; filter: drop-shadow(0 0 4px #f5c542) drop-shadow(0 0 2px #f5c542); }
+
+/* ===== 縦向き：上から、操作のボタン・数字・仲間・地図・手札と操作の順に積む ===== */
+/* 世界地図は横に広いので、縦持ちでは拡大して見て、ピンチ・ボタン・ドラッグで動かす（js/map-zoom.js）。横向きの配置は変えない */
+.map-zoom { display: none; }
+@media (orientation: portrait) {
+    :root { --dock-h: 184px; }
+
+    .logo { font-size: clamp(34px, 12vw, 60px); }
+    .btn { height: 44px; }
+    .segment button { height: 40px; }
+    .icon-btn { width: 44px; height: 44px; }
+
+    .board { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto minmax(0, 1fr); }
+    .board > * { grid-column: 1; }
+    .hud { position: static; z-index: auto; }
+    .hud-tr { grid-row: 1; justify-content: flex-end; gap: 6px; padding: 4px 6px 0; }
+    #home { order: -1; margin-right: auto; }
+    .hud-tl { grid-row: 2; flex-wrap: wrap; gap: 4px; padding: 4px 6px 0; }
+    .meter, .cures, .deck-btn { height: 36px; padding: 0 7px; }
+    #cures { order: 1; }
+    .hud-bl.team { grid-row: 3; flex-direction: row; gap: 4px; padding: 4px 6px 0; }
+    .tm { flex: 1 1 0; min-width: 0; min-height: 40px; }
+    .tm-name { overflow: hidden; text-overflow: ellipsis; }
+    .map { grid-row: 4; position: relative; inset: auto; margin-top: 4px; }
+    .map-svg { position: absolute; inset: 0; }
+    .map-zoom { grid-row: 4; align-self: start; justify-self: end; z-index: 2; display: flex; gap: 6px; margin: 10px 6px 0 0; pointer-events: none; }
+    .map-zoom button {
+        pointer-events: auto;
+        width: 44px;
+        height: 44px;
+        padding: 0;
+        border: 1px solid var(--panel-line);
+        border-radius: 10px;
+        background: rgba(9, 20, 36, .88);
+        color: var(--text);
+        font-size: 22px;
+        font-weight: 800;
+        line-height: 1;
+        cursor: pointer;
+    }
+    .map-zoom button[data-zoom="fit"] { width: 52px; font-size: 13px; }
+    .news { top: auto; bottom: 8px; max-width: 92%; }
+    .pick-banner { top: auto; bottom: 8px; max-width: 96%; white-space: normal; }
+
+    .dock { display: grid; grid-template-columns: minmax(0, 1fr) 44px 44px; grid-template-rows: 44px 75px 44px; gap: 4px 6px; padding: 6px; }
+    .who { grid-column: 1; grid-row: 1; width: auto; }
+    #hint { grid-column: 2; grid-row: 1; width: 44px; height: 44px; }
+    #assist { grid-column: 3; grid-row: 1; width: 44px; height: 44px; }
+    .hand { grid-column: 1 / -1; grid-row: 2; grid-auto-rows: 36px; }
+    .card { height: 36px; font-size: 13px; }
+    .card.long { font-size: 11.5px; }
+    .actions { grid-column: 1 / -1; grid-row: 3; grid-template-columns: repeat(6, minmax(0, 1fr)); grid-template-rows: 44px; }
+    .act { font-size: 11px; }
+    .step { grid-column: 1 / -1; grid-row: 3; width: auto; }
+    .opt { min-height: 44px; }
+}

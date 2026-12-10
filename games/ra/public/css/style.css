@@ -136,6 +136,18 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .setup { display: flex; flex-direction: column; align-items: center; gap: 12px; }
 .setup .row { display: flex; align-items: center; gap: 12px; font-weight: 800; }
 .setup .buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 6px; }
+/* スマホ横など低い画面：詰め、収まらなければタイトルをスクロールさせる */
+#screen-title { overflow-y: auto; justify-content: safe center; }
+#screen-title > * { flex-shrink: 0; }
+@media (max-height: 520px) and (orientation: landscape) {
+    #screen-title { gap: 6px; padding: 10px 16px; }
+    .title-art { height: 64px; }
+    .title-art .tile { --t: 28px; }
+    .logo { margin: 0; font-size: 40px; }
+    .subtitle { margin: -6px 0 2px; font-size: 14px; }
+    .setup { gap: 8px; }
+    .setup .buttons { margin-top: 2px; }
+}
 
 /* ---- ゲーム画面 ---- */
 

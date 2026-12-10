@@ -2725,31 +2725,109 @@ button.primary.online {
 .sound-toggle[aria-pressed="false"] { opacity: .5; text-decoration: line-through; }
 .sound-toggle[aria-pressed="true"] .sound-off { display: none; }
 
-/* ===== 縦持ちのスマホ：横にするよう促す ===== */
-/* 画面は横向きで作っている。タブレットの縦向きは今の配置のままにし、スマホの幅だけで出す */
-.rotate-hint {
-    display: none;
-}
-
-@media (orientation: portrait) and (pointer: coarse) and (max-width: 599px) {
-    .rotate-hint {
-        position: fixed;
-        inset: 0;
-        z-index: 10000;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        gap: 12px;
-        padding: env(safe-area-inset-top) 16px env(safe-area-inset-bottom);
-        color: var(--on-felt);
-        background: var(--felt-dark);
-        text-align: center;
-        font-size: 16px;
+/* ===== 縦持ちのスマホ（幅639px以下の縦長） ===== */
+/* 上から ヘッダー・プレイヤー・サプライ・場札・手札と操作 の順に積む（土台の配置は縦長向き）。
+   押す場所は44px以上、手札は64px以上にし、山札と捨て札は操作ボタンの行の両端へ移して、手札を画面の幅いっぱいに使う */
+@media (orientation: portrait) and (max-width: 639px) {
+    #topbar {
+        padding: calc(4px + var(--safe-top)) 12px 6px;
     }
 
-    .rotate-hint p {
-        margin: 0;
+    .topbar-row {
+        flex-wrap: wrap;
+        row-gap: 2px;
+    }
+
+    #topbar h1 {
+        display: none;
+    }
+
+    .brand {
+        flex: 1 1 100%;
+        justify-content: space-between;
+        gap: 0;
+    }
+
+    .brand .icon-btn {
+        width: 44px;
+        height: 44px;
+    }
+
+    #game-status {
+        flex: 1 1 100%;
+    }
+
+    #table {
+        gap: 8px;
+        padding: 8px;
+    }
+
+    .panel {
+        padding: 8px;
+    }
+
+    #dock {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr) auto;
+        grid-template-areas:
+            "deck controls discard"
+            "hand hand hand";
+        align-items: center;
+        gap: 4px 6px;
+    }
+
+    .dock-main {
+        display: contents;
+    }
+
+    #deck {
+        grid-area: deck;
+    }
+
+    #discard {
+        grid-area: discard;
+    }
+
+    #game-controls {
+        grid-area: controls;
+    }
+
+    #hand {
+        grid-area: hand;
+    }
+
+    .pile-slot {
+        width: 36px;
+        height: 50px;
+    }
+
+    #hand-cards {
+        gap: 6px;
+    }
+
+    #hand-cards .card {
+        width: clamp(64px, calc((100vw - 52px) / 5), 92px);
+    }
+
+    /* タイトルの「遊び方」「サウンド」 */
+    .title-links button.icon-btn {
+        width: 44px;
+        height: 44px;
+    }
+
+    /* 閉じる「×」：見た目の位置はそのままに、押せる範囲を44pxにする */
+    .close {
+        top: 0;
+        right: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 44px;
+        height: 44px;
+    }
+
+    #modal-title {
+        padding-right: 44px;
     }
 }
 

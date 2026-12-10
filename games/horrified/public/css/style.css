@@ -273,3 +273,32 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* 横持ちなど高さの低い画面：タイトルを詰め、収まらなければスクロールで届くようにする（#77） */
+@media (orientation: landscape) and (max-height: 520px) {
+    #screen-title { overflow-y: auto; align-items: safe center; touch-action: pan-y; }
+    #screen-title .title-body { flex-shrink: 0; padding: 8px 14px; }
+    #screen-title .moon, #screen-title .title-monsters { display: none; }
+    #screen-title .logo { font-size: 28px; }
+    #screen-title .subtitle { margin: 0 0 4px; }
+    #screen-title .setup { gap: 4px; }
+}
+
+/* 横持ち（#77）：地図を左に大きく、怪物・手番・英雄・持ち物・操作を右の列に積む */
+@media (orientation: landscape) and (max-height: 520px) {
+    :root { --side-w: clamp(300px, 42vw, 360px); }
+    #app { max-width: none; }
+    .game:not([hidden]) {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) var(--side-w);
+        grid-template-rows: 36px auto minmax(0, 1fr);
+        grid-template-areas: "topbar topbar" "board monsters" "board dock";
+        gap: 4px 8px;
+    }
+    .topbar { grid-area: topbar; }
+    .monsters { grid-area: monsters; flex-wrap: wrap; height: auto; }
+    .mon { flex: 1 1 45%; }
+    .board { grid-area: board; }
+    .dock { grid-area: dock; align-self: start; }
+    .toast { bottom: 12px; left: calc((100vw - var(--side-w)) / 2); }
+}

@@ -240,6 +240,12 @@ main { height: 100%; }
     .clock { font-size: 22px; }
 }
 
+/* 高さの低い横画面：タイトルを上から並べ（safe center）、絵と余白を詰めて、下の操作まで届くようにする */
+@media (orientation: landscape) and (max-height: 520px) {
+    .title-screen { justify-content: safe center; gap: 4px; padding-top: 4px; padding-bottom: 4px; }
+    .title-art { transform: scale(.72); transform-origin: center top; margin-bottom: -26px; }
+}
+
 @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation: none !important; transition: none !important; }
 }

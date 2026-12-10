@@ -465,3 +465,35 @@ dialog h2 { margin: 0; font-size: 17px; outline: none; }
 
 /* ヒントのおすすめ */
 button.recommended { box-shadow: 0 0 0 2px #7fe8ff, 0 0 12px rgba(127, 232, 255, .6); }
+
+/* 横持ちなど高さの低い画面では、タイトルが画面より長くなり、一覧へのリンクが下にはみ出て見えない。
+   左上に固定して、スクロールなしで押せるようにする（#75） */
+@media (max-height: 600px) {
+    .portal-link {
+        position: fixed;
+        top: calc(6px + env(safe-area-inset-top, 0px));
+        left: calc(8px + env(safe-area-inset-left, 0px));
+        z-index: 30;
+        border-radius: 10px;
+        background: color-mix(in srgb, currentColor 10%, transparent);
+        backdrop-filter: blur(4px);
+        -webkit-backdrop-filter: blur(4px);
+    }
+}
+
+/* スマホ横など高さの低い画面：タイトルを詰め、収まらなければスクロールで届くようにする（#77） */
+@media (max-height: 520px) and (orientation: landscape) {
+    #screen-title:not([hidden]) { overflow-y: auto; justify-content: safe center; gap: 4px; padding: 8px 16px; }
+    .title-art { zoom: .6; }
+    .logo { margin: 0; font-size: 34px; }
+    .title-links { position: fixed; top: calc(6px + env(safe-area-inset-top, 0px)); right: calc(8px + env(safe-area-inset-right, 0px)); z-index: 30; }
+}
+
+/* 横持ちなど高さの低い画面：プレイ画面も、盤を左、手札・操作を右に置く2列にする（#77） */
+@media (max-height: 520px) and (orientation: landscape) {
+    #screen-game:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); grid-template-rows: auto auto auto minmax(0, 1fr) auto; column-gap: 6px; }
+    .bar, #players, #ticker { grid-column: 1 / -1; }
+    #board { grid-column: 1; grid-row: 4 / 6; min-height: 0; }
+    #me { grid-column: 2; grid-row: 4; min-height: 0; overflow-y: auto; }
+    #actions { grid-column: 2; grid-row: 5; }
+}

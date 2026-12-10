@@ -306,3 +306,49 @@ dialog h2:focus-visible { outline: none; }
 #hint:disabled { opacity: .35; }
 .suggested { outline: 3px solid #f5c542 !important; outline-offset: 2px; box-shadow: 0 0 0 6px rgba(245, 197, 66, .35) !important; }
 #hint svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+/* 横持ちなど高さの低い画面では、タイトルが画面より長くなり、一覧へのリンクが下にはみ出て見えない。
+   左上に固定して、スクロールなしで押せるようにする（#75） */
+@media (max-height: 600px) {
+    .portal-link {
+        position: fixed;
+        top: calc(6px + env(safe-area-inset-top, 0px));
+        left: calc(8px + env(safe-area-inset-left, 0px));
+        z-index: 30;
+        border-radius: 10px;
+        background: color-mix(in srgb, currentColor 10%, transparent);
+        backdrop-filter: blur(4px);
+        -webkit-backdrop-filter: blur(4px);
+    }
+}
+
+/* 横持ちなど高さの低い画面：タイトルを詰め、収まらなければスクロールで届くようにする（#77） */
+@media (orientation: landscape) and (max-height: 520px) {
+    #screen-title:not([hidden]) { overflow-y: auto; justify-content: safe center; gap: 6px; padding-top: 10px; padding-bottom: 10px; touch-action: pan-y; }
+    #screen-title > * { flex-shrink: 0; }
+    #screen-title .title-art svg { width: 116px; }
+    #screen-title .logo { font-size: 30px; margin: 0; }
+    #screen-title .subtitle { margin: -2px 0 4px; }
+    #screen-title .setup { flex-direction: row; flex-wrap: wrap; justify-content: center; max-width: 720px; gap: 6px 12px; }
+    #screen-title .setup > .buttons, #screen-title .setup > .title-links, #screen-title .setup > p { flex-basis: 100%; justify-content: center; margin: 0; }
+}
+
+/* 横持ち：対局の画面は、盤を左いっぱいに、ボタン・得点・手札・操作を右の列に置く（#77） */
+@media (orientation: landscape) and (max-height: 520px) {
+    #app { max-width: 760px; }
+    #screen-game:not([hidden]) {
+        display: grid;
+        grid-template-columns: min(calc(100dvh - 8px - env(safe-area-inset-top) - env(safe-area-inset-bottom)), 58vw) minmax(0, 1fr);
+        grid-template-rows: 1fr auto auto auto auto 1fr;
+        column-gap: 10px; row-gap: 5px; padding: 4px 8px;
+    }
+    #screen-game > .board-wrap { grid-column: 1; grid-row: 1 / -1; min-width: 0; }
+    #screen-game > :not(.board-wrap) { grid-column: 2; }
+    #screen-game > .bar { grid-row: 2; }
+    #screen-game > .scores { grid-row: 3; }
+    #screen-game > .note { grid-row: 4; }
+    #screen-game > .hand-row { grid-row: 5; height: auto; flex-wrap: wrap; }
+    #screen-game .hand { flex: 1 1 100%; }
+    #screen-game .tile-btn { width: 40px; height: 72px; }
+    #screen-game .act { flex: 1 1 100%; justify-content: flex-end; }
+}

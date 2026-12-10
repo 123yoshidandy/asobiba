@@ -321,3 +321,33 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 
 /* ヒント（おすすめの手） */
 .recommended { outline: 3px solid #ffe27a !important; outline-offset: 1px; box-shadow: 0 0 0 6px rgba(255, 226, 122, .35) !important; }
+
+/* 横持ちなど高さの低い画面：設定を2列に並べて高さを詰める。収まらなければ枠の中をスクロールさせる（#77） */
+@media (orientation: landscape) and (max-height: 520px) {
+    .title-body { max-height: 100%; padding: 8px 14px; overflow-y: auto; touch-action: pan-y; }
+    .title .logo { font-size: 32px; }
+    .title .subtitle { margin: 0 0 6px; }
+    .title .setup { display: grid; grid-template-columns: repeat(2, auto); justify-content: center; justify-items: start; gap: 6px 16px; }
+    .title .setup .setup-note,
+    .title .setup .buttons,
+    .title .setup .title-links { grid-column: 1 / -1; justify-self: center; }
+    .title .buttons { margin-top: 2px; }
+}
+
+/* 横持ちなど高さの低い画面：島を左いっぱいに、状態・チーム・操作を右に並べる（#77） */
+@media (orientation: landscape) and (max-height: 520px) {
+    #app { max-width: 960px; }
+    .game:not([hidden]) {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 330px);
+        grid-template-rows: auto auto auto auto minmax(0, 1fr);
+        grid-template-areas: "board top" "board status" "board pick" "board team" "board dock";
+        column-gap: 6px;
+    }
+    .topbar { grid-area: top; flex-wrap: wrap; height: auto; }
+    .board { grid-area: board; }
+    .status { grid-area: status; }
+    .pick-bar { grid-area: pick; }
+    .team { grid-area: team; }
+    .dock { grid-area: dock; align-self: end; }
+}

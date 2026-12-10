@@ -251,3 +251,69 @@ dialog .link { align-self: center; padding: 2px 8px; }
 /* 動きの速さが「なし」のとき（動きを減らす設定のときも）は、CSS の動きも止める。速さの倍率は --motion-scale（js/motion/motion.js） */
 :root[data-motion="off"] *, :root[data-motion="off"] *::before, :root[data-motion="off"] *::after { animation: none !important; transition: none !important; }
 :root[data-motion="off"] .board .taken { display: none; }
+
+/* 横持ちなど高さの低い画面では、タイトルが画面より長くなり、一覧へのリンクが下にはみ出て見えない。
+   左上に固定して、スクロールなしで押せるようにする（#75） */
+@media (max-height: 600px) {
+    .portal-link {
+        position: fixed;
+        top: calc(6px + env(safe-area-inset-top, 0px));
+        left: calc(8px + env(safe-area-inset-left, 0px));
+        z-index: 30;
+        border-radius: 10px;
+        background: color-mix(in srgb, currentColor 10%, transparent);
+        backdrop-filter: blur(4px);
+        -webkit-backdrop-filter: blur(4px);
+    }
+}
+
+/* 横持ちなど高さの低い画面：絵を省き、ロゴと読みを1行に、設定を2列に並べて高さを詰める。収まらなければタイトルをスクロールさせる（#77） */
+@media (orientation: landscape) and (max-height: 520px) {
+    #screen-title:not([hidden]) {
+        display: grid;
+        grid-template-columns: auto auto;
+        justify-content: center;
+        align-content: safe center;
+        column-gap: 14px;
+        row-gap: 6px;
+        padding: 8px 16px;
+        overflow-y: auto;
+        touch-action: pan-y;
+    }
+    #screen-title .title-art { display: none; }
+    #screen-title .logo { grid-column: 1; grid-row: 1; margin: 0; font-size: 34px; align-self: end; }
+    #screen-title .subtitle { grid-column: 2; grid-row: 1; margin: 0; padding-bottom: 4px; align-self: end; }
+    #screen-title .setup {
+        grid-column: 1 / -1;
+        grid-row: 2;
+        display: grid;
+        grid-template-columns: repeat(2, auto);
+        justify-content: center;
+        justify-items: center;
+        gap: 8px 16px;
+    }
+    #screen-title .setup .variant-desc,
+    #screen-title .setup .steppers,
+    #screen-title .setup .clock-setting,
+    #screen-title .setup .buttons,
+    #screen-title .setup .title-links { grid-column: 1 / -1; }
+}
+
+/* 横持ちなど高さの低い画面：盤を左いっぱいに、対局者・状態・操作を右に並べる（#77） */
+@media (orientation: landscape) and (max-height: 520px) {
+    #app { max-width: 960px; }
+    #screen-game {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 320px);
+        grid-template-rows: auto auto auto minmax(0, 1fr);
+        grid-template-areas: "area bar" "area players" "area status" "area actions";
+        column-gap: 8px;
+        padding-bottom: 6px;
+    }
+    .bar { grid-area: bar; flex-wrap: wrap; height: auto; justify-content: flex-end; }
+    .players { grid-area: players; grid-template-columns: 1fr; height: auto; gap: 6px; }
+    .player { min-height: 46px; }
+    .play-area { grid-area: area; }
+    .status { grid-area: status; }
+    .actions { grid-area: actions; align-self: end; }
+}

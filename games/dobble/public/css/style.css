@@ -224,3 +224,27 @@ main { height: 100%; }
 
 /* 動きの速さが「なし」のとき（動きを減らす設定のときも）は、CSS の動きも止める。速さの倍率は --motion-scale（js/motion/motion.js） */
 :root[data-motion="off"] *, :root[data-motion="off"] *::before, :root[data-motion="off"] *::after { animation: none !important; transition: none !important; }
+
+/* 横持ちなど高さの低い画面では、タイトルが画面より長くなり、一覧へのリンクが下にはみ出て見えない。
+   左上に固定して、スクロールなしで押せるようにする（#75） */
+@media (max-height: 600px) {
+    .portal-link {
+        position: fixed;
+        top: calc(6px + env(safe-area-inset-top, 0px));
+        left: calc(8px + env(safe-area-inset-left, 0px));
+        z-index: 30;
+        border-radius: 10px;
+        background: color-mix(in srgb, currentColor 10%, transparent);
+        backdrop-filter: blur(4px);
+        -webkit-backdrop-filter: blur(4px);
+    }
+}
+
+/* 横持ちなど高さの低い画面：中央寄せのままだと、スクロールしても上が切れて届かないので safe center にし、装飾の絵を詰める */
+.title-screen { justify-content: safe center; }
+.title-screen > * { flex-shrink: 0; }
+@media (max-height: 440px) {
+    .title-art { transform: scale(.5); margin: -32px 0; }
+    .logo { font-size: 36px; }
+    .logo-sub { margin: 0 0 2px; }
+}

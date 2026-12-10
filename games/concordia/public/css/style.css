@@ -1,6 +1,6 @@
 /* コンコルディア
  * 横画面（最小 667×375）に、スクロールなしで収める。地図が残りの場所をできるだけ広く使う
- * 縦持ちのスマホでは、body ごと90度回して横画面で描く
+ * 縦持ちでは、地図・市場と倉庫・手札を上から積む（地図は拡大して見る。下の「縦向き」の節）
  */
 
 :root {
@@ -19,7 +19,7 @@
     --parchment: #e8d6ad;
     --font: 'M PLUS Rounded 1c', 'Hiragino Maru Gothic ProN', 'Hiragino Sans', sans-serif;
     --logo: 'Cinzel', 'Times New Roman', serif;
-    /* 画面の縦横（縦向きのスマホでは、横向きに回して描くので入れ替える） */
+    /* 画面の縦横 */
     --app-w: 100vw;
     --app-h: 100dvh;
     --safe-l: env(safe-area-inset-left, 0px);
@@ -215,29 +215,6 @@ button {
 
 @media (prefers-reduced-motion: reduce) {
     * { animation: none !important; transition: none !important; }
-}
-
-/* ===== 縦向きのスマホ：横向きに回して描く ===== */
-/* 画面は横向きで作っているので、body ごと時計回りに90度回す（縦横の変数も入れ替える） */
-/* ダイアログは最前面の層に出て body の回転を受けないので、別に回す */
-@media (orientation: portrait) and (pointer: coarse) {
-    :root {
-        --app-w: 100dvh;
-        --app-h: 100vw;
-        --safe-l: env(safe-area-inset-top, 0px);
-        --safe-r: env(safe-area-inset-bottom, 0px);
-        --safe-t: env(safe-area-inset-left, 0px);
-        --safe-b: env(safe-area-inset-right, 0px);
-        --side-w: clamp(170px, 27dvh, 300px);
-    }
-    body {
-        position: fixed;
-        top: 0;
-        left: 0;
-        transform-origin: top left;
-        transform: translateX(100vw) rotate(90deg);
-    }
-    dialog.sheet { transform: rotate(90deg); }
 }
 
 /* ---- 地図 ---- */
@@ -537,3 +514,63 @@ dialog [tabindex="-1"]:focus { outline: none; }
 #map .recommended { outline: none !important; box-shadow: none !important; filter: drop-shadow(0 0 3px #fff) drop-shadow(0 0 6px rgba(255, 214, 102, .95)); }
 #map .road-hit.recommended { stroke: rgba(255, 248, 214, .85); }
 #hand .hcard.recommended { outline: none !important; box-shadow: inset 0 0 0 4px #fff8d6, inset 0 0 16px 4px rgba(255, 214, 102, .9) !important; }
+
+/* ===== 縦向き：上から、プレイヤー・地図・市場と倉庫・手札の順に積む ===== */
+/* 地図は横に広いので、縦持ちでは拡大して見て、ピンチ・ボタン・ドラッグで動かす（js/map-zoom.js）。横向きの配置は変えない */
+.map-zoom { display: none; }
+@media (orientation: portrait) {
+    :root {
+        --bar-h: 44px;
+        --bottom-h: 84px;
+    }
+
+    .title-screen { flex-direction: column; gap: 6px; padding: 12px 16px; overflow-y: auto; }
+    .title-art { flex: 0 1 34%; max-width: 100%; width: 100%; height: auto; min-height: 0; }
+    .title-side { flex: none; }
+    .logo { font-size: clamp(30px, 11vw, 48px); }
+    .btn { height: 44px; }
+    .btn.small { height: 44px; }
+    .segmented button { height: 40px; min-width: 56px; }
+    .icon-btn { width: 44px; height: 44px; }
+
+    .bar { height: auto; flex-wrap: wrap; row-gap: 2px; padding: 3px 6px 0; }
+    #home { margin-right: auto; }
+    .players { order: 1; flex: 1 0 100%; height: 42px; overflow-x: auto; scrollbar-width: none; }
+    .players::-webkit-scrollbar { display: none; }
+    .pchip { flex: 1 0 98px; max-width: none; height: 42px; }
+
+    .middle { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; gap: 6px; padding: 0 6px; }
+    .map { grid-area: 1 / 1; min-height: 200px; }
+    .map-zoom { grid-area: 1 / 1; align-self: end; justify-self: end; z-index: 2; display: flex; gap: 6px; margin: 0 6px 6px 0; pointer-events: none; }
+    .map-zoom button {
+        pointer-events: auto;
+        width: 44px;
+        height: 44px;
+        padding: 0;
+        border: none;
+        border-radius: 10px;
+        background: rgba(32, 22, 14, .78);
+        color: var(--text);
+        font-size: 22px;
+        font-weight: 800;
+        line-height: 1;
+        cursor: pointer;
+    }
+    .map-zoom button[data-zoom="fit"] { font-size: 13px; width: 52px; }
+    .map-zoom button:active { background: rgba(32, 22, 14, .95); }
+    .side { grid-area: 2 / 1; width: auto; }
+    .store { order: -1; }
+    .market { flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: 3px 6px; }
+    .mhead { grid-column: 1 / -1; }
+    .mrow { flex: none; height: 36px; max-height: none; }
+
+    .bottom { padding: 5px 6px 6px; }
+    .hcard { width: 84px; }
+    .actions { flex-direction: column; justify-content: center; gap: 4px; }
+    .actions .btn { height: 36px; min-width: 64px; }
+
+    dialog.sheet .buttons { bottom: -14px; }
+    dialog .btn { height: 44px; }
+    .step { height: 40px; }
+    .brow { height: 40px; }
+}

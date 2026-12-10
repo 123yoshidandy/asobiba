@@ -386,3 +386,41 @@ dialog h2:focus-visible { outline: none; }
 .sound-toggle svg { fill: none; stroke: currentColor; }
 
 [data-mk] { transform-box: fill-box; transform-origin: center; }
+
+/* 横持ちなど高さの低い画面では、タイトルが画面より長くなり、一覧へのリンクが下にはみ出て見えない。
+   左上に固定して、スクロールなしで押せるようにする（#75） */
+@media (max-height: 600px) {
+    .portal-link {
+        position: fixed;
+        top: calc(6px + env(safe-area-inset-top, 0px));
+        left: calc(8px + env(safe-area-inset-left, 0px));
+        z-index: 30;
+        border-radius: 10px;
+        background: color-mix(in srgb, currentColor 10%, transparent);
+        backdrop-filter: blur(4px);
+        -webkit-backdrop-filter: blur(4px);
+    }
+}
+
+/* スマホ横など高さの低い画面：タイトルを詰め、収まらなければスクロールで届くようにする（#77） */
+@media (max-height: 520px) and (orientation: landscape) {
+    #screen-title:not([hidden]) { overflow-y: auto; justify-content: safe center; gap: 4px; padding: 8px 16px; }
+    .title-art { zoom: .45; }
+    .logo { margin: 0; font-size: 34px; }
+    .title-links { position: fixed; top: calc(6px + env(safe-area-inset-top, 0px)); right: calc(8px + env(safe-area-inset-right, 0px)); z-index: 30; }
+    .subtitle { margin: -2px 0 2px; }
+    .setup { gap: 6px; }
+    .faction-pick button { height: 40px; }
+    .faction-note { min-height: 0; }
+}
+
+/* 横持ちなど高さの低い画面：プレイ画面も、地図を左、状態・操作・手札を右に置く2列にする（#77） */
+@media (max-height: 520px) and (orientation: landscape) {
+    #screen-game:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); grid-template-rows: auto auto auto auto auto minmax(0, 1fr); column-gap: 6px; }
+    .topbar, .ticker { grid-column: 1 / -1; }
+    #board-wrap { grid-column: 1; grid-row: 3 / 7; margin: 0 0 4px 4px; }
+    #status { grid-column: 2; grid-row: 3; }
+    #mine { grid-column: 2; grid-row: 4; }
+    .actionbar { grid-column: 2; grid-row: 5; }
+    #hand { grid-column: 2; grid-row: 6; align-self: start; }
+}

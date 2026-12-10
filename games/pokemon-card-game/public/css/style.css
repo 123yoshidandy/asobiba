@@ -11,7 +11,7 @@
     --blue: #3a6fd8;
     --blue-dark: #284f9e;
     --sheet: #1c2a48;
-    /* 画面の縦横（縦向きのスマホでは、横向きに回して描くので入れ替える） */
+    /* 画面の縦横 */
     --app-w: 100vw;
     --app-h: 100dvh;
     --bar-h: 34px;
@@ -44,8 +44,7 @@ html, body {
     height: 100%;
 }
 
-/* 拡大させない（ピンチ・ダブルタップ）。スクロールする要素も、片方の向きに絞らない：
-   縦向きのスマホでは画面を90度回して描くので、向きを絞ると、指の動きと一覧の軸が合わずにスクロールできない */
+/* 拡大させない（ピンチ・ダブルタップ） */
 html { touch-action: pan-x pan-y; }
 /* 一覧の端まで来ても、スワイプを画面全体に渡さない（iOS で、しばらく一覧がスクロールしなくなるのを防ぐ） */
 html, body { overscroll-behavior: none; }
@@ -1326,7 +1325,7 @@ dialog button:focus { outline: none; }
 
 /* ===== 低い横画面 ===== */
 
-@media (max-height: 420px), (orientation: portrait) and (pointer: coarse) and (max-width: 420px) {
+@media (max-height: 420px), (orientation: portrait) and (max-width: 420px) {
     :root { --bar-h: 30px; }
     /* 列が狭く、山の幅より名前が長い：山札は左、トラッシュは右に寄せ、はみ出す分は内側へ伸ばす（重ならず、欄の外へも出ない） */
     .piles .pile-deck .pile-label { align-self: flex-start; }
@@ -1341,28 +1340,105 @@ dialog button:focus { outline: none; }
     * { animation: none !important; transition: none !important; }
 }
 
-/* ===== 縦向きのスマホ：横向きに回して描く ===== */
-/* 画面は横向きで作っているので、body ごと時計回りに90度回す（縦横の変数も入れ替える） */
-/* ダイアログは最前面の層に出て body の回転を受けないので、別に回す */
-@media (orientation: portrait) and (pointer: coarse) {
+/* ===== 縦向き：上から、相手の場・中央の帯・自分の場・手札と積む ===== */
+/* 横向きの配置は変えない。縦向きだけ、盤面を縦に積み直す
+   - 上にメニューの行。下に手札と「番を終える」
+   - 盤面は 5 行：相手のベンチ／相手の場（左に相手の情報、右に相手のサイド）／中央の帯／自分の場（左に自分のサイド、右に自分の情報）／自分のベンチ
+   - 対面の約束（サイドは自分が左下・相手が右上、山札・トラッシュは自分が右下・相手が左上）は、横向きと同じ */
+@media (orientation: portrait) {
     :root {
-        --app-w: 100dvh;
-        --app-h: 100vw;
-        /* 回したあとの左・右・下は、端末の上・下・左 */
-        --safe-l: env(safe-area-inset-top, 0px);
-        --safe-r: env(safe-area-inset-bottom, 0px);
-        --safe-b: env(safe-area-inset-left, 0px);
+        --menu-h: 44px;
+        --dock-h: clamp(100px, 16dvh, 150px);
+        --pcol: clamp(100px, 27vw, 160px);
     }
-    body {
-        position: fixed;
-        top: 0;
-        left: 0;
-        width: var(--app-w);
-        height: var(--app-h);
-        transform-origin: top left;
-        transform: translateX(100vw) rotate(90deg);
+    .btn { min-height: 44px; }
+    .btn-small { min-height: 40px; }
+    .step-btn { width: 36px; height: 36px; }
+
+    #game-screen {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: var(--menu-h) minmax(0, 1fr) calc(var(--dock-h) + var(--safe-b));
+        padding-top: env(safe-area-inset-top, 0px);
     }
-    dialog.sheet { transform: rotate(90deg); }
+    #game-screen .side-menu, #game-screen .table, #game-screen .dock { grid-column: 1; }
+    .side-menu {
+        grid-row: 1;
+        flex-direction: row;
+        justify-content: space-around;
+        padding: 0 6px;
+        border-right: 0;
+        border-bottom: 1px solid var(--line);
+    }
+    .side-menu .icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; }
+    .side-menu .icon-btn svg { width: 26px; height: 26px; }
+    #game-screen .table { grid-row: 2; }
+    #game-screen .dock { grid-row: 3; }
+
+    .table {
+        grid-template-columns: var(--pcol) minmax(0, 1fr) var(--pcol);
+        grid-template-rows: auto minmax(0, 1fr) 44px minmax(0, 1fr) auto;
+        gap: 4px;
+        padding: 4px 4px 0;
+    }
+    /* 列・盤面・場の入れ物は消して、中身を 5 行の表に直接置く */
+    .rail, .field, .side { display: contents; }
+    #opp-side > .bench { grid-area: 1 / 1 / 2 / -1; }
+    #opp-info { grid-area: 2 / 1; align-self: center; }
+    #opp-side > .slot-active { grid-area: 2 / 2; }
+    #opp-prizes { grid-area: 2 / 3; }
+    .midline { grid-area: 3 / 1 / 4 / -1; }
+    #my-prizes { grid-area: 4 / 1; }
+    #my-side > .slot-active { grid-area: 4 / 2; }
+    #my-info { grid-area: 4 / 3; align-self: center; }
+    #my-side > .bench { grid-area: 5 / 1 / 6 / -1; }
+
+    /* バトル場は、行の高さいっぱいまで（幅は縦横の比から決まる） */
+    .slot-active {
+        width: auto;
+        height: min(100%, 260px);
+        align-self: center;
+        justify-self: center;
+    }
+    /* ベンチは、行の幅を等分する（ベンチが増えても、一行に収める）。幅は ui/game-screen.js が --bench-slots に入れる */
+    .bench, .bench-wide {
+        container-type: inline-size;
+        justify-content: center;
+        gap: 4px;
+    }
+    .slot-bench, .bench-wide .slot-bench {
+        width: min(calc((100cqw - 4px * (var(--bench-slots) - 1)) / var(--bench-slots)), 110px);
+    }
+    /* 番のある側は、バトル場の縁を薄い金色にする（横向きの、側全体の背景の代わり） */
+    .side.on-turn { background: none; box-shadow: none; }
+    .side.on-turn > .slot-active { box-shadow: 0 0 0 2px rgba(255, 207, 90, 0.45); border-radius: 9px; }
+
+    /* サイドは 3 列×2 段 */
+    .prize-grid {
+        --prize-card-w: min(calc((100cqw - 6px) / 3), calc((100cqh - 14px - 3px) / 2 * 0.833));
+        grid-template-columns: repeat(3, var(--prize-card-w));
+    }
+    .info { padding: 3px 4px; }
+    .midline-actions .btn { min-height: 36px; padding: 2px 14px; }
+    .dock-actions .btn { padding: 10px 14px; }
+
+    /* 開始画面の隅のボタン（サウンド・遊び方・戻る）は、押しやすい大きさに */
+    .corner-btn { top: 1px; right: calc(4px + var(--safe-r)); width: 44px; height: 44px; }
+    .corner-btn.title-bgm { right: calc(4px + 44px + 4px + var(--safe-r)); }
+    .back-corner { top: 1px; left: calc(4px + var(--safe-l)); width: 44px; height: 44px; }
+
+    /* 開始画面のロゴ：中央に寄せ、幅に収める */
+    .title-logo { text-align: center; font-size: clamp(26px, 9vw, 48px); }
+
+    /* デッキの一覧・編集：上の帯は折り返し、編集は、カードの一覧の下に、選んだデッキを置く */
+    #decks-screen, #editor-screen, #best-screen { grid-template-rows: auto minmax(0, 1fr); }
+    .topbar { flex-wrap: wrap; gap: 4px 6px; padding: 4px 6px; }
+    #decks-screen .topbar .btn, #editor-screen .topbar .btn, #best-screen .topbar .btn { min-height: 44px; }
+    #editor-screen .topbar .icon-btn, #decks-screen .topbar .icon-btn, #best-screen .topbar .icon-btn { width: 44px; height: 44px; }
+    #editor-screen .name-input { flex: 1 1 120px; max-width: none; min-height: 44px; }
+    .deck-problem { flex: 1 0 100%; order: 20; white-space: normal; }
+    .deck-problem:empty { display: none; }
+    .editor { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 3fr) minmax(0, 2fr); }
+    .deck-cards { border-left: 0; border-top: 1px solid var(--line); }
 }
 
 /* ログの一覧（ログの欄をタップしたとき） */

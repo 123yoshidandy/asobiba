@@ -444,3 +444,48 @@ dialog h2 { margin: 0; font-size: 18px; color: var(--accent); outline: none; }
 /* ヒント（おすすめの手） */
 #hint:disabled { opacity: .35; cursor: default; }
 .recommended { outline: 3px solid #fff; outline-offset: 1px; box-shadow: 0 0 0 6px rgba(255, 210, 87, .7), 0 0 18px rgba(255, 210, 87, .8); }
+
+/* 横持ちなど高さの低い画面では、タイトルが画面より長くなり、一覧へのリンクが下にはみ出て見えない。
+   左上に固定して、スクロールなしで押せるようにする（#75） */
+@media (max-height: 600px) {
+    .portal-link {
+        position: fixed;
+        top: calc(6px + env(safe-area-inset-top, 0px));
+        left: calc(8px + env(safe-area-inset-left, 0px));
+        z-index: 30;
+        border-radius: 10px;
+        background: color-mix(in srgb, currentColor 10%, transparent);
+        backdrop-filter: blur(4px);
+        -webkit-backdrop-filter: blur(4px);
+    }
+}
+
+/* 横持ちなど高さの低い画面：タイトルを詰め、収まらなければスクロールで届くようにする（#77） */
+@media (orientation: landscape) and (max-height: 520px) {
+    #screen-title:not([hidden]) { overflow-y: auto; justify-content: safe center; gap: 6px; padding-top: 10px; padding-bottom: 10px; touch-action: pan-y; }
+    #screen-title > * { flex-shrink: 0; }
+    #screen-title .title-art svg { width: 114px; height: 50px; }
+    #screen-title .logo { font-size: 30px; margin: 0; }
+    #screen-title .subtitle { margin: -2px 0 4px; }
+    #screen-title .setup { flex-direction: row; flex-wrap: wrap; justify-content: center; max-width: 720px; gap: 6px 12px; }
+    #screen-title .setup > .buttons, #screen-title .setup > .title-links, #screen-title .setup > p { flex-basis: 100%; justify-content: center; margin: 0; }
+}
+
+/* 横持ち（#77）：盤（道・鉄道・市場・ボードのタブ）を左に大きく、人の欄・選択肢・手札を右の列に置く */
+@media (orientation: landscape) and (max-height: 520px) {
+    :root { --side-w: clamp(300px, 40vw, 380px); --panel-h: 0px; }
+    #screen-game:not([hidden]) {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) var(--side-w);
+        grid-template-rows: 40px 30px minmax(0, 1fr);
+        grid-template-areas: "topbar players" "tabs panel" "view panel";
+        column-gap: 6px;
+    }
+    .game-body, .views { display: contents; }
+    .topbar { grid-area: topbar; min-width: 0; }
+    .players { grid-area: players; height: 38px; align-self: center; padding: 0 6px 0 0; min-width: 0; }
+    .tabs { grid-area: tabs; padding: 0 0 0 6px; height: 30px; }
+    .view { grid-area: view; margin: 0 0 6px 6px; }
+    .panel { grid-area: panel; height: auto; min-height: 0; padding: 0 6px 6px 0; }
+    .toast { bottom: 12px; left: calc((100vw - var(--side-w)) / 2); }
+}

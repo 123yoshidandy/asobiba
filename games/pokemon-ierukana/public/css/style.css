@@ -138,11 +138,15 @@ button {
     display: flex;
     flex-direction: column;
     align-items: center;
-    justify-content: center;
     gap: 10px;
     text-align: center;
     overflow-y: auto;
     overscroll-behavior: contain;
+    justify-content: safe center;
+}
+
+.title-main > * {
+    flex-shrink: 0;
 }
 
 .title-art {
@@ -785,4 +789,27 @@ details.gen[open] .gen-title::before {
     font-family: ui-monospace, Menlo, monospace;
     font-size: 0.78rem;
     letter-spacing: 0.02em;
+}
+
+/* 横持ちなど高さの低い画面では、タイトルが画面より長くなり、一覧へのリンクが下にはみ出て見えない。
+   左上に固定して、スクロールなしで押せるようにする（#75） */
+@media (max-height: 600px) {
+    .portal-link {
+        position: fixed;
+        top: calc(6px + env(safe-area-inset-top, 0px));
+        left: calc(8px + env(safe-area-inset-left, 0px));
+        z-index: 30;
+        border-radius: 10px;
+        background: color-mix(in srgb, currentColor 10%, transparent);
+        backdrop-filter: blur(4px);
+        -webkit-backdrop-filter: blur(4px);
+    }
+}
+
+/* スマホ横など低い画面：タイトルを詰める（収まらない分はスクロール） */
+@media (max-height: 520px) and (orientation: landscape) {
+    .title-main { gap: 6px; }
+    .title-art { width: 48px; height: 48px; }
+    .title-name { font-size: 1.3rem; }
+    .mode-note { min-height: 1.3em; }
 }

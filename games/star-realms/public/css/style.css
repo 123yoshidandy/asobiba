@@ -526,3 +526,16 @@ div.pic { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; ma
     .bar .icon-btn { width: 34px; }
 }
 
+
+/* 横持ちなど高さの低い画面：プレイ画面も：左に相手側と交易列、右に自分側と手札・操作を置く2カラムにし、手札と操作が画面の外に切れないようにする（#77） */
+@media (max-height: 520px) and (orientation: landscape) {
+    #screen-game:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto auto auto minmax(0, 1fr) auto; column-gap: 8px; row-gap: 3px; padding: 3px 8px 4px; }
+    .bar { grid-column: 1 / -1; grid-row: 1; height: 36px; }
+    #opp-zone { grid-column: 1; grid-row: 2; }
+    #trade-row { grid-column: 1; grid-row: 3 / span 2; align-self: start; }
+    #ticker { grid-column: 1; grid-row: 5; }
+    #my-zone { grid-column: 2; grid-row: 2; }
+    #my-stats { grid-column: 2; grid-row: 3; align-self: center; }
+    #hand { grid-column: 2; grid-row: 4; }
+    #actions { grid-column: 2; grid-row: 5; height: 44px; }
+}

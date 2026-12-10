@@ -547,3 +547,55 @@ dialog.help[open] { gap: 10px; }
 .hint-button svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .options .hint-button { align-self: flex-end; }
 .btn.hint-button { background: rgba(255, 255, 255, .1); color: #f3e7cf; border: 1px solid rgba(255, 255, 255, .25); box-shadow: none; }
+
+/* 横持ちなど高さの低い画面では、タイトルが画面より長くなり、一覧へのリンクが下にはみ出て見えない。
+   左上に固定して、スクロールなしで押せるようにする（#75） */
+@media (max-height: 600px) {
+    .portal-link {
+        position: fixed;
+        top: calc(6px + env(safe-area-inset-top, 0px));
+        left: calc(8px + env(safe-area-inset-left, 0px));
+        z-index: 30;
+        border-radius: 10px;
+        background: color-mix(in srgb, currentColor 10%, transparent);
+        backdrop-filter: blur(4px);
+        -webkit-backdrop-filter: blur(4px);
+    }
+}
+
+/* 横持ちなど高さの低い画面：タイトルを詰め、収まらなければスクロールで届くようにする（#77） */
+@media (orientation: landscape) and (max-height: 520px) {
+    #screen-title:not([hidden]) { overflow-y: auto; justify-content: safe center; gap: 6px; padding-top: 10px; padding-bottom: 10px; touch-action: pan-y; }
+    #screen-title > * { flex-shrink: 0; }
+    #screen-title .title-art { display: none; }
+    #screen-title .logo { font-size: 30px; margin: 0; }
+    #screen-title .subtitle { margin: -2px 0 4px; }
+    #screen-title .setup { gap: 8px; }
+}
+
+/* 横持ち（#77）：鍋を左に大きく、ほかの人・自分・ゲージ・操作を右の列に積む */
+@media (orientation: landscape) and (max-height: 520px) {
+    :root { --side-w: clamp(300px, 42vw, 360px); }
+    #app { max-width: none; }
+    #screen-game:not([hidden]) {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) var(--side-w);
+        grid-template-rows: 36px auto auto minmax(0, 1fr) auto;
+        grid-template-areas: "topbar topbar" "pot players" "pot me" "pot gauge" "pot actions";
+        gap: 5px 8px;
+    }
+    .topbar { grid-area: topbar; }
+    .players { grid-area: players; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .me-bar { grid-area: me; }
+    .pot-area { grid-area: pot; }
+    .gauge { grid-area: gauge; align-self: start; flex-wrap: wrap; height: auto; min-height: 30px; }
+    .actions { grid-area: actions; }
+    /* シートは、選択肢まで見えるように詰める */
+    dialog.sheet { padding: 10px 14px; }
+    .sheet-body { gap: 6px; }
+    .fortune-card { padding: 8px 12px 10px; gap: 2px; }
+    .fortune-card h2 { margin-top: 0; font-size: 18px; }
+    .fortune-card p { margin: 2px 0 0; font-size: 14px; line-height: 1.45; }
+    .options { gap: 5px; }
+    .btn.option { min-height: 40px; padding: 4px 12px; }
+}

@@ -618,8 +618,32 @@ body.in-room .solo-only {
     color: #8d929b;
 }
 
+/* 横持ちのスマホ（高さが低い）：左に盤面、右にキーボードを並べる */
+@media (orientation: landscape) and (max-height: 500px) {
+    .app {
+        max-width: none;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+        grid-template-rows: 44px auto minmax(0, 1fr);
+        column-gap: 14px;
+        row-gap: 4px;
+        padding-left: max(10px, env(safe-area-inset-left));
+        padding-right: max(10px, env(safe-area-inset-right));
+    }
+
+    .header { grid-column: 1 / -1; }
+    .subbar { grid-column: 1; grid-row: 2; height: 30px; }
+    #board-area { grid-column: 1; grid-row: 3; }
+    #keyboard {
+        --key-h: clamp(32px, 11dvh, 44px);
+        grid-column: 2;
+        grid-row: 2 / 4;
+        align-self: center;
+    }
+}
+
 /* ダブル：キーの左半分が1つ目、右半分が2つ目の盤の判定 */
-#keyboard.double .key[data-b0], #keyboard.double .key[data-b1] {
+#keyboard.double .key[data-b0],#keyboard.double .key[data-b1] {
     --k0: var(--key);
     --k1: var(--key);
     background: linear-gradient(90deg, var(--k0) 50%, var(--k1) 50%);

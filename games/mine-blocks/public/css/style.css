@@ -2413,3 +2413,35 @@ body.is-top {
     color: var(--text-sub);
     font-variant-numeric: tabular-nums;
 }
+
+/* 横持ちなど高さの低い画面では、タイトルが画面より長くなり、一覧へのリンクが下にはみ出て見えない。
+   左上に固定して、スクロールなしで押せるようにする（#75） */
+@media (max-height: 600px) {
+    /* 出現の動き（transform）の最中と終わったあとは、fixed の基準がこの要素になってしまうので、動きを止める */
+    .top-links {
+        animation: none;
+    }
+
+    .portal-link {
+        position: fixed;
+        top: calc(6px + env(safe-area-inset-top, 0px));
+        left: calc(8px + env(safe-area-inset-left, 0px));
+        z-index: 30;
+        border-radius: 10px;
+        background: color-mix(in srgb, currentColor 10%, transparent);
+        backdrop-filter: blur(4px);
+        -webkit-backdrop-filter: blur(4px);
+    }
+}
+
+/* 横持ちなど高さの低い画面：トップを左右2列にして、スクロールなしで押せるようにする（#77） */
+@media (max-height: 520px) and (orientation: landscape) {
+    .top-screen { padding: 8px 16px; }
+    .top-inner { max-width: 720px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-content: center; justify-items: center; column-gap: 24px; }
+    .top-hero { --hero-cell: 34px; grid-column: 1; grid-row: 1; padding: 6px; }
+    .top-title { grid-column: 1; grid-row: 2; margin-top: 10px; font-size: 2rem; }
+    .top-catch { grid-column: 1; grid-row: 3; margin: 4px 0 0; font-size: 0.85rem; }
+    .top-menu { grid-column: 2; grid-row: 1 / span 3; align-self: center; gap: 8px; }
+    .top-button { padding: 8px 16px; }
+    .top-links { grid-column: 1 / -1; grid-row: 4; margin-top: 8px; }
+}

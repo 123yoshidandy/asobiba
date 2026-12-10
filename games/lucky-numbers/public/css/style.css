@@ -1423,6 +1423,23 @@ button.link {
     }
 }
 
+/* 低い横画面（スマホ横）：開始画面の絵（庭の幅が高さから決まり、負になって潰れる）を隠し、
+   タイトル周りを詰めて、開始・遊び方・サウンドまで届くようにする */
+@media (orientation: landscape) and (max-height: 520px) {
+    .hero {
+        display: none;
+    }
+
+    .title {
+        margin: 6px 0 0;
+        font-size: 28px;
+    }
+
+    .tagline {
+        margin: 2px 0 8px;
+    }
+}
+
 /* ゲーム一覧へのリンク。開始画面の「遊び方を見る」の隣に置く。
    ホーム画面に置いたアプリとして開いたときは、一覧へ移ると外のページになるので隠す */
 .footer-links {

@@ -463,3 +463,26 @@ dialog h2:focus-visible { outline: none; }
     .bar .icon-btn { width: 32px; }
     .status { gap: 6px; }
 }
+
+/* 横持ちなど高さの低い画面では、タイトルが画面より長くなり、一覧へのリンクが下にはみ出て見えない。
+   左上に固定して、スクロールなしで押せるようにする（#75） */
+@media (max-height: 600px) {
+    .portal-link {
+        position: fixed;
+        top: calc(6px + env(safe-area-inset-top, 0px));
+        left: calc(8px + env(safe-area-inset-left, 0px));
+        z-index: 30;
+        border-radius: 10px;
+        background: color-mix(in srgb, currentColor 10%, transparent);
+        backdrop-filter: blur(4px);
+        -webkit-backdrop-filter: blur(4px);
+    }
+}
+
+/* スマホ横など高さの低い画面：タイトルを詰め、収まらなければスクロールで届くようにする（#77） */
+@media (max-height: 520px) and (orientation: landscape) {
+    #screen-title:not([hidden]) { overflow-y: auto; justify-content: safe center; gap: 4px; padding: 8px 16px; }
+    .title-art { zoom: .6; }
+    .logo { margin: 0; font-size: 34px; }
+    .title-links { position: fixed; top: calc(6px + env(safe-area-inset-top, 0px)); right: calc(8px + env(safe-area-inset-right, 0px)); z-index: 30; }
+}

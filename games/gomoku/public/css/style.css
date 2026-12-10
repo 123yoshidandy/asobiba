@@ -271,3 +271,46 @@ dialog .link { align-self: center; padding: 2px 8px; }
 
 /* 動きの速さが「なし」のとき（動きを減らす設定のときも）は、CSS の動きも止める。速さの倍率は --motion-scale（js/motion/motion.js） */
 :root[data-motion="off"] *, :root[data-motion="off"] *::before, :root[data-motion="off"] *::after { animation: none !important; transition: none !important; }
+
+/* 横持ちなど高さの低い画面では、タイトルが画面より長くなり、一覧へのリンクが下にはみ出て見えない。
+   左上に固定して、スクロールなしで押せるようにする（#75） */
+@media (max-height: 600px) {
+    .portal-link {
+        position: fixed;
+        top: calc(6px + env(safe-area-inset-top, 0px));
+        left: calc(8px + env(safe-area-inset-left, 0px));
+        z-index: 30;
+        border-radius: 10px;
+        background: color-mix(in srgb, currentColor 10%, transparent);
+        backdrop-filter: blur(4px);
+        -webkit-backdrop-filter: blur(4px);
+    }
+}
+
+/* 横持ちなど高さの低い画面：タイトルを詰め、収まらなければスクロールで届くようにする（#77） */
+@media (orientation: landscape) and (max-height: 520px) {
+    #screen-title:not([hidden]) { overflow-y: auto; justify-content: safe center; gap: 6px; padding-top: 10px; padding-bottom: 10px; touch-action: pan-y; }
+    #screen-title > * { flex-shrink: 0; }
+    #screen-title .logo { font-size: 30px; margin: 0; }
+    #screen-title .subtitle { margin: -2px 0 4px; }
+    #screen-title .setup { flex-direction: row; flex-wrap: wrap; justify-content: center; max-width: 720px; gap: 6px 12px; }
+    #screen-title .setup > .buttons, #screen-title .setup > .title-links, #screen-title .setup > p { flex-basis: 100%; justify-content: center; margin: 0; }
+}
+
+/* 横持ち：対局の画面は、盤を左いっぱいに（高さに合わせた正方形）、ボタン・手番・状況・操作を右の列に置く（#77） */
+@media (orientation: landscape) and (max-height: 520px) {
+    #screen-game:not([hidden]) {
+        display: grid;
+        grid-template-columns: min(calc(100dvh - 12px - env(safe-area-inset-top) - env(safe-area-inset-bottom)), 58vw) minmax(0, 1fr);
+        grid-template-rows: 1fr auto auto auto auto 1fr;
+        column-gap: 10px; row-gap: 6px; padding: 6px 8px;
+    }
+    #screen-game > .play-area { grid-column: 1; grid-row: 1 / -1; }
+    #screen-game > :not(.play-area) { grid-column: 2; }
+    #screen-game > .bar { grid-row: 2; height: auto; flex-wrap: wrap; }
+    #screen-game > .bar .spacer { display: none; }
+    #screen-game > .players { grid-row: 3; height: auto; grid-template-columns: 1fr; }
+    #screen-game > .players .player { height: 46px; }
+    #screen-game > .status { grid-row: 4; }
+    #screen-game > .actions { grid-row: 5; height: 50px; }
+}

@@ -452,3 +452,29 @@ button.primary { background: var(--accent); border-color: #ffd58a; color: var(--
     .piece, .timer-bar { transition: none; }
     .piece.recommended { animation: none; filter: drop-shadow(0 0 6px #fff7c2) brightness(1.15); }
 }
+
+/* 横持ちなど高さの低い画面では、タイトルが画面より長くなり、一覧へのリンクが下にはみ出て見えない。
+   左上に固定して、スクロールなしで押せるようにする（#75） */
+@media (max-height: 600px) {
+    .portal-link {
+        position: fixed;
+        top: calc(6px + env(safe-area-inset-top, 0px));
+        left: calc(8px + env(safe-area-inset-left, 0px));
+        z-index: 30;
+        border-radius: 10px;
+        background: color-mix(in srgb, currentColor 10%, transparent);
+        backdrop-filter: blur(4px);
+        -webkit-backdrop-filter: blur(4px);
+    }
+}
+
+/* スマホ横など高さの低い画面：タイトルを詰め、収まらなければスクロールで届くようにする（#77） */
+@media (max-height: 520px) and (orientation: landscape) {
+    .title-screen { max-width: 720px; height: 100%; display: grid; grid-template-columns: 1fr 1.2fr; align-content: center; column-gap: 24px; row-gap: 6px; overflow-y: auto; padding: 8px 16px; }
+    .title-head { grid-column: 1; grid-row: 1; }
+    .title-art { width: 96px; margin-top: 0; }
+    .logo { margin: 0; font-size: 34px; }
+    .options { grid-column: 2; grid-row: 1 / span 3; align-self: center; }
+    .title-actions { grid-column: 1; grid-row: 2; }
+    .title-foot { grid-column: 1; grid-row: 3; }
+}

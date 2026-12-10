@@ -340,3 +340,14 @@ dialog h2:focus-visible { outline: none; }
 .estate-svg .cell.recommended { outline: none !important; box-shadow: none !important; }
 .estate-svg .cell.recommended polygon { stroke: #fff8d6; stroke-width: 4; }
 
+
+/* 横持ちなど高さの低い画面：タイトルが画面より長くなるので、上が切れないように（safe center）スクロールできるようにし、装飾の絵を詰める */
+#screen-title { overflow-y: auto; justify-content: safe center; }
+#screen-title > * { flex-shrink: 0; }
+@media (max-height: 440px) {
+    .title-art { height: 80px; transform: scale(.75); margin: -10px 0; }
+    .logo { font-size: 36px; }
+    #screen-title { gap: 6px; padding: 8px 16px; }
+    .setup { gap: 8px; }
+    .setup .buttons { margin-top: 2px; }
+}

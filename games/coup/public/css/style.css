@@ -478,3 +478,15 @@ dialog h2:focus-visible { outline: none; }
 /* ヒント：おすすめの印 */
 .recommended { outline: 3px solid #fff8d6 !important; outline-offset: 1px; box-shadow: 0 0 0 5px rgba(255, 214, 102, .55), 0 0 14px 4px rgba(255, 214, 102, .75) !important; }
 
+
+/* 横持ちなど高さの低い画面：タイトルが画面より長くなるので、上が切れないように（safe center）スクロールできるようにし、装飾の絵を詰める */
+#screen-title { overflow-y: auto; justify-content: safe center; }
+#screen-title > * { flex-shrink: 0; }
+@media (max-height: 440px) {
+    .title-art { display: none; }
+    .logo { font-size: 38px; }
+    .subtitle { margin: -4px 0 2px; }
+    #screen-title { gap: 6px; padding: 8px 16px; }
+    .setup { gap: 8px; }
+    .setup .buttons { margin-top: 2px; }
+}

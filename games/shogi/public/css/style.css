@@ -217,6 +217,21 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 
 .kifu-side { display: none; }
 
+/* 横持ちのスマホ（高さが低い）：持ち駒の帯を盤の左右に縦に置いて、盤を高さいっぱいに使う */
+@media (orientation: landscape) and (max-height: 500px) {
+    .main { flex-direction: row; --hand: 86px; }
+    .main > * {
+        --cw: min(calc((100cqw - 2 * var(--hand) - 2 * var(--gap) - var(--lab) - 2 * var(--pad)) / 9), calc((100cqh - var(--lab) - 2 * var(--pad)) / 9.9));
+    }
+    .hand {
+        width: var(--hand);
+        height: calc(9 * var(--ch) + var(--lab) + 2 * var(--pad));
+        flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 4px; padding: 6px 4px;
+    }
+    .hand .who { max-width: 100%; }
+    .hand .chips { flex: 1; flex-wrap: wrap; align-content: flex-start; gap: 2px; }
+}
+
 /* 幅の広い画面：盤の右に棋譜 */
 @media (min-width: 900px) and (min-height: 560px) {
     #app { max-width: 1040px; }

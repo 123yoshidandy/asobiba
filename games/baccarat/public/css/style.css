@@ -445,6 +445,13 @@ dialog h2:focus-visible { outline: none; }
     .setup .buttons, .setup .title-links { grid-column: 1 / -1; }
 }
 
+/* 667×375 など幅の狭い横画面：セットアップの2列（330px×2＋20px）が幅を超えるので詰める */
+@media (orientation: landscape) and (max-height: 500px) and (max-width: 720px) {
+    .setup { column-gap: 10px; }
+    .setup .row { width: 316px; }
+    .segment, .segment[data-wide] { width: 210px; }
+}
+
 /* ---- ゲーム一覧へのリンク ----
    タイトル画面だけに置く。ホーム画面に置いたアプリとして開いたときは、一覧へ移ると外のページになるので隠す */
 .title-links { display: flex; align-items: center; justify-content: center; gap: 12px; }

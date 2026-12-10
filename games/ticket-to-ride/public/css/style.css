@@ -162,6 +162,27 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .pay b { margin-right: 3px; font-size: 14px; }
 .pay.on { border-color: var(--accent); background: rgba(231, 173, 63, .18); }
 
+/* 横持ちのスマホ（高さが低い）：地図を左に大きく、札・手札・操作を右の列に縦に並べる */
+@media (orientation: landscape) and (max-height: 500px) {
+    #screen-game:not([hidden]) {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 214px;
+        grid-template-rows: auto auto auto auto minmax(0, 1fr);
+        column-gap: 8px;
+        row-gap: 5px;
+        padding-left: max(8px, env(safe-area-inset-left));
+        padding-right: max(8px, env(safe-area-inset-right));
+    }
+    .topbar { grid-column: 1 / -1; grid-row: 1; }
+    .map { grid-column: 1; grid-row: 2 / 6; }
+    .market { grid-column: 2; grid-row: 2; width: auto; max-width: none; height: auto; display: grid; grid-template-columns: repeat(3, 1fr); justify-content: stretch; }
+    .mk-card, .mk-deck { max-width: none; }
+    .hand { grid-column: 2; grid-row: 3; width: auto; max-width: none; height: auto; display: grid; grid-template-columns: repeat(5, 1fr); row-gap: 4px; }
+    .tk-btn { width: auto; }
+    .prompt { grid-column: 2; grid-row: 4; height: auto; min-height: 16px; white-space: normal; font-size: 12px; line-height: 1.25; }
+    .actions { grid-column: 2; grid-row: 5; align-self: start; flex-wrap: wrap; height: auto; min-height: 44px; }
+}
+
 /* ---- ダイアログ ---- */
 
 dialog.sheet-dialog {

@@ -660,3 +660,15 @@ dialog h2:focus-visible { outline: none; }
     .board-info { gap: 4px; }
     .board-info .token { width: 22px; height: 22px; }
 }
+
+/* 横持ちなど高さの低い画面：プレイ画面も：左に都市と状態、右に札のピラミッドを置く2列にし、札が小さくならないようにする（#77） */
+@media (max-height: 520px) and (orientation: landscape) {
+    #app { max-width: none; }
+    #screen-game:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); grid-template-rows: auto auto auto minmax(0, 1fr) auto; column-gap: 8px; row-gap: 3px; padding: 2px 8px 4px; }
+    .bar { grid-column: 1 / -1; grid-row: 1; height: 36px; }
+    #city-1 { grid-column: 1; grid-row: 2; }
+    #military { grid-column: 1; grid-row: 3; }
+    #city-0 { grid-column: 1; grid-row: 4; align-self: start; }
+    #status { grid-column: 1; grid-row: 5; }
+    #structure { grid-column: 2; grid-row: 2 / 6; }
+}

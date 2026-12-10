@@ -409,6 +409,11 @@ dialog h2:focus-visible { outline: none; }
     .title-art { display: none; }
     .logo { font-size: 40px; }
 }
+/* 667×375 など幅の狭い横画面：右の操作の列から、ボタンがはみ出さないように詰める */
+@media (orientation: landscape) and (max-height: 500px) and (max-width: 720px) {
+    .actions { gap: 6px; }
+    .actions .btn { min-width: 64px; padding: 0 8px; }
+}
 .checks-sum { color: var(--check); font-weight: 800; font-size: 13px; }
 
 /* ---- ゲーム一覧へのリンク ----

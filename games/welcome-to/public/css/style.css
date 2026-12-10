@@ -368,3 +368,37 @@ dialog h2:focus-visible { outline: none; }
 button.recommended { box-shadow: 0 0 0 2px #7fe8ff, 0 0 12px rgba(127, 232, 255, .6); }
 .s-house.recommended .s-body { fill: #d8f7ff; stroke: #20a8d0; stroke-width: 3; }
 .s-fence-spot.recommended .s-fence-hint { stroke: #20a8d0; stroke-width: 4; }
+
+/* 横持ちなど高さの低い画面では、タイトルが画面より長くなり、一覧へのリンクが下にはみ出て見えない。
+   左上に固定して、スクロールなしで押せるようにする（#75） */
+@media (max-height: 600px) {
+    .portal-link {
+        position: fixed;
+        top: calc(6px + env(safe-area-inset-top, 0px));
+        left: calc(8px + env(safe-area-inset-left, 0px));
+        z-index: 30;
+        border-radius: 10px;
+        background: color-mix(in srgb, currentColor 10%, transparent);
+        backdrop-filter: blur(4px);
+        -webkit-backdrop-filter: blur(4px);
+    }
+}
+
+/* スマホ横など高さの低い画面：タイトルを詰め、収まらなければスクロールで届くようにする（#77） */
+@media (max-height: 520px) and (orientation: landscape) {
+    #screen-title:not([hidden]) { overflow-y: auto; justify-content: safe center; gap: 4px; padding: 8px 16px; }
+    .title-art { zoom: .6; }
+    .logo { margin: 0; font-size: 34px; }
+    .title-links { position: fixed; top: calc(6px + env(safe-area-inset-top, 0px)); right: calc(8px + env(safe-area-inset-right, 0px)); z-index: 30; }
+}
+
+/* 横持ちなど高さの低い画面：プレイ画面も、札とシートを左、計画・得点・操作を右に置く2列にする（#77） */
+@media (max-height: 520px) and (orientation: landscape) {
+    #screen-game:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); grid-template-rows: auto auto auto minmax(0, 1fr); column-gap: 6px; }
+    .topbar { grid-column: 1 / -1; grid-row: 1; }
+    #cards { grid-column: 1; grid-row: 2; }
+    #sheet { grid-column: 1; grid-row: 3 / 5; }
+    #plans { grid-column: 2; grid-row: 2; }
+    #tracks { grid-column: 2; grid-row: 3; }
+    #actions { grid-column: 2; grid-row: 4; align-self: end; }
+}

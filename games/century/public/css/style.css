@@ -407,3 +407,8 @@ dialog h2:focus-visible { outline: none; }
 /* ヒント：おすすめの印 */
 .recommended { outline: 3px solid #fff8d6 !important; outline-offset: 1px; box-shadow: 0 0 0 5px rgba(255, 214, 102, .55), 0 0 14px 4px rgba(255, 214, 102, .75) !important; }
 
+
+/* 横持ちなど高さの低い画面：プレイ画面も、幅を高さに合わせて絞り、手札と操作が画面の外に切れないようにする（#77） */
+@media (max-height: 520px) and (orientation: landscape) {
+    #screen-game:not([hidden]) { width: min(100%, calc(100dvh * 0.9)); margin: 0 auto; }
+}
