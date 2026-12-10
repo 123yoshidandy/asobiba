@@ -1,0 +1,19 @@
+{
+    "name": "ナインメンズモリス",
+    "short_name": "ナインメンズモリス",
+    "description": "3つ一列のミルを作って、相手の駒を取り合う2人のボードゲーム。置く・動かす・取る。CPU とも、2人で1台でも遊べます",
+    "lang": "ja",
+    "start_url": "./",
+    "scope": "./",
+    "display": "fullscreen",
+    "display_override": ["fullscreen", "standalone"],
+    "orientation": "any",
+    "background_color": "#1d120b",
+    "theme_color": "#1d120b",
+    "icons": [
+        { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+        { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+        { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+        { "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+    ]
+}
