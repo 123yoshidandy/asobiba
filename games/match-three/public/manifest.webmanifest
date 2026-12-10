@@ -1,0 +1,19 @@
+{
+    "name": "ジュエルパズル",
+    "short_name": "ジュエルパズル",
+    "description": "隣り合う宝石を入れ替えて、同じ色を 3 つ以上そろえて消す 1 人用のパズル。連鎖・特別な宝石・スコアアタック・タイムアタック・ミッション 10 面つき",
+    "lang": "ja",
+    "start_url": "./",
+    "scope": "./",
+    "display": "fullscreen",
+    "display_override": ["fullscreen", "standalone"],
+    "orientation": "any",
+    "background_color": "#0a1a29",
+    "theme_color": "#0e2233",
+    "icons": [
+        { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+        { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+        { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+        { "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+    ]
+}

@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#0e2233">
+    <title>ジュエルパズル</title>
+    <link rel="icon" href="favicon.svg" type="image/svg+xml">
+    <link rel="icon" href="favicon.png" type="image/png" sizes="64x64">
+    <link rel="apple-touch-icon" href="apple-touch-icon.png">
+    <link rel="manifest" href="manifest.webmanifest">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black">
+    <meta name="apple-mobile-web-app-title" content="ジュエルパズル">
+    <link rel="stylesheet" href="./css/style.css">
+</head>
+<body>
+    <div id="gem-defs"></div>
+    <main id="app">
+        <!-- タイトル画面 -->
+        <section id="screen-title" class="screen">
+            <div id="title-art" class="title-art" aria-hidden="true"></div>
+            <h1 class="logo">Jewel Puzzle</h1>
+            <p class="subtitle">ジュエルパズル</p>
+            <div class="setup">
+                <div class="field-group" role="radiogroup" aria-label="モード">
+                    <button type="button" class="seg mode-btn" role="radio" data-mode="score" aria-checked="true">スコアアタック</button>
+                    <button type="button" class="seg mode-btn" role="radio" data-mode="time" aria-checked="false">タイムアタック</button>
+                    <button type="button" class="seg mode-btn" role="radio" data-mode="mission" aria-checked="false">ミッション</button>
+                </div>
+                <p id="mode-note" class="mode-note"></p>
+                <div id="stage-group" class="stage-group" role="radiogroup" aria-label="ミッションの面" hidden></div>
+                <div class="buttons">
+                    <button id="continue" class="btn secondary" hidden>続きから</button>
+                    <button id="start" class="btn primary">ゲーム開始</button>
+                </div>
+                <p id="record" class="record"></p>
+                <div class="title-links">
+                    <button id="open-help-title" class="icon-btn" aria-label="遊び方" title="遊び方"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.2 9a2.8 2.8 0 0 1 5.5.8c0 1.8-2.7 2.2-2.7 3.7"/><path d="M12 16.5h.01"/></svg></button>
+                    <button type="button" class="icon-btn sound-toggle" aria-pressed="true" aria-label="サウンド" title="サウンド"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/><path class="sound-off" d="M3 3l18 18"/></svg></button>
+                    <a class="icon-btn portal-link" href="../" aria-label="ゲーム一覧" title="ゲーム一覧"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></a>
+                </div>
+            </div>
+        </section>
+
+        <!-- ゲーム画面 -->
+        <section id="screen-game" class="screen" hidden>
+            <div class="topbar">
+                <button id="home" class="icon-btn" aria-label="ホーム" title="ホーム"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg></button>
+                <span class="spacer"></span>
+                <button id="hint" class="icon-btn" aria-label="ヒント" title="ヒント"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/></svg></button>
+                <button type="button" class="icon-btn sound-toggle" aria-pressed="true" aria-label="サウンド" title="サウンド"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/><path class="sound-off" d="M3 3l18 18"/></svg></button>
+                <button id="pause" class="icon-btn" aria-label="一時停止" title="一時停止"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg></button>
+                <button id="open-help-game" class="icon-btn" aria-label="遊び方" title="遊び方"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17.2v.1"/></svg></button>
+                <a class="icon-btn feedback-link" href="../feedback/?game=match-three" target="_blank" rel="noopener" aria-label="要望・不具合" title="要望・不具合"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-7 12h-2v-2h2v2zm0-4h-2V6h2v4z"/></svg></a>
+            </div>
+            <div class="hud" id="hud">
+                <div class="hud-score"><span class="hud-label">得点</span><span id="score" class="score" aria-label="得点">0</span></div>
+                <div class="hud-chip"><span id="hud-moves-label" class="hud-label">残り手数</span><span id="hud-moves" class="hud-value">30</span></div>
+                <div class="hud-chip hud-goal"><span id="hud-goal-label" class="hud-label">目標</span><span id="hud-goal" class="hud-value"></span></div>
+                <div id="timebar" class="timebar" aria-hidden="true" hidden><i id="timebar-fill"></i></div>
+            </div>
+            <div id="field" class="field" aria-label="盤。宝石をタップして、隣の宝石をタップすると入れ替わる。指でなぞって入れ替えることもできる">
+                <div id="board" class="board">
+                    <div id="tiles" class="tiles"></div>
+                    <div id="gems" class="gems"></div>
+                    <div id="fx" class="fx"></div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- 一時停止（履歴つき） -->
+    <dialog id="menu-dialog" class="sheet">
+        <h2 tabindex="-1" autofocus>一時停止</h2>
+        <p id="pause-note" class="muted note"></p>
+        <div class="buttons column">
+            <button id="resume-game" class="btn primary">再開</button>
+            <button id="new-game" class="btn secondary">最初から</button>
+        </div>
+        <h3>履歴</h3>
+        <ol id="log" class="log"></ol>
+    </dialog>
+
+    <!-- 結果 -->
+    <dialog id="result" class="sheet">
+        <h2 id="result-title" tabindex="-1" autofocus>ゲーム終了</h2>
+        <p id="result-mode" class="muted note"></p>
+        <p id="result-main" class="result-score"></p>
+        <dl id="result-list" class="result-list"></dl>
+        <p id="result-best" class="best" hidden></p>
+        <div class="buttons wrap">
+            <button id="again" class="btn primary">もう一度</button>
+            <button id="next-stage" class="btn primary" hidden>次の面へ</button>
+            <button id="result-home" class="btn secondary">ホーム</button>
+        </div>
+    </dialog>
+
+    <!-- 遊び方 -->
+    <dialog id="help" class="sheet help">
+        <div class="help-body" data-help-tabs>
+            <h2 tabindex="-1" autofocus>遊び方</h2>
+            <h3>目的</h3>
+            <p>8 × 8 の盤に、6 種類の<strong>宝石</strong>が並んでいます。<strong>隣り合う 2 つ</strong>を入れ替えて、縦か横に<strong>同じ宝石を 3 つ以上</strong>そろえると、その宝石が消えて点になります。消えた所へは、上の宝石が落ちてきて、新しい宝石が上から入ります。</p>
+            <div data-pic="swap"></div>
+            <p>宝石は、色のほかに<strong>形</strong>も違います（ルビー＝ひし形・サファイア＝円・エメラルド＝八角形・トパーズ＝三角・アメジスト＝六角形・ダイヤ＝星）。何も消えない入れ替えは、元に戻ります（手数は減りません）。</p>
+            <h3>連鎖</h3>
+            <p>宝石が落ちたあとに、また 3 つそろうと続けて消えます。これが<strong>連鎖（コンボ）</strong>です。1 個の点は <span data-num="gem"></span> 点で、<strong>連鎖の数だけ倍</strong>になります（2 連鎖めは 2 倍、3 連鎖めは 3 倍）。</p>
+            <div data-pic="chain"></div>
+            <h3>特別な宝石</h3>
+            <p><strong>4 つ</strong>そろえると、<strong>ラインボム</strong>ができます。矢印の向きに、1 列（または 1 行）をまとめて消します（横に 4 つ並べると縦の 1 列、縦に 4 つ並べると横の 1 行）。</p>
+            <div data-pic="line"></div>
+            <p><strong>L 字か T 字</strong>にそろえると、<strong>爆弾</strong>ができます。まわりの 3 × 3 を消します。</p>
+            <div data-pic="bomb"></div>
+            <p><strong>5 つ</strong>そろえると、<strong>レインボー</strong>ができます。レインボーを隣の宝石と入れ替えると、<strong>その色の宝石を、盤から全部</strong>消します。</p>
+            <div data-pic="rainbow"></div>
+            <p>特別な宝石は、そろえて消えるときに働きます。働いた爆風に巻き込まれた特別な宝石も働くので、大きな連鎖になることがあります。特別な宝石どうしの入れ替えは、2 つとも働きます。</p>
+            <h3>モード</h3>
+            <p><strong>スコアアタック</strong>：<span data-num="moves"></span> 手で、どれだけ高い得点を取れるかを競います。</p>
+            <p><strong>タイムアタック</strong>：<span data-num="seconds"></span> 秒で、どれだけ高い得点を取れるかを競います。最初に宝石をさわると、時間が動き始めます。</p>
+            <p><strong>ミッション</strong>：面ごとの目標を、決まった手数の中で達成します（全 <span data-num="stages"></span> 面。前の面をクリアすると次の面が遊べます）。目標は、「○ 点を取る」「赤い宝石（ルビー）を○個消す」「氷を全部割る」のどれかです。</p>
+            <div data-pic="ice"></div>
+            <p>氷は、盤の下に敷いてあります。氷の上の宝石が消えると、その氷が割れます。</p>
+            <h3>ヒント・操作</h3>
+            <p><strong>ヒント</strong>のボタンで、消せる入れ替えの 2 つが光ります。動かせる手がなくなったときは、盤が自動でシャッフルされます。</p>
+            <p><strong>タップ</strong>：宝石を 1 つタップし、隣の宝石をタップすると入れ替わります。<strong>スワイプ</strong>：宝石を、動かしたい向きへ指でなぞっても入れ替わります。キーボードは、矢印キーで場所を選び、スペースかエンターで決めます（もう一度押すと、選んだ宝石を入れ替えます）。</p>
+            <p>手を止めたり、ほかの画面に切り替えたりすると、<strong>自動で一時停止</strong>します。途中でホームに戻っても、タイトルの「続きから」で再開できます。色だけで区別しません（宝石の種類ごとに形が違います）。「視差効果を減らす」の設定のときは、動きを短くして、揺れを出しません。</p>
+        </div>
+        <div class="buttons"><button class="btn secondary close">閉じる</button></div>
+    </dialog>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+    <script type="module" src="./js/music.js"></script>
+    <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/help-tabs/help-tabs.js"></script>
+</body>
+</html>
