@@ -1,0 +1,428 @@
+/**
+ * 画面（タイトル・ゲーム・終わり・遊び方）
+ * 画面はビューだけを見て描く。操作は controller.send() に送る
+ * - 手番の人が落とせる列の上に、▼が光る。列のどこを押しても、その列にコマを落とす
+ * - 落としたコマは、列の上から落ちて一番下の空きに止まる。CPU の手も同じ動きで見せる
+ * - 4つ並んだら、並んだコマを金の輪で囲んで知らせる
+ */
+
+import { COLS, ROWS, colorOf, cellOf, dropRow } from './rules.js';
+import LocalGameController, { loadSavedGame, clearSavedGame } from './game-controller.js';
+import { normalizeLevel } from './cpu-player.js';
+import { symbolsSvg, discSvg, COLOR_NAME } from './art.js';
+import { pic } from './help-pictures.js';
+import { music } from './music.js';
+import { NetplayLobby } from './netplay/netplay-lobby.js';
+import { getServerUrl, GAME } from './online-config.js';
+import { recordResult, currentUser } from './netplay/user-stats.js';
+import * as Motion from './motion/motion.js';
+
+const SETTINGS_KEY = 'connect-four.settings';
+const RESULT_DELAY_MS = 1300;
+const FALL_BASE_MS = 200;     // 落ちる時間：一番上の段で 200ms、1段下がるごとに 60ms 足す
+const FALL_STEP_MS = 60;
+
+const $ = (selector) => document.querySelector(selector);
+const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+const reduceMotion = () => !Motion.enabled(); // 動きを減らす設定のとき
+const fallMs = (row) => (FALL_BASE_MS + FALL_STEP_MS * row) * Motion.speedScale();
+
+function loadSettings() {
+    const defaults = { mode: 'cpu', level: 'normal', color: 1 };
+    try {
+        const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
+        return {
+            mode: ['cpu', 'two'].includes(saved.mode) ? saved.mode : defaults.mode,
+            level: normalizeLevel(saved.level ?? defaults.level),
+            color: [1, 2].includes(saved.color) ? saved.color : defaults.color
+        };
+    } catch {
+        return defaults;
+    }
+}
+
+function saveSettings(settings) {
+    try {
+        localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+    } catch { /* 保存できない環境でも遊べるようにする */ }
+}
+
+// タイトルの絵：赤が右上がりの斜めに4つ並んだ盤（4段ぶん。R 赤・Y 黄・. 空き）
+const TITLE_ROWS = ['...R...', '..RY...', '.RYY...', 'RYRY.R.'];
+
+export default class UI {
+    constructor() {
+        this.settings = loadSettings();
+        this.controller = null;
+        this.hintCol = null;
+        this.view = null;
+        this.lastSeq = 0;
+        this.anim = null;       // 落としたコマの演出 { sq, row }
+        this.resultTimer = null;
+        this.resultShown = false;
+        $('#symbols').innerHTML = symbolsSvg();
+        // オンライン対戦（入口とロビーは netplay-lobby.js の画面）。2人で、足りない席は CPU
+        this.online = new NetplayLobby({
+            title: '四目並べ',
+            game: GAME,
+            serverUrl: getServerUrl(),
+            cpuStepDelayMs: 700,
+            minPlayers: 2,
+            maxPlayers: 2,
+            settings: [],
+            onStart: (controller) => this.beginGame(controller),
+            onUpdate: () => this.onControllerUpdate(),
+            onError: (message) => this.onControllerError(message),
+            onExit: () => {
+                this.stopGame();
+                this.showTitle();
+            }
+        });
+        this.bindStatic();
+        // 動きを減らす設定：CSS の動きの長さに倍率（1 か 0）を掛ける
+        const applyScale = () => document.documentElement.style.setProperty('--motion-scale', String(Motion.speedScale()));
+        applyScale();
+        Motion.onSpeedChange(applyScale);
+        this.renderTitleArt();
+        this.renderHelp();
+    }
+
+    // ---- 画面の切り替え ----
+
+    showTitle() {
+        this.stopGame();
+        $('#screen-game').hidden = true;
+        $('#screen-title').hidden = false;
+        $('#resume').hidden = !loadSavedGame();
+        $('#online-button').hidden = !this.online.available;
+        this.renderSetup();
+    }
+
+    startGame(setup) {
+        let controller;
+        try {
+            controller = new LocalGameController(setup, {
+                onUpdate: () => this.onControllerUpdate(),
+                onError: (message) => this.onControllerError(message)
+            });
+        } catch (error) {
+            console.error(error);
+            clearSavedGame();
+            this.showTitle();
+            return;
+        }
+        this.beginGame(controller);
+        controller.scheduleCpu();
+    }
+
+    onControllerUpdate() {
+        // ヒントを出している間は、今の場面のおすすめに出し直す
+        if (this.hintCol !== null) this.hintCol = this.controller.hint()?.col ?? null;
+        this.render();
+    }
+
+    onControllerError(message) {
+        music.play('error');
+        this.toast(message);
+    }
+
+    // ローカル対戦（人1人と CPU）の結果を、ログインしている人の記録に送る。オンライン対戦はサーバーが記録する
+    // id は始めた時刻から作る（同じ対戦を2回数えない）。2人で1台を使う対戦は送らない
+    recordLocalResult(view) {
+        const controller = this.controller;
+        if (!controller || controller.isOnline || this.hotseat(view) || !controller.game.options.startedAt) return;
+        const outcome = view.winner === null ? 'draw' : view.winner === view.you ? 'win' : 'loss';
+        recordResult({ game: GAME, id: `${GAME}-${controller.game.options.startedAt}`, outcome });
+    }
+
+    // 同じ端末で2人が交代で打つ遊び方か（オンラインは、それぞれの端末で自分の席だけを打つ）
+    hotseat(view) {
+        return !this.controller?.isOnline && view.players.every(p => !p.isCPU);
+    }
+
+    // ローカル対戦とオンライン対戦で同じ：前の対戦の表示を消して、コントローラーのビューを描く
+    beginGame(controller) {
+        if (this.controller !== controller) this.controller?.stop();
+        this.hintCol = null;
+        this.resultTimer?.();
+        this.resultTimer = null;
+        document.querySelectorAll('dialog[open]').forEach(d => d.close());
+        this.controller = controller;
+        this.view = null;
+        this.anim = null;
+        this.resultShown = false;
+        $('#screen-title').hidden = true;
+        $('#screen-game').hidden = false;
+        this.lastSeq = this.controller.getView().events.at(-1)?.seq ?? 0;
+        this.render();
+    }
+
+    newGame() {
+        const { mode, level, color } = this.settings;
+        const players = mode === 'two'
+            ? [{ name: '赤', isCPU: false }, { name: '黄', isCPU: false }]
+            : [{ name: currentUser() || 'あなた', isCPU: false }, { name: 'CPU', isCPU: true, cpuLevel: level }];
+        if (mode === 'cpu' && color === 2) players.reverse();
+        this.startGame({ players, options: { startedAt: Date.now() } });
+    }
+
+    stopGame() {
+        this.controller?.stop();
+        this.controller = null;
+        this.hintCol = null;
+        this.resultTimer?.();
+        this.resultTimer = null;
+        document.querySelectorAll('dialog[open]').forEach(d => d.close());
+    }
+
+    bindStatic() {
+        const pick = (selector, key, parse = (v) => v) => $(selector).addEventListener('click', (event) => {
+            const button = event.target.closest('button[data-value]');
+            if (!button) return;
+            this.settings[key] = parse(button.dataset.value);
+            saveSettings(this.settings);
+            this.renderSetup();
+        });
+        pick('#mode', 'mode');
+        pick('#cpu-level', 'level');
+        pick('#color', 'color', Number);
+        $('#start').addEventListener('click', () => this.newGame());
+        $('#resume').addEventListener('click', () => {
+            const saved = loadSavedGame();
+            if (saved) this.startGame(saved);
+        });
+        $('#again').addEventListener('click', () => {
+            if (this.controller?.isOnline) {
+                $('#result').close();
+                this.online.rematch(); // ロビーを出し、ホストの「もう一度」で再戦する
+                return;
+            }
+            this.newGame();
+        });
+        $('#online-button').addEventListener('click', () => this.online.open());
+        $('#result-board').addEventListener('click', () => $('#result').close());
+        // オンライン対戦は、確かめてから部屋を出る（抜けた席は CPU が引き継ぐ）
+        $('#home').addEventListener('click', () => (this.controller?.isOnline ? this.online.confirmLeave() : this.showTitle()));
+        $('#undo').addEventListener('click', () => this.undo());
+        $('#open-help-title').addEventListener('click', () => $('#help').showModal());
+        $('#open-help-game').addEventListener('click', () => $('#help').showModal());
+        $('#hint').addEventListener('click', () => this.showHint());
+        document.querySelectorAll('dialog').forEach(dialog => {
+            dialog.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => dialog.close()));
+            dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); });
+        });
+        $('#board').addEventListener('click', (event) => {
+            const column = event.target.closest('[data-col]');
+            if (column) this.onColumn(Number(column.dataset.col));
+        });
+    }
+
+    // ---- 操作 ----
+
+    myTurn() {
+        const v = this.view;
+        return !!v && !v.over && v.myTurn;
+    }
+
+    onColumn(col) {
+        if (!this.myTurn()) return;
+        if (!this.view.moves.includes(col)) {
+            music.play('error');
+            this.toast('その列はいっぱいです');
+            return;
+        }
+        this.hintCol = null;
+        this.controller?.send({ type: 'drop', col });
+    }
+
+    undo() {
+        if (!this.controller?.undo()) return;
+        music.play('cancel');
+        this.resultTimer?.();
+        this.resultTimer = null;
+        $('#result').close();
+    }
+
+    // ---- タイトル・遊び方 ----
+
+    renderSetup() {
+        const { mode, level, color } = this.settings;
+        const mark = (selector, value) => document.querySelectorAll(`${selector} button`).forEach(b => b.setAttribute('aria-checked', String(b.dataset.value === String(value))));
+        mark('#mode', mode);
+        mark('#cpu-level', level);
+        mark('#color', color);
+        document.querySelectorAll('.cpu-only').forEach(el => el.classList.toggle('off', mode !== 'cpu'));
+    }
+
+    // 盤の下4段を切り取った絵。赤が斜めに4つ並んだ場面（並んだコマを金の輪で囲む）
+    renderTitleArt() {
+        const win = new Set([3, 9, 15, 21]);
+        const cells = TITLE_ROWS.join('').split('').map((ch, i) => {
+            const color = ch === 'R' ? 1 : ch === 'Y' ? 2 : 0;
+            return `<span class="slot">${color ? `<span class="disc${win.has(i) ? ' win' : ''}">${discSvg(color)}</span>` : ''}</span>`;
+        }).join('');
+        $('#title-art').innerHTML = cells;
+    }
+
+    renderHelp() {
+        $('#help-body').innerHTML = `
+            <h3>目的</h3>
+            <p>縦6段・横7列の盤に、赤と黄のコマを交互に落とします。縦・横・斜めのどれかに、自分のコマを4つ並べた方が勝ちです。赤が先手です。</p>
+            <h3>落とし方</h3>
+            <p>好きな列を選ぶと、コマがその列の一番下の空きに止まります。いっぱいの列には落とせません。</p>
+            ${pic('drop')}
+            ${pic('full')}
+            <h3>4つ並べる</h3>
+            <p>縦・横・斜めのどの向きでも、4つそろえば勝ちです。</p>
+            ${pic('lines')}
+            <h3>先を読む</h3>
+            <p>相手に4つ並べられそうなら、その列に先に落として止めます。</p>
+            ${pic('block')}
+            <p>両側があいた3つは、片方を止めても、もう片方で4つになります。こうした形を作れば勝てます。</p>
+            ${pic('double')}
+            <h3>終わり</h3>
+            <p>盤がいっぱいになっても、だれも4つ並べていなければ引き分けです。</p>
+            <h3>操作</h3>
+            <p>列を押すと、そこにコマを落とします。押せる列の上に▼が光ります。右上の矢印で1手戻せます（待った。CPU 戦では、あなたの手とそのあとの CPU の手を戻します）。</p>
+            <h3>CPU の強さ</h3>
+            <p>やさしい・ふつう・つよい の3つ。強いほど先の手まで読みます。つよいは、終盤を最後まで読み切ります。</p>`;
+    }
+
+    // ---- ゲーム画面 ----
+
+    render() {
+        if (!this.controller) return;
+        const view = this.controller.getView();
+        const prev = this.view;
+        this.view = view;
+        this.playEvents(view, prev);
+        this.renderPlayers(view);
+        this.renderBoard(view);
+        $('#undo').disabled = !view.canUndo;
+        // ヒントと「一手戻す」はローカル対戦だけ
+        $('#undo').hidden = Boolean(this.controller.isOnline);
+        $('#hint').hidden = Boolean(this.controller.isOnline);
+        if (!view.over) this.resultShown = false;
+        if (view.over && !$('#result').open && !this.resultTimer && !this.resultShown) {
+            this.resultTimer = Motion.afterIdle(() => {
+                this.resultTimer = null;
+                this.showResult();
+            }, RESULT_DELAY_MS);
+        }
+    }
+
+    // 席の呼び名（CPU 戦は「あなた」「CPU」、2人で遊ぶときは「赤」「黄」）
+    nameOf(seat) {
+        return this.view.players[seat].name;
+    }
+
+    renderPlayers(view) {
+        const redSeat = view.redSeat ?? 0;
+        $('#players').innerHTML = [0, 1].map(seat => {
+            const active = !view.over && view.current === seat;
+            const thinking = active && view.players[seat].isCPU;
+            const won = view.over && view.winner === seat;
+            return `<div class="player ${active ? 'active' : ''} ${thinking ? 'thinking' : ''} ${won ? 'won' : ''}" data-seat="${seat}">
+                ${discSvg(colorOf(seat, redSeat))}<span class="name">${escapeHtml(this.nameOf(seat))}</span></div>`;
+        }).join('');
+    }
+
+    renderBoard(view) {
+        const open = new Set(this.myTurn() ? view.moves : []);
+        const anim = this.anim;
+        const last = view.lastMove?.sq ?? null;
+        const win = new Set(view.winLine ?? []);
+        const columns = [];
+        for (let col = 0; col < COLS; col++) {
+            const slots = [];
+            for (let row = 0; row < ROWS; row++) {
+                const sq = cellOf(row, col);
+                const s = view.board[sq];
+                let disc = '';
+                if (s) {
+                    const falling = anim?.sq === sq;
+                    const style = falling ? `style="--fall:${row + 1};--fall-ms:${fallMs(row)}ms"` : '';
+                    const winDelay = falling ? `--win-delay:${fallMs(row)}ms` : '';
+                    disc = `<span class="disc${falling ? ' drop' : ''}${win.has(sq) ? ' win' : ''}" ${style || (winDelay ? `style="${winDelay}"` : '')}>${discSvg(s)}${last === sq && !view.over ? '<span class="last"></span>' : ''}</span>`;
+                }
+                slots.push(`<span class="slot${open.has(col) && dropRow(view.board, col) === row ? ' land' : ''}">${disc}</span>`);
+            }
+            const full = !view.moves.includes(col) && !view.over;
+            const best = open.has(col) && this.hintCol === col ? ' recommended' : '';
+            columns.push(`<button type="button" class="col${open.has(col) ? ' open' : ''}${best}" data-col="${col}" aria-label="${col + 1}列目${full ? '（いっぱい）' : ''}"><span class="head" aria-hidden="true">${open.has(col) ? '<svg viewBox="0 0 24 24"><path d="M6 9l6 7 6-7z"/></svg>' : ''}</span>${slots.join('')}</button>`);
+        }
+        $('#board').innerHTML = columns.join('');
+        $('#board').classList.toggle('mine', open.size > 0);
+        $('#board').dataset.turn = String(colorOf(view.current, view.redSeat ?? 0)); // 落とす前の影の色
+        this.anim = null;
+    }
+
+    // ---- 出来事の演出 ----
+
+    playEvents(view, prev) {
+        // 待ったで記録が縮むと、出来事の番号も戻る。戻った分は、新しい出来事として数えない
+        const top = view.events.at(-1)?.seq ?? 0;
+        if (top < this.lastSeq) this.lastSeq = top;
+        const fresh = view.events.filter(e => e.seq > this.lastSeq);
+        this.lastSeq = top || this.lastSeq;
+        if (!prev || !fresh.length) return;
+        const drop = [...fresh].reverse().find(e => e.type === 'drop');
+        // 音：コマが止まったときに鳴らす。自分の手は「置く」、CPU の手のあとは自分の番（2人で遊ぶときは、どちらの手も自分の手）。終わったら勝ち負け
+        const twoPlayers = this.hotseat(view);
+        const wait = drop && !reduceMotion() ? fallMs(drop.row) * 0.85 : 0;
+        const ending = view.over && !prev.over;
+        if (drop) {
+            const mine = twoPlayers || drop.seat === view.you;
+            const name = mine ? 'place' : (this.myTurn() ? 'turn' : 'notify');
+            setTimeout(() => music.play(ending ? 'place' : name), wait);
+        }
+        if (ending) {
+            const result = view.winner === null ? 'notify' : twoPlayers || view.winner === view.you ? 'win' : 'lose';
+            setTimeout(() => music.play(result), wait + 350);
+            this.recordLocalResult(view);
+        }
+        if (drop && !reduceMotion()) {
+            this.anim = { sq: drop.sq, row: drop.row };
+            // コマが止まるまで、CPU の手を待たせる
+            Motion.hold(fallMs(drop.row) + 160);
+        }
+    }
+
+    // ---- ダイアログ ----
+
+    showResult() {
+        const v = this.view;
+        if (!v || !v.over) return;
+        this.resultShown = true;
+        const twoPlayers = this.hotseat(v);
+        const winnerColor = v.winner === null ? null : colorOf(v.winner, v.redSeat ?? 0);
+        const title = v.winner === null ? '引き分け'
+            : twoPlayers ? `${COLOR_NAME[winnerColor]}の勝ち`
+                : v.winner === v.you ? 'あなたの勝ち' : this.controller?.isOnline ? `${this.nameOf(v.winner)}の勝ち` : 'CPU の勝ち';
+        $('#result-title').textContent = title;
+        $('#result-text').innerHTML = winnerColor
+            ? `<span class="score">${discSvg(winnerColor)}${v.winLine.length}つ並び</span>`
+            : '<small>盤がいっぱいになりました</small>';
+        $('#result').showModal();
+    }
+
+    // ---- ヒント ----
+
+    // おすすめの列に印を付ける（画面だけ。記録には入れず、自分が打ったら消す）
+    showHint() {
+        const command = this.myTurn() ? this.controller?.hint() : null;
+        if (!command) return this.toast('いまはあなたの番ではありません');
+        this.hintCol = command.col;
+        music.play('select');
+        this.render();
+        this.toast(`おすすめ：${command.col + 1}列目`);
+    }
+
+    toast(message) {
+        const el = $('#toast');
+        el.textContent = message;
+        el.classList.add('show');
+        clearTimeout(this.toastTimer);
+        this.toastTimer = setTimeout(() => el.classList.remove('show'), 1600);
+    }
+}
