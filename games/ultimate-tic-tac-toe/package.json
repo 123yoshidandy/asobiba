@@ -1,0 +1,31 @@
+{
+  "name": "ultimate-tic-tac-toe",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "cpu-match": "node scripts/cpu-match.mjs"
+  },
+  "dependencies": {
+    "netplay-kit": "*"
+  },
+  "devDependencies": {
+    "test-kit": "*"
+  },
+  "portal": {
+    "original": "Ultimate Tic-Tac-Toe",
+    "aliases": [
+      "超三目並べ",
+      "ちょう三目並べ",
+      "スーパー三目並べ",
+      "Super Tic-Tac-Toe",
+      "メタ三目並べ"
+    ],
+    "genres": [
+      "アブストラクト"
+    ],
+    "minutes": 15,
+    "weight": 2
+  }
+}
