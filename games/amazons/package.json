@@ -1,0 +1,29 @@
+{
+  "name": "amazons",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "cpu-match": "node scripts/cpu-match.mjs"
+  },
+  "dependencies": {
+    "netplay-kit": "*"
+  },
+  "devDependencies": {
+    "test-kit": "*"
+  },
+  "portal": {
+    "original": "Game of the Amazons",
+    "aliases": [
+      "アマゾン",
+      "アマゾネス",
+      "アマゾンズ"
+    ],
+    "genres": [
+      "アブストラクト"
+    ],
+    "minutes": 20,
+    "weight": 3
+  }
+}
