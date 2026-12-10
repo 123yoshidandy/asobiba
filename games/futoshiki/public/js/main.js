@@ -1,0 +1,1039 @@
+// packages/puzzle-kit 0.1.0 からコピーしたファイル。ここでは直さず、packages/puzzle-kit で直してから同期する
+/**
+ * パズルのゲームの画面（タイトル・遊ぶ画面・結果・遊び方・記録・オンライン）。種類と名前はゲームの js/game.js から読む
+ * 1人用の遊びは session.js の applyCommand に操作を通し、時間は止めていた間を数えない時計（clock）で付ける
+ * オンラインは共通のロビー（netplay-lobby.js）から始め、盤面は端末で解き、解けたら盤面を送る（race.js）
+ * 盤面は、種類の render（js/puzzles/<id>/render.js）が描く
+ */
+
+import game from './game.js';
+import { PUZZLE_TYPE, getType, DIFFICULTIES, difficultyLabel } from './puzzles/registry.js';
+import { planSet, dailyPlan, dailyKey, SET_SIZES, isDifficulty } from './puzzle-set.js';
+import { createSession, applyCommand, replay, totalTime, puzzleTimes, solvedCount, isTimed, currentPuzzle, HINT_PENALTY_MS } from './session.js';
+import { CPU_LEVELS, cpuDurations, cumulative, suggest, normalizeLevel } from './cpu-player.js';
+import { solvedBy, nextIndex, totalOf, RACE_COUNTS } from './race.js';
+import { createRandom, createSeed, hashSeed } from './random.js';
+import { normalizeStats, recordFree, recordAttack, recordDaily, recordOnline, dailyStreak } from './stats.js';
+import { dailyStatus, dailyDone, dailyShareText, dateLabel } from './daily.js';
+import { recordSolved, measureOf, metricNote } from './records.js';
+import { stageList, inGroup, stageById, stagePlan, normalizeCleared, markCleared, firstOpen, nextStage } from './stages.js';
+import { helpHtml, renderHelpPictures } from './help.js';
+import * as store from './storage.js';
+import { music } from './music.js';
+import { NetplayLobby } from './netplay/netplay-lobby.js';
+import { currentUser } from './netplay/user-stats.js';
+import { onGameResult } from './result-hook.js';
+import { GAME, getServerUrl } from './online-config.js';
+import * as Motion from './motion/motion.js';
+
+const $ = (id) => document.getElementById(id);
+const escape = (text) => String(text).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const formatTime = (ms) => {
+    const total = Math.max(0, Math.floor(ms / 1000));
+    const h = Math.floor(total / 3600);
+    const m = Math.floor((total % 3600) / 60);
+    const s = String(total % 60).padStart(2, '0');
+    return h ? `${h}:${String(m).padStart(2, '0')}:${s}` : `${m}:${s}`;
+};
+const SOLVED_PAUSE_MS = 900; // 解けた盤面を見せてから次の問題へ
+const PLACE_SOUND_MS = 90;   // 置く音の間隔の下限（なぞると続けて入力が届くため）
+
+// ---------- 設定 ----------
+
+// online はオンラインの解きかけの盤面。共通のロビーの参加情報（<ゲーム>.online）と重ならない名前にする
+// daily は今日のパズルの解きかけか結果（daily.js）。ほかの遊びの続き（save）とは別に持ち、フリーを始めても消えない
+// stages は、ステージの遊び（種類に stages があるときだけ）のクリア済み
+const KEYS = { settings: 'settings', save: 'save', stats: 'stats', online: 'race', daily: 'daily', stages: 'stages' };
+const STAGES = stageList(PUZZLE_TYPE);   // 種類にステージがなければ null（その間、ステージの画面と保存は何も増えない）
+const RECORDS = PUZZLE_TYPE.records ?? null; // 種類の追加の記録欄（手数など）。なければ null
+const MODE_IDS = ['free', 'daily', 'attack', ...(STAGES ? ['stage'] : [])];
+const settings = {
+    mode: STAGES ? 'stage' : 'free',
+    difficulty: 'normal',
+    count: SET_SIZES[0],
+    rival: 'none',
+    ...store.load(KEYS.settings, {})
+};
+if (!MODE_IDS.includes(settings.mode)) settings.mode = STAGES ? 'stage' : 'free';
+if (!isDifficulty(settings.difficulty)) settings.difficulty = 'normal';
+if (!SET_SIZES.includes(settings.count)) settings.count = SET_SIZES[0];
+if (settings.rival !== 'none') settings.rival = normalizeLevel(settings.rival);
+const saveSettings = () => store.save(KEYS.settings, settings);
+
+const loadCleared = () => normalizeCleared(store.load(KEYS.stages, null));
+const saveCleared = (cleared) => store.save(KEYS.stages, { cleared });
+
+const loadStats = () => normalizeStats(store.load(KEYS.stats, null));
+const saveStats = (stats) => store.save(KEYS.stats, stats);
+
+// ---------- 状態 ----------
+
+let scene = 'title';
+let play = null;        // 遊んでいるもの（1人用：{ kind: 'local', session, rival }、オンライン：{ kind: 'online', ... }）
+let board = null;       // 種類の render が返したもの
+let boardKey = null;    // 描いている問題（変わったら描き直す）
+let decoration = {};    // 盤面の飾り（ヒントで光らせるマス・まちがい・解けた）
+let transition = null;  // 解けたあと、次の問題へ進むまでの待ち（Motion.afterIdle の取り消し関数）
+
+// 解けたあとの進みを取り消す
+const cancelTransition = () => {
+    transition?.();
+    transition = null;
+};
+let lastPlaceSound = 0;
+let ticker = null;
+
+// 止めていた間を数えない時計（1人用）
+const clock = {
+    offset: 0,
+    startedAt: null,
+    now() { return Math.round(this.offset + (this.startedAt === null ? 0 : performance.now() - this.startedAt)); },
+    start() { if (this.startedAt === null) this.startedAt = performance.now(); },
+    stop() {
+        if (this.startedAt === null) return;
+        this.offset += performance.now() - this.startedAt;
+        this.startedAt = null;
+    },
+    reset(offset = 0) { this.offset = offset; this.startedAt = null; }
+};
+
+// ---------- オンライン対戦（入口とロビーは netplay-lobby.js の画面） ----------
+
+const online = new NetplayLobby({
+    title: game.title,
+    game: GAME,
+    serverUrl: getServerUrl(),
+    minPlayers: 2,
+    maxPlayers: 4,
+    settings: [
+        { key: 'difficulty', label: '難しさ', options: DIFFICULTIES.map(d => ({ value: d.id, label: d.label })) },
+        { key: 'count', label: '問題の数', options: RACE_COUNTS.map(n => ({ value: n, label: `${n}問` })) },
+        { key: 'cpuLevel', label: 'CPU の強さ', options: CPU_LEVELS.map(level => ({ value: level.id, label: level.label })) }
+    ],
+    onStart: (controller) => beginOnline(controller),
+    onUpdate: () => onOnlineUpdate(),
+    onError: (message) => setStatus(message, 'error'),
+    onExit: () => {
+        play = null;
+        closeDialogs();
+        showScene('title');
+    }
+});
+
+// ---------- 画面の切り替え ----------
+
+function showScene(name) {
+    scene = name;
+    $('screen-title').hidden = name !== 'title';
+    $('screen-game').hidden = name !== 'game';
+    if (name === 'title') {
+        stopTicker();
+        cancelTransition();
+        board?.destroy();
+        board = null;
+        boardKey = null;
+        renderTitle();
+    }
+}
+
+function closeDialogs() {
+    document.querySelectorAll('dialog[open]').forEach(dialog => dialog.close());
+}
+
+// ---------- タイトル ----------
+
+function segmented(container, items, selected, attr, onPick) {
+    container.replaceChildren(...items.map(item => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.setAttribute('role', 'radio');
+        button.dataset[attr] = item.value;
+        button.textContent = item.label;
+        button.setAttribute('aria-checked', String(String(item.value) === String(selected)));
+        button.addEventListener('click', () => {
+            music.play('select');
+            onPick(item.value);
+        });
+        return button;
+    }));
+}
+
+function renderTitle() {
+    const mode = settings.mode;
+    document.querySelectorAll('#mode-tabs button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.mode === mode)));
+    document.querySelectorAll('[data-modes]').forEach(node => { node.hidden = !node.dataset.modes.split(' ').includes(mode); });
+
+    segmented($('difficulty'), DIFFICULTIES.map(d => ({ value: d.id, label: d.label })), settings.difficulty, 'difficulty', (value) => {
+        settings.difficulty = value;
+        saveSettings();
+        renderTitle();
+    });
+    segmented($('count'), SET_SIZES.map(n => ({ value: n, label: `${n}問` })), settings.count, 'count', (value) => {
+        settings.count = Number(value);
+        saveSettings();
+        renderTitle();
+    });
+    segmented($('rival'), [{ value: 'none', label: 'なし' }, ...CPU_LEVELS.map(l => ({ value: l.id, label: l.label }))], settings.rival, 'level', (value) => {
+        settings.rival = value;
+        saveSettings();
+        renderTitle();
+    });
+
+    const stats = loadStats();
+    let note = '';
+    if (mode === 'free') {
+        const best = stats.free[settings.difficulty]?.best;
+        note = `${escape(PUZZLE_TYPE.difficulties[settings.difficulty])}を1問ずつ。${best ? `最短 <strong>${formatTime(best)}</strong>` : ''}`;
+    } else if (mode === 'attack') {
+        const best = stats.attack[bestKey()];
+        note = best ? `自己ベスト <strong>${formatTime(best)}</strong>` : 'この設定の記録はまだありません。';
+    } else if (mode === 'stage') {
+        note = renderStages();
+    } else note = '3問の合計の時間を記録します。1日1回だけで、やめても続きから（時間もそのまま）です。';
+    $('mode-note').innerHTML = note;
+    const status = mode === 'daily' ? renderDaily(stats) : null;
+    $('start').textContent = status === 'done' ? '結果を見る' : status === 'playing' ? '続きを解く' : mode === 'stage' ? stageStartLabel() : 'はじめる';
+
+    // ほかの遊びの続き。今日のパズルの欄では、そのボタン自体が続きになるので出さない（前の版で保存した今日のパズルの続きだけは出す）
+    const resumable = store.load(KEYS.save);
+    $('resume').hidden = !resumable || (mode === 'daily' && resumable.setup?.mode !== 'daily');
+    $('online-row').hidden = !online.available;
+}
+
+// ---------- ステージ（種類に stages があるときだけ） ----------
+
+// タブとステージの一覧は、ここで作る（index.html はゲームごとのファイルなので、ステージのために直さなくてよい）
+function mountStageUi() {
+    if (!STAGES) return;
+    const tab = document.createElement('button');
+    tab.type = 'button';
+    tab.setAttribute('role', 'radio');
+    tab.dataset.mode = 'stage';
+    tab.textContent = 'ステージ';
+    $('mode-tabs').prepend(tab);
+    $('mode-tabs').classList.add('four');
+    const row = $('difficulty').closest('[data-modes]');
+    if (row) row.dataset.modes += ' stage';
+    const list = document.createElement('div');
+    list.id = 'stage-list';
+    list.className = 'stage-list';
+    list.dataset.modes = 'stage';
+    list.setAttribute('role', 'group');
+    list.setAttribute('aria-label', 'ステージ');
+    $('mode-note').before(list);
+}
+
+const stageName = (stage) => `${difficultyLabel(stage.difficulty)} ${stage.label}`;
+
+// ステージの一覧（今の難しさの面）と、一覧の下の一言（HTML）を返す
+function renderStages() {
+    const cleared = loadCleared();
+    const group = inGroup(STAGES, settings.difficulty);
+    const next = firstOpen(STAGES, cleared, settings.difficulty);
+    const done = group.filter(stage => cleared[stage.id]).length;
+    $('stage-list').replaceChildren(...group.map(stage => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.dataset.stage = stage.id;
+        const isCleared = Boolean(cleared[stage.id]);
+        const isNext = done < group.length && stage.id === next?.id;
+        button.className = `stage${isCleared ? ' cleared' : ''}${isNext ? ' next' : ''}`;
+        button.setAttribute('aria-label', `${stageName(stage)}${isCleared ? '（クリア済み）' : isNext ? '（次の面）' : ''}`);
+        if (isNext) button.setAttribute('aria-current', 'true');
+        button.innerHTML = `<span class="stage-no">${escape(stage.label)}</span><span class="stage-mark" aria-hidden="true">${isCleared ? '✓' : isNext ? '次' : ''}</span>`;
+        button.addEventListener('click', () => {
+            music.play('select');
+            store.remove(KEYS.save);
+            startStage(stage);
+        });
+        return button;
+    }));
+    return `${escape(PUZZLE_TYPE.difficulties[settings.difficulty])}。クリアした面 <strong>${done} / ${group.length}</strong>。面をえらんで始めます。`;
+}
+
+function stageStartLabel() {
+    const next = firstOpen(STAGES, loadCleared(), settings.difficulty);
+    return next ? `${stageName(next)}を始める` : 'はじめる';
+}
+
+const stageSetup = (stage) => ({ mode: 'stage', plan: stagePlan(PUZZLE_TYPE, stage), stageId: stage.id });
+
+function startStage(stage) {
+    startLocal(stageSetup(stage));
+}
+
+// 今日のパズルの欄（日付・3問・今日の状態・連続の日数）。今日の状態を返す
+function renderDaily(stats) {
+    const key = dailyKey();
+    const plan = dailyPlan(key);
+    const saved = store.load(KEYS.daily, null);
+    const status = dailyStatus(saved, key);
+    const streak = dailyStreak(stats, key);
+    let state = 'まだ解いていません';
+    if (status === 'done') state = `<strong>クリア ${formatTime(saved.done.total)}</strong>${saved.done.hints ? `（ヒント${saved.done.hints}回）` : ''}`;
+    else if (status === 'playing') state = `解きかけ（${formatTime(saved.t ?? 0)}）`;
+    $('daily-info').innerHTML = `
+        <div class="daily-date">${dateLabel(key)}の${plan.length}問 <span class="daily-zone">日本時間</span></div>
+        <div class="daily-list">${plan.map(p => `<span>${difficultyLabel(p.difficulty)}<small>（${escape(PUZZLE_TYPE.difficulties[p.difficulty])}）</small></span>`).join(' → ')}</div>
+        <div class="daily-state">${state}${streak ? `<span class="daily-streak">連続 ${streak}日</span>` : ''}</div>`;
+    return status;
+}
+
+// 今日のパズルのボタン：解いていれば結果、解きかけなら続き、まだなら新しく始める
+function startDaily() {
+    const key = dailyKey();
+    const saved = store.load(KEYS.daily, null);
+    const status = dailyStatus(saved, key);
+    if (status === 'done') return showDailyRecord(saved);
+    if (status === 'playing') {
+        try {
+            return startLocal(saved.setup, { commands: saved.commands, t: saved.t });
+        } catch {
+            store.remove(KEYS.daily);
+        }
+    }
+    startLocal(newSetup());
+}
+
+// 解き終えた今日のパズルの結果を、タイトルから見せ直す
+function showDailyRecord(saved) {
+    const { done } = saved;
+    $('result-title').textContent = `${dateLabel(saved.key)}のパズル クリア`;
+    let summary = `合計 <strong>${formatTime(done.total)}</strong>`;
+    if (done.hints) summary += `<br>ヒント ${done.hints}回（+${formatTime(done.penaltyMs)}）`;
+    $('result-summary').innerHTML = summary;
+    $('log').innerHTML = done.times.map((ms, i) => `<li><span>${i + 1}. ${difficultyLabel(done.difficulties[i])}</span><span class="time">${ms === null || ms === undefined ? '—' : formatTime(ms)}</span></li>`).join('');
+    renderShare(saved);
+    $('again').hidden = true;
+    $('result-dialog').showModal();
+}
+
+// 結果の下の共有の欄（今日のパズルだけ）。index.html はゲームごとのファイルなので、ここで作る
+function renderShare(saved) {
+    let box = $('share-box');
+    if (!box) {
+        box = document.createElement('div');
+        box.id = 'share-box';
+        box.className = 'share-box';
+        box.innerHTML = '<pre id="share-text" class="share-text"></pre><button id="share-copy" type="button" class="secondary">結果をコピー</button>';
+        $('log').after(box);
+        $('share-copy').addEventListener('click', copyShare);
+    }
+    box.hidden = !saved;
+    if (!saved) return;
+    const labels = Object.fromEntries(DIFFICULTIES.map(d => [d.id, d.label]));
+    $('share-text').textContent = dailyShareText({
+        title: game.title,
+        key: saved.key,
+        done: saved.done,
+        streak: dailyStreak(loadStats(), saved.key),
+        labels,
+        url: location.protocol.startsWith('http') ? `${location.origin}${location.pathname}` : ''
+    });
+    $('share-copy').textContent = '結果をコピー';
+}
+
+async function copyShare() {
+    const text = $('share-text').textContent;
+    try {
+        await navigator.clipboard.writeText(text);
+        $('share-copy').textContent = 'コピーしました';
+        music.play('select');
+    } catch {
+        // クリップボードが使えないときは、文を選んでおく（長押しでコピーできる）
+        const range = document.createRange();
+        range.selectNodeContents($('share-text'));
+        const selection = getSelection();
+        selection.removeAllRanges();
+        selection.addRange(range);
+    }
+}
+
+const bestKey = () => `${settings.difficulty}:${settings.count}`;
+
+// ---------- 記録 ----------
+
+function openStats() {
+    const stats = loadStats();
+    const streak = dailyStreak(stats, dailyKey());
+    const days = Object.keys(stats.daily).length;
+    const row = (label, value) => `<li><span>${label}</span><span class="time">${value}</span></li>`;
+    const free = DIFFICULTIES.map(d => {
+        const r = stats.free[d.id];
+        return row(`${d.label} <span class="meta">${escape(PUZZLE_TYPE.difficulties[d.id])}</span>`, r ? `${r.solved}問${r.best ? `・最短 ${formatTime(r.best)}` : ''}` : '—');
+    }).join('');
+    const attack = DIFFICULTIES.flatMap(d => SET_SIZES.map(n => {
+        const best = stats.attack[`${d.id}:${n}`];
+        return best ? row(`${d.label}・${n}問`, formatTime(best)) : '';
+    })).join('') || row('まだ記録がありません', '');
+    $('stats').innerHTML = `
+        <h3>フリー</h3><ul class="result-log">${free}</ul>
+        <h3>タイムアタック（自己ベスト）</h3><ul class="result-log">${attack}</ul>
+        <h3>今日のパズル</h3><ul class="result-log">${row('解いた日', `${days}日（連続 ${streak}日）`)}</ul>
+        <h3>オンライン</h3><ul class="result-log">${row('対戦', `${stats.online.played}回（1位 ${stats.online.wins}回）`)}</ul>`;
+    $('stats-dialog').showModal();
+}
+
+// ---------- 1人用の遊び ----------
+
+function newSetup() {
+    const mode = settings.mode;
+    if (mode === 'daily') {
+        const key = dailyKey();
+        return { mode, plan: dailyPlan(key), dailyKey: key };
+    }
+    if (mode === 'attack') {
+        return {
+            mode,
+            plan: planSet({ seed: createSeed(), difficulty: settings.difficulty, count: settings.count }),
+            cpuLevel: settings.rival === 'none' ? null : settings.rival,
+            bestKey: bestKey()
+        };
+    }
+    return { mode: 'free', plan: planSet({ seed: createSeed(), difficulty: settings.difficulty, count: 1 }) };
+}
+
+function startLocal(setup, { commands = [], t = 0 } = {}) {
+    closeDialogs();
+    const session = commands.length ? replay(setup, commands) : createSession(setup);
+    // ライバルの解き終わる時刻（組のシードから作った乱数で決める。同じ組なら同じ）
+    let rival = null;
+    if (setup.cpuLevel) {
+        const random = createRandom(hashSeed(`rival:${JSON.stringify(setup.plan)}`));
+        rival = { level: setup.cpuLevel, times: cumulative(cpuDurations(session.puzzles, setup.cpuLevel, random)) };
+    }
+    play = { kind: 'local', session, rival, metrics: [] };
+    clock.reset(t);
+    decoration = {};
+    showScene('game');
+    mountBoard();
+    if (session.phase === 'done') finishLocal();
+    else clock.start();
+    startTicker();
+    saveProgress(true);
+}
+
+let saveTimer = null;
+function saveProgress(now = false) {
+    if (play?.kind !== 'local') return;
+    clearTimeout(saveTimer);
+    const write = () => {
+        if (play?.kind !== 'local' || play.session.phase !== 'playing') return;
+        const { setup } = play.session;
+        const data = { setup, commands: play.session.commands, t: clock.now() };
+        // 今日のパズルは日付つきで別に持つ（その日の結果を上書きしない）
+        if (setup.mode === 'daily' && setup.dailyKey) {
+            if (dailyStatus(store.load(KEYS.daily, null), setup.dailyKey) !== 'done') store.save(KEYS.daily, { key: setup.dailyKey, ...data });
+            return;
+        }
+        store.save(KEYS.save, data);
+    };
+    if (now) write();
+    else saveTimer = setTimeout(write, 400);
+}
+
+function localCommand(command) {
+    const result = applyCommand(play.session, { ...command, t: clock.now() });
+    if (result.ok) saveProgress();
+    return result;
+}
+
+function finishLocal() {
+    clock.stop();
+    const session = play.session;
+    const total = totalTime(session);
+    const setup = session.setup;
+    // 今日のパズルの途中は別に持っているので、ほかの遊びの続き（save）は消さない（前の版の保存で始めた今日のパズルは save にある）
+    const fromSave = store.load(KEYS.save)?.setup;
+    if (setup.mode !== 'daily' || JSON.stringify(fromSave) === JSON.stringify(setup)) store.remove(KEYS.save);
+    let record = '';
+    let daily = null;
+    const stats = loadStats();
+    if (setup.mode === 'attack') {
+        const result = recordAttack(stats, setup.bestKey, total);
+        record = result.best ? '自己ベスト更新' : result.first ? '初めての記録' : '';
+    } else if (setup.mode === 'daily') {
+        // その日の最初の1回だけを記録する（結果を見せ直すために、1問ずつの時間も残す）
+        const key = setup.dailyKey ?? dailyKey();
+        const saved = store.load(KEYS.daily, null);
+        if (dailyStatus(saved, key) === 'done') daily = saved;
+        else {
+            recordDaily(stats, key, total);
+            daily = dailyDone(key, {
+                total,
+                penaltyMs: session.penaltyMs,
+                hints: session.hints.reduce((a, b) => a + b, 0),
+                times: puzzleTimes(session),
+                difficulties: setup.plan.map(p => p.difficulty)
+            });
+            store.save(KEYS.daily, daily);
+            const streak = dailyStreak(stats, key);
+            record = streak > 1 ? `${streak}日連続でクリア` : '';
+        }
+    } else if (setup.mode === 'stage') {
+        const cleared = loadCleared();
+        if (markCleared(cleared, setup.stageId)) {
+            saveCleared(cleared);
+            record = '初めてのクリア';
+        }
+    } else {
+        const difficulty = setup.plan[0].difficulty;
+        const before = stats.free[difficulty]?.best ?? null;
+        if (recordFree(stats, difficulty, total, session.hints.reduce((a, b) => a + b, 0)) && before !== null) record = '最短を更新';
+    }
+    saveStats(stats);
+    const rivalTotal = play.rival ? play.rival.times[play.rival.times.length - 1] : null;
+    const lost = rivalTotal !== null && rivalTotal < total;
+    onGameResult({ mode: setup.mode, id: `${GAME}-${setup.mode}-${setup.plan.map(p => p.seed).join('.')}`, outcome: rivalTotal === null ? null : (lost ? 'loss' : 'win'), totalMs: total, rank: null });
+    music.play(lost ? 'lose' : 'win');
+    showLocalResult({ total, record, rivalTotal, lost, daily });
+}
+
+function showLocalResult({ total, record, rivalTotal, lost, daily = null }) {
+    const session = play.session;
+    const times = puzzleTimes(session);
+    const hints = session.hints.reduce((a, b) => a + b, 0);
+    const timed = isTimed(session);
+    const stage = session.setup.mode === 'stage' && STAGES ? stageById(STAGES, session.setup.stageId) : null;
+    const dailyTitle = session.setup.mode === 'daily' && session.setup.dailyKey ? `${dateLabel(session.setup.dailyKey)}のパズル クリア` : stage ? `${stageName(stage)} クリア` : 'クリア';
+    $('result-title').textContent = rivalTotal === null ? dailyTitle : (lost ? 'ライバルの勝ち' : 'ライバルに勝ちました');
+    let summary = `合計 <strong>${formatTime(total)}</strong>`;
+    if (timed && session.penaltyMs) summary += `<br>ヒント ${hints}回（+${formatTime(session.penaltyMs)}）`;
+    else if (hints) summary += `<br>ヒント ${hints}回`;
+    if (rivalTotal !== null) summary += `<br>ライバル（${CPU_LEVELS.find(l => l.id === play.rival.level).label}） ${formatTime(rivalTotal)}`;
+    if (session.puzzles.length === 1) summary += metricsSummary(0);
+    if (record) summary += `<br><span class="best">${record}</span>`;
+    $('result-summary').innerHTML = summary;
+    $('log').innerHTML = session.puzzles.map((entry, i) => {
+        const type = getType(entry.type);
+        const hint = session.hints[i] ? ` <span class="meta">ヒント${session.hints[i]}</span>` : '';
+        const metrics = session.puzzles.length > 1 ? metricsLine(i) : '';
+        return `<li><span>${i + 1}. ${difficultyLabel(entry.difficulty)} <span class="meta">${escape(type.difficulties[entry.difficulty])}</span>${hint}${metrics ? ` <span class="meta">${metrics}</span>` : ''}</span><span class="time">${times[i] === null ? '—' : formatTime(times[i])}</span></li>`;
+    }).join('');
+    $('again').textContent = session.setup.mode === 'free' ? 'もう1問' : stage && nextStage(STAGES, stage.id) ? '次のステージ' : 'もう一度';
+    $('again').hidden = session.setup.mode === 'daily';
+    renderShare(daily);
+    $('result-dialog').showModal();
+}
+
+// 追加の記録欄（種類の records）。解いた直前に recordMetrics が play.metrics[問題の番号] に入れた記録を、結果に出す
+function recordMetrics(index, entry, state) {
+    if (!RECORDS) return;
+    try {
+        play.metrics[index] = recordSolved(RECORDS, entry.puzzle, state, store);
+    } catch {
+        play.metrics[index] = null;
+    }
+}
+
+// その問題の記録の項目の一覧：[{ label, value, note }]（measure できなければ空）
+function metricRows(index) {
+    if (!RECORDS || play?.kind !== 'local') return [];
+    const info = play.metrics[index] ?? null;
+    const values = info?.values ?? measureOf(RECORDS, play.session.puzzles[index].puzzle, play.session.states[index]);
+    if (!values) return [];
+    return RECORDS.metrics.map((metric, i) => ({ label: metric.label, value: values[i], note: info ? metricNote(info, i) : '' }));
+}
+
+const metricsSummary = (index) => metricRows(index).map(row => `<br>${escape(row.label)} <strong>${row.value}</strong>${row.note ? ` <span class="meta">${row.note}</span>` : ''}`).join('');
+const metricsLine = (index) => metricRows(index).map(row => `${escape(row.label)} ${row.value}`).join('・');
+
+// ---------- 盤面 ----------
+
+// 今の問題（種類・問題・状態）。1人用とオンラインで同じ形
+function current() {
+    if (!play) return null;
+    if (play.kind === 'local') {
+        const session = play.session;
+        const entry = currentPuzzle(session);
+        return { key: `local:${session.setup.plan[session.index].seed}:${session.index}`, entry, state: session.states[session.index], index: session.index, count: session.puzzles.length };
+    }
+    const view = play.view;
+    const index = Math.min(play.index, view.puzzles.length - 1);
+    return { key: `online:${play.matchId}:${index}`, entry: view.puzzles[index], state: play.states[index], index, count: view.puzzles.length };
+}
+
+function mountBoard() {
+    const now = current();
+    if (!now) return;
+    const type = getType(now.entry.type);
+    board?.destroy();
+    decoration = {};
+    board = type.render($('board'), now.entry.puzzle, now.state, { onInput });
+    boardKey = now.key;
+    $('game-title').textContent = type.name;
+    setStatus(type.controls);
+    refreshBoard();
+    renderHeader();
+}
+
+function refreshBoard() {
+    const now = current();
+    if (!board || !now) return;
+    const type = getType(now.entry.type);
+    const result = type.check(now.entry.puzzle, now.state);
+    board.update(now.state, { ...decoration, errors: result.errors, solved: decoration.solved });
+    $('undo').disabled = !canUndo();
+}
+
+function canUndo() {
+    if (!play || decoration.solved) return false;
+    if (play.kind === 'local') return play.session.history[play.session.index].length > 0;
+    return (play.history[play.index] ?? []).length > 0;
+}
+
+function setStatus(text, kind = '') {
+    const node = $('status');
+    node.textContent = text;
+    node.className = `status-text${kind ? ` ${kind}` : ''}`;
+}
+
+function playInputSound(input) {
+    const now = performance.now();
+    if (now - lastPlaceSound < PLACE_SOUND_MS) return;
+    lastPlaceSound = now;
+    music.play(input.value === 0 || input.type === 'clear' ? 'cancel' : 'place');
+}
+
+// 盤面からの入力
+function onInput(input) {
+    if (!play || decoration.solved || transition) return;
+    if (play.kind === 'online') return onlineInput(input);
+    const before = play.session.index;
+    const result = localCommand({ type: 'input', input });
+    if (!result.ok) return;
+    playInputSound(input);
+    if (decoration.highlight) {
+        decoration = {};
+        setStatus(getType(currentPuzzle(play.session).type).controls);
+    }
+    if (result.events.includes('solved')) return showSolved(before, result.events.includes('finished'));
+    refreshBoard();
+}
+
+// 解けた：解けた盤面を少し見せてから、次の問題か結果へ（その間は時計を止める）
+function showSolved(index, finished) {
+    const entry = play.kind === 'local' ? play.session.puzzles[index] : play.view.puzzles[index];
+    const state = play.kind === 'local' ? play.session.states[index] : play.states[index];
+    if (play.kind === 'local') clock.stop();
+    recordMetrics(index, entry, state);
+    decoration = { solved: true };
+    board.update(state, { solved: true });
+    $('undo').disabled = true;
+    if (!finished) music.play('gain');
+    showOverlay('正解', '', { clear: true });
+    setStatus(`${getType(entry.type).name}：解けました`);
+    transition = Motion.afterIdle(() => {
+        transition = null;
+        hideOverlay();
+        if (!play) return;
+        if (play.kind === 'local') {
+            if (finished) return finishLocal();
+            mountBoard();
+            clock.start();
+        } else {
+            if (finished) return showOnlineWaiting();
+            mountBoard();
+        }
+    }, SOLVED_PAUSE_MS);
+    renderHeader();
+}
+
+function showOverlay(text, sub = '', { clear = false } = {}) {
+    $('overlay-text').textContent = text;
+    $('overlay-sub').textContent = sub;
+    const overlay = $('overlay');
+    overlay.classList.toggle('clear', clear);
+    overlay.classList.remove('pop');
+    void overlay.offsetWidth;
+    overlay.classList.add('pop');
+    overlay.hidden = false;
+}
+const hideOverlay = () => { $('overlay').hidden = true; };
+
+function onHint() {
+    if (!play || decoration.solved || transition) return;
+    const now = current();
+    let hint;
+    if (play.kind === 'local') {
+        const result = localCommand({ type: 'hint' });
+        if (!result.ok) return;
+        hint = result.hint;
+    } else {
+        if (play.countdown) return;
+        hint = suggest(now.entry.type, now.entry.puzzle, now.state);
+        if (!hint) return;
+        sendOnline({ type: 'hint', index: play.index });
+    }
+    music.play('notify');
+    decoration = { highlight: hint.cells };
+    const penalty = play.kind === 'online' || isTimed(play.session) ? `（+${HINT_PENALTY_MS / 1000}秒）` : '';
+    setStatus(`${hint.message}${penalty}`, 'hint');
+    refreshBoard();
+    renderHeader();
+}
+
+function onUndo() {
+    if (!canUndo() || transition) return;
+    if (play.kind === 'local') {
+        if (!localCommand({ type: 'undo' }).ok) return;
+    } else {
+        play.states[play.index] = play.history[play.index].pop();
+    }
+    music.play('cancel');
+    decoration = {};
+    refreshBoard();
+}
+
+function onReset() {
+    if (!play || decoration.solved || transition) return;
+    if (play.kind === 'local') {
+        if (!localCommand({ type: 'reset' }).ok) return;
+    } else {
+        const now = current();
+        const initial = getType(now.entry.type).initialState(now.entry.puzzle);
+        if (JSON.stringify(initial) === JSON.stringify(now.state)) return;
+        play.history[play.index].push(now.state);
+        play.states[play.index] = initial;
+    }
+    music.play('cancel');
+    decoration = {};
+    refreshBoard();
+}
+
+// ---------- 上の帯・進み具合 ----------
+
+function renderHeader() {
+    if (!play) return;
+    const now = current();
+    if (play.kind === 'local') {
+        const session = play.session;
+        const done = solvedCount(session);
+        const label = difficultyLabel(now.entry.difficulty);
+        const stage = session.setup.mode === 'stage' && STAGES ? stageById(STAGES, session.setup.stageId) : null;
+        $('game-progress').textContent = stage ? stageName(stage) : session.puzzles.length > 1 ? `${Math.min(done + 1, session.puzzles.length)} / ${session.puzzles.length}・${label}` : label;
+        const penalty = session.penaltyMs ? `<span class="penalty">+${formatTime(session.penaltyMs)}</span>` : '';
+        $('timer').innerHTML = `${formatTime(session.phase === 'done' ? totalTime(session) - session.penaltyMs : clock.now())}${penalty}`;
+        renderRacers(play.rival ? [
+            { name: currentUser() || 'あなた', me: true, solved: done, total: session.phase === 'done' ? totalTime(session) : null, count: session.puzzles.length },
+            { name: `CPU（${CPU_LEVELS.find(l => l.id === play.rival.level).label}）`, cpu: true, solved: play.rival.times.filter(t => t <= clock.now()).length, total: play.rival.times[play.rival.times.length - 1], count: session.puzzles.length }
+        ] : null);
+        return;
+    }
+    const view = play.view;
+    const me = view.players[view.seat];
+    const elapsed = Math.max(0, serverElapsed());
+    const finished = nextIndex(me) < 0;
+    $('game-progress').textContent = `${Math.min(play.index + 1, view.puzzles.length)} / ${view.puzzles.length}`;
+    const penalty = me.penaltyMs ? `<span class="penalty">+${formatTime(me.penaltyMs)}</span>` : '';
+    $('timer').innerHTML = `${formatTime(finished ? me.solvedAt[me.solvedAt.length - 1] : elapsed)}${penalty}`;
+    renderRacers(view.players.map((player, seat) => {
+        const solved = solvedBy(player, elapsed);
+        const total = solved === view.puzzles.length ? totalOf(player) : null;
+        return { name: seat === view.seat ? (currentUser() || 'あなた') : player.name, me: seat === view.seat, cpu: player.isCPU, solved, total, count: view.puzzles.length };
+    }));
+}
+
+function renderRacers(rows) {
+    const node = $('racers');
+    node.hidden = !rows;
+    if (!rows) return;
+    node.innerHTML = rows.map(row => `
+        <div class="racer${row.me ? ' me' : ''}${row.cpu ? ' cpu' : ''}">
+            <span class="racer-name">${escape(row.name)}</span>
+            <span class="racer-bar"><i style="width:${(row.solved / row.count) * 100}%"></i></span>
+            <span class="racer-time">${row.total !== null && row.solved === row.count ? formatTime(row.total) : `${row.solved}/${row.count}`}</span>
+        </div>`).join('');
+}
+
+function startTicker() {
+    stopTicker();
+    ticker = setInterval(() => {
+        if (scene !== 'game' || !play) return;
+        if (play.kind === 'online') tickOnline();
+        renderHeader();
+    }, 250);
+}
+function stopTicker() {
+    clearInterval(ticker);
+    ticker = null;
+}
+
+// ---------- オンライン ----------
+
+const serverElapsed = () => (play?.kind === 'online' ? play.controller.net.serverNow() - play.view.startAt : 0);
+
+function beginOnline(controller) {
+    closeDialogs();
+    const view = controller.getView();
+    const matchId = controller.lobby?.matchId ?? null;
+    const me = view.players[view.seat];
+    const index = Math.max(0, nextIndex(me) < 0 ? view.puzzles.length - 1 : nextIndex(me));
+    play = {
+        kind: 'online',
+        controller,
+        matchId,
+        view,
+        index,
+        states: view.puzzles.map(entry => getType(entry.type).initialState(entry.puzzle)),
+        history: view.puzzles.map(() => []),
+        metrics: [],
+        queue: [],
+        countdown: serverElapsed() < 0,
+        resultShown: false
+    };
+    // 前回の分（同じ対戦で再読み込みしたとき）
+    const saved = store.load(KEYS.online, null);
+    if (saved?.matchId === matchId && saved.states?.length === play.states.length) play.states = saved.states;
+    showScene('game');
+    mountBoard();
+    startTicker();
+    tickOnline();
+    if (nextIndex(me) < 0) showOnlineWaiting();
+    onOnlineUpdate();
+}
+
+function onOnlineUpdate() {
+    if (play?.kind !== 'online') return;
+    const view = play.controller.getView();
+    if (!view) return;
+    const before = play.view;
+    play.view = view;
+    // ほかの人が解いたら知らせる（自分の番の概念はないので、相手の進みは notify）
+    const othersSolved = (v) => v.players.reduce((sum, p, seat) => sum + (seat === v.seat ? 0 : p.solvedAt.filter(t => t !== null).length), 0);
+    if (before && !play.countdown && othersSolved(view) > othersSolved(before) && view.players.some((p, s) => s !== view.seat && !p.isCPU)) music.play('notify');
+    const me = view.players[view.seat];
+    if (me.wrong > (before?.players[view.seat].wrong ?? 0)) {
+        music.play('error');
+        setStatus('答えがちがいました（+30秒）。盤面を見直しましょう', 'error');
+    }
+    flushQueue();
+    renderHeader();
+    if (view.phase === 'end') showOnlineResult();
+}
+
+// 返事を待っている間に送れなかった操作は、並べておいて次の知らせで送る
+function sendOnline(command) {
+    play.queue.push(command);
+    flushQueue();
+}
+function flushQueue() {
+    if (play?.kind !== 'online') return;
+    while (play.queue.length && play.controller.send(play.queue[0])) play.queue.shift();
+}
+
+function tickOnline() {
+    const elapsed = serverElapsed();
+    if (elapsed < 0) {
+        play.countdown = true;
+        showOverlay(String(Math.ceil(-elapsed / 1000)), 'まもなく始まります');
+    } else if (play.countdown) {
+        play.countdown = false;
+        hideOverlay();
+        music.play('turn');
+    }
+    flushQueue();
+}
+
+function onlineInput(input) {
+    if (play.countdown) return;
+    const now = current();
+    const type = getType(now.entry.type);
+    const next = type.applyInput(now.entry.puzzle, now.state, input);
+    if (next === now.state) return;
+    play.history[play.index].push(now.state);
+    play.states[play.index] = next;
+    store.save(KEYS.online, { matchId: play.matchId, states: play.states });
+    playInputSound(input);
+    if (decoration.highlight) {
+        decoration = {};
+        setStatus(type.controls);
+    }
+    if (type.check(now.entry.puzzle, next).solved) {
+        sendOnline({ type: 'submit', index: play.index, state: next });
+        const solvedIndex = play.index;
+        const finished = solvedIndex + 1 >= play.view.puzzles.length;
+        if (!finished) play.index++;
+        showSolved(solvedIndex, finished);
+        return;
+    }
+    refreshBoard();
+}
+
+function showOnlineWaiting() {
+    if (play?.kind !== 'online' || play.view.phase === 'end') return;
+    showOverlay('完走', 'ほかの人を待っています');
+    setStatus('全部解きました。ほかの人を待っています');
+}
+
+function showOnlineResult() {
+    if (play.resultShown) return;
+    play.resultShown = true;
+    cancelTransition();
+    hideOverlay();
+    store.remove(KEYS.online);
+    const view = play.view;
+    const mine = view.ranking.find(row => row.seat === view.seat);
+    const stats = loadStats();
+    recordOnline(stats, mine?.rank);
+    onGameResult({ mode: 'online', id: `${GAME}-online-${play.matchId}`, outcome: mine?.rank === 1 ? 'win' : 'loss', totalMs: mine?.total ?? null, rank: mine?.rank ?? null });
+    saveStats(stats);
+    music.play(mine?.rank === 1 ? 'win' : 'lose');
+    $('result-title').textContent = mine?.rank === 1 ? '1位' : `${mine?.rank ?? '-'}位`;
+    $('result-summary').innerHTML = mine?.total !== null && mine?.total !== undefined ? `合計 <strong>${formatTime(mine.total)}</strong>` : `${mine?.solved ?? 0} 問を解きました`;
+    $('log').innerHTML = view.ranking.map(row => {
+        const player = view.players[row.seat];
+        const name = row.seat === view.seat ? (currentUser() || 'あなた') : player.name;
+        const extra = [player.hints ? `ヒント${player.hints}` : '', player.wrong ? `ミス${player.wrong}` : '', player.isCPU ? 'CPU' : ''].filter(Boolean).join('・');
+        const time = row.total !== null ? formatTime(row.total) : `${row.solved}/${view.puzzles.length}`;
+        return `<li class="${row.seat === view.seat ? 'me' : ''}"><span>${row.rank}. ${escape(name)} <span class="meta">${extra}</span></span><span class="time">${time}</span></li>`;
+    }).join('');
+    $('again').textContent = 'もう一度';
+    $('again').hidden = false;
+    renderShare(null);
+    $('result-dialog').showModal();
+}
+
+// ---------- 遊び方 ----------
+
+function openHelp() {
+    if (play?.kind === 'local' && scene === 'game' && !transition) clock.stop();
+    $('help-dialog').showModal();
+}
+
+// ---------- 起動 ----------
+
+function goHome() {
+    if (play?.kind === 'online') return online.confirmLeave();
+    if (play?.kind === 'local') {
+        clock.stop();
+        saveProgress(true);
+    }
+    play = null;
+    closeDialogs();
+    showScene('title');
+}
+
+function setup() {
+    mountStageUi();
+    $('help').innerHTML = helpHtml();
+    renderHelpPictures($('help'));
+
+    // 動きの速さ：CSS のアニメーションの長さに倍率を掛け、「なし」なら動かさない
+    const applyScale = () => document.documentElement.style.setProperty('--motion-scale', String(Motion.speedScale()));
+    applyScale();
+    Motion.onSpeedChange(applyScale);
+
+    document.querySelectorAll('#mode-tabs button').forEach(button => button.addEventListener('click', () => {
+        music.play('select');
+        settings.mode = button.dataset.mode;
+        saveSettings();
+        renderTitle();
+    }));
+    $('start').addEventListener('click', () => {
+        if (settings.mode === 'daily') return startDaily();
+        store.remove(KEYS.save);
+        if (settings.mode === 'stage') return startStage(firstOpen(STAGES, loadCleared(), settings.difficulty));
+        startLocal(newSetup());
+    });
+    $('resume').addEventListener('click', () => {
+        const saved = store.load(KEYS.save);
+        if (!saved) return renderTitle();
+        try {
+            startLocal(saved.setup, { commands: saved.commands, t: saved.t });
+        } catch {
+            store.remove(KEYS.save);
+            showScene('title');
+        }
+    });
+    $('online').addEventListener('click', () => online.open());
+    $('open-help-title').addEventListener('click', openHelp);
+    $('open-stats').addEventListener('click', openStats);
+    $('open-help-game').addEventListener('click', openHelp);
+    $('home').addEventListener('click', goHome);
+    $('hint').addEventListener('click', onHint);
+    $('undo').addEventListener('click', onUndo);
+    $('reset').addEventListener('click', onReset);
+    $('again').addEventListener('click', () => {
+        $('result-dialog').close();
+        if (play?.kind === 'online') return online.rematch();
+        const mode = play?.session.setup.mode ?? settings.mode;
+        if (mode === 'daily') return goHome();
+        if (mode === 'stage' && STAGES) {
+            const current = stageById(STAGES, play.session.setup.stageId);
+            return startStage(nextStage(STAGES, current?.id) ?? current ?? firstOpen(STAGES, loadCleared(), settings.difficulty));
+        }
+        if (mode === 'attack') {
+            const { plan, cpuLevel, bestKey: key } = play.session.setup;
+            startLocal({ mode, plan: planSet({ seed: createSeed(), difficulty: plan[0].difficulty, count: plan.length }), cpuLevel, bestKey: key });
+        } else {
+            const { difficulty } = play.session.setup.plan[0];
+            startLocal({ mode: 'free', plan: planSet({ seed: createSeed(), difficulty, count: 1 }) });
+        }
+    });
+    $('result-home').addEventListener('click', () => {
+        $('result-dialog').close();
+        if (play?.kind === 'online') return online.leave();
+        goHome();
+    });
+    document.querySelectorAll('[data-close]').forEach(button => button.addEventListener('click', () => button.closest('dialog').close()));
+    $('help-dialog').addEventListener('close', () => {
+        if (play?.kind === 'local' && scene === 'game' && play.session.phase === 'playing' && !transition && !document.hidden) clock.start();
+    });
+
+    // 裏に回ったら時計を止めて保存する（1人用）
+    document.addEventListener('visibilitychange', () => {
+        if (play?.kind !== 'local' || play.session.phase !== 'playing' || scene !== 'game') return;
+        if (document.hidden) {
+            clock.stop();
+            saveProgress(true);
+        } else if (!$('help-dialog').open && !transition) clock.start();
+    });
+    window.addEventListener('pagehide', () => saveProgress(true));
+
+    // ページの拡大を止める
+    document.addEventListener('gesturestart', e => e.preventDefault());
+    document.addEventListener('contextmenu', e => {
+        if (!e.target.closest('input, textarea, select')) e.preventDefault();
+    });
+
+    showScene('title');
+    registerServiceWorker();
+
+    // ?play&difficulty=<難しさ>&seed=<数>：その問題のフリープレイをすぐ始める（確かめ用）
+    const params = new URLSearchParams(location.search);
+    if (params.has('play')) {
+        const difficulty = isDifficulty(params.get('difficulty')) ? params.get('difficulty') : 'normal';
+        const seed = Number.isFinite(Number(params.get('seed'))) && params.get('seed') !== null ? Number(params.get('seed')) : createSeed();
+        startLocal({ mode: 'free', plan: [{ type: PUZZLE_TYPE.id, difficulty, seed }] });
+    } else {
+        // 招待URL（?room=）か、前回入っていた部屋があれば、オンライン対戦に入る
+        online.boot();
+    }
+
+    // 確かめるときに使う
+    window.__app = {
+        get play() { return play; },
+        get scene() { return scene; },
+        get board() { return board; },
+        get boardKey() { return boardKey; },
+        settings,
+        clock,
+        online,
+        startLocal,
+        onInput,
+        current
+    };
+}
+
+function registerServiceWorker() {
+    if (!('serviceWorker' in navigator) || location.protocol === 'file:') return;
+    navigator.serviceWorker.register('sw.js').then(registration => {
+        const urls = [location.href, ...performance.getEntriesByType('resource').map(r => r.name)];
+        const post = worker => worker?.postMessage({ type: 'cache-urls', urls });
+        if (registration.active) post(registration.active);
+        else navigator.serviceWorker.ready.then(r => post(r.active));
+    }).catch(() => {});
+}
+
+setup();
