@@ -12,7 +12,6 @@ name: Deploy Server
 # （esbuild の metafile で、束ねた入力にこれらの名前がないことを確かめた。入り込んだら「Check bundle inputs」の手順で警告が出る）
 # サーバーに変わりがなければ、sam deploy は「No changes to deploy」で終わる
 on:
-  workflow_dispatch:
   push:
     branches: [main]
     paths:
