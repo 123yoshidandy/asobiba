@@ -1,0 +1,27 @@
+{
+  "name": "darts",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "cpu-match": "node scripts/cpu-match.mjs"
+  },
+  "portal": {
+    "original": "Darts",
+    "genres": [
+      "スポーツ"
+    ],
+    "minutes": 10,
+    "weight": 1
+  },
+  "standards": {
+    "skip": {
+      "undo": "投げた位置は、狙いとばらつきを自分で決める技のゲームで、1手戻して投げ直せると、同じ番をやり直して点を稼げてしまう（記録も変わる）"
+    },
+    "orientation": "any"
+  },
+  "dependencies": {
+    "netplay-kit": "*"
+  }
+}
