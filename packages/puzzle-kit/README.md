@@ -38,7 +38,7 @@
 |---|---|
 | `public/js/game.js` | `id`（フォルダ名）・`title`・`type`（種類）・`bgm`（曲の名前）と、`STORAGE_PREFIX`（保存の名前の頭） |
 | `public/js/puzzles/<id>/` | 種類（`index.js`・`logic.js`・`render.js`） |
-| `public/js/online-config.js` | オンラインの接続先（`GAME` と `DEPLOYED_SERVER_URL`） |
+| `public/js/online-config.js` | オンラインの接続先（`GAME` と `getServerUrl`。配備先の URL はリポジトリ直下の `online-url.js`） |
 | `public/js/sound/bgm.js` | ゲームの曲 |
 | `public/css/theme.css` | ゲームの色 |
 | `public/index.html`・`manifest.webmanifest`・`sw.js`・アイコン | ページと PWA |

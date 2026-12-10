@@ -9,7 +9,8 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { pathToFileURL } from 'node:url';
 import { buildServer } from './build-server.mjs';
-import { LEGACY_GAMES } from './set-online-url.mjs';
+// 前からの7本のうち、まとめたサーバーの game-definition.js を持つ4本（mine-blocks・panel-de-pon・wordle は新しい形に移した）
+const LEGACY_GAMES = { 'dominion': 1, 'katan': 1, 'lucky-numbers': 1, 'pokemon-card-game': 1 };
 
 const FAKE_AWS_SDK = {
     'client-dynamodb': `

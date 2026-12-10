@@ -36,7 +36,7 @@ games/azul/
       cpu-player.js       CPU とヒント（suggest）
       game-controller.js  ローカル対戦のコントローラー
       main.js             画面（scene の切り替え・描画・入力）
-      online-config.js    オンラインの接続先
+      online-config.js    オンラインの接続先（GAME だけ。配備先の URL は直下の online-url.js に1か所）
       music.js            音の組み込み
       netplay/ sound/ motion/ help-tabs/  共通部品の写し
   server/src/             game-definition.js（前からの7本だけ、個別デプロイ用の handler.js も残る）
@@ -125,7 +125,7 @@ games/azul/
 3. **公開するファイル。** `public/` に `index.html`（viewport・theme-color・アイコン）・`manifest.webmanifest`・`sw.js`・アイコン6種・`css/style.css`。タイトル画面・遊び方・ホーム・要望のリンクなどは [standards.md](standards.md) の表に従う
 4. **共通部品を同期する。** sound・motion・random・pwa・help-tabs と、オンライン対戦があれば netplay-kit（`--client-only`）。`sw.js` の `PRECACHE` に写しを足す
 5. **ロジックとテスト。** `game.js`・`game-view.js`・`cpu-player.js`・`game-controller.js` を分け、`test/` に、ルール・CPU・記録からの再現・ヒント（`hint.test.js`）・`pwa.test.js`（`describePwa`）を置く。`vitest.config.js` の `testTimeout` は 60000
-6. **オンライン対戦（あれば）。** `server/src/game-definition.js`（`handler.js` は書かない。まとめたサーバーが game-definition.js を直接読む）、`public/js/online-config.js`（`GAME`）、`test/online.test.js`（`testOnline`）。[online.md](online.md) に従う
+6. **オンライン対戦（あれば）。** `server/src/game-definition.js`（`handler.js` は書かない。まとめたサーバーが game-definition.js を直接読む）、`public/js/online-config.js`（`GAME` と `createServerUrlGetter(GAME)` だけの3行。ほかのゲームのファイルを写す）、`test/online.test.js`（`testOnline`）。[online.md](online.md) に従う
 7. **標準と検査を通す。** 次を、どれも終了コード 0 にする（詳しくは [testing.md](testing.md)）
 
    ```bash
@@ -136,7 +136,7 @@ games/azul/
    node scripts/layout-check.mjs <名前>
    ```
 
-8. **登録。** 一覧のページと公開に、ゲームの一覧への登録はいらない。`scripts/build-site.mjs` が `games/*/package.json` のあるフォルダをすべて拾う。main にコミットすると、`pages.yml` が公開する（標準の達成状況の表は、その Job summary に出る）。オンライン対戦は、サーバーの配備のあと `online-config.js` の `DEPLOYED_SERVER_URL` に接続先を書く（空のあいだは、公開したページに「オンラインで遊ぶ」が出ない）
+8. **登録。** 一覧のページと公開に、ゲームの一覧への登録はいらない。`scripts/build-site.mjs` が `games/*/package.json` のあるフォルダをすべて拾う。main にコミットすると、`pages.yml` が公開する（標準の達成状況の表は、その Job summary に出る）。オンライン対戦は、サーバーの配備のあと、リポジトリ直下の `online-url.js`（全ゲームで1か所）に接続先を書く（空のあいだは、公開したページに「オンラインで遊ぶ」が出ない）
 
 ## ゲーム固有の設計メモ
 

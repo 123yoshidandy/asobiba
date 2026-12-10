@@ -18,7 +18,8 @@ public/js/netplay/   →   netplay-client / lobby   →   server/src/handler.js�
 | `games/<名前>/server/src/game-definition.js` | そのゲームの「ゲームの定義」。ルールのコードは画面側の `public/js/` から import する |
 | `games/<名前>/server/src/handler.js` | 前からの7本（dominion・katan・lucky-numbers・mine-blocks・panel-de-pon・pokemon-card-game・wordle）だけにある、1ゲームだけを受け持つ個別デプロイ用の入口（`createHandler(定義, { keyPrefix })`）。まとめたサーバーは使わず `game-definition.js` を読む。新しいゲームには置かない |
 | `server/` | 全ゲームのサーバー。`src/handler.js` が `createRouter({ loadGame })`、`template.yaml`（API Gateway の WebSocket・Lambda・DynamoDB）、`samconfig.toml` |
-| `public/js/online-config.js` | 接続先。`GAME`（フォルダ名）と `DEPLOYED_SERVER_URL` |
+| `public/js/online-config.js` | `GAME`（フォルダ名）と、`getServerUrl`（`await createServerUrlGetter(GAME)`）だけ。URL は書かない |
+| `online-url.js`（リポジトリの直下） | 配備先の URL を書く、全ゲームで1か所のファイル。`build-site` が `_site/online-url.js` に写す |
 
 - 接続は `wss://<API>/prod?game=<名前>`。`$connect` で名前を確かめ（知らない名前は 400）、`GAME#接続ID` に記録する。`?game=` は、部屋を作るときの既定のゲームとして使う
 - 部屋のキーは `ROOM#部屋番号` で全ゲーム共通。部屋のレコードの `gameName` が、その部屋のゲームの正になる（部屋はゲームに縛られない。ホストが「別のゲームで遊ぶ」で変えられる）
@@ -66,7 +67,11 @@ public/js/netplay/   →   netplay-client / lobby   →   server/src/handler.js�
   - タイトルの「オンラインで遊ぶ」→ `open()`、起動時に `boot()`（招待URLと前回の部屋）、ホーム → `confirmLeave()`、結果の「もう一度」→ `rematch()`
   - 受け取る `controller` は、ローカルと同じ `getView()`・`send()` を持つ。UI が `controller.game` や保存の中身に触っていると、オンラインで壊れる。席はビューから取る
   - オンラインでは、ヒントと待ったを隠し、途中経過の保存をしない。`window.__app.online` を出す（`online-e2e.mjs` が使う）
-- 接続先は `resolveOnlineServerUrl({ game, deployed })`。`?server=` → 手元（`ws://localhost:8787`）→ `DEPLOYED_SERVER_URL` の順で選び、`?game=` を付ける。`DEPLOYED_SERVER_URL` が空で手元でもなければ `null`。ゲームは「オンラインで遊ぶ」を隠し、一覧の「オンライン」の印も付かない
+- 接続先は `resolveOnlineServerUrl({ game, deployed })`。`?server=` → 手元（`ws://localhost:8787`）→ 配備先の順で選び、`?game=` を付ける。配備先が空で手元でもなければ `null`。ゲームは「オンラインで遊ぶ」を隠し、一覧の「オンライン」の印も付かない
+- 配備先は、サイトの直下の `online-url.js`（`globalThis.DEPLOYED_SERVER_URL`）に1か所だけ書く。ゲームの `online-config.js` は `await createServerUrlGetter(GAME)`（`netplay-lobby.js`）で、`js/netplay/` から3つ上の `online-url.js` を読み込む。GitHub Pages では `/asobiba/online-url.js`。次の決まりを壊さない：
+  - ビルドなし・ゲーム1本だけを配る手元（`python3 -m http.server` など）では、`online-url.js` がない。手元（localhost・`file:`）と `?server=` のときは読みにいかず、読めなくても止まらずに「配備先なし」になる
+  - service worker は同じサイトの読み込みをすべてキャッシュし（`sw-core.js`）、ページが読んだファイルも先に入れるので、最初に開いたあとは、オフラインでも `online-url.js` は読める。ゲームごとの `PRECACHE` には書かない
+  - 普通の `<script>` で読むゲーム（mine-blocks）は、`index.html` が `../online-url.js` を先に読み、`globalThis.DEPLOYED_SERVER_URL` を使う（export を使わないのは、このため）
 
 ## CPU の引き継ぎ
 
@@ -122,6 +127,6 @@ onPlayerGone(ctx, { seat, reason }) {
 
 - サーバーは1つのスタック `web-games-online`（東京リージョン）。`npm run deploy:server`（`build:server` のあと `sam deploy`）で手元から、または `deploy-server.yml` で main への push から配備する（OIDC でロールを借りるので、鍵は置かない）
 - `samconfig.toml` の `s3_prefix` は `web-games-online`。デプロイ用のロールはこの下しか読めない
-- 配備したら、出力の `WebSocketUrl` を各ゲームの `DEPLOYED_SERVER_URL` に書く（`scripts/set-online-url.mjs`）
+- 配備したら、出力の `WebSocketUrl` を `online-url.js` に書く（`node scripts/set-online-url.mjs <wss://...>`）。ゲームのファイルは書き換えない
 - 受け付けの上限は、`samconfig.toml` の `ThrottlingRateLimit`・`ThrottlingBurstLimit`（全ゲームの合計）と、1接続あたりの定義の `messagesPerSecond`
 - 配備した直後の十数秒は、WebSocket が 403 になることがある

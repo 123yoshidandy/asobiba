@@ -90,7 +90,7 @@ AWS_PROFILE=<プロフィール> npm run deploy:server   # build:server のあ�
 ```
 
 - 配備は、手元から `npm run deploy:server` するか、`deploy-server.yml`（main へのプッシュで動く。サーバーと、サーバーが読み込むゲームのロジックが変わったときだけ）に任せます
-- 配備したら、出力の `WebSocketUrl` を各ゲームの `public/js/online-config.js` の `DEPLOYED_SERVER_URL` に書きます（`scripts/set-online-url.mjs`）
+- 配備したら、出力の `WebSocketUrl` を、リポジトリ直下の `online-url.js` の1か所に書きます（`node scripts/set-online-url.mjs <wss://...>`）
 - 手元の画面は、`?server=ws://localhost:<ポート>` で、テスト用サーバーにつなげます
 
 ### netplay-kit（オンライン対戦の共通部品）

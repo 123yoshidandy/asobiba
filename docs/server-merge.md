@@ -18,17 +18,7 @@ AWS の操作（デプロイ、IAM のスタックの作成・削除）と GitHu
 | OIDC のプロバイダ | アカウントに1つ（`github-oidc.yaml`）。まとめた後もそのまま使う |
 | 画面の接続先 | 各ゲームに書いた定数（下の表） |
 
-画面の接続先の定数:
-
-| ゲーム | ファイル | 定数 |
-|---|---|---|
-| dominion | `games/dominion/public/js/online-config.js` | `DEPLOYED_SERVER_URL` |
-| katan | `games/katan/public/js/online-config.js` | `DEPLOYED_SERVER_URL` |
-| lucky-numbers | `games/lucky-numbers/public/js/online-config.js` | `DEPLOYED_SERVER_URL` |
-| mine-blocks | `games/mine-blocks/public/js/online-config.js` | `DEPLOYED_SERVER_URL`（新しい形。普通の <script> で読むので、getServerUrl が ?game= を付ける） |
-| panel-de-pon | `games/panel-de-pon/public/js/online-config.js` | `DEPLOYED_SERVER_URL`（新しい形。?game= は resolveOnlineServerUrl が付ける） |
-| pokemon-card-game | `games/pokemon-card-game/public/js/online-controller.js` | `DEPLOYED_SERVER_URL` |
-| wordle | `games/wordle/public/js/online-config.js` | `DEPLOYED_SERVER_URL`（新しい形。?game= は resolveOnlineServerUrl が付ける） |
+画面の接続先は、全ゲームで1か所（リポジトリ直下の `online-url.js`）に書く。各ゲームの `public/js/online-config.js` は `GAME` だけで、`?game=<名前>` は `resolveOnlineServerUrl`（`netplay-lobby.js`）が付ける（前からの7本も同じ形に揃えた。mine-blocks だけは普通の `<script>` で読むので、`index.html` が `../online-url.js` を先に読む。pokemon-card-game は、`online-controller.js` の定数をやめて `online-config.js` を足した）。
 
 サーバー側の部屋の処理は、web-games に移したときに、各ゲームの写し（`server/netplay/`）をやめて `packages/netplay-kit/server/` を import する形にした（1.9.0）。画面側（`js/netplay/`）は写しのまま。
 
@@ -40,8 +30,7 @@ AWS の操作（デプロイ、IAM のスタックの作成・削除）と GitHu
   - それ以降のメッセージは、記録したゲームの部屋の処理（今の各ゲームの `handler`）に渡す
   - 部屋はゲームの中で作るので、「部屋を作るときに、そのゲームの部屋になる」。ほかのゲームの部屋番号では入れない（キーが分かれているので見つからない）
 - 画面側
-  - 前からの7本は、接続先の定数に `?game=<名前>` を付けるだけ。NetplayClient は URL をそのまま `new WebSocket()` に渡すので、画面側の netplay の写しは直さなくてよい
-  - 新しく入れるゲームは、`public/js/online-config.js` の `DEPLOYED_SERVER_URL` に API の URL（`wss://<API>/prod`）を書くだけ。`?game=<名前>` は netplay-kit の `resolveOnlineServerUrl`（`netplay-lobby.js`）が付ける。空のあいだは、公開したページで「オンラインで遊ぶ」を出さず、ゲーム一覧の「オンライン」の印も付かない（`scripts/portal/metadata.mjs` の `hasDeployedOnline`）
+  - どのゲームも、`online-url.js` に API の URL（`wss://<API>/prod`）を1か所書くだけ（`?game=<名前>` は付けない）。`?game=<名前>` は netplay-kit の `resolveOnlineServerUrl`（`netplay-lobby.js`）が付ける。空のあいだは、公開したページで「オンラインで遊ぶ」を出さず、ゲーム一覧の「オンライン」の印も付かない（`scripts/portal/metadata.mjs` の `hasDeployedOnline`）
 
 ほかの選び方と、選ばなかった理由:
 
@@ -170,9 +159,9 @@ netplay-kit の `template/deploy-server.yml` をもとに、次を変える。
    - 例：`https://123yoshidandy.github.io/asobiba/dominion/?server=wss%3A%2F%2F<API>.execute-api.ap-northeast-1.amazonaws.com%2Fprod%3Fgame%3Ddominion`
    - 7本と、新しく入れたゲームのいくつかで、部屋を作る・2人目が入る・CPU を足す・始める・再接続、を確かめる。別のゲームの部屋番号で入れないことも確かめる
 6. pokemon-card-game の共有デッキを、古いテーブルから新しいテーブルへ写す（ユーザー。古いテーブルの `SHARED_DECK#` の項目を Scan して、新しいテーブルに BatchWrite する。部屋・接続は期限で消えるものなので写さない）
-7. 接続先を書く。前からの7本は、定数（上の表）を `wss://<API>.execute-api.ap-northeast-1.amazonaws.com/prod?game=<g>` に書き換える。新しく入れたゲームは、各 `public/js/online-config.js` の `DEPLOYED_SERVER_URL` に `wss://<API>.execute-api.ap-northeast-1.amazonaws.com/prod` を書く（`?game=` は付けない）。書いたゲームから、公開したページに「オンラインで遊ぶ」が出て、ゲーム一覧に「オンライン」の印が付く
-   - 全部に書くスクリプト：`node scripts/set-online-url.mjs <wss-url> [--dry-run]`（テストは `scripts/set-online-url.test.mjs`）
-   - 前からのもの（`scripts/set-online-url.mjs` の `LEGACY_GAMES`）は、`server/src/handler.js` が `keyPrefix: '<名前>'` を渡しているものだけ書く（渡していないうちに新しいサーバーへ向けると、部屋のキーにゲームの名前が付かず、前からのものどうしで部屋番号がぶつかりうる）。書かなかったものは、ファイル・定数・書く値を一覧で出す
+7. 接続先を書く。リポジトリ直下の `online-url.js` に、`wss://<API>.execute-api.ap-northeast-1.amazonaws.com/prod` を書く（`?game=` は付けない。全ゲームで1か所）。公開したページに「オンラインで遊ぶ」が出て、ゲーム一覧に「オンライン」の印が付く
+   - 書くスクリプト：`node scripts/set-online-url.mjs <wss-url> [--dry-run]`（テストは `scripts/set-online-url.test.mjs`）。ゲームのファイルは書き換えない
+   - 前からのもの（dominion・katan・lucky-numbers・pokemon-card-game）も同じ（各 `handler.js` には `keyPrefix` を渡し済み。接続先には `?game=<名前>` が付く）
 8. web-games の `deploy-server.yml` を置き、以後は main への push でデプロイされるようにする（4。ファイルは置いた。Secret の `AWS_DEPLOY_ROLE_ARN` が入ると動き出す）
 9. web-games の GitHub Pages を公開する（別の作業）。ここで、新しい URL（`https://123yoshidandy.github.io/asobiba/<g>/`）の画面が、新しいサーバーにつながる
 
@@ -203,7 +192,7 @@ echo "$url"
 # 4. 新しいスタックで遊べるかを、?server= で確かめる（切り替えの順番の5。値は URL エンコードする）
 node -e 'console.log(encodeURIComponent(process.argv[1] + "?game=dominion"))' "$url"
 
-# 5. 接続先を全ゲームに書く（まず --dry-run で何が変わるかを見る）
+# 5. 接続先を online-url.js に書く（まず --dry-run で何が変わるかを見る）
 node scripts/set-online-url.mjs "$url" --dry-run
 node scripts/set-online-url.mjs "$url"
 git diff --stat   # 確かめてからコミット・push

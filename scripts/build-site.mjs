@@ -10,6 +10,7 @@
 //   「最近遊んだゲーム」（端末に残した、開いた時刻。scripts/portal/recent.js）と「よく遊んでいるゲーム」（記録の回数の順。同じファイル）も写す
 //   右上の歯車の「設定」ダイアログ（ログイン・横並びの欄の表示・サウンドの初期値。scripts/portal/settings.js・settings-model.js）も写す
 //   一覧の標準の並びは、名前の読みの順（filter.js の compareByReading。フォルダ名の順ではない）
+// - オンライン対戦の接続先 online-url.js（リポジトリの直下。全ゲームで1か所）を、_site の直下に写す。各ゲームは js/netplay/netplay-lobby.js の loadDeployedServerUrl で読む
 // - service worker が先に読むファイルが、写した先にすべてあるかを確かめる
 // 使い方: node scripts/build-site.mjs
 import { readdirSync, readFileSync, writeFileSync, existsSync, rmSync, mkdirSync, cpSync } from 'node:fs';
@@ -37,6 +38,7 @@ const entries = [];
 const errors = [];
 const missing = [];
 
+if (!existsSync(join(root, 'online-url.js'))) errors.push('online-url.js（オンライン対戦の接続先）がリポジトリの直下にない');
 if (games.includes(PORTAL_DIR)) errors.push(`ゲームの名前「${PORTAL_DIR}」は、入口のページの JS の置き場と重なる`);
 
 for (const game of games) {
@@ -77,6 +79,7 @@ if (errors.length > 0) {
     process.exit(1);
 }
 
+cpSync(join(root, 'online-url.js'), join(site, 'online-url.js'));
 mkdirSync(join(site, PORTAL_DIR));
 for (const file of ['filter.js', 'favorites.js', 'page.js', 'stats.js', 'stats-view.js', 'history.js', 'history-view.js', 'rooms.js', 'rooms-view.js', 'recent.js', 'settings-model.js', 'settings.js']) cpSync(join(root, 'scripts', 'portal', file), join(site, PORTAL_DIR, file));
 // ログインと「自分の記録」は、ゲームと同じ netplay-kit の画面側の部品を使う（docs/user-stats.md）

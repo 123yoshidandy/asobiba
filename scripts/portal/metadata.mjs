@@ -62,17 +62,12 @@ export const playersFromCode = (dir) => {
 export const hasOnlinePlay = (gameDir, publicDir) => existsSync(join(publicDir, 'js', 'netplay'))
     && existsSync(join(gameDir, 'server', 'src', 'game-definition.js'));
 
-// 配備したサーバーの接続先（js/ の直下のファイルの DEPLOYED_SERVER_URL に書いた wss:// の URL）
+// 配備したサーバーの接続先（サイトの直下の online-url.js の DEPLOYED_SERVER_URL に書いた wss:// の URL。全ゲームで1か所）
 const DEPLOYED_URL = /\bDEPLOYED_SERVER_URL\s*=\s*(['"`])wss:\/\/[^'"`\s]+\1/;
-export const hasDeployedServer = (publicDir) => {
-    const dir = join(publicDir, 'js');
-    if (!existsSync(dir)) return false;
-    return readdirSync(dir).filter((name) => /\.m?js$/.test(name))
-        .some((name) => DEPLOYED_URL.test(readFileSync(join(dir, name), 'utf8')));
-};
+export const hasDeployedServer = (urlFile) => existsSync(urlFile) && DEPLOYED_URL.test(readFileSync(urlFile, 'utf8'));
 
 // ポータルで「オンライン」と出すのは、配備したサーバーにつながるゲームだけ（デプロイ前は、画面でもオンラインのボタンを隠す）
-export const hasDeployedOnline = (gameDir, publicDir) => hasOnlinePlay(gameDir, publicDir) && hasDeployedServer(publicDir);
+export const hasDeployedOnline = (gameDir, publicDir, urlFile) => hasOnlinePlay(gameDir, publicDir) && hasDeployedServer(urlFile);
 
 const isMinutes = (n) => Number.isInteger(n) && n >= 1 && n <= 600;
 // portal.minutes を [短い, 長い] にそろえる。書き方が違えば null
@@ -87,7 +82,8 @@ const isPlayerList = (value) => Array.isArray(value) && value.length > 0
     && value.every((n, i) => Number.isInteger(n) && n >= 1 && (i === 0 || n > value[i - 1]));
 
 // ゲーム1本分の情報を集める。足りないものや食い違いは errors に入れる（入口のページは errors があっても作る）
-export const gameMetadata = (gamesDir, game) => {
+// urlFile: 配備先の接続先のファイル（省略すると、games/ と並ぶ online-url.js）
+export const gameMetadata = (gamesDir, game, { urlFile = join(gamesDir, '..', 'online-url.js') } = {}) => {
     const gameDir = join(gamesDir, game);
     const publicDir = existsSync(join(gameDir, 'public')) ? join(gameDir, 'public') : gameDir;
     const portal = JSON.parse(readFileSync(join(gameDir, 'package.json'), 'utf8')).portal;
@@ -131,7 +127,7 @@ export const gameMetadata = (gamesDir, game) => {
 
     return {
         players,
-        online: hasDeployedOnline(gameDir, publicDir),
+        online: hasDeployedOnline(gameDir, publicDir, urlFile),
         original,
         aliases: Array.isArray(aliases) ? aliases.filter((a) => typeof a === 'string') : [],
         genres: genres.filter((genre) => GENRES.includes(genre)),
