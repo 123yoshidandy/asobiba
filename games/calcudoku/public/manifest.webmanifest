@@ -1,0 +1,42 @@
+{
+    "name": "計算ナンプレ",
+    "short_name": "計算ナンプレ",
+    "description": "太い線で囲んだ枠の数字を、角の目標の数と計算（＋−×÷）に合わせる一人用の数字パズル（カルクドク）。行・列に同じ数字は入らず、答えは1つ。やさしい4×4・ふつう5×5・むずかしい6×6。今日のパズル・タイムアタックつき",
+    "lang": "ja",
+    "start_url": "./",
+    "scope": "./",
+    "display": "fullscreen",
+    "orientation": "any",
+    "display_override": [
+        "fullscreen",
+        "standalone"
+    ],
+    "background_color": "#f4efe4",
+    "theme_color": "#f4efe4",
+    "icons": [
+        {
+            "src": "icon-192.png",
+            "sizes": "192x192",
+            "type": "image/png",
+            "purpose": "any"
+        },
+        {
+            "src": "icon-512.png",
+            "sizes": "512x512",
+            "type": "image/png",
+            "purpose": "any"
+        },
+        {
+            "src": "icon-maskable-512.png",
+            "sizes": "512x512",
+            "type": "image/png",
+            "purpose": "maskable"
+        },
+        {
+            "src": "favicon.svg",
+            "sizes": "any",
+            "type": "image/svg+xml",
+            "purpose": "any"
+        }
+    ]
+}

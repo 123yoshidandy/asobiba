@@ -1,0 +1,40 @@
+{
+  "name": "calcudoku",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "cpu-match": "node scripts/cpu-match.mjs",
+    "sw": "node ../../packages/puzzle-kit/tools/precache.mjs ."
+  },
+  "portal": {
+    "original": "Calcudoku",
+    "aliases": [
+      "計算ナンプレ",
+      "けいさんなんぷれ",
+      "カルクドク",
+      "かるくどく",
+      "計算数独",
+      "けいさんすうどく",
+      "KenKen",
+      "ケンケン",
+      "ナンプレ",
+      "Sudoku",
+      "Keisan Nampure",
+      "Mathdoku"
+    ],
+    "genres": [
+      "パズル"
+    ],
+    "players": [
+      1
+    ],
+    "minutes": 10,
+    "weight": 3
+  },
+  "dependencies": {
+    "netplay-kit": "*",
+    "puzzle-kit": "*"
+  }
+}
