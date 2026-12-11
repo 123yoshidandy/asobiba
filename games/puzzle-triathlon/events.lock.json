@@ -1,0 +1,52 @@
+{
+  "sudoku": {
+    "examples.js": "8d421eb4df046ddf1af283fa96c2c55398243e4c5c614e697bf79f27aee25d09",
+    "index.js": "a84f3215afbbcbd202147eb8e994d9da8adf9d6c1ab7354beb2d1522a30c6b36",
+    "logic.js": "8e028f4c79e0ebf9606af108f49e1717ac968713c39a7007297149072fc44b8d",
+    "render.js": "b1002bf051b11aace5a66edfa1efef5d1797ae964162c7f17cf4844d0bdb58c9"
+  },
+  "shikaku": {
+    "examples.js": "8d2bea54712ba14010bad667631f22146afc9f0f3d0e036a7cbb5e9f23053138",
+    "index.js": "ce3e24910e4a43531996d9fac5ac71ad5852940e3a65e33638486480626168bc",
+    "logic.js": "50bb4aa82b071a50884975871934b47a92ae2504c6de005e38368f6e25ce3b97",
+    "render.js": "3b4f2735cd2fd735864a2490254d5f9d182d09acb8993f8169ae4485dc6b3f22"
+  },
+  "numberlink": {
+    "examples.js": "0448e61afd3f276ff79cc9e6f52c74b38a35317533e21175314da482fa30ddf6",
+    "index.js": "89be9a1249eeae902c8ff2f8b9db3888ff226f36f550e44cd915795d9277d364",
+    "logic.js": "ccd42087f3d2cb1e69288c3357799b228a143a9c634a488c45f89e97897a9536",
+    "render.js": "58c1554d4a2847856f369f3b9e98a2e025eeff237cf82b61c11cfebfab6b8cb1"
+  },
+  "nonogram": {
+    "examples.js": "db8f4c1a2f2482d08ab993c96610a6e61430c941f7576934b842bd224cf49d53",
+    "index.js": "c507efb5fdd1d2eb29f8cbba9a29cd23ff309208cc8e974d5b1a2c7dad6b5d08",
+    "logic.js": "2dc3c92c1c60436b92ecdd52857922bb22788ce49bc11a906f51fa3233526d3c",
+    "render.js": "3abdeb2faf2177abeb91a79bbf8b6dc91e173a6292d635f0c5f24ab24f6dc240"
+  },
+  "lightup": {
+    "examples.js": "71ec9cc07b1b4dd37532d3b5dad011e74f019cd27efe281e88f7fa40766cba94",
+    "index.js": "4730b4fe78885257f74522aa1da6bb404e2de286b89a4c31e2a1d19be1c95b93",
+    "logic.js": "891ce6e9d81d83692274176d50ae5689adcc4270f2b60f769a3933f45b3276dc",
+    "render.js": "a10f41d345268c93fd968ac237cc3c5e89ae10b9ce78bb26be8491f02b16b632"
+  },
+  "nurikabe": {
+    "examples.js": "e285226292e36470af5770ae148f2150332665df5facef25b1e6169de7291807",
+    "index.js": "964d033ea85f96f2ced5420d724db90bb5749c6a25f379f93258e73fc58ff8e1",
+    "logic.js": "8c90b53cbed677fff8fb049f107e180e287c5654597208ac17cc79931e725e4c",
+    "pool.js": "e6de95fd6df9774e6b259b91c4e2ff085b794c84d3f87ff4d90f84c908ba4c37",
+    "render.js": "36c9369b12ce3ae0148e4a1d8ee480dd758fa71f60ba4fc95c9d421a7250ddae"
+  },
+  "tents": {
+    "examples.js": "511f631a02aa2d4d2e056d1e5b05ba8afad19640a205012e9a38e7aded470087",
+    "index.js": "af42c16456aae0c066c32b78ea2f354517f7805ac1d98ffe3df220c682483159",
+    "logic.js": "13d0ca6919d81c26aa455775d882e3836b65fb098fa4ad365542959e3cf737ca",
+    "render.js": "35f5e31104865ae7efc97fe9882f426e00ff52c5efa089c8acaa0e979e12fd87"
+  },
+  "futoshiki": {
+    "examples.js": "864a58748b145ff3c790a6dfb41850a5a0aac8730a8e9224e99994831e7b9ec6",
+    "index.js": "c864c9c57269843d595b0f1f2c0b94ff4ccf9b8943815fd37d75c2793dfc36c1",
+    "logic.js": "76f60dec8764f168ad2ae8c45512ec8ab94d2180db6a91383cc4e7489d7d39ac",
+    "render.js": "bb4a6e6adb9253a82c26cedff4000dd2f171e18b2e6899a0dd895097aed05177",
+    "stages.js": "103aba76ccaefe5515805a4701488c0a0ac1309ebeac517125150fb6e35434df"
+  }
+}

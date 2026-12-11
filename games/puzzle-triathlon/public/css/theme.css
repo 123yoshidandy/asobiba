@@ -1,0 +1,9 @@
+/* パズルトライアスロンの色（共通の css/style.css の変数を上書きする）：紙の地に、青緑の差し色 */
+:root {
+    --accent: #1f7a8c;
+    --accent-strong: #14586a;
+    --accent-soft: rgba(31, 122, 140, .12);
+}
+
+/* 題が長いので、遊ぶ画面の上の題は小さくして、1行に収める */
+.game-title { font-size: 11px; letter-spacing: -0.04em; }
