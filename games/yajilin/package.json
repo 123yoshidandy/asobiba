@@ -1,0 +1,33 @@
+{
+  "name": "yajilin",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "cpu-match": "node scripts/cpu-match.mjs",
+    "sw": "node ../../packages/puzzle-kit/tools/precache.mjs ."
+  },
+  "portal": {
+    "original": "Yajilin",
+    "aliases": [
+      "ヤジリン",
+      "やじりん",
+      "矢印",
+      "矢印と輪",
+      "Yajilin",
+      "Arrow Loop",
+      "Yajisan-Kazusan"
+    ],
+    "genres": [
+      "パズル"
+    ],
+    "players": [1, 2, 3, 4],
+    "minutes": [5, 20],
+    "weight": 2
+  },
+  "dependencies": {
+    "netplay-kit": "*",
+    "puzzle-kit": "*"
+  }
+}

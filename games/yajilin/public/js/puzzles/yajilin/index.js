@@ -1,0 +1,225 @@
+/**
+ * ヤジリン
+ * 問題・状態・入力の形は logic.js の先頭。細い輪を作り、輪の通らないマスをヒントのマスから黒マスに変えながら、解が1つのままの問題にする
+ * ヒントは、まちがった印を消す → 1つの決まり（マス・矢印・輪）で決まる印 → 1つためすと行き詰まる印 → 答えの印、の順に出す
+ * ヒントの cells（光らせるもの）は { k: 'c', i: マス } か { k: 'e', i: 辺 } の配列
+ */
+
+import {
+    generate, countSolutions, evaluate, findDeduction, propagate, startState, geometryOf, modelOf,
+    LINE, CROSS, EMPTY, BLACK, DOT, SIZES
+} from './logic.js';
+import { render } from './render.js';
+import examples from './examples.js';
+import { randomInt } from '../../random.js';
+
+// 答え（辺ごとに 1 線・0 ×、マスごとに 1 黒）。ヒントで何度も使うので、問題ごとに覚えておく
+const solutionCache = new Map();
+function answerOf(puzzle) {
+    const key = JSON.stringify(puzzle);
+    if (!solutionCache.has(key)) {
+        if (solutionCache.size > 20) solutionCache.delete(solutionCache.keys().next().value);
+        solutionCache.set(key, countSolutions(puzzle, 1));
+    }
+    return solutionCache.get(key);
+}
+
+const validState = (puzzle, state) => {
+    const geo = geometryOf(puzzle);
+    return Array.isArray(state?.cells) && state.cells.length === geo.cellCount && state.cells.every(v => v === EMPTY || v === BLACK || v === DOT)
+        && Array.isArray(state.edges) && state.edges.length === geo.edgeCount && state.edges.every(v => v === EMPTY || v === LINE || v === CROSS);
+};
+
+// 状態を、解くときの値（辺は -1 未定・0 ×・1 線、マスは -1 未定・0 白・1 黒）にする
+function toSolver(puzzle, state) {
+    const s = startState(modelOf(puzzle));
+    state.edges.forEach((v, edge) => { if (v === LINE) s.e[edge] = 1; else if (v === CROSS) s.e[edge] = 0; });
+    state.cells.forEach((v, cell) => { if (s.c[cell] !== 2) s.c[cell] = v === BLACK ? 1 : v === DOT ? 0 : -1; });
+    return s;
+}
+
+const MESSAGES = {
+    'black-cell': () => '黒マスには、線は通りません。まわりの辺は × です',
+    'cell-full': () => 'このマスからは、もう線が2本出ています。ほかの辺は × です',
+    'cell-continue': () => '線の先は、ここへしか進めません',
+    'cell-pair': () => '白マスには線が2本通ります。通せる辺が2本しかないので、2本とも線が入ります',
+    'dead-end': () => 'このマスは、線を2本通せません。白マスにはなれないので、黒マスです',
+    'arrow-all': () => '矢印の先で、黒にできるマスの数が、数字と同じです。すべて黒マスです',
+    loop: () => 'ここをつなぐと、輪が閉じてしまいます（ほかに線が残るか、通っていない白マスがあります）。× です',
+    'loop-done': () => '輪ができました。残りの辺は × です'
+};
+
+// 決まったもの（found）を、入力とヒントの光らせるものにする
+function hintOf(found) {
+    const highlight = [];
+    if (found.focus !== undefined) highlight.push({ k: 'c', i: found.focus });
+    let input;
+    if (found.cells) {
+        input = { cells: found.cells, cellValue: found.cellValue === 1 ? BLACK : DOT };
+        found.cells.forEach(i => highlight.push({ k: 'c', i }));
+    } else {
+        input = { edges: found.edges, value: found.value === 1 ? LINE : CROSS };
+        found.edges.forEach(i => highlight.push({ k: 'e', i }));
+    }
+    return { input, cells: highlight, message: MESSAGES[found.rule](found) };
+}
+
+const yajilin = {
+    id: 'yajilin',
+    name: 'ヤジリン',
+    rules: [
+        '矢印と数字のマス（ヒント）以外のマスの、いくつかを黒く塗ります。黒マスは、縦や横にとなり合いません（ななめはかまいません）。',
+        'ヒントの数字は、矢印の向きにある黒マスの数です（盤の端まで数えます）。',
+        '黒マスとヒントのマスを通らず、すべての白マスを1回ずつ通る、1つの輪を作ります。輪は交わったり、枝分かれしたりしません。'
+    ],
+    controls: '下の「線」「×」「黒」で付けるものを選びます。線・×：マスからマスへなぞると、通った辺に印が付きます（となり合うマスの間を押してもかまいません。同じ印を押すと消えます）。黒：マスを押すと、黒 → 白の点 → なし の順に変わります。',
+    difficulties: { easy: `${SIZES.easy}×${SIZES.easy}`, normal: `${SIZES.normal}×${SIZES.normal}`, hard: `${SIZES.hard}×${SIZES.hard}` },
+    // CPU が1手（ヒント1つ分：1つの決まりで決まる印）にかける秒数の目安（ふつうの強さ）
+    cpuSecondsPerStep: 2.2,
+    // 遊び方の図（examples.js）
+    examples,
+
+    generate,
+
+    solve(puzzle, limit = 2) {
+        const { count, edges, black } = countSolutions(puzzle, limit);
+        if (!edges) return { count, solution: null };
+        return { count, solution: { cells: black.map(v => (v ? BLACK : EMPTY)), edges: edges.map(v => (v === 1 ? LINE : CROSS)) } };
+    },
+
+    initialState(puzzle) {
+        const geo = geometryOf(puzzle);
+        return { cells: new Array(geo.cellCount).fill(EMPTY), edges: new Array(geo.edgeCount).fill(EMPTY) };
+    },
+
+    // input：{ cells, cellValue, edges, value }（どちらかの組だけでもよい）。ヒントのマスの印と、ヒントのマスにつながる辺は付けない
+    applyInput(puzzle, state, input) {
+        if (!input || typeof input !== 'object' || !validState(puzzle, state)) return state;
+        const geo = geometryOf(puzzle);
+        const model = modelOf(puzzle);
+        const hasCells = Array.isArray(input.cells) && input.cells.length > 0;
+        const hasEdges = Array.isArray(input.edges) && input.edges.length > 0;
+        if (!hasCells && !hasEdges) return state;
+        if (hasCells && (![EMPTY, BLACK, DOT].includes(input.cellValue) || !input.cells.every(x => Number.isInteger(x) && x >= 0 && x < geo.cellCount))) return state;
+        if (hasEdges && (![EMPTY, LINE, CROSS].includes(input.value) || !input.edges.every(x => Number.isInteger(x) && x >= 0 && x < geo.edgeCount))) return state;
+        let cells = state.cells;
+        let edges = state.edges;
+        if (hasCells) {
+            const targets = input.cells.filter(cell => !model.isClue[cell] && cells[cell] !== input.cellValue);
+            if (targets.length) {
+                cells = cells.slice();
+                targets.forEach(cell => { cells[cell] = input.cellValue; });
+            }
+        }
+        if (hasEdges) {
+            const targets = input.edges.filter(edge => !model.blocked[edge] && edges[edge] !== input.value);
+            if (targets.length) {
+                edges = edges.slice();
+                targets.forEach(edge => { edges[edge] = input.value; });
+            }
+        }
+        return cells === state.cells && edges === state.edges ? state : { cells, edges };
+    },
+
+    // 解けたか（線が1つの輪で、黒マスの印が線の通らないマスと一致する）と、ルールに合わない所
+    // 線が3本以上出るマス・ヒントのマスを通る線（kind 'vertex'）、黒マスの印のとなり合い・線の通る黒マス（kind 'cell'）、数字より黒マスが多いヒント（kind 'clue'）
+    check(puzzle, state) {
+        if (!validState(puzzle, state)) return { solved: false, errors: [] };
+        const geo = geometryOf(puzzle);
+        const model = modelOf(puzzle);
+        const lines = state.edges.map(v => v === LINE);
+        const degree = geo.vertexEdges.map(edges => edges.filter(edge => lines[edge]).length);
+        const marked = (cell) => state.cells[cell] === BLACK;
+        const errors = [];
+        for (let cell = 0; cell < geo.cellCount; cell++) {
+            if (degree[cell] > 2 || (model.isClue[cell] && degree[cell])) errors.push({ kind: 'vertex', index: cell });
+            if (!marked(cell)) continue;
+            if (degree[cell] || geo.neighbors[cell].some(marked)) errors.push({ kind: 'cell', index: cell });
+        }
+        for (const { cell, n, ray } of model.clues) {
+            if (ray.filter(marked).length > n) errors.push({ kind: 'clue', index: cell });
+        }
+        if (errors.length) return { solved: false, errors };
+        const result = evaluate(puzzle, lines);
+        const same = result.ok && state.cells.every((v, cell) => (v === BLACK) === Boolean(result.black[cell]));
+        return { solved: same, errors };
+    },
+
+    hint(puzzle, state) {
+        if (!validState(puzzle, state) || yajilin.check(puzzle, state).solved) return null;
+        const geo = geometryOf(puzzle);
+        const model = modelOf(puzzle);
+        const answer = answerOf(puzzle);
+
+        // まちがった印があれば、まとめて消す
+        const wrongCells = [];
+        const wrongEdges = [];
+        state.cells.forEach((v, cell) => {
+            if (model.isClue[cell]) { if (v !== EMPTY) wrongCells.push(cell); return; }
+            if ((v === BLACK && !answer.black[cell]) || (v === DOT && answer.black[cell])) wrongCells.push(cell);
+        });
+        state.edges.forEach((v, edge) => {
+            if ((v === LINE && answer.edges[edge] !== 1) || (v === CROSS && answer.edges[edge] === 1)) wrongEdges.push(edge);
+        });
+        if (wrongCells.length || wrongEdges.length) {
+            const input = {};
+            if (wrongCells.length) { input.cells = wrongCells; input.cellValue = EMPTY; }
+            if (wrongEdges.length) { input.edges = wrongEdges; input.value = EMPTY; }
+            return {
+                input,
+                cells: [...wrongCells.map(i => ({ k: 'c', i })), ...wrongEdges.map(i => ({ k: 'e', i }))],
+                message: 'まちがった印があります。消しましょう'
+            };
+        }
+
+        // 1つの決まりで決まる印
+        const s = toSolver(puzzle, state);
+        const found = findDeduction(model, s);
+        if (found && !found.contradiction) return hintOf(found);
+
+        // 1つためす：線を引く（黒にする）と行き詰まるなら、その逆。線の端の近くから調べる
+        const base = toSolver(puzzle, state);
+        const unknownEdges = [];
+        for (let edge = 0; edge < geo.edgeCount; edge++) if (base.e[edge] < 0) unknownEdges.push(edge);
+        const nearEnd = (edge) => geo.edgeEnds[edge].some(v => geo.vertexEdges[v].some(x => base.e[x] === 1));
+        unknownEdges.sort((a, b) => Number(nearEnd(b)) - Number(nearEnd(a)));
+        for (const edge of unknownEdges) {
+            for (const value of [1, 0]) {
+                const trial = { e: base.e.slice(), c: base.c.slice() };
+                trial.e[edge] = value;
+                if (propagate(model, trial)) continue;
+                return value === 1
+                    ? { input: { edges: [edge], value: CROSS }, cells: [{ k: 'e', i: edge }], message: 'ここに線を引くと、先で行き詰まります。× です' }
+                    : { input: { edges: [edge], value: LINE }, cells: [{ k: 'e', i: edge }], message: 'ここを × にすると、先で行き詰まります。線が入ります' };
+            }
+        }
+        const unknownCells = model.free.filter(cell => base.c[cell] < 0 && answer.black[cell]);
+        for (const cell of unknownCells) {
+            const trial = { e: base.e.slice(), c: base.c.slice() };
+            trial.c[cell] = 0;
+            if (propagate(model, trial)) continue;
+            return { input: { cells: [cell], cellValue: BLACK }, cells: [{ k: 'c', i: cell }], message: 'ここを白にすると、先で行き詰まります。黒マスです' };
+        }
+
+        // 答えを1つ教える：線か ×（未定の辺）、なければ黒マス
+        const edge = unknownEdges.find(x => answer.edges[x] === 1) ?? unknownEdges[0];
+        if (edge !== undefined) {
+            return answer.edges[edge] === 1
+                ? { input: { edges: [edge], value: LINE }, cells: [{ k: 'e', i: edge }], message: 'ここに線が通ります' }
+                : { input: { edges: [edge], value: CROSS }, cells: [{ k: 'e', i: edge }], message: 'ここには線が通りません' };
+        }
+        const cell = model.free.find(x => answer.black[x] && state.cells[x] !== BLACK);
+        return { input: { cells: [cell], cellValue: BLACK }, cells: [{ k: 'c', i: cell }], message: 'ここは黒マスです' };
+    },
+
+    // 試験用：でたらめな1手
+    randomInput(puzzle, state, random) {
+        const geo = geometryOf(puzzle);
+        if (random() < 0.4) return { cells: [randomInt(random, geo.cellCount)], cellValue: randomInt(random, 3) };
+        return { edges: [randomInt(random, geo.edgeCount)], value: randomInt(random, 3) };
+    },
+
+    render
+};
+
+export default yajilin;

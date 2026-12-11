@@ -1,0 +1,6 @@
+/* ヤジリンの色（共通の css/style.css の変数を上書きする）：紙の地に、枯れ草のような黄緑がかった茶の差し色 */
+:root {
+    --accent: #7a6a2a;
+    --accent-strong: #574a18;
+    --accent-soft: rgba(122, 106, 42, .12);
+}
