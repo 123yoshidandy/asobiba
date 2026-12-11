@@ -1,0 +1,6 @@
+/* ましゅの色（共通の css/style.css の変数を上書きする）：紙の地に、真珠の貝のような青みの灰色の差し色 */
+:root {
+    --accent: #4a6d82;
+    --accent-strong: #34505f;
+    --accent-soft: rgba(74, 109, 130, .12);
+}

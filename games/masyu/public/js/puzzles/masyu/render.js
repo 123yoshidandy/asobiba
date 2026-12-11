@@ -1,0 +1,235 @@
+/**
+ * ましゅの画面
+ * マスからマスへなぞると、通った辺にまとめて印を付ける（下の「線」「×」で選んだ印。なぞりの最初の辺がすでに同じ印なら、消す）
+ * 辺（となり合うマスの間）を押すと、その辺に印を付ける（同じ印なら消す）。指を離したときに1つの入力として送る
+ * ヒントの光らせるもの（highlight）は辺の番号
+ */
+
+import { injectStyle, el, svg, observeSize } from '../common/dom.js';
+import { geometryOf, BLACK, LINE, CROSS, EMPTY } from './logic.js';
+
+const CSS = `
+.masyu { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; width: 100%; height: 100%; }
+.masyu svg { display: block; touch-action: none; cursor: pointer; }
+.masyu .bg { fill: var(--cell-bg); stroke: var(--ink); stroke-width: 2; }
+.masyu .grid { stroke: var(--line); stroke-width: 1; }
+.masyu .spot { fill: var(--ink-faint); opacity: .55; }
+.masyu .edge { stroke: var(--ink); stroke-linecap: round; }
+.masyu .edge.preview { stroke: var(--accent); }
+.masyu .cross { stroke: var(--ink-soft); stroke-linecap: round; }
+.masyu .cross.preview { stroke: var(--accent); }
+.masyu .hint-edge { stroke: var(--hint); stroke-linecap: round; opacity: .55; }
+.masyu .edge.enter, .masyu .cross.enter { animation: masyu-edge-in calc(.18s * var(--motion-scale, 1)) ease-out; }
+@keyframes masyu-edge-in { from { opacity: 0; } }
+.masyu .pearl-white { fill: var(--cell-bg); stroke: var(--ink); stroke-width: 0.07; }
+.masyu .pearl-black { fill: var(--ink); stroke: var(--ink); stroke-width: 0.07; }
+.masyu .pearl.error .pearl-white { stroke: var(--error); stroke-width: 0.12; }
+.masyu .pearl.error .pearl-black { fill: var(--error); stroke: var(--error); }
+.masyu .spot.error { fill: var(--error); opacity: 1; }
+.masyu.solved .bg { stroke: var(--accent-strong); }
+.masyu.solved .edge { stroke: var(--accent-strong); }
+.masyu.solved .cross { display: none; }
+.masyu-tools { display: flex; gap: 8px; }
+.masyu-tools button { min-width: 88px; min-height: 40px; }
+.masyu-tools .tool-icon { display: inline-block; width: 16px; height: 3px; margin-right: 6px; vertical-align: 3px; background: currentColor; border-radius: 2px; }
+`;
+
+const TOOLS_HEIGHT = 50; // 「線」「×」の行と、その上の隙間
+const MARGIN = 0.05; // 盤面のまわりの余白（マスの大きさを1として）
+const EDGE_REACH = 0.4; // 押した位置が、辺の真ん中からこれより近ければ、その辺を押したことにする（マスの大きさを1として）
+
+export function render(container, puzzle, initial, { onInput = () => {}, readOnly = false } = {}) {
+    injectStyle('masyu', CSS);
+    const { width: w, height: h, pearls } = puzzle;
+    const geo = geometryOf(puzzle);
+    let state = initial;
+    let decoration = {};
+    let prevShown = null; // 前に描いた印（新しく付いた印だけを軽く現れさせる）
+    let mode = LINE;
+    let stroke = null; // なぞっている途中 { x, y, cells, edges, value, dragging }
+
+    const vb = [-MARGIN, -MARGIN, w + MARGIN * 2, h + MARGIN * 2];
+    const board = svg('svg', { viewBox: vb.join(' '), role: 'img', 'aria-label': '盤面' });
+    board.append(svg('rect', { class: 'bg', x: 0, y: 0, width: w, height: h, 'vector-effect': 'non-scaling-stroke' }));
+    for (let c = 1; c < w; c++) board.append(svg('line', { class: 'grid', x1: c, y1: 0, x2: c, y2: h, 'vector-effect': 'non-scaling-stroke' }));
+    for (let r = 1; r < h; r++) board.append(svg('line', { class: 'grid', x1: 0, y1: r, x2: w, y2: r, 'vector-effect': 'non-scaling-stroke' }));
+    const center = (cell) => [(cell % w) + 0.5, Math.floor(cell / w) + 0.5];
+    const edgeXY = (edge) => {
+        const [a, b] = geo.edgeEnds[edge];
+        return [...center(a), ...center(b)];
+    };
+
+    const hintLayer = svg('g');
+    const markLayer = svg('g');
+    const pearlLayer = svg('g');
+    board.append(hintLayer, markLayer, pearlLayer);
+    const spots = [];
+    const pearlNodes = pearls.map((kind, cell) => {
+        const [x, y] = center(cell);
+        if (!kind) {
+            const spot = svg('circle', { class: 'spot', cx: x, cy: y, r: 0.045 });
+            pearlLayer.append(spot);
+            spots[cell] = spot;
+            return null;
+        }
+        const group = svg('g', { class: 'pearl' });
+        group.append(svg('circle', { class: kind === BLACK ? 'pearl-black' : 'pearl-white', cx: x, cy: y, r: 0.3 }));
+        pearlLayer.append(group);
+        return group;
+    });
+
+    const lineButton = el('button', { type: 'button', class: 'tool', 'aria-pressed': 'true', 'data-tool': 'line' }, [el('span', { class: 'tool-icon' }), '線']);
+    const crossButton = el('button', { type: 'button', class: 'tool', 'aria-pressed': 'false', 'data-tool': 'cross' }, ['× を付ける']);
+    const tools = el('div', { class: 'masyu-tools' }, [lineButton, crossButton]);
+    const root = el('div', { class: 'masyu' }, [board, tools]);
+    container.replaceChildren(root);
+    if (readOnly) tools.hidden = true;
+
+    const setMode = (next) => {
+        mode = next;
+        lineButton.setAttribute('aria-pressed', String(mode === LINE));
+        crossButton.setAttribute('aria-pressed', String(mode === CROSS));
+    };
+    lineButton.addEventListener('click', () => setMode(LINE));
+    crossButton.addEventListener('click', () => setMode(CROSS));
+
+    const stopObserving = observeSize(container, ({ width, height }) => {
+        const available = readOnly ? height : height - TOOLS_HEIGHT;
+        const unit = Math.max(12, Math.floor(Math.min(width / vb[2], available / vb[3], 64)));
+        board.setAttribute('width', Math.round(unit * vb[2]));
+        board.setAttribute('height', Math.round(unit * vb[3]));
+    });
+
+    const paint = () => {
+        const shown = state.edges.slice();
+        const preview = new Set();
+        if (stroke?.edges.length) stroke.edges.forEach(edge => { shown[edge] = stroke.value; preview.add(edge); });
+        const marks = [];
+        shown.forEach((value, edge) => {
+            const [x1, y1, x2, y2] = edgeXY(edge);
+            const entered = prevShown && value !== EMPTY && value !== prevShown[edge] && !preview.has(edge);
+            const extra = preview.has(edge) ? ' preview' : entered ? ' enter' : '';
+            if (value === LINE) marks.push(svg('line', { class: `edge${extra}`, x1, y1, x2, y2, 'stroke-width': 0.14 }));
+            else if (value === CROSS) {
+                const cx = (x1 + x2) / 2;
+                const cy = (y1 + y2) / 2;
+                const d = 0.12;
+                marks.push(svg('path', { class: `cross${extra}`, d: `M${cx - d} ${cy - d}L${cx + d} ${cy + d}M${cx + d} ${cy - d}L${cx - d} ${cy + d}`, 'stroke-width': 0.055 }));
+            }
+        });
+        markLayer.replaceChildren(...marks);
+        hintLayer.replaceChildren(...(decoration.highlight ?? []).filter(edge => edge >= 0 && edge < geo.edgeCount).map(edge => {
+            const [x1, y1, x2, y2] = edgeXY(edge);
+            return svg('line', { class: 'hint-edge recommended', x1, y1, x2, y2, 'stroke-width': 0.34 });
+        }));
+        const errors = decoration.errors ?? [];
+        const errorPearls = new Set(errors.filter(x => x.kind === 'pearl').map(x => x.index));
+        const errorCells = new Set(errors.filter(x => x.kind === 'vertex').map(x => x.index));
+        pearlNodes.forEach((node, cell) => {
+            if (node) node.classList.toggle('error', errorPearls.has(cell) || errorCells.has(cell));
+            else spots[cell].classList.toggle('error', errorCells.has(cell));
+        });
+        root.classList.toggle('solved', Boolean(decoration.solved));
+        prevShown = shown;
+    };
+
+    // 画面の位置を、盤面の座標（マスの大きさを1として、左上のマスの左上が 0, 0）にする
+    const toBoard = (event) => {
+        const rect = board.getBoundingClientRect();
+        return [(event.clientX - rect.left) / rect.width * vb[2] + vb[0], (event.clientY - rect.top) / rect.height * vb[3] + vb[1]];
+    };
+    const cellAt = (x, y) => {
+        const c = Math.min(w - 1, Math.max(0, Math.floor(x)));
+        const r = Math.min(h - 1, Math.max(0, Math.floor(y)));
+        return r * w + c;
+    };
+    // 押した所のマスの4辺のうち、真ん中がいちばん近い辺。どれも遠ければ（マスの真ん中など）どの辺にもしない
+    const edgeAt = (x, y) => {
+        let best = -1;
+        let bestDistance = EDGE_REACH;
+        for (const edge of geo.cellEdges[cellAt(x, y)]) {
+            if (edge < 0) continue;
+            const [x1, y1, x2, y2] = edgeXY(edge);
+            const d = Math.hypot(x - (x1 + x2) / 2, y - (y1 + y2) / 2);
+            if (d < bestDistance) {
+                best = edge;
+                bestDistance = d;
+            }
+        }
+        return best;
+    };
+    const edgeBetween = (a, b) => geo.vertexEdges[a].find(edge => geo.edgeEnds[edge].includes(b)) ?? -1;
+
+    // なぞり：今いるマスが、最後のマスと同じ行・列なら、間の辺をまとめて足す。1つ前のマスに戻ったら、最後の辺を外す
+    const extend = (cell) => {
+        const path = stroke.cells;
+        const last = path[path.length - 1];
+        if (cell === last) return false;
+        if (path.length >= 2 && cell === path[path.length - 2]) {
+            path.pop();
+            stroke.edges.pop();
+            return true;
+        }
+        const [lx, ly] = [last % w, Math.floor(last / w)];
+        const [x, y] = [cell % w, Math.floor(cell / w)];
+        if (lx !== x && ly !== y) return false;
+        const step = lx === x ? Math.sign(y - ly) * w : Math.sign(x - lx);
+        let changed = false;
+        for (let at = last; at !== cell;) {
+            const next = at + step;
+            const edge = edgeBetween(at, next);
+            if (edge < 0 || stroke.edges.includes(edge)) break;
+            if (!stroke.edges.length) stroke.value = state.edges[edge] === mode ? EMPTY : mode;
+            stroke.edges.push(edge);
+            path.push(next);
+            at = next;
+            changed = true;
+        }
+        return changed;
+    };
+
+    board.addEventListener('pointerdown', (event) => {
+        if (readOnly || decoration.solved || event.button > 0) return;
+        const [x, y] = toBoard(event);
+        event.preventDefault();
+        board.setPointerCapture?.(event.pointerId);
+        stroke = { x, y, cells: [cellAt(x, y)], edges: [], value: mode, dragging: false };
+    });
+    board.addEventListener('pointermove', (event) => {
+        if (!stroke) return;
+        const [x, y] = toBoard(event);
+        if (!stroke.dragging && Math.hypot(x - stroke.x, y - stroke.y) < 0.4) return;
+        stroke.dragging = true;
+        if (extend(cellAt(x, y))) paint();
+    });
+    const finish = (event) => {
+        if (!stroke) return;
+        const { edges, value, dragging, x, y } = stroke;
+        stroke = null;
+        if (edges.length) {
+            paint();
+            onInput({ edges: edges.slice(), value });
+            return;
+        }
+        if (!dragging && event.type === 'pointerup') {
+            const edge = edgeAt(x, y);
+            if (edge >= 0) onInput({ edges: [edge], value: state.edges[edge] === mode ? EMPTY : mode });
+        }
+        paint();
+    };
+    board.addEventListener('pointerup', finish);
+    board.addEventListener('pointercancel', finish);
+
+    paint();
+    return {
+        update(next, options = {}) {
+            state = next;
+            decoration = options;
+            paint();
+        },
+        destroy() {
+            stopObserving();
+            root.remove();
+        }
+    };
+}
