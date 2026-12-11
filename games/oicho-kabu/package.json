@@ -1,0 +1,26 @@
+{
+  "name": "oicho-kabu",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "cpu-match": "node scripts/cpu-match.mjs"
+  },
+  "portal": {
+    "original": "おいちょかぶ",
+    "genres": [
+      "カードゲーム"
+    ],
+    "minutes": 10,
+    "weight": 1
+  },
+  "dependencies": {
+    "netplay-kit": "*"
+  },
+  "standards": {
+    "skip": {
+      "undo": "引いた札や配られた札が隠れているので、1手戻すと有利になる（引いた札を見て、戻してやり直せてしまう）"
+    }
+  }
+}
