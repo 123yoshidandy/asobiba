@@ -1,0 +1,19 @@
+{
+    "name": "はさみ将棋",
+    "short_name": "はさみ将棋",
+    "description": "駒を縦横に動かして、相手の駒を挟んで取る、9×9の2人用の盤ゲーム。CPU とも、2人で1台でも、オンラインでも遊べます",
+    "lang": "ja",
+    "start_url": "./",
+    "scope": "./",
+    "display": "fullscreen",
+    "display_override": ["fullscreen", "standalone"],
+    "orientation": "any",
+    "background_color": "#1a1410",
+    "theme_color": "#1a1410",
+    "icons": [
+        { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+        { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+        { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+        { "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+    ]
+}
