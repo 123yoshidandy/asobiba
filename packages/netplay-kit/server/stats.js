@@ -130,17 +130,18 @@ export function outcomeOf(ranks, seat) {
 }
 
 // オンライン対戦の終わりに、記録する中身を作る（人の席だけ。名前のない席は数えない）
+// 対戦の途中で抜けた席（left）は、記録の対象外（回数・勝ち負け・順位も付けず、相手ごとの記録にも入れない）。CPU が引き継いだ席もこれ
 // 同じ部屋の同じ対戦は、id が同じになる（二重に数えない）
 export function matchRecord({ gameName, room, result, now = Date.now() }) {
     const players = room.players;
     const entries = [];
     players.forEach((player, seat) => {
-        if (player.isCPU || !nameKey(player.name)) return;
+        if (player.isCPU || player.left || !nameKey(player.name)) return;
         const outcome = result?.coop ? (result.won ? 'win' : 'loss') : result?.ranks ? outcomeOf(result.ranks, seat) : null;
         // 協力のゲームは、相手がいないので相手ごとの記録を残さない。CPU の相手も残さない（人の相手だけ）
         const vs = result?.coop ? [] : players
             .map((other, index) => ({ other, index }))
-            .filter(({ other, index }) => index !== seat && !other.isCPU)
+            .filter(({ other, index }) => index !== seat && !other.isCPU && !other.left)
             .map(({ other, index }) => ({
                 name: normalizeName(other.name) || 'プレイヤー',
                 cpu: false,

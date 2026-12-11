@@ -87,6 +87,32 @@ describe('オンライン対戦の記録（matchRecord）', () => {
         ]);
     });
 
+    it('対戦の途中で抜けた席（left）は、記録の対象外。回数・勝ち負けを付けず、残った人の相手ごとの記録にも入れない', () => {
+        const record = matchRecord({
+            gameName: 'azul', now: 9,
+            room: room([human('あお'), { ...human('みどり'), left: true }, human('きいろ')]),
+            result: { ranks: [2, 1, 3] }
+        });
+        expect(record.entries.map(e => [e.name, e.outcome])).toEqual([['あお', 'loss'], ['きいろ', 'loss']]);
+        expect(record.entries[0].vs).toEqual([{ name: 'きいろ', cpu: false, outcome: 'win' }]);
+        expect(record.entries[1].vs).toEqual([{ name: 'あお', cpu: false, outcome: 'loss' }]);
+    });
+
+    it('2人のうち1人が抜けて CPU が引き継ぐと、残った人だけが記録され、相手ごとの記録はない（協力でも抜けた人は付けない）', () => {
+        const record = matchRecord({
+            gameName: 'g', room: room([human('あお'), { ...cpu('CPU'), left: false }, { ...human('みどり'), left: true }]),
+            result: { ranks: [1, 2, 3] }
+        });
+        expect(record.entries).toEqual([{ name: 'あお', outcome: 'win', online: true, vs: [] }]);
+        const coop = matchRecord({ gameName: 'g', room: room([human('A'), { ...human('B'), left: true }]), result: { coop: true, won: true } });
+        expect(coop.entries.map(e => e.name)).toEqual(['A']);
+    });
+
+    it('誰も抜けていない（left が false）ときは、これまでどおり全員が記録される', () => {
+        const record = matchRecord({ gameName: 'g', room: room([{ ...human('A'), left: false }, { ...human('B'), left: false }]), result: { ranks: [1, 2] } });
+        expect(record.entries.map(e => [e.name, e.outcome, e.vs.length])).toEqual([['A', 'win', 1], ['B', 'loss', 1]]);
+    });
+
     it('協力のゲームは全員が同じ結果で、相手ごとの記録はない。結果が分からなければ回数だけ', () => {
         const players = [human('A'), human('B')];
         const coop = matchRecord({ gameName: 'g', room: room(players), result: { coop: true, won: false } });
@@ -366,5 +392,21 @@ describe('部屋の処理の onMatchEnd', () => {
         await a.send('win');
         expect((await stats.get('あお')).games.quick).toMatchObject({ online: { plays: 1, wins: 1 }, offline: { plays: 0 }, vs: [{ name: 'みどり', wins: 1 }] });
         expect((await stats.get('みどり')).games.quick).toMatchObject({ online: { plays: 1, losses: 1 }, vs: [{ name: 'あお', losses: 1 }] });
+    });
+    it('3人のうち1人が切断したまま CPU に替わると、抜けた人には記録が付かず、残った人は勝ち負けが付く（相手ごとの記録に抜けた人は入らない）', async () => {
+        const stats = new MemoryStatsStore();
+        const game = { ...quickGame, allowCpu: true, onPlayerGone: () => {} };
+        const server = createTestServer(game, { onMatchEnd: createMatchRecorder({ gameName: 'quick', definition: game, store: stats }) });
+        const [a, b, c] = await server.createRoom(['あお', 'みどり', 'きいろ']);
+        await a.send('start');
+        await c.disconnect();
+        server.clock.now += 30_000;
+        await b.send('takeoverSeat', { seat: 2 });
+        expect(b.last('error')).toBeUndefined();
+        await a.send('win');
+        expect((await stats.get('きいろ')).games?.quick).toBeUndefined();
+        expect((await stats.get('あお')).games.quick).toMatchObject({ online: { plays: 1, wins: 1 }, vs: [{ name: 'みどり', wins: 1 }] });
+        expect((await stats.get('みどり')).games.quick).toMatchObject({ online: { plays: 1, losses: 1 }, vs: [{ name: 'あお', losses: 1 }] });
+        expect((await stats.get('あお')).games.quick.vs.map(v => v.name)).toEqual(['みどり']);
     });
 });
