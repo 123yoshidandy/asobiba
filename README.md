@@ -1,6 +1,6 @@
 # あそびば（asobiba）
 
-ブラウザで遊ぶゲーム170本あまりの作品集です。公開のページは https://123yoshidandy.github.io/asobiba/ です（GitHub のリポジトリ名は asobiba）。
+ブラウザで遊ぶゲームを250本あまり集めた作品集です。公開のページは https://123yoshidandy.github.io/asobiba/ です（GitHub のリポジトリ名は asobiba）。
 
 ## 構成
 
@@ -26,7 +26,7 @@ node --test "scripts/**/*.test.mjs"  # 直下のスクリプトのテスト（�
 
 テストはゲームごとに流します。共通の部品（`packages/`）を変えたときだけ、それを使う全ゲームのテストを流します。
 
-`node scripts/check-games.mjs` で、ゲームをまたいだ決まり（キャッシュの名前・保存の名前の頭が重ならない、service worker がほかのゲームのキャッシュを消さない、一覧のページの検索・絞り込みの情報がそろっている、BGM のエンジンの写しが packages/sound と同じ、[ゲームの標準](docs/standards.md)の必須の項目を満たす）を確かめます。`--skip-standards` を付けると、標準の確認だけを省きます（公開の前の確認で使う）。
+`node scripts/check-games.mjs` で、ゲームをまたいだ決まり（キャッシュの名前・保存の名前の頭が重ならない、service worker がほかのゲームのキャッシュを消さない、一覧のページの検索・絞り込みの情報がそろっている、各部品の写し（BGM のエンジンなど、`*.lock.json` を持つもの）が元と同じ、[ゲームの標準](docs/standards.md)の必須の項目を満たす）を確かめます。`--skip-standards` を付けると、標準の確認だけを省きます（公開の前の確認で使う）。
 
 ## ゲームの標準
 
@@ -58,8 +58,8 @@ node scripts/build-site.mjs   # _site/ に集める（_site/<名前>/ と、ゲ�
 
 - 各ゲームの `public/` の中身を `_site/<名前>/` に写します。`public/` がないゲームは、サーバー・テスト・設定などのファイルを除いて写します
 - ゲームの一覧のページは、各ゲームの manifest（名前・アイコン・色）から作ります
-- 一覧のページでは、名前で探し、人数・オンライン対戦・ジャンルで絞り込めます。状態は URL（`?q=...&players=2&online=yes&genre=協力`）に入るので、絞り込んだ一覧をそのまま共有できます
-  - 人数は、公開するコードの `export const MIN_PLAYERS`・`MAX_PLAYERS`・`PLAYERS`・`PLAYER_COUNT`・`PLAYER_COUNTS` から取ります。オンライン対戦は、ゲームのフォルダに `server/` があるかで決まります
+- 一覧のページでは、名前で探し、人数・ジャンル・時間・難しさ・遊んだことなどで絞り込めます。状態は URL（`?q=...&players=2&genre=協力`）に入るので、絞り込んだ一覧をそのまま共有できます
+  - 人数は、公開するコードの `export const MIN_PLAYERS`・`MAX_PLAYERS`・`PLAYERS`・`PLAYER_COUNT`・`PLAYER_COUNTS` から取ります。オンライン対戦のあるゲームかどうかは `scripts/portal/metadata.mjs` が判定します
   - 原題とジャンルは、ゲームの package.json に書きます（例：`"portal": { "original": "Azul", "genres": ["タイル配置"] }`）。ジャンルは `scripts/portal/metadata.mjs` の `GENRES` から選びます。人数の定数がないゲームは `"players": [2]` のように遊べる人数を、名前が漢字や英字だけのゲームは `"aliases": ["しょうぎ"]` のように読みを足します
   - 検索・絞り込みの JS は `scripts/portal/` にあり、`_site/portal/` に写します。テストは `node --test scripts/portal/portal.test.mjs`
 - 公開の URL は `https://123yoshidandy.github.io/asobiba/<名前>/` です
@@ -67,14 +67,14 @@ node scripts/build-site.mjs   # _site/ に集める（_site/<名前>/ と、ゲ�
 
 ## GitHub Actions
 
-- `test.yml`：プルリクエストと main へのプッシュで動きます。ゲームをまたいだ確認・直下のスクリプトのテスト・BGM のエンジンの写しの確認を流し、ゲームと共通の部品のテストは変わったものだけ流します（`scripts/changed-games.mjs`。共通の部品を変えたら、それを依存に書くかテストで import しているゲームも流し、直下の設定や `scripts/` を変えたら全部流します）
+- `test.yml`：プルリクエストと main へのプッシュで動きます。ゲームをまたいだ確認・直下のスクリプトのテスト・BGM のエンジンの写しの確認を流し、ゲームと共通の部品のテストは変わったものだけ流します（`scripts/changed-games.mjs`。共通の部品を変えたら、それを依存に書くかテストで import しているゲームや部品も流します。直下の `package.json`・`vitest.base.js` を変えたら全部流し、`scripts/` だけの変更ではゲームのテストは流しません。`scripts/` のテストは別の手順です）
 - `layout-check.yml`：main へのプッシュで、全ゲームの画面の検査を流します（上の「画面の検査」）
 - `pages.yml`：main へのプッシュで、`_site/` を集めて GitHub Pages に載せます（リポジトリの設定で、Pages の公開元を GitHub Actions にしておく）。集める前に `check-games.mjs --skip-standards` を流し、キャッシュや保存の名前が重なるなど、サイトが壊れる問題があれば止めます
 - 3つは別々に流れます。テスト・標準の必須の項目・画面の検査が失敗しても、公開は止まりません
 
 ## オンライン対戦
 
-オンライン対戦のあるゲームは、`games/<名前>/server/src/` に、ゲームの定義（`game-definition.js`）と、1ゲームだけを受け持つ入口（`handler.js`）を持ちます。サーバーは全ゲームで1つ（スタック `web-games-online`、東京リージョン）で、直下の `server/`（AWS SAM。API Gateway の WebSocket・Lambda・DynamoDB）が、つながったゲームの定義を読み込みます。
+オンライン対戦のあるゲームは、`games/<名前>/server/src/` に、ゲームの定義（`game-definition.js`）を持ちます。前から単独で公開していた7本は、1ゲームだけを受け持つ入口（`handler.js`）も持ちます。サーバーは全ゲームで1つ（スタック `web-games-online`、東京リージョン）で、直下の `server/`（AWS SAM。API Gateway の WebSocket・Lambda・DynamoDB）が、つながったゲームの定義を読み込みます。
 
 - 作りと決まりは [docs/online.md](docs/online.md)、サーバーを1つにまとめた経緯と AWS の手順は [docs/server-merge.md](docs/server-merge.md)、部品の仕様は [packages/netplay-kit/README.md](packages/netplay-kit/README.md)
 - 前から単独のリポジトリで公開していた7本（dominion・katan・lucky-numbers・mine-blocks・panel-de-pon・pokemon-card-game・wordle）も、ここに入っています。保存の名前（localStorage）は、もとの公開先と同じです（新しい公開先には、もとのデータは引き継がれません）。この7本の `games/<名前>/server/` には、まとめる前のスタック用の `template.yaml`・`samconfig.toml` と、1ゲームだけの `dev-server.js` が残っています。今の配備は、下の1つのスタックです

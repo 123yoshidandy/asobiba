@@ -91,6 +91,9 @@ export function checkGames(gamesDir, games = listGames(gamesDir), { standards = 
             for (const match of text.matchAll(/['"`]([A-Za-z][\w-]*)[.:](?:save|settings|level|online|sound|bgm|setup|name|progress|decks)\b/g)) {
                 claim('storage', match[1], game);
             }
+            // puzzle-kit 系の `STORAGE_PREFIX = 'sudoku.'` の書き方も、頭として数える（standards の storage-prefix と同じ）
+            const constPrefix = text.match(/PREFIX\s*=\s*['"]([A-Za-z][\w-]*)[.:]['"]/)?.[1];
+            if (constPrefix) claim('storage', constPrefix, game);
         }
     }
 

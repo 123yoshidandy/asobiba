@@ -4,7 +4,8 @@
 //   （test-kit は、依存に書かずに import しているゲームが多いので、import も見る）
 //   （clock・motion・pwa・random は、写しを持つゲーム（<部品>.lock.json がある）も流す。写しを通してゲームのテストが本体を使うため）
 // - ゲームの BGM の曲（sound/bgm.js）が変わった → そのゲームと、曲を検査する packages/sound
-// - 直下の package.json が変わった → 全部
+// - 直下の package.json・vitest.base.js が変わった → 全部
+// - server/ が変わった → テストが ../../../server/ を import しているゲーム
 // - package-lock.json が変わった → ワークスペース（games/・packages/）以外の依存が変わったときだけ全部
 //   （新しいゲームの登録だけの変更では、ほかのゲームのテストは要らない）
 // - 直下の scripts/ が変わった → なし（ゲームのテストは scripts/ に依存しない。scripts/ のテストは別の手順で流す）
@@ -22,12 +23,16 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 // sound は、ほぼすべてのゲームが写しを持ち、写しの確認（sync.mjs check --all）で足りるので入れない
 const COPIED_PACKAGES = ['clock', 'cpu-level', 'motion', 'pwa', 'random', 'storage'];
 
+// 変わったら全部流す、直下のファイル（package.json は依存の変更、vitest.base.js は全ゲームの vitest 設定の共通部分）
+const ROOT_ALL = ['package.json', 'vitest.base.js'];
+
 const workspaces = (dir) => readdirSync(join(root, dir))
     .filter((name) => existsSync(join(root, dir, name, 'package.json')))
     .map((name) => ({
         path: `${dir}/${name}`,
         pkg: JSON.parse(readFileSync(join(root, dir, name, 'package.json'), 'utf8')),
         imports: testImports(join(root, dir, name)),
+        usesServer: testUsesServer(join(root, dir, name)),
         copies: COPIED_PACKAGES.filter((pkg) => existsSync(join(root, dir, name, `${pkg}.lock.json`)))
     }));
 
@@ -42,6 +47,17 @@ function testImports(workspaceDir) {
         }
     }
     return [...names];
+}
+
+// test/・tests/ の JS が、直下の server/ を相対パスで import しているか（pokemon-ierukana の図鑑など）
+function testUsesServer(workspaceDir) {
+    for (const testDir of ['test', 'tests'].map((sub) => join(workspaceDir, sub)).filter(existsSync)) {
+        for (const file of readdirSync(testDir, { recursive: true })) {
+            if (!/\.m?js$/.test(file)) continue;
+            if (/\bfrom\s+['"](?:\.\.\/){3,}server\//.test(readFileSync(join(testDir, file), 'utf8'))) return true;
+        }
+    }
+    return false;
 }
 
 // package-lock.json の、ワークスペース（games/・packages/ とそのリンク）以外の中身が変わったか
@@ -65,7 +81,7 @@ export function lockDepsChanged(baseText, headText) {
 
 export function selectWorkspaces(changedFiles, { games = workspaces('games'), packages = workspaces('packages'), lockChanged = true } = {}) {
     const all = [...packages, ...games];
-    const everything = changedFiles.includes('package.json') || (changedFiles.includes('package-lock.json') && lockChanged);
+    const everything = ROOT_ALL.some((file) => changedFiles.includes(file)) || (changedFiles.includes('package-lock.json') && lockChanged);
     if (everything) return all.filter(({ pkg }) => pkg.scripts?.test).map(({ path }) => path);
 
     const selected = new Set();
@@ -74,12 +90,17 @@ export function selectWorkspaces(changedFiles, { games = workspaces('games'), pa
         if ((top === 'games' || top === 'packages') && name) selected.add(`${top}/${name}`);
         if (top === 'games' && /\/js\/sound\/bgm\.js$/.test(file)) selected.add('packages/sound');
     }
-    // 変わった共通の部品を使うゲームも流す
+    // 直下の server/ が変わったら、そのコードをテストで import しているゲームも流す
+    if (changedFiles.some((file) => file.startsWith('server/'))) {
+        for (const game of games) if (game.usesServer) selected.add(game.path);
+    }
+    // 変わった共通の部品を使うゲーム・部品（puzzle-kit が netplay-kit を使うなど）も流す
     for (const { path, pkg } of packages) {
         if (!selected.has(path)) continue;
-        for (const game of games) {
-            const deps = { ...game.pkg.dependencies, ...game.pkg.devDependencies };
-            if (pkg.name in deps || game.imports?.includes(pkg.name) || game.copies?.includes(pkg.name)) selected.add(game.path);
+        for (const user of [...games, ...packages]) {
+            if (user.path === path) continue;
+            const deps = { ...user.pkg.dependencies, ...user.pkg.devDependencies };
+            if (pkg.name in deps || user.imports?.includes(pkg.name) || user.copies?.includes(pkg.name)) selected.add(user.path);
         }
     }
     return all.filter(({ path, pkg }) => selected.has(path) && pkg.scripts?.test).map(({ path }) => path);

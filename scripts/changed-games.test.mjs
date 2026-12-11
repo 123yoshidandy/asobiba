@@ -46,6 +46,21 @@ test('直下の package.json が変わったら全部、scripts/ や docs だけ
     assert.deepEqual(select(['README.md', 'docs/standards.md']), []);
 });
 
+test('vitest.base.js が変わったら全部', () => {
+    assert.deepEqual(select(['vitest.base.js']), ['packages/netplay-kit', 'packages/sound', 'games/a', 'games/b', 'games/c']);
+});
+
+test('直下の server/ が変わったら、それを import しているゲームだけ流す', () => {
+    const withServer = [...games, { path: 'games/d', pkg: { scripts: withTest }, imports: [], usesServer: true }];
+    assert.deepEqual(selectWorkspaces(['server/src/dex.js'], { games: withServer, packages }), ['games/d']);
+    assert.deepEqual(select(['server/src/dex.js']), []);
+});
+
+test('部品が別の部品の依存に書かれていれば、その部品のテストも流す', () => {
+    const puzzleKit = { path: 'packages/puzzle-kit', pkg: { name: 'puzzle-kit', scripts: withTest, dependencies: { 'netplay-kit': '*' } }, imports: [] };
+    assert.deepEqual(selectWorkspaces(['packages/netplay-kit/server/room.js'], { games, packages: [...packages, puzzleKit] }), ['packages/netplay-kit', 'packages/puzzle-kit', 'games/c']);
+});
+
 test('package-lock.json は、ワークスペース以外の依存が変わったときだけ全部', () => {
     const all = ['packages/netplay-kit', 'packages/sound', 'games/a', 'games/b', 'games/c'];
     assert.deepEqual(selectWorkspaces(['package-lock.json'], { games, packages, lockChanged: true }), all);

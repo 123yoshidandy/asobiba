@@ -17,7 +17,7 @@
 | CPU の強さの測定 | 強さどうしの勝率、止まらず終わるか、速さ | `npm run cpu-match -w games/<名前>`（古い書き方は `sim`・`bench:cpu`） |
 | 公開物の組み立て | `_site/` ができ、先読みのファイルがそろう | `node scripts/build-site.mjs` |
 
-**コミットの前に、テストの終了コードを見る。** `npm test | grep ...` のようにパイプを挟むと、失敗が見えなくなる。`standards.mjs`・`sync.mjs` は、1度に1ゲームずつ渡す（複数を並べると最後の1本しか見ないものがある）。何本も流すときは、`for` で1本ずつ流して終了コードを見る。
+**コミットの前に、テストの終了コードを見る。** `npm test | grep ...` のようにパイプを挟むと、失敗が見えなくなる。`standards.mjs` は複数のゲームを並べて渡せるが、`sync.mjs` は複数を並べると最後の1本しか見ない。`sync.mjs` を何本も流すときは、`for` で1本ずつ流して終了コードを見る（`--all` があるものはそれを使う）。
 
 ## ゲームのテスト（Vitest）
 
@@ -89,7 +89,7 @@
 | Pages（`pages.yml`） | `check-games.mjs --skip-standards` のあと `_site/` を集め、GitHub Pages に載せる。キャッシュや保存の名前が重なるなど、サイトが壊れる問題があれば止める | 約1分 |
 | Deploy Server（`deploy-server.yml`） | `server/`・netplay-kit のサーバー側・`games/*/server/`・ゲームのロジックが変わったときだけ、サーバーを `sam deploy`。デプロイ用のロールの Secret がないあいだは飛ばす。同時に2つは動かさない | 約4〜6分 |
 
-そのほか、`feedback-to-issues.yml`（30分おきに、要望・不具合を Issue にする。[feedback.md](feedback.md)）と、`deck-search.yml`（毎週、ポケモンカードゲームのデッキ探索）がある。
+そのほか、`feedback-to-issues.yml`（7分・37分をねらって、要望・不具合を Issue にする。GitHub の都合で間引かれることがある。[feedback.md](feedback.md)）と、`deck-search.yml`（毎週、ポケモンカードゲームのデッキ探索）がある。
 
 - Test の `plan` は、前に流れきった実行のコミットと比べて、流すものを選ぶ（`scripts/changed-games.mjs`）。共通の部品を変えると、それを依存に書くか、テストで import しているゲームも流れる。直下の `package.json` が変わったら全部、`package-lock.json` はワークスペース以外の依存が変わったときだけ全部（新しいゲームの登録だけなら流さない）。直下の `scripts/` の変更は、ゲームのテストを流さない（`checks` の中のスクリプトのテストで見る）。比べる元がないときは全部流す
 - 流すものが多いときの仕事の分け方は `scripts/test-shards.mjs`（名前の順に1つずつ配る）
