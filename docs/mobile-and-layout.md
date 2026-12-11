@@ -1,10 +1,11 @@
 # スマホ対応と画面の崩れの検査
 
-対象はスマホ（縦か横のどちらかに決める）。PC でも遊べればよい。項目として備えるものは [standards.md](standards.md)（`no-zoom`・`touch-css`・`rotate`・`manifest` など）に定義があるので、ここでは、作るときの決まりと、画面の検査（layout-check）の見方を書く。
+対象はスマホ（縦持ち・横持ちのどちらでも遊べる。主に遊ぶ向きは決めておく）。PC でも遊べればよい。項目として備えるものは [standards.md](standards.md)（`no-zoom`・`touch-css`・`rotate`・`manifest` など）に定義があるので、ここでは、作るときの決まりと、画面の検査（layout-check）の見方を書く。
 
 ## 最初から入れておくもの
 
-- **向きを決める。** manifest の `orientation` を `portrait`・`landscape` のどちらかにする（今は縦146本・横5本）。縦横どちらでも遊べるものは `standards.orientation: "any"` を宣言する
+- **向きは、manifest では `any` にする。** 縦持ちでも横持ちでも遊べるようにするのが今の方針（ほとんどのゲームが `any`。例外は、縦に固定した mine-blocks・panel-de-pon・spit・spite-and-malice）。`standards.orientation: "any"` の宣言は、manifest が `any` なら要らない
+- **主に遊ぶ向きは、`package.json` の `layoutCheck.orientation`（`portrait`・`landscape`）に書く。** 横が主なゲーム（dominion・mahjong・concordia・pandemic・pokemon-card-game）は `landscape` と書く。省くと縦。layout-check の既定のスマホの大きさ（縦 390×664 か横 844×390）がこれで決まる。もう一方の向きの配置も作り、`--sizes all` で確かめる
 - **一番小さいスマホに、スクロールなしで収める。** 見る大きさは、縦 375×667（Safari のバーが出た状態で約 375×548）、横 667×375・844×390。320 幅は対象にしない。収まったかは、数値で測る（「収まった気がする」で済ませない）
 - viewport は `width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no, viewport-fit=cover`
 - Pointer Events に統一する。ドラッグは `setPointerCapture` を使う
@@ -44,14 +45,14 @@
 
 ### 縦持ちで横のゲーム（標準の `rotate`）
 
-横画面で作ったゲームも、縦持ちのスマホで遊べるようにする（#76）。dominion・mahjong・concordia・pandemic・pokemon-card-game は、画面を回さず、`@media (orientation: portrait)` で縦に積む配置を出す。manifest の `orientation` は `any` にする。
+横画面で作ったゲームも、縦持ちのスマホで遊べるようにする（#76）。dominion・mahjong・concordia・pandemic・pokemon-card-game は、画面を回さず、`@media (orientation: portrait)` で縦に積む配置を出す。manifest の `orientation` は `any` にし、主に遊ぶ向き（横）は `layoutCheck.orientation: "landscape"` に書く。
 
 - **縦の配置は、CSS の `@media (orientation: portrait)` のブロックにまとめる。** 横の CSS と JS は変えない。縦だけで要る切り替え（拡大・タブなど）を足すときも、横では何もしない
 - **上から、操作のボタンの行、盤面、手札と操作の順に積む。** タッチで押せる大きさ（44px 以上）を保つ。カードや牌の文字が読める大きさを下限にし、足りないぶんは、横スクロール（手札・サプライ）か、拡大・移動（地図）で見せる
 - **大きな地図は、縦では、ピンチ・ドラッグ・＋/－/全体のボタンで見る形にする**（concordia・pandemic の `js/map-zoom.js`。SVG の viewBox を動かす。横では何もしない）
 - **画面を回して描く方法（`body` を `rotate(90deg)` する）は使わない。** 座標の補正が要り、`<dialog>` は別に回す必要があり、回した要素の中では `touch-action: pan-y`・`pan-x` が効かないなど、壊れやすい
 - **端末の向きを固定する処理（`screen.orientation.lock`・`requestFullscreen`）は使わない。** 縦でも遊べるので要らない
-- 横専用のままにするゲームは、manifest の `orientation` を `landscape` のままにし、縦持ちのときは「スマホを横にしてください」の案内を出す（標準の `rotate`。`.rotate-hint`、`@media (orientation: portrait) and (pointer: coarse) and (max-width: 599px)`）。manifest の `orientation` は、ホーム画面から開いたときにしか効かないので、ブラウザで開いたときは、この案内が要る
+- 横専用にするゲームは、manifest の `orientation` を `landscape` にし、縦持ちのときは「スマホを横にしてください」の案内を出す（標準の `rotate`。`.rotate-hint`、`@media (orientation: portrait) and (pointer: coarse) and (max-width: 599px)`）。manifest の `orientation` は、ホーム画面から開いたときにしか効かないので、ブラウザで開いたときは、この案内が要る。今は manifest が `landscape` のゲームがなく、`rotate` はどのゲームでも n/a になる。同じく、`portrait` に固定したゲームの反対の向きは、検査で「参考」になる
 
 ### 高さと揺れ
 
@@ -77,7 +78,7 @@
 ホーム画面に追加すると、全画面で開き、オフラインでも遊べる。共通の部品は `packages/pwa`（`sw-core.js`・`pwa.js`、README に移し方がある）。標準の `manifest`・`icons`・`sw`・`sw-register`・`pwa-test`・`offline-font` が定義。
 
 - **`manifest.webmanifest`：** `display: fullscreen`、`orientation`、192・512・maskable のアイコン。`start_url`・`scope` は `./`
-- **`sw.js`：** ゲームの設定（`const CACHE`・`PRECACHE`）だけを書き、`importScripts('js/sw-core.js')` で本体を読む。自分のファイルはネットワークを先に（直したらすぐ反映される）、字体はキャッシュを先に使う
+- **`sw.js`：** ゲームの設定（`const CACHE`・`PRECACHE`）だけを書き、`importScripts('js/sw-core.js')` で本体を読む（移行の途中で、自前の `sw.js` のままのゲームもある。残りは `grep -L sw-core games/*/public/sw.js` で分かる）。自分のファイルはネットワークを先に（直したらすぐ反映される）、字体はキャッシュを先に使う
 - **キャッシュの名前（`azul-v1` など）は、直すたびに変えない。** ネットワーク先の作りなら、変えなくても新しい版が届く。変えると、前の版が入れた分が消え、かえってオフラインに弱くなる。ほかのゲームのキャッシュは消さない（`CACHE_PREFIX`）
 - 写しや JS を足したら、`PRECACHE` に足す（`describePwa` が、ファイルの有無と先読みの漏れを見る）
 - **字体のファイルは、最初の訪問ではキャッシュに入らない**（Service Worker が動く前に読み込みが終わるため）。2回目の訪問から入る。それまでのオフラインは代わりの字体で表示されるので、崩れないことを確かめる
@@ -134,7 +135,7 @@
 
 `scripts/layout-check.mjs` が、ゲームをヘッドレス Chrome で開き、画面の崩れを数値で確かめる。決まりと閾値は [standards.md](standards.md) の「ブラウザでの画面の検査」、判定は `scripts/layout-check-rules.mjs`。流し方は [testing.md](testing.md)。
 
-- 大きさは3つ：`portrait`（390×664）・`landscape`（844×390）・`desktop`（1280×800）。手元は、ゲームの向きのスマホ1つだけ。`--sizes all` で3つ
+- 大きさは3つ：`portrait`（390×664）・`landscape`（844×390）・`desktop`（1280×800）。手元は、主に遊ぶ向き（`layoutCheck.orientation`。なければ manifest が `portrait`・`landscape` のときはその向き、それも決めていなければ縦）のスマホ1つだけ。`--sizes all` で3つ（manifest が `any` のゲームは、どの向きも NG に数える）
 - 結果は `--out` のフォルダ（省くと一時フォルダ）の `results.md`・`results.json`・失敗した画面の PNG。NG があれば終了コード 1
 - 問題の種類は `layout-check-rules.mjs` の `KINDS`。
 
@@ -147,9 +148,9 @@
 | NG | `start-failed`・`portal-in-play` | 開始のボタンを押しても始まらない、プレイ中に「← ゲーム一覧」が見える |
 | NG | `audio-on`・`audio-off` | 開始のあと BGM が流れない、切り替えを押しても止まらない |
 | 注意 | `v-overflow`・`tap-size`・`bgm-covered` | 縦にスクロールする、押す場所が 44px 未満、プレイ中の BGM の切り替えがダイアログに覆われる。数えるだけで落とさない。縦のスクロールは、主要な要素に届くかで判定する |
-| 参考 | 向きに合わない大きさ | portrait のゲームのスマホ横などは、NG に数えない |
+| 参考 | 向きに合わない大きさ | manifest が portrait のゲームのスマホ横などは、NG に数えない（manifest が any のゲームは、どの大きさも NG に数える） |
 
 - 結果の表には NG と参考の組だけが出る。注意は種類ごとの件数。すべては `results.json` にある
-- 開始や BGM の切り替えを標準の id・文言で見つけられないゲームだけ、`package.json` の `layoutCheck`（`start`・`help`・`bgmToggle`・`portalOpen`）で手がかりを渡す
+- 開始や BGM の切り替えを標準の id・文言で見つけられないゲームだけ、`package.json` の `layoutCheck`（`start`・`help`・`bgmToggle`・`portalOpen`）で手がかりを渡す。主に遊ぶ向きの `orientation` も、この `layoutCheck` に書く
 - **数値が OK でも、画像を見る。** 文字の重なり、文字の小ささ、スクロール位置、絵とゲームの食い違いは、画像でしか分からない
 - 外への要求（Google Fonts）は止めて、代わりの字体で描く。本来の字体での見た目は、必要なら止めずに撮って確かめる

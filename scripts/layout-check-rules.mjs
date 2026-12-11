@@ -2,7 +2,7 @@
 // - ブラウザの中で集めた数値（snapshot）を受け取り、問題（issue）の一覧にする。テストは layout-check.test.mjs
 // - 決まりと閾値は docs/standards.md の「ブラウザでの画面の検査」に書いた。変えたら資料も直す
 
-// 画面の大きさ。phone は、ゲームの向き（manifest の orientation）に合うスマホの大きさだけを使う
+// 画面の大きさ。phone は、ゲームの主に遊ぶ向き（primaryOrientation）に合うスマホの大きさだけを使う
 export const SIZES = {
     portrait: { width: 390, height: 664, mobile: true, label: 'スマホ縦 390×664' },
     landscape: { width: 844, height: 390, mobile: true, label: 'スマホ横 844×390' },
@@ -69,7 +69,10 @@ export function parseArgs(argv) {
     return options;
 }
 
-// ゲームの向きに合う、スマホの大きさの名前
+// 主に遊ぶ向き。layoutCheck.orientation（portrait・landscape）を優先し、なければ manifest の向き。any や未指定は縦
+export const primaryOrientation = (hint, manifestOrientation) => [hint, manifestOrientation].find((v) => v === 'portrait' || v === 'landscape') ?? 'portrait';
+
+// 主に遊ぶ向きに合う、スマホの大きさの名前
 export const phoneSize = (orientation) => (orientation === 'landscape' ? 'landscape' : 'portrait');
 
 // --sizes の値から、使う大きさの名前の一覧を作る
@@ -83,7 +86,7 @@ export function sizeNames(sizes, orientation) {
     return names;
 }
 
-// 向きを決めたゲームの、反対の向きのスマホの大きさは、参考（失敗に数えない）にする
+// manifest で向きを決めたゲームの、反対の向きのスマホの大きさは、参考（失敗に数えない）にする。manifest が any のゲームは、主に遊ぶ向きを layoutCheck.orientation に書いても、どちらの向きも検査する
 export const isInfoOnly = (size, orientation) => (orientation === 'portrait' && size === 'landscape') || (orientation === 'landscape' && size === 'portrait');
 
 // CI で分けて流すときの、受け持つゲーム（名前の順に並べ、順番に配る）

@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-    parseArgs, sizeNames, isInfoOnly, shardGames, intersection, overlaps, inViewport,
+    parseArgs, sizeNames, primaryOrientation, isInfoOnly, shardGames, intersection, overlaps, inViewport,
     evaluateTitle, evaluatePlay, evaluateAudio, resultStatus, summarize, formatMarkdown, usable, issue
 } from './layout-check-rules.mjs';
 
@@ -52,6 +52,19 @@ test('大きさ：phone はゲームの向きのスマホ、all は3つ。反対
     assert.equal(isInfoOnly('portrait', 'landscape'), true);
     assert.equal(isInfoOnly('landscape', 'any'), false);
     assert.equal(isInfoOnly('desktop', 'portrait'), false);
+});
+
+test('主に遊ぶ向き：layoutCheck.orientation を優先し、なければ manifest、それもなければ縦', () => {
+    assert.equal(primaryOrientation('landscape', 'any'), 'landscape');
+    assert.equal(primaryOrientation('landscape', 'portrait'), 'landscape');
+    assert.equal(primaryOrientation(undefined, 'portrait'), 'portrait');
+    assert.equal(primaryOrientation(undefined, 'landscape'), 'landscape');
+    assert.equal(primaryOrientation(undefined, 'any'), 'portrait');
+    assert.equal(primaryOrientation(undefined, undefined), 'portrait');
+    assert.equal(primaryOrientation('any', 'any'), 'portrait', 'portrait・landscape 以外の書き方は無視する');
+    // manifest が any のゲームの phone は主な向き。--sizes all は3つとも流し、どれも参考にしない
+    assert.deepEqual(sizeNames('phone', primaryOrientation('landscape', 'any')), ['landscape']);
+    assert.deepEqual(sizeNames('all', primaryOrientation('landscape', 'any')), ['portrait', 'landscape', 'desktop']);
 });
 
 test('分け方：名前の順に配り、全部の組でもれも重なりもない', () => {

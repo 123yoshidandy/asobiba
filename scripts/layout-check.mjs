@@ -11,7 +11,7 @@
 //   node scripts/layout-check.mjs --site _site …          build-site.mjs で集めた _site/ を配る（省くと games/ から直接、同じ形で配る）
 //   node scripts/layout-check.mjs --report <フォルダ>      分けて流した results.json を集めて、表を出す
 // 結果は --out のフォルダ（省くと一時フォルダ）の results.json・results.md と、失敗した画面の PNG。失敗があれば終了コード1
-import { readdirSync, readFileSync, writeFileSync, existsSync, mkdirSync, statSync } from 'node:fs';
+import { readdirSync, readFileSync, writeFileSync, existsSync, mkdirSync, mkdtempSync, statSync } from 'node:fs';
 import { createServer } from 'node:net';
 import http from 'node:http';
 import { join, dirname, extname, resolve, sep } from 'node:path';
@@ -20,7 +20,7 @@ import { fileURLToPath } from 'node:url';
 import { launchChrome } from '../packages/netplay-kit/tools/chrome.mjs';
 import { PRIVATE } from './portal/metadata.mjs';
 import {
-    SIZES, parseArgs, sizeNames, isInfoOnly, shardGames, evaluateTitle, evaluatePlay, evaluateAudio,
+    SIZES, parseArgs, sizeNames, primaryOrientation, isInfoOnly, shardGames, evaluateTitle, evaluatePlay, evaluateAudio,
     resultStatus, issue, formatMarkdown, summarize, KINDS
 } from './layout-check-rules.mjs';
 
@@ -28,7 +28,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const gamesDir = join(root, 'games');
 
 // ゲームの package.json の layoutCheck に書ける欄（標準の id や文言で見つからないゲームだけが書く）
-const HINT_KEYS = ['start', 'help', 'bgmToggle', 'portalOpen'];
+const HINT_KEYS = ['start', 'help', 'bgmToggle', 'portalOpen', 'orientation'];
 
 // 主要な要素を探す CSS セレクタ。前から順に試し、見えている要素があった最初のものを使う
 const SELECTORS = {
@@ -50,9 +50,13 @@ export function gameConfig(game) {
     const manifest = readJson(join(publicDir(game), 'manifest.webmanifest')) ?? {};
     const hints = pkg.layoutCheck ?? {};
     const errors = Object.keys(hints).filter((key) => !HINT_KEYS.includes(key)).map((key) => `package.json の layoutCheck.${key} は決めた欄にない（${HINT_KEYS.join('・')}）`);
+    if (hints.orientation !== undefined && !['portrait', 'landscape'].includes(hints.orientation)) errors.push('package.json の layoutCheck.orientation は portrait か landscape（主に遊ぶ向き）');
     const ownSound = Boolean(pkg.standards?.skip?.bgm);
     return {
         game,
+        // 主に遊ぶ向き（既定の phone の大きさ）：layoutCheck.orientation、なければ manifest が決めた向き、それもなければ縦
+        primary: primaryOrientation(hints.orientation, manifest.orientation),
+        // manifest の向き。portrait・landscape に決めたゲームだけ、反対の向きを「参考」にする
         orientation: pkg.standards?.orientation === 'any' ? 'any' : (manifest.orientation ?? 'any'),
         hints,
         errors,
@@ -615,9 +619,9 @@ async function main() {
     const games = shardGames(options.games.length > 0 ? options.games : all, options.shard);
     const tasks = games.flatMap((game) => {
         const config = gameConfig(game);
-        return sizeNames(options.sizes, config.orientation).map((size) => ({ config, size, infoOnly: isInfoOnly(size, config.orientation) }));
+        return sizeNames(options.sizes, config.primary).map((size) => ({ config, size, infoOnly: isInfoOnly(size, config.orientation) }));
     });
-    const out = resolve(options.out ?? join(tmpdir(), 'web-games-layout-check'));
+    const out = resolve(options.out ?? mkdtempSync(join(tmpdir(), 'asobiba-layout-check-'))); // 同時に動く別の実行や前の実行の結果と混ざらないよう、既定は実行ごとの新しいフォルダ
     mkdirSync(out, { recursive: true });
     const site = options.site ? resolve(options.site) : null;
     if (site && !existsSync(join(site, 'index.html'))) throw new Error(`${options.site} に index.html がありません（先に node scripts/build-site.mjs）`);
