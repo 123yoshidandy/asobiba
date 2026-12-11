@@ -1,0 +1,19 @@
+{
+    "name": "ヨテ",
+    "short_name": "ヨテ",
+    "description": "西アフリカの古典、ヨテ。5×6の空の盤に、手持ちの12個を置いたり歩かせたりして、跳び越して相手の駒を取り合う2人のボードゲーム。CPU とも、2人で1台でも遊べます",
+    "lang": "ja",
+    "start_url": "./",
+    "scope": "./",
+    "display": "fullscreen",
+    "display_override": ["fullscreen", "standalone"],
+    "orientation": "any",
+    "background_color": "#24120a",
+    "theme_color": "#24120a",
+    "icons": [
+        { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+        { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+        { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+        { "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+    ]
+}
