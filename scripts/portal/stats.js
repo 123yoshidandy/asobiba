@@ -1,5 +1,5 @@
 // 入口のページのログイン（名前だけ）と「記録」の「オフライン」（自分の成績）・「オンライン」（みんなの順位）。ボタンとダイアログは build-site.mjs が HTML に書き出す
-// 右上：ログイン前は「ログイン」（押すと名前の入力のダイアログ）、ログイン後は「記録」と「ログアウト」（幅があれば名前も）
+// 右上：ログイン前は「ログイン」（押すと名前の入力のダイアログ）、ログイン後は「記録」（幅があれば名前も）
 // user-stats.js は netplay-kit の画面側の部品の写し（build-site.mjs が _site/portal/ に置く）。ログインの名前はロビーと同じ
 import { currentUser, login, logout, fetchStats, flushResults, pendingResults, resolveStatsUrl } from './user-stats.js';
 import { cardBadgeText, fetchOnline, onlineHtml, statsHtml } from './stats-view.js';
@@ -80,13 +80,18 @@ onlineGame.addEventListener('change', loadOnline);
 // タブを切り替えたとき（history.js が知らせる）。「オンライン」に来たら順位を読み直す
 document.addEventListener('stats-tab', (event) => { if (event.detail.tab === 'online') loadOnline(); });
 
+let refreshToken = 0;
 const refresh = async () => {
+    const token = ++refreshToken;
     const user = currentUser();
     if (!user) {
         record = null;
     } else {
         await flushResults();
-        record = await fetchStats(user);
+        const fetched = await fetchStats(user);
+        // 待っている間に、ログアウト・別の名前でのログイン・もっと新しい読み込みがあったら、この結果は捨てる
+        if (token !== refreshToken || user !== currentUser()) return;
+        record = fetched;
     }
     renderCards();
     renderAccount();
@@ -132,7 +137,8 @@ form.addEventListener('submit', (event) => {
     accountChanged();
 });
 
-$('logout').addEventListener('click', () => {
+// ログアウトは設定のダイアログ（settings.js）のボタンから行う（右上には置かない）
+$('settings-logout').addEventListener('click', () => {
     logout();
     accountChanged();
 });

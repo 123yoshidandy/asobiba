@@ -1,5 +1,5 @@
 // 入口のページの設定のダイアログ（右上の歯車）。マークアップとスタイルは build-site.mjs が HTML に書き出す
-// 設定：ログイン（今の状態と、ログイン・記録・ログアウト。実際の処理は stats.js のボタンを押す）、横並びの欄の表示、サウンドの初期値
+// 設定：ログイン（今の状態と、ログイン・記録・ログアウト。ログアウト以外の実際の処理は stats.js のボタンを押す）、横並びの欄の表示、サウンドの初期値
 // 値は settings-model.js が localStorage に保存する（変えたらすぐ効く。page.js が欄を、各ゲームの音のエンジンが初期値を読む）
 import { currentUser } from './user-stats.js';
 import { sharedSettings, SHELVES } from './settings-model.js';
@@ -35,7 +35,7 @@ for (const input of soundInputs) {
 // 変わったら、一覧の欄（page.js）に知らせる（同じタブの localStorage の変更は storage では届かない）
 settings.subscribe(() => document.dispatchEvent(new CustomEvent('portal-settings')));
 
-// ログイン・記録・ログアウトの実際の処理は stats.js のボタンに任せる（名前の入力のダイアログなどが、そのまま使える）
+// ログイン・記録の実際の処理は stats.js のボタンに任せる（名前の入力のダイアログなどが、そのまま使える）。ログアウトは stats.js がこのダイアログのボタンに直接つなぐ
 // 別のダイアログを開くときは、設定を閉じてから押す（閉じたときの焦点は、押したボタンの側が決める）
 const through = (id) => () => {
     dialog.close();
@@ -43,7 +43,6 @@ const through = (id) => () => {
 };
 $('settings-login').addEventListener('click', through('login-open'));
 $('settings-stats').addEventListener('click', through('stats-open'));
-$('settings-logout').addEventListener('click', () => $('logout').click());
 // ログイン・ログアウト（stats.js が知らせる）、ほかのタブでの名前の変更
 document.addEventListener('portal-account', renderAccount);
 window.addEventListener('storage', (event) => {

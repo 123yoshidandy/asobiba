@@ -63,11 +63,23 @@ async function showDay(next, { append = false } = {}) {
     const mine = append ? token : begin();
     const page = await fetchPlays(fetchImpl, url, { name, ...range, cursor: append ? cursor : null, limit: PLAYS_PAGE });
     if (mine !== token) return;
-    if (!page) return show(EMPTY('履歴を読み込めませんでした'));
+    if (!page) {
+        // 「もっと見る」の失敗では、いま見ている一覧を残してボタンを戻す
+        if (append) {
+            const more = body.querySelector('[data-action="more"]');
+            if (more) more.disabled = false;
+            return;
+        }
+        return show(EMPTY('履歴を読み込めませんでした'));
+    }
     day = next;
     plays = append ? [...plays, ...page.items] : page.items;
     cursor = page.cursor;
-    // 1回ずつの絞りは、読んだ分から選ぶ（サーバーは時刻の順に返すだけ。1日の件数は少ない）
+    renderDay();
+}
+
+// 1回ずつの絞りは、読んだ分から選ぶ（サーバーは時刻の順に返すだけ。1日の件数は少ない）
+function renderDay() {
     show(playsHtml(day, mode ? plays.filter((p) => p.mode === mode) : plays, names, { more: Boolean(cursor) }), { filter: true });
 }
 
@@ -78,7 +90,8 @@ body.addEventListener('click', (event) => {
     if (action === 'mode') {
         mode = period || null;
         if (view.kind === 'month') showMonth(view.period);
-        else if (view.kind === 'day') showDay(view.period, { filtered: true });
+        else if (view.kind === 'day' && day === view.period && plays.length) renderDay(); // 読んだ分を絞り直すだけ（読み直すと「もっと見る」の分が消える）
+        else if (view.kind === 'day') showDay(view.period);
         else showMonths();
     } else if (action === 'months') showMonths();
     else if (action === 'month') showMonth(period);

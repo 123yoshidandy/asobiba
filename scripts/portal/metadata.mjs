@@ -17,8 +17,22 @@ import { join } from 'node:path';
 
 // ジャンルの一覧（この順で絞り込みのボタンを並べる）。portal.genres はこの中から1つ以上選ぶ
 export const GENRES = [
-    'ボードゲーム', 'カードゲーム', 'ダイス', 'タイル配置', 'アブストラクト', '協力', 'パズル', 'リアルタイム', 'スポーツ'
+    'ボードゲーム', 'ボードゲーム以外', 'カードゲーム', 'トランプ', 'ダイス', 'タイル配置', 'アブストラクト', '協力', 'パズル', 'リアルタイム', 'スポーツ'
 ];
+
+// 自動で付くジャンル（portal.genres には書かない）。「ボードゲーム以外」は、ジャンル「ボードゲーム」を持たないゲームに付く
+export const NON_BOARD_GENRE = 'ボードゲーム以外';
+
+// 標準の52枚のトランプ（スート・ランク）で遊ぶゲーム。ジャンル「トランプ」は portal.genres に書かず、ここから付ける
+// （花札・UNO 型・専用カードのゲームは含めない。トランプのゲームを足したら、この一覧にも足す）
+export const PLAYING_CARD_GAMES = new Set([
+    'accordion', 'baccarat', 'beggar-my-neighbour', 'blackjack', 'calculation', 'card-war', 'concentration', 'couple',
+    'crazy-eights', 'cribbage', 'daifugo', 'dou-dizhu', 'doubt', 'draw-poker', 'durak', 'euchre', 'forty-thieves', 'freecell',
+    'gin-rummy', 'go-fish', 'golf-solitaire', 'gonin-kan', 'hearts', 'high-low', 'kings-corner', 'klondike', 'napoleon',
+    'oh-hell', 'old-maid', 'page-one', 'picture-cards', 'pig-tail', 'pinochle', 'pyramid', 'rummy', 'seven-bridge',
+    'seven-card-stud', 'sevens', 'slap-jack', 'spades', 'speed', 'spider', 'texas-holdem', 'tripeaks', 'video-poker', 'whist',
+    'card-golf', 'cassino', 'goofspiel', 'mau-mau', 'ninety-nine', 'palace', 'spit', 'spite-and-malice', 'sixty-six', 'thirty-one', 'three-card-poker', 'canasta', 'monte-carlo'
+]);
 
 // public/ がないゲームで、公開しないもの
 export const PRIVATE = new Set([
@@ -96,7 +110,8 @@ export const gameMetadata = (gamesDir, game, { urlFile = join(gamesDir, '..', 'o
     const genres = Array.isArray(portal?.genres) ? portal.genres : [];
     if (portal && genres.length === 0) errors.push('portal.genres（ジャンル）がない');
     for (const genre of genres) {
-        if (!GENRES.includes(genre)) errors.push(`portal.genres の「${genre}」は決めたジャンルにない（${GENRES.join('・')}）`);
+        if (genre === NON_BOARD_GENRE || genre === 'トランプ') errors.push(`portal.genres の「${genre}」は自動で付くので書かない`);
+        else if (!GENRES.includes(genre)) errors.push(`portal.genres の「${genre}」は決めたジャンルにない（${GENRES.join('・')}）`);
     }
     // 読みや別名は任意（名前が漢字や英字だけのときに、ひらがなで探せるようにする）
     const aliases = portal?.aliases ?? [];
@@ -130,7 +145,8 @@ export const gameMetadata = (gamesDir, game, { urlFile = join(gamesDir, '..', 'o
         online: hasDeployedOnline(gameDir, publicDir, urlFile),
         original,
         aliases: Array.isArray(aliases) ? aliases.filter((a) => typeof a === 'string') : [],
-        genres: genres.filter((genre) => GENRES.includes(genre)),
+        genres: GENRES.filter((genre) => genres.includes(genre) || (genre === 'トランプ' && PLAYING_CARD_GAMES.has(game))
+            || (genre === NON_BOARD_GENRE && !genres.includes('ボードゲーム'))),
         minutes,
         weight,
         errors,

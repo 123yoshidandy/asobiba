@@ -2,14 +2,14 @@
 // 使い方: node --test scripts/portal/portal.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import {
     normalize, parseState, stateToSearch, matches, toggleGenre, activeFilterCount, clearFilters, isEmptyState, EMPTY_STATE,
     sortGames, unplayedOnly, readingKey, compareByReading, hasReading, isBeginnerGame, resultsHeading
 } from './filter.js';
-import { gameMetadata, playersFromCode, parseMinutes } from './metadata.mjs';
+import { gameMetadata, playersFromCode, parseMinutes, GENRES as ALL_GENRES, PLAYING_CARD_GAMES, NON_BOARD_GENRE } from './metadata.mjs';
 
 const GENRES = ['ボードゲーム', '協力', 'パズル'];
 const game = (overrides) => ({
@@ -309,4 +309,52 @@ test('一覧の見出しは、絞っていなければ全部の本数、絞っ�
     assert.equal(resultsHeading(false, 176, 176), 'すべてのゲーム（176本）');
     assert.equal(resultsHeading(true, 12, 176), '条件に合うゲーム（12本）');
     assert.equal(resultsHeading(true, 0, 176), '条件に合うゲーム（0本）');
+});
+
+test('ジャンル「トランプ」は、PLAYING_CARD_GAMES のゲームに自動で付き、ジャンルの並び順に入る', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'portal-'));
+    try {
+        for (const name of ['poker-like', 'other']) {
+            mkdirSync(join(dir, name, 'public'), { recursive: true });
+            writeFileSync(join(dir, name, 'package.json'), JSON.stringify({ portal: { original: 'X', genres: ['パズル', 'カードゲーム'], players: [2] } }));
+        }
+        const withSet = (game) => { PLAYING_CARD_GAMES.add('poker-like'); try { return gameMetadata(dir, game).genres; } finally { PLAYING_CARD_GAMES.delete('poker-like'); } };
+        assert.deepEqual(withSet('poker-like'), ['ボードゲーム以外', 'カードゲーム', 'トランプ', 'パズル']);
+        assert.deepEqual(withSet('other'), ['ボードゲーム以外', 'カードゲーム', 'パズル']);
+    } finally {
+        rmSync(dir, { recursive: true, force: true });
+    }
+    assert.ok(ALL_GENRES.includes('トランプ'));
+});
+
+test('ジャンル「ボードゲーム以外」は、「ボードゲーム」を持たないゲームだけに自動で付く', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'portal-'));
+    try {
+        const write = (name, genres) => {
+            mkdirSync(join(dir, name, 'public'), { recursive: true });
+            writeFileSync(join(dir, name, 'package.json'), JSON.stringify({ portal: { original: 'X', genres, players: [2] } }));
+        };
+        write('board', ['ボードゲーム', 'アブストラクト']);
+        write('puzzle', ['パズル']);
+        write('manual', ['パズル', NON_BOARD_GENRE]);
+        assert.deepEqual(gameMetadata(dir, 'board').genres, ['ボードゲーム', 'アブストラクト']);
+        assert.deepEqual(gameMetadata(dir, 'puzzle').genres, ['ボードゲーム以外', 'パズル']);
+        assert.match(gameMetadata(dir, 'manual').errors.join(), /自動で付く/);
+    } finally {
+        rmSync(dir, { recursive: true, force: true });
+    }
+    assert.deepEqual(ALL_GENRES.slice(0, 2), ['ボードゲーム', NON_BOARD_GENRE]);
+});
+
+test('ジャンルの絞り込みは OR：「ボードゲーム」と「ボードゲーム以外」を両方選ぶとすべて残る', () => {
+    const g = (genres) => ({ search: '', players: [2], genres, minutes: null, weight: null, fav: false, played: false });
+    const board = g(['ボードゲーム']);
+    const other = g([NON_BOARD_GENRE, 'パズル']);
+    assert.deepEqual([board, other].filter((x) => matches(x, state({ genres: [NON_BOARD_GENRE] }))), [other]);
+    assert.deepEqual([board, other].filter((x) => matches(x, state({ genres: ['ボードゲーム', NON_BOARD_GENRE] }))), [board, other]);
+});
+
+test('PLAYING_CARD_GAMES の名前は、games/ に実在するゲームだけ（改名・削除の取り残しを防ぐ）', () => {
+    const gamesDir = join(import.meta.dirname, '..', '..', 'games');
+    for (const name of PLAYING_CARD_GAMES) assert.ok(existsSync(join(gamesDir, name)), name);
 });

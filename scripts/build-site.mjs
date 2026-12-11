@@ -81,7 +81,8 @@ if (errors.length > 0) {
 
 cpSync(join(root, 'online-url.js'), join(site, 'online-url.js'));
 mkdirSync(join(site, PORTAL_DIR));
-for (const file of ['filter.js', 'favorites.js', 'page.js', 'stats.js', 'stats-view.js', 'history.js', 'history-view.js', 'rooms.js', 'rooms-view.js', 'recent.js', 'settings-model.js', 'settings.js']) cpSync(join(root, 'scripts', 'portal', file), join(site, PORTAL_DIR, file));
+// 手書きの一覧だと足し忘れで公開先が 404 になるので、scripts/portal/ の JS を全部写す（links.js は feedback-to-issues.mjs の定数の置き場で、ページでは使わない）
+for (const file of readdirSync(join(root, 'scripts', 'portal')).filter((name) => name.endsWith('.js') && name !== 'links.js')) cpSync(join(root, 'scripts', 'portal', file), join(site, PORTAL_DIR, file));
 // ログインと「自分の記録」は、ゲームと同じ netplay-kit の画面側の部品を使う（docs/user-stats.md）
 cpSync(join(root, 'packages', 'netplay-kit', 'client', 'user-stats.js'), join(site, PORTAL_DIR, 'user-stats.js'));
 
@@ -232,7 +233,7 @@ writeFileSync(join(site, 'index.html'), `<!DOCTYPE html>
         .name { font-size: 0.85rem; text-align: center; line-height: 1.35; overflow-wrap: anywhere; }
         .mine { font-size: 0.7rem; font-weight: 600; color: var(--accent); white-space: nowrap; }
         .mine[hidden] { display: none; }
-        /* 右上の道具（要望・不具合、ログイン／記録・ログアウト）。入りきらなければ右寄せのまま次の行に回す */
+        /* 右上の道具（要望・不具合、設定、ログイン／記録）。入りきらなければ右寄せのまま次の行に回す */
         .head-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
         .toolbar { margin-left: auto; display: flex; align-items: center; gap: 6px; }
         .account, #account-user { display: flex; align-items: center; gap: 6px; }
@@ -374,7 +375,6 @@ writeFileSync(join(site, 'index.html'), `<!DOCTYPE html>
                     <span id="account-user" hidden>
                         <span id="account-name"></span>
                         <button type="button" id="stats-open" class="tool primary">記録</button>
-                        <button type="button" id="logout" class="tool">ログアウト</button>
                     </span>
                 </div>
             </div>
