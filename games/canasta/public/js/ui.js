@@ -1,0 +1,881 @@
+/**
+ * 画面（タイトル・ゲーム・ラウンドの結果・最後の結果・履歴・遊び方）
+ * 画面はビューだけを見て描く。操作は controller.send() に送る
+ *
+ * 届いたイベントを順に再生して見せる（各イベントには、その時点の全員に見せてよい状態が付いている）
+ * 自分の手札は、配る・引く・山を取る・組を出す・捨てるのイベントで追いかける（再生の途中では、ビューの手札より遅れている）
+ * 席は、相手を上に、自分を下に置く。手札の札は何枚でも選べて、選んだ札で「組を出す」「山を取る」「捨てる」
+ */
+
+import {
+    TARGET_CHOICES, MIN_PLAYERS, MAX_PLAYERS, OUT_BONUS, cardText, sortCards, normalizeTarget, isWild, isCanasta, isNaturalCanasta,
+    handPoints, autoGroups, evaluateMeld, pileProblem, pileTakeProblem, rankText
+} from './game.js';
+import { LEVELS, normalizeLevel, suggest, findTake } from './cpu-player.js';
+import { music } from './music.js';
+import { NetplayLobby } from './netplay/netplay-lobby.js';
+import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-stats.js';
+import { getServerUrl } from './online-config.js';
+import LocalGameController, { loadSavedGame, clearSavedGame } from './game-controller.js';
+import { renderHelpPictures } from './help-pictures.js';
+import { symbolsSvg, cardHtml, backHtml } from './art.js';
+import { fly, rectOf, reducedMotion } from './animator.js';
+import * as Motion from './motion/motion.js';
+
+const GAME = 'canasta';
+const SETTINGS_KEY = 'canasta.settings';
+const CPU_NAMES = ['ハンス', 'エマ', 'ルイ', 'ミナ'];
+const SORT_MODES = { rank: '数字順', suit: 'マーク順' };
+// 再生の間（ミリ秒）
+const STEP_MS = { deal: 700, draw: 420, takePile: 700, meld: 640, discard: 400 };
+const BANNER_MS = 1000;
+
+const $ = (selector) => document.querySelector(selector);
+const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+const normalizeSort = (mode) => (Object.hasOwn(SORT_MODES, mode) ? mode : 'rank');
+const without = (hand, cards) => hand.filter(c => !cards.includes(c));
+
+function loadSettings() {
+    try {
+        const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
+        return { level: normalizeLevel(saved.level), target: normalizeTarget(saved.target), sort: normalizeSort(saved.sort) };
+    } catch {
+        return { level: 'normal', target: normalizeTarget(), sort: 'rank' };
+    }
+}
+
+function saveSettings(settings) {
+    try {
+        localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+    } catch { /* 保存できない環境でも遊べるようにする */ }
+}
+
+// 組の札を、本物を先に・ワイルドを後ろにして並べる
+const meldCards = (meld) => [...meld.cards.filter(c => !isWild(c)), ...meld.cards.filter(isWild)];
+
+export default class UI {
+    constructor() {
+        this.settings = loadSettings();
+        this.controller = null;
+        this.view = null;
+        this.display = null;    // 画面に描いている状態（再生の途中ではビューより遅れている）
+        this.queue = [];        // まだ再生していないイベント
+        this.timer = null;
+        this.paused = false;    // ラウンドの結果を見ている間は、再生を止める
+        this.lastSeq = 0;
+        this.selected = new Set();   // 選んだ札（何枚でも）
+        this.fresh = [];        // 山から取って、まだ手札にある札（印を付ける）
+        // オンライン対戦（入口とロビーは netplay-lobby.js の画面）。部屋の設定で、目標の点と CPU の強さを選ぶ
+        this.online = new NetplayLobby({
+            title: 'カナスタ',
+            game: GAME,
+            serverUrl: getServerUrl(),
+            cpuStepDelayMs: 600,
+            minPlayers: MIN_PLAYERS,
+            maxPlayers: MAX_PLAYERS,
+            settings: [
+                { key: 'target', label: '目標点', options: TARGET_CHOICES.map(n => ({ value: String(n), label: `${n}点` })) },
+                { key: 'level', label: 'CPU の強さ', options: Object.entries(LEVELS).map(([value, label]) => ({ value, label })) }
+            ],
+            onStart: (controller) => this.beginGame(controller),
+            onUpdate: () => this.onUpdate(),
+            onError: (message) => {
+                music.play('error');
+                this.toast(message);
+            },
+            onExit: () => {
+                this.controller = null;
+                this.showTitle();
+            }
+        });
+        $('#symbols').innerHTML = symbolsSvg();
+        this.bindStatic();
+        this.renderTitleArt();
+        renderHelpPictures($('#help'));
+    }
+
+    // ---- 画面の切り替え ----
+
+    showTitle() {
+        this.stopGame();
+        $('#screen-game').hidden = true;
+        $('#screen-title').hidden = false;
+        $('#resume').hidden = !loadSavedGame();
+        $('#online-button').hidden = !this.online.available;
+        this.renderSetup();
+    }
+
+    startGame(setup) {
+        let controller;
+        try {
+            controller = new LocalGameController(setup, {
+                onUpdate: () => this.onUpdate(),
+                onError: (message) => {
+                    music.play('error');
+                    this.toast(message);
+                }
+            });
+        } catch (error) {
+            // 保存が壊れていたら消して、タイトルに戻る
+            console.error(error);
+            clearSavedGame();
+            this.showTitle();
+            return;
+        }
+        this.beginGame(controller);
+    }
+
+    // ローカル対戦とオンライン対戦で同じ：前の対戦の表示を消して、コントローラーのビューを描く
+    beginGame(controller) {
+        if (this.controller !== controller) this.stopGame();
+        else document.querySelectorAll('dialog[open]').forEach(d => d.close());
+        this.controller = controller;
+        this.hint = null;
+        this.selected = new Set();
+        this.fresh = [];
+        this.queue = [];
+        this.paused = false;
+        this.couldAct = false;
+        this.display = null;
+        this.view = this.controller.getView();
+        this.lastSeq = this.view.events.at(-1)?.seq ?? 0; // 始めた時点までの出来事は再生しない
+        this.display = this.fromView(this.view);
+        $('#screen-title').hidden = true;
+        $('#screen-game').hidden = false;
+        this.render();
+        this.dealIn();
+        this.afterIdle();
+        if (!this.controller.isOnline) this.controller.scheduleCpu();
+    }
+
+    // オンライン対戦は、確かめてから部屋を出る（抜けた席は CPU が引き継ぐ）
+    goHome() {
+        if (this.controller?.isOnline) return this.online.confirmLeave();
+        this.showTitle();
+    }
+
+    newGame() {
+        const { target, level } = this.settings;
+        const cpuName = CPU_NAMES[Math.floor(Math.random() * CPU_NAMES.length)];
+        const players = [{ name: currentUser() || 'あなた', isCPU: false }, { name: cpuName, isCPU: true }];
+        this.startGame({ players, options: { target }, level });
+    }
+
+    stopGame() {
+        this.controller?.stop();
+        this.controller = null;
+        clearTimeout(this.timer);
+        this.timer = null;
+        ['#round-result', '#result', '#log-dialog'].forEach(id => { if ($(id).open) $(id).close(); });
+    }
+
+    // ---- 固定の部品 ----
+
+    bindStatic() {
+        const choose = (id, attr, apply) => $(id).addEventListener('click', (event) => {
+            const button = event.target.closest(`button[${attr}]`);
+            if (!button) return;
+            apply(button);
+            saveSettings(this.settings);
+            this.renderSetup();
+        });
+        choose('#level', 'data-level', (b) => { this.settings.level = normalizeLevel(b.dataset.level); });
+        choose('#target', 'data-target', (b) => { this.settings.target = normalizeTarget(b.dataset.target); });
+        $('#start').addEventListener('click', () => this.newGame());
+        $('#online-button').addEventListener('click', () => this.online.open());
+        $('#resume').addEventListener('click', () => {
+            const saved = loadSavedGame();
+            if (saved) this.startGame(saved);
+        });
+        $('#again').addEventListener('click', () => {
+            if (!this.controller?.isOnline) return this.newGame();
+            $('#result').close();
+            this.online.rematch(); // ロビーを出し、ホストの「もう一度」で再戦する
+        });
+        $('#result-home').addEventListener('click', () => (this.controller?.isOnline ? this.online.leave() : this.showTitle()));
+        $('#home').addEventListener('click', () => this.goHome());
+        $('#open-help-title').addEventListener('click', () => $('#help').showModal());
+        $('#open-help-game').addEventListener('click', () => $('#help').showModal());
+        $('#open-log').addEventListener('click', () => this.showLog());
+        $('#next-round').addEventListener('click', () => {
+            $('#round-result').close();
+            this.paused = false;
+            this.pump();
+        });
+
+        // ダイアログは外側のタップと「閉じる」で閉じる（結果は、外側では閉じない）
+        document.querySelectorAll('dialog').forEach(dialog => {
+            dialog.querySelector('.close')?.addEventListener('click', () => dialog.close());
+            if (dialog.id === 'result' || dialog.id === 'round-result') {
+                dialog.addEventListener('cancel', event => event.preventDefault());
+                return;
+            }
+            dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); });
+        });
+
+        $('#hint').addEventListener('click', () => this.showHint());
+        $('#hand').addEventListener('click', (event) => {
+            const card = event.target.closest('.card[data-card]');
+            if (card) this.toggleCard(card.dataset.card);
+        });
+        $('#stock-btn').addEventListener('click', () => this.act('draw'));
+        $('#discard-btn').addEventListener('click', () => this.act('take'));
+        $('#my-melds').addEventListener('click', (event) => {
+            const meld = event.target.closest('.meld[data-meld]');
+            if (meld) this.tapMeld(meld.dataset.meld);
+        });
+        $('#actions').addEventListener('click', (event) => {
+            const button = event.target.closest('button[data-act]');
+            if (!button || button.disabled) return;
+            this.act(button.dataset.act);
+        });
+        $('#me').addEventListener('click', (event) => {
+            if (event.target.closest('.sort-btn')) {
+                const modes = Object.keys(SORT_MODES);
+                this.settings.sort = modes[(modes.indexOf(this.settings.sort) + 1) % modes.length];
+                saveSettings(this.settings);
+                this.renderMe();
+                this.renderHand();
+            } else if (event.target.closest('.clear-btn')) this.clearSelection();
+        });
+
+        // 長押しでメニューが出ないようにする
+        document.addEventListener('contextmenu', event => {
+            if (!event.target.closest('input, textarea')) event.preventDefault();
+        });
+    }
+
+    renderSetup() {
+        const s = this.settings;
+        const segment = (attr, value, label, on) => `<button data-${attr}="${value}" role="radio" aria-checked="${on}" class="${on ? 'on' : ''}">${label}</button>`;
+        $('#level').innerHTML = Object.entries(LEVELS).map(([key, label]) => segment('level', key, label, key === s.level)).join('');
+        $('#target').innerHTML = TARGET_CHOICES.map(n => segment('target', n, `${n}点`, n === s.target)).join('');
+    }
+
+    renderTitleArt() {
+        $('#title-art').innerHTML = ['AS0', 'KH0', 'XJ0', '2D0', 'QC0'].map((card, i) => cardHtml(card, { cls: `fan fan-${i}` })).join('');
+    }
+
+    // ---- 操作 ----
+
+    idle() {
+        return this.queue.length === 0 && this.timer === null && !this.paused;
+    }
+
+    mine() {
+        const view = this.view;
+        return !!view && this.idle() && view.turn === view.you && view.phase !== 'end';
+    }
+
+    canDraw() {
+        return this.mine() && this.view.phase === 'draw';
+    }
+
+    canMeld() {
+        return this.mine() && this.view.phase === 'meld';
+    }
+
+    canAct() {
+        return this.canDraw() || this.canMeld();
+    }
+
+    me() {
+        return this.view.players[this.view.you];
+    }
+
+    // 選んでいる札（今の手札にあるものだけ）
+    selection() {
+        return [...this.selected].filter(c => this.view.hand.includes(c));
+    }
+
+    clearSelection() {
+        this.selected = new Set();
+        this.hint = null;
+        this.renderHand();
+        this.renderActions();
+        this.renderMelds();
+        this.renderMe();
+    }
+
+    toggleCard(card) {
+        if (!this.canAct()) return;
+        music.play(this.selected.has(card) ? 'cancel' : 'select');
+        if (this.selected.has(card)) this.selected.delete(card);
+        else this.selected.add(card);
+        this.renderHand();
+        this.renderMelds();
+        this.renderActions();
+        this.renderMe();
+    }
+
+    reject(message) {
+        music.play('error');
+        this.toast(message);
+    }
+
+    // 選んだ札を、組にして出せるか。target はワイルドを足す組の数字。返す値：{ groups, result } か { error }
+    planMeld(target = null) {
+        const me = this.me();
+        const cards = this.selection();
+        if (cards.length === 0) return { error: '出す札を選びます' };
+        const grouped = autoGroups(cards, me.melds, { target });
+        if (grouped.error) return { error: grouped.error };
+        const result = evaluateMeld({ hand: this.view.hand, melds: me.melds, minMeld: me.minMeld }, grouped.groups);
+        if (!result.ok) return { error: result.error };
+        const rest = this.view.hand.length - result.used.length;
+        if (rest <= 1 && !result.melds.some(isCanasta)) return { error: 'カナスタがないと、手札を0枚・1枚にはできません' };
+        return { groups: grouped.groups, result };
+    }
+
+    // 山を取れるか。札を選んでいなければ、取れる組を自動で探す。返す値：{ groups, result, auto } か { error }
+    planTake() {
+        const view = this.view;
+        const me = this.me();
+        const pile = view.discard;
+        const top = pile.at(-1);
+        const first = pileProblem({ pile, melds: me.melds });
+        if (first) return { error: first };
+        const cards = this.selection();
+        let groups;
+        let auto = false;
+        if (cards.length === 0) {
+            groups = findTake(view);
+            auto = true;
+            if (!groups) return { error: '今の手札では取れません。上の札と同じ数字の札を選びます' };
+        } else {
+            const grouped = autoGroups(cards, me.melds, { top });
+            if (grouped.error) return { error: grouped.error };
+            groups = grouped.groups;
+        }
+        const problem = pileTakeProblem({ pile, melds: me.melds }, groups);
+        if (problem) return { error: problem };
+        const result = evaluateMeld({ hand: view.hand, melds: me.melds, minMeld: me.minMeld, top }, groups);
+        if (!result.ok) return { error: result.error };
+        const rest = view.hand.length - result.used.length + pile.length - 1;
+        if (rest <= 1 && !result.melds.some(isCanasta)) return { error: 'カナスタがないと、手札を0枚・1枚にはできません' };
+        return { groups, result, auto };
+    }
+
+    act(act) {
+        if (act === 'draw') {
+            if (!this.canDraw()) return undefined;
+            if (this.view.stockCount === 0) return this.reject('山札がありません');
+            this.selected = new Set();
+            return this.controller?.send({ type: 'draw' });
+        }
+        if (act === 'take') {
+            if (!this.canDraw()) return undefined;
+            const plan = this.planTake();
+            if (plan.error) return this.reject(plan.error);
+            this.selected = new Set();
+            return this.controller?.send({ type: 'takePile', groups: plan.groups });
+        }
+        if (act === 'meld') {
+            if (!this.canMeld()) return undefined;
+            const plan = this.planMeld();
+            if (plan.error) return this.reject(plan.error);
+            this.selected = new Set();
+            return this.controller?.send({ type: 'meld', groups: plan.groups });
+        }
+        if (act === 'discard') {
+            if (!this.canMeld()) return undefined;
+            const cards = this.selection();
+            if (cards.length !== 1) return this.reject('捨てる札を1枚選びます');
+            if (this.view.hand.length === 1 && !this.me().melds.some(isCanasta)) return this.reject('カナスタがないと、上がれません');
+            this.selected = new Set();
+            return this.controller?.send({ type: 'discard', card: cards[0] });
+        }
+        return undefined;
+    }
+
+    // 選んだ札を、自分の組に足す
+    tapMeld(rank) {
+        if (!this.canMeld()) return;
+        if (this.selection().length === 0) return this.reject('足す札を選んでから、足したい組を押します');
+        const plan = this.planMeld(rank);
+        if (plan.error) return this.reject(plan.error);
+        this.selected = new Set();
+        this.controller?.send({ type: 'meld', groups: plan.groups });
+    }
+
+    // ---- 再生 ----
+
+    onUpdate() {
+        if (!this.controller) return;
+        this.view = this.controller.getView();
+        const fresh = this.view.events.filter(e => e.seq > this.lastSeq);
+        this.lastSeq = this.view.events.at(-1)?.seq ?? this.lastSeq;
+        this.queue.push(...fresh);
+        if (this.timer === null && !this.paused) this.pump();
+    }
+
+    // イベントを1つ再生し、間を置いて次へ。なくなったらビューにそろえる
+    pump() {
+        this.timer = null;
+        if (!this.controller || this.paused) return;
+        if (this.queue.length === 0) {
+            this.display = this.fromView(this.view);
+            this.fresh = this.freshFrom(this.view);
+            this.render();
+            this.afterIdle();
+            return;
+        }
+        const event = this.queue.shift();
+        const delay = this.step(event);
+        if (delay === null) return;
+        const wait = Motion.ms(delay);
+        if (wait === 0) return this.pump();
+        Motion.hold(delay);
+        this.timer = setTimeout(() => this.pump(), wait);
+    }
+
+    fromView(view) {
+        return structuredClone(view);
+    }
+
+    // 山から取って、まだ手札にある札に印を付ける
+    freshFrom(view) {
+        const me = view.players[view.you];
+        return view.you !== null && me ? [...me.known] : [];
+    }
+
+    // イベントの状態に、画面で追いかける自分の手札を足す
+    withState(event, change = {}) {
+        return { ...structuredClone(event.state), you: this.view.you, hand: this.display.hand, ...change };
+    }
+
+    nameOf(seat) {
+        return seat === this.view.you ? 'あなた' : this.view.players[seat].name;
+    }
+
+    // 札が出る前の位置（自分の手札の札か、相手の席）
+    sourceRect(seat, card) {
+        return seat === this.view.you ? rectOf($(`#hand .card[data-card="${card}"]`)) ?? rectOf($('#me')) : rectOf(this.seatEl(seat));
+    }
+
+    // この出来事で、新しくカナスタになった組があるか（描き直す前の display と比べる）
+    becameCanasta(event) {
+        const before = this.display.players[event.seat].melds;
+        return event.state.players[event.seat].melds.some(m => isCanasta(m) && !before.some(b => b.rank === m.rank && isCanasta(b)));
+    }
+
+    // イベントを display に当てて描く。次までの間（ミリ秒）を返す。null なら止める
+    step(event) {
+        const you = this.view.you;
+        this.playSound(event);
+        switch (event.type) {
+        case 'deal':
+            this.display = this.withState(event, { hand: event.hand });
+            this.selected = new Set();
+            this.fresh = [];
+            this.render();
+            this.dealIn();
+            return STEP_MS.deal;
+        case 'turn':
+            this.display = this.withState(event);
+            this.selected = new Set();
+            this.render();
+            return 0;
+        case 'draw': {
+            const mine = event.seat === you;
+            const from = rectOf($('#stock-btn .card')) ?? rectOf($('#stock-btn'));
+            const hand = mine && event.card ? [...this.display.hand, event.card] : this.display.hand;
+            this.display = this.withState(event, { hand });
+            this.fresh = this.fresh.filter(c => hand.includes(c));
+            this.render();
+            if (mine && event.card) {
+                const target = $(`#hand .card[data-card="${event.card}"]`);
+                fly(cardHtml(event.card), from, rectOf(target), { hide: target, size: rectOf(target) });
+            } else {
+                fly(backHtml(), from, rectOf(this.seatEl(event.seat)));
+            }
+            if (event.reds.length > 0) this.banner('赤の3！');
+            return STEP_MS.draw;
+        }
+        case 'takePile': {
+            const mine = event.seat === you;
+            const from = rectOf($('#discard-btn .card')) ?? rectOf($('#discard-btn'));
+            const became = this.becameCanasta(event);
+            // 山の残り（上の札以外）が手札に入り、出した札が手札から消える
+            const next = mine ? without(sortCards([...this.display.hand, ...event.pile.filter(c => c !== event.top)]), event.melded) : this.display.hand;
+            this.display = this.withState(event, { hand: next });
+            this.fresh = mine ? event.pile.filter(c => c !== event.top && next.includes(c)) : this.fresh;
+            this.render();
+            fly(backHtml(), from, rectOf(this.seatEl(event.seat)));
+            this.banner(became ? 'カナスタ！' : `${this.nameOf(event.seat)}：山を取った`);
+            return STEP_MS.takePile;
+        }
+        case 'meld': {
+            const from = this.sourceRect(event.seat, event.melded[0]);
+            const became = this.becameCanasta(event);
+            this.display = this.withState(event, { hand: event.seat === you ? without(this.display.hand, event.melded) : this.display.hand });
+            this.fresh = this.fresh.filter(c => this.display.hand.includes(c));
+            this.render();
+            const target = this.meldsEl(event.seat);
+            fly(cardHtml(event.melded[0]), from, rectOf(target?.lastElementChild ?? target));
+            if (became) this.banner('カナスタ！');
+            return STEP_MS.meld;
+        }
+        case 'discard': {
+            const from = this.sourceRect(event.seat, event.card);
+            this.display = this.withState(event, { hand: event.seat === you ? without(this.display.hand, [event.card]) : this.display.hand });
+            this.fresh = this.fresh.filter(c => this.display.hand.includes(c));
+            this.render();
+            const target = $('#discard-btn .card');
+            fly(cardHtml(event.card), from, rectOf(target), { hide: target, size: rectOf(target) });
+            return STEP_MS.discard;
+        }
+        case 'roundEnd':
+            this.display = this.withState(event, { hand: [] });
+            this.selected = new Set();
+            this.fresh = [];
+            this.render();
+            this.showRoundResult(event, this.queue[0]?.type === 'end');
+            this.paused = true;
+            return null;
+        case 'end':
+            this.display = this.withState(event, { hand: [] });
+            this.render();
+            this.showResult(event);
+            return null;
+        default:
+            return 0;
+        }
+    }
+
+    // 出来事の音。自分の札は置く、相手の札は notify
+    playSound(event) {
+        const you = this.view.you;
+        switch (event.type) {
+        case 'deal': return music.play('shuffle');
+        case 'draw': return event.seat === you ? music.play('draw') : undefined;
+        case 'takePile': return music.play('capture');
+        case 'meld': return music.play(event.seat === you ? 'place' : 'notify');
+        case 'discard': return event.seat === you ? music.play('place') : music.play('notify');
+        case 'roundEnd': return event.out === null ? music.play('notify') : music.play(event.out === you ? 'gain' : 'notify');
+        case 'end': return music.play(event.winners.includes(you) ? 'win' : 'lose');
+        }
+    }
+
+    // ---- ヒント ----
+
+    showHint() {
+        if (!this.canAct() || this.controller?.isOnline) return;
+        const command = suggest(this.controller.game, this.view.you);
+        if (!command) return;
+        music.play('select');
+        this.hint = { at: this.controller.game.commands.length, command };
+        this.selected = new Set(command.groups ? command.groups.flatMap(g => g.cards) : command.card ? [command.card] : []);
+        this.renderHand();
+        this.renderMelds();
+        this.renderActions();
+        this.renderPiles();
+        this.renderMe();
+    }
+
+    // おすすめの札・山札・山・操作のボタンに .recommended を付ける。盤面が進んだら消す
+    markHint() {
+        const can = this.canAct();
+        $('#hint').hidden = Boolean(this.controller?.isOnline); // ヒントはローカル対戦だけ
+        $('#hint').disabled = !can;
+        document.querySelectorAll('.recommended').forEach(el => el.classList.remove('recommended'));
+        const hint = this.hint;
+        if (!hint || this.controller?.isOnline || hint.at !== this.controller?.game.commands.length || !can) {
+            this.hint = null;
+            return;
+        }
+        const c = hint.command;
+        const act = { draw: 'draw', takePile: 'take', meld: 'meld', discard: 'discard' }[c.type];
+        if (c.type === 'draw') $('#stock-btn')?.classList.add('recommended');
+        if (c.type === 'takePile') $('#discard-btn')?.classList.add('recommended');
+        const cards = c.groups ? c.groups.flatMap(g => g.cards) : c.card ? [c.card] : [];
+        cards.forEach(card => $(`#hand .card[data-card="${card}"]`)?.classList.add('recommended'));
+        $(`#actions [data-act="${act}"]`)?.classList.add('recommended');
+    }
+
+    // 席の要素（自分は自分の欄）
+    seatEl(seat) {
+        return seat === this.view.you ? $('#me') : $(`.seat[data-seat="${seat}"]`);
+    }
+
+    meldsEl(seat) {
+        return seat === this.view.you ? $('#my-melds') : $('#opp-melds');
+    }
+
+    // 配った手札を、左から順に置く
+    dealIn() {
+        if (reducedMotion()) return;
+        document.querySelectorAll('#hand .card').forEach((el, i) => {
+            el.animate([{ transform: 'translateY(-30px)', opacity: 0 }, { transform: 'none', opacity: 1 }],
+                { duration: Motion.ms(260), delay: Motion.ms(i * 24), easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'backwards' });
+        });
+    }
+
+    banner(text, cls = '') {
+        const el = $('#banner');
+        el.textContent = text;
+        el.className = `banner ${cls}`;
+        void el.offsetWidth; // 動きをやり直す
+        el.classList.add('show');
+        clearTimeout(this.bannerTimer);
+        this.bannerTimer = setTimeout(() => el.classList.remove('show'), BANNER_MS);
+    }
+
+    // 再生が終わったあと：選んでいた札を、今できることに合わせる。終わっていれば結果を出す
+    afterIdle() {
+        const canAct = this.canAct();
+        const mineHand = this.view.hand;
+        this.selected = canAct ? new Set([...this.selected].filter(c => mineHand.includes(c))) : new Set();
+        this.renderHand();
+        this.renderMelds();
+        this.renderPiles();
+        this.renderActions();
+        this.renderMe();
+        // 自分が操作できるようになったら知らせる
+        if (canAct && !this.couldAct) music.play('turn', { delay: 0.15 });
+        this.couldAct = canAct;
+        if (this.view.phase === 'end' && !$('#result').open) this.showResult({ scores: this.view.players.map(p => p.score), winners: this.view.winners });
+    }
+
+    // ---- 描く ----
+
+    render() {
+        if (!this.display) return;
+        this.renderTop();
+        this.renderSeats();
+        this.renderPiles();
+        this.renderMelds();
+        this.renderMe();
+        this.renderHand();
+        this.renderActions();
+    }
+
+    renderTop() {
+        const d = this.display;
+        $('#round-info').textContent = d.phase === 'end' ? '結果' : `R${d.round}・目標${d.target}点`;
+    }
+
+    // 席の様子（考え中）
+    thinkingHtml(p) {
+        const d = this.display;
+        const acting = d.phase !== 'end' && d.turn === p.id;
+        return acting && p.id !== this.view.you ? '<span class="thinking" aria-label="考えています"><i></i><i></i><i></i></span>' : '';
+    }
+
+    renderSeats() {
+        const d = this.display;
+        const you = this.view.you;
+        const p = d.players[1 - you];
+        const active = d.phase !== 'end' && d.turn === p.id;
+        const backs = Array.from({ length: Math.min(p.count, 14) }, () => backHtml()).join('');
+        const dealer = d.dealer === p.id ? '<span class="s-tag" title="このラウンドの配る人">親</span>' : '';
+        const red = p.red3.length > 0 ? `<span class="s-red" title="赤の3">赤3×${p.red3.length}</span>` : '';
+        $('#seats').innerHTML = `<div class="seat ${active ? 'active' : ''}" data-seat="${p.id}">
+            <div class="s-line"><span class="s-name">${escapeHtml(p.name)}</span>${dealer}${red}${this.thinkingHtml(p)}<span class="s-score">${p.score}点</span></div>
+            <div class="opp-hand" aria-label="手札 ${p.count}枚">${backs}<span class="opp-count">${p.count}枚</span></div>
+        </div>`;
+    }
+
+    // 山札と捨て札の山。取れるときは光る
+    renderPiles() {
+        const d = this.display;
+        if (!d) return;
+        const draw = this.canDraw();
+        const top = d.pileTop;
+        const stock = $('#stock-btn');
+        const discard = $('#discard-btn');
+        const me = d.players[this.view.you];
+        const problem = top ? pileProblem({ pile: [top], melds: me.melds }) : 'なし';
+        stock.className = `pile ${draw && d.stockCount > 0 ? 'tap' : draw ? 'no' : ''}`;
+        stock.innerHTML = d.stockCount > 0 ? `${backHtml()}<span class="pile-count">${d.stockCount}</span>` : '';
+        discard.className = `pile ${draw && !problem ? 'tap' : draw ? 'no' : ''}`;
+        const mark = top && problem && d.phase !== 'end' ? '<span class="pile-tag">止め</span>' : d.pileWild ? '<span class="pile-tag frozen">凍結</span>' : '';
+        discard.innerHTML = top ? `${cardHtml(top)}<span class="pile-count">${d.pileCount}</span>${mark}` : '';
+        let note = '';
+        const turnName = d.turn === null ? '' : this.nameOf(d.turn);
+        if (d.phase === 'end') note = 'ゲーム終了';
+        else if (d.turn === this.view.you) {
+            if (d.phase === 'draw') note = problem ? '山札から引きます（山は取れません）' : '山札から引くか、手札を選んで山を取ります';
+            else note = '組を出すか、1枚捨てて番を終えます';
+        } else note = `<b>${escapeHtml(turnName)}</b>の番`;
+        const need = me.melds.length === 0 && d.phase !== 'end' ? `<br>はじめの組：<b>${me.minMeld}点</b>以上` : '';
+        $('#field-note').innerHTML = note + need;
+    }
+
+    // 組の表示。自分の組は、足す札を選んでいるとき押せる
+    meldHtml(meld, { target, mine, picked }) {
+        const canasta = isCanasta(meld);
+        const cls = ['meld', canasta ? (isNaturalCanasta(meld) ? 'canasta natural' : 'canasta mixed') : '', target ? 'target' : '', mine && picked ? 'can' : ''].join(' ');
+        const label = `${rankText(meld.rank)}・${meld.cards.length}枚${canasta ? (isNaturalCanasta(meld) ? '・ナチュラル' : '・カナスタ') : ''}`;
+        const cards = meldCards(meld).map(c => cardHtml(c)).join('');
+        const attrs = mine ? `type="button" data-meld="${meld.rank}"` : '';
+        const tag = mine ? 'button' : 'div';
+        return `<${tag} class="${cls}" ${attrs}><span class="m-owner">${label}</span><span class="m-cards">${cards}</span></${tag}>`;
+    }
+
+    renderMelds() {
+        const d = this.display;
+        if (!d) return;
+        const you = this.view.you;
+        const acting = this.canMeld();
+        const picked = acting && this.selection().length > 0;
+        const opp = d.players[1 - you];
+        const me = d.players[you];
+        $('#opp-melds').innerHTML = opp.melds.map(m => this.meldHtml(m, { mine: false })).join('');
+        $('#my-melds').innerHTML = me.melds.map(m => this.meldHtml(m, { mine: true, target: acting, picked })).join('');
+    }
+
+    renderMe() {
+        const d = this.display;
+        const me = d.players[this.view.you];
+        const active = d.phase !== 'end' && d.turn === me.id;
+        const sel = this.canAct() ? this.selection() : [];
+        const picked = sel.length > 0 ? `<span class="s-dead ok" title="選んだ札">選択 <b>${sel.length}</b>枚・<b>${handPoints(sel)}</b>点</span><button type="button" class="clear-btn" aria-label="選択をやめる">解除</button>` : '';
+        const dealer = d.dealer === me.id ? '<span class="s-tag" title="このラウンドの配る人">親</span>' : '';
+        const red = me.red3.length > 0 ? `<span class="s-red" title="赤の3">赤3×${me.red3.length}</span>` : '';
+        $('#me').className = `me ${active ? 'active' : ''}`;
+        $('#me').innerHTML = `<span class="me-name">${escapeHtml(me.name)}</span>${dealer}${red}${picked}
+            <button type="button" class="sort-btn" aria-label="手札の並び">${SORT_MODES[this.settings.sort]}</button>
+            <span class="s-score">${me.score}点</span>`;
+    }
+
+    // 手札を並べる（数字順・マーク順の境目に、間をあける）。{ rows: [[札...]...], gaps: 間をあけて始める札, rowCount }
+    layoutHand(hand) {
+        const mode = this.settings.sort;
+        const cards = sortCards(hand, mode);
+        const key = (c) => (isWild(c) ? 'wild' : mode === 'suit' ? c[1] : c[0]);
+        const gaps = new Set(cards.filter((c, i) => i > 0 && key(c) !== key(cards[i - 1])));
+        const n = cards.length;
+        const rowCount = n <= 10 ? 1 : n <= 24 ? 2 : n <= 36 ? 3 : 4;
+        const per = Math.ceil(n / rowCount);
+        const rows = Array.from({ length: rowCount }, (_, i) => cards.slice(i * per, (i + 1) * per)).filter(r => r.length > 0);
+        return { rows, gaps, rowCount };
+    }
+
+    renderHand() {
+        const d = this.display;
+        if (!d) return;
+        const acting = this.canAct();
+        const { rows, gaps, rowCount } = this.layoutHand(d.hand);
+        const width = $('#hand').clientWidth || 340;
+        const cw = rowCount >= 3 ? 34 : 40;
+        const cardOf = (card) => {
+            const cls = [this.selected.has(card) && acting ? 'picked' : '', this.fresh.includes(card) ? 'fresh' : '', gaps.has(card) ? 'gap' : ''].join(' ');
+            return cardHtml(card, { cls, attrs: acting ? 'role="button"' : '' });
+        };
+        $('#hand').className = `hand ${acting ? 'playable' : ''}`;
+        $('#hand').dataset.rows = String(rowCount);
+        $('#hand').innerHTML = rows.map(row => {
+            const extra = row.filter(c => gaps.has(c)).length * 6;
+            const step = row.length <= 1 ? cw + 3 : Math.min(cw + 3, (width - 8 - cw - extra) / (row.length - 1));
+            return `<div class="hand-row" style="--step:${step.toFixed(1)}px;--hw:${cw}px">${row.map(cardOf).join('')}</div>`;
+        }).join('');
+    }
+
+    renderActions() {
+        const view = this.view;
+        const d = this.display;
+        if (!view || !d) return;
+        let html = '';
+        const label = (text, cls = '') => `<span class="act-label ${cls}">${text}</span>`;
+        if (this.canDraw()) {
+            const sel = this.selection();
+            const plan = this.planTake();
+            let text;
+            let cls = 'muted';
+            if (plan.error) text = plan.error;
+            else if (sel.length > 0) {
+                text = `山を取って、${plan.result.points}点を出します`;
+                cls = '';
+            } else text = `山（${view.discard.length}枚）を取れます。札を選ばなければ、出せる組を自動で探します`;
+            if (plan.error && sel.length > 0) cls = 'warn';
+            html = `${label(text, cls)}<div class="act-buttons">
+                <button class="btn secondary" data-act="draw" ${view.stockCount > 0 ? '' : 'disabled'}>山札から引く</button>
+                <button class="btn primary" data-act="take" ${plan.error ? 'disabled' : ''}>山を取る</button></div>`;
+        } else if (this.canMeld()) {
+            const sel = this.selection();
+            let text = '出す札・捨てる札を選びます';
+            let cls = 'muted';
+            let canMeld = false;
+            if (sel.length > 0) {
+                const plan = this.planMeld();
+                if (plan.error) {
+                    text = sel.length === 1 ? `${cardText(sel[0])}を捨てます（組に足すなら、自分の組を押します）` : plan.error;
+                    cls = sel.length === 1 ? 'muted' : 'warn';
+                } else {
+                    canMeld = true;
+                    text = `出せます：${plan.groups.map(g => `${rankText(g.rank)}×${g.cards.length}`).join('・')}（${plan.result.points}点）`;
+                    cls = '';
+                }
+            }
+            html = `${label(text, cls)}<div class="act-buttons">
+                <button class="btn secondary" data-act="discard" ${sel.length === 1 ? '' : 'disabled'}>捨てる</button>
+                <button class="btn primary" data-act="meld" ${canMeld ? '' : 'disabled'}>組を出す</button></div>`;
+        } else if (this.idle() && view.phase !== 'end' && view.turn !== null && view.turn !== view.you) {
+            html = label(`${escapeHtml(view.players[view.turn].name)}の番`, 'muted');
+        }
+        $('#actions').innerHTML = html;
+        this.markHint();
+    }
+
+    // ---- ダイアログ ----
+
+    showLog() {
+        const logs = this.view?.logs ?? [];
+        $('#log').innerHTML = logs.map(text => `<li class="${/^第\d+ラウンド$/.test(text) ? 'head' : ''}">${escapeHtml(text)}</li>`).join('');
+        $('#log-dialog').showModal();
+        $('#log').scrollTop = $('#log').scrollHeight;
+    }
+
+    showRoundResult(event, last) {
+        const players = this.view.players;
+        const you = this.view.you;
+        $('#round-title').textContent = event.out === null ? 'ラウンドが終わりました（山札切れ）' : `${event.out === you ? 'あなた' : players[event.out].name}が上がりました`;
+        const line = (name, value) => (value === 0 ? '' : `<span class="r-line"><span>${name}</span><b class="${value < 0 ? 'neg' : ''}">${value > 0 ? '+' : ''}${value}</b></span>`);
+        $('#round-list').innerHTML = players.map((p, seat) => {
+            const d = event.detail[seat];
+            const won = seat === event.out;
+            return `<li class="wrap ${seat === you ? 'mine' : ''} ${won ? 'winner' : ''}">
+                <span class="r-name">${escapeHtml(seat === you ? 'あなた' : p.name)}</span>${won ? '<span class="r-tag">上がり</span>' : ''}
+                <span class="${d.total >= 0 ? 'r-plus' : 'r-minus'}">${d.total >= 0 ? '+' : ''}${d.total}</span>
+                <b class="r-score">${d.score}</b>
+                <span class="r-lines">${line('組の点', d.meld)}${line('カナスタ', d.canasta)}${line('赤の3', d.red3)}${line('上がり', d.out)}${line('手札', -d.hand)}</span></li>`;
+        }).join('');
+        $('#round-note').textContent = event.out === null ? '山札がなくなったので、上がりのボーナスはありません' : `上がった人には、上がりのボーナス${OUT_BONUS}点がつきます`;
+        $('#next-round').textContent = last ? '結果へ' : '次のラウンドへ';
+        $('#round-result').showModal();
+    }
+
+    // ローカル対戦（人1人と CPU）の結果を、ログインしている人の記録に送る。オンライン対戦はサーバーが記録する
+    // id はシードから作る（同じ対戦を2回数えない）
+    recordLocalResult(view) {
+        const controller = this.controller;
+        if (!controller || controller.isOnline || !view || !(view.phase === 'end')) return;
+        const id = `${GAME}-${controller.game.options.seed}`;
+        if (this.recordedId === id) return;
+        this.recordedId = id;
+        recordResult({ game: GAME, id, outcome: outcomeFromWinners(view.winners, view.you, view.players.length) });
+    }
+
+    showResult({ scores, winners }) {
+        this.recordLocalResult(this.view);
+        if ($('#result').open) return;
+        const players = this.view.players;
+        const you = this.view.you;
+        const youWon = winners.includes(you);
+        $('#result-title').textContent = youWon ? (winners.length > 1 ? '同点で勝ち' : 'あなたの勝ち') : `${winners.map(id => players[id].name).join('と')}の勝ち`;
+        const order = [...players.keys()].sort((a, b) => scores[b] - scores[a]);
+        $('#result-list').innerHTML = order.map((seat, i) => `<li class="${winners.includes(seat) ? 'winner' : ''} ${seat === you ? 'mine' : ''}">
+            <span class="r-rank">${i + 1}</span><span class="r-name">${escapeHtml(players[seat].name)}</span>
+            <b class="r-score">${scores[seat]}</b></li>`).join('');
+        $('#result').showModal();
+    }
+
+    toast(message) {
+        const el = $('#toast');
+        el.textContent = message;
+        el.classList.add('show');
+        clearTimeout(this.toastTimer);
+        this.toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
+    }
+}
