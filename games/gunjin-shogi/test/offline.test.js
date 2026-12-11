@@ -38,6 +38,8 @@ function loadWorker() {
         },
         Response: { error: () => ({ ok: false, error: true }) }
     };
+    // sw.js は共通の本体（js/sw-core.js）を importScripts で読むので、同じ入れ物の中で読み込む
+    context.importScripts = (file) => vm.runInContext(fs.readFileSync(path.join(PUBLIC, file), 'utf8'), context);
     vm.runInNewContext(fs.readFileSync(path.join(PUBLIC, 'sw.js'), 'utf8'), context);
     const run = async (type, event) => {
         const waits = [];
