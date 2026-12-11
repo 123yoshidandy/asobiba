@@ -1,0 +1,26 @@
+{
+  "name": "three-card-poker",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "cpu-match": "node scripts/cpu-match.mjs"
+  },
+  "portal": {
+    "original": "スリーカードポーカー",
+    "genres": [
+      "カードゲーム"
+    ],
+    "minutes": 10,
+    "weight": 1
+  },
+  "dependencies": {
+    "netplay-kit": "*"
+  },
+  "standards": {
+    "skip": {
+      "undo": "自分の3枚を見たあとにベットを取り消せてしまう（見た札で、賭け金やプレイかフォールドかを選び直せる）"
+    }
+  }
+}
