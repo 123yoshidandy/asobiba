@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { chooseMove, findVcf, normalizeLevel, Position, SHAPE, VALUE } from '../public/js/ai.js';
+import { chooseMove, findVcf, normalizeLevel, Position, SEARCH, SHAPE, VALUE } from '../public/js/ai.js';
 import { BLACK, WHITE } from '../public/js/rules.js';
 import { board15 } from './helpers.js';
 
@@ -109,6 +109,15 @@ describe('手の選び方', () => {
     it('同じ局面なら同じ手（乱数は盤から作る）', () => {
         const board = board15({ X: [[7, 7], [8, 8]], O: [[7, 8]] });
         levels.forEach(level => expect(chooseMove(board, 15, WHITE, { level })).toEqual(chooseMove(board, 15, WHITE, { level })));
+    });
+
+    it('読みは節の数で決まり、時計によらず同じ手（時間は長めの安全弁だけ）', () => {
+        const board = board15({ X: [[7, 7], [8, 8], [6, 8]], O: [[7, 8], [8, 7], [6, 7]] });
+        ['normal', 'strong'].forEach(level => {
+            expect(SEARCH[level].maxMs).toBeGreaterThanOrEqual(3000);
+            // 時計が進まなくても、実際の時計でも、同じ手
+            expect(chooseMove(board, 15, BLACK, { level, now: () => 0 })).toEqual(chooseMove(board, 15, BLACK, { level }));
+        });
     });
 
     it('10路でも動く', () => {

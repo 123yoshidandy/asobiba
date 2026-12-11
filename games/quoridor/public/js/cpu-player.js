@@ -8,7 +8,7 @@
  *   やさしい：85% は通る手からでたらめに選び、残りの15% だけ自分の1手を読んで選ぶ
  *   つよい：ふつうと同じ2手読みで、揺れをなくし、残りの壁の値打ちを高めに見る
  * - どれも（でたらめに選ぶときを除いて）、すぐ勝てる手は見逃さない。前に出た局面へ戻る手は少し下げる
- * - 1手の考える時間は TIME_LIMIT_MS で打ち切る（ふつうは読める数で決まり、時間は安全弁）
+ * - 打ち切りは時間ではなく、読む応手の数（NODE_LIMIT）で決める（端末の速さで手が変わらないように）。時間（TIME_LIMIT_MS）は長めの安全弁だけ
  */
 
 import { legalActions, applyAction, pawnMoves, wallReason, paths, distances, xOf, yOf, SIZE, SLOTS, positionKey } from './rules.js';
@@ -28,7 +28,10 @@ export { CPU_LEVELS };
 // 旧い強さの id（hard・expert・practice など）を今の id に読み替える（保存した設定や部屋の設定を読むときに通す）
 export const normalizeLevel = createNormalizeLevel();
 
-export const TIME_LIMIT_MS = 800;
+// 1手で評価する応手の数の上限。手元の PC で、以前の 0.8 秒の打ち切りが読めていた数にそろえた
+export const NODE_LIMIT = 70000;
+// 安全弁（数秒）。端末が極端に遅いときだけ効く
+export const TIME_LIMIT_MS = 5000;
 const WIN = 1000;
 const REPEAT_PENALTY = 0.6;
 
@@ -97,7 +100,16 @@ export function candidateActions(state) {
 class TimeUp extends Error {}
 
 // 手ごとの値打ち（手番の人から見て）を並べる
-export function scoreActions(state, profile = PROFILES.normal, { deadline = Date.now() + TIME_LIMIT_MS } = {}) {
+export function scoreActions(state, profile = PROFILES.normal, { nodeLimit = NODE_LIMIT, deadline = Date.now() + TIME_LIMIT_MS, stats = null } = {}) {
+    const ctx = { nodes: 0, nodeLimit, deadline };
+    try {
+        return scoreWithin(state, profile, ctx);
+    } finally {
+        if (stats) stats.nodes = ctx.nodes;
+    }
+}
+
+function scoreWithin(state, profile, ctx) {
     const me = state.current;
     const wv = profile.wallValue ?? PROFILES.normal.wallValue;
     const scored = candidateActions(state).map(action => {
@@ -113,11 +125,12 @@ export function scoreActions(state, profile = PROFILES.normal, { deadline = Date
                 deeper.push(item);
                 continue;
             }
-            if (Date.now() > deadline) throw new TimeUp();
+            if (ctx.nodes >= ctx.nodeLimit || Date.now() > ctx.deadline) throw new TimeUp();
             const q = item.next.current;
             let best = -Infinity;
             let worstForMe = Infinity;
             for (const reply of candidateActions(item.next)) {
+                ctx.nodes++;
                 const after = applyAction(item.next, reply);
                 const theirs = evaluate(after, q, wv);
                 const mine = evaluate(after, me, wv);

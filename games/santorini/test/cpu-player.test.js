@@ -1,6 +1,6 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import Game from '../public/js/game.js';
-import { chooseCpuTurn, runCpuStep, PROFILES, evaluate, enumerateTurns, normalizeLevel } from '../public/js/cpu-player.js';
+import { chooseCpuTurn, runCpuStep, PROFILES, evaluate, enumerateTurns, normalizeLevel, NODE_LIMIT, TIME_LIMIT_MS } from '../public/js/cpu-player.js';
 import { cellOf, stepKey, GODS } from '../public/js/rules.js';
 import { runMatches } from '../scripts/cpu-match.mjs';
 
@@ -104,30 +104,29 @@ describe('CPU', () => {
     });
 
     it('つよいは、ふつうに勝ち越す', () => {
-        vi.useFakeTimers({ toFake: ['Date'] });
-        try {
-            const r = runMatches({ games: 24, profiles: ['strong', 'normal'] });
-            expect(r.wins[0]).toBeGreaterThan(r.wins[1] * 2);
-        } finally {
-            vi.useRealTimers();
-        }
+        const r = runMatches({ games: 24, profiles: ['strong', 'normal'] });
+        expect(r.wins[0]).toBeGreaterThan(r.wins[1] * 2);
     });
 
     it('ふつうは、やさしいに大きく勝ち越す', () => {
-        // 考える時間の打ち切り（Date.now）で結果が変わらないように、時計を止めて、調べる局面の数の上限だけで読ませる
-        // （マシンの速さに左右されず、同じシードなら同じ対局になる）
-        vi.useFakeTimers({ toFake: ['Date'] });
-        try {
-            const r = runMatches({ games: 30, profiles: ['normal', 'easy'] });
-            expect(r.wins[0]).toBeGreaterThan(r.wins[1] * 4);
-        } finally {
-            vi.useRealTimers();
-        }
+        const r = runMatches({ games: 30, profiles: ['normal', 'easy'] });
+        expect(r.wins[0]).toBeGreaterThan(r.wins[1] * 4);
     });
 
-    it('1手番の考える時間は1秒より短い（ヘルメスでも）', () => {
-        // ヘルメスの手番は打ち切りの近くまで考えるので、1局でも十分に長い手番が出る（2局だと CI の時間切れに近づく）
-        const r = runMatches({ games: 1, profiles: ['normal', 'normal'], gods: ['hermes', 'demeter'] });
-        expect(r.slowest).toBeLessThan(1000);
+    it('読みは局面の数（NODE_LIMIT）で打ち切り、時間によらず同じ手を選ぶ（ヘルメスでも）', () => {
+        const g = cpuGame(2, 7, ['hermes', 'demeter']);
+        for (let i = 0; i < 10 && !g.isOver(); i++) runCpuStep(g, g.current, PROFILES.easy);
+        expect(g.state.phase).toBe('turn');
+        const full = {};
+        const steps = chooseCpuTurn(g, g.current, PROFILES.strong, { stats: full });
+        expect(full.nodes).toBeGreaterThan(0);
+        expect(full.nodes).toBeLessThanOrEqual(NODE_LIMIT + 1);
+        expect(chooseCpuTurn(g, g.current, PROFILES.strong, { deadline: Infinity })).toEqual(steps);
+        // 上限を小さくすると、そこで打ち切る。時間の設定が変わっても、同じ局面なら同じ手
+        const small = {};
+        const cut = chooseCpuTurn(g, g.current, PROFILES.strong, { nodeLimit: 150, stats: small });
+        expect(small.nodes).toBeLessThanOrEqual(151);
+        expect(chooseCpuTurn(g, g.current, PROFILES.strong, { nodeLimit: 150, deadline: Infinity })).toEqual(cut);
+        expect(TIME_LIMIT_MS).toBeGreaterThanOrEqual(3000); // 時間は長めの安全弁だけ
     });
 });

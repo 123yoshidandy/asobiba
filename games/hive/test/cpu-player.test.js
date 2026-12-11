@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import Game from '../public/js/game.js';
 import { createState, legalActions, applyAction, actionKey, neighbors } from '../public/js/rules.js';
-import { chooseCpuCommand, runCpuStep, scoreActions, normalizeLevel, PROFILES, isCpuTurn, TIME_LIMIT_MS } from '../public/js/cpu-player.js';
+import { chooseCpuCommand, runCpuStep, scoreActions, normalizeLevel, PROFILES, isCpuTurn, NODE_LIMIT, TIME_LIMIT_MS } from '../public/js/cpu-player.js';
 import { playMatch, runMatches } from '../scripts/cpu-match.mjs';
 
 const cpus = () => [{ name: 'A', isCPU: true }, { name: 'B', isCPU: true }];
@@ -87,12 +87,27 @@ describe('CPU', () => {
         expect(JSON.stringify(g.state)).toBe(before);
     });
 
-    it('1手を考える時間は、上限の近くで打ち切る', () => {
+    it('読みは局面の数（NODE_LIMIT）で打ち切り、時間によらず同じ結果になる', () => {
         const g = new Game(cpus(), { seed: 12, expansions: ['L', 'M', 'P'] });
         for (let i = 0; i < 24 && !g.isOver(); i++) runCpuStep(g, g.current, PROFILES.easy);
-        const started = Date.now();
-        scoreActions(g.state, 2);
-        expect(Date.now() - started).toBeLessThan(TIME_LIMIT_MS + 400);
+        const stats = {};
+        const normal = scoreActions(g.state, 3, { stats });
+        expect(stats.nodes).toBeLessThanOrEqual(NODE_LIMIT + 1);
+        // 上限を小さくすると、そこで打ち切って浅い読みの結果を返す
+        const small = {};
+        const shallow = scoreActions(g.state, 3, { nodeLimit: 50, stats: small });
+        expect(small.nodes).toBeLessThanOrEqual(51);
+        expect(shallow.length).toBe(normal.length);
+        // 時間の扱い（安全弁が先に効くか、時計を止めるか）が変わっても、同じ局面なら同じ結果
+        expect(scoreActions(g.state, 3, { nodeLimit: 50, deadline: Infinity })).toEqual(shallow);
+        const fake = vi.useFakeTimers({ toFake: ['Date'] });
+        try {
+            fake.setSystemTime(0);
+            expect(scoreActions(g.state, 3)).toEqual(normal);
+        } finally {
+            vi.useRealTimers();
+        }
+        expect(TIME_LIMIT_MS).toBeGreaterThanOrEqual(3000); // 時間は長めの安全弁だけ
     });
 
     it('手番でない席・終わったあとは進めない', () => {

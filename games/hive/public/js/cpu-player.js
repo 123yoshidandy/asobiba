@@ -5,7 +5,8 @@
  * - 方針：アルファベータ法で先を読む（ふつう：相手の応手まで2手、つよい：3手）。やさしいは、ほとんどでたらめに選ぶ
  *   局面の値打ち＝相手の女王蜂のふさがり具合 − 自分の女王蜂のふさがり具合（ふさがるほど急に重く）
  *              ＋動ける駒の数（駒の種類で重みを付ける。アリ・カブトムシは重い）＋手持ちの駒の余裕
- * - 1手の考える時間は TIME_LIMIT_MS まで。読み切れなかったら、それまでで一番良い手にする
+ * - 打ち切りは時間ではなく、読む局面の数（NODE_LIMIT）で決める（端末の速さで手が変わらないように）。上限に達したら、それまでで一番良い手にする
+ *   時間（TIME_LIMIT_MS）は長めの安全弁だけで、ふつうの端末では先に効かない
  * - ふつう・つよいは、すぐ勝てる手は見逃さない。やさしいは、85% はでたらめな合法手で、15% だけふつうの手
  */
 
@@ -17,7 +18,7 @@ export const PROFILES = {
     // やさしい：ほとんど通る手からでたらめに選び、sensible の割合だけふつうの手を選ぶ
     easy: { random: true, sensible: 0.15 },
     normal: { depth: 2, noise: 1, sloppy: 0 },
-    // つよい：3手読み（時間内に読み切れなければ2手読み）。揺れなし
+    // つよい：3手読み（局面の数の上限に届いたら2手読み）。揺れなし
     strong: { depth: 3, noise: 0, sloppy: 0 },
     random: { random: true } // 通る手からでたらめに選ぶ（強さを測る比較用。選べる強さではない）
 };
@@ -25,7 +26,10 @@ export const PROFILES = {
 // 保存や部屋の設定に残った古い強さの名前も、今の3段階に読み替える（知らない名前はふつう）
 export const normalizeLevel = createNormalizeLevel();
 
-export const TIME_LIMIT_MS = 800;
+// 1手で読む局面（search の呼び出し）の数の上限。手元の PC で、以前の 0.8 秒の打ち切りが読めていた数にそろえた
+export const NODE_LIMIT = 1800;
+// 安全弁（数秒）。端末が極端に遅いときだけ効く
+export const TIME_LIMIT_MS = 5000;
 const WIN = 100000;
 // 女王蜂のまわりのふさがったマスの数ごとの重み（6 は負け）
 const SURROUND = [0, 1, 3, 7, 15, 32, WIN];
@@ -106,15 +110,21 @@ function orderActions(state, actions, color) {
 
 class TimeUp extends Error {}
 
+// 読んだ局面を数える。上限か安全弁の時間を超えたら読みを止める
+function tick(ctx) {
+    ctx.nodes++;
+    if (ctx.nodes > ctx.nodeLimit || ((ctx.nodes & 255) === 0 && Date.now() > ctx.deadline)) throw new TimeUp();
+}
+
 // ネガマックス（state.current の側から見た値打ち）
-function search(state, depth, alpha, beta, deadline) {
+function search(state, depth, alpha, beta, ctx) {
     if (state.result || depth === 0) return evaluate(state, state.current);
-    if (Date.now() > deadline) throw new TimeUp();
+    tick(ctx);
     const actions = orderActions(state, legalActions(state), state.current);
     let best = -Infinity;
     for (const action of actions) {
         const next = applyAction(state, action, { trackHistory: false });
-        const v = -search(next, depth - 1, -beta, -alpha, deadline);
+        const v = -search(next, depth - 1, -beta, -alpha, ctx);
         if (v > best) best = v;
         if (v > alpha) alpha = v;
         if (alpha >= beta) break;
@@ -122,8 +132,17 @@ function search(state, depth, alpha, beta, deadline) {
     return best;
 }
 
-// 手ごとの値打ちを並べる（手番の側から見て）。時間切れなら、そこまでの深さの結果を返す
-export function scoreActions(state, depth, { deadline = Date.now() + TIME_LIMIT_MS } = {}) {
+// 手ごとの値打ちを並べる（手番の側から見て）。上限に達したら、そこまでの深さの結果を返す
+export function scoreActions(state, depth, { nodeLimit = NODE_LIMIT, deadline = Date.now() + TIME_LIMIT_MS, stats = null } = {}) {
+    const ctx = { nodes: 0, nodeLimit, deadline };
+    try {
+        return scoreWithin(state, depth, ctx);
+    } finally {
+        if (stats) stats.nodes = ctx.nodes;
+    }
+}
+
+function scoreWithin(state, depth, ctx) {
     const color = state.current;
     const actions = orderActions(state, legalActions(state), color);
     // まず1手だけ読んで並べ替え（2手読みの枝刈りが効くように、時間切れのときの答えにも使う）
@@ -131,14 +150,14 @@ export function scoreActions(state, depth, { deadline = Date.now() + TIME_LIMIT_
         const next = applyAction(state, action, { trackHistory: false });
         return { action, next, score: evaluate(next, color) };
     }).sort((a, b) => b.score - a.score);
-    // 深さを2から順に深める。3手以上は、読み切れなかったらその手前の深さの結果を使う
+    // 深さを2から順に深める。3手以上は、上限に達したらその手前の深さの結果を使う
     for (let d = 2; d <= depth; d++) {
         const deeper = [];
         let alpha = -Infinity;
         try {
             for (const item of scored) {
                 // すぐ勝てる手は読まない
-                const v = item.next.result ? item.score : -search(item.next, d - 1, -Infinity, -alpha + 0.001, deadline);
+                const v = item.next.result ? item.score : -search(item.next, d - 1, -Infinity, -alpha + 0.001, ctx);
                 deeper.push({ ...item, score: v });
                 if (v > alpha) alpha = v;
             }

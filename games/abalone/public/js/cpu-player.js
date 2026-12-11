@@ -5,7 +5,7 @@
  * - 局面の値打ち＝押し出した数の差（重く）＋中央への近さ＋玉のまとまり（隣り合う組の数）
  * - ふつう：アルファベータ法で相手の応手まで2手を読む（押し出す手から調べる）。つよい：3手読み・揺れなし。やさしい：通る手からでたらめに選び、1割ほどだけふつうの手を選ぶ
  * - ふつう・つよいは、すぐ勝てる手は見逃さない。前に出た局面へ戻る手は少し下げる（堂々巡りしないように）
- * - 読む深さと調べる局面の数（NODE_BUDGET）で打ち切る。時間（TIME_LIMIT_MS）は安全弁
+ * - 読む深さと調べる局面の数（NODE_BUDGET）で打ち切る（端末の速さで手が変わらないように）。時間（TIME_LIMIT_MS）は長めの安全弁だけで、ふつうの端末では先に効かない
  */
 
 import { legalMoves, examineMove, applyMove, positionKey, other, RING, STEP, SIZE, BLACK, WIN_CAPTURES } from './rules.js';
@@ -27,7 +27,8 @@ export const LEVELS = ['easy', 'normal', 'strong'];
 // 強さの名前を今の3つへ読み替える（保存・部屋の設定・画面の選択から読むとき）。知らない名前は normal
 export const normalizeLevel = createNormalizeLevel();
 
-export const TIME_LIMIT_MS = 800;
+// 安全弁（数秒）。NODE_BUDGET（4万局面）は手元の PC で 0.1 秒に満たないので、極端に遅い端末でだけ効く
+export const TIME_LIMIT_MS = 5000;
 export const NODE_BUDGET = 40000;
 const WIN = 1000000;
 const CAPTURE = 120;

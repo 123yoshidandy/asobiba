@@ -10,7 +10,8 @@
  * - やさしい：通る操作からほぼ無作為に選ぶ（1手ごとに15%だけ、ふつうの手）
  * - ふつう・つよいは、すぐ勝てる手は見逃さない
  * - 置く番は、1人ずつ、中央に近く相手に近いマスを選ぶ
- * - 1手の考える時間は TIME_LIMIT_MS で打ち切る（安全弁）
+ * - 打ち切りは時間ではなく、調べる局面の数（NODE_LIMIT。自分の番と応手の読みの合計）で決める（端末の速さで手が変わらないように）。
+ *   時間（TIME_LIMIT_MS）は長めの安全弁だけ
  */
 
 import { legalSteps, applyStep, NEIGHBORS, ownerAt, xOf, yOf, stepKey } from './rules.js';
@@ -29,7 +30,10 @@ export { CPU_LEVELS };
 // 旧い強さの id（保存・部屋の設定に残っているもの）を今の3段階に直す
 export const normalizeLevel = createNormalizeLevel();
 
-export const TIME_LIMIT_MS = 800;
+// 1手番で調べる局面（操作を数え上げる途中の局面）の合計の上限。手元の PC で、以前の 0.8 秒の打ち切りが読めていた数にそろえた
+export const NODE_LIMIT = 20000;
+// 安全弁（数秒）。端末が極端に遅いときだけ効く
+export const TIME_LIMIT_MS = 5000;
 const WIN = 100000;
 const HEIGHT_VALUE = [0, 3, 8, 0];
 const THREAT = 12;
@@ -99,8 +103,15 @@ const stateKey = (s) => `${s.current}|${s.workers.map(w => w.slice().sort((a, b)
 
 class TimeUp extends Error {}
 
+// 調べた局面を1つ数える。上限か安全弁の時間を超えたら true
+function tick(ctx) {
+    ctx.nodes++;
+    return ctx.nodes > ctx.nodeLimit || ((ctx.nodes & 31) === 0 && Date.now() > ctx.deadline);
+}
+
 // 今の手番の人の、手番の終わりまでの操作の列を数え上げる。[{ steps, state }]
-export function enumerateTurns(state, { deadline = Infinity, maxNodes = MAX_NODES } = {}) {
+// ctx：{ nodes, nodeLimit, deadline }。1手番の読み全体で、調べた局面の数と時間を数える（渡さなければ、数えない）
+export function enumerateTurns(state, { ctx = null, maxNodes = MAX_NODES } = {}) {
     const seat = state.current;
     const leaves = new Map();
     const seen = new Set();
@@ -109,7 +120,8 @@ export function enumerateTurns(state, { deadline = Infinity, maxNodes = MAX_NODE
     const queue = [{ s: state, steps: [] }];
     for (let head = 0; head < queue.length && nodes < maxNodes; head++) {
         const { s, steps } = queue[head];
-        if ((++nodes & 31) === 0 && Date.now() > deadline) throw new TimeUp();
+        ++nodes;
+        if (ctx && tick(ctx)) throw new TimeUp();
         for (const step of legalSteps(s)) {
             const next = applyStep(s, step);
             const list = [...steps, step];
@@ -144,7 +156,7 @@ function choosePlacement(game, random, profile) {
 }
 
 // 手番の操作の列を選ぶ
-export function chooseCpuTurn(game, seat = game.current, profile = PROFILES.normal) {
+export function chooseCpuTurn(game, seat = game.current, profile = PROFILES.normal, { nodeLimit = NODE_LIMIT, deadline = Date.now() + TIME_LIMIT_MS, stats = null } = {}) {
     const s = game.state;
     if (game.isOver() || s.current !== seat) return [];
     const random = cpuRandom(game, seat);
@@ -156,10 +168,19 @@ export function chooseCpuTurn(game, seat = game.current, profile = PROFILES.norm
         profile = PROFILES.normal;
     }
     if (s.phase === 'place') return choosePlacement(game, random, profile);
-    const deadline = Date.now() + TIME_LIMIT_MS;
+    const ctx = { nodes: 0, nodeLimit, deadline };
+    try {
+        return chooseWithin(game, seat, profile, random, ctx);
+    } finally {
+        if (stats) stats.nodes = ctx.nodes;
+    }
+}
+
+function chooseWithin(game, seat, profile, random, ctx) {
+    const s = game.state;
     let turns;
     try {
-        turns = enumerateTurns(s, { deadline });
+        turns = enumerateTurns(s, { ctx });
     } catch (error) {
         if (!(error instanceof TimeUp)) throw error;
         turns = [];
@@ -168,7 +189,7 @@ export function chooseCpuTurn(game, seat = game.current, profile = PROFILES.norm
     const winning = turns.find(t => t.state.result?.winner === seat);
     if (winning) return winning.steps;
     let scored = turns.map(t => ({ ...t, score: evaluate(t.state, seat, !!profile.naive) }));
-    if ((profile.depth ?? 2) >= 2) scored = readReplies(scored, seat, deadline, profile.replyNodes ?? REPLY_NODES);
+    if ((profile.depth ?? 2) >= 2) scored = readReplies(scored, seat, ctx, profile.replyNodes ?? REPLY_NODES);
     const noisy = scored
         .map(x => ({ ...x, score: x.score + (random() - 0.5) * 2 * (profile.noise ?? 0) }))
         .sort((a, b) => b.score - a.score);
@@ -181,13 +202,13 @@ export function chooseCpuTurn(game, seat = game.current, profile = PROFILES.norm
 
 // 次の手番の人の応手を読む。その人は、自分から見た値打ちが一番高い手を選ぶとみなす
 // 2人なら、相手の一番良い手は自分の一番悪い手なので、自分の値打ちの最小で枝刈りする
-function readReplies(scored, seat, deadline, replyNodes = REPLY_NODES) {
+function readReplies(scored, seat, ctx, replyNodes = REPLY_NODES) {
     scored.sort((a, b) => b.score - a.score);
     const out = [];
     let best = -Infinity;
     try {
         for (const item of scored) {
-            if (Date.now() > deadline) throw new TimeUp();
+            if (ctx.nodes > ctx.nodeLimit || Date.now() > ctx.deadline) throw new TimeUp();
             const s = item.state;
             if (s.result || s.phase !== 'turn') {
                 out.push(item);
@@ -197,7 +218,7 @@ function readReplies(scored, seat, deadline, replyNodes = REPLY_NODES) {
             const twoPlayers = s.alive.filter(Boolean).length === 2;
             let mine = Infinity;
             let theirsBest = -Infinity;
-            for (const reply of enumerateTurns(s, { deadline, maxNodes: replyNodes })) {
+            for (const reply of enumerateTurns(s, { ctx, maxNodes: replyNodes })) {
                 const after = reply.state;
                 const m = evaluate(after, seat);
                 if (twoPlayers) {

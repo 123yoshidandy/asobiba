@@ -1,6 +1,6 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import Game from '../public/js/game.js';
-import { chooseCpuCommand, runCpuStep, PROFILES, evaluate, candidateActions, normalizeLevel } from '../public/js/cpu-player.js';
+import { chooseCpuCommand, runCpuStep, scoreActions, PROFILES, evaluate, candidateActions, normalizeLevel, NODE_LIMIT, TIME_LIMIT_MS } from '../public/js/cpu-player.js';
 import { createState, cellOf, legalActions, actionKey, SLOTS } from '../public/js/rules.js';
 import { runMatches } from '../scripts/cpu-match.mjs';
 
@@ -74,36 +74,37 @@ describe('CPU', () => {
         expect(chooseCpuCommand(game, game.current, PROFILES.easy)).toEqual(chooseCpuCommand(again, again.current, PROFILES.easy));
     });
 
+    it('読みは応手の数（NODE_LIMIT）で打ち切り、時間によらず同じ結果になる', () => {
+        const game = cpuGame(2, 11);
+        for (let i = 0; i < 16 && !game.isOver(); i++) runCpuStep(game, game.current, PROFILES.easy);
+        const summary = (list) => list.map(x => ({ action: x.action, score: x.score }));
+        const full = {};
+        const all = summary(scoreActions(game.state, PROFILES.strong, { stats: full }));
+        expect(full.nodes).toBeGreaterThan(0);
+        expect(full.nodes).toBeLessThanOrEqual(NODE_LIMIT);
+        // 上限を小さくすると、そこで打ち切って、残りは1手の値で比べる（時間の設定が変わっても同じ結果）
+        const small = {};
+        const cut = summary(scoreActions(game.state, PROFILES.strong, { nodeLimit: 40, stats: small }));
+        expect(small.nodes).toBeLessThan(full.nodes);
+        expect(summary(scoreActions(game.state, PROFILES.strong, { nodeLimit: 40, deadline: Infinity }))).toEqual(cut);
+        expect(summary(scoreActions(game.state, PROFILES.strong, { nodeLimit: 40, deadline: 0 + Date.now() + 99999 }))).toEqual(cut);
+        expect(cut).not.toEqual(all);
+        expect(TIME_LIMIT_MS).toBeGreaterThanOrEqual(3000); // 時間は長めの安全弁だけ
+    });
+
     it('ふつうは、やさしいに勝ち越す', () => {
-        // 応手の読みは時間（TIME_LIMIT_MS）で打ち切るので、遅いマシンでは読めない手が出て、勝ち負けが変わりうる。
-        // 時計を止めて時間切れを起こさず、いつも最後まで読む（マシンの速さによらず同じ結果になる）
-        vi.useFakeTimers({ toFake: ['Date'] });
-        try {
-            const r = runMatches({ games: 20, profiles: ['normal', 'easy'] });
-            expect(r.wins[0]).toBeGreaterThan(r.wins[1]);
-        } finally {
-            vi.useRealTimers();
-        }
+        const r = runMatches({ games: 20, profiles: ['normal', 'easy'] });
+        expect(r.wins[0]).toBeGreaterThan(r.wins[1]);
     });
 
     it('つよいは、ふつうに勝ち越す（席を入れ替えて）', () => {
-        vi.useFakeTimers({ toFake: ['Date'] });
-        try {
-            const r = runMatches({ games: 40, profiles: ['strong', 'normal'] });
-            expect(r.wins[0]).toBeGreaterThan(r.wins[1]);
-        } finally {
-            vi.useRealTimers();
-        }
+        const r = runMatches({ games: 40, profiles: ['strong', 'normal'] });
+        expect(r.wins[0]).toBeGreaterThan(r.wins[1]);
     });
 
     it('やさしいは、ふつうに圧倒的に負ける（勝てても1割まで）', () => {
-        vi.useFakeTimers({ toFake: ['Date'] });
-        try {
-            const r = runMatches({ games: 30, profiles: ['normal', 'easy'] });
-            expect(r.wins[1]).toBeLessThanOrEqual(3);
-        } finally {
-            vi.useRealTimers();
-        }
+        const r = runMatches({ games: 30, profiles: ['normal', 'easy'] });
+        expect(r.wins[1]).toBeLessThanOrEqual(3);
     });
 
     it('normalizeLevel：旧い id を読み替える', () => {

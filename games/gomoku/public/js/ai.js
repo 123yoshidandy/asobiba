@@ -357,12 +357,16 @@ function negamax(pos, color, depth, alpha, beta, ply, ctx) {
     return best;
 }
 
+// 時間の安全弁（数秒）。打ち切りは節の数（maxNodes）で決まり、手元の PC では最長でも 0.3 秒に満たないので、ふつうの端末では先に効かない
+// （端末の速さで手が変わらないように）。持ち時間があるときだけ、呼ぶ側が maxMs で短くする
+const SAFETY_MS = 5000;
+
 // 強さごとの読み方
 export const SEARCH = {
     // sensible：読んで指す割合。残りは、盤の空きから無作為に打つ（五も四も見ない）
     easy: { depth: 0, vcf: 0, widths: [6], maxNodes: 0, noise: 0.4, defense: 0.8, blockRate: 0.85, sensible: 0.12 },
-    normal: { depth: 3, vcf: 6, vcfNodes: 1500, widths: [10, 8, 6], maxNodes: 8000, oppVcf: 0, maxMs: 1500 },
-    strong: { depth: 6, vcf: 16, vcfNodes: 8000, widths: [14, 10, 8, 6, 5, 4], maxNodes: 150000, oppVcf: 10, maxMs: 2500 }
+    normal: { depth: 3, vcf: 6, vcfNodes: 1500, widths: [10, 8, 6], maxNodes: 8000, oppVcf: 0, maxMs: SAFETY_MS },
+    strong: { depth: 6, vcf: 16, vcfNodes: 8000, widths: [14, 10, 8, 6, 5, 4], maxNodes: 150000, oppVcf: 10, maxMs: SAFETY_MS }
 };
 
 // 旧い強さの id（保存した設定・遊びかけの対局・部屋の保存）を今の3段階に読み替える。知らない id は ふつう

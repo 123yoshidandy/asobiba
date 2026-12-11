@@ -1,6 +1,6 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import Game from '../public/js/game.js';
-import { chooseCpuCommand, runCpuStep, PROFILES, evaluate, normalizeLevel } from '../public/js/cpu-player.js';
+import { chooseCpuCommand, runCpuStep, scoreMoves, PROFILES, evaluate, normalizeLevel, NODE_BUDGET, TIME_LIMIT_MS } from '../public/js/cpu-player.js';
 import { createState, cellAt, moveKey, BLACK, WHITE, EMPTY } from '../public/js/rules.js';
 import { runMatches, playMatch } from '../scripts/cpu-match.mjs';
 
@@ -71,20 +71,26 @@ describe('CPU', () => {
         expect(chooseCpuCommand(game, game.current, PROFILES.normal)).toEqual(chooseCpuCommand(again, again.current, PROFILES.normal));
     });
 
+    it('読みは局面の数（NODE_BUDGET）で打ち切り、時間によらず同じ結果になる', () => {
+        const game = cpuGame(8);
+        for (let i = 0; i < 12 && !game.isOver(); i++) runCpuStep(game, game.current, PROFILES.easy);
+        const summary = (list) => list.map(x => ({ cells: x.m.cells, dir: x.m.dir, score: x.score }));
+        const normal = summary(scoreMoves(game.state, PROFILES.strong));
+        expect(summary(scoreMoves(game.state, PROFILES.strong, { deadline: Infinity }))).toEqual(normal);
+        const cut = summary(scoreMoves(game.state, PROFILES.strong, { budget: 200 }));
+        expect(summary(scoreMoves(game.state, PROFILES.strong, { budget: 200, deadline: Infinity }))).toEqual(cut);
+        expect(cut).not.toEqual(normal);
+        expect(NODE_BUDGET).toBeGreaterThan(200);
+        expect(TIME_LIMIT_MS).toBeGreaterThanOrEqual(3000); // 時間は長めの安全弁だけ
+    });
+
     it('やさしい < ふつう < つよい（押し出し数と勝ち数）', () => {
-        // 読みは時間（TIME_LIMIT_MS）でも打ち切るので、遅いマシンでは浅くなり、勝ち負けが変わりうる。
-        // 時計を止めて時間切れを起こさず、調べる局面の数（NODE_BUDGET）だけで打ち切る（マシンの速さによらず同じ結果になる）
-        vi.useFakeTimers({ toFake: ['Date'] });
-        try {
-            const r = runMatches({ games: 6, profiles: ['normal', 'easy'] });
-            expect(r.wins[0]).toBeGreaterThan(r.wins[1]);
-            expect(r.captures[0]).toBeGreaterThan(r.captures[1]);
-            const r2 = runMatches({ games: 6, profiles: ['strong', 'normal'] });
-            expect(r2.wins[0]).toBeGreaterThan(r2.wins[1]);
-            expect(r2.captures[0]).toBeGreaterThan(r2.captures[1]);
-        } finally {
-            vi.useRealTimers();
-        }
+        const r = runMatches({ games: 6, profiles: ['normal', 'easy'] });
+        expect(r.wins[0]).toBeGreaterThan(r.wins[1]);
+        expect(r.captures[0]).toBeGreaterThan(r.captures[1]);
+        const r2 = runMatches({ games: 6, profiles: ['strong', 'normal'] });
+        expect(r2.wins[0]).toBeGreaterThan(r2.wins[1]);
+        expect(r2.captures[0]).toBeGreaterThan(r2.captures[1]);
     });
 
     it('1手の考える時間は1秒より短い', () => {
