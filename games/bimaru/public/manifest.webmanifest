@@ -1,0 +1,43 @@
+{
+    "name": "ビマル",
+    "short_name": "ビマル",
+    "id": "./",
+    "description": "海に隠れた船（戦艦・巡洋艦・駆逐艦・潜水艦）を、行と列の数字をたよりに見つける一人用の戦艦パズル（ビマル・Battleships）。船どうしは斜めでも接しない。答えは1つ。やさしい6×6・ふつう8×8・むずかしい10×10。ステージ・今日のパズル・タイムアタックつき",
+    "lang": "ja",
+    "start_url": "./",
+    "scope": "./",
+    "display": "fullscreen",
+    "orientation": "any",
+    "display_override": [
+        "fullscreen",
+        "standalone"
+    ],
+    "background_color": "#f4efe4",
+    "theme_color": "#f4efe4",
+    "icons": [
+        {
+            "src": "icon-192.png",
+            "sizes": "192x192",
+            "type": "image/png",
+            "purpose": "any"
+        },
+        {
+            "src": "icon-512.png",
+            "sizes": "512x512",
+            "type": "image/png",
+            "purpose": "any"
+        },
+        {
+            "src": "icon-maskable-512.png",
+            "sizes": "512x512",
+            "type": "image/png",
+            "purpose": "maskable"
+        },
+        {
+            "src": "favicon.svg",
+            "sizes": "any",
+            "type": "image/svg+xml",
+            "purpose": "any"
+        }
+    ]
+}

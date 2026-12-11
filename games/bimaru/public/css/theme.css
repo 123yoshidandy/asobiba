@@ -1,0 +1,9 @@
+/* ビマルの色（共通の css/style.css の変数を上書きする）：海の青。船は墨色、海は薄い水色、最初から開いているマスは濃いめの水色 */
+:root {
+    --accent: #1f78b4;
+    --accent-strong: #124e78;
+    --accent-soft: rgba(31, 120, 180, .14);
+    --sea: #e8f1f8;
+    --sea-fixed: #c6dcec;
+    --wave: #6f9cc0;
+}
