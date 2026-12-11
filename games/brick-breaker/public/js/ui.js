@@ -12,7 +12,7 @@
 import {
     DIFFICULTIES, DIFFICULTY_IDS, FH, FPS, FW, ITEMS, STAGES, applyCommand, createGame, normalizeDifficulty, step, summary
 } from './game.js';
-import { LEVELS, normalizeStage } from './levels.js';
+import { ALL_LEVELS, LEVELS, normalizeStage } from './levels.js';
 import { createKeyDirection, directionOfKey } from './keys.js';
 import { createTap, toFieldX } from './gesture.js';
 import { COLORS, drawBall, drawBrick, drawGame, drawPaddle, sceneOf } from './render.js';
@@ -142,7 +142,7 @@ export default class UI {
         gradient.addColorStop(1, COLORS.bg);
         ctx.fillStyle = gradient;
         ctx.fillRect(0, 0, width, height);
-        const rows = LEVELS[5].rows;   // ハート
+        const rows = ALL_LEVELS[5].rows;   // ハート
         const bw = 24;
         const bh = 12;
         const left = (width - 10 * bw) / 2;

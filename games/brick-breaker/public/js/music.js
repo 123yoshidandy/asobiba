@@ -8,7 +8,7 @@ export const music = Sound.createPlayer({ library: 'brick-breaker', storageKey: 
 music.setup();
 
 // ステージが進むほど、同じ曲の速いほうへ切り替える（calm → brisk → rush）
-export const songForStage = (stage) => (stage >= 8 ? 'rush' : stage >= 4 ? 'brisk' : 'calm');
+export const songForStage = (stage) => (stage >= 3 ? 'rush' : stage >= 2 ? 'brisk' : 'calm');
 let current = null;
 export function playSong(name) {
     if (name === current) return;

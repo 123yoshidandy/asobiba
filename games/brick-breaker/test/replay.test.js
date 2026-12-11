@@ -17,10 +17,10 @@ describe('記録からの再現', () => {
     });
 
     it('途中のステージから始めた遊びも、始めたステージを渡せば作り直せる', () => {
-        const game = playBot(5, 'normal', { stage: 6, maxFrames: 60 * 60 * 2 });
-        const again = replay(5, 'normal', game.log, { stage: 6, maxFrames: game.frame });
+        const game = playBot(5, 'normal', { stage: 2, maxFrames: 60 * 60 * 2 });
+        const again = replay(5, 'normal', game.log, { stage: 2, maxFrames: game.frame });
         expect(snapshot(again)).toBe(snapshot(game));
-        expect(game.startStage).toBe(6);
+        expect(game.startStage).toBe(2);
     });
 
     it('ステージをまたぐ遊び（クリア → 次のステージ）も、記録から同じになる', () => {
@@ -76,9 +76,9 @@ describe('記録からの再現', () => {
         expect(game.log).toHaveLength(n);
     });
 
-    it('ボットは、やさしいで 3 つ以上のステージをクリアできる（ルールが遊べる形になっている目安）', () => {
+    it('ボットは、やさしいで 3 面ともクリアできる（ルールが遊べる形になっている目安）', () => {
         const game = playBot(1, 'easy', { maxFrames: 60 * 60 * 6 });
-        expect(game.stagesCleared).toBeGreaterThanOrEqual(3);
+        expect(game.stagesCleared).toBe(STAGES);
         expect(game.broken).toBeGreaterThan(100);
     });
 });

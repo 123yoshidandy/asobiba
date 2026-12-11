@@ -1,5 +1,5 @@
 /**
- * ステージ（自作の 10 面）。DOM に触れない
+ * ステージ（自作の 10 面から、1 回の遊びで 3 面を使う）。DOM に触れない
  *
  * 1 行は 10 文字で、上の行から並べる。文字の意味：
  *   r o y g b p  1 回で壊れるブロック（赤・橙・黄・緑・青・紫。色は飾りで、壊れ方は同じ）
@@ -13,9 +13,8 @@
 
 export const COLS = 10;
 
-export const STAGES = 10;
-
-export const LEVELS = [
+// 自作の 10 面の形（ここに残す。遊ぶ面は下の PLAYED で選ぶ）
+export const ALL_LEVELS = [
     {
         name: 'はじめの壁',
         rows: [
@@ -124,6 +123,12 @@ export const LEVELS = [
         ]
     }
 ];
+
+// 1 回の遊びで進む面（ALL_LEVELS の 1・5・10 番目：ただの壁 → 壁と硬いブロック → ラスボス の順に難しくなる）
+const PLAYED = [0, 4, 9];
+export const LEVELS = PLAYED.map(i => ALL_LEVELS[i]);
+
+export const STAGES = LEVELS.length;
 
 // ブロックの色の名前（1 回で壊れるもの）
 export const COLOR_OF = { r: 'red', o: 'orange', y: 'yellow', g: 'green', b: 'blue', p: 'purple' };

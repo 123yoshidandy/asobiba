@@ -12,28 +12,28 @@ describe('記録', () => {
 
     it('高い得点のときだけ最高を更新する（難しさごとに別）。クリアしたステージは多いほうが残る', () => {
         const stats = emptyStats();
-        expect(recordGame(stats, result({ score: 1200, reached: 3 }))).toEqual({ best: true });
-        expect(recordGame(stats, result({ score: 800, reached: 5 }))).toEqual({ best: false });
+        expect(recordGame(stats, result({ score: 1200, reached: 1 }))).toEqual({ best: true });
+        expect(recordGame(stats, result({ score: 800, reached: 2 }))).toEqual({ best: false });
         expect(recordGame(stats, result({ difficulty: 'hard', score: 500, reached: 1 }))).toEqual({ best: true });
-        expect(stats.normal).toEqual({ played: 2, won: 0, bestScore: 1200, bestStage: 5 });
+        expect(stats.normal).toEqual({ played: 2, won: 0, bestScore: 1200, bestStage: 2 });
         expect(stats.hard).toEqual({ played: 1, won: 0, bestScore: 500, bestStage: 1 });
         expect(stats.played).toBe(3);
-        expect(bestText(stats, 'normal')).toBe('最高 1,200 点・ステージ 5 まで');
+        expect(bestText(stats, 'normal')).toBe('最高 1,200 点・ステージ 2 まで');
     });
 
     it('途中のステージから始めた遊びは、最高得点にしない（ステージの到達だけ残す）', () => {
         const stats = emptyStats();
-        expect(recordGame(stats, result({ startStage: 4, score: 9999, reached: 6 }))).toEqual({ best: false });
+        expect(recordGame(stats, result({ startStage: 2, score: 9999, reached: 2 }))).toEqual({ best: false });
         expect(stats.normal.bestScore).toBe(0);
-        expect(stats.normal.bestStage).toBe(6);
-        expect(unlockedStages(stats, 'normal')).toBe(7);
+        expect(stats.normal.bestStage).toBe(2);
+        expect(unlockedStages(stats, 'normal')).toBe(3);
     });
 
-    it('ぜんぶクリアは回数を数え、次に始められるステージは最大 10', () => {
+    it('ぜんぶクリアは回数を数え、次に始められるステージは最大 3', () => {
         const stats = emptyStats();
-        recordGame(stats, result({ score: 30000, reached: 10, won: true }));
+        recordGame(stats, result({ score: 30000, reached: 3, won: true }));
         expect(stats.normal.won).toBe(1);
-        expect(unlockedStages(stats, 'normal')).toBe(10);
+        expect(unlockedStages(stats, 'normal')).toBe(3);
         expect(bestText(stats, 'normal')).toBe('最高 30,000 点・ぜんぶクリア 1 回');
     });
 
@@ -47,8 +47,8 @@ describe('記録', () => {
     it('壊れた保存でも、決まった形に直す（投げない）', () => {
         expect(normalizeStats(null)).toEqual(emptyStats());
         expect(normalizeStats('x')).toEqual(emptyStats());
-        expect(normalizeStats({ played: -3, normal: { bestScore: 'a', played: 2.9, bestStage: 99 }, hard: 5 }).normal).toEqual({ played: 2, won: 0, bestScore: 0, bestStage: 10 });
-        expect(normalizeStats({ easy: { bestScore: 4000, won: 2, played: 3, bestStage: 8 } }).easy).toEqual({ played: 3, won: 2, bestScore: 4000, bestStage: 8 });
+        expect(normalizeStats({ played: -3, normal: { bestScore: 'a', played: 2.9, bestStage: 99 }, hard: 5 }).normal).toEqual({ played: 2, won: 0, bestScore: 0, bestStage: 3 });
+        expect(normalizeStats({ easy: { bestScore: 4000, won: 2, played: 3, bestStage: 8 } }).easy).toEqual({ played: 3, won: 2, bestScore: 4000, bestStage: 3 });
     });
 
     it('表示：点は 3 桁区切り、時間は分:秒', () => {

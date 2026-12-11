@@ -400,18 +400,18 @@ describe('ライフとゲームオーバー', () => {
 
 describe('ステージクリア', () => {
     it('最後のブロックを壊すとクリア。ボーナスが入り、少し待って次のステージへ', () => {
-        const game = boardGame(ONE('y'), [ball(198, 100, 0, -250)], { stage: 3 });
+        const game = boardGame(ONE('y'), [ball(198, 100, 0, -250)], { stage: 2 });
         const list = events(game);
         runUntil(game, g => g.phase === 'clear', 60);
         expect(game.phase).toBe('clear');
         expect(game.stagesCleared).toBe(1);
         expect(game.score).toBe(BRICK_POINTS[1] + CLEAR_BONUS + LIFE_BONUS * 3);
-        expect(list.find(e => e.type === 'clear')).toMatchObject({ stage: 3, bonus: CLEAR_BONUS + LIFE_BONUS * 3 });
+        expect(list.find(e => e.type === 'clear')).toMatchObject({ stage: 2, bonus: CLEAR_BONUS + LIFE_BONUS * 3 });
         run(game, CLEAR_FRAMES - 1);
         expect(game.phase).toBe('clear');
         run(game, 1);
         expect(game.phase).toBe('serve');
-        expect(game.stage).toBe(4);
+        expect(game.stage).toBe(3);
         expect(game.remaining).toBeGreaterThan(0);
         expect(game.balls[0].stuck).toBe(true);
     });

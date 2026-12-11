@@ -99,7 +99,7 @@ const stuckBall = (game) => ({ x: game.paddle.x * FP, y: (PAD_Y - BALL_R) * FP, 
 
 /**
  * ゲームを作る
- *   options.stage：始めるステージ（1〜10）。options.rows：ステージの形を差し替える（テスト・遊び方の図）。options.lives：ライフ
+ *   options.stage：始めるステージ（1〜3）。options.rows：ステージの形を差し替える（テスト・遊び方の図）。options.lives：ライフ
  *   options.balls：はじめのボール（{ x, y, vx, vy }。x・y は 1/256 マスの整数）を渡すと、すぐ遊べる状態（phase 'play'）になる
  */
 export function createGame(seed, difficulty = 'normal', options = {}) {

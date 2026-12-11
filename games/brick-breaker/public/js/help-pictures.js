@@ -146,15 +146,13 @@ const SCENES = {
         lines: () => [`パドルに戻らないまま、ブロックに当て続けると、<b>${COMBO_STEP} 個</b>ごとに点の倍率が上がります（最大 ×${COMBO_MAX}）。`]
     },
     stages: {
-        size: { w: 290, h: 112 },
+        size: { w: 290, h: 60 },
         draw: (ctx) => {
             LEVELS.forEach((level, i) => {
-                const col = i % 5;
-                const row = Math.floor(i / 5);
-                const x = 8 + col * 57;
-                const y = 6 + row * 54;
-                drawThumbnail(ctx, level.rows, x, y, 5);
-                label(ctx, `${i + 1}`, x + 25, y + 40, COLORS.text, 12);
+                const x = 10 + i * 94;
+                const y = 6;
+                drawThumbnail(ctx, level.rows, x, y, 8);
+                label(ctx, `${i + 1}`, x + 40, y + 40, COLORS.text, 12);
             });
         },
         lines: () => [`ステージは全部で <b>${STAGES} 面</b>。全部壊すとクリアで、次のステージへ進みます。`]
