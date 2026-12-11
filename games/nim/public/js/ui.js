@@ -1,0 +1,656 @@
+/**
+ * 画面（タイトル・ゲーム・最後の結果・記録・遊び方）
+ * 画面はビューだけを見て描く。操作は controller.send() に送る
+ * 石は、タップするとその石から右はしまでが選ばれ、指でなぞると選ぶ数が変わる。「取る」で確定する
+ * 届いたイベントのうち新しいもの（取った）を、描く前に石の複製を飛ばして動きで見せる
+ */
+
+import {
+    MIN_PLAYERS, MAX_PLAYERS, MIN_PILES, MAX_PILES, STONE_CHOICES, LIMIT_CHOICES, RULES, LAYOUTS, STANDARD_LAYOUTS,
+    normalizePiles, normalizeLayout, normalizeMaxStones, normalizeRule, normalizeLimit
+} from './game.js';
+import { LEVELS, normalizeLevel } from './cpu-player.js';
+import LocalGameController, { loadSavedGame, clearSavedGame } from './game-controller.js';
+import { loadRecords } from './records.js';
+import { stoneSvg, titleArtSvg } from './art.js';
+import { renderHelpPictures } from './help-pictures.js';
+import { nimValue, nimSum, isWinning } from './nim-math.js';
+import { music } from './music.js';
+import { NetplayLobby } from './netplay/netplay-lobby.js';
+import { currentUser, recordResult, outcomeFromWinners } from './netplay/user-stats.js';
+import { getServerUrl, GAME } from './online-config.js';
+import * as Motion from './motion/motion.js';
+import { loadJson, saveJson } from './safe-storage.js';
+
+const SETTINGS_KEY = 'nim.settings';
+const CPU_NAME = 'いし丸';
+const TAKE_MS = 640;            // 取った石が飛ぶ時間
+const RESULT_DELAY_MS = 1000;   // 最後の手から、結果を出すまでの間
+const RULE_NOTES = { normal: '最後の石を取った人の勝ち', misere: '最後の石を取った人の負け（最後は取らされたら負け）' };
+const RULE_SHORT = { normal: 'ふつう', misere: 'ミゼア' };
+const FIRST = { you: 'あなた', cpu: 'CPU' };
+
+const $ = (selector) => document.querySelector(selector);
+const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+const reducedMotion = () => !Motion.enabled(); // 動きを減らす設定のとき
+const limitLabel = (limit) => (limit > 0 ? `${limit}個まで` : '上限なし');
+const segment = (items, current, attr) => items.map(([value, label]) =>
+    `<button data-${attr}="${value}" role="radio" aria-checked="${value === current}" class="${value === current ? 'on' : ''}">${label}</button>`).join('');
+
+// 山の並びの説明（「3・4・5」）。ランダムのときは決まっていないので、山の数だけ
+export const layoutText = ({ piles, layout, maxStones }) => (layout === 'standard'
+    ? `${piles}山（${STANDARD_LAYOUTS[piles].join('・')}）`
+    : `${piles}山・ランダム（各1〜${maxStones}個）`);
+
+function loadSettings() {
+    const fallback = { level: 'normal', first: 'you', piles: 3, layout: 'standard', maxStones: 7, rule: 'normal', limit: 0, practice: false };
+    try {
+        const saved = loadJson(SETTINGS_KEY, {}) ?? {};
+        return {
+            level: normalizeLevel(saved.level),
+            first: saved.first === 'cpu' ? 'cpu' : 'you',
+            piles: normalizePiles(saved.piles),
+            layout: normalizeLayout(saved.layout),
+            maxStones: normalizeMaxStones(saved.maxStones),
+            rule: normalizeRule(saved.rule),
+            limit: normalizeLimit(saved.limit),
+            practice: saved.practice === true
+        };
+    } catch {
+        return fallback;
+    }
+}
+
+function saveSettings(settings) {
+    saveJson(SETTINGS_KEY, settings);
+}
+
+export default class UI {
+    constructor() {
+        this.settings = loadSettings();
+        this.controller = null;
+        this.view = null;
+        this.lastSeq = 0;
+        this.lastRecord = null;
+        this.resultTimer = null;
+        this.timers = [];
+        this.selection = null;     // 選んでいる石：{ pile, count }
+        this.hintMove = null;      // ヒントのおすすめ：{ pile, count }
+        this.drag = null;
+        this.bindStatic();
+        // オンライン対戦（入口とロビーは netplay-lobby.js の画面）
+        this.online = new NetplayLobby({
+            title: 'ニム',
+            game: GAME,
+            serverUrl: getServerUrl(),
+            cpuStepDelayMs: 800,
+            minPlayers: MIN_PLAYERS,
+            maxPlayers: MAX_PLAYERS,
+            settings: [
+                { key: 'rule', label: 'ルール', options: Object.entries(RULE_SHORT).map(([value, label]) => ({ value, label })) },
+                { key: 'piles', label: '山の数', options: Array.from({ length: MAX_PILES - MIN_PILES + 1 }, (_, i) => ({ value: MIN_PILES + i, label: `${MIN_PILES + i}山` })) },
+                { key: 'layout', label: '配置', options: Object.entries(LAYOUTS).map(([value, label]) => ({ value, label })) },
+                { key: 'maxStones', label: '石の数（ランダム）', options: STONE_CHOICES.map(value => ({ value, label: `〜${value}個` })) },
+                { key: 'limit', label: '取れる数', options: LIMIT_CHOICES.map(value => ({ value, label: limitLabel(value) })) },
+                { key: 'level', label: 'CPU の強さ', options: Object.entries(LEVELS).map(([value, label]) => ({ value, label })) }
+            ],
+            onStart: (controller) => this.begin(controller),
+            onUpdate: () => this.onUpdate(),
+            onError: (message) => {
+                music.play('error');
+                this.toast(message);
+            },
+            onExit: () => this.showTitle()
+        });
+        this.renderTitleArt();
+        renderHelpPictures($('#help'));
+    }
+
+    // ---- 画面の切り替え ----
+
+    showTitle() {
+        this.stopGame();
+        $('#screen-game').hidden = true;
+        $('#screen-title').hidden = false;
+        $('#resume').hidden = !loadSavedGame();
+        $('#online-button').hidden = !this.online.available;
+        this.renderSetup();
+    }
+
+    startGame(setup) {
+        let controller;
+        try {
+            controller = new LocalGameController(setup, {
+                onUpdate: () => this.onUpdate(),
+                onError: (message) => {
+                    music.play('error');
+                    this.toast(message);
+                },
+                onRecord: (record) => { this.lastRecord = record; }
+            });
+        } catch (error) {
+            // 保存が壊れていたら消して、タイトルに戻る
+            console.error(error);
+            clearSavedGame();
+            this.showTitle();
+            return;
+        }
+        this.begin(controller);
+    }
+
+    // ローカル対戦とオンライン対戦で同じ：前の対戦の表示を消して、コントローラーのビューを描く
+    begin(controller) {
+        if (this.controller !== controller) this.stopGame();
+        this.controller = controller;
+        this.view = this.controller.getView();
+        this.lastSeq = this.view.events.at(-1)?.seq ?? 0; // 始めた時点までの出来事は動かさない
+        this.selection = null;
+        this.hintMove = null;
+        $('#screen-title').hidden = true;
+        $('#screen-game').hidden = false;
+        this.render();
+        this.afterRender();
+        if (!controller.isOnline) controller.scheduleCpu();
+    }
+
+    newGame() {
+        const { level, first, piles, layout, maxStones, rule, limit } = this.settings;
+        const me = { name: currentUser() || 'あなた', isCPU: false };
+        const cpu = { name: CPU_NAME, isCPU: true };
+        this.startGame({ players: first === 'you' ? [me, cpu] : [cpu, me], options: { piles, layout, maxStones, rule, limit }, level });
+    }
+
+    stopGame() {
+        this.controller?.stop();
+        this.controller = null;
+        this.lastRecord = null;
+        this.resultTimer?.();
+        this.resultTimer = null;
+        this.clearTimers();
+        this.selection = null;
+        this.hintMove = null;
+        this.drag = null;
+        $('#fx').innerHTML = '';
+        if ($('#result').open) $('#result').close();
+    }
+
+    // ---- 固定の部品 ----
+
+    bindStatic() {
+        const choose = (selector, attr, key) => $(selector).addEventListener('click', (event) => {
+            const button = event.target.closest(`button[data-${attr}]`);
+            if (button) this.changeSetting({ [key]: button.dataset[attr] });
+        });
+        choose('#level', 'level', 'level');
+        choose('#rule', 'rule', 'rule');
+        choose('#first', 'first', 'first');
+        choose('#layout', 'layout', 'layout');
+        $('#stones').addEventListener('click', (event) => {
+            const button = event.target.closest('button[data-stones]');
+            if (button) this.changeSetting({ maxStones: Number(button.dataset.stones) });
+        });
+        $('#limit').addEventListener('click', (event) => {
+            const button = event.target.closest('button[data-limit]');
+            if (button) this.changeSetting({ limit: Number(button.dataset.limit) });
+        });
+        $('#practice').addEventListener('click', (event) => {
+            const button = event.target.closest('button[data-practice]');
+            if (button) this.changeSetting({ practice: button.dataset.practice === 'on' });
+        });
+        $('#piles-down').addEventListener('click', () => this.changeSetting({ piles: this.settings.piles - 1 }));
+        $('#piles-up').addEventListener('click', () => this.changeSetting({ piles: this.settings.piles + 1 }));
+        $('#open-config').addEventListener('click', () => $('#config').showModal());
+        $('#start').addEventListener('click', () => this.newGame());
+        $('#online-button').addEventListener('click', () => this.online.open());
+        $('#resume').addEventListener('click', () => {
+            const saved = loadSavedGame();
+            if (saved) this.startGame(saved);
+        });
+        $('#again').addEventListener('click', () => {
+            if (!this.controller?.isOnline) return this.newGame();
+            document.querySelectorAll('dialog[open]').forEach(d => d.close());
+            this.online.rematch(); // ロビーを出し、ホストの「もう一度」で再戦する
+        });
+        $('#result-home').addEventListener('click', () => (this.controller?.isOnline ? this.online.leave() : this.showTitle()));
+        $('#home').addEventListener('click', () => (this.controller?.isOnline ? this.online.confirmLeave() : this.showTitle())); // オンラインは確かめてから部屋を出る
+        $('#open-help-title').addEventListener('click', () => $('#help').showModal());
+        $('#open-help-game').addEventListener('click', () => $('#help').showModal());
+        $('#hint').addEventListener('click', () => this.showHint());
+        $('#open-records').addEventListener('click', () => this.showRecords());
+
+        // ダイアログは外側のタップと「閉じる」で閉じる（結果は、外側では閉じない）
+        document.querySelectorAll('dialog').forEach(dialog => {
+            dialog.querySelector('.close')?.addEventListener('click', () => dialog.close());
+            if (dialog.id === 'result') {
+                dialog.addEventListener('cancel', event => event.preventDefault());
+                return;
+            }
+            dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); });
+        });
+
+        $('#actions').addEventListener('click', (event) => {
+            const button = event.target.closest('button[data-act]');
+            if (!button || button.disabled || !this.myTurn()) return;
+            if (button.dataset.act === 'clear') return this.select(null);
+            if (button.dataset.act === 'take' && this.selection) this.take();
+        });
+
+        // 石を選ぶ：タップでその石から右はしまで、なぞると数が変わる
+        const piles = $('#piles');
+        piles.addEventListener('pointerdown', (event) => this.onPointerDown(event));
+        piles.addEventListener('pointermove', (event) => this.onPointerMove(event));
+        const end = () => this.onPointerUp();
+        piles.addEventListener('pointerup', end);
+        piles.addEventListener('pointercancel', () => { this.drag = null; });
+        // キーボード：Enter・Space で、その石から右はしまでを選ぶ
+        piles.addEventListener('keydown', (event) => {
+            const stone = event.target.closest?.('.stone');
+            if (!stone || (event.key !== 'Enter' && event.key !== ' ')) return;
+            event.preventDefault();
+            if (this.myTurn()) this.pickStone(Number(stone.dataset.pile), Number(stone.dataset.idx));
+        });
+
+        // 長押しでメニューが出ないようにする
+        document.addEventListener('contextmenu', event => {
+            if (!event.target.closest('input, textarea')) event.preventDefault();
+        });
+    }
+
+    changeSetting(change) {
+        const next = { ...this.settings, ...change };
+        next.level = normalizeLevel(next.level);
+        next.first = next.first === 'cpu' ? 'cpu' : 'you';
+        next.piles = normalizePiles(next.piles);
+        next.layout = normalizeLayout(next.layout);
+        next.maxStones = normalizeMaxStones(next.maxStones);
+        next.rule = normalizeRule(next.rule);
+        next.limit = normalizeLimit(next.limit);
+        next.practice = next.practice === true;
+        this.settings = next;
+        saveSettings(next);
+        this.renderSetup();
+    }
+
+    renderSetup() {
+        const { level, first, piles, layout, maxStones, rule, limit, practice } = this.settings;
+        $('#level').innerHTML = segment(Object.entries(LEVELS), level, 'level');
+        $('#rule').innerHTML = segment(Object.entries(RULE_SHORT), rule, 'rule');
+        $('#rule-note').textContent = RULE_NOTES[rule];
+        $('#first').innerHTML = segment(Object.entries(FIRST), first, 'first');
+        $('#config-summary').textContent = `${layoutText(this.settings)}・${limitLabel(limit)}`;
+        $('#piles-value').textContent = `${piles}山`;
+        $('#piles-down').disabled = piles <= MIN_PILES;
+        $('#piles-up').disabled = piles >= MAX_PILES;
+        $('#layout').innerHTML = segment(Object.entries(LAYOUTS), layout, 'layout');
+        $('#stones-row').hidden = layout !== 'random';
+        $('#stones').innerHTML = segment(STONE_CHOICES.map(n => [n, `〜${n}個`]), maxStones, 'stones');
+        $('#limit').innerHTML = segment(LIMIT_CHOICES.map(n => [n, n > 0 ? `${n}個まで` : 'なし']), limit, 'limit');
+        $('#practice').innerHTML = segment([['off', 'なし'], ['on', 'ニム和を見る']], practice ? 'on' : 'off', 'practice');
+        $('#config-preview').innerHTML = layout === 'standard'
+            ? STANDARD_LAYOUTS[piles].map(n => `<div class="prev-row">${Array.from({ length: n }, (_, i) => `<span class="prev-stone">${stoneSvg(n * 3 + i)}</span>`).join('')}</div>`).join('')
+            : '<p class="muted">始めるたびに、山の数と石の数がランダムに決まります</p>';
+        $('#config-note').textContent = practice ? '練習：自分の番に、各山のニム和と勝ちの手を表示します（CPU 対戦のみ）' : '';
+        const records = loadRecords();
+        $('#best-line').textContent = records.plays === 0 ? '' : `${records.wins}勝 / ${records.plays}回`;
+    }
+
+    renderTitleArt() {
+        $('#title-art').innerHTML = titleArtSvg();
+    }
+
+    // ---- 石を選ぶ ----
+
+    myTurn() {
+        const view = this.view;
+        return !!view && view.phase !== 'end' && view.turn === view.you;
+    }
+
+    stoneAt(event) {
+        return event.target.closest?.('.stone');
+    }
+
+    // pile の idx 番目の石を選ぶ：その石から右はしまで（上限があれば、右はしから上限の数まで）
+    pickStone(pile, idx) {
+        const n = this.view.piles[pile];
+        const max = this.view.limit > 0 ? Math.min(n, this.view.limit) : n;
+        this.select({ pile, count: Math.max(1, Math.min(max, n - idx)) });
+    }
+
+    onPointerDown(event) {
+        const stone = this.stoneAt(event);
+        if (!stone || !this.myTurn()) return;
+        const pile = Number(stone.dataset.pile);
+        const before = this.selection;
+        this.pickStone(pile, Number(stone.dataset.idx));
+        // 選んだものと同じところをもう一度タップしたら、選びを外す（なぞった場合は外さない）
+        const same = before && before.pile === this.selection.pile && before.count === this.selection.count;
+        this.drag = { pile, moved: false, same, id: event.pointerId };
+    }
+
+    onPointerMove(event) {
+        const drag = this.drag;
+        if (!drag || event.pointerId !== drag.id) return;
+        const row = document.querySelector(`.stones[data-pile="${drag.pile}"]`);
+        const stones = row ? [...row.querySelectorAll('.stone')] : [];
+        if (stones.length === 0) return;
+        // 指のいる x に、いちばん近い石
+        let best = 0;
+        let bestDistance = Infinity;
+        stones.forEach((el, i) => {
+            const rect = el.getBoundingClientRect();
+            const distance = Math.abs(rect.left + rect.width / 2 - event.clientX);
+            if (distance < bestDistance) { best = i; bestDistance = distance; }
+        });
+        const before = this.selection;
+        this.pickStone(drag.pile, best);
+        if (!before || before.count !== this.selection.count) drag.moved = true;
+    }
+
+    onPointerUp() {
+        const drag = this.drag;
+        this.drag = null;
+        if (drag && !drag.moved && drag.same) this.select(null);
+    }
+
+    // 選びを変える（null で外す）。石の見た目と、ボタンと、説明を更新する
+    select(selection) {
+        const changed = JSON.stringify(selection) !== JSON.stringify(this.selection);
+        this.selection = selection;
+        if (selection) this.hintMove = this.hintMove && this.hintMove.pile === selection.pile && this.hintMove.count === selection.count ? this.hintMove : null;
+        if (changed && selection) music.play('select');
+        this.markStones();
+        this.renderActions();
+        $('#status').textContent = this.statusText();
+    }
+
+    markStones() {
+        const view = this.view;
+        const practiceHint = this.practiceMove();
+        document.querySelectorAll('#piles .stone').forEach(el => {
+            const pile = Number(el.dataset.pile);
+            const idx = Number(el.dataset.idx);
+            const from = view.piles[pile];
+            const inSel = (m) => m && m.pile === pile && idx >= from - m.count;
+            el.classList.toggle('sel', Boolean(inSel(this.selection)));
+            el.classList.toggle('rec', Boolean(inSel(this.hintMove) || inSel(practiceHint)));
+        });
+    }
+
+    take() {
+        const { pile, count } = this.selection;
+        this.selection = null;
+        this.hintMove = null;
+        this.controller?.send({ type: 'take', pile, count });
+    }
+
+    // ---- 更新 ----
+
+    onUpdate() {
+        if (!this.controller) return;
+        this.view = this.controller.getView();
+        const fresh = this.view.events.filter(e => e.seq > this.lastSeq);
+        this.lastSeq = this.view.events.at(-1)?.seq ?? this.lastSeq;
+        this.selection = null;
+        this.hintMove = null;
+        this.drag = null;
+        const takes = fresh.filter(e => e.type === 'take');
+        // 描き直す前の画面から、取られる石を複製して飛ばす（一度に1手のときだけ）
+        const animated = takes.length === 1 && !reducedMotion();
+        if (animated) this.flyStones(takes[0]);
+        this.playSound(fresh);
+        this.render();
+        if (animated) Motion.hold(TAKE_MS);
+        this.afterRender();
+    }
+
+    // 新しい出来事から効果音を鳴らす。自分の手は capture、相手の手は notify、自分の番になったら turn、終わりは勝ち負け
+    playSound(fresh) {
+        const view = this.view;
+        if (fresh.length === 0) return;
+        const end = fresh.find(e => e.type === 'end');
+        const take = fresh.find(e => e.type === 'take');
+        if (end) return this.sfx(end.winners.includes(view.you) ? 'win' : 'lose', take ? 450 : 300);
+        if (take) this.sfx(take.seat === view.you ? 'capture' : 'notify');
+        const turn = fresh.find(e => e.type === 'turn');
+        if (turn?.seat === view.you && !take) this.sfx('turn');
+        else if (turn?.seat === view.you) this.sfx('turn', 450);
+    }
+
+    sfx(name, delay = 0) {
+        if (delay <= 0 || reducedMotion()) return music.play(name);
+        this.timers.push(setTimeout(() => music.play(name), delay));
+    }
+
+    // ---- ヒント ----
+
+    showHint() {
+        const command = this.controller?.hint();
+        if (!command) return this.toast('いまはあなたの番ではありません');
+        this.hintMove = { pile: command.pile, count: command.count };
+        this.select({ pile: command.pile, count: command.count });
+        this.hintMove = { pile: command.pile, count: command.count };
+        this.markStones();
+        this.toast(`おすすめ：山${command.pile + 1}から${command.count}個`);
+    }
+
+    // 練習モード：自分の番なら、勝ちの手（ローカル対戦だけ）
+    practiceMove() {
+        if (!this.settings.practice || this.controller?.isOnline || !this.myTurn()) return null;
+        const command = this.controller?.hint?.();
+        return command ? { pile: command.pile, count: command.count } : null;
+    }
+
+    // ---- 動き ----
+
+    later(ms, fn) {
+        this.timers.push(setTimeout(fn, Motion.ms(ms)));
+    }
+
+    clearTimers() {
+        this.timers.forEach(timer => { clearTimeout(timer); clearInterval(timer); });
+        this.timers = [];
+    }
+
+    // 取られる石の複製を、取った人の名前の行へ飛ばす
+    flyStones(event) {
+        const row = document.querySelector(`.stones[data-pile="${event.pile}"]`);
+        const target = document.querySelector(`.prow[data-seat="${event.seat}"] .p-taken`)?.getBoundingClientRect();
+        if (!row) return;
+        const stones = [...row.querySelectorAll('.stone')].slice(event.left);
+        const layer = $('#fx');
+        stones.forEach((el, i) => {
+            const rect = el.getBoundingClientRect();
+            const ghost = el.cloneNode(true);
+            ghost.className = `ghost${el.classList.contains('sel') ? ' sel' : ''}`;
+            ghost.removeAttribute('data-pile');
+            Object.assign(ghost.style, { left: `${rect.left}px`, top: `${rect.top}px`, width: `${rect.width}px`, height: `${rect.height}px` });
+            layer.append(ghost);
+            const dx = target ? target.left + target.width / 2 - (rect.left + rect.width / 2) : 0;
+            const dy = target ? target.top + target.height / 2 - (rect.top + rect.height / 2) : -120;
+            const spin = (i % 2 ? 1 : -1) * (90 + i * 25);
+            const animation = ghost.animate([
+                { transform: 'translate(0, 0) scale(1) rotate(0)', opacity: 1 },
+                { transform: `translate(${dx * 0.25}px, ${dy * 0.25 - 26}px) scale(1.15) rotate(${spin * 0.3}deg)`, opacity: 1, offset: 0.3 },
+                { transform: `translate(${dx}px, ${dy}px) scale(.25) rotate(${spin}deg)`, opacity: 0.2 }
+            ], { duration: Motion.ms(TAKE_MS - 120), delay: Motion.ms(i * 55), easing: 'cubic-bezier(.4,0,.6,1)', fill: 'forwards' });
+            animation.finished.then(() => ghost.remove()).catch(() => ghost.remove());
+        });
+        // 取った人の取った数を、着いたころに光らせる
+        this.later(TAKE_MS - 160 + stones.length * 55, () => this.pop(document.querySelector(`.prow[data-seat="${event.seat}"] .p-taken`)));
+    }
+
+    pop(el) {
+        el?.animate([{ transform: 'scale(.7)', opacity: 0.5 }, { transform: 'scale(1.3)', opacity: 1, offset: 0.55 }, { transform: 'scale(1)' }], { duration: Motion.ms(420), easing: 'ease-out' });
+    }
+
+    // 描いたあと：終わったら結果を出す
+    afterRender() {
+        if (this.view.phase === 'end' && !$('#result').open) {
+            this.resultTimer?.();
+            this.resultTimer = Motion.afterIdle(() => {
+                this.resultTimer = null;
+                this.showResult();
+            }, RESULT_DELAY_MS);
+        }
+    }
+
+    // ---- 描く ----
+
+    render() {
+        if (!this.view) return;
+        $('#hint').hidden = Boolean(this.controller?.isOnline); // ヒントはローカル対戦だけ
+        this.renderTop();
+        this.renderBoard();
+        this.renderPiles();
+        this.renderNimsum();
+        this.renderActions();
+        $('#status').textContent = this.statusText();
+    }
+
+    renderTop() {
+        const view = this.view;
+        $('#round-info').innerHTML = view.phase === 'end' ? '<b>終了</b>'
+            : `<b>${RULE_SHORT[view.config.rule]}</b><small>${limitLabel(view.limit)}・${view.round}巡目</small>`;
+        $('#rule-line').textContent = RULE_NOTES[view.config.rule];
+    }
+
+    renderBoard() {
+        const view = this.view;
+        $('#board').innerHTML = view.players.map(p => {
+            const cls = [
+                view.turn === p.id ? 'cur' : '',
+                p.id === view.you ? 'mine' : '',
+                view.winners.includes(p.id) ? 'win' : ''
+            ].join(' ');
+            return `<div class="prow ${cls}" data-seat="${p.id}">
+                <span class="p-name">${escapeHtml(p.name)}</span>
+                <span class="p-state">${view.phase === 'end' ? (view.winners.includes(p.id) ? '勝ち' : '') : view.turn === p.id ? '取る番' : ''}</span>
+                <span class="p-taken-label">取った石</span><b class="p-taken">${p.taken}</b></div>`;
+        }).join('');
+    }
+
+    renderPiles() {
+        const view = this.view;
+        const widest = Math.max(...view.initial);
+        const root = $('#piles');
+        root.style.setProperty('--n', widest);
+        root.style.setProperty('--rows', view.piles.length);
+        const last = view.lastMove;
+        root.innerHTML = view.piles.map((n, pile) => {
+            const stones = Array.from({ length: view.initial[pile] }, (_, idx) => (idx < n
+                ? `<button type="button" class="stone" data-pile="${pile}" data-idx="${idx}" aria-label="山${pile + 1}の${idx + 1}個目の石" ${this.myTurn() ? '' : 'tabindex="-1"'}>${stoneSvg(pile * 7 + idx)}</button>`
+                : '<i class="slot"></i>')).join('');
+            const trail = last && last.pile === pile ? ' last' : '';
+            return `<div class="pile${trail}${n === 0 ? ' empty' : ''}">
+                <span class="pile-no">${pile + 1}</span>
+                <div class="stones" data-pile="${pile}">${stones}</div>
+                <b class="pile-count">${n}</b></div>`;
+        }).join('');
+        this.markStones();
+    }
+
+    // 練習モード：山ごとの値（2進数）とニム和
+    renderNimsum() {
+        const view = this.view;
+        const el = $('#nimsum');
+        const on = this.settings.practice && !this.controller?.isOnline && view.phase !== 'end';
+        el.hidden = !on;
+        if (!on) return;
+        const values = view.piles.map(n => nimValue(n, view.limit));
+        const sum = nimSum(view.piles, view.limit);
+        const bits = Math.max(1, ...values.map(v => v.toString(2).length), sum.toString(2).length);
+        const bin = (v) => v.toString(2).padStart(bits, '0');
+        const winning = isWinning(view.piles, { misere: view.misere, limit: view.limit });
+        const note = winning ? '勝てる手があります（水色の印）' : '勝てる手はありません。相手のミスを待ちます';
+        el.innerHTML = `<div class="ns-line">${values.map(v => `<span class="ns-bits">${bin(v)}</span>`).join('<i>⊕</i>')}<i>＝</i><span class="ns-bits sum${sum === 0 ? ' zero' : ''}">${bin(sum)}</span></div>
+            <small>ニム和 <b>${sum}</b>${view.limit > 0 ? `（山の値は石の数を${view.limit + 1}で割った余り）` : ''}・${note}${view.misere ? '（ミゼア：終盤だけ逆）' : ''}</small>`;
+    }
+
+    statusText() {
+        const view = this.view;
+        if (view.phase === 'end') return '';
+        const player = view.players[view.turn];
+        if (!this.myTurn()) return `${player.name}が考えています`;
+        if (this.selection) return `山${this.selection.pile + 1}から${this.selection.count}個。「取る」で決める`;
+        return view.limit > 0 ? `石をなぞって選びます（1回に${view.limit}個まで）` : '石をなぞって選びます（右はしから、いくつでも）';
+    }
+
+    renderActions() {
+        const view = this.view;
+        let html = '';
+        if (this.myTurn()) {
+            const sel = this.selection;
+            html = `<button class="btn secondary clear" data-act="clear" ${sel ? '' : 'disabled'}>選びなおす</button>
+                <button class="btn primary take" data-act="take" ${sel ? '' : 'disabled'}><span>取る</span>${sel ? `<small>山${sel.pile + 1}から${sel.count}個</small>` : ''}</button>`;
+        } else if (view.phase !== 'end') {
+            const name = escapeHtml(view.players[view.turn].name);
+            html = `<span class="act-label">${name}の番<span class="thinking" aria-hidden="true"><i></i><i></i><i></i></span></span>`;
+        }
+        $('#actions').innerHTML = html;
+        if (this.myTurn() && this.hintMove) $('#actions .take')?.classList.add('recommended');
+    }
+
+    // ---- 結果と記録 ----
+
+    // ローカル対戦（人1人と CPU）の結果を、ログインしている人の記録に送る。オンライン対戦はサーバーが記録する
+    // id はシードから作る（同じ対戦を2回数えない）
+    recordLocalResult(view) {
+        const controller = this.controller;
+        if (!controller || controller.isOnline || !controller.game) return;
+        if (controller.game.players.filter(p => !p.isCPU).length !== 1) return;
+        recordResult({
+            game: GAME,
+            id: `${GAME}-${controller.game.options.seed}`,
+            outcome: outcomeFromWinners(view.winners, view.you, view.players.length)
+        });
+    }
+
+    showResult() {
+        const view = this.view;
+        if (!view || view.phase !== 'end' || $('#result').open) return;
+        this.recordLocalResult(view);
+        const youWon = view.winners.includes(view.you);
+        const last = view.lastMove ? view.players[view.lastMove.seat].name : '';
+        $('#result-title').textContent = youWon ? 'あなたの勝ち' : `${view.winners.map(id => view.players[id].name).join('と')}の勝ち`;
+        const records = this.lastRecord?.records;
+        const mode = `${RULE_SHORT[view.config.rule]}・${layoutText(view.config)}・${limitLabel(view.limit)}`;
+        $('#result-record').innerHTML = !records ? `${mode}・${view.round}巡で決着`
+            : this.lastRecord.bestStreak ? `<b class="new-best">${records.streak}連勝（最高記録）</b>` : `${mode}・通算 ${records.plays}回${records.wins}勝`;
+        $('#result-list').innerHTML = `<li class="note-row">${escapeHtml(last)}が最後の石を取った${view.misere ? '（ミゼアなので負け）' : ''}</li>${view.results.map(r => `<li class="${view.winners.includes(r.seat) ? 'winner' : ''} ${r.seat === view.you ? 'mine' : ''}">
+            <span class="r-name">${escapeHtml(view.players[r.seat].name)}</span>
+            <span class="r-label">取った石</span><b class="r-score">${r.total}</b></li>`).join('')}`;
+        $('#result').showModal();
+    }
+
+    showRecords() {
+        const records = loadRecords();
+        $('#records-summary').textContent = records.plays === 0
+            ? 'まだ記録はありません'
+            : `${records.plays}回遊んで${records.wins}勝。連勝 ${records.streak}（最高 ${records.bestStreak}）`;
+        $('#records-list').innerHTML = records.recent.map((r, i) => {
+            const mode = `${RULE_SHORT[r.rule]}・${r.piles}山${r.layout === 'random' ? '（ランダム）' : ''}・${limitLabel(r.limit)}・${LEVELS[normalizeLevel(r.level)]}`;
+            return `<li><span class="rank">${i + 1}</span><b class="${r.won ? 'won' : 'lost'}">${r.won ? '勝ち' : '負け'}</b><span class="muted">${escapeHtml(r.date ?? '')}</span><span class="muted mode">${escapeHtml(mode)}</span></li>`;
+        }).join('');
+        $('#records').showModal();
+    }
+
+    banner(text, kind = '') {
+        const el = $('#banner');
+        el.textContent = text;
+        el.classList.remove('show');
+        el.classList.toggle('bad', kind === 'bad');
+        el.classList.toggle('gold', kind === 'gold');
+        void el.offsetWidth; // 続けて出すときも、動きを始めからにする
+        el.classList.add('show');
+        clearTimeout(this.bannerTimer);
+        this.bannerTimer = setTimeout(() => el.classList.remove('show'), 1600);
+    }
+
+    toast(message) {
+        const el = $('#toast');
+        el.textContent = message;
+        el.classList.add('show');
+        clearTimeout(this.toastTimer);
+        this.toastTimer = setTimeout(() => el.classList.remove('show'), 2000);
+    }
+}

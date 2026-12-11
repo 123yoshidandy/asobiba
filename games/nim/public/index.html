@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#0f2a30">
+    <title>ニム</title>
+    <link rel="icon" href="favicon.svg" type="image/svg+xml">
+    <link rel="icon" href="favicon.png" type="image/png" sizes="64x64">
+    <link rel="apple-touch-icon" href="apple-touch-icon.png">
+    <link rel="manifest" href="manifest.webmanifest">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black">
+    <meta name="apple-mobile-web-app-title" content="ニム">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800&display=swap">
+    <link rel="stylesheet" href="./css/style.css">
+</head>
+<body>
+    <main id="app">
+        <!-- タイトル画面 -->
+        <section id="screen-title" class="screen">
+            <div class="title-art" id="title-art" aria-hidden="true"></div>
+            <h1 class="logo">NIM</h1>
+            <p class="subtitle">ニム</p>
+            <div class="setup">
+                <div class="row" id="rule-row"><span class="row-label">ルール</span>
+                    <div class="segment" id="rule" role="radiogroup" aria-label="勝ち方"></div>
+                </div>
+                <p id="rule-note" class="rule-note"></p>
+                <div class="row" id="first-row"><span class="row-label">先手</span>
+                    <div class="segment" id="first" role="radiogroup" aria-label="先手"></div>
+                </div>
+                <div class="row" id="level-row"><span class="row-label">CPU</span>
+                    <div class="segment" id="level" role="radiogroup" aria-label="CPU の強さ"></div>
+                </div>
+                <button id="open-config" class="config-btn" type="button"><span id="config-summary"></span><small>盤の設定を変える</small></button>
+                <div class="buttons">
+                    <button id="start" class="btn primary">ゲーム開始</button>
+                    <button id="resume" class="btn secondary" hidden>続きから</button>
+                    <!-- オンライン対戦の接続先がないとき（デプロイ前の公開ページ）は隠す -->
+                    <button type="button" id="online-button" class="btn secondary" hidden>オンラインで遊ぶ</button>
+                </div>
+                <div class="title-links">
+                    <button id="open-records" class="link">記録<span id="best-line" class="best-line"></span></button>
+                    <button id="open-help-title" class="icon-btn" aria-label="遊び方" title="遊び方"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.2 9a2.8 2.8 0 0 1 5.5.8c0 1.8-2.7 2.2-2.7 3.7"/><path d="M12 16.5h.01"/></svg></button>
+                    <button type="button" class="icon-btn sound-toggle" aria-pressed="true" aria-label="サウンド" title="サウンド"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/><path class="sound-off" d="M3 3l18 18"/></svg></button>
+                    <a class="icon-btn portal-link" href="../" aria-label="ゲーム一覧" title="ゲーム一覧"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></a>
+                    <a class="icon-btn feedback-link" href="../feedback/?game=nim" target="_blank" rel="noopener" aria-label="要望・不具合" title="要望・不具合"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-7 12h-2v-2h2v2zm0-4h-2V6h2v4z"/></svg></a>
+                </div>
+            </div>
+        </section>
+
+        <!-- ゲーム画面 -->
+        <section id="screen-game" class="screen" hidden>
+            <div class="topbar">
+                <button id="home" class="icon-btn" aria-label="ホーム" title="ホーム">
+                    <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg>
+                </button>
+                <span id="round-info" class="round-info"></span>
+                <button id="hint" class="icon-btn" aria-label="ヒント" title="ヒント"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.7.5 1.1 1.3 1.1 2.1V16h5v-.1c0-.8.4-1.6 1.1-2.1A6 6 0 0 0 12 3z"/></svg></button>
+                <button type="button" class="icon-btn sound-toggle" aria-pressed="true" aria-label="サウンド" title="サウンド"><svg class="line-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/><path class="sound-off" d="M3 3l18 18"/></svg></button>
+                <button id="open-help-game" class="icon-btn" aria-label="遊び方" title="遊び方">
+                    <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17.2v.1"/></svg>
+                </button>
+                <a class="icon-btn feedback-link" href="../feedback/?game=nim" target="_blank" rel="noopener" aria-label="要望・不具合" title="要望・不具合"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-7 12h-2v-2h2v2zm0-4h-2V6h2v4z"/></svg></a>
+            </div>
+            <div id="board" class="board" aria-label="プレイヤー"></div>
+            <p id="rule-line" class="rule-line"></p>
+            <div id="stage" class="stage" aria-live="polite">
+                <div id="piles" class="piles" aria-label="石の山"></div>
+                <div id="nimsum" class="nimsum" hidden></div>
+                <p id="status" class="status"></p>
+            </div>
+            <div class="tray">
+                <div id="actions" class="actions"></div>
+            </div>
+            <div id="fx" class="fx" aria-hidden="true"></div>
+        </section>
+    </main>
+
+    <!-- 盤の設定 -->
+    <dialog id="config" class="sheet">
+        <h2 tabindex="-1" autofocus>盤の設定</h2>
+        <div class="config-rows">
+            <div class="row"><span class="row-label">山の数</span>
+                <div class="stepper">
+                    <button id="piles-down" class="step-btn" aria-label="減らす">−</button>
+                    <span id="piles-value" class="count-value"></span>
+                    <button id="piles-up" class="step-btn" aria-label="増やす">＋</button>
+                </div>
+            </div>
+            <div class="row"><span class="row-label">配置</span>
+                <div class="segment" id="layout" role="radiogroup" aria-label="石の配置"></div>
+            </div>
+            <div class="row" id="stones-row"><span class="row-label">石の数</span>
+                <div class="segment" id="stones" role="radiogroup" aria-label="1つの山の石の最大"></div>
+            </div>
+            <div class="row"><span class="row-label">取れる数</span>
+                <div class="segment" id="limit" role="radiogroup" aria-label="1回に取れる数"></div>
+            </div>
+            <div class="row"><span class="row-label">練習</span>
+                <div class="segment" id="practice" role="radiogroup" aria-label="練習モード"></div>
+            </div>
+        </div>
+        <div id="config-preview" class="config-preview" aria-live="polite"></div>
+        <p id="config-note" class="muted note"></p>
+        <div class="buttons"><button class="btn secondary close">閉じる</button></div>
+    </dialog>
+
+    <!-- 最後の結果 -->
+    <dialog id="result" class="sheet">
+        <h2 id="result-title" tabindex="-1" autofocus></h2>
+        <p id="result-record" class="result-record"></p>
+        <ol id="result-list" class="result-list"></ol>
+        <div class="buttons">
+            <button id="again" class="btn primary">もう一度</button>
+            <button id="result-home" class="btn secondary">ホーム</button>
+        </div>
+    </dialog>
+
+    <!-- 記録 -->
+    <dialog id="records" class="sheet">
+        <h2 tabindex="-1" autofocus>記録</h2>
+        <p id="records-summary" class="muted note"></p>
+        <ol id="records-list" class="records-list"></ol>
+        <div class="buttons"><button class="btn secondary close">閉じる</button></div>
+    </dialog>
+
+    <!-- 遊び方 -->
+    <dialog id="help" class="sheet help">
+        <div class="help-body" data-help-tabs>
+            <h2 tabindex="-1" autofocus>遊び方</h2>
+            <h3>目的</h3>
+            <p>石の山がいくつか並んでいます。2人が交代で、<strong>1つの山から好きな数</strong>（1個以上）の石を取ります。<strong>最後の石を取った人の勝ち</strong>です（ミゼアは逆で、最後の石を取った人の負け）。</p>
+            <div data-pic="goal"></div>
+            <h3 data-tab="手番">手番の流れ</h3>
+            <p>自分の番では、<strong>1つの山だけ</strong>を選び、その山の<strong>右はしから</strong>、いくつでも取れます。石をタップするか、指でなぞると、そこから右はしまでが選ばれます（金色）。選んだら「取る」を押します。</p>
+            <div data-pic="take"></div>
+            <h3 data-tab="手番">できないこと</h3>
+            <p>取れるのは、<strong>1回に1つの山だけ</strong>です。2つの山から同時には取れません。石を取らずに番をパスすることもできません。</p>
+            <div data-pic="ng"></div>
+            <h3 data-tab="ルール">取れる数に上限があるとき</h3>
+            <p>盤の設定で「取れる数」を決めると、1回に取れるのはその数までです（2〜4個）。上限より多くは選べません。</p>
+            <div data-pic="limit"></div>
+            <h3 data-tab="ルール">ミゼア</h3>
+            <p>ルールを「ミゼア」にすると、<strong>最後の石を取った人が負け</strong>になります。終盤は、最後の1個を相手に取らせる形を作ります。</p>
+            <div data-pic="misere"></div>
+            <h3 data-tab="コツ">ニム和</h3>
+            <p>各山の石の数を2進数にして、桁ごとに「1の数が奇数か偶数か」を見ます（XOR）。全部の桁が偶数（0）のとき、<strong>ニム和は0</strong>です。<strong>ニム和が0でない局面で自分の番なら、必ず勝てます</strong>。</p>
+            <div data-pic="nimsum"></div>
+            <h3 data-tab="コツ">勝ちの手</h3>
+            <p>ニム和が0でないときは、<strong>取ったあとにニム和が0になる山</strong>がどこかにあります。そこから決まった数を取ると、相手はニム和0の局面で打つことになり、あとは同じことを繰り返せば勝てます。ヒントのボタンと、練習モード（盤の設定）は、この手を示します。</p>
+            <div data-pic="winmove"></div>
+            <h3 data-tab="コツ">このゲームで決めたこと</h3>
+            <p>1回に取れる数に上限があるときは、山の値を「石の数を（上限＋1）で割った余り」にして、同じようにニム和を考えます。ミゼアは、全部の山が1個以下になる直前だけ、勝ち方が逆になります（ヒントと CPU の「つよい」は、すべての局面を調べて選びます）。標準の並びは、3山が 3・4・5、4山が 1・3・5・7、5山が 1・2・3・4・5 です。先手が勝てるかは並びとルールで決まるので、タイトルで先手・後手を選べます。</p>
+        </div>
+        <div class="buttons"><button class="btn secondary close">閉じる</button></div>
+    </dialog>
+
+    <div id="banner" class="banner" aria-live="polite"></div>
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+    <script type="module" src="./js/music.js"></script>
+    <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/help-tabs/help-tabs.js"></script>
+</body>
+</html>
