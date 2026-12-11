@@ -1,0 +1,26 @@
+{
+  "name": "ninety-nine",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "cpu-match": "node scripts/cpu-match.mjs"
+  },
+  "portal": {
+    "original": "ナインティナイン",
+    "genres": [
+      "カードゲーム"
+    ],
+    "minutes": 5,
+    "weight": 1
+  },
+  "dependencies": {
+    "netplay-kit": "*"
+  },
+  "standards": {
+    "skip": {
+      "undo": "山札から引いた札が見えるので、1手戻すと有利になる"
+    }
+  }
+}
