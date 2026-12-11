@@ -3,6 +3,7 @@
 # - 動く条件：サーバーと、サーバーが読み込むゲームのロジックが変わったときだけ
 # - テスト：サーバーを守るものだけ（束ねたサーバーの読み込み・netplay-kit・変わったゲームの game-definition）
 #   画面を含むゲームの全部のテストは test.yml が流す。test.yml はデプロイを止めない（個人用のリポジトリなので、CI は知らせるだけ）
+#   変わったゲームの定義のテストは、build と並列の test-games のジョブ（最大4つ）で流し、deploy はそれが通ってから動く
 # - Secret の AWS_DEPLOY_ROLE_ARN がないあいだは、デプロイを飛ばす（IAM のロールを作る前の push で失敗しないように）
 # AWS への認証は OIDC で行い、アクセスキーは使わない。リポジトリは公開なので、AWS のアカウント番号はログで伏せる
 name: Deploy Server
@@ -79,9 +80,12 @@ jobs:
             echo "::notice::Secret の AWS_DEPLOY_ROLE_ARN がないので、デプロイを飛ばします（docs/server-merge.md の IAM の手順）"
           fi
 
-  # テストとビルド。npm ci で入る依存（導入スクリプトを含む）が動くので、id-token は付けない（AWS の認証はここではしない）
-  # 成果物は、sam deploy に必要なものだけ（server/template.yaml・samconfig.toml・dist/）。deploy のジョブはこれだけを使う
-  build:
+  # 変わったゲームの定義のテストの範囲と、分け方（shard の数）を1回だけ決めて、test-games のジョブに渡す
+  # 比べる元は、最後に成功したデプロイのコミット（github.event.before だと、置き換わって流れなかった push の変更を見落とす）
+  # 見つからないとき（初めてのデプロイ・手で動かしたときの履歴の欠けなど）は、全ゲームを流す
+  # 依存は入れない（git と node だけ使う）。id-token も付けない
+  # shard の数：ゲーム10本ごとに1つ、最大4（1〜10本なら1つ。小さい変更で、準備の時間が無駄に積み重ならないように）
+  plan:
     needs: check
     if: needs.check.outputs.enabled == 'true'
     runs-on: ubuntu-latest
@@ -89,6 +93,129 @@ jobs:
       contents: read
       # 最後に成功したデプロイのコミットを、gh run list で調べる
       actions: read
+    outputs:
+      sha: ${{ steps.plan.outputs.sha }}
+      all: ${{ steps.plan.outputs.all }}
+      projects: ${{ steps.plan.outputs.projects }}
+      has_tests: ${{ steps.plan.outputs.has_tests }}
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.ref }}
+          fetch-depth: 0
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+
+      - name: Select games
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          base=$(gh run list -R "$GITHUB_REPOSITORY" --workflow deploy-server.yml --branch main --status success \
+            --limit 1 --json headSha --jq '.[0].headSha // empty' || true)
+          all=false
+          if [ -n "$base" ] && git cat-file -e "$base^{commit}" 2>/dev/null; then
+            echo "比べる元: $base（最後に成功したデプロイ）"
+            targets=$(node scripts/changed-games.mjs "$base" | grep '^games/' || true)
+          else
+            echo "比べる元が見つからないので、全ゲームを流す"
+            all=true
+            targets=$(ls -d games/*/ | sed 's|/$||')
+          fi
+          # プロジェクト名は、各ゲームの package.json の name（フォルダ名と同じ）。消されたゲームなど、設定のないものは外す
+          projects=""
+          n=0
+          for target in $targets; do
+            if [ -f "$target/vitest.config.js" ]; then
+              projects="$projects --project ${target#games/}"
+              n=$((n + 1))
+            fi
+          done
+          if [ "$n" -eq 0 ]; then
+            echo "流すゲームはありません"
+            has_tests=false
+            count=1
+          else
+            has_tests=true
+            count=$(( (n + 9) / 10 ))
+            if [ "$count" -gt 4 ]; then count=4; fi
+            echo "流すゲーム: $n 本、shard: $count"
+          fi
+          # 全ゲームのときは、--project をつけずに全プロジェクトを流す（引数が長くなりすぎないように）
+          if [ "$all" = "true" ]; then projects=""; fi
+          # 流すものがなくても、matrix は1つ作る（test-games が飛ばされると、deploy も飛ばされるため。中身は手順の if で飛ばす）
+          include=""
+          for i in $(seq 1 "$count"); do
+            include="$include{\"shard\":\"$i/$count\"},"
+          done
+          {
+            echo "sha=$(git rev-parse HEAD)"
+            echo "all=$all"
+            echo "projects=$projects"
+            echo "has_tests=$has_tests"
+            echo "matrix={\"include\":[${include%,}]}"
+          } >> "$GITHUB_OUTPUT"
+
+  # 変わったゲームの定義のテスト（shard ごとに並列）。build と並んで動く
+  # テストは、名前に game-definition か online を含むもの（online.test.js は testOnline で定義をサーバーに載せて確かめる）
+  # 1回の vitest で、対象のゲームをまとめて流し（ゲームごとに npm test を起動すると、起動の時間が積み重なる）、vitest の --shard でテストファイルを分ける
+  # npm ci で入る依存が動くので、build と同じく id-token は付けない。AWS の認証も、成果物の受け渡しもしない
+  test-games:
+    needs: [check, plan]
+    if: needs.check.outputs.enabled == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJson(needs.plan.outputs.matrix) }}
+    name: test-games (${{ matrix.shard }})
+    steps:
+      # plan が選んだときのコミットを取り出す（比べた範囲と、テストするコードをそろえる）
+      - name: Checkout
+        if: needs.plan.outputs.has_tests == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.plan.outputs.sha }}
+
+      - name: Set up Node.js 22
+        if: needs.plan.outputs.has_tests == 'true'
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        if: needs.plan.outputs.has_tests == 'true'
+        run: npm ci
+
+      - name: Test game definitions of changed games
+        if: needs.plan.outputs.has_tests == 'true'
+        env:
+          ALL: ${{ needs.plan.outputs.all }}
+          PROJECTS: ${{ needs.plan.outputs.projects }}
+          SHARD: ${{ matrix.shard }}
+        run: |
+          if [ "$ALL" = "true" ]; then
+            npx vitest run --config scripts/vitest.games.config.js --passWithNoTests --shard="$SHARD" game-definition online
+          else
+            npx vitest run --config scripts/vitest.games.config.js --passWithNoTests --shard="$SHARD" $PROJECTS game-definition online
+          fi
+
+  # サーバーまわりのテストとビルド。npm ci で入る依存（導入スクリプトを含む）が動くので、id-token は付けない（AWS の認証はここではしない）
+  # 変わったゲームの定義のテストは、重いので、並列の test-games のジョブに分けた（plan が分け方を決める）
+  # 成果物は、sam deploy に必要なものだけ（server/template.yaml・samconfig.toml・dist/）。deploy のジョブはこれだけを使う
+  build:
+    needs: check
+    if: needs.check.outputs.enabled == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       # github.sha（イベントのコミット）ではなく、動き出した時点のブランチの先端を取り出す
       - name: Checkout
@@ -120,46 +247,6 @@ jobs:
       - name: Test netplay-kit
         run: npm test -w packages/netplay-kit -- --exclude test/chrome.test.js
 
-      # 比べる元は、最後に成功したデプロイのコミット（github.event.before だと、置き換わって流れなかった push の変更を見落とす）
-      # テストは、名前に game-definition か online を含むもの（online.test.js は testOnline で定義をサーバーに載せて確かめる）
-      # 見つからないとき（初めてのデプロイ・手で動かしたときの履歴の欠けなど）は、全ゲームを流す
-      - name: Test game definitions of changed games
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          base=$(gh run list -R "$GITHUB_REPOSITORY" --workflow deploy-server.yml --branch main --status success \
-            --limit 1 --json headSha --jq '.[0].headSha // empty' || true)
-          if [ -n "$base" ] && git cat-file -e "$base^{commit}" 2>/dev/null; then
-            echo "比べる元: $base（最後に成功したデプロイ）"
-            targets=$(node scripts/changed-games.mjs "$base" | grep '^games/' || true)
-          else
-            echo "比べる元が見つからないので、全ゲームを流す"
-            all=1
-            targets=$(ls -d games/*/ | sed 's|/$||')
-          fi
-          if [ -z "$targets" ]; then
-            echo "変わったゲームはありません"
-            exit 0
-          fi
-          # 1回の vitest で、対象のゲームをまとめて流す（ゲームごとに npm test を起動すると、起動の時間が積み重なる）
-          # プロジェクト名は、各ゲームの package.json の name（フォルダ名と同じ）。消されたゲームなど、設定のないものは外す
-          projects=""
-          for target in $targets; do
-            if [ -f "$target/vitest.config.js" ]; then
-              projects="$projects --project ${target#games/}"
-            fi
-          done
-          if [ -z "$projects" ]; then
-            echo "流すゲームがありません"
-            exit 0
-          fi
-          # 全ゲームのときは、--project をつけずに全プロジェクトを流す（引数が長くなりすぎないように）
-          if [ -z "$all" ]; then
-            npx vitest run --config scripts/vitest.games.config.js --passWithNoTests $projects game-definition online
-          else
-            npx vitest run --config scripts/vitest.games.config.js --passWithNoTests game-definition online
-          fi
-
       # ゲームごとの chunk ができなかったら、ここで失敗する（scripts/build-server.mjs）
       - name: Build server
         run: npm run build:server
@@ -190,7 +277,7 @@ jobs:
   # デプロイ。npm ci も checkout もしない（依存のコードをこのジョブで動かさない）。id-token はこのジョブだけに付ける
   # 使うのは、build のジョブが渡した成果物（template.yaml・samconfig.toml・dist/）と、公開された actions と SAM CLI だけ
   deploy:
-    needs: [check, build]
+    needs: [check, build, test-games]
     if: needs.check.outputs.enabled == 'true'
     runs-on: ubuntu-latest
     permissions:
