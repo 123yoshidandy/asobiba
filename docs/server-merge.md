@@ -218,6 +218,7 @@ gh run list --workflow deploy-server.yml --repo 123yoshidandy/asobiba --limit 1
 ```
 
 - 5 は、前からの7本（`?game=<名前>` 付き）と新しく入れたゲーム（そのままの URL）を一度に書く。7本の定数を新しい URL に変えると、新しい URL の画面は新しいスタックにつながる（元のリポジトリの Pages は元のスタックのまま）
+- 通常のデプロイは CI（main への push）に任せ、手元からは初回と非常時だけ行う。`npm run deploy:server` は、`server`・`packages/netplay-kit/server`・`games` に未コミット・未追跡の変更があると止まる（作業フォルダのゲームの書きかけまで本番に載るため。`scripts/check-clean-for-deploy.mjs`）。非常時にあえて載せるときだけ `ALLOW_DIRTY=1 npm run deploy:server`（npm の `--` の引数は、最後の `sam deploy` に付いてしまうので、環境変数で渡す。スクリプトを直に流すなら `--allow-dirty` も使える）
 - 2 の手元のデプロイは、ユーザーのプロフィールの権限で動く（`web-games-cfn-deploy` のロールは使わない）。1 より先に 2 を流してもよい
 
 ## 元のスタックを消す時期

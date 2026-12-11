@@ -11,7 +11,7 @@
     "test:all": "node scripts/test-games.mjs --all",
     "dev:online": "node scripts/dev-online.mjs",
     "build:server": "node scripts/build-server.mjs",
-    "deploy:server": "npm run build:server && cd server && sam deploy"
+    "deploy:server": "node scripts/check-clean-for-deploy.mjs && npm run build:server && cd server && sam deploy"
   },
   "devDependencies": {
     "esbuild": "^0.28.2",
