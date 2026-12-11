@@ -1,0 +1,62 @@
+import { describe, it, expect } from 'vitest';
+import { testOnline } from 'test-kit/online.js';
+import { createTestServer } from 'netplay-kit/server/testing.js';
+import definition from '../server/src/game-definition.js';
+import { decide } from '../public/js/cpu-player.js';
+import { createGameView } from '../public/js/game-view.js';
+
+// 共通の検査が使う「次の手」は、時間のかかる強いヒントでなく、やさしい強さの手で足りる（手が合法であることを確かめる検査なので）
+const nextCommand = (game, seat) => (game.isOver() || game.current !== seat ? null : decide(createGameView(game, seat), 'easy'));
+
+testOnline({ definition, suggest: nextCommand });
+
+describe('オンライン対戦（バグ・チャル）', () => {
+    it('2人目は席1になり、先手（ヤギ）の席はランダムに決まる', async () => {
+        const server = createTestServer(definition);
+        const [a, b] = await server.createRoom(['ヤギ', 'トラ']);
+        await a.send('start');
+        const viewA = a.last('state').view;
+        const viewB = b.last('state').view;
+        expect(viewB.you).toBe(1);
+        expect(viewA.current).toBe(viewA.goatSeat);
+        expect([viewA.inHand, viewA.captured]).toEqual([20, 0]);
+        expect(viewA.myTurn).toBe(viewA.current === 0);
+        expect(viewB.myTurn).toBe(viewB.current === 1);
+        expect(viewA.moves.length + viewB.moves.length).toBeGreaterThan(0);
+    });
+
+    it('ロビーに戻って始め直すと、先手を改めて引く（席順は変わらない）', async () => {
+        const pairs = [];
+        for (let seed = 1; seed <= 8; seed++) {
+            const server = createTestServer(definition, { seed });
+            const [a] = await server.createRoom(['ヤギ', 'トラ']);
+            await a.send('start');
+            const first = a.last('state').view;
+            await a.send('backToLobby');
+            await a.send('start');
+            const second = a.last('state').view;
+            expect(second.players.map(p => p.name)).toEqual(['ヤギ', 'トラ']);
+            expect(second.current).toBe(second.goatSeat);
+            pairs.push([first.current, second.current]);
+        }
+        expect(pairs.some(([first, second]) => first !== second)).toBe(true);
+    });
+
+    it('先手が置くと、後手に反映される。後手は先手の番に動かせない', async () => {
+        const server = createTestServer(definition);
+        const [a, b] = await server.createRoom(['ヤギ', 'トラ']);
+        await a.send('start');
+        const first = a.last('state').view.goatSeat === 0 ? a : b;
+        const second = first === a ? b : a;
+        const v = first.last('state').view;
+        const to = v.moves[0].to;
+        await second.send('command', { command: { type: 'move', from: 0, to: 1 } });
+        expect(second.last('error')).toBeTruthy();
+        await first.send('command', { command: { type: 'place', to } });
+        const view = second.last('state').view;
+        expect(view.ply).toBe(1);
+        expect(view.myTurn).toBe(true);
+        expect(view.board[to]).toBe(1);
+        expect(view.inHand).toBe(19);
+    });
+});

@@ -1,0 +1,31 @@
+{
+  "name": "bagh-chal",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "cpu-match": "node scripts/cpu-match.mjs"
+  },
+  "dependencies": {
+    "netplay-kit": "*"
+  },
+  "devDependencies": {
+    "test-kit": "*"
+  },
+  "portal": {
+    "original": "Bagh-Chal",
+    "aliases": [
+      "バグ・チャル",
+      "バグチャル",
+      "虎とヤギ",
+      "トラとヤギ",
+      "Bagh Chal"
+    ],
+    "genres": [
+      "アブストラクト"
+    ],
+    "minutes": 15,
+    "weight": 2
+  }
+}
