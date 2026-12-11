@@ -84,7 +84,7 @@
 
 | ワークフロー | 役割 | 所要時間の目安 |
 |---|---|---|
-| Test（`test.yml`） | 3つの仕事に分かれる。`checks`：ゲームをまたぐ確認・標準の必須・直下のスクリプトのテスト・共通部品の写しの確認（部品の一覧は `scripts/check-games.mjs`。puzzle-kit・netplay-kit も含む）。`plan`：流すゲームと共通の部品を選び、8個ごとに1つ、最大8つの仕事に分ける。`test`：分けた仕事を並列で流す。プルリクエストでも動く。同じブランチの古い実行は取りやめる | 変更の範囲による。新しいゲームの追加だけなら数分。共通の部品（音のエンジン・netplay-kit など）を変えて全部を流すときは、分けた並列で5〜10分の見込み（分ける前は約40分） |
+| Test（`test.yml`） | 3つの仕事に分かれる。`checks`：ゲームをまたぐ確認・標準の必須・直下のスクリプトのテスト・共通部品の写しの確認（部品の一覧は `scripts/check-games.mjs`。puzzle-kit・netplay-kit も含む）。`plan`：流すゲームと共通の部品を選び、重さ（実測の秒数）の合計200秒ごとに1つ、最大12の仕事に分ける。`test`：分けた仕事を並列で流す。プルリクエストでも動く。同じブランチの古い実行は取りやめる | 変更の範囲による。新しいゲームの追加だけなら数分。共通の部品（音のエンジン・netplay-kit など）を変えて全部を流すときは、12分割の並列で、一番長い仕事が5分前後の見込み（分ける前は約40分） |
 | Layout Check（`layout-check.yml`） | `_site/` を集め、全ゲームを3つの大きさで、4つに分けて画面の検査。結果の表をジョブの概要に出し、失敗した画面の PNG を artifact に残す | 約3〜4分（上限 15分） |
 | Pages（`pages.yml`） | `check-games.mjs --skip-standards` のあと `_site/` を集め、GitHub Pages に載せる。キャッシュや保存の名前が重なるなど、サイトが壊れる問題があれば止める | 約1分 |
 | Deploy Server（`deploy-server.yml`） | `server/`・netplay-kit のサーバー側・`games/*/server/`・ゲームのロジックが変わったときだけ、サーバーを `sam deploy`。デプロイ用のロールの Secret がないあいだは飛ばす。同時に2つは動かさない | 約4〜6分 |
@@ -92,6 +92,6 @@
 そのほか、`feedback-to-issues.yml`（7分・37分をねらって、要望・不具合を Issue にする。GitHub の都合で間引かれることがある。[feedback.md](feedback.md)）と、`deck-search.yml`（毎週、ポケモンカードゲームのデッキ探索）がある。
 
 - Test の `plan` は、同じブランチで最後に成功した実行のコミットと比べて（失敗した実行は比べる元にしない。失敗したゲームが、次の push で触れられないまま緑に戻らないように）、流すものを選ぶ（`scripts/changed-games.mjs`）。共通の部品を変えると、それを依存に書くか、テストで import しているゲームも流れる。直下の `package.json` が変わったら全部、`package-lock.json` はワークスペース以外の依存が変わったときだけ全部（新しいゲームの登録だけなら流さない）。直下の `scripts/` の変更は、ゲームのテストを流さない（`checks` の中のスクリプトのテストで見る）。比べる元がないときは全部流す
-- 流すものが多いときの仕事の分け方は `scripts/test-shards.mjs`（`scripts/test-weights.json` の実測の秒数で、重いものから順に一番軽い仕事へ入れる。重さのないものは5秒として数える。新しい重いゲームが増えたら、Test の実行ログのゲームごとの時間で表を更新する。古くても結果は変わらず、仕事の時間が少し偏るだけ）。Deploy Server の「ゲーム定義のテスト」は、ゲームごとに `npm test` を起こさず、直下の `scripts/vitest.games.config.js`（各ゲームの設定をプロジェクトとして読む）で、変わったゲームを `--project` に並べて、1回の vitest で流す
+- 流すものが多いときの仕事の分け方は `scripts/test-shards.mjs`（`scripts/test-weights.json` の実測の秒数で、重いものから順に一番軽い仕事へ入れる。重さのないもの（3秒未満）は5秒として数える。表は `node scripts/make-test-weights.mjs --write <ログのフォルダ>` で取り直す。全ゲームに近い Test の実行の、test ジョブのログ（`gh api repos/<owner>/<repo>/actions/jobs/<jobId>/logs`）を集めて渡すと、ゲームごとの時間（`##[group]` から `##[endgroup]` まで）の中央値で作り直す。新しい重いゲームが増えたら取り直す。古くても結果は変わらず、仕事の時間が少し偏るだけ）。Deploy Server の「ゲーム定義のテスト」は、ゲームごとに `npm test` を起こさず、直下の `scripts/vitest.games.config.js`（各ゲームの設定をプロジェクトとして読む）で、変わったゲームを `--project` に並べて、1回の vitest で流す。その実行は、`plan` のジョブが「比べる元」と範囲を1回だけ決め、build とは別の `test-games` のジョブ（最大4つ。ゲーム10本ごとに1つで、1〜10本なら1つ）が `vitest --shard=i/n` で分けて、build と並列に流す。deploy は `needs: [check, build, test-games]`。依存を入れる build・test-games には `id-token` を付けず、deploy は `npm ci` をしない
 - 失敗したら、Actions のログと、Layout Check の artifact（PNG）を見る。直したあと、手元で同じ道具を、そのゲームだけ流して確かめる
 - 公開の確認は、プッシュのあと Pages の完了を待ってから、`https://123yoshidandy.github.io/asobiba/<名前>/` を開く
