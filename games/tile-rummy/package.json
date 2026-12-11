@@ -1,0 +1,25 @@
+{
+  "name": "tile-rummy",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "cpu-match": "node scripts/cpu-match.mjs"
+  },
+  "portal": {
+    "original": "ラミー（タイル）",
+    "genres": [
+      "タイル配置"
+    ],
+    "minutes": [20, 30],
+    "weight": 2
+  },
+  "standards": {
+    "skip": { "undo": "山から引く・相手の手札が隠れていて、番をまたぐ待ったは有利になる。番の途中の組み替えは「元に戻す」で番の初めに戻せる" },
+    "orientation": "any"
+  },
+  "dependencies": {
+    "netplay-kit": "*"
+  }
+}
