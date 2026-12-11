@@ -1,0 +1,26 @@
+{
+  "name": "palace",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "cpu-match": "node scripts/cpu-match.mjs"
+  },
+  "portal": {
+    "original": "パレス",
+    "genres": [
+      "カードゲーム"
+    ],
+    "minutes": 10,
+    "weight": 1
+  },
+  "standards": {
+    "skip": {
+      "undo": "山札から補った札と、めくった下の札が見えるので、1手戻すと有利になる"
+    }
+  },
+  "dependencies": {
+    "netplay-kit": "*"
+  }
+}

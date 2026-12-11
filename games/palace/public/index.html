@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#14433f">
+    <title>パレス</title>
+    <link rel="icon" href="favicon.svg" type="image/svg+xml">
+    <link rel="icon" href="favicon.png" type="image/png" sizes="64x64">
+    <link rel="apple-touch-icon" href="apple-touch-icon.png">
+    <link rel="manifest" href="manifest.webmanifest">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black">
+    <meta name="apple-mobile-web-app-title" content="パレス">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800&display=swap">
+    <link rel="stylesheet" href="./css/style.css">
+</head>
+<body>
+    <div id="symbols"></div>
+    <main id="app">
+        <!-- タイトル画面 -->
+        <section id="screen-title" class="screen">
+            <a class="portal-link" href="../" aria-label="ゲーム一覧" title="ゲーム一覧">← ゲーム一覧</a>
+            <a class="icon-btn feedback-link" href="../feedback/?game=palace" target="_blank" rel="noopener" aria-label="要望・不具合" title="要望・不具合"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-7 12h-2v-2h2v2zm0-4h-2V6h2v4z"/></svg></a>
+            <div class="title-art" id="title-art" aria-hidden="true"></div>
+            <h1 class="logo">パレス</h1>
+            <p class="subtitle">PALACE</p>
+            <div class="setup">
+                <div class="row"><span class="row-label">人数</span>
+                    <div class="segment" id="count" role="radiogroup" aria-label="人数"></div>
+                </div>
+                <div class="row"><span class="row-label">CPU</span>
+                    <div class="segment" id="level" role="radiogroup" aria-label="CPU の強さ"></div>
+                </div>
+                <div class="buttons">
+                    <button id="start" class="btn primary">ゲーム開始</button>
+                    <button id="resume" class="btn secondary" hidden>続きから</button>
+                    <!-- オンライン対戦の接続先がないとき（デプロイ前の公開ページ）は隠す -->
+                    <button type="button" id="online-button" class="btn secondary" hidden>オンラインで遊ぶ</button>
+                </div>
+                <div class="title-links">
+                    <button id="open-help-title" class="icon-btn" aria-label="遊び方" title="遊び方"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.2 9a2.8 2.8 0 0 1 5.5.8c0 1.8-2.7 2.2-2.7 3.7"/><path d="M12 16.5h.01"/></svg></button>
+                    <button type="button" class="icon-btn sound-toggle" aria-pressed="true" aria-label="サウンド" title="サウンド"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/><path class="sound-off" d="M3 3l18 18"/></svg></button>
+                </div>
+            </div>
+        </section>
+
+        <!-- ゲーム画面 -->
+        <section id="screen-game" class="screen" hidden>
+            <div class="topbar">
+                <button id="home" class="icon-btn" aria-label="ホーム" title="ホーム">
+                    <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg>
+                </button>
+                <span id="mode-info" class="mode-info"></span>
+                <button type="button" id="open-log" class="icon-btn" aria-label="履歴" title="履歴"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg></button>
+                <button type="button" id="hint" class="icon-btn" aria-label="ヒント" title="おすすめの手"><svg class="line-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/></svg></button>
+                <button type="button" class="icon-btn sound-toggle" aria-pressed="true" aria-label="サウンド" title="サウンド"><svg class="line-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/><path class="sound-off" d="M3 3l18 18"/></svg></button>
+                <button id="open-help-game" class="icon-btn" aria-label="遊び方" title="遊び方">
+                    <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17.2v.1"/></svg>
+                </button>
+                <a class="icon-btn feedback-link" href="../feedback/?game=palace" target="_blank" rel="noopener" aria-label="要望・不具合" title="要望・不具合"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-7 12h-2v-2h2v2zm0-4h-2V6h2v4z"/></svg></a>
+            </div>
+            <div id="seats" class="seats"></div>
+            <div id="stage" class="stage">
+                <div class="table">
+                    <div id="draw-pile" class="draw-pile" aria-label="山札"></div>
+                    <button type="button" id="discard" class="discard" aria-label="場の札"></button>
+                </div>
+                <p id="stage-title" class="stage-title"></p>
+            </div>
+            <div id="me" class="me"></div>
+            <div id="hand" class="fan hand"></div>
+            <div id="actions" class="actions"></div>
+        </section>
+    </main>
+
+    <!-- 局の結果（局が終わるたびに、しばらく出す。押すと閉じる） -->
+    <div id="banner" class="banner" hidden></div>
+
+    <!-- 結果 -->
+    <dialog id="result" class="sheet">
+        <h2 id="result-title" tabindex="-1" autofocus></h2>
+        <p id="result-note" class="muted note"></p>
+        <ol id="result-list" class="result-list"></ol>
+        <div class="buttons">
+            <button id="again" class="btn primary">もう一度</button>
+            <button id="result-home" class="btn secondary">ホーム</button>
+        </div>
+    </dialog>
+
+    <!-- 履歴 -->
+    <dialog id="log-dialog" class="sheet">
+        <h2 tabindex="-1" autofocus>履歴</h2>
+        <ol id="log" class="log-list"></ol>
+        <div class="buttons"><button class="btn secondary close">閉じる</button></div>
+    </dialog>
+
+    <!-- 遊び方 -->
+    <dialog id="help" class="sheet help">
+        <div class="help-body" data-help-tabs>
+            <h2 tabindex="-1" autofocus>遊び方</h2>
+            <h3>目的</h3>
+            <p>自分の札（<strong>手札・上の札・下の札</strong>）を、<strong>最初にすべてなくした人</strong>の勝ちです。はじめに、手札3枚・表向きの上の札3枚・伏せた下の札3枚が配られます。</p>
+            <div data-pic="goal"></div>
+            <h3 data-tab="準備">はじめの入れ替え</h3>
+            <p>始まる前に、手札と上の札を入れ替えられます（全員が同時に）。上の札には、最後まで頼りになる強い札（A・K や 2・10）を置くのがコツです。「これでよい」を押すと、準備完了です。</p>
+            <div data-pic="swap"></div>
+            <h3 data-tab="出し方">出す札</h3>
+            <p>自分の番には、場の札と<strong>同じか、大きい</strong>数字の札を出します。数字の強さは 3 &lt; 4 &lt; … &lt; 9 &lt; J &lt; Q &lt; K &lt; A です。場が空なら、何でも出せます。</p>
+            <div data-pic="match"></div>
+            <h3 data-tab="出し方">まとめて出す</h3>
+            <p><strong>同じ数字</strong>の札は、何枚でも一度に出せます。出したあと、手札が3枚に足りなければ、山札から3枚になるまで引きます。</p>
+            <div data-pic="multi"></div>
+            <h3 data-tab="特別な札">特別な札（2 と 10）</h3>
+            <p><strong>2</strong> は、いつでも出せて、場をリセットします。次の人は何でも出せます。<strong>10</strong> も、いつでも出せて、場の札をすべて捨てて（焼却）、<strong>もう一度</strong>出します。</p>
+            <div data-pic="special"></div>
+            <h3 data-tab="特別な札">焼却</h3>
+            <p>場の一番上から<strong>同じ数字が4枚</strong>続いたときも、場の札を捨てて、出した人がもう一度出します（人をまたいでもかまいません）。</p>
+            <div data-pic="burn"></div>
+            <h3 data-tab="取る・下の札">出せないとき</h3>
+            <p>手札（手札がなければ上の札）に出せる札がなければ、<strong>場の札を全部取って</strong>手札に加えます。取ると札が増えるので、できるだけ避けましょう。出せる札があるときは、取れません。</p>
+            <div data-pic="take"></div>
+            <h3 data-tab="取る・下の札">下の札</h3>
+            <p>山札がなくなり、手札も上の札も使い切ったら、最後に下の札です。<strong>見ずに1枚選んで</strong>めくります。出せればそのまま出し、出せなければ、その札も含めて場の札を全部取ります。</p>
+            <div data-pic="blind"></div>
+            <h3>操作</h3>
+            <p>入れ替え：手札を押して、入れ替えたい上の札を押します。「これでよい」で終わります。</p>
+            <p>出す：光っている札を押して選び、もう一度押すか「出す」で出します。同じ数字の札は、続けて押すとまとめて選べます。上の札・下の札も、手札がなくなると同じように押して出します（下の札は押すとめくります）。</p>
+            <p>出せる札がないときは、自動で場の札を取ります。</p>
+        </div>
+        <div class="buttons"><button class="btn secondary close">閉じる</button></div>
+    </dialog>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+    <script type="module" src="./js/music.js"></script>
+    <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/help-tabs/help-tabs.js"></script>
+</body>
+</html>
