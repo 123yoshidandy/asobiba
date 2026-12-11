@@ -137,6 +137,7 @@ function showScene(name) {
 
 function closeDialogs() {
     document.querySelectorAll('dialog[open]').forEach(dialog => dialog.close());
+    $('rivals-open-result')?.remove();
 }
 
 // ---------- タイトル ----------
@@ -763,8 +764,12 @@ function stopTicker() {
 const serverElapsed = () => (play?.kind === 'online' ? play.controller.net.serverNow() - play.view.startAt : 0);
 
 function beginOnline(controller) {
-    closeDialogs();
     const view = controller.getView();
+    // 再戦の始まりは、新しい対戦の知らせより先に、前の対戦の（終わった）ビューのまま呼ばれることがある。
+    // そのまま始めると、前の結果が出て盤面を操作できなくなるので、新しいビューが届くまで待つ（届いたら onOnlineUpdate が始める）
+    if (play?.kind === 'online' && play.view.startAt === view.startAt) return;
+    cancelTransition();
+    closeDialogs();
     const matchId = controller.lobby?.matchId ?? null;
     const me = view.players[view.seat];
     const index = Math.max(0, nextIndex(me) < 0 ? view.puzzles.length - 1 : nextIndex(me));
@@ -796,6 +801,8 @@ function onOnlineUpdate() {
     if (play?.kind !== 'online') return;
     const view = play.controller.getView();
     if (!view) return;
+    // 別の対戦（再戦）のビューが届いた：最初から始め直す
+    if (view.startAt !== play.view.startAt) return beginOnline(play.controller);
     const before = play.view;
     play.view = view;
     // ほかの人が解いたら知らせる（自分の番の概念はないので、相手の進みは notify）
@@ -808,6 +815,7 @@ function onOnlineUpdate() {
     }
     flushQueue();
     renderHeader();
+    if (play.waiting) updateRivalsButtons();
     if (view.phase === 'end') showOnlineResult();
 }
 
@@ -825,7 +833,12 @@ function tickOnline() {
     const elapsed = serverElapsed();
     if (elapsed < 0) {
         play.countdown = true;
-        showOverlay(String(Math.ceil(-elapsed / 1000)), 'まもなく始まります');
+        // 数字が変わったときだけ描く（250ms ごとに作り直すと、出現のアニメーションが毎回やり直されて点滅する）
+        const count = String(Math.ceil(-elapsed / 1000));
+        if (play.countdownShown !== count) {
+            play.countdownShown = count;
+            showOverlay(count, 'まもなく始まります');
+        }
     } else if (play.countdown) {
         play.countdown = false;
         hideOverlay();
@@ -861,8 +874,10 @@ function onlineInput(input) {
 
 function showOnlineWaiting() {
     if (play?.kind !== 'online' || play.view.phase === 'end') return;
+    play.waiting = true;
     showOverlay('完走', 'ほかの人を待っています');
     setStatus('全部解きました。ほかの人を待っています');
+    updateRivalsButtons();
 }
 
 function showOnlineResult() {
@@ -890,7 +905,98 @@ function showOnlineResult() {
     $('again').textContent = 'もう一度';
     $('again').hidden = false;
     renderShare(null);
+    updateRivalsButtons();
     $('result-dialog').showModal();
+}
+
+// ---------- ほかの人の盤面（解き終えたあと） ----------
+
+// 見られる盤面を持つ席（自分以外で、解けた問題が1つでもある席）。サーバーは解き終えた人にしか boards を送らない
+const rivalSeats = (view) => (view.boards ? view.players.map((_, seat) => seat).filter(seat => view.boards[seat]?.some(Boolean)) : []);
+const rivalName = (view, seat) => view.players[seat].name + (view.players[seat].isCPU ? '（CPU）' : '');
+
+// 完走の待ち画面と結果の窓に「ほかの人の盤面を見る」を出す（見られる盤面がなければ出さない）
+function updateRivalsButtons() {
+    if (play?.kind !== 'online') return;
+    const has = rivalSeats(play.view).length > 0;
+    let waiting = $('rivals-open-waiting');
+    if (!waiting) {
+        waiting = document.createElement('button');
+        waiting.id = 'rivals-open-waiting';
+        waiting.type = 'button';
+        waiting.className = 'link rivals-open';
+        waiting.textContent = 'ほかの人の盤面を見る';
+        waiting.addEventListener('click', openRivals);
+        document.querySelector('#overlay .overlay-card').append(waiting);
+    }
+    waiting.hidden = !(has && play.waiting && !$('overlay').hidden);
+    const resultOpen = $('result-dialog').open || play.resultShown;
+    let result = $('rivals-open-result');
+    if (resultOpen && has && !result) {
+        result = document.createElement('button');
+        result.id = 'rivals-open-result';
+        result.type = 'button';
+        result.className = 'link rivals-open';
+        result.textContent = 'ほかの人の盤面を見る';
+        result.addEventListener('click', openRivals);
+        $('log').after(result);
+    }
+}
+
+let rivals = { seat: null, index: 0, board: null };
+
+function openRivals() {
+    if (play?.kind !== 'online') return;
+    const view = play.view;
+    const seats = rivalSeats(view);
+    if (!seats.length) return;
+    let dialog = $('rivals-dialog');
+    if (!dialog) {
+        dialog = document.createElement('dialog');
+        dialog.id = 'rivals-dialog';
+        dialog.className = 'dialog';
+        dialog.innerHTML = `<div class="dialog-body" tabindex="-1" autofocus>
+            <div class="dialog-head"><h2>ほかの人の盤面</h2><button type="button" class="icon-button close" aria-label="閉じる" data-close>
+                <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+            <div id="rivals-who" class="segmented" role="radiogroup" aria-label="対戦相手"></div>
+            <div id="rivals-no" class="segmented" role="radiogroup" aria-label="問題"></div>
+            <p id="rivals-note" class="result-summary"></p>
+            <div id="rivals-board" class="rival-board"></div>
+        </div>`;
+        dialog.querySelector('[data-close]').addEventListener('click', () => dialog.close());
+        dialog.addEventListener('close', () => {
+            rivals.board?.destroy();
+            rivals.board = null;
+        });
+        document.body.append(dialog);
+    }
+    if (!seats.includes(rivals.seat)) rivals.seat = seats[0];
+    showRival();
+    if (!dialog.open) dialog.showModal();
+}
+
+function showRival() {
+    const view = play.view;
+    const seats = rivalSeats(view);
+    const boards = view.boards[rivals.seat] ?? [];
+    if (!boards[rivals.index]) rivals.index = Math.max(0, boards.findIndex(Boolean));
+    segmented($('rivals-who'), seats.map(seat => ({ value: seat, label: rivalName(view, seat) })), rivals.seat, 'seat', (value) => {
+        rivals.seat = Number(value);
+        showRival();
+    });
+    segmented($('rivals-no'), view.puzzles.map((_, i) => ({ value: i, label: String(i + 1) })), rivals.index, 'index', (value) => {
+        if (!view.boards[rivals.seat]?.[Number(value)]) return;
+        rivals.index = Number(value);
+        showRival();
+    });
+    $('rivals-no').querySelectorAll('button').forEach((button, i) => { button.disabled = !boards[i]; });
+    const entry = view.puzzles[rivals.index];
+    const player = view.players[rivals.seat];
+    $('rivals-note').textContent = `${rivals.index + 1} 問め：${formatTime(player.solvedAt[rivals.index])} で解きました`;
+    rivals.board?.destroy();
+    const state = boards[rivals.index];
+    rivals.board = getType(entry.type).render($('rivals-board'), entry.puzzle, state, { readOnly: true });
+    rivals.board.update(state, { solved: true });
 }
 
 // ---------- 遊び方 ----------

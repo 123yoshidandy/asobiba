@@ -320,6 +320,23 @@ export function testRace({ definition, type, race, session }) {
             expect(after.players[1].solvedAt[0]).toBeNull();
         });
 
+        it('ほかの人の解けた盤面は、自分が解き終えるまで届かず、解き終えたら届く（自分の席と解いていない問題は null）', async () => {
+            const { clients } = await startRace();
+            const view = clients[0].last('state').view;
+            const solve = (client, index) => client.send('command', { command: { type: 'submit', index, state: answerFor(view, index) } });
+            await solve(clients[0], 0);
+            expect(clients[1].last('state').view.boards).toBeNull();
+            expect(clients[0].last('state').view.boards).toBeNull();
+            for (let i = 1; i < view.puzzles.length; i++) await solve(clients[0], i);
+            const mine = clients[0].last('state').view;
+            expect(mine.boards[0]).toBeNull();
+            expect(mine.boards[1]).toEqual([null, null, null]);
+            await solve(clients[1], 0);
+            const after = clients[0].last('state').view;
+            expect(after.boards[1]).toEqual([answerFor(view, 0), null, null]);
+            expect(clients[1].last('state').view.boards).toBeNull();
+        });
+
         it('まちがった盤面は加算になり、ヒントも加算になる。今の問題でない番号は断る', async () => {
             const { clients } = await startRace();
             const view = clients[0].last('state').view;

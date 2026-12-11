@@ -5,10 +5,11 @@
  * 各人は端末で解き、解けた盤面を送る（submit）。サーバーは種類の check で確かめ、サーバーの時刻で解いた時間を記録する
  *   まちがった盤面を送ると WRONG_PENALTY_MS、ヒントを見ると HINT_PENALTY_MS を足す
  * CPU は始めるときに、問題ごとに解き終わる時刻を決める（cpu-player.js）。画面はその時刻とサーバーの時刻から進み具合を出す
+ * 解いた盤面は覚えておき、自分が解き終えた人（と、終わったあとの全員）にだけ、ほかの人の分を見せる（raceView の boards）
  * 人（退出していない人）が全員解き終わるか、制限時間を過ぎたら終わる。順位は合計の時間（解いた時刻 + 加算）
  *
  * game：{ settings, puzzles: [{ type, difficulty, puzzle }], startAt, endsAt, phase, players, commands }
- *   players[i]：{ name, isCPU, left, solvedAt: [始めてからのミリ秒 | null], penaltyMs, hints, wrong }
+ *   players[i]：{ name, isCPU, left, solvedAt: [始めてからのミリ秒 | null], penaltyMs, hints, wrong, boards: [解けた盤面 | null] }
  *   commands：受け付けた操作の記録 [{ seat, command, at }]
  */
 
@@ -40,6 +41,7 @@ export function createRace({ players, settings, random, now }) {
             isCPU: Boolean(player.isCPU),
             left: false,
             solvedAt: puzzles.map(() => null),
+            boards: puzzles.map(() => null),
             penaltyMs: 0,
             hints: 0,
             wrong: 0
@@ -83,7 +85,10 @@ export function applyRaceCommand(game, seat, command, now) {
             solved = false;
         }
         const at = elapsed(game, now);
-        if (solved) player.solvedAt[index] = Math.max(at, index ? player.solvedAt[index - 1] : 0);
+        if (solved) {
+            player.solvedAt[index] = Math.max(at, index ? player.solvedAt[index - 1] : 0);
+            (player.boards ??= game.puzzles.map(() => null))[index] = command.state;
+        }
         else {
             player.wrong++;
             player.penaltyMs += WRONG_PENALTY_MS;
@@ -124,7 +129,14 @@ export function standings(game) {
         .map((row, i) => ({ ...row, rank: i + 1 }));
 }
 
-// 各席に送るビュー（問題と、全員の進み具合。シードと答えは入れない）
+// ほかの人の解けた盤面（席ごと・問題ごと。自分の席と、解いていない問題、CPU の分は null）。まだ解いている間は見せない（答えが見えてしまうため）
+function visibleBoards(game, seat) {
+    const me = game.players[seat];
+    if (game.phase !== 'end' && !(me && isFinished(me))) return null;
+    return game.players.map((player, s) => (s === seat ? null : game.puzzles.map((_, i) => (player.solvedAt[i] !== null ? player.boards?.[i] ?? null : null))));
+}
+
+// 各席に送るビュー（問題と、全員の進み具合。シードと答えは入れない。boards は解き終えた人（と、終わったあと）だけ）
 export function raceView(game, seat) {
     return {
         seat,
@@ -142,6 +154,7 @@ export function raceView(game, seat) {
             hints: player.hints,
             wrong: player.wrong
         })),
+        boards: visibleBoards(game, seat),
         ranking: game.phase === 'end' ? standings(game).map(({ seat: s, rank, total, solved }) => ({ seat: s, rank, total, solved })) : null
     };
 }

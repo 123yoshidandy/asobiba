@@ -31,7 +31,31 @@ export function svg(tag, attrs = {}) {
     for (const [key, value] of Object.entries(attrs)) {
         if (value !== null && value !== undefined) node.setAttribute(key, value);
     }
+    if (tag === 'text' && attrs.dy === undefined) centerText(node, Number(attrs['font-size']));
     return node;
+}
+
+// 数字の中心が y に来るときの、基準線から y までの距離（文字の大きさに対する割合）。端末の文字で1回だけ測る
+// dominant-baseline: central は、ブラウザと文字の組で位置がずれる（数字が上や下に寄る）ので、基準線は alphabetic にして dy で寄せる
+let digitCenter = null;
+function digitCenterRatio() {
+    if (digitCenter !== null) return digitCenter;
+    digitCenter = 0.35;
+    try {
+        const context = document.createElement('canvas').getContext('2d');
+        context.font = `800 100px ${getComputedStyle(document.body).fontFamily}`;
+        const m = context.measureText('0123456789');
+        const ratio = (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 200;
+        if (Number.isFinite(ratio) && ratio > 0.1 && ratio < 0.6) digitCenter = ratio;
+    } catch { /* 測れなければ、よくある文字の値のまま */ }
+    return digitCenter;
+}
+
+// dy は em ではなく座標の数値で渡す（WebKit は viewBox の中の小さな font-size の em を別の大きさで解くため）
+function centerText(node, fontSize) {
+    if (!Number.isFinite(fontSize)) return;
+    node.style.dominantBaseline = 'alphabetic';
+    node.setAttribute('dy', String(digitCenterRatio() * fontSize));
 }
 
 // 入れ物の大きさが変わるたびに呼ぶ（最初にも1回）。止める関数を返す
