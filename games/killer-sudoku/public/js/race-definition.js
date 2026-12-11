@@ -77,6 +77,7 @@ export function createRaceDefinition({ GameError }) {
                 const entry = game.puzzles[index];
                 const { solution } = getType(entry.type).solve(entry.puzzle, 1);
                 player.solvedAt[index] = Math.max(0, now - game.startAt, index ? player.solvedAt[index - 1] : 0);
+                (player.boards ??= game.puzzles.map(() => null))[index] = solution;
                 game.commands.push({ seat, command: { type: 'submit', index, state: solution }, at: player.solvedAt[index] });
                 finishIfDone(game);
                 return true;
