@@ -8,7 +8,7 @@ import Game from './game.js';
 import { createGameView } from './game-view.js';
 import { runCpuStep, cpuActors, normalizeLevel, PROFILES } from './cpu-player.js';
 import * as Motion from './motion/motion.js';
-import { loadJson, saveJson, removeItem } from './safe-storage.js';
+import { createSaveSlot } from './safe-storage.js';
 
 const CPU_PLAY_DELAY_MS = [550, 900];  // CPU が出すまでの間（毎回少しずつ違う）
 const CPU_PASS_DELAY_MS = [400, 900];  // CPU が渡す札を選ぶまでの間（全員が同時に選ぶ）
@@ -16,19 +16,12 @@ const AFTER_TRICK_MS = 1100;           // トリックが終わったら、取�
 const AFTER_DEAL_MS = 700;             // 配り直しや渡しのあと、手札を見せる分だけ待つ
 const SAVE_KEY = 'hearts.save';
 
-export function loadSavedGame() {
-    try {
-        const saved = loadJson(SAVE_KEY, null);
-        if (!saved?.players || !saved.options || !Array.isArray(saved.commands)) return null;
-        return saved;
-    } catch {
-        return null;
-    }
-}
+const saveSlot = createSaveSlot(SAVE_KEY, {
+    replay: (saved) => Game.replay(saved.players, saved.options, saved.commands)
+});
 
-export function clearSavedGame() {
-    removeItem(SAVE_KEY);
-}
+export const loadSavedGame = () => saveSlot.load();
+export const clearSavedGame = () => saveSlot.clear();
 
 export default class LocalGameController {
     // setup: { players, options, level } か、保存した { players, options, commands, level }。listeners: onUpdate()・onError(message)
@@ -99,10 +92,7 @@ export default class LocalGameController {
     }
 
     save() {
-        try {
-            if (this.game.isOver()) removeItem(SAVE_KEY);
-            else saveJson(SAVE_KEY, { ...this.game.persist(), level: this.level });
-        } catch { /* 保存できない環境でも遊べるようにする */ }
+        saveSlot.save(this.game, { level: this.level });
     }
 
     stop() {
