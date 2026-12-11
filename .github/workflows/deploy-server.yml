@@ -122,7 +122,7 @@ jobs:
 
       # 比べる元は、最後に成功したデプロイのコミット（github.event.before だと、置き換わって流れなかった push の変更を見落とす）
       # テストは、名前に game-definition か online を含むもの（online.test.js は testOnline で定義をサーバーに載せて確かめる）
-      # 見つからないとき（初めてのデプロイ・手で動かしたときの履歴の欠けなど）は、全ゲームを流す。全部でも2分ほど
+      # 見つからないとき（初めてのデプロイ・手で動かしたときの履歴の欠けなど）は、全ゲームを流す
       - name: Test game definitions of changed games
         env:
           GH_TOKEN: ${{ github.token }}
@@ -134,21 +134,30 @@ jobs:
             targets=$(node scripts/changed-games.mjs "$base" | grep '^games/' || true)
           else
             echo "比べる元が見つからないので、全ゲームを流す"
+            all=1
             targets=$(ls -d games/*/ | sed 's|/$||')
           fi
           if [ -z "$targets" ]; then
             echo "変わったゲームはありません"
             exit 0
           fi
-          failed=""
+          # 1回の vitest で、対象のゲームをまとめて流す（ゲームごとに npm test を起動すると、起動の時間が積み重なる）
+          # プロジェクト名は、各ゲームの package.json の name（フォルダ名と同じ）。消されたゲームなど、設定のないものは外す
+          projects=""
           for target in $targets; do
-            echo "::group::$target"
-            npm test --if-present -w "$target" -- --passWithNoTests game-definition online || failed="$failed $target"
-            echo "::endgroup::"
+            if [ -f "$target/vitest.config.js" ]; then
+              projects="$projects --project ${target#games/}"
+            fi
           done
-          if [ -n "$failed" ]; then
-            echo "失敗:$failed"
-            exit 1
+          if [ -z "$projects" ]; then
+            echo "流すゲームがありません"
+            exit 0
+          fi
+          # 全ゲームのときは、--project をつけずに全プロジェクトを流す（引数が長くなりすぎないように）
+          if [ -z "$all" ]; then
+            npx vitest run --config scripts/vitest.games.config.js --passWithNoTests $projects game-definition online
+          else
+            npx vitest run --config scripts/vitest.games.config.js --passWithNoTests game-definition online
           fi
 
       # ゲームごとの chunk ができなかったら、ここで失敗する（scripts/build-server.mjs）
