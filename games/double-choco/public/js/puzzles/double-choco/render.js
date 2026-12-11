@@ -1,0 +1,220 @@
+/**
+ * ダブルチョコの画面
+ * 白と灰色のマスに数字を重ねて描く。マスの間の線に沿って、点から点へなぞると、通った辺に線を引く（最初の辺にすでに線があれば、なぞった辺の線を消す）
+ * 線を押すと、その線を引く・消す。指を離したときに1つの入力として送る
+ * ヒントの光らせるもの（highlight）はマスの番号
+ */
+
+import { injectStyle, svg, observeSize } from '../common/dom.js';
+import { edgeBetween, edgeEnds, regionsOf, regionOk, horizontalCount } from './logic.js';
+import * as Motion from '../../motion/motion.js';
+
+const CSS = `
+.double-choco { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; }
+.double-choco svg { display: block; touch-action: none; cursor: pointer; }
+.double-choco .cell { fill: #ffffff; }
+.double-choco .cell.gray { fill: #b6bac4; }
+.double-choco .done { fill: var(--accent); fill-opacity: .2; }
+.double-choco .cell-mark { fill: transparent; }
+.double-choco .cell-mark.error { fill: var(--error); fill-opacity: .3; }
+.double-choco .cell-mark.recommended { fill: var(--hint-fill); stroke: var(--hint); stroke-width: .07; }
+.double-choco .grid { stroke: var(--ink-faint); stroke-width: 1; stroke-dasharray: 2 3; }
+.double-choco .dot { fill: var(--ink-faint); }
+.double-choco .edge { stroke: var(--ink); stroke-linecap: round; }
+.double-choco .edge.preview { stroke: var(--accent); }
+.double-choco .edge.erasing { stroke: var(--error); stroke-dasharray: .12 .16; }
+.double-choco .edge.enter { animation: double-choco-edge-in calc(.18s * var(--motion-scale, 1)) ease-out; }
+@keyframes double-choco-edge-in { from { opacity: 0; } }
+.double-choco .num { fill: var(--ink); font-weight: 800; text-anchor: middle; dominant-baseline: central; pointer-events: none; font-family: inherit; }
+.double-choco .frame { fill: none; stroke: var(--ink); stroke-width: 2.5; }
+.double-choco.solved .frame { stroke: var(--accent-strong); stroke-width: 3; }
+.double-choco.solved .edge { stroke: var(--accent-strong); }
+`;
+
+const MARGIN = 0.4; // 盤面のまわりの余白（マスの大きさを1として）
+const EDGE_REACH = 0.35; // 押した位置が、辺からこれより近ければ、その辺を押したことにする（マスの大きさを1として）
+const VERTEX_REACH = 0.38;
+
+export function render(container, puzzle, initial, { onInput = () => {}, readOnly = false } = {}) {
+    injectStyle('double-choco', CSS);
+    const { width: w, height: h, colors, clues } = puzzle;
+    const nh = horizontalCount(puzzle);
+    let state = initial;
+    let decoration = {};
+    let stroke = null; // なぞっている途中 { x, y, vertices, edges, value, dragging }
+
+    const vb = [-MARGIN, -MARGIN, w + MARGIN * 2, h + MARGIN * 2];
+    const root = document.createElement('div');
+    root.className = 'double-choco';
+    const board = svg('svg', { viewBox: vb.join(' '), role: 'img', 'aria-label': '盤面' });
+    root.append(board);
+    container.replaceChildren(root);
+
+    colors.forEach((color, i) => board.append(svg('rect', { class: `cell${color ? ' gray' : ''}`, x: i % w, y: Math.floor(i / w), width: 1, height: 1 })));
+    const doneLayer = svg('g');
+    board.append(doneLayer);
+    const marks = Array.from({ length: w * h }, (_, i) => {
+        const mark = svg('rect', { class: 'cell-mark', x: i % w, y: Math.floor(i / w), width: 1, height: 1 });
+        board.append(mark);
+        return mark;
+    });
+    for (let c = 1; c < w; c++) board.append(svg('line', { class: 'grid', x1: c, y1: 0, x2: c, y2: h, 'vector-effect': 'non-scaling-stroke' }));
+    for (let r = 1; r < h; r++) board.append(svg('line', { class: 'grid', x1: 0, y1: r, x2: w, y2: r, 'vector-effect': 'non-scaling-stroke' }));
+    for (let y = 1; y < h; y++) for (let x = 1; x < w; x++) board.append(svg('circle', { class: 'dot', cx: x, cy: y, r: 0.05 }));
+    clues.forEach(([cell, n]) => {
+        const text = svg('text', { class: 'num', x: (cell % w) + 0.5, y: Math.floor(cell / w) + 0.54, 'font-size': 0.62 });
+        text.textContent = String(n);
+        board.append(text);
+    });
+    const edgeLayer = svg('g');
+    board.append(edgeLayer);
+    board.append(svg('rect', { class: 'frame', x: 0, y: 0, width: w, height: h, 'vector-effect': 'non-scaling-stroke' }));
+
+    const stopObserving = observeSize(container, ({ width, height }) => {
+        const cell = Math.floor(Math.min(width / vb[2], height / vb[3], 60));
+        board.setAttribute('width', cell * vb[2]);
+        board.setAttribute('height', cell * vb[3]);
+    });
+
+    let prevEdges = null; // 前に描いた線（新しく引いた線だけを軽く現れさせる）
+    const paint = () => {
+        const errors = new Set(decoration.errors ?? []);
+        const lit = new Set(decoration.highlight ?? []);
+        // 今のなぞりを重ねた線
+        const shown = new Set(state.edges);
+        const preview = new Set();
+        const erasing = new Set();
+        if (stroke?.edges.length) {
+            stroke.edges.forEach(edge => {
+                if (stroke.value === 1) { shown.add(edge); preview.add(edge); } else erasing.add(edge);
+            });
+        }
+        // できあがった領域は、うすく塗る（1つの領域は1つの組。新しくできたものが分かるよう、最初のマスの番号を覚える）
+        const { regions } = regionsOf(puzzle, state.edges);
+        doneLayer.replaceChildren(...regions.filter(region => regionOk(puzzle, region)).map(region => {
+            const group = svg('g', { 'data-first': Math.min(...region.cells) });
+            region.cells.forEach(cell => group.append(svg('rect', { class: 'done', x: cell % w, y: Math.floor(cell / w), width: 1, height: 1 })));
+            return group;
+        }));
+        const lines = [];
+        const all = new Set([...shown, ...erasing]);
+        for (const edge of [...all].sort((a, b) => a - b)) {
+            const [x1, y1, x2, y2] = edgeEnds(puzzle, edge);
+            const extra = erasing.has(edge) ? ' erasing' : preview.has(edge) ? ' preview' : prevEdges && !prevEdges.has(edge) ? ' enter' : '';
+            lines.push(svg('line', { class: `edge${extra}`, x1, y1, x2, y2, 'stroke-width': 0.11 }));
+        }
+        edgeLayer.replaceChildren(...lines);
+        prevEdges = new Set(state.edges);
+        marks.forEach((mark, i) => {
+            mark.classList.toggle('error', errors.has(i));
+            mark.classList.toggle('recommended', lit.has(i));
+        });
+        root.classList.toggle('solved', Boolean(decoration.solved));
+    };
+
+    // 画面の位置を、盤面の座標（マスの大きさを1として、左上の点が 0, 0）にする
+    const toBoard = (event) => {
+        const rect = board.getBoundingClientRect();
+        return [(event.clientX - rect.left) / rect.width * vb[2] + vb[0], (event.clientY - rect.top) / rect.height * vb[3] + vb[1]];
+    };
+    const vertexAt = (x, y) => {
+        const c = Math.min(w, Math.max(0, Math.round(x)));
+        const r = Math.min(h, Math.max(0, Math.round(y)));
+        return { x: c, y: r, d: Math.hypot(x - c, y - r) };
+    };
+    // いちばん近い辺（盤面のふちは除く）
+    const edgeAt = (x, y) => {
+        const options = [];
+        const hr = Math.round(y);
+        if (hr >= 1 && hr <= h - 1 && x >= 0 && x < w) options.push([Math.abs(y - hr), (hr - 1) * w + Math.floor(x)]);
+        const vc = Math.round(x);
+        if (vc >= 1 && vc <= w - 1 && y >= 0 && y < h) options.push([Math.abs(x - vc), nh + Math.floor(y) * (w - 1) + vc - 1]);
+        options.sort((a, b) => a[0] - b[0]);
+        return options.length && options[0][0] < EDGE_REACH ? options[0][1] : -1;
+    };
+
+    // なぞり：今いる点が、最後の点と同じ行・列なら、間の辺をまとめて足す。1つ前の点に戻ったら、最後の辺を外す
+    const extend = (to) => {
+        const path = stroke.vertices;
+        const last = path[path.length - 1];
+        if (to.x === last.x && to.y === last.y) return false;
+        if (path.length >= 2 && to.x === path[path.length - 2].x && to.y === path[path.length - 2].y) {
+            path.pop();
+            stroke.edges.pop();
+            return true;
+        }
+        if (last.x !== to.x && last.y !== to.y) return false;
+        const dx = Math.sign(to.x - last.x);
+        const dy = Math.sign(to.y - last.y);
+        let changed = false;
+        for (let at = last; at.x !== to.x || at.y !== to.y;) {
+            const next = { x: at.x + dx, y: at.y + dy };
+            const edge = edgeBetween(puzzle, at.x, at.y, next.x, next.y);
+            if (edge < 0 || stroke.edges.includes(edge)) break;
+            if (!stroke.edges.length) stroke.value = state.edges.includes(edge) ? 0 : 1;
+            stroke.edges.push(edge);
+            path.push(next);
+            at = next;
+            changed = true;
+        }
+        return changed;
+    };
+
+    board.addEventListener('pointerdown', (event) => {
+        if (readOnly || decoration.solved || event.button > 0) return;
+        const [x, y] = toBoard(event);
+        event.preventDefault();
+        board.setPointerCapture?.(event.pointerId);
+        const { x: vx, y: vy } = vertexAt(x, y);
+        stroke = { x, y, vertices: [{ x: vx, y: vy }], edges: [], value: 1, dragging: false };
+    });
+    board.addEventListener('pointermove', (event) => {
+        if (!stroke) return;
+        const [x, y] = toBoard(event);
+        if (!stroke.dragging && Math.hypot(x - stroke.x, y - stroke.y) < 0.4) return;
+        stroke.dragging = true;
+        const vertex = vertexAt(x, y);
+        if (vertex.d < VERTEX_REACH && extend(vertex)) paint();
+    });
+    const finish = (event) => {
+        if (!stroke) return;
+        const { edges, value, dragging, x, y } = stroke;
+        stroke = null;
+        if (edges.length) {
+            paint();
+            onInput({ edges: edges.slice(), value });
+            return;
+        }
+        if (!dragging && event.type === 'pointerup') {
+            const edge = edgeAt(x, y);
+            if (edge >= 0) onInput({ edges: [edge], value: state.edges.includes(edge) ? 0 : 1 });
+        }
+        paint();
+    };
+    board.addEventListener('pointerup', finish);
+    board.addEventListener('pointercancel', finish);
+
+    paint();
+    return {
+        update(next, options = {}) {
+            // 新しくできた領域は、軽くはねて現れる
+            const okKey = (edges) => new Set(regionsOf(puzzle, edges).regions.filter(region => regionOk(puzzle, region)).map(region => Math.min(...region.cells)));
+            const before = okKey(state.edges);
+            state = next;
+            decoration = options;
+            paint();
+            if (!options.solved) {
+                [...doneLayer.children].forEach(node => {
+                    if (before.has(Number(node.getAttribute('data-first')))) return;
+                    node.style.transformBox = 'fill-box';
+                    node.style.transformOrigin = 'center';
+                    Motion.popIn(node, { duration: 220 });
+                });
+            }
+        },
+        destroy() {
+            stopObserving();
+            root.remove();
+        }
+    };
+}

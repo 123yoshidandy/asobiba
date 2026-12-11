@@ -1,0 +1,8 @@
+/* ダブルチョコの色（共通の css/style.css の変数を上書きする）：ミルクチョコの地に、チョコレート色の差し色 */
+:root {
+    --paper: #f3ebe3;
+    --line: #dccbbb;
+    --accent: #7a4a2b;
+    --accent-strong: #55311a;
+    --accent-soft: rgba(122, 74, 43, .13);
+}
