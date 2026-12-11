@@ -504,9 +504,6 @@ dialog h2:focus-visible { outline: none; }
    タイトル画面だけに置く。ホーム画面に置いたアプリとして開いたときは、一覧へ移ると外のページになるので隠す */
 .portal-link { display: inline-flex; align-items: center; min-height: 44px; }
 .portal-link:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; border-radius: 6px; }
-@media (display-mode: standalone), (display-mode: fullscreen) {
-    .portal-link { display: none; }
-}
 
 /* ヒントのおすすめ */
 .btn.recommended, .die.recommended { box-shadow: 0 0 0 2px #7fe8ff, 0 0 12px rgba(127, 232, 255, .6); }

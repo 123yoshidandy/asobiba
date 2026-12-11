@@ -134,9 +134,6 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .portal-link, .title-tools .icon-btn { width: 44px; height: 44px; }
 .portal-link { position: absolute; top: 6px; left: 8px; }
 .title-tools { position: absolute; top: 6px; right: 8px; display: flex; gap: 8px; }
-@media (display-mode: standalone), (display-mode: fullscreen) {
-    .portal-link { display: none; }
-}
 /* 横持ちなど高さの低い画面では、タイトルが画面より長くなり、上の帯が流れて見えなくなる。固定して、スクロールなしで押せるようにする（#75） */
 @media (max-height: 600px) {
     .portal-link, .title-tools {
@@ -266,4 +263,12 @@ dialog h2:focus-visible { outline: none; }
     #screen-title .subtitle { margin: -2px 0 4px; }
     #screen-title .setup { flex-direction: row; flex-wrap: wrap; justify-content: center; max-width: 720px; gap: 6px 12px; }
     #screen-title .setup > .buttons { flex-basis: 100%; justify-content: center; margin: 0; }
+}
+
+/* タイトル画面の要望・不具合。一覧に戻る（.portal-link）の隣の角に置く */
+.portal-link + .feedback-link { position: absolute; top: 6px; left: calc(8px + 48px); }
+
+/* 横持ちなど高さの低い画面：一覧に戻る（.portal-link）と同じく、タイトル画面の要望・不具合も角に固定する */
+@media (max-height: 600px) {
+    .portal-link + .feedback-link { position: fixed; top: calc(6px + env(safe-area-inset-top, 0px)); left: calc(calc(8px + env(safe-area-inset-left, 0px)) + 48px); z-index: 30; }
 }

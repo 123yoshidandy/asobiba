@@ -897,11 +897,6 @@ body.in-room .solo-only {
     border-radius: 6px;
 }
 
-@media (display-mode: standalone), (display-mode: fullscreen) {
-    .portal-link {
-        display: none;
-    }
-}
 
 /* 部屋の画面 */
 #online-entry {

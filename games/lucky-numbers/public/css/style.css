@@ -1440,8 +1440,7 @@ button.link {
     }
 }
 
-/* ゲーム一覧へのリンク。開始画面の「遊び方を見る」の隣に置く。
-   ホーム画面に置いたアプリとして開いたときは、一覧へ移ると外のページになるので隠す */
+/* ゲーム一覧へのリンク。開始画面の「遊び方を見る」の隣に置く。 */
 .footer-links {
     display: flex;
     align-items: center;
@@ -1465,11 +1464,6 @@ button.link {
     border-radius: 6px;
 }
 
-@media (display-mode: standalone), (display-mode: fullscreen) {
-    .portal-link {
-        display: none;
-    }
-}
 
 /* ヒント（おすすめの手） */
 #hint:disabled { opacity: .35; cursor: default; }

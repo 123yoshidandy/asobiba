@@ -302,9 +302,6 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .title-links { display: flex; align-items: center; justify-content: center; gap: 8px; }
 .portal-link { display: inline-flex; align-items: center; min-height: 44px; }
 .portal-link:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; border-radius: 6px; }
-@media (display-mode: standalone), (display-mode: fullscreen) {
-    .portal-link { display: none; }
-}
 
 /* サウンドの ON/OFF（js/music.js） */
 .sound-toggle[aria-pressed="false"] { opacity: .5; text-decoration: line-through; }

@@ -1872,8 +1872,7 @@ dialog::backdrop {
     }
 }
 
-/* ゲーム一覧へのリンク。開始画面の左上（盤の絵の外側）に置く。
-   ホーム画面に置いたアプリとして開いたときは、一覧へ移ると外のページになるので隠す */
+/* ゲーム一覧へのリンク。開始画面の左上（盤の絵の外側）に置く。 */
 .title-screen {
     position: relative;
 }
@@ -1901,13 +1900,11 @@ dialog::backdrop {
     border-radius: 6px;
 }
 
-@media (display-mode: standalone), (display-mode: fullscreen) {
-    .portal-link {
-        display: none;
-    }
-}
 
 /* BGM の ON/OFF（js/music.js） */
 .sound-toggle[aria-pressed="false"] { opacity: .5; text-decoration: line-through; }
 .sound-toggle[aria-pressed="true"] .sound-off { display: none; }
 .sound-toggle svg { fill: none; stroke: currentColor; }
+
+/* タイトル画面の要望・不具合。一覧に戻る（.portal-link）の隣の角に置く */
+.portal-link + .feedback-link { position: absolute; top: max(4px, env(safe-area-inset-top)); left: calc(max(8px, env(safe-area-inset-left)) + 48px); z-index: 1; }

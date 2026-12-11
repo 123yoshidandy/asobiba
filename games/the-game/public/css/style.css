@@ -189,8 +189,7 @@ button { font: inherit; color: inherit; touch-action: manipulation; }
 .title-buttons .btn { min-width: 128px; }
 .title-help { position: absolute; top: calc(env(safe-area-inset-top) + 4px); right: 6px; z-index: 1; width: 44px; height: 44px; }
 .title-inner .sound-toggle { min-height: 44px; }
-/* ゲーム一覧へのリンク。遊び方と向かい合う左上に置く。
-   ホーム画面に置いたアプリとして開いたときは、一覧へ移ると外のページになるので隠す */
+/* ゲーム一覧へのリンク。遊び方と向かい合う左上に置く。 */
 .portal-link {
     position: absolute;
     top: calc(env(safe-area-inset-top) + 4px);
@@ -208,9 +207,6 @@ button { font: inherit; color: inherit; touch-action: manipulation; }
 }
 .portal-link:active { background: rgba(255, 255, 255, 0.1); }
 .portal-link:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
-@media (display-mode: standalone), (display-mode: fullscreen) {
-    .portal-link { display: none; }
-}
 
 @media (max-height: 640px) {
     .logo { font-size: 44px; }
@@ -511,3 +507,6 @@ dialog.sheet::backdrop { background: rgba(4, 6, 16, 0.7); }
     .hand-card { transition: none; }
     .btn { transition: none; }
 }
+
+/* タイトル画面の要望・不具合。一覧に戻る（.portal-link）の隣の角に置く */
+.portal-link + .feedback-link { position: absolute; top: calc(env(safe-area-inset-top) + 4px); left: calc(8px + 48px); z-index: 1; }

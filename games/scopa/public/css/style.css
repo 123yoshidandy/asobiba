@@ -456,9 +456,6 @@ dialog h2:focus-visible { outline: none; }
 }
 .portal-link:active { background: rgba(255, 255, 255, .16); }
 .portal-link:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
-@media (display-mode: standalone), (display-mode: fullscreen) {
-    .portal-link { display: none; }
-}
 
 /* サウンドの ON/OFF（js/music.js） */
 .sound-toggle[aria-pressed="false"] { opacity: .5; }
@@ -472,3 +469,6 @@ dialog h2:focus-visible { outline: none; }
 /* 動きの速さが「なし」のとき（動きを減らす設定のときも）は、CSS の動きも止める（js/motion/motion.js） */
 :root[data-motion="off"] *, :root[data-motion="off"] *::before, :root[data-motion="off"] *::after { animation: none !important; transition: none !important; }
 :root[data-motion="off"] .banner.show { opacity: 1; transform: translate(-50%, -50%); }
+
+/* タイトル画面の要望・不具合。一覧に戻る（.portal-link）の隣の角に置く */
+.portal-link + .feedback-link { position: absolute; top: 6px; left: calc(8px + 120px); z-index: 2; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; }

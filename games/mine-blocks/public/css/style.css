@@ -1964,11 +1964,6 @@ body.is-top {
     border-radius: 6px;
 }
 
-@media (display-mode: standalone), (display-mode: fullscreen) {
-    .portal-link {
-        display: none;
-    }
-}
 
 .top-share.copied {
     color: #6ee7b7;

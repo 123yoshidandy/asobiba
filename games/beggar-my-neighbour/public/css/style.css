@@ -367,8 +367,7 @@ dialog h2:focus-visible { outline: none; }
 }
 
 /* ---- ゲーム一覧へのリンク ----
-   タイトル画面の左上に置く。高さの低い横持ちでは、タイトルが画面より長くなっても見えるように、画面の左上に固定する
-   ホーム画面に置いたアプリとして開いたときは、一覧へ移ると外のページになるので隠す */
+   タイトル画面の左上に置く。高さの低い横持ちでは、タイトルが画面より長くなっても見えるように、画面の左上に固定する */
 .title-links { display: flex; align-items: center; justify-content: center; gap: 12px; }
 #screen-title { position: relative; }
 .portal-link {
@@ -391,9 +390,6 @@ dialog h2:focus-visible { outline: none; }
 @media (max-height: 500px) {
     .portal-link { position: fixed; top: calc(6px + env(safe-area-inset-top)); left: calc(8px + env(safe-area-inset-left)); }
 }
-@media (display-mode: standalone), (display-mode: fullscreen) {
-    .portal-link { display: none; }
-}
 
 /* サウンドの ON/OFF（js/music.js） */
 .sound-toggle[aria-pressed="false"] { opacity: .5; }
@@ -406,3 +402,6 @@ dialog h2:focus-visible { outline: none; }
 /* タイトルのボタンは、指で押しやすい大きさに */
 .title-links .icon-btn { width: 44px; height: 44px; }
 
+
+/* タイトル画面の要望・不具合。一覧に戻る（.portal-link）の隣の角に置く */
+.portal-link + .feedback-link { position: absolute; top: 6px; left: calc(8px + 120px); z-index: 5; }

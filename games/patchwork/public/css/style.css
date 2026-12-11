@@ -142,8 +142,7 @@ button { font: inherit; color: inherit; touch-action: manipulation; }
 .title-buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 4px; }
 .title-buttons .btn { min-width: 120px; }
 .title-help { position: absolute; top: 8px; right: 8px; }
-/* ゲーム一覧へのリンク。遊び方と向かい合う左上に置く。
-   ホーム画面に置いたアプリとして開いたときは、一覧へ移ると外のページになるので隠す */
+/* ゲーム一覧へのリンク。遊び方と向かい合う左上に置く。 */
 .portal-link {
     position: absolute;
     top: 6px;
@@ -160,9 +159,6 @@ button { font: inherit; color: inherit; touch-action: manipulation; }
 }
 .portal-link:active { background: rgba(255, 255, 255, 0.1); }
 .portal-link:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
-@media (display-mode: standalone), (display-mode: fullscreen) {
-    .portal-link { display: none; }
-}
 
 
 /* ===== プレイ中 ===== */
@@ -432,3 +428,6 @@ body.landscape .me-head { width: calc(var(--q) * 9 + 2px); }
 #quilt rect.suggested { outline: none; fill: #f5c542; stroke: #b8860b; stroke-width: 2; }
 .log-list { margin: 0; padding: 0 0 0 1.4em; max-height: 55vh; overflow-y: auto; font-size: 14px; line-height: 1.6; color: #24403d; }
 .log-list .empty { list-style: none; color: #6b7f7c; }
+
+/* タイトル画面の要望・不具合。一覧に戻る（.portal-link）の隣の角に置く */
+.portal-link + .feedback-link { position: absolute; top: 6px; left: calc(8px + 48px); }

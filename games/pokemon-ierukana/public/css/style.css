@@ -254,12 +254,6 @@ button {
     border-radius: 6px;
 }
 
-/* ホーム画面に置いたアプリとして開いたときは、一覧へ移ると外のページになるので隠す */
-@media (display-mode: standalone), (display-mode: fullscreen) {
-    .portal-link {
-        display: none;
-    }
-}
 
 /* ---- ゲーム画面 ---- */
 

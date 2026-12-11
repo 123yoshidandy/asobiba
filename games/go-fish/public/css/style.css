@@ -438,9 +438,6 @@ dialog h2:focus-visible { outline: none; }
 .portal-link:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 .title-tools { position: absolute; top: calc(6px + env(safe-area-inset-top, 0px)); right: calc(8px + env(safe-area-inset-right, 0px)); z-index: 30; display: flex; gap: 6px; }
 .title-tools .icon-btn { width: 44px; height: 44px; }
-@media (display-mode: standalone), (display-mode: fullscreen) {
-    .portal-link { display: none; }
-}
 /* 横持ちなど高さの低い画面では、タイトルが画面より長くなっても、左上に固定して、スクロールなしで押せるようにする（#75） */
 @media (max-height: 600px) {
     .portal-link { position: fixed; backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }
@@ -465,3 +462,6 @@ dialog h2:focus-visible { outline: none; }
 .pic .book { min-width: 28px; font-size: 15px; line-height: 26px; border-radius: 7px; }
 .fish { display: block; width: 30px; height: 18px; }
 .pic .fish.pic-fish { width: 44px; height: 26px; }
+
+/* タイトル画面の要望・不具合。一覧に戻る（.portal-link）の隣の角に置く */
+.portal-link + .feedback-link { position: absolute; top: calc(6px + env(safe-area-inset-top, 0px)); left: calc(calc(8px + env(safe-area-inset-left, 0px)) + 120px); z-index: 30; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; }

@@ -261,9 +261,6 @@ dialog h2:focus-visible { outline: none; }
 }
 .portal-link:active { background: rgba(255, 255, 255, .16); }
 .portal-link:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
-@media (display-mode: standalone), (display-mode: fullscreen) {
-    .portal-link { display: none; }
-}
 .title-links { display: flex; align-items: center; justify-content: center; gap: 12px; }
 .title-links .icon-btn { width: 44px; height: 44px; }
 
@@ -282,3 +279,6 @@ dialog h2:focus-visible { outline: none; }
     #screen-title .setup { flex-direction: row; flex-wrap: wrap; justify-content: center; max-width: 720px; gap: 6px 12px; }
     #screen-title .setup > .buttons, #screen-title .setup > .title-links, #screen-title .setup > p { flex-basis: 100%; justify-content: center; margin: 0; }
 }
+
+/* タイトル画面の要望・不具合。一覧に戻る（.portal-link）の隣の角に置く */
+.portal-link + .feedback-link { position: fixed; top: calc(6px + env(safe-area-inset-top, 0px)); left: calc(calc(8px + env(safe-area-inset-left, 0px)) + 120px); z-index: 30; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; }

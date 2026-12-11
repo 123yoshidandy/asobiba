@@ -2519,11 +2519,6 @@ button.primary.online {
     border-radius: 6px;
 }
 
-@media (display-mode: standalone), (display-mode: fullscreen) {
-    .portal-link {
-        display: none;
-    }
-}
 
 /* ===== 遊び方 ===== */
 

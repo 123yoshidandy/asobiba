@@ -351,3 +351,8 @@ dialog h2:focus-visible { outline: none; }
         -webkit-backdrop-filter: blur(4px);
     }
 }
+
+/* 横持ちなど高さの低い画面：一覧に戻る（.portal-link）と同じく、タイトル画面の要望・不具合も角に固定する */
+@media (max-height: 600px) {
+    .portal-link + .feedback-link { position: fixed; top: calc(6px + env(safe-area-inset-top, 0px)); left: calc(calc(8px + env(safe-area-inset-left, 0px)) + 48px); z-index: 30; }
+}

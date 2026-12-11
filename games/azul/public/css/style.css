@@ -222,8 +222,7 @@ button {
     top: 8px;
     right: 8px;
 }
-/* ゲーム一覧へのリンク。遊び方と向かい合う左上に置く。
-   ホーム画面に置いたアプリとして開いたときは、一覧へ移ると外のページになるので隠す */
+/* ゲーム一覧へのリンク。遊び方と向かい合う左上に置く。 */
 .portal-link {
     position: absolute;
     top: 6px;
@@ -240,9 +239,6 @@ button {
 }
 .portal-link:active { background: rgba(255, 255, 255, 0.1); }
 .portal-link:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
-@media (display-mode: standalone), (display-mode: fullscreen) {
-    .portal-link { display: none; }
-}
 
 
 @media (max-height: 600px) {
@@ -786,3 +782,6 @@ body.landscape #my-board { grid-column: 2; grid-row: 1 / span 2; align-self: cen
 .log-list { margin: 8px 0 12px; padding-left: 1.6em; font-size: 13px; line-height: 1.6; }
 .line.recommended, .floor.recommended { outline: 3px solid #fff8d6; outline-offset: 1px; border-radius: 6px; box-shadow: 0 0 0 5px rgba(255, 214, 102, .55), 0 0 14px 4px rgba(255, 214, 102, .75); }
 #log { width: min(360px, calc(100vw - 24px)); }
+
+/* タイトル画面の要望・不具合。一覧に戻る（.portal-link）の隣の角に置く */
+.portal-link + .feedback-link { position: absolute; top: 6px; left: calc(8px + 48px); }

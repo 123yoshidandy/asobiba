@@ -392,9 +392,6 @@ dialog h2:focus-visible { outline: none; }
 .title-links { display: flex; align-items: center; justify-content: center; gap: 12px; }
 .portal-link { display: inline-flex; align-items: center; min-height: 44px; }
 .portal-link:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; border-radius: 6px; }
-@media (display-mode: standalone), (display-mode: fullscreen) {
-    .portal-link { display: none; }
-}
 
 /* BGM の ON/OFF（js/music.js）。上の帯は両端と真ん中に散らす並べ方なので、BGM は遊び方の左に寄せて置く */
 .topbar > .round-info { margin: 0 auto; }
