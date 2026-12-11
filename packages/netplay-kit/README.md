@@ -1,6 +1,6 @@
 # netplay-kit
 
-web-games のオンライン対戦のあるゲームに共通の、オンライン対戦の部屋の仕組み（版は `package.json` の `version`、今は 1.21.0）。全体の構成と決まりは [docs/online.md](../../docs/online.md)。この README は、部品そのものの仕様（ゲームの定義・`ctx`・メッセージ・NetplayClient・同期）を書く。
+web-games のオンライン対戦のあるゲームに共通の、オンライン対戦の部屋の仕組み（版は `package.json` の `version`、今は 1.23.0）。全体の構成と決まりは [docs/online.md](../../docs/online.md)。この README は、部品そのものの仕様（ゲームの定義・`ctx`・メッセージ・NetplayClient・同期）を書く。
 
 - 部屋の作成・参加・再接続・退出・ホストの引き継ぎ・開始・再戦・CPU・スタンプ・接続の生存確認を、ゲームに共通の部品として持つ
 - ゲームの中身は「ゲームの定義」として外から差し込む（共通部品からゲームのコードは import しない）
@@ -54,6 +54,7 @@ export default {
     maxNameLength: 12,
     roomTtlSeconds: 172800,   // 部屋は最後の操作からこの秒数で消える（既定 2日）
     maxCpuSteps: 1000,        // CPU が止まらなくなったときの安全装置
+    disconnectGraceMs: 30000, // 対戦中に切断した席を、残った人が CPU に替えられるようになるまでの時間（ミリ秒。Infinity で替えられなくする。「切断した席」の節を参照）
     maxSpectators: 0,         // 観戦者の上限（つながっている人の数。既定 0 で観戦なし）。「観戦」の節を参照
     maxMessageLength: 8192,   // 端末から受け付けるメッセージの大きさの上限（JSON の文字数）
     perfectInformation: false, // 隠れた情報も先の乱数もないゲーム（先手を決めるだけなど）なら true。部屋の処理は見ない。test-kit の testOnline が、ビューにシードがあっても落とさなくなる
@@ -109,6 +110,7 @@ export default {
     },
 
     // 対戦中に参加者がいなくなった（reason: 'left' 退出 / 'disconnected' 切断）。何もしなければ ctx.ignore()
+    // reason: 'left' は退出、'disconnected' は切断。切断から disconnectGraceMs がたって、残った人が「CPU に替える」を選んだ席にも reason: 'left'（と takeover: true）で届く
     onPlayerGone(ctx, { seat, reason }) {},
     // 対戦中に新しい人が参加した（joinMidGame: true のとき）
     onJoin(ctx, { seat }) {},
@@ -222,6 +224,7 @@ export default {
 | `start` / `ready` `{ ready }` / `backToLobby` | 開始・再戦の準備・ロビーに戻る |
 | `setSettings` `{ settings }` / `addCpu` / `removeCpu` `{ seat }` | ロビーの操作（ホストだけ） |
 | `stamp` `{ stamp }` | スタンプを全員（観戦者も）に送る（保存しない） |
+| `takeoverSeat` `{ seat }` | 切断したまま戻らない席を CPU に替える（1.23.0。部屋にいる参加者なら誰でも。「切断した席」の節） |
 | それ以外 | ゲームの定義の `actions`（対戦中の操作には `matchId` を付ける） |
 
 ### サーバー → 端末（`type`）
@@ -229,10 +232,10 @@ export default {
 | type | 内容 |
 | --- | --- |
 | `joined` | `{ roomCode, seat, token, playerId, spectator? }` 部屋に入った（再接続の情報として保存する）。観戦者は `seat: null`・`spectator: true` |
-| `lobby` | `{ roomCode, status, public, matchId, hostSeat, rematch, settings, players, spectators, seat, spectator? }` 部屋の状態。対戦中も、参加者・観戦者が変わるたびに届く。`seat` は受け取る人の今の席（観戦者は `null` で、`spectator: true`） |
+| `lobby` | `{ roomCode, status, public, matchId, hostSeat, rematch, settings, players, spectators, seat, spectator?, disconnectGraceMs, takeoverable }` 部屋の状態。対戦中も、参加者・観戦者が変わるたびに届く。`seat` は受け取る人の今の席（観戦者は `null` で、`spectator: true`） |
 | `state` | `{ matchId, since, history?, view, cpu? }` 自分のビュー（観戦者には `spectatorView` のビュー）。`since` はビューを作った mark（なければ null）。`history` は、ビューの `logs`・`events` のうち定義が since で切っている（新しい分だけを運ぶ）配列の名前（1.11.0） |
 | `rooms` | `{ spectate, rooms: [{ roomCode, hostName, players, maxPlayers, settings, createdAt, spectators?, maxSpectators? }] }` 入れる公開の部屋の一覧（`listRooms` の返事）。観戦の一覧には `spectators`・`maxSpectators` が付く |
-| `error` | `{ message, code }`（`room_not_found`・`not_member`・`room_full`・`already_started`・`not_host`・`not_enough_players`・`cannot_start`・`rejected`・`busy`・`invalid`・`spectator`・`spectate_unavailable`・`spectators_full`） |
+| `error` | `{ message, code }`（`room_not_found`・`not_member`・`room_full`・`already_started`・`not_host`・`not_enough_players`・`cannot_start`・`rejected`・`busy`・`invalid`・`spectator`・`spectate_unavailable`・`spectators_full`・`takeover_invalid`・`takeover_connected`・`takeover_too_early`・`takeover_done`・`already_in_room`） |
 | `left` / `pong` `{ clientTime }` / `stamp` `{ seat, stamp, spectator? }` | 退出した / ping の返事 / スタンプ（観戦者からは `seat: null` と `spectator: { id, name }`） |
 | それ以外 | ゲーム独自のメッセージ（`ctx.reply` などで送ったもの） |
 
@@ -248,6 +251,15 @@ export default {
   - 同じ版のもの（CPU の手のように1回の保存で送ったビューや、断られた操作の返事）は捨てない
   - 部屋に入り直したら（`joined`）、版を数え直す
 - 送信が API Gateway に断られて、`lobby`・`state` が届かないことがある（pokemon-card-game で、相手の番から自分の番に変わる版88が届かず、両方が相手を待ったまま止まった）。NetplayClient は、部屋にいて `lobby`・`state` が10秒届かなければ、最後に受け取った版を添えて `ping` を送る。部屋のほうが新しければ、再接続と同じ形の `lobby` → `state` が届く
+
+### 切断した席（1.23.0）
+
+切断した人の席は、戻れるように残る。ゲームの `onPlayerGone` は切断では何もしないので（`reason: 'left'` だけ引き継ぐ）、そのままだと残った人はその人の番で止まって待ち続ける。そこで、切断から一定時間たった席を、残った人が CPU に替えられる。
+
+- サーバー：切断した席に `disconnectedAt`（サーバーの時刻）を残す。戻る（token で join）・抜ける・替わると消す。定義の `disconnectGraceMs`（既定 30 秒。`Infinity` で替えられなくする）がたった席が「替えられる席」になる
+- `lobby` に、`disconnectGraceMs`（替えられないゲームは null）と `takeoverable`（今替えられる席の配列。送った時点の値）を足した。`lobby.players[]` の切断中の人には `disconnectedAt` が付く。端末は `disconnectedAt + disconnectGraceMs` と時計のずれ（`net.serverNow()`）から、替えられる時刻を自分で求める（猶予の終わりに lobby は送られない）
+- 操作：`takeoverSeat` `{ seat }`（NetplayClient は `net.takeoverSeat(seat)`）。部屋の参加者なら誰でも送れる（観戦者は `spectator`）。サーバーはその席を「抜けた」（`left: true`）にして、`onPlayerGone(ctx, { seat, reason: 'left', takeover: true })` を呼ぶ。ゲームの定義は変えなくてよい（今の引き継ぎがそのまま働く）。猶予の前・つながっている席・すでに替わった席・CPU・範囲外・対戦中でない部屋は、`takeover_too_early`・`takeover_connected`・`takeover_done`・`takeover_invalid` で断る。替わった人は、戻れない（退出と同じ）
+- 画面：NetplayLobby が、対戦中に切断した席が猶予を過ぎたら、小さな通知「〇〇さんの接続が切れています［CPUに替える］［待つ］」を出す（`.netplay-takeover`。ゲームの HTML は要らない）。［待つ］で閉じたら、その席がまた切れるまで出さない。観戦者・自分が切れているとき・オンラインでない対戦（NetplayLobby が動かない）では出ない
 
 ### 部屋の状態の players
 
@@ -339,6 +351,9 @@ web-games では、全ゲームを1つの WebSocket の API・Lambda・テーブ
 - 1.19.0：ゲームごとに最後に遊んだ時刻 `t|<ゲーム>`（結果を受け付けたときのサーバーの時計、ミリ秒）を残し、`GET /stats` の `games.<ゲーム>.lastPlayedAt` で返す（それより前の記録だけなら null）。入口のページの「最近遊んだゲーム」が使う。サーバーだけの変更で、ゲームへの同期は要らない
 - 1.20.0：遊んだ履歴（`play-history.js`）。受け付けた結果1つにつき、人ごとに1件を別のテーブル（`pk` = `USER#<名前>`、`sk` = `<13桁の時刻>#<ゲーム>#<記録の id から作った短い id>`）に残す。`DynamoStatsStore(table, client, { historyTableName })`（`handler.js`・`server/src` は環境変数 `HISTORY_TABLE_NAME`）が、数を足せたとき（＝初めての記録だけ）に Put する。トランザクションには入れないので、履歴が書けなくても数は失わない（ログに `history_failed`）。`createStatsHandler` は保存先が `history`・`historySummary` を持てば `GET /history?name=&from=&to=&cursor=&limit=`（新しい順、続きは `cursor`）と `GET /history/summary?name=&by=month|day&from=&to=`（日本時間の月・日ごと、ゲームごとの回数。サーバーで数える）を受ける。`MemoryStatsStore` も持つ。`POST /results` の本文の `players`・`cpus` は任意。サーバーだけの変更で、ゲームへの同期は要らない
 - 1.21.0：`netplay-lobby.js` に `loadDeployedServerUrl`・`createServerUrlGetter(game)` を足した。配備先の URL を、各ゲームの `online-config.js` に書かず、サイトの直下の `online-url.js`（`globalThis.DEPLOYED_SERVER_URL`）から、`js/netplay/` の3つ上として読む。手元（localhost・`file:`）と `?server=` のときは読まず、なくても止まらない。ゲームへの同期が要る
+- 1.22.0：ロビー（`netplay-lobby.js`）の並びを入れ替えた。「CPUを追加」は参加者の一覧の直下（全幅の1行）、「ゲーム開始」は設定の下に1つだけ、「別のゲームで遊ぶ」は開始の下（部屋を出るの上）。CPU を足す対象（一覧）の隣、よく使う操作ほど上、というふうに寄せた。DOM の `data-act`・`data-ref` は変えず、`data-ref="cpu-row"` を足しただけ。ゲームへの同期が要る
+- 1.23.0：切断したまま戻らない席を、残った人が CPU に替えられるようにした（「切断した席」の節）。サーバー：`takeoverSeat`・席の `disconnectedAt`・定義の `disconnectGraceMs`、`lobby` に `disconnectGraceMs`・`takeoverable`・`players[].disconnectedAt`（足しただけで、既存の項目は変えない）。画面：NetplayLobby の通知、`net.takeoverSeat(seat)`、接続が切れているときの `net.leave()` は、つなぎ直して token で参加し直してから退出を送る（届くまで参加情報を消さない。3回続けて失敗したら、これまでどおり消して閉じる）。ゲームの定義の変更は要らない。ゲームへの同期が要る
+- 1.23.0（続き）：取りこぼしの修正（通信の形は変えない）。サーバー：すでに部屋にいる接続が `create`・別の部屋への `join` を送ると、先に前の部屋を出る（同じ部屋へ token なしで `join` すると `already_in_room`）／切断の片付けが保存のぶつかりで終わらなかったときは `disconnect_conflict` のログを残す／送信が 410 で失敗した接続は、その操作のあとで切断と同じ片付けをする。画面：`NetplayClient.dispose()`（つなぎ直し・タイマー・`visibilitychange` を止める。参加情報は残す）を `NetplayLobby.close()` が呼ぶ／つなぎ直しの間隔は失敗のたびに倍（最大30秒）。tools/chrome.mjs：DevTools の要求に30秒の上限、ソケットが閉じたら待っている要求を reject。ゲームへの同期が要る
 - HTTP API：`stats-handler.js`（`GET /stats?name=`・`POST /results`）。`startMultiDevServer` は同じポートの HTTP で、メモリの保存先で受け持つ
 - 画面：`client/user-stats.js`（ログイン・ローカル対戦の結果の待ち行列と送り直し・記録の読み込み）。デプロイしたら `DEPLOYED_STATS_URL` に API の URL を書いて同期する
 

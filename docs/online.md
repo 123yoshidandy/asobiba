@@ -84,6 +84,8 @@ onPlayerGone(ctx, { seat, reason }) {
 }
 ```
 
+- 切断したまま戻らない席は、切断から30秒（定義の `disconnectGraceMs`）たつと、残った人が画面の通知「CPUに替える」で替えられる。サーバーはその席を `reason: 'left'`（と `takeover: true`）で `onPlayerGone` に渡すので、ゲームは上の書き方のままでよい（切断で何もしない書き方を変えない）。仕様は netplay-kit の README の「切断した席」
+
 - `persist` が `isCPU` を保存していること、ルールが `isCPU` を見ていないこと（記録の再現がずれない）を確かめる
 - 代行の操作も記録する（dominion は `proxy` という操作で、記録に残す）。端末から `proxy` を送れないようにする
 - 対戦の抜け方の扱いはゲームごと。負けにするゲームは、確認の文にそう書く
