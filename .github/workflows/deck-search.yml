@@ -31,6 +31,8 @@ concurrency:
 
 jobs:
   search:
+    # 結果を main に push するので、main 以外のブランチで手動実行したときは動かさない（そのブランチのコミットが main に入るのを防ぐ）
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
