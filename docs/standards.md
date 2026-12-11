@@ -24,7 +24,7 @@ web-games のゲームは、作った時期と作りがまちまちで、同じ�
 ```
 
 - `skip`：当てはまらない項目の id と、その理由。理由の文字列は必ず書く（空や文字列でないものは誤りとして `--check` で落とす）
-- `orientation`：縦横どちらでも遊べるゲームが、`"any"` と書く。manifest の `orientation`（portrait / landscape）の代わりになる。縦か横に決まるなら manifest に書き、ここには書かない
+- `orientation`：`"any"` だけ書ける。manifest の `orientation` が `any` なら要らない（manifest が `any` のゲームは、書かなくても標準の `orientation` を満たす）。主に遊ぶ向きは、ここではなく `layoutCheck.orientation`（下の「標準の id で見つからないゲームの手がかり」）に書く。縦に固定するなら manifest に `portrait` と書く
 - 決めた欄（`skip`・`orientation`）以外や、標準にない項目の id は誤りとして落とす
 - 足りないものを隠すために宣言しない。「作っていない」は ✗ のままにして直す
 - `requires` のある項目（下の表の「判定の方法」に「◯◯ が n/a なら n/a」と書いたもの）は、もとの項目を宣言すれば自動で n/a になる。たとえば `cpu` を宣言すれば、`cpu-level`・`cpu-rng`・`cpu-match` も n/a になる
@@ -47,16 +47,16 @@ web-games のゲームは、作った時期と作りがまちまちで、同じ�
 | # | id | 名前 | 分類 | 段階 | 定義 | 判定の方法 |
 |--:|---|---|---|---|---|---|
 | 1 | manifest | manifest の必須項目 | PWA | 必須 | `manifest.webmanifest` に name・short_name・start_url・scope・display・background_color・theme_color・lang と、192・512（any）・maskable のアイコンがある | manifest を JSON で読む |
-| 2 | orientation | 向きの宣言 | スマホ | 必須 | 縦向き・横向き・どちらでもよい、のどれかを宣言している | manifest の `orientation` が portrait・landscape・any か、`standards.orientation` が `"any"` |
+| 2 | orientation | 向きの宣言 | スマホ | 必須 | 縦向き・横向き・どちらでもよい、のどれかを宣言している。今の方針は manifest が `any`（縦横どちらでも遊べる） | manifest の `orientation` が portrait・landscape・any か、`standards.orientation` が `"any"` |
 | 3 | icons | アイコン一式 | PWA | 必須 | `favicon.svg`・`favicon.png`・`apple-touch-icon.png`・`icon-192.png`・`icon-512.png`・`icon-maskable-512.png` が `<公開>` の直下にあり、index.html が読む | ファイルの有無と `rel="apple-touch-icon"`・`rel="manifest"`。大きさは describePwa が見る |
 | 4 | sw | service worker の先読み | PWA | 必須 | `sw.js` に `const CACHE` と `const PRECACHE` があり、先読みのファイルがすべてあり、`js/` の下の JS（netplay-kit の写しを除く。音のエンジンと曲は含む）をすべて先読みする | `sw.js` の正規表現とファイルの有無。キャッシュの名前の重なりと、ほかのゲームのキャッシュを消さないことは check-games.mjs が見る |
 | 5 | sw-register | service worker の登録 | PWA | 必須 | 起動のときに service worker を登録する | JS・HTML の `serviceWorker.register` |
 | 6 | pwa-test | PWA のテスト | 品質 | 必須 | テストで `describePwa`（packages/test-kit）を呼び、すべての検査を通す | テストの `describePwa` があり、`pending: [...]`（まだ満たさない検査を it.todo にする）が空。**要統一** |
 | 7 | offline-font | 字体のオフライン | PWA | 推奨 | Google Fonts を読むなら、`sw.js` がその字体をキャッシュする | index.html の `fonts.googleapis` と、sw.js の `FONT_HOSTS`・`fonts.gstatic`。Google Fonts を読まなければ n/a |
-| 8 | portal-link | ゲーム一覧へのリンク | 画面の流れ | 必須 | タイトル画面に `<a class="portal-link" href="../">← ゲーム一覧</a>` がある（JS で作ってもよい）。横持ちなど高さの低い画面でタイトルが画面より長くなっても、スクロールなしで見える（`@media (max-height: …)` で `position: fixed` にして左上に置く。#75） | HTML と JS の `class="…portal-link…"` と `href="../"`。タイトル画面の中にあるかと、見える位置かは見ない（見える位置は、下の手動の確認と、スマホ縦・横の確認で見る） |
+| 8 | portal-link | ゲーム一覧へのリンク | 画面の流れ | 必須 | タイトル画面に `<a class="portal-link" href="../">← ゲーム一覧</a>` がある（JS で作ってもよい）。横持ちなど高さの低い画面でタイトルが画面より長くなっても、スクロールなしで見える（`@media (max-height: …)` で `position: fixed` にして左上に置く。#75）。ホーム画面から開いたとき（`display-mode: standalone`・`fullscreen`）も隠さない。全画面のアプリには戻る手段がほかになく、隠すと一覧に戻れなくなる（#107・#112） | HTML と JS の `class="…portal-link…"` と `href="../"`。タイトル画面の中にあるかと、見える位置かは見ない（見える位置は、下の手動の確認と、スマホ縦・横の確認で見る） |
 | 9 | title | タイトル画面 | 画面の流れ | 必須 | 設定（人数・強さなど）を選んで始める画面がある | `id="screen-title"`、前からの書き方の `id="title-screen"`・`id="screen-setup"`・`id="topScreen"`・`class="title-screen"`・`function showTitle`（HTML と JS）。**要統一** |
 | 10 | help | 遊び方 | 画面の流れ | 必須 | 遊び方を、タイトル画面とプレイ中の両方から開ける | `id="open-help-title"` と `id="open-help-game"` の両方か、「遊び方」「ルール」を含む button・a が2つ以上（HTML と JS）。**要統一** |
-| 11 | feedback | 要望・不具合の報告 | 画面の流れ | 必須 | プレイ中に、要望・不具合のページ（`/feedback/`。GitHub のアカウントなしで送れる。docs/feedback.md）を新しいタブで開けるリンクがある。`?game=<フォルダ名>` でゲームを伝える。mine-blocks のように JS から開く形もよい | HTML・JS に `../feedback/?game=<フォルダ名>` がある |
+| 11 | feedback | 要望・不具合の報告 | 画面の流れ | 必須 | タイトル画面とプレイ中の両方に、要望・不具合のページ（`/feedback/`。GitHub のアカウントなしで送れる。docs/feedback.md）を新しいタブで開けるリンクがある。`?game=<フォルダ名>` でゲームを伝える。mine-blocks のように JS から開く形もよい | HTML・JS に `../feedback/?game=<フォルダ名>` があり、タイトルの `.portal-link` と同じ画面（HTML なら section・main の中、JS で作るなら前後の近く）にも feedback のリンク（`feedback-link`・`id="topFeedback"`）がある。`.portal-link` がないゲームは、リンクがあればよい |
 | 12 | home | タイトルへ戻る | 画面の流れ | 必須 | プレイ中からタイトル画面へ戻れる | `id="home…"`・aria-label の「ホーム」「タイトル」「メニュー」・「ホームに戻る」「タイトルへ」など。**要統一** |
 | 13 | result | 結果と「もう一度」 | 画面の流れ | 推奨 | 終局で結果を出し、同じ設定で再戦できる | 「もう一度」「再戦」「新しい対局」などの文言 |
 | 14 | resume | 続きから | 遊び | 必須 | 途中経過を保存し、タイトル画面から「続きから」で再開できる | 「続きから」の文言 |
@@ -78,11 +78,11 @@ web-games のゲームは、作った時期と作りがまちまちで、同じ�
 | 30 | no-zoom | ズームの無効化 | スマホ | 必須 | ピンチやダブルタップで画面が拡大しない | viewport の `user-scalable=no` と、`gesturestart` の処理 |
 | 31 | touch-css | タッチの CSS | スマホ | 必須 | `touch-action`・`overscroll-behavior`・`dvh` の高さ・`safe-area-inset` の余白を使う。viewport に `viewport-fit=cover` を書く（ないと `env(safe-area-inset-*)` が 0 になる）。ホーム画面から開くと、画面がステータスバーの下まで広がり、上端がぼかされることがある（#6）。上の帯のボタンも、ダイアログ（`max-height` から上下の inset を引き、`top`・`bottom` に inset を入れて、その間で中央に置く）も、inset の内側に置く | CSS と HTML に4つすべてがあるかと、viewport の `viewport-fit=cover`（当たる要素までは見ない） |
 | 32 | reduced-motion | 動きを減らす | スマホ | 推奨 | `prefers-reduced-motion` のとき、動きを止める・減らす | CSS・JS の `prefers-reduced-motion` |
-| 33 | rotate | 縦持ちで横のゲーム | スマホ | ゲームによる | 横向きのゲームを縦持ちのスマホで開いたとき、回して描くか、回転を促す | CSS の `orientation: portrait` か JS の `orientation.lock`。manifest が landscape でなければ n/a |
+| 33 | rotate | 縦持ちで横のゲーム | スマホ | ゲームによる | 横向きのゲームを縦持ちのスマホで開いたとき、回して描くか、回転を促す | CSS の `orientation: portrait` か JS の `orientation.lock`。manifest が landscape でなければ n/a（今は landscape のゲームがなく、全ゲーム n/a。横が主なゲームは manifest が any で、縦の配置を `@media (orientation: portrait)` で出す） |
 | 34 | tests | テスト | 品質 | 必須 | `npm test` が `vitest run` で、テストがある | package.json の `scripts.test` と `test/`・`tests/` のファイル |
 | 35 | cpu-match | CPU 同士の対戦 | 品質 | 推奨 | CPU の強さを勝率で測るスクリプトがある | `scripts/cpu-match.mjs`・`scripts/cpu-sim.mjs`・`tools/cpu-bench.mjs` のどれか。`cpu` が n/a なら n/a。**要統一** |
 | 36 | readme | README の節 | 品質 | 推奨 | README に、遊び方（ルール）・CPU・開発の節がある | `## ` の見出しに「遊び方」「ルール」、「CPU」（`cpu` を宣言したゲームはいらない）、「開発」「テスト」「構成」のどれか。**要統一** |
-| 37 | portal-meta | 入口のページの情報 | 情報 | 必須 | package.json の `portal`（原題・ジャンル・人数・遊ぶ時間・難しさ）がそろっている。遊ぶ時間 `minutes` は、このブラウザ版で1ゲーム（パズルは1問）を遊ぶ分数（`20` か `[20, 30]`。原作の箱の時間から、CPU の手番が速い分を短くする）。難しさ `weight` は 1〜5 の整数（BoardGameGeek の重さを 1.5・2.2・2.9・3.6 で区切って丸める。1・2 がかんたん、3 がふつう、4・5 がむずかしいとして絞り込む） | `scripts/portal/metadata.mjs` の errors がない（check-games.mjs でも落とす）。`minutes`・`weight` は、書き方の誤りは落とし、書いていないものは今は警告だけ（作りかけのゲームがそろったら落とす） |
+| 37 | portal-meta | 入口のページの情報 | 情報 | 必須 | package.json の `portal`（原題・ジャンル・人数・遊ぶ時間・難しさ）がそろっている。遊ぶ時間 `minutes` は、このブラウザ版で1ゲーム（パズルは1問）を遊ぶ分数（`20` か `[20, 30]`。原作の箱の時間から、CPU の手番が速い分を短くする）。難しさ `weight` は 1〜5 の整数（BoardGameGeek の重さを 1.5・2.2・2.9・3.6 で区切って丸める。1・2 がかんたん、3 がふつう、4・5 がむずかしいとして絞り込む）。ジャンル「トランプ」「ボードゲーム以外」は自動で付く（portal.genres には書かない。「ボードゲーム以外」は、ジャンル「ボードゲーム」を持たないゲーム） | `scripts/portal/metadata.mjs` の errors がない（check-games.mjs でも落とす）。`minutes`・`weight` は、書き方の誤りは落とし、書いていないものは今は警告だけ（作りかけのゲームがそろったら落とす） |
 | 38 | storage-prefix | 保存の名前 | 情報 | 必須 | localStorage のキーが「<頭>.<種類>」の形で、頭が1つ | `'<頭>.save'` などの文字列と `PREFIX = '<頭>.'` から頭を集め、1つか。localStorage を使わなければ n/a。ほかのゲームとの重なりは check-games.mjs が見る |
 | 39 | names-match | 名前と色の一致 | 情報 | 推奨 | index.html の title・apple-mobile-web-app-title・theme-color が、manifest の name・short_name・theme_color とそろう | index.html と manifest を比べる（title は name と同じか short_name を含む） |
 | 40 | effects | 効果音 | 音 | 推奨 | ゲームのできごとで、共通の効果音を鳴らす（`packages/sound/README.md` の「共通の効果音」の表と当て方の決まり） | JS に `.play('<共通の効果音の名前>')` がある。独自の音（`js/sound.js`）のゲームは、自前の効果音を認める |
@@ -94,8 +94,8 @@ web-games のゲームは、作った時期と作りがまちまちで、同じ�
 | 項目 | そろえる書き方 | 今認めている書き方 |
 |---|---|---|
 | title | タイトル画面の要素は `id="screen-title"` | `#title-screen`（server なしの6本）・`#screen-setup`（lucky-numbers）・`#topScreen`（mine-blocks）・JS で作る `.title-screen`（dominion）・`showTitle()`（panel-de-pon） |
-| help | 遊び方を開くボタンは、タイトル画面に `id="open-help-title"`、プレイ中に `id="open-help-game"`。遊び方の中身は `id="help"`。節は `h3` で分け、節の入れ物に `data-help-tabs` を付けてタブにする（[help-tabs.md](help-tabs.md)、展開中） | 「遊び方」「ルール」の button・a が2つ以上 |
-| feedback | プレイ中の遊び方ボタンの直後に、`<a class="… feedback-link" href="../feedback/?game=<フォルダ名>" target="_blank" rel="noopener">` を置く | mine-blocks は2つのボタンから JS（`public/js/feedback.js`）で開く。panel-de-pon は `renderer.js` のメニューに書く |
+| help | 遊び方を開くボタンは、タイトル画面に `id="open-help-title"`、プレイ中に `id="open-help-game"`。遊び方の中身は `id="help"`。節は `h3` で分け、節の入れ物に `data-help-tabs` を付けてタブにする（[help-tabs.md](help-tabs.md)） | 「遊び方」「ルール」の button・a が2つ以上 |
+| feedback | タイトルでは `.portal-link`（一覧に戻る）の直後に同じ形のリンクを置く（角に固定のゲームは `.portal-link + .feedback-link` で隣の角に置く）。プレイ中は、遊び方ボタンの直後に、`<a class="… feedback-link" href="../feedback/?game=<フォルダ名>" target="_blank" rel="noopener">` を置く | mine-blocks は2つのボタンから JS（`public/js/feedback.js`）で開く。panel-de-pon は `renderer.js` のメニューに書く |
 | home | プレイ中からタイトルへ戻るボタンは `id="home"`（結果の画面からは `id="result-home"`） | aria-label の「ホーム」など |
 | sound-toggle | 音の ON/OFF のボタンは `<button type="button" class="sound-toggle" aria-pressed="true">` で、押すと `toggleAll()`（タイトル画面は「サウンド」の文字、プレイ中はスピーカーのアイコンに `aria-label="サウンド"`。保存は `<頭>.sound`。`packages/sound/README.md` の「音の ON/OFF」） | 独自の音の3本の、自前の切り替え |
 | pwa-test | `test/pwa.test.js` で `describePwa(公開するフォルダ, { css })` を呼ぶ。CSS の場所が `css/style.css` でなければ `css` で渡す | 同じ（自前の PWA のテストは認めない。`pending` は直すまでの印で、残っている間は ✗） |
@@ -113,7 +113,7 @@ node scripts/standards.mjs --check abalone  # ゲームを指定して確かめ�
 node --test scripts/standards.test.mjs      # 判定と宣言の読み方のテスト
 ```
 
-ゲームを直したら、表も作り直してコミットする。ほかのスクリプトからは `checkRequired(gamesDir, games)`（必須の問題を1行ずつの文の配列で返す）と `evaluateGames(gamesDir, games)` を import して使える。
+表は生成物なので、コミットしない（上の説明のとおり）。ほかのスクリプトからは `checkRequired(gamesDir, games)`（必須の問題を1行ずつの文の配列で返す）と `evaluateGames(gamesDir, games)` を import して使える。
 
 ## 自動では確かめられないもの
 
@@ -147,7 +147,7 @@ node --test scripts/standards.test.mjs      # 判定と宣言の読み方のテ�
 **手元では小さく、CI では全部。** 画面を直したら、直したゲームだけを、ゲームの向きのスマホの大きさで流してから報告する（数秒で終わる）。push のたびに GitHub Actions（`.github/workflows/layout-check.yml`）が、全ゲームを3つの大きさで流す。CI は知らせるだけで、公開（pages.yml）は止めない。
 
 ```bash
-node scripts/layout-check.mjs azul kingdomino              # 指定したゲームを、ゲームの向きのスマホ（縦 390×664 か横 844×390）で
+node scripts/layout-check.mjs azul kingdomino              # 指定したゲームを、主に遊ぶ向きのスマホ（縦 390×664 か横 844×390。向きは layoutCheck.orientation）で
 node scripts/layout-check.mjs azul --sizes all             # スマホ縦・スマホ横・PC（1280×800）で
 node scripts/layout-check.mjs --sizes all                  # 全ゲーム（手元で約 2.5 分）
 node scripts/layout-check.mjs azul --out /tmp/check        # 結果の置き場（省くと一時フォルダ）。results.md・results.json と、NG の画面の PNG
@@ -173,13 +173,13 @@ NG があれば終了コード1。ゲームは本番と同じ `/<ゲーム>/` �
 
 - 押す場所の高さは、24px（WCAG 2.2 の最小）未満を NG、44px（iOS の指針）未満を注意にした。今のゲームの多くが 30〜42px のアイコンのボタンで、それは作りとして認める
 - 一覧へのリンクと BGM の切り替えは、タイトルとプレイ画面に1つずつ置くことが多い。押せるものが1つあれば、ダイアログの裏に隠れたほうは判定しない。重なりも、真ん中が手前に出ている要素とだけ比べる
-- manifest の orientation が portrait のゲームのスマホ横と、landscape のゲームのスマホ縦は「参考」にし、NG に数えない（`--sizes all` のときだけ流れる）
+- manifest の orientation が portrait のゲームのスマホ横と、landscape のゲームのスマホ縦は「参考」にし、NG に数えない（`--sizes all` のときだけ流れる）。manifest が any のゲームは、どの大きさも NG に数える。`--sizes phone` の向きだけ、`layoutCheck.orientation` で決まる
 - 音は、読み込む前に `globalThis.Sound` への代入を捕まえて `createPlayer` を包み、プレイヤーの `position()`（流れている曲）を読む。ゲームのコードには何も足さなくてよい
 - 結果の表には NG と参考の組だけを出す（注意は種類ごとの件数）。すべては results.json にある
 
 ### 標準の id で見つからないゲームの手がかり
 
-開始や BGM の切り替えが標準の id・文言で見つからないゲームだけ、package.json の最上位に `layoutCheck` を書く（`standards` の欄は決めた欄以外を誤りにするので分けた）。書ける欄は次の4つで、ほかの欄は検査で NG になる。
+開始や BGM の切り替えが標準の id・文言で見つからないゲームだけ、package.json の最上位に `layoutCheck` を書く（`standards` の欄は決めた欄以外を誤りにするので分けた）。書ける欄は次の5つで、ほかの欄は検査で NG になる。
 
 ```json
 "layoutCheck": {
@@ -192,5 +192,6 @@ NG があれば終了コード1。ゲームは本番と同じ `/<ゲーム>/` �
 - `help`：遊び方のボタンの CSS セレクタ
 - `bgmToggle`：BGM の切り替えの CSS セレクタ。独自の音（`bgm` を宣言で n/a にしたゲーム）は、これを書かないと BGM の切り替えを確かめない
 - `portalOpen`：「← ゲーム一覧」が遊び方などのダイアログの中にあるとき、開くボタンの CSS セレクタ
+- `orientation`：主に遊ぶ向き（`"portrait"` か `"landscape"`）。省くと、manifest が portrait・landscape ならその向き、any なら縦。既定の phone の大きさ（縦 390×664・横 844×390）が、これで決まる。横が主なゲームは `"landscape"` と書く
 
-今書いているのは2本だけ：mine-blocks（開始）・panel-de-pon（開始と、タイトル画面のラジオボタンのサウンドの切り替え）。`start: null` と `portalOpen` を使うゲームは、今はない。
+今書いているのは3本：mine-blocks（開始）・panel-de-pon（開始と、タイトル画面のラジオボタンのサウンドの切り替え）・golf-solitaire。`start: null` と `portalOpen` を使うゲームは、今はない。

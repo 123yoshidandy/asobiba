@@ -88,8 +88,21 @@ export const ITEMS = [
     },
     {
         id: 'feedback', name: '要望・不具合の報告', category: '画面の流れ', level: '必須',
-        // 要望・不具合のページ（_site/feedback/。docs/feedback.md）を、自分のフォルダ名を付けて開く
-        check: (c) => yes((c.html + c.js).includes(`../feedback/?game=${c.game}`))
+        // 要望・不具合のページ（_site/feedback/。docs/feedback.md）を、自分のフォルダ名を付けて開く。
+        // タイトル画面（.portal-link のある画面）にも、近くに同じリンクがあること（portal-link のないゲームは、リンクがあればよい）
+        check: (c) => {
+            const text = c.html + c.js;
+            if (!text.includes(`../feedback/?game=${c.game}`)) return NG;
+            const portal = text.search(/class="[^"]*\bportal-link\b/);
+            if (portal < 0) return OK;
+            // HTML なら portal-link のある section・main の中、JS で作るなら前後の近く
+            const open = Math.max(text.lastIndexOf('<section', portal), text.lastIndexOf('<main', portal));
+            const ends = ['</section>', '</main>'].map((tag) => text.indexOf(tag, portal)).filter((i) => i >= 0);
+            const region = portal < c.html.length && open >= 0 && ends.length > 0
+                ? text.slice(open, Math.min(...ends))
+                : text.slice(Math.max(0, portal - 1200), portal + 1800);
+            return yes(/feedback-link|id="topFeedback"/.test(region));
+        }
     },
     {
         id: 'home', name: 'タイトルへ戻る', category: '画面の流れ', level: '必須',

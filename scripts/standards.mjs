@@ -8,6 +8,7 @@
 import { existsSync, writeFileSync, mkdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { ITEMS } from './standards/rules.mjs';
 import { listGames } from './standards/scan.mjs';
 import { evaluateGames, checkRequired } from './standards/evaluate.mjs';
 import { renderStatus } from './standards/render.mjs';

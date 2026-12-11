@@ -171,11 +171,17 @@ test('要望・不具合は、自分のフォルダ名を付けた要望・不�
         make('script', '<button id="feedbackButton"></button>', "window.open('../feedback/?game=script', '_blank', 'noopener');");
         make('github', '<a class="feedback-link" href="https://github.com/123yoshidandy/asobiba/issues/new?title=%5B%E3%82%B2%E3%83%BC%E3%83%A0%5D+">');
         make('other', '<a class="feedback-link" href="../feedback/?game=link">');
+        const portal = '<a class="icon-btn portal-link" href="../"></a>';
+        const fb = (g) => `<a class="icon-btn feedback-link" href="../feedback/?game=${g}"></a>`;
+        make('both', `<section id="screen-title">${portal}${fb('both')}</section><section id="screen-game">${fb('both')}</section>`);
+        make('play-only', `<section id="screen-title">${portal}${'<p>説明</p>'.repeat(300)}</section><section id="screen-game">${fb('play-only')}</section>`);
         const feedback = (name) => evaluateGame(dir, name).results.feedback;
         assert.equal(feedback('link'), OK);
         assert.equal(feedback('script'), OK, 'JS から開く形（mine-blocks）も認める');
         assert.equal(feedback('github'), NG);
         assert.equal(feedback('other'), NG, 'ほかのゲームの名前では ✗');
+        assert.equal(feedback('both'), OK, 'タイトルとプレイ中の両方にある');
+        assert.equal(feedback('play-only'), NG, 'タイトルにない（プレイ中だけ）は ✗');
     } finally {
         rmSync(dir, { recursive: true, force: true });
     }
