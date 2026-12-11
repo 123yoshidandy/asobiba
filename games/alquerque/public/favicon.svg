@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <rect width="64" height="64" rx="14" fill="#1d3d46"/>
+  <defs>
+    <radialGradient id="b" cx=".38" cy=".32" r=".8"><stop offset="0" stop-color="#5b5f66"/><stop offset=".45" stop-color="#22252a"/><stop offset="1" stop-color="#08090b"/></radialGradient>
+    <radialGradient id="w" cx=".38" cy=".32" r=".8"><stop offset="0" stop-color="#fff"/><stop offset=".6" stop-color="#f1e8d6"/><stop offset="1" stop-color="#d4c4a2"/></radialGradient>
+  </defs>
+  <rect x="4" y="4" width="56" height="56" rx="6" fill="#4a3017"/>
+  <rect x="7" y="7" width="50" height="50" rx="3" fill="#ead7a8"/>
+  <path d="M14 14H50V50H14ZM14 32H50M32 14V50M14 14L50 50M50 14L14 50M32 14L50 32L32 50L14 32Z" fill="none" stroke="#7a5524" stroke-width="2" stroke-linejoin="round"/>
+  <circle cx="14" cy="50" r="7" fill="url(#b)" stroke="#000" stroke-width="1"/>
+  <circle cx="32" cy="32" r="7.5" fill="url(#b)" stroke="#000" stroke-width="1"/>
+  <circle cx="50" cy="14" r="7" fill="url(#w)" stroke="#8d7a5c" stroke-width="1"/>
+  <circle cx="32" cy="14" r="7" fill="url(#w)" stroke="#8d7a5c" stroke-width="1"/>
+  <circle cx="50" cy="50" r="7" fill="url(#b)" stroke="#000" stroke-width="1"/>
+  <circle cx="14" cy="14" r="7" fill="url(#w)" stroke="#8d7a5c" stroke-width="1"/>
+</svg>
