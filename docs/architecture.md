@@ -117,7 +117,7 @@ games/azul/
 - 同期は `node packages/<部品>/scripts/sync.mjs <ゲーム>`。確かめは `sync.mjs check <ゲーム>`（手で直されていたら終了コード 1）。`check --all` は、lock を持つゲームをすべて確かめる（netplay-kit だけは、ゲームを `games/<ゲーム>` の形で渡す。画面側だけを写すので、初めての同期は `--client-only`。確かめるのは手で直されていないことで、版が古いのは知らせるだけ）。pwa・clock・puzzle-kit は、使うゲームだけが写しを持つ
 - **写しは直さない。** 直すときは `packages/<部品>/` で直してテストし、全ゲームに同期する。写しの先頭に、元と版を書いた1行が付く
 - **元の変更と、全ゲームへの写し直しは、同じ流れでコミットする。** 元だけを先に入れると、CI の写しの確認が落ちる。ゲームを編集している最中のゲームには、写し直さない（同じファイルがぶつかる）
-- 写しを足したら、`sw.js` の `PRECACHE` に写しのファイルを足す（標準の `sw`）。`const CACHE` の名前は変えない
+- 写しを足したら、`sw.js` の `PRECACHE` に写しのファイルを足す（標準の `sw`。`node packages/pwa/tools/precache.mjs games/<ゲーム>` で作り直せる。食い違いは check-games.mjs が見る）。`const CACHE` の名前は変えない
 - CI は、写しを持つ全部品（`sound`・`motion`・`help-tabs`・`clock`・`random`・`cpu-level`・`storage`・`pwa`・`puzzle-kit`・`netplay-kit`）の写しを、`check-games.mjs` の1つのループで確かめる（部品の一覧は `COPIED_PARTS` の1か所。部品を足したらそこに足す）。部品を変えると、写しを持つゲームのテストも流れる（`scripts/changed-games.mjs` の `COPIED_PACKAGES`）
 - netplay-kit のサーバー側は写さない。ゲームの `package.json` の `dependencies` に `"netplay-kit": "*"` を書き、`netplay-kit/server/*.js` として import する（esbuild でまとめる）。`test-kit`（`describePwa`・`testOnline`）も workspace の import で使い、写さない
 

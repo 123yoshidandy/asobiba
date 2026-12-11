@@ -94,7 +94,7 @@ grep -n 'innerHTML = `' js/main.js js/ui.js | head   # 盤やカードを文字�
 3. **書く**：`public/js/help-pictures.js` を作る。先頭のコメントに、何を描くかと場面の名前の一覧を書く（手本の3本と同じ形）
 4. **入れる**：直書きなら `[data-pic]` を置いて `renderHelpPictures` を呼ぶ。JS の文字列なら `${pic('…')}` を入れる
 5. **CSS**：`style.css` の遊び方の CSS の近くに、「遊び方の図（help-pictures.js）」の見出しのコメントを付けて、`.pic` などをまとめて足す。盤のクラスを使い回すときは、`.pic` の中だけで上書きする（盤の CSS は直さない）
-6. **先読み**：`public/sw.js` の `PRECACHE` に `'js/help-pictures.js'` を足す（help.js か main.js の隣）。`npm run sw` があるゲームは手で直さず `npm run sw`。`const CACHE` は変えない
+6. **先読み**：`public/sw.js` の `PRECACHE` に `'js/help-pictures.js'` を足す（help.js か main.js の隣）。`node packages/pwa/tools/precache.mjs games/<ゲーム>`（puzzle-kit のパズルは `npm run sw`）で作り直す。`const CACHE` は変えない
 7. **確かめる**（下）
 
 ## 確かめ方

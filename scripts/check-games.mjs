@@ -21,6 +21,7 @@ import * as random from '../packages/random/scripts/sync.mjs';
 import * as cpuLevel from '../packages/cpu-level/scripts/sync.mjs';
 import * as storage from '../packages/storage/scripts/sync.mjs';
 import * as pwa from '../packages/pwa/scripts/sync.mjs';
+import { precacheProblems } from '../packages/pwa/tools/precache.mjs';
 import * as puzzleKit from '../packages/puzzle-kit/scripts/sync.mjs';
 import * as netplayKit from '../packages/netplay-kit/scripts/sync.mjs';
 import { checkRequired, readServiceWorker } from './standards.mjs';
@@ -84,6 +85,8 @@ export function checkGames(gamesDir, games = listGames(gamesDir), { standards = 
             if (/caches\.delete/.test(sw) && !/key\.startsWith\(CACHE_PREFIX\)/.test(sw)) {
                 errors.push(`${game}: sw.js が、ほかのゲームのキャッシュまで消すおそれがある`);
             }
+            // 先読みの一覧が public/ の実際のファイルと合っていること（足りないと、オンライン対戦の画面などがオフラインで開けない。余計だと、install が失敗する）
+            for (const problem of precacheProblems(publicDir)) errors.push(`${game}: ${problem}。node packages/pwa/tools/precache.mjs games/${game} で作り直す`);
         }
         // 保存の名前は「頭.残り」の形で書く決まり。頭を集めて、ほかのゲームと重ならないかを見る
         for (const file of listFiles(publicDir)) {

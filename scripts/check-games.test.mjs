@@ -46,3 +46,27 @@ test('どの部品の写しも、lock があれば確かめる（消された写
         rmSync(dir, { recursive: true, force: true });
     }
 });
+
+// sw.js の先読みの一覧は、public/ の実際のファイルと合っていること（netplay の写しの漏れ・ないファイルの先読みを見つける）
+test('sw.js の PRECACHE が public/ と食い違うゲームを、エラーにする', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'check-games-precache-'));
+    try {
+        mkdirSync(join(dir, 'g/public/js/netplay'), { recursive: true });
+        mkdirSync(join(dir, 'g/public/css'), { recursive: true });
+        writeFileSync(join(dir, 'g/package.json'), '{"name":"g"}');
+        for (const file of ['index.html', 'manifest.webmanifest', 'css/style.css', 'js/main.js', 'js/netplay/netplay-client.js']) writeFileSync(join(dir, 'g/public', file), '');
+        const sw = (list) => `const CACHE = 'g-v1';\nconst PRECACHE = [${list.map((file) => `'${file}'`).join(', ')}];\n`;
+        const run = () => checkGames(dir, ['g'], { standards: false }).filter((error) => error.includes('PRECACHE'));
+        const all = ['./', 'index.html', 'manifest.webmanifest', 'css/style.css', 'js/main.js', 'js/netplay/netplay-client.js'];
+        writeFileSync(join(dir, 'g/public/sw.js'), sw(all));
+        assert.deepEqual(run(), []);
+        // 足りない（netplay の写しを入れ忘れた）
+        writeFileSync(join(dir, 'g/public/sw.js'), sw(all.filter((file) => !file.includes('netplay'))));
+        assert.match(run().join('\n'), /足りない：js\/netplay\/netplay-client\.js/);
+        // 余計（public/ にないファイル）
+        writeFileSync(join(dir, 'g/public/sw.js'), sw([...all, 'js/gone.js']));
+        assert.match(run().join('\n'), /public\/ にない：js\/gone\.js/);
+    } finally {
+        rmSync(dir, { recursive: true, force: true });
+    }
+});

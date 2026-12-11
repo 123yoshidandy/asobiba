@@ -62,8 +62,20 @@ node packages/pwa/scripts/sync.mjs check --all       # pwa.lock.json を持つ�
 - packages/pwa を変えると、写しを持つゲームのテストも流れます（`scripts/changed-games.mjs` の `COPIED_PACKAGES`）
 - 判定（`scripts/standards.mjs`・`scripts/check-games.mjs`）は、sw.js が importScripts で読む本体も合わせて読みます。写しはゲームのコードに数えないので、sw-register・no-zoom はゲームの `registerServiceWorker(`・`preventZoom(` の呼び出しで見ます
 
+## 先に読むファイルの一覧（PRECACHE）を作り直す
+
+```bash
+node packages/pwa/tools/precache.mjs games/<ゲーム>            # games/<ゲーム>/public/sw.js の PRECACHE を、public/ の中のファイルから作り直す
+node packages/pwa/tools/precache.mjs games/<ゲーム> --check    # 書き換えず、食い違えば終了コード1
+```
+
+- 一覧は、`public/` の直下のページ・manifest・アイコン（png・svg）、`css/` の下の CSS、`js/` の下の JS すべて（netplay-kit・音・pwa の写しを含む）、`data/` の下の JSON。ファイルを足したり、部品を同期したりしたら作り直す
+- 書き換えるのは `const PRECACHE = [ ... ];` の中だけ。`CACHE` の名前と `importScripts` には触らない
+- `scripts/check-games.mjs` が、全ゲームの sw.js の PRECACHE が public/ の実際のファイルと合っているか（足りない・余計）を確かめる（並びと書き方は見ない）。CI の test.yml が流す
+- パズルのゲームの `npm run sw` は、puzzle-kit の `tools/precache.mjs`（このツールを呼ぶだけ）を流す。ツールの本体は packages/pwa に置く（ゲームには写さない）
+
 ## 開発
 
 ```bash
-npm test -w packages/pwa      # 同期のスクリプトと、sw-core.js の振る舞い（偽の caches・fetch で動かす）
+npm test -w packages/pwa      # 同期のスクリプトと、sw-core.js の振る舞い（偽の caches・fetch で動かす）、precache のツール
 ```

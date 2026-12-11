@@ -78,7 +78,7 @@
 ホーム画面に追加すると、全画面で開き、オフラインでも遊べる。共通の部品は `packages/pwa`（`sw-core.js`・`pwa.js`、README に移し方がある）。標準の `manifest`・`icons`・`sw`・`sw-register`・`pwa-test`・`offline-font` が定義。
 
 - **`manifest.webmanifest`：** `display: fullscreen`、`orientation`、192・512・maskable のアイコン。`start_url`・`scope` は `./`
-- **`sw.js`：** ゲームの設定（`const CACHE`・`PRECACHE`）だけを書き、`importScripts('js/sw-core.js')` で本体を読む（移行の途中で、自前の `sw.js` のままのゲームもある。残りは `grep -L sw-core games/*/public/sw.js` で分かる）。自分のファイルはネットワークを先に（直したらすぐ反映される）、字体はキャッシュを先に使う
+- **`sw.js`：** ゲームの設定（`const CACHE`・`PRECACHE`）だけを書き、`importScripts('js/sw-core.js')` で本体を読む（`pokemon-card-game` だけは、本体が独自（字体の処理の書き方が違う）の `sw.js` のまま）。`PRECACHE` は `node packages/pwa/tools/precache.mjs games/<ゲーム>` で `public/` から作り直し、`check-games.mjs` が全ゲームの食い違いを見る。自分のファイルはネットワークを先に（直したらすぐ反映される）、字体はキャッシュを先に使う
 - **キャッシュの名前（`azul-v1` など）は、直すたびに変えない。** ネットワーク先の作りなら、変えなくても新しい版が届く。変えると、前の版が入れた分が消え、かえってオフラインに弱くなる。ほかのゲームのキャッシュは消さない（`CACHE_PREFIX`）
 - 写しや JS を足したら、`PRECACHE` に足す（`describePwa` が、ファイルの有無と先読みの漏れを見る）
 - **字体のファイルは、最初の訪問ではキャッシュに入らない**（Service Worker が動く前に読み込みが終わるため）。2回目の訪問から入る。それまでのオフラインは代わりの字体で表示されるので、崩れないことを確かめる

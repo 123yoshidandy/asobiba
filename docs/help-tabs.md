@@ -31,7 +31,7 @@
      export const HELP_HTML = `<div class="help" data-help-tabs><h3>目的</h3>…</div>`;
      ```
 3. **読み込む**：`</body>` の前の `main.js` の行のすぐ下に `<script type="module" src="./js/help-tabs/help-tabs.js"></script>`
-4. **先読み**：`public/sw.js` の `PRECACHE` に `'js/help-tabs/help-tabs.js'` を足す（`js/motion/motion.js` の隣）。`npm run sw` があるゲーム（puzzle-kit のパズルなど）は手で直さず `npm run sw` で作り直す。`const CACHE` は変えない
+4. **先読み**：`public/sw.js` の `PRECACHE` に `'js/help-tabs/help-tabs.js'` を足す（`js/motion/motion.js` の隣）。`node packages/pwa/tools/precache.mjs games/<ゲーム>`（puzzle-kit のパズルは `npm run sw`）で作り直す。`const CACHE` は変えない
 5. **タブの名前が長いとき**：節が少なくても、見出しが長いもの（全角7字以上、括弧付き：「手番にできること（どれか1つ）」など）は、`data-tab` で短い名前（6字まで。例：手番・終わり・動き）を付ける。見出しはタブの中の小見出しとして残る。隣の節と同じ名前にするとタブがまとまるので、「終わり」はその遊び方にほかの「終わり」がないときだけ使う（azul は「ラウンド終了」「ゲーム終了」）
 6. **タブが多いとき（8つ以上）**：`h3` に `data-tab="短い名前"` を付け、続く節を同じ名前でまとめて **3〜6タブ** にする。名前は2〜6字ほど（例：目的・準備・手番・得点・カード・操作）。まとめた節の見出しは、タブの中の小見出しとして見える
    - 例（root）：目的＋地図 →「目的」、手番＋移動＋戦闘 →「手番」、工作＋支配のカード →「工作・カード」、陣営4つ →「陣営」、操作

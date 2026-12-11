@@ -28,7 +28,7 @@
 | `client/css/style.css` | 共通の見た目。色は変数で、ゲームの `css/theme.css` が上書きする。種類の画面の道具のボタンは `class="tool"` と `aria-pressed` |
 | `scripts/sync.mjs` | 同期（下） |
 | `testing.js` | テストの道具（下） |
-| `tools/precache.mjs` | sw.js の先読みの一覧を作り直す（ゲームの `npm run sw`） |
+| `tools/precache.mjs` | sw.js の先読みの一覧を作り直す（ゲームの `npm run sw`）。本体は `packages/pwa/tools/precache.mjs`（pwa の README）で、ここは呼ぶだけ |
 | `tools/cpu-match.mjs` | CPU の確かめ（ゲームの `npm run cpu-match`） |
 | `tools/icons.mjs` | 絵の SVG 1つから、アイコン一式を作る |
 
