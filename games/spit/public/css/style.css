@@ -172,7 +172,7 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 }
 
 .topbar { display: flex; align-items: center; gap: 6px; flex: none; height: 36px; }
-.mode-info { margin: 0 auto; padding: 4px 12px; border-radius: 10px; background: var(--panel); font-size: 14px; font-weight: 800; white-space: nowrap; }
+.mode-info { margin: 0 auto; padding: 4px 12px; border-radius: 10px; background: var(--panel); font-size: 14px; font-weight: 800; white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 
 /* 席の欄：名前・山札・残りの枚数と、5つの列 */
 .zone {
