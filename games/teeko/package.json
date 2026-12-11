@@ -1,0 +1,31 @@
+{
+  "name": "teeko",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "cpu-match": "node scripts/cpu-match.mjs"
+  },
+  "dependencies": {
+    "netplay-kit": "*"
+  },
+  "devDependencies": {
+    "test-kit": "*"
+  },
+  "portal": {
+    "original": "Teeko",
+    "aliases": [
+      "ティーコ",
+      "ティーコー"
+    ],
+    "genres": [
+      "アブストラクト"
+    ],
+    "players": [
+      2
+    ],
+    "minutes": 10,
+    "weight": 2
+  }
+}
