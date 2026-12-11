@@ -1,0 +1,42 @@
+{
+    "name": "タタミバリ",
+    "short_name": "タタミバリ",
+    "description": "盤面を長方形に分け、どの長方形にも記号が1つ入り、その記号が示す形（正方形・縦長・横長）になるようにする論理パズル。毎回新しい問題で、答えは1つ。今日のパズル・タイムアタック・オンラインの早解き",
+    "lang": "ja",
+    "start_url": "./",
+    "scope": "./",
+    "display": "fullscreen",
+    "orientation": "any",
+    "display_override": [
+        "fullscreen",
+        "standalone"
+    ],
+    "background_color": "#eef0e0",
+    "theme_color": "#eef0e0",
+    "icons": [
+        {
+            "src": "icon-192.png",
+            "sizes": "192x192",
+            "type": "image/png",
+            "purpose": "any"
+        },
+        {
+            "src": "icon-512.png",
+            "sizes": "512x512",
+            "type": "image/png",
+            "purpose": "any"
+        },
+        {
+            "src": "icon-maskable-512.png",
+            "sizes": "512x512",
+            "type": "image/png",
+            "purpose": "maskable"
+        },
+        {
+            "src": "favicon.svg",
+            "sizes": "any",
+            "type": "image/svg+xml",
+            "purpose": "any"
+        }
+    ]
+}

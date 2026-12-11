@@ -1,0 +1,8 @@
+/* タタミバリの色（共通の css/style.css の変数を上書きする）：い草の地に、緑の差し色 */
+:root {
+    --paper: #eef0e0;
+    --line: #cfd3b8;
+    --accent: #4f6f2a;
+    --accent-strong: #36501a;
+    --accent-soft: rgba(79, 111, 42, .13);
+}

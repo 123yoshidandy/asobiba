@@ -1,0 +1,38 @@
+{
+  "name": "tatamibari",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "cpu-match": "node scripts/cpu-match.mjs",
+    "sw": "node ../../packages/puzzle-kit/tools/precache.mjs ."
+  },
+  "portal": {
+    "original": "Tatamibari",
+    "aliases": [
+      "たたみばり",
+      "タタミバリ",
+      "畳張り",
+      "Tatami Bari"
+    ],
+    "genres": [
+      "パズル"
+    ],
+    "players": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "minutes": [
+      5,
+      15
+    ],
+    "weight": 2
+  },
+  "dependencies": {
+    "netplay-kit": "*",
+    "puzzle-kit": "*"
+  }
+}
