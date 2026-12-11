@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <rect width="64" height="64" rx="14" fill="#f4efe4"/>
+  <g stroke="#273042" stroke-width="2.4">
+    <rect x="9" y="9" width="15" height="15" fill="#fffdf7"/>
+    <rect x="24" y="9" width="15" height="15" fill="#273042"/>
+    <rect x="39" y="9" width="15" height="15" fill="#fffdf7"/>
+    <rect x="9" y="24" width="15" height="15" fill="#fffdf7"/>
+    <rect x="24" y="24" width="15" height="15" fill="#fffdf7"/>
+    <rect x="39" y="24" width="15" height="15" fill="#273042"/>
+    <rect x="9" y="39" width="15" height="15" fill="#273042"/>
+    <rect x="24" y="39" width="15" height="15" fill="#fffdf7"/>
+    <rect x="39" y="39" width="15" height="15" fill="#fffdf7"/>
+  </g>
+  <circle cx="24" cy="24" r="7.5" fill="#d6e4f4" stroke="#1e4d85" stroke-width="2.4"/>
+  <circle cx="39" cy="39" r="7.5" fill="#d6e4f4" stroke="#1e4d85" stroke-width="2.4"/>
+  <text x="24" y="24.6" font-family="Helvetica, Arial, sans-serif" font-size="10" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="#273042">1</text>
+  <text x="39" y="39.6" font-family="Helvetica, Arial, sans-serif" font-size="10" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="#273042">2</text>
+</svg>

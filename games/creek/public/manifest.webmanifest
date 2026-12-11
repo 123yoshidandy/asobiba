@@ -1,0 +1,43 @@
+{
+    "name": "クリーク",
+    "short_name": "クリーク",
+    "id": "./",
+    "description": "マスの角に書かれた数字（そのまわりの4マスのうち、黒に塗るマスの数）をたよりに、マスを黒く塗る一人用の数字パズル（クリーク・Creek）。白は全部つながる。答えは1つ。やさしい5×5・ふつう7×7・むずかしい9×9。ステージ・今日のパズル・タイムアタックつき",
+    "lang": "ja",
+    "start_url": "./",
+    "scope": "./",
+    "display": "fullscreen",
+    "orientation": "any",
+    "display_override": [
+        "fullscreen",
+        "standalone"
+    ],
+    "background_color": "#f4efe4",
+    "theme_color": "#f4efe4",
+    "icons": [
+        {
+            "src": "icon-192.png",
+            "sizes": "192x192",
+            "type": "image/png",
+            "purpose": "any"
+        },
+        {
+            "src": "icon-512.png",
+            "sizes": "512x512",
+            "type": "image/png",
+            "purpose": "any"
+        },
+        {
+            "src": "icon-maskable-512.png",
+            "sizes": "512x512",
+            "type": "image/png",
+            "purpose": "maskable"
+        },
+        {
+            "src": "favicon.svg",
+            "sizes": "any",
+            "type": "image/svg+xml",
+            "purpose": "any"
+        }
+    ]
+}
