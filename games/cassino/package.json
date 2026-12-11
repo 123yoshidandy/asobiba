@@ -1,0 +1,29 @@
+{
+  "name": "cassino",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "cpu-match": "node scripts/cpu-match.mjs"
+  },
+  "portal": {
+    "original": "Cassino（カシノ）",
+    "genres": [
+      "カードゲーム"
+    ],
+    "minutes": [
+      10,
+      15
+    ],
+    "weight": 1
+  },
+  "dependencies": {
+    "netplay-kit": "*"
+  },
+  "standards": {
+    "skip": {
+      "undo": "山札と相手の手札が隠れていて、戻して引き直したり、見えた手を見直したりすると有利になる"
+    }
+  }
+}

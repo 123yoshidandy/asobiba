@@ -1,0 +1,19 @@
+{
+    "name": "カシノ",
+    "short_name": "カシノ",
+    "description": "場の札を、同じ数や合計で取ったり、重ねて組を作ったりして取り合う昔ながらのトランプ「カシノ」。取れる札を光らせて見せるので、初めてでも遊べます。CPU やオンラインの相手と対戦できます",
+    "lang": "ja",
+    "start_url": "./",
+    "scope": "./",
+    "display": "fullscreen",
+    "display_override": ["fullscreen", "standalone"],
+    "orientation": "any",
+    "background_color": "#0f3023",
+    "theme_color": "#17503a",
+    "icons": [
+        { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+        { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+        { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+        { "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+    ]
+}
