@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <rect width="64" height="64" rx="14" fill="#f4efe4"/>
+  <g stroke="#273042" stroke-width="2.4">
+    <rect x="9" y="9" width="15" height="15" fill="#cfe6e9"/>
+    <rect x="24" y="9" width="15" height="15" fill="#273042"/>
+    <rect x="39" y="9" width="15" height="15" fill="#fffdf7"/>
+    <rect x="9" y="24" width="15" height="15" fill="#fffdf7"/>
+    <rect x="24" y="24" width="15" height="15" fill="#fffdf7"/>
+    <rect x="39" y="24" width="15" height="15" fill="#273042"/>
+    <rect x="9" y="39" width="15" height="15" fill="#273042"/>
+    <rect x="24" y="39" width="15" height="15" fill="#fffdf7"/>
+    <rect x="39" y="39" width="15" height="15" fill="#cfe6e9"/>
+  </g>
+  <text x="16.5" y="17" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="#273042">3</text>
+  <text x="46.5" y="47" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="#273042">3</text>
+  <path d="M16.5 28 V36" stroke="#1b7f8c" stroke-width="3.4" stroke-linecap="round" fill="none"/>
+  <path d="M28 46.5 H35" stroke="#1b7f8c" stroke-width="3.4" stroke-linecap="round" fill="none"/>
+</svg>
