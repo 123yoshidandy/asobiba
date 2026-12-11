@@ -72,7 +72,7 @@ node packages/puzzle-kit/scripts/sync.mjs check --all         # puzzle-kit.lock.
 - 写しは直さない。直すときは `client/` を直して、全ゲームに同期する（`check --all` で確かめる）。同期したら、各ゲームで `npm run sw` を流す
 - コピー先が手で直されていたら、同期は止まる（`--force` で上書き）
 - 版（package.json の version）は、写しの先頭の1行と lock に入る
-- `client/` を変えたら、package.json の version も上げてから同期する（上げないと、写しの先頭の「0.1.0 からコピー」や lock の版から、どの中身の写しか区別できない。`check` は内容全体を比べるので、上げ忘れても検査は正しく動く）
+- `client/` を変えたら、package.json の version も上げてから同期する（上げないと、写しの先頭の「0.1.1 からコピー」や lock の版から、どの中身の写しか区別できない。`check` は内容全体を比べるので、上げ忘れても検査は正しく動く）
 
 ## テストの道具
 

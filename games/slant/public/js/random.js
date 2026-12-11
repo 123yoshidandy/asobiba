@@ -1,4 +1,4 @@
-// packages/puzzle-kit 0.1.0 からコピーしたファイル。ここでは直さず、packages/puzzle-kit で直してから同期する
+// packages/puzzle-kit 0.1.1 からコピーしたファイル。ここでは直さず、packages/puzzle-kit で直してから同期する
 /**
  * シード付きの乱数
  * 同じシードからは同じ順で同じ値が出るので、同じ問題を作り直したり、操作の記録から再現したりできる

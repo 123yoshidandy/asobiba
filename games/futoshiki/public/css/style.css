@@ -1,4 +1,4 @@
-/* packages/puzzle-kit 0.1.0 からコピーしたファイル。ここでは直さず、packages/puzzle-kit で直してから同期する */
+/* packages/puzzle-kit 0.1.1 からコピーしたファイル。ここでは直さず、packages/puzzle-kit で直してから同期する */
 /* パズルのゲームの共通の見た目（puzzle-kit）：紙と墨のような落ち着いた色。種類の画面も、ここの変数を使う
    ゲームごとの色は css/theme.css で :root の変数を上書きする */
 :root {

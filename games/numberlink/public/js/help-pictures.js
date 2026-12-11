@@ -1,4 +1,4 @@
-// packages/puzzle-kit 0.1.0 からコピーしたファイル。ここでは直さず、packages/puzzle-kit で直してから同期する
+// packages/puzzle-kit 0.1.1 からコピーしたファイル。ここでは直さず、packages/puzzle-kit で直してから同期する
 /**
  * 遊び方の図（ルールの例の小さな盤面）
  * 種類の examples（形は puzzles/registry.js の先頭のコメント）を、種類の render で、読むだけ（readOnly）の盤面に描く

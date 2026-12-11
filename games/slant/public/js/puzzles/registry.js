@@ -1,4 +1,4 @@
-// packages/puzzle-kit 0.1.0 からコピーしたファイル。ここでは直さず、packages/puzzle-kit で直してから同期する
+// packages/puzzle-kit 0.1.1 からコピーしたファイル。ここでは直さず、packages/puzzle-kit で直してから同期する
 /**
  * このゲームのパズルの種類（1つのゲームに1種類。ゲームの js/game.js の type）
  * 問題の組・記録・オンラインでは、問題に種類の id を付けて持つ（getType で引く）

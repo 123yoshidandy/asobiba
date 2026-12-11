@@ -1,4 +1,4 @@
-// packages/puzzle-kit 0.1.0 からコピーしたファイル。ここでは直さず、packages/puzzle-kit で直してから同期する
+// packages/puzzle-kit 0.1.1 からコピーしたファイル。ここでは直さず、packages/puzzle-kit で直してから同期する
 /**
  * パズルの種類の画面（render）で使う道具
  * どれも呼んだときに DOM に触れる。モジュールを読み込むだけでは触れない（サーバーとテストが同じファイルを読むため）

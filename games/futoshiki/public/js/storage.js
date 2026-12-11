@@ -1,4 +1,4 @@
-// packages/puzzle-kit 0.1.0 からコピーしたファイル。ここでは直さず、packages/puzzle-kit で直してから同期する
+// packages/puzzle-kit 0.1.1 からコピーしたファイル。ここでは直さず、packages/puzzle-kit で直してから同期する
 /**
  * localStorage の読み書き（使えない環境でも遊べるよう、必ず try/catch で包む）
  * GitHub Pages ではほかのゲームとオリジンを共有するので、キーにゲームの頭（game.js の STORAGE_PREFIX）を付ける

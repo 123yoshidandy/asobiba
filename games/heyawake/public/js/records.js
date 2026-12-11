@@ -1,4 +1,4 @@
-// packages/puzzle-kit 0.1.0 からコピーしたファイル。ここでは直さず、packages/puzzle-kit で直してから同期する
+// packages/puzzle-kit 0.1.1 からコピーしたファイル。ここでは直さず、packages/puzzle-kit で直してから同期する
 /**
  * 種類が出す「追加の記録欄」（手数・押した数など）の最少の記録。DOM に触れない
  * 種類の records（registry.js の先頭のコメント）がなければ、何もしない

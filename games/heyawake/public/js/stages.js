@@ -1,4 +1,4 @@
-// packages/puzzle-kit 0.1.0 からコピーしたファイル。ここでは直さず、packages/puzzle-kit で直してから同期する
+// packages/puzzle-kit 0.1.1 からコピーしたファイル。ここでは直さず、packages/puzzle-kit で直してから同期する
 /**
  * ステージ（面1・面2…を順に進む・選ぶ）。DOM に触れない
  * 種類の stages（registry.js の先頭のコメント）がなければ、ステージの遊びはない
