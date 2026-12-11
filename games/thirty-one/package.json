@@ -1,0 +1,29 @@
+{
+  "name": "thirty-one",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "cpu-match": "node scripts/cpu-match.mjs"
+  },
+  "portal": {
+    "original": "31（スカット）",
+    "genres": [
+      "カードゲーム"
+    ],
+    "minutes": [
+      5,
+      12
+    ],
+    "weight": 1
+  },
+  "standards": {
+    "skip": {
+      "undo": "交換のあとに戻すと、相手が場に残した札を見てから選び直せて有利になる"
+    }
+  },
+  "dependencies": {
+    "netplay-kit": "*"
+  }
+}

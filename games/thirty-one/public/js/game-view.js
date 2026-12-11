@@ -1,0 +1,20 @@
+/**
+ * プレイヤーから見てよい情報だけを集めたビュー（JSON にできる形）
+ * - 手札は本人だけ（ほかの人は枚数と、場から取って持っているとわかっている札 known だけ）
+ * - 場の札・直前の操作・点は全員に見える。ラウンドが終わったときの全員の手札（lastRound）も見せる
+ * - シードや乱数の状態は入れない
+ * 画面はビューだけを見て描く。オンライン対戦では、このビューをそのまま各端末に送る
+ */
+
+// seat：見る人の席（null なら観戦者）。since：このログの数より後だけを送る
+export function createGameView(game, seat, { since = 0 } = {}) {
+    const mine = seat !== null && seat !== undefined;
+    return {
+        you: mine ? seat : null,
+        ...game.publicState(),
+        hand: mine && game.players[seat].lives > 0 ? [...game.players[seat].hand] : [],
+        winners: [...game.winners],
+        logs: game.logs.slice(Math.max(0, since)),
+        logCount: game.logs.length
+    };
+}
