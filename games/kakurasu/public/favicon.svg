@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <rect width="64" height="64" rx="14" fill="#f4efe4"/>
+  <g stroke="#273042" stroke-width="2.4">
+    <rect x="8" y="8" width="14" height="14" fill="#c2562a"/>
+    <rect x="22" y="8" width="14" height="14" fill="#fffdf7"/>
+    <rect x="36" y="8" width="14" height="14" fill="#c2562a"/>
+    <rect x="8" y="22" width="14" height="14" fill="#fffdf7"/>
+    <rect x="22" y="22" width="14" height="14" fill="#c2562a"/>
+    <rect x="36" y="22" width="14" height="14" fill="#fffdf7"/>
+    <rect x="8" y="36" width="14" height="14" fill="#c2562a"/>
+    <rect x="22" y="36" width="14" height="14" fill="#c2562a"/>
+    <rect x="36" y="36" width="14" height="14" fill="#fffdf7"/>
+  </g>
+  <g font-family="Helvetica, Arial, sans-serif" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="#273042">
+    <text x="57" y="15" font-size="11">4</text>
+    <text x="57" y="29" font-size="11">2</text>
+    <text x="57" y="43" font-size="11">3</text>
+    <text x="15" y="57" font-size="11">4</text>
+    <text x="29" y="57" font-size="11">5</text>
+    <text x="43" y="57" font-size="11">1</text>
+  </g>
+</svg>
