@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="g-water" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7fc6ec"/><stop offset="1" stop-color="#3f94cf"/></linearGradient></defs>
+<rect width="64" height="64" rx="14" fill="#5f9d45"/>
+<rect x="0" y="24" width="64" height="16" fill="url(#g-water)"/>
+<path d="M6 30q3 -3 6 0t6 0t6 0M30 35q3 -3 6 0t6 0t6 0" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="1.4" stroke-linecap="round"/>
+<g transform="translate(0 0) scale(1)"><svg x="4" y="26" width="34" height="34" viewBox="0 0 100 100"><circle cx="50" cy="53" r="46" fill="#000" fill-opacity=".28"/>
+        <circle cx="50" cy="50" r="46" fill="#d6e7f8" stroke="#245f9e" stroke-width="6"/>
+        <g fill="#8a5a24" stroke="#2b2018" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"><circle cx="81.0" cy="52.0" r="10"/><circle cx="76.8" cy="67.5" r="10"/><circle cx="65.5" cy="78.8" r="10"/><circle cx="50.0" cy="83.0" r="10"/><circle cx="34.5" cy="78.8" r="10"/><circle cx="23.2" cy="67.5" r="10"/><circle cx="19.0" cy="52.0" r="10"/><circle cx="23.2" cy="36.5" r="10"/><circle cx="34.5" cy="25.2" r="10"/><circle cx="50.0" cy="21.0" r="10"/><circle cx="65.5" cy="25.2" r="10"/><circle cx="76.8" cy="36.5" r="10"/></g>
+        <circle cx="50" cy="52" r="30" fill="#8a5a24"/>
+        <circle cx="34" cy="34" r="6" fill="#f0c56a" stroke="#2b2018" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/><circle cx="66" cy="34" r="6" fill="#f0c56a" stroke="#2b2018" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
+        <circle cx="50" cy="54" r="21" fill="#f3c968" stroke="#2b2018" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
+        <ellipse cx="50" cy="63" rx="11" ry="8" fill="#fbe6b0"/>
+        <path d="M45 57 L55 57 L50 63z" fill="#6b3a1a" stroke="#2b2018" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/><path d="M50 63 V67 M44 68 Q50 72 56 68" fill="none" stroke="#2b2018" stroke-width="1.8" stroke-linecap="round"/>
+        <circle cx="41" cy="49" r="3.2" fill="#2b2018"/><circle cx="42.12" cy="47.88" r="1.1199999999999999" fill="#fff"/><circle cx="59" cy="49" r="3.2" fill="#2b2018"/><circle cx="60.12" cy="47.88" r="1.1199999999999999" fill="#fff"/>
+        <circle cx="80" cy="80" r="14" fill="#245f9e" stroke="#fff" stroke-width="2.5"/>
+        <text x="80" y="87" text-anchor="middle" font-size="20" font-weight="800" fill="#fff" font-family="'M PLUS Rounded 1c',sans-serif">7</text></svg><svg x="26" y="4" width="34" height="34" viewBox="0 0 100 100"><circle cx="50" cy="53" r="46" fill="#000" fill-opacity=".28"/>
+        <circle cx="50" cy="50" r="46" fill="#f8d9d4" stroke="#b3322b" stroke-width="6"/><circle cx="50" cy="50" r="38.5" fill="none" stroke="#b3322b" stroke-width="2" stroke-dasharray="4 3" opacity=".8"/>
+        <ellipse cx="21" cy="44" rx="15" ry="20" fill="#aab3bd" stroke="#2b2018" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/><ellipse cx="21" cy="44" rx="8" ry="13" fill="#d9a9b2"/>
+        <ellipse cx="79" cy="44" rx="15" ry="20" fill="#aab3bd" stroke="#2b2018" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/><ellipse cx="79" cy="44" rx="8" ry="13" fill="#d9a9b2"/>
+        <circle cx="50" cy="44" r="23" fill="#9ba5b0" stroke="#2b2018" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
+        <path d="M44 54 Q42 84 56 82 Q64 80 61 73" fill="none" stroke="#2b2018" stroke-width="14" stroke-linecap="round"/>
+        <path d="M44 54 Q42 84 56 82 Q64 80 61 73" fill="none" stroke="#9ba5b0" stroke-width="10" stroke-linecap="round"/>
+        <path d="M33 62 Q26 74 36 80 M67 62 Q74 74 64 80" fill="none" stroke="#fff" stroke-width="4.5" stroke-linecap="round"/>
+        <path d="M33 62 Q26 74 36 80 M67 62 Q74 74 64 80" fill="none" stroke="#2b2018" stroke-width=".9" stroke-linecap="round" opacity=".5"/>
+        <circle cx="40" cy="42" r="3.2" fill="#2b2018"/><circle cx="41.12" cy="40.88" r="1.1199999999999999" fill="#fff"/><circle cx="60" cy="42" r="3.2" fill="#2b2018"/><circle cx="61.12" cy="40.88" r="1.1199999999999999" fill="#fff"/>
+        <circle cx="80" cy="80" r="14" fill="#b3322b" stroke="#fff" stroke-width="2.5"/>
+        <text x="80" y="87" text-anchor="middle" font-size="20" font-weight="800" fill="#fff" font-family="'M PLUS Rounded 1c',sans-serif">8</text></svg></g></svg>

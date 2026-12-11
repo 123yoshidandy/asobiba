@@ -1,0 +1,19 @@
+{
+    "name": "闘獣棋",
+    "short_name": "闘獣棋",
+    "description": "8種類の動物の駒を動かして、相手の巣に入る、7×9の2人用の盤ゲーム（ジャングル）。CPU とも、2人で1台でも、オンラインでも遊べます",
+    "lang": "ja",
+    "start_url": "./",
+    "scope": "./",
+    "display": "fullscreen",
+    "display_override": ["fullscreen", "standalone"],
+    "orientation": "any",
+    "background_color": "#0f1f17",
+    "theme_color": "#0f1f17",
+    "icons": [
+        { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+        { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+        { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+        { "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+    ]
+}
