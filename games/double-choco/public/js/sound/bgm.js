@@ -14,7 +14,7 @@
     const BRIDGE = 'E5:4 G5:4 B5:8 | C6:4 B5:4 A5:8 | G5:4 B5:4 D6:4 B5:4 | A5:8 F#5:4 A5:4'
         + ' | E5:4 G5:4 B5:8 | C6:4 E6:4 D6:8 | B5:4 G5:4 D6:4 B5:4 | A5:6 F#5:2 D5:8';
     const FLUTE = 'r:16 | r:16 | D6:8 B5:8 | r:16 | r:16 | r:16 | G5:8 B5:8 | r:16';
-    const REST = 'r:8 D6:8 | B5:16 | r:8 A5:8 | G5:16 | r:8 E5:8 | G5:16 | r:8 F#5:8 | A5:8 r:8';
+    const REST = 'r:8 D6:8 | B5:16 | r:8 A5:8 | A5:8 F#5:8 | r:8 E5:8 | G5:16 | r:8 F#5:8 | A5:8 r:8';
 
     const CHORDS_A = 'G | Am7 | D7 | G | C | G | Am7 | D7';
     const CHORDS_A2 = 'G | Am7 | D7 | G | C | G | Am7 | G';
