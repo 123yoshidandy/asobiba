@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#1b2a52">
+    <title>スピット</title>
+    <link rel="icon" href="favicon.svg" type="image/svg+xml">
+    <link rel="icon" href="favicon.png" type="image/png" sizes="64x64">
+    <link rel="apple-touch-icon" href="apple-touch-icon.png">
+    <link rel="manifest" href="manifest.webmanifest">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black">
+    <meta name="apple-mobile-web-app-title" content="スピット">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800&display=swap">
+    <link rel="stylesheet" href="./css/style.css">
+</head>
+<body>
+    <div id="symbols"></div>
+    <main id="app">
+        <!-- タイトル画面 -->
+        <section id="screen-title" class="screen">
+            <a class="portal-link" href="../" aria-label="ゲーム一覧" title="ゲーム一覧">← ゲーム一覧</a>
+            <a class="icon-btn feedback-link" href="../feedback/?game=spit" target="_blank" rel="noopener" aria-label="要望・不具合" title="要望・不具合"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-7 12h-2v-2h2v2zm0-4h-2V6h2v4z"/></svg></a>
+            <div class="title-art" id="title-art" aria-hidden="true"></div>
+            <h1 class="logo">スピット</h1>
+            <p class="subtitle">SPIT</p>
+            <div class="setup">
+                <div class="row"><span class="row-label">CPU</span>
+                    <div class="segment" id="level" role="radiogroup" aria-label="CPU の強さ"></div>
+                </div>
+                <div class="buttons">
+                    <button id="start" class="btn primary">ゲーム開始</button>
+                    <button id="resume" class="btn secondary" hidden>続きから</button>
+                    <!-- オンライン対戦の接続先がないとき（デプロイ前の公開ページ）は隠す -->
+                    <button type="button" id="online-button" class="btn secondary" hidden>オンラインで遊ぶ</button>
+                </div>
+                <div class="title-links">
+                    <button id="open-help-title" class="icon-btn" aria-label="遊び方" title="遊び方"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.2 9a2.8 2.8 0 0 1 5.5.8c0 1.8-2.7 2.2-2.7 3.7"/><path d="M12 16.5h.01"/></svg></button>
+                    <button type="button" class="icon-btn sound-toggle" aria-pressed="true" aria-label="サウンド" title="サウンド"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/><path class="sound-off" d="M3 3l18 18"/></svg></button>
+                </div>
+            </div>
+        </section>
+
+        <!-- ゲーム画面 -->
+        <section id="screen-game" class="screen" hidden>
+            <div class="topbar">
+                <button id="home" class="icon-btn" aria-label="ホーム" title="ホーム">
+                    <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg>
+                </button>
+                <span id="mode-info" class="mode-info"></span>
+                <button type="button" id="open-log" class="icon-btn" aria-label="履歴" title="履歴"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg></button>
+                <button type="button" id="hint" class="icon-btn" aria-label="ヒント" title="おすすめの手"><svg class="line-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/></svg></button>
+                <button type="button" class="icon-btn sound-toggle" aria-pressed="true" aria-label="サウンド" title="サウンド"><svg class="line-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/><path class="sound-off" d="M3 3l18 18"/></svg></button>
+                <button id="open-help-game" class="icon-btn" aria-label="遊び方" title="遊び方">
+                    <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17.2v.1"/></svg>
+                </button>
+                <a class="icon-btn feedback-link" href="../feedback/?game=spit" target="_blank" rel="noopener" aria-label="要望・不具合" title="要望・不具合"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-7 12h-2v-2h2v2zm0-4h-2V6h2v4z"/></svg></a>
+            </div>
+            <div id="opp-zone" class="zone opp"><div class="z-head"></div><div class="cols" id="opp-cols"></div></div>
+            <div id="stage" class="stage">
+                <div id="piles" class="piles"></div>
+                <p id="stage-title" class="stage-title"></p>
+            </div>
+            <div id="me-zone" class="zone me"><div class="z-head"></div><div class="cols" id="me-cols"></div></div>
+            <div id="actions" class="actions"></div>
+        </section>
+    </main>
+
+    <!-- 結果 -->
+    <dialog id="result" class="sheet">
+        <h2 id="result-title" tabindex="-1" autofocus></h2>
+        <p id="result-note" class="muted note"></p>
+        <ol id="result-list" class="result-list"></ol>
+        <div class="buttons">
+            <button id="again" class="btn primary">もう一度</button>
+            <button id="result-home" class="btn secondary">ホーム</button>
+        </div>
+    </dialog>
+
+    <!-- 履歴 -->
+    <dialog id="log-dialog" class="sheet">
+        <h2 tabindex="-1" autofocus>履歴</h2>
+        <ol id="log" class="log-list"></ol>
+        <div class="buttons"><button class="btn secondary close">閉じる</button></div>
+    </dialog>
+
+    <!-- 遊び方 -->
+    <dialog id="help" class="sheet help">
+        <div class="help-body" data-help-tabs>
+            <h2 tabindex="-1" autofocus>遊び方</h2>
+            <h3>目的</h3>
+            <p>2人で、自分の前に並んだ<strong>5つの列の札を、先に全部出し切った人</strong>の勝ちです。本来は2人が同時に出していく速さの勝負ですが、このゲームは<strong>手番を交互にする形</strong>にしてあります。</p>
+            <h3 data-tab="目的">並べ方</h3>
+            <p>52枚を26枚ずつに分けます。手前に5つの列を作り、左から1枚・2枚・3枚・4枚・5枚を重ねます。見えるのは各列の一番上の札だけです。残り11枚は伏せた山札です。それぞれが山札の一番上をめくって、真ん中の2つの「場の山」の最初の札にします。</p>
+            <div data-pic="layout"></div>
+            <h3>出す札</h3>
+            <p>列の一番上の札を、場の山の一番上と<strong>数字が1つ違う</strong>とき、その山に出せます（スートは関係ありません）。出した列は、次の札が表になります。<strong>A と K はつながっています</strong>。</p>
+            <div data-pic="match"></div>
+            <div data-pic="wrap"></div>
+            <h3 data-tab="番">番の進め方</h3>
+            <p>自分の番には、出せる札があれば、まず1枚出します。そのあとも<strong>続けて何枚でも出せます</strong>。出せる札がなくなると、自動で相手の番です。まだ出せる札があっても、「番を終える」で止められます。相手が出せない形で止めるのが、腕の見せどころです。</p>
+            <div data-pic="chain"></div>
+            <h3 data-tab="番">行き詰まり</h3>
+            <p>番の最初に出せる札がなければ、パスします（出せる札があるときは、パスできません）。<strong>2人が続けてパス</strong>したら、それぞれが自分の山札の一番上をめくって、場の山に重ねます。左の山には自分の札、右の山には相手の札です。山札がなくなった人は、めくれません。</p>
+            <div data-pic="flip"></div>
+            <h3 data-tab="勝敗">勝ち負け</h3>
+            <p>列の札を最初に出し切った人の勝ちです。行き詰まって、どちらの山札もなくなったときは、列と山札に残った札が少ない人の勝ちです（同じなら引き分け）。本来は、勝負のあとに残りの札を配り直して続けますが、ここでは1回で決めます。</p>
+            <div data-pic="count"></div>
+            <h3>操作</h3>
+            <p>出す：光っている列の札を押します。出せる山が1つなら、すぐ出ます。2つあるときは、列を押してから、出したい山を押します。出せる札が1つしかない山は、山を押すだけでも出せます。</p>
+            <p>止める：1枚以上出したあと、続けて出せる札があるときは「番を終える」が出ます。出せる札がなければ、自動で番が移ります。</p>
+        </div>
+        <div class="buttons"><button class="btn secondary close">閉じる</button></div>
+    </dialog>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+    <script type="module" src="./js/music.js"></script>
+    <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/help-tabs/help-tabs.js"></script>
+</body>
+</html>
