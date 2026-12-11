@@ -1,0 +1,43 @@
+{
+  "name": "pishti",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "cpu-match": "node scripts/cpu-match.mjs"
+  },
+  "dependencies": {
+    "netplay-kit": "*"
+  },
+  "devDependencies": {
+    "test-kit": "*"
+  },
+  "portal": {
+    "original": "Pişti",
+    "aliases": [
+      "ピシュティ",
+      "ピシュティー",
+      "ピシティ",
+      "Pishti"
+    ],
+    "genres": [
+      "カードゲーム"
+    ],
+    "players": [
+      2,
+      3,
+      4
+    ],
+    "minutes": [
+      10,
+      15
+    ],
+    "weight": 1
+  },
+  "standards": {
+    "skip": {
+      "undo": "山札と相手の手札、場の伏せた札が隠れていて、1手戻して見直すと有利になる（見えた札を覚えて選び直せる）"
+    }
+  }
+}

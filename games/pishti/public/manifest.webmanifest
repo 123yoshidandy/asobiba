@@ -1,0 +1,19 @@
+{
+    "name": "ピシュティ",
+    "short_name": "ピシュティ",
+    "description": "場のいちばん上の札と同じ数字（か J）で、場の札を全部取るトルコのトランプ「ピシュティ」。1枚の場を取ると、ピシュティで大きな点。取れる札に印が付くので、初めてでも遊べます。CPU やオンラインの相手と対戦できます",
+    "lang": "ja",
+    "start_url": "./",
+    "scope": "./",
+    "display": "fullscreen",
+    "display_override": ["fullscreen", "standalone"],
+    "orientation": "any",
+    "background_color": "#0f3023",
+    "theme_color": "#17503a",
+    "icons": [
+        { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+        { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+        { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+        { "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+    ]
+}

@@ -1,0 +1,115 @@
+// packages/storage 1.1.0 からコピーしたファイル。ここでは直さず、packages/storage で直してから同期する
+/**
+ * localStorage の読み書き（使えない環境でも落ちない小さな関数）。
+ * プライベートモード・容量いっぱい・保存の禁止などで localStorage が例外を投げても、壊れた JSON が入っていても、
+ * 例外を外に出さず、保存されていないものとして動く（保存できなくても遊べる）。
+ *
+ * 保存の名前（キー）は、呼ぶ側が決める。保存済みの値が読めなくなるので、既存のゲームでは変えない。
+ */
+
+// localStorage を取り出す（アクセスするだけで例外になる環境もあるので、呼ぶたびに try の中で見る）
+const storage = () => globalThis.localStorage;
+
+// JSON を読む。キーがない・JSON が壊れている・localStorage が使えないときは fallback（既定は null）
+export function loadJson(key, fallback = null) {
+    try {
+        const raw = storage().getItem(key);
+        return raw === null ? fallback : JSON.parse(raw);
+    } catch {
+        return fallback;
+    }
+}
+
+// JSON にして書く。書けたら true、書けなかったら false（例外は出さない）
+export function saveJson(key, value) {
+    try {
+        storage().setItem(key, JSON.stringify(value));
+        return true;
+    } catch {
+        return false;
+    }
+}
+
+// 文字列のまま読む。キーがない・使えないときは fallback
+export function loadText(key, fallback = null) {
+    try {
+        const raw = storage().getItem(key);
+        return raw === null ? fallback : raw;
+    } catch {
+        return fallback;
+    }
+}
+
+// 文字列のまま書く（String に直さない）。書けたら true
+export function saveText(key, value) {
+    try {
+        storage().setItem(key, value);
+        return true;
+    } catch {
+        return false;
+    }
+}
+
+// 消す。消せたら true（キーがなくても true）、使えなければ false
+export function removeItem(key) {
+    try {
+        storage().removeItem(key);
+        return true;
+    } catch {
+        return false;
+    }
+}
+
+// 「続きから」の保存の形（players・options・commands の配列）。ほとんどのゲームの保存はこの形なので、validate の既定にする
+export const hasReplayShape = (saved) => Boolean(saved?.players) && Boolean(saved.options) && Array.isArray(saved.commands);
+
+// ゲームが終わっているか（isOver() が関数のゲームと、プロパティのゲームの両方に合わせる）
+const gameIsOver = (game) => (typeof game.isOver === 'function' ? game.isOver() : Boolean(game.isOver));
+
+/**
+ * 「続きから」の保存の置き場（1つのキーに1つのゲーム）を作る。
+ *   const slot = createSaveSlot(SAVE_KEY, { replay: (s) => Game.replay(s.players, s.options, s.commands) });
+ *   slot.load()           保存を読む。形が合わない・保存がない・保存が使えないときは null。
+ *                         replay を渡していれば、保存を実際に再生してみて、再生できなければ保存を消して null を返す
+ *                         （壊れた保存で「続きから」を押しても落ちず、ボタンも出ない）
+ *   slot.save(game, extra) 終わっていれば保存を消し、途中なら persist(game) に extra を足して書く。保存が使えなくても例外は出さない
+ *   slot.clear()          保存を消す
+ * 形が合わないだけの保存（再生はまだ試していないもの）は消さない。
+ *
+ * options:
+ *   validate(saved)  形の確かめ（真で通る）。既定は hasReplayShape。例外を投げたら null と同じ
+ *   replay(saved)    再生を試す関数。例外を投げたら再生できない保存。戻り値は使わない（なければ再生は試さない）
+ *   isOver(game)     終わっているか。既定は game.isOver()（プロパティでも可）
+ *   persist(game)    保存する中身。既定は game.persist()
+ */
+export function createSaveSlot(key, { validate = hasReplayShape, replay, isOver = gameIsOver, persist = (game) => game.persist() } = {}) {
+    return {
+        load() {
+            let saved;
+            try {
+                saved = loadJson(key, null);
+                if (!validate(saved)) return null;
+            } catch {
+                return null;
+            }
+            if (replay) {
+                try {
+                    replay(saved);
+                } catch {
+                    removeItem(key);
+                    return null;
+                }
+            }
+            return saved;
+        },
+        save(game, extra = {}) {
+            try {
+                if (isOver(game)) removeItem(key);
+                else saveJson(key, { ...persist(game), ...extra });
+            } catch { /* 保存できない環境でも遊べるようにする */ }
+        },
+        clear() {
+            removeItem(key);
+        }
+    };
+}
