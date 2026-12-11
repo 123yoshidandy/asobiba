@@ -100,6 +100,8 @@ export async function launchChrome({ port = 9333, headless = true, mute = true, 
     return chrome;
 }
 
+const CDP_TIMEOUT_MS = 30000; // DevTools への1回の要求を待つ上限
+
 // 起動している Chrome につなぐ
 export async function connectChrome(webSocketDebuggerUrl) {
     const ws = new WebSocket(webSocketDebuggerUrl);
@@ -123,10 +125,27 @@ export async function connectChrome(webSocketDebuggerUrl) {
             consoleListeners.get(message.sessionId)?.(`${message.params.type}: ${text}`);
         }
     });
-    const cdp = (method, params = {}, sessionId) => new Promise((resolve, reject) => {
+    // 要求には時間の上限を付け、Chrome が落ちて（ソケットが閉じて）も待ち続けないようにする
+    const cdp = (method, params = {}, sessionId, timeoutMs = CDP_TIMEOUT_MS) => new Promise((resolve, reject) => {
         const id = ++nextId;
-        pending.set(id, { resolve, reject });
-        ws.send(JSON.stringify({ id, method, params, sessionId }));
+        const timer = setTimeout(() => {
+            pending.delete(id);
+            reject(new Error(`Chrome の返事がありません（${timeoutMs}ms）: ${method}`));
+        }, timeoutMs);
+        pending.set(id, {
+            resolve: value => { clearTimeout(timer); resolve(value); },
+            reject: error => { clearTimeout(timer); reject(error); }
+        });
+        try {
+            ws.send(JSON.stringify({ id, method, params, sessionId }));
+        } catch (error) {
+            pending.get(id)?.reject(error);
+            pending.delete(id);
+        }
+    });
+    ws.addEventListener('close', () => {
+        for (const { reject } of [...pending.values()]) reject(new Error('Chrome との接続が閉じました'));
+        pending.clear();
     });
 
     // ページを開く。ready に式を渡すと、それが true になるまで待つ（画面の準備ができるまで）

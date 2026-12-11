@@ -36,6 +36,23 @@ describe('NetplayClient（手元のテスト用サーバーにつなぐ）', () 
     });
     afterAll(() => dev.close());
 
+    it('接続の途中でもう一度 ensureConnected しても、WebSocket は1本だけ作る', async () => {
+        const RealWebSocket = globalThis.WebSocket;
+        let created = 0;
+        globalThis.WebSocket = class extends RealWebSocket {
+            constructor(...args) { super(...args); created++; }
+        };
+        try {
+            const client = new NetplayClient({ serverUrl: url, storageKey: 'test.double' });
+            await Promise.all([client.ensureConnected(), client.ensureConnected()]);
+            expect(created).toBe(1);
+            expect(client.isOpen()).toBe(true);
+            client.close?.();
+        } finally {
+            globalThis.WebSocket = RealWebSocket;
+        }
+    });
+
     it('部屋を作って参加し、対戦の開始・中継・時計の補正・退出ができる', async () => {
         const a = new NetplayClient({ serverUrl: url, storageKey: 'test.a' });
         const b = new NetplayClient({ serverUrl: url, storageKey: 'test.b' });
@@ -564,5 +581,92 @@ describe('NetplayClient のゲームの変更（setGame）', () => {
         expect(client.game).toBe('game-a');
         expect(NetplayClient.gameOfUrl(`${url}?game=game-b`)).toBe('game-b');
         expect(NetplayClient.gameOfUrl(url)).toBeNull();
+    });
+});
+
+describe('NetplayClient：接続が切れているときの退出（leave）', () => {
+    it('つなぎ直して token で参加し直してから退出を送る（届くまで参加情報を消さない）', async () => {
+        const port = 20787 + Math.floor(Math.random() * 1000);
+        const dev = startDevServer(relayGame, { port, log: () => {} });
+        const url = `ws://localhost:${port}`;
+        const host = new NetplayClient({ serverUrl: url, storageKey: 'test.off.host' });
+        const guest = new NetplayClient({ serverUrl: url, storageKey: 'test.off.guest', reconnectDelayMs: 60000 });
+        await host.createRoom('あお');
+        await waitFor(() => host.lobby);
+        await guest.joinRoom(host.lobby.roomCode, 'みどり');
+        await waitFor(() => host.lobby.players.length === 2 && guest.lobby);
+
+        // 接続が切れる（つなぎ直しは待たされている）。参加情報は残っている
+        guest.socket.close();
+        await waitFor(() => !guest.isOpen());
+        await waitFor(() => host.lobby.players.some(player => !player.connected));
+        expect(guest.session).toBeTruthy();
+
+        guest.leave();
+        expect(guest.session).toBeTruthy();       // 退出がサーバーに届くまで消さない
+        await waitFor(() => host.lobby.players.length === 1);
+        await waitFor(() => guest.session === null);
+        expect(guest.isOpen()).toBe(false);
+        host.close();
+        await dev.close();
+    });
+
+    it('dispose すると、つなぎ直しの予約と visibilitychange を外し、以後つなぎ直さない（参加情報は残す）', async () => {
+        const added = [];
+        const removed = [];
+        globalThis.document = { visibilityState: 'visible', addEventListener: (type, fn) => added.push([type, fn]), removeEventListener: (type, fn) => removed.push([type, fn]) };
+        try {
+            const net = new NetplayClient({ serverUrl: 'ws://localhost:1', storageKey: 'test.dispose', reconnectDelayMs: 5 });
+            net.session = { roomCode: '1234', token: 'x', seat: 0, name: 'あお' };
+            net.scheduleReconnect();
+            net.dispose();
+            expect(removed).toEqual(added);
+            expect(added).toHaveLength(1);
+            expect(net.session).toBeTruthy();
+            net.scheduleReconnect();
+            await net.reconnect();
+            expect(net.reconnectTimer === null || net.socket === null).toBe(true);
+            expect(net.socket).toBeNull();
+        } finally {
+            delete globalThis.document;
+        }
+    });
+
+    it('つなぎ直しが続けて失敗すると、間隔を倍にしていく（上限 30 秒）。つながったら元に戻る', async () => {
+        const net = new NetplayClient({ serverUrl: 'ws://localhost:1', storageKey: 'test.backoff', reconnectDelayMs: 2000 });
+        net.session = { roomCode: '1234', token: 'x', seat: 0, name: 'あお' };
+        const delays = [];
+        const realSetTimeout = globalThis.setTimeout;
+        globalThis.setTimeout = (fn, ms) => { delays.push(ms); return 0; };
+        try {
+            for (const failures of [0, 1, 2, 3, 4, 5, 6]) {
+                net.reconnectFailures = failures;
+                net.scheduleReconnect();
+            }
+        } finally {
+            globalThis.setTimeout = realSetTimeout;
+        }
+        expect(delays).toEqual([2000, 4000, 8000, 16000, 30000, 30000, 30000]);
+        net.dispose();
+    });
+
+    it('つなぎ直しが続けて失敗したら、これまでどおり参加情報を消して閉じる', async () => {
+        const net = new NetplayClient({ serverUrl: 'ws://localhost:1', storageKey: 'test.off.dead', reconnectDelayMs: 5 });
+        net.session = { roomCode: '1234', token: 'x', seat: 0, name: 'あお' };
+        net.leave();
+        expect(net.session).toBeTruthy();
+        await waitFor(() => net.session === null, 5000);
+        expect(net.isOpen()).toBe(false);
+        expect(net.isLeaving).toBe(true);
+    });
+
+    it('サーバーが席を知らなければ（もう退出済み）、断られても片付けて終わる', async () => {
+        const port = 21787 + Math.floor(Math.random() * 1000);
+        const dev = startDevServer(relayGame, { port, log: () => {} });
+        const net = new NetplayClient({ serverUrl: `ws://localhost:${port}`, storageKey: 'test.off.gone', reconnectDelayMs: 5 });
+        net.session = { roomCode: '0000', token: 'x', seat: 0, name: 'あお' };
+        net.leave();
+        await waitFor(() => net.session === null);
+        await dev.close();
     });
 });

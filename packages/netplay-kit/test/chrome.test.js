@@ -85,3 +85,32 @@ describe('launchChrome の片付け', () => {
         expect(fs.readdirSync(tmp)).toEqual([]);
     });
 });
+
+describe('connectChrome の要求の上限（A-15）', () => {
+    it('Chrome が落ちてソケットが閉じたら、待っている要求をすべて reject する', async () => {
+        const { WebSocketServer } = await import('ws');
+        const { connectChrome } = await import('../tools/chrome.mjs');
+        const server = new WebSocketServer({ port: 0 });
+        await new Promise(resolve => server.on('listening', resolve));
+        const sockets = [];
+        server.on('connection', socket => sockets.push(socket)); // 返事は返さない
+        const chrome = await connectChrome(`ws://127.0.0.1:${server.address().port}`);
+        const request = chrome.cdp('Browser.getVersion');
+        const assertion = expect(request).rejects.toThrow('閉じました');
+        await vi.waitFor(() => expect(sockets).toHaveLength(1));
+        sockets[0].terminate(); // Chrome が落ちた
+        await assertion;
+        server.close();
+    });
+
+    it('返事が来ない要求は、時間の上限で reject する', async () => {
+        const { WebSocketServer } = await import('ws');
+        const { connectChrome } = await import('../tools/chrome.mjs');
+        const server = new WebSocketServer({ port: 0 });
+        await new Promise(resolve => server.on('listening', resolve));
+        const chrome = await connectChrome(`ws://127.0.0.1:${server.address().port}`);
+        await expect(chrome.cdp('Browser.getVersion', {}, undefined, 50)).rejects.toThrow('返事がありません');
+        await chrome.close();
+        server.close();
+    });
+});

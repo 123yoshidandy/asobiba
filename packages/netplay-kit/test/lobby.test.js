@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, it, expect, afterEach, beforeEach, beforeAll, afterAll } from 'vitest';
 import { resolveOnlineServerUrl, loadDeployedServerUrl, createServerUrlGetter, OnlineGameController, NetplayLobby } from '../client/netplay-lobby.js';
 import NetplayClient from '../client/netplay-client.mjs';
@@ -208,6 +209,31 @@ describe('NetplayLobby の画面（部屋はすべて公開で、部屋番号は
         expect(visibleText(card(second))).not.toContain(code);
     });
 
+    it('boot の接続が失敗したあと、閉じた接続はつなぎ直さない（裏で動き続けない）', async () => {
+        const session = JSON.stringify({ roomCode: '1234', token: 'x', seat: 0, name: 'あお' });
+        dom = installFakeDom({ storage: { 'test.lobby.dead': session } });
+        const RealWebSocket = globalThis.WebSocket;
+        let created = 0;
+        globalThis.WebSocket = class extends RealWebSocket {
+            constructor(...args) { super(...args); created++; }
+        };
+        try {
+            const lobby = new NetplayLobby({ title: 'はやとき', game: 'race', serverUrl: 'ws://localhost:1', storageKey: 'test.lobby.dead', settings, reconnectDelayMs: 5 });
+            const net = lobby.connect().net;
+            net.reconnectDelayMs = 5;
+            expect(await lobby.boot()).toBe(false);
+            expect(lobby.controller).toBeNull();
+            expect(net.disposed).toBe(true);
+            await new Promise(resolve => setTimeout(resolve, 100));
+            const settled = created;
+            await new Promise(resolve => setTimeout(resolve, 200));
+            expect(created).toBe(settled); // 待ったあとは、もう新しい接続を作らない
+            expect(net.session).toBeTruthy(); // 次の起動で戻れるよう、参加情報は残す
+        } finally {
+            globalThis.WebSocket = RealWebSocket;
+        }
+    });
+
     it('対戦が終わったあとの待合室では、ホストは設定を変えられる', async () => {
         dom = installFakeDom({ storage: { 'netplay.name': 'あお' } });
         const lobby = newLobby();
@@ -252,6 +278,17 @@ describe('NetplayLobby の画面（部屋はすべて公開で、部屋番号は
 
         // 「CPUを追加」のボタンも出ている（対戦中だけ隠れる）
         expect(lobby.root.querySelector('[data-act="add-cpu"]').hidden).toBe(false);
+        expect(lobby.ref('cpu-row').hidden).toBe(false);
+    });
+});
+
+describe('NetplayLobby のロビーの並び', () => {
+    it('参加者の一覧 → CPUを追加 → 設定 → ゲーム開始 → 別のゲームで遊ぶ（CPU は一覧の隣、補助的な操作は開始の下）', () => {
+        const source = readFileSync(new URL('../client/netplay-lobby.js', import.meta.url), 'utf8');
+        const panel = source.slice(source.indexOf('data-panel="lobby"'), source.indexOf('data-panel="wait"'));
+        const positions = ['players', 'cpu-row', 'settings', 'host-row', 'change-game'].map(name => panel.indexOf(`data-ref="${name}"`));
+        expect(positions.every(position => position >= 0)).toBe(true);
+        expect(positions).toEqual([...positions].sort((a, b) => a - b));
     });
 });
 
@@ -468,5 +505,124 @@ describe('NetplayLobby のゲームの変更（setGame）', () => {
         expect(await guest.boot()).toBe(true);
         await waitFor(() => guest.mode === 'lobby');
         expect(guest.ref('change-game').hidden).toBe(true);
+    });
+});
+
+describe('NetplayLobby の「CPUに替える」の通知（切断した席が猶予を過ぎたら）', () => {
+    let dom;
+    afterEach(() => {
+        dom?.restore();
+        dom = null;
+    });
+
+    const players = (guest = {}) => [
+        { seat: 0, name: 'あお', isCPU: false, connected: true, left: false },
+        { seat: 1, name: 'みどり', isCPU: false, connected: false, left: false, disconnectedAt: 100_000, ...guest }
+    ];
+    // 画面だけを試す（つなぎ先は作らない）。時刻は serverNow の戻り値で動かす
+    const setup = (extra = {}) => {
+        dom = installFakeDom();
+        const lobby = new NetplayLobby({ title: 'はやとき', game: 'race', serverUrl: 'ws://localhost:1' });
+        lobby.mount();
+        const env = { now: 100_000, open: true, taken: [] };
+        const room = { type: 'lobby', status: 'playing', seat: 0, hostSeat: 0, matchId: 1, disconnectGraceMs: 30_000, takeoverable: [], players: players(), ...extra };
+        const net = { isOpen: () => env.open, serverNow: () => env.now, takeoverSeat: (seat) => env.taken.push(seat) };
+        lobby.controller = { lobby: room, net, settle() {} };
+        lobby.mode = 'playing';
+        const update = (patch = {}) => {
+            Object.assign(room, patch);
+            lobby.onLobby(room);
+        };
+        const shown = () => !lobby.takeover.hidden;
+        const click = (act) => lobby.takeover.querySelector(`[data-act="${act}"]`).click();
+        return { lobby, env, room, update, shown, click };
+    };
+
+    it('猶予の前は出さず、過ぎたら「〇〇さんの接続が切れています」と［CPUに替える］［待つ］を出す', () => {
+        const { lobby, env, update, shown } = setup();
+        update();
+        expect(shown()).toBe(false);
+        env.now = 129_999;
+        update();
+        expect(shown()).toBe(false);
+        env.now = 130_000;
+        update();
+        expect(shown()).toBe(true);
+        expect(visibleText(lobby.takeover)).toContain('みどりさんの接続が切れています');
+        expect(visibleText(lobby.takeover)).toContain('CPUに替える');
+        expect(visibleText(lobby.takeover)).toContain('待つ');
+        lobby.close();
+        expect(shown()).toBe(false);
+    });
+
+    it('猶予の終わりは端末の時計で待ち、lobby が届かなくても自分で出す', async () => {
+        const { lobby, env, update, shown } = setup();
+        env.now = 100_000 + 30_000 - 60;
+        update();
+        expect(shown()).toBe(false);
+        const start = Date.now();
+        const base = env.now;
+        lobby.controller.net.serverNow = () => base + (Date.now() - start);
+        lobby.updateTakeover();
+        await waitFor(() => shown(), 1000);
+        lobby.close();
+    });
+
+    it('［CPUに替える］で takeoverSeat を送る。断られたら（error）、まだ替えられるなら出し直す', () => {
+        const { lobby, env, update, shown, click } = setup();
+        env.now = 131_000;
+        update();
+        click('takeover');
+        expect(env.taken).toEqual([1]);
+        expect(shown()).toBe(false);
+        lobby.takeoverBusy = null; // サーバーの error を受けたときの connect() の処理と同じ
+        lobby.updateTakeover();
+        expect(shown()).toBe(true);
+        update({ players: players({ left: true }) }); // 替わった
+        expect(shown()).toBe(false);
+    });
+
+    it('［待つ］で閉じると、その席がまた切れる（別の切断）まで出さない', () => {
+        const { env, room, update, shown, click } = setup();
+        env.now = 131_000;
+        update();
+        click('takeover-wait');
+        expect(shown()).toBe(false);
+        update();                      // 同じ切断のまま lobby が届いても出さない
+        expect(shown()).toBe(false);
+        update({ players: players({ connected: true, disconnectedAt: undefined }) }); // 戻った
+        expect(shown()).toBe(false);
+        env.now = 300_000;
+        update({ players: players({ disconnectedAt: 250_000 }) }); // また切れて、猶予が過ぎた
+        expect(shown()).toBe(true);
+        expect(room.players[1].disconnectedAt).toBe(250_000);
+    });
+
+    it('観戦者・対戦中でない・猶予なし・自分が切れているときは出ない', () => {
+        const { env, update, shown } = setup();
+        env.now = 200_000;
+        update({ spectator: true });
+        expect(shown()).toBe(false);
+        update({ spectator: undefined, status: 'ended' });
+        expect(shown()).toBe(false);
+        update({ status: 'playing', disconnectGraceMs: null });
+        expect(shown()).toBe(false);
+        update({ disconnectGraceMs: 30_000 });
+        expect(shown()).toBe(true);
+        env.open = false;
+        update();
+        expect(shown()).toBe(false);
+    });
+
+    it('CPU の席・抜けた席・ほかの人がつながっているだけの対戦では出ない（ソロ・ローカルはそもそも controller がない）', () => {
+        const { lobby, env, update, shown } = setup();
+        env.now = 200_000;
+        update({ players: [players()[0], { seat: 1, name: 'CPU1', isCPU: true, connected: true, left: false }] });
+        expect(shown()).toBe(false);
+        update({ players: players({ left: true }) });
+        expect(shown()).toBe(false);
+        lobby.controller = null;
+        lobby.updateTakeover();
+        expect(shown()).toBe(false);
     });
 });
