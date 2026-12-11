@@ -25,7 +25,9 @@ export function readPushPaths(text = readFileSync(WORKFLOW, 'utf8')) {
     for (const line of lines.slice(start + 1)) {
         const item = line.match(/^ {6}- '(.+)'\s*$/);
         if (item) patterns.push(item[1]);
-        else if (!/^\s*(#.*)?$/.test(line)) break;
+        else if (/^\s*(#.*)?$/.test(line)) continue;
+        else if (/^ {0,4}\S/.test(line)) break; // paths の外（字下げが4以下）に出た
+        else throw new Error(`on.push.paths の読めない行（'...' で囲んだ形だけ読める）: ${line.trim()}`); // 黙って読むのをやめると、除外が落ちて見落としが0件になる
     }
     return patterns;
 }

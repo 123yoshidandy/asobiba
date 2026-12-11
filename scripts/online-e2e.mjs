@@ -13,7 +13,7 @@
 import http from 'node:http';
 import net from 'node:net';
 import { existsSync, statSync, createReadStream, readdirSync, readFileSync, mkdirSync, mkdtempSync } from 'node:fs';
-import { join, dirname, extname } from 'node:path';
+import { join, dirname, extname, sep } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { launchChrome, createChecklist } from 'netplay-kit/tools/chrome.mjs';
@@ -105,9 +105,15 @@ export async function createE2EPicker(definition, publicDir) {
 // 画面を配る（publicDir の中だけ）
 function serveStatic(publicDir, port) {
     const server = http.createServer((request, response) => {
-        let file = join(publicDir, decodeURIComponent(new URL(request.url, 'http://localhost').pathname));
+        let file;
+        try {
+            file = join(publicDir, decodeURIComponent(new URL(request.url, 'http://localhost').pathname));
+        } catch {
+            response.writeHead(400).end(); // 不正な % など
+            return;
+        }
         if (existsSync(file) && statSync(file).isDirectory()) file = join(file, 'index.html');
-        if (!file.startsWith(publicDir) || !existsSync(file)) {
+        if ((file !== publicDir && !file.startsWith(publicDir + sep)) || !existsSync(file)) {
             response.writeHead(404).end();
             return;
         }

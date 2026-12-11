@@ -37,3 +37,9 @@ test('サーバーが読むファイルは全部、on.push.paths の引き金に
     assert.ok(inputs.some((file) => file.startsWith('games/')));
     assert.deepEqual(missed, []);
 });
+
+test('readPushPaths：知らない書き方の行は、黙って読み飛ばさずに例外にする', () => {
+    const text = ['    paths:', "      - 'a/**'", '      - "!b/**"', "      - 'c'"].join('\n');
+    assert.throws(() => readPushPaths(text), /読めない行/);
+    assert.deepEqual(readPushPaths(['    paths:', "      - 'a/**'", '    workflow_dispatch:'].join('\n')), ['a/**']);
+});

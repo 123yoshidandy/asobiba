@@ -110,7 +110,7 @@ server/
   - `--splitting` でゲームごとに別のファイル（chunk）になり、`import()` したゲームだけが読み込まれる。入口は `server/dist/handler.mjs` のまま（template の `Handler: handler.handler` を変えなくてよい）
   - 束ねた後で、`server/src/game-definition.js` のある全ゲームが chunk になったかを metafile で確かめ、欠けていれば失敗する（CLI の1行ではこれができないので、スクリプトにした）
   - `scripts/server-inputs.mjs`：metafile から「サーバーが読む入力のファイル」の一覧を出し、`deploy-server.yml` の `on.push.paths`（デプロイの引き金）と突き合わせる。サーバーが読むのに引き金から外れているファイルは「見落とし」（テスト `scripts/server-inputs.test.mjs` が落とす。CI の「Check bundle inputs」は警告だけ）、引き金だがサーバーが読まないファイルは「余分」（`node scripts/server-inputs.mjs --report` で一覧する。画面だけの変更でデプロイが動くだけで、止めはしない）
-  - テスト `scripts/server-bundle.test.mjs`：一時フォルダに束ね、偽の `@aws-sdk`（DynamoDB はメモリ、送信は記録だけ）で `handler.mjs` を読み込み、`?game=azul` の接続・部屋づくり（キーが `ROOM#azul#`）・知らないゲームの 400・切断、全ゲームの chunk の読み込みを確かめる（AWS にはつながない）
+  - テスト `scripts/server-bundle.test.mjs`：一時フォルダに束ね、偽の `@aws-sdk`（DynamoDB はメモリ、送信は記録だけ）で `handler.mjs` を読み込み、`?game=azul` の接続・部屋づくり（キーが `ROOM#<4桁>`、`gameName` が `azul`）・知らないゲームの 400・切断、全ゲームの chunk の読み込みを確かめる（AWS にはつながない）
   - `server/dist/`・`server/.aws-sam/` は `.gitignore` 済み
 - 手元で試すサーバーは、直下の `npm run dev:online`（`scripts/dev-online.mjs`。全ゲームを1つのポートで。`startMultiDevServer`）。前からの7本の `npm run dev:server -w games/<g>` も、切り替えまでは残る
 - 2人の画面での通し試験は `node scripts/online-e2e.mjs <g>`（ヘッドレス Chrome。AWS は使わない）
@@ -120,6 +120,7 @@ server/
 netplay-kit の `template/deploy-server.yml` をもとに、次を変える。
 
 - Secret の `AWS_DEPLOY_ROLE_ARN` がないあいだは、デプロイを飛ばす。ジョブの `if` では secrets を読めないので、先に `check` のジョブが Secret の有無を調べ、`deploy` のジョブはそれを見て動く（ないときは skipped になり、失敗にはならない）
+- ジョブは3つに分ける（`check` → `build` → `deploy`）。`build` は `npm ci`・テスト・`npm run build:server` を流し、`id-token` を持たない。`sam deploy` に必要な `template.yaml`・`samconfig.toml`・`dist/` だけを成果物 `server-deploy-package`（保持1日）に入れる。`deploy` は `id-token: write` を持つが、checkout も `npm ci` もせず、成果物を `server/` に受け取って、AWS の認証・SAM CLI の用意・`sam deploy` だけを行う。分けた理由は、依存（導入スクリプトを含む）が動くジョブから、AWS に認証できる OIDC のトークンを取れないようにするため（レビューの B-02）。`sam build` は使っていない（`CodeUri` は束ね済みの `dist/`）ので、`deploy` に `node_modules` は要らない。ワークフロー全体の `permissions` は `contents: read` だけで、`pages.yml` も同じく、`pages: write`・`id-token: write` は deploy-pages のジョブだけに付ける
 
 - `env.GAME` は `web-games`（リポジトリの名前なので、そのままでも `web-games` になる）
 - 動く条件：ほぼ全ゲームがサーバーに入るので、ゲームは丸ごと見る（サーバーは画面側の `js/` のロジックも読み込むため）
@@ -149,7 +150,7 @@ netplay-kit の `template/deploy-server.yml` をもとに、次を変える。
 
   - 除外してよいのは、metafile のサーバー入力に、そのファイル名のものが1つもないものだけ。同じ名前でも、サーバーが読むゲームが1つでもあるもの（`motion/motion.js`・`daily.js` など）、ゲームごとに中身が違うもの（`game.js`・`rules.js`・`cpu-player.js` など）は除外しない。足したあとは `node scripts/server-inputs.mjs --report` で見落としが 0 のままか確かめる（余分は 1136 個から 455 個に減った）
 
-- テストは、直下のスクリプトのテスト（束ねたサーバーの読み込みを含む）と、変わったゲームと netplay-kit を流す（`scripts/changed-games.mjs` の選び方）。全ゲームのサーバーが1つの Lambda に入るので、netplay-kit のサーバー側が変わったとき・手で動かしたとき・比べる元がないときは、全ゲームと netplay-kit を流す
+- テストは、直下のスクリプトのテスト（束ねたサーバーの読み込み `server-bundle.test.mjs`・図鑑 `dex.test.mjs`・要望 `feedback.test.mjs`・入力の突き合わせ `server-inputs.test.mjs`）と、変わったゲームと netplay-kit を流す（`scripts/changed-games.mjs` の選び方）。全ゲームのサーバーが1つの Lambda に入るので、netplay-kit のサーバー側が変わったとき・手で動かしたとき・比べる元がないときは、全ゲームと netplay-kit を流す
 - ビルドとデプロイは、直下の `npm run build:server` と、`working-directory: server` の `sam deploy --role-arn ...web-games-cfn-deploy --s3-prefix web-games-online ...`（今と同じ形）
 
 ### 5. IAM

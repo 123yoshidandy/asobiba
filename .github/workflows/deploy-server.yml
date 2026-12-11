@@ -44,11 +44,9 @@ on:
       - '!games/*/public/js/safe-storage.js'
   workflow_dispatch:
 
+# ワークフロー全体は最小にする。id-token: write は、AWS に認証する deploy のジョブだけに付ける（依存を入れる build のジョブには付けない）
 permissions:
-  id-token: write
   contents: read
-  # 最後に成功したデプロイのコミットを、gh run list で調べる
-  actions: read
 
 # デプロイを同時に2つ動かさない。動いているものは止めない（cancel-in-progress: false）
 # 待てるのは1つだけで、新しい push が来ると、待っていたものは新しいものに置き換わる
@@ -81,10 +79,16 @@ jobs:
             echo "::notice::Secret の AWS_DEPLOY_ROLE_ARN がないので、デプロイを飛ばします（docs/server-merge.md の IAM の手順）"
           fi
 
-  deploy:
+  # テストとビルド。npm ci で入る依存（導入スクリプトを含む）が動くので、id-token は付けない（AWS の認証はここではしない）
+  # 成果物は、sam deploy に必要なものだけ（server/template.yaml・samconfig.toml・dist/）。deploy のジョブはこれだけを使う
+  build:
     needs: check
     if: needs.check.outputs.enabled == 'true'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # 最後に成功したデプロイのコミットを、gh run list で調べる
+      actions: read
     steps:
       # github.sha（イベントのコミット）ではなく、動き出した時点のブランチの先端を取り出す
       - name: Checkout
@@ -108,11 +112,16 @@ jobs:
       - name: Test server bundle
         run: node --test scripts/server-bundle.test.mjs
 
+      # 図鑑・要望のサーバー（server/src/dex.js・feedback.js）の単体テストと、サーバーの入力の突き合わせ（どれも AWS につながない）
+      - name: Test dex, feedback and server inputs
+        run: node --test scripts/dex.test.mjs scripts/feedback.test.mjs scripts/server-inputs.test.mjs
+
       # chrome.test.js はヘッドレス Chrome で画面側の部品を見るもので、サーバーには関わらないので外す
       - name: Test netplay-kit
         run: npm test -w packages/netplay-kit -- --exclude test/chrome.test.js
 
       # 比べる元は、最後に成功したデプロイのコミット（github.event.before だと、置き換わって流れなかった push の変更を見落とす）
+      # テストは、名前に game-definition か online を含むもの（online.test.js は testOnline で定義をサーバーに載せて確かめる）
       # 見つからないとき（初めてのデプロイ・手で動かしたときの履歴の欠けなど）は、全ゲームを流す。全部でも2分ほど
       - name: Test game definitions of changed games
         env:
@@ -134,13 +143,56 @@ jobs:
           failed=""
           for target in $targets; do
             echo "::group::$target"
-            npm test --if-present -w "$target" -- --passWithNoTests game-definition || failed="$failed $target"
+            npm test --if-present -w "$target" -- --passWithNoTests game-definition online || failed="$failed $target"
             echo "::endgroup::"
           done
           if [ -n "$failed" ]; then
             echo "失敗:$failed"
             exit 1
           fi
+
+      # ゲームごとの chunk ができなかったら、ここで失敗する（scripts/build-server.mjs）
+      - name: Build server
+        run: npm run build:server
+
+      # esbuild の metafile から「サーバーが読む入力」の一覧を出し、on.push.paths の引き金になっているかを確かめる（scripts/server-inputs.mjs）
+      # サーバーが読むのに引き金から外れているファイルがあれば、そのファイルの変更ではデプロイが動かないので、警告する（デプロイは止めない）
+      # （直すのは on.push.paths のほう。手元では node scripts/server-inputs.mjs --report で、余分に入っているファイルも見られる）
+      - name: Check bundle inputs
+        run: node scripts/server-inputs.mjs --warn
+
+      # sam deploy に必要なものだけを集める。サーバーの template.yaml の CodeUri は dist/ で、sam build は使わない（束ねるのは build:server）
+      # （隠しファイルは入れない。.aws-sam/ は sam build の出力で、この構成では作らない）
+      - name: Collect deploy package
+        run: |
+          mkdir deploy-package
+          cp server/template.yaml server/samconfig.toml deploy-package/
+          cp -R server/dist deploy-package/dist
+
+      # 保持は1日。AWS の認証の前のジョブから deploy のジョブへ渡すだけ
+      - name: Upload deploy package
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: server-deploy-package
+          path: deploy-package
+          if-no-files-found: error
+          retention-days: 1
+
+  # デプロイ。npm ci も checkout もしない（依存のコードをこのジョブで動かさない）。id-token はこのジョブだけに付ける
+  # 使うのは、build のジョブが渡した成果物（template.yaml・samconfig.toml・dist/）と、公開された actions と SAM CLI だけ
+  deploy:
+    needs: [check, build]
+    if: needs.check.outputs.enabled == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+    steps:
+      # build のジョブの成果物を、server/ に置く（sam deploy は samconfig.toml のあるフォルダで流す）
+      - name: Download deploy package
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: server-deploy-package
+          path: server
 
       # AWS に OIDC で認証する
       - name: Configure AWS credentials (OIDC)
@@ -163,16 +215,6 @@ jobs:
           use-installer: true
           # 1.175.0 は resolve_s3 のとき管理スタックの GetTemplate を呼ぶようになり、デプロイ用ロールでは AccessDenied になる
           version: 1.174.1
-
-      # ゲームごとの chunk ができなかったら、ここで失敗する（scripts/build-server.mjs）
-      - name: Build server
-        run: npm run build:server
-
-      # esbuild の metafile から「サーバーが読む入力」の一覧を出し、on.push.paths の引き金になっているかを確かめる（scripts/server-inputs.mjs）
-      # サーバーが読むのに引き金から外れているファイルがあれば、そのファイルの変更ではデプロイが動かないので、警告する（デプロイは止めない）
-      # （直すのは on.push.paths のほう。手元では node scripts/server-inputs.mjs --report で、余分に入っているファイルも見られる）
-      - name: Check bundle inputs
-        run: node scripts/server-inputs.mjs --warn
 
       # GitHub 用のロールにできるのは、CloudFormation 用のロール（web-games-cfn-deploy）を渡して変更セットを作ることと、
       # 成果物を共有のバケットの web-games-online/ の下に置くことだけ
