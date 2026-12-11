@@ -1,4 +1,4 @@
-// netplay-kit 1.21.0（12c919c8）からコピーしたファイル。ここでは直さず、netplay-kit で直してから同期する
+// netplay-kit 1.23.0（8bfb857b）からコピーしたファイル。ここでは直さず、netplay-kit で直してから同期する
 /**
  * オンライン対戦のサーバーとの通信（画面側、ゲームに共通の部分）
  * 接続・再接続・参加情報の保存・ping・時計のずれの補正・送信・招待URL・イベント通知を行う。画面の描画はしない
@@ -19,8 +19,11 @@
 (function () {
     const DEFAULT_PING_INTERVAL_MS = 5 * 60 * 1000; // API Gateway は10分間何も送らないと切るので、その前に送る
     const DEFAULT_RECONNECT_DELAY_MS = 2000;
+    const MAX_RECONNECT_DELAY_MS = 30000;
     const LEAVE_TIMEOUT_MS = 1500;                   // 退出の返事を待つ時間（届かなくても片付ける）
     const JOIN_TIMEOUT_MS = 10000;                   // enterRoom が参加の返事を待つ時間
+    const LEAVE_ATTEMPTS = 3;                        // 接続が切れているときの退出で、つなぎ直して知らせる回数（続けて失敗したら、参加情報を消して終える）
+    const LEAVE_ATTEMPT_TIMEOUT_MS = 5000;           // 1回ごとに待つ時間（つなぐ・参加する・退出の返事）
     const LIST_TIMEOUT_MS = 10000;                   // listRooms が一覧の返事を待つ時間
     const DEFAULT_SYNC_IDLE_MS = 10000;              // 部屋にいて lobby・state がこの間届かなければ、版を添えた ping で取りこぼしを確かめる
     const SHARED_SESSION_KEY_PREFIX = 'netplay.session.'; // 参加情報は全ゲームで共有する（部屋番号ごと。ゲームを変えたあと、別のゲームの画面でも同じ席に戻れるように）
@@ -66,11 +69,12 @@
             this.lastVersion = -Infinity;      // 最後に受け取った lobby・state の部屋の版
 
             // スマホのスリープから戻ったら、待たずにつなぎ直す
-            if (typeof document !== 'undefined') {
-                document.addEventListener('visibilitychange', () => {
-                    if (document.visibilityState === 'visible' && this.session && !this.isOpen()) this.reconnect();
-                });
-            }
+            this.disposed = false;
+            this.reconnectFailures = 0;        // つなぎ直しが続けて失敗した回数（間隔を伸ばすのに使う）
+            this.onVisibilityChange = () => {
+                if (document.visibilityState === 'visible' && this.session && !this.isOpen()) this.reconnect();
+            };
+            if (typeof document !== 'undefined') document.addEventListener('visibilitychange', this.onVisibilityChange);
         }
 
         // 部屋番号の形（数字4桁）。前後の空白は無視する。サーバーの ROOM_CODE_LENGTH と同じにする
@@ -113,7 +117,7 @@
         // ===== 接続 =====
 
         connect() {
-            return new Promise((resolve, reject) => {
+            const attempt = new Promise((resolve, reject) => {
                 if (!this.serverUrl) {
                     reject(new Error('オンライン対戦のサーバーが設定されていません'));
                     return;
@@ -121,6 +125,7 @@
                 const socket = new WebSocket(this.serverUrl);
                 this.socket = socket;
                 socket.addEventListener('open', () => {
+                    this.reconnectFailures = 0;
                     this.emit('connection', true);
                     this.startPing();
                     resolve();
@@ -143,22 +148,41 @@
                     if (!this.isLeaving && this.session) this.scheduleReconnect();
                 });
             });
+            // 接続の途中でもう一度つながないよう、いまの接続の Promise を覚える（ensureConnected が待つ）
+            this.connecting = attempt;
+            const done = () => { if (this.connecting === attempt) this.connecting = null; };
+            attempt.then(done, done);
+            return attempt;
         }
 
+        // つなぎ直しの間隔は、続けて失敗するたびに倍にする（最大 MAX_RECONNECT_DELAY_MS。reconnectDelayMs がそれより長ければそちら）
         scheduleReconnect() {
             clearTimeout(this.reconnectTimer);
-            this.reconnectTimer = setTimeout(() => this.reconnect(), this.reconnectDelayMs);
+            if (this.disposed) return;
+            const delay = Math.min(this.reconnectDelayMs * 2 ** this.reconnectFailures, Math.max(this.reconnectDelayMs, MAX_RECONNECT_DELAY_MS));
+            this.reconnectTimer = setTimeout(() => this.reconnect(), delay);
         }
 
         async reconnect() {
             clearTimeout(this.reconnectTimer);
-            if (this.isLeaving || !this.session || this.isOpen() || this.isConnecting()) return;
+            if (this.disposed || this.isLeaving || !this.session || this.isOpen() || this.isConnecting()) return;
             try {
                 await this.connect();
                 this.request({ action: 'join', roomCode: this.session.roomCode, token: this.session.token });
             } catch {
+                this.reconnectFailures++;
                 this.scheduleReconnect();
             }
+        }
+
+        // この NetplayClient を捨てる（つなぎ直しをやめ、タイマーと visibilitychange を外し、つないでいれば閉じる）
+        // 参加情報（session）は消さない（次の起動で戻れるように）。部屋を出る手続きの最中なら、その手続きが終わるまで接続は閉じない
+        dispose() {
+            this.disposed = true;
+            if (typeof document !== 'undefined') document.removeEventListener?.('visibilitychange', this.onVisibilityChange);
+            clearTimeout(this.reconnectTimer);
+            if (this.isLeaving || this.leavingOffline) return;
+            this.close();
         }
 
         isOpen() {
@@ -170,8 +194,12 @@
         }
 
         async ensureConnected() {
+            // 切れていたときの退出が裏で続いているあいだは、その片付けを待つ（新しい参加と混ざらないように）
+            if (this.leavingOffline) await this.leavingOffline;
             this.isLeaving = false;
-            if (!this.isOpen()) await this.connect();
+            if (this.isOpen()) return;
+            if (this.connecting && this.isConnecting()) return this.connecting;
+            await this.connect();
         }
 
         request(message) {
@@ -330,7 +358,13 @@
         }
 
         // 部屋を出る（サーバーの返事を少し待って、接続を閉じる。参加情報と、URL の部屋番号も消す）
+        // 接続が切れていて参加情報があるときは、つなぎ直して token で参加し直してから退出を送る
+        // （届くまで参加情報は消さない。つなぎ直しが続けて失敗したら、これまでどおり消して閉じる）
         leave() {
+            if (!this.isOpen() && this.session && !this.leavingOffline) {
+                this.leavingOffline = this.leaveOffline().finally(() => { this.leavingOffline = null; });
+                return;
+            }
             const sent = this.request({ action: 'leave' });
             this.isLeaving = true;
             this.clearSession();
@@ -340,6 +374,46 @@
                 return;
             }
             this.leaveTimer = setTimeout(() => this.close(), LEAVE_TIMEOUT_MS);
+        }
+
+        async leaveOffline() {
+            const session = this.session;
+            this.isLeaving = true; // 自動のつなぎ直し（reconnect）を止める。ここで自分でつなぐ
+            clearTimeout(this.reconnectTimer);
+            this.setRoomUrl(null);
+            for (let attempt = 0; attempt < LEAVE_ATTEMPTS; attempt++) {
+                if (attempt > 0) await new Promise(resolve => setTimeout(resolve, this.reconnectDelayMs));
+                if (await this.tryLeaveOffline(session) !== 'failed') break;
+            }
+            this.offlineLeaveHandler = null;
+            this.clearSession();
+            this.close();
+        }
+
+        // つなぐ → token で join → leave → left を待つ。'left'（退出できた）/ 'rejected'（サーバーが席を知らない。もう退出済み）/ 'failed'（届かなかった）
+        tryLeaveOffline(session) {
+            return new Promise(resolve => {
+                let off = () => {};
+                const done = (result) => {
+                    clearTimeout(timer);
+                    off();
+                    this.offlineLeaveHandler = null;
+                    resolve(result);
+                };
+                const timer = setTimeout(() => done('failed'), LEAVE_ATTEMPT_TIMEOUT_MS);
+                // このあいだに届くメッセージは、画面には知らせず、退出の手続きだけに使う
+                this.offlineLeaveHandler = (message) => {
+                    if (message.type === 'joined') this.socket?.send(JSON.stringify({ action: 'leave' }));
+                    else if (message.type === 'left') done('left');
+                    else if (message.type === 'error') done(['busy', 'internal'].includes(message.code) ? 'failed' : 'rejected');
+                };
+                off = this.on('connection', open => { if (!open) done('failed'); });
+                const opened = this.isOpen() ? Promise.resolve()
+                    : (this.connecting && this.isConnecting() ? this.connecting : this.connect());
+                opened
+                    .then(() => this.socket.send(JSON.stringify({ action: 'join', roomCode: session.roomCode, token: session.token })))
+                    .catch(() => done('failed'));
+            });
         }
 
         close() {
@@ -368,6 +442,8 @@
         addCpu() { return this.request({ action: 'addCpu' }); }
         removeCpu(seat) { return this.request({ action: 'removeCpu', seat }); }
         stamp(stamp) { return this.request({ action: 'stamp', stamp }); }
+        // 切断したまま戻らない席を CPU に替える（lobby.takeoverable に入っている席だけ。部屋にいる誰でも送れる）
+        takeoverSeat(seat) { return this.request({ action: 'takeoverSeat', seat }); }
 
         isInRoom() {
             return this.lobby !== null;
@@ -396,6 +472,10 @@
 
         receive(message) {
             this.updateClock(message);
+            if (this.offlineLeaveHandler) {
+                this.offlineLeaveHandler(message);
+                return;
+            }
             // 操作ごとに別の Lambda が送るので、届く順は入れ替わりうる。前に受け取ったものより古い版の lobby・state は捨てる
             if (this.isStale(message)) return;
             if (['lobby', 'state'].includes(message.type)) this.scheduleSync();

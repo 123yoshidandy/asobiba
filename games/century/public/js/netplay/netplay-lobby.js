@@ -1,4 +1,4 @@
-// netplay-kit 1.21.0（87268537-dirty）からコピーしたファイル。ここでは直さず、netplay-kit で直してから同期する
+// netplay-kit 1.23.0（8bfb857b）からコピーしたファイル。ここでは直さず、netplay-kit で直してから同期する
 /**
  * オンライン対戦の入口とロビーの画面（どのゲームでも同じ見た目と流れ）と、ローカル対戦と同じ形のコントローラー
  * 画面は自分で作る（body の下に重ねて出す）。ゲームの側は、始まった・更新された・抜けた、の知らせを受けて盤面を描くだけ
@@ -250,6 +250,14 @@ const STYLE = `
 .netplay-offline{position:fixed;left:50%;top:max(8px,env(safe-area-inset-top));transform:translateX(-50%);z-index:2147483001;padding:6px 14px;border-radius:999px;
   font-size:13px;color:#fff;background:rgba(180,40,40,.92);pointer-events:none}
 .netplay-offline[hidden]{display:none}
+.netplay-takeover{position:fixed;left:50%;top:max(8px,env(safe-area-inset-top));transform:translateX(-50%);z-index:2147483002;box-sizing:border-box;width:min(420px,calc(100% - 24px));
+  padding:10px 12px;border-radius:12px;font-family:inherit;font-size:14px;line-height:1.5;color:var(--np-fg,#1f2328);background:var(--np-bg,#fffdf8);box-shadow:0 8px 28px rgba(0,0,0,.35)}
+.netplay-takeover[hidden]{display:none}
+.netplay-takeover p{margin:0 0 8px}
+.netplay-takeover .np-row{display:flex;gap:10px;margin:0}
+.netplay-takeover button{flex:1 1 0;min-height:44px;padding:8px 14px;font:inherit;font-size:15px;font-weight:600;color:var(--np-fg,#1f2328);background:var(--np-button,#eef1f4);
+  border:1px solid var(--np-line,#c9ced6);border-radius:10px;cursor:pointer}
+.netplay-takeover button.np-primary{color:var(--np-accent-fg,#fff);background:var(--np-accent,#2f6fde);border-color:transparent}
 `;
 
 const HTML = `
@@ -274,17 +282,15 @@ const HTML = `
     <p class="np-note" data-ref="count"></p>
     <div class="np-row"><button type="button" data-act="invite">招待URLを共有</button></div>
     <ul class="np-players" data-ref="players"></ul>
+    <div class="np-row" data-ref="cpu-row"><button type="button" data-act="add-cpu">CPUを追加</button></div>
     <div data-ref="settings"></div>
+    <div class="np-row" data-ref="host-row"><button type="button" class="np-primary" data-act="start">ゲーム開始</button></div>
+    <p class="np-note" data-ref="guest-note">部屋を作った人がゲームを始めるまでお待ちください</p>
     <div data-ref="change-game" hidden>
       <p class="np-subtitle">別のゲームで遊ぶ</p>
       <div class="np-row"><select data-ref="game-select" hidden></select><input type="text" data-ref="game-input" placeholder="ゲームの名前（例：go）" hidden><button type="button" data-act="change-game">変える</button></div>
       <p class="np-note" data-ref="game-note" hidden></p>
     </div>
-    <div class="np-row" data-ref="host-row">
-      <button type="button" data-act="add-cpu">CPUを追加</button>
-      <button type="button" class="np-primary" data-act="start">ゲーム開始</button>
-    </div>
-    <p class="np-note" data-ref="guest-note">部屋を作った人がゲームを始めるまでお待ちください</p>
     <div class="np-row">
       <button type="button" data-act="back-to-game" hidden>盤面を見る</button>
       <button type="button" data-act="leave">部屋を出る</button>
@@ -326,6 +332,10 @@ export class NetplayLobby {
         this.root = null;
         this.gameList = null;       // ゲームの一覧（{ game, name }[]。読めたら覚える）
         this.gameListLoading = null;
+        this.takeoverTarget = null;       // 今「CPUに替える／待つ」を出している席（{ seat, key, name }）
+        this.takeoverDismissed = new Set(); // ［待つ］で閉じた切断（席:切断の時刻）
+        this.takeoverBusy = null;         // CPU に替えるよう頼んで、返事を待っている切断
+        this.takeoverTimer = null;
     }
 
     // オンライン対戦ができるか（接続先がなければ、ゲームの側でボタンを隠す）
@@ -435,11 +445,16 @@ export class NetplayLobby {
         });
         controller.net.on('lobby', (lobby) => this.onLobby(lobby));
         controller.net.on('gameChanged', ({ game }) => this.moveToGame(game));
-        controller.net.on('connection', (connected) => this.showOffline(!connected && this.active));
+        controller.net.on('connection', (connected) => {
+            this.showOffline(!connected && this.active);
+            this.updateTakeover();
+        });
         controller.on('update', () => this.onState());
         // サーバーの error（enterRoom の失敗は reject でも届くので、そちらで知らせる）
         controller.on('error', (error) => {
             const message = error?.message ?? 'うまくいきませんでした';
+            this.takeoverBusy = null;  // CPU に替える操作が断られたら、まだ替えられるなら通知を出し直す
+            this.updateTakeover();
             const pending = this.pending;
             this.pending = null;
             if (this.mode === 'playing') this.callbacks.onError(message);
@@ -458,19 +473,23 @@ export class NetplayLobby {
     }
 
     close() {
-        this.controller?.settle();
+        const controller = this.controller;
         this.controller = null;
+        controller?.settle();
+        controller?.net?.dispose?.(); // 捨てる接続が、裏でつなぎ直し続けないように（部屋を出る手続きの最中なら、その終わりまで閉じない）
         this.matchId = null;
         this.pending = null;  // 返事を待っている入口の操作（resume・create・join）
         this.mode = 'closed';
         if (this.root) this.root.hidden = true;
         this.showOffline(false);
+        this.updateTakeover();
     }
 
     onLobby(lobby) {
         this.pending = null;
         this.callbacks.onLobby(lobby);
         if (this.mode === 'closed') return;
+        this.updateTakeover(lobby);
         if (lobby.status === 'lobby') {
             if (this.mode === 'playing') this.matchId = null;
             this.show('lobby');
@@ -651,7 +670,24 @@ export class NetplayLobby {
         this.offline.className = 'netplay-offline';
         this.offline.hidden = true;
         this.offline.textContent = '接続が切れました。つなぎ直しています…';
-        document.body.append(this.root, this.offline);
+        this.takeover = document.createElement('div');
+        this.takeover.className = 'netplay-takeover';
+        this.takeover.setAttribute('role', 'alert');
+        this.takeover.hidden = true;
+        this.takeover.innerHTML = '<p data-ref="takeover-text"></p><div class="np-row"><button type="button" class="np-primary" data-act="takeover">CPUに替える</button><button type="button" data-act="takeover-wait">待つ</button></div>';
+        document.body.append(this.root, this.offline, this.takeover);
+        this.takeover.addEventListener('click', (event) => {
+            const action = event.target.closest('[data-act]')?.dataset.act;
+            const target = this.takeoverTarget;
+            if (!action || !target) return;
+            if (action === 'takeover') {
+                this.takeoverBusy = target.key;
+                this.controller?.net.takeoverSeat(target.seat);
+            } else {
+                this.takeoverDismissed.add(target.key); // この切断では、もう出さない（戻ってまた切れたら出す）
+            }
+            this.updateTakeover();
+        });
 
         this.root.addEventListener('click', (event) => {
             const action = event.target.closest('[data-act]')?.dataset.act;
@@ -713,6 +749,39 @@ export class NetplayLobby {
         if (this.offline) this.offline.hidden = !visible;
     }
 
+    // 対戦中に誰かの接続が切れて、猶予（lobby.disconnectGraceMs）がたったら、「CPUに替える／待つ」の通知を出す（観戦者・自分が切れているときは出さない）
+    // 切断ごとに（席と切断の時刻で）見分け、［待つ］で閉じたものは、その席がまた切れるまで出さない。猶予の終わりは端末の時計で待つ
+    updateTakeover(lobby = this.controller?.lobby) {
+        clearTimeout(this.takeoverTimer);
+        const net = this.controller?.net;
+        const grace = lobby?.disconnectGraceMs;
+        const watching = Boolean(net && lobby && this.mode !== 'closed' && !lobby.spectator && lobby.status === 'playing'
+            && Number.isFinite(grace) && net.isOpen());
+        const disconnected = watching
+            ? lobby.players.filter(player => !player.isCPU && !player.left && !player.connected && Number.isFinite(player.disconnectedAt))
+                .map(player => ({ player, seat: player.seat, key: `${player.seat}:${player.disconnectedAt}` }))
+            : [];
+        // 戻った・替わった・抜けた席の［待つ］の記録は捨てる
+        this.takeoverDismissed = new Set([...this.takeoverDismissed ?? []].filter(key => disconnected.some(entry => entry.key === key)));
+        let due = null;
+        let wait = Infinity;
+        disconnected.forEach(({ player, seat, key }) => {
+            if (this.takeoverDismissed.has(key) || key === this.takeoverBusy) return;
+            const remaining = player.disconnectedAt + grace - net.serverNow();
+            if (remaining <= 0 || lobby.takeoverable?.includes(seat)) due ??= { seat, key, name: player.name };
+            else wait = Math.min(wait, remaining);
+        });
+        this.takeoverTarget = due;
+        if (!due) {
+            if (this.takeover) this.takeover.hidden = true;
+            if (Number.isFinite(wait)) this.takeoverTimer = setTimeout(() => this.updateTakeover(), wait + 50);
+            return;
+        }
+        this.mount();
+        this.takeover.querySelector('[data-ref="takeover-text"]').textContent = `${due.name}さんの接続が切れています`;
+        this.takeover.hidden = false;
+    }
+
     // ロビーの画面を閉じて盤面に戻る（対戦中・対戦後だけ）
     backToGame() {
         const status = this.controller?.lobby?.status;
@@ -764,6 +833,8 @@ export class NetplayLobby {
         this.ref('change-game').hidden = !canChangeGame;
         if (canChangeGame) this.renderGamePicker();
         this.ref('host-row').hidden = !isHost;
+        // CPU の追加は参加者の一覧の直下（ホストだけ）。空の行が余白だけ残らないよう、行ごと隠す
+        this.ref('cpu-row').hidden = !isHost || !this.allowCpu || playing;
         this.root.querySelector('[data-act="add-cpu"]').hidden = !this.allowCpu || playing;
         this.root.querySelector('[data-act="add-cpu"]').disabled = players.length >= this.maxPlayers;
         this.root.querySelector('[data-act="start"]').textContent = inGame ? 'もう一度' : 'ゲーム開始';
