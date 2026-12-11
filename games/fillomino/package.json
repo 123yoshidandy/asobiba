@@ -1,0 +1,34 @@
+{
+  "name": "fillomino",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "cpu-match": "node scripts/cpu-match.mjs",
+    "sw": "node ../../packages/puzzle-kit/tools/precache.mjs ."
+  },
+  "portal": {
+    "original": "Fillomino",
+    "aliases": [
+      "フィルオミノ",
+      "ふぃるおみの",
+      "Fillomino",
+      "Detected Polyominoes",
+      "ポリオミノ",
+      "数字ブロック"
+    ],
+    "genres": [
+      "パズル"
+    ],
+    "players": [
+      1
+    ],
+    "minutes": 10,
+    "weight": 2
+  },
+  "dependencies": {
+    "netplay-kit": "*",
+    "puzzle-kit": "*"
+  }
+}
