@@ -9,25 +9,18 @@ import Game from './game.js';
 import { createGameView } from './game-view.js';
 import { runCpuStep, isCpuTurn, normalizeLevel, PROFILES } from './cpu-player.js';
 import * as Motion from './motion/motion.js';
-import { loadJson, saveJson, removeItem } from './safe-storage.js';
+import { createSaveSlot } from './safe-storage.js';
 
 export const CPU_STEP_DELAY_MS = 1000;   // CPU の手は、考えているように少し間を置く
 export const CPU_PICK_DELAY_MS = 1400;   // 差し出したカードから CPU が選ぶときは、見る時間を長めにとる
 const SAVE_KEY = 'hanamikoji.save';
 
-export function loadSavedGame() {
-    try {
-        const saved = loadJson(SAVE_KEY, null);
-        if (!saved?.players || !saved.options || !Array.isArray(saved.commands)) return null;
-        return saved;
-    } catch {
-        return null;
-    }
-}
+const saveSlot = createSaveSlot(SAVE_KEY, {
+    replay: (saved) => Game.replay(saved.players, saved.options, saved.commands)
+});
 
-export function clearSavedGame() {
-    removeItem(SAVE_KEY);
-}
+export const loadSavedGame = () => saveSlot.load();
+export const clearSavedGame = () => saveSlot.clear();
 
 export default class LocalGameController {
     // setup: { players, options, level } か、保存した { players, options, commands, level }。listeners: onUpdate()・onError(message)
@@ -96,10 +89,7 @@ export default class LocalGameController {
     }
 
     save() {
-        try {
-            if (this.game.isOver()) removeItem(SAVE_KEY);
-            else saveJson(SAVE_KEY, { ...this.game.persist(), level: this.level });
-        } catch { /* 保存できない環境でも遊べるようにする */ }
+        saveSlot.save(this.game, { level: this.level });
     }
 
     stop() {

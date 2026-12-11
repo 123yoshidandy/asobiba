@@ -8,7 +8,7 @@ import Game from './game.js';
 import { createGameView } from './game-view.js';
 import { runCpuStep, cpuActors, suggest, PROFILES, normalizeLevel } from './cpu-player.js';
 import * as Motion from './motion/motion.js';
-import { loadJson, saveJson, removeItem } from './safe-storage.js';
+import { createSaveSlot } from './safe-storage.js';
 
 // 以下の間は、動きが終わってから数える
 const CPU_DELAY_MS = 650;        // CPU が手番の行動を選ぶまでの間
@@ -17,19 +17,12 @@ const CPU_SETUP_MS = 60;         // 準備（伏せて選ぶので見せない�
 const STALL_LIMIT = 3;
 const SAVE_KEY = 'wingspan.save';
 
-export function loadSavedGame() {
-    try {
-        const saved = loadJson(SAVE_KEY, null);
-        if (!saved?.players || !saved.options || !Array.isArray(saved.commands)) return null;
-        return saved;
-    } catch {
-        return null;
-    }
-}
+const saveSlot = createSaveSlot(SAVE_KEY, {
+    replay: (saved) => Game.replay(saved.players, saved.options, saved.commands)
+});
 
-export function clearSavedGame() {
-    removeItem(SAVE_KEY);
-}
+export const loadSavedGame = () => saveSlot.load();
+export const clearSavedGame = () => saveSlot.clear();
 
 export default class LocalGameController {
     // setup: { players, options, level, cpuDelay? } か、保存した { players, options, commands, level }。listeners: onUpdate()・onError(message)
@@ -137,15 +130,8 @@ export default class LocalGameController {
         this.scheduleCpu();
     }
 
-    saveData() {
-        return { ...this.game.persist(), level: this.level };
-    }
-
     save() {
-        try {
-            if (this.game.isOver()) removeItem(SAVE_KEY);
-            else saveJson(SAVE_KEY, this.saveData());
-        } catch { /* 保存できない環境でも遊べるようにする */ }
+        saveSlot.save(this.game, { level: this.level });
     }
 
     stop() {

@@ -8,25 +8,18 @@ import Game from './game.js';
 import { createGameView } from './game-view.js';
 import { suggest, runCpuStep, isCpuTurn, PROFILES, normalizeLevel } from './cpu-player.js';
 import * as Motion from './motion/motion.js';
-import { loadJson, saveJson, removeItem } from './safe-storage.js';
+import { createSaveSlot } from './safe-storage.js';
 
 export const CPU_STEP_DELAY_MS = 650;   // CPU の手は、ダイスと動きが見えるように間を置く
 const BUSY_RETRY_MS = 150;              // 画面が駒を動かしている間は、CPU を待たせる
 const SAVE_KEY = 'backgammon.save';
 
-export function loadSavedGame() {
-    try {
-        const saved = loadJson(SAVE_KEY, null);
-        if (!saved?.players || !saved.options || !Array.isArray(saved.commands)) return null;
-        return saved;
-    } catch {
-        return null;
-    }
-}
+const saveSlot = createSaveSlot(SAVE_KEY, {
+    replay: (saved) => Game.replay(saved.players, saved.options, saved.commands)
+});
 
-export function clearSavedGame() {
-    removeItem(SAVE_KEY);
-}
+export const loadSavedGame = () => saveSlot.load();
+export const clearSavedGame = () => saveSlot.clear();
 
 export default class LocalGameController {
     // setup: { players, options, level } か、保存した { players, options, commands, level }
@@ -103,10 +96,7 @@ export default class LocalGameController {
     }
 
     save() {
-        try {
-            if (this.game.isOver()) removeItem(SAVE_KEY);
-            else saveJson(SAVE_KEY, { ...this.game.persist(), level: this.level });
-        } catch { /* 保存できない環境でも遊べるようにする */ }
+        saveSlot.save(this.game, { level: this.level });
     }
 
     stop() {

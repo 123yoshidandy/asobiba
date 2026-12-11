@@ -8,25 +8,18 @@ import * as Motion from './motion/motion.js';
 import Game from './game.js';
 import { createGameView } from './game-view.js';
 import { runCpuStep, cpuActors, suggest, PROFILES, normalizeLevel } from './cpu-player.js';
-import { loadJson, saveJson, removeItem } from './safe-storage.js';
+import { createSaveSlot } from './safe-storage.js';
 
 export const CPU_DELAY_MS = [550, 900];     // CPU が手番の行動を選ぶまでの間（毎回少しずつ違う）
 const CPU_QUICK_MS = 260;            // 魔力のもらい・タイル選び・準備など、見た目の変わりが小さい答えの間
 const SAVE_KEY = 'terra-mystica.save';
 
-export function loadSavedGame() {
-    try {
-        const saved = loadJson(SAVE_KEY, null);
-        if (!saved?.players || !saved.options || !Array.isArray(saved.commands)) return null;
-        return saved;
-    } catch {
-        return null;
-    }
-}
+const saveSlot = createSaveSlot(SAVE_KEY, {
+    replay: (saved) => Game.replay(saved.players, saved.options, saved.commands)
+});
 
-export function clearSavedGame() {
-    removeItem(SAVE_KEY);
-}
+export const loadSavedGame = () => saveSlot.load();
+export const clearSavedGame = () => saveSlot.clear();
 
 export default class LocalGameController {
     // setup: { players, options, level } か、保存した { players, options, commands, level }。listeners: onUpdate()・onError(message)
@@ -102,10 +95,7 @@ export default class LocalGameController {
     }
 
     save() {
-        try {
-            if (this.game.isOver()) removeItem(SAVE_KEY);
-            else saveJson(SAVE_KEY, { ...this.game.persist(), level: this.level });
-        } catch { /* 保存できない環境でも遊べるようにする */ }
+        saveSlot.save(this.game, { level: this.level });
     }
 
     stop() {

@@ -12,22 +12,19 @@ import Game from './game.js';
 import { createGameView } from './game-view.js';
 import { runUntil, nextEvent, suggest, normalizeLevel } from './cpu-player.js';
 import { addRecord } from './records.js';
-import { loadJson, saveJson, removeItem } from './safe-storage.js';
+import { createSaveSlot } from './safe-storage.js';
 
 export const TICK_MS = 50;
 const SAVE_KEY = 'bingo.save';
 const SAVE_EVERY_MS = 2000;
 const systemClock = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
 
-export function loadSavedGame() {
-    const saved = loadJson(SAVE_KEY, null);
-    if (!saved?.players || !saved.options || !Array.isArray(saved.commands)) return null;
-    return saved;
-}
+const saveSlot = createSaveSlot(SAVE_KEY, {
+    replay: (saved) => Game.replay(saved.players, saved.options, saved.commands)
+});
 
-export function clearSavedGame() {
-    removeItem(SAVE_KEY);
-}
+export const loadSavedGame = () => saveSlot.load();
+export const clearSavedGame = () => saveSlot.clear();
 
 export default class LocalGameController {
     // setup: { players, options, level } か、保存した { players, options, commands, level, elapsed }
@@ -138,13 +135,8 @@ export default class LocalGameController {
     }
 
     save() {
-        try {
-            if (this.game.isOver()) removeItem(SAVE_KEY);
-            else {
-                this.lastSave = this.now();
-                saveJson(SAVE_KEY, { ...this.game.persist(), level: this.level, elapsed: Math.round(this.lastSave) });
-            }
-        } catch { /* 保存できない環境でも遊べるようにする */ }
+        if (!this.game.isOver()) this.lastSave = this.now();
+        saveSlot.save(this.game, { level: this.level, elapsed: Math.round(this.lastSave) });
         if (this.game.isOver() && !this.recorded) {
             this.recorded = true;
             const record = addRecord({
