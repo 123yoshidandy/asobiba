@@ -31,7 +31,7 @@ export const PLAYING_CARD_GAMES = new Set([
     'gin-rummy', 'go-fish', 'golf-solitaire', 'gonin-kan', 'hearts', 'high-low', 'kings-corner', 'klondike', 'napoleon',
     'oh-hell', 'old-maid', 'page-one', 'picture-cards', 'pig-tail', 'pinochle', 'pyramid', 'rummy', 'seven-bridge',
     'seven-card-stud', 'sevens', 'slap-jack', 'spades', 'speed', 'spider', 'texas-holdem', 'tripeaks', 'video-poker', 'whist',
-    'card-golf', 'cassino', 'goofspiel', 'mau-mau', 'ninety-nine', 'palace', 'spit', 'spite-and-malice', 'sixty-six', 'thirty-one', 'three-card-poker', 'canasta', 'monte-carlo', 'go-boom'
+    'card-golf', 'cassino', 'goofspiel', 'mau-mau', 'ninety-nine', 'palace', 'spit', 'spite-and-malice', 'sixty-six', 'thirty-one', 'three-card-poker', 'canasta', 'monte-carlo', 'go-boom', 'bezique'
 ]);
 
 // public/ がないゲームで、公開しないもの
