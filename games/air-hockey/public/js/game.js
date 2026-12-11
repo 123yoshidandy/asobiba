@@ -159,7 +159,7 @@ export function step(game) {
 
     if (game.phase === 'goal') {
         game.mallets.forEach(m => { m.x = m.ex; m.y = m.ey; });
-        if (--game.timer <= 0) startServe(game, 1 - game.lastScorer ?? 0);
+        if (--game.timer <= 0) startServe(game, 1 - (game.lastScorer ?? 0));
         return;
     }
     const puck = game.puck;

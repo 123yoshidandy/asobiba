@@ -75,9 +75,7 @@ export class OnlinePredictor {
         this.view = view;
         const game = fromSnapshot(view.snap);
         if (this.lastTarget && game.phase !== 'over') {
-            const m = game.mallets[this.mySeat];
             applyCommand(game, { type: 'move', seat: this.mySeat, x: this.lastTarget.x, y: this.lastTarget.y });
-            void m;
         }
         this.game = game;
         this.advance(0);
@@ -112,6 +110,12 @@ export class OnlinePredictor {
         };
         if (wait <= 0) send();
         else this.sendTimer = setTimeout(send, wait);
+    }
+
+    stop() {
+        clearTimeout(this.sendTimer);
+        this.sendTimer = null;
+        this.pending = null;
     }
 
     pause() {}

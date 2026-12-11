@@ -183,6 +183,8 @@ export default class UI {
         cancelAnimationFrame(this.raf);
         this.raf = 0;
         clearTimeout(this.resultTimer);
+        this.resultTimer = null;
+        this.controller?.stop?.();
         clearInterval(this.pingTimer);
         this.pingTimer = null;
         this.pointers.clear();
