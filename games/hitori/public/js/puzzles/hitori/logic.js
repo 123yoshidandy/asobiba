@@ -431,6 +431,9 @@ function assignValues(size, grid, blacks, random, only = null) {
 export function generate(seed, difficulty = 'normal') {
     const spec = SPECS[difficulty] ?? SPECS.normal;
     const size = spec.size;
+    // 積は 2^53 を超えて下位のビットが落ちるため、問題の種類は約700万通りになる（重なりは1%強）。
+    // ただし、シードは保存した途中経過や対戦の部屋から generate で問題を作り直す元なので、式を変えると
+    // 続きの盤面や版の違う端末と食い違う。そのため、あえて直さずに残している
     const random = createRandom((seed >>> 0) * 2654435761 + size);
     const geo = geometry(size);
     for (let round = 0; round < 400; round++) {
