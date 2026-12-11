@@ -16,6 +16,7 @@ import * as storage from './storage.js';
 import { music } from './music.js';
 import * as Motion from './motion/motion.js';
 import { renderHelpPictures } from './help-pictures.js';
+import { preventZoom, registerServiceWorker } from './pwa.mjs';
 
 // 自分の操作の音：買って置く・革のパッチを置く・進んでボタンを得る
 const COMMAND_SOUND = { buy: 'place', leather: 'place', advance: 'gain' };
@@ -704,7 +705,7 @@ function init() {
     document.addEventListener('contextmenu', event => {
         if (!event.target.closest('input, textarea')) event.preventDefault();
     });
-    document.addEventListener('gesturestart', event => event.preventDefault());
+    preventZoom();
     window.addEventListener('resize', () => {
         if (app.view && app.scene === 'game') render(app.view);
     });
@@ -713,15 +714,7 @@ function init() {
     showScene('title');
     online.boot(); // 招待の URL（?room=）から入る、または前の部屋に戻る
 
-    if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-        navigator.serviceWorker.register('sw.js').then(registration => {
-            const worker = registration.active || registration.waiting || registration.installing;
-            const urls = performance.getEntriesByType('resource').map(entry => entry.name).concat(location.href);
-            const send = target => target?.postMessage({ type: 'cache-urls', urls });
-            if (worker?.state === 'activated') send(worker);
-            else navigator.serviceWorker.ready.then(ready => send(ready.active));
-        }).catch(() => {});
-    }
+    registerServiceWorker();
 
     // 確認用（画面の確認スクリプトから状態を作る）
     window.__pw = app;

@@ -6,6 +6,7 @@
 import GameController from './game-controller.js';
 import UIController from './ui-controller.js';
 import NetplayClient from './netplay/netplay-client.mjs';
+import { preventZoom, registerServiceWorker } from './pwa.mjs';
 
 // 長押し・右クリックでブラウザのメニューを出さない（入力欄では貼り付けなどに使うので出す）
 // カードの右クリックで説明を出す処理（press-handler.js）は、カードの要素で先に動く
@@ -17,7 +18,7 @@ document.addEventListener('contextmenu', (event) => {
 
 // 画面を拡大させない（ふつうは styles.css の touch-action で止まる。iOS は2本指の操作をここで止める）
 // touchmove は止めない（passive でない touchmove があると、スクロールの始まりが遅れるため）
-document.addEventListener('gesturestart', (event) => event.preventDefault());
+preventZoom();
 
 // DOMの読み込みが完了したら実行
 document.addEventListener('DOMContentLoaded', () => {
@@ -40,9 +41,4 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 // ホーム画面に置いて、オフラインでも開けるようにする（PWA）
-if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(registration => {
-        const urls = [location.href, ...performance.getEntriesByType('resource').map(entry => entry.name)];
-        registration.active?.postMessage({ type: 'cache-urls', urls });
-    }).catch(() => {});
-}
+registerServiceWorker();

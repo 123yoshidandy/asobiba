@@ -15,6 +15,7 @@ import * as storage from './storage.js';
 import { music } from './music.js';
 import * as Motion from './motion/motion.js';
 import { recordResult, outcomeFromWinners } from './netplay/user-stats.js';
+import { preventZoom, registerServiceWorker } from './pwa.mjs';
 
 const CPU_NAMES = ['ロボ博士', 'ギア', 'ボルト'];
 const HUMAN_NAME = 'あなた';
@@ -936,7 +937,7 @@ function init() {
     document.addEventListener('contextmenu', event => {
         if (!event.target.closest('input, textarea')) event.preventDefault();
     });
-    document.addEventListener('gesturestart', event => event.preventDefault());
+    preventZoom();
 
     window.addEventListener('resize', () => {
         if (app.view && app.scene === 'game') render();
@@ -950,15 +951,7 @@ function init() {
     showScene('title');
     setupOnline();
 
-    if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-        navigator.serviceWorker.register('sw.js').then(registration => {
-            const worker = registration.active || registration.waiting || registration.installing;
-            const urls = performance.getEntriesByType('resource').map(entry => entry.name).concat(location.href);
-            const send = target => target?.postMessage({ type: 'cache-urls', urls });
-            if (worker?.state === 'activated') send(worker);
-            else navigator.serviceWorker.ready.then(ready => send(ready.active));
-        }).catch(() => {});
-    }
+    registerServiceWorker();
 
     // 確認用（画面の確認スクリプトから状態を見る）
     window.__app = app;

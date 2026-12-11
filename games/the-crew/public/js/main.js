@@ -15,6 +15,7 @@ import { getServerUrl, GAME } from './online-config.js';
 import * as Motion from './motion/motion.js';
 import { measure, animate, trickKey } from './animator.js';
 import { renderHelpPictures } from './help-pictures.js';
+import { preventZoom, registerServiceWorker } from './pwa.mjs';
 
 const CPU_NAMES = ['ハル', 'ミオ', 'ソラ', 'レン'];
 const HUMAN_NAME = () => currentUser() || 'あなた';
@@ -926,7 +927,7 @@ function init() {
     document.addEventListener('contextmenu', event => {
         if (!event.target.closest('input, textarea')) event.preventDefault();
     });
-    document.addEventListener('gesturestart', event => event.preventDefault());
+    preventZoom();
     window.addEventListener('resize', () => {
         if (app.view && app.scene === 'game') render(app.view);
     });
@@ -935,15 +936,7 @@ function init() {
     // 招待URL（?room=）か、前回入っていた部屋があれば、オンライン対戦に入る
     online.boot();
 
-    if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-        navigator.serviceWorker.register('sw.js').then(registration => {
-            const worker = registration.active || registration.waiting || registration.installing;
-            const urls = performance.getEntriesByType('resource').map(entry => entry.name).concat(location.href);
-            const send = target => target?.postMessage({ type: 'cache-urls', urls });
-            if (worker?.state === 'activated') send(worker);
-            else navigator.serviceWorker.ready.then(ready => send(ready.active));
-        }).catch(() => {});
-    }
+    registerServiceWorker();
 
     // 確認用（画面の確認スクリプトから状態を作る）
     window.__crew = { app, startGame, render };

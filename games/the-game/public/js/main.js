@@ -13,6 +13,7 @@ import { recordResult, currentUser } from './netplay/user-stats.js';
 import { getServerUrl, GAME } from './online-config.js';
 import * as Motion from './motion/motion.js';
 import { renderHelpPictures } from './help-pictures.js';
+import { preventZoom, registerServiceWorker } from './pwa.mjs';
 
 const CPU_NAMES = ['ハル', 'ミオ', 'ソラ', 'レン'];
 const HUMAN_NAME = () => currentUser() || 'あなた';
@@ -459,21 +460,13 @@ function init() {
     document.addEventListener('contextmenu', event => {
         if (!event.target.closest('input, textarea')) event.preventDefault();
     });
-    document.addEventListener('gesturestart', event => event.preventDefault());
+    preventZoom();
 
     showScene('title');
     // 招待URL（?room=）か、前回入っていた部屋があれば、オンライン対戦に入る
     online.boot();
 
-    if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-        navigator.serviceWorker.register('sw.js').then(registration => {
-            const worker = registration.active || registration.waiting || registration.installing;
-            const urls = performance.getEntriesByType('resource').map(entry => entry.name).concat(location.href);
-            const post = target => target?.postMessage({ type: 'cache-urls', urls });
-            if (worker?.state === 'activated') post(worker);
-            else navigator.serviceWorker.ready.then(ready => post(ready.active));
-        }).catch(() => {});
-    }
+    registerServiceWorker();
 }
 
 init();

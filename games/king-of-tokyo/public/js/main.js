@@ -15,6 +15,7 @@ import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl } from './online-config.js';
 import { currentUser, recordResult } from './netplay/user-stats.js';
 import * as Motion from './motion/motion.js';
+import { preventZoom, registerServiceWorker } from './pwa.mjs';
 
 const $ = id => document.getElementById(id);
 const KEYS = { settings: 'kingoftokyo.settings.v1', save: 'kingoftokyo.save.v1' };
@@ -734,7 +735,7 @@ function setup() {
     });
 
     // ページの拡大を止める
-    document.addEventListener('gesturestart', e => e.preventDefault());
+    preventZoom();
     document.addEventListener('contextmenu', e => {
         if (!e.target.closest('input, textarea')) e.preventDefault();
     });
@@ -745,16 +746,6 @@ function setup() {
     registerServiceWorker();
     // 確かめるときに使う
     window.__app = { get controller() { return controller; }, get view() { return view; }, get ui() { return ui; }, online, startGame, send };
-}
-
-function registerServiceWorker() {
-    if (!('serviceWorker' in navigator) || location.protocol === 'file:') return;
-    navigator.serviceWorker.register('sw.js').then(registration => {
-        const urls = [location.href, ...performance.getEntriesByType('resource').map(r => r.name)];
-        const post = worker => worker?.postMessage({ type: 'cache-urls', urls });
-        if (registration.active) post(registration.active);
-        else navigator.serviceWorker.ready.then(r => post(r.active));
-    }).catch(() => {});
 }
 
 setup();

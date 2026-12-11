@@ -16,6 +16,7 @@ import { music } from './music.js';
 import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-stats.js';
 import * as Motion from './motion/motion.js';
 import { snapshot, animateDiff } from './anim.js';
+import { preventZoom, registerServiceWorker } from './pwa.mjs';
 
 const GAME = 'puerto-rico';
 
@@ -669,7 +670,7 @@ function setup() {
     $('result-home').addEventListener('click', () => { $('result-dialog').close(); if (controller?.isOnline) online.leave(); else goHome(); });
     $('online-button').addEventListener('click', () => online.open());
 
-    document.addEventListener('gesturestart', e => e.preventDefault());
+    preventZoom();
     document.addEventListener('contextmenu', e => { if (!e.target.closest('input, textarea')) e.preventDefault(); });
 
     showScene('title');
@@ -677,16 +678,6 @@ function setup() {
     registerServiceWorker();
     // 確かめるときに使う
     window.__app = { get controller() { return controller; }, get view() { return view; }, get ui() { return ui; }, startGame, send, online };
-}
-
-function registerServiceWorker() {
-    if (!('serviceWorker' in navigator) || location.protocol === 'file:') return;
-    navigator.serviceWorker.register('sw.js').then(registration => {
-        const urls = [location.href, ...performance.getEntriesByType('resource').map(r => r.name)];
-        const post = worker => worker?.postMessage({ type: 'cache-urls', urls });
-        if (registration.active) post(registration.active);
-        else navigator.serviceWorker.ready.then(r => post(r.active));
-    }).catch(() => {});
 }
 
 setup();

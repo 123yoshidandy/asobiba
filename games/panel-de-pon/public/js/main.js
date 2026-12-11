@@ -16,6 +16,7 @@ import { getServerUrl } from './online-config.js';
 import { playEventSounds, playResult, setSoundSettings, startBgm, stopBgm } from './music.js';
 import { FRAME_MS, SNAPSHOT_INTERVAL } from './constants.js';
 import * as Motion from './motion/motion.js';
+import { preventZoom, registerServiceWorker } from './pwa.mjs';
 
 // 動きの速さ：画面の切り替え（タイトルのフェード・結果表示のぼかし）の長さに倍率を掛ける
 const applyMotionScale = () => document.documentElement.style.setProperty('--motion-scale', String(Motion.speedScale()));
@@ -502,7 +503,7 @@ function enterRoom() {
 }
 
 // iOS の Safari は touch-action・viewport だけではピンチで拡大するので、ジェスチャーを止める
-document.addEventListener('gesturestart', ev => ev.preventDefault());
+preventZoom();
 
 // ブラウザの開発者ツールやヘッドレス Chrome での確認用に、今の状態を見られるようにする
 window.__app = {
@@ -517,9 +518,4 @@ window.__app = {
 openTitle();
 
 // ホーム画面に置いて、オフラインでも開けるようにする（PWA）
-if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(registration => {
-        const urls = [location.href, ...performance.getEntriesByType('resource').map(entry => entry.name)];
-        registration.active?.postMessage({ type: 'cache-urls', urls });
-    }).catch(() => {});
-}
+registerServiceWorker();

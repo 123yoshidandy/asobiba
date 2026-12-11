@@ -17,6 +17,7 @@ import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { currentUser, recordResult, outcomeFromWinners } from './netplay/user-stats.js';
 import { getServerUrl } from './online-config.js';
 import * as Motion from './motion/motion.js';
+import { preventZoom, registerServiceWorker } from './pwa.mjs';
 
 const GAME = 'draftosaurus';
 const $ = id => document.getElementById(id);
@@ -569,7 +570,7 @@ function setup() {
     });
 
     // ページの拡大を止める
-    document.addEventListener('gesturestart', e => e.preventDefault());
+    preventZoom();
     document.addEventListener('contextmenu', e => {
         if (!e.target.closest('input, textarea')) e.preventDefault();
     });
@@ -580,16 +581,6 @@ function setup() {
     window.__app = { get controller() { return controller; }, get view() { return view; }, get ui() { return ui; }, startGame, selectDino, selectZone, place, discard, openPark, showResult, online };
     // 招待URL（?room=）か、前回入っていた部屋があれば、オンライン対戦に入る
     online.boot();
-}
-
-function registerServiceWorker() {
-    if (!('serviceWorker' in navigator) || location.protocol === 'file:') return;
-    navigator.serviceWorker.register('sw.js').then(registration => {
-        const urls = [location.href, ...performance.getEntriesByType('resource').map(r => r.name)];
-        const post = worker => worker?.postMessage({ type: 'cache-urls', urls });
-        if (registration.active) post(registration.active);
-        else navigator.serviceWorker.ready.then(r => post(r.active));
-    }).catch(() => {});
 }
 
 setup();
