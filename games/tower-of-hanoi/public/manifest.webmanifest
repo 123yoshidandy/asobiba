@@ -1,0 +1,19 @@
+{
+    "name": "ハノイの塔",
+    "short_name": "ハノイの塔",
+    "description": "3本の杭に積んだ円盤を、1枚ずつ動かして右の杭に移す一人用のパズル。3〜10枚、4本杭の変種も。最少手数との差で★。今日のパズル・タイムアタック・オンラインの早解き",
+    "lang": "ja",
+    "start_url": "./",
+    "scope": "./",
+    "display": "fullscreen",
+    "orientation": "any",
+    "display_override": ["fullscreen", "standalone"],
+    "background_color": "#f4efe4",
+    "theme_color": "#f4efe4",
+    "icons": [
+        { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+        { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+        { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+        { "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+    ]
+}
