@@ -1,0 +1,32 @@
+{
+  "name": "piquet",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "cpu-match": "node scripts/cpu-match.mjs"
+  },
+  "portal": {
+    "original": "Piquet",
+    "genres": [
+      "カードゲーム"
+    ],
+    "players": [
+      2
+    ],
+    "minutes": [
+      15,
+      30
+    ],
+    "weight": 3
+  },
+  "dependencies": {
+    "netplay-kit": "*"
+  },
+  "standards": {
+    "skip": {
+      "undo": "相手の手札と山札の中身が隠れていて、1手戻して見直すと有利になる（相手の札を見てから選び直せる）"
+    }
+  }
+}
