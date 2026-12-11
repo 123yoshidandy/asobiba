@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#124a2f">
+    <title>カードゴルフ</title>
+    <link rel="icon" href="favicon.svg" type="image/svg+xml">
+    <link rel="icon" href="favicon.png" type="image/png" sizes="64x64">
+    <link rel="apple-touch-icon" href="apple-touch-icon.png">
+    <link rel="manifest" href="manifest.webmanifest">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black">
+    <meta name="apple-mobile-web-app-title" content="カードゴルフ">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800&display=swap">
+    <link rel="stylesheet" href="./css/style.css">
+</head>
+<body>
+    <div id="symbols"></div>
+    <main id="app">
+        <!-- タイトル画面 -->
+        <section id="screen-title" class="screen">
+            <a class="portal-link" href="../" aria-label="ゲーム一覧" title="ゲーム一覧">← ゲーム一覧</a>
+            <a class="icon-btn feedback-link" href="../feedback/?game=card-golf" target="_blank" rel="noopener" aria-label="要望・不具合" title="要望・不具合"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-7 12h-2v-2h2v2zm0-4h-2V6h2v4z"/></svg></a>
+            <div class="title-art" id="title-art" aria-hidden="true"></div>
+            <h1 class="logo">カードゴルフ</h1>
+            <p class="subtitle">CARD GOLF</p>
+            <div class="setup">
+                <div class="row"><span class="row-label">人数</span>
+                    <div class="segment" id="count" role="radiogroup" aria-label="人数"></div>
+                </div>
+                <div class="row"><span class="row-label">ホール</span>
+                    <div class="segment" id="rounds" role="radiogroup" aria-label="ホールの数"></div>
+                </div>
+                <div class="row"><span class="row-label">CPU</span>
+                    <div class="segment" id="level" role="radiogroup" aria-label="CPU の強さ"></div>
+                </div>
+                <div class="buttons">
+                    <button id="start" class="btn primary">ゲーム開始</button>
+                    <button id="resume" class="btn secondary" hidden>続きから</button>
+                    <!-- オンライン対戦の接続先がないとき（デプロイ前の公開ページ）は隠す -->
+                    <button type="button" id="online-button" class="btn secondary" hidden>オンラインで遊ぶ</button>
+                </div>
+                <div class="title-links">
+                    <button id="open-help-title" class="icon-btn" aria-label="遊び方" title="遊び方"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.2 9a2.8 2.8 0 0 1 5.5.8c0 1.8-2.7 2.2-2.7 3.7"/><path d="M12 16.5h.01"/></svg></button>
+                    <button type="button" class="icon-btn sound-toggle" aria-pressed="true" aria-label="サウンド" title="サウンド"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/><path class="sound-off" d="M3 3l18 18"/></svg></button>
+                </div>
+            </div>
+        </section>
+
+        <!-- ゲーム画面 -->
+        <section id="screen-game" class="screen" hidden>
+            <div class="topbar">
+                <button id="home" class="icon-btn" aria-label="ホーム" title="ホーム">
+                    <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg>
+                </button>
+                <span id="mode-info" class="mode-info"></span>
+                <button type="button" id="open-log" class="icon-btn" aria-label="履歴" title="履歴"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg></button>
+                <button type="button" id="hint" class="icon-btn" aria-label="ヒント" title="おすすめの手"><svg class="line-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/></svg></button>
+                <button type="button" class="icon-btn sound-toggle" aria-pressed="true" aria-label="サウンド" title="サウンド"><svg class="line-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/><path class="sound-off" d="M3 3l18 18"/></svg></button>
+                <button id="open-help-game" class="icon-btn" aria-label="遊び方" title="遊び方">
+                    <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17.2v.1"/></svg>
+                </button>
+                <a class="icon-btn feedback-link" href="../feedback/?game=card-golf" target="_blank" rel="noopener" aria-label="要望・不具合" title="要望・不具合"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-7 12h-2v-2h2v2zm0-4h-2V6h2v4z"/></svg></a>
+            </div>
+            <div class="col-left">
+            <div id="seats" class="seats"></div>
+            <div id="stage" class="stage">
+                <div class="table">
+                    <button type="button" id="draw-pile" class="draw-pile" aria-label="山札"></button>
+                    <button type="button" id="discard" class="discard" aria-label="捨て札"></button>
+                    <div id="held" class="held" aria-live="polite"></div>
+                </div>
+                <p id="stage-title" class="stage-title"></p>
+            </div>
+            </div>
+            <div class="col-right">
+            <div id="me" class="me"></div>
+            <div id="grid" class="grid mine"></div>
+            <div id="actions" class="actions"></div>
+            </div>
+        </section>
+    </main>
+
+    <!-- 局の結果（局が終わるたびに、しばらく出す。押すと閉じる） -->
+    <div id="banner" class="banner" hidden></div>
+
+    <!-- 結果 -->
+    <dialog id="result" class="sheet">
+        <h2 id="result-title" tabindex="-1" autofocus></h2>
+        <p id="result-note" class="muted note"></p>
+        <ol id="result-list" class="result-list"></ol>
+        <div class="buttons">
+            <button id="again" class="btn primary">もう一度</button>
+            <button id="result-home" class="btn secondary">ホーム</button>
+        </div>
+    </dialog>
+
+    <!-- 履歴 -->
+    <dialog id="log-dialog" class="sheet">
+        <h2 tabindex="-1" autofocus>履歴</h2>
+        <ol id="log" class="log-list"></ol>
+        <div class="buttons"><button class="btn secondary close">閉じる</button></div>
+    </dialog>
+
+    <!-- 遊び方 -->
+    <dialog id="help" class="sheet help">
+        <div class="help-body" data-help-tabs>
+            <h2 tabindex="-1" autofocus>遊び方</h2>
+            <h3>目的</h3>
+            <p>自分の前に伏せた6枚を並べ、<strong>6枚の点が少ない</strong>ようにします。点は低いほどよく、3・6・9ホールのどれかを遊んで、合計が最も少ない人の勝ちです。</p>
+            <div data-pic="goal"></div>
+            <h3>はじめ</h3>
+            <p>各自の前に、伏せた札が6枚（2行×3列）並びます。まず、自分の札を<strong>2枚だけ表</strong>にします（どの2枚かは自分で決めます）。残りの札は、めくるまで自分にも分かりません。</p>
+            <div data-pic="start"></div>
+            <h3>自分の番</h3>
+            <p>次のどちらかで、札を1枚手に入れます。</p>
+            <p>・山札から1枚引く（引いた札は自分だけが見ます）<br>・捨て札の一番上を取る</p>
+            <div data-pic="turn"></div>
+            <h3>置き方</h3>
+            <p>手に入れた札は、自分の6枚のどれかと<strong>入れ替え</strong>ます。入れ替えた札は表にして、捨て札へ重ねます（伏せていた札と入れ替えると、その札が見えます）。</p>
+            <p>山札から引いたときだけは、入れ替えずに<strong>捨てて</strong>、伏せた札を1枚めくってもかまいません。捨て札から取った札は、必ず入れ替えます。</p>
+            <div data-pic="place"></div>
+            <h3>得点</h3>
+            <p>A は1点、<strong>2は−2点</strong>、3〜10はその数、J・Q は10点、<strong>K は0点</strong>です。</p>
+            <p>縦に<strong>同じ数字が並んだ列</strong>は、その2枚とも0点になります。</p>
+            <div data-pic="points"></div>
+            <div data-pic="column"></div>
+            <h3>終わり</h3>
+            <p>6枚すべてが表になった人が出たら、ほかの人は<strong>最後に1手ずつ</strong>打ちます。そのあとホールが終わり、全員の札をすべて表にして点を数えます。6枚を表にしても、そのときの点がほかの人より多いと負けるので、終わらせる時機を考えましょう。</p>
+            <div data-pic="end"></div>
+            <p>山札がなくなったら、捨て札の一番上以外を切り直します。</p>
+            <h3>操作</h3>
+            <p>最初：表にする札を押して選び、もう一度押すか「めくる」で表にします。</p>
+            <p>手に入れる：山札か捨て札を押します。</p>
+            <p>置く：置き場所の札を押して選び、「入れ替える」を押します（もう一度押しても入れ替わります）。山札から引いたときは、伏せた札を選んで「捨ててめくる」も選べます。</p>
+        </div>
+        <div class="buttons"><button class="btn secondary close">閉じる</button></div>
+    </dialog>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+    <script type="module" src="./js/music.js"></script>
+    <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/help-tabs/help-tabs.js"></script>
+</body>
+</html>
