@@ -1,19 +1,34 @@
 // テストを流すゲームと部品の一覧（1行ずつ）を、並列に流す仕事（shard）に分ける（.github/workflows/test.yml の plan が使う）
 // - 仕事の数：PER_SHARD 個ごとに1つ、最大 MAX_SHARDS。0個なら何も流さない
-// - 割り振り：名前の順に1つずつ順に配る（重いゲームが同じ仕事に集まらないように）
+// - 割り振り：重いものから順に、いま一番軽い仕事に入れる（scripts/test-weights.json の秒数。ないものは DEFAULT_WEIGHT）
+//   （名前の順に配ると、重いゲームが偏って、一番長い仕事が全体の時間を決めてしまう）
 // 使い方: node scripts/test-shards.mjs "<改行区切りの一覧>"
 //   出力（GITHUB_OUTPUT に追記できる形）: has_targets=true|false と、matrix=<JSON>（{"include":[{"shard":"1/3","targets":"a b c"},…]}）
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 export const PER_SHARD = 8;
 export const MAX_SHARDS = 8;
+// 重さを書いていないものの秒数（実測の中央値は5秒ほど）
+export const DEFAULT_WEIGHT = 5;
 
-export function planShards(list) {
+// 実測の秒数（Test の実行ログの、ゲームごとの時間。10秒以上のものだけ。古くなっても、割り振りが少し偏るだけで、結果は変わらない）
+const WEIGHTS = JSON.parse(readFileSync(fileURLToPath(new URL('./test-weights.json', import.meta.url)), 'utf8'));
+
+export function planShards(list, weights = WEIGHTS) {
     const targets = [...new Set(String(list).split(/\s+/).filter(Boolean))].sort();
     if (targets.length === 0) return { has_targets: false, matrix: { include: [] } };
     const count = Math.min(MAX_SHARDS, Math.max(1, Math.ceil(targets.length / PER_SHARD)));
     const groups = Array.from({ length: count }, () => []);
-    targets.forEach((target, i) => groups[i % count].push(target));
+    const weightOf = (target) => weights[target] ?? DEFAULT_WEIGHT;
+    const loads = Array(count).fill(0);
+    // 重い順（同じ重さなら名前の順）に、合計が一番小さい仕事へ入れる
+    [...targets].sort((a, b) => weightOf(b) - weightOf(a) || (a < b ? -1 : 1)).forEach((target) => {
+        const i = loads.indexOf(Math.min(...loads));
+        groups[i].push(target);
+        loads[i] += weightOf(target);
+    });
+    groups.forEach((group) => group.sort());
     return {
         has_targets: true,
         matrix: { include: groups.map((group, i) => ({ shard: `${i + 1}/${count}`, targets: group.join(' ') })) }

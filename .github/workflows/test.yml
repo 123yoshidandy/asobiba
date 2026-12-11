@@ -75,7 +75,7 @@ jobs:
             targets=$(node scripts/changed-games.mjs "$BASE")
           fi
           echo "流すもの:"; echo "$targets"
-          # 仕事の数：8個ごとに1つ、最大 8 つ。名前の順に1つずつ割り振るので、重いゲームも分かれる
+          # 仕事の数：8個ごとに1つ、最大 8 つ。重さ（scripts/test-weights.json）の合計がそろうように割り振るので、重いゲームも分かれる
           node scripts/test-shards.mjs "$targets" >> "$GITHUB_OUTPUT"
 
   # 変わったゲームと共通の部品のテスト（shard ごとに並列）
