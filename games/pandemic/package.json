@@ -16,6 +16,9 @@
     "minutes": [30, 45],
     "weight": 3
   },
+  "layoutCheck": {
+    "orientation": "landscape"
+  },
   "standards": {
     "orientation": "any"
   },
