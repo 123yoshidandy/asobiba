@@ -1,0 +1,32 @@
+{
+  "name": "bezique",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "cpu-match": "node scripts/cpu-match.mjs"
+  },
+  "portal": {
+    "original": "Bezique",
+    "genres": [
+      "カードゲーム"
+    ],
+    "players": [
+      2
+    ],
+    "minutes": [
+      20,
+      40
+    ],
+    "weight": 3
+  },
+  "dependencies": {
+    "netplay-kit": "*"
+  },
+  "standards": {
+    "skip": {
+      "undo": "山札の中身と相手の手札が隠れていて、1手戻して見直すと有利になる（相手の札を見てから選び直せる）"
+    }
+  }
+}
