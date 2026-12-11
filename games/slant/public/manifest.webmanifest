@@ -1,0 +1,42 @@
+{
+    "name": "スラント",
+    "short_name": "スラント",
+    "description": "マスに斜線「／」「＼」を引いて、点の数字（その点に触れる斜線の数）を満たす一人用のパズル（スラント・ごきげんななめ）。斜線は輪を作らない。答えは1つ。やさしい5×5・ふつう7×7・むずかしい9×9。ステージ・今日のパズル・タイムアタックつき",
+    "lang": "ja",
+    "start_url": "./",
+    "scope": "./",
+    "display": "fullscreen",
+    "orientation": "any",
+    "display_override": [
+        "fullscreen",
+        "standalone"
+    ],
+    "background_color": "#f4efe4",
+    "theme_color": "#f4efe4",
+    "icons": [
+        {
+            "src": "icon-192.png",
+            "sizes": "192x192",
+            "type": "image/png",
+            "purpose": "any"
+        },
+        {
+            "src": "icon-512.png",
+            "sizes": "512x512",
+            "type": "image/png",
+            "purpose": "any"
+        },
+        {
+            "src": "icon-maskable-512.png",
+            "sizes": "512x512",
+            "type": "image/png",
+            "purpose": "maskable"
+        },
+        {
+            "src": "favicon.svg",
+            "sizes": "any",
+            "type": "image/svg+xml",
+            "purpose": "any"
+        }
+    ]
+}
