@@ -1,4 +1,4 @@
-// packages/storage 1.0.0 からコピーしたファイル。ここでは直さず、packages/storage で直してから同期する
+// packages/storage 1.1.0 からコピーしたファイル。ここでは直さず、packages/storage で直してから同期する
 /**
  * localStorage の読み書き（使えない環境でも落ちない小さな関数）。
  * プライベートモード・容量いっぱい・保存の禁止などで localStorage が例外を投げても、壊れた JSON が入っていても、
@@ -58,4 +58,58 @@ export function removeItem(key) {
     } catch {
         return false;
     }
+}
+
+// 「続きから」の保存の形（players・options・commands の配列）。ほとんどのゲームの保存はこの形なので、validate の既定にする
+export const hasReplayShape = (saved) => Boolean(saved?.players) && Boolean(saved.options) && Array.isArray(saved.commands);
+
+// ゲームが終わっているか（isOver() が関数のゲームと、プロパティのゲームの両方に合わせる）
+const gameIsOver = (game) => (typeof game.isOver === 'function' ? game.isOver() : Boolean(game.isOver));
+
+/**
+ * 「続きから」の保存の置き場（1つのキーに1つのゲーム）を作る。
+ *   const slot = createSaveSlot(SAVE_KEY, { replay: (s) => Game.replay(s.players, s.options, s.commands) });
+ *   slot.load()           保存を読む。形が合わない・保存がない・保存が使えないときは null。
+ *                         replay を渡していれば、保存を実際に再生してみて、再生できなければ保存を消して null を返す
+ *                         （壊れた保存で「続きから」を押しても落ちず、ボタンも出ない）
+ *   slot.save(game, extra) 終わっていれば保存を消し、途中なら persist(game) に extra を足して書く。保存が使えなくても例外は出さない
+ *   slot.clear()          保存を消す
+ * 形が合わないだけの保存（再生はまだ試していないもの）は消さない。
+ *
+ * options:
+ *   validate(saved)  形の確かめ（真で通る）。既定は hasReplayShape。例外を投げたら null と同じ
+ *   replay(saved)    再生を試す関数。例外を投げたら再生できない保存。戻り値は使わない（なければ再生は試さない）
+ *   isOver(game)     終わっているか。既定は game.isOver()（プロパティでも可）
+ *   persist(game)    保存する中身。既定は game.persist()
+ */
+export function createSaveSlot(key, { validate = hasReplayShape, replay, isOver = gameIsOver, persist = (game) => game.persist() } = {}) {
+    return {
+        load() {
+            let saved;
+            try {
+                saved = loadJson(key, null);
+                if (!validate(saved)) return null;
+            } catch {
+                return null;
+            }
+            if (replay) {
+                try {
+                    replay(saved);
+                } catch {
+                    removeItem(key);
+                    return null;
+                }
+            }
+            return saved;
+        },
+        save(game, extra = {}) {
+            try {
+                if (isOver(game)) removeItem(key);
+                else saveJson(key, { ...persist(game), ...extra });
+            } catch { /* 保存できない環境でも遊べるようにする */ }
+        },
+        clear() {
+            removeItem(key);
+        }
+    };
 }
