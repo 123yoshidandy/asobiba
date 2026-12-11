@@ -1,7 +1,6 @@
 // 入口のページの「いま立っている部屋」の表示（文字と HTML を作るだけ。画面へのつなぎは rooms.js）
 // 部屋の形は netplay-kit の GET /rooms：{ game, roomCode, hostName, players, maxPlayers, createdAt }
-
-const escapeHtml = (text) => String(text).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+import { escapeHtml } from './html.js';
 
 // 部屋に入るリンク：招待URLと同じ <ゲーム>/?room=<部屋番号>。接続先の ?server=（手元で試すとき）は引き継ぐ
 export function roomHref(room, search = '') {

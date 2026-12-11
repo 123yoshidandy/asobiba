@@ -2,14 +2,14 @@
 // 使い方: node scripts/test-games.mjs <名前>...   … 挙げたゲームだけ
 //         node scripts/test-games.mjs --all        … 全ゲーム
 import { spawnSync } from 'node:child_process';
-import { readdirSync, existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { listGames } from './lib/games.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const gamesDir = join(root, 'games');
 const args = process.argv.slice(2);
-const all = readdirSync(gamesDir).filter((name) => existsSync(join(gamesDir, name, 'package.json'))).sort();
+const all = listGames(gamesDir);
 const names = args.includes('--all') ? all : args;
 
 if (names.length === 0) {

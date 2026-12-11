@@ -1,6 +1,7 @@
 // ゲームのフォルダを走査して、判定に使うファイルの中身をまとめる（context）と、package.json の宣言を読む
 import { readdirSync, existsSync } from 'node:fs';
 import { join, basename } from 'node:path';
+import { listGames } from '../lib/games.mjs';
 import { gameMetadata } from '../portal/metadata.mjs';
 import { ITEMS } from './rules.mjs';
 import { listFiles, readText, readJson, readServiceWorker } from './files.mjs';
@@ -76,6 +77,4 @@ export const readDeclarations = (pkg) => {
     return result;
 };
 
-export const listGames = (gamesDir) => readdirSync(gamesDir)
-    .filter((name) => existsSync(join(gamesDir, name, 'package.json')))
-    .sort();
+export { listGames };

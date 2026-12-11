@@ -22,18 +22,20 @@ import {
     normalize, compareByReading, hasReading
 } from './portal/filter.js';
 import { writeFeedbackPage } from './feedback/page.mjs';
+import { listGames } from './lib/games.mjs';
+import { readPrecache } from '../packages/pwa/tools/precache.mjs';
+import { escapeHtml } from './portal/html.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const gamesDir = join(root, 'games');
 const site = join(root, '_site');
 const PORTAL_DIR = 'portal';
 
-const escapeHtml = (text) => String(text).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
 rmSync(site, { recursive: true, force: true });
 mkdirSync(site, { recursive: true });
 
-const games = readdirSync(gamesDir).filter((name) => existsSync(join(gamesDir, name, 'package.json'))).sort();
+const games = listGames(gamesDir);
 const entries = [];
 const errors = [];
 const missing = [];
@@ -51,8 +53,7 @@ for (const game of games) {
     });
 
     const sw = existsSync(join(target, 'sw.js')) ? readFileSync(join(target, 'sw.js'), 'utf8') : '';
-    const precache = sw.match(/const PRECACHE = \[([\s\S]*?)\]/)?.[1] ?? '';
-    for (const [, file] of precache.matchAll(/'([^']+)'/g)) {
+    for (const file of readPrecache(sw) ?? []) {
         if (file !== './' && !existsSync(join(target, file))) errors.push(`${game}: sw.js が先に読む ${file} がない`);
     }
 

@@ -3,6 +3,7 @@
 // user-stats.js は netplay-kit の画面側の部品の写し（build-site.mjs が _site/portal/ に置く）。ログインの名前はロビーと同じ
 import { currentUser, login, logout, fetchStats, flushResults, pendingResults, resolveStatsUrl } from './user-stats.js';
 import { cardBadgeText, fetchOnline, onlineHtml, statsHtml } from './stats-view.js';
+import { gameCards, gameNames } from './cards.js';
 
 const $ = (id) => document.getElementById(id);
 const account = $('account');
@@ -18,8 +19,8 @@ const onlineList = $('online-list');
 const onlineGame = $('online-game');
 const fetchImpl = globalThis.fetch?.bind(globalThis);
 
-const cards = [...document.querySelectorAll('#games > li[data-game]')];
-const names = Object.fromEntries(cards.map((li) => [li.dataset.game, li.querySelector('.name')?.textContent ?? li.dataset.game]));
+const cards = gameCards();
+const names = gameNames(cards);
 
 let record = null;
 let onlineToken = 0; // 古い読み込みの結果で、新しい表示を上書きしない

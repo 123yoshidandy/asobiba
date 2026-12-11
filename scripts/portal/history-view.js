@@ -2,13 +2,13 @@
 // 月の一覧（月ごと・ゲームごとの回数）→ 月を押すと日の一覧 → 日を押すと、その日に遊んだ1回ずつ（日時・ゲーム・オンライン／オフライン・勝ち負け・相手）
 // API は netplay-kit の stats-handler.js の GET /history/summary（期間ごとの回数。サーバーで数える）と GET /history（1回ずつ、新しい順）
 // 月・日の区切りと時刻は日本時間（サーバーの summary と同じ）
+import { escapeHtml } from './html.js';
 
 const JST_OFFSET_MS = 9 * 60 * 60 * 1000;
 const WEEKDAYS = ['日', '月', '火', '水', '木', '金', '土'];
 export const PLAYS_PAGE = 100; // 1日の1回ずつを、1回に読む件数（続きは「もっと見る」）
 export const CHIPS_SHOWN = 6;  // 月・日の行に出すゲームの数（残りは「ほか N 本」）
 
-const escapeHtml = (text) => String(text).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const MONTH_PATTERN = /^(\d{4})-(\d{2})$/;
 const DAY_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
 

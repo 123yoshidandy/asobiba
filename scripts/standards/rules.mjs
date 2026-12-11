@@ -2,6 +2,7 @@
 import { existsSync } from 'node:fs';
 import { join, basename } from 'node:path';
 import { hasOnlinePlay } from '../portal/metadata.mjs';
+import { readPrecache } from '../../packages/pwa/tools/precache.mjs';
 import { readText } from './files.mjs';
 import { stripComments } from './lexer.mjs';
 
@@ -14,6 +15,13 @@ export const LEVELS = ['必須', '推奨', 'ゲームによる'];
 
 const yes = (ok) => (ok ? OK : NG);
 
+// 保存の名前の頭（「頭.save」の形と、puzzle-kit 系の `STORAGE_PREFIX = 'sudoku.'` の形）を集める。check-games も同じものを使う
+export function storagePrefixes(text) {
+    const prefixes = new Set([...text.matchAll(/['"`]([A-Za-z][\w-]*)[.:](?:save|settings|level|online|sound|bgm|setup|name|progress|decks)\b/g)].map((m) => m[1]));
+    const constPrefix = text.match(/PREFIX\s*=\s*['"]([A-Za-z][\w-]*)[.:]['"]/)?.[1];
+    if (constPrefix) prefixes.add(constPrefix);
+    return prefixes;
+}
 // アシスト（hint）：CSS の .hint や「ヒント」の文言では判定しない（説明の文に多く、誤って ✓ になる）
 // id="hint"・id: 'hint'・.id = 'hint' か、katan の class="assist-toggle"
 export const hasHintButton = (code) => /\bid\s*[=:]\s*["'`]hint["'`]/.test(code) || /class=["'][^"']*\bassist-toggle\b/.test(code);
@@ -47,9 +55,9 @@ export const ITEMS = [
     {
         id: 'sw', name: 'service worker の先読み', category: 'PWA', level: '必須',
         check: (c) => {
-            const precache = c.sw.match(/const PRECACHE = \[([\s\S]*?)\]/)?.[1];
-            if (!precache || !/const CACHE = '/.test(c.sw)) return NG;
-            const listed = new Set([...precache.matchAll(/'([^']+)'/g)].map((m) => m[1]));
+            const precache = readPrecache(c.sw);
+            if (!precache?.length || !/const CACHE = '/.test(c.sw)) return NG;
+            const listed = new Set(precache);
             const missing = [...listed].some((file) => file !== './' && !existsSync(join(c.pub, file)));
             const jsListed = c.jsFiles.every((file) => listed.has(file.slice(c.pub.length + 1)));
             return yes(!missing && jsListed);
@@ -239,9 +247,7 @@ export const ITEMS = [
         check: (c) => {
             const text = c.jsFiles.map(readText).join('\n') + c.html;
             if (!/localStorage/.test(text)) return NA;
-            const prefixes = new Set([...text.matchAll(/['"`]([A-Za-z][\w-]*)[.:](?:save|settings|level|online|sound|bgm|setup|name|progress|decks)\b/g)].map((m) => m[1]));
-            const constPrefix = text.match(/PREFIX\s*=\s*['"]([A-Za-z][\w-]*)[.:]['"]/)?.[1];
-            if (constPrefix) prefixes.add(constPrefix);
+            const prefixes = storagePrefixes(text);
             return yes(prefixes.size === 1);
         }
     },

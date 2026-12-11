@@ -12,6 +12,7 @@
 import { readdirSync, readFileSync, existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { listGames } from './lib/games.mjs';
 import { gameMetadata } from './portal/metadata.mjs';
 import * as sound from '../packages/sound/scripts/sync.mjs';
 import * as motion from '../packages/motion/scripts/sync.mjs';
@@ -24,7 +25,7 @@ import * as pwa from '../packages/pwa/scripts/sync.mjs';
 import { precacheProblems } from '../packages/pwa/tools/precache.mjs';
 import * as puzzleKit from '../packages/puzzle-kit/scripts/sync.mjs';
 import * as netplayKit from '../packages/netplay-kit/scripts/sync.mjs';
-import { checkRequired, readServiceWorker } from './standards.mjs';
+import { checkRequired, readServiceWorker, storagePrefixes } from './standards.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -52,7 +53,7 @@ const listFiles = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((en
     return /\.(m?js|html)$/.test(entry.name) ? [path] : [];
 });
 
-export const listGames = (gamesDir) => readdirSync(gamesDir).filter((name) => existsSync(join(gamesDir, name, 'package.json'))).sort();
+export { listGames };
 
 // 決まりに反する点を、1行ずつの文の配列で返す（空なら問題なし）
 export function checkGames(gamesDir, games = listGames(gamesDir), { standards = true } = {}) {
@@ -91,12 +92,7 @@ export function checkGames(gamesDir, games = listGames(gamesDir), { standards = 
         // 保存の名前は「頭.残り」の形で書く決まり。頭を集めて、ほかのゲームと重ならないかを見る
         for (const file of listFiles(publicDir)) {
             const text = readFileSync(file, 'utf8');
-            for (const match of text.matchAll(/['"`]([A-Za-z][\w-]*)[.:](?:save|settings|level|online|sound|bgm|setup|name|progress|decks)\b/g)) {
-                claim('storage', match[1], game);
-            }
-            // puzzle-kit 系の `STORAGE_PREFIX = 'sudoku.'` の書き方も、頭として数える（standards の storage-prefix と同じ）
-            const constPrefix = text.match(/PREFIX\s*=\s*['"]([A-Za-z][\w-]*)[.:]['"]/)?.[1];
-            if (constPrefix) claim('storage', constPrefix, game);
+            for (const prefix of storagePrefixes(text)) claim('storage', prefix, game);
         }
     }
 

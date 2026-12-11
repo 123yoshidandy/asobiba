@@ -18,6 +18,7 @@ import { join, dirname, extname, resolve, sep } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { launchChrome } from '../packages/netplay-kit/tools/chrome.mjs';
+import { listGames } from './lib/games.mjs';
 import { PRIVATE } from './portal/metadata.mjs';
 import {
     SIZES, parseArgs, sizeNames, primaryOrientation, isInfoOnly, shardGames, evaluateTitle, evaluatePlay, evaluateAudio,
@@ -74,7 +75,6 @@ export function gameConfig(game) {
     };
 }
 
-const listGames = () => readdirSync(gamesDir).filter((name) => existsSync(join(gamesDir, name, 'package.json'))).sort();
 
 // ---- 配信（本番の GitHub Pages と同じ形：/<ゲーム>/ に、公開するファイルを置く）
 
@@ -613,7 +613,7 @@ async function main() {
         process.exitCode = results.some((r) => r.status === 'fail') ? 1 : 0;
         return;
     }
-    const all = listGames();
+    const all = listGames(gamesDir);
     const unknown = options.games.filter((game) => !all.includes(game));
     if (unknown.length > 0) throw new Error(`ゲームがありません: ${unknown.join(', ')}`);
     const games = shardGames(options.games.length > 0 ? options.games : all, options.shard);

@@ -2,13 +2,13 @@
 // 欄は build-site.mjs が HTML に書き出す。部屋がなければ欄ごと隠す。ページが見えているあいだだけ、決まった間で読み直す
 import { fetchOpenRooms } from './user-stats.js';
 import { roomsHtml } from './rooms-view.js';
+import { gameCards, gameNames } from './cards.js';
 
 const REFRESH_MS = 10000;
 
 const section = document.getElementById('rooms');
 const list = document.getElementById('rooms-list');
-const names = Object.fromEntries([...document.querySelectorAll('#games > li[data-game]')]
-    .map((li) => [li.dataset.game, li.querySelector('.name')?.textContent ?? li.dataset.game]));
+const names = gameNames(gameCards());
 
 let timer = null;
 let loading = false;

@@ -3,9 +3,9 @@ import { cpSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DEPLOYED_STATS_URL } from '../../packages/netplay-kit/client/user-stats.js';
+import { escapeHtml } from '../portal/html.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const escapeHtml = (text) => String(text).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
 // games: [{ game, name }]（一覧と同じ並び）。先頭の「全般」は、ゲームを限らない要望・不具合
 export function feedbackPageHtml({ apiUrl = DEPLOYED_STATS_URL, games = [] } = {}) {

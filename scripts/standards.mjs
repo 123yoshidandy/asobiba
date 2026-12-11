@@ -14,7 +14,7 @@ import { evaluateGames, checkRequired } from './standards/evaluate.mjs';
 import { renderStatus } from './standards/render.mjs';
 
 // 判定（rules）・走査（scan・files）・判定の実行（evaluate）・出力（render）は scripts/standards/ に分けてある。ここは入口（呼び出し元は今までどおりここから読める）
-export { OK, NG, NA, LEVELS, ITEMS, hasHintButton, exportsSuggest } from './standards/rules.mjs';
+export { OK, NG, NA, LEVELS, ITEMS, hasHintButton, exportsSuggest, storagePrefixes } from './standards/rules.mjs';
 export { readServiceWorker } from './standards/files.mjs';
 export { gameContext, readDeclarations, listGames } from './standards/scan.mjs';
 export { evaluateGame, evaluateGames, requiredProblems, checkRequired } from './standards/evaluate.mjs';

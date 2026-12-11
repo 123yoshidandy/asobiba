@@ -3,6 +3,7 @@
 // 「履歴」を押すと、月の一覧 → 日の一覧 → その日の1回ずつ、と掘り下げる。オンライン・オフラインで絞れる
 import { currentUser, resolveStatsUrl } from './user-stats.js';
 import { dayRange, daysHtml, fetchPlays, fetchSummary, filterHtml, monthRange, monthsHtml, playsHtml, PLAYS_PAGE } from './history-view.js';
+import { gameCards, gameNames } from './cards.js';
 
 const $ = (id) => document.getElementById(id);
 const tabs = [...document.querySelectorAll('#stats-dialog [role="tab"]')];
@@ -10,8 +11,8 @@ const panels = { online: $('online-body'), offline: $('offline-body'), history: 
 const body = panels.history;
 const fetchImpl = globalThis.fetch?.bind(globalThis);
 
-const cards = [...document.querySelectorAll('#games > li[data-game]')];
-const names = Object.fromEntries(cards.map((li) => [li.dataset.game, li.querySelector('.name')?.textContent ?? li.dataset.game]));
+const cards = gameCards();
+const names = gameNames(cards);
 
 const EMPTY = (text) => `<p class="stats-empty">${text}</p>`;
 let token = 0; // 古い読み込みの結果で、新しい表示を上書きしない

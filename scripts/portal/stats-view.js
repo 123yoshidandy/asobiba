@@ -1,8 +1,7 @@
 // 入口のページの「記録」の「オフライン」（自分の成績）と「オンライン」（みんなの順位）の表示（文字と HTML を作るだけ。画面へのつなぎは stats.js）
 // 記録の形は netplay-kit の stats.js の statsFromItem：{ name, games: { <ゲーム>: { online, offline, legacy, plays, wins, losses, draws, vs: [...] } } }
 // online・offline は { plays, wins, losses, draws }、legacy は分けられない以前の記録（なければ null）、plays などは3つの合計。vs は人の相手だけ
-
-const escapeHtml = (text) => String(text).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+import { escapeHtml } from './html.js';
 
 // 勝ち負けの短い文字：「2勝1敗」「1分」を足す。勝ち負けのないゲーム（回数だけ）は空
 export function winLossText({ wins = 0, losses = 0, draws = 0 }) {

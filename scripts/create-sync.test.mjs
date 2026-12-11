@@ -74,4 +74,49 @@ describe('createSync の核', () => {
         assert.equal(sync.copyProblems(repo).length, 1);
         assert.equal(sync.main(['check', repo]), 1);
     });
+
+    it('public/ がなければ defaultDir（js）に写す', () => {
+        fs.rmSync(path.join(repo, 'public'), { recursive: true });
+        fs.mkdirSync(path.join(repo, 'js'));
+        assert.equal(sync.main([repo]), 0);
+        assert.equal(fs.existsSync(path.join(repo, 'js/a.js')), true);
+    });
+
+    it('版だけが変わっても、写しの先頭の行が変わるので同期を求める', () => {
+        sync.main([repo]);
+        write(path.join(kitRoot, 'package.json'), JSON.stringify({ version: '1.1.0' }));
+        assert.equal(sync.main(['check', repo]), 1);
+    });
+
+    it('古い写しは「古い: <ファイル>」、手直しは「直されています: <ファイル>」で知らせる', () => {
+        sync.main([repo]);
+        write(path.join(kitRoot, 'src/a.js'), '// a2\n');
+        assert.deepEqual(sync.copyProblems(repo, kitRoot), ['古い: public/js/a.js']);
+        sync.main([repo], { kitRoot });
+        fs.appendFileSync(path.join(repo, 'public/js/b.js'), '// 手で直した\n');
+        assert.deepEqual(sync.copyProblems(repo, kitRoot), ['直されています: public/js/b.js']);
+    });
+
+    it('lock がなければ「<lock名> がありません」と知らせる', () => {
+        assert.deepEqual(sync.copyProblems(repo, kitRoot), ['demo.lock.json がありません']);
+    });
+
+    it('games/ の下のゲームは、フォルダ名だけで指定でき、ないフォルダ名なら 2 を返す', () => {
+        const gamesRoot = path.join(tmp, 'games');
+        fs.mkdirSync(path.join(gamesRoot, 'some-game/public/js'), { recursive: true });
+        assert.equal(sync.main(['some-game'], { kitRoot, gamesRoot }), 0);
+        assert.equal(sync.main(['check', 'some-game'], { kitRoot, gamesRoot }), 0);
+        assert.equal(sync.main(['no-such-game'], { kitRoot, gamesRoot }), 2);
+    });
+
+    it('check --all は、lock を持つゲームだけを確かめる', () => {
+        const gamesRoot = path.join(tmp, 'games');
+        fs.mkdirSync(path.join(gamesRoot, 'some-game/public/js'), { recursive: true });
+        fs.mkdirSync(path.join(gamesRoot, 'other-game/public/js'), { recursive: true });
+        assert.equal(sync.main(['check', '--all'], { kitRoot, gamesRoot }), 0);
+        sync.main(['some-game'], { kitRoot, gamesRoot });
+        assert.equal(sync.main(['check', '--all'], { kitRoot, gamesRoot }), 0);
+        fs.appendFileSync(path.join(gamesRoot, 'some-game/public/js/a.js'), '// 手で直した\n');
+        assert.equal(sync.main(['check', '--all'], { kitRoot, gamesRoot }), 1);
+    });
 });
