@@ -91,7 +91,7 @@
 
 そのほか、`feedback-to-issues.yml`（7分・37分をねらって、要望・不具合を Issue にする。GitHub の都合で間引かれることがある。[feedback.md](feedback.md)）と、`deck-search.yml`（毎週、ポケモンカードゲームのデッキ探索）がある。
 
-- Test の `plan` は、前に流れきった実行のコミットと比べて、流すものを選ぶ（`scripts/changed-games.mjs`）。共通の部品を変えると、それを依存に書くか、テストで import しているゲームも流れる。直下の `package.json` が変わったら全部、`package-lock.json` はワークスペース以外の依存が変わったときだけ全部（新しいゲームの登録だけなら流さない）。直下の `scripts/` の変更は、ゲームのテストを流さない（`checks` の中のスクリプトのテストで見る）。比べる元がないときは全部流す
+- Test の `plan` は、同じブランチで最後に成功した実行のコミットと比べて（失敗した実行は比べる元にしない。失敗したゲームが、次の push で触れられないまま緑に戻らないように）、流すものを選ぶ（`scripts/changed-games.mjs`）。共通の部品を変えると、それを依存に書くか、テストで import しているゲームも流れる。直下の `package.json` が変わったら全部、`package-lock.json` はワークスペース以外の依存が変わったときだけ全部（新しいゲームの登録だけなら流さない）。直下の `scripts/` の変更は、ゲームのテストを流さない（`checks` の中のスクリプトのテストで見る）。比べる元がないときは全部流す
 - 流すものが多いときの仕事の分け方は `scripts/test-shards.mjs`（`scripts/test-weights.json` の実測の秒数で、重いものから順に一番軽い仕事へ入れる。重さのないものは5秒として数える。新しい重いゲームが増えたら、Test の実行ログのゲームごとの時間で表を更新する。古くても結果は変わらず、仕事の時間が少し偏るだけ）。Deploy Server の「ゲーム定義のテスト」は、ゲームごとに `npm test` を起こさず、直下の `scripts/vitest.games.config.js`（各ゲームの設定をプロジェクトとして読む）で、変わったゲームを `--project` に並べて、1回の vitest で流す
 - 失敗したら、Actions のログと、Layout Check の artifact（PNG）を見る。直したあと、手元で同じ道具を、そのゲームだけ流して確かめる
 - 公開の確認は、プッシュのあと Pages の完了を待ってから、`https://123yoshidandy.github.io/asobiba/<名前>/` を開く

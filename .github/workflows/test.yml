@@ -15,7 +15,7 @@ concurrency:
 
 permissions:
   contents: read
-  # 最後に流れきったテストのコミットを、gh run list で調べる
+  # 最後に成功したテストのコミットを、gh run list で調べる
   actions: read
 
 jobs:
@@ -37,9 +37,10 @@ jobs:
         run: node --test "scripts/**/*.test.mjs"
 
   # テストを流すゲームと共通の部品を選び、仕事の数（shard）に分ける
-  # push の比べる元は、同じブランチで最後に流れきった（成功か失敗の）テストのコミット
+  # push の比べる元は、同じブランチで最後に成功したテストのコミット（deploy-server.yml の比べる元の探し方と同じ考え方）
   # github.event.before だと、取りやめになった push の変更を、次の実行が見落とす（取りやめたコミットが比べる元になるため）
-  # 失敗も数えるのは、失敗が続いても比べる範囲が広がり続けないように（失敗は、その実行で一度知らせてある）
+  # 失敗した実行を比べる元にしないのは、失敗したゲームが、次の push で触れられないまま緑に戻るのを防ぐため（直るまで、失敗した範囲を流し続ける）
+  # 失敗が続くと比べる範囲が広がるが、見つからないときは全部流す安全側に倒す
   plan:
     runs-on: ubuntu-latest
     outputs:
@@ -63,10 +64,9 @@ jobs:
           if [ "$EVENT" = "pull_request" ]; then
             BASE="$PR_BASE"
           else
-            BASE=$(gh run list -R "$GITHUB_REPOSITORY" --workflow test.yml --branch "$BRANCH" --event push --status completed \
-              --limit 20 --json conclusion,headSha \
-              --jq 'map(select(.conclusion == "success" or .conclusion == "failure"))[0].headSha // empty' || true)
-            echo "比べる元: ${BASE:-なし}（最後に流れきったテスト）"
+            BASE=$(gh run list -R "$GITHUB_REPOSITORY" --workflow test.yml --branch "$BRANCH" --event push --status success \
+              --limit 1 --json headSha --jq '.[0].headSha // empty' || true)
+            echo "比べる元: ${BASE:-なし}（最後に成功したテスト）"
           fi
           # 初めてのプッシュなど、比べる元がないときは全部流す
           if [ -z "$BASE" ] || ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
