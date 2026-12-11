@@ -1,8 +1,3 @@
-import { defineConfig } from 'vitest/config';
+import base from '../../vitest.base.js';
 
-export default defineConfig({
-    test: {
-        // CPU 同士の試合を何本も回すテストは、GitHub Actions では既定の5秒を超える
-        testTimeout: 60000
-    }
-});
+export default base;

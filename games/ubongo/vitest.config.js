@@ -1,8 +1,3 @@
-import { defineConfig } from 'vitest/config';
+import base from '../../vitest.base.js';
 
-export default defineConfig({
-    test: {
-        testTimeout: 60000,
-        exclude: ['**/node_modules/**', '.claude/**']
-    }
-});
+export default base;
