@@ -1,0 +1,41 @@
+{
+  "name": "goofspiel",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "cpu-match": "node scripts/cpu-match.mjs"
+  },
+  "portal": {
+    "original": "ゴフスピール",
+    "aliases": [
+      "ギフト・オブ・ゴフスピ",
+      "GOPS",
+      "Goofspiel",
+      "Game of Pure Strategy",
+      "トランプ"
+    ],
+    "genres": [
+      "カードゲーム"
+    ],
+    "players": [
+      2,
+      3,
+      4
+    ],
+    "minutes": [
+      5,
+      10
+    ],
+    "weight": 2
+  },
+  "standards": {
+    "skip": {
+      "undo": "伏せて出した札を戻すと、ほかの人の札を見てから選び直せてしまう"
+    }
+  },
+  "dependencies": {
+    "netplay-kit": "*"
+  }
+}
