@@ -10,6 +10,7 @@
 import Game from '../../public/js/game.js';
 import { createGameView } from '../../public/js/game-view.js';
 import { runCpuStep, hasCpuWork, normalizeLevel } from '../../public/js/cpu.js';
+import { cpuTakesOver } from 'netplay-kit/server/cpu-takes-over.js';
 
 // 操作の種類ごとに、記録する項目（端末から余計な項目が届いても残さない）
 export const COMMAND_FIELDS = { play: ['card', 'pile'], end: [], signal: ['pile', 'mark'] };
@@ -71,8 +72,5 @@ export default {
 
     // 対戦中に部屋を出た人の席は、CPU が代わりに続ける（ルールは CPU かどうかに関係しないので、記録の再現はずれない）
     // persist が isCPU を保存するので、部屋を読み直しても CPU のまま。切断は戻ってくるかもしれないので待つ
-    onPlayerGone(ctx, { seat, reason }) {
-        if (reason !== 'left' || ctx.game.isOver) return ctx.ignore();
-        ctx.game.players[seat].isCPU = true;
-    }
+    onPlayerGone: cpuTakesOver()
 };

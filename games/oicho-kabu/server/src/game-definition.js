@@ -12,6 +12,7 @@
 import Game, { MAX_PLAYERS, CLIENT_COMMANDS, ROUND_COUNTS, DEFAULT_ROUNDS, TIME_LIMITS } from '../../public/js/game.js';
 import { createGameView } from '../../public/js/game-view.js';
 import { runCpuStep, cpuActors, normalizeLevel, PROFILES } from '../../public/js/cpu-player.js';
+import { cpuTakesOver } from 'netplay-kit/server/cpu-takes-over.js';
 
 const pickNumber = (value, allowed, fallback) => (allowed.includes(Number(value)) ? Number(value) : fallback);
 const elapsed = (game, now) => {
@@ -102,8 +103,5 @@ export default {
 
     // 対戦中に部屋を出た人の席は、CPU が代わりに続ける（人間の席の印は残るので、終わり方の判定は変わらない。記録の再現もずれない）
     // 切断は戻ってくるかもしれないので待つ
-    onPlayerGone(ctx, { seat, reason }) {
-        if (reason !== 'left' || ctx.game.isOver()) return ctx.ignore();
-        ctx.game.players[seat].isCPU = true;
-    }
+    onPlayerGone: cpuTakesOver()
 };

@@ -14,6 +14,7 @@
 import Game, { MIN_PLAYERS, MAX_PLAYERS, PLAYER_COMMANDS, TURN_MS, READY_MS, normalizeHands } from '../../public/js/game.js';
 import { createGameView } from '../../public/js/game-view.js';
 import { runCpuStep, cpuActors, normalizeLevel, PROFILES } from '../../public/js/cpu-player.js';
+import { cpuTakesOver } from 'netplay-kit/server/cpu-takes-over.js';
 
 export default {
     minPlayers: MIN_PLAYERS,
@@ -86,8 +87,5 @@ export default {
 
     // 対戦中に部屋を出た人の席は、CPU が代わりに続ける（記録される操作は席と中身だけなので、再現はずれない）
     // 切断は戻ってくるかもしれないので待つ
-    onPlayerGone(ctx, { seat, reason }) {
-        if (reason !== 'left' || ctx.game.isOver()) return ctx.ignore();
-        ctx.game.players[seat].isCPU = true;
-    }
+    onPlayerGone: cpuTakesOver()
 };

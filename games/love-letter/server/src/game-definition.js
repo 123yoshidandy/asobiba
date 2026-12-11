@@ -8,6 +8,7 @@
 import Game, { MIN_PLAYERS, MAX_PLAYERS } from '../../public/js/game.js';
 import { createGameView } from '../../public/js/game-view.js';
 import { runCpuStep, isCpuTurn, normalizeLevel } from '../../public/js/cpu-player.js';
+import { cpuTakesOver } from 'netplay-kit/server/cpu-takes-over.js';
 
 // 端末から届いた操作は、決まった項目だけを取り出す
 function sanitize(command) {
@@ -68,8 +69,5 @@ export default {
     // 抜けた人の番を CPU が代わりに打つ仕組み（代行）は、オンライン対戦を入れるときに足す
     // 対戦中に部屋を出た人の席は、CPU が代わりに続ける（ルールは CPU かどうかに関係しないので、記録の再現はずれない）
     // 切断は戻ってくるかもしれないので待つ
-    onPlayerGone(ctx, { seat, reason }) {
-        if (reason !== 'left' || ctx.game.isOver()) return ctx.ignore();
-        ctx.game.players[seat].isCPU = true;
-    }
+    onPlayerGone: cpuTakesOver()
 };

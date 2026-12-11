@@ -13,6 +13,7 @@
 import Game, { MIN_PLAYERS, MAX_PLAYERS, COMMAND_FIELDS } from '../../public/js/game.js';
 import { createGameView } from '../../public/js/game-view.js';
 import { runCpuStep, isCpuTurn } from '../../public/js/cpu-player.js';
+import { cpuTakesOver } from 'netplay-kit/server/cpu-takes-over.js';
 
 const RESOURCE_KEYS = ['wood', 'clay', 'stone', 'gold'];
 const int = (value) => (Number.isInteger(value) ? value : -1);
@@ -78,9 +79,5 @@ export default {
 
     // 対戦中に部屋を出た人の席は、CPU（ふつう）が代わりに続ける（ルールは CPU かどうかに関係しないので、記録の再現はずれない）
     // 切断は戻ってくるかもしれないので待つ
-    onPlayerGone(ctx, { seat, reason }) {
-        if (reason !== 'left' || ctx.game.isOver()) return ctx.ignore();
-        ctx.game.players[seat].isCPU = true;
-        ctx.game.players[seat].cpuLevel = 'normal';
-    }
+    onPlayerGone: cpuTakesOver({ cpuLevel: 'normal' })
 };

@@ -11,6 +11,7 @@
 import { runBattle, ENGINE_VERSION } from '../../public/js/battle.js';
 import { encodeTactic, decodeTactic } from '../../public/js/codec.js';
 import { BUILTIN, isKnownLevel, normalizeLevel } from '../../public/js/cpu-tactics.js';
+import { cpuTakesOver } from 'netplay-kit/server/cpu-takes-over.js';
 
 const submittedCount = (game) => game.tactics.filter(Boolean).length;
 const cpuSeatToSubmit = (game) => game.players.findIndex((p, seat) => p.isCPU && !game.tactics[seat]);
@@ -113,8 +114,5 @@ export default {
     },
 
     // 対戦中に部屋を出た人の席は、CPU が代わりに戦術を出す（切断は戻ってくるかもしれないので待つ）
-    onPlayerGone(ctx, { seat, reason }) {
-        if (reason !== 'left' || ctx.game.phase !== 'submit') return ctx.ignore();
-        ctx.game.players[seat].isCPU = true;
-    }
+    onPlayerGone: cpuTakesOver({ isOver: (game) => game.phase !== 'submit' })
 };

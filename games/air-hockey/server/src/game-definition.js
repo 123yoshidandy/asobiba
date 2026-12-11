@@ -14,6 +14,7 @@
 
 import { createGame, step, advanceTo, applyCommand, snapshot, fromSnapshot, normalizeLevel, normalizePoints, MIN_PLAYERS, MAX_PLAYERS } from '../../public/js/game.js';
 import { FRAME_MS } from '../../public/js/table.js';
+import { cpuTakesOver } from 'netplay-kit/server/cpu-takes-over.js';
 
 const MAX_ADVANCE = 600;
 
@@ -83,10 +84,7 @@ export default {
     },
 
     // 対戦中に部屋を出た人の席は、CPU が代わりに続ける（切断は戻ってくるかもしれないので待つ）
-    onPlayerGone(ctx, { seat, reason }) {
-        if (reason !== 'left' || ctx.game.phase === 'over') return ctx.ignore();
-        ctx.game.players[seat].isCPU = true;
-    }
+    onPlayerGone: cpuTakesOver({ isOver: (game) => game.phase === 'over' })
 };
 
 function viewOf(game, seat) {

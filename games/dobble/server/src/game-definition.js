@@ -17,6 +17,7 @@
 import Game, { MAX_PLAYERS, normalizeLevel, LATE } from '../../public/js/game.js';
 import { createGameView } from '../../public/js/game-view.js';
 import { nextCpu, runCpuUntil } from '../../public/js/cpu-player.js';
+import { cpuTakesOver } from 'netplay-kit/server/cpu-takes-over.js';
 
 const playersOf = (game) => game.players.map(player => ({ name: player.name, isCPU: player.isCPU }));
 const elapsed = (game, now) => Math.max(0, now - game.startedAt);
@@ -84,8 +85,5 @@ export default {
 
     // 対戦中に部屋を出た人の席は、CPU が代わりに続ける（ルールは CPU かどうかを見ないので、記録の再現はずれない）
     // 切断は戻ってくるかもしれないので待つ
-    onPlayerGone(ctx, { seat, reason }) {
-        if (reason !== 'left' || ctx.game.isOver) return ctx.ignore();
-        ctx.game.players[seat].isCPU = true;
-    }
+    onPlayerGone: cpuTakesOver()
 };

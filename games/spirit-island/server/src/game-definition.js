@@ -12,6 +12,7 @@ import Game, { MIN_PLAYERS, MAX_PLAYERS, COMMAND_FIELDS, sanitizeCommand } from 
 import { createGameView } from '../../public/js/game-view.js';
 import { runCpuStep, cpuSeatsToAct } from '../../public/js/cpu-player.js';
 import { LEVELS } from '../../public/js/data.js';
+import { cpuTakesOver } from 'netplay-kit/server/cpu-takes-over.js';
 
 export default {
     minPlayers: MIN_PLAYERS,
@@ -60,8 +61,5 @@ export default {
 
     // 対戦中に部屋を出た人の精霊は、CPU が代わりに続ける（ルールは CPU かどうかを見ないので、記録の再現はずれない）
     // 切断は戻ってくるかもしれないので待つ
-    onPlayerGone(ctx, { seat, reason }) {
-        if (reason !== 'left' || ctx.game.isOver()) return ctx.ignore();
-        ctx.game.players[seat].isCPU = true;
-    }
+    onPlayerGone: cpuTakesOver()
 };

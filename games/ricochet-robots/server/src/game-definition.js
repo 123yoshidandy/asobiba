@@ -9,6 +9,7 @@
  */
 
 import { GameError } from 'netplay-kit/server/room-service.js';
+import { cpuTakesOver } from 'netplay-kit/server/cpu-takes-over.js';
 import Game, { TARGET_OPTIONS, DEFAULT_TARGETS, MAX_BID } from '../../public/js/game.js';
 import { createGameView } from '../../public/js/game-view.js';
 import { nextEventTime, runDue, stepDue, normalizeLevel } from '../../public/js/cpu-player.js';
@@ -107,8 +108,5 @@ export default {
     },
 
     // 対戦中に部屋を出た人の席は、CPU が引き継ぐ（切断は戻ってくるかもしれないので待つ。砂時計は止まらない）
-    onPlayerGone(ctx, { seat, reason }) {
-        if (reason !== 'left' || ctx.game.isOver()) return ctx.ignore();
-        ctx.game.players[seat].isCPU = true;
-    }
+    onPlayerGone: cpuTakesOver()
 };

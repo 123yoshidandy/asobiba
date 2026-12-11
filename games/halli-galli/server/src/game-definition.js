@@ -19,6 +19,7 @@
 import Game, { MAX_PLAYERS, normalizeLevel, SPEEDS } from '../../public/js/game.js';
 import { createGameView } from '../../public/js/game-view.js';
 import { nextEvent, runUntil } from '../../public/js/cpu-player.js';
+import { cpuTakesOver } from 'netplay-kit/server/cpu-takes-over.js';
 
 const playersOf = (game) => game.players.map(player => ({ name: player.name, isCPU: player.isCPU }));
 const optionsOf = (game) => ({ seed: game.seed, mode: 'online', level: game.level, speed: game.speed });
@@ -100,8 +101,5 @@ export default {
 
     // 対戦中に部屋を出た人の席は、CPU が代わりに続ける（ルールは CPU かどうかでベルの鳴らし方だけが変わり、
     // 記録に残るのは操作なので、再現はずれない）。切断は戻ってくるかもしれないので待つ
-    onPlayerGone(ctx, { seat, reason }) {
-        if (reason !== 'left' || ctx.game.isOver) return ctx.ignore();
-        ctx.game.players[seat].isCPU = true;
-    }
+    onPlayerGone: cpuTakesOver()
 };

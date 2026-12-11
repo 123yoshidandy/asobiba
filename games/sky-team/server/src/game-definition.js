@@ -9,6 +9,7 @@ import Game, { PLAYERS } from '../../public/js/game.js';
 import { createGameView } from '../../public/js/game-view.js';
 import { runCpuStep, cpuSeatsToAct, normalizeLevel } from '../../public/js/cpu-player.js';
 import { AIRPORT_KEYS } from '../../public/js/rules.js';
+import { cpuTakesOver } from 'netplay-kit/server/cpu-takes-over.js';
 
 // 端末から届いた操作は、決まった種類と項目だけを取り出す
 function sanitize(command) {
@@ -75,8 +76,5 @@ export default {
 
     // 対戦中に部屋を出た人の席は、CPU が代わりに置く（ルールは CPU かどうかに関係しないので、記録の再現はずれない）
     // 切断は戻ってくるかもしれないので待つ
-    onPlayerGone(ctx, { seat, reason }) {
-        if (reason !== 'left' || ctx.game.isOver()) return ctx.ignore();
-        ctx.game.players[seat].isCPU = true;
-    }
+    onPlayerGone: cpuTakesOver()
 };
