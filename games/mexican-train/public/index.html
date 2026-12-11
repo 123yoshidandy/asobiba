@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#1b4452">
+    <title>メキシカン・トレイン</title>
+    <link rel="icon" href="favicon.svg" type="image/svg+xml">
+    <link rel="icon" href="favicon.png" type="image/png" sizes="64x64">
+    <link rel="apple-touch-icon" href="apple-touch-icon.png">
+    <link rel="manifest" href="manifest.webmanifest">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black">
+    <meta name="apple-mobile-web-app-title" content="メキシカン・トレイン">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800&display=swap">
+    <link rel="stylesheet" href="./css/style.css">
+</head>
+<body>
+    <main id="app">
+        <!-- タイトル画面 -->
+        <section id="screen-title" class="screen">
+            <div class="title-art" id="title-art" aria-hidden="true"></div>
+            <h1 class="logo">メキシカン<br>トレイン</h1>
+            <p class="subtitle">MEXICAN TRAIN</p>
+            <div class="setup">
+                <div class="row"><span class="row-label">人数</span>
+                    <div class="segment" id="count" role="radiogroup" aria-label="人数"></div>
+                </div>
+                <div class="row"><span class="row-label">局数</span>
+                    <div class="segment" id="rounds" role="radiogroup" aria-label="局の数"></div>
+                </div>
+                <div class="row"><span class="row-label">CPU</span>
+                    <div class="segment" id="level" role="radiogroup" aria-label="CPU の強さ"></div>
+                </div>
+                <div class="buttons">
+                    <button id="start" class="btn primary">ゲーム開始</button>
+                    <button id="resume" class="btn secondary" hidden>続きから</button>
+                    <!-- オンライン対戦の接続先がないとき（デプロイ前の公開ページ）は隠す -->
+                    <button type="button" id="online-button" class="btn secondary" hidden>オンラインで遊ぶ</button>
+                </div>
+                <div class="title-links">
+                    <button id="open-help-title" class="icon-btn" aria-label="遊び方" title="遊び方"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.2 9a2.8 2.8 0 0 1 5.5.8c0 1.8-2.7 2.2-2.7 3.7"/><path d="M12 16.5h.01"/></svg></button>
+                    <button type="button" class="icon-btn sound-toggle" aria-pressed="true" aria-label="サウンド" title="サウンド"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/><path class="sound-off" d="M3 3l18 18"/></svg></button>
+                    <a class="icon-btn portal-link" href="../" aria-label="ゲーム一覧" title="ゲーム一覧"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></a>
+                    <a class="icon-btn feedback-link" href="../feedback/?game=mexican-train" target="_blank" rel="noopener" aria-label="要望・不具合" title="要望・不具合"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-7 12h-2v-2h2v2zm0-4h-2V6h2v4z"/></svg></a>
+                </div>
+            </div>
+        </section>
+
+        <!-- ゲーム画面 -->
+        <section id="screen-game" class="screen" hidden>
+            <div class="topbar">
+                <button id="home" class="icon-btn" aria-label="ホーム" title="ホーム">
+                    <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg>
+                </button>
+                <span id="turn-info" class="turn-info"></span>
+                <button type="button" id="open-log" class="icon-btn" aria-label="履歴" title="履歴"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg></button>
+                <button type="button" id="hint" class="icon-btn" aria-label="ヒント" title="おすすめの手"><svg class="line-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/></svg></button>
+                <button type="button" class="icon-btn sound-toggle" aria-pressed="true" aria-label="サウンド" title="サウンド"><svg class="line-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/><path class="sound-off" d="M3 3l18 18"/></svg></button>
+                <button id="open-help-game" class="icon-btn" aria-label="遊び方" title="遊び方">
+                    <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17.2v.1"/></svg>
+                </button>
+                <a class="icon-btn feedback-link" href="../feedback/?game=mexican-train" target="_blank" rel="noopener" aria-label="要望・不具合" title="要望・不具合"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-7 12h-2v-2h2v2zm0-4h-2V6h2v4z"/></svg></a>
+            </div>
+            <div id="status" class="status"></div>
+            <div id="tracks" class="tracks"></div>
+            <div id="hand" class="hand"></div>
+            <div id="actions" class="actions"></div>
+        </section>
+    </main>
+
+    <!-- 結果 -->
+    <dialog id="result" class="sheet">
+        <h2 id="result-title" tabindex="-1" autofocus></h2>
+        <p id="result-note" class="result-note"></p>
+        <ol id="result-list" class="result-list"></ol>
+        <div class="buttons">
+            <button id="again" class="btn primary">もう一度</button>
+            <button id="result-home" class="btn secondary">ホーム</button>
+        </div>
+    </dialog>
+
+    <!-- 局の結果（局数が2以上のとき、局の終わりに出す） -->
+    <dialog id="round-dialog" class="sheet">
+        <h2 id="round-title" tabindex="-1" autofocus></h2>
+        <p id="round-note" class="result-note"></p>
+        <ol id="round-list" class="result-list"></ol>
+        <div class="buttons"><button id="round-next" class="btn primary">次の局へ</button></div>
+    </dialog>
+
+    <!-- 履歴 -->
+    <dialog id="log-dialog" class="sheet">
+        <h2 tabindex="-1" autofocus>履歴</h2>
+        <ol id="log" class="log-list"></ol>
+        <div class="buttons"><button class="btn secondary close">閉じる</button></div>
+    </dialog>
+
+    <!-- 遊び方 -->
+    <dialog id="help" class="sheet help">
+        <div class="help-body" data-help-tabs>
+            <h2 tabindex="-1" autofocus>遊び方</h2>
+            <h3 data-tab="目的">目的</h3>
+            <p>真ん中の「エンジン」から、<strong>列</strong>を伸ばして手札の牌を出していきます。<strong>手札を先に出し切る</strong>のが目標です。局の終わりに手札に残った牌の目の合計が<strong>点</strong>になり、点が少ないほどよい。局の合計が少ない人の勝ちです。</p>
+            <h3 data-tab="目的">準備</h3>
+            <p>牌は全部で91枚（0〜12の目）。その局の「エンジン」（第1局は12-12のダブル）を先に取り出して真ん中に置き、1人に15枚ずつ配ります。残りは山札です。</p>
+            <div data-pic="start"></div>
+            <h3 data-tab="列">列</h3>
+            <p>列は、人数分の<strong>自分の列</strong>と、全員が使える<strong>メキシカン・トレイン</strong>があります。どれもエンジンの目から始まります。列の最初の1枚はエンジンと同じ目の牌、次からは<strong>列の端の目と同じ目</strong>の牌をつなげます。</p>
+            <div data-pic="trains"></div>
+            <h3 data-tab="手番">出せる列</h3>
+            <p>手番では、牌を1枚出します。出せるのは、<strong>自分の列</strong>・<strong>メキシカン・トレイン</strong>・<strong>目印のあるほかの人の列</strong>です。</p>
+            <div data-pic="turn"></div>
+            <h3 data-tab="手番">出せないとき</h3>
+            <p>出せる牌が1枚もなければ、山札から<strong>1枚引きます</strong>（自動です）。引いた牌が出せるなら、その牌を出します。出せなければ<strong>パス</strong>になり、自分の列に<strong>目印</strong>が付きます。山札がなくなっていたら、引かずにパスです。出せる牌があるときは、パスできません。</p>
+            <div data-pic="draw"></div>
+            <p>目印が付いた列には、ほかの人も出せます。自分の列に牌を出すと、目印は外れます。</p>
+            <h3 data-tab="ダブル">ダブル</h3>
+            <p>ダブル（同じ目が2つの牌）を出したら、<strong>同じ人が続けてもう1枚</strong>出します。出せる牌がなければ、引く・パスは同じです。</p>
+            <div data-pic="double"></div>
+            <h3 data-tab="ダブル">開いたダブル</h3>
+            <p>ダブルに牌がつながるまでの間、そのダブルは<strong>開いている</strong>といいます。開いている間は、<strong>全員がそのダブルにだけ</strong>出せます。続けて出す牌も、そのダブルにつなげます。</p>
+            <div data-pic="open"></div>
+            <h3 data-tab="終わり">局の終わり</h3>
+            <p>手札を出し切った人がいたら、その局は終わりです（0点）。山札がなく、目印があってもだれも出せなくなったときも終わり（詰まり）です。ほかの人は、手札に残った牌の目の合計が点になります（0-0は50点）。</p>
+            <div data-pic="end"></div>
+            <h3 data-tab="終わり">局の数</h3>
+            <p>局の数は、1・4・13から選びます。局ごとにエンジンが12、11、…と1つずつ小さくなります。<strong>全部の局の点を足して、少ない人</strong>の勝ちです（同じ点なら同じ順位）。</p>
+            <div data-pic="rounds"></div>
+            <h3 data-tab="操作">操作</h3>
+            <p>手札の牌を押して選び、もう一度押すか「出す」で出します。出せない牌は暗くなります。出せる列が複数あるときは、光っている列を押して選びます。列が長くなったら、横になぞって見られます。迷ったら、上の電球（ヒント）でおすすめの手が分かります。</p>
+        </div>
+        <div class="buttons"><button class="btn secondary close">閉じる</button></div>
+    </dialog>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+    <script type="module" src="./js/music.js"></script>
+    <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/help-tabs/help-tabs.js"></script>
+</body>
+</html>
