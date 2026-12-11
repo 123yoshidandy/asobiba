@@ -1,0 +1,29 @@
+{
+  "name": "snakes-and-ladders",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "cpu-match": "node scripts/cpu-match.mjs"
+  },
+  "devDependencies": {
+    "test-kit": "*"
+  },
+  "portal": {
+    "original": "Snakes and Ladders",
+    "genres": [
+      "ダイス"
+    ],
+    "minutes": 10,
+    "weight": 1
+  },
+  "dependencies": {
+    "netplay-kit": "*"
+  },
+  "standards": {
+    "skip": {
+      "undo": "出目がシードから決まるすごろくで、1手戻すと出目をやり直せて有利になる"
+    }
+  }
+}

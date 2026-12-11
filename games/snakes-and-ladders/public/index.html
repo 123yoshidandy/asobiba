@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#0f3a2f">
+    <title>ヘビとはしご</title>
+    <link rel="icon" href="favicon.svg" type="image/svg+xml">
+    <link rel="icon" href="favicon.png" type="image/png" sizes="64x64">
+    <link rel="apple-touch-icon" href="apple-touch-icon.png">
+    <link rel="manifest" href="manifest.webmanifest">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black">
+    <meta name="apple-mobile-web-app-title" content="ヘビとはしご">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800&display=swap">
+    <link rel="stylesheet" href="./css/style.css">
+</head>
+<body>
+    <main id="app">
+        <!-- タイトル画面 -->
+        <section id="screen-title" class="screen">
+            <div class="title-art" id="title-art" aria-hidden="true"></div>
+            <h1 class="logo">ヘビとはしご</h1>
+            <p class="subtitle">SNAKES &amp; LADDERS</p>
+            <div class="setup">
+                <div class="row"><span class="row-label">相手</span>
+                    <div class="stepper">
+                        <button id="cpus-down" class="step-btn" aria-label="減らす">−</button>
+                        <span id="cpus-value" class="count-value"></span>
+                        <button id="cpus-up" class="step-btn" aria-label="増やす">＋</button>
+                    </div>
+                </div>
+                <div class="row"><span class="row-label">盤</span>
+                    <div class="segment" id="board-pick" role="radiogroup" aria-label="盤"></div>
+                </div>
+                <div class="row"><span class="row-label">ゴール</span>
+                    <div class="segment" id="goal-pick" role="radiogroup" aria-label="ゴールの決まり"></div>
+                </div>
+                <div class="row"><span class="row-label">券</span>
+                    <div class="segment" id="ticket-pick" role="radiogroup" aria-label="目えらび券"></div>
+                </div>
+                <p id="setup-note" class="setup-note"></p>
+                <div class="row" id="level-row"><span class="row-label">CPU</span>
+                    <div class="segment" id="level" role="radiogroup" aria-label="CPU の強さ"></div>
+                </div>
+                <div class="buttons">
+                    <button id="start" class="btn primary">ゲーム開始</button>
+                    <button id="resume" class="btn secondary" hidden>続きから</button>
+                    <!-- オンライン対戦の接続先がないとき（デプロイ前の公開ページ）は隠す -->
+                    <button type="button" id="online-button" class="btn secondary" hidden>オンラインで遊ぶ</button>
+                </div>
+                <div class="title-links">
+                    <button id="open-records" class="link">記録<span id="best-line" class="best-line"></span></button>
+                    <button id="open-help-title" class="icon-btn" aria-label="遊び方" title="遊び方"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.2 9a2.8 2.8 0 0 1 5.5.8c0 1.8-2.7 2.2-2.7 3.7"/><path d="M12 16.5h.01"/></svg></button>
+                    <button type="button" class="icon-btn sound-toggle" aria-pressed="true" aria-label="サウンド" title="サウンド"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/><path class="sound-off" d="M3 3l18 18"/></svg></button>
+                    <a class="icon-btn portal-link" href="../" aria-label="ゲーム一覧" title="ゲーム一覧"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></a>
+                    <a class="icon-btn feedback-link" href="../feedback/?game=snakes-and-ladders" target="_blank" rel="noopener" aria-label="要望・不具合" title="要望・不具合"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-7 12h-2v-2h2v2zm0-4h-2V6h2v4z"/></svg></a>
+                </div>
+            </div>
+        </section>
+
+        <!-- ゲーム画面 -->
+        <section id="screen-game" class="screen" hidden>
+            <div class="topbar">
+                <button id="home" class="icon-btn" aria-label="ホーム" title="ホーム">
+                    <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg>
+                </button>
+                <span id="round-info" class="round-info"></span>
+                <button id="hint" class="icon-btn" aria-label="ヒント" title="ヒント"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.7.5 1.1 1.3 1.1 2.1V16h5v-.1c0-.8.4-1.6 1.1-2.1A6 6 0 0 0 12 3z"/></svg></button>
+                <button type="button" class="icon-btn sound-toggle" aria-pressed="true" aria-label="サウンド" title="サウンド"><svg class="line-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/><path class="sound-off" d="M3 3l18 18"/></svg></button>
+                <button id="open-help-game" class="icon-btn" aria-label="遊び方" title="遊び方">
+                    <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17.2v.1"/></svg>
+                </button>
+                <a class="icon-btn feedback-link" href="../feedback/?game=snakes-and-ladders" target="_blank" rel="noopener" aria-label="要望・不具合" title="要望・不具合"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-7 12h-2v-2h2v2zm0-4h-2V6h2v4z"/></svg></a>
+            </div>
+            <div id="players" class="players" aria-label="参加者"></div>
+            <div id="board-wrap" class="board-wrap" aria-label="盤">
+                <div id="board" class="board"></div>
+            </div>
+            <div class="tray">
+                <p id="status" class="status" aria-live="polite"></p>
+                <div class="tray-row">
+                    <div id="die" class="die" aria-live="polite"></div>
+                    <div id="actions" class="actions"></div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- 最後の結果 -->
+    <dialog id="result" class="sheet">
+        <h2 id="result-title" tabindex="-1" autofocus></h2>
+        <p id="result-record" class="result-record"></p>
+        <ol id="result-list" class="result-list"></ol>
+        <div class="buttons">
+            <button id="again" class="btn primary">もう一度</button>
+            <button id="result-home" class="btn secondary">ホーム</button>
+        </div>
+    </dialog>
+
+    <!-- 記録 -->
+    <dialog id="records" class="sheet">
+        <h2 tabindex="-1" autofocus>記録</h2>
+        <p id="records-summary" class="muted note"></p>
+        <ol id="records-list" class="records-list"></ol>
+        <div class="buttons"><button class="btn secondary close">閉じる</button></div>
+    </dialog>
+
+    <!-- 遊び方 -->
+    <dialog id="help" class="sheet help">
+        <div class="help-body" data-help-tabs>
+            <h2 tabindex="-1" autofocus>遊び方</h2>
+            <h3>目的</h3>
+            <p>サイコロを振って、盤の1から100（盤によって違います）へ進みます。<strong>先にゴールに着いた人の勝ち</strong>です（2〜4人）。はしごで一気に上がり、ヘビにのまれて落ちる、運と作戦のゲームです。</p>
+            <h3 data-tab="手番">手番の流れ</h3>
+            <p>自分の番に、サイコロを1個振ります。出た目の数だけ、駒が盤を進みます。盤は、左下の1から右へ、端まで行ったら1段上がって左へ、と折り返して進みます。そのあと、次の人の番です。</p>
+            <div data-pic="turn"></div>
+            <h3 data-tab="はしご・ヘビ">はしごとヘビ</h3>
+            <p>止まったマスが<strong>はしごの下</strong>なら、はしごを上がって上のマスへ。<strong>ヘビの頭</strong>なら、すべり落ちてしっぽのマスへ。上がった先・落ちた先に、さらに別のはしごやヘビがあっても、続けては動きません。</p>
+            <div data-pic="jumps"></div>
+            <h3 data-tab="目えらび券">目えらび券</h3>
+            <p>はじめに、全員が<strong>目えらび券</strong>を持っています（タイトルで、なし・1枚・2枚から選べます。ふつうは2枚）。券を1枚使うと、サイコロを振らずに、<strong>出したい目（1〜6）を自分で決めて</strong>進めます。</p>
+            <p>券はふえません。券を使うときは、「目を選ぶ」を押すと、盤の上に、目ごとの止まるマスが数字で出ます。ボタンの下の「↑57」は、はしごで57へ上がること、「↓38」はヘビで38へ落ちることです。大きなはしごに届く目、ゴールにちょうど着く目、ヘビを避けたい場面に取っておきましょう。</p>
+            <div data-pic="ticket"></div>
+            <h3 data-tab="ゴール">ゴールの決まり</h3>
+            <p>タイトルの「ゴール」で、3つから選べます。</p>
+            <p><strong>ちょうど</strong>：ゴールにちょうど着く目だけ進めます。越える目が出たら、その番は動きません。<br><strong>戻る</strong>：ゴールを越える目が出たら、越えた分だけゴールから戻ります。<br><strong>越えてOK</strong>：ゴールに届けば、越えてもゴールです。</p>
+            <div data-pic="goal"></div>
+            <h3 data-tab="盤">盤</h3>
+            <p>盤は2つ。<strong>ふつう</strong>は10×10の100マス（はしご10・ヘビ8）、<strong>小さい</strong>は8×8の64マス（はしご6・ヘビ7）で、短めに決まります。</p>
+            <div data-pic="boards"></div>
+            <h3 data-tab="盤">ゲームの終わり</h3>
+            <p>だれかがゴールに着いたら、すぐに終わります。着いた人が1位、ほかの人は盤の上の位置が先の順です。</p>
+        </div>
+        <div class="buttons"><button class="btn secondary close">閉じる</button></div>
+    </dialog>
+
+    <div id="banner" class="banner" aria-live="polite"></div>
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+    <script type="module" src="./js/music.js"></script>
+    <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/help-tabs/help-tabs.js"></script>
+</body>
+</html>
