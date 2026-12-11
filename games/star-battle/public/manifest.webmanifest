@@ -1,0 +1,42 @@
+{
+    "name": "スターバトル",
+    "short_name": "スターバトル",
+    "description": "盤を分ける領域ごとに星を置く一人用のパズル（スターバトル・Star Battle）。どの行・列・領域にも星が同じ数、星どうしは斜めも隣りあわない。答えは1つ。やさしい5×5・ふつう8×8・むずかしい10×10（星2つ）。ステージ・今日のパズル・タイムアタックつき",
+    "lang": "ja",
+    "start_url": "./",
+    "scope": "./",
+    "display": "fullscreen",
+    "orientation": "any",
+    "display_override": [
+        "fullscreen",
+        "standalone"
+    ],
+    "background_color": "#f4efe4",
+    "theme_color": "#f4efe4",
+    "icons": [
+        {
+            "src": "icon-192.png",
+            "sizes": "192x192",
+            "type": "image/png",
+            "purpose": "any"
+        },
+        {
+            "src": "icon-512.png",
+            "sizes": "512x512",
+            "type": "image/png",
+            "purpose": "any"
+        },
+        {
+            "src": "icon-maskable-512.png",
+            "sizes": "512x512",
+            "type": "image/png",
+            "purpose": "maskable"
+        },
+        {
+            "src": "favicon.svg",
+            "sizes": "any",
+            "type": "image/svg+xml",
+            "purpose": "any"
+        }
+    ]
+}

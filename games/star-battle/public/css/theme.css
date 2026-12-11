@@ -1,0 +1,6 @@
+/* スターバトルの色（共通の css/style.css の変数を上書きする）：星の黄金色に合わせた、深い紺の差し色 */
+:root {
+    --accent: #2c4a8c;
+    --accent-strong: #1f3768;
+    --accent-soft: rgba(44, 74, 140, .13);
+}
