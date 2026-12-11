@@ -12,7 +12,7 @@ import { tmpdir } from 'node:os';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { build } from 'esbuild';
 import {
-    createDexHandler, MemoryDexStore, LIMITS, DEX_TTL_SECONDS, dexView, itemSize, topItemSize, parseImportChunk, hashKey
+    createDexHandler, MemoryDexStore, LIMITS, DEX_TTL_SECONDS, DEX_EMPTY_TTL_SECONDS, dexView, itemSize, topItemSize, parseImportChunk, hashKey
 } from '../server/src/dex.js';
 import { serveHttpApi } from './dev-online.mjs';
 import { createDexApi, importToDex, stateFromEntries, MAX_NO, NAME_MAX } from '../games/pokemon-ierukana/public/js/shared-dex.js';
@@ -38,7 +38,7 @@ const setup = () => {
     return { store, call, create, advance: (ms) => { time += ms; }, now: () => time };
 };
 
-test('作ると、合言葉と取り込みの鍵を返し、鍵は hash だけを置く。最後の書き込みから1年で消える印を付ける', async () => {
+test('作ると、合言葉と取り込みの鍵を返し、鍵は hash だけを置く。作った時点では7日で消える印を付ける', async () => {
     const { store, call } = setup();
     const res = await call('POST', '/dex', { body: {} });
     assert.equal(res.statusCode, 200);
@@ -49,7 +49,8 @@ test('作ると、合言葉と取り込みの鍵を返し、鍵は hash だけ�
     const item = store.items.get(`DEX#${res.json.code}`);
     assert.equal(item.importKey, hashKey(res.json.key));
     assert.notEqual(item.importKey, res.json.key);
-    assert.equal(item.expiresAt, Math.floor(T0 / 1000) + DEX_TTL_SECONDS);
+    assert.equal(item.expiresAt, Math.floor(T0 / 1000) + DEX_EMPTY_TTL_SECONDS);
+    assert.equal(DEX_EMPTY_TTL_SECONDS, 7 * 24 * 60 * 60);
     const view = await call('GET', '/dex', { query: { code: res.json.code } });
     assert.equal(view.statusCode, 200);
     assert.equal(view.body.includes(res.json.key), false);
@@ -59,23 +60,53 @@ test('作ると、合言葉と取り込みの鍵を返し、鍵は hash だけ�
 test('作るときは空いている番号から選び、期限を過ぎた番号は使い回し、全部使われていたら 409', async () => {
     const { store, call, now } = setup();
     const live = Math.floor(now() / 1000) + 1000;
-    // 001〜999 のうち 3 つを残して使用中にする（そのうち 500 は期限切れで、まだ消えていない）
+    // 001〜999 のうち 200 は空き、200（301〜500）は期限切れでまだ消えていない、残りは使用中
+    const free = new Set();
     for (let n = 1; n <= 999; n += 1) {
-        if ([123, 456].includes(n)) continue;
+        if (n <= 200) { free.add(String(n).padStart(3, '0')); continue; }
         const code = String(n).padStart(3, '0');
-        store.items.set(`DEX#${code}`, { pk: `DEX#${code}`, code, expiresAt: n === 500 ? live - 2000 : live, e: {} });
+        store.items.set(`DEX#${code}`, { pk: `DEX#${code}`, code, expiresAt: n > 300 && n <= 500 ? live - 2000 : live, e: {} });
     }
     const made = [];
-    for (let i = 0; i < 3; i += 1) {
+    for (let i = 0; i < 5; i += 1) {
         const res = await call('POST', '/dex', { body: {}, ip: `198.51.100.${i + 20}` });
         assert.equal(res.statusCode, 200);
         made.push(res.json.code);
     }
-    assert.deepEqual(made.sort(), ['123', '456', '500']);
-    assert.equal(store.items.get('DEX#500').rev, 0);
+    assert.equal(new Set(made).size, 5);
+    for (const code of made) {
+        const n = Number(code);
+        assert.ok(free.has(code) || (n > 300 && n <= 500), code);
+        assert.equal(store.items.get(`DEX#${code}`).rev, 0);
+        assert.equal(store.items.get(`DEX#${code}`).expiresAt, Math.floor(now() / 1000) + DEX_EMPTY_TTL_SECONDS);
+    }
+});
+
+test('全部使われていたら 409。空きの探しは createAttempts 回で打ち切り、同じ番号を二度試さない', async () => {
+    const { store, call, now } = setup();
+    const live = Math.floor(now() / 1000) + 1000;
+    for (let n = 1; n <= 999; n += 1) {
+        const code = String(n).padStart(3, '0');
+        store.items.set(`DEX#${code}`, { pk: `DEX#${code}`, code, expiresAt: live, e: {} });
+    }
+    const tried = [];
+    const create = store.create.bind(store);
+    store.create = (item, options) => { tried.push(item.code); return create(item, options); };
     const full = await call('POST', '/dex', { body: {}, ip: '198.51.100.30' });
     assert.equal(full.statusCode, 409);
     assert.match(full.json.error, /すべて使われています/);
+    assert.equal(LIMITS.createAttempts, 30);
+    assert.equal(tried.length, LIMITS.createAttempts);
+    assert.equal(new Set(tried).size, tried.length);
+});
+
+test('空きが多いとき、作成は1回の書き込みで決まる', async () => {
+    const { store, call } = setup();
+    let count = 0;
+    const create = store.create.bind(store);
+    store.create = (item, options) => { count += 1; return create(item, options); };
+    assert.equal((await call('POST', '/dex', { body: {} })).statusCode, 200);
+    assert.equal(count, 1);
 });
 
 test('期限を過ぎてまだ消えていない図鑑は、見つからないことにする', async () => {
@@ -84,14 +115,34 @@ test('期限を過ぎてまだ消えていない図鑑は、見つからない�
     assert.equal((await call('GET', '/dex', { query: { code: '77' } })).statusCode, 404);
 });
 
-test('答えると、期限を最後の書き込みから1年に延ばす', async () => {
+test('答えると、期限を最後の書き込みから1年に延ばす（空の図鑑の7日から）', async () => {
     const { store, call, create, advance, now } = setup();
     const { code } = await create();
-    advance(40 * 24 * 3600 * 1000);
+    assert.equal(store.items.get(`DEX#${code}`).expiresAt, Math.floor(now() / 1000) + DEX_EMPTY_TTL_SECONDS);
+    advance(5 * 24 * 3600 * 1000);
     await call('POST', '/dex/answer', { body: { code, no: 25, name: 'さとし' } });
     const item = store.items.get(`DEX#${code}`);
     assert.equal(item.updatedAt, now());
     assert.equal(item.expiresAt, Math.floor(now() / 1000) + DEX_TTL_SECONDS);
+});
+
+test('合言葉ごとの書き込みの上限：IP を替えても超えたら 429、別の合言葉・1時間後は通る', async () => {
+    const { call, create, advance } = setup();
+    const a = (await create('198.51.100.1')).code;
+    const b = (await create('198.51.100.2')).code;
+    const saved = LIMITS.writesPerCodePerHour;
+    LIMITS.writesPerCodePerHour = 3;
+    try {
+        for (let no = 1; no <= 3; no += 1) assert.equal((await call('POST', '/dex/answer', { body: { code: a, no, name: 'a' }, ip: `192.0.2.${no}` })).statusCode, 200);
+        assert.equal((await call('POST', '/dex/answer', { body: { code: a, no: 4, name: 'a' }, ip: '192.0.2.50' })).statusCode, 429);
+        assert.equal((await call('POST', '/dex/answer', { body: { code: b, no: 4, name: 'a' }, ip: '192.0.2.50' })).statusCode, 200);
+        advance(3600_000);
+        assert.equal((await call('POST', '/dex/answer', { body: { code: a, no: 4, name: 'a' }, ip: '192.0.2.50' })).statusCode, 200);
+    } finally {
+        LIMITS.writesPerCodePerHour = saved;
+    }
+    assert.equal(LIMITS.writesPerCodePerHour, 100);
+    assert.equal(LIMITS.writesPerIpPerHour, 1200);
 });
 
 test('入力を確かめる：合言葉・図鑑番号・名前・本文の形', async () => {
