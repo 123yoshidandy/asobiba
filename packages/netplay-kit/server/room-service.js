@@ -19,6 +19,7 @@ const DEFAULTS = {
     roomTtlSeconds: 2 * 24 * 60 * 60, // 部屋は最後の操作から2日で消える
     maxCpuSteps: 1000,           // CPU が止まらなくなったときの安全装置
     maxSpectators: 0,            // 観戦者の上限（つながっている人の数）。0 なら観戦できない
+    disconnectGraceMs: 30 * 1000, // 対戦中に切断した席を、残った人が CPU に替えられるようになるまでの時間（Infinity で替えられなくする）
     maxMessageLength: 8192,      // 端末から受け付けるメッセージの大きさの上限（JSON の文字数）
     messagesPerSecond: 10,       // 1接続あたりの送信回数の上限（Lambda のメモリで数えるので目安）
     messagesBurst: 20
@@ -60,7 +61,7 @@ const historyKinds = new WeakMap();
 
 // 共通側が受け付ける操作（ゲームの定義の actions に同じ名前は使えない）
 export const RESERVED_ACTIONS = ['create', 'join', 'leave', 'ping', 'start', 'ready', 'backToLobby',
-    'setSettings', 'addCpu', 'removeCpu', 'stamp', 'listRooms'];
+    'setSettings', 'addCpu', 'removeCpu', 'stamp', 'listRooms', 'setGame', 'takeoverSeat'];
 
 // 保存がぶつかったとき（他の操作が先に保存した）に store が投げるエラー
 export class ConflictError extends Error {}
@@ -112,18 +113,19 @@ export class RoomService {
     // defaultGame: 接続のゲームが分からないときに使うゲームの名前（1つのゲームだけを受け持つ使い方のため）
     // store: getRoom(code) / getLegacyRoom(game, code) / putRoom(room, previousVersion) / listPublicRooms(nowSeconds, { status }) / getConnection(id) / putConnection(connection) / deleteConnection(id)
     // send: (connectionId, message) => Promise（接続が切れていれば失敗してよい）
-    // connectionCache / definitionCache / limiter: Lambda の呼び出しをまたいで使い回すもの（省略するとこのインスタンスだけで持つ）
+    // connectionCache / definitionCache / limiter / limiters: Lambda の呼び出しをまたいで使い回すもの（省略するとこのインスタンスだけで持つ）
     // onMatchEnd: ({ room, game }) => Promise。対戦が終わったことを保存できたときに、対戦ごとに1回だけ呼ぶ（利用者ごとの記録。stats.js）
     constructor({ loadGame, defaultGame = null, store, send, createToken = () => crypto.randomUUID(), now = () => Date.now(), random = Math.random,
-        connectionCache = new Map(), definitionCache = new Map(), limiter = null, onMatchEnd = null }) {
+        connectionCache = new Map(), definitionCache = new Map(), limiter = null, limiters = new Map(), onMatchEnd = null }) {
         this.loadGame = loadGame;
         this.defaultGame = defaultGame;
         this.definitions = definitionCache; // 名前 → 定義（DEFAULTS を重ねたもの。なければ null）の Promise
-        this.limiters = new Map();          // 名前 → RateLimiter（定義ごとの上限で作る。limiter を渡したときはそちらだけを使う）
+        this.limiters = limiters;           // 名前 → RateLimiter（定義ごとの上限で作る。limiter を渡したときはそちらだけを使う。まとめた入口は呼び出しをまたいで共有する）
         this.roomDefs = new WeakMap();      // 部屋 → その部屋のゲームの定義（部屋を読む・作るときに解決して覚える）
         this.legacyRooms = new WeakSet();   // 移行前のキーから読んだ部屋（次の保存で今のキーへ移す）
         this.store = store;
         this.sendRaw = send;
+        this.goneConnections = new Set(); // 送信が 410 で失敗した接続（操作のあとで disconnect と同じ片付けをする）
         this.createToken = createToken;
         this.now = now;
         this.random = random;
@@ -193,6 +195,7 @@ export class RoomService {
             try {
                 const outbox = await this.route(connectionId, message ?? {}, gameName);
                 await this.flush(outbox);
+                await this.reapGone(context);
                 return;
             } catch (error) {
                 if (error instanceof ConflictError) continue;
@@ -200,6 +203,9 @@ export class RoomService {
                     await this.send(connectionId, { type: 'error', message: error.message, code: error.code });
                     return;
                 }
+                // 予期しない例外（ゲームの定義のバグなど）：部屋・操作・ゲームを構造化して1行残し、端末に知らせてから投げ直す
+                console.log(JSON.stringify({ event: 'action_failed', game: gameName, action: message?.action, room: message?.roomCode ?? null, error: error?.name, message: error?.message }));
+                await this.send(connectionId, { type: 'error', message: 'うまくいきませんでした', code: 'internal' }).catch(() => {});
                 throw error;
             }
         }
@@ -225,7 +231,10 @@ export class RoomService {
             const lobbyBefore = this.lobbyKey(room);
             // 観戦者も、token で戻れるように一覧に残す（上限に数えるのは、つながっている人だけ）
             if (spectator) spectator.connectionId = null;
-            else room.players[seat].connectionId = null;
+            else {
+                room.players[seat].connectionId = null;
+                if (!room.players[seat].isCPU) room.players[seat].disconnectedAt = this.now(); // 残った人が CPU に替えられるまでの猶予の起点
+            }
             const outbox = [];
             if (seat >= 0 && room.status === 'playing') {
                 outbox.push(...this.runHook(room, seat, {}, ctx => this.defOf(room).onPlayerGone?.(ctx, { seat, reason: 'disconnected' })));
@@ -233,11 +242,31 @@ export class RoomService {
             try {
                 await this.saveRoom(room);
                 await this.flush(this.withVersion(room, this.withLobby(room, lobbyBefore, outbox)));
+                await this.reapGone(context);
                 return;
             } catch (error) {
                 if (!(error instanceof ConflictError)) throw error;
             }
         }
+        // 保存のぶつかりでやり直しを使い切った（席の connectionId が残ったままになる）。あとで調べられるよう1行残す
+        console.log(JSON.stringify({ event: 'disconnect_conflict', connectionId, room: connection.roomCode, game: gameName }));
+    }
+
+    // 送信が「接続がもうない」（410）で失敗した接続を、切断と同じ片付けにかける
+    // （$disconnect が届かなかった・保存のぶつかりで片付けきれなかった席が「接続中」のまま残らないように）
+    async reapGone(context = {}) {
+        for (let round = 0; round < MAX_RETRIES && this.goneConnections.size > 0; round++) {
+            const ids = [...this.goneConnections];
+            this.goneConnections.clear();
+            for (const id of ids) {
+                try {
+                    await this.disconnect(id, context);
+                } catch (error) {
+                    console.log(JSON.stringify({ event: 'reap_failed', connectionId: id, error: error?.name, message: error?.message }));
+                }
+            }
+        }
+        this.goneConnections.clear();
     }
 
     async route(connectionId, message, gameName) {
@@ -282,6 +311,7 @@ export class RoomService {
             case 'setGame': outbox = await this.setGame(room, seat, message.game); break;
             case 'addCpu': outbox = this.addCpu(room, seat); break;
             case 'removeCpu': outbox = this.removeCpu(room, seat, message.seat); break;
+            case 'takeoverSeat': outbox = this.takeoverSeat(room, message.seat); break;
             case 'stamp': outbox = this.stamp(room, { seat }, message.stamp); break;
             default: outbox = this.gameAction(room, seat, message); break;
         }
@@ -298,6 +328,7 @@ export class RoomService {
     async createRoom(connectionId, { name }, gameName) {
         const definition = await this.definitionOf(gameName);
         if (!definition) throw new GameError('ゲームが見つかりません', 'unknown_game');
+        await this.leaveCurrentRoom(connectionId, gameName);
         const room = {
             code: null,
             version: 0,
@@ -341,10 +372,13 @@ export class RoomService {
 
         let seat = token ? room.players.findIndex(player => player.token === token && !player.left) : -1;
         const watcher = seat < 0 && token ? this.spectatorsOf(room).find(spectator => spectator.token === token) : null;
+        // この接続が別の部屋にいれば、先にそこを出る（前の部屋に「接続中」の席が残らないように）。同じ部屋への token なしの参加は断る
+        if (!watcher && seat < 0) await this.leaveCurrentRoom(connectionId, gameName, room.code);
         if (watcher || (seat < 0 && spectate === true)) return this.joinAsSpectator(room, connectionId, { name, watcher, lobbyBefore });
         const outbox = [];
         if (seat >= 0) {
             room.players[seat].connectionId = connectionId;
+            delete room.players[seat].disconnectedAt;
         } else {
             const canJoinMidGame = definition.joinMidGame && room.status !== 'lobby';
             if (room.status !== 'lobby' && !canJoinMidGame) throw new GameError('この部屋は対戦が始まっています', 'already_started');
@@ -402,6 +436,19 @@ export class RoomService {
         return this.withVersion(room, [...messages, ...others]);
     }
 
+    // 接続がすでに部屋にいれば、先にその部屋を出る（leave と同じ片付け。ほかの人への知らせはすぐに送る）
+    // keepCode の部屋にいるときは、出ずに already_in_room で断る（同じ部屋に token なしで2回入って席が2つできるのを防ぐ）
+    async leaveCurrentRoom(connectionId, gameName, keepCode = null) {
+        const { room, seat, spectator } = await this.loadMember(connectionId, { quiet: true, gameName });
+        if (!room) return;
+        if (keepCode && room.code === keepCode) throw new GameError('すでにこの部屋に入っています', 'already_in_room');
+        const lobbyBefore = this.lobbyKey(room);
+        const outbox = spectator
+            ? await this.leaveAsSpectator(room, spectator, connectionId, lobbyBefore)
+            : await this.leaveRoom(room, seat, connectionId, lobbyBefore);
+        await this.flush(this.withVersion(room, outbox.filter(entry => entry.connectionId !== connectionId)));
+    }
+
     // 観戦をやめる（一覧から外す）
     async leaveAsSpectator(room, spectator, connectionId, lobbyBefore) {
         room.spectators = this.spectatorsOf(room).filter(entry => entry !== spectator);
@@ -424,6 +471,7 @@ export class RoomService {
             player.left = true;
             player.ready = false;
             player.connectionId = null;
+            delete player.disconnectedAt;
             if (room.status === 'playing') {
                 outbox.push(...this.runHook(room, seat, {}, ctx => this.defOf(room).onPlayerGone?.(ctx, { seat, reason: 'left' })));
             }
@@ -438,6 +486,33 @@ export class RoomService {
             ...this.withLobby(room, lobbyBefore, outbox).filter(entry => entry.connectionId !== connectionId),
             ...started
         ];
+    }
+
+    // 切断したまま戻らない席を、CPU に替える（部屋にいる誰でも送れる。切断から disconnectGraceMs がたった席だけ）
+    // その席は「抜けた」（reason: 'left'）と同じ道でゲームに知らせるので、ゲームの定義は CPU の引き継ぎだけを書けばよい
+    takeoverSeat(room, targetSeat) {
+        const player = Number.isInteger(targetSeat) ? room.players[targetSeat] : null;
+        if (room.status !== 'playing' || !room.game || !player || player.isCPU) throw new GameError('その席は替えられません', 'takeover_invalid');
+        if (player.left) throw new GameError('その席はもう替わっています', 'takeover_done');
+        if (player.connectionId) throw new GameError('その人はつながっています', 'takeover_connected');
+        if (!this.takeoverableSeats(room).includes(targetSeat)) throw new GameError('もう少し待ってから替えてください', 'takeover_too_early');
+        player.left = true;
+        player.ready = false;
+        player.connectionId = null;
+        delete player.disconnectedAt;
+        return withSave(this.runHook(room, targetSeat, {}, ctx => this.defOf(room).onPlayerGone?.(ctx, { seat: targetSeat, reason: 'left', takeover: true })));
+    }
+
+    // CPU に替えられる席：対戦中に切断し、まだ戻らず、切断から猶予（定義の disconnectGraceMs）がたった人の席
+    takeoverableSeats(room) {
+        const grace = this.defOf(room).disconnectGraceMs;
+        if (room.status !== 'playing' || !room.game || !Number.isFinite(grace)) return [];
+        const now = this.now();
+        return room.players
+            .map((player, seat) => ({ player, seat }))
+            .filter(({ player }) => !player.isCPU && !player.left && !player.connectionId
+                && Number.isFinite(player.disconnectedAt) && now - player.disconnectedAt >= grace)
+            .map(({ seat }) => seat);
     }
 
     // 入れる公開の部屋の一覧を返す（部屋に入っていなくてよい）
@@ -490,7 +565,7 @@ export class RoomService {
         if (room.status === 'playing') throw new GameError('対戦中は変更できません', 'already_started');
         const name = String(game ?? '').trim();
         if (!name || name === room.gameName) return withoutSave([]);
-        if (!GAME_NAME_SHAPE.test(name)) throw new GameError('ゲームが見つかりません', 'unknown_game');
+        if (name.length > 64 || !GAME_NAME_SHAPE.test(name)) throw new GameError('ゲームが見つかりません', 'unknown_game');
         const definition = await this.definitionOf(name);
         if (!definition) throw new GameError('ゲームが見つかりません', 'unknown_game');
         // 残る参加者（退出した人と、使えない CPU は除く）で人数が合うか確かめてから変える
@@ -778,8 +853,9 @@ export class RoomService {
     async send(connectionId, message) {
         try {
             await this.sendRaw(connectionId, message.serverNow ? message : { ...message, serverNow: this.now() });
-        } catch {
-            // 切れた接続には送れなくてよい（切断の通知で片付ける）
+        } catch (error) {
+            // 切れた接続には送れなくてよい（切断の通知で片付ける）。410 なら、通知が届かなかったかもしれないので、操作のあとで片付ける
+            if (error?.name === 'GoneException' || error?.$metadata?.httpStatusCode === 410) this.goneConnections.add(connectionId);
         }
     }
 
@@ -828,6 +904,9 @@ export class RoomService {
             public: Boolean(room.isPublic),
             matchId: room.matchId,
             hostSeat: this.hostSeat(room),
+            // 対戦中に切断した席を CPU に替えられるまでの猶予（ミリ秒。替えられないゲームは null）と、今替えられる席（1.23.0）
+            disconnectGraceMs: Number.isFinite(this.defOf(room).disconnectGraceMs) ? this.defOf(room).disconnectGraceMs : null,
+            takeoverable: this.takeoverableSeats(room),
             rematch: this.defOf(room).rematch,
             settings: this.defOf(room).settings?.forLobby ? this.defOf(room).settings.forLobby(room.settings) : room.settings,
             players: room.players.map((player, seat) => ({
@@ -837,7 +916,9 @@ export class RoomService {
                 isCPU: Boolean(player.isCPU),
                 connected: Boolean(player.isCPU || player.connectionId),
                 left: Boolean(player.left),
-                ready: Boolean(player.ready)
+                ready: Boolean(player.ready),
+                // 切断した時刻（サーバーの時計。つながっている・CPU・抜けた席には付かない）。端末はこれと disconnectGraceMs で、替えられる時刻を知る
+                ...(!player.isCPU && !player.left && !player.connectionId && Number.isFinite(player.disconnectedAt) ? { disconnectedAt: player.disconnectedAt } : {})
             })),
             spectators: this.spectatorsOf(room).map(spectator => ({
                 id: spectator.id,

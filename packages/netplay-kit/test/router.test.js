@@ -98,6 +98,15 @@ describe('router（1つの API で複数のゲーム）', () => {
         expect((await store.getRoom(received('c1', 'joined')[0].message.roomCode)).gameName).toBe('azul');
     });
 
+    it('まとめた入口でも、1接続あたりの送信回数の上限が呼び出しをまたいで効く', async () => {
+        sent.length = 0;
+        const limited = { ...turnGame, messagesPerSecond: 1, messagesBurst: 3 };
+        const route = createRouter({ loadGame: async () => ({ default: limited }), store: new MemoryStore(), now: () => 1_000_000 });
+        await route(event('$connect', 'c1', { queryStringParameters: { game: 'azul' } }));
+        for (let i = 0; i < 10; i++) await route(event('$default', 'c1', { body: body({ action: 'ping' }) }));
+        expect(received('c1', 'pong')).toHaveLength(3);
+    });
+
     it('ゲームの分からない接続のメッセージは 400、切断は 200 で済ませる', async () => {
         const { load } = fakeGames(['azul']);
         const route = createRouter({ loadGame: load, store: new MemoryStore(), log: () => {} });

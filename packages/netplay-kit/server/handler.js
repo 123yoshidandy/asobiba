@@ -115,6 +115,7 @@ export function createUnifiedHandler({
     const clients = new Map();          // 送信用のクライアント
     const connectionCache = new Map();  // 接続→部屋番号
     const definitionCache = new Map();  // ゲームの名前→定義（RoomService と共有する）
+    const limiters = new Map();         // ゲームの名前→送信回数の制限（呼び出しをまたいで共有しないと、毎回満杯から始まり効かない）
     const recorders = new Map();        // ゲームの名前→対戦の記録（なければ null）の Promise
 
     // 対戦の記録は、部屋の gameName のゲームのものとして付ける（段階1では接続のゲームと必ず一致する）
@@ -140,7 +141,7 @@ export function createUnifiedHandler({
 
     const createService = (requestContext) => new RoomService({
         loadGame, store: roomStore, send: createSend(clients, requestContext),
-        connectionCache, definitionCache, onMatchEnd
+        connectionCache, definitionCache, limiters, onMatchEnd
     });
 
     return dispatch(createService);

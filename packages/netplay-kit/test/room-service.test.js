@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { RoomService, ConflictError } from '../server/room-service.js';
 import { MemoryStore } from '../server/memory-store.js';
 import { createTestServer } from '../server/testing.js';
+import turnGame from '../examples/turn-game.js';
 import raceGame, { COUNTDOWN_MS } from '../examples/race-game.js';
 
 describe('部屋の作成と参加', () => {
@@ -694,5 +695,216 @@ describe('ゲームの変更（setGame）', () => {
         await a.send('setGame', { game: 'game-b' });
         expect(a.last('lobby').game).toBe('game-b');
         expect(a.last('lobby').players.map(player => player.name)).toEqual(['あお', 'みどり']);
+    });
+});
+
+describe('切断したまま戻らない席を、残った人が CPU に替える（takeoverSeat）', () => {
+    const GRACE = 30_000;
+    // 抜けた席を知らせる onPlayerGone の呼ばれ方を記録するゲーム（引き継ぎは turn-game のもの）
+    const watchedGame = (calls, extra = {}) => ({
+        ...turnGame,
+        onPlayerGone(ctx, info) {
+            calls.push(info);
+            return turnGame.onPlayerGone(ctx, info);
+        },
+        ...extra
+    });
+    const setup = async (extra) => {
+        const calls = [];
+        const server = createTestServer(watchedGame(calls, extra));
+        const [a, b, c] = await server.createRoom(['A', 'B', 'C']);
+        await a.send('start');
+        calls.length = 0;
+        return { server, a, b, c, calls };
+    };
+
+    it('切断した席に時刻（disconnectedAt）が残り、全員の lobby に猶予と一緒に載る。戻ると消える', async () => {
+        const { server, a, b, c } = await setup();
+        server.clock.now += 1234;
+        await c.disconnect();
+        const lobby = a.last('lobby');
+        expect(lobby.disconnectGraceMs).toBe(GRACE);
+        expect(lobby.takeoverable).toEqual([]);
+        expect(lobby.players[2]).toMatchObject({ connected: false, disconnectedAt: server.clock.now });
+        expect(lobby.players[0].disconnectedAt).toBeUndefined();
+        expect(b.last('lobby').players[2].disconnectedAt).toBe(server.clock.now);
+
+        const c2 = server.connect();
+        await c2.send('join', { roomCode: a.last('joined').roomCode, token: c.last('joined').token });
+        expect(a.last('lobby').players[2].disconnectedAt).toBeUndefined();
+        expect(a.last('lobby').players[2].connected).toBe(true);
+    });
+
+    it('猶予の前は takeover_too_early で断り、onPlayerGone は呼ばない（切断の知らせ disconnected だけ）', async () => {
+        const { server, a, c, calls } = await setup();
+        await c.disconnect();
+        server.clock.now += GRACE - 1;
+        await a.send('takeoverSeat', { seat: 2 });
+        expect(a.last('error').code).toBe('takeover_too_early');
+        expect(calls.map(call => call.reason)).toEqual(['disconnected']);
+        expect(a.last('lobby').players[2].left).toBe(false);
+    });
+
+    it('猶予がたつと、残った人の誰でも替えられる。onPlayerGone が reason: left で呼ばれ、CPU が引き継ぎ、lobby は抜けた席になる（引き継ぎはゲーム側の onPlayerGone）', async () => {
+        const { server, a, b, c, calls } = await setup();
+        await c.disconnect();
+        server.clock.now += GRACE;
+        await b.send('takeoverSeat', { seat: 2 });
+        expect(b.last('error')).toBeUndefined();
+        expect(calls.at(-1)).toEqual({ seat: 2, reason: 'left', takeover: true });
+        const lobby = a.last('lobby');
+        expect(lobby.players[2]).toMatchObject({ left: true });
+        expect(lobby.players[2].disconnectedAt).toBeUndefined();
+        expect(lobby.takeoverable).toEqual([]);
+    });
+
+    it('猶予を過ぎた席は、lobby の takeoverable に載る（猶予は定義の disconnectGraceMs で変えられる）', async () => {
+        const { server, a, c } = await setup({ disconnectGraceMs: 5000 });
+        await c.disconnect();
+        expect(a.last('lobby').disconnectGraceMs).toBe(5000);
+        server.clock.now += 5000;
+        await a.send('ping', { version: 0 }); // 端末の版が古ければ、今の lobby が送り直される
+        expect(a.last('lobby').takeoverable).toEqual([2]);
+    });
+
+    it('つながっている席・戻った席・すでに替わった席・CPU・範囲外は断る', async () => {
+        const { server, a, b, c } = await setup();
+        await a.send('takeoverSeat', { seat: 1 });
+        expect(a.last('error').code).toBe('takeover_connected');
+
+        await c.disconnect();
+        server.clock.now += GRACE;
+        const c2 = server.connect();
+        await c2.send('join', { roomCode: a.last('joined').roomCode, token: c.last('joined').token });
+        await a.send('takeoverSeat', { seat: 2 });
+        expect(a.last('error').code).toBe('takeover_connected');
+
+        await c2.disconnect();
+        server.clock.now += GRACE;
+        a.clear();
+        await a.send('takeoverSeat', { seat: 2 });
+        expect(a.last('error')).toBeUndefined();
+        await b.send('takeoverSeat', { seat: 2 });
+        expect(b.last('error').code).toBe('takeover_done');
+
+        await b.send('takeoverSeat', { seat: 9 });
+        expect(b.last('error').code).toBe('takeover_invalid');
+        await b.send('takeoverSeat', {});
+        expect(b.last('error').code).toBe('takeover_invalid');
+    });
+
+    it('切断の時刻が分からない席・ロビー・観戦者・猶予なし（Infinity）のゲームでは替えられない', async () => {
+        const lobbyServer = createTestServer(watchedGame([]));
+        const [x, y] = await lobbyServer.createRoom(['X', 'Y']);
+        await y.disconnect();
+        lobbyServer.clock.now += GRACE;
+        await x.send('takeoverSeat', { seat: 1 });
+        expect(x.last('error').code).toBe('takeover_invalid');
+
+        const { server, a, c } = await setup({ disconnectGraceMs: Infinity });
+        await c.disconnect();
+        server.clock.now += 10 * GRACE;
+        expect(a.last('lobby').disconnectGraceMs).toBeNull();
+        await a.send('takeoverSeat', { seat: 2 });
+        expect(a.last('error').code).toBe('takeover_too_early');
+
+        const watched = await setup();
+        const watcher = watched.server.connect();
+        await watcher.send('join', { roomCode: watched.a.last('joined').roomCode, spectate: true, name: '見' });
+        await watched.c.disconnect();
+        watched.server.clock.now += GRACE;
+        await watcher.send('takeoverSeat', { seat: 2 });
+        expect(watcher.last('error').code).toBe('spectator');
+    });
+});
+
+describe('1つの接続で複数の部屋に入る（A-02）', () => {
+    it('別の部屋を作ると、前の部屋の席は片付き、前の部屋の人に知らされる', async () => {
+        const server = createTestServer(raceGame);
+        const [a, b] = await server.createRoom(['A', 'B']);
+        const oldCode = a.last('joined').roomCode;
+        b.clear();
+        await a.send('create', { name: 'A' });
+        const newCode = a.last('joined').roomCode;
+        expect(newCode).not.toBe(oldCode);
+        expect(a.all('left')).toHaveLength(0); // 新しい部屋の joined を打ち消す left は送らない
+        const oldRoom = server.store.rooms.get(oldCode);
+        expect(oldRoom.players.map(p => p.name)).toEqual(['B']);
+        expect(oldRoom.players.some(p => p.connectionId === a.id)).toBe(false);
+        expect(b.last('lobby').players.map(p => p.name)).toEqual(['B']);
+        expect(server.store.rooms.get(newCode).players.map(p => p.connectionId)).toEqual([a.id]);
+    });
+
+    it('別の部屋に join しても、前の部屋の席は残らない', async () => {
+        const server = createTestServer(raceGame);
+        const [a] = await server.createRoom(['A']);
+        const [b] = await server.createRoom(['B']);
+        const codeA = a.last('joined').roomCode;
+        const codeB = b.last('joined').roomCode;
+        await a.send('join', { roomCode: codeB, name: 'A' });
+        expect(a.last('joined').roomCode).toBe(codeB);
+        expect(server.store.rooms.get(codeA).players).toEqual([]);
+        expect(server.store.rooms.get(codeB).players.map(p => p.name)).toEqual(['B', 'A']);
+    });
+
+    it('同じ部屋に token なしでもう一度 join すると already_in_room で断り、席は増えない', async () => {
+        const server = createTestServer(raceGame);
+        const [a] = await server.createRoom(['A']);
+        const code = a.last('joined').roomCode;
+        await a.send('join', { roomCode: code, name: 'A2' });
+        expect(a.last('error')).toMatchObject({ code: 'already_in_room' });
+        expect(server.store.rooms.get(code).players).toHaveLength(1);
+    });
+
+    it('token つきの再 join（再接続）は、これまでどおり同じ席に戻る', async () => {
+        const server = createTestServer(raceGame);
+        const [a] = await server.createRoom(['A']);
+        const { roomCode, token } = a.last('joined');
+        await a.send('join', { roomCode, token });
+        expect(a.last('joined')).toMatchObject({ roomCode, seat: 0 });
+        expect(server.store.rooms.get(roomCode).players).toHaveLength(1);
+    });
+});
+
+describe('切断の片付けの取りこぼし（A-12）', () => {
+    it('保存のぶつかりでやり直しを使い切ったら、ログを1行残す', async () => {
+        const server = createTestServer(raceGame);
+        const [a, b] = await server.createRoom(['A', 'B']);
+        const putRoom = server.store.putRoom.bind(server.store);
+        server.store.putRoom = async () => { throw new ConflictError(); };
+        const lines = [];
+        const original = console.log;
+        console.log = (line) => lines.push(line);
+        try {
+            await b.disconnect();
+        } finally {
+            console.log = original;
+            server.store.putRoom = putRoom;
+        }
+        expect(lines.map(line => JSON.parse(line).event)).toContain('disconnect_conflict');
+        expect(a.id).toBeTruthy();
+    });
+
+    it('送信が 410 で失敗した接続は、操作のあとで切断と同じ片付けをする', async () => {
+        const store = new MemoryStore();
+        const gone = new Set();
+        const inbox = [];
+        let n = 0;
+        const svc = new RoomService({
+            loadGame: () => raceGame, defaultGame: 'race', store,
+            send: async (id, message) => {
+                if (gone.has(id)) throw Object.assign(new Error('gone'), { name: 'GoneException', $metadata: { httpStatusCode: 410 } });
+                inbox.push({ id, message });
+            },
+            createToken: () => `t${++n}`
+        });
+        await svc.handle('ca', { action: 'create', name: 'A' });
+        const code = inbox.find(e => e.message.type === 'joined').message.roomCode;
+        await svc.handle('cb', { action: 'join', roomCode: code, name: 'B' });
+        gone.add('cb'); // $disconnect が届かないまま、B の接続だけ消えた
+        await svc.handle('ca', { action: 'setSettings', settings: { winsNeeded: 2 } });
+        const players = store.rooms.get(code).players;
+        expect(players.find(p => p.name === 'A').connectionId).toBe('ca');
+        expect(players.find(p => p.name === 'B').connectionId).toBeNull();
     });
 });

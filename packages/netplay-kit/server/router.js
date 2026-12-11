@@ -17,6 +17,7 @@ import { DynamoStore } from './dynamo-store.js';
 import { isGameName, unwrapModule } from './game-name.js';
 import { createUnifiedHandler } from './handler.js';
 
+const MAX_CACHED_CONNECTIONS = 1000;
 const DEFAULT_TTL_SECONDS = 2 * 24 * 60 * 60; // 接続の記録を残す長さ（API Gateway の接続は2時間で必ず切れるので、十分に長い）
 
 export function createRouter({
@@ -48,7 +49,10 @@ export function createRouter({
     const gameOf = async (connectionId) => {
         if (connections.has(connectionId)) return connections.get(connectionId);
         const record = await storeOf().getConnectionGame(connectionId);
-        if (record?.game) connections.set(connectionId, record.game);
+        if (record?.game) {
+            if (connections.size >= MAX_CACHED_CONNECTIONS) connections.clear(); // 切断が別の Lambda に届くと消えないので、上限を超えたら捨てる（保存先から読み直せる）
+            connections.set(connectionId, record.game);
+        }
         return record?.game ?? null;
     };
 
