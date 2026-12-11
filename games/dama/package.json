@@ -1,0 +1,32 @@
+{
+  "name": "dama",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "cpu-match": "node scripts/cpu-match.mjs"
+  },
+  "dependencies": {
+    "netplay-kit": "*"
+  },
+  "devDependencies": {
+    "test-kit": "*"
+  },
+  "portal": {
+    "original": "Dama",
+    "aliases": [
+      "ダーマ",
+      "だーま",
+      "トルコ式ドラフツ",
+      "トルコ式チェッカー",
+      "Turkish draughts",
+      "Dama (Turkish draughts)"
+    ],
+    "genres": [
+      "アブストラクト"
+    ],
+    "minutes": 15,
+    "weight": 3
+  }
+}
