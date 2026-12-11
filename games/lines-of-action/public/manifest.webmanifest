@@ -1,0 +1,19 @@
+{
+    "name": "ラインズ・オブ・アクション",
+    "short_name": "ラインズ・オブ・アクション",
+    "description": "縦・横・斜めに駒を動かして、自分の駒をすべて1つにつなげる、8×8の2人用の盤ゲーム。CPU とも、2人で1台でも、オンラインでも遊べます",
+    "lang": "ja",
+    "start_url": "./",
+    "scope": "./",
+    "display": "fullscreen",
+    "display_override": ["fullscreen", "standalone"],
+    "orientation": "any",
+    "background_color": "#1a1410",
+    "theme_color": "#1a1410",
+    "icons": [
+        { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+        { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+        { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+        { "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+    ]
+}
