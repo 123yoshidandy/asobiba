@@ -78,11 +78,12 @@ public/js/netplay/   →   netplay-client / lobby   →   server/src/handler.js�
 対戦中に抜けた人の席は、CPU が代わりに続ける。何もしないと、その人の番（全員が同時に選ぶゲームなら、その人の選択）を待って止まる。
 
 ```js
-onPlayerGone(ctx, { seat, reason }) {
-    if (reason !== 'left' || ctx.game.isOver) return ctx.ignore(); // 切断は戻ってくるかもしれないので待つ
-    ctx.game.players[seat].isCPU = true;
-}
+import { cpuTakesOver } from 'netplay-kit/server/cpu-takes-over.js';
+
+onPlayerGone: cpuTakesOver(), // 切断は戻ってくるかもしれないので待つ。終局後も何もしない
 ```
+
+`isOver`（終局の見方。省略すると `game.isOver`。メソッドでもプロパティでもよい）と `cpuLevel`（CPU にした席の強さ）は引数で渡せる。記録にも CPU を写すなど別の処理が要るゲームは、`onPlayerGone(ctx, { seat, reason })` を自分で書く。仕様は netplay-kit の README の「CPU の引き継ぎ」
 
 - 切断したまま戻らない席は、切断から30秒（定義の `disconnectGraceMs`）たつと、残った人が画面の通知「CPUに替える」で替えられる。サーバーはその席を `reason: 'left'`（と `takeover: true`）で `onPlayerGone` に渡すので、ゲームは上の書き方のままでよい（切断で何もしない書き方を変えない）。仕様は netplay-kit の README の「切断した席」
 

@@ -16,6 +16,7 @@ web-games のオンライン対戦のあるゲームに共通の、オンライ�
   - `dynamo-store.js` / `memory-store.js`: DynamoDB／メモリへの保存
   - `dev-server.js`: `startMultiDevServer({ load })` は1つのポートで全ゲーム（`?game=` で選ぶ。直下の `npm run dev:online` が使う）。`startDevServer(ゲームの定義)` は1ゲームだけ
   - `game-name.js`: `?game=` で受け付けるゲームの名前の形
+  - `cpu-takes-over.js`: `cpuTakesOver({ isOver, cpuLevel })`。抜けた席を CPU が引き継ぐ `onPlayerGone` を作る（「CPU の引き継ぎ」の節）
   - `stats.js` / `dynamo-stats-store.js` / `stats-handler.js` / `play-history.js`: 利用者ごとの記録・履歴・お気に入り（「利用者ごとの記録」の節）
   - `testing.js`: テストの道具（メモリの保存先、時刻・乱数の固定、N人分の接続）
 - `client/`: 画面側（各ゲームの `public/js/netplay/` に写す。`public/js` がなければ `js/netplay/`）
@@ -111,7 +112,7 @@ export default {
 
     // 対戦中に参加者がいなくなった（reason: 'left' 退出 / 'disconnected' 切断）。何もしなければ ctx.ignore()
     // reason: 'left' は退出、'disconnected' は切断。切断から disconnectGraceMs がたって、残った人が「CPU に替える」を選んだ席にも reason: 'left'（と takeover: true）で届く
-    onPlayerGone(ctx, { seat, reason }) {},
+    onPlayerGone(ctx, { seat, reason }) {},       // 席を CPU に替えるだけなら onPlayerGone: cpuTakesOver()（「CPU の引き継ぎ」の節）
     // 対戦中に新しい人が参加した（joinMidGame: true のとき）
     onJoin(ctx, { seat }) {},
     // 期限（手番の時間制限など）。Lambda はタイマーを持てないので、届いたメッセージ（ping を含む）のたびに確かめる
@@ -261,6 +262,26 @@ export default {
 - 操作：`takeoverSeat` `{ seat }`（NetplayClient は `net.takeoverSeat(seat)`）。部屋の参加者なら誰でも送れる（観戦者は `spectator`）。サーバーはその席を「抜けた」（`left: true`）にして、`onPlayerGone(ctx, { seat, reason: 'left', takeover: true })` を呼ぶ。ゲームの定義は変えなくてよい（今の引き継ぎがそのまま働く）。猶予の前・つながっている席・すでに替わった席・CPU・範囲外・対戦中でない部屋は、`takeover_too_early`・`takeover_connected`・`takeover_done`・`takeover_invalid` で断る。替わった人は、戻れない（退出と同じ）
 - 画面：NetplayLobby が、対戦中に切断した席が猶予を過ぎたら、小さな通知「〇〇さんの接続が切れています［CPUに替える］［待つ］」を出す（`.netplay-takeover`。ゲームの HTML は要らない）。［待つ］で閉じたら、その席がまた切れるまで出さない。観戦者・自分が切れているとき・オンラインでない対戦（NetplayLobby が動かない）では出ない
 
+### CPU の引き継ぎ（cpuTakesOver）
+
+抜けた席を CPU に替えるだけの `onPlayerGone` は、関数で作る（`netplay-kit/server/cpu-takes-over.js`。サーバー側は写さず import するだけ）。
+
+```js
+import { cpuTakesOver } from 'netplay-kit/server/cpu-takes-over.js';
+
+export default {
+    // ...
+    onPlayerGone: cpuTakesOver(),
+    // 終局が game.isOver でないとき、CPU の強さも決めるとき：
+    // onPlayerGone: cpuTakesOver({ isOver: (game) => game.phase === 'over', cpuLevel: 'normal' }),
+};
+```
+
+- 挙動：`reason` が `'left'` 以外（切断）か、終局済みなら `ctx.ignore()`。そうでなければ `ctx.game.players[seat].isCPU = true`。切断席の CPU 切替（`takeover: true`）でも同じ（reason は `'left'` で届く）
+- `isOver`：`(game) => boolean` の関数、または `game` のメソッド・プロパティ名の文字列。省略すると `game.isOver` を見る（`isOver()` のメソッドでも `isOver` のプロパティでもよい）
+- `cpuLevel`：文字列、または `(game, seat) => 文字列`。指定すると `players[seat].cpuLevel` に入れる（省略すると触らない）
+- 記録（`persist`・setup）にも CPU を写すなど、引き継ぎに別の処理が要るゲーム、代行（`proxy`）で続けるゲームは、これまでどおり `onPlayerGone` を自分で書く
+
 ### 部屋の状態の players
 
 `lobby.players` には、対戦中・対戦後に抜けた人（`left: true`）も入る。席番号（`seat`）を崩さないためで、ロビーに戻るか再戦すると外れる。画面で表示から外すときも、参加者は配列の位置ではなく `seat` で引く。
@@ -353,6 +374,7 @@ web-games では、全ゲームを1つの WebSocket の API・Lambda・テーブ
 - 1.21.0：`netplay-lobby.js` に `loadDeployedServerUrl`・`createServerUrlGetter(game)` を足した。配備先の URL を、各ゲームの `online-config.js` に書かず、サイトの直下の `online-url.js`（`globalThis.DEPLOYED_SERVER_URL`）から、`js/netplay/` の3つ上として読む。手元（localhost・`file:`）と `?server=` のときは読まず、なくても止まらない。ゲームへの同期が要る
 - 1.22.0：ロビー（`netplay-lobby.js`）の並びを入れ替えた。「CPUを追加」は参加者の一覧の直下（全幅の1行）、「ゲーム開始」は設定の下に1つだけ、「別のゲームで遊ぶ」は開始の下（部屋を出るの上）。CPU を足す対象（一覧）の隣、よく使う操作ほど上、というふうに寄せた。DOM の `data-act`・`data-ref` は変えず、`data-ref="cpu-row"` を足しただけ。ゲームへの同期が要る
 - 1.23.0：切断したまま戻らない席を、残った人が CPU に替えられるようにした（「切断した席」の節）。サーバー：`takeoverSeat`・席の `disconnectedAt`・定義の `disconnectGraceMs`、`lobby` に `disconnectGraceMs`・`takeoverable`・`players[].disconnectedAt`（足しただけで、既存の項目は変えない）。画面：NetplayLobby の通知、`net.takeoverSeat(seat)`、接続が切れているときの `net.leave()` は、つなぎ直して token で参加し直してから退出を送る（届くまで参加情報を消さない。3回続けて失敗したら、これまでどおり消して閉じる）。ゲームの定義の変更は要らない。ゲームへの同期が要る
+- 1.23.0（続き）：`server/cpu-takes-over.js` の `cpuTakesOver({ isOver, cpuLevel })` を足した（抜けた席を CPU が引き継ぐ `onPlayerGone` を作る。サーバー側のみ。ゲームへの同期は要らない）
 - 1.23.0（続き）：取りこぼしの修正（通信の形は変えない）。サーバー：すでに部屋にいる接続が `create`・別の部屋への `join` を送ると、先に前の部屋を出る（同じ部屋へ token なしで `join` すると `already_in_room`）／切断の片付けが保存のぶつかりで終わらなかったときは `disconnect_conflict` のログを残す／送信が 410 で失敗した接続は、その操作のあとで切断と同じ片付けをする。画面：`NetplayClient.dispose()`（つなぎ直し・タイマー・`visibilitychange` を止める。参加情報は残す）を `NetplayLobby.close()` が呼ぶ／つなぎ直しの間隔は失敗のたびに倍（最大30秒）。tools/chrome.mjs：DevTools の要求に30秒の上限、ソケットが閉じたら待っている要求を reject。ゲームへの同期が要る
 - HTTP API：`stats-handler.js`（`GET /stats?name=`・`POST /results`）。`startMultiDevServer` は同じポートの HTTP で、メモリの保存先で受け持つ
 - 画面：`client/user-stats.js`（ログイン・ローカル対戦の結果の待ち行列と送り直し・記録の読み込み）。デプロイしたら `DEPLOYED_STATS_URL` に API の URL を書いて同期する
