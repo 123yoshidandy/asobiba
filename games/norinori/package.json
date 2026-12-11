@@ -1,0 +1,32 @@
+{
+  "name": "norinori",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "cpu-match": "node scripts/cpu-match.mjs",
+    "sw": "node ../../packages/puzzle-kit/tools/precache.mjs ."
+  },
+  "portal": {
+    "original": "Norinori",
+    "aliases": [
+      "のりのり",
+      "ノリノリ",
+      "ドミノぬり",
+      "Norinori Dominos"
+    ],
+    "genres": [
+      "パズル"
+    ],
+    "players": [
+      1
+    ],
+    "minutes": 8,
+    "weight": 2
+  },
+  "dependencies": {
+    "netplay-kit": "*",
+    "puzzle-kit": "*"
+  }
+}
