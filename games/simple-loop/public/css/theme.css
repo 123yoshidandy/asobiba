@@ -1,0 +1,6 @@
+/* シンプルループの色（共通の css/style.css の変数を上書きする）：紙の地に、湖の水のような青緑の差し色 */
+:root {
+    --accent: #2c7a82;
+    --accent-strong: #1d5a61;
+    --accent-soft: rgba(44, 122, 130, .12);
+}
