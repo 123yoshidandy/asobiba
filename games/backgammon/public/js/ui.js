@@ -129,7 +129,15 @@ export default class UI {
         $('online-button').addEventListener('click', () => this.online.open());
         $('resume').addEventListener('click', () => {
             const saved = loadSavedGame();
-            if (saved) this.start(saved);
+            if (!saved) return;
+            try {
+                this.start(saved);
+            } catch (error) {
+                // 前の版で保存した、いまは再現できない記録：捨てて、タイトルに戻る
+                console.error(error);
+                clearSavedGame();
+                this.showTitle();
+            }
         });
         // オンライン対戦は、確かめてから部屋を出る（抜けた席は CPU が引き継ぐ）
         $('home').addEventListener('click', () => (this.controller?.isOnline ? this.online.confirmLeave() : this.showTitle()));

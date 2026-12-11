@@ -93,7 +93,15 @@ export default class UI {
         $('online-button').addEventListener('click', () => this.online.open());
         $('resume').addEventListener('click', () => {
             const saved = loadSavedGame();
-            if (saved) this.startWith(saved);
+            if (!saved) return;
+            try {
+                this.startWith(saved);
+            } catch (error) {
+                // 前の版で保存した、いまは再現できない記録：捨てて、タイトルに戻る
+                console.error(error);
+                clearSavedGame();
+                this.showTitle();
+            }
         });
         $('open-help-title').addEventListener('click', () => this.openDialog('help'));
     }
