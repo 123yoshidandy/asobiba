@@ -7,8 +7,10 @@
  * 保存先（store）は { claimRate, putUnique } を持つ（DynamoFeedbackStore・MemoryFeedbackStore）
  */
 
-import { createHash, randomBytes } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 import { isGameName } from 'netplay-kit/server/game-name.js';
+import { corsHeaders, makeReply, readBody as readJsonBody, ipKeyOf, sha256 } from 'netplay-kit/server/http-utils.js';
+import { claimRateInMemory } from 'netplay-kit/server/rate-limit.js';
 
 export const LIMITS = { title: 100, body: 4000, contact: 100 };
 export const KINDS = ['bug', 'request', 'other'];
@@ -17,16 +19,7 @@ export const PER_IP_PER_DAY = 100;
 export const ALL_PER_DAY = 1000; // 全体の上限。荒らされても Issue を埋め尽くされない
 const PENDING_TTL_SECONDS = 30 * 24 * 60 * 60; // Issue にならなかった受け付けを残す長さ
 const DAY_SECONDS = 24 * 60 * 60;
-const HEADERS = {
-    'Content-Type': 'application/json; charset=utf-8',
-    'Cache-Control': 'no-store',
-    'Access-Control-Allow-Origin': '*',
-    'Access-Control-Allow-Methods': 'POST, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type'
-};
-
-const reply = (statusCode, body) => ({ statusCode, headers: HEADERS, body: body === undefined ? '' : JSON.stringify(body) });
-const sha256 = (text) => createHash('sha256').update(text).digest('hex');
+const reply = makeReply(corsHeaders('POST, OPTIONS'));
 
 // 制御文字（改行・タブは oneLine でないときだけ残す）と、向きを変える文字・ゼロ幅の文字を取り除く
 // eslint-disable-next-line no-control-regex
@@ -58,16 +51,7 @@ export function normalizeFeedback(body) {
 }
 
 // 本文を読む（API Gateway は base64 で渡すことがある）。読めなければ null
-function readBody(event) {
-    let text = event.body ?? '';
-    if (event.isBase64Encoded) text = Buffer.from(text, 'base64').toString('utf8');
-    if (text.length > MAX_REQUEST_LENGTH) return null;
-    try {
-        return JSON.parse(text || 'null');
-    } catch {
-        return null;
-    }
-}
+const readBody = (event) => readJsonBody(event, MAX_REQUEST_LENGTH, { objectOnly: false });
 
 export function createFeedbackHandler({
     store, now = () => Date.now(), randomId = () => randomBytes(4).toString('hex'),
@@ -92,8 +76,7 @@ export function createFeedbackHandler({
             const day = new Date(at).toISOString().slice(0, 10);
             const dayEnd = Math.floor(at / 1000) + 2 * DAY_SECONDS;
             // IP はそのまま置かず、日ごとに変わる印にする（その日の上限を数えるためだけ）
-            const ip = event.requestContext?.http?.sourceIp ?? event.requestContext?.identity?.sourceIp ?? 'unknown';
-            const ipKey = sha256(`${day}:${ip}`).slice(0, 24);
+            const ipKey = ipKeyOf(event, day);
             if (!(await store.claimRate(`FBRATE#${day}#${ipKey}`, PER_IP_PER_DAY, dayEnd))
                 || !(await store.claimRate(`FBRATE#${day}#all`, ALL_PER_DAY, dayEnd))) {
                 return reply(429, { error: '今日はこれ以上送れません。あしたまたお試しください' });
@@ -122,10 +105,7 @@ export class MemoryFeedbackStore {
     constructor() { this.items = new Map(); }
 
     async claimRate(pk, limit, expiresAt) {
-        const item = this.items.get(pk) ?? { pk, count: 0, expiresAt };
-        if (item.count >= limit) return false;
-        this.items.set(pk, { ...item, count: item.count + 1 });
-        return true;
+        return claimRateInMemory(this.items, pk, limit, expiresAt);
     }
 
     async putUnique(item) {

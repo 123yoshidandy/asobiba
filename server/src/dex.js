@@ -10,7 +10,9 @@
  * 保存先（store）は { get, create, putAnswer, putImported, claimRate } を持つ（dex-store.js の DynamoDexStore・下の MemoryDexStore）
  */
 
-import { createHash, randomBytes, randomInt } from 'node:crypto';
+import { randomBytes, randomInt } from 'node:crypto';
+import { corsHeaders, makeReply, readBody as readJsonBody, ipKeyOf, sha256 } from 'netplay-kit/server/http-utils.js';
+import { claimRateInMemory } from 'netplay-kit/server/rate-limit.js';
 import {
     cleanName, codeFromNumber, isDexNo, normalizeCode, CODE_MAX, CODE_MIN, IMPORT_FALLBACK_NAME, MAX_NO, NAME_MAX
 } from '../../games/pokemon-ierukana/public/js/shared-dex.js';
@@ -30,16 +32,7 @@ export const LIMITS = {
 const IMPORT_LATEST_TS = Date.UTC(2100, 0, 1);
 const IMPORT_RETRIES = 3;
 const DAY_SECONDS = 24 * 60 * 60;
-const HEADERS = {
-    'Content-Type': 'application/json; charset=utf-8',
-    'Cache-Control': 'no-store',
-    'Access-Control-Allow-Origin': '*',
-    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type'
-};
-
-const reply = (statusCode, body) => ({ statusCode, headers: HEADERS, body: body === undefined ? '' : JSON.stringify(body) });
-const sha256 = text => createHash('sha256').update(text).digest('hex');
+const reply = makeReply(corsHeaders('GET, POST, OPTIONS'));
 export const hashKey = key => sha256(`dex-import:${key}`);
 export const dexPk = code => `DEX#${code}`;
 
@@ -77,17 +70,7 @@ export function itemSize(value) {
 export const topItemSize = item => Object.entries(item).reduce((sum, [key, value]) => sum + Buffer.byteLength(key, 'utf8') + itemSize(value), 0);
 
 // 本文を読む（API Gateway は base64 で渡すことがある）。読めなければ null
-function readBody(event) {
-    let text = event.body ?? '';
-    if (event.isBase64Encoded) text = Buffer.from(text, 'base64').toString('utf8');
-    if (text.length > LIMITS.requestChars) return null;
-    try {
-        const body = JSON.parse(text || 'null');
-        return body && typeof body === 'object' && !Array.isArray(body) ? body : null;
-    } catch {
-        return null;
-    }
-}
+const readBody = (event) => readJsonBody(event, LIMITS.requestChars);
 
 // 旧データの塊を確かめ、置く答えの候補 [番号, [回答者名, 時刻, 置いた時刻]] にする。形が違えば理由の文字
 // 1件ずつの不正（番号・名前の位置・時刻）は invalid に数え、塊の中の同じ番号は先のものを残して already に数える
@@ -122,11 +105,6 @@ export function createDexHandler({
     store, now = () => Date.now(), randomBytes: random = size => randomBytes(size), randomInt: pick = n => randomInt(n),
     log = entry => console.log(JSON.stringify(entry))
 }) {
-    // IP はそのまま置かず、期間ごとに変わる印にする（上限を数えるためだけ）
-    const ipKeyOf = (event, period) => {
-        const ip = event.requestContext?.http?.sourceIp ?? event.requestContext?.identity?.sourceIp ?? 'unknown';
-        return sha256(`${period}:${ip}`).slice(0, 24);
-    };
     const claimWrite = async (event, at) => {
         const hour = new Date(at).toISOString().slice(0, 13);
         return store.claimRate(`DEXRATE#w#${hour}#${ipKeyOf(event, hour)}`, LIMITS.writesPerIpPerHour, Math.floor(at / 1000) + 2 * 3600);
@@ -285,9 +263,6 @@ export class MemoryDexStore {
     }
 
     async claimRate(pk, limit, expiresAt) {
-        const item = this.items.get(pk) ?? { pk, count: 0, expiresAt };
-        if (item.count >= limit) return false;
-        this.items.set(pk, { ...item, count: item.count + 1 });
-        return true;
+        return claimRateInMemory(this.items, pk, limit, expiresAt);
     }
 }

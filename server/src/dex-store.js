@@ -10,6 +10,7 @@
 
 import { DynamoDBClient, ConditionalCheckFailedException } from '@aws-sdk/client-dynamodb';
 import { DynamoDBDocumentClient, GetCommand, PutCommand, UpdateCommand } from '@aws-sdk/lib-dynamodb';
+import { claimRateInput } from 'netplay-kit/server/rate-limit.js';
 import { dexPk } from './dex.js';
 
 const isConditionFailed = error => error instanceof ConditionalCheckFailedException || error?.name === 'ConditionalCheckFailedException';
@@ -93,17 +94,10 @@ export class DynamoDexStore {
         }
     }
 
-    // その期間の数を1つ足す。上限に達していたら足さずに false（feedback-store.js と同じ）
+    // その期間の数を1つ足す。上限に達していたら足さずに false
     async claimRate(pk, limit, expiresAt) {
         try {
-            await this.client.send(new UpdateCommand({
-                TableName: this.tableName,
-                Key: { pk },
-                UpdateExpression: 'SET #e = :e ADD #c :one',
-                ConditionExpression: 'attribute_not_exists(#c) OR #c < :limit',
-                ExpressionAttributeNames: { '#e': 'expiresAt', '#c': 'count' },
-                ExpressionAttributeValues: { ':e': expiresAt, ':one': 1, ':limit': limit }
-            }));
+            await this.client.send(new UpdateCommand(claimRateInput(this.tableName, pk, limit, expiresAt)));
             return true;
         } catch (error) {
             if (isConditionFailed(error)) return false;

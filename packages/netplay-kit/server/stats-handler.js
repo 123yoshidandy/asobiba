@@ -32,34 +32,19 @@
  */
 
 import { isGameName } from './game-name.js';
+import { corsHeaders, makeReply, readBody as readJsonBody } from './http-utils.js';
 import { nameKey, normalizeFavorites, normalizeName, ONLINE_RANK_LIMIT, ONLINE_RANK_MAX_LIMIT, OUTCOMES, rankOnline } from './stats.js';
 import { parseHistoryQuery } from './play-history.js';
 
 const MAX_BODY_LENGTH = 2048;
 const MAX_FAVORITES_BODY_LENGTH = 20_000; // お気に入りは、ゲームの名前（64文字まで）が数百並ぶ
 const ID_PATTERN = /^[A-Za-z0-9:_.-]{6,100}$/;
-const HEADERS = {
-    'Content-Type': 'application/json; charset=utf-8',
-    'Cache-Control': 'no-store',
-    'Access-Control-Allow-Origin': '*',
-    'Access-Control-Allow-Methods': 'GET, POST, PUT, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type'
-};
+const HEADERS = corsHeaders('GET, POST, PUT, OPTIONS');
 
-const reply = (statusCode, body) => ({ statusCode, headers: HEADERS, body: body === undefined ? '' : JSON.stringify(body) });
+const reply = makeReply(HEADERS);
 
 // 本文を読む（API Gateway は base64 で渡すことがある）。読めなければ null
-function readBody(event, maxLength = MAX_BODY_LENGTH) {
-    let text = event.body ?? '';
-    if (event.isBase64Encoded) text = Buffer.from(text, 'base64').toString('utf8');
-    if (text.length > maxLength) return null;
-    try {
-        const body = JSON.parse(text || 'null');
-        return body && typeof body === 'object' && !Array.isArray(body) ? body : null;
-    } catch {
-        return null;
-    }
-}
+const readBody = (event, maxLength = MAX_BODY_LENGTH) => readJsonBody(event, maxLength);
 
 // ローカル対戦の結果を、記録の形（stats.js の matchRecord と同じ）にする。形が違えば理由の文字
 export function localRecord(body, now = Date.now()) {
