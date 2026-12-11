@@ -1,11 +1,11 @@
 /**
  * 四角に切れの画面
- * マスからマスへなぞると、その2マスを角にした長方形を描く（なぞっている間は、面積つきの下書きを見せる）
+ * マスからマスへなぞると、その2マスを角にした長方形を描く（なぞっている間は、下書きの枠を見せる）
  * 長方形を押して離すと消す。何もないマスを押して離すと、1マスの長方形を描く
  */
 
 import { injectStyle, svg, observeSize, cellAt } from '../common/dom.js';
-import { areaOf, containsCell, sameRect } from './logic.js';
+import { containsCell, sameRect } from './logic.js';
 import * as Motion from '../../motion/motion.js';
 
 const CSS = `
@@ -21,7 +21,6 @@ const CSS = `
 .shikaku .area.preview { fill: var(--accent); fill-opacity: .18; stroke: var(--accent); stroke-dasharray: 4 3; }
 .shikaku .hint-frame { fill: none; stroke: var(--hint); stroke-width: 3; stroke-dasharray: 3 4; }
 .shikaku .clue { fill: var(--ink); font-weight: 800; text-anchor: middle; dominant-baseline: central; font-variant-numeric: tabular-nums; pointer-events: none; }
-.shikaku .size { fill: var(--accent-strong); font-weight: 800; text-anchor: middle; dominant-baseline: central; pointer-events: none; paint-order: stroke; stroke: var(--paper); stroke-width: 3; }
 .shikaku.solved .frame { stroke: var(--accent-strong); stroke-width: 3; }
 `;
 
@@ -100,12 +99,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         }
         if (drag && drag.to !== drag.from) {
             const rect = rectOf(drag.from, drag.to);
-            const rows = rect[2] - rect[0] + 1;
-            const cols = rect[3] - rect[1] + 1;
             top.push(svg('rect', { ...box(rect), class: 'area preview', rx: 0.08, 'vector-effect': 'non-scaling-stroke' }));
-            const label = svg('text', { class: 'size', x: (rect[1] + rect[3] + 1) / 2, y: (rect[0] + rect[2] + 1) / 2, 'font-size': 0.42 });
-            label.textContent = `${cols}×${rows}=${areaOf(rect)}`;
-            top.push(label);
         }
         topLayer.replaceChildren(...top);
         const lit = new Set(highlight);
