@@ -14,6 +14,9 @@ web-games の localStorage の安全な読み書きです。プライベート�
 | `loadText(key, fallback = null)` / `saveText(key, value)` | 文字列のまま読み書きする |
 | `removeItem(key)` | 消す。消せたら `true`、使えなければ `false` |
 
+| `createSaveSlot(key, { validate, replay, isOver, persist })` | 「続きから」の保存の置き場（1.1.0 から）。`load()`・`save(game, extra)`・`clear()` を返す。下の「続きから」を見る |
+| `hasReplayShape(saved)` | `createSaveSlot` の `validate` の既定。`players`・`options` があり、`commands` が配列 |
+
 入出力は `test/safe-storage.test.js` で固定している。
 
 ## ゲームの中のファイル
@@ -41,6 +44,25 @@ export function loadSavedGame() {
 }
 export const clearSavedGame = () => removeItem(SAVE_KEY);
 ```
+
+## 「続きから」の保存（createSaveSlot）
+
+ゲームの `game-controller.js` の `loadSavedGame`・`clearSavedGame`・`save()` を、これ1つで書く。
+
+```js
+const saveSlot = createSaveSlot(SAVE_KEY, {
+    // validate は、形が特別なゲームだけ渡す（既定は hasReplayShape）
+    replay: (saved) => Game.replay(saved.players, saved.options, saved.commands)
+});
+export const loadSavedGame = () => saveSlot.load();
+export const clearSavedGame = () => saveSlot.clear();
+// save() の中：終わっていれば消し、途中なら game.persist() に level などを足して書く
+saveSlot.save(this.game, { level: this.level });
+```
+
+- `load()`：保存がない・使えない・形が合わないときは `null`（形だけが合わない保存は消さない）。`replay` を渡していれば保存を再生してみて、**再生できなければ保存を消して `null`**。壊れた保存でも「続きから」が落ちず、タイトルのボタンも出ない（ui.js の try/catch に頼らない）。終わっている保存を弾きたいときは、`replay` の中で投げる
+- `save(game, extra)`：`isOver(game)`（既定は `game.isOver()`。プロパティでも可）なら消し、途中なら `{ ...persist(game), ...extra }` を書く。保存が使えなくても例外は出ない
+- 保存の名前（キー）は、既存のゲームでは変えない
 
 ## 置き換えの方針（#91 の②）
 
