@@ -1,5 +1,5 @@
 // 受け付けた要望・不具合（DynamoDB の FEEDBACK#…。server/src/feedback.js）を GitHub の Issue にする（docs/feedback.md）
-// GitHub Actions の feedback-to-issues.yml が、30分おきに動かす。AWS には OIDC で入り、テーブルは AWS CLI で読み書きする（依存なし）
+// GitHub Actions の feedback-to-issues.yml が、30分おきをねらって動かす（間引かれることがある）。AWS には OIDC で入り、テーブルは AWS CLI で読み書きする（依存なし）
 // - Issue のタイトルは、これまでの Issue と同じ「【要望・不具合】[ゲーム名] タイトル」。ゲーム名は games/<名前>/ の manifest の name
 // - Issue にしたら、受け付けた内容を status: done にし、issueNumber を書いて、7日で消えるようにする
 // - 1回に Issue にするのは MAX_PER_RUN 件まで（残りは次の回）。1件で失敗しても、ほかの件は続ける

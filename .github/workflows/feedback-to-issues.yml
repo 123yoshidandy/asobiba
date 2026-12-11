@@ -1,13 +1,15 @@
 name: Feedback to Issues
 
 # GitHub のアカウントなしで送られた要望・不具合（DynamoDB に溜まっている。docs/feedback.md）を、Issue にする
-# - 30分おきと、手で動かしたとき。受け付けがなければ、数秒で終わる
+# - 30分おきをねらって動かす（と、手で動かしたとき）。受け付けがなければ、数秒で終わる
+#   GitHub の cron は保証されない。0分・30分は混んで間引かれやすく、実際に動いたのは12時間おきほどだったので、混まない 7分・37分にずらした
+#   それでも間引かれるので、すぐ Issue にしたいときは、Actions から手で動かす（Run workflow）
 # - Issue は GITHUB_TOKEN で作る（Issue を書く権限だけ）。AWS には OIDC で入り、使うロールはテーブルを読み書きするだけ
 # - Secret の AWS_FEEDBACK_ROLE_ARN と、変数（Variables）の FEEDBACK_TABLE_NAME がないあいだは、何もせず終わる
 #   （AWS の準備の前に、失敗の知らせが来ないように）
 on:
   schedule:
-    - cron: '*/30 * * * *'
+    - cron: '7,37 * * * *'
   workflow_dispatch:
     inputs:
       dry-run:

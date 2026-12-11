@@ -1,10 +1,10 @@
 # GitHub のアカウントなしで要望・不具合を送る（Issue #47）
 
-フォーム（`/feedback/`）から送った内容を、すぐには Issue にせず、いったん DynamoDB に置く。30分おきの GitHub Actions が、溜まった分を Issue にする。
+フォーム（`/feedback/`）から送った内容を、すぐには Issue にせず、いったん DynamoDB に置く。定期実行の GitHub Actions が、溜まった分を Issue にする（30分おきをねらうが、GitHub の cron は保証されず間引かれるので、実際は数時間あくこともある。急ぐときは Actions から手で動かす）。
 
 ```
 ページ /feedback/ ──POST /feedback──▶ FeedbackFunction ──▶ FeedbackTable（status: pending）
-                                                                  ▲  │ 30分おき
+                                                                  ▲  │ 定期実行
                       feedback-to-issues.yml（OIDC）──scan・done──┘  ▼
                                                   GITHUB_TOKEN で Issue を作る
 ```
@@ -39,7 +39,7 @@
 3. **GitHub に Secret と変数を入れる**：`AWS_FEEDBACK_ROLE_ARN`（Secret）と `FEEDBACK_TABLE_NAME`（変数）。入るまで、ワークフローは何もせず終わる
 
 ```sh
-# 1（プロフィール名は自分のもの）
+# 1（AWS の認証は、環境変数 AWS_PROFILE などで指定する）
 cd /Users/kazuki.yoshida/MyProjects/asobiba && \
   npm run deploy:server
 
@@ -70,7 +70,7 @@ gh variable set FEEDBACK_TABLE_NAME --repo 123yoshidandy/asobiba --body "$table"
 
 ## ゲームの「要望・不具合」ボタン
 
-各ゲームの `public/index.html` に、このページへの `<a class="… feedback-link" href="../feedback/?game=<フォルダ名>" target="_blank" rel="noopener">` が1つずつ書いてある（共通の部品ではない）。ゲームは `/web-games/<フォルダ名>/`、ページは `/web-games/feedback/` に置かれるので、`../feedback/` で届く。例外は2つ：
+各ゲームの `public/index.html` に、このページへの `<a class="… feedback-link" href="../feedback/?game=<フォルダ名>" target="_blank" rel="noopener">` が1つずつ書いてある（共通の部品ではない）。ゲームは `/asobiba/<フォルダ名>/`、ページは `/asobiba/feedback/` に置かれるので、`../feedback/` で届く。例外は2つ：
 
 - **panel-de-pon**：プレイ中のメニューを `public/js/renderer.js` で作るので、リンクもそこに書く
 - **mine-blocks**：トップ画面とプレイ中の2つのボタンから、`public/js/feedback.js` が `window.open('../feedback/?game=mine-blocks')` で開く（前は、書いた内容を入れて GitHub の Issue 作成画面を開く独自のフォームだった。外した）
