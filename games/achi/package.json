@@ -1,0 +1,31 @@
+{
+  "name": "achi",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "cpu-match": "node scripts/cpu-match.mjs"
+  },
+  "dependencies": {
+    "netplay-kit": "*"
+  },
+  "devDependencies": {
+    "test-kit": "*"
+  },
+  "portal": {
+    "original": "Achi",
+    "aliases": [
+      "あち",
+      "アチ・ガーナ"
+    ],
+    "genres": [
+      "アブストラクト"
+    ],
+    "players": [
+      2
+    ],
+    "minutes": 5,
+    "weight": 1
+  }
+}
