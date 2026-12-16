@@ -1,0 +1,21 @@
+{
+  "name": "belote",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "cpu-match": "node scripts/cpu-match.mjs"
+  },
+  "portal": {
+    "original": "Belote",
+    "genres": [
+      "カードゲーム"
+    ],
+    "minutes": [15, 30],
+    "weight": 2
+  },
+  "dependencies": {
+    "netplay-kit": "*"
+  }
+}
