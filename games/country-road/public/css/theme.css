@@ -1,0 +1,6 @@
+/* カントリーロードの色（共通の css/style.css の変数を上書きする）：紙の地に、麦畑のような黄緑の差し色 */
+:root {
+    --accent: #6d7d1a;
+    --accent-strong: #4d5a0e;
+    --accent-soft: rgba(109, 125, 26, .14);
+}
