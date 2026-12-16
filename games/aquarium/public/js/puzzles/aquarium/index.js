@@ -1,0 +1,150 @@
+/**
+ * アクアリウム（Aquarium）
+ * N×N の盤が、太い線で囲まれた「水槽」に分かれている。水槽に水を入れて、各行・各列の水が入るマスの数を、書かれた数字に合わせる
+ * 水は下からたまり、1つの水槽の中では、同じ行のマスは、すべて水が入るか、すべて入らない
+ * 問題・状態・入力の形は logic.js の先頭。解は必ず1つ
+ * やさしいは 5×5、ふつうは 7×7、むずかしいは 9×9
+ * ステージは、難しさごとに10面（stages.js）
+ */
+
+import {
+    generate, countSolutions, solutionLevels, judge, tanksOf, fullDomains, propagate, lookaheadDeduction, single,
+    lineName, SPECS, surfaceRow
+} from './logic.js';
+import { render } from './render.js';
+import examples from './examples.js';
+import STAGES from './stages.js';
+import { randomInt } from '../../random.js';
+
+const DIFFICULTY_IDS = ['easy', 'normal', 'hard'];
+
+const validPuzzle = (puzzle) => {
+    const size = puzzle?.size;
+    if (!Number.isInteger(size) || size < 2 || size > 10) return false;
+    const n = size * size;
+    const okList = (list) => Array.isArray(list) && list.length === size && list.every(v => Number.isInteger(v) && v >= 0 && v <= size);
+    if (!okList(puzzle.rows) || !okList(puzzle.cols)) return false;
+    if (!Array.isArray(puzzle.regions) || puzzle.regions.length !== n || !puzzle.regions.every(g => Number.isInteger(g) && g >= 0 && g < n)) return false;
+    return new Set(puzzle.regions).size === Math.max(...puzzle.regions) + 1;
+};
+const validState = (puzzle, state) => {
+    if (!Array.isArray(state?.levels)) return false;
+    const tanks = tanksOf(puzzle);
+    return state.levels.length === tanks.length && state.levels.every((L, g) => Number.isInteger(L) && L >= 0 && L <= tanks[g].k);
+};
+
+const sizeLabel = (difficulty) => `${SPECS[difficulty].size}×${SPECS[difficulty].size}`;
+
+// 水槽 g を、水の量 level にしたときに光らせるマス（水面の行。水がなければ、底の行）
+const focusCells = (tank, level) => tank.rowCells[level > 0 ? surfaceRow(tank, level) : tank.rmax];
+
+const resultText = (tank, level) => (level === 0 ? 'この水槽には水が入りません' : `この水槽の水面は、水槽の下から ${level} 段目（盤の上から ${surfaceRow(tank, level) + 1} 行目）です`);
+
+// ヒントの理由（ほかの水槽の入れ方の幅から決まる水槽）
+function deductionMessage(puzzle, tank, level, why) {
+    const result = resultText(tank, level);
+    if (!why) return `行と列の数字を合わせて考えると、${result}`;
+    const name = lineName(puzzle.size, why.line);
+    const unit = why.line < puzzle.size ? '行' : '列';
+    const target = why.line < puzzle.size ? puzzle.rows[why.line] : puzzle.cols[why.line - puzzle.size];
+    const reason = why.kind === 'low'
+        ? `${name}の数字は ${target} です。ほかの水槽がこの${unit}に入れられる水は、多くても ${why.others} マスなので、この水槽は、この${unit}に水を ${why.bound} マス以上入れる必要があります`
+        : `${name}の数字は ${target} です。ほかの水槽は、この${unit}に水を少なくとも ${why.others} マス入れるので、この水槽が入れられる水は、多くても ${why.bound} マスです`;
+    return `${reason}。ほかの行・列の数字もあわせて考えると、${result}`;
+}
+
+const lookaheadMessage = (tank, level) => `この水槽の水の量を、ほかの量にすると、ほかの水槽が次々に決まっていき、どこかの行か列の数字が作れなくなります。だから、${resultText(tank, level)}`;
+
+const aquarium = {
+    id: 'aquarium',
+    name: 'アクアリウム',
+    rules: [
+        '盤は、太い線で囲まれた「水槽」に分かれています。水槽に水を入れます。水は下からたまり、水面の高さは、1つの水槽の中では同じです。',
+        'つまり、同じ水槽の中の同じ行のマスは、すべて水が入るか、すべて入らないかのどちらかです。水槽の形がくぼんでいても、同じ行なら同じです。',
+        '右の数字は、その行で水が入るマスの数、下の数字は、その列で水が入るマスの数です。',
+        'どの行も、どの列も、数字にちょうど合えば完成です。答えが1つだけになるように作ってあります。当てずっぽうはいりません。'
+    ],
+    controls: 'マスを押すと、そのマスの高さまで水が入ります。水面のマスをもう一度押すと、水が1段減ります。',
+    difficulties: { easy: sizeLabel('easy'), normal: sizeLabel('normal'), hard: sizeLabel('hard') },
+    // CPU が1手（ヒント1つ分）にかける秒数の目安（ふつうの強さ）
+    cpuSecondsPerStep: 15.0,
+    examples,
+
+    // ステージ（面を選ぶ・順に進む）。puzzle-kit の「ステージ」の遊びになる
+    stages: DIFFICULTY_IDS.flatMap(difficulty => STAGES[difficulty].map(seed => ({ difficulty, seed }))),
+
+    generate,
+
+    solve(puzzle, limit = 2) {
+        const { count, levels } = countSolutions(puzzle, limit);
+        return { count, solution: levels ? { levels } : null };
+    },
+
+    initialState: (puzzle) => ({ levels: new Array(tanksOf(puzzle).length).fill(0) }),
+
+    applyInput(puzzle, state, input) {
+        if (!input || input.type !== 'level') return state;
+        const { region, level } = input;
+        const tanks = tanksOf(puzzle);
+        if (!Number.isInteger(region) || region < 0 || region >= tanks.length) return state;
+        if (!Number.isInteger(level) || level < 0 || level > tanks[region].k) return state;
+        if (state.levels[region] === level) return state;
+        const levels = state.levels.slice();
+        levels[region] = level;
+        return { levels };
+    },
+
+    check(puzzle, state) {
+        if (!validPuzzle(puzzle) || !validState(puzzle, state)) return { solved: false, errors: [] };
+        const { solved, errors } = judge(puzzle, state);
+        return { solved, errors };
+    },
+
+    // 次の一手：答えとちがう水があれば、空にするように言う。なければ、理屈で決まる水槽を理由つきで示す（先読みでも決まらなければ、答えを1つ示す）
+    hint(puzzle, state) {
+        if (!validPuzzle(puzzle) || !validState(puzzle, state) || aquarium.check(puzzle, state).solved) return null;
+        const answer = solutionLevels(puzzle);
+        if (!answer) return null;
+        const tanks = tanksOf(puzzle);
+        const levels = state.levels;
+        const wrong = tanks.find(t => levels[t.id] > 0 && levels[t.id] !== answer[t.id]);
+        if (wrong) {
+            return {
+                input: { type: 'level', region: wrong.id, level: 0 },
+                cells: focusCells(wrong, levels[wrong.id]),
+                message: answer[wrong.id] === 0
+                    ? 'この水槽には水が入りません。入れた水を抜きましょう'
+                    : 'この水槽の水の高さは、ちがいます。いったん水を抜きましょう'
+            };
+        }
+        const pending = (g) => levels[g] !== answer[g];
+        const start = fullDomains(puzzle).map((d, g) => (levels[g] > 0 ? 1 << answer[g] : d));
+        const p = propagate(puzzle, start);
+        const direct = tanks.find(t => pending(t.id) && single(p.domains[t.id]) === answer[t.id]);
+        if (direct) {
+            return {
+                input: { type: 'level', region: direct.id, level: answer[direct.id] },
+                cells: focusCells(direct, answer[direct.id]),
+                message: deductionMessage(puzzle, direct, answer[direct.id], p.why[direct.id])
+            };
+        }
+        const look = lookaheadDeduction(puzzle, p.domains, g => !pending(g));
+        const g = look ? look.tank : tanks.find(t => pending(t.id)).id;
+        return {
+            input: { type: 'level', region: g, level: answer[g] },
+            cells: focusCells(tanks[g], answer[g]),
+            message: look ? lookaheadMessage(tanks[g], answer[g]) : resultText(tanks[g], answer[g])
+        };
+    },
+
+    // 試験用：でたらめな1手
+    randomInput(puzzle, state, random) {
+        const tanks = tanksOf(puzzle);
+        const region = randomInt(random, tanks.length);
+        return { type: 'level', region, level: randomInt(random, tanks[region].k + 1) };
+    },
+
+    render
+};
+
+export default aquarium;

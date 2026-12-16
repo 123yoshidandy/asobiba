@@ -1,0 +1,8 @@
+/* アクアリウムの色（共通の css/style.css の変数を上書きする）：水の青の差し色。ほかのパズルと見分けがつく色 */
+:root {
+    --accent: #1f78b4;
+    --accent-strong: #135a8a;
+    --accent-soft: rgba(31, 120, 180, .14);
+    --water: #8ec8ee;
+    --water-surface: #135a8a;
+}
