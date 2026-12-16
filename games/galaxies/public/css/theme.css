@@ -1,0 +1,8 @@
+/* ギャラクシーの色（共通の css/style.css の変数を上書きする）：夜空のような淡い藍の地に、青紫の差し色 */
+:root {
+    --paper: #e8ebf6;
+    --line: #c2c9e2;
+    --accent: #4a4fb0;
+    --accent-strong: #2f3388;
+    --accent-soft: rgba(74, 79, 176, .13);
+}

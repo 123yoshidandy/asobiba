@@ -1,0 +1,25 @@
+{
+  "version": "0.1.1",
+  "dir": "public",
+  "files": {
+    "public/css/style.css": "a2774068391a225b8d956b61b60d3467771b05973991b87979ed9c5a525c6b7a",
+    "public/js/cpu-player.js": "c8082021baa9f298ce0a2c8e0da49714e770185de1c40dff40385100537a74e9",
+    "public/js/daily.js": "88b41198a603d771524a73f2b063f9939e102808408d48532a740f08befdf963",
+    "public/js/help-pictures.js": "52da3f350ad69cf1294b2d4fdd1acd08424cac56b08e7a5fc36e5e351d4b3152",
+    "public/js/help.js": "5cd26d8f007426ac37ccead8203050a5ae474d4739a5c6f307fb30dcdd2b6ba4",
+    "public/js/main.js": "91cfa26e182c7db86c4d07981b0730163e2777d242e8d6bbbc4fb72655cae44f",
+    "public/js/music.js": "4be18eaf43988dd28a4b425a81719414fb9a906ad0984e2e2feb497d4daebc77",
+    "public/js/puzzle-set.js": "72bad85c7a19179c104d61c1e92f9370d8d58eb4e33730d558d58fa5ba2fe19d",
+    "public/js/puzzles/common/dom.js": "cee77372af5845897511d76547afc7117c188d03877b7c96372a56ce892b1864",
+    "public/js/puzzles/registry.js": "8387b14318e499a8d93d6d9f205a148d39691897988f98617d081bf27a66bc9e",
+    "public/js/race-definition.js": "d3e686c7da4b14d8c06d9eb5a6414774ed384d321b62cdc88fb59389d87326e4",
+    "public/js/race.js": "71e4da1966828069bcfdcd97dd978f9e5030058b4e5e793b126f589cd2a7015e",
+    "public/js/random.js": "bb8642dda4b30e1ee2e34dc5d304bdb4e9fe5d5fe009c41937674318d24f5535",
+    "public/js/records.js": "d33cb5dcf915a678ed184f1c0ddbb6f91f894270803d8a883b4b6d46cbc56ca3",
+    "public/js/result-hook.js": "6aeb1ab6a6c012c0a9952aa857a776fc20673e2c7bc120c3ce6a1a818d87b2b2",
+    "public/js/session.js": "cca04d66f944be3e8a9f6848cec8fec196d7a2ab0f359d9b282f533b47f370fe",
+    "public/js/stages.js": "d6f68cf4b928343dd0b49cd403e9c0f89519bac1a7c7fbf93a0624b0fa55d8b8",
+    "public/js/stats.js": "f208c1f8aec02c6d5370d18d89275bcc2c71ca42f8e63ce6f351d818932c08ce",
+    "public/js/storage.js": "ebc6571ef0fcfebdc812c50c37e7930b3e8f7d3d22957b87aecde44fb3607624"
+  }
+}
