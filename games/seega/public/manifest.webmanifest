@@ -1,0 +1,19 @@
+{
+    "name": "セーガ",
+    "short_name": "セーガ",
+    "description": "相手の駒を縦か横ではさんで取る、エジプトの古い2人用ボードゲーム、セーガ。5×5の盤に各12個。CPU とも、2人で1台でも遊べます",
+    "lang": "ja",
+    "start_url": "./",
+    "scope": "./",
+    "display": "fullscreen",
+    "display_override": ["fullscreen", "standalone"],
+    "orientation": "any",
+    "background_color": "#0d1f24",
+    "theme_color": "#0d1f24",
+    "icons": [
+        { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+        { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+        { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+        { "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+    ]
+}
