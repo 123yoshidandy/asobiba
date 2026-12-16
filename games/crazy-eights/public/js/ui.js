@@ -23,7 +23,7 @@ const SETTINGS_KEY = 'crazy-eights.settings';
 const CPU_NAMES = ['ハナ', 'タロウ', 'ユキ'];
 // 再生の間（ミリ秒）
 const STEP_MS = { deal: 900, play: 560, draw: 560, pass: 420, skip: 700, reshuffle: 800, roundEnd: 4200, end: 300 };
-const AUTO_MS = 650;   // できることが1つだけのとき、自動で行うまでの間
+const AUTO_MS = 650;   // 出せる札がなく、引くだけのとき、自動で引くまでの間
 
 const $ = (selector) => document.querySelector(selector);
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
@@ -269,10 +269,15 @@ export default class UI {
         return this.canAct() ? this.view.playable : [];
     }
 
-    // 引ける（出せる札がなく、引いていない）
+    // 引ける（この番にまだ引いていない。出せる札があっても引ける）
     canDraw() {
         const view = this.view;
-        return this.canAct() && !view.drew && view.playable.length === 0 && (view.drawCount > 0 || view.discardCount > 1);
+        return this.canAct() && !view.drew && (view.drawCount > 0 || view.discardCount > 1);
+    }
+
+    // 引くだけが、できること（出せる札がなく、引ける）
+    mustDraw() {
+        return this.canDraw() && this.view.playable.length === 0;
     }
 
     // 札を押す：出せる札なら選ぶ。選んだ札をもう一度押したら出す（8は、スートのボタンで決める）
@@ -305,7 +310,7 @@ export default class UI {
         if (this.canDraw()) return this.draw();
         if (!this.canAct()) return;
         music.play('error');
-        this.toast(this.view.drew ? '山札から引くのは、1回だけです' : '出せる札があるときは、山札から引けません');
+        this.toast(this.view.drew ? '山札から引くのは、1回だけです' : '山札がありません');
     }
 
     draw() {
@@ -313,6 +318,7 @@ export default class UI {
         clearTimeout(this.autoTimer);
         this.autoTimer = null;
         this.hint = null;
+        this.sel = null;
         this.controller?.send({ type: 'draw' });
     }
 
@@ -544,9 +550,6 @@ export default class UI {
     afterIdle() {
         const view = this.view;
         if (!this.legal().includes(this.sel)) this.sel = null;
-        // 出せる札が8でない1枚だけなら、できることは出すだけ。選んだ状態にして、少し間を置いて自動で出す
-        const only = !view.drew && this.legal().length === 1 && !isWild(this.legal()[0]) ? this.legal()[0] : null;
-        if (only) this.sel = only;
         this.renderHand();
         this.renderTable();
         this.renderActions();
@@ -555,14 +558,13 @@ export default class UI {
         this.couldAct = can;
         clearTimeout(this.autoTimer);
         this.autoTimer = null;
-        // 出せる札がなく、山札から引くだけなら、自動で引く
-        if (this.canDraw() || only) {
+        // 出せる札がなく、山札から引くだけなら、自動で引く（出せる札があるときは、自分で選ぶ）
+        if (this.mustDraw()) {
             const key = view.logCount;
             this.autoTimer = setTimeout(() => {
                 this.autoTimer = null;
-                if (!this.controller || this.view.logCount !== key || !this.canAct()) return;
-                if (only) this.playSelected(null);
-                else this.draw();
+                if (!this.controller || this.view.logCount !== key || !this.mustDraw()) return;
+                this.draw();
             }, Motion.ms(AUTO_MS) || 0);
         }
         if (view.phase === 'end' && this.idle() && !$('#result').open) this.showResult();
@@ -620,9 +622,9 @@ export default class UI {
         if (d.phase === 'end') text = '終わり';
         else if (d.turn === null) text = '札を配っています';
         else if (settled && this.canAct()) {
-            if (view.drew) text = '引いた札が出せます。出すか、パスします';
+            if (view.drew) text = '出せる札があります。出すか、パスします';
             else if (view.playable.length === 0) text = view.drawCount > 0 || view.discardCount > 1 ? '出せる札がありません。山札から引きます' : '出せる札がありません';
-            else text = '同じスートか同じ数字の札を出します';
+            else text = this.canDraw() ? '札を出すか、山札から引きます' : '同じスートか同じ数字の札を出します';
         } else text = `${name(d.turn)}の番`;
         $('#stage-title').innerHTML = text;
         this.markHint();

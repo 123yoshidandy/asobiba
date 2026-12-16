@@ -34,13 +34,13 @@ const SCENES = {
         return pic(`${one(top, note('場の札'))}${arrow}${one('8C', mark(isPlayable('8C', top, suitOf(top)), 'いつでも'), 'pic-pick')}${arrow}<div class="pic-card">${suitChip('H')}${note('次のスート')}</div>${caption(['8を出したら、次のスートを決める', '次の人は、そのスートか8を出す'])}`);
     },
 
-    // 引く：出せる札がなければ山札から1枚。出せれば出してよく、出せなければ次の人
+    // 引く：山札から1枚（出せる札があっても引ける）。出せれば出してよく、出せなければ次の人
     draw: () => {
         const top = '9S';
         const hand = ['2H', '6D', 'JC'];
         const hit = '4S';
         const miss = 'QD';
-        return pic(`${one(top, note('場の札'))}${row(hand.map(c => cardHtml(c, { cls: 'pic-ng' })), `手札：${hand.every(c => !isPlayable(c, top, suitOf(top))) ? '出せない' : ''}`, 'tight')}${arrow}<div class="pic-card">${backHtml()}${note('山札から1枚')}</div>${one(hit, mark(isPlayable(hit, top, suitOf(top)), '出せる'), 'pic-pick')}${one(miss, mark(isPlayable(miss, top, suitOf(top)), '次の人へ'), 'pic-ng')}${caption(['出せる札がなければ、山札から1枚引く'])}`);
+        return pic(`${one(top, note('場の札'))}${row(hand.map(c => cardHtml(c, { cls: 'pic-ng' })), `手札：${hand.every(c => !isPlayable(c, top, suitOf(top))) ? '出せない' : ''}`, 'tight')}${arrow}<div class="pic-card">${backHtml()}${note('山札から1枚')}</div>${one(hit, mark(isPlayable(hit, top, suitOf(top)), '出せる'), 'pic-pick')}${one(miss, mark(isPlayable(miss, top, suitOf(top)), '次の人へ'), 'pic-ng')}${caption(['出せる札がなければ、山札から1枚引く', '出せる札があっても、引いて温存できる（1番に1回）'])}`);
     },
 
     // 得点：手札に残った札の点

@@ -9,7 +9,7 @@
  * ルール
  * - 2〜4人。52枚を使う。2人は7枚、3〜4人は5枚を配り、残りを山札にして、1枚めくって場に置く（8がめくれたら山札の底へ戻して、めくり直す）
  * - 自分の番には、場の札と同じスートか同じ数字の札を1枚出す。8はいつでも出せて、次のスートを宣言する（8切り）
- * - 出せる札がないときは、山札から1枚引く。引いた札が出せるなら、出してもよい（出さずにパスもできる）。出せなければ番が移る
+ * - 山札から、1番に1回、1枚引ける。出せる札があっても引ける（札の温存）。引いたあと、手札に出せる札があれば、出してもよい（出さずにパスもできる）。出せる札がなければ番が移る
  * - 出せる札があるときは、山札から引けない
  * - 手札を最初になくした人が、その局の勝ち。ほかの人は、手札に残った札が点になる（少ないほどよい）
  *   点：A は1点、2〜9はその数、10・J・Q・K は10点、8は50点
@@ -23,7 +23,7 @@
  * - 手札は、いつもスート・数字の順に並べる（並べ替えの操作はない）
  *
  * だれが何を知っているか：その席から見える情報だけが、ビュー（game-view.js）に入る。CPU とヒントもビューだけで決める
- * - lacks[席]：その席が持っていないと分かるスート（山札から引いたとき、場のスートの札がなかったと分かる）
+ * - lacks[席]：その席が持っていないと分かるスート（出せる札がないまま山札から引いたとき、場のスートの札がなかったと分かる）
  */
 
 import { createRandom, shuffle } from './random.js';
@@ -155,32 +155,33 @@ export default class Game {
         return true;
     }
 
-    // { type: 'draw' }：山札から1枚引く（出せる札がないときだけ）
+    // { type: 'draw' }：山札から1枚引く（1番に1回。出せる札があっても、温存して引ける）
     draw(seat) {
         if (seat !== this.turn) return this.fail('あなたの番ではありません');
         if (this.drew) return this.fail('山札から引くのは、1回だけです');
-        if (this.playable(seat).length > 0) return this.fail('出せる札があるときは、山札から引けません');
         if (!this.drawable()) return this.fail('山札がありません');
 
         if (this.drawPile.length === 0) this.reshuffle();
         const me = this.players[seat];
+        // 引く前に出せる札がなかったなら、場のスートの札を持っていなかったと分かる（あったのに引いたときは、何も分からない）
+        const hadPlayable = this.playable(seat).length > 0;
         const card = this.drawPile.pop();
         me.hand.push(card);
         sortHand(me.hand);
-        // 引く前は、場のスートの札を持っていなかった。引いた札は、出せなければそのスートではない
-        this.lacks[seat] = [this.suit];
+        this.lacks[seat] = hadPlayable ? [] : [this.suit];
         this.drew = true;
         const playable = isPlayable(card, this.top, this.suit);
         this.log(`${me.name}が山札から1枚引いた`);
         this.emit({ type: 'draw', seat, card, playable });
-        if (!playable) this.nextTurn(seat);
+        // 引いた札も、もともとの手札も出せなければ、番が移る。出せる札があれば、出すかパスする
+        if (this.playable(seat).length === 0) this.nextTurn(seat);
         return true;
     }
 
-    // { type: 'pass' }：山札から引いた札を出さずに、番を移す
+    // { type: 'pass' }：山札から引いたあと、札を出さずに番を移す
     pass(seat) {
         if (seat !== this.turn) return this.fail('あなたの番ではありません');
-        if (!this.drew) return this.fail('出せる札があるときは、パスできません');
+        if (!this.drew) return this.fail('山札から引いてからでないと、パスできません');
         // 引いた札を持ち続けるので、持っていないスートはもう言えない
         this.lacks[seat] = [];
         this.log(`${this.players[seat].name}は出さずにパス`);

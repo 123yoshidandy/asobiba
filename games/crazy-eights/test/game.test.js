@@ -115,12 +115,53 @@ describe('出す', () => {
 });
 
 describe('引く・パス', () => {
-    it('出せる札があるときは、引けない', () => {
+    it('出せる札があっても、山札から引ける。引いたあとも、手番は続く', () => {
         const game = makeGame(1, 3, 1);
-        setup(game, { hands: [['9H', '2C'], ['KD'], ['QC']], top: '9D' });
+        setup(game, { hands: [['9H', '2C'], ['KD'], ['QC']], top: '9D', drawPile: ['3S'] });
+        expect(draw(game)).toBe(true);
+        expect(game.players[0].hand).toContain('3S');
+        expect(game.turn).toBe(0); // 引いた札は出せないが、9H が出せる
+        expect(game.drew).toBe(true);
+        expect(game.lacks[0]).toEqual([]); // 出せる札があるのに引いたので、持っていないスートは言えない
+    });
+
+    it('出せる札があるのに引いたあとは、手札のどの札も出せる。引いた札が出せなくてもよい', () => {
+        const game = makeGame(1, 3, 1);
+        setup(game, { hands: [['9H', '2C'], ['KD'], ['QC']], top: '9D', drawPile: ['3S'] });
+        draw(game);
+        expect(play(game, '9H')).toBe(true);
+        expect(game.turn).toBe(1);
+        expect(game.drew).toBe(false);
+    });
+
+    it('出せる札があるのに引いたあと、出さずにパスできる。引くのは1番に1回だけ', () => {
+        const game = makeGame(1, 3, 1);
+        setup(game, { hands: [['9H', '2C'], ['KD'], ['QC']], top: '9D', drawPile: ['3S', '4S'] });
+        draw(game);
         const before = snapshot(game);
         expect(draw(game)).toBe(false);
-        expect(game.lastError).toBe('出せる札があるときは、山札から引けません');
+        expect(game.lastError).toBe('山札から引くのは、1回だけです');
+        expect(snapshot(game)).toBe(before);
+        expect(pass(game)).toBe(true);
+        expect(game.turn).toBe(1);
+        expect(game.players[0].hand).toEqual(expect.arrayContaining(['9H', '2C', '4S']));
+    });
+
+    it('8だけが出せるときに引いて温存できる。引いた札が出せればそれも出せる', () => {
+        const game = makeGame(1, 3, 1);
+        setup(game, { hands: [['8S', '2C', '3C'], ['KD'], ['QC']], top: '9D', drawPile: ['4D'] });
+        expect(draw(game)).toBe(true);
+        expect(game.playable(0).sort()).toEqual(['4D', '8S']);
+        expect(play(game, '4D')).toBe(true);
+        expect(game.players[0].hand).toContain('8S');
+    });
+
+    it('出せる札があるときに引いて、山札も切り直す札もないなら、引けない', () => {
+        const game = makeGame(1, 3, 1);
+        setup(game, { hands: [['9H', '2C'], ['KD'], ['QC']], top: '9D', drawPile: [] });
+        const before = snapshot(game);
+        expect(draw(game)).toBe(false);
+        expect(game.lastError).toBe('山札がありません');
         expect(snapshot(game)).toBe(before);
     });
 
@@ -159,7 +200,7 @@ describe('引く・パス', () => {
         const game = makeGame(1, 3, 1);
         setup(game, { hands: [['2S', '6C'], ['KD'], ['QC']], top: '9D' });
         expect(pass(game)).toBe(false);
-        expect(game.lastError).toBe('出せる札があるときは、パスできません');
+        expect(game.lastError).toBe('山札から引いてからでないと、パスできません');
     });
 
     it('山札がなくなったら、場の一番上以外を切り直して山札にする', () => {
@@ -303,6 +344,30 @@ describe('記録からの再現', () => {
         expect(snapshot(copy)).toBe(snapshot(game));
         playOut(game);
         playOut(copy);
+        expect(snapshot(copy)).toBe(snapshot(game));
+    });
+
+    it('出せる札がないときだけ引いた以前の記録も、同じように再現できる', () => {
+        const game = makeGame(11, 3, 3);
+        playOut(game);
+        const saved = JSON.parse(JSON.stringify(game.persist()));
+        // 以前の記録には、出せる札があるときの draw がない（CPU は、出せる札がなければ引く）
+        expect(saved.commands.some(c => c.command.type === 'draw')).toBe(true);
+        const copy = Game.replay(saved.players, saved.options, saved.commands);
+        expect(snapshot(copy)).toBe(snapshot(game));
+    });
+
+    it('出せる札があるのに引いた操作を含む記録も、再現できる', () => {
+        const game = makeGame(12, 3, 1);
+        let used = false;
+        for (let i = 0; i < 400 && !game.isOver(); i++) {
+            const seat = game.turn;
+            if (!used && !game.drew && game.playable(seat).length > 0 && game.applyCommand(seat, { type: 'draw' })) { used = true; continue; }
+            if (!runCpuStep(game, seat)) break;
+        }
+        expect(used).toBe(true);
+        const saved = JSON.parse(JSON.stringify(game.persist()));
+        const copy = Game.replay(saved.players, saved.options, saved.commands);
         expect(snapshot(copy)).toBe(snapshot(game));
     });
 
