@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#2a3f7a">
+    <title>インディアンポーカー</title>
+    <link rel="icon" href="favicon.svg" type="image/svg+xml">
+    <link rel="icon" href="favicon.png" type="image/png" sizes="64x64">
+    <link rel="apple-touch-icon" href="apple-touch-icon.png">
+    <link rel="manifest" href="manifest.webmanifest">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black">
+    <meta name="apple-mobile-web-app-title" content="インディアンポーカー">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800&display=swap">
+    <link rel="stylesheet" href="./css/style.css">
+</head>
+<body>
+    <main id="app">
+        <!-- タイトル画面 -->
+        <section id="screen-title" class="screen">
+            <div class="title-art" id="title-art" aria-hidden="true"></div>
+            <h1 class="logo">インディアンポーカー</h1>
+            <p class="subtitle">INDIAN POKER</p>
+            <div class="setup">
+                <div class="row"><span class="row-label">人数</span>
+                    <div class="segment" id="count" role="radiogroup" aria-label="人数"></div>
+                </div>
+                <div class="row"><span class="row-label">ラウンド数</span>
+                    <div class="segment" id="rounds" role="radiogroup" aria-label="ラウンド数"></div>
+                </div>
+                <div class="row"><span class="row-label">CPU</span>
+                    <div class="segment" id="level" role="radiogroup" aria-label="CPU の強さ"></div>
+                </div>
+                <div class="row"><span class="row-label">札の読み</span>
+                    <div class="segment" id="odds" role="radiogroup" aria-label="札の読みの表示"></div>
+                </div>
+                <div class="buttons">
+                    <button id="start" class="btn primary">ゲーム開始</button>
+                    <button id="resume" class="btn secondary" hidden>続きから</button>
+                    <!-- オンライン対戦の接続先がないとき（デプロイ前の公開ページ）は隠す -->
+                    <button type="button" id="online-button" class="btn secondary" hidden>オンラインで遊ぶ</button>
+                </div>
+                <div class="title-links">
+                    <button id="open-help-title" class="icon-btn" aria-label="遊び方" title="遊び方"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.2 9a2.8 2.8 0 0 1 5.5.8c0 1.8-2.7 2.2-2.7 3.7"/><path d="M12 16.5h.01"/></svg></button>
+                    <button type="button" class="icon-btn sound-toggle" aria-pressed="true" aria-label="サウンド" title="サウンド"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/><path class="sound-off" d="M3 3l18 18"/></svg></button>
+                    <a class="icon-btn portal-link" href="../" aria-label="ゲーム一覧" title="ゲーム一覧"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></a>
+                    <a class="icon-btn feedback-link" href="../feedback/?game=indian-poker" target="_blank" rel="noopener" aria-label="要望・不具合" title="要望・不具合"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-7 12h-2v-2h2v2zm0-4h-2V6h2v4z"/></svg></a>
+                </div>
+            </div>
+        </section>
+
+        <!-- ゲーム画面 -->
+        <section id="screen-game" class="screen" hidden>
+            <div class="topbar">
+                <button id="home" class="icon-btn" aria-label="ホーム" title="ホーム">
+                    <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg>
+                </button>
+                <span id="mode-info" class="mode-info"></span>
+                <button type="button" id="open-log" class="icon-btn" aria-label="履歴" title="履歴"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg></button>
+                <button type="button" id="hint" class="icon-btn" aria-label="ヒント" title="おすすめの手"><svg class="line-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/></svg></button>
+                <button type="button" class="icon-btn sound-toggle" aria-pressed="true" aria-label="サウンド" title="サウンド"><svg class="line-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/><path class="sound-off" d="M3 3l18 18"/></svg></button>
+                <button id="open-help-game" class="icon-btn" aria-label="遊び方" title="遊び方">
+                    <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17.2v.1"/></svg>
+                </button>
+                <a class="icon-btn feedback-link" href="../feedback/?game=indian-poker" target="_blank" rel="noopener" aria-label="要望・不具合" title="要望・不具合"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-7 12h-2v-2h2v2zm0-4h-2V6h2v4z"/></svg></a>
+            </div>
+            <div id="seats" class="seats"></div>
+            <div id="table" class="table">
+                <div class="pot-line"><span id="pot" class="pot"></span><span id="street" class="street"></span></div>
+                                <div id="window" class="window" hidden><i></i></div>
+                <div id="message" class="message"></div>
+            </div>
+            <div id="me" class="me"></div>
+            <div id="hole" class="hole">
+                <div id="hole-cards" class="hole-cards"></div>
+                <div id="hand-info" class="hand-info"></div>
+            </div>
+            <div id="advice" class="advice" hidden></div>
+            <div id="raise-panel" class="raise-panel" hidden>
+                <div class="presets" id="presets"></div>
+                <div class="slider-row">
+                    <button type="button" class="step-btn" data-step="-1" aria-label="少なく">−</button>
+                    <input id="raise-range" type="range" min="0" max="100" step="1" value="0" aria-label="上げる額">
+                    <button type="button" class="step-btn" data-step="1" aria-label="多く">＋</button>
+                </div>
+            </div>
+            <div id="actions" class="actions"></div>
+        </section>
+    </main>
+
+    <!-- 結果 -->
+    <dialog id="result" class="sheet">
+        <h2 id="result-title" tabindex="-1" autofocus></h2>
+        <p id="result-note" class="muted note"></p>
+        <ol id="result-list" class="result-list"></ol>
+        <div class="buttons">
+            <button id="again" class="btn primary">もう一度</button>
+            <button id="result-home" class="btn secondary">ホーム</button>
+        </div>
+    </dialog>
+
+    <!-- 履歴 -->
+    <dialog id="log-dialog" class="sheet">
+        <h2 tabindex="-1" autofocus>履歴</h2>
+        <ol id="log" class="log-list"></ol>
+        <div class="buttons"><button class="btn secondary close">閉じる</button></div>
+    </dialog>
+
+    <!-- 遊び方 -->
+    <dialog id="help" class="sheet help">
+        <div class="help-body" data-help-tabs>
+            <h2 tabindex="-1" autofocus>遊び方</h2>
+            <h3>目的</h3>
+            <p>配られた<strong>1枚の数字札</strong>を、<strong>自分には見えないように額に付けて</strong>勝負します。<strong>ほかの人の札は見える</strong>ので、その札と、みんなの賭け方から、自分の札の強さを読みます。決めた回数（10・20・30ラウンド）が終わったとき、<strong>チップがいちばん多い人</strong>の勝ちです。</p>
+            <div data-pic="goal"></div>
+            <p>最初は全員が100チップです。チップがなくなった人は脱落し、1人を除いて全員が脱落したら、そこで終わります。</p>
+            <h3>1ラウンドの流れ</h3>
+            <p>ラウンドごとに、全員が<strong>アンティ</strong>（参加費）を出して、札が1枚ずつ配られます。</p>
+            <div data-pic="flow"></div>
+            <p>ボタン（D）の左の人から順に賭けます。賭けが終わったら、残った人が札を開き、<strong>いちばん強い札</strong>の人がポット（みんなが賭けたチップ）をもらいます。アンティは、5ラウンドごとに上がります（5 → 10 → 15 → 20 → 30 → 50）。ボタンは、ラウンドごとに1つ左へ回ります。</p>
+            <h3>札の強さ</h3>
+            <p>札は A・2〜10・J・Q・K（スートなし。各数字が4枚）です。<strong>2 がいちばん弱く、A がいちばん強い</strong>（2 &lt; 3 &lt; … &lt; K &lt; A）。同じ数字は引き分けで、ポットを分けます。</p>
+            <div data-pic="power"></div>
+            <h3>賭け方</h3>
+            <p>自分の番に、次の中から選びます。上限はありません（ノーリミット）。</p>
+            <div data-pic="actions"></div>
+            <p><strong>フォールド</strong>：降りる（それまでに出したチップは戻りません）。<strong>チェック</strong>：払うものがないときの「パス」。<strong>コール</strong>：今の額に合わせる。<strong>ベット／レイズ</strong>：額を上げる（今の額より大きく、直前の上げ幅以上。最低額はスライダーの左端）。<strong>オールイン</strong>：持っているチップを全部出す。</p>
+            <p>だれかが上げたら、ほかの全員に返事の番が回ります。全員が合わせる（か降りる）と、札を開きます。ほかの全員が降りたら、残った1人がポットをもらいます（このときも、全員の札を開きます）。</p>
+            <h3>自分の札を読む</h3>
+            <p>自分の札は見えませんが、<strong>ほかの人には見えています</strong>。つまり、ほかの人の賭け方は、「その人の目に映る札（あなたの札を含む）」を教えてくれます。</p>
+            <div data-pic="read"></div>
+            <p>強く賭けてくる人は、見えている札が弱いのかもしれません。逆に、あっさり降りる人がいたら、自分の札が強いのかもしれません。もちろん、ブラフ（はったり）もあります。</p>
+            <h3>札を開く・ポット</h3>
+            <p>最後の賭けが終わったら、残った人の札を開きます。降りた人の札も開き、自分の札が何だったかがわかります。</p>
+            <div data-pic="showdown"></div>
+            <p>オールインの人がいて、ほかの人の賭け金のほうが多いときは、<strong>サイドポット</strong>に分けます。オールインの人は、自分が賭けた額までのポットだけを争えます。アンティが払えないときも、持っているチップを全部出して、その額までを争います。</p>
+            <div data-pic="sidepot"></div>
+            <h3>終わり</h3>
+            <p>決めたラウンド数が終わるか、1人以外のチップがなくなったら終わりです。チップがなくなった人は脱落します。チップがいちばん多い人の勝ちです。</p>
+            <div data-pic="end"></div>
+            <h3>操作</h3>
+            <p>自分の番に、「フォールド」「チェック／コール」「ベット／レイズ」を押します。上げる額は、スライダーと、「最小・½・¾・ポット・オールイン」のボタンで選びます。</p>
+            <p>ラウンドの結果が出たら、「次のラウンドへ」を押します（オンラインでは、全員が押すか、時間が来ると進みます。持ち時間は25秒で、時間切れはチェックか、フォールドになります）。</p>
+            <p>画面の「札の読み」は、見えている札とこれまでの賭け方から、<strong>あなたの札が勝てる確率の目安</strong>と、<strong>札ごとの見込み</strong>（左が弱い札・右が強い札）を出します。はじめの設定で出さないこともできます。ヒント（電球）は、おすすめの動きを教えます。</p>
+            <p>オンライン対戦でも、自分の札は、ラウンドが終わるまで、サーバーからあなたには送られません。</p>
+        </div>
+        <div class="buttons"><button class="btn secondary close">閉じる</button></div>
+    </dialog>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+    <script type="module" src="./js/music.js"></script>
+    <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/help-tabs/help-tabs.js"></script>
+</body>
+</html>
