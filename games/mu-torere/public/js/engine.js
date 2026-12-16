@@ -1,0 +1,221 @@
+/**
+ * CPU の読みの部品（DOM に依存しない）
+ * 盤は長さ9の配列（0 なし／1 白／2 黒。8 が中央）。手の符号：(from << 4) | to
+ *
+ * - 完全に読む（solve）：盤の形は少ない（駒は白4・黒4・空き1。最大 630 通り×手番）ので、起こりうる局面をすべて数え上げ、
+ *   終わりから逆にたどって、すべての局面の勝ち・負け・引き分け（と、終わりまでの手数）を求める。
+ *   ここでの引き分けは「どちらも負けを避けて、いつまでも続けられる」局面
+ * - 浅く読む（search）：深さを決めたネガマックス（アルファベータ法）。動ける手の数の差を点にする。時間ではなく局面の数で打ち切る
+ */
+
+import { CELLS, moveList, other } from './rules.js';
+
+export const WIN = 100000;
+
+const code = (from, to) => (from << 4) | to;
+export const decode = (c) => ({ from: c >> 4, to: c & 15 });
+
+// color の手の符号の一覧
+export function generate(board, color) {
+    return moveList(board, color).map(m => code(m.from, m.to));
+}
+
+// 手を打った盤（新しい配列）
+export function applied(board, color, c) {
+    const { from, to } = decode(c);
+    const next = board.slice();
+    next[from] = 0;
+    next[to] = color;
+    return next;
+}
+
+const keyOf = (board, color) => `${board.join('')}${color}`;
+
+// ---- 完全に読む ----
+
+let table = null;
+
+/**
+ * 局面（盤と手番）ごとの結果の表：Map<キー, { v, d }>
+ * v：手番の人から見て 1 勝ち・-1 負け・0 引き分け。d：終わるまでの手数（勝ち・負けのとき。勝つ側は最短・負ける側は最長）
+ * 最初の並びから起こりうる局面だけを数える（実際の対局はすべてここに入る）
+ */
+export function solved() {
+    if (table) return table;
+    const succ = new Map();     // キー → 次の局面のキーの一覧（手番の人の手ごと）
+    const states = new Map();   // キー → { board, color }
+    const queue = [];
+    const start = [1, 1, 1, 1, 2, 2, 2, 2, 0];
+    const startKey = keyOf(start, 1);
+    states.set(startKey, { board: start, color: 1 });
+    queue.push(startKey);
+    for (let i = 0; i < queue.length; i++) {
+        const key = queue[i];
+        const { board, color } = states.get(key);
+        const list = generate(board, color).map(c => {
+            const next = applied(board, color, c);
+            const nk = keyOf(next, other(color));
+            if (!states.has(nk)) {
+                states.set(nk, { board: next, color: other(color) });
+                queue.push(nk);
+            }
+            return nk;
+        });
+        succ.set(key, list);
+    }
+    const result = new Map();
+    // 動かせない局面は負け（0 手で終わり）
+    for (const [key, list] of succ) if (!list.length) result.set(key, { v: -1, d: 0 });
+    // 手数の短い順に確定させる。あるラウンドでは、前のラウンドまでに確定した局面だけを使う
+    for (let round = 1; ; round++) {
+        const found = [];
+        for (const [key, list] of succ) {
+            if (result.has(key)) continue;
+            const kids = list.map(k => result.get(k));
+            const winKids = kids.filter(r => r && r.v === -1);
+            if (winKids.length) {
+                found.push([key, { v: 1, d: 1 + Math.min(...winKids.map(r => r.d)) }]);
+            } else if (kids.every(r => r && r.v === 1)) {
+                found.push([key, { v: -1, d: 1 + Math.max(...kids.map(r => r.d)) }]);
+            }
+        }
+        if (!found.length) break;
+        found.forEach(([key, r]) => result.set(key, r));
+    }
+    for (const key of succ.keys()) if (!result.has(key)) result.set(key, { v: 0, d: 0 });
+    table = result;
+    return table;
+}
+
+// 手番 color の局面の結果（起こりえない局面は、読み切れないので null）
+export const resultOf = (board, color) => solved().get(keyOf(board, color)) ?? null;
+
+// 引き分けの局面で、相手がまちがえる見込みを数える深さ（手数）
+const TRAP_DEPTH = 10;
+// 相手が先まで見えている手数（これより短く負ける手は避けるものとして数える）
+const OPP_SIGHT = 1;
+const trapMemo = new Map();
+
+/**
+ * 引き分けの局面の見込み（me から見て -1〜1）：自分は、負けにならない手の中で最も見込みの高い手を指し、
+ * 相手は、合法手を同じ確率で指すものとして平均する（相手のまちがえを待つ読み）。勝ち負けが決まった局面は、そのとおりの値
+ */
+function expectation(board, mover, me, depth) {
+    const r = resultOf(board, mover);
+    if (r && r.v !== 0) return (r.v === 1) === (mover === me) ? 1 : -1;
+    if (depth === 0) return 0;
+    const key = `${keyOf(board, mover)}${me}${depth}`;
+    const known = trapMemo.get(key);
+    if (known !== undefined) return known;
+    const list = generate(board, mover);
+    let value;
+    if (!list.length) value = mover === me ? -1 : 1;
+    else {
+        let moves = list;
+        if (mover !== me) {
+            // 相手は浅く読む人として、すぐ（OPP_SIGHT 手以内に）負けになる手は避けるものとして数える
+            const safe = list.filter(c => {
+                const r = resultOf(applied(board, mover, c), me);
+                return !(r && r.v === 1 && r.d <= OPP_SIGHT);
+            });
+            if (safe.length) moves = safe;
+        }
+        const kids = moves.map(c => expectation(applied(board, mover, c), other(mover), me, depth - 1));
+        value = mover === me ? Math.max(...kids) : kids.reduce((x, y) => x + y, 0) / kids.length;
+    }
+    trapMemo.set(key, value);
+    return value;
+}
+
+/**
+ * 完全に読んだ、根の手それぞれの点（手番の人から見て）
+ * 勝ち：WIN - 手数（早いほど高い）／負け：-WIN + 手数（遅いほど高い）／引き分け：相手がまちがえやすい手ほど高い（-1000〜1000）
+ */
+function exactScores(board, color, roots) {
+    const foe = other(color);
+    return roots.map(c => {
+        const next = applied(board, color, c);
+        const r = resultOf(next, foe);
+        if (!r) return { code: c, score: 0 };
+        if (r.v === -1) return { code: c, score: WIN - (r.d + 1) };
+        if (r.v === 1) return { code: c, score: -WIN + (r.d + 1) };
+        return { code: c, score: Math.round(1000 * expectation(next, foe, color, TRAP_DEPTH)) };
+    });
+}
+
+// ---- 浅く読む ----
+
+const ABORT = Symbol('abort');
+
+// color の動かせる手の数
+const mobility = (board, color) => moveList(board, color).length;
+
+// 手番 me から見た局面の点：動かせる手の数の差
+export function evaluate(board, me) {
+    return 10 * (mobility(board, me) - mobility(board, other(me)));
+}
+
+class Searcher {
+    constructor(limit) {
+        this.nodes = 0;
+        this.limit = limit;
+    }
+
+    tick() {
+        if (++this.nodes > this.limit) throw ABORT;
+    }
+
+    // color の番の局面を depth 手読む
+    nega(board, depth, color, alpha, beta, ply) {
+        this.tick();
+        const list = generate(board, color);
+        if (!list.length) return -WIN + ply; // 動かせない（負け）
+        if (depth === 0) return evaluate(board, color);
+        const foe = other(color);
+        let best = -Infinity;
+        for (const c of list) {
+            const v = -this.nega(applied(board, color, c), depth - 1, foe, -beta, -alpha, ply + 1);
+            if (v > best) best = v;
+            if (v > alpha) alpha = v;
+            if (alpha >= beta) break;
+        }
+        return best;
+    }
+}
+
+function searchScores(board, color, roots, { depth, maxDepth, nodeLimit }) {
+    const foe = other(color);
+    const s = new Searcher(Infinity);
+    let scored = roots.map(c => ({ code: c, score: 0 }));
+    let reached = 0;
+    for (let d = 1; d <= (maxDepth ?? depth); d++) {
+        s.limit = d > depth ? (nodeLimit ?? Infinity) : Infinity;
+        if (d <= depth) s.nodes = 0;
+        try {
+            // 根は、すべての手を同じ窓で読む（雑音を足して選ぶので、同点の差も要る）
+            scored = scored.map(({ code: c }) => ({ code: c, score: -s.nega(applied(board, color, c), d - 1, foe, -Infinity, Infinity, 1) }));
+            reached = d;
+        } catch (error) {
+            if (error !== ABORT) throw error;
+            break;
+        }
+        if (scored.some(x => x.score > WIN / 2) || scored.every(x => x.score < -WIN / 2)) break;
+    }
+    return { scored, depth: reached, nodes: s.nodes };
+}
+
+/**
+ * 根の手それぞれの点
+ * position：{ board（長さ9）, color（手番の色） }
+ * opt：{ exact: true }（完全に読む）か { depth, maxDepth, nodeLimit }（浅く読む）
+ * 戻り値：{ scored: [{ code, score }], depth, nodes }
+ */
+export function analyze(position, opt) {
+    const { board, color } = position;
+    const roots = generate(board, color);
+    if (!roots.length) return { scored: [], depth: 0, nodes: 0 };
+    if (opt.exact && resultOf(board, color)) return { scored: exactScores(board, color, roots), depth: Infinity, nodes: 0 };
+    return searchScores(board, color, roots, opt.exact ? { depth: 12 } : opt);
+}
+
+export { CELLS };

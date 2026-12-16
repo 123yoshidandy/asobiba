@@ -1,0 +1,19 @@
+{
+    "name": "ムトレレ",
+    "short_name": "ムトレレ",
+    "description": "ニュージーランドのマオリに伝わる、星形の盤の2人用ゲーム、ムトレレ。相手の駒を動けなくしたら勝ち。CPU とも、2人で1台でも遊べます",
+    "lang": "ja",
+    "start_url": "./",
+    "scope": "./",
+    "display": "fullscreen",
+    "display_override": ["fullscreen", "standalone"],
+    "orientation": "any",
+    "background_color": "#0d1f24",
+    "theme_color": "#0d1f24",
+    "icons": [
+        { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+        { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+        { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+        { "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+    ]
+}
