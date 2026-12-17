@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#1c3a2c">
+    <title>スカート</title>
+    <link rel="icon" href="favicon.svg" type="image/svg+xml">
+    <link rel="icon" href="favicon.png" type="image/png" sizes="64x64">
+    <link rel="apple-touch-icon" href="apple-touch-icon.png">
+    <link rel="manifest" href="manifest.webmanifest">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black">
+    <meta name="apple-mobile-web-app-title" content="スカート">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800&display=swap">
+    <link rel="stylesheet" href="./css/style.css">
+</head>
+<body>
+    <div id="symbols"></div>
+    <main id="app">
+        <!-- タイトル画面 -->
+        <section id="screen-title" class="screen">
+            <div class="title-art" id="title-art" aria-hidden="true"></div>
+            <h1 class="logo">Skat</h1>
+            <p class="subtitle">スカート</p>
+            <div class="setup">
+                <div class="row"><span class="row-label">CPU</span>
+                    <div class="segment" id="level" role="radiogroup" aria-label="CPU の強さ"></div>
+                </div>
+                <div class="row"><span class="row-label">ゲーム数</span>
+                    <div class="segment" id="rounds" role="radiogroup" aria-label="ゲーム数"></div>
+                </div>
+                <div class="buttons">
+                    <button id="start" class="btn primary">ゲーム開始</button>
+                    <button id="resume" class="btn secondary" hidden>続きから</button>
+                    <!-- オンライン対戦の接続先がないとき（デプロイ前の公開ページ）は隠す -->
+                    <button type="button" id="online-button" class="btn secondary" hidden>オンラインで遊ぶ</button>
+                </div>
+                <div class="title-links">
+                    <button id="open-help-title" class="icon-btn" aria-label="遊び方" title="遊び方"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.2 9a2.8 2.8 0 0 1 5.5.8c0 1.8-2.7 2.2-2.7 3.7"/><path d="M12 16.5h.01"/></svg></button>
+                    <button type="button" class="icon-btn sound-toggle" aria-pressed="true" aria-label="サウンド" title="サウンド"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/><path class="sound-off" d="M3 3l18 18"/></svg></button>
+                    <a class="icon-btn portal-link" href="../" aria-label="ゲーム一覧" title="ゲーム一覧"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></a>
+                    <a class="icon-btn feedback-link" href="../feedback/?game=skat" target="_blank" rel="noopener" aria-label="要望・不具合" title="要望・不具合"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-7 12h-2v-2h2v2zm0-4h-2V6h2v4z"/></svg></a>
+                </div>
+            </div>
+        </section>
+
+        <!-- ゲーム画面 -->
+        <section id="screen-game" class="screen" hidden>
+            <div class="topbar">
+                <button id="home" class="icon-btn" aria-label="ホーム" title="ホーム">
+                    <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg>
+                </button>
+                <span id="round-info" class="round-info"></span>
+                <button type="button" id="hint" class="icon-btn" aria-label="ヒント" title="おすすめの手"><svg class="line-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/></svg></button>
+                <button type="button" class="icon-btn sound-toggle" aria-pressed="true" aria-label="サウンド" title="サウンド"><svg class="line-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/><path class="sound-off" d="M3 3l18 18"/></svg></button>
+                <button id="open-help-game" class="icon-btn" aria-label="遊び方" title="遊び方">
+                    <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17.2v.1"/></svg>
+                </button>
+                <a class="icon-btn feedback-link" href="../feedback/?game=skat" target="_blank" rel="noopener" aria-label="要望・不具合" title="要望・不具合"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-7 12h-2v-2h2v2zm0-4h-2V6h2v4z"/></svg></a>
+            </div>
+            <div id="note" class="note"></div>
+            <div id="table" class="table">
+                <div class="seat seat-left" data-pos="left"></div>
+                <div class="seat seat-right" data-pos="right"></div>
+                <div id="trick" class="trick"></div>
+            </div>
+            <div id="me" class="me"></div>
+            <div id="hand" class="hand"></div>
+            <div id="actions" class="actions"></div>
+        </section>
+    </main>
+
+    <!-- ゲームの結果 -->
+    <dialog id="round-result" class="sheet">
+        <h2 id="round-title" tabindex="-1" autofocus></h2>
+        <div id="round-body" class="round-body"></div>
+        <ol id="round-list" class="result-list"></ol>
+        <div class="buttons"><button id="next-round" class="btn primary">次へ</button></div>
+    </dialog>
+
+    <!-- 最後の結果 -->
+    <dialog id="result" class="sheet">
+        <h2 id="result-title" tabindex="-1" autofocus></h2>
+        <ol id="result-list" class="result-list"></ol>
+        <div class="buttons">
+            <button id="again" class="btn primary">もう一度</button>
+            <button id="result-home" class="btn secondary">ホーム</button>
+        </div>
+    </dialog>
+
+    <!-- ゲームを選ぶ（宣言者） -->
+    <dialog id="game-dialog" class="sheet">
+        <h2 id="game-title" tabindex="-1" autofocus>ゲームを選ぶ</h2>
+        <p id="game-sub" class="muted note"></p>
+        <div id="game-options" class="game-options"></div>
+        <div class="buttons"><button class="btn secondary close">戻る</button></div>
+    </dialog>
+
+    <!-- 遊び方 -->
+    <dialog id="help" class="sheet help">
+        <div class="help-body" data-help-tabs>
+            <h2 tabindex="-1" autofocus>遊び方</h2>
+            <h3 data-tab="目的">目的</h3>
+            <p>スカートは、3人で遊ぶドイツ生まれのトランプです。1回のゲームごとに、<strong>宣言者（1人）</strong>と<strong>守り（2人）</strong>に分かれて戦います。宣言者は、取った札の点が<strong>61点以上</strong>なら勝ち。2人の守りは、組んで宣言者の邪魔をします。決めた回数のゲームを遊んで、合計の点が一番高い人の勝ちです。</p>
+            <div data-pic="deal"></div>
+            <h3 data-tab="目的">札の点</h3>
+            <p>札には点があります。<strong>A は11点・10は10点・K は4点・Q は3点・J は2点</strong>、9・8・7は0点です。全部で120点なので、61点を取れば過半数です。</p>
+            <div data-pic="points"></div>
+            <h3 data-tab="ビッド">ビッド（宣言者を決める）</h3>
+            <p>だれが宣言者になるかを、<strong>ビッド</strong>で決めます。ビッドは「これだけの値のゲームを、自分がやる」という約束です。値は 18・20・22・23・24・27・30… と決まった並びで上がります。</p>
+            <p>配った人の次の人が「先手」です。まず「中手」（その次の人）が値を言い、先手が<strong>「はい」</strong>（その値でも続ける）か<strong>「パス」</strong>（降りる）を答えます。続けるなら、中手がさらに上げるか、パスします。降りずに残った人が、最後に配った人と同じことをして、勝ち残った1人が宣言者です。</p>
+            <div data-pic="bid"></div>
+            <p>値は自分の約束なので、<strong>高く言いすぎると負けます</strong>（得点のところで説明します）。自信がなければ、パスして守りに回りましょう。全員がパスしたときは、先手が18でやるか、そのゲームは流れます（0点）。</p>
+            <h3 data-tab="ゲーム">スカートと、ゲームの種類</h3>
+            <p>宣言者になったら、伏せてある<strong>スカート</strong>の2枚を拾って手札に入れ（12枚）、いらない2枚を捨てます。捨てた札の点は宣言者のものになるので、点の高い札を捨てるのも作戦です。拾わずにそのまま遊ぶ<strong>ハンド</strong>もあり、倍率が1つ増えます（中身が分からないので、強い手札向き）。</p>
+            <div data-pic="skat"></div>
+            <p>そのあと、遊ぶゲームを決めます。</p>
+            <p>・<strong>クラブ・スペード・ハート・ダイヤ</strong>：4枚のジャックと、選んだスートの札が切り札<br>・<strong>グランド</strong>：4枚のジャックだけが切り札<br>・<strong>ヌル</strong>：切り札なし。宣言者は<strong>1回もトリックを取らなければ勝ち</strong>（1回でも取ると負け。ヌルでは、ジャックが特別ではなく、7・8・9・10・J・Q・K・A の順に強くなります）</p>
+            <div data-pic="trump"></div>
+            <h3 data-tab="出し方">札の出し方（トリック）</h3>
+            <p>先手の人から時計回りに1枚ずつ出し、3枚そろったら<strong>1回のトリック</strong>です。最初に出されたスートを持っていれば、それを出します（<strong>ジャックは、切り札のスートとして数えます</strong>）。持っていなければ何を出してもよく、切り札を出せばトリックを取れます。一番強い札を出した人が3枚を取り、次の最初の1枚を出します。10回で終わります。</p>
+            <div data-pic="trick"></div>
+            <h3 data-tab="得点">ゲームの値と、勝ち負け</h3>
+            <p>ゲームの値は<strong>基本の点 × 倍率</strong>です。基本の点は、ダイヤ9・ハート10・スペード11・クラブ12・グランド24。倍率は、宣言者の上のジャックで決まります（<strong>ミット／オーネ</strong>）。</p>
+            <div data-pic="value"></div>
+            <p>勝つと、その値がもらえます。負けると、<strong>値の2倍</strong>が引かれます。取った点が<strong>90点以上</strong>で勝つ（負けたときは30点以下）と<strong>シュナイダー</strong>、全部のトリックを取る（1回も取れない）と<strong>シュヴァルツ</strong>で、倍率がそれぞれ1つ増えます。守りの2人には点は入りません。</p>
+            <p>ビッドした値に、ゲームの値が届かないと、点が足りていても負けです（<strong>ビッド超過</strong>）。ヌルは、23（ハンドは35）で決まっています。</p>
+            <div data-pic="result"></div>
+            <h3 data-tab="操作">操作</h3>
+            <p>ビッドは、値を選んで「ビッド」か「パス」。答えるときは「はい」か「パス」を押します。スカートを拾ったら、捨てる2枚を押して選び、「ゲームを選ぶ」で遊ぶゲームを決めます。札を出すときは、押して選び、もう一度押すか「出す」で出します。出せない札は暗くなり、押すと理由が出ます。電球ボタンで、おすすめの手が出ます（ローカル対戦のみ）。</p>
+        </div>
+        <div class="buttons"><button class="btn secondary close">閉じる</button></div>
+    </dialog>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+    <script type="module" src="./js/music.js"></script>
+    <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/help-tabs/help-tabs.js"></script>
+</body>
+</html>

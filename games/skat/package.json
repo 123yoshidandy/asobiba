@@ -1,0 +1,32 @@
+{
+  "name": "skat",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "cpu-match": "node scripts/cpu-match.mjs"
+  },
+  "portal": {
+    "original": "Skat",
+    "genres": [
+      "カードゲーム"
+    ],
+    "players": [
+      3
+    ],
+    "minutes": [
+      20,
+      40
+    ],
+    "weight": 3
+  },
+  "dependencies": {
+    "netplay-kit": "*"
+  },
+  "standards": {
+    "skip": {
+      "undo": "相手の手札とスカートが隠れていて、1手戻して見直すと有利になる（相手の札やスカートを見てから選び直せる）"
+    }
+  }
+}
