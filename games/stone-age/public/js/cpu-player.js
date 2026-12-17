@@ -7,7 +7,7 @@
  * - 1人で使う場所（文明カード・建物・畑・道具作り・小屋）に、見合う価値があれば先に置く
  * - なければ、食べさせる分の食料が足りないときは狩り場、足りていれば資源の場所に残りを置く
  * - 行動は、道具作り → 畑 → 小屋 → 道具のカード → サイコロの場所 → 建物 → 文明カードの順に使う
- * つよい：ふつうの見積もりに加えて、食べさせる備えと建物・文明カードの点をより細かく見る
+ * つよい：ふつうの見積もりに加えて、畑と小屋（人を増やす）を高く見て早く取り、1人で使う場所を低い見込みでも先に押さえる（TUNING）
  * やさしい：置く場所と人数、行動の順を、ほとんど無作為に選ぶ（約15%だけ見積もる）。道具はあるだけ使い、食料の備えも甘い
  */
 
@@ -33,6 +33,13 @@ const GATHER_RESOURCE = { forest: 'wood', clay: 'clay', quarry: 'stone', river: 
 // これ以上持っている資源は、使い道が少ない（終わりの1点に近い）と見る
 const PLENTY = 8;
 const worth = (res, r) => (res[r] >= PLENTY ? 1.1 : UNIT[r]);
+
+// ふつう・つよいの調整値（やさしいはふつうの値）
+// agri：畑の値打ちの倍率／hut：小屋の倍率／threshold：1人で使う場所に先に置く価値の下限／buildPay：建物で払う資源の重み／needMul・needCap：見えている建物に足りない資源の上乗せ／civBonus：文明カードを買う判断の上乗せ
+export const TUNING = {
+    normal: { agri: 1.0, hut: 1, threshold: 2.5, buildPay: 0.55, needMul: 0.75, needCap: 1.5, civBonus: 0 },
+    strong: { agri: 2.2, hut: 2.2, threshold: 1.2, buildPay: 0.4, needMul: 1.5, needCap: 3.5, civBonus: 1 }
+};
 
 // ---- 迷い（ゲームの乱数を使わない） ----
 
@@ -124,7 +131,7 @@ function makeContext(view, level) {
     const mults = multiplierCounts(p.cards);
     // ふつうは20ラウンドもかからない。長引いたら、払えるカードと建物は必ず取って終わらせる
     const hurry = view.round > 30;
-    return { view, seat, p, level, rounds, mults, easy: level === 'easy', strong: level === 'strong', hurry };
+    return { view, seat, p, level, rounds, mults, easy: level === 'easy', strong: level === 'strong', tune: TUNING[level === 'strong' ? 'strong' : 'normal'], hurry };
 }
 
 // 食料の価値：この先の食べさせる分に足りないうちは高い
@@ -145,8 +152,8 @@ const toolValue = (ctx) => {
     if (p.tools.length >= MAX_TOOL_TILES && Math.min(...p.tools) >= MAX_TOOL_VALUE) return 0;
     return ctx.rounds * 0.8 + ctx.mults.toolmaker;
 };
-const agriValue = (ctx) => (ctx.p.agri >= MAX_AGRI ? 0 : ctx.rounds * (ctx.strong ? 2.2 : 1.0) + ctx.mults.farmer);
-const hutValue = (ctx) => (ctx.p.people >= MAX_PEOPLE ? 0 : (Math.max(0, ctx.rounds - 1) * 1.6 - ctx.rounds * 0.6) * (ctx.strong ? 0.8 : 1) + ctx.mults.shaman);
+const agriValue = (ctx) => (ctx.p.agri >= MAX_AGRI ? 0 : ctx.rounds * ctx.tune.agri + ctx.mults.farmer);
+const hutValue = (ctx) => (ctx.p.people >= MAX_PEOPLE ? 0 : (Math.max(0, ctx.rounds - 1) * 1.6 - ctx.rounds * 0.6) * ctx.tune.hut + ctx.mults.shaman);
 
 // 文明カードの下半分の価値
 function bottomValue(ctx, card) {
@@ -242,7 +249,7 @@ function buildingValue(ctx, building, res = ctx.p.res) {
     const pay = bestBuildingPay(building, res);
     if (!pay) return null;
     const points = buildingPoints(building, pay);
-    return points - payValue(pay, res) * (ctx.strong ? 0.4 : 0.55) + ctx.mults.builder + 1;
+    return points - payValue(pay, res) * ctx.tune.buildPay + ctx.mults.builder + 1;
 }
 
 // ---- 置く ----
@@ -266,7 +273,7 @@ function choosePlacement(ctx) {
         singles.push({ place, count, value: value + (easy ? (noise(view, seat, k) - 0.5) * 12 : 0) });
     });
     singles.sort((a, b) => b.value - a.value);
-    const threshold = ctx.hurry ? -Infinity : easy ? 2 : ctx.strong ? 1.2 : 2.5;
+    const threshold = ctx.hurry ? -Infinity : easy ? 2 : ctx.tune.threshold;
     if (singles.length && singles[0].value >= threshold) return { type: 'place', place: singles[0].place, count: singles[0].count };
 
     const can = (place, count) => legal.some(l => l.place === place && l.count === count);
@@ -294,7 +301,7 @@ function choosePlacement(ctx) {
             const div = GATHER[spot].divisor;
             const count = Math.min(max, p.available);
             const units = Math.max(0, (3.5 * count + tools - (div - 1) / 2) / div);
-            const value = units * (worth(p.res, r) + (ctx.strong ? Math.min(3.5, needs[r] * 1.5) : Math.min(1.5, needs[r] * 0.75))) / count;
+            const value = units * (worth(p.res, r) + Math.min(ctx.tune.needCap, needs[r] * ctx.tune.needMul)) / count;
             if (!best || value > best.value) best = { spot, count, value };
         });
         const huntPer = foodValue(ctx, 1.75 * p.available) / Math.max(1, p.available);
@@ -432,7 +439,7 @@ function choosePayCiv(ctx, pending) {
     const card = CIV_CARDS[view.civSlots[pending.slot]];
     const pay = cheapestPay(p.res, pending.cost, reserveForBuildings(ctx));
     if (!pay) return { type: 'decline' };
-    const gain = cardValue(ctx, card) - payValue(pay, p.res) * 0.8 + (easy ? 2 : ctx.strong ? 1 : 0);
+    const gain = cardValue(ctx, card) - payValue(pay, p.res) * 0.8 + (easy ? 2 : ctx.tune.civBonus);
     return gain >= 0 || ctx.hurry ? { type: 'pay', pay } : { type: 'decline' };
 }
 
