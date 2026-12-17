@@ -94,6 +94,13 @@ describe('そのほか', () => {
         expect(outcomeFromWinners([], 0, 2)).toBeNull();
     });
 
+    it('手元のページか（localhost・127.0.0.1・file: だけ。公開先は違う）', async () => {
+        const { default: NetplayClient } = await import('../client/netplay-client.mjs');
+        const check = (href) => { globalThis.location = new URL(href); return NetplayClient.isLocalPage(); };
+        expect([check('http://localhost:5000/'), check('http://127.0.0.1/'), check('file:///a/index.html')]).toEqual([true, true, true]);
+        expect(check('https://example.github.io/azul/')).toBe(false);
+    });
+
     it('記録の API の場所：公開したページは配備先、?stats= と手元の ?server= を優先する', () => {
         expect(resolveStatsUrl({ deployed: 'https://api.example' })).toBe('https://api.example');
         expect(resolveStatsUrl({ deployed: '' })).toBeNull();

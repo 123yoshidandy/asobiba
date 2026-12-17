@@ -36,7 +36,7 @@ export function resolveOnlineServerUrl({ game, deployed = '', local = LOCAL_SERV
     if (typeof location === 'undefined') return deployed ? withGame(deployed, game) : null;
     const override = new URLSearchParams(location.search).get('server');
     if (override) return withGame(override, game);
-    if (['localhost', '127.0.0.1'].includes(location.hostname) || location.protocol === 'file:') return withGame(local, game);
+    if (NetplayClient.isLocalPage()) return withGame(local, game);
     return deployed ? withGame(deployed, game) : null;
 }
 
@@ -48,8 +48,7 @@ export const DEPLOYED_URL_MODULE = '../../../online-url.js';
 
 export async function loadDeployedServerUrl(specifier = DEPLOYED_URL_MODULE) {
     if (typeof location === 'undefined') return '';
-    const local = ['localhost', '127.0.0.1'].includes(location.hostname) || location.protocol === 'file:';
-    if (local || new URLSearchParams(location.search).get('server')) return '';
+    if (NetplayClient.isLocalPage() || new URLSearchParams(location.search).get('server')) return '';
     try {
         await import(/* @vite-ignore */ specifier);
     } catch {

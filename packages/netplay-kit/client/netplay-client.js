@@ -81,12 +81,17 @@
             return new RegExp(`^\\d{${NetplayClient.ROOM_CODE_LENGTH}}$`).test(String(code ?? '').trim());
         }
 
+        // 手元のページか（localhost・127.0.0.1・file:）。接続先を決める画面側の部品は、みなこの判定を使う
+        static isLocalPage() {
+            return typeof location !== 'undefined' && ['localhost', '127.0.0.1'].includes(location.hostname) || location.protocol === 'file:';
+        }
+
         // ?server=wss://... で接続先を変えられる。手元（localhost）で開いたときはテスト用サーバーにつなぐ
         static resolveServerUrl({ deployed, local = 'ws://localhost:8787' }) {
             if (typeof location === 'undefined') return deployed;
             const override = new URLSearchParams(location.search).get('server');
             if (override) return override;
-            if (['localhost', '127.0.0.1'].includes(location.hostname) || location.protocol === 'file:') return local;
+            if (NetplayClient.isLocalPage()) return local;
             return deployed;
         }
 

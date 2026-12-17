@@ -12,6 +12,8 @@
  *   ログインしていなければ何もしない。id は同じ対戦なら同じになるもの（シードなど）にする
  */
 
+import NetplayClient from './netplay-client.mjs';
+
 export const NAME_KEY = 'netplay.name';
 const QUEUE_KEY = 'netplay.statsQueue';
 const LOCAL_STATS_URL = 'http://localhost:8787';
@@ -43,7 +45,7 @@ export function resolveStatsUrl({ deployed = DEPLOYED_STATS_URL, local = LOCAL_S
         const url = new URL(server);
         if (['localhost', '127.0.0.1'].includes(url.hostname)) return `http://${url.host}`;
     }
-    if (['localhost', '127.0.0.1'].includes(location.hostname) || location.protocol === 'file:') return local;
+    if (NetplayClient.isLocalPage()) return local;
     return deployed || null;
 }
 
