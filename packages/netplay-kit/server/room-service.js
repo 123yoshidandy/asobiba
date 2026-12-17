@@ -372,6 +372,8 @@ export class RoomService {
 
         let seat = token ? room.players.findIndex(player => player.token === token && !player.left) : -1;
         const watcher = seat < 0 && token ? this.spectatorsOf(room).find(spectator => spectator.token === token) : null;
+        // token だけで（名前なしで）入り直そうとして合う席も観戦者もないときは、期限切れで番号が使い回された別の部屋。他人の部屋に入れない
+        if (!watcher && seat < 0 && token && !String(name ?? '').trim()) throw new GameError('部屋に入っていません', 'not_member');
         // この接続が別の部屋にいれば、先にそこを出る（前の部屋に「接続中」の席が残らないように）。同じ部屋への token なしの参加は断る
         if (!watcher && seat < 0) await this.leaveCurrentRoom(connectionId, gameName, room.code);
         if (watcher || (seat < 0 && spectate === true)) return this.joinAsSpectator(room, connectionId, { name, watcher, lobbyBefore });
@@ -604,8 +606,16 @@ export class RoomService {
     removeCpu(room, seat, targetSeat) {
         this.assertHost(room, seat);
         if (room.status === 'playing') throw new GameError('対戦中は変更できません', 'already_started');
-        if (!room.players[targetSeat]?.isCPU) throw new GameError('外せるのは CPU だけです');
-        room.players.splice(targetSeat, 1);
+        const target = room.players[targetSeat];
+        if (!target?.isCPU) throw new GameError('外せるのは CPU だけです');
+        // 対戦後（ended）は、終わった対戦の局面が席の番号で残っている。席を詰めるとずれるので、先にロビーへ戻して局面を閉じる
+        if (room.status === 'ended') {
+            room.status = 'lobby';
+            room.game = null;
+            this.removeLeftPlayers(room);
+            room.players.forEach(player => { player.ready = false; });
+        }
+        room.players.splice(room.players.indexOf(target), 1);
         return withSave([]);
     }
 

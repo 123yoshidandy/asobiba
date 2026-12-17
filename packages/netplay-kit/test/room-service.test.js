@@ -218,6 +218,18 @@ describe('再接続', () => {
         expect(a.last('lobby').players[1].connected).toBe(true);
     });
 
+    it('合う席のない token だけの参加（番号が使い回された別の部屋）は、not_member で断り、席を増やさない', async () => {
+        const server = createTestServer(raceGame);
+        const [a] = await server.createRoom(['A']);
+        const stranger = server.connect();
+        await stranger.send('join', { roomCode: a.last('joined').roomCode, token: 'token-of-an-old-room' });
+        expect(stranger.last('error').code).toBe('not_member');
+        expect(a.last('lobby').players.map(p => p.name)).toEqual(['A']);
+        // 名前があれば、token が古くても新しい参加者として入れる
+        await stranger.send('join', { roomCode: a.last('joined').roomCode, token: 'token-of-an-old-room', name: 'B' });
+        expect(a.last('lobby').players.map(p => p.name)).toEqual(['A', 'B']);
+    });
+
     it('退出した人は、トークンがあっても戻れない', async () => {
         const server = createTestServer(raceGame);
         const [a, b] = await server.createRoom(['A', 'B', 'C']);
@@ -226,7 +238,7 @@ describe('再接続', () => {
         await b.send('leave');
         const b2 = server.connect();
         await b2.send('join', { roomCode: joined.roomCode, token: joined.token });
-        expect(b2.last('error').code).toBe('already_started');
+        expect(b2.last('error').code).toBe('not_member');
     });
 });
 
@@ -420,6 +432,19 @@ describe('サンプル③：早解き', () => {
         await a.send('start');
         expect(b.last('lobby')).toMatchObject({ status: 'playing', matchId: 2 });
         expect(b.last('lobby').players.map(p => p.name)).toEqual(['A', 'B', 'CPU1']);
+    });
+
+    it('対戦後に CPU を外すと、終わった対戦の局面は閉じて部屋に戻る（席が詰まっても別の席のビューにならない）', async () => {
+        const server = createTestServer({ ...raceGame, allowCpu: true });
+        const [a, b] = await server.createRoom(['A', 'B']);
+        await a.send('setSettings', { settings: { winsNeeded: 1 } });
+        await a.send('addCpu');
+        await a.send('start');
+        await b.send('solved', { round: 1 });
+        expect(a.last('lobby').status).toBe('ended');
+        await a.send('removeCpu', { seat: 2 });
+        expect(a.last('lobby')).toMatchObject({ status: 'lobby' });
+        expect(a.last('lobby').players.map(p => p.name)).toEqual(['A', 'B']);
     });
 
     it('対戦中は、設定も CPU も変えられない', async () => {
