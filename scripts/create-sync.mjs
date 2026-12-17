@@ -88,6 +88,10 @@ export function createSync({ kit, kitRoot: defaultKitRoot, lockFile, coreFiles =
     function main(argv, { kitRoot = defaultKitRoot, gamesRoot = gamesRootOf(kitRoot) } = {}) {
         const args = parseArgs(argv);
         if (args.command === 'check' && args.all) return checkAll(gamesRoot, kitRoot);
+        if (args.extra.length > 0) {
+            console.error(`ゲームは1本ずつ渡してください（${[args.repo, ...args.extra].join('、')}）。全部を確かめるなら check --all`);
+            return 2;
+        }
         if (!args.repo) {
             console.error(`使い方: node scripts/sync.mjs [check] <ゲーム> ${fixedDir ? '' : '[--dir 場所] '}[--force]　／　node scripts/sync.mjs check --all`);
             return 2;
@@ -101,7 +105,7 @@ export function createSync({ kit, kitRoot: defaultKitRoot, lockFile, coreFiles =
     }
 
     function parseArgs(argv) {
-        const args = { command: 'sync', repo: null, dir: null, force: false, all: false };
+        const args = { command: 'sync', repo: null, extra: [], dir: null, force: false, all: false };
         const rest = [...argv];
         if (rest[0] === 'check' || rest[0] === 'sync') args.command = rest.shift();
         while (rest.length > 0) {
@@ -109,7 +113,8 @@ export function createSync({ kit, kitRoot: defaultKitRoot, lockFile, coreFiles =
             if (arg === '--force') args.force = true;
             else if (arg === '--all') args.all = true;
             else if (arg === '--dir' && !fixedDir) args.dir = rest.shift();
-            else args.repo = arg;
+            else if (args.repo === null) args.repo = arg;
+            else args.extra.push(arg); // 2本目以降。黙って最後の1本だけを見ないよう、main が止める
         }
         return args;
     }

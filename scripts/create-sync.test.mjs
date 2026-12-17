@@ -37,6 +37,12 @@ describe('createSync の核', () => {
         assert.deepEqual(sync.copyProblems(repo), []);
     });
 
+    it('ゲームを2本以上並べたら、最後の1本だけを見て成功にせず、止める', () => {
+        sync.main([repo]);
+        assert.equal(sync.main(['check', 'no-such-game', repo]), 2);
+        assert.equal(sync.main(['no-such-game', repo]), 2);
+    });
+
     it('手で直されたら、check は 1、同期は止まり、--force で上書きする', () => {
         sync.main([repo]);
         fs.appendFileSync(path.join(repo, 'public/js/a.js'), '// 手で直した\n');
