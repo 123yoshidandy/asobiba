@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <rect width="64" height="64" rx="14" fill="#f4efe4"/>
+  <g stroke="#273042" stroke-width="1.6">
+    <rect x="8" y="8" width="16" height="16" fill="#fffdf7"/>
+    <rect x="24" y="8" width="16" height="16" fill="#f3d4d6"/>
+    <rect x="40" y="8" width="16" height="16" fill="#fffdf7"/>
+    <rect x="8" y="24" width="16" height="16" fill="#f3d4d6"/>
+    <rect x="24" y="24" width="16" height="16" fill="#fffdf7"/>
+    <rect x="40" y="24" width="16" height="16" fill="#fffdf7"/>
+    <rect x="8" y="40" width="16" height="16" fill="#fffdf7"/>
+    <rect x="24" y="40" width="16" height="16" fill="#fffdf7"/>
+    <rect x="40" y="40" width="16" height="16" fill="#f3d4d6"/>
+  </g>
+  <g fill="none" stroke="#273042" stroke-width="4" stroke-linecap="square">
+    <rect x="8" y="8" width="48" height="48"/>
+    <path d="M24 8 V24 H8"/>
+    <path d="M24 24 V40 H40 V56"/>
+    <path d="M40 8 V24"/>
+  </g>
+  <g font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="#273042">
+    <text x="16" y="16.5">1</text><text x="32" y="16.5">3</text><text x="48" y="16.5">2</text>
+    <text x="16" y="32.5">2</text><text x="32" y="32.5">1</text>
+    <text x="48" y="48.5">3</text>
+  </g>
+</svg>
