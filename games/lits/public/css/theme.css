@@ -1,0 +1,6 @@
+/* LITS の色（共通の css/style.css の変数を上書きする）：赤みのあるバラ色の差し色。ほかの数字パズル（青・緑・茶・紫・青緑）と見分けがつく色 */
+:root {
+    --accent: #b8456b;
+    --accent-strong: #8c2f50;
+    --accent-soft: rgba(184, 69, 107, .13);
+}
