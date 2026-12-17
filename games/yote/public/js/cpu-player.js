@@ -20,7 +20,7 @@ export { CPU_LEVELS };
 export const LEVELS = {
     easy: { depth: 2, noise: 90, rich: false },
     normal: { depth: 2, noise: 8, rich: false },
-    strong: { depth: 4, maxDepth: 14, nodeLimit: 60000, noise: 0.5, avoidRepeat: true }
+    strong: { depth: 4, maxDepth: 14, nodeLimit: 200000, noise: 0.5, avoidRepeat: true }
 };
 // やさしいが、無作為ではなく読んで指す割合
 const EASY_SENSIBLE = 0.12;

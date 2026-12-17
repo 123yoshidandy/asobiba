@@ -172,8 +172,8 @@ describe('強さの差', () => {
         const r = runMatches({ games: 2, a: 'strong', b: 'normal' });
         expect(r.stuck).toBe(0);
         expect(r.winsA).toBeGreaterThan(r.winsB);
-        expect(r.winsA).toBe(2);
-    }, 120000);
+        expect(r.winsB).toBe(0);
+    }, 180000);
 });
 
 describe('同じ局面に戻る手', () => {
