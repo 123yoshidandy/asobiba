@@ -3,6 +3,7 @@ import {
     generate, buildPuzzle, countSolutions, groupsOf, edgeBetween, edgeEnds, edgeCells, edgeCount, edgesOfGroups, regionsOf, transformPuzzle, SIZES
 } from '../public/js/puzzles/double-choco/logic.js';
 import doubleChoco from '../public/js/puzzles/double-choco/index.js';
+import pool from '../public/js/puzzles/double-choco/pool.js';
 
 // 4×4：白 白 灰 灰 / 灰 灰 白 白 / 白 灰 灰 白 / 灰 白 白 灰
 //   A A B B / A B B C / D D E E / D D E E  と分ける答え
@@ -115,4 +116,13 @@ describe('ダブルチョコのロジック', () => {
         expect(first.input.value).toBe(1);
         first.input.edges.forEach(e => expect(answer.edges).toContain(e));
     });
+
+    it('作ってある問題は、むずかしいが20問以上あり、どれも解が1つ', () => {
+        expect(pool.hard.length).toBeGreaterThanOrEqual(20);
+        for (const entry of pool.hard) {
+            const puzzle = { width: entry.width, height: entry.height, colors: [...entry.colors].map(Number), clues: entry.clues };
+            expect(puzzle.width * puzzle.height).toBe(90);
+            expect(countSolutions(puzzle, 2).count).toBe(1);
+        }
+    }, 60000);
 });
