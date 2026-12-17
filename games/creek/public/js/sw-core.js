@@ -1,4 +1,4 @@
-// packages/pwa 1.0.0 からコピーしたファイル。ここでは直さず、packages/pwa で直してから同期する
+// packages/pwa 1.0.1 からコピーしたファイル。ここでは直さず、packages/pwa で直してから同期する
 /**
  * オフラインでも開けるようにする service worker の本体（packages/pwa）
  * ゲームの sw.js が、このゲームの設定（CACHE・PRECACHE）を書いてから importScripts で読む:
@@ -47,8 +47,11 @@ self.addEventListener('fetch', event => {
     if (!url.protocol.startsWith('http')) return;
     if (FONT_HOSTS.includes(url.hostname)) {
         event.respondWith(caches.match(request).then(hit => hit || fetch(request).then(response => {
-            const copy = response.clone();
-            caches.open(CACHE).then(cache => cache.put(request, copy));
+            // 字体はキャッシュを先に使うので、失敗した応答（404・5xx）を入れると取り直せなくなる。成功と、中身の見えない opaque（no-cors のスタイルシート）だけ入れる
+            if (response.ok || response.type === 'opaque') {
+                const copy = response.clone();
+                event.waitUntil(caches.open(CACHE).then(cache => cache.put(request, copy)));
+            }
             return response;
         })));
         return;

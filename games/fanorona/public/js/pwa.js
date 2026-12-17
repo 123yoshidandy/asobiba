@@ -1,4 +1,4 @@
-// packages/pwa 1.0.0 からコピーしたファイル。ここでは直さず、packages/pwa で直してから同期する
+// packages/pwa 1.0.1 からコピーしたファイル。ここでは直さず、packages/pwa で直してから同期する
 /**
  * 画面の側の PWA の手伝い（packages/pwa）
  * 普通の <script> で読み込むと window.Pwa になる。ES モジュールからは pwa.mjs を import する

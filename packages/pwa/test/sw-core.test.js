@@ -93,6 +93,28 @@ describe('fetch', () => {
     });
 });
 
+describe('字体をネットワークから取ったとき', () => {
+    const font = 'https://fonts.gstatic.com/s/y.woff2';
+    const fontRequest = { request: { method: 'GET', url: font, mode: 'cors' } };
+
+    it('成功した応答はキャッシュに入れ、失敗した応答（404・5xx）は入れない（キャッシュを先に使うので、入れると取り直せなくなる）', async () => {
+        const ok = load({ network: () => new Response('font', { status: 200 }) });
+        await ok.dispatch('fetch', fontRequest);
+        expect(await (ok.stores.get('azul-v1').get(font)).text()).toBe('font');
+
+        const failed = load({ network: () => new Response('nope', { status: 503 }) });
+        expect((await failed.dispatch('fetch', fontRequest)).status).toBe(503);
+        expect(failed.stores.get('azul-v1')?.has(font) ?? false).toBe(false);
+    });
+
+    it('中身の見えない応答（no-cors のスタイルシート。type が opaque）は入れる', async () => {
+        const opaque = { ok: false, type: 'opaque', status: 0, clone() { return this; } };
+        const { stores, dispatch } = load({ network: () => opaque });
+        await dispatch('fetch', fontRequest);
+        expect(stores.get('azul-v1').get(font)).toBe(opaque);
+    });
+});
+
 describe('cache-urls', () => {
     it('ページが読んだファイルのうち、自分のものと字体だけをキャッシュに入れる', async () => {
         const { stores, dispatch } = load();
