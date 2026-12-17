@@ -5,13 +5,14 @@
  * 強さ（読みは engine.js。深さと局面の数で打ち切り、時間は使わない）
  * - やさしい：ほとんど合法手からの無作為（読まない）。ただし、自分が勝てる手があるときは必ず指す。1割強だけ、2手読みに大きな迷いを足して指す
  * - ふつう：2手読み（自分の手と相手の返し）に、小さな迷い
- * - つよい：置く間は2手、動かす間は必ず4手、局面の上限まで深く（7手まで）
+ * - つよい：置く間は2手に、置き終わりの形の先読み（残りを seed 付きの無作為で仮に埋めて、動かす段階の最初を3手読む）を足す。動かす間は必ず4手、局面の上限まで深く（7手まで）
  * 旧い保存の強さ（expert・hard）は normalizeLevel で つよい に読み替える
  */
 
 import { createRandom } from './random.js';
 import { createGameView } from './game-view.js';
 import { analyze, decode, WIN, PLACE, REMOVE } from './engine.js';
+import { CENTER } from './rules.js';
 import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
 import { positionHash, LINES } from './rules.js';
 
@@ -28,11 +29,16 @@ const EASY_SENSIBLE = 0.12;
 // 旧い強さの id（保存した設定・遊びかけの対局・部屋の保存）を今の3段階に読み替える。知らない id は ふつう
 export const normalizeLevel = createNormalizeLevel({ aliases: { hard: 'strong', expert: 'strong', master: 'strong' } });
 
-const cpuRandom = (view) => {
+// つよいが置くときの先読みの設定：仮に埋める回数・動かす段階を読む深さ・点の重み
+const ROLLOUTS = 6;
+const ROLLOUT_DEPTH = 3;
+const ROLLOUT_WEIGHT = 1;
+const cpuSeed = (view) => {
     let seed = Math.imul(view.ply + 1, 0x9E3779B1) ^ Math.imul(view.current + 1, 0x85EBCA6B);
     view.board.forEach((s, i) => { if (s) seed = Math.imul(seed ^ (s * 67 + i), 0x165667B1); });
-    return createRandom(seed >>> 0);
+    return seed >>> 0;
 };
+const cpuRandom = (view) => createRandom(cpuSeed(view));
 
 export const isCpuTurn = (game) => !game.isOver() && game.players[game.current]?.isCPU;
 
@@ -98,6 +104,41 @@ function repeats(view, code, seen) {
     return seen.has(positionHash(next, 1 - view.current, null));
 }
 
+// つよいが置くときの先読み：置いたあと、残りの置く手を無作為（seed 付き）に何通りか仮に埋め、
+// 動かす段階の最初の局面を 3 手読んで、その点の平均を取る。置く間は取れず、読み切れないので、置き終わりの形の良し悪しを標本で見る
+function rolloutScore(view, code, random) {
+    const { to } = decode(code);
+    const me = view.current === (view.firstSeat ?? 0) ? 1 : 2;
+    let total = 0;
+    for (let k = 0; k < ROLLOUTS; k++) {
+        const board = [...view.board];
+        board[to] = me;
+        const hand = [view.hands[view.firstSeat ?? 0], view.hands[1 - (view.firstSeat ?? 0)]];
+        hand[me - 1]--;
+        const empty = [];
+        board.forEach((v, i) => { if (!v && i !== CENTER) empty.push(i); });
+        for (let i = empty.length - 1; i > 0; i--) {
+            const j = Math.floor(random() * (i + 1));
+            [empty[i], empty[j]] = [empty[j], empty[i]];
+        }
+        // 白（先手）から交互に。いま me の次から続ける
+        let color = 3 - me;
+        let at = 0;
+        while (hand[0] > 0 || hand[1] > 0) {
+            if (hand[color - 1] > 0) {
+                board[empty[at++]] = color;
+                hand[color - 1]--;
+            }
+            color = 3 - color;
+        }
+        // 置き終わったあとは、先手（白）が動かす
+        const { scored } = analyze({ board, hand: [0, 0], color: 1, chain: -1 }, { depth: ROLLOUT_DEPTH });
+        const best = scored.length ? Math.max(...scored.map(x => x.score)) : 0;
+        total += me === 1 ? best : -best;
+    }
+    return total / ROLLOUTS;
+}
+
 export function decide(view, level = 'normal') {
     level = normalizeLevel(level);
     if (!view.step) return null;
@@ -108,6 +149,9 @@ export function decide(view, level = 'normal') {
     if (!scored.length) return null;
     let best = null;
     let bestScore = -Infinity;
+    if (level === 'strong' && view.step === 'place' && ROLLOUTS > 0) {
+        scored.forEach(x => { x.score += ROLLOUT_WEIGHT * rolloutScore(view, x.code, createRandom((cpuSeed(view) ^ Math.imul(x.code + 1, 0x9E3779B1)) >>> 0)); });
+    }
     const seen = level === 'strong' && view.seen?.length ? new Set(view.seen) : null;
     scored.forEach(({ code, score }) => {
         const decided = Math.abs(score) > WIN / 2;
