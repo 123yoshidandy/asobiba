@@ -1,4 +1,4 @@
-// netplay-kit 1.23.0（d4757ce9）からコピーしたファイル。ここでは直さず、netplay-kit で直してから同期する
+// netplay-kit 1.23.1（a38ed4e6）からコピーしたファイル。ここでは直さず、netplay-kit で直してから同期する
 /**
  * オンライン対戦の入口とロビーの画面（どのゲームでも同じ見た目と流れ）と、ローカル対戦と同じ形のコントローラー
  * 画面は自分で作る（body の下に重ねて出す）。ゲームの側は、始まった・更新された・抜けた、の知らせを受けて盤面を描くだけ
@@ -37,7 +37,7 @@ export function resolveOnlineServerUrl({ game, deployed = '', local = LOCAL_SERV
     if (typeof location === 'undefined') return deployed ? withGame(deployed, game) : null;
     const override = new URLSearchParams(location.search).get('server');
     if (override) return withGame(override, game);
-    if (['localhost', '127.0.0.1'].includes(location.hostname) || location.protocol === 'file:') return withGame(local, game);
+    if (NetplayClient.isLocalPage()) return withGame(local, game);
     return deployed ? withGame(deployed, game) : null;
 }
 
@@ -49,8 +49,7 @@ export const DEPLOYED_URL_MODULE = '../../../online-url.js';
 
 export async function loadDeployedServerUrl(specifier = DEPLOYED_URL_MODULE) {
     if (typeof location === 'undefined') return '';
-    const local = ['localhost', '127.0.0.1'].includes(location.hostname) || location.protocol === 'file:';
-    if (local || new URLSearchParams(location.search).get('server')) return '';
+    if (NetplayClient.isLocalPage() || new URLSearchParams(location.search).get('server')) return '';
     try {
         await import(/* @vite-ignore */ specifier);
     } catch {

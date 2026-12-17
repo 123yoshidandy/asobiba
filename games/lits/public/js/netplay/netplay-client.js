@@ -1,4 +1,4 @@
-// netplay-kit 1.23.0（d4757ce9）からコピーしたファイル。ここでは直さず、netplay-kit で直してから同期する
+// netplay-kit 1.23.1（a38ed4e6）からコピーしたファイル。ここでは直さず、netplay-kit で直してから同期する
 /**
  * オンライン対戦のサーバーとの通信（画面側、ゲームに共通の部分）
  * 接続・再接続・参加情報の保存・ping・時計のずれの補正・送信・招待URL・イベント通知を行う。画面の描画はしない
@@ -82,12 +82,17 @@
             return new RegExp(`^\\d{${NetplayClient.ROOM_CODE_LENGTH}}$`).test(String(code ?? '').trim());
         }
 
+        // 手元のページか（localhost・127.0.0.1・file:）。接続先を決める画面側の部品は、みなこの判定を使う
+        static isLocalPage() {
+            return typeof location !== 'undefined' && ['localhost', '127.0.0.1'].includes(location.hostname) || location.protocol === 'file:';
+        }
+
         // ?server=wss://... で接続先を変えられる。手元（localhost）で開いたときはテスト用サーバーにつなぐ
         static resolveServerUrl({ deployed, local = 'ws://localhost:8787' }) {
             if (typeof location === 'undefined') return deployed;
             const override = new URLSearchParams(location.search).get('server');
             if (override) return override;
-            if (['localhost', '127.0.0.1'].includes(location.hostname) || location.protocol === 'file:') return local;
+            if (NetplayClient.isLocalPage()) return local;
             return deployed;
         }
 

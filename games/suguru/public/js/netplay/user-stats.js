@@ -1,4 +1,4 @@
-// netplay-kit 1.23.0（d4757ce9）からコピーしたファイル。ここでは直さず、netplay-kit で直してから同期する
+// netplay-kit 1.23.1（a38ed4e6）からコピーしたファイル。ここでは直さず、netplay-kit で直してから同期する
 /**
  * 利用者ごとの記録（画面側）：ログインの名前、ローカル対戦（CPU・ひとり）の結果の送信、記録の読み込み
  * オンライン対戦の結果は、サーバー（netplay-kit の stats.js）が対戦の終わりに記録するので、ここからは送らない
@@ -12,6 +12,8 @@
  *   recordResult({ game: 'azul', id: `azul-${seed}`, outcome: outcomeFromWinners(winners, humanSeat, players.length) });
  *   ログインしていなければ何もしない。id は同じ対戦なら同じになるもの（シードなど）にする
  */
+
+import NetplayClient from './netplay-client.mjs';
 
 export const NAME_KEY = 'netplay.name';
 const QUEUE_KEY = 'netplay.statsQueue';
@@ -44,7 +46,7 @@ export function resolveStatsUrl({ deployed = DEPLOYED_STATS_URL, local = LOCAL_S
         const url = new URL(server);
         if (['localhost', '127.0.0.1'].includes(url.hostname)) return `http://${url.host}`;
     }
-    if (['localhost', '127.0.0.1'].includes(location.hostname) || location.protocol === 'file:') return local;
+    if (NetplayClient.isLocalPage()) return local;
     return deployed || null;
 }
 
