@@ -18,6 +18,15 @@ const KIND_LABELS = { bug: '不具合', request: '要望', other: 'その他' };
 // 本文に書かれた @名前 で、知らない人に通知が飛ばないようにする（@ のあとに見えない文字を入れる）
 const defuseMentions = (text) => text.replace(/(?<![A-Za-z0-9_.+-])@(?=[A-Za-z0-9_-])/g, '@​');
 
+// 本文は、本文の中のどのバッククォートの並びより長い囲み（コードブロック）に入れる。
+// owner/repo#1・コミットの SHA・リンク・画像が、ほかのリポジトリへの参照や表示として働かないようにする
+export function quoteBody(text) {
+    if (!text) return '（本文なし）';
+    const longest = Math.max(0, ...(text.match(/`+/g) ?? []).map((run) => run.length));
+    const fence = '`'.repeat(Math.max(3, longest + 1));
+    return `${fence}\n${text}\n${fence}`;
+}
+
 // 受け付けた1件を、Issue の { title, body } にする
 export function issueFromFeedback(item, { gameName = item.game } = {}) {
     const game = item.game ? `[${gameName}]` : '';
@@ -29,7 +38,7 @@ export function issueFromFeedback(item, { gameName = item.game } = {}) {
         '- 受け付け: 要望・不具合のフォーム（GitHub のアカウントなし）'
     ];
     const text = defuseMentions(item.body || '').trim();
-    return { title, body: `${text || '（本文なし）'}\n\n---\n${details.join('\n')}\n` };
+    return { title, body: `${quoteBody(text)}\n\n---\n${details.join('\n')}\n` };
 }
 
 // games/<名前>/ の manifest の name（なければフォルダ名）

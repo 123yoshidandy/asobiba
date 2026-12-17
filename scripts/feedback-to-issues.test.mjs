@@ -22,13 +22,16 @@ test('タイトルは、これまでの Issue と同じ「【要望・不具合�
 
 test('本文に、種別・ゲーム・連絡先・受け付けの経路を付ける。AI のことは書かない', () => {
     const { body } = issueFromFeedback(item(1, { game: 'hanabi', kind: 'bug', contact: 'me@example.com' }), { gameName: '花火' });
-    assert.match(body, /^本文1\n\n---\n/);
+    assert.match(body, /^```\n本文1\n```\n\n---\n/);
     assert.match(body, /- 種別: 不具合/);
     assert.match(body, /- ゲーム: 花火（hanabi）/);
     assert.match(body, /- 連絡先: me@example\.com/);
     assert.match(body, /GitHub のアカウントなし/);
     assert.doesNotMatch(body + issueFromFeedback(item(1)).title, /claude|anthropic|\bAI\b|生成/i);
     assert.match(issueFromFeedback(item(1, { body: '' })).body, /^（本文なし）/);
+    // 参照・リンクは、本文の中のバッククォートより長い囲みに入れて無効にする
+    const quoted = issueFromFeedback(item(1, { body: 'see other/repo#1 ````x````' })).body;
+    assert.match(quoted, /^`````\nsee other\/repo#1 ````x````\n`````\n/);
 });
 
 test('@名前 は通知が飛ばないように、見えない文字を挟む', () => {
