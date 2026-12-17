@@ -6,7 +6,7 @@
  *   建設：送電できる数より1つ多いところまで、安い都市から建てる。次の巡の燃料代は残す。
  *         自分が勝てない見込みのときは、終わりの都市の数に届かせない
  * - やさしい：1手ごとに85% は打てる手（買う発電所・競る・燃料・建てる都市）からでたらめに選び、残りの15% だけふつうの判断をする
- * - つよい：ふつうと同じ見積もりで、発電所を高めまで競り（値打ちの0.8倍まで）、燃料代の取り置きをしない（TUNING）
+ * - つよい：ふつうと同じ見積もりで、発電所は控えめに競り（0.25倍まで）、燃料は建てる分までしか買わず、取り置きもしない。お金を都市に回す（TUNING）
  * 判断にゲームの乱数は使わない（記録の再現がずれるため）。揺らぎは、ビューから作った別の乱数を使う
  */
 
@@ -23,8 +23,9 @@ export const normalizeLevel = createNormalizeLevel();
 
 // やさしい以外の判断の調整値（easy は normal を使う）
 export const TUNING = {
-    normal: { enough: 2, bidFactor: 0.3, reserveCap: 15 },
-    strong: { enough: 2, bidFactor: 0.8, reserveCap: 0 } // 発電所を高めまで競り、燃料代の取り置きをしない（お金を早く使う）
+    normal: { enough: 2, bidFactor: 0.3, reserveCap: 15, fuelAhead: Infinity },
+    // 発電所は控えめに競り（値打ちの0.25倍まで）、送電できる数に3都市分の余裕があれば買わない。燃料は、この巡に建てる分（都市の数＋2）までしか買わず、燃料代の取り置きもしない（お金を都市に回す）
+    strong: { enough: 3, bidFactor: 0.25, reserveCap: 0, fuelAhead: 2 }
 };
 const EASY_RANDOM_RATE = 0.85;
 
@@ -94,13 +95,13 @@ function chooseAuction(view, tuning) {
 }
 
 // 次の巡に動かす発電所の燃料を買う
-function chooseBuy(view) {
+function chooseBuy(view, tuning = {}) {
     const me = view.players[view.you];
     const market = { ...view.resources };
     const have = { ...me.res };
     const buy = { coal: 0, oil: 0, garbage: 0, uranium: 0 };
     let money = me.money;
-    const target = capacity(me.plants);
+    const target = Math.min(capacity(me.plants), me.cities + (tuning.fuelAhead ?? Infinity));
     // 送電の多い発電所から、目標の都市の数に届くまで動かす
     const plants = [...me.plants].sort((a, b) => PLANT[b].cities - PLANT[a].cities);
     let covered = 0;
@@ -181,7 +182,7 @@ export function chooseCommand(view, level = 'normal') {
     }
     const tuning = TUNING[level === 'strong' ? 'strong' : 'normal'];
     if (view.phase === 'auction') return chooseAuction(view, tuning);
-    if (view.phase === 'resources') return chooseBuy(view);
+    if (view.phase === 'resources') return chooseBuy(view, tuning);
     if (view.phase === 'build') return chooseBuild(view, tuning);
     return null;
 }
