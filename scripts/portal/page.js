@@ -33,6 +33,7 @@ const cards = [...list.querySelectorAll(':scope > li')].map((li) => ({
     minutes: li.dataset.minutes ? li.dataset.minutes.split(' ').map(Number) : null,
     weight: li.dataset.weight ? Number(li.dataset.weight) : null,
     star: li.querySelector('.fav'),
+    online: li.dataset.online === '1',
     fav: false,
     played: false
 }));

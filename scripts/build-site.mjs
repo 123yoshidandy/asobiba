@@ -87,10 +87,10 @@ for (const file of readdirSync(join(root, 'scripts', 'portal')).filter((name) =>
 // ログインと「自分の記録」は、ゲームと同じ netplay-kit の画面側の部品を使う（docs/user-stats.md）
 cpSync(join(root, 'packages', 'netplay-kit', 'client', 'user-stats.js'), join(site, PORTAL_DIR, 'user-stats.js'));
 
-const cards = entries.map(({ game, name, shortName, icon, color, players, original, aliases, genres, minutes, weight }) => {
+const cards = entries.map(({ game, name, shortName, icon, color, players, original, aliases, genres, minutes, weight, online }) => {
     // 名前・短い名前・原題・読み・フォルダ名を、区切り文字でつないで1つにする（語をまたいで当たらないように）
     const search = [name, shortName, original, ...aliases, game].map(normalize).join('/');
-    return `            <li data-game="${escapeHtml(game)}" data-search="${escapeHtml(search)}" data-players="${players.join(' ')}" data-genres="${escapeHtml(genres.join('|'))}" data-minutes="${minutes ? minutes.join(' ') : ''}" data-weight="${weight ?? ''}"><a href="${game}/" style="--color: ${escapeHtml(color)}">
+    return `            <li data-game="${escapeHtml(game)}" data-search="${escapeHtml(search)}" data-players="${players.join(' ')}" data-genres="${escapeHtml(genres.join('|'))}" data-minutes="${minutes ? minutes.join(' ') : ''}" data-weight="${weight ?? ''}" data-online="${online ? 1 : 0}"><a href="${game}/" style="--color: ${escapeHtml(color)}">
                 ${icon ? `<img src="${escapeHtml(icon)}" alt="" width="72" height="72" loading="lazy">` : ''}
                 <span class="name">${escapeHtml(name)}</span>
                 <span class="mine" hidden></span>
@@ -130,6 +130,7 @@ const filters = [
     ]),
     group('label-genre', 'ジャンル<small>（複数可）</small>', [chip('genre', '', 'すべて'), ...usedGenres.map((g) => chip('genre', g, g))]),
     group('label-time', '遊ぶ時間<small>（1ゲーム・1問）</small>', [chip('time', '', 'すべて'), ...TIME_CHOICES.map((t) => chip('time', t, TIME_LABELS[t]))]),
+    group('label-online', 'オンライン対戦', [chip('online', '', 'すべて'), chip('online', 'yes', 'できる')]),
     group('label-played', '遊んだこと', [chip('played', '', 'すべて'), chip('played', 'yes', 'ある'), chip('played', 'no', 'ない')]),
     group('label-weight', '難しさ', [chip('weight', '', 'すべて'), ...WEIGHT_CHOICES.map((w) => chip('weight', w, WEIGHT_LABELS[w]))]),
     // 並べる順は条件ではない（本数や「解除」には数えない）
