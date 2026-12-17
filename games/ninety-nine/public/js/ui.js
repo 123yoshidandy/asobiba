@@ -23,7 +23,6 @@ const SETTINGS_KEY = 'ninety-nine.settings';
 const CPU_NAMES = ['ハナ', 'タロウ', 'ユキ', 'ケン'];
 // 再生の間（ミリ秒）
 const STEP_MS = { deal: 900, play: 620, draw: 520, out: 2600, reshuffle: 800, end: 300 };
-const AUTO_MS = 650;   // できることが1つだけのとき、自動で行うまでの間
 
 const $ = (selector) => document.querySelector(selector);
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
@@ -516,10 +515,6 @@ export default class UI {
     afterIdle() {
         const view = this.view;
         if (!this.legal().includes(this.sel)) this.sel = null;
-        // 出し方が1通りしかないなら、選んだ状態にして、少し間を置いて自動で出す
-        const choices = this.legal().flatMap(card => this.deltasFor(card).map(delta => ({ card, delta })));
-        const only = choices.length === 1 ? choices[0].card : null;
-        if (only) this.sel = only;
         this.renderHand();
         this.renderTable();
         this.renderActions();
@@ -528,14 +523,6 @@ export default class UI {
         this.couldAct = can;
         clearTimeout(this.autoTimer);
         this.autoTimer = null;
-        if (only) {
-            const key = view.logCount;
-            this.autoTimer = setTimeout(() => {
-                this.autoTimer = null;
-                if (!this.controller || this.view.logCount !== key || !this.canAct()) return;
-                this.playSelected(null);
-            }, Motion.ms(AUTO_MS) || 0);
-        }
         if (view.phase === 'end' && this.idle() && !$('#result').open) this.showResult();
     }
 

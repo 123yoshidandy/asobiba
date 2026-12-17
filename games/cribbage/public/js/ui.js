@@ -28,7 +28,6 @@ const OPPONENTS = { cpu: 'CPU', two: '2人（交代）' };
 // 再生の間（ミリ秒）
 const STEP_MS = { deal: 700, crib: 480, cut: 800, play: 600, go: 800, point: 850, reset: 350, show: 500, score: 1000 };
 const BANNER_MS = 1100;
-const AUTO_PLAY_MS = 700;
 
 const $ = (selector) => document.querySelector(selector);
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
@@ -169,7 +168,6 @@ export default class UI {
         this.controller?.stop();
         this.controller = null;
         clearTimeout(this.timer);
-        clearTimeout(this.autoTimer);
         this.timer = null;
         ['#result', '#log-dialog'].forEach(id => { if ($(id).open) $(id).close(); });
     }
@@ -556,27 +554,7 @@ export default class UI {
         // 自分が操作できるようになったら知らせる（交代で遊ぶときは、受け渡しのあと）
         if (can && !this.couldAct) music.play('turn', { delay: 0.15 });
         this.couldAct = can;
-        this.scheduleAutoPlay();
         if (this.view.phase === 'end' && !$('#result').open) this.showResult({ scores: this.view.players.map(p => p.score), winners: this.view.winners });
-    }
-
-    // 出せる札が1枚だけなら、少し間を置いて、自動で出す（出す直前に、状態をもう一度確かめる）
-    scheduleAutoPlay() {
-        clearTimeout(this.autoTimer);
-        if (!this.canPlayCard()) return;
-        const legal = this.legalCards();
-        if (legal.length !== 1) return;
-        const at = this.controller?.game ? this.controller.game.commands.length : null;
-        const card = legal[0];
-        this.picked = [card];
-        this.renderHand();
-        this.renderActions();
-        this.autoTimer = setTimeout(() => {
-            const same = at === null || this.controller?.game?.commands.length === at;
-            if (!same || !this.canPlayCard() || this.legalCards().length !== 1 || this.legalCards()[0] !== card) return;
-            this.picked = [];
-            this.controller.send({ type: 'play', card });
-        }, Motion.ms(AUTO_PLAY_MS) || AUTO_PLAY_MS);
     }
 
     // ---- 描く ----

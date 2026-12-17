@@ -23,7 +23,7 @@ const SETTINGS_KEY = 'palace.settings';
 const CPU_NAMES = ['ハナ', 'タロウ', 'ユキ'];
 // 再生の間（ミリ秒）
 const STEP_MS = { deal: 900, swap: 380, ready: 260, start: 800, play: 600, refill: 460, burn: 950, blind: 1000, take: 760, end: 300 };
-const AUTO_MS = 650;   // できることが1つだけのとき、自動で行うまでの間
+const AUTO_MS = 650;   // 出せる札がなく、取るだけのとき、自動で取るまでの間
 
 const $ = (selector) => document.querySelector(selector);
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
@@ -652,9 +652,6 @@ export default class UI {
         const legal = this.legal();
         this.sel = this.sel.filter(card => legal.includes(card));
         if (!this.canSwap()) this.swapSel = { hand: null, up: null };
-        // 出せる札が1枚だけなら、できることは出すだけ。選んだ状態にして、少し間を置いて自動で出す
-        const only = legal.length === 1 ? legal[0] : null;
-        if (only) this.sel = [only];
         this.renderHand();
         this.renderTable();
         this.renderMe();
@@ -664,14 +661,13 @@ export default class UI {
         this.couldAct = can;
         clearTimeout(this.autoTimer);
         this.autoTimer = null;
-        // 出せる札がなく、場の札を取るだけなら、自動で取る
-        if (this.canTake() || only) {
+        // 出せる札がなく、場の札を取るだけなら、自動で取る（出せる札が1枚だけでも、自分で選ぶまでは出さない）
+        if (this.canTake()) {
             const key = view.logCount;
             this.autoTimer = setTimeout(() => {
                 this.autoTimer = null;
                 if (!this.controller || this.view.logCount !== key || !this.canAct()) return;
-                if (only) this.playSelected();
-                else this.take();
+                this.take();
             }, Motion.ms(AUTO_MS) || 0);
         }
         if (view.phase === 'end' && this.idle() && !$('#result').open) this.showResult();

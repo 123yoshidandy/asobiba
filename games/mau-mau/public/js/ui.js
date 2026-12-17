@@ -26,7 +26,7 @@ const SETTINGS_KEY = 'mau-mau.settings';
 const CPU_NAMES = ['ハナ', 'タロウ', 'ユキ'];
 // 再生の間（ミリ秒）
 const STEP_MS = { deal: 900, play: 560, draw: 560, pass: 420, skip: 700, rest: 700, catch: 900, reshuffle: 800, roundEnd: 4200, end: 300 };
-const AUTO_MS = 650;   // できることが1つだけのとき、自動で行うまでの間
+const AUTO_MS = 650;   // 出せる札がなく、引くだけのとき、自動で引くまでの間
 
 const $ = (selector) => document.querySelector(selector);
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
@@ -626,11 +626,6 @@ export default class UI {
         const view = this.view;
         if (!this.legal().includes(this.sel)) this.sel = null;
         if (!this.canMau()) this.mau = false;
-        // 出せる札がJでない1枚だけなら、できることは出すだけ。選んだ状態にして、少し間を置いて自動で出す
-        // （手札が2枚のときは、「マウ！」を宣言するかどうかを選べるように、自動では出さない。7が重なっているときも、引く手があるので出さない）
-        const only = !view.drew && view.pending === 0 && view.hand.length !== 2 && !view.catchable
-            && this.legal().length === 1 && !isWild(this.legal()[0]) ? this.legal()[0] : null;
-        if (only) this.sel = only;
         this.renderHand();
         this.renderTable();
         this.renderActions();
@@ -640,14 +635,14 @@ export default class UI {
         clearTimeout(this.autoTimer);
         this.autoTimer = null;
         // 出せる札がなく、山札から引くだけ（7の罰もここ）なら、自動で引く。指摘できるときは、指摘するかどうかを選べるよう待つ
+        // （出せる札が1枚だけでも、自分で選ぶまでは出さない）
         const autoDraw = this.canDraw() && view.playable.length === 0 && !view.catchable;
-        if (autoDraw || only) {
+        if (autoDraw) {
             const key = view.logCount;
             this.autoTimer = setTimeout(() => {
                 this.autoTimer = null;
                 if (!this.controller || this.view.logCount !== key || !this.canAct()) return;
-                if (only) this.playSelected(null);
-                else this.draw();
+                this.draw();
             }, Motion.ms(AUTO_MS) || 0);
         }
         if (view.phase === 'end' && this.idle() && !$('#result').open) this.showResult();
