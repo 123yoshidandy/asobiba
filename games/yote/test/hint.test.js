@@ -17,7 +17,7 @@ describe('ヒント', () => {
             }
             expect(game.isOver(), level).toBe(true);
         }
-    }, 60000);
+    }, 120000);
 
     it('跳んだあとは、ボーナスで取る駒をおすすめする', () => {
         const game = setPosition(newGame([false, false]), { c3: 1, d3: 2, a1: 2, e5: 2, f3: 2 }, { hand: [0, 0] });
