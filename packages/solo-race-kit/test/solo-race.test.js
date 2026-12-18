@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { GameError } from 'netplay-kit/server/room-service.js';
 import { testOnline } from 'test-kit/online.js';
 import { createSoloRaceDefinition } from '../src/solo-race-definition.js';
-import { extendsLog, cleanMeasure, standings, planCpu } from '../src/solo-race.js';
+import { extendsLog, cleanMeasure, standings, planCpu, mergeDiff } from '../src/solo-race.js';
 import { testSoloRace } from '../testing.js';
 
 // 試すための小さなゲーム：毎手 a か b を選ぶ。そのマスの値（シードと手の番号で決まる）が a なら足され、b なら半分足される。40手で終わる
@@ -55,6 +55,11 @@ const definition = createSoloRaceDefinition({ GameError, adapter: coins });
 testOnline({ definition });
 testSoloRace({ definition, adapter: coins });
 
+// 差分送りのゲーム（記録は文字列。差分だけを送る）。上限は 30000 字にして、メッセージの上限（差分 12000 字）が下がることも見る
+const coinsDiff = { ...coins, diffLog: true, maxLogChars: 30000 };
+const diffDefinition = createSoloRaceDefinition({ GameError, adapter: coinsDiff });
+testSoloRace({ definition: diffDefinition, adapter: coinsDiff });
+
 describe('solo-race の部品', () => {
     it('記録の続き：文字列も配列も、頭が同じで長いものだけ', () => {
         expect(extendsLog('', 'ab')).toBe(true);
@@ -64,6 +69,21 @@ describe('solo-race の部品', () => {
         expect(extendsLog([{ t: 1 }], [{ t: 1 }, { t: 2 }])).toBe(true);
         expect(extendsLog([{ t: 1 }], [{ t: 2 }])).toBe(false);
         expect(extendsLog([], 'a')).toBe(false);
+    });
+
+    it('差分：受け付けた長さからの続きと、重なる分を受け流した続きだけがつながる', () => {
+        expect(mergeDiff('ab', 2, 'cd')).toBe('abcd');
+        expect(mergeDiff('ab', 0, 'abcd')).toBe('abcd');
+        expect(mergeDiff('ab', 1, 'bc')).toBe('abc');
+        expect(mergeDiff('ab', 3, 'c')).toBeNull();
+        expect(mergeDiff('ab', -1, 'ab')).toBeNull();
+        expect(mergeDiff('ab', 0.5, 'ab')).toBeNull();
+        expect(mergeDiff('ab', 0, 'ba')).toBeNull();
+        expect(mergeDiff('ab', 1, 'xc')).toBeNull();
+        expect(mergeDiff('ab', 2, ['c'])).toBeNull();
+        expect(mergeDiff([1, 2], 1, [2, 3])).toEqual([1, 2, 3]);
+        expect(mergeDiff([1, 2], 2, 'c')).toBeNull();
+        expect(mergeDiff('ab', 2, undefined)).toBeNull();
     });
 
     it('結果は数と真偽値だけを残す（文字列・おかしなキーは配らない）', () => {
@@ -98,6 +118,16 @@ describe('solo-race の部品', () => {
         const easy = finalAt('easy');
         expect(strong.measure.done).toBe(true);
         expect(strong.at).toBeLessThan(easy.at);
+    });
+
+    it('CPU の 1 手が 1 秒より短くても、予定は 1 秒おきに残る（まとめるのは前の項目から 1 秒以内だけ。最後の結果は必ず残す）', () => {
+        const quick = { ...coins, cpu: { ...coins.cpu, msPerStep: () => 300 } };
+        const game = { seed: 9, settings: { minutes: 3, cpuLevel: 'strong' }, startAt: 0, endsAt: 180000 };
+        let state = 1;
+        const plan = planCpu(quick, game, () => ((state = (state * 48271) % 2147483647) / 2147483647));
+        expect(plan.length).toBeGreaterThan(5);
+        plan.slice(0, -2).forEach((entry, i) => expect(plan[i + 1].at - entry.at).toBeGreaterThanOrEqual(1000));
+        expect(plan.at(-1).measure.done).toBe(true);
     });
 
     it('ロビーの設定は、ゲームの検証と CPU の強さをまとめる。だめな設定は GameError', () => {

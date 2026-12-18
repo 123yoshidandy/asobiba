@@ -10,7 +10,7 @@
 
 import {
     createSoloRace, checkSoloRaceCommand, applySoloRaceCommand, freezePlayer, endRace, standings, soloRaceView,
-    toolStep, normalizeCpuLevel, GRACE_MS, DEFAULT_MAX_LOG_CHARS
+    toolStep, normalizeCpuLevel, GRACE_MS, DEFAULT_MAX_LOG_CHARS, DIFF_CHUNK
 } from './solo-race.js';
 
 export function createSoloRaceDefinition({ GameError, adapter, maxPlayers = 4 }) {
@@ -22,7 +22,8 @@ export function createSoloRaceDefinition({ GameError, adapter, maxPlayers = 4 })
         maxPlayers,
         allowCpu: true,
         rematch: 'host',
-        maxMessageLength: (adapter.maxLogChars ?? DEFAULT_MAX_LOG_CHARS) + 512,
+        // 差分送り（adapter.diffLog）なら、1回に届くのは増えた分だけ（DIFF_CHUNK まで）。ただし、まるごと（log）で送ってもよいので、短い記録の試験は通る
+        maxMessageLength: Math.min(adapter.maxLogChars ?? DEFAULT_MAX_LOG_CHARS, adapter.diffLog ? DIFF_CHUNK : Infinity) + 512,
         // 配るシードは、全員が同じ配牌を自分の端末で遊ぶためのもの（隠していない。testOnline の検査から外す）
         notRandomKeys: ['deal.seed'],
 

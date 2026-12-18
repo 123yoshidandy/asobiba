@@ -71,6 +71,57 @@ export function testSoloRace({ definition, adapter }) {
         });
     });
 
+    // 差分送り（adapter.diffLog）のゲームだけ：増えた分（from・add）で送れる
+    if (adapter.diffLog) {
+        describe('同じ配牌で競う：記録の差分送り', () => {
+            const sendDiff = (client, type, from, add) => client.send('command', { command: { type, from, add } });
+
+            it('増えた分だけを送って、サーバーが続きとして受け付ける。重なる分は受け流し、先を飛ばした差分・書き直しは断る', async () => {
+                const { server, clients, view } = await startRace();
+                const full = adapter.logOf(playLocal(view.deal.seed, 20));
+                expect(logLength(full)).toBeGreaterThan(4);
+                const middle = Math.floor(logLength(full) / 2);
+                const half = adapter.logBoundary?.(full, 0, middle) ?? middle;
+                await sendDiff(clients[0], 'progress', 0, full.slice(0, half));
+                expect(clients[1].last('state').view.players[0].accepted).toBe(half);
+                // 受け付けた長さからの続き
+                await sendDiff(clients[0], 'progress', half, full.slice(half));
+                const after = clients[1].last('state').view.players[0];
+                expect(after.accepted).toBe(logLength(full));
+                expect(after.measure).toEqual(cleanMeasure(adapter.measure(adapter.replay({ seed: view.deal.seed, settings: view.deal.settings, log: full }))));
+                // 重なる送り直し（ack が遅れたとき）は、重なる分を受け流して同じ結果になる
+                const room = await server.store.getRoom(clients.code);
+                const errors = clients[0].all('error').length;
+                await sendDiff(clients[0], 'progress', 0, full);
+                expect(clients[0].all('error').length).toBe(errors);
+                expect(clients[1].last('state').view.players[0].accepted).toBe(logLength(full));
+                // 受け付けた長さより先からの差分・書き直しは断り、部屋は変わらない
+                const version = (await server.store.getRoom(clients.code)).version;
+                await sendDiff(clients[0], 'progress', logLength(full) + 5, full.slice(0, 3));
+                await sendDiff(clients[0], 'progress', 0, `~${full.slice(1)}`);
+                await sendDiff(clients[0], 'progress', -1, full);
+                expect(clients[0].all('error').length).toBe(errors + 3);
+                expect((await server.store.getRoom(clients.code)).version).toBe(version);
+                expect(room).toBeTruthy();
+            });
+
+            it('差分で確定（finish）を送れる。確定したあとの差分は断る', async () => {
+                const { clients, view } = await startRace();
+                const full = adapter.logOf(playLocal(view.deal.seed, 10));
+                await sendDiff(clients[0], 'progress', 0, full.slice(0, 2));
+                await sendDiff(clients[0], 'finish', 2, full.slice(2));
+                expect(clients[0].last('state').view.players[0].finishedAt).not.toBeNull();
+                const errors = clients[0].all('error').length;
+                await sendDiff(clients[0], 'progress', logLength(full), '');
+                expect(clients[0].all('error').length).toBe(errors + 1);
+            });
+
+            it('1回に届く差分の大きさには上限（maxMessageLength）がある', () => {
+                expect(definition.maxMessageLength).toBeLessThan((adapter.maxLogChars ?? 16000) + 512);
+            });
+        });
+    }
+
     describe('同じ配牌で競う：オンライン', () => {
         it('全員に同じシードと設定が届き、記録と CPU の予定はビューに入らない', async () => {
             const { clients } = await startRace();
