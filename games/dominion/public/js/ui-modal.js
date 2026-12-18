@@ -3,44 +3,13 @@
  * ゲーム内のモーダルダイアログ表示を担当
  */
 
-import { loadOnlineSession } from './online-controller.js';
 import { loadSavedGame } from './game-controller.js';
 import { CARD_SETS, CARD_SET_LABELS, LANDSCAPE_KIND_LABELS } from './card-types.js';
+import { CARD_SET_INFO, cardSetSummary } from './card-set-info.js';
 import { ALL_CARDS } from './card-data.js';
 import { getCardArt, CARD_BACK } from './card-art.js';
 import * as Motion from './motion/motion.js';
 import { pic } from './help-pictures.js';
-
-// 使うカードのセットの表示名（「基本・海辺」のように並べる）
-const cardSetLabel = (sets) => Object.values(CARD_SETS).filter(set => sets.includes(set)).map(set => CARD_SET_LABELS[set]).join('・');
-
-// プルダウンの見出しに出す、選んでいるセットの要約
-const cardSetSummary = (sets) => {
-    const all = Object.values(CARD_SETS);
-    if (all.every(set => sets.includes(set))) return `すべて（${all.length}セット）`;
-    if (sets.length === 1 && sets[0] === CARD_SETS.BASE) return '基本のみ';
-    return cardSetLabel(sets);
-};
-
-// 拡張を選ぶ画面に出す、各セットの難しさ（★1〜3）と、そのセットならではのルールの説明
-const CARD_SET_INFO = {
-    base: { level: 1, text: '最初の1セット。特別なルールはなく、ドミニオンの基本だけで遊べる' },
-    intrigue: { level: 1, text: '選択肢から選ぶカードや、勝利点とアクションを兼ねるカード。新しいルールはほとんどない' },
-    seaside: { level: 2, text: '持続カード：次のターンの開始時まで場に残り、もう一度効果がある。島などのマットも使う' },
-    prosperity: { level: 2, text: '白金貨と植民地で、大きな額の長めのゲームになる。勝利点トークン、効果のある財宝' },
-    hinterlands: { level: 2, text: '獲得したとき・捨て札にしたときなど、プレイ以外のときに起きる効果が多い' },
-    cornucopia_guilds: { level: 2, text: '財源（あとで使えるコイン）、超過支払い（多く払うと追加の効果）、褒賞、いろいろなカードを集めると得なカード' },
-    alchemy: { level: 2, text: 'コストにポーションが必要なカード。ポーションを買ってから強いカードを狙う' },
-    dark_ages: { level: 3, text: '廃棄がテーマ。廃墟・避難所・騎士・略奪品など、決まった中身の山やサプライ外のカードが多い' },
-    adventures: { level: 3, text: 'イベント（購入する効果）、酒場マットに置いて後で呼び出すカード、山に置くトークン、上位のカードに変わるトラベラー' },
-    empires: { level: 3, text: '負債（あとで返すコスト）、勝利点トークン、得点や獲得に効くランドマーク、2種で1山のカード' },
-    nocturne: { level: 3, text: '購入の後の夜フェイズ、ランダムに受ける祝福と呪詛、初期デッキに入る家宝' },
-    renaissance: { level: 2, text: '村人（あとで使えるアクション）、1人1回キューブを置くプロジェクト、持ち主が移るアーティファクト' },
-    menagerie: { level: 3, text: '追放マット、馬、アクションの代わりに使える習性、イベント' },
-    allies: { level: 3, text: '連絡役で恩恵トークンを集めて同盟の効果を使う。4種で1山の山は「回す」と一番上が変わる' },
-    plunder: { level: 3, text: '強い財宝の分捕り品、「次に〜したとき」まで場に残る持続カード、山に効果を足す特性、イベント' },
-    rising_sun: { level: 3, text: '山札からもプレイできる影、前兆で☀を取り除くと実現してゲームが変わる予言、負債、イベント' }
-};
 
 // 利用者が入力した文字をそのまま HTML に入れないようにする
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, (char) => ({
@@ -90,7 +59,7 @@ class UIModal {
                     <div class="title-buttons${hasSave ? ' has-resume' : ''}">
                         ${hasSave ? '<button id="resume-btn" class="primary resume">続きから</button>' : ''}
                         <button id="start-game-btn" class="primary">ゲーム開始</button>
-                        <button id="online-btn" class="primary online">オンライン<span class="online-suffix">で遊ぶ</span></button>
+                        <button id="online-btn" class="primary online" data-online-entry>オンライン<span class="online-suffix">で遊ぶ</span></button>
                     </div>
                 </div>
             </div>
@@ -124,7 +93,10 @@ class UIModal {
 
         document.getElementById('resume-btn')?.addEventListener('click', () => this.uiController.resumeGame());
         document.getElementById('start-game-btn').addEventListener('click', () => this.uiController.startGame());
-        document.getElementById('online-btn').addEventListener('click', () => this.uiController.showOnlineMenu());
+        // 入口とロビーは共通の画面（NetplayLobby）。配備先がなければ、公開したページでは出さない
+        const onlineButton = document.getElementById('online-btn');
+        onlineButton.hidden = !this.uiController.online.available;
+        onlineButton.addEventListener('click', () => this.uiController.online.open());
         document.getElementById('title-help-btn').addEventListener('click', () => this.showHelp({ backdrop: 'title', onClose: () => this.showGameSetup() }));
 
         // モーダルを表示（閉じると何も操作できなくなるので×は出さない）
@@ -316,202 +288,6 @@ class UIModal {
         this.openModal({ closable: true, kind: 'help', onClose: close, backdrop });
     }
 
-    // ===== オンライン対戦 =====
-    
-    // 名前を入れて、部屋を作るか、参加できる部屋の一覧から入る。部屋はすべて公開で、部屋番号は画面に出さない
-    // invitedRoom: 招待URLの部屋に入る画面（名前と「参加する」「戻る」だけ）
-    showOnlineMenu({ invitedRoom = '', error = '' } = {}) {
-        const session = loadOnlineSession();
-        this.elements.modalTitle.textContent = invitedRoom ? '招待された部屋に参加' : 'オンライン対戦';
-        this.elements.modalBody.innerHTML = `
-            <div class="setup-form online-form">
-                <label class="field">
-                    <span>名前</span>
-                    <input type="text" id="online-name" maxlength="12" value="${escapeHtml(this.uiController.settings.onlineName || session?.name || '')}" placeholder="表示する名前">
-                </label>
-                ${invitedRoom ? `
-                    <button id="join-invited-btn" class="primary">参加する</button>
-                ` : `
-                    <div class="online-create">
-                        <button id="create-room-btn" class="primary">部屋を作る</button>
-                        <p class="lobby-note">作った部屋は、下の「参加できる部屋」に出ます</p>
-                    </div>
-                    <div class="online-rooms">
-                        <p class="online-rooms-title">参加できる部屋</p>
-                        <ul class="public-rooms" id="online-room-list"></ul>
-                        <button id="refresh-rooms-btn" class="primary secondary">一覧を更新</button>
-                    </div>
-                    ${session ? '<button id="resume-room-btn" class="primary secondary">前の部屋に戻る</button>' : ''}
-                `}
-                ${error ? `<p class="online-error">${escapeHtml(error)}</p>` : ''}
-                <button id="back-to-local-btn" class="link-button">${invitedRoom ? '戻る' : 'ひとりで遊ぶ（CPU対戦）に戻る'}</button>
-            </div>
-        `;
-        
-        const nameInput = document.getElementById('online-name');
-        const name = () => nameInput.value.trim();
-        nameInput.addEventListener('change', () => this.uiController.updateSettings({ onlineName: name() }));
-        
-        // 名前が入っていれば保存して、その名前を返す。空なら入力欄に戻す
-        const requireName = () => {
-            if (name()) {
-                this.uiController.updateSettings({ onlineName: name() });
-                return name();
-            }
-            nameInput.focus();
-            nameInput.placeholder = '名前を入れてください';
-            return null;
-        };
-        this.requireOnlineName = requireName;
-        
-        if (invitedRoom) {
-            document.getElementById('join-invited-btn').addEventListener('click', () => {
-                const playerName = requireName();
-                if (playerName) this.uiController.enterListedRoom(invitedRoom, playerName);
-            });
-            // 招待をやめたら、ふだんの入口（一覧のある画面）に戻る
-            document.getElementById('back-to-local-btn').addEventListener('click', () => this.uiController.cancelInvite());
-        } else {
-            document.getElementById('create-room-btn').addEventListener('click', () => {
-                const playerName = requireName();
-                if (playerName) this.uiController.createOnlineRoom(playerName);
-            });
-            document.getElementById('refresh-rooms-btn').addEventListener('click', () => this.uiController.loadOnlineRooms());
-            document.getElementById('resume-room-btn')?.addEventListener('click', () => this.uiController.resumeOnlineRoom());
-            document.getElementById('back-to-local-btn').addEventListener('click', () => this.uiController.leaveOnline());
-        }
-        
-        this.openModal({ closable: false, kind: 'online-menu' });
-    }
-
-    // 参加できる部屋の一覧を描く（rooms が null の間は取りに行っている）。押すとその部屋に入る
-    // 名前は参加者が入れた文字なので textContent で描く。部屋番号は出さない
-    showOnlineRooms(rooms, message = '') {
-        const list = document.getElementById('online-room-list');
-        if (!list) return;
-        const note = (text) => {
-            const li = document.createElement('li');
-            li.className = 'lobby-note';
-            li.textContent = text;
-            return li;
-        };
-        if (message) {
-            list.replaceChildren(note(message));
-            return;
-        }
-        if (!rooms) {
-            list.replaceChildren(note('探しています…'));
-            return;
-        }
-        if (rooms.length === 0) {
-            list.replaceChildren(note('待っている部屋はありません'));
-            return;
-        }
-        list.replaceChildren(...rooms.map(room => {
-            const li = document.createElement('li');
-            const button = document.createElement('button');
-            button.type = 'button';
-            button.className = 'public-room';
-            const host = document.createElement('span');
-            host.className = 'public-room-name';
-            host.textContent = `${room.hostName} の部屋`;
-            const count = document.createElement('span');
-            count.className = 'public-room-count';
-            count.textContent = `${room.players}/${room.maxPlayers}人`;
-            const detail = document.createElement('span');
-            detail.className = 'public-room-note';
-            detail.textContent = `${cardSetSummary(room.settings?.cardSets ?? [])}${room.settings?.realtime ? '・リアルタイム' : ''}`;
-            button.append(host, count, detail);
-            button.addEventListener('click', () => {
-                const playerName = this.requireOnlineName?.();
-                if (playerName) this.uiController.enterListedRoom(room.roomCode, playerName);
-            });
-            li.append(button);
-            return li;
-        }));
-    }
-
-    // ロビー：参加者と使うカードを確認し、部屋を作った人がゲームを始める
-    showLobby(lobby, { isHost }) {
-        // 人間が足りないときは始められない（CPU は人数合わせ。人間1人＋CPU では始めない。サーバーも need_humans で断る）
-        const humans = lobby.players.filter(player => !player.isCPU && !player.left).length;
-        const needHumans = humans < (lobby.minHumans ?? 2);
-        this.elements.modalTitle.textContent = 'オンライン対戦の部屋';
-        this.elements.modalBody.innerHTML = `
-            <div class="setup-form lobby">
-                <div class="lobby-invite">
-                    <span>この部屋は「参加できる部屋」の一覧に出ます</span>
-                    <button id="share-room-btn" class="primary">招待URLを共有</button>
-                </div>
-                <ul class="lobby-players">
-                    ${lobby.players.map(player => `
-                        <li>
-                            <span class="lobby-player-name">${escapeHtml(player.name)}</span>
-                            ${player.isCPU ? '<span class="cpu-badge">CPU</span>' : ''}
-                            ${player.seat === 0 ? '<span class="host-badge">部屋を作った人</span>' : ''}
-                            ${player.connected ? '' : '<span class="offline-badge">切断中</span>'}
-                            ${isHost && player.isCPU ? `<button class="link-button" data-remove-seat="${player.seat}">外す</button>` : ''}
-                        </li>
-                    `).join('')}
-                </ul>
-                ${isHost ? `
-                    ${this.createCardSetButtonHtml('lobby-card-sets-btn', lobby.cardSets)}
-                    ${this.createRealtimeToggleHtml('lobby-realtime', lobby.realtime)}
-                    <button id="add-cpu-btn" class="primary secondary" ${lobby.players.length >= 4 ? 'disabled' : ''}>CPUを追加</button>
-                    <button id="start-online-btn" class="primary" ${lobby.players.length < 2 || needHumans ? 'disabled' : ''}>ゲーム開始</button>
-                    ${needHumans ? '<p id="need-humans" class="lobby-note">ほかの人が入るまで始められません（CPU は数合わせです）</p>' : ''}
-                ` : `
-                    <p class="lobby-note">使うカード：${escapeHtml(cardSetLabel(lobby.cardSets))}</p>
-                    <p class="lobby-note">進め方：${lobby.realtime ? 'リアルタイム（全員が同時に自分の番を進める）' : '順番（1人ずつ手番を進める）'}</p>
-                    <p class="lobby-note">部屋を作った人がゲームを始めるのを待っています</p>
-                `}
-                <button id="leave-room-btn" class="link-button">部屋を出る</button>
-            </div>
-        `;
-        
-        const controller = this.uiController.gameController;
-        document.getElementById('share-room-btn').addEventListener('click', () => this.shareRoom());
-        document.getElementById('leave-room-btn').addEventListener('click', () => this.uiController.leaveOnline());
-        if (isHost) {
-            // 拡張は別の画面で選ぶ。選んでいる間に届いた部屋の更新は、決定して戻ったときに出す
-            document.getElementById('lobby-card-sets-btn').addEventListener('click', () => this.showCardSetPicker({
-                selected: lobby.cardSets,
-                onDone: (sets) => {
-                    controller.setCardSets(sets);
-                    this.uiController.showLatestLobby();
-                }
-            }));
-            document.getElementById('lobby-realtime').addEventListener('change', (event) => controller.setRealtime(event.target.checked));
-            document.getElementById('add-cpu-btn').addEventListener('click', () => controller.addCpu());
-            document.getElementById('start-online-btn').addEventListener('click', () => controller.startGame());
-            this.elements.modalBody.querySelectorAll('[data-remove-seat]').forEach(button => {
-                button.addEventListener('click', () => controller.removePlayer(Number(button.dataset.removeSeat)));
-            });
-        }
-        
-        this.openModal({ closable: false, kind: 'lobby' });
-    }
-    
-    // 招待URLを共有する（スマホでは共有メニュー、使えなければコピー）。URL には部屋番号が入るが、文字では出さない
-    async shareRoom() {
-        const controller = this.uiController.gameController;
-        const url = controller.inviteUrl?.();
-        if (!url) return;
-        try {
-            if (navigator.share) {
-                await navigator.share({ title: 'ドミニオンの部屋', text: 'ドミニオンの部屋に招待します', url });
-                return;
-            }
-            await navigator.clipboard.writeText(url);
-            this.uiController.showToast('招待URLをコピーしました');
-        } catch (error) {
-            if (error?.name === 'AbortError') return;
-            // コピーできなければ、このページの URL を招待URLにする（アドレスバーから送ってもらう）
-            controller.showRoomInUrl();
-            this.uiController.showToast('コピーできませんでした。このページのURLを送ると、この部屋に招待できます');
-        }
-    }
-
     // プレイヤー名入力欄を更新（保存した名前とCPUの指定があればそれを入れる）
     updatePlayerNameInputs(count) {
         const playerNamesDiv = document.getElementById('player-names');
@@ -590,7 +366,7 @@ class UIModal {
         this.setupStackHandToggle('settings-stack-hand');
         document.getElementById('leave-game-btn')?.addEventListener('click', () => {
             this.closeModal();
-            this.uiController.leaveOnline();
+            this.uiController.online.confirmLeave();
         });
         this.openModal({ kind: 'settings' });
     }
@@ -801,7 +577,7 @@ class UIModal {
     }
     
     // ゲーム結果表示
-    // online なら、誰でも部屋（ロビー）に戻せる。部屋を作った人は、同じ顔ぶれでもう一度始めることもできる
+    // online なら、ロビーに戻って、部屋を作った人の「ゲーム開始」で同じ顔ぶれでもう一度遊べる
     showGameResults(result, { online = false, isHost = false } = {}) {
         this.elements.modalTitle.textContent = 'ゲーム終了';
 
@@ -818,9 +594,8 @@ class UIModal {
         if (!online) {
             html += '<button id="new-game-btn" class="primary">新しいゲームを始める</button>';
         } else {
-            if (isHost) html += '<button id="rematch-btn" class="primary">同じ顔ぶれでもう一度</button>';
-            html += `<button id="back-to-lobby-btn" class="primary ${isHost ? 'secondary' : ''}">部屋に戻る</button>`;
-            if (!isHost) html += '<p class="lobby-note">部屋を作った人は、同じ顔ぶれでもう一度始めることもできます</p>';
+            html += '<button id="rematch-btn" class="primary">もう一度</button>';
+            if (!isHost) html += '<p class="lobby-note">部屋を作った人が「ゲーム開始」を押すと、同じ顔ぶれで再戦します</p>';
         }
         if (online) {
             html += '<button id="leave-room-btn" class="link-button">部屋を出る</button>';
@@ -833,13 +608,8 @@ class UIModal {
             this.closeModal();
             this.showGameSetup();
         });
-        document.getElementById('rematch-btn')?.addEventListener('click', () => {
-            this.uiController.gameController.startGame();
-        });
-        document.getElementById('back-to-lobby-btn')?.addEventListener('click', () => {
-            this.uiController.gameController.backToLobby();
-        });
-        document.getElementById('leave-room-btn')?.addEventListener('click', () => this.uiController.leaveOnline());
+        document.getElementById('rematch-btn')?.addEventListener('click', () => this.uiController.online.rematch());
+        document.getElementById('leave-room-btn')?.addEventListener('click', () => this.uiController.online.leave());
 
         // 閉じると次のゲームを始められなくなるので×は出さない
         this.openModal({ closable: false, kind: 'result' });

@@ -156,6 +156,7 @@ function buildGameView(game, viewerId, { logsFrom = 0 } = {}) {
         }),
         prompt: createPromptView(game, game.pendingPrompt, viewerId),
         logsFrom,
+        logCount: game.logs.length, // ログの総数（logs の最後の通し番号。共通部品が logs をためても、通し番号がわかる）
         logs: game.logs.slice(logsFrom).map(entry => entry.message),
         result: game.result ?? null
     };

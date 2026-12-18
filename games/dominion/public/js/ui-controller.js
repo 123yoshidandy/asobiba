@@ -7,26 +7,26 @@ import UIView from './ui-view.js';
 import UIModal from './ui-modal.js';
 import UIEventHandler from './ui-event-handler.js';
 import { ALL_CARDS, CARD_SETS, LANDSCAPES, BOONS } from './card-data.js';
-import OnlineGameController from './online-controller.js';
 
 // ヒントを出した場面か（ログ・フェーズ・手札・残りの行動などが同じ間だけ、印を付け直す）
 const hintKey = (view) => [view.logsFrom + view.logs.length, view.phase, view.me?.hand?.length, view.me?.actions, view.me?.buys, view.me?.coffers].join(':');
 import { recordResult, outcomeFromWinners } from './netplay/user-stats.js';
-import { getServerUrl } from './online-config.js';
+import { NetplayLobby } from './netplay/netplay-lobby.js';
+import { getServerUrl, GAME } from './online-config.js';
+import { hydrateGameView } from './game-view.js';
+import { CARD_SETS_SETTING } from './card-set-info.js';
 import { loadSavedGame } from './game-controller.js';
 import { music } from './music.js';
 import * as Motion from './motion/motion.js';
 
 // 表示設定はブラウザに保存し、次回以降も引き継ぐ
-const GAME = 'dominion';
 const SETTINGS_KEY = 'dominion.settings';
 const DEFAULT_SETTINGS = {
     stackHand: false, // 手札の同じカードを重ねて表示する
     cardSets: Object.values(CARD_SETS).join('+'), // 王国カードを選ぶセットを + でつないだもの（'base+seaside' など）
     playerCount: 2,           // ローカル対戦の人数
     localPlayers: [],         // ローカル対戦の各席の { name, isCPU }
-    realtime: false,          // ローカル対戦をリアルタイムモードで遊ぶ（CPUが同時に番を進める。人間が1人のときだけ）
-    onlineName: ''            // オンライン対戦で使う名前
+    realtime: false           // ローカル対戦をリアルタイムモードで遊ぶ（CPUが同時に番を進める。人間が1人のときだけ）
 };
 
 class UIController {
@@ -37,6 +37,7 @@ class UIController {
         this.localController = gameController; // ローカル対戦のコントローラー（オンラインから戻るときに使う）
         this.useController(gameController);
         this.settings = this.loadSettings();
+        this.online = this.createOnline(); // オンライン対戦の入口とロビー（共通部品の NetplayLobby。対戦中のコントローラーは online.controller）
         
         // DOM要素の参照を保持
         this.elements = {
@@ -134,6 +135,12 @@ class UIController {
             this.updateGameView();
         }
     }
+
+    // 画面に出すビュー。オンラインで操作の返事を待つ間は、二重に操作しないよう自分の手番として扱わない
+    currentView() {
+        const view = this.gameController.getView();
+        return view && this.gameController.awaitingResponse ? { ...view, isMyTurn: false } : view;
+    }
     
     // ゲームの初期化画面を表示
     showGameSetup() {
@@ -162,120 +169,67 @@ class UIController {
     // 画面が使うコントローラー（ローカル対戦／オンライン対戦）を切り替える
     useController(controller) {
         this.gameController = controller;
-        controller.setUIController(this);
+        controller.setUIController?.(this);
     }
     
     isOnline() {
-        return this.gameController instanceof OnlineGameController;
+        return Boolean(this.gameController.isOnline);
     }
     
     // ===== オンライン対戦 =====
-    
-    // オンライン対戦の入口を出す。招待の画面でなければ、参加できる部屋の一覧も取る
-    showOnlineMenu(options = {}) {
-        this.modal.showOnlineMenu(options);
-        if (!options.invitedRoom) this.loadOnlineRooms();
-    }
-    
-    // オンライン対戦のコントローラーに切り替える（まだなら作る）
-    useOnlineController() {
-        if (!this.isOnline()) {
-            this.useController(new OnlineGameController(getServerUrl(), {
-                onLobby: (lobby) => this.handleLobby(lobby),
-                onError: (message) => this.handleOnlineError(message),
-                onConnectionChange: (connected) => {
-                    if (!connected) this.showToast('サーバーとの接続が切れました。再接続しています…');
-                }
-            }));
-        }
-        return this.gameController;
-    }
-    
-    // 部屋を作る・部屋に入る・前の部屋に戻る。つながらなければオンラインのメニューにエラーを出す
-    async enterOnlineRoom(action) {
-        try {
-            await action(this.useOnlineController());
-        } catch (error) {
-            this.showOnlineMenu({ error: error.message });
-        }
-    }
-    
-    createOnlineRoom(name) {
-        return this.enterOnlineRoom(controller => controller.createRoom(name));
-    }
 
-    // 参加できる部屋の一覧を取って、入口に出す（開いたときと「一覧を更新」を押したときだけ取る。続けて取り続けない）
-    async loadOnlineRooms() {
-        this.modal.showOnlineRooms(null);
-        try {
-            const rooms = await this.useOnlineController().listRooms();
-            if (this.modal.kind === 'online-menu') this.modal.showOnlineRooms(rooms);
-        } catch (error) {
-            if (this.modal.kind === 'online-menu') this.modal.showOnlineRooms(null, error.message);
-        }
-    }
-
-    // 一覧の部屋か、招待URLの部屋に入る。押すまでに始まった・満員になった・消えた部屋なら、一覧を取り直した入口に戻す
-    async enterListedRoom(roomCode, name) {
-        this.enteringRoom = true;
-        try {
-            await this.useOnlineController().enterRoom(roomCode, name);
-        } catch (error) {
-            if (error.fromServer) this.gameController.clearRoomUrl?.();
-            this.showOnlineMenu({ error: error.message });
-        } finally {
-            this.enteringRoom = false;
-        }
-    }
-
-    // 招待の画面で「戻る」：URL から部屋番号を外して、ふだんの入口に戻る
-    cancelInvite() {
-        this.useOnlineController().clearRoomUrl();
-        this.showOnlineMenu();
-    }
-    
-    resumeOnlineRoom() {
-        return this.enterOnlineRoom(controller => controller.resume());
-    }
-    
-    // ロビーの状態が届いた。ロビーにいる間はロビーの画面を出す（ゲーム中は接続状況の更新だけなので何もしない）
-    handleLobby(lobby) {
-        if (lobby.status !== 'lobby') return;
-        this.latestLobby = lobby;
-        // 拡張を選ぶ画面を開いている間は描き直さない（決定して戻るときに showLatestLobby で出す）
-        if (this.modal.kind === 'card-sets') return;
-        this.resetForNewGame();
-        this.modal.showLobby(lobby, { isHost: this.gameController.isHost() });
-    }
-    
-    // サーバーから受け付けられなかった操作の理由が届いた
-    handleOnlineError(message) {
-        // 一覧や招待の部屋に入れなかったときは、enterListedRoom が入口に戻して知らせる
-        if (this.enteringRoom) return;
-        if (this.modal.kind === 'online-menu' || !this.gameController.lobby) {
-            this.showOnlineMenu({ error: message });
-            return;
-        }
-        // 答えた選択が受け付けられなかったときは、次に届く状態で選択を出し直す
-        this.shownPromptId = null;
-        this.showToast(message);
-    }
-    
-    // 最後に届いた部屋の状態を出す（拡張を選ぶ画面から戻るとき）
-    showLatestLobby() {
-        if (!this.latestLobby) return;
-        this.resetForNewGame();
-        this.modal.showLobby(this.latestLobby, { isHost: this.gameController.isHost() });
+    // 入口とロビーは共通の画面（NetplayLobby）。ここでは、対戦が始まった・更新された・部屋を出た、の知らせを受けて盤面を出す
+    createOnline() {
+        return new NetplayLobby({
+            title: 'ドミニオン',
+            game: GAME,
+            serverUrl: getServerUrl(),
+            cpuStepDelayMs: UIController.CPU_STEP_DELAY_MS, // CPUの手はローカル対戦と同じ間隔で順に見せる
+            hydrate: hydrateGameView,
+            minPlayers: 2,
+            maxPlayers: 4,
+            settings: [
+                CARD_SETS_SETTING,
+                { key: 'realtime', label: '進め方', options: [{ value: false, label: '順番' }, { value: true, label: 'リアルタイム' }] }
+            ],
+            onStart: (controller) => {
+                // 新しい対戦：前の表示を片付けて、タイトルなどの画面を閉じ、盤面を出す
+                this.cpuTimer?.();
+                this.cpuTimer = null;
+                this.useController(controller);
+                this.resetForNewGame();
+                this.modal.closeModal();
+                this.updateGameView();
+            },
+            onUpdate: () => this.updateGameView(),
+            onLobby: (lobby) => {
+                // リアルタイムモードでは、CPUの手を待たせると自分の操作の結果が後ろに並んで遅れるので、すぐ見せる
+                const net = this.online.controller?.net;
+                if (net) net.cpuStepDelayMs = lobby.settings?.realtime ? 0 : UIController.CPU_STEP_DELAY_MS;
+            },
+            onError: (message) => {
+                // 答えた選択が受け付けられなかったときは、次に届く状態で選択を出し直す
+                this.shownPromptId = null;
+                this.showToast(message);
+            },
+            onExit: () => {
+                this.cpuTimer?.();
+                this.cpuTimer = null;
+                this.useController(this.localController);
+                this.resetForNewGame();
+                this.showGameSetup();
+            }
+        });
     }
 
     // ゲームをやめてホーム（タイトル画面）に戻る。オンライン対戦なら部屋を出る
     goHome() {
-        this.cpuTimer?.();
-        this.cpuTimer = null;
         if (this.isOnline()) {
-            this.leaveOnline();
+            this.online.confirmLeave();
             return;
         }
+        this.cpuTimer?.();
+        this.cpuTimer = null;
         this.gameController.quit();
         this.resetForNewGame();
         this.showGameSetup();
@@ -288,29 +242,17 @@ class UIController {
         this.isResultShown = false;
         if (this.gameController.getView()) {
             this.updateGameView();
-        } else if (this.isOnline() && this.latestLobby) {
-            this.showLatestLobby();
         } else {
             this.showGameSetup();
         }
     }
-
-    // オンライン対戦をやめて、ローカル対戦の設定画面に戻る
-    leaveOnline() {
-        if (this.isOnline()) this.gameController.leave();
-        this.latestLobby = null;
-        this.useController(this.localController);
-        this.resetForNewGame();
-        this.showGameSetup();
-    }
     
     // ヒント：CPU が選ぶ操作に印を付ける（ローカル対戦だけ）
     showHint() {
+        if (this.isOnline()) return this.showToast('オンライン対戦では、おすすめは出せません');
         const view = this.gameController.getView?.();
         const command = this.gameController.hint?.();
-        if (!view || !command) {
-            return this.showToast(this.gameController.hint ? '自分の番になったら、おすすめを出せます' : 'オンライン対戦では、おすすめは出せません');
-        }
+        if (!view || !command) return this.showToast('自分の番になったら、おすすめを出せます');
         this.hint = { key: hintKey(view), command };
         this.markHint(view);
         const name = (id) => ALL_CARDS[id.toUpperCase()]?.name ?? id;
@@ -372,12 +314,11 @@ class UIController {
     
     // ゲーム画面を更新（ゲームの状態が変わるたびに呼ばれる）
     updateGameView() {
-        const view = this.gameController.getView();
+        const view = this.currentView();
         if (!view) return;
         
-        // オンライン対戦でゲームが始まった・ゲーム中の部屋に戻ったら、ロビーや参加の画面を閉じる
-        // 同じ顔ぶれでもう一度始めたときは、前のゲームの結果の画面も閉じる
-        if (['lobby', 'online-menu'].includes(this.modal.kind) || (this.modal.kind === 'result' && !view.result)) {
+        // 同じ顔ぶれでもう一度始めたときは、前のゲームの結果の画面を閉じる
+        if (this.modal.kind === 'result' && !view.result) {
             this.modal.closeModal();
         }
         
@@ -421,11 +362,14 @@ class UIController {
         if (current && was && current.id !== view.viewerId && current.buys < was.buys) music.play('notify');
     }
 
-    // まだ表示していないログを追加する（ビューには logsFrom 番目以降のログが入っている）
+    // まだ表示していないログを追加する
+    // view.logs は、最後のログ（通し番号 logCount - 1）までの続きの一覧（オンラインでは共通部品が届いた分をためている）
+    // 総数のない古いサーバーのビューは、ためた一覧を先頭（0番）からとみなす
     syncLogs(view) {
-        const skip = Math.max(0, this.renderedLogCount - view.logsFrom);
+        const end = view.logCount ?? view.logs.length;
+        const skip = Math.max(0, this.renderedLogCount - (end - view.logs.length));
         view.logs.slice(skip).forEach(message => this.view.addLogEntry(message));
-        this.renderedLogCount = Math.max(this.renderedLogCount, view.logsFrom + view.logs.length);
+        this.renderedLogCount = Math.max(this.renderedLogCount, end);
     }
     
     // 自分が答える選択待ちがあれば、まだ出していないものだけ表示する
@@ -465,7 +409,7 @@ class UIController {
     // CPUにやることがあれば、カードの動きが終わってから、ログを追えるよう少し間を置いて1手進める
     // （cpuTimer には予約を取り消す関数が入る）
     scheduleCpuStep() {
-        if (this.cpuTimer || !this.gameController.hasCpuWork()) return;
+        if (this.cpuTimer || !this.gameController.hasCpuWork?.()) return;
 
         this.cpuTimer = Motion.afterIdle(() => {
             this.cpuTimer = null;
@@ -492,7 +436,7 @@ class UIController {
     
     // サプライのカードの説明を表示する（長押し時）
     showSupplyCardDetail(cardId) {
-        const view = this.gameController.getView();
+        const view = this.currentView();
         if (!view) return;
         
         // 中身の混ざった山は、一番上のカードの説明を出す

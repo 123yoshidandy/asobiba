@@ -71,6 +71,8 @@ describe('オンライン対戦の部屋（ドミニオン）', () => {
         const state = waiting.last('state');
         expect(state.view.phase).toBe('buy');
         expect(state.view.logsFrom).toBe(logsBefore);
+        // 共通部品が logs をためても通し番号がわかるように、ログの総数がビューに入る
+        expect(state.view.logCount).toBe(state.view.logsFrom + state.view.logs.length);
         const saved = await server.store.getRoom(code);
         expect(saved.game.commands.at(-1)).toEqual({ playerId: current.last('joined').seat, type: 'buyPhase' });
     });
@@ -126,6 +128,32 @@ describe('オンライン対戦の部屋（ドミニオン）', () => {
                 await a.send('command', { command: { type: 'buyPhase' } });
             } else {
                 await a.send('command', { command: { type: 'endTurn' } });
+            }
+        }
+        const view = a.last('state').view;
+        expect(view.phase).toBe('end');
+        expect(view.players[1].isCPU).toBe(true);
+    });
+
+    it('切断したまま戻らない席は、猶予のあと残った人が CPU に替えられ（共通の画面の通知）、定義は変えずにその席を CPU が操作して最後まで進む', async () => {
+        const { server, a, b } = await startTwoPlayers();
+        await b.disconnect();
+        const grace = a.last('lobby').disconnectGraceMs;
+        expect(grace).toBeGreaterThan(0);
+        await a.send('takeoverSeat', { seat: 1 });
+        expect(a.last('error').code).toBe('takeover_too_early');
+
+        server.clock.now += grace;
+        await a.send('takeoverSeat', { seat: 1 });
+        expect(a.last('lobby').players[1].left).toBe(true);
+
+        for (let turn = 0; turn < 500 && a.last('state').view.phase !== 'end'; turn++) {
+            const view = a.last('state').view;
+            if (view.prompt && !view.prompt.waiting) {
+                const answer = view.prompt.type === 'confirm' ? false : Array.from({ length: view.prompt.min }, (_, i) => i);
+                await a.send('command', { command: { type: 'answer', answer } });
+            } else {
+                await a.send('command', { command: { type: view.phase === 'action' ? 'buyPhase' : 'endTurn' } });
             }
         }
         const view = a.last('state').view;

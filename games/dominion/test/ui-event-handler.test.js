@@ -35,7 +35,7 @@ function createHandler(controller) {
         playedCards: { querySelectorAll: () => [], getBoundingClientRect: () => rect },
         discardCards: { getBoundingClientRect: () => rect }
     };
-    const handler = new UIEventHandler({ elements, gameController: controller, showToast: vi.fn() });
+    const handler = new UIEventHandler({ elements, gameController: controller, currentView: () => controller.getView(), showToast: vi.fn() });
     // 状態が変わって描き直されたときと同じく、返事待ちの操作をなくす
     controller.setUIController({ updateGameView: () => handler.clearPendingActions() });
     return handler;

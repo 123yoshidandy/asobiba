@@ -43,7 +43,7 @@ class UIEventHandler {
     
     // カードプレイ処理
     handleCardPlay(cardIndex) {
-        const view = this.gameController.getView();
+        const view = this.uiController.currentView();
         if (!view) return;
 
         const card = view.me?.hand[cardIndex];
@@ -79,7 +79,7 @@ class UIEventHandler {
     
     // 影（旭日）：山札の影のカードを、手札と同じようにプレイする
     handleShadowPlay(cardId) {
-        const view = this.gameController.getView();
+        const view = this.uiController.currentView();
         if (!view || !view.isMyTurn || view.prompt || view.phase !== 'action' || view.me.actions <= 0 || this.isActionPending) return;
         this.isActionPending = true;
         if (!this.gameController.send({ type: 'playShadow', cardId })) this.clearPendingActions();
@@ -87,7 +87,7 @@ class UIEventHandler {
 
     // 購入フェーズへの移行処理
     handleEnterBuyPhase() {
-        const view = this.gameController.getView();
+        const view = this.uiController.currentView();
         if (!view || !view.isMyTurn || view.phase !== 'action' || this.isActionPending) return;
         this.isActionPending = true;
         const hand = view.me.hand;
@@ -135,7 +135,7 @@ class UIEventHandler {
     
     // カード購入処理
     handleCardPurchase(cardId) {
-        const view = this.gameController.getView();
+        const view = this.uiController.currentView();
         if (!view || !view.isMyTurn || view.phase !== 'buy') return;
         
         const currentPlayer = view.me;
@@ -181,7 +181,7 @@ class UIEventHandler {
     
     // イベントなどを購入する（購入フェーズに、購入回数とコインが足りるときだけ）
     handleLandscapePurchase(landscapeId) {
-        const view = this.gameController.getView();
+        const view = this.uiController.currentView();
         if (!view || !view.isMyTurn || view.phase !== 'buy' || view.prompt || this.isActionPending) return;
         const landscape = view.landscapes?.find(item => item.id === landscapeId);
         if (!landscape || view.me.buys <= 0 || view.me.coins - (view.me.debt ?? 0) < landscape.cost) return;
@@ -191,7 +191,7 @@ class UIEventHandler {
 
     // 村人を1人使ってアクション+1を得る
     handleUseVillager() {
-        const view = this.gameController.getView();
+        const view = this.uiController.currentView();
         if (!view || !view.isMyTurn || view.phase !== 'action' || view.me.villagers <= 0 || view.prompt || this.isActionPending) return;
         this.isActionPending = true;
         if (!this.gameController.send({ type: 'villager', amount: 1 })) this.clearPendingActions();
@@ -199,7 +199,7 @@ class UIEventHandler {
 
     // 夜フェイズに移る（購入フェーズの後に、手札の夜のカードをプレイする）
     handleEnterNightPhase() {
-        const view = this.gameController.getView();
+        const view = this.uiController.currentView();
         if (!view || !view.isMyTurn || !['action', 'buy'].includes(view.phase) || view.prompt || this.isActionPending) return;
         this.isActionPending = true;
         if (!this.gameController.send({ type: 'night' })) this.clearPendingActions();
@@ -207,7 +207,7 @@ class UIEventHandler {
 
     // 財源を1つ使って財宝+1を得る
     handleUseCoffers() {
-        const view = this.gameController.getView();
+        const view = this.uiController.currentView();
         if (!view || !view.isMyTurn || view.phase !== 'buy' || view.me.coffers <= 0 || this.isActionPending) return;
         this.isActionPending = true;
         if (!this.gameController.send({ type: 'coffers', amount: 1 })) this.clearPendingActions();
@@ -265,7 +265,7 @@ class UIEventHandler {
     
     // ターン終了処理
     handleEndTurn() {
-        const view = this.gameController.getView();
+        const view = this.uiController.currentView();
         // 自動のターン終了とボタン操作が重なっても、二重にターンを進めない
         // 返事待ちの操作（「購入へ」で財宝を場へ出している間・購入のアニメーション中など）があるうちも終えない
         // （財宝が場に着く前に終えると、購入フェーズに入らないまま何もせずにターンが終わってしまう）

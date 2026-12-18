@@ -5,7 +5,6 @@
 
 import GameController from './game-controller.js';
 import UIController from './ui-controller.js';
-import NetplayClient from './netplay/netplay-client.mjs';
 import { preventZoom, registerServiceWorker } from './pwa.mjs';
 
 // 長押し・右クリックでブラウザのメニューを出さない（入力欄では貼り付けなどに使うので出す）
@@ -21,23 +20,19 @@ document.addEventListener('contextmenu', (event) => {
 preventZoom();
 
 // DOMの読み込みが完了したら実行
-document.addEventListener('DOMContentLoaded', () => {
+document.addEventListener('DOMContentLoaded', async () => {
     // ゲームコントローラーを初期化
     const gameController = new GameController();
     
     // UIコントローラーを初期化
     const uiController = new UIController(gameController);
 
-    // 動作確認用（ヘッドレス Chrome から状態を見る）
-    window.__app = { gameController, uiController };
+    // 動作確認用（ヘッドレス Chrome から状態を見る。online は共通のオンライン画面）
+    window.__app = { gameController, uiController, online: uiController.online };
     
-    // 招待のURL（?room=部屋コード）で開いたら、オンライン対戦の参加画面を出す（部屋番号は画面に出さない）
-    const roomCode = NetplayClient.inviteRoomCode();
-    if (roomCode) {
-        uiController.showOnlineMenu({ invitedRoom: roomCode });
-    } else {
-        uiController.showGameSetup();
-    }
+    // タイトル画面を出してから、招待のURL（?room=部屋コード）か前回入っていた部屋があれば、その部屋に入る（共通の NetplayLobby）
+    uiController.showGameSetup();
+    await uiController.online.boot();
 });
 
 // ホーム画面に置いて、オフラインでも開けるようにする（PWA）
