@@ -142,6 +142,9 @@ export function testOnline({ definition, suggest = null, pick = null, humans = 2
             expect(result.rejected).toBe(0);
             expect(result.status).toBe('ended');
             expect(clients[0].last('lobby').status).toBe('ended');
+            // 届いたメッセージは、API Gateway の1メッセージの上限（128KB）に収まる（出来事ごとに全体の状態を付ける型は、すぐ超える）
+            const largest = Math.max(...clients.flatMap(client => client.messages.map(message => Buffer.byteLength(JSON.stringify(message)))));
+            expect(largest, `届いたメッセージの最大 ${largest} バイトが 128KB を超える`).toBeLessThanOrEqual(128 * 1024);
         }, TIMEOUT_MS);
 
         it('接続が切れても、トークンで同じ席に戻り、対戦の続きが届く', async () => {

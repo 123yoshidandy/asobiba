@@ -19,6 +19,7 @@ import { DynamoStore } from './dynamo-store.js';
 import { DynamoStatsStore } from './dynamo-stats-store.js';
 import { createMatchRecorder } from './stats.js';
 import { unwrapModule } from './game-name.js';
+import { fitMessage, HARD_LIMIT_BYTES } from './message-size.js';
 
 const SEND_RETRY_DELAYS_MS = [100, 300, 900]; // 送信が 429 で断られたときに、送り直すまで待つ時間
 
@@ -31,8 +32,15 @@ function createSend(clients, { domainName, stage }) {
         clients.set(endpoint, new ApiGatewayManagementApiClient({ endpoint }));
     }
     const client = clients.get(endpoint);
-    return async (connectionId, message) => {
-        for (let attempt = 0; ; attempt++) {
+    return async (connectionId, original) => {
+        let message = original;
+        // 大きすぎるビューは、出来事の古い側を捨てて収める（API Gateway の上限は 128KB。超えると送れず、画面が止まる）
+        const fitted = fitMessage(message);
+        if (fitted.shrunk) {
+            console.log(JSON.stringify({ event: 'send_shrunk', connectionId, type: message.type, version: message.version, bytes: fitted.bytes }));
+            message = fitted.message;
+        }
+        for (let attempt = 0, retriedSmaller = false; ; attempt++) {
             try {
                 await client.send(new PostToConnectionCommand({
                     ConnectionId: connectionId,
@@ -40,6 +48,17 @@ function createSend(clients, { domainName, stage }) {
                 }));
                 return;
             } catch (error) {
+                // 上限（413）で断られたら、出来事を最新の1件だけにして、1回だけ送り直す
+                const tooLarge = error.name === 'PayloadTooLargeException' || error.$metadata?.httpStatusCode === 413;
+                if (tooLarge && !retriedSmaller) {
+                    retriedSmaller = true;
+                    const smaller = fitMessage(message, HARD_LIMIT_BYTES / 4);
+                    console.log(JSON.stringify({ event: 'send_too_large', connectionId, type: message.type, version: message.version, shrunk: smaller.shrunk, bytes: smaller.bytes }));
+                    if (smaller.shrunk) {
+                        message = smaller.message;
+                        continue;
+                    }
+                }
                 const throttled = error.name === 'TooManyRequestsException' || error.$metadata?.httpStatusCode === 429;
                 if (throttled && attempt < SEND_RETRY_DELAYS_MS.length) {
                     await new Promise(resolve => setTimeout(resolve, SEND_RETRY_DELAYS_MS[attempt]));
@@ -116,6 +135,7 @@ export function createUnifiedHandler({
     const connectionCache = new Map();  // 接続→部屋番号
     const definitionCache = new Map();  // ゲームの名前→定義（RoomService と共有する）
     const limiters = new Map();         // ゲームの名前→送信回数の制限（呼び出しをまたいで共有しないと、毎回満杯から始まり効かない）
+    const createLog = new Map();        // 接続→部屋を作った時刻（create の回数の上限。呼び出しをまたいで共有する）
     const recorders = new Map();        // ゲームの名前→対戦の記録（なければ null）の Promise
 
     // 対戦の記録は、部屋の gameName のゲームのものとして付ける（段階1では接続のゲームと必ず一致する）
@@ -141,7 +161,7 @@ export function createUnifiedHandler({
 
     const createService = (requestContext) => new RoomService({
         loadGame, store: roomStore, send: createSend(clients, requestContext),
-        connectionCache, definitionCache, limiters, onMatchEnd
+        connectionCache, definitionCache, limiters, createLog, onMatchEnd
     });
 
     return dispatch(createService);

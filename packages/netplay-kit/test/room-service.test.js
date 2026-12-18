@@ -942,3 +942,77 @@ describe('切断の片付けの取りこぼし（A-12）', () => {
         expect(players.find(p => p.name === 'B').connectionId).toBeNull();
     });
 });
+
+describe('誰もいない部屋で番号をふさがない・create の回数の上限（A2-01）', () => {
+    const TTL = 2 * 24 * 60 * 60;
+    const secondsLeft = (server, code) => server.store.rooms.get(code).expiresAt - Math.floor(server.clock.now / 1000);
+
+    it('1つの接続が create をくり返しても、前の空の部屋は1分で番号を使い回せる', async () => {
+        const server = createTestServer(raceGame);
+        const [a] = await server.createRoom(['A']);
+        const first = a.last('joined').roomCode;
+        expect(secondsLeft(server, first)).toBe(TTL);
+        await a.send('create', { name: 'A' });
+        expect(server.store.rooms.get(first).players).toEqual([]);
+        expect(secondsLeft(server, first)).toBe(60);
+        // 新しい部屋のほうは今までどおり
+        expect(secondsLeft(server, a.last('joined').roomCode)).toBe(TTL);
+        // 1分後には、同じ番号で別の部屋を作れる（期限切れとして読まれない）
+        server.clock.now += 61_000;
+        const room = await server.service.loadRoom(first, 'test');
+        expect(room).toBeNull();
+    });
+
+    it('同じ接続の create は1分に5回まで。超えたら create_limit で断り、時間が経てば作れる', async () => {
+        const server = createTestServer(raceGame);
+        const a = server.connect();
+        for (let i = 0; i < 5; i++) await a.send('create', { name: 'A' });
+        expect(a.all('joined')).toHaveLength(5);
+        await a.send('create', { name: 'A' });
+        expect(a.last('error').code).toBe('create_limit');
+        expect(a.all('joined')).toHaveLength(5);
+        server.clock.now += 61_000;
+        await a.send('create', { name: 'A' });
+        expect(a.all('joined')).toHaveLength(6);
+    });
+
+    it('ロビーで全員が切断しただけの部屋は10分、対戦中の部屋は今までどおり2日残る（戻れる）', async () => {
+        const server = createTestServer(turnGame);
+        const [a, b] = await server.createRoom(['A', 'B']);
+        const lobbyCode = a.last('joined').roomCode;
+        await a.disconnect();
+        await b.disconnect();
+        expect(secondsLeft(server, lobbyCode)).toBe(600);
+        // 戻れる（10分以内）
+        const a2 = server.connect();
+        await a2.send('join', { roomCode: lobbyCode, token: a.last('joined').token });
+        expect(a2.last('joined').roomCode).toBe(lobbyCode);
+        expect(secondsLeft(server, lobbyCode)).toBe(TTL);
+
+        const [c, d, e] = await server.createRoom(['C', 'D', 'E']);
+        const playCode = c.last('joined').roomCode;
+        await c.send('start');
+        await c.disconnect();
+        await d.disconnect();
+        await e.disconnect();
+        expect(server.store.rooms.get(playCode).status).toBe('playing');
+        expect(secondsLeft(server, playCode)).toBe(TTL);
+    });
+});
+
+describe('CPU に替えられた席の token で戻ると seat_taken（A2-02）', () => {
+    it('退出済みの席の token だけの join は seat_taken、知らない token は not_member', async () => {
+        const server = createTestServer({ ...turnGame, disconnectGraceMs: 0 });
+        const [a, b, c] = await server.createRoom(['A', 'B', 'C']);
+        const code = a.last('joined').roomCode;
+        await a.send('start');
+        await c.disconnect();
+        await a.send('takeoverSeat', { seat: 2 });
+        const c2 = server.connect();
+        await c2.send('join', { roomCode: code, token: c.last('joined').token });
+        expect(c2.last('error').code).toBe('seat_taken');
+        await c2.send('join', { roomCode: code, token: 'unknown' });
+        expect(c2.last('error').code).toBe('not_member');
+        expect(b.last('error')).toBeUndefined();
+    });
+});

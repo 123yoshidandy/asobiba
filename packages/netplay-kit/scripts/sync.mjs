@@ -27,7 +27,7 @@ const KIT_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'
 const GAMES_ROOT = path.resolve(KIT_ROOT, '../../games');
 export const LOCK_FILE = 'netplay-kit.lock.json';
 const SERVER_FILES = ['room-service.js', 'handler.js', 'dynamo-store.js', 'memory-store.js', 'dev-server.js', 'testing.js', 'router.js', 'game-name.js',
-    'stats.js', 'dynamo-stats-store.js', 'stats-handler.js'];
+    'stats.js', 'dynamo-stats-store.js', 'stats-handler.js', 'message-size.js'];
 const CLIENT_FILES = ['netplay-client.js', 'netplay-client.mjs', 'netplay-lobby.js', 'user-stats.js'];
 
 // ===== 入口 =====

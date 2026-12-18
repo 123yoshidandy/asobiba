@@ -29,6 +29,10 @@ export const ROOM_CODE_LENGTH = 4; // 部屋番号の桁数（画面側の Netpl
 const MAX_RETRIES = 3;              // 同時に操作されて保存がぶつかったときのやり直し回数
 const MAX_CODE_ATTEMPTS = 10;       // 部屋番号が使用中の部屋とぶつかったときに作り直す回数
 const CONNECTION_CACHE_SIZE = 1000;
+const ABANDONED_ROOM_TTL_SECONDS = 60;        // 誰も残っていない部屋（人間の席がすべて退出済み・つながっている観戦者もない）の期限。番号をすぐ使い回せる
+const DISCONNECTED_LOBBY_TTL_SECONDS = 10 * 60; // ロビーで全員が切断しているだけの部屋の期限（戻ってくるかもしれないので少し待つ）
+const CREATE_LIMIT = 5;                       // 1接続が部屋を作れる回数
+const CREATE_WINDOW_MS = 60 * 1000;           // の、数える時間（空の部屋で番号をふさぐ使い方を防ぐ）
 const PUBLIC_ROOMS_LIMIT = 20;      // 公開の部屋の一覧に載せる数（新しく作られた順）
 // ゲームをまたいだ部屋の一覧（入口のページ）に載せる部屋に付ける印。DynamoDB では、この項目を鍵にした索引（OpenRooms）で引く
 export const OPEN_LIST = 'OPEN';
@@ -116,7 +120,7 @@ export class RoomService {
     // connectionCache / definitionCache / limiter / limiters: Lambda の呼び出しをまたいで使い回すもの（省略するとこのインスタンスだけで持つ）
     // onMatchEnd: ({ room, game }) => Promise。対戦が終わったことを保存できたときに、対戦ごとに1回だけ呼ぶ（利用者ごとの記録。stats.js）
     constructor({ loadGame, defaultGame = null, store, send, createToken = () => crypto.randomUUID(), now = () => Date.now(), random = Math.random,
-        connectionCache = new Map(), definitionCache = new Map(), limiter = null, limiters = new Map(), onMatchEnd = null }) {
+        connectionCache = new Map(), definitionCache = new Map(), limiter = null, limiters = new Map(), createLog = new Map(), onMatchEnd = null }) {
         this.loadGame = loadGame;
         this.defaultGame = defaultGame;
         this.definitions = definitionCache; // 名前 → 定義（DEFAULTS を重ねたもの。なければ null）の Promise
@@ -132,6 +136,7 @@ export class RoomService {
         this.connectionCache = connectionCache;
         this.onMatchEnd = onMatchEnd;
         this.limiter = limiter;
+        this.createLog = createLog;         // 接続 → 部屋を作った時刻の並び（create の回数の上限。まとめた入口は呼び出しをまたいで共有する）
     }
 
     // ゲームの定義を名前で解決する（読み込みはゲームごとに1回だけ。知らない名前・読み込めないものは null）
@@ -226,6 +231,7 @@ export class RoomService {
         this.connectionCache.delete(connectionId);
         this.limiter?.forget(connectionId);
         this.limiters.get(gameName)?.forget(connectionId);
+        this.createLog.delete(connectionId);
         if (!connection) return;
 
         for (let attempt = 0; attempt < MAX_RETRIES; attempt++) {
@@ -333,6 +339,7 @@ export class RoomService {
     async createRoom(connectionId, { name }, gameName) {
         const definition = await this.definitionOf(gameName);
         if (!definition) throw new GameError('ゲームが見つかりません', 'unknown_game');
+        this.claimCreate(connectionId);
         await this.leaveCurrentRoom(connectionId, gameName);
         const room = {
             code: null,
@@ -365,6 +372,20 @@ export class RoomService {
         return this.withVersion(room, [this.joinedMessage(room, 0), ...this.lobbyMessages(room)]);
     }
 
+    // 1つの接続が部屋を作る回数を絞る（くり返して、空の部屋で4桁の番号を使い切るのを防ぐ）
+    claimCreate(connectionId) {
+        const now = this.now();
+        const recent = (this.createLog.get(connectionId) ?? []).filter(at => now - at < CREATE_WINDOW_MS);
+        if (recent.length >= CREATE_LIMIT) {
+            this.createLog.set(connectionId, recent);
+            throw new GameError('部屋を作る回数が多すぎます。しばらくしてからやり直してください', 'create_limit');
+        }
+        recent.push(now);
+        this.createLog.delete(connectionId);
+        this.createLog.set(connectionId, recent);
+        if (this.createLog.size > CONNECTION_CACHE_SIZE) this.createLog.delete(this.createLog.keys().next().value);
+    }
+
     // 部屋に参加する。token が参加者のものなら、その席に再接続する（対戦中でも戻れる。退出した人は戻れない）
     // spectate: true なら観戦者として入る（対戦中でも入れる）。token が観戦者のものなら、観戦者として戻る
     // 再接続したら joined → lobby → state の順で送る
@@ -378,7 +399,13 @@ export class RoomService {
         let seat = token ? room.players.findIndex(player => player.token === token && !player.left) : -1;
         const watcher = seat < 0 && token ? this.spectatorsOf(room).find(spectator => spectator.token === token) : null;
         // token だけで（名前なしで）入り直そうとして合う席も観戦者もないときは、期限切れで番号が使い回された別の部屋。他人の部屋に入れない
-        if (!watcher && seat < 0 && token && !String(name ?? '').trim()) throw new GameError('部屋に入っていません', 'not_member');
+        if (!watcher && seat < 0 && token && !String(name ?? '').trim()) {
+            // 席が退出済み（切断中に残った人が CPU に替えた）なら、画面で理由を出せるよう別のコードで断る
+            if (room.players.some(player => player.token === token && player.takenOver)) {
+                throw new GameError('接続が切れていた間に、席が CPU に替わったので、この部屋には戻れません', 'seat_taken');
+            }
+            throw new GameError('部屋に入っていません', 'not_member');
+        }
         // この接続が別の部屋にいれば、先にそこを出る（前の部屋に「接続中」の席が残らないように）。同じ部屋への token なしの参加は断る
         if (!watcher && seat < 0) await this.leaveCurrentRoom(connectionId, gameName, room.code);
         if (watcher || (seat < 0 && spectate === true)) return this.joinAsSpectator(room, connectionId, { name, watcher, lobbyBefore });
@@ -504,6 +531,7 @@ export class RoomService {
         if (player.connectionId) throw new GameError('その人はつながっています', 'takeover_connected');
         if (!this.takeoverableSeats(room).includes(targetSeat)) throw new GameError('もう少し待ってから替えてください', 'takeover_too_early');
         player.left = true;
+        player.takenOver = true; // 切断中に CPU に替えられた席（戻ってきたら seat_taken で理由を伝える）
         player.ready = false;
         player.connectionId = null;
         delete player.disconnectedAt;
@@ -1176,8 +1204,18 @@ export class RoomService {
             () => CODE_ALPHABET[Math.floor(this.random() * CODE_ALPHABET.length)]).join('');
     }
 
+    // 部屋の期限。誰も残っていない部屋は、すぐ番号を使い回せるよう短くする
+    // 人間の席がすべて退出済み（つながっている観戦者もいない）→ 1分／ロビーで全員が切断中 → 10分／それ以外 → roomTtlSeconds
     expiresAt(room) {
-        return Math.floor(this.now() / 1000) + this.defOf(room).roomTtlSeconds;
+        const full = this.defOf(room).roomTtlSeconds;
+        const humans = room.players.filter(player => !player.isCPU && !player.left);
+        const watching = this.spectatorsOf(room).some(spectator => spectator.connectionId);
+        let ttl = full;
+        if (!watching) {
+            if (humans.length === 0) ttl = ABANDONED_ROOM_TTL_SECONDS;
+            else if (room.status === 'lobby' && !humans.some(player => player.connectionId)) ttl = DISCONNECTED_LOBBY_TTL_SECONDS;
+        }
+        return Math.floor(this.now() / 1000) + Math.min(full, ttl);
     }
 }
 

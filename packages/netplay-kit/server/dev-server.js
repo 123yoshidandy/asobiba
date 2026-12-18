@@ -20,6 +20,7 @@ import http from 'node:http';
 import { WebSocketServer } from 'ws';
 import { RoomService } from './room-service.js';
 import { MemoryStore } from './memory-store.js';
+import { fitMessage } from './message-size.js';
 import { isGameName } from './game-name.js';
 import { MemoryStatsStore, createMatchRecorder } from './stats.js';
 import { createStatsHandler } from './stats-handler.js';
@@ -54,7 +55,7 @@ export function startDevServer(game, { port = Number(process.env.PORT ?? 8787), 
         send: async (connectionId, message) => {
             const socket = sockets.get(connectionId);
             if (!socket || socket.readyState !== socket.OPEN) throw new Error('接続が切れています');
-            socket.send(JSON.stringify(message));
+            socket.send(JSON.stringify(fitMessage(message).message));
         }
     });
 
@@ -92,7 +93,7 @@ export function startMultiDevServer({ load, port = Number(process.env.PORT ?? 87
     const send = async (connectionId, message) => {
         const socket = sockets.get(connectionId);
         if (!socket || socket.readyState !== socket.OPEN) throw new Error('接続が切れています');
-        socket.send(JSON.stringify(message));
+        socket.send(JSON.stringify(fitMessage(message).message));
     };
     // 対戦の記録は、部屋の gameName のゲームのものとして付ける（AWS と同じ）
     const onMatchEnd = async ({ room, game }) => {

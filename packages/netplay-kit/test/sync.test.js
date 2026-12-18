@@ -30,7 +30,7 @@ describe('同期の仕組み', () => {
         const { version, serverDir, clientDir, files } = lock();
         expect(version).toMatch(/^\d+\.\d+\.\d+$/);
         expect([serverDir, clientDir]).toEqual(['server/netplay', 'js/netplay']);
-        expect(Object.keys(files)).toHaveLength(15);
+        expect(Object.keys(files)).toHaveLength(16);
         expect(fs.readFileSync(path.join(repo, 'server/netplay/handler.js'), 'utf8')).toMatch(/^\/\/ netplay-kit .*からコピーしたファイル/);
         expect(run(['check', repo])).toBe(0);
     });

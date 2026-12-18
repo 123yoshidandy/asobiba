@@ -443,6 +443,8 @@ export class NetplayLobby {
         });
         controller.net.on('lobby', (lobby) => this.onLobby(lobby));
         controller.net.on('gameChanged', ({ game }) => this.moveToGame(game));
+        // 切断している間に席が CPU に替わった：理由は error で出したので、ここでは出る（盤面を止めたまま残さない）
+        controller.net.on('seatTaken', () => { this.close(); this.callbacks.onExit(); });
         controller.net.on('connection', (connected) => {
             this.showOffline(!connected && this.active);
             this.updateTakeover();

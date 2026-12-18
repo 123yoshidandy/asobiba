@@ -719,3 +719,35 @@ describe('NetplayClient：保存した参加情報の期限（2日）', () => {
         expect(JSON.parse(store.get('k.touch')).savedAt).toBeGreaterThan(Date.now() - 1000);
     });
 });
+
+describe('NetplayClient：切断中に席を CPU に替えられたとき（A2-02）', () => {
+    it('戻ると seatTaken が届き、参加情報を消して、つなぎ直さない', async () => {
+        const port = 21787 + Math.floor(Math.random() * 1000);
+        const dev = startDevServer({ ...turnGame, disconnectGraceMs: 0 }, { port, log: () => {} });
+        const url = `ws://localhost:${port}`;
+        const [a, b, c] = ['a', 'b', 'c'].map(key => new NetplayClient({ serverUrl: url, storageKey: `test.seat.${key}`, reconnectDelayMs: 60000 }));
+        await a.createRoom('あお');
+        await waitFor(() => a.lobby);
+        await b.joinRoom(a.lobby.roomCode, 'みどり');
+        await c.joinRoom(a.lobby.roomCode, 'きいろ');
+        await waitFor(() => a.lobby.players.length === 3 && c.lobby);
+        a.start();
+        await waitFor(() => c.lobby.status === 'playing');
+
+        c.socket.close();
+        await waitFor(() => !c.isOpen());
+        await waitFor(() => a.lobby.players.some(player => !player.connected));
+        a.takeoverSeat(2);
+        await waitFor(() => a.lobby.players[2].left || a.lobby.players[2].isCPU);
+
+        const log = record(c, ['seatTaken', 'error']);
+        await c.reconnect();
+        await waitFor(() => log.some(entry => entry.type === 'seatTaken'));
+        expect(log.find(entry => entry.type === 'error').message.code).toBe('seat_taken');
+        expect(c.session).toBeNull();
+        expect(c.isInRoom()).toBe(false);
+        expect(c.isOpen()).toBe(false);
+        a.close(); b.close();
+        await dev.close();
+    });
+});

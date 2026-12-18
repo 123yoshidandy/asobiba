@@ -10,6 +10,7 @@
 
 import { RoomService } from './room-service.js';
 import { MemoryStore } from './memory-store.js';
+import { fitMessage } from './message-size.js';
 
 // 決まった順の乱数（同じテストは毎回同じ結果になる）
 export function createSeededRandom(seed = 1) {
@@ -36,7 +37,7 @@ export function createTestServer(game, { now = 1_000_000, seed = 1, store = new 
         send: async (connectionId, message) => {
             const inbox = inboxes.get(connectionId);
             if (!inbox || inbox.closed) throw new Error('接続が切れています');
-            inbox.messages.push(message);
+            inbox.messages.push(fitMessage(message).message); // 本番の送信と同じく、大きすぎるビューは縮める
         },
         createToken: () => `token-${++tokenCount}`,
         now: () => clock.now,
