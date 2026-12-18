@@ -47,7 +47,7 @@ export default class UI {
         this.game = null;
         this.session = null; // { counted（成績に数えたか）, debug（確かめる用の盤。記録しない）, bestShown, online（オンラインの対戦中か） }
         this.race = null; // オンラインの対戦の進め方（solo-race-kit の SoloRaceSession。online.js が渡す）
-        this.isOnlineLeave = null; // オンラインの対戦中の「ホーム」（online.js が決める。確認してから部屋を出る）
+        this.onlineLeave = null; // オンラインの対戦中の「ホーム」（online.js が決める。確認してから部屋を出る）
         this.tiles = []; // マスごとのタイルの要素（なければ null）
         this.pending = null; // 動いている最中の { leaving（あとで消す要素）, timer }
         this.hintDir = null;
@@ -476,7 +476,7 @@ export default class UI {
             music.play('select');
             this.resume();
         });
-        $('home').addEventListener('click', () => (this.isOnline && this.isOnlineLeave ? this.isOnlineLeave() : this.showTitle()));
+        $('home').addEventListener('click', () => (this.isOnline && this.onlineLeave ? this.onlineLeave() : this.showTitle()));
         $('open-help-title').addEventListener('click', () => els.help.showModal());
         $('open-help-game').addEventListener('click', () => els.help.showModal());
         document.querySelectorAll('dialog .close').forEach(button => button.addEventListener('click', () => button.closest('dialog').close()));

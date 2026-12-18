@@ -157,23 +157,24 @@ export function testSoloRace({ definition, adapter }) {
 
         it('CPU は始めに結果の予定が決まっていて、時間とともに進み、終わると最後の結果になる', async () => {
             const server = createTestServer(definition);
-            const clients = await server.createRoom(['あお']);
-            const a = clients[0];
+            const clients = await server.createRoom(['あお', 'みどり']); // 人間2人＋CPU（オンライン対戦は人間同士、CPU は数合わせ）
+            const [a, b] = clients;
             await a.send('setSettings', { settings: { cpuLevel: 'strong' } });
             await a.send('addCpu');
             await a.send('start');
             const view = a.last('state').view;
-            expect(view.players[1].isCPU).toBe(true);
+            expect(view.players[2].isCPU).toBe(true);
             const room = await server.store.getRoom(clients.code);
-            const plan = room.game.players[1].plan;
+            const plan = room.game.players[2].plan;
             expect(plan.length).toBeGreaterThan(0);
             server.clock.now = view.startAt + plan[0].at;
             await send(a, 'progress', adapter.logOf(adapter.create({ seed: view.deal.seed, settings: view.deal.settings })));
-            expect(a.last('state').view.players[1].measure).toEqual(plan[0].measure);
+            expect(a.last('state').view.players[2].measure).toEqual(plan[0].measure);
             await send(a, 'finish', adapter.logOf(playLocal(view.deal.seed, 5)));
+            await send(b, 'finish', adapter.logOf(playLocal(view.deal.seed, 3)));
             const end = a.last('state').view;
             expect(end.phase).toBe('end');
-            expect(end.players[1].measure).toEqual(plan[plan.length - 1].measure);
+            expect(end.players[2].measure).toEqual(plan[plan.length - 1].measure);
         });
 
         it('対戦中に抜けた人は、その時点の結果で確定し、残った人で終わる', async () => {
