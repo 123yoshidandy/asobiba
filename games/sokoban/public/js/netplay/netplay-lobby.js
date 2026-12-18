@@ -1,4 +1,4 @@
-// netplay-kit 1.23.4（55527d60）からコピーしたファイル。ここでは直さず、netplay-kit で直してから同期する
+// netplay-kit 1.24.0（600e84d7）からコピーしたファイル。ここでは直さず、netplay-kit で直してから同期する
 /**
  * オンライン対戦の入口とロビーの画面（どのゲームでも同じ見た目と流れ）と、ローカル対戦と同じ形のコントローラー
  * 画面は自分で作る（body の下に重ねて出す）。ゲームの側は、始まった・更新された・抜けた、の知らせを受けて盤面を描くだけ
@@ -285,6 +285,7 @@ const HTML = `
     <div class="np-row" data-ref="cpu-row"><button type="button" data-act="add-cpu">CPUを追加</button></div>
     <div data-ref="settings"></div>
     <div class="np-row" data-ref="host-row"><button type="button" class="np-primary" data-act="start">ゲーム開始</button></div>
+    <p class="np-note" data-ref="need-humans" hidden>ほかの人が入るまで始められません（CPU は数合わせです）</p>
     <p class="np-note" data-ref="guest-note">部屋を作った人がゲームを始めるまでお待ちください</p>
     <div data-ref="change-game" hidden>
       <p class="np-subtitle">別のゲームで遊ぶ</p>
@@ -772,7 +773,7 @@ export class NetplayLobby {
         li.append(label, tag);
         this.ref('players').replaceChildren(li);
         this.ref('settings').replaceChildren();
-        ['change-game', 'host-row', 'cpu-row', 'guest-note'].forEach(ref => { this.ref(ref).hidden = true; });
+        ['change-game', 'host-row', 'cpu-row', 'guest-note', 'need-humans'].forEach(ref => { this.ref(ref).hidden = true; });
         this.root.querySelector('[data-act="invite"]').disabled = true;
         this.root.querySelectorAll('[data-panel="lobby"] [data-act="back-to-game"]').forEach(button => { button.hidden = true; });
         this.root.querySelector('[data-panel="lobby"] [data-act="leave"]').textContent = 'やめる';
@@ -879,7 +880,11 @@ export class NetplayLobby {
         this.root.querySelector('[data-act="add-cpu"]').hidden = !this.allowCpu || playing;
         this.root.querySelector('[data-act="add-cpu"]').disabled = players.length >= this.maxPlayers;
         this.root.querySelector('[data-act="start"]').textContent = inGame ? 'もう一度' : 'ゲーム開始';
-        this.root.querySelector('[data-act="start"]').disabled = lobby.status === 'playing';
+        // 人間が足りないときは始められない（CPU は人数合わせ。人間1人＋CPU では始めない。サーバーも need_humans で断る）
+        const humans = players.filter(player => !player.isCPU).length;
+        const needHumans = lobby.status !== 'playing' && humans < (lobby.minHumans ?? 2);
+        this.root.querySelector('[data-act="start"]').disabled = lobby.status === 'playing' || needHumans;
+        this.ref('need-humans').hidden = !isHost || !needHumans;
         this.ref('guest-note').hidden = isHost;
         this.ref('guest-note').textContent = inGame ? '部屋を作った人が次の対戦を始めるまでお待ちください' : '部屋を作った人がゲームを始めるまでお待ちください';
         this.root.querySelectorAll('[data-panel="lobby"] [data-act="back-to-game"]').forEach(button => { button.hidden = !inGame; });
