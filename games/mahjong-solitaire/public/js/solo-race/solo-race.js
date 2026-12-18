@@ -1,4 +1,4 @@
-// packages/solo-race-kit 0.1.2 からコピーしたファイル。ここでは直さず、packages/solo-race-kit で直してから同期する
+// packages/solo-race-kit 0.2.0 からコピーしたファイル。ここでは直さず、packages/solo-race-kit で直してから同期する
 /**
  * ひとり用のゲームの「同じ配牌で競う」オンラインのロジック（サーバーのゲームの定義と、画面の表示で使う。DOM に触れない）
  *
@@ -20,6 +20,11 @@
  *   logOf(game)                        記録（文字列か配列。JSON にできるもの）
  *   measure(game)                      { score: 数, done: 終わったか, cleared: クリアしたか, ...表示用の数 }
  *   maxLogChars                        記録の大きさの上限（JSON の文字数。既定 16000）
+ *   diffLog                            true なら、端末は記録をまるごとではなく、増えた分だけ送る（progress / finish { from, add }）。
+ *                                      長い記録（アクション）向き。記録は、前の記録が次の記録の頭になる文字列にする（時刻は前との差で持つなど）
+ *   logBoundary(log, from, to)         差分を分けて送るとき、(from, to] のうちで記録を切ってよい最も後ろの位置を返す（任意。サーバーは届いた記録を毎回再生するので、
+ *                                      1 操作の途中では切れないゲームが書く。なければ to で切る）
+ *                                      （操作のない間も時間が進むゲームは、logOf が、今の時刻までの進みも記録に入れる。入れ方は、前の記録が頭になるようにする）
  *   cpu: { step(game, { level, random }), msPerStep(level, settings) }
  *        step は CPU の1手を game に入れる（入れられなければ false）。msPerStep はその強さの1手にかかる時間
  *
@@ -31,6 +36,8 @@
 export const COUNTDOWN_MS = 3500;
 export const GRACE_MS = 5000;          // 時間切れのあと、最後の記録（finish）を受け付ける猶予
 export const DEFAULT_MAX_LOG_CHARS = 16000;
+export const DIFF_CHUNK = 12000;       // 差分送りで、1回のメッセージに入れる記録の長さ（文字列。配列は DIFF_CHUNK_ITEMS 個）
+export const DIFF_CHUNK_ITEMS = 300;
 export const CPU_LEVELS = [
     { id: 'easy', label: 'やさしい' },
     { id: 'normal', label: 'ふつう' },
@@ -71,6 +78,17 @@ export function extendsLog(prev, next) {
 }
 
 export const logLength = (log) => (typeof log === 'string' || Array.isArray(log) ? log.length : 0);
+
+// 差分（prev の from から先に add を足したもの）。prev の from から先と add の頭が同じなら、重なる分は受け流す（届いた順がずれても受け付けるため）。
+// 続きにならなければ null
+export function mergeDiff(prev, from, add) {
+    const length = logLength(prev);
+    if (!Number.isInteger(from) || from < 0 || from > length) return null;
+    if (typeof prev === 'string' ? typeof add !== 'string' : !Array.isArray(add) || !Array.isArray(prev)) return null;
+    const tail = prev.slice(from);
+    if (!extendsLog(tail, add)) return null;
+    return typeof prev === 'string' ? prev + add.slice(tail.length) : [...prev, ...add.slice(tail.length)];
+}
 
 // ---------- 作る ----------
 
@@ -114,6 +132,7 @@ export function planCpu(adapter, game, random) {
     const plan = [];
     let at = 0;
     let measure = measureOf(adapter, local);
+    let pending = null;   // 前の項目から 1 秒たっていないので、まだ入れていない最新の結果
     const perStep = Math.max(50, adapter.cpu.msPerStep(level, game.settings));
     for (let steps = 0; steps < 100000 && !measure.done; steps++) {
         at += perStep * (0.6 + random() * 0.8);
@@ -123,9 +142,12 @@ export function planCpu(adapter, game, random) {
         if (JSON.stringify(next) === JSON.stringify(measure)) continue;
         measure = next;
         const entry = { at: Math.round(at), measure };
-        if (plan.length && entry.at - plan[plan.length - 1].at < 1000 && !measure.done) plan[plan.length - 1] = entry;
-        else plan.push(entry);
+        if (!plan.length || entry.at - plan[plan.length - 1].at >= 1000 || measure.done) {
+            plan.push(entry);
+            pending = null;
+        } else pending = entry;
     }
+    if (pending) plan.push(pending);
     return plan;
 }
 
@@ -150,7 +172,10 @@ export function checkSoloRaceCommand(adapter, game, seat, command, now) {
     if (!command || (command.type !== 'progress' && command.type !== 'finish')) return { ok: false, error: '受け付けない操作です' };
     const at = elapsedAt(game, now);
     if (at > game.endsAt - game.startAt + GRACE_MS) return { ok: false, error: '時間切れです' };
-    const log = command.log;
+    // 記録は、まるごと（log）か、増えた分だけ（from・add）で届く
+    const diff = command.log === undefined && command.from !== undefined;
+    const log = diff ? mergeDiff(player.log, command.from, command.add) : command.log;
+    if (diff && log === null) return { ok: false, error: '記録が前に送った分の続きになっていません' };
     if (logSize(log) > (adapter.maxLogChars ?? DEFAULT_MAX_LOG_CHARS)) return { ok: false, error: '記録が長すぎます' };
     if (!extendsLog(player.log, log)) return { ok: false, error: '記録が前に送った分の続きになっていません' };
     let local;

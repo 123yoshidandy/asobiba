@@ -1,4 +1,4 @@
-// packages/solo-race-kit 0.1.2 からコピーしたファイル。ここでは直さず、packages/solo-race-kit で直してから同期する
+// packages/solo-race-kit 0.2.0 からコピーしたファイル。ここでは直さず、packages/solo-race-kit で直してから同期する
 /**
  * 「同じ配牌で競う」オンラインの画面側の部品（ゲームの public/js/solo-race/ に写して使う）
  *
@@ -18,9 +18,12 @@
  * サーバーとのやりとりは controller.send({ type: 'progress' | 'finish', log }) だけ（solo-race-definition.js）
  */
 
+import { logLength, DIFF_CHUNK, DIFF_CHUNK_ITEMS } from './solo-race.js';
+
 const TICK_MS = 250;
 const PROGRESS_MS = 2000;  // 記録を送る間隔（変わったときだけ）
 const RESEND_MS = 6000;    // 確定を送っても受け付けられないとき、送り直すまで
+const SAVE_MS = 1000;      // 差分送りのゲーム（毎フレーム changed を呼ぶ）で、端末に保存する間隔
 
 export class SoloRaceSession {
     constructor({ adapter, storageKey, onBegin, onTick = () => {}, onEnd = () => {}, storage = globalThis.localStorage }) {
@@ -41,6 +44,7 @@ export class SoloRaceSession {
         this.startAt = null;
         this.dirty = false;
         this.lastSentAt = 0;
+        this.lastSavedAt = 0;
         this.finishing = false;
         this.finishSentAt = 0;
         this.ended = false;
@@ -126,7 +130,7 @@ export class SoloRaceSession {
     changed() {
         if (!this.game) return;
         this.dirty = true;
-        this.save();
+        if (!this.adapter.diffLog || Date.now() - this.lastSavedAt >= SAVE_MS) this.save();
         if (this.adapter.measure(this.game).done) this.finish();
         else this.flush();
     }
@@ -141,11 +145,24 @@ export class SoloRaceSession {
     sendLog(type) {
         if (!this.controller) return false;
         const log = this.adapter.logOf(this.game);
-        if (!this.controller.send({ type, log })) return false;
+        if (!(this.adapter.diffLog ? this.sendDiff(type, log) : this.controller.send({ type, log }))) return false;
         this.lastSentAt = Date.now();
         this.dirty = false;
         if (type === 'finish') this.finishSentAt = Date.now();
         return true;
+    }
+
+    // 差分送り：サーバーが受け付けた長さ（view の accepted）からの続きだけを送る。長いときは、DIFF_CHUNK ずつの progress に分ける
+    sendDiff(type, log) {
+        const size = typeof log === 'string' ? DIFF_CHUNK : DIFF_CHUNK_ITEMS;
+        let from = Math.min(this.me()?.accepted ?? 0, logLength(log));
+        while (logLength(log) - from > size) {
+            const cut = this.adapter.logBoundary?.(log, from, from + size) ?? from + size;
+            const end = cut > from ? cut : from + size;
+            if (!this.controller.send({ type: 'progress', from, add: log.slice(from, end) })) return false;
+            from = end;
+        }
+        return this.controller.send({ type, from, add: log.slice(from) });
     }
 
     // 送れていない分を送る（記録は間を置いて、確定は届くまで）
@@ -194,6 +211,7 @@ export class SoloRaceSession {
 
     save() {
         if (!this.game || !this.view) return;
+        this.lastSavedAt = Date.now();
         this.write({ startAt: this.view.startAt, seed: this.view.deal.seed, log: this.adapter.logOf(this.game) });
     }
 
