@@ -11,7 +11,7 @@
  *   ラーのトラックが終わりに近いときと、太陽駒が多く残っているときは、値段を下げる
  * - 手番：トラックの価値が高く、競りに勝てそうならラー宣言する。神があり、値打ちの高いタイルがあれば神で取る。ほかは引く
  * - 災害：失って困らないタイル（同じ種類の余り、組にならないモニュメント）から捨てる
- * つよい：ふつうと同じ見積もりを、係数（STRONG_TUNING）を測って詰めたもの（競りの中央の太陽駒を重く見て、ラー宣言を控えめにする。200試合ほどでふつうに55%ほど勝つ）で使う
+ * つよい：ふつうと同じ見積もりを、係数（STRONG_TUNING）を測って詰めたもの（競りの中央の太陽駒を重く見て、ラー宣言を控えめにし、残すタイルを重く、見送ったときの相手の得も重く見る。2人2000試合でふつうに58%ほど勝つ）で使う
  * やさしい：ほとんど無作為。ほぼ引くだけで、ときどきラー宣言し、競りは当てずっぽうに入れる。1割だけ、ふつうの手を選ぶ
  */
 
@@ -30,7 +30,7 @@ const EASY_SENSIBLE = 0.1; // やさしい：この確率でだけ、ふつう�
 // 見積もりの係数（scripts/cpu-match.mjs で勝率を比べて決めた）
 export const TUNING = { base: 4, perSun: 0.2, late: 2.5, plenty: 0.5, center: 0.6, raWant: 10, godBar: 4.5, keep: 0.4, god: 1, deny: 0.4, potential: 1 };
 
-export const STRONG_TUNING = { ...TUNING, center: 0.9, raWant: 12 };
+export const STRONG_TUNING = { ...TUNING, center: 1.2, raWant: 14, keep: 0.7, deny: 0.55 };
 let T = TUNING; // 今決めている CPU の係数（chooseCommand が強さに応じて入れ替える）
 
 const cpuRandom = (game, seat) => createRandom((game.cpuSalt ^ Math.imul(game.commands.length + 1, 0x9E3779B1) ^ Math.imul(seat + 1, 0x85EBCA6B)) >>> 0);
@@ -112,7 +112,7 @@ function denialValue(view, seat, tiles) {
 function sunPrice(view, me, sun) {
     const late = view.raTrack >= view.raLimit - 2 ? T.late : 0;
     const plenty = me.suns.length >= 3 ? T.plenty : 0;
-    return T.base + sun * TUNING.perSun - late - plenty;
+    return T.base + sun * T.perSun - late - plenty;
 }
 
 // ---- 手を選ぶ ----
