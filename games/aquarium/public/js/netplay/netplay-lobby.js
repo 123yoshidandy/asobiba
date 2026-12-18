@@ -1,4 +1,4 @@
-// netplay-kit 1.23.2（a646ae32）からコピーしたファイル。ここでは直さず、netplay-kit で直してから同期する
+// netplay-kit 1.23.3（2943bc50）からコピーしたファイル。ここでは直さず、netplay-kit で直してから同期する
 /**
  * オンライン対戦の入口とロビーの画面（どのゲームでも同じ見た目と流れ）と、ローカル対戦と同じ形のコントローラー
  * 画面は自分で作る（body の下に重ねて出す）。ゲームの側は、始まった・更新された・抜けた、の知らせを受けて盤面を描くだけ
@@ -444,6 +444,8 @@ export class NetplayLobby {
         });
         controller.net.on('lobby', (lobby) => this.onLobby(lobby));
         controller.net.on('gameChanged', ({ game }) => this.moveToGame(game));
+        // 切断している間に席が CPU に替わった：理由は error で出したので、ここでは出る（盤面を止めたまま残さない）
+        controller.net.on('seatTaken', () => { this.close(); this.callbacks.onExit(); });
         controller.net.on('connection', (connected) => {
             this.showOffline(!connected && this.active);
             this.updateTakeover();

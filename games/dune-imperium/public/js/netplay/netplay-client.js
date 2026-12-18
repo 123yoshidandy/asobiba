@@ -1,4 +1,4 @@
-// netplay-kit 1.23.2（a646ae32）からコピーしたファイル。ここでは直さず、netplay-kit で直してから同期する
+// netplay-kit 1.23.3（2943bc50）からコピーしたファイル。ここでは直さず、netplay-kit で直してから同期する
 /**
  * オンライン対戦のサーバーとの通信（画面側、ゲームに共通の部分）
  * 接続・再接続・参加情報の保存・ping・時計のずれの補正・送信・招待URL・イベント通知を行う。画面の描画はしない
@@ -514,6 +514,17 @@
                     this.close();
                     return;
                 case 'error':
+                    // 切断している間に席を CPU に替えられた（token の席が退出済み）。戻れないので、参加情報を消し、つなぎ直しをやめて 'seatTaken' を知らせる
+                    if (message.code === 'seat_taken' && this.session?.roomCode === this.joiningRoomCode) {
+                        this.isLeaving = true;
+                        this.clearSession();
+                        this.setRoomUrl(null);
+                        this.emit('error', message);
+                        this.emit('message', message);
+                        this.emit('seatTaken', message);
+                        this.close();
+                        return;
+                    }
                     // 保存した部屋に戻れなかったら（部屋が消えた・退出済み）、参加情報を消して再接続しない
                     if (!this.lobby && this.session?.roomCode === this.joiningRoomCode
                         && ['room_not_found', 'not_member', 'already_started'].includes(message.code)) {
