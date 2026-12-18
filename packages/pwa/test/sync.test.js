@@ -27,7 +27,8 @@ describe('同期', () => {
         expect(Object.keys(lock.files)).toEqual(['public/js/sw-core.js', 'public/js/pwa.js', 'public/js/pwa.mjs']);
         const copy = path.join(repo, 'public/js/pwa.mjs');
         expect(fs.readFileSync(copy, 'utf8')).toMatch(/^\/\/ packages\/pwa .*からコピーしたファイル/);
-        const { preventZoom, registerServiceWorker } = await import(copy);
+        const { preventZoom, registerServiceWorker, openFeedback } = await import(copy);
+        expect(typeof openFeedback).toBe('function');
         expect(typeof preventZoom).toBe('function');
         expect(typeof registerServiceWorker).toBe('function');
     });

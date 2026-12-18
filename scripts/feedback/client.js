@@ -1,4 +1,5 @@
 // 要望・不具合のページ（/feedback/）の JS。POST /feedback に送る（server/src/feedback.js）。docs/feedback.md
+// ?embed=1 はゲームの上のダイアログ（iframe）に入れるときで、送れたら親に知らせる（親が閉じる）。
 // ?game=<ゲームの名前> でゲームから開くと、ゲームの欄がそのゲームで始まる（全般や別のゲームに選び直せる）。?api=<URL> で送り先を変えられる（手元のテスト用）
 
 export const LIMITS = { title: 100, body: 4000 };
@@ -41,6 +42,7 @@ function init() {
     const status = document.getElementById('status');
     const send = document.getElementById('send');
     const back = document.getElementById('back');
+    const embedded = params.get('embed') === '1' && window.parent !== window;
     const fromGame = [...form.elements.game.options].find((option) => option.value === game);
     if (game) {
         back.href = `../${game}/`;
@@ -75,6 +77,7 @@ function init() {
         status.textContent = result.message;
         status.className = result.ok ? 'ok' : 'error';
         if (result.ok) {
+            if (embedded) parent.postMessage({ type: 'asobiba-feedback-sent' }, '*');
             form.reset();
             for (const id of ['title', 'body']) form.elements[id].dispatchEvent(new Event('input'));
         }

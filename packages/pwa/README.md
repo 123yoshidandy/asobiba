@@ -4,6 +4,7 @@ web-games の PWA（ホーム画面に置いて、オフラインでも開ける
 
 - `src/sw-core.js`：service worker の本体（ネットワークを先に使い、つながらないときだけキャッシュ。字体はキャッシュを先に使う）
 - `src/pwa.js`・`src/pwa.mjs`：画面の側の手伝い（`registerServiceWorker()`・`preventZoom()`）。普通の `<script>` で読むと `window.Pwa`、ES モジュールからは `pwa.mjs`
+- 要望・不具合のダイアログ（1.1.0・#120）：`pwa.js` を読むと、`a.feedback-link` のクリックを拾い、ページを移らずに、ゲームの上のダイアログ（`<dialog>`＋iframe。`../feedback/?game=<名前>&embed=1`）で開く。`Pwa.openFeedback(url)` で JS からも開ける（mine-blocks）。修飾キー付き・中クリックは、ふだんどおり新しいタブ。送れたら（ページが postMessage する）自動で閉じる
 - 配り方は packages/clock・packages/random と同じ「コピーして同期」です。元はここの `src/` だけで、ゲームごとの違いは sw.js の設定（キャッシュの名前と、先に読むファイルの一覧）だけです
 
 ## ゲームの中のファイル

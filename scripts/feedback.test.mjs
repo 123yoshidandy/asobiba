@@ -154,6 +154,12 @@ test('ページ：送り先を埋め込み、ハニーポットを見えない�
     assert.match(html, /<script type="module" src="client\.js">/);
 });
 
+test('ページ：?embed=1 で見出しと戻るリンクを省く（ゲームの上のダイアログ用。#120）', () => {
+    const html = feedbackPageHtml({ apiUrl: 'https://api.example/' });
+    assert.match(html, /embed=1/);
+    assert.match(html, /html\.embed h1, html\.embed \.links \{ display: none; \}/);
+});
+
 test('ページ：ゲームは全般か一覧から選べ、連絡先と GitHub の案内はない', () => {
     const html = feedbackPageHtml({ apiUrl: 'https://api.example/', games: [{ game: 'azul', name: 'アズール' }, { game: 'hanabi', name: '花火<' }] });
     assert.match(html, /<select id="game" name="game"><option value="">全般（ゲームを限らない）<\/option><option value="azul">アズール<\/option><option value="hanabi">花火&lt;<\/option><\/select>/);

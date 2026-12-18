@@ -18,6 +18,7 @@ export function feedbackPageHtml({ apiUrl = DEPLOYED_STATS_URL, games = [] } = {
     <meta name="robots" content="noindex">
     <meta name="color-scheme" content="light dark">
     <title>要望・不具合を送る - あそびば</title>
+    <script>if (/[?&]embed=1(&|$)/.test(location.search)) document.documentElement.classList.add('embed');</script>
     <link rel="icon" href="../favicon.svg" type="image/svg+xml">
     <link rel="icon" href="../favicon.png" type="image/png" sizes="64x64">
     <style>
@@ -49,6 +50,9 @@ export function feedbackPageHtml({ apiUrl = DEPLOYED_STATS_URL, games = [] } = {
         #status.ok { color: var(--ok); } #status.error { color: var(--error); }
         .links { margin-top: 16px; font-size: 0.9rem; }
         a { color: var(--accent); }
+        /* ゲームの上のダイアログ（iframe）に入れるとき（?embed=1。packages/pwa の openFeedback）：見出しと戻るリンクを省く */
+        html.embed h1, html.embed .links { display: none; }
+        html.embed main { padding: 12px; }
     </style>
 </head>
 <body>
