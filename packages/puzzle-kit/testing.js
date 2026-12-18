@@ -298,6 +298,32 @@ export function testRace({ definition, type, race, session }) {
             expect(normal).toBeGreaterThan(strong);
             expect(easy / normal).toBeGreaterThanOrEqual(3);
         });
+
+        it('CPU の席が増えても、問題ごとの手数（ヒントでの解き直し）は1回だけ求める', () => {
+            const original = type.hint;
+            const hintCalls = (cpus) => {
+                let calls = 0;
+                type.hint = (...args) => { calls++; return original.apply(type, args); };
+                try {
+                    const game = race.createRace({
+                        players: [{ name: 'あお' }, ...Array.from({ length: cpus }, (_, i) => ({ name: `CPU${i}`, isCPU: true }))],
+                        settings: { difficulty: 'normal', count: 3, cpuLevel: 'normal' },
+                        random: createRandom(777),
+                        now: 0
+                    });
+                    return { calls, game };
+                } finally {
+                    type.hint = original;
+                }
+            };
+            const one = hintCalls(1);
+            const three = hintCalls(3);
+            expect(three.calls).toBe(one.calls);
+            // 席ごとの違いは乱数のばらつきだけ（どの席も、問題ごとに増えていく時刻になる）
+            three.game.players.slice(1).forEach(player => {
+                expect(player.solvedAt.every((at, i) => at > (player.solvedAt[i - 1] ?? 0))).toBe(true);
+            });
+        });
     });
 
     describe('オンライン対戦（早解きレース）', () => {

@@ -41,11 +41,20 @@ export function hintSteps(typeId, puzzle) {
     return MAX_STEPS;
 }
 
+// 問題ごとの手数は、問題だけで決まる（席・強さ・乱数によらない）ので、問題のエントリごとに1回だけ求めて使い回す
+// （CPU が何席いても、1人用のライバルでも、解き直さない。重い種類は1回に1秒近くかかる）
+const stepsCache = new WeakMap();
+function stepsOf(entry) {
+    if (!stepsCache.has(entry)) stepsCache.set(entry, hintSteps(entry.type, entry.puzzle));
+    return stepsCache.get(entry);
+}
+
 // 問題ごとに、CPU が解くのにかかる時間（ミリ秒）。entries は [{ type, puzzle }]
+// 席ごとの違いは、強さの倍率と乱数のばらつきだけ
 export function cpuDurations(entries, levelId, random) {
     const level = CPU_LEVELS.find(l => l.id === normalizeLevel(levelId));
-    return entries.map(({ type, puzzle }) => {
-        const seconds = THINK_SECONDS + hintSteps(type, puzzle) * getType(type).cpuSecondsPerStep;
+    return entries.map((entry) => {
+        const seconds = THINK_SECONDS + stepsOf(entry) * getType(entry.type).cpuSecondsPerStep;
         return Math.round(seconds * 1000 * level.factor * (0.8 + random() * 0.4));
     });
 }
