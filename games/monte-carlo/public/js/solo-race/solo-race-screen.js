@@ -1,4 +1,4 @@
-// packages/solo-race-kit 0.1.1 からコピーしたファイル。ここでは直さず、packages/solo-race-kit で直してから同期する
+// packages/solo-race-kit 0.1.2 からコピーしたファイル。ここでは直さず、packages/solo-race-kit で直してから同期する
 /**
  * 「同じ配牌で競う」オンラインの画面側の部品（ゲームの public/js/solo-race/ に写して使う）
  *

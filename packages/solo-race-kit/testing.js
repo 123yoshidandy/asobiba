@@ -88,7 +88,9 @@ export function testSoloRace({ definition, adapter }) {
             const after = clients[1].last('state').view.players[0];
             expect(after.measure).toEqual(cleanMeasure(adapter.measure(game)));
             expect(after.accepted).toBe(logLength(adapter.logOf(game)));
-            expect(after.finishedAt).toBeNull();
+            // 20手のうちに終わる（行き詰まる・クリアする）ゲームでは、終わった時点でその人は確定する。終わらなければ、まだ確定しない
+            if (adapter.measure(game).done) expect(after.finishedAt).not.toBeNull();
+            else expect(after.finishedAt).toBeNull();
         });
 
         it('続きでない記録・再生できない記録・長すぎる記録・知らない操作は断り、部屋は変わらない', async () => {
