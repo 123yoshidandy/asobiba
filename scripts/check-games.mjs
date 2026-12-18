@@ -23,6 +23,7 @@ import * as random from '../packages/random/scripts/sync.mjs';
 import * as cpuLevel from '../packages/cpu-level/scripts/sync.mjs';
 import * as storage from '../packages/storage/scripts/sync.mjs';
 import * as pwa from '../packages/pwa/scripts/sync.mjs';
+import { problems as triathlonEventProblems } from '../games/puzzle-triathlon/scripts/sync-events.mjs';
 import { precacheProblems } from '../packages/pwa/tools/precache.mjs';
 import * as puzzleKit from '../packages/puzzle-kit/scripts/sync.mjs';
 import * as netplayKit from '../packages/netplay-kit/scripts/sync.mjs';
@@ -133,8 +134,14 @@ export function checkGames(gamesDir, games = listGames(gamesDir), { standards = 
 
     // ゲームの標準の必須の項目（docs/standards.md）
     if (standards) errors.push(...checkRequired(gamesDir, games));
+    // 種目の写しは、このリポジトリの games/ のときだけ見る（試験用の一時フォルダには puzzle-triathlon がない）
+    if (games.includes('puzzle-triathlon') && gamesDir === join(root, 'games')) errors.push(...triathlonEventErrors());
     return errors;
 }
+
+// puzzle-triathlon の種目の写し（public/js/puzzles/<id>/）が、元のゲームと同じか。元のゲームだけを直すと、変更の選び方ではトライアスロンのテストが選ばれないので、ここで毎回見る
+// 食い違うときは `node games/puzzle-triathlon/scripts/sync-events.mjs` で同期する
+export const triathlonEventErrors = (find = triathlonEventProblems) => find().map((line) => `puzzle-triathlon: ${line}`);
 
 // 落とすまではしないが、知らせること（入口のページの情報の、まだ書いていない項目）
 export const metadataWarnings = (gamesDir, games = listGames(gamesDir)) => games

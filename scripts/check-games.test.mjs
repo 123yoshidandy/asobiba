@@ -6,7 +6,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { checkGames, serviceWorkerSyntaxProblem, COPIED_HEADER } from './check-games.mjs';
+import { checkGames, serviceWorkerSyntaxProblem, triathlonEventErrors, COPIED_HEADER } from './check-games.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -28,6 +28,14 @@ test('標準の必須の項目が欠けたゲームを、エラーにする', ()
 
 test('このリポジトリの全ゲームは、決まりと標準の必須の項目を満たす', () => {
     assert.deepEqual(checkGames(join(root, 'games')), []);
+});
+
+test('puzzle-triathlon の種目の写しの食い違いを、ゲーム名つきのエラーにする', () => {
+    assert.deepEqual(triathlonEventErrors(() => []), []);
+    assert.deepEqual(
+        triathlonEventErrors(() => ['shikaku/render.js：games/shikaku の今と違う（同期していない）']),
+        ['puzzle-triathlon: shikaku/render.js：games/shikaku の今と違う（同期していない）']
+    );
 });
 
 // 写しを持つ全部品（clock・random・netplay-kit など）の写しを、まとめて確かめる
