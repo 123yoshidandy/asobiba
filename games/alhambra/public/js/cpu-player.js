@@ -18,7 +18,7 @@ import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
 // easy は、1割ほどだけ normal の手を選び、あとは打てる手からでたらめに選ぶ（random）
 export const PROFILES = {
     easy: { random: true, sensible: 0.1 },
-    normal: { overlook: 0.25, noise: 2, future: 0.6, skipBuy: 0.15, looseSpot: 0.3, majority: 0.8 },
+    normal: { overlook: 0.4, noise: 3.5, future: 0.6, skipBuy: 0.15, looseSpot: 0.3, majority: 0.8 },
     strong: { overlook: 0, noise: 0, future: 0.8, skipBuy: 0, looseSpot: 0, majority: 1, money: 0.25, costPenalty: 0 }
 };
 export { CPU_LEVELS };
@@ -143,7 +143,7 @@ export function chooseCpuCommand(game, seat = game.actors()[0], profile = profil
         values.set(slot, value);
         const pay = bestPayment(hand.filter(c => c.currency === CURRENCIES[slot]), TILES[tile].cost);
         if (!pay || random() < profile.skipBuy) return;
-        const score = value - pay.over * 0.6 + (pay.over === 0 ? 2 : 0) - TILES[tile].cost * (profile.costPenalty ?? 0.1) + noise();
+        const score = value - pay.over * (profile.overpay ?? 0.6) + (pay.over === 0 ? (profile.exactBonus ?? 2) : 0) - TILES[tile].cost * (profile.costPenalty ?? 0.1) + noise();
         options.push({ score, command: { type: 'buy', slot, cards: pay.ids } });
     });
 
@@ -166,8 +166,8 @@ export function chooseCpuCommand(game, seat = game.actors()[0], profile = profil
             const before = bestPayment(mine, TILES[tile].cost);
             const after = bestPayment([...mine, ...added], TILES[tile].cost);
             if (!after) return;
-            if (!before) score += Math.max(0, value) * 0.35;
-            if (after.over === 0 && (!before || before.over > 0)) score += 0.8;
+            if (!before) score += Math.max(0, value) * (profile.enable ?? 0.35);
+            if (after.over === 0 && (!before || before.over > 0)) score += profile.exactMoney ?? 0.8;
         });
         options.push({ score, command: { type: 'take', slots: picked.map(c => c.slot) } });
     });
@@ -180,7 +180,7 @@ export function chooseCpuCommand(game, seat = game.actors()[0], profile = profil
         options.push({ score, command: { type: 'redesign', op: 'add', tile, x: spot.x, y: spot.y } });
     });
 
-    if (game.actionsTaken > 0 || options.length === 0) options.push({ score: 0.3, command: { type: 'end' } });
+    if (game.actionsTaken > 0 || options.length === 0) options.push({ score: profile.endScore ?? 0.3, command: { type: 'end' } });
     options.sort((a, b) => b.score - a.score);
     return options[0].command;
 }
