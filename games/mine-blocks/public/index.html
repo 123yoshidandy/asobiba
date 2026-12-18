@@ -429,12 +429,8 @@
     <script src="js/feedback.js"></script>
     <script src="js/netplay/netplay-client.js"></script>
     <script src="js/stats.js"></script>
-    <script>
-        // 配備先の接続先（サイトの直下の online-url.js）。手元（localhost・file:）と ?server= では使わないので読まない
-        if (!['localhost', '127.0.0.1'].includes(location.hostname) && location.protocol !== 'file:' && !new URLSearchParams(location.search).get('server')) {
-            document.write('<script src="../online-url.js"><\/script>');
-        }
-    </script>
+    <!-- 配備先の接続先（サイトの直下の online-url.js）。online.js が読み込み時に使うので、document.write ではなく先に <script> で読む。手元（localhost・file:）では、ないので 404 になるが、?server= や localhost では使わないので害はない -->
+    <script src="../online-url.js"></script>
     <script src="js/online-config.js"></script>
     <script src="js/online.js"></script>
     <script src="js/pwa.js"></script>

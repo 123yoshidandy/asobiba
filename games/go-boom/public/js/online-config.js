@@ -8,5 +8,5 @@ import { createServerUrlGetter } from './netplay/netplay-lobby.js';
 
 export const GAME = 'go-boom';
 
-// ?server= で接続先を変えられる。どの接続先にも ?game=hearts を付ける。つなぐ先がなければ null
+// ?server= で接続先を変えられる。どの接続先にも ?game=go-boom を付ける。つなぐ先がなければ null
 export const getServerUrl = await createServerUrlGetter(GAME);

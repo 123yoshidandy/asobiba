@@ -9,7 +9,7 @@ const GAME = 'mine-blocks';
 // ?server= で接続先を変えられる。どの接続先にも ?game=mine-blocks を付ける。つなぐ先がなければ null
 // ほかのゲームの resolveOnlineServerUrl（netplay-lobby.js）と同じ決め方。このゲームは普通の <script> で読むので import できず、
 // window.NetplayClient の resolveServerUrl に ?game= を足す
-// 配備先は、index.html が先に読む ../online-url.js（globalThis.DEPLOYED_SERVER_URL）。手元（localhost）では読まないので未定義になる
+// 配備先は、index.html が先に読む ../online-url.js（globalThis.DEPLOYED_SERVER_URL）。手元（localhost）ではないので未定義になる
 function getServerUrl() {
     const url = NetplayClient.resolveServerUrl({ deployed: globalThis.DEPLOYED_SERVER_URL ?? '' });
     if (!url) return null;
