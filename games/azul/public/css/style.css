@@ -629,6 +629,7 @@ dialog.sheet::backdrop { background: rgba(5, 12, 28, 0.6); }
     justify-content: center;
     margin-top: 16px;
 }
+#board-dialog { max-width: min(560px, calc(100vw - 24px)); } /* 幅は main.js の BOARD_DIALOG_MAX と合わせる */
 #board-dialog .board { box-shadow: none; }
 
 .help section { margin-bottom: 12px; }

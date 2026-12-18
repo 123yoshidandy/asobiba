@@ -416,9 +416,18 @@ function showLog() {
     $('#log-list').scrollTop = $('#log-list').scrollHeight;
 }
 
+const BOARD_DIALOG_MAX = 560; // style.css の #board-dialog の max-width と合わせる
+
 function openBoard(seat) {
     const player = app.view.players[seat];
-    $('#board-dialog-body').innerHTML = boardHtml(app.view, player);
+    const body = $('#board-dialog-body');
+    body.innerHTML = boardHtml(app.view, player);
+    // 相手の盤面は、ダイアログの幅（#board-dialog の max-width と同じ）に収まる大きさにする。
+    // 盤面の幅は、駒の大きさ t の約 10.35 倍 + 余白（シートの内側 36 + 盤面の枠 20 + すき間 24）
+    const dialogWidth = Math.min(BOARD_DIALOG_MAX, window.innerWidth - 24);
+    const tile = Math.min(parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--t')) || 40,
+        Math.floor((dialogWidth - 84) / 10.5));
+    body.style.setProperty('--t', `${tile}px`);
     openDialog($('#board-dialog'));
 }
 
