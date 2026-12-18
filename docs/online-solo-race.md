@@ -75,13 +75,19 @@ CPU    ─┘   （CPU は始めに予定を決めるので送らない）      
 | ビューにシードを入れない（`testOnline` の検査） | **このゲームではシードを配るのが仕組み**なので、定義に `notRandomKeys: ['deal.seed']` を書いて、その場所だけ検査から外す |
 | 束ねたサーバー（`server/`） | 何も足さない。`games/<名前>/server/src/game-definition.js` を置けば、`import()` で読まれ、束ねで chunk になる（game-2048 で確かめた） |
 
+### 伏せ情報（ユーザーの決定）
+
+- **伏せ情報は端末に渡る（不正はできるが、そのまま遊べる）**。ビデオポーカー（引き換えの札）・マインスイーパー（地雷の位置）など、伏せ情報のあるゲームも、サーバーが進める型にはせず、割り切ってオンラインにする（「判断が要る点」の1は、この決定で (a) とした）
+- マインスイーパー（`games/minesweeper`）：型 A（`order: 'clear'`）。最初に開けるマスをシードから決めて開けた状態で始め（今日の問題と同じ。最初に開けるマスで地雷の置き方が変わると、全員が同じ盤にならない）、記録は文字列（`o<マス>;`・`m<マス>.<印>;`・`c<マス>;`）。地雷の置き方を選ぶ `layout`・ヒント・元に戻すは使わない。オンラインは人間同士（`minHumans` は既定の2。CPU は人数合わせ）
+
 ### 不正
 
+- **伏せ情報は端末に渡る（不正はできるが、そのまま遊べる）**。これがユーザーの決定で、伏せ札・山札の並びのゲーム（トランプのソリティアなど）は、このまま入れる
 - シードを端末に配るので、端末を調べれば、伏せた札・山札の並び・先の出現が分かる。**不正は防がない**（個人のサイトで、記録の勝ち負けに賞品はない）
 - 記録の再生で防げるのは「ルールに合わない手」と「申告の点のごまかし」まで。「先を知ったうえでの正しい手」と「プログラムに打たせる」は防げない
 - とくに影響が大きいのは **minesweeper（地雷の場所）** と **video-poker（引き換えの札）**。この2本は、入れる前に決める（「判断が要る点」）
 
-## 部品の構成（solo-race-kit 0.1.0）
+## 部品の構成（solo-race-kit 0.1.1）
 
 | ファイル | 中身 |
 |---|---|
@@ -104,13 +110,23 @@ CPU    ─┘   （CPU は始めに予定を決めるので送らない）      
   - `node scripts/online-e2e.mjs game-2048 --finish`：2人の画面で、ロビー・招待URL・開始・終わりまで・記録（A 勝ち・B 負け）・再読み込みで同じ席・退出
   - 本物の画面の操作（盤を動かす）で、2人＋CPU：同じ盤が配られる・カウントダウン中は動かない・相手の帯に2秒ごとに得点が出る・終わると両方に順位の窓・サーバーの得点（記録の再生）が各画面の得点と同じ
 
+## 2本目：klondike（トランプのソリティアの手本）
+
+型 A。ロビーで、めくる枚数（1・3）・時間（5・10・15分。既定 10分）・CPU の強さを選ぶ。人間 2〜4人（CPU も可）。最小人間数は既定の 2（`minHumans: 1` は宣言しない）なので、CPU だけを足しても始められない。
+- 配牌はサーバーが決めたシードそのまま（「解ける配置だけ」は使わない。解けない配置が混ざることがある）。ヒント・元に戻す・やり直し・新しいゲーム・今日の問題は使わない
+- 順位：上がった人を確定の早い順に、上がれなかった人は組札の枚数（`score`。上がりは 52）の多い順。結果の文は、上がりなら「上がり（N手）」、途中なら「N/52枚」
+- 記録は短い文字の配列（山札をめくる `d`、札を動かす `<元><先>[枚数]`。`wt3`・`t1t43`・`t2f1`）。1000手で 6000 字ほどなので、上限 16000 字に収まる
+- CPU は、ソルバーが最初に調べる手（`firstChoice`）。ソルバーで先を読むのは、始めるときに時刻ごとの進みを一度に決めるサーバーで重すぎるので避けた。やさしい・ふつうは、一定の確率でできる手からでたらめに選ぶ。進み（組札の枚数と表になった札の数の最高値）がないまま続いたら止める
+- **伏せ情報は端末に渡る（不正はできるが、そのまま遊べる）**
+- 確かめたこと：`npm test -w games/klondike`、`node scripts/online-e2e.mjs klondike --finish`、本物の画面で2人（同じ配牌・カウントダウン中は動かせない・片方がソルバーの手順で上がると、相手の帯に「上がり」が出る・結果の窓に順位）
+
 ## 残りの進め方と見積もり
 
 部品は 0.1.0 で、A・B の型はこのまま入る。1本ごとの作業（adapter・定義・画面のつなぎ・テスト・確かめ）は、型の最初の1本が 3時間ほど、2本目からは手本を写して 1.5〜2時間ほど（担当1人あたり）。
 
 | 順 | ゲーム | 型 | 見積もり | 先にすること |
 |---|---|---|---|---|
-| 1 | klondike | A | 3時間 | トランプの型の手本にする（伏せ札・3枚めくりの設定・組札の枚数を進みに） |
+| 1 | klondike（済） | A | 3時間 | トランプの型の手本にする（伏せ札・3枚めくりの設定・組札の枚数を進みに） |
 | 2 | freecell・spider・forty-thieves・pyramid・tripeaks | A/B | 1本 1.5〜2時間 | freecell はシードから問題の番号を作る（`seed % 1000000 + 1`） |
 | 3 | calculation・accordion・monte-carlo・couple・golf-solitaire | A/B | 1本 1.5時間 | golf は「少ないほどよい」の順位を部品に足す（下） |
 | 4 | mahjong-solitaire・shisen-sho・jigsaw | A | 1本 2時間 | jigsaw は「はまったか」の判定が画面にある（`nearSlot`）。記録の `place` だけを再生する |
@@ -136,3 +152,68 @@ CPU    ─┘   （CPU は始めに予定を決めるので送らない）      
 3. **制限時間と競い方**：A の制限時間（10分ほど）、B の手数・ハンド数（video-poker は 10 ハンド、match-three は手数のモード）でよいか
 4. **リポジトリの登録**：部品をワークスペースとして使うには、直下で `npm install`（package-lock.json に1行足る）。いまは試作のテストが相対パスで `packages/solo-race-kit/testing.js` を読んでいる。`scripts/check-games.mjs` の `COPIED_PARTS` に solo-race-kit の1行を足すと、写しの検査に入る（今回の担当の範囲の外なので、足していない）
 5. **docs/online.md の「3つの型」**：④として「同じ配牌で競う（solo-race-kit）」を足すか
+
+## トランプのソリティアの追加手順（klondike を手本に）
+
+freecell・spider・forty-thieves・golf-solitaire・tripeaks・pyramid・monte-carlo・accordion・calculation など。手本は `games/klondike`（そこから写して書き換える）。型 A（上がりの早さ）は klondike のまま、型 B（tripeaks・golf-solitaire など、点・残り枚数で競う）は `order` と `measure` を変える。
+
+### 作るファイル（klondike と同じ名前・同じ場所）
+
+| ファイル | 中身 |
+|---|---|
+| `public/js/race-adapter.js` | adapter（60〜120行）。下の「adapter に書くこと」 |
+| `server/src/game-definition.js` | klondike のものをそのまま写す（`createSoloRaceDefinition({ GameError, adapter })`。コメントのゲーム名だけ直す） |
+| `public/js/online-config.js` | `GAME` をフォルダ名にする |
+| `public/js/online.js` | klondike のものを写し、`storageKey: '<ゲーム>.race'`・`title`・`game` を直す |
+| `public/js/solo-race/`・`solo-race-kit.lock.json` | `node packages/solo-race-kit/scripts/sync.mjs <ゲーム>`（netplay-kit の画面側の写しが先に要る） |
+| `test/online.test.js`・`test/game-definition.test.js` | 下の「テスト」 |
+
+### game.js から出すもの
+
+adapter が使うので、game.js（か、それが使う module）から次を export する。どれも standards の必須の「記録と再現」で、すでにあるはず。
+
+- `createGame({ seed, <設定> })`：シードから同じ配牌を作る（乱数は `random.js` のシード付きだけ。`Math.random`・時刻を使わない）。freecell は `createGame({ number })`（`number = seed % 1000000 + 1`）
+- `applyCommand(game, command)`：`{ ok, error }` を返す（書き換えて、ルール違反は `ok: false`）。上がったら `game.won`（か同じ意味の印）
+- 局面の数（組札の枚数・取った枚数など）を、game から読める形で持つ（measure の `score` にする）
+- ヒント用のソルバーがあれば、その「最初に調べる手」を CPU に使える（klondike の `firstChoice`）。なければ、legal な手（`legalCommands`）から選ぶ
+
+### adapter に書くこと（klondike の race-adapter.js が見本）
+
+- `order`：`'clear'`（上がった人が先。ほかは `score` の多い順）か `'score'`
+- `settings.defaults()`・`validate(next)`：ロビーの設定（めくる枚数・難しさなどと `minutes`）。知らない値は Error。`cpuLevel` は部品が持つので書かない
+- `create({ seed, settings })`・`timeLimitMs(settings)`
+- `logOf(game)`・`replay({ seed, settings, log })`：**記録を短い文字の配列にする**（klondike は `'d'`・`'wt3'`。`{ type, from, to }` のままだと 1手 40字ほどになり、上限 16000 字に届く）。`replay` は、形が違う記録・ルール違反の手・上がったあとの手で**投げる**（`applyCommand` の `ok: false` を投げに変える）。末尾に余りの文字がある記録（`'dd'` など）も投げる
+- `measure(game)`：`{ score, done, cleared, moves }`（数と真偽値だけ）。`done` は「もう打てない・上がった」。上がるまで続けたいときは `done: game.won`
+- `cpu.step(game, { level, random })`：1手打つ。打てなければ `false`。**無限に続けない**こと（山札を何周もする・同じ手の行き来は、進みの最高値が伸びないまま続いたら止める）。`cpu.msPerStep(level)`：1手の時間（klondike は 2.2・1.4・0.9 秒）
+- `formatMeasure(measure)`：帯と結果の窓に出す短い文（`export` して online.js が使う）。`raceSettingsOptions`：ロビーの設定の選択肢（`export`）
+
+### 画面（ui.js）の直し
+
+klondike の ui.js の差分（`beginOnline`・`endOnline`・`isOnline`）を写す。
+
+- `beginOnline(game, race)`：配られた game（再読み込みなら手が進んだ局面）を出す。`session` に `online: true` を入れ、保存・成績・ベストには数えない（`persist` は `session.online` で何もしない）
+- `endOnline()`：部屋を出たら、盤を隠してタイトルに戻る
+- 手を打つ関数（klondike の `play`）の先頭で `this.race?.canPlay()` を確かめ、打ったあとに `this.race?.changed()`。上がったときは、成績の記録と結果の窓（ローカルの）を出さず、「ほかの人を待っています」の知らせだけ。結果の窓は、対戦の終わりに online.js の `showRaceResult` が出す
+- ヒント・元に戻す・やり直し・新しいゲーム・今日の問題（あれば）・続きからの保存は、オンラインでは使えなくする（ボタンを `hidden`、関数の先頭で `isOnline` なら戻る）
+- ホーム（戻る）は `this.isOnline && this.onlineLeave ? this.onlineLeave() : this.showTitle()`（online.js が `ui.onlineLeave = () => lobby.confirmLeave()` を決める）
+- index.html に、タイトルの `<button id="online" hidden>` と、ゲーム画面の盤の上に `<div id="race-hud" class="race-hud"></div>`。style.css に `.race-hud` の2行（klondike 参照）。遊び方に「オンライン」の項。main.js で `ui.online = setupOnline(ui)`
+
+### 仕上げ
+
+- `npm run sw -w games/<ゲーム>`（`public/sw.js` の PRECACHE を作り直す）
+- `package.json`：`portal.players` を `[1, 2, 3, 4]` に、`standards.skip` の `game-definition`・`online` を消す（`cpu` の理由は、オンラインの CPU があることに直す）
+- README：「オンライン対戦」の節（型・設定・記録の形・CPU・**伏せ情報は端末に渡る（不正はできるが、そのまま遊べる）**）
+
+### テスト
+
+- `test/online.test.js`（人間2人。solo-race-kit 0.1.1 の試験は人間2人＋CPU）：`testOnline({ definition })` と `testSoloRace({ definition, adapter })` の2行。klondike のものを写す
+- `test/game-definition.test.js`：
+  - 設定（`definition.settings.defaults()`・`validate`。知らない値は `GameError`）、`definition.minHumans` が未定義（既定の 2）
+  - 記録の文字の往復（あれば `encode`・`decode`）と、おかしな文字の拒否
+  - 同じシードで同じ配牌、設定（めくる枚数など）で再生が変わること
+  - 再生が投げる記録：動かせない手・知らない文字・上がったあとの手・配列でない記録
+  - `measure`：上がり（`cleared`）と途中の `score`、`formatMeasure`
+  - 順位：`createSoloRace`（`random` を `() => seed / 2 ** 32` にして、解ける配置のシードを部屋のシードにする）→ `checkSoloRaceCommand`・`applySoloRaceCommand` で3人の記録を渡し、`standings` が「上がった人が先、ほかは枚数順」になること（solo-race.js の関数を直接呼べば、部屋を作らずに書ける）
+  - CPU：つよいほど、同じ時間の終わりの進み（`game.players[i].plan.at(-1).measure.score`）が大きい。`cpu.step` が有限の手で `false` を返す
+- 全体：`npm test -w games/<ゲーム>`、`node scripts/online-e2e.mjs <ゲーム> --finish`、`node scripts/check-games.mjs`、`node scripts/standards.mjs --check`、`node packages/solo-race-kit/scripts/sync.mjs check --all`、`node scripts/server-inputs.mjs --check`、`node --test scripts/server-bundle.test.mjs`
+- 画面：ヘッドレス Chrome で2人（A は `localhost`、B は `127.0.0.1`）。同じ配牌・カウントダウン中は動かせない・手を打つと相手の帯に進みが出る・結果の窓に順位

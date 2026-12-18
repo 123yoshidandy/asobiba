@@ -1,0 +1,129 @@
+/**
+ * オンライン（同じ盤を、先に開け切るのを競う）のための、マインスイーパーのつなぎ（solo-race-kit の adapter。DOM に触れない）
+ * サーバーのゲームの定義（server/src/game-definition.js）と、画面（online.js）の両方が使う
+ *
+ * 型 A「上がりの早さ」（order: 'clear'）：全員が同じ盤を、制限時間のあいだ遊ぶ。地雷でないマスをすべて開けた人を、確定の早い順に先に並べる
+ * 開け切れなかった人（地雷を踏んだ人・時間切れ）は、開けたマスの多い順
+ *
+ * 盤：最初に開けるマスをシードから決めて、開けた状態で始める（今日の問題と同じ。だれが最初にどこを開けても、地雷の置き方が変わらず、全員が同じ盤になる）
+ *   地雷はシードから決まるので、端末を調べれば位置は分かる（伏せ情報は端末に渡る。不正はできるが、そのまま遊べる、と割り切る）
+ * 記録は、操作を並べた文字列：開く 'o<マス>;'・旗など 'm<マス>.<印>;'・まわりを開ける 'c<マス>;'
+ *   地雷の置き方を選ぶ layout は受けない（運に頼らず解ける盤の探索は、オンラインでは使わない。選べると、好きな置き方にできてしまう）
+ *   「元に戻す」・ヒントはオンラインでは使わない（記録に残らない）
+ */
+
+import { createGame, applyCommand, replay as replayGame, randomCell, LEVELS, LEVEL_IDS, MARK_FLAG } from './game.js';
+import { deduce, viewOf } from './solver.js';
+
+export const RACE_MINUTES = [3, 5, 10];
+const RACE_LOG = /^(?:o\d{1,4};|c\d{1,4};|m\d{1,4}\.[012];)*$/;
+const START_SALT = 0x5BD1E995;
+
+export const raceSettingsOptions = [
+    { key: 'level', label: '難しさ', options: LEVEL_IDS.map(id => ({ value: id, label: LEVELS[id].label })) },
+    { key: 'minutes', label: '時間', options: RACE_MINUTES.map(n => ({ value: n, label: `${n}分` })) }
+];
+
+// 結果の短い文（帯と結果の窓）。boom：地雷を踏んだ
+export const formatMeasure = (measure) => {
+    if (measure.cleared) return 'クリア';
+    return `${measure.score}/${measure.total}マス${measure.boom ? '・地雷' : ''}`;
+};
+
+// 最初に開けるマス（シードから決まる）
+export const startCell = (seed, level) => randomCell(level, (seed ^ START_SALT) >>> 0);
+
+// 操作 ⇔ 記録の1項目
+export function encodeCommand(command) {
+    if (command.type === 'open') return `o${command.i};`;
+    if (command.type === 'chord') return `c${command.i};`;
+    return `m${command.i}.${command.mark};`;
+}
+
+export function decodeLog(log) {
+    const out = [];
+    for (const token of log.match(/[^;]+;/g) ?? []) {
+        const body = token.slice(1, -1);
+        if (token[0] === 'o') out.push({ type: 'open', i: Number(body) });
+        else if (token[0] === 'c') out.push({ type: 'chord', i: Number(body) });
+        else {
+            const [i, mark] = body.split('.');
+            out.push({ type: 'mark', i: Number(i), mark: Number(mark) });
+        }
+    }
+    return out;
+}
+
+// CPU が先に開けると分かっている安全なマス（局面ごとに、決まった分を使い切るまで推理し直さない。安全なマスは、あとから危なくならない）
+const queues = new WeakMap();
+
+function nextSafe(game) {
+    let queue = queues.get(game);
+    if (queue) queue = queue.filter(i => !game.opened[i]);
+    if (!queue?.length) queue = [...deduce(viewOf(game), { maxNodes: 2000 }).safe.keys()].filter(i => !game.opened[i]);
+    queues.set(game, queue);
+    return queue.length ? queue.shift() : null;
+}
+
+// 当てずっぽうに開けるマス（旗のないマスから、でたらめに。確実な手がないときだけ使う）
+function guess(game, random) {
+    const closed = [];
+    for (let i = 0; i < game.cols * game.rows; i++) if (!game.opened[i] && game.marks[i] !== MARK_FLAG) closed.push(i);
+    return closed.length ? closed[Math.floor(random() * closed.length)] : null;
+}
+
+const adapter = {
+    order: 'clear',
+    maxLogChars: 12000,
+
+    settings: {
+        defaults: () => ({ level: 'beginner', minutes: 3 }),
+        validate(next) {
+            if (!LEVEL_IDS.includes(next.level)) throw new Error('難しさを選んでください');
+            const minutes = Number(next.minutes);
+            if (!RACE_MINUTES.includes(minutes)) throw new Error(`時間は ${RACE_MINUTES.join('・')} 分から選んでください`);
+            return { level: next.level, minutes };
+        }
+    },
+
+    timeLimitMs: (settings) => settings.minutes * 60000,
+
+    create: ({ seed, settings }) => createGame({ seed, level: settings.level, start: startCell(seed, settings.level) }),
+
+    // 通らない操作・layout つきの操作・形が違う記録は、正しくない記録として断る
+    replay({ seed, settings, log }) {
+        if (typeof log !== 'string' || !RACE_LOG.test(log)) throw new Error('記録の形が違います');
+        const game = replayGame({ seed, level: settings.level, start: startCell(seed, settings.level), commands: decodeLog(log) });
+        if (game.commands.map(encodeCommand).join('') !== log) throw new Error('記録が再現と合いません');
+        return game;
+    },
+
+    logOf: (game) => game.commands.map(encodeCommand).join(''),
+
+    measure: (game) => ({
+        score: game.openedCount,
+        done: game.status === 'won' || game.status === 'lost',
+        cleared: game.status === 'won',
+        boom: game.status === 'lost',
+        total: game.cols * game.rows - game.mineCount
+    }),
+
+    cpu: {
+        // 確実に安全なマスを開ける。なければ当てずっぽう。やさしいは、ときどき確実な手があっても当てずっぽうに開ける
+        step(game, { level, random }) {
+            if (game.status !== 'playing') return false;
+            const careless = level === 'easy' && random() < 0.08;
+            const safe = careless ? null : nextSafe(game);
+            const cell = safe ?? guess(game, random);
+            if (cell === null) return false;
+            return applyCommand(game, { type: 'open', i: cell }).ok;
+        },
+        // 1手にかかる時間（ミリ秒）。盤が大きいほどかかる
+        msPerStep: (level, settings) => {
+            const base = ({ easy: 1600, normal: 1000, strong: 650 })[level] ?? 1000;
+            return base * (({ beginner: 1, intermediate: 1.3, expert: 1.6 })[settings?.level] ?? 1);
+        }
+    }
+};
+
+export default adapter;

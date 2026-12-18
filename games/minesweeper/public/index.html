@@ -37,6 +37,7 @@
                 <div class="buttons">
                     <button id="start" class="btn primary">ゲーム開始</button>
                     <button id="resume" class="btn secondary" hidden>続きから</button>
+                    <button id="online" class="btn secondary" hidden>オンラインで遊ぶ</button>
                     <button type="button" id="daily" class="btn secondary daily-button"><span>今日の問題</span><small id="daily-note"></small></button>
                 </div>
                 <p id="record" class="record"></p>
@@ -62,6 +63,8 @@
                 <button id="open-help-game" class="icon-btn" aria-label="遊び方" title="遊び方"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17.2v.1"/></svg></button>
                 <a class="icon-btn feedback-link" href="../feedback/?game=minesweeper" target="_blank" rel="noopener" aria-label="要望・不具合" title="要望・不具合"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-7 12h-2v-2h2v2zm0-4h-2V6h2v4z"/></svg></a>
             </div>
+            <!-- オンラインの残り時間と、全員の結果（solo-race-kit の RaceHud が中に作る） -->
+            <div id="race-hud" class="race-hud"></div>
             <div id="field" class="field" aria-label="盤"><div id="grid" class="grid" role="grid"></div></div>
             <div class="actions">
                 <button type="button" id="mode" class="action mode" aria-pressed="false" aria-label="タップで開く（ロングタップで旗）"><svg class="line-icon icon-open" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M9 12.5 11.2 15 15.5 9.5"/></svg><svg class="line-icon icon-flag" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.5v17M7.6 4.2 18.6 8.4 7.6 12.8zM4 20.5h6.5"/></svg><span id="mode-text">タップ：開く</span></button>
@@ -143,6 +146,8 @@
             <p>設定（歯車のボタン）で、<strong>はてなマーク</strong>と<strong>元に戻す</strong>を入れたり切ったりできます。</p>
             <div data-pic="boom"></div>
             <p><strong>今日の問題</strong>は、日本時間の日付で決まる1日1つの盤（難しさごと）で、だれが開いても同じです。最初のマスは開いた状態で始まり、必ず運に頼らず解けます。</p>
+            <h3>オンライン</h3>
+            <p>「オンラインで遊ぶ」では、2〜4人が<strong>同じ盤</strong>で同時に遊び、<strong>先に地雷でないマスをすべて開けた人</strong>が勝ちです（開け切れなかったときは、開けたマスの多い順）。最初に開くマスは、全員同じです。地雷を踏むと、そこで終わりです。画面の上に、残り時間と全員の進みが出ます。ヒント・元に戻す・運に頼らず解ける盤の選択は使えません。</p>
             <h3>ヒント・記録</h3>
             <p><strong>ヒント</strong>は、数字だけから確実に決まるマスを探して、光らせます。安全なマスを先に、なければ地雷のマスを伝えます。旗がまちがっていれば、そのことも伝えます。確実に決まるマスがなければ「運に頼る場面です」と伝えます。</p>
             <p>記録は、解くまでの<strong>タイム</strong>と、難しさごとの<strong>最短</strong>です。ヒントか元に戻すを使った回は、最短の記録の対象外です。</p>

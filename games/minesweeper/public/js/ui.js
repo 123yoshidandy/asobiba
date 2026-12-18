@@ -56,6 +56,8 @@ export default class UI {
         this.stats = normalizeStats(load('stats'));
         this.game = null;
         this.session = null;
+        this.race = null; // オンラインの対戦の進め方（solo-race-kit の SoloRaceSession。beginOnline で渡される）
+        this.onlineLeave = null; // オンラインの対戦中の「ホーム」（online.js が決める。確認してから部屋を出る）
         this.cellEls = [];
         this.cellKeys = [];
         this.gridLevel = null;
@@ -282,6 +284,47 @@ export default class UI {
     }
 
     // 上がらずにやめた（地雷を開けるところまで進めていれば、負けとして数える）
+    // ---- オンライン ----
+
+    // 配られたシードの盤を出す（記録・最短・成績・続きからの保存には数えない。記録は race が送る）。game は race が持つゲームそのもの
+    beginOnline(game, race) {
+        this.pickToken++;
+        this.setBusy(null);
+        this.locked = false;
+        this.stopTimer();
+        this.cancelResult?.();
+        this.closeDialogs();
+        this.race = race;
+        this.game = game;
+        this.session = { mode: 'online', online: true, level: game.level, seed: game.seed, noGuess: false, elapsed: 0, hints: 0, undos: 0, booms: 0, done: game.status === 'won' || game.status === 'lost' };
+        this.hint = null;
+        this.showGame();
+        this.buildGrid(game.level);
+        this.cellKeys.fill('');
+        const spec = LEVELS[game.level];
+        this.els.modeLabel.textContent = `オンライン・${spec.label} ${spec.cols}×${spec.rows}`;
+        this.els.time.hidden = true; // 時間は、オンラインの帯に出る
+        this.els.time.previousElementSibling.hidden = true;
+        this.els.field.scrollTo(0, 0);
+        this.cell = 0;
+        this.layout();
+        this.paint();
+    }
+
+    // オンラインの部屋を出た
+    endOnline() {
+        this.race = null;
+        this.els.time.hidden = false;
+        this.els.time.previousElementSibling.hidden = false;
+        this.hideBoard();
+        this.showTitle();
+    }
+
+    get isOnline() {
+        return this.session?.online === true;
+    }
+
+    // 上がらずにやめた（地雷を開けるところまで進めていれば、負けとして数える）
     abandonFreeSave() {
         const raw = this.freeSave();
         if (!raw) return;
@@ -401,7 +444,7 @@ export default class UI {
 
     persist() {
         const s = this.session;
-        if (!s || !this.game) return;
+        if (!s || !this.game || s.online) return;
         if (s.done) {
             // 負けた今日の問題は、盤の状態を残す（開き直すと、負けた盤から「やり直す」を選べる）
             if (s.mode === 'daily' && this.game.status === 'lost') this.saveDaily(s);
@@ -430,7 +473,8 @@ export default class UI {
     updateActions() {
         const game = this.game;
         const ended = !game || game.status === 'won' || game.status === 'lost';
-        this.els.undo.hidden = !this.settings.undo;
+        this.els.undo.hidden = !this.settings.undo || this.isOnline;
+        this.els.hint.hidden = this.isOnline;
         this.els.undo.disabled = !game || game.status === 'won' || !game.commands.length || this.locked;
         this.els.hint.disabled = ended || this.locked;
         this.els.mode.setAttribute('aria-pressed', String(this.settings.tapFlag));
@@ -444,6 +488,7 @@ export default class UI {
     play(command, { quiet = false } = {}) {
         const game = this.game;
         if (!game || this.session.done) return false;
+        if (this.isOnline && !this.race?.canPlay()) return false;
         const result = applyCommand(game, command);
         if (!result.ok) return false;
         this.hint = null;
@@ -457,6 +502,15 @@ export default class UI {
             else music.play(opened.length > 12 ? 'gain' : 'place');
         }
         this.paint(opened);
+        if (this.isOnline) {
+            // オンライン：結果は対戦の終わりに順位の窓で出す。終わったら、記録を送って確定する
+            if (boom || won) {
+                this.session.done = true;
+                music.play(won ? 'win' : 'lose');
+            }
+            this.race?.changed();
+            return true;
+        }
         if (boom) this.finish('lost');
         else if (won) this.finish('won');
         else this.persist();
@@ -489,6 +543,7 @@ export default class UI {
     cellAction(i, intent) {
         const game = this.game;
         if (!game || this.locked || this.session.done) return;
+        if (this.isOnline && !this.race?.canPlay()) return;
         if (game.opened[i]) {
             // 開いた数字のマス：まわりを一度に開ける
             if (game.numbers[i] > 0 && !this.play({ type: 'chord', i })) this.shake(i);
@@ -552,7 +607,7 @@ export default class UI {
 
     undoMove() {
         const game = this.game;
-        if (!game || game.status === 'won' || this.locked || !this.settings.undo) return;
+        if (!game || game.status === 'won' || this.locked || !this.settings.undo || this.isOnline) return;
         const before = undo(game);
         if (!before) return;
         this.cancelResult?.();
@@ -577,7 +632,7 @@ export default class UI {
 
     showHint() {
         const game = this.game;
-        if (!game || this.locked || this.session.done) return;
+        if (!game || this.locked || this.session.done || this.isOnline) return;
         const hint = suggest(game);
         const found = ['safe', 'mine', 'wrongFlag'].includes(hint.kind);
         if (found) {
@@ -662,6 +717,7 @@ export default class UI {
             });
         }
         this.els.log.innerHTML = lines.map(line => `<li>${line}</li>`).join('');
+        this.els.newGame.hidden = this.isOnline;
         this.els.menuDialog.showModal();
         this.els.log.scrollTop = this.els.log.scrollHeight;
     }
@@ -704,7 +760,7 @@ export default class UI {
         els.start.addEventListener('click', () => this.startFree());
         els.resume.addEventListener('click', () => this.resumeFree());
         els.daily.addEventListener('click', () => this.startDaily());
-        $('home').addEventListener('click', () => this.showTitle());
+        $('home').addEventListener('click', () => (this.isOnline && this.onlineLeave ? this.onlineLeave() : this.showTitle()));
         $('open-help-title').addEventListener('click', () => els.help.showModal());
         $('open-help-game').addEventListener('click', () => els.help.showModal());
         $('open-settings-title').addEventListener('click', () => this.openSettings());

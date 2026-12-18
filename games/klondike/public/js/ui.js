@@ -3,6 +3,7 @@
  *
  * 札は52枚の要素を作り置きし、局面から決まる位置へ transform で動かす（動きは CSS の transition）
  * 操作はすべて play() から game.js の applyCommand に通す。途中経過は、操作のたびに端末へ保存する
+ * オンライン（同じ配牌で競う）：配られたシードの配牌を beginOnline で出す。記録・保存・ヒント・元に戻す・やり直しは使わない。操作のたびに race.changed()
  */
 
 import {
@@ -43,7 +44,9 @@ export default class UI {
         this.settings = this.loadSettings();
         this.stats = normalizeStats(load('stats'));
         this.game = null;
-        this.session = null;
+        this.session = null; // { mode: 'free' | 'daily' | 'online', seed, draw, elapsed, hints, done, ... }
+        this.race = null; // オンラインの対戦の進め方（solo-race-kit の SoloRaceSession。online.js が渡す）
+        this.onlineLeave = null; // オンラインの対戦中の「ホーム」（online.js が決める。確認してから部屋を出る）
         this.metrics = null;
         this.where = null; // 札ごとの位置と場所（render が作る）
         this.faceDown = new Array(SUITS * RANKS).fill(true); // 札ごとの、伏せているか（めくる動きの途中でも、最後の向きに合わせる）
@@ -366,6 +369,53 @@ export default class UI {
         if (commands.length && !game.won) this.startTimer();
     }
 
+    // オンライン：配られたシードの配牌を出す（成績・保存には数えない。記録は race が送る）。再読み込みで続くときは、手が進んだ局面で来る
+    beginOnline(game, race) {
+        this.closeDialogs();
+        this.cancelResult?.();
+        this.dealToken++;
+        this.setBusy(null);
+        this.locked = false;
+        this.stopTimer();
+        this.race = race;
+        this.session = { mode: 'online', online: true, seed: game.seed, draw: game.draw, elapsed: 0, hints: 0, done: game.won };
+        this.game = game;
+        this.clearHint();
+        this.where = null;
+        this.showGame();
+        this.els.modeLabel.textContent = `オンライン・${game.draw}枚めくり`;
+        const deal = !game.commands.length && Motion.enabled();
+        if (deal) {
+            const { colX } = this.metrics;
+            this.cardEls.forEach((el, card) => {
+                el.hidden = false;
+                el.classList.add('no-anim');
+                el.style.transform = `translate(${colX(6)}px, 0px)`;
+                this.setFace(card, true, true);
+            });
+            void this.els.board.offsetWidth;
+            this.cardEls.forEach(el => el.classList.remove('no-anim'));
+            music.play('shuffle');
+            requestAnimationFrame(() => this.render());
+        } else {
+            this.render(true);
+        }
+        if (game.commands.length && !game.won) this.startTimer();
+        this.updateActions();
+    }
+
+    // オンラインの部屋を出た
+    endOnline() {
+        this.race = null;
+        this.stopTimer();
+        this.hideCards();
+        this.showTitle();
+    }
+
+    get isOnline() {
+        return this.session?.online === true;
+    }
+
     // ---- 時間と保存 ----
 
     elapsedNow() {
@@ -385,7 +435,7 @@ export default class UI {
 
     persist() {
         const s = this.session;
-        if (!s || !this.game || s.done) return;
+        if (!s || !this.game || s.done || s.online) return;
         if (this.timerSince !== null) {
             s.elapsed = this.elapsedNow();
             this.timerSince = performance.now();
@@ -405,6 +455,9 @@ export default class UI {
         const playing = Boolean(game) && !game.won;
         this.els.undo.disabled = !playing || !game.commands.length || this.locked;
         this.els.hint.disabled = !playing || this.locked;
+        // オンラインでは、元に戻す・ヒントを出さない
+        this.els.undo.hidden = this.isOnline;
+        this.els.hint.hidden = this.isOnline;
         this.els.auto.hidden = !playing || this.locked || !canAutoComplete(game) || !autoCompleteCommands(game).length;
     }
 
@@ -413,6 +466,7 @@ export default class UI {
     play(command, { quiet = false } = {}) {
         const game = this.game;
         if (!game || game.won) return false;
+        if (this.isOnline && !this.race?.canPlay()) return false;
         const result = applyCommand(game, command);
         if (!result.ok) return false;
         this.clearHint();
@@ -425,13 +479,23 @@ export default class UI {
             else music.play(first.to[0] === 'f' ? 'gain' : 'place');
         }
         this.render();
-        if (won) this.finish();
+        if (this.isOnline) {
+            // 結果は対戦の終わりに順位の窓で出す。上がったら、race が確定を送る
+            if (won) {
+                this.stopTimer();
+                this.session.done = true;
+                music.play('win');
+                this.toast('上がりました！ ほかの人を待っています');
+            }
+            this.race?.changed();
+            this.updateActions();
+        } else if (won) this.finish();
         else this.persist();
         return true;
     }
 
     undoMove() {
-        if (!this.game || this.game.won || this.locked) return;
+        if (!this.game || this.game.won || this.locked || this.isOnline) return;
         const before = undo(this.game);
         if (!before) return;
         this.game = before;
@@ -443,7 +507,7 @@ export default class UI {
 
     restart() {
         const s = this.session;
-        if (!s || this.locked) return;
+        if (!s || this.locked || s.online) return;
         this.cancelResult?.();
         this.closeDialogs();
         if (s.done) {
@@ -568,7 +632,7 @@ export default class UI {
 
     async showHint() {
         const game = this.game;
-        if (!game || game.won || this.locked) return;
+        if (!game || game.won || this.locked || this.isOnline) return;
         this.clearHint();
         this.locked = true;
         this.updateActions();
@@ -678,6 +742,9 @@ export default class UI {
         }
         this.els.log.innerHTML = lines.map(line => `<li>${line}</li>`).join('');
         this.els.restart.disabled = !this.game;
+        // オンラインでは、やり直す・新しいゲームを出さない
+        this.els.restart.hidden = this.isOnline;
+        this.els.newGame.hidden = this.isOnline;
         this.els.menuDialog.showModal();
         this.els.log.scrollTop = this.els.log.scrollHeight;
     }
@@ -713,7 +780,7 @@ export default class UI {
         els.start.addEventListener('click', () => this.startFree());
         els.resume.addEventListener('click', () => this.resumeFree());
         els.daily.addEventListener('click', () => this.startDaily());
-        $('home').addEventListener('click', () => this.showTitle());
+        $('home').addEventListener('click', () => (this.isOnline && this.onlineLeave ? this.onlineLeave() : this.showTitle()));
         $('open-help-title').addEventListener('click', () => els.help.showModal());
         $('open-help-game').addEventListener('click', () => els.help.showModal());
         document.querySelectorAll('dialog .close').forEach(button => button.addEventListener('click', () => button.closest('dialog').close()));

@@ -209,6 +209,10 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .counts .sep { margin: 0 6px; color: var(--muted); }
 .mines-left { display: inline-flex; align-items: center; gap: 3px; }
 
+/* オンラインの残り時間と全員の結果（中身は solo-race-kit の RaceHud。オフラインでは空で隠れる） */
+.race-hud { flex: none; padding: 0 8px 4px; --sr-accent: var(--accent); --sr-chip: var(--panel); }
+.race-hud:not(:has(.solo-race-hud:not([hidden]))) { display: none; }
+
 .field { flex: 1; display: flex; min-height: 0; margin: 2px 6px 0; overflow: auto; overscroll-behavior: contain; touch-action: pan-x pan-y; border-radius: 12px; }
 .grid {
     --cell: 30px;
