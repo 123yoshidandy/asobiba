@@ -21,7 +21,7 @@ import { loadJson, saveJson } from './safe-storage.js';
 
 const GAME = 'bezique';
 const SETTINGS_KEY = 'bezique.settings';
-const CPU_NAME = 'ルイ';
+const CPU_NAME = 'CPU1';
 // 再生の間（ミリ秒）
 const STEP_MS = { deal: 600, meld: 1100, play: 420, dix: 800, trick: 750, sweep: 520, draw: 360 };
 

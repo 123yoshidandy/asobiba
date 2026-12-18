@@ -23,7 +23,7 @@ const GAME = 'ra';
 const COMMAND_SOUND = { draw: 'draw', ra: 'place', god: 'gain', bid: 'place', pass: 'select', discard: 'pay' };
 
 const SETTINGS_KEY = 'ra.settings';
-const CPU_NAMES = ['ハルカ', 'ソウタ', 'ミオ', 'レン'];
+const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3', 'CPU4'];
 const RESULT_DELAY_MS = 900;
 const FLOAT_MS = 1100;
 // 動き（普通の速さでの長さ。部品が速さの設定を掛ける）

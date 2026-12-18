@@ -21,7 +21,7 @@ import { music } from './music.js';
 import * as Motion from './motion/motion.js';
 import { preventZoom, registerServiceWorker } from './pwa.mjs';
 
-const CPU_NAMES = ['ハル', 'ミオ', 'ソラ'];
+const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
 const HUMAN_NAME = () => currentUser() || 'あなた';
 const BAMBOO = { green: '#3f8f2f', yellow: '#c99a12', pink: '#d0507a' };
 

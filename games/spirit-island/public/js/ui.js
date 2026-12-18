@@ -38,7 +38,7 @@ function onlineAdapter(net) {
 }
 
 const SETTINGS_KEY = 'spirit-island.settings';
-const CPU_NAMES = ['ハル', 'ミナ', 'ソラ'];
+const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
 const ELEMENT_COLORS = { sun: '#f2c230', moon: '#a7b2d6', fire: '#e2572b', air: '#bfe0ee', water: '#3d8fd9', earth: '#8b6b3e', plant: '#4caf50', animal: '#c0392b' };
 const TERRAIN_SHORT = { M: '山', W: '湿', J: '密', S: '砂' };
 const PHASE_NAMES = { spirit: '精霊', fast: '速い力', invader: '侵略者', slow: '遅い力' };

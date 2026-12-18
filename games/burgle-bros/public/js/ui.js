@@ -44,7 +44,7 @@ const COMMAND_SOUND = {
 };
 
 const SETTINGS_KEY = 'burgle-bros.settings';
-const CPU_NAMES = ['ジン', 'ミオ', 'テツ'];
+const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
 const FLOOR_NAMES = ['1階', '2階', '3階'];
 // ヒントが指す場面（手を打つと変わる）
 const hintKey = (v) => JSON.stringify([v.logTotal, v.phase, v.actionsLeft, v.current]);

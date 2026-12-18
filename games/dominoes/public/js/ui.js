@@ -21,7 +21,7 @@ import { loadJson, saveJson } from './safe-storage.js';
 
 const GAME = 'dominoes';
 const SETTINGS_KEY = 'dominoes.settings';
-const CPU_NAMES = ['ハル', 'ナツ', 'アキ'];
+const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
 const COUNTS = { 2: '2人', 3: '3人', 4: '4人' };
 // 再生の間（ミリ秒）
 const STEP_MS = { deal: 650, play: 560, pass: 850 };

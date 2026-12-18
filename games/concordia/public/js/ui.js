@@ -157,7 +157,7 @@ export default class UI {
         const setup = saved ?? {
             players: Array.from({ length: this.settings.count }, (_, i) => (i === 0
                 ? { name: currentUser() || 'あなた', isCPU: false }
-                : { name: `CPU ${i}`, isCPU: true, cpuLevel: this.settings.level })),
+                : { name: `CPU${i}`, isCPU: true, cpuLevel: this.settings.level })),
             options: {}
         };
         if (!saved) clearSavedGame();

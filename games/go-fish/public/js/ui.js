@@ -22,7 +22,7 @@ import * as Motion from './motion/motion.js';
 
 const GAME = 'go-fish';
 const SETTINGS_KEY = 'go-fish.settings';
-const CPU_NAMES = ['ハナ', 'タロウ', 'ユキ'];
+const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
 // 再生の間（ミリ秒）
 const STEP_MS = { deal: 900, books: 1100, ask: 950, answer: 1250, bookAnswer: 1600, draw: 800, end: 500 };
 const SHOWN_BOOKS = 6;          // 自分の欄に出すブックの数（ほかの人の席は、席の幅に合わせて絞る）

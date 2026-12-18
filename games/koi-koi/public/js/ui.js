@@ -24,7 +24,7 @@ import { loadJson, saveJson } from './safe-storage.js';
 
 const GAME = 'koi-koi';
 const SETTINGS_KEY = 'koi-koi.settings';
-const CPU_NAME = 'CPU';
+const CPU_NAME = 'CPU1';
 // 再生の間（ミリ秒）
 const STEP_MS = { deal: 650, play: 600, reveal: 500, draw: 600, yaku: 1000, koi: 800 };
 const c = (month, i) => (month - 1) * 4 + i;

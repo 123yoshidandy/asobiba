@@ -20,7 +20,7 @@ import { loadJson, saveJson } from './safe-storage.js';
 
 const SETTINGS_KEY = 'yahtzee.settings';
 const MAX_CPUS = 3;
-const CPU_NAMES = ['ハンス', 'エマ', 'ルイ'];
+const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
 const ROLL_MS = 560;            // サイコロが転がる時間
 const RESULT_DELAY_MS = 1000;   // 最後の記入から、結果を出すまでの間
 const MAX_ANIMATED_EVENTS = 4;  // 1回の更新で、動きを見せる出来事の数の上限（記入＋手番で2つ）

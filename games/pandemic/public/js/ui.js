@@ -47,7 +47,7 @@ const COMMAND_SOUND = {
 };
 
 const SETTINGS_KEY = 'pandemic.settings';
-const CPU_NAMES = ['ハル', 'ミナ', 'ソラ'];
+const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
 const ROLE = Object.fromEntries(ROLES.map(r => [r.key, r]));
 // ヒントが指す場面（手を打つと変わる）
 const hintKey = (v) => JSON.stringify([v.logTotal, v.phase, v.actionsLeft, v.current, v.players.map(p => `${p.city}:${p.hand.length}`)]);

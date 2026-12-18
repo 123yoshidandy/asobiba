@@ -26,7 +26,7 @@ import {
 import { loadJson, saveJson } from './safe-storage.js';
 
 const SETTINGS_KEY = 'tokaido.settings';
-const CPU_NAMES = ['オハル', 'ゲンタ', 'オミツ', 'ヘイジ'];
+const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3', 'CPU4'];
 const RESULT_DELAY_MS = 900;
 const COLS = 5;
 const STEP_X = 78;

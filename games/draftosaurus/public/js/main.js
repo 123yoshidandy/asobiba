@@ -22,7 +22,7 @@ import { preventZoom, registerServiceWorker } from './pwa.mjs';
 const GAME = 'draftosaurus';
 const $ = id => document.getElementById(id);
 const KEYS = { settings: 'draftosaurus.settings.v1', save: 'draftosaurus.save.v1' };
-const CPU_NAMES = ['ミナ', 'ケン', 'ソラ', 'ハル'];
+const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3', 'CPU4'];
 const RESULT_DELAY_MS = 1100;
 const INPUT_LOCK_MS = 450;
 // 動き（普通の速さでの長さ。CSS の動きと合わせる）

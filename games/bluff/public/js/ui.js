@@ -21,7 +21,7 @@ import { loadJson, saveJson } from './safe-storage.js';
 
 const GAME = 'bluff';
 const SETTINGS_KEY = 'bluff.settings';
-const CPU_NAMES = ['ハンス', 'グレタ', 'カール', 'リーナ', 'オットー'];
+const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3', 'CPU4', 'CPU5'];
 const RESULT_DELAY_MS = 1400;   // 動きが終わってから数える
 // 動き（普通の速さでの長さ。部品が速さの設定を掛ける）
 const FLY_MS = 420;      // 宣言の印が席から盤へ

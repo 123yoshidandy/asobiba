@@ -20,7 +20,7 @@ import * as Motion from './motion/motion.js';
 
 const GAME = 'crazy-eights';
 const SETTINGS_KEY = 'crazy-eights.settings';
-const CPU_NAMES = ['ハナ', 'タロウ', 'ユキ'];
+const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
 // 再生の間（ミリ秒）
 const STEP_MS = { deal: 900, play: 560, draw: 560, pass: 420, skip: 700, reshuffle: 800, roundEnd: 4200, end: 300 };
 const AUTO_MS = 650;   // 出せる札がなく、引くだけのとき、自動で引くまでの間

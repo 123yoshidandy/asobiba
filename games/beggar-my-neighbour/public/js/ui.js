@@ -22,7 +22,7 @@ import * as Motion from './motion/motion.js';
 
 const GAME = 'beggar-my-neighbour';
 const SETTINGS_KEY = 'beggar-my-neighbour.settings';
-const CPU_NAMES = ['ハナ', 'タロウ'];
+const CPU_NAMES = ['CPU1', 'CPU2'];
 // 進め方：手動か、自動（動き終わってから次をめくるまでの間）。動きを減らす設定でも、間は変えない（速すぎて追えなくなるため）
 const PACES = { tap: '手動', slow: 'ゆっくり', normal: 'ふつう', fast: 'はやい' };
 // gap：次をめくるまでの間、fly・flip：札を飛ばす・返す動きの長さ、hold：場を取る前に、場を見せておく間、sweep：場を取った人へ飛ばす動きの長さ（ms）

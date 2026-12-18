@@ -24,7 +24,7 @@ import * as Motion from './motion/motion.js';
 
 const GAME = 'rummy';
 const SETTINGS_KEY = 'rummy.settings';
-const CPU_NAMES = ['ハンス', 'エマ', 'ルイ', 'ミナ'];
+const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3', 'CPU4'];
 const SORT_MODES = { meld: '組順', rank: '数字順', suit: 'マーク順' };
 // 再生の間（ミリ秒）
 const STEP_MS = { deal: 700, draw: 420, discard: 400, meld: 800, layoff: 520 };
@@ -153,7 +153,7 @@ export default class UI {
 
     newGame() {
         const { rounds, level, count } = this.settings;
-        const names = [...CPU_NAMES].sort(() => Math.random() - 0.5);
+        const names = [...CPU_NAMES];
         const players = [{ name: currentUser() || 'あなた', isCPU: false }, ...Array.from({ length: count - 1 }, (_, i) => ({ name: names[i], isCPU: true }))];
         this.startGame({ players, options: { rounds }, level });
     }

@@ -23,7 +23,7 @@ import { helpHtml, titleArtHtml } from './help.js';
 import { loadJson, saveJson } from './safe-storage.js';
 
 const SETTINGS_KEY = 'lords-of-waterdeep.settings';
-const CPU_NAMES = ['ハルカ', 'ソウタ', 'ミオ', 'レン'];
+const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3', 'CPU4'];
 export const COLORS = ['#d9473b', '#4a86e8', '#3c9f4b', '#e2b72a', '#2bb3b3'];
 const RESULT_DELAY_MS = 900;
 

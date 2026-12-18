@@ -22,7 +22,7 @@ import { snapshot, animateDiff, flyIn } from './anim.js';
 import { loadJson, saveJson } from './safe-storage.js';
 
 const SETTINGS_KEY = 'stone-age.settings';
-const CPU_NAMES = ['ハルカ', 'ソウタ', 'ミオ'];
+const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
 export const COLORS = ['#d9473b', '#3d7dd8', '#3c9f4b', '#e2b72a'];
 const RESULT_DELAY_MS = 900;
 const AUTO_DELAY_MS = 600;

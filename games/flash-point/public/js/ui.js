@@ -47,7 +47,7 @@ const COMMAND_SOUND = {
 };
 
 const SETTINGS_KEY = 'flash-point.settings';
-const CPU_NAMES = ['ハル', 'ミナ', 'ソラ', 'リク', 'ユイ'];
+const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3', 'CPU4', 'CPU5'];
 const $ = (id) => document.getElementById(id);
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const cellName = (cell) => (isInside(cell) ? `${ROOM_NAMES[roomOf(cell)]}（${rowOf(cell)}-${colOf(cell)}）` : '建物の外');

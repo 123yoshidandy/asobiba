@@ -20,7 +20,7 @@ import { preventZoom, registerServiceWorker } from './pwa.mjs';
 
 const $ = id => document.getElementById(id);
 const KEYS = { settings: 'tm.settings.v1', save: 'tm.save.v1' };
-const CPU_NAMES = ['アレス', 'ルナ', 'ヴェガ', 'オリオン'];
+const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3', 'CPU4'];
 const CPU_DELAY = Number(new URLSearchParams(location.search).get('cpuDelay')) || undefined;
 // 動き（普通の速さでの長さ。部品が速さの設定を掛ける）
 const FLY_MS = 420;      // 出したカード

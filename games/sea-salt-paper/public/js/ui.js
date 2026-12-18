@@ -18,7 +18,7 @@ import * as Motion from './motion/motion.js';
 import { loadJson, saveJson } from './safe-storage.js';
 
 const SETTINGS_KEY = 'sea-salt-paper.settings';
-const CPU_NAMES = ['ナギ', 'ミナト', 'シオン'];
+const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
 const RESULT_DELAY_MS = 1100;
 const FLY_MS = 420;
 

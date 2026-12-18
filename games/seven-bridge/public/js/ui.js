@@ -24,7 +24,7 @@ import * as Motion from './motion/motion.js';
 
 const GAME = 'seven-bridge';
 const SETTINGS_KEY = 'seven-bridge.settings';
-const CPU_NAMES = ['ハンス', 'エマ', 'ルイ', 'ミナ'];
+const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3', 'CPU4'];
 // 再生の間（ミリ秒）
 const STEP_MS = { deal: 700, draw: 420, meld: 560, attach: 420, swap: 620, discard: 380, reshuffle: 700 };
 const BANNER_MS = 1000;

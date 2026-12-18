@@ -21,7 +21,7 @@ import { loadJson, saveJson } from './safe-storage.js';
 
 const GAME = 'whist';
 const SETTINGS_KEY = 'whist.settings';
-const CPU_NAMES = ['ハンス', 'エマ', 'ルイ'];
+const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
 const POSITIONS = ['bottom', 'left', 'top', 'right'];
 // 再生の間（ミリ秒）
 const STEP_MS = { deal: 900, play: 400, trick: 750, sweep: 520 };

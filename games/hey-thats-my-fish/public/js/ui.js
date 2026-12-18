@@ -18,7 +18,7 @@ import { symbolsSvg, iceTile, penguinUse, penguinIcon, fishIcon, hexPoints, HEX_
 import { loadJson, saveJson } from './safe-storage.js';
 
 const SETTINGS_KEY = 'hey-thats-my-fish.settings';
-const CPU_NAMES = ['ハルカ', 'ソウタ', 'ミオ'];
+const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
 const RESULT_DELAY_MS = 1200;
 const PENGUIN_SCALE = 0.86;
 // 動き（普通の速さでの長さ。CSS の動きと合わせる）

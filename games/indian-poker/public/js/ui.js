@@ -22,7 +22,7 @@ import * as Motion from './motion/motion.js';
 
 const GAME = 'indian-poker';
 const SETTINGS_KEY = 'indian-poker.settings';
-const CPU_NAMES = ['ハナ', 'タロウ', 'ユキ'];
+const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
 // 再生の間（ミリ秒）
 const STEP_MS = { deal: 900, action: 620, mine: 260, showdown: 1900, ready: 0, end: 0 };
 const POWER_ORDER = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 1];

@@ -20,7 +20,7 @@ import { measure, animate } from './animator.js';
 import { loadJson, saveJson } from './safe-storage.js';
 
 const SETTINGS_KEY = 'star-realms.settings';
-const CPU_NAMES = { easy: 'アルタイル', normal: 'ベガ', strong: 'シリウス' };
+const CPU_NAMES = { easy: 'CPU1', normal: 'CPU1', strong: 'CPU1' };
 const RESULT_DELAY_MS = 800;
 const LONG_PRESS_MS = 450;
 

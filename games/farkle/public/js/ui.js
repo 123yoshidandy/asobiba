@@ -21,7 +21,7 @@ import { loadJson, saveJson } from './safe-storage.js';
 const SETTINGS_KEY = 'farkle.settings';
 const MIN_CPUS = MIN_PLAYERS - 1;
 const MAX_CPUS = MAX_PLAYERS - 1;
-const CPU_NAMES = ['ハンス', 'エマ', 'ルイ'];
+const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
 const ROLL_MS = 560;            // サイコロが転がる時間
 const RESULT_DELAY_MS = 1000;   // 最後の手から、結果を出すまでの間
 const MAX_ANIMATED_EVENTS = 6;  // 1回の更新で、動きを見せる出来事の数の上限（取る・得点・到達・手番で4つ）

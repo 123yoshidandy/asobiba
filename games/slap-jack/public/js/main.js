@@ -16,7 +16,7 @@ import { getServerUrl, GAME } from './online-config.js';
 import * as Motion from './motion/motion.js';
 import { preventZoom, registerServiceWorker } from './pwa.mjs';
 
-const CPU_NAMES = ['ミナ', 'ソウタ', 'リオ', 'ハル', 'ユイ'];
+const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3', 'CPU4', 'CPU5'];
 const humanName = () => currentUser() || 'あなた';
 const LEVELS = [{ value: 'easy', label: 'やさしい' }, { value: 'normal', label: 'ふつう' }, { value: 'strong', label: 'つよい' }];
 const SPEED_OPTIONS = [{ value: 'slow', label: 'ゆっくり' }, { value: 'normal', label: 'ふつう' }, { value: 'fast', label: 'はやい' }];

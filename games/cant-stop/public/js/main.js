@@ -18,7 +18,7 @@ import { preventZoom, registerServiceWorker } from './pwa.mjs';
 
 const $ = id => document.getElementById(id);
 const KEYS = { settings: 'cantstop.settings.v1', save: 'cantstop.save.v1' };
-const CPU_NAMES = ['ジャン', 'マリー', 'ピエール'];
+const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
 const AUTO_DELAY_MS = 650;      // できることが 1 つだけのとき、自動で行うまでの間
 const RESULT_DELAY_MS = 1400;
 // 確かめるときだけ、URL の ?cpuDelay=ミリ秒 で CPU の間隔を縮められる

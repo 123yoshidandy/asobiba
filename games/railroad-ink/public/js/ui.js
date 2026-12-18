@@ -25,7 +25,7 @@ const FLY_MS = 400;      // タイルがダイスの欄から盤のマスへ
 const DICE_MS = 380;     // ダイスが転がる
 const STAGGER_MS = 80;   // 何個も動くときの間
 const RESULT_DELAY_MS = 600;   // 動きが終わってから数える
-const CPU_NAMES = ['ジョー', 'ハンク', 'ケイト', 'ビリー', 'モリー'];
+const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3', 'CPU4', 'CPU5'];
 
 const $ = (id) => document.getElementById(id);
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

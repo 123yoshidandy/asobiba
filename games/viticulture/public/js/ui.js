@@ -18,7 +18,7 @@ import { snapshot, animateDiff, flyIn } from './anim.js';
 import { loadJson, saveJson } from './safe-storage.js';
 
 const SETTINGS_KEY = 'viticulture.settings';
-const CPU_NAMES = ['ジュリア', 'マルコ', 'ソフィア', 'ニコロ', 'キアラ'];
+const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3', 'CPU4', 'CPU5'];
 export const COLORS = ['#e8b23a', '#5b95e0', '#5fb35a', '#c07ae0', '#ee8640', '#e5e2da'];
 const RESULT_DELAY_MS = 900;
 

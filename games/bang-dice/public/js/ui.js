@@ -17,7 +17,7 @@ import { loadJson, saveJson } from './safe-storage.js';
 
 const GAME = 'bang-dice';
 const SETTINGS_KEY = 'bang-dice.settings';
-const CPU_NAMES = ['ジョー', 'ハンク', 'ケイト', 'ビリー', 'モリー', 'ネッド', 'エラ'];
+const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3', 'CPU4', 'CPU5', 'CPU6', 'CPU7'];
 const SIDE_NAMES = { law: '保安官と副保安官', outlaw: '無法者', renegade: '裏切り者', deputy: '副保安官' };
 
 // 席の置き場（席の中心の位置。% で、席の枠の半分だけ内側に寄せた範囲の中）

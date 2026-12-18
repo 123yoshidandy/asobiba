@@ -24,7 +24,7 @@ import { loadJson, saveJson } from './safe-storage.js';
 const SETTINGS_KEY = 'sugoroku.settings';
 const MIN_CPUS = MIN_PLAYERS - 1;
 const MAX_CPUS = MAX_PLAYERS - 1;
-const CPU_NAMES = ['はる', 'なつ', 'あき'];
+const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
 const ROLL_MS = 600;            // サイコロが転がる時間
 const HOP_MS = 240;             // 駒が1マス進む時間
 const FLY_MS = 650;             // 効果で飛ぶ・戻る時間

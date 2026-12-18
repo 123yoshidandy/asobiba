@@ -20,7 +20,7 @@ import { getServerUrl, GAME } from './online-config.js';
 import { loadJson, saveJson } from './safe-storage.js';
 
 const SETTINGS_KEY = 'nimmt.settings';
-const CPU_NAMES = ['ハンス', 'エマ', 'ルイ', 'ミア', 'オット', 'リナ', 'カール', 'ノア', 'ソフィ'];
+const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3', 'CPU4', 'CPU5', 'CPU6', 'CPU7', 'CPU8', 'CPU9'];
 // 再生の間（ミリ秒）
 const STEP_MS = { reveal: 1100, place: 560, take: 760, chooseRow: 700, deal: 500 };
 

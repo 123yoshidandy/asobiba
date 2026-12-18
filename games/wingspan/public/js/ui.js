@@ -23,7 +23,7 @@ import { renderHelpPictures } from './help-pictures.js';
 
 const $ = (id) => document.getElementById(id);
 const SETTINGS_KEY = 'wingspan.settings';
-const CPU_NAMES = ['アオイ', 'ハル', 'ソラ', 'ミナト'];
+const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3', 'CPU4'];
 const ACTION_WORD = { forest: '餌', grassland: '卵', wetland: '札' };
 const ACTION_VERB = { forest: '餌を取る', grassland: '卵を産む', wetland: 'カードを引く' };
 const BONUS_WORD = { forest: 'カード1枚 → 餌', grassland: '餌1つ → 卵', wetland: '卵1個 → カード' };

@@ -23,7 +23,7 @@ import { loadJson, saveJson } from './safe-storage.js';
 
 const GAME = 'calico';
 const SETTINGS_KEY = 'calico.settings';
-const CPU_NAMES = ['ハルカ', 'ソウタ', 'ミオ'];
+const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
 const RESULT_DELAY_MS = 1200;
 const S = 10; // マスの中心から角まで（盤の座標）
 

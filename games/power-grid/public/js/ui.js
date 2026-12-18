@@ -26,7 +26,7 @@ const GAME = 'power-grid';
 const COMMAND_SOUND = { choose: 'place', bid: 'place', skip: 'select', pass: 'select', discard: 'pay', buy: 'pay', build: 'place', done: 'select' };
 
 const SETTINGS_KEY = 'power-grid.settings';
-const CPU_NAMES = ['ハルカ', 'ソウタ', 'ミオ', 'レン', 'ユイ'];
+const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3', 'CPU4', 'CPU5'];
 const RESULT_DELAY_MS = 900;
 
 // 動きの目印：家は「都市:席」、発電所は番号、数は欄ごとの何番目か

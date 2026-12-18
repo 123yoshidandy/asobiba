@@ -25,7 +25,7 @@ const COMMAND_SOUND = { role: 'place', settle: 'place', hacienda: 'draw', mayor:
 
 const $ = id => document.getElementById(id);
 const KEYS = { settings: 'puertorico.settings.v1', save: 'puertorico.save.v1' };
-const CPU_NAMES = ['カルロス', 'イサベル', 'ディエゴ', 'ルシア'];
+const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3', 'CPU4'];
 // 確かめるときだけ、URL の ?cpuDelay=ミリ秒 で CPU の間隔を縮められる
 const CPU_DELAY = Number(new URLSearchParams(location.search).get('cpuDelay')) || undefined;
 const SUMMARY_MS = 3200;

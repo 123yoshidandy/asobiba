@@ -23,7 +23,7 @@ import * as Motion from './motion/motion.js';
 
 const GAME = 'cribbage';
 const SETTINGS_KEY = 'cribbage.settings';
-const CPU_NAMES = ['ハンス', 'エマ', 'ルイ', 'ミナ'];
+const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3', 'CPU4'];
 const OPPONENTS = { cpu: 'CPU', two: '2人（交代）' };
 // 再生の間（ミリ秒）
 const STEP_MS = { deal: 700, crib: 480, cut: 800, play: 600, go: 800, point: 850, reset: 350, show: 500, score: 1000 };
@@ -157,7 +157,7 @@ export default class UI {
     newGame() {
         const { target, level, opponent } = this.settings;
         const two = opponent === 'two';
-        const cpuName = CPU_NAMES[Math.floor(Math.random() * CPU_NAMES.length)];
+        const cpuName = CPU_NAMES[0];
         const players = two
             ? [{ name: 'プレイヤー1', isCPU: false }, { name: 'プレイヤー2', isCPU: false }]
             : [{ name: currentUser() || 'あなた', isCPU: false }, { name: cpuName, isCPU: true }];

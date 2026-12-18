@@ -21,7 +21,7 @@ import { loadJson, saveJson } from './safe-storage.js';
 
 const GAME = 'pinochle';
 const SETTINGS_KEY = 'pinochle.settings';
-const CPU_NAMES = ['ハンス'];
+const CPU_NAMES = ['CPU1'];
 const TRICKS = HAND_SIZE * 2;
 // 再生の間（ミリ秒）
 const STEP_MS = { deal: 900, play: 400, trick: 750, sweep: 520, meld: 1100, draw: 450 };

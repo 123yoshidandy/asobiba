@@ -23,7 +23,7 @@ import * as Motion from './motion/motion.js';
 
 const GAME = 'texas-holdem';
 const SETTINGS_KEY = 'texas-holdem.settings';
-const CPU_NAMES = ['ハナ', 'タロウ', 'ユキ', 'ケン', 'ミキ'];
+const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3', 'CPU4', 'CPU5'];
 // 再生の間（ミリ秒）
 const STEP_MS = { deal: 900, action: 620, mine: 260, street: 760, showdown: 1900, ready: 0, end: 0 };
 const EQUITY_SAMPLES = 300;

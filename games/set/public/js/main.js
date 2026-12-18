@@ -16,7 +16,7 @@ import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-st
 import * as Motion from './motion/motion.js';
 import { preventZoom, registerServiceWorker } from './pwa.mjs';
 
-const CPU_NAMES = ['ミナ', 'ソウタ', 'リオ'];
+const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
 const humanName = () => currentUser() || 'あなた';
 const LEVELS = [{ value: 'easy', label: 'やさしい' }, { value: 'normal', label: 'ふつう' }, { value: 'strong', label: 'つよい' }];
 const BEST_LIMIT = 5;

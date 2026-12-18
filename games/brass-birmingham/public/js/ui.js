@@ -33,7 +33,7 @@ const AMOUNTS = '#players .pstats, #market-info .mk, #era-info span';
 const amountKey = el => `${el.closest('[data-seat]')?.dataset.seat ?? el.parentElement.id}:${[...el.parentElement.children].indexOf(el)}`;
 
 const SETTINGS_KEY = 'brass-birmingham.settings';
-const CPU_NAMES = ['ワット', 'ボールトン', 'ダーウィン'];
+const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
 const ACTIONS = [
     ['build', '建てる'], ['network', 'ネットワーク'], ['sell', '売る'], ['develop', '開発'],
     ['loan', '借りる'], ['scout', '偵察'], ['pass', 'パス']

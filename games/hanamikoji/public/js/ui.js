@@ -19,7 +19,7 @@ import { symbolsSvg, cardHtml, cardBackHtml, geishaHtml, chipHtml, actionTokenHt
 import * as Motion from './motion/motion.js';
 import { captureAnchors, playEvents } from './animator.js';
 
-const CPU_NAME = '千代';
+const CPU_NAME = 'CPU1';
 const ROUND_DIALOG_DELAY_MS = 1100;
 const LEVEL_KEY = 'hanamikoji.level';
 // 選んだ枚数ごとの行動と、ボタンの文言

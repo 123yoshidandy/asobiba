@@ -21,7 +21,7 @@ import { loadJson, saveJson } from './safe-storage.js';
 
 const GAME = 'picture-cards';
 const SETTINGS_KEY = 'picture-cards.settings';
-const CPU_NAMES = ['ハンス', 'エマ', 'ルイ'];
+const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
 // 再生の間（ミリ秒）
 const STEP_MS = { deal: 550, place: 480, take: 900, draw: 480, sweep: 700 };
 const MAX_ROW = 7; // 手札の1段に並べる最大の枚数（それより多いときは2段にする）

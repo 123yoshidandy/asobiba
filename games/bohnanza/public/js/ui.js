@@ -18,7 +18,7 @@ import { loadJson, saveJson } from './safe-storage.js';
 
 const GAME = 'bohnanza';
 const SETTINGS_KEY = 'bohnanza.settings';
-const CPU_NAMES = ['ハルカ', 'ソウタ', 'ミオ', 'レン'];
+const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3', 'CPU4'];
 export const COLORS = ['#d9473b', '#3d7dd8', '#9a5ad1', '#e2a52a', '#2fa39a'];
 const RESULT_DELAY_MS = 900;
 

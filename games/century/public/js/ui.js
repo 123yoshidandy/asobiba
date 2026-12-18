@@ -26,7 +26,7 @@ import { loadJson, saveJson } from './safe-storage.js';
 
 const GAME = 'century';
 const SETTINGS_KEY = 'century.settings';
-const CPU_NAMES = ['ラシード', 'ミーナ', 'ハサン', 'ライラ'];
+const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3', 'CPU4'];
 
 const $ = (selector) => document.querySelector(selector);
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));

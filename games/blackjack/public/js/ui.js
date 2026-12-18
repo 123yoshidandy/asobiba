@@ -21,7 +21,7 @@ import { loadJson, saveJson } from './safe-storage.js';
 
 const GAME = 'blackjack';
 const SETTINGS_KEY = 'blackjack.settings';
-const CPU_NAMES = ['ハル', 'ナツ', 'アキ', 'ユキ'];
+const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3', 'CPU4'];
 const COUNTS = { 1: '1人', 2: '2人', 3: '3人', 4: '4人', 5: '5人' };
 const DECKS = Object.fromEntries(DECK_COUNTS.map(n => [n, `${n}`]));
 const ROUNDS = Object.fromEntries(ROUND_COUNTS.map(n => [n, `${n}回`]));

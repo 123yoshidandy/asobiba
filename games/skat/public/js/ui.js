@@ -24,7 +24,7 @@ import { loadJson, saveJson } from './safe-storage.js';
 
 const GAME = 'skat';
 const SETTINGS_KEY = 'skat.settings';
-const CPU_NAMES = ['ハンス', 'エマ'];
+const CPU_NAMES = ['CPU1', 'CPU2'];
 const POSITIONS = ['bottom', 'left', 'right'];
 const ROLE_NAMES = ['先手', '中手', '後手'];
 // 再生の間（ミリ秒）

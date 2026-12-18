@@ -21,7 +21,7 @@ import { loadJson, saveJson } from './safe-storage.js';
 
 const GAME = 'sixty-six';
 const SETTINGS_KEY = 'sixty-six.settings';
-const CPU_NAME = 'ハンス';
+const CPU_NAME = 'CPU1';
 // 再生の間（ミリ秒）
 const STEP_MS = { deal: 600, swap: 800, close: 750, play: 420, marry: 900, trick: 750, sweep: 520, draw: 360 };
 

@@ -24,7 +24,7 @@ import { loadJson, saveJson } from './safe-storage.js';
 
 const GAME = 'cascadia';
 const SETTINGS_KEY = 'cascadia.settings';
-const CPU_NAMES = ['ハルカ', 'ソウタ', 'ミオ'];
+const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
 const RESULT_DELAY_MS = 1200;
 const S = 10;               // マスの中心から角まで（地の座標）
 const MAX_SCALE = 4.6;      // これより大きくは自動で広げない（1マスの幅 約80px）

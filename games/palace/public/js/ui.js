@@ -20,7 +20,7 @@ import * as Motion from './motion/motion.js';
 
 const GAME = 'palace';
 const SETTINGS_KEY = 'palace.settings';
-const CPU_NAMES = ['ハナ', 'タロウ', 'ユキ'];
+const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
 // 再生の間（ミリ秒）
 const STEP_MS = { deal: 900, swap: 380, ready: 260, start: 800, play: 600, refill: 460, burn: 950, blind: 1000, take: 760, end: 300 };
 const AUTO_MS = 650;   // 出せる札がなく、取るだけのとき、自動で取るまでの間

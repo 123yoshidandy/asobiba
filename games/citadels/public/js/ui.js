@@ -19,7 +19,7 @@ import { loadJson, saveJson } from './safe-storage.js';
 
 const GAME = 'citadels';
 const SETTINGS_KEY = 'citadels.settings';
-const CPU_NAMES = ['ハルカ', 'ソウタ', 'ミオ', 'レン', 'ユイ', 'カイ'];
+const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3', 'CPU4', 'CPU5', 'CPU6'];
 const RESULT_DELAY_MS = 1200;
 const AUTO_END_MS = 700;
 const FLOAT_MS = 1100;

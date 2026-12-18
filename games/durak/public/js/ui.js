@@ -25,7 +25,7 @@ import * as Motion from './motion/motion.js';
 
 const GAME = 'durak';
 const SETTINGS_KEY = 'durak.settings';
-const CPU_NAMES = ['ハナ', 'タロウ', 'ユキ'];
+const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
 // 再生の間（ミリ秒）
 const STEP_MS = { deal: 900, attack: 750, defend: 650, transfer: 800, round: 1300 };
 // 1列に並べる手札の最大枚数（これより多いときは、重ねて2列・3列にする）

@@ -22,7 +22,7 @@ import { loadJson, saveJson } from './safe-storage.js';
 
 const GAME = 'go-boom';
 const SETTINGS_KEY = 'go-boom.settings';
-const CPU_NAMES = ['ハンス', 'エマ', 'ルイ'];
+const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
 // 自分から時計回りに数えた席の位置（人数ごと）
 const POSITIONS = { 2: ['bottom', 'top'], 3: ['bottom', 'left', 'right'], 4: ['bottom', 'left', 'top', 'right'] };
 // 再生の間（ミリ秒）

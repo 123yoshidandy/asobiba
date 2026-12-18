@@ -24,7 +24,7 @@ const GAME = 'dune-imperium';
 const COMMAND_SOUNDS = { agent: 'place', reveal: 'draw', buy: 'gain', plot: 'place', combat: 'place', pass: 'select', done: 'select', choose: 'select' };
 
 const SETTINGS_KEY = 'dune-imperium.settings';
-const CPU_NAMES = ['ハルカ', 'ソウタ', 'ミオ'];
+const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
 export const COLORS = ['#e2554a', '#4d8fe6', '#3fae5a', '#e8c33a'];
 const RESULT_DELAY_MS = 900;
 

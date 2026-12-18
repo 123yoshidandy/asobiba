@@ -27,7 +27,7 @@ import * as Motion from './motion/motion.js';
 
 const GAME = 'dou-dizhu';
 const SETTINGS_KEY = 'dou-dizhu.settings';
-const CPU_NAMES = ['リュウ', 'メイ'];
+const CPU_NAMES = ['CPU1', 'CPU2'];
 // 再生の間（ミリ秒）
 const STEP_MS = { deal: 700, bid: 650, landlord: 1200, play: 460, fx: 560, pass: 380, flush: 420, redeal: 600 };
 const BANNER_MS = 1000;

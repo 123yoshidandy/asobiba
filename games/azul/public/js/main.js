@@ -16,7 +16,7 @@ import { preventZoom, registerServiceWorker } from './pwa.mjs';
 import * as Motion from './motion/motion.js';
 import { renderHelpPictures } from './help-pictures.js';
 
-const CPU_NAMES = ['ルシア', 'マテウス', 'イネス'];
+const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
 const HUMAN_NAME = () => currentUser() || 'あなた';
 const TOAST_MS = 3200;
 

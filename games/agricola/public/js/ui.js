@@ -26,7 +26,7 @@ import { loadJson, saveJson } from './safe-storage.js';
 
 const GAME = 'agricola';
 const SETTINGS_KEY = 'agricola.settings';
-const CPU_NAMES = ['ハルカ', 'ソウタ', 'ミオ'];
+const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
 export const COLORS = ['#d9473b', '#3d7dd8', '#9a5ad1', '#e2a52a'];
 const RESULT_DELAY_MS = 900;
 

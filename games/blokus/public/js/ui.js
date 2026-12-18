@@ -22,7 +22,7 @@ import { loadJson, saveJson } from './safe-storage.js';
 
 const GAME = 'blokus';
 const SETTINGS_KEY = 'blokus.settings';
-const CPU_NAMES = ['ハルカ', 'ソウタ', 'ミオ'];
+const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
 const RESULT_DELAY_MS = 900;
 const TAP_PX = 8;     // これより動かなければ「押しただけ」
 

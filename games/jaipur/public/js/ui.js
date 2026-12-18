@@ -20,7 +20,7 @@ import { renderHelpPictures as renderHelpScenes } from './help-pictures.js';
 import { captureAnchors, playEvents } from './animator.js';
 import * as Motion from './motion/motion.js';
 
-const CPU_NAME = 'ラジャ';
+const CPU_NAME = 'CPU1';
 const LEVEL_KEY = 'jaipur.level';
 const ROUND_DIALOG_DELAY_MS = 700;
 

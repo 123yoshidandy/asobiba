@@ -23,7 +23,7 @@ import * as Motion from './motion/motion.js';
 import { loadJson, saveJson } from './safe-storage.js';
 
 const SETTINGS_KEY = 'nim.settings';
-const CPU_NAME = 'いし丸';
+const CPU_NAME = 'CPU1';
 const TAKE_MS = 640;            // 取った石が飛ぶ時間
 const RESULT_DELAY_MS = 1000;   // 最後の手から、結果を出すまでの間
 const RULE_NOTES = { normal: '最後の石を取った人の勝ち', misere: '最後の石を取った人の負け（最後は取らされたら負け）' };

@@ -22,7 +22,7 @@ import { loadJson, saveJson } from './safe-storage.js';
 
 const GAME = 'hearts';
 const SETTINGS_KEY = 'hearts.settings';
-const CPU_NAMES = ['ハンス', 'エマ', 'ルイ'];
+const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
 const POSITIONS = ['bottom', 'left', 'top', 'right'];
 const DIRECTIONS = { 1: '左', 3: '右', 2: '向かい', 0: null };
 // 再生の間（ミリ秒）

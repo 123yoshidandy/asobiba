@@ -18,7 +18,7 @@ import { getServerUrl, GAME } from './online-config.js';
 import * as Motion from './motion/motion.js';
 import { preventZoom, registerServiceWorker } from './pwa.mjs';
 
-const CPU_NAME = 'CPU';
+const CPU_NAME = 'CPU1';
 const humanName = () => currentUser() || 'あなた';
 const LEVELS = [{ value: 'easy', label: 'やさしい' }, { value: 'normal', label: 'ふつう' }, { value: 'strong', label: 'つよい' }];
 const JOKER_OPTIONS = [{ value: 'off', label: 'なし' }, { value: 'on', label: 'あり' }];

@@ -20,7 +20,7 @@ import * as Motion from './motion/motion.js';
 import { loadJson, saveJson } from './safe-storage.js';
 
 const SETTINGS_KEY = 'gizmos.settings';
-const CPU_NAMES = ['ハル', 'ミオ', 'ソウ'];
+const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
 const AUTO_PASS_DELAY_MS = 600;
 const RESULT_DELAY_MS = 1200;
 

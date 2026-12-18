@@ -21,7 +21,7 @@ import { loadJson, saveJson } from './safe-storage.js';
 
 const GAME = 'euchre';
 const SETTINGS_KEY = 'euchre.settings';
-const CPU_NAMES = ['ハンス', 'エマ', 'ルイ'];
+const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
 const POSITIONS = ['bottom', 'left', 'top', 'right'];
 // 再生の間（ミリ秒）
 const STEP_MS = { deal: 600, bid: 650, pass: 420, turnDown: 700, trump: 800, pickup: 850, discard: 350, play: 400, trick: 750, sweep: 520, redeal: 800 };

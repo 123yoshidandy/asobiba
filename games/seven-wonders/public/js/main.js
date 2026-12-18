@@ -20,7 +20,7 @@ import { preventZoom, registerServiceWorker } from './pwa.mjs';
 
 const $ = id => document.getElementById(id);
 const KEYS = { settings: 'sevenwonders.settings.v1', save: 'sevenwonders.save.v1' };
-const CPU_NAMES = ['ジャン', 'マリー', 'ピエール', 'ソフィ', 'ルイ', 'アンナ'];
+const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3', 'CPU4', 'CPU5', 'CPU6'];
 const REVEAL_AUTO_CLOSE_MS = 5000;
 // 動き（普通の速さでの長さ。部品が速さの設定を掛ける）
 const FLY_MS = 420;      // 選んだカードが自分の都市へ

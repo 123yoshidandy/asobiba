@@ -44,7 +44,7 @@ const COMMAND_SOUND = {
 const STEP_DELAY_MS = 900;   // 「引く」「浸水」を自動で進めるまでの間
 
 const SETTINGS_KEY = 'forbidden-island.settings';
-const CPU_NAMES = ['ハル', 'ミナ', 'ソラ'];
+const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
 const LEVEL_KEYS = Object.keys(LEVELS);
 // ヒントが指す場面（手を打つと変わる）
 const hintKey = (v) => JSON.stringify([v.logTotal, v.phase, v.actionsLeft, v.current, v.players.map(p => `${p.tile}:${p.hand.length}`)]);

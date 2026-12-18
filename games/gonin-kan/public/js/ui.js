@@ -25,7 +25,7 @@ import { loadJson, saveJson } from './safe-storage.js';
 
 const GAME = 'gonin-kan';
 const SETTINGS_KEY = 'gonin-kan.settings';
-const CPU_NAMES = ['ハンス', 'エマ', 'ルイ', 'ミナ'];
+const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3', 'CPU4'];
 // 再生の間（ミリ秒）
 const STEP_MS = { deal: 650, play: 420, reveal: 1100, trick: 800, sweep: 520 };
 const BANNER_MS = 1100;

@@ -22,7 +22,7 @@ import { preventZoom, registerServiceWorker } from './pwa.mjs';
 const COMMAND_SOUND = { buy: 'place', leather: 'place', advance: 'gain' };
 
 const HUMAN_NAME = () => currentUser() || 'あなた';
-const CPU_NAME = 'ローザ';
+const CPU_NAME = 'CPU1';
 const PLAYER_COLORS = ['#f2a93b', '#3bb0a5'];
 const LEATHER_COLOR = '#8a5a35';
 

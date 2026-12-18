@@ -20,7 +20,7 @@ import * as Motion from './motion/motion.js';
 
 const GAME = 'spit';
 const SETTINGS_KEY = 'spit.settings';
-const CPU_NAME = 'ハナ';
+const CPU_NAME = 'CPU1';
 // 再生の間（ミリ秒）
 const STEP_MS = { deal: 900, play: 460, pass: 520, turnEnd: 260, flip: 1000, end: 300 };
 const AUTO_MS = 800;   // 出せる札がなくパスするだけのとき、自動でパスするまでの間

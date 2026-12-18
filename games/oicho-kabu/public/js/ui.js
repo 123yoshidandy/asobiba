@@ -21,7 +21,7 @@ import { loadJson, saveJson } from './safe-storage.js';
 
 const GAME = 'oicho-kabu';
 const SETTINGS_KEY = 'oicho-kabu.settings';
-const CPU_NAMES = ['ハル', 'ナツ', 'アキ', 'ユキ', 'ミツ'];
+const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3', 'CPU4', 'CPU5'];
 const COUNTS = Object.fromEntries(Array.from({ length: MAX_PLAYERS - MIN_PLAYERS + 1 }, (_, i) => [MIN_PLAYERS + i, `${MIN_PLAYERS + i}人`]));
 const ROUNDS = Object.fromEntries(ROUND_COUNTS.map(n => [n, `${n}回`]));
 // 再生の間（ミリ秒）

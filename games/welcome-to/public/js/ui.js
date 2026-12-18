@@ -27,7 +27,7 @@ const FLY_MS = 420;      // カードから家へ
 const FLIP_MS = 380;     // カードがめくれる
 const STAGGER_MS = 110;  // 何枚も動くときの間
 const RESULT_DELAY_MS = 600;   // 動きが終わってから数える
-const CPU_NAMES = ['ベティ', 'フランク', 'ドリス', 'ハロルド', 'ルース'];
+const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3', 'CPU4', 'CPU5'];
 const STREET_NAMES = ['上', '中', '下'];
 
 const $ = (id) => document.getElementById(id);

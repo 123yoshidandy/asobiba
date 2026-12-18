@@ -19,7 +19,7 @@ import { captureAnchors, playEvents } from './animator.js';
 import * as Motion from './motion/motion.js';
 import { loadJson, saveJson } from './safe-storage.js';
 
-const CPU_NAME = 'インディ';
+const CPU_NAME = 'CPU1';
 const SETTINGS_KEY = 'lost-cities.settings';
 const ROUND_DIALOG_DELAY_MS = 700;
 

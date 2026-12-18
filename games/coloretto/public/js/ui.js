@@ -22,7 +22,7 @@ import { loadJson, saveJson } from './safe-storage.js';
 
 const GAME = 'coloretto';
 const SETTINGS_KEY = 'coloretto.settings';
-const CPU_NAMES = ['ルル', 'ポポ', 'ミミ', 'ココ'];
+const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3', 'CPU4'];
 
 const $ = (selector) => document.querySelector(selector);
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));

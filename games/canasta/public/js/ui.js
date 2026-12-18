@@ -24,7 +24,7 @@ import * as Motion from './motion/motion.js';
 
 const GAME = 'canasta';
 const SETTINGS_KEY = 'canasta.settings';
-const CPU_NAMES = ['ハンス', 'エマ', 'ルイ', 'ミナ'];
+const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3', 'CPU4'];
 const SORT_MODES = { rank: '数字順', suit: 'マーク順' };
 // 再生の間（ミリ秒）
 const STEP_MS = { deal: 700, draw: 420, takePile: 700, meld: 640, discard: 400 };
@@ -156,7 +156,7 @@ export default class UI {
 
     newGame() {
         const { target, level } = this.settings;
-        const cpuName = CPU_NAMES[Math.floor(Math.random() * CPU_NAMES.length)];
+        const cpuName = CPU_NAMES[0];
         const players = [{ name: currentUser() || 'あなた', isCPU: false }, { name: cpuName, isCPU: true }];
         this.startGame({ players, options: { target }, level });
     }

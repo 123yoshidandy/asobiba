@@ -26,7 +26,7 @@ import { loadJson, saveJson } from './safe-storage.js';
 
 const GAME = 'napoleon';
 const SETTINGS_KEY = 'napoleon.settings';
-const CPU_NAMES = ['ハンス', 'エマ', 'ルイ', 'ミナ'];
+const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3', 'CPU4'];
 // 再生の間（ミリ秒）
 const STEP_MS = { deal: 650, bid: 700, noBid: 1200, napoleon: 1300, discard: 500, adjutant: 1300, play: 420, reveal: 1100, trick: 800, sweep: 520 };
 const BANNER_MS = 1100;

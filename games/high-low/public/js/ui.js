@@ -20,7 +20,7 @@ import * as Motion from './motion/motion.js';
 
 const GAME = 'high-low';
 const SETTINGS_KEY = 'high-low.settings';
-const CPU_NAMES = ['ハナ', 'ソラ', 'ミナト'];
+const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
 const RIVALS = { cpu: 'CPU', human: '人どうし' };
 const REVEAL_MS = 900;          // 札をめくってから、次の予想を受け付けるまでの間
 const RESULT_DELAY_MS = 1300;   // 最後の札をめくってから、結果を出すまでの間

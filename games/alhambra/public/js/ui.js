@@ -17,7 +17,7 @@ import * as Motion from './motion/motion.js';
 import { loadJson, saveJson } from './safe-storage.js';
 
 const SETTINGS_KEY = 'alhambra.settings';
-const CPU_NAMES = ['ルカ', 'ミラ', 'ノア', 'エマ', 'カイ'];
+const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3', 'CPU4', 'CPU5'];
 const RESULT_DELAY_MS = 700;
 const ROUND_NAMES = ['1回目', '2回目', '3回目'];
 

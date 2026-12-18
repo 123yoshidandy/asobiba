@@ -23,7 +23,7 @@ import { recordResult } from './netplay/user-stats.js';
 // 自分の操作の音：カードを出す・石を主張する・パス・戻す・番を終えて引く
 const COMMAND_SOUND = { play: 'place', claim: 'capture', pass: 'select', return: 'pay', end: 'draw' };
 
-const CPU_NAME = 'マクレガー';
+const CPU_NAME = 'CPU1';
 const AUTO_END_MS = 500;
 const RESULT_DELAY_MS = 1000;
 // 石の下に出す、そろった組の短い呼び名（列の幅に収める）

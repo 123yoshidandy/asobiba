@@ -21,7 +21,7 @@ import { preventZoom, registerServiceWorker } from './pwa.mjs';
 
 const $ = id => document.getElementById(id);
 const KEYS = { settings: 'loveletter.settings.v1', save: 'loveletter.save.v1' };
-const CPU_NAMES = ['ジャン', 'マリー', 'ピエール', 'ソフィ', 'ルイ'];
+const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3', 'CPU4', 'CPU5'];
 const SPOTLIGHT_MS = 1500;
 const ROUND_DIALOG_DELAY_MS = 1200;
 // 確かめるときだけ、URL の ?cpuDelay=ミリ秒 で CPU の間隔を縮められる

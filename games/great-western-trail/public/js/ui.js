@@ -28,7 +28,7 @@ import RailView from './rail-view.js';
 import { loadJson, saveJson } from './safe-storage.js';
 
 const SETTINGS_KEY = 'great-western-trail.settings';
-const CPU_NAMES = ['テックス', 'ダコタ', 'ローハイド'];
+const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
 const SLIDE_MS = 520; // 牧場主が進む長さ（普通の速さ）
 
 const $ = (selector) => document.querySelector(selector);

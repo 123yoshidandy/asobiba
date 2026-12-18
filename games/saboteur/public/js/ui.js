@@ -28,7 +28,7 @@ import { loadJson, saveJson } from './safe-storage.js';
 const COMMAND_SOUND = { path: 'place', discard: 'pay', break: 'capture', repair: 'gain', map: 'draw', rockfall: 'capture' };
 
 const SETTINGS_KEY = 'saboteur.settings';
-const CPU_NAMES = ['ガンツ', 'ボリ', 'ドルン', 'フィリ', 'ミルダ', 'トーリ', 'ノラ', 'ブロム', 'ヘルガ'];
+const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3', 'CPU4', 'CPU5', 'CPU6', 'CPU7', 'CPU8', 'CPU9'];
 const STEP_X = CARD_W + 2;   // 盤面のマスの間隔
 const STEP_Y = CARD_H + 2;
 const MIN_SCALE = 0.35;

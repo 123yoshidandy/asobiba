@@ -23,7 +23,7 @@ import * as Motion from './motion/motion.js';
 
 const GAME = 'daifugo';
 const SETTINGS_KEY = 'daifugo.settings';
-const CPU_NAMES = ['ハンス', 'エマ', 'ルイ', 'ミナ'];
+const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3', 'CPU4'];
 // 再生の間（ミリ秒）
 const STEP_MS = { deal: 600, exchange: 1000, play: 460, fx: 520, pass: 380, flush: 420, out: 600, fall: 900 };
 const BANNER_MS = 1000;

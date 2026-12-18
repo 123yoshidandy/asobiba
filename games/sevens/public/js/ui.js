@@ -21,7 +21,7 @@ import { loadJson, saveJson } from './safe-storage.js';
 
 const GAME = 'sevens';
 const SETTINGS_KEY = 'sevens.settings';
-const CPU_NAMES = ['ハル', 'ナツ', 'アキ'];
+const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
 const COUNTS = { 3: '3人', 4: '4人' };
 const ON_OFF = { off: 'なし', on: 'あり' };
 // 再生の間（ミリ秒）

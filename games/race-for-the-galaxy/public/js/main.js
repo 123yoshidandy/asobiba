@@ -26,7 +26,7 @@ const COMMAND_SOUND = { action: 'place', startDiscard: 'pay', discard: 'pay', ex
 
 const $ = id => document.getElementById(id);
 const KEYS = { settings: 'rftg.settings.v1', save: 'rftg.save.v1' };
-const CPU_NAMES = ['ノヴァ', 'ベガ', 'リゲル'];
+const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
 // 確かめるときだけ、URL の ?cpuDelay=ミリ秒 で CPU の間隔を縮められる
 const CPU_DELAY = Number(new URLSearchParams(location.search).get('cpuDelay')) || undefined;
 const REVEAL_MS = 2600;

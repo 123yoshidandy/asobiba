@@ -17,7 +17,7 @@ import * as Motion from './motion/motion.js';
 import { recordResult, outcomeFromWinners } from './netplay/user-stats.js';
 import { preventZoom, registerServiceWorker } from './pwa.mjs';
 
-const CPU_NAMES = ['ロボ博士', 'ギア', 'ボルト'];
+const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
 const HUMAN_NAME = 'あなた';
 const TOAST_MS = 2800;
 const ANIM_STEP_MS = 420;

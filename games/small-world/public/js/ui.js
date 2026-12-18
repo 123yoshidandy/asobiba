@@ -24,7 +24,7 @@ import * as PieceMotion from './piece-motion.js';
 import { loadJson, saveJson } from './safe-storage.js';
 
 const SETTINGS_KEY = 'small-world.settings';
-const CPU_NAMES = ['ハルカ', 'ソウタ', 'ミオ', 'レン'];
+const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3', 'CPU4'];
 const RESULT_DELAY_MS = 1200;
 const AUTO_MS = 700;
 const STAGE_NAMES = { pick: '組を選ぶ', conquer: '征服', redeploy: '再配置' };

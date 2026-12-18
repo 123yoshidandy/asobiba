@@ -44,7 +44,7 @@ const COMMAND_SOUND = {
 };
 
 const SETTINGS_KEY = 'horrified.settings';
-const CPU_NAMES = ['ハル', 'ミナ', 'ソラ', 'レン'];
+const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3', 'CPU4'];
 const ACT_LABEL = { pickup: '拾う', guide: '案内', share: '共有', advance: '前進', defeat: '退治', special: '特殊', perk: '特典', end: '終える' };
 
 const $ = (id) => document.getElementById(id);

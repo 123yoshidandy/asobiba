@@ -27,7 +27,7 @@ const GAME = 'quacks';
 const COMMAND_SOUND = { draw: 'draw', stop: 'select', choose: 'select', pick: 'gain', shop: 'pay' };
 
 const SETTINGS_KEY = 'quacks.settings';
-const CPU_NAMES = ['グレタ', 'ハンス', 'ヒルデ'];
+const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
 const AUTO_STOP_MS = 700;   // 袋が空になったら、自動で止めるまでの間
 const SHEET_DELAY_MS = 650; // 爆発や最後の1つを見せてから、シートを出すまでの間
 

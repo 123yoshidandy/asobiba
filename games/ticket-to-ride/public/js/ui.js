@@ -17,7 +17,7 @@ import { getServerUrl, GAME } from './online-config.js';
 import { loadJson, saveJson } from './safe-storage.js';
 
 const SETTINGS_KEY = 'ticket-to-ride.settings';
-const CPU_NAMES = ['ジョー', 'メイ', 'サム', 'ルーシー'];
+const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3', 'CPU4'];
 const HAND_ORDER = [...COLORS, LOCO];
 
 const $ = (id) => document.getElementById(id);

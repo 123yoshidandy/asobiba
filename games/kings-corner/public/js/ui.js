@@ -23,7 +23,7 @@ import { loadJson, saveJson } from './safe-storage.js';
 
 const GAME = 'kings-corner';
 const SETTINGS_KEY = 'kings-corner.settings';
-const CPU_NAMES = ['ハンス', 'エマ', 'ルイ'];
+const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
 const COUNTS = [2, 3, 4];
 // 再生の間（ミリ秒）
 const STEP_MS = { deal: 900, draw: 520, place: 440, move: 560, pass: 260 };

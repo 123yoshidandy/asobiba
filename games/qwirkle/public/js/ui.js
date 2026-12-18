@@ -22,7 +22,7 @@ const GAME = 'qwirkle';
 const COMMAND_SOUND = { play: 'gain', trade: 'shuffle', pass: 'select' };
 
 const SETTINGS_KEY = 'qwirkle.settings';
-const CPU_NAMES = ['ノア', 'エマ', 'レオ'];
+const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
 const CELL = 100;
 const DRAG_START = 8;   // これだけ指が動いたら、引っぱりとみなす
 // 動き（普通の速さでの長さ。部品が速さの設定を掛ける）

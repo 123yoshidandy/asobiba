@@ -20,7 +20,7 @@ import { preventZoom, registerServiceWorker } from './pwa.mjs';
 
 const $ = id => document.getElementById(id);
 const KEYS = { settings: 'carcassonne.settings.v1', save: 'carcassonne.save.v1' };
-const CPU_NAMES = ['ジャン', 'マリー', 'ピエール', 'ソフィ'];
+const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3', 'CPU4'];
 const RESULT_DELAY_MS = 1600;
 
 const store = {

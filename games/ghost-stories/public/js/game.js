@@ -32,7 +32,7 @@ export const COMMAND_FIELDS = {
     pass: []
 };
 
-const CPU_NAMES = ['紅蓮', '金剛', '翠雲', '蒼海'];
+const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3', 'CPU4'];
 // 呪いのダイスの面：0・1 何もなし、2 気を1つ失う、3 道の札をすべて失う、4 前のタイルが呪われる、5 幽霊が1体来る
 export const CURSE_FACES = ['none', 'none', 'qi', 'tao', 'haunt', 'ghost'];
 // 祓ったごほうびで呪いを解くときに、先に戻すタイル

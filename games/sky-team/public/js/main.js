@@ -18,7 +18,7 @@ import { preventZoom, registerServiceWorker } from './pwa.mjs';
 
 const $ = id => document.getElementById(id);
 const KEYS = { settings: 'skyteam.settings', save: 'skyteam.save' };
-const CPU_NAMES = ['ソラ', 'ハヤテ'];
+const CPU_NAMES = ['CPU1', 'CPU2'];
 // 確かめるときだけ、URL の ?cpuDelay=ミリ秒 で CPU の間隔を縮められる
 const CPU_DELAY = Number(new URLSearchParams(location.search).get('cpuDelay')) || undefined;
 const REDUCED_MOTION = matchMedia('(prefers-reduced-motion: reduce)');

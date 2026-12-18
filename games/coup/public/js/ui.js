@@ -19,7 +19,7 @@ import { loadJson, saveJson } from './safe-storage.js';
 
 const GAME = 'coup';
 const SETTINGS_KEY = 'coup.settings';
-const CPU_NAMES = ['ハルカ', 'ソウタ', 'ミオ', 'レン', 'ユイ'];
+const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3', 'CPU4', 'CPU5'];
 const RESULT_DELAY_MS = 900;
 const FLOAT_MS = 1100;
 

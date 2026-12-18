@@ -21,7 +21,7 @@ import { loadJson, saveJson } from './safe-storage.js';
 
 const GAME = 'draw-poker';
 const SETTINGS_KEY = 'draw-poker.settings';
-const CPU_NAMES = ['ハル', 'ナツ', 'アキ', 'フユ'];
+const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3', 'CPU4'];
 const COUNTS = { 2: '2人', 3: '3人', 4: '4人', 5: '5人' };
 const HANDS = Object.fromEntries(HAND_COUNTS.map(n => [n, `${n}回`]));
 // 再生の間（ミリ秒）

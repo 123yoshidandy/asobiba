@@ -21,7 +21,7 @@ import { loadJson, saveJson } from './safe-storage.js';
 
 const GAME = 'for-sale';
 const SETTINGS_KEY = 'for-sale.settings';
-const CPU_NAMES = ['ハンス', 'エマ', 'ルイ', 'ミア', 'オット'];
+const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3', 'CPU4', 'CPU5'];
 // 再生の間（ミリ秒）
 const STEP_MS = { auction: 650, bid: 480, pass: 720, win: 820, checks: 650, sale: 1500, award: 950 };
 const AUTO_PASS_MS = 1200;      // コインが足りず降りるしかないときに、自動で降りるまでの間

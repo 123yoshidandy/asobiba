@@ -28,7 +28,7 @@ import {
 import { loadJson, saveJson } from './safe-storage.js';
 
 const SETTINGS_KEY = 'tigris-euphrates.settings';
-const CPU_NAMES = ['ハルカ', 'ソウタ', 'ミオ'];
+const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
 const RESULT_DELAY_MS = 1400;
 const U = 10;            // 1マスの大きさ（盤の座標）
 const SNAP = 1.6;        // 置けるマスへ吸い付ける距離（マスの数）

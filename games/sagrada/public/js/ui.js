@@ -24,7 +24,7 @@ import { loadJson, saveJson } from './safe-storage.js';
 const COMMAND_SOUND = { choose: 'place', draft: 'place', place: 'place', tool: 'pay', fluxValue: 'select', end: 'select' };
 
 const SETTINGS_KEY = 'sagrada.settings';
-const CPU_NAMES = ['マリア', 'ジョルディ', 'ヌリア'];
+const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
 const RESULT_DELAY_MS = 900;   // 動きが終わってから数える
 // 動き（普通の速さでの長さ。部品が速さの設定を掛ける）
 const FLY_MS = 420;      // ダイスがプールから窓へ・窓の中で動く

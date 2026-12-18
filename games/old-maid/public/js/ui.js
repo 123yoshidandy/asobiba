@@ -21,7 +21,7 @@ import * as Motion from './motion/motion.js';
 
 const GAME = 'old-maid';
 const SETTINGS_KEY = 'old-maid.settings';
-const CPU_NAMES = ['ハナ', 'タロウ', 'ユキ', 'ケン'];
+const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3', 'CPU4'];
 // 再生の間（ミリ秒）
 const STEP_MS = { deal: 1000, discard: 900, draw: 620, pair: 380, arrange: 260, end: 500 };
 

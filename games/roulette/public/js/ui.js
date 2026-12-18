@@ -24,7 +24,7 @@ import { loadJson, saveJson } from './safe-storage.js';
 
 const GAME = 'roulette';
 const SETTINGS_KEY = 'roulette.settings';
-const CPU_NAMES = ['ハル', 'ナツ', 'アキ', 'ユキ'];
+const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3', 'CPU4'];
 const MODES = { versus: '対戦', free: '遊び放題' };
 const CPUS = { 0: 'なし', 1: '1人', 2: '2人', 3: '3人', 4: '4人' };
 const ROUNDS = Object.fromEntries(ROUND_COUNTS.map(n => [n, `${n}回`]));

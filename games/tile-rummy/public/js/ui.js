@@ -21,7 +21,7 @@ import { createWork, isChanged, moveTiles, valuesOf, freshPoints } from './work.
 
 const GAME = 'tile-rummy';
 const SETTINGS_KEY = 'tile-rummy.settings';
-const CPU_NAMES = ['ハンス', 'エマ', 'ルイ', 'ミナ'];
+const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3', 'CPU4'];
 const SORT_MODES = { number: '数字順', color: '色順' };
 const DRAG_START_PX = 8;
 
@@ -143,7 +143,7 @@ export default class UI {
 
     newGame() {
         const { level, count } = this.settings;
-        const names = [...CPU_NAMES].sort(() => Math.random() - 0.5);
+        const names = [...CPU_NAMES];
         const players = [{ name: currentUser() || 'あなた', isCPU: false }, ...Array.from({ length: count - 1 }, (_, i) => ({ name: names[i], isCPU: true }))];
         this.startGame({ players, options: {}, level });
     }

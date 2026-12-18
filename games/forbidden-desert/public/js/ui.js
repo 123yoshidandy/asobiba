@@ -46,7 +46,7 @@ const COMMAND_SOUND = {
 
 const SETTINGS_KEY = 'forbidden-desert.settings';
 const SLIDE_MS = 450;   // 嵐で動くタイル・嵐の目（CSS の transition と合わせる）
-const CPU_NAMES = ['ハル', 'ミナ', 'ソラ', 'ユキ'];
+const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3', 'CPU4'];
 const ROLE_MARK = { archeologist: '考', climber: '登', explorer: '探', meteorologist: '気', navigator: '航', waterCarrier: '水' };
 const PART = Object.fromEntries(PARTS.map(p => [p.key, p]));
 const POWER_LABEL = { meteorologist: '静める', waterCarrier: 'くむ', navigator: '動かす' };

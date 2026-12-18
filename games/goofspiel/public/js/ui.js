@@ -19,7 +19,7 @@ import * as Motion from './motion/motion.js';
 
 const GAME = 'goofspiel';
 const SETTINGS_KEY = 'goofspiel.settings';
-const CPU_NAMES = ['ハナ', 'ソラ', 'ミナト'];
+const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
 const REVEAL_MS = 2300;         // 札を開いてから、次の札を出せるようになるまでの間
 const RESULT_DELAY_MS = 600;    // 最後の開きが終わってから、結果を出すまでの間
 

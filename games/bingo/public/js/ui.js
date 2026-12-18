@@ -23,7 +23,7 @@ import { loadJson, saveJson } from './safe-storage.js';
 const SETTINGS_KEY = 'bingo.settings';
 const MIN_CPUS = MIN_PLAYERS - 1;
 const MAX_CPUS = MAX_PLAYERS - 1;
-const CPU_NAMES = ['はる', 'なつ', 'あき', 'ふゆ', 'さくら'];
+const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3', 'CPU4', 'CPU5'];
 const RESULT_DELAY_MS = 1900;     // 勝ちが決まってから、結果を出すまでの間
 const RECENT = 6;                 // 玉の履歴に並べる数
 const ROLL_LEAD_MS = 1200;        // 玉が出る少し前から、ガラガラを速く回す

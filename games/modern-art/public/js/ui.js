@@ -21,7 +21,7 @@ import { loadJson, saveJson } from './safe-storage.js';
 
 const SETTINGS_KEY = 'modern-art.settings';
 const DIALOG_DELAY_MS = 250;   // 動き終わってから、結果を出すまでの間
-const CPU_NAMES = ['ハルカ', 'ソウタ', 'ミオ', 'レン'];
+const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3', 'CPU4'];
 export const COLORS = ['#e05d4f', '#4f8fe0', '#59b36b', '#d9a43a', '#a46fd6'];
 
 const $ = (selector) => document.querySelector(selector);

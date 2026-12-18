@@ -18,7 +18,7 @@ import { loadJson, saveJson } from './safe-storage.js';
 
 const GAME = 'everdell';
 const SETTINGS_KEY = 'everdell.settings';
-const CPU_NAMES = ['リス', 'カエル', 'ネズミ'];
+const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
 const RESULT_DELAY_MS = 900;
 const FRESH_MS = 1600;
 // 動き（普通の速さでの長さ。部品が速さの設定を掛ける）

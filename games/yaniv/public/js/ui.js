@@ -24,7 +24,7 @@ import * as Motion from './motion/motion.js';
 
 const GAME = 'yaniv';
 const SETTINGS_KEY = 'yaniv.settings';
-const CPU_NAMES = ['ハンス', 'エマ', 'ルイ', 'ミナ', 'ダン', 'ユリ'];
+const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3', 'CPU4', 'CPU5', 'CPU6'];
 const SORT_MODES = { rank: '数字順', suit: 'マーク順' };
 const DEFAULT_PLAYERS = 3;
 // 再生の間（ミリ秒）
@@ -155,7 +155,7 @@ export default class UI {
 
     newGame() {
         const { target, level, players: count } = this.settings;
-        const names = [...CPU_NAMES].sort(() => Math.random() - 0.5).slice(0, count - 1);
+        const names = [...CPU_NAMES].slice(0, count - 1);
         const players = [{ name: currentUser() || 'あなた', isCPU: false }, ...names.map(name => ({ name, isCPU: true }))];
         this.startGame({ players, options: { target }, level });
     }

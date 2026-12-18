@@ -21,7 +21,7 @@ import { loadJson, saveJson } from './safe-storage.js';
 
 const GAME = 'page-one';
 const SETTINGS_KEY = 'page-one.settings';
-const CPU_NAMES = ['ハンス', 'エマ', 'ルイ', 'ソフィ'];
+const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3', 'CPU4'];
 // 席（自分から時計回り）ごとの置き場所。人数で変わる
 const POSITIONS = {
     2: ['bottom', 'top'],

@@ -23,7 +23,7 @@ const GAME = 'port-royal';
 const COMMAND_SOUND = { draw: 'draw', stop: 'select', repel: 'capture', keep: 'place', claim: 'gain', pass: 'select' };
 
 const SETTINGS_KEY = 'port-royal.settings';
-const CPU_NAMES = ['アンナ', 'ジャック', 'マリー', 'ルイ'];
+const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3', 'CPU4'];
 const RESULT_DELAY_MS = 1000;
 const FLOAT_MS = 1100;
 

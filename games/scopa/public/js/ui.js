@@ -23,7 +23,7 @@ import * as Motion from './motion/motion.js';
 
 const GAME = 'scopa';
 const SETTINGS_KEY = 'scopa.settings';
-const CPU_NAMES = ['ルカ', 'ソフィア', 'マルコ'];
+const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
 // 再生の間（ミリ秒）
 const STEP_MS = { deal: 700, place: 520, capture: 1050, sweep: 900 };
 const LEG_MS = 460; // 取るときの、出した札が場へ着くまでの間

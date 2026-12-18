@@ -18,7 +18,7 @@ import { loadJson, saveJson } from './safe-storage.js';
 
 const GAME = 'cockroach-poker';
 const SETTINGS_KEY = 'cockroach-poker.settings';
-const CPU_NAMES = ['ハルカ', 'ソウタ', 'ミオ', 'レン', 'ユイ'];
+const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3', 'CPU4', 'CPU5'];
 const RESULT_DELAY_MS = 1400;
 const FLY_MS = 520;
 

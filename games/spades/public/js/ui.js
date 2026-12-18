@@ -22,7 +22,7 @@ import { loadJson, saveJson } from './safe-storage.js';
 
 const GAME = 'spades';
 const SETTINGS_KEY = 'spades.settings';
-const CPU_NAMES = ['ハンス', 'エマ', 'ルイ'];
+const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
 const signed = (n) => (n > 0 ? `+${n}` : String(n));
 const POSITIONS = ['bottom', 'left', 'top', 'right'];
 const DEFAULT_BID = 3;

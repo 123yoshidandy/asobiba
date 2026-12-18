@@ -20,7 +20,7 @@ import * as Motion from './motion/motion.js';
 
 const GAME = 'ninety-nine';
 const SETTINGS_KEY = 'ninety-nine.settings';
-const CPU_NAMES = ['ハナ', 'タロウ', 'ユキ', 'ケン'];
+const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3', 'CPU4'];
 // 再生の間（ミリ秒）
 const STEP_MS = { deal: 900, play: 620, draw: 520, out: 2600, reshuffle: 800, end: 300 };
 

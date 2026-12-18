@@ -21,7 +21,7 @@ import * as Motion from './motion/motion.js';
 
 const GAME = 'spite-and-malice';
 const SETTINGS_KEY = 'spite-and-malice.settings';
-const CPU_NAME = 'CPU';
+const CPU_NAME = 'CPU1';
 // 再生の間（ミリ秒）
 const STEP_MS = { deal: 900, play: 520, discard: 520, pass: 420, end: 300 };
 const AUTO_MS = 650;   // できることが1つだけのとき、自動で行うまでの間

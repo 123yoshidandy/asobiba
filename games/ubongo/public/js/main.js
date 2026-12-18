@@ -18,7 +18,7 @@ import * as Motion from './motion/motion.js';
 import { renderHelpPictures } from './help-pictures.js';
 import { preventZoom, registerServiceWorker } from './pwa.mjs';
 
-const CPU_NAMES = ['ゾラ', 'キボ', 'ネマ'];
+const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
 const HUMAN_NAME = () => currentUser() || 'あなた';
 const SEAT_COLORS = ['#e0613a', '#3a7fe0', '#2f9e62', '#a35ad6'];
 const DRAG_THRESHOLD = 6;

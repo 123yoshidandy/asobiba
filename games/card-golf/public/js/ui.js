@@ -20,7 +20,7 @@ import * as Motion from './motion/motion.js';
 
 const GAME = 'card-golf';
 const SETTINGS_KEY = 'card-golf.settings';
-const CPU_NAMES = ['ハナ', 'タロウ', 'ユキ'];
+const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
 // 再生の間（ミリ秒）
 const STEP_MS = { deal: 900, reveal: 520, begin: 200, draw: 560, take: 560, swap: 760, discard: 760, final: 1100, reshuffle: 800, roundEnd: 6000, end: 300 };
 

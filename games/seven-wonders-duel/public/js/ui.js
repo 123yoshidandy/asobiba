@@ -21,7 +21,7 @@ import { renderHelpPictures } from './help-pictures.js';
 import { loadJson, saveJson } from './safe-storage.js';
 
 const SETTINGS_KEY = 'seven-wonders-duel.settings';
-const CPU_NAME = 'クレオ';
+const CPU_NAME = 'CPU1';
 const RESULT_DELAY_MS = 900;
 const FLOAT_MS = 1100;
 // 動き（普通の速さでの長さ。部品が速さの設定を掛ける）

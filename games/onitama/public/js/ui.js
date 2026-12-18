@@ -130,7 +130,7 @@ export default class UI {
 
     newGame() {
         const level = this.settings.level;
-        this.startGame({ players: [{ name: currentUser() || 'あなた', isCPU: false }, { name: `CPU（${LEVEL_NAMES[level]}）`, isCPU: true, cpuLevel: level }], options: {} });
+        this.startGame({ players: [{ name: currentUser() || 'あなた', isCPU: false }, { name: 'CPU1', isCPU: true, cpuLevel: level }], options: {} });
     }
 
     stopGame() {

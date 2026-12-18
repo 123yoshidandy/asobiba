@@ -18,7 +18,7 @@ import { symbolsSvg, cardHtml, backHtml, livesHtml } from './art.js';
 
 const GAME = 'thirty-one';
 const SETTINGS_KEY = 'thirty-one.settings';
-const CPU_NAMES = ['ハナ', 'タロウ', 'ユキ'];
+const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
 
 const $ = (selector) => document.querySelector(selector);
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));

@@ -18,7 +18,7 @@ import { getServerUrl, GAME } from './online-config.js';
 import { loadJson, saveJson } from './safe-storage.js';
 
 const SETTINGS_KEY = 'no-thanks.settings';
-const CPU_NAMES = ['ハンス', 'エマ', 'ルイ', 'ミア', 'オット', 'リナ'];
+const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3', 'CPU4', 'CPU5', 'CPU6'];
 const AUTO_TAKE_MS = 1200;      // チップがないときに、自動で取るまでの間
 const RESULT_DELAY_MS = 900;    // 最後のカードが取られてから、結果を出すまでの間
 const MAX_ANIMATED_EVENTS = 4;  // 1回の更新で、動きを見せる出来事の数の上限（取る＋めくるで2つ）

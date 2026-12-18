@@ -21,7 +21,7 @@ import { GOOD_COLORS, PLAYER_COLORS, goodIcon, anyIcon, rubyIcon, coinIcon, card
 import { loadJson, saveJson } from './safe-storage.js';
 
 const SETTINGS_KEY = 'istanbul.settings';
-const CPU_NAMES = ['アフメト', 'レイラ', 'セリム', 'ギュル'];
+const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3', 'CPU4'];
 const RESULT_DELAY_MS = 900;
 const LONG_PRESS_MS = 450;
 const FREE_STAGES = ['move', 'pay', 'action', 'after', 'encounter'];

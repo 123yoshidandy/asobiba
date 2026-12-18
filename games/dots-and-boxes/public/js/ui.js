@@ -211,7 +211,7 @@ export default class UI {
     startNew() {
         const { count, size, level } = this.settings;
         const players = [{ name: currentUser() || 'あなた' }];
-        for (let i = 1; i < count; i++) players.push({ name: count === 2 ? 'CPU' : `CPU ${i}`, isCPU: true });
+        for (let i = 1; i < count; i++) players.push({ name: count === 2 ? 'CPU' : `CPU${i}`, isCPU: true });
         clearSavedGame();
         this.start({ players, options: { size }, level });
     }

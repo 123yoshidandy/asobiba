@@ -22,7 +22,7 @@ import { loadJson, saveJson } from './safe-storage.js';
 const GAME = 'oh-hell';
 const SETTINGS_KEY = 'oh-hell.settings';
 const ROUND_LABELS = { full: '通常', short: '短縮' };
-const CPU_NAMES = ['ハンス', 'エマ', 'ルイ', 'ソフィ'];
+const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3', 'CPU4'];
 // 席（自分から時計回り）ごとの置き場所。人数で変わる
 const POSITIONS = {
     3: ['bottom', 'left', 'right'],

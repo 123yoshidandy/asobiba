@@ -16,7 +16,7 @@ import { getServerUrl } from './online-config.js';
 import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-stats.js';
 import { preventZoom, registerServiceWorker } from './pwa.mjs';
 
-const CPU_NAMES = ['エドガー', 'マティルダ', 'オスカー'];
+const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
 const HUMAN_NAME = () => currentUser() || 'あなた';
 export const PLAYER_COLORS = ['#e0559a', '#2f6fd0', '#e8862a', '#7e57c2'];
 

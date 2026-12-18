@@ -20,7 +20,7 @@ import * as Motion from './motion/motion.js';
 import { loadJson, saveJson } from './safe-storage.js';
 
 const SETTINGS_KEY = 'tsuro.settings';
-const CPU_NAMES = ['ハルカ', 'ソウタ', 'ミオ', 'レン', 'アオイ', 'カイ', 'ユイ'];
+const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3', 'CPU4', 'CPU5', 'CPU6', 'CPU7'];
 const RESULT_DELAY_MS = 700;
 const MOVE_MS_PER_SEG = 200;
 const MOVE_MS_MAX = 1100;

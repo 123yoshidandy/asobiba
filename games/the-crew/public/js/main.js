@@ -17,7 +17,7 @@ import { measure, animate, trickKey } from './animator.js';
 import { renderHelpPictures } from './help-pictures.js';
 import { preventZoom, registerServiceWorker } from './pwa.mjs';
 
-const CPU_NAMES = ['ハル', 'ミオ', 'ソラ', 'レン'];
+const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3', 'CPU4'];
 const HUMAN_NAME = () => currentUser() || 'あなた';
 const MISSION_COUNT = 50;
 

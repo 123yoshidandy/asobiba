@@ -21,7 +21,7 @@ import { music } from './music.js';
 import { loadJson, saveJson } from './safe-storage.js';
 
 const SETTINGS_KEY = 'splendor-duel.settings';
-const CPU_NAME = 'ルカ';
+const CPU_NAME = 'CPU1';
 const AUTO_DELAY_MS = 700;
 const RESULT_DELAY_MS = 900;
 const REASON_TEXT = {

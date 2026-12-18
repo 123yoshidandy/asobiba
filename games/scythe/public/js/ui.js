@@ -32,7 +32,7 @@ const COMMAND_SOUND = {
 };
 
 const SETTINGS_KEY = 'scythe.settings';
-const CPU_NAMES = ['ヘルガ', 'イワン', 'マレク', 'ベルタ'];
+const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3', 'CPU4'];
 const RESULT_DELAY_MS = 1200;
 const TOAST_MS = 2400;
 // 区画が5つになって狭いときの、下段の短い名前

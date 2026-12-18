@@ -22,7 +22,7 @@ import { loadJson, saveJson } from './safe-storage.js';
 const GAME = 'concentration';
 const SETTINGS_KEY = 'concentration.settings';
 const BEST_KEY = 'concentration.best';
-const CPU_NAMES = ['ミナ', 'ケン', 'ユキ'];
+const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
 // 再生の間（ミリ秒）
 const STEP_MS = { flipOwn: 230, flip: 420, match: 520, take: 380, miss: 950, hide: 300 };
 const GAP_PX = 5;

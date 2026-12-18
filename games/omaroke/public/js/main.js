@@ -20,7 +20,7 @@ import { preventZoom, registerServiceWorker } from './pwa.mjs';
 
 const $ = id => document.getElementById(id);
 const SETTINGS_KEY = 'omaroke.settings.v1';
-const CPU_NAMES = ['カスミ', 'タケシ', 'マチス', 'エリカ', 'ナツメ'];
+const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3', 'CPU4', 'CPU5'];
 const RESULT_DELAY_MS = 900;
 // 確かめるときだけ、URL の ?cpuDelay=ミリ秒 で CPU の間隔を変えられる
 const CPU_DELAY = Number(new URLSearchParams(location.search).get('cpuDelay')) || undefined;

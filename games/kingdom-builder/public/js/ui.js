@@ -20,7 +20,7 @@ import { helpHtml, titleArtHtml } from './help.js';
 import { loadJson, saveJson } from './safe-storage.js';
 
 const SETTINGS_KEY = 'kingdom-builder.settings';
-const CPU_NAMES = ['ハルカ', 'ソウタ', 'ミオ'];
+const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
 const RESULT_DELAY_MS = 1000;
 const AUTO_END_MS = 900;
 

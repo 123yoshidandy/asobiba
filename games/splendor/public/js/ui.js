@@ -19,7 +19,7 @@ import * as Motion from './motion/motion.js';
 import { loadJson, saveJson } from './safe-storage.js';
 
 const SETTINGS_KEY = 'splendor.settings';
-const CPU_NAMES = ['エレナ', 'マルコ', 'ルカ'];
+const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
 const AUTO_PASS_DELAY_MS = 600;
 const RESULT_DELAY_MS = 900;
 

@@ -23,7 +23,7 @@ import { renderHelpPictures } from './help-pictures.js';
 import { loadJson, saveJson } from './safe-storage.js';
 
 const SETTINGS_KEY = 'hive.settings';
-const CPU_NAME = 'CPU';
+const CPU_NAME = 'CPU1';
 const TAP_SLOP = 8;
 const MIN_SCALE = 0.3;
 const MAX_SCALE = 2.4;

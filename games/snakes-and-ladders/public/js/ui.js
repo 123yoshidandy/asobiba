@@ -27,7 +27,7 @@ import { loadJson, saveJson } from './safe-storage.js';
 const SETTINGS_KEY = 'snakes-and-ladders.settings';
 const MIN_CPUS = MIN_PLAYERS - 1;
 const MAX_CPUS = MAX_PLAYERS - 1;
-const CPU_NAMES = ['はる', 'なつ', 'あき'];
+const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
 const ROLL_MS = 600;            // サイコロが転がる時間
 const PICK_MS = 500;            // 券で目を決めたことを見せる間
 const HOP_MS = 220;             // 駒が1マス進む時間

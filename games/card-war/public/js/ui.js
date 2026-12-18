@@ -20,7 +20,7 @@ import * as Motion from './motion/motion.js';
 
 const GAME = 'card-war';
 const SETTINGS_KEY = 'card-war.settings';
-const CPU_NAME = 'ハナ';
+const CPU_NAME = 'CPU1';
 // 基本モードの進め方：手動か、自動（開いてから次を出すまでの間）。動きを減らす設定でも、間は変えない（速すぎて追えなくなるため）
 const PACES = { tap: '手動', slow: 'ゆっくり', normal: 'ふつう', fast: 'はやい' };
 const PACE_MS = { slow: 1700, normal: 950, fast: 380 };

@@ -21,7 +21,7 @@ import * as Motion from './motion/motion.js';
 
 const GAME = 'pig-tail';
 const SETTINGS_KEY = 'pig-tail.settings';
-const CPU_NAMES = ['ハナ', 'タロウ', 'ユキ'];
+const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
 // 再生の間（ミリ秒）
 const STEP_MS = { deal: 900, play: 560, collect: 620, end: 500 };
 const SHOWN_CHIPS = 8;

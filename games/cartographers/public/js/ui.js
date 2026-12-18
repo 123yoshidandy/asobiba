@@ -20,7 +20,7 @@ import { loadJson, saveJson } from './safe-storage.js';
 
 const GAME = 'cartographers';
 const SETTINGS_KEY = 'cartographers.settings';
-const CPU_NAMES = ['ルカ', 'ミラ', 'ノア'];
+const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
 const RESULT_DELAY_MS = 700;   // 動きが終わってから数える
 // 動き（普通の速さでの長さ。部品が速さの設定を掛ける）
 const FLY_MS = 420;      // 描いた地形がカードからマスへ

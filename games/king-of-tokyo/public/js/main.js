@@ -23,7 +23,7 @@ const KEYS = { settings: 'kingoftokyo.settings.v1', save: 'kingoftokyo.save.v1' 
 const FLY_MS = 420;     // カード・怪獣が飛ぶ
 const DICE_MS = 380;    // ダイスが転がる
 const POP_STAGGER = 90; // 何枚も現れるときの間
-const CPU_NAMES = ['ジャン', 'マリー', 'ピエール', 'ソフィ', 'ルイ'];
+const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3', 'CPU4', 'CPU5'];
 // 確かめるときだけ、URL の ?cpuDelay=ミリ秒 で CPU の間隔を縮められる
 const CPU_DELAY = Number(new URLSearchParams(location.search).get('cpuDelay')) || undefined;
 
