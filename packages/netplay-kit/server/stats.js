@@ -20,6 +20,7 @@
 
 import { isGameName } from './game-name.js';
 import { historyItemsOf, pageOf, sortKeyRange, summarize } from './play-history.js';
+import { claimRateInMemory } from './rate-limit.js';
 
 export const MAX_NAME_LENGTH = 12;          // ロビーの名前と同じ長さ
 export const OUTCOMES = ['win', 'loss', 'draw'];
@@ -292,12 +293,62 @@ export function rankOnline(totals, { game = null, limit = ONLINE_RANK_LIMIT } = 
     return { game, total: rows.length, users: rows.slice(0, Math.max(1, Math.min(ONLINE_RANK_MAX_LIMIT, limit))) };
 }
 
+// ===== 名前の変更（POST /rename。1.27.0〜） =====
+
+export const RENAME_HISTORY_BATCH = 25;          // 履歴を付け替える1回の件数（DynamoDB の BatchWrite の上限）
+export const RENAME_BUDGET_MS = 6000;            // 1回の呼び出しで履歴を付け替える長さ（Lambda の10秒に収める。超えたら done: false で返す）
+export const MOVED_TTL_SECONDS = 30 * 24 * 60 * 60; // 旧名の項目の写し（MOVED#<旧キー>）を残す長さ
+
+// renameUser の返り値（DynamoDB 版・メモリ版で同じ）
+//   { status: 'ok', name, done, moved }  name：新しい表示名、done：履歴まで移し終えた、moved：旧名の記録があった（続きの呼び出しも true）
+//   { status: 'none', name, done: true, moved: false }  移す記録がなかった（名前だけ変える）
+//   { status: 'exists' }  新しい名前にすでに記録がある（初版は断る）　{ status: 'invalid' }  名前が使えない
+
 // 手元で使う保存先（テストと npm run dev:online 用）。DynamoStatsStore と同じ形
 export class MemoryStatsStore {
     constructor() {
         this.users = new Map();     // キー → { name, 数… }
         this.recorded = new Set();  // 数えた記録の id（二重に数えない）
         this.histories = new Map(); // キー → 遊んだ履歴の項目の一覧（play-history.js）
+        this.rates = new Map();     // 回数の上限の数え（rate-limit.js）
+        this.moved = new Map();     // 名前を変えたときの、旧名の項目の写し（キー → 項目。DynamoDB 版は30日で消える）
+    }
+
+    // その期間の数を1つ足す。上限なら足さず false
+    async claimRate(pk, limit, expiresAt) {
+        return claimRateInMemory(this.rates, pk, limit, expiresAt);
+    }
+
+    // 名前を変えて、記録（数・お気に入り・履歴）を新しい名前へ移す。返り値は上の「名前の変更」の形
+    // 履歴は batch 件ずつ付け替え、budgetMs を超えたら done: false で返す（呼び直すと続きから進む）
+    async renameUser(from, to, { budgetMs = RENAME_BUDGET_MS, batch = RENAME_HISTORY_BATCH, now = Date.now } = {}) {
+        const fromKey = nameKey(from);
+        const toKey = nameKey(to);
+        if (!fromKey || !toKey) return { status: 'invalid' };
+        const name = normalizeName(to);
+        const old = this.users.get(fromKey);
+        if (fromKey === toKey) { // 大文字・小文字だけの違い：表示名だけ変える
+            if (old) old.name = name;
+            return { status: 'ok', name, done: true, moved: Boolean(old) };
+        }
+        const fresh = this.users.get(toKey);
+        if (old) {
+            if (fresh) return { status: 'exists' };
+            this.moved.set(fromKey, structuredClone(old));
+            this.users.set(toKey, { ...old, name, movedFrom: fromKey });
+            this.users.delete(fromKey);
+        } else if (fresh?.movedFrom !== fromKey) { // 旧名の項目がなく、履歴の続きでもない
+            return { status: 'none', name, done: true, moved: false };
+        }
+        const started = now();
+        for (let list = this.histories.get(fromKey) ?? []; list.length > 0; list = this.histories.get(fromKey) ?? []) {
+            const target = this.histories.get(toKey) ?? [];
+            for (const item of list.splice(0, batch)) if (!target.some((other) => other.sk === item.sk)) target.push(item);
+            this.histories.set(toKey, target);
+            if (list.length > 0 && now() - started >= budgetMs) return { status: 'ok', name, done: false, moved: true };
+        }
+        this.histories.delete(fromKey);
+        return { status: 'ok', name, done: true, moved: true };
     }
 
     // 同じ id の記録は2回目から数えない。数えたら true。数えたときだけ、遊んだ履歴にも1件ずつ足す

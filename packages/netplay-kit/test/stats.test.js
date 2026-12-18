@@ -13,7 +13,7 @@ vi.mock('@aws-sdk/lib-dynamodb', () => {
     const command = (name) => class { constructor(input) { this.name = name; this.input = input; } };
     return {
         DynamoDBDocumentClient: { from: () => null }, GetCommand: command('Get'), TransactWriteCommand: command('TransactWrite'), UpdateCommand: command('Update'),
-        PutCommand: command('Put'), QueryCommand: command('Query')
+        PutCommand: command('Put'), QueryCommand: command('Query'), BatchWriteCommand: command('BatchWrite')
     };
 });
 const { DynamoStatsStore } = await import('../server/dynamo-stats-store.js');
@@ -408,5 +408,195 @@ describe('部屋の処理の onMatchEnd', () => {
         expect((await stats.get('あお')).games.quick).toMatchObject({ online: { plays: 1, wins: 1 }, vs: [{ name: 'みどり', wins: 1 }] });
         expect((await stats.get('みどり')).games.quick).toMatchObject({ online: { plays: 1, losses: 1 }, vs: [{ name: 'あお', losses: 1 }] });
         expect((await stats.get('あお')).games.quick.vs.map(v => v.name)).toEqual(['みどり']);
+    });
+});
+
+describe('IP ごとの1日の上限（1.27.0）', () => {
+    const call = (handler, method, path, { body, ip = '1.1.1.1' } = {}) => handler({
+        rawPath: path, requestContext: { http: { method, sourceIp: ip } }, queryStringParameters: { name: 'あお' },
+        body: body === undefined ? undefined : JSON.stringify(body)
+    });
+    const result = (n) => ({ id: `azul-${String(n).padStart(6, '0')}`, name: 'あお', game: 'azul', outcome: 'win' });
+    const DAY = Date.UTC(2026, 0, 1, 12);
+
+    it('POST /results は上限まで受け、超えたら 429。別の IP は通り、GET は数えず、数も増えない', async () => {
+        const store = new MemoryStatsStore();
+        const handler = createStatsHandler({ store, now: () => DAY, limits: { writes: 3 } });
+        for (let n = 1; n <= 3; n++) expect((await call(handler, 'POST', '/results', { body: result(n) })).statusCode).toBe(200);
+        expect((await call(handler, 'POST', '/results', { body: result(4) })).statusCode).toBe(429);
+        expect((await store.get('あお')).games.azul.plays).toBe(3);
+        expect((await call(handler, 'POST', '/results', { body: result(5), ip: '2.2.2.2' })).statusCode).toBe(200);
+        for (let n = 0; n < 5; n++) expect((await call(handler, 'GET', '/stats')).statusCode).toBe(200);
+    });
+
+    it('PUT /favorites も同じ数に数える。日が変われば数え直す。形の違う本文は数えない', async () => {
+        let now = DAY;
+        const handler = createStatsHandler({ store: new MemoryStatsStore(), now: () => now, limits: { writes: 2 } });
+        expect((await call(handler, 'PUT', '/favorites', { body: { name: 'あお', games: 'x' } })).statusCode).toBe(400);
+        expect((await call(handler, 'PUT', '/favorites', { body: { name: 'あお', games: [] } })).statusCode).toBe(200);
+        expect((await call(handler, 'POST', '/results', { body: result(1) })).statusCode).toBe(200);
+        expect((await call(handler, 'PUT', '/favorites', { body: { name: 'あお', games: [] } })).statusCode).toBe(429);
+        now += 24 * 3600 * 1000;
+        expect((await call(handler, 'PUT', '/favorites', { body: { name: 'あお', games: [] } })).statusCode).toBe(200);
+    });
+
+    it('既定の上限は書き込み 1000 件・名前の変更 20 回。claimRate のない保存先は数えない', async () => {
+        const { WRITES_PER_IP_PER_DAY, RENAMES_PER_IP_PER_DAY } = await import('../server/stats-handler.js');
+        expect([WRITES_PER_IP_PER_DAY, RENAMES_PER_IP_PER_DAY]).toEqual([1000, 20]);
+        const plain = createStatsHandler({ store: { get: async () => ({}), record: async () => true }, limits: { writes: 0 } });
+        expect((await call(plain, 'POST', '/results', { body: result(1) })).statusCode).toBe(200);
+    });
+
+    it('DynamoStatsStore.claimRate は条件つきの ADD を送り、条件が外れたら false、ほかの失敗は投げる', async () => {
+        const sent = [];
+        const reply = (error) => ({ async send(command) { sent.push(command); if (error) throw error; return {}; } });
+        expect(await new DynamoStatsStore('stats', reply()).claimRate('RATE#d#x', 5, 100)).toBe(true);
+        expect(sent[0].name).toBe('Update');
+        expect(sent[0].input).toMatchObject({ TableName: 'stats', Key: { pk: 'RATE#d#x' }, ConditionExpression: 'attribute_not_exists(#c) OR #c < :limit', ExpressionAttributeValues: { ':e': 100, ':limit': 5 } });
+        expect(await new DynamoStatsStore('stats', reply(Object.assign(new Error('x'), { name: 'ConditionalCheckFailedException' }))).claimRate('p', 1, 1)).toBe(false);
+        await expect(new DynamoStatsStore('stats', reply(new Error('boom'))).claimRate('p', 1, 1)).rejects.toThrow('boom');
+    });
+});
+
+describe('名前の変更（POST /rename。1.27.0）', () => {
+    const call = (handler, body, ip = '1.1.1.1') => handler({
+        rawPath: '/rename', requestContext: { http: { method: 'POST', sourceIp: ip } }, body: typeof body === 'string' ? body : JSON.stringify(body)
+    });
+    const parse = (response) => ({ status: response.statusCode, json: response.body ? JSON.parse(response.body) : null });
+    const play = (store, name, n, extra = {}) => store.record({ id: `r${n}`, game: 'azul', at: 1_000_000 + n, entries: [{ name, outcome: 'win', online: false, vs: [] }], ...extra });
+    const historyOf = async (store, name) => (await store.history({ name, from: 0, to: 9_999_999_999_999, limit: 200, cursor: null })).items;
+
+    it('数・お気に入り・履歴が新しい名前へ移り、旧名は空になる。同じ呼び出しを繰り返しても同じ', async () => {
+        const store = new MemoryStatsStore();
+        const handler = createStatsHandler({ store });
+        await play(store, 'あお', 1);
+        await play(store, 'あお', 2);
+        await store.setFavorites('あお', ['azul']);
+        const first = parse(await call(handler, { from: 'あお', to: 'みどり' }));
+        expect(first).toEqual({ status: 200, json: { ok: true, name: 'みどり', done: true, moved: true } });
+        expect((await store.get('みどり')).games.azul.offline.plays).toBe(2);
+        expect(await store.getFavorites('みどり')).toEqual({ name: 'みどり', games: ['azul'] });
+        expect(await historyOf(store, 'みどり')).toHaveLength(2);
+        expect((await store.get('あお')).games).toEqual({});
+        expect(await historyOf(store, 'あお')).toEqual([]);
+        expect(store.moved.has('あお')).toBe(true);
+        // もう一度：旧名の項目はないが、新名が旧名から移ったものなので、続きとして何もせず終わる
+        expect(parse(await call(handler, { from: 'あお', to: 'みどり' })).json).toMatchObject({ ok: true, done: true, moved: true });
+        expect((await store.get('みどり')).games.azul.offline.plays).toBe(2);
+    });
+
+    it('新しい名前にすでに記録があれば 409 で、どちらにも触らない', async () => {
+        const store = new MemoryStatsStore();
+        const handler = createStatsHandler({ store });
+        await play(store, 'あお', 1);
+        await play(store, 'みどり', 2);
+        expect(parse(await call(handler, { from: 'あお', to: 'みどり' })).status).toBe(409);
+        expect((await store.get('あお')).games.azul.offline.plays).toBe(1);
+        expect((await store.get('みどり')).games.azul.offline.plays).toBe(1);
+    });
+
+    it('英字の大文字・小文字だけの違いは表示名だけ変える。記録がなければ moved: false（旧名の項目を作らない）', async () => {
+        const store = new MemoryStatsStore();
+        const handler = createStatsHandler({ store });
+        await play(store, 'Aoi', 1);
+        expect(parse(await call(handler, { from: 'Aoi', to: 'AOI' })).json).toEqual({ ok: true, name: 'AOI', done: true, moved: true });
+        expect((await store.get('aoi')).name).toBe('AOI');
+        expect(parse(await call(handler, { from: 'だれか', to: 'べつ' })).json).toEqual({ ok: true, name: 'べつ', done: true, moved: false });
+        expect(store.users.has('だれか')).toBe(false);
+        expect(store.users.has('べつ')).toBe(false);
+    });
+
+    it('履歴が多いときは、時間切れで done: false を返し、呼び直すと続きから進む', async () => {
+        const store = new MemoryStatsStore();
+        for (let n = 1; n <= 60; n++) await play(store, 'あお', n);
+        let t = 0;
+        const options = { budgetMs: 1, now: () => (t += 1) }; // 1回の呼び出しで1まとまり（25件）だけ進む
+        const first = await store.renameUser('あお', 'みどり', options);
+        expect(first).toMatchObject({ status: 'ok', done: false, moved: true });
+        expect(await historyOf(store, 'みどり')).toHaveLength(25);
+        expect((await store.renameUser('あお', 'みどり', options)).done).toBe(false);
+        expect(await store.renameUser('あお', 'みどり', options)).toMatchObject({ done: true, moved: true });
+        expect(await historyOf(store, 'みどり')).toHaveLength(60);
+        expect(await historyOf(store, 'あお')).toEqual([]);
+    });
+
+    it('形の違う本文・使えない名前は 400、1 IP・1日の上限を超えたら 429', async () => {
+        const handler = createStatsHandler({ store: new MemoryStatsStore(), limits: { renames: 2 } });
+        for (const body of ['{', [], { from: '', to: 'a' }, { from: 'a', to: '' }, { from: 'a', to: 'プレイヤー' }, 'x'.repeat(3000)]) {
+            expect((await call(handler, body)).statusCode).toBe(400);
+        }
+        expect((await call(handler, { from: 'a', to: 'b' })).statusCode).toBe(200);
+        expect((await call(handler, { from: 'b', to: 'c' })).statusCode).toBe(200);
+        expect((await call(handler, { from: 'c', to: 'd' })).statusCode).toBe(429);
+        expect((await call(handler, { from: 'c', to: 'd' }, '9.9.9.9')).statusCode).toBe(200);
+    });
+
+    it('renameUser のない保存先では 404', async () => {
+        const handler = createStatsHandler({ store: { get: async () => ({}) } });
+        expect((await call(handler, { from: 'a', to: 'b' })).statusCode).toBe(404);
+    });
+});
+
+describe('DynamoStatsStore.renameUser', () => {
+    const OLD = { pk: 'USER#あお', name: 'あお', updatedAt: 500, favorites: ['azul'], 'off|azul|p': 2 };
+    // reply(command) → 返り値。送ったものは sent に残る
+    const fake = (reply) => {
+        const sent = [];
+        return { sent, async send(command) { sent.push(command); return reply(command); } };
+    };
+    const getFor = (items) => (command) => (command.name === 'Get' ? { Item: items[command.input.Key.pk] } : undefined);
+
+    it('本体は1回の TransactWrite（新名への Put・旧名の Delete・30日の写し）で移す', async () => {
+        const client = fake(getFor({ 'USER#あお': OLD }));
+        const store = new DynamoStatsStore('stats', client);
+        expect(await store.renameUser('あお', 'みどり', { now: () => 2_000_000 })).toEqual({ status: 'ok', name: 'みどり', done: true, moved: true });
+        const transact = client.sent.find((command) => command.name === 'TransactWrite').input.TransactItems;
+        expect(transact).toHaveLength(3);
+        expect(transact[0].Put).toMatchObject({ TableName: 'stats', ConditionExpression: 'attribute_not_exists(pk)', Item: { pk: 'USER#みどり', name: 'みどり', movedFrom: 'あお', 'off|azul|p': 2, favorites: ['azul'] } });
+        expect(transact[1].Delete).toMatchObject({ Key: { pk: 'USER#あお' }, ConditionExpression: '#updatedAt = :updatedAt', ExpressionAttributeValues: { ':updatedAt': 500 } });
+        expect(transact[2].Put.Item).toMatchObject({ pk: 'MOVED#あお', 'off|azul|p': 2, expiresAt: 2000 + 30 * 24 * 3600 });
+    });
+
+    it('新名に記録があれば exists、旧名の記録が増えたときは読み直してやり直し、記録がなければ none', async () => {
+        const canceled = (...codes) => Object.assign(new Error('x'), { name: 'TransactionCanceledException', CancellationReasons: codes.map((Code) => ({ Code })) });
+        expect(await new DynamoStatsStore('stats', fake((c) => { if (c.name === 'TransactWrite') throw canceled('ConditionalCheckFailed', 'None', 'None'); return getFor({ 'USER#あお': OLD })(c); })).renameUser('あお', 'みどり')).toEqual({ status: 'exists' });
+        let failures = 1;
+        const retry = fake((c) => {
+            if (c.name === 'TransactWrite' && failures-- > 0) throw canceled('None', 'ConditionalCheckFailed', 'None');
+            return getFor({ 'USER#あお': OLD })(c);
+        });
+        expect(await new DynamoStatsStore('stats', retry).renameUser('あお', 'みどり')).toMatchObject({ status: 'ok', moved: true });
+        expect(retry.sent.filter((c) => c.name === 'TransactWrite')).toHaveLength(2);
+        expect(await new DynamoStatsStore('stats', fake(getFor({}))).renameUser('あお', 'みどり')).toEqual({ status: 'none', name: 'みどり', done: true, moved: false });
+        // 旧名の項目はなく、新名が旧名から移ったもの：履歴の続きとして扱う
+        const resumed = fake(getFor({ 'USER#みどり': { pk: 'USER#みどり', movedFrom: 'あお' } }));
+        expect(await new DynamoStatsStore('stats', resumed).renameUser('あお', 'みどり')).toMatchObject({ status: 'ok', moved: true });
+        expect(resumed.sent.some((c) => c.name === 'TransactWrite')).toBe(false);
+    });
+
+    it('大文字・小文字だけの違いは、表示名の SET だけ', async () => {
+        const client = fake(getFor({ 'USER#aoi': { pk: 'USER#aoi', name: 'Aoi' } }));
+        expect(await new DynamoStatsStore('stats', client).renameUser('Aoi', 'AOI')).toMatchObject({ status: 'ok', name: 'AOI', moved: true });
+        expect(client.sent.map((c) => c.name)).toEqual(['Get', 'Update']);
+        expect(client.sent[1].input).toMatchObject({ Key: { pk: 'USER#aoi' }, UpdateExpression: 'SET #name = :name' });
+    });
+
+    it('履歴は新 pk へ Put してから旧を Delete する。時間切れなら done: false', async () => {
+        const history = Array.from({ length: 25 }, (_, n) => ({ pk: 'USER#あお', sk: `${n}#azul#x`, at: n }));
+        const client = fake((c) => {
+            if (c.name === 'Query') return { Items: history, LastEvaluatedKey: { pk: 'USER#あお', sk: 'x' } };
+            if (c.name === 'BatchWrite') return {};
+            return getFor({ 'USER#あお': OLD })(c);
+        });
+        let t = 0;
+        const store = new DynamoStatsStore('stats', client, { historyTableName: 'history' });
+        expect(await store.renameUser('あお', 'みどり', { budgetMs: 1, now: () => (t += 1) })).toMatchObject({ done: false, moved: true });
+        const [put, del] = client.sent.filter((c) => c.name === 'BatchWrite').map((c) => c.input.RequestItems.history);
+        expect(put).toHaveLength(25);
+        expect(put[0].PutRequest.Item).toMatchObject({ pk: 'USER#みどり', sk: '0#azul#x', at: 0 });
+        expect(del[0]).toEqual({ DeleteRequest: { Key: { pk: 'USER#あお', sk: '0#azul#x' } } });
+        // 旧 pk に残りがなければ done
+        const emptied = fake((c) => (c.name === 'Query' ? { Items: [] } : getFor({ 'USER#あお': OLD })(c)));
+        expect(await new DynamoStatsStore('stats', emptied, { historyTableName: 'history' }).renameUser('あお', 'みどり')).toMatchObject({ done: true });
     });
 });

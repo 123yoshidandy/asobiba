@@ -35,7 +35,7 @@ function serveStats(statsHandler) {
             const result = await statsHandler({
                 rawPath: url.pathname,
                 queryStringParameters: Object.fromEntries(url.searchParams),
-                requestContext: { http: { method: request.method } },
+                requestContext: { http: { method: request.method, sourceIp: request.socket?.remoteAddress } },
                 body,
                 isBase64Encoded: false
             });

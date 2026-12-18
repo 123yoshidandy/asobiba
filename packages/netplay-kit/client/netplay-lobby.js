@@ -9,6 +9,7 @@
  *       serverUrl: resolveOnlineServerUrl({ game: 'azul', deployed: DEPLOYED_SERVER_URL }), // null ならオンラインのボタンを隠す
  *       cpuStepDelayMs: 650, allowCpu: true, minPlayers: 2, maxPlayers: 4,
  *       settings: [{ key: 'level', label: 'CPU', options: [{ value: 'easy', label: 'やさしい' }, { value: 'normal', label: 'ふつう' }] }],
+ *                 // 複数を選ぶ設定は type: 'multi'（値は選んだ value の配列。options に note・tag を付けられる。下の renderSettings を参照）
  *       onStart: (controller) => { app.controller = controller; showScene('game'); update(); }, // 対戦が始まった（再戦・再接続でも呼ぶ）
  *       onUpdate: () => update(),                 // 対戦中にビューが届いた
  *       onPending: () => update(),                // 操作を送った（返事が届くまで controller.awaitingResponse が true。「送信中…」を出したいとき）
@@ -247,6 +248,17 @@ const STYLE = `
 .np-segment{display:flex;gap:6px}
 .np-segment button{flex:1 1 0}
 .np-segment button[aria-pressed=true]{color:var(--np-accent-fg,#fff);background:var(--np-accent,#2f6fde);border-color:transparent}
+.np-multi-toggle{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;text-align:left}
+.np-multi-toggle .np-multi-summary{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.np-multi-toggle .np-multi-change{flex:0 0 auto;font-size:13px;font-weight:400;color:var(--np-muted,#57606a)}
+.np-multi-body{margin-top:6px}
+.np-multi-presets{display:flex;gap:6px;margin-bottom:6px}
+.np-multi-presets button{flex:1 1 0;min-height:36px;padding:4px 10px;font-size:13px}
+.np-multi-list{display:flex;flex-direction:column;gap:6px;max-height:min(46vh,320px);overflow:auto;overscroll-behavior:contain}
+.np-multi-list button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;text-align:left}
+.np-multi-list button .np-opt-head{display:flex;justify-content:space-between;gap:8px;width:100%}
+.np-multi-list button .np-opt-note{font-size:12px;font-weight:400;opacity:.85}
+.np-multi-list button[aria-pressed=true]{color:var(--np-accent-fg,#fff);background:var(--np-accent,#2f6fde);border-color:transparent}
 .netplay-offline{position:fixed;left:50%;top:max(8px,env(safe-area-inset-top));transform:translateX(-50%);z-index:2147483001;padding:6px 14px;border-radius:999px;
   font-size:13px;color:#fff;background:rgba(180,40,40,.92);pointer-events:none}
 .netplay-offline[hidden]{display:none}
@@ -311,6 +323,14 @@ const HTML = `
   </section>
 </div>`;
 
+// 複数を選ぶ設定の、選んでいる項目の要約（全部なら「すべて（N件）」。summary(values) で差し替えられる）
+function multiSummary({ options, summary }, values) {
+    if (typeof summary === 'function') return summary(values);
+    const picked = options.filter(option => values.includes(option.value));
+    if (picked.length === options.length) return `すべて（${options.length}件）`;
+    return picked.map(option => option.label).join('・');
+}
+
 const ERROR_TEXT = {
     not_connected: 'サーバーにつながりません。時間をおいてやり直してください',
     disconnected: 'サーバーとの接続が切れました',
@@ -338,6 +358,7 @@ export class NetplayLobby {
         this.takeoverDismissed = new Set(); // ［待つ］で閉じた切断（席:切断の時刻）
         this.takeoverBusy = null;         // CPU に替えるよう頼んで、返事を待っている切断
         this.takeoverTimer = null;
+        this.openedSettings = new Set();  // 開いている「複数を選ぶ」設定（ロビーが描き直されても開いたままにする）
     }
 
     // オンライン対戦ができるか（接続先がなければ、ゲームの側でボタンを隠す）
@@ -631,7 +652,12 @@ export class NetplayLobby {
 
     // 一覧の部屋の説明（人数と、ロビーの設定の今の値。部屋番号は出さない）
     roomDetails(room) {
-        const settings = this.settings.map(({ key, label, options }) => {
+        const settings = this.settings.map((setting) => {
+            const { key, label, options } = setting;
+            if (setting.type === 'multi') {
+                const values = room.settings?.[key];
+                return Array.isArray(values) ? `${label}：${multiSummary(setting, values)}` : null;
+            }
             const option = options.find(item => item.value === room.settings?.[key]);
             return option ? `${label}：${option.label}` : null;
         }).filter(Boolean);
@@ -971,27 +997,113 @@ export class NetplayLobby {
         net.setGame(next);
     }
 
+    // 設定の欄を作る。type を省くと、1つを選ぶボタン列（値は option.value）
+    // type: 'multi'：複数を選ぶ（値は選んだ value の配列。min（既定 1）未満には減らせない）
+    //   options: [{ value, label, note?, tag? }]（note は説明の1行、tag は右に出す印）、presets: [{ label, values: 'all' | [value] }]、summary(values)：閉じているときの要約
     renderSettings(lobby, editable) {
         const container = this.ref('settings');
-        container.replaceChildren(...this.settings.map(({ key, label, options }) => {
-            const wrap = document.createElement('div');
-            wrap.className = 'np-setting';
-            const caption = document.createElement('span');
-            caption.textContent = label;
-            const segment = document.createElement('div');
-            segment.className = 'np-segment';
-            options.forEach(option => {
+        container.replaceChildren(...this.settings.map(setting => (setting.type === 'multi'
+            ? this.renderMultiSetting(setting, lobby, editable)
+            : this.renderSegmentSetting(setting, lobby, editable))));
+    }
+
+    renderSegmentSetting({ key, label, options }, lobby, editable) {
+        const wrap = document.createElement('div');
+        wrap.className = 'np-setting';
+        const caption = document.createElement('span');
+        caption.textContent = label;
+        const segment = document.createElement('div');
+        segment.className = 'np-segment';
+        options.forEach(option => {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.textContent = option.label;
+            button.setAttribute('aria-pressed', String(lobby.settings?.[key] === option.value));
+            button.disabled = !editable;
+            button.addEventListener('click', () => this.controller?.net.setSettings({ [key]: option.value }));
+            segment.append(button);
+        });
+        wrap.append(caption, segment);
+        return wrap;
+    }
+
+    renderMultiSetting(setting, lobby, editable) {
+        const { key, label, options, presets = [], min = 1 } = setting;
+        const values = Array.isArray(lobby.settings?.[key]) ? lobby.settings[key] : [];
+        const send = (next) => {
+            if (next.length < min) return;
+            this.controller?.net.setSettings({ [key]: options.filter(option => next.includes(option.value)).map(option => option.value) });
+        };
+        const wrap = document.createElement('div');
+        wrap.className = 'np-setting';
+        const caption = document.createElement('span');
+        caption.textContent = label;
+        // 閉じた状態では、選んでいる項目の要約を出すボタン1つ。押すと一覧を開く（描き直しても開閉を覚えておく）
+        const toggle = document.createElement('button');
+        toggle.type = 'button';
+        toggle.className = 'np-multi-toggle';
+        const summary = document.createElement('span');
+        summary.className = 'np-multi-summary';
+        summary.textContent = multiSummary(setting, values);
+        const change = document.createElement('span');
+        change.className = 'np-multi-change';
+        change.textContent = editable ? '変更' : '';
+        toggle.append(summary, change);
+        const body = document.createElement('div');
+        body.className = 'np-multi-body';
+        const opened = this.openedSettings.has(key);
+        body.hidden = !opened;
+        toggle.setAttribute('aria-expanded', String(opened));
+        toggle.addEventListener('click', () => {
+            const next = body.hidden;
+            body.hidden = !next;
+            toggle.setAttribute('aria-expanded', String(next));
+            if (next) this.openedSettings.add(key);
+            else this.openedSettings.delete(key);
+        });
+        if (presets.length) {
+            const row = document.createElement('div');
+            row.className = 'np-multi-presets';
+            presets.forEach(preset => {
                 const button = document.createElement('button');
                 button.type = 'button';
-                button.textContent = option.label;
-                button.setAttribute('aria-pressed', String(lobby.settings?.[key] === option.value));
+                button.textContent = preset.label;
                 button.disabled = !editable;
-                button.addEventListener('click', () => this.controller?.net.setSettings({ [key]: option.value }));
-                segment.append(button);
+                button.addEventListener('click', () => send(preset.values === 'all' ? options.map(option => option.value) : preset.values));
+                row.append(button);
             });
-            wrap.append(caption, segment);
-            return wrap;
-        }));
+            body.append(row);
+        }
+        const list = document.createElement('div');
+        list.className = 'np-multi-list';
+        options.forEach(option => {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.setAttribute('aria-pressed', String(values.includes(option.value)));
+            button.disabled = !editable;
+            const head = document.createElement('span');
+            head.className = 'np-opt-head';
+            const name = document.createElement('span');
+            name.textContent = option.label;
+            head.append(name);
+            if (option.tag) {
+                const tag = document.createElement('span');
+                tag.textContent = option.tag;
+                head.append(tag);
+            }
+            button.append(head);
+            if (option.note) {
+                const note = document.createElement('span');
+                note.className = 'np-opt-note';
+                note.textContent = option.note;
+                button.append(note);
+            }
+            button.addEventListener('click', () => send(values.includes(option.value) ? values.filter(value => value !== option.value) : [...values, option.value]));
+            list.append(button);
+        });
+        body.append(list);
+        wrap.append(caption, toggle, body);
+        return wrap;
     }
 }
 

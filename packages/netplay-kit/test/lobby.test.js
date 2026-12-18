@@ -4,6 +4,7 @@ import { resolveOnlineServerUrl, loadDeployedServerUrl, createServerUrlGetter, O
 import NetplayClient from '../client/netplay-client.mjs';
 import { startDevServer, startMultiDevServer } from '../server/dev-server.js';
 import raceGame from '../examples/race-game.js';
+import { GameError } from '../server/room-service.js';
 import { installFakeDom, visibleText } from './fixtures/fake-dom.mjs';
 
 const at = (href) => { globalThis.location = new URL(href); };
@@ -775,5 +776,101 @@ describe('NetplayLobby の通し：相手が切断したままなら、画面に
         await waitFor(() => a.controller.lobby.players.find(player => player.seat === 1)?.left, 3000); // 席は「抜けた」になり、ゲームの定義の onPlayerGone が CPU に替える
         expect(a.takeover.hidden).toBe(true);
         expect(a.controller.lobby.status).toBe('playing');
+    });
+});
+
+describe('NetplayLobby の複数を選ぶ設定（type: multi。1.26.0）', () => {
+    const SETS = ['base', 'sea', 'night'];
+    // 使うセット（配列）を持つゲーム。空にはできない
+    const setsGame = {
+        ...raceGame,
+        settings: {
+            defaults: () => ({ winsNeeded: 3, sets: SETS }),
+            validate(patch, current) {
+                const sets = patch.sets ?? current.sets;
+                if (!Array.isArray(sets) || sets.length === 0 || sets.some(set => !SETS.includes(set))) throw new GameError('セットの指定が正しくありません');
+                return { ...current, sets };
+            }
+        }
+    };
+    const settings = [{
+        key: 'sets', label: '拡張', type: 'multi',
+        options: [{ value: 'base', label: '基本', note: '最初の1セット', tag: '★' }, { value: 'sea', label: '海辺' }, { value: 'night', label: '夜' }],
+        presets: [{ label: 'すべて選ぶ', values: 'all' }, { label: '基本のみ', values: ['base'] }]
+    }];
+    let dev;
+    let url;
+    let dom;
+    const opened = [];
+
+    beforeAll(() => {
+        const port = 22787 + Math.floor(Math.random() * 1000);
+        dev = startDevServer(setsGame, { port, log: () => {} });
+        url = `ws://localhost:${port}`;
+    });
+    afterAll(() => dev.close());
+    afterEach(() => {
+        opened.splice(0).forEach(item => item.close());
+        dom?.restore();
+        dom = null;
+    });
+
+    const open = async () => {
+        dom = installFakeDom({ storage: { 'netplay.name': 'あお' } });
+        const lobby = new NetplayLobby({ title: 'はやとき', game: 'race', serverUrl: url, storageKey: 'test.lobby.multi', settings });
+        opened.push({ close: () => lobby.controller?.net.close() });
+        lobby.open();
+        await waitFor(() => lobby.mode === 'lobby');
+        await waitFor(() => lobby.controller.lobby?.settings?.sets);
+        return lobby;
+    };
+    const items = (lobby) => lobby.root.querySelectorAll('.np-multi-list button');
+    const toggle = (lobby) => lobby.root.querySelector('.np-multi-toggle');
+
+    it('閉じた状態では要約（全部なら「すべて（N件）」）を出し、押すと一覧が開く。一覧は note・tag も出す', async () => {
+        const lobby = await open();
+        expect(toggle(lobby).textContent).toContain('すべて（3件）');
+        const body = lobby.root.querySelector('.np-multi-body');
+        expect(body.hidden).toBe(true);
+        toggle(lobby).click();
+        expect(body.hidden).toBe(false);
+        expect(items(lobby).length).toBe(3);
+        expect(items(lobby)[0].textContent).toContain('最初の1セット');
+        expect(items(lobby)[0].textContent).toContain('★');
+    });
+
+    it('項目を押すと部屋の設定が変わり（全員に届く）、ロビーが描き直されても開いたまま。最後の1つは外せない', async () => {
+        const lobby = await open();
+        toggle(lobby).click();
+        items(lobby).find(button => button.textContent.includes('海辺')).click();
+        await waitFor(() => lobby.controller.lobby.settings.sets.length === 2);
+        expect(lobby.controller.lobby.settings.sets).toEqual(['base', 'night']);
+        expect(lobby.root.querySelector('.np-multi-body').hidden).toBe(false);
+        expect(toggle(lobby).textContent).toContain('基本・夜');
+        expect(items(lobby).find(button => button.textContent.includes('海辺')).getAttribute('aria-pressed')).toBe('false');
+
+        items(lobby).find(button => button.textContent.includes('夜')).click();
+        await waitFor(() => lobby.controller.lobby.settings.sets.length === 1);
+        // 最後の1つを外す操作は送らない（サーバーも断る）
+        items(lobby).find(button => button.textContent.includes('基本')).click();
+        await new Promise(resolve => setTimeout(resolve, 100));
+        expect(lobby.controller.lobby.settings.sets).toEqual(['base']);
+    });
+
+    it('プリセット（すべて選ぶ・基本のみ）で一度に変えられる', async () => {
+        const lobby = await open();
+        toggle(lobby).click();
+        const preset = (label) => lobby.root.querySelectorAll('.np-multi-presets button').find(button => button.textContent === label);
+        preset('基本のみ').click();
+        await waitFor(() => lobby.controller.lobby.settings.sets.length === 1);
+        expect(lobby.controller.lobby.settings.sets).toEqual(['base']);
+        preset('すべて選ぶ').click();
+        await waitFor(() => lobby.controller.lobby.settings.sets.length === 3);
+    });
+
+    it('一覧の部屋の説明にも、設定の要約が出る', async () => {
+        const lobby = await open();
+        expect(lobby.roomDetails({ players: 1, maxPlayers: 4, settings: { sets: ['base', 'sea'] } })).toBe('1/4人・拡張：基本・海辺');
+        expect(lobby.roomDetails({ players: 1, maxPlayers: 4, settings: { sets: SETS } })).toBe('1/4人・拡張：すべて（3件）');
     });
 });

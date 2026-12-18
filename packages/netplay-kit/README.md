@@ -1,6 +1,6 @@
 # netplay-kit
 
-web-games のオンライン対戦のあるゲームに共通の、オンライン対戦の部屋の仕組み（版は `package.json` の `version`、今は 1.25.0）。全体の構成と決まりは [docs/online.md](../../docs/online.md)。この README は、部品そのものの仕様（ゲームの定義・`ctx`・メッセージ・NetplayClient・同期）を書く。
+web-games のオンライン対戦のあるゲームに共通の、オンライン対戦の部屋の仕組み（版は `package.json` の `version`、今は 1.27.0）。全体の構成と決まりは [docs/online.md](../../docs/online.md)。この README は、部品そのものの仕様（ゲームの定義・`ctx`・メッセージ・NetplayClient・同期）を書く。
 
 - 部屋の作成・参加・再接続・退出・ホストの引き継ぎ・開始・再戦・CPU・スタンプ・接続の生存確認を、ゲームに共通の部品として持つ
 - ゲームの中身は「ゲームの定義」として外から差し込む（共通部品からゲームのコードは import しない）
@@ -395,6 +395,7 @@ web-games では、全ゲームを1つの WebSocket の API・Lambda・テーブ
 
 - 入口のページのお気に入りのゲームを、利用者の項目（`USER#<名前>`）の `favorites`（ゲームの名前の一覧）に置く。記録の数とは別で、`statsFromItem` は読まない
 - `createStatsHandler` は、保存先が `getFavorites`・`setFavorites` を持てば `GET /favorites?name=`（`{ name, games }`）と `PUT /favorites`（本文 `{ name, games }`。丸ごと置き換え、揃えた一覧を返す）を受ける。一覧は `normalizeFavorites` で揃え（重なりを除いて名前の順、300 まで）、形が違えば 400
+- 1.27.0：書き込む API の上限と名前の変更は、上の履歴の 1.27.0 を参照（`POST /rename`、`limits`、`claimRate`・`renameUser`）
 - `DynamoStatsStore`・`MemoryStatsStore` が持つ。画面の部品（`user-stats.js`）は変えていないので、ゲームへの同期は要らない（入口のページは web-games の `scripts/portal/favorites.js`）
 
 ### 部屋がなければすぐ作る（1.16.0）
@@ -408,6 +409,7 @@ web-games では、全ゲームを1つの WebSocket の API・Lambda・テーブ
 
 - `resolveOnlineServerUrl({ game, deployed })`：`?server=`、手元（localhost）なら `ws://localhost:8787`、なければ `deployed`。どれにも `?game=<game>` を付ける。`deployed` が空で手元でもなければ `null`（ゲームの側は「オンラインで遊ぶ」を隠す）
 - `NetplayLobby`：`open()`・`boot()`（招待URLか前回の部屋に入る）・`rematch()`（結果の「もう一度」）・`confirmLeave()`（対戦中の「ホーム」）・`leave()`。対戦が始まると `onStart(controller)`、ビューが届くと `onUpdate()`、操作を断られると `onError(message)`、部屋を出ると `onExit()`。操作を送った時点で `onPending(controller)`（1.25.0。返事が届くまで `controller.awaitingResponse` が true。「送信中…」を出したいゲーム用）
+- ロビーの設定（`settings`）：`{ key, label, options: [{ value, label }] }` は1つを選ぶボタン列。`type: 'multi'`（1.26.0）は複数を選ぶ欄で、値は選んだ `value` の配列（定義の `settings.validate` が受ける形）。閉じているときは要約（全部なら「すべて（N件）」。`summary(values)` で差し替え）と［変更］、押すと一覧が開く。`options` に `note`（説明の1行）・`tag`（右に出す印）、`presets: [{ label, values: 'all' | [value] }]`（一度に変えるボタン）、`min`（既定1。これ未満には減らさない）を付けられる。入口の部屋の一覧にも要約が出る
 - `OnlineGameController`：`getView()`・`send(command)`（返事を待つ間は false）・`isOnline: true`。`hint`・`undo`・`pause`・`resume`・`stop` は何もしない
 - 記録をためる（1.11.0）：state の `history` に挙がった `logs`・`events` を、対戦の初めからためてから `getView()` で返す（ローカル対戦の getView() と同じく、記録の一覧は全部そろう）。`seq`・`n` の番号を持つ項目は番号で、番号のない項目は `since` の位置で重ねる。対戦（`matchId`）が変わったら捨てる。再接続のあとは、定義の `joinMark` より前の記録は戻らない。ゲームの側でためる処理（brass-birmingham・concordia・coup）は、そのままでも二重にはならない（番号や件数で重ねているため）。`createViewHistory()` を単独でも使える
 - RoomService は、配列を since で切っているかを、定義ごとに最初の1回だけ since なしのビューと比べて決める（`historyOf`）
@@ -604,6 +606,8 @@ expect(server.store.writes).toBe(...);              // 保存・読み込みの�
 `chrome.close()` は Chrome の終了を待ち（5秒で止まらなければ SIGKILL。`launchChrome({ killTimeout })` で変えられる）、一時的なユーザーデータのディレクトリを消す。`finally` で必ず呼ぶ。close を呼ばずに node が終わったとき（`process.exit`・未処理の例外）も、起動した Chrome を止める。ただし Ctrl+C などのシグナルで止めたときは残ることがあるので、`pgrep -fl 'remote-debugging-port=<番号>'` で確かめる。`port`（既定 9333）がすでに使われていると、残った Chrome につながらないよう、エラーにする。同時に動かす試験では、別々の `port` を渡す。
 - 1.23.0（続き）：対戦の途中で抜けた席（`players[].left`。切断から CPU に替えた席を含む）は、対戦の記録（回数・勝ち負け・順位・相手ごとの記録）を付けず、残った人の相手ごとの記録にも入れない（サーバーの `matchRecord` のみ。通信の形・画面は変えない。ゲームへの同期は要らない）
 - 1.25.0：画面（NetplayLobby）：操作を送った時点で `onPending(controller)` を呼ぶ（任意。対戦中だけ。返事が届くまで `controller.awaitingResponse` が true で、届くと `onUpdate`）。独自の online-controller.js を持っていたゲームを NetplayLobby に寄せるときに、「返事を待つ間は自分の番として扱わない・送信中を出す」表示を、ゲーム側でつけられるようにした。通信の形・ほかの画面は変えない。ゲームへの同期は要らない（使うゲームだけ）
+- 1.26.0：画面（NetplayLobby）：ロビーの設定に `type: 'multi'`（複数を選ぶ。`options` の `note`・`tag`、`presets`、`min`、`summary`）を足した。使うカードのセットを複数選ぶドミニオンのように、1つ選ぶボタン列では書けない設定を、独自のロビーを持たずに出すため。既存の設定（`type` なし）の見た目と挙動は変えない。通信の形は変えない。ゲームへの同期は要らない（使うゲームだけ）
+- 1.27.0：記録の API（`stats-handler.js`）：①書き込む API（`POST /results`・`PUT /favorites`）に、1 IP・1日 1000 件の上限（超えたら 429。数える項目は `RATE#<日（UTC）>#<IP の印>`、`rate-limit.js` の `claimRate`。`DynamoStatsStore`・`MemoryStatsStore` に `claimRate` を足した。`claimRate` を持たない保存先は数えない）。②`POST /rename`（本文 `{ from, to }`。パスワードなし。旧名の記録（数・お気に入り・履歴）を新しい名前へ移す）。本体は1回の `TransactWrite`（新名へ Put・旧名の Delete・30日の写し `MOVED#<旧キー>`）、履歴は 25 件ずつ pk を付け替え、約6秒で打ち切って `done: false` を返す（同じ本文で呼び直すと続きから進む）。新しい名前にすでに記録があれば 409、1 IP・1日 20 回まで（429）。保存先に `renameUser` を足した（`DynamoStatsStore`・`MemoryStatsStore`）。上限は `createStatsHandler({ limits: { writes, renames } })` で差し替えられる。`dev-server.js` は接続元の IP を渡す。サーバーだけの変更で、ゲームへの同期は要らない（`user-stats.js` は変えていない。名前を変える画面は入口のページ `scripts/portal/`）。AWS：`POST /rename` のルートの追加が要る（`server/template.yaml`）
 - 1.24.0：オンライン対戦は人間同士にした（#135）。CPU は人数合わせで、人間の席が `minHumans`（定義の項目。既定 2。1人用の同時競争は 1 を宣言する。maxPlayers が 1 のゲームは既定 1）未満の部屋では `start`（と、`rematch: 'ready'` の自動開始）を断る（サーバー：`need_humans`。自動開始は黙って始めない）。`lobby` に `minHumans` を足し、画面（NetplayLobby）は、人間が足りないとき「ゲーム開始」を押せなくして「ほかの人が入るまで始められません（CPU は数合わせです）」を出す。すでに始まっている対局は、切断した席を CPU に替えた結果として人間が1人になっても続く（開始の検査だけ。対局後の再戦は人間が足りなければ始められない）。test-kit の testOnline に「人間1人＋CPU では始められない」を足した。ゲームへの同期が要る（人間1人で始めるゲーム（minPlayers 1 など）は `minHumans: 1` を宣言する）
 - 1.23.4：画面（NetplayLobby）：部屋を作る・部屋に入る操作のあと、「つないでいます」の画面を挟まず、最初から部屋の画面（lobby）を出す（返事が届くまでは自分の名前と「部屋を作っています…」を出し、操作は「やめる」だけ。届くと同じ画面の中身が入れ替わる）。入口の名前を、保存した名前（ログイン名）と違うものに変えると、記録が新しい名前から数え直しになることを知らせる（名前の変更は、ここで入れ直して部屋を作る・入るときに保存される）。ゲームへの同期が要る
 - 1.23.3：サーバー：送るメッセージが 100KB を超えるとき（`type: 'state'` の `view.events` が大きいとき）、`message-size.js` の `fitMessage` が出来事の古い側を捨てて収める（API Gateway の WebSocket は1メッセージ 128KB まで。トランプ系のゲームは出来事ごとに全体の状態を付けるので、対戦が進むと超えて届かなかった）。縮めたら `send_shrunk`、413 で断られて1件に縮めて送り直すときは `send_too_large` を1行ログに残す。手元のサーバー・`createTestServer` も同じ縮め方をする。同期するファイルに `message-size.js` を追加。ゲームへの同期が要る（`RoomService.send` が失敗を捨てる点は別の担当が直す）

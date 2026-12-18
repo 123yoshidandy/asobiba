@@ -11,8 +11,12 @@
  */
 
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
-import { DynamoDBDocumentClient, GetCommand, PutCommand, QueryCommand, ScanCommand, TransactWriteCommand, UpdateCommand } from '@aws-sdk/lib-dynamodb';
-import { favoritesFromItem, groupByUser, lastPlayedAttribute, nameKey, normalizeName, onlineTotalsFromItems, statsFromItem } from './stats.js';
+import { BatchWriteCommand, DynamoDBDocumentClient, GetCommand, PutCommand, QueryCommand, ScanCommand, TransactWriteCommand, UpdateCommand } from '@aws-sdk/lib-dynamodb';
+import {
+    favoritesFromItem, groupByUser, lastPlayedAttribute, MOVED_TTL_SECONDS, nameKey, normalizeName, onlineTotalsFromItems, RENAME_BUDGET_MS, RENAME_HISTORY_BATCH,
+    statsFromItem
+} from './stats.js';
+import { claimRateInput } from './rate-limit.js';
 import { encodeCursor, historyEntry, historyItemsOf, sortKeyRange, summarize } from './play-history.js';
 
 const RESULT_TTL_SECONDS = 90 * 24 * 60 * 60; // 印を残す長さ（端末の未送信の記録が、これより長く残ることはない）
@@ -178,5 +182,101 @@ export class DynamoStatsStore {
             ExpressionAttributeNames: { '#favorites': 'favorites', '#name': 'name' },
             ExpressionAttributeValues: { ':games': [...games], ':name': normalizeName(name) }
         }));
+    }
+
+    // その期間の数を1つ足す。上限なら足さず false（rate-limit.js。数える項目は RATE#<日>#<IP の印>。expiresAt の TTL で消える）
+    async claimRate(pk, limit, expiresAt) {
+        try {
+            await this.client.send(new UpdateCommand(claimRateInput(this.tableName, pk, limit, expiresAt)));
+            return true;
+        } catch (error) {
+            if (error.name === 'ConditionalCheckFailedException') return false;
+            throw error;
+        }
+    }
+
+    // 名前を変えて、記録を新しい名前へ移す（返り値は stats.js の「名前の変更」の形。設計は docs の aws 設計メモ）
+    //   本体（USER#）：1回の TransactWrite で、新名への Put（なければだけ）・旧名の Delete（読んだあとに増えていなければだけ）・30日の写し MOVED#<旧キー>
+    //   履歴：旧 pk の項目を、25件ずつ新 pk へ Put → 旧を Delete。budgetMs を超えたら done: false（呼び直すと続きから進む）
+    async renameUser(from, to, { budgetMs = RENAME_BUDGET_MS, now = Date.now } = {}) {
+        const fromKey = nameKey(from);
+        const toKey = nameKey(to);
+        if (!fromKey || !toKey) return { status: 'invalid' };
+        const name = normalizeName(to);
+        const started = now();
+        const read = async (key) => (await this.client.send(new GetCommand({ TableName: this.tableName, Key: { pk: `USER#${key}` }, ConsistentRead: true }))).Item;
+        if (fromKey === toKey) { // 大文字・小文字だけの違い：表示名だけ変える
+            const old = await read(fromKey);
+            if (!old) return { status: 'ok', name, done: true, moved: false };
+            await this.client.send(new UpdateCommand({
+                TableName: this.tableName, Key: { pk: `USER#${fromKey}` }, UpdateExpression: 'SET #name = :name',
+                ConditionExpression: 'attribute_exists(pk)', ExpressionAttributeNames: { '#name': 'name' }, ExpressionAttributeValues: { ':name': name }
+            }));
+            return { status: 'ok', name, done: true, moved: true };
+        }
+        let moved = false;
+        for (let attempt = 0; ; attempt++) {
+            const old = await read(fromKey);
+            if (!old) break;
+            if (attempt >= 3) throw new Error('名前の変更が、ほかの記録と重なって終わりませんでした');
+            const { pk, ...body } = old;
+            const sameTime = old.updatedAt === undefined ? 'attribute_not_exists(#updatedAt)' : '#updatedAt = :updatedAt';
+            try {
+                await this.client.send(new TransactWriteCommand({
+                    TransactItems: [
+                        { Put: { TableName: this.tableName, Item: { ...body, pk: `USER#${toKey}`, name, movedFrom: fromKey }, ConditionExpression: 'attribute_not_exists(pk)' } },
+                        {
+                            Delete: {
+                                TableName: this.tableName, Key: { pk },
+                                ConditionExpression: sameTime, ExpressionAttributeNames: { '#updatedAt': 'updatedAt' },
+                                ...(old.updatedAt === undefined ? {} : { ExpressionAttributeValues: { ':updatedAt': old.updatedAt } })
+                            }
+                        },
+                        { Put: { TableName: this.tableName, Item: { ...body, pk: `MOVED#${fromKey}`, expiresAt: Math.floor(now() / 1000) + MOVED_TTL_SECONDS } } }
+                    ]
+                }));
+                moved = true;
+                break;
+            } catch (error) {
+                if (error.name !== 'TransactionCanceledException') throw error;
+                const reasons = error.CancellationReasons ?? [];
+                if (reasons[0]?.Code === 'ConditionalCheckFailed') return { status: 'exists' };
+                if (reasons[1]?.Code !== 'ConditionalCheckFailed') throw error;
+                // 読んだあとに旧名の記録が増えた：読み直してやり直す
+            }
+        }
+        if (!moved) {
+            const fresh = await read(toKey);
+            if (fresh?.movedFrom !== fromKey) return { status: 'none', name, done: true, moved: false };
+        }
+        return { status: 'ok', name, done: await this.moveHistory(fromKey, toKey, { budgetMs, started, now }), moved: true };
+    }
+
+    // 履歴を旧 pk から新 pk へ付け替える。移し終えたら true、時間切れなら false。sk は同じ記録なら同じなので、やり直しても重ならない
+    async moveHistory(fromKey, toKey, { budgetMs, started, now }) {
+        if (!this.historyTableName) return true;
+        const write = async (requests) => {
+            let pending = requests;
+            for (let round = 0; pending.length > 0; round++) {
+                if (round >= 5) throw new Error('履歴の付け替えが終わりませんでした');
+                const { UnprocessedItems } = await this.client.send(new BatchWriteCommand({ RequestItems: { [this.historyTableName]: pending } }));
+                pending = UnprocessedItems?.[this.historyTableName] ?? [];
+            }
+        };
+        for (;;) {
+            const { Items = [], LastEvaluatedKey } = await this.client.send(new QueryCommand({
+                TableName: this.historyTableName,
+                KeyConditionExpression: 'pk = :pk',
+                ExpressionAttributeValues: { ':pk': `USER#${fromKey}` },
+                ConsistentRead: true,
+                Limit: RENAME_HISTORY_BATCH
+            }));
+            if (Items.length === 0) return true;
+            // 先に新しい側へ書き、全部書けてから旧い側を消す（途中で落ちても、どちらかに残る）
+            await write(Items.map((item) => ({ PutRequest: { Item: { ...item, pk: `USER#${toKey}` } } })));
+            await write(Items.map(({ pk, sk }) => ({ DeleteRequest: { Key: { pk, sk } } })));
+            if (!LastEvaluatedKey && Items.length < RENAME_HISTORY_BATCH) return true;
+            if (now() - started >= budgetMs) return false;
+        }
     }
 }

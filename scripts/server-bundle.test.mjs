@@ -29,6 +29,7 @@ export class DeleteCommand extends Command {}
 export class ScanCommand extends Command {}
 export class TransactWriteCommand extends Command {}
 export class QueryCommand extends Command {}
+export class BatchWriteCommand extends Command {}
 export class UpdateCommand extends Command {}
 const copy = (item) => item && structuredClone(item);
 // 利用者ごとの記録（dynamo-stats-store.js）：印の Put（なければだけ）と、SET・ADD の Update を、まとめて行う
