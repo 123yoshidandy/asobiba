@@ -13,7 +13,7 @@ import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
 export const LEVELS = {
     easy: { random: true, sensible: 0.1 },
     normal: { noise: 0.8, actionNoise: 1, plan: 1 },
-    strong: { noise: 0, actionNoise: 0, plan: 1 },
+    strong: { noise: 0, actionNoise: 0, plan: 1, tune: { trade: 1, e1: 0.5, dev: -0.3, settle: 0.3 } }, // 交易・1枚ずつ探索を重く、開発を控えめに（ふつうとの対戦で調整）
     random: { random: true }
 };
 
@@ -128,15 +128,16 @@ function chooseActions(view, cfg, random) {
     const dev = developPlan(view, opts, hand + 1);
     const settle = settlePlan(view, opts, hand);
     const cvp = consumeVp(view);
+    const T = cfg.tune ?? {};
     const bestPrice = goods ? Math.max(...me.goods.map(g => TRADE_VALUE[cardOf(g).good])) : 0;
     const scores = {
         // +1+1 は手札が 2 枚増える。+5 は 1 枚だが、7 枚から良いカードを選べる
-        explore5: card + (hand <= 1 ? 0.8 : 0.3),
-        explore1: card * 2 + (hand <= 2 ? 0.3 : 0),
-        develop: dev ? dev.value - Math.max(0, dev.cost - 1) * card * 0.6 + 0.3 : -1,
-        settle: settle ? settle.value - settle.cost * card * 0.6 + card : -1,
-        trade: goods ? bestPrice * card + cvp * 0.5 : -1,
-        vp2: goods && cvp ? cvp * 1.6 : -1,
+        explore5: card + (hand <= 1 ? 0.8 : 0.3) + (T.e5 ?? 0),
+        explore1: card * 2 + (hand <= 2 ? 0.3 : 0) + (T.e1 ?? 0),
+        develop: dev ? dev.value - Math.max(0, dev.cost - 1) * card * 0.6 + 0.3 + (T.dev ?? 0) : -1,
+        settle: settle ? settle.value - settle.cost * card * 0.6 + card + (T.settle ?? 0) : -1,
+        trade: goods ? bestPrice * card + cvp * 0.5 + (T.trade ?? 0) : -1,
+        vp2: goods && cvp ? cvp * 1.6 + (T.vp2 ?? 0) : -1,
         produce: emptyProduction || emptyWindfall ? emptyProduction * 0.9 + (emptyWindfall ? 0.6 : 0) : -1
     };
     if (view.advanced) {
