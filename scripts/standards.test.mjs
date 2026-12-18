@@ -45,7 +45,7 @@ test('宣言した項目と、requires の項目が n/a になる前の判定も
                 portal: { original: 'A', genres: ['協力'], players: [1] },
                 standards
             }));
-            writeFileSync(join(pub, 'index.html'), '<section id="screen-title"><a class="portal-link" href="../">← ゲーム一覧</a></section>');
+            writeFileSync(join(pub, 'index.html'), '<section id="screen-title"><a class="portal-link" href="../"><img src="js/asobiba-logo.svg" alt=""></a></section>');
             writeFileSync(join(pub, 'manifest.webmanifest'), JSON.stringify({ name: 'A' }));
             writeFileSync(join(pub, 'js', 'game.js'), 'export const roll = () => Math.random();\nconst seed = Math.random();\n// Math.random は使わない\n');
         };
@@ -57,6 +57,8 @@ test('宣言した項目と、requires の項目が n/a になる前の判定も
         writeFileSync(join(dir, 'b', 'test', 'pwa.test.js'), "describePwa(dir, { pending: ['precache'] });");
 
         const a = evaluateGame(dir, 'a');
+        writeFileSync(join(dir, 'b', 'public', 'index.html'), '<section id="screen-title"><a class="portal-link" href="../">← ゲーム一覧</a></section>');
+        assert.equal(evaluateGame(dir, 'b').results['portal-link'], NG, 'ロゴを使わない文字のリンクは ✗');
         assert.equal(a.results.orientation, OK, 'standards.orientation: "any" で向きを宣言できる');
         assert.equal(a.results.title, OK);
         assert.equal(a.results['portal-link'], OK);

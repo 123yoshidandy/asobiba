@@ -79,7 +79,8 @@ export const ITEMS = [
     // ---- 画面の流れ
     {
         id: 'portal-link', name: 'ゲーム一覧へのリンク', category: '画面の流れ', level: '必須',
-        check: (c) => yes(/class="[^"]*\bportal-link\b[^"]*"[^>]*href="\.\.\/"|href="\.\.\/"[^>]*class="[^"]*\bportal-link\b/.test(c.html + c.js))
+        // 見た目は、あそびばのロゴ（packages/pwa の asobiba-logo.svg の写し）
+        check: (c) => yes(/class="[^"]*\bportal-link\b[^"]*"[^>]*href="\.\.\/"|href="\.\.\/"[^>]*class="[^"]*\bportal-link\b/.test(c.html + c.js) && /asobiba-logo\.svg/.test(c.html + c.js))
     },
     {
         id: 'title', name: 'タイトル画面', category: '画面の流れ', level: '必須',
