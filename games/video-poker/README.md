@@ -81,7 +81,7 @@ node scripts/layout-check.mjs video-poker
 | ファイル | 中身 |
 |---|---|
 | `public/js/game.js` | ルール・役と配当。操作は `applyCommand` に通し、シードと操作の列から `replay` で再現する |
-| `public/js/hint.js` | ヒント（`suggest`・`holdValues`） |
+| `public/js/hint.js` | ヒント（`bestHolds`・`holdValues`） |
 | `public/js/daily.js`・`stats.js`・`storage.js` | 今日の問題・記録・端末への保存（`video-poker.*`） |
 | `public/js/ui.js`・`art.js`・`help-pictures.js` | 画面・トランプの絵・遊び方の図 |
 

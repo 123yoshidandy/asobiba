@@ -5,7 +5,7 @@
  * 引き換えの札は、見えていない47枚から重複なしに引くので、すべての組み合わせを数え上げる（乱数は使わない）。
  * 見えていない山札の並び（実際に引く札）は見ない。計算は、手札と賭け枚数と配当表だけで決まる
  *
- * suggest(game) → {
+ * bestHolds(game) → {
  *   holds:  おすすめの残す札の位置（0〜4）,
  *   ev:     そのときの期待値（賭けたクレジットあたりでなく、配当の期待値そのもの。クレジット）,
  *   table:  32通りの { holds, ev }（期待値の高い順）
@@ -59,7 +59,7 @@ export function holdValues(cards, bet, paytable) {
     return table.sort((a, b) => b.ev - a.ev || b.holds.length - a.holds.length || a.holds.join().localeCompare(b.holds.join()));
 }
 
-export function suggest(game) {
+export function bestHolds(game) {
     if (game.phase !== 'hold') return { holds: [], ev: 0, table: [] };
     const table = holdValues(game.cards, game.bet, game.paytable);
     return { holds: table[0].holds, ev: table[0].ev, table };

@@ -9,7 +9,7 @@
  */
 
 import { createGame, applyCommand, replay, handIndex, rankOf, suitOf, HAND_SIZE, MAX_BET, DEFAULT_PAYTABLE } from './game.js';
-import { suggest } from './hint.js';
+import { bestHolds } from './hint.js';
 
 export const RACE_HANDS = [10, 50];
 export const RACE_MINUTES = [3, 5, 10];
@@ -99,7 +99,7 @@ const adapter = {
             if (game.phase === 'ready') return applyCommand(game, { type: 'deal', bet: RACE_BET }).ok;
             if (game.phase !== 'hold') return false;
             let holds;
-            if (level === 'strong' && game.hand < STRONG_EXACT_HANDS) holds = suggest(game).holds;
+            if (level === 'strong' && game.hand < STRONG_EXACT_HANDS) holds = bestHolds(game).holds;
             else if (level === 'easy' && random() < 0.4) holds = [0, 1, 2, 3, 4].filter(() => random() < 0.4);
             else holds = quickHolds(game.cards);
             return applyCommand(game, { type: 'draw', holds }).ok;

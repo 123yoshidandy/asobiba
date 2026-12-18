@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { createGame, applyCommand, mixSeed } from '../public/js/game.js';
-import { suggest, holdValues, holdText } from '../public/js/hint.js';
+import { bestHolds, holdValues, holdText } from '../public/js/hint.js';
 import { cards } from './helpers.js';
 
 describe('ヒント（最適なホールド）', () => {
@@ -56,11 +56,11 @@ describe('ヒント（最適なホールド）', () => {
         expect(holdValues(hand, 1, '7/5')[0].ev).toBe(7);
     });
 
-    it('suggest：局面から答えを出す。配ったあとだけ', () => {
+    it('bestHolds：局面から答えを出す。配ったあとだけ', () => {
         const game = createGame({ seed: 2 });
-        expect(suggest(game).holds).toEqual([]);
+        expect(bestHolds(game).holds).toEqual([]);
         applyCommand(game, { type: 'deal', bet: 3 });
-        const hint = suggest(game);
+        const hint = bestHolds(game);
         expect(hint.table).toHaveLength(32);
         expect(hint.ev).toBe(hint.table[0].ev);
         expect(hint.holds).toEqual(hint.table[0].holds);
@@ -74,7 +74,7 @@ describe('ヒント（最適なホールド）', () => {
             const seed = mixSeed(99, i);
             const a = createGame({ seed });
             applyCommand(a, { type: 'deal', bet: 1 });
-            applyCommand(a, { type: 'draw', holds: suggest(a).holds });
+            applyCommand(a, { type: 'draw', holds: bestHolds(a).holds });
             hinted += a.result.payout;
             const b = createGame({ seed });
             applyCommand(b, { type: 'deal', bet: 1 });

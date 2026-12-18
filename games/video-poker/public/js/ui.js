@@ -9,7 +9,7 @@ import {
     createGame, applyCommand, replay, payout, maxBetFor, normalizeBet, normalizeRounds, normalizePaytable,
     cardOf, HANDS, HAND_NAMES, HAND_SIZE, MAX_BET, START_CREDITS, DAILY_ROUNDS, DOUBLE_LIMIT
 } from './game.js';
-import { suggest, holdText } from './hint.js';
+import { bestHolds, holdText } from './hint.js';
 import { jstDateKey, dateLabel, dailyOptions, dailyResultId, dailyStatus } from './daily.js';
 import { normalizeStats, recordGame, recordDaily, recordHint, dailyStreak, formatDelta } from './stats.js';
 import { load, save } from './storage.js';
@@ -506,7 +506,7 @@ export default class UI {
         const game = this.game;
         if (!game || game.phase !== 'hold' || this.locked || this.isOnline) return;
         music.play('select');
-        const result = suggest(game);
+        const result = bestHolds(game);
         this.hinted = result.holds;
         recordHint(this.stats);
         save('stats', this.stats);

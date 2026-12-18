@@ -4,7 +4,7 @@
 
 import UI from './ui.js';
 import { setupOnline } from './online.js';
-import { suggest } from './hint.js';
+import { bestHolds } from './hint.js';
 import { MAX_BET } from './game.js';
 import { preventZoom, registerServiceWorker } from './pwa.mjs';
 
@@ -24,7 +24,7 @@ ui.debugPlay = (hands = 1, bet = MAX_BET) => {
     const game = ui.game;
     for (let i = 0; i < hands && game.phase !== 'over'; i++) {
         if (game.phase === 'ready') ui.play({ type: 'deal', bet });
-        if (game.phase === 'hold') ui.play({ type: 'draw', holds: suggest(game).holds });
+        if (game.phase === 'hold') ui.play({ type: 'draw', holds: bestHolds(game).holds });
         if (game.phase === 'win') ui.play({ type: 'collect' });
     }
     ui.render({ instant: true });
