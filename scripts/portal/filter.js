@@ -31,8 +31,25 @@ export const PLAYED_CHOICES = ['yes', 'no'];
 // オンライン対戦（配備したサーバーにつながるゲーム）のボタン。「できる」だけ
 export const ONLINE_CHOICES = ['yes'];
 
-// 並べる順（null は一覧の順）。time：短い順、weight：かんたん順
-export const SORT_CHOICES = ['time', 'weight'];
+// 並べる順（null は一覧の順）。time：短い順、weight：かんたん順、new：新着順
+export const SORT_CHOICES = ['time', 'weight', 'new'];
+
+// 新着：追加から14日以内（追加日は scripts/portal/added.json。書いていないゲームは新着にしない）
+export const NEW_DAYS = 14;
+const DAY_MS = 24 * 60 * 60 * 1000;
+const toDay = (text) => (/^\d{4}-\d{2}-\d{2}$/.test(text ?? '') ? Date.parse(`${text}T00:00:00Z`) : NaN);
+// today は 'YYYY-MM-DD'（その日の端末の日付）。追加日の当日が 0 日め。未来の日付は新着にしない
+export const isNewGame = (added, today) => {
+    const days = (toDay(today) - toDay(added)) / DAY_MS;
+    return days >= 0 && days <= NEW_DAYS;
+};
+export const todayString = (now = new Date()) => `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+
+// 「おまかせ」：表示中のゲームから1本選ぶ（0本なら null）。random は 0 以上 1 未満を返す関数（テストで差し替える）
+export const pickRandom = (games, random = Math.random) => {
+    if (games.length === 0) return null;
+    return games[Math.min(games.length - 1, Math.floor(random() * games.length))];
+};
 
 export const EMPTY_STATE = Object.freeze({
     q: '', players: null, genres: Object.freeze([]), time: null, weight: null, sort: null, fav: false, easy: false, open: false, played: null, online: null
@@ -47,6 +64,32 @@ export const normalize = (text) => String(text)
     .toLowerCase()
     .replace(/[ァ-ヶ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60))
     .replace(/[\s・･\-‐–—_:：!！?？'’"“”.,、。&＆()（）「」『』]/g, '');
+
+// 検索の言い換え。名前に書いていなくても、ジャンル・人数・遊びやすさの言葉で探せるようにする（data-keywords に入れる）。
+// 1文字の検索語（「2」「ろ」など）には使わない（matches）。名前・別名に当たったものを先に出す（searchRank）
+export const GENRE_KEYWORDS = Object.freeze({
+    'ボードゲーム': ['ボドゲ', 'ボードゲーム'],
+    'ボードゲーム以外': ['ボードゲーム以外'],
+    'カードゲーム': ['カード', 'カードゲーム'],
+    'トランプ': ['トランプ', 'playingcards'],
+    'ダイス': ['ダイス', 'さいころ', 'サイコロ', '賽'],
+    'タイル配置': ['タイル', 'タイル配置'],
+    'アブストラクト': ['アブストラクト', '二人零和', '2人対戦'],
+    '協力': ['協力', 'きょうりょく', 'coop', 'cooperative'],
+    'パズル': ['パズル', 'ひとりパズル', 'ロジック'],
+    'リアルタイム': ['リアルタイム', 'アクション', '反射'],
+    'スポーツ': ['スポーツ']
+});
+const PLAYER_WORDS = { 1: ['ひとり', 'ソロ', '1人用'], 2: ['ふたり', '二人', '2人用'], 3: ['3人用', 'さんにん'], 4: ['4人用', 'よにん'] };
+export const searchKeywords = ({ genres = [], players = [], minutes = null, weight = null, online = false }) => {
+    const words = genres.flatMap((genre) => GENRE_KEYWORDS[genre] ?? [genre]);
+    for (const n of players) words.push(...(PLAYER_WORDS[n] ?? [`${n}人用`]), `${n}人`);
+    if (online) words.push('オンライン', 'ネット対戦');
+    if (minutes && minutes[1] <= 15) words.push('短時間', 'さくっと', 'サクッと');
+    if (weight != null && weight <= 2) words.push('かんたん', '簡単', '初心者', '入門');
+    if (weight != null && weight >= 4) words.push('じっくり', 'むずかしい', '重量級');
+    return [...new Set(words.map(normalize))].join('/');
+};
 
 export const parseState = (search, genres) => {
     const params = new URLSearchParams(search);
@@ -101,9 +144,10 @@ export const toggleGenre = (selected, genre, genres) => genres.filter((g) => (g 
 
 // game は { search（正規化した名前・原題・フォルダ名）, players（人数の一覧）, genres, minutes（[短い, 長い] か null）, weight（1〜5 か null）, fav（お気に入りか）, played（遊んだことがあるか）, online（オンライン対戦できるか。なければ「ない」）}
 // 時間や難しさを書いていないゲームは、その条件を選んだときには出さない
+export const queryWords = (q) => q.split(/[\s　]+/).map(normalize).filter(Boolean);
 export const matches = (game, state) => {
-    const words = state.q.split(/[\s　]+/).map(normalize).filter(Boolean);
-    if (!words.every((word) => game.search.includes(word))) return false;
+    const words = queryWords(state.q);
+    if (!words.every((word) => game.search.includes(word) || (word.length >= 2 && (game.keywords ?? '').includes(word)))) return false;
     if (state.fav && !game.fav) return false;
     if (state.easy && !isBeginnerGame(game)) return false;
     if (state.players === MANY_PLAYERS && !game.players.some((n) => n >= MANY_PLAYERS)) return false;
@@ -125,9 +169,21 @@ export const unplayedOnly = (games) => games.filter((game) => !game.played);
 // 並べる順の比べ方（同じなら一覧の順のまま。時間や難しさのないゲームは後ろ）
 const byTime = (a, b) => (a.minutes?.[0] ?? Infinity) - (b.minutes?.[0] ?? Infinity) || (a.minutes?.[1] ?? Infinity) - (b.minutes?.[1] ?? Infinity);
 const byWeight = (a, b) => (a.weight ?? Infinity) - (b.weight ?? Infinity);
-export const sortGames = (games, sort) => {
+// 新着順：追加日の新しい順。追加日のないものは最後（同じなら一覧の順のまま）
+const byAdded = (a, b) => (a.added ? (b.added ? (a.added < b.added ? 1 : a.added > b.added ? -1 : 0) : -1) : b.added ? 1 : 0);
+// 検索の当たり具合（小さいほど先）：0 名前の頭、1 名前の中、2 原題・別名・フォルダ名、3 言い換え（ジャンル・人数など）。語が複数なら、いちばん遠いもの
+export const searchRank = (game, words) => Math.max(0, ...words.map((word) => {
+    const names = (game.name ?? '').split('/').filter(Boolean);
+    if (names.some((name) => name.startsWith(word))) return 0;
+    if (names.some((name) => name.includes(word))) return 1;
+    return game.search.includes(word) ? 2 : 3;
+}));
+export const sortGames = (games, sort, q = '') => {
+    const words = queryWords(q);
+    if (!sort && words.length > 0) return [...games].sort((a, b) => searchRank(a, words) - searchRank(b, words));
     if (sort === 'time') return [...games].sort((a, b) => byTime(a, b) || byWeight(a, b));
     if (sort === 'weight') return [...games].sort((a, b) => byWeight(a, b) || byTime(a, b));
+    if (sort === 'new') return [...games].sort(byAdded);
     return [...games];
 };
 

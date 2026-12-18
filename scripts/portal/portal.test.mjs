@@ -7,8 +7,10 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import {
     normalize, parseState, stateToSearch, matches, toggleGenre, activeFilterCount, clearFilters, isEmptyState, EMPTY_STATE,
-    sortGames, unplayedOnly, readingKey, compareByReading, hasReading, isBeginnerGame, resultsHeading
+    sortGames, unplayedOnly, readingKey, compareByReading, hasReading, isBeginnerGame, resultsHeading, searchKeywords, searchRank,
+    isNewGame, pickRandom, todayString, NEW_DAYS
 } from './filter.js';
+import { loadAdded } from './added.mjs';
 import { gameMetadata, playersFromCode, parseMinutes, GENRES as ALL_GENRES, PLAYING_CARD_GAMES, NON_BOARD_GENRE } from './metadata.mjs';
 
 const GENRES = ['ボードゲーム', '協力', 'パズル'];
@@ -369,4 +371,74 @@ test('ジャンルの絞り込みは OR：「ボードゲーム」と「ボー�
 test('PLAYING_CARD_GAMES の名前は、games/ に実在するゲームだけ（改名・削除の取り残しを防ぐ）', () => {
     const gamesDir = join(import.meta.dirname, '..', '..', 'games');
     for (const name of PLAYING_CARD_GAMES) assert.ok(existsSync(join(gamesDir, name)), name);
+});
+
+test('検索：ジャンル・人数・遊びやすさの言い換えでも見つかる（1文字の語には使わない）', () => {
+    const keywords = searchKeywords({ genres: ['トランプ', '協力'], players: [1, 2], minutes: [10, 15], weight: 1, online: true });
+    const target = game({ keywords });
+    const hit = (q) => matches(target, { ...EMPTY_STATE, q });
+    for (const q of ['ひとり', 'ヒトリ', 'とらんぷ', 'きょうりょく', '2人', '初心者', 'オンライン', 'サクッと', 'カタン ふたり']) assert.equal(hit(q), true, q);
+    assert.equal(hit('ダイス'), false);
+    assert.equal(hit('2'), false);
+    assert.equal(matches({ ...game(), keywords: searchKeywords({ players: [2] }) }, { ...EMPTY_STATE, q: 'ひとり' }), false);
+});
+
+test('検索：名前に当たったものを、言い換えに当たったものより先に並べる', () => {
+    const mk = (id, name, search, keywords = '') => ({ id, name: normalize(name), search: normalize(search), keywords });
+    const list = [mk('a', 'ポーカー風', 'ぽーかー/other', 'ひとり'), mk('b', 'テキサスポーカー', 'texas/poker'), mk('c', 'ポーカー', 'ぽーかー'), mk('d', 'x', 'x/ぽーかー')];
+    const order = (q) => sortGames(list, null, q).map((g) => g.id).join('');
+    assert.equal(order('ぽーかー'), 'acbd');
+    assert.equal(order(''), 'abcd');
+    assert.equal(sortGames(list, 'time', 'ぽーかー').map((g) => g.id).join(''), 'abcd');
+    assert.equal(searchRank({ name: '', search: 'abc' }, ['z']), 3);
+});
+
+test('新着：追加から14日以内（当日を含む）だけ。日付がない・未来・形が違うものは新着にしない', () => {
+    assert.equal(NEW_DAYS, 14);
+    assert.ok(isNewGame('2026-12-18', '2026-12-18'));
+    assert.ok(isNewGame('2026-12-04', '2026-12-18'), '14日前は新着');
+    assert.ok(!isNewGame('2026-12-03', '2026-12-18'), '15日前は新着でない');
+    assert.ok(!isNewGame('2026-12-19', '2026-12-18'), '未来の日付');
+    assert.ok(!isNewGame(null, '2026-12-18'));
+    assert.ok(!isNewGame('', '2026-12-18'));
+    assert.ok(!isNewGame('12/18', '2026-12-18'));
+    assert.equal(todayString(new Date(2026, 0, 5)), '2026-01-05');
+});
+
+test('新着順：追加日の新しい順、同じなら一覧の順のまま、追加日のないものは最後。URL にも出入りする', () => {
+    const list = [
+        { id: 'a', added: '2026-11-01' }, { id: 'b', added: null }, { id: 'c', added: '2026-12-10' },
+        { id: 'd', added: '2026-11-01' }, { id: 'e' }, { id: 'f', added: '2026-12-17' }
+    ];
+    assert.equal(sortGames(list, 'new').map((g) => g.id).join(''), 'fcadbe');
+    assert.equal(sortGames(list, 'new', 'かた').map((g) => g.id).join(''), 'fcadbe', '検索語があっても、並べる順を選んでいればそちら');
+    assert.equal(stateToSearch(state({ sort: 'new' })), '?sort=new');
+    assert.equal(parseState('?sort=new', GENRES).sort, 'new');
+    assert.ok(isEmptyState(state({ sort: 'new' })));
+});
+
+test('おまかせ：表示中の本数の中から、差し替えた乱数で1本選ぶ。0本なら null。乱数が 1 に近くても範囲を出ない', () => {
+    const list = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
+    assert.equal(pickRandom(list, () => 0).id, 'a');
+    assert.equal(pickRandom(list, () => 0.5).id, 'b');
+    assert.equal(pickRandom(list, () => 0.999).id, 'c');
+    assert.equal(pickRandom(list, () => 1).id, 'c');
+    assert.equal(pickRandom([], () => 0.3), null);
+    assert.ok(list.includes(pickRandom(list)), '乱数を渡さなければ Math.random');
+});
+
+test('追加日のデータ：読めない・壊れている・形の違う値は、ないものとして扱う', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'added-'));
+    try {
+        assert.deepEqual(loadAdded(join(dir, 'none.json')), {});
+        writeFileSync(join(dir, 'bad.json'), '{oops');
+        assert.deepEqual(loadAdded(join(dir, 'bad.json')), {});
+        writeFileSync(join(dir, 'arr.json'), '[1]');
+        assert.deepEqual(loadAdded(join(dir, 'arr.json')), {});
+        writeFileSync(join(dir, 'ok.json'), JSON.stringify({ a: '2026-12-01', b: 'yesterday', c: 5 }));
+        assert.deepEqual(loadAdded(join(dir, 'ok.json')), { a: '2026-12-01' });
+        assert.ok(Object.keys(loadAdded()).length > 0, 'リポジトリの added.json が読める');
+    } finally {
+        rmSync(dir, { recursive: true, force: true });
+    }
 });

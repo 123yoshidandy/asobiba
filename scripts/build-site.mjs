@@ -19,12 +19,13 @@ import { fileURLToPath } from 'node:url';
 import { GENRES, PRIVATE, gameMetadata } from './portal/metadata.mjs';
 import {
     PLAYER_CHOICES, MANY_PLAYERS, TIME_CHOICES, TIME_LABELS, WEIGHT_CHOICES, WEIGHT_LABELS,
-    normalize, compareByReading, hasReading
+    normalize, compareByReading, hasReading, searchKeywords
 } from './portal/filter.js';
 import { writeFeedbackPage } from './feedback/page.mjs';
 import { listGames } from './lib/games.mjs';
 import { readPrecache } from '../packages/pwa/tools/precache.mjs';
 import { escapeHtml } from './portal/html.js';
+import { loadAdded } from './portal/added.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const gamesDir = join(root, 'games');
@@ -88,12 +89,17 @@ for (const file of readdirSync(join(root, 'scripts', 'portal')).filter((name) =>
 // user-stats.js は netplay-client.mjs（→ netplay-client.js）を import するので、3つとも横に置く（足し忘れると、設定の歯車・ログイン・記録の JS が読めず、ボタンが効かない）
 for (const file of ['user-stats.js', 'netplay-client.mjs', 'netplay-client.js']) cpSync(join(root, 'packages', 'netplay-kit', 'client', file), join(site, PORTAL_DIR, file));
 
+// 追加日（git の履歴から作った scripts/portal/added.json。ビルドでは git を呼ばない。ないゲームは新着にならず、新着順の最後）
+const added = loadAdded();
 const cards = entries.map(({ game, name, shortName, icon, color, players, original, aliases, genres, minutes, weight, online }) => {
     // 名前・短い名前・原題・読み・フォルダ名を、区切り文字でつないで1つにする（語をまたいで当たらないように）
     const search = [name, shortName, original, ...aliases, game].map(normalize).join('/');
-    return `            <li data-game="${escapeHtml(game)}" data-search="${escapeHtml(search)}" data-players="${players.join(' ')}" data-genres="${escapeHtml(genres.join('|'))}" data-minutes="${minutes ? minutes.join(' ') : ''}" data-weight="${weight ?? ''}" data-online="${online ? 1 : 0}"><a href="${game}/" style="--color: ${escapeHtml(color)}">
+    const names = [name, shortName].filter(Boolean).map(normalize).join('/');
+    const keywords = searchKeywords({ genres, players, minutes, weight, online });
+    return `            <li data-game="${escapeHtml(game)}" data-search="${escapeHtml(search)}" data-name="${escapeHtml(names)}" data-keywords="${escapeHtml(keywords)}" data-players="${players.join(' ')}" data-genres="${escapeHtml(genres.join('|'))}" data-minutes="${minutes ? minutes.join(' ') : ''}" data-weight="${weight ?? ''}" data-online="${online ? 1 : 0}" data-added="${added[game] ?? ''}"><a href="${game}/" style="--color: ${escapeHtml(color)}">
                 ${icon ? `<img src="${escapeHtml(icon)}" alt="" width="72" height="72" loading="lazy">` : ''}
                 <span class="name">${escapeHtml(name)}</span>
+                <span class="new" hidden>新着</span>
                 <span class="mine" hidden></span>
             </a><button type="button" class="fav" data-fav="${escapeHtml(game)}" aria-pressed="false" aria-label="${escapeHtml(name)} をお気に入りにする" hidden>☆</button></li>`;
 }).join('\n');
@@ -135,7 +141,7 @@ const filters = [
     group('label-played', '遊んだこと', [chip('played', '', 'すべて'), chip('played', 'yes', 'ある'), chip('played', 'no', 'ない')]),
     group('label-weight', '難しさ', [chip('weight', '', 'すべて'), ...WEIGHT_CHOICES.map((w) => chip('weight', w, WEIGHT_LABELS[w]))]),
     // 並べる順は条件ではない（本数や「解除」には数えない）
-    group('label-sort', '並び', [chip('sort', '', '標準'), chip('sort', 'time', '短い順'), chip('sort', 'weight', 'かんたん順')])
+    group('label-sort', '並び', [chip('sort', '', '標準'), chip('sort', 'time', '短い順'), chip('sort', 'weight', 'かんたん順'), chip('sort', 'new', '新着順')])
 ].join('\n');
 
 // ゲームを変えるときの選択肢（各ゲームのロビーの画面が読む）。オンライン対戦のあるゲームだけ
@@ -204,7 +210,7 @@ writeFileSync(join(site, 'index.html'), `<!DOCTYPE html>
         #filters button:focus-visible, #empty button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
         .status { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; }
         .actions button { white-space: nowrap; }
-        .actions { display: flex; align-items: center; gap: 6px; }
+        .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
         #filters .with-icon { display: inline-flex; align-items: center; gap: 5px; }
         #filters .with-icon svg { width: 16px; height: 16px; flex: none; fill: currentColor; }
         #filters .toggle { font-weight: 600; }
@@ -232,8 +238,14 @@ writeFileSync(join(site, 'index.html'), `<!DOCTYPE html>
         .shelf[hidden] { display: none; }
         .shelf h2 { margin: 0 0 6px; font-size: 0.9rem; color: var(--muted); }
         .shelf-list { list-style: none; margin: 0; padding: 2px 2px 10px; display: flex; gap: 12px; overflow-x: auto; }
-        .shelf-list li { flex: 0 0 140px; }
+        .shelf-list li { flex: 0 0 140px; position: relative; }
         .name { font-size: 0.85rem; text-align: center; line-height: 1.35; overflow-wrap: anywhere; }
+        .new { position: absolute; top: 8px; left: 8px; font-size: 0.65rem; font-weight: 700; letter-spacing: 0.05em; padding: 2px 7px; border-radius: 999px; background: var(--accent); color: var(--on-accent); }
+        .new[hidden] { display: none; }
+        #games li.picked a { outline: 3px solid var(--accent); outline-offset: 3px; }
+        #pick-note { margin: 0; font-size: 0.85rem; color: var(--muted); }
+        #pick-note[hidden] { display: none; }
+        #pick-note a { color: var(--accent); font-weight: 600; }
         .mine { font-size: 0.7rem; font-weight: 600; color: var(--accent); white-space: nowrap; }
         .mine[hidden] { display: none; }
         /* 右上の道具（要望・不具合、設定、ログイン／記録）。入りきらなければ右寄せのまま次の行に回す */
@@ -450,10 +462,12 @@ writeFileSync(join(site, 'index.html'), `<!DOCTYPE html>
                 <button type="button" id="filter-toggle" class="toggle" aria-expanded="false" aria-controls="filter-groups">絞り込み<span id="filter-count"></span></button>
                 <button type="button" id="fav-filter" aria-pressed="false" title="お気に入りにしたゲームだけを出す">★ お気に入り</button>
                 <button type="button" id="easy-filter" class="with-icon" aria-pressed="false" title="プレイ時間が短く、ルールがわかりやすいゲームだけを出す"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M11 22V12h2v10z"/><path d="M12 13C12 8 8.500 5.500 3 5.500 3 10.500 6 13.500 12 13z"/><path d="M12 11C12 6.500 15 3 21 3 21 8 18 11.500 12 11z"/></svg>初心者向け</button>
+                <button type="button" id="random-pick" title="いま表示されているゲームから、ランダムに1本選ぶ" disabled>おまかせで選ぶ</button>
                 <button type="button" id="filter-clear" class="reset" hidden>解除</button>
             </div>
             <p id="count" aria-live="polite"></p>
         </div>
+        <p id="pick-note" aria-live="polite" hidden>おまかせ：<a id="pick-link"></a></p>
         <div id="filter-groups" hidden>
 ${filters}
         </div>
@@ -497,6 +511,8 @@ ${cards}
 writeFeedbackPage(site, { games: entries.map(({ game, name }) => ({ game, name })) });
 
 console.log(`${entries.length} 本を _site/ に集めました`);
+const unadded = entries.filter((e) => !added[e.game]).map((e) => e.game);
+if (unadded.length > 0) console.warn(`追加日がなく、新着にならないゲーム（node scripts/portal/update-added.mjs で足す）: ${unadded.join(', ')}`);
 const unread = entries.filter((e) => !hasReading(e.name, e.aliases)).map((e) => e.game);
 if (unread.length > 0) console.warn(`名前に漢字・英字があり、読み（portal.aliases の仮名だけの別名）がないため、一覧の並びの後ろに回るゲーム: ${unread.join(', ')}`);
 if (missing.length > 0) console.warn(`検索・絞り込みの情報が足りないゲーム（check-games.mjs で確かめる）: ${missing.join(', ')}`);

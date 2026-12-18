@@ -4,7 +4,7 @@ import { createFavorites } from './favorites.js';
 import { sharedSettings } from './settings-model.js';
 import { createRecent, recentShelf, frequentShelf, SHOWN } from './recent.js';
 import { currentUser, resolveStatsUrl } from './user-stats.js';
-import { EMPTY_STATE, parseState, stateToSearch, isEmptyState, activeFilterCount, clearFilters, toggleGenre, matches, sortGames, unplayedOnly, resultsHeading } from './filter.js';
+import { EMPTY_STATE, queryWords, parseState, stateToSearch, isEmptyState, activeFilterCount, clearFilters, toggleGenre, matches, sortGames, unplayedOnly, resultsHeading, isNewGame, todayString, pickRandom } from './filter.js';
 
 const panel = document.getElementById('filters');
 const input = document.getElementById('q');
@@ -27,6 +27,8 @@ const list = document.getElementById('games');
 const cards = [...list.querySelectorAll(':scope > li')].map((li) => ({
     li,
     search: li.dataset.search,
+    name: li.dataset.name ?? '',
+    keywords: li.dataset.keywords ?? '',
     players: li.dataset.players.split(' ').filter(Boolean).map(Number),
     genres: li.dataset.genres.split('|').filter(Boolean),
     // 時間は「短い 長い」、難しさは 1〜5。書いていないゲームは空
@@ -34,6 +36,8 @@ const cards = [...list.querySelectorAll(':scope > li')].map((li) => ({
     weight: li.dataset.weight ? Number(li.dataset.weight) : null,
     star: li.querySelector('.fav'),
     online: li.dataset.online === '1',
+    added: li.dataset.added || null,
+    badge: li.querySelector('.new'),
     fav: false,
     played: false
 }));
@@ -95,12 +99,36 @@ const favorites = createFavorites({ storage, fetchImpl: globalThis.fetch?.bind(g
 
 let state = parseState(location.search, genres);
 
+// 新着の印（追加から14日以内。端末の日付で決める）。横並びの欄には、印も一緒に複製される
+const today = todayString();
+for (const card of cards) card.badge.hidden = !isNewGame(card.added, today);
+
+// 「おまかせ」：いま表示されているゲームから1本選び、カードを見える位置に動かして強調する
+const randomButton = document.getElementById('random-pick');
+const pickNote = document.getElementById('pick-note');
+const pickLink = document.getElementById('pick-link');
+let picked = null;
+const clearPicked = () => { picked?.li.classList.remove('picked'); picked = null; };
+randomButton.addEventListener('click', () => {
+    const next = pickRandom(cards.filter((card) => !card.li.hidden));
+    if (!next) return;
+    clearPicked();
+    picked = next;
+    next.li.classList.add('picked');
+    pickLink.textContent = next.li.querySelector('.name').textContent;
+    pickLink.href = next.li.querySelector('a').getAttribute('href');
+    pickNote.hidden = false;
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    next.li.scrollIntoView({ block: 'center', behavior: reduce ? 'auto' : 'smooth' });
+});
+
 let sorted = null;
 const render = () => {
-    // 並べる順が変わったときだけ、カードを並べ直す
-    if (sorted !== state.sort) {
-        sorted = state.sort;
-        list.append(...sortGames(cards, state.sort).map((card) => card.li));
+    // 並べる順（または、並べる順を決めていないときの検索の語）が変わったときだけ、カードを並べ直す。検索中は名前に当たったものが先
+    const order = `${state.sort ?? ''}|${state.sort ? '' : queryWords(state.q).join(' ')}`;
+    if (sorted !== order) {
+        sorted = order;
+        list.append(...sortGames(cards, state.sort, state.q).map((card) => card.li));
     }
     const favs = new Set(favorites.list());
     let shown = 0;
@@ -141,6 +169,8 @@ const render = () => {
     // 絞っているあいだは、結果を検索欄のすぐ下（横並びの欄の上）に出す。順番を入れ替えるので、読み上げ・Tab の順も見た目と同じになる
     if (filtered) { if (main.firstElementChild !== results) main.prepend(results); }
     else if (main.lastElementChild !== results) main.append(results);
+    randomButton.disabled = shown === 0;
+    if (picked?.li.hidden) { clearPicked(); pickNote.hidden = true; }
     renderShelves();
 };
 
