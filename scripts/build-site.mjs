@@ -475,7 +475,7 @@ writeFileSync(join(site, 'index.html'), `<!DOCTYPE html>
                 <button type="button" id="filter-toggle" class="toggle" aria-expanded="false" aria-controls="filter-groups">絞り込み<span id="filter-count"></span></button>
                 <button type="button" id="fav-filter" aria-pressed="false" title="お気に入りにしたゲームだけを出す">★ お気に入り</button>
                 <button type="button" id="played-filter" data-state="" aria-pressed="false" title="押すたびに、プレイ済だけ → 未プレイだけ → 絞り込みなし、と変わる">プレイ済</button>
-                <button type="button" id="easy-filter" class="with-icon" aria-pressed="false" title="プレイ時間が短く、ルールがわかりやすいゲームだけを出す"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M11 22V12h2v10z"/><path d="M12 13C12 8 8.500 5.500 3 5.500 3 10.500 6 13.500 12 13z"/><path d="M12 11C12 6.500 15 3 21 3 21 8 18 11.500 12 11z"/></svg>初心者向け</button>
+                <button type="button" id="easy-filter" class="with-icon" aria-pressed="false" title="「とても短い」と「かんたん」をまとめて選ぶショートカット"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M11 22V12h2v10z"/><path d="M12 13C12 8 8.500 5.500 3 5.500 3 10.500 6 13.500 12 13z"/><path d="M12 11C12 6.500 15 3 21 3 21 8 18 11.500 12 11z"/></svg>初心者向け</button>
                 <button type="button" id="random-pick" title="いま表示されているゲームから、ランダムに9本ほど候補を出す" disabled>ランダム</button>
                 <button type="button" id="filter-clear" class="reset" hidden>解除</button>
             </div>

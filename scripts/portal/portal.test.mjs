@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import {
     normalize, parseState, stateToSearch, matches, toggleChoice, activeFilterCount, clearFilters, isEmptyState, EMPTY_STATE,
-    sortGames, nextPlayed, timeLevels, weightLevels, unplayedOnly, readingKey, compareByReading, hasReading, isBeginnerGame, resultsHeading, searchKeywords, searchRank,
+    sortGames, nextPlayed, timeLevels, weightLevels, unplayedOnly, readingKey, compareByReading, hasReading, isBeginnerPreset, toggleBeginner, resultsHeading, searchKeywords, searchRank,
     isNewGame, pickRandom, pickCandidates, CANDIDATES, todayString, NEW_DAYS
 } from './filter.js';
 import { loadAdded } from './added.mjs';
@@ -151,19 +151,17 @@ test('お気に入りだけを出す（fav=1）。欄の外の条件なので、
     assert.equal(clearFilters(state({ fav: true, players: 2 })).fav, true);
 });
 
-test('初心者向け（easy=1）は難しさ1で長くても15分のもの。欄の外の条件なので、数と「解除」には入らない', () => {
-    assert.ok(isBeginnerGame(game({ weight: 1, minutes: [10, 15] })));
-    assert.ok(isBeginnerGame(game({ weight: 1, minutes: [5] })));
-    assert.ok(!isBeginnerGame(game({ weight: 2, minutes: [10, 15] })));
-    assert.ok(!isBeginnerGame(game({ weight: 1, minutes: [10, 20] })));
-    assert.ok(!isBeginnerGame(game({ weight: null, minutes: null })));
-    assert.ok(matches(game({ weight: 1, minutes: [10, 15] }), state({ easy: true })));
-    assert.ok(!matches(game(), state({ easy: true })));
-    assert.equal(stateToSearch(state({ easy: true, fav: true })), '?fav=1&easy=1');
-    assert.deepEqual(parseState('?easy=1', GENRES), state({ easy: true }));
-    assert.ok(!isEmptyState(state({ easy: true })));
-    assert.equal(activeFilterCount(state({ easy: true })), 0);
-    assert.equal(clearFilters(state({ easy: true, players: 2 })).easy, true);
+test('初心者向けは、時間「とても短い」と難しさ「かんたん」をいっしょに選ぶショートカット（古い easy=1 も同じ意味）', () => {
+    const preset = state({ times: ['1'], weights: ['easy'] });
+    assert.ok(isBeginnerPreset(preset));
+    assert.ok(!isBeginnerPreset(state({ times: ['1'], weights: ['easy', 'normal'] })));
+    assert.ok(!isBeginnerPreset(state({ times: ['1', '2'], weights: ['easy'] })));
+    assert.ok(!isBeginnerPreset(state()));
+    assert.deepEqual(toggleBeginner(state({ players: 2, genres: ['パズル'], times: ['3'] })), state({ players: 2, genres: ['パズル'], times: ['1'], weights: ['easy'] }), '押すと2つを選ぶ（ほかは変えない）');
+    assert.deepEqual(toggleBeginner(state({ ...preset, players: 2 })), state({ players: 2 }), 'もう一度押すと外す');
+    assert.deepEqual(parseState('?easy=1', GENRES), preset);
+    assert.equal(stateToSearch(preset), '?time=1&weight=easy', '書き出すときは、時間と難しさの形');
+    assert.equal(activeFilterCount(preset), 2);
 });
 
 test('遊ぶ時間は、短い順の順位で5つの段階に等分し、どのゲームもちょうど1つの段階に入る', () => {

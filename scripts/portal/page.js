@@ -4,7 +4,7 @@ import { createFavorites } from './favorites.js';
 import { sharedSettings } from './settings-model.js';
 import { createRecent, recentShelf, frequentShelf, SHOWN } from './recent.js';
 import { currentUser, resolveStatsUrl } from './user-stats.js';
-import { EMPTY_STATE, queryWords, parseState, stateToSearch, isEmptyState, activeFilterCount, clearFilters, toggleChoice, TIME_CHOICES, WEIGHT_CHOICES, nextPlayed, matches, sortGames, unplayedOnly, resultsHeading, pickRandom, pickCandidates } from './filter.js';
+import { EMPTY_STATE, queryWords, parseState, stateToSearch, isEmptyState, activeFilterCount, clearFilters, toggleChoice, isBeginnerPreset, toggleBeginner, TIME_CHOICES, WEIGHT_CHOICES, nextPlayed, matches, sortGames, unplayedOnly, resultsHeading, pickRandom, pickCandidates } from './filter.js';
 
 const panel = document.getElementById('filters');
 const input = document.getElementById('q');
@@ -185,7 +185,7 @@ const render = () => {
     }
     if (input.value !== state.q) input.value = state.q;
     favFilter.setAttribute('aria-pressed', String(state.fav));
-    easyFilter.setAttribute('aria-pressed', String(state.easy));
+    easyFilter.setAttribute('aria-pressed', String(isBeginnerPreset(state)));
     playedFilter.setAttribute('aria-pressed', String(Boolean(state.played)));
     playedFilter.textContent = state.played === 'no' ? '未プレイ' : 'プレイ済';
     emptyText.textContent = state.fav && favs.size === 0
@@ -233,7 +233,7 @@ for (const chip of chips) {
 
 toggle.addEventListener('click', () => update({ open: !state.open }));
 favFilter.addEventListener('click', () => update({ fav: !state.fav }));
-easyFilter.addEventListener('click', () => update({ easy: !state.easy }));
+easyFilter.addEventListener('click', () => update(toggleBeginner(state)));
 playedFilter.addEventListener('click', () => update({ played: nextPlayed(state.played) }));
 
 for (const card of cards) {
