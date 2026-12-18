@@ -46,7 +46,8 @@ const PLACE_SOUND_MS = 90;   // 置く音の間隔の下限（なぞると続け
 const KEYS = { settings: 'settings', save: 'save', stats: 'stats', online: 'race', daily: 'daily', stages: 'stages' };
 const STAGES = stageList(PUZZLE_TYPE);   // 種類にステージがなければ null（その間、ステージの画面と保存は何も増えない）
 const RECORDS = PUZZLE_TYPE.records ?? null; // 種類の追加の記録欄（手数など）。なければ null
-const MODE_IDS = ['free', 'daily', 'attack', ...(STAGES ? ['stage'] : [])];
+// 1人用の遊びは、フリー（とステージ）だけ。今日のパズル・タイムアタックは画面から外した（#134）。コード・保存・前の版の続き（save）は、読めるように残してある
+const MODE_IDS = ['free', ...(STAGES ? ['stage'] : [])];
 const settings = {
     mode: STAGES ? 'stage' : 'free',
     difficulty: 'normal',
@@ -358,21 +359,13 @@ const bestKey = () => `${settings.difficulty}:${settings.count}`;
 
 function openStats() {
     const stats = loadStats();
-    const streak = dailyStreak(stats, dailyKey());
-    const days = Object.keys(stats.daily).length;
     const row = (label, value) => `<li><span>${label}</span><span class="time">${value}</span></li>`;
     const free = DIFFICULTIES.map(d => {
         const r = stats.free[d.id];
         return row(`${d.label} <span class="meta">${escape(PUZZLE_TYPE.difficulties[d.id])}</span>`, r ? `${r.solved}問${r.best ? `・最短 ${formatTime(r.best)}` : ''}` : '—');
     }).join('');
-    const attack = DIFFICULTIES.flatMap(d => SET_SIZES.map(n => {
-        const best = stats.attack[`${d.id}:${n}`];
-        return best ? row(`${d.label}・${n}問`, formatTime(best)) : '';
-    })).join('') || row('まだ記録がありません', '');
     $('stats').innerHTML = `
         <h3>フリー</h3><ul class="result-log">${free}</ul>
-        <h3>タイムアタック（自己ベスト）</h3><ul class="result-log">${attack}</ul>
-        <h3>今日のパズル</h3><ul class="result-log">${row('解いた日', `${days}日（連続 ${streak}日）`)}</ul>
         <h3>オンライン</h3><ul class="result-log">${row('対戦', `${stats.online.played}回（1位 ${stats.online.wins}回）`)}</ul>`;
     $('stats-dialog').showModal();
 }
@@ -1140,6 +1133,9 @@ function goHome() {
 
 function setup() {
     mountStageUi();
+    // 古い index.html に残っている今日のパズル・タイムアタックのタブは外す。遊び方がフリーだけ（ステージもない）なら、タブの列ごと隠す
+    document.querySelectorAll('#mode-tabs button[data-mode="daily"], #mode-tabs button[data-mode="attack"]').forEach(b => b.remove());
+    $('mode-tabs').hidden = !STAGES;
     $('help').innerHTML = helpHtml();
     renderHelpPictures($('help'));
 

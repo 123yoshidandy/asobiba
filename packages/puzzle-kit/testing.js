@@ -422,17 +422,22 @@ export function testRace({ definition, type, race, session }) {
 
         it('CPU は始めに解き終わる時刻が決まっていて、人が全員解き終えたら順位が出る', async () => {
             const server = createTestServer(definition);
-            const [a] = await server.createRoom(['あお']);
+            // オンラインは人間同士（CPU は人数合わせ。人間1人＋CPU では始められない）なので、人間は2人
+            const [a, b] = await server.createRoom(['あお', 'みどり']);
             await a.send('setSettings', { settings: { count: 3, difficulty: 'easy', cpuLevel: 'hard' } });
             expect(a.last('lobby').settings.cpuLevel).toBe('strong');
             await a.send('addCpu');
             await a.send('start');
             const view = a.last('state').view;
-            expect(view.players[1].isCPU).toBe(true);
-            expect(view.players[1].solvedAt.every(at => at > 0)).toBe(true);
+            expect(view.players[2].isCPU).toBe(true);
+            expect(view.players[2].solvedAt.every(at => at > 0)).toBe(true);
             for (let i = 0; i < 3; i++) {
                 server.clock.now = view.startAt + (i + 1) * 1000;
                 await a.send('command', { command: { type: 'submit', index: i, state: answerFor(view, i) } });
+            }
+            for (let i = 0; i < 3; i++) {
+                server.clock.now = view.startAt + (i + 4) * 1000;
+                await b.send('command', { command: { type: 'submit', index: i, state: answerFor(view, i) } });
             }
             const end = a.last('state').view;
             expect(end.phase).toBe('end');
