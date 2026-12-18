@@ -4,7 +4,7 @@
  * 受け取った内容は DynamoDB に置くだけで、Issue にするのは、あとで動く GitHub Actions（scripts/feedback-to-issues.mjs）
  * 本文が読めない・形が違うものは 400、1日の上限を超えたら 429。同じ内容の送り直し（二度押し）は、受け付けたことにして何もしない
  * website は人に見せない欄（ハニーポット）。入っていたらボットとみなし、受け付けたふりをして捨てる
- * 保存先（store）は { claimRate, putUnique } を持つ（DynamoFeedbackStore・MemoryFeedbackStore）
+ * 保存先（store）は { claimRate, putAllUnique } を持つ（DynamoFeedbackStore・MemoryFeedbackStore）
  */
 
 import { randomBytes } from 'node:crypto';
@@ -83,15 +83,14 @@ export function createFeedbackHandler({
             }
 
             const dedupeKey = sha256(`${item.game}\n${item.kind}\n${item.title}\n${item.body}`).slice(0, 32);
-            if (!(await store.putUnique({ pk: `FBDUP#${dedupeKey}`, expiresAt: Math.floor(at / 1000) + DAY_SECONDS }))) {
-                return reply(200, { ok: true, duplicate: true });
-            }
-
             // pk は時刻順に並ぶ（Issue にする順）。時刻が同じでも別になるよう、乱数を付ける
             const id = `${String(at).padStart(13, '0')}-${randomId()}`;
-            await store.putUnique({
-                pk: `FEEDBACK#${id}`, status: 'pending', ...item, createdAt: at, expiresAt: Math.floor(at / 1000) + PENDING_TTL_SECONDS
-            });
+            // 本体と二度押しの印は、一緒に置く（本体の保存に失敗したのに印だけ残ると、送り直しが「受け付け済み」で消える）
+            const stored = await store.putAllUnique([
+                { pk: `FEEDBACK#${id}`, status: 'pending', ...item, createdAt: at, expiresAt: Math.floor(at / 1000) + PENDING_TTL_SECONDS },
+                { pk: `FBDUP#${dedupeKey}`, expiresAt: Math.floor(at / 1000) + DAY_SECONDS }
+            ]);
+            if (!stored) return reply(200, { ok: true, duplicate: true });
             return reply(200, { ok: true });
         } catch (error) {
             log({ event: 'feedback_api_failed', method, path, error: error.name, message: error.message });
@@ -108,9 +107,9 @@ export class MemoryFeedbackStore {
         return claimRateInMemory(this.items, pk, limit, expiresAt);
     }
 
-    async putUnique(item) {
-        if (this.items.has(item.pk)) return false;
-        this.items.set(item.pk, structuredClone(item));
+    async putAllUnique(items) {
+        if (items.some((item) => this.items.has(item.pk))) return false;
+        for (const item of items) this.items.set(item.pk, structuredClone(item));
         return true;
     }
 }

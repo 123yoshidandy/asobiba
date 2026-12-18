@@ -98,6 +98,20 @@ test('OPTIONS は204、ほかの道・方法は404、保存先が壊れたら500
     assert.equal((await broken({ rawPath: '/feedback', requestContext: { http: { method: 'POST' } }, body: '{"title":"x"}' })).statusCode, 500);
 });
 
+test('本体の保存に失敗したら、二度押しの印も残さない（送り直しが「受け付け済み」で消えない）', async () => {
+    let failOnce = true;
+    const store = new MemoryFeedbackStore();
+    const putAllUnique = store.putAllUnique.bind(store);
+    store.putAllUnique = async (items) => {
+        if (failOnce) { failOnce = false; throw new Error('write failed'); }
+        return putAllUnique(items);
+    };
+    const { post } = setup({ store });
+    assert.equal((await post({ title: 'a', body: 'b' })).statusCode, 500);
+    assert.deepEqual(JSON.parse((await post({ title: 'a', body: 'b' })).body), { ok: true });
+    assert.equal(stored(store).length, 1);
+});
+
 test('base64 の本文も読める', async () => {
     const { store, handler } = setup();
     const body = Buffer.from(JSON.stringify({ title: 'こんにちは' })).toString('base64');
@@ -114,12 +128,21 @@ test('束ねた feedback-handler.mjs が、偽の DynamoDB の上で受け付け
     });
     const fakes = {
         'client-dynamodb': `export class DynamoDBClient {}
-export class ConditionalCheckFailedException extends Error { constructor() { super('conditional'); this.name = 'ConditionalCheckFailedException'; } }`,
-        'lib-dynamodb': `import { ConditionalCheckFailedException } from '@aws-sdk/client-dynamodb';
+export class ConditionalCheckFailedException extends Error { constructor() { super('conditional'); this.name = 'ConditionalCheckFailedException'; } }
+export class TransactionCanceledException extends Error { constructor(reasons) { super('canceled'); this.name = 'TransactionCanceledException'; this.CancellationReasons = reasons; } }`,
+        'lib-dynamodb': `import { ConditionalCheckFailedException, TransactionCanceledException } from '@aws-sdk/client-dynamodb';
 const items = (globalThis.__feedbackItems ??= new Map());
 export class PutCommand { constructor(input) { this.input = input; } }
 export class UpdateCommand { constructor(input) { this.input = input; } }
+export class TransactWriteCommand { constructor(input) { this.input = input; } }
 export const DynamoDBDocumentClient = { from: () => ({ async send(command) {
+    if (command instanceof TransactWriteCommand) {
+        const puts = command.input.TransactItems.map(({ Put }) => Put);
+        const reasons = puts.map(({ Item }) => (items.has(Item.pk) ? { Code: 'ConditionalCheckFailed' } : { Code: 'None' }));
+        if (reasons.some((reason) => reason.Code !== 'None')) throw new TransactionCanceledException(reasons);
+        for (const { Item } of puts) items.set(Item.pk, Item);
+        return {};
+    }
     if (command instanceof PutCommand) {
         const { Item, ConditionExpression } = command.input;
         if (ConditionExpression === 'attribute_not_exists(pk)' && items.has(Item.pk)) throw new ConditionalCheckFailedException();
