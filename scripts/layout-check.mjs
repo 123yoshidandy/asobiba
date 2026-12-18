@@ -9,6 +9,8 @@
 //   node scripts/layout-check.mjs --sizes all             全ゲームを、スマホ縦・スマホ横・PC で（CI）
 //   node scripts/layout-check.mjs --shard 1/4 --sizes all  4つに分けた1つ目（CI の並列）
 //   node scripts/layout-check.mjs --site _site …          build-site.mjs で集めた _site/ を配る（省くと games/ から直接、同じ形で配る）
+//   （--site を付け、ゲームを指定しないときは、最後に一覧ページ _site/index.html も1回開く。分けて流すときは 1/N のとき）
+//   node scripts/layout-check.mjs --site _site --portal-only  一覧ページだけ
 //   node scripts/layout-check.mjs --report <フォルダ>      分けて流した results.json を集めて、表を出す
 // 結果は --out のフォルダ（省くと一時フォルダ）の results.json・results.md と、失敗した画面の PNG。失敗があれば終了コード1
 import { readdirSync, readFileSync, writeFileSync, existsSync, mkdirSync, mkdtempSync, statSync } from 'node:fs';
@@ -91,6 +93,8 @@ function resolveFile(pathname, site) {
     const parts = decodeURIComponent(pathname).split('/').filter(Boolean);
     if (parts.some((part) => part === '..' || part.includes(sep))) return null;
     if (site) return join(site, ...parts);
+    // サイトの直下の online-url.js（build-site.mjs が写す。mine-blocks が ../online-url.js で読む）
+    if (parts.length === 1 && parts[0] === 'online-url.js') return join(root, 'online-url.js');
     const [game, ...rest] = parts;
     if (!game || !existsSync(join(gamesDir, game, 'package.json'))) return null;
     const base = publicDir(game);
@@ -571,6 +575,91 @@ async function checkOne(cdp, baseUrl, config, sizeName, { out, timeout, infoOnly
     };
 }
 
+// ---- 一覧ページ（_site/index.html）：全ゲームの入口。JS が使う要素が HTML にないと、読み込みの先頭で止まり、検索の欄が隠れたままになる（#123）
+// 開いて、コンソールのエラー・読み込みの失敗が 0 件、#filters が見えている、#settings-open で設定のダイアログが開く、feedback/ が開ける、を確かめる
+
+export const PORTAL_GAME = '一覧ページ';
+
+async function checkPortal(cdp, baseUrl, { timeout }) {
+    const started = Date.now();
+    const issues = [];
+    const problems = { console: [], requests: [] };
+    const { browserContextId } = await cdp.send('Target.createBrowserContext', { disposeOnDetach: true });
+    let sessionId = null;
+    let loaded = false;
+    const requests = new Map();
+    const take = (phase) => {
+        issues.push(...problems.console.map((text) => issue(phase, 'console-error', text)), ...problems.requests.map((text) => issue(phase, 'request-failed', text)));
+        problems.console = [];
+        problems.requests = [];
+    };
+    const evaluate = async (expression) => {
+        const result = await Promise.race([
+            cdp.send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true }, sessionId),
+            sleep(timeout).then(() => { throw new Error(`時間切れ（${timeout / 1000} 秒）`); })
+        ]);
+        if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description ?? result.exceptionDetails.text);
+        return result.result.value;
+    };
+    const open = async (path) => {
+        loaded = false;
+        await cdp.send('Page.navigate', { url: `${baseUrl}${path}` }, sessionId);
+        const end = Date.now() + Math.min(15000, timeout);
+        while (!loaded && Date.now() < end) await sleep(100);
+        if (!loaded) throw new Error(`${path} の読み込みが終わらない（15 秒）`);
+        await sleep(500);
+    };
+    let phase = 'portal';
+    try {
+        const target = await cdp.send('Target.createTarget', { url: 'about:blank', browserContextId });
+        ({ sessionId } = await cdp.send('Target.attachToTarget', { targetId: target.targetId, flatten: true }));
+        cdp.listeners.set(sessionId, (method, params) => {
+            if (method === 'Runtime.exceptionThrown') {
+                const d = params.exceptionDetails;
+                problems.console.push(`例外：${(d.exception?.description ?? d.text ?? '').split('\n')[0]}`);
+            } else if (method === 'Runtime.consoleAPICalled' && (params.type === 'error' || params.type === 'assert')) {
+                problems.console.push(`console.error：${params.args.map((arg) => arg.value ?? arg.description ?? '').join(' ').split('\n')[0]}`);
+            } else if (method === 'Network.requestWillBeSent') {
+                requests.set(params.requestId, params.request.url);
+            } else if (method === 'Network.responseReceived' && params.response.status >= 400) {
+                problems.requests.push(`${params.response.status} ${new URL(params.response.url).pathname}`);
+            } else if (method === 'Network.loadingFailed' && !params.blockedReason && !params.canceled) {
+                const url = requests.get(params.requestId) ?? '';
+                if (url.startsWith(baseUrl)) problems.requests.push(`${params.errorText} ${new URL(url).pathname}`);
+            } else if (method === 'Page.loadEventFired') {
+                loaded = true;
+            }
+        });
+        for (const [method, params] of [
+            ['Page.enable', {}], ['Runtime.enable', {}], ['Network.enable', {}], ['Network.setCacheDisabled', { cacheDisabled: true }],
+            ['Network.setBlockedURLs', { urls: ['https://*', 'wss://*'] }],
+            ['Emulation.setDeviceMetricsOverride', { width: SIZES.portrait.width, height: SIZES.portrait.height, deviceScaleFactor: 2, mobile: true }]
+        ]) await cdp.send(method, params, sessionId);
+
+        await open('/');
+        take(phase);
+        // page.js は読み込みの最後で #filters の hidden を外す。途中で止まると隠れたまま
+        const filtersVisible = await evaluate(`(() => { const el = document.querySelector('#filters'); return Boolean(el) && !el.hidden && el.getClientRects().length > 0; })()`);
+        if (!filtersVisible) issues.push(issue(phase, 'missing', '#filters（検索と絞り込みの欄）が見えていない（page.js が途中で止まった可能性）'));
+        const settingsOpened = await evaluate(`(() => { const open = document.querySelector('#settings-open'); if (!open) return false; open.click(); const dialog = document.querySelector('#settings-dialog'); const ok = Boolean(dialog?.open); dialog?.close(); return ok; })()`);
+        if (!settingsOpened) issues.push(issue(phase, 'missing', '#settings-open を押しても、設定のダイアログ（#settings-dialog）が開かない'));
+        take(phase);
+
+        phase = 'feedback';
+        await open('/feedback/');
+        const hasForm = await evaluate("Boolean(document.querySelector('#feedback-form'))");
+        if (!hasForm) issues.push(issue(phase, 'missing', 'feedback/ に送信のフォーム（#feedback-form）がない'));
+        take(phase);
+    } catch (error) {
+        issues.push(issue(phase, 'load', error.message.split('\n')[0]));
+        take(phase);
+    } finally {
+        if (sessionId) cdp.listeners.delete(sessionId);
+        await cdp.send('Target.disposeBrowserContext', { browserContextId }).catch(() => {});
+    }
+    return { game: PORTAL_GAME, size: 'portrait', orientation: 'portrait', infoOnly: false, status: resultStatus(issues), issues, audio: null, found: {}, shots: [], ms: Date.now() - started };
+}
+
 // Chrome を起動してつなぐ。起動待ち（launchChrome の 10 秒）に間に合わないことが、CI で時々ある（#99）ので、
 // 「起動しませんでした」と「つなげませんでした」のときだけ、ポートを取り直して数回やり直す
 const LAUNCH_ATTEMPTS = 3;
@@ -617,7 +706,7 @@ async function main() {
     const unknown = options.games.filter((game) => !all.includes(game));
     if (unknown.length > 0) throw new Error(`ゲームがありません: ${unknown.join(', ')}`);
     const games = shardGames(options.games.length > 0 ? options.games : all, options.shard);
-    const tasks = games.flatMap((game) => {
+    const tasks = options.portalOnly ? [] : games.flatMap((game) => {
         const config = gameConfig(game);
         return sizeNames(options.sizes, config.primary).map((size) => ({ config, size, infoOnly: isInfoOnly(size, config.orientation) }));
     });
@@ -645,6 +734,13 @@ async function main() {
             }
         };
         await Promise.all(Array.from({ length: Math.min(options.jobs, tasks.length) }, worker));
+        // 一覧ページは1回だけ（分けて流すときは1つ目で）。ゲームを指定したときは、手元の確認なので省く
+        if (site && (options.portalOnly || (options.games.length === 0 && (!options.shard || options.shard.index === 1)))) {
+            const result = await checkPortal(cdp, baseUrl, { timeout: options.timeout });
+            results.push(result);
+            const reasons = result.issues.filter((item) => item.level === 'fail').map((item) => item.message);
+            console.log(`${{ ok: 'OK  ', fail: 'NG  ' }[result.status] ?? result.status} ${result.game}${reasons.length > 0 ? `：${reasons.join('・')}` : ''}`);
+        }
     } finally {
         await cdp?.close();
         await chrome?.close();

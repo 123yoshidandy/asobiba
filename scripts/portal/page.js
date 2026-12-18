@@ -131,7 +131,7 @@ const renderCandidates = () => {
     }));
     pickPanel.hidden = candidates.length === 0;
 };
-randomButton.addEventListener('click', () => {
+randomButton?.addEventListener('click', () => {
     const shownCards = cards.filter((card) => !card.li.hidden);
     if (shownCards.length === 0) return;
     clearPicked();
@@ -201,7 +201,7 @@ const render = () => {
     // 絞っているあいだは、結果を検索欄のすぐ下（横並びの欄の上）に出す。順番を入れ替えるので、読み上げ・Tab の順も見た目と同じになる
     if (filtered) { if (main.firstElementChild !== results) main.prepend(results); }
     else if (main.lastElementChild !== results) main.append(results);
-    randomButton.disabled = shown === 0;
+    if (randomButton) randomButton.disabled = shown === 0;
     if (picked?.li.hidden) clearPicked();
     // 絞り込みが変わって見えなくなったゲームは、候補から外す（0本になれば候補の欄ごと閉じる）
     if (candidates.some((card) => card.li.hidden)) { candidates = candidates.filter((card) => !card.li.hidden); renderCandidates(); }

@@ -43,7 +43,7 @@ export const issue = (phase, kind, message) => ({ phase, kind, level: KINDS[kind
 
 // 引数を読む。games が空なら全部
 export function parseArgs(argv) {
-    const options = { games: [], sizes: 'phone', out: null, jobs: 4, shard: null, site: null, report: null, timeout: 30000 };
+    const options = { games: [], sizes: 'phone', out: null, jobs: 4, shard: null, site: null, report: null, portalOnly: false, timeout: 30000 };
     for (let i = 0; i < argv.length; i++) {
         const arg = argv[i];
         const value = () => {
@@ -56,6 +56,7 @@ export function parseArgs(argv) {
         else if (arg === '--jobs') options.jobs = Number(value());
         else if (arg === '--site') options.site = value();
         else if (arg === '--report') options.report = value();
+        else if (arg === '--portal-only') options.portalOnly = true;
         else if (arg === '--timeout') options.timeout = Number(value());
         else if (arg === '--shard') {
             const match = value().match(/^(\d+)\/(\d+)$/);
