@@ -15,7 +15,7 @@ const PRECACHE = [
     'js/deck-rules.js', 'js/deck-store.js', 'js/decks.js', 'js/game-controller.js', 'js/game-view.js', 'js/game.js',
     'js/help-pictures.js', 'js/help-tabs/help-tabs.js', 'js/main.js', 'js/motion/motion.js', 'js/music.js',
     'js/netplay/netplay-client.js', 'js/netplay/netplay-client.mjs', 'js/netplay/netplay-lobby.js',
-    'js/netplay/user-stats.js', 'js/online-config.js', 'js/online-controller.js', 'js/pwa.js', 'js/pwa.mjs',
+    'js/netplay/user-stats.js', 'js/online-config.js', 'js/online-extras.js', 'js/pwa.js', 'js/pwa.mjs',
     'js/random.js', 'js/regulation.js', 'js/shared-decks.js', 'js/sound.js', 'js/sound/bgm.js', 'js/sound/effects.js',
     'js/sound/engine.js', 'js/sound/engine.mjs', 'js/sw-core.js', 'js/ui/animator.js', 'js/ui/best-decks.js',
     'js/ui/card-view.js', 'js/ui/deck-screen.js', 'js/ui/game-screen.js', 'js/ui/motifs.js', 'js/ui/press.js',

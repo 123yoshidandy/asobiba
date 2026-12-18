@@ -1,5 +1,5 @@
 /**
- * 起動と画面の切り替え（scene：title / online / lobby / game / decks / editor / best）
+ * 起動と画面の切り替え（scene：title / game / decks / editor / best。オンラインの入口とロビーは共通の NetplayLobby が重ねて出す）
  */
 
 import { DECKS, expandDeck } from './decks.js';
@@ -7,8 +7,9 @@ import { resolveCardId } from './card-data.js';
 import { createDeckStore } from './deck-store.js';
 import { deckProblem, mainEnergyType } from './deck-builder.js';
 import LocalGameController, { loadSavedCpuGame } from './game-controller.js';
-import OnlineGameController, { loadOnlineSession } from './online-controller.js';
-import NetplayClient from './netplay/netplay-client.mjs';
+import { NetplayLobby } from './netplay/netplay-lobby.js';
+import { getServerUrl, GAME } from './online-config.js';
+import { attachOnlineExtras, CPU_STEP_DELAY_MS } from './online-extras.js';
 import { recordResult, currentUser } from './netplay/user-stats.js';
 import * as Motion from './motion/motion.js';
 import GameScreen from './ui/game-screen.js';
@@ -23,8 +24,7 @@ import { preventZoom, registerServiceWorker } from './pwa.mjs';
 
 const $ = id => document.getElementById(id);
 const STORAGE_KEY = 'pokemon-card-game:settings';
-const SCENES = ['title', 'online', 'lobby', 'game', 'decks', 'editor', 'best'];
-const MAX_PLAYERS = 2;
+const SCENES = ['title', 'game', 'decks', 'editor', 'best'];
 
 // 共有デッキ（構築済みデッキを変えた内容と、作った共有デッキ）は、前に受け取ったものを先に使い、起動したらサーバーから取り直す
 loadCachedSharedDecks();
@@ -37,38 +37,31 @@ try {
     // 保存できない環境では何もしない
 }
 let scene = 'title';
-let deckReturnScene = 'title'; // デッキ構築から戻る先（開始画面かロビー）
-let online = null;      // オンライン対戦のコントローラー（部屋に入っている間）
-let matchId = null;     // 表示している対戦
+let matchId = null;     // 表示しているオンライン対戦
 let tryingDeckId = null; // デッキ編集の「CPU と試す」で試しているデッキ
-let wasDisconnected = false; // オンラインで接続が切れていたか（つながり直したときに知らせる）
 let toastTimer = null;
 
 const screen = new GameScreen({
     resultButtons: () => (isOnlineGame()
-        ? [
-            { label: '部屋に戻る', onClick: () => online.backToLobby() },
-            ...(online.isHost() ? [{ label: 'もう一度', primary: true, onClick: () => online.startGame() }] : [])
-        ]
+        ? [{ label: 'もう一度', primary: true, onClick: () => online.rematch() }] // ロビーを出す（ホストが「ゲーム開始」で再戦する）
         : [
             // デッキ編集の「CPU と試す」から始めたなら、編集にすぐ戻れるように
             ...(tryingDeckId ? [{ label: 'デッキ編集', onClick: () => { screen.stop(); deckScreens.openEditor(tryingDeckId); } }] : [{ label: 'ホーム', onClick: () => showTitle() }]),
             { label: '再戦', primary: true, onClick: () => startCpuGame() }
         ]),
     // オンラインでホストでなければ、再戦の案内
-    resultNote: () => (isOnlineGame() && !online.isHost() ? 'ホストが「もう一度」を押すと再戦します' : '')
+    resultNote: () => (isOnlineGame() && !online.controller?.isHost() ? 'ホストが開始すると再戦します' : '')
 });
 
 // ===== 設定 =====
 
 function loadSettings() {
-    const fallback = { deckId: DECKS[0].id, cpuDeckId: '', name: '' };
+    const fallback = { deckId: DECKS[0].id, cpuDeckId: '' };
     try {
         const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}');
         return {
             deckId: typeof saved.deckId === 'string' ? saved.deckId : fallback.deckId,
-            cpuDeckId: typeof saved.cpuDeckId === 'string' ? saved.cpuDeckId : '', // CPU のデッキ（空ならおまかせ）
-            name: typeof saved.name === 'string' ? saved.name : ''
+            cpuDeckId: typeof saved.cpuDeckId === 'string' ? saved.cpuDeckId : '' // CPU のデッキ（空ならおまかせ）
         };
     } catch {
         return fallback;
@@ -118,14 +111,7 @@ const deckScreens = new DeckScreens(deckStore, {
         startCpuGame();
         tryingDeckId = deckId;
     },
-    onBack: () => {
-        if (deckReturnScene === 'lobby' && online?.lobby?.status === 'lobby') {
-            renderLobby(online.lobby);
-            setScene('lobby');
-        } else {
-            showTitle();
-        }
-    }
+    onBack: () => showTitle()
 });
 
 // 最強のデッキ：「このデッキを使う」で自分のデッキに保存し、使うデッキにする
@@ -141,7 +127,6 @@ const bestDecks = new BestDecksScreen(deckStore, {
 });
 
 function openDecks() {
-    deckReturnScene = scene === 'lobby' ? 'lobby' : 'title';
     deckScreens.showList();
 }
 
@@ -262,243 +247,49 @@ function startCpuGame() {
 
 // ===== オンライン対戦 =====
 
-const isOnlineGame = () => online !== null && screen.controller === online;
+// 入口とロビーは共通の画面（NetplayLobby）。ここでは、対戦が始まった・更新された・部屋を出た、の知らせを受けて盤面を出す
+// 対戦中の部屋では、デッキを決める段階で選んでおいたデッキを送る（online-extras.js）
+const isOnlineGame = () => screen.controller?.isOnline === true;
 
-function knownName() {
-    return (loadOnlineSession()?.name ?? settings.name ?? '').trim();
-}
-
-function connectOnline() {
-    if (online) return online;
-    online = new OnlineGameController({ getDeck: () => expandDeck(selectedDeck()) }, {
-        onUpdate: () => { if (isOnlineGame()) screen.render(); },
-        onLobby: lobby => onLobby(lobby),
-        onError: message => (scene === 'game' ? screen.showError(message) : toast(message)),
-        // 切れたときと、つながり直したときに知らせる
-        onConnectionChange: connected => {
-            if (!connected) {
-                wasDisconnected = true;
-                toast('サーバーとの接続が切れました。つなぎ直しています…');
-            } else if (wasDisconnected) {
-                wasDisconnected = false;
-                toast('つながりました');
-            }
-        }
-    });
-    return online;
-}
-
-// invited：招待URLで開いたとき（名前と「参加する」だけにする）。ふだんは参加できる部屋の一覧も取る
-// 部屋はすべて公開で、部屋番号は画面に出さない
-function showOnlineMenu({ invited = false } = {}) {
-    screen.stop();
-    $('online-name').value = knownName();
-    $('online-screen').classList.toggle('invited', invited);
-    $('online-title').textContent = invited ? '招待された部屋に参加' : 'オンライン対戦';
-    setScene('online');
-    if (invited) $('online-name').focus();
-    else loadRooms();
-}
-
-const isInviteShown = () => scene === 'online' && $('online-screen').classList.contains('invited');
-
-function readName() {
-    const name = $('online-name').value.trim();
-    if (!name) {
-        toast('名前を入れてください');
-        return null;
-    }
-    settings.name = name;
-    saveSettings();
-    return name;
-}
-
-async function createRoom() {
-    const name = readName();
-    if (!name) return;
-    try {
-        await connectOnline().createRoom(name);
-    } catch (error) {
-        toast(error.message);
-    }
-}
-
-// 参加できる部屋の一覧（開いたときと「一覧を更新」を押したときだけ取る。続けて取り続けない）
-// 名前は参加者が入れた文字なので textContent で描く。部屋番号は出さない
-async function loadRooms() {
-    const list = $('room-list');
-    const note = text => {
-        const li = document.createElement('li');
-        li.className = 'room-note';
-        li.textContent = text;
-        return li;
-    };
-    const stale = () => scene !== 'online' || isInviteShown(); // 返事を待つ間に、部屋に入った・入口を閉じた
-    list.replaceChildren(note('さがしています…'));
-    $('refresh-rooms').disabled = true;
-    try {
-        const rooms = await connectOnline().listRooms();
-        if (stale()) return;
-        if (!rooms.length) {
-            list.replaceChildren(note('待っている部屋はありません'));
-            return;
-        }
-        list.replaceChildren(...rooms.map(room => {
-            const li = document.createElement('li');
-            const button = document.createElement('button');
-            button.type = 'button';
-            button.className = 'room-row';
-            const host = document.createElement('span');
-            host.className = 'room-host';
-            host.textContent = `${room.hostName} の部屋`;
-            const count = document.createElement('span');
-            count.className = 'room-count';
-            count.textContent = `${room.players}/${room.maxPlayers}人`;
-            const enter = document.createElement('span');
-            enter.className = 'room-enter';
-            enter.textContent = '入る';
-            button.append(host, count, enter);
-            button.addEventListener('click', () => enterListedRoom(room.roomCode));
-            li.append(button);
-            return li;
-        }));
-    } catch (error) {
-        if (!stale()) list.replaceChildren(note(error.message));
-    } finally {
-        $('refresh-rooms').disabled = false;
-    }
-}
-
-// 一覧の部屋に入る。押すまでに始まった・満員になった・消えた部屋なら、一覧を取り直す
-async function enterListedRoom(code) {
-    const name = readName();
-    if (!name) {
-        $('online-name').focus();
-        return;
-    }
-    try {
-        await connectOnline().enterRoom(code, name);
-    } catch (error) {
-        // サーバーに断られたときの知らせは onError が出すので、ここでは通信の失敗だけ知らせる
-        if (!error.fromServer) toast(error.message);
-        if (['already_started', 'room_full', 'room_not_found'].includes(error.code) && scene === 'online') loadRooms();
-    }
-}
-
-// 招待の画面の「参加する」
-function joinRoom() {
-    const name = readName();
-    if (name) joinInvitedRoom(name);
-}
-
-// 招待の部屋に入る。入れなければ（部屋がもうないなど）、いつもの入口に戻す
-async function joinInvitedRoom(name) {
-    try {
-        await connectOnline().joinFromInvite(name);
-    } catch (error) {
-        if (!error.fromServer) toast(error.message);
-        showOnlineMenu();
-    }
-}
-
-function onLobby(lobby) {
-    // 対戦中（playing）と対戦後（ended）は対戦画面。新しい対戦なら画面を作り直す
-    // 接続が切れている人（CPU を除く）を、対戦画面の情報の欄に出す
-    screen.disconnected = new Set(lobby.players.filter(player => !player.connected && !player.isCPU).map(player => player.seat));
-    if (lobby.status !== 'lobby') {
-        if (!isOnlineGame() || lobby.matchId !== matchId) {
-            matchId = lobby.matchId;
-            setScene('game');
-            screen.start(online);
+const online = new NetplayLobby({
+    title: 'ポケモンカードゲーム',
+    game: GAME,
+    serverUrl: getServerUrl(),
+    cpuStepDelayMs: CPU_STEP_DELAY_MS,
+    minPlayers: 2,
+    maxPlayers: 2,
+    onStart: controller => {
+        attachOnlineExtras(controller, { getDeck: () => expandDeck(selectedDeck()) });
+        // 新しい対戦なら画面を作り直す（再接続で同じ対戦に戻ったときは描き直すだけ）
+        const lobbyMatchId = controller.lobby?.matchId;
+        setScene('game');
+        if (!isOnlineGame() || lobbyMatchId !== matchId) {
+            matchId = lobbyMatchId;
+            screen.stop();
+            screen.start(controller);
         } else {
-            setScene('game');
             screen.render();
         }
-        return;
+    },
+    onUpdate: () => { if (isOnlineGame()) screen.render(); },
+    onPending: () => { if (isOnlineGame()) screen.render(); }, // 操作を送ってから返事が届くまで、二重に送らない
+    // 接続が切れている人（CPU を除く）を、対戦画面の情報の欄に出す
+    onLobby: lobby => {
+        screen.disconnected = new Set(lobby.players.filter(player => !player.connected && !player.isCPU).map(player => player.seat));
+        if (isOnlineGame()) screen.render();
+    },
+    onError: message => (scene === 'game' ? screen.showError(message) : toast(message)),
+    onExit: () => {
+        matchId = null;
+        showTitle();
     }
-    // 対戦の画面からロビーへ戻ったとき（だれかが「部屋に戻る」を押した）は知らせる
-    if (isOnlineGame() && scene === 'game') toast('部屋に戻りました');
-    if (isOnlineGame()) screen.stop();
-    renderLobby(lobby);
-    setScene('lobby');
-}
-
-function renderLobby(lobby) {
-    const isHost = online.isHost();
-    $('lobby-players').innerHTML = lobby.players.map(player => {
-        const badges = [
-            player.seat === lobby.hostSeat ? '<span class="badge">ホスト</span>' : '',
-            player.seat === lobby.seat ? '<span class="badge">あなた</span>' : '',
-            player.isCPU ? '<span class="badge">CPU</span>' : '',
-            player.connected ? '' : '<span class="badge badge-muted">切断中</span>'
-        ].join('');
-        const remove = isHost && player.isCPU ? `<button type="button" class="btn btn-secondary btn-small" data-remove-cpu="${player.seat}">外す</button>` : '';
-        return `<li><span class="lobby-name ${player.connected ? '' : 'offline'}">${escapeHtml(player.name)}</span>${badges}${remove}</li>`;
-    }).join('');
-    document.querySelectorAll('#lobby-screen .host-only').forEach(element => { element.hidden = !isHost; });
-    $('guest-note').hidden = isHost;
-    $('add-cpu').disabled = lobby.players.length >= MAX_PLAYERS;
-    // 人間が足りないときは始められない（CPU は人数合わせ。人間1人＋CPU では始めない。サーバーも need_humans で断る）
-    const humans = lobby.players.filter(player => !player.isCPU && !player.left).length;
-    const needHumans = humans < (lobby.minHumans ?? 2);
-    $('start-online').disabled = lobby.players.length < MAX_PLAYERS || needHumans;
-    let needNote = $('need-humans');
-    if (!needNote) {
-        needNote = document.createElement('p');
-        needNote.id = 'need-humans';
-        needNote.className = 'note';
-        needNote.textContent = 'ほかの人が入るまで始められません（CPU は数合わせです）';
-        $('guest-note').before(needNote);
-    }
-    needNote.hidden = !isHost || !needHumans;
-    renderDeckSelect();
-}
-
-function escapeHtml(text) {
-    return String(text).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-}
-
-// 招待URLを送る。URL には部屋番号が入るが、文字では出さない
-async function shareInvite() {
-    if (!online?.lobby) return;
-    const url = online.inviteUrl(); // 接続先の指定 ?server= は共通部品が引き継ぐ
-    const text = 'ポケモンカードゲームで対戦しよう！';
-    try {
-        if (navigator.share) {
-            await navigator.share({ title: 'ポケモンカードゲーム', text, url });
-        } else {
-            await navigator.clipboard.writeText(url);
-            toast('招待URLをコピーしました');
-        }
-    } catch (error) {
-        if (error?.name === 'AbortError') return; // 共有をやめたとき
-        // コピーできなければ、このページの URL を招待URLにする（アドレスバーから送ってもらう）
-        online.showRoomInUrl();
-        toast('コピーできませんでした。このページのURLを送ると、この部屋に招待できます');
-    }
-}
-
-// 部屋を出る（対戦中なら、自分の番は CPU が代わりに打つ）
-function leaveOnline() {
-    online?.leave();
-    online = null;
-    matchId = null;
-    showTitle();
-}
-
-function clearInviteUrl() {
-    const url = new URL(location.href);
-    url.searchParams.delete('room');
-    history.replaceState(null, '', url);
-}
+});
 
 // ===== 入力 =====
 
 document.addEventListener('click', event => {
     if (event.target.closest('[data-open-deck-picker]')) openDeckPicker();
     if (event.target.closest('[data-open-cpu-deck-picker]')) openCpuDeckPicker();
-    const removeCpu = event.target.closest('[data-remove-cpu]');
-    if (removeCpu) online?.removeCpu(Number(removeCpu.dataset.removeCpu));
 });
 $('resume-cpu').addEventListener('click', () => {
     tryingDeckId = null;
@@ -508,25 +299,14 @@ $('start-cpu').addEventListener('click', () => {
     tryingDeckId = null;
     startCpuGame();
 });
-$('open-online').addEventListener('click', () => showOnlineMenu());
+$('open-online').hidden = !online.available; // 配備先がなければ、公開したページでは出さない
+$('open-online').addEventListener('click', () => online.open());
 $('open-decks').addEventListener('click', openDecks);
 ['deck-picker', 'confirm'].forEach(id => closeOnBackdrop($(id)));
-$('create-room').addEventListener('click', createRoom);
-$('join-room').addEventListener('click', joinRoom);
-$('refresh-rooms').addEventListener('click', loadRooms);
-$('online-name').addEventListener('keydown', event => { if (event.key === 'Enter' && isInviteShown()) joinRoom(); });
-$('online-back').addEventListener('click', () => {
-    if (isInviteShown()) clearInviteUrl();
-    showTitle();
-});
-$('share-invite').addEventListener('click', shareInvite);
-$('add-cpu').addEventListener('click', () => online?.addCpu());
-$('start-online').addEventListener('click', () => online?.startGame());
-$('leave-room').addEventListener('click', leaveOnline);
 // 対戦の途中なら、降参するかを確かめる（降参すると決着のダイアログが出て、そこからホームや部屋に戻る）
 $('go-home').addEventListener('click', () => {
     const view = screen.view;
-    if (!view || view.phase === 'end' || view.viewerId === null || view.viewerId === undefined) return isOnlineGame() ? leaveOnline() : showTitle();
+    if (!view || view.phase === 'end' || view.viewerId === null || view.viewerId === undefined) return isOnlineGame() ? online.confirmLeave() : showTitle();
     showConfirm($('confirm'), { title: '降参しますか？', yesLabel: '降参する', onYes: () => screen.send({ type: 'concede' }) });
 });
 ['open-rules', 'open-rules-game'].forEach(id => $(id).addEventListener('click', () => $('rules').showModal()));
@@ -559,22 +339,8 @@ async function boot() {
     Motion.onSpeedChange(applyScale);
     showTitle();
     fetchSharedDecks().then(() => { if (scene === 'title') renderDeckSelect(); }, () => {});
-    // 招待のURL（?room=部屋番号）で開いたら、その部屋に参加する
-    const roomCode = NetplayClient.inviteRoomCode();
-    if (roomCode) {
-        showOnlineMenu({ invited: true });
-        if (knownName()) await joinInvitedRoom(knownName());
-        return;
-    }
-    // 前回入っていた部屋があれば戻る
-    if (loadOnlineSession()) {
-        try {
-            await connectOnline().resume();
-        } catch {
-            online?.leave();
-            online = null;
-        }
-    }
+    // 招待のURL（?room=部屋番号）か前回入っていた部屋があれば、その部屋に入る（共通の NetplayLobby）
+    await online.boot();
 }
 
 boot();
@@ -583,4 +349,4 @@ boot();
 registerServiceWorker();
 
 // 確認用：画面の外からゲームを触れるようにする
-window.__app = { get scene() { return scene; }, get online() { return online; }, screen, startCpuGame };
+window.__app = { get scene() { return scene; }, online, screen, startCpuGame };

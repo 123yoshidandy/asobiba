@@ -104,6 +104,26 @@ describe('オンライン対戦', () => {
         expect(viewOf(a).phase).toBe('end');
     });
 
+    it('切断したまま戻らない席は、猶予のあと残った人が CPU に替えられ（共通の画面の通知）、その席を CPU が代わりに打って決着まで進む', async () => {
+        const { server, a, b } = await startRoom();
+        await command(a, { type: 'deck', cards: DECK_A });
+        await b.disconnect();
+        const grace = a.last('lobby').disconnectGraceMs;
+        await a.send('takeoverSeat', { seat: 1 });
+        expect(a.last('error').code).toBe('takeover_too_early');
+
+        server.clock.now += grace;
+        await a.send('takeoverSeat', { seat: 1 });
+        expect(a.last('lobby').players[1].left).toBe(true);
+        // b はデッキを決めないまま抜けたので、CPU が代わりに決めて準備が進む
+        expect(viewOf(a).decksSubmitted).toEqual([true, true]);
+        expect(viewOf(a).players[1].isCPU).toBe(true);
+        for (let i = 0; i < 2000 && viewOf(a).phase !== 'end'; i++) {
+            if (!(await stepHuman(a))) break;
+        }
+        expect(viewOf(a).phase).toBe('end');
+    });
+
     it('CPU を足しても、人間1人では始められない（オンラインは人間同士。CPU は人数合わせ）', async () => {
         const server = createTestServer(game);
         const [a] = await server.createRoom(['あお']);
