@@ -7,14 +7,17 @@
  *   天ぷら・刺身はそろう見込み（残りの番の数と、手札の同じ札）、餃子は増える点、にぎりはわさびの有無、
  *   わさびはあとでにぎりを載せられる見込み、巻き寿司はほかの人との差で順位が上がるか、プリンは最後の順位、
  *   箸は残りの番が多いほど高く見る。2枚目も十分に高ければ、箸で2枚取る
- * つよい：ふつうの見積もりから迷いをなくす
+ * つよい：ふつうの見積もりから迷いをなくし、手札を渡す次の人の得も見る。2人のときは、さらに先読みする：
+ *   相手が今持っている手札は、自分が前の番に渡した手札なので、わかる（渡した手札の記憶は seenHands。自分が見た手札と、表にした札だけから決まる）。
+ *   自分の札ごとに、相手の取り方（見積もりの高い札ほど選びやすい）を何通りか試し、そのあとは双方が見積もりの一番よい札を取り続けて、
+ *   ラウンドの終わりの点差（プリンの見込みを含む）が一番よい札を選ぶ。最初の番など、相手の手札がわからないときは、見積もりだけで選ぶ
  * やさしい：ほとんど手札から無作為に取る（箸も無作為）。ときどき（約15%）だけ、ふつうと同じ手を打つ
  */
 
 import { createRandom } from './random.js';
 import { createGameView } from './game-view.js';
 import { CARDS } from './cards.js';
-import { makiScores, makiIcons, puddingScores, countOf } from './scoring.js';
+import { makiScores, makiIcons, puddingScores, countOf, scoreRound } from './scoring.js';
 import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
 
 export { CPU_LEVELS };
@@ -23,8 +26,11 @@ export { CPU_LEVELS };
 export const normalizeLevel = createNormalizeLevel();
 // やさしいが、ふつうと同じ手を打つ割合（残りは手札から無作為）
 const EASY_SENSIBLE = 0.15;
-// つよいが、次の人への値打ちをどれだけ見るか
-const DENY = 0.7;
+// つよいが、次の人への値打ちをどれだけ見るか。2人のとき（DENY）は、渡した手札から相手が取れる一番よい札の値打ち。3人以上（DENY_NEXT）は、その札自体の値打ち
+const DENY = 0.6;
+const DENY_NEXT = 0.7;
+// 先読みで、相手が札を選ぶ確率の鋭さ（小さいほど、見積もりの一番高い札に絞る）
+const OPPONENT_TEMP = 1.5;
 const DUMPLING = [0, 1, 3, 6, 10, 15];
 
 const cpuRandom = (game, seat) => createRandom((game.cpuSalt ^ Math.imul(game.commands.length + 1, 0x9E3779B1) ^ Math.imul(seat + 1, 0x85EBCA6B)) >>> 0);
@@ -99,6 +105,32 @@ export function cardValue(view, tableau, card, future, hand) {
     }
 }
 
+// ---- 渡した手札の記憶（2人のとき） ----
+// 2人のとき、相手が今持っている手札は、自分が前の番に渡した手札（前の番の手札から、取った札を除いたもの）。
+// 自分が見た手札と、全員の取った札（表にしたあとは公開）だけから決まるので、ほかの人の手札をのぞくことにはならない
+const seenHands = new WeakMap();
+
+function remember(game, seat, view, hand) {
+    if (!seenHands.has(game)) seenHands.set(game, new Map());
+    seenHands.get(game).set(`${seat}:${view.round}:${view.turn}`, [...hand]);
+}
+
+// 相手が今持っている手札。わからなければ null（最初の番、途中から CPU が引き継いだときなど）
+export function passedHand(game, seat, view) {
+    const prev = seenHands.get(game)?.get(`${seat}:${view.round}:${view.turn - 1}`);
+    const reveal = view.events.find(e => e.type === 'reveal' && e.round === view.round && e.turn === view.turn - 1);
+    if (!prev || !reveal) return null;
+    const shown = reveal.cards[seat];
+    const rest = [...prev];
+    for (const card of shown) {
+        const i = rest.indexOf(card);
+        if (i < 0) return null;
+        rest.splice(i, 1);
+    }
+    if (shown.length === 2) rest.push('chopsticks'); // 使った箸は手札に戻って、次の人へ渡る
+    return rest.length === view.players[seat].hand.length ? rest : null;
+}
+
 // ---- 手を選ぶ ----
 
 export function chooseCommand(game, seat, level = game.players[seat].cpuLevel ?? 'normal') {
@@ -108,6 +140,7 @@ export function chooseCommand(game, seat, level = game.players[seat].cpuLevel ??
     if (view.phase !== 'pick' || me.picked) return null;
     const rand = cpuRandom(game, seat);
     const hand = me.hand;
+    remember(game, seat, view, hand);
     const kinds = [...new Set(hand)];
     if (level === 'easy') {
         // ほとんど手札から無作為に取る（箸も無作為）。ときどきだけ、ふつうと同じ手を打つ
@@ -130,11 +163,21 @@ export function chooseCommand(game, seat, level = game.players[seat].cpuLevel ??
     };
     // つよい：手札を渡す次の人にとっての値打ちも見て、相手に渡したくない札を先に取る（取らずに渡すと相手が得をする札）
     const next = view.players[(seat + 1) % view.players.length];
-    const deny = (c) => level !== 'strong' || /^maki|^pudding$/.test(c) ? 0
-        : DENY * Math.max(0, cardValue(view, next.tableau, c, future, without(hand, c)));
+    const oppBest = (list) => Math.max(0, ...[...new Set(list)].map(k => cardValue(view, next.tableau, k, list.length - 1, without(list, k))));
+    const deny = (c) => {
+        if (level !== 'strong') return 0;
+        // 2人：渡した手札から相手が取れる一番よい札の値打ちを引く（取らずに渡すと、その分だけ相手が得をする）
+        if (view.players.length === 2) return -DENY * oppBest(without(hand, c));
+        // 3人以上：取らずに渡すと相手が得をする札を先に取る
+        return /^maki|^pudding$/.test(c) ? 0 : DENY_NEXT * Math.max(0, cardValue(view, next.tableau, c, future, without(hand, c)));
+    };
     const scored = kinds.map(c => ({ c, v: cardValue(view, me.tableau, c, future, without(hand, c)) + deny(c) + rand() * noise }))
         .sort((a, b) => b.v - a.v);
-    const first = scored[0].c;
+    let first = scored[0].c;
+    if (level === 'strong' && view.players.length === 2) {
+        const passed = passedHand(game, seat, view);
+        if (passed) first = lookaheadPick(view, hand, passed);
+    }
     const command = { type: 'pick', card: first };
     if (view.canUseChopsticks) {
         // 1枚目を置いたあとの場で、2枚目を選び直す。箸を手放す分（あとで使える見込み）より得なら使う
@@ -146,6 +189,70 @@ export function chooseCommand(game, seat, level = game.players[seat].cpuLevel ??
         if (second && second.v >= 2.5 && second.v > keepValue) command.second = second.c;
     }
     return command;
+}
+
+// ---- 先読み（2人） ----
+const without0 = (list, card) => { const rest = [...list]; rest.splice(rest.indexOf(card), 1); return rest; };
+
+function simView(round, tabs, puds, k) {
+    return { you: k, round, players: tabs.map((tab, id) => ({ id, tableau: tab, puddings: puds[id] })) };
+}
+
+function greedyPick(round, tabs, puds, k, hand) {
+    const v = simView(round, tabs, puds, k);
+    let best = null;
+    for (const c of new Set(hand)) {
+        const val = cardValue(v, tabs[k], c, hand.length - 1, without0(hand, c));
+        if (!best || val > best.val) best = { c, val };
+    }
+    return best.c;
+}
+
+function endDiff(round, tabs, puds) {
+    const s = scoreRound(tabs);
+    const counts = tabs.map((tab, i) => puds[i] + countOf(tab, "pudding"));
+    const ps = puddingScores(counts);
+    const w = 0.4 + 0.5 * (round / 3);
+    return s[0].total - s[1].total + (ps[0] - ps[1]) * w;
+}
+
+// 自分が a、相手が b を取ったあと、お互いに見積もりの一番よい札を取り続けて、ラウンドの終わりの点差を返す
+function rollout(round, tabs0, puds, X, Y, a, b) {
+    let tabs = tabs0.map(t => t.map(c => ({ ...c })));
+    let hx = X, hy = Y;
+    let ca = a, cb = b;
+    for (;;) {
+        tabs[0] = addCard(tabs[0], ca);
+        tabs[1] = addCard(tabs[1], cb);
+        const nx = without0(hy, cb);
+        const ny = without0(hx, ca);
+        hx = nx; hy = ny;
+        if (hx.length === 0) break;
+        if (hx.length === 1) { tabs[0] = addCard(tabs[0], hx[0]); tabs[1] = addCard(tabs[1], hy[0]); break; }
+        ca = greedyPick(round, tabs, puds, 0, hx);
+        cb = greedyPick(round, tabs, puds, 1, hy);
+    }
+    return endDiff(round, tabs, puds);
+}
+
+export function lookaheadPick(view, X, Y) {
+    const me = view.players[view.you];
+    const opp = view.players[1 - view.you];
+    const tabs = [me.tableau, opp.tableau];
+    const puds = [me.puddings, opp.puddings];
+    const vo = simView(view.round, [opp.tableau, me.tableau], [opp.puddings, me.puddings], 0);
+    const oppVals = [...new Set(Y)].map(c => ({ c, v: cardValue(vo, opp.tableau, c, Y.length - 1, without0(Y, c)) }));
+    const temp = OPPONENT_TEMP;
+    const top = Math.max(...oppVals.map(o => o.v));
+    const wsum = oppVals.reduce((s, o) => s + Math.exp((o.v - top) / temp), 0);
+    oppVals.forEach(o => { o.w = Math.exp((o.v - top) / temp) / wsum; });
+    let best = null;
+    for (const a of new Set(X)) {
+        let ev = 0;
+        for (const o of oppVals) if (o.w > 0.01) ev += o.w * rollout(view.round, tabs, puds, X, Y, a, o.c);
+        if (!best || ev > best.ev) best = { a, ev };
+    }
+    return best.a;
 }
 
 // ---- ヒント ----
