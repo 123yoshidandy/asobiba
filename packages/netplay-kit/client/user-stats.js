@@ -134,7 +134,8 @@ export function recordResult({ game, id, outcome = null, name = currentUser() })
 
 let flushing = null;
 
-// 待ち行列を送る。届いた（200）・形が違うと断られた（4xx）ものは消し、送れなかったものは残す
+// 待ち行列を送る。届いた（200）・形が違うと断られた（400・422 など）ものは消し、送れなかったもの（つながらない・5xx・429・
+// 403・404。送り先の URL が古い・経路が変わったときの失敗で、結果の形のせいではない）は残して次の機会に送る
 // 送り終えた数を返す。同時に呼ばれたら、前の送信を待つ
 export function flushResults({ fetchImpl = globalThis.fetch, url = resolveStatsUrl() } = {}) {
     if (flushing) return flushing;
@@ -153,7 +154,7 @@ export function flushResults({ fetchImpl = globalThis.fetch, url = resolveStatsU
             } catch {
                 break; // つながらなければ、残りも次の機会に送る
             }
-            if (status >= 500 || status === 429) break;
+            if (status >= 500 || status === 429 || status === 403 || status === 404) break;
             writeQueue(readQueue().filter(entry => !(entry.id === result.id && entry.game === result.game && entry.name === result.name)));
             if (status >= 200 && status < 300) sent++;
         }

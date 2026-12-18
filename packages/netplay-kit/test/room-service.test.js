@@ -90,6 +90,15 @@ describe('部屋の作成と参加', () => {
         await expect(bad.handle('c1', { action: 'create', name: 'A' })).rejects.toThrow(/start/);
     });
 
+    it('知らない名前のゲームの定義は覚えず、読めた定義は覚える', async () => {
+        const cache = new Map();
+        const svc = new RoomService({ loadGame: (name) => (name === 'race' ? raceGame : null), defaultGame: 'race', store: new MemoryStore(), send: async () => {}, definitionCache: cache });
+        expect(await svc.definitionOf('nothing')).toBeNull();
+        expect(cache.has('nothing')).toBe(false);
+        expect(await svc.definitionOf('race')).toBeTruthy();
+        expect(cache.has('race')).toBe(true);
+    });
+
     it('部屋に入っていない接続の操作は not_member で断る', async () => {
         const server = createTestServer(raceGame);
         const x = server.connect();

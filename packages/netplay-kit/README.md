@@ -1,6 +1,6 @@
 # netplay-kit
 
-web-games のオンライン対戦のあるゲームに共通の、オンライン対戦の部屋の仕組み（版は `package.json` の `version`、今は 1.23.1）。全体の構成と決まりは [docs/online.md](../../docs/online.md)。この README は、部品そのものの仕様（ゲームの定義・`ctx`・メッセージ・NetplayClient・同期）を書く。
+web-games のオンライン対戦のあるゲームに共通の、オンライン対戦の部屋の仕組み（版は `package.json` の `version`、今は 1.23.2）。全体の構成と決まりは [docs/online.md](../../docs/online.md)。この README は、部品そのものの仕様（ゲームの定義・`ctx`・メッセージ・NetplayClient・同期）を書く。
 
 - 部屋の作成・参加・再接続・退出・ホストの引き継ぎ・開始・再戦・CPU・スタンプ・接続の生存確認を、ゲームに共通の部品として持つ
 - ゲームの中身は「ゲームの定義」として外から差し込む（共通部品からゲームのコードは import しない）
@@ -98,7 +98,7 @@ export default {
     canStart: (lobby) => lobby.players.every(p => p.connected) ? null : '全員そろってから開始してください',
 
     isOver: (game) => game.phase === 'end',      // true になったら status を 'ended' にする
-    carryOver: (game, carry) => ({ wins }),      // 対戦が終わったとき、次の対戦に残すもの（通算の勝ち数など）
+    carryOver: (game, carry) => ({ wins }),      // 対戦が終わったとき、次の対戦に残すもの（通算の勝ち数など）。席の番号の配列で持つと、対戦後に人が抜けて席が詰まったとき別の席に付くので、参加者の id（`players[].id`）をキーにして持つ
     // 省略可（1.13.0）：利用者ごとの記録に使う結果。{ winners: [席] } / { ranks: [席ごとの順位] } / { draw: true } /
     // { coop: true, won } / null（回数だけ）。省くと game.result.standings・ranking・winners・winner から取り出す（下の「利用者ごとの記録」）
     result: (game, room) => ({ winners: game.winners }),
@@ -598,3 +598,4 @@ expect(server.store.writes).toBe(...);              // 保存・読み込みの�
 
 `chrome.close()` は Chrome の終了を待ち（5秒で止まらなければ SIGKILL。`launchChrome({ killTimeout })` で変えられる）、一時的なユーザーデータのディレクトリを消す。`finally` で必ず呼ぶ。close を呼ばずに node が終わったとき（`process.exit`・未処理の例外）も、起動した Chrome を止める。ただし Ctrl+C などのシグナルで止めたときは残ることがあるので、`pgrep -fl 'remote-debugging-port=<番号>'` で確かめる。`port`（既定 9333）がすでに使われていると、残った Chrome につながらないよう、エラーにする。同時に動かす試験では、別々の `port` を渡す。
 - 1.23.0（続き）：対戦の途中で抜けた席（`players[].left`。切断から CPU に替えた席を含む）は、対戦の記録（回数・勝ち負け・順位・相手ごとの記録）を付けず、残った人の相手ごとの記録にも入れない（サーバーの `matchRecord` のみ。通信の形・画面は変えない。ゲームへの同期は要らない）
+- 1.23.2：画面：保存した参加情報（localStorage。ゲームごと・共有とも）に保存した時刻 `savedAt` を付け、2日（サーバーの部屋の期限と同じ）を過ぎたものは読まずに消す（番号が使い回された他人の部屋に、古い参加情報で入らないため。時刻のない古い保存はそのまま使う）。部屋にいる間は、1時間ごとに時刻を新しくする。サーバー：知らない名前・読み込めなかった名前のゲームの定義を、キャッシュに覚えない。画面：記録の送信（`flushResults`）は、送り先の URL が違うときの 403・404 を、形が違うという断りとみなさず、待ち行列に残す（400・422 などは今までどおり消す）。README：`carryOver` は席の番号でなく参加者の id で持つよう明記。ゲームへの同期が要る

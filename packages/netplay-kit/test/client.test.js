@@ -670,3 +670,52 @@ describe('NetplayClient：接続が切れているときの退出（leave）', (
         await dev.close();
     });
 });
+
+describe('NetplayClient：保存した参加情報の期限（2日）', () => {
+    const DAY = 24 * 60 * 60 * 1000;
+    const saved = globalThis.localStorage;
+    let store;
+    beforeAll(() => {
+        store = new Map();
+        globalThis.localStorage = {
+            getItem: (key) => (store.has(key) ? store.get(key) : null),
+            setItem: (key, value) => store.set(key, String(value)),
+            removeItem: (key) => store.delete(key)
+        };
+    });
+    afterAll(() => {
+        if (saved === undefined) delete globalThis.localStorage;
+        else globalThis.localStorage = saved;
+    });
+    const client = (key) => new NetplayClient({ serverUrl: 'ws://localhost:1?game=x', storageKey: key, game: 'x' });
+    const put = (key, extra) => store.set(key, JSON.stringify({ roomCode: '1234', token: 't', seat: 0, name: 'あお', ...extra }));
+
+    it('2日を過ぎた参加情報は読まずに消す', () => {
+        put('k.old', { savedAt: Date.now() - 3 * DAY });
+        expect(client('k.old').session).toBeNull();
+        expect(store.has('k.old')).toBe(false);
+    });
+
+    it('2日以内のものと、時刻のない古い保存はそのまま使う', () => {
+        put('k.fresh', { savedAt: Date.now() - DAY });
+        put('k.legacy', {});
+        expect(client('k.fresh').session?.token).toBe('t');
+        expect(client('k.legacy').session?.token).toBe('t');
+    });
+
+    it('保存すると時刻が付き、共有の参加情報も期限を過ぎたら読まない', () => {
+        const net = client('k.save');
+        net.saveSession({ roomCode: '1234', token: 't', seat: 0 });
+        expect(JSON.parse(store.get('k.save')).savedAt).toBeGreaterThan(Date.now() - 1000);
+        store.set('netplay.session.5678', JSON.stringify({ roomCode: '5678', token: 'u', savedAt: Date.now() - 3 * DAY }));
+        expect(net.loadSharedSession('5678')).toBeNull();
+        expect(store.has('netplay.session.5678')).toBe(false);
+    });
+
+    it('部屋にいる間は、1時間以上経った保存の時刻を新しくする（遊び続けても期限で消えない）', () => {
+        put('k.touch', { savedAt: Date.now() - 1.5 * DAY });
+        const net = client('k.touch');
+        net.touchSession();
+        expect(JSON.parse(store.get('k.touch')).savedAt).toBeGreaterThan(Date.now() - 1000);
+    });
+});

@@ -149,6 +149,11 @@ export class RoomService {
                     if (reserved.length > 0) throw new Error(`ゲームの定義の actions に共通の操作名は使えません: ${reserved.join(', ')}`);
                     if (!historyKinds.has(definition)) historyKinds.set(definition, { player: {}, spectator: {} });
                     return definition;
+                })
+                // 知らない名前・読み込めなかった名前は覚えない（setGame で別の名前を送り続けられても、覚える数が増えない）
+                .then(definition => {
+                    if (!definition) this.definitions.delete(name);
+                    return definition;
                 }));
         }
         return this.definitions.get(name);

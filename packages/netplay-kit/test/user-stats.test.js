@@ -72,6 +72,12 @@ describe('結果の待ち行列', () => {
         expect(flaky.calls[1].body.outcome).toBeNull(); // 知らない結果は回数だけ
         expect(pendingResults().map(r => r.id)).toEqual(['azul-000002', 'azul-000003']);
 
+        // 送り先が違う（403・404）ときは、結果の形のせいではないので残す
+        for (const status of [403, 404]) {
+            expect(await flushResults({ fetchImpl: fakeFetch([status]).fetchImpl, url: 'https://api.example' })).toBe(0);
+            expect(pendingResults().map(r => r.id)).toEqual(['azul-000002', 'azul-000003']);
+        }
+
         const back = fakeFetch([400, 200]);
         expect(await flushResults({ fetchImpl: back.fetchImpl, url: 'https://api.example' })).toBe(1);
         expect(pendingResults()).toEqual([]);

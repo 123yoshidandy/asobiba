@@ -25,6 +25,8 @@
     const LEAVE_ATTEMPT_TIMEOUT_MS = 5000;           // 1回ごとに待つ時間（つなぐ・参加する・退出の返事）
     const LIST_TIMEOUT_MS = 10000;                   // listRooms が一覧の返事を待つ時間
     const DEFAULT_SYNC_IDLE_MS = 10000;              // 部屋にいて lobby・state がこの間届かなければ、版を添えた ping で取りこぼしを確かめる
+    const SESSION_MAX_AGE_MS = 2 * 24 * 60 * 60 * 1000; // 保存した参加情報を使う期限（サーバーの部屋の期限と同じ2日。過ぎたものは読まずに捨てる。番号が使い回された他人の部屋に入らないため）
+    const SESSION_TOUCH_MS = 60 * 60 * 1000;         // 部屋にいる間は、これだけ経つたびに保存した時刻を更新する（遊び続けている部屋の参加情報を期限で捨てないため）
     const SHARED_SESSION_KEY_PREFIX = 'netplay.session.'; // 参加情報は全ゲームで共有する（部屋番号ごと。ゲームを変えたあと、別のゲームの画面でも同じ席に戻れるように）
 
     class NetplayClient {
@@ -534,6 +536,7 @@
             // 部屋のゲームが、この画面のゲームと違う（ホストが変えた）。画面の側で、別のゲームのページへ移る
             const changed = Boolean(this.game) && typeof message.game === 'string' && message.game !== this.game;
             this.lobby = message;
+            this.touchSession();
             this.seat = message.seat;
             this.matchId = message.matchId;
             if (this.session && this.session.seat !== message.seat) {
@@ -655,18 +658,38 @@
 
         // ===== 参加情報の保存 =====
 
+        // 保存した時刻（savedAt）が期限より前のものは、使わずに消す。時刻のない（古い版が保存した）ものは、そのまま使う
+        isExpiredSession(session) {
+            return typeof session?.savedAt === 'number' && Date.now() - session.savedAt > SESSION_MAX_AGE_MS;
+        }
+
         loadSession() {
             try {
-                return JSON.parse(localStorage.getItem(this.storageKey) || 'null');
+                const session = JSON.parse(localStorage.getItem(this.storageKey) || 'null');
+                if (this.isExpiredSession(session)) {
+                    localStorage.removeItem(this.storageKey);
+                    return null;
+                }
+                this.sessionSavedAt = session?.savedAt ?? 0;
+                return session;
             } catch {
                 return null;
+            }
+        }
+
+        // 部屋の状態が届くたびに呼ぶ。保存してから時間が経っていれば、保存した時刻だけを新しくする
+        touchSession() {
+            if (this.session && Date.now() - (this.sessionSavedAt ?? 0) > SESSION_TOUCH_MS) {
+                this.saveSession(this.session);
+                this.saveSharedSession(this.session);
             }
         }
 
         saveSession(session) {
             try {
                 if (session) {
-                    localStorage.setItem(this.storageKey, JSON.stringify(session));
+                    this.sessionSavedAt = Date.now();
+                    localStorage.setItem(this.storageKey, JSON.stringify({ ...session, savedAt: this.sessionSavedAt }));
                 } else {
                     localStorage.removeItem(this.storageKey);
                 }
@@ -687,6 +710,10 @@
         loadSharedSession(roomCode) {
             try {
                 const session = JSON.parse(localStorage.getItem(`${SHARED_SESSION_KEY_PREFIX}${roomCode}`) || 'null');
+                if (this.isExpiredSession(session)) {
+                    localStorage.removeItem(`${SHARED_SESSION_KEY_PREFIX}${roomCode}`);
+                    return null;
+                }
                 return session && typeof session.roomCode === 'string' && typeof session.token === 'string' ? session : null;
             } catch {
                 return null;
@@ -697,7 +724,7 @@
             try {
                 if (session && roomCode) {
                     localStorage.setItem(`${SHARED_SESSION_KEY_PREFIX}${roomCode}`,
-                        JSON.stringify({ ...session, game: this.game || session.game || undefined }));
+                        JSON.stringify({ ...session, game: this.game || session.game || undefined, savedAt: Date.now() }));
                 } else if (roomCode) {
                     localStorage.removeItem(`${SHARED_SESSION_KEY_PREFIX}${roomCode}`);
                 }
