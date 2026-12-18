@@ -16,7 +16,7 @@
 
 import {
     SUITS, JOKER, PLAYERS, DECK,
-    suitOf, rankOf, isFace, facesIn, trickWinner, leadSuitOf
+    suitOf, rankOf, isFace, facesIn, trickWinner, leadSuitOf, legalCards
 } from './game.js';
 import { createGameView } from './game-view.js';
 import { createRandom } from './random.js';
@@ -25,7 +25,7 @@ import { createNormalizeLevel } from './cpu-levels.js';
 export const PROFILES = {
     easy: { sensible: 0.15 }, // 85% はでたらめ（random）、15% はふつう（normal）で選ぶ
     normal: { basic: true, memory: false, blunder: 0.15 },
-    strong: { memory: true, blunder: 0 },
+    strong: { memory: true, blunder: 0, pimc: 20 },
     random: { random: true } // でたらめに選ぶ（強さを測る比較用。選べる強さではない）
 };
 
@@ -199,6 +199,182 @@ function decideBasic(view, random) {
     return lowest(weak.length > 0 ? weak : legal);
 }
 
+// ---- 先読み（見えない手札を何通りか仮に配って、最後まで打ってみる）----
+
+const FACES_TOTAL = 16;
+const WIN_FACES = 9;
+
+// 仮の手札を配る：自分の手札と出た札をのぞいた札を、ほかの人の枚数ぶんだけ配る
+// 持たないとわかっているマークは配らない。関係の相方・わかった関係の条件も守る。守れなければ null
+function dealHands(view, voids, random) {
+    const me = view.you;
+    const trump = view.trump;
+    const ace = `A${trump}`;
+    const gone = new Set([...view.hand, ...view.played]);
+    const pool = DECK.filter(c => !gone.has(c));
+    const need = view.players.map((p, x) => (x === me ? 0 : p.count));
+    const others = [...Array(PLAYERS).keys()].filter(x => x !== me);
+    const canHold = (x, c) => c === JOKER || !voids[x].has(suitOf(c));
+    const hands = Array.from({ length: PLAYERS }, () => []);
+    // 誰かがすでに出した特別な札の持ち主（その人は関係）
+    const playedBy = (card) => [...view.history.flatMap(h => h.plays), ...view.trick].find(p => p.card === card)?.seat;
+    const specials = [JOKER, ace].filter(c => pool.includes(c));
+    const holders = [];
+    for (const c of specials) {
+        let seats = others.filter(x => need[x] > 0 && canHold(x, c));
+        if (view.youKankei) seats = seats.filter(x => x === view.partner);
+        else seats = seats.filter(x => !view.revealed.includes(x) && !holders.includes(x));
+        // もう片方の特別な札を出した人は、この札を持たない
+        const other = c === JOKER ? ace : JOKER;
+        const otherPlayer = playedBy(other);
+        if (otherPlayer !== undefined) seats = seats.filter(x => x !== otherPlayer);
+        if (seats.length === 0) return null;
+        const x = seats[Math.floor(random() * seats.length)];
+        hands[x].push(c);
+        need[x]--;
+        holders.push(x);
+        pool.splice(pool.indexOf(c), 1);
+    }
+    // 残りを、持たないマークをのぞいて配る
+    for (let attempt = 0; attempt < 12; attempt++) {
+        const rest = [...pool];
+        for (let i = rest.length - 1; i > 0; i--) {
+            const j = Math.floor(random() * (i + 1));
+            [rest[i], rest[j]] = [rest[j], rest[i]];
+        }
+        const out = hands.map(h => [...h]);
+        let ok = true;
+        // 制約が強い（持たないマークが多い）人から配る
+        const order = [...others].sort((a, b) => voids[b].size - voids[a].size);
+        for (const x of order) {
+            let want = need[x];
+            for (let i = 0; i < rest.length && want > 0; i++) {
+                if (!canHold(x, rest[i])) continue;
+                out[x].push(rest.splice(i, 1)[0]);
+                i--;
+                want--;
+            }
+            if (want > 0) { ok = false; break; }
+        }
+        if (ok) return out;
+    }
+    return null;
+}
+
+// 先読みの中で、全員の手札がわかっているものとして1枚選ぶ（基本の戦略に近い）
+function rolloutCard(seat, hand, trick, trump, kankei) {
+    const legal = legalCards(hand, trick);
+    if (legal.length === 1) return legal[0];
+    const ally = (x) => kankei.has(seat) === kankei.has(x);
+    const special = (c) => c === JOKER || c === `A${trump}`;
+    const isTrump = (c) => c !== JOKER && suitOf(c) === trump;
+    const lowest = (cards) => cards.reduce((a, b) => (holdCost(b, trump) < holdCost(a, trump) ? b : a));
+    const highest = (cards) => cards.reduce((a, b) => (holdCost(b, trump) > holdCost(a, trump) ? b : a));
+    const plain = legal.filter(c => !special(c) && !isTrump(c));
+    const weak = legal.filter(c => !special(c) && !isFace(c) && !isTrump(c));
+    if (trick.length === 0) {
+        if (kankei.has(seat)) {
+            const trumps = legal.filter(isTrump);
+            if (trumps.length >= 3) return highest(trumps);
+            const aces = legal.filter(c => c !== JOKER && rankOf(c) === 14 && !isTrump(c));
+            if (aces.length > 0) return aces[0];
+        }
+        return lowest(weak.length > 0 ? weak : plain.length > 0 ? plain : legal);
+    }
+    const current = trickWinner(trick, { trump });
+    const table = facesIn(trick.map(t => t.card));
+    const last = trick.length === PLAYERS - 1;
+    if (ally(current)) {
+        const feed = plain.filter(isFace);
+        if (feed.length > 0 && (last || special(trick.find(t => t.seat === current).card))) return highest(feed);
+        return lowest(weak.length > 0 ? weak : legal);
+    }
+    const wins = legal.filter(c => trickWinner([...trick, { seat, card: c }], { trump }) === seat);
+    if (wins.length > 0) {
+        const cheapest = lowest(wins);
+        const cost = holdCost(cheapest, trump);
+        if (cost <= 0.9 ? table > 0 || last : table >= 2 || (last && table >= 1)) return cheapest;
+    }
+    return lowest(weak.length > 0 ? weak : legal);
+}
+
+// ジョーカーで始めるときの、出させるマーク（相手側の点札が多く残るマーク）
+function jokerSuit(seat, hands, kankei) {
+    let best = SUITS[0];
+    let bestScore = -1;
+    for (const suit of SUITS) {
+        let s = 0;
+        hands.forEach((h, x) => {
+            if (kankei.has(x) !== kankei.has(seat)) s += h.filter(c => c !== JOKER && suitOf(c) === suit && isFace(c)).length;
+        });
+        if (s > bestScore) { best = suit; bestScore = s; }
+    }
+    return best;
+}
+
+// 最初に card を出したあと、最後まで打って、自分の側のラウンドの得点（と、点札の差の少しの加点）を返す
+function playOut(view, hands, kankei, faces, first, shape) {
+    const trump = view.trump;
+    const me = view.you;
+    const hs = hands.map(h => [...h]);
+    const taken = [...faces];
+    let trick = view.trick.map(t => ({ ...t }));
+    let play = first;
+    for (;;) {
+        const seat = play.seat;
+        hs[seat].splice(hs[seat].indexOf(play.card), 1);
+        trick.push(play);
+        if (trick.length === PLAYERS) {
+            const winner = trickWinner(trick, { trump });
+            taken[winner] += facesIn(trick.map(t => t.card));
+            trick = [];
+            if (hs[winner].length === 0) break;
+            const card = rolloutCard(winner, hs[winner], trick, trump, kankei);
+            play = card === JOKER ? { seat: winner, card, suit: jokerSuit(winner, hs, kankei) } : { seat: winner, card };
+            continue;
+        }
+        const next = (seat + 1) % PLAYERS;
+        const card = rolloutCard(next, hs[next], trick, trump, kankei);
+        play = { seat: next, card };
+    }
+    const side = [...kankei].reduce((s, x) => s + taken[x], 0);
+    const win = side >= WIN_FACES;
+    const units = (win ? 1 : -1) + (win && side === FACES_TOTAL ? 1 : 0) + (!win && side === 0 ? -3 : 0);
+    const mine = kankei.has(me) ? 3 * units : -2 * units;
+    return mine + shape * (kankei.has(me) ? side - 8 : 8 - side);
+}
+
+function decidePimc(view, random, profile, voids, candidates) {
+    const me = view.you;
+    const trump = view.trump;
+    const ace = `A${trump}`;
+    // これまでに取った点札（席ごと）
+    const faces = Array(PLAYERS).fill(0);
+    view.history.forEach(h => { faces[h.winner] += facesIn(h.plays.map(p => p.card)); });
+    const samples = [];
+    for (let i = 0; i < profile.pimc * 3 && samples.length < profile.pimc; i++) {
+        const dealt = dealHands(view, voids, random);
+        if (!dealt) continue;
+        dealt[me] = [...view.hand];
+        // 関係：ジョーカーと切り札のエースの持ち主（出した人もふくむ）
+        const owner = (card) => [...view.history.flatMap(h => h.plays), ...view.trick].find(p => p.card === card)?.seat ?? dealt.findIndex(h => h.includes(card));
+        samples.push({ hands: dealt, kankei: new Set([owner(JOKER), owner(ace)]) });
+    }
+    if (samples.length === 0) return null;
+    let best = null;
+    for (const cand of candidates) {
+        let total = 0;
+        for (const s of samples) {
+            const first = { seat: me, card: cand.card, ...(cand.suit ? { suit: cand.suit } : {}) };
+            // 自分の手番の前に、すでに出ている札は手札から除かれている。自分の手札は view.hand そのまま
+            total += playOut(view, s.hands, s.kankei, faces, first, profile.shape ?? 1);
+        }
+        const value = total / samples.length - holdCost(cand.card, trump) * 0.01;
+        if (!best || value > best.value) best = { cand, value };
+    }
+    return best.cand;
+}
+
 // 出す札（と、ジョーカーで始めるときのマーク）を決める
 export function decidePlay(view, random, profile = PROFILES.normal) {
     const legal = view.legal;
@@ -215,6 +391,11 @@ export function decidePlay(view, random, profile = PROFILES.normal) {
     const trump = view.trump;
     const ctx = { trump };
     const { unseen, voids } = look(view, profile);
+    if (profile.pimc) {
+        const cands = legal.flatMap(card => (card === JOKER && leading ? SUITS.map(suit => ({ card, suit })) : [{ card }]));
+        const picked = decidePimc(view, random, profile, voids, cands);
+        if (picked) return asPlay(picked.card, picked.suit);
+    }
     const ally = allyOdds(view, voids, profile);
     const trumpsLeft = unseen.filter(c => c !== JOKER && suitOf(c) === trump).length;
     const myTrumps = view.hand.filter(c => c !== JOKER && suitOf(c) === trump).length;
