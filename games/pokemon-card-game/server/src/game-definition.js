@@ -58,6 +58,12 @@ export default {
 
     isOver: (game) => game.phase === 'end',
 
+    // 利用者ごとの記録に使う結果：勝った席か、引き分け（winner は席の番号、引き分けは 'draw'）
+    result: (game) => {
+        if (game.phase !== 'end') return null;
+        return Number.isInteger(game.winner) ? { winners: [game.winner] } : { draw: true };
+    },
+
     cpu: {
         needsStep: (game) => {
             const playerId = actingPlayerId(game);

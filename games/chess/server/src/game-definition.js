@@ -93,6 +93,12 @@ export default {
 
     isOver: (game) => game.isOver(),
 
+    // 利用者ごとの記録に使う結果：勝った席か、引き分け（winner が席でなければ引き分け）
+    result: (game) => {
+        if (!game.isOver()) return null;
+        return Number.isInteger(game.winner) ? { winners: [game.winner] } : { draw: true };
+    },
+
     cpu: {
         needsStep: (game) => isCpuTurn(game),
         // 考えた時間も CPU の時計で使い、人の手番はそのあとから数える

@@ -50,6 +50,9 @@ export default {
 
     isOver: (game) => game.isOver(),
 
+    // 利用者ごとの記録に使う結果：協力ゲームなので、勝ち（村を守った）か負けだけ
+    result: (game) => (game.isOver() ? { coop: true, won: Boolean(game.result.won) } : null),
+
     // CPU の僧の番なら進める
     cpu: {
         needsStep: (game) => isCpuTurn(game),
