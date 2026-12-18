@@ -1,6 +1,6 @@
 # ひとり用のゲームのオンライン（同じ配牌で競う）
 
-いまオンライン対戦のない、ひとり用の24本（ソリティア・パズル・アクション）を、オンラインに広げるための設計。共通部品は `packages/solo-race-kit`（仕様は [その README](../packages/solo-race-kit/README.md)）、最初の1本は `games/game-2048`。部屋の仕組みの全体は [online.md](online.md)。
+ひとり用の24本（ソリティア・パズル・アクション）を、オンラインに広げるための設計と記録（2026-12-18 までに pokemon-ierukana を除く23本が対応済み）。共通部品は `packages/solo-race-kit`（仕様は [その README](../packages/solo-race-kit/README.md)）、最初の1本は `games/game-2048`。部屋の仕組みの全体は [online.md](online.md)。
 
 ## 結論
 
@@ -217,3 +217,14 @@ klondike の ui.js の差分（`beginOnline`・`endOnline`・`isOnline`）を写
   - CPU：つよいほど、同じ時間の終わりの進み（`game.players[i].plan.at(-1).measure.score`）が大きい。`cpu.step` が有限の手で `false` を返す
 - 全体：`npm test -w games/<ゲーム>`、`node scripts/online-e2e.mjs <ゲーム> --finish`、`node scripts/check-games.mjs`、`node scripts/standards.mjs --check`、`node packages/solo-race-kit/scripts/sync.mjs check --all`、`node scripts/server-inputs.mjs --check`、`node --test scripts/server-bundle.test.mjs`
 - 画面：ヘッドレス Chrome で2人（A は `localhost`、B は `127.0.0.1`）。同じ配牌・カウントダウン中は動かせない・手を打つと相手の帯に進みが出る・結果の窓に順位
+
+## 実装後の記録（2026-12-18）
+
+- 対応したのは23本：トランプのソリティア（klondike・freecell・spider・forty-thieves・accordion・pyramid・tripeaks・monte-carlo・calculation・golf-solitaire）、minesweeper・game-2048・video-poker、盤・タイル（mahjong-solitaire・shisen-sho・couple）、得点（match-three・wagashi-match・jigsaw）、アクション（brick-breaker・falling-blocks・snake・pinball）。pokemon-ierukana は、答えの扱いが違うので対象外
+- **差分送り（solo-race-kit 0.2.0）**：adapter に `diffLog: true` を書いたゲームは、サーバーが受け付けた長さ以降の分だけを `{from, add}` で送る（長いときは12000字ずつ）。サーバーは先を飛ばした差分と書き直しを断り、重なった分は受け流す。記録の区切りは `logBoundary` で操作の境目に合わせる。アクション系4本が使う
+- **部屋は DynamoDB の1項目（250KB 上限）**：人数×記録の上限を、これ以下に収める。アクション系の記録は「フレームまたは刻み数＋操作の1文字」の文字列で、3分の記録が 16000〜48000 字（brick-breaker が最大）
+- **再生は決定的でなければならない**：pinball の物理は `Math.sin/cos/hypot` を使うと、エンジンによる末尾1ビットの違いで得点が大きくずれた（7470 と 3010）。足し引き・掛け算・割り算・平方根だけの `exact-math.js` に置き換え、Node（V8）と JavaScriptCore で同じ値になることをテストで固定した。三角関数・`hypot`・`pow` を使うゲームを足すときは同じ注意が要る
+- pinball は、3分の記録の再生に約110ms かかる（受け取るたびに最初から）ので、選べる時間は3分まで
+- golf-solitaire は1ホールだけ（9ホールのラウンドは使わない）。tripeaks の CPU は、上がりを目指す手を打つだけで、得点を伸ばす読みはしない
+- 共通テスト（`testSoloRace`）は、`diffLog` のゲームには差分の検査も自動で試す。CPU の20手のうちに確定するゲームでも落ちない（0.1.2）
+- CPU の手順は、部屋に CPU が複数いると、同じ配牌でソルバーが何度も走る（forty-thieves はテストに約11秒）。シードごとに手順を覚えておく仕組みは、必要になったら足す
