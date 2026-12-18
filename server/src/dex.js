@@ -25,7 +25,7 @@ export const LIMITS = {
     createAttempts: 30,         // 空きの合言葉を探す試行の上限（空きが少なくても書き込みを数十回で打ち切り、409 を返す）
     createsPerDay: 500,         // 全体で1日に作れる図鑑（荒らされてもテーブルが膨らまない）
     writesPerIpPerHour: 1200,   // 1つの IP の1時間の答え・取り込みの塊（速く答えても1分に20匹ほど）
-    writesPerCodePerHour: 100,  // 1つの合言葉の1時間の答え・取り込みの塊（IP を替えても、1つの図鑑を一度に埋められない）
+    writesPerCodePerHour: 600,  // 1つの合言葉の1時間の「新しく置けた」答え・取り込みの塊（先着負けや鍵違いは数えない。IP を替えても、1つの図鑑を一度に埋められない）
     requestChars: 16_000,       // 本文の上限
     sinceOverlapMs: 15_000      // since の少し前から返す（同じ時刻に置かれた答えを取りこぼさない。画面は重ねて足しても同じ）
 };
@@ -109,13 +109,16 @@ export function createDexHandler({
         const hour = new Date(at).toISOString().slice(0, 13);
         return store.claimRate(`DEXRATE#w#${hour}#${ipKeyOf(event, hour)}`, LIMITS.writesPerIpPerHour, Math.floor(at / 1000) + 2 * 3600);
     };
-    // IP ごとの上限に加えて、合言葉ごとの上限も数える（図鑑がない・形が違う合言葉は、呼ぶ前に弾いてある）
-    const claimWriteFor = async (event, at, code) => {
-        if (!(await claimWrite(event, at))) return false;
+    // 合言葉ごとの上限は、「新しく置ける」書き込みだけを数える（答え済みの番号を送り続けても、持ち主の答えを止められない）。
+    // 先着負け・鍵違いなど置けない要求は、IP ごとの上限（claimWrite）だけが数える
+    const claimNewWrite = (at, code) => {
         const hour = new Date(at).toISOString().slice(0, 13);
         return store.claimRate(`DEXRATE#wc#${hour}#${code}`, LIMITS.writesPerCodePerHour, Math.floor(at / 1000) + 2 * 3600);
     };
+    // 次の正時までの分数（上限が戻るまで）
+    const minutesToNextHour = at => Math.max(1, Math.ceil((3600_000 - (at % 3600_000)) / 60_000));
     const tooMany = () => reply(429, { error: '書き込みが多すぎます。しばらくしてからお試しください' });
+    const tooManyForCode = at => reply(429, { error: `この図鑑は、いま書き込みが多すぎます。あと${minutesToNextHour(at)}分ほどしてからお試しください` });
     const expiresOf = at => Math.floor(at / 1000) + DEX_TTL_SECONDS;
     const emptyExpiresOf = at => Math.floor(at / 1000) + DEX_EMPTY_TTL_SECONDS;
 
@@ -171,7 +174,12 @@ export function createDexHandler({
         const name = cleanName(body.name);
         if (!name) return reply(400, { error: `名前を1〜${NAME_MAX}文字で入れてください` });
         const at = now();
-        if (!(await claimWriteFor(event, at, code))) return tooMany();
+        if (!(await claimWrite(event, at))) return tooMany();
+        // 答え済みの番号は、置けないので、合言葉ごとの上限を数えずに答える
+        const current = await store.get(code);
+        const taken = current && current.expiresAt >= Math.floor(at / 1000) ? current.e?.[String(body.no)] : null;
+        if (taken) return reply(200, { ok: false, entry: toEntry(body.no, taken) });
+        if (!(await claimNewWrite(at, code))) return tooManyForCode(at);
         const value = [name, at];
         const result = await store.putAnswer(code, body.no, value, { at, expiresAt: expiresOf(at) });
         if (result === 'ok') return reply(200, { ok: true, entry: toEntry(body.no, value) });
@@ -192,7 +200,8 @@ export function createDexHandler({
         const at = now();
         const parsed = parseImportChunk(body, at);
         if (typeof parsed === 'string') return reply(400, { error: parsed });
-        if (!(await claimWriteFor(event, at, code))) return tooMany();
+        if (!(await claimWrite(event, at))) return tooMany();
+        let claimedCode = false;
         const keyHash = hashKey(body.key);
         // 読んでから、読んだ版（rev）のままなら置く。ほかの書き込みと重なったら、読み直してやり直す
         for (let attempt = 0; attempt < IMPORT_RETRIES; attempt += 1) {
@@ -203,6 +212,10 @@ export function createDexHandler({
             const fresh = parsed.candidates.filter(([no]) => !item.e?.[String(no)]);
             const counts = { added: fresh.length, already: parsed.already + parsed.candidates.length - fresh.length, invalid: parsed.invalid };
             if (fresh.length === 0) return reply(200, { ok: true, ...counts });
+            if (!claimedCode) {
+                if (!(await claimNewWrite(at, code))) return tooManyForCode(at);
+                claimedCode = true;
+            }
             if (await store.putImported(code, fresh, { rev: item.rev ?? 0, keyHash, at, expiresAt: expiresOf(at) })) {
                 return reply(200, { ok: true, ...counts });
             }

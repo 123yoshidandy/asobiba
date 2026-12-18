@@ -126,7 +126,7 @@ test('答えると、期限を最後の書き込みから1年に延ばす（空�
     assert.equal(item.expiresAt, Math.floor(now() / 1000) + DEX_TTL_SECONDS);
 });
 
-test('合言葉ごとの書き込みの上限：IP を替えても超えたら 429、別の合言葉・1時間後は通る', async () => {
+test('合言葉ごとの書き込みの上限：新しく置けた答えだけを数え、超えたら 429（残り分数つき）。別の合言葉・1時間後は通る', async () => {
     const { call, create, advance } = setup();
     const a = (await create('198.51.100.1')).code;
     const b = (await create('198.51.100.2')).code;
@@ -134,15 +134,52 @@ test('合言葉ごとの書き込みの上限：IP を替えても超えたら 4
     LIMITS.writesPerCodePerHour = 3;
     try {
         for (let no = 1; no <= 3; no += 1) assert.equal((await call('POST', '/dex/answer', { body: { code: a, no, name: 'a' }, ip: `192.0.2.${no}` })).statusCode, 200);
-        assert.equal((await call('POST', '/dex/answer', { body: { code: a, no: 4, name: 'a' }, ip: '192.0.2.50' })).statusCode, 429);
+        const over = await call('POST', '/dex/answer', { body: { code: a, no: 4, name: 'a' }, ip: '192.0.2.50' });
+        assert.equal(over.statusCode, 429);
+        assert.match(over.json.error, /あと\d+分/);
         assert.equal((await call('POST', '/dex/answer', { body: { code: b, no: 4, name: 'a' }, ip: '192.0.2.50' })).statusCode, 200);
         advance(3600_000);
         assert.equal((await call('POST', '/dex/answer', { body: { code: a, no: 4, name: 'a' }, ip: '192.0.2.50' })).statusCode, 200);
     } finally {
         LIMITS.writesPerCodePerHour = saved;
     }
-    assert.equal(LIMITS.writesPerCodePerHour, 100);
+    assert.equal(LIMITS.writesPerCodePerHour, 600);
     assert.equal(LIMITS.writesPerIpPerHour, 1200);
+});
+
+test('答え済みの番号を送り続けても、合言葉ごとの上限は減らない（持ち主の新しい答えが通る）。先着負けの返事は変わらない', async () => {
+    const { call, create } = setup();
+    const { code } = await create('198.51.100.1');
+    const saved = LIMITS.writesPerCodePerHour;
+    LIMITS.writesPerCodePerHour = 3;
+    try {
+        assert.equal((await call('POST', '/dex/answer', { body: { code, no: 25, name: 'さとし' }, ip: '192.0.2.1' })).statusCode, 200);
+        for (let i = 0; i < 20; i += 1) {
+            const res = await call('POST', '/dex/answer', { body: { code, no: 25, name: 'いたずら' }, ip: `192.0.2.${10 + i}` });
+            assert.equal(res.statusCode, 200);
+            assert.equal(res.json.ok, false);
+            assert.equal(res.json.entry[1], 'さとし');
+        }
+        for (const no of [1, 2]) assert.equal((await call('POST', '/dex/answer', { body: { code, no, name: 'a' }, ip: '192.0.2.99' })).statusCode, 200);
+        assert.equal((await call('POST', '/dex/answer', { body: { code, no: 3, name: 'a' }, ip: '192.0.2.99' })).statusCode, 429);
+    } finally {
+        LIMITS.writesPerCodePerHour = saved;
+    }
+});
+
+test('IP ごとの上限は、答え済みの番号を送るだけでも数える', async () => {
+    const { call, create } = setup();
+    const { code } = await create('198.51.100.1');
+    const saved = LIMITS.writesPerIpPerHour;
+    LIMITS.writesPerIpPerHour = 3;
+    try {
+        await call('POST', '/dex/answer', { body: { code, no: 25, name: 'a' }, ip: '192.0.2.1' });
+        await call('POST', '/dex/answer', { body: { code, no: 25, name: 'b' }, ip: '192.0.2.1' });
+        await call('POST', '/dex/answer', { body: { code, no: 25, name: 'b' }, ip: '192.0.2.1' });
+        assert.equal((await call('POST', '/dex/answer', { body: { code, no: 25, name: 'b' }, ip: '192.0.2.1' })).statusCode, 429);
+    } finally {
+        LIMITS.writesPerIpPerHour = saved;
+    }
 });
 
 test('入力を確かめる：合言葉・図鑑番号・名前・本文の形', async () => {
