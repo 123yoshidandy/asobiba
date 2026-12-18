@@ -1,4 +1,4 @@
-// netplay-kit 1.23.3（2943bc50）からコピーしたファイル。ここでは直さず、netplay-kit で直してから同期する
+// netplay-kit 1.23.4（55527d60）からコピーしたファイル。ここでは直さず、netplay-kit で直してから同期する
 /**
  * オンライン対戦の入口とロビーの画面（どのゲームでも同じ見た目と流れ）と、ローカル対戦と同じ形のコントローラー
  * 画面は自分で作る（body の下に重ねて出す）。ゲームの側は、始まった・更新された・抜けた、の知らせを受けて盤面を描くだけ
@@ -265,6 +265,7 @@ const HTML = `
   <p class="np-message" data-ref="message" hidden></p>
   <section class="np-panel" data-panel="menu">
     <label class="np-field"><span>名前</span><input type="text" data-ref="name" maxlength="${MAX_NAME_LENGTH}" autocomplete="nickname" enterkeyhint="done"></label>
+    <p class="np-note" data-ref="name-note" hidden></p>
     <div data-ref="create-row">
       <div class="np-row"><button type="button" class="np-primary" data-act="create">部屋を作る</button></div>
       <p class="np-note">作った部屋は、下の「参加できる部屋」に出ます</p>
@@ -381,6 +382,7 @@ export class NetplayLobby {
         this.mount();
         this.invitedCode = invited ? roomCode : null;
         this.ref('name').value = this.savedName();
+        this.updateNameNote();
         this.ref('rooms').replaceChildren();
         this.root.querySelector('#np-title').textContent = invited ? `${this.title}：招待された部屋に参加` : `${this.title}：オンライン対戦`;
         ['create-row', 'find-row'].forEach(name => { this.ref(name).hidden = invited; });
@@ -530,6 +532,18 @@ export class NetplayLobby {
         }
     }
 
+    // 名前は全ゲームの共通で、ログイン名（記録の持ち主）も兼ねる。保存した名前と違う名前を入れたら、変わることを知らせる
+    // （名前を変えて部屋に入ると、記録は新しい名前の分から数え直しになる。今までの名前の記録は消えず、元の名前に戻せば続く）
+    updateNameNote() {
+        const note = this.ref('name-note');
+        const key = (value) => String(value ?? '').normalize('NFKC').replace(/\s+/g, ' ').trim().toLowerCase();
+        const saved = this.savedName();
+        const typed = this.ref('name').value;
+        const changed = Boolean(saved) && Boolean(key(typed)) && key(typed) !== key(saved);
+        note.hidden = !changed;
+        note.textContent = changed ? `名前を変えます（今は「${saved}」）。記録は、新しい名前の分から数え直しになります` : '';
+    }
+
     readName() {
         const name = this.ref('name').value.trim().slice(0, MAX_NAME_LENGTH);
         if (!name) {
@@ -548,7 +562,7 @@ export class NetplayLobby {
     async create() {
         const name = this.readName();
         if (!name) return;
-        this.showWait('部屋を作っています…');
+        this.showLobbyPending('部屋を作っています…', name);
         this.pending = 'create';
         try {
             await this.net.createRoom(name);
@@ -567,7 +581,7 @@ export class NetplayLobby {
             return;
         }
         const invited = roomCode === this.invitedCode;
-        this.showWait('部屋に入っています…');
+        this.showLobbyPending('部屋に入っています…', name);
         this.pending = 'join';
         try {
             await this.net.enterRoom(roomCode, name);
@@ -710,6 +724,9 @@ export class NetplayLobby {
                 else this.close();
             }
         });
+        this.root.addEventListener('input', (event) => {
+            if (event.target === this.ref('name')) this.updateNameNote();
+        });
         this.root.addEventListener('keydown', (event) => {
             if (event.key !== 'Enter' || event.isComposing) return;
             if (event.target === this.ref('name') && this.invitedCode) this.join();
@@ -738,6 +755,27 @@ export class NetplayLobby {
     showWait(text) {
         this.show('wait');
         this.ref('wait-text').textContent = text;
+    }
+
+    // 部屋を作る・部屋に入る操作の返事を待つ間も、最初から部屋の画面（lobby）を出す（画面を切り替えない）
+    // 返事が届くと renderLobby が同じ画面の中身を入れ替える。参加者は自分の名前だけを出し、操作は「やめる」だけ
+    showLobbyPending(text, name = '') {
+        this.show('lobby');
+        this.ref('count').textContent = text;
+        const li = document.createElement('li');
+        const label = document.createElement('span');
+        label.className = 'np-name';
+        label.textContent = name;
+        const tag = document.createElement('span');
+        tag.className = 'np-tag';
+        tag.textContent = 'あなた';
+        li.append(label, tag);
+        this.ref('players').replaceChildren(li);
+        this.ref('settings').replaceChildren();
+        ['change-game', 'host-row', 'cpu-row', 'guest-note'].forEach(ref => { this.ref(ref).hidden = true; });
+        this.root.querySelector('[data-act="invite"]').disabled = true;
+        this.root.querySelectorAll('[data-panel="lobby"] [data-act="back-to-game"]').forEach(button => { button.hidden = true; });
+        this.root.querySelector('[data-panel="lobby"] [data-act="leave"]').textContent = 'やめる';
     }
 
     showMessage(text) {
@@ -799,6 +837,8 @@ export class NetplayLobby {
         const isHost = me === lobby.hostSeat;
         const players = lobby.players.filter(player => !player.left);
         const inGame = lobby.status !== 'lobby';
+        this.root.querySelector('[data-act="invite"]').disabled = false;
+        this.root.querySelector('[data-panel="lobby"] [data-act="leave"]').textContent = '部屋を出る';
         // 対戦が終わったあとの待合室では、ホストは設定と CPU を変えられる（次の対戦から使う）。対戦中だけは変えられない
         const playing = lobby.status === 'playing';
         this.ref('count').textContent = `${players.length}/${this.maxPlayers}人（${this.minPlayers === this.maxPlayers ? this.minPlayers : `${this.minPlayers}〜${this.maxPlayers}`}人で遊べます）`;
