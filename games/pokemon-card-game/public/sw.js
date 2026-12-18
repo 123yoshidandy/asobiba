@@ -1,13 +1,7 @@
 // オフラインでも開けるようにする service worker
-// 自分のファイルはネットワークを先に使い（更新がすぐ届く）、つながらないときだけキャッシュから返す。
-// 文字（Google Fonts）は変わらないので、キャッシュを先に使う。
-// キャッシュの名前は、直すたびに変えない（ネットワークを先に使うので、新しい版はそのまま届く）
+// 中身は packages/pwa の js/sw-core.js（同期した写し）。ここには、このゲームのキャッシュの名前と、先に読むファイルの一覧だけを書く
+// キャッシュの名前は、直すたびに変えない（変えると、前の版が入れた分が消えて、かえってオフラインに弱くなる）
 const CACHE = 'pcg-v1';
-// 同じサイトにほかのゲームも並ぶので、消すのはこのゲームの古い版のキャッシュだけにする
-const CACHE_PREFIX = CACHE.replace(/\d+$/, '');
-const FONT_HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com'];
-// 初めて開いたあとすぐオフラインになっても遊べるよう、画面に要るファイルはすべて先読みする。
-// js/netplay/ は netplay-kit の写しだが、オンライン対戦の画面が読むので入れる
 const PRECACHE = [
     './', 'index.html', 'manifest.webmanifest', 'favicon.svg', 'favicon.png', 'apple-touch-icon.png', 'icon-192.png',
     'icon-512.png', 'icon-maskable-512.png', 'css/style.css', 'js/asobiba-logo.svg', 'js/card-data.js',
@@ -27,45 +21,4 @@ const PRECACHE = [
     'js/ui/card-view.js', 'js/ui/deck-screen.js', 'js/ui/game-screen.js', 'js/ui/motifs.js', 'js/ui/press.js',
     'js/ui/sheets.js', 'js/ui/trainer-motifs.js', 'data/best-decks.json'
 ];
-
-self.addEventListener('install', event => {
-    event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(PRECACHE)).then(() => self.skipWaiting()));
-});
-
-self.addEventListener('activate', event => {
-    event.waitUntil(caches.keys()
-        .then(keys => Promise.all(keys.filter(key => key.startsWith(CACHE_PREFIX) && key !== CACHE).map(key => caches.delete(key))))
-        .then(() => self.clients.claim()));
-});
-
-// 初めて開いたときは、この service worker が動く前に読み込みが終わっている。
-// ページから読み込んだファイルの一覧を受け取り、キャッシュに入れておく。
-self.addEventListener('message', event => {
-    if (event.data?.type !== 'cache-urls') return;
-    const urls = event.data.urls.filter(url => new URL(url).origin === self.location.origin);
-    event.waitUntil(caches.open(CACHE).then(cache => Promise.all(urls.map(url => cache.match(url)
-        .then(hit => hit || cache.add(url).catch(() => {}))))));
-});
-
-self.addEventListener('fetch', event => {
-    const { request } = event;
-    if (request.method !== 'GET') return;
-    const url = new URL(request.url);
-    if (FONT_HOSTS.includes(url.hostname)) {
-        event.respondWith(caches.match(request).then(hit => hit || fetch(request).then(response => {
-            const copy = response.clone();
-            caches.open(CACHE).then(cache => cache.put(request, copy));
-            return response;
-        })));
-        return;
-    }
-    if (url.origin !== self.location.origin) return;
-    event.respondWith(fetch(request).then(response => {
-        if (response.ok) {
-            const copy = response.clone();
-            caches.open(CACHE).then(cache => cache.put(request, copy));
-        }
-        return response;
-    }).catch(() => caches.match(request, { ignoreSearch: true })
-        .then(hit => hit || (request.mode === 'navigate' ? caches.match('index.html') : Response.error()))));
-});
+importScripts('js/sw-core.js');
