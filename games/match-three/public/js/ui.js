@@ -50,6 +50,8 @@ export default class UI {
         this.raf = 0;
         this.hintTimer = 0;
         this.shown = {};
+        this.race = null;             // オンラインの対戦の進め方（solo-race-kit の SoloRaceSession。online.js が渡す）
+        this.onlineLeave = null;      // オンラインの対戦中の「ホーム」（online.js が決める。確認してから部屋を出る）
         this.reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
         $('gem-defs').innerHTML = gradientDefs();
         this.buildTiles();
@@ -159,6 +161,36 @@ export default class UI {
         }
     }
 
+    // オンライン：配られたシードの盤を出す（記録・続きからの保存・成績には数えない。記録は race が送る）
+    beginOnline(game, race) {
+        this.race = race;
+        this.startGame({ game, mode: 'score', stage: 1, seed: game.seed });
+        this.updateOnlineChrome();
+        this.updateHud();
+    }
+
+    // オンラインでは、ヒントと一時停止のボタンを出さない
+    updateOnlineChrome() {
+        $('hint').hidden = this.isOnline;
+        $('pause').hidden = this.isOnline;
+    }
+
+    // 開いている窓（一時停止・結果・遊び方）を閉じる（オンラインの順位の窓の前に呼ばれる）
+    closeDialogs() {
+        for (const id of ['menu-dialog', 'result', 'help']) if ($(id).open) $(id).close();
+    }
+
+    // オンラインの部屋を出た
+    endOnline() {
+        this.race = null;
+        this.updateOnlineChrome();
+        this.showTitle();
+    }
+
+    get isOnline() {
+        return this.race !== null;
+    }
+
     // 続きから
     resumeSaved() {
         const saved = normalizeResume(load('resume'));
@@ -172,6 +204,7 @@ export default class UI {
     }
 
     saveResume() {
+        if (this.isOnline) return;
         const g = this.game;
         if (!g || g.over) { save('resume', null); return; }
         save('resume', { seed: g.seed, mode: g.mode, stage: g.stage, log: g.log, clock: Math.round(this.clock) });
@@ -182,6 +215,12 @@ export default class UI {
         this.resultShown = true;
         this.clockRunning = false;
         const game = this.game;
+        // オンライン：結果は対戦の終わりに順位の窓で出す（記録・成績には数えない）
+        if (this.isOnline) {
+            music.play('notify');
+            this.toast('終了！ ほかの人を待っています');
+            return;
+        }
         const result = summaryOf(game);
         const { best } = recordGame(this.stats, result);
         save('stats', this.stats);
@@ -269,6 +308,7 @@ export default class UI {
         $('hud-moves-label').textContent = mode === 'time' ? '手数' : '残り手数';
         $('hud-goal-label').textContent = mode === 'mission' ? '目標' : mode === 'time' ? '残り時間' : '最高';
         $('hud').dataset.mode = mode;
+        if (this.isOnline) $('hud-goal-label').textContent = 'モード';
     }
 
     updateHud() {
@@ -290,7 +330,7 @@ export default class UI {
             this.setText('hud-goal', label);
         } else {
             this.setText('hud-moves', `${game.movesLeft}`);
-            this.setText('hud-goal', this.stats.score.best ? formatScore(this.stats.score.best) : '―');
+            this.setText('hud-goal', this.isOnline ? 'オンライン' : this.stats.score.best ? formatScore(this.stats.score.best) : '―');
         }
     }
 
@@ -525,7 +565,7 @@ export default class UI {
     }
 
     canPlay() {
-        return !!this.game && !this.game.over && !this.busy && !this.paused && !$('screen-game').hidden && !document.querySelector('dialog[open]');
+        return !!this.game && !this.game.over && !this.busy && !this.paused && !$('screen-game').hidden && !document.querySelector('dialog[open]') && this.race?.canPlay() !== false;
     }
 
     clearSelection() {
@@ -544,7 +584,7 @@ export default class UI {
     }
 
     showHint() {
-        if (!this.canPlay()) return;
+        if (!this.canPlay() || this.isOnline) return;
         this.startClock();
         const move = suggest(this.game);
         if (!move) return;
@@ -649,6 +689,7 @@ export default class UI {
         this.busy = false;
         if (result.ok) {
             this.saveResume();
+            this.race?.changed(); // オンライン：記録を送る（30手を終えていれば確定する）
         }
         if (game.over) {
             this.clockRunning = false;
@@ -662,6 +703,7 @@ export default class UI {
     // ---------- 一時停止・ダイアログ ----------
 
     holdGame() {
+        if (this.isOnline) return false; // オンラインは全員が同時に進むので、止められない
         if (!this.game || this.paused || $('screen-game').hidden || this.game.over) return false;
         this.paused = true;
         this.drag = null;
@@ -693,6 +735,7 @@ export default class UI {
     }
 
     goHome() {
+        if (this.isOnline && this.onlineLeave) { this.onlineLeave(); return; }
         this.saveResume();
         this.showTitle();
     }

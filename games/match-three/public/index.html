@@ -34,6 +34,7 @@
                 <div class="buttons">
                     <button id="continue" class="btn secondary" hidden>続きから</button>
                     <button id="start" class="btn primary">ゲーム開始</button>
+                    <button id="online" class="btn secondary" hidden>オンラインで遊ぶ</button>
                 </div>
                 <p id="record" class="record"></p>
                 <div class="title-links">
@@ -56,6 +57,8 @@
                 <button id="open-help-game" class="icon-btn" aria-label="遊び方" title="遊び方"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17.2v.1"/></svg></button>
                 <a class="icon-btn feedback-link" href="../feedback/?game=match-three" target="_blank" rel="noopener" aria-label="要望・不具合" title="要望・不具合"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-7 12h-2v-2h2v2zm0-4h-2V6h2v4z"/></svg></a>
             </div>
+            <!-- オンラインの残り時間と、全員の得点（solo-race-kit の RaceHud が中に作る） -->
+            <div id="race-hud" class="race-hud"></div>
             <div class="hud" id="hud">
                 <div class="hud-score"><span class="hud-label">得点</span><span id="score" class="score" aria-label="得点">0</span></div>
                 <div class="hud-chip"><span id="hud-moves-label" class="hud-label">残り手数</span><span id="hud-moves" class="hud-value">30</span></div>
@@ -123,6 +126,8 @@
             <p><strong>ミッション</strong>：面ごとの目標を、決まった手数の中で達成します（全 <span data-num="stages"></span> 面。前の面をクリアすると次の面が遊べます）。目標は、「○ 点を取る」「赤い宝石（ルビー）を○個消す」「氷を全部割る」のどれかです。</p>
             <div data-pic="ice"></div>
             <p>氷は、盤の下に敷いてあります。氷の上の宝石が消えると、その氷が割れます。</p>
+            <h3>オンライン</h3>
+            <p>「オンラインで遊ぶ」では、2〜4 人（CPU も入れられます）が<strong>同じ盤・同じ宝石の出かた</strong>で同時に遊び、スコアアタック（<span data-num="moves"></span> 手）の<strong>得点の多い順</strong>に並びます。時間は 3・5・10 分から選びます。手を使い切るか、時間が切れた時点の得点で決まります。画面の上に、残り時間と全員の得点が出ます。ヒントと一時停止は使えません。</p>
             <h3>ヒント・操作</h3>
             <p><strong>ヒント</strong>のボタンで、消せる入れ替えの 2 つが光ります。動かせる手がなくなったときは、盤が自動でシャッフルされます。</p>
             <p><strong>タップ</strong>：宝石を 1 つタップし、隣の宝石をタップすると入れ替わります。<strong>スワイプ</strong>：宝石を、動かしたい向きへ指でなぞっても入れ替わります。キーボードは、矢印キーで場所を選び、スペースかエンターで決めます（もう一度押すと、選んだ宝石を入れ替えます）。</p>

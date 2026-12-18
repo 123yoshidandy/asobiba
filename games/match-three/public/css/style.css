@@ -377,16 +377,21 @@ dialog h2:focus-visible { outline: none; }
     #app { max-width: 720px; }
 }
 
+/* オンラインの残り時間と全員の得点（中身は solo-race-kit の RaceHud。オフラインでは空で隠れる） */
+.race-hud { flex: none; padding: 0 8px 4px; --sr-accent: var(--accent); --sr-chip: var(--panel); }
+.race-hud:not(:has(.solo-race-hud:not([hidden]))) { display: none; }
+
 /* 横持ちのスマホ：左に上の帯と得点・右に盤（盤を高く使う） */
 @media (orientation: landscape) and (max-height: 520px) {
     #screen-game:not([hidden]) {
         display: grid;
         grid-template-columns: minmax(180px, 1fr) minmax(0, 1.5fr);
-        grid-template-rows: auto 1fr;
-        grid-template-areas: "top field" "hud field";
+        grid-template-rows: auto auto 1fr;
+        grid-template-areas: "top field" "race field" "hud field";
         align-items: stretch;
     }
     .field { grid-area: field; margin: 4px; }
+    .race-hud { grid-area: race; }
     .topbar { grid-area: top; flex-wrap: wrap; padding: 4px 6px; }
     .hud { grid-area: hud; flex-direction: column; align-content: center; justify-content: center; }
     .logo { font-size: 26px; }
