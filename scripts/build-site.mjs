@@ -85,7 +85,8 @@ mkdirSync(join(site, PORTAL_DIR));
 // 手書きの一覧だと足し忘れで公開先が 404 になるので、scripts/portal/ の JS を全部写す（links.js は feedback-to-issues.mjs の定数の置き場で、ページでは使わない）
 for (const file of readdirSync(join(root, 'scripts', 'portal')).filter((name) => name.endsWith('.js') && name !== 'links.js')) cpSync(join(root, 'scripts', 'portal', file), join(site, PORTAL_DIR, file));
 // ログインと「自分の記録」は、ゲームと同じ netplay-kit の画面側の部品を使う（docs/user-stats.md）
-cpSync(join(root, 'packages', 'netplay-kit', 'client', 'user-stats.js'), join(site, PORTAL_DIR, 'user-stats.js'));
+// user-stats.js は netplay-client.mjs（→ netplay-client.js）を import するので、3つとも横に置く（足し忘れると、設定の歯車・ログイン・記録の JS が読めず、ボタンが効かない）
+for (const file of ['user-stats.js', 'netplay-client.mjs', 'netplay-client.js']) cpSync(join(root, 'packages', 'netplay-kit', 'client', file), join(site, PORTAL_DIR, file));
 
 const cards = entries.map(({ game, name, shortName, icon, color, players, original, aliases, genres, minutes, weight, online }) => {
     // 名前・短い名前・原題・読み・フォルダ名を、区切り文字でつないで1つにする（語をまたいで当たらないように）
