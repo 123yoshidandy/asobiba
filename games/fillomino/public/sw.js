@@ -2,8 +2,6 @@
 // 中身は packages/pwa の js/sw-core.js（同期した写し）。ここには、このゲームのキャッシュの名前と、先に読むファイルの一覧だけを書く
 // キャッシュの名前は、直すたびに変えない（変えると、前の版が入れた分が消えて、かえってオフラインに弱くなる）
 const CACHE = 'fillomino-v1';
-// 同じサイトにほかのゲームも並ぶので、消すのはこのゲームの古い版のキャッシュだけにする
-const CACHE_PREFIX = CACHE.replace(/\d+$/, '');
 // 先に読むファイルの一覧は、npm run sw（packages/puzzle-kit/tools/precache.mjs）で作り直す。手で直さない
 const PRECACHE = [
     './', 'index.html', 'manifest.webmanifest', 'favicon.svg', 'favicon.png', 'apple-touch-icon.png', 'icon-192.png',
