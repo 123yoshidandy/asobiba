@@ -9,13 +9,30 @@
 export const MANY_PLAYERS = 6;
 export const PLAYER_CHOICES = [1, 2, 3, 4, 5, MANY_PLAYERS];
 
-// 遊ぶ時間（package.json の portal.minutes。1ゲーム、パズルは1問の分数）のボタン。
-// 区間に分ける（〜10分・10〜20分・20〜30分・30分〜）。ゲームの時間の幅 [短い, 長い] が区間と重なれば入る（幅があれば、複数の区間に入る）
-export const LONG_GAME = 'long';
-export const TIME_CHOICES = ['10', '20', '30', LONG_GAME];
-export const TIME_LABELS = { 10: '〜10分', 20: '10〜20分', 30: '20〜30分', [LONG_GAME]: '30分〜' };
-// 区間の下限（これより長い）と上限（これ以内）
-const TIME_RANGES = { 10: [0, 10], 20: [10, 20], 30: [20, 30], [LONG_GAME]: [30, Infinity] };
+// 遊ぶ時間（package.json の portal.minutes。1ゲーム、パズルは1問の分数）は、全ゲームを短い順に並べ、順位で5つの段階に等分する。
+// 具体的な分数ではなく「短い〜長い」で絞り、どのゲームもちょうど1つの段階に入る（重ならず、本数はほぼ同じ）。
+// 同じ時間のゲームは、フォルダ名の順で並べるので、境目では別の段階に分かれることがある
+export const TIME_CHOICES = ['1', '2', '3', '4', '5'];
+export const TIME_LABELS = { 1: 'とても短い', 2: '短め', 3: 'ふつう', 4: '長め', 5: 'とても長い' };
+
+// items：[{ game, minutes }]（minutes は [短い, 長い] か null）。返すのは、ゲーム名→段階（'1'〜'5'。時間のないゲームは入らない）の Map と、
+// 各段階の { level, from, to, count }（短いほうの分数の範囲と本数。画面の目安に使う）
+export const timeLevels = (items) => {
+    const sorted = items
+        .filter((item) => Array.isArray(item.minutes) && item.minutes.length > 0)
+        .sort((a, b) => a.minutes[0] - b.minutes[0] || a.minutes[a.minutes.length - 1] - b.minutes[b.minutes.length - 1] || (a.game < b.game ? -1 : 1));
+    const levelOf = new Map();
+    const levels = TIME_CHOICES.map((level) => ({ level, from: null, to: null, count: 0 }));
+    sorted.forEach((item, rank) => {
+        const info = levels[Math.floor((rank * TIME_CHOICES.length) / sorted.length)];
+        levelOf.set(item.game, info.level);
+        info.from ??= item.minutes[0];
+        info.to = item.minutes[0];
+        info.count++;
+    });
+    return { levels, levelOf };
+};
+
 
 // 難しさ（portal.weight。1〜5）のボタン。5段階を3つにまとめる
 export const WEIGHT_LEVELS = Object.freeze({ easy: [1, 2], normal: [3], hard: [4, 5] });
@@ -165,11 +182,7 @@ export const matches = (game, state) => {
     if (state.played === 'yes' && !game.played) return false;
     if (state.played === 'no' && game.played) return false;
     if (state.genres.length > 0 && !state.genres.some((genre) => game.genres.includes(genre))) return false;
-    if (state.time && !game.minutes) return false;
-    if (state.time) {
-        const [low, high] = TIME_RANGES[state.time];
-        if (game.minutes[0] > high || game.minutes[game.minutes.length - 1] <= low) return false;
-    }
+    if (state.time && game.timeLevel !== state.time) return false;
     if (state.weight && !WEIGHT_LEVELS[state.weight].includes(game.weight)) return false;
     return true;
 };

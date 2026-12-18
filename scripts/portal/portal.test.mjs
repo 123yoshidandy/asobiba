@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import {
     normalize, parseState, stateToSearch, matches, toggleGenre, activeFilterCount, clearFilters, isEmptyState, EMPTY_STATE,
-    sortGames, nextPlayed, unplayedOnly, readingKey, compareByReading, hasReading, isBeginnerGame, resultsHeading, searchKeywords, searchRank,
+    sortGames, nextPlayed, timeLevels, unplayedOnly, readingKey, compareByReading, hasReading, isBeginnerGame, resultsHeading, searchKeywords, searchRank,
     isNewGame, pickRandom, pickCandidates, CANDIDATES, todayString, NEW_DAYS
 } from './filter.js';
 import { loadAdded } from './added.mjs';
@@ -15,7 +15,7 @@ import { gameMetadata, playersFromCode, parseMinutes, GENRES as ALL_GENRES, PLAY
 
 const GENRES = ['ボードゲーム', '協力', 'パズル'];
 const game = (overrides) => ({
-    search: normalize('カタン/catan'), players: [2, 3, 4], genres: ['ボードゲーム'], minutes: [45, 60], weight: 3, played: false, ...overrides
+    search: normalize('カタン/catan'), players: [2, 3, 4], genres: ['ボードゲーム'], minutes: [45, 60], timeLevel: '3', weight: 3, played: false, ...overrides
 });
 const state = (overrides) => ({ ...EMPTY_STATE, ...overrides });
 
@@ -166,20 +166,23 @@ test('初心者向け（easy=1）は難しさ1で長くても15分のもの。�
     assert.equal(clearFilters(state({ easy: true, players: 2 })).easy, true);
 });
 
-test('遊ぶ時間は区間（〜10・10〜20・20〜30・30分〜）に分け、時間の幅が重なる区間すべてに入る', () => {
-    const quick = game({ minutes: [10, 10] });
-    const range = game({ minutes: [20, 60] });
-    const long = game({ minutes: [60, 90] });
-    assert.ok(matches(quick, state({ time: '10' })));
-    assert.ok(!matches(quick, state({ time: '20' })), 'ちょうど10分は、10〜20分には入らない');
-    assert.ok(!matches(range, state({ time: '10' })));
-    assert.ok(matches(range, state({ time: '20' })), '幅があれば、重なる区間のすべてに入る');
-    assert.ok(matches(range, state({ time: '30' })));
-    assert.ok(matches(range, state({ time: 'long' })));
-    assert.ok(!matches(long, state({ time: '30' })));
-    assert.ok(matches(long, state({ time: 'long' })));
-    assert.ok(!matches(game({ minutes: null }), state({ time: '20' })), '時間を書いていないものは、時間で絞ると出さない');
-    assert.ok(matches(game({ minutes: null }), state()));
+test('遊ぶ時間は、短い順の順位で5つの段階に等分し、どのゲームもちょうど1つの段階に入る', () => {
+    const items = [];
+    for (let k = 0; k < 20; k++) items.push({ game: 'g' + String(k).padStart(2, '0'), minutes: [5 + (k >> 1), 10 + k] });
+    items.push({ game: 'none', minutes: null });
+    const { levels, levelOf } = timeLevels(items);
+    assert.deepEqual(levels.map((l) => l.count), [4, 4, 4, 4, 4], '時間のないゲームは数えない。本数は等分');
+    assert.equal(levelOf.size, 20);
+    assert.equal(levelOf.get('g00'), '1');
+    assert.equal(levelOf.get('g19'), '5');
+    assert.equal(levelOf.has('none'), false);
+    const order = [...levelOf.values()].map(Number);
+    assert.deepEqual(order, [...order].sort((a, b) => a - b), '短いほど、同じか前の段階');
+    assert.deepEqual(timeLevels([{ game: 'a', minutes: [5, 5] }]).levels.map((l) => l.count), [1, 0, 0, 0, 0]);
+    assert.ok(matches(game({ timeLevel: '2' }), state({ time: '2' })));
+    assert.ok(!matches(game({ timeLevel: '2' }), state({ time: '3' })));
+    assert.ok(!matches(game({ timeLevel: null }), state({ time: '3' })), '時間を書いていないものは、時間で絞ると出さない');
+    assert.ok(matches(game({ timeLevel: null }), state()));
 });
 
 test('難しさは 1・2 をかんたん、3 をふつう、4・5 をむずかしいとし、ほかの条件とはすべてを満たすものだけ残す', () => {
@@ -189,14 +192,14 @@ test('難しさは 1・2 をかんたん、3 をふつう、4・5 をむずか�
     assert.ok(matches(game({ weight: 3 }), state({ weight: 'normal' })));
     assert.ok(matches(game({ weight: 5 }), state({ weight: 'hard' })));
     assert.ok(!matches(game({ weight: null }), state({ weight: 'hard' })));
-    assert.ok(matches(game(), state({ weight: 'normal', time: 'long', players: 4, genres: ['ボードゲーム'] })));
-    assert.ok(!matches(game(), state({ weight: 'normal', time: '30' })));
-    assert.ok(!matches(game(), state({ weight: 'easy', time: 'long' })));
+    assert.ok(matches(game(), state({ weight: 'normal', time: '3', players: 4, genres: ['ボードゲーム'] })));
+    assert.ok(!matches(game({ timeLevel: '3' }), state({ weight: 'normal', time: '4' })));
+    assert.ok(!matches(game(), state({ weight: 'easy', time: '3' })));
 });
 
 test('時間・難しさ・並べる順を URL に残し、時間と難しさは条件に数え、並べる順は数えない', () => {
-    const s = state({ time: 'long', weight: 'hard', sort: 'weight' });
-    assert.equal(stateToSearch(s), '?time=long&weight=hard&sort=weight');
+    const s = state({ time: '5', weight: 'hard', sort: 'weight' });
+    assert.equal(stateToSearch(s), '?time=5&weight=hard&sort=weight');
     assert.deepEqual(parseState(stateToSearch(s), GENRES), s);
     assert.deepEqual(parseState('?time=45&weight=7&sort=name', GENRES), EMPTY_STATE);
     assert.equal(activeFilterCount(s), 2);

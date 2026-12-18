@@ -34,6 +34,7 @@ const cards = [...list.querySelectorAll(':scope > li')].map((li) => ({
     genres: li.dataset.genres.split('|').filter(Boolean),
     // 時間は「短い 長い」、難しさは 1〜5。書いていないゲームは空
     minutes: li.dataset.minutes ? li.dataset.minutes.split(' ').map(Number) : null,
+    timeLevel: li.dataset.timeLevel || null,
     weight: li.dataset.weight ? Number(li.dataset.weight) : null,
     star: li.querySelector('.fav'),
     added: li.dataset.added || null,
