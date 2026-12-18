@@ -8,7 +8,7 @@
  *   その順位でもらえそうな小切手から、その物件を後に残したときの値打ちを引いた分が、一番大きい物件を出す
  * - easy（やさしい）は、1割ほどだけふつうの手を打ち、あとは打てる手（降りる・上げる額・売る物件）からでたらめに選ぶ
  * - normal（ふつう）は、上の見積もりに揺れと、ときどきの誤りを混ぜる（強すぎないように）
- * - strong（つよい）は、揺れも誤りもない
+ * - strong（つよい）は、揺れも誤りもなく、上げる額の限度をふつうより控えめ（0.74）にする（0.8 だと上げすぎて、ふつうに勝ち越せなかった）
  * - random（強さを測る比較用。画面では選べない）は、でたらめに選ぶ
  */
 
@@ -21,7 +21,7 @@ export const PROFILES = {
     // sensible：ふつうの手を打つ割合（残りは、打てる手からでたらめに選ぶ）
     easy: { greed: 0.8, noise: 1.5, jump: 0.1, sellNoise: 1.5, careless: 0.08, sensible: 0.12 },
     normal: { greed: 0.8, noise: 1.5, jump: 0.1, sellNoise: 1.5, careless: 0.08 },
-    strong: { greed: 0.8, noise: 0, jump: 0, sellNoise: 0, careless: 0 },
+    strong: { greed: 0.74, noise: 0, jump: 0, sellNoise: 0, careless: 0 },
     random: { random: true } // でたらめに選ぶ（強さを測る比較用）
 };
 
