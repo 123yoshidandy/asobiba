@@ -1,4 +1,4 @@
-// packages/sound 0.5.0 からコピーしたファイル。ここでは直さず、packages/sound で直してから同期する
+// packages/sound 0.5.1 からコピーしたファイル。ここでは直さず、packages/sound で直してから同期する
 /**
  * ゲームの BGM と効果音の再生エンジン（packages/sound）
  * 音は Web Audio API でその場で合成する（音声ファイルも鳴らせる）。曲と効果音は、各ゲームのデータ（sound/bgm.js）で書く
@@ -24,7 +24,7 @@
 (function () {
     'use strict';
 
-    const VERSION = '0.5.0';
+    const VERSION = '0.5.1';
     const LOOKAHEAD_SEC = 0.35;   // BGM は、この先の分まで前もって予約する
     const SCHEDULE_MS = 60;       // 予約を確かめる間隔
     const UNLOCK_EVENTS = ['pointerdown', 'touchend', 'click', 'keydown'];
@@ -1803,18 +1803,30 @@
 
         // 最初のタップ・クリック・キー入力で音を使えるようにする（自動再生の制限のため、操作の中で作る）
         function setup() {
+            // リスナーは外さない：iPhone では、着信・ほかのアプリの音・画面のロックで context が running でなくなる（interrupted）。
+            // そのあとのタップでも戻せるように、running でないときだけ unlock する（running の間は何もしないので軽い）
             const onInput = () => {
+                if (state.context?.state === 'running') return;
                 unlock();
-                if (state.context?.state === 'running') UNLOCK_EVENTS.forEach(type => document.removeEventListener(type, onInput, true));
             };
             UNLOCK_EVENTS.forEach(type => document.addEventListener(type, onInput, true));
             // 別のタブを見ている間は、音を止める（戻ったら、続きから鳴らす）
             document.addEventListener('visibilitychange', () => {
                 if (!state.context) return;
-                if (document.hidden) state.context.suspend();
-                else state.context.resume();
+                if (document.hidden) safeCall(() => state.context.suspend());
+                else safeCall(() => state.context.resume());
                 update();
             });
+        }
+
+        // resume()・suspend() は Promise を返し、割り込み中などで失敗しうる（失敗は握る。次のタップでまた試す）
+        function safeCall(call) {
+            try {
+                const result = call();
+                if (result && typeof result.catch === 'function') result.catch(() => {});
+            } catch {
+                // 何もしない
+            }
         }
 
         function unlock() {
@@ -1840,7 +1852,7 @@
                 state.effectsReverb = createReverb(context, EFFECTS_REVERB);
                 state.effectsReverb.output.connect(state.effectsBus);
             }
-            if (state.context.state !== 'running' && !document.hidden) state.context.resume();
+            if (state.context.state !== 'running' && !document.hidden) safeCall(() => state.context.resume());
             update();
         }
 

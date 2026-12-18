@@ -35,3 +35,20 @@ export function fakeContext() {
     };
     return context;
 }
+
+// 状態（state）を変えられる AudioContext。resume() は running にする（reject を指定すると失敗する）。iOS の interrupted を再現するため
+export function fakeResumableContext({ rejectResume = false } = {}) {
+    const context = Object.assign(fakeContext(), {
+        state: 'suspended',
+        destination: {},
+        resumeCalls: 0,
+        resume() {
+            context.resumeCalls++;
+            if (rejectResume) return Promise.reject(new Error('interrupted'));
+            context.state = 'running';
+            return Promise.resolve();
+        },
+        suspend() { context.state = 'suspended'; return Promise.resolve(); }
+    });
+    return context;
+}
