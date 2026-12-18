@@ -4,7 +4,7 @@ import { createFavorites } from './favorites.js';
 import { sharedSettings } from './settings-model.js';
 import { createRecent, recentShelf, frequentShelf, SHOWN } from './recent.js';
 import { currentUser, resolveStatsUrl } from './user-stats.js';
-import { EMPTY_STATE, queryWords, parseState, stateToSearch, isEmptyState, activeFilterCount, clearFilters, toggleGenre, matches, sortGames, unplayedOnly, resultsHeading, pickRandom, pickCandidates } from './filter.js';
+import { EMPTY_STATE, queryWords, parseState, stateToSearch, isEmptyState, activeFilterCount, clearFilters, toggleGenre, nextPlayed, matches, sortGames, unplayedOnly, resultsHeading, pickRandom, pickCandidates } from './filter.js';
 
 const panel = document.getElementById('filters');
 const input = document.getElementById('q');
@@ -17,6 +17,7 @@ const clear = document.getElementById('filter-clear');
 const chips = [...panel.querySelectorAll('button[data-key]')];
 const favFilter = document.getElementById('fav-filter');
 const easyFilter = document.getElementById('easy-filter');
+const playedFilter = document.getElementById('played-filter');
 const emptyText = document.getElementById('empty-text');
 const main = document.querySelector('main');
 const results = document.getElementById('results');
@@ -118,8 +119,8 @@ const renderCandidates = () => {
             const icon = document.createElement('img');
             icon.src = img.getAttribute('src');
             icon.alt = '';
-            icon.width = 28;
-            icon.height = 28;
+            icon.width = 88;
+            icon.height = 88;
             a.append(icon);
         }
         const name = document.createElement('span');
@@ -180,6 +181,8 @@ const render = () => {
     if (input.value !== state.q) input.value = state.q;
     favFilter.setAttribute('aria-pressed', String(state.fav));
     easyFilter.setAttribute('aria-pressed', String(state.easy));
+    playedFilter.setAttribute('aria-pressed', String(Boolean(state.played)));
+    playedFilter.textContent = state.played === 'no' ? '未プレイ' : 'プレイ済';
     emptyText.textContent = state.fav && favs.size === 0
         ? 'お気に入りはまだありません。カードの ☆ を押すと足せます'
         : '条件に合うゲームはありません';
@@ -226,6 +229,7 @@ for (const chip of chips) {
 toggle.addEventListener('click', () => update({ open: !state.open }));
 favFilter.addEventListener('click', () => update({ fav: !state.fav }));
 easyFilter.addEventListener('click', () => update({ easy: !state.easy }));
+playedFilter.addEventListener('click', () => update({ played: nextPlayed(state.played) }));
 
 for (const card of cards) {
     card.star.hidden = false;

@@ -138,7 +138,6 @@ const filters = [
     ]),
     group('label-genre', 'ジャンル<small>（複数可）</small>', [chip('genre', '', 'すべて'), ...usedGenres.map((g) => chip('genre', g, g))]),
     group('label-time', '遊ぶ時間<small>（1ゲーム・1問）</small>', [chip('time', '', 'すべて'), ...TIME_CHOICES.map((t) => chip('time', t, TIME_LABELS[t]))]),
-    group('label-played', '遊んだこと', [chip('played', '', 'すべて'), chip('played', 'yes', 'ある'), chip('played', 'no', 'ない')]),
     group('label-weight', '難しさ', [chip('weight', '', 'すべて'), ...WEIGHT_CHOICES.map((w) => chip('weight', w, WEIGHT_LABELS[w]))]),
     // 並べる順は条件ではない（本数や「解除」には数えない）
     group('label-sort', '並び', [chip('sort', '', '標準'), chip('sort', 'time', '短い順'), chip('sort', 'weight', 'かんたん順'), chip('sort', 'new', '新着順')])
@@ -243,12 +242,12 @@ writeFileSync(join(site, 'index.html'), `<!DOCTYPE html>
         #games li.picked a { outline: 3px solid var(--accent); outline-offset: 3px; }
         #pick-panel { display: grid; gap: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); }
         #pick-panel[hidden] { display: none; }
-        #pick-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px 10px; }
-        #pick-list a { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 36px; padding: 2px 4px; border-radius: 8px; color: inherit; text-decoration: none; font-size: 0.85rem; }
-        #pick-list a:hover, #pick-list a:focus-visible { background: var(--bg); }
-        #pick-list img { flex: none; width: 28px; height: 28px; border-radius: 7px; }
+        #pick-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; max-width: 560px; margin: 0 auto; width: 100%; }
+        #pick-list a { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; height: 100%; padding: 12px 6px 10px; border-radius: 12px; color: inherit; text-decoration: none; font-size: 0.95rem; font-weight: 600; text-align: center; background: var(--bg); }
+        #pick-list a:hover, #pick-list a:focus-visible { outline: 2px solid var(--accent); }
+        #pick-list img { flex: none; width: min(88px, 100%); height: auto; aspect-ratio: 1; border-radius: 16px; }
         #pick-list span { min-width: 0; overflow-wrap: anywhere; line-height: 1.3; }
-        #pick-one { justify-self: start; font: inherit; font-size: 0.85rem; padding: 6px 14px; min-height: 36px; border-radius: 8px; border: 1px solid var(--accent); background: var(--accent); color: var(--on-accent); font-weight: 600; cursor: pointer; }
+        #pick-one { justify-self: center; font: inherit; font-size: 1rem; padding: 8px 20px; min-height: 44px; border-radius: 8px; border: 1px solid var(--accent); background: var(--accent); color: var(--on-accent); font-weight: 600; cursor: pointer; }
         #pick-note { margin: 0; font-size: 0.85rem; color: var(--muted); }
         #pick-note[hidden] { display: none; }
         #pick-note a { color: var(--accent); font-weight: 600; }
@@ -467,6 +466,7 @@ writeFileSync(join(site, 'index.html'), `<!DOCTYPE html>
             <div class="actions">
                 <button type="button" id="filter-toggle" class="toggle" aria-expanded="false" aria-controls="filter-groups">絞り込み<span id="filter-count"></span></button>
                 <button type="button" id="fav-filter" aria-pressed="false" title="お気に入りにしたゲームだけを出す">★ お気に入り</button>
+                <button type="button" id="played-filter" data-state="" aria-pressed="false" title="押すたびに、プレイ済だけ → 未プレイだけ → 絞り込みなし、と変わる">プレイ済</button>
                 <button type="button" id="easy-filter" class="with-icon" aria-pressed="false" title="プレイ時間が短く、ルールがわかりやすいゲームだけを出す"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M11 22V12h2v10z"/><path d="M12 13C12 8 8.500 5.500 3 5.500 3 10.500 6 13.500 12 13z"/><path d="M12 11C12 6.500 15 3 21 3 21 8 18 11.500 12 11z"/></svg>初心者向け</button>
                 <button type="button" id="random-pick" title="いま表示されているゲームから、ランダムに9本ほど候補を出す" disabled>ランダム</button>
                 <button type="button" id="filter-clear" class="reset" hidden>解除</button>

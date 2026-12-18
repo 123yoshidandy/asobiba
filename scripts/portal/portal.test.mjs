@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import {
     normalize, parseState, stateToSearch, matches, toggleGenre, activeFilterCount, clearFilters, isEmptyState, EMPTY_STATE,
-    sortGames, unplayedOnly, readingKey, compareByReading, hasReading, isBeginnerGame, resultsHeading, searchKeywords, searchRank,
+    sortGames, nextPlayed, unplayedOnly, readingKey, compareByReading, hasReading, isBeginnerGame, resultsHeading, searchKeywords, searchRank,
     isNewGame, pickRandom, pickCandidates, CANDIDATES, todayString, NEW_DAYS
 } from './filter.js';
 import { loadAdded } from './added.mjs';
@@ -85,8 +85,10 @@ test('遊んだことがあるかないかで絞り、URL に残す', () => {
     assert.equal(stateToSearch(s), '?played=yes');
     assert.deepEqual(parseState(stateToSearch(s), GENRES), s);
     assert.deepEqual(parseState('?played=maybe', GENRES), EMPTY_STATE);
-    assert.equal(activeFilterCount(s), 1);
-    assert.deepEqual(clearFilters(state({ played: 'no', players: 2 })), state({}));
+    assert.equal(activeFilterCount(s), 0, '欄の外のボタンなので、欄の数には数えない');
+    assert.ok(!isEmptyState(s));
+    assert.deepEqual(clearFilters(state({ played: 'no', players: 2 })), state({ played: 'no' }));
+    assert.deepEqual([null, 'yes', 'no'].map(nextPlayed), ['yes', 'no', null]);
 });
 
 test('古いブックマークの ?online=yes は、無視される（絞り込みは効かない）', () => {
