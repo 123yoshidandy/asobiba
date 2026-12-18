@@ -37,6 +37,7 @@
                     </div>
                     <button id="resume" class="btn secondary" hidden>続きから</button>
                     <button type="button" id="daily" class="btn secondary daily-button"><span>今日の問題</span><small id="daily-note"></small></button>
+                    <button id="online" class="btn secondary" hidden>オンラインで遊ぶ</button>
                 </div>
                 <p id="record" class="record"></p>
                 <div class="title-links">
@@ -60,6 +61,8 @@
                 <button id="open-help-game" class="icon-btn" aria-label="遊び方" title="遊び方"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17.2v.1"/></svg></button>
                 <a class="icon-btn feedback-link" href="../feedback/?game=golf-solitaire" target="_blank" rel="noopener" aria-label="要望・不具合" title="要望・不具合"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-7 12h-2v-2h2v2zm0-4h-2V6h2v4z"/></svg></a>
             </div>
+            <!-- オンラインの残り時間と、全員の進み（solo-race-kit の RaceHud が中に作る） -->
+            <div id="race-hud" class="race-hud"></div>
             <div id="board" class="board" aria-label="7列の場札・山札・捨て札"></div>
             <div class="actions">
                 <button type="button" id="undo" class="action" disabled><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg><span>元に戻す</span></button>
@@ -133,6 +136,8 @@
             <h3>操作</h3>
             <p>各列の一番下の札を押すと、捨て札と続く数なら取れます。続かない札を押すと、揺れて知らせます。山札を押すと、1枚めくります。</p>
             <p><strong>元に戻す</strong>は何手でも戻せます。<strong>ヒント</strong>は、全部取れる手順を探して、次の1手を光らせます。全部は取れない配置では、残りがいちばん少なくなる手を教えます。全部取れなくなっていたら、何手戻せばよいかを伝えます。</p>
+            <h3>オンライン</h3>
+            <p>「オンラインで遊ぶ」では、2〜4人（CPU も入れられます）が<strong>同じ配牌</strong>の1ホールを同時に遊び、<strong>場に残った札が少ない順</strong>に並びます（同じ枚数なら先にその枚数になった人が上）。上がったとき、山札がなくなって取れる札もなくなったときは、その枚数で終わります。画面の上に、残り時間と全員の残りの枚数が出ます。ヒント・元に戻す・やり直しは使えません。</p>
         </div>
         <div class="buttons"><button class="btn secondary close">閉じる</button></div>
     </dialog>
