@@ -1,4 +1,4 @@
-// packages/puzzle-kit 0.3.0 からコピーしたファイル。ここでは直さず、packages/puzzle-kit で直してから同期する
+// packages/puzzle-kit 0.4.0 からコピーしたファイル。ここでは直さず、packages/puzzle-kit で直してから同期する
 /**
  * このゲームのパズルの種類（1つのゲームに1種類。ゲームの js/game.js の type）
  * 問題の組・記録・オンラインでは、問題に種類の id を付けて持つ（getType で引く）
@@ -32,7 +32,7 @@
  *                   key(puzzle) 記録を分ける鍵（同じ問題・同じ盤の大きさなら同じ文字列）
  *                   metrics     [{ id, label }]（label は結果に出す名前。例 { id: 'steps', label: '手数' }）
  *                   measure(puzzle, state)  解けた状態の値の配列（metrics と同じ順・同じ長さ。0 以上の整数）
- *   stages        （なくてもよい）ステージ（面1・面2…）の並び [{ difficulty, seed, label? }]。あれば、タイトルに「ステージ」の遊びが増える
+ *   stages        （なくてもよい）ステージ（面1・面2…）の並び [{ difficulty, seed, label? }]。（0.4.0 から画面には出ない。定義だけ残す）
  *                 1面は generate(seed, difficulty) の問題。クリア済みは <頭>.stages に覚える（stages.js）。難しさごとにまとめて並べる
  *   randomInput(puzzle, state, random)  試験用のでたらめな入力（random は [0, 1) の乱数の関数）
  *   render(container, puzzle, state, { onInput, readOnly })
