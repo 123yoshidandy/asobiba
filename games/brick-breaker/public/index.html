@@ -36,6 +36,7 @@
                 </div>
                 <div class="buttons">
                     <button id="start" class="btn primary">ゲーム開始</button>
+                    <button id="online" class="btn secondary" hidden>オンラインで遊ぶ</button>
                 </div>
                 <p id="record" class="record"></p>
                 <div class="title-links">
@@ -60,6 +61,8 @@
                 <button id="open-help-game" class="icon-btn" aria-label="遊び方" title="遊び方"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17.2v.1"/></svg></button>
                 <a class="icon-btn feedback-link" href="../feedback/?game=brick-breaker" target="_blank" rel="noopener" aria-label="要望・不具合" title="要望・不具合"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-7 12h-2v-2h2v2zm0-4h-2V6h2v4z"/></svg></a>
             </div>
+            <!-- オンラインの残り時間と、全員の得点（solo-race-kit の RaceHud が中に作る） -->
+            <div id="race-hud" class="race-hud"></div>
             <div id="field" class="field" aria-label="盤。ここを指でなぞるか、マウスを動かすと、パドルが付いてくる。タップで発射">
                 <canvas id="board" class="board" aria-hidden="true"></canvas>
             </div>
@@ -130,7 +133,8 @@
             <div data-pic="stages"></div>
             <p>タイトル画面で、クリアしたステージの次まで、はじめるステージを選べます。ステージ 1 から始めた遊びだけが、最高得点になります。</p>
             <p>手を止めたり、ほかの画面に切り替えたりすると、<strong>自動で一時停止</strong>します。「視差効果を減らす」の設定のときは、画面の揺れと光りを出しません。</p>
-            <h3>操作</h3>
+            <h3>操作・オンライン</h3>
+            <p><strong>オンライン</strong>：「オンラインで遊ぶ」では、2〜4人（CPU も入れられます）が<strong>同じシード</strong>（打ち出す向きとアイテムの出方が同じ）で、ステージ 1 から同時に遊び、<strong>制限時間のあいだの得点</strong>で並びます。ライフがなくなったら、その得点で確定します。画面の上に、残り時間と全員の得点が出ます。一時停止はできません。</p>
             <p><strong>パドル</strong>：マウスを動かす・画面を指でなぞる（指の位置に付いてくる）・キーボードの ← →（A・D）。</p>
             <p><strong>打ち出す</strong>：タップ（クリック）・スペース・Enter。<strong>一時停止</strong>：P。</p>
             <p>ブロックは、色だけで区別しません（模様と、ひびで見分けられます）。</p>

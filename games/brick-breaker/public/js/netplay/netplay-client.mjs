@@ -1,4 +1,4 @@
-// netplay-kit 1.24.0（600e84d7）からコピーしたファイル。ここでは直さず、netplay-kit で直してから同期する
+// netplay-kit 1.27.0（76f94274）からコピーしたファイル。ここでは直さず、netplay-kit で直してから同期する
 /**
  * ES モジュールから NetplayClient を使うための入口（中身は netplay-client.js）
  *   import NetplayClient from './netplay/netplay-client.mjs';

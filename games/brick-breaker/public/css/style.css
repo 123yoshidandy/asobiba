@@ -150,6 +150,10 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .counts .sep { margin: 0 3px; }
 #lives { color: #ff8fa5; }
 
+/* オンラインの残り時間と全員の得点（中身は solo-race-kit の RaceHud。オフラインでは空で隠れる） */
+.race-hud { flex: none; padding: 0 8px 2px; --sr-accent: var(--accent); --sr-chip: var(--panel); }
+.race-hud:not(:has(.solo-race-hud:not([hidden]))) { display: none; }
+
 .field {
     position: relative;
     flex: 1;
@@ -248,9 +252,11 @@ dialog h2:focus-visible { outline: none; }
     #screen-game:not([hidden]) {
         display: grid;
         grid-template-columns: minmax(150px, 1fr) minmax(0, 1.6fr);
-        grid-template-areas: "top field";
+        grid-template-areas: "top field" "hud field";
+        grid-template-rows: 1fr auto;
         align-items: stretch;
     }
+    .race-hud { grid-area: hud; }
     .field { grid-area: field; margin: 4px 0; }
     .topbar { grid-area: top; flex-wrap: wrap; align-content: center; justify-content: center; padding: 4px; }
     .info { order: -1; flex: 1 1 100%; margin-bottom: 4px; }
