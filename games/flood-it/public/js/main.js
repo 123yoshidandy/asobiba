@@ -1,4 +1,4 @@
-// packages/puzzle-kit 0.2.0 からコピーしたファイル。ここでは直さず、packages/puzzle-kit で直してから同期する
+// packages/puzzle-kit 0.2.1 からコピーしたファイル。ここでは直さず、packages/puzzle-kit で直してから同期する
 /**
  * パズルのゲームの画面（タイトル・遊ぶ画面・結果・遊び方・記録・オンライン）。種類と名前はゲームの js/game.js から読む
  * 1人用の遊びは session.js の applyCommand に操作を通し、時間は止めていた間を数えない時計（clock）で付ける
@@ -11,7 +11,7 @@ import { PUZZLE_TYPE, getType, DIFFICULTIES, difficultyLabel } from './puzzles/r
 import { planSet, dailyPlan, dailyKey, SET_SIZES, isDifficulty } from './puzzle-set.js';
 import { createSession, applyCommand, replay, totalTime, puzzleTimes, solvedCount, isTimed, currentPuzzle, HINT_PENALTY_MS } from './session.js';
 import { CPU_LEVELS, cpuDurations, cumulative, suggest, normalizeLevel } from './cpu-player.js';
-import { solvedBy, nextIndex, totalOf, RACE_COUNTS } from './race.js';
+import { solvedBy, nextIndex, totalOf, RACE_COUNTS, stateFits } from './race.js';
 import { createRandom, createSeed, hashSeed } from './random.js';
 import { normalizeStats, recordFree, recordAttack, recordDaily, recordOnline, dailyStreak } from './stats.js';
 import { dailyStatus, dailyDone, dailyShareText, dateLabel } from './daily.js';
@@ -115,6 +115,8 @@ const online = new NetplayLobby({
     onUpdate: () => onOnlineUpdate(),
     onError: (message) => setStatus(message, 'error'),
     onExit: () => {
+        // 部屋を出たら、解きかけの盤面は捨てる（次の対戦に持ち込まない）
+        if (play?.kind === 'online') store.remove(KEYS.online);
         play = null;
         closeDialogs();
         showScene('title');
@@ -788,15 +790,34 @@ function beginOnline(controller) {
         countdown: serverElapsed() < 0,
         resultShown: false
     };
-    // 前回の分（同じ対戦で再読み込みしたとき）
+    // 前回の分（同じ対戦で再読み込みしたとき）。matchId は部屋ごとの連番で、別の部屋の対戦と重なる。
+    // 対戦ごとにサーバーが決める startAt と問題の組の目印も合うときだけ使い、盤面の形が合わない状態も使わない（古い保存は startAt がなく、捨てる）
     const saved = store.load(KEYS.online, null);
-    if (saved?.matchId === matchId && saved.states?.length === play.states.length) play.states = saved.states;
+    const signature = puzzleSignature(view);
+    if (saved?.matchId === matchId && saved.startAt === view.startAt && saved.signature === signature && Array.isArray(saved.states) && saved.states.length === play.states.length
+        && saved.states.every((state, i) => stateFits(play.states[i], state))) {
+        play.states = saved.states;
+        // サーバーがまだ解いたと認めていない問題の「解けた形」は、送られていないので戻す（解けた形のままだと、答えが送られない）
+        const first = nextIndex(me);
+        if (first >= 0) {
+            for (let i = first; i < play.states.length; i++) {
+                const entry = view.puzzles[i];
+                if (getType(entry.type).check(entry.puzzle, play.states[i]).solved) play.states[i] = getType(entry.type).initialState(entry.puzzle);
+            }
+        }
+    } else if (saved) store.remove(KEYS.online);
     showScene('game');
     mountBoard();
     startTicker();
     tickOnline();
     if (nextIndex(me) < 0) showOnlineWaiting();
     onOnlineUpdate();
+}
+
+// 問題の組の目印（種類・難しさ・問題の中身。問題が変われば変わる）
+function puzzleSignature(view) {
+    const text = JSON.stringify(view.puzzles.map(entry => [entry.type, entry.difficulty, entry.puzzle]));
+    return `${view.puzzles.length}:${hashSeed(text)}`;
 }
 
 function onOnlineUpdate() {
@@ -814,13 +835,59 @@ function onOnlineUpdate() {
     if (me.wrong > (before?.players[view.seat].wrong ?? 0)) {
         music.play('error');
         setStatus('答えがちがいました（+30秒）。盤面を見直しましょう', 'error');
+        play.rejected = true;
     }
     flushQueue();
+    resyncOnline();
     renderHeader();
-    if (play.waiting) updateRivalsButtons();
-    if ($('rivals-dialog')?.open) refreshRivals();
+    // 観戦の描画で例外が出ても、結果の窓は必ず出す
+    try {
+        if (play.waiting) updateRivalsButtons();
+        if ($('rivals-dialog')?.open) refreshRivals();
+    } catch (error) {
+        console.error(error);
+    }
     if (view.phase === 'end') showOnlineResult();
 }
+
+// 送った答えがサーバーに届かなかった・断られたとき、端末だけ先へ進んだままにならないよう、サーバーの番号に合わせる。
+// 送ってから RESEND_MS たってもサーバーが進んでいなければ、手元の盤面が解けていれば1回だけ送り直し、だめなら（または断られたなら）その問題からやり直す
+const RESEND_MS = 8000;
+function resyncOnline() {
+    if (play?.kind !== 'online' || play.view.phase !== 'playing' || transition || play.countdown || play.queue.length) return;
+    const view = play.view;
+    const server = nextIndex(view.players[view.seat]);
+    const local = play.waiting ? view.puzzles.length : play.index;
+    if (server < 0 || server >= local) {
+        play.rejected = false;
+        return;
+    }
+    const sent = play.sent?.[server];
+    if (!play.rejected && sent && Date.now() - sent.at < RESEND_MS) return;
+    const entry = view.puzzles[server];
+    const type = getType(entry.type);
+    if (!play.rejected && (sent?.tries ?? 0) < 2 && type.check(entry.puzzle, play.states[server]).solved) {
+        (play.sent ??= {})[server] = { at: Date.now(), tries: (sent?.tries ?? 0) + 1 };
+        sendOnline({ type: 'submit', index: server, state: play.states[server] });
+        return;
+    }
+    // やり直し：サーバーが認めた番号の問題から、手元の盤面を最初に戻す
+    play.rejected = false;
+    play.waiting = false;
+    cancelTransition();
+    hideOverlay();
+    for (let i = server; i < play.states.length; i++) {
+        play.states[i] = getType(view.puzzles[i].type).initialState(view.puzzles[i].puzzle);
+        play.history[i] = [];
+        if (play.sent) delete play.sent[i];
+    }
+    play.index = server;
+    store.save(KEYS.online, onlineSave());
+    mountBoard();
+    setStatus('答えがサーバーに認められませんでした。この問題からやり直してください', 'error');
+}
+
+const onlineSave = () => ({ matchId: play.matchId, startAt: play.view.startAt, signature: puzzleSignature(play.view), states: play.states });
 
 // 返事を待っている間に送れなかった操作は、並べておいて次の知らせで送る
 function sendOnline(command) {
@@ -848,6 +915,7 @@ function tickOnline() {
         music.play('turn');
     }
     flushQueue();
+    resyncOnline();
     sendLive();
 }
 
@@ -876,7 +944,7 @@ function onlineInput(input) {
     if (next === now.state) return;
     play.history[play.index].push(now.state);
     play.states[play.index] = next;
-    store.save(KEYS.online, { matchId: play.matchId, states: play.states });
+    store.save(KEYS.online, onlineSave());
     playInputSound(input);
     if (decoration.highlight) {
         decoration = {};
@@ -884,6 +952,7 @@ function onlineInput(input) {
     }
     if (type.check(now.entry.puzzle, next).solved) {
         sendOnline({ type: 'submit', index: play.index, state: next });
+        (play.sent ??= {})[play.index] = { at: Date.now(), tries: 1 };
         const solvedIndex = play.index;
         const finished = solvedIndex + 1 >= play.view.puzzles.length;
         if (!finished) play.index++;
@@ -1032,10 +1101,22 @@ function showRival() {
     // 同じ盤面なら描き直さない（ビューが届くたびに点滅させない）
     if (rivals.board && rivals.shown === JSON.stringify(state) && rivals.shownKey === `${rivals.seat}:${rivals.index}`) return;
     rivals.board?.destroy();
-    rivals.board = getType(entry.type).render($('rivals-board'), entry.puzzle, state, { readOnly: true });
-    rivals.board.update(state, { solved: !watching });
+    rivals.board = null;
+    $('rivals-board').textContent = '';
     rivals.shown = JSON.stringify(state);
     rivals.shownKey = `${rivals.seat}:${rivals.index}`;
+    // 届いた盤面は信用しない（形が合わない・描けないときは「表示できません」にして、先の処理を止めない）
+    try {
+        const type = getType(entry.type);
+        if (!stateFits(type.initialState(entry.puzzle), state)) throw new Error('盤面の形が合いません');
+        rivals.board = type.render($('rivals-board'), entry.puzzle, state, { readOnly: true });
+        rivals.board.update(state, { solved: !watching });
+    } catch (error) {
+        console.error(error);
+        try { rivals.board?.destroy(); } catch { /* 描きかけの後始末 */ }
+        rivals.board = null;
+        $('rivals-board').textContent = '表示できません';
+    }
 }
 
 // ---------- 遊び方 ----------
