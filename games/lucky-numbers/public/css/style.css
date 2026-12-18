@@ -196,12 +196,6 @@ input:focus, select:focus {
     flex: 1;
 }
 
-/* 招待URLで開いたときは、名前と「参加する」だけにする（いつもの入口では「参加する」を出さない） */
-#screen-online.invited .not-invited,
-#screen-online:not(.invited) .invited-only {
-    display: none;
-}
-
 .buttons {
     display: flex;
     flex-wrap: wrap;
@@ -209,59 +203,7 @@ input:focus, select:focus {
     margin: 14px 0;
 }
 
-/* 参加できる部屋の一覧（部屋はすべて公開）。押すとその部屋に入る */
-.public-rooms {
-    padding-top: 12px;
-    border-top: 1px dashed #dfe6d9;
-}
-
-.public-rooms-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-}
-
-.public-rooms-head h3 {
-    margin: 0;
-    font-size: 15px;
-    color: var(--green-dark);
-}
-
-/* 部屋が多いときは、一覧の中だけをスクロールする */
-#public-rooms {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    max-height: 40vh;
-    overflow-y: auto;
-    margin: 10px 0 0;
-    padding: 0 0 4px;
-    list-style: none;
-}
-
-.public-room {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    width: 100%;
-    border-radius: 12px;
-    text-align: left;
-}
-
-.public-room-name {
-    flex: 1;
-    min-width: 0;
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-}
-
-.public-room-count {
-    color: var(--green);
-}
-
-/* ===== 開始画面・ロビー ===== */
+/* ===== 開始画面 ===== */
 
 .seat {
     display: flex;
@@ -285,36 +227,6 @@ input[type=checkbox] {
     accent-color: var(--green);
     width: 18px;
     height: 18px;
-}
-
-#lobby-players {
-    list-style: none;
-    padding: 0;
-    margin: 0;
-}
-
-#lobby-players li {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 10px 0;
-    border-bottom: 1px dashed #dfe6d9;
-}
-
-#lobby-players li button {
-    margin-left: auto;
-}
-
-.badge {
-    font-size: 11px;
-    padding: 2px 8px;
-    border-radius: 999px;
-    background: var(--green-light);
-    color: var(--green);
-}
-
-.badge.muted, .offline {
-    color: var(--muted);
 }
 
 /* ===== クローバー型のタイル ===== */

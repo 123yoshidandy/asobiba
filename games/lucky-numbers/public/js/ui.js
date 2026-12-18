@@ -6,9 +6,10 @@
 import LocalGameController, { loadSavedGame, clearSavedGame } from './game-controller.js';
 import { normalizeLevel } from './cpu-level.js';
 import { suggest } from './cpu-player.js';
-import OnlineGameController, { loadOnlineSession } from './online-controller.js';
-import { getServerUrl } from './online-config.js';
+import { NetplayLobby } from './netplay/netplay-lobby.js';
+import { getServerUrl, GAME } from './online-config.js';
 import { recordResult, outcomeFromWinners } from './netplay/user-stats.js';
+import { hydrateGameView } from './game-view.js';
 import { SIZE, MIN_PLAYERS, MAX_PLAYERS, canPlace } from './game.js';
 import { element, cloverTile, renderPictureGarden } from './tiles.js';
 import { renderHelpPictures } from './help-pictures.js';
@@ -18,6 +19,7 @@ import * as Motion from './motion/motion.js';
 
 const SETUP_KEY = 'lucky-numbers.setup'; // 開始画面で選んだ人数・名前・CPU・CPU の強さ
 const TOAST_MS = 2500;
+const CPU_STEP_DELAY_MS = 600;  // オンラインで、CPUの手を1手ずつ見せる間
 const AUTO_DRAW_DELAY_MS = 600; // 自動で山札を引くまでの間（自分の番が来たことを見せる）
 
 const $ = (id) => document.getElementById(id);
@@ -38,24 +40,10 @@ function saveSetup(setup) {
     }
 }
 
-// オンラインで名乗る名前（前にオンラインで使った名前か、開始画面の1人目の名前）。既定の「あなた」は名前として使わない
-function knownOnlineName() {
-    const name = loadOnlineSession()?.name ?? loadSetup()?.seats?.[0]?.name;
-    return name && name !== 'あなた' ? name : null;
-}
-
-// 招待URLの ?room= を消しておく（再読み込みで、また参加しようとしないように）
-// 部屋を出たときは NetplayClient の leave() が消すので、これは部屋に入る前の「戻る」で使う
-function clearRoomUrl() {
-    const url = new URL(location.href);
-    url.searchParams.delete('room');
-    history.replaceState(null, '', url);
-}
-
 export default class UI {
     constructor() {
         this.controller = null; // 遊んでいるゲームのコントローラー
-        this.online = null;     // オンライン対戦のコントローラー（部屋に入っている間）
+        this.online = this.createOnline(); // オンライン対戦の入口とロビー（共通部品の NetplayLobby。対戦中のコントローラーは online.controller）
         this.localPlayers = null;
         this.toastTimer = null;
         this.previousGardens = new Map(); // 前に描いた庭（新しく置かれたタイルを見分ける）
@@ -66,17 +54,18 @@ export default class UI {
         Motion.onSpeedChange(applyScale);
         this.bindEvents();
         this.renderPictures();
+        $('open-online').hidden = !this.online.available; // 配備先がなければ、公開したページでは出さない
     }
 
     // ===== 画面の切り替え =====
 
     showScreen(name) {
-        ['setup', 'online', 'lobby', 'game'].forEach(screen => {
+        ['setup', 'game'].forEach(screen => {
             $(`screen-${screen}`).classList.toggle('hidden', screen !== name);
         });
         // ホームと遊び方のボタンは、ロビーとゲーム中だけ出す（開始画面には「遊び方を見る」がある）
         // トップ画面（開始画面・オンラインの入口）では上部のバーを出さない（タイトルは絵の上に出す）
-        const onTitle = name === 'setup' || name === 'online';
+        const onTitle = name === 'setup';
         $('topbar').classList.toggle('hidden', onTitle);
         $('menu-button').classList.toggle('hidden', onTitle);
         $('help-button').classList.toggle('hidden', onTitle);
@@ -90,48 +79,6 @@ export default class UI {
         // 途中のローカル対戦があれば「続きから」を出す
         $('resume').classList.toggle('hidden', !loadSavedGame());
         this.showScreen('setup');
-    }
-
-    // 入口（名前・部屋を作る・参加できる部屋の一覧）を出す。部屋はすべて公開で、部屋番号は画面に出さない
-    // invited: 招待URLで開いたとき（名前と「参加する」だけにする。入る部屋は URL の ?room=）
-    showOnlineMenu({ invited = false } = {}) {
-        $('online-name').value = knownOnlineName() ?? '';
-        $('screen-online').classList.toggle('invited', invited);
-        $('online-title').textContent = invited ? '招待された部屋に参加' : 'オンライン対戦';
-        $('public-rooms').replaceChildren(); // 前に取った一覧は古いので消す
-        this.showScreen('online');
-        if (invited) $('online-name').focus();
-        else this.findRooms();
-    }
-
-    isInviteScreenShown() {
-        const screen = $('screen-online');
-        return !screen.classList.contains('hidden') && screen.classList.contains('invited');
-    }
-
-    // 入口の一覧が出ているか（招待の画面では一覧を出さない）
-    isRoomListShown() {
-        const screen = $('screen-online');
-        return !screen.classList.contains('hidden') && !screen.classList.contains('invited');
-    }
-
-    // 招待URLで開いたら、名前がわかっていればそのまま参加する（わからなければ名前だけ聞く）
-    async openInvite() {
-        this.showOnlineMenu({ invited: true });
-        if (knownOnlineName()) await this.joinRoom();
-    }
-
-    // 前回入っていた部屋があれば、自動で戻る
-    async resumeOnline() {
-        const session = loadOnlineSession();
-        if (!session) return false;
-        try {
-            await this.connectOnline().resume();
-            return true;
-        } catch {
-            this.leaveOnline();
-            return false;
-        }
     }
 
     // ===== 開始画面（ローカル対戦） =====
@@ -227,161 +174,35 @@ export default class UI {
 
     // ===== オンライン対戦 =====
 
-    connectOnline() {
-        if (this.online) return this.online;
-        this.online = new OnlineGameController(getServerUrl(), {
-            onUpdate: () => {
-                if (this.controller === this.online && this.online.view) this.renderGame();
+    // 入口とロビーは共通の画面（NetplayLobby）。ここでは、対戦が始まった・更新された・部屋を出た、の知らせを受けて盤面を描く
+    createOnline() {
+        const show = () => {
+            if (this.controller?.isOnline && this.controller.getView()) this.renderGame();
+        };
+        return new NetplayLobby({
+            title: 'Lucky Numbers',
+            game: GAME,
+            serverUrl: getServerUrl(),
+            cpuStepDelayMs: CPU_STEP_DELAY_MS, // CPUの手はローカル対戦と同じ間隔で順に見せる
+            hydrate: hydrateGameView,
+            minPlayers: MIN_PLAYERS,
+            maxPlayers: MAX_PLAYERS,
+            onStart: (controller) => {
+                // 新しい対戦が始まったら、前の対戦の庭と比べないようにする
+                this.controller?.stop?.();
+                this.controller = controller;
+                this.resetBoardMemory();
+                this.showScreen('game');
+                this.renderGame();
             },
-            onLobby: (lobby) => this.onLobby(lobby),
+            onUpdate: show,
+            onPending: show, // 操作を送ってから返事が届くまで「送信中…」にする
             onError: (message) => this.toast(message),
-            onConnectionChange: (connected) => {
-                if (!connected) this.toast('サーバーとの接続が切れました。再接続しています…');
+            onExit: () => {
+                this.controller = null;
+                this.showSetup();
             }
         });
-        return this.online;
-    }
-
-    async createRoom() {
-        const name = $('online-name').value.trim();
-        if (!name) return this.toast('名前を入れてください');
-        try {
-            await this.connectOnline().createRoom(name);
-        } catch (error) {
-            this.toast(error.message);
-        }
-    }
-
-    // 参加できる部屋の一覧を取って並べる（入口を開いたときと「更新」を押したときだけ取る。取り続けない）
-    async findRooms() {
-        const list = $('public-rooms');
-        list.replaceChildren(element('li', { className: 'hint', text: '探しています…' }));
-        $('find-rooms').disabled = true;
-        try {
-            const rooms = await this.connectOnline().listRooms();
-            if (!this.isRoomListShown()) return; // 返事を待つ間に、部屋を作った・入った・戻った
-            if (!rooms.length) {
-                list.replaceChildren(element('li', { className: 'hint', text: '待っている部屋はありません' }));
-                return;
-            }
-            list.replaceChildren(...rooms.map(room => {
-                const button = element('button', { className: 'public-room', onClick: () => this.enterPublicRoom(room.roomCode) });
-                button.append(
-                    // 名前は参加者が入れた文字なので、textContent で描く（element の text）
-                    element('span', { className: 'public-room-name', text: `${room.hostName} の部屋` }),
-                    element('span', { className: 'public-room-count', text: `${room.players}/${room.maxPlayers}人` })
-                );
-                const item = element('li');
-                item.append(button);
-                return item;
-            }));
-        } catch (error) {
-            if (!this.isRoomListShown()) return;
-            list.replaceChildren(element('li', { className: 'hint', text: '部屋の一覧を取れませんでした' }));
-            this.toast(error.message);
-        } finally {
-            $('find-rooms').disabled = false;
-        }
-    }
-
-    // 一覧の部屋に入る。押すまでに始まった・満員になった・消えた部屋なら、一覧を取り直す
-    async enterPublicRoom(roomCode) {
-        const name = $('online-name').value.trim();
-        if (!name) return this.toast('名前を入れてください');
-        try {
-            await this.connectOnline().enterRoom(roomCode, name);
-        } catch (error) {
-            // サーバーに断られたときの知らせは onError が出すので、ここでは通信の失敗だけ知らせる
-            if (!error.fromServer) this.toast(error.message);
-            if (['already_started', 'room_full', 'room_not_found'].includes(error.code)) this.findRooms();
-        }
-    }
-
-    // 招待の部屋に入る（「参加する」は招待URLで開いたときだけ出る）。入れなければ（部屋がもうないなど）、いつもの入口に戻す
-    async joinRoom() {
-        const name = $('online-name').value.trim();
-        if (!name) return this.toast('名前を入れてください');
-        try {
-            await this.connectOnline().joinFromInvite(name);
-        } catch (error) {
-            // サーバーに断られたときの知らせは onError が出すので、ここでは通信の失敗だけ知らせる
-            if (!error.fromServer) this.toast(error.message);
-            this.showOnlineMenu();
-        }
-    }
-
-    onLobby(lobby) {
-        const online = this.online;
-        this.controller?.stop?.();
-        this.controller = online;
-        // 新しい対戦が始まったら、前の対戦の庭と比べないようにする
-        if (lobby.matchId !== this.matchId) {
-            this.matchId = lobby.matchId;
-            this.resetBoardMemory();
-        }
-        // 対戦中（playing）と対戦後（ended）はゲーム画面
-        if (lobby.status !== 'lobby') {
-            this.showScreen('game');
-            if (online.view) this.renderGame();
-            return;
-        }
-
-        this.showScreen('lobby');
-        const host = lobby.players.find(player => player.seat === lobby.hostSeat);
-        $('lobby-title').textContent = host ? `${host.name} の部屋` : '部屋';
-        const isHost = online.isHost();
-        const list = $('lobby-players');
-        list.replaceChildren();
-        lobby.players.forEach(player => {
-            const item = element('li');
-            const label = player.isCPU ? `${player.name}（CPU）` : player.name;
-            item.append(element('span', { text: label, className: player.connected ? '' : 'offline' }));
-            if (player.seat === lobby.hostSeat) item.append(element('span', { className: 'badge', text: 'ホスト' }));
-            if (player.seat === lobby.seat) item.append(element('span', { className: 'badge', text: 'あなた' }));
-            if (!player.connected) item.append(element('span', { className: 'badge muted', text: '切断中' }));
-            if (isHost && player.isCPU) {
-                item.append(element('button', { className: 'small', text: '外す', onClick: () => online.removeCpu(player.seat) }));
-            }
-            list.append(item);
-        });
-        $('host-controls').classList.toggle('hidden', !isHost);
-        $('guest-note').classList.toggle('hidden', isHost);
-        $('add-cpu').disabled = lobby.players.length >= MAX_PLAYERS;
-        // 人間が足りないときは始められない（CPU は人数合わせ。人間1人＋CPU では始めない。サーバーも need_humans で断る）
-        const humans = lobby.players.filter(player => !player.isCPU && !player.left).length;
-        const needHumans = humans < (lobby.minHumans ?? 2);
-        $('start-online').disabled = lobby.players.length < MIN_PLAYERS || needHumans;
-        let needNote = $('need-humans');
-        if (!needNote) {
-            needNote = element('p', { className: 'hint', text: 'ほかの人が入るまで始められません（CPU は数合わせです）' });
-            needNote.id = 'need-humans';
-            $('host-controls').after(needNote);
-        }
-        needNote.classList.toggle('hidden', !isHost || !needHumans);
-    }
-
-    // 招待URLを送る。URL には部屋番号が入るが、文字では出さない
-    async shareInvite() {
-        if (!this.online?.lobby?.roomCode) return;
-        // 招待URL（?room=部屋番号。接続先の指定 ?server= は共通部品が引き継ぐ）
-        const url = this.online.inviteUrl();
-        const text = 'Lucky Numbers で遊ぼう！';
-        try {
-            if (navigator.share) {
-                await navigator.share({ title: 'Lucky Numbers', text, url });
-            } else {
-                await navigator.clipboard.writeText(url);
-                this.toast('招待URLをコピーしました');
-            }
-        } catch {
-            // 共有をやめたときなど
-        }
-    }
-
-    leaveOnline() {
-        this.online?.leave();
-        if (this.controller === this.online) this.controller = null;
-        this.online = null;
     }
 
     // ===== ゲーム画面 =====
@@ -392,7 +213,7 @@ export default class UI {
         // 描画の前にタイルの位置を測っておき、描画の後に動いたタイルを飛ばす
         const layout = this.lastView ? captureLayout() : null;
         const holdingNumber = view.holding?.number ?? null;
-        const canAct = view.isMyTurn;
+        const canAct = this.isMyTurn(view);
 
         this.renderLog(view);
 
@@ -538,8 +359,13 @@ export default class UI {
         }, AUTO_DRAW_DELAY_MS);
     }
 
+    // 操作の返事を待つ間（オンライン）は、二重に操作しないよう自分の番として扱わない
+    isMyTurn(view) {
+        return view.isMyTurn && !this.controller?.awaitingResponse;
+    }
+
     canOnlyDraw(view) {
-        return view.isMyTurn && !view.holding && view.table.length === 0 && view.poolCount > 0;
+        return this.isMyTurn(view) && !view.holding && view.table.length === 0 && view.poolCount > 0;
     }
 
     // 新しいゲームでは、前のゲームの盤面と比べない（ぽんと出す動き・飛ぶ動きの元にしない）
@@ -617,14 +443,11 @@ export default class UI {
             element('p', { className: 'hint', text: reason })
         );
         const buttons = element('div', { className: 'buttons' });
-        if (this.controller === this.online) {
-            // 対戦後は、ホストが同じ顔ぶれで再戦でき、部屋に戻るのは誰でもできる
-            if (this.online.isHost()) {
-                buttons.append(element('button', { className: 'primary', text: 'もう一度', onClick: () => this.online.startGame() }));
-            }
-            buttons.append(element('button', { text: '部屋に戻る', onClick: () => this.online.backToLobby() }));
-            if (!this.online.isHost()) {
-                result.append(element('p', { className: 'hint', text: 'ホストが「もう一度」を押すと、同じメンバーで再戦します' }));
+        if (this.controller?.isOnline) {
+            // 対戦後は、ロビーに戻って、ホストの「ゲーム開始」で同じ顔ぶれで再戦する
+            buttons.append(element('button', { className: 'primary', text: 'もう一度', onClick: () => this.online.rematch() }));
+            if (!this.controller.isHost()) {
+                result.append(element('p', { className: 'hint', text: 'ホストが「ゲーム開始」を押すと、同じメンバーで再戦します' }));
             }
         } else {
             buttons.append(
@@ -658,7 +481,7 @@ export default class UI {
     // 自分の番の操作の案内（ほかの人の番は案内しない）
     guideText(view) {
         if (view.result || !view.me || view.current !== view.me) return null;
-        if (!view.isMyTurn) return '送信中…';
+        if (!this.isMyTurn(view)) return '送信中…';
         if (!view.holding) return this.canOnlyDraw(view) ? 'あなたの番！ 山札から引きます' : 'あなたの番！ 山札を引くか、場から取ろう';
         return view.holding.from === 'pool' ? 'クローバーを庭に埋めるか、場に出そう' : 'クローバーを庭に埋めよう';
     }
@@ -667,11 +490,7 @@ export default class UI {
 
     // ホーム（開始画面）に戻る。オンラインでは部屋を出る（対戦中なら、自分の番は CPU が代わりに打つ）
     goHome() {
-        if (this.controller === this.online && this.online) {
-            this.leaveOnline();
-            this.showSetup();
-            return;
-        }
+        if (this.controller?.isOnline) return this.online.confirmLeave();
         this.backToSetup();
     }
 
@@ -698,27 +517,7 @@ export default class UI {
         });
         $('start-local').addEventListener('click', () => this.startLocal());
         $('resume').addEventListener('click', () => this.resumeLocal());
-        $('open-online').addEventListener('click', () => this.showOnlineMenu());
-        $('back-to-setup').addEventListener('click', () => {
-            clearRoomUrl();
-            // 一覧を見ただけで部屋に入っていなければ、接続を閉じる
-            if (this.online && !this.online.lobby) this.leaveOnline();
-            this.showSetup();
-        });
-        $('create-room').addEventListener('click', () => this.createRoom());
-        $('find-rooms').addEventListener('click', () => this.findRooms());
-        $('join-room').addEventListener('click', () => this.joinRoom());
-        // 招待で開いたときは、名前を入れて Enter でも参加できる
-        $('online-name').addEventListener('keydown', (event) => {
-            if (event.key === 'Enter' && this.isInviteScreenShown()) this.joinRoom();
-        });
-        $('share-invite').addEventListener('click', () => this.shareInvite());
-        $('add-cpu').addEventListener('click', () => this.online?.addCpu());
-        $('start-online').addEventListener('click', () => this.online?.startGame());
-        $('leave-room').addEventListener('click', () => {
-            this.leaveOnline();
-            this.showSetup();
-        });
+        $('open-online').addEventListener('click', () => this.online.open());
         $('menu-button').addEventListener('click', () => this.goHome());
         $('hint').addEventListener('click', () => this.showHint());
         $('pool-button').addEventListener('click', () => this.controller?.send({ type: 'draw' }));
