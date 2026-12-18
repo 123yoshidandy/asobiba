@@ -1,4 +1,4 @@
-// packages/pwa 1.0.1 からコピーしたファイル。ここでは直さず、packages/pwa で直してから同期する
+// packages/pwa 1.1.0 からコピーしたファイル。ここでは直さず、packages/pwa で直してから同期する
 /**
  * オフラインでも開けるようにする service worker の本体（packages/pwa）
  * ゲームの sw.js が、このゲームの設定（CACHE・PRECACHE）を書いてから importScripts で読む:

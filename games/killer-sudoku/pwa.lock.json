@@ -1,9 +1,9 @@
 {
-  "version": "1.0.1",
+  "version": "1.1.0",
   "dir": "public/js",
   "files": {
-    "public/js/sw-core.js": "214bde9ecb16d2fa18def56f4aa34e6c96fd078c816aa1dc3aab789d04d383bd",
-    "public/js/pwa.js": "89f603e49bbebc7b4265de784bfa57705859047786c65f2634db59de51526783",
-    "public/js/pwa.mjs": "fe91fd3f88d6594dde25eed57264477818bf782e991bed020f05d98063e0067e"
+    "public/js/sw-core.js": "ecdb7db2efde77930154669473059958ba42444b8c5d0284f74014f938d26ace",
+    "public/js/pwa.js": "89e255941a2985ca467d6ea8f4d6b3e779a05db38753a4cefcb93a4eda6bfb9c",
+    "public/js/pwa.mjs": "44faaf649c14f53c65ad34f1dc5a5809911a4a0660dd6aaacf59b688ee46f538"
   }
 }
