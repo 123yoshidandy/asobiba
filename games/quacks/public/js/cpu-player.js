@@ -20,7 +20,8 @@ import { createNormalizeLevel } from './cpu-levels.js';
 export const PROFILES = {
     easy: { name: 'easy', ev: true, optimism: 0.1, noise: 0.35, smartShop: true, useRubies: true, shopNoise: 0.15, randomRate: 0.85 },
     normal: { name: 'normal', ev: true, optimism: 0.1, noise: 0.35, smartShop: true, useRubies: true, shopNoise: 0.15 },
-    strong: { name: 'strong', ev: true, optimism: 0.7, noise: 0, smartShop: true, useRubies: true, shopNoise: 0 },
+    // つよい：揺れなし。材料の値打ちは、進む量を重く・効果の上乗せを軽く見る（tune）
+    strong: { name: 'strong', ev: true, optimism: 0.5, noise: 0, smartShop: true, useRubies: true, shopNoise: 0, tune: { valueK: 1.6, baseK: 0.2, extraK: 0.7 } },
     random: { name: 'random', random: true }
 };
 
@@ -97,10 +98,10 @@ function brewStep(view, random, profile) {
         const last = p.pot.at(-1);
         const v = chipValue(last.chip);
         const tight = p.brew.whites >= view.whiteLimit - 3;
-        const use = profile.ev ? v >= 2 || tight : random() < 0.5;
+        const use = profile.ev ? v >= (profile.flaskMin ?? 2) || tight : random() < 0.5;
         if (use) return { type: 'flask' };
     }
-    if (me.canRestart && profile.ev && p.brew.whites >= 5) return { type: 'restart' };
+    if (me.canRestart && profile.ev && p.brew.whites >= (profile.restartAt ?? 5)) return { type: 'restart' };
     if (!me.canDraw) return { type: 'stop' };
     return shouldDraw(view, random, profile) ? { type: 'draw' } : { type: 'stop' };
 }
@@ -111,17 +112,17 @@ export function shouldDraw(view, random, profile) {
     const risk = view.me.risk;
     if (risk === 0) return true;
     if (!profile.ev) return risk < profile.risk + (random() - 0.5) * profile.riskSpread;
-    const now = spaceValue(p.brew.pos + 1, false, view.round, view);
-    const next = drawOutlook(view);
+    const now = spaceValue(p.brew.pos + 1, false, view.round, view, profile.tune);
+    const next = drawOutlook(view, profile.tune);
     return next + profile.optimism + (random() * 2 - 1) * profile.noise > now;
 }
 
 // 最後のマスの値打ち。爆発したら点かお金の一方だけ
-export function spaceValue(index, exploded, round, view = null) {
+export function spaceValue(index, exploded, round, view = null, tune = {}) {
     const s = space(index);
     const coinWeight = at(COIN_WEIGHT, round);
-    const coins = s.coins * coinWeight;
-    const ruby = s.ruby ? at(RUBY_WEIGHT, round) : 0;
+    const coins = s.coins * coinWeight * (tune.coinK ?? 1);
+    const ruby = s.ruby ? at(RUBY_WEIGHT, round) * (tune.rubyK ?? 1) : 0;
     let value = exploded ? Math.max(s.points, coins) + ruby : s.points + coins + ruby;
     // 先頭にいればサイコロも振れる（大まかに）
     if (!exploded && view) {
@@ -132,7 +133,7 @@ export function spaceValue(index, exploded, round, view = null) {
 }
 
 // もう1つ引いたときの見込み（袋の中身の数から）
-function drawOutlook(view) {
+function drawOutlook(view, tune) {
     const p = view.players[view.you];
     const entries = Object.entries(p.bag);
     const total = p.bagCount;
@@ -149,7 +150,7 @@ function drawOutlook(view) {
         // フラスコが満ちていれば、白は戻せる（その分、少しだけ前に進まない）
         const flaskBack = color === 'W' && !exploded && p.flask && chipValue(chip) >= 2;
         const index = flaskBack ? p.brew.pos + 1 : pos + 1;
-        sum += count * (spaceValue(index, exploded, view.round, view) - (flaskBack ? 0.6 : 0));
+        sum += count * (spaceValue(index, exploded, view.round, view, tune) - (flaskBack ? 0.6 : 0));
     });
     return sum / total;
 }
@@ -208,11 +209,12 @@ function choosePrompt(view, prompt, random, profile) {
 // ---- 買い物 ----
 
 // 材料1つの値打ち（残りの回で何度引けるか、を大まかに掛ける）
-export function chipWorth(chip, round, bag = {}) {
+export function chipWorth(chip, round, bag = {}, tune = {}) {
     const color = chipColor(chip);
     const value = chipValue(chip);
     const count = (c) => Object.entries(bag).filter(([k]) => chipColor(k) === c).reduce((s, [, n]) => s + n, 0);
-    let worth = value * 0.9 + 0.6; // 進む量と、白が引かれにくくなる分
+    let worth = value * (tune.valueK ?? 0.9) + (tune.baseK ?? 0.6); // 進む量と、白が引かれにくくなる分
+    const base = worth;
     if (color === 'O') worth += 0.2 * count('R');
     if (color === 'R') worth += count('O') >= 2 ? 1.2 : 0.6;
     if (color === 'G') worth += 0.7;
@@ -220,8 +222,9 @@ export function chipWorth(chip, round, bag = {}) {
     if (color === 'Y') worth += 1.1;
     if (color === 'P') worth += 1.5 + Math.min(2, count('P')) * 0.8;
     if (color === 'K') worth += 1.6;
+    worth = base + (worth - base) * (tune.extraK ?? 1);
     const left = Math.max(0, ROUNDS - round);
-    return worth * (0.4 + left * 0.3);
+    return worth * ((tune.leftBase ?? 0.4) + left * (tune.leftSlope ?? 0.3));
 }
 
 function shopping(view, random, profile) {
@@ -243,7 +246,7 @@ function shopping(view, random, profile) {
         }
     } else {
         let bestValue = 0;
-        const worth = (chip) => chipWorth(chip, round, p.bag) * (1 + (random() * 2 - 1) * (profile.shopNoise ?? 0));
+        const worth = (chip) => chipWorth(chip, round, p.bag, profile.tune) * (1 + (random() * 2 - 1) * (profile.shopNoise ?? 0));
         const values = Object.fromEntries(choices.map(chip => [chip, worth(chip)]));
         choices.forEach((a, i) => {
             if (values[a] > bestValue) {
@@ -268,7 +271,7 @@ function shopping(view, random, profile) {
         rubies -= RUBY_COST;
     }
     if (profile.useRubies && round <= ROUNDS - 2) {
-        droplet = Math.floor(rubies / RUBY_COST);
+        droplet = round <= (profile.dropletRound ?? ROUNDS - 2) ? Math.floor(rubies / RUBY_COST) : 0;
     }
     return { type: 'shop', buy, droplet, refill };
 }
