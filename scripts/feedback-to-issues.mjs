@@ -1,6 +1,6 @@
 // 受け付けた要望・不具合（DynamoDB の FEEDBACK#…。server/src/feedback.js）を GitHub の Issue にする（docs/feedback.md）
 // GitHub Actions の feedback-to-issues.yml が、30分おきをねらって動かす（間引かれることがある）。AWS には OIDC で入り、テーブルは AWS CLI で読み書きする（依存なし）
-// - Issue のタイトルは、これまでの Issue と同じ「【要望・不具合】[ゲーム名] タイトル」。ゲーム名は games/<名前>/ の manifest の name
+// - Issue のタイトルは「[ゲーム名] タイトル」（ゲームがなければタイトルだけ。#133 で【要望・不具合】の接頭辞をやめた）。種別に応じて enhancement・bug のラベルも付ける。ゲーム名は games/<名前>/ の manifest の name
 // - Issue にしたら、受け付けた内容を status: done にし、issueNumber を書いて、7日で消えるようにする
 // - 1回に Issue にするのは MAX_PER_RUN 件まで（残りは次の回）。1件で失敗しても、ほかの件は続ける
 // 使い方: FEEDBACK_TABLE_NAME=… GITHUB_TOKEN=… GITHUB_REPOSITORY=… node scripts/feedback-to-issues.mjs [--dry-run]
@@ -8,13 +8,21 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { ISSUE_TITLE_PREFIX, REPOSITORY } from './portal/links.js';
+import { REPOSITORY } from './portal/links.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 export const MAX_PER_RUN = 20;
 const DONE_TTL_SECONDS = 7 * 24 * 60 * 60;
 // フォーム由来の Issue に付けるラベル（#124）。無ければ main の ensureLabel が先に作る
 export const FEEDBACK_LABEL = 'feedback';
+// 種別に付ける GitHub の標準のラベル（#133。その他は feedback だけ）
+export const KIND_ISSUE_LABELS = { request: 'enhancement', bug: 'bug' };
+// ensureLabel が作るラベルの色・説明（enhancement・bug は GitHub の標準に合わせる）
+export const LABEL_DEFS = {
+    [FEEDBACK_LABEL]: { color: '0e8a16', description: '要望・不具合のフォームから届いたもの' },
+    enhancement: { color: 'a2eeef', description: 'New feature or request' },
+    bug: { color: 'd73a4a', description: "Something isn't working" }
+};
 const KIND_LABELS = { bug: '不具合', request: '要望', other: 'その他' };
 
 // 本文に書かれた @名前 で、知らない人に通知が飛ばないようにする（@ のあとに見えない文字を入れる）
@@ -32,7 +40,7 @@ export function quoteBody(text) {
 // 受け付けた1件を、Issue の { title, body, labels } にする
 export function issueFromFeedback(item, { gameName = item.game } = {}) {
     const game = item.game ? `[${gameName}]` : '';
-    const title = defuseMentions(`${ISSUE_TITLE_PREFIX}${game} ${item.title}`.replace(/\s+/g, ' ').trim());
+    const title = defuseMentions(`${game} ${item.title}`.replace(/\s+/g, ' ').trim());
     const details = [
         `- 種別: ${KIND_LABELS[item.kind] ?? KIND_LABELS.other}`,
         ...(item.game ? [`- ゲーム: ${gameName}（${item.game}）`] : []),
@@ -40,7 +48,7 @@ export function issueFromFeedback(item, { gameName = item.game } = {}) {
         '- 受け付け: 要望・不具合のフォーム（GitHub のアカウントなし）'
     ];
     const text = defuseMentions(item.body || '').trim();
-    return { title, body: `${quoteBody(text)}\n\n---\n${details.join('\n')}\n`, labels: [FEEDBACK_LABEL] };
+    return { title, body: `${quoteBody(text)}\n\n---\n${details.join('\n')}\n`, labels: [FEEDBACK_LABEL, ...(KIND_ISSUE_LABELS[item.kind] ? [KIND_ISSUE_LABELS[item.kind]] : [])] };
 }
 
 // games/<名前>/ の manifest の name（なければフォルダ名）
@@ -129,7 +137,7 @@ export async function ensureLabel({ token, repository, name = FEEDBACK_LABEL, fe
         const response = await fetchImpl(`https://api.github.com/repos/${repository}/labels`, {
             method: 'POST',
             headers: githubHeaders(token),
-            body: JSON.stringify({ name, color: '0e8a16', description: '要望・不具合のフォームから届いたもの' })
+            body: JSON.stringify({ name, ...(LABEL_DEFS[name] ?? LABEL_DEFS[FEEDBACK_LABEL]) })
         });
         if (response.ok) log(`ラベル「${name}」を作りました`);
         else if (response.status !== 422) log(`ラベル「${name}」を作れませんでした（${response.status}）。そのまま進めます`);
@@ -149,7 +157,7 @@ async function main() {
         ? async ({ title, body }) => { console.log(`--- ${title}\n${body}`); return 0; }
         : githubCreateIssue({ token: process.env.GITHUB_TOKEN, repository: process.env.GITHUB_REPOSITORY || REPOSITORY });
     if (dryRun) store.markDone = async () => {};
-    else await ensureLabel({ token: process.env.GITHUB_TOKEN, repository: process.env.GITHUB_REPOSITORY || REPOSITORY });
+    else for (const name of Object.keys(LABEL_DEFS)) await ensureLabel({ token: process.env.GITHUB_TOKEN, repository: process.env.GITHUB_REPOSITORY || REPOSITORY, name });
     const { failed } = await syncFeedback({ store, createIssue, gameNameFor: (game) => gameNameOf(game) });
     if (failed.length > 0) process.exitCode = 1;
 }

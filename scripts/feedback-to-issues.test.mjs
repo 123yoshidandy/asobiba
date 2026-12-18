@@ -15,9 +15,9 @@ class FakeStore {
     async markDone(pk, number) { this.done.push([pk, number]); }
 }
 
-test('タイトルは、これまでの Issue と同じ「【要望・不具合】[ゲーム名] 題」。ゲームがなければ [ ] なし', () => {
-    assert.equal(issueFromFeedback(item(1)).title, '【要望・不具合】 題1');
-    assert.equal(issueFromFeedback(item(1, { game: 'hanabi' }), { gameName: '花火' }).title, '【要望・不具合】[花火] 題1');
+test('タイトルは「[ゲーム名] 題」（接頭辞なし）。ゲームがなければ題だけ', () => {
+    assert.equal(issueFromFeedback(item(1)).title, '題1');
+    assert.equal(issueFromFeedback(item(1, { game: 'hanabi' }), { gameName: '花火' }).title, '[花火] 題1');
 });
 
 test('本文に、種別・ゲーム・連絡先・受け付けの経路を付ける。AI のことは書かない', () => {
@@ -35,14 +35,27 @@ test('本文に、種別・ゲーム・連絡先・受け付けの経路を付�
 });
 
 test('フォーム由来の Issue には feedback ラベルを付ける', () => {
-    assert.deepEqual(issueFromFeedback(item(1)).labels, ['feedback']);
+    assert.deepEqual(issueFromFeedback(item(1, { kind: 'other' })).labels, ['feedback']);
     assert.equal(FEEDBACK_LABEL, 'feedback');
+});
+
+test('種別に応じて enhancement・bug のラベルも付ける。その他・不明は feedback だけ', () => {
+    assert.deepEqual(issueFromFeedback(item(1, { kind: 'request' })).labels, ['feedback', 'enhancement']);
+    assert.deepEqual(issueFromFeedback(item(1, { kind: 'bug' })).labels, ['feedback', 'bug']);
+    assert.deepEqual(issueFromFeedback(item(1, { kind: 'other' })).labels, ['feedback']);
+    assert.deepEqual(issueFromFeedback(item(1, { kind: undefined })).labels, ['feedback']);
+});
+
+test('ensureLabel：enhancement・bug は GitHub の標準の色・説明で作る', async () => {
+    const bodies = [];
+    for (const name of ['feedback', 'enhancement', 'bug']) await ensureLabel({ token: 't', repository: 'o/r', name, log: () => {}, fetchImpl: async (url, init) => { bodies.push(JSON.parse(init.body)); return { ok: true, status: 201 }; } });
+    assert.deepEqual(bodies.map((b) => [b.name, b.color]), [['feedback', '0e8a16'], ['enhancement', 'a2eeef'], ['bug', 'd73a4a']]);
 });
 
 test('syncFeedback は、createIssue にラベルを渡す', async () => {
     const seen = [];
     await syncFeedback({ store: new FakeStore([item(1)]), createIssue: async (issue) => { seen.push(issue); return 1; }, log: () => {} });
-    assert.deepEqual(seen[0].labels, ['feedback']);
+    assert.deepEqual(seen[0].labels, ['feedback', 'enhancement']);
 });
 
 test('ensureLabel：作れたら true、既にあれば（422）false で黙って進む、通信の失敗でも投げない', async () => {
