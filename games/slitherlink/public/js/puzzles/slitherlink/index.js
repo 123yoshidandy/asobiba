@@ -1,7 +1,7 @@
 /**
  * スリザーリンク
  * 問題・状態・入力の形は logic.js の先頭。輪をでたらめに作り、解が1つのまま外せる数字を外して作る
- * ヒントは、まちがった印を消す → 1つの決まり（数字・点・小さな輪）で決まる辺 → 1本ためすと行き詰まる辺 → 答えの辺、の順に出す
+ * ヒントは、まちがった印を消す → 1つの決まり（数字・点・小さな輪）で決まる線 → 1本 × にすると行き詰まる線 → 答えの線、の順に出す。× を付ける手は示さない
  * ヒントの cells（光らせるもの）は、マスではなく辺の番号
  */
 
@@ -44,6 +44,7 @@ const slitherlink = {
         'マスの数字は、そのマスのまわり4辺のうち、線を引く辺の数です。数字のないマスは、何本でもかまいません。',
         '線を引かないとわかった辺には × を付けておけます。'
     ],
+    hintTarget: '次に線が入る辺。× を付ける手は示しません',
     controls: '下の「線」「×」で付けるものを選び、辺を押すか、点から点へなぞります。同じ印の辺を押すと消えます。',
     difficulties: { easy: `${SIZES.easy}×${SIZES.easy}`, normal: `${SIZES.normal}×${SIZES.normal}`, hard: `${SIZES.hard}×${SIZES.hard}` },
     // CPU が1手（ヒント1つ分：1つの決まりで決まる辺）にかける秒数の目安（ふつうの強さ）
@@ -96,30 +97,33 @@ const slitherlink = {
         });
         if (wrong.length) return { input: { edges: wrong, value: EMPTY }, cells: wrong, message: 'まちがった印があります。消しましょう' };
 
+        // 線を引く手だけを示す（× は示さない）。× が決まる段階は、頭の中で × を付けたものとして先へ進める
         const e = toSolver(state);
-        const found = findDeduction(geo, puzzle.clues, e, { preferLine: true });
-        if (found && !found.contradiction) {
-            const message = MESSAGES[found.rule](puzzle.clues[found.cell]);
-            return { input: { edges: found.edges, value: found.value === 1 ? LINE : CROSS }, cells: found.edges, message };
+        let viaCross = false;
+        for (let guard = 0; guard < geo.edgeCount; guard++) {
+            const found = findDeduction(geo, puzzle.clues, e, { preferLine: true });
+            if (!found || found.contradiction) break;
+            if (found.value === 1) {
+                const message = MESSAGES[found.rule](puzzle.clues[found.cell]);
+                return { input: { edges: found.edges, value: LINE }, cells: found.edges, message: viaCross ? 'まわりの辺が × になるので、ここに線が入ります' : message };
+            }
+            for (const edge of found.edges) e[edge] = 0;
+            viaCross = true;
         }
 
-        // 1本ためす：線を引く（× にする）と行き詰まるなら、その逆。線の端の近くから調べる
+        // 1本ためす：× にすると行き詰まるなら、そこは線。線の端の近くから調べる
         const unknown = [];
         for (let edge = 0; edge < geo.edgeCount; edge++) if (e[edge] < 0) unknown.push(edge);
         const nearEnd = (edge) => geo.edgeEnds[edge].some(v => geo.vertexEdges[v].some(x => e[x] === 1));
         unknown.sort((a, b) => Number(nearEnd(b)) - Number(nearEnd(a)));
         for (const edge of unknown) {
-            for (const value of [1, 0]) {
-                const trial = e.slice();
-                trial[edge] = value;
-                if (propagate(geo, puzzle.clues, trial)) continue;
-                return value === 1
-                    ? { input: { edges: [edge], value: CROSS }, cells: [edge], message: 'ここに線を引くと、先で行き詰まります。× です' }
-                    : { input: { edges: [edge], value: LINE }, cells: [edge], message: 'ここを × にすると、先で行き詰まります。線が入ります' };
-            }
+            const trial = e.slice();
+            trial[edge] = 0;
+            if (propagate(geo, puzzle.clues, trial)) continue;
+            return { input: { edges: [edge], value: LINE }, cells: [edge], message: 'ここを × にすると、先で行き詰まります。線が入ります' };
         }
-        const edge = unknown.find(x => answer[x] === 1) ?? unknown[0];
-        return { input: { edges: [edge], value: answer[edge] === 1 ? LINE : CROSS }, cells: [edge], message: answer[edge] === 1 ? 'ここに線が通ります' : 'ここには線が通りません' };
+        const edge = state.edges.findIndex((v, i) => v === EMPTY && answer[i] === 1);
+        return { input: { edges: [edge], value: LINE }, cells: [edge], message: 'ここに線が通ります' };
     },
 
     // 試験用：でたらめな1手
