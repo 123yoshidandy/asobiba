@@ -3,6 +3,7 @@
  *
  * 牌は盤のマスの数だけ要素を作り置きし、局面から決まる位置へ transform で置く
  * 操作はすべて play() から game.js の applyCommand に通す。途中経過は、操作のたびに端末へ保存する
+ * オンライン（同じ盤で競う）：配られたシードの盤を beginOnline で出す。記録・保存・ヒント・元に戻す・やり直しは使わない。操作のたびに race.changed()
  */
 
 import {
@@ -47,7 +48,9 @@ export default class UI {
         this.settings = { layout: normalizeLayout(saved?.layout), shuffles: normalizeShuffles(saved?.shuffles) };
         this.stats = normalizeStats(load('stats'));
         this.game = null;
-        this.session = null;
+        this.session = null; // { mode: 'free' | 'daily' | 'online', seed, layout, maxShuffles, elapsed, hints, done, ... }
+        this.race = null; // オンラインの対戦の進め方（solo-race-kit の SoloRaceSession。online.js が渡す）
+        this.onlineLeave = null; // オンラインの対戦中の「ホーム」（online.js が決める。確認してから部屋を出る）
         this.metrics = null;
         this.tileEls = [];
         this.dims = null;
@@ -309,6 +312,58 @@ export default class UI {
         if (commands.length && !game.won) this.startTimer();
     }
 
+    // オンライン：配られたシードの盤を出す（成績・保存には数えない。記録は race が送る）。再読み込みで続くときは、手が進んだ局面で来る
+    beginOnline(game, race) {
+        this.closeDialogs();
+        this.cancelResult?.();
+        this.stopTimer();
+        this.autoToken++;
+        this.setLocked(false);
+        this.race = race;
+        this.session = { mode: 'online', online: true, seed: game.seed, layout: game.layout, maxShuffles: game.maxShuffles, elapsed: 0, hints: 0, done: game.won || this.isDead(game) };
+        this.game = game;
+        this.selected = null;
+        this.clearHint();
+        this.showGame();
+        this.prepareBoard(game.layout);
+        this.zoom = 0;
+        this.metrics = null;
+        this.measure();
+        this.modeText = `オンライン・${LAYOUTS[game.layout].label}`;
+        this.tileEls.forEach(el => { delete el.dataset.shown; });
+        this.render(true);
+        if (!game.commands.length && Motion.enabled()) {
+            music.play('shuffle');
+            const { pos } = geometry(game.layout);
+            this.tileEls.forEach((el, cell) => {
+                el.style.transitionDelay = `${(pos[cell].x + pos[cell].y * 2 + pos[cell].z * 6) * 3}ms`;
+                this.pop(el);
+            });
+            setTimeout(() => this.tileEls.forEach(el => { el.style.transitionDelay = ''; }), 700);
+        }
+        if (game.commands.length && !this.session.done) this.startTimer();
+        this.updateActions();
+        if (!this.session.done) this.checkStuck();
+    }
+
+    // オンラインの部屋を出た
+    endOnline() {
+        this.race = null;
+        this.autoToken++;
+        this.stopTimer();
+        this.hideTiles();
+        this.showTitle();
+    }
+
+    get isOnline() {
+        return this.session?.online === true;
+    }
+
+    // 取れるペアも、並べ替えの回数もなく、もう進められない
+    isDead(game) {
+        return !game.won && shufflesLeft(game) <= 0 && !legalPairs(game).length;
+    }
+
     // ---- 時間と保存 ----
 
     elapsedNow() {
@@ -328,7 +383,7 @@ export default class UI {
 
     persist() {
         const s = this.session;
-        if (!s || !this.game || s.done) return;
+        if (!s || !this.game || s.done || s.online) return;
         if (this.timerSince !== null) {
             s.elapsed = this.elapsedNow();
             this.timerSince = performance.now();
@@ -355,6 +410,9 @@ export default class UI {
         const left = game ? shufflesLeft(game) : 0;
         this.els.shuffle.disabled = !playing || this.locked || left <= 0;
         this.els.shuffleLabel.textContent = game ? `並べ替え ${left}` : '並べ替え';
+        // オンラインでは、元に戻す・ヒントを出さない
+        this.els.undo.hidden = this.isOnline;
+        this.els.hint.hidden = this.isOnline;
     }
 
     // ---- 操作 ----
@@ -362,6 +420,7 @@ export default class UI {
     play(command, { quiet = false } = {}) {
         const game = this.game;
         if (!game || game.won) return false;
+        if (this.isOnline && !this.race?.canPlay()) return false;
         const result = applyCommand(game, command);
         if (!result.ok) return false;
         this.clearHint();
@@ -375,7 +434,20 @@ export default class UI {
             music.play('shuffle');
         }
         this.render(false);
-        if (won) this.finish();
+        if (this.isOnline) {
+            // 結果は対戦の終わりに順位の窓で出す。上がるか行き詰まったら、race が確定を送る
+            const stuck = this.isDead(game);
+            if (won || stuck) {
+                this.stopTimer();
+                this.session.done = true;
+                if (won) music.play('win');
+                this.toast(won ? '全部消えました！ ほかの人を待っています' : '取れるペアも、並べ替えの回数もありません。ほかの人を待っています', 4200);
+            } else if (removed) {
+                this.checkStuck();
+            }
+            this.race?.changed();
+            this.updateActions();
+        } else if (won) this.finish();
         else {
             this.persist();
             if (!quiet && removed) this.checkStuck();
@@ -394,7 +466,7 @@ export default class UI {
             setTimeout(() => {
                 if (token === this.autoToken && this.game === game && !game.won) this.play({ type: 'shuffle' });
             }, AUTO_SHUFFLE_MS);
-        } else {
+        } else if (!this.isOnline) {
             music.play('error');
             this.toast('取れるペアも、並べ替えの回数もありません。元に戻してください', 4800);
         }
@@ -403,13 +475,14 @@ export default class UI {
     shuffleBoard() {
         const game = this.game;
         if (!game || game.won || this.locked || shufflesLeft(game) <= 0) return;
+        if (this.isOnline && !this.race?.canPlay()) return;
         this.autoToken++;
         this.play({ type: 'shuffle' });
         this.toast(`並べ替えました（残り${shufflesLeft(game)}回）`, 2000);
     }
 
     undoMove() {
-        if (!this.game || this.game.won || this.locked) return;
+        if (!this.game || this.game.won || this.locked || this.isOnline) return;
         const before = undo(this.game);
         if (!before) return;
         this.autoToken++;
@@ -423,7 +496,7 @@ export default class UI {
 
     restart() {
         const s = this.session;
-        if (!s || this.locked) return;
+        if (!s || this.locked || s.online) return;
         this.cancelResult?.();
         this.closeDialogs();
         this.stopTimer();
@@ -451,6 +524,7 @@ export default class UI {
     onTileClick(cell) {
         const game = this.game;
         if (!game || game.won || this.locked || !(game.tiles[cell] >= 0)) return;
+        if (this.isOnline && !this.race?.canPlay()) return;
         this.clearHint();
         if (!isFree(geometry(game.layout), game.tiles, cell)) {
             this.shake([cell]);
@@ -486,7 +560,7 @@ export default class UI {
 
     async showHint() {
         const game = this.game;
-        if (!game || game.won || this.locked) return;
+        if (!game || game.won || this.locked || this.isOnline) return;
         this.clearHint();
         this.setLocked(true);
         await wait(20);
@@ -564,6 +638,9 @@ export default class UI {
         }
         this.els.log.innerHTML = lines.map(line => `<li>${line}</li>`).join('');
         this.els.restart.disabled = !this.game;
+        // オンラインでは、やり直す・新しいゲームを出さない
+        this.els.restart.hidden = this.isOnline;
+        this.els.newGame.hidden = this.isOnline;
         this.els.menuDialog.showModal();
         this.els.log.scrollTop = this.els.log.scrollHeight;
     }
@@ -595,7 +672,7 @@ export default class UI {
         els.start.addEventListener('click', () => this.startFree());
         els.resume.addEventListener('click', () => this.resumeFree());
         els.daily.addEventListener('click', () => this.startDaily());
-        $('home').addEventListener('click', () => this.showTitle());
+        $('home').addEventListener('click', () => (this.isOnline && this.onlineLeave ? this.onlineLeave() : this.showTitle()));
         $('open-help-title').addEventListener('click', () => els.help.showModal());
         $('open-help-game').addEventListener('click', () => els.help.showModal());
         document.querySelectorAll('dialog .close').forEach(button => button.addEventListener('click', () => button.closest('dialog').close()));
