@@ -128,6 +128,10 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 #balls { letter-spacing: .1em; color: var(--text); }
 #multiplier { color: var(--gold); font-variant-numeric: tabular-nums; }
 
+/* オンラインの残り時間と全員の得点（中身は solo-race-kit の RaceHud。オフラインでは空で隠れる） */
+.race-hud { flex: none; padding: 0 8px 2px; --sr-accent: var(--accent); --sr-chip: var(--panel); }
+.race-hud:not(:has(.solo-race-hud:not([hidden]))) { display: none; }
+
 .field {
     position: relative;
     flex: 1;

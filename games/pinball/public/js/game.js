@@ -10,6 +10,7 @@
  */
 
 import { createRandom } from './random.js';
+import { hypot } from './exact-math.js';
 import { createWorld, DT, step } from './physics.js';
 import { BALLS, BALL_START, BUMPERS, LANES, MULT_MAX, PLUNGER, POINTS, SLINGS, TARGETS } from './table.js';
 
@@ -161,7 +162,7 @@ function handleLanes(game) {
 // 通路に戻ったボール（打ち出しが弱かった）は、スプリングの上で待たせる
 function handleReturn(game) {
     const { ball } = game.world;
-    if (ball.x > PLUNGER.x - 14 && ball.y > PLUNGER.restY - 2 && Math.hypot(ball.vx, ball.vy) < 40) {
+    if (ball.x > PLUNGER.x - 14 && ball.y > PLUNGER.restY - 2 && hypot(ball.vx, ball.vy) < 40) {
         ball.held = true;
         ball.x = BALL_START.x;
         ball.y = BALL_START.y;

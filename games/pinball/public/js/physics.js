@@ -9,6 +9,7 @@
  *   フリッパーは、動いているときの面の速さをボールとの相対速度に入れる（打ち返す強さになる）
  */
 
+import { cos, hypot, sin } from './exact-math.js';
 import { BALL_R, BALL_START, BUMPERS, DRAIN_Y, FLIPPERS, SLINGS, TARGETS, WALLS } from './table.js';
 
 export const DT = 1 / 120;
@@ -47,7 +48,7 @@ export function createWorld() {
 
 // フリッパーの線分（軸→先）
 export function flipperSegment(def, angle) {
-    return [def.px, def.py, def.px + def.len * Math.cos(angle), def.py + def.len * Math.sin(angle)];
+    return [def.px, def.py, def.px + def.len * cos(angle), def.py + def.len * sin(angle)];
 }
 
 // 円（ボール）と、太さ pad の線分の当たり。当たっていなければ null
@@ -181,7 +182,7 @@ function substep(world, controls, dt) {
     const drag = 1 - DRAG * dt;
     ball.vx *= drag;
     ball.vy *= drag;
-    const speed = Math.hypot(ball.vx, ball.vy);
+    const speed = hypot(ball.vx, ball.vy);
     if (speed > MAX_SPEED) {
         ball.vx *= MAX_SPEED / speed;
         ball.vy *= MAX_SPEED / speed;
@@ -207,7 +208,7 @@ export function step(world, controls, rand) {
 
     // 何も押さないまま、板の上でほとんど動かないときは、台が軽く弾く（ターゲットの上などで止まる）
     const idle = !controls.left && !controls.right;
-    const slow = Math.hypot(ball.vx, ball.vy) < 20 && ball.x < 358 && ball.y < 700;
+    const slow = hypot(ball.vx, ball.vy) < 20 && ball.x < 358 && ball.y < 700;
     world.still = idle && slow ? world.still + DT : 0;
     if (world.still > STUCK_SECONDS) {
         world.still = 0;

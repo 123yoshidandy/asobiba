@@ -27,9 +27,11 @@ export const POINTS = {
 export const MULT_MAX = 5;
 export const BALLS = 3;
 
+import { cos, sin } from './exact-math.js';
+
 const arcPoints = (cx, cy, r, steps) => Array.from({ length: steps + 1 }, (_, i) => {
     const angle = Math.PI - (Math.PI * i) / steps;
-    return [cx + r * Math.cos(angle), cy - r * Math.sin(angle)];
+    return [cx + r * cos(angle), cy - r * sin(angle)];
 });
 const polyline = (points, extra = {}) => points.slice(1).map((p, i) => ({ a: points[i], b: p, ...extra }));
 
