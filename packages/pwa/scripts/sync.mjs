@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * PWA の service worker の本体（src/sw-core.js）と画面の側の手伝い（src/pwa.js・src/pwa.mjs）を、各ゲームにコピーする（コピーして同期。packages/sound と同じ作り）
+ * PWA の service worker の本体（src/sw-core.js）と画面の側の手伝い（src/pwa.js・src/pwa.mjs）・「一覧に戻る」ボタンのロゴ（src/asobiba-logo.svg）を、各ゲームにコピーする（コピーして同期。packages/sound と同じ作り）
  *
  *   node scripts/sync.mjs <ゲーム> [--dir public/js] [--force]
  *     <ゲーム> は web-games の games/ の下のフォルダ名（chess なら games/chess）か、ゲームのフォルダのパス
@@ -24,8 +24,12 @@ export const { LOCK_FILE, CORE_FILES, main, copyProblems } = createSync({
     kit: 'pwa',
     kitRoot: KIT_ROOT,
     lockFile: 'pwa.lock.json',
-    coreFiles: ['sw-core.js', 'pwa.js', 'pwa.mjs'],
-    defaultDir: 'js'
+    coreFiles: ['sw-core.js', 'pwa.js', 'pwa.mjs', 'asobiba-logo.svg'],
+    defaultDir: 'js',
+    // SVG には // のコメントが書けないので、XML のコメントにする
+    header: (kit, version, file) => file.endsWith('.svg')
+        ? `<!-- packages/${kit} ${version} からコピーしたファイル。ここでは直さず、packages/${kit} で直してから同期する -->\n`
+        : `// packages/${kit} ${version} からコピーしたファイル。ここでは直さず、packages/${kit} で直してから同期する\n`
 });
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

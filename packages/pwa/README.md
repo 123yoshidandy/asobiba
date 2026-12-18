@@ -5,6 +5,7 @@ web-games の PWA（ホーム画面に置いて、オフラインでも開ける
 - `src/sw-core.js`：service worker の本体（ネットワークを先に使い、つながらないときだけキャッシュ。字体はキャッシュを先に使う）
 - `src/pwa.js`・`src/pwa.mjs`：画面の側の手伝い（`registerServiceWorker()`・`preventZoom()`）。普通の `<script>` で読むと `window.Pwa`、ES モジュールからは `pwa.mjs`
 - 要望・不具合のダイアログ（1.1.0・#120）：`pwa.js` を読むと、`a.feedback-link` のクリックを拾い、ページを移らずに、ゲームの上のダイアログ（`<dialog>`＋iframe。`../feedback/?game=<名前>&embed=1`）で開く。`Pwa.openFeedback(url)` で JS からも開ける（mine-blocks）。修飾キー付き・中クリックは、ふだんどおり新しいタブ。送れたら（ページが postMessage する）自動で閉じる
+- 「一覧に戻る」ボタンのロゴ（1.2.0）：`src/asobiba-logo.svg`（あそびばのアイコン。元は `scripts/portal/icons/favicon.svg` と同じ絵で、橙の角丸に白の「遊」）。各ゲームの `public/js/asobiba-logo.svg` に写り、`.portal-link` が `<img class="portal-logo" src="js/asobiba-logo.svg" alt="" width="32" height="32">` で読む。sw.js の PRECACHE にも入る（precache.mjs が js/ の下の SVG も拾う）。ロゴを変えるときは、ここの SVG を直して全ゲームに同期し、precache を作り直す
 - 配り方は packages/clock・packages/random と同じ「コピーして同期」です。元はここの `src/` だけで、ゲームごとの違いは sw.js の設定（キャッシュの名前と、先に読むファイルの一覧）だけです
 
 ## ゲームの中のファイル
@@ -16,6 +17,7 @@ games/<ゲーム>/
     sw.js                    このゲームの設定だけ（下）
     js/sw-core.js            service worker の本体の写し（手で直さない）
     js/pwa.js・js/pwa.mjs    画面の側の手伝いの写し（手で直さない）
+    js/asobiba-logo.svg      「一覧に戻る」ボタンのロゴの写し（手で直さない）
 ```
 
 sw.js は、設定を書いてから本体を読みます。`CACHE_PREFIX`・`FONT_HOSTS` は本体が決めるので、sw.js には書きません（同じ名前を2度宣言すると、本体の読み込みが失敗します）。

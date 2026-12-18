@@ -24,7 +24,10 @@ describe('同期', () => {
         expect(main([repo])).toBe(0);
         const lock = JSON.parse(fs.readFileSync(path.join(repo, 'pwa.lock.json'), 'utf8'));
         expect(lock.dir).toBe('public/js');
-        expect(Object.keys(lock.files)).toEqual(['public/js/sw-core.js', 'public/js/pwa.js', 'public/js/pwa.mjs']);
+        expect(Object.keys(lock.files)).toEqual(['public/js/sw-core.js', 'public/js/pwa.js', 'public/js/pwa.mjs', 'public/js/asobiba-logo.svg']);
+        // ロゴの SVG は XML のコメントのヘッダを付け、そのままの SVG として読める
+        const logo = fs.readFileSync(path.join(repo, 'public/js/asobiba-logo.svg'), 'utf8');
+        expect(logo).toMatch(/^<!-- packages\/pwa .*からコピーしたファイル.* -->\n<svg /);
         const copy = path.join(repo, 'public/js/pwa.mjs');
         expect(fs.readFileSync(copy, 'utf8')).toMatch(/^\/\/ packages\/pwa .*からコピーしたファイル/);
         const { preventZoom, registerServiceWorker, openFeedback } = await import(copy);

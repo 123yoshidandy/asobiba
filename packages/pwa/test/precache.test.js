@@ -13,7 +13,7 @@ const write = (file, text = '') => {
 
 beforeEach(() => {
     game = fs.mkdtempSync(path.join(os.tmpdir(), 'pwa-precache-'));
-    for (const file of ['index.html', 'manifest.webmanifest', 'favicon.svg', 'icon-192.png', 'extra.png', 'css/style.css', 'js/main.js', 'js/sw-core.js', 'js/netplay/netplay-client.mjs', 'data/decks.json']) write(file);
+    for (const file of ['index.html', 'manifest.webmanifest', 'favicon.svg', 'icon-192.png', 'extra.png', 'css/style.css', 'js/main.js', 'js/sw-core.js', 'js/asobiba-logo.svg', 'js/netplay/netplay-client.mjs', 'data/decks.json']) write(file);
     write('sw.js', "const CACHE = 'g-v1';\nconst PRECACHE = [];\nimportScripts('js/sw-core.js');\n");
     vi.spyOn(console, 'log').mockImplementation(() => {});
 });
@@ -24,10 +24,10 @@ afterEach(() => {
 });
 
 describe('precache', () => {
-    it('public/ の実際のファイルから一覧を作る（なければ入れない。css・js・data の下を歩く）', () => {
+    it('public/ の実際のファイルから一覧を作る（なければ入れない。css・js（一覧に戻るボタンのロゴの SVG を含む）・data の下を歩く）', () => {
         expect(precacheList(path.join(game, 'public'))).toEqual([
             './', 'index.html', 'manifest.webmanifest', 'favicon.svg', 'icon-192.png', 'extra.png',
-            'css/style.css', 'js/main.js', 'js/netplay/netplay-client.mjs', 'js/sw-core.js', 'data/decks.json'
+            'css/style.css', 'js/asobiba-logo.svg', 'js/main.js', 'js/netplay/netplay-client.mjs', 'js/sw-core.js', 'data/decks.json'
         ]);
     });
 

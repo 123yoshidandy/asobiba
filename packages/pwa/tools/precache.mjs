@@ -5,7 +5,7 @@
  *   node packages/pwa/tools/precache.mjs <ゲームのフォルダ> [--check]
  *     パズルのゲームは package.json の "sw" から `node ../../packages/puzzle-kit/tools/precache.mjs .`（このツールを呼ぶ）で流す（npm run sw）
  *     --check なら書き換えず、食い違えば終了コード1
- *   一覧：ページ・manifest・アイコン（public/ の直下にあるもの）、css/ の下の CSS、js/ の下の JS すべて（netplay-kit・音・pwa の写しを含む）、data/ の下の JSON
+ *   一覧：ページ・manifest・アイコン（public/ の直下にあるもの）、css/ の下の CSS、js/ の下の JS と SVG（一覧に戻るボタンのロゴ）すべて（netplay-kit・音・pwa の写しを含む）、data/ の下の JSON
  *   ファイルを足したり、部品を同期したりしたら作り直す。scripts/check-games.mjs が、全ゲームの食い違いを見つける
  */
 
@@ -34,7 +34,7 @@ export function precacheList(publicDir) {
         ...rootFirst,
         ...rootImages,
         ...filesIn(publicDir, join(publicDir, 'css'), /\.css$/).sort(),
-        ...filesIn(publicDir, join(publicDir, 'js'), /\.m?js$/).sort(),
+        ...filesIn(publicDir, join(publicDir, 'js'), /\.(m?js|svg)$/).sort(),
         ...filesIn(publicDir, join(publicDir, 'data'), /\.json$/).sort()
     ];
 }
