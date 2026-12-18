@@ -15,6 +15,9 @@ const VICTORY_SUPPLY_ORDER = ['estate', 'duchy', 'province', 'colony', 'curse'];
 const TREASURE_SUPPLY_ORDER = ['copper', 'silver', 'gold', 'platinum', 'potion'];
 const BASIC_SUPPLY_ORDER = [...VICTORY_SUPPLY_ORDER, ...TREASURE_SUPPLY_ORDER];
 
+// 名前（利用者が入力した文字列）をHTMLに入れるときに通す
+const escapeHtml = (text) => String(text).replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
+
 // 手札に夜のカードがあるか（夜フェイズに移るボタンを出すか）
 export const hasNightCard = (player) => (player?.hand ?? []).some(card => card.isType(CARD_TYPES.NIGHT));
 
@@ -62,11 +65,11 @@ class UIView {
         const controller = view.controllerId !== undefined && view.controllerId !== view.currentPlayerId
             ? view.players.find(player => player.id === view.controllerId) : null;
         this.elements.gameStatus.innerHTML = `
-            <span class="status-player">${currentPlayer.name}${cpuLabel}</span>
-            ${controller ? `<span class="status-waiting">${controller.name}が支配中</span>` : ''}
+            <span class="status-player">${escapeHtml(currentPlayer.name)}${cpuLabel}</span>
+            ${controller ? `<span class="status-waiting">${escapeHtml(controller.name)}が支配中</span>` : ''}
             ${view.missionTurn ? '<span class="status-waiting">伝道のターン（カードは購入できない）</span>' : ''}
             ${this.getPhaseStepsHtml(view)}
-            ${view.prompt?.waiting ? `<span class="status-waiting">${view.prompt.playerName}が選択中</span>` : ''}
+            ${view.prompt?.waiting ? `<span class="status-waiting">${escapeHtml(view.prompt.playerName)}が選択中</span>` : ''}
             ${view.realtime?.waiting ? `<span class="status-waiting">あと${Object.values(view.realtime.status).filter(status => status === 'playing').length}人</span>` : ''}
         `;
 
@@ -185,7 +188,7 @@ class UIView {
                         // ランドマークは購入しないので、コストの代わりに置かれた勝利点トークンを出す
                         const buyable = Boolean(data.onBuy);
                         // プロジェクトは、キューブを置いたプレイヤーの名前を出す（自分が置き済みなら買えない）
-                        const cubes = view.players.filter(p => p.projects?.includes(id)).map(p => p.name);
+                        const cubes = view.players.filter(p => p.projects?.includes(id)).map(p => escapeHtml(p.name));
                         const unaffordable = buyable && isBuying && (currentPlayer.coins - (currentPlayer.debt ?? 0) < cost ||
                             currentPlayer.projects?.includes(id));
                         return `
@@ -361,7 +364,7 @@ class UIView {
             return `
                 <div class="player-stats ${isCurrentPlayer ? 'active-player' : ''}">
                     <div class="player-name">
-                        ${player.name}${player.isCPU ? '<span class="cpu-badge">CPU</span>' : ''}
+                        ${escapeHtml(player.name)}${player.isCPU ? '<span class="cpu-badge">CPU</span>' : ''}
                         ${status ? `<span class="realtime-badge realtime-${status}">${realtimeLabels[status]}</span>` : ''}
                     </div>
                     <div class="player-meta">

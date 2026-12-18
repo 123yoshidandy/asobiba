@@ -679,10 +679,10 @@ export default class UI {
         } else if (event.reason === 'agari') {
             const lines = event.yaku.map(y => `<li><span>${y.name}</span><b>${y.points}点</b></li>`).join('');
             const parts = [event.seven ? '7点以上で2倍' : '', event.koiBack ? '続けた人がいて2倍' : ''].filter(Boolean);
-            body = `<p class="r-line"><b>${nameOf(event.winner)}</b>の上がり</p><ul class="r-yaku">${lines}</ul>
+            body = `<p class="r-line"><b>${escapeHtml(nameOf(event.winner))}</b>の上がり</p><ul class="r-yaku">${lines}</ul>
                 <p class="r-total">合計 ${event.base}点${parts.length ? `（${parts.join('・')}）` : ''} ＝ <b>${event.points}点</b></p>`;
         } else {
-            body = `<p class="r-line"><b>${nameOf(event.winner)}</b>の${SPECIAL_NAMES[event.reason]}：<b>${event.points}点</b></p>`;
+            body = `<p class="r-line"><b>${escapeHtml(nameOf(event.winner))}</b>の${SPECIAL_NAMES[event.reason]}：<b>${event.points}点</b></p>`;
         }
         const board = players.map((p, seat) => `<li class="${seat === you ? 'mine' : ''}"><span class="r-name">${escapeHtml(nameOf(seat))}</span><span class="r-plus">${event.added[seat] > 0 ? `+${event.added[seat]}` : ''}</span><b class="r-score">${event.scores[seat]}</b></li>`).join('');
         $('#round-body').innerHTML = `${body}<ol class="result-list">${board}</ol>`;

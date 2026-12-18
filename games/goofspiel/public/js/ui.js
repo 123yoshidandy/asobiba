@@ -381,7 +381,7 @@ export default class UI {
                 <span class="p-state" aria-label="${waiting ? '出した' : ''}">${waiting ? '✓' : ''}</span>
                 <span class="p-name">${escapeHtml(p.name)}</span>
                 <span class="p-score"><b>${p.score}</b>点</span>
-                ${numberStripHtml(p.hand, { label: `${p.name}の手札`, mini: true })}
+                ${numberStripHtml(p.hand, { label: `${escapeHtml(p.name)}の手札`, mini: true })}
             </div>`;
         }).join('');
     }

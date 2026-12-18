@@ -738,7 +738,7 @@ export default class UI {
             const lines = event.yaku.map(y => `<li><span>${y.name}</span><b>${y.points}点</b></li>`).join('');
             const extra = [event.goBonus ? `ゴー ${event.go}回の加点 +${event.goBonus}` : '', event.goMult > 1 ? `ゴー${event.go}回で ×${event.goMult}` : '',
                 ...event.baks.map(b => `${BAK_NAMES[b]}で ×2`)].filter(Boolean);
-            body = `<p class="r-line"><b>${nameOf(event.winner)}</b>の${event.reason === 'stop' ? 'ストップ' : '上がり（手札切れ）'}</p><ul class="r-yaku">${lines}</ul>
+            body = `<p class="r-line"><b>${escapeHtml(nameOf(event.winner))}</b>の${event.reason === 'stop' ? 'ストップ' : '上がり（手札切れ）'}</p><ul class="r-yaku">${lines}</ul>
                 ${extra.length ? `<p class="note r-extra">${extra.join('・')}</p>` : ''}
                 <p class="r-total">役 ${event.base}点${event.goBonus ? ` + ${event.goBonus}` : ''}${event.mult > 1 ? ` × ${event.mult}` : ''} ＝ <b>${event.points}点</b></p>`;
         }

@@ -741,8 +741,8 @@ export default class UI {
         const d = this.display;
         const you = this.view.you;
         const players = d.players;
-        const winnerNames = event.winners.map(seat => (seat === you ? 'あなた' : players[seat].name)).join('・');
-        const note = event.capped ? '手数の上限で終わりました' : event.ender === null ? '' : `${event.ender === you ? 'あなた' : players[event.ender].name}の6枚がすべて表になって終わりました`;
+        const winnerNames = event.winners.map(seat => (seat === you ? 'あなた' : escapeHtml(players[seat].name))).join('・');
+        const note = event.capped ? '手数の上限で終わりました' : event.ender === null ? '' : `${event.ender === you ? 'あなた' : escapeHtml(players[event.ender].name)}の6枚がすべて表になって終わりました`;
         const rows = players.map(p => {
             const grid = event.grids[p.id];
             const best = event.winners.includes(p.id);

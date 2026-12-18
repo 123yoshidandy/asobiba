@@ -624,8 +624,8 @@ export default class UI {
         $('#round-title').textContent = `第${event.round}回の結果`;
         let kind;
         if (event.winner === null) kind = '行き詰まりで、引き分けです（点は動きません）';
-        else if (event.reason === 'stuck') kind = `行き詰まり。残りが一番少ない${this.nameOf(event.winner)}が <b>${event.gains[event.winner]}</b> 点`;
-        else kind = `${this.nameOf(event.winner)}が出し切って <b>${event.gains[event.winner]}</b> 点`;
+        else if (event.reason === 'stuck') kind = `行き詰まり。残りが一番少ない${escapeHtml(this.nameOf(event.winner))}が <b>${event.gains[event.winner]}</b> 点`;
+        else kind = `${escapeHtml(this.nameOf(event.winner))}が出し切って <b>${event.gains[event.winner]}</b> 点`;
         $('#round-summary').innerHTML = `<div class="kind ${event.winner === you ? 'good' : event.winner === null ? '' : 'bad'}">${kind}</div>
             <div class="muted">残りの札の点数（A=1・J=11・Q=12・K=13）</div>`;
         const order = players.map((_, seat) => seat).sort((a, b) => event.scores[b] - event.scores[a] || a - b);

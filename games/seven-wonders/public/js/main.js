@@ -434,7 +434,7 @@ function renderAction() {
     if (!choosing()) {
         const waiting = view.players.filter(p => p.waiting && !p.ready && p.id !== view.seat).map(p => escapeHtml(p.name));
         const mine = view.myChoice ? `「${cardOf(view.myChoice.card).name}」を${{ build: '建てる', wonder: '段階に使う', discard: '捨てる' }[view.myChoice.action]}` : '';
-        const text = view.phase === 'discardBuild' ? `${nameOf(view.players.find(p => p.waiting).id)}が捨て札から選んでいます`
+        const text = view.phase === 'discardBuild' ? `${escapeHtml(nameOf(view.players.find(p => p.waiting).id))}が捨て札から選んでいます`
             : mine ? `${mine}。${waiting.length ? `${waiting.join('・')}を待っています` : ''}` : 'ほかの人を待っています';
         el.innerHTML = `<div class="prompt">${text}</div>`;
         return;
