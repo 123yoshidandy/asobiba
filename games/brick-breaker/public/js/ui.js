@@ -110,6 +110,8 @@ export default class UI {
     }
 
     showTitle() {
+        // 終わってから結果を出すまでの間（RESULT_DELAY_MS）に戻っても、その回の記録は残す
+        if (this.game && (this.game.phase === 'over' || this.game.phase === 'won') && !this.resultShown) this.recordEnd();
         this.stopLoop();
         this.game = null;
         this.releaseInputs();
@@ -182,13 +184,19 @@ export default class UI {
         this.startLoop();
     }
 
-    finish() {
+    // 終わった回を記録する（回数・最高得点・進んだステージ・戦績）。結果の窓を出さずに戻る場合にも使う
+    recordEnd() {
         this.resultShown = true;
         const game = this.game;
         const result = summary(game);
         const { best } = recordGame(this.stats, result);
         save('stats', this.stats);
         recordResult({ game: GAME, id: `${GAME}-${game.seed}-${result.difficulty}-${this.started}`, outcome: result.won ? 'win' : null });
+        return { result, best };
+    }
+
+    finish() {
+        const { result, best } = this.recordEnd();
         this.releaseInputs();
         const won = result.won;
         $('result-title').textContent = won ? 'ぜんぶクリア！' : best ? '新記録！' : 'ゲームオーバー';
