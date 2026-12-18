@@ -161,7 +161,7 @@ describe('NetplayLobby の画面（部屋はすべて公開で、部屋番号は
         lobby.open();
         lobby.ref('name').value = 'あお';
         lobby.root.querySelector('[data-act="create"]').click();
-        await waitFor(() => lobby.mode === 'lobby');
+        await waitFor(() => lobby.mode === 'lobby' && lobby.controller?.lobby);
         const code = lobby.controller.lobby.roomCode;
         expect(lobby.controller.lobby.public).toBe(true);
         expect(visibleText(card(lobby))).not.toContain(code);
@@ -175,6 +175,44 @@ describe('NetplayLobby の画面（部屋はすべて公開で、部屋番号は
         expect(dom.shared[0].text).not.toContain(code);
         expect(new URL(dom.shared[0].url).searchParams.get('room')).toBe(code);
         expect(visibleText(card(lobby))).not.toContain(code);
+    });
+
+    it('部屋を作る操作のあとは、最初から部屋の画面（lobby）を出し、接続中の画面（wait）を挟まない（返事が届くと同じ画面の中身が入れ替わる）', async () => {
+        dom = installFakeDom();
+        const lobby = newLobby();
+        const modes = [];
+        const show = lobby.show.bind(lobby);
+        lobby.show = (panel) => { modes.push(panel); show(panel); };
+        lobby.open();
+        lobby.ref('name').value = 'あお';
+        lobby.root.querySelector('[data-act="create"]').click();
+        // 返事の前：部屋の画面で、自分の名前と「作っています」、操作は「やめる」だけ
+        expect(lobby.mode).toBe('lobby');
+        expect(visibleText(card(lobby))).toContain('部屋を作っています');
+        expect(lobby.ref('players').textContent).toContain('あお');
+        expect(lobby.ref('host-row').hidden).toBe(true);
+        expect(lobby.root.querySelector('[data-panel="lobby"] [data-act="leave"]').textContent).toBe('やめる');
+        await waitFor(() => lobby.controller.lobby);
+        expect(lobby.root.querySelector('[data-panel="lobby"] [data-act="leave"]').textContent).toBe('部屋を出る');
+        expect(lobby.ref('host-row').hidden).toBe(false);
+        expect(visibleText(card(lobby))).not.toContain('部屋を作っています');
+        expect(modes).not.toContain('wait');
+        expect(modes.slice(modes.indexOf('lobby')).every(panel => panel === 'lobby')).toBe(true);
+    });
+
+    it('名前を保存した名前と違うものに変えると、記録が新しい名前から数え直しになることを知らせる（同じなら出さない）', () => {
+        dom = installFakeDom({ storage: { 'netplay.name': 'みどり' } });
+        const lobby = newLobby();
+        lobby.open();
+        expect(lobby.ref('name-note').hidden).toBe(true);
+        lobby.ref('name').value = 'あお';
+        lobby.updateNameNote();
+        expect(lobby.ref('name-note').hidden).toBe(false);
+        expect(lobby.ref('name-note').textContent).toContain('みどり');
+        lobby.ref('name').value = ' みどり ';
+        lobby.updateNameNote();
+        expect(lobby.ref('name-note').hidden).toBe(true);
+        lobby.close();
     });
 
     it('招待URLで開くと、名前がわかればそのまま入る。名前がなければ、部屋番号を出さずに名前と「参加する」だけを出す', async () => {
