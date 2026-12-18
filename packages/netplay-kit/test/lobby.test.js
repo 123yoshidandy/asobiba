@@ -682,3 +682,98 @@ describe('NetplayLobby の「CPUに替える」の通知（切断した席が猶
         expect(shown()).toBe(false);
     });
 });
+
+describe('NetplayLobby の onPending（操作を送ったとき。返事を待つ間の表示用）', () => {
+    let dom;
+    afterEach(() => {
+        dom?.restore();
+        dom = null;
+    });
+
+    const setup = () => {
+        dom = installFakeDom();
+        const calls = [];
+        const lobby = new NetplayLobby({
+            title: 'はやとき', game: 'race', serverUrl: 'ws://localhost:1',
+            onPending: (controller) => calls.push({ awaiting: controller.awaitingResponse })
+        });
+        const controller = lobby.connect();
+        controller.net.send = () => true; // つなぎ先は作らない（送れた扱い）
+        controller.net.resume = () => Promise.resolve();
+        return { lobby, controller, calls };
+    };
+
+    it('対戦中に送ると、awaitingResponse が true の状態で呼ぶ。返事を待つ間の2回目の送信は呼ばない', () => {
+        const { lobby, controller, calls } = setup();
+        lobby.mode = 'playing';
+        expect(controller.send({ type: 'draw' })).toBe(true);
+        expect(calls).toEqual([{ awaiting: true }]);
+        expect(controller.send({ type: 'draw' })).toBe(false);
+        expect(calls).toHaveLength(1);
+        controller.settle();
+    });
+
+    it('対戦中でなければ（ロビーなど）呼ばない', () => {
+        const { lobby, controller, calls } = setup();
+        lobby.mode = 'lobby';
+        controller.send({ type: 'draw' });
+        expect(calls).toEqual([]);
+        controller.settle();
+    });
+});
+
+describe('NetplayLobby の通し：相手が切断したままなら、画面に「CPUに替える／待つ」が出て、押すと席が替わる', () => {
+    let dev;
+    let url;
+    let dom;
+    const lobbies = [];
+
+    beforeAll(() => {
+        const port = 22787 + Math.floor(Math.random() * 1000);
+        dev = startDevServer({ ...raceGame, disconnectGraceMs: 150 }, { port, log: () => {} });
+        url = `ws://localhost:${port}`;
+    });
+    afterAll(() => dev.close());
+    afterEach(() => {
+        lobbies.splice(0).forEach(lobby => lobby.controller?.net.close());
+        dom?.restore();
+        dom = null;
+    });
+
+    // 独自の online-controller.js をやめて NetplayLobby に寄せたゲーム（lucky-numbers など）と同じ使い方：onStart・onUpdate だけを受ける
+    const newLobby = (name, log) => {
+        const lobby = new NetplayLobby({
+            title: 'はやとき', game: 'race', serverUrl: url, storageKey: `test.takeover.${name}`,
+            onStart: () => log.push('start'), onUpdate: () => log.push('update')
+        });
+        lobbies.push(lobby);
+        return lobby;
+    };
+
+    it('猶予を過ぎると、残った人の画面に通知が出る。［CPUに替える］で、切れた人の席が引き継がれ（left）、盤面は続く', async () => {
+        dom = installFakeDom({ storage: { 'netplay.name': 'あお' } });
+        const logA = [];
+        const a = newLobby('a', logA);
+        a.open(); // 待っている部屋がなく、名前がわかるので、そのまま部屋を作る
+        await waitFor(() => a.mode === 'lobby' && a.controller.lobby);
+        const b = newLobby('b', []);
+        b.open();
+        await waitFor(() => b.ref('rooms').querySelector('button'));
+        b.ref('name').value = 'みどり';
+        b.ref('rooms').querySelector('button').click(); // 一覧の部屋に入る
+        await waitFor(() => a.controller.lobby.players.length === 2);
+        a.controller.net.start();
+        await waitFor(() => logA.includes('start'));
+        expect(a.controller.lobby.status).toBe('playing');
+
+        expect(a.takeover?.hidden ?? true).toBe(true);
+        b.controller.net.close(); // みどりの接続が切れて、戻らない
+        await waitFor(() => a.takeover && !a.takeover.hidden, 3000);
+        expect(visibleText(a.takeover)).toContain('みどりさんの接続が切れています');
+
+        a.takeover.querySelector('[data-act="takeover"]').click();
+        await waitFor(() => a.controller.lobby.players.find(player => player.seat === 1)?.left, 3000); // 席は「抜けた」になり、ゲームの定義の onPlayerGone が CPU に替える
+        expect(a.takeover.hidden).toBe(true);
+        expect(a.controller.lobby.status).toBe('playing');
+    });
+});

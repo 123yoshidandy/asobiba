@@ -11,6 +11,7 @@
  *       settings: [{ key: 'level', label: 'CPU', options: [{ value: 'easy', label: 'やさしい' }, { value: 'normal', label: 'ふつう' }] }],
  *       onStart: (controller) => { app.controller = controller; showScene('game'); update(); }, // 対戦が始まった（再戦・再接続でも呼ぶ）
  *       onUpdate: () => update(),                 // 対戦中にビューが届いた
+ *       onPending: () => update(),                // 操作を送った（返事が届くまで controller.awaitingResponse が true。「送信中…」を出したいとき）
  *       onError: (message) => showNote(message),  // 対戦中に操作を断られた・接続が切れた
  *       onExit: () => showScene('title')          // 部屋を出た
  *   });
@@ -189,6 +190,7 @@ export class OnlineGameController {
             return false;
         }
         this.awaitingResponse = true;
+        this.emit('pending');
         clearTimeout(this.replyTimer);
         this.replyTimer = setTimeout(() => {
             this.awaitingResponse = false;
@@ -322,10 +324,10 @@ export class NetplayLobby {
         title = 'オンライン対戦', game = '', serverUrl, storageKey = `${game || 'game'}.online`, cpuStepDelayMs = 0, hydrate,
         allowCpu = true, minPlayers = 2, maxPlayers = 4, settings = [],
         navigate = (url) => { location.href = url; }, // ゲームが変わったときのページ移動（試すときは差し替えられる）
-        onStart = () => {}, onUpdate = () => {}, onError = () => {}, onExit = () => {}, onLobby = () => {}
+        onStart = () => {}, onUpdate = () => {}, onPending = () => {}, onError = () => {}, onExit = () => {}, onLobby = () => {}
     } = {}) {
         Object.assign(this, { title, game, serverUrl, storageKey, cpuStepDelayMs, hydrate, allowCpu, minPlayers, maxPlayers, settings, navigate });
-        this.callbacks = { onStart, onUpdate, onError, onExit, onLobby };
+        this.callbacks = { onStart, onUpdate, onPending, onError, onExit, onLobby };
         this.controller = null;
         this.mode = 'closed';   // closed（使っていない）/ menu / wait / lobby（ロビーの画面を出している）/ playing（盤面）
         this.matchId = null;    // onStart を呼んだ対戦
@@ -453,6 +455,7 @@ export class NetplayLobby {
             this.updateTakeover();
         });
         controller.on('update', () => this.onState());
+        controller.on('pending', () => { if (this.mode === 'playing') this.callbacks.onPending(controller); });
         // サーバーの error（enterRoom の失敗は reject でも届くので、そちらで知らせる）
         controller.on('error', (error) => {
             const message = error?.message ?? 'うまくいきませんでした';
