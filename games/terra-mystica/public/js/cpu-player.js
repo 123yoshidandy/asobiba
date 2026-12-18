@@ -20,7 +20,7 @@ const NORMAL = { noise: 0.4, blunder: 0, passMargin: 0.3, depth: 2, width: 5 };
 export const PROFILES = {
     easy: { ...NORMAL, randomRate: 0.85, passRate: 0.08 },
     normal: NORMAL,
-    strong: { noise: 0, blunder: 0, passMargin: 0.3, depth: 2, width: 8, w: { income: 1.5, net: 1.4 } },
+    strong: { noise: 0, blunder: 0, passMargin: 0, depth: 2, width: 8, w: { income: 1.5, net: 1.4 } },
     flat: { noise: 0, blunder: 0, passMargin: 0.3, depth: 1 }
 };
 
