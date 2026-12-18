@@ -157,6 +157,7 @@ function search(game, maxNodes, variant) {
     const stack = [{ node: root, moves: order(root), index: 0 }];
     const path = [];
     let nodes = 1;
+    let partial = { value: -Infinity, commands: [] };
     while (stack.length) {
         const frame = stack[stack.length - 1];
         if (frame.index >= frame.moves.length || path.length >= MAX_DEPTH) {
@@ -171,27 +172,32 @@ function search(game, maxNodes, variant) {
         const key = nodeKey(next);
         if (seen.has(key)) continue;
         seen.add(key);
-        if (++nodes > maxNodes) return { status: 'unknown', commands: [], nodes };
+        if (++nodes > maxNodes) return { status: 'unknown', commands: [], nodes, partial };
         path.push(command);
+        const value = next.sets * 100 - next.downN.reduce((a, b) => a + b, 0);
+        if (value > partial.value) partial = { value, commands: path.slice() };
         stack.push({ node: next, moves: order(next), index: 0 });
     }
-    return { status: 'unknown', commands: [], nodes };
+    return { status: 'unknown', commands: [], nodes, partial };
 }
 
 /**
  * 上がりまでの手順を探す
- * 返り値：{ status: 'solved' | 'unknown', commands（'solved' のときの、game.js の操作の列）, nodes }
+ * 返り値：{ status: 'solved' | 'unknown', commands（'solved' のときの、game.js の操作の列）, nodes, partial }
+ * partial：'unknown' のとき、調べた中でそろえた組がいちばん多く、表にした札が多い局面までの手順（オンラインの CPU が、上がれなくても進めるのに使う）
  */
 export function solve(game, { maxNodes = 30000 } = {}) {
     if (game.won) return { status: 'solved', commands: [], nodes: 0 };
     const share = Math.floor(maxNodes / RESTARTS);
     let nodes = 0;
+    let partial = { value: -Infinity, commands: [] };
     for (let variant = 0; variant < RESTARTS; variant++) {
         const result = search(game, share, variant);
         nodes += result.nodes;
         if (result.status === 'solved') return { ...result, nodes: Math.min(nodes, maxNodes) };
+        if (result.partial.value > partial.value) partial = result.partial;
     }
-    return { status: 'unknown', commands: [], nodes: Math.min(nodes, maxNodes) };
+    return { status: 'unknown', commands: [], nodes: Math.min(nodes, maxNodes), partial: partial.commands };
 }
 
 // 手順が決まらないときの、よさそうな手（なければ null）
