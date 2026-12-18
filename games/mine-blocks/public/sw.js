@@ -4,9 +4,9 @@
 const CACHE = 'mine-blocks-v1';
 const PRECACHE = [
     './', 'index.html', 'manifest.webmanifest', 'favicon.svg', 'favicon.png', 'apple-touch-icon.png', 'icon-192.png',
-    'icon-512.png', 'icon-maskable-512.png', 'css/style.css', 'js/assist.js', 'js/block.js', 'js/board.js',
-    'js/challenge.js', 'js/effects.js', 'js/feedback.js', 'js/game-state.js', 'js/help-pictures.js', 'js/hint.js',
-    'js/interaction.js', 'js/main.js', 'js/motion-init.js', 'js/motion/motion.js', 'js/music.js',
+    'icon-512.png', 'icon-maskable-512.png', 'css/style.css', 'js/asobiba-logo.svg', 'js/assist.js', 'js/block.js',
+    'js/board.js', 'js/challenge.js', 'js/effects.js', 'js/feedback.js', 'js/game-state.js', 'js/help-pictures.js',
+    'js/hint.js', 'js/interaction.js', 'js/main.js', 'js/motion-init.js', 'js/motion/motion.js', 'js/music.js',
     'js/netplay/netplay-client.js', 'js/netplay/netplay-client.mjs', 'js/netplay/netplay-lobby.js',
     'js/netplay/user-stats.js', 'js/online-config.js', 'js/online.js', 'js/piece-shape.js', 'js/pwa.js', 'js/pwa.mjs',
     'js/random.js', 'js/resume.js', 'js/solution.js', 'js/sound/bgm.js', 'js/sound/effects.js', 'js/sound/engine.js',

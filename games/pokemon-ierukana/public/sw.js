@@ -4,8 +4,8 @@
 const CACHE = 'pokemon-ierukana-v1';
 const PRECACHE = [
     './', 'index.html', 'manifest.webmanifest', 'favicon.svg', 'favicon.png', 'apple-touch-icon.png', 'icon-192.png',
-    'icon-512.png', 'icon-maskable-512.png', 'css/style.css', 'js/dex-config.js', 'js/gen-info.js',
-    'js/help-pictures.js', 'js/logic.js', 'js/main.js', 'js/music.js', 'js/netplay/netplay-client.js',
+    'icon-512.png', 'icon-maskable-512.png', 'css/style.css', 'js/asobiba-logo.svg', 'js/dex-config.js',
+    'js/gen-info.js', 'js/help-pictures.js', 'js/logic.js', 'js/main.js', 'js/music.js', 'js/netplay/netplay-client.js',
     'js/netplay/netplay-client.mjs', 'js/netplay/netplay-lobby.js', 'js/netplay/user-stats.js', 'js/normalize.js',
     'js/old-data.js', 'js/pokedex.js', 'js/pwa.js', 'js/pwa.mjs', 'js/safe-storage.js', 'js/shared-dex.js',
     'js/sound/bgm.js', 'js/sound/effects.js', 'js/sound/engine.js', 'js/sound/engine.mjs', 'js/storage.js',

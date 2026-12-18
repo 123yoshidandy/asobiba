@@ -4,11 +4,11 @@
 const CACHE = 'nurikabe-v1';
 const PRECACHE = [
     './', 'index.html', 'manifest.webmanifest', 'favicon.svg', 'favicon.png', 'apple-touch-icon.png', 'icon-192.png',
-    'icon-512.png', 'icon-maskable-512.png', 'css/style.css', 'css/theme.css', 'js/cpu-player.js', 'js/daily.js',
-    'js/game.js', 'js/help-pictures.js', 'js/help-tabs/help-tabs.js', 'js/help.js', 'js/main.js', 'js/motion-ui.js',
-    'js/motion/motion.js', 'js/music.js', 'js/netplay/netplay-client.js', 'js/netplay/netplay-client.mjs',
-    'js/netplay/netplay-lobby.js', 'js/netplay/user-stats.js', 'js/online-config.js', 'js/puzzle-set.js',
-    'js/puzzles/common/dom.js', 'js/puzzles/nurikabe/examples.js', 'js/puzzles/nurikabe/index.js',
+    'icon-512.png', 'icon-maskable-512.png', 'css/style.css', 'css/theme.css', 'js/asobiba-logo.svg',
+    'js/cpu-player.js', 'js/daily.js', 'js/game.js', 'js/help-pictures.js', 'js/help-tabs/help-tabs.js', 'js/help.js',
+    'js/main.js', 'js/motion-ui.js', 'js/motion/motion.js', 'js/music.js', 'js/netplay/netplay-client.js',
+    'js/netplay/netplay-client.mjs', 'js/netplay/netplay-lobby.js', 'js/netplay/user-stats.js', 'js/online-config.js',
+    'js/puzzle-set.js', 'js/puzzles/common/dom.js', 'js/puzzles/nurikabe/examples.js', 'js/puzzles/nurikabe/index.js',
     'js/puzzles/nurikabe/logic.js', 'js/puzzles/nurikabe/pool.js', 'js/puzzles/nurikabe/render.js',
     'js/puzzles/registry.js', 'js/pwa.js', 'js/pwa.mjs', 'js/race-definition.js', 'js/race.js', 'js/random.js',
     'js/records.js', 'js/result-hook.js', 'js/session.js', 'js/sound/bgm.js', 'js/sound/effects.js',

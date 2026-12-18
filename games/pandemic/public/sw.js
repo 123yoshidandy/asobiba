@@ -4,7 +4,7 @@
 const CACHE = 'pandemic-v1';
 const PRECACHE = [
     './', 'index.html', 'manifest.webmanifest', 'favicon.svg', 'favicon.png', 'apple-touch-icon.png', 'icon-192.png',
-    'icon-512.png', 'icon-maskable-512.png', 'css/style.css', 'js/cities.js', 'js/cpu-player.js',
+    'icon-512.png', 'icon-maskable-512.png', 'css/style.css', 'js/asobiba-logo.svg', 'js/cities.js', 'js/cpu-player.js',
     'js/game-controller.js', 'js/game-view.js', 'js/game.js', 'js/help-pictures.js', 'js/help-tabs/help-tabs.js',
     'js/help.js', 'js/main.js', 'js/map-zoom.js', 'js/map.js', 'js/motion/motion.js', 'js/music.js',
     'js/netplay/netplay-client.js', 'js/netplay/netplay-client.mjs', 'js/netplay/netplay-lobby.js',
