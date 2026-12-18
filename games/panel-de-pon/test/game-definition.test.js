@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { createTestServer } from 'netplay-kit/server/testing.js';
 import game from '../server/src/game-definition.js';
+import { randomKeysIn } from 'test-kit/online.js';
 
 // 2人で部屋に入り、部屋を作った人が対戦を始める
 async function startMatch() {
@@ -139,5 +140,18 @@ describe('オンライン対戦のゲームの定義', () => {
         expect(b2.last('state')).toMatchObject({ matchId, view: { loser: null } });
         await b2.send('relay', { matchId, kind: 'attack', data: [] });
         expect(a.last('relay').from).toBe(1);
+    });
+});
+
+// 共通のオンライン契約テスト（test-kit の testOnline）は、操作が command の形のゲーム向き。このゲームは独自の操作なので、
+// 「ビューにシードや乱数の状態が入らない」だけを、ここで直接確かめる（共通の契約テストと同じ検査）
+describe('ビューのシード', () => {
+    it('ビューに出るシードは seed だけ（2人が同じ落ち方を端末で作るための値）', async () => {
+        const { a, b } = await startMatch();
+        for (const client of [a, b]) {
+            const { view } = client.last('state');
+            expect(randomKeysIn(view)).toEqual(['view.seed']);
+            expect(randomKeysIn(view, 'view', [], { ignore: ['seed'] })).toEqual([]);
+        }
     });
 });

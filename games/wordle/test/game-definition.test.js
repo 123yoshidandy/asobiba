@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createTestServer } from 'netplay-kit/server/testing.js';
 import game from '../server/src/game-definition.js';
+import { randomKeysIn } from 'test-kit/online.js';
 import { POKEMON_NAMES } from '../public/js/pokemon-names.js';
 import { trimBlanks } from '../public/js/logic.js';
 
@@ -223,5 +224,22 @@ describe('ハードコア（遊び方の設定）', () => {
         await a.send('ready', { ready: true });
         await b.send('ready', { ready: true });
         expect(view(a)).toMatchObject({ variant: 'hardcore', maxRows: 4, round: 1, phase: 'playing' });
+    });
+});
+
+// 共通のオンライン契約テスト（test-kit の testOnline）は、操作が command の形のゲーム向き。このゲームは独自の操作なので、
+// 「ビューに答え・シードが入らない」を、ここで直接確かめる
+describe('ビューに答えを出さない', () => {
+    it('終局まで、どの席のビューにも答え（secret）とシードが入らない', async () => {
+        const { clients, secret, matchId } = await startMatch();
+        const [a, b] = clients;
+        await guess(a, matchId, 1, wrongWord(secret));
+        await guess(b, matchId, 1, wrongWord(secret));
+        for (const client of clients) {
+            expect(view(client).phase).not.toBe('end');
+            expect(view(client).secret).toBeNull();
+            expect(JSON.stringify(view(client))).not.toContain(secret);
+            expect(randomKeysIn(view(client))).toEqual([]);
+        }
     });
 });
