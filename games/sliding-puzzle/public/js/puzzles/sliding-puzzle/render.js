@@ -106,7 +106,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         });
         root.classList.toggle('solved', Boolean(decoration.solved));
         count.classList.toggle('solved', Boolean(decoration.solved));
-        const moves = state?.moves?.length ?? 0;
+        const moves = Number(state?.moves?.length) || 0;
         if (decoration.solved) {
             count.textContent = `クリア！ ${moves} 手`;
         } else {

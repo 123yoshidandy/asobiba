@@ -139,7 +139,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         count.classList.remove('note');
         count.classList.toggle('solved', Boolean(decoration.solved));
         root.classList.toggle('solved', Boolean(decoration.solved));
-        const moves = state.moves.length;
+        const moves = Number(state.moves?.length) || 0;
         if (decoration.solved) {
             const stars = starsFor(optimal, moves);
             count.innerHTML = `クリア！ <span aria-label="星${stars}つ">${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}</span>　${moves} 手（最少 ${optimal} 手）`;

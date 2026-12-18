@@ -148,7 +148,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         } else if (stuck) {
             count.innerHTML = `飛べる手がありません（のこり <b>${left}</b> 個）。待ったで戻れます`;
         } else {
-            count.innerHTML = `のこり <b>${left}</b> 個　${state.moves.length} 手`;
+            count.innerHTML = `のこり <b>${left}</b> 個　${Number(state.moves?.length) || 0} 手`;
         }
     };
 

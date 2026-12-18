@@ -127,7 +127,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         count.classList.remove('note');
         count.classList.toggle('solved', Boolean(decoration.solved));
         root.classList.toggle('solved', Boolean(decoration.solved));
-        const moves = state.moves.length;
+        const moves = Number(state.moves?.length) || 0;
         const left = limit - moves;
         count.classList.toggle('low', !decoration.solved && left <= 3);
         if (decoration.solved) {

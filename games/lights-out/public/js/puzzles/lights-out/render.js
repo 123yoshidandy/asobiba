@@ -95,7 +95,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         if (decoration.solved) {
             count.textContent = state.moves === least ? `クリア！ ${state.moves} 手（最少手数）` : `クリア！ ${state.moves} 手（最少は ${least} 手）`;
         } else {
-            count.innerHTML = `手数 <b>${state.moves}</b>　最少 ${least} 手`;
+            count.innerHTML = `手数 <b>${Number(state.moves) || 0}</b>　最少 ${least} 手`;
         }
     };
 

@@ -165,7 +165,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         if (decoration.solved) {
             count.textContent = `クリア！ 手数 ${now.steps}・押した ${now.pushes}`;
         } else {
-            count.innerHTML = `${stage}　手数 <b>${now.steps}</b>　押した <b>${now.pushes}</b>`;
+            count.innerHTML = `${stage}　手数 <b>${Number(now.steps) || 0}</b>　押した <b>${Number(now.pushes) || 0}</b>`;
         }
     }
 
