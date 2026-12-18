@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createTestServer } from 'netplay-kit/server/testing.js';
-import { parseArgs, freePorts, createE2EPicker, publicDirOf, viewportOf, viewportFor } from './online-e2e.mjs';
+import { parseArgs, freePorts, createE2EPicker, moveOfSuggestion, publicDirOf, viewportOf, viewportFor } from './online-e2e.mjs';
 import { loadDefinition } from './dev-online.mjs';
 
 test('引数：ゲーム・手数・画面の置き場所・終わりまで打つか', () => {
@@ -36,6 +36,16 @@ test('選んだ手は、サーバーの部屋の処理に受け付けられる�
         assert.equal(clients[seat].last('error'), undefined);
         assert.equal((await server.store.getRoom(clients.code)).version, room.version + 1);
     }
+});
+
+test('suggest の戻り値：command が無い・null なら手なし、あればその command、手そのものの形はそのまま', () => {
+    assert.equal(moveOfSuggestion(null), null);
+    assert.equal(moveOfSuggestion(undefined), null);
+    assert.equal(moveOfSuggestion({ kind: 'none', command: null, gain: 0 }), null);
+    assert.equal(moveOfSuggestion({ kind: 'none', command: undefined }), null);
+    const move = { type: 'swap', a: 1, b: 2 };
+    assert.deepEqual(moveOfSuggestion({ kind: 'move', command: move, gain: 3 }), move);
+    assert.deepEqual(moveOfSuggestion(move), move);
 });
 
 test('ページの大きさは、ゲームの向きに合わせる（横のゲームは 844×390、縦や any は 390×664）', () => {

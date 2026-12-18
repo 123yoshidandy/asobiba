@@ -78,6 +78,13 @@ export function viewportOf(game) {
 }
 
 // 席の一手を選ぶ。まず定義の CPU（どのゲームでも同じ形で動く）、選べなければゲームの suggest（形が違えば使わない）
+// suggest の戻り値を、打てる手（なければ null）にする。{ kind, command, ... } のように手を包む形（command がなければ手なし）も、手そのものの形も受ける
+export function moveOfSuggestion(result) {
+    if (result === null || typeof result !== 'object') return null;
+    if ('command' in result) return result.command ?? null;
+    return result;
+}
+
 export async function createE2EPicker(definition, publicDir) {
     const cpu = createMovePicker({ definition });
     let viaSuggest = null;
@@ -95,7 +102,7 @@ export async function createE2EPicker(definition, publicDir) {
             // CPU で選べない形なら suggest を試す
         }
         try {
-            return viaSuggest?.moveFor(room, seat) ?? null;
+            return moveOfSuggestion(viaSuggest?.moveFor(room, seat));
         } catch {
             return null;
         }
