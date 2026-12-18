@@ -19,7 +19,7 @@ const POWER_ORDER = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 1];
 
 const SCENES = {
     // 目的：自分の札は見えない。ほかの人の札は見える
-    goal: () => pic(`${seat('あなた', null, '見えない')}${seat('ハナ', 4, '見える')}${seat('タロウ', 12, '見える')}${caption(['<b>自分の札は見えない</b>', 'ほかの人の札と、みんなの賭け方から、<b>自分の札の強さを読む</b>'])}`),
+    goal: () => pic(`${seat('あなた', null, '見えない')}${seat('CPU1', 4, '見える')}${seat('CPU2', 12, '見える')}${caption(['<b>自分の札は見えない</b>', 'ほかの人の札と、みんなの賭け方から、<b>自分の札の強さを読む</b>'])}`),
 
     // 1ラウンドの流れ
     flow: () => {
@@ -34,10 +34,10 @@ const SCENES = {
     actions: () => pic(`<div class="pic-card"><span class="pic-btn fold">フォールド</span>${note('降りる')}</div><div class="pic-card"><span class="pic-btn call">チェック</span>${note('払わずに次へ')}</div><div class="pic-card"><span class="pic-btn call">コール 20</span>${note('今の額に合わせる')}</div><div class="pic-card"><span class="pic-btn raise">レイズ 60</span>${note('額を上げる')}</div>${caption(['今の額が 20 のとき、<b>レイズ</b>は 40 以上から', '持っているチップを全部出すのが<b>オールイン</b>'])}`),
 
     // 読み方：賭け方は、「その人に見えているもの」を教えてくれる
-    read: () => pic(`${seat('あなた', null)}${seat('ハナ', 4, '見える')}<div class="pic-card"><span class="pic-btn raise">ハナが大きく賭けた</span>${note('ハナにはあなたの札が見えている')}</div>${arrow}${caption(['ハナの札は 4（弱い）。それでも強気なのは、<b>ハナの目に映るあなたの札が、もっと弱い</b>から？', '→ あなたの札は低いのかも。降りるのが無難', '逆に、みんなが降りたら、あなたの札は強いのかも'])}`),
+    read: () => pic(`${seat('あなた', null)}${seat('CPU1', 4, '見える')}<div class="pic-card"><span class="pic-btn raise">CPU1が大きく賭けた</span>${note('CPU1にはあなたの札が見えている')}</div>${arrow}${caption(['CPU1の札は 4（弱い）。それでも強気なのは、<b>CPU1の目に映るあなたの札が、もっと弱い</b>から？', '→ あなたの札は低いのかも。降りるのが無難', '逆に、みんなが降りたら、あなたの札は強いのかも'])}`),
 
     // 開く：全員の札を開いて、強い札がポットをもらう
-    showdown: () => pic(`${seat('あなた', 9, '')}${seat('ハナ', 6, '')}${seat('タロウ', 13, 'ポットをもらう')}${caption(['残った人が札を開く', '<b>いちばん強い札</b>の人が、ポットをもらう', '降りた人の札も開く（自分の札が何だったかがわかる）'])}`),
+    showdown: () => pic(`${seat('あなた', 9, '')}${seat('CPU1', 6, '')}${seat('CPU2', 13, 'ポットをもらう')}${caption(['残った人が札を開く', '<b>いちばん強い札</b>の人が、ポットをもらう', '降りた人の札も開く（自分の札が何だったかがわかる）'])}`),
 
     // サイドポット：オールインの額までを争う
     sidepot: () => {
@@ -47,7 +47,7 @@ const SCENES = {
 
     // 終わり：チップがいちばん多い人の勝ち
     end: () => {
-        const list = [['あなた', 148, true], ['ハナ', 112, false], ['タロウ', 40, false], ['ユキ', 0, false]];
+        const list = [['あなた', 148, true], ['CPU1', 112, false], ['CPU2', 40, false], ['CPU3', 0, false]];
         return pic(list.map(([name, amount, win], i) => `<div class="pic-line"><span class="pic-rank">${i + 1}</span><span class="pic-name">${name}</span>${amount > 0 ? `<span class="pic-score ${win ? 'best' : ''}">${chips(amount)}</span>` : '<span class="pic-mark ng">✕ 脱落</span>'}</div>`).join('')
             + caption([`${dealerButton()}はラウンドごとに左へ回る`, '決めたラウンド数が終わるか、1人以外のチップがなくなったら終わり', '<b>チップがいちばん多い人</b>の勝ち']), 'pic-stack');
     }

@@ -48,14 +48,14 @@ const SCENES = {
 
     // ブリング・イン：表の札がいちばん低い人が出す
     bringin: () => {
-        const seats = [['ハル', 'AH'], ['ナツ', '9D'], ['アキ', '4C'], ['フユ', '4D']];
+        const seats = [['CPU1', 'AH'], ['CPU2', '9D'], ['CPU3', '4C'], ['CPU4', '4D']];
         const low = seats.reduce((a, b) => (bringInKey(b[1]) < bringInKey(a[1]) ? b : a));
         return pic(`<div class="pic-stack">${seats.map(([name, card]) => `<div class="pic-line ${name === low[0] ? 'won' : ''}"><span class="pic-who">${name}</span>${row(`${downs(2)}${ups([card])}`)}${name === low[0] ? `<span class="pic-name"><b class="pic-mark ok">ブリング・イン ${BRING_IN}</b></span>` : ''}</div>`).join('')}</div>${caption(['表の札がいちばん低い人が、強制で出す', '同じ数字なら、クラブ・ダイヤ・ハート・スペードの順に低い', 'A は高い札'])}`);
     },
 
     // 4th 以降に最初に動く人：表の札の組み合わせがいちばん強い人
     order: () => {
-        const seats = [['ハル', ['QS', 'JD']], ['ナツ', ['KS', 'KD']], ['アキ', ['AH', '9C']]];
+        const seats = [['CPU1', ['QS', 'JD']], ['CPU2', ['KS', 'KD']], ['CPU3', ['AH', '9C']]];
         const first = seats.reduce((a, b) => (upScore(b[1]) > upScore(a[1]) ? b : a));
         return pic(`<div class="pic-stack">${seats.map(([name, cards]) => `<div class="pic-line ${name === first[0] ? 'won' : ''}"><span class="pic-who">${name}</span>${row(`${downs(2)}${ups(cards)}`)}${name === first[0] ? '<span class="pic-name"><b class="pic-mark ok">最初に動く</b></span>' : ''}</div>`).join('')}</div>${caption(['ペア・スリーカードなどで比べる（ストレート・フラッシュは見ない）', 'ペアがなければ、高い札が強い', '同じなら、親の左隣に近い人'])}`);
     },
@@ -85,7 +85,7 @@ const SCENES = {
 
     // 終わり：決めた回数か、1人以外のチップが尽きたら
     end: () => {
-        const standings = [['1位', 'あなた', START_CHIPS + 240], ['2位', 'ハル', START_CHIPS - 40], ['3位', 'ナツ', START_CHIPS - 200]];
+        const standings = [['1位', 'あなた', START_CHIPS + 240], ['2位', 'CPU1', START_CHIPS - 40], ['3位', 'CPU2', START_CHIPS - 200]];
         return pic(`<div class="pic-stack">${standings.map(([rank, name, n], i) => `<div class="pic-line"><b class="pic-rank ${i === 0 ? 'best' : ''}">${rank}</b>${name}${chips(n)}</div>`).join('')}</div>${caption([`最初は全員 ${START_CHIPS}枚`, '決めた回数のあと、チップの多い順が順位', '1人以外のチップが尽きたら、そこで終わり'])}`);
     }
 };

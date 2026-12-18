@@ -34,7 +34,7 @@ const SCENES = {
     trains: () => pic(`<div class="pic-tracks">${[
         train(0, 'あなたの列', ['5-12', '5-8'], { cls: 'me' }),
         train(MEXICAN, 'メキシカン・トレイン', ['3-12', '3-6'], { cls: 'mexican' }),
-        train(1, 'ハルの列', ['9-12'])
+        train(1, 'CPU1の列', ['9-12'])
     ].map(row).join('')}</div>${caption(['どの列も、<b>エンジンの目（12）</b>から始まる', '列の端の目と同じ目の牌を、つなげていく', '<b>メキシカン・トレイン</b>は、だれでも使える列'])}`),
 
     // 出せる列：自分の列・メキシカン・目印のある列
@@ -42,8 +42,8 @@ const SCENES = {
         const trains = [
             train(0, 'あなたの列', ['5-12'], { cls: 'me' }),
             train(MEXICAN, 'メキシカン・トレイン', ['8-12']),
-            train(1, 'ハルの列', ['5-12', '5-9']),
-            train(2, 'ナツの列', ['5-12', '5-8'], { marker: true })
+            train(1, 'CPU1の列', ['5-12', '5-9']),
+            train(2, 'CPU2の列', ['5-12', '5-8'], { marker: true })
         ];
         const tile = '5-8';
         const ok = new Set(legalMoves([tile], trains, { seat: 0 }).map(m => m.train));

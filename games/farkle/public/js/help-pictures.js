@@ -70,7 +70,7 @@ const SCENES = {
     // 目標に届いたら、ほかの人があと1回ずつ
     final: () => {
         const bar = (name, score, cls = '') => `<div class="pic-prow ${cls}"><span>${name}</span><span class="pic-bar"><i style="width:${Math.min(100, score / TARGET * 100)}%"></i></span><b>${score.toLocaleString('en-US')}</b></div>`;
-        return `<div class="pic">${panel(`<div class="pic-board">${bar('あなた', 10250, 'pic-reached')}${bar('ハンス', 9400)}${bar('エマ', 7100)}</div>`)}${caption([
+        return `<div class="pic">${panel(`<div class="pic-board">${bar('あなた', 10250, 'pic-reached')}${bar('CPU1', 9400)}${bar('CPU2', 7100)}</div>`)}${caption([
             `${TARGET.toLocaleString('en-US')}点に届いたら、ほかの2人は<b>あと1回ずつ</b>`,
             'そのあと、一番高い人の勝ち'
         ])}</div>`;

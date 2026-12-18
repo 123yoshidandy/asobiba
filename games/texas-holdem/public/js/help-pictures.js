@@ -70,7 +70,7 @@ const SCENES = {
 
     // 終わり：チップがいちばん多い人の勝ち
     end: () => {
-        const list = [['あなた', 1840, true], ['ハナ', 1230, false], ['タロウ', 930, false], ['ユキ', 0, false]];
+        const list = [['あなた', 1840, true], ['CPU1', 1230, false], ['CPU2', 930, false], ['CPU3', 0, false]];
         return pic(list.map(([name, amount, win], i) => `<div class="pic-line"><span class="pic-rank">${i + 1}</span><span class="pic-name">${name}</span>${amount > 0 ? `<span class="pic-score ${win ? 'best' : ''}">${chips(amount)}</span>` : '<span class="pic-mark ng">✕ 脱落</span>'}</div>`).join('')
             + caption(['決めたハンド数が終わるか、1人以外のチップがなくなったら終わり', '<b>チップがいちばん多い人</b>の勝ち']), 'pic-stack');
     }

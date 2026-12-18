@@ -77,7 +77,7 @@ const SCENES = {
 
     // 終わり：決めた回数か、1人以外のチップが尽きたら
     end: () => {
-        const standings = [['1位', 'あなた', START_CHIPS + 240], ['2位', 'ハル', START_CHIPS - 40], ['3位', 'ナツ', START_CHIPS - 200]];
+        const standings = [['1位', 'あなた', START_CHIPS + 240], ['2位', 'CPU1', START_CHIPS - 40], ['3位', 'CPU2', START_CHIPS - 200]];
         return pic(`<div class="pic-stack">${standings.map(([rank, name, n], i) => `<div class="pic-line"><b class="pic-rank ${i === 0 ? 'best' : ''}">${rank}</b>${name}${chips(n)}</div>`).join('')}</div>${caption([`最初は全員 ${START_CHIPS}枚`, '決めた回数のあと、チップの多い順が順位', '1人以外のチップが尽きたら、そこで終わり'])}`);
     }
 };

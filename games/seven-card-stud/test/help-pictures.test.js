@@ -30,7 +30,7 @@ describe('遊び方の図', () => {
         expect(best).toContain('スリーカード');
         const bringin = render('bringin');
         expect(bringin.match(/ブリング・イン 10/g)).toHaveLength(1);
-        expect(bringin.indexOf('ブリング・イン 10')).toBeGreaterThan(bringin.indexOf('アキ'));
-        expect(bringin.indexOf('ブリング・イン 10')).toBeLessThan(bringin.indexOf('フユ'));
+        expect(bringin.indexOf('ブリング・イン 10')).toBeGreaterThan(bringin.indexOf('CPU3'));
+        expect(bringin.indexOf('ブリング・イン 10')).toBeLessThan(bringin.indexOf('CPU4'));
     });
 });

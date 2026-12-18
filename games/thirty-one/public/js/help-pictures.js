@@ -44,10 +44,10 @@ const SCENES = {
     },
 
     // 31点：ほかの全員がライフを失う
-    thirtyone: () => pic(`<div class="pic-lines">${line('あなた', ['AD', 'KD', 'TD'], okMark('31点'), LIVES)}${line('ハナ', ['AS', 'KS', '7H'], ngMark('ライフ −1'), LIVES - 1, 1)}${line('タロウ', ['9C', '8C', 'QH'], ngMark('ライフ −1'), LIVES - 1, 1)}</div>${caption(['31点になった瞬間に、ラウンドが終わる', '31点でない人は、全員ライフを1つ失う'])}`),
+    thirtyone: () => pic(`<div class="pic-lines">${line('あなた', ['AD', 'KD', 'TD'], okMark('31点'), LIVES)}${line('CPU1', ['AS', 'KS', '7H'], ngMark('ライフ −1'), LIVES - 1, 1)}${line('CPU2', ['9C', '8C', 'QH'], ngMark('ライフ −1'), LIVES - 1, 1)}</div>${caption(['31点になった瞬間に、ラウンドが終わる', '31点でない人は、全員ライフを1つ失う'])}`),
 
     // ノック：ほかの人が1回ずつ番を打ち、いちばん低い人が失う
-    knock: () => pic(`<div class="pic-lines">${line('あなた（ノック）', ['AH', 'KH', '5C'], '', LIVES)}${line('ハナ', ['QS', 'JS', '8D'], '', LIVES)}${line('タロウ', ['9C', '8H', 'KD'], ngMark('最低'), LIVES - 1, 1)}</div>${caption(['ノックのあと、ほかの人が1回ずつ番を打つ', 'そのあと全員の手札を開いて、いちばん低い人がライフを1つ失う', '同じ点で並べば、みんな失う'])}`),
+    knock: () => pic(`<div class="pic-lines">${line('あなた（ノック）', ['AH', 'KH', '5C'], '', LIVES)}${line('CPU1', ['QS', 'JS', '8D'], '', LIVES)}${line('CPU2', ['9C', '8H', 'KD'], ngMark('最低'), LIVES - 1, 1)}</div>${caption(['ノックのあと、ほかの人が1回ずつ番を打つ', 'そのあと全員の手札を開いて、いちばん低い人がライフを1つ失う', '同じ点で並べば、みんな失う'])}`),
 
     // ライフ：0で脱落
     lives: () => pic(`${block(livesHtml(LIVES), '最初')}${arrow}${block(livesHtml(LIVES - 1, LIVES, 1), '1つ失う')}${arrow}${block(livesHtml(0, LIVES, 1), '0で脱落')}${caption(['最後まで残った1人の勝ち'])}`)

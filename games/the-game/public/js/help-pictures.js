@@ -59,7 +59,7 @@ const SCENES = {
     },
 
     // 合図：数字は言えないので、山に印を置く
-    signal: () => `<div class="pic">${panel(`${pile('up', 34, { marks: mark('stop', 'ハル') })}${pile('down', 71, { marks: mark('good', 'ソラ') })}`)}${caption([
+    signal: () => `<div class="pic">${panel(`${pile('up', 34, { marks: mark('stop', 'CPU1') })}${pile('down', 71, { marks: mark('good', 'CPU3') })}`)}${caption([
         `${mark('stop', '')} ${MARK_NAMES.stop}`,
         `${mark('good', '')} ${MARK_NAMES.good}`
     ])}</div>`,

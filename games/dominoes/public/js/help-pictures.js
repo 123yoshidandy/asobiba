@@ -73,7 +73,7 @@ const SCENES = {
 
     // 詰まり：残りの点が少ない順
     block: () => {
-        const players = [['ハル', ['03', '11']], ['ナツ', ['35']], ['アキ', ['46', '13']]];
+        const players = [['CPU1', ['03', '11']], ['CPU2', ['35']], ['CPU3', ['46', '13']]];
         const sorted = players.map(([name, hand]) => ({ name, hand, points: handPoints(hand) })).sort((x, y) => x.points - y.points);
         return pic(`<div class="pic-stack">${sorted.map((p, i) => `<div class="pic-line"><b class="pic-rank ${i === 0 ? 'best' : ''}">${i + 1}位</b><span class="pic-row">${p.hand.map(t => tileHtml(t, { cls: 'mini' })).join('')}</span><span>${p.name} ${p.points}点</span></div>`).join('')}</div>${caption(['全員が続けてパスして、だれも出せなくなったら<b>詰まり</b>', '残った牌の目の合計（点）が<b>少ない人</b>の勝ち'])}`);
     }

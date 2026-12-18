@@ -23,8 +23,8 @@ function reveal(hands, face) {
 
 const HANDS = [
     ['あなた', [4, 2, STAR, 5, 1]],
-    ['CPU 1', [3, 4, 4, 1, 5]],
-    ['CPU 2', [STAR, 2, 3, 3, 4]]
+    ['CPU1', [3, 4, 4, 1, 5]],
+    ['CPU2', [STAR, 2, 3, 3, 4]]
 ];
 
 const SCENES = {

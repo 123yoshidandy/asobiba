@@ -27,7 +27,7 @@ const SCENES = {
     goal: () => {
         const target = VARIANTS.classic.target;
         const bar = (name, score, cls = '') => `<div class="pic-prow ${cls}"><span>${name}</span><span class="pic-bar"><i style="width:${Math.min(100, score / target * 100)}%"></i></span><b>${score}</b></div>`;
-        return `<div class="pic">${panel(`<div class="pic-board">${bar('あなた', 82, 'pic-me')}${bar('ハンス', 64)}${bar('エマ', 40)}</div>`)}${caption([
+        return `<div class="pic">${panel(`<div class="pic-board">${bar('あなた', 82, 'pic-me')}${bar('CPU1', 64)}${bar('CPU2', 40)}</div>`)}${caption([
             `持ち点が <b>${target}点</b> に届いた人の勝ち`,
             '届いた時点で、すぐ終わり'
         ])}</div>`;
