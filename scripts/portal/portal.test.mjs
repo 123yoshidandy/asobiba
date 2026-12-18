@@ -6,8 +6,8 @@ import { mkdtempSync, mkdirSync, writeFileSync, rmSync, existsSync } from 'node:
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import {
-    normalize, parseState, stateToSearch, matches, toggleGenre, activeFilterCount, clearFilters, isEmptyState, EMPTY_STATE,
-    sortGames, nextPlayed, timeLevels, unplayedOnly, readingKey, compareByReading, hasReading, isBeginnerGame, resultsHeading, searchKeywords, searchRank,
+    normalize, parseState, stateToSearch, matches, toggleChoice, activeFilterCount, clearFilters, isEmptyState, EMPTY_STATE,
+    sortGames, nextPlayed, timeLevels, weightLevels, unplayedOnly, readingKey, compareByReading, hasReading, isBeginnerGame, resultsHeading, searchKeywords, searchRank,
     isNewGame, pickRandom, pickCandidates, CANDIDATES, todayString, NEW_DAYS
 } from './filter.js';
 import { loadAdded } from './added.mjs';
@@ -15,7 +15,7 @@ import { gameMetadata, playersFromCode, parseMinutes, GENRES as ALL_GENRES, PLAY
 
 const GENRES = ['ボードゲーム', '協力', 'パズル'];
 const game = (overrides) => ({
-    search: normalize('カタン/catan'), players: [2, 3, 4], genres: ['ボードゲーム'], minutes: [45, 60], timeLevel: '3', weight: 3, played: false, ...overrides
+    search: normalize('カタン/catan'), players: [2, 3, 4], genres: ['ボードゲーム'], minutes: [45, 60], timeLevel: '3', weightLevel: 'normal', weight: 3, played: false, ...overrides
 });
 const state = (overrides) => ({ ...EMPTY_STATE, ...overrides });
 
@@ -106,10 +106,10 @@ test('「遊んだことのないゲーム」は一覧の順のまま、遊ん�
 });
 
 test('ジャンルのボタンで、選んでいなければ足し、選んでいれば外し、並びは一覧の順にそろえる', () => {
-    assert.deepEqual(toggleGenre([], 'パズル', GENRES), ['パズル']);
-    assert.deepEqual(toggleGenre(['パズル'], 'ボードゲーム', GENRES), ['ボードゲーム', 'パズル']);
-    assert.deepEqual(toggleGenre(['ボードゲーム', 'パズル'], 'パズル', GENRES), ['ボードゲーム']);
-    assert.deepEqual(toggleGenre(['ボードゲーム'], 'ボードゲーム', GENRES), []);
+    assert.deepEqual(toggleChoice([], 'パズル', GENRES), ['パズル']);
+    assert.deepEqual(toggleChoice(['パズル'], 'ボードゲーム', GENRES), ['ボードゲーム', 'パズル']);
+    assert.deepEqual(toggleChoice(['ボードゲーム', 'パズル'], 'パズル', GENRES), ['ボードゲーム']);
+    assert.deepEqual(toggleChoice(['ボードゲーム'], 'ボードゲーム', GENRES), []);
 });
 
 test('URL の状態を読み書きでき、おかしな値は無視する', () => {
@@ -179,30 +179,40 @@ test('遊ぶ時間は、短い順の順位で5つの段階に等分し、どの�
     const order = [...levelOf.values()].map(Number);
     assert.deepEqual(order, [...order].sort((a, b) => a - b), '短いほど、同じか前の段階');
     assert.deepEqual(timeLevels([{ game: 'a', minutes: [5, 5] }]).levels.map((l) => l.count), [1, 0, 0, 0, 0]);
-    assert.ok(matches(game({ timeLevel: '2' }), state({ time: '2' })));
-    assert.ok(!matches(game({ timeLevel: '2' }), state({ time: '3' })));
-    assert.ok(!matches(game({ timeLevel: null }), state({ time: '3' })), '時間を書いていないものは、時間で絞ると出さない');
+    assert.ok(matches(game({ timeLevel: '2' }), state({ times: ['2'] })));
+    assert.ok(!matches(game({ timeLevel: '2' }), state({ times: ['3'] })));
+    assert.ok(!matches(game({ timeLevel: null }), state({ times: ['3'] })), '時間を書いていないものは、時間で絞ると出さない');
+    assert.ok(matches(game({ timeLevel: '4' }), state({ times: ['2', '4'] })), '複数選べば、どれか1つに当たれば残す');
     assert.ok(matches(game({ timeLevel: null }), state()));
 });
 
-test('難しさは 1・2 をかんたん、3 をふつう、4・5 をむずかしいとし、ほかの条件とはすべてを満たすものだけ残す', () => {
-    assert.ok(matches(game({ weight: 1 }), state({ weight: 'easy' })));
-    assert.ok(matches(game({ weight: 2 }), state({ weight: 'easy' })));
-    assert.ok(!matches(game({ weight: 3 }), state({ weight: 'easy' })));
-    assert.ok(matches(game({ weight: 3 }), state({ weight: 'normal' })));
-    assert.ok(matches(game({ weight: 5 }), state({ weight: 'hard' })));
-    assert.ok(!matches(game({ weight: null }), state({ weight: 'hard' })));
-    assert.ok(matches(game(), state({ weight: 'normal', time: '3', players: 4, genres: ['ボードゲーム'] })));
-    assert.ok(!matches(game({ timeLevel: '3' }), state({ weight: 'normal', time: '4' })));
-    assert.ok(!matches(game(), state({ weight: 'easy', time: '3' })));
+test('難しさは、かんたんな順の順位で3つの段階に等分し、複数選べる。ほかの条件とはすべてを満たすものだけ残す', () => {
+    const items = [];
+    for (let k = 0; k < 30; k++) items.push({ game: 'g' + String(k).padStart(2, '0'), weight: 1 + Math.floor(k / 6) });
+    items.push({ game: 'none', weight: null });
+    const { levels, levelOf } = weightLevels(items);
+    assert.deepEqual(levels.map((l) => l.count), [10, 10, 10]);
+    assert.equal(levelOf.get('g00'), 'easy');
+    assert.equal(levelOf.get('g29'), 'hard');
+    assert.equal(levelOf.has('none'), false);
+    assert.ok(matches(game({ weightLevel: 'easy' }), state({ weights: ['easy'] })));
+    assert.ok(!matches(game({ weightLevel: 'normal' }), state({ weights: ['easy'] })));
+    assert.ok(matches(game({ weightLevel: 'hard' }), state({ weights: ['easy', 'hard'] })), '複数選べば、どれか1つに当たれば残す');
+    assert.ok(!matches(game({ weightLevel: null }), state({ weights: ['hard'] })));
+    assert.ok(matches(game(), state({ weights: ['normal'], times: ['3'], players: 4, genres: ['ボードゲーム'] })));
+    assert.ok(!matches(game({ timeLevel: '3' }), state({ weights: ['normal'], times: ['4'] })));
+    assert.ok(!matches(game(), state({ weights: ['easy'], times: ['3'] })));
+    assert.deepEqual(toggleChoice(['1'], '3', ['1', '2', '3']), ['1', '3']);
+    assert.deepEqual(toggleChoice(['1', '3'], '1', ['1', '2', '3']), ['3']);
 });
 
-test('時間・難しさ・並べる順を URL に残し、時間と難しさは条件に数え、並べる順は数えない', () => {
-    const s = state({ time: '5', weight: 'hard', sort: 'weight' });
-    assert.equal(stateToSearch(s), '?time=5&weight=hard&sort=weight');
+test('時間・難しさ・並べる順を URL に残し、時間と難しさは選んだ数を条件に数え、並べる順は数えない', () => {
+    const s = state({ times: ['4', '5'], weights: ['hard'], sort: 'weight' });
+    assert.equal(stateToSearch(s), '?time=4&time=5&weight=hard&sort=weight');
     assert.deepEqual(parseState(stateToSearch(s), GENRES), s);
     assert.deepEqual(parseState('?time=45&weight=7&sort=name', GENRES), EMPTY_STATE);
-    assert.equal(activeFilterCount(s), 2);
+    assert.deepEqual(parseState('?time=5&time=2&time=2', GENRES).times, ['2', '5'], '並びは選択肢の順にそろえ、重なりは捨てる');
+    assert.equal(activeFilterCount(s), 3);
     assert.ok(isEmptyState(state({ sort: 'time' })), '並べ替えただけなら、絞っていない');
     assert.deepEqual(clearFilters(s), state({ sort: 'weight' }), '「解除」は並べる順を残す');
 });

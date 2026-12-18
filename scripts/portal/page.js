@@ -4,7 +4,7 @@ import { createFavorites } from './favorites.js';
 import { sharedSettings } from './settings-model.js';
 import { createRecent, recentShelf, frequentShelf, SHOWN } from './recent.js';
 import { currentUser, resolveStatsUrl } from './user-stats.js';
-import { EMPTY_STATE, queryWords, parseState, stateToSearch, isEmptyState, activeFilterCount, clearFilters, toggleGenre, nextPlayed, matches, sortGames, unplayedOnly, resultsHeading, pickRandom, pickCandidates } from './filter.js';
+import { EMPTY_STATE, queryWords, parseState, stateToSearch, isEmptyState, activeFilterCount, clearFilters, toggleChoice, TIME_CHOICES, WEIGHT_CHOICES, nextPlayed, matches, sortGames, unplayedOnly, resultsHeading, pickRandom, pickCandidates } from './filter.js';
 
 const panel = document.getElementById('filters');
 const input = document.getElementById('q');
@@ -23,6 +23,9 @@ const main = document.querySelector('main');
 const results = document.getElementById('results');
 const resultsTitle = document.getElementById('results-title');
 const genres = chips.filter((b) => b.dataset.key === 'genre' && b.dataset.value).map((b) => b.dataset.value);
+// いくつでも選べる絞り込み（ボタンの key → 状態の名前）と、その選択肢の並び
+const MULTI = { genre: 'genres', time: 'times', weight: 'weights' };
+const choicesOf = { genre: genres, time: TIME_CHOICES, weight: WEIGHT_CHOICES };
 
 const list = document.getElementById('games');
 const cards = [...list.querySelectorAll(':scope > li')].map((li) => ({
@@ -35,6 +38,7 @@ const cards = [...list.querySelectorAll(':scope > li')].map((li) => ({
     // 時間は「短い 長い」、難しさは 1〜5。書いていないゲームは空
     minutes: li.dataset.minutes ? li.dataset.minutes.split(' ').map(Number) : null,
     timeLevel: li.dataset.timeLevel || null,
+    weightLevel: li.dataset.weightLevel || null,
     weight: li.dataset.weight ? Number(li.dataset.weight) : null,
     star: li.querySelector('.fav'),
     added: li.dataset.added || null,
@@ -174,8 +178,8 @@ const render = () => {
     for (const chip of chips) {
         const { key, value } = chip.dataset;
         // ジャンルは選んだものすべてを押した見た目にし、1つも選んでいなければ「すべて」を押した見た目にする
-        const pressed = key === 'genre'
-            ? (value === '' ? state.genres.length === 0 : state.genres.includes(value))
+        const pressed = key in MULTI
+            ? (value === '' ? state[MULTI[key]].length === 0 : state[MULTI[key]].includes(value))
             : String(state[key] ?? '') === value;
         chip.setAttribute('aria-pressed', String(pressed));
     }
@@ -222,7 +226,7 @@ input.form.addEventListener('submit', (event) => { event.preventDefault(); input
 for (const chip of chips) {
     chip.addEventListener('click', () => {
         const { key, value } = chip.dataset;
-        if (key === 'genre') update({ genres: value === '' ? [] : toggleGenre(state.genres, value, genres) });
+        if (key in MULTI) update({ [MULTI[key]]: value === '' ? [] : toggleChoice(state[MULTI[key]], value, choicesOf[key]) });
         else update({ [key]: value === '' ? null : key === 'players' ? Number(value) : value });
     });
 }

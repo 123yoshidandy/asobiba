@@ -18,7 +18,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { GENRES, PRIVATE, gameMetadata } from './portal/metadata.mjs';
 import {
-    PLAYER_CHOICES, MANY_PLAYERS, TIME_CHOICES, TIME_LABELS, timeLevels, WEIGHT_CHOICES, WEIGHT_LABELS,
+    PLAYER_CHOICES, MANY_PLAYERS, TIME_CHOICES, TIME_LABELS, timeLevels, weightLevels, WEIGHT_CHOICES, WEIGHT_LABELS,
     normalize, compareByReading, hasReading, searchKeywords
 } from './portal/filter.js';
 import { writeFeedbackPage } from './feedback/page.mjs';
@@ -95,12 +95,13 @@ for (const file of ['user-stats.js', 'netplay-client.mjs', 'netplay-client.js'])
 const added = loadAdded();
 // 遊ぶ時間は、全ゲームを短い順に5つの段階に分ける（具体的な分数ではなく、短い〜長い。重ならない）
 const { levels: timeLevelList, levelOf } = timeLevels(entries.map((e) => ({ game: e.game, minutes: e.minutes })));
+const { levels: weightLevelList, levelOf: weightLevelOf } = weightLevels(entries.map((e) => ({ game: e.game, weight: e.weight })));
 const cards = entries.map(({ game, name, shortName, icon, color, players, original, aliases, genres, minutes, weight, online }) => {
     // 名前・短い名前・原題・読み・フォルダ名を、区切り文字でつないで1つにする（語をまたいで当たらないように）
     const search = [name, shortName, original, ...aliases, game].map(normalize).join('/');
     const names = [name, shortName].filter(Boolean).map(normalize).join('/');
     const keywords = searchKeywords({ genres, players, minutes, weight, online });
-    return `            <li data-game="${escapeHtml(game)}" data-search="${escapeHtml(search)}" data-name="${escapeHtml(names)}" data-keywords="${escapeHtml(keywords)}" data-players="${players.join(' ')}" data-genres="${escapeHtml(genres.join('|'))}" data-minutes="${minutes ? minutes.join(' ') : ''}" data-time-level="${levelOf.get(game) ?? ''}" data-weight="${weight ?? ''}" data-added="${added[game] ?? ''}"><a href="${game}/" style="--color: ${escapeHtml(color)}">
+    return `            <li data-game="${escapeHtml(game)}" data-search="${escapeHtml(search)}" data-name="${escapeHtml(names)}" data-keywords="${escapeHtml(keywords)}" data-players="${players.join(' ')}" data-genres="${escapeHtml(genres.join('|'))}" data-minutes="${minutes ? minutes.join(' ') : ''}" data-time-level="${levelOf.get(game) ?? ''}" data-weight-level="${weightLevelOf.get(game) ?? ''}" data-weight="${weight ?? ''}" data-added="${added[game] ?? ''}"><a href="${game}/" style="--color: ${escapeHtml(color)}">
                 ${icon ? `<img src="${escapeHtml(icon)}" alt="" width="72" height="72" loading="lazy">` : ''}
                 <span class="name">${escapeHtml(name)}</span>
                 <span class="mine" hidden></span>
@@ -126,6 +127,7 @@ const gearPath = (() => {
 
 const chip = (key, value, label, title = '') => `<button type="button" data-key="${key}" data-value="${escapeHtml(value)}" aria-pressed="false"${title ? ` title="${escapeHtml(title)}"` : ''}>${escapeHtml(label)}</button>`;
 // 段階の目安（その段階のゲームの、短いほうの時間の範囲）
+const weightTitle = (value) => { const info = weightLevelList.find((l) => l.level === value); return info ? `${info.count}本` : ''; };
 const timeTitle = (value) => { const info = timeLevelList.find((l) => l.level === value); return info && info.from !== null ? `${info.from === info.to ? info.from : `${info.from}〜${info.to}`}分ほど（${info.count}本）` : ''; };
 const group = (id, label, buttons) => `                <div class="group" role="group" aria-labelledby="${id}">
                     <span class="label" id="${id}">${label}</span>
@@ -140,9 +142,9 @@ const filters = [
         chip('players', '', 'すべて'),
         ...PLAYER_CHOICES.map((n) => chip('players', String(n), n === MANY_PLAYERS ? `${n}人以上` : `${n}人`))
     ]),
+    group('label-time', '遊ぶ時間<small>（複数可）</small>', [chip('time', '', 'すべて'), ...TIME_CHOICES.map((t) => chip('time', t, TIME_LABELS[t], timeTitle(t)))]),
+    group('label-weight', '難しさ<small>（複数可）</small>', [chip('weight', '', 'すべて'), ...WEIGHT_CHOICES.map((w) => chip('weight', w, WEIGHT_LABELS[w], weightTitle(w)))]),
     group('label-genre', 'ジャンル<small>（複数可）</small>', [chip('genre', '', 'すべて'), ...usedGenres.map((g) => chip('genre', g, g))]),
-    group('label-time', '遊ぶ時間<small>（1ゲーム・1問）</small>', [chip('time', '', 'すべて'), ...TIME_CHOICES.map((t) => chip('time', t, TIME_LABELS[t], timeTitle(t)))]),
-    group('label-weight', '難しさ', [chip('weight', '', 'すべて'), ...WEIGHT_CHOICES.map((w) => chip('weight', w, WEIGHT_LABELS[w]))]),
     // 並べる順は条件ではない（本数や「解除」には数えない）
     group('label-sort', '並び', [chip('sort', '', '標準'), chip('sort', 'time', '短い順'), chip('sort', 'weight', 'かんたん順'), chip('sort', 'new', '新着順')])
 ].join('\n');
