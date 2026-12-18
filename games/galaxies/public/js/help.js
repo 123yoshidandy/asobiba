@@ -1,4 +1,4 @@
-// packages/puzzle-kit 0.1.1 からコピーしたファイル。ここでは直さず、packages/puzzle-kit で直してから同期する
+// packages/puzzle-kit 0.2.0 からコピーしたファイル。ここでは直さず、packages/puzzle-kit で直してから同期する
 /**
  * 遊び方の中身（種類の rules・controls・difficulties と、遊び方の種類の説明）。ルールの例の図は help-pictures.js
  */
@@ -29,6 +29,6 @@ export function helpHtml() {
             <li><b>タイムアタック</b>：続けて解いた合計の時間を競います。CPU のライバルも付けられます。</li>
             <li><b>オンライン</b>：同じ問題を全員で解き、合計の時間の短い人が勝ちです。</li>
         </ul>
-        <p>電球のボタンでヒント（次に決まるマス）が光ります。時間を計る遊びでは、ヒント1回につき ${hint} 秒を足します（オンラインで、まちがった盤面を送ったときは ${WRONG_PENALTY_MS / 1000} 秒）。</p>
+        <p>電球のボタンでヒント（${escape(type.hintTarget || '次に決まるマス')}）が光ります。時間を計る遊びでは、ヒント1回につき ${hint} 秒を足します（オンラインで、まちがった盤面を送ったときは ${WRONG_PENALTY_MS / 1000} 秒）。</p>
         <p>どの問題も、答えは1つに決まります。</p>`;
 }

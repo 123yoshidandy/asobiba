@@ -1,4 +1,4 @@
-// packages/puzzle-kit 0.1.1 からコピーしたファイル。ここでは直さず、packages/puzzle-kit で直してから同期する
+// packages/puzzle-kit 0.2.0 からコピーしたファイル。ここでは直さず、packages/puzzle-kit で直してから同期する
 /**
  * オンラインの早解きのロジック（サーバーのゲームの定義と、画面の表示で使う。DOM に触れない）
  *
@@ -7,10 +7,11 @@
  *   まちがった盤面を送ると WRONG_PENALTY_MS、ヒントを見ると HINT_PENALTY_MS を足す
  * CPU は始めるときに、問題ごとに解き終わる時刻を決める（cpu-player.js）。画面はその時刻とサーバーの時刻から進み具合を出す
  * 解いた盤面は覚えておき、自分が解き終えた人（と、終わったあとの全員）にだけ、ほかの人の分を見せる（raceView の boards）
+ * まだ解いている人の途中の盤面も、端末から送られて（progress）覚えておき、同じ人にだけ見せる（raceView の live。進みのリアルタイム観戦）
  * 人（退出していない人）が全員解き終わるか、制限時間を過ぎたら終わる。順位は合計の時間（解いた時刻 + 加算）
  *
  * game：{ settings, puzzles: [{ type, difficulty, puzzle }], startAt, endsAt, phase, players, commands }
- *   players[i]：{ name, isCPU, left, solvedAt: [始めてからのミリ秒 | null], penaltyMs, hints, wrong, boards: [解けた盤面 | null] }
+ *   players[i]：{ name, isCPU, left, solvedAt: [始めてからのミリ秒 | null], penaltyMs, hints, wrong, boards: [解けた盤面 | null], live: { index, state } | null（解いている途中の盤面） }
  *   commands：受け付けた操作の記録 [{ seat, command, at }]
  */
 
@@ -45,7 +46,8 @@ export function createRace({ players, settings, random, now }) {
             boards: puzzles.map(() => null),
             penaltyMs: 0,
             hints: 0,
-            wrong: 0
+            wrong: 0,
+            live: null
         })),
         commands: []
     };
@@ -89,12 +91,18 @@ export function applyRaceCommand(game, seat, command, now) {
         if (solved) {
             player.solvedAt[index] = Math.max(at, index ? player.solvedAt[index - 1] : 0);
             (player.boards ??= game.puzzles.map(() => null))[index] = command.state;
+            player.live = null;
         }
         else {
             player.wrong++;
             player.penaltyMs += WRONG_PENALTY_MS;
         }
         game.commands.push({ seat, command: { type: 'submit', index, state: command.state }, at });
+    } else if (command.type === 'progress') {
+        // 解いている途中の盤面。観戦のためだけに覚える（操作の記録には残さず、時間や順位にも関わらない）
+        if (!command.state || typeof command.state !== 'object') return { ok: false, error: '盤面が正しくありません' };
+        player.live = { index, state: command.state };
+        return { ok: true };
     } else if (command.type === 'hint') {
         player.hints++;
         player.penaltyMs += HINT_PENALTY_MS;
@@ -137,6 +145,13 @@ function visibleBoards(game, seat) {
     return game.players.map((player, s) => (s === seat ? null : game.puzzles.map((_, i) => (player.solvedAt[i] !== null ? player.boards?.[i] ?? null : null))));
 }
 
+// ほかの人の、解いている途中の盤面（席ごと。自分の席・解き終えた人・CPU・まだ送られていない人は null）。boards と同じ人にだけ見せる
+function visibleLive(game, seat) {
+    const me = game.players[seat];
+    if (game.phase !== 'end' && !(me && isFinished(me))) return null;
+    return game.players.map((player, s) => (s === seat || player.isCPU || isFinished(player) ? null : player.live ?? null));
+}
+
 // 各席に送るビュー（問題と、全員の進み具合。シードと答えは入れない。boards は解き終えた人（と、終わったあと）だけ）
 export function raceView(game, seat) {
     return {
@@ -156,6 +171,7 @@ export function raceView(game, seat) {
             wrong: player.wrong
         })),
         boards: visibleBoards(game, seat),
+        live: visibleLive(game, seat),
         ranking: game.phase === 'end' ? standings(game).map(({ seat: s, rank, total, solved }) => ({ seat: s, rank, total, solved })) : null
     };
 }

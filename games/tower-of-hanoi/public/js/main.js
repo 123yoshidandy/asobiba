@@ -1,4 +1,4 @@
-// packages/puzzle-kit 0.1.1 からコピーしたファイル。ここでは直さず、packages/puzzle-kit で直してから同期する
+// packages/puzzle-kit 0.2.0 からコピーしたファイル。ここでは直さず、packages/puzzle-kit で直してから同期する
 /**
  * パズルのゲームの画面（タイトル・遊ぶ画面・結果・遊び方・記録・オンライン）。種類と名前はゲームの js/game.js から読む
  * 1人用の遊びは session.js の applyCommand に操作を通し、時間は止めていた間を数えない時計（clock）で付ける
@@ -818,6 +818,7 @@ function onOnlineUpdate() {
     flushQueue();
     renderHeader();
     if (play.waiting) updateRivalsButtons();
+    if ($('rivals-dialog')?.open) refreshRivals();
     if (view.phase === 'end') showOnlineResult();
 }
 
@@ -847,6 +848,24 @@ function tickOnline() {
         music.play('turn');
     }
     flushQueue();
+    sendLive();
+}
+
+// 解いている途中の盤面を、解き終えた人が見られるように送る（見る人がいるときだけ。変わったときだけ、LIVE_INTERVAL_MS ごと）
+const LIVE_INTERVAL_MS = 1500;
+function sendLive() {
+    if (play?.kind !== 'online' || play.countdown || play.waiting || transition || decoration.solved || play.view.phase !== 'playing') return;
+    const view = play.view;
+    if (nextIndex(view.players[view.seat]) < 0) return;
+    if (!view.players.some((p, s) => s !== view.seat && !p.isCPU && !p.left && nextIndex(p) < 0)) return;
+    const now = current();
+    const state = now.state;
+    if (play.liveSent?.state === state && play.liveSent.index === play.index) return;
+    if (Date.now() - (play.liveSentAt ?? 0) < LIVE_INTERVAL_MS) return;
+    if (getType(now.entry.type).check(now.entry.puzzle, state).solved) return;
+    if (!play.controller.send({ type: 'progress', index: play.index, state })) return;
+    play.liveSent = { index: play.index, state };
+    play.liveSentAt = Date.now();
 }
 
 function onlineInput(input) {
@@ -913,8 +932,8 @@ function showOnlineResult() {
 
 // ---------- ほかの人の盤面（解き終えたあと） ----------
 
-// 見られる盤面を持つ席（自分以外で、解けた問題が1つでもある席）。サーバーは解き終えた人にしか boards を送らない
-const rivalSeats = (view) => (view.boards ? view.players.map((_, seat) => seat).filter(seat => view.boards[seat]?.some(Boolean)) : []);
+// 見られる盤面を持つ席（自分以外で、解けた問題が1つでもある席か、解いている途中の盤面が届いている席）。サーバーは解き終えた人にしか boards・live を送らない
+const rivalSeats = (view) => (view.boards ? view.players.map((_, seat) => seat).filter(seat => view.boards[seat]?.some(Boolean) || view.live?.[seat]) : []);
 const rivalName = (view, seat) => view.players[seat].name + (view.players[seat].isCPU ? '（CPU）' : '');
 
 // 完走の待ち画面と結果の窓に「ほかの人の盤面を見る」を出す（見られる盤面がなければ出さない）
@@ -969,36 +988,54 @@ function openRivals() {
         dialog.addEventListener('close', () => {
             rivals.board?.destroy();
             rivals.board = null;
+            rivals.shown = null;
         });
         document.body.append(dialog);
     }
-    if (!seats.includes(rivals.seat)) rivals.seat = seats[0];
+    if (!seats.includes(rivals.seat)) { rivals.seat = seats[0]; rivals.index = -1; }
     showRival();
     if (!dialog.open) dialog.showModal();
 }
 
+// 窓が開いている間に新しいビューが届いたとき：見られる席が変わっていれば選び直して、盤面を描き直す
+function refreshRivals() {
+    const seats = rivalSeats(play.view);
+    if (!seats.length) return $('rivals-dialog').close();
+    if (!seats.includes(rivals.seat)) { rivals.seat = seats[0]; rivals.index = -1; }
+    showRival();
+}
+
+// 解いている途中の問題は、その人の「いま解いている問題」の番号のボタンで見る（リアルタイムで更新される）
 function showRival() {
     const view = play.view;
     const seats = rivalSeats(view);
     const boards = view.boards[rivals.seat] ?? [];
-    if (!boards[rivals.index]) rivals.index = Math.max(0, boards.findIndex(Boolean));
+    const live = view.live?.[rivals.seat] ?? null;
+    const available = (i) => Boolean(boards[i]) || live?.index === i;
+    if (!available(rivals.index)) rivals.index = live ? live.index : Math.max(0, boards.findIndex(Boolean));
     segmented($('rivals-who'), seats.map(seat => ({ value: seat, label: rivalName(view, seat) })), rivals.seat, 'seat', (value) => {
         rivals.seat = Number(value);
+        rivals.index = -1;
         showRival();
     });
     segmented($('rivals-no'), view.puzzles.map((_, i) => ({ value: i, label: String(i + 1) })), rivals.index, 'index', (value) => {
-        if (!view.boards[rivals.seat]?.[Number(value)]) return;
+        if (!available(Number(value))) return;
         rivals.index = Number(value);
         showRival();
     });
-    $('rivals-no').querySelectorAll('button').forEach((button, i) => { button.disabled = !boards[i]; });
+    $('rivals-no').querySelectorAll('button').forEach((button, i) => { button.disabled = !available(i); });
     const entry = view.puzzles[rivals.index];
     const player = view.players[rivals.seat];
-    $('rivals-note').textContent = `${rivals.index + 1} 問め：${formatTime(player.solvedAt[rivals.index])} で解きました`;
+    const watching = !boards[rivals.index] && live?.index === rivals.index;
+    $('rivals-note').textContent = watching ? `${rivals.index + 1} 問め：いま解いている途中です（リアルタイムで更新されます）` : `${rivals.index + 1} 問め：${formatTime(player.solvedAt[rivals.index])} で解きました`;
+    const state = watching ? live.state : boards[rivals.index];
+    // 同じ盤面なら描き直さない（ビューが届くたびに点滅させない）
+    if (rivals.board && rivals.shown === JSON.stringify(state) && rivals.shownKey === `${rivals.seat}:${rivals.index}`) return;
     rivals.board?.destroy();
-    const state = boards[rivals.index];
     rivals.board = getType(entry.type).render($('rivals-board'), entry.puzzle, state, { readOnly: true });
-    rivals.board.update(state, { solved: true });
+    rivals.board.update(state, { solved: !watching });
+    rivals.shown = JSON.stringify(state);
+    rivals.shownKey = `${rivals.seat}:${rivals.index}`;
 }
 
 // ---------- 遊び方 ----------

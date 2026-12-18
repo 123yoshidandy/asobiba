@@ -1,4 +1,4 @@
-// packages/puzzle-kit 0.1.1 からコピーしたファイル。ここでは直さず、packages/puzzle-kit で直してから同期する
+// packages/puzzle-kit 0.2.0 からコピーしたファイル。ここでは直さず、packages/puzzle-kit で直してから同期する
 /**
  * オンライン対戦（早解きレース）の定義（netplay-kit）を作る。ゲームの server/src/game-definition.js から呼ぶ
  *   import { GameError } from 'netplay-kit/server/room-service.js';
@@ -41,11 +41,11 @@ export function createRaceDefinition({ GameError }) {
         view: (game, seat) => raceView(game, seat),
 
         actions: {
-            // 端末から届く操作は submit（解けた盤面）と hint（ヒントを見た）だけ。代行などほかの形は断る
+            // 端末から届く操作は submit（解けた盤面）・hint（ヒントを見た）・progress（解いている途中の盤面）だけ。代行などほかの形は断る
             command(ctx) {
                 const { game, seat, message } = ctx;
                 const command = message.command;
-                if (!command || !['submit', 'hint'].includes(command.type)) return ctx.reject('受け付けない操作です');
+                if (!command || !['submit', 'hint', 'progress'].includes(command.type)) return ctx.reject('受け付けない操作です');
                 // 断る理由を先に確かめてから変える（断るときは game を変えない）
                 const copy = structuredClone(game);
                 const result = applyRaceCommand(copy, seat, command, ctx.now());
