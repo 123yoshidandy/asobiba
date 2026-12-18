@@ -54,9 +54,9 @@ AWS の操作（デプロイ、IAM のスタックの作成・削除）と GitHu
 
 ### 2. 各ゲーム（`games/<g>/server/src/`）… 済み
 
-- 各ゲームは `game-definition.js` だけを置く（`handler.js` は書かない）。まとめたサーバーは `keyPrefix` を渡さず、部屋は `ROOM#部屋番号` で全ゲーム共通（ゲームの名前は部屋の `gameName` に持つ）。`handler.js`（`createHandler(game, { keyPrefix: '<g>' })`）が残るのは、前からの7本の個別デプロイ用だけ（pokemon-card-game は、共有デッキの処理の後ろにある `roomHandler` に渡す）
+- 各ゲームは `game-definition.js` だけを置く（`handler.js` は書かない）。まとめたサーバーは `keyPrefix` を渡さず、部屋は `ROOM#部屋番号` で全ゲーム共通（ゲームの名前は部屋の `gameName` に持つ）。`handler.js`（`createHandler(game, { keyPrefix: '<g>' })`）が残るのは、前からの7本の個別デプロイ用だけ
   - web-games の handler は、元のリポジトリのデプロイには使われない（元のスタックは元のリポジトリからデプロイする）ので、元のスタックには響かない。ただし、web-games に残した7本の `samconfig.toml` で元のスタックをデプロイし直すと、そのスタックの部屋のキーにも頭が付く（その時点で開いている部屋は見えなくなるが、部屋はもともと期限で消えるもの）
-- pokemon-card-game は、共有デッキ（`SHARED_DECK#`）を同じテーブルに置いている。キーがほかのゲームと重ならないので、そのままでよい
+- pokemon-card-game は、共有デッキ（`SHARED_DECK#`）を同じテーブルに置いている。キーがほかのゲームと重ならないので、そのままでよい。共有デッキの操作は部屋に入る前の要求なので、`server/src/handler.js` が `$default` のメッセージのうち共有デッキの操作だけを、部屋の処理（router）の前に `games/pokemon-card-game/server/src/shared-decks-handler.js` へ渡す（個別デプロイ用の `handler.js` も同じ関数を使う。テストは `scripts/server-bundle.test.mjs`）
 - 前からの7本の `server/template.yaml`・`samconfig.toml`・`package.json` の `deploy:server` は、切り替えが済むまで残す（元のスタックを直すときのため）。消すのは「元のスタックを消す」の段階
 
 ### 3. web-games の直下に、まとめたサーバーを置く … 済み

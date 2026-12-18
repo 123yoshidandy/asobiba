@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { buildServer } from './build-server.mjs';
 // 前からの7本のうち、まとめたサーバーの game-definition.js を持つ4本（mine-blocks・panel-de-pon・wordle は新しい形に移した）
 const LEGACY_GAMES = { 'dominion': 1, 'katan': 1, 'lucky-numbers': 1, 'pokemon-card-game': 1 };
@@ -86,6 +86,8 @@ const send = async (command) => {
         return {};
     }
     if (command instanceof ScanCommand) {
+        // 共有デッキ（pokemon-card-game の shared-deck-store.js）：begins_with(pk, :prefix)
+        if (values[':prefix']) return { Items: [...fake.items.values()].filter((item) => item.pk.startsWith(values[':prefix'])).map(copy) };
         const Items = [...fake.items.values()].filter((item) => item.pk.startsWith(values[':room'])
             && item.isPublic === values[':true'] && item.status === values[':status'] && item.expiresAt > values[':now']);
         return { Items: Items.map(copy) };
@@ -106,6 +108,7 @@ export class ApiGatewayManagementApiClient {
 `
 };
 
+const root = join(fileURLToPath(new URL('.', import.meta.url)), '..');
 let dir;
 let built;
 let handler;
@@ -232,4 +235,37 @@ test('全ゲームの chunk が読み込めて、つなげる', async () => {
         if (result?.statusCode !== 200) failed.push(game);
     }
     assert.deepEqual(failed, []);
+});
+
+test('共有デッキの操作（pokemon-card-game）は、まとめたサーバーでも部屋の処理の前に受けて、sharedDecks を返し、SHARED_DECK# に保存する（B2-01）', async () => {
+    const connectionId = 'c-shared-decks';
+    assert.equal((await handler(event('$connect', connectionId, { game: 'pokemon-card-game' }))).statusCode, 200);
+    const sentTo = () => fake.sent.filter((entry) => entry.connectionId === connectionId).map((entry) => entry.message);
+    const send = (message) => handler(event('$default', connectionId, { body: JSON.stringify(message) }));
+
+    assert.deepEqual(await send({ action: 'getSharedDecks' }), { statusCode: 200 });
+    const first = sentTo().at(-1);
+    assert.equal(first.type, 'sharedDecks');
+    assert.deepEqual(first.decks, {});
+
+    const cards = { 'no-such-card': 60 };
+    await send({ action: 'createSharedDeck', name: 'テスト', cards });
+    assert.equal(sentTo().at(-1).type, 'sharedDecksError'); // 形は通るが、デッキの決まりに合わないので、エラーで返る（部屋の not_member にはならない）
+
+    // 保存される実体：決まりに合う60枚のデッキを、構築済みから取る
+    const { DECKS } = await import(pathToFileURL(join(root, 'games', 'pokemon-card-game', 'public', 'js', 'decks.js')).href);
+    const base = DECKS[0];
+    await send({ action: 'saveSharedDeck', id: base.id, name: '変えた', cards: base.cards });
+    const saved = sentTo().at(-1);
+    assert.equal(saved.type, 'sharedDecks');
+    assert.equal(saved.decks[base.id].name, '変えた');
+    assert.equal(fake.items.get(`SHARED_DECK#${base.id}`).deck.name, '変えた');
+    assert.equal(sentTo().some((message) => message.code === 'not_member'), false);
+});
+
+test('共有デッキに似ていても、ほかの操作は部屋の処理に渡る', async () => {
+    const connectionId = 'c-shared-other';
+    await handler(event('$connect', connectionId, { game: 'azul' }));
+    await handler(event('$default', connectionId, { body: JSON.stringify({ action: 'create', name: 'x', note: 'getSharedDecks' }) }));
+    assert.ok(fake.sent.some(({ connectionId: id, message }) => id === connectionId && message.type === 'joined'));
 });
