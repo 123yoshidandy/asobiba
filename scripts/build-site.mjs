@@ -96,7 +96,7 @@ const cards = entries.map(({ game, name, shortName, icon, color, players, origin
     const search = [name, shortName, original, ...aliases, game].map(normalize).join('/');
     const names = [name, shortName].filter(Boolean).map(normalize).join('/');
     const keywords = searchKeywords({ genres, players, minutes, weight, online });
-    return `            <li data-game="${escapeHtml(game)}" data-search="${escapeHtml(search)}" data-name="${escapeHtml(names)}" data-keywords="${escapeHtml(keywords)}" data-players="${players.join(' ')}" data-genres="${escapeHtml(genres.join('|'))}" data-minutes="${minutes ? minutes.join(' ') : ''}" data-weight="${weight ?? ''}" data-online="${online ? 1 : 0}" data-added="${added[game] ?? ''}"><a href="${game}/" style="--color: ${escapeHtml(color)}">
+    return `            <li data-game="${escapeHtml(game)}" data-search="${escapeHtml(search)}" data-name="${escapeHtml(names)}" data-keywords="${escapeHtml(keywords)}" data-players="${players.join(' ')}" data-genres="${escapeHtml(genres.join('|'))}" data-minutes="${minutes ? minutes.join(' ') : ''}" data-weight="${weight ?? ''}" data-added="${added[game] ?? ''}"><a href="${game}/" style="--color: ${escapeHtml(color)}">
                 ${icon ? `<img src="${escapeHtml(icon)}" alt="" width="72" height="72" loading="lazy">` : ''}
                 <span class="name">${escapeHtml(name)}</span>
                 <span class="new" hidden>新着</span>
@@ -137,7 +137,6 @@ const filters = [
     ]),
     group('label-genre', 'ジャンル<small>（複数可）</small>', [chip('genre', '', 'すべて'), ...usedGenres.map((g) => chip('genre', g, g))]),
     group('label-time', '遊ぶ時間<small>（1ゲーム・1問）</small>', [chip('time', '', 'すべて'), ...TIME_CHOICES.map((t) => chip('time', t, TIME_LABELS[t]))]),
-    group('label-online', 'オンライン対戦', [chip('online', '', 'すべて'), chip('online', 'yes', 'できる')]),
     group('label-played', '遊んだこと', [chip('played', '', 'すべて'), chip('played', 'yes', 'ある'), chip('played', 'no', 'ない')]),
     group('label-weight', '難しさ', [chip('weight', '', 'すべて'), ...WEIGHT_CHOICES.map((w) => chip('weight', w, WEIGHT_LABELS[w]))]),
     // 並べる順は条件ではない（本数や「解除」には数えない）

@@ -89,16 +89,9 @@ test('遊んだことがあるかないかで絞り、URL に残す', () => {
     assert.deepEqual(clearFilters(state({ played: 'no', players: 2 })), state({}));
 });
 
-test('オンライン対戦できるものだけに絞り、URL に残す', () => {
-    assert.ok(matches(game({ online: true }), state({ online: 'yes' })));
-    assert.ok(!matches(game(), state({ online: 'yes' })));
-    assert.ok(matches(game(), state()));
-    const s = state({ online: 'yes' });
-    assert.equal(stateToSearch(s), '?online=yes');
-    assert.deepEqual(parseState(stateToSearch(s), GENRES), s);
-    assert.deepEqual(parseState('?online=no', GENRES), EMPTY_STATE);
-    assert.equal(activeFilterCount(s), 1);
-    assert.deepEqual(clearFilters(state({ online: 'yes', players: 2 })), state({}));
+test('古いブックマークの ?online=yes は、無視される（絞り込みは効かない）', () => {
+    assert.deepEqual(parseState('?online=yes', GENRES), EMPTY_STATE);
+    assert.ok(matches(game(), parseState('?online=yes', GENRES)));
 });
 
 test('「遊んだことのないゲーム」は一覧の順のまま、遊んだものを除く', () => {

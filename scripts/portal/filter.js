@@ -1,5 +1,5 @@
 // 入口のページの検索・絞り込みの判定（画面を持たない部分）。ブラウザと node のテストの両方で読む
-// 状態は { q, players, genres, time, weight, sort, fav, easy, open, played, online } の形。
+// 状態は { q, players, genres, time, weight, sort, fav, easy, open, played } の形。
 // URL の ?q=...&players=2&genre=協力&genre=パズル&time=30&weight=easy&sort=time&fav=1&easy=1&panel=open と行き来する
 // ジャンルはいくつでも選べ、どれか1つに当たれば残す（選んでいなければすべて）。種類の違う条件どうしは、すべてを満たすものだけ残す
 // fav はお気に入りだけを出すか、easy は初心者向けだけを出すか（どちらも「絞り込み」の欄の外のボタン。欄の数と「解除」には数えない）
@@ -28,9 +28,6 @@ export const isBeginnerGame = (game) => game.weight != null && game.weight <= BE
 // 遊んだこと（記録にあるもの。ログインしていないときは、すべて「ない」）のボタン
 export const PLAYED_CHOICES = ['yes', 'no'];
 
-// オンライン対戦（配備したサーバーにつながるゲーム）のボタン。「できる」だけ
-export const ONLINE_CHOICES = ['yes'];
-
 // 並べる順（null は一覧の順）。time：短い順、weight：かんたん順、new：新着順
 export const SORT_CHOICES = ['time', 'weight', 'new'];
 
@@ -52,7 +49,7 @@ export const pickRandom = (games, random = Math.random) => {
 };
 
 export const EMPTY_STATE = Object.freeze({
-    q: '', players: null, genres: Object.freeze([]), time: null, weight: null, sort: null, fav: false, easy: false, open: false, played: null, online: null
+    q: '', players: null, genres: Object.freeze([]), time: null, weight: null, sort: null, fav: false, easy: false, open: false, played: null
 });
 
 // 検索のための文字の正規化：全角・半角をそろえ、大文字を小文字に、欧文のアクセントを外し（é → e）、
@@ -107,8 +104,7 @@ export const parseState = (search, genres) => {
         fav: params.get('fav') === '1',
         easy: params.get('easy') === '1',
         open: params.get('panel') === 'open',
-        played: pick('played', PLAYED_CHOICES),
-        online: pick('online', ONLINE_CHOICES)
+        played: pick('played', PLAYED_CHOICES)
     };
 };
 
@@ -123,7 +119,6 @@ export const stateToSearch = (state) => {
     if (state.easy) params.set('easy', '1');
     if (state.open) params.set('panel', 'open');
     if (state.played) params.set('played', state.played);
-    if (state.online) params.set('online', state.online);
     const text = params.toString();
     return text ? `?${text}` : '';
 };
@@ -133,16 +128,16 @@ export const isEmptyState = (state) => !state.q.trim() && !state.fav && !state.e
 // 一覧の見出し。何も絞っていなければ「すべてのゲーム（176本）」、絞っていれば「条件に合うゲーム（12本）」
 export const resultsHeading = (filtered, shown, total) => filtered ? `条件に合うゲーム（${shown}本）` : `すべてのゲーム（${total}本）`;
 
-// 「絞り込み」の欄の中で選んでいる条件の数（人数・時間・難しさ・遊んだこと・オンラインは1つ、ジャンルは選んだ数）。閉じていても「絞り込み（2）」と出す
-export const activeFilterCount = (state) => ['players', 'time', 'weight', 'played', 'online'].filter((key) => state[key]).length + state.genres.length;
+// 「絞り込み」の欄の中で選んでいる条件の数（人数・時間・難しさ・遊んだことは1つ、ジャンルは選んだ数）。閉じていても「絞り込み（2）」と出す
+export const activeFilterCount = (state) => ['players', 'time', 'weight', 'played'].filter((key) => state[key]).length + state.genres.length;
 
 // 「解除」：欄の中の条件だけを外す（検索の文字と、並べる順と、欄の開け閉めは残す）
-export const clearFilters = (state) => ({ ...state, players: null, genres: [], time: null, weight: null, played: null, online: null });
+export const clearFilters = (state) => ({ ...state, players: null, genres: [], time: null, weight: null, played: null });
 
 // ジャンルのボタンを押したとき：選んでいなければ足し、選んでいれば外す（並びは一覧の順）
 export const toggleGenre = (selected, genre, genres) => genres.filter((g) => (g === genre) !== selected.includes(g));
 
-// game は { search（正規化した名前・原題・フォルダ名）, players（人数の一覧）, genres, minutes（[短い, 長い] か null）, weight（1〜5 か null）, fav（お気に入りか）, played（遊んだことがあるか）, online（オンライン対戦できるか。なければ「ない」）}
+// game は { search（正規化した名前・原題・フォルダ名）, players（人数の一覧）, genres, minutes（[短い, 長い] か null）, weight（1〜5 か null）, fav（お気に入りか）, played（遊んだことがあるか）}
 // 時間や難しさを書いていないゲームは、その条件を選んだときには出さない
 export const queryWords = (q) => q.split(/[\s　]+/).map(normalize).filter(Boolean);
 export const matches = (game, state) => {
@@ -152,7 +147,6 @@ export const matches = (game, state) => {
     if (state.easy && !isBeginnerGame(game)) return false;
     if (state.players === MANY_PLAYERS && !game.players.some((n) => n >= MANY_PLAYERS)) return false;
     if (state.players && state.players !== MANY_PLAYERS && !game.players.includes(state.players)) return false;
-    if (state.online === 'yes' && !game.online) return false;
     if (state.played === 'yes' && !game.played) return false;
     if (state.played === 'no' && game.played) return false;
     if (state.genres.length > 0 && !state.genres.some((genre) => game.genres.includes(genre))) return false;
