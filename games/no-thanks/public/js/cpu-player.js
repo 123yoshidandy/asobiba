@@ -17,9 +17,9 @@ import { createRandom } from './random.js';
 import { createNormalizeLevel } from './cpu-levels.js';
 
 export const PROFILES = {
-    easy: { base: 7, scarcity: 1.4, milk: 0.6, deny: 3, noise: 2.5, blunder: 0.05, randomRate: 0.85 }, // ふつうの判断を15%だけ混ぜる
-    normal: { base: 7, scarcity: 1.4, milk: 0.6, deny: 3, noise: 2.5, blunder: 0.05 },
-    strong: { base: 8, scarcity: 2, milk: 1, deny: 3, noise: 0, blunder: 0 }, // 揺れも誤りもなく、チップが減る前から早めに取る
+    easy: { base: 7, scarcity: 1.4, milk: 0.6, deny: 3, milkMargin: 10, noise: 2.5, blunder: 0.05, randomRate: 0.85 }, // ふつうの判断を15%だけ混ぜる
+    normal: { base: 7, scarcity: 1.4, milk: 0.6, deny: 3, milkMargin: 10, noise: 2.5, blunder: 0.05 },
+    strong: { base: 9, scarcity: 1.4, milk: 1, deny: 3, milkMargin: 15, noise: 0, blunder: 0 }, // 揺れも誤りもなく、自分にだけつながるカードは、ほかの人の失点が十分大きい（margin 15）間はずっと回してチップを集める
     random: { random: true } // でたらめに選ぶ（強さを測る比較用）
 };
 
@@ -90,7 +90,7 @@ export function decide(view, random, profile = PROFILES.normal) {
     // 自分にだけつながるカードは、ほかの人が欲しがらない間、回してチップを集める
     // ほかの人の実質の失点（カードの数 − 次に回ってくるまでに増えるチップ）がまだ大きい間だけ
     if (added <= 1 && !wantedByOthers(view, card) && me.chips >= 3 && view.deckCount > 0
-        && card - (view.pot + others) > 10 && random() < profile.milk) {
+        && card - (view.pot + others) > profile.milkMargin && random() < profile.milk) {
         return { type: 'pass' };
     }
 
