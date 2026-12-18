@@ -44,9 +44,10 @@ const PLACE_SOUND_MS = 90;   // 置く音の間隔の下限（なぞると続け
 // daily は今日のパズルの解きかけか結果（daily.js）。ほかの遊びの続き（save）とは別に持ち、フリーを始めても消えない
 // stages は、ステージの遊び（種類に stages があるときだけ）のクリア済み
 const KEYS = { settings: 'settings', save: 'save', stats: 'stats', online: 'race', daily: 'daily', stages: 'stages' };
-const STAGES = stageList(PUZZLE_TYPE);   // 種類にステージがなければ null（その間、ステージの画面と保存は何も増えない）
+// ステージは画面から外した（0.4.0）。STAGES を常に null にして、ステージの画面・進行・保存の読み書きを止める。stages.js などのコードと保存データ（<頭>.stages）は、読めるように残してある
+const STAGES = null; // stageList(PUZZLE_TYPE) に戻せば、ステージの画面が戻る
 const RECORDS = PUZZLE_TYPE.records ?? null; // 種類の追加の記録欄（手数など）。なければ null
-// 1人用の遊びは、フリー（とステージ）だけ。今日のパズル・タイムアタックは画面から外した（#134）。コード・保存・前の版の続き（save）は、読めるように残してある
+// 1人用の遊びは、フリーだけ。今日のパズル・タイムアタック・ステージは画面から外した（#134）。コード・保存・前の版の続き（save）は、読めるように残してある
 const MODE_IDS = ['free', ...(STAGES ? ['stage'] : [])];
 const settings = {
     mode: STAGES ? 'stage' : 'free',
@@ -1133,9 +1134,9 @@ function goHome() {
 
 function setup() {
     mountStageUi();
-    // 古い index.html に残っている今日のパズル・タイムアタックのタブは外す。遊び方がフリーだけ（ステージもない）なら、タブの列ごと隠す
-    document.querySelectorAll('#mode-tabs button[data-mode="daily"], #mode-tabs button[data-mode="attack"]').forEach(b => b.remove());
-    $('mode-tabs').hidden = !STAGES;
+    // 古い index.html に残っているタブは外し、遊び方はフリーだけなので、タブの列ごと隠す
+    document.querySelectorAll('#mode-tabs button').forEach(b => b.remove());
+    $('mode-tabs').hidden = true;
     $('help').innerHTML = helpHtml();
     renderHelpPictures($('help'));
 
@@ -1144,12 +1145,6 @@ function setup() {
     applyScale();
     Motion.onSpeedChange(applyScale);
 
-    document.querySelectorAll('#mode-tabs button').forEach(button => button.addEventListener('click', () => {
-        music.play('select');
-        settings.mode = button.dataset.mode;
-        saveSettings();
-        renderTitle();
-    }));
     $('start').addEventListener('click', () => {
         if (settings.mode === 'daily') return startDaily();
         store.remove(KEYS.save);
