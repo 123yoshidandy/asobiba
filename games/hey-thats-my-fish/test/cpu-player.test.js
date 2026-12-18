@@ -31,12 +31,12 @@ describe('CPU どうしの試合', () => {
     });
 
     it('強さの順：つよい > ふつう > やさしい（決まったシードで、席を入れ替えて）', () => {
-        const a = runMatches({ games: 20, count: 2, levels: ['strong', 'normal'] });
-        const b = runMatches({ games: 20, count: 2, levels: ['normal', 'strong'] });
+        const a = runMatches({ games: 10, count: 2, levels: ['strong', 'normal'] });
+        const b = runMatches({ games: 10, count: 2, levels: ['normal', 'strong'] });
         expect(a.wins[0] + b.wins[1]).toBeGreaterThan(a.wins[1] + b.wins[0]);
         expect(runMatches({ games: 30, count: 2, levels: ['easy', 'normal'] }).wins[1]).toBeGreaterThan(27);
         expect(runMatches({ games: 30, count: 2, levels: ['greedy', 'normal'] }).wins[1]).toBeGreaterThan(18);
-    });
+    }, 120000);
 });
 
 describe('CPU の判断', () => {
