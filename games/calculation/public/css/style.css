@@ -195,6 +195,9 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .counts { font-size: 15px; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .counts .sep { margin: 0 4px; color: var(--muted); }
 
+/* オンラインの残り時間と全員の進み（中身は solo-race-kit の RaceHud。オフラインでは空で隠れる） */
+.race-hud { flex: none; padding: 0 8px 2px; --sr-accent: var(--accent); --sr-chip: var(--panel); }
+.race-hud:not(:has(.solo-race-hud:not([hidden]))) { display: none; }
 .board { position: relative; flex: 1; min-height: 0; margin: 2px 6px 0; touch-action: none; overflow: hidden; }
 .slot {
     position: absolute;

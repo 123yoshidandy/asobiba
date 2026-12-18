@@ -30,11 +30,19 @@
 
 記録は手数（操作の数。元に戻した手は数えない）とタイムで、端末へ残します。最少の手数と最短のタイムは、ヒントを使わずに上がったときだけ更新します。ログインしていれば、上がりを勝ち、1手でも動かしてからやめた回を負けとして、サイトの成績にも送ります。
 
-## CPU とオンライン対戦
+## オンライン対戦
 
-1人用なので、CPU の強さの設定もオンライン対戦もありません（`package.json` の `standards.skip` に理由を書いてある）。成績をサイトへ送るために、netplay-kit の画面側の写しだけを持ちます。
+「オンラインで遊ぶ」で、人間 2〜4人（CPU も入れられる）が**同じ配牌**で同時に遊び、**上がった順**に並びます（共通部品 `packages/solo-race-kit`。設計は [docs/online-solo-race.md](../../docs/online-solo-race.md)）。ひとりでは始められません（人間の最小は既定の 2。CPU だけを足しても始められない）。
+
+- ロビーで、時間（5・10・15分）・CPU の強さを選ぶ。上がった人を早い順に、上がれなかった人は組札に置いた札（土台の4枚をのぞく48枚のうち）が多い順（同じ枚数なら先にその枚数になった順）。山札がなくなって動かせる手がなくなったら、その枚数で確定する
+- 端末は操作の列を2秒ごとに送り、サーバーが `game.js` で再生して結果を決める。記録は短い文字の配列（`<元><先>`。元は山札 `s`・控え `w0`〜`w3`、先は組札 `f0`〜`f3`・控え `w0`〜`w3`。例 `sw1`・`w2f0`。組札へは、置いた組札の番号で書く）
+- 「解ける配置だけ」・今日の問題・ヒント・元に戻す・やり直しは使わない（全員に同じ条件で配るため）。配牌は、サーバーが決めたシードそのまま。「自動で上がる」は、そのまま使える
+- CPU は、ソルバーが最初に調べる手（`firstChoice`）を打つ（やさしいは 35%、ふつうは 8% の確率でできる手からでたらめに選ぶ）。1手の時間は 1.8・1.1・0.7 秒。山札か控えの札が減る手だけなので、そのまま止まる。始めるときに、時刻ごとの進みを決めておく
+- **伏せ情報は端末に渡る（不正はできるが、そのまま遊べる）**。シードを配るので、端末を調べれば山札の並びが分かる。記録の再生で防げるのは、ルールに合わない手と、上がりのごまかしまで
 
 ## ソルバーとヒント
+
+ローカルでは1人用なので、CPU の相手はいません（オンラインの CPU は上）。
 
 ソルバー（`public/js/solver.js`）を持ちます。
 
@@ -67,7 +75,7 @@
 ## 開発
 
 ```bash
-npm test -w games/calculation                    # ルール・記録からの再現・ソルバー・ヒント・今日の問題・記録・PWA
+npm test -w games/calculation                    # ルール・記録からの再現・ソルバー・ヒント・今日の問題・記録・PWA・オンライン
 npm run solver-bench -w games/calculation        # ソルバーの測定（引数：配置の数、調べる局面の上限）
 node scripts/standards.mjs --check calculation
 node scripts/layout-check.mjs calculation
@@ -80,5 +88,6 @@ node scripts/layout-check.mjs calculation
 | `public/js/hint.js` | ヒント（`suggest`）と、手の説明の文 |
 | `public/js/daily.js`・`stats.js`・`storage.js` | 今日の問題・記録・端末への保存（`calculation.*`） |
 | `public/js/ui.js`・`art.js`・`help-pictures.js` | 画面・トランプの絵・遊び方の図 |
+| `public/js/race-adapter.js`・`online.js`・`online-config.js`・`server/src/game-definition.js` | オンライン（solo-race-kit のつなぎ・画面・接続先・サーバーの定義）。`public/js/solo-race/` は共通部品の写し |
 
 確かめるときは、`window.__app` から局面（`game`）を見られます。`__app.debugSolve(n)` は、ソルバーの手順で残り n 手のところまで進めます。
