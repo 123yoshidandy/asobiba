@@ -102,7 +102,7 @@ let state = parseState(location.search, genres);
 const today = todayString();
 for (const card of cards) card.badge.hidden = !isNewGame(card.added, today);
 
-// 「おまかせ」：いま表示されているゲームから1本選び、カードを見える位置に動かして強調する
+// 「ランダム」：いま表示されているゲームから1本選び、カードを見える位置に動かして強調する
 const randomButton = document.getElementById('random-pick');
 const pickNote = document.getElementById('pick-note');
 const pickLink = document.getElementById('pick-link');

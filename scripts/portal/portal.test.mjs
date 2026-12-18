@@ -410,7 +410,7 @@ test('新着順：追加日の新しい順、同じなら一覧の順のまま�
     assert.ok(isEmptyState(state({ sort: 'new' })));
 });
 
-test('おまかせ：表示中の本数の中から、差し替えた乱数で1本選ぶ。0本なら null。乱数が 1 に近くても範囲を出ない', () => {
+test('ランダム：表示中の本数の中から、差し替えた乱数で1本選ぶ。0本なら null。乱数が 1 に近くても範囲を出ない', () => {
     const list = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
     assert.equal(pickRandom(list, () => 0).id, 'a');
     assert.equal(pickRandom(list, () => 0.5).id, 'b');

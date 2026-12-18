@@ -42,7 +42,7 @@ export const isNewGame = (added, today) => {
 };
 export const todayString = (now = new Date()) => `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 
-// 「おまかせ」：表示中のゲームから1本選ぶ（0本なら null）。random は 0 以上 1 未満を返す関数（テストで差し替える）
+// 「ランダム」：表示中のゲームから1本選ぶ（0本なら null）。random は 0 以上 1 未満を返す関数（テストで差し替える）
 export const pickRandom = (games, random = Math.random) => {
     if (games.length === 0) return null;
     return games[Math.min(games.length - 1, Math.floor(random() * games.length))];
