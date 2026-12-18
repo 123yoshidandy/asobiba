@@ -364,3 +364,7 @@ dialog h2:focus-visible { outline: none; }
 @media (max-height: 600px) {
     .portal-link + .feedback-link { position: fixed; top: calc(6px + env(safe-area-inset-top, 0px)); left: calc(calc(8px + env(safe-area-inset-left, 0px)) + 48px); z-index: 30; }
 }
+
+/* オンラインの残り時間と全員のクレジット（中身は solo-race-kit の RaceHud。オフラインでは空で隠れる） */
+.race-hud { flex: none; padding: 0 8px 4px; --sr-accent: var(--accent); --sr-chip: var(--panel); }
+.race-hud:not(:has(.solo-race-hud:not([hidden]))) { display: none; }

@@ -44,6 +44,7 @@
                 <div class="buttons">
                     <button id="start" class="btn primary">ゲーム開始</button>
                     <button id="resume" class="btn secondary" hidden>続きから</button>
+                    <button id="online" class="btn secondary" hidden>オンラインで遊ぶ</button>
                     <button type="button" id="daily" class="btn secondary daily-button"><span>今日の問題</span><small id="daily-note"></small></button>
                 </div>
                 <p id="record" class="record"></p>
@@ -68,6 +69,8 @@
                 <button id="open-help-game" class="icon-btn" aria-label="遊び方" title="遊び方"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17.2v.1"/></svg></button>
                 <a class="icon-btn feedback-link" href="../feedback/?game=video-poker" target="_blank" rel="noopener" aria-label="要望・不具合" title="要望・不具合"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-7 12h-2v-2h2v2zm0-4h-2V6h2v4z"/></svg></a>
             </div>
+            <!-- オンラインの残り時間と、全員のクレジット（solo-race-kit の RaceHud が中に作る） -->
+            <div id="race-hud" class="race-hud"></div>
             <div id="paytable-view" class="paytable" aria-label="配当表"></div>
             <div id="board" class="board" aria-label="手札">
                 <div id="hand" class="hand"></div>
@@ -147,6 +150,8 @@
             <p><strong>配当表</strong>は、フルハウスとフラッシュの配当で呼びます。「9/6」（フルハウス9・フラッシュ6）が一番有利な標準の表で、初めはこれです。「8/5」「7/5」は配当が少なく、長く遊ぶと負けやすくなります。</p>
             <p>遊ぶ回数は 50・100・200 回から選びます。</p>
             <p><strong>今日の問題</strong>は、日本時間の日付で決まる、だれが開いても同じ配札の10回です。賭けは5枚で固定、ダブルアップはなし、配当表は 9/6 です。残し方の腕だけで、最後のクレジットを競います。</p>
+            <h3>オンライン</h3>
+            <p>「オンラインで遊ぶ」では、2〜4人（CPU も入れられます）が<strong>同じ配札</strong>（配られる札も、引き換えで出る札も同じ）で同時に遊び、決めたハンド数を終えたときの（または時間切れの）<strong>クレジットの多い順</strong>に並びます。賭けは5枚固定・9/6・ダブルアップなしです。画面の上に、残り時間と全員のクレジットが出ます。ヒントは使えません。</p>
             <h3>ヒント</h3>
             <p><strong>ヒント</strong>は、配られた5枚から、残し方32通りすべてを計算して、<strong>配当の期待値が一番高い残し方</strong>を光らせます。山札の中身は見ません。使った回数は記録され、使った回の最高記録は更新されません。</p>
             <p>記録は、遊ぶ回数ごとに「最後のクレジットの最高」と「1回の最高の配当」を端末に残します。</p>

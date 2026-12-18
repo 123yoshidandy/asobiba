@@ -44,7 +44,9 @@ export default class UI {
         this.settings = this.loadSettings();
         this.stats = normalizeStats(load('stats'));
         this.game = null;
-        this.session = null;
+        this.session = null; // { mode, opts, hints, done, online（オンラインの対戦中か） }
+        this.race = null; // オンラインの対戦の進め方（solo-race-kit の SoloRaceSession。online.js が渡す）
+        this.onlineLeave = null; // オンラインの対戦中の「ホーム」（online.js が決める。確認してから部屋を出る）
         this.faces = new Array(HAND_SIZE).fill(null); // 手札の位置ごとの、見せている札（null は裏向き）
         this.hinted = null; // 光らせている、残す札の位置
         this.holds = null; // 残すと決めた札の位置（配ってから引き換えるまで）
@@ -204,6 +206,36 @@ export default class UI {
         }, raw.commands);
     }
 
+    // オンライン：配られたシードの配札を出す（記録・続きからの保存には数えない。記録は race が送る）
+    beginOnline(game, race) {
+        this.cancelResult?.();
+        this.closeDialogs();
+        this.race = race;
+        this.game = game;
+        this.session = { mode: 'online', opts: null, hints: 0, done: game.phase === 'over', online: true };
+        this.locked = false;
+        this.reveal = null;
+        this.holds = game.phase === 'hold' ? new Set() : null;
+        this.clearHint();
+        this.faces.fill(undefined);
+        this.message = '';
+        this.showGame();
+        this.renderPayView();
+        this.render({ instant: true });
+    }
+
+    // オンラインの部屋を出た
+    endOnline() {
+        this.race = null;
+        this.game = null;
+        this.session = null;
+        this.showTitle();
+    }
+
+    get isOnline() {
+        return this.session?.online === true;
+    }
+
     startDaily() {
         const key = jstDateKey();
         const { status, entry } = dailyStatus(load('daily'), key);
@@ -295,6 +327,8 @@ export default class UI {
         main.disabled = phase === 'over' || this.locked;
         mainText.textContent = phase === 'hold' ? '引き換える' : phase === 'over' ? '終了' : '配る';
         hint.disabled = phase !== 'hold' || this.locked;
+        // オンラインでは、ヒントを出さない
+        hint.hidden = this.isOnline;
 
         // ダブルアップ
         const dueling = phase === 'win' || Boolean(this.reveal);
@@ -310,6 +344,7 @@ export default class UI {
     modeLabelText() {
         const game = this.game;
         const n = game.phase === 'over' ? game.hand : game.hand + 1;
+        if (this.isOnline) return `${n}/${game.rounds}回・オンライン`;
         if (this.session?.mode === 'daily') return `今日の問題・${n}/${game.rounds}回`;
         return `${n}/${game.rounds}回・${game.paytable}${game.double ? '・ダブルアップ' : ''}`;
     }
@@ -386,12 +421,14 @@ export default class UI {
     play(command) {
         const game = this.game;
         if (!game || game.phase === 'over') return null;
+        if (this.isOnline && !this.race?.canPlay()) return null;
         const result = applyCommand(game, command);
         if (!result.ok) {
             music.play('error');
             return null;
         }
         this.persist();
+        this.race?.changed(); // オンライン：記録を送る（終わっていれば確定する）
         return result;
     }
 
@@ -467,7 +504,7 @@ export default class UI {
 
     showHint() {
         const game = this.game;
-        if (!game || game.phase !== 'hold' || this.locked) return;
+        if (!game || game.phase !== 'hold' || this.locked || this.isOnline) return;
         music.play('select');
         const result = suggest(game);
         this.hinted = result.holds;
@@ -483,7 +520,7 @@ export default class UI {
 
     persist() {
         const s = this.session;
-        if (!s || !this.game || s.done) return;
+        if (!s || !this.game || s.done || s.online) return;
         if (s.mode === 'daily') save('daily', { key: s.dailyKey, commands: this.game.commands, hints: s.hints });
         else save('save', { ...s.opts, commands: this.game.commands, hints: s.hints });
     }
@@ -495,6 +532,12 @@ export default class UI {
         const game = this.game;
         if (s.done) return;
         s.done = true;
+        // オンライン：結果は対戦の終わりに順位の窓で出す（記録・成績には数えない）
+        if (s.online) {
+            music.play(game.won ? 'win' : 'lose');
+            this.render({ instant: true });
+            return;
+        }
         const last = game.credits;
         let best = {};
         if (s.mode === 'daily') {
@@ -586,7 +629,7 @@ export default class UI {
         els.start.addEventListener('click', () => this.startFree());
         els.resume.addEventListener('click', () => this.resumeFree());
         els.daily.addEventListener('click', () => this.startDaily());
-        $('home').addEventListener('click', () => this.showTitle());
+        $('home').addEventListener('click', () => (this.isOnline && this.onlineLeave ? this.onlineLeave() : this.showTitle()));
         $('open-help-title').addEventListener('click', () => els.help.showModal());
         $('open-help-game').addEventListener('click', () => els.help.showModal());
         document.querySelectorAll('dialog .close').forEach(button => button.addEventListener('click', () => button.closest('dialog').close()));
