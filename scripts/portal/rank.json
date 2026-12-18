@@ -1,0 +1,1198 @@
+{
+ "abalone": {
+  "difficulty": 0.44,
+  "minutes": 20
+ },
+ "accordion": {
+  "difficulty": 0.3,
+  "minutes": 5
+ },
+ "achi": {
+  "difficulty": 0.2,
+  "minutes": 5
+ },
+ "agricola": {
+  "difficulty": 0.82,
+  "minutes": 60
+ },
+ "air-hockey": {
+  "difficulty": 0.08,
+  "minutes": 3
+ },
+ "alhambra": {
+  "difficulty": 0.76,
+  "minutes": 39.1
+ },
+ "alquerque": {
+  "difficulty": 0.06,
+  "minutes": 10
+ },
+ "amazons": {
+  "difficulty": 0.22,
+  "minutes": 20
+ },
+ "aquarium": {
+  "difficulty": 0.28,
+  "minutes": 6
+ },
+ "azul": {
+  "difficulty": 0.58,
+  "minutes": 23
+ },
+ "baccarat": {
+  "difficulty": 0.44,
+  "minutes": 15
+ },
+ "backgammon": {
+  "difficulty": 0.46,
+  "minutes": 15
+ },
+ "bagh-chal": {
+  "difficulty": 0.18,
+  "minutes": 15
+ },
+ "bang-dice": {
+  "difficulty": 0.79,
+  "minutes": 15
+ },
+ "battleship": {
+  "difficulty": 0.51,
+  "minutes": 10
+ },
+ "beggar-my-neighbour": {
+  "difficulty": 0.01,
+  "minutes": 5
+ },
+ "belote": {
+  "difficulty": 0.5,
+  "minutes": 22.5
+ },
+ "bezique": {
+  "difficulty": 0.24,
+  "minutes": 30
+ },
+ "billiards": {
+  "difficulty": 0.13,
+  "minutes": 8.5
+ },
+ "bimaru": {
+  "difficulty": 0.33,
+  "minutes": 10
+ },
+ "bingo": {
+  "difficulty": 0.07,
+  "minutes": 6
+ },
+ "blackjack": {
+  "difficulty": 0.45,
+  "minutes": 10
+ },
+ "blokus": {
+  "difficulty": 0.91,
+  "minutes": 15
+ },
+ "bluff": {
+  "difficulty": 0.56,
+  "minutes": 15
+ },
+ "bohnanza": {
+  "difficulty": 0.69,
+  "minutes": 30
+ },
+ "bowling": {
+  "difficulty": 0.38,
+  "minutes": 10.1
+ },
+ "brass-birmingham": {
+  "difficulty": 0.94,
+  "minutes": 90
+ },
+ "breakthrough": {
+  "difficulty": 0.17,
+  "minutes": 10
+ },
+ "brick-breaker": {
+  "difficulty": 0.15,
+  "minutes": 8
+ },
+ "burgle-bros": {
+  "difficulty": 0.83,
+  "minutes": 45.4
+ },
+ "calcudoku": {
+  "difficulty": 0.09,
+  "minutes": 10
+ },
+ "calculation": {
+  "difficulty": 0.84,
+  "minutes": 9
+ },
+ "calico": {
+  "difficulty": 0.59,
+  "minutes": 25.4
+ },
+ "canasta": {
+  "difficulty": 0.38,
+  "minutes": 32
+ },
+ "cant-stop": {
+  "difficulty": 0.94,
+  "minutes": 15
+ },
+ "carcassonne": {
+  "difficulty": 0.61,
+  "minutes": 25.5
+ },
+ "card-golf": {
+  "difficulty": 0.63,
+  "minutes": 15
+ },
+ "card-war": {
+  "difficulty": 0,
+  "minutes": 5
+ },
+ "cartographers": {
+  "difficulty": 0.77,
+  "minutes": 26.1
+ },
+ "cascadia": {
+  "difficulty": 0.6,
+  "minutes": 25.4
+ },
+ "cassino": {
+  "difficulty": 0.69,
+  "minutes": 12.5
+ },
+ "castles-of-burgundy": {
+  "difficulty": 0.56,
+  "minutes": 60
+ },
+ "century": {
+  "difficulty": 0.65,
+  "minutes": 25.6
+ },
+ "checkers": {
+  "difficulty": 0.05,
+  "minutes": 10
+ },
+ "chess": {
+  "difficulty": 0.47,
+  "minutes": 30
+ },
+ "chinchirorin": {
+  "difficulty": 0.13,
+  "minutes": 15
+ },
+ "chinese-checkers": {
+  "difficulty": 0.45,
+  "minutes": 30
+ },
+ "citadels": {
+  "difficulty": 0.69,
+  "minutes": 30
+ },
+ "cockroach-poker": {
+  "difficulty": 0.42,
+  "minutes": 15
+ },
+ "coloretto": {
+  "difficulty": 0.75,
+  "minutes": 15
+ },
+ "concentration": {
+  "difficulty": 0.12,
+  "minutes": 6.5
+ },
+ "concordia": {
+  "difficulty": 0.53,
+  "minutes": 70
+ },
+ "connect-four": {
+  "difficulty": 0.14,
+  "minutes": 5
+ },
+ "connect6": {
+  "difficulty": 0.12,
+  "minutes": 15.2
+ },
+ "country-road": {
+  "difficulty": 0.9,
+  "minutes": 15
+ },
+ "coup": {
+  "difficulty": 0.95,
+  "minutes": 10
+ },
+ "couple": {
+  "difficulty": 0.35,
+  "minutes": 4.4
+ },
+ "crazy-eights": {
+  "difficulty": 0.27,
+  "minutes": 10
+ },
+ "creek": {
+  "difficulty": 0.29,
+  "minutes": 8
+ },
+ "cribbage": {
+  "difficulty": 0.52,
+  "minutes": 15
+ },
+ "curling": {
+  "difficulty": 0.12,
+  "minutes": 8.1
+ },
+ "daifugo": {
+  "difficulty": 0.7,
+  "minutes": 14
+ },
+ "dama": {
+  "difficulty": 0.03,
+  "minutes": 15
+ },
+ "dara": {
+  "difficulty": 0.2,
+  "minutes": 12
+ },
+ "darts": {
+  "difficulty": 0.39,
+  "minutes": 10
+ },
+ "dobble": {
+  "difficulty": 0.87,
+  "minutes": 10
+ },
+ "dominion": {
+  "difficulty": 0.28,
+  "minutes": 25
+ },
+ "dominoes": {
+  "difficulty": 0.58,
+  "minutes": 10
+ },
+ "dots-and-boxes": {
+  "difficulty": 0.23,
+  "minutes": 5
+ },
+ "dou-dizhu": {
+  "difficulty": 0.51,
+  "minutes": 15
+ },
+ "dou-shou-qi": {
+  "difficulty": 0.43,
+  "minutes": 15
+ },
+ "double-choco": {
+  "difficulty": 0.85,
+  "minutes": 11.4
+ },
+ "doubt": {
+  "difficulty": 0.43,
+  "minutes": 15
+ },
+ "draftosaurus": {
+  "difficulty": 0.78,
+  "minutes": 15
+ },
+ "draw-poker": {
+  "difficulty": 0.42,
+  "minutes": 16
+ },
+ "dune-imperium": {
+  "difficulty": 0.7,
+  "minutes": 70
+ },
+ "durak": {
+  "difficulty": 0.22,
+  "minutes": 15
+ },
+ "euchre": {
+  "difficulty": 0.49,
+  "minutes": 15
+ },
+ "everdell": {
+  "difficulty": 0.44,
+  "minutes": 50
+ },
+ "falling-blocks": {
+  "difficulty": 0.08,
+  "minutes": 5.3
+ },
+ "fanorona": {
+  "difficulty": 0.43,
+  "minutes": 15
+ },
+ "farkle": {
+  "difficulty": 0.54,
+  "minutes": 20
+ },
+ "fillomino": {
+  "difficulty": 0.85,
+  "minutes": 10
+ },
+ "flash-point": {
+  "difficulty": 0.82,
+  "minutes": 39.5
+ },
+ "flood-it": {
+  "difficulty": 0.02,
+  "minutes": 6.7
+ },
+ "for-sale": {
+  "difficulty": 0.76,
+  "minutes": 10
+ },
+ "forbidden-desert": {
+  "difficulty": 0.82,
+  "minutes": 26.3
+ },
+ "forbidden-island": {
+  "difficulty": 0.81,
+  "minutes": 32.5
+ },
+ "forty-thieves": {
+  "difficulty": 0.5,
+  "minutes": 15
+ },
+ "fox-and-geese": {
+  "difficulty": 0.17,
+  "minutes": 15
+ },
+ "freecell": {
+  "difficulty": 0.55,
+  "minutes": 10.2
+ },
+ "futoshiki": {
+  "difficulty": 0.37,
+  "minutes": 8
+ },
+ "galaxies": {
+  "difficulty": 0.89,
+  "minutes": 11.6
+ },
+ "game-2048": {
+  "difficulty": 0.03,
+  "minutes": 8.3
+ },
+ "ghost-stories": {
+  "difficulty": 0.43,
+  "minutes": 45
+ },
+ "gin-rummy": {
+  "difficulty": 0.53,
+  "minutes": 17.7
+ },
+ "gizmos": {
+  "difficulty": 0.75,
+  "minutes": 26
+ },
+ "go": {
+  "difficulty": 0.49,
+  "minutes": 30
+ },
+ "go-boom": {
+  "difficulty": 0.67,
+  "minutes": 12
+ },
+ "go-fish": {
+  "difficulty": 0.11,
+  "minutes": 6.5
+ },
+ "go-stop": {
+  "difficulty": 0.13,
+  "minutes": 15
+ },
+ "golf-solitaire": {
+  "difficulty": 0.31,
+  "minutes": 5.1
+ },
+ "gomoku": {
+  "difficulty": 0.11,
+  "minutes": 10.2
+ },
+ "gonin-kan": {
+  "difficulty": 0.26,
+  "minutes": 14.1
+ },
+ "goofspiel": {
+  "difficulty": 0.04,
+  "minutes": 6.6
+ },
+ "great-western-trail": {
+  "difficulty": 0.85,
+  "minutes": 85
+ },
+ "gunjin-shogi": {
+  "difficulty": 0.12,
+  "minutes": 15
+ },
+ "halli-galli": {
+  "difficulty": 0.25,
+  "minutes": 15
+ },
+ "hanaawase": {
+  "difficulty": 0.24,
+  "minutes": 19
+ },
+ "hanabi": {
+  "difficulty": 0.72,
+  "minutes": 25
+ },
+ "hanamikoji": {
+  "difficulty": 0.68,
+  "minutes": 15
+ },
+ "hasami-shogi": {
+  "difficulty": 0.15,
+  "minutes": 10
+ },
+ "hashi": {
+  "difficulty": 0.86,
+  "minutes": 14.7
+ },
+ "hearts": {
+  "difficulty": 0.48,
+  "minutes": 25
+ },
+ "hex": {
+  "difficulty": 0.4,
+  "minutes": 15
+ },
+ "hey-thats-my-fish": {
+  "difficulty": 0.77,
+  "minutes": 10
+ },
+ "heyawake": {
+  "difficulty": 0.92,
+  "minutes": 10
+ },
+ "high-low": {
+  "difficulty": 0.04,
+  "minutes": 3.6
+ },
+ "hit-and-blow": {
+  "difficulty": 0.48,
+  "minutes": 5
+ },
+ "hitori": {
+  "difficulty": 0.3,
+  "minutes": 8
+ },
+ "hive": {
+  "difficulty": 0.2,
+  "minutes": 20
+ },
+ "hnefatafl": {
+  "difficulty": 0.07,
+  "minutes": 25
+ },
+ "horrified": {
+  "difficulty": 0.84,
+  "minutes": 54.6
+ },
+ "indian-poker": {
+  "difficulty": 0.26,
+  "minutes": 12
+ },
+ "ingenious": {
+  "difficulty": 0.61,
+  "minutes": 25.5
+ },
+ "istanbul": {
+  "difficulty": 0.3,
+  "minutes": 38
+ },
+ "jaipur": {
+  "difficulty": 0.66,
+  "minutes": 20
+ },
+ "jigsaw": {
+  "difficulty": 0.88,
+  "minutes": 12
+ },
+ "kakurasu": {
+  "difficulty": 0.09,
+  "minutes": 6
+ },
+ "kakuro": {
+  "difficulty": 0.96,
+  "minutes": 15.3
+ },
+ "katan": {
+  "difficulty": 0.14,
+  "minutes": 52
+ },
+ "killer-sudoku": {
+  "difficulty": 0.15,
+  "minutes": 15
+ },
+ "king-of-tokyo": {
+  "difficulty": 0.83,
+  "minutes": 20
+ },
+ "kingdom-builder": {
+  "difficulty": 0.74,
+  "minutes": 26
+ },
+ "kingdomino": {
+  "difficulty": 0.74,
+  "minutes": 15
+ },
+ "kings-corner": {
+  "difficulty": 0.21,
+  "minutes": 11.9
+ },
+ "klondike": {
+  "difficulty": 0.85,
+  "minutes": 10
+ },
+ "koi-koi": {
+  "difficulty": 0.23,
+  "minutes": 13.9
+ },
+ "konane": {
+  "difficulty": 0.16,
+  "minutes": 10
+ },
+ "kurodoko": {
+  "difficulty": 0.34,
+  "minutes": 8
+ },
+ "liars-dice": {
+  "difficulty": 0.57,
+  "minutes": 20
+ },
+ "lights-out": {
+  "difficulty": 0.19,
+  "minutes": 3
+ },
+ "lightup": {
+  "difficulty": 0.33,
+  "minutes": 11.5
+ },
+ "lines-of-action": {
+  "difficulty": 0.08,
+  "minutes": 15
+ },
+ "lits": {
+  "difficulty": 0.92,
+  "minutes": 10
+ },
+ "lords-of-waterdeep": {
+  "difficulty": 0.4,
+  "minutes": 52
+ },
+ "lost-cities": {
+  "difficulty": 0.96,
+  "minutes": 20
+ },
+ "love-letter": {
+  "difficulty": 0.41,
+  "minutes": 15
+ },
+ "lucky-numbers": {
+  "difficulty": 0.72,
+  "minutes": 15
+ },
+ "ludo": {
+  "difficulty": 0.18,
+  "minutes": 20
+ },
+ "machi-koro": {
+  "difficulty": 0.82,
+  "minutes": 20
+ },
+ "mahjong": {
+  "difficulty": 0.62,
+  "minutes": 40
+ },
+ "mahjong-solitaire": {
+  "difficulty": 0.14,
+  "minutes": 15.3
+ },
+ "mancala": {
+  "difficulty": 0.5,
+  "minutes": 5
+ },
+ "masyu": {
+  "difficulty": 0.87,
+  "minutes": 14.8
+ },
+ "match-three": {
+  "difficulty": 0.36,
+  "minutes": 5.8
+ },
+ "mau-mau": {
+  "difficulty": 0.04,
+  "minutes": 10
+ },
+ "mexican-train": {
+  "difficulty": 0.59,
+  "minutes": 14
+ },
+ "mine-blocks": {
+  "difficulty": 0.07,
+  "minutes": 10
+ },
+ "minesweeper": {
+  "difficulty": 0.07,
+  "minutes": 6.2
+ },
+ "mini-golf": {
+  "difficulty": 0.4,
+  "minutes": 14
+ },
+ "mochikoro": {
+  "difficulty": 0.35,
+  "minutes": 11.6
+ },
+ "modern-art": {
+  "difficulty": 0.18,
+  "minutes": 38
+ },
+ "monte-carlo": {
+  "difficulty": 0.34,
+  "minutes": 4.5
+ },
+ "mr-jack-pocket": {
+  "difficulty": 0.79,
+  "minutes": 15
+ },
+ "mu-torere": {
+  "difficulty": 0.21,
+  "minutes": 5
+ },
+ "napoleon": {
+  "difficulty": 0.7,
+  "minutes": 20.8
+ },
+ "nim": {
+  "difficulty": 0.22,
+  "minutes": 5
+ },
+ "nimmt": {
+  "difficulty": 0.64,
+  "minutes": 15
+ },
+ "nine-mens-morris": {
+  "difficulty": 0.53,
+  "minutes": 8
+ },
+ "ninety-nine": {
+  "difficulty": 0.61,
+  "minutes": 5
+ },
+ "no-thanks": {
+  "difficulty": 0.41,
+  "minutes": 10
+ },
+ "nonogram": {
+  "difficulty": 0.97,
+  "minutes": 15.4
+ },
+ "norinori": {
+  "difficulty": 0.31,
+  "minutes": 8
+ },
+ "numberlink": {
+  "difficulty": 0.9,
+  "minutes": 8
+ },
+ "nurikabe": {
+  "difficulty": 0.95,
+  "minutes": 15.3
+ },
+ "oh-hell": {
+  "difficulty": 0.71,
+  "minutes": 21
+ },
+ "oicho-kabu": {
+  "difficulty": 0.62,
+  "minutes": 10
+ },
+ "old-maid": {
+  "difficulty": 0.06,
+  "minutes": 5
+ },
+ "omaroke": {
+  "difficulty": 0.78,
+  "minutes": 26.2
+ },
+ "onitama": {
+  "difficulty": 0.46,
+  "minutes": 10
+ },
+ "page-one": {
+  "difficulty": 0.28,
+  "minutes": 21
+ },
+ "palace": {
+  "difficulty": 0.99,
+  "minutes": 10
+ },
+ "pandemic": {
+  "difficulty": 0.33,
+  "minutes": 38
+ },
+ "panel-de-pon": {
+  "difficulty": 0.09,
+  "minutes": 5
+ },
+ "patchwork": {
+  "difficulty": 0.59,
+  "minutes": 20
+ },
+ "peg-solitaire": {
+  "difficulty": 0.01,
+  "minutes": 5
+ },
+ "pentago": {
+  "difficulty": 0.38,
+  "minutes": 15
+ },
+ "pente": {
+  "difficulty": 0.39,
+  "minutes": 20
+ },
+ "picture-cards": {
+  "difficulty": 0.65,
+  "minutes": 14
+ },
+ "pig-dice": {
+  "difficulty": 0.09,
+  "minutes": 10
+ },
+ "pig-tail": {
+  "difficulty": 0.29,
+  "minutes": 5
+ },
+ "pinball": {
+  "difficulty": 0.16,
+  "minutes": 5
+ },
+ "pinochle": {
+  "difficulty": 0.23,
+  "minutes": 20
+ },
+ "piquet": {
+  "difficulty": 0.34,
+  "minutes": 22
+ },
+ "pishti": {
+  "difficulty": 0.66,
+  "minutes": 12.5
+ },
+ "pokemon-battle": {
+  "difficulty": 0.79,
+  "minutes": 16.2
+ },
+ "pokemon-card-game": {
+  "difficulty": 0.39,
+  "minutes": 25
+ },
+ "pokemon-ierukana": {
+  "difficulty": 0.8,
+  "minutes": 24.4
+ },
+ "port-royal": {
+  "difficulty": 0.22,
+  "minutes": 20
+ },
+ "power-grid": {
+  "difficulty": 0.73,
+  "minutes": 85
+ },
+ "puerto-rico": {
+  "difficulty": 0.59,
+  "minutes": 70
+ },
+ "puzzle-triathlon": {
+  "difficulty": 0.99,
+  "minutes": 15.5
+ },
+ "pyramid": {
+  "difficulty": 0.33,
+  "minutes": 5.1
+ },
+ "quacks": {
+  "difficulty": 0.77,
+  "minutes": 39.2
+ },
+ "quoridor": {
+  "difficulty": 0.93,
+  "minutes": 10
+ },
+ "qwirkle": {
+  "difficulty": 0.92,
+  "minutes": 24
+ },
+ "ra": {
+  "difficulty": 0.17,
+  "minutes": 38
+ },
+ "race-for-the-galaxy": {
+  "difficulty": 0.67,
+  "minutes": 25
+ },
+ "railroad-ink": {
+  "difficulty": 0.57,
+  "minutes": 20
+ },
+ "reversi": {
+  "difficulty": 0.52,
+  "minutes": 10
+ },
+ "ricochet-robots": {
+  "difficulty": 0.98,
+  "minutes": 5
+ },
+ "root": {
+  "difficulty": 0.88,
+  "minutes": 70
+ },
+ "roulette": {
+  "difficulty": 0.17,
+  "minutes": 10
+ },
+ "rummy": {
+  "difficulty": 0.27,
+  "minutes": 12
+ },
+ "saboteur": {
+  "difficulty": 0.81,
+  "minutes": 20
+ },
+ "sagrada": {
+  "difficulty": 0.73,
+  "minutes": 25.9
+ },
+ "santorini": {
+  "difficulty": 0.47,
+  "minutes": 15
+ },
+ "schotten-totten": {
+  "difficulty": 0.97,
+  "minutes": 15
+ },
+ "scopa": {
+  "difficulty": 0.68,
+  "minutes": 10
+ },
+ "scythe": {
+  "difficulty": 0.65,
+  "minutes": 85
+ },
+ "sea-salt-paper": {
+  "difficulty": 0.66,
+  "minutes": 20
+ },
+ "seega": {
+  "difficulty": 0.14,
+  "minutes": 15
+ },
+ "set": {
+  "difficulty": 0.86,
+  "minutes": 10
+ },
+ "seven-bridge": {
+  "difficulty": 0.25,
+  "minutes": 16
+ },
+ "seven-card-stud": {
+  "difficulty": 0.04,
+  "minutes": 18
+ },
+ "seven-wonders": {
+  "difficulty": 0.19,
+  "minutes": 20
+ },
+ "seven-wonders-duel": {
+  "difficulty": 0.25,
+  "minutes": 25
+ },
+ "sevens": {
+  "difficulty": 0.58,
+  "minutes": 10
+ },
+ "shikaku": {
+  "difficulty": 0.32,
+  "minutes": 11.4
+ },
+ "shisen-sho": {
+  "difficulty": 0.89,
+  "minutes": 9
+ },
+ "shogi": {
+  "difficulty": 0.48,
+  "minutes": 30
+ },
+ "shut-the-box": {
+  "difficulty": 0.1,
+  "minutes": 10
+ },
+ "simple-loop": {
+  "difficulty": 0.1,
+  "minutes": 7.1
+ },
+ "sixty-six": {
+  "difficulty": 0.51,
+  "minutes": 15.1
+ },
+ "skat": {
+  "difficulty": 0.37,
+  "minutes": 30
+ },
+ "skull": {
+  "difficulty": 0.8,
+  "minutes": 15
+ },
+ "sky-team": {
+  "difficulty": 0.72,
+  "minutes": 15
+ },
+ "slant": {
+  "difficulty": 0.87,
+  "minutes": 8
+ },
+ "slap-jack": {
+  "difficulty": 0.05,
+  "minutes": 10
+ },
+ "sliding-puzzle": {
+  "difficulty": 0,
+  "minutes": 5
+ },
+ "slitherlink": {
+  "difficulty": 0.94,
+  "minutes": 15.2
+ },
+ "small-world": {
+  "difficulty": 0.29,
+  "minutes": 50
+ },
+ "snake": {
+  "difficulty": 0.08,
+  "minutes": 4.4
+ },
+ "snakes-and-ladders": {
+  "difficulty": 0.02,
+  "minutes": 10
+ },
+ "sokoban": {
+  "difficulty": 0.98,
+  "minutes": 10
+ },
+ "spades": {
+  "difficulty": 0.48,
+  "minutes": 24.9
+ },
+ "speed": {
+  "difficulty": 0.25,
+  "minutes": 3
+ },
+ "spider": {
+  "difficulty": 0.56,
+  "minutes": 20.5
+ },
+ "spirit-island": {
+  "difficulty": 0.97,
+  "minutes": 105
+ },
+ "spit": {
+  "difficulty": 0.24,
+  "minutes": 5
+ },
+ "spite-and-malice": {
+  "difficulty": 0.54,
+  "minutes": 12.6
+ },
+ "splendor": {
+  "difficulty": 0.64,
+  "minutes": 20
+ },
+ "splendor-duel": {
+  "difficulty": 0.64,
+  "minutes": 20
+ },
+ "star-battle": {
+  "difficulty": 0.35,
+  "minutes": 10
+ },
+ "star-realms": {
+  "difficulty": 0.67,
+  "minutes": 15
+ },
+ "statue-park": {
+  "difficulty": 0.91,
+  "minutes": 15
+ },
+ "stone-age": {
+  "difficulty": 0.32,
+  "minutes": 52
+ },
+ "sudoku": {
+  "difficulty": 0.38,
+  "minutes": 16.3
+ },
+ "sugoroku": {
+  "difficulty": 0.03,
+  "minutes": 10
+ },
+ "suguru": {
+  "difficulty": 0.36,
+  "minutes": 8
+ },
+ "surakarta": {
+  "difficulty": 0.05,
+  "minutes": 20
+ },
+ "sushi-go": {
+  "difficulty": 0.74,
+  "minutes": 10
+ },
+ "takenoko": {
+  "difficulty": 0.74,
+  "minutes": 26
+ },
+ "tapa": {
+  "difficulty": 0.93,
+  "minutes": 8
+ },
+ "tatamibari": {
+  "difficulty": 0.88,
+  "minutes": 11.6
+ },
+ "teeko": {
+  "difficulty": 0.19,
+  "minutes": 10
+ },
+ "tents": {
+  "difficulty": 0.3,
+  "minutes": 11.3
+ },
+ "terra-mystica": {
+  "difficulty": 0.91,
+  "minutes": 100
+ },
+ "terraforming-mars": {
+  "difficulty": 0.79,
+  "minutes": 100
+ },
+ "texas-holdem": {
+  "difficulty": 0.53,
+  "minutes": 20.2
+ },
+ "the-crew": {
+  "difficulty": 0.71,
+  "minutes": 10
+ },
+ "the-game": {
+  "difficulty": 0.98,
+  "minutes": 15
+ },
+ "third-force": {
+  "difficulty": 0.1,
+  "minutes": 10
+ },
+ "thirty-one": {
+  "difficulty": 0.6,
+  "minutes": 8.5
+ },
+ "three-card-poker": {
+  "difficulty": 0.46,
+  "minutes": 10
+ },
+ "tichu": {
+  "difficulty": 0.35,
+  "minutes": 52
+ },
+ "ticket-to-ride": {
+  "difficulty": 0.63,
+  "minutes": 25.5
+ },
+ "tigris-euphrates": {
+  "difficulty": 0.76,
+  "minutes": 50
+ },
+ "tile-rummy": {
+  "difficulty": 0.41,
+  "minutes": 24.7
+ },
+ "tokaido": {
+  "difficulty": 0.62,
+  "minutes": 25.5
+ },
+ "tower-of-hanoi": {
+  "difficulty": 0.01,
+  "minutes": 8.2
+ },
+ "tripeaks": {
+  "difficulty": 0.32,
+  "minutes": 4.5
+ },
+ "tsuro": {
+  "difficulty": 0.73,
+  "minutes": 10
+ },
+ "ubongo": {
+  "difficulty": 0.91,
+  "minutes": 15
+ },
+ "ultimate-tic-tac-toe": {
+  "difficulty": 0.4,
+  "minutes": 15
+ },
+ "video-poker": {
+  "difficulty": 0.47,
+  "minutes": 8
+ },
+ "viticulture": {
+  "difficulty": 0.42,
+  "minutes": 52
+ },
+ "wagashi-match": {
+  "difficulty": 0.37,
+  "minutes": 5.8
+ },
+ "welcome-to": {
+  "difficulty": 0.56,
+  "minutes": 20
+ },
+ "whist": {
+  "difficulty": 0.25,
+  "minutes": 12
+ },
+ "wingspan": {
+  "difficulty": 0.27,
+  "minutes": 38
+ },
+ "wordle": {
+  "difficulty": 0.49,
+  "minutes": 5
+ },
+ "xiangqi": {
+  "difficulty": 0.45,
+  "minutes": 30
+ },
+ "yahtzee": {
+  "difficulty": 0.55,
+  "minutes": 15
+ },
+ "yajilin": {
+  "difficulty": 0.95,
+  "minutes": 15.2
+ },
+ "yaniv": {
+  "difficulty": 0.27,
+  "minutes": 16.2
+ },
+ "yin-yang": {
+  "difficulty": 0.9,
+  "minutes": 8
+ },
+ "yote": {
+  "difficulty": 0.2,
+  "minutes": 12
+ }
+}

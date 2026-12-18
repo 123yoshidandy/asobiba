@@ -94,8 +94,10 @@ for (const file of ['user-stats.js', 'netplay-client.mjs', 'netplay-client.js'])
 // 追加日（git の履歴から作った scripts/portal/added.json。ビルドでは git を呼ばない。ないゲームは新着順の最後。「新着」の印は出さない（#128））
 const added = loadAdded();
 // 遊ぶ時間は、全ゲームを短い順に5つの段階に分ける（具体的な分数ではなく、短い〜長い。重ならない）
-const { levels: timeLevelList, levelOf } = timeLevels(entries.map((e) => ({ game: e.game, minutes: e.minutes })));
-const { levels: weightLevelList, levelOf: weightLevelOf } = weightLevels(entries.map((e) => ({ game: e.game, weight: e.weight })));
+// 細かい値（ゲーム同士を比べて付けた難しさの度合いと所要時間の見積もり。scripts/portal/rank.json。ないゲームは粗い値の真ん中）
+const rank = JSON.parse(readFileSync(new URL('./portal/rank.json', import.meta.url), 'utf8'));
+const { levels: timeLevelList, levelOf } = timeLevels(entries.map((e) => ({ game: e.game, minutes: e.minutes, fine: rank[e.game]?.minutes })));
+const { levels: weightLevelList, levelOf: weightLevelOf } = weightLevels(entries.map((e) => ({ game: e.game, weight: e.weight, fine: rank[e.game]?.difficulty })));
 const cards = entries.map(({ game, name, shortName, icon, color, players, original, aliases, genres, minutes, weight, online }) => {
     // 名前・短い名前・原題・読み・フォルダ名を、区切り文字でつないで1つにする（語をまたいで当たらないように）
     const search = [name, shortName, original, ...aliases, game].map(normalize).join('/');
@@ -128,7 +130,7 @@ const gearPath = (() => {
 const chip = (key, value, label, title = '') => `<button type="button" data-key="${key}" data-value="${escapeHtml(value)}" aria-pressed="false"${title ? ` title="${escapeHtml(title)}"` : ''}>${escapeHtml(label)}</button>`;
 // 段階の目安（その段階のゲームの、短いほうの時間の範囲）
 const weightTitle = (value) => { const info = weightLevelList.find((l) => l.level === value); return info ? `${info.count}本` : ''; };
-const timeTitle = (value) => { const info = timeLevelList.find((l) => l.level === value); return info && info.from !== null ? `${info.from === info.to ? info.from : `${info.from}〜${info.to}`}分ほど（${info.count}本）` : ''; };
+const timeTitle = (value) => { const info = timeLevelList.find((l) => l.level === value); if (!info || info.from === null) return ''; const [from, to] = [Math.round(info.from), Math.round(info.to)]; return `${from === to ? from : `${from}〜${to}`}分ほど（${info.count}本）`; };
 const group = (id, label, buttons) => `                <div class="group" role="group" aria-labelledby="${id}">
                     <span class="label" id="${id}">${label}</span>
                     <div class="chips">

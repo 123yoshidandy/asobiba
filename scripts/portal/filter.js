@@ -12,7 +12,8 @@ export const PLAYER_CHOICES = [1, 2, 3, 4, 5, MANY_PLAYERS];
 // 遊ぶ時間（package.json の portal.minutes。1ゲーム、パズルは1問の分数）と難しさ（portal.weight。1〜5）は、
 // 全ゲームを短い順・かんたんな順に並べ、順位で等分した段階に分ける（時間は5段階、難しさは3段階）。
 // 具体的な数ではなく「短い〜長い」「かんたん〜むずかしい」で絞り、どのゲームもちょうど1つの段階に入る（重ならず、本数はほぼ同じ）。
-// 同じ値のゲームは、フォルダ名の順で並べるので、境目では別の段階に分かれることがある
+// 同じ値のゲームの順序は、ゲーム同士を比べて付けた細かい値（scripts/portal/rank.json）で決める。ない場合は、粗い値だけで並べ、同じなら真ん中に置く
+// （それでも同じなら、フォルダ名の順）
 export const TIME_CHOICES = ['1', '2', '3', '4', '5'];
 export const TIME_LABELS = { 1: 'とても短い', 2: '短め', 3: 'ふつう', 4: '長め', 5: 'とても長い' };
 export const WEIGHT_CHOICES = ['easy', 'normal', 'hard'];
@@ -33,13 +34,19 @@ const splitByRank = (items, choices, tieBreak) => {
     });
     return { levels, levelOf };
 };
-// 時間：items は [{ game, minutes }]（minutes は [短い, 長い] か null）。短いほうの分数で並べ、同じなら長いほうで並べる
+// 時間：items は [{ game, minutes, fine }]（minutes は [短い, 長い] か null。fine は rank.json の所要時間の見積もり（分）か null）。
+// 見積もりがあれば、それで並べる。なければ、範囲の真ん中で並べる
 export const timeLevels = (items) => splitByRank(
-    items.filter((item) => Array.isArray(item.minutes) && item.minutes.length > 0).map((item) => ({ game: item.game, value: item.minutes[0], last: item.minutes[item.minutes.length - 1] })),
-    TIME_CHOICES, (x, y) => x.last - y.last
+    items.filter((item) => Array.isArray(item.minutes) && item.minutes.length > 0)
+        .map((item) => ({ game: item.game, value: Number.isFinite(item.fine) ? item.fine : (item.minutes[0] + item.minutes[item.minutes.length - 1]) / 2 })),
+    TIME_CHOICES, () => 0
 );
-// 難しさ：items は [{ game, weight }]（weight は 1〜5 か null）
-export const weightLevels = (items) => splitByRank(items.map((item) => ({ game: item.game, value: item.weight ?? NaN })), WEIGHT_CHOICES, () => 0);
+// 難しさ：items は [{ game, weight, fine }]（weight は 1〜5 か null。fine は rank.json の 0〜1 未満の度合いか null）。
+// 粗い値の順序は守り（weight + 度合い）、見積もりがなければ、その粗い値の真ん中に置く
+export const weightLevels = (items) => splitByRank(
+    items.map((item) => ({ game: item.game, value: item.weight == null ? NaN : item.weight + (Number.isFinite(item.fine) ? Math.min(Math.max(item.fine, 0), 0.99) : 0.5) })),
+    WEIGHT_CHOICES, () => 0
+);
 
 // 初心者向け：プレイ時間が短く、ルールがわかりやすいもの。難しさが1（かんたん）で、長くても15分で遊べる
 export const BEGINNER = Object.freeze({ weight: 1, minutes: 15 });
