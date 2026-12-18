@@ -255,7 +255,7 @@ writeFileSync(join(site, 'index.html'), `<!DOCTYPE html>
         #pick-list a:hover, #pick-list a:focus-visible { outline: 2px solid var(--accent); }
         #pick-list img { flex: none; width: min(88px, 100%); height: auto; aspect-ratio: 1; border-radius: 16px; }
         #pick-list span { min-width: 0; overflow-wrap: anywhere; line-height: 1.3; }
-        #pick-one { justify-self: center; font: inherit; font-size: 1rem; padding: 8px 20px; min-height: 44px; border-radius: 8px; border: 1px solid var(--accent); background: var(--accent); color: var(--on-accent); font-weight: 600; cursor: pointer; }
+        #filters #pick-one { justify-self: center; font: inherit; font-size: 1rem; padding: 8px 20px; min-height: 44px; border-radius: 8px; border: 1px solid var(--accent); background: var(--accent); color: var(--on-accent); font-weight: 600; cursor: pointer; }
         #pick-note { margin: 0; font-size: 0.85rem; color: var(--muted); }
         #pick-note[hidden] { display: none; }
         #pick-note a { color: var(--accent); font-weight: 600; }
@@ -386,6 +386,10 @@ writeFileSync(join(site, 'index.html'), `<!DOCTYPE html>
             .label small { display: block; font-size: 0.65rem; }
             .chips { flex: 1 1 auto; gap: 5px; }
             #filters button { font-size: 0.8rem; padding: 5px 10px; min-height: 32px; }
+            #filters .actions button { min-height: 44px; }
+            /* 候補の幅は約 99px。7文字ほどの名前が途中で折れないよう、文字を小さく・余白を詰め、文節で折る */
+            #pick-list { gap: 8px; }
+            #pick-list a { padding: 10px 3px 8px; font-size: 0.8rem; word-break: auto-phrase; }
             #games { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px; } #games img { width: 60px; height: 60px; }
             .shelf-list { gap: 10px; } .shelf-list li { flex-basis: 104px; } .shelf-list img { width: 60px; height: 60px; }
         }
