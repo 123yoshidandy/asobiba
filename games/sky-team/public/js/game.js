@@ -10,10 +10,11 @@ import { createRandom } from './random.js';
 export const CPU_LEVELS = ['easy', 'normal', 'strong'];
 // 旧い強さの名前（hard など）を今の名前に読み替える（保存・部屋の設定・画面で読むときに通す）
 const OLD_LEVELS = { hard: 'strong', expert: 'strong', master: 'strong', practice: 'easy', novice: 'easy' };
-export const normalizeLevel = (id) => (CPU_LEVELS.includes(id) ? id : (OLD_LEVELS[id] ?? 'normal'));
+export const normalizeLevel = createNormalizeLevel({ aliases: OLD_LEVELS });
 import {
     createBoard, cloneBoard, canPlaceWithReserve, place, endRound, firstSeatOf, SLOT_IDS, SLOTS, AIRPORTS
 } from './rules.js';
+import { createNormalizeLevel } from './cpu-levels.js';
 
 export const PLAYERS = 2;
 export const DICE_PER_PLAYER = 4;

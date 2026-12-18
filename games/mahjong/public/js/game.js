@@ -11,6 +11,7 @@
  * - end：終局
  */
 
+import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
 import { createRandom, shuffle } from './random.js';
 import { kindOf, toCounts, isWind, suitOf, TILE_COUNT, YAOCHU_KINDS, isRed } from './tiles.js';
 import { shanten, waitsOf } from './shanten.js';
@@ -22,12 +23,8 @@ export const RETURN_SCORE = 30000; // 西入（延長）の基準。だれもこ
 export const LENGTHS = { east: '東風戦', south: '半荘戦' };
 
 // CPU の強さ（タイトルで選ぶ。ルールには関わらない）。旧い id（hard・expert・practice など）は読み替える
-export const CPU_LEVELS = ['easy', 'normal', 'strong'];
-const LEVEL_ALIASES = { hard: 'strong', expert: 'strong', master: 'strong', practice: 'easy', novice: 'easy', '見習い': 'easy' };
-export function normalizeLevel(id) {
-    if (CPU_LEVELS.includes(id)) return id;
-    return Object.hasOwn(LEVEL_ALIASES, id) ? LEVEL_ALIASES[id] : 'normal';
-}
+export { CPU_LEVELS };
+export const normalizeLevel = createNormalizeLevel();
 const MAX_LOGS = 300;
 const MAX_EVENTS = 200;
 const ROUND_NAMES = ['東', '南', '西', '北'];

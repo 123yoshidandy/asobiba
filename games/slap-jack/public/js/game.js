@@ -15,6 +15,7 @@
  */
 
 import { createRandom, shuffle } from './random.js';
+import { createNormalizeLevel } from './cpu-levels.js';
 
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 4;
@@ -30,7 +31,7 @@ export const MODES = ['practice', 'cpu', 'online'];
 export const LEVELS = ['easy', 'normal', 'strong'];
 // 旧い強さの名前（hard など）を今の名前に読み替える（保存・部屋の設定・画面で読むときに通す）
 const OLD_LEVELS = { hard: 'strong', expert: 'strong', master: 'strong', practice: 'easy', novice: 'easy' };
-export const normalizeLevel = (id) => (LEVELS.includes(id) ? id : (OLD_LEVELS[id] ?? 'normal'));
+export const normalizeLevel = createNormalizeLevel({ aliases: OLD_LEVELS });
 // めくる間隔（自動でめくる人の、手番が来てからめくるまで）
 export const SPEEDS = { slow: 2000, normal: 1500, fast: 1000 };
 // 時間の制限

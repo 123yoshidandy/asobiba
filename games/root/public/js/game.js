@@ -24,17 +24,14 @@ import {
     BUILDING_NAMES, EYRIE_WARRIORS, ROOST_VP, ROOST_DRAW_AT, DECREE, DECREE_NAMES, LEADERS, ALLIANCE_WARRIORS,
     SYMPATHY_COST, SYMPATHY_VP, CHARACTERS, RELATION_NAMES, RELATION_STEPS, QUESTS, WIN_SCORE, HAND_LIMIT, MAX_ROUNDS
 } from './data.js';
+import { createNormalizeLevel } from './cpu-levels.js';
 
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 4;
 export const CPU_LEVELS = ['easy', 'normal', 'strong'];
 
 // 旧い強さの id（保存・部屋の設定に残っているもの）を今の3段階に直す
-const OLD_LEVELS = { hard: 'strong', expert: 'strong', master: 'strong', practice: 'easy', novice: 'easy', 見習い: 'easy' };
-export function normalizeLevel(id) {
-    if (CPU_LEVELS.includes(id)) return id;
-    return OLD_LEVELS[id] ?? 'normal';
-}
+export const normalizeLevel = createNormalizeLevel();
 const MAX_LOGS = 400;
 const MAX_EVENTS = 200;
 const WARRIOR_TOTAL = { marquise: MARQUISE_WARRIORS, eyrie: EYRIE_WARRIORS, alliance: ALLIANCE_WARRIORS, vagabond: 0 };

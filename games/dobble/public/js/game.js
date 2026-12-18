@@ -15,6 +15,7 @@
 
 import { createRandom, shuffle } from './random.js';
 import { CARDS, DECK_SIZE, SYMBOL_COUNT, SYMBOL_NAMES, commonSymbol, cardHas } from './deck.js';
+import { createNormalizeLevel } from './cpu-levels.js';
 
 export const MIN_PLAYERS = 1;
 export const MAX_PLAYERS = 4;
@@ -25,7 +26,7 @@ export const MODES = ['solo', 'cpu', 'online'];
 export const LEVELS = ['easy', 'normal', 'strong'];
 // 旧い強さの名前（hard など）を今の名前に読み替える（保存・部屋の設定・画面で読むときに通す）
 const OLD_LEVELS = { hard: 'strong', expert: 'strong', master: 'strong', practice: 'easy', novice: 'easy' };
-export const normalizeLevel = (id) => (LEVELS.includes(id) ? id : (OLD_LEVELS[id] ?? 'normal'));
+export const normalizeLevel = createNormalizeLevel({ aliases: OLD_LEVELS });
 export const LATE = '先に取られました';
 const LOG_LIMIT = 200;
 

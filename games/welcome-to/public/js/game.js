@@ -23,6 +23,7 @@
  * - 都市計画に使う家並みは、自動で選ぶ（まだ使っていないものから、上の通りの左から）
  */
 
+import { createNormalizeLevel } from './cpu-levels.js';
 import { createRandom, shuffle } from './random.js';
 import {
     CARDS, SOLO_CARD, PLANS, EFFECT_NAMES, MAX_NUMBER, MAX_REFUSALS, TEMP_SCORES, SOLO_TEMP_NEED
@@ -52,11 +53,7 @@ const MAX_LOGS = 300;
 const isInt = (v) => Number.isInteger(v);
 
 // 旧い強さの名前（hard・expert・practice など）を今の3つ（easy・normal・strong）に読み替える。保存・部屋の復元・画面の選択で使う
-export function normalizeLevel(id) {
-    if (['easy', 'practice', 'novice', '見習い'].includes(id)) return 'easy';
-    if (['strong', 'hard', 'expert', 'master'].includes(id)) return 'strong';
-    return 'normal';
-}
+export const normalizeLevel = createNormalizeLevel();
 
 export default class Game {
     // players: [{ name, isCPU }]、options: { seed, level }

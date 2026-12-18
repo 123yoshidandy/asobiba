@@ -21,17 +21,14 @@ import {
     SIZE, ROUNDS, MAX_SPECIALS, TILES, SPECIALS, DICE, index, placementError, canPlaceAnywhere
 } from './tiles.js';
 import { scoreBoard } from './scoring.js';
+import { createNormalizeLevel } from './cpu-levels.js';
 
 export const MIN_PLAYERS = 1;
 export const MAX_PLAYERS = 6;
 export const CPU_LEVELS = ['easy', 'normal', 'strong'];
 
 // 旧い強さの id（保存・部屋の設定に残っているもの）を今の3段階に直す
-const OLD_LEVELS = { hard: 'strong', expert: 'strong', master: 'strong', practice: 'easy', novice: 'easy', 見習い: 'easy' };
-export function normalizeLevel(id) {
-    if (CPU_LEVELS.includes(id)) return id;
-    return OLD_LEVELS[id] ?? 'normal';
-}
+export const normalizeLevel = createNormalizeLevel();
 // 操作の種類ごとに、記録する項目。source は 'd0'〜'd3'（ダイス）か 's1'〜's6'（特別なタイル）、o は向き（0〜7）
 export const COMMAND_FIELDS = { place: ['source', 'x', 'y', 'o'], undo: [], end: [] };
 const MAX_LOGS = 300;

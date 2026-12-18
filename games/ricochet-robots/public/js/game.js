@@ -18,6 +18,7 @@
 import { generateBoard, placeRobots, slide, applyMoves, reached, isMoveList, targetInfo, TARGET_COUNT, ROBOT_NAMES, DIR_ARROWS } from './board.js';
 import { createRandom, shuffle } from './random.js';
 import { solve } from './solver.js';
+import { createNormalizeLevel } from './cpu-levels.js';
 
 export const MIN_PLAYERS = 1;
 export const MAX_PLAYERS = 4;
@@ -28,7 +29,7 @@ export const MAX_BID = 20;
 export const LEVEL_KEYS = ['easy', 'normal', 'strong'];
 // 旧い強さの名前（hard など）を今の名前に読み替える（保存・部屋の設定・画面で読むときに通す）
 const OLD_LEVELS = { hard: 'strong', expert: 'strong', master: 'strong', practice: 'easy', novice: 'easy' };
-export const normalizeLevel = (id) => (LEVEL_KEYS.includes(id) ? id : (OLD_LEVELS[id] ?? 'normal'));
+export const normalizeLevel = createNormalizeLevel({ aliases: OLD_LEVELS });
 export const START_DELAY_MS = 3000;   // 最初の目標を見せるまで
 export const COUNTDOWN_MS = 60000;    // 最初の宣言からの砂時計
 export const SEARCH_LIMIT_MS = 180000; // 誰も宣言しないとき、目標を流すまで

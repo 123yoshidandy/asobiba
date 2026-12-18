@@ -15,6 +15,7 @@
  * 5マスの枠の数は、石を置く・外すたびに差分で直すので速い
  */
 
+import { createNormalizeLevel } from './cpu-levels.js';
 import { EMPTY, BLACK, WHITE, DIRECTIONS, centerPoint } from './rules.js';
 
 // ---- 形 ----
@@ -371,7 +372,7 @@ export const SEARCH = {
 
 // 旧い強さの id（保存した設定・遊びかけの対局・部屋の保存）を今の3段階に読み替える。知らない id は ふつう
 const LEGACY_LEVELS = { expert: 'strong', hard: 'strong', master: 'strong' };
-export const normalizeLevel = (id) => (Object.hasOwn(SEARCH, id) ? id : (Object.hasOwn(LEGACY_LEVELS, id) ? LEGACY_LEVELS[id] : 'normal'));
+export const normalizeLevel = createNormalizeLevel({ aliases: LEGACY_LEVELS });
 
 // 盤から作るシードの乱数（同じ局面なら同じ値）
 function seeded(seed) {

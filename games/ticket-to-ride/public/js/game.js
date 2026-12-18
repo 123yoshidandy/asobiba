@@ -20,6 +20,7 @@
  * - 表に機関車が3枚以上並び続けるとき（山と捨て札の残りでは直せないとき）は、そのまま並べる
  */
 
+import { createNormalizeLevel } from './cpu-levels.js';
 import { createRandom, shuffle } from './random.js';
 import {
     CITIES, ROUTES, TICKETS, COLORS, LOCO, COLOR_NAMES, ROUTE_POINTS, CARDS_PER_COLOR, LOCO_COUNT, TRAINS, LONGEST_BONUS
@@ -33,11 +34,7 @@ export const DECK_SLOT = FACE_UP;      // draw の slot：0〜4 は表のカー�
 export const END_TRAINS = 2;
 
 // 旧い強さの名前（hard・expert・practice など）を今の3つ（easy・normal・strong）に読み替える。保存・部屋の復元・画面の選択で使う
-export function normalizeLevel(id) {
-    if (['easy', 'practice', 'novice', '見習い'].includes(id)) return 'easy';
-    if (['strong', 'hard', 'expert', 'master'].includes(id)) return 'strong';
-    return 'normal';
-}
+export const normalizeLevel = createNormalizeLevel();
 // 操作の種類ごとに、記録する項目
 // keep：tickets（残す目的地の id）、draw：slot、claim：route・color（払う色。機関車だけなら 'loco'）・locos（機関車の枚数）
 export const COMMAND_FIELDS = {

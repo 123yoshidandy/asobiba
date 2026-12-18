@@ -6,10 +6,12 @@
  * 駒は縦横に動く（斜めには動かない）。席0の前は上、席1の前は下
  */
 
+import { createNormalizeLevel } from './cpu-levels.js';
+
 // CPU の強さ。旧い名前（hard など）は読み込むときに今の名前へ読み替える
 export const CPU_LEVELS = ['easy', 'normal', 'strong'];
 const OLD_LEVELS = { hard: 'strong', expert: 'strong', master: 'strong', practice: 'easy', novice: 'easy' };
-export const normalizeLevel = (id) => (CPU_LEVELS.includes(id) ? id : (OLD_LEVELS[id] ?? 'normal'));
+export const normalizeLevel = createNormalizeLevel({ aliases: OLD_LEVELS });
 
 export const COLS = 7;
 export const ROWS = 8;

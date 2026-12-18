@@ -9,6 +9,7 @@
  */
 
 import { canPlace, jumpOf, BACK_STEP, PILES } from './game.js';
+import { createNormalizeLevel } from './cpu-levels.js';
 import { createRandom } from './random.js';
 
 // 強さ
@@ -22,7 +23,7 @@ export const PROFILES = {
 export const LEVELS = ['easy', 'normal', 'strong'];
 // 旧い強さの名前（hard など）を今の名前に読み替える（保存・部屋の設定・画面で読むときに通す）
 const OLD_LEVELS = { hard: 'strong', expert: 'strong', master: 'strong', practice: 'easy', novice: 'easy' };
-export const normalizeLevel = (id) => (LEVELS.includes(id) ? id : (OLD_LEVELS[id] ?? 'normal'));
+export const normalizeLevel = createNormalizeLevel({ aliases: OLD_LEVELS });
 // やさしいが、無作為でなく「その場で一番近いカード」を出す割合
 export const EASY_SENSIBLE = 0.15;
 export const LEVEL_NAMES = { easy: 'やさしい', normal: 'ふつう', strong: 'つよい' };

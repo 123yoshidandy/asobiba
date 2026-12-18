@@ -24,17 +24,14 @@ import { createRandom, shuffle } from './random.js';
 import {
     TILE_COUNT, HAND_SIZE, END_BONUS, keyOf, checkPlacements, generateMoves, largestSet, tileName, kindOf
 } from './board.js';
+import { createNormalizeLevel } from './cpu-levels.js';
 
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 4;
 export const LEVELS = ['easy', 'normal', 'strong'];
 
 // 旧い強さの id（保存・部屋の設定に残っているもの）を今の3段階に直す
-const OLD_LEVELS = { hard: 'strong', expert: 'strong', master: 'strong', practice: 'easy', novice: 'easy', 見習い: 'easy' };
-export function normalizeLevel(id) {
-    if (LEVELS.includes(id)) return id;
-    return OLD_LEVELS[id] ?? 'normal';
-}
+export const normalizeLevel = createNormalizeLevel();
 // 操作の種類ごとに、記録する項目
 export const COMMAND_FIELDS = {
     play: ['placements'],

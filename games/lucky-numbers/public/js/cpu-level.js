@@ -8,6 +8,7 @@
 
 import { validPlacements } from './game.js';
 import { chooseCpuCommand, isCpuTurn, TUNING } from './cpu-player.js';
+import { createNormalizeLevel } from './cpu-levels.js';
 import { createRandom } from './random.js';
 
 export const LEVELS = { easy: 'やさしい', normal: 'ふつう', strong: 'つよい' };
@@ -17,11 +18,7 @@ const CARELESS_RATE = { easy: 0.85, normal: 0.1 }; // 1手ごとに、良い手�
 export const isLevel = (level) => Object.hasOwn(LEVELS, level);
 
 // 旧い強さの id（hard・expert・practice など）を今の id に読み替える（保存した設定や遊びかけを読むときに通す）
-const LEVEL_ALIASES = { hard: 'strong', expert: 'strong', master: 'strong', practice: 'easy', novice: 'easy', '見習い': 'easy' };
-export function normalizeLevel(id) {
-    if (isLevel(id)) return id;
-    return Object.hasOwn(LEVEL_ALIASES, id) ? LEVEL_ALIASES[id] : DEFAULT_LEVEL;
-}
+export const normalizeLevel = createNormalizeLevel();
 
 // この局面での乱数（シードと手数で決まる）
 const positionRandom = (game) => createRandom((game.seed ^ Math.imul(game.commands.length + 1, 0x9E3779B1)) >>> 0);
