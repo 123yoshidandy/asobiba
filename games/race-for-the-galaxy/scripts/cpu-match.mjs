@@ -2,9 +2,9 @@
 /**
  * CPU 同士の試合をたくさん回して、強さ（勝率）・点数・試合の長さ、止まらずに終わるかを測る
  *
- * 使い方：node scripts/cpu-sim.mjs [試合数] [強さの並び（カンマ区切り）] [advanced]
- *   例：node scripts/cpu-sim.mjs 200 normal,easy
- *       node scripts/cpu-sim.mjs 200 normal,easy advanced   （2 人の上級ルール）
+ * 使い方：node scripts/cpu-match.mjs [試合数] [強さの並び（カンマ区切り）] [advanced]
+ *   例：node scripts/cpu-match.mjs 200 normal,easy
+ *       node scripts/cpu-match.mjs 200 normal,easy advanced   （2 人の上級ルール）
  */
 
 import Game from '../public/js/game.js';

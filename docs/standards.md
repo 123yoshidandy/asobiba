@@ -80,7 +80,7 @@ web-games のゲームは、作った時期と作りがまちまちで、同じ�
 | 32 | reduced-motion | 動きを減らす | スマホ | 推奨 | `prefers-reduced-motion` のとき、動きを止める・減らす | CSS・JS の `prefers-reduced-motion` |
 | 33 | rotate | 縦持ちで横のゲーム | スマホ | ゲームによる | 横向きのゲームを縦持ちのスマホで開いたとき、回して描くか、回転を促す | CSS の `orientation: portrait` か JS の `orientation.lock`。manifest が landscape でなければ n/a（今は landscape のゲームがなく、全ゲーム n/a。横が主なゲームは manifest が any で、縦の配置を `@media (orientation: portrait)` で出す） |
 | 34 | tests | テスト | 品質 | 必須 | `npm test` が `vitest run` で、テストがある | package.json の `scripts.test` と `test/`・`tests/` のファイル |
-| 35 | cpu-match | CPU 同士の対戦 | 品質 | 推奨 | CPU の強さを勝率で測るスクリプトがある | `scripts/cpu-match.mjs`・`scripts/cpu-sim.mjs`・`tools/cpu-bench.mjs` のどれか。`cpu` が n/a なら n/a。**要統一** |
+| 35 | cpu-match | CPU 同士の対戦 | 品質 | 推奨 | CPU の強さを勝率で測るスクリプトがある | `scripts/cpu-match.mjs` がある。`cpu` が n/a なら n/a |
 | 36 | readme | README の節 | 品質 | 推奨 | README に、遊び方（ルール）・CPU・開発の節がある | `## ` の見出しに「遊び方」「ルール」、「CPU」（`cpu` を宣言したゲームはいらない）、「開発」「テスト」「構成」のどれか。**要統一** |
 | 37 | portal-meta | 入口のページの情報 | 情報 | 必須 | package.json の `portal`（原題・ジャンル・人数・遊ぶ時間・難しさ）がそろっている。遊ぶ時間 `minutes` は、このブラウザ版で1ゲーム（パズルは1問）を遊ぶ分数（`20` か `[20, 30]`。原作の箱の時間から、CPU の手番が速い分を短くする）。難しさ `weight` は 1〜5 の整数（BoardGameGeek の重さを 1.5・2.2・2.9・3.6 で区切って丸める。1・2 がかんたん、3 がふつう、4・5 がむずかしいとして絞り込む）。ジャンル「トランプ」「ボードゲーム以外」は自動で付く（portal.genres には書かない。「ボードゲーム以外」は、ジャンル「ボードゲーム」を持たないゲーム） | `scripts/portal/metadata.mjs` の errors がない（check-games.mjs でも落とす）。`minutes`・`weight` は、書き方の誤りは落とし、書いていないものは今は警告だけ（作りかけのゲームがそろったら落とす） |
 | 38 | storage-prefix | 保存の名前 | 情報 | 必須 | localStorage のキーが「<頭>.<種類>」の形で、頭が1つ | `'<頭>.save'` などの文字列と `PREFIX = '<頭>.'` から頭を集め、1つか。localStorage を使わなければ n/a。ほかのゲームとの重なりは check-games.mjs が見る |
@@ -101,7 +101,6 @@ web-games のゲームは、作った時期と作りがまちまちで、同じ�
 | pwa-test | `test/pwa.test.js` で `describePwa(公開するフォルダ, { css })` を呼ぶ。CSS の場所が `css/style.css` でなければ `css` で渡す | 同じ（自前の PWA のテストは認めない。`pending` は直すまでの印で、残っている間は ✗） |
 | replay-test | 再現のテストは `describe('記録からの再現', …)` にまとめる | テストの中の `replay`・「再現」 |
 | hint | ヒントのボタンは `id="hint"`。おすすめの手は、CPU のファイル（`cpu*.js`）から export する `suggest(…)` で選び、画面ではおすすめの手の要素に `class="recommended"` を付ける。テストは `test/hint.test.js` | katan の `class="assist-toggle"`（アシストの ON/OFF。`suggest` は `cpu-player.js`、テストは `test/assist.test.js`） |
-| cpu-match | `scripts/cpu-match.mjs` と npm の `cpu-match` | `scripts/cpu-sim.mjs`（npm `sim`）・`tools/cpu-bench.mjs`（npm `bench:cpu`） |
 | readme | 見出しは `## 遊び方`・`## CPU`・`## 開発`（任意で `## 決めたこと`・`## オンライン対戦`） | 「ルール」「遊ぶ」「テスト」「構成」「ファイルの構成」など |
 
 ## 表を作り直す

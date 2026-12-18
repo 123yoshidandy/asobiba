@@ -225,8 +225,7 @@ export const ITEMS = [
     },
     {
         id: 'cpu-match', name: 'CPU 同士の対戦', category: '品質', level: '推奨', requires: 'cpu',
-        check: (c) => yes([['scripts', 'cpu-match.mjs'], ['scripts', 'cpu-sim.mjs'], ['tools', 'cpu-bench.mjs']]
-            .some((path) => existsSync(join(c.dir, ...path))))
+        check: (c) => yes(existsSync(join(c.dir, 'scripts', 'cpu-match.mjs')))
     },
     {
         id: 'readme', name: 'README の節', category: '品質', level: '推奨',

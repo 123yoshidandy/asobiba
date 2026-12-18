@@ -2,9 +2,9 @@
 /**
  * CPU 同士の試合をたくさん回して、強さ（勝率・平均点）と速さ、止まらずに終わるかを測る
  *
- * 使い方：node scripts/cpu-sim.mjs [試合数] [強さの並び（カンマ区切り）]
- *   例：node scripts/cpu-sim.mjs 200 normal,strong（easy・normal・strong のほか、測定用の random も使える）
- *       node scripts/cpu-sim.mjs 100 normal,normal,normal,normal
+ * 使い方：node scripts/cpu-match.mjs [試合数] [強さの並び（カンマ区切り）]
+ *   例：node scripts/cpu-match.mjs 200 normal,strong（easy・normal・strong のほか、測定用の random も使える）
+ *       node scripts/cpu-match.mjs 100 normal,normal,normal,normal
  * 席の順番による有利・不利を消すため、試合ごとに強さの並びをずらす
  */
 

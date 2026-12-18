@@ -1,6 +1,6 @@
 /**
  * CPU の強さと試合の長さを測る
- *   node tools/cpu-bench.mjs [試合数] [名前で絞り込み]
+ *   node scripts/cpu-match.mjs [試合数] [名前で絞り込み]
  *
  * easy / normal：画面で使う CPU（見落としとぶれあり）
  * strong：見落としもぶれもない同じ CPU（比べる相手）

@@ -1,6 +1,6 @@
 /**
  * CPU 同士の点数を測る
- *   node tools/cpu-bench.mjs [試合数]
+ *   node scripts/cpu-match.mjs [試合数]
  */
 
 import Game from '../public/js/game.js';

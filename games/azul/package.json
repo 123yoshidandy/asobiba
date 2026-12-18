@@ -5,7 +5,7 @@
   "scripts": {
     "test": "vitest run",
     "test:watch": "vitest",
-    "bench:cpu": "node tools/cpu-bench.mjs"
+    "cpu-match": "node scripts/cpu-match.mjs"
   },
   "portal": {
     "original": "Azul",

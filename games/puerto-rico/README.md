@@ -65,7 +65,7 @@ python3 -m http.server 8080
 
 - やさしい・ふつう（既定）・つよい の 3 段階。やさしいは、1手ごとに85% は合法な手からでたらめに選び、残りの15% だけふつうの判断をする（極端に弱い）。つよいは、ふつうからゆらぎをなくしたもの（3人戦で ふつう2 対 つよい1 の勝率は 53%）
 - 旧い保存の `hard`・`expert` は `strong`、`practice`・`novice` は `easy` に読み替える（`normalizeLevel`）
-- 強さの測定：`npm run sim -- <試合数> <強さの並び>`（例：`npm run sim -- 200 normal,easy,easy`）。`random`（でたらめ）は測定用
+- 強さの測定：`npm run cpu-match -- <試合数> <強さの並び>`（例：`npm run cpu-match -- 200 normal,easy,easy`）。`random`（でたらめ）は測定用
 
 自分が選ぶ番に、案内文の右の「ヒント」を押すと、ゆらぎのない CPU が選ぶ手を、選んだ状態にして光らせる（役割・農園・入植者の並べ方・建物・品・船）。CPU と同じく、自分のビューだけで決める。
 

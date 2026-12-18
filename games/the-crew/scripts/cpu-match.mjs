@@ -1,5 +1,5 @@
 // CPU だけで各ミッションを遊び、成功の割合を数える。止まったゲームがないかも確かめる
-// 使い方：node tools/cpu-bench.mjs --players 4 --games 20 --missions 1-50 --style normal
+// 使い方：node scripts/cpu-match.mjs --players 4 --games 20 --missions 1-50 --style normal
 import Game from '../public/js/game.js';
 import { runCpuStep } from '../public/js/cpu.js';
 

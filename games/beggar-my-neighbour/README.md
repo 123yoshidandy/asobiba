@@ -49,7 +49,7 @@ CPU（強さの段階・おすすめの手）は作らない。選ぶ手がな�
 
 ```bash
 # 終わりまで流して、手数と終わり方を数える（試合数・人数 2 か 3）
-node scripts/sim.mjs 2000
+node scripts/cpu-match.mjs 2000
 ```
 
 ## オンライン対戦

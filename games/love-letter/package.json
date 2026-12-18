@@ -5,7 +5,7 @@
   "scripts": {
     "test": "vitest run",
     "test:watch": "vitest",
-    "sim": "node scripts/cpu-sim.mjs"
+    "cpu-match": "node scripts/cpu-match.mjs"
   },
   "portal": {
     "original": "Love Letter",

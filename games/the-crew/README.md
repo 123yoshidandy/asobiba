@@ -18,7 +18,7 @@ python3 -m http.server 8000 --directory public
 ```bash
 npm install
 npm test             # Vitest
-npm run bench:cpu -- --players 4 --games 20 --missions 1-50   # CPU だけでミッションごとの成功の割合を測る
+npm run cpu-match -- --players 4 --games 20 --missions 1-50   # CPU だけでミッションごとの成功の割合を測る
 ```
 
 ## 実装したルール
@@ -160,7 +160,7 @@ npm run bench:cpu -- --players 4 --games 20 --missions 1-50   # CPU だけでミ
 | `public/js/game-controller.js` | ローカルのゲームのコントローラー（`getView()` / `send(command)`）。途中経過の保存 |
 | `public/js/main.js` | 画面と入力。航海日誌の進み具合 |
 | `public/sw.js` | Service Worker（オフライン） |
-| `tools/cpu-bench.mjs` | CPU だけでミッションごとの成功の割合を測る |
+| `scripts/cpu-match.mjs` | CPU だけでミッションごとの成功の割合を測る |
 
 ### オンライン対戦
 

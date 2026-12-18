@@ -2,8 +2,8 @@
 /**
  * CPU 同士の試合をたくさん回して、強さ（勝率）と試合の長さ、止まらずに終わるかを測る
  *
- * 使い方：node scripts/cpu-sim.mjs [試合数] [強さの並び（カンマ区切り）]
- *   例：node scripts/cpu-sim.mjs 300 normal,strong
+ * 使い方：node scripts/cpu-match.mjs [試合数] [強さの並び（カンマ区切り）]
+ *   例：node scripts/cpu-match.mjs 300 normal,strong
  */
 
 import Game from '../public/js/game.js';

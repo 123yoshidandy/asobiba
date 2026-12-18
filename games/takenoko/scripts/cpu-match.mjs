@@ -1,6 +1,6 @@
 /**
  * CPU の強さと試合の長さを測る
- *   node tools/cpu-bench.mjs [試合数] [名前で絞り込み]
+ *   node scripts/cpu-match.mjs [試合数] [名前で絞り込み]
  *
  * easy：打てる手からの無作為が約85%、残りはふつうと同じ判断
  * normal：見落としとぶれのある CPU

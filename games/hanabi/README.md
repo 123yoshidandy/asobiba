@@ -18,7 +18,7 @@ python3 -m http.server 8000 --directory public
 ```bash
 npm install
 npm test             # Vitest
-npm run bench:cpu    # CPU 同士の点数を測る（node tools/cpu-bench.mjs [試合数]）
+npm run cpu-match    # CPU 同士の点数を測る（node scripts/cpu-match.mjs [試合数]）
 ```
 
 ## 実装したルール（基本ルール）
@@ -64,7 +64,7 @@ npm run bench:cpu    # CPU 同士の点数を測る（node tools/cpu-bench.mjs [
 
 ヒントを出す前に、受け取る人が自分の知っていることだけで約束事どおりに読めるかを確かめ、読み違えが起きるヒントは出さない。CPU は自分の手札の中身を見ない（テストで、ヒントのない札の中身を入れ替えても判断が変わらないことを確かめている）。
 
-CPU 同士の点数（`npm run bench:cpu`、各 300 試合）：
+CPU 同士の点数（`npm run cpu-match`、各 300 試合）：
 
 | 人数 | 平均 | 中央 | 最低〜最高 | 25点 | ミス3回 |
 |---|---|---|---|---|---|
@@ -83,7 +83,7 @@ CPU 同士の点数（`npm run bench:cpu`、各 300 試合）：
 | `public/js/game-controller.js` | ローカル対戦のコントローラー（`getView()` / `send(command)`）。途中経過の保存 |
 | `public/js/main.js` | 画面と入力 |
 | `public/sw.js` | Service Worker（オフライン） |
-| `tools/cpu-bench.mjs` | CPU 同士の点数を測る |
+| `scripts/cpu-match.mjs` | CPU 同士の点数を測る |
 | `server/src/game-definition.js` | オンライン対戦（netplay-kit）用のゲームの定義 |
 
 ### オンライン対戦

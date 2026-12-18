@@ -1,6 +1,6 @@
 /**
  * CPU の強さと試合の長さを測る
- *   node tools/cpu-bench.mjs [試合数] [名前で絞り込み] [--rules]
+ *   node scripts/cpu-match.mjs [試合数] [名前で絞り込み] [--rules]
  *
  * easy：画面で使う CPU（ほとんどでたらめな合法手。15% だけふつう）
  * normal：画面で使う CPU（見落としとぶれあり）

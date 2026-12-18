@@ -18,7 +18,7 @@ python3 -m http.server 8000 --directory public
 ```bash
 npm install
 npm test             # Vitest
-npm run bench:cpu    # CPU の強さと試合の長さを測る（node tools/cpu-bench.mjs [試合数] [名前で絞り込み]）
+npm run cpu-match    # CPU の強さと試合の長さを測る（node scripts/cpu-match.mjs [試合数] [名前で絞り込み]）
 ```
 
 ## 実装したルール（基本ゲーム）
@@ -56,7 +56,7 @@ npm run bench:cpu    # CPU の強さと試合の長さを測る（node tools/cpu
 
 CPU の判断には、ゲームの乱数を使わない（状態から作った別の乱数を使う）。CPU だけの試合は、記録からそのまま再現できる。
 
-測った結果（`npm run bench:cpu`、各 400 試合。strong は「つよい」と同じ（見落としもぶれもない）、simple は置ける枚数が多く床に落ちる枚数が少ない手を選ぶだけの素朴な打ち方）：
+測った結果（`npm run cpu-match`、各 400 試合。strong は「つよい」と同じ（見落としもぶれもない）、simple は置ける枚数が多く床に落ちる枚数が少ない手を選ぶだけの素朴な打ち方）：
 
 | 組み合わせ | 結果 |
 |---|---|
@@ -79,7 +79,7 @@ CPU の判断には、ゲームの乱数を使わない（状態から作った�
 | `public/js/main.js` | 画面と入力 |
 | `public/js/motion.js` | タイルが飛ぶ動き |
 | `public/sw.js` | Service Worker（オフライン） |
-| `tools/cpu-bench.mjs` | CPU の強さを測る |
+| `scripts/cpu-match.mjs` | CPU の強さを測る |
 
 ### オンライン対戦
 

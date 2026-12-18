@@ -82,7 +82,7 @@ games/azul/
   - 例（azul）：`easy` は1割だけふつうの手を選び、あとは打てる手からでたらめに選ぶ。`normal` は見落としと見積もりのぶれを入れる。`strong` は見落としなし
 - 想定していない場面でも必ず進める。選べる手がなければ最小の答えで答え、手が進まなかったら例外処理で抜ける（`game-controller.js` の `stalls`）
 - 終わらない試合を検出する：CPU の手数に上限を付け、CPU だけの試合を多数のシードで回す
-- **強さは勝率で測る。** `scripts/cpu-match.mjs`（npm `cpu-match`）で、強さどうしを何百試合も対戦させる。古い書き方の `scripts/cpu-sim.mjs`・`tools/cpu-bench.mjs` を使うゲームも残っている（[standards.md](standards.md) の「要統一の決まり」）
+- **強さは勝率で測る。** `scripts/cpu-match.mjs`（npm `cpu-match`）で、強さどうしを何百試合も対戦させる
 - 先読みする CPU は、見えない情報（相手の手札・山札）を混ぜ直してから手を試し、のぞきをしない。打ち切りは時間ではなく試す数で決める（pokemon-card-game の `SIM_BUDGET`）。時間で切ると、端末の速さで手が変わり、テストで再現できない
 - オンラインで抜けた人の席は、CPU が引き継ぐ（[online.md](online.md)）
 
