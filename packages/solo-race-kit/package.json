@@ -1,0 +1,23 @@
+{
+  "name": "solo-race-kit",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./testing.js": "./testing.js",
+    "./scripts/sync.mjs": "./scripts/sync.mjs",
+    "./src/*": "./src/*"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "sync": "node scripts/sync.mjs",
+    "check": "node scripts/sync.mjs check --all"
+  },
+  "dependencies": {
+    "netplay-kit": "*",
+    "test-kit": "*"
+  },
+  "devDependencies": {
+    "vitest": "^5.0.3"
+  }
+}

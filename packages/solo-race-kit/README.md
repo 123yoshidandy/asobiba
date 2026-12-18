@@ -1,0 +1,48 @@
+# solo-race-kit
+
+ひとり用のゲームを「同じ配牌・同じ盤で、全員が同時に遊んで結果を競う」オンライン対戦にする共通部品（版は `package.json` の `version`、今は 0.1.0）。設計と、どのゲームをどの型で入れるかは [docs/online-solo-race.md](../../docs/online-solo-race.md)。部屋・ロビー・再接続・記録は netplay-kit のものをそのまま使い、この部品は「ゲームの定義」と画面の小さな部品だけを持つ。
+
+最初のゲームは `games/game-2048`（同じ盤で、制限時間のあいだの得点を競う）。
+
+## 仕組み
+
+1. 開始で、サーバーがシードを決め、全員に `deal: { seed, settings }` を配る。各人は自分の端末で、同じ配牌・盤面を遊ぶ（操作のたびにサーバーへ行かないので、遅れがない）
+2. 端末は、遊んだ記録（操作の列）を、変わったときだけ2秒ごとに送る（`progress`）。サーバーはゲームの `game.js` で記録を再生して確かめ、結果（`measure`）を覚えて全員に配る
+   - 前に受け付けた記録の続きだけを受ける（書き直し＝待ったはできない）。再生できない記録・長すぎる記録は断る
+3. 終わった（`measure.done`）・時間切れ・あきらめたら、端末は確定（`finish`）を送る。人が全員確定するか、制限時間＋猶予（5秒）を過ぎたら終わり、順位を付ける
+4. CPU は、始めるときにゲームの CPU の1手を時間に並べて、時刻ごとの結果（`plan`）を決めておく。ビューには、そのときの結果だけを出す
+5. 対戦中に部屋を出た人（CPU に替えた人も）は、その時点の結果で確定する（CPU は続きを打たない。記録を引き継げないため）
+
+シードを端末に配るので、端末を調べれば伏せた札・先の出現は分かる。不正は防がない（docs/online-solo-race.md の「不正」）。
+
+## ファイル
+
+| 場所 | 中身 |
+|---|---|
+| `src/solo-race.js` | ロジック（DOM なし。サーバーの定義と画面が共有）。**adapter の形は、このファイルの先頭のコメント** |
+| `src/solo-race-definition.js` | `createSoloRaceDefinition({ GameError, adapter, maxPlayers })`：netplay-kit のゲームの定義を作る |
+| `src/solo-race-screen.js` | 画面の部品：`SoloRaceSession`（進め方。DOM なし）・`RaceHud`（残り時間と全員の結果の帯）・`showRaceResult`（順位の窓） |
+| `testing.js` | `testSoloRace({ definition, adapter })`：adapter の決まりと、オンラインの流れ（test-kit の `testOnline` と一緒に呼ぶ） |
+| `scripts/sync.mjs` | `src/` の3つを、ゲームの `public/js/solo-race/` に写す（`solo-race-kit.lock.json`） |
+
+## ゲームに入れる
+
+1. `public/js/race-adapter.js` を書く（`order`・`settings`・`timeLimitMs`・`create`・`replay`・`logOf`・`measure`・`cpu.step`・`cpu.msPerStep`）。見本は `games/game-2048/public/js/race-adapter.js`
+   - `replay` は、正しくない記録で投げる。game.js の `replay` が正しくない手を黙って飛ばすなら、再生した記録と渡した記録を比べて投げる
+   - `measure` は数と真偽値だけ（`score`・`done`・`cleared` と、表示用の数）。文字列は配られない
+2. `node packages/solo-race-kit/scripts/sync.mjs <ゲーム>`（netplay-kit の画面側の写しも要る。なければ `node packages/netplay-kit/scripts/sync.mjs games/<ゲーム> --client-only`）
+3. `server/src/game-definition.js`：`export default createSoloRaceDefinition({ GameError, adapter })`
+4. `public/js/online-config.js` と、画面のつなぎ `public/js/online.js`（NetplayLobby・SoloRaceSession・RaceHud・showRaceResult）。ゲームの画面には次を足す
+   - 配られた盤を出す口（`beginOnline(game, session)`）と、部屋を出たときの口（`endOnline()`）
+   - 操作の前に `session.canPlay()`、操作のあとに `session.changed()`。オンラインではヒント・待った・続きからの保存・ローカルの記録を止める
+   - `window.__app.online` に NetplayLobby を出す（scripts/online-e2e.mjs が使う）
+5. `test/online.test.js`：`testOnline({ definition })` と `testSoloRace({ definition, adapter })`
+6. `npm run sw -w games/<ゲーム>`（か `node packages/pwa/tools/precache.mjs games/<ゲーム>`）、`package.json` の `portal.players` と `standards.skip` を直す
+7. 確かめる：`npm test -w games/<ゲーム>`、`node scripts/online-e2e.mjs <ゲーム> --finish`、`node scripts/check-games.mjs`、`node scripts/standards.mjs --check`
+
+## 決めたこと
+
+- netplay-kit の既存の型（③早解き）に乗せ、netplay-kit は直さない。部屋・ロビー・CPU を足す・再接続・再戦・user-stats（`result` は席ごとの `ranks`）はそのまま
+- 記録は毎回まるごと送る（差分にしない）。記録の上限は `adapter.maxLogChars`（既定 16000 字。API Gateway の1フレーム 32KB に収める）。長い記録のゲーム（アクション）は、差分送りを足してから入れる
+- 試験の道具（test-kit の picker・online-e2e）が手を選べるように、定義の `cpu.step` は「CPU にした人の席の記録を 30 手のばした操作」を作る。本物の部屋では CPU に予定があるので、打たない
+- 同じ結果（点と、その点になった時刻）の人は同じ順位
