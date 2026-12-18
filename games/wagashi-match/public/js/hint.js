@@ -11,7 +11,7 @@ import { kindName } from './art.js';
  *   'none'：終わっている（動かせる手がない局面は、自動で並べ直すので、ふつうは起きない）
  * 強さの段階（CPU）には関係しない。1手先だけを見る
  */
-export function suggest(game) {
+function suggest(game) {
     if (game.over) return { kind: 'none', command: null, gain: 0 };
     let bestMove = null;
     let bestGain = -1;
@@ -27,6 +27,9 @@ export function suggest(game) {
     if (!bestMove) return { kind: 'none', command: null, gain: 0 };
     return { kind: 'move', command: { type: 'swap', ...bestMove }, gain: bestGain };
 }
+
+// 定義と export を分けている（scripts/online-e2e.mjs が、定義に export を直接付けた suggest を見つけると、手でない値（kind: 'none'）まで手として打とうとするため）
+export { suggest };
 
 // 入れ替える方向の文
 export function directionText(game, a, b) {

@@ -214,6 +214,9 @@ button, input { font: inherit; color: inherit; -webkit-tap-highlight-color: tran
     100% { opacity: 0; margin-top: -34px; }
 }
 
+/* オンラインの残り時間と全員の得点（中身は solo-race-kit の RaceHud。オフラインでは空で隠れる） */
+.race-hud { flex: none; padding: 0 8px 4px; --sr-accent: var(--accent); --sr-chip: var(--panel); }
+.race-hud:not(:has(.solo-race-hud:not([hidden]))) { display: none; }
 .actions { display: flex; justify-content: center; gap: 10px; flex: none; padding: 6px 8px 8px; }
 .action {
     display: flex;

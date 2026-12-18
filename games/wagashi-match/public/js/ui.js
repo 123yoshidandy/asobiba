@@ -47,13 +47,15 @@ export default class UI {
             hint: $('hint'), menu: $('menu'),
             menuDialog: $('menu-dialog'), log: $('log'), restart: $('restart'), newGame: $('new-game'), finishNow: $('finish'),
             result: $('result'), resultTitle: $('result-title'), resultSub: $('result-sub'), resultList: $('result-list'), resultBest: $('result-best'), again: $('again'),
-            help: $('help'), toast: $('toast')
+            help: $('help'), toast: $('toast'), actions: document.querySelector('.actions')
         };
         const saved = load('settings');
         this.settings = { mode: normalizeMode(saved?.mode) };
         this.stats = normalizeStats(load('stats'));
         this.game = null;
-        this.session = null;
+        this.session = null; // { kind, mode, seed, ..., online（オンラインの対戦中か） }
+        this.race = null; // オンラインの対戦の進め方（solo-race-kit の SoloRaceSession。online.js が渡す）
+        this.onlineLeave = null; // オンラインの対戦中の「ホーム」（online.js が決める。確認してから部屋を出る）
         this.metrics = null;
         this.tileEls = [];
         this.selected = null;
@@ -223,6 +225,33 @@ export default class UI {
         this.begin({ kind: 'free', mode: raw.mode, seed: raw.seed, started: raw.started ?? 0, elapsed: Number(raw.elapsed) || 0, hints: Number(raw.hints) || 0 }, raw.commands, false);
     }
 
+    // オンライン：配られたシードの盤を出す（記録・続きからの保存には数えない。記録は race が送る）
+    beginOnline(game, race) {
+        this.closeDialogs();
+        this.cancelResult?.();
+        this.stopTimer();
+        this.hideTiles();
+        this.race = race;
+        this.showGame();
+        this.begin({ kind: 'online', online: true, mode: game.mode, seed: game.seed, started: 0, elapsed: 0, hints: 0 }, [], true, game);
+    }
+
+    // オンラインの部屋を出た
+    endOnline() {
+        this.race = null;
+        this.hideTiles();
+        this.showTitle();
+    }
+
+    get isOnline() {
+        return this.session?.online === true;
+    }
+
+    // オンライン：まだ始まっていない（カウントダウン中）・確定した・時間切れのあいだは、操作しない
+    get raceLocked() {
+        return this.race !== null && !this.race.canPlay();
+    }
+
     startDaily() {
         const key = jstDateKey();
         const { status, entry } = dailyStatus(load('daily'), key);
@@ -238,14 +267,17 @@ export default class UI {
         this.begin({ ...base, seed: dailySeed(key), elapsed: 0, hints: 0 }, [], true);
     }
 
-    begin(session, commands, fresh) {
+    // preset：オンラインで、race が持つゲーム（同じものを遊ぶ。記録の送り元になる）
+    begin(session, commands, fresh, preset = null) {
         const setup = { seed: session.seed, mode: session.mode };
-        let game;
-        try {
-            game = replay({ ...setup, commands });
-        } catch {
-            // 保存が壊れていたら、同じ問題の最初から
-            game = createGame(setup);
+        let game = preset;
+        if (!game) {
+            try {
+                game = replay({ ...setup, commands });
+            } catch {
+                // 保存が壊れていたら、同じ問題の最初から
+                game = createGame(setup);
+            }
         }
         this.token++;
         this.busy = false;
@@ -298,6 +330,7 @@ export default class UI {
             s.elapsed = this.elapsedNow();
             this.timerSince = performance.now();
         }
+        if (s.online) return;
         const entry = { seed: s.seed, commands: this.game.commands, hints: s.hints };
         if (s.kind === 'daily') save('daily', { key: s.dailyKey, ...entry });
         else save('save', { ...entry, mode: s.mode, elapsed: Math.round(s.elapsed), started: s.started });
@@ -319,14 +352,14 @@ export default class UI {
             this.els.meter.hidden = true;
             return;
         }
-        const target = game.target;
-        const label = s.kind === 'daily' ? `今日の問題 ${dateLabel(s.dailyKey)}` : MODES[game.mode].label;
+        const target = s.online ? null : game.target; // オンラインは目標の点を使わない（得点の多さで競う）
+        const label = s.online ? 'オンライン' : s.kind === 'daily' ? `今日の問題 ${dateLabel(s.dailyKey)}` : MODES[game.mode].label;
         this.els.modeLabel.textContent = target !== null ? `${label}・目標 ${formatScore(target)}点` : label;
         const shown = this.shownScore ?? game.score;
         let ratio = null;
         if (game.mode === 'moves') {
             this.els.limit.textContent = `残り${movesLeft(game)}手`;
-            ratio = Math.min(1, shown / target);
+            ratio = target === null ? null : Math.min(1, shown / target);
         } else if (game.mode === 'time') {
             const left = Math.max(0, this.timeLeft());
             this.els.limit.textContent = `残り ${formatTime(Math.ceil(left / 1000) * 1000)}`;
@@ -335,13 +368,15 @@ export default class UI {
             this.els.limit.textContent = `${game.moves}手`;
         }
         this.els.meter.hidden = ratio === null;
-        this.els.meter.classList.toggle('reached', game.mode === 'moves' && shown >= target);
+        this.els.meter.classList.toggle('reached', game.mode === 'moves' && target !== null && shown >= target);
         this.els.meterFill.style.width = `${Math.round((ratio ?? 0) * 100)}%`;
     }
 
     updateActions() {
         const playing = Boolean(this.game) && !this.game.over;
         this.els.hint.disabled = !playing || this.busy;
+        // オンラインでは、ヒントとメニュー（やり直し・新しいゲーム）を出さない
+        this.els.actions.hidden = this.isOnline;
     }
 
     // ---- 操作 ----
@@ -359,6 +394,7 @@ export default class UI {
         this.setSelected(null);
         if (command.type === 'swap' && game.mode === 'time') this.startTimer();
         this.persist();
+        this.race?.changed(); // オンライン：記録を送る（手数を使い切っていれば確定する）
         this.updateActions();
         if (quiet) {
             this.paint(game.tiles, game.specials);
@@ -373,7 +409,7 @@ export default class UI {
         this.updateActions();
         if (game.over) this.finish();
         else {
-            if (game.target !== null && !this.session.reached && isCleared(game)) {
+            if (game.target !== null && !this.session.online && !this.session.reached && isCleared(game)) {
                 this.session.reached = true;
                 this.toast('目標達成！ここからは高得点をめざそう', 3000);
             }
@@ -489,7 +525,7 @@ export default class UI {
     // 入れ替えを試す（a と b は隣り合うマス）
     trySwap(a, b) {
         const game = this.game;
-        if (!game || game.over || this.busy || this.timeUp()) return;
+        if (!game || game.over || this.busy || this.timeUp() || this.raceLocked) return;
         this.clearHint();
         if (!isLegalSwap(game, a, b)) {
             this.bump(a, b);
@@ -507,7 +543,7 @@ export default class UI {
     // 和菓子を1つ押した（選ぶ・選びなおす・隣なら入れ替える）
     onTap(cell) {
         const game = this.game;
-        if (!game || game.over || this.busy || this.timeUp() || !(game.tiles[cell] >= 0)) return;
+        if (!game || game.over || this.busy || this.timeUp() || this.raceLocked || !(game.tiles[cell] >= 0)) return;
         this.clearHint();
         const first = this.selected;
         if (first === null) {
@@ -544,7 +580,7 @@ export default class UI {
 
     showHint() {
         const game = this.game;
-        if (!game || game.over || this.busy || this.timeUp()) return;
+        if (!game || game.over || this.busy || this.timeUp() || this.isOnline) return;
         this.clearHint();
         const hint = suggest(game);
         if (!hint.command) return;
@@ -567,6 +603,13 @@ export default class UI {
         const game = this.game;
         this.stopTimer();
         s.done = true;
+        // オンライン：結果は対戦の終わりに順位の窓で出す（記録・成績には数えない）
+        if (s.online) {
+            music.play('notify');
+            this.updateActions();
+            this.toast('終了！ ほかの人を待っています');
+            return;
+        }
         const cleared = isCleared(game);
         const result = { mode: game.mode, score: game.score, cleared, maxChain: game.maxChain, hints: s.hints };
         let best = {};
@@ -658,7 +701,7 @@ export default class UI {
         els.start.addEventListener('click', () => this.startFree());
         els.resume.addEventListener('click', () => this.resumeFree());
         els.daily.addEventListener('click', () => this.startDaily());
-        $('home').addEventListener('click', () => this.showTitle());
+        $('home').addEventListener('click', () => (this.isOnline && this.onlineLeave ? this.onlineLeave() : this.showTitle()));
         $('open-help-title').addEventListener('click', () => els.help.showModal());
         $('open-help-game').addEventListener('click', () => els.help.showModal());
         document.querySelectorAll('dialog .close').forEach(button => button.addEventListener('click', () => button.closest('dialog').close()));
