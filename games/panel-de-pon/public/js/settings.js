@@ -1,3 +1,5 @@
+import { createNormalizeLevel } from './cpu-levels.js';
+
 // 設定（難易度・サウンド）
 // サウンドは BGM と効果音をまとめて ON/OFF する。保存は今までどおり sound（効果音）と bgm の2つに同じ値を入れる
 export const SETTING_OPTIONS = [
@@ -26,7 +28,7 @@ export const DEFAULT_SETTINGS = { difficulty: 'normal', sound: 'on', bgm: 'on' }
 // 旧い難易度・強さの id（保存した設定）を今の3段階（easy・normal・strong）に読み替える。知らない id は ふつう
 const LEGACY_LEVELS = { practice: 'easy', hard: 'strong', expert: 'strong', master: 'strong' };
 export const LEVEL_IDS = ['easy', 'normal', 'strong'];
-export const normalizeLevel = (id) => (LEVEL_IDS.includes(id) ? id : (Object.hasOwn(LEGACY_LEVELS, id) ? LEGACY_LEVELS[id] : 'normal'));
+export const normalizeLevel = createNormalizeLevel({ aliases: LEGACY_LEVELS });
 
 const STORAGE_KEY = 'panel-de-pon-settings';
 
