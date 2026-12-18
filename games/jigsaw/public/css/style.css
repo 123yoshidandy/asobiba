@@ -211,6 +211,9 @@ button, input { font: inherit; color: inherit; -webkit-tap-highlight-color: tran
 
 /* ---- ゲーム画面 ---- */
 
+/* オンラインの残り時間と全員のはめた数（中身は solo-race-kit の RaceHud。オフラインでは空で隠れる） */
+.race-hud { flex: none; padding: 0 8px 4px; --sr-accent: var(--accent); --sr-chip: var(--panel); }
+.race-hud:not(:has(.solo-race-hud:not([hidden]))) { display: none; }
 #screen-game:not([hidden]) { position: relative; display: flex; flex-direction: column; }
 .topbar { display: flex; align-items: center; gap: 6px; flex: none; padding: 6px 8px 2px; }
 .info { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; line-height: 1.25; }

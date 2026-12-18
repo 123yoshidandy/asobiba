@@ -18,7 +18,10 @@
       "パズル"
     ],
     "players": [
-      1
+      1,
+      2,
+      3,
+      4
     ],
     "minutes": [
       5,
@@ -28,9 +31,7 @@
   },
   "standards": {
     "skip": {
-      "cpu": "1人で絵を完成させるパズルで、競う相手がいない（CPU の相手は要らない）。代わりに、はめるべきピースを示すヒント（hint.js の suggest）を持つ",
-      "game-definition": "1人用で、部屋を作って対戦する場面がない",
-      "online": "1人用で、オンライン対戦はない（成績を送るために、netplay-kit の画面側の写しだけを持つ）"
+      "cpu": "1人で絵を完成させるパズルで、ローカルに CPU の相手はいない（オンラインの CPU は solo-race-kit が始めに結果の進みを決める。race-adapter.js の cpu）。代わりに、はめるべきピースを示すヒント（hint.js の suggest）を持つ"
     }
   },
   "dependencies": {
