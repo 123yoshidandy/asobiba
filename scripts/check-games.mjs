@@ -10,8 +10,9 @@
 //   公開（pages.yml）では --skip-standards を付けて、この確認だけを省く（標準の欠けで公開を止めない）
 // 使い方: node scripts/check-games.mjs [--skip-standards]
 import { readdirSync, readFileSync, existsSync } from 'node:fs';
-import { join, dirname, relative } from 'node:path';
+import { join, dirname, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import vm from 'node:vm';
 import { listGames } from './lib/games.mjs';
 import { gameMetadata } from './portal/metadata.mjs';
 import * as sound from '../packages/sound/scripts/sync.mjs';
@@ -45,18 +46,37 @@ const COPIED_PARTS = [
 ];
 
 // 部品の写しの先頭の1行（各部品の sync が付ける）：「// packages/<部品> <版> からコピーしたファイル。…」
-const COPIED_HEADER = /^\/\/ packages\/([\w-]+) \S+ からコピーしたファイル/;
+// netplay-kit だけは「packages/」が付かない：「// netplay-kit <版>（<commit>）からコピーしたファイル。…」
+export const COPIED_HEADER = /^\/\/ (?:packages\/)?([\w-]+) \S+?\s?からコピーしたファイル/;
 
 // netplay/ は netplay-kit のクライアントの写し。使い方の例に、ほかのゲームの保存の名前が書いてあるので読まない
-const SKIP_DIRS = ['node_modules', 'netplay'];
+// （保存の名前の検査では読まない。コピーした印の検査では、netplay/ の下も読む）
+const NETPLAY_DIR = 'netplay';
 
-const listFiles = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+const listFiles = (dir, skipDirs = ['node_modules', NETPLAY_DIR]) => readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const path = join(dir, entry.name);
-    if (entry.isDirectory()) return SKIP_DIRS.includes(entry.name) ? [] : listFiles(path);
+    if (entry.isDirectory()) return skipDirs.includes(entry.name) ? [] : listFiles(path, skipDirs);
     return /\.(m?js|html)$/.test(entry.name) ? [path] : [];
 });
 
 export { listGames };
+
+// sw.js を、service worker と同じように（importScripts で sw-core.js などを同じ場所に読み込んで）評価して、構文エラー・二重宣言（const の再宣言）を見つける。
+// ここでは動かさない（イベントの登録だけで、中身は走らない）。問題がなければ null、あれば理由の文字列
+export const serviceWorkerSyntaxProblem = (publicDir) => {
+    const context = vm.createContext({});
+    const load = (file) => vm.runInContext(readFileSync(join(publicDir, file), 'utf8'), context, { filename: file });
+    Object.assign(context, {
+        self: { addEventListener: () => {}, skipWaiting: () => {}, clients: { claim: () => {} } },
+        importScripts: (...files) => files.forEach(load)
+    });
+    try {
+        load('sw.js');
+        return null;
+    } catch (error) {
+        return `${error?.name ?? 'Error'}: ${error?.message ?? error}`;
+    }
+};
 
 // 決まりに反する点を、1行ずつの文の配列で返す（空なら問題なし）
 export function checkGames(gamesDir, games = listGames(gamesDir), { standards = true } = {}) {
@@ -89,18 +109,22 @@ export function checkGames(gamesDir, games = listGames(gamesDir), { standards = 
             if (/caches\.delete/.test(sw) && !/key\.startsWith\(CACHE_PREFIX\)/.test(sw)) {
                 errors.push(`${game}: sw.js が、ほかのゲームのキャッシュまで消すおそれがある`);
             }
+            // sw.js と importScripts で読む本体が、構文エラー・二重宣言なく読み込めること（失敗すると service worker が入らず、オフラインで開けない）
+            const syntaxProblem = serviceWorkerSyntaxProblem(publicDir);
+            if (syntaxProblem) errors.push(`${game}: sw.js が service worker として読み込めない（${syntaxProblem}）`);
             // 先読みの一覧が public/ の実際のファイルと合っていること（足りないと、オンライン対戦の画面などがオフラインで開けない。余計だと、install が失敗する）
             for (const problem of precacheProblems(publicDir)) errors.push(`${game}: ${problem}。node packages/pwa/tools/precache.mjs games/${game} で作り直す`);
         }
         // 保存の名前は「頭.残り」の形で書く決まり。頭を集めて、ほかのゲームと重ならないかを見る
         // あわせて、先頭に「packages/<部品> からコピーしたファイル」の印があるのに、その部品の lock がないものは誤り（手で写すと、以後の部品の直しから外れる）
-        for (const file of listFiles(publicDir)) {
+        for (const file of listFiles(publicDir, ['node_modules'])) {
             const text = readFileSync(file, 'utf8');
             const copiedFrom = COPIED_HEADER.exec(text.slice(0, 200))?.[1];
             const part = COPIED_PARTS.find(({ pkg }) => pkg === copiedFrom);
             if (part && !existsSync(join(gamesDir, game, part.sync.LOCK_FILE))) {
                 errors.push(`${game}: ${relative(join(gamesDir, game), file)} は packages/${part.pkg} からコピーした印があるのに、${part.sync.LOCK_FILE} がない。node packages/${part.pkg}/scripts/sync.mjs ${game} で同期する`);
             }
+            if (relative(publicDir, file).split(sep).includes(NETPLAY_DIR)) continue;
             for (const prefix of storagePrefixes(text)) claim('storage', prefix, game);
         }
     }

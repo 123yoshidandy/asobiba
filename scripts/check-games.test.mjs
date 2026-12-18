@@ -6,7 +6,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { checkGames } from './check-games.mjs';
+import { checkGames, serviceWorkerSyntaxProblem, COPIED_HEADER } from './check-games.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -85,6 +85,44 @@ test('コピーした印のある写しに、その部品の lock がないと�
         // lock があれば、この検査は通る（写しが元と同じかは別の検査）
         writeFileSync(join(dir, 'g/random.lock.json'), JSON.stringify({ version: '1.0.0', commit: 'x', dir: 'public/js', files: {} }));
         assert.deepEqual(run(), []);
+    } finally {
+        rmSync(dir, { recursive: true, force: true });
+    }
+});
+
+// netplay-kit の写しは、先頭が「// netplay-kit <版>（<commit>）からコピーしたファイル」（packages/ が付かない）で、置き場は js/netplay/
+test('netplay-kit のコピーした印のある写しに、netplay-kit.lock.json がないと、エラーにする', () => {
+    const header = '// netplay-kit 1.23.2（a646ae32）からコピーしたファイル。ここでは直さず、netplay-kit で直してから同期する';
+    assert.equal(COPIED_HEADER.exec(header)?.[1], 'netplay-kit');
+    assert.equal(COPIED_HEADER.exec('// packages/random 1.0.0 からコピーしたファイル。')?.[1], 'random');
+    const dir = mkdtempSync(join(tmpdir(), 'check-games-netplay-'));
+    try {
+        mkdirSync(join(dir, 'g/public/js/netplay'), { recursive: true });
+        writeFileSync(join(dir, 'g/package.json'), '{"name":"g"}');
+        writeFileSync(join(dir, 'g/public/js/netplay/netplay-client.js'), `${header}\nexport {};\n`);
+        const run = () => checkGames(dir, ['g'], { standards: false }).filter((error) => error.includes('からコピーした印'));
+        const errors = run();
+        assert.equal(errors.length, 1, errors.join('\n'));
+        assert.ok(errors[0].includes('netplay-client.js') && errors[0].includes('netplay-kit.lock.json'), errors[0]);
+        writeFileSync(join(dir, 'g/netplay-kit.lock.json'), JSON.stringify({ version: '1.23.2', commit: 'x', clientDir: 'public/js/netplay', files: {} }));
+        assert.deepEqual(run(), []);
+    } finally {
+        rmSync(dir, { recursive: true, force: true });
+    }
+});
+
+// 構文エラー・二重宣言で service worker が入らない不具合（fillomino の CACHE_PREFIX）を見つける
+test('sw.js の構文エラー・sw-core.js との二重宣言を、エラーにする', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'check-games-sw-'));
+    try {
+        writeFileSync(join(dir, 'sw-core.js'), "const CACHE_PREFIX = CACHE.replace(/\\d+$/, '');\nself.addEventListener('install', () => {});\n");
+        const base = "const CACHE = 'g-v1';\nconst PRECACHE = [];\n";
+        writeFileSync(join(dir, 'sw.js'), `${base}importScripts('sw-core.js');\n`);
+        assert.equal(serviceWorkerSyntaxProblem(dir), null);
+        writeFileSync(join(dir, 'sw.js'), `${base}const CACHE_PREFIX = CACHE;\nimportScripts('sw-core.js');\n`);
+        assert.match(serviceWorkerSyntaxProblem(dir), /CACHE_PREFIX/, '二重宣言');
+        writeFileSync(join(dir, 'sw.js'), `${base}const = ;\n`);
+        assert.match(serviceWorkerSyntaxProblem(dir), /SyntaxError/, '構文エラー');
     } finally {
         rmSync(dir, { recursive: true, force: true });
     }
