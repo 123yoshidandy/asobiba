@@ -247,16 +247,15 @@ function renderTable(view, fresh) {
         const under = pile.count > 1 ? `<div class="card under">${cardSvg(top)}</div>` : '';
         const next = view.phase === 'play' && index === view.pileIndex ? ' next' : '';
         return `<div class="seat${next}" data-pile="${index}">
-            <div class="seat-head"><span class="seat-name">配置${index + 1}</span></div>
             <div class="slot">${under}${card}</div>
         </div>`;
     }).join('');
 }
 
-// 誰が何枚もらっているか（各配置の枚数は表示しない）
+// 誰が何枚もらっているか（ボーナス点があれば +点）。各配置の枚数は表示しない
 function renderPlayers(view) {
     $('#players').innerHTML = view.players.map(player => (
-        `<span class="player-chip" data-seat="${player.seat}"><span class="player-name">${escapeHtml(player.name)}</span><span class="player-count">${player.cards}枚</span></span>`
+        `<span class="player-chip" data-seat="${player.seat}"><span class="player-name">${escapeHtml(player.name)}</span><span class="player-count">${player.cards}枚${player.points ? `<span class="player-points"> +${player.points}点</span>` : ''}</span></span>`
     )).join('');
 }
 
@@ -282,7 +281,7 @@ function fitTable(count) {
     const height = wrap.clientHeight - 4;
     if (width <= 0 || height <= 0) return;
     const gap = width < 520 ? 8 : 12;
-    const head = 25;
+    const head = 0;
     let best = { cols: 2, cw: 0 };
     for (let cols = 2; cols <= Math.min(count, 6); cols++) {
         const rows = Math.ceil(count / cols);
@@ -318,7 +317,7 @@ function animate(events, before, view) {
             showBanner(`${me ? humanName() : name}：ベル！ ${event.fruits.map(fruit => FRUIT_NAMES[fruit]).join('・')}が5つ　+${event.gained}枚`, false);
             if (!reducedMotion() && target) [...before.values()].forEach((from, i) => fly(from, target, i));
         } else {
-            showBanner(`${me ? humanName() : name}：まちがい　場の札${event.paid}枚を渡す`, true);
+            showBanner(`${me ? humanName() : name}：まちがい　ほかの人に +1 点`, true);
         }
         if (me || !app.controller?.isOnline) ringBell();
     }
@@ -473,12 +472,12 @@ function showResult() {
     else title = `${winners.map(seat => view.players[seat].name).join('・')}の勝ち`;
     if (app.controller?.isReplay) title = `リプレイ：${title}`;
     $('#result-title').textContent = title;
-    const why = { deck: '山札がなくなりました。もらった枚数の多い人の勝ち' }[reason] ?? '';
+    const why = { deck: '山札がなくなりました。もらった枚数 + ボーナス点の合計が多い人の勝ち' }[reason] ?? '';
     $('#result-sub').textContent = why;
     $('#result-body').innerHTML = standings.map(entry => {
         const player = view.players[entry.seat];
         const classes = entry.seat === view.viewer ? 'me' : '';
-        return `<tr class="${classes}"><td>${entry.rank}</td><td>${escapeHtml(player.name)}</td><td>${entry.bells}</td><td>${entry.misses}</td><td class="total">${entry.cards}</td></tr>`;
+        return `<tr class="${classes}"><td>${entry.rank}</td><td>${escapeHtml(player.name)}</td><td>${entry.bells}</td><td>${entry.misses}</td><td>${entry.cards}</td><td>${entry.points}</td><td class="total">${entry.score}</td></tr>`;
     }).join('');
     $('#replay').hidden = Boolean(app.controller?.isOnline);
     $('#again').textContent = app.controller?.isOnline ? '再戦' : 'もう一度';

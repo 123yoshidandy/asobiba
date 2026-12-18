@@ -92,35 +92,32 @@ describe('ゲームの進み方', () => {
         expect(game.players[0].cards).toBe(0);
     });
 
-    it('5つでないのに鳴らすと、場の札から新しくめくられた順に、ほかの全員に1枚ずつ渡し、少しの間は鳴らせない', () => {
+    it('5つでないのに鳴らすと、札は配らず、ほかの全員に +1 点。鳴らした人は減らず、少しの間は鳴らせない', () => {
         const game = versus(5, { cpus: 3 });
         setPiles(game, [[card(0, 4)], [card(1, 2)], [card(2, 1), card(3, 1)]]);
         game.pileIndex = 3;
         expect(game.applyCommand(0, { type: 'ring', t: 300 })).toBe(true);
-        // 新しい順：配置3の上（プラム）→ 配置3の下（ライム）→ 配置2（バナナ）。席1・2・3へ
-        expect(game.players.map(p => p.cards)).toEqual([0, 1, 1, 1]);
-        expect(game.piles.map(pile => pile.length)).toEqual([1, 0, 0, 0, 0, 0]);
+        expect(game.players.map(p => p.points)).toEqual([0, 1, 1, 1]);
+        expect(game.players.map(p => p.cards)).toEqual([0, 0, 0, 0]);
+        expect(game.piles.map(pile => pile.length)).toEqual([1, 1, 2, 0, 0, 0]);
         expect(game.players[0]).toMatchObject({ misses: 1, lockUntil: 300 + WRONG_LOCK_MS });
         const before = snapshot(game);
         expect(game.applyCommand(0, { type: 'ring', t: 300 + WRONG_LOCK_MS - 1 })).toBe(false);
         expect(snapshot(game)).toBe(before);
-        expect(game.events.at(-1)).toMatchObject({ type: 'ring', seat: 0, ok: false, paid: 3 });
+        expect(game.events.at(-1)).toMatchObject({ type: 'ring', seat: 0, ok: false, given: 3 });
         expect(totalCards(game)).toBe(DECK_SIZE);
     });
 
-    it('場の札が足りないときのまちがいは、渡せる分だけ。場が空なら誰にも渡さない（鳴らした人のカードは減らない）', () => {
+    it('場が空でもお手つきは、ほかの全員に +1 点（点は積み重なり、鳴らした人の点は減らない）', () => {
         const game = versus(5, { cpus: 3 });
-        setPiles(game, [[card(0, 4)]]);
         game.applyCommand(0, { type: 'ring', t: 300 });
-        expect(game.players.map(p => p.cards)).toEqual([0, 1, 0, 0]);
-        expect(game.events.at(-1)).toMatchObject({ ok: false, paid: 1 });
         game.applyCommand(1, { type: 'ring', t: 400 });
-        expect(game.events.at(-1)).toMatchObject({ ok: false, paid: 0 });
-        expect(game.players.map(p => p.cards)).toEqual([0, 1, 0, 0]);
+        expect(game.players.map(p => p.points)).toEqual([1, 1, 2, 2]);
+        expect(game.events.at(-1)).toMatchObject({ ok: false, given: 3 });
         expect(totalCards(game)).toBe(DECK_SIZE);
     });
 
-    it('見ていた場から変わっていて今は5つでないベルは、渡さずに断る。今も5つなら当たり', () => {
+    it('見ていた場から変わっていて今は5つでないベルは、点を入れずに断る。今も5つなら当たり', () => {
         const game = versus(6);
         setPiles(game, [[card(0, 4)]]);
         const before = snapshot(game);
@@ -142,7 +139,7 @@ describe('ゲームの進み方', () => {
         expect(game.lastError).toBe('間に合いませんでした');
         expect(snapshot(game)).toBe(before);
         expect(game.players[0].misses).toBe(0);
-        // ポーズが終わったあとのベルは、通常のお手つき（場が空なら渡すものはないが、ミスは数える）
+        // ポーズが終わったあとのベルは、通常のお手つき（ミスも数え、ほかの人に点が入る）
         expect(game.applyCommand(0, { type: 'ring', version: game.tableVersion, t: 100 + BELL_PAUSE_MS })).toBe(true);
         expect(game.players[0].misses).toBe(1);
     });
@@ -157,11 +154,13 @@ describe('ゲームの進み方', () => {
         expect(game.applyCommand(0, { type: 'ring', t: 100 + WRONG_LOCK_MS })).toBe(true);
     });
 
-    it('山札がなくなったあと、次のめくりの時刻に終わる。もらった枚数の多い人の勝ちで、同じ枚数は同じ順位', () => {
+    it('山札がなくなったあと、次のめくりの時刻に終わる。もらった枚数 + ボーナス点の合計が多い人の勝ちで、同じ合計は同じ順位', () => {
         const game = versus(9, { cpus: 2 });
         game.stock.splice(0);
         game.players[0].cards = 20;
         game.players[1].cards = 20;
+        game.players[1].cards = 19;
+        game.players[1].points = 1;
         game.players[2].cards = 10;
         expect(game.isOver).toBe(false);
         expect(game.flipDue()).toBe(SPEEDS.normal);
@@ -169,7 +168,7 @@ describe('ゲームの進み方', () => {
         expect(game.isOver).toBe(true);
         expect(game.result.reason).toBe('deck');
         expect(game.result.winners).toEqual([0, 1]);
-        expect(game.result.standings.map(s => [s.seat, s.rank, s.cards])).toEqual([[0, 1, 20], [1, 1, 20], [2, 3, 10]]);
+        expect(game.result.standings.map(s => [s.seat, s.rank, s.score])).toEqual([[0, 1, 20], [1, 1, 20], [2, 3, 10]]);
         expect(game.applyCommand(0, { type: 'ring', t: 99999 })).toBe(false);
     });
 

@@ -5,8 +5,8 @@
  * 全員で共通の山札から、時間でひとりでに1枚ずつ表にして、場の 6 つの配置に順番に重ねていく（めくる間隔は速さの設定。ベルのあとは少し待つ）
  * 配置は人数によらず全部で6つで、誰のものでもない。6 つの配置の一番上のカードを見て、どれかの果物がちょうど5つなら、
  * ベルを先に鳴らした人が、場にある札をすべてもらう（もらった枚数がそのまま持ち札）
- * 5つでないのに鳴らしたら、場の札から（新しくめくられた札から順に）ほかの全員に1枚ずつ渡す
- * 山札がなくなり、最後のカードのあとの間（めくる間隔）が過ぎたら終わり。もらった枚数の多い人の勝ち（場に残った札は誰のものでもない）
+ * 5つでないのに鳴らしたら、札は配らず、ほかの全員（鳴らしていない人）に +1 点（ボーナス点）が入る
+ * 山札がなくなり、最後のカードのあとの間（めくる間隔）が過ぎたら終わり。もらった枚数 + ボーナス点（合計）が多い人の勝ち（場に残った札は誰のものでもない）
  * 抜ける人はいない（持ち札がなくなっても続ける）
  *
  * 早さを競うゲームなので、操作には時刻 t（対戦の始まりからのミリ秒）が付く。時刻は記録に入り、記録から同じ展開を再現できる
@@ -35,6 +35,9 @@ export const normalizeLevel = createNormalizeLevel({ aliases: OLD_LEVELS });
 // めくる間隔（前のカードをめくってから、次をめくるまで。ローカルでもオンラインでも同じ）
 export const SPEEDS = { slow: 2000, normal: 1500, fast: 1000 };
 const LOG_LIMIT = 200;
+
+// 勝敗を決める合計（もらった枚数 + ボーナス点）
+export const score = player => player.cards + player.points;
 
 export const cardFruit = card => Math.floor(card / COUNTS.length);
 export const cardCount = card => COUNTS[card % COUNTS.length];
@@ -65,6 +68,7 @@ export default class Game {
             name: String(player.name ?? `P${seat + 1}`),
             isCPU: Boolean(player.isCPU),
             cards: 0,                     // もらった札の枚数（持ち札）
+            points: 0,                    // ほかの人のお手つきで入ったボーナス点（1回につき +1）
             bells: 0,
             misses: 0,
             lockUntil: 0,
@@ -200,30 +204,18 @@ export default class Game {
             return true;
         }
 
-        // まちがい：場の札から、新しくめくられた札から順に、ほかの全員に1枚ずつ渡す（場が足りなければ、渡せる分だけ）
+        // まちがい：札は配らず、ほかの全員（鳴らしていない人）に +1 点。鳴らした人の点は減らない
         player.misses += 1;
         player.lockUntil = t + WRONG_LOCK_MS;
-        let paid = 0;
-        for (let i = 1; i < this.players.length; i++) {
-            const pile = this.latestPile();
-            if (pile < 0) break;
-            this.piles[pile].pop();
-            this.players[(player.seat + i) % this.players.length].cards += 1;
-            paid += 1;
+        let given = 0;
+        for (const other of this.players) {
+            if (other.seat === player.seat) continue;
+            other.points += 1;
+            given += 1;
         }
-        if (paid > 0) this.tableChanged(t);
-        this.log(`${player.name}：まちがえてベル。場の札${paid}枚をほかの人に渡す`);
-        this.emit({ type: 'ring', seat: player.seat, ok: false, paid, t });
+        this.log(`${player.name}：まちがえてベル。ほかの人に +1 点`);
+        this.emit({ type: 'ring', seat: player.seat, ok: false, given, t });
         return true;
-    }
-
-    // 札が残っている配置のうち、一番新しくめくられたもの（なければ -1）
-    latestPile() {
-        for (let k = 1; k <= FIELD_PILES; k++) {
-            const index = (this.pileIndex - k + FIELD_PILES * 2) % FIELD_PILES;
-            if (this.piles[index].length > 0) return index;
-        }
-        return -1;
     }
 
     // ===== 進行 =====
@@ -233,21 +225,23 @@ export default class Game {
         this.changedAt = t;
     }
 
-    // 順位：もらった枚数の多い順（同じ枚数は同じ順位）
+    // 順位：合計（もらった枚数 + ボーナス点）の多い順（同じ合計は同じ順位）
     finish(t, reason) {
         this.phase = 'end';
         this.endT = t;
-        const order = [...this.players].sort((a, b) => b.cards - a.cards || a.seat - b.seat);
+        const order = [...this.players].sort((a, b) => score(b) - score(a) || a.seat - b.seat);
         const standings = order.map(player => ({
             seat: player.seat,
             cards: player.cards,
+            points: player.points,
+            score: score(player),
             bells: player.bells,
             misses: player.misses,
             rank: 0
         }));
         standings.forEach((entry, i) => {
             const previous = standings[i - 1];
-            entry.rank = previous && previous.cards === entry.cards ? previous.rank : i + 1;
+            entry.rank = previous && previous.score === entry.score ? previous.rank : i + 1;
         });
         this.result = {
             time: t,

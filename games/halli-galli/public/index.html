@@ -140,15 +140,15 @@
                 </ul>
                 <div data-pic="field"></div>
                 <ul>
-                    <li>5つのときに一番早くベルを鳴らすと、場にある札をすべてもらえます。もらった枚数がそのまま、あなたの持ち札です</li>
+                    <li>5つのときに一番早くベルを鳴らすと、場にある札をすべてもらえます。もらった枚数が、あなたの得点のもとになります</li>
                 </ul>
                 <div data-pic="bell"></div>
                 <ul>
-                    <li>5つでないのに鳴らすと、場の札から、ほかの全員に1枚ずつ渡ってしまいます（新しくめくられた札から）。しばらく鳴らせません</li>
+                    <li>5つでないのに鳴らす（お手つき）と、札は配られず、鳴らしていないほかの全員に +1 点が入ります。しばらく鳴らせません</li>
                 </ul>
                 <div data-pic="pay"></div>
                 <ul>
-                    <li>山札がなくなったら終わりです。もらった枚数が一番多い人の勝ち（場に残った札は誰のものでもありません）。抜ける人はいません</li>
+                    <li>山札がなくなったら終わりです。もらった枚数に、ボーナス点（ほかの人のお手つき1回につき +1）を足した合計が一番多い人の勝ち（場に残った札は誰のものでもありません）。抜ける人はいません</li>
                 </ul>
                 <h3>モード</h3>
                 <ul>
@@ -177,7 +177,7 @@
             <div class="dialog-head"><h2 id="result-title">結果</h2><button type="button" class="icon-button close" aria-label="盤面を見る" data-close>
                 <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
             <p id="result-sub" class="result-sub"></p>
-            <table class="result-table"><thead><tr><th></th><th>名前</th><th>ベル</th><th>ミス</th><th>カード</th></tr></thead><tbody id="result-body"></tbody></table>
+            <table class="result-table"><thead><tr><th></th><th>名前</th><th>ベル</th><th>ミス</th><th>カード</th><th>点</th><th>合計</th></tr></thead><tbody id="result-body"></tbody></table>
             <div class="buttons">
                 <button id="again" type="button" class="primary">もう一度</button>
                 <button id="replay" type="button" class="secondary">リプレイ</button>

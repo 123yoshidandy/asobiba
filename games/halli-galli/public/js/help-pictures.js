@@ -12,7 +12,7 @@ import { COUNTS, FRUIT_NAMES, FIELD_PILES, TARGET, fiveFruits, fruitTotals } fro
 const cardOf = (fruit, count) => fruit * COUNTS.length + COUNTS.indexOf(count);
 const card = (c, extra = '') => `<div class="card${extra ? ` ${extra}` : ''}">${cardSvg(c)}</div>`;
 // 画面の配置（renderTable）と同じ形。under：下に重なったカードがある
-const seat = (index, top, { under = false, hit = false } = {}) => `<div class="seat"><div class="seat-head"><span class="seat-name">配置${index + 1}</span></div><div class="slot">${under ? `<div class="card under">${cardSvg(top)}</div>` : ''}${card(top, hit ? 'pic-hit' : '')}</div></div>`;
+const seat = (index, top, { under = false, hit = false } = {}) => `<div class="seat"><div class="slot">${under ? `<div class="card under">${cardSvg(top)}</div>` : ''}${card(top, hit ? 'pic-hit' : '')}</div></div>`;
 const deck = (extra = '') => `<div class="card pic-deck${extra ? ` ${extra}` : ''}">${backSvg()}</div>`;
 const bell = () => `<div class="pic-bell">${bellSvg()}</div>`;
 const arrow = '<span class="pic-arrow" aria-hidden="true">→</span>';
@@ -37,11 +37,11 @@ const SCENES = {
         ])}`);
     },
 
-    // ベルが当たったら、場の札を全部もらう（もらった枚数が持ち札）
+    // ベルが当たったら、場の札を全部もらう（もらった枚数が得点のもと）
     bell: () => row(`${unit(bell(), `ちょうど${TARGET}つ`)}${arrow}${unit(`<div class="pic-pile">${card(cardOf(0, 2))}${card(cardOf(1, 3))}${card(cardOf(0, 3))}</div>`, '場の札全部')}${arrow}${unit(deck(), 'あなたの枚数に')}`),
 
-    // 5つでないのに鳴らしたら、場の札をほかの全員に1枚ずつ渡す
-    pay: () => row(`${unit(bell(), `${TARGET}つでない`)}<span class="pic-arrow ng" aria-hidden="true">✕</span>${caption(['場の札を、ほかの全員に', '1枚ずつ渡す'], 'fit')}<div class="pic-pays">${['A', 'B', 'C'].map(n => unit(deck('pic-small'), n)).join('')}</div>`)
+    // 5つでないのに鳴らしたら、ほかの全員に +1 点
+    pay: () => row(`${unit(bell(), `${TARGET}つでない`)}<span class="pic-arrow ng" aria-hidden="true">✕</span>${caption(['札は配らず、ほかの全員に', '+1 点'], 'fit')}<div class="pic-pays">${['A', 'B', 'C'].map(n => unit(deck('pic-small'), n)).join('')}</div>`)
 };
 
 export function renderHelpPictures(root = document) {

@@ -31,6 +31,7 @@ export function createGameView(game, viewer = null) {
             name: player.name,
             isCPU: player.isCPU,
             cards: player.cards,
+            points: player.points,
             bells: player.bells,
             misses: player.misses,
             lockUntil: player.lockUntil
