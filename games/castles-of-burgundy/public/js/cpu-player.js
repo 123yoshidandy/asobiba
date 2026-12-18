@@ -30,9 +30,9 @@ const cpuRandom = (game, seat) => createRandom((game.cpuSalt ^ Math.imul(game.co
 //   workerCost 労働者1つの費用、hold 保管場所に取るタイルの見積もりの掛け率、partial 地域を埋めかけた点の割合
 //   placeBonus 置く手の上乗せ、price 買う値段、workerBase 労働者を得る手の値、sellWait 1枚だけの商品を待つ分
 // つよい：タイルを多く取って多く置き（hold 大）、労働者を使うことをいとわず、労働者を得るだけの手を控える（対戦で比べて決めた）
-const TUNING = {
+export const TUNING = {
     normal: { workerCost: 0.9, hold: 0.75, partial: 0.25, placeBonus: 2, price: 2.6, workerBase: 1.2, sellWait: 1 },
-    strong: { workerCost: 1.3, hold: 1.0, partial: 0.25, placeBonus: 2, price: 2.6, workerBase: 0.6, sellWait: 1 }
+    strong: { workerCost: 2.5, hold: 1.0, partial: 0.25, placeBonus: 2, price: 2.6, workerBase: 0.6, sellWait: 1 }
 };
 let T = TUNING.normal;
 const KNOWLEDGE_VALUE = { 1: 1.5, 2: 2, 3: 3, 4: 2.5, 5: 2, 6: 2.5, 7: 3, 8: 3, 9: 2.5, 10: 2.5, 11: 2.5, 12: 3, 13: 2.5, 14: 3, 15: 6, 24: 6, 25: 6, 26: 4 };
