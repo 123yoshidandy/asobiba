@@ -3,6 +3,7 @@
  */
 
 import UI from './ui.js';
+import { setupOnline } from './online.js';
 import { solve } from './solver.js';
 import { preventZoom, registerServiceWorker } from './pwa.mjs';
 
@@ -11,6 +12,10 @@ preventZoom();
 
 const ui = new UI();
 ui.showTitle();
+
+// オンライン（同じ配牌で競う）。入口とロビーは共通の NetplayLobby。招待URL・前回の部屋があれば入る
+//   __app.online：NetplayLobby（mode・controller。scripts/online-e2e.mjs が使う）
+ui.online = setupOnline(ui);
 
 // 確かめるときに、ページの外から状態を見られるようにする（debugSolve は、ソルバーの手順で取りきるまで進める）
 window.__app = ui;
