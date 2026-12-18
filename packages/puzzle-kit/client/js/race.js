@@ -64,6 +64,55 @@ export function scheduleCpu(game, seat, random, from) {
     times.forEach((at, i) => { player.solvedAt[first + i] = at; });
 }
 
+// ---------- 端末から届く盤面の検査 ----------
+// 種類ごとの状態の形は決まっていない（JSON にできる値）ので、何も書いていない状態（initialState）と見比べて、
+// 型・キー・（空でない）配列の長さが合い、葉が「有限の数・真偽値・null・短い安全な文字列」だけのものを、この問題の状態として受ける。
+// 観戦する端末は、受け取った状態を描くので、HTML に使える文字（< > & " '）を含む値や、形の違う値は配らない
+const SAFE_TEXT = /^[\w.,:;#+\- ]{0,64}$/;
+const SAFE_KEY = /^[\w-]{1,32}$/;
+const MAX_DEPTH = 8;
+const isPlain = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
+
+function anySafe(value, depth) {
+    if (depth > MAX_DEPTH) return false;
+    if (value === null || typeof value === 'boolean') return true;
+    if (typeof value === 'number') return Number.isFinite(value);
+    if (typeof value === 'string') return SAFE_TEXT.test(value);
+    if (Array.isArray(value)) return value.every(item => anySafe(item, depth + 1));
+    if (isPlain(value)) return Object.keys(value).every(key => SAFE_KEY.test(key) && anySafe(value[key], depth + 1));
+    return false;
+}
+
+export function stateFits(initial, state, depth = 0) {
+    if (depth > MAX_DEPTH) return false;
+    if (initial === null || initial === undefined) return anySafe(state, depth);
+    if (typeof initial === 'number') return typeof state === 'number' && Number.isFinite(state);
+    if (typeof initial === 'boolean') return typeof state === 'boolean';
+    if (typeof initial === 'string') return typeof state === 'string' && SAFE_TEXT.test(state);
+    if (Array.isArray(initial)) {
+        if (!Array.isArray(state)) return false;
+        if (initial.length > 0 && state.length !== initial.length) return false;
+        return state.every((item, i) => stateFits(initial[i], item, depth + 1));
+    }
+    if (isPlain(initial)) {
+        if (!isPlain(state)) return false;
+        const keys = Object.keys(initial);
+        if (keys.length > 0 && (Object.keys(state).length !== keys.length || keys.some(key => !(key in state)))) return false;
+        return Object.keys(state).every(key => SAFE_KEY.test(key) && stateFits(initial[key], state[key], depth + 1));
+    }
+    return false;
+}
+
+const initialStates = new WeakMap();
+function fitsPuzzle(entry, state) {
+    try {
+        if (!initialStates.has(entry)) initialStates.set(entry, getType(entry.type).initialState(entry.puzzle));
+        return stateFits(initialStates.get(entry), state);
+    } catch {
+        return false;
+    }
+}
+
 export const nextIndex = (player) => player.solvedAt.findIndex(at => at === null);
 export const isFinished = (player) => nextIndex(player) < 0;
 export const totalOf = (player) => (isFinished(player) ? player.solvedAt[player.solvedAt.length - 1] + player.penaltyMs : null);
@@ -82,7 +131,7 @@ export function applyRaceCommand(game, seat, command, now) {
     if (command.type === 'submit') {
         let solved = false;
         try {
-            solved = getType(entry.type).check(entry.puzzle, command.state).solved === true;
+            solved = fitsPuzzle(entry, command.state) && getType(entry.type).check(entry.puzzle, command.state).solved === true;
         } catch {
             solved = false;
         }
@@ -99,7 +148,7 @@ export function applyRaceCommand(game, seat, command, now) {
         game.commands.push({ seat, command: { type: 'submit', index, state: command.state }, at });
     } else if (command.type === 'progress') {
         // 解いている途中の盤面。観戦のためだけに覚える（操作の記録には残さず、時間や順位にも関わらない）
-        if (!command.state || typeof command.state !== 'object') return { ok: false, error: '盤面が正しくありません' };
+        if (!fitsPuzzle(entry, command.state)) return { ok: false, error: '盤面が正しくありません' };
         player.live = { index, state: command.state };
         return { ok: true };
     } else if (command.type === 'hint') {

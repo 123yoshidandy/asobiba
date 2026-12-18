@@ -358,6 +358,47 @@ export function testRace({ definition, type, race, session }) {
             expect(clients[0].last('state').view.live[1]).toBeNull();
         });
 
+        it('形の合わない盤面・HTML を含む盤面は、progress で配らず、submit ではまちがいとして数える', async () => {
+            const { clients } = await startRace();
+            const view = clients[0].last('state').view;
+            const initial = initialFor(view, 0);
+            const answer = answerFor(view, 0);
+            const evil = (state) => {
+                // 葉の値を、HTML を含む文字列に差し替えた状態（形は同じ）と、キーを足した状態
+                const swap = (v) => (Array.isArray(v) ? v.map(swap) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, swap(x)])) : '<img src=x onerror=alert(1)>');
+                const html = '<img src=x onerror=alert(1)>';
+                const keyed = Object.keys(state).flatMap(key => [{ ...state, [key]: html }, { ...state, [key]: [html] }, { ...state, [key]: { length: html } }]);
+                return [swap(state), { ...state, extra: 1 }, { ...state, '<b>': 1 }, ...keyed].filter(candidate => JSON.stringify(candidate) !== JSON.stringify(state));
+            };
+            for (const state of [...evil(initial), null, 'x', 5, [], { cells: 'x' }, { moves: { length: '<b>' } }]) {
+                await clients[1].send('command', { command: { type: 'progress', index: 0, state } });
+            }
+            for (let i = 0; i < view.puzzles.length; i++) await clients[0].send('command', { command: { type: 'submit', index: i, state: answerFor(view, i) } });
+            expect(clients[0].last('state').view.live[1]).toBeNull();
+            await clients[1].send('command', { command: { type: 'progress', index: 0, state: initial } });
+            expect(clients[0].last('state').view.live[1]).toEqual({ index: 0, state: initial });
+            for (const state of evil(answer)) await clients[1].send('command', { command: { type: 'submit', index: 0, state } });
+            const player = clients[0].last('state').view.players[1];
+            expect(player.solvedAt[0]).toBeNull();
+            expect(player.wrong).toBe(evil(answer).length);
+            expect(JSON.stringify(clients[0].last('state').view)).not.toContain('onerror');
+        });
+
+        it('この種類の、解いている途中の状態（答え・でたらめな入力を重ねた状態）は、盤面の形の検査を通る', () => {
+            const random = createRandom(7);
+            for (const difficulty of DIFFICULTY_IDS) {
+                const puzzle = type.generate(1 + DIFFICULTY_IDS.indexOf(difficulty), difficulty);
+                const initial = type.initialState(puzzle);
+                expect(race.stateFits(initial, initial)).toBe(true);
+                expect(race.stateFits(initial, type.solve(puzzle, 1).solution)).toBe(true);
+                let state = initial;
+                for (let i = 0; i < 60; i++) {
+                    state = type.applyInput(puzzle, state, type.randomInput(puzzle, state, random));
+                    expect(race.stateFits(initial, state), JSON.stringify(state)).toBe(true);
+                }
+            }
+        });
+
         it('まちがった盤面は加算になり、ヒントも加算になる。今の問題でない番号は断る', async () => {
             const { clients } = await startRace();
             const view = clients[0].last('state').view;
