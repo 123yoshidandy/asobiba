@@ -87,9 +87,11 @@ mkdirSync(join(site, PORTAL_DIR));
 for (const file of readdirSync(join(root, 'scripts', 'portal')).filter((name) => name.endsWith('.js') && name !== 'links.js')) cpSync(join(root, 'scripts', 'portal', file), join(site, PORTAL_DIR, file));
 // ログインと「自分の記録」は、ゲームと同じ netplay-kit の画面側の部品を使う（docs/user-stats.md）
 // user-stats.js は netplay-client.mjs（→ netplay-client.js）を import するので、3つとも横に置く（足し忘れると、設定の歯車・ログイン・記録の JS が読めず、ボタンが効かない）
+// 要望のダイアログ（a.feedback-link を押すと、画面を移らずに ../feedback/?embed=1 を開く。ゲームと同じ packages/pwa の pwa.js。#127）
+cpSync(join(root, 'packages', 'pwa', 'src', 'pwa.js'), join(site, PORTAL_DIR, 'pwa.js'));
 for (const file of ['user-stats.js', 'netplay-client.mjs', 'netplay-client.js']) cpSync(join(root, 'packages', 'netplay-kit', 'client', file), join(site, PORTAL_DIR, file));
 
-// 追加日（git の履歴から作った scripts/portal/added.json。ビルドでは git を呼ばない。ないゲームは新着にならず、新着順の最後）
+// 追加日（git の履歴から作った scripts/portal/added.json。ビルドでは git を呼ばない。ないゲームは新着順の最後。「新着」の印は出さない（#128））
 const added = loadAdded();
 const cards = entries.map(({ game, name, shortName, icon, color, players, original, aliases, genres, minutes, weight, online }) => {
     // 名前・短い名前・原題・読み・フォルダ名を、区切り文字でつないで1つにする（語をまたいで当たらないように）
@@ -99,7 +101,6 @@ const cards = entries.map(({ game, name, shortName, icon, color, players, origin
     return `            <li data-game="${escapeHtml(game)}" data-search="${escapeHtml(search)}" data-name="${escapeHtml(names)}" data-keywords="${escapeHtml(keywords)}" data-players="${players.join(' ')}" data-genres="${escapeHtml(genres.join('|'))}" data-minutes="${minutes ? minutes.join(' ') : ''}" data-weight="${weight ?? ''}" data-added="${added[game] ?? ''}"><a href="${game}/" style="--color: ${escapeHtml(color)}">
                 ${icon ? `<img src="${escapeHtml(icon)}" alt="" width="72" height="72" loading="lazy">` : ''}
                 <span class="name">${escapeHtml(name)}</span>
-                <span class="new" hidden>新着</span>
                 <span class="mine" hidden></span>
             </a><button type="button" class="fav" data-fav="${escapeHtml(game)}" aria-pressed="false" aria-label="${escapeHtml(name)} をお気に入りにする" hidden>☆</button></li>`;
 }).join('\n');
@@ -239,8 +240,6 @@ writeFileSync(join(site, 'index.html'), `<!DOCTYPE html>
         .shelf-list { list-style: none; margin: 0; padding: 2px 2px 10px; display: flex; gap: 12px; overflow-x: auto; }
         .shelf-list li { flex: 0 0 140px; position: relative; }
         .name { font-size: 0.85rem; text-align: center; line-height: 1.35; overflow-wrap: anywhere; }
-        .new { position: absolute; top: 8px; left: 8px; font-size: 0.65rem; font-weight: 700; letter-spacing: 0.05em; padding: 2px 7px; border-radius: 999px; background: var(--accent); color: var(--on-accent); }
-        .new[hidden] { display: none; }
         #games li.picked a { outline: 3px solid var(--accent); outline-offset: 3px; }
         #pick-note { margin: 0; font-size: 0.85rem; color: var(--muted); }
         #pick-note[hidden] { display: none; }
@@ -382,7 +381,7 @@ writeFileSync(join(site, 'index.html'), `<!DOCTYPE html>
         <div class="head-row">
             <h1 class="brand"><img src="favicon.svg" alt="" width="40" height="40"><span class="brand-text">あそびば</span><svg class="brand-spark" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 0c1 7 5 11 12 12-7 1-11 5-12 12-1-7-5-11-12-12 7-1 11-5 12-12z"/></svg></h1>
             <div class="toolbar">
-                <a class="tool" href="feedback/" title="要望・不具合を送る" aria-label="要望・不具合"><span class="long">要望・不具合</span><span class="short">要望</span></a>
+                <a class="tool feedback-link" href="feedback/" title="要望・不具合を送る" aria-label="要望・不具合"><span class="long">要望・不具合</span><span class="short">要望</span></a>
                 <button type="button" id="settings-open" class="tool icon" aria-label="設定" title="設定" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="${gearPath}"/></svg></button>
                 <div id="account" class="account" hidden>
                     <button type="button" id="login-open" class="tool primary">ログイン</button>
@@ -497,6 +496,7 @@ ${cards}
         </div>
         </section>
     </main>
+    <script src="${PORTAL_DIR}/pwa.js"></script>
     <script type="module" src="${PORTAL_DIR}/page.js"></script>
     <script type="module" src="${PORTAL_DIR}/stats.js"></script>
     <script type="module" src="${PORTAL_DIR}/settings.js"></script>

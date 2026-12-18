@@ -7,11 +7,11 @@ import { escapeHtml } from '../portal/html.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 
-// games: [{ game, name }]（一覧と同じ並び）。先頭の「全般」は、ゲームを限らない要望・不具合
+// games: [{ game, name }]。?game=<名前> で開いたとき、client.js がその名前を「このゲーム（ゲーム名）」に使う（#131。ゲームを選ぶ欄は置かない）
 export function feedbackPageHtml({ apiUrl = DEPLOYED_STATS_URL, games = [] } = {}) {
-    const gameOptions = games.map(({ game, name }) => `<option value="${escapeHtml(game)}">${escapeHtml(name)}</option>`).join('');
+    const gameNames = JSON.stringify(Object.fromEntries(games.map(({ game, name }) => [game, name])));
     return `<!DOCTYPE html>
-<html lang="ja" data-api="${escapeHtml(apiUrl)}">
+<html lang="ja" data-api="${escapeHtml(apiUrl)}" data-games="${escapeHtml(gameNames)}">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -35,13 +35,13 @@ export function feedbackPageHtml({ apiUrl = DEPLOYED_STATS_URL, games = [] } = {
         fieldset { border: 0; margin: 0; padding: 0; }
         .req { color: var(--error); font-weight: 400; font-size: 0.8rem; }
         .count { float: right; font-weight: 400; font-size: 0.75rem; color: var(--muted); }
-        input[type=text], textarea, select { width: 100%; margin-top: 4px; font: inherit; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: inherit; }
+        input[type=text], textarea { width: 100%; margin-top: 4px; font: inherit; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: inherit; }
         textarea { min-height: 9em; resize: vertical; }
         input:focus-visible, textarea:focus-visible, button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
         .kinds { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
         .kinds label { display: inline-flex; align-items: center; gap: 6px; font-weight: 400; min-height: 44px; padding: 0 14px; border: 1px solid var(--line); border-radius: 999px; cursor: pointer; }
         .kinds input { margin: 0; width: 18px; height: 18px; }
-        select { min-height: 44px; }
+        fieldset[hidden] { display: none; }
         .trap { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
         .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
         button { font: inherit; font-weight: 600; min-height: 44px; padding: 0 24px; border-radius: 10px; border: 1px solid var(--accent); background: var(--accent); color: var(--on-accent); cursor: pointer; }
@@ -60,10 +60,13 @@ export function feedbackPageHtml({ apiUrl = DEPLOYED_STATS_URL, games = [] } = {
         <h1>要望・不具合を送る</h1>
         <p class="note">送った内容は公開されます。名前など、公開したくないことは書かないでください。</p>
         <form id="feedback-form" novalidate>
-            <div>
-                <label for="game">ゲーム</label>
-                <select id="game" name="game"><option value="">全般（ゲームを限らない）</option>${gameOptions}</select>
-            </div>
+            <fieldset id="scope" hidden>
+                <legend>対象</legend>
+                <div class="kinds">
+                    <label><input type="radio" name="scope" value="game" checked> <span id="scope-game">このゲーム</span></label>
+                    <label><input type="radio" name="scope" value="general"> 全般</label>
+                </div>
+            </fieldset>
             <fieldset>
                 <legend>種別</legend>
                 <div class="kinds">

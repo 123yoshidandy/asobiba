@@ -1,6 +1,6 @@
 // 要望・不具合のページ（/feedback/）の JS。POST /feedback に送る（server/src/feedback.js）。docs/feedback.md
 // ?embed=1 はゲームの上のダイアログ（iframe）に入れるときで、送れたら親に知らせる（親が閉じる）。
-// ?game=<ゲームの名前> でゲームから開くと、ゲームの欄がそのゲームで始まる（全般や別のゲームに選び直せる）。?api=<URL> で送り先を変えられる（手元のテスト用）
+// ?game=<ゲームの名前> でゲームから開くと、「このゲーム（ゲーム名）／全般」の2択が出る（既定はこのゲーム）。?game= がなければ、選ぶ欄は出さず全般として送る（game なし。#131）。?api=<URL> で送り先を変えられる（手元のテスト用）
 
 export const LIMITS = { title: 100, body: 4000 };
 const GAME_NAME = /^[a-z0-9][a-z0-9-]{0,63}$/;
@@ -43,13 +43,15 @@ function init() {
     const send = document.getElementById('send');
     const back = document.getElementById('back');
     const embedded = params.get('embed') === '1' && window.parent !== window;
-    const fromGame = [...form.elements.game.options].find((option) => option.value === game);
+    let gameNames = {};
+    try { gameNames = JSON.parse(document.documentElement.dataset.games || '{}'); } catch { /* 名前がなければゲームの名前（フォルダ名）を出す */ }
+    // ゲームから開いたときだけ、「このゲーム／全般」を選ばせる。「このゲーム」が初期値なので、送ったあとの form.reset() でももどる
     if (game) {
         back.href = `../${game}/`;
         back.textContent = 'ゲームにもどる';
+        document.getElementById('scope-game').textContent = `このゲーム（${gameNames[game] || game}）`;
+        document.getElementById('scope').hidden = false;
     }
-    // 初期値にしておくと、送ったあとの form.reset() でも、開いたゲームにもどる
-    if (fromGame) fromGame.defaultSelected = fromGame.selected = true;
     for (const [id, max] of [['title', LIMITS.title], ['body', LIMITS.body]]) {
         const field = form.elements[id];
         const counter = document.getElementById(`${id}-count`);
@@ -62,7 +64,7 @@ function init() {
         const kind = form.elements.kind.value;
         const { error, payload } = buildPayload({
             title: form.elements.title.value, body: form.elements.body.value, kind,
-            game: form.elements.game.value, website: form.elements.website.value
+            game: game && form.elements.scope.value === 'game' ? game : '', website: form.elements.website.value
         });
         status.className = '';
         if (error) {

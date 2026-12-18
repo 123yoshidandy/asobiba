@@ -160,9 +160,13 @@ test('ページ：?embed=1 で見出しと戻るリンクを省く（ゲーム�
     assert.match(html, /html\.embed h1, html\.embed \.links \{ display: none; \}/);
 });
 
-test('ページ：ゲームは全般か一覧から選べ、連絡先と GitHub の案内はない', () => {
+test('ページ：ゲームを選ぶ欄はなく、「このゲーム／全般」の2択（最初は隠す。?game= のときだけ出す）。連絡先と GitHub の案内はない（#131）', () => {
     const html = feedbackPageHtml({ apiUrl: 'https://api.example/', games: [{ game: 'azul', name: 'アズール' }, { game: 'hanabi', name: '花火<' }] });
-    assert.match(html, /<select id="game" name="game"><option value="">全般（ゲームを限らない）<\/option><option value="azul">アズール<\/option><option value="hanabi">花火&lt;<\/option><\/select>/);
+    assert.doesNotMatch(html, /<select|name="game"/);
+    assert.match(html, /<fieldset id="scope" hidden>/);
+    assert.match(html, /name="scope" value="game" checked/);
+    assert.match(html, /name="scope" value="general"/);
+    assert.match(html, /data-games="\{&quot;azul&quot;:&quot;アズール&quot;,&quot;hanabi&quot;:&quot;花火&lt;&quot;\}"/);
     assert.doesNotMatch(html, /contact|連絡先|GitHub/);
 });
 

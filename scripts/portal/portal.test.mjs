@@ -435,3 +435,20 @@ test('追加日のデータ：読めない・壊れている・形の違う値�
         rmSync(dir, { recursive: true, force: true });
     }
 });
+
+test('一覧のカードに「新着」の印は出さない（並び順の「新着順」と追加日のデータは残す。#128）', async () => {
+    const { readFileSync } = await import('node:fs');
+    const build = readFileSync(new URL('../build-site.mjs', import.meta.url), 'utf8');
+    const page = readFileSync(new URL('./page.js', import.meta.url), 'utf8');
+    assert.doesNotMatch(build, /class="new"|<span class="new/);
+    assert.doesNotMatch(page, /\.badge|querySelector\('\.new'\)/);
+    assert.match(build, /chip\('sort', 'new', '新着順'\)/);
+});
+
+test('一覧の「要望・不具合」は a.feedback-link で、pwa.js を読み、ダイアログで開く（#127）', async () => {
+    const { readFileSync } = await import('node:fs');
+    const build = readFileSync(new URL('../build-site.mjs', import.meta.url), 'utf8');
+    assert.match(build, /class="tool feedback-link" href="feedback\/"/);
+    assert.match(build, /<script src="\$\{PORTAL_DIR\}\/pwa\.js"><\/script>/);
+    assert.match(build, /'packages', 'pwa', 'src', 'pwa\.js'/);
+});

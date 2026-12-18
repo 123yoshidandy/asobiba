@@ -4,7 +4,7 @@ import { createFavorites } from './favorites.js';
 import { sharedSettings } from './settings-model.js';
 import { createRecent, recentShelf, frequentShelf, SHOWN } from './recent.js';
 import { currentUser, resolveStatsUrl } from './user-stats.js';
-import { EMPTY_STATE, queryWords, parseState, stateToSearch, isEmptyState, activeFilterCount, clearFilters, toggleGenre, matches, sortGames, unplayedOnly, resultsHeading, isNewGame, todayString, pickRandom } from './filter.js';
+import { EMPTY_STATE, queryWords, parseState, stateToSearch, isEmptyState, activeFilterCount, clearFilters, toggleGenre, matches, sortGames, unplayedOnly, resultsHeading, pickRandom } from './filter.js';
 
 const panel = document.getElementById('filters');
 const input = document.getElementById('q');
@@ -36,7 +36,6 @@ const cards = [...list.querySelectorAll(':scope > li')].map((li) => ({
     weight: li.dataset.weight ? Number(li.dataset.weight) : null,
     star: li.querySelector('.fav'),
     added: li.dataset.added || null,
-    badge: li.querySelector('.new'),
     fav: false,
     played: false
 }));
@@ -97,10 +96,6 @@ const settings = sharedSettings();
 const favorites = createFavorites({ storage, fetchImpl: globalThis.fetch?.bind(globalThis), user: currentUser, url: resolveStatsUrl });
 
 let state = parseState(location.search, genres);
-
-// 新着の印（追加から14日以内。端末の日付で決める）。横並びの欄には、印も一緒に複製される
-const today = todayString();
-for (const card of cards) card.badge.hidden = !isNewGame(card.added, today);
 
 // 「ランダム」：いま表示されているゲームから1本選び、カードを見える位置に動かして強調する
 const randomButton = document.getElementById('random-pick');
