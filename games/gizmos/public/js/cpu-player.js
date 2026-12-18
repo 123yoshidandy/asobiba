@@ -20,7 +20,7 @@ import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
 export const PROFILES = {
     easy: { overlook: 0.12, noise: 0.25, skipBuild: 0.05, engineWeight: 1, plan: true, sensible: 0.12 },
     normal: { overlook: 0.12, noise: 0.25, skipBuild: 0.05, engineWeight: 1, plan: true },
-    strong: { overlook: 0, noise: 0.05, skipBuild: 0, engineWeight: 1.2, plan: true }
+    strong: { overlook: 0, noise: 0.02, skipBuild: 0, engineWeight: 3, plan: true }
 };
 export { CPU_LEVELS };
 export const CPU_LEVEL_NAMES = { easy: 'やさしい', normal: 'ふつう', strong: 'つよい' };
