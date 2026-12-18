@@ -9,7 +9,7 @@
 //   pick(game, seat)    … suggest の形が違うゲームは、同じ形の関数を渡す
 //   どちらもなければ、定義の CPU（cpu.step）にその席の手を選ばせ、記録された操作を端末から送り直す
 // ほかの欄:
-//   humans        … 部屋に入る人の数（既定 2。足りない分は CPU で埋める）
+//   humans        … 部屋に入る人の数（既定 2。足りない分は CPU で埋める。開始に必要な人間の数 minHumans 未満にはしない）
 //   leaveContinues … 対戦中に抜けた人の席を CPU が引き継ぐか（既定 true。onPlayerGone で引き継がないゲームは false）
 //   maxMoves      … 終局まで打つ手の上限（既定 3000）
 // ビューの乱数：各席と観戦者のビューに、シードや乱数の状態（seed・rng・rngState など）が入っていれば落とす
@@ -51,7 +51,8 @@ export function randomKeysIn(value, at = 'view', found = [], { ignore = [] } = {
 export function testOnline({ definition, suggest = null, pick = null, humans = 2, leaveContinues = true, maxMoves = 3000, seed = 1 }) {
     const minPlayers = definition.minPlayers ?? 2;
     const maxPlayers = definition.maxPlayers ?? 4;
-    const humanCount = Math.min(humans, maxPlayers);
+    const minHumans = definition.minHumans ?? Math.min(2, maxPlayers); // 開始に必要な人間の数（netplay-kit 1.24.0。CPU は人数合わせ）
+    const humanCount = Math.min(Math.max(humans, minHumans), maxPlayers);
 
     // 席の今の手（打てなければ null）。選び方は picker.js
     const { moveFor } = createMovePicker({ definition, suggest, pick });
@@ -106,6 +107,15 @@ export function testOnline({ definition, suggest = null, pick = null, humans = 2
                 // 送るビューは JSON にしても変わらない（Set・Map・クラスを含まない）
                 expect(JSON.parse(JSON.stringify(view))).toEqual(view);
             }
+        });
+
+        it.runIf(minHumans >= 2 && definition.allowCpu)('人間1人＋CPU だけでは始められない（オンライン対戦は人間同士。CPU は数合わせ）', async () => {
+            const server = createTestServer(definition, { seed });
+            const [host] = await server.createRoom(['P1']);
+            for (let count = 1; count < minPlayers; count++) await host.send('addCpu');
+            await host.send('start');
+            expect(host.last('error')?.code).toBe('need_humans');
+            expect(host.last('lobby').status).toBe('lobby');
         });
 
         it('ほかの人の参加のトークンは、誰にも届かない', async () => {

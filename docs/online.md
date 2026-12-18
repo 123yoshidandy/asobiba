@@ -43,6 +43,7 @@ public/js/netplay/   →   netplay-client / lobby   →   server/src/handler.js�
 | 項目 | 内容 |
 |---|---|
 | `minPlayers`・`maxPlayers`・`allowCpu` | 人数と、ロビーで CPU を足せるか |
+| `minHumans` | 開始に必要な人間の数（既定 2）。オンライン対戦は人間同士で、CPU は人数合わせ（人間1人＋CPU では始められない）。ひとり用の同時競争は 1 を宣言する |
 | `settings` | ロビーの設定（`defaults`・`validate`）。CPU の強さなど |
 | `create({ players, settings, random, ... })` | 対戦を始める。シードは `random()` から作る |
 | `persist(game)`・`restore(saved)` | 保存する形（参加者・シード・操作の記録）と、記録からの再現 |

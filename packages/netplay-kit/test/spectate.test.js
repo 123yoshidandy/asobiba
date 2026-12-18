@@ -80,7 +80,7 @@ describe('観戦', () => {
     });
 
     it('操作や CPU の手のたびに、観戦者にもビューが届く', async () => {
-        const server = createTestServer(turnGame);
+        const server = createTestServer({ ...turnGame, minHumans: 1 }); // 人間1人＋CPU（観戦者への配信だけを見る）
         const host = server.connect();
         await host.send('create', { name: 'A' });
         await host.send('addCpu');

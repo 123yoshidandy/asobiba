@@ -10,6 +10,9 @@
 
 const DEFAULTS = {
     minPlayers: 2,
+    // 開始に必要な人間の数（既定は 2。CPU は人数合わせで、人間1人＋CPU では始められない）。ひとり用の同時競争などは 1 を宣言する（1.24.0）
+    // 人間が足りないときの start は need_humans で断る（始まっている対局は、人間が1人になっても続く）
+    minHumans: undefined,
     maxPlayers: 4,
     joinMidGame: false,          // 対戦中に新しい人が参加できるか（token での再接続は、これと関係なくいつでもできる）
     allowCpu: false,             // ロビーで CPU を足せるか
@@ -674,6 +677,7 @@ export class RoomService {
         const humans = this.activePlayers(room).filter(player => !player.isCPU);
         if (humans.length === 0 || !humans.every(player => player.ready)) return [];
         if (this.activePlayers(room).length < definition.minPlayers) return [];
+        if (humans.length < this.minHumansOf(definition)) return [];
         return this.beginMatch(room);
     }
 
@@ -683,6 +687,10 @@ export class RoomService {
         const players = this.activePlayers(room);
         if (players.length < definition.minPlayers) {
             throw new GameError(`${definition.minPlayers}人以上で始めてください`, 'not_enough_players');
+        }
+        // オンライン対戦は人間同士。CPU は人数合わせなので、人間が少なすぎる部屋（人間1人＋CPU など）は始めない
+        if (players.filter(player => !player.isCPU).length < this.minHumansOf(definition)) {
+            throw new GameError('ほかの人が入るまで始められません（CPU は数合わせです）', 'need_humans');
         }
         // ゲームが足す開始の条件（全員が接続しているときだけ、など）。理由を返したら始めない
         const reason = definition.canStart?.(this.lobbyState(room));
@@ -951,6 +959,7 @@ export class RoomService {
             disconnectGraceMs: Number.isFinite(this.defOf(room).disconnectGraceMs) ? this.defOf(room).disconnectGraceMs : null,
             takeoverable: this.takeoverableSeats(room),
             rematch: this.defOf(room).rematch,
+            minHumans: this.minHumansOf(this.defOf(room)), // 開始に必要な人間の数（これ未満では始められない。1.24.0）
             settings: this.defOf(room).settings?.forLobby ? this.defOf(room).settings.forLobby(room.settings) : room.settings,
             players: room.players.map((player, seat) => ({
                 seat,
@@ -1164,6 +1173,11 @@ export class RoomService {
 
     assertHost(room, seat) {
         if (seat !== this.hostSeat(room)) throw new GameError('部屋を作った人だけが操作できます', 'not_host');
+    }
+
+    // 開始に必要な人間の数（定義の minHumans。省略すると 2。1人しか入れないゲームは 1）
+    minHumansOf(definition) {
+        return definition.minHumans ?? Math.min(2, definition.maxPlayers);
     }
 
     activePlayers(room) {

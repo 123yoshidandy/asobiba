@@ -1,6 +1,6 @@
 # netplay-kit
 
-web-games のオンライン対戦のあるゲームに共通の、オンライン対戦の部屋の仕組み（版は `package.json` の `version`、今は 1.23.4）。全体の構成と決まりは [docs/online.md](../../docs/online.md)。この README は、部品そのものの仕様（ゲームの定義・`ctx`・メッセージ・NetplayClient・同期）を書く。
+web-games のオンライン対戦のあるゲームに共通の、オンライン対戦の部屋の仕組み（版は `package.json` の `version`、今は 1.24.0）。全体の構成と決まりは [docs/online.md](../../docs/online.md)。この README は、部品そのものの仕様（ゲームの定義・`ctx`・メッセージ・NetplayClient・同期）を書く。
 
 - 部屋の作成・参加・再接続・退出・ホストの引き継ぎ・開始・再戦・CPU・スタンプ・接続の生存確認を、ゲームに共通の部品として持つ
 - ゲームの中身は「ゲームの定義」として外から差し込む（共通部品からゲームのコードは import しない）
@@ -47,6 +47,7 @@ import Game from '../../public/js/game.js'; // ゲームのコードは、ゲー
 
 export default {
     minPlayers: 2,            // 開始に必要な人数（既定 2）
+    minHumans: 2,             // 開始に必要な人間の数（既定 2。CPU は人数合わせで、人間1人＋CPU では始められない。ひとり用の同時競争などは 1 を宣言する。「開始に必要な人間の数」の節を参照）
     maxPlayers: 4,            // 部屋に入れる人数（既定 4）
     joinMidGame: false,       // 対戦中に新しい人が参加できるか（token での再接続は、これと関係なくいつでもできる）
     allowCpu: false,          // ロビーで CPU を足せるか
@@ -233,10 +234,10 @@ export default {
 | type | 内容 |
 | --- | --- |
 | `joined` | `{ roomCode, seat, token, playerId, spectator? }` 部屋に入った（再接続の情報として保存する）。観戦者は `seat: null`・`spectator: true` |
-| `lobby` | `{ roomCode, status, public, matchId, hostSeat, rematch, settings, players, spectators, seat, spectator?, disconnectGraceMs, takeoverable }` 部屋の状態。対戦中も、参加者・観戦者が変わるたびに届く。`seat` は受け取る人の今の席（観戦者は `null` で、`spectator: true`） |
+| `lobby` | `{ roomCode, status, public, matchId, hostSeat, rematch, minHumans, settings, players, spectators, seat, spectator?, disconnectGraceMs, takeoverable }` 部屋の状態。対戦中も、参加者・観戦者が変わるたびに届く。`seat` は受け取る人の今の席（観戦者は `null` で、`spectator: true`） |
 | `state` | `{ matchId, since, history?, view, cpu? }` 自分のビュー（観戦者には `spectatorView` のビュー）。`since` はビューを作った mark（なければ null）。`history` は、ビューの `logs`・`events` のうち定義が since で切っている（新しい分だけを運ぶ）配列の名前（1.11.0） |
 | `rooms` | `{ spectate, rooms: [{ roomCode, hostName, players, maxPlayers, settings, createdAt, spectators?, maxSpectators? }] }` 入れる公開の部屋の一覧（`listRooms` の返事）。観戦の一覧には `spectators`・`maxSpectators` が付く |
-| `error` | `{ message, code }`（`room_not_found`・`not_member`・`room_full`・`already_started`・`not_host`・`not_enough_players`・`cannot_start`・`rejected`・`busy`・`invalid`・`spectator`・`spectate_unavailable`・`spectators_full`・`takeover_invalid`・`takeover_connected`・`takeover_too_early`・`takeover_done`・`already_in_room`） |
+| `error` | `{ message, code }`（`room_not_found`・`not_member`・`room_full`・`already_started`・`not_host`・`not_enough_players`・`need_humans`・`cannot_start`・`rejected`・`busy`・`invalid`・`spectator`・`spectate_unavailable`・`spectators_full`・`takeover_invalid`・`takeover_connected`・`takeover_too_early`・`takeover_done`・`already_in_room`） |
 | `left` / `pong` `{ clientTime }` / `stamp` `{ seat, stamp, spectator? }` | 退出した / ping の返事 / スタンプ（観戦者からは `seat: null` と `spectator: { id, name }`） |
 | それ以外 | ゲーム独自のメッセージ（`ctx.reply` などで送ったもの） |
 
@@ -252,6 +253,10 @@ export default {
   - 同じ版のもの（CPU の手のように1回の保存で送ったビューや、断られた操作の返事）は捨てない
   - 部屋に入り直したら（`joined`）、版を数え直す
 - 送信が API Gateway に断られて、`lobby`・`state` が届かないことがある（pokemon-card-game で、相手の番から自分の番に変わる版88が届かず、両方が相手を待ったまま止まった）。NetplayClient は、部屋にいて `lobby`・`state` が10秒届かなければ、最後に受け取った版を添えて `ping` を送る。部屋のほうが新しければ、再接続と同じ形の `lobby` → `state` が届く
+
+### 開始に必要な人間の数（1.24.0）
+
+オンライン対戦は人間同士で、CPU は人数合わせ。`start` は、人間の席（CPU でも退出済みでもない席）が `minHumans`（既定 2）に満たないと `need_humans` で断る。画面は同じ数を `lobby.minHumans` で受け取り、ホストの「ゲーム開始」を押せなくして理由を出す。`minPlayers`（席の数）とは別の検査で、人間1人＋CPU 1体は席が2でも始められない。ひとり用のゲームをオンラインにする仕組み（同じ盤で競う型）など、人間1人で始めてよい定義は `minHumans: 1` を宣言する。始まっている対局には効かない（切断した席を CPU に替えて人間が1人になっても続く）。
 
 ### 切断した席（1.23.0）
 
@@ -598,6 +603,7 @@ expect(server.store.writes).toBe(...);              // 保存・読み込みの�
 
 `chrome.close()` は Chrome の終了を待ち（5秒で止まらなければ SIGKILL。`launchChrome({ killTimeout })` で変えられる）、一時的なユーザーデータのディレクトリを消す。`finally` で必ず呼ぶ。close を呼ばずに node が終わったとき（`process.exit`・未処理の例外）も、起動した Chrome を止める。ただし Ctrl+C などのシグナルで止めたときは残ることがあるので、`pgrep -fl 'remote-debugging-port=<番号>'` で確かめる。`port`（既定 9333）がすでに使われていると、残った Chrome につながらないよう、エラーにする。同時に動かす試験では、別々の `port` を渡す。
 - 1.23.0（続き）：対戦の途中で抜けた席（`players[].left`。切断から CPU に替えた席を含む）は、対戦の記録（回数・勝ち負け・順位・相手ごとの記録）を付けず、残った人の相手ごとの記録にも入れない（サーバーの `matchRecord` のみ。通信の形・画面は変えない。ゲームへの同期は要らない）
+- 1.24.0：オンライン対戦は人間同士にした（#135）。CPU は人数合わせで、人間の席が `minHumans`（定義の項目。既定 2。1人用の同時競争は 1 を宣言する。maxPlayers が 1 のゲームは既定 1）未満の部屋では `start`（と、`rematch: 'ready'` の自動開始）を断る（サーバー：`need_humans`。自動開始は黙って始めない）。`lobby` に `minHumans` を足し、画面（NetplayLobby）は、人間が足りないとき「ゲーム開始」を押せなくして「ほかの人が入るまで始められません（CPU は数合わせです）」を出す。すでに始まっている対局は、切断した席を CPU に替えた結果として人間が1人になっても続く（開始の検査だけ。対局後の再戦は人間が足りなければ始められない）。test-kit の testOnline に「人間1人＋CPU では始められない」を足した。ゲームへの同期が要る（人間1人で始めるゲーム（minPlayers 1 など）は `minHumans: 1` を宣言する）
 - 1.23.4：画面（NetplayLobby）：部屋を作る・部屋に入る操作のあと、「つないでいます」の画面を挟まず、最初から部屋の画面（lobby）を出す（返事が届くまでは自分の名前と「部屋を作っています…」を出し、操作は「やめる」だけ。届くと同じ画面の中身が入れ替わる）。入口の名前を、保存した名前（ログイン名）と違うものに変えると、記録が新しい名前から数え直しになることを知らせる（名前の変更は、ここで入れ直して部屋を作る・入るときに保存される）。ゲームへの同期が要る
 - 1.23.3：サーバー：送るメッセージが 100KB を超えるとき（`type: 'state'` の `view.events` が大きいとき）、`message-size.js` の `fitMessage` が出来事の古い側を捨てて収める（API Gateway の WebSocket は1メッセージ 128KB まで。トランプ系のゲームは出来事ごとに全体の状態を付けるので、対戦が進むと超えて届かなかった）。縮めたら `send_shrunk`、413 で断られて1件に縮めて送り直すときは `send_too_large` を1行ログに残す。手元のサーバー・`createTestServer` も同じ縮め方をする。同期するファイルに `message-size.js` を追加。ゲームへの同期が要る（`RoomService.send` が失敗を捨てる点は別の担当が直す）
 - 1.23.3：サーバー：誰もいなくなった部屋の期限を短くした（人間の席がすべて退出済みでつながっている観戦者もない部屋は1分、ロビーで全員が切断しているだけの部屋は10分。対戦中・対戦後の切断は今までどおり `roomTtlSeconds`）／1つの接続が部屋を作れるのは1分に5回まで（超えると `create_limit`）。切断中に CPU に替えられた席の token だけで `join` すると、`not_member` でなく `seat_taken` を返す（足しただけ）。画面：`seat_taken` を受けたら参加情報を消し、つなぎ直さずに `seatTaken` を発火して接続を閉じる。NetplayLobby はエラーを出したあと `onExit` へ戻る。ゲームへの同期が要る

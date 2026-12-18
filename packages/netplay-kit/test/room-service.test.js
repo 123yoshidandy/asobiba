@@ -1016,3 +1016,52 @@ describe('CPU に替えられた席の token で戻ると seat_taken（A2-02）'
         expect(b.last('error')).toBeUndefined();
     });
 });
+
+// オンライン対戦は人間同士。CPU は人数合わせ（#135）
+describe('開始に必要な人間の数（minHumans）', () => {
+    it('人間1人＋CPU では始められず、need_humans で断る。人間2人なら始められる', async () => {
+        const server = createTestServer(turnGame);
+        const [a] = await server.createRoom(['A']);
+        await a.send('addCpu');
+        await a.send('start');
+        expect(a.last('error').code).toBe('need_humans');
+        expect(a.last('lobby').status).toBe('lobby');
+        expect(a.last('lobby').minHumans).toBe(2);
+        const b = server.connect();
+        await b.send('join', { roomCode: a.last('joined').roomCode, name: 'B' });
+        await a.send('start');
+        expect(a.last('lobby').status).toBe('playing');
+    });
+
+    it('人間2人＋CPU でも始められる', async () => {
+        const server = createTestServer(turnGame);
+        const [a] = await server.createRoom(['A', 'B']);
+        await a.send('addCpu');
+        await a.send('start');
+        expect(a.last('lobby').status).toBe('playing');
+    });
+
+    it('定義で minHumans: 1 を宣言すると、人間1人（＋CPU）でも始められる', async () => {
+        const server = createTestServer({ ...turnGame, minHumans: 1 });
+        const [a] = await server.createRoom(['A']);
+        await a.send('addCpu');
+        await a.send('start');
+        expect(a.last('lobby').status).toBe('playing');
+        expect(a.last('lobby').minHumans).toBe(1);
+    });
+
+    it('対局中に人間が1人になっても続けられる（切断した席を CPU に替えた場合）', async () => {
+        const server = createTestServer(turnGame);
+        const [a, b] = await server.createRoom(['A', 'B']);
+        await a.send('addCpu');
+        await a.send('start');
+        await b.disconnect();
+        server.clock.now += 30_000;
+        await a.send('takeoverSeat', { seat: 1 });
+        const lobby = a.last('lobby');
+        expect(lobby.status).toBe('playing');
+        expect(lobby.players.filter(p => !p.isCPU && !p.left)).toHaveLength(1);
+        await a.send('command', { command: { type: 'add', amount: 1 } });
+        expect(a.last('state').view).toBeTruthy();
+    });
+});

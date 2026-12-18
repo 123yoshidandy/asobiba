@@ -113,14 +113,14 @@ describe('サンプル①：サーバーがゲームを進める型', () => {
     });
 
     it('CPU が進まなくなったら止める（手数の上限と、記録が増えないときの安全装置）', async () => {
-        const stuck = { ...turnGame, cpu: { needsStep: () => true, step: () => true, progress: () => 0 } };
+        const stuck = { ...turnGame, minHumans: 1, cpu: { needsStep: () => true, step: () => true, progress: () => 0 } };
         const server = createTestServer(stuck);
         const [a] = await server.createRoom(['A']);
         await a.send('addCpu');
         await a.send('start');
         expect(a.all('state').filter(s => s.cpu)).toHaveLength(0);
 
-        const endless = { ...turnGame, maxCpuSteps: 5, cpu: { step: () => true } };
+        const endless = { ...turnGame, minHumans: 1, maxCpuSteps: 5, cpu: { step: () => true } };
         const server2 = createTestServer(endless);
         const [c] = await server2.createRoom(['A']);
         await c.send('addCpu');

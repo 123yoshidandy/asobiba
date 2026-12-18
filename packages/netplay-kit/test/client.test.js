@@ -191,7 +191,7 @@ describe('NetplayClient（手元のテスト用サーバーにつなぐ）', () 
 describe('NetplayClient の CPU の手の見せ方', () => {
     it('cpu: true の state は、1通ずつ別々に届いても間を置いて順に届く', async () => {
         const port = 19787 + Math.floor(Math.random() * 1000);
-        const dev = startDevServer(turnGame, { port, log: () => {} });
+        const dev = startDevServer({ ...turnGame, minHumans: 1 }, { port, log: () => {} }); // 人間1人で始める（CPU の見せ方だけを見る）
         const a = new NetplayClient({ serverUrl: `ws://localhost:${port}`, storageKey: 'test.e', cpuStepDelayMs: 40 });
         const times = [];
         a.on('state', message => times.push({ at: Date.now(), cpu: Boolean(message.cpu) }));

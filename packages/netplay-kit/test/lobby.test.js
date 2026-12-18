@@ -272,6 +272,24 @@ describe('NetplayLobby の画面（部屋はすべて公開で、部屋番号は
         }
     });
 
+    it('人間が1人のとき（CPU がいても）は「ゲーム開始」を押せず、理由を出す。ほかの人が入ると押せる（#135）', async () => {
+        dom = installFakeDom({ storage: { 'netplay.name': 'あお' } });
+        const lobby = newLobby();
+        lobby.open();
+        await waitFor(() => lobby.mode === 'lobby');
+        const start = lobby.root.querySelector('[data-act="start"]');
+        const note = lobby.root.querySelector('[data-ref="need-humans"]');
+        expect(start.disabled).toBe(true);
+        expect(note.hidden).toBe(false);
+        expect(note.textContent).toContain('ほかの人が入るまで始められません');
+
+        const guest = newClient('test.lobby.guest135');
+        await guest.joinRoom(lobby.controller.lobby.roomCode, 'みどり');
+        await waitFor(() => lobby.controller.lobby.players.length === 2);
+        expect(start.disabled).toBe(false);
+        expect(note.hidden).toBe(true);
+    });
+
     it('対戦が終わったあとの待合室では、ホストは設定を変えられる', async () => {
         dom = installFakeDom({ storage: { 'netplay.name': 'あお' } });
         const lobby = newLobby();
