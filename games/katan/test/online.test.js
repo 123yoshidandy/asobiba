@@ -175,6 +175,22 @@ describe('オンライン対戦（ゲームの定義）', () => {
         expect(view.currentPlayerId).toBe(clients.indexOf(other));
     });
 
+    it('切断したまま戻らない席は、猶予のあと残った人が CPU に替えられ（共通の画面の通知）、定義は変えずにその席を代行が打つ', async () => {
+        const server = createTestServer(game);
+        const clients = await server.createRoom(['あき', 'はる']);
+        await clients[0].send('start');
+        const [a, b] = clients;
+        await b.disconnect();
+        const grace = a.last('lobby').disconnectGraceMs;
+        await a.send('takeoverSeat', { seat: 1 });
+        expect(a.last('error').code).toBe('takeover_too_early');
+
+        server.clock.now += grace;
+        await a.send('takeoverSeat', { seat: 1 });
+        expect(a.last('lobby').players[1].left).toBe(true);
+        expect(a.last('state').view.players[1].proxy).toBe(true);
+    });
+
     it('リアルタイムモードの初期配置では、CPU は人間が置き終わってから、間を置いて1つずつ置く（届いたメッセージのたびに時刻を確かめる）', async () => {
         const server = createTestServer(game);
         // 人間は2人以上必要。3人で始め、はる・なつが抜けて席が CPU に替わる（席1・2）

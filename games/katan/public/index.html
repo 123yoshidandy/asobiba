@@ -52,7 +52,7 @@
                     <div class="buttons">
                         <button id="start-local" class="primary">ゲーム開始</button>
                         <button id="resume" class="hidden">続きから</button>
-                        <button id="open-online" class="online">オンラインで遊ぶ</button>
+                        <button id="open-online" class="online" data-online-entry>オンラインで遊ぶ</button>
                     </div>
                     <div class="setup-footer">
                         <button id="open-help" type="button" class="small icon" aria-label="遊び方" title="遊び方"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.2 9a2.8 2.8 0 0 1 5.5.8c0 1.8-2.7 2.2-2.7 3.7"/><path d="M12 16.5h.01"/></svg></button>
@@ -77,60 +77,6 @@
                             </svg>
                         </button>
                     </div>
-                </div>
-            </div>
-        </section>
-
-        <!-- オンライン対戦の入口 -->
-        <section id="screen-online" class="screen hidden">
-            <div class="panel narrow">
-                <h2 id="online-title">オンライン対戦</h2>
-                <label class="row">名前 <input id="online-name" maxlength="12" autocomplete="nickname"></label>
-                <div class="buttons not-invited">
-                    <button id="create-room" class="primary">部屋を作る</button>
-                </div>
-                <!-- 招待URLで開いたときは、名前と「参加する」だけにする -->
-                <div class="buttons invited-only">
-                    <button id="join-room" class="primary">参加する</button>
-                </div>
-                <!-- 参加できる部屋の一覧（部屋はすべて公開。部屋番号は出さない）
-                     サーバーはテーブルを読み通すので、入口を開いたときと「更新」を押したときだけ取る -->
-                <div class="room-section not-invited">
-                    <div class="room-head">
-                        <h3>参加できる部屋</h3>
-                        <button id="refresh-rooms" class="small">更新</button>
-                    </div>
-                    <div id="room-list" class="buttons column"></div>
-                    <p id="room-note" class="hint"></p>
-                </div>
-                <div class="buttons">
-                    <button id="back-to-setup">戻る</button>
-                </div>
-            </div>
-        </section>
-
-        <!-- ロビー -->
-        <section id="screen-lobby" class="screen hidden">
-            <div class="panel narrow">
-                <!-- 見出しは「作った人の名前 の部屋」（部屋番号は出さない） -->
-                <h2 id="lobby-title">部屋</h2>
-                <div class="buttons">
-                    <button id="share-invite">招待URLを共有</button>
-                </div>
-                <ul id="lobby-players"></ul>
-                <div class="row">モード
-                    <div id="lobby-mode" class="segmented" role="radiogroup" aria-label="モード">
-                        <button type="button" role="radio" data-mode="classic">通常</button>
-                        <button type="button" role="radio" data-mode="realtime">リアルタイム</button>
-                    </div>
-                </div>
-                <div id="host-controls" class="buttons">
-                    <button id="add-cpu">CPUを追加</button>
-                    <button id="start-online" class="primary">ゲーム開始</button>
-                </div>
-                <p id="guest-note" class="hint">部屋を作った人がゲームを始めるまでお待ちください</p>
-                <div class="buttons">
-                    <button id="leave-room">部屋を出る</button>
                 </div>
             </div>
         </section>

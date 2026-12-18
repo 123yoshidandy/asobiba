@@ -10,6 +10,3 @@ export const GAME = 'katan';
 
 // ?server= で接続先を変えられる。手元（localhost）で開いたときはテスト用サーバーにつなぐ。どの接続先にも ?game=katan を付ける
 export const getServerUrl = await createServerUrlGetter(GAME);
-
-// 接続先があるか（デプロイ前に GitHub Pages で開いたときは、オンライン対戦のボタンを出さない）
-export const hasServer = () => Boolean(getServerUrl());

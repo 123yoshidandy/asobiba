@@ -166,60 +166,6 @@ button.link {
     cursor: pointer;
 }
 
-/* 招待URLで開いたときは、名前と「参加する」だけにする（いつもの入口では「参加する」を出さない） */
-#screen-online.invited .not-invited,
-#screen-online:not(.invited) .invited-only {
-    display: none;
-}
-
-/* 入口の、参加できる部屋の一覧：作った人の名前と、人数・モード */
-.room-section {
-    margin-top: 14px;
-    padding-top: 10px;
-    border-top: 1px dashed var(--sand-dark);
-}
-
-.room-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-}
-
-.room-head h3 {
-    margin: 0;
-    font-size: 1rem;
-}
-
-/* 部屋が多いときは、一覧の中だけをスクロールする */
-#room-list {
-    max-height: 40vh;
-    overflow-y: auto;
-    padding-bottom: 4px; /* 項目の下の影を切らない */
-}
-
-.room-item {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 10px;
-}
-
-.room-item .room-host {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.room-item .room-meta {
-    flex: none;
-    color: var(--muted);
-    font-size: 0.85rem;
-}
-
-#room-note:empty {
-    display: none;
-}
 
 .assist-toggle .assist-off { display: none; }
 .assist-toggle.off .assist-off { display: inline; }
@@ -418,35 +364,6 @@ input {
     justify-content: space-between;
     align-items: center;
     margin-top: 6px;
-}
-
-#screen-online, #screen-lobby {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 16px;
-}
-
-#screen-online.hidden, #screen-lobby.hidden {
-    display: none !important;
-}
-
-#lobby-players {
-    list-style: none;
-    padding: 0;
-    margin: 10px 0;
-}
-
-#lobby-players li {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 6px 0;
-    border-bottom: 1px solid var(--sand);
-}
-
-#lobby-players .offline {
-    color: var(--muted);
 }
 
 /* ===== ゲーム画面（横画面：左に盤面、右に操作） ===== */
@@ -1793,36 +1710,6 @@ dialog::backdrop {
 
     .title-side {
         gap: 3px;
-    }
-
-    /* ロビー：4人とモードの行が収まるよう詰める */
-    #screen-online, #screen-lobby {
-        padding: 6px;
-    }
-
-    #screen-lobby .panel {
-        padding: 8px 14px;
-    }
-
-    #screen-lobby h2 {
-        margin-bottom: 4px;
-    }
-
-    #lobby-players {
-        margin: 4px 0;
-    }
-
-    #lobby-players li {
-        padding: 2px 0;
-    }
-
-    #screen-lobby .buttons {
-        gap: 6px;
-        margin: 4px 0;
-    }
-
-    #screen-lobby .row {
-        margin: 3px 0;
     }
 
     #seat-list {
