@@ -11,7 +11,8 @@
  *   ラーのトラックが終わりに近いときと、太陽駒が多く残っているときは、値段を下げる
  * - 手番：トラックの価値が高く、競りに勝てそうならラー宣言する。神があり、値打ちの高いタイルがあれば神で取る。ほかは引く
  * - 災害：失って困らないタイル（同じ種類の余り、組にならないモニュメント）から捨てる
- * つよい：ふつうと同じ見積もりを、係数（STRONG_TUNING）を測って詰めたもの（競りの中央の太陽駒を重く見て、ラー宣言を控えめにし、残すタイルを重く、見送ったときの相手の得も重く見る。2人2000試合でふつうに58%ほど勝つ）で使う
+ * つよい：ふつうと同じ見積もりを、係数を測って詰めたもので使う。2人は STRONG_TUNING（競りの中央の太陽駒を重く見て、ラー宣言を控えめにし、残すタイルを重く、見送ったときの相手の得も重く見る。2人でふつうに57%ほど勝つ）、
+ *   3人以上は人数ごとの係数 STRONG_BY_COUNT（2人用の係数だと、ふつうより弱くなるので、測り直した）
  * やさしい：ほとんど無作為。ほぼ引くだけで、ときどきラー宣言し、競りは当てずっぽうに入れる。1割だけ、ふつうの手を選ぶ
  */
 
@@ -31,6 +32,13 @@ const EASY_SENSIBLE = 0.1; // やさしい：この確率でだけ、ふつう�
 export const TUNING = { base: 4, perSun: 0.2, late: 2.5, plenty: 0.5, center: 0.6, raWant: 10, godBar: 4.5, keep: 0.4, god: 1, deny: 0.4, potential: 1 };
 
 export const STRONG_TUNING = { ...TUNING, center: 1.2, raWant: 14, keep: 0.7, deny: 0.55 };
+// 3人以上は、2人用の係数だと弱くなる（ふつうの係数からやり直した）。人数ごとに、つよい対ふつうの勝率を測って決めた
+export const STRONG_BY_COUNT = {
+    3: { ...TUNING, deny: 1.4, raWant: 12, perSun: 0.4, plenty: 0 },
+    4: { ...TUNING, raWant: 12, plenty: 0, center: 1 },
+    5: { ...TUNING, raWant: 12, plenty: 0, base: 3.5 }
+};
+const strongTuning = (count) => STRONG_BY_COUNT[count] ?? STRONG_TUNING;
 let T = TUNING; // 今決めている CPU の係数（chooseCommand が強さに応じて入れ替える）
 
 const cpuRandom = (game, seat) => createRandom((game.cpuSalt ^ Math.imul(game.commands.length + 1, 0x9E3779B1) ^ Math.imul(seat + 1, 0x85EBCA6B)) >>> 0);
@@ -123,7 +131,7 @@ export function chooseCommand(game, seat, level = game.players[seat].cpuLevel ??
     const rand = cpuRandom(game, seat);
     const easy = level === 'easy' && rand() >= EASY_SENSIBLE;
     const prev = T;
-    T = level === 'strong' ? STRONG_TUNING : TUNING;
+    T = level === 'strong' ? strongTuning(view.players.length) : TUNING;
     try {
         switch (view.phase) {
             case 'play': return choosePlay(view, rand, easy);
