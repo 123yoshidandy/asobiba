@@ -166,19 +166,19 @@ test('初心者向け（easy=1）は難しさ1で長くても15分のもの。�
     assert.equal(clearFilters(state({ easy: true, players: 2 })).easy, true);
 });
 
-test('遊ぶ時間は短いほうの時間で「〜N分」に入れ、「60分〜」は長いほうが60分を超えるもの', () => {
+test('遊ぶ時間は区間（〜10・10〜20・20〜30・30分〜）に分け、時間の幅が重なる区間すべてに入る', () => {
     const quick = game({ minutes: [10, 10] });
     const range = game({ minutes: [20, 60] });
     const long = game({ minutes: [60, 90] });
-    assert.ok(matches(quick, state({ time: '15' })));
-    assert.ok(matches(quick, state({ time: '60' })), '短いものは、長い時間の条件にも入る');
-    assert.ok(!matches(range, state({ time: '15' })));
-    assert.ok(matches(range, state({ time: '30' })), '幅があれば、短いほうで比べる');
-    assert.ok(!matches(range, state({ time: 'long' })), 'ちょうど60分までなら、60分〜には入らない');
+    assert.ok(matches(quick, state({ time: '10' })));
+    assert.ok(!matches(quick, state({ time: '20' })), 'ちょうど10分は、10〜20分には入らない');
+    assert.ok(!matches(range, state({ time: '10' })));
+    assert.ok(matches(range, state({ time: '20' })), '幅があれば、重なる区間のすべてに入る');
+    assert.ok(matches(range, state({ time: '30' })));
+    assert.ok(matches(range, state({ time: 'long' })));
     assert.ok(!matches(long, state({ time: '30' })));
-    assert.ok(matches(long, state({ time: '60' })));
     assert.ok(matches(long, state({ time: 'long' })));
-    assert.ok(!matches(game({ minutes: null }), state({ time: '60' })), '時間を書いていないものは、時間で絞ると出さない');
+    assert.ok(!matches(game({ minutes: null }), state({ time: '20' })), '時間を書いていないものは、時間で絞ると出さない');
     assert.ok(matches(game({ minutes: null }), state()));
 });
 
@@ -189,9 +189,9 @@ test('難しさは 1・2 をかんたん、3 をふつう、4・5 をむずか�
     assert.ok(matches(game({ weight: 3 }), state({ weight: 'normal' })));
     assert.ok(matches(game({ weight: 5 }), state({ weight: 'hard' })));
     assert.ok(!matches(game({ weight: null }), state({ weight: 'hard' })));
-    assert.ok(matches(game(), state({ weight: 'normal', time: '60', players: 4, genres: ['ボードゲーム'] })));
+    assert.ok(matches(game(), state({ weight: 'normal', time: 'long', players: 4, genres: ['ボードゲーム'] })));
     assert.ok(!matches(game(), state({ weight: 'normal', time: '30' })));
-    assert.ok(!matches(game(), state({ weight: 'easy', time: '60' })));
+    assert.ok(!matches(game(), state({ weight: 'easy', time: 'long' })));
 });
 
 test('時間・難しさ・並べる順を URL に残し、時間と難しさは条件に数え、並べる順は数えない', () => {

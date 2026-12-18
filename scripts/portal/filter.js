@@ -10,10 +10,12 @@ export const MANY_PLAYERS = 6;
 export const PLAYER_CHOICES = [1, 2, 3, 4, 5, MANY_PLAYERS];
 
 // 遊ぶ時間（package.json の portal.minutes。1ゲーム、パズルは1問の分数）のボタン。
-// 「〜30分」は短いほうの時間が30分以内のもの（短い時間はそれより短いものも含む）。「60分〜」は長いほうの時間が60分を超えるもの
+// 区間に分ける（〜10分・10〜20分・20〜30分・30分〜）。ゲームの時間の幅 [短い, 長い] が区間と重なれば入る（幅があれば、複数の区間に入る）
 export const LONG_GAME = 'long';
-export const TIME_CHOICES = ['15', '30', '60', LONG_GAME];
-export const TIME_LABELS = { 15: '〜15分', 30: '〜30分', 60: '〜60分', [LONG_GAME]: '60分〜' };
+export const TIME_CHOICES = ['10', '20', '30', LONG_GAME];
+export const TIME_LABELS = { 10: '〜10分', 20: '10〜20分', 30: '20〜30分', [LONG_GAME]: '30分〜' };
+// 区間の下限（これより長い）と上限（これ以内）
+const TIME_RANGES = { 10: [0, 10], 20: [10, 20], 30: [20, 30], [LONG_GAME]: [30, Infinity] };
 
 // 難しさ（portal.weight。1〜5）のボタン。5段階を3つにまとめる
 export const WEIGHT_LEVELS = Object.freeze({ easy: [1, 2], normal: [3], hard: [4, 5] });
@@ -164,8 +166,10 @@ export const matches = (game, state) => {
     if (state.played === 'no' && game.played) return false;
     if (state.genres.length > 0 && !state.genres.some((genre) => game.genres.includes(genre))) return false;
     if (state.time && !game.minutes) return false;
-    if (state.time === LONG_GAME && game.minutes[1] <= 60) return false;
-    if (state.time && state.time !== LONG_GAME && game.minutes[0] > Number(state.time)) return false;
+    if (state.time) {
+        const [low, high] = TIME_RANGES[state.time];
+        if (game.minutes[0] > high || game.minutes[game.minutes.length - 1] <= low) return false;
+    }
     if (state.weight && !WEIGHT_LEVELS[state.weight].includes(game.weight)) return false;
     return true;
 };
