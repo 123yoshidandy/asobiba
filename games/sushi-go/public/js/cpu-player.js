@@ -7,7 +7,7 @@
  *   天ぷら・刺身はそろう見込み（残りの番の数と、手札の同じ札）、餃子は増える点、にぎりはわさびの有無、
  *   わさびはあとでにぎりを載せられる見込み、巻き寿司はほかの人との差で順位が上がるか、プリンは最後の順位、
  *   箸は残りの番が多いほど高く見る。2枚目も十分に高ければ、箸で2枚取る
- * つよい：ふつうの見積もりから迷いをなくし、手札を渡す次の人の得も見る。2人のときは、さらに先読みする：
+ * つよい：ふつうの見積もりから迷いをなくし、（3人以上は、札の種類ごとの重み KIND_WEIGHT も掛けて）手札を渡す次の人の得も見る。2人のときは、さらに先読みする：
  *   相手が今持っている手札は、自分が前の番に渡した手札なので、わかる（渡した手札の記憶は seenHands。自分が見た手札と、表にした札だけから決まる）。
  *   自分の札ごとに、相手の取り方（見積もりの高い札ほど選びやすい）を何通りか試し、そのあとは双方が見積もりの一番よい札を取り続けて、
  *   ラウンドの終わりの点差（プリンの見込みを含む）が一番よい札を選ぶ。最初の番など、相手の手札がわからないときは、見積もりだけで選ぶ
@@ -28,7 +28,7 @@ export const normalizeLevel = createNormalizeLevel();
 const EASY_SENSIBLE = 0.15;
 // つよいが、次の人への値打ちをどれだけ見るか。2人のとき（DENY）は、渡した手札から相手が取れる一番よい札の値打ち。3人以上（DENY_NEXT）は、その札自体の値打ち
 const DENY = 0.6;
-const DENY_NEXT = 0.7;
+const DENY_NEXT = 0.4;
 // 先読みで、相手が札を選ぶ確率の鋭さ（小さいほど、見積もりの一番高い札に絞る）
 const OPPONENT_TEMP = 1.5;
 const DUMPLING = [0, 1, 3, 6, 10, 15];
@@ -53,7 +53,7 @@ function addCard(tableau, card) {
 
 // 札 card を取ったら、点がどれだけ増えそうか（ふつう）
 // future：この札のあとに取れる枚数。hand：この札を除いた手札
-export function cardValue(view, tableau, card, future, hand) {
+function baseValue(view, tableau, card, future, hand) {
     const me = view.players[view.you];
     const others = view.players.filter(p => p.id !== view.you);
     const same = hand.filter(c => c === card).length;
@@ -103,6 +103,16 @@ export function cardValue(view, tableau, card, future, hand) {
         default:
             return 0;
     }
+}
+
+// 札の種類ごとの重み（つよい・3人以上）。見積もりに掛ける。ふつうは 1。つよい対ふつうの勝率を測って決めた
+// （天ぷらは、そろわないまま終わりやすいので低く。わさび・プリン・餃子は取り負けやすいので高く。箸は2枚取りの機会が少ないので低く）
+const KIND_WEIGHT = { tempura: 0.5, wasabi: 2, pudding: 1.5, dumpling: 1.3, chopsticks: 0.3 };
+const kindOf = (card) => (CARDS[card].nigiri ? 'nigiri' : (/^maki/.test(card) ? 'maki' : card));
+const STRONG_W = KIND_WEIGHT;
+export function cardValue(view, tableau, card, future, hand, strong = false) {
+    const v = baseValue(view, tableau, card, future, hand);
+    return strong ? v * (STRONG_W[kindOf(card)] ?? 1) : v;
 }
 
 // ---- 渡した手札の記憶（2人のとき） ----
@@ -171,7 +181,7 @@ export function chooseCommand(game, seat, level = game.players[seat].cpuLevel ??
         // 3人以上：取らずに渡すと相手が得をする札を先に取る
         return /^maki|^pudding$/.test(c) ? 0 : DENY_NEXT * Math.max(0, cardValue(view, next.tableau, c, future, without(hand, c)));
     };
-    const scored = kinds.map(c => ({ c, v: cardValue(view, me.tableau, c, future, without(hand, c)) + deny(c) + rand() * noise }))
+    const scored = kinds.map(c => ({ c, v: cardValue(view, me.tableau, c, future, without(hand, c), level === 'strong' && view.players.length > 2) + deny(c) + rand() * noise }))
         .sort((a, b) => b.v - a.v);
     let first = scored[0].c;
     if (level === 'strong' && view.players.length === 2) {
