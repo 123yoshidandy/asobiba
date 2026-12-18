@@ -1,4 +1,4 @@
-// ゲームの追加日（games/<名前>/package.json を最初にコミットした日）を、git の履歴から求めて scripts/portal/added.json に書く
+// ゲームの追加日（games/<名前>/package.json を最初にコミットした日。--follow は使わない）を、git の履歴から求めて scripts/portal/added.json に書く
 // 使い方: node scripts/portal/update-added.mjs          データにないゲームだけ足す（新しいゲームを足したとき）
 //         node scripts/portal/update-added.mjs --all    すべて求め直す
 // 浅い clone では最初のコミットまでたどれないので、そのときは何も書かずに終わる（git fetch --unshallow してから流す）
@@ -12,9 +12,11 @@ import { ADDED_FILE, DATE_PATTERN, loadAdded } from './added.mjs';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim();
 
-// package.json を足したコミットの日（--follow で名前の変更をたどり、いちばん古いものを使う）。履歴になければ null
-export const firstCommitDate = (game) => {
-    const lines = git('log', '--diff-filter=A', '--follow', '--format=%as', '--', `games/${game}/package.json`).split('\n').filter(Boolean);
+// package.json を足した最初のコミットの日。履歴になければ null
+// --follow は付けない（新しい package.json を、似たほかのゲームの package.json の写しとみなして、そちらの履歴までさかのぼり、古い日付になる）
+export const firstCommitDate = (game, { cwd = root } = {}) => {
+    const out = execFileSync('git', ['log', '--diff-filter=A', '--format=%as', '--', `games/${game}/package.json`], { cwd, encoding: 'utf8' }).trim();
+    const lines = out.split('\n').filter(Boolean);
     const date = lines[lines.length - 1];
     return date && DATE_PATTERN.test(date) ? date : null;
 };
