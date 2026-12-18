@@ -43,5 +43,6 @@ export const normalizeLevel = createNormalizeLevel();
 ## 写しを持たないゲーム
 
 - puzzle-kit を使う14本：`cpu-player.js` が puzzle-kit の写し（`packages/puzzle-kit/client/js/cpu-player.js`）なので、そちらに同じ定義がある
-- `normalizeLevel` を `game.js`・`rules.js`・`ai.js` などに持つゲーム（gomoku・gunjin-shogi・mahjong・onitama・qwirkle・railroad-ink・ricochet-robots・root・sky-team・ticket-to-ride・welcome-to ほか）：cpu-player.js は再 export しているだけ。ゲームの中のロジックの置き場所が違うので、まだ置き換えていない
+- 強さの id が別のゲーム（game-2048・minesweeper・hit-and-blow・third-force）
+- 読み替え表が標準と違うまま残るゲーム：ubongo（`game.js` の `normalizeLevel` が hard・expert だけを strong に読み替える。master・practice・novice・見習い は normal のまま。置き換えるなら `aliases: { hard: 'strong', expert: 'strong' }` を渡せば同じ挙動にできる）
 - 強さを持たないゲーム（協力・リアルタイムなど）
