@@ -35,6 +35,7 @@
                     <button id="start" class="btn primary">ゲーム開始</button>
                     <button id="resume" class="btn secondary" hidden>続きから</button>
                     <button type="button" id="daily" class="btn secondary daily-button"><span>今日の問題</span><small id="daily-note"></small></button>
+                    <button id="online" class="btn secondary" hidden>オンラインで遊ぶ</button>
                 </div>
                 <p id="record" class="record"></p>
                 <div class="title-links">
@@ -59,6 +60,8 @@
                 <a class="icon-btn feedback-link" href="../feedback/?game=freecell" target="_blank" rel="noopener" aria-label="要望・不具合" title="要望・不具合"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-7 12h-2v-2h2v2zm0-4h-2V6h2v4z"/></svg></a>
             </div>
             <div class="zone-labels" aria-hidden="true"><span>フリーセル</span><span>組札</span></div>
+            <!-- オンラインの残り時間と、全員の進み（solo-race-kit の RaceHud が中に作る） -->
+            <div id="race-hud" class="race-hud"></div>
             <div id="board" class="board" aria-label="場"></div>
             <div class="actions">
                 <button type="button" id="undo" class="action" disabled><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg><span>元に戻す</span></button>
@@ -126,6 +129,8 @@
             <h3>操作</h3>
             <p>札を押すと、置ける場所へ自動で動きます（組札、重ねられる列、空いた列、フリーセルの順）。指でつまんで、置きたい場所へ運ぶこともできます。重なった札の途中を押す・つまむと、そこから上の札をまとめて動かします。</p>
             <p><strong>元に戻す</strong>は何手でも戻せます。<strong>ヒント</strong>は、上がりまでの手順を探して、次の1手を光らせます。上がれなくなっていたら、何手戻せばよいかを伝えます。</p>
+            <h3>オンライン</h3>
+            <p>「オンラインで遊ぶ」では、2〜4人（CPU も入れられます）が<strong>同じ問題</strong>で同時に遊び、<strong>上がった順</strong>に並びます。上がれなかった人は、制限時間の終わりに組札の枚数が多い順です。画面の上に、残り時間と全員の進みが出ます。問題の番号の指定・ヒント・元に戻す・やり直しは使えません。</p>
         </div>
         <div class="buttons"><button class="btn secondary close">閉じる</button></div>
     </dialog>
