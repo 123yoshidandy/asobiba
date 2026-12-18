@@ -6,6 +6,8 @@
  * 入力：
  *   キーボード  矢印・W A S D で向きを変える・P 一時停止
  *   スマホ      「スワイプ」（盤をなぞる。gesture.js）か「ボタン」（画面の下の 4 つ）をタイトルで選ぶ
+ * オンライン（同じシードで制限時間のあいだの得点を競う）：配られたシードのゲームを beginOnline で出す。時間は、始まってから終わるまでの間だけ進める（race.canPlay()）
+ *   一時停止・成績・最高記録は使わない。1 フレームごとに race.changed()（記録は race が差分で送る）。結果は対戦の終わりに順位の窓で出す
  */
 
 import { FPS, MODES, SPEEDS, MODE_IDS, SPEED_IDS, applyCommand, createGame, currentInterval, normalizeMode, normalizeSpeed, step, summary } from './game.js';
@@ -48,6 +50,9 @@ export default class UI {
         this.resultShown = false;
         this.endedAt = 0;
         this.started = 0;
+        this.inRace = false;            // オンラインの対戦中（beginOnline〜endOnline）
+        this.race = null;               // オンラインの進め方（solo-race-kit の SoloRaceSession。online.js が渡す）
+        this.onlineLeave = null;        // オンラインの対戦中の「ホーム」（online.js が決める。確認してから部屋を出る）
         this.swipe = createSwipe();
         this.swipePointer = null;
         this.fx = [];                  // [{ x, y, k, color }]
@@ -138,7 +143,33 @@ export default class UI {
 
     startGame() {
         const seed = createSeed();
-        this.game = createGame(seed, this.settings.mode, this.settings.speed);
+        this.inRace = false;
+        this.enter(createGame(seed, this.settings.mode, this.settings.speed));
+        this.addLog(`${MODES[this.settings.mode].label}（${SPEEDS[this.settings.speed].label}）を始めた`);
+    }
+
+    // オンライン：配られたシードのゲームを出す（成績・記録には数えない。記録は race が送る）。再読み込みで続くときは、進んだ局面で来る
+    beginOnline(game, race) {
+        this.race = race;
+        this.inRace = true;
+        this.enter(game);
+        this.resultShown = true;   // 結果は、対戦の終わりに順位の窓で出す
+        this.addLog('オンライン対戦');
+    }
+
+    // オンラインの部屋を出た
+    endOnline() {
+        this.race = null;
+        this.inRace = false;
+        this.showTitle();
+    }
+
+    closeDialogs() {
+        for (const id of ['menu-dialog', 'result', 'leave-dialog', 'help']) if ($(id).open) $(id).close();
+    }
+
+    enter(game) {
+        this.game = game;
         this.game.emit = (event) => this.onEvent(event);
         this.started = Date.now();
         this.paused = false;
@@ -151,9 +182,9 @@ export default class UI {
         this.lastCount = 0;
         this.releaseInputs();
         this.acc = 0;
-        this.addLog(`${MODES[this.settings.mode].label}（${SPEEDS[this.settings.speed].label}）を始めた`);
         this.showScreen('game');
-        for (const id of ['menu-dialog', 'result', 'leave-dialog', 'help']) if ($(id).open) $(id).close();
+        $('pause').hidden = this.inRace;   // オンラインでは止められない（時間は、サーバーの時計で進む）
+        this.closeDialogs();
         this.resize();
         this.updateHud();
         this.updateSong();
@@ -207,12 +238,14 @@ export default class UI {
 
     tick() {
         const game = this.game;
+        if (this.inRace && !this.race?.canPlay()) return;   // オンライン：始まる前と、確定したあとは進めない
         step(game);
         const count = Math.ceil(game.countdown / FPS);
         if (game.phase === 'countdown' && count !== this.lastCount) {
             this.lastCount = count;
             if (count > 0) music.play('select');
         }
+        if (this.inRace) this.race?.changed();
     }
 
     frame(now) {
@@ -234,6 +267,11 @@ export default class UI {
         this.decay(dt);
         this.render();
         this.updateHud();
+        if (this.inRace && (game.phase === 'over' || game.phase === 'done') && !this.endedAt) {
+            this.endedAt = now;   // オンライン：結果は順位の窓で出す。ここでは終わったことだけ知らせる
+            music.play(game.phase === 'done' ? 'win' : 'lose');
+            this.toast('終わりました。ほかの人を待っています');
+        }
         if ((game.phase === 'over' || game.phase === 'done') && !this.resultShown) {
             if (!this.endedAt) this.endedAt = now;
             else if (now - this.endedAt > RESULT_DELAY_MS) this.finish();
@@ -378,6 +416,7 @@ export default class UI {
     turn(dir) {
         const game = this.game;
         if (!game || this.paused || game.phase !== 'play') return false;
+        if (this.inRace && !this.race?.canPlay()) return false;
         return applyCommand(game, { type: 'turn', dir });
     }
 
@@ -439,7 +478,7 @@ export default class UI {
     // 一時停止にする（ダイアログは出さない）
     holdGame() {
         const game = this.game;
-        if (!game || this.paused || $('screen-game').hidden || (game.phase !== 'play' && game.phase !== 'countdown')) return false;
+        if (!game || this.inRace || this.paused || $('screen-game').hidden || (game.phase !== 'play' && game.phase !== 'countdown')) return false;
         this.paused = true;
         this.releaseInputs();
         return true;
@@ -505,6 +544,10 @@ export default class UI {
             else this.resume();
         });
         $('home').addEventListener('click', () => {
+            if (this.inRace && this.onlineLeave) {
+                this.onlineLeave();
+                return;
+            }
             const g = this.game;
             if (!g || g.phase === 'over' || g.phase === 'done' || (g.phase === 'countdown')) {
                 this.showTitle(); // まだ何も始まっていないときと、終わったあとは、確かめずに戻る
