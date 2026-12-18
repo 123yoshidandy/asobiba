@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { issueFromFeedback, syncFeedback, gameNameOf, AwsCliFeedbackStore, githubCreateIssue, MAX_PER_RUN } from './feedback-to-issues.mjs';
+import { issueFromFeedback, syncFeedback, gameNameOf, AwsCliFeedbackStore, githubCreateIssue, ensureLabel, FEEDBACK_LABEL, MAX_PER_RUN } from './feedback-to-issues.mjs';
 
 const item = (n, extra = {}) => ({ pk: `FEEDBACK#${String(n).padStart(13, '0')}-aaaaaaaa`, status: 'pending', title: `題${n}`, body: `本文${n}`, game: '', kind: 'request', contact: '', createdAt: n, ...extra });
 
@@ -32,6 +32,30 @@ test('本文に、種別・ゲーム・連絡先・受け付けの経路を付�
     // 参照・リンクは、本文の中のバッククォートより長い囲みに入れて無効にする
     const quoted = issueFromFeedback(item(1, { body: 'see other/repo#1 ````x````' })).body;
     assert.match(quoted, /^`````\nsee other\/repo#1 ````x````\n`````\n/);
+});
+
+test('フォーム由来の Issue には feedback ラベルを付ける', () => {
+    assert.deepEqual(issueFromFeedback(item(1)).labels, ['feedback']);
+    assert.equal(FEEDBACK_LABEL, 'feedback');
+});
+
+test('syncFeedback は、createIssue にラベルを渡す', async () => {
+    const seen = [];
+    await syncFeedback({ store: new FakeStore([item(1)]), createIssue: async (issue) => { seen.push(issue); return 1; }, log: () => {} });
+    assert.deepEqual(seen[0].labels, ['feedback']);
+});
+
+test('ensureLabel：作れたら true、既にあれば（422）false で黙って進む、通信の失敗でも投げない', async () => {
+    const calls = [];
+    const ok = await ensureLabel({ token: 't', repository: 'o/r', log: () => {}, fetchImpl: async (url, init) => { calls.push({ url, body: JSON.parse(init.body) }); return { ok: true, status: 201 }; } });
+    assert.equal(ok, true);
+    assert.equal(calls[0].url, 'https://api.github.com/repos/o/r/labels');
+    assert.equal(calls[0].body.name, 'feedback');
+    const logs = [];
+    assert.equal(await ensureLabel({ token: 't', repository: 'o/r', log: (m) => logs.push(m), fetchImpl: async () => ({ ok: false, status: 422 }) }), false);
+    assert.equal(logs.length, 0);
+    assert.equal(await ensureLabel({ token: 't', repository: 'o/r', log: (m) => logs.push(m), fetchImpl: async () => { throw new Error('net'); } }), false);
+    assert.equal(logs.length, 1);
 });
 
 test('@名前 は通知が飛ばないように、見えない文字を挟む', () => {
@@ -100,6 +124,8 @@ test('GitHub：Issue を作って番号を返す。失敗は理由つきで投�
     assert.equal(seen.url, 'https://api.github.com/repos/o/r/issues');
     assert.equal(seen.init.headers.Authorization, 'Bearer t0k');
     assert.deepEqual(JSON.parse(seen.init.body), { title: 'a', body: 'b' });
+    await create({ title: 'a', body: 'b', labels: ['feedback'] });
+    assert.deepEqual(JSON.parse(seen.init.body), { title: 'a', body: 'b', labels: ['feedback'] });
     const failing = githubCreateIssue({ token: 'x', repository: 'o/r', fetchImpl: async () => ({ ok: false, status: 403, text: async () => 'rate' }) });
     await assert.rejects(failing({ title: 'a', body: 'b' }), /403/);
 });

@@ -13,6 +13,8 @@ import { ISSUE_TITLE_PREFIX, REPOSITORY } from './portal/links.js';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 export const MAX_PER_RUN = 20;
 const DONE_TTL_SECONDS = 7 * 24 * 60 * 60;
+// フォーム由来の Issue に付けるラベル（#124）。無ければ main の ensureLabel が先に作る
+export const FEEDBACK_LABEL = 'feedback';
 const KIND_LABELS = { bug: '不具合', request: '要望', other: 'その他' };
 
 // 本文に書かれた @名前 で、知らない人に通知が飛ばないようにする（@ のあとに見えない文字を入れる）
@@ -27,7 +29,7 @@ export function quoteBody(text) {
     return `${fence}\n${text}\n${fence}`;
 }
 
-// 受け付けた1件を、Issue の { title, body } にする
+// 受け付けた1件を、Issue の { title, body, labels } にする
 export function issueFromFeedback(item, { gameName = item.game } = {}) {
     const game = item.game ? `[${gameName}]` : '';
     const title = defuseMentions(`${ISSUE_TITLE_PREFIX}${game} ${item.title}`.replace(/\s+/g, ' ').trim());
@@ -38,7 +40,7 @@ export function issueFromFeedback(item, { gameName = item.game } = {}) {
         '- 受け付け: 要望・不具合のフォーム（GitHub のアカウントなし）'
     ];
     const text = defuseMentions(item.body || '').trim();
-    return { title, body: `${quoteBody(text)}\n\n---\n${details.join('\n')}\n` };
+    return { title, body: `${quoteBody(text)}\n\n---\n${details.join('\n')}\n`, labels: [FEEDBACK_LABEL] };
 }
 
 // games/<名前>/ の manifest の name（なければフォルダ名）
@@ -53,7 +55,7 @@ export function gameNameOf(game, gamesDir = join(root, 'games')) {
     return game;
 }
 
-// 受け付けを Issue にする。store は { listPending(), markDone(pk, issueNumber) }、createIssue は ({ title, body }) => 番号
+// 受け付けを Issue にする。store は { listPending(), markDone(pk, issueNumber) }、createIssue は ({ title, body, labels }) => 番号
 export async function syncFeedback({ store, createIssue, gameNameFor = (game) => game, max = MAX_PER_RUN, log = console.log }) {
     const pending = (await store.listPending()).sort((a, b) => (a.createdAt ?? 0) - (b.createdAt ?? 0) || a.pk.localeCompare(b.pk));
     const created = [];
@@ -109,15 +111,34 @@ export class AwsCliFeedbackStore {
 }
 
 // GitHub の REST API で Issue を作る。番号を返す
-export const githubCreateIssue = ({ token, repository, fetchImpl = fetch }) => async ({ title, body }) => {
+const githubHeaders = (token) => ({ Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'Content-Type': 'application/json', 'X-GitHub-Api-Version': '2022-11-28' });
+
+export const githubCreateIssue = ({ token, repository, fetchImpl = fetch }) => async ({ title, body, labels }) => {
     const response = await fetchImpl(`https://api.github.com/repos/${repository}/issues`, {
         method: 'POST',
-        headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'Content-Type': 'application/json', 'X-GitHub-Api-Version': '2022-11-28' },
-        body: JSON.stringify({ title, body })
+        headers: githubHeaders(token),
+        body: JSON.stringify({ title, body, ...(labels?.length ? { labels } : {}) })
     });
     if (!response.ok) throw new Error(`GitHub が ${response.status} を返しました: ${(await response.text()).slice(0, 200)}`);
     return (await response.json()).number;
 };
+
+// ラベルが無ければ作る（あれば 422 で、そのまま進む）。作れなくても止めない（Issue 作成時に GitHub が作ることが多い）
+export async function ensureLabel({ token, repository, name = FEEDBACK_LABEL, fetchImpl = fetch, log = console.log }) {
+    try {
+        const response = await fetchImpl(`https://api.github.com/repos/${repository}/labels`, {
+            method: 'POST',
+            headers: githubHeaders(token),
+            body: JSON.stringify({ name, color: '0e8a16', description: '要望・不具合のフォームから届いたもの' })
+        });
+        if (response.ok) log(`ラベル「${name}」を作りました`);
+        else if (response.status !== 422) log(`ラベル「${name}」を作れませんでした（${response.status}）。そのまま進めます`);
+        return response.ok;
+    } catch (error) {
+        log(`ラベル「${name}」を作れませんでした: ${error.message}。そのまま進めます`);
+        return false;
+    }
+}
 
 async function main() {
     const table = process.env.FEEDBACK_TABLE_NAME;
@@ -128,6 +149,7 @@ async function main() {
         ? async ({ title, body }) => { console.log(`--- ${title}\n${body}`); return 0; }
         : githubCreateIssue({ token: process.env.GITHUB_TOKEN, repository: process.env.GITHUB_REPOSITORY || REPOSITORY });
     if (dryRun) store.markDone = async () => {};
+    else await ensureLabel({ token: process.env.GITHUB_TOKEN, repository: process.env.GITHUB_REPOSITORY || REPOSITORY });
     const { failed } = await syncFeedback({ store, createIssue, gameNameFor: (game) => gameNameOf(game) });
     if (failed.length > 0) process.exitCode = 1;
 }
