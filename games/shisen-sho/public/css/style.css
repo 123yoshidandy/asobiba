@@ -193,6 +193,9 @@ button, input { font: inherit; color: inherit; -webkit-tap-highlight-color: tran
 .counts { font-size: 15px; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .counts .sep { margin: 0 4px; color: var(--muted); }
 
+/* オンラインの残り時間と全員の進み（中身は solo-race-kit の RaceHud。オフラインでは空で隠れる） */
+.race-hud { flex: none; padding: 0 8px 2px; --sr-accent: var(--accent); --sr-chip: var(--panel); }
+.race-hud:not(:has(.solo-race-hud:not([hidden]))) { display: none; }
 .board { position: relative; flex: 1; min-height: 0; margin: 4px 5px 0; touch-action: manipulation; overflow: hidden; }
 .path-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 5; overflow: visible; }
 .path-line { fill: none; stroke: var(--line); stroke-width: 4; stroke-linejoin: round; stroke-linecap: round; filter: drop-shadow(0 0 3px rgba(0, 0, 0, .55)); animation: path-fade .42s ease-out forwards; }
