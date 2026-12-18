@@ -4,7 +4,7 @@ import { createFavorites } from './favorites.js';
 import { sharedSettings } from './settings-model.js';
 import { createRecent, recentShelf, frequentShelf, SHOWN } from './recent.js';
 import { currentUser, resolveStatsUrl } from './user-stats.js';
-import { EMPTY_STATE, queryWords, parseState, stateToSearch, isEmptyState, activeFilterCount, clearFilters, toggleGenre, matches, sortGames, unplayedOnly, resultsHeading, pickRandom } from './filter.js';
+import { EMPTY_STATE, queryWords, parseState, stateToSearch, isEmptyState, activeFilterCount, clearFilters, toggleGenre, matches, sortGames, unplayedOnly, resultsHeading, pickRandom, pickCandidates } from './filter.js';
 
 const panel = document.getElementById('filters');
 const input = document.getElementById('q');
@@ -97,14 +97,48 @@ const favorites = createFavorites({ storage, fetchImpl: globalThis.fetch?.bind(g
 
 let state = parseState(location.search, genres);
 
-// 「ランダム」：いま表示されているゲームから1本選び、カードを見える位置に動かして強調する
+// 「ランダム」：いま表示されているゲームから9本ほどを候補として出す。もう一度押すと入れ替え。
+// 「この中から1つ選ぶ」で候補から1本を、カードを見える位置に動かして強調する（何も保存しない）
 const randomButton = document.getElementById('random-pick');
+const pickPanel = document.getElementById('pick-panel');
+const pickList = document.getElementById('pick-list');
+const pickOne = document.getElementById('pick-one');
 const pickNote = document.getElementById('pick-note');
 const pickLink = document.getElementById('pick-link');
+let candidates = [];
 let picked = null;
-const clearPicked = () => { picked?.li.classList.remove('picked'); picked = null; };
+const clearPicked = () => { picked?.li.classList.remove('picked'); picked = null; pickNote.hidden = true; };
+const renderCandidates = () => {
+    pickList.replaceChildren(...candidates.map((card) => {
+        const li = document.createElement('li');
+        const a = document.createElement('a');
+        a.href = card.li.querySelector('a').getAttribute('href');
+        const img = card.li.querySelector('img');
+        if (img) {
+            const icon = document.createElement('img');
+            icon.src = img.getAttribute('src');
+            icon.alt = '';
+            icon.width = 28;
+            icon.height = 28;
+            a.append(icon);
+        }
+        const name = document.createElement('span');
+        name.textContent = card.li.querySelector('.name').textContent;
+        a.append(name);
+        li.append(a);
+        return li;
+    }));
+    pickPanel.hidden = candidates.length === 0;
+};
 randomButton.addEventListener('click', () => {
-    const next = pickRandom(cards.filter((card) => !card.li.hidden));
+    const shownCards = cards.filter((card) => !card.li.hidden);
+    if (shownCards.length === 0) return;
+    clearPicked();
+    candidates = pickCandidates(shownCards);
+    renderCandidates();
+});
+pickOne.addEventListener('click', () => {
+    const next = pickRandom(candidates);
     if (!next) return;
     clearPicked();
     picked = next;
@@ -116,7 +150,8 @@ randomButton.addEventListener('click', () => {
     next.li.scrollIntoView({ block: 'center', behavior: reduce ? 'auto' : 'smooth' });
 });
 
-let sorted = null;
+let sorted
+ = null;
 const render = () => {
     // 並べる順（または、並べる順を決めていないときの検索の語）が変わったときだけ、カードを並べ直す。検索中は名前に当たったものが先
     const order = `${state.sort ?? ''}|${state.sort ? '' : queryWords(state.q).join(' ')}`;
@@ -164,7 +199,9 @@ const render = () => {
     if (filtered) { if (main.firstElementChild !== results) main.prepend(results); }
     else if (main.lastElementChild !== results) main.append(results);
     randomButton.disabled = shown === 0;
-    if (picked?.li.hidden) { clearPicked(); pickNote.hidden = true; }
+    if (picked?.li.hidden) clearPicked();
+    // 絞り込みが変わって見えなくなったゲームは、候補から外す（0本になれば候補の欄ごと閉じる）
+    if (candidates.some((card) => card.li.hidden)) { candidates = candidates.filter((card) => !card.li.hidden); renderCandidates(); }
     renderShelves();
 };
 

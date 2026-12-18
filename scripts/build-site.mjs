@@ -241,6 +241,14 @@ writeFileSync(join(site, 'index.html'), `<!DOCTYPE html>
         .shelf-list li { flex: 0 0 140px; position: relative; }
         .name { font-size: 0.85rem; text-align: center; line-height: 1.35; overflow-wrap: anywhere; }
         #games li.picked a { outline: 3px solid var(--accent); outline-offset: 3px; }
+        #pick-panel { display: grid; gap: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); }
+        #pick-panel[hidden] { display: none; }
+        #pick-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px 10px; }
+        #pick-list a { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 36px; padding: 2px 4px; border-radius: 8px; color: inherit; text-decoration: none; font-size: 0.85rem; }
+        #pick-list a:hover, #pick-list a:focus-visible { background: var(--bg); }
+        #pick-list img { flex: none; width: 28px; height: 28px; border-radius: 7px; }
+        #pick-list span { min-width: 0; overflow-wrap: anywhere; line-height: 1.3; }
+        #pick-one { justify-self: start; font: inherit; font-size: 0.85rem; padding: 6px 14px; min-height: 36px; border-radius: 8px; border: 1px solid var(--accent); background: var(--accent); color: var(--on-accent); font-weight: 600; cursor: pointer; }
         #pick-note { margin: 0; font-size: 0.85rem; color: var(--muted); }
         #pick-note[hidden] { display: none; }
         #pick-note a { color: var(--accent); font-weight: 600; }
@@ -382,7 +390,6 @@ writeFileSync(join(site, 'index.html'), `<!DOCTYPE html>
             <h1 class="brand"><img src="favicon.svg" alt="" width="40" height="40"><span class="brand-text">あそびば</span><svg class="brand-spark" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 0c1 7 5 11 12 12-7 1-11 5-12 12-1-7-5-11-12-12 7-1 11-5 12-12z"/></svg></h1>
             <div class="toolbar">
                 <a class="tool feedback-link" href="feedback/" title="要望・不具合を送る" aria-label="要望・不具合"><span class="long">要望・不具合</span><span class="short">要望</span></a>
-                <button type="button" id="settings-open" class="tool icon" aria-label="設定" title="設定" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="${gearPath}"/></svg></button>
                 <div id="account" class="account" hidden>
                     <button type="button" id="login-open" class="tool primary">ログイン</button>
                     <span id="account-user" hidden>
@@ -390,6 +397,7 @@ writeFileSync(join(site, 'index.html'), `<!DOCTYPE html>
                         <button type="button" id="stats-open" class="tool primary">記録</button>
                     </span>
                 </div>
+                <button type="button" id="settings-open" class="tool icon" aria-label="設定" title="設定" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="${gearPath}"/></svg></button>
             </div>
         </div>
         <p id="account-note" hidden></p>
@@ -460,11 +468,15 @@ writeFileSync(join(site, 'index.html'), `<!DOCTYPE html>
                 <button type="button" id="filter-toggle" class="toggle" aria-expanded="false" aria-controls="filter-groups">絞り込み<span id="filter-count"></span></button>
                 <button type="button" id="fav-filter" aria-pressed="false" title="お気に入りにしたゲームだけを出す">★ お気に入り</button>
                 <button type="button" id="easy-filter" class="with-icon" aria-pressed="false" title="プレイ時間が短く、ルールがわかりやすいゲームだけを出す"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M11 22V12h2v10z"/><path d="M12 13C12 8 8.500 5.500 3 5.500 3 10.500 6 13.500 12 13z"/><path d="M12 11C12 6.500 15 3 21 3 21 8 18 11.500 12 11z"/></svg>初心者向け</button>
-                <button type="button" id="random-pick" title="いま表示されているゲームから、ランダムに1本選ぶ" disabled>ランダムで選ぶ</button>
+                <button type="button" id="random-pick" title="いま表示されているゲームから、ランダムに9本ほど候補を出す" disabled>ランダム</button>
                 <button type="button" id="filter-clear" class="reset" hidden>解除</button>
             </div>
             <p id="count" aria-live="polite"></p>
         </div>
+        <section id="pick-panel" aria-label="ランダムの候補" hidden>
+            <ul id="pick-list"></ul>
+            <button type="button" id="pick-one">この中から1つ選ぶ</button>
+        </section>
         <p id="pick-note" aria-live="polite" hidden>ランダム：<a id="pick-link"></a></p>
         <div id="filter-groups" hidden>
 ${filters}

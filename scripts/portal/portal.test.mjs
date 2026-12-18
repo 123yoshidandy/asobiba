@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import {
     normalize, parseState, stateToSearch, matches, toggleGenre, activeFilterCount, clearFilters, isEmptyState, EMPTY_STATE,
     sortGames, unplayedOnly, readingKey, compareByReading, hasReading, isBeginnerGame, resultsHeading, searchKeywords, searchRank,
-    isNewGame, pickRandom, todayString, NEW_DAYS
+    isNewGame, pickRandom, pickCandidates, CANDIDATES, todayString, NEW_DAYS
 } from './filter.js';
 import { loadAdded } from './added.mjs';
 import { gameMetadata, playersFromCode, parseMinutes, GENRES as ALL_GENRES, PLAYING_CARD_GAMES, NON_BOARD_GENRE } from './metadata.mjs';
@@ -418,6 +418,24 @@ test('ランダム：表示中の本数の中から、差し替えた乱数で1�
     assert.equal(pickRandom(list, () => 1).id, 'c');
     assert.equal(pickRandom([], () => 0.3), null);
     assert.ok(list.includes(pickRandom(list)), '乱数を渡さなければ Math.random');
+});
+
+test('ランダムの候補：最大9本を重ならずに選ぶ。9本未満なら全部。0本なら空。元の配列は変えない。乱数は差し替えられる', () => {
+    const list = 'abcdefghijkl'.split('').map((id) => ({ id }));
+    const ids = (xs) => xs.map((g) => g.id).join('');
+    assert.equal(CANDIDATES, 9);
+    assert.equal(ids(pickCandidates(list, () => 0)), 'abcdefghi');
+    assert.equal(ids(pickCandidates(list, () => 0.999)), 'lkjihgfed');
+    const got = pickCandidates(list);
+    assert.equal(got.length, 9);
+    assert.equal(new Set(got).size, 9, '重ならない');
+    assert.ok(got.every((g) => list.includes(g)));
+    assert.equal(list.length, 12);
+    assert.equal(ids(pickCandidates(list.slice(0, 4), () => 0)), 'abcd', '9本未満なら全部');
+    assert.equal(pickCandidates([], () => 0.3).length, 0);
+    assert.equal(ids(pickCandidates(list, () => 0, 3)), 'abc', '本数も引数で変えられる');
+    // 候補の中から1本選ぶのは、pickRandom
+    assert.equal(pickRandom(pickCandidates(list, () => 0), () => 0.5).id, 'e');
 });
 
 test('追加日のデータ：読めない・壊れている・形の違う値は、ないものとして扱う', () => {

@@ -48,6 +48,17 @@ export const pickRandom = (games, random = Math.random) => {
     return games[Math.min(games.length - 1, Math.floor(random() * games.length))];
 };
 
+// 「ランダム」の候補：表示中のゲームから、重ならないように最大 count 本をランダムに選ぶ（games 自体は変えない）。random は上と同じ
+export const CANDIDATES = 9;
+export const pickCandidates = (games, random = Math.random, count = CANDIDATES) => {
+    const rest = [...games];
+    const out = [];
+    while (out.length < count && rest.length > 0) {
+        out.push(rest.splice(Math.min(rest.length - 1, Math.floor(random() * rest.length)), 1)[0]);
+    }
+    return out;
+};
+
 export const EMPTY_STATE = Object.freeze({
     q: '', players: null, genres: Object.freeze([]), time: null, weight: null, sort: null, fav: false, easy: false, open: false, played: null
 });
