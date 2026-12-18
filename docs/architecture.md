@@ -173,3 +173,8 @@ games/azul/
 - **standards の項目の削減**：必須22項目の検査が、品質を揃えている
 - **server/template.yaml の分割・Lambda 構成の変更**：リソース名の形が cfn-deploy ロールの許可に縛られ、DynamoDB テーブルの置き換えはデータが消えるリスクがある
 - **肥大したファイルのまとめての分割**（2026-12-18 に決めた）：`packages/netplay-kit/server/room-service.js`（1クラスに部屋・席・CPU 引き継ぎ・時間切れ・記録が混在）、`client/netplay-lobby.js`、`scripts/layout-check.mjs` など。オンライン対戦は全ゲームに影響し、リスクが中〜高に対して、得るものが小さい。分割は、その箇所を直す必要があるときに、挙動を変えずに、netplay-kit の既存テストを網にして、少しずつ行う
+- **コードレビュー（2026-12-18）の「害のない不揃い」**：読んで確かめたが、今の害がなく、直すと利用者の保存やキャッシュが消えるか、見返りが小さいので直さない
+    - 止まらない `setInterval`（トランプのソリティアなど17本の `updateInfo` と ricochet-robots）と、止めない `requestAnimationFrame`（billiards・panel-de-pon。終局・離脱で呼び直さない作り）：画面は1ページに1つで、ページごと消えるので漏れない
+    - `confirm()`（pokemon-ierukana・wordle）：自前のダイアログへの置き換えは、動きに影響しないので急がない
+    - sw のキャッシュ名が `<フォルダ名>-v1` でない10本（cant-stop=`cantstop-v1` など）と、保存キーの接頭辞がフォルダ名と違う14本（mine-blocks=`mineBlocks`、terraforming-mars=`tm` など）：名前を変えると利用者のキャッシュ・保存が消える。`check-games` が重なりを見ているので衝突はない
+    - manifest の `short_name` が重なる seven-wonders と seven-wonders-duel（どちらも「七不思議」）：`name` は違い、ホーム画面で見分けられる
