@@ -258,7 +258,9 @@ export default class UI {
         if (!raw) return;
         save('save', null);
         if (!raw.commands.length) return;
-        const piles = replay({ seed: raw.seed, commands: raw.commands }).piles.length;
+        // 壊れた保存でも、止まらずに新しいゲームへ進む
+        let piles;
+        try { piles = replay({ seed: raw.seed, commands: raw.commands }).piles.length; } catch { return; }
         recordGame(this.stats, { won: false, piles, hints: Number(raw.hints) || 0 });
         save('stats', this.stats);
         recordResult({ game: GAME, id: `${GAME}-${raw.id ?? raw.seed}`, outcome: 'loss' });
