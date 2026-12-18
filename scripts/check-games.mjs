@@ -10,7 +10,7 @@
 //   公開（pages.yml）では --skip-standards を付けて、この確認だけを省く（標準の欠けで公開を止めない）
 // 使い方: node scripts/check-games.mjs [--skip-standards]
 import { readdirSync, readFileSync, existsSync } from 'node:fs';
-import { join, dirname } from 'node:path';
+import { join, dirname, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { listGames } from './lib/games.mjs';
 import { gameMetadata } from './portal/metadata.mjs';
@@ -43,6 +43,9 @@ const COPIED_PARTS = [
     { pkg: 'puzzle-kit', label: 'パズルの部品の写し', sync: puzzleKit },
     { pkg: 'netplay-kit', label: 'オンライン対戦の部品の写し', sync: netplayKit }
 ];
+
+// 部品の写しの先頭の1行（各部品の sync が付ける）：「// packages/<部品> <版> からコピーしたファイル。…」
+const COPIED_HEADER = /^\/\/ packages\/([\w-]+) \S+ からコピーしたファイル/;
 
 // netplay/ は netplay-kit のクライアントの写し。使い方の例に、ほかのゲームの保存の名前が書いてあるので読まない
 const SKIP_DIRS = ['node_modules', 'netplay'];
@@ -90,8 +93,14 @@ export function checkGames(gamesDir, games = listGames(gamesDir), { standards = 
             for (const problem of precacheProblems(publicDir)) errors.push(`${game}: ${problem}。node packages/pwa/tools/precache.mjs games/${game} で作り直す`);
         }
         // 保存の名前は「頭.残り」の形で書く決まり。頭を集めて、ほかのゲームと重ならないかを見る
+        // あわせて、先頭に「packages/<部品> からコピーしたファイル」の印があるのに、その部品の lock がないものは誤り（手で写すと、以後の部品の直しから外れる）
         for (const file of listFiles(publicDir)) {
             const text = readFileSync(file, 'utf8');
+            const copiedFrom = COPIED_HEADER.exec(text.slice(0, 200))?.[1];
+            const part = COPIED_PARTS.find(({ pkg }) => pkg === copiedFrom);
+            if (part && !existsSync(join(gamesDir, game, part.sync.LOCK_FILE))) {
+                errors.push(`${game}: ${relative(join(gamesDir, game), file)} は packages/${part.pkg} からコピーした印があるのに、${part.sync.LOCK_FILE} がない。node packages/${part.pkg}/scripts/sync.mjs ${game} で同期する`);
+            }
             for (const prefix of storagePrefixes(text)) claim('storage', prefix, game);
         }
     }

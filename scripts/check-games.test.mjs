@@ -70,3 +70,22 @@ test('sw.js の PRECACHE が public/ と食い違うゲームを、エラーに�
         rmSync(dir, { recursive: true, force: true });
     }
 });
+
+// 手で写して lock を置き忘れた写し（先頭に「packages/<部品> からコピーしたファイル」の印がある）を見つける
+test('コピーした印のある写しに、その部品の lock がないと、エラーにする', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'check-games-nolock-'));
+    try {
+        mkdirSync(join(dir, 'g/public/js'), { recursive: true });
+        writeFileSync(join(dir, 'g/package.json'), '{"name":"g"}');
+        writeFileSync(join(dir, 'g/public/js/random.js'), '// packages/random 1.0.0 からコピーしたファイル。ここでは直さず、packages/random で直してから同期する\nexport {};\n');
+        const run = () => checkGames(dir, ['g'], { standards: false }).filter((error) => error.includes('からコピーした印'));
+        const errors = run();
+        assert.equal(errors.length, 1, errors.join('\n'));
+        assert.ok(errors[0].includes('js/random.js') && errors[0].includes('random.lock.json'), errors[0]);
+        // lock があれば、この検査は通る（写しが元と同じかは別の検査）
+        writeFileSync(join(dir, 'g/random.lock.json'), JSON.stringify({ version: '1.0.0', commit: 'x', dir: 'public/js', files: {} }));
+        assert.deepEqual(run(), []);
+    } finally {
+        rmSync(dir, { recursive: true, force: true });
+    }
+});
