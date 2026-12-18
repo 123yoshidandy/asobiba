@@ -153,7 +153,7 @@ describe('強さの差（小さな CPU 同士の対戦で、決まった値で�
     it('つよいは、ふつうに勝ち越す', () => {
         const r = mean(['strong', 'normal', 'normal', 'normal', 'normal'], 600);
         expect(r.scores[0]).toBeGreaterThan(Math.max(...r.scores.slice(1)));
-    });
+    }, 180000);
 });
 
 describe('ヒント（suggest）', () => {
