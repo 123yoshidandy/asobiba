@@ -14,7 +14,7 @@ import { createNormalizeLevel } from './cpu-levels.js';
 export const LEVELS = {
     easy: { noise: 1.5, greed: 0.6, mix: 0.85 },
     normal: { noise: 1.5, greed: 0.6 },
-    strong: { noise: 0, greed: 0.3, keepMin: 6 },
+    strong: { noise: 0, greed: 0.3, keepMin: 9 },
     random: { random: true }
 };
 

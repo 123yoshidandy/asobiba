@@ -44,10 +44,10 @@ describe('CPU', () => {
         expect(['normal', undefined, null, 'ほか'].map(normalizeLevel)).toEqual(['normal', 'normal', 'normal', 'normal']);
     });
 
-    it('やさしい < ふつう < つよい（3人戦の勝ち数。席を回して、決まったシード）', () => {
+    it('やさしい < ふつう < つよい（3人戦の勝ち数。席を回して、決まったシード90試合）', () => {
         const order = ['easy', 'normal', 'strong'];
         const wins = { easy: 0, normal: 0, strong: 0 };
-        for (let seed = 0; seed < 45; seed++) {
+        for (let seed = 0; seed < 90; seed++) {
             const game = new Game(cpus(3), { seed: 1000 + seed });
             playOut(game, s => order[(s + seed) % 3]);
             game.winners.forEach(w => { wins[order[(w + seed) % 3]] += 1 / game.winners.length; });
