@@ -1,0 +1,9 @@
+{
+  "version": "0.1.0",
+  "dir": "public/js/solo-race",
+  "files": {
+    "public/js/solo-race/solo-race.js": "c3cff8daacb1f49b81176e111d54b0b1d4aae3be3a5d679a104265e6c0f7d474",
+    "public/js/solo-race/solo-race-definition.js": "1756856e28d008a870c965aa82722e599bb7b23fe044fcb93ed8681868945f6f",
+    "public/js/solo-race/solo-race-screen.js": "8efbc29bbfb1ef8765623c83f28418d18aa7cfc191f9b302c3570002640f16f5"
+  }
+}

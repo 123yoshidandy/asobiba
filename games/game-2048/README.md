@@ -23,7 +23,16 @@
 
 ## CPU
 
-1人で遊ぶパズルで、競う相手がいないので、CPU の相手はありません（CPU の強さの段階はありません）。ヒントの探索は、CPU ではなく補助の機能で、難しさとは関係なく同じ強さで動きます。
+1人で遊ぶパズルで、ローカルには CPU の相手はありません。ヒントの探索は、CPU ではなく補助の機能で、難しさとは関係なく同じ強さで動きます。オンラインでは、CPU を相手に足せます（下）。
+
+## オンライン対戦
+
+「オンラインで遊ぶ」で、2〜4人（CPU も入れられる）が**同じ盤・同じタイルの出かた**で同時に遊び、**制限時間のあいだの得点**を競います（共通部品 `packages/solo-race-kit`。設計は [docs/online-solo-race.md](../../docs/online-solo-race.md)）。
+
+- ロビーで、難しさ・時間（3・5・10分）・CPU の強さを選びます。動かせなくなったら、その得点で確定です。全員が確定するか、時間切れで順位が出ます
+- 端末は操作の列（`URDL…`）を2秒ごとに送り、サーバーが `game.js` で再生して得点を決めます。1手戻す（`Z`）と動かせない手を含む記録は受けません。ヒント・1手戻すは使えません
+- CPU は、ヒントと同じ評価で1手先を読みます（やさしいは半分でたらめ）。始めるときに、時刻ごとの得点を決めておきます
+- シードを端末に配るので、端末を調べればタイルの出かたが分かります（不正は防ぎません）
 
 ## 決めたこと
 
@@ -46,4 +55,5 @@ node scripts/layout-check.mjs game-2048 --sizes all
 - `public/js/hint.js`：ヒント（期待値の探索）
 - `public/js/stats.js`・`storage.js`：記録と端末への保存（保存の名前は `game-2048.` で始まる）
 - `public/js/ui.js`・`art.js`・`help-pictures.js`：画面・タイルの絵・遊び方の図
-- `public/js/random.js`・`sound/`・`netplay/`・`motion/`・`help-tabs/`・`pwa*.js`・`sw-core.js`：共通の部品の写し（各 `*.lock.json` が写しの印。直さず、元で直して同期する）
+- `public/js/race-adapter.js`・`online.js`・`online-config.js`・`server/src/game-definition.js`：オンライン（solo-race-kit のつなぎ・画面・接続先・サーバーの定義）
+- `public/js/random.js`・`sound/`・`netplay/`・`solo-race/`・`motion/`・`help-tabs/`・`pwa*.js`・`sw-core.js`：共通の部品の写し（各 `*.lock.json` が写しの印。直さず、元で直して同期する）
