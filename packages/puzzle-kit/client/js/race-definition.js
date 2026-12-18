@@ -40,11 +40,11 @@ export function createRaceDefinition({ GameError }) {
         view: (game, seat) => raceView(game, seat),
 
         actions: {
-            // 端末から届く操作は submit（解けた盤面）と hint（ヒントを見た）だけ。代行などほかの形は断る
+            // 端末から届く操作は submit（解けた盤面）・hint（ヒントを見た）・progress（解いている途中の盤面）だけ。代行などほかの形は断る
             command(ctx) {
                 const { game, seat, message } = ctx;
                 const command = message.command;
-                if (!command || !['submit', 'hint'].includes(command.type)) return ctx.reject('受け付けない操作です');
+                if (!command || !['submit', 'hint', 'progress'].includes(command.type)) return ctx.reject('受け付けない操作です');
                 // 断る理由を先に確かめてから変える（断るときは game を変えない）
                 const copy = structuredClone(game);
                 const result = applyRaceCommand(copy, seat, command, ctx.now());

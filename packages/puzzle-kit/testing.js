@@ -337,6 +337,27 @@ export function testRace({ definition, type, race, session }) {
             expect(clients[1].last('state').view.boards).toBeNull();
         });
 
+        it('解いている途中の盤面（progress）は、解き終えた人にだけ届く。順位や記録には関わらず、解けたら消える', async () => {
+            const { clients } = await startRace();
+            const view = clients[0].last('state').view;
+            const progress = (client, index, state) => client.send('command', { command: { type: 'progress', index, state } });
+            const initial = initialFor(view, 0);
+            await progress(clients[1], 0, initial);
+            expect(clients[0].last('state').view.live).toBeNull();
+            expect(clients[1].last('state').view.live).toBeNull();
+            for (let i = 0; i < view.puzzles.length; i++) await clients[0].send('command', { command: { type: 'submit', index: i, state: answerFor(view, i) } });
+            const mine = clients[0].last('state').view;
+            expect(mine.live[1]).toEqual({ index: 0, state: initial });
+            expect(mine.live[0]).toBeNull();
+            expect(clients[1].last('state').view.live).toBeNull();
+            expect(mine.players[1].solvedAt[0]).toBeNull();
+            expect(mine.players[1].penaltyMs).toBe(0);
+            await progress(clients[1], 1, initialFor(view, 1)); // 今の問題でない番号は断る
+            expect(clients[0].last('state').view.live[1].index).toBe(0);
+            await clients[1].send('command', { command: { type: 'submit', index: 0, state: answerFor(view, 0) } });
+            expect(clients[0].last('state').view.live[1]).toBeNull();
+        });
+
         it('まちがった盤面は加算になり、ヒントも加算になる。今の問題でない番号は断る', async () => {
             const { clients } = await startRace();
             const view = clients[0].last('state').view;
