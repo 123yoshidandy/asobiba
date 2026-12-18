@@ -12,7 +12,7 @@
  * ふつう：先を読む。自分の手をすべて試し、見込みのよい手をいくつか選んで、ほかの人が順に一番よい手（その人の見積もりで）を返し、
  *        自分がもう1手打ったあとの形勢で決める。自分の領域を囲う手と、相手を閉じ込める手が、見積もりの差として選ばれる
  *        置くときは、置いた後の形勢がいちばんよいマスに置く
- * つよい：ふつうと同じ読み方を、見込みのよい手を多めに残し、「ほかの人が打ち、自分が打つ」を2回まで読む。迷い（揺れ）もない
+ * つよい：2人戦は、自分と相手が交互に最善を打つとして3手先まで alpha-beta で読む（読む局面の数で打ち切る）。3人以上は、ふつうと同じ読み方を、見込みのよい手を多めに残し、「ほかの人が打ち、自分が打つ」を2回まで読む。迷い（揺れ）もない
  * やさしい：置くのも動かすのも、ほとんど（85%）でたらめな合法手。15% だけふつうの手を選ぶ
  */
 
@@ -218,7 +218,38 @@ function choosePlace(view, rand, strong = false) {
     return best.cell;
 }
 
+// つよい（2人戦）：自分と相手が交互に最善を打つとして、alpha-beta で読む（打ち切りは時間ではなく、読んだ局面の数）
+const SEARCH_NODES = 4000;
+const SEARCH_BRANCH = 8;
+const SEARCH_DEPTH = 3; // 奇数にする（最後が自分の手になる。偶数だと弱くなる）
+function searchMove(s, seat, moves) {
+    let nodes = 0;
+    const walk = (t, depth, alpha, beta) => {
+        nodes++;
+        if (depth === 0 || t.out.every(Boolean) || nodes > SEARCH_NODES) return evaluate(t, seat);
+        const mover = t.current;
+        const kids = legalMoves(t, mover).map(m => { const c = play(t, m); return { c, v: evaluate(c, seat) }; });
+        if (!kids.length) return evaluate(t, seat);
+        const max = mover === seat;
+        kids.sort((a, b) => max ? b.v - a.v : a.v - b.v);
+        let best = max ? -Infinity : Infinity;
+        for (const { c } of kids.slice(0, SEARCH_BRANCH)) {
+            const v = walk(c, depth - 1, alpha, beta);
+            if (max) { if (v > best) best = v; if (best > alpha) alpha = best; } else { if (v < best) best = v; if (best < beta) beta = best; }
+            if (alpha >= beta) break;
+        }
+        return best;
+    };
+    let best = null;
+    for (const m of moves) {
+        const v = walk(play(s, m), SEARCH_DEPTH - 1, -Infinity, Infinity);
+        if (!best || v > best.v) best = { m, v };
+    }
+    return best.m;
+}
+
 function chooseMove(s, seat, moves, rand, strong = false) {
+    if (strong && s.n === 2) return searchMove(s, seat, moves);
     const cycles = strong ? STRONG_CYCLES : 1;
     // 1手目をすべて見積もり、よいものを残す
     const first = moves.map(m => ({ m, t: play(s, m) }))
