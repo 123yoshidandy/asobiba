@@ -12,7 +12,7 @@
  * ふつう：持っている役割を使い、ときどきはったり（税・強奪）をする。確実な嘘と、見込みの低い名乗りにチャレンジし、
  *        自分が損をする名乗り（自分への暗殺・強奪、自分の行動へのブロック）には厳しくする。最後の1枚への暗殺は、伯爵夫人のはったりで防ぐ
  * つよい：ふつうと同じ見込みで、暗殺・強奪のはったりはせず、税のはったりは多め（公爵がなければ、手札2枚で8割・1枚で4割。ふつうは、確実な嘘にしかチャレンジしないので通りやすい）。
- *        暗殺・強奪・援助のブロックは（持っていなくても）積極的に名乗り、チャレンジのしきい値は広め（見込み 0.25 未満）。試合で測って選んだ
+ *        暗殺・強奪・援助のブロックは（持っていなくても）積極的に名乗り、船長があれば公爵より強奪を先にし、チャレンジのしきい値は広め（見込み 0.15 未満）。試合で測って選んだ
  * やさしい：1割ほどだけふつうの手を打ち、あとは選べる手からでたらめに選ぶ
  */
 
@@ -29,7 +29,7 @@ export const normalizeLevel = createNormalizeLevel();
 // ふつう・つよいの違い（bluff：自分の行動ではったりをする割合の倍率。bluffTax：税だけの倍率（なければ bluff と同じ）。block*：持っていなくてもブロックを名乗る割合。thr*：チャレンジする見込みのしきい値）
 export const TUNE = {
     normal: { bluff: 1, blockAssassin: 0.3, blockSteal: 0.3, blockAid: 0.12, thr: 0.12, thrMe: 0.28 },
-    strong: { bluff: 0, bluffTax: 2, blockAssassin: 1, blockSteal: 1, blockAid: 0.4, thr: 0.25, thrMe: 0.28 }
+    strong: { bluff: 0, bluffTax: 2, blockAssassin: 1, blockSteal: 0.6, blockAid: 0.8, thr: 0.15, thrMe: 0.15, stealFirst: true }
 };
 const COPIES = 3;
 const VALUE = { duke: 5, assassin: 4.5, captain: 4, contessa: 3.5, ambassador: 2.5 };
@@ -74,10 +74,12 @@ export function belief(view, seat, role, { excludeLast = false } = {}) {
 const cpuRandom = (game, seat) => createRandom((game.cpuSalt ^ Math.imul(game.commands.length + 1, 0x9E3779B1) ^ Math.imul(seat + 1, 0x85EBCA6B)) >>> 0);
 
 // 相手の怖さ（クーと暗殺の相手を選ぶ）
-const threat = (view, p) => p.cardCount * 10 + p.coins + (p.coins >= 7 ? 6 : 0);
+const threat = (view, p, tc = 10, tk = 1) => p.cardCount * tc + p.coins * tk + (p.coins >= 7 ? 6 : 0);
 
-function pickTarget(view, seats, adjust = () => 0) {
-    return [...seats].sort((a, b) => (threat(view, view.players[b]) + adjust(b)) - (threat(view, view.players[a]) + adjust(a)) || a - b)[0];
+function pickTarget(view, seats, adjust = () => 0, strong = {}) {
+    const tc = strong.threatCards ?? 10;
+    const tk = strong.threatCoins ?? 1;
+    return [...seats].sort((a, b) => (threat(view, view.players[b], tc, tk) + adjust(b)) - (threat(view, view.players[a], tc, tk) + adjust(a)) || a - b)[0];
 }
 
 // ---- 手を選ぶ ----
@@ -139,18 +141,17 @@ function chooseAction(view, rand, strong) {
     const has = (role) => hand.includes(role);
     const act = (action, target = null) => ({ type: 'action', action, target });
 
-    if (legal.length === 1) return act('coup', pickTarget(view, others));
-    if (me.coins >= 7) return act('coup', pickTarget(view, others));
+    if (legal.length === 1) return act('coup', pickTarget(view, others, undefined, strong));
+    if (me.coins >= 7) return act('coup', pickTarget(view, others, undefined, strong));
 
     // 暗殺：伯爵夫人を持っていそうな相手は避ける
     const bluffTax = (me.cardCount === 1 ? 0.2 : 0.4) * (strong.bluffTax ?? strong.bluff);
     const bluffSteal = (me.cardCount === 1 ? 0.2 : 0.4) * (strong.bluffSteal ?? strong.bluff);
     const bluffAssassin = (me.cardCount === 1 ? 0.2 : 0.4) * (strong.bluffAssassin ?? strong.bluff);
-    if (me.coins >= 3 && (has('assassin') || (unseen.assassin && rand() < bluffAssassin * 0.4))) {
-        const target = pickTarget(view, others, id => -belief(view, id, 'contessa') * 20);
+    if (me.coins >= (strong.assassinMin ?? 3) && (has('assassin') || (unseen.assassin && rand() < bluffAssassin * 0.4))) {
+        const target = pickTarget(view, others, id => -belief(view, id, 'contessa') * 20, strong);
         if (belief(view, target, 'contessa') < 0.6) return act('assassinate', target);
     }
-    if (has('duke')) return act('tax');
     // 強奪：2コイン以上持っていて、ブロックしそうにない相手
     // ブロックされ続けると進まないので、船長か大使を持っていそうな相手からは奪わない
     // 最近（全員が2周するうち）に、強奪を船長か大使でブロックした人も外す
@@ -158,14 +159,15 @@ function chooseAction(view, rand, strong) {
     const recent = view.turnNumber - view.players.length * 2;
     const blockedLately = (id) => view.claims[id].some(c => c.kind === 'block' && c.turn > recent && (c.role === 'captain' || c.role === 'ambassador'));
     const stealTargets = others.filter(id => view.players[id].coins >= 2 && blocksSteal(id) < 0.75 && !blockedLately(id));
-    const stealFrom = stealTargets.length ? pickTarget(view, stealTargets, id => view.players[id].coins * 3 - (belief(view, id, 'captain') + belief(view, id, 'ambassador')) * 15) : null;
+    const stealFrom = stealTargets.length ? pickTarget(view, stealTargets, id => view.players[id].coins * 3 - (belief(view, id, 'captain') + belief(view, id, 'ambassador')) * 15, strong) : null;
+    if (has('duke') && !(strong.stealFirst && has('captain') && stealFrom !== null)) return act('tax');
     if (has('captain') && stealFrom !== null) return act('steal', stealFrom);
     // はったり
     if (unseen.duke && rand() < bluffTax) return act('tax');
     if (stealFrom !== null && unseen.captain && rand() < bluffSteal * 0.5) return act('steal', stealFrom);
     if (has('ambassador') && (hand.length === 2 && (hand[0] === hand[1] || hand.every(r => VALUE[r] < 4)))) return act('exchange');
     // 援助：だれかが公爵を名乗っていれば、ブロックされやすいので収入
-    const dukeClaimed = others.some(id => belief(view, id, 'duke') > 0.5);
+    const dukeClaimed = others.some(id => belief(view, id, 'duke') > (strong.aidThr ?? 0.5));
     if (!dukeClaimed) return act('foreignAid');
     return act('income');
 }
@@ -186,7 +188,7 @@ function chooseChallenge(view, rand, strong) {
     if (!onBlock && t.action === 'assassinate' && t.target === me.id && me.cardCount === 1 && !me.hand.includes('contessa')) {
         threshold = 0.5;
     }
-    if (!onBlock && t.action === 'tax' && view.players[t.actor].coins >= 4) threshold += 0.06;
+    if (!onBlock && t.action === 'tax' && view.players[t.actor].coins >= 4) threshold += strong.taxPlus ?? 0.06;
     if (me.cardCount === 1 && threshold < 0.5) threshold *= 0.6;
     return b < threshold - rand() * 0.05 ? { type: 'challenge' } : allow;
 }
