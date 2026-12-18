@@ -68,10 +68,11 @@ describe('オンライン対戦（テキサスホールデム）', () => {
     });
 
     it('CPU は、人の操作を待ってから動き、ハンドのあとは「次へ」を人が押すまで進まない', async () => {
-        const { server, clients } = await startRoom(1, 2);
+        // 人間は2人必要（CPU は人数合わせ）。席0・1が人間、席2が CPU
+        const { server, clients } = await startRoom(2, 1);
         let game = await gameOf(server, clients);
         for (let i = 0; i < 60 && game.phase === 'bet'; i++) {
-            if (game.turn === 0) await send(clients[0], { type: game.toCall(0) > 0 ? 'fold' : 'check' });
+            if (game.turn < 2) await send(clients[game.turn], { type: game.toCall(game.turn) > 0 ? 'fold' : 'check' });
             else await clients[0].send('ping');
             game = await gameOf(server, clients);
         }
@@ -79,6 +80,7 @@ describe('オンライン対戦（テキサスホールデム）', () => {
         if (game.phase === 'showdown') {
             expect(game.players[0].ready).toBe(false);
             await send(clients[0], { type: 'ready' });
+            await send(clients[1], { type: 'ready' });
             game = await gameOf(server, clients);
             expect(game.handNo === 2 || game.isOver()).toBe(true);
         }

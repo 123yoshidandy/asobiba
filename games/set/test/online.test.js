@@ -63,7 +63,7 @@ describe('オンライン対戦（SET）', () => {
 
     it('CPU は場が変わってから決まった時刻に取り、その時刻より後に届いた人の組は CPU のあとに扱われる', async () => {
         const server = createTestServer(definition);
-        const [a] = await server.createRoom(['あお']);
+        const [a] = await server.createRoom(['あお', 'みどり']); // 人間は2人必要（CPU は人数合わせ）
         await a.send('addCpu');
         await a.send('start');
         const room = await server.store.getRoom(a.last('joined').roomCode);
@@ -79,8 +79,8 @@ describe('オンライン対戦（SET）', () => {
         const cards = suggest(game, 0).cards;
         await a.send('command', { command: { type: 'claim', cards } });
         const commands = (await server.store.getRoom(a.last('joined').roomCode)).game.commands;
-        expect(commands[0]).toMatchObject({ seat: 1, t: due - room.game.startedAt });
-        expect(a.last('state').view.players[1].score).toBe(1);
+        expect(commands[0]).toMatchObject({ seat: 2, t: due - room.game.startedAt });
+        expect(a.last('state').view.players[2].score).toBe(1);
     });
 
     it('抜けた人の席は CPU になり、保存と再現のあとも CPU のまま', async () => {

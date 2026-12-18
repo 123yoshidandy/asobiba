@@ -347,7 +347,17 @@ export default class UI {
         $('host-controls').classList.toggle('hidden', !isHost);
         $('guest-note').classList.toggle('hidden', isHost);
         $('add-cpu').disabled = lobby.players.length >= MAX_PLAYERS;
-        $('start-online').disabled = lobby.players.length < MIN_PLAYERS;
+        // 人間が足りないときは始められない（CPU は人数合わせ。人間1人＋CPU では始めない。サーバーも need_humans で断る）
+        const humans = lobby.players.filter(player => !player.isCPU && !player.left).length;
+        const needHumans = humans < (lobby.minHumans ?? 2);
+        $('start-online').disabled = lobby.players.length < MIN_PLAYERS || needHumans;
+        let needNote = $('need-humans');
+        if (!needNote) {
+            needNote = element('p', { className: 'hint', text: 'ほかの人が入るまで始められません（CPU は数合わせです）' });
+            needNote.id = 'need-humans';
+            $('host-controls').after(needNote);
+        }
+        needNote.classList.toggle('hidden', !isHost || !needHumans);
     }
 
     // 招待URLを送る。URL には部屋番号が入るが、文字では出さない

@@ -18,13 +18,20 @@ describe('オンライン対戦（ゲームの定義）', () => {
         expect(JSON.stringify(b.last('lobby'))).not.toContain(a.last('joined').token);
     });
 
-    it('1人では始められず、CPU を足せばホストが始められる', async () => {
+    it('1人では始められず、CPU を足しても人間が2人になるまで始められない（CPU は人数合わせ）。2人になればホストが始められる', async () => {
         const server = createTestServer(game);
         const [a] = await server.createRoom(['あき']);
         await a.send('start');
         expect(a.last('error').code).toBe('not_enough_players');
 
         await a.send('addCpu');
+        await a.send('start');
+        expect(a.last('error').code).toBe('need_humans');
+        expect(a.last('lobby').status).toBe('lobby');
+        expect(a.last('lobby').minHumans).toBe(2);
+
+        const b = server.connect();
+        await b.send('join', { roomCode: a.last('joined').roomCode, name: 'はる' });
         await a.send('start');
         expect(a.last('lobby').status).toBe('playing');
         expect(a.last('state').view.viewerId).toBe(0);
@@ -63,9 +70,10 @@ describe('オンライン対戦（ゲームの定義）', () => {
 
     it('CPU の手はサーバーが進め、1手ずつ cpu: true で届く', async () => {
         const server = createTestServer(game);
-        const [a] = await server.createRoom(['あき']);
-        await a.send('addCpu');
+        // 人間は2人必要。始めたあと、はるが抜けて席が CPU に替わる
+        const [a, b] = await server.createRoom(['あき', 'はる']);
         await a.send('start');
+        await b.send('leave');
         // CPU が先手なら、開始時に CPU の手が届いている。自分が打ったあとの CPU の手だけを数える
         expect(a.last('state').view.currentPlayerId).toBe(0);
         await a.send('command', { command: { type: 'draw' } });
@@ -102,13 +110,16 @@ describe('オンライン対戦（ゲームの定義）', () => {
 
     it('対戦後は、ホストが同じ顔ぶれで再戦でき、誰でも部屋に戻れる', async () => {
         const server = createTestServer(game);
-        const [a] = await server.createRoom(['あき']);
+        // 人間2人と CPU で始める（CPU は人数合わせ）
+        const clients = await server.createRoom(['あき', 'はる']);
+        const [a] = clients;
         await a.send('addCpu');
         await a.send('start');
-        // 自分は毎回引いて場に出し、CPU に勝たせて終わらせる
-        for (let i = 0; i < 200 && a.last('lobby').status === 'playing'; i++) {
-            await a.send('command', { command: { type: 'draw' } });
-            await a.send('command', { command: { type: 'discard' } });
+        // 人間は手番のたびに引いて場に出し、CPU に勝たせて終わらせる
+        for (let i = 0; i < 400 && a.last('lobby').status === 'playing'; i++) {
+            const current = currentOf(clients);
+            await current.send('command', { command: { type: 'draw' } });
+            await current.send('command', { command: { type: 'discard' } });
         }
         expect(a.last('lobby').status).toBe('ended');
         expect(a.last('state').view.result).not.toBeNull();
@@ -139,6 +150,11 @@ describe('オンライン対戦（ゲームの定義）', () => {
         })]);
         expect(JSON.stringify(finder.last('rooms'))).not.toContain(host.last('joined').token);
         await host.send('addCpu');
+        // 人間が1人のあいだは始められず、一覧に残る
+        await host.send('start');
+        expect(host.last('error').code).toBe('need_humans');
+        const joiner = server.connect();
+        await joiner.send('join', { roomCode: host.last('joined').roomCode, name: 'はる' });
         await host.send('start');
         await finder.send('listRooms');
         expect(finder.last('rooms').rooms).toEqual([]);

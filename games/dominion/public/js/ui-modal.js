@@ -433,6 +433,9 @@ class UIModal {
 
     // ロビー：参加者と使うカードを確認し、部屋を作った人がゲームを始める
     showLobby(lobby, { isHost }) {
+        // 人間が足りないときは始められない（CPU は人数合わせ。人間1人＋CPU では始めない。サーバーも need_humans で断る）
+        const humans = lobby.players.filter(player => !player.isCPU && !player.left).length;
+        const needHumans = humans < (lobby.minHumans ?? 2);
         this.elements.modalTitle.textContent = 'オンライン対戦の部屋';
         this.elements.modalBody.innerHTML = `
             <div class="setup-form lobby">
@@ -455,7 +458,8 @@ class UIModal {
                     ${this.createCardSetButtonHtml('lobby-card-sets-btn', lobby.cardSets)}
                     ${this.createRealtimeToggleHtml('lobby-realtime', lobby.realtime)}
                     <button id="add-cpu-btn" class="primary secondary" ${lobby.players.length >= 4 ? 'disabled' : ''}>CPUを追加</button>
-                    <button id="start-online-btn" class="primary" ${lobby.players.length < 2 ? 'disabled' : ''}>ゲーム開始</button>
+                    <button id="start-online-btn" class="primary" ${lobby.players.length < 2 || needHumans ? 'disabled' : ''}>ゲーム開始</button>
+                    ${needHumans ? '<p id="need-humans" class="lobby-note">ほかの人が入るまで始められません（CPU は数合わせです）</p>' : ''}
                 ` : `
                     <p class="lobby-note">使うカード：${escapeHtml(cardSetLabel(lobby.cardSets))}</p>
                     <p class="lobby-note">進め方：${lobby.realtime ? 'リアルタイム（全員が同時に自分の番を進める）' : '順番（1人ずつ手番を進める）'}</p>

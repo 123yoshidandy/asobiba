@@ -54,7 +54,7 @@ describe('オンライン対戦（ハリガリ）', () => {
 
     it('自動でめくる時刻と CPU のベルは期限で起き、記録の時刻は起きる時刻そのもの', async () => {
         const server = createTestServer(definition);
-        const [a] = await server.createRoom(['あお']);
+        const [a] = await server.createRoom(['あお', 'みどり']); // 人間は2人必要（CPU は人数合わせ）
         await a.send('addCpu');
         await a.send('start');
         const game = await roomOf(server, a);

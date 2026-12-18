@@ -49,12 +49,18 @@ describe('オンライン対戦（ゲームの定義）', () => {
         else expect(after.done).toEqual(clients.map(c => free.includes(c)));
     });
 
-    it('1人では始められず、CPU を足せばホストが始められる', async () => {
+    it('1人では始められず、CPU を足しても人間が2人になるまで始められない（CPU は人数合わせ）。2人になればホストが始められる', async () => {
         const server = createTestServer(game);
         const [a] = await server.createRoom(['あき']);
         await a.send('start');
         expect(a.last('error').code).toBe('not_enough_players');
         await a.send('addCpu');
+        await a.send('start');
+        expect(a.last('error').code).toBe('need_humans');
+        expect(a.last('lobby').status).toBe('lobby');
+        expect(a.last('lobby').minHumans).toBe(2);
+        const b = server.connect();
+        await b.send('join', { roomCode: a.last('joined').roomCode, name: 'はる' });
         await a.send('start');
         expect(a.last('lobby').status).toBe('playing');
         expect(a.last('state').view.viewerId).toBe(0);
@@ -129,9 +135,10 @@ describe('オンライン対戦（ゲームの定義）', () => {
 
     it('CPU の手はサーバーが進め、cpu: true で1手ずつ届く', async () => {
         const server = createTestServer(game);
-        const [a] = await server.createRoom(['あき']);
-        await a.send('addCpu');
+        // 人間は2人必要。始めたあと、はるが抜けて席が CPU に替わる
+        const [a, b] = await server.createRoom(['あき', 'はる']);
         await a.send('start');
+        await b.send('leave');
         // 人間の番で止まっている（CPU が先手なら、開始時に CPU の初期配置が済んでいる）
         expect(a.last('state').view.currentPlayerId).toBe(0);
         const view = a.last('state').view;
@@ -170,11 +177,12 @@ describe('オンライン対戦（ゲームの定義）', () => {
 
     it('リアルタイムモードの初期配置では、CPU は人間が置き終わってから、間を置いて1つずつ置く（届いたメッセージのたびに時刻を確かめる）', async () => {
         const server = createTestServer(game);
-        const [a] = await server.createRoom(['あき']);
+        // 人間は2人以上必要。3人で始め、はる・なつが抜けて席が CPU に替わる（席1・2）
+        const [a, b, c] = await server.createRoom(['あき', 'はる', 'なつ']);
         await a.send('setSettings', { settings: { mode: 'realtime' } });
-        await a.send('addCpu');
-        await a.send('addCpu');
         await a.send('start');
+        await b.send('leave');
+        await c.send('leave');
         const view = () => a.last('state').view;
         const placedBy = (seat) => view().buildings.filter(b => b?.owner === seat).length + view().roads.filter(o => o === seat).length;
         const cpuPlaced = () => placedBy(1) + placedBy(2);
@@ -229,6 +237,11 @@ describe('オンライン対戦（ゲームの定義）', () => {
             roomCode: host.last('joined').roomCode, players: 1, maxPlayers: 4, settings: { mode: 'realtime' }
         });
         await host.send('addCpu');
+        // 人間が1人のあいだは始められず、一覧に残る
+        await host.send('start');
+        expect(host.last('error').code).toBe('need_humans');
+        const joiner = server.connect();
+        await joiner.send('join', { roomCode: host.last('joined').roomCode, name: 'なつ' });
         await host.send('start');
         await finder.send('listRooms');
         expect(finder.last('rooms').rooms.map(room => room.hostName)).toEqual(['はる']);
@@ -236,40 +249,49 @@ describe('オンライン対戦（ゲームの定義）', () => {
 
     it('対戦後は、ホストが同じ顔ぶれで再戦できる', async () => {
         const server = createTestServer(game);
-        const [a] = await server.createRoom(['あき']);
+        // 人間2人と CPU で始める（CPU は人数合わせ）
+        const [a, b] = await server.createRoom(['あき', 'はる']);
+        const humans = [a, b];
         await a.send('addCpu');
         await a.send('start');
-        // 自分の番は最小限の手（初期配置・サイコロ・7の処理・手番を終える）だけで進め、CPU に勝たせる
-        for (let i = 0; i < 3000 && a.last('lobby').status === 'playing'; i++) {
-            const view = a.last('state').view;
-            let command;
-            if (view.pending?.type === 'discard' && view.pending.remaining[0]) {
-                const hand = { ...view.players[0].hand };
-                const cards = {};
-                for (let n = 0; n < view.pending.remaining[0]; n++) {
-                    const r = Object.keys(hand).find(k => hand[k] > 0);
-                    hand[r]--;
-                    cards[r] = (cards[r] ?? 0) + 1;
+        // 人間の番は最小限の手（初期配置・サイコロ・7の処理・手番を終える）だけで進め、CPU に勝たせる
+        for (let i = 0; i < 6000 && a.last('lobby').status === 'playing'; i++) {
+            for (const [seat, client] of humans.entries()) {
+                const view = client.last('state').view;
+                let command;
+                if (view.pending?.type === 'discard' && view.pending.remaining[seat]) {
+                    const hand = { ...view.players[seat].hand };
+                    const cards = {};
+                    for (let n = 0; n < view.pending.remaining[seat]; n++) {
+                        const r = Object.keys(hand).find(k => hand[k] > 0);
+                        hand[r]--;
+                        cards[r] = (cards[r] ?? 0) + 1;
+                    }
+                    command = { type: 'discard', cards };
+                } else if (view.currentPlayerId !== seat) {
+                    continue;
+                } else if (view.phase === 'setup') {
+                    command = { type: 'build', piece: view.setup.step, at: view.setup.step === 'settlement' ? view.options.settlementSpots[0] : view.options.roadSpots[0] };
+                } else if (view.pending?.type === 'robber') {
+                    const hex = view.board.hexes.findIndex((_, id) => id !== view.robber);
+                    command = { type: 'moveRobber', hex, victim: null };
+                    await client.send('command', { command });
+                    // 奪う相手を選ぶ必要があれば、ほかの席を順に試す
+                    for (const victim of [0, 1, 2].filter(v => v !== seat)) {
+                        if (!(client.last('error') && client.last('state').view.pending?.type === 'robber')) break;
+                        await client.send('command', { command: { type: 'moveRobber', hex, victim } });
+                    }
+                    continue;
+                } else if (view.trade) {
+                    command = { type: 'cancelTrade' };
+                } else {
+                    command = { type: view.rolled ? 'endTurn' : 'roll' };
                 }
-                command = { type: 'discard', cards };
-            } else if (view.phase === 'setup') {
-                command = { type: 'build', piece: view.setup.step, at: view.setup.step === 'settlement' ? view.options.settlementSpots[0] : view.options.roadSpots[0] };
-            } else if (view.pending?.type === 'robber') {
-                const hex = view.board.hexes.findIndex((_, id) => id !== view.robber);
-                command = { type: 'moveRobber', hex, victim: null };
-                await a.send('command', { command });
-                if (a.last('error') && a.last('state').view.pending?.type === 'robber') {
-                    command = { type: 'moveRobber', hex, victim: 1 };
-                } else continue;
-            } else if (view.trade) {
-                command = { type: 'cancelTrade' };
-            } else {
-                command = { type: view.rolled ? 'endTurn' : 'roll' };
+                await client.send('command', { command });
             }
-            await a.send('command', { command });
         }
         expect(a.last('lobby').status).toBe('ended');
-        expect(a.last('state').view.result.winnerId).toBe(1);
+        expect(a.last('state').view.result.winnerId).toBe(2);
 
         const matchId = a.last('lobby').matchId;
         await a.send('start');

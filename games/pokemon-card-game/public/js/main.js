@@ -437,7 +437,19 @@ function renderLobby(lobby) {
     document.querySelectorAll('#lobby-screen .host-only').forEach(element => { element.hidden = !isHost; });
     $('guest-note').hidden = isHost;
     $('add-cpu').disabled = lobby.players.length >= MAX_PLAYERS;
-    $('start-online').disabled = lobby.players.length < MAX_PLAYERS;
+    // 人間が足りないときは始められない（CPU は人数合わせ。人間1人＋CPU では始めない。サーバーも need_humans で断る）
+    const humans = lobby.players.filter(player => !player.isCPU && !player.left).length;
+    const needHumans = humans < (lobby.minHumans ?? 2);
+    $('start-online').disabled = lobby.players.length < MAX_PLAYERS || needHumans;
+    let needNote = $('need-humans');
+    if (!needNote) {
+        needNote = document.createElement('p');
+        needNote.id = 'need-humans';
+        needNote.className = 'note';
+        needNote.textContent = 'ほかの人が入るまで始められません（CPU は数合わせです）';
+        $('guest-note').before(needNote);
+    }
+    needNote.hidden = !isHost || !needHumans;
     renderDeckSelect();
 }
 

@@ -29,10 +29,15 @@ describe('オンライン対戦（スカート）', () => {
         expect(a.last('state').view.rounds).toBe(12);
     });
 
-    it('3席に足りない分は CPU で埋められる', async () => {
+    it('3席に足りない分は CPU で埋められる。ただし人間は2人必要で、人間1人＋CPU 2体では始められない', async () => {
         const server = createTestServer(definition);
-        const [a] = await server.createRoom(['あお']);
-        await a.send('addCpu');
+        const [solo] = await server.createRoom(['あお']);
+        await solo.send('addCpu');
+        await solo.send('addCpu');
+        await solo.send('start');
+        expect(solo.last('error').code).toBe('need_humans');
+
+        const [a] = await server.createRoom(['あお', 'みどり']);
         await a.send('addCpu');
         await a.send('start');
         expect(a.last('state').view.players.length).toBe(3);

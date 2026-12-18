@@ -73,15 +73,13 @@ describe('オンライン対戦（ウボンゴ）', () => {
     });
 
     it('CPU は予定の時刻に解き、そのことが届く', async () => {
-        const { server, clients, room } = await startRace(['あお']);
-        // 1人と CPU で始める
-        expect(clients[0].last('lobby').players.length).toBeGreaterThanOrEqual(1);
+        // 人間は2人必要（CPU は人数合わせ）
+        const server = createTestServer(definition);
+        const clients = await server.createRoom(['あお', 'みどり']);
+        await clients[0].send('addCpu');
+        await clients[0].send('start');
+        const room = () => server.store.getRoom(clients[0].last('joined').roomCode);
         let game = (await room()).game;
-        if (game === null || game === undefined) {
-            await clients[0].send('addCpu');
-            await clients[0].send('start');
-            game = (await room()).game;
-        }
         const next = clients[0].last('state').view.nextEventIn;
         expect(next).toBeGreaterThan(0);
         server.clock.now = game.startAt + next;

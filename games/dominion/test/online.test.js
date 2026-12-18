@@ -85,23 +85,25 @@ describe('オンライン対戦の部屋（ドミニオン）', () => {
         expect(a.last('lobby').players[1].connected).toBe(true);
     });
 
-    it('人間1人とCPU2人で最後まで遊べ、CPUの手は1手ずつ届く', async () => {
+    it('人間2人とCPU1人で最後まで遊べ、CPUの手は1手ずつ届く', async () => {
         const server = createTestServer(game);
-        const [a] = await server.createRoom(['あき']);
-        await a.send('addCpu');
+        // 人間は2人必要（CPU は人数合わせ）
+        const [a, b] = await server.createRoom(['あき', 'はる']);
         await a.send('addCpu');
         await a.send('start');
 
-        // 人間は財宝をプレイして買えるものを買い、ターンを終える
-        for (let turn = 0; turn < 500 && a.last('state').view.phase !== 'end'; turn++) {
-            const view = a.last('state').view;
-            if (view.prompt && !view.prompt.waiting) {
-                const answer = view.prompt.type === 'confirm' ? false : Array.from({ length: view.prompt.min }, (_, i) => i);
-                await a.send('command', { command: { type: 'answer', answer } });
-            } else if (view.phase === 'action') {
-                await a.send('command', { command: { type: 'buyPhase' } });
-            } else {
-                await a.send('command', { command: { type: 'endTurn' } });
+        // 人間は財宝をプレイして買えるものを買い、ターンを終える（手番の人間が操作する）
+        const humans = [a, b];
+        for (let turn = 0; turn < 1000 && a.last('state').view.phase !== 'end'; turn++) {
+            for (const [seat, client] of humans.entries()) {
+                const view = client.last('state').view;
+                if (view.phase === 'end') break;
+                if (view.prompt && !view.prompt.waiting) {
+                    const answer = view.prompt.type === 'confirm' ? false : Array.from({ length: view.prompt.min }, (_, i) => i);
+                    await client.send('command', { command: { type: 'answer', answer } });
+                } else if (view.currentPlayerId === seat && !view.prompt) {
+                    await client.send('command', { command: { type: view.phase === 'action' ? 'buyPhase' : 'endTurn' } });
+                }
             }
         }
         expect(a.last('state').view.phase).toBe('end');

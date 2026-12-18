@@ -25,9 +25,9 @@ describe('オンライン対戦（スカイチーム）', () => {
 
     it('ロビーで決めた空港で始まる', async () => {
         const server = createTestServer(definition);
-        const [a] = await server.createRoom(['きちょう']);
+        // 2人用で、人間は2人必要（CPU は人数合わせ）なので、人間2人で始める
+        const [a] = await server.createRoom(['きちょう', 'ふくそう']);
         await a.send('setSettings', { settings: { airport: 'KUL', cpuLevel: 'strong' } });
-        await a.send('addCpu');
         await a.send('start');
         expect(a.last('state').view.airport.key).toBe('KUL');
     });

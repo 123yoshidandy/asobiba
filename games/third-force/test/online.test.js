@@ -13,6 +13,16 @@ testOnline({ definition, pick });
 
 describe('オンライン対戦（3rd Force）', () => {
     const submit = (client, tactic) => client.send('command', { command: { type: 'submit', tactic: encodeTactic(tactic) } });
+    // 2人用で、オンラインは人間2人から始まる（CPU は人数合わせで、人間1人＋CPU では始められない）。
+    // CPU の席は、対戦中に抜けた人の席が CPU に替わるときにできる
+    const startWithCpu = async (cpu) => {
+        const server = createTestServer(definition);
+        const [a, b] = await server.createRoom(['あお', 'あか']);
+        await a.send('setSettings', { settings: { cpu } });
+        await a.send('start');
+        await b.send('leave');
+        return a;
+    };
 
     it('そろうまで、相手の戦術とシードはビューに入らない。そろったら記録が届き、手元で同じ対戦を流せる', async () => {
         const server = createTestServer(definition);
@@ -48,29 +58,40 @@ describe('オンライン対戦（3rd Force）', () => {
         expect(a.all('error').length).toBe(errors + 1);
     });
 
-    it('CPU の席は、ロビーで選んだ組み込みの戦術を出す。再戦では勝ち数を引き継ぐ', async () => {
+    it('人間1人＋CPU では始められない（CPU は人数合わせ）', async () => {
         const server = createTestServer(definition);
         const [a] = await server.createRoom(['あお']);
-        await a.send('setSettings', { settings: { cpu: 'offense' } });
         await a.send('addCpu');
         await a.send('start');
+        expect(a.last('error').code).toBe('need_humans');
+    });
+
+    it('抜けた人の席の CPU は、ロビーで選んだ組み込みの戦術を出す', async () => {
+        const a = await startWithCpu('offense');
         expect(a.last('state').view.players[1].submitted).toBe(true);
         await submit(a, BUILTIN.random);
         const view = a.last('state').view;
         expect(view.battle.tactics[1]).toBe(encodeTactic(BUILTIN.offense));
         expect(view.wins[1]).toBe(1);
+    });
+
+    it('再戦では勝ち数を引き継ぐ（全員が「もう1回」を押したら始まる）', async () => {
+        const server = createTestServer(definition);
+        const [a, b] = await server.createRoom(['あお', 'あか']);
+        await a.send('start');
+        await submit(a, BUILTIN.offense);
+        await submit(b, BUILTIN.random);
+        expect(a.last('state').view.wins).toEqual([1, 0]);
         await a.send('ready', { ready: true });
+        expect(a.last('state').view.phase).toBe('over');
+        await b.send('ready', { ready: true });
         expect(a.last('state').view.phase).toBe('submit');
-        expect(a.last('state').view.wins).toEqual([0, 1]);
+        expect(a.last('state').view.wins).toEqual([1, 0]);
     });
 
     it('守り・easy・normal・strong など旧い強さの id を選んでも、今の3段階に読み替える', async () => {
         for (const [old, expected] of [['defense', BUILTIN.offense], ['easy', BUILTIN.random], ['normal', BUILTIN.sample], ['strong', BUILTIN.offense]]) {
-            const server = createTestServer(definition);
-            const [a] = await server.createRoom(['あお']);
-            await a.send('setSettings', { settings: { cpu: old } });
-            await a.send('addCpu');
-            await a.send('start');
+            const a = await startWithCpu(old);
             await submit(a, BUILTIN.random);
             expect(a.last('state').view.battle.tactics[1], old).toBe(encodeTactic(expected));
         }
@@ -80,11 +101,7 @@ describe('オンライン対戦（3rd Force）', () => {
     });
 
     it('名前を変える前の CPU の id を選んでも、今の戦術に読み替える', async () => {
-        const server = createTestServer(definition);
-        const [a] = await server.createRoom(['あお']);
-        await a.send('setSettings', { settings: { cpu: 'kazuki' } });
-        await a.send('addCpu');
-        await a.send('start');
+        const a = await startWithCpu('kazuki');
         await submit(a, BUILTIN.random);
         expect(a.last('state').view.battle.tactics[1]).toBe(encodeTactic(BUILTIN.offense));
     });

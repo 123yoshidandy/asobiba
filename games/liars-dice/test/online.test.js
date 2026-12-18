@@ -23,7 +23,7 @@ describe('オンライン対戦（ライアーズダイス）', () => {
     it('ロビーの「1の目」の設定が、対戦に引き継がれる', async () => {
         for (const [value, wild] of [['off', false], ['on', true]]) {
             const server = createTestServer(definition);
-            const [a] = await server.createRoom(['あお']);
+            const [a] = await server.createRoom(['あお', 'みどり']); // 人間は2人必要（CPU は人数合わせ）
             await a.send('addCpu');
             await a.send('setSettings', { settings: { wild: value } });
             await a.send('start');

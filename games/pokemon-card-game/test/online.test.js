@@ -104,16 +104,13 @@ describe('オンライン対戦', () => {
         expect(viewOf(a).phase).toBe('end');
     });
 
-    it('CPU を入れた部屋では、CPU がデッキを決めて対戦が進む', async () => {
+    it('CPU を足しても、人間1人では始められない（オンラインは人間同士。CPU は人数合わせ）', async () => {
         const server = createTestServer(game);
         const [a] = await server.createRoom(['あお']);
         await a.send('addCpu');
         await a.send('start');
-        await command(a, { type: 'deck', cards: DECK_B });
-        expect(viewOf(a).phase).not.toBe('deck');
-        for (let i = 0; i < 2000 && viewOf(a).phase !== 'end'; i++) {
-            if (!(await stepHuman(a))) break;
-        }
-        expect(viewOf(a).phase).toBe('end');
+        expect(a.last('error').code).toBe('need_humans');
+        expect(a.last('lobby').status).toBe('lobby');
+        expect(a.last('lobby').minHumans).toBe(2);
     });
 });
