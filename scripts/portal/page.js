@@ -4,7 +4,7 @@ import { createFavorites } from './favorites.js';
 import { sharedSettings } from './settings-model.js';
 import { createRecent, recentShelf, frequentShelf, SHOWN } from './recent.js';
 import { currentUser, resolveStatsUrl } from './user-stats.js';
-import { EMPTY_STATE, queryWords, parseState, stateToSearch, isEmptyState, activeFilterCount, clearFilters, toggleChoice, isBeginnerPreset, toggleBeginner, TIME_CHOICES, WEIGHT_CHOICES, nextPlayed, matches, sortGames, unplayedOnly, resultsHeading, pickRandom, pickCandidates } from './filter.js';
+import { EMPTY_STATE, queryWords, parseState, stateToSearch, isEmptyState, activeFilterCount, clearFilters, toggleChoice, cycleGenre, hasExplicitConditions, createFilterMemory, isBeginnerPreset, toggleBeginner, TIME_CHOICES, WEIGHT_CHOICES, nextPlayed, matches, sortGames, unplayedOnly, resultsHeading, pickRandom, pickCandidates } from './filter.js';
 
 const panel = document.getElementById('filters');
 const input = document.getElementById('q');
@@ -49,6 +49,7 @@ const cards = [...list.querySelectorAll(':scope > li')].map((li) => ({
 const cardsByGame = new Map(cards.map((card) => [card.li.dataset.game, card]));
 // 横並びの欄（「最近遊んだゲーム」「よく遊んでいるゲーム」「遊んだことのないゲーム」）：カードのリンクを複製して並べる。対象がなければ欄ごと隠す
 // 押したときに「最近」の印を付けられるよう、複製した li にもゲーム名を持たせる
+// 回数の表示（.mine）は、記録が届くたびに元のカードから写し直す（複製したあとで記録が届くので、複製のときだけでは空のまま。#159）
 const createShelf = (sectionId, listId) => {
     const section = document.getElementById(sectionId);
     const shelf = document.getElementById(listId);
@@ -64,6 +65,14 @@ const createShelf = (sectionId, listId) => {
                 li.append(card.li.querySelector('a').cloneNode(true));
                 return li;
             }));
+        }
+        for (const li of shelf.children) {
+            const source = cardsByGame.get(li.dataset.game)?.li.querySelector('.mine');
+            const badge = li.querySelector('.mine');
+            if (source && badge) {
+                badge.textContent = source.textContent;
+                badge.hidden = source.hidden;
+            }
         }
         section.hidden = rest.length === 0;
     };
@@ -101,7 +110,17 @@ const recent = createRecent({ storage });
 const settings = sharedSettings();
 const favorites = createFavorites({ storage, fetchImpl: globalThis.fetch?.bind(globalThis), user: currentUser, url: resolveStatsUrl });
 
+// 絞り込み・並び替えの最終状態の保存（設定の「絞り込みを覚える」がオンのとき）。URL に条件の指定があれば、URL を優先する
+const memory = createFilterMemory({ storage });
 let state = parseState(location.search, genres);
+if (settings.get().rememberFilters && !hasExplicitConditions(location.search)) {
+    const saved = memory.load();
+    if (saved) {
+        state = { ...parseState(saved, genres), open: state.open };
+        history.replaceState(null, '', `${location.pathname}${stateToSearch(state)}${location.hash}`);
+    }
+}
+const persistFilters = () => memory.save(settings.get().rememberFilters ? state : EMPTY_STATE);
 
 // 「ランダム」：いま表示されているゲームから9本ほどを候補として出す。もう一度押すと入れ替え。
 // 「この中から1つ選ぶ」で候補から1本を、カードを見える位置に動かして強調する（何も保存しない）
@@ -178,10 +197,14 @@ const render = () => {
     for (const chip of chips) {
         const { key, value } = chip.dataset;
         // ジャンルは選んだものすべてを押した見た目にし、1つも選んでいなければ「すべて」を押した見た目にする
+        const excluded = key === 'genre' && value !== '' && state.excludeGenres.includes(value);
         const pressed = key in MULTI
-            ? (value === '' ? state[MULTI[key]].length === 0 : state[MULTI[key]].includes(value))
+            ? (value === '' ? state[MULTI[key]].length === 0 && !(key === 'genre' && state.excludeGenres.length > 0) : state[MULTI[key]].includes(value))
             : String(state[key] ?? '') === value;
         chip.setAttribute('aria-pressed', String(pressed));
+        // 除外しているジャンルは、取り消し線で示す（見た目は CSS の data-excluded）
+        if (excluded) { chip.dataset.excluded = 'true'; chip.setAttribute('aria-label', `${value}（除外）`); }
+        else if (chip.dataset.excluded) { delete chip.dataset.excluded; chip.removeAttribute('aria-label'); }
     }
     if (input.value !== state.q) input.value = state.q;
     favFilter.setAttribute('aria-pressed', String(state.fav));
@@ -216,6 +239,7 @@ const render = () => {
 const update = (next) => {
     state = { ...state, ...next };
     history.replaceState(null, '', `${location.pathname}${stateToSearch(state)}${location.hash}`);
+    persistFilters();
     render();
 };
 
@@ -226,7 +250,8 @@ input.form.addEventListener('submit', (event) => { event.preventDefault(); input
 for (const chip of chips) {
     chip.addEventListener('click', () => {
         const { key, value } = chip.dataset;
-        if (key in MULTI) update({ [MULTI[key]]: value === '' ? [] : toggleChoice(state[MULTI[key]], value, choicesOf[key]) });
+        if (key === 'genre' && value !== '') update(cycleGenre(state, value, genres));
+        else if (key in MULTI) update({ [MULTI[key]]: value === '' ? [] : toggleChoice(state[MULTI[key]], value, choicesOf[key]) });
         else update({ [key]: value === '' ? null : key === 'players' ? Number(value) : value });
     });
 }
@@ -258,7 +283,7 @@ document.addEventListener('portal-stats', (event) => {
 // ログイン・ログアウト（stats.js が知らせる）、ほかのタブでの変更、ページに戻ってきたときに、サーバーと合わせる
 document.addEventListener('portal-account', () => favorites.sync());
 // 設定（settings.js）で、横並びの欄の表示を変えたとき
-document.addEventListener('portal-settings', render);
+document.addEventListener('portal-settings', () => { persistFilters(); render(); });
 window.addEventListener('storage', (event) => {
     if (event.key === 'netplay.name') favorites.sync();
     else if (event.key?.startsWith('portal.favorites') || event.key === 'asobiba.settings') render();

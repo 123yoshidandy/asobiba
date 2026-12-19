@@ -23,7 +23,7 @@ test('欄を1つだけ隠すと、ほかの欄は残る。JSON は version 付�
     const settings = createSettings({ storage });
     const next = settings.set({ shelves: { frequent: false } });
     assert.deepEqual(next.shelves, { recent: true, frequent: false, unplayed: true });
-    assert.deepEqual(JSON.parse(storage.getItem(SETTINGS_KEY)), { version: 1, shelves: { recent: true, frequent: false, unplayed: true } });
+    assert.deepEqual(JSON.parse(storage.getItem(SETTINGS_KEY)), { version: 1, shelves: { recent: true, frequent: false, unplayed: true }, rememberFilters: true });
     assert.deepEqual(createSettings({ storage }).get().shelves, next.shelves);
 });
 
@@ -44,7 +44,7 @@ test('サウンドの初期値だけ変えても、欄の設定は消えない�
     const settings = createSettings({ storage: storageWith() });
     settings.set({ shelves: { recent: false } });
     settings.set({ soundDefault: 'off' });
-    assert.deepEqual(settings.get(), { shelves: { recent: false, frequent: true, unplayed: true }, soundDefault: 'off' });
+    assert.deepEqual(settings.get(), { shelves: { recent: false, frequent: true, unplayed: true }, soundDefault: 'off', rememberFilters: true });
     settings.set({ shelves: { unplayed: false } });
     assert.equal(settings.get().soundDefault, 'off');
 });
@@ -54,9 +54,22 @@ test('壊れた JSON・形の違う値・知らないキーは、既定に戻し
     assert.deepEqual(createSettings({ storage: storageWith({ [SETTINGS_KEY]: '[1,2]' }) }).get(), DEFAULT_SETTINGS);
     assert.deepEqual(normalizeSettings({ shelves: { recent: 'no', frequent: false, other: true }, soundDefault: 5 }), {
         shelves: { recent: true, frequent: false, unplayed: true },
-        soundDefault: 'on'
+        soundDefault: 'on',
+        rememberFilters: true
     });
     assert.deepEqual(normalizeSettings(null), DEFAULT_SETTINGS);
+});
+
+test('絞り込みの保存は既定でオン。切ると、ほかの設定は変わらず保存される', () => {
+    const storage = storageWith();
+    const settings = createSettings({ storage });
+    assert.equal(settings.get().rememberFilters, true);
+    settings.set({ rememberFilters: false });
+    assert.equal(createSettings({ storage }).get().rememberFilters, false);
+    settings.set({ shelves: { recent: false } });
+    assert.equal(settings.get().rememberFilters, false);
+    // 真偽でない値は既定に戻す
+    assert.equal(normalizeSettings({ rememberFilters: 'no' }).rememberFilters, true);
 });
 
 test('localStorage が使えない（なし・読み書きで投げる）環境でも、投げずに既定で動く', () => {
@@ -75,4 +88,70 @@ test('変えたら、登録した画面に変えたあとの全体を知らせ�
     off();
     settings.set({ soundDefault: 'on' });
     assert.deepEqual(seen, ['off']);
+});
+
+// ===== 名前を変える（renameAccount） =====
+import { renameAccount, renameErrorMessage, RENAME_MAX_CALLS } from './settings-model.js';
+
+const reply = (status, json) => ({ ok: status >= 200 && status < 300, status, json: async () => json });
+const rename = (responses, extra = {}) => {
+    const calls = [];
+    const queue = [...responses];
+    const fetchImpl = async (url, init) => {
+        calls.push({ url, body: JSON.parse(init.body), method: init.method });
+        const next = queue.length > 1 ? queue.shift() : queue[0];
+        if (next instanceof Error) throw next;
+        return next;
+    };
+    const options = { from: 'あお', to: 'みどり', url: 'https://x.test', fetchImpl, flush: async () => 0, pending: () => [], ...extra };
+    return { calls, run: () => renameAccount(options) };
+};
+
+test('名前を変える：POST /rename に { from, to } を送り、成功したら新しい名前を返す', async () => {
+    const { calls, run } = rename([reply(200, { ok: true, name: 'みどり', done: true, moved: true })]);
+    assert.deepEqual(await run(), { ok: true, name: 'みどり', moved: true });
+    assert.deepEqual(calls, [{ url: 'https://x.test/rename', method: 'POST', body: { from: 'あお', to: 'みどり' } }]);
+});
+
+test('名前を変える：done: false のあいだ呼び直し、true で終わる。記録がなければ moved: false', async () => {
+    const { calls, run } = rename([reply(200, { done: false, name: 'みどり' }), reply(200, { done: false }), reply(200, { done: true, name: 'みどり', moved: false })]);
+    assert.deepEqual(await run(), { ok: true, name: 'みどり', moved: false });
+    assert.equal(calls.length, 3);
+});
+
+test('名前を変える：409・429・400・ネットワーク・5xx は、日本語の短い文で返す', async () => {
+    assert.match((await rename([reply(409, { error: 'x' })]).run()).message, /もう記録があります/);
+    assert.match((await rename([reply(429, {})]).run()).message, /上限/);
+    assert.equal((await rename([reply(400, { error: '新しい名前が使えません' })]).run()).message, '新しい名前が使えません');
+    assert.match((await rename([new Error('offline')]).run()).message, /つながってから/);
+    assert.match((await rename([reply(500, {})]).run()).message, /つながってから/);
+    assert.equal(renameErrorMessage(400), 'その名前は使えません');
+});
+
+test('名前を変える：途中で失敗したら、続きから進めることを伝える。回数の上限でも打ち切る', async () => {
+    const halfway = await rename([reply(200, { done: false }), new Error('offline')]).run();
+    assert.equal(halfway.ok, false);
+    assert.match(halfway.message, /続きから/);
+    const endless = rename([reply(200, { done: false })]);
+    const result = await endless.run();
+    assert.equal(result.ok, false);
+    assert.equal(endless.calls.length, RENAME_MAX_CALLS);
+});
+
+test('名前を変える：送る前に未送信の結果を送り切る。残れば断り、サーバーは呼ばない', async () => {
+    const order = [];
+    const ok = rename([reply(200, { done: true })], { flush: async () => { order.push('flush'); } });
+    await ok.run();
+    assert.deepEqual(order, ['flush']);
+    const stuck = rename([reply(200, { done: true })], { pending: () => [{ id: 'a' }] });
+    assert.match((await stuck.run()).message, /送れていない結果/);
+    assert.equal(stuck.calls.length, 0);
+});
+
+test('名前を変える：空・同じ名前・サーバーなしは、呼ぶ前に断る', async () => {
+    for (const extra of [{ to: '' }, { to: 'あお' }, { url: null }]) {
+        const attempt = rename([reply(200, { done: true })], extra);
+        assert.equal((await attempt.run()).ok, false);
+        assert.equal(attempt.calls.length, 0);
+    }
 });

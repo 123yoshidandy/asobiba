@@ -22,6 +22,15 @@ export function cardBadgeText(stats) {
     return record ? `${stats.plays}回・${record}` : `${stats.plays}回`;
 }
 
+// 「オンライン」のゲームの選び：{ game, label }。記録があれば、遊んだことのあるゲームだけを、回数の多い順（同じなら名前の順）。
+// 記録がない（ログインしていない・読み込めなかった）ときは、すべてのゲームを名前の順（遊んだかどうか分からないので）
+export function onlineGameChoices(record, names = {}) {
+    if (!record?.games) {
+        return Object.entries(names).sort((a, b) => a[1].localeCompare(b[1], 'ja')).map(([game, name]) => ({ game, label: name }));
+    }
+    return sortedGames(record, names).map(({ game, name, plays }) => ({ game, label: `${name}（${plays}回）` }));
+}
+
 // 遊んだゲームを、回数の多い順に並べる（同じなら名前の順）
 export function sortedGames(record, names = {}) {
     return Object.entries(record?.games ?? {})

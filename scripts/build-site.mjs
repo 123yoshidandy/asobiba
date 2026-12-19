@@ -146,7 +146,7 @@ const filters = [
     ]),
     group('label-time', '遊ぶ時間<small>（複数可）</small>', [chip('time', '', 'すべて'), ...TIME_CHOICES.map((t) => chip('time', t, TIME_LABELS[t], timeTitle(t)))]),
     group('label-weight', '難しさ<small>（複数可）</small>', [chip('weight', '', 'すべて'), ...WEIGHT_CHOICES.map((w) => chip('weight', w, WEIGHT_LABELS[w], weightTitle(w)))]),
-    group('label-genre', 'ジャンル<small>（複数可）</small>', [chip('genre', '', 'すべて'), ...usedGenres.map((g) => chip('genre', g, g))]),
+    group('label-genre', 'ジャンル<small>（複数可。2回押すと除外）</small>', [chip('genre', '', 'すべて'), ...usedGenres.map((g) => chip('genre', g, g))]),
     // 並べる順は条件ではない（本数や「解除」には数えない）
     group('label-sort', '並び', [chip('sort', '', '標準'), chip('sort', 'time', '短い順'), chip('sort', 'weight', 'かんたん順'), chip('sort', 'new', '新着順')])
 ].join('\n');
@@ -213,6 +213,7 @@ writeFileSync(join(site, 'index.html'), `<!DOCTYPE html>
         .label small { font-weight: 400; }
         .chips { display: flex; flex-wrap: wrap; gap: 6px; flex: 1 1 260px; min-width: 0; }
         #filters button { font: inherit; font-size: 0.85rem; padding: 6px 12px; min-height: 34px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); color: inherit; cursor: pointer; }
+        #filters button[data-excluded="true"] { text-decoration: line-through; text-decoration-thickness: 2px; border-style: dashed; color: var(--muted); }
         #filters button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
         #filters button:focus-visible, #empty button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
         .status { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; }
@@ -442,6 +443,11 @@ writeFileSync(join(site, 'index.html'), `<!DOCTYPE html>
             <label class="settings-row"><input type="checkbox" data-shelf="recent">最近遊んだゲーム</label>
             <label class="settings-row"><input type="checkbox" data-shelf="frequent">よく遊んでいるゲーム</label>
             <label class="settings-row"><input type="checkbox" data-shelf="unplayed">遊んだことのないゲーム</label>
+        </fieldset>
+        <fieldset class="settings-section">
+            <legend>一覧の絞り込み</legend>
+            <label class="settings-row"><input type="checkbox" data-remember-filters>絞り込みと並び替えを覚える</label>
+            <p class="settings-note">オンにすると、一覧を開き直したとき、前回の絞り込み・並び替え（検索の文字は除く）のまま表示します。URL に条件があるときは、URL を優先します</p>
         </fieldset>
         <fieldset class="settings-section">
             <legend>サウンドの初期値</legend>

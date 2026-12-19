@@ -1,8 +1,8 @@
 // 入口のページの設定のダイアログ（右上の歯車）。マークアップとスタイルは build-site.mjs が HTML に書き出す
-// 設定：ログイン（今の状態と、ログイン・記録・ログアウト。ログアウト以外の実際の処理は stats.js のボタンを押す）、横並びの欄の表示、サウンドの初期値
+// 設定：ログイン（今の状態と、ログイン・記録・ログアウト。ログアウト以外の実際の処理は stats.js のボタンを押す）、名前を変える（記録の引き継ぎ）、横並びの欄の表示、サウンドの初期値
 // 値は settings-model.js が localStorage に保存する（変えたらすぐ効く。page.js が欄を、各ゲームの音のエンジンが初期値を読む）
-import { currentUser } from './user-stats.js';
-import { sharedSettings, SHELVES } from './settings-model.js';
+import { currentUser, flushResults, login, normalizeName, pendingResults, resolveStatsUrl } from './user-stats.js';
+import { renameAccount, sharedSettings, SHELVES } from './settings-model.js';
 
 const $ = (id) => document.getElementById(id);
 const open = $('settings-open');
@@ -10,10 +10,55 @@ const dialog = $('settings-dialog');
 const settings = sharedSettings();
 
 const shelfInputs = SHELVES.map(({ id }) => ({ id, input: document.querySelector(`input[data-shelf="${id}"]`) }));
+const rememberInput = document.querySelector('input[data-remember-filters]');
 const soundInputs = [...document.querySelectorAll('input[name="sound-default"]')];
+
+// 「名前を変える」：ログインのすぐ下に、入力欄とボタンを足す（ログインしているときだけ表示。マークアップは settings.js が作る）
+const renameSection = document.createElement('section');
+renameSection.className = 'settings-section';
+renameSection.hidden = true;
+renameSection.setAttribute('aria-labelledby', 'settings-rename-title');
+renameSection.innerHTML = `
+    <h3 id="settings-rename-title">名前を変える（記録を引き継ぐ）</h3>
+    <p class="settings-note">いまの記録（成績・お気に入り・遊んだ履歴）を、新しい名前へ移します。ほかの端末は、新しい名前でログインし直してください。相手ごとの成績は、相手の側では前の名前のまま残ります。</p>
+    <form class="settings-account" id="settings-rename-form" autocomplete="off">
+        <input type="text" id="settings-rename-name" maxlength="12" placeholder="新しい名前（12文字まで）" aria-label="新しい名前" enterkeyhint="done" style="flex: 1 1 10em; min-width: 0; min-height: 44px; font-size: 16px">
+        <button type="submit" id="settings-rename-submit" class="tool primary">名前を変える</button>
+    </form>
+    <p class="settings-note" id="settings-rename-message" role="status" aria-live="polite" hidden></p>`;
+$('settings-account-title').closest('section').after(renameSection);
+const renameName = $('settings-rename-name');
+const renameMessage = $('settings-rename-message');
+const showRename = (text) => {
+    renameMessage.textContent = text;
+    renameMessage.hidden = !text;
+};
+
+$('settings-rename-form').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const from = currentUser();
+    const to = normalizeName(renameName.value);
+    if (!from) return;
+    if (!to) { showRename('新しい名前を入れてください'); return; }
+    if (to === from) { showRename('いまの名前と同じです'); return; }
+    if (!confirm(`いまの記録を「${to}」へ移します。よろしいですか？\nほかの端末は、新しい名前でログインし直してください。`)) return;
+    const submit = $('settings-rename-submit');
+    submit.disabled = true;
+    showRename('記録を移しています…');
+    const result = await renameAccount({ from, to, url: resolveStatsUrl(), fetchImpl: globalThis.fetch?.bind(globalThis), flush: flushResults, pending: pendingResults });
+    submit.disabled = false;
+    if (!result.ok) { showRename(result.message); return; }
+    login(result.name);
+    renameName.value = '';
+    showRename(result.moved ? `名前を「${result.name}」に変えて、記録を移しました` : `名前を「${result.name}」に変えました（移す記録はありませんでした）`);
+    // stats.js が、記録の画面・お気に入りを新しい名前で読み直す
+    document.dispatchEvent(new CustomEvent('portal-renamed'));
+    renderAccount();
+});
 
 const renderAccount = () => {
     const user = currentUser();
+    renameSection.hidden = !user;
     $('settings-account-state').textContent = user ? `${user} さんでログイン中` : 'ログインしていません';
     $('settings-login').hidden = Boolean(user);
     $('settings-stats').hidden = !user;
@@ -24,11 +69,13 @@ const renderSettings = () => {
     const value = settings.get();
     for (const { id, input } of shelfInputs) input.checked = value.shelves[id];
     for (const input of soundInputs) input.checked = input.value === value.soundDefault;
+    if (rememberInput) rememberInput.checked = value.rememberFilters;
 };
 
 for (const { id, input } of shelfInputs) {
     input.addEventListener('change', () => settings.set({ shelves: { [id]: input.checked } }));
 }
+rememberInput?.addEventListener('change', () => settings.set({ rememberFilters: rememberInput.checked }));
 for (const input of soundInputs) {
     input.addEventListener('change', () => { if (input.checked) settings.set({ soundDefault: input.value }); });
 }

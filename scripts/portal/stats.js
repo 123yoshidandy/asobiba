@@ -2,7 +2,7 @@
 // 右上：ログイン前は「ログイン」（押すと名前の入力のダイアログ）、ログイン後は「記録」（幅があれば名前も）
 // user-stats.js は netplay-kit の画面側の部品の写し（build-site.mjs が _site/portal/ に置く）。ログインの名前はロビーと同じ
 import { currentUser, login, logout, fetchStats, flushResults, pendingResults, resolveStatsUrl } from './user-stats.js';
-import { cardBadgeText, fetchOnline, onlineHtml, statsHtml } from './stats-view.js';
+import { cardBadgeText, fetchOnline, onlineGameChoices, onlineHtml, statsHtml } from './stats-view.js';
 import { gameCards, gameNames } from './cards.js';
 
 const $ = (id) => document.getElementById(id);
@@ -70,13 +70,22 @@ const loadOnline = async () => {
     onlineList.innerHTML = data ? onlineHtml(data, { me: currentUser(), gameName: game ? names[game] ?? game : '' }) : '<p class="stats-empty">順位を読み込めませんでした</p>';
 };
 
-// ゲームの選び（名前の順）
-for (const [game, name] of Object.entries(names).sort((a, b) => a[1].localeCompare(b[1], 'ja'))) {
-    const option = document.createElement('option');
-    option.value = game;
-    option.textContent = name;
-    onlineGame.append(option);
-}
+// ゲームの選び：ログインしていて記録があれば、遊んだことのあるゲームだけを回数の多い順に。そうでなければ、すべてを名前の順に（#152）
+// 選んでいたゲームが選びから消えたら、「すべてのゲーム（合計）」に戻す（戻したときは true）
+const renderOnlineChoices = () => {
+    const selected = onlineGame.value;
+    const options = onlineGameChoices(record, names).map(({ game, label }) => {
+        const option = document.createElement('option');
+        option.value = game;
+        option.textContent = label;
+        return option;
+    });
+    onlineGame.replaceChildren(onlineGame.options[0], ...options);
+    onlineGame.value = selected;
+    if (onlineGame.value !== selected) onlineGame.value = '';
+    return onlineGame.value !== selected;
+};
+renderOnlineChoices();
 onlineGame.addEventListener('change', loadOnline);
 // タブを切り替えたとき（history.js が知らせる）。「オンライン」に来たら順位を読み直す
 document.addEventListener('stats-tab', (event) => { if (event.detail.tab === 'online') loadOnline(); });
@@ -95,7 +104,9 @@ const refresh = async () => {
         record = fetched;
     }
     renderCards();
+    const choiceReset = renderOnlineChoices();
     renderAccount();
+    if (choiceReset && dialog.open && !$('online-body').hidden) loadOnline();
     // 遊んだゲームの一覧を、絞り込み（page.js）に知らせる。送れていない結果（待ち行列）も、遊んだものにする
     const played = new Set(Object.keys(record?.games ?? {}).filter((game) => (record.games[game]?.plays ?? 0) > 0));
     const pending = pendingResults();
@@ -137,6 +148,9 @@ form.addEventListener('submit', (event) => {
     loginDialog.close();
     accountChanged();
 });
+
+// 設定の「名前を変える」（settings.js）で、ログイン名が新しい名前に変わった：記録・お気に入りを読み直す
+document.addEventListener('portal-renamed', accountChanged);
 
 // ログアウトは設定のダイアログ（settings.js）のボタンから行う（右上には置かない）
 $('settings-logout').addEventListener('click', () => {

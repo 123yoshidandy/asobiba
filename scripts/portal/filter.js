@@ -1,7 +1,8 @@
 // 入口のページの検索・絞り込みの判定（画面を持たない部分）。ブラウザと node のテストの両方で読む
-// 状態は { q, players, times, weights, genres, sort, fav, open, played } の形。
-// URL の ?q=...&players=2&genre=協力&genre=パズル&time=1&time=2&weight=easy&sort=time&fav=1&panel=open と行き来する
+// 状態は { q, players, times, weights, genres, excludeGenres, sort, fav, open, played } の形。
+// URL の ?q=...&players=2&genre=協力&genre=パズル&nogenre=スポーツ&time=1&time=2&weight=easy&sort=time&fav=1&panel=open と行き来する
 // 遊ぶ時間・難しさ・ジャンルはいくつでも選べ、どれか1つに当たれば残す（選んでいなければすべて）。種類の違う条件どうしは、すべてを満たすものだけ残す
+// ジャンルのボタンは、押すたびに 含める → 除外（取り消し線。nogenre=。そのジャンルのゲームを出さない）→ 解除 と変わる（cycleGenre）
 // fav はお気に入りだけを出すか（「絞り込み」の欄の外のボタン。欄の数と「解除」には数えない）。
 // 初心者向けは、状態を持たず、時間「とても短い」と難しさ「かんたん」をいっしょに選ぶショートカット（古い URL の easy=1 も、この2つを選ぶ意味にする）
 // open は「絞り込み」の欄を開いているか、sort は並べる順（どちらも条件ではないので、本数の表示や「解除」には数えない）
@@ -93,7 +94,7 @@ export const pickCandidates = (games, random = Math.random, count = CANDIDATES) 
 };
 
 export const EMPTY_STATE = Object.freeze({
-    q: '', players: null, genres: Object.freeze([]), times: Object.freeze([]), weights: Object.freeze([]), sort: null, fav: false, open: false, played: null
+    q: '', players: null, genres: Object.freeze([]), excludeGenres: Object.freeze([]), times: Object.freeze([]), weights: Object.freeze([]), sort: null, fav: false, open: false, played: null
 });
 
 // 検索のための文字の正規化：全角・半角をそろえ、大文字を小文字に、欧文のアクセントを外し（é → e）、
@@ -143,6 +144,8 @@ export const parseState = (search, genres) => {
         players: PLAYER_CHOICES.includes(players) ? players : null,
         // 並びはジャンルの一覧の順にそろえ、重なりと知らない値は捨てる
         genres: genres.filter((genre) => picked.includes(genre)),
+        // 除外するジャンル（含めるほうにも書いてあれば、含めるほうを優先する）
+        excludeGenres: genres.filter((genre) => params.getAll('nogenre').includes(genre) && !picked.includes(genre)),
         // 時間と難しさも、並びは選択肢の順にそろえる
         times: TIME_CHOICES.filter((choice) => params.getAll('time').includes(choice) || (legacyEasy && BEGINNER_TIMES.includes(choice))),
         weights: WEIGHT_CHOICES.filter((choice) => params.getAll('weight').includes(choice) || (legacyEasy && BEGINNER_WEIGHTS.includes(choice))),
@@ -159,6 +162,7 @@ export const stateToSearch = (state) => {
     if (state.q.trim()) params.set('q', state.q.trim());
     if (state.players) params.set('players', String(state.players));
     for (const genre of state.genres) params.append('genre', genre);
+    for (const genre of state.excludeGenres ?? []) params.append('nogenre', genre);
     for (const time of state.times) params.append('time', time);
     for (const weight of state.weights) params.append('weight', weight);
     if (state.sort) params.set('sort', state.sort);
@@ -175,15 +179,26 @@ export const isEmptyState = (state) => !state.q.trim() && !state.fav && !state.p
 export const resultsHeading = (filtered, shown, total) => filtered ? `条件に合うゲーム（${shown}本）` : `すべてのゲーム（${total}本）`;
 
 // 「絞り込み」の欄の中で選んでいる条件の数（人数は1つ、時間・難しさ・ジャンルは選んだ数）。閉じていても「絞り込み（2）」と出す
-export const activeFilterCount = (state) => (state.players ? 1 : 0) + state.times.length + state.weights.length + state.genres.length;
+export const activeFilterCount = (state) => (state.players ? 1 : 0) + state.times.length + state.weights.length + state.genres.length + (state.excludeGenres?.length ?? 0);
 
 // 「解除」：欄の中の条件だけを外す（検索の文字と、並べる順と、欄の開け閉めと、欄の外のボタン（お気に入り・遊んだこと）は残す）
 // 遊んだこと：null（絞らない）→ 'yes'（プレイ済）→ 'no'（未プレイ）→ null の順に、ボタンを押すたびに変わる
 export const nextPlayed = (played) => (played === 'yes' ? 'no' : played === 'no' ? null : 'yes');
-export const clearFilters = (state) => ({ ...state, players: null, genres: [], times: [], weights: [] });
+export const clearFilters = (state) => ({ ...state, players: null, genres: [], excludeGenres: [], times: [], weights: [] });
 
 // 複数選べるボタン（時間・難しさ・ジャンル）を押したとき：選んでいなければ足し、選んでいれば外す（並びは選択肢の順）
 export const toggleChoice = (selected, value, choices) => choices.filter((c) => (c === value) !== selected.includes(c));
+
+// ジャンルのボタンを押したとき：選んでいなければ「含める」、含めていれば「除外」、除外していれば解除（並びは選択肢の順）
+export const cycleGenre = (state, value, choices) => {
+    const included = state.genres.includes(value);
+    const excluded = (state.excludeGenres ?? []).includes(value);
+    const without = (list) => list.filter((c) => c !== value);
+    const order = (list) => choices.filter((c) => list.includes(c));
+    if (included) return { genres: without(state.genres), excludeGenres: order([...(state.excludeGenres ?? []), value]) };
+    if (excluded) return { genres: [...state.genres], excludeGenres: without(state.excludeGenres) };
+    return { genres: order([...state.genres, value]), excludeGenres: [...(state.excludeGenres ?? [])] };
+};
 
 // game は { search（正規化した名前・原題・フォルダ名）, players（人数の一覧）, genres, minutes（[短い, 長い] か null）, weight（1〜5 か null）, fav（お気に入りか）, played（遊んだことがあるか）}
 // 時間や難しさを書いていないゲームは、その条件を選んだときには出さない
@@ -197,6 +212,7 @@ export const matches = (game, state) => {
     if (state.played === 'yes' && !game.played) return false;
     if (state.played === 'no' && game.played) return false;
     if (state.genres.length > 0 && !state.genres.some((genre) => game.genres.includes(genre))) return false;
+    if ((state.excludeGenres ?? []).some((genre) => game.genres.includes(genre))) return false;
     if (state.times.length > 0 && !state.times.includes(game.timeLevel)) return false;
     if (state.weights.length > 0 && !state.weights.includes(game.weightLevel)) return false;
     return true;
@@ -243,3 +259,31 @@ const collator = new Intl.Collator('ja');
 export const compareByReading = (a, b) => collator.compare(readingKey(a.name, a.aliases), readingKey(b.name, b.aliases))
     || collator.compare(a.name, b.name)
     || (a.game < b.game ? -1 : a.game > b.game ? 1 : 0);
+
+// 絞り込み・並び替えの最終状態の保存（localStorage の asobiba.last-filters。設定の rememberFilters がオンのときだけ使う）
+// 保存するのは URL と同じ書き方（?genre=...）。検索の文字と「絞り込み」の欄の開け閉めは、保存しない
+export const LAST_FILTERS_KEY = 'asobiba.last-filters';
+const CONDITION_KEYS = ['q', 'players', 'genre', 'nogenre', 'time', 'weight', 'sort', 'fav', 'played', 'easy'];
+// URL に条件の指定があるか（あれば、保存した状態より URL を優先する。panel=open だけなら条件ではない）
+export const hasExplicitConditions = (search) => { const params = new URLSearchParams(search); return CONDITION_KEYS.some((key) => params.has(key)); };
+export const filtersToSave = (state) => stateToSearch({ ...state, q: '', open: false });
+export const createFilterMemory = ({ storage } = {}) => ({
+    // 保存した状態の URL の書き方（なければ空）
+    load() {
+        try {
+            const text = storage?.getItem(LAST_FILTERS_KEY) ?? '';
+            return typeof text === 'string' && text.startsWith('?') ? text : '';
+        } catch {
+            return '';
+        }
+    },
+    // 何も絞っていなければ、空の文字を保存する（保存を消す代わり。load は空を「なし」として読む）
+    save(state) {
+        try {
+            const text = filtersToSave(state);
+            storage?.setItem(LAST_FILTERS_KEY, text);
+        } catch {
+            // 保存できなくても、表示には関係ない
+        }
+    }
+});

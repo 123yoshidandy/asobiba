@@ -8,8 +8,10 @@ import { tmpdir } from 'node:os';
 import {
     normalize, parseState, stateToSearch, matches, toggleChoice, activeFilterCount, clearFilters, isEmptyState, EMPTY_STATE,
     sortGames, nextPlayed, timeLevels, weightLevels, unplayedOnly, readingKey, compareByReading, hasReading, isBeginnerPreset, toggleBeginner, resultsHeading, searchKeywords, searchRank,
-    isNewGame, pickRandom, pickCandidates, CANDIDATES, todayString, NEW_DAYS
+    isNewGame, pickRandom, pickCandidates, CANDIDATES, todayString, NEW_DAYS,
+    cycleGenre, hasExplicitConditions, createFilterMemory, LAST_FILTERS_KEY
 } from './filter.js';
+import { memoryStorage } from './settings-model.js';
 import { loadAdded } from './added.mjs';
 import { gameMetadata, playersFromCode, parseMinutes, GENRES as ALL_GENRES, PLAYING_CARD_GAMES, NON_BOARD_GENRE } from './metadata.mjs';
 
@@ -482,4 +484,54 @@ test('一覧の「要望・不具合」は a.feedback-link で、pwa.js を読�
     assert.match(build, /class="tool feedback-link" href="feedback\/"/);
     assert.match(build, /<script src="\$\{PORTAL_DIR\}\/pwa\.js"><\/script>/);
     assert.match(build, /'packages', 'pwa', 'src', 'pwa\.js'/);
+});
+
+test('ジャンルのボタンは、押すたびに 含める → 除外 → 解除（並びは選択肢の順）', () => {
+    let s = state({});
+    const press = (value) => { s = { ...s, ...cycleGenre(s, value, GENRES) }; };
+    press('パズル');
+    assert.deepEqual([s.genres, s.excludeGenres], [['パズル'], []]);
+    press('協力');
+    assert.deepEqual(s.genres, ['協力', 'パズル']);
+    press('パズル');
+    assert.deepEqual([s.genres, s.excludeGenres], [['協力'], ['パズル']]);
+    press('パズル');
+    assert.deepEqual([s.genres, s.excludeGenres], [['協力'], []]);
+});
+
+test('除外したジャンルのゲームは出さない。含めるジャンルとの組み合わせ・URL・数・解除も合う', () => {
+    const puzzle = game({ genres: ['パズル'] });
+    const coop = game({ genres: ['協力'] });
+    const both = game({ genres: ['協力', 'パズル'] });
+    const only = state({ excludeGenres: ['パズル'] });
+    assert.deepEqual([puzzle, coop, both].map((g) => matches(g, only)), [false, true, false]);
+    const mixed = state({ genres: ['協力'], excludeGenres: ['パズル'] });
+    assert.deepEqual([puzzle, coop, both].map((g) => matches(g, mixed)), [false, true, false]);
+    assert.equal(stateToSearch(only), '?nogenre=%E3%83%91%E3%82%BA%E3%83%AB');
+    assert.deepEqual(parseState(stateToSearch(mixed), GENRES).excludeGenres, ['パズル']);
+    // 含めると除外の両方に書いてあれば、含めるほうを優先する
+    assert.deepEqual(parseState('?genre=パズル&nogenre=パズル', GENRES).excludeGenres, []);
+    assert.equal(activeFilterCount(mixed), 2);
+    assert.equal(isEmptyState(only), false);
+    assert.deepEqual(clearFilters(mixed).excludeGenres, []);
+});
+
+test('絞り込みの保存：URL に条件があれば URL が優先。検索の文字と欄の開け閉めは保存しない。空なら「なし」', () => {
+    assert.equal(hasExplicitConditions(''), false);
+    assert.equal(hasExplicitConditions('?panel=open'), false);
+    assert.equal(hasExplicitConditions('?nogenre=パズル'), true);
+    assert.equal(hasExplicitConditions('?sort=new'), true);
+    const storage = memoryStorage();
+    const memory = createFilterMemory({ storage });
+    assert.equal(memory.load(), '');
+    memory.save(state({ q: 'かたん', open: true, genres: ['協力'], excludeGenres: ['パズル'], sort: 'time' }));
+    assert.deepEqual(parseState(memory.load(), GENRES), { ...EMPTY_STATE, genres: ['協力'], excludeGenres: ['パズル'], sort: 'time' });
+    memory.save(EMPTY_STATE);
+    assert.equal(memory.load(), '');
+    // 壊れた値・使えない保存先でも投げない
+    storage.setItem(LAST_FILTERS_KEY, 'oops');
+    assert.equal(memory.load(), '');
+    const broken = { getItem() { throw new Error('x'); }, setItem() { throw new Error('x'); } };
+    assert.equal(createFilterMemory({ storage: broken }).load(), '');
+    createFilterMemory({ storage: broken }).save(state({ fav: true }));
 });

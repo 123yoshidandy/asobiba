@@ -2,7 +2,7 @@
 // 使い方: node --test scripts/portal/stats-view.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { winLossText, cardBadgeText, sortedGames, statsHtml, onlineHtml, onlineUrl } from './stats-view.js';
+import { winLossText, cardBadgeText, sortedGames, statsHtml, onlineHtml, onlineUrl, onlineGameChoices } from './stats-view.js';
 
 const part = (plays = 0, wins = 0, losses = 0, draws = 0) => ({ plays, wins, losses, draws });
 const game = (overrides) => ({ online: part(), offline: part(), legacy: null, plays: 0, wins: 0, losses: 0, draws: 0, vs: [], ...overrides });
@@ -62,4 +62,12 @@ test('順位の API の URL：ゲームを絞るときだけ game を付ける',
 test('記録がなければ、そう知らせる', () => {
     assert.match(statsHtml({ name: 'あお', games: {} }), /まだオフラインの記録はありません/);
     assert.match(statsHtml(null), /まだオフラインの記録はありません/);
+});
+
+test('オンラインのゲームの選び：記録があれば遊んだものだけを回数順、なければ全ゲームを名前順（#152）', () => {
+    const names = { a: 'いろは', b: 'ばなな', c: 'あいう' };
+    const record = { games: { a: game({ plays: 2 }), b: game({ plays: 5 }), c: game({ plays: 0 }) } };
+    assert.deepEqual(onlineGameChoices(record, names), [{ game: 'b', label: 'ばなな（5回）' }, { game: 'a', label: 'いろは（2回）' }]);
+    assert.deepEqual(onlineGameChoices({ games: {} }, names), []);
+    assert.deepEqual(onlineGameChoices(null, names).map((c) => c.game), ['c', 'a', 'b']);
 });
