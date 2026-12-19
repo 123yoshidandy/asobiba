@@ -3,18 +3,18 @@
  * 盤は太い線で水槽に分かれる。右に各行の数字、下に各列の数字を描く
  * マスを押すと、その水槽の水が、そのマスの高さまで入る。水面のマスをもう一度押すと、水が1段減る
  * キーボードは、矢印で動き、スペース・Enter で押したのと同じ、0 でその水槽の水を抜く
- * 色だけで区別しない：水は青の塗りと水面の波線、まちがいは赤い破線の枠と「！」、ヒントは太い枠
+ * 色だけで区別しない：水は青の塗り（マスの格子線と水面の波線は描かない。水槽の境目は太い壁だけ）、まちがいは赤い破線の枠と「！」、ヒントは太い枠
  * いまの水で数が合った行・列の数字は、下に線が出る。超えた数字は、赤で「！」を付ける
  */
 
 import { injectStyle, el, svg, observeSize } from '../common/dom.js';
-import { tanksOf, lineStatus, levelAfterTap, isWet, surfaceRow } from './logic.js';
+import { tanksOf, lineStatus, levelAfterTap, isWet } from './logic.js';
 import * as Motion from '../../motion/motion.js';
 
 const CSS = `
 .aqua { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; width: 100%; height: 100%; }
 .aqua svg { display: block; touch-action: none; cursor: pointer; }
-.aqua .cell { fill: var(--cell-bg); stroke: var(--ink-faint); stroke-width: 1; }
+.aqua .cell { fill: var(--cell-bg); stroke: none; shape-rendering: crispEdges; }
 .aqua .cell.wet { fill: var(--water); }
 .aqua .cell.selected { stroke: var(--accent-strong); stroke-width: 3.4; }
 .aqua .cell.recommended { stroke: var(--hint); stroke-width: 3.6; fill: var(--hint-fill); }
@@ -25,7 +25,6 @@ const CSS = `
 .aqua .target { fill: var(--ink); font-weight: 800; }
 .aqua .target.over { fill: var(--error); }
 .aqua .wall { stroke: var(--ink); stroke-width: 3.2; stroke-linecap: round; pointer-events: none; }
-.aqua .wave { fill: none; stroke: var(--water-surface); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
 .aqua .bang { fill: var(--error); font-weight: 800; }
 .aqua .okline { stroke: var(--accent-strong); stroke-width: 2.6; stroke-linecap: round; pointer-events: none; }
 .aqua.solved .okline { display: none; }
@@ -34,29 +33,6 @@ const CSS = `
 
 const NOTE_HEIGHT = 36;
 const LEGEND = 'マスを押すと、そのマスの高さまで水が入ります。水面のマスをもう一度押すと、水が減ります';
-
-// 水面の波線：水面の行の、水槽のマスの上の辺に沿って、なみなみの線を引く
-function wavePath(cells, size, row) {
-    const columns = cells.filter(cell => Math.floor(cell / size) === row).map(cell => cell % size).sort((a, b) => a - b);
-    let d = '';
-    let k = 0;
-    while (k < columns.length) {
-        let end = k;
-        while (end + 1 < columns.length && columns[end + 1] === columns[end] + 1) end++;
-        const x0 = columns[k];
-        const x1 = columns[end] + 1;
-        const y = row + 0.12;
-        d += `M${x0 + 0.04} ${y}`;
-        const steps = Math.max(2, Math.round((x1 - x0) * 2));
-        for (let s = 0; s < steps; s++) {
-            const xa = x0 + ((x1 - x0) * (s + 0.5)) / steps;
-            const xb = x0 + ((x1 - x0) * (s + 1)) / steps;
-            d += ` Q${xa} ${y + (s % 2 ? 0.1 : -0.1)} ${xb - (s === steps - 1 ? 0.04 : 0)} ${y}`;
-        }
-        k = end + 1;
-    }
-    return d;
-}
 
 export function render(container, puzzle, initial, { onInput = () => {}, readOnly = false } = {}) {
     injectStyle('aquarium', CSS);
@@ -93,12 +69,6 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         board.append(rect);
         rects.push(rect);
     }
-    // 水面の波線（水槽ごとに1本。水の量が変わるたびに引き直す）
-    const waves = tanks.map(() => {
-        const path = svg('path', { class: 'wave', 'vector-effect': 'non-scaling-stroke' });
-        board.append(path);
-        return path;
-    });
     // 水槽の壁（となりが別の水槽か、盤の外のところ）
     const wall = (x1, y1, x2, y2) => board.append(svg('line', { class: 'wall', x1, y1, x2, y2, 'vector-effect': 'non-scaling-stroke' }));
     for (let i = 0; i < n; i++) {
@@ -159,10 +129,6 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
             bangs[i].style.display = errors.has(i) ? '' : 'none';
             rects[i].setAttribute('aria-label', `${Math.floor(i / size) + 1}行${(i % size) + 1}列 ${wet ? '水あり' : '水なし'}`);
         }
-        tanks.forEach((t, g) => {
-            const row = surfaceRow(t, levels[g]);
-            waves[g].setAttribute('d', row === null ? '' : wavePath(t.cells, size, row));
-        });
         status.forEach((s, line) => {
             targets[line].classList.toggle('over', s.over);
             okLines[line].style.display = s.ok ? '' : 'none';
