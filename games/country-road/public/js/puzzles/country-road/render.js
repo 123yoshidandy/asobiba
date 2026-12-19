@@ -3,6 +3,7 @@
  * 太い線で国を分けて、数字は、国のいちばん小さいマス（左上）の隅に出す。下の「線」「×」で、付けるものを選ぶ。マスからマスへなぞると、
  * 通った辺にまとめて印を付ける（なぞりの最初の辺がすでに同じ印なら、消す）。辺（となり合うマスの間）を押しても付けられる（同じ印なら消す）
  * 指を離したときに1つの入力として送る
+ * 輪が閉じたのに誤りのときは、反するルールの該当箇所（マス・国）を赤くし、どのルールに反するかを、盤の下に一言で出す（errors の reason）
  * ヒントの光らせるもの（highlight）は { k: 'c' | 'e' | 'r', i } の配列（k が c ならマス、e なら辺、r なら国の番号）
  */
 
@@ -17,7 +18,7 @@ const CSS = `
 .country-road .wall { stroke: var(--ink); stroke-linecap: square; }
 .country-road .clue { fill: var(--ink); font-weight: 800; }
 .country-road .clue.over { fill: var(--error); }
-.country-road .err-room { fill: var(--error); opacity: .12; }
+.country-road .err-room { fill: var(--error); opacity: .2; }
 .country-road .hint-room { fill: var(--hint); opacity: .22; }
 .country-road .pad { fill: var(--ink-soft); opacity: .5; }
 .country-road .err-cell { fill: var(--error); opacity: .22; }
@@ -32,12 +33,14 @@ const CSS = `
 .country-road.solved .wall { stroke: var(--accent-strong); }
 .country-road.solved .edge { stroke: var(--accent-strong); }
 .country-road.solved .cross { display: none; }
+.country-road-note { margin: 0; min-height: 2.6em; max-width: 360px; padding: 0 4px; font-size: 13px; line-height: 1.3; text-align: center; color: var(--error); font-weight: 700; }
 .country-road-tools { display: flex; gap: 8px; }
 .country-road-tools button { min-width: 76px; min-height: 44px; padding-left: 10px; padding-right: 10px; }
 .country-road-tools .tool-icon { display: inline-block; width: 16px; height: 3px; margin-right: 6px; vertical-align: 3px; background: currentColor; border-radius: 2px; }
 `;
 
 const TOOLS_HEIGHT = 54; // ツールの行と、その上の隙間
+const NOTE_HEIGHT = 48; // 理由の一言（2行ぶん）と、その上の隙間
 const MARGIN = 0.05; // 盤面のまわりの余白（マスの大きさを1として）
 const WALL = 0.07; // 国の境の太さ（マスの大きさを1として）
 const EDGE_REACH = 0.4; // 押した位置が、辺の真ん中からこれより近ければ、その辺を押したことにする（マスの大きさを1として）
@@ -105,7 +108,8 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         cross: toolButton('cross', ['×'])
     };
     const tools = el('div', { class: 'country-road-tools' }, Object.values(buttons));
-    const root = el('div', { class: 'country-road' }, [board, tools]);
+    const note = el('p', { class: 'country-road-note', 'aria-live': 'polite' });
+    const root = el('div', { class: 'country-road' }, readOnly ? [board, tools] : [board, note, tools]);
     container.replaceChildren(root);
     if (readOnly) tools.hidden = true;
 
@@ -116,7 +120,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     for (const [id, button] of Object.entries(buttons)) button.addEventListener('click', () => setMode(id));
 
     const stopObserving = observeSize(container, ({ width, height }) => {
-        const available = readOnly ? height : height - TOOLS_HEIGHT;
+        const available = readOnly ? height : height - TOOLS_HEIGHT - NOTE_HEIGHT;
         const unit = Math.max(12, Math.floor(Math.min(width / vb[2], available / vb[3], 64)));
         board.setAttribute('width', Math.round(unit * vb[2]));
         board.setAttribute('height', Math.round(unit * vb[3]));
@@ -133,7 +137,9 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         if (stroke?.edges.length) stroke.edges.forEach(edge => { shown[edge] = stroke.value; preview.add(edge); });
         const errors = decoration.errors ?? [];
         const errorCells = new Set(errors.filter(x => x.kind === 'vertex' || x.kind === 'loop' || x.kind === 'gap').map(x => x.index));
-        const overRooms = new Set(errors.filter(x => x.kind === 'over').map(x => x.index));
+        const overRooms = new Set(errors.filter(x => x.kind === 'over' || x.kind === 'short').map(x => x.index));
+        const badRooms = new Set([...overRooms, ...errors.filter(x => x.kind === 'room').map(x => x.index)]);
+        note.textContent = errors.find(x => x.kind === 'reason')?.text ?? '';
 
         const marks = [];
         shown.forEach((value, edge) => {
@@ -150,7 +156,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         });
         markLayer.replaceChildren(...marks);
 
-        errLayer.replaceChildren(...[...overRooms].flatMap(room => model.roomCells[room].map(cell => cellRect(cell, 'err-room'))), ...[...errorCells].map(cell => cellRect(cell, 'err-cell')));
+        errLayer.replaceChildren(...[...badRooms].flatMap(room => model.roomCells[room].map(cell => cellRect(cell, 'err-room'))), ...[...errorCells].map(cell => cellRect(cell, 'err-cell')));
         for (const [room, node] of clueNodes) node.classList.toggle('over', overRooms.has(room));
 
         hintLayer.replaceChildren(...(decoration.highlight ?? []).flatMap((item) => {

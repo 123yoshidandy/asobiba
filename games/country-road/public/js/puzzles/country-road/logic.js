@@ -160,6 +160,67 @@ export function evaluate(puzzle, lines) {
     return true;
 }
 
+/**
+ * 輪が閉じたのに解答として誤りのとき、どのルールに反するかを1つ返す（解けていれば null）。見る順は次のとおり
+ *   branch（枝分かれ）→ stray（輪が1つでない・線の途切れ）→ count（数字と通ったマスの数が合わない）→ unvisited（通らない国）
+ *   → split（国の中で、通らないマスが2つ以上に分かれる）→ gap（別の国の、通らないマスどうしがとなり合う）
+ * 戻り値：{ rule, text, cells（光らせるマス）, rooms（光らせる国）, rooms の理由（count のとき over / short）}
+ */
+export function diagnose(puzzle, lines) {
+    if (evaluate(puzzle, lines)) return null;
+    const model = modelOf(puzzle);
+    const { geo, room, roomCells, clue } = model;
+    const degree = new Uint8Array(geo.cellCount);
+    geo.edgeEnds.forEach(([a, b], edge) => {
+        if (lines[edge]) { degree[a]++; degree[b]++; }
+    });
+    const cellsWhere = (test) => [...Array(geo.cellCount).keys()].filter(test);
+    const branch = cellsWhere(cell => degree[cell] > 2);
+    if (branch.length) return { rule: 'branch', text: '3本以上の線が集まるマスがあります。輪は枝分かれしません', cells: branch, rooms: [] };
+    // 線でつながったかたまりの数（輪が1つか。端のある線が残っていないか）
+    const seen = new Uint8Array(geo.cellCount);
+    let pieces = 0;
+    for (let start = 0; start < geo.cellCount; start++) {
+        if (!degree[start] || seen[start]) continue;
+        pieces++;
+        const stack = [start];
+        seen[start] = 1;
+        while (stack.length) {
+            const at = stack.pop();
+            for (const edge of geo.vertexEdges[at]) {
+                if (!lines[edge]) continue;
+                const [a, b] = geo.edgeEnds[edge];
+                const other = a === at ? b : a;
+                if (!seen[other]) { seen[other] = 1; stack.push(other); }
+            }
+        }
+    }
+    if (pieces > 1 || cellsWhere(cell => degree[cell] === 1).length) {
+        return { rule: 'stray', text: '輪が1つになっていません。ほかにも線があります（輪は1つだけです）', cells: cellsWhere(cell => degree[cell] > 0), rooms: [] };
+    }
+    const visited = roomCells.map(cells => cells.filter(cell => degree[cell]).length);
+    const counted = [];
+    for (let r = 0; r < model.roomCount; r++) if (clue[r] && visited[r] !== clue[r]) counted.push(r);
+    if (counted.length) {
+        const r = counted[0];
+        const more = counted.length > 1 ? `（ほか ${counted.length - 1} か国）` : '';
+        return {
+            rule: 'count',
+            text: `数字 ${clue[r]} の国を ${visited[r]} マス通っています。数字と同じ数だけ通ります${more}`,
+            cells: [],
+            rooms: counted,
+            roomKinds: Object.fromEntries(counted.map(x => [x, visited[x] > clue[x] ? 'over' : 'short']))
+        };
+    }
+    const unvisited = roomCells.map((_, r) => r).filter(r => !visited[r]);
+    if (unvisited.length) return { rule: 'unvisited', text: '輪が通っていない国があります。どの国も1マス以上通ります', cells: [], rooms: unvisited };
+    const split = roomCells.map((_, r) => r).filter(r => componentCount(model, roomCells[r], cell => !degree[cell]) > 1);
+    if (split.length) return { rule: 'split', text: '国の中で、輪が通らないマスが2つ以上に分かれています。ひとつながりにします', cells: [], rooms: split };
+    const gap = new Set();
+    for (const [a, b] of geo.edgeEnds) if (room[a] !== room[b] && !degree[a] && !degree[b]) { gap.add(a); gap.add(b); }
+    return { rule: 'gap', text: '別の国の、輪が通らないマスどうしがとなり合っています', cells: [...gap], rooms: [] };
+}
+
 // ---------- 理屈で決める（解く・ヒント） ----------
 // 解くときの値：辺 e は -1 未定・0 ×・1 線。マス c は -1 未定・0 通らない・1 通る。w はマスが決まった理由（REASON の番号）
 const REASON = { none: 0, 'room-full': 1, 'room-need': 2, 'room-any': 3, adjacent: 4, link: 5, line: 6 };

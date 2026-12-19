@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { generate, countSolutions, solvesByLogic, geometry, evaluate, SIZES } from '../public/js/puzzles/country-road/logic.js';
+import { generate, countSolutions, solvesByLogic, geometry, evaluate, diagnose, SIZES } from '../public/js/puzzles/country-road/logic.js';
 import countryRoad from '../public/js/puzzles/country-road/index.js';
 import examples from '../public/js/puzzles/country-road/examples.js';
 import { createRandom, randomInt } from '../public/js/random.js';
@@ -243,7 +243,7 @@ describe('カントリーロードのロジック', () => {
         expect(countryRoad.check(base, three).errors).toEqual([{ kind: 'vertex', index: 5 }]);
         // 輪を数字より多く通る（5 の国を 6 マス）
         const ringState = { edges: loopOf(4, 3, RING) };
-        expect(countryRoad.check({ ...base, clues: [5, 4] }, ringState).errors).toEqual([{ kind: 'over', index: 0 }]);
+        expect(countryRoad.check({ ...base, clues: [5, 4] }, ringState).errors.filter(x => x.kind !== 'reason')).toEqual([{ kind: 'over', index: 0 }]);
         expect(countryRoad.check(base, ringState)).toEqual({ solved: true, errors: [] });
         // 別の国で、辺がすべて × のマスがとなり合う（いまの印だけで、ルールに合わないとわかる）
         const apart = { width: 4, height: 3, rooms: [0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 1, 1], clues: [0, 0] };
@@ -254,7 +254,47 @@ describe('カントリーロードのロジック', () => {
         // 全部のマスを通らずに閉じた輪（1つの国のうち、左の4マスだけの輪）
         const small = { width: 4, height: 2, rooms: [0, 0, 1, 1, 0, 0, 1, 1], clues: [0, 0] };
         const closed = { edges: loopOf(4, 2, [0, 1, 5, 4]) };
-        expect(countryRoad.check(small, closed).errors.map(x => x.kind)).toContain('loop');
+        expect(countryRoad.check(small, closed).errors.map(x => x.kind)).toEqual(['room', 'reason']);
+    });
+
+    it('輪が閉じたのに誤りのとき：反するルールの該当箇所と、一言の理由を知らせる（閉じる前と、解けたときは出さない）', () => {
+        const reasonOf = (puzzle, ring, width, height) => countryRoad.check(puzzle, { edges: loopOf(width, height, ring) }).errors.find(x => x.kind === 'reason');
+        // 数字より多く通る・少なく通る
+        const over = countryRoad.check({ ...base, clues: [5, 4] }, { edges: loopOf(4, 3, RING) });
+        expect(over.errors).toContainEqual({ kind: 'over', index: 0 });
+        expect(over.errors.find(x => x.kind === 'reason')).toMatchObject({ rule: 'count', text: expect.stringContaining('数字 5 の国を 6 マス') });
+        const short = countryRoad.check({ ...base, clues: [7, 4] }, { edges: loopOf(4, 3, RING) });
+        expect(short.errors).toContainEqual({ kind: 'short', index: 0 });
+        // 通らない国：下の国を通らずに、上の国だけで閉じた輪
+        const small = { width: 4, height: 3, rooms: [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1], clues: [0, 0] };
+        const ringTop = [0, 1, 2, 3, 7, 6, 5, 4];
+        expect(reasonOf(small, ringTop, 4, 3)).toMatchObject({ rule: 'unvisited' });
+        expect(countryRoad.check(small, { edges: loopOf(4, 3, ringTop) }).errors).toContainEqual({ kind: 'room', index: 1 });
+        // 国の中で、通らないマスが2つに分かれる：左右の国を通る輪のうち、上の国の通らないマスが両端に離れる
+        const split = { width: 4, height: 2, rooms: [0, 0, 0, 0, 1, 1, 1, 1], clues: [0, 0] };
+        expect(reasonOf(split, [1, 2, 6, 5], 4, 2)).toMatchObject({ rule: 'split' });
+        // 別の国の、通らないマスどうしがとなり合う
+        const gap = { width: 4, height: 3, rooms: [0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 1, 1], clues: [0, 0] };
+        expect(reasonOf(gap, RING, 4, 3)).toMatchObject({ rule: 'gap' });
+        expect(countryRoad.check(gap, { edges: loopOf(4, 3, RING) }).errors).toContainEqual({ kind: 'gap', index: 5 });
+        // 輪が2つ
+        const two = { width: 6, height: 2, rooms: [0, 0, 0, 1, 1, 1, 0, 0, 0, 1, 1, 1], clues: [0, 0] };
+        const both = loopOf(6, 2, [0, 1, 7, 6]).map((v, i) => v || loopOf(6, 2, [3, 4, 10, 9])[i]);
+        expect(countryRoad.check(two, { edges: both }).errors.find(x => x.kind === 'reason')).toMatchObject({ rule: 'stray' });
+        // 閉じる前は理由を出さない。解けたら出さない
+        const geo = geometry(4, 3);
+        const open = loopOf(4, 3, RING);
+        open[geo.vertexEdges[0].find(edge => open[edge])] = 0;
+        expect(countryRoad.check(base, { edges: open }).errors.some(x => x.kind === 'reason')).toBe(false);
+        expect(countryRoad.check(base, { edges: loopOf(4, 3, RING) }).errors).toEqual([]);
+    });
+
+    it('diagnose：解けた輪は null。ルールの順（枝分かれ→輪が1つ→数字→通らない国）で、最初に反するものを返す', () => {
+        expect(diagnose(base, loopOf(4, 3, RING))).toBeNull();
+        expect(diagnose({ ...base, clues: [5, 4] }, loopOf(4, 3, RING)).rule).toBe('count');
+        const branch = loopOf(4, 3, RING);
+        branch[geometry(4, 3).vertexEdges[5].find(edge => !branch[edge])] = 1;
+        expect(diagnose(base, branch).rule).toBe('branch');
     });
 
     it('ヒント：解けていない状態から、1つずつ決まりの説明つきで進む', () => {

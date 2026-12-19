@@ -7,7 +7,7 @@
  */
 
 import {
-    generate, countSolutions, evaluate, findDeduction, propagate, startState, geometryOf, modelOf, validPuzzle,
+    generate, countSolutions, evaluate, diagnose, findDeduction, propagate, startState, geometryOf, modelOf, validPuzzle,
     LINE, CROSS, EMPTY, SIZES
 } from './logic.js';
 import { render } from './render.js';
@@ -131,9 +131,11 @@ const countryRoad = {
     },
 
     // 解けたか（ルールをすべて満たす1つの輪か）と、いまの印だけで、まちがいとわかる所
-    //   vertex：線が3本以上出るマス　loop：ルールに合わずに閉じた輪のマス
+    //   vertex：線が3本以上出るマス　loop：輪が1つでないときの、線のマス
     //   over：通ったマスが、数字より多い国（index は国の番号）　gap：別の国の、線の出ないマスどうしが、となり合うマス
-    // 線が足りないだけのものは、まちがいにしない
+    //   short：通ったマスが、数字より少ない国　room：通らない国・通らないマスが2つ以上に分かれた国（index は国の番号）
+    //   reason：輪が閉じたのに解けていないとき、どのルールに反するか（rule と text。盤の下に一言で出す）
+    // 線が足りないだけのものは、まちがいにしない。輪が閉じたあとだけ、足りない・反するルールまで知らせる
     check(puzzle, state) {
         if (!validPuzzle(puzzle) || !validState(puzzle, state)) return { solved: false, errors: [] };
         const geo = geometryOf(puzzle);
@@ -156,10 +158,15 @@ const countryRoad = {
             if (blank[cell] && model.across[cell].some(n => blank[n])) errors.push({ kind: 'gap', index: cell });
         }
         const solved = !errors.length && evaluate(puzzle, lines);
-        if (!solved) {
-            const closed = closedLoops(geo, lines);
-            if (closed.length && !errors.length) {
-                for (const loop of closed) loop.forEach(cell => errors.push({ kind: 'loop', index: cell }));
+        if (!solved && closedLoops(geo, lines).length) {
+            // 輪が閉じたのに誤り：反するルールの該当箇所と、一言の理由を足す（いまのまちがいと重なるものは足さない）
+            const found = diagnose(puzzle, lines);
+            if (found) {
+                const add = (kind, index) => { if (!errors.some(x => x.kind === kind && x.index === index)) errors.push({ kind, index }); };
+                const cellKind = { branch: 'vertex', stray: 'loop', gap: 'gap' }[found.rule];
+                if (cellKind) found.cells.forEach(cell => add(cellKind, cell));
+                found.rooms.forEach(r => add(found.roomKinds?.[r] ?? 'room', r));
+                errors.push({ kind: 'reason', rule: found.rule, text: found.text });
             }
         }
         if (errors.length) return { solved: false, errors };
