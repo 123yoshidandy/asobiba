@@ -24,13 +24,9 @@
             <h1 class="logo">Couple</h1>
             <p class="subtitle">カップル</p>
             <div class="setup">
-                <div class="row"><span class="row-label">解ける配置だけ</span>
-                    <button type="button" id="solvable" class="switch" role="switch" aria-checked="true" aria-label="解ける配置だけ"><span class="knob"></span></button>
-                </div>
                 <div class="buttons">
                     <button id="start" class="btn primary">ゲーム開始</button>
                     <button id="resume" class="btn secondary" hidden>続きから</button>
-                    <button type="button" id="daily" class="btn secondary daily-button"><span>今日の問題</span><small id="daily-note"></small></button>
                     <button id="online" class="btn secondary" hidden>オンラインで遊ぶ</button>
                 </div>
                 <p id="record" class="record"></p>
@@ -96,7 +92,7 @@
         <div class="help-body" data-help-tabs>
             <h2 tabindex="-1" autofocus>遊び方</h2>
             <h3>目的</h3>
-            <p>52枚のトランプを、<strong>同じ数字の2枚（ペア）</strong>ずつ取って、全部なくせば上がりです。場に46枚が表向きに並び、残りの6枚は山札です。</p>
+            <p>52枚のトランプを、<strong>同じ数字の2枚（ペア）</strong>ずつ取って、全部なくせば上がりです。場に46枚が表向きに並び、残りの6枚は山札です。配られる配置は、必ず全部取りきれるものだけです（詰んだ配置は出ません）。</p>
             <div data-pic="goal"></div>
             <h3>取れる札</h3>
             <p>場は横8×縦6の48マスです。札を取れるのは、<strong>上下左右のどれかのとなりが空き</strong>のときだけです。ほかの札に囲まれた札や、場の端だけに接した札は、まだ取れません（端は空きに数えません）。</p>
@@ -105,15 +101,12 @@
             <p>取れる札を1枚押して選び、<strong>同じ数字</strong>で、これも取れる札をもう1枚押すと、2枚とも消えます。スートは関係なく、数字だけで決まります。取ると空きが増えて、まわりの札が取れるようになります。</p>
             <div data-pic="pair"></div>
             <h3>山札</h3>
-            <p>山札の一番上は、いつも表向きの<strong>今の札</strong>です。次のどちらかをすると、次の札が出ます。山札をとばすことはできません。</p>
+            <p>山札の6枚は、<strong>始めから全部表向き</strong>です。左端が<strong>今の札</strong>で、その右に、次に出る札が順に並びます（先の札を見て作戦を立てられます）。次のどちらかをすると、次の札が左端に来ます。山札をとばすことはできません。</p>
             <div data-pic="take"></div>
             <p>・今の札と同じ数字の、取れる札を押して、2枚を取る</p>
             <div data-pic="place"></div>
             <p>・今の札を押してから（押さなくても）、場の空きのマスを押して、そこへ置く。置くと、となりの札が取れなくなることがあります</p>
             <p>山札がなくなったあとは、場の札どうしだけでペアを取ります。</p>
-            <h3>設定</h3>
-            <p><strong>解ける配置だけ</strong>を入れると、全部取りきれる手順があると確かめた配置だけを配ります（配置を選ぶのに少し時間がかかります）。切ると、取りきれない配置も混ざります。</p>
-            <p><strong>今日の問題</strong>は、日本時間の日付で決まる1日1つの配置で、だれが開いても同じです。必ず取りきれます。</p>
             <p>記録は、上がるまでの<strong>手数</strong>と<strong>タイム</strong>です。最少・最短の記録は、ヒントを使わずに上がったときだけ更新します。</p>
             <h3>操作</h3>
             <p>札を押すと選ばれ、光ります。同じ数字で取れる札には、印が付きます。選びなおすときは、別の取れる札を押します。</p>

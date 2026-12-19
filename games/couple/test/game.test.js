@@ -24,7 +24,6 @@ describe('配る', () => {
     it('シードの作り方は決まっている', () => {
         expect(mixSeed(1, 0)).toBe(mixSeed(1, 0));
         expect(mixSeed(1, 0)).not.toBe(mixSeed(1, 1));
-        expect(seedFromText('couple-daily-2026-12-09')).toBe(seedFromText('couple-daily-2026-12-09'));
     });
 });
 

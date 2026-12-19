@@ -3,21 +3,20 @@ import { GameError } from 'netplay-kit/server/room-service.js';
 import definition from '../server/src/game-definition.js';
 import adapter, { formatMeasure, encodeCommand, decodeCommand } from '../public/js/race-adapter.js';
 import { createGame, applyCommand } from '../public/js/game.js';
-import { solve } from '../public/js/solver.js';
+import { solve, solvableSeed } from '../public/js/solver.js';
 import { createSoloRace, checkSoloRaceCommand, applySoloRaceCommand, standings, cpuMeasureAt } from '../public/js/solo-race/solo-race.js';
 
 const settings = () => ({ minutes: 5 });
 
 // 取りきれるシードを探し、ソルバーの手順で上がりまで進めた記録
 function solvedLog() {
-    for (let seed = 1; seed < 200; seed++) {
-        const game = createGame({ seed });
-        const result = solve(game, { maxNodes: 30000 });
-        if (result.status !== 'solved') continue;
-        for (const command of result.commands) applyCommand(game, command);
-        return { seed, game, log: adapter.logOf(game), commands: result.commands };
-    }
-    throw new Error('取りきれる配置が見つからない');
+    // オンラインの配牌は、シードから決まる解ける配置（solvableSeed）
+    const seed = 1;
+    const game = createGame({ seed: solvableSeed(seed) });
+    const result = solve(game, { maxNodes: 30000 });
+    if (result.status !== 'solved') throw new Error('取りきれる配置のはずが解けない');
+    for (const command of result.commands) applyCommand(game, command);
+    return { seed, game, log: adapter.logOf(game), commands: result.commands };
 }
 
 describe('オンライン（同じ配牌で上がりの早さを競う）の定義', () => {
@@ -48,8 +47,15 @@ describe('オンライン（同じ配牌で上がりの早さを競う）の定�
         expect(adapter.create({ seed: 12, settings: settings() }).field).not.toEqual(a.field);
     });
 
+    it('どのシードの配牌も、必ず取りきれる', () => {
+        for (let seed = 0; seed < 30; seed++) {
+            const game = adapter.create({ seed, settings: settings() });
+            expect(solve(game, { maxNodes: 300000 }).status).toBe('solved');
+        }
+    });
+
     it('取れない組・置けない場所・知らない文字・上がったあとの手を含む記録は再生しない', () => {
-        const game = createGame({ seed: 5 });
+        const game = adapter.create({ seed: 5, settings: settings() });
         const filled = game.field.findIndex(card => card !== null);
         expect(() => adapter.replay({ seed: 5, settings: settings(), log: [`l${filled}`] })).toThrow(); // 空きでないマスに置く
         expect(() => adapter.replay({ seed: 5, settings: settings(), log: ['zz'] })).toThrow();
@@ -97,7 +103,7 @@ describe('オンライン（同じ配牌で上がりの早さを競う）の定�
             expect(checked.ok).toBe(true);
             applySoloRaceCommand(game, seat, checked);
         };
-        const partial = createGame({ seed });
+        const partial = createGame({ seed: solvableSeed(seed) });
         for (const command of commands.slice(0, 6)) applyCommand(partial, command);
         give(1, adapter.logOf(partial), 20000);
         give(2, [], 25000);

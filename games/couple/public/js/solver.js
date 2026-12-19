@@ -167,6 +167,18 @@ export function pickSolvableSeed(base, options) {
     return mixSeed(base, 0);
 }
 
+// シードから決まる、必ず解ける配置のシード（同じシードなら、どの端末でも同じ。オンラインの全員に同じ配牌を配るために使う）。計算は重いので覚える
+const dealt = new Map();
+export function solvableSeed(base) {
+    let seed = dealt.get(base);
+    if (seed === undefined) {
+        seed = pickSolvableSeed(base);
+        if (dealt.size > 200) dealt.clear();
+        dealt.set(base, seed);
+    }
+    return seed;
+}
+
 /**
  * ソルバーが最初に調べる手（手順が決まらないときのおすすめに使う）。なければ null
  */

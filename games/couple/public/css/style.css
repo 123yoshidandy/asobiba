@@ -1,7 +1,7 @@
 /* カップル
  * 縦持ちのスマホ（最小 375×548）に、スクロールなしで収める
  * 上の帯・場（残りの高さを全部使う）・下の操作の帯。札の大きさと位置は ui.js が場の大きさから決める
- * 場の上の段は 山札・今の札・案内、その下が横8×縦6の場
+ * 場の上の段は 今の札（左端）・次に出る札（表向き）・案内、その下が横8×縦6の場
  */
 
 :root {
@@ -101,6 +101,7 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 
 .card.blocked .card-face { filter: brightness(.74) saturate(.8); }
 .card.mate .card-face { box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .22), 0 0 0 2px #7fd6a4, 0 0 8px 1px rgba(127, 214, 164, .6); }
+.card.queued { scale: .86; }
 .card.gone { opacity: 0; scale: .6; pointer-events: none; }
 .card { transition: transform .2s cubic-bezier(.3, .1, .3, 1), opacity .25s, scale .25s; }
 .card.no-anim { transition: none; }
@@ -182,8 +183,6 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .switch[aria-checked="true"] { background: var(--accent); }
 .switch[aria-checked="true"] .knob { transform: translateX(24px); background: #fff; }
 .setup .buttons { display: flex; flex-direction: column; gap: 12px; margin-top: 4px; }
-.daily-button { flex-direction: row; gap: 10px; }
-.daily-button small { font-size: 12px; font-weight: 500; opacity: .85; }
 .record { margin: 2px 0 0; min-height: 18px; font-size: 12.5px; color: var(--muted); text-align: center; line-height: 1.5; }
 .title-links { display: flex; justify-content: center; gap: 14px; margin-top: 2px; }
 .title-links .icon-btn { width: 44px; height: 44px; }

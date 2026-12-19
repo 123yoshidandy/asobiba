@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { createGame, applyCommand, mixSeed, commandError } from '../public/js/game.js';
-import { solve, solvableCandidates, pickSolvableSeed, firstChoice, SELECT_MAX_TRIES, _internals } from '../public/js/solver.js';
+import { solve, solvableCandidates, pickSolvableSeed, solvableSeed, firstChoice, SELECT_MAX_TRIES, _internals } from '../public/js/solver.js';
 import { makeGame, at } from './helpers.js';
 
 describe('ソルバー', () => {
@@ -104,5 +104,14 @@ describe('ソルバーの部品', () => {
         const game = makeGame({ field: { [at(2, 1)]: 1, [at(2, 3)]: 2, [at(1, 2)]: 3, [at(3, 2)]: 4 }, stock: [9] });
         const order = _internals.placeOrder(_internals.fromGame(game));
         expect(order.indexOf(at(0, 0))).toBeLessThan(order.indexOf(at(2, 2)));
+    });
+
+    it('solvableSeed：同じシードなら同じ配置になり、必ず取りきれる', () => {
+        for (let base = 0; base < 20; base++) {
+            const seed = solvableSeed(base);
+            expect(solvableSeed(base)).toBe(seed);
+            expect(seed).toBe(pickSolvableSeed(base));
+            expect(solve(createGame({ seed })).status).toBe('solved');
+        }
     });
 });

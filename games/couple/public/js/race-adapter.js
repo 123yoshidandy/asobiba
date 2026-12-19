@@ -2,15 +2,15 @@
  * オンライン（同じ配牌で上がりの早さを競う）のための、カップルのつなぎ（solo-race-kit の adapter。DOM に触れない）
  * サーバーのゲームの定義（server/src/game-definition.js）と、画面（online.js）の両方が使う
  *
- * 全員が同じシードの配牌（場46枚と山札6枚）を、制限時間のあいだ遊ぶ。全部取って上がった人を早い順に、上がれなかった人は取った札の枚数の多い順に並ぶ
+ * 全員が同じ配牌（場46枚と山札6枚）を、制限時間のあいだ遊ぶ。全部取って上がった人を早い順に、上がれなかった人は取った札の枚数の多い順に並ぶ
  * 記録は操作の列を短い文字にした配列：場の2枚を取る 'p<小さいセル>-<大きいセル>'、今の札と場の札を取る 't<セル>'、今の札を置く 'l<セル>'（例 'p3-10'・'t5'・'l12'）
- * 山札の並びは、シードから端末で分かる（不正は防がない。docs/online-solo-race.md）
- * 解ける配置だけ・ヒント・元に戻す・今日の問題は、オンラインでは使わない（全員に同じ条件で配るため）
+ * 配牌は、シードから決まる「必ず解ける配置」（solvableSeed。どの端末でも同じ。解けない配置で詰ませない）。山札の6枚は最初から全部表向き
+ * ヒント・元に戻すは、オンラインでは使わない（全員に同じ条件で配るため）
  * CPU は、ソルバーが最初に調べる手（firstChoice）を打つ（やさしいは 35%、ふつうは 8% の確率でできる手からでたらめに選ぶ）。1手ごとに札か山札が減るので、必ず止まる
  */
 
 import { createGame, applyCommand, legalCommands, CARDS, CELLS } from './game.js';
-import { firstChoice } from './solver.js';
+import { firstChoice, solvableSeed } from './solver.js';
 
 export const RACE_MINUTES = [3, 5, 10];
 
@@ -66,12 +66,12 @@ const adapter = {
 
     timeLimitMs: (settings) => settings.minutes * 60000,
 
-    create: ({ seed }) => createGame({ seed }),
+    create: ({ seed }) => createGame({ seed: solvableSeed(seed) }),
 
     // 正しくない手（取れない組・置けない場所・上がったあとの手・知らない文字）が混じった記録は、投げる
     replay({ seed, log }) {
         if (!Array.isArray(log)) throw new Error('記録の形が違います');
-        const game = createGame({ seed });
+        const game = createGame({ seed: solvableSeed(seed) });
         for (const token of log) {
             const result = applyCommand(game, decodeCommand(token));
             if (!result.ok) throw new Error(`再現できない操作: ${token}（${result.error}）`);
