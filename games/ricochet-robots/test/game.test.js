@@ -27,7 +27,7 @@ describe('盤面', () => {
     it('ロボットは壁か、ほかのロボットに当たるまで滑る', () => {
         const walls = new Array(CELLS).fill(0);
         for (let i = 0; i < SIZE; i++) {
-            walls[cellOf(i, 0)] |= WALL.N; walls[cellOf(i, 15)] |= WALL.S; walls[cellOf(0, i)] |= WALL.W; walls[cellOf(15, i)] |= WALL.E;
+            walls[cellOf(i, 0)] |= WALL.N; walls[cellOf(i, SIZE - 1)] |= WALL.S; walls[cellOf(0, i)] |= WALL.W; walls[cellOf(SIZE - 1, i)] |= WALL.E;
         }
         walls[cellOf(5, 3)] |= WALL.E; walls[cellOf(6, 3)] |= WALL.W;
         const robots = [cellOf(0, 3), cellOf(9, 0), cellOf(9, 9), cellOf(1, 1)];

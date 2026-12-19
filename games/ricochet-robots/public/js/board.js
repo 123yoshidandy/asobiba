@@ -1,12 +1,13 @@
 /**
- * 盤面（16×16 のマスと壁・目標・ロボット）と、ロボットの動き
+ * 盤面（12×12 のマスと壁・目標・ロボット）と、ロボットの動き
  * 盤面の絵柄と壁の配置は自作。対戦ごとにシード付きの乱数で作る（4つの区画に、L字の壁で囲んだ目標と、外周の短い壁を置く）
  * DOM に依存しないので、画面・サーバー・テストで同じものを使う
  */
 
 import { shuffle } from './random.js';
 
-export const SIZE = 16;
+export const SIZE = 12;
+const HALF = SIZE / 2;   // 区画の1辺（区画は HALF×HALF）
 export const CELLS = SIZE * SIZE;
 
 // 壁は、マスごとに4辺のビットで持つ（隣のマスにも同じ壁を入れる）
@@ -30,7 +31,7 @@ export const VORTEX = 16;          // 渦の目標の id（0〜15 は 色×4＋�
 export const TARGET_COUNT = 17;
 
 // 真ん中の 2×2 は入れない
-export const CENTER = [7 * SIZE + 7, 7 * SIZE + 8, 8 * SIZE + 7, 8 * SIZE + 8];
+export const CENTER = [(HALF - 1) * SIZE + HALF - 1, (HALF - 1) * SIZE + HALF, HALF * SIZE + HALF - 1, HALF * SIZE + HALF];
 
 export const cellOf = (x, y) => y * SIZE + x;
 export const xOf = cell => cell % SIZE;
@@ -59,7 +60,7 @@ function wallBetween(walls, a, b) {
     addWall(walls, a, dir);
 }
 
-// 区画（0 左上・1 右上・2 右下・3 左下）の中の位置（盤の角が (0,0)、真ん中寄りが (7,7)）を、盤のマスに直す
+// 区画（0 左上・1 右上・2 右下・3 左下）の中の位置（盤の角が (0,0)、真ん中寄りが (5,5)）を、盤のマスに直す
 function toGlobal(quadrant, lx, ly) {
     const x = quadrant === 1 || quadrant === 2 ? SIZE - 1 - lx : lx;
     const y = quadrant >= 2 ? SIZE - 1 - ly : ly;
@@ -84,10 +85,12 @@ function tryGenerate(random) {
         walls[cellOf(SIZE - 1, i)] |= WALL.E;
     }
     // 真ん中の 2×2 を壁で囲む
-    addWall(walls, cellOf(7, 7), 0); addWall(walls, cellOf(7, 7), 3);
-    addWall(walls, cellOf(8, 7), 0); addWall(walls, cellOf(8, 7), 1);
-    addWall(walls, cellOf(7, 8), 2); addWall(walls, cellOf(7, 8), 3);
-    addWall(walls, cellOf(8, 8), 2); addWall(walls, cellOf(8, 8), 1);
+    const lo = HALF - 1;
+    const hi = HALF;
+    addWall(walls, cellOf(lo, lo), 0); addWall(walls, cellOf(lo, lo), 3);
+    addWall(walls, cellOf(hi, lo), 0); addWall(walls, cellOf(hi, lo), 1);
+    addWall(walls, cellOf(lo, hi), 2); addWall(walls, cellOf(lo, hi), 3);
+    addWall(walls, cellOf(hi, hi), 2); addWall(walls, cellOf(hi, hi), 1);
 
     // 各区画に、4色の目標を1つずつ。記号は区画ごとにずらし、どの区画にも4つの記号がそろう（色と記号の組は全体で1つずつ）
     const symbolShift = shuffle([0, 1, 2, 3], random);
@@ -107,10 +110,10 @@ function tryGenerate(random) {
             addWall(walls, cell, first);
             addWall(walls, cell, (first + 1) % 4);
         });
-        // 外周の短い壁：区画の2つの外の辺に1つずつ
-        const along = 2 + Math.floor(random() * 4);
+        // 外周の短い壁：区画の2つの外の辺に1つずつ（角と、真ん中の十字から離れた位置）
+        const along = 1 + Math.floor(random() * (HALF - 3));
         wallBetween(walls, toGlobal(q, along, 0), toGlobal(q, along + 1, 0));
-        const down = 2 + Math.floor(random() * 4);
+        const down = 1 + Math.floor(random() * (HALF - 3));
         wallBetween(walls, toGlobal(q, 0, down), toGlobal(q, 0, down + 1));
     }
     if (!allConnected(walls)) return null;
@@ -118,14 +121,14 @@ function tryGenerate(random) {
     return { walls, targets };
 }
 
-// 区画の中で、目標を置く位置を選ぶ（1〜6 の範囲。行も列も重ならず、斜めを含めて隣り合わない）
+// 区画の中で、目標を置く位置を選ぶ（1〜HALF-1 の範囲で、真ん中の2×2 を除く。行も列も重ならず、斜めを含めて隣り合わない）
 function placeSpots(random, count) {
     for (let attempt = 0; attempt < 400; attempt++) {
         const spots = [];
         for (let tries = 0; tries < 60 && spots.length < count; tries++) {
-            const lx = 1 + Math.floor(random() * 6);
-            const ly = 1 + Math.floor(random() * 6);
-            if (lx === 6 && ly === 6) continue;
+            const lx = 1 + Math.floor(random() * (HALF - 1));
+            const ly = 1 + Math.floor(random() * (HALF - 1));
+            if (lx === HALF - 1 && ly === HALF - 1) continue;
             const clash = spots.some(([x, y]) => x === lx || y === ly || (Math.abs(x - lx) <= 1 && Math.abs(y - ly) <= 1));
             if (!clash) spots.push([lx, ly]);
         }

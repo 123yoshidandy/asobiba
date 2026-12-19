@@ -688,7 +688,7 @@ function onBoardUp(event) {
     if (!drag) return;
     const dx = event.clientX - drag.x;
     const dy = event.clientY - drag.y;
-    const cellPx = $('#board').getBoundingClientRect().width / 16.2;
+    const cellPx = $('#board').getBoundingClientRect().width / (SIZE + 0.2);
     if (Math.hypot(dx, dy) >= Math.max(14, cellPx * 0.6) && drag.robot !== null) {
         const dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 1 : 3) : (dy > 0 ? 2 : 0);
         doMove(drag.robot, dir);
