@@ -1,7 +1,7 @@
 /**
  * カーリングの画面
  * - シート（#sheet の Canvas。render.js）に石を描く。画面が縦長なら縦に、横長なら横に描く
- * - 自分の番：シートをドラッグして向きと強さを決め（引いた反対へ飛ぶ）、カールを選んで「投げる」。
+ * - 自分の番：シートをドラッグして向きと強さを決め（ドラッグした向きへ飛ぶ）、カールを選んで「投げる」。
  *   投げると、自分の画面で石を実際に動かし（固定の時間刻み 1/120 秒）、動いている間は「スイープ」を押している間だけ掃く。
  *   石が止まったら、投げ方（向き・強さ・カール・掃いた区間の記録）を操作として送る。サーバーも同じ物理で結果を計算する
  * - 相手（CPU・オンラインの相手）の投げは、ビューの出来事（投げる前の石・投げ方）から同じ物理で軌道をなぞって見せ、
@@ -494,9 +494,9 @@ export default class UI {
 
     onPointerMove(e) {
         if (!this.drag || this.drag.sweep || this.phase !== 'aim' || !this.layout) return;
-        // ドラッグの量を、シートの（横, 奥行き）メートルに直す。引いたのと反対へ飛ぶ
+        // ドラッグの量を、シートの（横, 奥行き）メートルに直す。ドラッグした向きへ狙う
         const [lat, long] = this.layout.unit(e.clientX - this.drag.x, e.clientY - this.drag.y);
-        this.aim = round3(clamp(-lat / DRAG_AIM_M, -1, 1));
+        this.aim = round3(clamp(lat / DRAG_AIM_M, -1, 1));
         this.power = round3(clamp(Math.sqrt(lat * lat + long * long) / DRAG_POWER_M, 0, 1));
         this.hintTarget = null;
         this.renderControls();
@@ -620,7 +620,7 @@ export default class UI {
         }
         drawScene(this.ctx, L, {
             stones,
-            aim: aiming ? { aim: this.aim, curl: this.curl, seat: this.view.seat } : null,
+            aim: aiming ? { aim: this.aim, power: this.power, curl: this.curl, seat: this.view.seat } : null,
             ghost: aiming ? this.view.seat : null,
             hintTarget: aiming ? this.hintTarget : null,
             trail: this.trail,

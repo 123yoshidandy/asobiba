@@ -40,7 +40,7 @@ describe('物理：決定的で、エネルギーが増え続けない', () => {
         }
     });
 
-    it('カールはカールを起こす（インターンは右・アウトターンは左へ曲がる）。摩擦はカールより大きい', () => {
+    it('カールはカールを起こす（時計回りは右・反時計回りは左へ曲がる）。摩擦はカールより大きい', () => {
         expect(CURL).toBeLessThan(FRICTION * SWEEP_FRICTION);
         const right = runThrow([], shot({ curl: 'in' }), 0, 1, { keepSim: true }).thrown;
         const left = runThrow([], shot({ curl: 'out' }), 0, 1, { keepSim: true }).thrown;

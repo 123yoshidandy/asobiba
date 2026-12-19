@@ -164,14 +164,16 @@ function drawSheet(ctx, L) {
 }
 
 // 向きの目安の線（投げ出す位置から、ティーラインまで）と、カールの向きの矢印
-function drawAim(ctx, L, aim, curl, seat) {
+function drawAim(ctx, L, aim, power, curl, seat) {
     const { project: p, s } = L;
     const slope = aim * AIM_SLOPE;
     const end = [START_X + slope * TEE_Y, TEE_Y];
     ctx.save();
     ctx.setLineDash([s * 0.3, s * 0.22]);
+    // 強さは線の太さで表す（強いほど太い）
+    const thick = 0.03 + 0.2 * power;
     ctx.strokeStyle = 'rgba(30, 50, 80, 0.75)';
-    ctx.lineWidth = Math.max(2, s * 0.07);
+    ctx.lineWidth = Math.max(1.5, s * thick);
     path(ctx, [p(START_X, START_Y), p(...end)]);
     ctx.stroke();
     ctx.setLineDash([]);
@@ -183,12 +185,12 @@ function drawAim(ctx, L, aim, curl, seat) {
     const len = Math.sqrt(dx * dx + dy * dy) || 1;
     const ux = dx / len;
     const uy = dy / len;
-    const k = Math.max(7, s * 0.3);
+    const k = Math.max(7, s * (0.22 + 0.5 * power));
     path(ctx, [a, [a[0] - ux * k + uy * k * 0.6, a[1] - uy * k - ux * k * 0.6], [a[0] - ux * k - uy * k * 0.6, a[1] - uy * k + ux * k * 0.6]]);
     ctx.fillStyle = 'rgba(30, 50, 80, 0.75)';
     ctx.fill();
     ctx.restore();
-    // カール：石の横に、曲がる向きの弧の矢印（インターンは右へ、アウトターンは左へ）
+    // カール：石の横に、曲がる向きの弧の矢印（時計回りは右へ、反時計回りは左へ）
     const side = curl === 'in' ? 1 : -1;
     const from = p(START_X + side * 0.45, START_Y + 0.9);
     const bend = p(START_X + side * 1.25, START_Y + 1.2);
@@ -277,7 +279,7 @@ export function drawScene(ctx, L, scene) {
     if (scene.hintTarget) {
         drawStone(ctx, L.project(scene.hintTarget.x, scene.hintTarget.y), Math.max(5, STONE_R * L.s), scene.hintTarget.seat, { dashed: true });
     }
-    if (scene.aim) drawAim(ctx, L, scene.aim.aim, scene.aim.curl, scene.aim.seat);
+    if (scene.aim) drawAim(ctx, L, scene.aim.aim, scene.aim.power ?? 0.5, scene.aim.curl, scene.aim.seat);
     drawStones(ctx, L, scene.stones, scene.highlight);
     if (scene.ghost !== undefined && scene.ghost !== null) {
         drawStone(ctx, L.project(START_X, START_Y), Math.max(5, STONE_R * L.s), scene.ghost);

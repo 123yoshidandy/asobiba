@@ -43,7 +43,7 @@ const SCENES = {
         '手前の赤い線が<b>ホッグライン</b>'
     ])}</div>`,
 
-    // 向きと強さ：画面をドラッグ。引いた向きと反対へ飛ぶ
+    // 向きと強さ：画面をドラッグ。ドラッグした向きへ飛ぶ
     aim: () => `<div class="pic">${panel(labeled(sheetSvg({
         ...view, px: 78,
         stones: [{ seat: 0, x: START_X, y: START_Y }],
@@ -53,20 +53,20 @@ const SCENES = {
             { points: [[START_X, START_Y], [START_X + 1.4, TEE_Y]], dashed: true, arrow: true }
         ]
     }), '向き'))}${caption([
-        '画面を<b>ドラッグ</b>して決める（スリングショットのように、引いた向きと反対へ飛ぶ）',
-        '<b>横</b>にずらすと向き、<b>長く</b>引くほど強い',
+        '画面を<b>ドラッグ</b>して決める（ドラッグした向きへ飛ぶ）',
+        '<b>横</b>にずらすと向き、<b>長く</b>引くほど強い（線も太くなる）',
         '「投げる」で石が出る'
     ])}</div>`,
 
-    // カール：インターンは右へ、アウトターンは左へ曲がる（物理を計算した軌道）
+    // カール：時計回りは右へ、反時計回りは左へ曲がる（物理を計算した軌道）
     curl: () => {
         const draw = (curl) => {
             const t = trace({ aim: 0, power: 0.5, curl, sweeps: [] });
             return sheetSvg({ ...view, px: 70, stones: [{ seat: 0, x: t.end.x, y: t.end.y }], paths: [{ points: t.points, dashed: true }] });
         };
-        return `<div class="pic">${panel(labeled(draw('in'), 'インターン（右へ）') + labeled(draw('out'), 'アウトターン（左へ）'))}${caption([
+        return `<div class="pic">${panel(labeled(draw('in'), '時計回り（右へ）') + labeled(draw('out'), '反時計回り（左へ）'))}${caption([
             '石は、まっすぐではなく<b>横に曲がり</b>ながら進む',
-            '「インターン」は右へ、「アウトターン」は左へ曲がる',
+            '石の「時計回り」は右へ、「反時計回り」は左へ曲がる',
             '同じ向きでも、曲がる先が変わる'
         ])}</div>`;
     },
