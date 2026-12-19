@@ -5,4 +5,4 @@
 
 import './pwa.js';
 
-export const { preventZoom, registerServiceWorker, openFeedback } = globalThis.Pwa;
+export const { preventZoom, registerServiceWorker, openFeedback, touchStyle } = globalThis.Pwa;

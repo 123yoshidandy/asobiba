@@ -1,14 +1,42 @@
-// packages/pwa 1.2.0 からコピーしたファイル。ここでは直さず、packages/pwa で直してから同期する
+// packages/pwa 1.3.0 からコピーしたファイル。ここでは直さず、packages/pwa で直してから同期する
 /**
  * 画面の側の PWA の手伝い（packages/pwa）
  * 普通の <script> で読み込むと window.Pwa になる。ES モジュールからは pwa.mjs を import する
  *
  *   Pwa.preventZoom();            // ピンチ・ダブルタップで画面を拡大させない（iOS は viewport の user-scalable を無視する）
  *   Pwa.registerServiceWorker();  // sw.js を登録し、読み込み済みのファイルの一覧を渡してキャッシュに入れてもらう
+ *   Pwa.touchStyle;               // 読み込むと自動で <head> の先頭に入る、タッチの CSS（ダブルタップ拡大・長押しの選択とメニューを止める。#154・#155・#160）
  *   Pwa.openFeedback(url);        // 要望・不具合のページを、画面を移らずにダイアログ（iframe）で開く。読み込むと、a.feedback-link のクリックも自動でこれにつなぐ（#120）
  */
 
 (() => {
+    // タッチ操作の共通の CSS（#154・#155・#160）
+    // - touch-action: manipulation … ダブルタップの拡大を止める（要素に touch-action を書いたゲームの CSS が優先。:where で詳しさを 0 にしている）
+    // - -webkit-user-select・-webkit-touch-callout … iOS Safari は、接頭辞なしの user-select を無視する版があるため、接頭辞付きで書く。長押しの選択状態・コピーのメニューが出ない
+    // - 入力欄・コピーしたい文字（.selectable・[data-selectable]・共有の文章 .share-text / .share-url）は、選べるままにする
+    const SELECTABLE = 'input, textarea, [contenteditable]:not([contenteditable="false"]), .selectable, [data-selectable], .share-text, .share-url';
+    const touchStyle = `
+        :where(html) { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+        :where(*) { touch-action: manipulation; }
+        ${SELECTABLE} { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
+    `;
+
+    function installTouchStyle() {
+        if (typeof document === 'undefined' || document.getElementById('pwa-touch-style')) return;
+        const style = document.createElement('style');
+        style.id = 'pwa-touch-style';
+        style.textContent = touchStyle;
+        // 先頭に入れる。ゲームの CSS が同じ詳しさなら、ゲームが勝つ
+        (document.head || document.documentElement).prepend(style);
+        // 長押しのコンテキストメニュー（Android の画像・リンクなど）。指で触る端末だけ止め、選べる要素では止めない
+        document.addEventListener('contextmenu', event => {
+            if (!matchMedia('(pointer: coarse)').matches) return;
+            if (event.target instanceof Element && event.target.closest(SELECTABLE)) return;
+            event.preventDefault();
+        });
+    }
+    installTouchStyle();
+
     // 画面を拡大させない（ふつうは CSS の touch-action で止まる。古い iOS は2本指の操作を止める）
     // touchmove は止めない（passive でない touchmove があると、スクロールの始まりが遅れるため）
     function preventZoom() {
@@ -97,5 +125,5 @@
         });
     }
 
-    globalThis.Pwa = { preventZoom, registerServiceWorker, openFeedback };
+    globalThis.Pwa = { preventZoom, registerServiceWorker, openFeedback, touchStyle };
 })();

@@ -20,6 +20,7 @@
 
 ## ズームとスクロール
 
+- 長押しの選択状態・コピーのメニュー・ダブルタップの拡大は、`pwa.js` が入れる共通の CSS が止める（`user-select` は iOS 用に `-webkit-` 付き。packages/pwa の README）。ゲームの CSS に書く必要はない。コピーさせたい文字だけ、`class="selectable"`（入力欄は何もしなくてよい）
 - `html` に `touch-action: pan-x pan-y` を付けて、2本指の拡大を止める。iOS 用に、`gesturestart` を `preventDefault` する（`pwa.js` の `preventZoom()`）
 - 盤面など、操作に使う要素の `touch-action: none` は残す
 - スクロールする一覧に `overscroll-behavior: contain`。iOS で、一覧の端からのスワイプが `body` に取られて、スクロールが効かなくなるのを防ぐ

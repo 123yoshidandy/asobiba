@@ -3,8 +3,14 @@
 web-games の PWA（ホーム画面に置いて、オフラインでも開ける）の共通の部品です。
 
 - `src/sw-core.js`：service worker の本体（ネットワークを先に使い、つながらないときだけキャッシュ。字体はキャッシュを先に使う）
-- `src/pwa.js`・`src/pwa.mjs`：画面の側の手伝い（`registerServiceWorker()`・`preventZoom()`）。普通の `<script>` で読むと `window.Pwa`、ES モジュールからは `pwa.mjs`
+- `src/pwa.js`・`src/pwa.mjs`：画面の側の手伝い（`registerServiceWorker()`・`preventZoom()`。読み込むとタッチの CSS も入る）。普通の `<script>` で読むと `window.Pwa`、ES モジュールからは `pwa.mjs`
 - 要望・不具合のダイアログ（1.1.0・#120）：`pwa.js` を読むと、`a.feedback-link` のクリックを拾い、ページを移らずに、ゲームの上のダイアログ（`<dialog>`＋iframe。`../feedback/?game=<名前>&embed=1`）で開く。`Pwa.openFeedback(url)` で JS からも開ける（mine-blocks）。修飾キー付き・中クリックは、ふだんどおり新しいタブ。送れたら（ページが postMessage する）自動で閉じる
+- タッチの CSS（1.3.0・#154・#155・#160）：`pwa.js` を読むと、`<head>` の先頭に `<style id="pwa-touch-style">` を自動で入れる（ゲームの側の呼び出しは要らない。`Pwa.touchStyle` で中身が見える）
+  - `:where(*) { touch-action: manipulation }`：ダブルタップの拡大を止める。詳しさ 0 なので、ゲームの CSS の `touch-action`（`none`・`pan-x pan-y` など）が優先する
+  - `:where(html) { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none }`：長押しで文字・ボタン・盤面が選択状態にならず、コピーのメニューも出ない。**iOS Safari は接頭辞なしの `user-select` を無視する版がある**ので、接頭辞付きが要る（以前は全ゲームが接頭辞なしだけで、iOS で選択状態になっていた）
+  - 選べるままにする要素：`input`・`textarea`・`[contenteditable]`・`.selectable`・`[data-selectable]`・`.share-text`・`.share-url`。コピーさせたい文字には `class="selectable"` を付ける
+  - 指で触る端末（`pointer: coarse`）では、長押しの `contextmenu` も止める（選べる要素の中は除く）。マウスの右クリックは止めない
+  - viewport の `user-scalable=no` は、docs/standards.md の no-zoom（必須）のとおり残す。iOS は無視するが、Android の Chrome などでは効く。ピンチの拡大は、`html` の `touch-action: pan-x pan-y` と `preventZoom()` の `gesturestart` で止める（方針は前から変えていない）
 - 「一覧に戻る」ボタンのロゴ（1.2.0）：`src/asobiba-logo.svg`（あそびばのアイコン。元は `scripts/portal/icons/favicon.svg` と同じ絵で、橙の角丸に白の「遊」）。各ゲームの `public/js/asobiba-logo.svg` に写り、`.portal-link` が `<img class="portal-logo" src="js/asobiba-logo.svg" alt="" width="32" height="32">` で読む。sw.js の PRECACHE にも入る（precache.mjs が js/ の下の SVG も拾う）。ロゴを変えるときは、ここの SVG を直して全ゲームに同期し、precache を作り直す
 - 配り方は packages/clock・packages/random と同じ「コピーして同期」です。元はここの `src/` だけで、ゲームごとの違いは sw.js の設定（キャッシュの名前と、先に読むファイルの一覧）だけです
 
