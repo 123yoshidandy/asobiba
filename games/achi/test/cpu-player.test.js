@@ -24,6 +24,22 @@ describe('完全に読む', () => {
         expect([...solved().values()].some(r => r.v === 0)).toBe(false);
     });
 
+    it('先手の最初の1手は、中央（5）だけが勝ち。ほかの8点は負け。中央のあとは、後手のどの応手にも先手の勝ちがある', () => {
+        const first = [...Array(9).keys()].map(pt => {
+            const board = initialBoard();
+            board[pt] = 1;
+            return { pt, r: resultOf(board, 2) };
+        });
+        // 後手の番の局面の結果：後手から見て負け（v = -1）なら先手の勝ち
+        expect(first.filter(({ r }) => r.v === -1).map(({ pt }) => pt)).toEqual([4]);
+        expect(first.filter(({ r }) => r.v === 1)).toHaveLength(8);
+        const afterCenter = initialBoard();
+        afterCenter[4] = 1;
+        const replies = generate(afterCenter, 2).map(c => resultOf(applied(afterCenter, 2, c), 1));
+        expect(replies).toHaveLength(8);
+        expect(replies.every(r => r.v === 1)).toBe(true);
+    });
+
     it('3つ並べられた局面は負け（0手）。その1手前は勝ち（1手）', () => {
         const lost = boardOf({ 1: 1, 2: 1, 3: 1, 4: 2, 5: 2 });
         expect(resultOf(lost, 2)).toEqual({ v: -1, d: 0 });
