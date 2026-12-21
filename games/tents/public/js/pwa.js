@@ -1,4 +1,4 @@
-// packages/pwa 1.3.0 からコピーしたファイル。ここでは直さず、packages/pwa で直してから同期する
+// packages/pwa 1.4.0 からコピーしたファイル。ここでは直さず、packages/pwa で直してから同期する
 /**
  * 画面の側の PWA の手伝い（packages/pwa）
  * 普通の <script> で読み込むと window.Pwa になる。ES モジュールからは pwa.mjs を import する
@@ -7,6 +7,7 @@
  *   Pwa.registerServiceWorker();  // sw.js を登録し、読み込み済みのファイルの一覧を渡してキャッシュに入れてもらう
  *   Pwa.touchStyle;               // 読み込むと自動で <head> の先頭に入る、タッチの CSS（ダブルタップ拡大・長押しの選択とメニューを止める。#154・#155・#160）
  *   Pwa.openFeedback(url);        // 要望・不具合のページを、画面を移らずにダイアログ（iframe）で開く。読み込むと、a.feedback-link のクリックも自動でこれにつなぐ（#120）
+ *   Pwa.markPlayStarted(game);    // 入口のページの「最近遊んだゲーム」に、遊び始めた印を付ける（端末の portal.recent）。読み込むと、タイトル画面を離れたときに自動で呼ぶ（#173）
  */
 
 (() => {
@@ -125,5 +126,66 @@
         });
     }
 
-    globalThis.Pwa = { preventZoom, registerServiceWorker, openFeedback, touchStyle };
+    // 「最近遊んだゲーム」の印（#173）。入口のページ（scripts/portal/recent.js）と同じ localStorage の portal.recent に、{ game, at } を書く。
+    // 一覧でゲームを開いただけ（タイトル画面を見ただけ）では付けず、タイトル画面から始めたときだけ付ける。ゲーム名は、ページの場所（…/<ゲーム>/）から取る
+    const RECENT_KEY = 'portal.recent';
+    const RECENT_KEEP = 20;
+    const TITLE_SELECTOR = '#screen-title, #title-screen, #screen-setup, #topScreen, .title-screen';
+
+    function gameFromPath(pathname = location.pathname) {
+        const parts = String(pathname).split('/').filter(Boolean);
+        if (parts.length > 0 && parts[parts.length - 1].includes('.')) parts.pop();
+        const name = parts[parts.length - 1] ?? '';
+        return /^[a-z0-9][a-z0-9-]*$/.test(name) ? name : null;
+    }
+
+    function markPlayStarted(game = gameFromPath(), { storage, now = Date.now } = {}) {
+        if (!game) return false;
+        try {
+            const store = storage ?? globalThis.localStorage;
+            let list = [];
+            try {
+                const value = JSON.parse(store.getItem(RECENT_KEY) ?? 'null');
+                if (Array.isArray(value)) list = value.filter(entry => entry && typeof entry.game === 'string' && Number.isFinite(entry.at));
+            } catch {
+                // 壊れていれば、作り直す
+            }
+            list = [{ game, at: now() }, ...list.filter(entry => entry.game !== game)].sort((a, b) => b.at - a.at).slice(0, RECENT_KEEP);
+            store.setItem(RECENT_KEY, JSON.stringify(list));
+            return true;
+        } catch {
+            return false;
+        }
+    }
+
+    // タイトル画面が見えている状態から見えなくなったら、遊び始めたとみなす（始める・続きから・あとで作り直された場合も）。タイトルに戻って、また始めれば、もう一度付く
+    function watchPlayStart() {
+        if (typeof document === 'undefined' || typeof MutationObserver === 'undefined' || !gameFromPath()) return;
+        let seen = false;
+        let queued = false;
+        const visible = () => {
+            const title = document.querySelector(TITLE_SELECTOR);
+            return Boolean(title) && title.getClientRects().length > 0 && getComputedStyle(title).visibility !== 'hidden';
+        };
+        const check = () => {
+            queued = false;
+            const now = visible();
+            if (seen && !now) markPlayStarted();
+            seen = now;
+        };
+        const schedule = () => {
+            if (queued) return;
+            queued = true;
+            (globalThis.requestAnimationFrame ?? setTimeout)(check);
+        };
+        const start = () => {
+            check();
+            new MutationObserver(schedule).observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'hidden', 'style', 'open'], childList: true, subtree: true });
+        };
+        if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+        else start();
+    }
+    watchPlayStart();
+
+    globalThis.Pwa = { preventZoom, registerServiceWorker, openFeedback, touchStyle, markPlayStarted, gameFromPath };
 })();

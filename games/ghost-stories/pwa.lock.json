@@ -1,10 +1,10 @@
 {
-  "version": "1.3.0",
+  "version": "1.4.0",
   "dir": "public/js",
   "files": {
-    "public/js/sw-core.js": "3dce9fa2a594200a921059074c75c5a87343d8a4c51120768747057751f25ef3",
-    "public/js/pwa.js": "122546a4bc4b84e11384fd0fc7b8c4f7971435efeb12bf59b3afe53f30fda899",
-    "public/js/pwa.mjs": "292a7456ced4d4e4ab11055a9025bfd0bdbf4c1c06efbfe8d69e8f9f7ae19c6d",
-    "public/js/asobiba-logo.svg": "6f212351b11ea506841175c824c26feabba23541be19143b5a73b75ff2781559"
+    "public/js/sw-core.js": "b0bb83477d4ea6c38270ace9f8c2b76d33e1b5d4cfe941f9885551435f4fec8a",
+    "public/js/pwa.js": "d1a33be02c6062430d93916f63c465286e0b89b1a26d019cfc56536f85eb3496",
+    "public/js/pwa.mjs": "8963b20d706f535d06e0ac0cbcc5674764fc6e3608dea7c1ad4ccfdd0e55ef6e",
+    "public/js/asobiba-logo.svg": "f28394384b7eaf49b1c79d458b685c636b3ab9e2928c08a7ad08c1f3dc1e08d8"
   }
 }
