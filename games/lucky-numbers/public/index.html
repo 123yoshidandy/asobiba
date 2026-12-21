@@ -63,7 +63,21 @@
 
     <main>
         <!-- 開始画面（ローカル対戦） -->
-        <section id="screen-setup" class="screen">
+        <section id="screen-title" class="screen">
+            <div class="title-bar">
+                <a class="small icon portal-link" href="../" aria-label="ゲーム一覧" title="ゲーム一覧"><img class="portal-logo" src="js/asobiba-logo.svg" alt="" width="32" height="32"></a>
+                <div class="title-tools">
+                    <button id="open-help" type="button" class="small icon" aria-label="遊び方" title="遊び方"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.2 9a2.8 2.8 0 0 1 5.5.8c0 1.8-2.7 2.2-2.7 3.7"/><path d="M12 16.5h.01"/></svg></button>
+                    <button type="button" class="small icon sound-toggle" aria-pressed="true" aria-label="サウンド" title="サウンド">
+                        <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/>
+                            <path class="sound-on" d="M15.5 9.5a3.5 3.5 0 0 1 0 5M18 7a7 7 0 0 1 0 10"/>
+                            <path class="sound-off" d="M3.5 3.5l17 17"/>
+                        </svg>
+                    </button>
+                    <a class="small icon feedback-link" href="../feedback/?game=lucky-numbers" target="_blank" rel="noopener" aria-label="要望・不具合" title="要望・不具合"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-7 12h-2v-2h2v2zm0-4h-2V6h2v4z"/></svg></a>
+                </div>
+            </div>
             <!-- ゲーム画面をイメージした絵：最初に置かれる斜めの4枚が埋まった庭と、空いたマスへ置こうとしているタイル
                  （盤面は data-garden、_ は空き。data-target のマスに data-number のタイルを浮かべる） -->
             <!-- トップ画面では上部のバーを出さず、タイトルを絵の上に大きく出す -->
@@ -104,23 +118,6 @@
                 <button id="resume" class="primary hidden">続きから</button>
                 <button id="start-local" class="primary">ゲーム開始</button>
                 <button id="open-online" data-online-entry>オンラインで遊ぶ</button>
-            </div>
-            <!-- 遊び方と、サウンドの切り替えは同じ行に並べる（画面の高さを増やさない） -->
-            <div class="setup-footer">
-                <div class="footer-links">
-                    <button id="open-help" type="button" class="small icon" aria-label="遊び方" title="遊び方"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.2 9a2.8 2.8 0 0 1 5.5.8c0 1.8-2.7 2.2-2.7 3.7"/><path d="M12 16.5h.01"/></svg></button>
-                    <a class="small icon portal-link" href="../" aria-label="ゲーム一覧" title="ゲーム一覧"><img class="portal-logo" src="js/asobiba-logo.svg" alt="" width="32" height="32"></a>
-                    <a class="small icon feedback-link" href="../feedback/?game=lucky-numbers" target="_blank" rel="noopener" aria-label="要望・不具合" title="要望・不具合"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-7 12h-2v-2h2v2zm0-4h-2V6h2v4z"/></svg></a>
-                </div>
-                <div class="title-sound">
-                    <button type="button" class="small icon sound-toggle" aria-pressed="true" aria-label="サウンド" title="サウンド">
-                        <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true">
-                            <path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/>
-                            <path class="sound-on" d="M15.5 9.5a3.5 3.5 0 0 1 0 5M18 7a7 7 0 0 1 0 10"/>
-                            <path class="sound-off" d="M3.5 3.5l17 17"/>
-                        </svg>
-                    </button>
-                </div>
             </div>
             </div>
         </section>

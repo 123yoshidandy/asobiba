@@ -5,9 +5,9 @@
 
 const FEEDBACK_PAGE_URL = '../feedback/?game=mine-blocks';
 
+// タイトル画面の要望・不具合は a.feedback-link（pwa.js がダイアログで開く）なので、ここではゲーム画面のボタンだけつなぐ
 function setupFeedback() {
     elements.feedbackButton.addEventListener('click', openFeedback);
-    elements.topFeedback.addEventListener('click', openFeedback);
 }
 
 function openFeedback() {

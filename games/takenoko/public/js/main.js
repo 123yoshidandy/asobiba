@@ -131,7 +131,7 @@ const eatenHtml = eaten => ['green', 'yellow', 'pink'].map(c => `<span class="ea
 
 function showScene(scene) {
     app.scene = scene;
-    $('#title-screen').hidden = scene !== 'title';
+    $('#screen-title').hidden = scene !== 'title';
     $('#game-screen').hidden = scene !== 'game';
     if (scene === 'title') renderTitle();
 }

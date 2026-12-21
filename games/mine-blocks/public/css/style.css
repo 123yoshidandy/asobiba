@@ -1572,65 +1572,6 @@ button:focus-visible {
     border-color: var(--accent);
 }
 
-/* トップ画面の音の切り替え：ON は明るく、OFF は薄く打ち消し線 */
-.top-sound {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    align-items: center;
-    gap: 6px 8px;
-    margin-top: 16px;
-    animation: topFadeUp 0.5s ease-out 0.8s both;
-}
-
-.top-sound-toggle {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 4px 12px;
-    border-radius: 999px;
-    background-color: var(--glass);
-    color: var(--on-page);
-    font-size: 0.8rem;
-    font-weight: 700;
-    box-shadow: inset 0 0 0 1px var(--glass-line);
-}
-
-.top-sound-toggle::before {
-    content: "";
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background-color: #6ee7b7;
-    box-shadow: 0 0 6px #6ee7b7;
-}
-
-.top-sound-toggle[aria-pressed="false"] {
-    color: var(--on-page-sub);
-    text-decoration: line-through;
-    background-color: transparent;
-}
-
-.top-sound-toggle[aria-pressed="false"]::before {
-    background-color: rgba(255, 255, 255, 0.3);
-    box-shadow: none;
-}
-
-/* トップ画面のいちばん下：控えめな文字のリンク */
-.top-feedback {
-    padding: 4px 8px;
-    background: none;
-    color: var(--on-page-sub);
-    font-size: 0.8rem;
-    font-weight: 700;
-    text-decoration: underline;
-    text-underline-offset: 3px;
-}
-
-.top-feedback:hover {
-    color: var(--on-page);
-}
-
 /* ヘッダーのロゴ：押すとトップ画面に戻る（見た目はロゴのまま） */
 .logo-button {
     display: flex;
@@ -1934,36 +1875,10 @@ body.is-top {
     fill: currentColor;
 }
 
-/* ゲーム一覧へのリンク（トップ画面だけに置く。見た目は「ご意見・不具合の報告」にそろえる） */
-/* 360px 幅の画面でも、丸いボタン2つと1行に収まるように詰める */
 .top-links {
     align-items: center;
     gap: 8px;
 }
-
-.top-portal {
-    display: inline-flex;
-    align-items: center;
-    min-height: 44px;
-    padding: 0 2px;
-    color: var(--on-page-sub);
-    font-size: 0.8rem;
-    font-weight: 700;
-    white-space: nowrap;
-    text-decoration: underline;
-    text-underline-offset: 3px;
-}
-
-.top-portal:hover {
-    color: var(--on-page);
-}
-
-.portal-link:focus-visible {
-    outline: 2px solid currentColor;
-    outline-offset: 2px;
-    border-radius: 6px;
-}
-
 
 .top-share.copied {
     color: #6ee7b7;
@@ -1977,8 +1892,6 @@ body.is-top {
     .top-catch,
     .top-menu,
     .top-links,
-    .top-sound,
-    .top-feedback,
     .online-next-number.tick {
         animation: none;
     }
@@ -2001,10 +1914,6 @@ body.is-top {
 
     .top-menu {
         gap: 10px;
-    }
-
-    .top-sound {
-        margin-top: 12px;
     }
 
     .top-button {
@@ -2409,26 +2318,6 @@ body.is-top {
     font-variant-numeric: tabular-nums;
 }
 
-/* 横持ちなど高さの低い画面では、タイトルが画面より長くなり、一覧へのリンクが下にはみ出て見えない。
-   左上に固定して、スクロールなしで押せるようにする（#75） */
-@media (max-height: 600px) {
-    /* 出現の動き（transform）の最中と終わったあとは、fixed の基準がこの要素になってしまうので、動きを止める */
-    .top-links {
-        animation: none;
-    }
-
-    .portal-link {
-        position: fixed;
-        top: calc(6px + env(safe-area-inset-top, 0px));
-        left: calc(8px + env(safe-area-inset-left, 0px));
-        z-index: 30;
-        border-radius: 10px;
-        background: color-mix(in srgb, currentColor 10%, transparent);
-        backdrop-filter: blur(4px);
-        -webkit-backdrop-filter: blur(4px);
-    }
-}
-
 /* 横持ちなど高さの低い画面：トップを左右2列にして、スクロールなしで押せるようにする（#77） */
 @media (max-height: 520px) and (orientation: landscape) {
     .top-screen { padding: 8px 16px; }
@@ -2440,3 +2329,20 @@ body.is-top {
     .top-button { padding: 8px 16px; }
     .top-links { grid-column: 1 / -1; grid-row: 4; margin-top: 8px; }
 }
+
+/* タイトル画面の上部バーのボタン（このゲームの遊び方・音は .top-link・.top-sound-toggle） */
+.title-bar .top-link, .title-bar .top-sound-toggle { position: static; display: grid; place-items: center; box-sizing: border-box; flex: none; width: 44px; height: 44px; min-height: 44px; margin: 0; padding: 0; border-radius: 10px; background: none; box-shadow: none; color: var(--on-page); }
+.title-bar .top-link:focus-visible, .title-bar .top-sound-toggle:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.title-bar .top-link svg { width: 20px; height: 20px; }
+.title-bar .icon-btn, .title-bar .portal-link { color: var(--on-page); }
+.title-bar .sound-toggle[aria-pressed="true"] .sound-off { display: none; }
+.title-bar .sound-toggle[aria-pressed="false"] { opacity: .55; }
+
+/* title-bar（タイトル画面の上部バー。全ゲーム共通の書き方） */
+#screen-title:not([hidden]) { padding-top: 54px; }
+.title-bar { position: fixed; z-index: 30; top: calc(6px + env(safe-area-inset-top, 0px)); left: max(calc(8px + env(safe-area-inset-left, 0px)), calc(50vw - 320px)); right: max(calc(8px + env(safe-area-inset-right, 0px)), calc(50vw - 320px)); height: 44px; box-sizing: border-box; padding: 0 2px; border-radius: 12px; background: rgba(0, 0, 0, .25); display: flex; align-items: center; justify-content: space-between; gap: 8px; pointer-events: none; }
+.title-bar > * { pointer-events: auto; }
+.title-tools { display: flex; align-items: center; justify-content: flex-end; gap: 4px; }
+.title-bar .icon-btn, .title-bar .portal-link { position: static; display: grid; place-items: center; box-sizing: border-box; flex: none; width: 44px; height: 44px; min-height: 44px; margin: 0; padding: 0; }
+.title-bar .icon-btn:focus-visible, .title-bar .portal-link:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+@media (max-height: 700px) { #screen-title:not([hidden]) { overflow-y: auto; justify-content: safe center; touch-action: pan-y; } }

@@ -765,31 +765,7 @@ button.clover:active:not(:disabled) {
     opacity: 0.6;
 }
 
-/* トップ画面では「遊び方を見る」と同じ行の右端に置く（画面の高さを増やさない） */
-.setup-footer {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-}
-
-.title-sound {
-    display: flex;
-    gap: 6px;
-}
-
-.title-sound button {
-    background: rgba(255, 255, 255, 0.75);
-    color: var(--green-dark);
-    box-shadow: inset 0 0 0 1.5px #cfdcc8;
-}
-
 /* ===== トップ画面のタイトル ===== */
-
-/* 上部のバーは出さず、絵の上に中央揃えで大きく出す */
-#screen-setup {
-    padding-top: env(safe-area-inset-top);
-}
 
 .title {
     display: flex;
@@ -935,8 +911,8 @@ button.link {
 }
 
 /* 入力欄は2列に並べるので、3〜4人では1行増える。その分だけ絵を小さくする */
-#screen-setup[data-players="3"],
-#screen-setup[data-players="4"] {
+#screen-title[data-players="3"],
+#screen-title[data-players="4"] {
     --extra-seats: 41px;
 }
 
@@ -947,7 +923,7 @@ button.link {
     margin: 6px 0;
 }
 
-#screen-setup .seat {
+#screen-title .seat {
     min-width: 0;
     margin: 0;
     gap: 4px;
@@ -955,7 +931,7 @@ button.link {
     color: var(--muted);
 }
 
-#screen-setup .seat input[data-role=name] {
+#screen-title .seat input[data-role=name] {
     flex: 1;
     min-width: 0;
 }
@@ -1012,24 +988,24 @@ button.link {
 }
 
 /* 開始画面の「ゲームの準備」は、絵より目立たないよう小さめにまとめる */
-#screen-setup .panel {
+#screen-title .panel {
     padding: 12px 14px;
 }
 
-#screen-setup .panel h2 {
+#screen-title .panel h2 {
     margin-bottom: 4px;
     font-size: 14px;
     color: var(--muted);
 }
 
-#screen-setup .row,
-#screen-setup .seat {
+#screen-title .row,
+#screen-title .seat {
     margin: 4px 0;
     font-size: 14px;
 }
 
-#screen-setup input,
-#screen-setup select {
+#screen-title input,
+#screen-title select {
     padding: 4px 8px;
     font-size: 15px;
 }
@@ -1038,28 +1014,28 @@ button.link {
 @media (pointer: coarse) {
     input,
     select,
-    #screen-setup input,
-    #screen-setup select {
+    #screen-title input,
+    #screen-title select {
         font-size: 16px;
     }
 }
 
-#screen-setup .buttons {
+#screen-title .buttons {
     margin: 10px 0 4px;
 }
 
-#screen-setup .buttons button {
+#screen-title .buttons button {
     padding: 8px 14px;
     font-size: 15px;
 }
 
 /* 「続きから」が出ているときは、3つのボタンを少し詰めて1行に収める */
-#screen-setup .buttons:has(#resume:not(.hidden)) {
+#screen-title .buttons:has(#resume:not(.hidden)) {
     flex-wrap: nowrap;
     gap: 8px;
 }
 
-#screen-setup .buttons:has(#resume:not(.hidden)) button {
+#screen-title .buttons:has(#resume:not(.hidden)) button {
     padding: 8px 10px;
     font-size: 14px;
     white-space: nowrap;
@@ -1073,7 +1049,7 @@ button.link {
     gap: 8px;
 }
 
-#screen-setup .setup-head h2 {
+#screen-title .setup-head h2 {
     margin: 0;
 }
 
@@ -1097,7 +1073,7 @@ button.link {
     line-height: 1.3;
 }
 
-#screen-setup button.link {
+#screen-title button.link {
     font-size: 13px;
 }
 
@@ -1352,31 +1328,18 @@ button.link {
     }
 }
 
-/* ゲーム一覧へのリンク。開始画面の「遊び方を見る」の隣に置く。 */
-.footer-links {
-    display: flex;
-    align-items: center;
-    gap: 14px;
-}
-
-.portal-link {
-    display: inline-flex;
-    align-items: center;
-    min-height: 44px;
-    color: var(--green);
-    font-size: 13px;
-    text-decoration: underline;
-    text-underline-offset: 3px;
-    white-space: nowrap;
-}
-
-.portal-link:focus-visible {
-    outline: 2px solid currentColor;
-    outline-offset: 2px;
-    border-radius: 6px;
-}
-
-
 /* ヒント（おすすめの手） */
 #hint:disabled { opacity: .35; cursor: default; }
 .recommended { outline: 3px solid #fff; outline-offset: 1px; box-shadow: 0 0 0 6px rgba(255, 196, 61, .75), 0 0 18px rgba(255, 196, 61, .8); }
+
+/* タイトル画面の上部バーのボタン（このゲームは class が small icon） */
+.title-bar .small.icon { position: static; flex: none; width: 44px; height: 44px; min-height: 44px; margin: 0; padding: 0; }
+
+/* title-bar（タイトル画面の上部バー。全ゲーム共通の書き方） */
+#screen-title:not([hidden]) { padding-top: 54px; }
+.title-bar { position: fixed; z-index: 30; top: calc(6px + env(safe-area-inset-top, 0px)); left: max(calc(8px + env(safe-area-inset-left, 0px)), calc(50vw - 320px)); right: max(calc(8px + env(safe-area-inset-right, 0px)), calc(50vw - 320px)); height: 44px; box-sizing: border-box; padding: 0 2px; border-radius: 12px; background: rgba(0, 0, 0, .25); display: flex; align-items: center; justify-content: space-between; gap: 8px; pointer-events: none; }
+.title-bar > * { pointer-events: auto; }
+.title-tools { display: flex; align-items: center; justify-content: flex-end; gap: 4px; }
+.title-bar .icon-btn, .title-bar .portal-link { position: static; display: grid; place-items: center; box-sizing: border-box; flex: none; width: 44px; height: 44px; min-height: 44px; margin: 0; padding: 0; }
+.title-bar .icon-btn:focus-visible, .title-bar .portal-link:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+@media (max-height: 700px) { #screen-title:not([hidden]) { overflow-y: auto; justify-content: safe center; touch-action: pan-y; } }

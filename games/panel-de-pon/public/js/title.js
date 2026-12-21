@@ -34,6 +34,13 @@ export function showTitle({ onSolo, onOnline }) {
     titleElement = document.createElement('div');
     titleElement.id = 'screen-title';
     titleElement.innerHTML = `
+        <div class="title-bar">
+            <a class="icon-btn portal-link" href="../" aria-label="ゲーム一覧" title="ゲーム一覧"><img class="portal-logo" src="js/asobiba-logo.svg" alt="" width="32" height="32"></a>
+            <div class="title-tools">
+                <button type="button" id="open-help-title" class="icon-btn" data-action="help" aria-label="遊び方・操作方法" title="遊び方・操作方法"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.2 9a2.8 2.8 0 0 1 5.5.8c0 1.8-2.7 2.2-2.7 3.7"/><path d="M12 16.5h.01"/></svg></button>
+                <a class="icon-btn feedback-link" href="../feedback/?game=panel-de-pon" target="_blank" rel="noopener" aria-label="要望・不具合" title="要望・不具合"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-7 12h-2v-2h2v2zm0-4h-2V6h2v4z"/></svg></a>
+            </div>
+        </div>
         <div class="title-content">
             <h1 class="title-text">パネルでポン</h1>
             <figure class="title-illustration">
@@ -44,11 +51,6 @@ export function showTitle({ onSolo, onOnline }) {
             <div class="start-buttons">
                 <button type="button" class="start-button" data-mode="solo">CPU対戦</button>
                 <button type="button" class="start-button online" data-mode="online">オンライン対戦</button>
-            </div>
-            <div class="title-links">
-                <button type="button" id="open-help-title" class="icon-btn" data-action="help" aria-label="遊び方・操作方法" title="遊び方・操作方法"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.2 9a2.8 2.8 0 0 1 5.5.8c0 1.8-2.7 2.2-2.7 3.7"/><path d="M12 16.5h.01"/></svg></button>
-                <a class="icon-btn portal-link" href="../" aria-label="ゲーム一覧" title="ゲーム一覧"><img class="portal-logo" src="js/asobiba-logo.svg" alt="" width="32" height="32"></a>
-                <a class="icon-btn feedback-link" href="../feedback/?game=panel-de-pon" target="_blank" rel="noopener" aria-label="要望・不具合" title="要望・不具合"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-7 12h-2v-2h2v2zm0-4h-2V6h2v4z"/></svg></a>
             </div>
         </div>
     `;

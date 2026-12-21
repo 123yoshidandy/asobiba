@@ -18,9 +18,13 @@
 <body>
     <!-- タイトル画面：範囲（世代ごと／全世代）を選んで始める。前回の選び方を覚えている -->
     <section id="screen-title" class="title-screen">
-        <div class="title-top">
-            <a class="icon-button feedback-link" href="../feedback/?game=pokemon-ierukana" target="_blank" rel="noopener" aria-label="要望・不具合" title="要望・不具合"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-7 12h-2v-2h2v2zm0-4h-2V6h2v4z"/></svg></a>
-            <button type="button" class="icon-button sound-toggle" aria-pressed="true" aria-label="サウンド" title="サウンド"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/><path class="sound-off" d="M3 3l18 18"/></svg></button>
+        <div class="title-bar">
+            <a class="portal-link" href="../" aria-label="ゲーム一覧" title="ゲーム一覧"><img class="portal-logo" src="js/asobiba-logo.svg" alt="" width="32" height="32"></a>
+            <div class="title-tools">
+                <button id="open-help-title" type="button" class="secondary-button">遊び方</button>
+                <button type="button" class="icon-button sound-toggle" aria-pressed="true" aria-label="サウンド" title="サウンド"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/><path class="sound-off" d="M3 3l18 18"/></svg></button>
+                <a class="icon-button feedback-link" href="../feedback/?game=pokemon-ierukana" target="_blank" rel="noopener" aria-label="要望・不具合" title="要望・不具合"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-7 12h-2v-2h2v2zm0-4h-2V6h2v4z"/></svg></a>
+            </div>
         </div>
         <div class="title-main">
             <img class="title-art" src="favicon.svg" alt="" width="72" height="72">
@@ -36,10 +40,8 @@
                 <button id="resume" type="button" class="secondary-button title-button hidden">続きから</button>
                 <button id="start" type="button" class="primary-button title-button">はじめる</button>
                 <button id="dex-button" type="button" class="secondary-button title-button" hidden>共有図鑑（みんなで）</button>
-                <button id="open-help-title" type="button" class="secondary-button">遊び方</button>
                 <button id="open-import" type="button" class="secondary-button">旧データを取り込む</button>
             </div>
-            <a class="portal-link" href="../" aria-label="ゲーム一覧" title="ゲーム一覧"><img class="portal-logo" src="js/asobiba-logo.svg" alt="" width="32" height="32"></a>
         </div>
     </section>
 

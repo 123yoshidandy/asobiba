@@ -110,7 +110,7 @@ button { font: inherit; color: inherit; }
 
 /* ===== 開始画面 ===== */
 
-#title-screen {
+#screen-title {
     display: flex;
     align-items: center;
     justify-content: center;
@@ -185,9 +185,6 @@ button { font: inherit; color: inherit; }
 
 /* ゲーム一覧へのリンク。左上の角に、右上のアイコンと縦の中心をそろえて置く。 */
 .portal-link {
-    position: fixed;
-    top: 1px;
-    left: calc(2px + var(--safe-l));
     display: inline-flex;
     align-items: center;
     min-height: 44px;
@@ -1366,7 +1363,6 @@ dialog button:focus { outline: none; }
 
     /* 開始画面の隅のボタン（サウンド・遊び方・戻る）は、押しやすい大きさに */
     .corner-btn { top: 1px; right: calc(4px + var(--safe-r)); width: 44px; height: 44px; }
-    .corner-btn.title-bgm { right: calc(4px + 44px + 4px + var(--safe-r)); }
     .back-corner { top: 1px; left: calc(4px + var(--safe-l)); width: 44px; height: 44px; }
 
     /* 開始画面のロゴ：中央に寄せ、幅に収める */
@@ -1666,14 +1662,9 @@ dialog button:focus { outline: none; }
 /* 山札をすべて見るときの、選べないカード */
 .pick-locked { opacity: 0.45; cursor: default; }
 
-/* BGM の ON/OFF（js/music.js）。タイトルでは遊び方の左に置く */
-.title-bgm { right: calc(8px + 30px + 6px + var(--safe-r)); }
 .sound-toggle[aria-pressed="false"] { opacity: .5; }
 .sound-toggle[aria-pressed="true"] .sound-off { display: none; }
 .sound-toggle svg { fill: none; stroke: currentColor; }
-
-/* タイトル画面の要望・不具合。一覧に戻る（.portal-link）の隣の角に置く */
-.portal-link + .feedback-link { position: fixed; top: 1px; left: calc(calc(2px + var(--safe-l)) + 48px); }
 
 /* 公式サイトの画像へのリンクで出すポケモンの絵（ui/official-art.js）。カード全体の画像から、イラストの枠だけを切り出して敷く。
    読み込めなかったときは img を外して、後ろの自作の図柄に戻る */
@@ -1702,3 +1693,12 @@ dialog button:focus { outline: none; }
     color: var(--muted, rgba(255, 255, 255, 0.55));
 }
 .title-legal a { color: inherit; }
+
+/* title-bar（タイトル画面の上部バー。全ゲーム共通の書き方） */
+#screen-title:not([hidden]) { padding-top: 54px; }
+.title-bar { position: fixed; z-index: 30; top: calc(6px + env(safe-area-inset-top, 0px)); left: max(calc(8px + env(safe-area-inset-left, 0px)), calc(50vw - 320px)); right: max(calc(8px + env(safe-area-inset-right, 0px)), calc(50vw - 320px)); height: 44px; box-sizing: border-box; padding: 0 2px; border-radius: 12px; background: rgba(0, 0, 0, .25); display: flex; align-items: center; justify-content: space-between; gap: 8px; pointer-events: none; }
+.title-bar > * { pointer-events: auto; }
+.title-tools { display: flex; align-items: center; justify-content: flex-end; gap: 4px; }
+.title-bar .icon-btn, .title-bar .portal-link { position: static; display: grid; place-items: center; box-sizing: border-box; flex: none; width: 44px; height: 44px; min-height: 44px; margin: 0; padding: 0; }
+.title-bar .icon-btn:focus-visible, .title-bar .portal-link:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+@media (max-height: 700px) { #screen-title:not([hidden]) { overflow-y: auto; justify-content: safe center; touch-action: pan-y; } }

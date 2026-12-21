@@ -23,9 +23,21 @@
 <body>
     <main>
         <!-- 開始画面（ローカル対戦） -->
-        <section id="screen-setup" class="screen title-screen">
-            <a class="small icon portal-link" href="../" aria-label="ゲーム一覧" title="ゲーム一覧"><img class="portal-logo" src="js/asobiba-logo.svg" alt="" width="32" height="32"></a>
-            <a class="small icon feedback-link" href="../feedback/?game=katan" target="_blank" rel="noopener" aria-label="要望・不具合" title="要望・不具合"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-7 12h-2v-2h2v2zm0-4h-2V6h2v4z"/></svg></a>
+        <section id="screen-title" class="screen title-screen">
+            <div class="title-bar">
+                <a class="small icon portal-link" href="../" aria-label="ゲーム一覧" title="ゲーム一覧"><img class="portal-logo" src="js/asobiba-logo.svg" alt="" width="32" height="32"></a>
+                <div class="title-tools">
+                    <button id="open-help" type="button" class="small icon" aria-label="遊び方" title="遊び方"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.2 9a2.8 2.8 0 0 1 5.5.8c0 1.8-2.7 2.2-2.7 3.7"/><path d="M12 16.5h.01"/></svg></button>
+                    <button type="button" class="small icon sound-toggle" aria-pressed="true" aria-label="サウンド" title="サウンド">
+                        <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/>
+                            <path class="sound-on" d="M15.5 9.5a3.5 3.5 0 0 1 0 5M18 7a7 7 0 0 1 0 10"/>
+                            <path class="sound-off" d="M3.5 3.5l17 17"/>
+                        </svg>
+                    </button>
+                    <a class="small icon feedback-link" href="../feedback/?game=katan" target="_blank" rel="noopener" aria-label="要望・不具合" title="要望・不具合"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-7 12h-2v-2h2v2zm0-4h-2V6h2v4z"/></svg></a>
+                </div>
+            </div>
             <div class="title-art" aria-hidden="true">
                 <svg id="title-board" viewBox="-130 -120 260 240"></svg>
             </div>
@@ -55,18 +67,10 @@
                         <button id="open-online" class="online" data-online-entry>オンラインで遊ぶ</button>
                     </div>
                     <div class="setup-footer">
-                        <button id="open-help" type="button" class="small icon" aria-label="遊び方" title="遊び方"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.2 9a2.8 2.8 0 0 1 5.5.8c0 1.8-2.7 2.2-2.7 3.7"/><path d="M12 16.5h.01"/></svg></button>
                         <button class="small icon assist-toggle" aria-label="アシスト" title="アシスト">
                             <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true">
                                 <path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.7.5 1.1 1.3 1.1 2.1V16h5v-.1c0-.8.4-1.6 1.1-2.1A6 6 0 0 0 12 3z"/>
                                 <path class="assist-off" d="M4 4l16 16"/>
-                            </svg>
-                        </button>
-                        <button type="button" class="small icon sound-toggle" aria-pressed="true" aria-label="サウンド" title="サウンド">
-                            <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true">
-                                <path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/>
-                                <path class="sound-on" d="M15.5 9.5a3.5 3.5 0 0 1 0 5M18 7a7 7 0 0 1 0 10"/>
-                                <path class="sound-off" d="M3.5 3.5l17 17"/>
                             </svg>
                         </button>
                         <button class="small icon open-settings" aria-label="設定" title="設定">

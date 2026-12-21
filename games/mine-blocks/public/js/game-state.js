@@ -110,8 +110,7 @@ const elements = {
     soundButton: document.getElementById('soundButton'),
     topSound: document.getElementById('topSound'),
     assistButton: document.getElementById('hint'),
-    feedbackButton: document.getElementById('feedbackButton'),
-    topFeedback: document.getElementById('topFeedback')
+    feedbackButton: document.getElementById('feedbackButton')
 };
 
 // ボードとブロックコンテナをクリア

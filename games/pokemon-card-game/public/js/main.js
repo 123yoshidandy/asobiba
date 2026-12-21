@@ -173,7 +173,7 @@ function openDeckPicker() {
 
 function setScene(next) {
     scene = next;
-    SCENES.forEach(name => { $(`${name}-screen`).hidden = scene !== name; });
+    SCENES.forEach(name => { $(name === 'title' ? 'screen-title' : `${name}-screen`).hidden = scene !== name; });
 }
 
 function toast(message) {
@@ -309,7 +309,7 @@ $('go-home').addEventListener('click', () => {
     if (!view || view.phase === 'end' || view.viewerId === null || view.viewerId === undefined) return isOnlineGame() ? online.confirmLeave() : showTitle();
     showConfirm($('confirm'), { title: '降参しますか？', yesLabel: '降参する', onYes: () => screen.send({ type: 'concede' }) });
 });
-['open-rules', 'open-rules-game'].forEach(id => $(id).addEventListener('click', () => $('rules').showModal()));
+['open-help-title', 'open-rules-game'].forEach(id => $(id).addEventListener('click', () => $('rules').showModal()));
 closeOnBackdrop($('rules'));
 renderHelpPictures($('rules'));
 // 効果音：ブラウザの制限で、画面に触れたときに使えるようにする。ON/OFF は「サウンド」のボタン（music.js）

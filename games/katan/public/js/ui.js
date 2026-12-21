@@ -155,7 +155,7 @@ export default class UI {
 
     showScreen(name) {
         ['setup', 'game'].forEach(screen => {
-            $(`screen-${screen}`).classList.toggle('hidden', screen !== name);
+            $(screen === 'setup' ? 'screen-title' : 'screen-game').classList.toggle('hidden', screen !== name);
         });
         this.screen = name;
         if (name !== 'game') {

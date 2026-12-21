@@ -61,7 +61,7 @@ export default class UI {
 
     showScreen(name) {
         ['setup', 'game'].forEach(screen => {
-            $(`screen-${screen}`).classList.toggle('hidden', screen !== name);
+            $(screen === 'setup' ? 'screen-title' : 'screen-game').classList.toggle('hidden', screen !== name);
         });
         // ホームと遊び方のボタンは、ロビーとゲーム中だけ出す（開始画面には「遊び方を見る」がある）
         // トップ画面（開始画面・オンラインの入口）では上部のバーを出さない（タイトルは絵の上に出す）
@@ -91,7 +91,7 @@ export default class UI {
             button.classList.toggle('selected', selected);
             button.setAttribute('aria-checked', String(selected));
         });
-        $('screen-setup').dataset.players = this.playerCount;
+        $('screen-title').dataset.players = this.playerCount;
         this.renderSeats(savedSeats);
     }
 

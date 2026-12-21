@@ -425,7 +425,7 @@ dialog h2:focus-visible { outline: none; }
     .subtitle { display: none; }
     .setup { display: grid; grid-template-columns: auto auto; gap: 6px 20px; }
     .setup .row { width: 330px; }
-    .setup .buttons, .setup .title-links { grid-column: 1 / -1; }
+    .setup .buttons { grid-column: 1 / -1; }
 }
 
 /* 667×375 など幅の狭い横画面：セットアップの2列（330px×2＋20px）が幅を超えるので詰める */
@@ -437,8 +437,6 @@ dialog h2:focus-visible { outline: none; }
 
 /* ---- ゲーム一覧へのリンク ----
    タイトル画面だけに置く。ホーム画面に置いたアプリとして開いたときは、一覧へ移ると外のページになるので隠す */
-.title-links { display: flex; align-items: center; justify-content: center; gap: 12px; }
-.title-links .icon-btn { width: 44px; height: 44px; }
 .portal-link { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; }
 .portal-link:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; border-radius: 6px; }
 
@@ -453,3 +451,12 @@ dialog h2:focus-visible { outline: none; }
 
 /* 動きを減らす設定のときは、CSS の動きも止める（js/motion/motion.js） */
 :root[data-motion="off"] *, :root[data-motion="off"] *::before, :root[data-motion="off"] *::after { animation: none !important; transition: none !important; }
+
+/* title-bar（タイトル画面の上部バー。全ゲーム共通の書き方） */
+#screen-title:not([hidden]) { padding-top: 54px; }
+.title-bar { position: fixed; z-index: 30; top: calc(6px + env(safe-area-inset-top, 0px)); left: max(calc(8px + env(safe-area-inset-left, 0px)), calc(50vw - 320px)); right: max(calc(8px + env(safe-area-inset-right, 0px)), calc(50vw - 320px)); height: 44px; box-sizing: border-box; padding: 0 2px; border-radius: 12px; background: rgba(0, 0, 0, .25); display: flex; align-items: center; justify-content: space-between; gap: 8px; pointer-events: none; }
+.title-bar > * { pointer-events: auto; }
+.title-tools { display: flex; align-items: center; justify-content: flex-end; gap: 4px; }
+.title-bar .icon-btn, .title-bar .portal-link { position: static; display: grid; place-items: center; box-sizing: border-box; flex: none; width: 44px; height: 44px; min-height: 44px; margin: 0; padding: 0; }
+.title-bar .icon-btn:focus-visible, .title-bar .portal-link:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+@media (max-height: 700px) { #screen-title:not([hidden]) { overflow-y: auto; justify-content: safe center; touch-action: pan-y; } }
