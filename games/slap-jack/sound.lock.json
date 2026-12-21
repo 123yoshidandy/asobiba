@@ -1,9 +1,0 @@
-{
-  "version": "0.5.1",
-  "dir": "public/js/sound",
-  "files": {
-    "public/js/sound/engine.js": "e3f241b922d11d7bacfc62344982fb84bfad4efc60fbaf0144e0bd55594856f1",
-    "public/js/sound/engine.mjs": "dc64c0ab3eb18c75fe13e935cac183c3bbe27f49dc3c9e2620404e407706f056",
-    "public/js/sound/effects.js": "8a592c205ec07efbaaf5b4f9c6dbe44da2171fff7776e76550738c32dd2b8afc"
-  }
-}

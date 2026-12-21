@@ -955,10 +955,6 @@
   "difficulty": 0.87,
   "minutes": 8
  },
- "slap-jack": {
-  "difficulty": 0.05,
-  "minutes": 10
- },
  "sliding-puzzle": {
   "difficulty": 0,
   "minutes": 5
