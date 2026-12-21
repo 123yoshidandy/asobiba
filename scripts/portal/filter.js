@@ -1,15 +1,19 @@
 // 入口のページの検索・絞り込みの判定（画面を持たない部分）。ブラウザと node のテストの両方で読む
-// 状態は { q, players, times, weights, genres, excludeGenres, sort, fav, open, played } の形。
-// URL の ?q=...&players=2&genre=協力&genre=パズル&nogenre=スポーツ&time=1&time=2&weight=easy&sort=time&fav=1&panel=open と行き来する
-// 遊ぶ時間・難しさ・ジャンルはいくつでも選べ、どれか1つに当たれば残す（選んでいなければすべて）。種類の違う条件どうしは、すべてを満たすものだけ残す
-// ジャンルのボタンは、押すたびに 含める → 除外（取り消し線。nogenre=。そのジャンルのゲームを出さない）→ 解除 と変わる（cycleGenre）
+// 状態は { q, players, time, weight, genres, excludeGenres, sort, fav, open, played } の形。
+// URL の ?q=...&players=2-4&time=0-35&weight=10-80&genre=協力&genre=パズル&nogenre=スポーツ&sort=time&fav=1&panel=open と行き来する
+// 人数・遊ぶ時間・難しさは、シークバーで選ぶ範囲 [最小, 最大]（null は全体＝絞らない）。人数は人数そのもの（1〜6。6は「6人以上」）、
+// 時間と難しさは、全ゲームを短い順・かんたんな順に並べたときの順位（0 始まり）。範囲の中の順位のゲームが残る
+// 種類の違う条件どうしは、すべてを満たすものだけ残す
+// ジャンルのボタンは、押すたびに 含める（どれか1つに当たれば残す）→ 除外（取り消し線。nogenre=。そのジャンルのゲームを出さない）→ 解除 と変わる（cycleGenre）
 // fav はお気に入りだけを出すか（「絞り込み」の欄の外のボタン。欄の数と「解除」には数えない）。
-// 初心者向けは、状態を持たず、時間「とても短い」と難しさ「かんたん」をいっしょに選ぶショートカット（古い URL の easy=1 も、この2つを選ぶ意味にする）
+// 初心者向けは、状態を持たず、時間を「いちばん短い段階」、難しさを「いちばんかんたんな段階」の順位の範囲にするショートカット
+// 古い URL（players=3・time=1&time=2・weight=easy・easy=1）も、同じ意味の範囲として読む（parseState の scale が要る）
 // open は「絞り込み」の欄を開いているか、sort は並べる順（どちらも条件ではないので、本数の表示や「解除」には数えない）
 
-// 「6人以上」のボタンの値（5人までは、その人数ちょうどで遊べるもの）
+// 人数のシークバーの両端（いちばん大きい値の 6 は「6人以上」。7人以上のゲームも 6 として扱う）
 export const MANY_PLAYERS = 6;
-export const PLAYER_CHOICES = [1, 2, 3, 4, 5, MANY_PLAYERS];
+export const PLAYER_MIN = 1;
+export const PLAYER_RANGE = Object.freeze([PLAYER_MIN, MANY_PLAYERS]);
 
 // 遊ぶ時間（package.json の portal.minutes。1ゲーム、パズルは1問の分数）と難しさ（portal.weight。1〜5）は、
 // 全ゲームを短い順・かんたんな順に並べ、順位で等分した段階に分ける（時間は5段階、難しさは3段階）。
@@ -26,15 +30,19 @@ export const WEIGHT_LABELS = { easy: 'かんたん', normal: 'ふつう', hard: 
 const splitByRank = (items, choices, tieBreak) => {
     const sorted = items.filter((item) => Number.isFinite(item.value)).sort((x, y) => x.value - y.value || tieBreak(x, y) || (x.game < y.game ? -1 : 1));
     const levelOf = new Map();
+    const rankOf = new Map();
+    const valueOf = new Map();
     const levels = choices.map((level) => ({ level, from: null, to: null, count: 0 }));
     sorted.forEach((item, rank) => {
         const info = levels[Math.floor((rank * choices.length) / sorted.length)];
         levelOf.set(item.game, info.level);
+        rankOf.set(item.game, rank);
+        valueOf.set(item.game, item.value);
         info.from ??= item.value;
         info.to = item.value;
         info.count++;
     });
-    return { levels, levelOf };
+    return { levels, levelOf, rankOf, valueOf, total: sorted.length };
 };
 // 時間：items は [{ game, minutes, fine }]（minutes は [短い, 長い] か null。fine は rank.json の所要時間の見積もり（分）か null）。
 // 見積もりがあれば、それで並べる。なければ、範囲の真ん中で並べる
@@ -50,14 +58,57 @@ export const weightLevels = (items) => splitByRank(
     WEIGHT_CHOICES, () => 0
 );
 
-// 初心者向け：いちばん短くて、いちばんかんたんなものを選ぶショートカット
-export const BEGINNER_TIMES = Object.freeze(['1']);
-export const BEGINNER_WEIGHTS = Object.freeze(['easy']);
-const sameList = (x, y) => x.length === y.length && x.every((v, i) => v === y[i]);
+// 範囲（順位・人数）の扱い。range は [最小, 最大]。全体（total 件の順位なら [0, total - 1]）に当たるものは、null（絞らない）にそろえる
+const sameRange = (x, y) => Boolean(x) && Boolean(y) && x[0] === y[0] && x[1] === y[1];
+// 順位の範囲（0 〜 total - 1）にそろえる。total が分からなければ、整数で小さい順にするだけ。全体なら null
+export const normalizeRank = (range, total = null) => {
+    if (!Array.isArray(range) || range.length !== 2 || !range.every(Number.isInteger)) return null;
+    let [lo, hi] = [Math.min(...range), Math.max(...range)];
+    if (total !== null) {
+        if (total <= 0) return null;
+        [lo, hi] = [Math.max(0, Math.min(lo, total - 1)), Math.max(0, Math.min(hi, total - 1))];
+        if (lo === 0 && hi === total - 1) return null;
+    }
+    return [lo, hi];
+};
+export const normalizePlayers = (range) => {
+    if (!Array.isArray(range) || range.length !== 2 || !range.every(Number.isInteger)) return null;
+    const [lo, hi] = [Math.min(...range), Math.max(...range)].map((n) => Math.max(PLAYER_MIN, Math.min(n, MANY_PLAYERS)));
+    return lo === PLAYER_MIN && hi === MANY_PLAYERS ? null : [lo, hi];
+};
+// 段階（levels：timeLevels・weightLevels の levels）の選んだものを、順位の範囲にする（古い URL の読み込みと、初心者向け用）。ない・選んでいなければ null
+export const levelRange = (levels, selected) => {
+    let start = 0;
+    let lo = null;
+    let hi = null;
+    for (const info of levels) {
+        if (selected.includes(info.level) && info.count > 0) {
+            lo ??= start;
+            hi = start + info.count - 1;
+        }
+        start += info.count;
+    }
+    return lo === null ? null : normalizeRank([lo, hi], start);
+};
+
+// 初心者向け：いちばん短くて、いちばんかんたんなものの順位の範囲。scale は { time: { total, levels }, weight: { total, levels } }（parseState と同じ）
+export const BEGINNER_TIME_LEVEL = TIME_CHOICES[0];
+export const BEGINNER_WEIGHT_LEVEL = WEIGHT_CHOICES[0];
+export const beginnerRanges = (scale = {}) => ({
+    time: levelRange(scale.time?.levels ?? [], [BEGINNER_TIME_LEVEL]),
+    weight: levelRange(scale.weight?.levels ?? [], [BEGINNER_WEIGHT_LEVEL])
+});
 // いまの絞り込みが、ちょうどそのショートカットの形か（ボタンを押した見た目にする）
-export const isBeginnerPreset = (state) => sameList(state.times, BEGINNER_TIMES) && sameList(state.weights, BEGINNER_WEIGHTS);
+export const isBeginnerPreset = (state, scale = {}) => {
+    const range = beginnerRanges(scale);
+    return sameRange(state.time, range.time) && sameRange(state.weight, range.weight);
+};
 // ボタンを押したとき：ショートカットの形なら、時間と難しさを外す。そうでなければ、時間と難しさをその2つにする（人数やジャンルなどは変えない）
-export const toggleBeginner = (state) => (isBeginnerPreset(state) ? { ...state, times: [], weights: [] } : { ...state, times: [...BEGINNER_TIMES], weights: [...BEGINNER_WEIGHTS] });
+export const toggleBeginner = (state, scale = {}) => {
+    if (isBeginnerPreset(state, scale)) return { ...state, time: null, weight: null };
+    const range = beginnerRanges(scale);
+    return { ...state, time: range.time, weight: range.weight };
+};
 
 // 遊んだこと（記録にあるもの。ログインしていないときは、すべて「ない」）のボタン
 export const PLAYED_CHOICES = ['yes', 'no'];
@@ -94,7 +145,7 @@ export const pickCandidates = (games, random = Math.random, count = CANDIDATES) 
 };
 
 export const EMPTY_STATE = Object.freeze({
-    q: '', players: null, genres: Object.freeze([]), excludeGenres: Object.freeze([]), times: Object.freeze([]), weights: Object.freeze([]), sort: null, fav: false, open: false, played: null
+    q: '', players: null, time: null, weight: null, genres: Object.freeze([]), excludeGenres: Object.freeze([]), sort: null, fav: false, open: false, played: null
 });
 
 // 検索のための文字の正規化：全角・半角をそろえ、大文字を小文字に、欧文のアクセントを外し（é → e）、
@@ -133,22 +184,40 @@ export const searchKeywords = ({ genres = [], players = [], minutes = null, weig
     return [...new Set(words.map(normalize))].join('/');
 };
 
-export const parseState = (search, genres) => {
+// 古い「ボードゲーム以外」のボタンのジャンル名（metadata.mjs の NON_BOARD_GENRE と同じ。metadata.mjs は node 専用なので、ここに写す）
+const NON_BOARD_GENRE = 'ボードゲーム以外';
+// 範囲の URL の書き方は「最小-最大」（time=0-35）。古い書き方の段階（time=1&time=2・weight=easy）は levels で順位の範囲にする
+const parseRange = (values, scale, choices) => {
+    for (const value of values) {
+        const m = /^(\d+)-(\d+)$/.exec(value);
+        if (m) return normalizeRank([Number(m[1]), Number(m[2])], scale?.total ?? null);
+    }
+    const levels = choices.filter((choice) => values.includes(choice));
+    return levels.length > 0 && scale ? levelRange(scale.levels ?? [], levels) : null;
+};
+// scale は { time: { total, levels }, weight: { total, levels } }（全ゲームの順位の数と、段階ごとの本数。build-site.mjs が書き出す）。なくても読める
+export const parseState = (search, genres, scale = {}) => {
     const params = new URLSearchParams(search);
-    const players = Number(params.get('players'));
     const picked = params.getAll('genre');
     const legacyEasy = params.get('easy') === '1';
     const pick = (key, choices) => (choices.includes(params.get(key)) ? params.get(key) : null);
+    const playersText = params.get('players') ?? '';
+    const playersMatch = /^(\d+)(?:-(\d+))?$/.exec(playersText);
+    const timeRange = parseRange(params.getAll('time'), scale.time, TIME_CHOICES);
+    const weightRange = parseRange(params.getAll('weight'), scale.weight, WEIGHT_CHOICES);
+    const beginner = legacyEasy ? beginnerRanges(scale) : { time: null, weight: null };
+    // 古い「ボードゲーム以外」のボタンは、なくなった。genre=ボードゲーム以外 は「ボードゲームを除外」と同じ意味に読む
+    const legacyNonBoard = picked.includes(NON_BOARD_GENRE) ? ['ボードゲーム'] : [];
+    const exclude = [...params.getAll('nogenre'), ...legacyNonBoard];
     return {
         q: (params.get('q') ?? '').slice(0, 100),
-        players: PLAYER_CHOICES.includes(players) ? players : null,
+        players: playersMatch ? normalizePlayers([Number(playersMatch[1]), Number(playersMatch[2] ?? playersMatch[1])]) : null,
         // 並びはジャンルの一覧の順にそろえ、重なりと知らない値は捨てる
         genres: genres.filter((genre) => picked.includes(genre)),
         // 除外するジャンル（含めるほうにも書いてあれば、含めるほうを優先する）
-        excludeGenres: genres.filter((genre) => params.getAll('nogenre').includes(genre) && !picked.includes(genre)),
-        // 時間と難しさも、並びは選択肢の順にそろえる
-        times: TIME_CHOICES.filter((choice) => params.getAll('time').includes(choice) || (legacyEasy && BEGINNER_TIMES.includes(choice))),
-        weights: WEIGHT_CHOICES.filter((choice) => params.getAll('weight').includes(choice) || (legacyEasy && BEGINNER_WEIGHTS.includes(choice))),
+        excludeGenres: genres.filter((genre) => exclude.includes(genre) && !picked.includes(genre)),
+        time: timeRange ?? beginner.time,
+        weight: weightRange ?? beginner.weight,
         sort: pick('sort', SORT_CHOICES),
         fav: params.get('fav') === '1',
         open: params.get('panel') === 'open',
@@ -160,11 +229,11 @@ export const parseState = (search, genres) => {
 export const stateToSearch = (state) => {
     const params = new URLSearchParams();
     if (state.q.trim()) params.set('q', state.q.trim());
-    if (state.players) params.set('players', String(state.players));
+    if (state.players) params.set('players', `${state.players[0]}-${state.players[1]}`);
     for (const genre of state.genres) params.append('genre', genre);
     for (const genre of state.excludeGenres ?? []) params.append('nogenre', genre);
-    for (const time of state.times) params.append('time', time);
-    for (const weight of state.weights) params.append('weight', weight);
+    if (state.time) params.set('time', `${state.time[0]}-${state.time[1]}`);
+    if (state.weight) params.set('weight', `${state.weight[0]}-${state.weight[1]}`);
     if (state.sort) params.set('sort', state.sort);
     if (state.fav) params.set('fav', '1');
     if (state.open) params.set('panel', 'open');
@@ -178,15 +247,15 @@ export const isEmptyState = (state) => !state.q.trim() && !state.fav && !state.p
 // 一覧の見出し。何も絞っていなければ「すべてのゲーム（176本）」、絞っていれば「条件に合うゲーム（12本）」
 export const resultsHeading = (filtered, shown, total) => filtered ? `条件に合うゲーム（${shown}本）` : `すべてのゲーム（${total}本）`;
 
-// 「絞り込み」の欄の中で選んでいる条件の数（人数は1つ、時間・難しさ・ジャンルは選んだ数）。閉じていても「絞り込み（2）」と出す
-export const activeFilterCount = (state) => (state.players ? 1 : 0) + state.times.length + state.weights.length + state.genres.length + (state.excludeGenres?.length ?? 0);
+// 「絞り込み」の欄の中で選んでいる条件の数（人数・時間・難しさは、範囲を狭めていれば1つずつ。ジャンルは選んだ数）。閉じていても「絞り込み（2）」と出す
+export const activeFilterCount = (state) => (state.players ? 1 : 0) + (state.time ? 1 : 0) + (state.weight ? 1 : 0) + state.genres.length + (state.excludeGenres?.length ?? 0);
 
 // 「解除」：欄の中の条件だけを外す（検索の文字と、並べる順と、欄の開け閉めと、欄の外のボタン（お気に入り・遊んだこと）は残す）
 // 遊んだこと：null（絞らない）→ 'yes'（プレイ済）→ 'no'（未プレイ）→ null の順に、ボタンを押すたびに変わる
 export const nextPlayed = (played) => (played === 'yes' ? 'no' : played === 'no' ? null : 'yes');
-export const clearFilters = (state) => ({ ...state, players: null, genres: [], excludeGenres: [], times: [], weights: [] });
+export const clearFilters = (state) => ({ ...state, players: null, time: null, weight: null, genres: [], excludeGenres: [] });
 
-// 複数選べるボタン（時間・難しさ・ジャンル）を押したとき：選んでいなければ足し、選んでいれば外す（並びは選択肢の順）
+// 複数選べるボタン（ジャンル）を押したとき：選んでいなければ足し、選んでいれば外す（並びは選択肢の順）
 export const toggleChoice = (selected, value, choices) => choices.filter((c) => (c === value) !== selected.includes(c));
 
 // ジャンルのボタンを押したとき：選んでいなければ「含める」、含めていれば「除外」、除外していれば解除（並びは選択肢の順）
@@ -200,26 +269,24 @@ export const cycleGenre = (state, value, choices) => {
     return { genres: order([...state.genres, value]), excludeGenres: [...(state.excludeGenres ?? [])] };
 };
 
-// game は { search（正規化した名前・原題・フォルダ名）, players（人数の一覧）, genres, minutes（[短い, 長い] か null）, weight（1〜5 か null）, fav（お気に入りか）, played（遊んだことがあるか）}
-// 時間や難しさを書いていないゲームは、その条件を選んだときには出さない
+// game は { search（正規化した名前・原題・フォルダ名）, players（人数の一覧）, genres, minutes（[短い, 長い] か null）, weight（1〜5 か null）,
+//   timeRank・weightRank（全ゲームの中での順位。0 始まり。書いていなければ null）, fav（お気に入りか）, played（遊んだことがあるか）}
+// 時間や難しさを書いていないゲームは、その範囲を狭めたときには出さない
 export const queryWords = (q) => q.split(/[\s　]+/).map(normalize).filter(Boolean);
 export const matches = (game, state) => {
     const words = queryWords(state.q);
     if (!words.every((word) => game.search.includes(word) || (word.length >= 2 && (game.keywords ?? '').includes(word)))) return false;
     if (state.fav && !game.fav) return false;
-    if (state.players === MANY_PLAYERS && !game.players.some((n) => n >= MANY_PLAYERS)) return false;
-    if (state.players && state.players !== MANY_PLAYERS && !game.players.includes(state.players)) return false;
+    // 人数：範囲の中の人数で遊べるものを残す（7人以上は「6人以上」として数える。5〜5 なら5人ちょうどで遊べるもの）
+    if (state.players && !game.players.some((n) => Math.min(n, MANY_PLAYERS) >= state.players[0] && Math.min(n, MANY_PLAYERS) <= state.players[1])) return false;
     if (state.played === 'yes' && !game.played) return false;
     if (state.played === 'no' && game.played) return false;
     if (state.genres.length > 0 && !state.genres.some((genre) => game.genres.includes(genre))) return false;
     if ((state.excludeGenres ?? []).some((genre) => game.genres.includes(genre))) return false;
-    if (state.times.length > 0 && !state.times.includes(game.timeLevel)) return false;
-    if (state.weights.length > 0 && !state.weights.includes(game.weightLevel)) return false;
+    if (state.time && !(Number.isInteger(game.timeRank) && game.timeRank >= state.time[0] && game.timeRank <= state.time[1])) return false;
+    if (state.weight && !(Number.isInteger(game.weightRank) && game.weightRank >= state.weight[0] && game.weightRank <= state.weight[1])) return false;
     return true;
 };
-
-// 「遊んだことのないゲーム」の並び：一覧の順のまま、遊んだものを除く
-export const unplayedOnly = (games) => games.filter((game) => !game.played);
 
 // 並べる順の比べ方（同じなら一覧の順のまま。時間や難しさのないゲームは後ろ）
 const byTime = (a, b) => (a.minutes?.[0] ?? Infinity) - (b.minutes?.[0] ?? Infinity) || (a.minutes?.[1] ?? Infinity) - (b.minutes?.[1] ?? Infinity);

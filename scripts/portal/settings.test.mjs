@@ -14,16 +14,16 @@ test('何も保存していなければ、すべての欄を出し、サウン�
     assert.deepEqual(createSettings({ storage: storageWith() }).get(), DEFAULT_SETTINGS);
 });
 
-test('欄の id は build-site.mjs の section と同じ3つ', () => {
-    assert.deepEqual(SHELVES.map((shelf) => shelf.id), ['recent', 'frequent', 'unplayed']);
+test('欄の id は build-site.mjs の section と同じ2つ', () => {
+    assert.deepEqual(SHELVES.map((shelf) => shelf.id), ['recent', 'frequent']);
 });
 
 test('欄を1つだけ隠すと、ほかの欄は残る。JSON は version 付きで保存される', () => {
     const storage = storageWith();
     const settings = createSettings({ storage });
     const next = settings.set({ shelves: { frequent: false } });
-    assert.deepEqual(next.shelves, { recent: true, frequent: false, unplayed: true });
-    assert.deepEqual(JSON.parse(storage.getItem(SETTINGS_KEY)), { version: 1, shelves: { recent: true, frequent: false, unplayed: true }, rememberFilters: true });
+    assert.deepEqual(next.shelves, { recent: true, frequent: false });
+    assert.deepEqual(JSON.parse(storage.getItem(SETTINGS_KEY)), { version: 1, shelves: { recent: true, frequent: false }, rememberFilters: true });
     assert.deepEqual(createSettings({ storage }).get().shelves, next.shelves);
 });
 
@@ -44,8 +44,10 @@ test('サウンドの初期値だけ変えても、欄の設定は消えない�
     const settings = createSettings({ storage: storageWith() });
     settings.set({ shelves: { recent: false } });
     settings.set({ soundDefault: 'off' });
-    assert.deepEqual(settings.get(), { shelves: { recent: false, frequent: true, unplayed: true }, soundDefault: 'off', rememberFilters: true });
+    assert.deepEqual(settings.get(), { shelves: { recent: false, frequent: true }, soundDefault: 'off', rememberFilters: true });
+    // 以前あった「遊んだことのないゲーム」の保存値は、無視される
     settings.set({ shelves: { unplayed: false } });
+    assert.deepEqual(settings.get().shelves, { recent: false, frequent: true });
     assert.equal(settings.get().soundDefault, 'off');
 });
 
@@ -53,7 +55,7 @@ test('壊れた JSON・形の違う値・知らないキーは、既定に戻し
     assert.deepEqual(createSettings({ storage: storageWith({ [SETTINGS_KEY]: '{oops' }) }).get(), DEFAULT_SETTINGS);
     assert.deepEqual(createSettings({ storage: storageWith({ [SETTINGS_KEY]: '[1,2]' }) }).get(), DEFAULT_SETTINGS);
     assert.deepEqual(normalizeSettings({ shelves: { recent: 'no', frequent: false, other: true }, soundDefault: 5 }), {
-        shelves: { recent: true, frequent: false, unplayed: true },
+        shelves: { recent: true, frequent: false },
         soundDefault: 'on',
         rememberFilters: true
     });

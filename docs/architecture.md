@@ -19,6 +19,10 @@ web-games（GitHub では asobiba）は、ブラウザで遊ぶゲームを `gam
 - 画面は素の HTML / CSS / JavaScript（ES Modules）で、フレームワークもビルドもない。`python3 -m http.server --directory public` だけで動く
 - テストは Vitest（Node 22）。サーバーは esbuild で束ねる（`scripts/build-server.mjs`）
 - 入口のページ（`_site/index.html`）は、各ゲームの manifest と `package.json` の `portal` から作る。検索と絞り込みの JS は `scripts/portal/`
+  - 人数・遊ぶ時間・難しさは、2つの摘みのシークバーで範囲を選ぶ（既定は全体＝絞らない）。人数は 1〜6（6 は「6人以上」）、時間と難しさは、全ゲームを短い順・かんたんな順に並べた順位（`scripts/portal/rank.json` の細かい値で並べる）の範囲。URL は `?players=2-4&time=0-35&weight=0-99`（古い `time=1`・`weight=easy`・`players=3`・`easy=1` も範囲に読み替える）。「初心者向け」は、時間と難しさをそれぞれいちばん短い・かんたんな段階の順位の範囲にするショートカット
+  - ジャンルは、押すたびに 含める → 除外 → 解除。「ボードゲーム以外」のボタンはない（古い `genre=ボードゲーム以外` は「ボードゲームを除外」に読み替える）
+  - 「ランダム」は、いま表示されているゲーム（絞り込んでいれば、その中）から9本を出し、出ているときにもう一度押すと閉じる
+  - 「最近遊んだゲーム」の印は、ゲームの側（`packages/pwa` の `pwa.js`）が、タイトル画面から始めたときに端末の `portal.recent` へ書く。一覧でゲームを開いただけでは付けない
 - 例外として、mine-blocks だけは ES Modules ではなく、`<script>` の順読みとグローバルの構成（古い作り）
 
 ### ゲームのフォルダ（azul の例）

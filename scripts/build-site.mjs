@@ -16,9 +16,9 @@
 import { readdirSync, readFileSync, writeFileSync, existsSync, rmSync, mkdirSync, cpSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { GENRES, PRIVATE, gameMetadata } from './portal/metadata.mjs';
+import { GENRES, NON_BOARD_GENRE, PRIVATE, gameMetadata } from './portal/metadata.mjs';
 import {
-    PLAYER_CHOICES, MANY_PLAYERS, TIME_CHOICES, TIME_LABELS, timeLevels, weightLevels, WEIGHT_CHOICES, WEIGHT_LABELS,
+    PLAYER_MIN, MANY_PLAYERS, timeLevels, weightLevels,
     normalize, compareByReading, hasReading, searchKeywords
 } from './portal/filter.js';
 import { writeFeedbackPage } from './feedback/page.mjs';
@@ -96,14 +96,14 @@ const added = loadAdded();
 // 遊ぶ時間は、全ゲームを短い順に5つの段階に分ける（具体的な分数ではなく、短い〜長い。重ならない）
 // 細かい値（ゲーム同士を比べて付けた難しさの度合いと所要時間の見積もり。scripts/portal/rank.json。ないゲームは粗い値の真ん中）
 const rank = JSON.parse(readFileSync(new URL('./portal/rank.json', import.meta.url), 'utf8'));
-const { levels: timeLevelList, levelOf } = timeLevels(entries.map((e) => ({ game: e.game, minutes: e.minutes, fine: rank[e.game]?.minutes })));
-const { levels: weightLevelList, levelOf: weightLevelOf } = weightLevels(entries.map((e) => ({ game: e.game, weight: e.weight, fine: rank[e.game]?.difficulty })));
+const { levels: timeLevelList, levelOf, rankOf: timeRankOf, valueOf: timeValueOf, total: timeTotal } = timeLevels(entries.map((e) => ({ game: e.game, minutes: e.minutes, fine: rank[e.game]?.minutes })));
+const { levels: weightLevelList, levelOf: weightLevelOf, rankOf: weightRankOf, total: weightTotal } = weightLevels(entries.map((e) => ({ game: e.game, weight: e.weight, fine: rank[e.game]?.difficulty })));
 const cards = entries.map(({ game, name, shortName, icon, color, players, original, aliases, genres, minutes, weight, online }) => {
     // 名前・短い名前・原題・読み・フォルダ名を、区切り文字でつないで1つにする（語をまたいで当たらないように）
     const search = [name, shortName, original, ...aliases, game].map(normalize).join('/');
     const names = [name, shortName].filter(Boolean).map(normalize).join('/');
     const keywords = searchKeywords({ genres, players, minutes, weight, online });
-    return `            <li data-game="${escapeHtml(game)}" data-search="${escapeHtml(search)}" data-name="${escapeHtml(names)}" data-keywords="${escapeHtml(keywords)}" data-players="${players.join(' ')}" data-genres="${escapeHtml(genres.join('|'))}" data-minutes="${minutes ? minutes.join(' ') : ''}" data-time-level="${levelOf.get(game) ?? ''}" data-weight-level="${weightLevelOf.get(game) ?? ''}" data-weight="${weight ?? ''}" data-added="${added[game] ?? ''}"><a href="${game}/" style="--color: ${escapeHtml(color)}">
+    return `            <li data-game="${escapeHtml(game)}" data-search="${escapeHtml(search)}" data-name="${escapeHtml(names)}" data-keywords="${escapeHtml(keywords)}" data-players="${players.join(' ')}" data-genres="${escapeHtml(genres.join('|'))}" data-minutes="${minutes ? minutes.join(' ') : ''}" data-time-level="${levelOf.get(game) ?? ''}" data-time-rank="${timeRankOf.get(game) ?? ''}" data-time-value="${timeValueOf.has(game) ? Math.round(timeValueOf.get(game)) : ''}" data-weight-level="${weightLevelOf.get(game) ?? ''}" data-weight-rank="${weightRankOf.get(game) ?? ''}" data-weight="${weight ?? ''}" data-added="${added[game] ?? ''}"><a href="${game}/" style="--color: ${escapeHtml(color)}">
                 ${icon ? `<img src="${escapeHtml(icon)}" alt="" width="72" height="72" loading="lazy">` : ''}
                 <span class="name">${escapeHtml(name)}</span>
                 <span class="mine" hidden></span>
@@ -128,25 +128,32 @@ const gearPath = (() => {
 })();
 
 const chip = (key, value, label, title = '') => `<button type="button" data-key="${key}" data-value="${escapeHtml(value)}" aria-pressed="false"${title ? ` title="${escapeHtml(title)}"` : ''}>${escapeHtml(label)}</button>`;
-// 段階の目安（その段階のゲームの、短いほうの時間の範囲）
-const weightTitle = (value) => { const info = weightLevelList.find((l) => l.level === value); return info ? `${info.count}本` : ''; };
-const timeTitle = (value) => { const info = timeLevelList.find((l) => l.level === value); if (!info || info.from === null) return ''; const [from, to] = [Math.round(info.from), Math.round(info.to)]; return `${from === to ? from : `${from}〜${to}`}分ほど（${info.count}本）`; };
 const group = (id, label, buttons) => `                <div class="group" role="group" aria-labelledby="${id}">
                     <span class="label" id="${id}">${label}</span>
                     <div class="chips">
                         ${buttons.join('\n                        ')}
                     </div>
                 </div>`;
-const usedGenres = GENRES.filter((genre) => entries.some((e) => e.genres.includes(genre)));
+// 範囲のシークバー（2つの摘み。page.js が値・目安の文字・色の帯を入れる）。levels は段階ごとの本数（古い URL を順位の範囲に読み替えるのに使う）
+const rangeGroup = (id, key, label, min, max, ends, levels = []) => `                <div class="group" role="group" aria-labelledby="${id}">
+                    <span class="label" id="${id}">${label}</span>
+                    <div class="range" data-range="${key}" data-min="${min}" data-max="${max}"${levels.length ? ` data-levels="${levels.map((l) => l.count).join(' ')}"` : ''}>
+                        <div class="range-track">
+                            <span class="range-fill" aria-hidden="true"></span>
+                            <input type="range" data-thumb="lo" min="${min}" max="${max}" step="1" value="${min}" aria-label="${label}の下限（${ends[0]}側）">
+                            <input type="range" data-thumb="hi" min="${min}" max="${max}" step="1" value="${max}" aria-label="${label}の上限（${ends[1]}側）">
+                        </div>
+                        <div class="range-ends"><span>${ends[0]}</span><output class="range-readout" aria-live="polite"></output><span>${ends[1]}</span></div>
+                    </div>
+                </div>`;
+// 時間と難しさのシークバーは、全ゲームを短い順・かんたんな順に並べた順位（0 始まり）の範囲。人数は人数そのもの
+const usedGenres = GENRES.filter((genre) => genre !== NON_BOARD_GENRE && entries.some((e) => e.genres.includes(genre)));
 
 const filters = [
-    group('label-players', '人数<small>（CPU も含む）</small>', [
-        chip('players', '', 'すべて'),
-        ...PLAYER_CHOICES.map((n) => chip('players', String(n), n === MANY_PLAYERS ? `${n}人以上` : `${n}人`))
-    ]),
-    group('label-time', '遊ぶ時間<small>（複数可）</small>', [chip('time', '', 'すべて'), ...TIME_CHOICES.map((t) => chip('time', t, TIME_LABELS[t], timeTitle(t)))]),
-    group('label-weight', '難しさ<small>（複数可）</small>', [chip('weight', '', 'すべて'), ...WEIGHT_CHOICES.map((w) => chip('weight', w, WEIGHT_LABELS[w], weightTitle(w)))]),
-    group('label-genre', 'ジャンル<small>（複数可。2回押すと除外）</small>', [chip('genre', '', 'すべて'), ...usedGenres.map((g) => chip('genre', g, g))]),
+    rangeGroup('label-players', 'players', '人数<small>（CPU も含む）</small>', PLAYER_MIN, MANY_PLAYERS, ['1人', `${MANY_PLAYERS}人以上`]),
+    rangeGroup('label-time', 'time', '遊ぶ時間', 0, Math.max(0, timeTotal - 1), ['短い', '長い'], timeLevelList),
+    rangeGroup('label-weight', 'weight', '難しさ', 0, Math.max(0, weightTotal - 1), ['かんたん', 'むずかしい'], weightLevelList),
+    group('label-genre', 'ジャンル<small>（2回押すと除外）</small>', [chip('genre', '', 'すべて'), ...usedGenres.map((g) => chip('genre', g, g))]),
     // 並べる順は条件ではない（本数や「解除」には数えない）
     group('label-sort', '並び', [chip('sort', '', '標準'), chip('sort', 'time', '短い順'), chip('sort', 'weight', 'かんたん順'), chip('sort', 'new', '新着順')])
 ].join('\n');
@@ -216,6 +223,20 @@ writeFileSync(join(site, 'index.html'), `<!DOCTYPE html>
         #filters button[data-excluded="true"] { text-decoration: line-through; text-decoration-thickness: 2px; border-style: dashed; color: var(--muted); }
         #filters button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
         #filters button:focus-visible, #empty button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+        /* 範囲のシークバー（2つの摘み）。摘みは指で触りやすい 28px、行の高さは 44px。2つの input を重ね、摘みだけが触れるようにする */
+        .range { flex: 1 1 260px; min-width: 0; max-width: 520px; }
+        .range-track { position: relative; height: 44px; }
+        .range-track::before { content: ""; position: absolute; left: 14px; right: 14px; top: 50%; height: 4px; margin-top: -2px; border-radius: 2px; background: var(--line); }
+        .range-fill { position: absolute; top: 50%; height: 4px; margin-top: -2px; border-radius: 2px; background: var(--accent); pointer-events: none; }
+        .range-track input[type="range"] { position: absolute; left: 0; top: 0; width: 100%; height: 44px; margin: 0; padding: 0; background: transparent; pointer-events: none; -webkit-appearance: none; appearance: none; touch-action: pan-y; }
+        .range-track input[type="range"]::-webkit-slider-runnable-track { height: 44px; background: transparent; border: none; }
+        .range-track input[type="range"]::-moz-range-track { height: 44px; background: transparent; border: none; }
+        .range-track input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; pointer-events: auto; width: 28px; height: 28px; margin-top: 8px; border-radius: 50%; border: 3px solid var(--card); background: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 1px 3px rgb(0 0 0 / 0.3); cursor: grab; }
+        .range-track input[type="range"]::-moz-range-thumb { pointer-events: auto; box-sizing: border-box; width: 28px; height: 28px; border-radius: 50%; border: 3px solid var(--card); background: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 1px 3px rgb(0 0 0 / 0.3); cursor: grab; }
+        .range-track input[type="range"]:focus-visible::-webkit-slider-thumb { outline: 2px solid var(--fg); outline-offset: 2px; }
+        .range-track input[type="range"]:focus-visible::-moz-range-thumb { outline: 2px solid var(--fg); outline-offset: 2px; }
+        .range-ends { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font-size: 0.75rem; color: var(--muted); }
+        .range-readout { flex: 1; text-align: center; font-size: 0.85rem; font-weight: 600; color: var(--fg); }
         .status { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; }
         .actions button { white-space: nowrap; }
         .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
@@ -241,7 +262,7 @@ writeFileSync(join(site, 'index.html'), `<!DOCTYPE html>
         #games a, .shelf-list a { height: 100%; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 16px 8px 14px; border-radius: 14px; background: var(--card); color: inherit; text-decoration: none; border-top: 4px solid var(--color); box-shadow: 0 1px 3px rgb(0 0 0 / 0.12); transition: transform 0.12s; }
         #games a:hover, #games a:focus-visible, .shelf-list a:hover, .shelf-list a:focus-visible { transform: translateY(-2px); }
         #games img, .shelf-list img { border-radius: 16px; }
-        /* 「最近遊んだゲーム」「よく遊んでいるゲーム」「遊んだことのないゲーム」の横並び（page.js がカードのリンクを複製して入れる。対象がなければ欄ごと隠す） */
+        /* 「最近遊んだゲーム」「よく遊んでいるゲーム」の横並び（page.js がカードのリンクを複製して入れる。対象がなければ欄ごと隠す） */
         .shelf { max-width: 1080px; margin: 0 auto; padding: 16px 16px 0; }
         .shelf[hidden] { display: none; }
         .shelf h2 { margin: 0 0 6px; font-size: 0.9rem; color: var(--muted); }
@@ -442,7 +463,6 @@ writeFileSync(join(site, 'index.html'), `<!DOCTYPE html>
             <legend>一覧の上に出す欄</legend>
             <label class="settings-row"><input type="checkbox" data-shelf="recent">最近遊んだゲーム</label>
             <label class="settings-row"><input type="checkbox" data-shelf="frequent">よく遊んでいるゲーム</label>
-            <label class="settings-row"><input type="checkbox" data-shelf="unplayed">遊んだことのないゲーム</label>
         </fieldset>
         <fieldset class="settings-section">
             <legend>一覧の絞り込み</legend>
@@ -486,7 +506,7 @@ writeFileSync(join(site, 'index.html'), `<!DOCTYPE html>
                 <button type="button" id="fav-filter" aria-pressed="false" title="お気に入りにしたゲームだけを出す">★ お気に入り</button>
                 <button type="button" id="played-filter" data-state="" aria-pressed="false" title="押すたびに、プレイ済だけ → 未プレイだけ → 絞り込みなし、と変わる">プレイ済</button>
                 <button type="button" id="easy-filter" class="with-icon" aria-pressed="false" title="「とても短い」と「かんたん」をまとめて選ぶショートカット"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M11 22V12h2v10z"/><path d="M12 13C12 8 8.500 5.500 3 5.500 3 10.500 6 13.500 12 13z"/><path d="M12 11C12 6.500 15 3 21 3 21 8 18 11.500 12 11z"/></svg>初心者向け</button>
-                <button type="button" id="random-pick" title="いま表示されているゲームから、ランダムに9本ほど候補を出す" disabled>ランダム</button>
+                <button type="button" id="random-pick" title="いま表示されているゲーム（絞り込んでいれば、その中）から、ランダムに9本ほど候補を出す。出ているときにもう一度押すと閉じる" aria-expanded="false" aria-controls="pick-panel" disabled>ランダム</button>
                 <button type="button" id="filter-clear" class="reset" hidden>解除</button>
             </div>
             <p id="count" aria-live="polite"></p>
@@ -509,10 +529,6 @@ ${filters}
         <section id="frequent" class="shelf" aria-labelledby="frequent-title" hidden>
             <h2 id="frequent-title">よく遊んでいるゲーム</h2>
             <ul id="frequent-list" class="shelf-list"></ul>
-        </section>
-        <section id="unplayed" class="shelf" aria-labelledby="unplayed-title" hidden>
-            <h2 id="unplayed-title">遊んだことのないゲーム</h2>
-            <ul id="unplayed-list" class="shelf-list"></ul>
         </section>
         </div>
         <section id="results" aria-labelledby="results-title">

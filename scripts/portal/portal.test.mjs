@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import {
     normalize, parseState, stateToSearch, matches, toggleChoice, activeFilterCount, clearFilters, isEmptyState, EMPTY_STATE,
-    sortGames, nextPlayed, timeLevels, weightLevels, unplayedOnly, readingKey, compareByReading, hasReading, isBeginnerPreset, toggleBeginner, resultsHeading, searchKeywords, searchRank,
+    sortGames, nextPlayed, timeLevels, weightLevels, levelRange, normalizeRank, readingKey, compareByReading, hasReading, isBeginnerPreset, toggleBeginner, resultsHeading, searchKeywords, searchRank,
     isNewGame, pickRandom, pickCandidates, CANDIDATES, todayString, NEW_DAYS,
     cycleGenre, hasExplicitConditions, createFilterMemory, LAST_FILTERS_KEY
 } from './filter.js';
@@ -17,7 +17,7 @@ import { gameMetadata, playersFromCode, parseMinutes, GENRES as ALL_GENRES, PLAY
 
 const GENRES = ['ボードゲーム', '協力', 'パズル'];
 const game = (overrides) => ({
-    search: normalize('カタン/catan'), players: [2, 3, 4], genres: ['ボードゲーム'], minutes: [45, 60], timeLevel: '3', weightLevel: 'normal', weight: 3, played: false, ...overrides
+    search: normalize('カタン/catan'), players: [2, 3, 4], genres: ['ボードゲーム'], minutes: [45, 60], timeRank: 50, weightRank: 50, weight: 3, played: false, ...overrides
 });
 const state = (overrides) => ({ ...EMPTY_STATE, ...overrides });
 
@@ -37,26 +37,39 @@ test('検索は語ごとに部分一致で、すべての語が当たったも�
 });
 
 test('人数・ジャンルで絞り込み、組み合わせると全部を満たすものだけ残す', () => {
-    assert.ok(matches(game(), state({ players: 2 })));
-    assert.ok(!matches(game(), state({ players: 1 })));
-    assert.ok(!matches(game(), state({ players: 5 })));
+    assert.ok(matches(game(), state({ players: [2, 2] })));
+    assert.ok(!matches(game(), state({ players: [1, 1] })));
+    assert.ok(!matches(game(), state({ players: [5, 5] })));
     assert.ok(matches(game(), state({ genres: ['ボードゲーム'] })));
     assert.ok(!matches(game(), state({ genres: ['協力'] })));
-    assert.ok(matches(game(), state({ q: 'かたん', players: 4, genres: ['ボードゲーム'] })));
-    assert.ok(!matches(game(), state({ q: 'かたん', players: 4, genres: ['協力'] })));
+    assert.ok(matches(game(), state({ q: 'かたん', players: [4, 4], genres: ['ボードゲーム'] })));
+    assert.ok(!matches(game(), state({ q: 'かたん', players: [4, 4], genres: ['協力'] })));
 });
 
-test('5人は5人ちょうどで遊べるもの、6人以上は6人以上で遊べるもの', () => {
+test('人数は範囲で絞る：範囲の中の人数で遊べるものが残り、5〜5 なら5人ちょうど、6は「6人以上」', () => {
     const upTo5 = game({ players: [3, 4, 5] });
     const upTo6 = game({ players: [3, 4, 5, 6] });
     const only7 = game({ players: [7] });
-    assert.ok(matches(upTo5, state({ players: 5 })));
-    assert.ok(!matches(upTo5, state({ players: 6 })), '5人までのものは、6人以上に入らない');
-    assert.ok(matches(upTo6, state({ players: 5 })));
-    assert.ok(matches(upTo6, state({ players: 6 })));
-    assert.ok(!matches(only7, state({ players: 5 })));
-    assert.ok(matches(only7, state({ players: 6 })), '7人だけのものも、6人以上に入る');
-    assert.ok(!matches(game({ players: [2, 4] }), state({ players: 3 })), '人数が飛んでいれば、間の人数には入らない');
+    assert.ok(matches(upTo5, state({ players: [5, 5] })));
+    assert.ok(!matches(upTo5, state({ players: [6, 6] })), '5人までのものは、6人以上に入らない');
+    assert.ok(matches(upTo6, state({ players: [5, 5] })));
+    assert.ok(matches(upTo6, state({ players: [6, 6] })));
+    assert.ok(!matches(only7, state({ players: [5, 5] })));
+    assert.ok(matches(only7, state({ players: [6, 6] })), '7人だけのものも、6人以上に入る');
+    assert.ok(!matches(game({ players: [2, 4] }), state({ players: [3, 3] })), '人数が飛んでいれば、間の人数には入らない');
+    // 範囲：1つでも範囲の中の人数があれば残す
+    assert.ok(matches(game({ players: [2, 4] }), state({ players: [3, 5] })));
+    assert.ok(matches(game({ players: [2, 4] }), state({ players: [1, 2] })));
+    assert.ok(!matches(game({ players: [2, 4] }), state({ players: [5, 6] })));
+    assert.ok(matches(game({ players: [1] }), state({ players: null })), '範囲がなければ（全体なら）すべて');
+    assert.deepEqual(parseState('?players=1-6', GENRES).players, null, '1〜6 は全体なので、絞らない');
+    assert.deepEqual(parseState('?players=2-4', GENRES).players, [2, 4]);
+    assert.deepEqual(parseState('?players=4-2', GENRES).players, [2, 4], '逆なら入れ替える');
+    assert.deepEqual(parseState('?players=0-9', GENRES).players, null, '範囲の外は端に丸める（1〜6 になって全体）');
+    assert.deepEqual(parseState('?players=3', GENRES).players, [3, 3], '古い URL（人数ちょうど）も読める');
+    assert.deepEqual(parseState('?players=6', GENRES).players, [6, 6]);
+    assert.deepEqual(parseState('?players=x', GENRES).players, null);
+    assert.equal(stateToSearch(state({ players: [2, 4] })), '?players=2-4');
 });
 
 test('ジャンルはいくつでも選べ、どれか1つに当たれば残し、ほかの条件とはすべてを満たすものだけ残す', () => {
@@ -70,8 +83,8 @@ test('ジャンルはいくつでも選べ、どれか1つに当たれば残し�
     assert.ok(!matches(puzzle, picked));
     assert.ok(matches(puzzle, state({ genres: [] })), '選んでいなければすべて');
     // 種類の違う条件とは、すべてを満たすもの
-    assert.ok(!matches(coop, state({ genres: ['ボードゲーム', '協力'], players: 5 })));
-    assert.ok(!matches(both, state({ genres: ['協力', 'パズル'], players: 5 })));
+    assert.ok(!matches(coop, state({ genres: ['ボードゲーム', '協力'], players: [5, 5] })));
+    assert.ok(!matches(both, state({ genres: ['協力', 'パズル'], players: [5, 5] })));
     assert.ok(matches(puzzle, state({ genres: ['協力', 'パズル'] })));
     assert.ok(!matches(both, state({ genres: ['協力', 'パズル'], q: 'azul' })));
 });
@@ -89,22 +102,13 @@ test('遊んだことがあるかないかで絞り、URL に残す', () => {
     assert.deepEqual(parseState('?played=maybe', GENRES), EMPTY_STATE);
     assert.equal(activeFilterCount(s), 0, '欄の外のボタンなので、欄の数には数えない');
     assert.ok(!isEmptyState(s));
-    assert.deepEqual(clearFilters(state({ played: 'no', players: 2 })), state({ played: 'no' }));
+    assert.deepEqual(clearFilters(state({ played: 'no', players: [2, 2] })), state({ played: 'no' }));
     assert.deepEqual([null, 'yes', 'no'].map(nextPlayed), ['yes', 'no', null]);
 });
 
 test('古いブックマークの ?online=yes は、無視される（絞り込みは効かない）', () => {
     assert.deepEqual(parseState('?online=yes', GENRES), EMPTY_STATE);
     assert.ok(matches(game(), parseState('?online=yes', GENRES)));
-});
-
-test('「遊んだことのないゲーム」は一覧の順のまま、遊んだものを除く', () => {
-    const list = [game(), game({ played: true }), game(), game({ played: true })];
-    const rest = unplayedOnly(list);
-    assert.equal(rest.length, 2);
-    assert.ok(rest.every((g) => !g.played));
-    assert.deepEqual(unplayedOnly([game({ played: true })]), [], '全部遊んでいれば空（欄ごと隠す）');
-    assert.equal(list.length, 4, 'もとの一覧は変えない');
 });
 
 test('ジャンルのボタンで、選んでいなければ足し、選んでいれば外し、並びは一覧の順にそろえる', () => {
@@ -115,11 +119,11 @@ test('ジャンルのボタンで、選んでいなければ足し、選んで�
 });
 
 test('URL の状態を読み書きでき、おかしな値は無視する', () => {
-    const s = state({ q: 'かたん', players: 6, genres: ['ボードゲーム', 'パズル'] });
+    const s = state({ q: 'かたん', players: [6, 6], genres: ['ボードゲーム', 'パズル'] });
     assert.deepEqual(parseState(stateToSearch(s), GENRES), s);
-    assert.equal(stateToSearch(s), `?q=${encodeURIComponent('かたん')}&players=6&genre=${encodeURIComponent('ボードゲーム')}&genre=${encodeURIComponent('パズル')}`);
+    assert.equal(stateToSearch(s), `?q=${encodeURIComponent('かたん')}&players=6-6&genre=${encodeURIComponent('ボードゲーム')}&genre=${encodeURIComponent('パズル')}`);
     assert.equal(stateToSearch(EMPTY_STATE), '');
-    assert.deepEqual(parseState('?players=9&genre=xyz', GENRES), EMPTY_STATE);
+    assert.deepEqual(parseState('?players=x&genre=xyz', GENRES), EMPTY_STATE);
     // ジャンル1つだけの前の形の URL も読め、重なりと知らない値は捨て、並びは一覧の順にする
     assert.deepEqual(parseState('?genre=協力', GENRES).genres, ['協力']);
     assert.deepEqual(parseState('?genre=パズル&genre=xyz&genre=協力&genre=パズル', GENRES).genres, ['協力', 'パズル']);
@@ -129,15 +133,15 @@ test('絞り込みの欄の開け閉めは URL に残し、条件には数えな
     assert.equal(stateToSearch(state({ open: true })), '?panel=open');
     assert.equal(parseState('?panel=open', GENRES).open, true);
     assert.equal(parseState('?panel=xyz', GENRES).open, false);
-    assert.deepEqual(parseState(stateToSearch(state({ players: 5, open: true })), GENRES), state({ players: 5, open: true }));
+    assert.deepEqual(parseState(stateToSearch(state({ players: [5, 5], open: true })), GENRES), state({ players: [5, 5], open: true }));
     assert.ok(isEmptyState(state({ open: true })), '開いているだけなら、絞っていない');
 });
 
 test('欄の中で選んでいる条件の数を数え、「解除」は欄の中の条件だけを外す', () => {
     assert.equal(activeFilterCount(EMPTY_STATE), 0);
     assert.equal(activeFilterCount(state({ q: 'かたん' })), 0, '検索の文字は数えない');
-    assert.equal(activeFilterCount(state({ players: 6, genres: ['協力', 'パズル'] })), 3);
-    const cleared = clearFilters(state({ q: 'かたん', players: 6, genres: ['協力'], open: true }));
+    assert.equal(activeFilterCount(state({ players: [2, 6], genres: ['協力', 'パズル'] })), 3);
+    const cleared = clearFilters(state({ q: 'かたん', players: [2, 6], genres: ['協力'], open: true }));
     assert.deepEqual(cleared, state({ q: 'かたん', open: true }));
 });
 
@@ -150,71 +154,112 @@ test('お気に入りだけを出す（fav=1）。欄の外の条件なので、
     assert.equal(parseState('?fav=yes', GENRES).fav, false);
     assert.ok(!isEmptyState(state({ fav: true })));
     assert.equal(activeFilterCount(state({ fav: true })), 0);
-    assert.equal(clearFilters(state({ fav: true, players: 2 })).fav, true);
+    assert.equal(clearFilters(state({ fav: true, players: [2, 2] })).fav, true);
 });
 
-test('初心者向けは、時間「とても短い」と難しさ「かんたん」をいっしょに選ぶショートカット（古い easy=1 も同じ意味）', () => {
-    const preset = state({ times: ['1'], weights: ['easy'] });
-    assert.ok(isBeginnerPreset(preset));
-    assert.ok(!isBeginnerPreset(state({ times: ['1'], weights: ['easy', 'normal'] })));
-    assert.ok(!isBeginnerPreset(state({ times: ['1', '2'], weights: ['easy'] })));
-    assert.ok(!isBeginnerPreset(state()));
-    assert.deepEqual(toggleBeginner(state({ players: 2, genres: ['パズル'], times: ['3'] })), state({ players: 2, genres: ['パズル'], times: ['1'], weights: ['easy'] }), '押すと2つを選ぶ（ほかは変えない）');
-    assert.deepEqual(toggleBeginner(state({ ...preset, players: 2 })), state({ players: 2 }), 'もう一度押すと外す');
-    assert.deepEqual(parseState('?easy=1', GENRES), preset);
-    assert.equal(stateToSearch(preset), '?time=1&weight=easy', '書き出すときは、時間と難しさの形');
+// 時間 5段階（20本）・難しさ 3段階（30本）の、段階ごとの本数と順位の数
+const SCALE = {
+    time: { total: 20, levels: [4, 4, 4, 4, 4].map((count, i) => ({ level: String(i + 1), count })) },
+    weight: { total: 30, levels: [10, 10, 10].map((count, i) => ({ level: ['easy', 'normal', 'hard'][i], count })) }
+};
+
+test('初心者向けは、時間を「いちばん短い段階」・難しさを「いちばんかんたんな段階」の順位の範囲にするショートカット（古い easy=1 も同じ意味）', () => {
+    const preset = state({ time: [0, 3], weight: [0, 9] });
+    assert.ok(isBeginnerPreset(preset, SCALE));
+    assert.ok(!isBeginnerPreset(state({ time: [0, 3], weight: [0, 19] }), SCALE));
+    assert.ok(!isBeginnerPreset(state({ time: [0, 7], weight: [0, 9] }), SCALE));
+    assert.ok(!isBeginnerPreset(state(), SCALE));
+    assert.deepEqual(toggleBeginner(state({ players: [2, 2], genres: ['パズル'], time: [8, 11] }), SCALE), state({ players: [2, 2], genres: ['パズル'], time: [0, 3], weight: [0, 9] }), '押すと2つを範囲にする（ほかは変えない）');
+    assert.deepEqual(toggleBeginner(state({ ...preset, players: [2, 2] }), SCALE), state({ players: [2, 2] }), 'もう一度押すと外す');
+    assert.deepEqual(parseState('?easy=1', GENRES, SCALE), preset);
+    assert.equal(stateToSearch(preset), '?time=0-3&weight=0-9', '書き出すときは、時間と難しさの順位の範囲');
     assert.equal(activeFilterCount(preset), 2);
 });
 
-test('遊ぶ時間は、短い順の順位で5つの段階に等分し、どのゲームもちょうど1つの段階に入る', () => {
+test('遊ぶ時間は、短い順の順位で5つの段階に等分し、順位（0 始まり）の範囲で絞る。範囲の外・時間のないものは出ない', () => {
     const items = [];
     for (let k = 0; k < 20; k++) items.push({ game: 'g' + String(k).padStart(2, '0'), minutes: [5 + (k >> 1), 10 + k] });
     items.push({ game: 'none', minutes: null });
-    const { levels, levelOf } = timeLevels(items);
+    const { levels, levelOf, rankOf, valueOf, total } = timeLevels(items);
     assert.deepEqual(levels.map((l) => l.count), [4, 4, 4, 4, 4], '時間のないゲームは数えない。本数は等分');
+    assert.equal(total, 20);
     assert.equal(levelOf.size, 20);
     assert.equal(levelOf.get('g00'), '1');
     assert.equal(levelOf.get('g19'), '5');
     assert.equal(levelOf.has('none'), false);
+    assert.equal(rankOf.get('g00'), 0);
+    assert.equal(rankOf.get('g19'), 19);
+    assert.equal(rankOf.has('none'), false);
+    assert.ok(valueOf.get('g00') <= valueOf.get('g19'), '順位は短い順');
     const order = [...levelOf.values()].map(Number);
     assert.deepEqual(order, [...order].sort((a, b) => a - b), '短いほど、同じか前の段階');
     assert.deepEqual(timeLevels([{ game: 'a', minutes: [5, 5] }]).levels.map((l) => l.count), [1, 0, 0, 0, 0]);
-    assert.ok(matches(game({ timeLevel: '2' }), state({ times: ['2'] })));
-    assert.ok(!matches(game({ timeLevel: '2' }), state({ times: ['3'] })));
-    assert.ok(!matches(game({ timeLevel: null }), state({ times: ['3'] })), '時間を書いていないものは、時間で絞ると出さない');
-    assert.ok(matches(game({ timeLevel: '4' }), state({ times: ['2', '4'] })), '複数選べば、どれか1つに当たれば残す');
-    assert.ok(matches(game({ timeLevel: null }), state()));
+    assert.ok(matches(game({ timeRank: 5 }), state({ time: [5, 5] })));
+    assert.ok(matches(game({ timeRank: 5 }), state({ time: [2, 9] })));
+    assert.ok(!matches(game({ timeRank: 5 }), state({ time: [6, 9] })));
+    assert.ok(!matches(game({ timeRank: 5 }), state({ time: [0, 4] })));
+    assert.ok(!matches(game({ timeRank: null }), state({ time: [0, 18] })), '時間を書いていないものは、範囲を狭めると出さない');
+    assert.ok(matches(game({ timeRank: null }), state()), '範囲がなければ（全体なら）時間のないものも出る');
 });
 
-test('難しさは、かんたんな順の順位で3つの段階に等分し、複数選べる。ほかの条件とはすべてを満たすものだけ残す', () => {
+test('難しさは、かんたんな順の順位で3つの段階に等分し、順位の範囲で絞る。ほかの条件とはすべてを満たすものだけ残す', () => {
     const items = [];
     for (let k = 0; k < 30; k++) items.push({ game: 'g' + String(k).padStart(2, '0'), weight: 1 + Math.floor(k / 6) });
     items.push({ game: 'none', weight: null });
-    const { levels, levelOf } = weightLevels(items);
+    const { levels, levelOf, rankOf, total } = weightLevels(items);
     assert.deepEqual(levels.map((l) => l.count), [10, 10, 10]);
+    assert.equal(total, 30);
     assert.equal(levelOf.get('g00'), 'easy');
     assert.equal(levelOf.get('g29'), 'hard');
     assert.equal(levelOf.has('none'), false);
-    assert.ok(matches(game({ weightLevel: 'easy' }), state({ weights: ['easy'] })));
-    assert.ok(!matches(game({ weightLevel: 'normal' }), state({ weights: ['easy'] })));
-    assert.ok(matches(game({ weightLevel: 'hard' }), state({ weights: ['easy', 'hard'] })), '複数選べば、どれか1つに当たれば残す');
-    assert.ok(!matches(game({ weightLevel: null }), state({ weights: ['hard'] })));
-    assert.ok(matches(game(), state({ weights: ['normal'], times: ['3'], players: 4, genres: ['ボードゲーム'] })));
-    assert.ok(!matches(game({ timeLevel: '3' }), state({ weights: ['normal'], times: ['4'] })));
-    assert.ok(!matches(game(), state({ weights: ['easy'], times: ['3'] })));
+    assert.equal(rankOf.get('g29'), 29);
+    assert.ok(matches(game({ weightRank: 3 }), state({ weight: [0, 9] })));
+    assert.ok(!matches(game({ weightRank: 12 }), state({ weight: [0, 9] })));
+    assert.ok(matches(game({ weightRank: 25 }), state({ weight: [10, 29] })));
+    assert.ok(!matches(game({ weightRank: null }), state({ weight: [20, 29] })));
+    assert.ok(matches(game(), state({ weight: [40, 60], time: [40, 60], players: [4, 4], genres: ['ボードゲーム'] })));
+    assert.ok(!matches(game({ timeRank: 50 }), state({ weight: [40, 60], time: [60, 70] })));
+    assert.ok(!matches(game(), state({ weight: [0, 9], time: [40, 60] })));
     assert.deepEqual(toggleChoice(['1'], '3', ['1', '2', '3']), ['1', '3']);
     assert.deepEqual(toggleChoice(['1', '3'], '1', ['1', '2', '3']), ['3']);
 });
 
-test('時間・難しさ・並べる順を URL に残し、時間と難しさは選んだ数を条件に数え、並べる順は数えない', () => {
-    const s = state({ times: ['4', '5'], weights: ['hard'], sort: 'weight' });
-    assert.equal(stateToSearch(s), '?time=4&time=5&weight=hard&sort=weight');
-    assert.deepEqual(parseState(stateToSearch(s), GENRES), s);
-    assert.deepEqual(parseState('?time=45&weight=7&sort=name', GENRES), EMPTY_STATE);
-    assert.deepEqual(parseState('?time=5&time=2&time=2', GENRES).times, ['2', '5'], '並びは選択肢の順にそろえ、重なりは捨てる');
-    assert.equal(activeFilterCount(s), 3);
+test('順位の範囲：順番にそろえ、範囲の外は端に丸め、全体（0〜最後）は null（絞らない）にする。段階は順位の範囲に読み替える', () => {
+    assert.deepEqual(normalizeRank([5, 2], 20), [2, 5]);
+    assert.deepEqual(normalizeRank([-3, 4], 20), [0, 4]);
+    assert.deepEqual(normalizeRank([3, 99], 20), [3, 19]);
+    assert.equal(normalizeRank([0, 19], 20), null);
+    assert.equal(normalizeRank([0, 99], 20), null);
+    assert.equal(normalizeRank([1, 2], 0), null, 'ゲームがなければ絞れない');
+    assert.equal(normalizeRank(['a', 2], 20), null);
+    assert.equal(normalizeRank(null, 20), null);
+    const levels = SCALE.time.levels;
+    assert.deepEqual(levelRange(levels, ['1']), [0, 3]);
+    assert.deepEqual(levelRange(levels, ['2', '3']), [4, 11]);
+    assert.deepEqual(levelRange(levels, ['1', '4']), [0, 15], '離れた段階は、間も含めた1つの範囲');
+    assert.equal(levelRange(levels, ['1', '5']), null, '全体になれば null');
+    assert.equal(levelRange(levels, []), null);
+    assert.equal(levelRange(levels, ['9']), null);
+});
+
+test('時間・難しさ・並べる順を URL に残し、範囲を狭めたものを条件に数え、並べる順は数えない。古い段階の URL も範囲に読み替える', () => {
+    const s = state({ time: [12, 19], weight: [20, 29], sort: 'weight' });
+    assert.equal(stateToSearch(s), '?time=12-19&weight=20-29&sort=weight');
+    assert.deepEqual(parseState(stateToSearch(s), GENRES, SCALE), s);
+    assert.deepEqual(parseState('?time=45&weight=7&sort=name', GENRES, SCALE), EMPTY_STATE, '知らない値は無視する');
+    assert.deepEqual(parseState('?time=0-19&weight=0-29', GENRES, SCALE), EMPTY_STATE, '全体の範囲は、絞らない');
+    assert.deepEqual(parseState('?time=3-99', GENRES, SCALE).time, [3, 19], '範囲の外は端に丸める');
+    assert.deepEqual(parseState('?time=5-2', GENRES, SCALE).time, [2, 5]);
+    // 古い URL：段階を選んだ形
+    assert.deepEqual(parseState('?time=4&time=5&weight=hard', GENRES, SCALE), state({ time: [12, 19], weight: [20, 29] }));
+    assert.deepEqual(parseState('?time=5&time=2&time=2', GENRES, SCALE).time, [4, 19], '離れた段階は、間も含めた範囲');
+    assert.deepEqual(parseState('?weight=easy&weight=normal', GENRES, SCALE).weight, [0, 19]);
+    assert.deepEqual(parseState('?time=2', GENRES).time, null, '段階の本数が分からなければ、古い書き方は読まない');
+    assert.equal(activeFilterCount(s), 2);
+    assert.equal(activeFilterCount(state({ time: [1, 2], weight: [3, 4], players: [2, 3], genres: ['協力'] })), 4);
     assert.ok(isEmptyState(state({ sort: 'time' })), '並べ替えただけなら、絞っていない');
     assert.deepEqual(clearFilters(s), state({ sort: 'weight' }), '「解除」は並べる順を残す');
+    assert.deepEqual(clearFilters(state({ players: [2, 3], time: [1, 2], weight: [1, 2] })), EMPTY_STATE, '範囲もすべて外す');
 });
 
 test('短い順・かんたん順に並べ、同じなら一覧の順のまま、時間や難しさのないものは後ろにする', () => {
@@ -376,6 +421,14 @@ test('ジャンルの絞り込みは OR：「ボードゲーム」と「ボー�
     assert.deepEqual([board, other].filter((x) => matches(x, state({ genres: ['ボードゲーム', NON_BOARD_GENRE] }))), [board, other]);
 });
 
+test('「ボードゲーム以外」のボタンはなくなった：古い URL の genre=ボードゲーム以外 は「ボードゲームを除外」に読み替え、壊れない', () => {
+    const chips = ['ボードゲーム', '協力', 'パズル'];
+    assert.deepEqual(parseState(`?genre=${encodeURIComponent(NON_BOARD_GENRE)}`, chips), state({ excludeGenres: ['ボードゲーム'] }));
+    assert.deepEqual(parseState(`?genre=${encodeURIComponent(NON_BOARD_GENRE)}&genre=パズル`, chips), state({ genres: ['パズル'], excludeGenres: ['ボードゲーム'] }));
+    assert.deepEqual(parseState(`?nogenre=${encodeURIComponent(NON_BOARD_GENRE)}`, chips), EMPTY_STATE, 'ボタンにないジャンルの除外は、無視する');
+    assert.deepEqual(parseState(`?genre=ボードゲーム&genre=${encodeURIComponent(NON_BOARD_GENRE)}`, chips).genres, ['ボードゲーム'], '含めるほうを優先する');
+});
+
 test('PLAYING_CARD_GAMES の名前は、games/ に実在するゲームだけ（改名・削除の取り残しを防ぐ）', () => {
     const gamesDir = join(import.meta.dirname, '..', '..', 'games');
     for (const name of PLAYING_CARD_GAMES) assert.ok(existsSync(join(gamesDir, name)), name);
@@ -451,6 +504,20 @@ test('ランダムの候補：最大9本を重ならずに選ぶ。9本未満な
     assert.equal(ids(pickCandidates(list, () => 0, 3)), 'abc', '本数も引数で変えられる');
     // 候補の中から1本選ぶのは、pickRandom
     assert.equal(pickRandom(pickCandidates(list, () => 0), () => 0.5).id, 'e');
+});
+
+test('ランダムは、いま表示されている（絞り込んだ）ゲームの中から選ぶ。絞り込みなしなら全体から', () => {
+    const list = Array.from({ length: 30 }, (_, i) => game({ id: i, genres: [i % 3 === 0 ? 'パズル' : 'ボードゲーム'], timeRank: i, weightRank: i }));
+    const shownOf = (st) => list.filter((g) => matches(g, st));
+    const filtered = shownOf(state({ genres: ['パズル'] }));
+    assert.equal(filtered.length, 10);
+    const got = pickCandidates(filtered);
+    assert.equal(got.length, CANDIDATES);
+    assert.ok(got.every((g) => g.genres.includes('パズル')), '絞り込んだ中だけから選ぶ');
+    const narrow = shownOf(state({ time: [0, 3] }));
+    assert.deepEqual(pickCandidates(narrow, () => 0).map((g) => g.id), [0, 1, 2, 3], '9本未満なら絞り込みの全部');
+    assert.equal(pickCandidates(shownOf(state())).length, CANDIDATES, '絞り込みなしなら全体から9本');
+    assert.equal(pickCandidates(shownOf(state({ time: [5, 5], genres: ['パズル'] }))).length, 0, '0本なら空');
 });
 
 test('追加日のデータ：読めない・壊れている・形の違う値は、ないものとして扱う', () => {

@@ -4,7 +4,7 @@ import { createFavorites } from './favorites.js';
 import { sharedSettings } from './settings-model.js';
 import { createRecent, recentShelf, frequentShelf, SHOWN } from './recent.js';
 import { currentUser, resolveStatsUrl } from './user-stats.js';
-import { EMPTY_STATE, queryWords, parseState, stateToSearch, isEmptyState, activeFilterCount, clearFilters, toggleChoice, cycleGenre, hasExplicitConditions, createFilterMemory, isBeginnerPreset, toggleBeginner, TIME_CHOICES, WEIGHT_CHOICES, nextPlayed, matches, sortGames, unplayedOnly, resultsHeading, pickRandom, pickCandidates } from './filter.js';
+import { EMPTY_STATE, queryWords, parseState, stateToSearch, isEmptyState, activeFilterCount, clearFilters, cycleGenre, hasExplicitConditions, createFilterMemory, isBeginnerPreset, toggleBeginner, TIME_CHOICES, WEIGHT_CHOICES, WEIGHT_LABELS, PLAYER_MIN, MANY_PLAYERS, normalizeRank, normalizePlayers, nextPlayed, matches, sortGames, resultsHeading, pickRandom, pickCandidates } from './filter.js';
 
 const panel = document.getElementById('filters');
 const input = document.getElementById('q');
@@ -23,9 +23,6 @@ const main = document.querySelector('main');
 const results = document.getElementById('results');
 const resultsTitle = document.getElementById('results-title');
 const genres = chips.filter((b) => b.dataset.key === 'genre' && b.dataset.value).map((b) => b.dataset.value);
-// いくつでも選べる絞り込み（ボタンの key → 状態の名前）と、その選択肢の並び
-const MULTI = { genre: 'genres', time: 'times', weight: 'weights' };
-const choicesOf = { genre: genres, time: TIME_CHOICES, weight: WEIGHT_CHOICES };
 
 const list = document.getElementById('games');
 const cards = [...list.querySelectorAll(':scope > li')].map((li) => ({
@@ -37,7 +34,10 @@ const cards = [...list.querySelectorAll(':scope > li')].map((li) => ({
     genres: li.dataset.genres.split('|').filter(Boolean),
     // 時間は「短い 長い」、難しさは 1〜5。書いていないゲームは空
     minutes: li.dataset.minutes ? li.dataset.minutes.split(' ').map(Number) : null,
-    timeLevel: li.dataset.timeLevel || null,
+    // 全ゲームを短い順・かんたんな順に並べたときの順位（シークバーの範囲）と、その目安（時間は分、難しさは段階）
+    timeRank: li.dataset.timeRank ? Number(li.dataset.timeRank) : null,
+    timeValue: li.dataset.timeValue ? Number(li.dataset.timeValue) : null,
+    weightRank: li.dataset.weightRank ? Number(li.dataset.weightRank) : null,
     weightLevel: li.dataset.weightLevel || null,
     weight: li.dataset.weight ? Number(li.dataset.weight) : null,
     star: li.querySelector('.fav'),
@@ -47,7 +47,7 @@ const cards = [...list.querySelectorAll(':scope > li')].map((li) => ({
 }));
 
 const cardsByGame = new Map(cards.map((card) => [card.li.dataset.game, card]));
-// 横並びの欄（「最近遊んだゲーム」「よく遊んでいるゲーム」「遊んだことのないゲーム」）：カードのリンクを複製して並べる。対象がなければ欄ごと隠す
+// 横並びの欄（「最近遊んだゲーム」「よく遊んでいるゲーム」）：カードのリンクを複製して並べる。対象がなければ欄ごと隠す
 // 押したときに「最近」の印を付けられるよう、複製した li にもゲーム名を持たせる
 // 回数の表示（.mine）は、記録が届くたびに元のカードから写し直す（複製したあとで記録が届くので、複製のときだけでは空のまま。#159）
 const createShelf = (sectionId, listId) => {
@@ -79,16 +79,12 @@ const createShelf = (sectionId, listId) => {
 };
 const showRecent = createShelf('recent', 'recent-list');
 const showFrequent = createShelf('frequent', 'frequent-list');
-const showUnplayed = createShelf('unplayed', 'unplayed-list');
-// 遊んだゲームが分かるまでは「遊んだことのないゲーム」を出さない（分からないうちは、遊んだものまで対象になってしまうため）
-let playedReady = false;
 // 記録（stats.js）が知らせた、遊んだ時刻（送れていない結果・サーバーの lastPlayedAt）と、ゲームごとの回数
 let pendingRecent = [];
 let playCounts = {};
 // 一覧の標準の並び（名前の読みの順。build-site.mjs が書き出した順）。回数が同じときの並びに使う
 const readingOrder = cards.map((card) => card.li.dataset.game);
 const renderShelves = () => {
-    const ordered = [...list.children].map((li) => cardsByGame.get(li.dataset.game)).filter(Boolean);
     const toCards = (games) => games.map((game) => cardsByGame.get(game)).filter(Boolean).slice(0, SHOWN);
     // 最近：時刻の分かるもの（端末・待ち行列・サーバーの lastPlayedAt）だけを新しい順（recent.js の recentShelf）
     // 設定（settings.js）で隠した欄は、空にして隠す
@@ -96,7 +92,6 @@ const renderShelves = () => {
     showRecent(shelves.recent ? toCards(recentShelf({ timed: recent.list(pendingRecent) })) : []);
     // よく遊んでいる：記録のあるゲームを回数の多い順、同じ回数なら読みの順（recent.js の frequentShelf）。名前・記録がなければ隠れる
     showFrequent(shelves.frequent ? toCards(frequentShelf({ plays: playCounts, order: readingOrder })) : []);
-    showUnplayed(shelves.unplayed && playedReady ? unplayedOnly(ordered) : []);
 };
 
 const storage = (() => {
@@ -110,20 +105,73 @@ const recent = createRecent({ storage });
 const settings = sharedSettings();
 const favorites = createFavorites({ storage, fetchImpl: globalThis.fetch?.bind(globalThis), user: currentUser, url: resolveStatsUrl });
 
+// 範囲のシークバー（人数・遊ぶ時間・難しさ）：2つの摘み（lo・hi）。順位は build-site.mjs が data-time-rank などに書いた、全ゲームの中の順位
+const RANGE_CHOICES = { time: TIME_CHOICES, weight: WEIGHT_CHOICES };
+const ranges = Object.fromEntries([...panel.querySelectorAll('.range')].map((el) => [el.dataset.range, {
+    el,
+    min: Number(el.dataset.min),
+    max: Number(el.dataset.max),
+    lo: el.querySelector('[data-thumb="lo"]'),
+    hi: el.querySelector('[data-thumb="hi"]'),
+    fill: el.querySelector('.range-fill'),
+    readout: el.querySelector('.range-readout')
+}]));
+// 古い URL を読み替えるための、順位の数と段階ごとの本数
+const scale = Object.fromEntries(['time', 'weight'].map((key) => {
+    const counts = (ranges[key]?.el.dataset.levels ?? '').split(' ').filter(Boolean).map(Number);
+    return [key, { total: ranges[key] ? ranges[key].max + 1 : 0, levels: RANGE_CHOICES[key].map((level, i) => ({ level, count: counts[i] ?? 0 })) }];
+}));
+// 順位 → カード（目安の文字に使う）
+const cardAtRank = { time: [], weight: [] };
+for (const card of cards) {
+    if (card.timeRank !== null) cardAtRank.time[card.timeRank] = card;
+    if (card.weightRank !== null) cardAtRank.weight[card.weightRank] = card;
+}
+const readoutText = (key, [lo, hi], full) => {
+    if (full) return 'すべて';
+    if (key === 'players') return lo === hi ? (hi === MANY_PLAYERS ? `${hi}人以上` : `${lo}人`) : `${lo}〜${hi === MANY_PLAYERS ? `${hi}人以上` : `${hi}人`}`;
+    const count = hi - lo + 1;
+    if (key === 'time') {
+        const [from, to] = [cardAtRank.time[lo]?.timeValue, cardAtRank.time[hi]?.timeValue];
+        const text = from === to ? `${from}分ほど` : `${from}〜${to}分ほど`;
+        return `${from == null || to == null ? '' : text}（${count}本）`;
+    }
+    const [from, to] = [WEIGHT_LABELS[cardAtRank.weight[lo]?.weightLevel], WEIGHT_LABELS[cardAtRank.weight[hi]?.weightLevel]];
+    return `${from === to ? from ?? '' : `${from}〜${to}`}（${count}本）`;
+};
+const renderRange = (key, value) => {
+    const r = ranges[key];
+    if (!r) return;
+    const [lo, hi] = value ?? [r.min, r.max];
+    r.lo.value = String(lo);
+    r.hi.value = String(hi);
+    const span = Math.max(1, r.max - r.min);
+    // 摘みの中心は、左右 14px の内側（摘みの半分の幅）を等分した位置
+    const at = (n) => `calc(14px + (100% - 28px) * ${(n - r.min) / span})`;
+    r.fill.style.left = at(lo);
+    r.fill.style.right = `calc(100% - ${at(hi)})`;
+    // 2つの摘みが重なったとき、端に寄っているほうを下にして、もう一方を動かせるようにする
+    r.lo.style.zIndex = lo - r.min > (r.max - r.min) / 2 ? '2' : '1';
+    r.hi.style.zIndex = lo - r.min > (r.max - r.min) / 2 ? '1' : '2';
+    r.readout.textContent = readoutText(key, [lo, hi], value === null);
+    r.el.closest('.group').dataset.active = String(value !== null);
+};
+const normalizeBy = { players: (range) => normalizePlayers(range), time: (range) => normalizeRank(range, scale.time.total), weight: (range) => normalizeRank(range, scale.weight.total) };
+
 // 絞り込み・並び替えの最終状態の保存（設定の「絞り込みを覚える」がオンのとき）。URL に条件の指定があれば、URL を優先する
 const memory = createFilterMemory({ storage });
-let state = parseState(location.search, genres);
+let state = parseState(location.search, genres, scale);
 if (settings.get().rememberFilters && !hasExplicitConditions(location.search)) {
     const saved = memory.load();
     if (saved) {
-        state = { ...parseState(saved, genres), open: state.open };
+        state = { ...parseState(saved, genres, scale), open: state.open };
         history.replaceState(null, '', `${location.pathname}${stateToSearch(state)}${location.hash}`);
     }
 }
 const persistFilters = () => memory.save(settings.get().rememberFilters ? state : EMPTY_STATE);
 
-// 「ランダム」：いま表示されているゲームから9本ほどを候補として出す。もう一度押すと入れ替え。
-// 「この中から1つ選ぶ」で候補から1本を、カードを見える位置に動かして強調する（何も保存しない）
+// 「ランダム」：いま表示されているゲーム（絞り込んでいれば、その中）から9本ほどを候補として出す。
+// 出ているときにもう一度押すと閉じ、閉じたあとに押すと引き直す。「この中から1つ選ぶ」で候補から1本を、カードを見える位置に動かして強調する（何も保存しない）
 const randomButton = document.getElementById('random-pick');
 const pickPanel = document.getElementById('pick-panel');
 const pickList = document.getElementById('pick-list');
@@ -154,13 +202,19 @@ const renderCandidates = () => {
         return li;
     }));
     pickPanel.hidden = candidates.length === 0;
+    randomButton?.setAttribute('aria-expanded', String(candidates.length > 0));
+    randomButton?.setAttribute('aria-pressed', String(candidates.length > 0));
 };
-randomButton?.addEventListener('click', () => {
+const closeCandidates = () => { clearPicked(); candidates = []; renderCandidates(); };
+const drawCandidates = () => {
     const shownCards = cards.filter((card) => !card.li.hidden);
-    if (shownCards.length === 0) return;
     clearPicked();
     candidates = pickCandidates(shownCards);
     renderCandidates();
+};
+randomButton?.addEventListener('click', () => {
+    if (candidates.length > 0) closeCandidates();
+    else drawCandidates();
 });
 pickOne.addEventListener('click', () => {
     const next = pickRandom(candidates);
@@ -194,12 +248,13 @@ const render = () => {
         card.li.hidden = !hit;
         if (hit) shown++;
     }
+    for (const [key, value] of Object.entries({ players: state.players, time: state.time, weight: state.weight })) renderRange(key, value);
     for (const chip of chips) {
         const { key, value } = chip.dataset;
         // ジャンルは選んだものすべてを押した見た目にし、1つも選んでいなければ「すべて」を押した見た目にする
         const excluded = key === 'genre' && value !== '' && state.excludeGenres.includes(value);
-        const pressed = key in MULTI
-            ? (value === '' ? state[MULTI[key]].length === 0 && !(key === 'genre' && state.excludeGenres.length > 0) : state[MULTI[key]].includes(value))
+        const pressed = key === 'genre'
+            ? (value === '' ? state.genres.length === 0 && state.excludeGenres.length === 0 : state.genres.includes(value))
             : String(state[key] ?? '') === value;
         chip.setAttribute('aria-pressed', String(pressed));
         // 除外しているジャンルは、取り消し線で示す（見た目は CSS の data-excluded）
@@ -208,7 +263,7 @@ const render = () => {
     }
     if (input.value !== state.q) input.value = state.q;
     favFilter.setAttribute('aria-pressed', String(state.fav));
-    easyFilter.setAttribute('aria-pressed', String(isBeginnerPreset(state)));
+    easyFilter.setAttribute('aria-pressed', String(isBeginnerPreset(state, scale)));
     playedFilter.setAttribute('aria-pressed', String(Boolean(state.played)));
     playedFilter.textContent = state.played === 'no' ? '未プレイ' : 'プレイ済';
     emptyText.textContent = state.fav && favs.size === 0
@@ -231,8 +286,11 @@ const render = () => {
     else if (main.lastElementChild !== results) main.append(results);
     if (randomButton) randomButton.disabled = shown === 0;
     if (picked?.li.hidden) clearPicked();
-    // 絞り込みが変わって見えなくなったゲームは、候補から外す（0本になれば候補の欄ごと閉じる）
-    if (candidates.some((card) => card.li.hidden)) { candidates = candidates.filter((card) => !card.li.hidden); renderCandidates(); }
+    // 絞り込みが変わって見えなくなったゲームが候補にあれば、いまの絞り込みの中から引き直す（候補が出ているときだけ。0本になれば閉じる）
+    if (candidates.some((card) => card.li.hidden)) {
+        if (shown === 0) closeCandidates();
+        else drawCandidates();
+    }
     renderShelves();
 };
 
@@ -251,14 +309,25 @@ for (const chip of chips) {
     chip.addEventListener('click', () => {
         const { key, value } = chip.dataset;
         if (key === 'genre' && value !== '') update(cycleGenre(state, value, genres));
-        else if (key in MULTI) update({ [MULTI[key]]: value === '' ? [] : toggleChoice(state[MULTI[key]], value, choicesOf[key]) });
-        else update({ [key]: value === '' ? null : key === 'players' ? Number(value) : value });
+        else if (key === 'genre') update({ genres: [], excludeGenres: [] });
+        else update({ [key]: value === '' ? null : value });
     });
+}
+// シークバーの摘みを動かしたとき：下限が上限を越えないようにそろえ（動かしたほうが、もう一方に突き当たる）、全体になれば null（絞らない）にする
+for (const [key, r] of Object.entries(ranges)) {
+    for (const thumb of [r.lo, r.hi]) {
+        thumb.addEventListener('input', () => {
+            let [lo, hi] = [Number(r.lo.value), Number(r.hi.value)];
+            if (lo > hi) { if (thumb === r.lo) lo = hi; else hi = lo; }
+            update({ [key]: normalizeBy[key]([lo, hi]) });
+            // 全体に戻ったときも、摘みの位置は動かした場所のまま（render が値をそろえる）
+        });
+    }
 }
 
 toggle.addEventListener('click', () => update({ open: !state.open }));
 favFilter.addEventListener('click', () => update({ fav: !state.fav }));
-easyFilter.addEventListener('click', () => update(toggleBeginner(state)));
+easyFilter.addEventListener('click', () => update(toggleBeginner(state, scale)));
 playedFilter.addEventListener('click', () => update({ played: nextPlayed(state.played) }));
 
 for (const card of cards) {
@@ -266,18 +335,14 @@ for (const card of cards) {
     card.star.addEventListener('click', () => favorites.toggle(card.li.dataset.game));
 }
 favorites.subscribe(render);
-// ゲームを開いたら「最近遊んだゲーム」に印を付ける（カード・横並びのどれからでも。押したあとは、そのゲームのページに移る）
-document.addEventListener('click', (event) => {
-    const li = event.target.closest?.('li[data-game]');
-    if (li && event.target.closest('a')) recent.touch(li.dataset.game);
-});
+// 「最近遊んだゲーム」の印は、一覧からゲームを開いたときには付けない（タイトル画面を見ただけで、遊んだことにならないように。#173）。
+// ゲームの側が、遊び始めたとき（タイトル画面から始めたとき）に portal.recent へ書く（packages/pwa の pwa.js の markPlayStarted）
 // 記録（stats.js）が遊んだゲームを知らせたら、絞り込みに使う（ログインしていないときは、すべて「ない」）
 document.addEventListener('portal-stats', (event) => {
     const played = new Set(event.detail?.games ?? []);
     pendingRecent = event.detail?.recent ?? [];
     playCounts = event.detail?.plays ?? {};
     for (const card of cards) card.played = played.has(card.li.dataset.game);
-    playedReady = true;
     render();
 });
 // ログイン・ログアウト（stats.js が知らせる）、ほかのタブでの変更、ページに戻ってきたときに、サーバーと合わせる
