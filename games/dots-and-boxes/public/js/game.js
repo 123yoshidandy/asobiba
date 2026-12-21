@@ -17,21 +17,27 @@ const MAX_EVENTS = 80;
 export const SIZE_LABELS = { 3: '小', 4: '中', 5: '大' };
 
 export default class Game {
-    // players: [{ name, isCPU }]（2〜4人）、options: { seed, size }
+    // players: [{ name, isCPU }]（2〜4人）、options: { seed, size, misere（逆ルール。既定は入れない） }
     constructor(players, options = {}) {
         if (!PLAYER_COUNTS.includes(players.length)) throw new Error('2人から4人で遊びます');
         const seed = (options.seed ?? Math.floor(Math.random() * 2 ** 32)) >>> 0;
         const size = options.size ?? DEFAULT_SIZE;
         if (!SIZES.includes(size)) throw new Error('盤の大きさが正しくありません');
-        this.options = { seed, size };
+        if (options.misere !== undefined && typeof options.misere !== 'boolean') throw new Error('ルールが正しくありません');
+        const misere = options.misere === true;
+        this.options = { seed, size, ...(misere ? { misere } : {}) };
         const random = createRandom(seed);
         this.first = Math.floor(random() * players.length);
         this.players = players.map((p, id) => ({ id, name: String(p.name ?? `プレイヤー${id + 1}`), isCPU: !!p.isCPU }));
-        this.state = createState({ size, players: players.length, first: this.first });
+        this.state = createState({ size, players: players.length, first: this.first, misere });
         this.commands = [];
         this.events = [];
         this.eventSeq = 0;
         this.lastError = null;
+    }
+
+    get misere() {
+        return this.options.misere === true;
     }
 
     get current() {

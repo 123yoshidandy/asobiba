@@ -22,6 +22,7 @@ import { loadJson, saveJson } from './safe-storage.js';
 const GAME = 'dots-and-boxes';
 
 const SETTINGS_KEY = 'dots-and-boxes.settings';
+const RULES = ['standard', 'misere'];
 const $ = (id) => document.getElementById(id);
 
 // 押した位置から線を選ぶ許容（点の間隔を 1 とした長さ）：線に垂直な向きと、線に沿った向き
@@ -34,10 +35,11 @@ function loadSettings() {
         return {
             count: [2, 3, 4].includes(s?.count) ? s.count : 2,
             size: SIZES.includes(s?.size) ? s.size : DEFAULT_SIZE,
-            level: normalizeLevel(s?.level)
+            level: normalizeLevel(s?.level),
+            rule: RULES.includes(s?.rule) ? s.rule : 'standard'
         };
     } catch {
-        return { count: 2, size: DEFAULT_SIZE, level: 'normal' };
+        return { count: 2, size: DEFAULT_SIZE, level: 'normal', rule: 'standard' };
     }
 }
 
@@ -74,6 +76,7 @@ export default class UI {
             maxPlayers: 4,
             settings: [
                 { key: 'size', label: '盤の大きさ', options: SIZES.map(n => ({ value: n, label: `${SIZE_LABELS[n]} ${n}×${n}` })) },
+                { key: 'rule', label: 'ルール', options: [{ value: 'standard', label: 'ふつう' }, { value: 'misere', label: '逆ルール' }] },
                 { key: 'level', label: 'CPU の強さ', options: [{ value: 'easy', label: 'やさしい' }, { value: 'normal', label: 'ふつう' }, { value: 'strong', label: 'つよい' }] }
             ],
             onStart: (controller) => this.beginGame(controller),
@@ -121,6 +124,13 @@ export default class UI {
             const b = e.target.closest('button[data-size]');
             if (!b) return;
             this.settings.size = Number(b.dataset.size);
+            saveSettings(this.settings);
+            this.renderSettings();
+        });
+        $('rule').addEventListener('click', e => {
+            const b = e.target.closest('button[data-rule]');
+            if (!b) return;
+            this.settings.rule = b.dataset.rule;
             saveSettings(this.settings);
             this.renderSettings();
         });
@@ -205,15 +215,17 @@ export default class UI {
     renderSettings() {
         document.querySelectorAll('#count button').forEach(b => b.setAttribute('aria-checked', String(Number(b.dataset.count) === this.settings.count)));
         document.querySelectorAll('#size button').forEach(b => b.setAttribute('aria-checked', String(Number(b.dataset.size) === this.settings.size)));
+        document.querySelectorAll('#rule button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.rule === this.settings.rule)));
         document.querySelectorAll('#level button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.level === this.settings.level)));
     }
 
     startNew() {
-        const { count, size, level } = this.settings;
+        const { count, size, level, rule } = this.settings;
         const players = [{ name: currentUser() || 'あなた' }];
         for (let i = 1; i < count; i++) players.push({ name: count === 2 ? 'CPU' : `CPU${i}`, isCPU: true });
         clearSavedGame();
-        this.start({ players, options: { size }, level });
+        // 既定（ふつうのルール）のときは、設定に何も足さない（従来の記録と同じ）
+        this.start({ players, options: { size, ...(rule === 'misere' ? { misere: true } : {}) }, level });
     }
 
     start(setup) {
@@ -335,7 +347,7 @@ export default class UI {
         const v = this.view;
         let text;
         if (v.over) text = v.winners.length > 1 ? '同点' : `${this.nameOf(v.winners[0])}の勝ち`;
-        else text = v.current === v.seat ? 'あなたの番' : `${this.nameOf(v.current)}の番`;
+        else text = (v.current === v.seat ? 'あなたの番' : `${this.nameOf(v.current)}の番`) + (v.misere ? '（逆ルール）' : '');
         $('turn-info').textContent = text;
     }
 
@@ -506,7 +518,8 @@ export default class UI {
         if (v.winners.length === 1) title = mine ? 'あなたの勝ち' : `${this.nameOf(v.winners[0])}の勝ち`;
         else title = `${v.winners.map(w => this.nameOf(w)).join('・')}が同点`;
         $('result-title').textContent = title;
-        const ranked = [...v.players].sort((a, b) => b.score - a.score || a.id - b.id);
+        // 逆ルールは、四角が少ない順
+        const ranked = [...v.players].sort((a, b) => (v.misere ? a.score - b.score : b.score - a.score) || a.id - b.id);
         $('result-scores').innerHTML = ranked.map(p => `<li class="${v.winners.includes(p.id) ? 'won' : ''}">${art.seatBadge(p.id)}<span class="name">${escapeHtml(this.nameOf(p.id))}</span><b class="score">${p.score}</b></li>`).join('');
         $('result').showModal();
     }

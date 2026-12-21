@@ -10,9 +10,17 @@
  *   それより前は、安全な線のそれぞれを「ふつう」同士の試し打ちで比べて選ぶ（チェーンの数の偶奇を、成績で見る）
  *   読む量は、局面の数（MAX_NODES）と試し打ちの回数（PLAYOUTS）で打ち切る。時計は使わないので、同じ局面からは同じ手になる
  * - 4人までのときは、自分と「それ以外の全員」の2者に見立てて読む（手番は実際の席の順に回る）
+ *
+ * 逆ルール（state.misere。四角が最も少ない人の勝ち）：四角は取りたくないので、選び方を変える
+ * - やさしい：取れる四角は 90% で取らずに、ほかの線を引く。ほかは上と同じ（15% だけ「ふつう」の選び方、残りはでたらめ）
+ * - ふつう：3 辺目を作らず、取れる四角も取らない線（安全な線。なければすべての線）のそれぞれを、そのあと「取らない」
+ *   打ち方同士の試し打ち（150回）で比べ、自分の四角が少なくなる線を選ぶ
+ * - つよい：残りの線が少なくなったら（MISERE_SEARCH_EDGES）、すべての線を試して終局まで読み切る（取る・取らない・渡すの全部。
+ *   ふつうの読みと違い、候補を絞らない。逆ルールは「渡す」手で手番を変えることがあり、絞ると弱くなる）。それより前は、
+ *   「ふつう」と同じ選び方を、試し打ちの回数を増やして（1500回）行う
  */
 
-import { applyAction, legalActions, capturingEdges, hasCapture, gives, completes, geometry } from './rules.js';
+import { applyAction, legalActions, capturingEdges, capturableBoxes, hasCapture, gives, completes, geometry } from './rules.js';
 import { createRandom } from './random.js';
 import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
 
@@ -31,6 +39,11 @@ export const normalizeLevel = createNormalizeLevel();
 
 // つよいが、終局まで読み切ろうとする、残りの線の数の上限と、読む局面の数の上限
 export const SEARCH_EDGES = 27;
+// 逆ルールは、取らずに残す手も試すので、読み切る線の数を少なくしてある
+export const MISERE_SEARCH_EDGES = 18;
+// 逆ルールの試し打ちの回数（つよい・ふつう）
+export const MISERE_PLAYOUTS = 1500;
+export const MISERE_NORMAL_PLAYOUTS = 150;
 export const MAX_NODES = 300000;
 // 序盤の試し打ちの回数（候補の線ぜんぶで）と、試し打ちを使う、残りの線の数の上限（広い盤の最初は、候補が多く、試し打ちでは差が出ない）
 export const PLAYOUTS = 1500;
@@ -94,6 +107,39 @@ function easyPick(state, random, profile) {
     return pick(random, legalActions(state)).e;
 }
 
+// ---- 逆ルールの選び方（四角は少ない方がよい） ----
+
+// 引くと四角が完成する線（取れる四角を完成させる線）か
+const takes = (state, e) => completes(state, e).length > 0;
+
+// 取れる四角を取らず、3 辺目も作らない線
+const quietEdges = (state) => legalActions(state).map(a => a.e).filter(e => !takes(state, e) && gives(state, e) === 0);
+
+// 取らずに済む線があるなら、安全な線からでたらめに。なければ、いま取る四角が少なく、相手に渡す四角が多い線（相手に取らせる）
+function misereCarefulPick(state, random) {
+    const quiet = quietEdges(state);
+    if (quiet.length) return pick(random, quiet);
+    let best = [];
+    let top = -Infinity;
+    for (const { e } of legalActions(state)) {
+        const value = -gives(state, e) - 3 * completes(state, e).length;
+        if (value > top) {
+            top = value;
+            best = [e];
+        } else if (value === top) best.push(e);
+    }
+    return pick(random, best);
+}
+
+function misereEasyPick(state, random, profile) {
+    if (capturableBoxes(state).length && random() < profile.take) {
+        const leave = legalActions(state).map(a => a.e).filter(e => !takes(state, e));
+        if (leave.length) return pick(random, leave);
+    }
+    if (random() < profile.sensible) return misereCarefulPick(state, random);
+    return pick(random, legalActions(state)).e;
+}
+
 // ---- つよいの読み ----
 
 const BUDGET = Symbol('budget');
@@ -103,6 +149,7 @@ const BUDGET = Symbol('budget');
 class Searcher {
     constructor(state, maxNodes) {
         this.g = geometry(state.size);
+        this.misere = state.misere === true;
         this.players = state.players;
         this.drawn = Uint8Array.from(state.edges, o => (o >= 0 ? 1 : 0));
         this.sides = Uint8Array.from(state.sides);
@@ -182,8 +229,25 @@ class Searcher {
         return safe.length ? safe : all;
     }
 
+    // 逆ルールの、cur の手番での候補の手と値打ち。値打ちは「自分が取る数 − それ以外が取る数」の符号を逆にしたもの
+    // （四角は少ない方がよい）。取る手・取らずに渡す手・安全な線のすべてを試す。1本引いて四角が完成したら、同じ人が続けて引く
+    misereOptions(cur) {
+        const out = [];
+        const next = (cur + 1) % this.players;
+        const candidates = [];
+        for (let e = 0; e < this.drawn.length; e++) if (!this.drawn[e]) candidates.push(e);
+        for (const e of candidates) {
+            const gain = this.gain(e);
+            this.draw(e);
+            out.push({ e, v: -gain + (this.left === 0 ? 0 : gain > 0 ? this.value(cur) : -this.value(next)) });
+            this.undo(e);
+        }
+        return out;
+    }
+
     // cur の手番での、候補の手と値打ち [{ e, v }]
     options(cur) {
+        if (this.misere) return this.misereOptions(cur);
         const out = [];
         const next = (cur + 1) % this.players;
         const caps = this.captures();
@@ -251,6 +315,47 @@ class Searcher {
         return score[me] - others;
     }
 
+    // 逆ルールの試し打ち：cur の手番から最後まで、取らず・3 辺目も作らない線からでたらめに打ち（なければ、いま取る四角が少なく、
+    // 相手に渡す四角が少ない線）、me の「ほかの人の平均 − me の四角の数」（大きいほどよい）を返す。盤は元に戻す
+    misereRollout(me, cur, random) {
+        const n = this.players;
+        const score = new Array(n).fill(0);
+        const log = [];
+        const { edgeBoxes } = this.g;
+        let c = cur;
+        while (this.left > 0) {
+            const safe = [];
+            let low = [];
+            let lowest = Infinity;
+            let gain = 0;
+            for (let x = 0; x < this.drawn.length; x++) {
+                if (this.drawn[x]) continue;
+                let takes = 0;
+                let gives = 0;
+                for (const b of edgeBoxes[x]) {
+                    if (this.sides[b] === 3) takes++;
+                    else if (this.sides[b] === 2) gives++;
+                }
+                if (takes === 0 && gives === 0) safe.push(x);
+                const cost = takes * 3 + gives;
+                if (cost < lowest) {
+                    lowest = cost;
+                    low = [x];
+                } else if (cost === lowest) low.push(x);
+            }
+            const list = safe.length ? safe : low;
+            const e = list[Math.floor(random() * list.length)];
+            gain = this.gain(e);
+            score[c] += gain;
+            this.draw(e);
+            log.push(e);
+            if (gain === 0) c = (c + 1) % n;
+        }
+        for (let i = log.length - 1; i >= 0; i--) this.undo(log[i]);
+        const others = score.reduce((sum, v, i) => (i === me ? sum : sum + v), 0) / (n - 1);
+        return others - score[me];
+    }
+
     value(cur) {
         if (this.left === 0) return 0;
         const key = `${this.lo}.${this.hi}.${cur}`;
@@ -308,6 +413,42 @@ function sampledPick(state, random, playouts = PLAYOUTS) {
     return pick(random, bests);
 }
 
+// 逆ルールの、序盤の選び方：候補の線のそれぞれについて、そのあと「取らない」打ち方同士で最後まで何度か打って（試し打ち）、
+// 自分の四角が少なくなった線を選ぶ。safeOnly なら、安全な線だけを候補にする（なければ、すべての線）
+function misereSampledPick(state, random, playouts, safeOnly) {
+    const all = legalActions(state).map(a => a.e);
+    const safe = quietEdges(state);
+    const candidates = safeOnly && safe.length ? safe : all;
+    if (candidates.length === 1) return candidates[0];
+    const me = state.current;
+    const board = new Searcher(state, 0);
+    const each = Math.max(2, Math.floor(playouts / candidates.length));
+    let bests = [];
+    let top = -Infinity;
+    for (const e of candidates) {
+        const gain = board.gain(e);
+        board.draw(e);
+        const next = gain > 0 ? me : (me + 1) % state.players;
+        let total = -gain * each;
+        for (let k = 0; k < each; k++) total += board.misereRollout(me, next, random);
+        board.undo(e);
+        if (total > top) {
+            top = total;
+            bests = [e];
+        } else if (total === top) bests.push(e);
+    }
+    return pick(random, bests);
+}
+
+function strongPickMisere(state, random) {
+    const undrawn = state.edges.length - state.drawn;
+    if (undrawn <= MISERE_SEARCH_EDGES) {
+        const e = strongSearch(state, random);
+        if (e !== null) return e;
+    }
+    return misereSampledPick(state, random, MISERE_PLAYOUTS, true);
+}
+
 function strongPick(state, random) {
     const undrawn = state.edges.length - state.drawn;
     if (undrawn <= SEARCH_EDGES) {
@@ -320,6 +461,14 @@ function strongPick(state, random) {
 // ---- 入口 ----
 
 function choose(state, profile, random) {
+    if (state.misere) {
+        switch (profile.kind) {
+            case 'easy': return misereEasyPick(state, random, profile);
+            case 'strong': return strongPickMisere(state, random);
+            case 'random': return pick(random, legalActions(state)).e;
+            default: return misereSampledPick(state, random, MISERE_NORMAL_PLAYOUTS, true);
+        }
+    }
     switch (profile.kind) {
         case 'easy': return easyPick(state, random, profile);
         case 'strong': return strongPick(state, random);
@@ -348,7 +497,8 @@ export function suggest(game, seat) {
     const random = cpuRandom(game, seat);
     const state = game.state;
     const undrawn = state.edges.length - state.drawn;
-    let e = undrawn <= SEARCH_EDGES ? strongSearch(state, null) : null;
-    e ??= normalPick(state, random);
+    const limit = state.misere ? MISERE_SEARCH_EDGES : SEARCH_EDGES;
+    let e = undrawn <= limit ? strongSearch(state, null) : null;
+    e ??= state.misere ? misereSampledPick(state, random, MISERE_PLAYOUTS, true) : normalPick(state, random);
     return { type: 'line', e };
 }

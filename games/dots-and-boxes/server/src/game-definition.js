@@ -4,7 +4,7 @@
  *
  * 部屋には参加者・シード・操作の記録だけを保存し、操作を受けるたびに記録からゲームを再現する
  * 各プレイヤーには、そのプレイヤーから見える状態（ビュー）を送る。ドット&ボックスには隠す情報がない
- * 人数は2人から4人。CPU で埋めてもよい。部屋の設定は、CPU の強さと盤の大きさ
+ * 人数は2人から4人。CPU で埋めてもよい。部屋の設定は、CPU の強さと盤の大きさとルール（逆ルール＝四角が少ない人の勝ち）
  */
 
 import Game, { COMMAND_FIELDS, DEFAULT_SIZE } from '../../public/js/game.js';
@@ -13,6 +13,7 @@ import { createGameView } from '../../public/js/game-view.js';
 import { runCpuStep, isCpuTurn, PROFILES, normalizeLevel } from '../../public/js/cpu-player.js';
 import { cpuTakesOver } from 'netplay-kit/server/cpu-takes-over.js';
 
+const normalizeRule = (rule, fallback = 'standard') => (rule === 'misere' || rule === 'standard' ? rule : fallback);
 const normalizeSize = (size, fallback = DEFAULT_SIZE) => (SIZES.includes(size) ? size : fallback);
 
 export default {
@@ -22,18 +23,19 @@ export default {
     // 隠れた情報も先の乱数もない（ビューに入るシードは何も明かさない）
     perfectInformation: true,
 
-    // 部屋で1つの設定：CPU の強さと、盤の大きさ（3・4・5）
+    // 部屋で1つの設定：CPU の強さと、盤の大きさ（3・4・5）と、ルール（standard・misere）
     settings: {
-        defaults: () => ({ level: 'normal', size: DEFAULT_SIZE }),
+        defaults: () => ({ level: 'normal', size: DEFAULT_SIZE, rule: 'standard' }),
         validate: (patch, current) => ({
             level: typeof patch?.level === 'string' ? normalizeLevel(patch.level) : normalizeLevel(current.level),
-            size: normalizeSize(patch?.size, normalizeSize(current.size))
+            size: normalizeSize(patch?.size, normalizeSize(current.size)),
+            rule: normalizeRule(patch?.rule, normalizeRule(current.rule))
         })
     },
 
     // シードは共通部品の乱数から作る（テストでは乱数を固定できる）。CPU の強さは記録とは別に持つ
     create: ({ players, random, settings }) => {
-        const game = new Game(players, { seed: Math.floor(random() * 2 ** 32), size: normalizeSize(settings?.size) });
+        const game = new Game(players, { seed: Math.floor(random() * 2 ** 32), size: normalizeSize(settings?.size), ...(normalizeRule(settings?.rule) === 'misere' ? { misere: true } : {}) });
         game.level = normalizeLevel(settings?.level);
         return game;
     },

@@ -11,6 +11,7 @@ export function createGameView(game, seat, { since = 0 } = {}) {
         current: game.current,
         first: game.first,
         size: s.size,
+        misere: Boolean(s.misere),
         players: game.players.map(p => ({ id: p.id, name: p.name, isCPU: p.isCPU, score: s.scores[p.id] })),
         edges: s.edges.slice(),
         boxes: s.boxes.slice(),
@@ -33,6 +34,7 @@ export function stateFromView(view) {
         boxes: view.boxes.slice(),
         sides: view.sides.slice(),
         scores: view.players.map(p => p.score),
+        ...(view.misere ? { misere: true } : {}),
         drawn: view.edges.filter(o => o >= 0).length,
         current: view.current ?? 0,
         result: view.over ? { winners: view.winners, scores: view.players.map(p => p.score) } : null

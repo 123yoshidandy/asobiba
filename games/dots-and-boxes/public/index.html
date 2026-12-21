@@ -42,6 +42,12 @@
                         <button type="button" role="radio" data-size="5">大 5×5</button>
                     </div>
                 </div>
+                <div class="setup-row"><span class="setup-label">ルール</span>
+                    <div id="rule" class="segmented" role="radiogroup" aria-label="ルール">
+                        <button type="button" role="radio" data-rule="standard">ふつう</button>
+                        <button type="button" role="radio" data-rule="misere">逆ルール</button>
+                    </div>
+                </div>
                 <div class="setup-row"><span class="setup-label">CPU</span>
                     <div id="level" class="segmented" role="radiogroup" aria-label="CPU の強さ">
                         <button type="button" role="radio" data-level="easy">やさしい</button>
@@ -111,7 +117,7 @@
         <div class="help-body" data-help-tabs>
             <h2 tabindex="-1" autofocus>遊び方</h2>
             <h3>目的</h3>
-            <p>点と点を線でつないで、<strong>四角</strong>を完成させます。四角を<strong>いちばん多く</strong>取った人の勝ちです（同数なら同点）。2〜4人で遊べて、盤は小（3×3）・中（4×4）・大（5×5）から選べます。</p>
+            <p>点と点を線でつないで、<strong>四角</strong>を完成させます。四角を<strong>いちばん多く</strong>取った人の勝ちです（同数なら同点）。2〜4人で遊べて、盤は小（3×3）・中（4×4）・大（5×5）から選べます。タイトル画面で「逆ルール」を選ぶと、勝ち負けが逆になります（下の「逆ルール」）。</p>
             <div data-pic="win"></div>
             <h3>手番</h3>
             <p>自分の番には、点と点の間の線を<strong>1本</strong>引きます。まだ引かれていない線なら、どれでも引けます。</p>
@@ -129,6 +135,13 @@
             </ul>
             <div data-pic="third"></div>
             <div data-pic="chain"></div>
+            <h3>逆ルール</h3>
+            <p>タイトル画面（オンラインでは部屋の設定）で「逆ルール」を選ぶと、四角を<strong>いちばん少なく</strong>取った人の勝ちになります（同数なら同点）。線を引く・四角が完成したら続けて引く決まりは、ふつうのルールと同じです。取れる四角があっても、取らなければならないわけではありません。取らずに別の線を引いてもかまいません。</p>
+            <ul class="help-list">
+                <li>四角は<strong>取りたくない</strong>ので、3辺目を作らない線を選び、四角を作らずに引ける線を、相手より先に使い切らないようにします</li>
+                <li>引ける線がなくなると、だれかが四角を渡す（または取る）ことになります。ふつうのルールと逆で、<strong>長いチェーンを取らされる側が負け</strong>に近づきます</li>
+                <li>四角を取ると続けて引くので、取った人は次の線も引かなければなりません。取ったあとに、また四角を渡す線しか残っていないこともあります</li>
+            </ul>
             <h3>操作</h3>
             <p>引きたい線の近くを押すと、その線が光ります。指を動かして線を選び直し、離すと引きます（線から離れた場所で離すと、やめます）。取れる四角は金色の枠で示します。ヒントのボタンは、おすすめの線を光らせます。</p>
         </div>

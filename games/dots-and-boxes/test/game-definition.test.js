@@ -56,11 +56,11 @@ describe('オンライン対戦のゲームの定義', () => {
     });
 
     it('設定は、CPU の強さと盤の大きさ。古い id は読み替え、範囲外は今の設定のまま', () => {
-        expect(definition.settings.defaults()).toEqual({ level: 'normal', size: 4 });
-        expect(definition.settings.validate({ level: 'easy' }, { level: 'normal', size: 4 })).toEqual({ level: 'easy', size: 4 });
-        expect(definition.settings.validate({ size: 5 }, { level: 'strong', size: 4 })).toEqual({ level: 'strong', size: 5 });
-        expect(definition.settings.validate({ level: 'hard', size: 3 }, { level: 'normal', size: 4 })).toEqual({ level: 'strong', size: 3 });
-        expect(definition.settings.validate({ level: 5, size: 9 }, { level: 'easy', size: 3 })).toEqual({ level: 'easy', size: 3 });
+        expect(definition.settings.defaults()).toEqual({ level: 'normal', size: 4, rule: 'standard' });
+        expect(definition.settings.validate({ level: 'easy' }, { level: 'normal', size: 4 })).toEqual({ level: 'easy', size: 4, rule: 'standard' });
+        expect(definition.settings.validate({ size: 5 }, { level: 'strong', size: 4 })).toEqual({ level: 'strong', size: 5, rule: 'standard' });
+        expect(definition.settings.validate({ level: 'hard', size: 3 }, { level: 'normal', size: 4 })).toEqual({ level: 'strong', size: 3, rule: 'standard' });
+        expect(definition.settings.validate({ level: 5, size: 9 }, { level: 'easy', size: 3 })).toEqual({ level: 'easy', size: 3, rule: 'standard' });
         expect(create(2, { level: 'strong', size: 5 }).options.size).toBe(5);
         expect(create(2, undefined).options.size).toBe(4);
     });

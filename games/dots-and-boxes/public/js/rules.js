@@ -8,6 +8,8 @@
  * 手番には、まだ引かれていない線を1本引く。その線で四角が完成したら、その四角をもらって、続けてもう1本引く
  *   （1本で2つ完成することもある）。四角が全部埋まったら終わり、四角の数が最も多い人の勝ち（同数なら同点）
  * 席（seat）の順に手番が回る
+ * 逆ルール（state.misere）：勝ち負けだけを逆にする。四角の数が最も少ない人の勝ち（同数なら同点）。四角を取ったら続けて引く決まりは同じ
+ *   （取らなければならない決まりはもともとない。取れる四角を残して、別の線を引いてもよい）
  */
 
 export const SIZES = [3, 4, 5];
@@ -44,8 +46,8 @@ export function geometry(size) {
     return g;
 }
 
-// players: 2〜4、first: 最初の手番の席
-export function createState({ size = 4, players = 2, first = 0 } = {}) {
+// players: 2〜4、first: 最初の手番の席、misere: 逆ルール（四角が最も少ない人の勝ち）
+export function createState({ size = 4, players = 2, first = 0, misere = false } = {}) {
     if (!SIZES.includes(size)) throw new Error('盤の大きさが正しくありません');
     if (!PLAYER_COUNTS.includes(players)) throw new Error('2人から4人で遊びます');
     const g = geometry(size);
@@ -58,6 +60,7 @@ export function createState({ size = 4, players = 2, first = 0 } = {}) {
         scores: new Array(players).fill(0),
         drawn: 0,
         current: first,
+        ...(misere ? { misere: true } : {}),
         result: null                            // 決着したら { winners: [席...], scores }
     };
 }
@@ -132,9 +135,9 @@ export function applyAction(state, action) {
         }
     }
     const drawn = state.drawn + 1;
-    const next = { size: state.size, players: state.players, edges, boxes, sides, scores, drawn, current: seat, result: null };
+    const next = { size: state.size, players: state.players, edges, boxes, sides, scores, drawn, current: seat, ...(state.misere ? { misere: true } : {}), result: null };
     if (drawn === g.edges) {
-        const best = Math.max(...scores);
+        const best = state.misere ? Math.min(...scores) : Math.max(...scores);
         next.result = { winners: scores.map((s, i) => (s === best ? i : -1)).filter(i => i >= 0), scores: scores.slice() };
     } else if (taken === 0) {
         next.current = (seat + 1) % state.players;
