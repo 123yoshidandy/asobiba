@@ -7,6 +7,7 @@
  * 1回の手番の石（最初の1回は1個、そのあとは2個）は、place の1操作でまとめて受ける
  *
  * ロビーの設定 size：'15'（15×15。既定）・'19'（19×19）
+ * ロビーの設定 swap：'off'（既定）・'on'（黒の最初の1個のあと、白が色を入れ替えられる。入れ替えは操作 swap として記録に残る）
  */
 
 import Game, { PLAYERS, COMMAND_FIELDS } from '../../public/js/game.js';
@@ -21,15 +22,18 @@ export default {
     allowCpu: true,
 
     settings: {
-        defaults: () => ({ size: '15' }),
-        validate: (patch, current) => ({ size: SIZES.includes(Number(patch?.size)) ? String(Number(patch.size)) : current?.size ?? '15' })
+        defaults: () => ({ size: '15', swap: 'off' }),
+        validate: (patch, current) => ({
+            size: SIZES.includes(Number(patch?.size)) ? String(Number(patch.size)) : current?.size ?? '15',
+            swap: ['off', 'on'].includes(patch?.swap) ? patch.swap : current?.swap ?? 'off'
+        })
     },
 
     // 部屋の CPU は「ふつう」で打つ。乱数は使わない
     // 先手の席は beginMatch が決めた firstSeat（毎回ランダム）。席順は変えない
     create: ({ players, settings, firstSeat }) => new Game(
         players.map(p => ({ ...p, cpuLevel: p.isCPU ? 'normal' : null })),
-        { firstSeat: firstSeat ?? 0, size: normalizeSize(settings?.size) }
+        { firstSeat: firstSeat ?? 0, size: normalizeSize(settings?.size), ...(settings?.swap === 'on' ? { swap: true } : {}) }
     ),
 
     // 保存するのは記録だけ。読み込むたびに記録から再現する

@@ -27,14 +27,15 @@ const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&am
 const reduceMotion = () => !Motion.enabled(); // 動きを減らす設定のとき
 
 function loadSettings() {
-    const defaults = { mode: 'cpu', level: 'normal', color: 1, size: 15 };
+    const defaults = { mode: 'cpu', level: 'normal', color: 1, size: 15, swap: false };
     try {
         const saved = loadJson(SETTINGS_KEY, {});
         return {
             mode: ['cpu', 'two'].includes(saved.mode) ? saved.mode : defaults.mode,
             level: normalizeLevel(saved.level ?? defaults.level),
             color: [1, 2].includes(saved.color) ? saved.color : defaults.color,
-            size: normalizeSize(saved.size ?? defaults.size)
+            size: normalizeSize(saved.size ?? defaults.size),
+            swap: typeof saved.swap === 'boolean' ? saved.swap : defaults.swap
         };
     } catch {
         return defaults;
@@ -68,7 +69,10 @@ export default class UI {
             cpuStepDelayMs: 700,
             minPlayers: 2,
             maxPlayers: 2,
-            settings: [{ key: 'size', label: '盤の広さ', options: SIZES.map(v => ({ value: String(v), label: SIZE_NAME[v] })) }],
+            settings: [
+                { key: 'size', label: '盤の広さ', options: SIZES.map(v => ({ value: String(v), label: SIZE_NAME[v] })) },
+                { key: 'swap', label: 'スワップ', options: [{ value: 'off', label: 'なし' }, { value: 'on', label: 'あり' }] }
+            ],
             onStart: (controller) => this.beginGame(controller),
             onUpdate: () => this.onControllerUpdate(),
             onError: (message) => this.onControllerError(message),
@@ -157,12 +161,12 @@ export default class UI {
     }
 
     newGame() {
-        const { mode, level, color, size } = this.settings;
+        const { mode, level, color, size, swap } = this.settings;
         const players = mode === 'two'
             ? [{ name: 'プレイヤー1', isCPU: false }, { name: 'プレイヤー2', isCPU: false }]
             : [{ name: currentUser() || 'あなた', isCPU: false }, { name: 'CPU', isCPU: true, cpuLevel: level }];
         if (mode === 'cpu' && color === 2) players.reverse();
-        this.startGame({ players, options: { startedAt: Date.now(), size } });
+        this.startGame({ players, options: { startedAt: Date.now(), size, ...(swap ? { swap: true } : {}) } });
     }
 
     stopGame() {
@@ -187,6 +191,14 @@ export default class UI {
         pick('#cpu-level', 'level');
         pick('#color', 'color', Number);
         pick('#size', 'size', Number);
+        $('#swap').addEventListener('click', (event) => {
+            if (!event.target.closest('button')) return;
+            this.settings.swap = !this.settings.swap;
+            saveSettings(this.settings);
+            music.play('select');
+            this.renderSetup();
+        });
+        $('#swap-now').addEventListener('click', () => this.swapNow());
         $('#start').addEventListener('click', () => this.newGame());
         $('#resume').addEventListener('click', () => {
             const saved = loadSavedGame();
@@ -263,6 +275,15 @@ export default class UI {
         this.controller?.send({ type: 'place', sqs });
     }
 
+    // 色を入れ替える（スワップ）
+    swapNow() {
+        const v = this.view;
+        if (!this.myTurn() || !v.canSwap) return;
+        this.pending = -1;
+        this.hintCmd = null;
+        this.controller?.send({ type: 'swap' });
+    }
+
     cancelPending() {
         if (this.pending < 0) return;
         this.pending = -1;
@@ -285,12 +306,13 @@ export default class UI {
     // ---- タイトル・遊び方 ----
 
     renderSetup() {
-        const { mode, level, color, size } = this.settings;
+        const { mode, level, color, size, swap } = this.settings;
         const mark = (selector, value) => document.querySelectorAll(`${selector} button`).forEach(b => b.setAttribute('aria-checked', String(b.dataset.value === String(value))));
         mark('#mode', mode);
         mark('#cpu-level', level);
         mark('#color', color);
         mark('#size', size);
+        $('#swap button').setAttribute('aria-checked', String(swap));
         document.querySelectorAll('.cpu-only').forEach(el => el.classList.toggle('off', mode !== 'cpu'));
     }
 
@@ -320,6 +342,10 @@ export default class UI {
             ${pic('four')}
             <h3>操作</h3>
             <p>空いている交点を押すと、1個目が半透明で置かれます。もう一度同じ場所を押すか、「1個目を取り消す」を押すと、取り消せます。別の交点を押して2個目を置くと、2個がまとめて確定します（最初の黒の1個は、押すとすぐ確定します）。直前の手の石には金の輪が、勝ちの並びには太い金の輪が付きます。上の帯の矢印で1手戻せます（待った。CPU 戦では、あなたの手とそのあとの CPU の手を戻します）。電球は、おすすめの2個を教えます。CPU 戦では、黒と白のどちらを持つかを選べます。</p>
+            <h3 data-tab="スワップ">スワップ</h3>
+            <p>タイトル画面（オンラインはロビー）で「スワップ」を入れると、黒（先手）の最初の1個のあとに、白は<strong>そのまま2個置くか、「色を入れ替える」</strong>かを選べます。</p>
+            <p>入れ替えると、盤の石はそのままで、2人の色だけが入れ替わります。最初の黒の石を持つ人が黒になり、最初に打った人が白になって、次に2個置きます。先手が中央に置くと有利すぎるので、先手は強すぎない最初の1個を置くことになります。入れ替えられるのは、最初の1個のあと1回だけです。</p>
+            <p>CPU は、後手のとき最初の黒の石が中央に近ければ入れ替えます。先手のときは、中央を避けて置きます。</p>
             <h3>CPU の強さ</h3>
             <p>やさしい・ふつう・つよい の3つ。やさしいはほとんど思いつきで置きます。ふつうは、自分の石の伸びと相手の並びのふさぎを見て置きます。つよいは、相手の返しまで先を読みます。</p>`;
     }
@@ -373,13 +399,16 @@ export default class UI {
         if (view.over) text = '';
         else if (view.myTurn) {
             const who = this.hotseat(view) ? `${this.nameOf(view.current)}：` : '';
-            if (view.need === 1) text = `${who}最初の1個を置きます`;
+            if (view.canSwap && this.pending < 0) text = `${who}2個置くか、「色を入れ替える」を選べます`;
+            else if (view.need === 1) text = `${who}最初の1個を置きます`;
             else if (this.pending >= 0) text = `${who}2個目を置きます`;
             else text = `${who}石を2個置きます（1個目）`;
         } else text = view.players[view.current].isCPU ? 'CPU が考えています' : `${this.nameOf(view.current)}の番です`;
         $('#status').textContent = text;
         // 1個目を取り消すボタンは、置きかけのときだけ出す
         $('#cancel-pending').hidden = !(view.myTurn && this.pending >= 0);
+        // 色を入れ替えるボタンは、スワップで、黒の最初の1個の直後の白の番だけ出す
+        $('#swap-now').hidden = !(view.myTurn && view.canSwap);
     }
 
     renderBoard(view) {
@@ -410,6 +439,10 @@ export default class UI {
         this.lastSeq = top || this.lastSeq;
         if (!prev || !fresh.length) return;
         const move = [...fresh].reverse().find(e => e.type === 'place');
+        if (!move && fresh.some(e => e.type === 'swap')) {
+            this.toast('色を入れ替えました');
+            music.play('select');
+        }
         // 音：自分の手は「置く」、CPU の手のあとは自分の番（2人で遊ぶときは、どちらの手も自分の手）。終わったら勝ち負け
         const twoPlayers = this.hotseat(view);
         const ending = view.over && !prev.over;
@@ -457,6 +490,10 @@ export default class UI {
     showHint() {
         const command = this.myTurn() ? this.controller?.hint() : null;
         if (!command) return this.toast('いまはあなたの番ではありません');
+        if (command.type === 'swap') {
+            music.play('select');
+            return this.toast('色を入れ替えるのがおすすめです');
+        }
         this.hintCmd = command;
         music.play('select');
         this.render();

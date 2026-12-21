@@ -7,6 +7,8 @@
  * - ふつう：1手読み（自分の2個の置き方を、評価で比べる）に、迷いを足す。勝てるときと、相手の「勝てる窓」をふさぐことは必ず守る
  * - つよい：自分・相手・自分の3手を、節 2万まで読む。迷いなし
  * 最初の1個は、黒は盤の中央（やさしいは、中央のまわりの無作為）
+ * スワップ（view.swap）：後手のとき、黒の最初の1個が中央に近ければ（中央から盤の幅の1/5以内）色を入れ替える。
+ *   先手のときは、中央を避けて斜めにずらした点に置く
  */
 
 import { createRandom } from './random.js';
@@ -29,6 +31,19 @@ const cpuRandom = (view) => {
     view.board.forEach((s, i) => { if (s) seed = Math.imul(seed ^ (s * 67 + i), 0x165667B1); });
     return createRandom(seed >>> 0);
 };
+
+// スワップで、黒の最初の1個が中央に近い（黒が有利そうな）か
+export function isStrongOpening(sq, n) {
+    const center = centerOf(n);
+    return Math.max(Math.abs(rowOf(sq, n) - rowOf(center, n)), Math.abs(colOf(sq, n) - colOf(center, n))) <= Math.floor(n / 5);
+}
+
+// スワップのとき、先手の CPU が置く最初の1個（中央から斜めに、有利と見なす範囲のすぐ外）
+export function swapOpening(n) {
+    const center = centerOf(n);
+    const d = Math.floor(n / 5) + 1;
+    return cellOf(rowOf(center, n) + d, colOf(center, n) + d, n);
+}
 
 export const isCpuTurn = (game) => !game.isOver() && game.players[game.current]?.isCPU;
 
@@ -93,6 +108,8 @@ export function chooseStones(view, level = 'normal') {
 }
 
 export function decide(view, level = 'normal') {
+    if (view.canSwap && view.lastMove?.sqs?.length && isStrongOpening(view.lastMove.sqs[0], view.size)) return { type: 'swap' };
+    if (view.swap && view.need === 1 && !view.board.some(v => v !== 0)) return { type: 'place', sqs: [swapOpening(view.size)] };
     const sqs = chooseStones(view, level);
     return sqs ? { type: 'place', sqs: [...sqs] } : null;
 }

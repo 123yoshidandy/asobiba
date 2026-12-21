@@ -18,6 +18,11 @@ export function createGameView(game, seat, { since = 0 } = {}) {
         // 今の手番で置く石の数（最初の1回は1個、そのあとは2個）
         need: game.need(),
         pieces: game.pieces(),
+        // スワップ：有効か、いま入れ替えを選べるか、入れ替えたか（入れ替えたときの手番の数も）
+        swap: Boolean(game.options.swap),
+        canSwap: game.canSwap(),
+        swapped: game.swapped,
+        swapAt: game.swapAt,
         myTurn,
         lastMove: game.lastMove ? structuredClone(game.lastMove) : null,
         winner: game.winner,

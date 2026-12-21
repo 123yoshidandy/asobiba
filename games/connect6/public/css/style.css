@@ -117,6 +117,7 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 #title-art .c6board { width: min(240px, 58vw, 30dvh); height: auto; }
 .logo { margin: 6px 0 0; color: var(--gold); font-weight: 800; font-size: 34px; letter-spacing: .06em; text-indent: .06em; white-space: nowrap; text-shadow: 0 3px 0 rgba(0, 0, 0, .5); }
 .subtitle { margin: -2px 0 8px; color: var(--muted); font-size: 15px; letter-spacing: .12em; text-indent: .12em; }
+.switches { display: flex; justify-content: center; align-items: center; gap: 10px; }
 .setup { display: flex; flex-direction: column; align-items: center; gap: 10px; }
 .setup .off { visibility: hidden; }
 .setup .buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 4px; }

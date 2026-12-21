@@ -5,6 +5,11 @@
  *
  * ルールは rules.js の冒頭に書いた。1回の手番で置く石をまとめて1つの操作（place：sqs に石のマスの並び）として受ける
  * （最初の1回は1個、そのあとは2個。1個目を置いて取り消す操作は、画面が持つだけで、ここには届かない）
+ *
+ * スワップ（options.swap。ふつうは記録に入れない）
+ * - 黒の最初の1個のあと、白の席の人は、そのまま2個置くか、swap（色を入れ替える）かを選べる（操作 swap。最初の1個のあと1回だけ）
+ * - 入れ替えると、盤の石はそのまま、2人の色（黒の席 firstSeat）が入れ替わる。黒になるのは入れ替えた人で、最初に打った人が白として次に2個置く
+ *   （手番の数 turnNo は進まない）
  */
 
 import { FIRST, SIDE_NAME, sideOfSeat, normalizeSize, startBoard, stonesToPlace, countEmpty, winLineThrough, countPieces, coordName } from './rules.js';
@@ -13,17 +18,20 @@ export const PLAYERS = 2;
 const MAX_LOGS = 500;
 const MAX_EVENTS = 150;
 
-export const COMMAND_FIELDS = { place: ['sqs'] };
+export const COMMAND_FIELDS = { place: ['sqs'], swap: [] };
 
 export default class Game {
     // players: [{ name, isCPU, cpuLevel }]（黒の席は options.firstSeat、既定は席0。options.size：盤の一辺 15 か 19）
     constructor(players, options = {}) {
         if (players.length !== PLAYERS) throw new Error('2人で遊びます');
-        this.options = { ...options, size: normalizeSize(options.size) };
+        const { swap, ...rest } = options;
+        this.options = { ...rest, size: normalizeSize(options.size), ...(swap === true ? { swap: true } : {}) };
         this.n = this.options.size;
         this.players = players.map((p, id) => ({ id, name: String(p.name ?? `プレイヤー${id + 1}`), isCPU: !!p.isCPU, cpuLevel: p.cpuLevel ?? null }));
         this.board = startBoard(this.n);
-        this.firstSeat = options.firstSeat === 1 ? 1 : 0;
+        this.firstSeat = options.firstSeat === 1 ? 1 : 0;     // 黒の席（スワップで入れ替わる）
+        this.swapped = false;       // スワップで色を入れ替えたか
+        this.swapAt = null;         // 入れ替えたときの手番の数
         this.current = this.firstSeat;
         this.turnNo = 0;            // 受け付けた手番の数（最初の1個も1回と数える）
         this.empties = this.n * this.n;
@@ -45,6 +53,11 @@ export default class Game {
 
     isOver() {
         return this.phase === 'end';
+    }
+
+    // いま色を入れ替えられるか（スワップが有効で、黒の最初の1個の直後。入れ替えられるのは手番の白の席）
+    canSwap() {
+        return Boolean(this.options.swap) && !this.isOver() && this.turnNo === 1 && !this.swapped;
     }
 
     actors() {
@@ -71,6 +84,12 @@ export default class Game {
         if (this.isOver()) return this.fail('ゲームは終わっています');
         if (!this.actors().includes(playerId)) return this.fail('今はあなたの番ではありません');
         if (!command || typeof command !== 'object') return this.fail('操作が正しくありません');
+        if (command.type === 'swap') {
+            if (!this.canSwap()) return this.fail('色の入れ替えはできません');
+            this.swap(playerId);
+            this.commands.push({ playerId, command: { type: 'swap' } });
+            return true;
+        }
         if (command.type !== 'place') return this.fail('操作が正しくありません');
         const { sqs } = command;
         const need = this.need();
@@ -82,6 +101,16 @@ export default class Game {
         this.place(playerId, [...sqs]);
         this.commands.push({ playerId, command: { type: 'place', sqs: [...sqs] } });
         return true;
+    }
+
+    // 色を入れ替える。盤の石はそのまま、黒の席が入れ替わり、最初に打った人が次に（白で）2個置く
+    swap(seat) {
+        this.firstSeat = 1 - this.firstSeat;
+        this.swapped = true;
+        this.swapAt = this.turnNo;
+        this.current = 1 - seat;
+        this.log('色を入れ替えました（石はそのまま。最初の黒の石を持つ人が、黒になります）');
+        this.pushEvent({ type: 'swap', seat });
     }
 
     place(seat, sqs) {

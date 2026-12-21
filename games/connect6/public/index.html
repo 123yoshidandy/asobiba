@@ -46,9 +46,13 @@
                     <button type="button" role="radio" data-value="1"><svg class="piece-art" viewBox="0 0 100 100" aria-hidden="true"><use href="#d-p1"/></svg>黒（先）</button>
                     <button type="button" role="radio" data-value="2"><svg class="piece-art" viewBox="0 0 100 100" aria-hidden="true"><use href="#d-p2"/></svg>白（後）</button>
                 </div>
-                <div id="size" class="segmented" role="radiogroup" aria-label="盤の広さ">
-                    <button type="button" role="radio" data-value="15">15×15</button>
-                    <button type="button" role="radio" data-value="19">19×19</button>
+                <!-- 盤の広さと、スワップ（黒の最初の1個のあと、白が色を入れ替えられる。ON/OFF） -->
+                <div class="switches">
+                    <div id="size" class="segmented" role="radiogroup" aria-label="盤の広さ">
+                        <button type="button" role="radio" data-value="15">15×15</button>
+                        <button type="button" role="radio" data-value="19">19×19</button>
+                    </div>
+                    <div id="swap" class="segmented"><button type="button" role="switch" aria-checked="false" aria-label="スワップ（先手の最初の1個のあと、後手が色を入れ替えられる）">スワップ</button></div>
                 </div>
                 <div class="buttons">
                     <button id="start" class="btn primary">ゲーム開始</button>
@@ -73,7 +77,7 @@
             <div class="play-area">
                 <div class="side">
                     <div id="players" class="players"></div>
-                    <div class="status-row"><p id="status" class="status" role="status" aria-live="polite"></p><button type="button" id="cancel-pending" class="mini-btn" hidden>1個目を取り消す</button></div>
+                    <div class="status-row"><p id="status" class="status" role="status" aria-live="polite"></p><button type="button" id="cancel-pending" class="mini-btn" hidden>1個目を取り消す</button><button type="button" id="swap-now" class="mini-btn" hidden>色を入れ替える</button></div>
                 </div>
                 <div id="board" class="board"></div>
             </div>
