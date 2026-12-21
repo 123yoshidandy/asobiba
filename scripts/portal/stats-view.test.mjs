@@ -2,7 +2,7 @@
 // 使い方: node --test scripts/portal/stats-view.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { winLossText, cardBadgeText, sortedGames, statsHtml, onlineHtml, onlineUrl, onlineGameChoices } from './stats-view.js';
+import { winLossText, cardBadgeText, sortedGames, statsHtml, onlineHtml, onlineUrl, onlineGameChoices, onlineMineHtml } from './stats-view.js';
 
 const part = (plays = 0, wins = 0, losses = 0, draws = 0) => ({ plays, wins, losses, draws });
 const game = (overrides) => ({ online: part(), offline: part(), legacy: null, plays: 0, wins: 0, losses: 0, draws: 0, vs: [], ...overrides });
@@ -70,4 +70,19 @@ test('オンラインのゲームの選び：記録があれば遊んだもの�
     assert.deepEqual(onlineGameChoices(record, names), [{ game: 'b', label: 'ばなな（5回）' }, { game: 'a', label: 'いろは（2回）' }]);
     assert.deepEqual(onlineGameChoices({ games: {} }, names), []);
     assert.deepEqual(onlineGameChoices(null, names).map((c) => c.game), ['c', 'a', 'b']);
+});
+
+test('オンライン：自分のゲームごとの成績を回数の多い順に出す。オンラインで遊んでいなければ空', () => {
+    const record = { games: {
+        a: game({ plays: 3, online: part(1, 1) }),
+        b: game({ plays: 4, online: part(3, 1, 1, 1) }),
+        c: game({ plays: 2, offline: part(2, 2) })
+    } };
+    const html = onlineMineHtml(record, { a: 'あ', b: '<い>', c: 'う' });
+    assert.match(html, /<い>|&lt;い&gt;/);
+    assert.ok(html.indexOf('&lt;い&gt;') < html.indexOf('>あ<'), '回数の多い順');
+    assert.match(html, /<td>3<\/td><td>1<\/td><td>1<\/td><td>1<\/td>/);
+    assert.doesNotMatch(html, /う/);
+    assert.equal(onlineMineHtml({ games: { c: game({ plays: 2, offline: part(2, 2) }) } }), '');
+    assert.equal(onlineMineHtml(null), '');
 });

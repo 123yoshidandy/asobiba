@@ -100,3 +100,17 @@ export function onlineHtml(data, { me = '', gameName = '' } = {}) {
         + '<table class="stats-table rank-table"><thead><tr><th scope="col">順位</th><th scope="col">名前</th><th scope="col">勝ち</th><th scope="col">負け</th><th scope="col">引分</th><th scope="col">回数</th></tr></thead>'
         + `<tbody>${rows}</tbody></table>${partial}`;
 }
+
+// 順位の表の下：ログインしている人自身の、ゲームごとのオンラインの成績（回数の多い順）。記録がない・オンラインで遊んでいなければ空
+export function onlineMineHtml(record, names = {}) {
+    const games = sortedGames(record, names)
+        .map((g) => ({ ...g, ...(g.online ?? { plays: 0, wins: 0, losses: 0, draws: 0 }) }))
+        .filter((g) => g.plays > 0)
+        .sort((a, b) => b.plays - a.plays || a.name.localeCompare(b.name, 'ja'));
+    if (games.length === 0) return '';
+    const rows = games.map((g) => `<tr><th scope="row"><a href="${encodeURIComponent(g.game)}/">${escapeHtml(g.name)}</a></th>`
+        + `<td>${g.plays}</td><td>${g.wins}</td><td>${g.losses}</td><td>${g.draws}</td></tr>`).join('');
+    return '<h3 class="stats-sub">あなたのゲームごとの成績（オンライン）</h3>'
+        + '<table class="stats-table"><thead><tr><th scope="col">ゲーム</th><th scope="col">回数</th><th scope="col">勝ち</th><th scope="col">負け</th><th scope="col">引分</th></tr></thead>'
+        + `<tbody>${rows}</tbody></table>`;
+}

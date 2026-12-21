@@ -2,7 +2,7 @@
 // 右上：ログイン前は「ログイン」（押すと名前の入力のダイアログ）、ログイン後は「記録」（幅があれば名前も）
 // user-stats.js は netplay-kit の画面側の部品の写し（build-site.mjs が _site/portal/ に置く）。ログインの名前はロビーと同じ
 import { currentUser, login, logout, fetchStats, flushResults, pendingResults, resolveStatsUrl } from './user-stats.js';
-import { cardBadgeText, fetchOnline, onlineGameChoices, onlineHtml, statsHtml } from './stats-view.js';
+import { cardBadgeText, fetchOnline, onlineGameChoices, onlineHtml, onlineMineHtml, statsHtml } from './stats-view.js';
 import { gameCards, gameNames } from './cards.js';
 
 const $ = (id) => document.getElementById(id);
@@ -67,7 +67,7 @@ const loadOnline = async () => {
     const game = onlineGame.value;
     const data = await fetchOnline(fetchImpl, url, { game });
     if (mine !== onlineToken) return;
-    onlineList.innerHTML = data ? onlineHtml(data, { me: currentUser(), gameName: game ? names[game] ?? game : '' }) : '<p class="stats-empty">順位を読み込めませんでした</p>';
+    onlineList.innerHTML = data ? onlineHtml(data, { me: currentUser(), gameName: game ? names[game] ?? game : '' }) + (currentUser() ? onlineMineHtml(record, names) : '') : '<p class="stats-empty">順位を読み込めませんでした</p>';
 };
 
 // ゲームの選び：ログインしていて記録があれば、遊んだことのあるゲームだけを回数の多い順に。そうでなければ、すべてを名前の順に（#152）
