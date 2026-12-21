@@ -525,6 +525,8 @@ export default class GameScreen {
     infoHtml(player) {
         // オンラインで接続が切れているプレイヤーは、名前の横に「切断中」
         const offline = this.disconnected?.has(player.id) ? '<span class="info-offline">切断中</span>' : '';
+        // VSTARパワーは、対戦中に1回だけ。使ったら、名前の横に「VSTARパワー使用済み」
+        const vstar = player.vstarUsed ? '<span class="info-vstar">VSTARパワー使用済み</span>' : '';
         // 山札・トラッシュは、小さなカードの山で描く（山札は裏、トラッシュはいちばん上のカード）
         const pile = (kind, label, card, count, { attr = '', countClass = '' } = {}) => {
             const tag = attr ? 'button' : 'div';
@@ -534,7 +536,7 @@ export default class GameScreen {
         };
         const top = player.discard.at(-1);
         // 1対1なので、名前（あなた・CPU など）は出さない。上下の位置で、どちらの山かは分かる
-        return `<div class="info-name"><span class="info-hand">手札 ${player.handCount}</span>${offline}</div>
+        return `<div class="info-name"><span class="info-hand">手札 ${player.handCount}</span>${vstar}${offline}</div>
             <div class="piles">
                 ${pile('deck', '山札', cardBack(), player.deckCount, { countClass: player.deckCount <= 5 ? 'deck-low' : '' })}
                 ${pile('discard', 'トラッシュ', top ? cardFace(top.id) : '', player.discard.length, { attr: 'data-discard' })}

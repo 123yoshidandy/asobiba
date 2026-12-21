@@ -6,6 +6,7 @@
  */
 
 import { TYPE_NAMES } from './card-data.js';
+import { EXTRA_MARKS, STANDARD_MARKS } from './regulation.js';
 
 const TYPES = ['grass', 'fire', 'water', 'lightning', 'psychic', 'fighting', 'darkness', 'metal', 'dragon', 'colorless'];
 const typeOptions = (key, list = TYPES) => [
@@ -17,7 +18,7 @@ const hpRange = (min, max) => ({
     label: max ? `${min}〜${max}` : `${min}〜`,
     test: card => card.hp >= min && (max === undefined || card.hp <= max)
 });
-const MARKS = ['H', 'I', 'J'];
+const MARKS = [...EXTRA_MARKS, ...STANDARD_MARKS];
 // withNone：マークのないカード（基本エネルギー）がある種類だけ「なし」を出す
 const markGroup = (withNone = false) => ({
     id: 'mark',
@@ -64,6 +65,10 @@ export const FILTER_GROUPS = {
             options: [
                 { id: 'ex', label: 'ポケモンex', test: card => card.rule === 'ex' },
                 { id: 'mega', label: 'メガシンカex', test: card => card.rule === 'mega' },
+                { id: 'v', label: 'ポケモンV', test: card => card.rule === 'v' },
+                { id: 'vmax', label: 'VMAX', test: card => card.rule === 'vmax' },
+                { id: 'vstar', label: 'VSTAR', test: card => card.rule === 'vstar' },
+                { id: 'radiant', label: 'かがやく', test: card => card.rule === 'radiant' },
                 { id: 'tera', label: 'テラスタル', test: card => Boolean(card.tera) },
                 { id: 'none', label: 'ルールなし', test: card => !card.rule }
             ]

@@ -19,7 +19,7 @@ const TYPE_PATTERN = '(草|炎|水|雷|超|闘|悪|鋼|ドラゴン|無色|\\[[G
 const CONDITIONS = { どく: 'poisoned', やけど: 'burned', マヒ: 'paralyzed', ねむり: 'asleep', こんらん: 'confused' };
 
 // 文の注意書き（効果は変わらないもの）
-const REMINDERS = [/\[ベンチは弱点・抵抗力を計算しない。\]/g, /\[バトル場に出すポケモンは相手が選ぶ。\]/g];
+const REMINDERS = [/\[ベンチは弱点・抵抗力を計算しない。\]/g, /\[バトル場に出すポケモンは相手が選ぶ。\]/g, /\[対戦中、自分はVSTARパワーを1回しか使えない。\]/g];
 
 const before = (run, expected) => ({ phase: 'before', run, expected });
 const after = run => ({ phase: 'after', run });
@@ -28,6 +28,10 @@ const noop = () => ({ phase: 'after', run: () => {} });
 // ===== 効果の道具 =====
 
 const isEx = card => card.rule === 'ex' || card.rule === 'mega';
+// 「ポケモンV」はV・VMAX・VSTAR（V-UNION もふくむが、データにはない）。「ポケモンex・V」は、ex と V の両方
+const isV = card => card.rule === 'v' || card.rule === 'vmax' || card.rule === 'vstar';
+const isExV = card => isEx(card) || isV(card);
+const V_FILTERS = { ポケモンV: isV, ポケモンVMAX: card => card.rule === 'vmax', ポケモンVSTAR: card => card.rule === 'vstar' };
 const counters = pokemon => Math.floor(pokemon.damage / 10);
 const energyCount = (game, pokemon, type) => pokemon.energies.filter(inst => !type || game.cardOf(inst).energyType === type).length;
 
@@ -123,6 +127,8 @@ function searchFilter(text) {
     }
     const typedEnergy = word.match(new RegExp(`^基本${TYPE_PATTERN}エネルギー$`));
     if (typedEnergy) return card => card.kind === 'energy' && card.basic && card.energyType === TYPE_WORDS[typedEnergy[1]];
+    const typedAnyEnergy = word.match(new RegExp(`^${TYPE_PATTERN}エネルギー$`));
+    if (typedAnyEnergy) return card => card.kind === 'energy' && card.basic && card.energyType === TYPE_WORDS[typedAnyEnergy[1]];
     const typedPokemon = word.match(new RegExp(`^${TYPE_PATTERN}ポケモン$`));
     if (typedPokemon) return card => card.kind === 'pokemon' && card.type === TYPE_WORDS[typedPokemon[1]];
     return {
@@ -173,7 +179,18 @@ function counter(phrase) {
         [/^相手のバトルポケモンが受けている特殊状態の数$/, ctx => (ctx.defender
             ? ['asleep', 'paralyzed', 'confused', 'poisoned', 'burned'].filter(condition => ctx.game.hasCondition(ctx.defender, condition)).length : 0)],
         [/^おたがいのバトルポケモンについているエネルギーの数$/, ctx => ctx.attacker.energies.length + (ctx.defender?.energies.length ?? 0)],
-        [/^相手の場の「ポケモンex・V」の数$/, ctx => ctx.game.inPlay(ctx.opponent).filter(pk => isEx(ctx.game.topCard(pk))).length],
+        [/^相手の場の「ポケモンex・V」の数$/, ctx => ctx.game.inPlay(ctx.opponent).filter(pk => isExV(ctx.game.topCard(pk))).length],
+        [/^相手の場の「(ポケモンV|ポケモンVMAX|ポケモンVSTAR)」の数$/, (ctx, m) => ctx.game.inPlay(ctx.opponent).filter(pk => V_FILTERS[m[1]](ctx.game.topCard(pk))).length],
+        [new RegExp(`^自分の場のポケモンについている${TYPE_PATTERN}エネルギーの数$`), (ctx, m) => ctx.game.inPlay(ctx.player).reduce((sum, pk) => sum + energyCount(ctx.game, pk, TYPE_WORDS[m[1]]), 0)],
+        [/^自分の場のポケモンについているエネルギーの数$/, ctx => ctx.game.inPlay(ctx.player).reduce((sum, pk) => sum + pk.energies.length, 0)],
+        [/^相手の場のポケモンについているエネルギーの数$/, ctx => ctx.game.inPlay(ctx.opponent).reduce((sum, pk) => sum + pk.energies.length, 0)],
+        [/^自分の場のダメカンがのっているポケモンの数$/, ctx => ctx.game.inPlay(ctx.player).filter(pk => pk.damage > 0).length],
+        [/^自分のトラッシュにあるポケモンの枚数$/, ctx => ctx.player.discard.filter(inst => ctx.game.cardOf(inst).kind === 'pokemon').length],
+        [/^相手の場の特性を持つポケモンの数$/, ctx => ctx.game.inPlay(ctx.opponent).filter(pk => ctx.game.topCard(pk).ability && !ctx.game.abilitySuppressed(pk)).length],
+        [/^自分のベンチポケモンのタイプの数$/, ctx => new Set(ctx.player.bench.map(pk => ctx.game.topCard(pk).type)).size],
+        [/^このポケモンが受けている特殊状態の数$/, ctx => ['asleep', 'paralyzed', 'confused', 'poisoned', 'burned'].filter(condition => ctx.game.hasCondition(ctx.attacker, condition)).length],
+        [/^このポケモンについている基本エネルギーのタイプの数$/, ctx => new Set(ctx.attacker.energies.map(inst => ctx.game.cardOf(inst)).filter(card => card.basic).map(card => card.energyType)).size],
+        [/^相手の場の「ポケモンV」の数ぶん$/, ctx => ctx.game.inPlay(ctx.opponent).filter(pk => isV(ctx.game.topCard(pk))).length],
         [/^自分の場の([12])進化ポケモンの数$/, (ctx, m) => ctx.game.inPlay(ctx.player).filter(pk => ctx.game.topCard(pk).stage === Number(m[1])).length],
         [/^自分のベンチの([12])進化ポケモンの数$/, (ctx, m) => ctx.player.bench.filter(pk => ctx.game.topCard(pk).stage === Number(m[1])).length],
         [/^自分の場の、ワザ「(.+)」を持つポケモンの数$/, (ctx, m) => ctx.game.inPlay(ctx.player).filter(pk => ctx.game.topCard(pk).attacks.some(attack => attack.name === m[1])).length]
@@ -188,8 +205,11 @@ function counter(phrase) {
 // 「〜なら」の条件
 function condition(phrase) {
     const table = [
-        // スタンダードに「ポケモンV」はいないので、「ポケモンex・V」は「ポケモンex」と同じ
-        [/^相手のバトルポケモンが「ポケモンex(・V)?」$/, ctx => Boolean(ctx.defender) && isEx(ctx.game.topCard(ctx.defender))],
+        [/^相手のバトルポケモンが「ポケモンex(・V)?」$/, (ctx, m) => Boolean(ctx.defender) && (m[1] ? isExV : isEx)(ctx.game.topCard(ctx.defender))],
+        [/^相手のバトルポケモンが「(ポケモンV|ポケモンVMAX|ポケモンVSTAR)」$/, (ctx, m) => Boolean(ctx.defender) && V_FILTERS[m[1]](ctx.game.topCard(ctx.defender))],
+        [/^この番、このポケモンがベンチからバトル場に出ていた$/, ctx => ctx.attacker.movedToActiveTurn === ctx.game.turn],
+        [/^このポケモンにダメカンが(\d+)個以上のっている$/, (ctx, m) => ctx.attacker.damage >= Number(m[1]) * 10],
+        [/^自分の手札と相手の手札が同じ枚数$/, ctx => ctx.player.hand.length === ctx.opponent.hand.length],
         [/^このポケモンに「ポケモンのどうぐ」がついている$/, ctx => Boolean(ctx.attacker.tool)],
         [/^このポケモンに特殊エネルギーがついている$/, ctx => ctx.attacker.energies.some(inst => !ctx.game.cardOf(inst).basic)],
         [/^このポケモンに「(.+)」がついている$/, (ctx, m) => ctx.attacker.energies.some(inst => ctx.game.cardName(inst) === m[1])
@@ -477,7 +497,7 @@ rule(/^相手のバトルポケモンについている特殊エネルギーを(
 }));
 rule(/^相手の山札を上から(\d+)枚トラッシュする$/, m => after(ctx => ctx.game.millDeck(ctx.opponent, Number(m[1]))));
 rule(/^相手のベンチポケモン(\d+)匹にも、(\d+)ダメージ$/, m => after(ctx => damageChosen(ctx, ctx.opponent.bench, Number(m[1]), Number(m[2]))));
-rule(/^相手のベンチポケモン(\d+)匹に、(\d+)ダメージ$/, m => after(ctx => damageChosen(ctx, ctx.opponent.bench, Number(m[1]), Number(m[2]))));
+rule(/^相手のベンチポケモン(\d+)匹に、(それぞれ)?(\d+)ダメージ$/, m => after(ctx => damageChosen(ctx, ctx.opponent.bench, Number(m[1]), Number(m[3]))));
 rule(/^相手のベンチポケモン全員にも、それぞれ(\d+)ダメージ$/, m => after(ctx => ctx.opponent.bench.forEach(pk => ctx.game.dealAttackDamage(ctx, pk, Number(m[1])))));
 rule(/^相手のポケモン(\d+)匹に、(それぞれ)?(\d+)ダメージ$/, m => after(ctx => damageChosen(ctx, ctx.game.inPlay(ctx.opponent), Number(m[1]), Number(m[3]))));
 rule(/^相手のポケモン全員に、それぞれ(\d+)ダメージ$/, m => after(ctx => ctx.game.inPlay(ctx.opponent).forEach(pk => ctx.game.dealAttackDamage(ctx, pk, Number(m[1])))));
@@ -641,7 +661,7 @@ rule(/^(のぞむなら、)?自分の山札から(.+?)を(\d+)枚(まで)?選び
         onSelected: found => ctx.game.addToHand(ctx.player, found, { reveal: Boolean(m[5]) })
     }));
 });
-rule(/^自分の山札から(.+?)を(\d+)枚(まで)?選び、(このポケモン|自分のポケモン|ベンチポケモン)に(好きなように)?つける$/, m => {
+rule(/^自分の山札から(.+?)を(\d+)枚(まで)?選び、(このポケモン|自分のポケモン|ベンチポケモン|自分の「ポケモンV」)に(好きなように)?つける$/, m => {
     const filter = searchFilter(m[1]);
     if (!filter) return null;
     const max = Number(m[2]);
@@ -659,7 +679,8 @@ rule(/^自分の山札から(.+?)を(\d+)枚(まで)?選び、(このポケモ�
                     found.forEach(inst => game.attachFromOutside(attacker, inst));
                     return;
                 }
-                game.attachAnyWay(player, found, pk => where !== 'ベンチポケモン' || pk !== player.active, 'attach-energy-target');
+                if (where === '自分の「ポケモンV」') game.attachAnyWay(player, found, pk => isV(game.topCard(pk)), 'attach-energy-target');
+                else game.attachAnyWay(player, found, pk => where !== 'ベンチポケモン' || pk !== player.active, 'attach-energy-target');
             }
         });
     });
@@ -714,7 +735,11 @@ rule(/^このポケモンに(\d+)ダメージ$/, m => after(ctx => ctx.game.putD
 rule(/^相手のベンチポケモン全員に、それぞれ(\d+)ダメージ$/, m => after(ctx => ctx.opponent.bench.forEach(pk => ctx.game.dealAttackDamage(ctx, pk, Number(m[1])))));
 rule(/^相手のベンチポケモン(\d+)匹にも、それぞれ(\d+)ダメージ$/, m => after(ctx => damageChosen(ctx, ctx.opponent.bench, Number(m[1]), Number(m[2]))));
 rule(/^相手の「ポケモンex(・V)?」全員に、それぞれ(\d+)ダメージ$/, m => after(ctx =>
-    ctx.game.inPlay(ctx.opponent).filter(pk => isEx(ctx.game.topCard(pk))).forEach(pk => ctx.game.dealAttackDamage(ctx, pk, Number(m[2])))));
+    ctx.game.inPlay(ctx.opponent).filter(pk => (m[1] ? isExV : isEx)(ctx.game.topCard(pk))).forEach(pk => ctx.game.dealAttackDamage(ctx, pk, Number(m[2])))));
+rule(/^相手の「(ポケモンV|ポケモンVMAX|ポケモンVSTAR)」全員に、それぞれ(\d+)ダメージ$/, m => after(ctx =>
+    ctx.game.inPlay(ctx.opponent).filter(pk => V_FILTERS[m[1]](ctx.game.topCard(pk))).forEach(pk => ctx.game.dealAttackDamage(ctx, pk, Number(m[2])))));
+rule(/^相手のベンチの「(ポケモンV|ポケモンVMAX|ポケモンVSTAR)」(\d+)匹にも、(\d+)ダメージ$/, m => after(ctx =>
+    damageChosen(ctx, ctx.opponent.bench.filter(pk => V_FILTERS[m[1]](ctx.game.topCard(pk))), Number(m[2]), Number(m[3]))));
 rule(/^相手のバトルポケモンにダメカンがのっているなら、このワザのダメージは「(\d+)」になる$/, m => {
     const value = (ctx, damage) => (ctx.defender?.damage > 0 ? Number(m[1]) : damage);
     return before(ctx => { ctx.damage = value(ctx, ctx.damage); }, value);
@@ -890,6 +915,130 @@ rule(/^相手のベンチポケモンを(\d+)匹選び、そのポケモンと�
     });
 }));
 
+// --- ポケモンV で多い文 ---
+rule(/^自分の手札が(\d+)枚になるように、山札を引く$/, m => after(ctx => {
+    const count = Number(m[1]) - ctx.player.hand.length;
+    if (count > 0) ctx.game.draw(ctx.player, count);
+}));
+rule(/^このポケモンの特殊状態をすべて回復する$/, () => after(ctx => ctx.game.clearConditions(ctx.attacker)));
+rule(/^おたがいのバトルポケモンを、それぞれねむりにする$/, () => after(ctx => {
+    ctx.game.addCondition(ctx.attacker, 'asleep');
+    if (canAffect(ctx, ctx.defender, 'condition')) ctx.game.addCondition(ctx.defender, 'asleep');
+}));
+rule(/^次の相手の番、このワザを受けた(たねポケモン|進化ポケモン)は、ワザが使えない$/, m => after(ctx => {
+    if (!canAffect(ctx, ctx.defender)) return;
+    if ((ctx.game.topCard(ctx.defender).stage === 0) === (m[1] === 'たねポケモン')) ctx.game.addEffect(ctx.defender, 'cannotAttack', ctx.game.turn + 1);
+}));
+rule(/^コインを(\d+)回投げ、すべてオモテなら、(.+)$/, m => {
+    const inner = compileSentence(m[2]);
+    if (!inner) return null;
+    const times = Number(m[1]);
+    return {
+        phase: inner.phase,
+        run: ctx => { if (flipCoins(ctx.game, times) === times) inner.run(ctx); },
+        expected: inner.expected && ((ctx, damage) => damage + (inner.expected(ctx, damage) - damage) / 2 ** times)
+    };
+});
+// 好きなだけトラッシュして、その枚数×Nダメージ（ダメージの前に選ぶ）
+function discardForDamage(ctx, entries, each, add) {
+    const { game, player } = ctx;
+    const base = add ? ctx.damage : 0;
+    if (entries.length === 0) {
+        ctx.damage = base;
+        return;
+    }
+    game.promptCards({
+        player,
+        cards: entries.map(entry => entry.inst),
+        min: 0,
+        max: entries.length,
+        title: 'トラッシュするエネルギーを選ぶ（多いほどダメージが大きい）',
+        purpose: 'discard-own-energy',
+        cpuAnswer: () => entries.map((entry, index) => index),
+        callback: selected => {
+            const count = selected.filter(inst => {
+                const entry = entries.find(item => item.inst === inst);
+                return entry && game.removeEnergy(entry.pokemon, inst, 'discard');
+            }).length;
+            ctx.damage = base + count * each;
+        }
+    });
+}
+const energyEntries = (game, pokemons, type = null) => pokemons.flatMap(pokemon => pokemon.energies
+    .filter(inst => !type || game.cardOf(inst).energyType === type).map(inst => ({ pokemon, inst })));
+rule(new RegExp(`^このポケモンについている${TYPE_PATTERN}エネルギーを好きなだけトラッシュし、その枚数×(\\d+)ダメージ(追加)?$`), m => {
+    const type = TYPE_WORDS[m[1]];
+    return before(ctx => discardForDamage(ctx, energyEntries(ctx.game, [ctx.attacker], type), Number(m[2]), Boolean(m[3])));
+});
+rule(/^自分の場のポケモンについているエネルギーを好きなだけトラッシュし、その枚数×(\d+)ダメージ(追加)?$/, m =>
+    before(ctx => discardForDamage(ctx, energyEntries(ctx.game, ctx.game.inPlay(ctx.player)), Number(m[1]), Boolean(m[2]))));
+// 相手の手札を見て、トレーナーズ（種類）を1枚選び、トラッシュする
+rule(/^相手の手札を見て、その中からトレーナーズを(\d+)枚選び、トラッシュする$/, m => after(ctx => {
+    const { game, player, opponent } = ctx;
+    ctx.game.revealHand(opponent, player);
+    const cards = opponent.hand.filter(inst => game.cardOf(inst).kind === 'trainer');
+    const n = Math.min(Number(m[1]), cards.length);
+    if (n === 0) return;
+    game.promptCards({
+        player,
+        cards,
+        min: n,
+        max: n,
+        title: `相手の手札からトラッシュするトレーナーズを${n}枚選ぶ`,
+        purpose: 'discard-opponent-hand',
+        callback: selected => {
+            selected.forEach(inst => game.moveCard(opponent.hand, opponent.discard, inst));
+            game.log(`${opponent.name}の手札の${selected.map(inst => game.cardName(inst)).join('と')}がトラッシュされた`);
+        }
+    });
+}));
+rule(/^相手の手札を見て、その中にあるトレーナーズの枚数×(\d+)ダメージ$/, m => {
+    const each = Number(m[1]);
+    const value = ctx => ctx.opponent.hand.filter(inst => ctx.game.cardOf(inst).kind === 'trainer').length * each;
+    return before(ctx => {
+        ctx.game.revealHand(ctx.opponent, ctx.player);
+        ctx.damage = value(ctx);
+    }, (ctx, damage) => value(ctx) || damage * 0);
+});
+// 条件つきの効果（効果の文が読み替えられるときだけ。条件の文は condition の形）
+rule(/^(.+?)なら、(.+)$/, m => {
+    const test = condition(m[1]);
+    if (!test) return null;
+    const inner = compileSentence(m[2]);
+    if (!inner || inner.phase !== 'after') return null;
+    return after(ctx => { if (test(ctx)) inner.run(ctx); });
+});
+
+// --- ポケモンV で多い文（その2） ---
+rule(/^次の相手の番、このワザを受けた「ポケモンV・GX」は、ワザが使えない$/, () => after(ctx => {
+    if (canAffect(ctx, ctx.defender) && isV(ctx.game.topCard(ctx.defender))) ctx.game.addEffect(ctx.defender, 'cannotAttack', ctx.game.turn + 1);
+}));
+rule(/^おたがいのポケモン全員のHPを、それぞれ「(\d+)」回復する$/, m => after(ctx => {
+    ctx.game.inPlay(ctx.player).forEach(pk => ctx.game.heal(pk, Number(m[1])));
+    ctx.game.inPlay(ctx.opponent).forEach(pk => ctx.game.heal(pk, Number(m[1])));
+}));
+rule(/^相手のポケモン(\d+)匹に、それぞれダメカンを(\d+)個のせる$/, m => after(ctx => putCountersChosen(ctx, ctx.game.inPlay(ctx.opponent), Number(m[1]), Number(m[2]) * 10)));
+// 自分のポケモンにダメージ・ダメカン（自分の効果なので、効果を受けないポケモンも対象）
+function selfDamageChosen(ctx, list, count, amount) {
+    const { game, player } = ctx;
+    const n = Math.min(count, list.length);
+    if (n === 0) return;
+    const put = selected => selected.forEach(pk => game.putDamage(pk, amount));
+    if (n === list.length) {
+        put(list);
+        return;
+    }
+    game.promptPokemon({ player, pokemon: list, min: n, max: n, title: `${amount}ダメージを受ける自分のポケモンを${n}匹選ぶ`, purpose: 'self-damage-target', callback: put });
+}
+rule(/^自分のポケモン(\d+)匹にも、(\d+)ダメージ$/, m => after(ctx => selfDamageChosen(ctx, ctx.game.inPlay(ctx.player), Number(m[1]), Number(m[2]))));
+rule(/^自分のポケモン(\d+)匹に、ダメカンを(\d+)個のせる$/, m => after(ctx => selfDamageChosen(ctx, ctx.game.inPlay(ctx.player), Number(m[1]), Number(m[2]) * 10)));
+rule(/^のぞむなら、このポケモンと、ついているすべてのカードを、手札にもどす$/, () => after(ctx => ctx.game.promptConfirm({
+    player: ctx.player,
+    title: 'このポケモンと、ついているすべてのカードを手札にもどしますか？',
+    purpose: 'attack-optional',
+    callback: yes => { if (yes) ctx.game.returnToHand(ctx.player, ctx.attacker); }
+})));
+
 // ===== 読み替え =====
 
 // 2つの文で1つの効果になるものは、区切る前に1つの文にまとめる
@@ -929,7 +1078,7 @@ function compileSentence(sentence) {
 }
 
 function prepare(text) {
-    let normalized = normalizeText(text);
+    let normalized = normalizeText(text).replace(/\{([GRWLPFDMCN])\}/g, '[$1]').replace(/\[(草|炎|水|雷|超|闘|悪|鋼|ドラゴン|無色)\]/g, '$1');
     REMINDERS.forEach(re => { normalized = normalized.replace(re, ''); });
     JOINS.forEach(([re, joined]) => { normalized = normalized.replace(re, joined); });
     return normalized;

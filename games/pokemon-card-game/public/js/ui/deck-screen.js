@@ -7,11 +7,12 @@
 
 import { getCard } from '../card-data.js';
 import { DECK_SIZE, MAX_COPIES } from '../deck-rules.js';
-import { CARD_POOL, addCard, removeCard, canAdd, totalCount, deckProblem, sortedEntries, deckToText, deckFromText, sameNameCount, cardOrder } from '../deck-builder.js';
+import { cardPool, addCard, removeCard, canAdd, totalCount, deckProblem, sortedEntries, deckToText, deckFromText, sameNameCount, cardOrder } from '../deck-builder.js';
 import { FILTER_GROUPS, matchesFilters, filterCount, setFilter, filterLabel } from '../card-filter.js';
 import { cardFace, energyDot } from './card-view.js';
 import { bindPress } from './press.js';
 import { showDetail, showConfirm, showImport, showPile } from './sheets.js';
+import { EXTRA_MARKS, FORMAT_MARKS, normalizeFormat } from '../regulation.js';
 import { fetchSharedDecks, createSharedDeck, saveSharedDeck, resetSharedDeck, deleteSharedDeck } from '../shared-decks.js';
 
 const $ = id => document.getElementById(id);
@@ -22,14 +23,24 @@ const KIND_TABS = [
     { kind: 'energy', label: 'エネルギー' }
 ];
 
+// エクストラのカード（マーク E〜G）の印（一覧の右上）
+function extraMark(id) {
+    const mark = getCard(id).regulation;
+    return EXTRA_MARKS.includes(mark) ? `<span class="pool-extra" title="エクストラ（マーク ${mark}）">${mark}</span>` : '';
+}
+
 // 一覧は、この数ずつ書き足す（一度に全部を並べると、スマホで重い）
 const POOL_CHUNK = 120;
 
 // 同じ名前で中身の違うカード（アゴジムシが3種類など）は、右の欄で特性か最初のワザの名前を添えて見分ける
-const nameCounts = new Map();
-for (const id of CARD_POOL) nameCounts.set(getCard(id).name, (nameCounts.get(getCard(id).name) ?? 0) + 1);
-function hintText(card) {
-    if (card.kind !== 'pokemon' || nameCounts.get(card.name) < 2) return '';
+// （一覧に出るカードの中で数えるので、フォーマットごとに持つ）
+const nameCountsOf = {};
+for (const format of ['standard', 'extra']) {
+    nameCountsOf[format] = new Map();
+    for (const id of cardPool(format)) nameCountsOf[format].set(getCard(id).name, (nameCountsOf[format].get(getCard(id).name) ?? 0) + 1);
+}
+function hintText(card, format = 'standard') {
+    if (card.kind !== 'pokemon' || nameCountsOf[format].get(card.name) < 2) return '';
     return (card.ability ? `特性 ${card.ability.name}` : card.attacks[0]?.name) ?? '';
 }
 
@@ -110,6 +121,7 @@ export default class DeckScreens {
             }
             this.showList();
         });
+        $('deck-extra').addEventListener('click', () => this.toggleExtra());
         $('deck-name').addEventListener('input', () => {
             const next = { ...this.deck, name: $('deck-name').value };
             this.deck = this.shared ? next : this.store.save(next);
@@ -267,6 +279,7 @@ export default class DeckScreens {
             return `<li class="deck-row">
                 <span class="deck-row-name" ${deck.shared ? `data-view="${deck.id}"` : ''}>${escape(deck.name)}${deck.shared ? '<span class="deck-row-view">中身</span>' : ''}</span>
                 ${deck.shared ? '<span class="badge">共有</span>' : ''}
+                ${deck.format === 'extra' ? '<span class="badge badge-extra">エクストラ</span>' : ''}
                 <span class="deck-row-count ${problem ? 'incomplete' : ''}">${total}/${DECK_SIZE}</span>
                 ${button}
             </li>`;
@@ -285,6 +298,8 @@ export default class DeckScreens {
         if (!found) return this.showList();
         this.shared = this.store.all().some(deck => deck.shared && deck.id === deckId);
         this.deck = this.shared ? { id: found.id, name: found.name, cards: { ...found.cards } } : found;
+        // エクストラは、自作のデッキだけ（共有デッキはスタンダード）
+        $('deck-extra').hidden = this.shared;
         this.untouched = this.shared ? JSON.stringify(this.deck) : null;
         // 共有デッキは、最後の1つだけは消せない（サーバーも断る）
         $('deck-delete').hidden = this.shared && this.store.all().filter(deck => deck.shared).length <= 1;
@@ -297,6 +312,7 @@ export default class DeckScreens {
         $('pool-search').value = '';
         $('pool-filters').scrollLeft = 0;
         $('deck-name').value = this.deck.name;
+        this.renderExtraButton();
         this.handlers.show('editor');
         this.renderFilters();
         this.renderEditor();
@@ -309,6 +325,31 @@ export default class DeckScreens {
         // 一覧は描き直さず、枚数の印だけを変える（スクロールの位置を保ち、長い一覧でも重くしない）
         this.renderDeck();
         this.updatePoolMarks();
+    }
+
+    // エクストラの ON/OFF。OFF にできるのは、エクストラのカード（E〜G）が入っていないとき
+    toggleExtra() {
+        if (this.shared) return;
+        const turnOn = normalizeFormat(this.deck.format) !== 'extra';
+        if (!turnOn && Object.keys(this.deck.cards).some(id => EXTRA_MARKS.includes(getCard(id).regulation))) {
+            this.handlers.toast('エクストラのカード（マーク E〜G）が入っているので、OFF にできません');
+            return;
+        }
+        const { format, ...rest } = this.deck;
+        this.deck = this.store.save(turnOn ? { ...rest, format: 'extra' } : rest);
+        // OFF にしたら、E〜G のマークでのしぼりこみは外す
+        if (!turnOn) Object.values(this.filters).forEach(filters => { filters.mark = (filters.mark ?? []).filter(mark => !EXTRA_MARKS.includes(mark)); });
+        this.renderExtraButton();
+        this.renderFilters();
+        this.renderEditor();
+        $('pool').scrollTop = 0;
+    }
+
+    renderExtraButton() {
+        const on = normalizeFormat(this.deck.format) === 'extra';
+        $('deck-extra').setAttribute('aria-pressed', String(on));
+        $('deck-extra').classList.toggle('on', on);
+        $('deck-extra').textContent = `エクストラ ${on ? 'ON' : 'OFF'}`;
     }
 
     // ===== 共有デッキ =====
@@ -352,7 +393,9 @@ export default class DeckScreens {
         const selects = FILTER_GROUPS[this.kind].map(group => {
             const chosen = group.options.find(option => filters[group.id]?.includes(option.id));
             const name = group.short ?? group.label;
-            const options = [`<option value="">${name}：すべて</option>`, ...group.options.map(option =>
+            // マークは、このデッキのフォーマットで使えるものだけを出す
+            const shown = group.id === 'mark' ? group.options.filter(option => option.id === 'none' || FORMAT_MARKS[normalizeFormat(this.deck?.format)].includes(option.id)) : group.options;
+            const options = [`<option value="">${name}：すべて</option>`, ...shown.map(option =>
                 `<option value="${option.id}" ${option === chosen ? 'selected' : ''}>${option.label}</option>`)].join('');
             return `<label class="filter-select ${chosen ? 'active' : ''}">
                 ${chosen?.icon ? energyDot(chosen.icon) : ''}<span>${filterLabel(group, filters)}</span><span class="filter-caret" aria-hidden="true">▾</span>
@@ -374,7 +417,7 @@ export default class DeckScreens {
     // 今の種類・しぼりこみ・検索の言葉に合うカード。言葉は名前とカードの文に当て、名前に合うものを先に並べる
     matches() {
         const filters = this.filters[this.kind];
-        const ids = CARD_POOL.filter(id => getCard(id).kind === this.kind && matchesFilters(getCard(id), filters));
+        const ids = cardPool(this.deck.format).filter(id => getCard(id).kind === this.kind && matchesFilters(getCard(id), filters));
         if (!this.query) return ids;
         const byName = ids.filter(id => searchKey(getCard(id).name).includes(this.query));
         const named = new Set(byName);
@@ -408,7 +451,7 @@ export default class DeckScreens {
         const start = this.poolShown;
         this.poolShown += next.length;
         pool.insertAdjacentHTML('beforeend', next.map(id =>
-            `<div class="pool-card" data-card="${id}">${cardFace(id)}</div>`).join(''));
+            `<div class="pool-card" data-card="${id}">${cardFace(id)}${extraMark(id)}</div>`).join(''));
         this.updatePoolMarks([...pool.querySelectorAll('.pool-card')].slice(start));
         if (this.poolShown < this.poolIds.length) {
             pool.insertAdjacentHTML('beforeend', '<div class="pool-more" aria-hidden="true"></div>');
@@ -452,7 +495,7 @@ export default class DeckScreens {
 
         const entries = sortedEntries(deck);
         // 同じ名前で中身の違うカードは、一覧と同じく特性かワザの名前を添えて見分ける
-        const sub = card => (hintText(card) ? `<span class="deck-card-sub">${escape(hintText(card))}</span>` : '');
+        const sub = card => (hintText(card, normalizeFormat(deck.format)) ? `<span class="deck-card-sub">${escape(hintText(card, normalizeFormat(deck.format)))}</span>` : '');
         // 種類の切れ目に、その種類の枚数の見出しを入れる
         const kindTotals = {};
         entries.forEach(([id, count]) => { kindTotals[getCard(id).kind] = (kindTotals[getCard(id).kind] ?? 0) + count; });

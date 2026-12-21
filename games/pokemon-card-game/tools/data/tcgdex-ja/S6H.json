@@ -1,0 +1,3831 @@
+{
+ "id": "S6H",
+ "name": "白銀のランス",
+ "releaseDate": "2021-04-23",
+ "total": 95,
+ "cards": [
+  {
+   "id": "S6H-001",
+   "localId": "001",
+   "name": "ユキカブリ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 80,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Grass",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "はりたおす",
+     "damage": 60
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6H",
+    "name": "白銀のランス"
+   }
+  },
+  {
+   "id": "S6H-002",
+   "localId": "002",
+   "name": "ユキノオー",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 140,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "ユキカブリ",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "タフネスアップ",
+     "effect": "このポケモンがいるかぎり、自分の場の「いちげき」のポケモン（「ユキノオー」をのぞく）全員の最大HPは、それぞれ「50」大きくなる。この効果は、この特性を持つポケモンが何匹いても、重ならない。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Grass",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "メガトンパンチ",
+     "damage": 90
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 3,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6H",
+    "name": "白銀のランス"
+   }
+  },
+  {
+   "id": "S6H-003",
+   "localId": "003",
+   "name": "イシズマイ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 60,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Grass"
+     ],
+     "name": "ぶつかる",
+     "damage": 10
+    },
+    {
+     "cost": [
+      "Grass",
+      "Colorless"
+     ],
+     "name": "するどいツメ",
+     "effect": "コインを1回投げオモテなら、30ダメージ追加。",
+     "damage": "10+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6H",
+    "name": "白銀のランス"
+   }
+  },
+  {
+   "id": "S6H-004",
+   "localId": "004",
+   "name": "イワパレス",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 130,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "イシズマイ",
+   "attacks": [
+    {
+     "cost": [
+      "Grass",
+      "Colorless"
+     ],
+     "name": "シザークロス",
+     "effect": "コインを1回投げオモテなら、60ダメージ追加。",
+     "damage": "30+"
+    },
+    {
+     "cost": [
+      "Grass",
+      "Grass",
+      "Colorless"
+     ],
+     "name": "ぶちかます",
+     "damage": 130
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 3,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6H",
+    "name": "白銀のランス"
+   }
+  },
+  {
+   "id": "S6H-005",
+   "localId": "005",
+   "name": "シキジカ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 60,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "なきごえ",
+     "effect": "次の相手の番、このワザを受けたポケモンが使うワザのダメージは「-20」される。"
+    },
+    {
+     "cost": [
+      "Grass",
+      "Colorless"
+     ],
+     "name": "うしろげり",
+     "damage": 20
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6H",
+    "name": "白銀のランス"
+   }
+  },
+  {
+   "id": "S6H-006",
+   "localId": "006",
+   "name": "メブキジカ",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 110,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "シキジカ",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "たいあたり",
+     "damage": 30
+    },
+    {
+     "cost": [
+      "Grass",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ウインターホーン",
+     "effect": "場に自分のスタジアムが出ているなら、80ダメージ追加。",
+     "damage": "80+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6H",
+    "name": "白銀のランス"
+   }
+  },
+  {
+   "id": "S6H-007",
+   "localId": "007",
+   "name": "アマカジ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 60,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "はねる",
+     "damage": 30
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6H",
+    "name": "白銀のランス"
+   }
+  },
+  {
+   "id": "S6H-008",
+   "localId": "008",
+   "name": "アママイコ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 80,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "アマカジ",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "はねる",
+     "damage": 20
+    },
+    {
+     "cost": [
+      "Grass",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ふみつけ",
+     "effect": "コインを1回投げオモテなら、30ダメージ追加。",
+     "damage": "50+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6H",
+    "name": "白銀のランス"
+   }
+  },
+  {
+   "id": "S6H-009",
+   "localId": "009",
+   "name": "アマージョ",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 140,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Stage2",
+   "evolveFrom": "アママイコ",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ふみにじる",
+     "effect": "相手のバトルポケモンのにげるためのエネルギーの数×50ダメージ追加。",
+     "damage": "10+"
+    },
+    {
+     "cost": [
+      "Grass",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ソーラービーム",
+     "damage": 120
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6H",
+    "name": "白銀のランス"
+   }
+  },
+  {
+   "id": "S6H-010",
+   "localId": "010",
+   "name": "ザルード",
+   "category": "Pokemon",
+   "rarity": "Rare",
+   "hp": 130,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Grass"
+     ],
+     "name": "むれよびのうた",
+     "effect": "自分の山札から[草]ポケモンを1枚選び、相手に見せて、手札に加える。そして山札を切る。後攻プレイヤーの最初の番なら、手札に加えられる[草]ポケモンの枚数は3枚までになる。"
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "さみだれのムチ",
+     "effect": "このポケモンについている[草]エネルギーの数×20ダメージ追加。",
+     "damage": "60+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6H",
+    "name": "白銀のランス"
+   }
+  },
+  {
+   "id": "S6H-011",
+   "localId": "011",
+   "name": "ポワルン たいようのすがた",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 70,
+   "types": [
+    "Fire"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "てんきよみ",
+     "effect": "自分のトラッシュに「スタジアム」が8枚以上あるなら、このポケモンがワザを使うためのエネルギーは、すべてなくなる。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Fire",
+      "Fire",
+      "Colorless"
+     ],
+     "name": "こうきあつブラスト",
+     "effect": "場に出ている「スタジアム」をトラッシュする。トラッシュできないなら、このワザは失敗。",
+     "damage": 150
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Water",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 0,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6H",
+    "name": "白銀のランス"
+   }
+  },
+  {
+   "id": "S6H-012",
+   "localId": "012",
+   "name": "シシコ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 60,
+   "types": [
+    "Fire"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "ひだね",
+     "damage": 10
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Water",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6H",
+    "name": "白銀のランス"
+   }
+  },
+  {
+   "id": "S6H-013",
+   "localId": "013",
+   "name": "カエンジシ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 130,
+   "types": [
+    "Fire"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "シシコ",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "かえん",
+     "damage": 30
+    },
+    {
+     "cost": [
+      "Fire",
+      "Colorless"
+     ],
+     "name": "はかいのツメ",
+     "effect": "相手のバトルポケモンについているエネルギーを1個選び、トラッシュする。",
+     "damage": 70
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Water",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6H",
+    "name": "白銀のランス"
+   }
+  },
+  {
+   "id": "S6H-014",
+   "localId": "014",
+   "name": "ボルケニオンV",
+   "category": "Pokemon",
+   "rarity": "Double rare",
+   "hp": 220,
+   "types": [
+    "Fire"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Fire",
+      "Colorless"
+     ],
+     "name": "ヒートブラスト",
+     "damage": 50
+    },
+    {
+     "cost": [
+      "Fire",
+      "Fire",
+      "Colorless"
+     ],
+     "name": "ダイナマイトタックル",
+     "effect": "このポケモンにダメカンが10個以上のっているなら、150ダメージ追加。",
+     "damage": "100+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Water",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 3,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6H",
+    "name": "白銀のランス"
+   }
+  },
+  {
+   "id": "S6H-015",
+   "localId": "015",
+   "name": "ヒバニー",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 60,
+   "types": [
+    "Fire"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Fire"
+     ],
+     "name": "ずつき",
+     "damage": 20
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Water",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6H",
+    "name": "白銀のランス"
+   }
+  },
+  {
+   "id": "S6H-016",
+   "localId": "016",
+   "name": "ラビフット",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 90,
+   "types": [
+    "Fire"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "ヒバニー",
+   "attacks": [
+    {
+     "cost": [
+      "Fire",
+      "Colorless"
+     ],
+     "name": "ボレーキック",
+     "effect": "次の自分の番、このポケモンはワザが使えない。",
+     "damage": 60
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Water",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6H",
+    "name": "白銀のランス"
+   }
+  },
+  {
+   "id": "S6H-017",
+   "localId": "017",
+   "name": "エースバーン",
+   "category": "Pokemon",
+   "rarity": "Rare",
+   "hp": 170,
+   "types": [
+    "Fire"
+   ],
+   "stage": "Stage2",
+   "evolveFrom": "ラビフット",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "かじばのパワー",
+     "effect": "このポケモンが使うワザの、相手のバトルポケモンへのダメージは、相手がすでにとったサイド1枚につき「+30」される。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Fire",
+      "Colorless"
+     ],
+     "name": "ひのたまシュート",
+     "effect": "次の自分の番、このポケモンはワザが使えない。",
+     "damage": 150
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Water",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6H",
+    "name": "白銀のランス"
+   }
+  },
+  {
+   "id": "S6H-018",
+   "localId": "018",
+   "name": "ラプラス",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 110,
+   "types": [
+    "Water"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "ホワイトコール",
+     "effect": "自分の山札から「メロン」を2枚まで選び、相手に見せて、手札に加える。そして山札を切る。"
+    },
+    {
+     "cost": [
+      "Water",
+      "Colorless"
+     ],
+     "name": "こごえるかぜ",
+     "effect": "相手のバトルポケモンをねむりにする。",
+     "damage": 50
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Metal",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6H",
+    "name": "白銀のランス"
+   }
+  },
+  {
+   "id": "S6H-019",
+   "localId": "019",
+   "name": "ポワルン ゆきぐものすがた",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 70,
+   "types": [
+    "Water"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "てんきよみ",
+     "effect": "自分のトラッシュに「スタジアム」が8枚以上あるなら、このポケモンがワザを使うためのエネルギーは、すべてなくなる。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Water",
+      "Water",
+      "Colorless"
+     ],
+     "name": "フロストタイフーン",
+     "effect": "次の自分の番、このポケモンは「フロストタイフーン」が使えない。",
+     "damage": 120
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Metal",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 0,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6H",
+    "name": "白銀のランス"
+   }
+  },
+  {
+   "id": "S6H-020",
+   "localId": "020",
+   "name": "ユキワラシ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 60,
+   "types": [
+    "Water"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Water",
+      "Colorless"
+     ],
+     "name": "ずつき",
+     "damage": 30
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Metal",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6H",
+    "name": "白銀のランス"
+   }
+  },
+  {
+   "id": "S6H-021",
+   "localId": "021",
+   "name": "ユキメノコ",
+   "category": "Pokemon",
+   "rarity": "Rare",
+   "hp": 90,
+   "types": [
+    "Water"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "ユキワラシ",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "しもふらし",
+     "effect": "自分の番に、このカードを手札から出して進化させたとき、1回使える。自分のトラッシュから[水]エネルギーを1枚選び、自分のポケモンにつける。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Water",
+      "Colorless"
+     ],
+     "name": "クリスタルブレス",
+     "effect": "次の自分の番、このポケモンはワザが使えない。",
+     "damage": 90
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Metal",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6H",
+    "name": "白銀のランス"
+   }
+  },
+  {
+   "id": "S6H-022",
+   "localId": "022",
+   "name": "タマザラシ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 70,
+   "types": [
+    "Water"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "ぶつかる",
+     "damage": 10
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Metal",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6H",
+    "name": "白銀のランス"
+   }
+  },
+  {
+   "id": "S6H-023",
+   "localId": "023",
+   "name": "トドグラー",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 110,
+   "types": [
+    "Water"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "タマザラシ",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ぶつかる",
+     "damage": 30
+    },
+    {
+     "cost": [
+      "Water",
+      "Water",
+      "Colorless"
+     ],
+     "name": "オーロラビーム",
+     "damage": 70
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Metal",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 4,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6H",
+    "name": "白銀のランス"
+   }
+  },
+  {
+   "id": "S6H-024",
+   "localId": "024",
+   "name": "トドゼルガ",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 170,
+   "types": [
+    "Water"
+   ],
+   "stage": "Stage2",
+   "evolveFrom": "トドグラー",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "オーロラビーム",
+     "damage": 70
+    },
+    {
+     "cost": [
+      "Water",
+      "Water",
+      "Colorless"
+     ],
+     "name": "ヘイルプリズン",
+     "effect": "このポケモンについているエネルギーを2個トラッシュし、相手のバトルポケモンをマヒにする。",
+     "damage": 160
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Metal",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 4,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6H",
+    "name": "白銀のランス"
+   }
+  },
+  {
+   "id": "S6H-025",
+   "localId": "025",
+   "name": "カチコール",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 70,
+   "types": [
+    "Water"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "たいあたり",
+     "damage": 10
+    },
+    {
+     "cost": [
+      "Water",
+      "Colorless"
+     ],
+     "name": "かいてんアタック",
+     "damage": 20
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Metal",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6H",
+    "name": "白銀のランス"
+   }
+  },
+  {
+   "id": "S6H-026",
+   "localId": "026",
+   "name": "クレベース",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 150,
+   "types": [
+    "Water"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "カチコール",
+   "attacks": [
+    {
+     "cost": [
+      "Water",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "フロストバリア",
+     "effect": "次の相手の番、このポケモンが受けるワザのダメージは「-30」される。",
+     "damage": 80
+    },
+    {
+     "cost": [
+      "Water",
+      "Water",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ぶちかます",
+     "damage": 140
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Metal",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 4,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6H",
+    "name": "白銀のランス"
+   }
+  },
+  {
+   "id": "S6H-027",
+   "localId": "027",
+   "name": "はくばバドレックスV",
+   "category": "Pokemon",
+   "rarity": "Double rare",
+   "hp": 210,
+   "types": [
+    "Water"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Water"
+     ],
+     "name": "つきさす",
+     "damage": 40
+    },
+    {
+     "cost": [
+      "Water",
+      "Water",
+      "Colorless"
+     ],
+     "name": "ブリザードランス",
+     "effect": "このポケモンについているエネルギーを2個選び、トラッシュする。",
+     "damage": 200
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Metal",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6H",
+    "name": "白銀のランス"
+   }
+  },
+  {
+   "id": "S6H-028",
+   "localId": "028",
+   "name": "はくばバドレックスVMAX",
+   "category": "Pokemon",
+   "rarity": "Triple Rare",
+   "hp": 320,
+   "types": [
+    "Water"
+   ],
+   "stage": "VMAX",
+   "evolveFrom": "はくばバドレックスV",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "エンペラーライド",
+     "effect": "相手のベンチポケモンの数×30ダメージ追加。",
+     "damage": "10+"
+    },
+    {
+     "cost": [
+      "Water",
+      "Water"
+     ],
+     "name": "ダイランス",
+     "effect": "のぞむなら、このポケモンについているエネルギーを2枚まで選び、トラッシュする。その場合、トラッシュした枚数×120ダメージ追加。",
+     "damage": "10+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Metal",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6H",
+    "name": "白銀のランス"
+   }
+  },
+  {
+   "id": "S6H-029",
+   "localId": "029",
+   "name": "ガラル ギャロップV",
+   "category": "Pokemon",
+   "rarity": "Double rare",
+   "hp": 210,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "リブラホーン",
+     "effect": "相手のポケモン1匹に、そのポケモンの残りHPが「100」になるように、ダメカンをのせる。"
+    },
+    {
+     "cost": [
+      "Psychic",
+      "Psychic"
+     ],
+     "name": "サイコキネシス",
+     "effect": "相手のバトルポケモンについているエネルギーの数×30ダメージ追加。",
+     "damage": "60+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6H",
+    "name": "白銀のランス"
+   }
+  },
+  {
+   "id": "S6H-030",
+   "localId": "030",
+   "name": "ガラル ヤドン",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 70,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "ぴりっ",
+     "damage": 10
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ずつき",
+     "damage": 20
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6H",
+    "name": "白銀のランス"
+   }
+  },
+  {
+   "id": "S6H-031",
+   "localId": "031",
+   "name": "スリープ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 70,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "はたく",
+     "damage": 10
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6H",
+    "name": "白銀のランス"
+   }
+  },
+  {
+   "id": "S6H-032",
+   "localId": "032",
+   "name": "スリーパー",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 110,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "スリープ",
+   "attacks": [
+    {
+     "cost": [
+      "Psychic"
+     ],
+     "name": "さいみんじゅつ",
+     "effect": "相手のバトルポケモンをねむりにする。"
+    },
+    {
+     "cost": [
+      "Psychic"
+     ],
+     "name": "めざましビンタ",
+     "effect": "相手のバトルポケモンが特殊状態なら、90ダメージ追加。その後、相手のバトルポケモンの特殊状態をすべて回復する。",
+     "damage": "30+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6H",
+    "name": "白銀のランス"
+   }
+  },
+  {
+   "id": "S6H-033",
+   "localId": "033",
+   "name": "ラルトス",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 60,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Psychic"
+     ],
+     "name": "あやしいひかり",
+     "effect": "相手のバトルポケモンをこんらんにする。"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Metal",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6H",
+    "name": "白銀のランス"
+   }
+  },
+  {
+   "id": "S6H-034",
+   "localId": "034",
+   "name": "キルリア",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 80,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "ラルトス",
+   "attacks": [
+    {
+     "cost": [
+      "Psychic"
+     ],
+     "name": "ミラージュステップ",
+     "effect": "自分の山札から「キルリア」を3枚まで選び、ベンチに出す。そして山札を切る。"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Metal",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6H",
+    "name": "白銀のランス"
+   }
+  },
+  {
+   "id": "S6H-035",
+   "localId": "035",
+   "name": "サーナイト",
+   "category": "Pokemon",
+   "rarity": "Rare",
+   "hp": 140,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Stage2",
+   "evolveFrom": "キルリア",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "アルカナシャイン",
+     "effect": "自分の番に1回使える。自分の山札を上から2枚見て、その中から基本エネルギーを好きなだけ選び、自分のポケモンに好きなようにつける。残りのカードは手札に加える。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ブレインウェーブ",
+     "effect": "このポケモンについている[超]エネルギーの数×30ダメージ追加。",
+     "damage": "60+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Metal",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6H",
+    "name": "白銀のランス"
+   }
+  },
+  {
+   "id": "S6H-036",
+   "localId": "036",
+   "name": "カゲボウズ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 50,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Psychic"
+     ],
+     "name": "おにび",
+     "damage": 20
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6H",
+    "name": "白銀のランス"
+   }
+  },
+  {
+   "id": "S6H-037",
+   "localId": "037",
+   "name": "ジュペッタ",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 80,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "カゲボウズ",
+   "attacks": [
+    {
+     "cost": [
+      "Psychic"
+     ],
+     "name": "かくごのうらみ",
+     "effect": "このポケモンにダメカンを7個までのせ、のせた数×20ダメージ。",
+     "damage": "20×"
+    },
+    {
+     "cost": [
+      "Psychic",
+      "Colorless"
+     ],
+     "name": "ぶきみなひかり",
+     "effect": "相手のバトルポケモンをこんらんにする。",
+     "damage": 50
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6H",
+    "name": "白銀のランス"
+   }
+  },
+  {
+   "id": "S6H-038",
+   "localId": "038",
+   "name": "ヒポポタス",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 100,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Fighting",
+      "Colorless"
+     ],
+     "name": "たいあたり",
+     "damage": 30
+    },
+    {
+     "cost": [
+      "Fighting",
+      "Fighting",
+      "Colorless"
+     ],
+     "name": "マッドショット",
+     "damage": 50
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 4,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6H",
+    "name": "白銀のランス"
+   }
+  },
+  {
+   "id": "S6H-039",
+   "localId": "039",
+   "name": "カバルドン",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 150,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "ヒポポタス",
+   "attacks": [
+    {
+     "cost": [
+      "Fighting",
+      "Fighting",
+      "Colorless"
+     ],
+     "name": "ぶちかます",
+     "damage": 120
+    },
+    {
+     "cost": [
+      "Fighting",
+      "Fighting",
+      "Fighting",
+      "Colorless"
+     ],
+     "name": "サンドプレス",
+     "effect": "このポケモンについているエネルギーを2個選び、トラッシュする。",
+     "damage": 220
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 4,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6H",
+    "name": "白銀のランス"
+   }
+  },
+  {
+   "id": "S6H-040",
+   "localId": "040",
+   "name": "エルレイド",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 170,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Stage2",
+   "evolveFrom": "キルリア",
+   "attacks": [
+    {
+     "cost": [
+      "Psychic"
+     ],
+     "name": "フェイント",
+     "effect": "このワザのダメージは抵抗力を計算しない。",
+     "damage": 60
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ダイナブレード",
+     "effect": "相手の場の「ポケモンV」の数×60ダメージ。",
+     "damage": "60×"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Psychic",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6H",
+    "name": "白銀のランス"
+   }
+  },
+  {
+   "id": "S6H-041",
+   "localId": "041",
+   "name": "イワンコ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 70,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Fighting",
+      "Fighting"
+     ],
+     "name": "かみくだく",
+     "effect": "コインを1回投げオモテなら、相手のバトルポケモンについているエネルギーを1個選び、トラッシュする。",
+     "damage": 30
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6H",
+    "name": "白銀のランス"
+   }
+  },
+  {
+   "id": "S6H-042",
+   "localId": "042",
+   "name": "ルガルガン",
+   "category": "Pokemon",
+   "rarity": "Rare",
+   "hp": 120,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "イワンコ",
+   "attacks": [
+    {
+     "cost": [
+      "Fighting",
+      "Fighting"
+     ],
+     "name": "ローグファング",
+     "effect": "自分のトラッシュにある「いちげき」のポケモンの枚数×10ダメージ追加。",
+     "damage": "80+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6H",
+    "name": "白銀のランス"
+   }
+  },
+  {
+   "id": "S6H-043",
+   "localId": "043",
+   "name": "サダイジャV",
+   "category": "Pokemon",
+   "rarity": "Double rare",
+   "hp": 220,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "すなのぼうへき",
+     "effect": "このポケモンが受けるワザのダメージは「-30」される。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Fighting",
+      "Fighting",
+      "Colorless"
+     ],
+     "name": "ランドクラッシュ",
+     "damage": 140
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6H",
+    "name": "白銀のランス"
+   }
+  },
+  {
+   "id": "S6H-044",
+   "localId": "044",
+   "name": "サダイジャVMAX",
+   "category": "Pokemon",
+   "rarity": "Triple Rare",
+   "hp": 320,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "VMAX",
+   "evolveFrom": "サダイジャV",
+   "attacks": [
+    {
+     "cost": [
+      "Fighting"
+     ],
+     "name": "サンドインパルス",
+     "effect": "相手のベンチポケモン全員にも、それぞれ20ダメージ。［ベンチは弱点・抵抗力を計算しない。］",
+     "damage": 60
+    },
+    {
+     "cost": [
+      "Fighting",
+      "Fighting",
+      "Colorless"
+     ],
+     "name": "キョダイサイクロン",
+     "effect": "自分の場のポケモンについているエネルギーを好きなだけ選び、自分のポケモンに好きなようにつけ替える。",
+     "damage": 180
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 3,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6H",
+    "name": "白銀のランス"
+   }
+  },
+  {
+   "id": "S6H-045",
+   "localId": "045",
+   "name": "ガラル ヤドキング",
+   "category": "Pokemon",
+   "rarity": "Rare",
+   "hp": 120,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "ガラル ヤドラン",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "ひみつのくすり",
+     "effect": "自分の番に1回使える。自分のポケモンを1匹選び、コインを1回投げる。オモテなら、そのポケモンのHPを「90」回復する。ウラなら、そのポケモンにダメカンを3個のせる。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Darkness",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "しるをとばす",
+     "damage": 90
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 3,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6H",
+    "name": "白銀のランス"
+   }
+  },
+  {
+   "id": "S6H-046",
+   "localId": "046",
+   "name": "ハリーセン",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 90,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "はれつばり",
+     "effect": "このポケモンが、バトル場で相手のポケモンからワザのダメージを受けてきぜつしたとき、ワザを使ったポケモンにダメカンを6個のせる。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "どくづき",
+     "effect": "相手のバトルポケモンをどくにする。",
+     "damage": 30
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6H",
+    "name": "白銀のランス"
+   }
+  },
+  {
+   "id": "S6H-047",
+   "localId": "047",
+   "name": "レパルダスV",
+   "category": "Pokemon",
+   "rarity": "Double rare",
+   "hp": 190,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "かくしヅメ",
+     "effect": "自分の番に、このカードを手札からベンチに出したとき、1回使える。おたがいの場のポケモンについている「ポケモンのどうぐ」を1枚選び、トラッシュする。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Darkness",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "シャドーリッパー",
+     "effect": "のぞむなら、このポケモンと、ついているすべてのカードを、手札にもどす。",
+     "damage": 110
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6H",
+    "name": "白銀のランス"
+   }
+  },
+  {
+   "id": "S6H-048",
+   "localId": "048",
+   "name": "ココドラ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 70,
+   "types": [
+    "Metal"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "かじる",
+     "damage": 20
+    },
+    {
+     "cost": [
+      "Metal",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ころがりタックル",
+     "damage": 50
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Grass",
+     "value": "-30"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6H",
+    "name": "白銀のランス"
+   }
+  },
+  {
+   "id": "S6H-049",
+   "localId": "049",
+   "name": "コドラ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 100,
+   "types": [
+    "Metal"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "ココドラ",
+   "attacks": [
+    {
+     "cost": [
+      "Metal",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "たいあたり",
+     "damage": 50
+    },
+    {
+     "cost": [
+      "Metal",
+      "Metal",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "メタルクロー",
+     "damage": 90
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Grass",
+     "value": "-30"
+    }
+   ],
+   "retreat": 3,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6H",
+    "name": "白銀のランス"
+   }
+  },
+  {
+   "id": "S6H-050",
+   "localId": "050",
+   "name": "ボスゴドラ",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 180,
+   "types": [
+    "Metal"
+   ],
+   "stage": "Stage2",
+   "evolveFrom": "コドラ",
+   "attacks": [
+    {
+     "cost": [
+      "Metal",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ガードプレス",
+     "effect": "次の相手の番、このポケモンが受けるワザのダメージは「-30」される。",
+     "damage": 100
+    },
+    {
+     "cost": [
+      "Metal",
+      "Metal",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ちきゅうわり",
+     "effect": "自分のポケモン全員にも、それぞれ30ダメージ。［ベンチは弱点・抵抗力を計算しない。］",
+     "damage": 240
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Grass",
+     "value": "-30"
+    }
+   ],
+   "retreat": 4,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6H",
+    "name": "白銀のランス"
+   }
+  },
+  {
+   "id": "S6H-051",
+   "localId": "051",
+   "name": "ケンタロス",
+   "category": "Pokemon",
+   "rarity": "Rare",
+   "hp": 130,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "レイジングブル",
+     "effect": "このポケモンにのっているダメカンの数×20ダメージ追加。このポケモンをこんらんにする。",
+     "damage": "20+"
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "とっしん",
+     "effect": "このポケモンにも30ダメージ。",
+     "damage": 80
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6H",
+    "name": "白銀のランス"
+   }
+  },
+  {
+   "id": "S6H-052",
+   "localId": "052",
+   "name": "ポリゴン",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 60,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "かくばる",
+     "damage": 20
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6H",
+    "name": "白銀のランス"
+   }
+  },
+  {
+   "id": "S6H-053",
+   "localId": "053",
+   "name": "ポリゴン２",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 90,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "ポリゴン",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "トライアタック",
+     "effect": "コインを3回投げ、オモテの数×30ダメージ。",
+     "damage": "30×"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6H",
+    "name": "白銀のランス"
+   }
+  },
+  {
+   "id": "S6H-054",
+   "localId": "054",
+   "name": "ポリゴンＺ",
+   "category": "Pokemon",
+   "rarity": "Rare",
+   "hp": 140,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Stage2",
+   "evolveFrom": "ポリゴン２",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "バグそうしん",
+     "effect": "自分の番に、自分の手札からエネルギーをこのポケモンにつけるたび、1回使える。相手のバトルポケモンをこんらんにする。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "スーパービーム",
+     "effect": "このポケモンについているエネルギーを2個選び、トラッシュする。",
+     "damage": 170
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6H",
+    "name": "白銀のランス"
+   }
+  },
+  {
+   "id": "S6H-055",
+   "localId": "055",
+   "name": "ヒメグマ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 70,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "ひっかく",
+     "damage": 10
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6H",
+    "name": "白銀のランス"
+   }
+  },
+  {
+   "id": "S6H-056",
+   "localId": "056",
+   "name": "リングマ",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 140,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "ヒメグマ",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "きりさく",
+     "damage": 40
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "はりたおす",
+     "damage": 110
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 3,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6H",
+    "name": "白銀のランス"
+   }
+  },
+  {
+   "id": "S6H-057",
+   "localId": "057",
+   "name": "トルネロスV",
+   "category": "Pokemon",
+   "rarity": "Double rare",
+   "hp": 210,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "ふきぬける",
+     "effect": "場にスタジアムが出ているなら、20ダメージ追加。",
+     "damage": "20+"
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ブラストハンマー",
+     "effect": "このポケモンについているエネルギーを1個選び、トラッシュする。",
+     "damage": 180
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6H",
+    "name": "白銀のランス"
+   }
+  },
+  {
+   "id": "S6H-058",
+   "localId": "058",
+   "name": "トルネロスVMAX",
+   "category": "Pokemon",
+   "rarity": "Triple Rare",
+   "hp": 320,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "VMAX",
+   "evolveFrom": "トルネロスV",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ブラストウインド",
+     "damage": 60
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ダイフウジン",
+     "effect": "場にスタジアムが出ているなら、120ダメージ追加。その後、そのスタジアムをトラッシュする。",
+     "damage": "120+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6H",
+    "name": "白銀のランス"
+   }
+  },
+  {
+   "id": "S6H-059",
+   "localId": "059",
+   "name": "トリミアン",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 90,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "ともだちをさがす",
+     "effect": "自分の山札からポケモンを1枚選び、相手に見せて、手札に加える。そして山札を切る。"
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ファーアタック",
+     "effect": "次の相手の番、このポケモンが受けるワザのダメージは「-20」される。",
+     "damage": 90
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6H",
+    "name": "白銀のランス"
+   }
+  },
+  {
+   "id": "S6H-060",
+   "localId": "060",
+   "name": "サバイバルセット",
+   "category": "Trainer",
+   "rarity": "Uncommon",
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分の山札を下から3枚見て、好きな順番に入れ替えて、山札の上にもどす。",
+   "trainerType": "Item",
+   "set": {
+    "id": "S6H",
+    "name": "白銀のランス"
+   }
+  },
+  {
+   "id": "S6H-061",
+   "localId": "061",
+   "name": "いかついメット",
+   "category": "Trainer",
+   "rarity": "Uncommon",
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "このカードをつけているポケモンが、バトル場で相手のポケモンからワザのダメージを受けたとき、ワザを使ったポケモンについているエネルギーを1個選び、相手の手札にもどす。",
+   "trainerType": "Tool",
+   "set": {
+    "id": "S6H",
+    "name": "白銀のランス"
+   }
+  },
+  {
+   "id": "S6H-062",
+   "localId": "062",
+   "name": "いちげきの巻物 貫通の巻",
+   "category": "Trainer",
+   "rarity": "Uncommon",
+   "attacks": [
+    {
+     "cost": [
+      "Fire",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "だんがんとっぱ",
+     "effect": "このワザのダメージは、弱点・抵抗力と、相手のバトルポケモンにかかっている効果を計算しない。"
+    }
+   ],
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "このカードをつけている「いちげき」のポケモンは、このカードに書かれているワザを使える。［ワザを使うためのエネルギーは必要。］",
+   "trainerType": "Tool",
+   "set": {
+    "id": "S6H",
+    "name": "白銀のランス"
+   }
+  },
+  {
+   "id": "S6H-063",
+   "localId": "063",
+   "name": "耐火グローブ",
+   "category": "Trainer",
+   "rarity": "Uncommon",
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "このカードをつけているポケモンが使うワザの、相手のバトル場の[炎]ポケモンへのダメージは「+30」される。",
+   "trainerType": "Tool",
+   "set": {
+    "id": "S6H",
+    "name": "白銀のランス"
+   }
+  },
+  {
+   "id": "S6H-064",
+   "localId": "064",
+   "name": "ブレイクグローブ",
+   "category": "Trainer",
+   "rarity": "Uncommon",
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "このカードをつけているポケモンが使うワザの、相手のバトル場の[鋼]ポケモンへのダメージは「+30」される。",
+   "trainerType": "Tool",
+   "set": {
+    "id": "S6H",
+    "name": "白銀のランス"
+   }
+  },
+  {
+   "id": "S6H-065",
+   "localId": "065",
+   "name": "アスナ",
+   "category": "Trainer",
+   "rarity": "Uncommon",
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "相手の場のポケモンについている「特殊エネルギー」と場に出ている「スタジアム」を1枚ずつ選び、トラッシュする。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S6H",
+    "name": "白銀のランス"
+   }
+  },
+  {
+   "id": "S6H-066",
+   "localId": "066",
+   "name": "ドクター",
+   "category": "Trainer",
+   "rarity": "Uncommon",
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分の山札を2枚引く。相手のバトルポケモンが「ポケモンVMAX」なら、さらに2枚引く。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S6H",
+    "name": "白銀のランス"
+   }
+  },
+  {
+   "id": "S6H-067",
+   "localId": "067",
+   "name": "ピオニー",
+   "category": "Trainer",
+   "rarity": "Uncommon",
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分の手札をすべてトラッシュし、自分の山札からトレーナーズを2枚まで選び、相手に見せて、手札に加える。そして山札を切る。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S6H",
+    "name": "白銀のランス"
+   }
+  },
+  {
+   "id": "S6H-068",
+   "localId": "068",
+   "name": "メロン",
+   "category": "Trainer",
+   "rarity": "Uncommon",
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分のトラッシュから[水]エネルギーを1枚選び、自分の「ポケモンV」につける。その後、自分の山札を3枚引く。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S6H",
+    "name": "白銀のランス"
+   }
+  },
+  {
+   "id": "S6H-069",
+   "localId": "069",
+   "name": "頂への雪道",
+   "category": "Trainer",
+   "rarity": "Uncommon",
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "おたがいの場の「ルールを持つポケモン」の特性は、すべてなくなる。",
+   "trainerType": "Stadium",
+   "set": {
+    "id": "S6H",
+    "name": "白銀のランス"
+   }
+  },
+  {
+   "id": "S6H-070",
+   "localId": "070",
+   "name": "インパクトエネルギー",
+   "category": "Energy",
+   "rarity": "Uncommon",
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "このカードは「いちげき」のポケモンにしかつけられず、「いちげき」のポケモン以外についているなら、トラッシュする。このカードは、ポケモンについているかぎり、すべてのタイプのエネルギー1個ぶんとしてはたらき、このカードをつけているポケモンはどくにならず、受けているどくは、すべて回復する。",
+   "energyType": "Special",
+   "set": {
+    "id": "S6H",
+    "name": "白銀のランス"
+   }
+  },
+  {
+   "id": "S6H-071",
+   "localId": "071",
+   "name": "ボルケニオンV",
+   "category": "Pokemon",
+   "rarity": "Ultra Rare",
+   "hp": 220,
+   "types": [
+    "Fire"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Fire",
+      "Colorless"
+     ],
+     "name": "ヒートブラスト",
+     "damage": 50
+    },
+    {
+     "cost": [
+      "Fire",
+      "Fire",
+      "Colorless"
+     ],
+     "name": "ダイナマイトタックル",
+     "effect": "このポケモンにダメカンが10個以上のっているなら、150ダメージ追加。",
+     "damage": "100+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Water",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 3,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6H",
+    "name": "白銀のランス"
+   }
+  },
+  {
+   "id": "S6H-072",
+   "localId": "072",
+   "name": "はくばバドレックスV",
+   "category": "Pokemon",
+   "rarity": "Ultra Rare",
+   "hp": 210,
+   "types": [
+    "Water"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Water"
+     ],
+     "name": "つきさす",
+     "damage": 40
+    },
+    {
+     "cost": [
+      "Water",
+      "Water",
+      "Colorless"
+     ],
+     "name": "ブリザードランス",
+     "effect": "このポケモンについているエネルギーを2個選び、トラッシュする。",
+     "damage": 200
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Metal",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6H",
+    "name": "白銀のランス"
+   }
+  },
+  {
+   "id": "S6H-073",
+   "localId": "073",
+   "name": "はくばバドレックスV",
+   "category": "Pokemon",
+   "rarity": "Ultra Rare",
+   "hp": 210,
+   "types": [
+    "Water"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Water"
+     ],
+     "name": "つきさす",
+     "damage": 40
+    },
+    {
+     "cost": [
+      "Water",
+      "Water",
+      "Colorless"
+     ],
+     "name": "ブリザードランス",
+     "effect": "このポケモンについているエネルギーを2個選び、トラッシュする。",
+     "damage": 200
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Metal",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6H",
+    "name": "白銀のランス"
+   }
+  },
+  {
+   "id": "S6H-074",
+   "localId": "074",
+   "name": "ガラル ギャロップV",
+   "category": "Pokemon",
+   "rarity": "Ultra Rare",
+   "hp": 210,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "リブラホーン",
+     "effect": "相手のポケモン1匹に、そのポケモンの残りHPが「100」になるように、ダメカンをのせる。"
+    },
+    {
+     "cost": [
+      "Psychic",
+      "Psychic"
+     ],
+     "name": "サイコキネシス",
+     "effect": "相手のバトルポケモンについているエネルギーの数×30ダメージ追加。",
+     "damage": "60+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6H",
+    "name": "白銀のランス"
+   }
+  },
+  {
+   "id": "S6H-075",
+   "localId": "075",
+   "name": "ガラル ギャロップV",
+   "category": "Pokemon",
+   "rarity": "Ultra Rare",
+   "hp": 210,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "リブラホーン",
+     "effect": "相手のポケモン1匹に、そのポケモンの残りHPが「100」になるように、ダメカンをのせる。"
+    },
+    {
+     "cost": [
+      "Psychic",
+      "Psychic"
+     ],
+     "name": "サイコキネシス",
+     "effect": "相手のバトルポケモンについているエネルギーの数×30ダメージ追加。",
+     "damage": "60+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6H",
+    "name": "白銀のランス"
+   }
+  },
+  {
+   "id": "S6H-076",
+   "localId": "076",
+   "name": "サダイジャV",
+   "category": "Pokemon",
+   "rarity": "Ultra Rare",
+   "hp": 220,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "すなのぼうへき",
+     "effect": "このポケモンが受けるワザのダメージは「-30」される。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Fighting",
+      "Fighting",
+      "Colorless"
+     ],
+     "name": "ランドクラッシュ",
+     "damage": 140
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6H",
+    "name": "白銀のランス"
+   }
+  },
+  {
+   "id": "S6H-077",
+   "localId": "077",
+   "name": "レパルダスV",
+   "category": "Pokemon",
+   "rarity": "Ultra Rare",
+   "hp": 190,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "かくしヅメ",
+     "effect": "自分の番に、このカードを手札からベンチに出したとき、1回使える。おたがいの場のポケモンについている「ポケモンのどうぐ」を1枚選び、トラッシュする。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Darkness",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "シャドーリッパー",
+     "effect": "のぞむなら、このポケモンと、ついているすべてのカードを、手札にもどす。",
+     "damage": 110
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6H",
+    "name": "白銀のランス"
+   }
+  },
+  {
+   "id": "S6H-078",
+   "localId": "078",
+   "name": "トルネロスV",
+   "category": "Pokemon",
+   "rarity": "Ultra Rare",
+   "hp": 210,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "ふきぬける",
+     "effect": "場にスタジアムが出ているなら、20ダメージ追加。",
+     "damage": "20+"
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ブラストハンマー",
+     "effect": "このポケモンについているエネルギーを1個選び、トラッシュする。",
+     "damage": 180
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6H",
+    "name": "白銀のランス"
+   }
+  },
+  {
+   "id": "S6H-079",
+   "localId": "079",
+   "name": "トルネロスV",
+   "category": "Pokemon",
+   "rarity": "Ultra Rare",
+   "hp": 210,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "ふきぬける",
+     "effect": "場にスタジアムが出ているなら、20ダメージ追加。",
+     "damage": "20+"
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ブラストハンマー",
+     "effect": "このポケモンについているエネルギーを1個選び、トラッシュする。",
+     "damage": 180
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6H",
+    "name": "白銀のランス"
+   }
+  },
+  {
+   "id": "S6H-080",
+   "localId": "080",
+   "name": "アスナ",
+   "category": "Trainer",
+   "rarity": "Ultra Rare",
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "相手の場のポケモンについている「特殊エネルギー」と場に出ている「スタジアム」を1枚ずつ選び、トラッシュする。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S6H",
+    "name": "白銀のランス"
+   }
+  },
+  {
+   "id": "S6H-081",
+   "localId": "081",
+   "name": "ドクター",
+   "category": "Trainer",
+   "rarity": "Ultra Rare",
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分の山札を2枚引く。相手のバトルポケモンが「ポケモンVMAX」なら、さらに2枚引く。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S6H",
+    "name": "白銀のランス"
+   }
+  },
+  {
+   "id": "S6H-082",
+   "localId": "082",
+   "name": "ピオニー",
+   "category": "Trainer",
+   "rarity": "Ultra Rare",
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分の手札をすべてトラッシュし、自分の山札からトレーナーズを2枚まで選び、相手に見せて、手札に加える。そして山札を切る。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S6H",
+    "name": "白銀のランス"
+   }
+  },
+  {
+   "id": "S6H-083",
+   "localId": "083",
+   "name": "メロン",
+   "category": "Trainer",
+   "rarity": "Ultra Rare",
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分のトラッシュから[水]エネルギーを1枚選び、自分の「ポケモンV」につける。その後、自分の山札を3枚引く。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S6H",
+    "name": "白銀のランス"
+   }
+  },
+  {
+   "id": "S6H-084",
+   "localId": "084",
+   "name": "はくばバドレックスVMAX",
+   "category": "Pokemon",
+   "rarity": "Hyper rare",
+   "hp": 320,
+   "types": [
+    "Water"
+   ],
+   "stage": "VMAX",
+   "evolveFrom": "はくばバドレックスV",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "エンペラーライド",
+     "effect": "相手のベンチポケモンの数×30ダメージ追加。",
+     "damage": "10+"
+    },
+    {
+     "cost": [
+      "Water",
+      "Water"
+     ],
+     "name": "ダイランス",
+     "effect": "のぞむなら、このポケモンについているエネルギーを2枚まで選び、トラッシュする。その場合、トラッシュした枚数×120ダメージ追加。",
+     "damage": "10+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Metal",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6H",
+    "name": "白銀のランス"
+   }
+  },
+  {
+   "id": "S6H-085",
+   "localId": "085",
+   "name": "はくばバドレックスVMAX",
+   "category": "Pokemon",
+   "rarity": "Secret Rare",
+   "hp": 320,
+   "types": [
+    "Water"
+   ],
+   "stage": "VMAX",
+   "evolveFrom": "はくばバドレックスV",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "エンペラーライド",
+     "effect": "相手のベンチポケモンの数×30ダメージ追加。",
+     "damage": "10+"
+    },
+    {
+     "cost": [
+      "Water",
+      "Water"
+     ],
+     "name": "ダイランス",
+     "effect": "のぞむなら、このポケモンについているエネルギーを2枚まで選び、トラッシュする。その場合、トラッシュした枚数×120ダメージ追加。",
+     "damage": "10+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Metal",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6H",
+    "name": "白銀のランス"
+   }
+  },
+  {
+   "id": "S6H-086",
+   "localId": "086",
+   "name": "サダイジャVMAX",
+   "category": "Pokemon",
+   "rarity": "Hyper rare",
+   "hp": 320,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "VMAX",
+   "evolveFrom": "サダイジャV",
+   "attacks": [
+    {
+     "cost": [
+      "Fighting"
+     ],
+     "name": "サンドインパルス",
+     "effect": "相手のベンチポケモン全員にも、それぞれ20ダメージ。［ベンチは弱点・抵抗力を計算しない。］",
+     "damage": 60
+    },
+    {
+     "cost": [
+      "Fighting",
+      "Fighting",
+      "Colorless"
+     ],
+     "name": "キョダイサイクロン",
+     "effect": "自分の場のポケモンについているエネルギーを好きなだけ選び、自分のポケモンに好きなようにつけ替える。",
+     "damage": 180
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 3,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6H",
+    "name": "白銀のランス"
+   }
+  },
+  {
+   "id": "S6H-087",
+   "localId": "087",
+   "name": "トルネロスVMAX",
+   "category": "Pokemon",
+   "rarity": "Hyper rare",
+   "hp": 320,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "VMAX",
+   "evolveFrom": "トルネロスV",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ブラストウインド",
+     "damage": 60
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ダイフウジン",
+     "effect": "場にスタジアムが出ているなら、120ダメージ追加。その後、そのスタジアムをトラッシュする。",
+     "damage": "120+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6H",
+    "name": "白銀のランス"
+   }
+  },
+  {
+   "id": "S6H-088",
+   "localId": "088",
+   "name": "アスナ",
+   "category": "Trainer",
+   "rarity": "Hyper rare",
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "相手の場のポケモンについている「特殊エネルギー」と場に出ている「スタジアム」を1枚ずつ選び、トラッシュする。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S6H",
+    "name": "白銀のランス"
+   }
+  },
+  {
+   "id": "S6H-089",
+   "localId": "089",
+   "name": "ドクター",
+   "category": "Trainer",
+   "rarity": "Hyper rare",
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分の山札を2枚引く。相手のバトルポケモンが「ポケモンVMAX」なら、さらに2枚引く。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S6H",
+    "name": "白銀のランス"
+   }
+  },
+  {
+   "id": "S6H-090",
+   "localId": "090",
+   "name": "ピオニー",
+   "category": "Trainer",
+   "rarity": "Hyper rare",
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分の手札をすべてトラッシュし、自分の山札からトレーナーズを2枚まで選び、相手に見せて、手札に加える。そして山札を切る。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S6H",
+    "name": "白銀のランス"
+   }
+  },
+  {
+   "id": "S6H-091",
+   "localId": "091",
+   "name": "メロン",
+   "category": "Trainer",
+   "rarity": "Hyper rare",
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分のトラッシュから[水]エネルギーを1枚選び、自分の「ポケモンV」につける。その後、自分の山札を3枚引く。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S6H",
+    "name": "白銀のランス"
+   }
+  },
+  {
+   "id": "S6H-093",
+   "localId": "093",
+   "name": "おむかえちょうちん",
+   "category": "Trainer",
+   "rarity": "Secret Rare",
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分のトラッシュから「いちげき」のサポートを1枚選び、相手に見せて、手札に加える。",
+   "trainerType": "Item",
+   "set": {
+    "id": "S6H",
+    "name": "白銀のランス"
+   }
+  },
+  {
+   "id": "S6H-094",
+   "localId": "094",
+   "name": "いかついメット",
+   "category": "Trainer",
+   "rarity": "Secret Rare",
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "このカードをつけているポケモンが、バトル場で相手のポケモンからワザのダメージを受けたとき、ワザを使ったポケモンについているエネルギーを1個選び、相手の手札にもどす。",
+   "trainerType": "Tool",
+   "set": {
+    "id": "S6H",
+    "name": "白銀のランス"
+   }
+  }
+ ]
+}

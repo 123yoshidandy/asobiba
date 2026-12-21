@@ -1,0 +1,3818 @@
+{
+ "id": "S5I",
+ "name": "一撃マスター",
+ "releaseDate": "2021-01-22",
+ "total": 91,
+ "cards": [
+  {
+   "id": "S5I-001",
+   "localId": "001",
+   "name": "サボネア",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 70,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "チクッ",
+     "damage": 10
+    },
+    {
+     "cost": [
+      "Grass",
+      "Colorless"
+     ],
+     "name": "たたく",
+     "damage": 20
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S5I",
+    "name": "一撃マスター"
+   }
+  },
+  {
+   "id": "S5I-002",
+   "localId": "002",
+   "name": "ノクタス",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 120,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "サボネア",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "ひっぱる",
+     "effect": "相手のベンチポケモンを1匹選び、バトルポケモンと入れ替える。"
+    },
+    {
+     "cost": [
+      "Grass",
+      "Colorless"
+     ],
+     "name": "いがいがパンチ",
+     "effect": "このポケモンに[悪]エネルギーがついているなら、70ダメージ追加。",
+     "damage": "60+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S5I",
+    "name": "一撃マスター"
+   }
+  },
+  {
+   "id": "S5I-003",
+   "localId": "003",
+   "name": "アイアント",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 90,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Grass"
+     ],
+     "name": "はさむ",
+     "damage": 20
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "くいあらす",
+     "effect": "自分の場の「アイアント」の数ぶん、相手の山札を上からトラッシュする。"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S5I",
+    "name": "一撃マスター"
+   }
+  },
+  {
+   "id": "S5I-004",
+   "localId": "004",
+   "name": "コフキムシ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 40,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "ふいをつく",
+     "effect": "コインを1回投げウラなら、このワザは失敗。",
+     "damage": 30
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S5I",
+    "name": "一撃マスター"
+   }
+  },
+  {
+   "id": "S5I-005",
+   "localId": "005",
+   "name": "コフーライ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 80,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "コフキムシ",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "くさごもり",
+     "effect": "このポケモンのHPを「40」回復する。"
+    },
+    {
+     "cost": [
+      "Grass",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "むしくい",
+     "damage": 40
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 3,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S5I",
+    "name": "一撃マスター"
+   }
+  },
+  {
+   "id": "S5I-006",
+   "localId": "006",
+   "name": "ビビヨン",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 120,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Stage2",
+   "evolveFrom": "コフーライ",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "バイタルパウダー",
+     "effect": "自分のベンチポケモンを2匹選び、HPをすべて回復する。"
+    },
+    {
+     "cost": [
+      "Grass",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "かぜおこし",
+     "damage": 90
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S5I",
+    "name": "一撃マスター"
+   }
+  },
+  {
+   "id": "S5I-007",
+   "localId": "007",
+   "name": "アップリューV",
+   "category": "Pokemon",
+   "rarity": "Double rare",
+   "hp": 190,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Grass"
+     ],
+     "name": "すっぱいだえき",
+     "effect": "次の相手の番、このワザを受けたポケモンは、ワザを使うためのエネルギーが、【無】エネルギー2個ぶん多くなる。",
+     "damage": 20
+    },
+    {
+     "cost": [
+      "Grass",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "つばさでうつ",
+     "damage": 120
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S5I",
+    "name": "一撃マスター"
+   }
+  },
+  {
+   "id": "S5I-008",
+   "localId": "008",
+   "name": "アップリューVMAX",
+   "category": "Pokemon",
+   "rarity": "Triple Rare",
+   "hp": 320,
+   "types": [
+    "Grass"
+   ],
+   "stage": "VMAX",
+   "evolveFrom": "アップリューV",
+   "attacks": [
+    {
+     "cost": [
+      "Grass",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "キョダイローリング 250-",
+     "effect": "このポケモンにのっているダメカンの数×10ダメージぶん、このワザのダメージは小さくなる。"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 3,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S5I",
+    "name": "一撃マスター"
+   }
+  },
+  {
+   "id": "S5I-009",
+   "localId": "009",
+   "name": "エンテイ",
+   "category": "Pokemon",
+   "rarity": "Rare",
+   "hp": 130,
+   "types": [
+    "Fire"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Fire"
+     ],
+     "name": "ヒートダッシュ",
+     "effect": "のぞむなら、自分の手札から[炎]エネルギーを1枚選び、このポケモンにつける。",
+     "damage": 30
+    },
+    {
+     "cost": [
+      "Fire",
+      "Fire",
+      "Colorless"
+     ],
+     "name": "ほのおのキバ",
+     "effect": "相手のバトルポケモンをやけどにする。",
+     "damage": 90
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Water",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S5I",
+    "name": "一撃マスター"
+   }
+  },
+  {
+   "id": "S5I-010",
+   "localId": "010",
+   "name": "ポカブ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 80,
+   "types": [
+    "Fire"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ぶつかる",
+     "damage": 20
+    },
+    {
+     "cost": [
+      "Fire",
+      "Fire",
+      "Colorless"
+     ],
+     "name": "かえん",
+     "damage": 50
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Water",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S5I",
+    "name": "一撃マスター"
+   }
+  },
+  {
+   "id": "S5I-011",
+   "localId": "011",
+   "name": "チャオブー",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 100,
+   "types": [
+    "Fire"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "ポカブ",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ぶつかる",
+     "damage": 30
+    },
+    {
+     "cost": [
+      "Fire",
+      "Fire",
+      "Colorless"
+     ],
+     "name": "かえん",
+     "damage": 90
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Water",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 3,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S5I",
+    "name": "一撃マスター"
+   }
+  },
+  {
+   "id": "S5I-012",
+   "localId": "012",
+   "name": "エンブオー",
+   "category": "Pokemon",
+   "rarity": "Rare",
+   "hp": 180,
+   "types": [
+    "Fire"
+   ],
+   "stage": "Stage2",
+   "evolveFrom": "チャオブー",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "とうこんのかまえ",
+     "effect": "このポケモンがいるかぎり、自分の「いちげき」のポケモンが使うワザの、相手のバトルポケモンへのダメージは「＋30」される。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Fire",
+      "Fire",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ヒートスタンプ",
+     "damage": 130
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Water",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 4,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S5I",
+    "name": "一撃マスター"
+   }
+  },
+  {
+   "id": "S5I-013",
+   "localId": "013",
+   "name": "ヤトウモリ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 70,
+   "types": [
+    "Fire"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Fire"
+     ],
+     "name": "コールサイン",
+     "effect": "自分の山札からポケモンを1枚選び、相手に見せて、手札に加える。そして山札を切る。"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Water",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S5I",
+    "name": "一撃マスター"
+   }
+  },
+  {
+   "id": "S5I-014",
+   "localId": "014",
+   "name": "エンニュート",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 90,
+   "types": [
+    "Fire"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "ヤトウモリ",
+   "attacks": [
+    {
+     "cost": [
+      "Fire"
+     ],
+     "name": "まどわす",
+     "effect": "相手のバトルポケモンをこんらんにする。"
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "なぶりやき",
+     "effect": "相手のバトルポケモンが受けている特殊状態の数×90ダメージ。",
+     "damage": "90×"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Water",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S5I",
+    "name": "一撃マスター"
+   }
+  },
+  {
+   "id": "S5I-015",
+   "localId": "015",
+   "name": "エレブー",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 80,
+   "types": [
+    "Lightning"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Lightning"
+     ],
+     "name": "おおぶりパンチ",
+     "effect": "次の自分の番、このポケモンは「おおぶりパンチ」が使えない。",
+     "damage": 30
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S5I",
+    "name": "一撃マスター"
+   }
+  },
+  {
+   "id": "S5I-016",
+   "localId": "016",
+   "name": "エレキブル",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 140,
+   "types": [
+    "Lightning"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "エレブー",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ローリングアタック",
+     "effect": "コインを1回投げオモテなら、30ダメージ追加。",
+     "damage": "60+"
+    },
+    {
+     "cost": [
+      "Lightning",
+      "Lightning",
+      "Lightning",
+      "Colorless"
+     ],
+     "name": "いなずまなげ",
+     "effect": "次の自分の番、このポケモンは「いなずまなげ」が使えない。",
+     "damage": 180
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 3,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S5I",
+    "name": "一撃マスター"
+   }
+  },
+  {
+   "id": "S5I-017",
+   "localId": "017",
+   "name": "カプ・コケコV",
+   "category": "Pokemon",
+   "rarity": "Double rare",
+   "hp": 210,
+   "types": [
+    "Lightning"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Lightning"
+     ],
+     "name": "エレキボール",
+     "damage": 40
+    },
+    {
+     "cost": [
+      "Lightning",
+      "Lightning",
+      "Colorless"
+     ],
+     "name": "スパイラルサンダー",
+     "effect": "相手の場のポケモンについているエネルギーの数×40ダメージ追加。",
+     "damage": "20+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S5I",
+    "name": "一撃マスター"
+   }
+  },
+  {
+   "id": "S5I-018",
+   "localId": "018",
+   "name": "カプ・コケコVMAX",
+   "category": "Pokemon",
+   "rarity": "Triple Rare",
+   "hp": 320,
+   "types": [
+    "Lightning"
+   ],
+   "stage": "VMAX",
+   "evolveFrom": "カプ・コケコV",
+   "attacks": [
+    {
+     "cost": [
+      "Lightning",
+      "Lightning",
+      "Colorless"
+     ],
+     "name": "ダイショック",
+     "effect": "自分のサイドの残り枚数が、相手のサイドの残り枚数より多いなら、相手のバトルポケモンをマヒにする。",
+     "damage": 180
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S5I",
+    "name": "一撃マスター"
+   }
+  },
+  {
+   "id": "S5I-019",
+   "localId": "019",
+   "name": "ワンパチ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 60,
+   "types": [
+    "Lightning"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "ボールさがし",
+     "effect": "自分の番に、このカードを手札からベンチに出したとき、1回使える。自分のトラッシュから「モンスターボール」と「スーパーボール」をそれぞれ1枚まで選び、相手に見せて、手札に加える。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "はねまわる",
+     "damage": 20
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S5I",
+    "name": "一撃マスター"
+   }
+  },
+  {
+   "id": "S5I-020",
+   "localId": "020",
+   "name": "パルスワン",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 130,
+   "types": [
+    "Lightning"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "ワンパチ",
+   "attacks": [
+    {
+     "cost": [
+      "Lightning"
+     ],
+     "name": "おいつめる",
+     "effect": "次の相手の番、このワザを受けたポケモンは、にげられない。",
+     "damage": 30
+    },
+    {
+     "cost": [
+      "Lightning",
+      "Lightning",
+      "Colorless"
+     ],
+     "name": "まけんきスパーク",
+     "effect": "このワザは、このポケモンにダメカンがのっているなら、[雷]エネルギー1個で使える。",
+     "damage": 130
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S5I",
+    "name": "一撃マスター"
+   }
+  },
+  {
+   "id": "S5I-021",
+   "localId": "021",
+   "name": "ガラル ヤドン",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 70,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "そそるしっぽ",
+     "effect": "コインを1回投げオモテなら、相手のベンチポケモンを1匹選び、バトルポケモンと入れ替える。"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S5I",
+    "name": "一撃マスター"
+   }
+  },
+  {
+   "id": "S5I-022",
+   "localId": "022",
+   "name": "バネブー",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 60,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Psychic"
+     ],
+     "name": "とびだしヘッド",
+     "damage": 10
+    },
+    {
+     "cost": [
+      "Psychic",
+      "Colorless"
+     ],
+     "name": "パワージェム",
+     "damage": 30
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S5I",
+    "name": "一撃マスター"
+   }
+  },
+  {
+   "id": "S5I-023",
+   "localId": "023",
+   "name": "ブーピッグ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 130,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "バネブー",
+   "attacks": [
+    {
+     "cost": [
+      "Psychic",
+      "Colorless"
+     ],
+     "name": "げんわくダンス",
+     "effect": "相手のバトルポケモンをこんらんにする。",
+     "damage": 30
+    },
+    {
+     "cost": [
+      "Psychic",
+      "Psychic",
+      "Colorless"
+     ],
+     "name": "パワージェム",
+     "damage": 120
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 3,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S5I",
+    "name": "一撃マスター"
+   }
+  },
+  {
+   "id": "S5I-024",
+   "localId": "024",
+   "name": "チリーン",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 70,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "ちいさなおつかい",
+     "effect": "自分の山札から基本エネルギーを2枚まで選び、相手に見せて、手札に加える。そして山札を切る。"
+    },
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "やさしいねいろ",
+     "effect": "相手のバトルポケモンをねむりにする。",
+     "damage": 20
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S5I",
+    "name": "一撃マスター"
+   }
+  },
+  {
+   "id": "S5I-025",
+   "localId": "025",
+   "name": "ニャスパー",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 60,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Psychic",
+      "Colorless"
+     ],
+     "name": "ねんじる",
+     "effect": "コインを1回投げオモテなら、20ダメージ追加。",
+     "damage": "20+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S5I",
+    "name": "一撃マスター"
+   }
+  },
+  {
+   "id": "S5I-026",
+   "localId": "026",
+   "name": "ニャオニクス",
+   "category": "Pokemon",
+   "rarity": "Rare",
+   "hp": 90,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "ニャスパー",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "イヤームーブ",
+     "effect": "自分の番に1回使える。自分の場のポケモンにのっているダメカンを1個選び、相手の場のポケモンにのせ替える。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Psychic",
+      "Colorless"
+     ],
+     "name": "ねんどうだん",
+     "damage": 50
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S5I",
+    "name": "一撃マスター"
+   }
+  },
+  {
+   "id": "S5I-027",
+   "localId": "027",
+   "name": "ミミッキュV",
+   "category": "Pokemon",
+   "rarity": "Double rare",
+   "hp": 160,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "ダミードール",
+     "effect": "自分の番に、このカードを手札からベンチに出したとき、1回使える。次の相手の番の終わりまで、この「ミミッキュV」は、相手のポケモンからワザのダメージを受けない。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Psychic"
+     ],
+     "name": "うらやむひとみ",
+     "effect": "相手がすでにとったサイドの枚数×3個ぶんのダメカンを、相手のバトルポケモンにのせる。"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S5I",
+    "name": "一撃マスター"
+   }
+  },
+  {
+   "id": "S5I-028",
+   "localId": "028",
+   "name": "マンキー",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 60,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Fighting",
+      "Colorless"
+     ],
+     "name": "きあいづき",
+     "effect": "コインを1回投げウラなら、このワザは失敗。",
+     "damage": 50
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Psychic",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S5I",
+    "name": "一撃マスター"
+   }
+  },
+  {
+   "id": "S5I-029",
+   "localId": "029",
+   "name": "オコリザル",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 120,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "マンキー",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "フィールドクラッシュ",
+     "effect": "場に出ている相手のスタジアムをトラッシュする。",
+     "damage": 20
+    },
+    {
+     "cost": [
+      "Fighting",
+      "Fighting"
+     ],
+     "name": "ガチギレボンバー",
+     "effect": "自分のベンチのダメカンがのっているポケモンの数×50ダメージ。",
+     "damage": "50×"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Psychic",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S5I",
+    "name": "一撃マスター"
+   }
+  },
+  {
+   "id": "S5I-030",
+   "localId": "030",
+   "name": "グライガー",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 70,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "きりさく",
+     "damage": 30
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S5I",
+    "name": "一撃マスター"
+   }
+  },
+  {
+   "id": "S5I-031",
+   "localId": "031",
+   "name": "グライオン",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 120,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "グライガー",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "アクロバット",
+     "effect": "コインを2回投げ、オモテの数×40ダメージ追加。",
+     "damage": "20+"
+    },
+    {
+     "cost": [
+      "Fighting",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ハサミギロチン",
+     "damage": 90
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S5I",
+    "name": "一撃マスター"
+   }
+  },
+  {
+   "id": "S5I-032",
+   "localId": "032",
+   "name": "タンドン",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 70,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Fighting"
+     ],
+     "name": "とつげき",
+     "effect": "このポケモンにも10ダメージ。",
+     "damage": 30
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S5I",
+    "name": "一撃マスター"
+   }
+  },
+  {
+   "id": "S5I-033",
+   "localId": "033",
+   "name": "トロッゴン",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 100,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "タンドン",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "たいあたり",
+     "damage": 50
+    },
+    {
+     "cost": [
+      "Fighting",
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ワイルドタックル",
+     "effect": "このポケモンにも10ダメージ。",
+     "damage": 100
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 3,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S5I",
+    "name": "一撃マスター"
+   }
+  },
+  {
+   "id": "S5I-034",
+   "localId": "034",
+   "name": "セキタンザン",
+   "category": "Pokemon",
+   "rarity": "Rare",
+   "hp": 180,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Stage2",
+   "evolveFrom": "トロッゴン",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "せきたんほう",
+     "effect": "このポケモンについているエネルギーの数ぶんコインを投げ、オモテの数×90ダメージ。",
+     "damage": "90×"
+    },
+    {
+     "cost": [
+      "Fighting",
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ワイルドタックル",
+     "effect": "このポケモンにも50ダメージ。",
+     "damage": 200
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 4,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S5I",
+    "name": "一撃マスター"
+   }
+  },
+  {
+   "id": "S5I-035",
+   "localId": "035",
+   "name": "イシヘンジン",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 130,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Fighting",
+      "Colorless"
+     ],
+     "name": "だいちのこどう",
+     "effect": "場にスタジアムが出ているなら、30ダメージ追加。",
+     "damage": "30+"
+    },
+    {
+     "cost": [
+      "Fighting",
+      "Fighting",
+      "Colorless"
+     ],
+     "name": "ギガハンマー",
+     "effect": "次の自分の番、このポケモンは「ギガハンマー」が使えない。",
+     "damage": 120
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 3,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S5I",
+    "name": "一撃マスター"
+   }
+  },
+  {
+   "id": "S5I-036",
+   "localId": "036",
+   "name": "いちげきウーラオスV",
+   "category": "Pokemon",
+   "rarity": "Double rare",
+   "hp": 220,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Fighting"
+     ],
+     "name": "とぎすます",
+     "effect": "自分の山札から[闘]エネルギーを2枚まで選び、このポケモンにつける。そして山札を切る。"
+    },
+    {
+     "cost": [
+      "Fighting",
+      "Fighting",
+      "Colorless"
+     ],
+     "name": "インパクトブロー",
+     "effect": "次の自分の番、このポケモンは「インパクトブロー」が使えない。",
+     "damage": 180
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Psychic",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S5I",
+    "name": "一撃マスター"
+   }
+  },
+  {
+   "id": "S5I-037",
+   "localId": "037",
+   "name": "いちげきウーラオスVMAX",
+   "category": "Pokemon",
+   "rarity": "Triple Rare",
+   "hp": 330,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "VMAX",
+   "evolveFrom": "いちげきウーラオスV",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "せいけんづき",
+     "damage": 100
+    },
+    {
+     "cost": [
+      "Fighting",
+      "Fighting",
+      "Fighting",
+      "Colorless"
+     ],
+     "name": "キョダイイチゲキ",
+     "effect": "このポケモンについているエネルギーを、すべてトラッシュする。このワザのダメージは、相手のバトルポケモンにかかっている効果を計算しない。",
+     "damage": 270
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Psychic",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 3,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S5I",
+    "name": "一撃マスター"
+   }
+  },
+  {
+   "id": "S5I-038",
+   "localId": "038",
+   "name": "ズバット",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 50,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "やみにかくれる",
+     "effect": "このポケモンをベンチポケモンと入れ替える。"
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "スピードひこう",
+     "damage": 20
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S5I",
+    "name": "一撃マスター"
+   }
+  },
+  {
+   "id": "S5I-039",
+   "localId": "039",
+   "name": "ゴルバット",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 80,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "ズバット",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "ひっそりドロー",
+     "effect": "自分の番に、このカードを手札から出して進化させたとき、1回使える。自分の山札を2枚引く。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "エアスラッシュ",
+     "effect": "このポケモンについているエネルギーを1個選び、トラッシュする。",
+     "damage": 50
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S5I",
+    "name": "一撃マスター"
+   }
+  },
+  {
+   "id": "S5I-040",
+   "localId": "040",
+   "name": "クロバット",
+   "category": "Pokemon",
+   "rarity": "Rare",
+   "hp": 130,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "Stage2",
+   "evolveFrom": "ゴルバット",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "ごっそりドロー",
+     "effect": "自分の番に、このカードを手札から出して進化させたとき、1回使える。自分の山札を3枚引く。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "つばさでうつ",
+     "damage": 100
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 0,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S5I",
+    "name": "一撃マスター"
+   }
+  },
+  {
+   "id": "S5I-041",
+   "localId": "041",
+   "name": "ガラル ヤドラン",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 130,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "ガラル ヤドン",
+   "attacks": [
+    {
+     "cost": [
+      "Darkness"
+     ],
+     "name": "とびちるどく",
+     "effect": "おたがいのバトルポケモンを、それぞれどくにする。"
+    },
+    {
+     "cost": [
+      "Darkness",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ヒステリックハンマー",
+     "effect": "このポケモンが特殊状態なら、120ダメージ追加。",
+     "damage": "100+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 3,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S5I",
+    "name": "一撃マスター"
+   }
+  },
+  {
+   "id": "S5I-042",
+   "localId": "042",
+   "name": "ヤミカラス",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 70,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "さぐる",
+     "effect": "相手の手札を見る。"
+    },
+    {
+     "cost": [
+      "Darkness",
+      "Colorless"
+     ],
+     "name": "つつく",
+     "damage": 20
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S5I",
+    "name": "一撃マスター"
+   }
+  },
+  {
+   "id": "S5I-043",
+   "localId": "043",
+   "name": "ドンカラス",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 130,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "ヤミカラス",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "ふみん",
+     "effect": "このポケモンはねむりにならない。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Darkness",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ボルテージダイブ",
+     "effect": "相手のバトルポケモンに特殊エネルギーがついているなら、80ダメージ追加。",
+     "damage": "80+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S5I",
+    "name": "一撃マスター"
+   }
+  },
+  {
+   "id": "S5I-044",
+   "localId": "044",
+   "name": "デルビル",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 60,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "かみつく",
+     "damage": 20
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S5I",
+    "name": "一撃マスター"
+   }
+  },
+  {
+   "id": "S5I-045",
+   "localId": "045",
+   "name": "ヘルガー",
+   "category": "Pokemon",
+   "rarity": "Rare",
+   "hp": 130,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "デルビル",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "いちげきのほうこう",
+     "effect": "自分の番に1回使える。自分の山札から「いちげきエネルギー」を1枚選び、自分の「いちげき」のポケモンにつける。そして山札を切る。その後、つけたポケモンにダメカンを2個のせる。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Darkness",
+      "Colorless"
+     ],
+     "name": "やみのキバ",
+     "damage": 50
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S5I",
+    "name": "一撃マスター"
+   }
+  },
+  {
+   "id": "S5I-046",
+   "localId": "046",
+   "name": "バンギラスV",
+   "category": "Pokemon",
+   "rarity": "Double rare",
+   "hp": 230,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Darkness",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "やまなだれ",
+     "effect": "相手の山札を上から2枚トラッシュする。",
+     "damage": 60
+    },
+    {
+     "cost": [
+      "Darkness",
+      "Darkness",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "いちげきクラッシュ",
+     "effect": "自分の山札を上から4枚トラッシュする。",
+     "damage": 240
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 3,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S5I",
+    "name": "一撃マスター"
+   }
+  },
+  {
+   "id": "S5I-047",
+   "localId": "047",
+   "name": "モルペコ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 80,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "エサひろい",
+     "effect": "自分のトラッシュからグッズを1枚選び、相手に見せて、手札に加える。"
+    },
+    {
+     "cost": [
+      "Darkness"
+     ],
+     "name": "はらぺこタックル",
+     "effect": "自分の手札が1枚もないなら、90ダメージ追加。",
+     "damage": "20+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S5I",
+    "name": "一撃マスター"
+   }
+  },
+  {
+   "id": "S5I-048",
+   "localId": "048",
+   "name": "クチート",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 90,
+   "types": [
+    "Metal"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Metal"
+     ],
+     "name": "まんりきばさみ",
+     "effect": "コインを1回投げオモテなら、相手のバトルポケモンをマヒにする。",
+     "damage": 20
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ぶちぬく",
+     "effect": "このワザのダメージは、弱点・抵抗力と、相手のバトルポケモンにかかっている効果を計算しない。",
+     "damage": 100
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Grass",
+     "value": "-30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S5I",
+    "name": "一撃マスター"
+   }
+  },
+  {
+   "id": "S5I-049",
+   "localId": "049",
+   "name": "ドーミラー",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 60,
+   "types": [
+    "Metal"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Metal",
+      "Colorless"
+     ],
+     "name": "ぶつかる",
+     "damage": 30
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Grass",
+     "value": "-30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S5I",
+    "name": "一撃マスター"
+   }
+  },
+  {
+   "id": "S5I-050",
+   "localId": "050",
+   "name": "ドータクン",
+   "category": "Pokemon",
+   "rarity": "Rare",
+   "hp": 110,
+   "types": [
+    "Metal"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "ドーミラー",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "メタルトランス",
+     "effect": "自分の番に何回でも使える。自分の場のポケモンについている[鋼]エネルギーを1個選び、自分の別のポケモンにつけ替える。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Metal",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "しねんのずつき",
+     "damage": 70
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Grass",
+     "value": "-30"
+    }
+   ],
+   "retreat": 3,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S5I",
+    "name": "一撃マスター"
+   }
+  },
+  {
+   "id": "S5I-051",
+   "localId": "051",
+   "name": "ヒトツキ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 60,
+   "types": [
+    "Metal"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Metal"
+     ],
+     "name": "おそいかかる",
+     "effect": "コインを1回投げオモテなら、30ダメージ追加。",
+     "damage": "10+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Grass",
+     "value": "-30"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S5I",
+    "name": "一撃マスター"
+   }
+  },
+  {
+   "id": "S5I-052",
+   "localId": "052",
+   "name": "ニダンギル",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 80,
+   "types": [
+    "Metal"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "ヒトツキ",
+   "attacks": [
+    {
+     "cost": [
+      "Metal",
+      "Colorless"
+     ],
+     "name": "きりおとす",
+     "effect": "コインを1回投げオモテなら、相手のバトルポケモンについているエネルギーを1個選び、トラッシュする。",
+     "damage": 40
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Grass",
+     "value": "-30"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S5I",
+    "name": "一撃マスター"
+   }
+  },
+  {
+   "id": "S5I-053",
+   "localId": "053",
+   "name": "ギルガルド",
+   "category": "Pokemon",
+   "rarity": "Rare",
+   "hp": 150,
+   "types": [
+    "Metal"
+   ],
+   "stage": "Stage2",
+   "evolveFrom": "ニダンギル",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "バトルスイッチ",
+     "effect": "自分の番に1回使える。自分の手札から「ギルガルド」を1枚選び、このカードと入れ替える（ついているカード・ダメカン・特殊状態・効果などは、すべて引きつぐ）。このカードは、手札にもどす。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Metal",
+      "Metal",
+      "Colorless"
+     ],
+     "name": "フルメタルブレード",
+     "effect": "このポケモンについている[鋼]エネルギーを2個選び、トラッシュする。",
+     "damage": 210
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Grass",
+     "value": "-30"
+    }
+   ],
+   "retreat": 3,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S5I",
+    "name": "一撃マスター"
+   }
+  },
+  {
+   "id": "S5I-054",
+   "localId": "054",
+   "name": "ギルガルド",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 150,
+   "types": [
+    "Metal"
+   ],
+   "stage": "Stage2",
+   "evolveFrom": "ニダンギル",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "バトルスイッチ",
+     "effect": "自分の番に1回使える。自分の手札から「ギルガルド」を1枚選び、このカードと入れ替える（ついているカード・ダメカン・特殊状態・効果などは、すべて引きつぐ）。このカードは、手札にもどす。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Metal",
+      "Colorless"
+     ],
+     "name": "ギガントバッシュ",
+     "effect": "次の相手の番、このポケモンは「ポケモンVMAX」からワザのダメージを受けない。",
+     "damage": 70
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Grass",
+     "value": "-30"
+    }
+   ],
+   "retreat": 3,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S5I",
+    "name": "一撃マスター"
+   }
+  },
+  {
+   "id": "S5I-055",
+   "localId": "055",
+   "name": "オニスズメ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 50,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "つつく",
+     "damage": 20
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S5I",
+    "name": "一撃マスター"
+   }
+  },
+  {
+   "id": "S5I-056",
+   "localId": "056",
+   "name": "オニドリル",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 90,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "オニスズメ",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "ドリルくちばし",
+     "damage": 70
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 0,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S5I",
+    "name": "一撃マスター"
+   }
+  },
+  {
+   "id": "S5I-057",
+   "localId": "057",
+   "name": "ベロリンガ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 110,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ベロではたく",
+     "damage": 50
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ぶちかます",
+     "damage": 80
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 4,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S5I",
+    "name": "一撃マスター"
+   }
+  },
+  {
+   "id": "S5I-058",
+   "localId": "058",
+   "name": "ベロベルト",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 140,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "ベロリンガ",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ベロリンチョイス",
+     "effect": "相手は、相手自身の山札を上から3枚トラッシュする。または、相手は相手自身の手札を3枚選び、トラッシュする。"
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "なげとばす",
+     "effect": "相手のバトルポケモンをベンチポケモンと入れ替える。［バトル場に出すポケモンは相手が選ぶ。］",
+     "damage": 100
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 4,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S5I",
+    "name": "一撃マスター"
+   }
+  },
+  {
+   "id": "S5I-059",
+   "localId": "059",
+   "name": "ムーランドV",
+   "category": "Pokemon",
+   "rarity": "Double rare",
+   "hp": 210,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "おかわりファング",
+     "effect": "このワザのダメージで、相手のたねポケモンがきぜつしたなら、サイドを1枚多くとる。",
+     "damage": 40
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ワイルドタックル",
+     "effect": "このポケモンにも30ダメージ。",
+     "damage": 200
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 3,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S5I",
+    "name": "一撃マスター"
+   }
+  },
+  {
+   "id": "S5I-060",
+   "localId": "060",
+   "name": "ジジーロン",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 120,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "なかまをよぶ",
+     "effect": "自分の山札からたねポケモンを2枚まで選び、ベンチに出す。そして山札を切る。"
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "スパイラルラッシュ",
+     "effect": "ウラが出るまでコインを投げ、オモテの数×30ダメージ追加。",
+     "damage": "30+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S5I",
+    "name": "一撃マスター"
+   }
+  },
+  {
+   "id": "S5I-061",
+   "localId": "061",
+   "name": "あなぬけのヒモ",
+   "category": "Trainer",
+   "rarity": "Uncommon",
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "おたがいのプレイヤーは、それぞれ、自分のバトルポケモンをベンチポケモンと入れ替える。（入れ替えは相手からおこない、ベンチがいないプレイヤーは、入れ替えをしない。）",
+   "trainerType": "Item",
+   "set": {
+    "id": "S5I",
+    "name": "一撃マスター"
+   }
+  },
+  {
+   "id": "S5I-062",
+   "localId": "062",
+   "name": "活力の壺",
+   "category": "Trainer",
+   "rarity": "Uncommon",
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分のトラッシュから「いちげきエネルギー」を2枚まで選び、相手に見せて、山札にもどして切る。",
+   "trainerType": "Item",
+   "set": {
+    "id": "S5I",
+    "name": "一撃マスター"
+   }
+  },
+  {
+   "id": "S5I-063",
+   "localId": "063",
+   "name": "キャンプセット",
+   "category": "Trainer",
+   "rarity": "Uncommon",
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "このカードを使ったら、自分の番は終わる。自分の山札から好きなカードを1枚選び、手札に加える。そして山札を切る。",
+   "trainerType": "Item",
+   "set": {
+    "id": "S5I",
+    "name": "一撃マスター"
+   }
+  },
+  {
+   "id": "S5I-064",
+   "localId": "064",
+   "name": "いちげきの巻物 怒りの巻",
+   "category": "Trainer",
+   "rarity": "Uncommon",
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "このカードをつけている「いちげき」のポケモンは、このカードに書かれているワザを使える。［ワザを使うためのエネルギーは必要。］[F] どはつてん 10+このポケモンにのっているダメカンの数ｘ10ダメージ追加。",
+   "trainerType": "Tool",
+   "set": {
+    "id": "S5I",
+    "name": "一撃マスター"
+   }
+  },
+  {
+   "id": "S5I-065",
+   "localId": "065",
+   "name": "学習装置",
+   "category": "Trainer",
+   "rarity": "Uncommon",
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分のバトルポケモンが、相手のポケモンからワザのダメージを受けてきぜつするたび、そのポケモンについている基本エネルギーを1枚選び、このカードをつけているポケモンにつけ替えてよい。",
+   "trainerType": "Tool",
+   "set": {
+    "id": "S5I",
+    "name": "一撃マスター"
+   }
+  },
+  {
+   "id": "S5I-066",
+   "localId": "066",
+   "name": "シバ",
+   "category": "Trainer",
+   "rarity": "Uncommon",
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分の手札をすべて山札にもどして切る。その後、山札を4枚引く。前の相手の番に、自分のポケモンがきぜつしていたなら、引く枚数は7枚になる。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S5I",
+    "name": "一撃マスター"
+   }
+  },
+  {
+   "id": "S5I-067",
+   "localId": "067",
+   "name": "フヨウ",
+   "category": "Trainer",
+   "rarity": "Uncommon",
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "この番、自分の「ポケモンVMAX」が使うワザのダメージは、相手のバトルポケモンにかかっている効果を計算しない。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S5I",
+    "name": "一撃マスター"
+   }
+  },
+  {
+   "id": "S5I-068",
+   "localId": "068",
+   "name": "マスタード いちげきのかた",
+   "category": "Trainer",
+   "rarity": "Uncommon",
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "このカードは、自分の手札がこのカード1枚だけのときにしか使えない。自分の山札から「いちげき」のポケモンを1枚選び、ベンチに出す。そして山札を切る。その後、自分の山札を5枚引く。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S5I",
+    "name": "一撃マスター"
+   }
+  },
+  {
+   "id": "S5I-069",
+   "localId": "069",
+   "name": "あくの塔",
+   "category": "Trainer",
+   "rarity": "Uncommon",
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "おたがいのプレイヤーは、自分の番ごとに1回、自分の手札から「いちげき」のカードを1枚トラッシュするなら、自分の山札を2枚引いてよい。",
+   "trainerType": "Stadium",
+   "set": {
+    "id": "S5I",
+    "name": "一撃マスター"
+   }
+  },
+  {
+   "id": "S5I-070",
+   "localId": "070",
+   "name": "いちげきエネルギー",
+   "category": "Energy",
+   "rarity": "Uncommon",
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "このカードは「いちげき」のポケモンにしかつけられず、「いちげき」のポケモン以外についているなら、トラッシュする。このカードは、ポケモンについているかぎり、[闘][悪]の2つのタイプのエネルギー1個ぶんとしてはたらき、このカードをつけているポケモンが使うワザの、相手のバトルポケモンへのダメージは「＋20」される。",
+   "energyType": "Special",
+   "set": {
+    "id": "S5I",
+    "name": "一撃マスター"
+   }
+  },
+  {
+   "id": "S5I-071",
+   "localId": "071",
+   "name": "アップリューV",
+   "category": "Pokemon",
+   "rarity": "Ultra Rare",
+   "hp": 190,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Grass"
+     ],
+     "name": "すっぱいだえき",
+     "effect": "次の相手の番、このワザを受けたポケモンは、ワザを使うためのエネルギーが、【無】エネルギー2個ぶん多くなる。",
+     "damage": 20
+    },
+    {
+     "cost": [
+      "Grass",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "つばさでうつ",
+     "damage": 120
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S5I",
+    "name": "一撃マスター"
+   }
+  },
+  {
+   "id": "S5I-072",
+   "localId": "072",
+   "name": "カプ・コケコV",
+   "category": "Pokemon",
+   "rarity": "Ultra Rare",
+   "hp": 210,
+   "types": [
+    "Lightning"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Lightning"
+     ],
+     "name": "エレキボール",
+     "damage": 40
+    },
+    {
+     "cost": [
+      "Lightning",
+      "Lightning",
+      "Colorless"
+     ],
+     "name": "スパイラルサンダー",
+     "effect": "相手の場のポケモンについているエネルギーの数×40ダメージ追加。",
+     "damage": "20+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S5I",
+    "name": "一撃マスター"
+   }
+  },
+  {
+   "id": "S5I-073",
+   "localId": "073",
+   "name": "ミミッキュV",
+   "category": "Pokemon",
+   "rarity": "Ultra Rare",
+   "hp": 160,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "ダミードール",
+     "effect": "自分の番に、このカードを手札からベンチに出したとき、1回使える。次の相手の番の終わりまで、この「ミミッキュV」は、相手のポケモンからワザのダメージを受けない。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Psychic"
+     ],
+     "name": "うらやむひとみ",
+     "effect": "相手がすでにとったサイドの枚数×3個ぶんのダメカンを、相手のバトルポケモンにのせる。"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S5I",
+    "name": "一撃マスター"
+   }
+  },
+  {
+   "id": "S5I-074",
+   "localId": "074",
+   "name": "いちげきウーラオスV",
+   "category": "Pokemon",
+   "rarity": "Ultra Rare",
+   "hp": 220,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Fighting"
+     ],
+     "name": "とぎすます",
+     "effect": "自分の山札から[闘]エネルギーを2枚まで選び、このポケモンにつける。そして山札を切る。"
+    },
+    {
+     "cost": [
+      "Fighting",
+      "Fighting",
+      "Colorless"
+     ],
+     "name": "インパクトブロー",
+     "effect": "次の自分の番、このポケモンは「インパクトブロー」が使えない。",
+     "damage": 180
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Psychic",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S5I",
+    "name": "一撃マスター"
+   }
+  },
+  {
+   "id": "S5I-075",
+   "localId": "075",
+   "name": "いちげきウーラオスV",
+   "category": "Pokemon",
+   "rarity": "Ultra Rare",
+   "hp": 220,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Fighting"
+     ],
+     "name": "とぎすます",
+     "effect": "自分の山札から[闘]エネルギーを2枚まで選び、このポケモンにつける。そして山札を切る。"
+    },
+    {
+     "cost": [
+      "Fighting",
+      "Fighting",
+      "Colorless"
+     ],
+     "name": "インパクトブロー",
+     "effect": "次の自分の番、このポケモンは「インパクトブロー」が使えない。",
+     "damage": 180
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Psychic",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S5I",
+    "name": "一撃マスター"
+   }
+  },
+  {
+   "id": "S5I-076",
+   "localId": "076",
+   "name": "バンギラスV",
+   "category": "Pokemon",
+   "rarity": "Ultra Rare",
+   "hp": 230,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Darkness",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "やまなだれ",
+     "effect": "相手の山札を上から2枚トラッシュする。",
+     "damage": 60
+    },
+    {
+     "cost": [
+      "Darkness",
+      "Darkness",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "いちげきクラッシュ",
+     "effect": "自分の山札を上から4枚トラッシュする。",
+     "damage": 240
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 3,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S5I",
+    "name": "一撃マスター"
+   }
+  },
+  {
+   "id": "S5I-077",
+   "localId": "077",
+   "name": "バンギラスV",
+   "category": "Pokemon",
+   "rarity": "Ultra Rare",
+   "hp": 230,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Darkness",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "やまなだれ",
+     "effect": "相手の山札を上から2枚トラッシュする。",
+     "damage": 60
+    },
+    {
+     "cost": [
+      "Darkness",
+      "Darkness",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "いちげきクラッシュ",
+     "effect": "自分の山札を上から4枚トラッシュする。",
+     "damage": 240
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 3,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S5I",
+    "name": "一撃マスター"
+   }
+  },
+  {
+   "id": "S5I-078",
+   "localId": "078",
+   "name": "ムーランドV",
+   "category": "Pokemon",
+   "rarity": "Ultra Rare",
+   "hp": 210,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "おかわりファング",
+     "effect": "このワザのダメージで、相手のたねポケモンがきぜつしたなら、サイドを1枚多くとる。",
+     "damage": 40
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ワイルドタックル",
+     "effect": "このポケモンにも30ダメージ。",
+     "damage": 200
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 3,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S5I",
+    "name": "一撃マスター"
+   }
+  },
+  {
+   "id": "S5I-079",
+   "localId": "079",
+   "name": "シバ",
+   "category": "Trainer",
+   "rarity": "Ultra Rare",
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分の手札をすべて山札にもどして切る。その後、山札を4枚引く。前の相手の番に、自分のポケモンがきぜつしていたなら、引く枚数は7枚になる。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S5I",
+    "name": "一撃マスター"
+   }
+  },
+  {
+   "id": "S5I-080",
+   "localId": "080",
+   "name": "フヨウ",
+   "category": "Trainer",
+   "rarity": "Ultra Rare",
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "この番、自分の「ポケモンVMAX」が使うワザのダメージは、相手のバトルポケモンにかかっている効果を計算しない。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S5I",
+    "name": "一撃マスター"
+   }
+  },
+  {
+   "id": "S5I-081",
+   "localId": "081",
+   "name": "マスタード いちげきのかた",
+   "category": "Trainer",
+   "rarity": "Ultra Rare",
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "このカードは、自分の手札がこのカード1枚だけのときにしか使えない。自分の山札から「いちげき」のポケモンを1枚選び、ベンチに出す。そして山札を切る。その後、自分の山札を5枚引く。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S5I",
+    "name": "一撃マスター"
+   }
+  },
+  {
+   "id": "S5I-082",
+   "localId": "082",
+   "name": "アップリューVMAX",
+   "category": "Pokemon",
+   "rarity": "Hyper rare",
+   "hp": 320,
+   "types": [
+    "Grass"
+   ],
+   "stage": "VMAX",
+   "evolveFrom": "アップリューV",
+   "attacks": [
+    {
+     "cost": [
+      "Grass",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "キョダイローリング 250-",
+     "effect": "このポケモンにのっているダメカンの数×10ダメージぶん、このワザのダメージは小さくなる。"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 3,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S5I",
+    "name": "一撃マスター"
+   }
+  },
+  {
+   "id": "S5I-083",
+   "localId": "083",
+   "name": "カプ・コケコVMAX",
+   "category": "Pokemon",
+   "rarity": "Hyper rare",
+   "hp": 320,
+   "types": [
+    "Lightning"
+   ],
+   "stage": "VMAX",
+   "evolveFrom": "カプ・コケコV",
+   "attacks": [
+    {
+     "cost": [
+      "Lightning",
+      "Lightning",
+      "Colorless"
+     ],
+     "name": "ダイショック",
+     "effect": "自分のサイドの残り枚数が、相手のサイドの残り枚数より多いなら、相手のバトルポケモンをマヒにする。",
+     "damage": 180
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S5I",
+    "name": "一撃マスター"
+   }
+  },
+  {
+   "id": "S5I-084",
+   "localId": "084",
+   "name": "いちげきウーラオスVMAX",
+   "category": "Pokemon",
+   "rarity": "Hyper rare",
+   "hp": 330,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "VMAX",
+   "evolveFrom": "いちげきウーラオスV",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "せいけんづき",
+     "damage": 100
+    },
+    {
+     "cost": [
+      "Fighting",
+      "Fighting",
+      "Fighting",
+      "Colorless"
+     ],
+     "name": "キョダイイチゲキ",
+     "effect": "このポケモンについているエネルギーを、すべてトラッシュする。このワザのダメージは、相手のバトルポケモンにかかっている効果を計算しない。",
+     "damage": 270
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Psychic",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 3,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S5I",
+    "name": "一撃マスター"
+   }
+  },
+  {
+   "id": "S5I-085",
+   "localId": "085",
+   "name": "いちげきウーラオスVMAX",
+   "category": "Pokemon",
+   "rarity": "Secret Rare",
+   "hp": 330,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "VMAX",
+   "evolveFrom": "いちげきウーラオスV",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "せいけんづき",
+     "damage": 100
+    },
+    {
+     "cost": [
+      "Fighting",
+      "Fighting",
+      "Fighting",
+      "Colorless"
+     ],
+     "name": "キョダイイチゲキ",
+     "effect": "このポケモンについているエネルギーを、すべてトラッシュする。このワザのダメージは、相手のバトルポケモンにかかっている効果を計算しない。",
+     "damage": 270
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Psychic",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 3,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S5I",
+    "name": "一撃マスター"
+   }
+  },
+  {
+   "id": "S5I-086",
+   "localId": "086",
+   "name": "シバ",
+   "category": "Trainer",
+   "rarity": "Hyper rare",
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分の手札をすべて山札にもどして切る。その後、山札を4枚引く。前の相手の番に、自分のポケモンがきぜつしていたなら、引く枚数は7枚になる。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S5I",
+    "name": "一撃マスター"
+   }
+  },
+  {
+   "id": "S5I-087",
+   "localId": "087",
+   "name": "フヨウ",
+   "category": "Trainer",
+   "rarity": "Hyper rare",
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "この番、自分の「ポケモンVMAX」が使うワザのダメージは、相手のバトルポケモンにかかっている効果を計算しない。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S5I",
+    "name": "一撃マスター"
+   }
+  },
+  {
+   "id": "S5I-088",
+   "localId": "088",
+   "name": "マスタード いちげきのかた",
+   "category": "Trainer",
+   "rarity": "Hyper rare",
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "このカードは、自分の手札がこのカード1枚だけのときにしか使えない。自分の山札から「いちげき」のポケモンを1枚選び、ベンチに出す。そして山札を切る。その後、自分の山札を5枚引く。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S5I",
+    "name": "一撃マスター"
+   }
+  },
+  {
+   "id": "S5I-089",
+   "localId": "089",
+   "name": "ヘルガー",
+   "category": "Pokemon",
+   "rarity": "Secret Rare",
+   "hp": 130,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "デルビル",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "いちげきのほうこう",
+     "effect": "自分の番に1回使える。自分の山札から「いちげきエネルギー」を1枚選び、自分の「いちげき」のポケモンにつける。そして山札を切る。その後、つけたポケモンにダメカンを2個のせる。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Darkness",
+      "Colorless"
+     ],
+     "name": "やみのキバ",
+     "damage": 50
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S5I",
+    "name": "一撃マスター"
+   }
+  },
+  {
+   "id": "S5I-090",
+   "localId": "090",
+   "name": "学習装置",
+   "category": "Trainer",
+   "rarity": "Secret Rare",
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分のバトルポケモンが、相手のポケモンからワザのダメージを受けてきぜつするたび、そのポケモンについている基本エネルギーを1枚選び、このカードをつけているポケモンにつけ替えてよい。",
+   "trainerType": "Tool",
+   "set": {
+    "id": "S5I",
+    "name": "一撃マスター"
+   }
+  },
+  {
+   "id": "S5I-091",
+   "localId": "091",
+   "name": "いちげきエネルギー",
+   "category": "Energy",
+   "rarity": "Secret Rare",
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "このカードは「いちげき」のポケモンにしかつけられず、「いちげき」のポケモン以外についているなら、トラッシュする。このカードは、ポケモンについているかぎり、[闘][悪]の2つのタイプのエネルギー1個ぶんとしてはたらき、このカードをつけているポケモンが使うワザの、相手のバトルポケモンへのダメージは「＋20」される。",
+   "energyType": "Special",
+   "set": {
+    "id": "S5I",
+    "name": "一撃マスター"
+   }
+  }
+ ]
+}

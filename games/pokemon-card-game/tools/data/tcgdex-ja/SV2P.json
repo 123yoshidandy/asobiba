@@ -5,6 +5,3113 @@
  "total": 99,
  "cards": [
   {
+   "id": "SV2P-001",
+   "localId": "001",
+   "name": "アメタマ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 60,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "とびかかる",
+     "effect": "コインを1回投げウラなら、このワザは失敗。",
+     "damage": 20
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV2P",
+    "name": "スノーハザード"
+   }
+  },
+  {
+   "id": "SV2P-002",
+   "localId": "002",
+   "name": "アメモース",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 100,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Stage1",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "パニックもよう",
+     "effect": "ウラが出るまでコインを投げ、オモテの数ぶん、相手の手札からオモテを見ないで選び、トラッシュする。"
+    },
+    {
+     "cost": [
+      "Grass",
+      "Colorless"
+     ],
+     "name": "むしのさざめき",
+     "damage": 70
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV2P",
+    "name": "スノーハザード"
+   }
+  },
+  {
+   "id": "SV2P-003",
+   "localId": "003",
+   "name": "ミツハニー",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 50,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "ダブルスピン",
+     "effect": "コインを2回投げ、オモテの数×10ダメージ。",
+     "damage": "10×"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV2P",
+    "name": "スノーハザード"
+   }
+  },
+  {
+   "id": "SV2P-004",
+   "localId": "004",
+   "name": "ビークイン",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 120,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Stage1",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "にどづき",
+     "effect": "コインを2回投げ、オモテの数×30ダメージ。",
+     "damage": "30×"
+    },
+    {
+     "cost": [
+      "Grass"
+     ],
+     "name": "しゅうげきしれい",
+     "effect": "自分のベンチの「ミツハニー」を1匹選び、そのポケモンと、ついているすべてのカードを、山札にもどして切る。山札にもどせないなら、このワザは失敗。",
+     "damage": 120
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "×2"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV2P",
+    "name": "スノーハザード"
+   }
+  },
+  {
+   "id": "SV2P-005",
+   "localId": "005",
+   "name": "ユキカブリ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 90,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Grass",
+      "Colorless"
+     ],
+     "name": "どつく",
+     "damage": 30
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "×2"
+    }
+   ],
+   "retreat": 3,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV2P",
+    "name": "スノーハザード"
+   }
+  },
+  {
+   "id": "SV2P-006",
+   "localId": "006",
+   "name": "ユキノオー",
+   "category": "Pokemon",
+   "rarity": "Rare",
+   "hp": 150,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Stage1",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "いてつくわざわい",
+     "effect": "このポケモンがいるかぎり、おたがいのポケモン全員のHPは、回復しない。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Grass",
+      "Grass",
+      "Colorless"
+     ],
+     "name": "マグナムパンチ",
+     "damage": 110
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "×2"
+    }
+   ],
+   "retreat": 3,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV2P",
+    "name": "スノーハザード"
+   }
+  },
+  {
+   "id": "SV2P-007",
+   "localId": "007",
+   "name": "アマカジ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 60,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Grass"
+     ],
+     "name": "ふむ",
+     "damage": 10
+    },
+    {
+     "cost": [
+      "Grass",
+      "Grass"
+     ],
+     "name": "とつげき",
+     "effect": "このポケモンにも10ダメージ。",
+     "damage": 30
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV2P",
+    "name": "スノーハザード"
+   }
+  },
+  {
+   "id": "SV2P-008",
+   "localId": "008",
+   "name": "アママイコ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 90,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Stage1",
+   "attacks": [
+    {
+     "cost": [
+      "Grass"
+     ],
+     "name": "アロマセラピー",
+     "effect": "自分のポケモン全員のHPを、それぞれ「30」回復する。"
+    },
+    {
+     "cost": [
+      "Grass",
+      "Grass"
+     ],
+     "name": "はっぱカッター",
+     "damage": 60
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV2P",
+    "name": "スノーハザード"
+   }
+  },
+  {
+   "id": "SV2P-009",
+   "localId": "009",
+   "name": "アマージョ",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 160,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Stage2",
+   "attacks": [
+    {
+     "cost": [
+      "Grass"
+     ],
+     "name": "じょおうのかかと",
+     "effect": "次の相手の番、このワザを受けたポケモンは、手札から出すポケモンに進化できない。",
+     "damage": 60
+    },
+    {
+     "cost": [
+      "Grass",
+      "Grass"
+     ],
+     "name": "スピニングキック",
+     "effect": "このポケモンにも20ダメージ。",
+     "damage": 160
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "×2"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV2P",
+    "name": "スノーハザード"
+   }
+  },
+  {
+   "id": "SV2P-010",
+   "localId": "010",
+   "name": "アノクサ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 40,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "かぜにのる",
+     "effect": "コインを1回投げオモテなら、このポケモンをベンチポケモンと入れ替える。",
+     "damage": 10
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV2P",
+    "name": "スノーハザード"
+   }
+  },
+  {
+   "id": "SV2P-011",
+   "localId": "011",
+   "name": "アノクサ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 50,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Grass"
+     ],
+     "name": "ちょっとすいとる",
+     "effect": "このポケモンのHPを「10」回復する。",
+     "damage": 10
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV2P",
+    "name": "スノーハザード"
+   }
+  },
+  {
+   "id": "SV2P-012",
+   "localId": "012",
+   "name": "アノホラグサ",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 100,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Stage1",
+   "attacks": [
+    {
+     "cost": [
+      "Grass"
+     ],
+     "name": "いのちをすいとる",
+     "effect": "このポケモンのHPを「30」回復する。",
+     "damage": 30
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "かれきのろうごく",
+     "effect": "次の相手の番、このワザを受けたポケモンは、ワザを使うためのエネルギーが、エネルギー2個ぶん多くなる。",
+     "damage": 80
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "×2"
+    }
+   ],
+   "retreat": 3,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV2P",
+    "name": "スノーハザード"
+   }
+  },
+  {
+   "id": "SV2P-013",
+   "localId": "013",
+   "name": "シガロコ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 40,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "むしくい",
+     "damage": 10
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV2P",
+    "name": "スノーハザード"
+   }
+  },
+  {
+   "id": "SV2P-014",
+   "localId": "014",
+   "name": "シガロコ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 50,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "たまころがり",
+     "effect": "ウラが出るまでコインを投げ、オモテの数×30ダメージ。",
+     "damage": "30×"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV2P",
+    "name": "スノーハザード"
+   }
+  },
+  {
+   "id": "SV2P-015",
+   "localId": "015",
+   "name": "チオンジェンex",
+   "category": "Pokemon",
+   "rarity": "Double rare",
+   "hp": 230,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Basic",
+   "suffix": "EX",
+   "attacks": [
+    {
+     "cost": [
+      "Grass",
+      "Grass",
+      "Colorless"
+     ],
+     "name": "むさぼるつた",
+     "effect": "相手のベンチポケモン1匹に、相手がすでにとったサイドの枚数×60ダメージ。［ベンチは弱点・抵抗力を計算しない。］"
+    },
+    {
+     "cost": [
+      "Grass",
+      "Grass",
+      "Grass",
+      "Colorless"
+     ],
+     "name": "フォレストバーン",
+     "damage": 220
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "×2"
+    }
+   ],
+   "retreat": 4,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV2P",
+    "name": "スノーハザード"
+   }
+  },
+  {
+   "id": "SV2P-016",
+   "localId": "016",
+   "name": "マリル",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 70,
+   "types": [
+    "Water"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Water",
+      "Colorless"
+     ],
+     "name": "バブルドレイン",
+     "effect": "このポケモンのHPを「20」回復する。",
+     "damage": 20
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV2P",
+    "name": "スノーハザード"
+   }
+  },
+  {
+   "id": "SV2P-017",
+   "localId": "017",
+   "name": "マリルリ",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 120,
+   "types": [
+    "Water"
+   ],
+   "stage": "Stage1",
+   "attacks": [
+    {
+     "cost": [
+      "Water",
+      "Colorless"
+     ],
+     "name": "バブルドレイン",
+     "effect": "このポケモンのHPを「30」回復する。",
+     "damage": 50
+    },
+    {
+     "cost": [
+      "Water",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "たたきつける",
+     "effect": "コインを2回投げ、オモテの数×100ダメージ。",
+     "damage": "100×"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV2P",
+    "name": "スノーハザード"
+   }
+  },
+  {
+   "id": "SV2P-018",
+   "localId": "018",
+   "name": "ラブカス",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 70,
+   "types": [
+    "Water"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "マッチング",
+     "effect": "自分の山札からサポートを2枚まで選び、相手に見せて、手札に加える。そして山札を切る。"
+    },
+    {
+     "cost": [
+      "Water"
+     ],
+     "name": "みずのはどう",
+     "effect": "相手のバトルポケモンをねむりにする。",
+     "damage": 20
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV2P",
+    "name": "スノーハザード"
+   }
+  },
+  {
+   "id": "SV2P-019",
+   "localId": "019",
+   "name": "コオリッポ",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 110,
+   "types": [
+    "Water"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Water"
+     ],
+     "name": "ずつき",
+     "damage": 20
+    },
+    {
+     "cost": [
+      "Water",
+      "Water",
+      "Water"
+     ],
+     "name": "アイスブロック",
+     "effect": "このポケモンについているエネルギーを、すべてトラッシュする。次の相手の番、このポケモンが受けるワザのダメージは「-100」される。",
+     "damage": 100
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Metal",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV2P",
+    "name": "スノーハザード"
+   }
+  },
+  {
+   "id": "SV2P-020",
+   "localId": "020",
+   "name": "アルクジラ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 90,
+   "types": [
+    "Water"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Water",
+      "Colorless"
+     ],
+     "name": "ゆきなだれ",
+     "effect": "相手のベンチポケモン全員にも、それぞれ10ダメージ。［ベンチは弱点・抵抗力を計算しない。］",
+     "damage": 30
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Metal",
+     "value": "×2"
+    }
+   ],
+   "retreat": 3,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV2P",
+    "name": "スノーハザード"
+   }
+  },
+  {
+   "id": "SV2P-021",
+   "localId": "021",
+   "name": "アルクジラ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 100,
+   "types": [
+    "Water"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "ねむる",
+     "effect": "このポケモンをねむりにする。このポケモンのHPを「60」回復する。"
+    },
+    {
+     "cost": [
+      "Water",
+      "Colorless"
+     ],
+     "name": "すてみタックル",
+     "effect": "このポケモンにも10ダメージ。",
+     "damage": 50
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Metal",
+     "value": "×2"
+    }
+   ],
+   "retreat": 3,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV2P",
+    "name": "スノーハザード"
+   }
+  },
+  {
+   "id": "SV2P-022",
+   "localId": "022",
+   "name": "ハルクジラ",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 180,
+   "types": [
+    "Water"
+   ],
+   "stage": "Stage1",
+   "attacks": [
+    {
+     "cost": [
+      "Water",
+      "Colorless"
+     ],
+     "name": "つららミサイル",
+     "damage": 50
+    },
+    {
+     "cost": [
+      "Water",
+      "Water",
+      "Colorless"
+     ],
+     "name": "スペシャルホーン",
+     "effect": "このポケモンに特殊エネルギーがついているなら、140ダメージ追加。",
+     "damage": "80+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Metal",
+     "value": "×2"
+    }
+   ],
+   "retreat": 3,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV2P",
+    "name": "スノーハザード"
+   }
+  },
+  {
+   "id": "SV2P-023",
+   "localId": "023",
+   "name": "ミガルーサ",
+   "category": "Pokemon",
+   "rarity": "Rare",
+   "hp": 130,
+   "types": [
+    "Water"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Water"
+     ],
+     "name": "ぶつかる",
+     "damage": 20
+    },
+    {
+     "cost": [
+      "Water",
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "スリムスクリュー",
+     "effect": "このワザは、自分の手札が1枚もないなら、エネルギー1個で使える。",
+     "damage": 120
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "×2"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV2P",
+    "name": "スノーハザード"
+   }
+  },
+  {
+   "id": "SV2P-024",
+   "localId": "024",
+   "name": "セビエ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 60,
+   "types": [
+    "Water"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Water",
+      "Colorless"
+     ],
+     "name": "たいあたり",
+     "damage": 30
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Metal",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV2P",
+    "name": "スノーハザード"
+   }
+  },
+  {
+   "id": "SV2P-025",
+   "localId": "025",
+   "name": "セビエ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 70,
+   "types": [
+    "Water"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Water"
+     ],
+     "name": "ひんやり",
+     "damage": 10
+    },
+    {
+     "cost": [
+      "Water",
+      "Water",
+      "Colorless"
+     ],
+     "name": "かみつく",
+     "damage": 50
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Metal",
+     "value": "×2"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV2P",
+    "name": "スノーハザード"
+   }
+  },
+  {
+   "id": "SV2P-026",
+   "localId": "026",
+   "name": "セゴール",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 90,
+   "types": [
+    "Water"
+   ],
+   "stage": "Stage1",
+   "attacks": [
+    {
+     "cost": [
+      "Water",
+      "Colorless"
+     ],
+     "name": "するどいひれ",
+     "damage": 40
+    },
+    {
+     "cost": [
+      "Water",
+      "Water",
+      "Colorless"
+     ],
+     "name": "フロストスマッシュ",
+     "damage": 80
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Metal",
+     "value": "×2"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV2P",
+    "name": "スノーハザード"
+   }
+  },
+  {
+   "id": "SV2P-027",
+   "localId": "027",
+   "name": "セグレイブ",
+   "category": "Pokemon",
+   "rarity": "Rare",
+   "hp": 160,
+   "types": [
+    "Water"
+   ],
+   "stage": "Stage2",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "きょくていおん",
+     "effect": "自分の番に何回でも使える。自分の手札から「基本エネルギー」を1枚選び、自分のポケモンにつける。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Water",
+      "Water",
+      "Colorless"
+     ],
+     "name": "バスターテール",
+     "damage": 130
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Metal",
+     "value": "×2"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV2P",
+    "name": "スノーハザード"
+   }
+  },
+  {
+   "id": "SV2P-028",
+   "localId": "028",
+   "name": "パオジアンex",
+   "category": "Pokemon",
+   "rarity": "Double rare",
+   "hp": 220,
+   "types": [
+    "Water"
+   ],
+   "stage": "Basic",
+   "suffix": "EX",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "わななくれいき",
+     "effect": "このポケモンがバトル場にいるなら、自分の番に1回使える。自分の山札から「基本エネルギー」を2枚まで選び、相手に見せて、手札に加える。そして山札を切る。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Water",
+      "Water"
+     ],
+     "name": "ヘイルブレード",
+     "effect": "自分の場のポケモンについているエネルギーを好きなだけトラッシュし、その枚数×60ダメージ。",
+     "damage": "60×"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Metal",
+     "value": "×2"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV2P",
+    "name": "スノーハザード"
+   }
+  },
+  {
+   "id": "SV2P-029",
+   "localId": "029",
+   "name": "ヤドン",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 80,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Psychic"
+     ],
+     "name": "しっぽづり",
+     "effect": "コインを1回投げオモテなら、自分の山札から好きなカードを1枚選び、手札に加える。そして山札を切る。ウラなら、自分の手札を1枚選び、トラッシュする。"
+    },
+    {
+     "cost": [
+      "Psychic",
+      "Psychic"
+     ],
+     "name": "しねんのずつき",
+     "damage": 30
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "×2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 3,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV2P",
+    "name": "スノーハザード"
+   }
+  },
+  {
+   "id": "SV2P-030",
+   "localId": "030",
+   "name": "ヤドキングex",
+   "category": "Pokemon",
+   "rarity": "Double rare",
+   "hp": 270,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Stage1",
+   "suffix": "EX",
+   "attacks": [
+    {
+     "cost": [
+      "Psychic"
+     ],
+     "name": "うんちく",
+     "effect": "相手のバトルポケモンをこんらんにする。",
+     "damage": 30
+    },
+    {
+     "cost": [
+      "Psychic",
+      "Psychic"
+     ],
+     "name": "ウィズダムヘッド",
+     "effect": "のぞむなら、自分の山札から好きなカードを2枚まで選び、手札に加える。そして山札を切る。",
+     "damage": 130
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "×2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 3,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV2P",
+    "name": "スノーハザード"
+   }
+  },
+  {
+   "id": "SV2P-031",
+   "localId": "031",
+   "name": "ゴチム",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 70,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "はたく",
+     "damage": 10
+    },
+    {
+     "cost": [
+      "Psychic",
+      "Colorless"
+     ],
+     "name": "ぶきみなねんぱ",
+     "effect": "相手のバトルポケモンをこんらんにする。",
+     "damage": 20
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "×2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV2P",
+    "name": "スノーハザード"
+   }
+  },
+  {
+   "id": "SV2P-032",
+   "localId": "032",
+   "name": "ゴチミル",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 90,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Stage1",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "サイコトリップ",
+     "effect": "相手のバトルポケモンをこんらんにする。",
+     "damage": 20
+    },
+    {
+     "cost": [
+      "Psychic",
+      "Colorless"
+     ],
+     "name": "ちょうねんりき",
+     "damage": 40
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "×2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV2P",
+    "name": "スノーハザード"
+   }
+  },
+  {
+   "id": "SV2P-033",
+   "localId": "033",
+   "name": "ゴチルゼル",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 150,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Stage2",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "ほしよみ",
+     "effect": "自分の番に1回使える。相手の山札を上から2枚見て、どちらか1枚を選び、山札の上にもどす。残りのカードは、山札の下にもどす。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Psychic",
+      "Colorless"
+     ],
+     "name": "サイコアウト",
+     "effect": "相手の手札からオモテを見ないで1枚選び、トラッシュする。",
+     "damage": 120
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "×2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV2P",
+    "name": "スノーハザード"
+   }
+  },
+  {
+   "id": "SV2P-034",
+   "localId": "034",
+   "name": "ミミッキュ",
+   "category": "Pokemon",
+   "rarity": "Rare",
+   "hp": 70,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "しんぴのまもり",
+     "effect": "このポケモンは、相手の「ポケモンex・V」からワザのダメージを受けない。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Psychic",
+      "Colorless"
+     ],
+     "name": "ゴーストアイ",
+     "effect": "相手のバトルポケモンに、ダメカンを7個のせる。"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Metal",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV2P",
+    "name": "スノーハザード"
+   }
+  },
+  {
+   "id": "SV2P-035",
+   "localId": "035",
+   "name": "ヤバチャ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 30,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Psychic"
+     ],
+     "name": "さめたおちゃ",
+     "effect": "コインを1回投げオモテなら、相手のバトルポケモンをマヒにする。",
+     "damage": 10
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "×2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV2P",
+    "name": "スノーハザード"
+   }
+  },
+  {
+   "id": "SV2P-036",
+   "localId": "036",
+   "name": "ポットデス",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 70,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Stage1",
+   "attacks": [
+    {
+     "cost": [
+      "Psychic"
+     ],
+     "name": "こっとうあつめ",
+     "effect": "自分のトラッシュから「グッズ」と「ポケモンのどうぐ」を合計2枚まで選び、相手に見せて、手札に加える。"
+    },
+    {
+     "cost": [
+      "Psychic"
+     ],
+     "name": "おちゃをそそぐ",
+     "effect": "相手のバトルポケモンに、ダメカンを5個のせる。"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "×2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV2P",
+    "name": "スノーハザード"
+   }
+  },
+  {
+   "id": "SV2P-037",
+   "localId": "037",
+   "name": "ベラカス",
+   "category": "Pokemon",
+   "rarity": "Rare",
+   "hp": 70,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Stage1",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "さいきのいのり",
+     "effect": "自分のトラッシュからポケモンを1枚選び、ベンチに出す。"
+    },
+    {
+     "cost": [
+      "Psychic",
+      "Psychic"
+     ],
+     "name": "サイケこうせん",
+     "effect": "相手のバトルポケモンをこんらんにする。",
+     "damage": 50
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "×2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV2P",
+    "name": "スノーハザード"
+   }
+  },
+  {
+   "id": "SV2P-038",
+   "localId": "038",
+   "name": "マンキー",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 60,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Fighting"
+     ],
+     "name": "けたぐり",
+     "damage": 10
+    },
+    {
+     "cost": [
+      "Fighting",
+      "Colorless"
+     ],
+     "name": "ぶらさがる",
+     "damage": 30
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Psychic",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV2P",
+    "name": "スノーハザード"
+   }
+  },
+  {
+   "id": "SV2P-039",
+   "localId": "039",
+   "name": "オコリザル",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 110,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Stage1",
+   "attacks": [
+    {
+     "cost": [
+      "Fighting"
+     ],
+     "name": "けたぐり",
+     "damage": 30
+    },
+    {
+     "cost": [
+      "Fighting",
+      "Colorless"
+     ],
+     "name": "ぶんなぐる",
+     "effect": "コインを1回投げオモテなら、60ダメージ追加。",
+     "damage": "60+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Psychic",
+     "value": "×2"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV2P",
+    "name": "スノーハザード"
+   }
+  },
+  {
+   "id": "SV2P-040",
+   "localId": "040",
+   "name": "コノヨザルex",
+   "category": "Pokemon",
+   "rarity": "Double rare",
+   "hp": 320,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Stage2",
+   "suffix": "EX",
+   "attacks": [
+    {
+     "cost": [
+      "Fighting"
+     ],
+     "name": "アンガーグラッジ",
+     "effect": "このポケモンにダメカンを12個までのせ、のせた数×20ダメージ。",
+     "damage": "20×"
+    },
+    {
+     "cost": [
+      "Fighting",
+      "Colorless"
+     ],
+     "name": "ちきゅうなげ",
+     "damage": 150
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Psychic",
+     "value": "×2"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV2P",
+    "name": "スノーハザード"
+   }
+  },
+  {
+   "id": "SV2P-041",
+   "localId": "041",
+   "name": "ウソッキー",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 110,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Fighting"
+     ],
+     "name": "なぐってかくれる",
+     "effect": "コインを1回投げオモテなら、次の相手の番、このポケモンはワザのダメージや効果を受けない。",
+     "damage": 20
+    },
+    {
+     "cost": [
+      "Fighting",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ひじうち",
+     "damage": 90
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV2P",
+    "name": "スノーハザード"
+   }
+  },
+  {
+   "id": "SV2P-042",
+   "localId": "042",
+   "name": "キラーメ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 40,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Fighting"
+     ],
+     "name": "かくせい",
+     "effect": "このポケモンから進化するカードを、自分の山札から1枚選び、このポケモンにのせて進化させる。そして山札を切る。"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV2P",
+    "name": "スノーハザード"
+   }
+  },
+  {
+   "id": "SV2P-043",
+   "localId": "043",
+   "name": "キラーメ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 70,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Fighting"
+     ],
+     "name": "いわおとし",
+     "damage": 20
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "×2"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV2P",
+    "name": "スノーハザード"
+   }
+  },
+  {
+   "id": "SV2P-044",
+   "localId": "044",
+   "name": "キラフロル",
+   "category": "Pokemon",
+   "rarity": "Rare",
+   "hp": 130,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Stage1",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "くだけるけっしょう",
+     "effect": "このポケモンがきぜつしたとき、自分はコインを1回投げる。オモテなら、相手はサイドをとれない。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Fighting"
+     ],
+     "name": "どくのかべん",
+     "effect": "相手のバトルポケモンをどくにする。このどくでのせるダメカンの数は6個になる。"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "×2"
+    }
+   ],
+   "retreat": 3,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV2P",
+    "name": "スノーハザード"
+   }
+  },
+  {
+   "id": "SV2P-045",
+   "localId": "045",
+   "name": "ヤミカラス",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 60,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "スピンターン",
+     "effect": "このポケモンをベンチポケモンと入れ替える。",
+     "damage": 10
+    },
+    {
+     "cost": [
+      "Darkness"
+     ],
+     "name": "だんけつのつばさ",
+     "effect": "自分のトラッシュにある、ワザ「だんけつのつばさ」を持つポケモンの枚数×20ダメージ。",
+     "damage": "20×"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "×2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV2P",
+    "name": "スノーハザード"
+   }
+  },
+  {
+   "id": "SV2P-046",
+   "localId": "046",
+   "name": "ドンカラス",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 130,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "Stage1",
+   "attacks": [
+    {
+     "cost": [
+      "Darkness"
+     ],
+     "name": "はばたく",
+     "damage": 30
+    },
+    {
+     "cost": [
+      "Darkness",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ダーティスロー",
+     "effect": "自分の手札を1枚トラッシュする。トラッシュできないなら、このワザは失敗。",
+     "damage": 140
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "×2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV2P",
+    "name": "スノーハザード"
+   }
+  },
+  {
+   "id": "SV2P-047",
+   "localId": "047",
+   "name": "オラチフ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 60,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Darkness"
+     ],
+     "name": "おそいかかる",
+     "effect": "コインを1回投げオモテなら、20ダメージ追加。",
+     "damage": "10+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV2P",
+    "name": "スノーハザード"
+   }
+  },
+  {
+   "id": "SV2P-048",
+   "localId": "048",
+   "name": "オラチフ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 70,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "けとばす",
+     "damage": 20
+    },
+    {
+     "cost": [
+      "Darkness",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "するどいキバ",
+     "damage": 50
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "×2"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV2P",
+    "name": "スノーハザード"
+   }
+  },
+  {
+   "id": "SV2P-049",
+   "localId": "049",
+   "name": "マフィティフ",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 140,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "Stage1",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ほうふく",
+     "effect": "次の相手の番、このポケモンがワザのダメージを受けたとき、受けたダメージぶんのダメカンを、ワザを使ったポケモンにのせる。",
+     "damage": 20
+    },
+    {
+     "cost": [
+      "Darkness",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "やみのキバ",
+     "damage": 100
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "×2"
+    }
+   ],
+   "retreat": 3,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV2P",
+    "name": "スノーハザード"
+   }
+  },
+  {
+   "id": "SV2P-050",
+   "localId": "050",
+   "name": "ドーミラー",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 70,
+   "types": [
+    "Metal"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Metal"
+     ],
+     "name": "ミラードロー",
+     "effect": "自分の手札が、相手の手札と同じ枚数になるように、山札を引く。"
+    },
+    {
+     "cost": [
+      "Metal",
+      "Metal"
+     ],
+     "name": "スピードひこう",
+     "damage": 30
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "×2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Grass",
+     "value": "-30"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV2P",
+    "name": "スノーハザード"
+   }
+  },
+  {
+   "id": "SV2P-051",
+   "localId": "051",
+   "name": "ドータクン",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 140,
+   "types": [
+    "Metal"
+   ],
+   "stage": "Stage1",
+   "attacks": [
+    {
+     "cost": [
+      "Metal"
+     ],
+     "name": "オラクルプレス",
+     "effect": "次の相手の番、このポケモンは相手のポケモンが使うワザの効果を受けない。",
+     "damage": 20
+    },
+    {
+     "cost": [
+      "Metal",
+      "Metal"
+     ],
+     "name": "じんつうりき",
+     "effect": "自分の手札と相手の手札が同じ枚数なら、90ダメージ追加。",
+     "damage": "70+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "×2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Grass",
+     "value": "-30"
+    }
+   ],
+   "retreat": 3,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV2P",
+    "name": "スノーハザード"
+   }
+  },
+  {
+   "id": "SV2P-052",
+   "localId": "052",
+   "name": "アーマーガア",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 170,
+   "types": [
+    "Metal"
+   ],
+   "stage": "Stage2",
+   "attacks": [
+    {
+     "cost": [
+      "Metal"
+     ],
+     "name": "アクセレート",
+     "effect": "このワザのダメージで、相手のポケモンがきぜつしたなら、次の相手の番、このポケモンはワザのダメージや効果を受けない。",
+     "damage": 50
+    },
+    {
+     "cost": [
+      "Metal",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "スピニングバード",
+     "effect": "このポケモンについているエネルギーを2個選び、トラッシュする。",
+     "damage": 200
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "×2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV2P",
+    "name": "スノーハザード"
+   }
+  },
+  {
+   "id": "SV2P-053",
+   "localId": "053",
+   "name": "ゾウドウ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 100,
+   "types": [
+    "Metal"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Metal",
+      "Colorless"
+     ],
+     "name": "ふむ",
+     "damage": 50
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "×2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Grass",
+     "value": "-30"
+    }
+   ],
+   "retreat": 3,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV2P",
+    "name": "スノーハザード"
+   }
+  },
+  {
+   "id": "SV2P-054",
+   "localId": "054",
+   "name": "ダイオウドウex",
+   "category": "Pokemon",
+   "rarity": "Double rare",
+   "hp": 300,
+   "types": [
+    "Metal"
+   ],
+   "stage": "Stage1",
+   "suffix": "EX",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "ブロンズボディ",
+     "effect": "このポケモンが受けるワザのダメージは「-30」される。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Metal",
+      "Metal",
+      "Colorless"
+     ],
+     "name": "ノーズクエイク",
+     "effect": "自分のベンチポケモン全員にも、それぞれ30ダメージ。［ベンチは弱点・抵抗力を計算しない。］",
+     "damage": 260
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "×2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Grass",
+     "value": "-30"
+    }
+   ],
+   "retreat": 4,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV2P",
+    "name": "スノーハザード"
+   }
+  },
+  {
+   "id": "SV2P-055",
+   "localId": "055",
+   "name": "ミミズズ",
+   "category": "Pokemon",
+   "rarity": "Rare",
+   "hp": 130,
+   "types": [
+    "Metal"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "えいようてつぶん",
+     "effect": "このポケモンにエネルギーが3個以上ついているなら、このポケモンの最大HPは「+100」される。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "つきぬける",
+     "effect": "相手のベンチポケモン1匹にも、30ダメージ。［ベンチは弱点・抵抗力を計算しない。］",
+     "damage": 100
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "×2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Grass",
+     "value": "-30"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV2P",
+    "name": "スノーハザード"
+   }
+  },
+  {
+   "id": "SV2P-056",
+   "localId": "056",
+   "name": "ノコッチ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 70,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "ともだちをさがす",
+     "effect": "自分の山札からポケモンを1枚選び、相手に見せて、手札に加える。そして山札を切る。"
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "かみつく",
+     "damage": 50
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV2P",
+    "name": "スノーハザード"
+   }
+  },
+  {
+   "id": "SV2P-057",
+   "localId": "057",
+   "name": "ノココッチ",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 140,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Stage1",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "どろかけ",
+     "damage": 30
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ほりにげフラッシュ",
+     "effect": "相手のバトルポケモンをマヒにする。このポケモンと、ついているすべてのカードを、自分の山札にもどして切る。",
+     "damage": 100
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "×2"
+    }
+   ],
+   "retreat": 3,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV2P",
+    "name": "スノーハザード"
+   }
+  },
+  {
+   "id": "SV2P-058",
+   "localId": "058",
+   "name": "キャモメ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 70,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "かぜおこし",
+     "damage": 30
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "×2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV2P",
+    "name": "スノーハザード"
+   }
+  },
+  {
+   "id": "SV2P-059",
+   "localId": "059",
+   "name": "ペリッパー",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 120,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Stage1",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "かぜのたより",
+     "effect": "自分の番に、このカードを手札から出して進化させたとき、1回使える。自分の山札またはトラッシュのどちらかを選ぶ。その中からサポートを1枚選び、相手に見せて、手札に加える。山札を見たなら、山札を切る。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "つばさでうつ",
+     "damage": 90
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "×2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV2P",
+    "name": "スノーハザード"
+   }
+  },
+  {
+   "id": "SV2P-060",
+   "localId": "060",
+   "name": "ナマケロ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 70,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "あくび",
+     "effect": "相手のバトルポケモンをねむりにする。"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "×2"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV2P",
+    "name": "スノーハザード"
+   }
+  },
+  {
+   "id": "SV2P-061",
+   "localId": "061",
+   "name": "ヤルキモノ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 90,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Stage1",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "がちんこ",
+     "damage": 40
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "するどいツメ",
+     "effect": "コインを1回投げオモテなら、60ダメージ追加。",
+     "damage": "60+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "×2"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV2P",
+    "name": "スノーハザード"
+   }
+  },
+  {
+   "id": "SV2P-062",
+   "localId": "062",
+   "name": "ケッキング",
+   "category": "Pokemon",
+   "rarity": "Rare",
+   "hp": 180,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Stage2",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "にどね",
+     "effect": "ポケモンチェックのとき、このポケモンのねむりで投げるコインは2回になり、すべてオモテが出ないと回復しない。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ぐうたらヘッドバット",
+     "effect": "このポケモンをねむりにする。",
+     "damage": 240
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "×2"
+    }
+   ],
+   "retreat": 4,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV2P",
+    "name": "スノーハザード"
+   }
+  },
+  {
+   "id": "SV2P-063",
+   "localId": "063",
+   "name": "ココガラ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 60,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "つきかえす",
+     "effect": "相手のバトルポケモンをベンチポケモンと入れ替える。［バトル場に出すポケモンは相手が選ぶ。］",
+     "damage": 10
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "×2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV2P",
+    "name": "スノーハザード"
+   }
+  },
+  {
+   "id": "SV2P-064",
+   "localId": "064",
+   "name": "アオガラス",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 90,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Stage1",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "かっくう",
+     "damage": 20
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "わしづかみ",
+     "effect": "次の相手の番、このワザを受けたポケモンは、にげられない。",
+     "damage": 70
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "×2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV2P",
+    "name": "スノーハザード"
+   }
+  },
+  {
+   "id": "SV2P-065",
+   "localId": "065",
+   "name": "イキリンコex",
+   "category": "Pokemon",
+   "rarity": "Double rare",
+   "hp": 160,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Basic",
+   "suffix": "EX",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "イキリテイク",
+     "effect": "最初の自分の番にだけ1回使える。自分の手札をすべてトラッシュし、山札を6枚引く。この番、すでに別の「イキリテイク」を使っていたなら、この特性は使えない。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "きあいをいれる",
+     "effect": "自分のトラッシュから基本エネルギーを2枚まで選び、ベンチポケモン1匹につける。",
+     "damage": 20
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "×2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV2P",
+    "name": "スノーハザード"
+   }
+  },
+  {
+   "id": "SV2P-066",
+   "localId": "066",
+   "name": "すごいつりざお",
+   "category": "Trainer",
+   "rarity": "Uncommon",
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分のトラッシュからポケモンと基本エネルギーを合計3枚まで選び、相手に見せて、山札にもどして切る。",
+   "trainerType": "Item",
+   "set": {
+    "id": "SV2P",
+    "name": "スノーハザード"
+   }
+  },
+  {
+   "id": "SV2P-067",
+   "localId": "067",
+   "name": "ファイトオレ",
+   "category": "Trainer",
+   "rarity": "Uncommon",
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "このカードは、自分のサイドの残り枚数が、相手のサイドの残り枚数より多いときにしか使えない。\n\n自分のポケモン1匹のHPを「60」回復する。",
+   "trainerType": "Item",
+   "set": {
+    "id": "SV2P",
+    "name": "スノーハザード"
+   }
+  },
+  {
+   "id": "SV2P-068",
+   "localId": "068",
+   "name": "グルーシャ",
+   "category": "Trainer",
+   "rarity": "Uncommon",
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分の手札が5枚になるように、山札を引く。自分の場のポケモンにエネルギーが1枚もついていないなら、7枚になるように引く。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "SV2P",
+    "name": "スノーハザード"
+   }
+  },
+  {
+   "id": "SV2P-069",
+   "localId": "069",
+   "name": "ピーニャ",
+   "category": "Trainer",
+   "rarity": "Uncommon",
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "相手のポケモン全員についている特殊エネルギーをそれぞれ1個ずつ選び、トラッシュする。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "SV2P",
+    "name": "スノーハザード"
+   }
+  },
+  {
+   "id": "SV2P-070",
+   "localId": "070",
+   "name": "災いの雪山",
+   "category": "Trainer",
+   "rarity": "Uncommon",
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "おたがいのプレイヤーは、それぞれ、自分の手札からエネルギーをたねポケモン（ポケモンをのぞく）につけるたび、そのポケモンにダメカンを2個のせる。",
+   "trainerType": "Stadium",
+   "set": {
+    "id": "SV2P",
+    "name": "スノーハザード"
+   }
+  },
+  {
+   "id": "SV2P-071",
+   "localId": "071",
+   "name": "リバーサルエネルギー",
+   "category": "Energy",
+   "rarity": "Uncommon",
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "このカードは、ポケモンについているかぎり、エネルギー1個ぶんとしてはたらく。\n\n自分のサイドの残り枚数が、相手のサイドの残り枚数より多いなら、このカードは、進化ポケモン（「ルールを持つポケモン」をのぞく）についているかぎり、すべてのタイプのエネルギー3個ぶんとしてはたらく。",
+   "energyType": "Special",
+   "set": {
+    "id": "SV2P",
+    "name": "スノーハザード"
+   }
+  },
+  {
    "id": "SV2P-099",
    "localId": "099",
    "name": "基本水エネルギー",

@@ -1,0 +1,5335 @@
+{
+ "id": "S8",
+ "name": "フュージョンアーツ",
+ "releaseDate": "2021-09-24",
+ "total": 129,
+ "cards": [
+  {
+   "id": "S8-001",
+   "localId": "001",
+   "name": "キャタピー",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 50,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "むれる",
+     "effect": "自分の山札から「キャタピー」を1枚選び、ベンチに出す。そして山札を切る。"
+    },
+    {
+     "cost": [
+      "Grass"
+     ],
+     "name": "むしくい",
+     "damage": 10
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S8",
+    "name": "フュージョンアーツ"
+   }
+  },
+  {
+   "id": "S8-002",
+   "localId": "002",
+   "name": "トランセル",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 80,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "キャタピー",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "かたいからだ",
+     "effect": "このポケモンが受けるワザのダメージは「-20」される。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Grass"
+     ],
+     "name": "ぶつかる",
+     "damage": 10
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 3,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S8",
+    "name": "フュージョンアーツ"
+   }
+  },
+  {
+   "id": "S8-003",
+   "localId": "003",
+   "name": "バタフリー",
+   "category": "Pokemon",
+   "rarity": "Rare",
+   "hp": 120,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Stage2",
+   "evolveFrom": "トランセル",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "さんしょくりんぷん",
+     "effect": "自分の番に、このカードを手札から出して進化させたとき、1回使える。相手のバトルポケモンをどくとやけどとこんらんにする。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Grass",
+      "Colorless"
+     ],
+     "name": "かぜおこし",
+     "damage": 90
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S8",
+    "name": "フュージョンアーツ"
+   }
+  },
+  {
+   "id": "S8-004",
+   "localId": "004",
+   "name": "キノココ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 60,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Grass"
+     ],
+     "name": "たいあたり",
+     "damage": 10
+    },
+    {
+     "cost": [
+      "Grass",
+      "Colorless"
+     ],
+     "name": "タネばくだん",
+     "damage": 20
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S8",
+    "name": "フュージョンアーツ"
+   }
+  },
+  {
+   "id": "S8-005",
+   "localId": "005",
+   "name": "キノガッサ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 120,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "キノココ",
+   "attacks": [
+    {
+     "cost": [
+      "Grass"
+     ],
+     "name": "ずつき",
+     "damage": 30
+    },
+    {
+     "cost": [
+      "Grass",
+      "Grass",
+      "Colorless"
+     ],
+     "name": "インパクトブロー",
+     "effect": "次の自分の番、このポケモンは「インパクトブロー」が使えない。",
+     "damage": 150
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S8",
+    "name": "フュージョンアーツ"
+   }
+  },
+  {
+   "id": "S8-006",
+   "localId": "006",
+   "name": "マラカッチ",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 110,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Grass"
+     ],
+     "name": "つつく",
+     "damage": 20
+    },
+    {
+     "cost": [
+      "Grass",
+      "Colorless"
+     ],
+     "name": "ぽいぽいシェイク",
+     "effect": "自分の手札から「ポケモンのどうぐ」を好きなだけトラッシュし、その枚数×50ダメージ。",
+     "damage": "50×"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S8",
+    "name": "フュージョンアーツ"
+   }
+  },
+  {
+   "id": "S8-007",
+   "localId": "007",
+   "name": "チョボマキ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 70,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Grass"
+     ],
+     "name": "スピットビーム",
+     "damage": 20
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 3,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S8",
+    "name": "フュージョンアーツ"
+   }
+  },
+  {
+   "id": "S8-008",
+   "localId": "008",
+   "name": "アギルダー",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 90,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "チョボマキ",
+   "attacks": [
+    {
+     "cost": [
+      "Grass",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ニンジャトルネード",
+     "effect": "この番、このポケモンがベンチからバトル場に出ていたなら、このワザは【草】エネルギー1個で使える。",
+     "damage": 120
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S8",
+    "name": "フュージョンアーツ"
+   }
+  },
+  {
+   "id": "S8-009",
+   "localId": "009",
+   "name": "ビリジオン",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 110,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Grass"
+     ],
+     "name": "すくいだす",
+     "effect": "自分のトラッシュからポケモンを2枚まで選び、相手に見せて、手札に加える。"
+    },
+    {
+     "cost": [
+      "Grass",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ソーラービーム",
+     "damage": 90
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S8",
+    "name": "フュージョンアーツ"
+   }
+  },
+  {
+   "id": "S8-010",
+   "localId": "010",
+   "name": "アゴジムシ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 70,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "たいでん",
+     "effect": "自分のトラッシュから[雷]エネルギーを1枚選び、このポケモンにつける。"
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ふいをつく",
+     "effect": "コインを1回投げウラなら、このワザは失敗。",
+     "damage": 50
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S8",
+    "name": "フュージョンアーツ"
+   }
+  },
+  {
+   "id": "S8-011",
+   "localId": "011",
+   "name": "アマージョV",
+   "category": "Pokemon",
+   "rarity": "Double rare",
+   "hp": 200,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Grass",
+      "Colorless"
+     ],
+     "name": "クイーンオーダー",
+     "effect": "自分のベンチポケモンを好きなだけトラッシュし、トラッシュしたベンチポケモンの数×40ダメージ追加。",
+     "damage": "20+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S8",
+    "name": "フュージョンアーツ"
+   }
+  },
+  {
+   "id": "S8-012",
+   "localId": "012",
+   "name": "ガーディ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 80,
+   "types": [
+    "Fire"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "あたためる",
+     "effect": "自分の山札から[炎]エネルギーを1枚選び、自分のポケモンにつける。そして山札を切る。"
+    },
+    {
+     "cost": [
+      "Fire",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "かえん",
+     "damage": 30
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Water",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S8",
+    "name": "フュージョンアーツ"
+   }
+  },
+  {
+   "id": "S8-013",
+   "localId": "013",
+   "name": "ウインディ",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 130,
+   "types": [
+    "Fire"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "ガーディ",
+   "attacks": [
+    {
+     "cost": [
+      "Fire"
+     ],
+     "name": "ほのおのツメ",
+     "damage": 40
+    },
+    {
+     "cost": [
+      "Fire",
+      "Fire",
+      "Colorless"
+     ],
+     "name": "ヒートタックル",
+     "effect": "このポケモンにも30ダメージ。",
+     "damage": 160
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Water",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S8",
+    "name": "フュージョンアーツ"
+   }
+  },
+  {
+   "id": "S8-014",
+   "localId": "014",
+   "name": "シャンデラV",
+   "category": "Pokemon",
+   "rarity": "Double rare",
+   "hp": 200,
+   "types": [
+    "Fire"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Fire"
+     ],
+     "name": "あやしいひかり",
+     "effect": "相手のバトルポケモンをこんらんにする。"
+    },
+    {
+     "cost": [
+      "Fire",
+      "Colorless"
+     ],
+     "name": "ポルターガイスト",
+     "effect": "相手の手札を見て、その中にあるトレーナーズの枚数×40ダメージ。",
+     "damage": "40×"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Water",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S8",
+    "name": "フュージョンアーツ"
+   }
+  },
+  {
+   "id": "S8-015",
+   "localId": "015",
+   "name": "シャンデラVMAX",
+   "category": "Pokemon",
+   "rarity": "Triple Rare",
+   "hp": 320,
+   "types": [
+    "Fire"
+   ],
+   "stage": "VMAX",
+   "evolveFrom": "シャンデラV",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "じゅばくのかげろう",
+     "effect": "このポケモンがバトル場にいるかぎり、相手は手札から「ポケモンのどうぐ」を出してつけられない。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Fire",
+      "Colorless"
+     ],
+     "name": "ダイポルターガイスト",
+     "effect": "相手の手札を見て、その中にあるトレーナーズの枚数×70ダメージ。",
+     "damage": "70×"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Water",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S8",
+    "name": "フュージョンアーツ"
+   }
+  },
+  {
+   "id": "S8-016",
+   "localId": "016",
+   "name": "クイタラン",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 110,
+   "types": [
+    "Fire"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Fire"
+     ],
+     "name": "ほのおをまとう",
+     "effect": "自分のトラッシュから[炎]エネルギーを1枚選び、このポケモンにつける。",
+     "damage": 20
+    },
+    {
+     "cost": [
+      "Fire",
+      "Fire",
+      "Colorless"
+     ],
+     "name": "エキサイトフレイム",
+     "effect": "このワザを使うためのエネルギーより、3個多くエネルギーがついているなら、相手のベンチポケモン1匹にも、180ダメージ。［ベンチは弱点・抵抗力を計算しない。］",
+     "damage": 90
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Water",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S8",
+    "name": "フュージョンアーツ"
+   }
+  },
+  {
+   "id": "S8-017",
+   "localId": "017",
+   "name": "オドリドリ",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 90,
+   "types": [
+    "Fire"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "ねっけつレッスン",
+     "effect": "このポケモンがいるかぎり、自分の「フュージョン」のポケモン全員が、相手のポケモンから受けるワザのダメージは「-20」される。この効果は、この特性を持つポケモンが何匹いても、重ならない。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Fire",
+      "Colorless"
+     ],
+     "name": "じょうねつのしずく",
+     "effect": "ダメカン5個を、相手のポケモンに好きなようにのせる。"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Water",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S8",
+    "name": "フュージョンアーツ"
+   }
+  },
+  {
+   "id": "S8-018",
+   "localId": "018",
+   "name": "ヒトデマン",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 60,
+   "types": [
+    "Water"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "みずにひたる",
+     "effect": "自分の手札から[水]エネルギーを1枚選び、このポケモンにつける。"
+    },
+    {
+     "cost": [
+      "Water"
+     ],
+     "name": "かいてんアタック",
+     "damage": 10
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S8",
+    "name": "フュージョンアーツ"
+   }
+  },
+  {
+   "id": "S8-019",
+   "localId": "019",
+   "name": "スターミー",
+   "category": "Pokemon",
+   "rarity": "Rare",
+   "hp": 90,
+   "types": [
+    "Water"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "ヒトデマン",
+   "attacks": [
+    {
+     "cost": [
+      "Water"
+     ],
+     "name": "れんだんスター",
+     "effect": "このポケモンについている[水]エネルギーを好きなだけトラッシュし、その枚数ぶん、相手のポケモンを選ぶ（1匹を2回以上選べる）。その後、選んだポケモン全員に、弱点・抵抗力を計算せず、選んだ回数×30ダメージ。"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S8",
+    "name": "フュージョンアーツ"
+   }
+  },
+  {
+   "id": "S8-020",
+   "localId": "020",
+   "name": "ワニノコ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 70,
+   "types": [
+    "Water"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Water"
+     ],
+     "name": "みずかけ",
+     "damage": 20
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S8",
+    "name": "フュージョンアーツ"
+   }
+  },
+  {
+   "id": "S8-021",
+   "localId": "021",
+   "name": "アリゲイツ",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 100,
+   "types": [
+    "Water"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "ワニノコ",
+   "attacks": [
+    {
+     "cost": [
+      "Water"
+     ],
+     "name": "スプラッシュ",
+     "damage": 30
+    },
+    {
+     "cost": [
+      "Water",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "なみのり",
+     "damage": 60
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S8",
+    "name": "フュージョンアーツ"
+   }
+  },
+  {
+   "id": "S8-022",
+   "localId": "022",
+   "name": "オーダイル",
+   "category": "Pokemon",
+   "rarity": "Rare",
+   "hp": 170,
+   "types": [
+    "Water"
+   ],
+   "stage": "Stage2",
+   "evolveFrom": "アリゲイツ",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "あばれんぼう",
+     "effect": "自分の番に、このカードを手札から出して進化させたとき、必ず1回使う。コインを1回投げオモテなら、相手の山札を上から5枚トラッシュする。ウラなら、自分の山札を上から5枚トラッシュする。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Water",
+      "Water",
+      "Colorless"
+     ],
+     "name": "かみくだく",
+     "effect": "相手のバトルポケモンについているエネルギーを1個選び、トラッシュする。",
+     "damage": 140
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 3,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S8",
+    "name": "フュージョンアーツ"
+   }
+  },
+  {
+   "id": "S8-023",
+   "localId": "023",
+   "name": "パールル",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 60,
+   "types": [
+    "Water"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "はじけるあわ",
+     "damage": 10
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S8",
+    "name": "フュージョンアーツ"
+   }
+  },
+  {
+   "id": "S8-024",
+   "localId": "024",
+   "name": "ハンテール",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 110,
+   "types": [
+    "Water"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "パールル",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "いちげきジャマー",
+     "effect": "このポケモンがいるかぎり、相手の「いちげき」のポケモンは、ワザを使うためのエネルギーが、【無】エネルギー1個ぶん多くなる。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Water",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ばっくりバイト",
+     "damage": 80
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S8",
+    "name": "フュージョンアーツ"
+   }
+  },
+  {
+   "id": "S8-025",
+   "localId": "025",
+   "name": "サクラビス",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 110,
+   "types": [
+    "Water"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "パールル",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "れんげきキャンセラー",
+     "effect": "このポケモンがいるかぎり、相手の場の「れんげき」のポケモンの特性は、すべてなくなる。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Water",
+      "Colorless"
+     ],
+     "name": "ドレインキッス",
+     "effect": "このポケモンのHPを「30」回復する。",
+     "damage": 50
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S8",
+    "name": "フュージョンアーツ"
+   }
+  },
+  {
+   "id": "S8-026",
+   "localId": "026",
+   "name": "ケケンカニV",
+   "category": "Pokemon",
+   "rarity": "Double rare",
+   "hp": 220,
+   "types": [
+    "Water"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Water"
+     ],
+     "name": "なだれおこし",
+     "effect": "相手の山札を上から2枚トラッシュする。"
+    },
+    {
+     "cost": [
+      "Water",
+      "Water",
+      "Colorless"
+     ],
+     "name": "デストロイヤーパンチ",
+     "effect": "相手のバトルポケモンにのっているダメカンの数×60ダメージ追加。",
+     "damage": "90+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Metal",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 4,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S8",
+    "name": "フュージョンアーツ"
+   }
+  },
+  {
+   "id": "S8-027",
+   "localId": "027",
+   "name": "ナマコブシ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 80,
+   "types": [
+    "Water"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "ナマコブシなげ",
+     "effect": "このカードが手札にあるなら、自分の番に1回使える。このカードを山札の下にもどす。その後、自分の山札を1枚引く。この番、すでに別の「ナマコブシなげ」を使っていたなら、この特性は使えない。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Water",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "げんこつ",
+     "damage": 50
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S8",
+    "name": "フュージョンアーツ"
+   }
+  },
+  {
+   "id": "S8-028",
+   "localId": "028",
+   "name": "ユキハミ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 40,
+   "types": [
+    "Water"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Water"
+     ],
+     "name": "アイスコール",
+     "effect": "自分の山札から[水]エネルギーを2枚まで選び、相手に見せて、手札に加える。そして山札を切る。"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Metal",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S8",
+    "name": "フュージョンアーツ"
+   }
+  },
+  {
+   "id": "S8-029",
+   "localId": "029",
+   "name": "モスノウ",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 90,
+   "types": [
+    "Water"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "ユキハミ",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "こごえるかぜ",
+     "effect": "相手のバトルポケモンをねむりにする。"
+    },
+    {
+     "cost": [
+      "Water",
+      "Water",
+      "Colorless"
+     ],
+     "name": "ブリザードループ",
+     "effect": "このポケモンについているエネルギーを、すべて手札にもどす。",
+     "damage": 160
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Metal",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S8",
+    "name": "フュージョンアーツ"
+   }
+  },
+  {
+   "id": "S8-030",
+   "localId": "030",
+   "name": "エリキテル",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 70,
+   "types": [
+    "Lightning"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "かじる",
+     "damage": 10
+    },
+    {
+     "cost": [
+      "Lightning",
+      "Colorless"
+     ],
+     "name": "エレキボール",
+     "damage": 20
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S8",
+    "name": "フュージョンアーツ"
+   }
+  },
+  {
+   "id": "S8-031",
+   "localId": "031",
+   "name": "エレザード",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 110,
+   "types": [
+    "Lightning"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "エリキテル",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "かじる",
+     "damage": 20
+    },
+    {
+     "cost": [
+      "Lightning",
+      "Colorless"
+     ],
+     "name": "エレキバレット",
+     "effect": "相手のベンチポケモン1匹にも、20ダメージ。［ベンチは弱点・抵抗力を計算しない。］",
+     "damage": 60
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S8",
+    "name": "フュージョンアーツ"
+   }
+  },
+  {
+   "id": "S8-032",
+   "localId": "032",
+   "name": "デンヂムシ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 100,
+   "types": [
+    "Lightning"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "アゴジムシ",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "はさむ",
+     "damage": 30
+    },
+    {
+     "cost": [
+      "Lightning",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ヘッドボルト",
+     "damage": 60
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 3,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S8",
+    "name": "フュージョンアーツ"
+   }
+  },
+  {
+   "id": "S8-033",
+   "localId": "033",
+   "name": "クワガノン",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 150,
+   "types": [
+    "Lightning"
+   ],
+   "stage": "Stage2",
+   "evolveFrom": "デンヂムシ",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "かみつく",
+     "damage": 70
+    },
+    {
+     "cost": [
+      "Lightning",
+      "Lightning",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "エレキブラスター",
+     "effect": "このポケモンについている[雷]エネルギーを2個トラッシュし、相手のポケモン1匹に、200ダメージ。［ベンチは弱点・抵抗力を計算しない。］"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 0,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S8",
+    "name": "フュージョンアーツ"
+   }
+  },
+  {
+   "id": "S8-034",
+   "localId": "034",
+   "name": "パルスワンV",
+   "category": "Pokemon",
+   "rarity": "Double rare",
+   "hp": 200,
+   "types": [
+    "Lightning"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Lightning"
+     ],
+     "name": "スマッシュターン",
+     "effect": "のぞむなら、このポケモンをベンチポケモンと入れ替える。",
+     "damage": 30
+    },
+    {
+     "cost": [
+      "Lightning",
+      "Lightning",
+      "Colorless"
+     ],
+     "name": "エレキバレット",
+     "effect": "相手のベンチポケモン1匹にも、30ダメージ。［ベンチは弱点・抵抗力を計算しない。］",
+     "damage": 120
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S8",
+    "name": "フュージョンアーツ"
+   }
+  },
+  {
+   "id": "S8-035",
+   "localId": "035",
+   "name": "パルスワンVMAX",
+   "category": "Pokemon",
+   "rarity": "Triple Rare",
+   "hp": 320,
+   "types": [
+    "Lightning"
+   ],
+   "stage": "VMAX",
+   "evolveFrom": "パルスワンV",
+   "attacks": [
+    {
+     "cost": [
+      "Lightning",
+      "Colorless"
+     ],
+     "name": "ライトニングストーム",
+     "effect": "自分の場のポケモンについている[雷]エネルギーの数×30ダメージ追加。",
+     "damage": "30+"
+    },
+    {
+     "cost": [
+      "Lightning",
+      "Lightning",
+      "Colorless"
+     ],
+     "name": "ダイボルト",
+     "effect": "次の自分の番、このポケモンは「ダイボルト」が使えない。",
+     "damage": 230
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S8",
+    "name": "フュージョンアーツ"
+   }
+  },
+  {
+   "id": "S8-036",
+   "localId": "036",
+   "name": "エレズン",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 60,
+   "types": [
+    "Lightning"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "なきごえ",
+     "effect": "次の相手の番、このワザを受けたポケモンが使うワザのダメージは「-30」される。"
+    },
+    {
+     "cost": [
+      "Lightning"
+     ],
+     "name": "プチボルト",
+     "damage": 10
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S8",
+    "name": "フュージョンアーツ"
+   }
+  },
+  {
+   "id": "S8-037",
+   "localId": "037",
+   "name": "ストリンダー",
+   "category": "Pokemon",
+   "rarity": "Rare",
+   "hp": 120,
+   "types": [
+    "Lightning"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "エレズン",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "マックスダウナー",
+     "effect": "自分の場のポケモン全員が「フュージョン」のポケモンなら、はたらく。このポケモンがいるかぎり、相手の場の「ポケモンVMAX」全員の最大HPは、それぞれ「30」小さくなる。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Lightning",
+      "Lightning",
+      "Colorless"
+     ],
+     "name": "ヘッドボルト",
+     "damage": 90
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S8",
+    "name": "フュージョンアーツ"
+   }
+  },
+  {
+   "id": "S8-038",
+   "localId": "038",
+   "name": "ルージュラ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 100,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "ダブルドロー",
+     "effect": "自分の山札を2枚引く。"
+    },
+    {
+     "cost": [
+      "Psychic",
+      "Colorless"
+     ],
+     "name": "げんわくダンス",
+     "effect": "相手のバトルポケモンをこんらんにする。",
+     "damage": 30
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S8",
+    "name": "フュージョンアーツ"
+   }
+  },
+  {
+   "id": "S8-039",
+   "localId": "039",
+   "name": "ミュウV",
+   "category": "Pokemon",
+   "rarity": "Double rare",
+   "hp": 180,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Psychic"
+     ],
+     "name": "エナジーミックス",
+     "effect": "自分の山札からエネルギーを1枚選び、自分の「フュージョン」のポケモンにつける。そして山札を切る。"
+    },
+    {
+     "cost": [
+      "Psychic",
+      "Colorless"
+     ],
+     "name": "サイコジャンプ",
+     "effect": "のぞむなら、このポケモンと、ついているすべてのカードを、自分の山札にもどして切る。",
+     "damage": 70
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 0,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S8",
+    "name": "フュージョンアーツ"
+   }
+  },
+  {
+   "id": "S8-040",
+   "localId": "040",
+   "name": "ミュウVMAX",
+   "category": "Pokemon",
+   "rarity": "Triple Rare",
+   "hp": 310,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "VMAX",
+   "evolveFrom": "ミュウV",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "クロスフュージョン",
+     "effect": "自分のベンチの「フュージョン」のポケモンが持っているワザを1つ選び、このワザとして使う。"
+    },
+    {
+     "cost": [
+      "Psychic",
+      "Psychic"
+     ],
+     "name": "ダイミラクル",
+     "effect": "このワザのダメージは、相手のバトルポケモンにかかっている効果を計算しない。",
+     "damage": 130
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 0,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S8",
+    "name": "フュージョンアーツ"
+   }
+  },
+  {
+   "id": "S8-041",
+   "localId": "041",
+   "name": "ブルー",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 70,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "ずつき",
+     "damage": 10
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "かみつく",
+     "damage": 30
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Metal",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S8",
+    "name": "フュージョンアーツ"
+   }
+  },
+  {
+   "id": "S8-042",
+   "localId": "042",
+   "name": "グランブル",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 120,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "ブルー",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "つかみとる",
+     "effect": "自分の番に、このカードを手札から出して進化させたとき、1回使える。自分のトラッシュから「ポケモンのどうぐ」を2枚まで選び、相手に見せて、手札に加える。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "かみつく",
+     "damage": 90
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Metal",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S8",
+    "name": "フュージョンアーツ"
+   }
+  },
+  {
+   "id": "S8-043",
+   "localId": "043",
+   "name": "ガラル サニーゴ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 70,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "たいあたり",
+     "damage": 30
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S8",
+    "name": "フュージョンアーツ"
+   }
+  },
+  {
+   "id": "S8-044",
+   "localId": "044",
+   "name": "ガラル サニゴーン",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 100,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "ガラル サニーゴ",
+   "attacks": [
+    {
+     "cost": [
+      "Psychic"
+     ],
+     "name": "おしつけさいせい",
+     "effect": "相手のトラッシュからたねポケモンの「ポケモンV」を1枚選び、相手のベンチに出す。その後、そのポケモンの残りHPが「30」になるように、ダメカンをのせる。"
+    },
+    {
+     "cost": [
+      "Psychic",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ホロウショット",
+     "damage": 80
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S8",
+    "name": "フュージョンアーツ"
+   }
+  },
+  {
+   "id": "S8-045",
+   "localId": "045",
+   "name": "デオキシス",
+   "category": "Pokemon",
+   "rarity": "Rare",
+   "hp": 120,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "フォトンブースト",
+     "effect": "このポケモンに「フュージョンエネルギー」がついているなら、80ダメージ追加。",
+     "damage": "80+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S8",
+    "name": "フュージョンアーツ"
+   }
+  },
+  {
+   "id": "S8-046",
+   "localId": "046",
+   "name": "ムンナ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 80,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "ぶつかる",
+     "damage": 10
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S8",
+    "name": "フュージョンアーツ"
+   }
+  },
+  {
+   "id": "S8-047",
+   "localId": "047",
+   "name": "ムシャーナ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 120,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "ムンナ",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "ねむりにさそう",
+     "effect": "相手のベンチポケモンを1匹選び、バトルポケモンと入れ替える。その後、新しく出てきたポケモンをねむりにする。"
+    },
+    {
+     "cost": [
+      "Psychic",
+      "Colorless"
+     ],
+     "name": "サイコキネシス",
+     "effect": "相手のバトルポケモンについているエネルギーの数×30ダメージ追加。",
+     "damage": "30+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S8",
+    "name": "フュージョンアーツ"
+   }
+  },
+  {
+   "id": "S8-048",
+   "localId": "048",
+   "name": "メロエッタ",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 90,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Psychic",
+      "Colorless"
+     ],
+     "name": "メロディアスエコー",
+     "effect": "自分の場のポケモンについている「フュージョンエネルギー」の数×70ダメージ。",
+     "damage": "70×"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S8",
+    "name": "フュージョンアーツ"
+   }
+  },
+  {
+   "id": "S8-049",
+   "localId": "049",
+   "name": "ドラメシヤ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 60,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Psychic"
+     ],
+     "name": "まとわりつく",
+     "effect": "次の相手の番、このワザを受けたポケモンは、にげられない。",
+     "damage": 10
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S8",
+    "name": "フュージョンアーツ"
+   }
+  },
+  {
+   "id": "S8-050",
+   "localId": "050",
+   "name": "ドロンチ",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 90,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "ドラメシヤ",
+   "attacks": [
+    {
+     "cost": [
+      "Psychic"
+     ],
+     "name": "ホロウショット",
+     "damage": 20
+    },
+    {
+     "cost": [
+      "Psychic",
+      "Colorless"
+     ],
+     "name": "とんぼがえり",
+     "effect": "このポケモンをベンチポケモンと入れ替える。",
+     "damage": 30
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S8",
+    "name": "フュージョンアーツ"
+   }
+  },
+  {
+   "id": "S8-051",
+   "localId": "051",
+   "name": "ドラパルト",
+   "category": "Pokemon",
+   "rarity": "Rare",
+   "hp": 150,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Stage2",
+   "evolveFrom": "ドロンチ",
+   "attacks": [
+    {
+     "cost": [
+      "Psychic"
+     ],
+     "name": "フュージョンアサルト",
+     "effect": "自分の場の「フュージョン」のポケモンの数×30ダメージ。",
+     "damage": "30×"
+    },
+    {
+     "cost": [
+      "Psychic",
+      "Colorless"
+     ],
+     "name": "スピードアタック",
+     "damage": 120
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 0,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S8",
+    "name": "フュージョンアーツ"
+   }
+  },
+  {
+   "id": "S8-052",
+   "localId": "052",
+   "name": "イシツブテ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 80,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Fighting"
+     ],
+     "name": "ころがる",
+     "damage": 10
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "なぐる",
+     "damage": 20
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 3,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S8",
+    "name": "フュージョンアーツ"
+   }
+  },
+  {
+   "id": "S8-053",
+   "localId": "053",
+   "name": "ゴローン",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 110,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "イシツブテ",
+   "attacks": [
+    {
+     "cost": [
+      "Fighting"
+     ],
+     "name": "たいあたり",
+     "damage": 30
+    },
+    {
+     "cost": [
+      "Fighting",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ロックスマッシュ",
+     "damage": 70
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 4,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S8",
+    "name": "フュージョンアーツ"
+   }
+  },
+  {
+   "id": "S8-054",
+   "localId": "054",
+   "name": "ゴローニャ",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 180,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Stage2",
+   "evolveFrom": "ゴローン",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "やけくそボンバー",
+     "effect": "このポケモンが、バトル場で相手のポケモンからワザのダメージを受けてきぜつしたとき、ワザを使ったポケモンにダメカンを10個のせる。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Fighting",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "すてみタックル",
+     "effect": "このポケモンにも30ダメージ。",
+     "damage": 160
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 4,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S8",
+    "name": "フュージョンアーツ"
+   }
+  },
+  {
+   "id": "S8-055",
+   "localId": "055",
+   "name": "イワーク",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 110,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ガードプレス",
+     "effect": "次の相手の番、このポケモンが受けるワザのダメージは「-30」される。",
+     "damage": 30
+    },
+    {
+     "cost": [
+      "Fighting",
+      "Fighting",
+      "Colorless"
+     ],
+     "name": "いわおとし",
+     "damage": 90
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 4,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S8",
+    "name": "フュージョンアーツ"
+   }
+  },
+  {
+   "id": "S8-056",
+   "localId": "056",
+   "name": "ハガネール",
+   "category": "Pokemon",
+   "rarity": "Rare",
+   "hp": 190,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "イワーク",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "パワーレイジ",
+     "effect": "このポケモンにのっているダメカンの数×20ダメージ。",
+     "damage": "20×"
+    },
+    {
+     "cost": [
+      "Fighting",
+      "Fighting",
+      "Colorless"
+     ],
+     "name": "じしん",
+     "effect": "自分のベンチポケモン全員にも、それぞれ30ダメージ。［ベンチは弱点・抵抗力を計算しない。］",
+     "damage": 180
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 4,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S8",
+    "name": "フュージョンアーツ"
+   }
+  },
+  {
+   "id": "S8-057",
+   "localId": "057",
+   "name": "モグリュー",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 60,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "ひっかく",
+     "damage": 20
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S8",
+    "name": "フュージョンアーツ"
+   }
+  },
+  {
+   "id": "S8-058",
+   "localId": "058",
+   "name": "タイレーツ",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 90,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Fighting"
+     ],
+     "name": "ずつき",
+     "damage": 30
+    },
+    {
+     "cost": [
+      "Fighting",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "がけっぷちのじん",
+     "effect": "相手のサイドの残り枚数が1枚なら、160ダメージ追加。",
+     "damage": "60+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Psychic",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S8",
+    "name": "フュージョンアーツ"
+   }
+  },
+  {
+   "id": "S8-059",
+   "localId": "059",
+   "name": "ガラル ジグザグマ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 60,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Darkness"
+     ],
+     "name": "したでなめる",
+     "effect": "コインを1回投げオモテなら、相手のバトルポケモンをマヒにする。",
+     "damage": 10
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S8",
+    "name": "フュージョンアーツ"
+   }
+  },
+  {
+   "id": "S8-060",
+   "localId": "060",
+   "name": "ガラル マッスグマ",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 90,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "ガラル ジグザグマ",
+   "attacks": [
+    {
+     "cost": [
+      "Darkness"
+     ],
+     "name": "うしろげり",
+     "damage": 30
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S8",
+    "name": "フュージョンアーツ"
+   }
+  },
+  {
+   "id": "S8-061",
+   "localId": "061",
+   "name": "ガラル タチフサグマ",
+   "category": "Pokemon",
+   "rarity": "Rare",
+   "hp": 170,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "Stage2",
+   "evolveFrom": "ガラル マッスグマ",
+   "attacks": [
+    {
+     "cost": [
+      "Darkness"
+     ],
+     "name": "だまらせる",
+     "effect": "相手のバトルポケモンが持っているワザを1つ選ぶ。次の相手の番、このワザを受けたポケモンは、選ばれたワザが使えない。",
+     "damage": 30
+    },
+    {
+     "cost": [
+      "Darkness"
+     ],
+     "name": "むじひないちげき",
+     "effect": "相手のバトルポケモンにダメカンがのっているなら、90ダメージ追加。",
+     "damage": "60+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S8",
+    "name": "フュージョンアーツ"
+   }
+  },
+  {
+   "id": "S8-062",
+   "localId": "062",
+   "name": "ヤブクロン",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 70,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Darkness"
+     ],
+     "name": "なかまをよぶ",
+     "effect": "自分の山札からたねポケモンを1枚選び、ベンチに出す。そして山札を切る。"
+    },
+    {
+     "cost": [
+      "Darkness",
+      "Colorless"
+     ],
+     "name": "どくのいき",
+     "effect": "相手のバトルポケモンをどくにする。",
+     "damage": 20
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S8",
+    "name": "フュージョンアーツ"
+   }
+  },
+  {
+   "id": "S8-063",
+   "localId": "063",
+   "name": "ダストダス",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 120,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "ヤブクロン",
+   "attacks": [
+    {
+     "cost": [
+      "Darkness"
+     ],
+     "name": "どくガス",
+     "effect": "相手のバトルポケモンをどくにする。",
+     "damage": 30
+    },
+    {
+     "cost": [
+      "Darkness",
+      "Darkness",
+      "Colorless"
+     ],
+     "name": "ヘドロのうず",
+     "damage": 130
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 3,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S8",
+    "name": "フュージョンアーツ"
+   }
+  },
+  {
+   "id": "S8-064",
+   "localId": "064",
+   "name": "バルチャイ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 60,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "するどいはね",
+     "damage": 10
+    },
+    {
+     "cost": [
+      "Darkness",
+      "Colorless"
+     ],
+     "name": "エアスラッシュ",
+     "effect": "このポケモンについているエネルギーを1個選び、トラッシュする。",
+     "damage": 30
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S8",
+    "name": "フュージョンアーツ"
+   }
+  },
+  {
+   "id": "S8-065",
+   "localId": "065",
+   "name": "バルジーナ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 120,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "バルチャイ",
+   "attacks": [
+    {
+     "cost": [
+      "Darkness"
+     ],
+     "name": "ほねふうじ",
+     "effect": "次の相手の番、このワザを受けたポケモンは、手札からポケモンを出して進化できない。",
+     "damage": 20
+    },
+    {
+     "cost": [
+      "Darkness",
+      "Colorless"
+     ],
+     "name": "ダークカッター",
+     "damage": 70
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S8",
+    "name": "フュージョンアーツ"
+   }
+  },
+  {
+   "id": "S8-066",
+   "localId": "066",
+   "name": "フーパV",
+   "category": "Pokemon",
+   "rarity": "Double rare",
+   "hp": 220,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "ダブルフェイス",
+     "effect": "このポケモンは、場にいるかぎり[超]と[悪]の2つのタイプになる。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Darkness",
+      "Darkness",
+      "Colorless"
+     ],
+     "name": "シャドーインパクト",
+     "effect": "自分のポケモン1匹に、ダメカンを3個のせる。",
+     "damage": 170
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S8",
+    "name": "フュージョンアーツ"
+   }
+  },
+  {
+   "id": "S8-067",
+   "localId": "067",
+   "name": "ドリュウズ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 130,
+   "types": [
+    "Metal"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "モグリュー",
+   "attacks": [
+    {
+     "cost": [
+      "Metal",
+      "Colorless"
+     ],
+     "name": "メタルクロー",
+     "damage": 50
+    },
+    {
+     "cost": [
+      "Metal",
+      "Metal",
+      "Colorless"
+     ],
+     "name": "がんせきふうじ",
+     "effect": "次の相手の番、このワザを受けたポケモンは、にげられない。",
+     "damage": 120
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Grass",
+     "value": "-30"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S8",
+    "name": "フュージョンアーツ"
+   }
+  },
+  {
+   "id": "S8-068",
+   "localId": "068",
+   "name": "アイアント",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 70,
+   "types": [
+    "Metal"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ぎゃっきょうのアゴ",
+     "effect": "相手のバトルポケモンが[炎]ポケモンなら、そのポケモンをマヒにする。",
+     "damage": 70
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Grass",
+     "value": "-30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S8",
+    "name": "フュージョンアーツ"
+   }
+  },
+  {
+   "id": "S8-069",
+   "localId": "069",
+   "name": "ゲノセクトV",
+   "category": "Pokemon",
+   "rarity": "Double rare",
+   "hp": 190,
+   "types": [
+    "Metal"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "フュージョンシステム",
+     "effect": "自分の番に1回使える。自分の手札の枚数が、自分の場の「フュージョン」のポケモンの数と同じ枚数になるように、山札を引く。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Metal",
+      "Metal",
+      "Colorless"
+     ],
+     "name": "テクノバスター",
+     "effect": "次の自分の番、このポケモンはワザが使えない。",
+     "damage": 210
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Grass",
+     "value": "-30"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S8",
+    "name": "フュージョンアーツ"
+   }
+  },
+  {
+   "id": "S8-070",
+   "localId": "070",
+   "name": "トゲデマル",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 80,
+   "types": [
+    "Metal"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "みんなでころがる",
+     "effect": "自分のベンチの、ワザ「みんなでころがる」を持つポケモンの数×20ダメージ。",
+     "damage": "20×"
+    },
+    {
+     "cost": [
+      "Metal",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ボールアタック",
+     "damage": 50
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Grass",
+     "value": "-30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S8",
+    "name": "フュージョンアーツ"
+   }
+  },
+  {
+   "id": "S8-071",
+   "localId": "071",
+   "name": "メルタン",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 70,
+   "types": [
+    "Metal"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Metal"
+     ],
+     "name": "てつぶんせっしゅ",
+     "effect": "このポケモンのHPを「30」回復する。"
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ずつき",
+     "damage": 20
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Grass",
+     "value": "-30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S8",
+    "name": "フュージョンアーツ"
+   }
+  },
+  {
+   "id": "S8-072",
+   "localId": "072",
+   "name": "メルメタル",
+   "category": "Pokemon",
+   "rarity": "Rare",
+   "hp": 150,
+   "types": [
+    "Metal"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "メルタン",
+   "attacks": [
+    {
+     "cost": [
+      "Metal",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "インゴットスイング",
+     "effect": "次の相手の番、このポケモンは特性を持つポケモンからワザのダメージを受けない。",
+     "damage": 80
+    },
+    {
+     "cost": [
+      "Metal",
+      "Metal",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ブラストハンマー",
+     "effect": "このポケモンについているエネルギーを1個選び、トラッシュする。",
+     "damage": 150
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Grass",
+     "value": "-30"
+    }
+   ],
+   "retreat": 4,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S8",
+    "name": "フュージョンアーツ"
+   }
+  },
+  {
+   "id": "S8-073",
+   "localId": "073",
+   "name": "アーマーガア",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 170,
+   "types": [
+    "Metal"
+   ],
+   "stage": "Stage2",
+   "evolveFrom": "アオガラス",
+   "attacks": [
+    {
+     "cost": [
+      "Metal"
+     ],
+     "name": "はがねのつばさ",
+     "effect": "次の相手の番、このポケモンが受けるワザのダメージは「-30」される。",
+     "damage": 50
+    },
+    {
+     "cost": [
+      "Metal",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "パワーサイクロン",
+     "effect": "このポケモンについているエネルギーを1個選び、ベンチポケモンにつけ替える。",
+     "damage": 160
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S8",
+    "name": "フュージョンアーツ"
+   }
+  },
+  {
+   "id": "S8-074",
+   "localId": "074",
+   "name": "ラティアス",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 120,
+   "types": [
+    "Dragon"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "レッドアシスト",
+     "effect": "自分の番に1回使える。自分の手札から[超]エネルギーを1枚選び、自分の「ラティオス」につける。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Fire",
+      "Psychic",
+      "Colorless"
+     ],
+     "name": "ダイナバリア",
+     "effect": "次の相手の番、このポケモンは「ポケモンVMAX」からワザのダメージを受けない。",
+     "damage": 70
+    }
+   ],
+   "weaknesses": [],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S8",
+    "name": "フュージョンアーツ"
+   }
+  },
+  {
+   "id": "S8-075",
+   "localId": "075",
+   "name": "ラティオス",
+   "category": "Pokemon",
+   "rarity": "Rare",
+   "hp": 130,
+   "types": [
+    "Dragon"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "ブルーアシスト",
+     "effect": "自分の番に1回使える。自分の手札から[超]エネルギーを1枚選び、自分の「ラティアス」につける。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Water",
+      "Water",
+      "Psychic",
+      "Colorless"
+     ],
+     "name": "ラスターパージ",
+     "effect": "このポケモンについているエネルギーを2個選び、トラッシュする。",
+     "damage": 210
+    }
+   ],
+   "weaknesses": [],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S8",
+    "name": "フュージョンアーツ"
+   }
+  },
+  {
+   "id": "S8-076",
+   "localId": "076",
+   "name": "ヌメラ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 50,
+   "types": [
+    "Dragon"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "たいあたり",
+     "damage": 10
+    },
+    {
+     "cost": [
+      "Water",
+      "Psychic"
+     ],
+     "name": "とかす",
+     "damage": 20
+    }
+   ],
+   "weaknesses": [],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S8",
+    "name": "フュージョンアーツ"
+   }
+  },
+  {
+   "id": "S8-077",
+   "localId": "077",
+   "name": "ヌメイル",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 80,
+   "types": [
+    "Dragon"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "ヌメラ",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "とかす",
+     "damage": 20
+    },
+    {
+     "cost": [
+      "Water",
+      "Psychic"
+     ],
+     "name": "のしかかり",
+     "effect": "コインを1回投げオモテなら、相手のバトルポケモンをマヒにする。",
+     "damage": 50
+    }
+   ],
+   "weaknesses": [],
+   "resistances": [],
+   "retreat": 3,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S8",
+    "name": "フュージョンアーツ"
+   }
+  },
+  {
+   "id": "S8-078",
+   "localId": "078",
+   "name": "ヌメルゴン",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 160,
+   "types": [
+    "Dragon"
+   ],
+   "stage": "Stage2",
+   "evolveFrom": "ヌメイル",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "ぬるぬるルーム",
+     "effect": "このポケモンがバトル場にいるかぎり、相手は手札からエネルギーをポケモンにつけるとき、つける前にコインを1回投げる。ウラなら、そのエネルギーはつけたことにならず、トラッシュする。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Water",
+      "Psychic"
+     ],
+     "name": "バスターテール",
+     "damage": 120
+    }
+   ],
+   "weaknesses": [],
+   "resistances": [],
+   "retreat": 3,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S8",
+    "name": "フュージョンアーツ"
+   }
+  },
+  {
+   "id": "S8-079",
+   "localId": "079",
+   "name": "ノコッチ",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 60,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "ふしぎなすあな",
+     "effect": "このポケモンがいるかぎり、おたがいの場の【無】ポケモン全員の弱点は、すべてなくなる。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ころがる",
+     "damage": 30
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S8",
+    "name": "フュージョンアーツ"
+   }
+  },
+  {
+   "id": "S8-080",
+   "localId": "080",
+   "name": "ドーブル",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 70,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "トラッシュスケッチ",
+     "effect": "自分のトラッシュから「フュージョン」のトレーナーズを2枚まで選び、相手に見せて、手札に加える。"
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "しっぽではたく",
+     "damage": 80
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S8",
+    "name": "フュージョンアーツ"
+   }
+  },
+  {
+   "id": "S8-081",
+   "localId": "081",
+   "name": "エネコ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 60,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "きまぐれタックル",
+     "effect": "コインを1回投げウラなら、このワザは失敗。",
+     "damage": 30
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S8",
+    "name": "フュージョンアーツ"
+   }
+  },
+  {
+   "id": "S8-082",
+   "localId": "082",
+   "name": "エネコロロ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 100,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "エネコ",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "きままなせわやき",
+     "effect": "相手の手札を見て、その中からカードを1枚選び、相手の山札の下にもどす。"
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "おうふくビンタ",
+     "effect": "コインを2回投げ、オモテの数×50ダメージ。",
+     "damage": "50×"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S8",
+    "name": "フュージョンアーツ"
+   }
+  },
+  {
+   "id": "S8-083",
+   "localId": "083",
+   "name": "ホルビー",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 60,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "ともだちをさがす",
+     "effect": "自分の山札からポケモンを1枚選び、相手に見せて、手札に加える。そして山札を切る。"
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "とっしん",
+     "effect": "このポケモンにも10ダメージ。",
+     "damage": 30
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S8",
+    "name": "フュージョンアーツ"
+   }
+  },
+  {
+   "id": "S8-084",
+   "localId": "084",
+   "name": "ホルード",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 140,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "ホルビー",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ぶちかます",
+     "damage": 80
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "とっしん",
+     "effect": "このポケモンにも30ダメージ。",
+     "damage": 150
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 4,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S8",
+    "name": "フュージョンアーツ"
+   }
+  },
+  {
+   "id": "S8-085",
+   "localId": "085",
+   "name": "ヨクバリスV",
+   "category": "Pokemon",
+   "rarity": "Double rare",
+   "hp": 210,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "のしかかり",
+     "effect": "コインを1回投げオモテなら、相手のバトルポケモンをマヒにする。",
+     "damage": 40
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "がっつくまえば",
+     "effect": "自分の山札を3枚引く。",
+     "damage": 120
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S8",
+    "name": "フュージョンアーツ"
+   }
+  },
+  {
+   "id": "S8-086",
+   "localId": "086",
+   "name": "ヨクバリスVMAX",
+   "category": "Pokemon",
+   "rarity": "Triple Rare",
+   "hp": 320,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "VMAX",
+   "evolveFrom": "ヨクバリスV",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "まるもうけ",
+     "effect": "このワザのダメージで、相手のたねポケモンがきぜつしたなら、サイドを2枚多くとる。",
+     "damage": 30
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ダイゴウヨク",
+     "effect": "自分の山札を3枚引く。",
+     "damage": 160
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 3,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S8",
+    "name": "フュージョンアーツ"
+   }
+  },
+  {
+   "id": "S8-087",
+   "localId": "087",
+   "name": "ココガラ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 60,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "みだれづき",
+     "effect": "コインを3回投げ、オモテの数×10ダメージ。",
+     "damage": "10×"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S8",
+    "name": "フュージョンアーツ"
+   }
+  },
+  {
+   "id": "S8-088",
+   "localId": "088",
+   "name": "アオガラス",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 80,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "ココガラ",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "みだれづき",
+     "effect": "コインを3回投げ、オモテの数×30ダメージ。",
+     "damage": "30×"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S8",
+    "name": "フュージョンアーツ"
+   }
+  },
+  {
+   "id": "S8-089",
+   "localId": "089",
+   "name": "クロスシーバー",
+   "category": "Trainer",
+   "rarity": "Uncommon",
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "「クロスシーバー」は、2枚同時にしか使えない。（効果は、2枚で1回はたらく。）自分のトラッシュからポケモンまたはサポートを1枚選び、相手に見せて、手札に加える。",
+   "trainerType": "Item",
+   "set": {
+    "id": "S8",
+    "name": "フュージョンアーツ"
+   }
+  },
+  {
+   "id": "S8-090",
+   "localId": "090",
+   "name": "クロススイッチャー",
+   "category": "Trainer",
+   "rarity": "Uncommon",
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "「クロススイッチャー」は、2枚同時にしか使えない。（効果は、2枚で1回はたらく。）相手のベンチポケモンを1匹選び、バトルポケモンと入れ替える。その後、自分のバトルポケモンをベンチポケモンと入れ替える。",
+   "trainerType": "Item",
+   "set": {
+    "id": "S8",
+    "name": "フュージョンアーツ"
+   }
+  },
+  {
+   "id": "S8-091",
+   "localId": "091",
+   "name": "バトルVIPパス",
+   "category": "Trainer",
+   "rarity": "Uncommon",
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "このカードは、最初の自分の番にしか使えない。自分の山札からたねポケモンを2枚まで選び、ベンチに出す。そして山札を切る。",
+   "trainerType": "Item",
+   "set": {
+    "id": "S8",
+    "name": "フュージョンアーツ"
+   }
+  },
+  {
+   "id": "S8-092",
+   "localId": "092",
+   "name": "パワータブレット",
+   "category": "Trainer",
+   "rarity": "Uncommon",
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "この番、自分の「フュージョン」のポケモンが使うワザの、相手のバトルポケモンへのダメージは「+30」される。",
+   "trainerType": "Item",
+   "set": {
+    "id": "S8",
+    "name": "フュージョンアーツ"
+   }
+  },
+  {
+   "id": "S8-093",
+   "localId": "093",
+   "name": "スポンジグローブ",
+   "category": "Trainer",
+   "rarity": "Uncommon",
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "このカードをつけているポケモンが使うワザの、相手のバトル場の【水】ポケモンへのダメージは「+30」される。",
+   "trainerType": "Tool",
+   "set": {
+    "id": "S8",
+    "name": "フュージョンアーツ"
+   }
+  },
+  {
+   "id": "S8-094",
+   "localId": "094",
+   "name": "なごりの大鈴",
+   "category": "Trainer",
+   "rarity": "Uncommon",
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "このカードをつけている「ポケモンVMAX」が、相手のポケモンからワザのダメージを受けてきぜつしたとき、自分の山札から好きなカードを1枚選び、手札に加える、そして山札を切る。",
+   "trainerType": "Tool",
+   "set": {
+    "id": "S8",
+    "name": "フュージョンアーツ"
+   }
+  },
+  {
+   "id": "S8-095",
+   "localId": "095",
+   "name": "カゲツ",
+   "category": "Trainer",
+   "rarity": "Uncommon",
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "相手の手札を見て、その中から「ポケモンのどうぐ」「スタジアム」「特殊エネルギー」を2枚まで選び、トラッシュする。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S8",
+    "name": "フュージョンアーツ"
+   }
+  },
+  {
+   "id": "S8-096",
+   "localId": "096",
+   "name": "カミツレのきらめき",
+   "category": "Trainer",
+   "rarity": "Uncommon",
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分の「フュージョン」のポケモンを2匹まで選び、山札から「フュージョンエネルギー」を1枚ずつつける。そして山札を切る。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S8",
+    "name": "フュージョンアーツ"
+   }
+  },
+  {
+   "id": "S8-097",
+   "localId": "097",
+   "name": "ダンサー",
+   "category": "Trainer",
+   "rarity": "Uncommon",
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分の山札を2枚引く。後攻プレイヤーの最初の番に使ったなら、さらに3枚引く。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S8",
+    "name": "フュージョンアーツ"
+   }
+  },
+  {
+   "id": "S8-098",
+   "localId": "098",
+   "name": "ポッドとデントとコーン",
+   "category": "Trainer",
+   "rarity": "Uncommon",
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分の山札から「フュージョン」のポケモンを3枚まで選び、相手に見せて、手札に加える。そして山札を切る。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S8",
+    "name": "フュージョンアーツ"
+   }
+  },
+  {
+   "id": "S8-099",
+   "localId": "099",
+   "name": "スケーターズパーク",
+   "category": "Trainer",
+   "rarity": "Uncommon",
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "おたがいのバトルポケモンがにげるとき、トラッシュするエネルギーが基本エネルギーなら、そのエネルギーはトラッシュせず、自分の手札にもどす。",
+   "trainerType": "Stadium",
+   "set": {
+    "id": "S8",
+    "name": "フュージョンアーツ"
+   }
+  },
+  {
+   "id": "S8-100",
+   "localId": "100",
+   "name": "フュージョンエネルギー",
+   "category": "Energy",
+   "rarity": "Uncommon",
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "このカードは「フュージョン」のポケモンにしかつけられず、「フュージョン」のポケモン以外についているなら、トラッシュする。このカードは、ポケモンについているかぎり、すべてのタイプのエネルギー1個ぶんとしてはたらき、このカードをつけているポケモンは、相手のポケモンから特性の効果を受けない。",
+   "energyType": "Special",
+   "set": {
+    "id": "S8",
+    "name": "フュージョンアーツ"
+   }
+  },
+  {
+   "id": "S8-101",
+   "localId": "101",
+   "name": "アマージョV",
+   "category": "Pokemon",
+   "rarity": "Ultra Rare",
+   "hp": 200,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Grass",
+      "Colorless"
+     ],
+     "name": "クイーンオーダー",
+     "effect": "自分のベンチポケモンを好きなだけトラッシュし、トラッシュしたベンチポケモンの数×40ダメージ追加。",
+     "damage": "20+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S8",
+    "name": "フュージョンアーツ"
+   }
+  },
+  {
+   "id": "S8-102",
+   "localId": "102",
+   "name": "シャンデラV",
+   "category": "Pokemon",
+   "rarity": "Ultra Rare",
+   "hp": 200,
+   "types": [
+    "Fire"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Fire"
+     ],
+     "name": "あやしいひかり",
+     "effect": "相手のバトルポケモンをこんらんにする。"
+    },
+    {
+     "cost": [
+      "Fire",
+      "Colorless"
+     ],
+     "name": "ポルターガイスト",
+     "effect": "相手の手札を見て、その中にあるトレーナーズの枚数×40ダメージ。",
+     "damage": "40×"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Water",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S8",
+    "name": "フュージョンアーツ"
+   }
+  },
+  {
+   "id": "S8-103",
+   "localId": "103",
+   "name": "ケケンカニV",
+   "category": "Pokemon",
+   "rarity": "Ultra Rare",
+   "hp": 220,
+   "types": [
+    "Water"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Water"
+     ],
+     "name": "なだれおこし",
+     "effect": "相手の山札を上から2枚トラッシュする。"
+    },
+    {
+     "cost": [
+      "Water",
+      "Water",
+      "Colorless"
+     ],
+     "name": "デストロイヤーパンチ",
+     "effect": "相手のバトルポケモンにのっているダメカンの数×60ダメージ追加。",
+     "damage": "90+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Metal",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 4,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S8",
+    "name": "フュージョンアーツ"
+   }
+  },
+  {
+   "id": "S8-104",
+   "localId": "104",
+   "name": "パルスワンV",
+   "category": "Pokemon",
+   "rarity": "Ultra Rare",
+   "hp": 200,
+   "types": [
+    "Lightning"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Lightning"
+     ],
+     "name": "スマッシュターン",
+     "effect": "のぞむなら、このポケモンをベンチポケモンと入れ替える。",
+     "damage": 30
+    },
+    {
+     "cost": [
+      "Lightning",
+      "Lightning",
+      "Colorless"
+     ],
+     "name": "エレキバレット",
+     "effect": "相手のベンチポケモン1匹にも、30ダメージ。［ベンチは弱点・抵抗力を計算しない。］",
+     "damage": 120
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S8",
+    "name": "フュージョンアーツ"
+   }
+  },
+  {
+   "id": "S8-105",
+   "localId": "105",
+   "name": "ミュウV",
+   "category": "Pokemon",
+   "rarity": "Ultra Rare",
+   "hp": 180,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Psychic"
+     ],
+     "name": "エナジーミックス",
+     "effect": "自分の山札からエネルギーを1枚選び、自分の「フュージョン」のポケモンにつける。そして山札を切る。"
+    },
+    {
+     "cost": [
+      "Psychic",
+      "Colorless"
+     ],
+     "name": "サイコジャンプ",
+     "effect": "のぞむなら、このポケモンと、ついているすべてのカードを、自分の山札にもどして切る。",
+     "damage": 70
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 0,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S8",
+    "name": "フュージョンアーツ"
+   }
+  },
+  {
+   "id": "S8-106",
+   "localId": "106",
+   "name": "ミュウV",
+   "category": "Pokemon",
+   "rarity": "Ultra Rare",
+   "hp": 180,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Psychic"
+     ],
+     "name": "エナジーミックス",
+     "effect": "自分の山札からエネルギーを1枚選び、自分の「フュージョン」のポケモンにつける。そして山札を切る。"
+    },
+    {
+     "cost": [
+      "Psychic",
+      "Colorless"
+     ],
+     "name": "サイコジャンプ",
+     "effect": "のぞむなら、このポケモンと、ついているすべてのカードを、自分の山札にもどして切る。",
+     "damage": 70
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 0,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S8",
+    "name": "フュージョンアーツ"
+   }
+  },
+  {
+   "id": "S8-107",
+   "localId": "107",
+   "name": "フーパV",
+   "category": "Pokemon",
+   "rarity": "Ultra Rare",
+   "hp": 220,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "ダブルフェイス",
+     "effect": "このポケモンは、場にいるかぎり[超]と[悪]の2つのタイプになる。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Darkness",
+      "Darkness",
+      "Colorless"
+     ],
+     "name": "シャドーインパクト",
+     "effect": "自分のポケモン1匹に、ダメカンを3個のせる。",
+     "damage": 170
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S8",
+    "name": "フュージョンアーツ"
+   }
+  },
+  {
+   "id": "S8-108",
+   "localId": "108",
+   "name": "ゲノセクトV",
+   "category": "Pokemon",
+   "rarity": "Ultra Rare",
+   "hp": 190,
+   "types": [
+    "Metal"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "フュージョンシステム",
+     "effect": "自分の番に1回使える。自分の手札の枚数が、自分の場の「フュージョン」のポケモンの数と同じ枚数になるように、山札を引く。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Metal",
+      "Metal",
+      "Colorless"
+     ],
+     "name": "テクノバスター",
+     "effect": "次の自分の番、このポケモンはワザが使えない。",
+     "damage": 210
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Grass",
+     "value": "-30"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S8",
+    "name": "フュージョンアーツ"
+   }
+  },
+  {
+   "id": "S8-109",
+   "localId": "109",
+   "name": "ゲノセクトV",
+   "category": "Pokemon",
+   "rarity": "Ultra Rare",
+   "hp": 190,
+   "types": [
+    "Metal"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "フュージョンシステム",
+     "effect": "自分の番に1回使える。自分の手札の枚数が、自分の場の「フュージョン」のポケモンの数と同じ枚数になるように、山札を引く。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Metal",
+      "Metal",
+      "Colorless"
+     ],
+     "name": "テクノバスター",
+     "effect": "次の自分の番、このポケモンはワザが使えない。",
+     "damage": 210
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Grass",
+     "value": "-30"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S8",
+    "name": "フュージョンアーツ"
+   }
+  },
+  {
+   "id": "S8-110",
+   "localId": "110",
+   "name": "ヨクバリスV",
+   "category": "Pokemon",
+   "rarity": "Ultra Rare",
+   "hp": 210,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "のしかかり",
+     "effect": "コインを1回投げオモテなら、相手のバトルポケモンをマヒにする。",
+     "damage": 40
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "がっつくまえば",
+     "effect": "自分の山札を3枚引く。",
+     "damage": 120
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S8",
+    "name": "フュージョンアーツ"
+   }
+  },
+  {
+   "id": "S8-111",
+   "localId": "111",
+   "name": "ヨクバリスV",
+   "category": "Pokemon",
+   "rarity": "Ultra Rare",
+   "hp": 210,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "のしかかり",
+     "effect": "コインを1回投げオモテなら、相手のバトルポケモンをマヒにする。",
+     "damage": 40
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "がっつくまえば",
+     "effect": "自分の山札を3枚引く。",
+     "damage": 120
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S8",
+    "name": "フュージョンアーツ"
+   }
+  },
+  {
+   "id": "S8-112",
+   "localId": "112",
+   "name": "カゲツ",
+   "category": "Trainer",
+   "rarity": "Ultra Rare",
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "相手の手札を見て、その中から「ポケモンのどうぐ」「スタジアム」「特殊エネルギー」を2枚まで選び、トラッシュする。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S8",
+    "name": "フュージョンアーツ"
+   }
+  },
+  {
+   "id": "S8-113",
+   "localId": "113",
+   "name": "カミツレのきらめき",
+   "category": "Trainer",
+   "rarity": "Ultra Rare",
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分の「フュージョン」のポケモンを2匹まで選び、山札から「フュージョンエネルギー」を1枚ずつつける。そして山札を切る。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S8",
+    "name": "フュージョンアーツ"
+   }
+  },
+  {
+   "id": "S8-114",
+   "localId": "114",
+   "name": "ダンサー",
+   "category": "Trainer",
+   "rarity": "Ultra Rare",
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分の山札を2枚引く。後攻プレイヤーの最初の番に使ったなら、さらに3枚引く。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S8",
+    "name": "フュージョンアーツ"
+   }
+  },
+  {
+   "id": "S8-115",
+   "localId": "115",
+   "name": "ポッドとデントとコーン",
+   "category": "Trainer",
+   "rarity": "Ultra Rare",
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分の山札から「フュージョン」のポケモンを3枚まで選び、相手に見せて、手札に加える。そして山札を切る。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S8",
+    "name": "フュージョンアーツ"
+   }
+  },
+  {
+   "id": "S8-116",
+   "localId": "116",
+   "name": "シャンデラVMAX",
+   "category": "Pokemon",
+   "rarity": "Hyper rare",
+   "hp": 320,
+   "types": [
+    "Fire"
+   ],
+   "stage": "VMAX",
+   "evolveFrom": "シャンデラV",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "じゅばくのかげろう",
+     "effect": "このポケモンがバトル場にいるかぎり、相手は手札から「ポケモンのどうぐ」を出してつけられない。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Fire",
+      "Colorless"
+     ],
+     "name": "ダイポルターガイスト",
+     "effect": "相手の手札を見て、その中にあるトレーナーズの枚数×70ダメージ。",
+     "damage": "70×"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Water",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S8",
+    "name": "フュージョンアーツ"
+   }
+  },
+  {
+   "id": "S8-117",
+   "localId": "117",
+   "name": "パルスワンVMAX",
+   "category": "Pokemon",
+   "rarity": "Hyper rare",
+   "hp": 320,
+   "types": [
+    "Lightning"
+   ],
+   "stage": "VMAX",
+   "evolveFrom": "パルスワンV",
+   "attacks": [
+    {
+     "cost": [
+      "Lightning",
+      "Colorless"
+     ],
+     "name": "ライトニングストーム",
+     "effect": "自分の場のポケモンについている[雷]エネルギーの数×30ダメージ追加。",
+     "damage": "30+"
+    },
+    {
+     "cost": [
+      "Lightning",
+      "Lightning",
+      "Colorless"
+     ],
+     "name": "ダイボルト",
+     "effect": "次の自分の番、このポケモンは「ダイボルト」が使えない。",
+     "damage": 230
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S8",
+    "name": "フュージョンアーツ"
+   }
+  },
+  {
+   "id": "S8-118",
+   "localId": "118",
+   "name": "ミュウVMAX",
+   "category": "Pokemon",
+   "rarity": "Hyper rare",
+   "hp": 310,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "VMAX",
+   "evolveFrom": "ミュウV",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "クロスフュージョン",
+     "effect": "自分のベンチの「フュージョン」のポケモンが持っているワザを1つ選び、このワザとして使う。"
+    },
+    {
+     "cost": [
+      "Psychic",
+      "Psychic"
+     ],
+     "name": "ダイミラクル",
+     "effect": "このワザのダメージは、相手のバトルポケモンにかかっている効果を計算しない。",
+     "damage": 130
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 0,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S8",
+    "name": "フュージョンアーツ"
+   }
+  },
+  {
+   "id": "S8-119",
+   "localId": "119",
+   "name": "ミュウVMAX",
+   "category": "Pokemon",
+   "rarity": "Secret Rare",
+   "hp": 310,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "VMAX",
+   "evolveFrom": "ミュウV",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "クロスフュージョン",
+     "effect": "自分のベンチの「フュージョン」のポケモンが持っているワザを1つ選び、このワザとして使う。"
+    },
+    {
+     "cost": [
+      "Psychic",
+      "Psychic"
+     ],
+     "name": "ダイミラクル",
+     "effect": "このワザのダメージは、相手のバトルポケモンにかかっている効果を計算しない。",
+     "damage": 130
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 0,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S8",
+    "name": "フュージョンアーツ"
+   }
+  },
+  {
+   "id": "S8-120",
+   "localId": "120",
+   "name": "ヨクバリスVMAX",
+   "category": "Pokemon",
+   "rarity": "Hyper rare",
+   "hp": 320,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "VMAX",
+   "evolveFrom": "ヨクバリスV",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "まるもうけ",
+     "effect": "このワザのダメージで、相手のたねポケモンがきぜつしたなら、サイドを2枚多くとる。",
+     "damage": 30
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ダイゴウヨク",
+     "effect": "自分の山札を3枚引く。",
+     "damage": 160
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 3,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S8",
+    "name": "フュージョンアーツ"
+   }
+  },
+  {
+   "id": "S8-121",
+   "localId": "121",
+   "name": "カゲツ",
+   "category": "Trainer",
+   "rarity": "Hyper rare",
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "相手の手札を見て、その中から「ポケモンのどうぐ」「スタジアム」「特殊エネルギー」を2枚まで選び、トラッシュする。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S8",
+    "name": "フュージョンアーツ"
+   }
+  },
+  {
+   "id": "S8-122",
+   "localId": "122",
+   "name": "カミツレのきらめき",
+   "category": "Trainer",
+   "rarity": "Hyper rare",
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分の「フュージョン」のポケモンを2匹まで選び、山札から「フュージョンエネルギー」を1枚ずつつける。そして山札を切る。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S8",
+    "name": "フュージョンアーツ"
+   }
+  },
+  {
+   "id": "S8-123",
+   "localId": "123",
+   "name": "ダンサー",
+   "category": "Trainer",
+   "rarity": "Hyper rare",
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分の山札を2枚引く。後攻プレイヤーの最初の番に使ったなら、さらに3枚引く。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S8",
+    "name": "フュージョンアーツ"
+   }
+  },
+  {
+   "id": "S8-124",
+   "localId": "124",
+   "name": "ポッドとデントとコーン",
+   "category": "Trainer",
+   "rarity": "Hyper rare",
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分の山札から「フュージョン」のポケモンを3枚まで選び、相手に見せて、手札に加える。そして山札を切る。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S8",
+    "name": "フュージョンアーツ"
+   }
+  },
+  {
+   "id": "S8-129",
+   "localId": "129",
+   "name": "パワータブレット",
+   "category": "Trainer",
+   "rarity": "Secret Rare",
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "この番、自分の「フュージョン」のポケモンが使うワザの、相手のバトルポケモンへのダメージは「+30」される。",
+   "trainerType": "Item",
+   "set": {
+    "id": "S8",
+    "name": "フュージョンアーツ"
+   }
+  }
+ ]
+}

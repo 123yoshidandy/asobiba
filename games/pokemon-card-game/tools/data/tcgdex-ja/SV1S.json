@@ -5,6 +5,3307 @@
  "total": 108,
  "cards": [
   {
+   "id": "SV1S-001",
+   "localId": "001",
+   "name": "サボネア",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 60,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "はんげきばり",
+     "effect": "このポケモンが、バトル場で相手のポケモンからワザのダメージを受けたとき、ワザを使ったポケモンにダメカンを3個のせる。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "なぐる",
+     "damage": 30
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV1S",
+    "name": "スカーレットex"
+   }
+  },
+  {
+   "id": "SV1S-002",
+   "localId": "002",
+   "name": "ノクタス",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 130,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Stage1",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "はんげきばり",
+     "effect": "このポケモンが、バトル場で相手のポケモンからワザのダメージを受けたとき、ワザを使ったポケモンにダメカンを3個のせる。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "とげショット",
+     "damage": 110
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "×2"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV1S",
+    "name": "スカーレットex"
+   }
+  },
+  {
+   "id": "SV1S-003",
+   "localId": "003",
+   "name": "メェークル",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 60,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Grass"
+     ],
+     "name": "つるのムチ",
+     "damage": 10
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "けとばす",
+     "damage": 20
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV1S",
+    "name": "スカーレットex"
+   }
+  },
+  {
+   "id": "SV1S-004",
+   "localId": "004",
+   "name": "ゴーゴート",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 130,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Stage1",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "つきあげる",
+     "effect": "コインを1回投げオモテなら、30ダメージ追加。",
+     "damage": "30+"
+    },
+    {
+     "cost": [
+      "Grass",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ソーラービーム",
+     "damage": 110
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "×2"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV1S",
+    "name": "スカーレットex"
+   }
+  },
+  {
+   "id": "SV1S-005",
+   "localId": "005",
+   "name": "ミニーブ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 50,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "たいあたり",
+     "damage": 30
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV1S",
+    "name": "スカーレットex"
+   }
+  },
+  {
+   "id": "SV1S-006",
+   "localId": "006",
+   "name": "ミニーブ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 60,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Grass"
+     ],
+     "name": "えいようそ",
+     "effect": "自分のポケモン1匹のHPを「30」回復する。"
+    },
+    {
+     "cost": [
+      "Grass",
+      "Colorless"
+     ],
+     "name": "しるをとばす",
+     "damage": 20
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV1S",
+    "name": "スカーレットex"
+   }
+  },
+  {
+   "id": "SV1S-007",
+   "localId": "007",
+   "name": "オリーニョ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 90,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Stage1",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "ビンタ",
+     "damage": 20
+    },
+    {
+     "cost": [
+      "Grass",
+      "Colorless"
+     ],
+     "name": "オイルかけ",
+     "effect": "次の相手の番、このワザを受けたポケモンがワザを使うとき、相手はコインを1回投げる。ウラならそのワザは失敗。",
+     "damage": 40
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV1S",
+    "name": "スカーレットex"
+   }
+  },
+  {
+   "id": "SV1S-008",
+   "localId": "008",
+   "name": "オリーヴァ",
+   "category": "Pokemon",
+   "rarity": "Rare",
+   "hp": 150,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Stage2",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "まんたんオイル",
+     "effect": "自分の番に、このカードを手札から出して進化させたとき、1回使える。自分のポケモン1匹のHPを、すべて回復する。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Grass",
+      "Grass",
+      "Colorless"
+     ],
+     "name": "ソーラービーム",
+     "damage": 150
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "×2"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV1S",
+    "name": "スカーレットex"
+   }
+  },
+  {
+   "id": "SV1S-009",
+   "localId": "009",
+   "name": "コータス",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 130,
+   "types": [
+    "Fire"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ふむ",
+     "damage": 30
+    },
+    {
+     "cost": [
+      "Fire",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "しゅうちゅうほうか",
+     "effect": "このポケモンについているエネルギーの数ぶんコインを投げ、オモテの数×80ダメージ。",
+     "damage": "80×"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Water",
+     "value": "×2"
+    }
+   ],
+   "retreat": 3,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV1S",
+    "name": "スカーレットex"
+   }
+  },
+  {
+   "id": "SV1S-010",
+   "localId": "010",
+   "name": "カルボウ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 60,
+   "types": [
+    "Fire"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Fire"
+     ],
+     "name": "ひのこ",
+     "effect": "このポケモンについているエネルギーを1個選び、トラッシュする。",
+     "damage": 30
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Water",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV1S",
+    "name": "スカーレットex"
+   }
+  },
+  {
+   "id": "SV1S-011",
+   "localId": "011",
+   "name": "カルボウ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 70,
+   "types": [
+    "Fire"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Fire",
+      "Fire",
+      "Colorless"
+     ],
+     "name": "ヒートブラスト",
+     "damage": 60
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Water",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV1S",
+    "name": "スカーレットex"
+   }
+  },
+  {
+   "id": "SV1S-012",
+   "localId": "012",
+   "name": "グレンアルマ",
+   "category": "Pokemon",
+   "rarity": "Rare",
+   "hp": 130,
+   "types": [
+    "Fire"
+   ],
+   "stage": "Stage1",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "ひおくり",
+     "effect": "自分の番に何回でも使える。自分のベンチポケモンについているエネルギーを1個選び、バトルポケモンにつけ替える。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Fire",
+      "Fire",
+      "Colorless"
+     ],
+     "name": "フレイムキャノン",
+     "effect": "相手のバトルポケモンをやけどにする。",
+     "damage": 90
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Water",
+     "value": "×2"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV1S",
+    "name": "スカーレットex"
+   }
+  },
+  {
+   "id": "SV1S-013",
+   "localId": "013",
+   "name": "コイキング",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 30,
+   "types": [
+    "Water"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Water"
+     ],
+     "name": "はねとぶ",
+     "effect": "コインを1回投げオモテなら、相手のポケモン1匹に、10ダメージ。［ベンチは弱点・抵抗力を計算しない。］"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV1S",
+    "name": "スカーレットex"
+   }
+  },
+  {
+   "id": "SV1S-014",
+   "localId": "014",
+   "name": "ギャラドスex",
+   "category": "Pokemon",
+   "rarity": "Double rare",
+   "hp": 300,
+   "types": [
+    "Water"
+   ],
+   "stage": "Stage1",
+   "suffix": "EX",
+   "attacks": [
+    {
+     "cost": [
+      "Water",
+      "Water",
+      "Water"
+     ],
+     "name": "たきのぼり",
+     "damage": 100
+    },
+    {
+     "cost": [
+      "Water",
+      "Water",
+      "Water",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "タイラントテール",
+     "effect": "相手のバトルポケモンにダメカンがのっているなら、180ダメージ追加。",
+     "damage": "180+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "×2"
+    }
+   ],
+   "retreat": 4,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV1S",
+    "name": "スカーレットex"
+   }
+  },
+  {
+   "id": "SV1S-015",
+   "localId": "015",
+   "name": "ブイゼル",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 70,
+   "types": [
+    "Water"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Water"
+     ],
+     "name": "みずかけ",
+     "damage": 10
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ひれカッター",
+     "damage": 20
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV1S",
+    "name": "スカーレットex"
+   }
+  },
+  {
+   "id": "SV1S-016",
+   "localId": "016",
+   "name": "フローゼル",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 120,
+   "types": [
+    "Water"
+   ],
+   "stage": "Stage1",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ハイドロポンプ",
+     "effect": "このポケモンについているエネルギーの数×20ダメージ追加。",
+     "damage": "50+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV1S",
+    "name": "スカーレットex"
+   }
+  },
+  {
+   "id": "SV1S-017",
+   "localId": "017",
+   "name": "ハギギシリ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 100,
+   "types": [
+    "Water"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Water"
+     ],
+     "name": "ビビッドチャージ",
+     "effect": "自分の山札から基本エネルギーを3枚まで選び、相手に見せて、手札に加える。そして山札を切る。"
+    },
+    {
+     "cost": [
+      "Water",
+      "Colorless"
+     ],
+     "name": "スプラッシュ",
+     "damage": 60
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV1S",
+    "name": "スカーレットex"
+   }
+  },
+  {
+   "id": "SV1S-018",
+   "localId": "018",
+   "name": "ウミディグダ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 50,
+   "types": [
+    "Water"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Water"
+     ],
+     "name": "ひねりうち",
+     "effect": "コインを1回投げオモテなら、次の相手の番、このポケモンはワザのダメージや効果を受けない。",
+     "damage": 10
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV1S",
+    "name": "スカーレットex"
+   }
+  },
+  {
+   "id": "SV1S-019",
+   "localId": "019",
+   "name": "ウミディグダ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 60,
+   "types": [
+    "Water"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "ちょっとほる",
+     "effect": "コインを1回投げオモテなら、相手の山札を上から1枚トラッシュする。"
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ぶつかる",
+     "damage": 20
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV1S",
+    "name": "スカーレットex"
+   }
+  },
+  {
+   "id": "SV1S-020",
+   "localId": "020",
+   "name": "ウミトリオ",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 90,
+   "types": [
+    "Water"
+   ],
+   "stage": "Stage1",
+   "attacks": [
+    {
+     "cost": [
+      "Water"
+     ],
+     "name": "ずつき",
+     "damage": 30
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "うみほりトンネル",
+     "effect": "コインを3回投げ、オモテの数×3枚ぶん、相手の山札を上からトラッシュする。"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "×2"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV1S",
+    "name": "スカーレットex"
+   }
+  },
+  {
+   "id": "SV1S-021",
+   "localId": "021",
+   "name": "ヘイラッシャ",
+   "category": "Pokemon",
+   "rarity": "Rare",
+   "hp": 160,
+   "types": [
+    "Water"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "いかりちらす",
+     "effect": "自分のトラッシュにある「シャリタツ」の枚数×50ダメージ。",
+     "damage": "50×"
+    },
+    {
+     "cost": [
+      "Water",
+      "Water",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ヘビースプラッシュ",
+     "damage": 120
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "×2"
+    }
+   ],
+   "retreat": 4,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV1S",
+    "name": "スカーレットex"
+   }
+  },
+  {
+   "id": "SV1S-022",
+   "localId": "022",
+   "name": "シャリタツ",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 70,
+   "types": [
+    "Water"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Water"
+     ],
+     "name": "したじゅんび",
+     "effect": "自分の山札から「基本エネルギー」を2枚まで選び、自分のたねポケモン1匹につける。そして山札を切る。"
+    },
+    {
+     "cost": [
+      "Water"
+     ],
+     "name": "そりかえる",
+     "effect": "このポケモンと、ついているすべてのカードを、手札にもどす。",
+     "damage": 30
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV1S",
+    "name": "スカーレットex"
+   }
+  },
+  {
+   "id": "SV1S-023",
+   "localId": "023",
+   "name": "カイデン",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 50,
+   "types": [
+    "Lightning"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "もってくる",
+     "effect": "自分の山札を1枚引く。"
+    },
+    {
+     "cost": [
+      "Lightning",
+      "Colorless"
+     ],
+     "name": "かっくう",
+     "damage": 20
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "×2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV1S",
+    "name": "スカーレットex"
+   }
+  },
+  {
+   "id": "SV1S-024",
+   "localId": "024",
+   "name": "カイデン",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 60,
+   "types": [
+    "Lightning"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Lightning"
+     ],
+     "name": "バチバチ",
+     "damage": 20
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "×2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV1S",
+    "name": "スカーレットex"
+   }
+  },
+  {
+   "id": "SV1S-025",
+   "localId": "025",
+   "name": "タイカイデン",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 120,
+   "types": [
+    "Lightning"
+   ],
+   "stage": "Stage1",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ちょくげきひこう",
+     "effect": "相手のポケモン1匹に、50ダメージ。［ベンチは弱点・抵抗力を計算しない。］"
+    },
+    {
+     "cost": [
+      "Lightning",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "サンダーブラスト",
+     "effect": "このポケモンについているエネルギーを1個選び、トラッシュする。",
+     "damage": 140
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "×2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV1S",
+    "name": "スカーレットex"
+   }
+  },
+  {
+   "id": "SV1S-026",
+   "localId": "026",
+   "name": "ラルトス",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 70,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Psychic",
+      "Colorless"
+     ],
+     "name": "サイコショット",
+     "damage": 30
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "×2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV1S",
+    "name": "スカーレットex"
+   }
+  },
+  {
+   "id": "SV1S-027",
+   "localId": "027",
+   "name": "キルリア",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 90,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Stage1",
+   "attacks": [
+    {
+     "cost": [
+      "Psychic",
+      "Colorless"
+     ],
+     "name": "マジカルショット",
+     "damage": 30
+    },
+    {
+     "cost": [
+      "Psychic",
+      "Psychic",
+      "Colorless"
+     ],
+     "name": "サイコキネシス",
+     "effect": "相手のバトルポケモンについているエネルギーの数×20ダメージ追加。",
+     "damage": "60+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "×2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV1S",
+    "name": "スカーレットex"
+   }
+  },
+  {
+   "id": "SV1S-028",
+   "localId": "028",
+   "name": "サーナイトex",
+   "category": "Pokemon",
+   "rarity": "Double rare",
+   "hp": 310,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Stage2",
+   "suffix": "EX",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "サイコエンブレイス",
+     "effect": "自分の番に何回でも使える。自分のトラッシュから「基本エネルギー」を1枚選び、自分のポケモンにつける。その後、つけたポケモンにダメカンを2個のせる。（きぜつするポケモンに、この特性は使えない。）"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Psychic",
+      "Psychic",
+      "Colorless"
+     ],
+     "name": "ミラクルフォース",
+     "effect": "このポケモンの特殊状態を、すべて回復する。",
+     "damage": 190
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "×2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV1S",
+    "name": "スカーレットex"
+   }
+  },
+  {
+   "id": "SV1S-029",
+   "localId": "029",
+   "name": "フワンテ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 70,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "かぜおこし",
+     "damage": 10
+    },
+    {
+     "cost": [
+      "Psychic",
+      "Psychic"
+     ],
+     "name": "バルーンボム",
+     "effect": "このポケモンにのっているダメカンの数×30ダメージ。",
+     "damage": "30×"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "×2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV1S",
+    "name": "スカーレットex"
+   }
+  },
+  {
+   "id": "SV1S-030",
+   "localId": "030",
+   "name": "フワライド",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 110,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Stage1",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "かぜおこし",
+     "damage": 30
+    },
+    {
+     "cost": [
+      "Psychic",
+      "Psychic",
+      "Psychic"
+     ],
+     "name": "のろいをばらまく",
+     "effect": "ダメカン8個を、相手のポケモンに好きなようにのせる。"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "×2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV1S",
+    "name": "スカーレットex"
+   }
+  },
+  {
+   "id": "SV1S-031",
+   "localId": "031",
+   "name": "デデンネ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 70,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Psychic"
+     ],
+     "name": "エネかじり",
+     "effect": "コインを1回投げオモテなら、相手のバトルポケモンについているエネルギーを1個選び、トラッシュする。",
+     "damage": 30
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Metal",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV1S",
+    "name": "スカーレットex"
+   }
+  },
+  {
+   "id": "SV1S-032",
+   "localId": "032",
+   "name": "パピモッチ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 50,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "うしろげり",
+     "damage": 20
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Metal",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV1S",
+    "name": "スカーレットex"
+   }
+  },
+  {
+   "id": "SV1S-033",
+   "localId": "033",
+   "name": "パピモッチ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 60,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Psychic"
+     ],
+     "name": "もちもち",
+     "effect": "次の相手の番、このポケモンが受けるワザのダメージは「-30」される。"
+    },
+    {
+     "cost": [
+      "Psychic",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "はねまわる",
+     "damage": 30
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Metal",
+     "value": "×2"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV1S",
+    "name": "スカーレットex"
+   }
+  },
+  {
+   "id": "SV1S-034",
+   "localId": "034",
+   "name": "バウッツェル",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 90,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Stage1",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "こんがりボディ",
+     "effect": "このポケモンは、相手のポケモンからワザのダメージを受けず、やけどにならない。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Psychic",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "とびだしヘッド",
+     "damage": 100
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Metal",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV1S",
+    "name": "スカーレットex"
+   }
+  },
+  {
+   "id": "SV1S-035",
+   "localId": "035",
+   "name": "ヒラヒナ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 40,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "かいてんアタック",
+     "damage": 20
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "×2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV1S",
+    "name": "スカーレットex"
+   }
+  },
+  {
+   "id": "SV1S-036",
+   "localId": "036",
+   "name": "ヒラヒナ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 40,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Psychic"
+     ],
+     "name": "チョロダッシュ",
+     "effect": "このポケモンをベンチポケモンと入れ替える。",
+     "damage": 10
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "×2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV1S",
+    "name": "スカーレットex"
+   }
+  },
+  {
+   "id": "SV1S-037",
+   "localId": "037",
+   "name": "クエスパトラ",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 110,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Stage1",
+   "attacks": [
+    {
+     "cost": [
+      "Psychic"
+     ],
+     "name": "がんりき",
+     "effect": "次の相手の番、このワザを受けたポケモンは、にげられない。",
+     "damage": 20
+    },
+    {
+     "cost": [
+      "Psychic",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "サイコキネシス",
+     "effect": "相手のバトルポケモンについているエネルギーの数×50ダメージ追加。",
+     "damage": "30+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "×2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 0,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV1S",
+    "name": "スカーレットex"
+   }
+  },
+  {
+   "id": "SV1S-038",
+   "localId": "038",
+   "name": "アサナン",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 60,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Fighting"
+     ],
+     "name": "フェイント",
+     "effect": "このワザのダメージは抵抗力を計算しない。",
+     "damage": 10
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Psychic",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV1S",
+    "name": "スカーレットex"
+   }
+  },
+  {
+   "id": "SV1S-039",
+   "localId": "039",
+   "name": "チャーレム",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 90,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Stage1",
+   "attacks": [
+    {
+     "cost": [
+      "Fighting"
+     ],
+     "name": "ツボをねらう",
+     "effect": "相手のバトルポケモンが持っているワザを1つ選ぶ。次の相手の番、このワザを受けたポケモンは、選ばれたワザが使えない。",
+     "damage": 30
+    },
+    {
+     "cost": [
+      "Fighting"
+     ],
+     "name": "いっぱつげり",
+     "effect": "コインを1回投げウラなら、このワザは失敗。",
+     "damage": 90
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Psychic",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV1S",
+    "name": "スカーレットex"
+   }
+  },
+  {
+   "id": "SV1S-040",
+   "localId": "040",
+   "name": "リオル",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 70,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Fighting"
+     ],
+     "name": "パンチ",
+     "damage": 10
+    },
+    {
+     "cost": [
+      "Fighting",
+      "Colorless"
+     ],
+     "name": "とつげき",
+     "effect": "このポケモンにも20ダメージ。",
+     "damage": 50
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Psychic",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV1S",
+    "name": "スカーレットex"
+   }
+  },
+  {
+   "id": "SV1S-041",
+   "localId": "041",
+   "name": "ルカリオ",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 130,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Stage1",
+   "attacks": [
+    {
+     "cost": [
+      "Fighting"
+     ],
+     "name": "アベンジナックル",
+     "effect": "前の相手の番に、ワザのダメージで、自分のポケモンがきぜつしていたなら、120ダメージ追加。",
+     "damage": "30+"
+    },
+    {
+     "cost": [
+      "Fighting",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "かそくづき",
+     "effect": "次の自分の番、このポケモンは「かそくづき」が使えない。",
+     "damage": 120
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Psychic",
+     "value": "×2"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV1S",
+    "name": "スカーレットex"
+   }
+  },
+  {
+   "id": "SV1S-042",
+   "localId": "042",
+   "name": "メグロコ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 70,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Fighting"
+     ],
+     "name": "かじる",
+     "damage": 10
+    },
+    {
+     "cost": [
+      "Fighting",
+      "Fighting"
+     ],
+     "name": "ぶつかる",
+     "damage": 30
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "×2"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV1S",
+    "name": "スカーレットex"
+   }
+  },
+  {
+   "id": "SV1S-043",
+   "localId": "043",
+   "name": "ワルビル",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 100,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Stage1",
+   "attacks": [
+    {
+     "cost": [
+      "Fighting"
+     ],
+     "name": "しっぺがえし",
+     "effect": "相手のサイドの残り枚数が1枚なら、90ダメージ追加。",
+     "damage": "30+"
+    },
+    {
+     "cost": [
+      "Fighting",
+      "Fighting"
+     ],
+     "name": "どつく",
+     "damage": 60
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "×2"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV1S",
+    "name": "スカーレットex"
+   }
+  },
+  {
+   "id": "SV1S-044",
+   "localId": "044",
+   "name": "ワルビアル",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 170,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Stage2",
+   "attacks": [
+    {
+     "cost": [
+      "Fighting"
+     ],
+     "name": "ガブガブバイト",
+     "effect": "ウラが出るまでコインを投げ、オモテの数ぶん、相手のバトルポケモンについているエネルギーを選び、トラッシュする。",
+     "damage": 50
+    },
+    {
+     "cost": [
+      "Fighting",
+      "Fighting"
+     ],
+     "name": "じしん",
+     "effect": "自分のベンチポケモン全員にも、それぞれ30ダメージ。［ベンチは弱点・抵抗力を計算しない。］",
+     "damage": 180
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "×2"
+    }
+   ],
+   "retreat": 3,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV1S",
+    "name": "スカーレットex"
+   }
+  },
+  {
+   "id": "SV1S-045",
+   "localId": "045",
+   "name": "ルチャブル",
+   "category": "Pokemon",
+   "rarity": "Rare",
+   "hp": 70,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "フライングエントリー",
+     "effect": "自分の番に、このカードを手札からベンチに出したとき、1回使える。相手のベンチポケモン2匹に、それぞれダメカンを1個のせる。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Fighting",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "つばさでうつ",
+     "damage": 70
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Psychic",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV1S",
+    "name": "スカーレットex"
+   }
+  },
+  {
+   "id": "SV1S-046",
+   "localId": "046",
+   "name": "スナヘビ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 80,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Fighting",
+      "Colorless"
+     ],
+     "name": "どろかけ",
+     "damage": 30
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "×2"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV1S",
+    "name": "スカーレットex"
+   }
+  },
+  {
+   "id": "SV1S-047",
+   "localId": "047",
+   "name": "サダイジャ",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 140,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Stage1",
+   "attacks": [
+    {
+     "cost": [
+      "Fighting",
+      "Fighting",
+      "Colorless"
+     ],
+     "name": "ロケットずつき",
+     "damage": 120
+    },
+    {
+     "cost": [
+      "Fighting",
+      "Fighting",
+      "Fighting",
+      "Colorless"
+     ],
+     "name": "さじんふんしゃ",
+     "effect": "このポケモンについているエネルギーを2個選び、トラッシュする。その後、相手のバトルポケモンと、ついているすべてのカードを、相手の山札にもどして切る。"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "×2"
+    }
+   ],
+   "retreat": 3,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV1S",
+    "name": "スカーレットex"
+   }
+  },
+  {
+   "id": "SV1S-048",
+   "localId": "048",
+   "name": "ガケガニ",
+   "category": "Pokemon",
+   "rarity": "Rare",
+   "hp": 130,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Fighting",
+      "Fighting"
+     ],
+     "name": "はさむ",
+     "damage": 50
+    },
+    {
+     "cost": [
+      "Fighting",
+      "Fighting",
+      "Fighting"
+     ],
+     "name": "アドレナハンマー",
+     "effect": "このポケモンをこんらんにする。",
+     "damage": 130
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "×2"
+    }
+   ],
+   "retreat": 3,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV1S",
+    "name": "スカーレットex"
+   }
+  },
+  {
+   "id": "SV1S-049",
+   "localId": "049",
+   "name": "イダイナキバex",
+   "category": "Pokemon",
+   "rarity": "Double rare",
+   "hp": 250,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Basic",
+   "suffix": "EX",
+   "attacks": [
+    {
+     "cost": [
+      "Fighting"
+     ],
+     "name": "がんばんくずし",
+     "effect": "場に出ているスタジアムをトラッシュする。",
+     "damage": 40
+    },
+    {
+     "cost": [
+      "Fighting",
+      "Fighting",
+      "Fighting"
+     ],
+     "name": "ギガントタスク",
+     "effect": "このポケモンにも50ダメージ。",
+     "damage": 250
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Psychic",
+     "value": "×2"
+    }
+   ],
+   "retreat": 4,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV1S",
+    "name": "スカーレットex"
+   }
+  },
+  {
+   "id": "SV1S-050",
+   "localId": "050",
+   "name": "コライドンex",
+   "category": "Pokemon",
+   "rarity": "Double rare",
+   "hp": 230,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Basic",
+   "suffix": "EX",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "ディノクライ",
+     "effect": "自分の番に1回使えて、使ったなら、番は終わる。自分のトラッシュから「基本エネルギー」を2枚まで選び、自分のタイプのたねポケモンに好きなようにつける。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Fighting",
+      "Fighting",
+      "Colorless"
+     ],
+     "name": "ワイルドインパクト",
+     "effect": "次の自分の番、このポケモンはワザが使えない。",
+     "damage": 220
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Psychic",
+     "value": "×2"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV1S",
+    "name": "スカーレットex"
+   }
+  },
+  {
+   "id": "SV1S-051",
+   "localId": "051",
+   "name": "ベトベター",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 80,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Darkness",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "どくのいき",
+     "effect": "相手のバトルポケモンをどくにする。",
+     "damage": 50
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "×2"
+    }
+   ],
+   "retreat": 3,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV1S",
+    "name": "スカーレットex"
+   }
+  },
+  {
+   "id": "SV1S-052",
+   "localId": "052",
+   "name": "ベトベトン",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 140,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "Stage1",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "どくぶくろ",
+     "effect": "このポケモンがいるかぎり、相手のどくのポケモンは、進化・退化してもどくが回復しない。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Darkness",
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ポイズンアタック",
+     "effect": "相手のバトルポケモンをどくにする。",
+     "damage": 100
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "×2"
+    }
+   ],
+   "retreat": 4,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV1S",
+    "name": "スカーレットex"
+   }
+  },
+  {
+   "id": "SV1S-053",
+   "localId": "053",
+   "name": "ハブネーク",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 120,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Darkness"
+     ],
+     "name": "どくえき",
+     "effect": "相手のバトルポケモンをどくにする。"
+    },
+    {
+     "cost": [
+      "Darkness",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ベノムショック",
+     "effect": "相手のバトルポケモンがどくなら、120ダメージ追加。",
+     "damage": "60+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "×2"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV1S",
+    "name": "スカーレットex"
+   }
+  },
+  {
+   "id": "SV1S-054",
+   "localId": "054",
+   "name": "グレッグル",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 70,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Darkness"
+     ],
+     "name": "たたく",
+     "damage": 10
+    },
+    {
+     "cost": [
+      "Darkness",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "はりたおす",
+     "damage": 40
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV1S",
+    "name": "スカーレットex"
+   }
+  },
+  {
+   "id": "SV1S-055",
+   "localId": "055",
+   "name": "ドクロッグex",
+   "category": "Pokemon",
+   "rarity": "Double rare",
+   "hp": 250,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "Stage1",
+   "suffix": "EX",
+   "attacks": [
+    {
+     "cost": [
+      "Darkness"
+     ],
+     "name": "わるだくみ",
+     "effect": "自分の山札から好きなカードを2枚まで選び、手札に加える。そして山札を切る。"
+    },
+    {
+     "cost": [
+      "Darkness",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "どくどくリッパー",
+     "effect": "相手のバトルポケモンをどくにする。このどくでのせるダメカンの数は6個になる。",
+     "damage": 120
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "×2"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV1S",
+    "name": "スカーレットex"
+   }
+  },
+  {
+   "id": "SV1S-056",
+   "localId": "056",
+   "name": "コマタナ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 70,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "ひっかく",
+     "damage": 10
+    },
+    {
+     "cost": [
+      "Darkness",
+      "Colorless"
+     ],
+     "name": "つきさす",
+     "damage": 20
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV1S",
+    "name": "スカーレットex"
+   }
+  },
+  {
+   "id": "SV1S-057",
+   "localId": "057",
+   "name": "キリキザン",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 120,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "Stage1",
+   "attacks": [
+    {
+     "cost": [
+      "Darkness"
+     ],
+     "name": "ダークカッター",
+     "damage": 40
+    },
+    {
+     "cost": [
+      "Darkness",
+      "Colorless"
+     ],
+     "name": "もろはぎり",
+     "effect": "このポケモンにも30ダメージ。",
+     "damage": 120
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV1S",
+    "name": "スカーレットex"
+   }
+  },
+  {
+   "id": "SV1S-058",
+   "localId": "058",
+   "name": "ドドゲザン",
+   "category": "Pokemon",
+   "rarity": "Rare",
+   "hp": 170,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "Stage2",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "とうそつりょく",
+     "effect": "このポケモンがいるかぎり、自分のたねポケモンが使うワザの、相手のバトルポケモンへのダメージは「+30」される。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Darkness",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ぶったぎり",
+     "damage": 160
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "×2"
+    }
+   ],
+   "retreat": 3,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV1S",
+    "name": "スカーレットex"
+   }
+  },
+  {
+   "id": "SV1S-059",
+   "localId": "059",
+   "name": "ブロロン",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 60,
+   "types": [
+    "Metal"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "どくガス",
+     "effect": "相手のバトルポケモンをどくにする。"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "×2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Grass",
+     "value": "-30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV1S",
+    "name": "スカーレットex"
+   }
+  },
+  {
+   "id": "SV1S-060",
+   "localId": "060",
+   "name": "ブロロン",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 80,
+   "types": [
+    "Metal"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Metal",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ぶちかます",
+     "damage": 60
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "×2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Grass",
+     "value": "-30"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV1S",
+    "name": "スカーレットex"
+   }
+  },
+  {
+   "id": "SV1S-061",
+   "localId": "061",
+   "name": "ブロロローム",
+   "category": "Pokemon",
+   "rarity": "Rare",
+   "hp": 140,
+   "types": [
+    "Metal"
+   ],
+   "stage": "Stage1",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "ランブルエンジン",
+     "effect": "自分の番に、自分の手札からエネルギーを1枚トラッシュするなら、1回使える。自分の手札が6枚になるように、山札を引く。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Metal",
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "はねとばす",
+     "effect": "コインを1回投げオモテなら、90ダメージ追加。",
+     "damage": "90+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "×2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Grass",
+     "value": "-30"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV1S",
+    "name": "スカーレットex"
+   }
+  },
+  {
+   "id": "SV1S-062",
+   "localId": "062",
+   "name": "ザングース",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 110,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ひきずりだす",
+     "effect": "相手のベンチポケモンを1匹選び、バトルポケモンと入れ替える。その後、新しく出てきたポケモンに30ダメージ。"
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "スラッシュクロー",
+     "damage": 80
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "×2"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV1S",
+    "name": "スカーレットex"
+   }
+  },
+  {
+   "id": "SV1S-063",
+   "localId": "063",
+   "name": "ムックル",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 60,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "はばたく",
+     "damage": 20
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "×2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV1S",
+    "name": "スカーレットex"
+   }
+  },
+  {
+   "id": "SV1S-064",
+   "localId": "064",
+   "name": "ムクバード",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 80,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Stage1",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "つばさでうつ",
+     "damage": 40
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "スピードひこう",
+     "damage": 80
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "×2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV1S",
+    "name": "スカーレットex"
+   }
+  },
+  {
+   "id": "SV1S-065",
+   "localId": "065",
+   "name": "ムクホーク",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 150,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Stage2",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "きりもみアウェイ",
+     "effect": "次の相手の番、このポケモンはたねポケモンからワザのダメージを受けない。",
+     "damage": 60
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "パワーブラスト",
+     "effect": "このポケモンについているエネルギーを1個選び、トラッシュする。",
+     "damage": 180
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "×2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV1S",
+    "name": "スカーレットex"
+   }
+  },
+  {
+   "id": "SV1S-066",
+   "localId": "066",
+   "name": "グルトン",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 60,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "てきよけスメル",
+     "effect": "相手のバトルポケモンをベンチポケモンと入れ替える。［バトル場に出すポケモンは相手が選ぶ。］"
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ふむ",
+     "damage": 20
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV1S",
+    "name": "スカーレットex"
+   }
+  },
+  {
+   "id": "SV1S-067",
+   "localId": "067",
+   "name": "グルトン",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 70,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "きまぐれタックル",
+     "effect": "コインを1回投げウラなら、このワザは失敗。",
+     "damage": 70
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV1S",
+    "name": "スカーレットex"
+   }
+  },
+  {
+   "id": "SV1S-068",
+   "localId": "068",
+   "name": "パフュートンex",
+   "category": "Pokemon",
+   "rarity": "Double rare",
+   "hp": 260,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Stage1",
+   "suffix": "EX",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "きょうらんのかおり",
+     "effect": "相手のベンチポケモンの数×30ダメージ追加。",
+     "damage": "10+"
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ヘビースタンプ",
+     "effect": "コインを1回投げウラなら、次の自分の番、このポケモンはワザが使えない。",
+     "damage": 210
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "×2"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV1S",
+    "name": "スカーレットex"
+   }
+  },
+  {
+   "id": "SV1S-069",
+   "localId": "069",
+   "name": "ともだちてちょう",
+   "category": "Trainer",
+   "rarity": "Uncommon",
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分のトラッシュからサポートを2枚まで選び、相手に見せて、山札にもどして切る。",
+   "trainerType": "Item",
+   "set": {
+    "id": "SV1S",
+    "name": "スカーレットex"
+   }
+  },
+  {
+   "id": "SV1S-070",
+   "localId": "070",
+   "name": "ネストボール",
+   "category": "Trainer",
+   "rarity": "Uncommon",
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分の山札からたねポケモンを1枚選び、ベンチに出す。そして山札を切る。",
+   "trainerType": "Item",
+   "set": {
+    "id": "SV1S",
+    "name": "スカーレットex"
+   }
+  },
+  {
+   "id": "SV1S-071",
+   "localId": "071",
+   "name": "岩のむねあて",
+   "category": "Trainer",
+   "rarity": "Uncommon",
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "このカードをつけているポケモンが、相手のポケモンから受けるワザのダメージは「-30」される。",
+   "trainerType": "Tool",
+   "set": {
+    "id": "SV1S",
+    "name": "スカーレットex"
+   }
+  },
+  {
+   "id": "SV1S-072",
+   "localId": "072",
+   "name": "学習装置",
+   "category": "Trainer",
+   "rarity": "Uncommon",
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分のバトルポケモンが、相手のポケモンからワザのダメージを受けてきぜつするたび、そのポケモンについている基本エネルギーを1枚選び、このカードをつけているポケモンにつけ替えてよい。",
+   "trainerType": "Tool",
+   "set": {
+    "id": "SV1S",
+    "name": "スカーレットex"
+   }
+  },
+  {
+   "id": "SV1S-073",
+   "localId": "073",
+   "name": "まけんきハチマキ",
+   "category": "Trainer",
+   "rarity": "Uncommon",
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分のサイドの残り枚数が、相手のサイドの残り枚数より多いなら、このカードをつけているポケモンが使うワザの、相手のバトルポケモンへのダメージは「+30」される。",
+   "trainerType": "Tool",
+   "set": {
+    "id": "SV1S",
+    "name": "スカーレットex"
+   }
+  },
+  {
+   "id": "SV1S-074",
+   "localId": "074",
+   "name": "ジニア",
+   "category": "Trainer",
+   "rarity": "Uncommon",
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分の山札から進化ポケモンを2枚まで選び、相手に見せて、手札に加える。そして山札を切る。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "SV1S",
+    "name": "スカーレットex"
+   }
+  },
+  {
+   "id": "SV1S-075",
+   "localId": "075",
+   "name": "スター団のしたっぱ",
+   "category": "Trainer",
+   "rarity": "Uncommon",
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "相手のバトルポケモンについているエネルギーを1個選び、相手の山札の上にもどす。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "SV1S",
+    "name": "スカーレットex"
+   }
+  },
+  {
+   "id": "SV1S-076",
+   "localId": "076",
+   "name": "博士の研究（オーリム博士）",
+   "category": "Trainer",
+   "rarity": "Rare",
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分の手札をすべてトラッシュし、山札を7枚引く。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "SV1S",
+    "name": "スカーレットex"
+   }
+  },
+  {
+   "id": "SV1S-077",
+   "localId": "077",
+   "name": "ボタン",
+   "category": "Trainer",
+   "rarity": "Uncommon",
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分の場のたねポケモンを1匹選び、そのポケモンと、ついているすべてのカードを、手札にもどす。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "SV1S",
+    "name": "スカーレットex"
+   }
+  },
+  {
+   "id": "SV1S-078",
+   "localId": "078",
+   "name": "ビーチコート",
+   "category": "Trainer",
+   "rarity": "Uncommon",
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "おたがいのたねポケモン全員のにげるためのエネルギーは、それぞれ1個ぶん少なくなる。",
+   "trainerType": "Stadium",
+   "set": {
+    "id": "SV1S",
+    "name": "スカーレットex"
+   }
+  },
+  {
    "id": "SV1S-108",
    "localId": "108",
    "name": "基本闘エネルギー",

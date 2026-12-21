@@ -5,6 +5,3815 @@
  "total": 95,
  "cards": [
   {
+   "id": "SV4K-001",
+   "localId": "001",
+   "name": "ヤナップ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 70,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "なかまをよぶ",
+     "effect": "自分の山札からたねポケモンを1枚選び、ベンチに出す。そして山札を切る。"
+    },
+    {
+     "cost": [
+      "Grass",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "やどりぎのタネ",
+     "effect": "このポケモンのHPを「10」回復する。",
+     "damage": 30
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV4K",
+    "name": "古代の咆哮"
+   }
+  },
+  {
+   "id": "SV4K-002",
+   "localId": "002",
+   "name": "ヤナッキー",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 100,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Stage1",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "モンキートリオ",
+     "effect": "自分の場に「ヤナッキー」「バオッキー」「ヒヤッキー」がいるなら、このポケモンがワザを使うためのエネルギーは、すべてなくなる。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Grass",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "つっぱりニードル",
+     "effect": "次の相手の番、このポケモンは特性を持つポケモン（「ヤナッキー」をのぞく）からワザのダメージを受けない。",
+     "damage": 100
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV4K",
+    "name": "古代の咆哮"
+   }
+  },
+  {
+   "id": "SV4K-003",
+   "localId": "003",
+   "name": "マラカッチ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 110,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "ダブルドロー",
+     "effect": "自分の山札を2枚引く。"
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ミサイルばり",
+     "effect": "コインを4回投げ、オモテの数×30ダメージ。",
+     "damage": "30×"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "×2"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV4K",
+    "name": "古代の咆哮"
+   }
+  },
+  {
+   "id": "SV4K-004",
+   "localId": "004",
+   "name": "イシズマイ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 60,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "たたく",
+     "damage": 20
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV4K",
+    "name": "古代の咆哮"
+   }
+  },
+  {
+   "id": "SV4K-005",
+   "localId": "005",
+   "name": "イワパレス",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 130,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Stage1",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "がちんこ",
+     "damage": 50
+    },
+    {
+     "cost": [
+      "Grass",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "がんぺきバッシュ",
+     "effect": "次の相手の番、このポケモンが進化ポケモンから受けるワザのダメージは「-100」される。",
+     "damage": 100
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "×2"
+    }
+   ],
+   "retreat": 3,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV4K",
+    "name": "古代の咆哮"
+   }
+  },
+  {
+   "id": "SV4K-006",
+   "localId": "006",
+   "name": "アマカジ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 60,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Grass"
+     ],
+     "name": "クイックアタック",
+     "effect": "コインを1回投げオモテなら、20ダメージ追加。",
+     "damage": "10+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV4K",
+    "name": "古代の咆哮"
+   }
+  },
+  {
+   "id": "SV4K-007",
+   "localId": "007",
+   "name": "アママイコ",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 90,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Stage1",
+   "attacks": [
+    {
+     "cost": [
+      "Grass"
+     ],
+     "name": "かいてんアタック",
+     "damage": 30
+    },
+    {
+     "cost": [
+      "Grass",
+      "Grass"
+     ],
+     "name": "ダブルスピン",
+     "effect": "コインを2回投げ、オモテの数×40ダメージ。",
+     "damage": "40×"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "×2"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV4K",
+    "name": "古代の咆哮"
+   }
+  },
+  {
+   "id": "SV4K-008",
+   "localId": "008",
+   "name": "マメバッタ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 40,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "かじる",
+     "damage": 10
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "×2"
+    }
+   ],
+   "retreat": 0,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV4K",
+    "name": "古代の咆哮"
+   }
+  },
+  {
+   "id": "SV4K-009",
+   "localId": "009",
+   "name": "マメバッタ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 50,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "はねまわる",
+     "damage": 30
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV4K",
+    "name": "古代の咆哮"
+   }
+  },
+  {
+   "id": "SV4K-010",
+   "localId": "010",
+   "name": "ブビィ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 30,
+   "types": [
+    "Fire"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "name": "じりじりヒーター",
+     "effect": "次の相手の番、このポケモンがワザのダメージを受けたとき、ワザを使ったポケモンにダメカンを6個のせる。"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Water",
+     "value": "×2"
+    }
+   ],
+   "retreat": 0,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV4K",
+    "name": "古代の咆哮"
+   }
+  },
+  {
+   "id": "SV4K-011",
+   "localId": "011",
+   "name": "ドンメル",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 80,
+   "types": [
+    "Fire"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Fire"
+     ],
+     "name": "こがす",
+     "effect": "相手のバトルポケモンをやけどにする。"
+    },
+    {
+     "cost": [
+      "Fire",
+      "Fire",
+      "Colorless"
+     ],
+     "name": "ヒートブラスト",
+     "damage": 60
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Water",
+     "value": "×2"
+    }
+   ],
+   "retreat": 3,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV4K",
+    "name": "古代の咆哮"
+   }
+  },
+  {
+   "id": "SV4K-012",
+   "localId": "012",
+   "name": "バクーダ",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 130,
+   "types": [
+    "Fire"
+   ],
+   "stage": "Stage1",
+   "attacks": [
+    {
+     "cost": [
+      "Fire"
+     ],
+     "name": "ほのおでこがす",
+     "effect": "相手のバトルポケモンをやけどにする。"
+    },
+    {
+     "cost": [
+      "Fire",
+      "Fire",
+      "Colorless"
+     ],
+     "name": "ふんせきキャノン",
+     "effect": "のぞむなら、このポケモンについているエネルギーを1個選び、トラッシュする。その場合、120ダメージ追加。",
+     "damage": "120+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Water",
+     "value": "×2"
+    }
+   ],
+   "retreat": 3,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV4K",
+    "name": "古代の咆哮"
+   }
+  },
+  {
+   "id": "SV4K-013",
+   "localId": "013",
+   "name": "カルボウ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 60,
+   "types": [
+    "Fire"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "まもる",
+     "effect": "コインを1回投げオモテなら、次の相手の番、このポケモンはワザのダメージや効果を受けない。"
+    },
+    {
+     "cost": [
+      "Fire",
+      "Colorless"
+     ],
+     "name": "マグマパンチ",
+     "damage": 20
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Water",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV4K",
+    "name": "古代の咆哮"
+   }
+  },
+  {
+   "id": "SV4K-014",
+   "localId": "014",
+   "name": "カルボウ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 80,
+   "types": [
+    "Fire"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "とうしをもやす",
+     "effect": "自分の山札から「基本エネルギー」を1枚選び、このポケモンにつける。そして山札を切る。"
+    },
+    {
+     "cost": [
+      "Fire",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "げんこつ",
+     "damage": 50
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Water",
+     "value": "×2"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV4K",
+    "name": "古代の咆哮"
+   }
+  },
+  {
+   "id": "SV4K-015",
+   "localId": "015",
+   "name": "グレンアルマex",
+   "category": "Pokemon",
+   "rarity": "Double rare",
+   "hp": 260,
+   "types": [
+    "Fire"
+   ],
+   "stage": "Stage1",
+   "suffix": "EX",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "グレンアーマー",
+     "effect": "このポケモンのHPがまんたんの状態なら、このポケモンが相手のポケモンから受けるワザのダメージは「-80」される。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "しゃくねつバズーカ",
+     "effect": "このポケモンについているエネルギーの数×40ダメージ追加。",
+     "damage": "40+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Water",
+     "value": "×2"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV4K",
+    "name": "古代の咆哮"
+   }
+  },
+  {
+   "id": "SV4K-016",
+   "localId": "016",
+   "name": "イーユイ",
+   "category": "Pokemon",
+   "rarity": "Rare",
+   "hp": 110,
+   "types": [
+    "Fire"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Fire"
+     ],
+     "name": "フレアブリング",
+     "effect": "自分のトラッシュから「基本エネルギー」を2枚まで選び、自分のポケモン1匹につける。"
+    },
+    {
+     "cost": [
+      "Fire",
+      "Fire"
+     ],
+     "name": "ねたみのごうか",
+     "effect": "前の相手の番に、ワザのダメージで、自分のポケモンがきぜつしていたなら、90ダメージ追加。",
+     "damage": "50+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Water",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV4K",
+    "name": "古代の咆哮"
+   }
+  },
+  {
+   "id": "SV4K-017",
+   "localId": "017",
+   "name": "タッツー",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 60,
+   "types": [
+    "Water"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Water"
+     ],
+     "name": "ひっかける",
+     "damage": 20
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV4K",
+    "name": "古代の咆哮"
+   }
+  },
+  {
+   "id": "SV4K-018",
+   "localId": "018",
+   "name": "シードラ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 90,
+   "types": [
+    "Water"
+   ],
+   "stage": "Stage1",
+   "attacks": [
+    {
+     "cost": [
+      "Water",
+      "Colorless"
+     ],
+     "name": "バブルこうせん",
+     "effect": "コインを1回投げオモテなら、相手のバトルポケモンをマヒにする。",
+     "damage": 50
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV4K",
+    "name": "古代の咆哮"
+   }
+  },
+  {
+   "id": "SV4K-019",
+   "localId": "019",
+   "name": "キングドラ",
+   "category": "Pokemon",
+   "rarity": "Rare",
+   "hp": 150,
+   "types": [
+    "Water"
+   ],
+   "stage": "Stage2",
+   "attacks": [
+    {
+     "cost": [
+      "Water"
+     ],
+     "name": "ワールタイド",
+     "effect": "自分の山札を上から6枚オモテにして、その中にあるエネルギーの枚数×60ダメージを、相手のポケモン1匹に与える。オモテにしたエネルギーはトラッシュし、残りのカードは山札にもどして切る。［ベンチは弱点・抵抗力を計算しない。］"
+    },
+    {
+     "cost": [
+      "Water",
+      "Colorless"
+     ],
+     "name": "ハイドロスプラッシュ",
+     "damage": 120
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV4K",
+    "name": "古代の咆哮"
+   }
+  },
+  {
+   "id": "SV4K-020",
+   "localId": "020",
+   "name": "アマージョex",
+   "category": "Pokemon",
+   "rarity": "Double rare",
+   "hp": 310,
+   "types": [
+    "Water"
+   ],
+   "stage": "Stage2",
+   "suffix": "EX",
+   "attacks": [
+    {
+     "cost": [
+      "Grass"
+     ],
+     "name": "アイシクルソール",
+     "effect": "相手のポケモン1匹に、そのポケモンの残りHPが「30」になるように、ダメカンをのせる。"
+    },
+    {
+     "cost": [
+      "Grass",
+      "Grass"
+     ],
+     "name": "トロピカルキック",
+     "effect": "このポケモンのHPを「30」回復し、特殊状態もすべて回復する。",
+     "damage": 180
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Metal",
+     "value": "×2"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV4K",
+    "name": "古代の咆哮"
+   }
+  },
+  {
+   "id": "SV4K-021",
+   "localId": "021",
+   "name": "コソクムシ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 70,
+   "types": [
+    "Water"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "こっそりたべる",
+     "effect": "コインを1回投げオモテなら、相手の手札からオモテを見ないで1枚選び、トラッシュする。"
+    },
+    {
+     "cost": [
+      "Water",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ぶつかる",
+     "damage": 30
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "×2"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV4K",
+    "name": "古代の咆哮"
+   }
+  },
+  {
+   "id": "SV4K-022",
+   "localId": "022",
+   "name": "グソクムシャex",
+   "category": "Pokemon",
+   "rarity": "Double rare",
+   "hp": 270,
+   "types": [
+    "Water"
+   ],
+   "stage": "Stage1",
+   "suffix": "EX",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "アクアブレード",
+     "damage": 70
+    },
+    {
+     "cost": [
+      "Water",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "いっとうりだつ",
+     "effect": "このポケモンについているエネルギーを1個選び、トラッシュする。その後、このポケモンをベンチポケモンと入れ替える。",
+     "damage": 170
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "×2"
+    }
+   ],
+   "retreat": 3,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV4K",
+    "name": "古代の咆哮"
+   }
+  },
+  {
+   "id": "SV4K-023",
+   "localId": "023",
+   "name": "ウミディグダ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 50,
+   "types": [
+    "Water"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Water"
+     ],
+     "name": "みだれずつき",
+     "effect": "コインを3回投げ、オモテの数×10ダメージ。",
+     "damage": "10×"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV4K",
+    "name": "古代の咆哮"
+   }
+  },
+  {
+   "id": "SV4K-024",
+   "localId": "024",
+   "name": "ウミディグダ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 60,
+   "types": [
+    "Water"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Water",
+      "Colorless"
+     ],
+     "name": "しんどう",
+     "damage": 30
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV4K",
+    "name": "古代の咆哮"
+   }
+  },
+  {
+   "id": "SV4K-025",
+   "localId": "025",
+   "name": "ウミトリオ",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 90,
+   "types": [
+    "Water"
+   ],
+   "stage": "Stage1",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "でたとこチョイス",
+     "effect": "自分の番に、このカードを手札から出して進化させたとき、1回使える。自分の山札から「ポケモンのどうぐ」を3枚まで選び、相手に見せて、手札に加える。そして山札を切る。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Water",
+      "Water"
+     ],
+     "name": "さんれんのムチ",
+     "effect": "コインを3回投げ、オモテの数×70ダメージ。",
+     "damage": "70×"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "×2"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV4K",
+    "name": "古代の咆哮"
+   }
+  },
+  {
+   "id": "SV4K-026",
+   "localId": "026",
+   "name": "ミガルーサ",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 120,
+   "types": [
+    "Water"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "みをきるおもい",
+     "effect": "このポケモンが、バトル場で相手のポケモンからワザのダメージを受けてきぜつしたとき、このポケモンについているエネルギーを2枚まで選び、ベンチポケモン1匹につけ替える。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ハイドロポンプ",
+     "effect": "このポケモンについているエネルギーの数×20ダメージ追加。",
+     "damage": "60+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "×2"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV4K",
+    "name": "古代の咆哮"
+   }
+  },
+  {
+   "id": "SV4K-027",
+   "localId": "027",
+   "name": "ラティオス",
+   "category": "Pokemon",
+   "rarity": "Rare",
+   "hp": 110,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "かっくう",
+     "damage": 20
+    },
+    {
+     "cost": [
+      "Psychic",
+      "Psychic",
+      "Colorless"
+     ],
+     "name": "ラスターパージ",
+     "effect": "このポケモンについているエネルギーを3個選び、トラッシュする。",
+     "damage": 180
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "×2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV4K",
+    "name": "古代の咆哮"
+   }
+  },
+  {
+   "id": "SV4K-028",
+   "localId": "028",
+   "name": "コロモリ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 60,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Psychic"
+     ],
+     "name": "とつげき",
+     "effect": "このポケモンにも10ダメージ。",
+     "damage": 30
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "×2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV4K",
+    "name": "古代の咆哮"
+   }
+  },
+  {
+   "id": "SV4K-029",
+   "localId": "029",
+   "name": "ココロモリ",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 90,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Stage1",
+   "attacks": [
+    {
+     "cost": [
+      "Psychic"
+     ],
+     "name": "メロメロウェーブ",
+     "effect": "相手のバトルポケモンをこんらんにする。このこんらんでのせるダメカンの数は6個になる。",
+     "damage": 30
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "×2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV4K",
+    "name": "古代の咆哮"
+   }
+  },
+  {
+   "id": "SV4K-030",
+   "localId": "030",
+   "name": "デスマス",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 70,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Psychic",
+      "Psychic"
+     ],
+     "name": "ふきつなめ",
+     "effect": "相手のポケモン1匹に、ダメカンを3個のせる。"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "×2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV4K",
+    "name": "古代の咆哮"
+   }
+  },
+  {
+   "id": "SV4K-031",
+   "localId": "031",
+   "name": "デスカーンex",
+   "category": "Pokemon",
+   "rarity": "Double rare",
+   "hp": 260,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Stage1",
+   "suffix": "EX",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "こがねのひつぎ",
+     "effect": "このポケモンが、相手のポケモンからワザのダメージを受けてきぜつしたとき、自分の山札から好きなカードを1枚選び、手札に加える。そして山札を切る。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Psychic",
+      "Psychic"
+     ],
+     "name": "ホロウハンズ",
+     "effect": "ダメカン5個を、相手のベンチポケモンに好きなようにのせる。",
+     "damage": 110
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "×2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV4K",
+    "name": "古代の咆哮"
+   }
+  },
+  {
+   "id": "SV4K-032",
+   "localId": "032",
+   "name": "サケブシッポ",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 90,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Psychic"
+     ],
+     "name": "ビンタ",
+     "damage": 30
+    },
+    {
+     "cost": [
+      "Psychic",
+      "Colorless"
+     ],
+     "name": "ほえさけぶ",
+     "effect": "相手のポケモン1匹に、このポケモンにのっているダメカンの数×20ダメージ。［ベンチは弱点・抵抗力を計算しない。］"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "×2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV4K",
+    "name": "古代の咆哮"
+   }
+  },
+  {
+   "id": "SV4K-033",
+   "localId": "033",
+   "name": "コジョフー",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 60,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Fighting"
+     ],
+     "name": "けたぐり",
+     "damage": 10
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "せいけんづき",
+     "damage": 20
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Psychic",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV4K",
+    "name": "古代の咆哮"
+   }
+  },
+  {
+   "id": "SV4K-034",
+   "localId": "034",
+   "name": "コジョンド",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 100,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Stage1",
+   "attacks": [
+    {
+     "cost": [
+      "Fighting"
+     ],
+     "name": "さんだんづき",
+     "effect": "コインを3回投げ、オモテの数×20ダメージ。",
+     "damage": "20×"
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "たつじんのムチ",
+     "effect": "この番、手札からこのポケモンに「ポケモンのどうぐ」をつけていたなら、70ダメージ追加。",
+     "damage": "50+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Psychic",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV4K",
+    "name": "古代の咆哮"
+   }
+  },
+  {
+   "id": "SV4K-035",
+   "localId": "035",
+   "name": "タタッコ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 70,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Fighting"
+     ],
+     "name": "フェイント",
+     "effect": "このワザのダメージは抵抗力を計算しない。",
+     "damage": 20
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Psychic",
+     "value": "×2"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV4K",
+    "name": "古代の咆哮"
+   }
+  },
+  {
+   "id": "SV4K-036",
+   "localId": "036",
+   "name": "オトスパス",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 120,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Stage1",
+   "attacks": [
+    {
+     "cost": [
+      "Fighting"
+     ],
+     "name": "じわじわおとす",
+     "effect": "次の相手の番の終わりに、このワザを受けたポケモンはきぜつする。",
+     "damage": 30
+    },
+    {
+     "cost": [
+      "Fighting",
+      "Fighting",
+      "Colorless"
+     ],
+     "name": "マッハストレート",
+     "damage": 120
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Psychic",
+     "value": "×2"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV4K",
+    "name": "古代の咆哮"
+   }
+  },
+  {
+   "id": "SV4K-037",
+   "localId": "037",
+   "name": "コジオ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 60,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Fighting"
+     ],
+     "name": "いわおとし",
+     "damage": 10
+    },
+    {
+     "cost": [
+      "Fighting",
+      "Fighting"
+     ],
+     "name": "ストーンエッジ",
+     "effect": "コインを1回投げオモテなら、20ダメージ追加。",
+     "damage": "20+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "×2"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV4K",
+    "name": "古代の咆哮"
+   }
+  },
+  {
+   "id": "SV4K-038",
+   "localId": "038",
+   "name": "コジオ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 70,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Fighting"
+     ],
+     "name": "おいつめる",
+     "effect": "次の相手の番、このワザを受けたポケモンは、にげられない。",
+     "damage": 10
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "×2"
+    }
+   ],
+   "retreat": 3,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV4K",
+    "name": "古代の咆哮"
+   }
+  },
+  {
+   "id": "SV4K-039",
+   "localId": "039",
+   "name": "ジオヅム",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 100,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Stage1",
+   "attacks": [
+    {
+     "cost": [
+      "Fighting",
+      "Fighting"
+     ],
+     "name": "がんせきタックル",
+     "effect": "このポケモンにも30ダメージ。",
+     "damage": 80
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "×2"
+    }
+   ],
+   "retreat": 3,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV4K",
+    "name": "古代の咆哮"
+   }
+  },
+  {
+   "id": "SV4K-040",
+   "localId": "040",
+   "name": "キョジオーン",
+   "category": "Pokemon",
+   "rarity": "Rare",
+   "hp": 160,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Stage2",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "エナジーがんえん",
+     "effect": "自分の番に1回使える。自分のトラッシュから「基本エネルギー」を1枚選び、自分のポケモンにつける。その後、つけたポケモンのHPを「30」回復する。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Fighting",
+      "Fighting",
+      "Fighting"
+     ],
+     "name": "ランドクラッシュ",
+     "damage": 140
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "×2"
+    }
+   ],
+   "retreat": 4,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV4K",
+    "name": "古代の咆哮"
+   }
+  },
+  {
+   "id": "SV4K-041",
+   "localId": "041",
+   "name": "チヲハウハネ",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 140,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Fighting"
+     ],
+     "name": "ふみならす",
+     "effect": "相手の山札を上から1枚トラッシュする。"
+    },
+    {
+     "cost": [
+      "Fighting",
+      "Fighting"
+     ],
+     "name": "ねっしょうどとう",
+     "effect": "このポケモンにも90ダメージ。相手のバトルポケモンをやけどにする。",
+     "damage": 120
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Psychic",
+     "value": "×2"
+    }
+   ],
+   "retreat": 3,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV4K",
+    "name": "古代の咆哮"
+   }
+  },
+  {
+   "id": "SV4K-042",
+   "localId": "042",
+   "name": "スナノケガワex",
+   "category": "Pokemon",
+   "rarity": "Double rare",
+   "hp": 220,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Basic",
+   "suffix": "EX",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "じりょくきゅうしゅう",
+     "effect": "相手のサイドの残り枚数が4枚以下なら、自分の番に1回使える。自分のトラッシュから「基本エネルギー」を1枚選び、このポケモンにつける。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Fighting",
+      "Fighting",
+      "Colorless"
+     ],
+     "name": "グラウンドスパイク",
+     "effect": "次の自分の番、このポケモンはワザが使えない。",
+     "damage": 200
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "×2"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV4K",
+    "name": "古代の咆哮"
+   }
+  },
+  {
+   "id": "SV4K-043",
+   "localId": "043",
+   "name": "ディンルー",
+   "category": "Pokemon",
+   "rarity": "Rare",
+   "hp": 140,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Fighting"
+     ],
+     "name": "サンドブリング",
+     "effect": "自分のトラッシュから「基本エネルギー」を2枚まで選び、自分のポケモン1匹につける。"
+    },
+    {
+     "cost": [
+      "Fighting",
+      "Fighting",
+      "Fighting"
+     ],
+     "name": "ごうまんインパクト",
+     "effect": "このポケモンにダメカンが4個以上のっているなら、このワザは失敗。",
+     "damage": 220
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "×2"
+    }
+   ],
+   "retreat": 4,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV4K",
+    "name": "古代の咆哮"
+   }
+  },
+  {
+   "id": "SV4K-044",
+   "localId": "044",
+   "name": "ズバット",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 50,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Darkness"
+     ],
+     "name": "ちょうおんぱ",
+     "effect": "コインを1回投げオモテなら、相手のバトルポケモンをこんらんにする。"
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "するどいはね",
+     "damage": 20
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "×2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV4K",
+    "name": "古代の咆哮"
+   }
+  },
+  {
+   "id": "SV4K-045",
+   "localId": "045",
+   "name": "ゴルバット",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 80,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "Stage1",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "きゅうけつ",
+     "effect": "相手のバトルポケモンに与えたダメージぶん、このポケモンのHPを回復する。",
+     "damage": 30
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "×2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV4K",
+    "name": "古代の咆哮"
+   }
+  },
+  {
+   "id": "SV4K-046",
+   "localId": "046",
+   "name": "クロバット",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 130,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "Stage2",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "マッドエコー",
+     "effect": "自分はグッズまたはサポートのどちらかを選ぶ。次の相手の番、相手は選ばれたトレーナーズを手札から出して使えない。",
+     "damage": 50
+    },
+    {
+     "cost": [
+      "Darkness",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "カッターウインド",
+     "damage": 130
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "×2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 0,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV4K",
+    "name": "古代の咆哮"
+   }
+  },
+  {
+   "id": "SV4K-047",
+   "localId": "047",
+   "name": "チョロネコ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 60,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Darkness"
+     ],
+     "name": "ふむ",
+     "damage": 10
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ねこキック",
+     "damage": 30
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV4K",
+    "name": "古代の咆哮"
+   }
+  },
+  {
+   "id": "SV4K-048",
+   "localId": "048",
+   "name": "レパルダス",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 100,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "Stage1",
+   "attacks": [
+    {
+     "cost": [
+      "Darkness"
+     ],
+     "name": "ダーティスワップ",
+     "effect": "自分のベンチポケモンを1匹選び、選んだポケモンにのっているダメカンをすべて、相手のバトルポケモンにのせ替える。"
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "きりさく",
+     "damage": 60
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV4K",
+    "name": "古代の咆哮"
+   }
+  },
+  {
+   "id": "SV4K-049",
+   "localId": "049",
+   "name": "ヤブクロン",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 70,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Darkness"
+     ],
+     "name": "ガスでつつむ",
+     "damage": 10
+    },
+    {
+     "cost": [
+      "Darkness",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ベノムヒット",
+     "effect": "相手のバトルポケモンをどくにする。",
+     "damage": 30
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "×2"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV4K",
+    "name": "古代の咆哮"
+   }
+  },
+  {
+   "id": "SV4K-050",
+   "localId": "050",
+   "name": "ダストダス",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 120,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "Stage1",
+   "attacks": [
+    {
+     "cost": [
+      "Darkness"
+     ],
+     "name": "なげすて",
+     "effect": "自分の手札から「ポケモンのどうぐ」を好きなだけトラッシュし、その枚数×50ダメージ。",
+     "damage": "50×"
+    },
+    {
+     "cost": [
+      "Darkness",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ベノムヒット",
+     "effect": "相手のバトルポケモンをどくにする。",
+     "damage": 80
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "×2"
+    }
+   ],
+   "retreat": 3,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV4K",
+    "name": "古代の咆哮"
+   }
+  },
+  {
+   "id": "SV4K-051",
+   "localId": "051",
+   "name": "モルペコ",
+   "category": "Pokemon",
+   "rarity": "Rare",
+   "hp": 70,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "はらへりダッシュ",
+     "effect": "このポケモンにエネルギーがついていないなら、このポケモンのにげるためのエネルギーは、すべてなくなる。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Darkness",
+      "Darkness"
+     ],
+     "name": "エネしゃりん",
+     "effect": "このポケモンについているエネルギーを2個選び、ベンチポケモン1匹につけ替える。",
+     "damage": 70
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV4K",
+    "name": "古代の咆哮"
+   }
+  },
+  {
+   "id": "SV4K-052",
+   "localId": "052",
+   "name": "エクスレッグ",
+   "category": "Pokemon",
+   "rarity": "Rare",
+   "hp": 120,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "Stage1",
+   "attacks": [
+    {
+     "cost": [
+      "Darkness"
+     ],
+     "name": "とびはねる",
+     "effect": "このポケモンをベンチポケモンと入れ替える。",
+     "damage": 30
+    },
+    {
+     "cost": [
+      "Darkness",
+      "Darkness"
+     ],
+     "name": "パニッシュキック",
+     "effect": "相手のバトルポケモンにのっているダメカンの数×40ダメージ追加。",
+     "damage": "10+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV4K",
+    "name": "古代の咆哮"
+   }
+  },
+  {
+   "id": "SV4K-053",
+   "localId": "053",
+   "name": "アラブルタケ",
+   "category": "Pokemon",
+   "rarity": "Rare",
+   "hp": 120,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "もうどくふんじん",
+     "effect": "このポケモンに「ブーストエナジー 古代」がついているなら、自分の番に1回使える。おたがいのバトルポケモンを、それぞれどくにする。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Darkness",
+      "Darkness",
+      "Colorless"
+     ],
+     "name": "あばれハンマー",
+     "effect": "次の自分の番、このポケモンはワザが使えない。",
+     "damage": 120
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "×2"
+    }
+   ],
+   "retreat": 3,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV4K",
+    "name": "古代の咆哮"
+   }
+  },
+  {
+   "id": "SV4K-054",
+   "localId": "054",
+   "name": "トドロクツキex",
+   "category": "Pokemon",
+   "rarity": "Double rare",
+   "hp": 230,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "Basic",
+   "suffix": "EX",
+   "attacks": [
+    {
+     "cost": [
+      "Darkness",
+      "Darkness",
+      "Colorless"
+     ],
+     "name": "くるいえぐる",
+     "effect": "相手のバトルポケモンをきぜつさせる。その後、このポケモンに200ダメージ。"
+    },
+    {
+     "cost": [
+      "Darkness",
+      "Darkness",
+      "Colorless"
+     ],
+     "name": "カラミティストーム",
+     "effect": "のぞむなら、場に出ているスタジアムをトラッシュする。その場合、120ダメージ追加。",
+     "damage": "100+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "×2"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV4K",
+    "name": "古代の咆哮"
+   }
+  },
+  {
+   "id": "SV4K-055",
+   "localId": "055",
+   "name": "ゴニョニョ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 70,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "つきとばす",
+     "effect": "相手のバトルポケモンをベンチポケモンと入れ替える。［バトル場に出すポケモンは相手が選ぶ。］",
+     "damage": 10
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "×2"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV4K",
+    "name": "古代の咆哮"
+   }
+  },
+  {
+   "id": "SV4K-056",
+   "localId": "056",
+   "name": "ドゴーム",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 100,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Stage1",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "のしかかり",
+     "effect": "コインを1回投げオモテなら、相手のバトルポケモンをマヒにする。",
+     "damage": 10
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "メガインパクト",
+     "damage": 40
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "×2"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV4K",
+    "name": "古代の咆哮"
+   }
+  },
+  {
+   "id": "SV4K-057",
+   "localId": "057",
+   "name": "バクオング",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 160,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Stage2",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "サドンシャウト",
+     "effect": "相手のバトルポケモンと、ついているすべてのカードを、トラッシュする。この番、このポケモンが「ドゴーム」から進化していないなら、このワザは失敗。"
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ヘッドバング",
+     "damage": 140
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "×2"
+    }
+   ],
+   "retreat": 3,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV4K",
+    "name": "古代の咆哮"
+   }
+  },
+  {
+   "id": "SV4K-058",
+   "localId": "058",
+   "name": "パッチール",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 80,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "ちどりあし",
+     "effect": "このポケモンがこんらんなら、このポケモンがワザのダメージを受けるとき、自分はコインを1回投げる。オモテなら、このポケモンはそのダメージを受けない。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "フラフラステップ",
+     "effect": "このポケモンをこんらんにする。",
+     "damage": 100
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV4K",
+    "name": "古代の咆哮"
+   }
+  },
+  {
+   "id": "SV4K-059",
+   "localId": "059",
+   "name": "カビゴンドール",
+   "category": "Trainer",
+   "rarity": "Uncommon",
+   "hp": 120,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "対戦準備でポケモンを場に出すとき、このカードが手札にあるなら、このカードをHP120のタイプのたねポケモンとして、ウラにして場に出してよい。（このカードは、対戦準備以外では場に出せない。）\n自分の番の中でなら、場に出ているこのカードをトラッシュできる。\n\nこのカードは、特殊状態にならず、にげられない。このカードがきぜつしても、相手はサイドをとれない。",
+   "trainerType": "Item",
+   "set": {
+    "id": "SV4K",
+    "name": "古代の咆哮"
+   }
+  },
+  {
+   "id": "SV4K-060",
+   "localId": "060",
+   "name": "大地の器",
+   "category": "Trainer",
+   "rarity": "Uncommon",
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "このカードは、自分の手札を1枚トラッシュしなければ使えない。\n\n自分の山札から基本エネルギーを2枚まで選び、相手に見せて、手札に加える。そして山札を切る。",
+   "trainerType": "Item",
+   "set": {
+    "id": "SV4K",
+    "name": "古代の咆哮"
+   }
+  },
+  {
+   "id": "SV4K-061",
+   "localId": "061",
+   "name": "ブーストエナジー 古代",
+   "category": "Trainer",
+   "rarity": "Uncommon",
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "このカードをつけている「古代」のポケモンは、最大HPが「+60」され、そのポケモンは、特殊状態にならず、受けている特殊状態は、すべて回復する。",
+   "trainerType": "Tool",
+   "set": {
+    "id": "SV4K",
+    "name": "古代の咆哮"
+   }
+  },
+  {
+   "id": "SV4K-062",
+   "localId": "062",
+   "name": "まけんきチョッキ",
+   "category": "Trainer",
+   "rarity": "Uncommon",
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分のサイドの残り枚数が、相手のサイドの残り枚数より多いなら、このカードをつけているポケモンが、相手のポケモンから受けるワザのダメージは「-40」される。",
+   "trainerType": "Tool",
+   "set": {
+    "id": "SV4K",
+    "name": "古代の咆哮"
+   }
+  },
+  {
+   "id": "SV4K-063",
+   "localId": "063",
+   "name": "ワザマシン デヴォリューション",
+   "category": "Trainer",
+   "rarity": "Uncommon",
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "このカードをつけているポケモンは、このカードに書かれているワザを使える。［ワザを使うためのエネルギーは必要。］\nポケモンについているこのカードは、自分の番の終わりにトラッシュする。",
+   "trainerType": "Tool",
+   "set": {
+    "id": "SV4K",
+    "name": "古代の咆哮"
+   }
+  },
+  {
+   "id": "SV4K-064",
+   "localId": "064",
+   "name": "オーリム博士の気迫",
+   "category": "Trainer",
+   "rarity": "Uncommon",
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分の「古代」のポケモンを2匹まで選び、トラッシュから基本エネルギーを1枚ずつつける。その後、自分の山札を3枚引く。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "SV4K",
+    "name": "古代の咆哮"
+   }
+  },
+  {
+   "id": "SV4K-065",
+   "localId": "065",
+   "name": "センリ",
+   "category": "Trainer",
+   "rarity": "Uncommon",
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分の山札を2枚引く。相手のバトルポケモンが「ポケモンex」なら、さらに2枚引く。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "SV4K",
+    "name": "古代の咆哮"
+   }
+  },
+  {
+   "id": "SV4K-066",
+   "localId": "066",
+   "name": "メロコ",
+   "category": "Trainer",
+   "rarity": "Uncommon",
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "このカードは、前の相手の番に、自分のポケモンがきぜつしていなければ使えない。\n\n自分のトラッシュから「基本エネルギー」を1枚選び、自分のポケモンにつける。その後、自分の手札が6枚になるように、山札を引く。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "SV4K",
+    "name": "古代の咆哮"
+   }
+  },
+  {
+   "id": "SV4K-067",
+   "localId": "067",
+   "name": "イワパレス",
+   "category": "Pokemon",
+   "hp": 130,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Stage1",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "がちんこ",
+     "damage": 50
+    },
+    {
+     "cost": [
+      "Grass",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "がんぺきバッシュ",
+     "effect": "次の相手の番、このポケモンが進化ポケモンから受けるワザのダメージは「-100」される。",
+     "damage": 100
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "×2"
+    }
+   ],
+   "retreat": 3,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV4K",
+    "name": "古代の咆哮"
+   }
+  },
+  {
+   "id": "SV4K-068",
+   "localId": "068",
+   "name": "ブビィ",
+   "category": "Pokemon",
+   "hp": 30,
+   "types": [
+    "Fire"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "name": "じりじりヒーター",
+     "effect": "次の相手の番、このポケモンがワザのダメージを受けたとき、ワザを使ったポケモンにダメカンを6個のせる。"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Water",
+     "value": "×2"
+    }
+   ],
+   "retreat": 0,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV4K",
+    "name": "古代の咆哮"
+   }
+  },
+  {
+   "id": "SV4K-069",
+   "localId": "069",
+   "name": "コソクムシ",
+   "category": "Pokemon",
+   "hp": 70,
+   "types": [
+    "Water"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "こっそりたべる",
+     "effect": "コインを1回投げオモテなら、相手の手札からオモテを見ないで1枚選び、トラッシュする。"
+    },
+    {
+     "cost": [
+      "Water",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ぶつかる",
+     "damage": 30
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "×2"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV4K",
+    "name": "古代の咆哮"
+   }
+  },
+  {
+   "id": "SV4K-070",
+   "localId": "070",
+   "name": "ミガルーサ",
+   "category": "Pokemon",
+   "hp": 120,
+   "types": [
+    "Water"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "みをきるおもい",
+     "effect": "このポケモンが、バトル場で相手のポケモンからワザのダメージを受けてきぜつしたとき、このポケモンについているエネルギーを2枚まで選び、ベンチポケモン1匹につけ替える。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ハイドロポンプ",
+     "effect": "このポケモンについているエネルギーの数×20ダメージ追加。",
+     "damage": "60+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "×2"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV4K",
+    "name": "古代の咆哮"
+   }
+  },
+  {
+   "id": "SV4K-071",
+   "localId": "071",
+   "name": "サケブシッポ",
+   "category": "Pokemon",
+   "hp": 90,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Psychic"
+     ],
+     "name": "ビンタ",
+     "damage": 30
+    },
+    {
+     "cost": [
+      "Psychic",
+      "Colorless"
+     ],
+     "name": "ほえさけぶ",
+     "effect": "相手のポケモン1匹に、このポケモンにのっているダメカンの数×20ダメージ。［ベンチは弱点・抵抗力を計算しない。］"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "×2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV4K",
+    "name": "古代の咆哮"
+   }
+  },
+  {
+   "id": "SV4K-072",
+   "localId": "072",
+   "name": "コジョンド",
+   "category": "Pokemon",
+   "hp": 100,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Stage1",
+   "attacks": [
+    {
+     "cost": [
+      "Fighting"
+     ],
+     "name": "さんだんづき",
+     "effect": "コインを3回投げ、オモテの数×20ダメージ。",
+     "damage": "20×"
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "たつじんのムチ",
+     "effect": "この番、手札からこのポケモンに「ポケモンのどうぐ」をつけていたなら、70ダメージ追加。",
+     "damage": "50+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Psychic",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV4K",
+    "name": "古代の咆哮"
+   }
+  },
+  {
+   "id": "SV4K-073",
+   "localId": "073",
+   "name": "キョジオーン",
+   "category": "Pokemon",
+   "hp": 160,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Stage2",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "エナジーがんえん",
+     "effect": "自分の番に1回使える。自分のトラッシュから「基本エネルギー」を1枚選び、自分のポケモンにつける。その後、つけたポケモンのHPを「30」回復する。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Fighting",
+      "Fighting",
+      "Fighting"
+     ],
+     "name": "ランドクラッシュ",
+     "damage": 140
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "×2"
+    }
+   ],
+   "retreat": 4,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV4K",
+    "name": "古代の咆哮"
+   }
+  },
+  {
+   "id": "SV4K-074",
+   "localId": "074",
+   "name": "チヲハウハネ",
+   "category": "Pokemon",
+   "hp": 140,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Fighting"
+     ],
+     "name": "ふみならす",
+     "effect": "相手の山札を上から1枚トラッシュする。"
+    },
+    {
+     "cost": [
+      "Fighting",
+      "Fighting"
+     ],
+     "name": "ねっしょうどとう",
+     "effect": "このポケモンにも90ダメージ。相手のバトルポケモンをやけどにする。",
+     "damage": 120
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Psychic",
+     "value": "×2"
+    }
+   ],
+   "retreat": 3,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV4K",
+    "name": "古代の咆哮"
+   }
+  },
+  {
+   "id": "SV4K-075",
+   "localId": "075",
+   "name": "ダストダス",
+   "category": "Pokemon",
+   "hp": 120,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "Stage1",
+   "attacks": [
+    {
+     "cost": [
+      "Darkness"
+     ],
+     "name": "なげすて",
+     "effect": "自分の手札から「ポケモンのどうぐ」を好きなだけトラッシュし、その枚数×50ダメージ。",
+     "damage": "50×"
+    },
+    {
+     "cost": [
+      "Darkness",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ベノムヒット",
+     "effect": "相手のバトルポケモンをどくにする。",
+     "damage": 80
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "×2"
+    }
+   ],
+   "retreat": 3,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV4K",
+    "name": "古代の咆哮"
+   }
+  },
+  {
+   "id": "SV4K-076",
+   "localId": "076",
+   "name": "モルペコ",
+   "category": "Pokemon",
+   "hp": 70,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "はらへりダッシュ",
+     "effect": "このポケモンにエネルギーがついていないなら、このポケモンのにげるためのエネルギーは、すべてなくなる。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Darkness",
+      "Darkness"
+     ],
+     "name": "エネしゃりん",
+     "effect": "このポケモンについているエネルギーを2個選び、ベンチポケモン1匹につけ替える。",
+     "damage": 70
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV4K",
+    "name": "古代の咆哮"
+   }
+  },
+  {
+   "id": "SV4K-077",
+   "localId": "077",
+   "name": "アラブルタケ",
+   "category": "Pokemon",
+   "hp": 120,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "もうどくふんじん",
+     "effect": "このポケモンに「ブーストエナジー 古代」がついているなら、自分の番に1回使える。おたがいのバトルポケモンを、それぞれどくにする。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Darkness",
+      "Darkness",
+      "Colorless"
+     ],
+     "name": "あばれハンマー",
+     "effect": "次の自分の番、このポケモンはワザが使えない。",
+     "damage": 120
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "×2"
+    }
+   ],
+   "retreat": 3,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV4K",
+    "name": "古代の咆哮"
+   }
+  },
+  {
+   "id": "SV4K-078",
+   "localId": "078",
+   "name": "ドゴーム",
+   "category": "Pokemon",
+   "hp": 100,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Stage1",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "のしかかり",
+     "effect": "コインを1回投げオモテなら、相手のバトルポケモンをマヒにする。",
+     "damage": 10
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "メガインパクト",
+     "damage": 40
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "×2"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV4K",
+    "name": "古代の咆哮"
+   }
+  },
+  {
+   "id": "SV4K-079",
+   "localId": "079",
+   "name": "グレンアルマex",
+   "category": "Pokemon",
+   "hp": 260,
+   "types": [
+    "Fire"
+   ],
+   "stage": "Stage1",
+   "suffix": "EX",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "グレンアーマー",
+     "effect": "このポケモンのHPがまんたんの状態なら、このポケモンが相手のポケモンから受けるワザのダメージは「-80」される。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "しゃくねつバズーカ",
+     "effect": "このポケモンについているエネルギーの数×40ダメージ追加。",
+     "damage": "40+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Water",
+     "value": "×2"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV4K",
+    "name": "古代の咆哮"
+   }
+  },
+  {
+   "id": "SV4K-080",
+   "localId": "080",
+   "name": "アマージョex",
+   "category": "Pokemon",
+   "hp": 310,
+   "types": [
+    "Water"
+   ],
+   "stage": "Stage2",
+   "suffix": "EX",
+   "attacks": [
+    {
+     "cost": [
+      "Grass"
+     ],
+     "name": "アイシクルソール",
+     "effect": "相手のポケモン1匹に、そのポケモンの残りHPが「30」になるように、ダメカンをのせる。"
+    },
+    {
+     "cost": [
+      "Grass",
+      "Grass"
+     ],
+     "name": "トロピカルキック",
+     "effect": "このポケモンのHPを「30」回復し、特殊状態もすべて回復する。",
+     "damage": 180
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Metal",
+     "value": "×2"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV4K",
+    "name": "古代の咆哮"
+   }
+  },
+  {
+   "id": "SV4K-081",
+   "localId": "081",
+   "name": "グソクムシャex",
+   "category": "Pokemon",
+   "hp": 270,
+   "types": [
+    "Water"
+   ],
+   "stage": "Stage1",
+   "suffix": "EX",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "アクアブレード",
+     "damage": 70
+    },
+    {
+     "cost": [
+      "Water",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "いっとうりだつ",
+     "effect": "このポケモンについているエネルギーを1個選び、トラッシュする。その後、このポケモンをベンチポケモンと入れ替える。",
+     "damage": 170
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "×2"
+    }
+   ],
+   "retreat": 3,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV4K",
+    "name": "古代の咆哮"
+   }
+  },
+  {
+   "id": "SV4K-082",
+   "localId": "082",
+   "name": "デスカーンex",
+   "category": "Pokemon",
+   "hp": 260,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Stage1",
+   "suffix": "EX",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "こがねのひつぎ",
+     "effect": "このポケモンが、相手のポケモンからワザのダメージを受けてきぜつしたとき、自分の山札から好きなカードを1枚選び、手札に加える。そして山札を切る。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Psychic",
+      "Psychic"
+     ],
+     "name": "ホロウハンズ",
+     "effect": "ダメカン5個を、相手のベンチポケモンに好きなようにのせる。",
+     "damage": 110
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "×2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV4K",
+    "name": "古代の咆哮"
+   }
+  },
+  {
+   "id": "SV4K-083",
+   "localId": "083",
+   "name": "スナノケガワex",
+   "category": "Pokemon",
+   "hp": 220,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Basic",
+   "suffix": "EX",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "じりょくきゅうしゅう",
+     "effect": "相手のサイドの残り枚数が4枚以下なら、自分の番に1回使える。自分のトラッシュから「基本エネルギー」を1枚選び、このポケモンにつける。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Fighting",
+      "Fighting",
+      "Colorless"
+     ],
+     "name": "グラウンドスパイク",
+     "effect": "次の自分の番、このポケモンはワザが使えない。",
+     "damage": 200
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "×2"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV4K",
+    "name": "古代の咆哮"
+   }
+  },
+  {
+   "id": "SV4K-084",
+   "localId": "084",
+   "name": "トドロクツキex",
+   "category": "Pokemon",
+   "hp": 230,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "Basic",
+   "suffix": "EX",
+   "attacks": [
+    {
+     "cost": [
+      "Darkness",
+      "Darkness",
+      "Colorless"
+     ],
+     "name": "くるいえぐる",
+     "effect": "相手のバトルポケモンをきぜつさせる。その後、このポケモンに200ダメージ。"
+    },
+    {
+     "cost": [
+      "Darkness",
+      "Darkness",
+      "Colorless"
+     ],
+     "name": "カラミティストーム",
+     "effect": "のぞむなら、場に出ているスタジアムをトラッシュする。その場合、120ダメージ追加。",
+     "damage": "100+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "×2"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV4K",
+    "name": "古代の咆哮"
+   }
+  },
+  {
+   "id": "SV4K-085",
+   "localId": "085",
+   "name": "オーリム博士の気迫",
+   "category": "Trainer",
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分の「古代」のポケモンを2匹まで選び、トラッシュから基本エネルギーを1枚ずつつける。その後、自分の山札を3枚引く。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "SV4K",
+    "name": "古代の咆哮"
+   }
+  },
+  {
+   "id": "SV4K-086",
+   "localId": "086",
+   "name": "センリ",
+   "category": "Trainer",
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分の山札を2枚引く。相手のバトルポケモンが「ポケモンex」なら、さらに2枚引く。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "SV4K",
+    "name": "古代の咆哮"
+   }
+  },
+  {
+   "id": "SV4K-087",
+   "localId": "087",
+   "name": "メロコ",
+   "category": "Trainer",
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "このカードは、前の相手の番に、自分のポケモンがきぜつしていなければ使えない。\n\n自分のトラッシュから「基本エネルギー」を1枚選び、自分のポケモンにつける。その後、自分の手札が6枚になるように、山札を引く。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "SV4K",
+    "name": "古代の咆哮"
+   }
+  },
+  {
+   "id": "SV4K-088",
+   "localId": "088",
+   "name": "グソクムシャex",
+   "category": "Pokemon",
+   "hp": 270,
+   "types": [
+    "Water"
+   ],
+   "stage": "Stage1",
+   "suffix": "EX",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "アクアブレード",
+     "damage": 70
+    },
+    {
+     "cost": [
+      "Water",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "いっとうりだつ",
+     "effect": "このポケモンについているエネルギーを1個選び、トラッシュする。その後、このポケモンをベンチポケモンと入れ替える。",
+     "damage": 170
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "×2"
+    }
+   ],
+   "retreat": 3,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV4K",
+    "name": "古代の咆哮"
+   }
+  },
+  {
+   "id": "SV4K-089",
+   "localId": "089",
+   "name": "スナノケガワex",
+   "category": "Pokemon",
+   "hp": 220,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Basic",
+   "suffix": "EX",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "じりょくきゅうしゅう",
+     "effect": "相手のサイドの残り枚数が4枚以下なら、自分の番に1回使える。自分のトラッシュから「基本エネルギー」を1枚選び、このポケモンにつける。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Fighting",
+      "Fighting",
+      "Colorless"
+     ],
+     "name": "グラウンドスパイク",
+     "effect": "次の自分の番、このポケモンはワザが使えない。",
+     "damage": 200
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "×2"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV4K",
+    "name": "古代の咆哮"
+   }
+  },
+  {
+   "id": "SV4K-090",
+   "localId": "090",
+   "name": "トドロクツキex",
+   "category": "Pokemon",
+   "hp": 230,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "Basic",
+   "suffix": "EX",
+   "attacks": [
+    {
+     "cost": [
+      "Darkness",
+      "Darkness",
+      "Colorless"
+     ],
+     "name": "くるいえぐる",
+     "effect": "相手のバトルポケモンをきぜつさせる。その後、このポケモンに200ダメージ。"
+    },
+    {
+     "cost": [
+      "Darkness",
+      "Darkness",
+      "Colorless"
+     ],
+     "name": "カラミティストーム",
+     "effect": "のぞむなら、場に出ているスタジアムをトラッシュする。その場合、120ダメージ追加。",
+     "damage": "100+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "×2"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV4K",
+    "name": "古代の咆哮"
+   }
+  },
+  {
+   "id": "SV4K-091",
+   "localId": "091",
+   "name": "オーリム博士の気迫",
+   "category": "Trainer",
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分の「古代」のポケモンを2匹まで選び、トラッシュから基本エネルギーを1枚ずつつける。その後、自分の山札を3枚引く。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "SV4K",
+    "name": "古代の咆哮"
+   }
+  },
+  {
+   "id": "SV4K-092",
+   "localId": "092",
+   "name": "メロコ",
+   "category": "Trainer",
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "このカードは、前の相手の番に、自分のポケモンがきぜつしていなければ使えない。\n\n自分のトラッシュから「基本エネルギー」を1枚選び、自分のポケモンにつける。その後、自分の手札が6枚になるように、山札を引く。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "SV4K",
+    "name": "古代の咆哮"
+   }
+  },
+  {
    "id": "SV4K-095",
    "localId": "095",
    "name": "基本悪エネルギー",

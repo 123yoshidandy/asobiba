@@ -229,7 +229,7 @@ function attackSignature(game, me) {
     const effects = p => p.effects.filter(effect => effect.untilTurn >= game.turn).map(effect => effect.kind).join(',');
     return [pokemonKey(player.active), pokemonKey(other.active), other.bench.map(pokemonKey).join('|'), player.bench.length,
         effects(player), effects(other), game.stadium?.inst.id ?? '', game.turnState.energyAttached,
-        other.prizes.length, player.discard.length, other.discard.length].join('/');
+        other.prizes.length, player.discard.length, other.discard.length, player.vstarUsed ? 1 : 0].join('/');
 }
 
 // 何もしないときの締めくくり（同じ番で、ワザに関わる状態が同じなら、前に求めたものを使う）

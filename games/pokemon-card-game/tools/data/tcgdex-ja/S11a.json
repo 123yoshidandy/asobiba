@@ -1,0 +1,4027 @@
+{
+ "id": "S11a",
+ "name": "白熱のアルカナ",
+ "releaseDate": "2022-09-02",
+ "total": 94,
+ "cards": [
+  {
+   "id": "S11a-001",
+   "localId": "001",
+   "name": "ストライク",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 80,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "おんそくぎり",
+     "effect": "相手のバトルポケモンについている特殊エネルギーを1個選び、トラッシュする。",
+     "damage": 10
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S11a",
+    "name": "白熱のアルカナ"
+   }
+  },
+  {
+   "id": "S11a-002",
+   "localId": "002",
+   "name": "ヤンヤンマ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 70,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "おうだんひこう",
+     "effect": "相手のポケモン全員に、それぞれ10ダメージ。［ベンチは弱点・抵抗力を計算しない。］"
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "カッターウインド",
+     "damage": 70
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S11a",
+    "name": "白熱のアルカナ"
+   }
+  },
+  {
+   "id": "S11a-003",
+   "localId": "003",
+   "name": "メガヤンマ",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 130,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "ヤンヤンマ",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "つきぬける",
+     "effect": "相手のベンチポケモン1匹にも、20ダメージ。［ベンチは弱点・抵抗力を計算しない。］",
+     "damage": 20
+    },
+    {
+     "cost": [
+      "Grass",
+      "Grass",
+      "Colorless"
+     ],
+     "name": "ジェットウイング",
+     "effect": "次の自分の番、このポケモンはワザが使えない。",
+     "damage": 160
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 0,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S11a",
+    "name": "白熱のアルカナ"
+   }
+  },
+  {
+   "id": "S11a-004",
+   "localId": "004",
+   "name": "マスキッパ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 90,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Grass"
+     ],
+     "name": "ただれるだえき",
+     "effect": "相手のバトルポケモンをどくとやけどにする。"
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "しばりつける",
+     "effect": "次の相手の番、このワザを受けたポケモンは、にげられない。",
+     "damage": 40
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S11a",
+    "name": "白熱のアルカナ"
+   }
+  },
+  {
+   "id": "S11a-005",
+   "localId": "005",
+   "name": "ジャローダV",
+   "category": "Pokemon",
+   "rarity": "Double rare",
+   "hp": 210,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "けだかいひかり",
+     "effect": "おたがいのポケモン全員のHPを、それぞれ「30」回復する。"
+    },
+    {
+     "cost": [
+      "Grass",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ソーラービーム",
+     "damage": 120
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S11a",
+    "name": "白熱のアルカナ"
+   }
+  },
+  {
+   "id": "S11a-006",
+   "localId": "006",
+   "name": "ジャローダVSTAR",
+   "category": "Pokemon",
+   "rarity": "Triple Rare",
+   "hp": 270,
+   "types": [
+    "Grass"
+   ],
+   "stage": "VSTAR",
+   "evolveFrom": "ジャローダV",
+   "attacks": [
+    {
+     "cost": [
+      "Grass",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ロイヤルミキサー",
+     "effect": "自分の場のポケモンについているエネルギーを好きなだけ選び、自分のポケモンに好きなようにつけ替える。",
+     "damage": 190
+    },
+    {
+     "cost": [
+      "Grass"
+     ],
+     "name": "スターワインダー",
+     "effect": "このポケモンについているエネルギーの数×60ダメージ。このポケモンをベンチポケモンと入れ替える。［対戦中、自分はVSTARパワーを1回しか使えない。］",
+     "damage": "60×"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 0,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S11a",
+    "name": "白熱のアルカナ"
+   }
+  },
+  {
+   "id": "S11a-007",
+   "localId": "007",
+   "name": "チュリネ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 50,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "ぶつかる",
+     "damage": 10
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "はねまわる",
+     "damage": 20
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S11a",
+    "name": "白熱のアルカナ"
+   }
+  },
+  {
+   "id": "S11a-008",
+   "localId": "008",
+   "name": "ヒスイ ドレディア",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 120,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "チュリネ",
+   "attacks": [
+    {
+     "cost": [],
+     "name": "みなぎるかおり",
+     "effect": "自分の山札から[G]エネルギーを2枚まで選び、ベンチポケモンに好きなようにつける。そして山札を切る。"
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "かいてんげり",
+     "damage": 50
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S11a",
+    "name": "白熱のアルカナ"
+   }
+  },
+  {
+   "id": "S11a-009",
+   "localId": "009",
+   "name": "かがやくアマージョ",
+   "category": "Pokemon",
+   "rarity": "Radiant Rare",
+   "hp": 140,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "エレガントヒール",
+     "effect": "自分の番に1回使える。自分のポケモン全員のHPを、それぞれ「20」回復する。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Grass",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "アロマシュート",
+     "effect": "このポケモンの特殊状態をすべて回復する。",
+     "damage": 90
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S11a",
+    "name": "白熱のアルカナ"
+   }
+  },
+  {
+   "id": "S11a-010",
+   "localId": "010",
+   "name": "ザルード",
+   "category": "Pokemon",
+   "rarity": "Rare",
+   "hp": 120,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Grass"
+     ],
+     "name": "ひきずりだす",
+     "effect": "相手のベンチポケモンを1匹選び、バトルポケモンと入れ替える。その後、新しく出てきたポケモンに20ダメージ。"
+    },
+    {
+     "cost": [
+      "Grass",
+      "Grass"
+     ],
+     "name": "さんれんのムチ",
+     "effect": "コインを3回投げ、オモテの数×70ダメージ。",
+     "damage": "70×"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S11a",
+    "name": "白熱のアルカナ"
+   }
+  },
+  {
+   "id": "S11a-011",
+   "localId": "011",
+   "name": "バドレックス",
+   "category": "Pokemon",
+   "rarity": "Rare",
+   "hp": 110,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "おうのさいはい",
+     "effect": "のぞむなら、自分の山札から好きなカードを2枚まで選び、手札に加える。そして山札を切る。",
+     "damage": 30
+    },
+    {
+     "cost": [
+      "Grass",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ブルームシャイン",
+     "effect": "自分のポケモン全員のHPを、それぞれ「20」回復する。",
+     "damage": 90
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S11a",
+    "name": "白熱のアルカナ"
+   }
+  },
+  {
+   "id": "S11a-012",
+   "localId": "012",
+   "name": "ガーディ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 90,
+   "types": [
+    "Fire"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "ほのお",
+     "damage": 10
+    },
+    {
+     "cost": [
+      "Fire",
+      "Colorless"
+     ],
+     "name": "ぶつかる",
+     "damage": 20
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Water",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 3,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S11a",
+    "name": "白熱のアルカナ"
+   }
+  },
+  {
+   "id": "S11a-013",
+   "localId": "013",
+   "name": "ウインディ",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 140,
+   "types": [
+    "Fire"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "ガーディ",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "ほのおをまとう",
+     "effect": "自分のトラッシュから[R]エネルギーを1枚選び、このポケモンにつける。",
+     "damage": 30
+    },
+    {
+     "cost": [
+      "Fire",
+      "Fire",
+      "Colorless"
+     ],
+     "name": "とうしのタックル",
+     "effect": "相手のバトルポケモンが「ポケモンV」なら、100ダメージ追加。",
+     "damage": "100+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Water",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 3,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S11a",
+    "name": "白熱のアルカナ"
+   }
+  },
+  {
+   "id": "S11a-014",
+   "localId": "014",
+   "name": "エンテイ",
+   "category": "Pokemon",
+   "rarity": "Rare",
+   "hp": 120,
+   "types": [
+    "Fire"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "ばくねつダッシュ",
+     "effect": "このポケモンに[R]エネルギーがついているなら、このポケモンのにげるためのエネルギーは、すべてなくなる。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ツメできりさく",
+     "damage": 90
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Water",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S11a",
+    "name": "白熱のアルカナ"
+   }
+  },
+  {
+   "id": "S11a-015",
+   "localId": "015",
+   "name": "レシラムV",
+   "category": "Pokemon",
+   "rarity": "Double rare",
+   "hp": 220,
+   "types": [
+    "Fire"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Fire"
+     ],
+     "name": "きらめくつばさ",
+     "effect": "自分の山札から基本エネルギーを2枚まで選び、自分のポケモン1匹につける。そして山札を切る。"
+    },
+    {
+     "cost": [
+      "Fire",
+      "Fire",
+      "Colorless"
+     ],
+     "name": "ホワイトブレイズ",
+     "effect": "コインを1回投げウラなら、次の自分の番、このポケモンはワザが使えない。",
+     "damage": 200
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Water",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S11a",
+    "name": "白熱のアルカナ"
+   }
+  },
+  {
+   "id": "S11a-016",
+   "localId": "016",
+   "name": "フォッコ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 60,
+   "types": [
+    "Fire"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "みちびく",
+     "effect": "自分の山札からサポートを1枚選び、相手に見せて、手札に加える。そして山札を切る。"
+    },
+    {
+     "cost": [
+      "Fire"
+     ],
+     "name": "ひだね",
+     "damage": 10
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Water",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S11a",
+    "name": "白熱のアルカナ"
+   }
+  },
+  {
+   "id": "S11a-017",
+   "localId": "017",
+   "name": "テールナー",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 90,
+   "types": [
+    "Fire"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "フォッコ",
+   "attacks": [
+    {
+     "cost": [
+      "Fire"
+     ],
+     "name": "かえん",
+     "damage": 30
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "フレアパレード",
+     "effect": "自分のトラッシュにある「セレナ」の枚数×60ダメージ。",
+     "damage": "60×"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Water",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S11a",
+    "name": "白熱のアルカナ"
+   }
+  },
+  {
+   "id": "S11a-018",
+   "localId": "018",
+   "name": "マフォクシー",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 150,
+   "types": [
+    "Fire"
+   ],
+   "stage": "Stage2",
+   "evolveFrom": "テールナー",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "フレアパレード",
+     "effect": "自分のトラッシュにある「セレナ」の枚数×60ダメージ。",
+     "damage": "60×"
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "エナジークラッシュ",
+     "effect": "相手の場のポケモンについているエネルギーの数×50ダメージ。",
+     "damage": "50×"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Water",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S11a",
+    "name": "白熱のアルカナ"
+   }
+  },
+  {
+   "id": "S11a-019",
+   "localId": "019",
+   "name": "ボルケニオン",
+   "category": "Pokemon",
+   "rarity": "Rare",
+   "hp": 130,
+   "types": [
+    "Fire"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ぶちかます",
+     "damage": 30
+    },
+    {
+     "cost": [
+      "Fire",
+      "Fire",
+      "Colorless"
+     ],
+     "name": "ハイドロバーン",
+     "effect": "このポケモンに[W]エネルギーがついているなら、80ダメージ追加。",
+     "damage": "80+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Water",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 3,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S11a",
+    "name": "白熱のアルカナ"
+   }
+  },
+  {
+   "id": "S11a-020",
+   "localId": "020",
+   "name": "ヤトウモリ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 70,
+   "types": [
+    "Fire"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "なかまをよぶ",
+     "effect": "自分の山札からたねポケモンを1枚選び、ベンチに出す。そして山札を切る。"
+    },
+    {
+     "cost": [
+      "Fire"
+     ],
+     "name": "ひっかく",
+     "damage": 10
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Water",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S11a",
+    "name": "白熱のアルカナ"
+   }
+  },
+  {
+   "id": "S11a-021",
+   "localId": "021",
+   "name": "エンニュート",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 120,
+   "types": [
+    "Fire"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "ヤトウモリ",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "しっぽでまどわす",
+     "effect": "相手のバトルポケモンをこんらんにする。",
+     "damage": 20
+    },
+    {
+     "cost": [
+      "Fire",
+      "Colorless"
+     ],
+     "name": "ほのおでこがす",
+     "effect": "相手のバトルポケモンをやけどにする。",
+     "damage": 60
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Water",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S11a",
+    "name": "白熱のアルカナ"
+   }
+  },
+  {
+   "id": "S11a-022",
+   "localId": "022",
+   "name": "アローラ ロコンV",
+   "category": "Pokemon",
+   "rarity": "Double rare",
+   "hp": 190,
+   "types": [
+    "Water"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [],
+     "name": "ホワイトドロップ",
+     "effect": "相手のバトルポケモンが「ポケモンV」なら、50ダメージ追加。",
+     "damage": "10+"
+    },
+    {
+     "cost": [
+      "Water",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "フロストスマッシュ",
+     "damage": 110
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Metal",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S11a",
+    "name": "白熱のアルカナ"
+   }
+  },
+  {
+   "id": "S11a-023",
+   "localId": "023",
+   "name": "アローラ ロコンVSTAR",
+   "category": "Pokemon",
+   "rarity": "Triple Rare",
+   "hp": 240,
+   "types": [
+    "Water"
+   ],
+   "stage": "VSTAR",
+   "evolveFrom": "アローラロコンV",
+   "attacks": [
+    {
+     "cost": [
+      "Water",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "スノーミラージュ",
+     "effect": "このワザのダメージは、相手のバトルポケモンにかかっている効果を計算しない。次の相手の番、このポケモンは特性を持つポケモンからワザのダメージを受けない。",
+     "damage": 160
+    },
+    {
+     "cost": [],
+     "name": "ぎんせつスター",
+     "effect": "相手の場の「ポケモンV」の数×70ダメージ。このワザのダメージは弱点・抵抗力を計算しない。［対戦中、自分はVSTARパワーを1回しか使えない。］",
+     "damage": "70×"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Metal",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S11a",
+    "name": "白熱のアルカナ"
+   }
+  },
+  {
+   "id": "S11a-024",
+   "localId": "024",
+   "name": "フリーザー",
+   "category": "Pokemon",
+   "rarity": "Rare",
+   "hp": 110,
+   "types": [
+    "Water"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Water"
+     ],
+     "name": "アイスウイング",
+     "damage": 20
+    },
+    {
+     "cost": [
+      "Water",
+      "Water"
+     ],
+     "name": "ワイルドフリーズ",
+     "effect": "このポケモンにも50ダメージ。相手のバトルポケモンをマヒにする。",
+     "damage": 70
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Metal",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S11a",
+    "name": "白熱のアルカナ"
+   }
+  },
+  {
+   "id": "S11a-025",
+   "localId": "025",
+   "name": "ホエルコ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 120,
+   "types": [
+    "Water"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "ひとやすみ",
+     "effect": "このポケモンのHPを「30」回復する。"
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "みずでっぽう",
+     "damage": 70
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 3,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S11a",
+    "name": "白熱のアルカナ"
+   }
+  },
+  {
+   "id": "S11a-026",
+   "localId": "026",
+   "name": "ホエルオー",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 220,
+   "types": [
+    "Water"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "ホエルコ",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "バブルドレイン",
+     "effect": "このポケモンのHPを「30」回復する。",
+     "damage": 80
+    },
+    {
+     "cost": [
+      "Water",
+      "Water",
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ヘビーインパクト",
+     "damage": 180
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 4,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S11a",
+    "name": "白熱のアルカナ"
+   }
+  },
+  {
+   "id": "S11a-027",
+   "localId": "027",
+   "name": "ヒンバス",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 30,
+   "types": [
+    "Water"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "かくせい",
+     "effect": "このポケモンから進化するカードを、自分の山札から1枚選び、このポケモンにのせて進化させる。そして山札を切る。"
+    },
+    {
+     "cost": [
+      "Water"
+     ],
+     "name": "はねる",
+     "damage": 10
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S11a",
+    "name": "白熱のアルカナ"
+   }
+  },
+  {
+   "id": "S11a-028",
+   "localId": "028",
+   "name": "ミロカロス",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 130,
+   "types": [
+    "Water"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "ヒンバス",
+   "attacks": [
+    {
+     "cost": [
+      "Water"
+     ],
+     "name": "ウォーターアロー",
+     "effect": "相手のポケモン1匹に、50ダメージ。［ベンチは弱点・抵抗力を計算しない。］"
+    },
+    {
+     "cost": [
+      "Water",
+      "Colorless"
+     ],
+     "name": "メロウウェーブ",
+     "effect": "相手のバトルポケモンをねむりにする。",
+     "damage": 60
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S11a",
+    "name": "白熱のアルカナ"
+   }
+  },
+  {
+   "id": "S11a-029",
+   "localId": "029",
+   "name": "ラブカス",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 70,
+   "types": [
+    "Water"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Water"
+     ],
+     "name": "フィーリングドロー",
+     "effect": "自分の手札をすべて山札にもどして切る。その後、山札を5枚引く。"
+    },
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "たいあたり",
+     "damage": 20
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S11a",
+    "name": "白熱のアルカナ"
+   }
+  },
+  {
+   "id": "S11a-030",
+   "localId": "030",
+   "name": "カイオーガ",
+   "category": "Pokemon",
+   "rarity": "Rare",
+   "hp": 140,
+   "types": [
+    "Water"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "うねりをよぶ",
+     "effect": "自分の山札から[W]エネルギーを1枚選び、このポケモンにつける。そして山札を切る。"
+    },
+    {
+     "cost": [
+      "Water",
+      "Water",
+      "Water",
+      "Colorless"
+     ],
+     "name": "ダイナミックウェーブ",
+     "effect": "このポケモンについているエネルギーを3個手札にもどし、相手のポケモン1匹に、180ダメージ。［ベンチは弱点・抵抗力を計算しない。］"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 3,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S11a",
+    "name": "白熱のアルカナ"
+   }
+  },
+  {
+   "id": "S11a-031",
+   "localId": "031",
+   "name": "かがやくフーディン",
+   "category": "Pokemon",
+   "rarity": "Radiant Rare",
+   "hp": 130,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "ペインスプーン",
+     "effect": "自分の番に1回使える。相手の場のポケモン1匹にのっているダメカンを2個まで選び、相手の別のポケモン1匹にのせ替える。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Psychic",
+      "Colorless"
+     ],
+     "name": "マインドルーラー",
+     "effect": "相手の手札の枚数×20ダメージ。",
+     "damage": "20×"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S11a",
+    "name": "白熱のアルカナ"
+   }
+  },
+  {
+   "id": "S11a-032",
+   "localId": "032",
+   "name": "タマタマ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 60,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Psychic",
+      "Colorless"
+     ],
+     "name": "ねんりき",
+     "effect": "コインを1回投げオモテなら、相手のバトルポケモンをマヒにする。",
+     "damage": 20
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S11a",
+    "name": "白熱のアルカナ"
+   }
+  },
+  {
+   "id": "S11a-033",
+   "localId": "033",
+   "name": "ナッシー",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 130,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "タマタマ",
+   "attacks": [
+    {
+     "cost": [
+      "Psychic"
+     ],
+     "name": "パワフルストーム",
+     "effect": "自分の場のポケモンについているエネルギーの数×20ダメージ。",
+     "damage": "20×"
+    },
+    {
+     "cost": [
+      "Psychic",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ふむ",
+     "damage": 100
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S11a",
+    "name": "白熱のアルカナ"
+   }
+  },
+  {
+   "id": "S11a-034",
+   "localId": "034",
+   "name": "ルージュラ",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 100,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "わがままリップ",
+     "effect": "このポケモンが、相手の「ポケモンV」からワザのダメージを受けてきぜつしても、相手はサイドをとれない。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "サイコダメージ",
+     "effect": "相手のバトルポケモンにのっているダメカンの数×10ダメージ追加。",
+     "damage": "10+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S11a",
+    "name": "白熱のアルカナ"
+   }
+  },
+  {
+   "id": "S11a-035",
+   "localId": "035",
+   "name": "ミュウツー",
+   "category": "Pokemon",
+   "rarity": "Rare",
+   "hp": 130,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "サイコパンプ",
+     "effect": "自分のトラッシュから[P]エネルギーを2枚まで選び、自分のポケモン1匹につける。"
+    },
+    {
+     "cost": [
+      "Psychic",
+      "Psychic",
+      "Colorless"
+     ],
+     "name": "リミットブレイク",
+     "effect": "相手のサイドの残り枚数が3枚以下なら、90ダメージ追加。",
+     "damage": "90+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S11a",
+    "name": "白熱のアルカナ"
+   }
+  },
+  {
+   "id": "S11a-036",
+   "localId": "036",
+   "name": "ラルトス",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 60,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Psychic"
+     ],
+     "name": "メモリースキップ",
+     "effect": "相手のバトルポケモンが持っているワザを1つ選ぶ。次の相手の番、このワザを受けたポケモンは、選ばれたワザが使えない。",
+     "damage": 10
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Metal",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S11a",
+    "name": "白熱のアルカナ"
+   }
+  },
+  {
+   "id": "S11a-037",
+   "localId": "037",
+   "name": "キルリア",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 80,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "ラルトス",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "リファイン",
+     "effect": "自分の番に、自分の手札を1枚トラッシュするなら、1回使える。自分の山札を2枚引く。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Psychic",
+      "Colorless"
+     ],
+     "name": "ビンタ",
+     "damage": 30
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Metal",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S11a",
+    "name": "白熱のアルカナ"
+   }
+  },
+  {
+   "id": "S11a-038",
+   "localId": "038",
+   "name": "サーナイト",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 150,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Stage2",
+   "evolveFrom": "キルリア",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "リファイン",
+     "effect": "自分の番に、自分の手札を1枚トラッシュするなら、1回使える。自分の山札を2枚引く。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Psychic",
+      "Colorless"
+     ],
+     "name": "マジカルショット",
+     "damage": 120
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Metal",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S11a",
+    "name": "白熱のアルカナ"
+   }
+  },
+  {
+   "id": "S11a-039",
+   "localId": "039",
+   "name": "クチートV",
+   "category": "Pokemon",
+   "rarity": "Double rare",
+   "hp": 200,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Psychic"
+     ],
+     "name": "ふきげんスラップ",
+     "effect": "コインを1回投げオモテなら、相手のバトルポケモンについているエネルギーを1個選び、トラッシュする。",
+     "damage": 30
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "かみおとす",
+     "effect": "相手の手札からオモテを見ないで1枚選び、トラッシュする。",
+     "damage": 100
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Metal",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S11a",
+    "name": "白熱のアルカナ"
+   }
+  },
+  {
+   "id": "S11a-040",
+   "localId": "040",
+   "name": "クチートVSTAR",
+   "category": "Pokemon",
+   "rarity": "Triple Rare",
+   "hp": 260,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "VSTAR",
+   "evolveFrom": "クチートV",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "スターロンド",
+     "effect": "このポケモンがベンチにいるなら、自分の番に使える。このポケモンを自分のバトルポケモンと入れ替える。その後、相手のベンチポケモンを1匹選び、バトルポケモンと入れ替える。［対戦中、自分はVSTARパワーを1回しか使えない。］"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "サドンイーター",
+     "effect": "この番、このポケモンがベンチからバトル場に出ていたなら、90ダメージ追加。",
+     "damage": "90+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Metal",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S11a",
+    "name": "白熱のアルカナ"
+   }
+  },
+  {
+   "id": "S11a-041",
+   "localId": "041",
+   "name": "ニャスパー",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 60,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Psychic"
+     ],
+     "name": "つぶやく",
+     "damage": 10
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ひっぱたく",
+     "damage": 20
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S11a",
+    "name": "白熱のアルカナ"
+   }
+  },
+  {
+   "id": "S11a-042",
+   "localId": "042",
+   "name": "ニャオニクス",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 90,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "ニャスパー",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "おまねきイヤー",
+     "effect": "自分の番に、このカードを手札から出して進化させたとき、1回使える。自分の山札からサポートを2枚まで選び、相手に見せて、手札に加える。そして山札を切る。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Psychic",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ちょうねんりき",
+     "damage": 80
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S11a",
+    "name": "白熱のアルカナ"
+   }
+  },
+  {
+   "id": "S11a-043",
+   "localId": "043",
+   "name": "カプ・テテフ",
+   "category": "Pokemon",
+   "rarity": "Rare",
+   "hp": 110,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "エネバースト",
+     "effect": "おたがいのバトルポケモンについているエネルギーの数×20ダメージ。",
+     "damage": "20×"
+    },
+    {
+     "cost": [
+      "Psychic",
+      "Psychic",
+      "Colorless"
+     ],
+     "name": "スパイラルドレイン",
+     "effect": "このポケモンのHPを「30」回復する。",
+     "damage": 100
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Metal",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S11a",
+    "name": "白熱のアルカナ"
+   }
+  },
+  {
+   "id": "S11a-044",
+   "localId": "044",
+   "name": "ハッサム",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 130,
+   "types": [
+    "Metal"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "ストライク",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "シザークロス",
+     "effect": "コインを1回投げオモテなら、30ダメージ追加。",
+     "damage": "30+"
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "デンジャラスクロー",
+     "effect": "相手のバトルポケモンがたねポケモンなら、80ダメージ追加。",
+     "damage": "80+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Grass",
+     "value": "-30"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S11a",
+    "name": "白熱のアルカナ"
+   }
+  },
+  {
+   "id": "S11a-045",
+   "localId": "045",
+   "name": "かがやくジラーチ",
+   "category": "Pokemon",
+   "rarity": "Radiant Rare",
+   "hp": 90,
+   "types": [
+    "Metal"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "ねがいをたくす",
+     "effect": "このポケモンが、バトル場で相手のポケモンからワザのダメージを受けてきぜつしたとき、自分の山札から好きなカードを3枚まで選び、手札に加える。そして山札を切る。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ほしのわざわい",
+     "effect": "コインを2回投げ、すべてオモテなら、相手のバトルポケモンをきぜつさせる。"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Grass",
+     "value": "-30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S11a",
+    "name": "白熱のアルカナ"
+   }
+  },
+  {
+   "id": "S11a-046",
+   "localId": "046",
+   "name": "ギアル",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 50,
+   "types": [
+    "Metal"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Metal"
+     ],
+     "name": "コールサイン",
+     "effect": "自分の山札からポケモンを1枚選び、相手に見せて、手札に加える。そして山札を切る。"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Grass",
+     "value": "-30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S11a",
+    "name": "白熱のアルカナ"
+   }
+  },
+  {
+   "id": "S11a-047",
+   "localId": "047",
+   "name": "ギギアル",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 90,
+   "types": [
+    "Metal"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "ギアル",
+   "attacks": [
+    {
+     "cost": [
+      "Metal",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ギアソーサー",
+     "effect": "コインを2回投げ、オモテの数×80ダメージ。",
+     "damage": "80×"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Grass",
+     "value": "-30"
+    }
+   ],
+   "retreat": 3,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S11a",
+    "name": "白熱のアルカナ"
+   }
+  },
+  {
+   "id": "S11a-048",
+   "localId": "048",
+   "name": "ギギギアル",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 160,
+   "types": [
+    "Metal"
+   ],
+   "stage": "Stage2",
+   "evolveFrom": "ギギアル",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "トリプルギア",
+     "effect": "自分の番に、このカードを手札から出して進化させたとき、1回使える。自分の山札から基本エネルギーを3枚まで選び、自分のポケモンに好きなようにつける。そして山札を切る。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Metal",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "パワービーム",
+     "damage": 130
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Grass",
+     "value": "-30"
+    }
+   ],
+   "retreat": 3,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S11a",
+    "name": "白熱のアルカナ"
+   }
+  },
+  {
+   "id": "S11a-049",
+   "localId": "049",
+   "name": "コマタナ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 70,
+   "types": [
+    "Metal"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Metal"
+     ],
+     "name": "つきさす",
+     "damage": 20
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Grass",
+     "value": "-30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S11a",
+    "name": "白熱のアルカナ"
+   }
+  },
+  {
+   "id": "S11a-050",
+   "localId": "050",
+   "name": "キリキザン",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 110,
+   "types": [
+    "Metal"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "コマタナ",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "スパイクドロー",
+     "effect": "自分の山札を2枚引く。",
+     "damage": 20
+    },
+    {
+     "cost": [
+      "Metal",
+      "Colorless"
+     ],
+     "name": "パワーエッジ",
+     "damage": 70
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Grass",
+     "value": "-30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S11a",
+    "name": "白熱のアルカナ"
+   }
+  },
+  {
+   "id": "S11a-051",
+   "localId": "051",
+   "name": "マギアナV",
+   "category": "Pokemon",
+   "rarity": "Double rare",
+   "hp": 210,
+   "types": [
+    "Metal"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Metal"
+     ],
+     "name": "ギアスロー",
+     "effect": "相手のポケモン1匹に、30ダメージ。［ベンチは弱点・抵抗力を計算しない。］"
+    },
+    {
+     "cost": [
+      "Metal",
+      "Metal",
+      "Colorless"
+     ],
+     "name": "スペシャルレーザー",
+     "effect": "このポケモンに特殊エネルギーがついているなら、120ダメージ追加。",
+     "damage": "100+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Grass",
+     "value": "-30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S11a",
+    "name": "白熱のアルカナ"
+   }
+  },
+  {
+   "id": "S11a-052",
+   "localId": "052",
+   "name": "ザシアン",
+   "category": "Pokemon",
+   "rarity": "Rare",
+   "hp": 130,
+   "types": [
+    "Metal"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Metal"
+     ],
+     "name": "バトルレギオン",
+     "effect": "自分のベンチポケモンの数×10ダメージ追加。このワザのダメージは、弱点と、相手のバトルポケモンにかかっている効果を計算しない。",
+     "damage": "20+"
+    },
+    {
+     "cost": [
+      "Metal",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "スライスブレード",
+     "damage": 100
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Grass",
+     "value": "-30"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S11a",
+    "name": "白熱のアルカナ"
+   }
+  },
+  {
+   "id": "S11a-053",
+   "localId": "053",
+   "name": "ザマゼンタ",
+   "category": "Pokemon",
+   "rarity": "Rare",
+   "hp": 130,
+   "types": [
+    "Metal"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "メタルシールド",
+     "effect": "このポケモンにエネルギーがついているなら、このポケモンが受けるワザのダメージは「-30」される。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Metal",
+      "Metal",
+      "Colorless"
+     ],
+     "name": "かたきうち",
+     "effect": "前の相手の番に、自分のポケモンがきぜつしていたなら、120ダメージ追加。",
+     "damage": "100+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Grass",
+     "value": "-30"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S11a",
+    "name": "白熱のアルカナ"
+   }
+  },
+  {
+   "id": "S11a-054",
+   "localId": "054",
+   "name": "ドーブル",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 70,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "いろいろパレット",
+     "effect": "自分の山札を上から5枚見て、その中から基本エネルギーを好きなだけ選び、自分のポケモン1匹につける。残りのカードは山札にもどして切る。"
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ぶつかる",
+     "damage": 30
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S11a",
+    "name": "白熱のアルカナ"
+   }
+  },
+  {
+   "id": "S11a-055",
+   "localId": "055",
+   "name": "ホウオウV",
+   "category": "Pokemon",
+   "rarity": "Double rare",
+   "hp": 230,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "ふっかつのほのお",
+     "effect": "このカードがトラッシュにあるなら、自分の番に1回使えて、使ったなら、自分の番は終わる。このカードをベンチに出す。その後、自分のトラッシュから基本エネルギーを4枚まで選び、このポケモンにつける。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "レインボーバーン",
+     "effect": "このポケモンについている基本エネルギーのタイプの数×30ダメージ追加。",
+     "damage": "100+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S11a",
+    "name": "白熱のアルカナ"
+   }
+  },
+  {
+   "id": "S11a-056",
+   "localId": "056",
+   "name": "チルット",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 50,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "れんぞくスピン",
+     "effect": "ウラが出るまでコインを投げ、オモテの数×20ダメージ。",
+     "damage": "20×"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S11a",
+    "name": "白熱のアルカナ"
+   }
+  },
+  {
+   "id": "S11a-057",
+   "localId": "057",
+   "name": "チルタリス",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 110,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "チルット",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "マジカルエコー",
+     "effect": "自分のベンチポケモンを1匹選び、選んだポケモンにのっているダメカンをすべて、相手のバトルポケモンにのせ替える。"
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ブラストウインド",
+     "damage": 90
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S11a",
+    "name": "白熱のアルカナ"
+   }
+  },
+  {
+   "id": "S11a-058",
+   "localId": "058",
+   "name": "ペラップ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 70,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "サイクルドロー",
+     "effect": "自分の手札を1枚トラッシュする。その後、自分の山札を2枚引く。"
+    },
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "はばたく",
+     "damage": 10
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 0,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S11a",
+    "name": "白熱のアルカナ"
+   }
+  },
+  {
+   "id": "S11a-059",
+   "localId": "059",
+   "name": "エネルギーつけかえ",
+   "category": "Trainer",
+   "rarity": "Uncommon",
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分のポケモンについている基本エネルギーを1個、自分の別のポケモンにつけ替える。",
+   "trainerType": "Item",
+   "set": {
+    "id": "S11a",
+    "name": "白熱のアルカナ"
+   }
+  },
+  {
+   "id": "S11a-060",
+   "localId": "060",
+   "name": "キャプチャーアロマ",
+   "category": "Trainer",
+   "rarity": "Uncommon",
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "コインを1回投げる。オモテなら進化ポケモン、ウラならたねポケモンを自分の山札から1枚選び、相手に見せて、手札に加える。そして山札を切る。",
+   "trainerType": "Item",
+   "set": {
+    "id": "S11a",
+    "name": "白熱のアルカナ"
+   }
+  },
+  {
+   "id": "S11a-061",
+   "localId": "061",
+   "name": "ポケモンいれかえ",
+   "category": "Trainer",
+   "rarity": "Uncommon",
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分のバトルポケモンをベンチポケモンと入れ替える。",
+   "trainerType": "Item",
+   "set": {
+    "id": "S11a",
+    "name": "白熱のアルカナ"
+   }
+  },
+  {
+   "id": "S11a-062",
+   "localId": "062",
+   "name": "きんきゅうゼリー",
+   "category": "Trainer",
+   "rarity": "Uncommon",
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "おたがいの番の終わりに、このカードをつけているポケモンの残りHPが「30」以下でダメカンがのっているなら、そのポケモンのHPを「120」回復する。その後、このカードをトラッシュする。",
+   "trainerType": "Tool",
+   "set": {
+    "id": "S11a",
+    "name": "白熱のアルカナ"
+   }
+  },
+  {
+   "id": "S11a-063",
+   "localId": "063",
+   "name": "ジャッジマン",
+   "category": "Trainer",
+   "rarity": "Uncommon",
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "おたがいのプレイヤーは、それぞれ、手札をすべて山札にもどし、山札を切る。その後、それぞれの山札を4枚引く。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S11a",
+    "name": "白熱のアルカナ"
+   }
+  },
+  {
+   "id": "S11a-064",
+   "localId": "064",
+   "name": "セレナ",
+   "category": "Trainer",
+   "rarity": "Uncommon",
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "このカードは、2つの効果から1つを選んで使う。◆自分の手札を3枚まで選び、トラッシュする。（必ず1枚は選ぶ。）その後、自分の手札が5枚になるように、山札を引く。◆相手のベンチの「ポケモンV」を1匹選び、バトルポケモンと入れ替える。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S11a",
+    "name": "白熱のアルカナ"
+   }
+  },
+  {
+   "id": "S11a-065",
+   "localId": "065",
+   "name": "ふりそで",
+   "category": "Trainer",
+   "rarity": "Common",
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分の山札からたねポケモンを1枚選び、ベンチに出す。そして山札を切る。のぞむなら、出したポケモンとバトルポケモンを入れ替える。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S11a",
+    "name": "白熱のアルカナ"
+   }
+  },
+  {
+   "id": "S11a-066",
+   "localId": "066",
+   "name": "ミクリ",
+   "category": "Trainer",
+   "rarity": "Common",
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分の山札を3枚引く。相手は、のぞむなら、山札を1枚引く。その場合、自分は、さらに山札を1枚引く。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S11a",
+    "name": "白熱のアルカナ"
+   }
+  },
+  {
+   "id": "S11a-067",
+   "localId": "067",
+   "name": "ダブルターボエネルギー",
+   "category": "Energy",
+   "rarity": "Uncommon",
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "このカードは、ポケモンについているかぎり、[C]エネルギー2個ぶんとしてはたらく。このカードをつけているポケモンが使うワザの、相手のポケモンへのダメージは「-20」される。",
+   "energyType": "Special",
+   "set": {
+    "id": "S11a",
+    "name": "白熱のアルカナ"
+   }
+  },
+  {
+   "id": "S11a-068",
+   "localId": "068",
+   "name": "Vガードエネルギー",
+   "category": "Energy",
+   "rarity": "Uncommon",
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "このカードは、ポケモンについているかぎり、[C]エネルギー1個ぶんとしてはたらく。このカードをつけているポケモンが、相手の「ポケモンV」から受けるワザのダメージは「-30」される。この効果は、「Vガードエネルギー」が何枚ついていても、重ならない。",
+   "energyType": "Special",
+   "set": {
+    "id": "S11a",
+    "name": "白熱のアルカナ"
+   }
+  },
+  {
+   "id": "S11a-069",
+   "localId": "069",
+   "name": "テールナー",
+   "category": "Pokemon",
+   "rarity": "Character Rare",
+   "hp": 90,
+   "types": [
+    "Fire"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "フォッコ",
+   "attacks": [
+    {
+     "cost": [
+      "Fire"
+     ],
+     "name": "かえん",
+     "damage": 30
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "フレアパレード",
+     "effect": "自分のトラッシュにある「セレナ」の枚数×60ダメージ。",
+     "damage": "60×"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Water",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S11a",
+    "name": "白熱のアルカナ"
+   }
+  },
+  {
+   "id": "S11a-070",
+   "localId": "070",
+   "name": "ミロカロス",
+   "category": "Pokemon",
+   "rarity": "Character Rare",
+   "hp": 130,
+   "types": [
+    "Water"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "ヒンバス",
+   "attacks": [
+    {
+     "cost": [
+      "Water"
+     ],
+     "name": "ウォーターアロー",
+     "effect": "相手のポケモン1匹に、50ダメージ。［ベンチは弱点・抵抗力を計算しない。］"
+    },
+    {
+     "cost": [
+      "Water",
+      "Colorless"
+     ],
+     "name": "メロウウェーブ",
+     "effect": "相手のバトルポケモンをねむりにする。",
+     "damage": 60
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S11a",
+    "name": "白熱のアルカナ"
+   }
+  },
+  {
+   "id": "S11a-071",
+   "localId": "071",
+   "name": "ルージュラ",
+   "category": "Pokemon",
+   "rarity": "Character Rare",
+   "hp": 100,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "わがままリップ",
+     "effect": "このポケモンが、相手の「ポケモンV」からワザのダメージを受けてきぜつしても、相手はサイドをとれない。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "サイコダメージ",
+     "effect": "相手のバトルポケモンにのっているダメカンの数×10ダメージ追加。",
+     "damage": "10+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S11a",
+    "name": "白熱のアルカナ"
+   }
+  },
+  {
+   "id": "S11a-072",
+   "localId": "072",
+   "name": "サーナイト",
+   "category": "Pokemon",
+   "rarity": "Character Rare",
+   "hp": 150,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Stage2",
+   "evolveFrom": "キルリア",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "リファイン",
+     "effect": "自分の番に、自分の手札を1枚トラッシュするなら、1回使える。自分の山札を2枚引く。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Psychic",
+      "Colorless"
+     ],
+     "name": "マジカルショット",
+     "damage": 120
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Metal",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S11a",
+    "name": "白熱のアルカナ"
+   }
+  },
+  {
+   "id": "S11a-073",
+   "localId": "073",
+   "name": "ドーブル",
+   "category": "Pokemon",
+   "rarity": "Character Rare",
+   "hp": 70,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "いろいろパレット",
+     "effect": "自分の山札を上から5枚見て、その中から基本エネルギーを好きなだけ選び、自分のポケモン1匹につける。残りのカードは山札にもどして切る。"
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ぶつかる",
+     "damage": 30
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S11a",
+    "name": "白熱のアルカナ"
+   }
+  },
+  {
+   "id": "S11a-074",
+   "localId": "074",
+   "name": "チルタリス",
+   "category": "Pokemon",
+   "rarity": "Character Rare",
+   "hp": 110,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "チルット",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "マジカルエコー",
+     "effect": "自分のベンチポケモンを1匹選び、選んだポケモンにのっているダメカンをすべて、相手のバトルポケモンにのせ替える。"
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ブラストウインド",
+     "damage": 90
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S11a",
+    "name": "白熱のアルカナ"
+   }
+  },
+  {
+   "id": "S11a-075",
+   "localId": "075",
+   "name": "ジャローダV",
+   "category": "Pokemon",
+   "rarity": "Ultra Rare",
+   "hp": 210,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "けだかいひかり",
+     "effect": "おたがいのポケモン全員のHPを、それぞれ「30」回復する。"
+    },
+    {
+     "cost": [
+      "Grass",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ソーラービーム",
+     "damage": 120
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S11a",
+    "name": "白熱のアルカナ"
+   }
+  },
+  {
+   "id": "S11a-076",
+   "localId": "076",
+   "name": "レシラムV",
+   "category": "Pokemon",
+   "rarity": "Ultra Rare",
+   "hp": 220,
+   "types": [
+    "Fire"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Fire"
+     ],
+     "name": "きらめくつばさ",
+     "effect": "自分の山札から基本エネルギーを2枚まで選び、自分のポケモン1匹につける。そして山札を切る。"
+    },
+    {
+     "cost": [
+      "Fire",
+      "Fire",
+      "Colorless"
+     ],
+     "name": "ホワイトブレイズ",
+     "effect": "コインを1回投げウラなら、次の自分の番、このポケモンはワザが使えない。",
+     "damage": 200
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Water",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S11a",
+    "name": "白熱のアルカナ"
+   }
+  },
+  {
+   "id": "S11a-077",
+   "localId": "077",
+   "name": "アローラ ロコンV",
+   "category": "Pokemon",
+   "rarity": "Ultra Rare",
+   "hp": 190,
+   "types": [
+    "Water"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [],
+     "name": "ホワイトドロップ",
+     "effect": "相手のバトルポケモンが「ポケモンV」なら、50ダメージ追加。",
+     "damage": "10+"
+    },
+    {
+     "cost": [
+      "Water",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "フロストスマッシュ",
+     "damage": 110
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Metal",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S11a",
+    "name": "白熱のアルカナ"
+   }
+  },
+  {
+   "id": "S11a-078",
+   "localId": "078",
+   "name": "クチートV",
+   "category": "Pokemon",
+   "rarity": "Ultra Rare",
+   "hp": 200,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Psychic"
+     ],
+     "name": "ふきげんスラップ",
+     "effect": "コインを1回投げオモテなら、相手のバトルポケモンについているエネルギーを1個選び、トラッシュする。",
+     "damage": 30
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "かみおとす",
+     "effect": "相手の手札からオモテを見ないで1枚選び、トラッシュする。",
+     "damage": 100
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Metal",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S11a",
+    "name": "白熱のアルカナ"
+   }
+  },
+  {
+   "id": "S11a-079",
+   "localId": "079",
+   "name": "マギアナV",
+   "category": "Pokemon",
+   "rarity": "Ultra Rare",
+   "hp": 210,
+   "types": [
+    "Metal"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Metal"
+     ],
+     "name": "ギアスロー",
+     "effect": "相手のポケモン1匹に、30ダメージ。［ベンチは弱点・抵抗力を計算しない。］"
+    },
+    {
+     "cost": [
+      "Metal",
+      "Metal",
+      "Colorless"
+     ],
+     "name": "スペシャルレーザー",
+     "effect": "このポケモンに特殊エネルギーがついているなら、120ダメージ追加。",
+     "damage": "100+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Grass",
+     "value": "-30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S11a",
+    "name": "白熱のアルカナ"
+   }
+  },
+  {
+   "id": "S11a-080",
+   "localId": "080",
+   "name": "ホウオウV",
+   "category": "Pokemon",
+   "rarity": "Ultra Rare",
+   "hp": 230,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "ふっかつのほのお",
+     "effect": "このカードがトラッシュにあるなら、自分の番に1回使えて、使ったなら、自分の番は終わる。このカードをベンチに出す。その後、自分のトラッシュから基本エネルギーを4枚まで選び、このポケモンにつける。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "レインボーバーン",
+     "effect": "このポケモンについている基本エネルギーのタイプの数×30ダメージ追加。",
+     "damage": "100+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S11a",
+    "name": "白熱のアルカナ"
+   }
+  },
+  {
+   "id": "S11a-081",
+   "localId": "081",
+   "name": "セレナ",
+   "category": "Trainer",
+   "rarity": "Ultra Rare",
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "このカードは、2つの効果から1つを選んで使う。◆自分の手札を3枚まで選び、トラッシュする。（必ず1枚は選ぶ。）その後、自分の手札が5枚になるように、山札を引く。◆相手のベンチの「ポケモンV」を1匹選び、バトルポケモンと入れ替える。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S11a",
+    "name": "白熱のアルカナ"
+   }
+  },
+  {
+   "id": "S11a-082",
+   "localId": "082",
+   "name": "ふりそで",
+   "category": "Trainer",
+   "rarity": "Ultra Rare",
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分の山札からたねポケモンを1枚選び、ベンチに出す。そして山札を切る。のぞむなら、出したポケモンとバトルポケモンを入れ替える。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S11a",
+    "name": "白熱のアルカナ"
+   }
+  },
+  {
+   "id": "S11a-083",
+   "localId": "083",
+   "name": "ミクリ",
+   "category": "Trainer",
+   "rarity": "Ultra Rare",
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分の山札を3枚引く。相手は、のぞむなら、山札を1枚引く。その場合、自分は、さらに山札を1枚引く。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S11a",
+    "name": "白熱のアルカナ"
+   }
+  },
+  {
+   "id": "S11a-084",
+   "localId": "084",
+   "name": "ジャローダV",
+   "category": "Pokemon",
+   "rarity": "Character Super Rare",
+   "hp": 210,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "けだかいひかり",
+     "effect": "おたがいのポケモン全員のHPを、それぞれ「30」回復する。"
+    },
+    {
+     "cost": [
+      "Grass",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ソーラービーム",
+     "damage": 120
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S11a",
+    "name": "白熱のアルカナ"
+   }
+  },
+  {
+   "id": "S11a-085",
+   "localId": "085",
+   "name": "クチートV",
+   "category": "Pokemon",
+   "rarity": "Character Super Rare",
+   "hp": 200,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Psychic"
+     ],
+     "name": "ふきげんスラップ",
+     "effect": "コインを1回投げオモテなら、相手のバトルポケモンについているエネルギーを1個選び、トラッシュする。",
+     "damage": 30
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "かみおとす",
+     "effect": "相手の手札からオモテを見ないで1枚選び、トラッシュする。",
+     "damage": 100
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Metal",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S11a",
+    "name": "白熱のアルカナ"
+   }
+  },
+  {
+   "id": "S11a-086",
+   "localId": "086",
+   "name": "ジャローダVSTAR",
+   "category": "Pokemon",
+   "rarity": "Holo Rare",
+   "hp": 270,
+   "types": [
+    "Grass"
+   ],
+   "stage": "VSTAR",
+   "evolveFrom": "ジャローダV",
+   "attacks": [
+    {
+     "cost": [
+      "Grass",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ロイヤルミキサー",
+     "effect": "自分の場のポケモンについているエネルギーを好きなだけ選び、自分のポケモンに好きなようにつけ替える。",
+     "damage": 190
+    },
+    {
+     "cost": [
+      "Grass"
+     ],
+     "name": "スターワインダー",
+     "effect": "このポケモンについているエネルギーの数×60ダメージ。このポケモンをベンチポケモンと入れ替える。［対戦中、自分はVSTARパワーを1回しか使えない。］",
+     "damage": "60×"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 0,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S11a",
+    "name": "白熱のアルカナ"
+   }
+  },
+  {
+   "id": "S11a-087",
+   "localId": "087",
+   "name": "アローラ ロコンVSTAR",
+   "category": "Pokemon",
+   "rarity": "Holo Rare",
+   "hp": 240,
+   "types": [
+    "Water"
+   ],
+   "stage": "VSTAR",
+   "evolveFrom": "アローラロコンV",
+   "attacks": [
+    {
+     "cost": [
+      "Water",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "スノーミラージュ",
+     "effect": "このワザのダメージは、相手のバトルポケモンにかかっている効果を計算しない。次の相手の番、このポケモンは特性を持つポケモンからワザのダメージを受けない。",
+     "damage": 160
+    },
+    {
+     "cost": [],
+     "name": "ぎんせつスター",
+     "effect": "相手の場の「ポケモンV」の数×70ダメージ。このワザのダメージは弱点・抵抗力を計算しない。［対戦中、自分はVSTARパワーを1回しか使えない。］",
+     "damage": "70×"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Metal",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S11a",
+    "name": "白熱のアルカナ"
+   }
+  },
+  {
+   "id": "S11a-088",
+   "localId": "088",
+   "name": "クチートVSTAR",
+   "category": "Pokemon",
+   "rarity": "Holo Rare",
+   "hp": 260,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "VSTAR",
+   "evolveFrom": "クチートV",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "スターロンド",
+     "effect": "このポケモンがベンチにいるなら、自分の番に使える。このポケモンを自分のバトルポケモンと入れ替える。その後、相手のベンチポケモンを1匹選び、バトルポケモンと入れ替える。［対戦中、自分はVSTARパワーを1回しか使えない。］"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "サドンイーター",
+     "effect": "この番、このポケモンがベンチからバトル場に出ていたなら、90ダメージ追加。",
+     "damage": "90+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Metal",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S11a",
+    "name": "白熱のアルカナ"
+   }
+  },
+  {
+   "id": "S11a-089",
+   "localId": "089",
+   "name": "セレナ",
+   "category": "Trainer",
+   "rarity": "Holo Rare",
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "このカードは、2つの効果から1つを選んで使う。◆自分の手札を3枚まで選び、トラッシュする。（必ず1枚は選ぶ。）その後、自分の手札が5枚になるように、山札を引く。◆相手のベンチの「ポケモンV」を1匹選び、バトルポケモンと入れ替える。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S11a",
+    "name": "白熱のアルカナ"
+   }
+  },
+  {
+   "id": "S11a-090",
+   "localId": "090",
+   "name": "ふりそで",
+   "category": "Trainer",
+   "rarity": "Holo Rare",
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分の山札からたねポケモンを1枚選び、ベンチに出す。そして山札を切る。のぞむなら、出したポケモンとバトルポケモンを入れ替える。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S11a",
+    "name": "白熱のアルカナ"
+   }
+  },
+  {
+   "id": "S11a-091",
+   "localId": "091",
+   "name": "ミクリ",
+   "category": "Trainer",
+   "rarity": "Holo Rare",
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分の山札を3枚引く。相手は、のぞむなら、山札を1枚引く。その場合、自分は、さらに山札を1枚引く。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S11a",
+    "name": "白熱のアルカナ"
+   }
+  },
+  {
+   "id": "S11a-092",
+   "localId": "092",
+   "name": "ジャローダVSTAR",
+   "category": "Pokemon",
+   "rarity": "Mega Hyper Rare",
+   "hp": 270,
+   "types": [
+    "Grass"
+   ],
+   "stage": "VSTAR",
+   "evolveFrom": "ジャローダV",
+   "attacks": [
+    {
+     "cost": [
+      "Grass",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ロイヤルミキサー",
+     "effect": "自分の場のポケモンについているエネルギーを好きなだけ選び、自分のポケモンに好きなようにつけ替える。",
+     "damage": 190
+    },
+    {
+     "cost": [
+      "Grass"
+     ],
+     "name": "スターワインダー",
+     "effect": "このポケモンについているエネルギーの数×60ダメージ。このポケモンをベンチポケモンと入れ替える。［対戦中、自分はVSTARパワーを1回しか使えない。］",
+     "damage": "60×"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 0,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S11a",
+    "name": "白熱のアルカナ"
+   }
+  },
+  {
+   "id": "S11a-093",
+   "localId": "093",
+   "name": "エネルギーつけかえ",
+   "category": "Trainer",
+   "rarity": "Mega Hyper Rare",
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分のポケモンについている基本エネルギーを1個、自分の別のポケモンにつけ替える。",
+   "trainerType": "Item",
+   "set": {
+    "id": "S11a",
+    "name": "白熱のアルカナ"
+   }
+  },
+  {
+   "id": "S11a-094",
+   "localId": "094",
+   "name": "Vガードエネルギー",
+   "category": "Energy",
+   "rarity": "Mega Hyper Rare",
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "このカードは、ポケモンについているかぎり、[C]エネルギー1個ぶんとしてはたらく。このカードをつけているポケモンが、相手の「ポケモンV」から受けるワザのダメージは「-30」される。この効果は、「Vガードエネルギー」が何枚ついていても、重ならない。",
+   "energyType": "Special",
+   "set": {
+    "id": "S11a",
+    "name": "白熱のアルカナ"
+   }
+  }
+ ]
+}

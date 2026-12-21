@@ -1,0 +1,141 @@
+{
+ "id": "M6a",
+ "name": "30th CELEBRATION",
+ "releaseDate": "2026-09-16",
+ "total": 176,
+ "cards": [
+  {
+   "id": "M6a-163",
+   "localId": "163",
+   "name": "ミュウVMAX",
+   "category": "Pokemon",
+   "rarity": "Classic Collection",
+   "hp": 310,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "VMAX",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "クロスフュージョン",
+     "effect": "自分のベンチの「フュージョン」のポケモンが持っているワザを1つ選び、このワザとして使う。"
+    },
+    {
+     "cost": [
+      "Psychic",
+      "Psychic"
+     ],
+     "name": "ダイミラクル",
+     "effect": "このワザのダメージは、相手のバトルポケモンにかかっている効果を計算しない。",
+     "damage": 130
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 0,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "M6a",
+    "name": "30th CELEBRATION"
+   }
+  },
+  {
+   "id": "M6a-164",
+   "localId": "164",
+   "name": "アルセウスVSTAR",
+   "category": "Pokemon",
+   "rarity": "Classic Collection",
+   "hp": 280,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "VSTAR",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "トリニティノヴァ",
+     "effect": "自分の山札から基本エネルギーを3枚まで選び、自分の「ポケモンV」に好きなようにつける。そして山札を切る。",
+     "damage": 200
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "M6a",
+    "name": "30th CELEBRATION"
+   }
+  },
+  {
+   "id": "M6a-165",
+   "localId": "165",
+   "name": "コイキング",
+   "category": "Pokemon",
+   "rarity": "Classic Collection",
+   "hp": 30,
+   "types": [
+    "Water"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Water"
+     ],
+     "name": "はねじょうず",
+     "effect": "コインを2回投げ、すべてオモテなら、20ダメージ追加。",
+     "damage": "10+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "M6a",
+    "name": "30th CELEBRATION"
+   }
+  }
+ ]
+}

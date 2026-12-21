@@ -1362,6 +1362,24 @@
    }
   },
   {
+   "id": "M-P-053",
+   "localId": "053",
+   "name": "ペパー",
+   "category": "Trainer",
+   "rarity": "Promo",
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分の山札から「グッズ」と「ポケモンのどうぐ」を1枚ずつ選び、相手に見せて、手札に加える。そして山札を切る。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "M-P",
+    "name": "メガ プロモカード"
+   }
+  },
+  {
    "id": "M-P-066",
    "localId": "066",
    "name": "ラルトス",

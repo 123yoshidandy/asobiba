@@ -38,6 +38,7 @@ function playerView(game, player, viewerId) {
         hand: isMe ? player.hand.map(cardView) : null,
         discard: player.discard.map(cardView),
         prizeCount: player.prizes.length,
+        vstarUsed: Boolean(player.vstarUsed),
         // オモテになっているサイド（効果でオモテにしたもの。おたがいに見える）
         faceUpPrizes: player.prizes.filter(inst => inst.faceUp).map(inst => inst.id),
         active: player.active ? pokemonView(game, player.active, isMe) : null,

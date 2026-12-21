@@ -1,0 +1,3833 @@
+{
+ "id": "S6K",
+ "name": "漆黒のガイスト",
+ "releaseDate": "2021-04-23",
+ "total": 95,
+ "cards": [
+  {
+   "id": "S6K-001",
+   "localId": "001",
+   "name": "レディバ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 60,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "もってくる",
+     "effect": "自分の山札を1枚引く。"
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "パンチ",
+     "damage": 20
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6K",
+    "name": "漆黒のガイスト"
+   }
+  },
+  {
+   "id": "S6K-002",
+   "localId": "002",
+   "name": "レディアン",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 90,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "レディバ",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "クイックドロー",
+     "effect": "自分の山札を2枚引く。",
+     "damage": 20
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "エアスラッシュ",
+     "effect": "このポケモンについているエネルギーを1個選び、トラッシュする。",
+     "damage": 100
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6K",
+    "name": "漆黒のガイスト"
+   }
+  },
+  {
+   "id": "S6K-003",
+   "localId": "003",
+   "name": "セレビィV",
+   "category": "Pokemon",
+   "rarity": "Double rare",
+   "hp": 190,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Grass"
+     ],
+     "name": "わかばのまい",
+     "effect": "自分の手札から[草]エネルギーを好きなだけ選び、自分のポケモンに好きなようにつける。"
+    },
+    {
+     "cost": [
+      "Grass",
+      "Colorless"
+     ],
+     "name": "スラッシュバック",
+     "effect": "このポケモンをベンチポケモンと入れ替える。",
+     "damage": 60
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6K",
+    "name": "漆黒のガイスト"
+   }
+  },
+  {
+   "id": "S6K-004",
+   "localId": "004",
+   "name": "セレビィVMAX",
+   "category": "Pokemon",
+   "rarity": "Triple Rare",
+   "hp": 310,
+   "types": [
+    "Grass"
+   ],
+   "stage": "VMAX",
+   "evolveFrom": "セレビィV",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "いやしのもり",
+     "effect": "自分の番に1回使える。自分の[草]ポケモン全員のHPを、それぞれ「20」回復する。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Grass",
+      "Colorless"
+     ],
+     "name": "ダイプラント",
+     "effect": "自分の山札からポケモンを2枚まで選び、相手に見せて、手札に加える。そして山札を切る。",
+     "damage": 130
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6K",
+    "name": "漆黒のガイスト"
+   }
+  },
+  {
+   "id": "S6K-005",
+   "localId": "005",
+   "name": "タネボー",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 50,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "おどろかす",
+     "effect": "相手の手札からオモテを見ないで1枚選び、そのカードのオモテを見てから、相手の山札にもどして切る。",
+     "damage": 10
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6K",
+    "name": "漆黒のガイスト"
+   }
+  },
+  {
+   "id": "S6K-006",
+   "localId": "006",
+   "name": "サルノリ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 60,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Grass",
+      "Colorless"
+     ],
+     "name": "にどたたき",
+     "effect": "コインを2回投げ、オモテの数×30ダメージ。",
+     "damage": "30×"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6K",
+    "name": "漆黒のガイスト"
+   }
+  },
+  {
+   "id": "S6K-007",
+   "localId": "007",
+   "name": "バチンキー",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 100,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "サルノリ",
+   "attacks": [
+    {
+     "cost": [
+      "Grass",
+      "Colorless"
+     ],
+     "name": "はたきおとす",
+     "effect": "相手の手札からオモテを見ないで1枚選び、トラッシュする。",
+     "damage": 30
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6K",
+    "name": "漆黒のガイスト"
+   }
+  },
+  {
+   "id": "S6K-008",
+   "localId": "008",
+   "name": "ゴリランダー",
+   "category": "Pokemon",
+   "rarity": "Rare",
+   "hp": 180,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Stage2",
+   "evolveFrom": "バチンキー",
+   "attacks": [
+    {
+     "cost": [
+      "Grass",
+      "Colorless"
+     ],
+     "name": "ウッドドレイン",
+     "effect": "このポケモンのHPを「30」回復する。",
+     "damage": 60
+    },
+    {
+     "cost": [
+      "Grass",
+      "Grass",
+      "Colorless"
+     ],
+     "name": "どとうのれんだ",
+     "effect": "自分の場のポケモンについているエネルギーを好きなだけトラッシュし、その枚数×30ダメージ追加。",
+     "damage": "120+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 3,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6K",
+    "name": "漆黒のガイスト"
+   }
+  },
+  {
+   "id": "S6K-009",
+   "localId": "009",
+   "name": "コダック",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 70,
+   "types": [
+    "Water"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "みずかけ",
+     "damage": 10
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6K",
+    "name": "漆黒のガイスト"
+   }
+  },
+  {
+   "id": "S6K-010",
+   "localId": "010",
+   "name": "ゴルダック",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 120,
+   "types": [
+    "Water"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "コダック",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "サイケこうせん",
+     "effect": "相手のバトルポケモンをこんらんにする。",
+     "damage": 20
+    },
+    {
+     "cost": [
+      "Water",
+      "Colorless"
+     ],
+     "name": "なみのり",
+     "damage": 70
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6K",
+    "name": "漆黒のガイスト"
+   }
+  },
+  {
+   "id": "S6K-011",
+   "localId": "011",
+   "name": "ニューラ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 70,
+   "types": [
+    "Water"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "きりおとす",
+     "effect": "コインを1回投げオモテなら、相手のバトルポケモンについているエネルギーを1個選び、トラッシュする。"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Metal",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6K",
+    "name": "漆黒のガイスト"
+   }
+  },
+  {
+   "id": "S6K-012",
+   "localId": "012",
+   "name": "マニューラ",
+   "category": "Pokemon",
+   "rarity": "Rare",
+   "hp": 110,
+   "types": [
+    "Water"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "ニューラ",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "にげきひっさつ",
+     "effect": "次の自分の番、このワザを受けたポケモンは、「れんげき」のポケモンからワザのダメージを受けたらきぜつする。"
+    },
+    {
+     "cost": [
+      "Water"
+     ],
+     "name": "わるだくみ",
+     "effect": "自分の山札から好きなカードを2枚まで選び、手札に加える。そして山札を切る。"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Metal",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6K",
+    "name": "漆黒のガイスト"
+   }
+  },
+  {
+   "id": "S6K-013",
+   "localId": "013",
+   "name": "ポワルン あまみずのすがた",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 70,
+   "types": [
+    "Water"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "てんきよみ",
+     "effect": "自分のトラッシュに「スタジアム」が8枚以上あるなら、このポケモンがワザを使うためのエネルギーは、すべてなくなる。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Water",
+      "Colorless"
+     ],
+     "name": "レインシャワー",
+     "effect": "相手のポケモン全員に、それぞれ20ダメージ。［ベンチは弱点・抵抗力を計算しない。］"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 0,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6K",
+    "name": "漆黒のガイスト"
+   }
+  },
+  {
+   "id": "S6K-014",
+   "localId": "014",
+   "name": "ラブカス",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 70,
+   "types": [
+    "Water"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "シンクロドロー",
+     "effect": "自分の手札をすべて山札にもどして切る。その後、相手の手札の枚数ぶん、自分の山札を引く。"
+    },
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "みずでっぽう",
+     "damage": 20
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6K",
+    "name": "漆黒のガイスト"
+   }
+  },
+  {
+   "id": "S6K-015",
+   "localId": "015",
+   "name": "オタマロ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 70,
+   "types": [
+    "Water"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "どろかけ",
+     "damage": 10
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6K",
+    "name": "漆黒のガイスト"
+   }
+  },
+  {
+   "id": "S6K-016",
+   "localId": "016",
+   "name": "カプ・レヒレ",
+   "category": "Pokemon",
+   "rarity": "Rare",
+   "hp": 120,
+   "types": [
+    "Water"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Water"
+     ],
+     "name": "スマッシュターン",
+     "effect": "のぞむなら、このポケモンをベンチポケモンと入れ替える。",
+     "damage": 30
+    },
+    {
+     "cost": [
+      "Water",
+      "Water",
+      "Colorless"
+     ],
+     "name": "オーシャンループ",
+     "effect": "このポケモンについているエネルギーを1個選び、手札にもどす。",
+     "damage": 120
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6K",
+    "name": "漆黒のガイスト"
+   }
+  },
+  {
+   "id": "S6K-017",
+   "localId": "017",
+   "name": "ウオチルドンV",
+   "category": "Pokemon",
+   "rarity": "Double rare",
+   "hp": 220,
+   "types": [
+    "Water"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Water",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "げんしれいとう",
+     "effect": "次の相手の番、このワザを受けた「ポケモンV・GX」は、ワザが使えない。",
+     "damage": 80
+    },
+    {
+     "cost": [
+      "Water",
+      "Water",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ギガインパクト",
+     "effect": "次の自分の番、このポケモンはワザが使えない。",
+     "damage": 220
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6K",
+    "name": "漆黒のガイスト"
+   }
+  },
+  {
+   "id": "S6K-018",
+   "localId": "018",
+   "name": "メリープ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 70,
+   "types": [
+    "Lightning"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "なきごえ",
+     "effect": "次の相手の番、このワザを受けたポケモンが使うワザのダメージは「-20」される。"
+    },
+    {
+     "cost": [
+      "Lightning",
+      "Colorless"
+     ],
+     "name": "バチバチ",
+     "damage": 20
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6K",
+    "name": "漆黒のガイスト"
+   }
+  },
+  {
+   "id": "S6K-019",
+   "localId": "019",
+   "name": "モココ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 100,
+   "types": [
+    "Lightning"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "メリープ",
+   "attacks": [
+    {
+     "cost": [
+      "Lightning",
+      "Colorless"
+     ],
+     "name": "エレキボール",
+     "damage": 50
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6K",
+    "name": "漆黒のガイスト"
+   }
+  },
+  {
+   "id": "S6K-020",
+   "localId": "020",
+   "name": "デンリュウ",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 160,
+   "types": [
+    "Lightning"
+   ],
+   "stage": "Stage2",
+   "evolveFrom": "モココ",
+   "attacks": [
+    {
+     "cost": [
+      "Lightning"
+     ],
+     "name": "でんきショック",
+     "effect": "コインを1回投げオモテなら、相手のバトルポケモンをマヒにする。",
+     "damage": 50
+    },
+    {
+     "cost": [
+      "Lightning",
+      "Colorless"
+     ],
+     "name": "サーチライトテール",
+     "effect": "相手の手札を見て、その中にエネルギーがあるなら、90ダメージ追加。",
+     "damage": "90+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6K",
+    "name": "漆黒のガイスト"
+   }
+  },
+  {
+   "id": "S6K-021",
+   "localId": "021",
+   "name": "シママ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 60,
+   "types": [
+    "Lightning"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Lightning"
+     ],
+     "name": "サンダーアロー",
+     "effect": "相手のポケモン1匹に、10ダメージ。［ベンチは弱点・抵抗力を計算しない。］"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6K",
+    "name": "漆黒のガイスト"
+   }
+  },
+  {
+   "id": "S6K-022",
+   "localId": "022",
+   "name": "ゼブライカ",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 120,
+   "types": [
+    "Lightning"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "シママ",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "れんけいボルト",
+     "effect": "前の自分の番、このポケモン以外の「れんげき」のポケモンがワザを使っていたなら、90ダメージ追加。",
+     "damage": "30+"
+    },
+    {
+     "cost": [
+      "Lightning",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "スパークラッシュ",
+     "effect": "ウラが出るまでコインを投げ、オモテの数×90ダメージ。",
+     "damage": "90×"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6K",
+    "name": "漆黒のガイスト"
+   }
+  },
+  {
+   "id": "S6K-023",
+   "localId": "023",
+   "name": "エモンガ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 70,
+   "types": [
+    "Lightning"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Lightning"
+     ],
+     "name": "でんきショック",
+     "effect": "コインを1回投げオモテなら、相手のバトルポケモンをマヒにする。",
+     "damage": 30
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 0,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6K",
+    "name": "漆黒のガイスト"
+   }
+  },
+  {
+   "id": "S6K-024",
+   "localId": "024",
+   "name": "ゼラオラV",
+   "category": "Pokemon",
+   "rarity": "Double rare",
+   "hp": 210,
+   "types": [
+    "Lightning"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Lightning",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "クロスフィスト",
+     "effect": "前の自分の番、このポケモン以外の「れんげき」のポケモンがワザを使っていたなら、相手のベンチポケモン1匹にも、160ダメージ。［ベンチは弱点・抵抗力を計算しない。］",
+     "damage": 100
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6K",
+    "name": "漆黒のガイスト"
+   }
+  },
+  {
+   "id": "S6K-025",
+   "localId": "025",
+   "name": "ゴース",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 50,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Psychic"
+     ],
+     "name": "ねむりのはどう",
+     "effect": "コインを1回投げオモテなら、相手のバトルポケモンをねむりにする。",
+     "damage": 10
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6K",
+    "name": "漆黒のガイスト"
+   }
+  },
+  {
+   "id": "S6K-026",
+   "localId": "026",
+   "name": "ゴースト",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 80,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "ゴース",
+   "attacks": [
+    {
+     "cost": [
+      "Psychic"
+     ],
+     "name": "おにび",
+     "damage": 30
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6K",
+    "name": "漆黒のガイスト"
+   }
+  },
+  {
+   "id": "S6K-027",
+   "localId": "027",
+   "name": "ゲンガー",
+   "category": "Pokemon",
+   "rarity": "Rare",
+   "hp": 130,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Stage2",
+   "evolveFrom": "ゴースト",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "ダイイングギフト",
+     "effect": "このポケモンが、相手のポケモンからワザのダメージを受けてきぜつしたとき、自分の山札から好きなカードを2枚まで選び、手札に加える。そして山札を切る。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ペインバースト",
+     "effect": "相手のバトルポケモンにのっているダメカンの数×40ダメージ追加。",
+     "damage": "10+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6K",
+    "name": "漆黒のガイスト"
+   }
+  },
+  {
+   "id": "S6K-028",
+   "localId": "028",
+   "name": "ヤミラミ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 70,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "とりにいく",
+     "effect": "自分の山札からトレーナーズを1枚選び、相手に見せて、手札に加える。そして山札を切る。"
+    },
+    {
+     "cost": [
+      "Psychic",
+      "Colorless"
+     ],
+     "name": "おいつめる",
+     "effect": "次の相手の番、このワザを受けたポケモンは、にげられない。",
+     "damage": 40
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6K",
+    "name": "漆黒のガイスト"
+   }
+  },
+  {
+   "id": "S6K-029",
+   "localId": "029",
+   "name": "クレセリア",
+   "category": "Pokemon",
+   "rarity": "Rare",
+   "hp": 120,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Psychic"
+     ],
+     "name": "クレセントグロウ",
+     "effect": "自分の山札から[超]エネルギーを1枚選び、自分のポケモンにつける。そして山札を切る。後攻プレイヤーの最初の番なら、つけられる枚数は3枚までになり、自分のポケモン1匹につける。"
+    },
+    {
+     "cost": [
+      "Psychic",
+      "Psychic"
+     ],
+     "name": "フォトンレーザー",
+     "effect": "自分の場にエネルギーが5個以上あるなら、90ダメージ追加。",
+     "damage": "30+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6K",
+    "name": "漆黒のガイスト"
+   }
+  },
+  {
+   "id": "S6K-030",
+   "localId": "030",
+   "name": "ゴビット",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 90,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Psychic"
+     ],
+     "name": "はたく",
+     "damage": 10
+    },
+    {
+     "cost": [
+      "Psychic",
+      "Colorless"
+     ],
+     "name": "パンチ",
+     "damage": 30
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 3,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6K",
+    "name": "漆黒のガイスト"
+   }
+  },
+  {
+   "id": "S6K-031",
+   "localId": "031",
+   "name": "ゴルーグ",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 150,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "ゴビット",
+   "attacks": [
+    {
+     "cost": [
+      "Psychic",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "きょうかパンチ",
+     "effect": "このポケモンに「ポケモンのどうぐ」がついているなら、90ダメージ追加。",
+     "damage": "60+"
+    },
+    {
+     "cost": [
+      "Psychic",
+      "Psychic",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "メガトンフォール",
+     "effect": "このポケモンにも30ダメージ。",
+     "damage": 190
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 4,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6K",
+    "name": "漆黒のガイスト"
+   }
+  },
+  {
+   "id": "S6K-032",
+   "localId": "032",
+   "name": "マーイーカ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 50,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Psychic"
+     ],
+     "name": "かいてんアタック",
+     "damage": 20
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6K",
+    "name": "漆黒のガイスト"
+   }
+  },
+  {
+   "id": "S6K-033",
+   "localId": "033",
+   "name": "カラマネロ",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 120,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "マーイーカ",
+   "attacks": [
+    {
+     "cost": [
+      "Psychic"
+     ],
+     "name": "れんげきテンタクル",
+     "effect": "自分の手札から「れんげき」のカードを好きなだけ相手に見せて、その枚数×40ダメージ。その後、見せた「れんげき」のカードを山札にもどして切る。",
+     "damage": "40×"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 3,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6K",
+    "name": "漆黒のガイスト"
+   }
+  },
+  {
+   "id": "S6K-034",
+   "localId": "034",
+   "name": "アブリー",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 30,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "はばたく",
+     "damage": 10
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Metal",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 0,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6K",
+    "name": "漆黒のガイスト"
+   }
+  },
+  {
+   "id": "S6K-035",
+   "localId": "035",
+   "name": "アブリボン",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 70,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "アブリー",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "トリックステップ",
+     "effect": "のぞむなら、相手のバトルポケモンについているエネルギーを1個選び、相手のベンチポケモンにつけ替える。",
+     "damage": 30
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Metal",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 0,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6K",
+    "name": "漆黒のガイスト"
+   }
+  },
+  {
+   "id": "S6K-036",
+   "localId": "036",
+   "name": "こくばバドレックスV",
+   "category": "Pokemon",
+   "rarity": "Double rare",
+   "hp": 210,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Psychic"
+     ],
+     "name": "シャドーミスト",
+     "effect": "次の相手の番、相手は手札から、「特殊エネルギー」を出してつけられず「スタジアム」も出せない。",
+     "damage": 10
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "アストラルビット",
+     "effect": "相手のポケモン2匹に、それぞれダメカンを5個のせる。"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6K",
+    "name": "漆黒のガイスト"
+   }
+  },
+  {
+   "id": "S6K-037",
+   "localId": "037",
+   "name": "こくばバドレックスVMAX",
+   "category": "Pokemon",
+   "rarity": "Triple Rare",
+   "hp": 320,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "VMAX",
+   "evolveFrom": "こくばバドレックスV",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "めいかいのとびら",
+     "effect": "自分の番に1回使える。自分の手札から[超]エネルギーを1枚選び、自分のベンチの[超]ポケモンにつける。その後、自分の山札を2枚引く。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ダイガイスト",
+     "effect": "自分の場のポケモンについている[超]エネルギーの数×30ダメージ追加。",
+     "damage": "10+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6K",
+    "name": "漆黒のガイスト"
+   }
+  },
+  {
+   "id": "S6K-038",
+   "localId": "038",
+   "name": "ガマガル",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 100,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "オタマロ",
+   "attacks": [
+    {
+     "cost": [
+      "Fighting"
+     ],
+     "name": "ふむ",
+     "damage": 20
+    },
+    {
+     "cost": [
+      "Fighting",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ベロではたく",
+     "damage": 50
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 3,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6K",
+    "name": "漆黒のガイスト"
+   }
+  },
+  {
+   "id": "S6K-039",
+   "localId": "039",
+   "name": "ガマゲロゲ",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 170,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Stage2",
+   "evolveFrom": "ガマガル",
+   "attacks": [
+    {
+     "cost": [
+      "Fighting"
+     ],
+     "name": "グラグラウェーブ",
+     "effect": "次の相手の番、このワザを受けたポケモンは、ワザを使うためのエネルギーとにげるためのエネルギーが、それぞれ【無】エネルギー1個ぶん多くなる。",
+     "damage": 60
+    },
+    {
+     "cost": [
+      "Fighting",
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ハイパーボイス",
+     "damage": 160
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 3,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6K",
+    "name": "漆黒のガイスト"
+   }
+  },
+  {
+   "id": "S6K-040",
+   "localId": "040",
+   "name": "マケンカニ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 80,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Fighting"
+     ],
+     "name": "なぐる",
+     "damage": 20
+    },
+    {
+     "cost": [
+      "Fighting",
+      "Colorless"
+     ],
+     "name": "ダブルラリアット",
+     "effect": "コインを2回投げ、オモテの数×40ダメージ。",
+     "damage": "40×"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Psychic",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 3,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6K",
+    "name": "漆黒のガイスト"
+   }
+  },
+  {
+   "id": "S6K-041",
+   "localId": "041",
+   "name": "ケケンカニ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 150,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "マケンカニ",
+   "attacks": [
+    {
+     "cost": [
+      "Fighting",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ダブルラリアット",
+     "effect": "コインを2回投げ、オモテの数×90ダメージ。",
+     "damage": "90×"
+    },
+    {
+     "cost": [
+      "Fighting",
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "クラブハンマー",
+     "damage": 130
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Psychic",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 4,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6K",
+    "name": "漆黒のガイスト"
+   }
+  },
+  {
+   "id": "S6K-042",
+   "localId": "042",
+   "name": "タタッコ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 70,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "たたく",
+     "damage": 30
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Psychic",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6K",
+    "name": "漆黒のガイスト"
+   }
+  },
+  {
+   "id": "S6K-043",
+   "localId": "043",
+   "name": "オトスパス",
+   "category": "Pokemon",
+   "rarity": "Rare",
+   "hp": 140,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "タタッコ",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "しめわざのたつじん",
+     "effect": "このポケモンがバトル場にいるかぎり、相手のバトルポケモンのにげるためのエネルギーは、2個ぶん多くなる。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Fighting",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "シンクロバスター",
+     "effect": "自分の手札と相手の手札が同じ枚数なら、80ダメージ追加。",
+     "damage": "80+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Psychic",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 3,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6K",
+    "name": "漆黒のガイスト"
+   }
+  },
+  {
+   "id": "S6K-044",
+   "localId": "044",
+   "name": "ドガース",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 70,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Darkness",
+      "Colorless"
+     ],
+     "name": "スモッグ",
+     "effect": "相手のバトルポケモンをどくにする。",
+     "damage": 20
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6K",
+    "name": "漆黒のガイスト"
+   }
+  },
+  {
+   "id": "S6K-045",
+   "localId": "045",
+   "name": "マタドガス",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 130,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "ドガース",
+   "attacks": [
+    {
+     "cost": [
+      "Darkness"
+     ],
+     "name": "どくそをまぜる",
+     "effect": "相手のバトルポケモンをこんらんにする。自分のトラッシュから[悪]エネルギーを1枚選び、このポケモンにつける。"
+    },
+    {
+     "cost": [
+      "Darkness",
+      "Colorless"
+     ],
+     "name": "スモッグバースト",
+     "effect": "自分の場のポケモンについている[悪]エネルギーの数×20ダメージ追加。",
+     "damage": "20+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6K",
+    "name": "漆黒のガイスト"
+   }
+  },
+  {
+   "id": "S6K-046",
+   "localId": "046",
+   "name": "ガラル マタドガス",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 130,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "ドガース",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "エナジーファクトリー",
+     "effect": "このポケモンがいるかぎり、自分の場の、名前に「マタドガス」とつくポケモンについている基本[悪]エネルギーは、それぞれ[悪]エネルギー2個ぶんとしてはたらく。この効果は、この特性を持つポケモンが何匹いても、重ならない。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Darkness",
+      "Colorless"
+     ],
+     "name": "ガスでつつむ",
+     "damage": 50
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6K",
+    "name": "漆黒のガイスト"
+   }
+  },
+  {
+   "id": "S6K-047",
+   "localId": "047",
+   "name": "コノハナ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 80,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "タネボー",
+   "attacks": [
+    {
+     "cost": [
+      "Darkness"
+     ],
+     "name": "ねこだまし",
+     "effect": "コインを1回投げオモテなら、相手のバトルポケモンをマヒにする。",
+     "damage": 20
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6K",
+    "name": "漆黒のガイスト"
+   }
+  },
+  {
+   "id": "S6K-048",
+   "localId": "048",
+   "name": "ダーテング",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 150,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "Stage2",
+   "evolveFrom": "コノハナ",
+   "attacks": [
+    {
+     "cost": [
+      "Darkness"
+     ],
+     "name": "テングッバイ",
+     "effect": "ダメカンがのっている相手のバトルポケモンと、ついているすべてのカードを、相手の手札にもどす。"
+    },
+    {
+     "cost": [
+      "Darkness",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "こがらしせんぷう",
+     "effect": "相手の手札からオモテを見ないで1枚選び、トラッシュする。",
+     "damage": 130
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 3,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6K",
+    "name": "漆黒のガイスト"
+   }
+  },
+  {
+   "id": "S6K-049",
+   "localId": "049",
+   "name": "メタグロスV",
+   "category": "Pokemon",
+   "rarity": "Double rare",
+   "hp": 220,
+   "types": [
+    "Metal"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Metal"
+     ],
+     "name": "バレットパンチ",
+     "effect": "コインを2回投げ、オモテの数×20ダメージ追加。",
+     "damage": "20+"
+    },
+    {
+     "cost": [
+      "Metal",
+      "Colorless"
+     ],
+     "name": "シンクロハンマー",
+     "effect": "このポケモンと相手のバトルポケモンについているエネルギーの数が同じなら、90ダメージ追加。",
+     "damage": "60+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Grass",
+     "value": "-30"
+    }
+   ],
+   "retreat": 3,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6K",
+    "name": "漆黒のガイスト"
+   }
+  },
+  {
+   "id": "S6K-050",
+   "localId": "050",
+   "name": "メタグロスVMAX",
+   "category": "Pokemon",
+   "rarity": "Triple Rare",
+   "hp": 330,
+   "types": [
+    "Metal"
+   ],
+   "stage": "VMAX",
+   "evolveFrom": "メタグロスV",
+   "attacks": [
+    {
+     "cost": [
+      "Metal"
+     ],
+     "name": "でんじきゅうちゃく",
+     "effect": "自分の山札から好きなカードを2枚まで選び、手札に加える。そして山札を切る。"
+    },
+    {
+     "cost": [
+      "Metal",
+      "Colorless"
+     ],
+     "name": "ダイラッシュ",
+     "effect": "次の自分の番、このポケモンの「ダイラッシュ」のダメージは「+150」される。",
+     "damage": 100
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Grass",
+     "value": "-30"
+    }
+   ],
+   "retreat": 3,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6K",
+    "name": "漆黒のガイスト"
+   }
+  },
+  {
+   "id": "S6K-051",
+   "localId": "051",
+   "name": "コバルオン",
+   "category": "Pokemon",
+   "rarity": "Rare",
+   "hp": 120,
+   "types": [
+    "Metal"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Metal",
+      "Colorless"
+     ],
+     "name": "ヘッドバング",
+     "damage": 40
+    },
+    {
+     "cost": [
+      "Metal",
+      "Metal",
+      "Colorless"
+     ],
+     "name": "メタルスラッシュ",
+     "effect": "次の自分の番、このポケモンはワザが使えない。",
+     "damage": 130
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Grass",
+     "value": "-30"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6K",
+    "name": "漆黒のガイスト"
+   }
+  },
+  {
+   "id": "S6K-052",
+   "localId": "052",
+   "name": "ハピナスV",
+   "category": "Pokemon",
+   "rarity": "Double rare",
+   "hp": 250,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "しぜんかいふく",
+     "effect": "自分の手札からこのポケモンにエネルギーをつけるたび、このポケモンの特殊状態をすべて回復する。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "ハッピーボンバー",
+     "effect": "このポケモンについているエネルギーの数×30ダメージ追加。のぞむなら、ダメージを与えたあとに、トラッシュからエネルギーを3枚まで選び、このポケモンにつける。",
+     "damage": "10+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 4,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6K",
+    "name": "漆黒のガイスト"
+   }
+  },
+  {
+   "id": "S6K-053",
+   "localId": "053",
+   "name": "ポワルン",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 70,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "てんきよみ",
+     "effect": "自分のトラッシュに「スタジアム」が8枚以上あるなら、このポケモンがワザを使うためのエネルギーは、すべてなくなる。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ウェザーフォース",
+     "effect": "自分の手札が6枚になるように、山札を引く。",
+     "damage": 80
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 0,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6K",
+    "name": "漆黒のガイスト"
+   }
+  },
+  {
+   "id": "S6K-054",
+   "localId": "054",
+   "name": "カクレオン",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 90,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "いろいろへんげ",
+     "effect": "このポケモンは、このポケモンについている基本エネルギーと同じタイプになる。（2種類以上のタイプの基本エネルギーがついているなら、それぞれのタイプになる。）"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "かいてんアタック",
+     "damage": 90
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6K",
+    "name": "漆黒のガイスト"
+   }
+  },
+  {
+   "id": "S6K-055",
+   "localId": "055",
+   "name": "ヤヤコマ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 40,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "おいかぜドロー",
+     "effect": "自分の山札を1枚引く。後攻プレイヤーの最初の番なら、さらに3枚引く。"
+    },
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "ふいをつく",
+     "effect": "コインを1回投げウラなら、このワザは失敗。",
+     "damage": 20
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6K",
+    "name": "漆黒のガイスト"
+   }
+  },
+  {
+   "id": "S6K-056",
+   "localId": "056",
+   "name": "ヒノヤコマ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 80,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "ヤヤコマ",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "でんこうせっか",
+     "effect": "コインを1回投げオモテなら、20ダメージ追加。",
+     "damage": "20+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6K",
+    "name": "漆黒のガイスト"
+   }
+  },
+  {
+   "id": "S6K-057",
+   "localId": "057",
+   "name": "ファイアロー",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 140,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Stage2",
+   "evolveFrom": "ヒノヤコマ",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "わしづかみ",
+     "effect": "次の相手の番、このワザを受けたポケモンは、にげられない。",
+     "damage": 40
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ニトロダイブ",
+     "effect": "このポケモンに[炎]エネルギーがついているなら、80ダメージ追加。",
+     "damage": "80+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 0,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6K",
+    "name": "漆黒のガイスト"
+   }
+  },
+  {
+   "id": "S6K-058",
+   "localId": "058",
+   "name": "ホシガリス",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 60,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "ひろいぐい",
+     "effect": "自分のトラッシュから「ポケモンのどうぐ」を1枚選び、相手に見せて、手札に加える。"
+    },
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "かじる",
+     "damage": 10
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6K",
+    "name": "漆黒のガイスト"
+   }
+  },
+  {
+   "id": "S6K-059",
+   "localId": "059",
+   "name": "ヨクバリス",
+   "category": "Pokemon",
+   "rarity": "Rare",
+   "hp": 120,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "ホシガリス",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "ふてぶてしっぽ",
+     "effect": "このポケモンがいるかぎり、自分のポケモンについているエネルギーは、相手のグッズまたはサポートによる、トラッシュする効果と手札や山札にもどす効果を受けない。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "かじる",
+     "damage": 90
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6K",
+    "name": "漆黒のガイスト"
+   }
+  },
+  {
+   "id": "S6K-060",
+   "localId": "060",
+   "name": "霧の水晶",
+   "category": "Trainer",
+   "rarity": "Uncommon",
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分の山札から[超]タイプのたねポケモンまたは[超]エネルギーを1枚選び、相手に見せて、手札に加える。そして山札を切る。",
+   "trainerType": "Item",
+   "set": {
+    "id": "S6K",
+    "name": "漆黒のガイスト"
+   }
+  },
+  {
+   "id": "S6K-061",
+   "localId": "061",
+   "name": "草取りグローブ",
+   "category": "Trainer",
+   "rarity": "Uncommon",
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "このカードをつけているポケモンが使うワザの、相手のバトル場の[草]ポケモンへのダメージは「+30」される。",
+   "trainerType": "Tool",
+   "set": {
+    "id": "S6K",
+    "name": "漆黒のガイスト"
+   }
+  },
+  {
+   "id": "S6K-062",
+   "localId": "062",
+   "name": "正義のグローブ",
+   "category": "Trainer",
+   "rarity": "Uncommon",
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "このカードをつけているポケモンが使うワザの、相手のバトル場の[悪]ポケモンへのダメージは「+30」される。",
+   "trainerType": "Tool",
+   "set": {
+    "id": "S6K",
+    "name": "漆黒のガイスト"
+   }
+  },
+  {
+   "id": "S6K-063",
+   "localId": "063",
+   "name": "れんげきの巻物 天の巻",
+   "category": "Trainer",
+   "rarity": "Uncommon",
+   "attacks": [
+    {
+     "cost": [
+      "Lightning",
+      "Colorless"
+     ],
+     "name": "いづなおとし",
+     "effect": "相手のバトルポケモンについているエネルギーの数×50ダメージ追加。",
+     "damage": "10+"
+    }
+   ],
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "このカードをつけている「れんげき」のポケモンは、このカードに書かれているワザを使える。［ワザを使うためのエネルギーは必要。］",
+   "trainerType": "Tool",
+   "set": {
+    "id": "S6K",
+    "name": "漆黒のガイスト"
+   }
+  },
+  {
+   "id": "S6K-064",
+   "localId": "064",
+   "name": "カトレア",
+   "category": "Trainer",
+   "rarity": "Uncommon",
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分の手札を好きなだけ選び、好きな順番に入れ替えて、山札の下にもどす。その後、もどした枚数ぶん、自分の山札を引く。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S6K",
+    "name": "漆黒のガイスト"
+   }
+  },
+  {
+   "id": "S6K-065",
+   "localId": "065",
+   "name": "キクコ",
+   "category": "Trainer",
+   "rarity": "Uncommon",
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分のバトルポケモンにのっているダメカンを3個まで選び、相手のバトルポケモンにのせ替える。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S6K",
+    "name": "漆黒のガイスト"
+   }
+  },
+  {
+   "id": "S6K-066",
+   "localId": "066",
+   "name": "シャクヤ",
+   "category": "Trainer",
+   "rarity": "Uncommon",
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分のサイドを3枚まで選び、手札に加える。その後、手札から、加えた枚数ぶんのカードを選び、ウラにしてサイドとして置く。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S6K",
+    "name": "漆黒のガイスト"
+   }
+  },
+  {
+   "id": "S6K-067",
+   "localId": "067",
+   "name": "ズミ",
+   "category": "Trainer",
+   "rarity": "Uncommon",
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分の「れんげき」のポケモンを2匹まで選び、HPをそれぞれ「60」回復する。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S6K",
+    "name": "漆黒のガイスト"
+   }
+  },
+  {
+   "id": "S6K-068",
+   "localId": "068",
+   "name": "いにしえの墓地",
+   "category": "Trainer",
+   "rarity": "Uncommon",
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "おたがいのプレイヤーは、それぞれ、自分の手札からエネルギーをポケモン（[超]ポケモンをのぞく）につけるたび、そのポケモンにダメカンを2個のせる。",
+   "trainerType": "Stadium",
+   "set": {
+    "id": "S6K",
+    "name": "漆黒のガイスト"
+   }
+  },
+  {
+   "id": "S6K-069",
+   "localId": "069",
+   "name": "スパイラルエネルギー",
+   "category": "Energy",
+   "rarity": "Uncommon",
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "このカードは「れんげき」のポケモンにしかつけられず、「れんげき」のポケモン以外についているなら、トラッシュする。このカードは、ポケモンについているかぎり、すべてのタイプのエネルギー1個ぶんとしてはたらき、このカードをつけているポケモンはマヒにならず、受けているマヒは、すべて回復する。",
+   "energyType": "Special",
+   "set": {
+    "id": "S6K",
+    "name": "漆黒のガイスト"
+   }
+  },
+  {
+   "id": "S6K-070",
+   "localId": "070",
+   "name": "ラッキーエネルギー",
+   "category": "Energy",
+   "rarity": "Uncommon",
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "このカードは、ポケモンについているかぎり、[無]エネルギー1個ぶんとしてはたらく。このカードをつけているポケモンが、バトル場で相手のポケモンからワザのダメージを受けたとき、自分の山札を1枚引く。",
+   "energyType": "Special",
+   "set": {
+    "id": "S6K",
+    "name": "漆黒のガイスト"
+   }
+  },
+  {
+   "id": "S6K-071",
+   "localId": "071",
+   "name": "セレビィV",
+   "category": "Pokemon",
+   "rarity": "Ultra Rare",
+   "hp": 190,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Grass"
+     ],
+     "name": "わかばのまい",
+     "effect": "自分の手札から[草]エネルギーを好きなだけ選び、自分のポケモンに好きなようにつける。"
+    },
+    {
+     "cost": [
+      "Grass",
+      "Colorless"
+     ],
+     "name": "スラッシュバック",
+     "effect": "このポケモンをベンチポケモンと入れ替える。",
+     "damage": 60
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6K",
+    "name": "漆黒のガイスト"
+   }
+  },
+  {
+   "id": "S6K-072",
+   "localId": "072",
+   "name": "ウオチルドンV",
+   "category": "Pokemon",
+   "rarity": "Ultra Rare",
+   "hp": 220,
+   "types": [
+    "Water"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Water",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "げんしれいとう",
+     "effect": "次の相手の番、このワザを受けた「ポケモンV・GX」は、ワザが使えない。",
+     "damage": 80
+    },
+    {
+     "cost": [
+      "Water",
+      "Water",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ギガインパクト",
+     "effect": "次の自分の番、このポケモンはワザが使えない。",
+     "damage": 220
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6K",
+    "name": "漆黒のガイスト"
+   }
+  },
+  {
+   "id": "S6K-073",
+   "localId": "073",
+   "name": "ゼラオラV",
+   "category": "Pokemon",
+   "rarity": "Ultra Rare",
+   "hp": 210,
+   "types": [
+    "Lightning"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Lightning",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "クロスフィスト",
+     "effect": "前の自分の番、このポケモン以外の「れんげき」のポケモンがワザを使っていたなら、相手のベンチポケモン1匹にも、160ダメージ。［ベンチは弱点・抵抗力を計算しない。］",
+     "damage": 100
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6K",
+    "name": "漆黒のガイスト"
+   }
+  },
+  {
+   "id": "S6K-074",
+   "localId": "074",
+   "name": "ゼラオラV",
+   "category": "Pokemon",
+   "rarity": "Ultra Rare",
+   "hp": 210,
+   "types": [
+    "Lightning"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Lightning",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "クロスフィスト",
+     "effect": "前の自分の番、このポケモン以外の「れんげき」のポケモンがワザを使っていたなら、相手のベンチポケモン1匹にも、160ダメージ。［ベンチは弱点・抵抗力を計算しない。］",
+     "damage": 100
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6K",
+    "name": "漆黒のガイスト"
+   }
+  },
+  {
+   "id": "S6K-075",
+   "localId": "075",
+   "name": "こくばバドレックスV",
+   "category": "Pokemon",
+   "rarity": "Ultra Rare",
+   "hp": 210,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Psychic"
+     ],
+     "name": "シャドーミスト",
+     "effect": "次の相手の番、相手は手札から、「特殊エネルギー」を出してつけられず「スタジアム」も出せない。",
+     "damage": 10
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "アストラルビット",
+     "effect": "相手のポケモン2匹に、それぞれダメカンを5個のせる。"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6K",
+    "name": "漆黒のガイスト"
+   }
+  },
+  {
+   "id": "S6K-076",
+   "localId": "076",
+   "name": "こくばバドレックスV",
+   "category": "Pokemon",
+   "rarity": "Ultra Rare",
+   "hp": 210,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Psychic"
+     ],
+     "name": "シャドーミスト",
+     "effect": "次の相手の番、相手は手札から、「特殊エネルギー」を出してつけられず「スタジアム」も出せない。",
+     "damage": 10
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "アストラルビット",
+     "effect": "相手のポケモン2匹に、それぞれダメカンを5個のせる。"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6K",
+    "name": "漆黒のガイスト"
+   }
+  },
+  {
+   "id": "S6K-077",
+   "localId": "077",
+   "name": "メタグロスV",
+   "category": "Pokemon",
+   "rarity": "Ultra Rare",
+   "hp": 220,
+   "types": [
+    "Metal"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Metal"
+     ],
+     "name": "バレットパンチ",
+     "effect": "コインを2回投げ、オモテの数×20ダメージ追加。",
+     "damage": "20+"
+    },
+    {
+     "cost": [
+      "Metal",
+      "Colorless"
+     ],
+     "name": "シンクロハンマー",
+     "effect": "このポケモンと相手のバトルポケモンについているエネルギーの数が同じなら、90ダメージ追加。",
+     "damage": "60+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Grass",
+     "value": "-30"
+    }
+   ],
+   "retreat": 3,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6K",
+    "name": "漆黒のガイスト"
+   }
+  },
+  {
+   "id": "S6K-078",
+   "localId": "078",
+   "name": "ハピナスV",
+   "category": "Pokemon",
+   "rarity": "Ultra Rare",
+   "hp": 250,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "しぜんかいふく",
+     "effect": "自分の手札からこのポケモンにエネルギーをつけるたび、このポケモンの特殊状態をすべて回復する。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "ハッピーボンバー",
+     "effect": "このポケモンについているエネルギーの数×30ダメージ追加。のぞむなら、ダメージを与えたあとに、トラッシュからエネルギーを3枚まで選び、このポケモンにつける。",
+     "damage": "10+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 4,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6K",
+    "name": "漆黒のガイスト"
+   }
+  },
+  {
+   "id": "S6K-079",
+   "localId": "079",
+   "name": "ハピナスV",
+   "category": "Pokemon",
+   "rarity": "Ultra Rare",
+   "hp": 250,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "しぜんかいふく",
+     "effect": "自分の手札からこのポケモンにエネルギーをつけるたび、このポケモンの特殊状態をすべて回復する。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "ハッピーボンバー",
+     "effect": "このポケモンについているエネルギーの数×30ダメージ追加。のぞむなら、ダメージを与えたあとに、トラッシュからエネルギーを3枚まで選び、このポケモンにつける。",
+     "damage": "10+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 4,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6K",
+    "name": "漆黒のガイスト"
+   }
+  },
+  {
+   "id": "S6K-080",
+   "localId": "080",
+   "name": "カトレア",
+   "category": "Trainer",
+   "rarity": "Ultra Rare",
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分の手札を好きなだけ選び、好きな順番に入れ替えて、山札の下にもどす。その後、もどした枚数ぶん、自分の山札を引く。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S6K",
+    "name": "漆黒のガイスト"
+   }
+  },
+  {
+   "id": "S6K-081",
+   "localId": "081",
+   "name": "キクコ",
+   "category": "Trainer",
+   "rarity": "Ultra Rare",
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分のバトルポケモンにのっているダメカンを3個まで選び、相手のバトルポケモンにのせ替える。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S6K",
+    "name": "漆黒のガイスト"
+   }
+  },
+  {
+   "id": "S6K-082",
+   "localId": "082",
+   "name": "シャクヤ",
+   "category": "Trainer",
+   "rarity": "Ultra Rare",
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分のサイドを3枚まで選び、手札に加える。その後、手札から、加えた枚数ぶんのカードを選び、ウラにしてサイドとして置く。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S6K",
+    "name": "漆黒のガイスト"
+   }
+  },
+  {
+   "id": "S6K-083",
+   "localId": "083",
+   "name": "ズミ",
+   "category": "Trainer",
+   "rarity": "Ultra Rare",
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分の「れんげき」のポケモンを2匹まで選び、HPをそれぞれ「60」回復する。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S6K",
+    "name": "漆黒のガイスト"
+   }
+  },
+  {
+   "id": "S6K-084",
+   "localId": "084",
+   "name": "セレビィVMAX",
+   "category": "Pokemon",
+   "rarity": "Hyper rare",
+   "hp": 310,
+   "types": [
+    "Grass"
+   ],
+   "stage": "VMAX",
+   "evolveFrom": "セレビィV",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "いやしのもり",
+     "effect": "自分の番に1回使える。自分の[草]ポケモン全員のHPを、それぞれ「20」回復する。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Grass",
+      "Colorless"
+     ],
+     "name": "ダイプラント",
+     "effect": "自分の山札からポケモンを2枚まで選び、相手に見せて、手札に加える。そして山札を切る。",
+     "damage": 130
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6K",
+    "name": "漆黒のガイスト"
+   }
+  },
+  {
+   "id": "S6K-085",
+   "localId": "085",
+   "name": "こくばバドレックスVMAX",
+   "category": "Pokemon",
+   "rarity": "Hyper rare",
+   "hp": 320,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "VMAX",
+   "evolveFrom": "こくばバドレックスV",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "めいかいのとびら",
+     "effect": "自分の番に1回使える。自分の手札から[超]エネルギーを1枚選び、自分のベンチの[超]ポケモンにつける。その後、自分の山札を2枚引く。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ダイガイスト",
+     "effect": "自分の場のポケモンについている[超]エネルギーの数×30ダメージ追加。",
+     "damage": "10+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6K",
+    "name": "漆黒のガイスト"
+   }
+  },
+  {
+   "id": "S6K-086",
+   "localId": "086",
+   "name": "こくばバドレックスVMAX",
+   "category": "Pokemon",
+   "rarity": "Secret Rare",
+   "hp": 320,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "VMAX",
+   "evolveFrom": "こくばバドレックスV",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "めいかいのとびら",
+     "effect": "自分の番に1回使える。自分の手札から[超]エネルギーを1枚選び、自分のベンチの[超]ポケモンにつける。その後、自分の山札を2枚引く。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ダイガイスト",
+     "effect": "自分の場のポケモンについている[超]エネルギーの数×30ダメージ追加。",
+     "damage": "10+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6K",
+    "name": "漆黒のガイスト"
+   }
+  },
+  {
+   "id": "S6K-087",
+   "localId": "087",
+   "name": "メタグロスVMAX",
+   "category": "Pokemon",
+   "rarity": "Hyper rare",
+   "hp": 330,
+   "types": [
+    "Metal"
+   ],
+   "stage": "VMAX",
+   "evolveFrom": "メタグロスV",
+   "attacks": [
+    {
+     "cost": [
+      "Metal"
+     ],
+     "name": "でんじきゅうちゃく",
+     "effect": "自分の山札から好きなカードを2枚まで選び、手札に加える。そして山札を切る。"
+    },
+    {
+     "cost": [
+      "Metal",
+      "Colorless"
+     ],
+     "name": "ダイラッシュ",
+     "effect": "次の自分の番、このポケモンの「ダイラッシュ」のダメージは「+150」される。",
+     "damage": 100
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Grass",
+     "value": "-30"
+    }
+   ],
+   "retreat": 3,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6K",
+    "name": "漆黒のガイスト"
+   }
+  },
+  {
+   "id": "S6K-088",
+   "localId": "088",
+   "name": "カトレア",
+   "category": "Trainer",
+   "rarity": "Hyper rare",
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分の手札を好きなだけ選び、好きな順番に入れ替えて、山札の下にもどす。その後、もどした枚数ぶん、自分の山札を引く。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S6K",
+    "name": "漆黒のガイスト"
+   }
+  },
+  {
+   "id": "S6K-089",
+   "localId": "089",
+   "name": "キクコ",
+   "category": "Trainer",
+   "rarity": "Hyper rare",
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分のバトルポケモンにのっているダメカンを3個まで選び、相手のバトルポケモンにのせ替える。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S6K",
+    "name": "漆黒のガイスト"
+   }
+  },
+  {
+   "id": "S6K-090",
+   "localId": "090",
+   "name": "シャクヤ",
+   "category": "Trainer",
+   "rarity": "Hyper rare",
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分のサイドを3枚まで選び、手札に加える。その後、手札から、加えた枚数ぶんのカードを選び、ウラにしてサイドとして置く。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S6K",
+    "name": "漆黒のガイスト"
+   }
+  },
+  {
+   "id": "S6K-091",
+   "localId": "091",
+   "name": "ズミ",
+   "category": "Trainer",
+   "rarity": "Hyper rare",
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分の「れんげき」のポケモンを2匹まで選び、HPをそれぞれ「60」回復する。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S6K",
+    "name": "漆黒のガイスト"
+   }
+  },
+  {
+   "id": "S6K-092",
+   "localId": "092",
+   "name": "マルマイン",
+   "category": "Pokemon",
+   "rarity": "Secret Rare",
+   "hp": 90,
+   "types": [
+    "Lightning"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "ビリリダマ",
+   "attacks": [
+    {
+     "cost": [
+      "Lightning"
+     ],
+     "name": "ボムボムチェイン",
+     "effect": "ダメージを与える前に、自分の場のポケモンについている「ポケモンのどうぐ」を好きなだけトラッシュし、その枚数×40ダメージ追加。",
+     "damage": "20+"
+    },
+    {
+     "cost": [
+      "Lightning",
+      "Colorless"
+     ],
+     "name": "エレキボール",
+     "damage": 70
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S6K",
+    "name": "漆黒のガイスト"
+   }
+  },
+  {
+   "id": "S6K-093",
+   "localId": "093",
+   "name": "霧の水晶",
+   "category": "Trainer",
+   "rarity": "Secret Rare",
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分の山札から[超]タイプのたねポケモンまたは[超]エネルギーを1枚選び、相手に見せて、手札に加える。そして山札を切る。",
+   "trainerType": "Item",
+   "set": {
+    "id": "S6K",
+    "name": "漆黒のガイスト"
+   }
+  },
+  {
+   "id": "S6K-094",
+   "localId": "094",
+   "name": "やまびこホーン",
+   "category": "Trainer",
+   "rarity": "Secret Rare",
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "相手のトラッシュからたねポケモンを1枚選び、相手のベンチに出す。",
+   "trainerType": "Item",
+   "set": {
+    "id": "S6K",
+    "name": "漆黒のガイスト"
+   }
+  }
+ ]
+}

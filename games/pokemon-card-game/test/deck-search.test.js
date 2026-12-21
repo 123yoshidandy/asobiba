@@ -7,6 +7,7 @@ import {
 } from '../scripts/deck-search.mjs';
 import { DECKS } from '../public/js/decks.js';
 import { CARDS } from '../public/js/card-data.js';
+import { isStandardLegal } from '../public/js/regulation.js';
 import { createRandom } from '../public/js/random.js';
 import { bestDecksHtml, bestDecksDate, readBestDecks, changedCount, savedName } from '../public/js/ui/best-decks.js';
 import { MAX_NAME_LENGTH } from '../public/js/deck-store.js';
@@ -43,7 +44,7 @@ describe('デッキの変え方', () => {
 
     it('型の一覧にない軸のカードでも、決まりに合う元のデッキを作れる', () => {
         const key = Object.values(CARDS).find(card => card.kind === 'pokemon' && card.stage === 2 && card.supported
-            && ['H', 'I', 'J'].includes(card.regulation) && !DECKS.some(deck => deck.cards[card.id])).id;
+            && isStandardLegal(card) && !DECKS.some(deck => deck.cards[card.id])).id;
         const { cards } = seedDeckFor(key);
         expect(deckIssue(cards)).toBeNull();
         evolutionLine(key).forEach(id => expect(cards[id]).toBeGreaterThan(0));

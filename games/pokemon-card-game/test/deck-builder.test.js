@@ -123,12 +123,14 @@ describe('カード一覧の並び', () => {
 describe('進化元', () => {
     // TCGdex にないパックにしか、進化元のカードがないもの
     const NO_DATA = ['マリィのギモー', 'ダイゴのメタング'];
+    // VMAX・VSTAR の進化元の V が、エクストラにもないマーク（D）のもの（どのみち、ルールが入るまで使えない）
+    const noBase = card => ['vmax', 'vstar'].includes(card.rule) && !all.some(item => item.name === card.evolvesFrom);
     const all = Object.values(CARDS).filter(card => card.kind === 'pokemon');
     const stagesOf = name => new Set(all.filter(card => card.name === name).map(card => card.stage));
 
     it('進化元は、進化の段階がちょうど1つ下のポケモン（化石は除く）', () => {
         const wrong = all
-            .filter(card => card.evolvesFrom && !/化石/.test(card.evolvesFrom) && !NO_DATA.includes(card.evolvesFrom))
+            .filter(card => card.evolvesFrom && !/化石/.test(card.evolvesFrom) && !NO_DATA.includes(card.evolvesFrom) && !noBase(card))
             .filter(card => !stagesOf(card.evolvesFrom).has(card.stage - 1))
             .map(card => `${card.name}（${card.id}）← ${card.evolvesFrom}`);
         expect(wrong).toEqual([]);

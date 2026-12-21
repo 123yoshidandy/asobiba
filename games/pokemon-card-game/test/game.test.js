@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import Game, { PRIZE_COUNT } from '../public/js/game.js';
 import { CARDS } from '../public/js/card-data.js';
 import { validateDeck } from '../public/js/deck-rules.js';
-import { isStandardLegal, STANDARD_MARKS } from '../public/js/regulation.js';
+import { isStandardLegal, isLegalIn, STANDARD_MARKS, EXTRA_MARKS } from '../public/js/regulation.js';
 import { DECKS, expandDeck } from '../public/js/decks.js';
 import { TEST_DECKS } from './test-decks.js';
 import { startedGame, arrange, snapshot, answer, makeCard, deckOptions, PLAYERS, C } from './helpers.js';
@@ -76,11 +76,30 @@ describe('準備', () => {
 });
 
 describe('レギュレーション', () => {
-    it('スタンダードは H・I・J。カードはどれもスタンダードで、基本エネルギーはマークがなくても使える', () => {
+    it('スタンダードは H・I・J、エクストラは E〜J。カードはどれもエクストラで使えて、基本エネルギーはマークがなくても使える', () => {
         expect(STANDARD_MARKS).toEqual(['H', 'I', 'J']);
-        Object.values(CARDS).forEach(card => expect(isStandardLegal(card), card.name).toBe(true));
+        expect(EXTRA_MARKS).toEqual(['E', 'F', 'G']);
+        Object.values(CARDS).forEach(card => expect(isLegalIn(card, 'extra'), card.name).toBe(true));
         expect(CARDS[FIRE].regulation).toBeNull();
+        expect(isStandardLegal(CARDS[FIRE])).toBe(true);
         expect(isStandardLegal({ kind: 'trainer', regulation: 'G' })).toBe(false);
+        expect(isLegalIn({ kind: 'trainer', regulation: 'G' }, 'extra')).toBe(true);
+        expect(isLegalIn({ kind: 'trainer', regulation: 'D' }, 'extra')).toBe(false);
+        expect(isLegalIn({ kind: 'trainer', regulation: 'G' })).toBe(false); // 指定がなければスタンダード
+    });
+
+    it('エクストラのデッキは E〜J が混ざってよく、スタンダードのデッキは H〜J だけ（オンラインの deck の操作にも format を渡せる）', () => {
+        CARDS['old-card'] = { ...CARDS[C.potion], id: 'old-card', name: '古いカード', regulation: 'G' };
+        const cards = [...expandDeck(TEST_DECKS[0]).slice(0, 59), 'old-card'];
+        expect(validateDeck(cards)).toContain('スタンダードで使えない');
+        expect(validateDeck(cards, 'standard')).toContain('スタンダードで使えない');
+        expect(validateDeck(cards, 'extra')).toBeNull();
+        expect(validateDeck(cards, 'unknown')).toContain('スタンダードで使えない'); // 知らない値はスタンダード
+        const game = new Game([{ name: 'A' }, { name: 'B' }], { seed: 1 });
+        game.setup();
+        expect(game.applyCommand(0, { type: 'deck', cards })).toBe(false);
+        expect(game.applyCommand(0, { type: 'deck', cards, format: 'extra' })).toBe(true);
+        delete CARDS['old-card'];
     });
 
     it('スタンダードで使えないカードの入ったデッキは断る。構築済みデッキはどちらも使える', () => {

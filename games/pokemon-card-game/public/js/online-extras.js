@@ -10,8 +10,8 @@ export const CPU_STEP_DELAY_MS = 650; // CPU の手は CPU 対戦と同じ間隔
 const attached = new WeakSet();
 
 // 対戦のコントローラーに、デッキを送る処理を足す（同じコントローラーには1回だけ）
-// getDeck()：送るカードIDの配列。決まりに合わず断られたら、構築済みデッキで送り直す（同じデッキで断られ続けないように）
-export function attachOnlineExtras(controller, { getDeck }) {
+// getDeck()：送るカードIDの配列。getFormat()：そのデッキのフォーマット（'standard' か 'extra'）。決まりに合わず断られたら、構築済みデッキで送り直す（同じデッキで断られ続けないように）
+export function attachOnlineExtras(controller, { getDeck, getFormat = () => 'standard' }) {
     if (attached.has(controller)) return;
     attached.add(controller);
     let sentFor = null;   // デッキを送った対戦の matchId
@@ -29,9 +29,11 @@ export function attachOnlineExtras(controller, { getDeck }) {
             rejectedFor = matchId;
             rejected = 0;
         }
-        const cards = rejected >= 1 ? expandDeck(DECKS[0]) : getDeck();
+        const fallback = rejected >= 1;
+        const cards = fallback ? expandDeck(DECKS[0]) : getDeck();
+        const format = fallback ? 'standard' : getFormat();
         // 送れたときだけ「送った」と覚える（接続が切れていたら、つながり直して状態が届いたときに送る）
-        if (controller.send({ type: 'deck', cards })) sentFor = matchId;
+        if (controller.send({ type: 'deck', cards, ...(format === 'extra' ? { format } : {}) })) sentFor = matchId;
     };
 
     controller.on('update', sendIfNeeded);

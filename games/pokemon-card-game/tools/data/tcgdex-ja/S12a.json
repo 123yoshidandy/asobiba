@@ -1,0 +1,10365 @@
+{
+ "id": "S12a",
+ "name": "VSTARユニバース",
+ "releaseDate": "2022-12-02",
+ "total": 258,
+ "cards": [
+  {
+   "id": "S12a-001",
+   "localId": "001",
+   "name": "パラス",
+   "category": "Pokemon",
+   "rarity": "None",
+   "hp": 70,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Grass",
+      "Colorless"
+     ],
+     "name": "すいとる",
+     "effect": "このポケモンのHPを「10」回復する。",
+     "damage": 20
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-002",
+   "localId": "002",
+   "name": "パラセクト",
+   "category": "Pokemon",
+   "rarity": "None",
+   "hp": 120,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "パラス",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "ぐったりほうし",
+     "effect": "自分の番に、このカードを手札から出して進化させたとき、1回使える。おたがいのバトルポケモンを、それぞれどくとねむりにする。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Grass",
+      "Colorless"
+     ],
+     "name": "シザークロス",
+     "effect": "コインを1回投げオモテなら、50ダメージ追加。",
+     "damage": "50+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-003",
+   "localId": "003",
+   "name": "ヒスイ ビリリダマ",
+   "category": "Pokemon",
+   "rarity": "None",
+   "hp": 50,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [],
+     "name": "ごきげんチャージ",
+     "effect": "このワザは、後攻プレイヤーの最初の番にだけ使える。自分のベンチポケモンを2匹まで選び、山札から基本エネルギーを1枚ずつつける。そして山札を切る。"
+    },
+    {
+     "cost": [
+      "Grass"
+     ],
+     "name": "ぶつかる",
+     "damage": 10
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-004",
+   "localId": "004",
+   "name": "ヒスイ マルマイン",
+   "category": "Pokemon",
+   "rarity": "None",
+   "hp": 90,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "ヒスイ ビリリダマ",
+   "attacks": [
+    {
+     "cost": [],
+     "name": "トリプルドロー",
+     "effect": "自分の山札を3枚引く。"
+    },
+    {
+     "cost": [],
+     "name": "イライラボム",
+     "damage": 50
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-005",
+   "localId": "005",
+   "name": "ヒスイ マルマインV",
+   "category": "Pokemon",
+   "rarity": "Double rare",
+   "hp": 210,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [],
+     "name": "かんしゃくボム",
+     "effect": "このポケモンが受けている特殊状態の数×100ダメージ。",
+     "damage": "100×"
+    },
+    {
+     "cost": [
+      "Grass",
+      "Colorless"
+     ],
+     "name": "ソーラーシュート",
+     "effect": "このポケモンについているエネルギーを、すべてトラッシュする。",
+     "damage": 120
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-006",
+   "localId": "006",
+   "name": "ナエトル",
+   "category": "Pokemon",
+   "rarity": "None",
+   "hp": 80,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Grass"
+     ],
+     "name": "かみつく",
+     "damage": 10
+    },
+    {
+     "cost": [
+      "Grass",
+      "Colorless"
+     ],
+     "name": "とびだしヘッド",
+     "damage": 20
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-007",
+   "localId": "007",
+   "name": "ハヤシガメ",
+   "category": "Pokemon",
+   "rarity": "None",
+   "hp": 100,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "ナエトル",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "ひだまりのこうら",
+     "effect": "自分の番に1回使える。自分の山札から[G]ポケモンを1枚選び、相手に見せて、手札に加える。そして山札を切る。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Grass",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "はっぱカッター",
+     "damage": 50
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 3,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-008",
+   "localId": "008",
+   "name": "ドダイトス",
+   "category": "Pokemon",
+   "rarity": "None",
+   "hp": 190,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Stage2",
+   "evolveFrom": "ハヤシガメ",
+   "attacks": [
+    {
+     "cost": [
+      "Grass",
+      "Colorless"
+     ],
+     "name": "エボルプレス",
+     "effect": "自分の場の進化ポケモンの数×50ダメージ。",
+     "damage": "50×"
+    },
+    {
+     "cost": [
+      "Grass",
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ぶちかます",
+     "damage": 160
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 4,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-009",
+   "localId": "009",
+   "name": "コロボーシ",
+   "category": "Pokemon",
+   "rarity": "None",
+   "hp": 60,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Grass"
+     ],
+     "name": "ころばす",
+     "effect": "コインを1回投げオモテなら、20ダメージ追加。",
+     "damage": "10+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-010",
+   "localId": "010",
+   "name": "コロトック",
+   "category": "Pokemon",
+   "rarity": "None",
+   "hp": 90,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "コロボーシ",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "みなぎるせんりつ",
+     "effect": "このポケモンがいるかぎり、自分の場の[G]ポケモン（「コロトック」をのぞく）全員の最大HPは、それぞれ「40」大きくなる。この効果は、この特性を持つポケモンが何匹いても、重ならない。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Grass",
+      "Colorless"
+     ],
+     "name": "きりさく",
+     "damage": 50
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-011",
+   "localId": "011",
+   "name": "リーフィアV",
+   "category": "Pokemon",
+   "rarity": "Double rare",
+   "hp": 200,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "りょくかさいぼう",
+     "effect": "自分の番に1回使えて、使ったなら、自分の番は終わる。自分の山札から[草]エネルギーを1枚選び、自分のポケモンにつける。そして山札を切る。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Grass",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "リーフブレード",
+     "effect": "コインを1回投げオモテなら、60ダメージ追加。",
+     "damage": "90+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-012",
+   "localId": "012",
+   "name": "リーフィアVSTAR",
+   "category": "Pokemon",
+   "rarity": "Triple Rare",
+   "hp": 260,
+   "types": [
+    "Grass"
+   ],
+   "stage": "VSTAR",
+   "evolveFrom": "リーフィアV",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "アイビースター",
+     "effect": "自分の番に使える。相手のベンチポケモンを1匹選び、バトルポケモンと入れ替える。［対戦中、自分はVSTARパワーを1回しか使えない。］"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Grass",
+      "Grass",
+      "Colorless"
+     ],
+     "name": "リーフガード",
+     "effect": "次の相手の番、このポケモンが受けるワザのダメージは「-30」される。",
+     "damage": 180
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-013",
+   "localId": "013",
+   "name": "リザードンV",
+   "category": "Pokemon",
+   "rarity": "Double rare",
+   "hp": 220,
+   "types": [
+    "Fire"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Fire",
+      "Fire",
+      "Colorless"
+     ],
+     "name": "やきつくす",
+     "effect": "ダメージを与える前に、相手のバトルポケモンについている「ポケモンのどうぐ」をトラッシュする。",
+     "damage": 90
+    },
+    {
+     "cost": [
+      "Fire",
+      "Fire",
+      "Fire",
+      "Colorless"
+     ],
+     "name": "ヒートブラスト",
+     "damage": 180
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Water",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-014",
+   "localId": "014",
+   "name": "リザードンVSTAR",
+   "category": "Pokemon",
+   "rarity": "Triple Rare",
+   "hp": 280,
+   "types": [
+    "Fire"
+   ],
+   "stage": "VSTAR",
+   "evolveFrom": "リザードンV",
+   "attacks": [
+    {
+     "cost": [
+      "Fire",
+      "Fire",
+      "Colorless"
+     ],
+     "name": "ばくれつファイヤー",
+     "effect": "このポケモンにダメカンがのっているなら、100ダメージ追加。",
+     "damage": "130+"
+    },
+    {
+     "cost": [
+      "Fire",
+      "Fire",
+      "Fire",
+      "Colorless"
+     ],
+     "name": "スターブレイズ",
+     "effect": "このポケモンについているエネルギーを2個選び、トラッシュする。［対戦中、自分はVSTARパワーを1回しか使えない。］",
+     "damage": 320
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Water",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-015",
+   "localId": "015",
+   "name": "かがやくリザードン",
+   "category": "Pokemon",
+   "rarity": "Radiant Rare",
+   "hp": 160,
+   "types": [
+    "Fire"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "エキサイトハート",
+     "effect": "相手がすでにとったサイドの枚数ぶん、このポケモンがワザを使うための[C]エネルギーは少なくなる。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Fire",
+      "Colorless",
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "かえんばく",
+     "effect": "次の自分の番、このポケモンは「かえんばく」が使えない。",
+     "damage": 250
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Water",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 3,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-016",
+   "localId": "016",
+   "name": "ブーバー",
+   "category": "Pokemon",
+   "rarity": "None",
+   "hp": 90,
+   "types": [
+    "Fire"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "けたぐり",
+     "damage": 20
+    },
+    {
+     "cost": [
+      "Fire",
+      "Fire",
+      "Colorless"
+     ],
+     "name": "ほのおパンチ",
+     "damage": 70
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Water",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-017",
+   "localId": "017",
+   "name": "ブーバーン",
+   "category": "Pokemon",
+   "rarity": "None",
+   "hp": 140,
+   "types": [
+    "Fire"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "ブーバー",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "メガトンパンチ",
+     "damage": 50
+    },
+    {
+     "cost": [
+      "Fire",
+      "Fire",
+      "Colorless"
+     ],
+     "name": "ボルトプロージョン",
+     "effect": "自分のベンチに「エレキブル」がいるなら、120ダメージ追加。",
+     "damage": "120+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Water",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 3,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-018",
+   "localId": "018",
+   "name": "ファイヤー",
+   "category": "Pokemon",
+   "rarity": "None",
+   "hp": 120,
+   "types": [
+    "Fire"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Fire"
+     ],
+     "name": "れっかのつばさ",
+     "effect": "このポケモンにダメカンがのっているなら、70ダメージ追加。このワザのダメージは弱点を計算しない。",
+     "damage": "20+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Water",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-019",
+   "localId": "019",
+   "name": "エンテイV",
+   "category": "Pokemon",
+   "rarity": "Double rare",
+   "hp": 230,
+   "types": [
+    "Fire"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "しゅんそく",
+     "effect": "このポケモンがバトル場にいるなら、自分の番に1回使える。自分の山札を1枚引く。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Fire",
+      "Colorless"
+     ],
+     "name": "バーニングロンド",
+     "effect": "おたがいのベンチポケモンの数×20ダメージ追加。",
+     "damage": "20+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Water",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 3,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-020",
+   "localId": "020",
+   "name": "バオッキーV",
+   "category": "Pokemon",
+   "rarity": "Double rare",
+   "hp": 210,
+   "types": [
+    "Fire"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Fire"
+     ],
+     "name": "はじけるちから",
+     "effect": "のぞむなら、自分の手札から基本エネルギーを2枚まで選び、自分のポケモンに好きなようにつける。",
+     "damage": 20
+    },
+    {
+     "cost": [
+      "Fire",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "フレアファンブル",
+     "effect": "相手のバトルポケモンについているエネルギーの数×30ダメージ追加。",
+     "damage": "90+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Water",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-021",
+   "localId": "021",
+   "name": "バオッキーVSTAR",
+   "category": "Pokemon",
+   "rarity": "Triple Rare",
+   "hp": 260,
+   "types": [
+    "Fire"
+   ],
+   "stage": "VSTAR",
+   "evolveFrom": "バオッキーV",
+   "attacks": [
+    {
+     "cost": [
+      "Fire",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ひのたまフィーバー",
+     "effect": "のぞむなら、自分の山札を上から5枚までトラッシュする。その後、トラッシュした枚数×40ダメージ追加。",
+     "damage": "40+"
+    },
+    {
+     "cost": [
+      "Fire"
+     ],
+     "name": "エンバースター",
+     "effect": "自分のトラッシュにあるエネルギーの枚数×30ダメージ。［対戦中、自分はVSTARパワーを1回しか使えない。］",
+     "damage": "30×"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Water",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-022",
+   "localId": "022",
+   "name": "オドリドリ",
+   "category": "Pokemon",
+   "rarity": "None",
+   "hp": 90,
+   "types": [
+    "Fire"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "ねっけつレッスン",
+     "effect": "このポケモンがいるかぎり、自分の「フュージョン」のポケモン全員が、相手のポケモンから受けるワザのダメージは「-20」される。この効果は、この特性を持つポケモンが何匹いても、重ならない。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Fire",
+      "Colorless"
+     ],
+     "name": "じょうねつのしずく",
+     "effect": "ダメカン5個を、相手のポケモンに好きなようにのせる。"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Water",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-023",
+   "localId": "023",
+   "name": "ラプラス",
+   "category": "Pokemon",
+   "rarity": "None",
+   "hp": 130,
+   "types": [
+    "Water"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Water",
+      "Water",
+      "Colorless"
+     ],
+     "name": "レイジングフリーズ",
+     "effect": "前の相手の番に、ワザのダメージで、自分のポケモンがきぜつしていたなら、相手のバトルポケモンをマヒにする。",
+     "damage": 110
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-024",
+   "localId": "024",
+   "name": "スイクンV",
+   "category": "Pokemon",
+   "rarity": "Double rare",
+   "hp": 210,
+   "types": [
+    "Water"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "しゅんそく",
+     "effect": "このポケモンがバトル場にいるなら、自分の番に1回使える。自分の山札を1枚引く。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Water",
+      "Colorless"
+     ],
+     "name": "ブリザードロンド",
+     "effect": "おたがいのベンチポケモンの数×20ダメージ追加。",
+     "damage": "20+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-025",
+   "localId": "025",
+   "name": "レジアイス",
+   "category": "Pokemon",
+   "rarity": "None",
+   "hp": 130,
+   "types": [
+    "Water"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "レジゲート",
+     "effect": "自分の山札からたねポケモンを1枚選び、ベンチに出す。そして山札を切る。"
+    },
+    {
+     "cost": [
+      "Water",
+      "Water",
+      "Colorless"
+     ],
+     "name": "ブリザードバインド",
+     "effect": "次の相手の番、このワザを受けた「ポケモンV」は、ワザが使えない。",
+     "damage": 100
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Metal",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 3,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-026",
+   "localId": "026",
+   "name": "ネオラントV",
+   "category": "Pokemon",
+   "rarity": "Double rare",
+   "hp": 170,
+   "types": [
+    "Water"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "ルミナスサイン",
+     "effect": "自分の番に、このカードを手札からベンチに出したとき、1回使える。自分の山札からサポートを1枚選び、相手に見せて、手札に加える。そして山札を切る。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Water",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "アクアリターン",
+     "effect": "このポケモンと、ついているすべてのカードを、自分の山札にもどして切る。",
+     "damage": 120
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-027",
+   "localId": "027",
+   "name": "オリジンパルキアV",
+   "category": "Pokemon",
+   "rarity": "Double rare",
+   "hp": 220,
+   "types": [
+    "Water"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Water"
+     ],
+     "name": "りょういきしはい",
+     "effect": "自分の山札からスタジアムを1枚選び、相手に見せて、手札に加える。そして山札を切る。"
+    },
+    {
+     "cost": [
+      "Water",
+      "Water",
+      "Colorless"
+     ],
+     "name": "ハイドロブレイク",
+     "effect": "次の自分の番、このポケモンはワザが使えない。",
+     "damage": 200
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-028",
+   "localId": "028",
+   "name": "オリジンパルキアVSTAR",
+   "category": "Pokemon",
+   "rarity": "Triple Rare",
+   "hp": 280,
+   "types": [
+    "Water"
+   ],
+   "stage": "VSTAR",
+   "evolveFrom": "nullV",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "スターポータル",
+     "effect": "自分の番に使える。自分のトラッシュから[W]エネルギーを3枚まで選び、自分の[W]ポケモンに好きなようにつける。［対戦中、自分はVSTARパワーを1回しか使えない。］"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Water",
+      "Water"
+     ],
+     "name": "あくうのうねり",
+     "effect": "おたがいのベンチポケモンの数×20ダメージ追加。",
+     "damage": "60+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-029",
+   "localId": "029",
+   "name": "マナフィ",
+   "category": "Pokemon",
+   "rarity": "None",
+   "hp": 70,
+   "types": [
+    "Water"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "なみのヴェール",
+     "effect": "このポケモンがいるかぎり、自分のベンチポケモン全員は、相手のワザのダメージを受けない。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Water"
+     ],
+     "name": "みずかけ",
+     "damage": 20
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-030",
+   "localId": "030",
+   "name": "ヒスイ バスラオ",
+   "category": "Pokemon",
+   "rarity": "None",
+   "hp": 50,
+   "types": [
+    "Water"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [],
+     "name": "むれをあつめる",
+     "effect": "自分の山札からたねポケモンを2枚まで選び、ベンチに出す。そして山札を切る。"
+    },
+    {
+     "cost": [
+      "Water"
+     ],
+     "name": "たいあたり",
+     "damage": 10
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-031",
+   "localId": "031",
+   "name": "ヒスイ イダイトウ",
+   "category": "Pokemon",
+   "rarity": "None",
+   "hp": 110,
+   "types": [
+    "Water"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "ヒスイ バスラオ",
+   "attacks": [
+    {
+     "cost": [],
+     "name": "みたまのぼり",
+     "effect": "自分のトラッシュにある基本エネルギーをすべて相手に見せ、その枚数×20ダメージ。その後、見せたエネルギーを山札にもどして切る。",
+     "damage": "20×"
+    },
+    {
+     "cost": [
+      "Water"
+     ],
+     "name": "ウォーターショット",
+     "effect": "このポケモンについているエネルギーを1個選び、トラッシュする。",
+     "damage": 70
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-032",
+   "localId": "032",
+   "name": "ケルディオ",
+   "category": "Pokemon",
+   "rarity": "None",
+   "hp": 110,
+   "types": [
+    "Water"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "けとばす",
+     "damage": 20
+    },
+    {
+     "cost": [
+      "Water",
+      "Colorless"
+     ],
+     "name": "ラインフォース",
+     "effect": "自分のベンチポケモンの数×20ダメージ追加。",
+     "damage": "10+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-033",
+   "localId": "033",
+   "name": "かがやくゲッコウガ",
+   "category": "Pokemon",
+   "rarity": "Radiant Rare",
+   "hp": 130,
+   "types": [
+    "Water"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "かくしふだ",
+     "effect": "自分の番に、自分の手札からエネルギーを1枚トラッシュするなら、1回使える。自分の山札を2枚引く。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Water",
+      "Water",
+      "Colorless"
+     ],
+     "name": "げっこうしゅりけん",
+     "effect": "このポケモンについているエネルギーを2個トラッシュし、相手のポケモン2匹に、それぞれ90ダメージ。［ベンチは弱点・抵抗力を計算しない。］"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-034",
+   "localId": "034",
+   "name": "エレブー",
+   "category": "Pokemon",
+   "rarity": "None",
+   "hp": 80,
+   "types": [
+    "Lightning"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Lightning"
+     ],
+     "name": "でんじは",
+     "effect": "コインを1回投げオモテなら、相手のバトルポケモンをマヒにする。"
+    },
+    {
+     "cost": [
+      "Lightning",
+      "Colorless"
+     ],
+     "name": "ヘッドボルト",
+     "damage": 30
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-035",
+   "localId": "035",
+   "name": "エレキブル",
+   "category": "Pokemon",
+   "rarity": "None",
+   "hp": 140,
+   "types": [
+    "Lightning"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "エレブー",
+   "attacks": [
+    {
+     "cost": [
+      "Lightning"
+     ],
+     "name": "ばくえんボルト",
+     "effect": "自分のベンチの「ブーバーン」にダメカンがのっているなら、90ダメージ追加。",
+     "damage": "30+"
+    },
+    {
+     "cost": [
+      "Lightning",
+      "Lightning",
+      "Colorless"
+     ],
+     "name": "こうあつでんりゅう",
+     "effect": "相手のポケモン全員に、それぞれ50ダメージ。［ベンチは弱点・抵抗力を計算しない。］"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 3,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-036",
+   "localId": "036",
+   "name": "メリープ",
+   "category": "Pokemon",
+   "rarity": "None",
+   "hp": 60,
+   "types": [
+    "Lightning"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "うしろげり",
+     "damage": 10
+    },
+    {
+     "cost": [
+      "Lightning",
+      "Colorless"
+     ],
+     "name": "エレキボール",
+     "damage": 30
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-037",
+   "localId": "037",
+   "name": "モココ",
+   "category": "Pokemon",
+   "rarity": "None",
+   "hp": 90,
+   "types": [
+    "Lightning"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "メリープ",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "エレキダイナモ",
+     "effect": "自分の番に1回使える。自分のトラッシュから[雷]エネルギーを1枚選び、ベンチポケモンにつける。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Lightning",
+      "Lightning",
+      "Colorless"
+     ],
+     "name": "エレキボール",
+     "damage": 50
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-038",
+   "localId": "038",
+   "name": "ライコウV",
+   "category": "Pokemon",
+   "rarity": "Double rare",
+   "hp": 200,
+   "types": [
+    "Lightning"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "しゅんそく",
+     "effect": "このポケモンがバトル場にいるなら、自分の番に1回使える。自分の山札を1枚引く。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Lightning",
+      "Colorless"
+     ],
+     "name": "ライトニングロンド",
+     "effect": "おたがいのベンチポケモンの数×20ダメージ追加。",
+     "damage": "20+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-039",
+   "localId": "039",
+   "name": "かがやくデンヂムシ",
+   "category": "Pokemon",
+   "rarity": "Radiant Rare",
+   "hp": 90,
+   "types": [
+    "Lightning"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "ビリビリブロック",
+     "effect": "このポケモンがいるかぎり、おたがいのプレイヤーは、手札からエネルギーを「ポケモンV」につけるたび、そのポケモンにダメカンを2個のせる。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Lightning"
+     ],
+     "name": "ちょくげきだん",
+     "effect": "相手のポケモン1匹に、30ダメージ。［ベンチは弱点・抵抗力を計算しない。］"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-040",
+   "localId": "040",
+   "name": "ゼラオラV",
+   "category": "Pokemon",
+   "rarity": "Double rare",
+   "hp": 210,
+   "types": [
+    "Lightning"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Lightning",
+      "Colorless"
+     ],
+     "name": "ツメできりさく",
+     "damage": 50
+    },
+    {
+     "cost": [
+      "Lightning",
+      "Lightning",
+      "Colorless"
+     ],
+     "name": "サンダーボルト",
+     "effect": "次の自分の番、このポケモンはワザが使えない。",
+     "damage": 190
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-041",
+   "localId": "041",
+   "name": "ゼラオラVMAX",
+   "category": "Pokemon",
+   "rarity": "Triple Rare",
+   "hp": 320,
+   "types": [
+    "Lightning"
+   ],
+   "stage": "VMAX",
+   "evolveFrom": "ゼラオラV",
+   "attacks": [
+    {
+     "cost": [
+      "Lightning",
+      "Lightning"
+     ],
+     "name": "リアクトパルス",
+     "effect": "相手の場の特性を持つポケモンの数×60ダメージ。",
+     "damage": "60×"
+    },
+    {
+     "cost": [
+      "Lightning",
+      "Lightning",
+      "Colorless"
+     ],
+     "name": "ダイフィスト",
+     "effect": "このポケモンについているエネルギーを2個選び、トラッシュする。",
+     "damage": 240
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-042",
+   "localId": "042",
+   "name": "ゼラオラVSTAR",
+   "category": "Pokemon",
+   "rarity": "Triple Rare",
+   "hp": 270,
+   "types": [
+    "Lightning"
+   ],
+   "stage": "VSTAR",
+   "evolveFrom": "ゼラオラV",
+   "attacks": [
+    {
+     "cost": [
+      "Lightning",
+      "Lightning",
+      "Colorless"
+     ],
+     "name": "クラッシュビート",
+     "effect": "のぞむなら、場に出ているスタジアムをトラッシュする。",
+     "damage": 190
+    },
+    {
+     "cost": [
+      "Lightning",
+      "Lightning",
+      "Lightning",
+      "Colorless"
+     ],
+     "name": "いかずちスター",
+     "effect": "相手のポケモンを4回選び、選んだポケモン全員に、弱点・抵抗力を計算せず、選んだ回数×60ダメージ。（1匹を2回以上選べる。）［対戦中、自分はVSTARパワーを1回しか使えない。］"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 0,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-043",
+   "localId": "043",
+   "name": "エレズン",
+   "category": "Pokemon",
+   "rarity": "None",
+   "hp": 60,
+   "types": [
+    "Lightning"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "なきごえ",
+     "effect": "次の相手の番、このワザを受けたポケモンが使うワザのダメージは「-30」される。"
+    },
+    {
+     "cost": [
+      "Lightning"
+     ],
+     "name": "プチボルト",
+     "damage": 10
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-044",
+   "localId": "044",
+   "name": "ストリンダー",
+   "category": "Pokemon",
+   "rarity": "None",
+   "hp": 120,
+   "types": [
+    "Lightning"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "エレズン",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "マックスダウナー",
+     "effect": "自分の場のポケモン全員が「フュージョン」のポケモンなら、はたらく。このポケモンがいるかぎり、相手の場の「ポケモンVMAX」全員の最大HPは、それぞれ「30」小さくなる。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Lightning",
+      "Lightning",
+      "Colorless"
+     ],
+     "name": "ヘッドボルト",
+     "damage": 90
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-045",
+   "localId": "045",
+   "name": "レジエレキ",
+   "category": "Pokemon",
+   "rarity": "None",
+   "hp": 130,
+   "types": [
+    "Lightning"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "でんじソナー",
+     "effect": "自分のトラッシュからトレーナーズを1枚選び、相手に見せて、手札に加える。"
+    },
+    {
+     "cost": [
+      "Lightning",
+      "Lightning",
+      "Colorless"
+     ],
+     "name": "ターゲットボルト",
+     "effect": "このポケモンについている[L]エネルギーを2個トラッシュし、相手のベンチポケモン1匹に、120ダメージ。［ベンチは弱点・抵抗力を計算しない。］"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 3,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-046",
+   "localId": "046",
+   "name": "ゴース",
+   "category": "Pokemon",
+   "rarity": "None",
+   "hp": 40,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Psychic"
+     ],
+     "name": "ひっそりのせる",
+     "effect": "相手のバトルポケモンに、ダメカンを1個のせる。"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 0,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-047",
+   "localId": "047",
+   "name": "ゴースト",
+   "category": "Pokemon",
+   "rarity": "None",
+   "hp": 70,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "ゴース",
+   "attacks": [
+    {
+     "cost": [
+      "Psychic"
+     ],
+     "name": "のろいのしずく",
+     "effect": "ダメカン3個を、相手のポケモンに好きなようにのせる。"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-048",
+   "localId": "048",
+   "name": "ゲンガー",
+   "category": "Pokemon",
+   "rarity": "None",
+   "hp": 120,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Stage2",
+   "evolveFrom": "ゴースト",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "ならくのうらもん",
+     "effect": "このカードがトラッシュにあるなら、自分の番に1回使える。このカードをベンチに出す。その後、このポケモンにダメカンを3個のせる。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Psychic"
+     ],
+     "name": "スクリームサークル",
+     "effect": "相手のベンチポケモンの数×2個ぶんのダメカンを、相手のバトルポケモンにのせる。"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-049",
+   "localId": "049",
+   "name": "ガラル フリーザー",
+   "category": "Pokemon",
+   "rarity": "None",
+   "hp": 120,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "れいこくチャージ",
+     "effect": "自分の番に、このカードを手札からベンチに出したとき、1回使える。自分の手札から[超]エネルギーを2枚まで選び、このポケモンにつける。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Psychic",
+      "Psychic",
+      "Colorless"
+     ],
+     "name": "サイコレーザー",
+     "effect": "このポケモンについている[超]エネルギーをすべてトラッシュし、相手のポケモン1匹に、120ダメージ。［ベンチは弱点・抵抗力を計算しない。］"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-050",
+   "localId": "050",
+   "name": "ミュウツーV",
+   "category": "Pokemon",
+   "rarity": "Double rare",
+   "hp": 220,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Psychic",
+      "Colorless"
+     ],
+     "name": "ちょうねんりき",
+     "damage": 50
+    },
+    {
+     "cost": [
+      "Psychic",
+      "Psychic",
+      "Colorless"
+     ],
+     "name": "トランスブレイク",
+     "effect": "このポケモンについているエネルギーを1個選び、ベンチポケモンにつけ替える。",
+     "damage": 160
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-051",
+   "localId": "051",
+   "name": "ミュウツーVSTAR",
+   "category": "Pokemon",
+   "rarity": "Triple Rare",
+   "hp": 280,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "VSTAR",
+   "evolveFrom": "ミュウツーV",
+   "attacks": [
+    {
+     "cost": [
+      "Psychic",
+      "Colorless"
+     ],
+     "name": "サイコパージ",
+     "effect": "自分の場のポケモンについている[P]エネルギーを3枚までトラッシュし、その枚数×90ダメージ。",
+     "damage": "90×"
+    },
+    {
+     "cost": [
+      "Psychic",
+      "Colorless"
+     ],
+     "name": "スターレイド",
+     "effect": "相手の「ポケモンV」全員に、それぞれ120ダメージ。このワザのダメージは弱点・抵抗力を計算しない。［対戦中、自分はVSTARパワーを1回しか使えない。］"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-052",
+   "localId": "052",
+   "name": "ミュウ",
+   "category": "Pokemon",
+   "rarity": "None",
+   "hp": 60,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "ふしぎなしっぽ",
+     "effect": "このポケモンがバトル場にいるなら、自分の番に1回使える。自分の山札を上から6枚見る。その中からグッズを1枚選び、相手に見せて、手札に加える。残りのカードは山札にもどして切る。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Psychic",
+      "Colorless"
+     ],
+     "name": "サイコショット",
+     "damage": 30
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-053",
+   "localId": "053",
+   "name": "ミュウV",
+   "category": "Pokemon",
+   "rarity": "Double rare",
+   "hp": 180,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Psychic"
+     ],
+     "name": "エナジーミックス",
+     "effect": "自分の山札からエネルギーを1枚選び、自分の「フュージョン」のポケモンにつける。そして山札を切る。"
+    },
+    {
+     "cost": [
+      "Psychic",
+      "Colorless"
+     ],
+     "name": "サイコジャンプ",
+     "effect": "のぞむなら、このポケモンと、ついているすべてのカードを、自分の山札にもどして切る。",
+     "damage": 70
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 0,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-054",
+   "localId": "054",
+   "name": "ミュウVMAX",
+   "category": "Pokemon",
+   "rarity": "Triple Rare",
+   "hp": 310,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "VMAX",
+   "evolveFrom": "ミュウV",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "クロスフュージョン",
+     "effect": "自分のベンチの「フュージョン」のポケモンが持っているワザを1つ選び、このワザとして使う。"
+    },
+    {
+     "cost": [
+      "Psychic",
+      "Psychic"
+     ],
+     "name": "ダイミラクル",
+     "effect": "このワザのダメージは、相手のバトルポケモンにかかっている効果を計算しない。",
+     "damage": 130
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 0,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-055",
+   "localId": "055",
+   "name": "かがやくサーナイト",
+   "category": "Pokemon",
+   "rarity": "Radiant Rare",
+   "hp": 130,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "じあいのヴェール",
+     "effect": "このポケモンがいるかぎり、自分のポケモン全員が、相手の「ポケモンV」から受けるワザのダメージは「-20」される。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Psychic",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "サイコキネシス",
+     "effect": "相手のバトルポケモンについているエネルギーの数×20ダメージ追加。",
+     "damage": "70+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Metal",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-056",
+   "localId": "056",
+   "name": "ルナトーン",
+   "category": "Pokemon",
+   "rarity": "None",
+   "hp": 90,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Psychic"
+     ],
+     "name": "サイクルドロー",
+     "effect": "自分の手札を1枚トラッシュする。その後、自分の山札を3枚引く。"
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ムーンキネシス",
+     "effect": "このポケモンについている[P]エネルギーの数×30ダメージ追加。",
+     "damage": "30+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-057",
+   "localId": "057",
+   "name": "ヨマワル",
+   "category": "Pokemon",
+   "rarity": "None",
+   "hp": 60,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Psychic"
+     ],
+     "name": "まどわす",
+     "effect": "コインを1回投げオモテなら、相手のバトルポケモンをこんらんにする。",
+     "damage": 10
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-058",
+   "localId": "058",
+   "name": "サマヨール",
+   "category": "Pokemon",
+   "rarity": "None",
+   "hp": 90,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "ヨマワル",
+   "attacks": [
+    {
+     "cost": [
+      "Psychic"
+     ],
+     "name": "あんこく",
+     "effect": "相手のバトルポケモンをこんらんにする。",
+     "damage": 30
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-059",
+   "localId": "059",
+   "name": "ヨノワール",
+   "category": "Pokemon",
+   "rarity": "None",
+   "hp": 160,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Stage2",
+   "evolveFrom": "サマヨール",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "スペシャルトランス",
+     "effect": "自分の番に何回でも使える。自分の場のポケモンについている特殊エネルギーを1個選び、自分の別のポケモンにつけ替える。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Psychic",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ソウルイート",
+     "damage": 120
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 3,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-060",
+   "localId": "060",
+   "name": "デオキシス",
+   "category": "Pokemon",
+   "rarity": "None",
+   "hp": 120,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "フォトンブースト",
+     "effect": "このポケモンに「フュージョンエネルギー」がついているなら、80ダメージ追加。",
+     "damage": "80+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-061",
+   "localId": "061",
+   "name": "バケッチャ",
+   "category": "Pokemon",
+   "rarity": "None",
+   "hp": 60,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "かぼちゃのあな",
+     "effect": "自分の番に、このカードを手札からベンチに出したとき、1回使える。場に出ているスタジアムをトラッシュする。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ふむ",
+     "damage": 20
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-062",
+   "localId": "062",
+   "name": "パンプジン",
+   "category": "Pokemon",
+   "rarity": "None",
+   "hp": 120,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "バケッチャ",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ひゃっきやこう",
+     "effect": "自分の山札を上から6枚オモテにする。その中にある[超]ポケモンの数×60ダメージ。オモテにした[超]ポケモンは山札にもどして切る。残りのカードはトラッシュする。",
+     "damage": "60×"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-063",
+   "localId": "063",
+   "name": "ディアンシー",
+   "category": "Pokemon",
+   "rarity": "None",
+   "hp": 90,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "プリンセスカーテン",
+     "effect": "このポケモンがバトル場にいるかぎり、自分のベンチのたねポケモン全員は、相手が手札からサポートを出して使ったとき、その効果を受けない。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "スパイクドロー",
+     "effect": "自分の山札を2枚引く。",
+     "damage": 20
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Metal",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-064",
+   "localId": "064",
+   "name": "キュワワー",
+   "category": "Pokemon",
+   "rarity": "None",
+   "hp": 70,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "はなえらび",
+     "effect": "このポケモンがバトル場にいるなら、自分の番に1回使える。自分の山札を上から2枚見て、どちらか1枚を選び、手札に加える。残りのカードはロストゾーンに置く。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Psychic",
+      "Colorless"
+     ],
+     "name": "かいてんアタック",
+     "damage": 30
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Metal",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-065",
+   "localId": "065",
+   "name": "ブリムオンV",
+   "category": "Pokemon",
+   "rarity": "Double rare",
+   "hp": 200,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Psychic"
+     ],
+     "name": "ホロスコープ",
+     "effect": "自分の山札を上から3枚見て、その中からエネルギーを好きなだけ選び、このポケモンにつける。残りのカードは好きな順番に入れ替えて、山札の上にもどす。"
+    },
+    {
+     "cost": [
+      "Psychic",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "テレポートブレイク",
+     "effect": "このポケモンをベンチポケモンと入れ替える。",
+     "damage": 80
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-066",
+   "localId": "066",
+   "name": "ブリムオンVMAX",
+   "category": "Pokemon",
+   "rarity": "Triple Rare",
+   "hp": 320,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "VMAX",
+   "evolveFrom": "ブリムオンV",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "まじょのりょういき",
+     "effect": "自分の番に1回使える。自分の場のポケモンにのっているダメカンを2個まで選び、相手のバトルポケモンにのせ替える。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Psychic",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "キョダイテンバツ",
+     "effect": "相手のバトルポケモンをこんらんにする。",
+     "damage": 150
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-067",
+   "localId": "067",
+   "name": "ザシアンV",
+   "category": "Pokemon",
+   "rarity": "Double rare",
+   "hp": 220,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "けんのほうこう",
+     "effect": "自分の番に1回使えて、使ったなら、自分の番は終わる。自分の山札から[P]エネルギーを1枚選び、自分のポケモンにつける。そして山札を切る。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ストームスラッシュ",
+     "effect": "このポケモンについている[P]エネルギーの数×30ダメージ追加。",
+     "damage": "60+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Metal",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-068",
+   "localId": "068",
+   "name": "ラブトロスV",
+   "category": "Pokemon",
+   "rarity": "Double rare",
+   "hp": 210,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "あいのしゅごしん",
+     "effect": "このポケモンがいるかぎり、[P]エネルギーがついている自分のポケモン（「ラブトロスV」をのぞく）全員は、相手のポケモンから特性の効果を受けない。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Psychic",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ブロッサムテール",
+     "effect": "自分のトラッシュから基本エネルギーを2枚まで選び、ベンチポケモンに好きなようにつける。",
+     "damage": 100
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Metal",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-069",
+   "localId": "069",
+   "name": "ヒスイ ガーディ",
+   "category": "Pokemon",
+   "rarity": "None",
+   "hp": 70,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [],
+     "name": "こがす",
+     "effect": "相手のバトルポケモンをやけどにする。"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-070",
+   "localId": "070",
+   "name": "ヒスイ ウインディ",
+   "category": "Pokemon",
+   "rarity": "None",
+   "hp": 130,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "ヒスイ ガーディ",
+   "attacks": [
+    {
+     "cost": [],
+     "name": "はっぽうやぶれ",
+     "effect": "自分の手札が1枚もないなら、150ダメージ追加。",
+     "damage": "10+"
+    },
+    {
+     "cost": [
+      "Fighting",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "するどいキバ",
+     "damage": 100
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-071",
+   "localId": "071",
+   "name": "カイリキーV",
+   "category": "Pokemon",
+   "rarity": "Double rare",
+   "hp": 220,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Fighting",
+      "Colorless"
+     ],
+     "name": "リベンジバスター",
+     "effect": "自分のベンチポケモンにダメカンがのっているなら、50ダメージ追加。",
+     "damage": "50+"
+    },
+    {
+     "cost": [
+      "Fighting",
+      "Fighting",
+      "Colorless"
+     ],
+     "name": "ちきゅうなげ",
+     "damage": 140
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Psychic",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 3,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-072",
+   "localId": "072",
+   "name": "カイリキーVMAX",
+   "category": "Pokemon",
+   "rarity": "Triple Rare",
+   "hp": 330,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "VMAX",
+   "evolveFrom": "カイリキーV",
+   "attacks": [
+    {
+     "cost": [
+      "Fighting",
+      "Colorless"
+     ],
+     "name": "リベンジバスター",
+     "effect": "自分のベンチポケモンにダメカンがのっているなら、140ダメージ追加。",
+     "damage": "80+"
+    },
+    {
+     "cost": [
+      "Fighting",
+      "Fighting",
+      "Colorless"
+     ],
+     "name": "キョダイシンゲキ",
+     "effect": "次の自分の番、このポケモンは「キョダイシンゲキ」が使えない。",
+     "damage": 240
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Psychic",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 3,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-073",
+   "localId": "073",
+   "name": "ガラル サンダー",
+   "category": "Pokemon",
+   "rarity": "None",
+   "hp": 110,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "けんきゃくチャージ",
+     "effect": "自分の番に、このカードを手札からベンチに出したとき、1回使える。自分の手札から[闘]エネルギーを2枚まで選び、このポケモンにつける。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Fighting",
+      "Fighting",
+      "Colorless"
+     ],
+     "name": "ザッパーキック",
+     "effect": "のぞむなら、このポケモンについているエネルギーを、すべてトラッシュする。その場合、相手のバトルポケモンをマヒにする。",
+     "damage": 70
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Psychic",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 0,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-074",
+   "localId": "074",
+   "name": "ソルロック",
+   "category": "Pokemon",
+   "rarity": "None",
+   "hp": 90,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "サンエナジー",
+     "effect": "自分の番に1回使える。自分のトラッシュから[P]エネルギーを1枚選び、自分の「ルナトーン」につける。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Fighting",
+      "Colorless"
+     ],
+     "name": "かいてんアタック",
+     "damage": 50
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-075",
+   "localId": "075",
+   "name": "レジロック",
+   "category": "Pokemon",
+   "rarity": "None",
+   "hp": 130,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "レジゲート",
+     "effect": "自分の山札からたねポケモンを1枚選び、ベンチに出す。そして山札を切る。"
+    },
+    {
+     "cost": [
+      "Fighting",
+      "Fighting",
+      "Colorless"
+     ],
+     "name": "ギガインパクト",
+     "effect": "次の自分の番、このポケモンはワザが使えない。",
+     "damage": 140
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 3,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-076",
+   "localId": "076",
+   "name": "リオル",
+   "category": "Pokemon",
+   "rarity": "None",
+   "hp": 60,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Fighting",
+      "Fighting"
+     ],
+     "name": "けたぐり",
+     "damage": 50
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Psychic",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-077",
+   "localId": "077",
+   "name": "ルカリオ",
+   "category": "Pokemon",
+   "rarity": "None",
+   "hp": 120,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "リオル",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "たけるとうき",
+     "effect": "自分の番に1回使える。このポケモンにダメカンを2個のせる。その後、自分の山札から[F]エネルギーを1枚選び、このポケモンにつける。そして山札を切る。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Fighting",
+      "Fighting"
+     ],
+     "name": "れんぞくはどうだん",
+     "effect": "このポケモンについている[F]エネルギーをすべてトラッシュし、その枚数×60ダメージ追加。",
+     "damage": "10+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Psychic",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-078",
+   "localId": "078",
+   "name": "かがやくルチャブル",
+   "category": "Pokemon",
+   "rarity": "Radiant Rare",
+   "hp": 90,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "ビッグマッチ",
+     "effect": "このポケモンがベンチにいるかぎり、自分のポケモンが使うワザの、相手のバトル場の「ポケモンVMAX」へのダメージは「+30」される。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Fighting",
+      "Colorless"
+     ],
+     "name": "かいてんげり",
+     "damage": 50
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Psychic",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-079",
+   "localId": "079",
+   "name": "ガラル ファイヤー",
+   "category": "Pokemon",
+   "rarity": "None",
+   "hp": 120,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "じゃあくチャージ",
+     "effect": "自分の番に、このカードを手札からベンチに出したとき、1回使える。自分の手札から[悪]エネルギーを2枚まで選び、このポケモンにつける。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Darkness",
+      "Darkness",
+      "Colorless"
+     ],
+     "name": "もえあがるいかり",
+     "effect": "相手がすでにとったサイドの枚数×50ダメージ追加。",
+     "damage": "20+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-080",
+   "localId": "080",
+   "name": "ガラル ファイヤーV",
+   "category": "Pokemon",
+   "rarity": "Double rare",
+   "hp": 220,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "じゃえんのつばさ",
+     "effect": "自分の番に1回使える。自分のトラッシュから[悪]エネルギーを1枚選び、このポケモンにつける。この番、すでに別の「じゃえんのつばさ」を使っていたなら、この特性は使えない。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Darkness",
+      "Darkness",
+      "Colorless"
+     ],
+     "name": "オーラバーン",
+     "effect": "このポケモンにも30ダメージ。",
+     "damage": 190
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-081",
+   "localId": "081",
+   "name": "ポチエナ",
+   "category": "Pokemon",
+   "rarity": "None",
+   "hp": 60,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "かじる",
+     "damage": 10
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ちょっとつっこむ",
+     "effect": "このポケモンにも10ダメージ。",
+     "damage": 30
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-082",
+   "localId": "082",
+   "name": "グラエナ",
+   "category": "Pokemon",
+   "rarity": "None",
+   "hp": 110,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "ポチエナ",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "ハッスルバーク",
+     "effect": "相手の場に「ポケモンVMAX」がいるなら、このポケモンがワザを使うためのエネルギーは、[C]エネルギー3個ぶん少なくなる。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ワイルドタックル",
+     "effect": "このポケモンにも50ダメージ。",
+     "damage": 160
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-083",
+   "localId": "083",
+   "name": "アブソル",
+   "category": "Pokemon",
+   "rarity": "None",
+   "hp": 100,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Darkness"
+     ],
+     "name": "うずまくわざわい",
+     "effect": "相手のポケモン全員に、それぞれ10ダメージ。［ベンチは弱点・抵抗力を計算しない。］"
+    },
+    {
+     "cost": [
+      "Darkness",
+      "Colorless"
+     ],
+     "name": "ツメでえぐる",
+     "effect": "相手のバトルポケモンにダメカンがのっているなら、70ダメージ追加。",
+     "damage": "50+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-084",
+   "localId": "084",
+   "name": "ミカルゲ",
+   "category": "Pokemon",
+   "rarity": "None",
+   "hp": 60,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "のろいのことづけ",
+     "effect": "このポケモンが、相手のポケモンからワザのダメージを受けてきぜつしたとき、自分の山札から好きなカードを1枚選び、手札に加える。そして山札を切る。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Darkness",
+      "Darkness"
+     ],
+     "name": "ひとだまれんさ",
+     "effect": "自分のトラッシュにある「ミカルゲ」の枚数×60ダメージ追加。",
+     "damage": "10+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-085",
+   "localId": "085",
+   "name": "ドラピオンV",
+   "category": "Pokemon",
+   "rarity": "Double rare",
+   "hp": 210,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "ワイルドスタイル",
+     "effect": "相手の場の「いちげき」「れんげき」「フュージョン」のポケモンの数ぶん、このポケモンがワザを使うための[C]エネルギーは少なくなる。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ダイナミックテール",
+     "effect": "自分のポケモン1匹にも、60ダメージ。［ベンチは弱点・抵抗力を計算しない。］",
+     "damage": 190
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-086",
+   "localId": "086",
+   "name": "ヒスイ ダイケンキV",
+   "category": "Pokemon",
+   "rarity": "Double rare",
+   "hp": 220,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Darkness"
+     ],
+     "name": "つづらおとし",
+     "effect": "相手の場のポケモンについている「ポケモンのどうぐ」を2枚まで選び、トラッシュする。"
+    },
+    {
+     "cost": [
+      "Darkness",
+      "Darkness",
+      "Darkness"
+     ],
+     "name": "シャドースラッシュ",
+     "effect": "このポケモンについているエネルギーを1個選び、トラッシュする。",
+     "damage": 180
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-087",
+   "localId": "087",
+   "name": "ヒスイ ダイケンキVSTAR",
+   "category": "Pokemon",
+   "rarity": "Triple Rare",
+   "hp": 270,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "VSTAR",
+   "evolveFrom": "ヒスイ ダイケンキV",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "ザンゲツスター",
+     "effect": "自分の番に使える。相手のポケモン1匹に、ダメカンを4個のせる。［対戦中、自分はVSTARパワーを1回しか使えない。］"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Darkness",
+      "Darkness"
+     ],
+     "name": "むじひなやいば",
+     "effect": "相手のバトルポケモンにダメカンがのっているなら、110ダメージ追加。",
+     "damage": "110+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-088",
+   "localId": "088",
+   "name": "チョロネコ",
+   "category": "Pokemon",
+   "rarity": "None",
+   "hp": 60,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ふいをつく",
+     "effect": "コインを1回投げウラなら、このワザは失敗。",
+     "damage": 30
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-089",
+   "localId": "089",
+   "name": "レパルダス",
+   "category": "Pokemon",
+   "rarity": "None",
+   "hp": 100,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "チョロネコ",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "とりひき",
+     "effect": "自分の番に、自分の手札を1枚トラッシュするなら、1回使える。自分の山札を2枚引く。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "きりさく",
+     "damage": 60
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-090",
+   "localId": "090",
+   "name": "ゾロア",
+   "category": "Pokemon",
+   "rarity": "None",
+   "hp": 70,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "うしろげり",
+     "damage": 30
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-091",
+   "localId": "091",
+   "name": "ゾロアーク",
+   "category": "Pokemon",
+   "rarity": "None",
+   "hp": 120,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "ゾロア",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "げんえいへんげ",
+     "effect": "自分の番に1回使える。自分のトラッシュから1進化ポケモン（「ゾロアーク」をのぞく）を1枚選ぶ。その後、このポケモンと、ついているすべてのカードを、トラッシュし、このポケモンがいた場所に、選んだポケモンを出す。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ナイトバースト",
+     "damage": 70
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-092",
+   "localId": "092",
+   "name": "クスネ",
+   "category": "Pokemon",
+   "rarity": "None",
+   "hp": 60,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "うしろげり",
+     "damage": 10
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-093",
+   "localId": "093",
+   "name": "フォクスライ",
+   "category": "Pokemon",
+   "rarity": "None",
+   "hp": 100,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "クスネ",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "けむにまく",
+     "effect": "相手のサイドの残り枚数が2枚以下なら、はたらく。このポケモンがいるかぎり、自分のベンチの「ポケモンV」全員は、相手が手札からサポートを出して使ったとき、その効果を受けない。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Darkness",
+      "Darkness",
+      "Colorless"
+     ],
+     "name": "するどいキバ",
+     "damage": 110
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-094",
+   "localId": "094",
+   "name": "コイル",
+   "category": "Pokemon",
+   "rarity": "None",
+   "hp": 60,
+   "types": [
+    "Metal"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "マグネキャッチ",
+     "effect": "自分のトラッシュから[M]エネルギーを3枚まで選び、相手に見せて、山札にもどして切る。"
+    },
+    {
+     "cost": [
+      "Metal",
+      "Colorless"
+     ],
+     "name": "ボールアタック",
+     "damage": 30
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Grass",
+     "value": "-30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-095",
+   "localId": "095",
+   "name": "レアコイル",
+   "category": "Pokemon",
+   "rarity": "None",
+   "hp": 90,
+   "types": [
+    "Metal"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "コイル",
+   "attacks": [
+    {
+     "cost": [
+      "Metal",
+      "Colorless"
+     ],
+     "name": "はねかえす",
+     "effect": "相手のバトルポケモンをベンチポケモンと入れ替える。［バトル場に出すポケモンは相手が選ぶ。］",
+     "damage": 50
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Grass",
+     "value": "-30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-096",
+   "localId": "096",
+   "name": "ジバコイル",
+   "category": "Pokemon",
+   "rarity": "None",
+   "hp": 150,
+   "types": [
+    "Metal"
+   ],
+   "stage": "Stage2",
+   "evolveFrom": "レアコイル",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "ギガマグネット",
+     "effect": "自分の番に1回使える。自分の山札を上から6枚見て、その中から[M]エネルギーを好きなだけ選び、自分のポケモンに好きなようにつける。残りのカードは山札にもどして切る。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Metal",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "パワービーム",
+     "damage": 120
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Grass",
+     "value": "-30"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-097",
+   "localId": "097",
+   "name": "レジスチル",
+   "category": "Pokemon",
+   "rarity": "None",
+   "hp": 130,
+   "types": [
+    "Metal"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "レジゲート",
+     "effect": "自分の山札からたねポケモンを1枚選び、ベンチに出す。そして山札を切る。"
+    },
+    {
+     "cost": [
+      "Metal",
+      "Metal",
+      "Colorless"
+     ],
+     "name": "ヘビーボンバー 220-",
+     "effect": "相手のバトルポケモンのにげるためのエネルギーの数×50ダメージぶん、このワザのダメージは小さくなる。"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Grass",
+     "value": "-30"
+    }
+   ],
+   "retreat": 3,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-098",
+   "localId": "098",
+   "name": "ドーミラー",
+   "category": "Pokemon",
+   "rarity": "None",
+   "hp": 60,
+   "types": [
+    "Metal"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Metal",
+      "Colorless"
+     ],
+     "name": "ぶつかる",
+     "damage": 30
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Grass",
+     "value": "-30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-099",
+   "localId": "099",
+   "name": "ドータクン",
+   "category": "Pokemon",
+   "rarity": "None",
+   "hp": 110,
+   "types": [
+    "Metal"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "ドーミラー",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "メタルトランス",
+     "effect": "自分の番に何回でも使える。自分の場のポケモンについている[鋼]エネルギーを1個選び、自分の別のポケモンにつけ替える。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Metal",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "しねんのずつき",
+     "damage": 70
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Grass",
+     "value": "-30"
+    }
+   ],
+   "retreat": 3,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-100",
+   "localId": "100",
+   "name": "オリジンディアルガV",
+   "category": "Pokemon",
+   "rarity": "Double rare",
+   "hp": 220,
+   "types": [
+    "Metal"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "メタルコーティング",
+     "effect": "自分のトラッシュから[M]エネルギーを2枚まで選び、このポケモンにつける。"
+    },
+    {
+     "cost": [
+      "Metal",
+      "Metal",
+      "Metal",
+      "Colorless"
+     ],
+     "name": "じかんだんぜつ",
+     "damage": 180
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Grass",
+     "value": "-30"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-101",
+   "localId": "101",
+   "name": "オリジンディアルガVSTAR",
+   "category": "Pokemon",
+   "rarity": "Triple Rare",
+   "hp": 280,
+   "types": [
+    "Metal"
+   ],
+   "stage": "VSTAR",
+   "evolveFrom": "nullV",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "メタルブラスト",
+     "effect": "このポケモンについている[M]エネルギーの数×40ダメージ追加。",
+     "damage": "40+"
+    },
+    {
+     "cost": [
+      "Metal",
+      "Metal",
+      "Metal",
+      "Metal",
+      "Colorless"
+     ],
+     "name": "スタークロノス",
+     "effect": "この番が終わったら、もう1回自分の番を始める。［対戦中、自分はVSTARパワーを1回しか使えない。］",
+     "damage": 220
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Grass",
+     "value": "-30"
+    }
+   ],
+   "retreat": 3,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-102",
+   "localId": "102",
+   "name": "ゲノセクトV",
+   "category": "Pokemon",
+   "rarity": "Double rare",
+   "hp": 190,
+   "types": [
+    "Metal"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "フュージョンシステム",
+     "effect": "自分の番に1回使える。自分の手札の枚数が、自分の場の「フュージョン」のポケモンの数と同じ枚数になるように、山札を引く。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Metal",
+      "Metal",
+      "Colorless"
+     ],
+     "name": "テクノバスター",
+     "effect": "次の自分の番、このポケモンはワザが使えない。",
+     "damage": 210
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Grass",
+     "value": "-30"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-103",
+   "localId": "103",
+   "name": "ザマゼンタV",
+   "category": "Pokemon",
+   "rarity": "Double rare",
+   "hp": 220,
+   "types": [
+    "Metal"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "おうじゃのかまえ",
+     "effect": "自分の番に1回使えて、使ったなら、自分の番は終わる。自分の手札をすべてトラッシュし、山札を5枚引く。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Metal",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "リベンジバースト",
+     "effect": "相手がすでにとったサイドの枚数×30ダメージ追加。",
+     "damage": "120+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Grass",
+     "value": "-30"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-104",
+   "localId": "104",
+   "name": "チルタリス",
+   "category": "Pokemon",
+   "rarity": "None",
+   "hp": 90,
+   "types": [
+    "Dragon"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "チルット",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "いざなうしらべ",
+     "effect": "自分の番に1回使える。自分の山札からサポートを1枚選び、相手に見せる。残りの山札を切り、選んだカードを山札の上にもどす。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Water",
+      "Metal"
+     ],
+     "name": "かっくう",
+     "damage": 60
+    }
+   ],
+   "weaknesses": [],
+   "resistances": [],
+   "retreat": 0,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-105",
+   "localId": "105",
+   "name": "ラティアス",
+   "category": "Pokemon",
+   "rarity": "None",
+   "hp": 120,
+   "types": [
+    "Dragon"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "レッドアシスト",
+     "effect": "自分の番に1回使える。自分の手札から[超]エネルギーを1枚選び、自分の「ラティオス」につける。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Fire",
+      "Psychic",
+      "Colorless"
+     ],
+     "name": "ダイナバリア",
+     "effect": "次の相手の番、このポケモンは「ポケモンVMAX」からワザのダメージを受けない。",
+     "damage": 70
+    }
+   ],
+   "weaknesses": [],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-106",
+   "localId": "106",
+   "name": "ラティオス",
+   "category": "Pokemon",
+   "rarity": "None",
+   "hp": 130,
+   "types": [
+    "Dragon"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "ブルーアシスト",
+     "effect": "自分の番に1回使える。自分の手札から[超]エネルギーを1枚選び、自分の「ラティアス」につける。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Water",
+      "Water",
+      "Psychic",
+      "Colorless"
+     ],
+     "name": "ラスターパージ",
+     "effect": "このポケモンについているエネルギーを2個選び、トラッシュする。",
+     "damage": 210
+    }
+   ],
+   "weaknesses": [],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-107",
+   "localId": "107",
+   "name": "レックウザV",
+   "category": "Pokemon",
+   "rarity": "Double rare",
+   "hp": 210,
+   "types": [
+    "Dragon"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Lightning"
+     ],
+     "name": "りゅうのはどう",
+     "effect": "自分の山札を上から2枚トラッシュする。",
+     "damage": 40
+    },
+    {
+     "cost": [
+      "Fire",
+      "Lightning"
+     ],
+     "name": "スパイラルバースト",
+     "effect": "のぞむなら、このポケモンについている[炎]または[雷]タイプのどちらかの基本エネルギーを2枚までトラッシュし、その枚数×80ダメージ追加。",
+     "damage": "20+"
+    }
+   ],
+   "weaknesses": [],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-108",
+   "localId": "108",
+   "name": "レックウザVMAX",
+   "category": "Pokemon",
+   "rarity": "Triple Rare",
+   "hp": 320,
+   "types": [
+    "Dragon"
+   ],
+   "stage": "VMAX",
+   "evolveFrom": "レックウザV",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "そうくうのはどう",
+     "effect": "自分の番に1回使える。自分の手札をすべてトラッシュし、山札を3枚引く。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Fire",
+      "Lightning"
+     ],
+     "name": "ダイバースト",
+     "effect": "このポケモンについている[炎]または[雷]タイプのどちらかの基本エネルギーを好きなだけトラッシュし、その枚数×80ダメージ追加。",
+     "damage": "20+"
+    }
+   ],
+   "weaknesses": [],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-109",
+   "localId": "109",
+   "name": "ガブリアスV",
+   "category": "Pokemon",
+   "rarity": "Double rare",
+   "hp": 200,
+   "types": [
+    "Dragon"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Water",
+      "Fighting",
+      "Colorless"
+     ],
+     "name": "ドラゴンクロー",
+     "damage": 120
+    },
+    {
+     "cost": [
+      "Water",
+      "Fighting",
+      "Fighting",
+      "Colorless"
+     ],
+     "name": "ソニックストライク",
+     "effect": "このポケモンについているエネルギーを3個トラッシュし、相手のポケモン1匹に、220ダメージ。［ベンチは弱点・抵抗力を計算しない。］"
+    }
+   ],
+   "weaknesses": [],
+   "resistances": [],
+   "retreat": 0,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-110",
+   "localId": "110",
+   "name": "ギラティナV",
+   "category": "Pokemon",
+   "rarity": "Double rare",
+   "hp": 220,
+   "types": [
+    "Dragon"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "アビスシーク",
+     "effect": "自分の山札を上から4枚見て、その中からカードを2枚選び、手札に加える。残りのカードはロストゾーンに置く。"
+    },
+    {
+     "cost": [
+      "Grass",
+      "Psychic",
+      "Colorless"
+     ],
+     "name": "ひきさく",
+     "effect": "このワザのダメージは、相手のバトルポケモンにかかっている効果を計算しない。",
+     "damage": 160
+    }
+   ],
+   "weaknesses": [],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-111",
+   "localId": "111",
+   "name": "ギラティナVSTAR",
+   "category": "Pokemon",
+   "rarity": "Triple Rare",
+   "hp": 280,
+   "types": [
+    "Dragon"
+   ],
+   "stage": "VSTAR",
+   "evolveFrom": "ギラティナV",
+   "attacks": [
+    {
+     "cost": [
+      "Grass",
+      "Psychic",
+      "Colorless"
+     ],
+     "name": "ロストインパクト",
+     "effect": "自分の場のポケモンについているエネルギーを2個選び、ロストゾーンに置く。",
+     "damage": 280
+    },
+    {
+     "cost": [
+      "Grass",
+      "Psychic"
+     ],
+     "name": "スターレクイエム",
+     "effect": "このワザは、自分のロストゾーンにカードが10枚以上あるときにしか使えない。相手のバトルポケモンをきぜつさせる。［対戦中、自分はVSTARパワーを1回しか使えない。］"
+    }
+   ],
+   "weaknesses": [],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-112",
+   "localId": "112",
+   "name": "ヌメラ",
+   "category": "Pokemon",
+   "rarity": "None",
+   "hp": 60,
+   "types": [
+    "Dragon"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "たいあたり",
+     "damage": 10
+    },
+    {
+     "cost": [
+      "Water",
+      "Metal"
+     ],
+     "name": "とかす",
+     "damage": 30
+    }
+   ],
+   "weaknesses": [],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-113",
+   "localId": "113",
+   "name": "ヒスイ ヌメイル",
+   "category": "Pokemon",
+   "rarity": "None",
+   "hp": 90,
+   "types": [
+    "Dragon"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "ヌメラ",
+   "attacks": [
+    {
+     "cost": [],
+     "name": "こうちょく",
+     "effect": "次の相手の番、このポケモンが受けるワザのダメージは「-50」される。"
+    },
+    {
+     "cost": [
+      "Water",
+      "Metal"
+     ],
+     "name": "ひっぱたく",
+     "damage": 40
+    }
+   ],
+   "weaknesses": [],
+   "resistances": [],
+   "retreat": 3,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-114",
+   "localId": "114",
+   "name": "ヒスイ ヌメルゴン",
+   "category": "Pokemon",
+   "rarity": "None",
+   "hp": 160,
+   "types": [
+    "Dragon"
+   ],
+   "stage": "Stage2",
+   "evolveFrom": "ヒスイ ヌメイル",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "はがねのおやど",
+     "effect": "このポケモンがいるかぎり、[M]エネルギーがついている自分のたねポケモン全員は、相手の「ポケモンV」からワザのダメージを受けない。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Water",
+      "Metal",
+      "Colorless"
+     ],
+     "name": "ヘビーインパクト",
+     "damage": 140
+    }
+   ],
+   "weaknesses": [],
+   "resistances": [],
+   "retreat": 3,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-115",
+   "localId": "115",
+   "name": "かがやくムゲンダイナ",
+   "category": "Pokemon",
+   "rarity": "Radiant Rare",
+   "hp": 170,
+   "types": [
+    "Dragon"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "クライマックスゲート",
+     "effect": "自分の番に、このカードを手札からベンチに出したとき、1回使えて、使ったなら、自分の番は終わる。自分の山札から「ポケモンVMAX」を2枚まで選び、ベンチに出す。そして山札を切る。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Fire",
+      "Darkness",
+      "Colorless"
+     ],
+     "name": "パワービーム",
+     "damage": 200
+    }
+   ],
+   "weaknesses": [],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-116",
+   "localId": "116",
+   "name": "レジドラゴ",
+   "category": "Pokemon",
+   "rarity": "None",
+   "hp": 130,
+   "types": [
+    "Dragon"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "りゅうのひほう",
+     "effect": "このポケモンがバトル場にいるなら、自分の番に1回使える。自分の手札が4枚になるように、山札を引く。この番、すでに別の「りゅうのひほう」を使っていたなら、この特性は使えない。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Grass",
+      "Fire",
+      "Colorless"
+     ],
+     "name": "きょだいなキバ",
+     "damage": 160
+    }
+   ],
+   "weaknesses": [],
+   "resistances": [],
+   "retreat": 3,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-117",
+   "localId": "117",
+   "name": "メタモン",
+   "category": "Pokemon",
+   "rarity": "None",
+   "hp": 70,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "いきなりへんげ",
+     "effect": "このポケモンは、自分のトラッシュにあるたねポケモン（「ルールを持つポケモン」をのぞく）が持っているワザを、すべて使える。［ワザを使うためのエネルギーは必要。］"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-118",
+   "localId": "118",
+   "name": "ノコッチ",
+   "category": "Pokemon",
+   "rarity": "None",
+   "hp": 60,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "ふしぎなすあな",
+     "effect": "このポケモンがいるかぎり、おたがいの場の【無】ポケモン全員の弱点は、すべてなくなる。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ころがる",
+     "damage": 30
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-119",
+   "localId": "119",
+   "name": "ミルタンク",
+   "category": "Pokemon",
+   "rarity": "None",
+   "hp": 110,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "ミラクルボディ",
+     "effect": "このポケモンは、相手の「ポケモンV」からワザのダメージを受けない。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "けちらす",
+     "effect": "相手のベンチポケモンの数×20ダメージ追加。",
+     "damage": "10+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-120",
+   "localId": "120",
+   "name": "チルット",
+   "category": "Pokemon",
+   "rarity": "None",
+   "hp": 50,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "ふいをつく",
+     "effect": "コインを1回投げウラなら、このワザは失敗。",
+     "damage": 30
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-121",
+   "localId": "121",
+   "name": "ビッパ",
+   "category": "Pokemon",
+   "rarity": "None",
+   "hp": 60,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "へっちゃらがお",
+     "effect": "このポケモンは、ベンチにいるかぎり、ワザのダメージを受けない。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ひっさつまえば",
+     "effect": "コインを1回投げウラなら、このワザは失敗。",
+     "damage": 30
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-122",
+   "localId": "122",
+   "name": "ビーダル",
+   "category": "Pokemon",
+   "rarity": "None",
+   "hp": 120,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "ビッパ",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "はたらくまえば",
+     "effect": "自分の番に1回使える。自分の手札が5枚になるように、山札を引く。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "テールスマッシュ",
+     "effect": "コインを1回投げウラなら、このワザは失敗。",
+     "damage": 100
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-123",
+   "localId": "123",
+   "name": "レジギガス",
+   "category": "Pokemon",
+   "rarity": "None",
+   "hp": 150,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "こだいのえいち",
+     "effect": "自分の場に「レジロック」「レジアイス」「レジスチル」「レジエレキ」「レジドラゴ」がいるなら、自分の番に1回使える。自分のトラッシュからエネルギーを3枚まで選び、自分のポケモン1匹につける。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ギガントブレイク",
+     "effect": "相手のバトルポケモンが「ポケモンVMAX」なら、150ダメージ追加。",
+     "damage": "150+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 4,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-124",
+   "localId": "124",
+   "name": "レジギガスV",
+   "category": "Pokemon",
+   "rarity": "Double rare",
+   "hp": 240,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ぶちかます",
+     "damage": 50
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ふんぬのてっつい",
+     "effect": "このポケモンにのっているダメカンの数×10ダメージ追加。このポケモンをこんらんにする。",
+     "damage": "100+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 4,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-125",
+   "localId": "125",
+   "name": "レジギガスVSTAR",
+   "category": "Pokemon",
+   "rarity": "Triple Rare",
+   "hp": 300,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "VSTAR",
+   "evolveFrom": "レジギガスV",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "スターガーディアン",
+     "effect": "相手のサイドの残り枚数が1枚なら、自分の番に使える。相手のベンチポケモンを1匹選び、そのポケモンと、ついているすべてのカードを、トラッシュする。［対戦中、自分はVSTARパワーを1回しか使えない。］"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ギガインパクト",
+     "effect": "次の自分の番、このポケモンはワザが使えない。",
+     "damage": 230
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 4,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-126",
+   "localId": "126",
+   "name": "アルセウスV",
+   "category": "Pokemon",
+   "rarity": "Double rare",
+   "hp": 220,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "トリニティチャージ",
+     "effect": "自分の山札から基本エネルギーを3枚まで選び、自分の「ポケモンV」に好きなようにつける。そして山札を切る。"
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "パワーエッジ",
+     "damage": 130
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-127",
+   "localId": "127",
+   "name": "アルセウスVSTAR",
+   "category": "Pokemon",
+   "rarity": "Triple Rare",
+   "hp": 280,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "VSTAR",
+   "evolveFrom": "アルセウスV",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "スターバース",
+     "effect": "自分の番に使える。自分の山札から好きなカードを2枚まで選び、手札に加える。そして山札を切る。［対戦中、自分はVSTARパワーを1回しか使えない。］"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "トリニティノヴァ",
+     "effect": "自分の山札から基本エネルギーを3枚まで選び、自分の「ポケモンV」に好きなようにつける。そして山札を切る。",
+     "damage": 200
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-128",
+   "localId": "128",
+   "name": "ヒスイ ゾロアークV",
+   "category": "Pokemon",
+   "rarity": "Double rare",
+   "hp": 210,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [],
+     "name": "うつろがえり",
+     "effect": "のぞむなら、このポケモンをベンチポケモンと入れ替える。",
+     "damage": 30
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "シャドーサイクロン",
+     "effect": "このポケモンについているエネルギーを1個選び、ベンチポケモンにつけ替える。",
+     "damage": 130
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-129",
+   "localId": "129",
+   "name": "ヒスイ ゾロアークVSTAR",
+   "category": "Pokemon",
+   "rarity": "Triple Rare",
+   "hp": 270,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "VSTAR",
+   "evolveFrom": "ヒスイ ゾロアークV",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "ファントムスター",
+     "effect": "自分の番に使える。自分の手札をすべてトラッシュし、山札を7枚引く。［対戦中、自分はVSTARパワーを1回しか使えない。］"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "のろいをきざむ",
+     "effect": "自分の場のダメカンがのっているポケモンの数×50ダメージ。",
+     "damage": "50×"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-130",
+   "localId": "130",
+   "name": "ヤレユータンV",
+   "category": "Pokemon",
+   "rarity": "Double rare",
+   "hp": 210,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "おとりよせ",
+     "effect": "このポケモンがバトル場にいるなら、自分の番に1回使える。自分の山札から「ポケモンのどうぐ」を2枚まで選び、相手に見せて、手札に加える。そして山札を切る。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "サイコキネシス",
+     "effect": "相手のバトルポケモンについているエネルギーの数×50ダメージ追加。",
+     "damage": "30+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-131",
+   "localId": "131",
+   "name": "アヤシシV",
+   "category": "Pokemon",
+   "rarity": "Double rare",
+   "hp": 220,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "フロンティアロード",
+     "effect": "自分の番に、このポケモンがベンチからバトル場に出たとき、1回使える。自分の場のポケモンについているエネルギーを好きなだけ選び、このポケモンにつけ替える。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "バリアーラッシュ",
+     "effect": "このポケモンについているエネルギーの数×40ダメージ。",
+     "damage": "40×"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-132",
+   "localId": "132",
+   "name": "うねりの扇",
+   "category": "Trainer",
+   "rarity": "None",
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "相手の場のポケモンについている特殊エネルギーを1個選び、相手の山札の下にもどす。",
+   "trainerType": "Item",
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-133",
+   "localId": "133",
+   "name": "ガッツのつるはし",
+   "category": "Trainer",
+   "rarity": "None",
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分の山札を上から1枚オモテにして、そのカードが[F]エネルギーなら、自分のベンチポケモンにつける。[F]エネルギーでないなら、相手に見せて、手札に加える。",
+   "trainerType": "Item",
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-134",
+   "localId": "134",
+   "name": "霧の水晶",
+   "category": "Trainer",
+   "rarity": "None",
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分の山札から[超]タイプのたねポケモンまたは[超]エネルギーを1枚選び、相手に見せて、手札に加える。そして山札を切る。",
+   "trainerType": "Item",
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-135",
+   "localId": "135",
+   "name": "ダークパッチ",
+   "category": "Trainer",
+   "rarity": "None",
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分のトラッシュから「基本[悪]エネルギー」を1枚選び、ベンチの[悪]ポケモンにつける。",
+   "trainerType": "Item",
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-136",
+   "localId": "136",
+   "name": "ダメージポンプ",
+   "category": "Trainer",
+   "rarity": "None",
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分の場のポケモン1匹にのっているダメカンを2個まで選び、自分の別のポケモンに好きなようにのせ替える。",
+   "trainerType": "Item",
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-137",
+   "localId": "137",
+   "name": "トレッキングシューズ",
+   "category": "Trainer",
+   "rarity": "None",
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分の山札を上から1枚見て、そのカードを手札に加える。または、そのカードをトラッシュし、自分の山札を1枚引く。",
+   "trainerType": "Item",
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-138",
+   "localId": "138",
+   "name": "ハイパーボール",
+   "category": "Trainer",
+   "rarity": "None",
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "このカードは、自分の手札を2枚トラッシュしなければ使えない。自分の山札からポケモンを1枚選び、相手に見せてから、手札に加える。そして山札を切る。",
+   "trainerType": "Item",
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-139",
+   "localId": "139",
+   "name": "パワータブレット",
+   "category": "Trainer",
+   "rarity": "None",
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "この番、自分の「フュージョン」のポケモンが使うワザの、相手のバトルポケモンへのダメージは「+30」される。",
+   "trainerType": "Item",
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-140",
+   "localId": "140",
+   "name": "ヒスイのヘビーボール",
+   "category": "Trainer",
+   "rarity": "None",
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "ウラになっている自分のサイドのオモテをすべて見る。その中からたねポケモンを1枚選び、相手に見せて、この「ヒスイのヘビーボール」と入れ替えて、手札に加える。見たサイドや入れ替えたカードはすべてウラにして切り、サイドとして置く。",
+   "trainerType": "Item",
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-141",
+   "localId": "141",
+   "name": "ミラージュゲート",
+   "category": "Trainer",
+   "rarity": "None",
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "このカードは、自分のロストゾーンにカードが7枚以上あるときにしか使えない。 自分の山札から、それぞれちがうタイプの基本エネルギーを2枚まで選び、自分のポケモンに好きなようにつける。そして山札を切る。",
+   "trainerType": "Item",
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-142",
+   "localId": "142",
+   "name": "レスキューキャリー",
+   "category": "Trainer",
+   "rarity": "None",
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分のトラッシュからHPが「90」以下のポケモンを2枚まで選び、相手に見せて、手札に加える。",
+   "trainerType": "Item",
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-143",
+   "localId": "143",
+   "name": "レベルボール",
+   "category": "Trainer",
+   "rarity": "None",
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分の山札から、HPが「90」以下のポケモンを1枚選び、相手に見せてから、手札に加える。そして山札を切る。",
+   "trainerType": "Item",
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-144",
+   "localId": "144",
+   "name": "ロストスイーパー",
+   "category": "Trainer",
+   "rarity": "None",
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "このカードは、自分の手札を1枚、ロストゾーンに置かなければ使えない。おたがいの場のポケモンについている「ポケモンのどうぐ」と場に出ている「スタジアム」の中から1枚選び、ロストゾーンに置く。",
+   "trainerType": "Item",
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-145",
+   "localId": "145",
+   "name": "こだわりベルト",
+   "category": "Trainer",
+   "rarity": "None",
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "このカードをつけているポケモンが使うワザの、相手のバトル場の「ポケモンV」へのダメージは「+30」される。",
+   "trainerType": "Tool",
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-146",
+   "localId": "146",
+   "name": "空の封印石",
+   "category": "Trainer",
+   "rarity": "None",
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "このカードをつけている「ポケモンV」は、このVSTARパワーを使える。特性スターオーダー自分の番に使える。この番、自分のたねポケモンの「ポケモンV」が使うワザのダメージで、相手のバトル場の「ポケモンVSTAR・VMAX」がきぜつしたなら、サイドを1枚多くとる。［対戦中、自分はVSTARパワーを1回しか使えない。］",
+   "trainerType": "Tool",
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-147",
+   "localId": "147",
+   "name": "葉隠れポンチョ",
+   "category": "Trainer",
+   "rarity": "None",
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "このカードをつけている「ポケモンVSTAR・VMAX」は、相手が手札からサポートを出して使ったとき、その効果を受けない。",
+   "trainerType": "Tool",
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-148",
+   "localId": "148",
+   "name": "アクロマの実験",
+   "category": "Trainer",
+   "rarity": "None",
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分の山札を上から5枚見て、その中からカードを3枚選び、手札に加える。残りのカードはロストゾーンに置く。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-149",
+   "localId": "149",
+   "name": "カイ",
+   "category": "Trainer",
+   "rarity": "None",
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分の山札から[W]ポケモンとグッズをそれぞれ1枚ずつ選び、相手に見せて、手札に加える。そして山札を切る。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-150",
+   "localId": "150",
+   "name": "カミツレのきらめき",
+   "category": "Trainer",
+   "rarity": "None",
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分の「フュージョン」のポケモンを2匹まで選び、山札から「フュージョンエネルギー」を1枚ずつつける。そして山札を切る。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-151",
+   "localId": "151",
+   "name": "キバナ",
+   "category": "Trainer",
+   "rarity": "None",
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "このカードは、前の相手の番に、自分のポケモンがきぜつしていなければ使えない。自分のトラッシュから基本エネルギーを1枚選び、自分のポケモンにつける。その後、自分の山札から好きなカードを1枚選び、手札に加える。そして山札を切る。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-152",
+   "localId": "152",
+   "name": "ザクロ",
+   "category": "Trainer",
+   "rarity": "None",
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "この番、自分の[F]ポケモンが使うワザの、相手のバトルポケモンへのダメージは「+30」される。自分の番に、自分の手札（「ザクロ」をのぞく）を2枚トラッシュするなら、この「ザクロ」を自分のトラッシュから、相手に見せて、手札に加える。（この効果は、自分の番に使えるサポートの枚数にふくまない。）",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-153",
+   "localId": "153",
+   "name": "シロナの覇気",
+   "category": "Trainer",
+   "rarity": "None",
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分の手札が5枚になるように、山札を引く。前の相手の番に、自分のポケモンがきぜつしていたなら、8枚になるように引く。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-154",
+   "localId": "154",
+   "name": "シンオウの仲間たち",
+   "category": "Trainer",
+   "rarity": "None",
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分の山札を3枚引く。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-155",
+   "localId": "155",
+   "name": "セキ",
+   "category": "Trainer",
+   "rarity": "None",
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "このカードは、自分の手札から[M]エネルギーを2枚トラッシュしなければ使えない。自分の山札から好きなカードを2枚まで選び、手札に加える。そして山札を切る。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-156",
+   "localId": "156",
+   "name": "チェレンの気くばり",
+   "category": "Trainer",
+   "rarity": "None",
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "ダメカンがのっている自分の[C]ポケモンを1匹選び、そのポケモンと、ついているすべてのカードを、手札にもどす。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-157",
+   "localId": "157",
+   "name": "ツツジ",
+   "category": "Trainer",
+   "rarity": "None",
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "このカードは、相手のサイドの残り枚数が3枚以下のときにしか使えない。おたがいのプレイヤーは、それぞれ手札をすべて山札にもどして切る。その後、自分は6枚、相手は2枚、山札を引く。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-158",
+   "localId": "158",
+   "name": "ナタネの活気",
+   "category": "Trainer",
+   "rarity": "None",
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分の山札を2枚引く。その後、自分の手札から[G]エネルギーを2枚まで選び、ベンチポケモン1匹につける。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-159",
+   "localId": "159",
+   "name": "博士の研究",
+   "category": "Trainer",
+   "rarity": "None",
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分の手札をすべてトラッシュし、山札を7枚引く。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-160",
+   "localId": "160",
+   "name": "ヒスイの仲間たち",
+   "category": "Trainer",
+   "rarity": "None",
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分の山札を3枚引く。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-161",
+   "localId": "161",
+   "name": "ボスの指令",
+   "category": "Trainer",
+   "rarity": "None",
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "相手のベンチポケモンを1匹選び、バトルポケモンと入れ替える。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-162",
+   "localId": "162",
+   "name": "メロン",
+   "category": "Trainer",
+   "rarity": "None",
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分のトラッシュから[水]エネルギーを1枚選び、自分の「ポケモンV」につける。その後、自分の山札を3枚引く。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-163",
+   "localId": "163",
+   "name": "モミ",
+   "category": "Trainer",
+   "rarity": "None",
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分の進化ポケモン全員のHPを、すべて回復する。その後、回復したポケモンについているエネルギーを、すべてトラッシュする。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-164",
+   "localId": "164",
+   "name": "嵐の山脈",
+   "category": "Trainer",
+   "rarity": "None",
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "おたがいのプレイヤーは、自分の番ごとに1回、自分の山札から[雷]または[竜]タイプのポケモンを1枚選び、ベンチに出してよい。そして山札を切る。",
+   "trainerType": "Stadium",
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-165",
+   "localId": "165",
+   "name": "頂への雪道",
+   "category": "Trainer",
+   "rarity": "None",
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "おたがいの場の「ルールを持つポケモン」の特性は、すべてなくなる。",
+   "trainerType": "Stadium",
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-166",
+   "localId": "166",
+   "name": "大口の沼",
+   "category": "Trainer",
+   "rarity": "None",
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "おたがいのプレイヤーは、それぞれ、手札からたねポケモンをベンチに出すたび、そのポケモンにダメカンを2個のせる。",
+   "trainerType": "Stadium",
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-167",
+   "localId": "167",
+   "name": "崩れたスタジアム",
+   "category": "Trainer",
+   "rarity": "None",
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "おたがいのプレイヤーがベンチに出せるポケモンの数は、4匹になる。［ベンチの数を変更する効果は、少ない数が優先される。］（このカードが場に出たとき、ベンチが5匹以上いるプレイヤーは、4匹になるまでトラッシュする。トラッシュするのは、このカードの持ち主から。）",
+   "trainerType": "Stadium",
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-168",
+   "localId": "168",
+   "name": "コトブキムラ",
+   "category": "Trainer",
+   "rarity": "None",
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "おたがいのプレイヤーは、自分の番ごとに1回、自分の手札をすべて山札にもどして切ってよい。その場合、自分の山札を5枚引く。この効果を使ったなら、自分の番は終わる。",
+   "trainerType": "Stadium",
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-169",
+   "localId": "169",
+   "name": "シンオウ神殿",
+   "category": "Trainer",
+   "rarity": "None",
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "おたがいの場のポケモンについている特殊エネルギーの効果はすべてなくなり、[C]エネルギー1個ぶんとしてはたらく。",
+   "trainerType": "Stadium",
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-170",
+   "localId": "170",
+   "name": "マグマの滝壺",
+   "category": "Trainer",
+   "rarity": "None",
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "おたがいのプレイヤーは、自分の番ごとに1回、自分のトラッシュから[R]エネルギーを1枚選び、自分のベンチの[R]ポケモンにつけてよい。その場合、つけたポケモンにダメカンを2個のせる。",
+   "trainerType": "Stadium",
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-171",
+   "localId": "171",
+   "name": "ダブルターボエネルギー",
+   "category": "Energy",
+   "rarity": "None",
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "このカードは、ポケモンについているかぎり、[C]エネルギー2個ぶんとしてはたらく。このカードをつけているポケモンが使うワザの、相手のポケモンへのダメージは「-20」される。",
+   "energyType": "Special",
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-172",
+   "localId": "172",
+   "name": "フュージョンエネルギー",
+   "category": "Energy",
+   "rarity": "None",
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "このカードは「フュージョン」のポケモンにしかつけられず、「フュージョン」のポケモン以外についているなら、トラッシュする。このカードは、ポケモンについているかぎり、すべてのタイプのエネルギー1個ぶんとしてはたらき、このカードをつけているポケモンは、相手のポケモンから特性の効果を受けない。",
+   "energyType": "Special",
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-173",
+   "localId": "173",
+   "name": "ヒスイ ビリリダマ",
+   "category": "Pokemon",
+   "rarity": "Illustration rare",
+   "hp": 50,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [],
+     "name": "ごきげんチャージ",
+     "effect": "このワザは、後攻プレイヤーの最初の番にだけ使える。自分のベンチポケモンを2匹まで選び、山札から基本エネルギーを1枚ずつつける。そして山札を切る。"
+    },
+    {
+     "cost": [
+      "Grass"
+     ],
+     "name": "ぶつかる",
+     "damage": 10
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-174",
+   "localId": "174",
+   "name": "コロトック",
+   "category": "Pokemon",
+   "rarity": "Illustration rare",
+   "hp": 90,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "コロボーシ",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "みなぎるせんりつ",
+     "effect": "このポケモンがいるかぎり、自分の場の[G]ポケモン（「コロトック」をのぞく）全員の最大HPは、それぞれ「40」大きくなる。この効果は、この特性を持つポケモンが何匹いても、重ならない。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Grass",
+      "Colorless"
+     ],
+     "name": "きりさく",
+     "damage": 50
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-175",
+   "localId": "175",
+   "name": "ブーバーン",
+   "category": "Pokemon",
+   "rarity": "Illustration rare",
+   "hp": 140,
+   "types": [
+    "Fire"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "ブーバー",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "メガトンパンチ",
+     "damage": 50
+    },
+    {
+     "cost": [
+      "Fire",
+      "Fire",
+      "Colorless"
+     ],
+     "name": "ボルトプロージョン",
+     "effect": "自分のベンチに「エレキブル」がいるなら、120ダメージ追加。",
+     "damage": "120+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Water",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 3,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-176",
+   "localId": "176",
+   "name": "オドリドリ",
+   "category": "Pokemon",
+   "rarity": "Illustration rare",
+   "hp": 90,
+   "types": [
+    "Fire"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "ねっけつレッスン",
+     "effect": "このポケモンがいるかぎり、自分の「フュージョン」のポケモン全員が、相手のポケモンから受けるワザのダメージは「-20」される。この効果は、この特性を持つポケモンが何匹いても、重ならない。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Fire",
+      "Colorless"
+     ],
+     "name": "じょうねつのしずく",
+     "effect": "ダメカン5個を、相手のポケモンに好きなようにのせる。"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Water",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-177",
+   "localId": "177",
+   "name": "ラプラス",
+   "category": "Pokemon",
+   "rarity": "Illustration rare",
+   "hp": 130,
+   "types": [
+    "Water"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Water",
+      "Water",
+      "Colorless"
+     ],
+     "name": "レイジングフリーズ",
+     "effect": "前の相手の番に、ワザのダメージで、自分のポケモンがきぜつしていたなら、相手のバトルポケモンをマヒにする。",
+     "damage": 110
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-178",
+   "localId": "178",
+   "name": "マナフィ",
+   "category": "Pokemon",
+   "rarity": "Illustration rare",
+   "hp": 70,
+   "types": [
+    "Water"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "なみのヴェール",
+     "effect": "このポケモンがいるかぎり、自分のベンチポケモン全員は、相手のワザのダメージを受けない。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Water"
+     ],
+     "name": "みずかけ",
+     "damage": 20
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-179",
+   "localId": "179",
+   "name": "ケルディオ",
+   "category": "Pokemon",
+   "rarity": "Illustration rare",
+   "hp": 110,
+   "types": [
+    "Water"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "けとばす",
+     "damage": 20
+    },
+    {
+     "cost": [
+      "Water",
+      "Colorless"
+     ],
+     "name": "ラインフォース",
+     "effect": "自分のベンチポケモンの数×20ダメージ追加。",
+     "damage": "10+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-180",
+   "localId": "180",
+   "name": "エレキブル",
+   "category": "Pokemon",
+   "rarity": "Illustration rare",
+   "hp": 140,
+   "types": [
+    "Lightning"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "エレブー",
+   "attacks": [
+    {
+     "cost": [
+      "Lightning"
+     ],
+     "name": "ばくえんボルト",
+     "effect": "自分のベンチの「ブーバーン」にダメカンがのっているなら、90ダメージ追加。",
+     "damage": "30+"
+    },
+    {
+     "cost": [
+      "Lightning",
+      "Lightning",
+      "Colorless"
+     ],
+     "name": "こうあつでんりゅう",
+     "effect": "相手のポケモン全員に、それぞれ50ダメージ。［ベンチは弱点・抵抗力を計算しない。］"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 3,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-181",
+   "localId": "181",
+   "name": "ストリンダー",
+   "category": "Pokemon",
+   "rarity": "Illustration rare",
+   "hp": 120,
+   "types": [
+    "Lightning"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "エレズン",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "マックスダウナー",
+     "effect": "自分の場のポケモン全員が「フュージョン」のポケモンなら、はたらく。このポケモンがいるかぎり、相手の場の「ポケモンVMAX」全員の最大HPは、それぞれ「30」小さくなる。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Lightning",
+      "Lightning",
+      "Colorless"
+     ],
+     "name": "ヘッドボルト",
+     "damage": 90
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-182",
+   "localId": "182",
+   "name": "ガラル フリーザー",
+   "category": "Pokemon",
+   "rarity": "Illustration rare",
+   "hp": 120,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "れいこくチャージ",
+     "effect": "自分の番に、このカードを手札からベンチに出したとき、1回使える。自分の手札から[超]エネルギーを2枚まで選び、このポケモンにつける。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Psychic",
+      "Psychic",
+      "Colorless"
+     ],
+     "name": "サイコレーザー",
+     "effect": "このポケモンについている[超]エネルギーをすべてトラッシュし、相手のポケモン1匹に、120ダメージ。［ベンチは弱点・抵抗力を計算しない。］"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-183",
+   "localId": "183",
+   "name": "ミュウ",
+   "category": "Pokemon",
+   "rarity": "Illustration rare",
+   "hp": 60,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "ふしぎなしっぽ",
+     "effect": "このポケモンがバトル場にいるなら、自分の番に1回使える。自分の山札を上から6枚見る。その中からグッズを1枚選び、相手に見せて、手札に加える。残りのカードは山札にもどして切る。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Psychic",
+      "Colorless"
+     ],
+     "name": "サイコショット",
+     "damage": 30
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-184",
+   "localId": "184",
+   "name": "ルナトーン",
+   "category": "Pokemon",
+   "rarity": "Illustration rare",
+   "hp": 90,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Psychic"
+     ],
+     "name": "サイクルドロー",
+     "effect": "自分の手札を1枚トラッシュする。その後、自分の山札を3枚引く。"
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ムーンキネシス",
+     "effect": "このポケモンについている[P]エネルギーの数×30ダメージ追加。",
+     "damage": "30+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-185",
+   "localId": "185",
+   "name": "デオキシス",
+   "category": "Pokemon",
+   "rarity": "Illustration rare",
+   "hp": 120,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "フォトンブースト",
+     "effect": "このポケモンに「フュージョンエネルギー」がついているなら、80ダメージ追加。",
+     "damage": "80+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-186",
+   "localId": "186",
+   "name": "ディアンシー",
+   "category": "Pokemon",
+   "rarity": "Illustration rare",
+   "hp": 90,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "プリンセスカーテン",
+     "effect": "このポケモンがバトル場にいるかぎり、自分のベンチのたねポケモン全員は、相手が手札からサポートを出して使ったとき、その効果を受けない。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "スパイクドロー",
+     "effect": "自分の山札を2枚引く。",
+     "damage": 20
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Metal",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-187",
+   "localId": "187",
+   "name": "キュワワー",
+   "category": "Pokemon",
+   "rarity": "Illustration rare",
+   "hp": 70,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "はなえらび",
+     "effect": "このポケモンがバトル場にいるなら、自分の番に1回使える。自分の山札を上から2枚見て、どちらか1枚を選び、手札に加える。残りのカードはロストゾーンに置く。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Psychic",
+      "Colorless"
+     ],
+     "name": "かいてんアタック",
+     "damage": 30
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Metal",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-188",
+   "localId": "188",
+   "name": "ガラル サンダー",
+   "category": "Pokemon",
+   "rarity": "Illustration rare",
+   "hp": 110,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "けんきゃくチャージ",
+     "effect": "自分の番に、このカードを手札からベンチに出したとき、1回使える。自分の手札から[闘]エネルギーを2枚まで選び、このポケモンにつける。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Fighting",
+      "Fighting",
+      "Colorless"
+     ],
+     "name": "ザッパーキック",
+     "effect": "のぞむなら、このポケモンについているエネルギーを、すべてトラッシュする。その場合、相手のバトルポケモンをマヒにする。",
+     "damage": 70
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Psychic",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 0,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-189",
+   "localId": "189",
+   "name": "ソルロック",
+   "category": "Pokemon",
+   "rarity": "Illustration rare",
+   "hp": 90,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "サンエナジー",
+     "effect": "自分の番に1回使える。自分のトラッシュから[P]エネルギーを1枚選び、自分の「ルナトーン」につける。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Fighting",
+      "Colorless"
+     ],
+     "name": "かいてんアタック",
+     "damage": 50
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-190",
+   "localId": "190",
+   "name": "ガラル ファイヤー",
+   "category": "Pokemon",
+   "rarity": "Illustration rare",
+   "hp": 120,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "じゃあくチャージ",
+     "effect": "自分の番に、このカードを手札からベンチに出したとき、1回使える。自分の手札から[悪]エネルギーを2枚まで選び、このポケモンにつける。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Darkness",
+      "Darkness",
+      "Colorless"
+     ],
+     "name": "もえあがるいかり",
+     "effect": "相手がすでにとったサイドの枚数×50ダメージ追加。",
+     "damage": "20+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-191",
+   "localId": "191",
+   "name": "アブソル",
+   "category": "Pokemon",
+   "rarity": "Illustration rare",
+   "hp": 100,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Darkness"
+     ],
+     "name": "うずまくわざわい",
+     "effect": "相手のポケモン全員に、それぞれ10ダメージ。［ベンチは弱点・抵抗力を計算しない。］"
+    },
+    {
+     "cost": [
+      "Darkness",
+      "Colorless"
+     ],
+     "name": "ツメでえぐる",
+     "effect": "相手のバトルポケモンにダメカンがのっているなら、70ダメージ追加。",
+     "damage": "50+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-192",
+   "localId": "192",
+   "name": "フォクスライ",
+   "category": "Pokemon",
+   "rarity": "Illustration rare",
+   "hp": 100,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "クスネ",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "けむにまく",
+     "effect": "相手のサイドの残り枚数が2枚以下なら、はたらく。このポケモンがいるかぎり、自分のベンチの「ポケモンV」全員は、相手が手札からサポートを出して使ったとき、その効果を受けない。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Darkness",
+      "Darkness",
+      "Colorless"
+     ],
+     "name": "するどいキバ",
+     "damage": 110
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-193",
+   "localId": "193",
+   "name": "ジバコイル",
+   "category": "Pokemon",
+   "rarity": "Illustration rare",
+   "hp": 150,
+   "types": [
+    "Metal"
+   ],
+   "stage": "Stage2",
+   "evolveFrom": "レアコイル",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "ギガマグネット",
+     "effect": "自分の番に1回使える。自分の山札を上から6枚見て、その中から[M]エネルギーを好きなだけ選び、自分のポケモンに好きなようにつける。残りのカードは山札にもどして切る。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Metal",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "パワービーム",
+     "damage": 120
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Grass",
+     "value": "-30"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-194",
+   "localId": "194",
+   "name": "チルタリス",
+   "category": "Pokemon",
+   "rarity": "Illustration rare",
+   "hp": 90,
+   "types": [
+    "Dragon"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "チルット",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "いざなうしらべ",
+     "effect": "自分の番に1回使える。自分の山札からサポートを1枚選び、相手に見せる。残りの山札を切り、選んだカードを山札の上にもどす。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Water",
+      "Metal"
+     ],
+     "name": "かっくう",
+     "damage": 60
+    }
+   ],
+   "weaknesses": [],
+   "resistances": [],
+   "retreat": 0,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-195",
+   "localId": "195",
+   "name": "ラティアス",
+   "category": "Pokemon",
+   "rarity": "Illustration rare",
+   "hp": 120,
+   "types": [
+    "Dragon"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "レッドアシスト",
+     "effect": "自分の番に1回使える。自分の手札から[超]エネルギーを1枚選び、自分の「ラティオス」につける。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Fire",
+      "Psychic",
+      "Colorless"
+     ],
+     "name": "ダイナバリア",
+     "effect": "次の相手の番、このポケモンは「ポケモンVMAX」からワザのダメージを受けない。",
+     "damage": 70
+    }
+   ],
+   "weaknesses": [],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-196",
+   "localId": "196",
+   "name": "ヒスイ ヌメルゴン",
+   "category": "Pokemon",
+   "rarity": "Illustration rare",
+   "hp": 160,
+   "types": [
+    "Dragon"
+   ],
+   "stage": "Stage2",
+   "evolveFrom": "ヒスイ ヌメイル",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "はがねのおやど",
+     "effect": "このポケモンがいるかぎり、[M]エネルギーがついている自分のたねポケモン全員は、相手の「ポケモンV」からワザのダメージを受けない。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Water",
+      "Metal",
+      "Colorless"
+     ],
+     "name": "ヘビーインパクト",
+     "damage": 140
+    }
+   ],
+   "weaknesses": [],
+   "resistances": [],
+   "retreat": 3,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-197",
+   "localId": "197",
+   "name": "メタモン",
+   "category": "Pokemon",
+   "rarity": "Illustration rare",
+   "hp": 70,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "いきなりへんげ",
+     "effect": "このポケモンは、自分のトラッシュにあるたねポケモン（「ルールを持つポケモン」をのぞく）が持っているワザを、すべて使える。［ワザを使うためのエネルギーは必要。］"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-198",
+   "localId": "198",
+   "name": "ノコッチ",
+   "category": "Pokemon",
+   "rarity": "Illustration rare",
+   "hp": 60,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "ふしぎなすあな",
+     "effect": "このポケモンがいるかぎり、おたがいの場の【無】ポケモン全員の弱点は、すべてなくなる。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ころがる",
+     "damage": 30
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-199",
+   "localId": "199",
+   "name": "ミルタンク",
+   "category": "Pokemon",
+   "rarity": "Illustration rare",
+   "hp": 110,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "ミラクルボディ",
+     "effect": "このポケモンは、相手の「ポケモンV」からワザのダメージを受けない。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "けちらす",
+     "effect": "相手のベンチポケモンの数×20ダメージ追加。",
+     "damage": "10+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-200",
+   "localId": "200",
+   "name": "ビーダル",
+   "category": "Pokemon",
+   "rarity": "Illustration rare",
+   "hp": 120,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "ビッパ",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "はたらくまえば",
+     "effect": "自分の番に1回使える。自分の手札が5枚になるように、山札を引く。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "テールスマッシュ",
+     "effect": "コインを1回投げウラなら、このワザは失敗。",
+     "damage": 100
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-201",
+   "localId": "201",
+   "name": "リオル",
+   "category": "Pokemon",
+   "rarity": "Illustration rare",
+   "hp": 60,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Fighting",
+      "Fighting"
+     ],
+     "name": "けたぐり",
+     "damage": 50
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Psychic",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-202",
+   "localId": "202",
+   "name": "チルット",
+   "category": "Pokemon",
+   "rarity": "Illustration rare",
+   "hp": 50,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "ふいをつく",
+     "effect": "コインを1回投げウラなら、このワザは失敗。",
+     "damage": 30
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-203",
+   "localId": "203",
+   "name": "ヨマワル",
+   "category": "Pokemon",
+   "rarity": "Illustration rare",
+   "hp": 60,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Psychic"
+     ],
+     "name": "まどわす",
+     "effect": "コインを1回投げオモテなら、相手のバトルポケモンをこんらんにする。",
+     "damage": 10
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-204",
+   "localId": "204",
+   "name": "ビッパ",
+   "category": "Pokemon",
+   "rarity": "Illustration rare",
+   "hp": 60,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "へっちゃらがお",
+     "effect": "このポケモンは、ベンチにいるかぎり、ワザのダメージを受けない。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ひっさつまえば",
+     "effect": "コインを1回投げウラなら、このワザは失敗。",
+     "damage": 30
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-205",
+   "localId": "205",
+   "name": "ピカチュウ",
+   "category": "Pokemon",
+   "rarity": "Illustration rare",
+   "hp": 60,
+   "types": [
+    "Lightning"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "ピカダッシュ",
+     "effect": "このポケモンにエネルギーがついているなら、このポケモンのにげるためのエネルギーは、すべてなくなる。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Lightning",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "きまぐれタックル",
+     "effect": "コインを1回投げウラなら、このワザは失敗。",
+     "damage": 50
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-206",
+   "localId": "206",
+   "name": "ナエトル",
+   "category": "Pokemon",
+   "rarity": "Illustration rare",
+   "hp": 80,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Grass"
+     ],
+     "name": "かみつく",
+     "damage": 10
+    },
+    {
+     "cost": [
+      "Grass",
+      "Colorless"
+     ],
+     "name": "とびだしヘッド",
+     "damage": 20
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-207",
+   "localId": "207",
+   "name": "パラス",
+   "category": "Pokemon",
+   "rarity": "Illustration rare",
+   "hp": 70,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Grass",
+      "Colorless"
+     ],
+     "name": "すいとる",
+     "effect": "このポケモンのHPを「10」回復する。",
+     "damage": 20
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-208",
+   "localId": "208",
+   "name": "ポチエナ",
+   "category": "Pokemon",
+   "rarity": "Illustration rare",
+   "hp": 60,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "かじる",
+     "damage": 10
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ちょっとつっこむ",
+     "effect": "このポケモンにも10ダメージ。",
+     "damage": 30
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-209",
+   "localId": "209",
+   "name": "メリープ",
+   "category": "Pokemon",
+   "rarity": "Illustration rare",
+   "hp": 60,
+   "types": [
+    "Lightning"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "うしろげり",
+     "damage": 10
+    },
+    {
+     "cost": [
+      "Lightning",
+      "Colorless"
+     ],
+     "name": "エレキボール",
+     "damage": 30
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-210",
+   "localId": "210",
+   "name": "リーフィアVSTAR",
+   "category": "Pokemon",
+   "rarity": "Special illustration rare",
+   "hp": 260,
+   "types": [
+    "Grass"
+   ],
+   "stage": "VSTAR",
+   "evolveFrom": "リーフィアV",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "アイビースター",
+     "effect": "自分の番に使える。相手のベンチポケモンを1匹選び、バトルポケモンと入れ替える。［対戦中、自分はVSTARパワーを1回しか使えない。］"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Grass",
+      "Grass",
+      "Colorless"
+     ],
+     "name": "リーフガード",
+     "effect": "次の相手の番、このポケモンが受けるワザのダメージは「-30」される。",
+     "damage": 180
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-211",
+   "localId": "211",
+   "name": "リザードンV",
+   "category": "Pokemon",
+   "rarity": "Special illustration rare",
+   "hp": 220,
+   "types": [
+    "Fire"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Fire",
+      "Fire",
+      "Colorless"
+     ],
+     "name": "やきつくす",
+     "effect": "ダメージを与える前に、相手のバトルポケモンについている「ポケモンのどうぐ」をトラッシュする。",
+     "damage": 90
+    },
+    {
+     "cost": [
+      "Fire",
+      "Fire",
+      "Fire",
+      "Colorless"
+     ],
+     "name": "ヒートブラスト",
+     "damage": 180
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Water",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-212",
+   "localId": "212",
+   "name": "リザードンVSTAR",
+   "category": "Pokemon",
+   "rarity": "Special illustration rare",
+   "hp": 280,
+   "types": [
+    "Fire"
+   ],
+   "stage": "VSTAR",
+   "evolveFrom": "リザードンV",
+   "attacks": [
+    {
+     "cost": [
+      "Fire",
+      "Fire",
+      "Colorless"
+     ],
+     "name": "ばくれつファイヤー",
+     "effect": "このポケモンにダメカンがのっているなら、100ダメージ追加。",
+     "damage": "130+"
+    },
+    {
+     "cost": [
+      "Fire",
+      "Fire",
+      "Fire",
+      "Colorless"
+     ],
+     "name": "スターブレイズ",
+     "effect": "このポケモンについているエネルギーを2個選び、トラッシュする。［対戦中、自分はVSTARパワーを1回しか使えない。］",
+     "damage": 320
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Water",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-213",
+   "localId": "213",
+   "name": "エンテイV",
+   "category": "Pokemon",
+   "rarity": "Special illustration rare",
+   "hp": 230,
+   "types": [
+    "Fire"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "しゅんそく",
+     "effect": "このポケモンがバトル場にいるなら、自分の番に1回使える。自分の山札を1枚引く。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Fire",
+      "Colorless"
+     ],
+     "name": "バーニングロンド",
+     "effect": "おたがいのベンチポケモンの数×20ダメージ追加。",
+     "damage": "20+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Water",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 3,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-214",
+   "localId": "214",
+   "name": "バオッキーVSTAR",
+   "category": "Pokemon",
+   "rarity": "Special illustration rare",
+   "hp": 260,
+   "types": [
+    "Fire"
+   ],
+   "stage": "VSTAR",
+   "evolveFrom": "バオッキーV",
+   "attacks": [
+    {
+     "cost": [
+      "Fire",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ひのたまフィーバー",
+     "effect": "のぞむなら、自分の山札を上から5枚までトラッシュする。その後、トラッシュした枚数×40ダメージ追加。",
+     "damage": "40+"
+    },
+    {
+     "cost": [
+      "Fire"
+     ],
+     "name": "エンバースター",
+     "effect": "自分のトラッシュにあるエネルギーの枚数×30ダメージ。［対戦中、自分はVSTARパワーを1回しか使えない。］",
+     "damage": "30×"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Water",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-215",
+   "localId": "215",
+   "name": "スイクンV",
+   "category": "Pokemon",
+   "rarity": "Special illustration rare",
+   "hp": 210,
+   "types": [
+    "Water"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "しゅんそく",
+     "effect": "このポケモンがバトル場にいるなら、自分の番に1回使える。自分の山札を1枚引く。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Water",
+      "Colorless"
+     ],
+     "name": "ブリザードロンド",
+     "effect": "おたがいのベンチポケモンの数×20ダメージ追加。",
+     "damage": "20+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-216",
+   "localId": "216",
+   "name": "ネオラントV",
+   "category": "Pokemon",
+   "rarity": "Special illustration rare",
+   "hp": 170,
+   "types": [
+    "Water"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "ルミナスサイン",
+     "effect": "自分の番に、このカードを手札からベンチに出したとき、1回使える。自分の山札からサポートを1枚選び、相手に見せて、手札に加える。そして山札を切る。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Water",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "アクアリターン",
+     "effect": "このポケモンと、ついているすべてのカードを、自分の山札にもどして切る。",
+     "damage": 120
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-217",
+   "localId": "217",
+   "name": "グレイシアVSTAR",
+   "category": "Pokemon",
+   "rarity": "Special illustration rare",
+   "hp": 260,
+   "types": [
+    "Water"
+   ],
+   "stage": "VSTAR",
+   "evolveFrom": "グレイシアV",
+   "attacks": [
+    {
+     "cost": [
+      "Water",
+      "Water",
+      "Colorless"
+     ],
+     "name": "つららショット",
+     "effect": "次の相手の番、このワザを受けたポケモンは、にげられない。",
+     "damage": 180
+    },
+    {
+     "cost": [
+      "Water",
+      "Water",
+      "Colorless"
+     ],
+     "name": "クリスタルスター",
+     "effect": "次の相手の番、このポケモンはワザのダメージや効果を受けない。［対戦中、自分はVSTARパワーを1回しか使えない。］",
+     "damage": 220
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Metal",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-218",
+   "localId": "218",
+   "name": "ライコウV",
+   "category": "Pokemon",
+   "rarity": "Special illustration rare",
+   "hp": 200,
+   "types": [
+    "Lightning"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "しゅんそく",
+     "effect": "このポケモンがバトル場にいるなら、自分の番に1回使える。自分の山札を1枚引く。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Lightning",
+      "Colorless"
+     ],
+     "name": "ライトニングロンド",
+     "effect": "おたがいのベンチポケモンの数×20ダメージ追加。",
+     "damage": "20+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-219",
+   "localId": "219",
+   "name": "ゼラオラVMAX",
+   "category": "Pokemon",
+   "rarity": "Special illustration rare",
+   "hp": 320,
+   "types": [
+    "Lightning"
+   ],
+   "stage": "VMAX",
+   "evolveFrom": "ゼラオラV",
+   "attacks": [
+    {
+     "cost": [
+      "Lightning",
+      "Lightning"
+     ],
+     "name": "リアクトパルス",
+     "effect": "相手の場の特性を持つポケモンの数×60ダメージ。",
+     "damage": "60×"
+    },
+    {
+     "cost": [
+      "Lightning",
+      "Lightning",
+      "Colorless"
+     ],
+     "name": "ダイフィスト",
+     "effect": "このポケモンについているエネルギーを2個選び、トラッシュする。",
+     "damage": 240
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-220",
+   "localId": "220",
+   "name": "ゼラオラVSTAR",
+   "category": "Pokemon",
+   "rarity": "Special illustration rare",
+   "hp": 270,
+   "types": [
+    "Lightning"
+   ],
+   "stage": "VSTAR",
+   "evolveFrom": "ゼラオラV",
+   "attacks": [
+    {
+     "cost": [
+      "Lightning",
+      "Lightning",
+      "Colorless"
+     ],
+     "name": "クラッシュビート",
+     "effect": "のぞむなら、場に出ているスタジアムをトラッシュする。",
+     "damage": 190
+    },
+    {
+     "cost": [
+      "Lightning",
+      "Lightning",
+      "Lightning",
+      "Colorless"
+     ],
+     "name": "いかずちスター",
+     "effect": "相手のポケモンを4回選び、選んだポケモン全員に、弱点・抵抗力を計算せず、選んだ回数×60ダメージ。（1匹を2回以上選べる。）［対戦中、自分はVSTARパワーを1回しか使えない。］"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 0,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-221",
+   "localId": "221",
+   "name": "ミュウツーVSTAR",
+   "category": "Pokemon",
+   "rarity": "Special illustration rare",
+   "hp": 280,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "VSTAR",
+   "evolveFrom": "ミュウツーV",
+   "attacks": [
+    {
+     "cost": [
+      "Psychic",
+      "Colorless"
+     ],
+     "name": "サイコパージ",
+     "effect": "自分の場のポケモンについている[P]エネルギーを3枚までトラッシュし、その枚数×90ダメージ。",
+     "damage": "90×"
+    },
+    {
+     "cost": [
+      "Psychic",
+      "Colorless"
+     ],
+     "name": "スターレイド",
+     "effect": "相手の「ポケモンV」全員に、それぞれ120ダメージ。このワザのダメージは弱点・抵抗力を計算しない。［対戦中、自分はVSTARパワーを1回しか使えない。］"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-222",
+   "localId": "222",
+   "name": "デオキシスVMAX",
+   "category": "Pokemon",
+   "rarity": "Special illustration rare",
+   "hp": 330,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "VMAX",
+   "evolveFrom": "デオキシスV",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "プロテクトDNA",
+     "effect": "このポケモンがいるかぎり、自分のポケモン全員が、相手の「ポケモンVSTAR」から受けるワザのダメージは「-30」される。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Psychic",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ダイドレイン",
+     "effect": "このポケモンのHPを「30」回復する。",
+     "damage": 160
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 3,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-223",
+   "localId": "223",
+   "name": "デオキシスVSTAR",
+   "category": "Pokemon",
+   "rarity": "Special illustration rare",
+   "hp": 270,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "VSTAR",
+   "evolveFrom": "デオキシスV",
+   "attacks": [
+    {
+     "cost": [
+      "Psychic",
+      "Psychic",
+      "Colorless"
+     ],
+     "name": "サイコジャベリン",
+     "effect": "相手のベンチの「ポケモンV」1匹にも、60ダメージ。［ベンチは弱点・抵抗力を計算しない。］",
+     "damage": 190
+    },
+    {
+     "cost": [
+      "Psychic"
+     ],
+     "name": "スターフォース",
+     "effect": "おたがいのバトルポケモンについているエネルギーの数×60ダメージ。［対戦中、自分はVSTARパワーを1回しか使えない。］",
+     "damage": "60×"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-224",
+   "localId": "224",
+   "name": "ブリムオンVMAX",
+   "category": "Pokemon",
+   "rarity": "Special illustration rare",
+   "hp": 320,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "VMAX",
+   "evolveFrom": "ブリムオンV",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "まじょのりょういき",
+     "effect": "自分の番に1回使える。自分の場のポケモンにのっているダメカンを2個まで選び、相手のバトルポケモンにのせ替える。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Psychic",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "キョダイテンバツ",
+     "effect": "相手のバトルポケモンをこんらんにする。",
+     "damage": 150
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-225",
+   "localId": "225",
+   "name": "ザシアンV",
+   "category": "Pokemon",
+   "rarity": "Special illustration rare",
+   "hp": 220,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "けんのほうこう",
+     "effect": "自分の番に1回使えて、使ったなら、自分の番は終わる。自分の山札から[P]エネルギーを1枚選び、自分のポケモンにつける。そして山札を切る。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ストームスラッシュ",
+     "effect": "このポケモンについている[P]エネルギーの数×30ダメージ追加。",
+     "damage": "60+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Metal",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-226",
+   "localId": "226",
+   "name": "ルカリオVSTAR",
+   "category": "Pokemon",
+   "rarity": "Special illustration rare",
+   "hp": 270,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "VSTAR",
+   "evolveFrom": "ルカリオV",
+   "attacks": [
+    {
+     "cost": [
+      "Fighting",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ファイティングナックル",
+     "effect": "相手のバトルポケモンが「ポケモンV」なら、120ダメージ追加。",
+     "damage": "120+"
+    },
+    {
+     "cost": [
+      "Fighting",
+      "Colorless"
+     ],
+     "name": "はどうスター",
+     "effect": "相手の場のポケモンについているエネルギーの数×70ダメージ。［対戦中、自分はVSTARパワーを1回しか使えない。］",
+     "damage": "70×"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Psychic",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-227",
+   "localId": "227",
+   "name": "ドラピオンV",
+   "category": "Pokemon",
+   "rarity": "Special illustration rare",
+   "hp": 210,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "ワイルドスタイル",
+     "effect": "相手の場の「いちげき」「れんげき」「フュージョン」のポケモンの数ぶん、このポケモンがワザを使うための[C]エネルギーは少なくなる。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ダイナミックテール",
+     "effect": "自分のポケモン1匹にも、60ダメージ。［ベンチは弱点・抵抗力を計算しない。］",
+     "damage": 190
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-228",
+   "localId": "228",
+   "name": "ダークライVSTAR",
+   "category": "Pokemon",
+   "rarity": "Special illustration rare",
+   "hp": 270,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "VSTAR",
+   "evolveFrom": "ダークライV",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "スターアビス",
+     "effect": "自分の番に使える。自分のトラッシュからグッズを2枚まで選び、相手に見せて、手札に加える。［対戦中、自分はVSTARパワーを1回しか使えない。］"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "あくのはどう",
+     "effect": "自分の場のポケモンについている[D]エネルギーの数×30ダメージ追加。",
+     "damage": "30+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-229",
+   "localId": "229",
+   "name": "ヒスイ ダイケンキV",
+   "category": "Pokemon",
+   "rarity": "Special illustration rare",
+   "hp": 220,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Darkness"
+     ],
+     "name": "つづらおとし",
+     "effect": "相手の場のポケモンについている「ポケモンのどうぐ」を2枚まで選び、トラッシュする。"
+    },
+    {
+     "cost": [
+      "Darkness",
+      "Darkness",
+      "Darkness"
+     ],
+     "name": "シャドースラッシュ",
+     "effect": "このポケモンについているエネルギーを1個選び、トラッシュする。",
+     "damage": 180
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-230",
+   "localId": "230",
+   "name": "ヒスイ ダイケンキVSTAR",
+   "category": "Pokemon",
+   "rarity": "Special illustration rare",
+   "hp": 270,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "VSTAR",
+   "evolveFrom": "ヒスイ ダイケンキV",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "ザンゲツスター",
+     "effect": "自分の番に使える。相手のポケモン1匹に、ダメカンを4個のせる。［対戦中、自分はVSTARパワーを1回しか使えない。］"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Darkness",
+      "Darkness"
+     ],
+     "name": "むじひなやいば",
+     "effect": "相手のバトルポケモンにダメカンがのっているなら、110ダメージ追加。",
+     "damage": "110+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-231",
+   "localId": "231",
+   "name": "フーパV",
+   "category": "Pokemon",
+   "rarity": "Special illustration rare",
+   "hp": 220,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "ダブルフェイス",
+     "effect": "このポケモンは、場にいるかぎり[超]と[悪]の2つのタイプになる。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Darkness",
+      "Darkness",
+      "Colorless"
+     ],
+     "name": "シャドーインパクト",
+     "effect": "自分のポケモン1匹に、ダメカンを3個のせる。",
+     "damage": 170
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-232",
+   "localId": "232",
+   "name": "ザマゼンタV",
+   "category": "Pokemon",
+   "rarity": "Special illustration rare",
+   "hp": 220,
+   "types": [
+    "Metal"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "おうじゃのかまえ",
+     "effect": "自分の番に1回使えて、使ったなら、自分の番は終わる。自分の手札をすべてトラッシュし、山札を5枚引く。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Metal",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "リベンジバースト",
+     "effect": "相手がすでにとったサイドの枚数×30ダメージ追加。",
+     "damage": "120+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Grass",
+     "value": "-30"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-233",
+   "localId": "233",
+   "name": "レジギガスVSTAR",
+   "category": "Pokemon",
+   "rarity": "Special illustration rare",
+   "hp": 300,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "VSTAR",
+   "evolveFrom": "レジギガスV",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "スターガーディアン",
+     "effect": "相手のサイドの残り枚数が1枚なら、自分の番に使える。相手のベンチポケモンを1匹選び、そのポケモンと、ついているすべてのカードを、トラッシュする。［対戦中、自分はVSTARパワーを1回しか使えない。］"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ギガインパクト",
+     "effect": "次の自分の番、このポケモンはワザが使えない。",
+     "damage": 230
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 4,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-234",
+   "localId": "234",
+   "name": "ヒスイ ゾロアークVSTAR",
+   "category": "Pokemon",
+   "rarity": "Special illustration rare",
+   "hp": 270,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "VSTAR",
+   "evolveFrom": "ヒスイ ゾロアークV",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "ファントムスター",
+     "effect": "自分の番に使える。自分の手札をすべてトラッシュし、山札を7枚引く。［対戦中、自分はVSTARパワーを1回しか使えない。］"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "のろいをきざむ",
+     "effect": "自分の場のダメカンがのっているポケモンの数×50ダメージ。",
+     "damage": "50×"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-235",
+   "localId": "235",
+   "name": "アクロマの実験",
+   "category": "Trainer",
+   "rarity": "Special illustration rare",
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分の山札を上から5枚見て、その中からカードを3枚選び、手札に加える。残りのカードはロストゾーンに置く。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-236",
+   "localId": "236",
+   "name": "カイ",
+   "category": "Trainer",
+   "rarity": "Special illustration rare",
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分の山札から[W]ポケモンとグッズをそれぞれ1枚ずつ選び、相手に見せて、手札に加える。そして山札を切る。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-237",
+   "localId": "237",
+   "name": "キバナ",
+   "category": "Trainer",
+   "rarity": "Special illustration rare",
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "このカードは、前の相手の番に、自分のポケモンがきぜつしていなければ使えない。自分のトラッシュから基本エネルギーを1枚選び、自分のポケモンにつける。その後、自分の山札から好きなカードを1枚選び、手札に加える。そして山札を切る。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-238",
+   "localId": "238",
+   "name": "ザクロ",
+   "category": "Trainer",
+   "rarity": "Special illustration rare",
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "この番、自分の[F]ポケモンが使うワザの、相手のバトルポケモンへのダメージは「+30」される。自分の番に、自分の手札（「ザクロ」をのぞく）を2枚トラッシュするなら、この「ザクロ」を自分のトラッシュから、相手に見せて、手札に加える。（この効果は、自分の番に使えるサポートの枚数にふくまない。）",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-239",
+   "localId": "239",
+   "name": "シロナの覇気",
+   "category": "Trainer",
+   "rarity": "Special illustration rare",
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分の手札が5枚になるように、山札を引く。前の相手の番に、自分のポケモンがきぜつしていたなら、8枚になるように引く。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-240",
+   "localId": "240",
+   "name": "セキ",
+   "category": "Trainer",
+   "rarity": "Special illustration rare",
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "このカードは、自分の手札から[M]エネルギーを2枚トラッシュしなければ使えない。自分の山札から好きなカードを2枚まで選び、手札に加える。そして山札を切る。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-241",
+   "localId": "241",
+   "name": "チェレンの気くばり",
+   "category": "Trainer",
+   "rarity": "Special illustration rare",
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "ダメカンがのっている自分の[C]ポケモンを1匹選び、そのポケモンと、ついているすべてのカードを、手札にもどす。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-242",
+   "localId": "242",
+   "name": "ツツジ",
+   "category": "Trainer",
+   "rarity": "Special illustration rare",
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "このカードは、相手のサイドの残り枚数が3枚以下のときにしか使えない。おたがいのプレイヤーは、それぞれ手札をすべて山札にもどして切る。その後、自分は6枚、相手は2枚、山札を引く。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-243",
+   "localId": "243",
+   "name": "ナタネの活気",
+   "category": "Trainer",
+   "rarity": "Special illustration rare",
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分の山札を2枚引く。その後、自分の手札から[G]エネルギーを2枚まで選び、ベンチポケモン1匹につける。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-244",
+   "localId": "244",
+   "name": "メロン",
+   "category": "Trainer",
+   "rarity": "Special illustration rare",
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分のトラッシュから[水]エネルギーを1枚選び、自分の「ポケモンV」につける。その後、自分の山札を3枚引く。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-245",
+   "localId": "245",
+   "name": "ウォロ",
+   "category": "Trainer",
+   "rarity": "Ultra Rare",
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分のベンチの「ポケモンV」を1匹選び、そのポケモンと、ついているすべてのカードを、トラッシュする。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-246",
+   "localId": "246",
+   "name": "カミツレのきらめき",
+   "category": "Trainer",
+   "rarity": "Ultra Rare",
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分の「フュージョン」のポケモンを2匹まで選び、山札から「フュージョンエネルギー」を1枚ずつつける。そして山札を切る。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-247",
+   "localId": "247",
+   "name": "シンオウの仲間たち",
+   "category": "Trainer",
+   "rarity": "Ultra Rare",
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分の山札を3枚引く。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-248",
+   "localId": "248",
+   "name": "博士の研究",
+   "category": "Trainer",
+   "rarity": "Ultra Rare",
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分の手札をすべてトラッシュし、山札を7枚引く。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-249",
+   "localId": "249",
+   "name": "ヒスイの仲間たち",
+   "category": "Trainer",
+   "rarity": "Ultra Rare",
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分の山札を3枚引く。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-250",
+   "localId": "250",
+   "name": "ボスの指令",
+   "category": "Trainer",
+   "rarity": "Ultra Rare",
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "相手のベンチポケモンを1匹選び、バトルポケモンと入れ替える。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-259",
+   "localId": "259",
+   "name": "オリジンパルキアVSTAR",
+   "category": "Pokemon",
+   "rarity": "Secret Rare",
+   "hp": 280,
+   "types": [
+    "Water"
+   ],
+   "stage": "VSTAR",
+   "evolveFrom": "nullV",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "スターポータル",
+     "effect": "自分の番に使える。自分のトラッシュから[W]エネルギーを3枚まで選び、自分の[W]ポケモンに好きなようにつける。［対戦中、自分はVSTARパワーを1回しか使えない。］"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Water",
+      "Water"
+     ],
+     "name": "あくうのうねり",
+     "effect": "おたがいのベンチポケモンの数×20ダメージ追加。",
+     "damage": "60+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-260",
+   "localId": "260",
+   "name": "オリジンディアルガVSTAR",
+   "category": "Pokemon",
+   "rarity": "Secret Rare",
+   "hp": 280,
+   "types": [
+    "Metal"
+   ],
+   "stage": "VSTAR",
+   "evolveFrom": "nullV",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "メタルブラスト",
+     "effect": "このポケモンについている[M]エネルギーの数×40ダメージ追加。",
+     "damage": "40+"
+    },
+    {
+     "cost": [
+      "Metal",
+      "Metal",
+      "Metal",
+      "Metal",
+      "Colorless"
+     ],
+     "name": "スタークロノス",
+     "effect": "この番が終わったら、もう1回自分の番を始める。［対戦中、自分はVSTARパワーを1回しか使えない。］",
+     "damage": 220
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Grass",
+     "value": "-30"
+    }
+   ],
+   "retreat": 3,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-261",
+   "localId": "261",
+   "name": "ギラティナVSTAR",
+   "category": "Pokemon",
+   "rarity": "Secret Rare",
+   "hp": 280,
+   "types": [
+    "Dragon"
+   ],
+   "stage": "VSTAR",
+   "evolveFrom": "ギラティナV",
+   "attacks": [
+    {
+     "cost": [
+      "Grass",
+      "Psychic",
+      "Colorless"
+     ],
+     "name": "ロストインパクト",
+     "effect": "自分の場のポケモンについているエネルギーを2個選び、ロストゾーンに置く。",
+     "damage": 280
+    },
+    {
+     "cost": [
+      "Grass",
+      "Psychic"
+     ],
+     "name": "スターレクイエム",
+     "effect": "このワザは、自分のロストゾーンにカードが10枚以上あるときにしか使えない。相手のバトルポケモンをきぜつさせる。［対戦中、自分はVSTARパワーを1回しか使えない。］"
+    }
+   ],
+   "weaknesses": [],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  },
+  {
+   "id": "S12a-262",
+   "localId": "262",
+   "name": "アルセウスVSTAR",
+   "category": "Pokemon",
+   "rarity": "Secret Rare",
+   "hp": 280,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "VSTAR",
+   "evolveFrom": "アルセウスV",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "スターバース",
+     "effect": "自分の番に使える。自分の山札から好きなカードを2枚まで選び、手札に加える。そして山札を切る。［対戦中、自分はVSTARパワーを1回しか使えない。］"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "トリニティノヴァ",
+     "effect": "自分の山札から基本エネルギーを3枚まで選び、自分の「ポケモンV」に好きなようにつける。そして山札を切る。",
+     "damage": 200
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12a",
+    "name": "VSTARユニバース"
+   }
+  }
+ ]
+}

@@ -3,7 +3,7 @@
  *
  * 部屋には参加者・シード・操作の記録だけを保存し、操作を受けるたびに記録からゲームを再現する
  * 各プレイヤーには、そのプレイヤーから見える状態（ビュー）だけを送る
- * デッキは対戦の最初に、各プレイヤーが { type: 'deck', cards } で送る
+ * デッキは対戦の最初に、各プレイヤーが { type: 'deck', cards, format } で送る（format は 'standard'（なければこちら）か 'extra'）
  */
 
 import Game from '../../public/js/game.js';
@@ -12,7 +12,7 @@ import { runCpuStep, actingPlayerId } from '../../public/js/cpu-player.js';
 
 // 端末から受け付ける操作と、記録する項目（proxy はサーバーだけが使う）
 const COMMAND_FIELDS = {
-    deck: ['cards'],
+    deck: ['cards', 'format'],
     playBasic: ['uid'],
     evolve: ['uid', 'target'],
     attachEnergy: ['uid', 'target'],

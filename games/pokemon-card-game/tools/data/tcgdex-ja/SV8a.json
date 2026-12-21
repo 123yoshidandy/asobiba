@@ -604,6 +604,54 @@
    }
   },
   {
+   "id": "SV8a-015",
+   "localId": "015",
+   "name": "チオンジェン",
+   "category": "Pokemon",
+   "rarity": "None",
+   "hp": 130,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Grass"
+     ],
+     "name": "リーフブリング",
+     "effect": "自分のトラッシュから「基本エネルギー」を2枚まで選び、自分のポケモン1匹につける。"
+    },
+    {
+     "cost": [
+      "Grass",
+      "Grass",
+      "Grass",
+      "Colorless"
+     ],
+     "name": "どんよくバインド",
+     "effect": "次の相手の番、このワザを受けたポケモンは、ワザを使うためのエネルギーが、エネルギー2個ぶん多くなる。",
+     "damage": 140
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "×2"
+    }
+   ],
+   "retreat": 3,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV8a",
+    "name": "テラスタルフェスex"
+   }
+  },
+  {
    "id": "SV8a-016",
    "localId": "016",
    "name": "テツノイサハex",
@@ -836,6 +884,54 @@
    }
   },
   {
+   "id": "SV8a-021",
+   "localId": "021",
+   "name": "ブースター",
+   "category": "Pokemon",
+   "rarity": "None",
+   "hp": 130,
+   "types": [
+    "Fire"
+   ],
+   "stage": "Stage1",
+   "attacks": [
+    {
+     "cost": [
+      "Fire"
+     ],
+     "name": "はかいび",
+     "effect": "コインを1回投げオモテなら、相手のバトルポケモンについているエネルギーを1個選び、トラッシュする。",
+     "damage": 30
+    },
+    {
+     "cost": [
+      "Fire",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "とうしのもうか",
+     "effect": "相手のバトルポケモンが「ポケモンex・V」なら、90ダメージ追加。",
+     "damage": "90+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Water",
+     "value": "×2"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV8a",
+    "name": "テラスタルフェスex"
+   }
+  },
+  {
    "id": "SV8a-022",
    "localId": "022",
    "name": "ブースターex",
@@ -878,6 +974,144 @@
    "regulationMark": "H",
    "legal": {
     "standard": true,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV8a",
+    "name": "テラスタルフェスex"
+   }
+  },
+  {
+   "id": "SV8a-023",
+   "localId": "023",
+   "name": "カルボウ",
+   "category": "Pokemon",
+   "rarity": "None",
+   "hp": 70,
+   "types": [
+    "Fire"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "なぐる",
+     "damage": 10
+    },
+    {
+     "cost": [
+      "Fire",
+      "Colorless"
+     ],
+     "name": "かえん",
+     "damage": 20
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Water",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV8a",
+    "name": "テラスタルフェスex"
+   }
+  },
+  {
+   "id": "SV8a-024",
+   "localId": "024",
+   "name": "テツノドクガ",
+   "category": "Pokemon",
+   "rarity": "None",
+   "hp": 130,
+   "types": [
+    "Fire"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "サーマルリアクター",
+     "effect": "自分の番に、このポケモンがベンチからバトル場に出たとき、1回使える。自分の場のポケモンについているエネルギーを好きなだけ選び、このポケモンにつけ替える。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Fire",
+      "Fire",
+      "Colorless"
+     ],
+     "name": "ねっせん",
+     "effect": "次の自分の番、このポケモンは「ねっせん」が使えない。",
+     "damage": 120
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Water",
+     "value": "×2"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV8a",
+    "name": "テラスタルフェスex"
+   }
+  },
+  {
+   "id": "SV8a-025",
+   "localId": "025",
+   "name": "イーユイ",
+   "category": "Pokemon",
+   "rarity": "None",
+   "hp": 110,
+   "types": [
+    "Fire"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Fire"
+     ],
+     "name": "フレアブリング",
+     "effect": "自分のトラッシュから「基本エネルギー」を2枚まで選び、自分のポケモン1匹につける。"
+    },
+    {
+     "cost": [
+      "Fire",
+      "Fire"
+     ],
+     "name": "ねたみのごうか",
+     "effect": "前の相手の番に、ワザのダメージで、自分のポケモンがきぜつしていたなら、90ダメージ追加。",
+     "damage": "50+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Water",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
     "expanded": false
    },
    "set": {
@@ -1069,6 +1303,54 @@
    "regulationMark": "H",
    "legal": {
     "standard": true,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV8a",
+    "name": "テラスタルフェスex"
+   }
+  },
+  {
+   "id": "SV8a-030",
+   "localId": "030",
+   "name": "シャワーズ",
+   "category": "Pokemon",
+   "rarity": "None",
+   "hp": 130,
+   "types": [
+    "Water"
+   ],
+   "stage": "Stage1",
+   "attacks": [
+    {
+     "cost": [
+      "Water"
+     ],
+     "name": "スパイラルドレイン",
+     "effect": "このポケモンのHPを「30」回復する。",
+     "damage": 30
+    },
+    {
+     "cost": [
+      "Water",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "とうしのうずしお",
+     "effect": "相手のバトルポケモンが「ポケモンex・V」なら、90ダメージ追加。",
+     "damage": "90+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "×2"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
     "expanded": false
    },
    "set": {
@@ -1416,6 +1698,53 @@
    }
   },
   {
+   "id": "SV8a-039",
+   "localId": "039",
+   "name": "ガブリアスex",
+   "category": "Pokemon",
+   "rarity": "Double rare",
+   "hp": 320,
+   "types": [
+    "Water"
+   ],
+   "stage": "Stage2",
+   "suffix": "EX",
+   "attacks": [
+    {
+     "cost": [
+      "Fighting"
+     ],
+     "name": "ハイドロランダー",
+     "effect": "自分のトラッシュから「基本エネルギー」を3枚まで選び、ベンチポケモンに好きなようにつける。",
+     "damage": 160
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ソニックダイブ",
+     "effect": "このポケモンについているエネルギーを2個トラッシュし、相手のポケモン1匹に、120ダメージ。［ベンチは弱点・抵抗力を計算しない。］"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "×2"
+    }
+   ],
+   "retreat": 0,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV8a",
+    "name": "テラスタルフェスex"
+   }
+  },
+  {
    "id": "SV8a-040",
    "localId": "040",
    "name": "グレイシア",
@@ -1557,6 +1886,52 @@
    }
   },
   {
+   "id": "SV8a-043",
+   "localId": "043",
+   "name": "ウミトリオ",
+   "category": "Pokemon",
+   "rarity": "None",
+   "hp": 90,
+   "types": [
+    "Water"
+   ],
+   "stage": "Stage1",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "でたとこチョイス",
+     "effect": "自分の番に、このカードを手札から出して進化させたとき、1回使える。自分の山札から「ポケモンのどうぐ」を3枚まで選び、相手に見せて、手札に加える。そして山札を切る。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Water",
+      "Water"
+     ],
+     "name": "さんれんのムチ",
+     "effect": "コインを3回投げ、オモテの数×70ダメージ。",
+     "damage": "70×"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "×2"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV8a",
+    "name": "テラスタルフェスex"
+   }
+  },
+  {
    "id": "SV8a-044",
    "localId": "044",
    "name": "ナミイルカ",
@@ -1686,6 +2061,100 @@
    }
   },
   {
+   "id": "SV8a-047",
+   "localId": "047",
+   "name": "テツノツツミ",
+   "category": "Pokemon",
+   "rarity": "None",
+   "hp": 100,
+   "types": [
+    "Water"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "ハイパーブロアー",
+     "effect": "このポケモンがベンチにいるなら、自分の番に1回使える。相手のバトルポケモンをベンチポケモンと入れ替える（バトル場に出すポケモンは相手が選ぶ）。その後、このポケモンと、ついているすべてのカードを、トラッシュする。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Water",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "れいきゃくジェット",
+     "effect": "次の相手の番、このワザを受けた進化ポケモンは、ワザが使えない。",
+     "damage": 80
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV8a",
+    "name": "テラスタルフェスex"
+   }
+  },
+  {
+   "id": "SV8a-048",
+   "localId": "048",
+   "name": "パオジアン",
+   "category": "Pokemon",
+   "rarity": "None",
+   "hp": 120,
+   "types": [
+    "Water"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Water"
+     ],
+     "name": "スノーブリング",
+     "effect": "自分のトラッシュから「基本エネルギー」を2枚まで選び、自分のポケモン1匹につける。"
+    },
+    {
+     "cost": [
+      "Water",
+      "Water",
+      "Colorless"
+     ],
+     "name": "ラースブレード",
+     "effect": "このポケモンについているエネルギーを2個選び、トラッシュする。",
+     "damage": 130
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Metal",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV8a",
+    "name": "テラスタルフェスex"
+   }
+  },
+  {
    "id": "SV8a-049",
    "localId": "049",
    "name": "ウネルミナモex",
@@ -1783,6 +2252,53 @@
    }
   },
   {
+   "id": "SV8a-051",
+   "localId": "051",
+   "name": "サンダース",
+   "category": "Pokemon",
+   "rarity": "None",
+   "hp": 110,
+   "types": [
+    "Lightning"
+   ],
+   "stage": "Stage1",
+   "attacks": [
+    {
+     "cost": [
+      "Lightning"
+     ],
+     "name": "ちょくげきだん",
+     "effect": "相手のポケモン1匹に、30ダメージ。［ベンチは弱点・抵抗力を計算しない。］"
+    },
+    {
+     "cost": [
+      "Lightning",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "とうしのいかずち",
+     "effect": "相手のバトルポケモンが「ポケモンex・V」なら、90ダメージ追加。",
+     "damage": "90+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "×2"
+    }
+   ],
+   "retreat": 0,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV8a",
+    "name": "テラスタルフェスex"
+   }
+  },
+  {
    "id": "SV8a-052",
    "localId": "052",
    "name": "サンダースex",
@@ -1864,6 +2380,57 @@
    "regulationMark": "H",
    "legal": {
     "standard": true,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV8a",
+    "name": "テラスタルフェスex"
+   }
+  },
+  {
+   "id": "SV8a-054",
+   "localId": "054",
+   "name": "テツノカイナex",
+   "category": "Pokemon",
+   "rarity": "Double rare",
+   "hp": 230,
+   "types": [
+    "Lightning"
+   ],
+   "stage": "Basic",
+   "suffix": "EX",
+   "attacks": [
+    {
+     "cost": [
+      "Lightning",
+      "Lightning",
+      "Colorless"
+     ],
+     "name": "アームプレス",
+     "damage": 160
+    },
+    {
+     "cost": [
+      "Lightning",
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ごっつあんプリファイ",
+     "effect": "このワザのダメージで、相手のポケモンがきぜつしたなら、サイドを1枚多くとる。",
+     "damage": 120
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "×2"
+    }
+   ],
+   "retreat": 4,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
     "expanded": false
    },
    "set": {
@@ -2106,6 +2673,155 @@
    "regulationMark": "H",
    "legal": {
     "standard": true,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV8a",
+    "name": "テラスタルフェスex"
+   }
+  },
+  {
+   "id": "SV8a-060",
+   "localId": "060",
+   "name": "ネイティ",
+   "category": "Pokemon",
+   "rarity": "None",
+   "hp": 50,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Psychic"
+     ],
+     "name": "さんれんづき",
+     "effect": "コインを3回投げ、オモテの数×10ダメージ。",
+     "damage": "10×"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "×2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV8a",
+    "name": "テラスタルフェスex"
+   }
+  },
+  {
+   "id": "SV8a-061",
+   "localId": "061",
+   "name": "ネイティオ",
+   "category": "Pokemon",
+   "rarity": "None",
+   "hp": 100,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Stage1",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "アカシックセンス",
+     "effect": "自分の番に1回使える。自分の手札から「基本エネルギー」を1枚選び、ベンチポケモンにつける。その後、自分の山札を2枚引く。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Psychic",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ちょうねんりき",
+     "damage": 80
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "×2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV8a",
+    "name": "テラスタルフェスex"
+   }
+  },
+  {
+   "id": "SV8a-062",
+   "localId": "062",
+   "name": "エーフィ",
+   "category": "Pokemon",
+   "rarity": "None",
+   "hp": 110,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Stage1",
+   "attacks": [
+    {
+     "cost": [
+      "Psychic"
+     ],
+     "name": "サイコダメージ",
+     "effect": "相手のバトルポケモンにのっているダメカンの数×10ダメージ追加。",
+     "damage": "30+"
+    },
+    {
+     "cost": [
+      "Psychic",
+      "Colorless"
+     ],
+     "name": "ねんりき",
+     "effect": "コインを1回投げオモテなら、相手のバトルポケモンをマヒにする。",
+     "damage": 60
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "×2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
     "expanded": false
    },
    "set": {
@@ -2466,6 +3182,112 @@
    }
   },
   {
+   "id": "SV8a-070",
+   "localId": "070",
+   "name": "ソウブレイズ",
+   "category": "Pokemon",
+   "rarity": "None",
+   "hp": 140,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Stage1",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ライフサッカー",
+     "effect": "このポケモンのHPを「30」回復する。",
+     "damage": 50
+    },
+    {
+     "cost": [
+      "Psychic",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "とうしのたいけん",
+     "effect": "相手のバトルポケモンが「ポケモンex・V」なら、100ダメージ追加。",
+     "damage": "100+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "×2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV8a",
+    "name": "テラスタルフェスex"
+   }
+  },
+  {
+   "id": "SV8a-071",
+   "localId": "071",
+   "name": "サケブシッポ",
+   "category": "Pokemon",
+   "rarity": "None",
+   "hp": 90,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Psychic"
+     ],
+     "name": "ビンタ",
+     "damage": 30
+    },
+    {
+     "cost": [
+      "Psychic",
+      "Colorless"
+     ],
+     "name": "ほえさけぶ",
+     "effect": "相手のポケモン1匹に、このポケモンにのっているダメカンの数×20ダメージ。［ベンチは弱点・抵抗力を計算しない。］"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "×2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV8a",
+    "name": "テラスタルフェスex"
+   }
+  },
+  {
    "id": "SV8a-072",
    "localId": "072",
    "name": "ハバタクカミ",
@@ -2505,6 +3327,98 @@
    "regulationMark": "H",
    "legal": {
     "standard": true,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV8a",
+    "name": "テラスタルフェスex"
+   }
+  },
+  {
+   "id": "SV8a-073",
+   "localId": "073",
+   "name": "コレクレー",
+   "category": "Pokemon",
+   "rarity": "None",
+   "hp": 70,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "れんぞくコインなげ",
+     "effect": "ウラが出るまでコインを投げ、オモテの数×20ダメージ。",
+     "damage": "20×"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "×2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV8a",
+    "name": "テラスタルフェスex"
+   }
+  },
+  {
+   "id": "SV8a-074",
+   "localId": "074",
+   "name": "テツノブジンex",
+   "category": "Pokemon",
+   "rarity": "Double rare",
+   "hp": 220,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Basic",
+   "suffix": "EX",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "タキオンビット",
+     "effect": "自分の番に、このポケモンがベンチからバトル場に出たとき、1回使える。相手のポケモン1匹に、ダメカンを2個のせる。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Psychic",
+      "Psychic",
+      "Colorless"
+     ],
+     "name": "レーザーブレード",
+     "effect": "次の自分の番、このポケモンはワザが使えない。",
+     "damage": 200
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Metal",
+     "value": "×2"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
     "expanded": false
    },
    "set": {
@@ -2753,6 +3667,128 @@
    }
   },
   {
+   "id": "SV8a-080",
+   "localId": "080",
+   "name": "グラードン",
+   "category": "Pokemon",
+   "rarity": "None",
+   "hp": 130,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "みなぎるちから",
+     "effect": "自分の手札から「基本エネルギー」を1枚選び、自分のポケモンにつける。"
+    },
+    {
+     "cost": [
+      "Fighting",
+      "Fighting",
+      "Colorless"
+     ],
+     "name": "マグマパージ",
+     "effect": "自分の場のポケモンについているエネルギーを4枚までトラッシュし、その枚数×60ダメージ。",
+     "damage": "60×"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "×2"
+    }
+   ],
+   "retreat": 3,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV8a",
+    "name": "テラスタルフェスex"
+   }
+  },
+  {
+   "id": "SV8a-081",
+   "localId": "081",
+   "name": "フカマル",
+   "category": "Pokemon",
+   "rarity": "None",
+   "hp": 70,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Fighting"
+     ],
+     "name": "かみつく",
+     "damage": 20
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV8a",
+    "name": "テラスタルフェスex"
+   }
+  },
+  {
+   "id": "SV8a-082",
+   "localId": "082",
+   "name": "ガバイト",
+   "category": "Pokemon",
+   "rarity": "None",
+   "hp": 100,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Stage1",
+   "attacks": [
+    {
+     "cost": [
+      "Fighting"
+     ],
+     "name": "パワーブラスト",
+     "effect": "このポケモンについているエネルギーを1個選び、トラッシュする。",
+     "damage": 50
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV8a",
+    "name": "テラスタルフェスex"
+   }
+  },
+  {
    "id": "SV8a-083",
    "localId": "083",
    "name": "モグリュー",
@@ -2790,6 +3826,52 @@
    "regulationMark": "H",
    "legal": {
     "standard": true,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV8a",
+    "name": "テラスタルフェスex"
+   }
+  },
+  {
+   "id": "SV8a-084",
+   "localId": "084",
+   "name": "ルチャブル",
+   "category": "Pokemon",
+   "rarity": "None",
+   "hp": 70,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "フライングエントリー",
+     "effect": "自分の番に、このカードを手札からベンチに出したとき、1回使える。相手のベンチポケモン2匹に、それぞれダメカンを1個のせる。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Fighting",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "つばさでうつ",
+     "damage": 70
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Psychic",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
     "expanded": false
    },
    "set": {
@@ -2942,6 +4024,101 @@
    }
   },
   {
+   "id": "SV8a-088",
+   "localId": "088",
+   "name": "スナノケガワex",
+   "category": "Pokemon",
+   "rarity": "Double rare",
+   "hp": 220,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Basic",
+   "suffix": "EX",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "じりょくきゅうしゅう",
+     "effect": "相手のサイドの残り枚数が4枚以下なら、自分の番に1回使える。自分のトラッシュから「基本エネルギー」を1枚選び、このポケモンにつける。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Fighting",
+      "Fighting",
+      "Colorless"
+     ],
+     "name": "グラウンドスパイク",
+     "effect": "次の自分の番、このポケモンはワザが使えない。",
+     "damage": 200
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "×2"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV8a",
+    "name": "テラスタルフェスex"
+   }
+  },
+  {
+   "id": "SV8a-089",
+   "localId": "089",
+   "name": "ディンルー",
+   "category": "Pokemon",
+   "rarity": "None",
+   "hp": 140,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Fighting"
+     ],
+     "name": "サンドブリング",
+     "effect": "自分のトラッシュから「基本エネルギー」を2枚まで選び、自分のポケモン1匹につける。"
+    },
+    {
+     "cost": [
+      "Fighting",
+      "Fighting",
+      "Fighting"
+     ],
+     "name": "ごうまんインパクト",
+     "effect": "このポケモンにダメカンが4個以上のっているなら、このワザは失敗。",
+     "damage": 220
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "×2"
+    }
+   ],
+   "retreat": 4,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV8a",
+    "name": "テラスタルフェスex"
+   }
+  },
+  {
    "id": "SV8a-090",
    "localId": "090",
    "name": "イイネイヌ",
@@ -3035,6 +4212,53 @@
    }
   },
   {
+   "id": "SV8a-092",
+   "localId": "092",
+   "name": "ブラッキー",
+   "category": "Pokemon",
+   "rarity": "None",
+   "hp": 110,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "Stage1",
+   "attacks": [
+    {
+     "cost": [
+      "Darkness"
+     ],
+     "name": "だましうち",
+     "effect": "相手のポケモン1匹に、50ダメージ。このワザのダメージは、弱点・抵抗力と、ダメージを受けるポケモンにかかっている効果を計算しない。"
+    },
+    {
+     "cost": [
+      "Darkness",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "しっこくのやいば",
+     "effect": "次の自分の番、このポケモンはワザが使えない。",
+     "damage": 140
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV8a",
+    "name": "テラスタルフェスex"
+   }
+  },
+  {
    "id": "SV8a-093",
    "localId": "093",
    "name": "ブラッキーex",
@@ -3077,6 +4301,101 @@
    "regulationMark": "H",
    "legal": {
     "standard": true,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV8a",
+    "name": "テラスタルフェスex"
+   }
+  },
+  {
+   "id": "SV8a-094",
+   "localId": "094",
+   "name": "ヤブクロン",
+   "category": "Pokemon",
+   "rarity": "None",
+   "hp": 70,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Darkness"
+     ],
+     "name": "ガスでつつむ",
+     "damage": 10
+    },
+    {
+     "cost": [
+      "Darkness",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ベノムヒット",
+     "effect": "相手のバトルポケモンをどくにする。",
+     "damage": 30
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "×2"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV8a",
+    "name": "テラスタルフェスex"
+   }
+  },
+  {
+   "id": "SV8a-095",
+   "localId": "095",
+   "name": "ダストダス",
+   "category": "Pokemon",
+   "rarity": "None",
+   "hp": 120,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "Stage1",
+   "attacks": [
+    {
+     "cost": [
+      "Darkness"
+     ],
+     "name": "なげすて",
+     "effect": "自分の手札から「ポケモンのどうぐ」を好きなだけトラッシュし、その枚数×50ダメージ。",
+     "damage": "50×"
+    },
+    {
+     "cost": [
+      "Darkness",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ベノムヒット",
+     "effect": "相手のバトルポケモンをどくにする。",
+     "damage": 80
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "×2"
+    }
+   ],
+   "retreat": 3,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
     "expanded": false
    },
    "set": {
@@ -3179,6 +4498,99 @@
    }
   },
   {
+   "id": "SV8a-098",
+   "localId": "098",
+   "name": "モルペコ",
+   "category": "Pokemon",
+   "rarity": "None",
+   "hp": 70,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "はらへりダッシュ",
+     "effect": "このポケモンにエネルギーがついていないなら、このポケモンのにげるためのエネルギーは、すべてなくなる。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Darkness",
+      "Darkness"
+     ],
+     "name": "エネしゃりん",
+     "effect": "このポケモンについているエネルギーを2個選び、ベンチポケモン1匹につけ替える。",
+     "damage": 70
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV8a",
+    "name": "テラスタルフェスex"
+   }
+  },
+  {
+   "id": "SV8a-099",
+   "localId": "099",
+   "name": "アラブルタケ",
+   "category": "Pokemon",
+   "rarity": "None",
+   "hp": 120,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "もうどくふんじん",
+     "effect": "このポケモンに「ブーストエナジー 古代」がついているなら、自分の番に1回使える。おたがいのバトルポケモンを、それぞれどくにする。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Darkness",
+      "Darkness",
+      "Colorless"
+     ],
+     "name": "あばれハンマー",
+     "effect": "次の自分の番、このポケモンはワザが使えない。",
+     "damage": 120
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "×2"
+    }
+   ],
+   "retreat": 3,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV8a",
+    "name": "テラスタルフェスex"
+   }
+  },
+  {
    "id": "SV8a-100",
    "localId": "100",
    "name": "トドロクツキ",
@@ -3220,6 +4632,56 @@
    "regulationMark": "H",
    "legal": {
     "standard": true,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV8a",
+    "name": "テラスタルフェスex"
+   }
+  },
+  {
+   "id": "SV8a-101",
+   "localId": "101",
+   "name": "トドロクツキex",
+   "category": "Pokemon",
+   "rarity": "Double rare",
+   "hp": 230,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "Basic",
+   "suffix": "EX",
+   "attacks": [
+    {
+     "cost": [
+      "Darkness",
+      "Darkness",
+      "Colorless"
+     ],
+     "name": "くるいえぐる",
+     "effect": "相手のバトルポケモンをきぜつさせる。その後、このポケモンに200ダメージ。"
+    },
+    {
+     "cost": [
+      "Darkness",
+      "Darkness",
+      "Colorless"
+     ],
+     "name": "カラミティストーム",
+     "effect": "のぞむなら、場に出ているスタジアムをトラッシュする。その場合、120ダメージ追加。",
+     "damage": "100+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "×2"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
     "expanded": false
    },
    "set": {
@@ -3523,6 +4985,204 @@
    }
   },
   {
+   "id": "SV8a-108",
+   "localId": "108",
+   "name": "ジラーチ",
+   "category": "Pokemon",
+   "rarity": "None",
+   "hp": 70,
+   "types": [
+    "Metal"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "ステラヴェール",
+     "effect": "このポケモンがいるかぎり、自分のベンチポケモン全員は、相手のたねポケモンが使うワザの効果で、ダメカンがのらない。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "エネチャージ",
+     "effect": "自分の山札から基本エネルギーを2枚まで選び、相手に見せて、手札に加える。そして山札を切る。"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "×2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Grass",
+     "value": "-30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV8a",
+    "name": "テラスタルフェスex"
+   }
+  },
+  {
+   "id": "SV8a-109",
+   "localId": "109",
+   "name": "ヒトツキ",
+   "category": "Pokemon",
+   "rarity": "None",
+   "hp": 60,
+   "types": [
+    "Metal"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Metal"
+     ],
+     "name": "とつげき",
+     "effect": "このポケモンにも10ダメージ。",
+     "damage": 30
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "×2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Grass",
+     "value": "-30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV8a",
+    "name": "テラスタルフェスex"
+   }
+  },
+  {
+   "id": "SV8a-110",
+   "localId": "110",
+   "name": "ニダンギル",
+   "category": "Pokemon",
+   "rarity": "None",
+   "hp": 90,
+   "types": [
+    "Metal"
+   ],
+   "stage": "Stage1",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "きりさく",
+     "damage": 20
+    },
+    {
+     "cost": [
+      "Metal",
+      "Colorless"
+     ],
+     "name": "スラッシュダウン",
+     "effect": "次の自分の番、このポケモンは「スラッシュダウン」が使えない。",
+     "damage": 80
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "×2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Grass",
+     "value": "-30"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV8a",
+    "name": "テラスタルフェスex"
+   }
+  },
+  {
+   "id": "SV8a-111",
+   "localId": "111",
+   "name": "ギルガルド",
+   "category": "Pokemon",
+   "rarity": "None",
+   "hp": 150,
+   "types": [
+    "Metal"
+   ],
+   "stage": "Stage2",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "しんぴのたて",
+     "effect": "このポケモンは、相手の「ポケモンex・V」からワザのダメージを受けない。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Metal",
+      "Colorless"
+     ],
+     "name": "ハードバッシュ",
+     "effect": "このワザのダメージは、相手のバトルポケモンにかかっている効果を計算しない。",
+     "damage": 120
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "×2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Grass",
+     "value": "-30"
+    }
+   ],
+   "retreat": 3,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV8a",
+    "name": "テラスタルフェスex"
+   }
+  },
+  {
    "id": "SV8a-112",
    "localId": "112",
    "name": "ジュラルドン",
@@ -3680,6 +5340,60 @@
    }
   },
   {
+   "id": "SV8a-115",
+   "localId": "115",
+   "name": "ブロロローム",
+   "category": "Pokemon",
+   "rarity": "None",
+   "hp": 140,
+   "types": [
+    "Metal"
+   ],
+   "stage": "Stage1",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "ランブルエンジン",
+     "effect": "自分の番に、自分の手札からエネルギーを1枚トラッシュするなら、1回使える。自分の手札が6枚になるように、山札を引く。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Metal",
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "はねとばす",
+     "effect": "コインを1回投げオモテなら、90ダメージ追加。",
+     "damage": "90+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "×2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Grass",
+     "value": "-30"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV8a",
+    "name": "テラスタルフェスex"
+   }
+  },
+  {
    "id": "SV8a-116",
    "localId": "116",
    "name": "テツノワダチ",
@@ -3724,6 +5438,58 @@
    "regulationMark": "H",
    "legal": {
     "standard": true,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV8a",
+    "name": "テラスタルフェスex"
+   }
+  },
+  {
+   "id": "SV8a-117",
+   "localId": "117",
+   "name": "サーフゴーex",
+   "category": "Pokemon",
+   "rarity": "Double rare",
+   "hp": 260,
+   "types": [
+    "Metal"
+   ],
+   "stage": "Stage1",
+   "suffix": "EX",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "ボーナスコイン",
+     "effect": "自分の番に1回使える。自分の山札を1枚引く。このポケモンがバトル場にいるなら、さらに1枚引く。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Metal"
+     ],
+     "name": "ゴールドラッシュ",
+     "effect": "自分の手札から基本エネルギーを好きなだけトラッシュし、その枚数×50ダメージ。",
+     "damage": "50×"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "×2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Grass",
+     "value": "-30"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
     "expanded": false
    },
    "set": {
@@ -4491,6 +6257,63 @@
    }
   },
   {
+   "id": "SV8a-135",
+   "localId": "135",
+   "name": "テツノコウベ",
+   "category": "Pokemon",
+   "rarity": "None",
+   "hp": 130,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ホーミングヘッド",
+     "effect": "ダメカンがのっている相手のポケモン3匹に、それぞれ50ダメージ。［ベンチは弱点・抵抗力を計算しない。］"
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "バリオンビーム",
+     "effect": "このワザは、このポケモンに「ブーストエナジー 未来」がついているなら、エネルギー3個で使える。",
+     "damage": 150
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "×2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV8a",
+    "name": "テラスタルフェスex"
+   }
+  },
+  {
    "id": "SV8a-136",
    "localId": "136",
    "name": "テラパゴスex",
@@ -4578,6 +6401,24 @@
    }
   },
   {
+   "id": "SV8a-139",
+   "localId": "139",
+   "name": "カウンターキャッチャー",
+   "category": "Trainer",
+   "rarity": "None",
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "このカードは、自分のサイドの残り枚数が、相手のサイドの残り枚数より多いときにしか使えない。\n\n相手のベンチポケモンを1匹選び、バトルポケモンと入れ替える。",
+   "trainerType": "Item",
+   "set": {
+    "id": "SV8a",
+    "name": "テラスタルフェスex"
+   }
+  },
+  {
    "id": "SV8a-140",
    "localId": "140",
    "name": "ガラスのラッパ",
@@ -4596,6 +6437,24 @@
    }
   },
   {
+   "id": "SV8a-141",
+   "localId": "141",
+   "name": "スーパーエネルギー回収",
+   "category": "Trainer",
+   "rarity": "None",
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "このカードは、自分の手札を2枚トラッシュしなければ使えない。\n\n自分のトラッシュから基本エネルギーを4枚まで選び、相手に見せて、手札に加える。（このカードの効果でトラッシュしたエネルギーは選べない。）",
+   "trainerType": "Item",
+   "set": {
+    "id": "SV8a",
+    "name": "テラスタルフェスex"
+   }
+  },
+  {
    "id": "SV8a-142",
    "localId": "142",
    "name": "つりざおMAX",
@@ -4607,6 +6466,42 @@
     "expanded": false
    },
    "effect": "自分のトラッシュからポケモンと基本エネルギーを合計5枚まで選び、相手に見せて、手札に加える。",
+   "trainerType": "Item",
+   "set": {
+    "id": "SV8a",
+    "name": "テラスタルフェスex"
+   }
+  },
+  {
+   "id": "SV8a-143",
+   "localId": "143",
+   "name": "大地の器",
+   "category": "Trainer",
+   "rarity": "None",
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "このカードは、自分の手札を1枚トラッシュしなければ使えない。\n\n自分の山札から基本エネルギーを2枚まで選び、相手に見せて、手札に加える。そして山札を切る。",
+   "trainerType": "Item",
+   "set": {
+    "id": "SV8a",
+    "name": "テラスタルフェスex"
+   }
+  },
+  {
+   "id": "SV8a-144",
+   "localId": "144",
+   "name": "テクノレーダー",
+   "category": "Trainer",
+   "rarity": "None",
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "このカードは、自分の手札を1枚トラッシュしなければ使えない。\n\n自分の山札から「未来」のポケモンを2枚まで選び、相手に見せて、手札に加える。そして山札を切る。",
    "trainerType": "Item",
    "set": {
     "id": "SV8a",
@@ -4794,6 +6689,24 @@
    }
   },
   {
+   "id": "SV8a-155",
+   "localId": "155",
+   "name": "ゴージャスマント",
+   "category": "Trainer",
+   "rarity": "None",
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "このカードをつけているポケモン（「ルールを持つポケモン」をのぞく）の最大HPは「＋100」され、そのポケモンが、相手のポケモンからワザのダメージを受けてきぜつしたとき、とられるサイドは1枚多くなる。",
+   "trainerType": "Tool",
+   "set": {
+    "id": "SV8a",
+    "name": "テラスタルフェスex"
+   }
+  },
+  {
    "id": "SV8a-156",
    "localId": "156",
    "name": "ハバンのみ",
@@ -4812,6 +6725,42 @@
    }
   },
   {
+   "id": "SV8a-157",
+   "localId": "157",
+   "name": "ブーストエナジー 古代",
+   "category": "Trainer",
+   "rarity": "None",
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "このカードをつけている「古代」のポケモンは、最大HPが「＋60」され、そのポケモンは、特殊状態にならず、受けている特殊状態は、すべて回復する。",
+   "trainerType": "Tool",
+   "set": {
+    "id": "SV8a",
+    "name": "テラスタルフェスex"
+   }
+  },
+  {
+   "id": "SV8a-158",
+   "localId": "158",
+   "name": "ブーストエナジー 未来",
+   "category": "Trainer",
+   "rarity": "None",
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "このカードをつけている「未来」のポケモンは、にげるためのエネルギーがすべてなくなり、そのポケモンが使うワザの、相手のバトルポケモンへのダメージは「+20」される。",
+   "trainerType": "Tool",
+   "set": {
+    "id": "SV8a",
+    "name": "テラスタルフェスex"
+   }
+  },
+  {
    "id": "SV8a-159",
    "localId": "159",
    "name": "マキシマムベルト",
@@ -4823,6 +6772,42 @@
     "expanded": false
    },
    "effect": "このカードをつけているポケモンが使うワザの、相手のバトル場の「ポケモンex」へのダメージは「+50」される。",
+   "trainerType": "Tool",
+   "set": {
+    "id": "SV8a",
+    "name": "テラスタルフェスex"
+   }
+  },
+  {
+   "id": "SV8a-160",
+   "localId": "160",
+   "name": "ワザマシン エヴォリューション",
+   "category": "Trainer",
+   "rarity": "None",
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "このカードをつけているポケモンは、このカードに書かれているワザを使える。［ワザを使うためのエネルギーは必要。］\nポケモンについているこのカードは、自分の番の終わりにトラッシュする。",
+   "trainerType": "Tool",
+   "set": {
+    "id": "SV8a",
+    "name": "テラスタルフェスex"
+   }
+  },
+  {
+   "id": "SV8a-161",
+   "localId": "161",
+   "name": "ワザマシン デヴォリューション",
+   "category": "Trainer",
+   "rarity": "None",
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "このカードをつけているポケモンは、このカードに書かれているワザを使える。［ワザを使うためのエネルギーは必要。］\nポケモンについているこのカードは、自分の番の終わりにトラッシュする。",
    "trainerType": "Tool",
    "set": {
     "id": "SV8a",
@@ -4913,6 +6898,24 @@
     "expanded": false
    },
    "effect": "自分のポケモンを2匹まで選び、自分の山札から「基本エネルギー」を1枚ずつつける。そして山札を切る。バトルポケモンにつけた場合、そのポケモンをどくにする。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "SV8a",
+    "name": "テラスタルフェスex"
+   }
+  },
+  {
+   "id": "SV8a-167",
+   "localId": "167",
+   "name": "オーリム博士の気迫",
+   "category": "Trainer",
+   "rarity": "None",
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分の「古代」のポケモンを2匹まで選び、トラッシュから基本エネルギーを1枚ずつつける。その後、自分の山札を3枚引く。",
    "trainerType": "Supporter",
    "set": {
     "id": "SV8a",
@@ -5047,6 +7050,24 @@
    }
   },
   {
+   "id": "SV8a-175",
+   "localId": "175",
+   "name": "フトゥー博士のシナリオ",
+   "category": "Trainer",
+   "rarity": "None",
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分の場のポケモンを1匹選び、手札にもどす。（ポケモン以外のカードは、すべてトラッシュする。）",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "SV8a",
+    "name": "テラスタルフェスex"
+   }
+  },
+  {
    "id": "SV8a-176",
    "localId": "176",
    "name": "ブライア",
@@ -5094,6 +7115,24 @@
     "expanded": false
    },
    "effect": "このカードは、自分の手札を1枚トラッシュしなければ使えない。\n\n相手のベンチポケモンの数ぶん、自分の山札を引く。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "SV8a",
+    "name": "テラスタルフェスex"
+   }
+  },
+  {
+   "id": "SV8a-179",
+   "localId": "179",
+   "name": "メロコ",
+   "category": "Trainer",
+   "rarity": "None",
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "このカードは、前の相手の番に、自分のポケモンがきぜつしていなければ使えない。\n\n自分のトラッシュから「基本エネルギー」を1枚選び、自分のポケモンにつける。その後、自分の手札が6枚になるように、山札を引く。",
    "trainerType": "Supporter",
    "set": {
     "id": "SV8a",
@@ -5155,6 +7194,24 @@
    }
   },
   {
+   "id": "SV8a-183",
+   "localId": "183",
+   "name": "月明かりの丘",
+   "category": "Trainer",
+   "rarity": "None",
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "おたがいのプレイヤーは、自分の番ごとに1回、自分の手札から「基本エネルギー」を1枚トラッシュするなら、自分のポケモン全員のHPを、それぞれ「30」回復してよい。",
+   "trainerType": "Stadium",
+   "set": {
+    "id": "SV8a",
+    "name": "テラスタルフェスex"
+   }
+  },
+  {
    "id": "SV8a-184",
    "localId": "184",
    "name": "ニュートラルセンター",
@@ -5167,6 +7224,24 @@
    },
    "effect": "おたがいのポケモン（「ルールを持つポケモン」をのぞく）全員は、相手の「ポケモンex・V」からワザのダメージを受けない。\n\nこのカードは、トラッシュにあるかぎり、手札に加えられず、山札にもどせない。",
    "trainerType": "Stadium",
+   "set": {
+    "id": "SV8a",
+    "name": "テラスタルフェスex"
+   }
+  },
+  {
+   "id": "SV8a-185",
+   "localId": "185",
+   "name": "ジェットエネルギー",
+   "category": "Energy",
+   "rarity": "None",
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "このカードは、ポケモンについているかぎり、エネルギー1個ぶんとしてはたらく。\n\nこのカードを手札からベンチポケモンにつけたとき、このカードをつけたポケモンを、バトルポケモンと入れ替える。",
+   "energyType": "Special",
    "set": {
     "id": "SV8a",
     "name": "テラスタルフェスex"
@@ -5220,6 +7295,78 @@
     "expanded": false
    },
    "effect": "自分の手札をすべてトラッシュし、自分の山札から「ポケモン」「サポート」「基本エネルギー」を1枚ずつ選び、相手に見せて、手札に加える。そして山札を切る。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "SV8a",
+    "name": "テラスタルフェスex"
+   }
+  },
+  {
+   "id": "SV8a-189",
+   "localId": "189",
+   "name": "オルティガ",
+   "category": "Trainer",
+   "rarity": "None",
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "相手の手札を見て、その中から好きなカードを1枚選び、相手の山札の下にもどす。その後、相手はのぞむなら、山札を1枚引く。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "SV8a",
+    "name": "テラスタルフェスex"
+   }
+  },
+  {
+   "id": "SV8a-190",
+   "localId": "190",
+   "name": "コルサ",
+   "category": "Trainer",
+   "rarity": "None",
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分の手札を数えたあと、すべて山札にもどして切る。その後、もどした枚数より1枚多くなるように、山札を引く。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "SV8a",
+    "name": "テラスタルフェスex"
+   }
+  },
+  {
+   "id": "SV8a-191",
+   "localId": "191",
+   "name": "シュウメイ",
+   "category": "Trainer",
+   "rarity": "None",
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "このカードは、相手のバトルポケモンがどくのときにしか使えない。\n\n自分の手札をすべて山札にもどして切る。その後、山札を7枚引く。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "SV8a",
+    "name": "テラスタルフェスex"
+   }
+  },
+  {
+   "id": "SV8a-192",
+   "localId": "192",
+   "name": "シュウメイ",
+   "category": "Trainer",
+   "rarity": "None",
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "このカードは、相手のバトルポケモンがどくのときにしか使えない。\n\n自分の手札をすべて山札にもどして切る。その後、山札を7枚引く。",
    "trainerType": "Supporter",
    "set": {
     "id": "SV8a",
@@ -5281,6 +7428,24 @@
    }
   },
   {
+   "id": "SV8a-196",
+   "localId": "196",
+   "name": "ピーニャ",
+   "category": "Trainer",
+   "rarity": "None",
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "相手のポケモン全員についている特殊エネルギーをそれぞれ1個ずつ選び、トラッシュする。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "SV8a",
+    "name": "テラスタルフェスex"
+   }
+  },
+  {
    "id": "SV8a-197",
    "localId": "197",
    "name": "ビワ",
@@ -5292,6 +7457,42 @@
     "expanded": false
    },
    "effect": "相手の手札を見て、その中からグッズを2枚まで選び、トラッシュする。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "SV8a",
+    "name": "テラスタルフェスex"
+   }
+  },
+  {
+   "id": "SV8a-198",
+   "localId": "198",
+   "name": "メロコ",
+   "category": "Trainer",
+   "rarity": "None",
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "このカードは、前の相手の番に、自分のポケモンがきぜつしていなければ使えない。\n\n自分のトラッシュから「基本エネルギー」を1枚選び、自分のポケモンにつける。その後、自分の手札が6枚になるように、山札を引く。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "SV8a",
+    "name": "テラスタルフェスex"
+   }
+  },
+  {
+   "id": "SV8a-199",
+   "localId": "199",
+   "name": "レホール",
+   "category": "Trainer",
+   "rarity": "None",
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分の山札を上から5枚見て、その中からカードを好きなだけ選び、トラッシュする。残りのカードは好きな順番に入れ替えて、山札の上にもどす。",
    "trainerType": "Supporter",
    "set": {
     "id": "SV8a",
@@ -5790,6 +7991,57 @@
    }
   },
   {
+   "id": "SV8a-210",
+   "localId": "210",
+   "name": "テツノカイナex",
+   "category": "Pokemon",
+   "rarity": "None",
+   "hp": 230,
+   "types": [
+    "Lightning"
+   ],
+   "stage": "Basic",
+   "suffix": "EX",
+   "attacks": [
+    {
+     "cost": [
+      "Lightning",
+      "Lightning",
+      "Colorless"
+     ],
+     "name": "アームプレス",
+     "damage": 160
+    },
+    {
+     "cost": [
+      "Lightning",
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ごっつあんプリファイ",
+     "effect": "このワザのダメージで、相手のポケモンがきぜつしたなら、サイドを1枚多くとる。",
+     "damage": 120
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "×2"
+    }
+   ],
+   "retreat": 4,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV8a",
+    "name": "テラスタルフェスex"
+   }
+  },
+  {
    "id": "SV8a-211",
    "localId": "211",
    "name": "エーフィex",
@@ -5896,6 +8148,54 @@
    }
   },
   {
+   "id": "SV8a-213",
+   "localId": "213",
+   "name": "テツノブジンex",
+   "category": "Pokemon",
+   "rarity": "None",
+   "hp": 220,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Basic",
+   "suffix": "EX",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "タキオンビット",
+     "effect": "自分の番に、このポケモンがベンチからバトル場に出たとき、1回使える。相手のポケモン1匹に、ダメカンを2個のせる。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Psychic",
+      "Psychic",
+      "Colorless"
+     ],
+     "name": "レーザーブレード",
+     "effect": "次の自分の番、このポケモンはワザが使えない。",
+     "damage": 200
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Metal",
+     "value": "×2"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV8a",
+    "name": "テラスタルフェスex"
+   }
+  },
+  {
    "id": "SV8a-214",
    "localId": "214",
    "name": "テツノカシラex",
@@ -5941,6 +8241,54 @@
    "regulationMark": "H",
    "legal": {
     "standard": true,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV8a",
+    "name": "テラスタルフェスex"
+   }
+  },
+  {
+   "id": "SV8a-215",
+   "localId": "215",
+   "name": "スナノケガワex",
+   "category": "Pokemon",
+   "rarity": "None",
+   "hp": 220,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Basic",
+   "suffix": "EX",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "じりょくきゅうしゅう",
+     "effect": "相手のサイドの残り枚数が4枚以下なら、自分の番に1回使える。自分のトラッシュから「基本エネルギー」を1枚選び、このポケモンにつける。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Fighting",
+      "Fighting",
+      "Colorless"
+     ],
+     "name": "グラウンドスパイク",
+     "effect": "次の自分の番、このポケモンはワザが使えない。",
+     "damage": 200
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "×2"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
     "expanded": false
    },
    "set": {
@@ -6047,6 +8395,56 @@
    }
   },
   {
+   "id": "SV8a-218",
+   "localId": "218",
+   "name": "トドロクツキex",
+   "category": "Pokemon",
+   "rarity": "None",
+   "hp": 230,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "Basic",
+   "suffix": "EX",
+   "attacks": [
+    {
+     "cost": [
+      "Darkness",
+      "Darkness",
+      "Colorless"
+     ],
+     "name": "くるいえぐる",
+     "effect": "相手のバトルポケモンをきぜつさせる。その後、このポケモンに200ダメージ。"
+    },
+    {
+     "cost": [
+      "Darkness",
+      "Darkness",
+      "Colorless"
+     ],
+     "name": "カラミティストーム",
+     "effect": "のぞむなら、場に出ているスタジアムをトラッシュする。その場合、120ダメージ追加。",
+     "damage": "100+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "×2"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV8a",
+    "name": "テラスタルフェスex"
+   }
+  },
+  {
    "id": "SV8a-219",
    "localId": "219",
    "name": "モモワロウex",
@@ -6086,6 +8484,58 @@
    "regulationMark": "H",
    "legal": {
     "standard": true,
+    "expanded": false
+   },
+   "set": {
+    "id": "SV8a",
+    "name": "テラスタルフェスex"
+   }
+  },
+  {
+   "id": "SV8a-220",
+   "localId": "220",
+   "name": "サーフゴーex",
+   "category": "Pokemon",
+   "rarity": "None",
+   "hp": 260,
+   "types": [
+    "Metal"
+   ],
+   "stage": "Stage1",
+   "suffix": "EX",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "ボーナスコイン",
+     "effect": "自分の番に1回使える。自分の山札を1枚引く。このポケモンがバトル場にいるなら、さらに1枚引く。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Metal"
+     ],
+     "name": "ゴールドラッシュ",
+     "effect": "自分の手札から基本エネルギーを好きなだけトラッシュし、その枚数×50ダメージ。",
+     "damage": "50×"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "×2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Grass",
+     "value": "-30"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
     "expanded": false
    },
    "set": {

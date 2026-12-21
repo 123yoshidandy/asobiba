@@ -1,0 +1,3683 @@
+{
+ "id": "S10P",
+ "name": "スペースジャグラー",
+ "releaseDate": "2022-04-08",
+ "total": 88,
+ "cards": [
+  {
+   "id": "S10P-001",
+   "localId": "001",
+   "name": "スピアーV",
+   "category": "Pokemon",
+   "rarity": "Double rare",
+   "hp": 210,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Grass"
+     ],
+     "name": "ダブルニードル",
+     "effect": "コインを2回投げ、オモテの数×40ダメージ。",
+     "damage": "40×"
+    },
+    {
+     "cost": [
+      "Grass",
+      "Grass",
+      "Colorless"
+     ],
+     "name": "むれでさす",
+     "effect": "相手のポケモン1匹に、自分の場の｢スピアーV｣の数×50ダメージ。［ベンチは弱点・抵抗力を計算しない。］"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10P",
+    "name": "スペースジャグラー"
+   }
+  },
+  {
+   "id": "S10P-002",
+   "localId": "002",
+   "name": "ヒスイ ビリリダマ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 50,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [],
+     "name": "ごきげんチャージ",
+     "effect": "このワザは、後攻プレイヤーの最初の番にだけ使える。自分のベンチポケモンを2匹まで選び、山札から基本エネルギーを1枚ずつつける。そして山札を切る。"
+    },
+    {
+     "cost": [
+      "Grass"
+     ],
+     "name": "ぶつかる",
+     "damage": 10
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10P",
+    "name": "スペースジャグラー"
+   }
+  },
+  {
+   "id": "S10P-003",
+   "localId": "003",
+   "name": "ヒスイ マルマイン",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 90,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "ヒスイ ビリリダマ",
+   "attacks": [
+    {
+     "cost": [],
+     "name": "トリプルドロー",
+     "effect": "自分の山札を3枚引く。"
+    },
+    {
+     "cost": [],
+     "name": "イライラボム",
+     "damage": 50
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10P",
+    "name": "スペースジャグラー"
+   }
+  },
+  {
+   "id": "S10P-004",
+   "localId": "004",
+   "name": "コロボーシ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 60,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Grass"
+     ],
+     "name": "ころばす",
+     "effect": "コインを1回投げオモテなら、20ダメージ追加。",
+     "damage": "10+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10P",
+    "name": "スペースジャグラー"
+   }
+  },
+  {
+   "id": "S10P-005",
+   "localId": "005",
+   "name": "コロトック",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 90,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "コロボーシ",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "みなぎるせんりつ",
+     "effect": "このポケモンがいるかぎり、自分の場の[G]ポケモン（「コロトック」をのぞく）全員の最大HPは、それぞれ「40」大きくなる。この効果は、この特性を持つポケモンが何匹いても、重ならない。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Grass",
+      "Colorless"
+     ],
+     "name": "きりさく",
+     "damage": 50
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10P",
+    "name": "スペースジャグラー"
+   }
+  },
+  {
+   "id": "S10P-006",
+   "localId": "006",
+   "name": "モクロー",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 60,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "とびつく",
+     "effect": "コインを1回投げオモテなら、10ダメージ追加。",
+     "damage": "10+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10P",
+    "name": "スペースジャグラー"
+   }
+  },
+  {
+   "id": "S10P-007",
+   "localId": "007",
+   "name": "フクスロー",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 90,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "モクロー",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "はばたく",
+     "damage": 30
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "するどいはね",
+     "damage": 60
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10P",
+    "name": "スペースジャグラー"
+   }
+  },
+  {
+   "id": "S10P-008",
+   "localId": "008",
+   "name": "サッチムシ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 50,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Grass",
+      "Colorless"
+     ],
+     "name": "かじる",
+     "damage": 30
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10P",
+    "name": "スペースジャグラー"
+   }
+  },
+  {
+   "id": "S10P-009",
+   "localId": "009",
+   "name": "レドームシ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 80,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "サッチムシ",
+   "attacks": [
+    {
+     "cost": [
+      "Grass",
+      "Colorless"
+     ],
+     "name": "バリアアタック",
+     "effect": "次の相手の番、このポケモンが受けるワザのダメージは「-30」される。",
+     "damage": 30
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10P",
+    "name": "スペースジャグラー"
+   }
+  },
+  {
+   "id": "S10P-010",
+   "localId": "010",
+   "name": "イオルブ",
+   "category": "Pokemon",
+   "rarity": "Rare",
+   "hp": 110,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Stage2",
+   "evolveFrom": "レドームシ",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "ジャミングアタッチ",
+     "effect": "自分の番に、このカードを手札から出して進化させたとき、1回使える。相手のトラッシュからエネルギーを3枚まで選び、相手のポケモンに好きなようにつける。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ミステリーウェーブ",
+     "effect": "相手のバトルポケモンについているエネルギーの数×50ダメージ追加。",
+     "damage": "30+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10P",
+    "name": "スペースジャグラー"
+   }
+  },
+  {
+   "id": "S10P-011",
+   "localId": "011",
+   "name": "ポニータ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 60,
+   "types": [
+    "Fire"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Fire"
+     ],
+     "name": "ほのおのしっぽ",
+     "damage": 20
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Water",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10P",
+    "name": "スペースジャグラー"
+   }
+  },
+  {
+   "id": "S10P-012",
+   "localId": "012",
+   "name": "ギャロップ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 100,
+   "types": [
+    "Fire"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "ポニータ",
+   "attacks": [
+    {
+     "cost": [
+      "Fire"
+     ],
+     "name": "かえん",
+     "damage": 30
+    },
+    {
+     "cost": [
+      "Fire",
+      "Colorless"
+     ],
+     "name": "フレイムサークル",
+     "effect": "相手のバトルポケモンをやけどにする。次の相手の番、このワザを受けたポケモンは、にげられない。",
+     "damage": 50
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Water",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10P",
+    "name": "スペースジャグラー"
+   }
+  },
+  {
+   "id": "S10P-013",
+   "localId": "013",
+   "name": "コータス",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 110,
+   "types": [
+    "Fire"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Fire",
+      "Colorless"
+     ],
+     "name": "ふむ",
+     "damage": 30
+    },
+    {
+     "cost": [
+      "Fire",
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "かえんほうしゃ",
+     "effect": "このポケモンについているエネルギーを1個選び、トラッシュする。",
+     "damage": 130
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Water",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10P",
+    "name": "スペースジャグラー"
+   }
+  },
+  {
+   "id": "S10P-014",
+   "localId": "014",
+   "name": "ヒードランV",
+   "category": "Pokemon",
+   "rarity": "Double rare",
+   "hp": 220,
+   "types": [
+    "Fire"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Fire",
+      "Colorless"
+     ],
+     "name": "ねつでこがす",
+     "effect": "相手のバトルポケモンをやけどにする。",
+     "damage": 30
+    },
+    {
+     "cost": [
+      "Fire",
+      "Fire",
+      "Colorless"
+     ],
+     "name": "マグマフォール",
+     "effect": "場に自分のスタジアムが出ているなら、90ダメージ追加。",
+     "damage": "90+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Water",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 3,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10P",
+    "name": "スペースジャグラー"
+   }
+  },
+  {
+   "id": "S10P-015",
+   "localId": "015",
+   "name": "ヒードランVMAX",
+   "category": "Pokemon",
+   "rarity": "Triple Rare",
+   "hp": 330,
+   "types": [
+    "Fire"
+   ],
+   "stage": "VMAX",
+   "evolveFrom": "ヒードランV",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "マグマゲイン",
+     "effect": "場に自分のスタジアムが出ているなら、自分の番に1回使える。このポケモンのHPを「50」回復する。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Fire",
+      "Fire",
+      "Colorless"
+     ],
+     "name": "ダイバクネツ",
+     "effect": "相手のバトルポケモンをやけどにする。",
+     "damage": 180
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Water",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 4,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10P",
+    "name": "スペースジャグラー"
+   }
+  },
+  {
+   "id": "S10P-016",
+   "localId": "016",
+   "name": "コダック",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 60,
+   "types": [
+    "Water"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "ぼーっとする",
+     "effect": "コインを1回投げオモテなら、このポケモンのHPを「10」回復する。"
+    },
+    {
+     "cost": [
+      "Water",
+      "Colorless"
+     ],
+     "name": "ぶつかる",
+     "damage": 20
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10P",
+    "name": "スペースジャグラー"
+   }
+  },
+  {
+   "id": "S10P-017",
+   "localId": "017",
+   "name": "ゴルダック",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 100,
+   "types": [
+    "Water"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "コダック",
+   "attacks": [
+    {
+     "cost": [
+      "Water",
+      "Colorless"
+     ],
+     "name": "アクアエッジ",
+     "damage": 50
+    },
+    {
+     "cost": [
+      "Water",
+      "Water",
+      "Colorless"
+     ],
+     "name": "まきこみダイブ",
+     "effect": "おたがいのバトルポケモンと、ついているすべてのカードを、トラッシュする。［バトル場に次のポケモンを出すのは自分から。］"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10P",
+    "name": "スペースジャグラー"
+   }
+  },
+  {
+   "id": "S10P-018",
+   "localId": "018",
+   "name": "ラブカス",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 70,
+   "types": [
+    "Water"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "ペアルック",
+     "effect": "おたがいのプレイヤーは、それぞれの山札からカードを2枚、オモテを見せ合いながら引く。"
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "たいあたり",
+     "damage": 30
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10P",
+    "name": "スペースジャグラー"
+   }
+  },
+  {
+   "id": "S10P-019",
+   "localId": "019",
+   "name": "レジアイス",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 130,
+   "types": [
+    "Water"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "レジゲート",
+     "effect": "自分の山札からたねポケモンを1枚選び、ベンチに出す。そして山札を切る。"
+    },
+    {
+     "cost": [
+      "Water",
+      "Water",
+      "Colorless"
+     ],
+     "name": "ブリザードバインド",
+     "effect": "次の相手の番、このワザを受けた「ポケモンV」は、ワザが使えない。",
+     "damage": 100
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Metal",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 3,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10P",
+    "name": "スペースジャグラー"
+   }
+  },
+  {
+   "id": "S10P-020",
+   "localId": "020",
+   "name": "カラナクシ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 70,
+   "types": [
+    "Water"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "みずかけ",
+     "damage": 10
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "なみのり",
+     "damage": 30
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10P",
+    "name": "スペースジャグラー"
+   }
+  },
+  {
+   "id": "S10P-021",
+   "localId": "021",
+   "name": "グレイシア",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 110,
+   "types": [
+    "Water"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "イーブイ",
+   "attacks": [
+    {
+     "cost": [
+      "Water"
+     ],
+     "name": "フロストウォール",
+     "effect": "次の相手の番、このポケモンは進化ポケモンからワザのダメージを受けない。",
+     "damage": 30
+    },
+    {
+     "cost": [
+      "Water",
+      "Water",
+      "Colorless"
+     ],
+     "name": "アイスブラスト",
+     "damage": 120
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Metal",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10P",
+    "name": "スペースジャグラー"
+   }
+  },
+  {
+   "id": "S10P-022",
+   "localId": "022",
+   "name": "オリジンパルキアV",
+   "category": "Pokemon",
+   "rarity": "Double rare",
+   "hp": 220,
+   "types": [
+    "Water"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Water"
+     ],
+     "name": "りょういきしはい",
+     "effect": "自分の山札からスタジアムを1枚選び、相手に見せて、手札に加える。そして山札を切る。"
+    },
+    {
+     "cost": [
+      "Water",
+      "Water",
+      "Colorless"
+     ],
+     "name": "ハイドロブレイク",
+     "effect": "次の自分の番、このポケモンはワザが使えない。",
+     "damage": 200
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10P",
+    "name": "スペースジャグラー"
+   }
+  },
+  {
+   "id": "S10P-023",
+   "localId": "023",
+   "name": "オリジンパルキアVSTAR",
+   "category": "Pokemon",
+   "rarity": "Triple Rare",
+   "hp": 280,
+   "types": [
+    "Water"
+   ],
+   "stage": "VSTAR",
+   "evolveFrom": "nullV",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "スターポータル",
+     "effect": "自分の番に使える。自分のトラッシュから[W]エネルギーを3枚まで選び、自分の[W]ポケモンに好きなようにつける。［対戦中、自分はVSTARパワーを1回しか使えない。］"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Water",
+      "Water"
+     ],
+     "name": "あくうのうねり",
+     "effect": "おたがいのベンチポケモンの数×20ダメージ追加。",
+     "damage": "60+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10P",
+    "name": "スペースジャグラー"
+   }
+  },
+  {
+   "id": "S10P-024",
+   "localId": "024",
+   "name": "カチコール",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 70,
+   "types": [
+    "Water"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Water",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "つらら",
+     "damage": 40
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Metal",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10P",
+    "name": "スペースジャグラー"
+   }
+  },
+  {
+   "id": "S10P-025",
+   "localId": "025",
+   "name": "ヒスイ クレベース",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 140,
+   "types": [
+    "Water"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "カチコール",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "ぶあついこおり",
+     "effect": "このポケモンが受けるワザのダメージは「-30」される。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Water",
+      "Water",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ひょうざんおろし",
+     "effect": "場にスタジアムが出ているなら、120ダメージ追加。その後、そのスタジアムをトラッシュする。",
+     "damage": "100+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Metal",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 3,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10P",
+    "name": "スペースジャグラー"
+   }
+  },
+  {
+   "id": "S10P-026",
+   "localId": "026",
+   "name": "トゲピー",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 50,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "しあわせタッチ",
+     "effect": "自分の番に、このカードを手札からベンチに出したとき、1回使える。自分のバトルポケモンのHPを「10」回復する。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Psychic"
+     ],
+     "name": "ころがる",
+     "damage": 10
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Metal",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10P",
+    "name": "スペースジャグラー"
+   }
+  },
+  {
+   "id": "S10P-027",
+   "localId": "027",
+   "name": "トゲチック",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 80,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "トゲピー",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "しあわせボイス",
+     "effect": "自分の番に、このカードを手札から出して進化させたとき、1回使える。自分のバトルポケモンのHPを「30」回復する。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Psychic",
+      "Colorless"
+     ],
+     "name": "ようせいのかぜ",
+     "damage": 30
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Metal",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10P",
+    "name": "スペースジャグラー"
+   }
+  },
+  {
+   "id": "S10P-028",
+   "localId": "028",
+   "name": "トゲキッス",
+   "category": "Pokemon",
+   "rarity": "Rare",
+   "hp": 130,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Stage2",
+   "evolveFrom": "トゲチック",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "しあわせシャイン",
+     "effect": "自分の番に、このカードを手札から出して進化させたとき、1回使える。自分のバトルポケモンのHPを「90」回復する。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Psychic",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "マジカルショット",
+     "damage": 120
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Metal",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10P",
+    "name": "スペースジャグラー"
+   }
+  },
+  {
+   "id": "S10P-029",
+   "localId": "029",
+   "name": "ユクシー",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 70,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "ちえのみちびき",
+     "effect": "自分の山札から好きなカードを1枚選び、手札に加える。そして山札を切る。"
+    },
+    {
+     "cost": [
+      "Psychic"
+     ],
+     "name": "サイコショット",
+     "damage": 20
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10P",
+    "name": "スペースジャグラー"
+   }
+  },
+  {
+   "id": "S10P-030",
+   "localId": "030",
+   "name": "エムリット",
+   "category": "Pokemon",
+   "rarity": "Rare",
+   "hp": 70,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "いしきのとばり",
+     "effect": "自分の場に「ユクシー」「アグノム」がいるなら、自分のポケモン全員の弱点は、すべてなくなる。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Psychic",
+      "Psychic"
+     ],
+     "name": "しねんのずつき",
+     "damage": 30
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10P",
+    "name": "スペースジャグラー"
+   }
+  },
+  {
+   "id": "S10P-031",
+   "localId": "031",
+   "name": "アグノム",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 70,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Psychic"
+     ],
+     "name": "サイコトリップ",
+     "effect": "相手のバトルポケモンをこんらんにする。",
+     "damage": 30
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10P",
+    "name": "スペースジャグラー"
+   }
+  },
+  {
+   "id": "S10P-032",
+   "localId": "032",
+   "name": "マーイーカ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 60,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Psychic"
+     ],
+     "name": "きまぐれこうげき",
+     "effect": "コインを1回投げウラなら、このワザは失敗。",
+     "damage": 30
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10P",
+    "name": "スペースジャグラー"
+   }
+  },
+  {
+   "id": "S10P-033",
+   "localId": "033",
+   "name": "カラマネロ",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 110,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "マーイーカ",
+   "attacks": [
+    {
+     "cost": [
+      "Psychic"
+     ],
+     "name": "シンクロキネシス",
+     "effect": "おたがいの手札を見せ合い、その中にそれぞれ同じ名前のカードがあるなら、90ダメージ追加。",
+     "damage": "30+"
+    },
+    {
+     "cost": [
+      "Psychic",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ねんどうだん",
+     "damage": 80
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10P",
+    "name": "スペースジャグラー"
+   }
+  },
+  {
+   "id": "S10P-034",
+   "localId": "034",
+   "name": "マクノシタ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 80,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Fighting",
+      "Colorless"
+     ],
+     "name": "ねこだまし",
+     "effect": "コインを1回投げオモテなら、相手のバトルポケモンをマヒにする。",
+     "damage": 20
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Psychic",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 3,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10P",
+    "name": "スペースジャグラー"
+   }
+  },
+  {
+   "id": "S10P-035",
+   "localId": "035",
+   "name": "ハリテヤマ",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 140,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "マクノシタ",
+   "attacks": [
+    {
+     "cost": [
+      "Fighting",
+      "Colorless"
+     ],
+     "name": "つきおとし",
+     "effect": "コインを1回投げオモテなら、相手のバトルポケモンをマヒにする。",
+     "damage": 40
+    },
+    {
+     "cost": [
+      "Fighting",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "マッスルはりて",
+     "effect": "このワザのダメージは抵抗力を計算しない。",
+     "damage": 100
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Psychic",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 3,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10P",
+    "name": "スペースジャグラー"
+   }
+  },
+  {
+   "id": "S10P-036",
+   "localId": "036",
+   "name": "レジロック",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 130,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "レジゲート",
+     "effect": "自分の山札からたねポケモンを1枚選び、ベンチに出す。そして山札を切る。"
+    },
+    {
+     "cost": [
+      "Fighting",
+      "Fighting",
+      "Colorless"
+     ],
+     "name": "ギガインパクト",
+     "effect": "次の自分の番、このポケモンはワザが使えない。",
+     "damage": 140
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 3,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10P",
+    "name": "スペースジャグラー"
+   }
+  },
+  {
+   "id": "S10P-037",
+   "localId": "037",
+   "name": "トリトドン",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 130,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "カラナクシ",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "じこさいせい",
+     "effect": "このポケモンについているエネルギーを1個選び、トラッシュする。このポケモンのHPを、すべて回復する。"
+    },
+    {
+     "cost": [
+      "Fighting",
+      "Fighting",
+      "Colorless"
+     ],
+     "name": "じしん",
+     "effect": "自分のベンチポケモン全員にも、それぞれ20ダメージ。［ベンチは弱点・抵抗力を計算しない。］",
+     "damage": 170
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 3,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10P",
+    "name": "スペースジャグラー"
+   }
+  },
+  {
+   "id": "S10P-038",
+   "localId": "038",
+   "name": "メレシー",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 90,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "ほりだしもの",
+     "effect": "自分の山札からグッズを2枚まで選び、相手に見せて、手札に加える。そして山札を切る。"
+    },
+    {
+     "cost": [
+      "Fighting",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "パワージェム",
+     "damage": 80
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10P",
+    "name": "スペースジャグラー"
+   }
+  },
+  {
+   "id": "S10P-039",
+   "localId": "039",
+   "name": "ヒスイ ジュナイパー",
+   "category": "Pokemon",
+   "rarity": "Rare",
+   "hp": 160,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Stage2",
+   "evolveFrom": "フクスロー",
+   "attacks": [
+    {
+     "cost": [],
+     "name": "くいこむかぎづめ",
+     "effect": "相手のバトルポケモンにのっているダメカンの数×30ダメージ。",
+     "damage": "30×"
+    },
+    {
+     "cost": [
+      "Fighting",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ダイレクトアロー",
+     "effect": "相手のポケモン1匹に、80ダメージ。［ベンチは弱点・抵抗力を計算しない。］"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Psychic",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10P",
+    "name": "スペースジャグラー"
+   }
+  },
+  {
+   "id": "S10P-040",
+   "localId": "040",
+   "name": "バサギリV",
+   "category": "Pokemon",
+   "rarity": "Double rare",
+   "hp": 210,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Fighting"
+     ],
+     "name": "いあいぎり",
+     "damage": 40
+    },
+    {
+     "cost": [
+      "Fighting",
+      "Fighting",
+      "Colorless"
+     ],
+     "name": "まさかりスラッシュ",
+     "effect": "このポケモンについているエネルギーを1個選び、トラッシュする。その後、相手のバトルポケモンについているエネルギーを1個選び、トラッシュする。",
+     "damage": 150
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10P",
+    "name": "スペースジャグラー"
+   }
+  },
+  {
+   "id": "S10P-041",
+   "localId": "041",
+   "name": "バサギリVSTAR",
+   "category": "Pokemon",
+   "rarity": "Triple Rare",
+   "hp": 270,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "VSTAR",
+   "evolveFrom": "バサギリV",
+   "attacks": [
+    {
+     "cost": [
+      "Fighting",
+      "Colorless"
+     ],
+     "name": "ブレイクアックス",
+     "effect": "相手のベンチの「ポケモンV」1匹にも、60ダメージ。［ベンチは弱点・抵抗力を計算しない。］",
+     "damage": 120
+    },
+    {
+     "cost": [
+      "Fighting"
+     ],
+     "name": "ランページスター",
+     "effect": "自分のトラッシュにあるポケモンの枚数×30ダメージ。［対戦中、自分はVSTARパワーを1回しか使えない。］",
+     "damage": "30×"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10P",
+    "name": "スペースジャグラー"
+   }
+  },
+  {
+   "id": "S10P-042",
+   "localId": "042",
+   "name": "ヒスイ ニューラ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 70,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "ひっかく",
+     "damage": 10
+    },
+    {
+     "cost": [
+      "Darkness",
+      "Colorless"
+     ],
+     "name": "ツメできりさく",
+     "damage": 30
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10P",
+    "name": "スペースジャグラー"
+   }
+  },
+  {
+   "id": "S10P-043",
+   "localId": "043",
+   "name": "ヒスイ オオニューラ",
+   "category": "Pokemon",
+   "rarity": "Rare",
+   "hp": 120,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "ヒスイ ニューラ",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "キャリークライム",
+     "effect": "このポケモンがベンチにいるかぎり、自分のバトルポケモンのにげるためのエネルギーは、2個ぶん少なくなる。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Darkness",
+      "Colorless"
+     ],
+     "name": "ツメできりさく",
+     "damage": 60
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10P",
+    "name": "スペースジャグラー"
+   }
+  },
+  {
+   "id": "S10P-044",
+   "localId": "044",
+   "name": "ヒスイ オオニューラV",
+   "category": "Pokemon",
+   "rarity": "Double rare",
+   "hp": 190,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [],
+     "name": "どくのツメ",
+     "effect": "相手のバトルポケモンをどくにする。"
+    },
+    {
+     "cost": [
+      "Darkness",
+      "Colorless"
+     ],
+     "name": "フェイタルクロー",
+     "effect": "相手のバトルポケモンが受けている特殊状態の数×80ダメージ。",
+     "damage": "80×"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 0,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10P",
+    "name": "スペースジャグラー"
+   }
+  },
+  {
+   "id": "S10P-045",
+   "localId": "045",
+   "name": "ダークライ",
+   "category": "Pokemon",
+   "rarity": "Rare",
+   "hp": 120,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Darkness",
+      "Colorless"
+     ],
+     "name": "あくむ",
+     "effect": "相手のバトルポケモンをねむりにする。",
+     "damage": 30
+    },
+    {
+     "cost": [
+      "Darkness",
+      "Darkness",
+      "Colorless"
+     ],
+     "name": "しっこくのやいば",
+     "effect": "次の自分の番、このポケモンはワザが使えない。",
+     "damage": 130
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10P",
+    "name": "スペースジャグラー"
+   }
+  },
+  {
+   "id": "S10P-046",
+   "localId": "046",
+   "name": "タテトプス",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 100,
+   "types": [
+    "Metal"
+   ],
+   "stage": "Stage1",
+   "attacks": [
+    {
+     "cost": [
+      "Metal",
+      "Colorless"
+     ],
+     "name": "かたいずつき",
+     "effect": "コインを1回投げオモテなら、次の相手の番、このポケモンはワザのダメージや効果を受けない。",
+     "damage": 30
+    },
+    {
+     "cost": [
+      "Metal",
+      "Metal",
+      "Colorless"
+     ],
+     "name": "がちんこ",
+     "damage": 100
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Grass",
+     "value": "-30"
+    }
+   ],
+   "retreat": 3,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10P",
+    "name": "スペースジャグラー"
+   }
+  },
+  {
+   "id": "S10P-047",
+   "localId": "047",
+   "name": "トリデプス",
+   "category": "Pokemon",
+   "rarity": "Rare",
+   "hp": 160,
+   "types": [
+    "Metal"
+   ],
+   "stage": "Stage2",
+   "evolveFrom": "タテトプス",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "げんしのとりで",
+     "effect": "このポケモンがいるかぎり、自分のポケモン全員が、相手の「ポケモンV」から受けるワザのダメージは「-30」される。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Metal",
+      "Metal",
+      "Colorless"
+     ],
+     "name": "アイアンタックル",
+     "effect": "このポケモンにも30ダメージ。",
+     "damage": 180
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Grass",
+     "value": "-30"
+    }
+   ],
+   "retreat": 4,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10P",
+    "name": "スペースジャグラー"
+   }
+  },
+  {
+   "id": "S10P-048",
+   "localId": "048",
+   "name": "ドーミラー",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 60,
+   "types": [
+    "Metal"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Metal",
+      "Colorless"
+     ],
+     "name": "メタルプレス",
+     "effect": "コインを1回投げオモテなら、相手のバトルポケモンをマヒにする。",
+     "damage": 20
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Grass",
+     "value": "-30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10P",
+    "name": "スペースジャグラー"
+   }
+  },
+  {
+   "id": "S10P-049",
+   "localId": "049",
+   "name": "ドータクン",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 130,
+   "types": [
+    "Metal"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "ドーミラー",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "たいねつ",
+     "effect": "このポケモンは、相手の[R]ポケモンからワザのダメージを受けない。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Metal",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ぶちかます",
+     "damage": 100
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Grass",
+     "value": "-30"
+    }
+   ],
+   "retreat": 3,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10P",
+    "name": "スペースジャグラー"
+   }
+  },
+  {
+   "id": "S10P-050",
+   "localId": "050",
+   "name": "マギアナ",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 90,
+   "types": [
+    "Metal"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Metal"
+     ],
+     "name": "ギアカッター",
+     "damage": 20
+    },
+    {
+     "cost": [
+      "Metal",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "からくりビーム",
+     "effect": "このポケモンに「ポケモンのどうぐ」がついているなら、60ダメージ追加し、相手のバトルポケモンをこんらんにする。",
+     "damage": "60+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Grass",
+     "value": "-30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10P",
+    "name": "スペースジャグラー"
+   }
+  },
+  {
+   "id": "S10P-051",
+   "localId": "051",
+   "name": "レジドラゴ",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 130,
+   "types": [
+    "Dragon"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "りゅうのひほう",
+     "effect": "このポケモンがバトル場にいるなら、自分の番に1回使える。自分の手札が4枚になるように、山札を引く。この番、すでに別の「りゅうのひほう」を使っていたなら、この特性は使えない。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Grass",
+      "Fire",
+      "Colorless"
+     ],
+     "name": "きょだいなキバ",
+     "damage": 160
+    }
+   ],
+   "weaknesses": [],
+   "resistances": [],
+   "retreat": 3,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10P",
+    "name": "スペースジャグラー"
+   }
+  },
+  {
+   "id": "S10P-052",
+   "localId": "052",
+   "name": "ベロリンガ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 110,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "よだれ",
+     "damage": 30
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 4,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10P",
+    "name": "スペースジャグラー"
+   }
+  },
+  {
+   "id": "S10P-053",
+   "localId": "053",
+   "name": "ベロベルト",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 140,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "ベロリンガ",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ベロではたく",
+     "damage": 50
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ヘビーインパクト",
+     "damage": 130
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 4,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10P",
+    "name": "スペースジャグラー"
+   }
+  },
+  {
+   "id": "S10P-054",
+   "localId": "054",
+   "name": "イーブイ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 50,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "きょうめいしんか",
+     "effect": "自分の番に、自分の別の「イーブイ」が手札から出したポケモンに進化したなら、1回使える。このポケモンから進化するカードを、自分の山札から1枚選び、このポケモンにのせて進化させる。そして山札を切る。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "たいあたり",
+     "damage": 20
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10P",
+    "name": "スペースジャグラー"
+   }
+  },
+  {
+   "id": "S10P-055",
+   "localId": "055",
+   "name": "ヒメグマ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 70,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "エサひろい",
+     "effect": "コインを1回投げオモテなら、自分のトラッシュからグッズを1枚選び、相手に見せて、手札に加える。"
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ツメをたてる",
+     "damage": 20
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10P",
+    "name": "スペースジャグラー"
+   }
+  },
+  {
+   "id": "S10P-056",
+   "localId": "056",
+   "name": "リングマ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 130,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "ヒメグマ",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "れんぞくはりて",
+     "effect": "ウラが出るまでコインを投げ、オモテの数×40ダメージ。",
+     "damage": "40×"
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "かいりき",
+     "damage": 100
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 3,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10P",
+    "name": "スペースジャグラー"
+   }
+  },
+  {
+   "id": "S10P-057",
+   "localId": "057",
+   "name": "ガチグマ",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 180,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Stage2",
+   "evolveFrom": "リングマ",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "ピートハント",
+     "effect": "自分のトラッシュから好きなカードを2枚まで選び、相手に見せて、手札に加える。"
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "きょたいでつっこむ",
+     "effect": "このポケモンについているエネルギーを2個選び、トラッシュする。",
+     "damage": 200
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 4,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10P",
+    "name": "スペースジャグラー"
+   }
+  },
+  {
+   "id": "S10P-058",
+   "localId": "058",
+   "name": "ヤレユータンV",
+   "category": "Pokemon",
+   "rarity": "Double rare",
+   "hp": 210,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "おとりよせ",
+     "effect": "このポケモンがバトル場にいるなら、自分の番に1回使える。自分の山札から「ポケモンのどうぐ」を2枚まで選び、相手に見せて、手札に加える。そして山札を切る。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "サイコキネシス",
+     "effect": "相手のバトルポケモンについているエネルギーの数×50ダメージ追加。",
+     "damage": "30+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10P",
+    "name": "スペースジャグラー"
+   }
+  },
+  {
+   "id": "S10P-059",
+   "localId": "059",
+   "name": "ネッコアラ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 100,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "ゆめおち",
+     "effect": "このポケモンがねむりなら、相手のポケモンからワザのダメージを受けてきぜつしても、相手はサイドをとれない。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "たおれこむ",
+     "effect": "このポケモンをねむりにする。",
+     "damage": 60
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10P",
+    "name": "スペースジャグラー"
+   }
+  },
+  {
+   "id": "S10P-060",
+   "localId": "060",
+   "name": "エネくじ",
+   "category": "Trainer",
+   "rarity": "Uncommon",
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分の山札を上から7枚見る。その中にあるエネルギーを1枚、相手に見せてから、手札に加えてよい。残りのカードは山札にもどして切る。",
+   "trainerType": "Item",
+   "set": {
+    "id": "S10P",
+    "name": "スペースジャグラー"
+   }
+  },
+  {
+   "id": "S10P-061",
+   "localId": "061",
+   "name": "なぞの化石",
+   "category": "Trainer",
+   "rarity": "Common",
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "このカードは、HP60の[無]タイプのたねポケモンとして、場に出すことができる。自分の番の中でなら、場に出ているこのカードをトラッシュしてよい。このカードは、にげられない。",
+   "trainerType": "Item",
+   "set": {
+    "id": "S10P",
+    "name": "スペースジャグラー"
+   }
+  },
+  {
+   "id": "S10P-062",
+   "localId": "062",
+   "name": "ヒスイのヘビーボール",
+   "category": "Trainer",
+   "rarity": "Uncommon",
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "ウラになっている自分のサイドのオモテをすべて見る。その中からたねポケモンを1枚選び、相手に見せて、この「ヒスイのヘビーボール」と入れ替えて、手札に加える。見たサイドや入れ替えたカードはすべてウラにして切り、サイドとして置く。",
+   "trainerType": "Item",
+   "set": {
+    "id": "S10P",
+    "name": "スペースジャグラー"
+   }
+  },
+  {
+   "id": "S10P-063",
+   "localId": "063",
+   "name": "ばつぐんグラス",
+   "category": "Trainer",
+   "rarity": "Uncommon",
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "このカードをつけているポケモンが使うワザのダメージで、相手のバトルポケモンの弱点を計算するとき、弱点は「×3」としてダメージ計算をする。",
+   "trainerType": "Tool",
+   "set": {
+    "id": "S10P",
+    "name": "スペースジャグラー"
+   }
+  },
+  {
+   "id": "S10P-064",
+   "localId": "064",
+   "name": "カイ",
+   "category": "Trainer",
+   "rarity": "Rare",
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分の山札から[W]ポケモンとグッズをそれぞれ1枚ずつ選び、相手に見せて、手札に加える。そして山札を切る。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S10P",
+    "name": "スペースジャグラー"
+   }
+  },
+  {
+   "id": "S10P-065",
+   "localId": "065",
+   "name": "ザクロ",
+   "category": "Trainer",
+   "rarity": "Uncommon",
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "この番、自分の[F]ポケモンが使うワザの、相手のバトルポケモンへのダメージは「+30」される。自分の番に、自分の手札（「ザクロ」をのぞく）を2枚トラッシュするなら、この「ザクロ」を自分のトラッシュから、相手に見せて、手札に加える。（この効果は、自分の番に使えるサポートの枚数にふくまない。）",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S10P",
+    "name": "スペースジャグラー"
+   }
+  },
+  {
+   "id": "S10P-066",
+   "localId": "066",
+   "name": "タイサイ",
+   "category": "Trainer",
+   "rarity": "Uncommon",
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "おたがいのプレイヤーは、それぞれ、自分の手札をオモテにして、おたがいに見せ合う。自分の山札を3枚引く。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S10P",
+    "name": "スペースジャグラー"
+   }
+  },
+  {
+   "id": "S10P-067",
+   "localId": "067",
+   "name": "シンオウ神殿",
+   "category": "Trainer",
+   "rarity": "Uncommon",
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "おたがいの場のポケモンについている特殊エネルギーの効果はすべてなくなり、[C]エネルギー1個ぶんとしてはたらく。",
+   "trainerType": "Stadium",
+   "set": {
+    "id": "S10P",
+    "name": "スペースジャグラー"
+   }
+  },
+  {
+   "id": "S10P-068",
+   "localId": "068",
+   "name": "スピアーV",
+   "category": "Pokemon",
+   "rarity": "Ultra Rare",
+   "hp": 210,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Grass"
+     ],
+     "name": "ダブルニードル",
+     "effect": "コインを2回投げ、オモテの数×40ダメージ。",
+     "damage": "40×"
+    },
+    {
+     "cost": [
+      "Grass",
+      "Grass",
+      "Colorless"
+     ],
+     "name": "むれでさす",
+     "effect": "相手のポケモン1匹に、自分の場の｢スピアーV｣の数×50ダメージ。［ベンチは弱点・抵抗力を計算しない。］"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10P",
+    "name": "スペースジャグラー"
+   }
+  },
+  {
+   "id": "S10P-069",
+   "localId": "069",
+   "name": "スピアーV",
+   "category": "Pokemon",
+   "rarity": "Ultra Rare",
+   "hp": 210,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Grass"
+     ],
+     "name": "ダブルニードル",
+     "effect": "コインを2回投げ、オモテの数×40ダメージ。",
+     "damage": "40×"
+    },
+    {
+     "cost": [
+      "Grass",
+      "Grass",
+      "Colorless"
+     ],
+     "name": "むれでさす",
+     "effect": "相手のポケモン1匹に、自分の場の｢スピアーV｣の数×50ダメージ。［ベンチは弱点・抵抗力を計算しない。］"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10P",
+    "name": "スペースジャグラー"
+   }
+  },
+  {
+   "id": "S10P-070",
+   "localId": "070",
+   "name": "オリジンパルキアV",
+   "category": "Pokemon",
+   "rarity": "Ultra Rare",
+   "hp": 220,
+   "types": [
+    "Water"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Water"
+     ],
+     "name": "りょういきしはい",
+     "effect": "自分の山札からスタジアムを1枚選び、相手に見せて、手札に加える。そして山札を切る。"
+    },
+    {
+     "cost": [
+      "Water",
+      "Water",
+      "Colorless"
+     ],
+     "name": "ハイドロブレイク",
+     "effect": "次の自分の番、このポケモンはワザが使えない。",
+     "damage": 200
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10P",
+    "name": "スペースジャグラー"
+   }
+  },
+  {
+   "id": "S10P-071",
+   "localId": "071",
+   "name": "オリジンパルキアV",
+   "category": "Pokemon",
+   "rarity": "Ultra Rare",
+   "hp": 220,
+   "types": [
+    "Water"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Water"
+     ],
+     "name": "りょういきしはい",
+     "effect": "自分の山札からスタジアムを1枚選び、相手に見せて、手札に加える。そして山札を切る。"
+    },
+    {
+     "cost": [
+      "Water",
+      "Water",
+      "Colorless"
+     ],
+     "name": "ハイドロブレイク",
+     "effect": "次の自分の番、このポケモンはワザが使えない。",
+     "damage": 200
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10P",
+    "name": "スペースジャグラー"
+   }
+  },
+  {
+   "id": "S10P-072",
+   "localId": "072",
+   "name": "ヒードランV",
+   "category": "Pokemon",
+   "rarity": "Ultra Rare",
+   "hp": 220,
+   "types": [
+    "Fire"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Fire",
+      "Colorless"
+     ],
+     "name": "ねつでこがす",
+     "effect": "相手のバトルポケモンをやけどにする。",
+     "damage": 30
+    },
+    {
+     "cost": [
+      "Fire",
+      "Fire",
+      "Colorless"
+     ],
+     "name": "マグマフォール",
+     "effect": "場に自分のスタジアムが出ているなら、90ダメージ追加。",
+     "damage": "90+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Water",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 3,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10P",
+    "name": "スペースジャグラー"
+   }
+  },
+  {
+   "id": "S10P-073",
+   "localId": "073",
+   "name": "バサギリV",
+   "category": "Pokemon",
+   "rarity": "Ultra Rare",
+   "hp": 210,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Fighting"
+     ],
+     "name": "いあいぎり",
+     "damage": 40
+    },
+    {
+     "cost": [
+      "Fighting",
+      "Fighting",
+      "Colorless"
+     ],
+     "name": "まさかりスラッシュ",
+     "effect": "このポケモンについているエネルギーを1個選び、トラッシュする。その後、相手のバトルポケモンについているエネルギーを1個選び、トラッシュする。",
+     "damage": 150
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10P",
+    "name": "スペースジャグラー"
+   }
+  },
+  {
+   "id": "S10P-074",
+   "localId": "074",
+   "name": "ヒスイ オオニューラV",
+   "category": "Pokemon",
+   "rarity": "Ultra Rare",
+   "hp": 190,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [],
+     "name": "どくのツメ",
+     "effect": "相手のバトルポケモンをどくにする。"
+    },
+    {
+     "cost": [
+      "Darkness",
+      "Colorless"
+     ],
+     "name": "フェイタルクロー",
+     "effect": "相手のバトルポケモンが受けている特殊状態の数×80ダメージ。",
+     "damage": "80×"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 0,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10P",
+    "name": "スペースジャグラー"
+   }
+  },
+  {
+   "id": "S10P-075",
+   "localId": "075",
+   "name": "ヒスイ オオニューラV",
+   "category": "Pokemon",
+   "rarity": "Ultra Rare",
+   "hp": 190,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [],
+     "name": "どくのツメ",
+     "effect": "相手のバトルポケモンをどくにする。"
+    },
+    {
+     "cost": [
+      "Darkness",
+      "Colorless"
+     ],
+     "name": "フェイタルクロー",
+     "effect": "相手のバトルポケモンが受けている特殊状態の数×80ダメージ。",
+     "damage": "80×"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 0,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10P",
+    "name": "スペースジャグラー"
+   }
+  },
+  {
+   "id": "S10P-076",
+   "localId": "076",
+   "name": "ヤレユータンV",
+   "category": "Pokemon",
+   "rarity": "Ultra Rare",
+   "hp": 210,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "おとりよせ",
+     "effect": "このポケモンがバトル場にいるなら、自分の番に1回使える。自分の山札から「ポケモンのどうぐ」を2枚まで選び、相手に見せて、手札に加える。そして山札を切る。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "サイコキネシス",
+     "effect": "相手のバトルポケモンについているエネルギーの数×50ダメージ追加。",
+     "damage": "30+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10P",
+    "name": "スペースジャグラー"
+   }
+  },
+  {
+   "id": "S10P-077",
+   "localId": "077",
+   "name": "カイ",
+   "category": "Trainer",
+   "rarity": "Ultra Rare",
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分の山札から[W]ポケモンとグッズをそれぞれ1枚ずつ選び、相手に見せて、手札に加える。そして山札を切る。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S10P",
+    "name": "スペースジャグラー"
+   }
+  },
+  {
+   "id": "S10P-078",
+   "localId": "078",
+   "name": "ザクロ",
+   "category": "Trainer",
+   "rarity": "Ultra Rare",
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "この番、自分の[F]ポケモンが使うワザの、相手のバトルポケモンへのダメージは「+30」される。自分の番に、自分の手札（「ザクロ」をのぞく）を2枚トラッシュするなら、この「ザクロ」を自分のトラッシュから、相手に見せて、手札に加える。（この効果は、自分の番に使えるサポートの枚数にふくまない。）",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S10P",
+    "name": "スペースジャグラー"
+   }
+  },
+  {
+   "id": "S10P-079",
+   "localId": "079",
+   "name": "タイサイ",
+   "category": "Trainer",
+   "rarity": "Ultra Rare",
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "おたがいのプレイヤーは、それぞれ、自分の手札をオモテにして、おたがいに見せ合う。自分の山札を3枚引く。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S10P",
+    "name": "スペースジャグラー"
+   }
+  },
+  {
+   "id": "S10P-080",
+   "localId": "080",
+   "name": "ヒードランVMAX",
+   "category": "Pokemon",
+   "rarity": "Holo Rare",
+   "hp": 330,
+   "types": [
+    "Fire"
+   ],
+   "stage": "VMAX",
+   "evolveFrom": "ヒードランV",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "マグマゲイン",
+     "effect": "場に自分のスタジアムが出ているなら、自分の番に1回使える。このポケモンのHPを「50」回復する。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Fire",
+      "Fire",
+      "Colorless"
+     ],
+     "name": "ダイバクネツ",
+     "effect": "相手のバトルポケモンをやけどにする。",
+     "damage": 180
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Water",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 4,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10P",
+    "name": "スペースジャグラー"
+   }
+  },
+  {
+   "id": "S10P-081",
+   "localId": "081",
+   "name": "オリジンパルキアVSTAR",
+   "category": "Pokemon",
+   "rarity": "Holo Rare",
+   "hp": 280,
+   "types": [
+    "Water"
+   ],
+   "stage": "VSTAR",
+   "evolveFrom": "nullV",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "スターポータル",
+     "effect": "自分の番に使える。自分のトラッシュから[W]エネルギーを3枚まで選び、自分の[W]ポケモンに好きなようにつける。［対戦中、自分はVSTARパワーを1回しか使えない。］"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Water",
+      "Water"
+     ],
+     "name": "あくうのうねり",
+     "effect": "おたがいのベンチポケモンの数×20ダメージ追加。",
+     "damage": "60+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10P",
+    "name": "スペースジャグラー"
+   }
+  },
+  {
+   "id": "S10P-082",
+   "localId": "082",
+   "name": "バサギリVSTAR",
+   "category": "Pokemon",
+   "rarity": "Holo Rare",
+   "hp": 270,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "VSTAR",
+   "evolveFrom": "バサギリV",
+   "attacks": [
+    {
+     "cost": [
+      "Fighting",
+      "Colorless"
+     ],
+     "name": "ブレイクアックス",
+     "effect": "相手のベンチの「ポケモンV」1匹にも、60ダメージ。［ベンチは弱点・抵抗力を計算しない。］",
+     "damage": 120
+    },
+    {
+     "cost": [
+      "Fighting"
+     ],
+     "name": "ランページスター",
+     "effect": "自分のトラッシュにあるポケモンの枚数×30ダメージ。［対戦中、自分はVSTARパワーを1回しか使えない。］",
+     "damage": "30×"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10P",
+    "name": "スペースジャグラー"
+   }
+  },
+  {
+   "id": "S10P-083",
+   "localId": "083",
+   "name": "カイ",
+   "category": "Trainer",
+   "rarity": "Holo Rare",
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分の山札から[W]ポケモンとグッズをそれぞれ1枚ずつ選び、相手に見せて、手札に加える。そして山札を切る。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S10P",
+    "name": "スペースジャグラー"
+   }
+  },
+  {
+   "id": "S10P-084",
+   "localId": "084",
+   "name": "ザクロ",
+   "category": "Trainer",
+   "rarity": "Holo Rare",
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "この番、自分の[F]ポケモンが使うワザの、相手のバトルポケモンへのダメージは「+30」される。自分の番に、自分の手札（「ザクロ」をのぞく）を2枚トラッシュするなら、この「ザクロ」を自分のトラッシュから、相手に見せて、手札に加える。（この効果は、自分の番に使えるサポートの枚数にふくまない。）",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S10P",
+    "name": "スペースジャグラー"
+   }
+  },
+  {
+   "id": "S10P-085",
+   "localId": "085",
+   "name": "タイサイ",
+   "category": "Trainer",
+   "rarity": "Holo Rare",
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "おたがいのプレイヤーは、それぞれ、自分の手札をオモテにして、おたがいに見せ合う。自分の山札を3枚引く。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S10P",
+    "name": "スペースジャグラー"
+   }
+  },
+  {
+   "id": "S10P-086",
+   "localId": "086",
+   "name": "オリジンパルキアVSTAR",
+   "category": "Pokemon",
+   "rarity": "Mega Hyper Rare",
+   "hp": 280,
+   "types": [
+    "Water"
+   ],
+   "stage": "VSTAR",
+   "evolveFrom": "nullV",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "スターポータル",
+     "effect": "自分の番に使える。自分のトラッシュから[W]エネルギーを3枚まで選び、自分の[W]ポケモンに好きなようにつける。［対戦中、自分はVSTARパワーを1回しか使えない。］"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Water",
+      "Water"
+     ],
+     "name": "あくうのうねり",
+     "effect": "おたがいのベンチポケモンの数×20ダメージ追加。",
+     "damage": "60+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10P",
+    "name": "スペースジャグラー"
+   }
+  },
+  {
+   "id": "S10P-087",
+   "localId": "087",
+   "name": "シンオウ神殿",
+   "category": "Trainer",
+   "rarity": "Mega Hyper Rare",
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "おたがいの場のポケモンについている特殊エネルギーの効果はすべてなくなり、[C]エネルギー1個ぶんとしてはたらく。",
+   "trainerType": "Stadium",
+   "set": {
+    "id": "S10P",
+    "name": "スペースジャグラー"
+   }
+  },
+  {
+   "id": "S10P-088",
+   "localId": "088",
+   "name": "ダブルターボエネルギー",
+   "category": "Energy",
+   "rarity": "Mega Hyper Rare",
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "このカードは、ポケモンについているかぎり、[C]エネルギー2個ぶんとしてはたらく。このカードをつけているポケモンが使うワザの、相手のポケモンへのダメージは「-20」される。",
+   "energyType": "Special",
+   "set": {
+    "id": "S10P",
+    "name": "スペースジャグラー"
+   }
+  }
+ ]
+}

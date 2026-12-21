@@ -1,0 +1,3535 @@
+{
+ "id": "S7D",
+ "name": "摩天パーフェクト",
+ "releaseDate": "2021-07-09",
+ "total": 90,
+ "cards": [
+  {
+   "id": "S7D-001",
+   "localId": "001",
+   "name": "スイクンV",
+   "category": "Pokemon",
+   "rarity": "Double rare",
+   "hp": 210,
+   "types": [
+    "Water"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "しゅんそく",
+     "effect": "このポケモンがバトル場にいるなら、自分の番に1回使える。自分の山札を1枚引く。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Water",
+      "Colorless"
+     ],
+     "name": "ブリザードロンド",
+     "effect": "おたがいのベンチポケモンの数×20ダメージ追加。",
+     "damage": "20+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S7D",
+    "name": "摩天パーフェクト"
+   }
+  },
+  {
+   "id": "S7D-002",
+   "localId": "002",
+   "name": "ハスボー",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 60,
+   "types": [
+    "Water"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "なかまをよぶ",
+     "effect": "自分の山札からたねポケモンを2枚まで選び、ベンチに出す。そして山札を切る。"
+    },
+    {
+     "cost": [
+      "Water",
+      "Colorless"
+     ],
+     "name": "みずかけ",
+     "damage": 20
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S7D",
+    "name": "摩天パーフェクト"
+   }
+  },
+  {
+   "id": "S7D-003",
+   "localId": "003",
+   "name": "ハスブレロ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 90,
+   "types": [
+    "Water"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "ハスボー",
+   "attacks": [
+    {
+     "cost": [
+      "Water",
+      "Colorless"
+     ],
+     "name": "スプラッシュ",
+     "damage": 50
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S7D",
+    "name": "摩天パーフェクト"
+   }
+  },
+  {
+   "id": "S7D-004",
+   "localId": "004",
+   "name": "ルンパッパ",
+   "category": "Pokemon",
+   "rarity": "Rare",
+   "hp": 140,
+   "types": [
+    "Water"
+   ],
+   "stage": "Stage2",
+   "evolveFrom": "ハスブレロ",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "ハイテンションダンス",
+     "effect": "自分の番に、このカードを手札から出して進化させたとき、1回使える。この番、自分のたねポケモンが使うワザの、相手のバトルポケモンへのダメージは「+100」される。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Water",
+      "Colorless"
+     ],
+     "name": "スプラッシュ",
+     "damage": 120
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S7D",
+    "name": "摩天パーフェクト"
+   }
+  },
+  {
+   "id": "S7D-005",
+   "localId": "005",
+   "name": "ヒヤップ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 60,
+   "types": [
+    "Water"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Water"
+     ],
+     "name": "ぐいっとする",
+     "effect": "相手の手札を見る。",
+     "damage": 10
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S7D",
+    "name": "摩天パーフェクト"
+   }
+  },
+  {
+   "id": "S7D-006",
+   "localId": "006",
+   "name": "ヒヤッキー",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 100,
+   "types": [
+    "Water"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "ヒヤップ",
+   "attacks": [
+    {
+     "cost": [
+      "Water"
+     ],
+     "name": "みずのはどう",
+     "effect": "相手のバトルポケモンをねむりにする。",
+     "damage": 20
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ずぶぬれサーカス",
+     "effect": "相手の手札を見て、その中にあるサポートの枚数×60ダメージ。",
+     "damage": "60×"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S7D",
+    "name": "摩天パーフェクト"
+   }
+  },
+  {
+   "id": "S7D-007",
+   "localId": "007",
+   "name": "ウデッポウ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 70,
+   "types": [
+    "Water"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Water"
+     ],
+     "name": "みずでっぽう",
+     "damage": 10
+    },
+    {
+     "cost": [
+      "Water",
+      "Colorless"
+     ],
+     "name": "はさむ",
+     "damage": 20
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S7D",
+    "name": "摩天パーフェクト"
+   }
+  },
+  {
+   "id": "S7D-008",
+   "localId": "008",
+   "name": "ブロスター",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 110,
+   "types": [
+    "Water"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "ウデッポウ",
+   "attacks": [
+    {
+     "cost": [
+      "Water"
+     ],
+     "name": "ねらいうち",
+     "effect": "相手のベンチポケモン1匹に、50ダメージ。［ベンチは弱点・抵抗力を計算しない。］"
+    },
+    {
+     "cost": [
+      "Water",
+      "Water",
+      "Colorless"
+     ],
+     "name": "クラブハンマー",
+     "damage": 110
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S7D",
+    "name": "摩天パーフェクト"
+   }
+  },
+  {
+   "id": "S7D-009",
+   "localId": "009",
+   "name": "コオリッポ",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 120,
+   "types": [
+    "Water"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Water"
+     ],
+     "name": "スノーアイス",
+     "damage": 20
+    },
+    {
+     "cost": [
+      "Water",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ブロックフェイス",
+     "effect": "次の相手の番、このポケモンはたねポケモンからワザのダメージを受けない。",
+     "damage": 70
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Metal",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S7D",
+    "name": "摩天パーフェクト"
+   }
+  },
+  {
+   "id": "S7D-010",
+   "localId": "010",
+   "name": "プリン",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 60,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Psychic"
+     ],
+     "name": "はたく",
+     "damage": 20
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "みんなでころがる",
+     "effect": "自分のベンチの、ワザ「みんなでころがる」を持つポケモンの数×20ダメージ。",
+     "damage": "20×"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Metal",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S7D",
+    "name": "摩天パーフェクト"
+   }
+  },
+  {
+   "id": "S7D-011",
+   "localId": "011",
+   "name": "プクリン",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 120,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "プリン",
+   "attacks": [
+    {
+     "cost": [
+      "Psychic"
+     ],
+     "name": "たからをみつける",
+     "effect": "自分の山札から好きなカードを2枚まで選び、手札に加える。そして山札を切る。"
+    },
+    {
+     "cost": [
+      "Psychic",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ハイパーボイス",
+     "damage": 90
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Metal",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S7D",
+    "name": "摩天パーフェクト"
+   }
+  },
+  {
+   "id": "S7D-012",
+   "localId": "012",
+   "name": "ガラル フリーザー",
+   "category": "Pokemon",
+   "rarity": "Rare",
+   "hp": 120,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "れいこくチャージ",
+     "effect": "自分の番に、このカードを手札からベンチに出したとき、1回使える。自分の手札から[超]エネルギーを2枚まで選び、このポケモンにつける。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Psychic",
+      "Psychic",
+      "Colorless"
+     ],
+     "name": "サイコレーザー",
+     "effect": "このポケモンについている[超]エネルギーをすべてトラッシュし、相手のポケモン1匹に、120ダメージ。［ベンチは弱点・抵抗力を計算しない。］"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S7D",
+    "name": "摩天パーフェクト"
+   }
+  },
+  {
+   "id": "S7D-013",
+   "localId": "013",
+   "name": "ソーナンス",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 120,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ミラーペイン",
+     "effect": "自分のベンチポケモンを1匹選び、選んだポケモンにのっているダメカンと同じ数のダメカンを、相手のバトルポケモンにのせる。"
+    },
+    {
+     "cost": [
+      "Psychic",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "とびだしヘッド",
+     "damage": 70
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S7D",
+    "name": "摩天パーフェクト"
+   }
+  },
+  {
+   "id": "S7D-014",
+   "localId": "014",
+   "name": "シンボラー",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 100,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "ねらいおとす",
+     "effect": "ダメージを与える前に、相手のバトルポケモンについている「ポケモンのどうぐ」をトラッシュする。",
+     "damage": 20
+    },
+    {
+     "cost": [
+      "Psychic",
+      "Colorless"
+     ],
+     "name": "エネリフレクト",
+     "effect": "このポケモンについているエネルギーを1個選び、ベンチポケモンにつけ替える。",
+     "damage": 60
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S7D",
+    "name": "摩天パーフェクト"
+   }
+  },
+  {
+   "id": "S7D-015",
+   "localId": "015",
+   "name": "ゴルーグV",
+   "category": "Pokemon",
+   "rarity": "Double rare",
+   "hp": 220,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Psychic",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "メガトンパンチ",
+     "damage": 80
+    },
+    {
+     "cost": [
+      "Psychic",
+      "Psychic",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "リワインドビーム",
+     "effect": "相手の進化しているバトルポケモンから、「進化カード」を1枚はがして退化させる。はがしたカードは、相手の手札にもどす。",
+     "damage": 180
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 3,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S7D",
+    "name": "摩天パーフェクト"
+   }
+  },
+  {
+   "id": "S7D-016",
+   "localId": "016",
+   "name": "バケッチャ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 60,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "かぼちゃのあな",
+     "effect": "自分の番に、このカードを手札からベンチに出したとき、1回使える。場に出ているスタジアムをトラッシュする。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ふむ",
+     "damage": 20
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S7D",
+    "name": "摩天パーフェクト"
+   }
+  },
+  {
+   "id": "S7D-017",
+   "localId": "017",
+   "name": "パンプジン",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 120,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "バケッチャ",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ひゃっきやこう",
+     "effect": "自分の山札を上から6枚オモテにする。その中にある[超]ポケモンの数×60ダメージ。オモテにした[超]ポケモンは山札にもどして切る。残りのカードはトラッシュする。",
+     "damage": "60×"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S7D",
+    "name": "摩天パーフェクト"
+   }
+  },
+  {
+   "id": "S7D-018",
+   "localId": "018",
+   "name": "エビワラー",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 110,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Fighting"
+     ],
+     "name": "クリーンヒット",
+     "effect": "相手のバトルポケモンが進化ポケモンなら、50ダメージ追加。",
+     "damage": "20+"
+    },
+    {
+     "cost": [
+      "Fighting",
+      "Colorless"
+     ],
+     "name": "だんがんストレート",
+     "effect": "このワザのダメージは抵抗力を計算しない。",
+     "damage": 40
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Psychic",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S7D",
+    "name": "摩天パーフェクト"
+   }
+  },
+  {
+   "id": "S7D-019",
+   "localId": "019",
+   "name": "ガラル サンダー",
+   "category": "Pokemon",
+   "rarity": "Rare",
+   "hp": 110,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "けんきゃくチャージ",
+     "effect": "自分の番に、このカードを手札からベンチに出したとき、1回使える。自分の手札から[闘]エネルギーを2枚まで選び、このポケモンにつける。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Fighting",
+      "Fighting",
+      "Colorless"
+     ],
+     "name": "ザッパーキック",
+     "effect": "のぞむなら、このポケモンについているエネルギーを、すべてトラッシュする。その場合、相手のバトルポケモンをマヒにする。",
+     "damage": 70
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Psychic",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 0,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S7D",
+    "name": "摩天パーフェクト"
+   }
+  },
+  {
+   "id": "S7D-020",
+   "localId": "020",
+   "name": "グライガー",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 70,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Fighting"
+     ],
+     "name": "どくばり",
+     "effect": "相手のバトルポケモンをどくにする。"
+    },
+    {
+     "cost": [
+      "Fighting",
+      "Colorless"
+     ],
+     "name": "つきさす",
+     "damage": 30
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S7D",
+    "name": "摩天パーフェクト"
+   }
+  },
+  {
+   "id": "S7D-021",
+   "localId": "021",
+   "name": "グライオン",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 110,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "グライガー",
+   "attacks": [
+    {
+     "cost": [
+      "Fighting",
+      "Colorless"
+     ],
+     "name": "きりおとす",
+     "effect": "相手のバトルポケモンについているエネルギーを1個選び、トラッシュする。",
+     "damage": 30
+    },
+    {
+     "cost": [
+      "Fighting",
+      "Fighting",
+      "Colorless"
+     ],
+     "name": "ベノムヒット",
+     "effect": "相手のバトルポケモンをどくにする。",
+     "damage": 100
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S7D",
+    "name": "摩天パーフェクト"
+   }
+  },
+  {
+   "id": "S7D-022",
+   "localId": "022",
+   "name": "マクノシタ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 90,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "つきたおし",
+     "damage": 10
+    },
+    {
+     "cost": [
+      "Fighting",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ぶちかます",
+     "damage": 60
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Psychic",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 3,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S7D",
+    "name": "摩天パーフェクト"
+   }
+  },
+  {
+   "id": "S7D-023",
+   "localId": "023",
+   "name": "ハリテヤマ",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 140,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "マクノシタ",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "こんじょう",
+     "effect": "このポケモンが、ワザのダメージを受けてきぜつするとき、自分はコインを1回投げる。オモテなら、このポケモンはきぜつせず、残りHPが「10」の状態で場に残る。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Fighting",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ぶちかます",
+     "damage": 100
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Psychic",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 4,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S7D",
+    "name": "摩天パーフェクト"
+   }
+  },
+  {
+   "id": "S7D-024",
+   "localId": "024",
+   "name": "ルガルガンV",
+   "category": "Pokemon",
+   "rarity": "Double rare",
+   "hp": 200,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Fighting"
+     ],
+     "name": "いわおとし",
+     "damage": 40
+    },
+    {
+     "cost": [
+      "Fighting",
+      "Fighting",
+      "Colorless"
+     ],
+     "name": "クラッシュファング",
+     "effect": "次の自分の番、このポケモンはワザが使えない。",
+     "damage": 200
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S7D",
+    "name": "摩天パーフェクト"
+   }
+  },
+  {
+   "id": "S7D-025",
+   "localId": "025",
+   "name": "ルガルガンVMAX",
+   "category": "Pokemon",
+   "rarity": "Triple Rare",
+   "hp": 320,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "VMAX",
+   "evolveFrom": "ルガルガンV",
+   "attacks": [
+    {
+     "cost": [
+      "Fighting"
+     ],
+     "name": "ハンティングクロー",
+     "effect": "相手の場の残りHPが「60」以下のポケモンを1匹選び、きぜつさせる。"
+    },
+    {
+     "cost": [
+      "Fighting",
+      "Fighting",
+      "Colorless"
+     ],
+     "name": "ダイエッジ",
+     "effect": "相手のベンチポケモン1匹にも、30ダメージ。［ベンチは弱点・抵抗力を計算しない。］",
+     "damage": 190
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S7D",
+    "name": "摩天パーフェクト"
+   }
+  },
+  {
+   "id": "S7D-026",
+   "localId": "026",
+   "name": "ガラル ファイヤー",
+   "category": "Pokemon",
+   "rarity": "Rare",
+   "hp": 120,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "じゃあくチャージ",
+     "effect": "自分の番に、このカードを手札からベンチに出したとき、1回使える。自分の手札から[悪]エネルギーを2枚まで選び、このポケモンにつける。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Darkness",
+      "Darkness",
+      "Colorless"
+     ],
+     "name": "もえあがるいかり",
+     "effect": "相手がすでにとったサイドの枚数×50ダメージ追加。",
+     "damage": "20+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S7D",
+    "name": "摩天パーフェクト"
+   }
+  },
+  {
+   "id": "S7D-027",
+   "localId": "027",
+   "name": "アブソル",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 100,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ひきずりだす",
+     "effect": "相手のベンチポケモンを1匹選び、バトルポケモンと入れ替える。その後、新しく出てきたポケモンに30ダメージ。"
+    },
+    {
+     "cost": [
+      "Darkness",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "きりさく",
+     "damage": 80
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S7D",
+    "name": "摩天パーフェクト"
+   }
+  },
+  {
+   "id": "S7D-028",
+   "localId": "028",
+   "name": "グレッグル",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 60,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Darkness"
+     ],
+     "name": "どつく",
+     "damage": 20
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S7D",
+    "name": "摩天パーフェクト"
+   }
+  },
+  {
+   "id": "S7D-029",
+   "localId": "029",
+   "name": "ドクロッグ",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 110,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "グレッグル",
+   "attacks": [
+    {
+     "cost": [
+      "Darkness"
+     ],
+     "name": "バッドポイズン",
+     "effect": "相手のバトルポケモンをどくにする。このどくでのせるダメカンの数は4個になる。"
+    },
+    {
+     "cost": [
+      "Darkness",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "マグナムパンチ",
+     "damage": 90
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S7D",
+    "name": "摩天パーフェクト"
+   }
+  },
+  {
+   "id": "S7D-030",
+   "localId": "030",
+   "name": "ダストダスV",
+   "category": "Pokemon",
+   "rarity": "Double rare",
+   "hp": 210,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Darkness",
+      "Colorless"
+     ],
+     "name": "ゴミしゅうき",
+     "effect": "相手のバトルポケモンをどくにする。次の相手の番、このワザを受けたポケモンは、にげられない。",
+     "damage": 40
+    },
+    {
+     "cost": [
+      "Darkness",
+      "Darkness",
+      "Colorless"
+     ],
+     "name": "ヘドロばくだん",
+     "damage": 130
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 3,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S7D",
+    "name": "摩天パーフェクト"
+   }
+  },
+  {
+   "id": "S7D-031",
+   "localId": "031",
+   "name": "ダストダスVMAX",
+   "category": "Pokemon",
+   "rarity": "Triple Rare",
+   "hp": 330,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "VMAX",
+   "evolveFrom": "ダストダスV",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "ガラクタあつめ",
+     "effect": "このポケモンは、「ポケモンのどうぐ」を2枚までつけられる。（この特性がなくなったとき、自分は「ポケモンのどうぐ」を1枚になるようにトラッシュする。）"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Darkness",
+      "Colorless"
+     ],
+     "name": "キョダイシュウキ",
+     "effect": "相手のバトルポケモンをどくにする。次の相手の番、このワザを受けたポケモンは、にげられない。",
+     "damage": 120
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 3,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S7D",
+    "name": "摩天パーフェクト"
+   }
+  },
+  {
+   "id": "S7D-032",
+   "localId": "032",
+   "name": "クスネ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 70,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "しっぽではたく",
+     "damage": 30
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S7D",
+    "name": "摩天パーフェクト"
+   }
+  },
+  {
+   "id": "S7D-033",
+   "localId": "033",
+   "name": "フォクスライ",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 100,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "クスネ",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "ファンブルハンド",
+     "effect": "自分の番に、このカードを手札から出して進化させたとき、1回使える。おたがいのプレイヤーは、それぞれ自分の手札をすべてウラにして切り、山札の下にもどす。その後、それぞれ山札を4枚引く。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "しっぽでたたく",
+     "damage": 60
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S7D",
+    "name": "摩天パーフェクト"
+   }
+  },
+  {
+   "id": "S7D-034",
+   "localId": "034",
+   "name": "ガラル ニャース",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 70,
+   "types": [
+    "Metal"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Metal"
+     ],
+     "name": "なきごえ",
+     "effect": "次の相手の番、このワザを受けたポケモンが使うワザのダメージは「-20」される。"
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "きりさく",
+     "damage": 20
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Grass",
+     "value": "-30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S7D",
+    "name": "摩天パーフェクト"
+   }
+  },
+  {
+   "id": "S7D-035",
+   "localId": "035",
+   "name": "ガラル ニャイキング",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 120,
+   "types": [
+    "Metal"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "ガラル ニャース",
+   "attacks": [
+    {
+     "cost": [
+      "Metal"
+     ],
+     "name": "げきをとばす",
+     "effect": "自分の山札から基本エネルギーを2枚まで選び、自分のポケモンに好きなようにつける。そして山札を切る。"
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ヘッドバング",
+     "damage": 80
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Grass",
+     "value": "-30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S7D",
+    "name": "摩天パーフェクト"
+   }
+  },
+  {
+   "id": "S7D-036",
+   "localId": "036",
+   "name": "エアームド",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 120,
+   "types": [
+    "Metal"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "はがねのつばさ",
+     "effect": "次の相手の番、このポケモンが受けるワザのダメージは「-30」される。",
+     "damage": 30
+    },
+    {
+     "cost": [
+      "Metal",
+      "Metal",
+      "Colorless"
+     ],
+     "name": "スライスブレード",
+     "damage": 110
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Grass",
+     "value": "-30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S7D",
+    "name": "摩天パーフェクト"
+   }
+  },
+  {
+   "id": "S7D-037",
+   "localId": "037",
+   "name": "クレッフィ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 70,
+   "types": [
+    "Metal"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "アンロック",
+     "effect": "自分の山札を2枚引く。",
+     "damage": 10
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Grass",
+     "value": "-30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S7D",
+    "name": "摩天パーフェクト"
+   }
+  },
+  {
+   "id": "S7D-038",
+   "localId": "038",
+   "name": "ゾウドウ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 100,
+   "types": [
+    "Metal"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "ころがる",
+     "damage": 10
+    },
+    {
+     "cost": [
+      "Metal",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "10まんばりき",
+     "effect": "このポケモンにも20ダメージ。",
+     "damage": 80
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Grass",
+     "value": "-30"
+    }
+   ],
+   "retreat": 3,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S7D",
+    "name": "摩天パーフェクト"
+   }
+  },
+  {
+   "id": "S7D-039",
+   "localId": "039",
+   "name": "ダイオウドウ",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 190,
+   "types": [
+    "Metal"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "ゾウドウ",
+   "attacks": [
+    {
+     "cost": [
+      "Metal",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "かいりき",
+     "damage": 90
+    },
+    {
+     "cost": [
+      "Metal",
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "10まんばりき",
+     "effect": "このポケモンにも30ダメージ。",
+     "damage": 160
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Grass",
+     "value": "-30"
+    }
+   ],
+   "retreat": 4,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S7D",
+    "name": "摩天パーフェクト"
+   }
+  },
+  {
+   "id": "S7D-040",
+   "localId": "040",
+   "name": "チルタリス",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 90,
+   "types": [
+    "Dragon"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "チルット",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "いざなうしらべ",
+     "effect": "自分の番に1回使える。自分の山札からサポートを1枚選び、相手に見せる。残りの山札を切り、選んだカードを山札の上にもどす。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Water",
+      "Metal"
+     ],
+     "name": "かっくう",
+     "damage": 60
+    }
+   ],
+   "weaknesses": [],
+   "resistances": [],
+   "retreat": 0,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S7D",
+    "name": "摩天パーフェクト"
+   }
+  },
+  {
+   "id": "S7D-041",
+   "localId": "041",
+   "name": "ディアルガ",
+   "category": "Pokemon",
+   "rarity": "Rare",
+   "hp": 130,
+   "types": [
+    "Dragon"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "クロノワインド",
+     "effect": "次の相手の番、このワザを受けた「ポケモンV」は、ワザが使えない。",
+     "damage": 80
+    },
+    {
+     "cost": [
+      "Psychic",
+      "Metal",
+      "Metal",
+      "Colorless"
+     ],
+     "name": "ヘビーインパクト",
+     "damage": 210
+    }
+   ],
+   "weaknesses": [],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S7D",
+    "name": "摩天パーフェクト"
+   }
+  },
+  {
+   "id": "S7D-042",
+   "localId": "042",
+   "name": "モノズ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 60,
+   "types": [
+    "Dragon"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Darkness"
+     ],
+     "name": "なかまをよぶ",
+     "effect": "自分の山札からたねポケモンを1枚選び、ベンチに出す。そして山札を切る。"
+    },
+    {
+     "cost": [
+      "Psychic",
+      "Darkness"
+     ],
+     "name": "かみつく",
+     "damage": 30
+    }
+   ],
+   "weaknesses": [],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S7D",
+    "name": "摩天パーフェクト"
+   }
+  },
+  {
+   "id": "S7D-043",
+   "localId": "043",
+   "name": "ジヘッド",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 100,
+   "types": [
+    "Dragon"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "モノズ",
+   "attacks": [
+    {
+     "cost": [
+      "Psychic",
+      "Darkness"
+     ],
+     "name": "かみつく",
+     "damage": 40
+    },
+    {
+     "cost": [
+      "Psychic",
+      "Darkness",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "リューズヘッド",
+     "damage": 100
+    }
+   ],
+   "weaknesses": [],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S7D",
+    "name": "摩天パーフェクト"
+   }
+  },
+  {
+   "id": "S7D-044",
+   "localId": "044",
+   "name": "サザンドラ",
+   "category": "Pokemon",
+   "rarity": "Rare",
+   "hp": 170,
+   "types": [
+    "Dragon"
+   ],
+   "stage": "Stage2",
+   "evolveFrom": "ジヘッド",
+   "attacks": [
+    {
+     "cost": [
+      "Psychic",
+      "Darkness"
+     ],
+     "name": "ドラゴンカウンター",
+     "effect": "前の相手の番に、相手がとったサイドの枚数×100ダメージ追加。",
+     "damage": "20+"
+    },
+    {
+     "cost": [
+      "Psychic",
+      "Darkness",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "しっこくのキバ",
+     "damage": 210
+    }
+   ],
+   "weaknesses": [],
+   "resistances": [],
+   "retreat": 3,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S7D",
+    "name": "摩天パーフェクト"
+   }
+  },
+  {
+   "id": "S7D-045",
+   "localId": "045",
+   "name": "キュレム",
+   "category": "Pokemon",
+   "rarity": "Rare",
+   "hp": 120,
+   "types": [
+    "Dragon"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Water",
+      "Water",
+      "Metal"
+     ],
+     "name": "きょくげんれいとう",
+     "effect": "自分の場のポケモンについている[水]エネルギーを好きなだけトラッシュし、その枚数×60ダメージ。",
+     "damage": "60×"
+    }
+   ],
+   "weaknesses": [],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S7D",
+    "name": "摩天パーフェクト"
+   }
+  },
+  {
+   "id": "S7D-046",
+   "localId": "046",
+   "name": "オンバーンV",
+   "category": "Pokemon",
+   "rarity": "Double rare",
+   "hp": 200,
+   "types": [
+    "Dragon"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Psychic"
+     ],
+     "name": "ばくおんぱ",
+     "effect": "相手のポケモン全員に、それぞれ20ダメージ。［ベンチは弱点・抵抗力を計算しない。］"
+    },
+    {
+     "cost": [
+      "Psychic",
+      "Darkness"
+     ],
+     "name": "シンクロラウド",
+     "effect": "自分の手札と相手の手札が同じ枚数なら、120ダメージ追加。",
+     "damage": "60+"
+    }
+   ],
+   "weaknesses": [],
+   "resistances": [],
+   "retreat": 0,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S7D",
+    "name": "摩天パーフェクト"
+   }
+  },
+  {
+   "id": "S7D-047",
+   "localId": "047",
+   "name": "ジジーロン",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 120,
+   "types": [
+    "Dragon"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "どつく",
+     "damage": 30
+    },
+    {
+     "cost": [
+      "Water",
+      "Fighting"
+     ],
+     "name": "ぎゃくじょう",
+     "effect": "自分のベンチポケモンにダメカンがのっているなら、90ダメージ追加。",
+     "damage": "70+"
+    }
+   ],
+   "weaknesses": [],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S7D",
+    "name": "摩天パーフェクト"
+   }
+  },
+  {
+   "id": "S7D-048",
+   "localId": "048",
+   "name": "ジュラルドンV",
+   "category": "Pokemon",
+   "rarity": "Double rare",
+   "hp": 220,
+   "types": [
+    "Dragon"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Fighting",
+      "Metal"
+     ],
+     "name": "メタルクロー",
+     "damage": 70
+    },
+    {
+     "cost": [
+      "Fighting",
+      "Metal",
+      "Metal"
+     ],
+     "name": "ワイドブレイカー",
+     "effect": "次の相手の番、このワザを受けたポケモンが使うワザのダメージは「-30」される。",
+     "damage": 140
+    }
+   ],
+   "weaknesses": [],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S7D",
+    "name": "摩天パーフェクト"
+   }
+  },
+  {
+   "id": "S7D-049",
+   "localId": "049",
+   "name": "ジュラルドンVMAX",
+   "category": "Pokemon",
+   "rarity": "Triple Rare",
+   "hp": 330,
+   "types": [
+    "Dragon"
+   ],
+   "stage": "VMAX",
+   "evolveFrom": "ジュラルドンV",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "まてんろう",
+     "effect": "このポケモンは、特殊エネルギーがついている相手のポケモンから、ワザのダメージを受けない。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Fighting",
+      "Metal",
+      "Metal"
+     ],
+     "name": "キョダイフンサイ",
+     "effect": "このワザのダメージは、相手のバトルポケモンにかかっている効果を計算しない。",
+     "damage": 220
+    }
+   ],
+   "weaknesses": [],
+   "resistances": [],
+   "retreat": 3,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S7D",
+    "name": "摩天パーフェクト"
+   }
+  },
+  {
+   "id": "S7D-050",
+   "localId": "050",
+   "name": "ナマケロ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 70,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ぶったらねる",
+     "effect": "このポケモンをねむりにする。",
+     "damage": 30
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S7D",
+    "name": "摩天パーフェクト"
+   }
+  },
+  {
+   "id": "S7D-051",
+   "localId": "051",
+   "name": "ヤルキモノ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 90,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "ナマケロ",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "たたきこわす",
+     "effect": "場に出ているスタジアムをトラッシュする。",
+     "damage": 20
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "きりさく",
+     "damage": 50
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S7D",
+    "name": "摩天パーフェクト"
+   }
+  },
+  {
+   "id": "S7D-052",
+   "localId": "052",
+   "name": "ケッキング",
+   "category": "Pokemon",
+   "rarity": "Rare",
+   "hp": 180,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Stage2",
+   "evolveFrom": "ヤルキモノ",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "のさばる",
+     "effect": "場にスタジアムが出ているなら、このポケモンはワザが使えない。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "けちらす",
+     "effect": "相手のベンチポケモンの数×30ダメージ追加。",
+     "damage": "120+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 4,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S7D",
+    "name": "摩天パーフェクト"
+   }
+  },
+  {
+   "id": "S7D-053",
+   "localId": "053",
+   "name": "チルット",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 50,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "ふいをつく",
+     "effect": "コインを1回投げウラなら、このワザは失敗。",
+     "damage": 30
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S7D",
+    "name": "摩天パーフェクト"
+   }
+  },
+  {
+   "id": "S7D-054",
+   "localId": "054",
+   "name": "ウールー",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 60,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "くつがえす",
+     "effect": "相手のバトルポケモンについている特殊エネルギーを1個選び、トラッシュする。",
+     "damage": 10
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "みんなでころがる",
+     "effect": "自分のベンチの、ワザ「みんなでころがる」を持つポケモンの数×20ダメージ。",
+     "damage": "20×"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S7D",
+    "name": "摩天パーフェクト"
+   }
+  },
+  {
+   "id": "S7D-055",
+   "localId": "055",
+   "name": "バイウールー",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 130,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "ウールー",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "とびはねる",
+     "effect": "のぞむなら、このポケモンをベンチポケモンと入れ替える。",
+     "damage": 30
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ころがりタックル",
+     "damage": 70
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S7D",
+    "name": "摩天パーフェクト"
+   }
+  },
+  {
+   "id": "S7D-056",
+   "localId": "056",
+   "name": "あなぬけのヒモ",
+   "category": "Trainer",
+   "rarity": "Uncommon",
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "おたがいのプレイヤーは、それぞれ、自分のバトルポケモンをベンチポケモンと入れ替える。（入れ替えは相手からおこない、ベンチがいないプレイヤーは、入れ替えをしない。）",
+   "trainerType": "Item",
+   "set": {
+    "id": "S7D",
+    "name": "摩天パーフェクト"
+   }
+  },
+  {
+   "id": "S7D-058",
+   "localId": "058",
+   "name": "すりかえカップ",
+   "category": "Trainer",
+   "rarity": "Uncommon",
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分の手札を1枚選び、山札の上のカードと入れ替える。",
+   "trainerType": "Item",
+   "set": {
+    "id": "S7D",
+    "name": "摩天パーフェクト"
+   }
+  },
+  {
+   "id": "S7D-059",
+   "localId": "059",
+   "name": "レスキューキャリー",
+   "category": "Trainer",
+   "rarity": "Uncommon",
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分のトラッシュからHPが「90」以下のポケモンを2枚まで選び、相手に見せて、手札に加える。",
+   "trainerType": "Item",
+   "set": {
+    "id": "S7D",
+    "name": "摩天パーフェクト"
+   }
+  },
+  {
+   "id": "S7D-060",
+   "localId": "060",
+   "name": "穴掘りグローブ",
+   "category": "Trainer",
+   "rarity": "Uncommon",
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "このカードをつけているポケモンが使うワザの、相手のバトル場の[闘]ポケモンへのダメージは「+30」される。",
+   "trainerType": "Tool",
+   "set": {
+    "id": "S7D",
+    "name": "摩天パーフェクト"
+   }
+  },
+  {
+   "id": "S7D-061",
+   "localId": "061",
+   "name": "いちげきの巻物 牙竜の巻",
+   "category": "Trainer",
+   "rarity": "Uncommon",
+   "attacks": [
+    {
+     "cost": [],
+     "name": "ごうりきざん",
+     "effect": "このポケモンについているエネルギーを、すべてトラッシュする。"
+    }
+   ],
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "このカードをつけている「いちげき」のポケモンは、このカードに書かれているワザを使える。［ワザを使うためのエネルギーは必要。］",
+   "trainerType": "Tool",
+   "set": {
+    "id": "S7D",
+    "name": "摩天パーフェクト"
+   }
+  },
+  {
+   "id": "S7D-062",
+   "localId": "062",
+   "name": "フルフェイスガード",
+   "category": "Trainer",
+   "rarity": "Uncommon",
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "このカードをつけているポケモン（特性を持つポケモンをのぞく）が、相手のポケモンから受けるワザのダメージは「-20」される。",
+   "trainerType": "Tool",
+   "set": {
+    "id": "S7D",
+    "name": "摩天パーフェクト"
+   }
+  },
+  {
+   "id": "S7D-063",
+   "localId": "063",
+   "name": "キバナ",
+   "category": "Trainer",
+   "rarity": "Uncommon",
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "このカードは、前の相手の番に、自分のポケモンがきぜつしていなければ使えない。自分のトラッシュから基本エネルギーを1枚選び、自分のポケモンにつける。その後、自分の山札から好きなカードを1枚選び、手札に加える。そして山札を切る。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S7D",
+    "name": "摩天パーフェクト"
+   }
+  },
+  {
+   "id": "S7D-064",
+   "localId": "064",
+   "name": "スクールガール",
+   "category": "Trainer",
+   "rarity": "Common",
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分の山札を2枚引く。相手のサイドの残り枚数が6枚・4枚・2枚なら、さらに2枚引く。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S7D",
+    "name": "摩天パーフェクト"
+   }
+  },
+  {
+   "id": "S7D-065",
+   "localId": "065",
+   "name": "モノマネむすめ",
+   "category": "Trainer",
+   "rarity": "Common",
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分の手札をすべて山札にもどして切る。その後、相手の手札の枚数ぶん、自分の山札を引く。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S7D",
+    "name": "摩天パーフェクト"
+   }
+  },
+  {
+   "id": "S7D-066",
+   "localId": "066",
+   "name": "結晶の洞窟",
+   "category": "Trainer",
+   "rarity": "Uncommon",
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "おたがいのプレイヤーは、自分の番ごとに1回、自分の[鋼]ポケモンと[竜]ポケモン全員のHPを、それぞれ「30」回復してよい。",
+   "trainerType": "Stadium",
+   "set": {
+    "id": "S7D",
+    "name": "摩天パーフェクト"
+   }
+  },
+  {
+   "id": "S7D-068",
+   "localId": "068",
+   "name": "スイクンV",
+   "category": "Pokemon",
+   "rarity": "Ultra Rare",
+   "hp": 210,
+   "types": [
+    "Water"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "しゅんそく",
+     "effect": "このポケモンがバトル場にいるなら、自分の番に1回使える。自分の山札を1枚引く。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Water",
+      "Colorless"
+     ],
+     "name": "ブリザードロンド",
+     "effect": "おたがいのベンチポケモンの数×20ダメージ追加。",
+     "damage": "20+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S7D",
+    "name": "摩天パーフェクト"
+   }
+  },
+  {
+   "id": "S7D-069",
+   "localId": "069",
+   "name": "ゴルーグV",
+   "category": "Pokemon",
+   "rarity": "Ultra Rare",
+   "hp": 220,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Psychic",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "メガトンパンチ",
+     "damage": 80
+    },
+    {
+     "cost": [
+      "Psychic",
+      "Psychic",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "リワインドビーム",
+     "effect": "相手の進化しているバトルポケモンから、「進化カード」を1枚はがして退化させる。はがしたカードは、相手の手札にもどす。",
+     "damage": 180
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 3,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S7D",
+    "name": "摩天パーフェクト"
+   }
+  },
+  {
+   "id": "S7D-070",
+   "localId": "070",
+   "name": "ゴルーグV",
+   "category": "Pokemon",
+   "rarity": "Ultra Rare",
+   "hp": 220,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Psychic",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "メガトンパンチ",
+     "damage": 80
+    },
+    {
+     "cost": [
+      "Psychic",
+      "Psychic",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "リワインドビーム",
+     "effect": "相手の進化しているバトルポケモンから、「進化カード」を1枚はがして退化させる。はがしたカードは、相手の手札にもどす。",
+     "damage": 180
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 3,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S7D",
+    "name": "摩天パーフェクト"
+   }
+  },
+  {
+   "id": "S7D-071",
+   "localId": "071",
+   "name": "ルガルガンV",
+   "category": "Pokemon",
+   "rarity": "Ultra Rare",
+   "hp": 200,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Fighting"
+     ],
+     "name": "いわおとし",
+     "damage": 40
+    },
+    {
+     "cost": [
+      "Fighting",
+      "Fighting",
+      "Colorless"
+     ],
+     "name": "クラッシュファング",
+     "effect": "次の自分の番、このポケモンはワザが使えない。",
+     "damage": 200
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S7D",
+    "name": "摩天パーフェクト"
+   }
+  },
+  {
+   "id": "S7D-072",
+   "localId": "072",
+   "name": "ダストダスV",
+   "category": "Pokemon",
+   "rarity": "Ultra Rare",
+   "hp": 210,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Darkness",
+      "Colorless"
+     ],
+     "name": "ゴミしゅうき",
+     "effect": "相手のバトルポケモンをどくにする。次の相手の番、このワザを受けたポケモンは、にげられない。",
+     "damage": 40
+    },
+    {
+     "cost": [
+      "Darkness",
+      "Darkness",
+      "Colorless"
+     ],
+     "name": "ヘドロばくだん",
+     "damage": 130
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 3,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S7D",
+    "name": "摩天パーフェクト"
+   }
+  },
+  {
+   "id": "S7D-073",
+   "localId": "073",
+   "name": "オンバーンV",
+   "category": "Pokemon",
+   "rarity": "Ultra Rare",
+   "hp": 200,
+   "types": [
+    "Dragon"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Psychic"
+     ],
+     "name": "ばくおんぱ",
+     "effect": "相手のポケモン全員に、それぞれ20ダメージ。［ベンチは弱点・抵抗力を計算しない。］"
+    },
+    {
+     "cost": [
+      "Psychic",
+      "Darkness"
+     ],
+     "name": "シンクロラウド",
+     "effect": "自分の手札と相手の手札が同じ枚数なら、120ダメージ追加。",
+     "damage": "60+"
+    }
+   ],
+   "weaknesses": [],
+   "resistances": [],
+   "retreat": 0,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S7D",
+    "name": "摩天パーフェクト"
+   }
+  },
+  {
+   "id": "S7D-074",
+   "localId": "074",
+   "name": "オンバーンV",
+   "category": "Pokemon",
+   "rarity": "Ultra Rare",
+   "hp": 200,
+   "types": [
+    "Dragon"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Psychic"
+     ],
+     "name": "ばくおんぱ",
+     "effect": "相手のポケモン全員に、それぞれ20ダメージ。［ベンチは弱点・抵抗力を計算しない。］"
+    },
+    {
+     "cost": [
+      "Psychic",
+      "Darkness"
+     ],
+     "name": "シンクロラウド",
+     "effect": "自分の手札と相手の手札が同じ枚数なら、120ダメージ追加。",
+     "damage": "60+"
+    }
+   ],
+   "weaknesses": [],
+   "resistances": [],
+   "retreat": 0,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S7D",
+    "name": "摩天パーフェクト"
+   }
+  },
+  {
+   "id": "S7D-075",
+   "localId": "075",
+   "name": "ジュラルドンV",
+   "category": "Pokemon",
+   "rarity": "Ultra Rare",
+   "hp": 220,
+   "types": [
+    "Dragon"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Fighting",
+      "Metal"
+     ],
+     "name": "メタルクロー",
+     "damage": 70
+    },
+    {
+     "cost": [
+      "Fighting",
+      "Metal",
+      "Metal"
+     ],
+     "name": "ワイドブレイカー",
+     "effect": "次の相手の番、このワザを受けたポケモンが使うワザのダメージは「-30」される。",
+     "damage": 140
+    }
+   ],
+   "weaknesses": [],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S7D",
+    "name": "摩天パーフェクト"
+   }
+  },
+  {
+   "id": "S7D-076",
+   "localId": "076",
+   "name": "ジュラルドンV",
+   "category": "Pokemon",
+   "rarity": "Ultra Rare",
+   "hp": 220,
+   "types": [
+    "Dragon"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Fighting",
+      "Metal"
+     ],
+     "name": "メタルクロー",
+     "damage": 70
+    },
+    {
+     "cost": [
+      "Fighting",
+      "Metal",
+      "Metal"
+     ],
+     "name": "ワイドブレイカー",
+     "effect": "次の相手の番、このワザを受けたポケモンが使うワザのダメージは「-30」される。",
+     "damage": 140
+    }
+   ],
+   "weaknesses": [],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S7D",
+    "name": "摩天パーフェクト"
+   }
+  },
+  {
+   "id": "S7D-077",
+   "localId": "077",
+   "name": "キバナ",
+   "category": "Trainer",
+   "rarity": "Ultra Rare",
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "このカードは、前の相手の番に、自分のポケモンがきぜつしていなければ使えない。自分のトラッシュから基本エネルギーを1枚選び、自分のポケモンにつける。その後、自分の山札から好きなカードを1枚選び、手札に加える。そして山札を切る。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S7D",
+    "name": "摩天パーフェクト"
+   }
+  },
+  {
+   "id": "S7D-078",
+   "localId": "078",
+   "name": "スクールガール",
+   "category": "Trainer",
+   "rarity": "Ultra Rare",
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分の山札を2枚引く。相手のサイドの残り枚数が6枚・4枚・2枚なら、さらに2枚引く。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S7D",
+    "name": "摩天パーフェクト"
+   }
+  },
+  {
+   "id": "S7D-079",
+   "localId": "079",
+   "name": "モノマネむすめ",
+   "category": "Trainer",
+   "rarity": "Ultra Rare",
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分の手札をすべて山札にもどして切る。その後、相手の手札の枚数ぶん、自分の山札を引く。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S7D",
+    "name": "摩天パーフェクト"
+   }
+  },
+  {
+   "id": "S7D-080",
+   "localId": "080",
+   "name": "ルガルガンVMAX",
+   "category": "Pokemon",
+   "rarity": "Hyper rare",
+   "hp": 320,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "VMAX",
+   "evolveFrom": "ルガルガンV",
+   "attacks": [
+    {
+     "cost": [
+      "Fighting"
+     ],
+     "name": "ハンティングクロー",
+     "effect": "相手の場の残りHPが「60」以下のポケモンを1匹選び、きぜつさせる。"
+    },
+    {
+     "cost": [
+      "Fighting",
+      "Fighting",
+      "Colorless"
+     ],
+     "name": "ダイエッジ",
+     "effect": "相手のベンチポケモン1匹にも、30ダメージ。［ベンチは弱点・抵抗力を計算しない。］",
+     "damage": 190
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S7D",
+    "name": "摩天パーフェクト"
+   }
+  },
+  {
+   "id": "S7D-081",
+   "localId": "081",
+   "name": "ダストダスVMAX",
+   "category": "Pokemon",
+   "rarity": "Hyper rare",
+   "hp": 330,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "VMAX",
+   "evolveFrom": "ダストダスV",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "ガラクタあつめ",
+     "effect": "このポケモンは、「ポケモンのどうぐ」を2枚までつけられる。（この特性がなくなったとき、自分は「ポケモンのどうぐ」を1枚になるようにトラッシュする。）"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Darkness",
+      "Colorless"
+     ],
+     "name": "キョダイシュウキ",
+     "effect": "相手のバトルポケモンをどくにする。次の相手の番、このワザを受けたポケモンは、にげられない。",
+     "damage": 120
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 3,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S7D",
+    "name": "摩天パーフェクト"
+   }
+  },
+  {
+   "id": "S7D-082",
+   "localId": "082",
+   "name": "ジュラルドンVMAX",
+   "category": "Pokemon",
+   "rarity": "Hyper rare",
+   "hp": 330,
+   "types": [
+    "Dragon"
+   ],
+   "stage": "VMAX",
+   "evolveFrom": "ジュラルドンV",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "まてんろう",
+     "effect": "このポケモンは、特殊エネルギーがついている相手のポケモンから、ワザのダメージを受けない。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Fighting",
+      "Metal",
+      "Metal"
+     ],
+     "name": "キョダイフンサイ",
+     "effect": "このワザのダメージは、相手のバトルポケモンにかかっている効果を計算しない。",
+     "damage": 220
+    }
+   ],
+   "weaknesses": [],
+   "resistances": [],
+   "retreat": 3,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S7D",
+    "name": "摩天パーフェクト"
+   }
+  },
+  {
+   "id": "S7D-083",
+   "localId": "083",
+   "name": "ジュラルドンVMAX",
+   "category": "Pokemon",
+   "rarity": "Secret Rare",
+   "hp": 330,
+   "types": [
+    "Dragon"
+   ],
+   "stage": "VMAX",
+   "evolveFrom": "ジュラルドンV",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "まてんろう",
+     "effect": "このポケモンは、特殊エネルギーがついている相手のポケモンから、ワザのダメージを受けない。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Fighting",
+      "Metal",
+      "Metal"
+     ],
+     "name": "キョダイフンサイ",
+     "effect": "このワザのダメージは、相手のバトルポケモンにかかっている効果を計算しない。",
+     "damage": 220
+    }
+   ],
+   "weaknesses": [],
+   "resistances": [],
+   "retreat": 3,
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S7D",
+    "name": "摩天パーフェクト"
+   }
+  },
+  {
+   "id": "S7D-084",
+   "localId": "084",
+   "name": "キバナ",
+   "category": "Trainer",
+   "rarity": "Hyper rare",
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "このカードは、前の相手の番に、自分のポケモンがきぜつしていなければ使えない。自分のトラッシュから基本エネルギーを1枚選び、自分のポケモンにつける。その後、自分の山札から好きなカードを1枚選び、手札に加える。そして山札を切る。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S7D",
+    "name": "摩天パーフェクト"
+   }
+  },
+  {
+   "id": "S7D-085",
+   "localId": "085",
+   "name": "スクールガール",
+   "category": "Trainer",
+   "rarity": "Hyper rare",
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分の山札を2枚引く。相手のサイドの残り枚数が6枚・4枚・2枚なら、さらに2枚引く。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S7D",
+    "name": "摩天パーフェクト"
+   }
+  },
+  {
+   "id": "S7D-086",
+   "localId": "086",
+   "name": "モノマネむすめ",
+   "category": "Trainer",
+   "rarity": "Hyper rare",
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分の手札をすべて山札にもどして切る。その後、相手の手札の枚数ぶん、自分の山札を引く。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S7D",
+    "name": "摩天パーフェクト"
+   }
+  },
+  {
+   "id": "S7D-088",
+   "localId": "088",
+   "name": "フルフェイスガード",
+   "category": "Trainer",
+   "rarity": "Secret Rare",
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "このカードをつけているポケモン（特性を持つポケモンをのぞく）が、相手のポケモンから受けるワザのダメージは「-20」される。",
+   "trainerType": "Tool",
+   "set": {
+    "id": "S7D",
+    "name": "摩天パーフェクト"
+   }
+  },
+  {
+   "id": "S7D-089",
+   "localId": "089",
+   "name": "結晶の洞窟",
+   "category": "Trainer",
+   "rarity": "Secret Rare",
+   "regulationMark": "E",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "おたがいのプレイヤーは、自分の番ごとに1回、自分の[鋼]ポケモンと[竜]ポケモン全員のHPを、それぞれ「30」回復してよい。",
+   "trainerType": "Stadium",
+   "set": {
+    "id": "S7D",
+    "name": "摩天パーフェクト"
+   }
+  }
+ ]
+}

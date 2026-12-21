@@ -105,7 +105,15 @@ CPU がつけ先を選ぶときの目安は `cpuTarget: (game, player, pokemon) 
 | onPokemonToActive | player, pokemon | なし | ベンチからバトル場に出た後（入れ替え・きぜつの後に出す、のどちらも） |
 | extraTypes | pokemon | タイプの配列 | ポケモンのタイプを増やす（弱点・抵抗力の計算に使う。game.typesOf） |
 | weaknessOverride | pokemon | タイプか 'none' | 弱点のタイプを変える・なくす（game.weaknessOf） |
+| weaknessMultiplier | ctx, target | 倍率（3 など） | ワザのダメージで、弱点を計算するときの倍率を変える（ばつぐんグラス。なければ2） |
+| ignoreAttackConditions | player, pokemon | true | ねむり・マヒでもワザが使える（からくりアーム） |
+| preventMill | effect（出どころ）, player | true | 相手の効果で、その人の山札がトラッシュされない（パトロールキャップ。game.millDeck が見る） |
+| retreatEnergyToHand | player, pokemon | true | にげるときにトラッシュする基本エネルギーを、手札にもどす（スケーターズパーク） |
+| onBasicPlayedFromHand | player, pokemon | なし | 手札からたねポケモンをベンチに出した後（game.playBasic だけ。山札・化石は呼ばれない。大口の沼） |
+| benchLimit | player | ベンチの数 | ベンチに出せる数（重なったら、少ない数が優先。game.benchLimit が最小を取る） |
 
+どうぐのカードの `jamsOpposingTools: true` は、バトル場にいるかぎり、相手のバトルポケモンのどうぐの効果をなくす（ツールジャマー。game.toolSuppressed が見る）。スタジアムのカードの `nullifiesSpecialEnergy: true` は、特殊エネルギーの効果をなくし、[C] 1個ぶんにする（シンオウ神殿。game.specialEnergyNullified）。
+カードの `strike`（'single'・'rapid'・'fusion'・null）は、「いちげき」「れんげき」「フュージョン」の印（card-data.js が cards/strike-tags.js から付ける）。
 特性の type には 'onToBench'（自分の番に、バトル場からベンチにもどったとき）と、'hand'（手札にあるときに使う。canUse(game, player, inst)・use(game, player, inst)。操作は useHandAbility）もある。
 特性の attackTwice(game, pokemon) が true なら、そのポケモンはワザを2回続けて使う。cannotPlayFromHand が true のポケモンは、手札から出せない。
 場で別の形になるトレーナーズ（化石）は、playAsPokemon と asPokemon に書く（trainers/fossils.js）。

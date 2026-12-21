@@ -10,6 +10,7 @@ import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { normalizeText } from '../public/js/cards/text.js';
+import { STANDARD_MARKS } from '../public/js/regulation.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const DATA_DIR = join(ROOT, 'tools', 'data', 'tcgdex-ja');
@@ -21,7 +22,19 @@ const TYPES = {
 };
 const BASIC_ENERGY_TYPES = { 草: 'grass', 炎: 'fire', 水: 'water', 雷: 'lightning', 超: 'psychic', 闘: 'fighting', 悪: 'darkness', 鋼: 'metal' };
 const TRAINER_TYPES = { Item: 'item', Supporter: 'supporter', Stadium: 'stadium', Tool: 'tool' };
-const STAGES = { Basic: 0, Stage1: 1, Stage2: 2 };
+const STAGES = { Basic: 0, Stage1: 1, Stage2: 2, VMAX: 1, VSTAR: 1, 'V-UNION': 0 };
+
+// ex 以外の特別なルールのポケモン（V・VMAX・VSTAR・V-UNION・かがやく）。V-UNION だけは、エンジンに入るまで card-data.js の UNIMPLEMENTED_RULES で使えなくしている
+// TCGdex は、VSTAR の一部の stage を VMAX と書いているので、名前の終わりで見分ける
+function specialRule(card) {
+    if (card.stage === 'VSTAR' || /VSTAR$/.test(card.name)) return 'vstar';
+    if (card.stage === 'VMAX' || /VMAX$/.test(card.name)) return 'vmax';
+    if (card.stage === 'V-UNION' || card.suffix === 'V-UNION' || /V-UNION$/.test(card.name)) return 'vunion';
+    // TCGdex は、多くの V に suffix を付けていないので、名前の終わりで見分ける（ポケモンの名前だけに使う）
+    if (card.suffix === 'V' || /V$/.test(card.name)) return 'v';
+    if (/^かがやく/.test(card.name)) return 'radiant';
+    return null;
+}
 
 // 前の版で使っていたカードID → 代表の版（ブラウザに保存したデッキを読み替えるため）
 const LEGACY = {
@@ -87,6 +100,22 @@ function parseDamage(value) {
     return { damage: Number.isNaN(number) ? 0 : number, damageText: text };
 }
 
+// TCGdex の一部のワザは、ダメージの欄が空で、ワザ名のあとにダメージが付く（「ビッグバンアーム 250-」）。名前とダメージに分ける
+function fixDamageInName(attack) {
+    const m = attack.name.match(/^(.+?)\s+(\d+)([-+×])$/);
+    if (!m || attack.damageText) return attack;
+    return { ...attack, name: m[1], damage: Number(m[2]), damageText: `${m[2]}${m[3]}` };
+}
+
+// TCGdex の一部の VSTAR は、VSTARパワーの特性が「名前が『特性』の空のワザ」と、そのあとの「特性の名前と文を持つワザ」の2つに分かれ、
+// 特性の欄は文のない空の1件になっている。1つの特性にまとめ直す
+function fixPseudoAbility(result) {
+    const index = result.attacks.findIndex((attack, i) => attack.name === '特性' && !attack.text && result.attacks[i + 1]);
+    if (index < 0 || (result.abilities ?? []).some(ability => ability.name || ability.text)) return;
+    const [, real] = result.attacks.splice(index, 2);
+    result.abilities = [{ name: real.name, text: real.text }];
+}
+
 function convert(card) {
     const regulation = card.regulationMark ?? null;
     if (card.category === 'Energy') {
@@ -113,11 +142,14 @@ function convert(card) {
         weakness: card.weaknesses?.[0] ? TYPES[card.weaknesses[0].type] : null,
         resistance: card.resistances?.[0] ? TYPES[card.resistances[0].type] : null,
         retreat: card.retreat ?? 0,
-        rule: card.suffix === 'EX' ? (card.name.startsWith('メガ') ? 'mega' : 'ex') : null,
+        rule: card.suffix === 'EX' || /ex$/.test(card.name) ? (card.name.startsWith('メガ') ? 'mega' : 'ex') : specialRule(card),
         regulation
     };
+    // VMAX・VSTAR は、同じ名前の V から進化する（TCGdex の進化元は、抜けていたり nullV と書かれていたりする）
+    if (result.rule === 'vmax' || result.rule === 'vstar') result.evolvesFrom = card.name.replace(/(VMAX|VSTAR)$/, 'V');
     if (card.abilities?.length) result.abilities = card.abilities.map(ability => ({ name: ability.name, text: ability.effect ?? '' }));
-    result.attacks = (card.attacks ?? []).map(attack => ({ name: attack.name, cost: cost(attack.cost), ...parseDamage(attack.damage), text: attack.effect ?? '' }));
+    result.attacks = (card.attacks ?? []).map(attack => fixDamageInName({ name: attack.name, cost: cost(attack.cost), ...parseDamage(attack.damage), text: attack.effect ?? '' }));
+    fixPseudoAbility(result);
     return result;
 }
 
@@ -156,7 +188,9 @@ const EVOLUTION_FIXES = {
     'M2-013': 'リザード', 'M2-094': 'リザード', 'M2-110': 'リザード', 'M2-116': 'リザード', // メガリザードンYex
     'M2-020': 'カルボウ', // グレンアルマex
     'M2-038': 'モンメン', // エルフーンex
-    'M3-049': 'ゴースト' // メガゲンガーex
+    'M3-049': 'ゴースト', // メガゲンガーex
+    'S10D-035': '古びたずがいの化石', // ズガイドス（なぞの化石 と書かれている。ほかの版と同じにする）
+    'S6H-045': 'ガラル ヤドン' // ガラル ヤドキング（ガラル ヤドラン と書かれている）
 };
 // 空白や全角・半角の違いだけなら、実在するポケモンの名前に合わせる（アローライシツブテ → アローラ イシツブテ）
 const looseName = name => name.normalize('NFKC').replace(/\s+/g, '');
@@ -185,13 +219,29 @@ const catalog = [...groups.values()].map(entries => {
     const best = entries.reduce((chosen, entry) => (symbolCount(entry.card) > symbolCount(chosen.card) ? entry : chosen), entries[0]);
     const card = { ...best.card };
     if (card.kind === 'pokemon' && !card.evolvesFrom) card.evolvesFrom = entries.find(entry => entry.card.evolvesFrom)?.card.evolvesFrom ?? null;
-    if (!(card.kind === 'energy' && card.basic)) card.id = entries[entries.length - 1].print.id;
+    // （エクストラの古い版が加わっても id が変わらないように、スタンダードのマークの版があれば、そのうち一番古い版）
+    if (!(card.kind === 'energy' && card.basic)) {
+        const standard = entries.filter(entry => STANDARD_MARKS.includes(entry.card.regulation));
+        card.id = (standard.length ? standard : entries)[(standard.length ? standard : entries).length - 1].print.id;
+    }
     const marks = entries.map(entry => entry.card.regulation).filter(Boolean).sort();
     if (card.regulation !== null) card.regulation = marks[marks.length - 1] ?? null;
     if (!(card.kind === 'energy' && card.basic)) card.prints = entries.map(entry => entry.print.id);
     if (entries.some(entry => entry.card.aceSpec)) card.aceSpec = true;
     return card;
 });
+
+// TCGdex の一部の版（M6a-164 のアルセウスVSTAR など）は、VSTARパワーの特性が抜けている。
+// VSTARパワーのある同じ名前のカードがあれば、その版にまとめる（抜けている版の番号は prints に残す）
+const hasVstarPower = card => [...(card.abilities ?? []), ...card.attacks].some(item => /VSTARパワーを1回しか使えない/.test(normalizeText(item.text ?? '')));
+const withVstarPower = new Map(catalog.filter(card => card.rule === 'vstar' && hasVstarPower(card)).map(card => [card.name, card]));
+for (let i = catalog.length - 1; i >= 0; i--) {
+    const card = catalog[i];
+    const full = withVstarPower.get(card.name);
+    if (card.rule !== 'vstar' || hasVstarPower(card) || !full) continue;
+    full.prints = [...full.prints, ...card.prints];
+    catalog.splice(i, 1);
+}
 
 // 進化元が入っていない進化ポケモンは、同じ名前の別のカード（ワザなどが違う版）か、進化の系統から補う
 const fromByName = new Map(catalog.filter(card => card.kind === 'pokemon' && card.evolvesFrom).map(card => [card.name, card.evolvesFrom]));

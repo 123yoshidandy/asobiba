@@ -1,0 +1,4863 @@
+{
+ "id": "S12",
+ "name": "パラダイムトリガー",
+ "releaseDate": "2022-10-21",
+ "total": 125,
+ "cards": [
+  {
+   "id": "S12-001",
+   "localId": "001",
+   "name": "ナゾノクサ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 50,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "はっぱブーメラン",
+     "effect": "コインを2回投げ、オモテの数×10ダメージ。",
+     "damage": "10×"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12",
+    "name": "パラダイムトリガー"
+   }
+  },
+  {
+   "id": "S12-002",
+   "localId": "002",
+   "name": "クサイハナ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 70,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Stage1",
+   "attacks": [
+    {
+     "cost": [
+      "Grass",
+      "Colorless"
+     ],
+     "name": "どぎついかおり",
+     "effect": "相手のバトルポケモンをどくとこんらんにする。",
+     "damage": 20
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12",
+    "name": "パラダイムトリガー"
+   }
+  },
+  {
+   "id": "S12-003",
+   "localId": "003",
+   "name": "キレイハナ",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 120,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Stage2",
+   "attacks": [
+    {
+     "cost": [
+      "Grass",
+      "Colorless"
+     ],
+     "name": "フラワースピン",
+     "effect": "コインを3回投げ、オモテの数×80ダメージ。このポケモンをベンチポケモンと入れ替える。",
+     "damage": "80×"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12",
+    "name": "パラダイムトリガー"
+   }
+  },
+  {
+   "id": "S12-004",
+   "localId": "004",
+   "name": "モンジャラ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 80,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "たたく",
+     "damage": 10
+    },
+    {
+     "cost": [
+      "Grass",
+      "Grass",
+      "Colorless"
+     ],
+     "name": "つるのムチ",
+     "damage": 60
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "×2"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12",
+    "name": "パラダイムトリガー"
+   }
+  },
+  {
+   "id": "S12-005",
+   "localId": "005",
+   "name": "モジャンボ",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 150,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Stage1",
+   "attacks": [
+    {
+     "cost": [
+      "Grass",
+      "Colorless"
+     ],
+     "name": "すいつくつる",
+     "effect": "このポケモンのHPを「30」回復する。",
+     "damage": 50
+    },
+    {
+     "cost": [
+      "Grass",
+      "Grass",
+      "Colorless"
+     ],
+     "name": "ぶちかます",
+     "damage": 130
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "×2"
+    }
+   ],
+   "retreat": 4,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12",
+    "name": "パラダイムトリガー"
+   }
+  },
+  {
+   "id": "S12-006",
+   "localId": "006",
+   "name": "イトマル",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 60,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Grass",
+      "Colorless"
+     ],
+     "name": "むしくい",
+     "damage": 30
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12",
+    "name": "パラダイムトリガー"
+   }
+  },
+  {
+   "id": "S12-007",
+   "localId": "007",
+   "name": "アリアドス",
+   "category": "Pokemon",
+   "rarity": "Rare",
+   "hp": 90,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Stage1",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "かげりのいと",
+     "effect": "このポケモンがいるかぎり、相手の「ポケモンVSTAR」は、ワザを使うためのエネルギーが、エネルギー1個ぶん多くなる。この効果は、この特性を持つポケモンが何匹いても、重ならない。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Grass",
+      "Colorless"
+     ],
+     "name": "つきさす",
+     "damage": 50
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12",
+    "name": "パラダイムトリガー"
+   }
+  },
+  {
+   "id": "S12-008",
+   "localId": "008",
+   "name": "ビリジオン",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 110,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "フォーアズワン",
+     "effect": "自分のベンチに「コバルオン」「テラキオン」「ケルディオ」がいるなら、70ダメージ追加。",
+     "damage": "20＋"
+    },
+    {
+     "cost": [
+      "Grass",
+      "Colorless"
+     ],
+     "name": "リーフドレイン",
+     "effect": "このポケモンのHPを「20」回復する。",
+     "damage": 50
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12",
+    "name": "パラダイムトリガー"
+   }
+  },
+  {
+   "id": "S12-009",
+   "localId": "009",
+   "name": "ブリガロンV",
+   "category": "Pokemon",
+   "rarity": "Double rare",
+   "hp": 230,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Basic",
+   "suffix": "V",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "ニードルライン",
+     "effect": "このポケモンがいるかぎり、自分のバトル場の「ブリガロンV」が、相手のポケモンからワザのダメージを受けたとき、ワザを使ったポケモンにダメカンを3個のせる。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Grass",
+      "Grass",
+      "Colorless"
+     ],
+     "name": "タッチダウン",
+     "effect": "このポケモンのHPを「30」回復する。",
+     "damage": 130
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "×2"
+    }
+   ],
+   "retreat": 4,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12",
+    "name": "パラダイムトリガー"
+   }
+  },
+  {
+   "id": "S12-010",
+   "localId": "010",
+   "name": "ポニータ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 70,
+   "types": [
+    "Fire"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Fire",
+      "Colorless"
+     ],
+     "name": "とっしん",
+     "effect": "このポケモンにも10ダメージ。",
+     "damage": 50
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Water",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12",
+    "name": "パラダイムトリガー"
+   }
+  },
+  {
+   "id": "S12-011",
+   "localId": "011",
+   "name": "ギャロップ",
+   "category": "Pokemon",
+   "rarity": "Rare",
+   "hp": 100,
+   "types": [
+    "Fire"
+   ],
+   "stage": "Stage1",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "ヒートブースト",
+     "effect": "自分の番に、自分の手札からエネルギーを1枚トラッシュするなら、1回使える。この番、自分のポケモンが使うワザの、相手のバトルポケモンへのダメージは「+30」される。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Fire",
+      "Colorless"
+     ],
+     "name": "ほのおのたてがみ",
+     "damage": 60
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Water",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12",
+    "name": "パラダイムトリガー"
+   }
+  },
+  {
+   "id": "S12-012",
+   "localId": "012",
+   "name": "ビクティニ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 70,
+   "types": [
+    "Fire"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Fire"
+     ],
+     "name": "アシストフレイム",
+     "effect": "自分のトラッシュからエネルギーを2枚まで選び、自分のポケモンに好きなようにつける。",
+     "damage": 20
+    },
+    {
+     "cost": [
+      "Fire",
+      "Fire"
+     ],
+     "name": "ほのお",
+     "damage": 40
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Water",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12",
+    "name": "パラダイムトリガー"
+   }
+  },
+  {
+   "id": "S12-013",
+   "localId": "013",
+   "name": "メラルバ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 80,
+   "types": [
+    "Fire"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Fire"
+     ],
+     "name": "ひだね",
+     "damage": 20
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Water",
+     "value": "×2"
+    }
+   ],
+   "retreat": 3,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12",
+    "name": "パラダイムトリガー"
+   }
+  },
+  {
+   "id": "S12-014",
+   "localId": "014",
+   "name": "ウルガモス",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 130,
+   "types": [
+    "Fire"
+   ],
+   "stage": "Stage1",
+   "attacks": [
+    {
+     "cost": [
+      "Fire"
+     ],
+     "name": "おにび",
+     "damage": 40
+    },
+    {
+     "cost": [
+      "Fire",
+      "Colorless"
+     ],
+     "name": "ボルカニックヒート",
+     "effect": "次の自分の番、このポケモンはワザが使えない。",
+     "damage": 120
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Water",
+     "value": "×2"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12",
+    "name": "パラダイムトリガー"
+   }
+  },
+  {
+   "id": "S12-015",
+   "localId": "015",
+   "name": "ニャビー",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 70,
+   "types": [
+    "Fire"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Fire"
+     ],
+     "name": "かじる",
+     "damage": 10
+    },
+    {
+     "cost": [
+      "Fire",
+      "Fire"
+     ],
+     "name": "しかえし",
+     "effect": "このポケモンにのっているダメカンの数×20ダメージ。",
+     "damage": "20×"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Water",
+     "value": "×2"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12",
+    "name": "パラダイムトリガー"
+   }
+  },
+  {
+   "id": "S12-016",
+   "localId": "016",
+   "name": "ニャヒート",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 80,
+   "types": [
+    "Fire"
+   ],
+   "stage": "Stage1",
+   "attacks": [
+    {
+     "cost": [
+      "Fire",
+      "Fire"
+     ],
+     "name": "ふんばりクロー",
+     "effect": "次の相手の番、このポケモンのHPがまんたんの状態で、このポケモンがワザのダメージを受けてきぜつするとき、このポケモンはきぜつせず、残りHPが「10」の状態で場に残る。",
+     "damage": 40
+    },
+    {
+     "cost": [
+      "Fire",
+      "Fire",
+      "Fire"
+     ],
+     "name": "かえん",
+     "damage": 70
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Water",
+     "value": "×2"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12",
+    "name": "パラダイムトリガー"
+   }
+  },
+  {
+   "id": "S12-017",
+   "localId": "017",
+   "name": "ガオガエン",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 170,
+   "types": [
+    "Fire"
+   ],
+   "stage": "Stage2",
+   "attacks": [
+    {
+     "cost": [
+      "Fire"
+     ],
+     "name": "かくしわざ",
+     "effect": "このポケモンが進化前に持っていたワザを1つ選び、このワザとして使う。"
+    },
+    {
+     "cost": [
+      "Fire",
+      "Fire"
+     ],
+     "name": "フレアシュート",
+     "effect": "このポケモンについているエネルギーを、すべてトラッシュする。",
+     "damage": 180
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Water",
+     "value": "×2"
+    }
+   ],
+   "retreat": 3,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12",
+    "name": "パラダイムトリガー"
+   }
+  },
+  {
+   "id": "S12-018",
+   "localId": "018",
+   "name": "オムスターV",
+   "category": "Pokemon",
+   "rarity": "Double rare",
+   "hp": 190,
+   "types": [
+    "Water"
+   ],
+   "stage": "Basic",
+   "suffix": "V",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "げんしのみちびき",
+     "effect": "自分の山札から、名前に「化石」とつくグッズから進化するポケモンを2枚まで選び、ベンチに出す。そして山札を切る。"
+    },
+    {
+     "cost": [
+      "Water",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "しょくしゅがため",
+     "effect": "次の相手の番、このワザを受けた進化ポケモンは、ワザが使えない。",
+     "damage": 110
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12",
+    "name": "パラダイムトリガー"
+   }
+  },
+  {
+   "id": "S12-019",
+   "localId": "019",
+   "name": "ユキワラシ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 60,
+   "types": [
+    "Water"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "もってくる",
+     "effect": "自分の山札を1枚引く。"
+    },
+    {
+     "cost": [
+      "Water",
+      "Colorless"
+     ],
+     "name": "スノーアイス",
+     "damage": 20
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Metal",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12",
+    "name": "パラダイムトリガー"
+   }
+  },
+  {
+   "id": "S12-020",
+   "localId": "020",
+   "name": "オニゴーリ",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 130,
+   "types": [
+    "Water"
+   ],
+   "stage": "Stage1",
+   "attacks": [
+    {
+     "cost": [
+      "Water",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "かみつく",
+     "damage": 60
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ビッグマウス",
+     "effect": "この番、手札から「スズナ」を出して使っていたなら、130ダメージ追加。",
+     "damage": "130＋"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Metal",
+     "value": "×2"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12",
+    "name": "パラダイムトリガー"
+   }
+  },
+  {
+   "id": "S12-021",
+   "localId": "021",
+   "name": "ユキメノコ",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 90,
+   "types": [
+    "Water"
+   ],
+   "stage": "Stage1",
+   "attacks": [
+    {
+     "cost": [
+      "Water"
+     ],
+     "name": "ゆきのろうごく",
+     "effect": "この番、手札から「スズナ」を出して使っていたなら、90ダメージ追加し、相手のバトルポケモンをマヒにする。",
+     "damage": "20＋"
+    },
+    {
+     "cost": [
+      "Water",
+      "Colorless"
+     ],
+     "name": "こおりのいぶき",
+     "damage": 60
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Metal",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12",
+    "name": "パラダイムトリガー"
+   }
+  },
+  {
+   "id": "S12-022",
+   "localId": "022",
+   "name": "ジーランス",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 90,
+   "types": [
+    "Water"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "かせきたんさく",
+     "effect": "自分のトラッシュから「なぞの化石」と「めずらしい化石」を合計4枚まで選び、相手に見せて、山札にもどして切る。"
+    },
+    {
+     "cost": [
+      "Water",
+      "Colorless"
+     ],
+     "name": "みずのはどう",
+     "effect": "相手のバトルポケモンをねむりにする。",
+     "damage": 30
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12",
+    "name": "パラダイムトリガー"
+   }
+  },
+  {
+   "id": "S12-023",
+   "localId": "023",
+   "name": "ケルディオ",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 120,
+   "types": [
+    "Water"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Water"
+     ],
+     "name": "スプラッシュ",
+     "damage": 20
+    },
+    {
+     "cost": [
+      "Water",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "フォーアズワン",
+     "effect": "自分のベンチに「コバルオン」「テラキオン」「ビリジオン」がいるなら、170ダメージ追加。",
+     "damage": "50＋"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "×2"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12",
+    "name": "パラダイムトリガー"
+   }
+  },
+  {
+   "id": "S12-024",
+   "localId": "024",
+   "name": "ピカチュウ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 70,
+   "types": [
+    "Lightning"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Lightning"
+     ],
+     "name": "ピカストライク",
+     "effect": "前の自分の番、自分の「デデンネ」が「デデショート」を使っていたなら、180ダメージ追加。",
+     "damage": "20＋"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12",
+    "name": "パラダイムトリガー"
+   }
+  },
+  {
+   "id": "S12-025",
+   "localId": "025",
+   "name": "ライチュウ",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 120,
+   "types": [
+    "Lightning"
+   ],
+   "stage": "Stage1",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "まちぶせスパーク",
+     "effect": "相手がすでにVSTARパワーを使っていたなら、100ダメージ追加。",
+     "damage": "40＋"
+    },
+    {
+     "cost": [
+      "Lightning",
+      "Lightning",
+      "Colorless"
+     ],
+     "name": "ライトニングボール",
+     "damage": 120
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12",
+    "name": "パラダイムトリガー"
+   }
+  },
+  {
+   "id": "S12-026",
+   "localId": "026",
+   "name": "コリンク",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 60,
+   "types": [
+    "Lightning"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Lightning"
+     ],
+     "name": "でんげき",
+     "effect": "このポケモンにも10ダメージ。",
+     "damage": 30
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12",
+    "name": "パラダイムトリガー"
+   }
+  },
+  {
+   "id": "S12-027",
+   "localId": "027",
+   "name": "ルクシオ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 90,
+   "types": [
+    "Lightning"
+   ],
+   "stage": "Stage1",
+   "attacks": [
+    {
+     "cost": [
+      "Lightning"
+     ],
+     "name": "ショートスパーク",
+     "effect": "「ポケモンのどうぐ」がついている相手のポケモン全員に、それぞれ90ダメージ。［ベンチは弱点・抵抗力を計算しない。］"
+    },
+    {
+     "cost": [
+      "Lightning",
+      "Colorless"
+     ],
+     "name": "かみつく",
+     "damage": 40
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12",
+    "name": "パラダイムトリガー"
+   }
+  },
+  {
+   "id": "S12-028",
+   "localId": "028",
+   "name": "レントラー",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 160,
+   "types": [
+    "Lightning"
+   ],
+   "stage": "Stage2",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "しゅんぱつりょく",
+     "effect": "対戦準備でポケモンをバトル場に出すとき、このカードが手札にあるなら、ウラにしてバトル場に出してよい。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "シークファング",
+     "effect": "自分の山札からトレーナーズを2枚まで選び、相手に見せて、手札に加える。そして山札を切る。",
+     "damage": 50
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "×2"
+    }
+   ],
+   "retreat": 0,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12",
+    "name": "パラダイムトリガー"
+   }
+  },
+  {
+   "id": "S12-029",
+   "localId": "029",
+   "name": "マッギョ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 110,
+   "types": [
+    "Lightning"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "マッドショット",
+     "damage": 30
+    },
+    {
+     "cost": [
+      "Lightning",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ミステリーボルト",
+     "effect": "このワザは、自分のトラッシュにサポートが1枚もないときにしか使えない。相手のポケモン1匹に、100ダメージ。［ベンチは弱点・抵抗力を計算しない。］"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "×2"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12",
+    "name": "パラダイムトリガー"
+   }
+  },
+  {
+   "id": "S12-030",
+   "localId": "030",
+   "name": "エリキテル",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 70,
+   "types": [
+    "Lightning"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Lightning"
+     ],
+     "name": "バチバチ",
+     "damage": 10
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "うしろげり",
+     "damage": 20
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12",
+    "name": "パラダイムトリガー"
+   }
+  },
+  {
+   "id": "S12-031",
+   "localId": "031",
+   "name": "エレザード",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 120,
+   "types": [
+    "Lightning"
+   ],
+   "stage": "Stage1",
+   "attacks": [
+    {
+     "cost": [
+      "Lightning"
+     ],
+     "name": "バチバチ",
+     "damage": 30
+    },
+    {
+     "cost": [
+      "Lightning",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ワイルドボルト",
+     "effect": "このポケモンにも50ダメージ。",
+     "damage": 150
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12",
+    "name": "パラダイムトリガー"
+   }
+  },
+  {
+   "id": "S12-032",
+   "localId": "032",
+   "name": "ゼラオラ",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 110,
+   "types": [
+    "Lightning"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Lightning"
+     ],
+     "name": "バトルクロー",
+     "effect": "相手のバトルポケモンが進化ポケモンなら、30ダメージ追加。",
+     "damage": "30＋"
+    },
+    {
+     "cost": [
+      "Lightning",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "マッハボルト",
+     "damage": 80
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "×2"
+    }
+   ],
+   "retreat": 0,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12",
+    "name": "パラダイムトリガー"
+   }
+  },
+  {
+   "id": "S12-033",
+   "localId": "033",
+   "name": "レジエレキV",
+   "category": "Pokemon",
+   "rarity": "Double rare",
+   "hp": 200,
+   "types": [
+    "Lightning"
+   ],
+   "stage": "Basic",
+   "suffix": "V",
+   "attacks": [
+    {
+     "cost": [
+      "Lightning"
+     ],
+     "name": "スイッチボルト",
+     "effect": "このポケモンをベンチポケモンと入れ替える。",
+     "damage": 30
+    },
+    {
+     "cost": [
+      "Lightning",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ライトニングウォール",
+     "effect": "次の相手の番、このポケモンが受けるワザのダメージは「-100」される。",
+     "damage": 100
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12",
+    "name": "パラダイムトリガー"
+   }
+  },
+  {
+   "id": "S12-034",
+   "localId": "034",
+   "name": "レジエレキVMAX",
+   "category": "Pokemon",
+   "hp": 310,
+   "types": [
+    "Lightning"
+   ],
+   "stage": "VMAX",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "トランジスタ",
+     "effect": "このポケモンがいるかぎり、自分のタイプのたねポケモンが使うワザの、相手のバトルポケモンへのダメージは「+30」される。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Lightning",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ダイライデン",
+     "effect": "次の自分の番、このポケモンはワザが使えない。",
+     "damage": 220
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "×2"
+    }
+   ],
+   "retreat": 0,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12",
+    "name": "パラダイムトリガー"
+   }
+  },
+  {
+   "id": "S12-035",
+   "localId": "035",
+   "name": "アンノーンV",
+   "category": "Pokemon",
+   "rarity": "Double rare",
+   "hp": 180,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Basic",
+   "suffix": "V",
+   "attacks": [
+    {
+     "cost": [
+      "Psychic"
+     ],
+     "name": "あやしいこくいん",
+     "effect": "相手のバトルポケモンをこんらんにする。",
+     "damage": 30
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ビクトリーシンボル",
+     "effect": "このワザを使ったとき、自分のサイドの残り枚数が1枚なら、この対戦は自分の勝ちになる。"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "×2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "－30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12",
+    "name": "パラダイムトリガー"
+   }
+  },
+  {
+   "id": "S12-036",
+   "localId": "036",
+   "name": "アンノーンVSTAR",
+   "category": "Pokemon",
+   "hp": 250,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "VMAX",
+   "attacks": [
+    {
+     "cost": [
+      "Psychic"
+     ],
+     "name": "トライパワー",
+     "effect": "コインを3回投げ、オモテの数×70ダメージ。",
+     "damage": "70×"
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "スターサイファー",
+     "effect": "このポケモンは、場をはなれるまで「相手の場のポケモン全員の弱点は、すべてタイプになる。」という効果の特性を持つ。［弱点は「×2」で計算する。］［対戦中、自分はVSTARパワーを1回しか使えない。］"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "×2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "－30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12",
+    "name": "パラダイムトリガー"
+   }
+  },
+  {
+   "id": "S12-037",
+   "localId": "037",
+   "name": "アサナン",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 60,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "ヨガガード",
+     "effect": "このポケモンは、ベンチにいるかぎり、ワザのダメージを受けない。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "サイコショット",
+     "damage": 20
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "×2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "－30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12",
+    "name": "パラダイムトリガー"
+   }
+  },
+  {
+   "id": "S12-038",
+   "localId": "038",
+   "name": "チャーレム",
+   "category": "Pokemon",
+   "rarity": "Rare",
+   "hp": 120,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Stage1",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "チャクラのめざめ",
+     "effect": "自分の手札の枚数が4枚なら、このポケモンがワザを使うためのエネルギーは、エネルギー3個ぶん少なくなる。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "はりきりキック",
+     "effect": "相手の場に「ポケモンVMAX」がいるなら、90ダメージ追加。",
+     "damage": "80＋"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "×2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "－30"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12",
+    "name": "パラダイムトリガー"
+   }
+  },
+  {
+   "id": "S12-039",
+   "localId": "039",
+   "name": "シンボラー",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 100,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "ワーニング",
+     "effect": "自分の山札からたねポケモンを1枚選び、ベンチに出す。そして山札を切る。相手のバトルポケモンが「ポケモンV」なら、ベンチに出せるたねポケモンの数は5枚までになる。"
+    },
+    {
+     "cost": [
+      "Psychic",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "カッターウインド",
+     "damage": 70
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "×2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "－30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12",
+    "name": "パラダイムトリガー"
+   }
+  },
+  {
+   "id": "S12-040",
+   "localId": "040",
+   "name": "ユニラン",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 40,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ぶつかる",
+     "damage": 20
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "×2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "－30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12",
+    "name": "パラダイムトリガー"
+   }
+  },
+  {
+   "id": "S12-041",
+   "localId": "041",
+   "name": "ダブラン",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 70,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Stage1",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "セルスピア",
+     "effect": "相手のベンチポケモン1匹に、ダメカンを2個のせる。",
+     "damage": 20
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "×2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "－30"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12",
+    "name": "パラダイムトリガー"
+   }
+  },
+  {
+   "id": "S12-042",
+   "localId": "042",
+   "name": "ランクルス",
+   "category": "Pokemon",
+   "rarity": "Rare",
+   "hp": 120,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Stage2",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "くちないさいぼう",
+     "effect": "このポケモンが、相手のポケモンからワザのダメージを受けてきぜつしたとき、トラッシュせず、手札にもどす。（ポケモン以外のカードは、すべてトラッシュする。）"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "セルフォーク",
+     "effect": "相手のベンチポケモン2匹に、それぞれダメカンを3個のせる。",
+     "damage": 60
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "×2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "－30"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12",
+    "name": "パラダイムトリガー"
+   }
+  },
+  {
+   "id": "S12-043",
+   "localId": "043",
+   "name": "リグレー",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 60,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Psychic"
+     ],
+     "name": "ずつき",
+     "damage": 20
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "×2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "－30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12",
+    "name": "パラダイムトリガー"
+   }
+  },
+  {
+   "id": "S12-044",
+   "localId": "044",
+   "name": "オーベム",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 90,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Stage1",
+   "attacks": [
+    {
+     "cost": [
+      "Psychic"
+     ],
+     "name": "ねんどうだん",
+     "damage": 30
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "サイコアロー",
+     "effect": "相手のポケモン1匹に、60ダメージ。このワザのダメージは、ベンチでも弱点・抵抗力を計算する。"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "×2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "－30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12",
+    "name": "パラダイムトリガー"
+   }
+  },
+  {
+   "id": "S12-045",
+   "localId": "045",
+   "name": "デデンネ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 60,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "しっぽでたたく",
+     "damage": 10
+    },
+    {
+     "cost": [
+      "Lightning"
+     ],
+     "name": "デデショート",
+     "effect": "このワザは、前の自分の番に「トゲデマル」が「トゲダッシュ」を使っていなければ使えない。相手のバトルポケモンをマヒにする。",
+     "damage": 60
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Metal",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12",
+    "name": "パラダイムトリガー"
+   }
+  },
+  {
+   "id": "S12-046",
+   "localId": "046",
+   "name": "ヒスイ ウインディV",
+   "category": "Pokemon",
+   "rarity": "Double rare",
+   "hp": 230,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Basic",
+   "suffix": "V",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "ししふんじん",
+     "effect": "自分の番に何回でも使える。自分の場のポケモンについているエネルギーを1個選び、このポケモンにつけ替える。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ロックバレット",
+     "effect": "このポケモンについているエネルギーの数×30ダメージ追加。",
+     "damage": "90＋"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "×2"
+    }
+   ],
+   "retreat": 3,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12",
+    "name": "パラダイムトリガー"
+   }
+  },
+  {
+   "id": "S12-047",
+   "localId": "047",
+   "name": "ヤジロン",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 50,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "ともだちをさがす",
+     "effect": "自分の山札からポケモンを1枚選び、相手に見せて、手札に加える。そして山札を切る。"
+    },
+    {
+     "cost": [
+      "Fighting"
+     ],
+     "name": "ビンタ",
+     "damage": 10
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12",
+    "name": "パラダイムトリガー"
+   }
+  },
+  {
+   "id": "S12-048",
+   "localId": "048",
+   "name": "ネンドール",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 110,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Stage1",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "ミステリーチャージ",
+     "effect": "自分のトラッシュにサポートが1枚もないなら、自分の番に1回使える。自分のトラッシュからエネルギーを1枚選び、自分のポケモンにつける。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Fighting",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "かいてんアタック",
+     "damage": 70
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "×2"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12",
+    "name": "パラダイムトリガー"
+   }
+  },
+  {
+   "id": "S12-049",
+   "localId": "049",
+   "name": "アノプス",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 90,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Stage1",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "かせきおとし",
+     "effect": "のぞむなら、自分の手札から「なぞの化石」を1枚選び、トラッシュする。その場合、120ダメージ追加。",
+     "damage": "30＋"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12",
+    "name": "パラダイムトリガー"
+   }
+  },
+  {
+   "id": "S12-050",
+   "localId": "050",
+   "name": "アーマルド",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 150,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Stage2",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "かりとるかぎづめ",
+     "effect": "相手のバトルポケモンの残りHPが「100」以下なら、そのポケモンをきぜつさせる。"
+    },
+    {
+     "cost": [
+      "Fighting",
+      "Fighting",
+      "Colorless"
+     ],
+     "name": "ロックスマッシュ",
+     "damage": 160
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "×2"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12",
+    "name": "パラダイムトリガー"
+   }
+  },
+  {
+   "id": "S12-051",
+   "localId": "051",
+   "name": "テラキオン",
+   "category": "Pokemon",
+   "rarity": "Rare",
+   "hp": 130,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Fighting",
+      "Fighting",
+      "Colorless"
+     ],
+     "name": "がんくつタックル",
+     "effect": "次の相手の番、このポケモンはワザのダメージを受けない。前の自分の番に、自分のポケモンが「がんくつタックル」を使っていたなら、このワザは使えない。",
+     "damage": 120
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "×2"
+    }
+   ],
+   "retreat": 3,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12",
+    "name": "パラダイムトリガー"
+   }
+  },
+  {
+   "id": "S12-052",
+   "localId": "052",
+   "name": "ヤンチャム",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 70,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "チョップ",
+     "damage": 30
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Psychic",
+     "value": "×2"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12",
+    "name": "パラダイムトリガー"
+   }
+  },
+  {
+   "id": "S12-053",
+   "localId": "053",
+   "name": "イワンコ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 60,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "さそいだす",
+     "effect": "コインを1回投げオモテなら、相手のベンチポケモンを1匹選び、バトルポケモンと入れ替える。"
+    },
+    {
+     "cost": [
+      "Fighting",
+      "Colorless"
+     ],
+     "name": "けとばす",
+     "damage": 20
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12",
+    "name": "パラダイムトリガー"
+   }
+  },
+  {
+   "id": "S12-054",
+   "localId": "054",
+   "name": "ルガルガン",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 120,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Stage1",
+   "attacks": [
+    {
+     "cost": [
+      "Fighting",
+      "Colorless"
+     ],
+     "name": "ミッドナイトファング",
+     "effect": "相手のバトルポケモンについているエネルギーの数×80ダメージぶん、このワザのダメージは小さくなる。",
+     "damage": "240－"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12",
+    "name": "パラダイムトリガー"
+   }
+  },
+  {
+   "id": "S12-055",
+   "localId": "055",
+   "name": "イシヘンジン",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 130,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Fighting"
+     ],
+     "name": "いわおとし",
+     "damage": 20
+    },
+    {
+     "cost": [
+      "Fighting",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ミステリープレス",
+     "effect": "自分のトラッシュにサポートが1枚もないなら、130ダメージ追加。",
+     "damage": "60＋"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "×2"
+    }
+   ],
+   "retreat": 3,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12",
+    "name": "パラダイムトリガー"
+   }
+  },
+  {
+   "id": "S12-056",
+   "localId": "056",
+   "name": "スカタンクV",
+   "category": "Pokemon",
+   "rarity": "Double rare",
+   "hp": 210,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "Basic",
+   "suffix": "V",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "おいうちボム",
+     "effect": "相手のベンチポケモン1匹に、30ダメージ。前の相手の番に、そのポケモンがバトル場からにげていたなら、このワザのダメージは「120」になる。［ベンチは弱点・抵抗力を計算しない。］"
+    },
+    {
+     "cost": [
+      "Darkness",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ぜっきょうポイズン",
+     "effect": "相手のバトルポケモンをどくとこんらんにする。",
+     "damage": 90
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "×2"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12",
+    "name": "パラダイムトリガー"
+   }
+  },
+  {
+   "id": "S12-057",
+   "localId": "057",
+   "name": "チョロネコ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 60,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "みだれひっかき",
+     "effect": "コインを3回投げ、オモテの数×10ダメージ。",
+     "damage": "10×"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12",
+    "name": "パラダイムトリガー"
+   }
+  },
+  {
+   "id": "S12-058",
+   "localId": "058",
+   "name": "レパルダス",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 100,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "Stage1",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "みだれひっかき",
+     "effect": "コインを3回投げ、オモテの数×40ダメージ。",
+     "damage": "40×"
+    },
+    {
+     "cost": [
+      "Darkness",
+      "Darkness",
+      "Colorless"
+     ],
+     "name": "ツメできりさく",
+     "damage": 110
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12",
+    "name": "パラダイムトリガー"
+   }
+  },
+  {
+   "id": "S12-059",
+   "localId": "059",
+   "name": "ゴロンダ",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 140,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "Stage1",
+   "attacks": [
+    {
+     "cost": [
+      "Darkness",
+      "Colorless"
+     ],
+     "name": "どつく",
+     "damage": 60
+    },
+    {
+     "cost": [
+      "Darkness",
+      "Darkness",
+      "Colorless"
+     ],
+     "name": "ワイルドタックル",
+     "effect": "このポケモンにも30ダメージ。",
+     "damage": 160
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "×2"
+    }
+   ],
+   "retreat": 3,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12",
+    "name": "パラダイムトリガー"
+   }
+  },
+  {
+   "id": "S12-060",
+   "localId": "060",
+   "name": "クズモー",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 60,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Darkness"
+     ],
+     "name": "たいあたり",
+     "damage": 10
+    },
+    {
+     "cost": [
+      "Darkness",
+      "Colorless"
+     ],
+     "name": "とかす",
+     "damage": 20
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12",
+    "name": "パラダイムトリガー"
+   }
+  },
+  {
+   "id": "S12-061",
+   "localId": "061",
+   "name": "ドラミドロ",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 120,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "Stage1",
+   "attacks": [
+    {
+     "cost": [
+      "Darkness"
+     ],
+     "name": "ロケットポイズン",
+     "effect": "相手のバトルポケモンをどくにする。この番、このポケモンが「クズモー」から進化していたなら、このどくでのせるダメカンの数は8個になる。"
+    },
+    {
+     "cost": [
+      "Darkness",
+      "Colorless"
+     ],
+     "name": "ひれカッター",
+     "damage": 60
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12",
+    "name": "パラダイムトリガー"
+   }
+  },
+  {
+   "id": "S12-062",
+   "localId": "062",
+   "name": "モルペコ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 60,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Lightning"
+     ],
+     "name": "ペコボンバー",
+     "effect": "このワザは、前の自分の番に「デデンネ」が「デデショート」を使っていなければ使えない。相手のポケモン全員に、それぞれ60ダメージ。［ベンチは弱点・抵抗力を計算しない。］"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12",
+    "name": "パラダイムトリガー"
+   }
+  },
+  {
+   "id": "S12-063",
+   "localId": "063",
+   "name": "ガラル ニャース",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 70,
+   "types": [
+    "Metal"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Metal"
+     ],
+     "name": "ツメをだす",
+     "effect": "コインを1回投げオモテなら、20ダメージ追加。",
+     "damage": "10＋"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "×2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Grass",
+     "value": "－30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12",
+    "name": "パラダイムトリガー"
+   }
+  },
+  {
+   "id": "S12-064",
+   "localId": "064",
+   "name": "ガラル ニャイキング",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 120,
+   "types": [
+    "Metal"
+   ],
+   "stage": "Stage1",
+   "attacks": [
+    {
+     "cost": [
+      "Metal",
+      "Colorless"
+     ],
+     "name": "するどいツメ",
+     "effect": "コインを1回投げオモテなら、60ダメージ追加。",
+     "damage": "30＋"
+    },
+    {
+     "cost": [
+      "Metal",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "きりさく",
+     "damage": 90
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "×2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Grass",
+     "value": "－30"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12",
+    "name": "パラダイムトリガー"
+   }
+  },
+  {
+   "id": "S12-065",
+   "localId": "065",
+   "name": "ココドラ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 70,
+   "types": [
+    "Metal"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Metal"
+     ],
+     "name": "ぶつかる",
+     "damage": 10
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ちょっとつっこむ",
+     "effect": "このポケモンにも10ダメージ。",
+     "damage": 30
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "×2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Grass",
+     "value": "－30"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12",
+    "name": "パラダイムトリガー"
+   }
+  },
+  {
+   "id": "S12-066",
+   "localId": "066",
+   "name": "コドラ",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 90,
+   "types": [
+    "Metal"
+   ],
+   "stage": "Stage1",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "がちんこ",
+     "damage": 40
+    },
+    {
+     "cost": [
+      "Metal",
+      "Metal",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "あばれまくる",
+     "effect": "ウラが出るまでコインを投げ、オモテの数ぶん、相手の山札を上からトラッシュする。",
+     "damage": 80
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "×2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Grass",
+     "value": "－30"
+    }
+   ],
+   "retreat": 3,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12",
+    "name": "パラダイムトリガー"
+   }
+  },
+  {
+   "id": "S12-067",
+   "localId": "067",
+   "name": "ボスゴドラ",
+   "category": "Pokemon",
+   "rarity": "Rare",
+   "hp": 180,
+   "types": [
+    "Metal"
+   ],
+   "stage": "Stage2",
+   "attacks": [
+    {
+     "cost": [
+      "Metal",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "カウンタープレス",
+     "effect": "次の相手の番、このポケモンがワザのダメージを受けたとき、受けたダメージぶんのダメカンを、ワザを使ったポケモンにのせる。",
+     "damage": 90
+    },
+    {
+     "cost": [
+      "Metal",
+      "Metal",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ヘビーインパクト",
+     "damage": 180
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "×2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Grass",
+     "value": "－30"
+    }
+   ],
+   "retreat": 4,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12",
+    "name": "パラダイムトリガー"
+   }
+  },
+  {
+   "id": "S12-068",
+   "localId": "068",
+   "name": "コバルオン",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 120,
+   "types": [
+    "Metal"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "せいぎのおきて",
+     "effect": "このポケモンがいるかぎり、自分のたねポケモンが使うワザの、相手のバトル場のポケモンへのダメージは「+30」される。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "フォローアップ",
+     "effect": "自分のベンチポケモンを2匹まで選び、山札から基本エネルギーを1枚ずつつける。そして山札を切る。",
+     "damage": 30
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "×2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Grass",
+     "value": "－30"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12",
+    "name": "パラダイムトリガー"
+   }
+  },
+  {
+   "id": "S12-069",
+   "localId": "069",
+   "name": "トゲデマル",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 80,
+   "types": [
+    "Metal"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Lightning"
+     ],
+     "name": "トゲダッシュ",
+     "effect": "コインを1回投げオモテなら、次の相手の番、このポケモンがきぜつしても、相手はサイドをとれない。",
+     "damage": 10
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "×2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Grass",
+     "value": "－30"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12",
+    "name": "パラダイムトリガー"
+   }
+  },
+  {
+   "id": "S12-070",
+   "localId": "070",
+   "name": "ミニリュウ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 70,
+   "types": [
+    "Dragon"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "たたきつける",
+     "effect": "コインを2回投げ、オモテの数×30ダメージ。",
+     "damage": "30×"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12",
+    "name": "パラダイムトリガー"
+   }
+  },
+  {
+   "id": "S12-071",
+   "localId": "071",
+   "name": "ハクリュー",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 100,
+   "types": [
+    "Dragon"
+   ],
+   "stage": "Stage1",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "まきつく",
+     "effect": "コインを1回投げオモテなら、相手のバトルポケモンをマヒにする。",
+     "damage": 30
+    },
+    {
+     "cost": [
+      "Water",
+      "Lightning",
+      "Colorless"
+     ],
+     "name": "なみのり",
+     "damage": 80
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12",
+    "name": "パラダイムトリガー"
+   }
+  },
+  {
+   "id": "S12-072",
+   "localId": "072",
+   "name": "カイリュー",
+   "category": "Pokemon",
+   "rarity": "Rare",
+   "hp": 160,
+   "types": [
+    "Dragon"
+   ],
+   "stage": "Stage2",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ドラゴンクロー",
+     "damage": 80
+    },
+    {
+     "cost": [
+      "Water",
+      "Lightning",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "エナジーハリケーン",
+     "effect": "自分の山札から基本エネルギーを3枚まで選び、自分のポケモンに好きなようにつける。そして山札を切る。",
+     "damage": 180
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12",
+    "name": "パラダイムトリガー"
+   }
+  },
+  {
+   "id": "S12-073",
+   "localId": "073",
+   "name": "オンバット",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 60,
+   "types": [
+    "Dragon"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "はばたく",
+     "damage": 10
+    },
+    {
+     "cost": [
+      "Psychic",
+      "Darkness"
+     ],
+     "name": "かっくう",
+     "damage": 30
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12",
+    "name": "パラダイムトリガー"
+   }
+  },
+  {
+   "id": "S12-074",
+   "localId": "074",
+   "name": "オンバーン",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 110,
+   "types": [
+    "Dragon"
+   ],
+   "stage": "Stage1",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ラジエントハント",
+     "effect": "相手の場の「かがやくポケモン」を1匹選び、きぜつさせる。"
+    },
+    {
+     "cost": [
+      "Psychic",
+      "Darkness"
+     ],
+     "name": "セブンスエコー",
+     "effect": "自分の手札が7枚になるように、山札を引く。",
+     "damage": 70
+    }
+   ],
+   "retreat": 0,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12",
+    "name": "パラダイムトリガー"
+   }
+  },
+  {
+   "id": "S12-075",
+   "localId": "075",
+   "name": "ジガルデ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 90,
+   "types": [
+    "Dragon"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Grass"
+     ],
+     "name": "ちからのさけび",
+     "effect": "自分のトラッシュから基本エネルギーを1枚選び、ベンチポケモンにつける。",
+     "damage": 20
+    },
+    {
+     "cost": [
+      "Grass",
+      "Fighting"
+     ],
+     "name": "スピードアタック",
+     "damage": 70
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12",
+    "name": "パラダイムトリガー"
+   }
+  },
+  {
+   "id": "S12-076",
+   "localId": "076",
+   "name": "レジドラゴV",
+   "category": "Pokemon",
+   "rarity": "Double rare",
+   "hp": 220,
+   "types": [
+    "Dragon"
+   ],
+   "stage": "Basic",
+   "suffix": "V",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "てんのさけび",
+     "effect": "自分の山札を上から3枚トラッシュし、その中にあるエネルギーをすべて、このポケモンにつける。"
+    },
+    {
+     "cost": [
+      "Grass",
+      "Grass",
+      "Fire"
+     ],
+     "name": "ドラゴンレーザー",
+     "effect": "相手のベンチポケモン1匹にも、30ダメージ。［ベンチは弱点・抵抗力を計算しない。］",
+     "damage": 130
+    }
+   ],
+   "retreat": 3,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12",
+    "name": "パラダイムトリガー"
+   }
+  },
+  {
+   "id": "S12-077",
+   "localId": "077",
+   "name": "レジドラゴVSTAR",
+   "category": "Pokemon",
+   "hp": 280,
+   "types": [
+    "Dragon"
+   ],
+   "stage": "VMAX",
+   "abilities": [
+    {
+     "type": "Ability"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Grass",
+      "Grass",
+      "Fire"
+     ],
+     "name": "りゅうむそう",
+     "effect": "自分のトラッシュにあるポケモンが持っているワザを1つ選び、このワザとして使う。"
+    },
+    {
+     "name": "特性"
+    },
+    {
+     "name": "レガシースター",
+     "effect": "自分の番に使える。自分の山札を上から7枚トラッシュする。その後、自分のトラッシュから好きなカードを2枚まで選び、相手に見せて、手札に加える。［対戦中、自分はVSTARパワーを1回しか使えない。］"
+    }
+   ],
+   "retreat": 3,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12",
+    "name": "パラダイムトリガー"
+   }
+  },
+  {
+   "id": "S12-078",
+   "localId": "078",
+   "name": "ケンタロス",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 110,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "けとばす",
+     "damage": 30
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "アドレナタックル",
+     "effect": "このポケモンにダメカンがのっていないなら、このワザは失敗。",
+     "damage": 180
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "×2"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12",
+    "name": "パラダイムトリガー"
+   }
+  },
+  {
+   "id": "S12-079",
+   "localId": "079",
+   "name": "ルギアV",
+   "category": "Pokemon",
+   "rarity": "Double rare",
+   "hp": 220,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Basic",
+   "suffix": "V",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "かぜよみ",
+     "effect": "自分の手札を1枚トラッシュする。その後、自分の山札を3枚引く。"
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "エアロダイブ",
+     "effect": "のぞむなら、場に出ているスタジアムをトラッシュする。",
+     "damage": 130
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "×2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "－30"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12",
+    "name": "パラダイムトリガー"
+   }
+  },
+  {
+   "id": "S12-080",
+   "localId": "080",
+   "name": "ルギアVSTAR",
+   "category": "Pokemon",
+   "hp": 280,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "VMAX",
+   "abilities": [
+    {
+     "type": "Ability"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ストームダイブ",
+     "effect": "のぞむなら、場に出ているスタジアムをトラッシュする。",
+     "damage": 220
+    },
+    {
+     "name": "特性"
+    },
+    {
+     "name": "アッセンブルスター",
+     "effect": "自分の番に使える。自分のトラッシュからポケモン（「ルールを持つポケモン」をのぞく）を2枚まで選び、ベンチに出す。［対戦中、自分はVSTARパワーを1回しか使えない。］"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "×2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "－30"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12",
+    "name": "パラダイムトリガー"
+   }
+  },
+  {
+   "id": "S12-081",
+   "localId": "081",
+   "name": "シェイミ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 70,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "はなひろい",
+     "effect": "自分のトラッシュからエネルギーを2枚まで選び、相手に見せて、山札にもどして切る。"
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "うしろげり",
+     "damage": 30
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "×2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "－30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12",
+    "name": "パラダイムトリガー"
+   }
+  },
+  {
+   "id": "S12-082",
+   "localId": "082",
+   "name": "アーケン",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 80,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Stage1",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "はばたく",
+     "damage": 30
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ツメできりさく",
+     "damage": 80
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "×2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "－30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12",
+    "name": "パラダイムトリガー"
+   }
+  },
+  {
+   "id": "S12-083",
+   "localId": "083",
+   "name": "アーケオス",
+   "category": "Pokemon",
+   "rarity": "Rare",
+   "hp": 150,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Stage2",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "プライマルターボ",
+     "effect": "自分の番に1回使える。自分の山札から特殊エネルギーを2枚まで選び、自分のポケモン1匹につける。そして山札を切る。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "スピードウイング",
+     "damage": 120
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "×2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "－30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12",
+    "name": "パラダイムトリガー"
+   }
+  },
+  {
+   "id": "S12-084",
+   "localId": "084",
+   "name": "ワシボン",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 70,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "とびつく",
+     "effect": "コインを1回投げオモテなら、30ダメージ追加。",
+     "damage": "10＋"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "×2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "－30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12",
+    "name": "パラダイムトリガー"
+   }
+  },
+  {
+   "id": "S12-085",
+   "localId": "085",
+   "name": "ヒスイ ウォーグル",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 120,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Stage1",
+   "attacks": [
+    {
+     "name": "ぶきみななきごえ",
+     "effect": "ダメカンがのっている相手のポケモン全員に、それぞれダメカンを3個のせる。"
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "サイコトリップ",
+     "effect": "相手のバトルポケモンをこんらんにする。",
+     "damage": 80
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "×2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "－30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12",
+    "name": "パラダイムトリガー"
+   }
+  },
+  {
+   "id": "S12-086",
+   "localId": "086",
+   "name": "ヤングース",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 70,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "するどいキバ",
+     "damage": 20
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12",
+    "name": "パラダイムトリガー"
+   }
+  },
+  {
+   "id": "S12-087",
+   "localId": "087",
+   "name": "デカグース",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 120,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Stage1",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "はりこみヘッド",
+     "effect": "前の相手の番に、相手のバトルポケモンが、ベンチからバトル場に出ていたなら、120ダメージ追加。",
+     "damage": "30＋"
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "つきたおし",
+     "damage": 60
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12",
+    "name": "パラダイムトリガー"
+   }
+  },
+  {
+   "id": "S12-088",
+   "localId": "088",
+   "name": "ヤレユータン",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 110,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "さるしばい",
+     "effect": "相手のトラッシュにあるサポートを1枚選び、その効果を、このワザの効果として使う。"
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ぶちかます",
+     "damage": 70
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "×2"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12",
+    "name": "パラダイムトリガー"
+   }
+  },
+  {
+   "id": "S12-089",
+   "localId": "089",
+   "name": "クワッドストーン",
+   "category": "Trainer",
+   "rarity": "Uncommon",
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "「クワッドストーン」は、1枚または4枚同時に使え、使った枚数によって効果が変わる。\n\n◆1枚使ったなら、自分のバトルポケモンのHPを「10」回復する。\n\n◆4枚同時に使ったなら、自分のポケモン全員のHPを、すべて回復する。（この効果は、4枚で1回はたらく。）",
+   "trainerType": "Item",
+   "set": {
+    "id": "S12",
+    "name": "パラダイムトリガー"
+   }
+  },
+  {
+   "id": "S12-090",
+   "localId": "090",
+   "name": "なぞの化石",
+   "category": "Trainer",
+   "rarity": "Common",
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "このカードは、HP60のタイプのたねポケモンとして、場に出すことができる。\n自分の番の中でなら、場に出ているこのカードをトラッシュしてよい。\n\nこのカードは、にげられない。",
+   "trainerType": "Item",
+   "set": {
+    "id": "S12",
+    "name": "パラダイムトリガー"
+   }
+  },
+  {
+   "id": "S12-091",
+   "localId": "091",
+   "name": "大地の封印石",
+   "category": "Trainer",
+   "rarity": "Rare",
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "ポケモンのどうぐは、自分のポケモンにつけて使う。ポケモン1匹につき1枚だけつけられ、つけたままにする。",
+   "trainerType": "Tool",
+   "set": {
+    "id": "S12",
+    "name": "パラダイムトリガー"
+   }
+  },
+  {
+   "id": "S12-092",
+   "localId": "092",
+   "name": "森の封印石",
+   "category": "Trainer",
+   "rarity": "Rare",
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "ポケモンのどうぐは、自分のポケモンにつけて使う。ポケモン1匹につき1枚だけつけられ、つけたままにする。",
+   "trainerType": "Tool",
+   "set": {
+    "id": "S12",
+    "name": "パラダイムトリガー"
+   }
+  },
+  {
+   "id": "S12-093",
+   "localId": "093",
+   "name": "さぎょういん",
+   "category": "Trainer",
+   "rarity": "Uncommon",
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分の山札を3枚引く。場に出ているスタジアムをトラッシュする。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S12",
+    "name": "パラダイムトリガー"
+   }
+  },
+  {
+   "id": "S12-094",
+   "localId": "094",
+   "name": "ジンダイ",
+   "category": "Trainer",
+   "rarity": "Uncommon",
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "このカードは、自分の手札がこのカード1枚だけのときにしか使えない。\n\nおたがいのベンチポケモンの数ぶん、自分の山札を引く。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S12",
+    "name": "パラダイムトリガー"
+   }
+  },
+  {
+   "id": "S12-095",
+   "localId": "095",
+   "name": "スズナ",
+   "category": "Trainer",
+   "rarity": "Uncommon",
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分の山札を上から7枚見て、その中からポケモンとエネルギーを好きなだけ選び、相手に見せて、手札に加える。残りのカードは山札にもどして切る。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S12",
+    "name": "パラダイムトリガー"
+   }
+  },
+  {
+   "id": "S12-096",
+   "localId": "096",
+   "name": "ワタル",
+   "category": "Trainer",
+   "rarity": "Uncommon",
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分の山札からポケモンを3枚まで選び、相手に見せて、手札に加える。そして山札を切る。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S12",
+    "name": "パラダイムトリガー"
+   }
+  },
+  {
+   "id": "S12-097",
+   "localId": "097",
+   "name": "未開の祭壇",
+   "category": "Trainer",
+   "rarity": "Uncommon",
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "おたがいのプレイヤーは、自分の番ごとに1回、自分の山札を上から1枚見て、もとにもどしてよい。のぞむなら、そのカードをトラッシュする。",
+   "trainerType": "Stadium",
+   "set": {
+    "id": "S12",
+    "name": "パラダイムトリガー"
+   }
+  },
+  {
+   "id": "S12-098",
+   "localId": "098",
+   "name": "リゲインエネルギー",
+   "category": "Energy",
+   "rarity": "Uncommon",
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "このカードは、ポケモンについているかぎり、エネルギー1個ぶんとしてはたらく。\n\nこのカードをつけている「ポケモンV」を、手札から出したポケモンに進化させるたび、そのポケモンのHPを「100」回復する。",
+   "energyType": "Special",
+   "set": {
+    "id": "S12",
+    "name": "パラダイムトリガー"
+   }
+  },
+  {
+   "id": "S12-099",
+   "localId": "099",
+   "name": "ブリガロンV",
+   "category": "Pokemon",
+   "hp": 230,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Basic",
+   "suffix": "V",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "ニードルライン",
+     "effect": "このポケモンがいるかぎり、自分のバトル場の「ブリガロンV」が、相手のポケモンからワザのダメージを受けたとき、ワザを使ったポケモンにダメカンを3個のせる。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Grass",
+      "Grass",
+      "Colorless"
+     ],
+     "name": "タッチダウン",
+     "effect": "このポケモンのHPを「30」回復する。",
+     "damage": 130
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "×2"
+    }
+   ],
+   "retreat": 4,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12",
+    "name": "パラダイムトリガー"
+   }
+  },
+  {
+   "id": "S12-100",
+   "localId": "100",
+   "name": "オムスターV",
+   "category": "Pokemon",
+   "hp": 190,
+   "types": [
+    "Water"
+   ],
+   "stage": "Basic",
+   "suffix": "V",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "げんしのみちびき",
+     "effect": "自分の山札から、名前に「化石」とつくグッズから進化するポケモンを2枚まで選び、ベンチに出す。そして山札を切る。"
+    },
+    {
+     "cost": [
+      "Water",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "しょくしゅがため",
+     "effect": "次の相手の番、このワザを受けた進化ポケモンは、ワザが使えない。",
+     "damage": 110
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12",
+    "name": "パラダイムトリガー"
+   }
+  },
+  {
+   "id": "S12-101",
+   "localId": "101",
+   "name": "レジエレキV",
+   "category": "Pokemon",
+   "hp": 200,
+   "types": [
+    "Lightning"
+   ],
+   "stage": "Basic",
+   "suffix": "V",
+   "attacks": [
+    {
+     "cost": [
+      "Lightning"
+     ],
+     "name": "スイッチボルト",
+     "effect": "このポケモンをベンチポケモンと入れ替える。",
+     "damage": 30
+    },
+    {
+     "cost": [
+      "Lightning",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ライトニングウォール",
+     "effect": "次の相手の番、このポケモンが受けるワザのダメージは「-100」される。",
+     "damage": 100
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12",
+    "name": "パラダイムトリガー"
+   }
+  },
+  {
+   "id": "S12-102",
+   "localId": "102",
+   "name": "アンノーンV",
+   "category": "Pokemon",
+   "hp": 180,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Basic",
+   "suffix": "V",
+   "attacks": [
+    {
+     "cost": [
+      "Psychic"
+     ],
+     "name": "あやしいこくいん",
+     "effect": "相手のバトルポケモンをこんらんにする。",
+     "damage": 30
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ビクトリーシンボル",
+     "effect": "このワザを使ったとき、自分のサイドの残り枚数が1枚なら、この対戦は自分の勝ちになる。"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "×2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "－30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12",
+    "name": "パラダイムトリガー"
+   }
+  },
+  {
+   "id": "S12-103",
+   "localId": "103",
+   "name": "アンノーンV",
+   "category": "Pokemon",
+   "hp": 180,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Basic",
+   "suffix": "V",
+   "attacks": [
+    {
+     "cost": [
+      "Psychic"
+     ],
+     "name": "あやしいこくいん",
+     "effect": "相手のバトルポケモンをこんらんにする。",
+     "damage": 30
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ビクトリーシンボル",
+     "effect": "このワザを使ったとき、自分のサイドの残り枚数が1枚なら、この対戦は自分の勝ちになる。"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "×2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "－30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12",
+    "name": "パラダイムトリガー"
+   }
+  },
+  {
+   "id": "S12-104",
+   "localId": "104",
+   "name": "ヒスイ ウインディV",
+   "category": "Pokemon",
+   "hp": 230,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Basic",
+   "suffix": "V",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "ししふんじん",
+     "effect": "自分の番に何回でも使える。自分の場のポケモンについているエネルギーを1個選び、このポケモンにつけ替える。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ロックバレット",
+     "effect": "このポケモンについているエネルギーの数×30ダメージ追加。",
+     "damage": "90＋"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "×2"
+    }
+   ],
+   "retreat": 3,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12",
+    "name": "パラダイムトリガー"
+   }
+  },
+  {
+   "id": "S12-105",
+   "localId": "105",
+   "name": "スカタンクV",
+   "category": "Pokemon",
+   "hp": 210,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "Basic",
+   "suffix": "V",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "おいうちボム",
+     "effect": "相手のベンチポケモン1匹に、30ダメージ。前の相手の番に、そのポケモンがバトル場からにげていたなら、このワザのダメージは「120」になる。［ベンチは弱点・抵抗力を計算しない。］"
+    },
+    {
+     "cost": [
+      "Darkness",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ぜっきょうポイズン",
+     "effect": "相手のバトルポケモンをどくとこんらんにする。",
+     "damage": 90
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "×2"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12",
+    "name": "パラダイムトリガー"
+   }
+  },
+  {
+   "id": "S12-106",
+   "localId": "106",
+   "name": "スカタンクV",
+   "category": "Pokemon",
+   "hp": 210,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "Basic",
+   "suffix": "V",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "おいうちボム",
+     "effect": "相手のベンチポケモン1匹に、30ダメージ。前の相手の番に、そのポケモンがバトル場からにげていたなら、このワザのダメージは「120」になる。［ベンチは弱点・抵抗力を計算しない。］"
+    },
+    {
+     "cost": [
+      "Darkness",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ぜっきょうポイズン",
+     "effect": "相手のバトルポケモンをどくとこんらんにする。",
+     "damage": 90
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "×2"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12",
+    "name": "パラダイムトリガー"
+   }
+  },
+  {
+   "id": "S12-107",
+   "localId": "107",
+   "name": "レジドラゴV",
+   "category": "Pokemon",
+   "hp": 220,
+   "types": [
+    "Dragon"
+   ],
+   "stage": "Basic",
+   "suffix": "V",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "てんのさけび",
+     "effect": "自分の山札を上から3枚トラッシュし、その中にあるエネルギーをすべて、このポケモンにつける。"
+    },
+    {
+     "cost": [
+      "Grass",
+      "Grass",
+      "Fire"
+     ],
+     "name": "ドラゴンレーザー",
+     "effect": "相手のベンチポケモン1匹にも、30ダメージ。［ベンチは弱点・抵抗力を計算しない。］",
+     "damage": 130
+    }
+   ],
+   "retreat": 3,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12",
+    "name": "パラダイムトリガー"
+   }
+  },
+  {
+   "id": "S12-108",
+   "localId": "108",
+   "name": "レジドラゴV",
+   "category": "Pokemon",
+   "hp": 220,
+   "types": [
+    "Dragon"
+   ],
+   "stage": "Basic",
+   "suffix": "V",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "てんのさけび",
+     "effect": "自分の山札を上から3枚トラッシュし、その中にあるエネルギーをすべて、このポケモンにつける。"
+    },
+    {
+     "cost": [
+      "Grass",
+      "Grass",
+      "Fire"
+     ],
+     "name": "ドラゴンレーザー",
+     "effect": "相手のベンチポケモン1匹にも、30ダメージ。［ベンチは弱点・抵抗力を計算しない。］",
+     "damage": 130
+    }
+   ],
+   "retreat": 3,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12",
+    "name": "パラダイムトリガー"
+   }
+  },
+  {
+   "id": "S12-109",
+   "localId": "109",
+   "name": "ルギアV",
+   "category": "Pokemon",
+   "hp": 220,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Basic",
+   "suffix": "V",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "かぜよみ",
+     "effect": "自分の手札を1枚トラッシュする。その後、自分の山札を3枚引く。"
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "エアロダイブ",
+     "effect": "のぞむなら、場に出ているスタジアムをトラッシュする。",
+     "damage": 130
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "×2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "－30"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12",
+    "name": "パラダイムトリガー"
+   }
+  },
+  {
+   "id": "S12-110",
+   "localId": "110",
+   "name": "ルギアV",
+   "category": "Pokemon",
+   "hp": 220,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Basic",
+   "suffix": "V",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "かぜよみ",
+     "effect": "自分の手札を1枚トラッシュする。その後、自分の山札を3枚引く。"
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "エアロダイブ",
+     "effect": "のぞむなら、場に出ているスタジアムをトラッシュする。",
+     "damage": 130
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "×2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "－30"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S12",
+    "name": "パラダイムトリガー"
+   }
+  },
+  {
+   "id": "S12-111",
+   "localId": "111",
+   "name": "さぎょういん",
+   "category": "Trainer",
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分の山札を3枚引く。場に出ているスタジアムをトラッシュする。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S12",
+    "name": "パラダイムトリガー"
+   }
+  },
+  {
+   "id": "S12-112",
+   "localId": "112",
+   "name": "ジンダイ",
+   "category": "Trainer",
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "このカードは、自分の手札がこのカード1枚だけのときにしか使えない。\n\nおたがいのベンチポケモンの数ぶん、自分の山札を引く。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S12",
+    "name": "パラダイムトリガー"
+   }
+  },
+  {
+   "id": "S12-113",
+   "localId": "113",
+   "name": "スズナ",
+   "category": "Trainer",
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分の山札を上から7枚見て、その中からポケモンとエネルギーを好きなだけ選び、相手に見せて、手札に加える。残りのカードは山札にもどして切る。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S12",
+    "name": "パラダイムトリガー"
+   }
+  },
+  {
+   "id": "S12-114",
+   "localId": "114",
+   "name": "ワタル",
+   "category": "Trainer",
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分の山札からポケモンを3枚まで選び、相手に見せて、手札に加える。そして山札を切る。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S12",
+    "name": "パラダイムトリガー"
+   }
+  }
+ ]
+}

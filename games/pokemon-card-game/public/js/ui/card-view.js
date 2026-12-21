@@ -7,6 +7,7 @@ import { getCard, TYPE_NAMES, TRAINER_TYPE_NAMES, RULE_TEXTS } from '../card-dat
 import { CONDITION_NAMES } from '../game.js';
 import { MOTIF_ICONS, POKEMON_MOTIFS } from './motifs.js';
 import { TRAINER_ICONS_BY_MOTIF, TRAINER_MOTIFS } from './trainer-motifs.js';
+import { withOfficialArt } from './official-art.js';
 
 // トレーナーズの絵：役割ごとの図柄（trainer-motifs.js）。割り当てがなければ、種類の記号
 const trainerArt = card => TRAINER_ICONS_BY_MOTIF[TRAINER_MOTIFS[card.name]] ?? TRAINER_ICONS[card.trainerType];
@@ -33,6 +34,10 @@ const TRAINER_ICONS = {
 };
 
 const STAGE_NAMES = ['たね', '1進化', '2進化'];
+// V 系・かがやくは、カードの角に「V」「VMAX」「VSTAR」「かがやく」の印を出す
+const RULE_STAGE_NAMES = { v: 'V', vmax: 'VMAX', vstar: 'VSTAR', radiant: 'かがやく' };
+const stageLabel = card => RULE_STAGE_NAMES[card.rule] ?? STAGE_NAMES[card.stage];
+const vstarTag = thing => (thing.vstarPower ? '<span class="tag tag-vstar">VSTARパワー</span>' : '');
 
 export function emblemSvg(type, className = 'emblem') {
     return `<svg class="${className}" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">${EMBLEMS[type] ?? EMBLEMS.colorless}</svg>`;
@@ -44,6 +49,9 @@ export function pokemonArt(card, className = 'emblem') {
     if (!icon) return emblemSvg(card.type, className);
     return `<svg class="${className} motif" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">${icon}</svg>`;
 }
+
+// カードの面の絵：公式サイトの画像へのリンク（official-art.js）。対応がなければ、読み込めなければ、pokemonArt の図柄
+const pokemonPicture = card => withOfficialArt(card, pokemonArt(card));
 
 export function energyDot(type) {
     return `<span class="energy type-${type}" title="${TYPE_NAMES[type]}">${emblemSvg(type)}</span>`;
@@ -123,8 +131,8 @@ export function cardFace(id) {
     const card = getCard(id);
     if (card.kind === 'pokemon') {
         return `<div class="card card-pokemon type-${card.type}" data-card="${id}">
-            <div class="card-head"><span class="card-stage">${STAGE_NAMES[card.stage]}</span><span class="card-hp">${card.hp}</span></div>
-            <div class="card-art">${pokemonArt(card)}${movesHtml(card)}</div>
+            <div class="card-head"><span class="card-stage">${stageLabel(card)}</span><span class="card-hp">${card.hp}</span></div>
+            <div class="card-art">${pokemonPicture(card)}${movesHtml(card)}</div>
             <div class="card-name">${escape(card.name)}</div>
         </div>`;
     }
@@ -174,7 +182,7 @@ export function pokemonTile(pokemon, { active = false } = {}) {
     const energies = pokemon.energies.map(id => attachedEnergyDot(getCard(id))).join('');
     return `<div class="mon type-${card.type} ${active ? 'mon-active' : ''} ${pokemon.faceDown ? 'mon-facedown' : ''}" data-pokemon="${pokemon.id}">
         <div class="mon-head"><span class="mon-name">${escape(card.name)}</span><span class="mon-hp-num ${hpClass}">${remaining}</span></div>
-        <div class="mon-art">${pokemonArt(card)}${movesHtml(card)}</div>
+        <div class="mon-art">${pokemonPicture(card)}${movesHtml(card)}</div>
         <div class="mon-energies">${energies}</div>
         ${effectTexts(pokemon).length ? `<span class="mon-effect" title="${escape(effectTexts(pokemon).join('・'))}">!</span>` : ''}
         ${[pokemon.tool, pokemon.tool2].filter(Boolean).map((tool, index) => `<span class="mon-tool ${index ? 'mon-tool-2' : ''}" title="${escape(getCard(tool).name)}"><svg viewBox="0 0 24 24" fill="currentColor">${TRAINER_ICONS.tool}</svg></span>`).join('')}
@@ -197,7 +205,7 @@ export function cardDetail(id, pokemon = null) {
     const card = getCard(id);
     if (card.kind === 'pokemon') {
         const parts = [];
-        const sub = [STAGE_NAMES[card.stage], card.evolvesFrom ? `${escape(card.evolvesFrom)}から進化` : null, printLabel(card)].filter(Boolean).join(' ・ ');
+        const sub = [STAGE_NAMES[card.stage], RULE_STAGE_NAMES[card.rule] ? `ポケモン${RULE_STAGE_NAMES[card.rule]}` : null, card.evolvesFrom ? `${escape(card.evolvesFrom)}から進化` : null, printLabel(card)].filter(Boolean).join(' ・ ');
         parts.push(`<div class="detail-head type-${card.type}">${pokemonArt(card)}<div><div class="detail-name">${escape(card.name)}${regulationMark(card)}</div><div class="detail-sub">${sub}</div></div><div class="detail-hp">HP<b>${pokemon ? `${Math.max(0, pokemon.hp - pokemon.damage)}/${pokemon.hp}` : card.hp}</b></div></div>`);
         // 弱点・抵抗力・にげると、ついているエネルギー・特殊状態は、ワザより先に出す（説明が長くても、にげるコストなどが隠れないように）
         const weak = card.weakness ? `${energyDot(card.weakness)}×2` : 'なし';
@@ -213,12 +221,12 @@ export function cardDetail(id, pokemon = null) {
         if (card.rule) parts.push(`<div class="detail-rule">${RULE_TEXTS[card.rule]}</div>`);
         if (card.tera) parts.push('<div class="detail-rule">テラスタル：このポケモンがベンチにいるかぎり、ワザのダメージを受けない。</div>');
         if (card.ability) {
-            parts.push(`<div class="detail-block" data-ability><div class="detail-title"><span class="tag tag-ability">特性</span>${escape(card.ability.name)}</div><p>${cardText(card.ability.text)}</p></div>`);
+            parts.push(`<div class="detail-block" data-ability><div class="detail-title"><span class="tag tag-ability">特性</span>${vstarTag(card.ability)}${escape(card.ability.name)}</div><p>${cardText(card.ability.text)}</p></div>`);
         }
         // カードのワザのあとに、どうぐ・特性などで使えるワザ（場のポケモンの extraAttacks）を続ける
         [...card.attacks, ...(pokemon?.extraAttacks ?? [])].forEach((attack, index) => {
             const extra = index >= card.attacks.length ? '<span class="tag tag-ability">ほかのカードのワザ</span>' : '';
-            parts.push(`<div class="detail-block" data-attack="${index}"><div class="detail-title">${costDots(attack.cost)}<span class="attack-name">${escape(attack.name)}</span><span class="attack-damage">${damageLabel(attack.damageText)}</span>${extra}</div>${attack.text ? `<p>${cardText(attack.text)}</p>` : ''}</div>`);
+            parts.push(`<div class="detail-block" data-attack="${index}"><div class="detail-title">${costDots(attack.cost)}${vstarTag(attack)}<span class="attack-name">${escape(attack.name)}</span><span class="attack-damage">${damageLabel(attack.damageText)}</span>${extra}</div>${attack.text ? `<p>${cardText(attack.text)}</p>` : ''}</div>`);
         });
         if (pokemon) {
             const extras = [];

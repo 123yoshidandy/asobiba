@@ -383,6 +383,28 @@ button { font: inherit; color: inherit; }
 .pool-tabs .segment-item { padding: 5px 10px; font-size: 13px; }
 .pool-search { max-width: none; height: 30px; padding: 0 8px; font-size: 13px; border-radius: 8px; }
 .pool-search { flex: 1 1 80px; min-width: 64px; }
+.deck-extra { flex: none; white-space: nowrap; }
+.deck-extra.on { background: var(--accent); color: #fff; }
+.badge-extra { background: rgba(245, 197, 66, 0.25); color: var(--gold); }
+/* エクストラのカード（マーク E〜G）の印は、絵の右上に */
+.pool-extra {
+    position: absolute;
+    top: 3%;
+    right: 4%;
+    z-index: 2;
+    min-width: 16px;
+    height: 16px;
+    padding: 0 3px;
+    border-radius: 3px;
+    background: #f4f0e6;
+    color: #1d1d1d;
+    font-size: 11px;
+    font-weight: 800;
+    line-height: 16px;
+    text-align: center;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+    pointer-events: none;
+}
 /* iOS は 16px 未満の入力欄にフォーカスすると拡大するので、タッチの端末では 16px にする */
 @media (pointer: coarse) { .text-input { font-size: 16px; } }
 /* しぼりこみ：項目ごとのプルダウン（タイプ・進化・HP など）。入りきらなければ横にスクロール */
@@ -1617,6 +1639,8 @@ dialog button:focus { outline: none; }
 .deck-tools { padding: 8px 0 2px; text-align: center; }
 
 /* オンラインで接続が切れているプレイヤー */
+.info-vstar { margin-left: 6px; padding: 0 5px; border-radius: 6px; background: #b8860b; color: #fff; font-size: 10px; font-weight: 700; }
+.tag-vstar { background: #b8860b; color: #fff; }
 .info-offline { margin-left: 6px; padding: 0 5px; border-radius: 6px; background: #8a3b32; color: #fff; font-size: 10px; font-weight: 700; }
 
 /* ===== 両側の列の、手札の数と山札・トラッシュの山 ===== */
@@ -1650,3 +1674,31 @@ dialog button:focus { outline: none; }
 
 /* タイトル画面の要望・不具合。一覧に戻る（.portal-link）の隣の角に置く */
 .portal-link + .feedback-link { position: fixed; top: 1px; left: calc(calc(2px + var(--safe-l)) + 48px); }
+
+/* 公式サイトの画像へのリンクで出すポケモンの絵（ui/official-art.js）。カード全体の画像から、イラストの枠だけを切り出して敷く。
+   読み込めなかったときは img を外して、後ろの自作の図柄に戻る */
+.official-art {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-view-box: inset(10.3% 8.2% 53.3% 8.2%);
+    pointer-events: none;
+    user-select: none;
+    -webkit-user-drag: none;
+}
+.card-art:has(.official-art) .emblem,
+.mon-art:has(.official-art) .emblem { visibility: hidden; }
+
+/* タイトル画面の権利の表記 */
+.title-legal {
+    max-width: 34em;
+    margin: 14px auto 0;
+    padding: 0 12px;
+    font-size: 10px;
+    line-height: 1.5;
+    text-align: center;
+    color: var(--muted, rgba(255, 255, 255, 0.55));
+}
+.title-legal a { color: inherit; }

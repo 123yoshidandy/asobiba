@@ -1,10 +1,12 @@
 /**
  * 作ったデッキの保存（localStorage）
  * 構築済みデッキ（decks.js）と同じ { id, name, cards } の形で、いくつでも保存できる
+ * エクストラのデッキだけ、format: 'extra' を持つ（持たないデッキは standard。前の版で保存したデッキはそのまま使える）
  */
 
 import { DECKS } from './decks.js';
 import { CARDS, resolveCardId } from './card-data.js';
+import { normalizeFormat } from './regulation.js';
 
 const STORAGE_KEY = 'pokemon-card-game:decks';
 export const MAX_NAME_LENGTH = 16;
@@ -43,7 +45,8 @@ export function createDeckStore(storage = browserStorage()) {
             const deck = {
                 id: `custom-${Date.now().toString(36)}-${Math.floor(Math.random() * 1e6).toString(36)}`,
                 name: base ? copyName(base.name) : nextName(),
-                cards: base ? { ...base.cards } : {}
+                cards: base ? { ...base.cards } : {},
+                ...(base?.format === 'extra' ? { format: 'extra' } : {})
             };
             decks = [deck, ...decks];
             persist();
@@ -93,5 +96,5 @@ function clean(deck) {
         cards[id] = (cards[id] ?? 0) + count;
     });
     const name = String(deck.name).trim().slice(0, MAX_NAME_LENGTH) || 'デッキ';
-    return { id: deck.id, name, cards };
+    return { id: deck.id, name, cards, ...(normalizeFormat(deck.format) === 'extra' ? { format: 'extra' } : {}) };
 }

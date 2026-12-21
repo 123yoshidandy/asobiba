@@ -6,14 +6,14 @@
 import { CARDS, isBasicEnergy, resolveCardId } from './card-data.js';
 import { DECK_SIZE, MAX_COPIES, validateDeck } from './deck-rules.js';
 import { expandDeck } from './decks.js';
-import { isStandardLegal } from './regulation.js';
+import { isLegalIn, isStandardLegal, normalizeFormat } from './regulation.js';
 
-// デッキ構築で使えるカード（スタンダードで使えて、効果が動くものだけ）
+// デッキ構築で使えるカード（エクストラで使えて、効果が動くものだけ。スタンダードのデッキでは、そのうちスタンダードで使えるもの）
 // ポケモン（進化ラインごと）→ トレーナーズ（種類 → 名前）→ エネルギー の順
 const KIND_ORDER = { pokemon: 0, trainer: 1, energy: 2 };
 const TYPE_ORDER = ['grass', 'fire', 'water', 'lightning', 'psychic', 'fighting', 'darkness', 'metal', 'dragon', 'colorless'];
 const TRAINER_ORDER = ['supporter', 'item', 'tool', 'stadium'];
-const legalCards = Object.values(CARDS).filter(card => isStandardLegal(card) && card.supported);
+const legalCards = Object.values(CARDS).filter(card => isLegalIn(card, 'extra') && card.supported);
 
 // 進化ライン：進化元をたどった先（いちばん元のたねポケモン、または化石）の名前
 const EVOLVES_FROM = new Map();
@@ -31,7 +31,10 @@ function lineRoot(name) {
 }
 // ラインの並び順は、そのラインでいちばん進化の段階が低いカードのタイプ（イーブイのように、進化でタイプが変わっても1か所にまとめる）
 const LINE_TYPE = new Map();
-for (const card of legalCards.filter(item => item.kind === 'pokemon').sort((a, b) => a.stage - b.stage)) {
+// （並び順がエクストラのカードで動かないように、スタンダードのカードを先に見る）
+const byStage = (a, b) => a.stage - b.stage;
+const pokemonLegal = legalCards.filter(item => item.kind === 'pokemon');
+for (const card of [...pokemonLegal.filter(isStandardLegal).sort(byStage), ...pokemonLegal.filter(item => !isStandardLegal(item)).sort(byStage)]) {
     const root = lineRoot(card.name);
     if (!LINE_TYPE.has(root)) LINE_TYPE.set(root, TYPE_ORDER.indexOf(card.type));
 }
@@ -45,7 +48,7 @@ const orderKey = card => {
     if (card.kind === 'trainer') return [TRAINER_ORDER.indexOf(card.trainerType), '', 0];
     return [card.basic ? TYPE_ORDER.indexOf(card.energyType) : 99, '', 0];
 };
-export const CARD_POOL = legalCards
+const ORDERED_POOL = legalCards
     .sort((a, b) => {
         const [a1, a2, a3] = orderKey(a);
         const [b1, b2, b3] = orderKey(b);
@@ -53,7 +56,11 @@ export const CARD_POOL = legalCards
             || a.name.localeCompare(b.name, 'ja') || a.id.localeCompare(b.id);
     })
     .map(card => card.id);
-const POOL_INDEX = new Map(CARD_POOL.map((id, index) => [id, index]));
+// スタンダードのデッキで選べるカード。エクストラのデッキでは cardPool('extra')
+export const CARD_POOL = ORDERED_POOL.filter(id => isStandardLegal(CARDS[id]));
+const POOL_INDEX = new Map(ORDERED_POOL.map((id, index) => [id, index]));
+
+export const cardPool = format => (normalizeFormat(format) === 'extra' ? ORDERED_POOL : CARD_POOL);
 
 // カードの並び順（デッキ構築の一覧と同じ。手札もこの順に並べる）。一覧にないカードは種類の最後
 export function cardOrder(id) {
@@ -95,7 +102,7 @@ export function removeCard(deck, id) {
 export function deckProblem(deck) {
     const total = totalCount(deck);
     if (total < DECK_SIZE) return `あと${DECK_SIZE - total}枚`;
-    return validateDeck(expandDeck(deck));
+    return validateDeck(expandDeck(deck), deck.format);
 }
 
 // デッキに一番多い基本エネルギーのタイプ（CPU の相手のデッキを選ぶときに使う）
@@ -128,7 +135,7 @@ const nameKey = name => name.normalize('NFKC').replace(/\s+/g, '');
 function findCardId(name, print) {
     if (print && Object.hasOwn(CARDS, resolveCardId(print))) return resolveCardId(print);
     const key = nameKey(name);
-    return CARD_POOL.find(id => nameKey(CARDS[id].name) === key)
+    return ORDERED_POOL.find(id => nameKey(CARDS[id].name) === key)
         ?? Object.keys(CARDS).find(id => nameKey(CARDS[id].name) === key)
         ?? null;
 }

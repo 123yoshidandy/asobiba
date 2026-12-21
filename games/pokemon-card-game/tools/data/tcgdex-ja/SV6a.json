@@ -3944,6 +3944,24 @@
    }
   },
   {
+   "id": "SV6a-093",
+   "localId": "093",
+   "name": "大地の器",
+   "category": "Trainer",
+   "rarity": "Mega Hyper Rare",
+   "regulationMark": "G",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "このカードは、自分の手札を1枚トラッシュしなければ使えない。自分の山札から基本エネルギーを2枚まで選び、相手に見せて、手札に加える。そして山札を切る。",
+   "trainerType": "Item",
+   "set": {
+    "id": "SV6a",
+    "name": "ナイトワンダラー"
+   }
+  },
+  {
    "id": "SV6a-094",
    "localId": "094",
    "name": "力の砂時計",

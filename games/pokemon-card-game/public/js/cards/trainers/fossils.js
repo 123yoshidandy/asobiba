@@ -13,8 +13,11 @@ function isActive(game, pokemon) {
 }
 
 // 化石の決まり（にげられない・特殊状態にならない）と、場からトラッシュする特性。extra は、化石が持つ特性の名前・文・フック
-function fossil({ name = null, text = '', hooks = {} } = {}) {
-    const rule = '自分の番に、場に出ているこのカードをトラッシュできる（特性として使う）。このカードは、特殊状態にならず、にげられない。';
+// immune：false なら、特殊状態にはなる（なぞの化石：「このカードは、にげられない。」だけ）
+export function fossil({ name = null, text = '', hooks = {}, immune = true } = {}) {
+    const rule = immune
+        ? '自分の番に、場に出ているこのカードをトラッシュできる（特性として使う）。このカードは、特殊状態にならず、にげられない。'
+        : '自分の番に、場に出ているこのカードをトラッシュしてよい（特性として使う）。このカードは、にげられない。';
     return {
         playAsPokemon: true,
         canPlay: (game, player) => player.bench.length < game.benchLimit(player),
@@ -36,7 +39,7 @@ function fossil({ name = null, text = '', hooks = {} } = {}) {
                 },
                 cpuWants: () => false,
                 hooks: {
-                    conditionImmune: (game, source, pokemon) => pokemon === source.pokemon,
+                    ...(immune ? { conditionImmune: (game, source, pokemon) => pokemon === source.pokemon } : {}),
                     blockRetreat: (game, source, player, pokemon) => pokemon === source.pokemon,
                     ...hooks
                 }

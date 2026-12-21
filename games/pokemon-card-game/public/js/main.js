@@ -259,7 +259,7 @@ const online = new NetplayLobby({
     minPlayers: 2,
     maxPlayers: 2,
     onStart: controller => {
-        attachOnlineExtras(controller, { getDeck: () => expandDeck(selectedDeck()) });
+        attachOnlineExtras(controller, { getDeck: () => expandDeck(selectedDeck()), getFormat: () => selectedDeck().format });
         // 新しい対戦なら画面を作り直す（再接続で同じ対戦に戻ったときは描き直すだけ）
         const lobbyMatchId = controller.lobby?.matchId;
         setScene('game');

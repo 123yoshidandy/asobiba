@@ -1,0 +1,3718 @@
+{
+ "id": "S10D",
+ "name": "タイムゲイザー",
+ "releaseDate": "2022-04-08",
+ "total": 88,
+ "cards": [
+  {
+   "id": "S10D-001",
+   "localId": "001",
+   "name": "ヤンヤンマ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 60,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Grass"
+     ],
+     "name": "スピードひこう",
+     "damage": 20
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "×2"
+    }
+   ],
+   "retreat": 0,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10D",
+    "name": "タイムゲイザー"
+   }
+  },
+  {
+   "id": "S10D-002",
+   "localId": "002",
+   "name": "メガヤンマ",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 120,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "ヤンヤンマ",
+   "attacks": [
+    {
+     "cost": [
+      "Grass"
+     ],
+     "name": "するどいはね",
+     "damage": 30
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ワイドウイング",
+     "effect": "自分の手札の枚数が、相手の手札の枚数より多いなら、80ダメージ追加。",
+     "damage": "40+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "×2"
+    }
+   ],
+   "retreat": 0,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10D",
+    "name": "タイムゲイザー"
+   }
+  },
+  {
+   "id": "S10D-003",
+   "localId": "003",
+   "name": "リーフィア",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 110,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "イーブイ",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "エナジーガーデン",
+     "effect": "自分の山札から、それぞれちがうタイプの基本エネルギーを3枚まで選び、自分のポケモンに好きなようにつける。そして山札を切る。"
+    },
+    {
+     "cost": [
+      "Grass",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "はっぱサイクロン",
+     "effect": "次の自分の番、このポケモンはワザが使えない。",
+     "damage": 120
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "×2"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10D",
+    "name": "タイムゲイザー"
+   }
+  },
+  {
+   "id": "S10D-004",
+   "localId": "004",
+   "name": "シェイミ",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 70,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "はればれギフト",
+     "effect": "このワザは、後攻プレイヤーの最初の番にだけ使える。自分の山札から好きなカードを3枚まで選び、手札に加える。そして山札を切る。"
+    },
+    {
+     "cost": [
+      "Grass"
+     ],
+     "name": "はねまわる",
+     "damage": 30
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10D",
+    "name": "タイムゲイザー"
+   }
+  },
+  {
+   "id": "S10D-005",
+   "localId": "005",
+   "name": "チュリネ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 50,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Grass"
+     ],
+     "name": "スピンターン",
+     "effect": "このポケモンをベンチポケモンと入れ替える。",
+     "damage": 10
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10D",
+    "name": "タイムゲイザー"
+   }
+  },
+  {
+   "id": "S10D-006",
+   "localId": "006",
+   "name": "ヒスイ ドレディア",
+   "category": "Pokemon",
+   "rarity": "Rare",
+   "hp": 110,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "チュリネ",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "たつまきルッツ",
+     "effect": "相手のポケモン全員に、それぞれ20ダメージ。このポケモンをベンチポケモンと入れ替える。［ベンチは弱点・抵抗力を計算しない。］"
+    },
+    {
+     "cost": [
+      "Grass",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "リーフステップ",
+     "damage": 100
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10D",
+    "name": "タイムゲイザー"
+   }
+  },
+  {
+   "id": "S10D-007",
+   "localId": "007",
+   "name": "ヒスイ ドレディアV",
+   "category": "Pokemon",
+   "rarity": "Double rare",
+   "hp": 200,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Basic",
+   "suffix": "V",
+   "attacks": [
+    {
+     "cost": [],
+     "name": "まいおどる",
+     "effect": "自分の手札が6枚になるように、山札を引く。"
+    },
+    {
+     "cost": [
+      "Grass",
+      "Grass",
+      "Colorless"
+     ],
+     "name": "リーフステップ",
+     "damage": 130
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "×2"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10D",
+    "name": "タイムゲイザー"
+   }
+  },
+  {
+   "id": "S10D-008",
+   "localId": "008",
+   "name": "ヒスイ ドレディアVSTAR",
+   "category": "Pokemon",
+   "rarity": "Triple Rare",
+   "hp": 260,
+   "types": [
+    "Grass"
+   ],
+   "stage": "VSTAR",
+   "evolveFrom": "ヒスイ ドレディアV",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "スターパフューム",
+     "effect": "自分の番に使える。自分の山札から{G}ポケモンと{G}エネルギーを合計5枚まで選び、相手に見せて、手札に加える。そして山札を切る。［対戦中、自分はVSTARパワーを1回しか使えない。］"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Grass",
+      "Grass",
+      "Colorless"
+     ],
+     "name": "キャメルスピン",
+     "effect": "のぞむなら、このポケモンについているエネルギーを1個選び、手札にもどす。その場合、100ダメージ追加。",
+     "damage": "130+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10D",
+    "name": "タイムゲイザー"
+   }
+  },
+  {
+   "id": "S10D-009",
+   "localId": "009",
+   "name": "ヒノアラシ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 60,
+   "types": [
+    "Fire"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "エネチャージ",
+     "effect": "自分の山札から基本エネルギーを2枚まで選び、相手に見せて、手札に加える。そして山札を切る。"
+    },
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "ひだね",
+     "damage": 10
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Water",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10D",
+    "name": "タイムゲイザー"
+   }
+  },
+  {
+   "id": "S10D-010",
+   "localId": "010",
+   "name": "マグマラシ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 90,
+   "types": [
+    "Fire"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "ヒノアラシ",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "たいあたり",
+     "damage": 20
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ほのお",
+     "damage": 40
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Water",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10D",
+    "name": "タイムゲイザー"
+   }
+  },
+  {
+   "id": "S10D-011",
+   "localId": "011",
+   "name": "ニョロモ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 60,
+   "types": [
+    "Water"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Water"
+     ],
+     "name": "はねてかわす",
+     "effect": "コインを1回投げオモテなら、次の相手の番、このポケモンはワザのダメージや効果を受けない。",
+     "damage": 10
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10D",
+    "name": "タイムゲイザー"
+   }
+  },
+  {
+   "id": "S10D-012",
+   "localId": "012",
+   "name": "ニョロゾ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 90,
+   "types": [
+    "Water"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "ニョロモ",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "なぐる",
+     "damage": 30
+    },
+    {
+     "cost": [
+      "Water",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ダブルスマッシュ",
+     "effect": "コインを2回投げ、オモテの数×50ダメージ。",
+     "damage": "50×"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "×2"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10D",
+    "name": "タイムゲイザー"
+   }
+  },
+  {
+   "id": "S10D-013",
+   "localId": "013",
+   "name": "ニョロトノ",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 140,
+   "types": [
+    "Water"
+   ],
+   "stage": "Stage2",
+   "evolveFrom": "ニョロゾ",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "とのさまおんど",
+     "effect": "自分のベンチにそれぞれ、「ニョロモ」がいるなら60ダメージ追加、「ニョロゾ」がいるなら90ダメージ追加、「ニョロボン」がいるなら120ダメージ追加。",
+     "damage": "10+"
+    },
+    {
+     "cost": [
+      "Water",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ハイドロスプラッシュ",
+     "damage": 100
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "×2"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10D",
+    "name": "タイムゲイザー"
+   }
+  },
+  {
+   "id": "S10D-014",
+   "localId": "014",
+   "name": "マンタイン",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 110,
+   "types": [
+    "Water"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "きしにはこぶ",
+     "effect": "自分または相手のトラッシュからたねポケモンを1枚選び、持ち主のベンチに出す。"
+    },
+    {
+     "cost": [
+      "Water",
+      "Water",
+      "Colorless"
+     ],
+     "name": "アクアエッジ",
+     "damage": 100
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10D",
+    "name": "タイムゲイザー"
+   }
+  },
+  {
+   "id": "S10D-015",
+   "localId": "015",
+   "name": "ミジュマル",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 70,
+   "types": [
+    "Water"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "たたく",
+     "damage": 10
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10D",
+    "name": "タイムゲイザー"
+   }
+  },
+  {
+   "id": "S10D-016",
+   "localId": "016",
+   "name": "フタチマル",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 90,
+   "types": [
+    "Water"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "ミジュマル",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "シェルブレード",
+     "effect": "コインを1回投げオモテなら、20ダメージ追加。",
+     "damage": "20+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10D",
+    "name": "タイムゲイザー"
+   }
+  },
+  {
+   "id": "S10D-017",
+   "localId": "017",
+   "name": "コアルヒー",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 60,
+   "types": [
+    "Water"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Water"
+     ],
+     "name": "みずかけ",
+     "damage": 20
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "×2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10D",
+    "name": "タイムゲイザー"
+   }
+  },
+  {
+   "id": "S10D-018",
+   "localId": "018",
+   "name": "スワンナ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 120,
+   "types": [
+    "Water"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "コアルヒー",
+   "attacks": [
+    {
+     "cost": [
+      "Water"
+     ],
+     "name": "みずのはどう",
+     "effect": "相手のバトルポケモンをねむりにする。",
+     "damage": 20
+    },
+    {
+     "cost": [
+      "Water",
+      "Water",
+      "Colorless"
+     ],
+     "name": "エアスラッシュ",
+     "effect": "このポケモンについているエネルギーを1個選び、トラッシュする。",
+     "damage": 130
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "×2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10D",
+    "name": "タイムゲイザー"
+   }
+  },
+  {
+   "id": "S10D-019",
+   "localId": "019",
+   "name": "ラクライ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 60,
+   "types": [
+    "Lightning"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Lightning"
+     ],
+     "name": "エレキック",
+     "damage": 10
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "かみなりのキバ",
+     "effect": "コインを1回投げオモテなら、相手のバトルポケモンをマヒにする。",
+     "damage": 20
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10D",
+    "name": "タイムゲイザー"
+   }
+  },
+  {
+   "id": "S10D-020",
+   "localId": "020",
+   "name": "ライボルト",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 120,
+   "types": [
+    "Lightning"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "ラクライ",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "かみつく",
+     "damage": 50
+    },
+    {
+     "cost": [
+      "Lightning",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "アサルトレーザー",
+     "effect": "相手のバトルポケモンに「ポケモンのどうぐ」がついているなら、80ダメージ追加。",
+     "damage": "80+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10D",
+    "name": "タイムゲイザー"
+   }
+  },
+  {
+   "id": "S10D-021",
+   "localId": "021",
+   "name": "レントラーV",
+   "category": "Pokemon",
+   "rarity": "Double rare",
+   "hp": 210,
+   "types": [
+    "Lightning"
+   ],
+   "stage": "Basic",
+   "suffix": "V",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "スナイプファング",
+     "effect": "相手の手札を見て、その中からトレーナーズを1枚選び、トラッシュする。",
+     "damage": 30
+    },
+    {
+     "cost": [
+      "Lightning",
+      "Lightning",
+      "Colorless"
+     ],
+     "name": "ラジエートパルス",
+     "effect": "このポケモンについているエネルギーを2個トラッシュし、相手のバトルポケモンをマヒにする。",
+     "damage": 120
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10D",
+    "name": "タイムゲイザー"
+   }
+  },
+  {
+   "id": "S10D-022",
+   "localId": "022",
+   "name": "レジエレキ",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 130,
+   "types": [
+    "Lightning"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "でんじソナー",
+     "effect": "自分のトラッシュからトレーナーズを1枚選び、相手に見せて、手札に加える。"
+    },
+    {
+     "cost": [
+      "Lightning",
+      "Lightning",
+      "Colorless"
+     ],
+     "name": "ターゲットボルト",
+     "effect": "このポケモンについている{L}エネルギーを2個トラッシュし、相手のベンチポケモン1匹に、120ダメージ。［ベンチは弱点・抵抗力を計算しない。］"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "×2"
+    }
+   ],
+   "retreat": 3,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10D",
+    "name": "タイムゲイザー"
+   }
+  },
+  {
+   "id": "S10D-023",
+   "localId": "023",
+   "name": "ヒスイ バクフーン",
+   "category": "Pokemon",
+   "rarity": "Rare",
+   "hp": 150,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Stage2",
+   "evolveFrom": "マグマラシ",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "あやかしだま",
+     "effect": "自分の番に、自分の手札から{P}エネルギーを1枚トラッシュするなら、1回使える。相手のバトルポケモンをやけどとこんらんにする。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Psychic",
+      "Colorless"
+     ],
+     "name": "かげしばり",
+     "effect": "次の相手の番、このワザを受けたポケモンは、にげられない。",
+     "damage": 90
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "×2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10D",
+    "name": "タイムゲイザー"
+   }
+  },
+  {
+   "id": "S10D-024",
+   "localId": "024",
+   "name": "クチート",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 90,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "あまいわな",
+     "effect": "次の相手の番、このワザを受けたポケモンは、にげられない。次の自分の番、このワザを受けたポケモンが受けるワザのダメージは「+90」される。"
+    },
+    {
+     "cost": [
+      "Psychic",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "かみつく",
+     "damage": 90
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Metal",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10D",
+    "name": "タイムゲイザー"
+   }
+  },
+  {
+   "id": "S10D-025",
+   "localId": "025",
+   "name": "ジラーチV",
+   "category": "Pokemon",
+   "rarity": "Double rare",
+   "hp": 180,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Basic",
+   "suffix": "V",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "ねがいのかけはし",
+     "effect": "自分のたねポケモンの「ポケモンV」が、相手のポケモンからワザのダメージを受けてきぜつするたび、1回使える。きぜつしたポケモンについている基本エネルギーを1枚選び、自分の別のポケモンにつけ替える。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Psychic",
+      "Colorless"
+     ],
+     "name": "ヒプノストライク",
+     "effect": "おたがいのバトルポケモンを、それぞれねむりにする。",
+     "damage": 60
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "×2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10D",
+    "name": "タイムゲイザー"
+   }
+  },
+  {
+   "id": "S10D-026",
+   "localId": "026",
+   "name": "フワンテ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 60,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Psychic"
+     ],
+     "name": "トリプルスピン",
+     "effect": "コインを3回投げ、オモテの数×10ダメージ。",
+     "damage": "10×"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "×2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10D",
+    "name": "タイムゲイザー"
+   }
+  },
+  {
+   "id": "S10D-027",
+   "localId": "027",
+   "name": "フワライド",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 110,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "フワンテ",
+   "attacks": [
+    {
+     "cost": [
+      "Psychic"
+     ],
+     "name": "スプーキーバルーン",
+     "effect": "相手のベンチポケモン1匹に、ダメカンを2個のせる。",
+     "damage": 50
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "×2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10D",
+    "name": "タイムゲイザー"
+   }
+  },
+  {
+   "id": "S10D-028",
+   "localId": "028",
+   "name": "クレセリア",
+   "category": "Pokemon",
+   "rarity": "Rare",
+   "hp": 120,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Psychic"
+     ],
+     "name": "ムーンライトリバース",
+     "effect": "自分のポケモン全員にのっているダメカンをそれぞれ2個ずつ選び、相手のポケモン1匹にのせ替える。"
+    },
+    {
+     "cost": [
+      "Psychic",
+      "Psychic",
+      "Colorless"
+     ],
+     "name": "ルナブラスト",
+     "damage": 110
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "×2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10D",
+    "name": "タイムゲイザー"
+   }
+  },
+  {
+   "id": "S10D-029",
+   "localId": "029",
+   "name": "ヒスイ ガーディ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 80,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [],
+     "name": "ぼうぎょしせい",
+     "effect": "コインを1回投げオモテなら、次の相手の番、このポケモンはワザのダメージを受けない。"
+    },
+    {
+     "cost": [
+      "Fighting",
+      "Colorless"
+     ],
+     "name": "かみつく",
+     "damage": 30
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "×2"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10D",
+    "name": "タイムゲイザー"
+   }
+  },
+  {
+   "id": "S10D-030",
+   "localId": "030",
+   "name": "ヒスイ ウインディ",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 150,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "ヒスイ ガーディ",
+   "attacks": [
+    {
+     "cost": [
+      "Fighting",
+      "Colorless"
+     ],
+     "name": "ロックスマッシュ",
+     "damage": 50
+    },
+    {
+     "cost": [
+      "Fighting",
+      "Fighting",
+      "Colorless"
+     ],
+     "name": "しゃくねつのつの",
+     "effect": "このポケモンに{R}エネルギーがついているなら、80ダメージ追加し、相手のバトルポケモンをやけどにする。",
+     "damage": "80+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "×2"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10D",
+    "name": "タイムゲイザー"
+   }
+  },
+  {
+   "id": "S10D-031",
+   "localId": "031",
+   "name": "ニョロボン",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 160,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Stage2",
+   "evolveFrom": "ニョロゾ",
+   "attacks": [
+    {
+     "cost": [
+      "Water"
+     ],
+     "name": "ぐるぐるパンチ",
+     "effect": "相手のバトルポケモンをこんらんにする。",
+     "damage": 60
+    },
+    {
+     "cost": [
+      "Water",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "スプラッシュループ",
+     "effect": "このポケモンについているエネルギーを2個選び、手札にもどす。",
+     "damage": 160
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Psychic",
+     "value": "×2"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10D",
+    "name": "タイムゲイザー"
+   }
+  },
+  {
+   "id": "S10D-032",
+   "localId": "032",
+   "name": "カイリキーV",
+   "category": "Pokemon",
+   "rarity": "Double rare",
+   "hp": 220,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Basic",
+   "suffix": "V",
+   "attacks": [
+    {
+     "cost": [
+      "Fighting",
+      "Colorless"
+     ],
+     "name": "リベンジバスター",
+     "effect": "自分のベンチポケモンにダメカンがのっているなら、50ダメージ追加。",
+     "damage": "50+"
+    },
+    {
+     "cost": [
+      "Fighting",
+      "Fighting",
+      "Colorless"
+     ],
+     "name": "ちきゅうなげ",
+     "damage": 140
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Psychic",
+     "value": "×2"
+    }
+   ],
+   "retreat": 3,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10D",
+    "name": "タイムゲイザー"
+   }
+  },
+  {
+   "id": "S10D-033",
+   "localId": "033",
+   "name": "カイリキーVMAX",
+   "category": "Pokemon",
+   "rarity": "Triple Rare",
+   "hp": 330,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "VMAX",
+   "evolveFrom": "カイリキーV",
+   "attacks": [
+    {
+     "cost": [
+      "Fighting",
+      "Colorless"
+     ],
+     "name": "リベンジバスター",
+     "effect": "自分のベンチポケモンにダメカンがのっているなら、140ダメージ追加。",
+     "damage": "80+"
+    },
+    {
+     "cost": [
+      "Fighting",
+      "Fighting",
+      "Colorless"
+     ],
+     "name": "キョダイシンゲキ",
+     "effect": "次の自分の番、このポケモンは「キョダイシンゲキ」が使えない。",
+     "damage": 240
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Psychic",
+     "value": "×2"
+    }
+   ],
+   "retreat": 3,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10D",
+    "name": "タイムゲイザー"
+   }
+  },
+  {
+   "id": "S10D-034",
+   "localId": "034",
+   "name": "ウソッキー",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 110,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "すたこらさっさ",
+     "effect": "このポケモンにダメカンがのっているなら、このポケモンのにげるためのエネルギーは、すべてなくなる。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Fighting",
+      "Fighting"
+     ],
+     "name": "すてみタックル",
+     "effect": "このポケモンにも30ダメージ。",
+     "damage": 90
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "×2"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10D",
+    "name": "タイムゲイザー"
+   }
+  },
+  {
+   "id": "S10D-035",
+   "localId": "035",
+   "name": "ズガイドス",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 90,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "なぞの化石",
+   "attacks": [
+    {
+     "cost": [
+      "Fighting"
+     ],
+     "name": "ぶつかる",
+     "damage": 20
+    },
+    {
+     "cost": [
+      "Fighting",
+      "Fighting"
+     ],
+     "name": "ストーンエッジ",
+     "effect": "コインを1回投げオモテなら、40ダメージ追加。",
+     "damage": "40+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "×2"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10D",
+    "name": "タイムゲイザー"
+   }
+  },
+  {
+   "id": "S10D-036",
+   "localId": "036",
+   "name": "ラムパルド",
+   "category": "Pokemon",
+   "rarity": "Rare",
+   "hp": 170,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Stage2",
+   "evolveFrom": "ズガイドス",
+   "attacks": [
+    {
+     "cost": [
+      "Fighting"
+     ],
+     "name": "とびだしヘッド",
+     "damage": 60
+    },
+    {
+     "cost": [
+      "Fighting",
+      "Fighting"
+     ],
+     "name": "ジュラシックハンマー",
+     "effect": "相手の手札が3枚以下なら、このワザは失敗。",
+     "damage": 240
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "×2"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10D",
+    "name": "タイムゲイザー"
+   }
+  },
+  {
+   "id": "S10D-037",
+   "localId": "037",
+   "name": "コジョフー",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 60,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Fighting"
+     ],
+     "name": "チョップ",
+     "damage": 10
+    },
+    {
+     "cost": [
+      "Fighting",
+      "Colorless"
+     ],
+     "name": "かいてんげり",
+     "damage": 30
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Psychic",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10D",
+    "name": "タイムゲイザー"
+   }
+  },
+  {
+   "id": "S10D-038",
+   "localId": "038",
+   "name": "コジョンド",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 90,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "コジョフー",
+   "attacks": [
+    {
+     "cost": [
+      "Fighting"
+     ],
+     "name": "はたく",
+     "damage": 30
+    },
+    {
+     "cost": [
+      "Fighting",
+      "Colorless"
+     ],
+     "name": "ダブルスマッシュ",
+     "effect": "コインを2回投げ、オモテの数×70ダメージ。",
+     "damage": "70×"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Psychic",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10D",
+    "name": "タイムゲイザー"
+   }
+  },
+  {
+   "id": "S10D-039",
+   "localId": "039",
+   "name": "イトマル",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 50,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Darkness"
+     ],
+     "name": "どくばり",
+     "effect": "相手のバトルポケモンをどくにする。",
+     "damage": 10
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10D",
+    "name": "タイムゲイザー"
+   }
+  },
+  {
+   "id": "S10D-040",
+   "localId": "040",
+   "name": "アリアドス",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 90,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "イトマル",
+   "attacks": [
+    {
+     "cost": [
+      "Darkness"
+     ],
+     "name": "いとがらめ",
+     "effect": "相手のバトルポケモンのにげるためのエネルギーの数×30ダメージ追加。",
+     "damage": "10+"
+    },
+    {
+     "cost": [
+      "Darkness",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "どくのキバ",
+     "effect": "相手のバトルポケモンをどくにする。",
+     "damage": 80
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10D",
+    "name": "タイムゲイザー"
+   }
+  },
+  {
+   "id": "S10D-041",
+   "localId": "041",
+   "name": "ヒスイ ダイケンキ",
+   "category": "Pokemon",
+   "rarity": "Rare",
+   "hp": 170,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "Stage2",
+   "evolveFrom": "フタチマル",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "わざしのかまえ",
+     "effect": "自分の番に、自分の手札を1枚トラッシュするなら、1回使える。自分の山札を3枚引く。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Darkness",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "やみのごくい",
+     "effect": "自分の場のポケモンについているエネルギーの数×20ダメージ追加。",
+     "damage": "60+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "×2"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10D",
+    "name": "タイムゲイザー"
+   }
+  },
+  {
+   "id": "S10D-042",
+   "localId": "042",
+   "name": "クスネ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 60,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "うしろげり",
+     "damage": 10
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10D",
+    "name": "タイムゲイザー"
+   }
+  },
+  {
+   "id": "S10D-043",
+   "localId": "043",
+   "name": "フォクスライ",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 100,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "クスネ",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "けむにまく",
+     "effect": "相手のサイドの残り枚数が2枚以下なら、はたらく。このポケモンがいるかぎり、自分のベンチの「ポケモンV」全員は、相手が手札からサポートを出して使ったとき、その効果を受けない。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Darkness",
+      "Darkness",
+      "Colorless"
+     ],
+     "name": "するどいキバ",
+     "damage": 110
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10D",
+    "name": "タイムゲイザー"
+   }
+  },
+  {
+   "id": "S10D-044",
+   "localId": "044",
+   "name": "コイル",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 60,
+   "types": [
+    "Metal"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "マグネキャッチ",
+     "effect": "自分のトラッシュから{M}エネルギーを3枚まで選び、相手に見せて、山札にもどして切る。"
+    },
+    {
+     "cost": [
+      "Metal",
+      "Colorless"
+     ],
+     "name": "ボールアタック",
+     "damage": 30
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "×2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Grass",
+     "value": "-30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10D",
+    "name": "タイムゲイザー"
+   }
+  },
+  {
+   "id": "S10D-045",
+   "localId": "045",
+   "name": "レアコイル",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 90,
+   "types": [
+    "Metal"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "コイル",
+   "attacks": [
+    {
+     "cost": [
+      "Metal",
+      "Colorless"
+     ],
+     "name": "はねかえす",
+     "effect": "相手のバトルポケモンをベンチポケモンと入れ替える。［バトル場に出すポケモンは相手が選ぶ。］",
+     "damage": 50
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "×2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Grass",
+     "value": "-30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10D",
+    "name": "タイムゲイザー"
+   }
+  },
+  {
+   "id": "S10D-046",
+   "localId": "046",
+   "name": "ジバコイル",
+   "category": "Pokemon",
+   "rarity": "Rare",
+   "hp": 150,
+   "types": [
+    "Metal"
+   ],
+   "stage": "Stage2",
+   "evolveFrom": "レアコイル",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "ギガマグネット",
+     "effect": "自分の番に1回使える。自分の山札を上から6枚見て、その中から{M}エネルギーを好きなだけ選び、自分のポケモンに好きなようにつける。残りのカードは山札にもどして切る。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Metal",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "パワービーム",
+     "damage": 120
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "×2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Grass",
+     "value": "-30"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10D",
+    "name": "タイムゲイザー"
+   }
+  },
+  {
+   "id": "S10D-047",
+   "localId": "047",
+   "name": "レジスチル",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 130,
+   "types": [
+    "Metal"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "レジゲート",
+     "effect": "自分の山札からたねポケモンを1枚選び、ベンチに出す。そして山札を切る。"
+    },
+    {
+     "cost": [
+      "Metal",
+      "Metal",
+      "Colorless"
+     ],
+     "name": "ヘビーボンバー",
+     "effect": "相手のバトルポケモンのにげるためのエネルギーの数×50ダメージぶん、このワザのダメージは小さくなる。",
+     "damage": "220-"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "×2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Grass",
+     "value": "-30"
+    }
+   ],
+   "retreat": 3,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10D",
+    "name": "タイムゲイザー"
+   }
+  },
+  {
+   "id": "S10D-048",
+   "localId": "048",
+   "name": "オリジンディアルガV",
+   "category": "Pokemon",
+   "rarity": "Double rare",
+   "hp": 220,
+   "types": [
+    "Metal"
+   ],
+   "stage": "Basic",
+   "suffix": "V",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "メタルコーティング",
+     "effect": "自分のトラッシュから{M}エネルギーを2枚まで選び、このポケモンにつける。"
+    },
+    {
+     "cost": [
+      "Metal",
+      "Metal",
+      "Metal",
+      "Colorless"
+     ],
+     "name": "じかんだんぜつ",
+     "damage": 180
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "×2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Grass",
+     "value": "-30"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10D",
+    "name": "タイムゲイザー"
+   }
+  },
+  {
+   "id": "S10D-049",
+   "localId": "049",
+   "name": "オリジンディアルガVSTAR",
+   "category": "Pokemon",
+   "rarity": "Triple Rare",
+   "hp": 280,
+   "types": [
+    "Metal"
+   ],
+   "stage": "VSTAR",
+   "evolveFrom": "オリジンディアルガV",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "メタルブラスト",
+     "effect": "このポケモンについている{M}エネルギーの数×40ダメージ追加。",
+     "damage": "40+"
+    },
+    {
+     "cost": [
+      "Metal",
+      "Metal",
+      "Metal",
+      "Metal",
+      "Colorless"
+     ],
+     "name": "スタークロノス",
+     "effect": "この番が終わったら、もう1回自分の番を始める。［対戦中、自分はVSTARパワーを1回しか使えない。］",
+     "damage": 220
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "×2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Grass",
+     "value": "-30"
+    }
+   ],
+   "retreat": 3,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10D",
+    "name": "タイムゲイザー"
+   }
+  },
+  {
+   "id": "S10D-050",
+   "localId": "050",
+   "name": "コマタナ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 60,
+   "types": [
+    "Metal"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Metal"
+     ],
+     "name": "とつげき",
+     "effect": "このポケモンにも10ダメージ。",
+     "damage": 30
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "×2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Grass",
+     "value": "-30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10D",
+    "name": "タイムゲイザー"
+   }
+  },
+  {
+   "id": "S10D-051",
+   "localId": "051",
+   "name": "キリキザン",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 120,
+   "types": [
+    "Metal"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "コマタナ",
+   "attacks": [
+    {
+     "cost": [
+      "Metal"
+     ],
+     "name": "しかえしぎり",
+     "effect": "自分のベンチの「コマタナ」全員にのっているダメカンの数×30ダメージ追加。",
+     "damage": "30+"
+    },
+    {
+     "cost": [
+      "Metal",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "スライスブレード",
+     "damage": 90
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "×2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Grass",
+     "value": "-30"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10D",
+    "name": "タイムゲイザー"
+   }
+  },
+  {
+   "id": "S10D-052",
+   "localId": "052",
+   "name": "イーブイ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 50,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "きょうめいしんか",
+     "effect": "自分の番に、自分の別の「イーブイ」が手札から出したポケモンに進化したなら、1回使える。このポケモンから進化するカードを、自分の山札から1枚選び、このポケモンにのせて進化させる。そして山札を切る。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "たいあたり",
+     "damage": 20
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10D",
+    "name": "タイムゲイザー"
+   }
+  },
+  {
+   "id": "S10D-053",
+   "localId": "053",
+   "name": "ペラップ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 70,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "もってくる",
+     "effect": "自分の山札を1枚引く。"
+    },
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "まくしたてる",
+     "effect": "次の相手の番、このワザを受けたポケモンは、にげられない。",
+     "damage": 30
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "×2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10D",
+    "name": "タイムゲイザー"
+   }
+  },
+  {
+   "id": "S10D-054",
+   "localId": "054",
+   "name": "レジギガス",
+   "category": "Pokemon",
+   "rarity": "Rare",
+   "hp": 150,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "こだいのえいち",
+     "effect": "自分の場に「レジロック」「レジアイス」「レジスチル」「レジエレキ」「レジドラゴ」がいるなら、自分の番に1回使える。自分のトラッシュからエネルギーを3枚まで選び、自分のポケモン1匹につける。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ギガントブレイク",
+     "effect": "相手のバトルポケモンが「ポケモンVMAX」なら、150ダメージ追加。",
+     "damage": "150+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "×2"
+    }
+   ],
+   "retreat": 4,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10D",
+    "name": "タイムゲイザー"
+   }
+  },
+  {
+   "id": "S10D-055",
+   "localId": "055",
+   "name": "ワシボン",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 70,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "かぎづめ",
+     "effect": "コインを1回投げウラなら、このワザは失敗。",
+     "damage": 30
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "×2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10D",
+    "name": "タイムゲイザー"
+   }
+  },
+  {
+   "id": "S10D-056",
+   "localId": "056",
+   "name": "ヒスイ ウォーグル",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 130,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "ワシボン",
+   "attacks": [
+    {
+     "cost": [],
+     "name": "サイコウェーブ",
+     "effect": "相手のバトルポケモンについているエネルギーの数×30ダメージ。",
+     "damage": "30×"
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "スラッシュダウン",
+     "effect": "次の自分の番、このポケモンは「スラッシュダウン」が使えない。",
+     "damage": 120
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "×2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10D",
+    "name": "タイムゲイザー"
+   }
+  },
+  {
+   "id": "S10D-057",
+   "localId": "057",
+   "name": "ホシガリス",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 60,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "かじる",
+     "damage": 20
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10D",
+    "name": "タイムゲイザー"
+   }
+  },
+  {
+   "id": "S10D-058",
+   "localId": "058",
+   "name": "ヨクバリス",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 130,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "ホシガリス",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "もってくる",
+     "effect": "自分の山札を2枚引く。"
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ぶちまける",
+     "effect": "自分の手札をすべてトラッシュし、トラッシュした枚数が5枚以上なら、150ダメージ追加。",
+     "damage": "60+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "×2"
+    }
+   ],
+   "retreat": 3,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10D",
+    "name": "タイムゲイザー"
+   }
+  },
+  {
+   "id": "S10D-059",
+   "localId": "059",
+   "name": "アヤシシV",
+   "category": "Pokemon",
+   "rarity": "Double rare",
+   "hp": 220,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Basic",
+   "suffix": "V",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "フロンティアロード",
+     "effect": "自分の番に、このポケモンがベンチからバトル場に出たとき、1回使える。自分の場のポケモンについているエネルギーを好きなだけ選び、このポケモンにつけ替える。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "バリアーラッシュ",
+     "effect": "このポケモンについているエネルギーの数×40ダメージ。",
+     "damage": "40×"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "×2"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10D",
+    "name": "タイムゲイザー"
+   }
+  },
+  {
+   "id": "S10D-060",
+   "localId": "060",
+   "name": "いれかえカート",
+   "category": "Trainer",
+   "rarity": "Uncommon",
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分のバトル場のたねポケモンをベンチポケモンと入れ替える。その後、ベンチに入れ替えたポケモンのHPを「30」回復する。",
+   "trainerType": "Item",
+   "set": {
+    "id": "S10D",
+    "name": "タイムゲイザー"
+   }
+  },
+  {
+   "id": "S10D-061",
+   "localId": "061",
+   "name": "トレッキングシューズ",
+   "category": "Trainer",
+   "rarity": "Uncommon",
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分の山札を上から1枚見て、そのカードを手札に加える。または、そのカードをトラッシュし、自分の山札を1枚引く。",
+   "trainerType": "Item",
+   "set": {
+    "id": "S10D",
+    "name": "タイムゲイザー"
+   }
+  },
+  {
+   "id": "S10D-062",
+   "localId": "062",
+   "name": "なぞの化石",
+   "category": "Trainer",
+   "rarity": "Common",
+   "hp": 60,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "このカードは、HP60の{C}タイプのたねポケモンとして、場に出すことができる。自分の番の中でなら、場に出ているこのカードをトラッシュしてよい。このカードは、にげられない。",
+   "trainerType": "Item",
+   "set": {
+    "id": "S10D",
+    "name": "タイムゲイザー"
+   }
+  },
+  {
+   "id": "S10D-063",
+   "localId": "063",
+   "name": "フェザーボール",
+   "category": "Trainer",
+   "rarity": "Uncommon",
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分の山札から、にげるためのエネルギーがないポケモンを1枚選び、相手に見せて、手札に加える。そして山札を切る。",
+   "trainerType": "Item",
+   "set": {
+    "id": "S10D",
+    "name": "タイムゲイザー"
+   }
+  },
+  {
+   "id": "S10D-064",
+   "localId": "064",
+   "name": "セキ",
+   "category": "Trainer",
+   "rarity": "Rare",
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "このカードは、自分の手札から{M}エネルギーを2枚トラッシュしなければ使えない。自分の山札から好きなカードを2枚まで選び、手札に加える。そして山札を切る。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S10D",
+    "name": "タイムゲイザー"
+   }
+  },
+  {
+   "id": "S10D-065",
+   "localId": "065",
+   "name": "ナタネの活気",
+   "category": "Trainer",
+   "rarity": "Uncommon",
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分の山札を2枚引く。その後、自分の手札から{G}エネルギーを2枚まで選び、ベンチポケモン1匹につける。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S10D",
+    "name": "タイムゲイザー"
+   }
+  },
+  {
+   "id": "S10D-066",
+   "localId": "066",
+   "name": "ペリーラ",
+   "category": "Trainer",
+   "rarity": "Uncommon",
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分の手札が、相手の手札の枚数より1枚多くなるように、山札を引く。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S10D",
+    "name": "タイムゲイザー"
+   }
+  },
+  {
+   "id": "S10D-067",
+   "localId": "067",
+   "name": "大口の沼",
+   "category": "Trainer",
+   "rarity": "Uncommon",
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "おたがいのプレイヤーは、それぞれ、手札からたねポケモンをベンチに出すたび、そのポケモンにダメカンを2個のせる。",
+   "trainerType": "Stadium",
+   "set": {
+    "id": "S10D",
+    "name": "タイムゲイザー"
+   }
+  },
+  {
+   "id": "S10D-068",
+   "localId": "068",
+   "name": "ヒスイ ドレディアV",
+   "category": "Pokemon",
+   "rarity": "Ultra Rare",
+   "hp": 200,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Basic",
+   "suffix": "V",
+   "attacks": [
+    {
+     "cost": [],
+     "name": "まいおどる",
+     "effect": "自分の手札が6枚になるように、山札を引く。"
+    },
+    {
+     "cost": [
+      "Grass",
+      "Grass",
+      "Colorless"
+     ],
+     "name": "リーフステップ",
+     "damage": 130
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "×2"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10D",
+    "name": "タイムゲイザー"
+   }
+  },
+  {
+   "id": "S10D-069",
+   "localId": "069",
+   "name": "ヒスイ ドレディアV",
+   "category": "Pokemon",
+   "rarity": "Ultra Rare",
+   "hp": 200,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Basic",
+   "suffix": "V",
+   "attacks": [
+    {
+     "cost": [],
+     "name": "まいおどる",
+     "effect": "自分の手札が6枚になるように、山札を引く。"
+    },
+    {
+     "cost": [
+      "Grass",
+      "Grass",
+      "Colorless"
+     ],
+     "name": "リーフステップ",
+     "damage": 130
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "×2"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10D",
+    "name": "タイムゲイザー"
+   }
+  },
+  {
+   "id": "S10D-070",
+   "localId": "070",
+   "name": "レントラーV",
+   "category": "Pokemon",
+   "rarity": "Ultra Rare",
+   "hp": 210,
+   "types": [
+    "Lightning"
+   ],
+   "stage": "Basic",
+   "suffix": "V",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "スナイプファング",
+     "effect": "相手の手札を見て、その中からトレーナーズを1枚選び、トラッシュする。",
+     "damage": 30
+    },
+    {
+     "cost": [
+      "Lightning",
+      "Lightning",
+      "Colorless"
+     ],
+     "name": "ラジエートパルス",
+     "effect": "このポケモンについているエネルギーを2個トラッシュし、相手のバトルポケモンをマヒにする。",
+     "damage": 120
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10D",
+    "name": "タイムゲイザー"
+   }
+  },
+  {
+   "id": "S10D-071",
+   "localId": "071",
+   "name": "ジラーチV",
+   "category": "Pokemon",
+   "rarity": "Ultra Rare",
+   "hp": 180,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Basic",
+   "suffix": "V",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "ねがいのかけはし",
+     "effect": "自分のたねポケモンの「ポケモンV」が、相手のポケモンからワザのダメージを受けてきぜつするたび、1回使える。きぜつしたポケモンについている基本エネルギーを1枚選び、自分の別のポケモンにつけ替える。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Psychic",
+      "Colorless"
+     ],
+     "name": "ヒプノストライク",
+     "effect": "おたがいのバトルポケモンを、それぞれねむりにする。",
+     "damage": 60
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "×2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10D",
+    "name": "タイムゲイザー"
+   }
+  },
+  {
+   "id": "S10D-072",
+   "localId": "072",
+   "name": "カイリキーV",
+   "category": "Pokemon",
+   "rarity": "Ultra Rare",
+   "hp": 220,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Basic",
+   "suffix": "V",
+   "attacks": [
+    {
+     "cost": [
+      "Fighting",
+      "Colorless"
+     ],
+     "name": "リベンジバスター",
+     "effect": "自分のベンチポケモンにダメカンがのっているなら、50ダメージ追加。",
+     "damage": "50+"
+    },
+    {
+     "cost": [
+      "Fighting",
+      "Fighting",
+      "Colorless"
+     ],
+     "name": "ちきゅうなげ",
+     "damage": 140
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Psychic",
+     "value": "×2"
+    }
+   ],
+   "retreat": 3,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10D",
+    "name": "タイムゲイザー"
+   }
+  },
+  {
+   "id": "S10D-073",
+   "localId": "073",
+   "name": "カイリキーV",
+   "category": "Pokemon",
+   "rarity": "Ultra Rare",
+   "hp": 220,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Basic",
+   "suffix": "V",
+   "attacks": [
+    {
+     "cost": [
+      "Fighting",
+      "Colorless"
+     ],
+     "name": "リベンジバスター",
+     "effect": "自分のベンチポケモンにダメカンがのっているなら、50ダメージ追加。",
+     "damage": "50+"
+    },
+    {
+     "cost": [
+      "Fighting",
+      "Fighting",
+      "Colorless"
+     ],
+     "name": "ちきゅうなげ",
+     "damage": 140
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Psychic",
+     "value": "×2"
+    }
+   ],
+   "retreat": 3,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10D",
+    "name": "タイムゲイザー"
+   }
+  },
+  {
+   "id": "S10D-074",
+   "localId": "074",
+   "name": "オリジンディアルガV",
+   "category": "Pokemon",
+   "rarity": "Ultra Rare",
+   "hp": 220,
+   "types": [
+    "Metal"
+   ],
+   "stage": "Basic",
+   "suffix": "V",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "メタルコーティング",
+     "effect": "自分のトラッシュから{M}エネルギーを2枚まで選び、このポケモンにつける。"
+    },
+    {
+     "cost": [
+      "Metal",
+      "Metal",
+      "Metal",
+      "Colorless"
+     ],
+     "name": "じかんだんぜつ",
+     "damage": 180
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "×2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Grass",
+     "value": "-30"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10D",
+    "name": "タイムゲイザー"
+   }
+  },
+  {
+   "id": "S10D-075",
+   "localId": "075",
+   "name": "オリジンディアルガV",
+   "category": "Pokemon",
+   "rarity": "Ultra Rare",
+   "hp": 220,
+   "types": [
+    "Metal"
+   ],
+   "stage": "Basic",
+   "suffix": "V",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "メタルコーティング",
+     "effect": "自分のトラッシュから{M}エネルギーを2枚まで選び、このポケモンにつける。"
+    },
+    {
+     "cost": [
+      "Metal",
+      "Metal",
+      "Metal",
+      "Colorless"
+     ],
+     "name": "じかんだんぜつ",
+     "damage": 180
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "×2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Grass",
+     "value": "-30"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10D",
+    "name": "タイムゲイザー"
+   }
+  },
+  {
+   "id": "S10D-076",
+   "localId": "076",
+   "name": "アヤシシV",
+   "category": "Pokemon",
+   "rarity": "Ultra Rare",
+   "hp": 220,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Basic",
+   "suffix": "V",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "フロンティアロード",
+     "effect": "自分の番に、このポケモンがベンチからバトル場に出たとき、1回使える。自分の場のポケモンについているエネルギーを好きなだけ選び、このポケモンにつけ替える。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "バリアーラッシュ",
+     "effect": "このポケモンについているエネルギーの数×40ダメージ。",
+     "damage": "40×"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "×2"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10D",
+    "name": "タイムゲイザー"
+   }
+  },
+  {
+   "id": "S10D-077",
+   "localId": "077",
+   "name": "セキ",
+   "category": "Trainer",
+   "rarity": "Ultra Rare",
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "このカードは、自分の手札から{M}エネルギーを2枚トラッシュしなければ使えない。自分の山札から好きなカードを2枚まで選び、手札に加える。そして山札を切る。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S10D",
+    "name": "タイムゲイザー"
+   }
+  },
+  {
+   "id": "S10D-078",
+   "localId": "078",
+   "name": "ナタネの活気",
+   "category": "Trainer",
+   "rarity": "Ultra Rare",
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分の山札を2枚引く。その後、自分の手札から{G}エネルギーを2枚まで選び、ベンチポケモン1匹につける。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S10D",
+    "name": "タイムゲイザー"
+   }
+  },
+  {
+   "id": "S10D-079",
+   "localId": "079",
+   "name": "ペリーラ",
+   "category": "Trainer",
+   "rarity": "Ultra Rare",
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分の手札が、相手の手札の枚数より1枚多くなるように、山札を引く。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S10D",
+    "name": "タイムゲイザー"
+   }
+  },
+  {
+   "id": "S10D-080",
+   "localId": "080",
+   "name": "ヒスイ ドレディアVSTAR",
+   "category": "Pokemon",
+   "rarity": "Secret Rare",
+   "hp": 260,
+   "types": [
+    "Grass"
+   ],
+   "stage": "VSTAR",
+   "evolveFrom": "ヒスイ ドレディアV",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "スターパフューム",
+     "effect": "自分の番に使える。自分の山札から{G}ポケモンと{G}エネルギーを合計5枚まで選び、相手に見せて、手札に加える。そして山札を切る。［対戦中、自分はVSTARパワーを1回しか使えない。］"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Grass",
+      "Grass",
+      "Colorless"
+     ],
+     "name": "キャメルスピン",
+     "effect": "のぞむなら、このポケモンについているエネルギーを1個選び、手札にもどす。その場合、100ダメージ追加。",
+     "damage": "130+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "×2"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10D",
+    "name": "タイムゲイザー"
+   }
+  },
+  {
+   "id": "S10D-081",
+   "localId": "081",
+   "name": "カイリキーVMAX",
+   "category": "Pokemon",
+   "rarity": "Secret Rare",
+   "hp": 330,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "VMAX",
+   "evolveFrom": "カイリキーV",
+   "attacks": [
+    {
+     "cost": [
+      "Fighting",
+      "Colorless"
+     ],
+     "name": "リベンジバスター",
+     "effect": "自分のベンチポケモンにダメカンがのっているなら、140ダメージ追加。",
+     "damage": "80+"
+    },
+    {
+     "cost": [
+      "Fighting",
+      "Fighting",
+      "Colorless"
+     ],
+     "name": "キョダイシンゲキ",
+     "effect": "次の自分の番、このポケモンは「キョダイシンゲキ」が使えない。",
+     "damage": 240
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Psychic",
+     "value": "×2"
+    }
+   ],
+   "retreat": 3,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10D",
+    "name": "タイムゲイザー"
+   }
+  },
+  {
+   "id": "S10D-082",
+   "localId": "082",
+   "name": "オリジンディアルガVSTAR",
+   "category": "Pokemon",
+   "rarity": "Secret Rare",
+   "hp": 280,
+   "types": [
+    "Metal"
+   ],
+   "stage": "VSTAR",
+   "evolveFrom": "オリジンディアルガV",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "メタルブラスト",
+     "effect": "このポケモンについている{M}エネルギーの数×40ダメージ追加。",
+     "damage": "40+"
+    },
+    {
+     "cost": [
+      "Metal",
+      "Metal",
+      "Metal",
+      "Metal",
+      "Colorless"
+     ],
+     "name": "スタークロノス",
+     "effect": "この番が終わったら、もう1回自分の番を始める。［対戦中、自分はVSTARパワーを1回しか使えない。］",
+     "damage": 220
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "×2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Grass",
+     "value": "-30"
+    }
+   ],
+   "retreat": 3,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10D",
+    "name": "タイムゲイザー"
+   }
+  },
+  {
+   "id": "S10D-083",
+   "localId": "083",
+   "name": "セキ",
+   "category": "Trainer",
+   "rarity": "Secret Rare",
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "このカードは、自分の手札から{M}エネルギーを2枚トラッシュしなければ使えない。自分の山札から好きなカードを2枚まで選び、手札に加える。そして山札を切る。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S10D",
+    "name": "タイムゲイザー"
+   }
+  },
+  {
+   "id": "S10D-084",
+   "localId": "084",
+   "name": "ナタネの活気",
+   "category": "Trainer",
+   "rarity": "Secret Rare",
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分の山札を2枚引く。その後、自分の手札から{G}エネルギーを2枚まで選び、ベンチポケモン1匹につける。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S10D",
+    "name": "タイムゲイザー"
+   }
+  },
+  {
+   "id": "S10D-085",
+   "localId": "085",
+   "name": "ペリーラ",
+   "category": "Trainer",
+   "rarity": "Secret Rare",
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分の手札が、相手の手札の枚数より1枚多くなるように、山札を引く。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S10D",
+    "name": "タイムゲイザー"
+   }
+  },
+  {
+   "id": "S10D-086",
+   "localId": "086",
+   "name": "オリジンディアルガVSTAR",
+   "category": "Pokemon",
+   "rarity": "Secret Rare",
+   "hp": 280,
+   "types": [
+    "Metal"
+   ],
+   "stage": "VSTAR",
+   "evolveFrom": "オリジンディアルガV",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "メタルブラスト",
+     "effect": "このポケモンについている{M}エネルギーの数×40ダメージ追加。",
+     "damage": "40+"
+    },
+    {
+     "cost": [
+      "Metal",
+      "Metal",
+      "Metal",
+      "Metal",
+      "Colorless"
+     ],
+     "name": "スタークロノス",
+     "effect": "この番が終わったら、もう1回自分の番を始める。［対戦中、自分はVSTARパワーを1回しか使えない。］",
+     "damage": 220
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "×2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Grass",
+     "value": "-30"
+    }
+   ],
+   "retreat": 3,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10D",
+    "name": "タイムゲイザー"
+   }
+  },
+  {
+   "id": "S10D-087",
+   "localId": "087",
+   "name": "トレッキングシューズ",
+   "category": "Trainer",
+   "rarity": "Secret Rare",
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分の山札を上から1枚見て、そのカードを手札に加える。または、そのカードをトラッシュし、自分の山札を1枚引く。",
+   "trainerType": "Item",
+   "set": {
+    "id": "S10D",
+    "name": "タイムゲイザー"
+   }
+  },
+  {
+   "id": "S10D-088",
+   "localId": "088",
+   "name": "頂への雪道",
+   "category": "Trainer",
+   "rarity": "Secret Rare",
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "おたがいの場の「ルールを持つポケモン」の特性は、すべてなくなる。",
+   "trainerType": "Stadium",
+   "set": {
+    "id": "S10D",
+    "name": "タイムゲイザー"
+   }
+  }
+ ]
+}

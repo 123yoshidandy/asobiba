@@ -1,0 +1,4086 @@
+{
+ "id": "S10a",
+ "name": "ダークファンタズマ",
+ "releaseDate": "2022-05-13",
+ "total": 99,
+ "cards": [
+  {
+   "id": "S10a-001",
+   "localId": "001",
+   "name": "パラス",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 70,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Grass",
+      "Colorless"
+     ],
+     "name": "すいとる",
+     "effect": "このポケモンのHPを「10」回復する。",
+     "damage": 20
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10a",
+    "name": "ダークファンタズマ"
+   }
+  },
+  {
+   "id": "S10a-002",
+   "localId": "002",
+   "name": "パラセクト",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 120,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "パラス",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "ぐったりほうし",
+     "effect": "自分の番に、このカードを手札から出して進化させたとき、1回使える。おたがいのバトルポケモンを、それぞれどくとねむりにする。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Grass",
+      "Colorless"
+     ],
+     "name": "シザークロス",
+     "effect": "コインを1回投げオモテなら、50ダメージ追加。",
+     "damage": "50+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10a",
+    "name": "ダークファンタズマ"
+   }
+  },
+  {
+   "id": "S10a-003",
+   "localId": "003",
+   "name": "ヒスイ マルマインV",
+   "category": "Pokemon",
+   "rarity": "Double rare",
+   "hp": 210,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [],
+     "name": "かんしゃくボム",
+     "effect": "このポケモンが受けている特殊状態の数×100ダメージ。",
+     "damage": "100×"
+    },
+    {
+     "cost": [
+      "Grass",
+      "Colorless"
+     ],
+     "name": "ソーラーシュート",
+     "effect": "このポケモンについているエネルギーを、すべてトラッシュする。",
+     "damage": 120
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10a",
+    "name": "ダークファンタズマ"
+   }
+  },
+  {
+   "id": "S10a-004",
+   "localId": "004",
+   "name": "ケムッソ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 60,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Grass"
+     ],
+     "name": "チクチクさす",
+     "damage": 10
+    },
+    {
+     "cost": [
+      "Grass",
+      "Grass",
+      "Grass"
+     ],
+     "name": "わらわらあつまる",
+     "effect": "自分の山札から「ケムッソ」「カラサリス」「アゲハント」「マユルド」「ドクケイル」を好きなだけ選び、相手に見せて、手札に加える。そして山札を切る。"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10a",
+    "name": "ダークファンタズマ"
+   }
+  },
+  {
+   "id": "S10a-005",
+   "localId": "005",
+   "name": "カラサリス",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 80,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "ケムッソ",
+   "attacks": [
+    {
+     "cost": [
+      "Grass"
+     ],
+     "name": "からむいと",
+     "effect": "コインを1回投げオモテなら、次の相手の番、このワザを受けたポケモンは、ワザが使えない。"
+    },
+    {
+     "cost": [
+      "Grass",
+      "Colorless"
+     ],
+     "name": "ぶつかる",
+     "damage": 30
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 3,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10a",
+    "name": "ダークファンタズマ"
+   }
+  },
+  {
+   "id": "S10a-006",
+   "localId": "006",
+   "name": "アゲハント",
+   "category": "Pokemon",
+   "rarity": "Rare",
+   "hp": 130,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Stage2",
+   "evolveFrom": "カラサリス",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "アゲアゲストロー",
+     "effect": "自分の番に1回使える。自分の手札が6枚になるように、山札を引く。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Grass",
+      "Colorless"
+     ],
+     "name": "メガドレイン",
+     "effect": "このポケモンのHPを「30」回復する。",
+     "damage": 70
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10a",
+    "name": "ダークファンタズマ"
+   }
+  },
+  {
+   "id": "S10a-007",
+   "localId": "007",
+   "name": "マユルド",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 80,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "ケムッソ",
+   "attacks": [
+    {
+     "cost": [
+      "Grass"
+     ],
+     "name": "かたくなる",
+     "effect": "次の相手の番、このポケモンは「60」以下のワザのダメージを受けない。"
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ころがりタックル",
+     "damage": 20
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 3,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10a",
+    "name": "ダークファンタズマ"
+   }
+  },
+  {
+   "id": "S10a-008",
+   "localId": "008",
+   "name": "ドクケイル",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 140,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Stage2",
+   "evolveFrom": "マユルド",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "どんぞこパウダー",
+     "effect": "相手のバトルポケモンをどくとこんらんにする。このどくでのせるダメカンの数は8個になる。"
+    },
+    {
+     "cost": [
+      "Grass",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "カッターウインド",
+     "damage": 110
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10a",
+    "name": "ダークファンタズマ"
+   }
+  },
+  {
+   "id": "S10a-009",
+   "localId": "009",
+   "name": "ユキカブリ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 80,
+   "types": [
+    "Water"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Water"
+     ],
+     "name": "どつく",
+     "damage": 10
+    },
+    {
+     "cost": [
+      "Water",
+      "Water",
+      "Colorless"
+     ],
+     "name": "つららミサイル",
+     "damage": 60
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Metal",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 3,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10a",
+    "name": "ダークファンタズマ"
+   }
+  },
+  {
+   "id": "S10a-010",
+   "localId": "010",
+   "name": "ユキノオー",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 140,
+   "types": [
+    "Water"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "ユキカブリ",
+   "attacks": [
+    {
+     "cost": [
+      "Water",
+      "Colorless"
+     ],
+     "name": "つららパンチ",
+     "damage": 50
+    },
+    {
+     "cost": [
+      "Water",
+      "Water",
+      "Colorless"
+     ],
+     "name": "すてみタックル",
+     "effect": "このポケモンにも30ダメージ。",
+     "damage": 160
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Metal",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 4,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10a",
+    "name": "ダークファンタズマ"
+   }
+  },
+  {
+   "id": "S10a-011",
+   "localId": "011",
+   "name": "フィオネ",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 70,
+   "types": [
+    "Water"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Water"
+     ],
+     "name": "うみのうたげ",
+     "effect": "自分の山札から[W]タイプのたねポケモンを3枚まで選び、ベンチに出す。そして山札を切る。"
+    },
+    {
+     "cost": [
+      "Water"
+     ],
+     "name": "スプラッシュ",
+     "damage": 20
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10a",
+    "name": "ダークファンタズマ"
+   }
+  },
+  {
+   "id": "S10a-012",
+   "localId": "012",
+   "name": "ヒスイ バスラオ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 50,
+   "types": [
+    "Water"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [],
+     "name": "ふいをつく",
+     "effect": "コインを1回投げウラなら、このワザは失敗。",
+     "damage": 40
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10a",
+    "name": "ダークファンタズマ"
+   }
+  },
+  {
+   "id": "S10a-013",
+   "localId": "013",
+   "name": "ヒスイ イダイトウ",
+   "category": "Pokemon",
+   "rarity": "Rare",
+   "hp": 110,
+   "types": [
+    "Water"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "ヒスイ バスラオ",
+   "attacks": [
+    {
+     "cost": [],
+     "name": "みたまのぼり",
+     "effect": "自分のトラッシュにある基本エネルギーをすべて相手に見せ、その枚数×20ダメージ。その後、見せたエネルギーを山札にもどして切る。",
+     "damage": "20×"
+    },
+    {
+     "cost": [
+      "Water"
+     ],
+     "name": "ウォーターショット",
+     "effect": "このポケモンについているエネルギーを1個選び、トラッシュする。",
+     "damage": 70
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10a",
+    "name": "ダークファンタズマ"
+   }
+  },
+  {
+   "id": "S10a-014",
+   "localId": "014",
+   "name": "ピカチュウ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 60,
+   "types": [
+    "Lightning"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "ピカダッシュ",
+     "effect": "このポケモンにエネルギーがついているなら、このポケモンのにげるためのエネルギーは、すべてなくなる。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Lightning",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "きまぐれタックル",
+     "effect": "コインを1回投げウラなら、このワザは失敗。",
+     "damage": 50
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10a",
+    "name": "ダークファンタズマ"
+   }
+  },
+  {
+   "id": "S10a-015",
+   "localId": "015",
+   "name": "ライチュウ",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 120,
+   "types": [
+    "Lightning"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "ピカチュウ",
+   "attacks": [
+    {
+     "cost": [
+      "Lightning"
+     ],
+     "name": "でんきショック",
+     "effect": "コインを1回投げオモテなら、相手のバトルポケモンをマヒにする。",
+     "damage": 30
+    },
+    {
+     "cost": [
+      "Lightning",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "きりふだスパーク",
+     "effect": "自分がすでにVSTARパワーを使っていたなら、120ダメージ追加。",
+     "damage": "100+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10a",
+    "name": "ダークファンタズマ"
+   }
+  },
+  {
+   "id": "S10a-016",
+   "localId": "016",
+   "name": "ジバコイルV",
+   "category": "Pokemon",
+   "rarity": "Double rare",
+   "hp": 210,
+   "types": [
+    "Lightning"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Lightning",
+      "Colorless"
+     ],
+     "name": "ひっぱりじりょく",
+     "effect": "相手のベンチポケモンを1匹選び、バトルポケモンと入れ替える。その後、新しく出てきたポケモンに40ダメージ。"
+    },
+    {
+     "cost": [
+      "Lightning",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "スプリットビーム",
+     "effect": "相手のベンチポケモン2匹にも、それぞれ30ダメージ。［ベンチは弱点・抵抗力を計算しない。］",
+     "damage": 90
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10a",
+    "name": "ダークファンタズマ"
+   }
+  },
+  {
+   "id": "S10a-017",
+   "localId": "017",
+   "name": "ジバコイルVSTAR",
+   "category": "Pokemon",
+   "rarity": "Triple Rare",
+   "hp": 270,
+   "types": [
+    "Lightning"
+   ],
+   "stage": "VSTAR",
+   "evolveFrom": "ジバコイルV",
+   "attacks": [
+    {
+     "cost": [
+      "Lightning",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "マグネグリップ",
+     "effect": "自分の山札からグッズを2枚まで選び、相手に見せて、手札に加える。そして山札を切る。",
+     "damage": 180
+    },
+    {
+     "cost": [
+      "Lightning",
+      "Lightning"
+     ],
+     "name": "エレクトロスター",
+     "effect": "相手のベンチポケモン2匹に、それぞれ90ダメージ。［ベンチは弱点・抵抗力を計算しない。］［対戦中、自分はVSTARパワーを1回しか使えない。］"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10a",
+    "name": "ダークファンタズマ"
+   }
+  },
+  {
+   "id": "S10a-018",
+   "localId": "018",
+   "name": "ロトム",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 80,
+   "types": [
+    "Lightning"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "オーバーホール",
+     "effect": "自分の手札をすべて山札にもどして切る。その後、山札を6枚引く。"
+    },
+    {
+     "cost": [
+      "Lightning",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "マッハボルト",
+     "damage": 80
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10a",
+    "name": "ダークファンタズマ"
+   }
+  },
+  {
+   "id": "S10a-019",
+   "localId": "019",
+   "name": "ピッピ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 60,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "おつきみパーティ",
+     "effect": "このポケモンがバトル場にいるなら、自分の番に1回使える。自分のベンチの「ピッピ」全員に、山札から[P]エネルギーを1枚ずつつける。そして山札を切る。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ワンダーストーム",
+     "effect": "自分の場のポケモンについている[P]エネルギーの数×20ダメージ。",
+     "damage": "20×"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Metal",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10a",
+    "name": "ダークファンタズマ"
+   }
+  },
+  {
+   "id": "S10a-020",
+   "localId": "020",
+   "name": "ピクシー",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 100,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "ピッピ",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "せいれいのまもり",
+     "effect": "このポケモンがいるかぎり、自分のポケモン全員が、相手の[N]ポケモンから受けるワザのダメージは「-30」される。この効果は、この特性を持つポケモンが何匹いても、重ならない。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Psychic",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ムーンインパクト",
+     "damage": 90
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Metal",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10a",
+    "name": "ダークファンタズマ"
+   }
+  },
+  {
+   "id": "S10a-021",
+   "localId": "021",
+   "name": "ゴース",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 40,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Psychic"
+     ],
+     "name": "ひっそりのせる",
+     "effect": "相手のバトルポケモンに、ダメカンを1個のせる。"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 0,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10a",
+    "name": "ダークファンタズマ"
+   }
+  },
+  {
+   "id": "S10a-022",
+   "localId": "022",
+   "name": "ゴースト",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 70,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "ゴース",
+   "attacks": [
+    {
+     "cost": [
+      "Psychic"
+     ],
+     "name": "のろいのしずく",
+     "effect": "ダメカン3個を、相手のポケモンに好きなようにのせる。"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10a",
+    "name": "ダークファンタズマ"
+   }
+  },
+  {
+   "id": "S10a-023",
+   "localId": "023",
+   "name": "ゲンガー",
+   "category": "Pokemon",
+   "rarity": "Rare",
+   "hp": 120,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Stage2",
+   "evolveFrom": "ゴースト",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "ならくのうらもん",
+     "effect": "このカードがトラッシュにあるなら、自分の番に1回使える。このカードをベンチに出す。その後、このポケモンにダメカンを3個のせる。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Psychic"
+     ],
+     "name": "スクリームサークル",
+     "effect": "相手のベンチポケモンの数×2個ぶんのダメカンを、相手のバトルポケモンにのせる。"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10a",
+    "name": "ダークファンタズマ"
+   }
+  },
+  {
+   "id": "S10a-024",
+   "localId": "024",
+   "name": "バリヤード",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 90,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "はたく",
+     "damage": 20
+    },
+    {
+     "cost": [
+      "Psychic",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "トリックビンタ",
+     "effect": "相手プレイヤーとジャンケンをし、自分が勝ったなら、次の相手の番、このポケモンはワザのダメージや効果を受けない。",
+     "damage": 90
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10a",
+    "name": "ダークファンタズマ"
+   }
+  },
+  {
+   "id": "S10a-025",
+   "localId": "025",
+   "name": "ムウマ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 60,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Psychic"
+     ],
+     "name": "あやしいひかり",
+     "effect": "コインを1回投げオモテなら、相手のバトルポケモンをこんらんにする。",
+     "damage": 10
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10a",
+    "name": "ダークファンタズマ"
+   }
+  },
+  {
+   "id": "S10a-026",
+   "localId": "026",
+   "name": "ムウマージ",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 90,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "ムウマ",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "うらみのまじない",
+     "effect": "このポケモンのHPがまんたんの状態で、相手のポケモンからワザのダメージを受けてきぜつしたとき、ワザを使ったポケモンにダメカンを8個のせる。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Psychic"
+     ],
+     "name": "ぶきみなうたごえ",
+     "effect": "相手のポケモン全員に、それぞれダメカンを2個のせる。"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10a",
+    "name": "ダークファンタズマ"
+   }
+  },
+  {
+   "id": "S10a-027",
+   "localId": "027",
+   "name": "かがやくサーナイト",
+   "category": "Pokemon",
+   "rarity": "Radiant Rare",
+   "hp": 130,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "じあいのヴェール",
+     "effect": "このポケモンがいるかぎり、自分のポケモン全員が、相手の「ポケモンV」から受けるワザのダメージは「-20」される。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Psychic",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "サイコキネシス",
+     "effect": "相手のバトルポケモンについているエネルギーの数×20ダメージ追加。",
+     "damage": "70+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Metal",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10a",
+    "name": "ダークファンタズマ"
+   }
+  },
+  {
+   "id": "S10a-028",
+   "localId": "028",
+   "name": "チリーン",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 70,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Psychic"
+     ],
+     "name": "ゆめみのねいろ",
+     "effect": "次の相手の番、このワザを受けたポケモンに、相手が手札からエネルギーをつけたなら、そのポケモンをねむりにする。"
+    },
+    {
+     "cost": [
+      "Psychic",
+      "Colorless"
+     ],
+     "name": "ぶらさがる",
+     "damage": 30
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10a",
+    "name": "ダークファンタズマ"
+   }
+  },
+  {
+   "id": "S10a-029",
+   "localId": "029",
+   "name": "ヒスイ ゾロア",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 60,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [],
+     "name": "もってくる",
+     "effect": "自分の山札を1枚引く。"
+    },
+    {
+     "cost": [
+      "Psychic"
+     ],
+     "name": "つぶやく",
+     "damage": 10
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10a",
+    "name": "ダークファンタズマ"
+   }
+  },
+  {
+   "id": "S10a-030",
+   "localId": "030",
+   "name": "ヒスイ ゾロアーク",
+   "category": "Pokemon",
+   "rarity": "Rare",
+   "hp": 120,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "ヒスイ ゾロア",
+   "attacks": [
+    {
+     "cost": [],
+     "name": "はめつののろい",
+     "effect": "次の相手の番の終わりに、このワザを受けたポケモンはきぜつする。"
+    },
+    {
+     "cost": [
+      "Psychic"
+     ],
+     "name": "よびもどす",
+     "effect": "自分のトラッシュから好きなカードを1枚選び、相手に見せて、手札に加える。"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10a",
+    "name": "ダークファンタズマ"
+   }
+  },
+  {
+   "id": "S10a-031",
+   "localId": "031",
+   "name": "ラブトロスV",
+   "category": "Pokemon",
+   "rarity": "Double rare",
+   "hp": 210,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "あいのしゅごしん",
+     "effect": "このポケモンがいるかぎり、[P]エネルギーがついている自分のポケモン（「ラブトロスV」をのぞく）全員は、相手のポケモンから特性の効果を受けない。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Psychic",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ブロッサムテール",
+     "effect": "自分のトラッシュから基本エネルギーを2枚まで選び、ベンチポケモンに好きなようにつける。",
+     "damage": 100
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Metal",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10a",
+    "name": "ダークファンタズマ"
+   }
+  },
+  {
+   "id": "S10a-032",
+   "localId": "032",
+   "name": "ヒスイ ガーディ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 70,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [],
+     "name": "こがす",
+     "effect": "相手のバトルポケモンをやけどにする。"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10a",
+    "name": "ダークファンタズマ"
+   }
+  },
+  {
+   "id": "S10a-033",
+   "localId": "033",
+   "name": "ヒスイ ウインディ",
+   "category": "Pokemon",
+   "rarity": "Rare",
+   "hp": 130,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "ヒスイ ガーディ",
+   "attacks": [
+    {
+     "cost": [],
+     "name": "はっぽうやぶれ",
+     "effect": "自分の手札が1枚もないなら、150ダメージ追加。",
+     "damage": "10+"
+    },
+    {
+     "cost": [
+      "Fighting",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "するどいキバ",
+     "damage": 100
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10a",
+    "name": "ダークファンタズマ"
+   }
+  },
+  {
+   "id": "S10a-034",
+   "localId": "034",
+   "name": "ワンリキー",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 70,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Fighting"
+     ],
+     "name": "パンチ",
+     "damage": 20
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Psychic",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10a",
+    "name": "ダークファンタズマ"
+   }
+  },
+  {
+   "id": "S10a-035",
+   "localId": "035",
+   "name": "ゴーリキー",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 100,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "ワンリキー",
+   "attacks": [
+    {
+     "cost": [
+      "Fighting"
+     ],
+     "name": "かいりき",
+     "damage": 30
+    },
+    {
+     "cost": [
+      "Fighting",
+      "Fighting"
+     ],
+     "name": "ちきゅうなげ",
+     "damage": 50
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Psychic",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10a",
+    "name": "ダークファンタズマ"
+   }
+  },
+  {
+   "id": "S10a-036",
+   "localId": "036",
+   "name": "カイリキー",
+   "category": "Pokemon",
+   "rarity": "Rare",
+   "hp": 150,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Stage2",
+   "evolveFrom": "ゴーリキー",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "かじばのマッスル",
+     "effect": "相手のサイドの残り枚数が3枚以下なら、このポケモンの最大HPは「150」大きくなる。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Fighting",
+      "Fighting"
+     ],
+     "name": "ごうわんラリアット",
+     "effect": "のぞむなら、100ダメージ追加。その場合、次の自分の番、このポケモンはワザが使えない。",
+     "damage": "100+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Psychic",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10a",
+    "name": "ダークファンタズマ"
+   }
+  },
+  {
+   "id": "S10a-037",
+   "localId": "037",
+   "name": "ウソッキー",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 110,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Fighting"
+     ],
+     "name": "ねらいおとす",
+     "effect": "ダメージを与える前に、相手のバトルポケモンについている「ポケモンのどうぐ」をトラッシュする。",
+     "damage": 20
+    },
+    {
+     "cost": [
+      "Fighting",
+      "Colorless"
+     ],
+     "name": "かこいこむ",
+     "effect": "次の相手の番、このワザを受けたポケモンは、にげられない。",
+     "damage": 50
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10a",
+    "name": "ダークファンタズマ"
+   }
+  },
+  {
+   "id": "S10a-038",
+   "localId": "038",
+   "name": "グライガー",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 60,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Fighting"
+     ],
+     "name": "せんぷうバサミ",
+     "effect": "コインを4回投げ、オモテの数×10ダメージ。",
+     "damage": "10×"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10a",
+    "name": "ダークファンタズマ"
+   }
+  },
+  {
+   "id": "S10a-039",
+   "localId": "039",
+   "name": "グライオン",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 120,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "グライガー",
+   "attacks": [
+    {
+     "cost": [
+      "Fighting",
+      "Fighting"
+     ],
+     "name": "ハリケーンショック",
+     "effect": "コインを4回投げ、オモテの数×50ダメージ。オモテが2回以上なら、相手のバトルポケモンをマヒにする。",
+     "damage": "50×"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10a",
+    "name": "ダークファンタズマ"
+   }
+  },
+  {
+   "id": "S10a-040",
+   "localId": "040",
+   "name": "エルレイドV",
+   "category": "Pokemon",
+   "rarity": "Double rare",
+   "hp": 220,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Fighting",
+      "Colorless"
+     ],
+     "name": "ライジングソード",
+     "effect": "自分がすでにとったサイドの枚数×50ダメージ追加。",
+     "damage": "20+"
+    },
+    {
+     "cost": [
+      "Fighting",
+      "Fighting",
+      "Colorless"
+     ],
+     "name": "バスタースイング",
+     "effect": "このワザのダメージは抵抗力を計算しない。",
+     "damage": 130
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Psychic",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10a",
+    "name": "ダークファンタズマ"
+   }
+  },
+  {
+   "id": "S10a-041",
+   "localId": "041",
+   "name": "ズバット",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 40,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Darkness"
+     ],
+     "name": "かみつく",
+     "damage": 10
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 0,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10a",
+    "name": "ダークファンタズマ"
+   }
+  },
+  {
+   "id": "S10a-042",
+   "localId": "042",
+   "name": "ゴルバット",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 70,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "ズバット",
+   "attacks": [
+    {
+     "cost": [
+      "Darkness"
+     ],
+     "name": "かみつく",
+     "damage": 30
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 0,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10a",
+    "name": "ダークファンタズマ"
+   }
+  },
+  {
+   "id": "S10a-043",
+   "localId": "043",
+   "name": "クロバット",
+   "category": "Pokemon",
+   "rarity": "Rare",
+   "hp": 130,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "Stage2",
+   "evolveFrom": "ゴルバット",
+   "attacks": [
+    {
+     "cost": [
+      "Darkness"
+     ],
+     "name": "どくのキバ",
+     "effect": "相手のバトルポケモンをどくにする。",
+     "damage": 50
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "クリティカルバイト",
+     "effect": "相手のポケモン1匹に、30ダメージ。このワザのダメージで、相手のポケモンがきぜつしたなら、サイドを2枚多くとる。［ベンチは弱点・抵抗力を計算しない。］"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 0,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10a",
+    "name": "ダークファンタズマ"
+   }
+  },
+  {
+   "id": "S10a-044",
+   "localId": "044",
+   "name": "ヤミカラス",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 60,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "むれる",
+     "effect": "自分の山札から「ヤミカラス」を2枚まで選び、ベンチに出す。そして山札を切る。"
+    },
+    {
+     "cost": [
+      "Darkness"
+     ],
+     "name": "つつく",
+     "damage": 10
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10a",
+    "name": "ダークファンタズマ"
+   }
+  },
+  {
+   "id": "S10a-045",
+   "localId": "045",
+   "name": "ドンカラス",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 120,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "ヤミカラス",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "トリプルドロー",
+     "effect": "自分の山札を3枚引く。"
+    },
+    {
+     "cost": [
+      "Darkness",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ひじょうのつばさ",
+     "effect": "のぞむなら、このポケモンをベンチの「ヤミカラス」と入れ替える。",
+     "damage": 120
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Lightning",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10a",
+    "name": "ダークファンタズマ"
+   }
+  },
+  {
+   "id": "S10a-046",
+   "localId": "046",
+   "name": "かがやくヒスイ オオニューラ",
+   "category": "Pokemon",
+   "rarity": "Radiant Rare",
+   "hp": 130,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "ポイズンピーク",
+     "effect": "このポケモンがいるかぎり、相手のバトルポケモンは、どくでのせるダメカンの数が2個多くなる。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Darkness",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "どくづき",
+     "effect": "相手のバトルポケモンをどくにする。",
+     "damage": 90
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10a",
+    "name": "ダークファンタズマ"
+   }
+  },
+  {
+   "id": "S10a-047",
+   "localId": "047",
+   "name": "ミカルゲ",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 60,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "のろいのことづけ",
+     "effect": "このポケモンが、相手のポケモンからワザのダメージを受けてきぜつしたとき、自分の山札から好きなカードを1枚選び、手札に加える。そして山札を切る。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Darkness",
+      "Darkness"
+     ],
+     "name": "ひとだまれんさ",
+     "effect": "自分のトラッシュにある「ミカルゲ」の枚数×60ダメージ追加。",
+     "damage": "10+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10a",
+    "name": "ダークファンタズマ"
+   }
+  },
+  {
+   "id": "S10a-048",
+   "localId": "048",
+   "name": "グレッグル",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 80,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Darkness",
+      "Colorless"
+     ],
+     "name": "どつく",
+     "damage": 30
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10a",
+    "name": "ダークファンタズマ"
+   }
+  },
+  {
+   "id": "S10a-049",
+   "localId": "049",
+   "name": "ドクロッグ",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 120,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "グレッグル",
+   "attacks": [
+    {
+     "cost": [
+      "Darkness"
+     ],
+     "name": "つきさす",
+     "damage": 30
+    },
+    {
+     "cost": [
+      "Darkness",
+      "Colorless"
+     ],
+     "name": "とびこみアッパー",
+     "effect": "次の相手の番、このポケモンが受けるワザのダメージは「+50」される。",
+     "damage": 120
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10a",
+    "name": "ダークファンタズマ"
+   }
+  },
+  {
+   "id": "S10a-050",
+   "localId": "050",
+   "name": "かがやくハガネール",
+   "category": "Pokemon",
+   "rarity": "Radiant Rare",
+   "hp": 170,
+   "types": [
+    "Metal"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "エナジーストリーム",
+     "effect": "自分のトラッシュから[M]エネルギーを2枚まで選び、このポケモンにつける。",
+     "damage": 20
+    },
+    {
+     "cost": [
+      "Metal",
+      "Metal",
+      "Colorless"
+     ],
+     "name": "フィニッシュブレイク",
+     "effect": "自分の山札の残り枚数が1枚になるように上からトラッシュし、その中にあるエネルギーの枚数×30ダメージ追加。",
+     "damage": "60+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Grass",
+     "value": "-30"
+    }
+   ],
+   "retreat": 4,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10a",
+    "name": "ダークファンタズマ"
+   }
+  },
+  {
+   "id": "S10a-051",
+   "localId": "051",
+   "name": "ドーミラー",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 70,
+   "types": [
+    "Metal"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "かいてんアタック",
+     "damage": 10
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Grass",
+     "value": "-30"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10a",
+    "name": "ダークファンタズマ"
+   }
+  },
+  {
+   "id": "S10a-052",
+   "localId": "052",
+   "name": "ドータクン",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 130,
+   "types": [
+    "Metal"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "ドーミラー",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ぶつかる",
+     "damage": 30
+    },
+    {
+     "cost": [
+      "Metal",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "じゅうりょくおとし",
+     "effect": "相手のバトルポケモンのにげるためのエネルギーの数×40ダメージ追加。",
+     "damage": "40+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Grass",
+     "value": "-30"
+    }
+   ],
+   "retreat": 3,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10a",
+    "name": "ダークファンタズマ"
+   }
+  },
+  {
+   "id": "S10a-053",
+   "localId": "053",
+   "name": "ヌメラ",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 60,
+   "types": [
+    "Dragon"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "たいあたり",
+     "damage": 10
+    },
+    {
+     "cost": [
+      "Water",
+      "Metal"
+     ],
+     "name": "とかす",
+     "damage": 30
+    }
+   ],
+   "weaknesses": [],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10a",
+    "name": "ダークファンタズマ"
+   }
+  },
+  {
+   "id": "S10a-054",
+   "localId": "054",
+   "name": "ヒスイ ヌメイル",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 90,
+   "types": [
+    "Dragon"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "ヌメラ",
+   "attacks": [
+    {
+     "cost": [],
+     "name": "こうちょく",
+     "effect": "次の相手の番、このポケモンが受けるワザのダメージは「-50」される。"
+    },
+    {
+     "cost": [
+      "Water",
+      "Metal"
+     ],
+     "name": "ひっぱたく",
+     "damage": 40
+    }
+   ],
+   "weaknesses": [],
+   "resistances": [],
+   "retreat": 3,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10a",
+    "name": "ダークファンタズマ"
+   }
+  },
+  {
+   "id": "S10a-055",
+   "localId": "055",
+   "name": "ヒスイ ヌメルゴン",
+   "category": "Pokemon",
+   "rarity": "Rare",
+   "hp": 160,
+   "types": [
+    "Dragon"
+   ],
+   "stage": "Stage2",
+   "evolveFrom": "ヒスイ ヌメイル",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "はがねのおやど",
+     "effect": "このポケモンがいるかぎり、[M]エネルギーがついている自分のたねポケモン全員は、相手の「ポケモンV」からワザのダメージを受けない。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Water",
+      "Metal",
+      "Colorless"
+     ],
+     "name": "ヘビーインパクト",
+     "damage": 140
+    }
+   ],
+   "weaknesses": [],
+   "resistances": [],
+   "retreat": 3,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10a",
+    "name": "ダークファンタズマ"
+   }
+  },
+  {
+   "id": "S10a-056",
+   "localId": "056",
+   "name": "ヒスイ ヌメルゴンV",
+   "category": "Pokemon",
+   "rarity": "Double rare",
+   "hp": 220,
+   "types": [
+    "Dragon"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Water",
+      "Metal"
+     ],
+     "name": "ぬるりところばす",
+     "effect": "相手のバトルポケモンをベンチポケモンと入れ替える。［バトル場に出すポケモンは相手が選ぶ。］",
+     "damage": 60
+    },
+    {
+     "cost": [
+      "Water",
+      "Metal",
+      "Colorless"
+     ],
+     "name": "シェルローリング",
+     "effect": "次の相手の番、このポケモンが受けるワザのダメージは「-30」される。",
+     "damage": 140
+    }
+   ],
+   "weaknesses": [],
+   "resistances": [],
+   "retreat": 3,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10a",
+    "name": "ダークファンタズマ"
+   }
+  },
+  {
+   "id": "S10a-057",
+   "localId": "057",
+   "name": "ヒスイ ヌメルゴンVSTAR",
+   "category": "Pokemon",
+   "rarity": "Triple Rare",
+   "hp": 270,
+   "types": [
+    "Dragon"
+   ],
+   "stage": "VSTAR",
+   "evolveFrom": "ヒスイ ヌメルゴンV",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "モイストスター",
+     "effect": "自分の番に使える。このポケモンのHPを、すべて回復する。［対戦中、自分はVSTARパワーを1回しか使えない。］"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Water",
+      "Metal",
+      "Colorless"
+     ],
+     "name": "アイアンローリング",
+     "effect": "次の相手の番、このポケモンが受けるワザのダメージは「-80」される。",
+     "damage": 200
+    }
+   ],
+   "weaknesses": [],
+   "resistances": [],
+   "retreat": 3,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10a",
+    "name": "ダークファンタズマ"
+   }
+  },
+  {
+   "id": "S10a-058",
+   "localId": "058",
+   "name": "カビゴン",
+   "category": "Pokemon",
+   "rarity": "Rare",
+   "hp": 150,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "へいきなしぼう",
+     "effect": "このポケモンは、相手のポケモンが使うワザの効果を受けない。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "どっすんグースカ",
+     "effect": "このポケモンをねむりにする。このねむりで投げるコインは2回になり、すべてオモテが出ないと回復しない。",
+     "damage": 180
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 4,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10a",
+    "name": "ダークファンタズマ"
+   }
+  },
+  {
+   "id": "S10a-059",
+   "localId": "059",
+   "name": "エイパム",
+   "category": "Pokemon",
+   "rarity": "Common",
+   "hp": 60,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "いたずらテール",
+     "effect": "相手の山札を上から1枚見て、もとにもどす。のぞむなら、その山札を切る。"
+    },
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "ひっかく",
+     "damage": 10
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10a",
+    "name": "ダークファンタズマ"
+   }
+  },
+  {
+   "id": "S10a-060",
+   "localId": "060",
+   "name": "エテボース",
+   "category": "Pokemon",
+   "rarity": "Uncommon",
+   "hp": 90,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "エイパム",
+   "attacks": [
+    {
+     "cost": [
+      "Colorless"
+     ],
+     "name": "つかみほうだい",
+     "effect": "ウラが出るまでコインを投げ、オモテの数ぶんまで、自分の山札から好きなカードを選び、手札に加える。そして山札を切る。"
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "はたきおとす",
+     "effect": "相手の手札からオモテを見ないで1枚選び、トラッシュする。",
+     "damage": 50
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10a",
+    "name": "ダークファンタズマ"
+   }
+  },
+  {
+   "id": "S10a-061",
+   "localId": "061",
+   "name": "ヒスイ ゾロアークV",
+   "category": "Pokemon",
+   "rarity": "Double rare",
+   "hp": 210,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [],
+     "name": "うつろがえり",
+     "effect": "のぞむなら、このポケモンをベンチポケモンと入れ替える。",
+     "damage": 30
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "シャドーサイクロン",
+     "effect": "このポケモンについているエネルギーを1個選び、ベンチポケモンにつけ替える。",
+     "damage": 130
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10a",
+    "name": "ダークファンタズマ"
+   }
+  },
+  {
+   "id": "S10a-062",
+   "localId": "062",
+   "name": "ヒスイ ゾロアークVSTAR",
+   "category": "Pokemon",
+   "rarity": "Triple Rare",
+   "hp": 270,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "VSTAR",
+   "evolveFrom": "ヒスイ ゾロアークV",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "ファントムスター",
+     "effect": "自分の番に使える。自分の手札をすべてトラッシュし、山札を7枚引く。［対戦中、自分はVSTARパワーを1回しか使えない。］"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "のろいをきざむ",
+     "effect": "自分の場のダメカンがのっているポケモンの数×50ダメージ。",
+     "damage": "50×"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10a",
+    "name": "ダークファンタズマ"
+   }
+  },
+  {
+   "id": "S10a-063",
+   "localId": "063",
+   "name": "アルセウスフォン",
+   "category": "Trainer",
+   "rarity": "Uncommon",
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分の山札を上から1枚見て、もとにもどす。のぞむなら、ウラになっている自分のサイドを1枚選び、自分の山札の上のカードと、ウラのまま入れ替える。",
+   "trainerType": "Item",
+   "set": {
+    "id": "S10a",
+    "name": "ダークファンタズマ"
+   }
+  },
+  {
+   "id": "S10a-064",
+   "localId": "064",
+   "name": "ダメージポンプ",
+   "category": "Trainer",
+   "rarity": "Uncommon",
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分の場のポケモン1匹にのっているダメカンを2個まで選び、自分の別のポケモンに好きなようにのせ替える。",
+   "trainerType": "Item",
+   "set": {
+    "id": "S10a",
+    "name": "ダークファンタズマ"
+   }
+  },
+  {
+   "id": "S10a-065",
+   "localId": "065",
+   "name": "からくりアーム",
+   "category": "Trainer",
+   "rarity": "Uncommon",
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "このカードをつけているポケモンは、ねむりまたはマヒでも、ワザが使える。",
+   "trainerType": "Tool",
+   "set": {
+    "id": "S10a",
+    "name": "ダークファンタズマ"
+   }
+  },
+  {
+   "id": "S10a-066",
+   "localId": "066",
+   "name": "災いの箱",
+   "category": "Trainer",
+   "rarity": "Uncommon",
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "このカードをつけている「ポケモンV」のHPがまんたんの状態で、相手のポケモンからワザのダメージを受けてきぜつしたとき、ワザを使ったポケモンにダメカンを8個のせる。",
+   "trainerType": "Tool",
+   "set": {
+    "id": "S10a",
+    "name": "ダークファンタズマ"
+   }
+  },
+  {
+   "id": "S10a-067",
+   "localId": "067",
+   "name": "ウォロ",
+   "category": "Trainer",
+   "rarity": "Rare",
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分のベンチの「ポケモンV」を1匹選び、そのポケモンと、ついているすべてのカードを、トラッシュする。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S10a",
+    "name": "ダークファンタズマ"
+   }
+  },
+  {
+   "id": "S10a-068",
+   "localId": "068",
+   "name": "ススキ",
+   "category": "Trainer",
+   "rarity": "Uncommon",
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分の山札を2枚引く。自分のバトルポケモンが名前に「ヒスイ」とつくポケモンなら、さらに2枚引く。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S10a",
+    "name": "ダークファンタズマ"
+   }
+  },
+  {
+   "id": "S10a-069",
+   "localId": "069",
+   "name": "ヒナツ",
+   "category": "Trainer",
+   "rarity": "Uncommon",
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分の山札から進化ポケモン（「ルールを持つポケモン」をのぞく）を3枚まで選び、相手に見せて、手札に加える。そして山札を切る。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S10a",
+    "name": "ダークファンタズマ"
+   }
+  },
+  {
+   "id": "S10a-070",
+   "localId": "070",
+   "name": "野盗三姉妹",
+   "category": "Trainer",
+   "rarity": "Uncommon",
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "相手の山札を上から5枚見て、その中からグッズを好きなだけ選び、トラッシュする。残りのカードは山札にもどして切る。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S10a",
+    "name": "ダークファンタズマ"
+   }
+  },
+  {
+   "id": "S10a-071",
+   "localId": "071",
+   "name": "エイチ湖",
+   "category": "Trainer",
+   "rarity": "Uncommon",
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "おたがいの[W]または[F]エネルギーがついているポケモンが、相手のポケモンから受けるワザのダメージは「-20」される。",
+   "trainerType": "Stadium",
+   "set": {
+    "id": "S10a",
+    "name": "ダークファンタズマ"
+   }
+  },
+  {
+   "id": "S10a-072",
+   "localId": "072",
+   "name": "パラセクト",
+   "category": "Pokemon",
+   "rarity": "Character Rare",
+   "hp": 120,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "パラス",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "ぐったりほうし",
+     "effect": "自分の番に、このカードを手札から出して進化させたとき、1回使える。おたがいのバトルポケモンを、それぞれどくとねむりにする。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Grass",
+      "Colorless"
+     ],
+     "name": "シザークロス",
+     "effect": "コインを1回投げオモテなら、50ダメージ追加。",
+     "damage": "50+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10a",
+    "name": "ダークファンタズマ"
+   }
+  },
+  {
+   "id": "S10a-073",
+   "localId": "073",
+   "name": "ピカチュウ",
+   "category": "Pokemon",
+   "rarity": "Character Rare",
+   "hp": 60,
+   "types": [
+    "Lightning"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "ピカダッシュ",
+     "effect": "このポケモンにエネルギーがついているなら、このポケモンのにげるためのエネルギーは、すべてなくなる。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Lightning",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "きまぐれタックル",
+     "effect": "コインを1回投げウラなら、このワザは失敗。",
+     "damage": 50
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10a",
+    "name": "ダークファンタズマ"
+   }
+  },
+  {
+   "id": "S10a-074",
+   "localId": "074",
+   "name": "ゲンガー",
+   "category": "Pokemon",
+   "rarity": "Character Rare",
+   "hp": 120,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Stage2",
+   "evolveFrom": "ゴースト",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "ならくのうらもん",
+     "effect": "このカードがトラッシュにあるなら、自分の番に1回使える。このカードをベンチに出す。その後、このポケモンにダメカンを3個のせる。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Psychic"
+     ],
+     "name": "スクリームサークル",
+     "effect": "相手のベンチポケモンの数×2個ぶんのダメカンを、相手のバトルポケモンにのせる。"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Darkness",
+     "value": "x2"
+    }
+   ],
+   "resistances": [
+    {
+     "type": "Fighting",
+     "value": "-30"
+    }
+   ],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10a",
+    "name": "ダークファンタズマ"
+   }
+  },
+  {
+   "id": "S10a-075",
+   "localId": "075",
+   "name": "ヒスイ ウインディ",
+   "category": "Pokemon",
+   "rarity": "Character Rare",
+   "hp": 130,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Stage1",
+   "evolveFrom": "ヒスイ ガーディ",
+   "attacks": [
+    {
+     "cost": [],
+     "name": "はっぽうやぶれ",
+     "effect": "自分の手札が1枚もないなら、150ダメージ追加。",
+     "damage": "10+"
+    },
+    {
+     "cost": [
+      "Fighting",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "するどいキバ",
+     "damage": 100
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10a",
+    "name": "ダークファンタズマ"
+   }
+  },
+  {
+   "id": "S10a-076",
+   "localId": "076",
+   "name": "ミカルゲ",
+   "category": "Pokemon",
+   "rarity": "Character Rare",
+   "hp": 60,
+   "types": [
+    "Darkness"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "のろいのことづけ",
+     "effect": "このポケモンが、相手のポケモンからワザのダメージを受けてきぜつしたとき、自分の山札から好きなカードを1枚選び、手札に加える。そして山札を切る。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Darkness",
+      "Darkness"
+     ],
+     "name": "ひとだまれんさ",
+     "effect": "自分のトラッシュにある「ミカルゲ」の枚数×60ダメージ追加。",
+     "damage": "10+"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Grass",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10a",
+    "name": "ダークファンタズマ"
+   }
+  },
+  {
+   "id": "S10a-077",
+   "localId": "077",
+   "name": "カビゴン",
+   "category": "Pokemon",
+   "rarity": "Character Rare",
+   "hp": 150,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "へいきなしぼう",
+     "effect": "このポケモンは、相手のポケモンが使うワザの効果を受けない。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "どっすんグースカ",
+     "effect": "このポケモンをねむりにする。このねむりで投げるコインは2回になり、すべてオモテが出ないと回復しない。",
+     "damage": 180
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 4,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10a",
+    "name": "ダークファンタズマ"
+   }
+  },
+  {
+   "id": "S10a-078",
+   "localId": "078",
+   "name": "ヒスイ マルマインV",
+   "category": "Pokemon",
+   "rarity": "Ultra Rare",
+   "hp": 210,
+   "types": [
+    "Grass"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [],
+     "name": "かんしゃくボム",
+     "effect": "このポケモンが受けている特殊状態の数×100ダメージ。",
+     "damage": "100×"
+    },
+    {
+     "cost": [
+      "Grass",
+      "Colorless"
+     ],
+     "name": "ソーラーシュート",
+     "effect": "このポケモンについているエネルギーを、すべてトラッシュする。",
+     "damage": 120
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fire",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 1,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10a",
+    "name": "ダークファンタズマ"
+   }
+  },
+  {
+   "id": "S10a-079",
+   "localId": "079",
+   "name": "ジバコイルV",
+   "category": "Pokemon",
+   "rarity": "Ultra Rare",
+   "hp": 210,
+   "types": [
+    "Lightning"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Lightning",
+      "Colorless"
+     ],
+     "name": "ひっぱりじりょく",
+     "effect": "相手のベンチポケモンを1匹選び、バトルポケモンと入れ替える。その後、新しく出てきたポケモンに40ダメージ。"
+    },
+    {
+     "cost": [
+      "Lightning",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "スプリットビーム",
+     "effect": "相手のベンチポケモン2匹にも、それぞれ30ダメージ。［ベンチは弱点・抵抗力を計算しない。］",
+     "damage": 90
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10a",
+    "name": "ダークファンタズマ"
+   }
+  },
+  {
+   "id": "S10a-080",
+   "localId": "080",
+   "name": "ラブトロスV",
+   "category": "Pokemon",
+   "rarity": "Ultra Rare",
+   "hp": 210,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "あいのしゅごしん",
+     "effect": "このポケモンがいるかぎり、[P]エネルギーがついている自分のポケモン（「ラブトロスV」をのぞく）全員は、相手のポケモンから特性の効果を受けない。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Psychic",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ブロッサムテール",
+     "effect": "自分のトラッシュから基本エネルギーを2枚まで選び、ベンチポケモンに好きなようにつける。",
+     "damage": 100
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Metal",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10a",
+    "name": "ダークファンタズマ"
+   }
+  },
+  {
+   "id": "S10a-081",
+   "localId": "081",
+   "name": "エルレイドV",
+   "category": "Pokemon",
+   "rarity": "Ultra Rare",
+   "hp": 220,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Fighting",
+      "Colorless"
+     ],
+     "name": "ライジングソード",
+     "effect": "自分がすでにとったサイドの枚数×50ダメージ追加。",
+     "damage": "20+"
+    },
+    {
+     "cost": [
+      "Fighting",
+      "Fighting",
+      "Colorless"
+     ],
+     "name": "バスタースイング",
+     "effect": "このワザのダメージは抵抗力を計算しない。",
+     "damage": 130
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Psychic",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10a",
+    "name": "ダークファンタズマ"
+   }
+  },
+  {
+   "id": "S10a-082",
+   "localId": "082",
+   "name": "ヒスイ ヌメルゴンV",
+   "category": "Pokemon",
+   "rarity": "Ultra Rare",
+   "hp": 220,
+   "types": [
+    "Dragon"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Water",
+      "Metal"
+     ],
+     "name": "ぬるりところばす",
+     "effect": "相手のバトルポケモンをベンチポケモンと入れ替える。［バトル場に出すポケモンは相手が選ぶ。］",
+     "damage": 60
+    },
+    {
+     "cost": [
+      "Water",
+      "Metal",
+      "Colorless"
+     ],
+     "name": "シェルローリング",
+     "effect": "次の相手の番、このポケモンが受けるワザのダメージは「-30」される。",
+     "damage": 140
+    }
+   ],
+   "weaknesses": [],
+   "resistances": [],
+   "retreat": 3,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10a",
+    "name": "ダークファンタズマ"
+   }
+  },
+  {
+   "id": "S10a-083",
+   "localId": "083",
+   "name": "ヒスイ ゾロアークV",
+   "category": "Pokemon",
+   "rarity": "Ultra Rare",
+   "hp": 210,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [],
+     "name": "うつろがえり",
+     "effect": "のぞむなら、このポケモンをベンチポケモンと入れ替える。",
+     "damage": 30
+    },
+    {
+     "cost": [
+      "Colorless",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "シャドーサイクロン",
+     "effect": "このポケモンについているエネルギーを1個選び、ベンチポケモンにつけ替える。",
+     "damage": 130
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10a",
+    "name": "ダークファンタズマ"
+   }
+  },
+  {
+   "id": "S10a-084",
+   "localId": "084",
+   "name": "ウォロ",
+   "category": "Trainer",
+   "rarity": "Ultra Rare",
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分のベンチの「ポケモンV」を1匹選び、そのポケモンと、ついているすべてのカードを、トラッシュする。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S10a",
+    "name": "ダークファンタズマ"
+   }
+  },
+  {
+   "id": "S10a-085",
+   "localId": "085",
+   "name": "ススキ",
+   "category": "Trainer",
+   "rarity": "Ultra Rare",
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分の山札を2枚引く。自分のバトルポケモンが名前に「ヒスイ」とつくポケモンなら、さらに2枚引く。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S10a",
+    "name": "ダークファンタズマ"
+   }
+  },
+  {
+   "id": "S10a-086",
+   "localId": "086",
+   "name": "ヒナツ",
+   "category": "Trainer",
+   "rarity": "Ultra Rare",
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分の山札から進化ポケモン（「ルールを持つポケモン」をのぞく）を3枚まで選び、相手に見せて、手札に加える。そして山札を切る。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S10a",
+    "name": "ダークファンタズマ"
+   }
+  },
+  {
+   "id": "S10a-087",
+   "localId": "087",
+   "name": "野盗三姉妹",
+   "category": "Trainer",
+   "rarity": "Ultra Rare",
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "相手の山札を上から5枚見て、その中からグッズを好きなだけ選び、トラッシュする。残りのカードは山札にもどして切る。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S10a",
+    "name": "ダークファンタズマ"
+   }
+  },
+  {
+   "id": "S10a-088",
+   "localId": "088",
+   "name": "ラブトロスV",
+   "category": "Pokemon",
+   "rarity": "Character Super Rare",
+   "hp": 210,
+   "types": [
+    "Psychic"
+   ],
+   "stage": "Basic",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "あいのしゅごしん",
+     "effect": "このポケモンがいるかぎり、[P]エネルギーがついている自分のポケモン（「ラブトロスV」をのぞく）全員は、相手のポケモンから特性の効果を受けない。"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Psychic",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "ブロッサムテール",
+     "effect": "自分のトラッシュから基本エネルギーを2枚まで選び、ベンチポケモンに好きなようにつける。",
+     "damage": 100
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Metal",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10a",
+    "name": "ダークファンタズマ"
+   }
+  },
+  {
+   "id": "S10a-089",
+   "localId": "089",
+   "name": "エルレイドV",
+   "category": "Pokemon",
+   "rarity": "Character Super Rare",
+   "hp": 220,
+   "types": [
+    "Fighting"
+   ],
+   "stage": "Basic",
+   "attacks": [
+    {
+     "cost": [
+      "Fighting",
+      "Colorless"
+     ],
+     "name": "ライジングソード",
+     "effect": "自分がすでにとったサイドの枚数×50ダメージ追加。",
+     "damage": "20+"
+    },
+    {
+     "cost": [
+      "Fighting",
+      "Fighting",
+      "Colorless"
+     ],
+     "name": "バスタースイング",
+     "effect": "このワザのダメージは抵抗力を計算しない。",
+     "damage": 130
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Psychic",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10a",
+    "name": "ダークファンタズマ"
+   }
+  },
+  {
+   "id": "S10a-090",
+   "localId": "090",
+   "name": "ジバコイルVSTAR",
+   "category": "Pokemon",
+   "rarity": "Holo Rare",
+   "hp": 270,
+   "types": [
+    "Lightning"
+   ],
+   "stage": "VSTAR",
+   "evolveFrom": "ジバコイルV",
+   "attacks": [
+    {
+     "cost": [
+      "Lightning",
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "マグネグリップ",
+     "effect": "自分の山札からグッズを2枚まで選び、相手に見せて、手札に加える。そして山札を切る。",
+     "damage": 180
+    },
+    {
+     "cost": [
+      "Lightning",
+      "Lightning"
+     ],
+     "name": "エレクトロスター",
+     "effect": "相手のベンチポケモン2匹に、それぞれ90ダメージ。［ベンチは弱点・抵抗力を計算しない。］［対戦中、自分はVSTARパワーを1回しか使えない。］"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10a",
+    "name": "ダークファンタズマ"
+   }
+  },
+  {
+   "id": "S10a-091",
+   "localId": "091",
+   "name": "ヒスイ ヌメルゴンVSTAR",
+   "category": "Pokemon",
+   "rarity": "Holo Rare",
+   "hp": 270,
+   "types": [
+    "Dragon"
+   ],
+   "stage": "VSTAR",
+   "evolveFrom": "ヒスイ ヌメルゴンV",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "モイストスター",
+     "effect": "自分の番に使える。このポケモンのHPを、すべて回復する。［対戦中、自分はVSTARパワーを1回しか使えない。］"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Water",
+      "Metal",
+      "Colorless"
+     ],
+     "name": "アイアンローリング",
+     "effect": "次の相手の番、このポケモンが受けるワザのダメージは「-80」される。",
+     "damage": 200
+    }
+   ],
+   "weaknesses": [],
+   "resistances": [],
+   "retreat": 3,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10a",
+    "name": "ダークファンタズマ"
+   }
+  },
+  {
+   "id": "S10a-092",
+   "localId": "092",
+   "name": "ヒスイ ゾロアークVSTAR",
+   "category": "Pokemon",
+   "rarity": "Holo Rare",
+   "hp": 270,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "VSTAR",
+   "evolveFrom": "ヒスイ ゾロアークV",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "ファントムスター",
+     "effect": "自分の番に使える。自分の手札をすべてトラッシュし、山札を7枚引く。［対戦中、自分はVSTARパワーを1回しか使えない。］"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "のろいをきざむ",
+     "effect": "自分の場のダメカンがのっているポケモンの数×50ダメージ。",
+     "damage": "50×"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10a",
+    "name": "ダークファンタズマ"
+   }
+  },
+  {
+   "id": "S10a-093",
+   "localId": "093",
+   "name": "ウォロ",
+   "category": "Trainer",
+   "rarity": "Holo Rare",
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分のベンチの「ポケモンV」を1匹選び、そのポケモンと、ついているすべてのカードを、トラッシュする。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S10a",
+    "name": "ダークファンタズマ"
+   }
+  },
+  {
+   "id": "S10a-094",
+   "localId": "094",
+   "name": "ススキ",
+   "category": "Trainer",
+   "rarity": "Holo Rare",
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分の山札を2枚引く。自分のバトルポケモンが名前に「ヒスイ」とつくポケモンなら、さらに2枚引く。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S10a",
+    "name": "ダークファンタズマ"
+   }
+  },
+  {
+   "id": "S10a-095",
+   "localId": "095",
+   "name": "ヒナツ",
+   "category": "Trainer",
+   "rarity": "Holo Rare",
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分の山札から進化ポケモン（「ルールを持つポケモン」をのぞく）を3枚まで選び、相手に見せて、手札に加える。そして山札を切る。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S10a",
+    "name": "ダークファンタズマ"
+   }
+  },
+  {
+   "id": "S10a-096",
+   "localId": "096",
+   "name": "野盗三姉妹",
+   "category": "Trainer",
+   "rarity": "Holo Rare",
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "相手の山札を上から5枚見て、その中からグッズを好きなだけ選び、トラッシュする。残りのカードは山札にもどして切る。",
+   "trainerType": "Supporter",
+   "set": {
+    "id": "S10a",
+    "name": "ダークファンタズマ"
+   }
+  },
+  {
+   "id": "S10a-097",
+   "localId": "097",
+   "name": "ヒスイ ゾロアークVSTAR",
+   "category": "Pokemon",
+   "rarity": "Mega Hyper Rare",
+   "hp": 270,
+   "types": [
+    "Colorless"
+   ],
+   "stage": "VSTAR",
+   "evolveFrom": "ヒスイ ゾロアークV",
+   "abilities": [
+    {
+     "type": "Ability",
+     "name": "ファントムスター",
+     "effect": "自分の番に使える。自分の手札をすべてトラッシュし、山札を7枚引く。［対戦中、自分はVSTARパワーを1回しか使えない。］"
+    }
+   ],
+   "attacks": [
+    {
+     "cost": [
+      "Colorless",
+      "Colorless"
+     ],
+     "name": "のろいをきざむ",
+     "effect": "自分の場のダメカンがのっているポケモンの数×50ダメージ。",
+     "damage": "50×"
+    }
+   ],
+   "weaknesses": [
+    {
+     "type": "Fighting",
+     "value": "x2"
+    }
+   ],
+   "resistances": [],
+   "retreat": 2,
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "set": {
+    "id": "S10a",
+    "name": "ダークファンタズマ"
+   }
+  },
+  {
+   "id": "S10a-098",
+   "localId": "098",
+   "name": "ダークパッチ",
+   "category": "Trainer",
+   "rarity": "Mega Hyper Rare",
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "自分のトラッシュから「基本[悪]エネルギー」を1枚選び、ベンチの[悪]ポケモンにつける。",
+   "trainerType": "Item",
+   "set": {
+    "id": "S10a",
+    "name": "ダークファンタズマ"
+   }
+  },
+  {
+   "id": "S10a-099",
+   "localId": "099",
+   "name": "災いの箱",
+   "category": "Trainer",
+   "rarity": "Mega Hyper Rare",
+   "regulationMark": "F",
+   "legal": {
+    "standard": false,
+    "expanded": false
+   },
+   "effect": "このカードをつけている「ポケモンV」のHPがまんたんの状態で、相手のポケモンからワザのダメージを受けてきぜつしたとき、ワザを使ったポケモンにダメカンを8個のせる。",
+   "trainerType": "Tool",
+   "set": {
+    "id": "S10a",
+    "name": "ダークファンタズマ"
+   }
+  }
+ ]
+}
