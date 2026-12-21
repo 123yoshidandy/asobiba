@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { issueFromFeedback, syncFeedback, gameNameOf, AwsCliFeedbackStore, githubCreateIssue, ensureLabel, FEEDBACK_LABEL, MAX_PER_RUN } from './feedback-to-issues.mjs';
+import { issueFromFeedback, syncFeedback, gameNameOf, AwsCliFeedbackStore, githubCreateIssue, ensureLabel, FEEDBACK_LABEL, OWNER_NAME, MAX_PER_RUN } from './feedback-to-issues.mjs';
 
 const item = (n, extra = {}) => ({ pk: `FEEDBACK#${String(n).padStart(13, '0')}-aaaaaaaa`, status: 'pending', title: `題${n}`, body: `本文${n}`, game: '', kind: 'request', contact: '', createdAt: n, ...extra });
 
@@ -28,34 +28,49 @@ test('本文に、種別・ゲーム・連絡先・受け付けの経路を付�
     assert.match(body, /- 連絡先: me@example\.com/);
     assert.match(body, /GitHub のアカウントなし/);
     assert.doesNotMatch(body + issueFromFeedback(item(1)).title, /claude|anthropic|\bAI\b|生成/i);
-    assert.match(issueFromFeedback(item(1, { body: '' })).body, /^（本文なし）/);
+    assert.match(issueFromFeedback(item(1, { body: '' })).body, /^（本文なし）\n/);
     // 参照・リンクは、本文の中のバッククォートより長い囲みに入れて無効にする
     const quoted = issueFromFeedback(item(1, { body: 'see other/repo#1 ````x````' })).body;
     assert.match(quoted, /^`````\nsee other\/repo#1 ````x````\n`````\n/);
 });
 
-test('フォーム由来の Issue には feedback ラベルを付ける', () => {
-    assert.deepEqual(issueFromFeedback(item(1, { kind: 'other' })).labels, ['feedback']);
-    assert.equal(FEEDBACK_LABEL, 'feedback');
+test('製作者以外のフォーム由来の Issue には user-feedback ラベルを付ける', () => {
+    assert.deepEqual(issueFromFeedback(item(1, { kind: 'other' })).labels, ['user-feedback']);
+    assert.equal(FEEDBACK_LABEL, 'user-feedback');
+});
+
+test('送信者名が製作者なら、ラベルを付けない（種別のラベルだけ）。それ以外は、user-feedback を付ける', () => {
+    assert.equal(OWNER_NAME, 'かずき');
+    for (const name of ['かずき', ' かずき ']) {
+        const { labels, body } = issueFromFeedback(item(1, { name, kind: 'request' }));
+        assert.deepEqual(labels, ['enhancement']);
+        assert.doesNotMatch(body, /送信者/);
+    }
+    for (const name of [undefined, '', 'たろう', 'かずきち']) {
+        const { labels, body } = issueFromFeedback(item(1, { name, kind: 'other' }));
+        assert.deepEqual(labels, ['user-feedback']);
+        assert.equal(/- 送信者: たろう/.test(body), name === 'たろう');
+    }
+    assert.match(issueFromFeedback(item(1, { name: '@bob' })).body, /- 送信者: @\u200Bbob/);
 });
 
 test('種別に応じて enhancement・bug のラベルも付ける。その他・不明は feedback だけ', () => {
-    assert.deepEqual(issueFromFeedback(item(1, { kind: 'request' })).labels, ['feedback', 'enhancement']);
-    assert.deepEqual(issueFromFeedback(item(1, { kind: 'bug' })).labels, ['feedback', 'bug']);
-    assert.deepEqual(issueFromFeedback(item(1, { kind: 'other' })).labels, ['feedback']);
-    assert.deepEqual(issueFromFeedback(item(1, { kind: undefined })).labels, ['feedback']);
+    assert.deepEqual(issueFromFeedback(item(1, { kind: 'request' })).labels, ['user-feedback', 'enhancement']);
+    assert.deepEqual(issueFromFeedback(item(1, { kind: 'bug' })).labels, ['user-feedback', 'bug']);
+    assert.deepEqual(issueFromFeedback(item(1, { kind: 'other' })).labels, ['user-feedback']);
+    assert.deepEqual(issueFromFeedback(item(1, { kind: undefined })).labels, ['user-feedback']);
 });
 
 test('ensureLabel：enhancement・bug は GitHub の標準の色・説明で作る', async () => {
     const bodies = [];
-    for (const name of ['feedback', 'enhancement', 'bug']) await ensureLabel({ token: 't', repository: 'o/r', name, log: () => {}, fetchImpl: async (url, init) => { bodies.push(JSON.parse(init.body)); return { ok: true, status: 201 }; } });
-    assert.deepEqual(bodies.map((b) => [b.name, b.color]), [['feedback', '0e8a16'], ['enhancement', 'a2eeef'], ['bug', 'd73a4a']]);
+    for (const name of ['user-feedback', 'enhancement', 'bug']) await ensureLabel({ token: 't', repository: 'o/r', name, log: () => {}, fetchImpl: async (url, init) => { bodies.push(JSON.parse(init.body)); return { ok: true, status: 201 }; } });
+    assert.deepEqual(bodies.map((b) => [b.name, b.color]), [['user-feedback', 'fbca04'], ['enhancement', 'a2eeef'], ['bug', 'd73a4a']]);
 });
 
 test('syncFeedback は、createIssue にラベルを渡す', async () => {
     const seen = [];
     await syncFeedback({ store: new FakeStore([item(1)]), createIssue: async (issue) => { seen.push(issue); return 1; }, log: () => {} });
-    assert.deepEqual(seen[0].labels, ['feedback', 'enhancement']);
+    assert.deepEqual(seen[0].labels, ['user-feedback', 'enhancement']);
 });
 
 test('ensureLabel：作れたら true、既にあれば（422）false で黙って進む、通信の失敗でも投げない', async () => {
@@ -63,7 +78,7 @@ test('ensureLabel：作れたら true、既にあれば（422）false で黙っ�
     const ok = await ensureLabel({ token: 't', repository: 'o/r', log: () => {}, fetchImpl: async (url, init) => { calls.push({ url, body: JSON.parse(init.body) }); return { ok: true, status: 201 }; } });
     assert.equal(ok, true);
     assert.equal(calls[0].url, 'https://api.github.com/repos/o/r/labels');
-    assert.equal(calls[0].body.name, 'feedback');
+    assert.equal(calls[0].body.name, 'user-feedback');
     const logs = [];
     assert.equal(await ensureLabel({ token: 't', repository: 'o/r', log: (m) => logs.push(m), fetchImpl: async () => ({ ok: false, status: 422 }) }), false);
     assert.equal(logs.length, 0);

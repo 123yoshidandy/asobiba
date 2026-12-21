@@ -5,17 +5,29 @@
 export const LIMITS = { title: 100, body: 4000 };
 const GAME_NAME = /^[a-z0-9][a-z0-9-]{0,63}$/;
 const KIND_VALUES = ['bug', 'request', 'other'];
+const NAME_KEY = 'netplay.name'; // ロビー・ログインと同じ名前の置き場（packages/netplay-kit/client/user-stats.js の NAME_KEY と同じ。ページには写しだけ置くので、ここに書く）
+const MAX_NAME_LENGTH = 12;
 
 // 入力欄の値を、送る本文にする。タイトルがなければ文字の理由（なければ null と本文）
-export function buildPayload({ title = '', body = '', kind = 'other', game = '', website = '' }) {
+export function buildPayload({ title = '', body = '', kind = 'other', game = '', website = '', name = '' }) {
     const payload = {
         title: title.trim().slice(0, LIMITS.title),
         body: body.trim().slice(0, LIMITS.body),
         kind: KIND_VALUES.includes(kind) ? kind : 'other',
         game: GAME_NAME.test(game) ? game : '',
+        name: String(name ?? '').trim().slice(0, MAX_NAME_LENGTH),
         website
     };
     return payload.title ? { error: null, payload } : { error: 'タイトルを書いてください', payload };
+}
+
+// 利用者が自分で付けた表示名（ログイン・ロビーの名前）。なければ ''
+export function savedName() {
+    try {
+        return localStorage.getItem(NAME_KEY) ?? '';
+    } catch {
+        return '';
+    }
 }
 
 // 送る。{ ok, message }。通信できない・断られたときは ok: false（入力は消さずに、もう一度送れるようにする）
@@ -64,7 +76,8 @@ function init() {
         const kind = form.elements.kind.value;
         const { error, payload } = buildPayload({
             title: form.elements.title.value, body: form.elements.body.value, kind,
-            game: game && form.elements.scope.value === 'game' ? game : '', website: form.elements.website.value
+            game: game && form.elements.scope.value === 'game' ? game : '', website: form.elements.website.value,
+            name: savedName()
         });
         status.className = '';
         if (error) {

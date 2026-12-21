@@ -27,14 +27,14 @@ const stored = (store) => [...store.items.values()].filter((item) => item.pk.sta
 
 test('受け付けると、pending のまま保存し、30日で消える印を付ける', async () => {
     const { store, post } = setup();
-    const response = await post({ title: ' 花火の  色 ', body: '見分けにくい', game: 'hanabi', kind: 'bug', contact: 'a@example.com' });
+    const response = await post({ title: ' 花火の  色 ', body: '見分けにくい', game: 'hanabi', kind: 'bug', contact: 'a@example.com', name: ' かずき ' });
     assert.equal(response.statusCode, 200);
     assert.deepEqual(JSON.parse(response.body), { ok: true });
     assert.equal(response.headers['Access-Control-Allow-Origin'], '*');
     const [item] = stored(store);
     assert.match(item.pk, /^FEEDBACK#\d{13}-00000001$/);
     const { pk, createdAt, expiresAt, ...rest } = item;
-    assert.deepEqual(rest, { status: 'pending', title: '花火の 色', body: '見分けにくい', game: 'hanabi', kind: 'bug', contact: 'a@example.com' });
+    assert.deepEqual(rest, { status: 'pending', title: '花火の 色', body: '見分けにくい', game: 'hanabi', kind: 'bug', contact: 'a@example.com', name: 'かずき' });
     assert.equal(expiresAt - Math.floor(createdAt / 1000), 30 * 24 * 60 * 60);
 });
 
@@ -195,9 +195,9 @@ test('ページ：ゲームを選ぶ欄はなく、「このゲーム／全般�
 
 test('クライアント：入力を整えて本文にし、タイトルなしは断る', () => {
     assert.equal(buildPayload({ title: '  ', body: 'x' }).error, 'タイトルを書いてください');
-    const { error, payload } = buildPayload({ title: ' t ', body: ' b ', kind: 'hack', game: 'Bad Game', website: '' });
+    const { error, payload } = buildPayload({ title: ' t ', body: ' b ', kind: 'hack', game: 'Bad Game', website: '', name: ' かずき ' });
     assert.equal(error, null);
-    assert.deepEqual(payload, { title: 't', body: 'b', kind: 'other', game: '', website: '' });
+    assert.deepEqual(payload, { title: 't', body: 'b', kind: 'other', game: '', name: 'かずき', website: '' });
 });
 
 test('クライアント：送れたら成功、断られたらサーバーの理由、通信できなければ入力を残す案内', async () => {

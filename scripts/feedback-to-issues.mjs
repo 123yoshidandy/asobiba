@@ -1,5 +1,5 @@
 // 受け付けた要望・不具合（DynamoDB の FEEDBACK#…。server/src/feedback.js）を GitHub の Issue にする（docs/feedback.md）
-// GitHub Actions の feedback-to-issues.yml が、30分おきをねらって動かす（間引かれることがある）。AWS には OIDC で入り、テーブルは AWS CLI で読み書きする（依存なし）
+// GitHub Actions の feedback-to-issues.yml が、日本時間の 8時と20時に動かす（遅れることがある）。AWS には OIDC で入り、テーブルは AWS CLI で読み書きする（依存なし）
 // - Issue のタイトルは「[ゲーム名] タイトル」（ゲームがなければタイトルだけ。#133 で【要望・不具合】の接頭辞をやめた）。種別に応じて enhancement・bug のラベルも付ける。ゲーム名は games/<名前>/ の manifest の name
 // - Issue にしたら、受け付けた内容を status: done にし、issueNumber を書いて、7日で消えるようにする
 // - 1回に Issue にするのは MAX_PER_RUN 件まで（残りは次の回）。1件で失敗しても、ほかの件は続ける
@@ -13,13 +13,17 @@ import { REPOSITORY } from './portal/links.js';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 export const MAX_PER_RUN = 20;
 const DONE_TTL_SECONDS = 7 * 24 * 60 * 60;
-// フォーム由来の Issue に付けるラベル（#124）。無ければ main の ensureLabel が先に作る
-export const FEEDBACK_LABEL = 'feedback';
+// 製作者以外のフォーム由来の Issue に付けるラベル（#124・#176）。無ければ main の ensureLabel が先に作る
+export const FEEDBACK_LABEL = 'user-feedback';
 // 種別に付ける GitHub の標準のラベル（#133。その他は feedback だけ）
 export const KIND_ISSUE_LABELS = { request: 'enhancement', bug: 'bug' };
+// 製作者の表示名（#176）。この名前で送られた受け付けは、ラベルを付けず、通常の Issue と同じ扱い（基本的にすべて対応する）にする。なりすましは気にしない（利用者の意向）。決め打ちはここだけ
+export const OWNER_NAME = 'かずき';
+const normalizeName = (name) => String(name ?? '').normalize('NFKC').replace(/\s+/g, ' ').trim();
+export const isOwner = (item) => normalizeName(item.name) === normalizeName(OWNER_NAME);
 // ensureLabel が作るラベルの色・説明（enhancement・bug は GitHub の標準に合わせる）
 export const LABEL_DEFS = {
-    [FEEDBACK_LABEL]: { color: '0e8a16', description: '要望・不具合のフォームから届いたもの' },
+    [FEEDBACK_LABEL]: { color: 'fbca04', description: 'ユーザーからの声（必ずしも対応する必要はない）' },
     enhancement: { color: 'a2eeef', description: 'New feature or request' },
     bug: { color: 'd73a4a', description: "Something isn't working" }
 };
@@ -44,11 +48,14 @@ export function issueFromFeedback(item, { gameName = item.game } = {}) {
     const details = [
         `- 種別: ${KIND_LABELS[item.kind] ?? KIND_LABELS.other}`,
         ...(item.game ? [`- ゲーム: ${gameName}（${item.game}）`] : []),
+        ...(item.name && !isOwner(item) ? [`- 送信者: ${defuseMentions(item.name)}`] : []),
         ...(item.contact ? [`- 連絡先: ${defuseMentions(item.contact)}`] : []),
         '- 受け付け: 要望・不具合のフォーム（GitHub のアカウントなし）'
     ];
     const text = defuseMentions(item.body || '').trim();
-    return { title, body: `${quoteBody(text)}\n\n---\n${details.join('\n')}\n`, labels: [FEEDBACK_LABEL, ...(KIND_ISSUE_LABELS[item.kind] ? [KIND_ISSUE_LABELS[item.kind]] : [])] };
+    const owner = isOwner(item);
+    const labels = [...(owner ? [] : [FEEDBACK_LABEL]), ...(KIND_ISSUE_LABELS[item.kind] ? [KIND_ISSUE_LABELS[item.kind]] : [])];
+    return { title, body: `${quoteBody(text)}\n\n---\n${details.join('\n')}\n`, labels };
 }
 
 // games/<名前>/ の manifest の name（なければフォルダ名）
