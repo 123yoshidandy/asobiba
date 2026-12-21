@@ -121,7 +121,9 @@ jobs:
           all=false
           if [ -n "$base" ] && git cat-file -e "$base^{commit}" 2>/dev/null; then
             echo "比べる元: $base（最後に成功したデプロイ）"
-            targets=$(node scripts/changed-games.mjs "$base" | grep '^games/' || true)
+            # node が落ちたときに「流すゲームなし」と取り違えないよう、先に受けて失敗で止め、そのあとで絞る（B2-04）
+            changed=$(node scripts/changed-games.mjs "$base")
+            targets=$(printf '%s\n' "$changed" | grep '^games/' || true)
           else
             echo "比べる元が見つからないので、全ゲームを流す"
             all=true
