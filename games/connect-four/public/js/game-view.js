@@ -11,6 +11,10 @@ export function createGameView(game, seat, { since = 0 } = {}) {
     return {
         you: seat ?? null,
         players: game.players.map(p => ({ id: p.id, name: p.name, isCPU: p.isCPU })),
+        size: game.size ?? '7x6',
+        cols: game.cols ?? 7,
+        rows: game.rows ?? 6,
+        misere: Boolean(game.misere),
         board: [...game.board],
         current: game.current,
         redSeat: game.redSeat ?? 0,

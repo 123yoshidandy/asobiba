@@ -46,6 +46,15 @@
                     <button type="button" role="radio" data-value="1"><svg class="disc-art" viewBox="0 0 100 100" aria-hidden="true"><use href="#d-red"/></svg>赤（先手）</button>
                     <button type="button" role="radio" data-value="2"><svg class="disc-art" viewBox="0 0 100 100" aria-hidden="true"><use href="#d-yellow"/></svg>黄（後手）</button>
                 </div>
+                <div id="size" class="segmented" role="radiogroup" aria-label="盤の大きさ（列×段）">
+                    <button type="button" role="radio" data-value="5x4">5×4</button>
+                    <button type="button" role="radio" data-value="7x6">7×6</button>
+                    <button type="button" role="radio" data-value="8x7">8×7</button>
+                </div>
+                <div id="rule" class="segmented" role="radiogroup" aria-label="遊び方">
+                    <button type="button" role="radio" data-value="normal">ふつう</button>
+                    <button type="button" role="radio" data-value="misere">ミゼール（逆）</button>
+                </div>
                 <div class="buttons">
                     <button id="start" class="btn primary">ゲーム開始</button>
                     <button id="resume" class="btn secondary" hidden>続きから</button>
@@ -66,6 +75,7 @@
                 <button id="open-help-game" class="icon-btn" aria-label="遊び方" title="遊び方"><svg class="ico" aria-hidden="true"><use href="#i-help"/></svg></button>
                 <a class="icon-btn feedback-link" href="../feedback/?game=connect-four" target="_blank" rel="noopener" aria-label="要望・不具合" title="要望・不具合"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-7 12h-2v-2h2v2zm0-4h-2V6h2v4z"/></svg></a>
             </header>
+            <div id="rule-tag" class="rule-tag" hidden>4つ並べたら負け（ミゼール）</div>
             <div class="play-area">
                 <div id="players" class="players"></div>
                 <div id="board" class="board" aria-label="盤"></div>

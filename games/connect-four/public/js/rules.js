@@ -1,12 +1,22 @@
 /**
  * 盤と、4つ並びの判定（DOM に依存しない。ゲーム・画面・テストで共通に使う。CPU は速さのために engine.js を使う）
  *
- * 盤は 横7列 × 縦6段。マスの番号は r*7+c（r は上から 0〜5、c は左から 0〜6）。コマは列の一番下の空きに落ちる
+ * 盤は 横7列 × 縦6段（標準）。5列×4段・8列×7段も選べる（連結数は4のまま）。マスの番号は r*列数+c（r は上から、c は左から）。コマは列の一番下の空きに落ちる
+ * 盤の大きさは、盤の長さから決める（20・42・56 のどれか。関数に大きさを渡さなくてよい）
  * コマ：0 空き／1 赤／2 黄。赤が先手。赤の席は redSeat（既定は席0。オンラインでは create に渡される firstSeat で毎回ランダムに決まる）
  */
 
-export const COLS = 7;
-export const ROWS = 6;
+// 盤の大きさ（options.size の名前は「列×段」）。標準は 7x6
+export const BOARD_SIZES = {
+    '5x4': { cols: 5, rows: 4, label: '5×4' },
+    '7x6': { cols: 7, rows: 6, label: '7×6' },
+    '8x7': { cols: 8, rows: 7, label: '8×7' }
+};
+export const DEFAULT_SIZE = '7x6';
+export const CONNECT = 4;
+
+export const COLS = BOARD_SIZES[DEFAULT_SIZE].cols;
+export const ROWS = BOARD_SIZES[DEFAULT_SIZE].rows;
 export const CELLS = COLS * ROWS;
 export const EMPTY = 0;
 export const RED = 1;
@@ -14,25 +24,31 @@ export const YELLOW = 2;
 export const colorOf = (seat, redSeat = 0) => (seat === redSeat ? RED : YELLOW);
 export const other = (color) => 3 - color;
 
-export const rowOf = (sq) => Math.floor(sq / COLS);
-export const colOf = (sq) => sq % COLS;
-export const cellOf = (row, col) => row * COLS + col;
+// 盤の長さから、列数と段数を決める（長さは大きさごとに違う）
+const DIMS_BY_LENGTH = new Map(Object.values(BOARD_SIZES).map(({ cols, rows }) => [cols * rows, { cols, rows }]));
+export const dimsOf = (board) => DIMS_BY_LENGTH.get(board.length) ?? { cols: COLS, rows: ROWS };
+
+export const rowOf = (sq, cols = COLS) => Math.floor(sq / cols);
+export const colOf = (sq, cols = COLS) => sq % cols;
+export const cellOf = (row, col, cols = COLS) => row * cols + col;
 
 // 横・縦・右下がり・右上がり
 const DIRS = [[0, 1], [1, 0], [1, 1], [1, -1]];
 
-export const emptyBoard = () => Array(CELLS).fill(EMPTY);
+export const emptyBoard = (size = DEFAULT_SIZE) => Array(BOARD_SIZES[size].cols * BOARD_SIZES[size].rows).fill(EMPTY);
 
 // col に落としたときに止まる段（一番下の空き）。列が埋まっていれば -1
 export function dropRow(board, col) {
-    for (let row = ROWS - 1; row >= 0; row--) if (board[cellOf(row, col)] === EMPTY) return row;
+    const { cols, rows } = dimsOf(board);
+    for (let row = rows - 1; row >= 0; row--) if (board[cellOf(row, col, cols)] === EMPTY) return row;
     return -1;
 }
 
 // コマを落とせる列（左から）
 export function legalColumns(board) {
+    const { cols } = dimsOf(board);
     const list = [];
-    for (let col = 0; col < COLS; col++) if (board[cellOf(0, col)] === EMPTY) list.push(col);
+    for (let col = 0; col < cols; col++) if (board[cellOf(0, col, cols)] === EMPTY) list.push(col);
     return list;
 }
 
@@ -41,7 +57,7 @@ export function applyDrop(board, col, color) {
     const row = dropRow(board, col);
     if (row < 0) return null;
     const next = [...board];
-    const sq = cellOf(row, col);
+    const sq = cellOf(row, col, dimsOf(board).cols);
     next[sq] = color;
     return { board: next, sq, row };
 }
@@ -50,21 +66,22 @@ export function applyDrop(board, col, color) {
 export function winLineAt(board, sq) {
     const color = board[sq];
     if (color === EMPTY) return null;
-    const r0 = rowOf(sq);
-    const c0 = colOf(sq);
+    const { cols, rows } = dimsOf(board);
+    const r0 = rowOf(sq, cols);
+    const c0 = colOf(sq, cols);
     let best = null;
     for (const [dr, dc] of DIRS) {
         const line = [sq];
         for (const sign of [1, -1]) {
             let r = r0 + dr * sign;
             let c = c0 + dc * sign;
-            while (r >= 0 && r < ROWS && c >= 0 && c < COLS && board[cellOf(r, c)] === color) {
-                line.push(cellOf(r, c));
+            while (r >= 0 && r < rows && c >= 0 && c < cols && board[cellOf(r, c, cols)] === color) {
+                line.push(cellOf(r, c, cols));
                 r += dr * sign;
                 c += dc * sign;
             }
         }
-        if (line.length >= 4 && (!best || line.length > best.length)) best = line;
+        if (line.length >= CONNECT && (!best || line.length > best.length)) best = line;
     }
     return best ? best.sort((a, b) => a - b) : null;
 }
@@ -78,5 +95,5 @@ export function countDiscs(board) {
         if (s === RED) red++;
         else if (s === YELLOW) yellow++;
     });
-    return { red, yellow, empty: CELLS - red - yellow };
+    return { red, yellow, empty: board.length - red - yellow };
 }

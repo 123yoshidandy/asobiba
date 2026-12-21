@@ -6,7 +6,8 @@
  * - 4つ並んだら、並んだコマを金の輪で囲んで知らせる
  */
 
-import { COLS, ROWS, colorOf, cellOf, dropRow } from './rules.js';
+import { BOARD_SIZES, DEFAULT_SIZE, colorOf, cellOf, dropRow } from './rules.js';
+import { RULES } from './game.js';
 import LocalGameController, { loadSavedGame, clearSavedGame } from './game-controller.js';
 import { normalizeLevel } from './cpu-player.js';
 import { symbolsSvg, discSvg, COLOR_NAME } from './art.js';
@@ -29,13 +30,15 @@ const reduceMotion = () => !Motion.enabled(); // 動きを減らす設定のと�
 const fallMs = (row) => (FALL_BASE_MS + FALL_STEP_MS * row) * Motion.speedScale();
 
 function loadSettings() {
-    const defaults = { mode: 'cpu', level: 'normal', color: 1 };
+    const defaults = { mode: 'cpu', level: 'normal', color: 1, size: DEFAULT_SIZE, rule: 'normal' };
     try {
         const saved = loadJson(SETTINGS_KEY, {});
         return {
             mode: ['cpu', 'two'].includes(saved.mode) ? saved.mode : defaults.mode,
             level: normalizeLevel(saved.level ?? defaults.level),
-            color: [1, 2].includes(saved.color) ? saved.color : defaults.color
+            color: [1, 2].includes(saved.color) ? saved.color : defaults.color,
+            size: Object.hasOwn(BOARD_SIZES, saved.size) ? saved.size : defaults.size,
+            rule: Object.hasOwn(RULES, saved.rule) ? saved.rule : defaults.rule
         };
     } catch {
         return defaults;
@@ -68,7 +71,10 @@ export default class UI {
             cpuStepDelayMs: 700,
             minPlayers: 2,
             maxPlayers: 2,
-            settings: [],
+            settings: [
+                { key: 'size', label: '盤の大きさ（列×段）', options: Object.entries(BOARD_SIZES).map(([value, s]) => ({ value, label: s.label })) },
+                { key: 'rule', label: '遊び方', options: Object.entries(RULES).map(([value, r]) => ({ value, label: r.label })) }
+            ],
             onStart: (controller) => this.beginGame(controller),
             onUpdate: () => this.onControllerUpdate(),
             onError: (message) => this.onControllerError(message),
@@ -157,12 +163,12 @@ export default class UI {
     }
 
     newGame() {
-        const { mode, level, color } = this.settings;
+        const { mode, level, color, size, rule } = this.settings;
         const players = mode === 'two'
             ? [{ name: '赤', isCPU: false }, { name: '黄', isCPU: false }]
             : [{ name: currentUser() || 'あなた', isCPU: false }, { name: 'CPU', isCPU: true, cpuLevel: level }];
         if (mode === 'cpu' && color === 2) players.reverse();
-        this.startGame({ players, options: { startedAt: Date.now() } });
+        this.startGame({ players, options: { startedAt: Date.now(), ...(size !== DEFAULT_SIZE ? { size } : {}), ...(rule === 'misere' ? { misere: true } : {}) } });
     }
 
     stopGame() {
@@ -185,6 +191,8 @@ export default class UI {
         pick('#mode', 'mode');
         pick('#cpu-level', 'level');
         pick('#color', 'color', Number);
+        pick('#size', 'size');
+        pick('#rule', 'rule');
         $('#start').addEventListener('click', () => this.newGame());
         $('#resume').addEventListener('click', () => {
             const saved = loadSavedGame();
@@ -245,11 +253,13 @@ export default class UI {
     // ---- タイトル・遊び方 ----
 
     renderSetup() {
-        const { mode, level, color } = this.settings;
+        const { mode, level, color, size, rule } = this.settings;
         const mark = (selector, value) => document.querySelectorAll(`${selector} button`).forEach(b => b.setAttribute('aria-checked', String(b.dataset.value === String(value))));
         mark('#mode', mode);
         mark('#cpu-level', level);
         mark('#color', color);
+        mark('#size', size);
+        mark('#rule', rule);
         document.querySelectorAll('.cpu-only').forEach(el => el.classList.toggle('off', mode !== 'cpu'));
     }
 
@@ -266,7 +276,7 @@ export default class UI {
     renderHelp() {
         $('#help-body').innerHTML = `
             <h3>目的</h3>
-            <p>縦6段・横7列の盤に、赤と黄のコマを交互に落とします。縦・横・斜めのどれかに、自分のコマを4つ並べた方が勝ちです。赤が先手です。</p>
+            <p>縦6段・横7列の盤に、赤と黄のコマを交互に落とします。縦・横・斜めのどれかに、自分のコマを4つ並べた方が勝ちです。赤が先手です。盤は、タイトル画面で 5列×4段・8列×7段にも変えられます（並べる数は4のまま。盤が小さいほど早く決着がつきます）。</p>
             <h3>落とし方</h3>
             <p>好きな列を選ぶと、コマがその列の一番下の空きに止まります。いっぱいの列には落とせません。</p>
             ${pic('drop')}
@@ -281,6 +291,9 @@ export default class UI {
             ${pic('double')}
             <h3>終わり</h3>
             <p>盤がいっぱいになっても、だれも4つ並べていなければ引き分けです。</p>
+            <h3 data-tab="ミゼール">ミゼール（逆）ルール</h3>
+            <p>タイトル画面の「遊び方」でミゼール（逆）を選ぶと、勝ち負けが逆になります。落とし方は同じで、縦・横・斜めのどれかに、自分のコマを<b>4つ並べてしまった方が負け</b>です。盤がいっぱいになって、だれも4つ並べていなければ引き分けです。</p>
+            <p>自分の3つ並びは、4つ目を落とさされる原因になります。相手に3つ並びを作らせ、4つ目の穴に落とすしかない形に追い込みましょう。落とせる列がすべて4つ並びになるときは、どれかに落として負けます。CPU も、このルールに合わせて指します。</p>
             <h3>操作</h3>
             <p>列を押すと、そこにコマを落とします。押せる列の上に▼が光ります。右上の矢印で1手戻せます（待った。CPU 戦では、あなたの手とそのあとの CPU の手を戻します）。</p>
             <h3>CPU の強さ</h3>
@@ -331,11 +344,17 @@ export default class UI {
         const anim = this.anim;
         const last = view.lastMove?.sq ?? null;
         const win = new Set(view.winLine ?? []);
+        const cols = view.cols ?? 7;
+        const rows = view.rows ?? 6;
+        const area = $('.play-area');
+        area.style.setProperty('--cols', cols);
+        area.style.setProperty('--rows', rows);
+        $('#rule-tag').hidden = !view.misere;
         const columns = [];
-        for (let col = 0; col < COLS; col++) {
+        for (let col = 0; col < cols; col++) {
             const slots = [];
-            for (let row = 0; row < ROWS; row++) {
-                const sq = cellOf(row, col);
+            for (let row = 0; row < rows; row++) {
+                const sq = cellOf(row, col, cols);
                 const s = view.board[sq];
                 let disc = '';
                 if (s) {
@@ -395,12 +414,14 @@ export default class UI {
         this.resultShown = true;
         const twoPlayers = this.hotseat(v);
         const winnerColor = v.winner === null ? null : colorOf(v.winner, v.redSeat ?? 0);
+        // ミゼールで並んだ線は、負けた方のコマ
+        const lineColor = v.winner === null ? null : colorOf(v.misere ? 1 - v.winner : v.winner, v.redSeat ?? 0);
         const title = v.winner === null ? '引き分け'
             : twoPlayers ? `${COLOR_NAME[winnerColor]}の勝ち`
                 : v.winner === v.you ? 'あなたの勝ち' : this.controller?.isOnline ? `${this.nameOf(v.winner)}の勝ち` : 'CPU の勝ち';
         $('#result-title').textContent = title;
         $('#result-text').innerHTML = winnerColor
-            ? `<span class="score">${discSvg(winnerColor)}${v.winLine.length}つ並び</span>`
+            ? `<span class="score">${discSvg(lineColor)}${v.winLine.length}つ並び${v.misere ? '（並べた方の負け）' : ''}</span>`
             : '<small>盤がいっぱいになりました</small>';
         $('#result').showModal();
     }

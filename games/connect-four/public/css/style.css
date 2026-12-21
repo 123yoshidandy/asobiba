@@ -149,15 +149,18 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 #screen-game { display: flex; flex-direction: column; gap: 8px; padding: 6px 8px 10px; }
 .bar { display: flex; align-items: center; gap: 6px; flex: none; height: 40px; }
 .bar .spacer { flex: 1; }
+.rule-tag { align-self: center; flex: none; padding: 3px 12px; border-radius: 999px; background: rgba(240, 198, 74, .18); box-shadow: inset 0 0 0 1px var(--gold); color: var(--gold-light); font-size: 13px; font-weight: 700; white-space: nowrap; }
+.rule-tag[hidden] { display: none; }
 /* 名前の帯と盤をひとかたまりにして、残りの高さの真ん中に置く。--cell は、幅と高さの両方に収まるマスの大きさ */
 .play-area {
+    --cols: 7; --rows: 6;   /* 盤の大きさ。ui.js が、選んだ大きさに合わせて入れ替える */
     --players: 48px; --gap: 10px; --pad: 8px; --head: 30px;
-    --cell: min(84px, calc((100cqw - 2 * var(--pad)) / 7), calc((100cqh - var(--players) - var(--gap) - var(--head) - var(--pad)) / 6));
+    --cell: min(84px, calc((100cqw - 2 * var(--pad)) / var(--cols)), calc((100cqh - var(--players) - var(--gap) - var(--head) - var(--pad)) / var(--rows)));
     flex: 1 1 0; min-height: 0; container-type: size;
     display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--gap);
 }
 .players {
-    flex: none; width: calc(var(--cell) * 7 + 2 * var(--pad)); height: var(--players);
+    flex: none; width: calc(var(--cell) * var(--cols) + 2 * var(--pad)); height: var(--players);
     display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
 }
 .player {
@@ -175,8 +178,8 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 /* 盤：列ごとのボタン（上に▼、下に6つの穴）。青い板は▼の行の下から */
 .board {
     position: relative; flex: none; touch-action: manipulation;
-    width: calc(var(--cell) * 7 + 2 * var(--pad)); height: calc(var(--cell) * 6 + var(--head) + var(--pad));
-    display: grid; grid-template-columns: repeat(7, var(--cell)); justify-content: center; padding: 0 var(--pad) var(--pad);
+    width: calc(var(--cell) * var(--cols) + 2 * var(--pad)); height: calc(var(--cell) * var(--rows) + var(--head) + var(--pad));
+    display: grid; grid-template-columns: repeat(var(--cols), var(--cell)); justify-content: center; padding: 0 var(--pad) var(--pad);
     --ghost: var(--red);
 }
 .board[data-turn="2"] { --ghost: var(--yellow); }
@@ -219,7 +222,7 @@ dialog h3 { margin: 8px 0 2px; font-size: 15px; font-weight: 800; color: var(--g
 dialog .buttons { display: flex; justify-content: center; gap: 10px; flex: none; }
 dialog :focus-visible { outline: 2px solid rgba(240, 198, 74, .7); outline-offset: 2px; }
 dialog h2:focus-visible { outline: none; }
-.result-text { margin: 0; display: flex; align-items: center; justify-content: center; gap: 18px; font-size: 22px; font-weight: 800; }
+.result-text { margin: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 18px; font-size: 22px; font-weight: 800; }
 .result-text .score { display: inline-flex; align-items: center; gap: 10px; }
 .result-text .disc-art { width: 32px; height: 32px; }
 .result-text small { color: var(--muted); font-size: 14px; font-weight: 700; }
@@ -263,11 +266,16 @@ dialog h2:focus-visible { outline: none; }
 @media (orientation: landscape) and (max-height: 520px) {
     .play-area {
         --players-w: 132px;
-        --cell: min(72px, calc((100cqh - var(--head) - var(--pad)) / 6), calc((100cqw - var(--players-w) - var(--gap) - 2 * var(--pad)) / 7));
+        --cell: min(72px, calc((100cqh - var(--head) - var(--pad)) / var(--rows)), calc((100cqw - var(--players-w) - var(--gap) - 2 * var(--pad)) / var(--cols)));
         flex-direction: row; gap: 16px;
     }
     .players { width: var(--players-w); height: auto; grid-template-columns: 1fr; gap: 10px; }
     .player { height: 56px; }
+}
+
+/* 設定の行が増えたので、短い縦持ちの画面では絵を省いて、ボタンを画面内に収める */
+@media (max-height: 620px) {
+    .title-art { display: none; }
 }
 
 /* 横持ちなど高さの低い画面：タイトルを詰め、収まらなければスクロールで届くようにする（#77） */

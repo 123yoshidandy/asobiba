@@ -1,7 +1,8 @@
 /**
  * CPU の読みの部品（DOM に依存しない）
- * 速さのため、盤を Int8Array(42) と列ごとの高さで持ち、落とす・戻すを1手ずつ行う
- * 0 空き／1 赤／2 黄。マスの番号は rules.js と同じ（r*7+c、r は上から）
+ * 速さのため、盤を Int8Array（7×6 なら 42）と列ごとの高さで持ち、落とす・戻すを1手ずつ行う
+ * 0 空き／1 赤／2 黄。マスの番号は rules.js と同じ（r*列数+c、r は上から）。盤の大きさ（5×4・7×6・8×7）は、盤の長さから決める
+ * ミゼール（opt.misere）：4つ並べた方が負け。4つ並べる手を、負けの点（早いほど低い）にする。読みの先の見立ては、向きを逆にする
  *
  * - アルファベータ法（ネガマックス）。試す列は真ん中から（枝刈りが効く）
  * - 4つ並べる手は、早いほど高い点（WIN + 残りの深さ）にする。読み切れる終盤は、最後まで読んで勝ち・引き分け・負けを出す
@@ -12,38 +13,53 @@
 export const COLS = 7;
 export const ROWS = 6;
 export const WIN = 100000;
-const CELLS = COLS * ROWS;
-const ORDER = [3, 2, 4, 1, 5, 0, 6];
+// 盤の長さ → 列数・段数（rules.js の BOARD_SIZES と同じ）
+const DIMS = new Map([[20, [5, 4]], [42, [7, 6]], [56, [8, 7]]]);
 
-// 4マスの窓（横・縦・斜め）
-const WINDOWS = (() => {
+// 盤の大きさごとの形（4マスの窓・真ん中の加点・試す列の順）。一度作ったら使い回す
+const GEOS = new Map();
+function geoOf(length) {
+    let geo = GEOS.get(length);
+    if (geo) return geo;
+    const [cols, rows] = DIMS.get(length) ?? [COLS, ROWS];
+    const cells = cols * rows;
+    // 4マスの窓（横・縦・斜め）
     const list = [];
     for (const [dr, dc] of [[0, 1], [1, 0], [1, 1], [1, -1]]) {
-        for (let r = 0; r < ROWS; r++) {
-            for (let c = 0; c < COLS; c++) {
+        for (let r = 0; r < rows; r++) {
+            for (let c = 0; c < cols; c++) {
                 const er = r + dr * 3;
                 const ec = c + dc * 3;
-                if (er < 0 || er >= ROWS || ec < 0 || ec >= COLS) continue;
-                for (let k = 0; k < 4; k++) list.push((r + dr * k) * COLS + c + dc * k);
+                if (er < 0 || er >= rows || ec < 0 || ec >= cols) continue;
+                for (let k = 0; k < 4; k++) list.push((r + dr * k) * cols + c + dc * k);
             }
         }
     }
-    return Int8Array.from(list);
-})();
-const WINDOW_COUNT = WINDOWS.length / 4;
-// 真ん中ほど多くの線に通る
-const CENTER = Int8Array.from({ length: CELLS }, (_, sq) => [0, 1, 2, 4, 2, 1, 0][sq % COLS]);
+    // 真ん中ほど多くの線に通る（真ん中の列からの距離ごとの加点。7列なら 0・1・2・4・2・1・0）
+    const centerOf = (c) => [4, 2, 1, 0][Math.min(3, Math.ceil(Math.abs(c - (cols - 1) / 2)))];
+    // 試す列：真ん中から（同じ距離なら左から）
+    const order = Array.from({ length: cols }, (_, c) => c).sort((a, b) => Math.abs(a - (cols - 1) / 2) - Math.abs(b - (cols - 1) / 2) || a - b);
+    geo = {
+        cols, rows, cells, order,
+        windows: Int8Array.from(list),
+        windowCount: list.length / 4,
+        center: Int8Array.from({ length: cells }, (_, sq) => centerOf(sq % cols))
+    };
+    GEOS.set(length, geo);
+    return geo;
+}
+
 // 窓のコマの数ごとの点（自分だけが n 個）
 const WINDOW_SCORE = [0, 1, 5, 25];
 
-export function toBoard(board42) {
-    return Int8Array.from(board42);
+export function toBoard(board) {
+    return Int8Array.from(board);
 }
 
-// idx に me のコマを置いたら4つ並ぶか（置いたあとの盤で調べる）
-export function winsAt(b, idx, me) {
-    const r = Math.floor(idx / COLS);
-    const c = idx % COLS;
+// idx に me のコマを置いたら4つ並ぶか（置いたあとの盤で調べる）。cols・rows は盤の大きさ（既定は 7×6）
+export function winsAt(b, idx, me, cols = COLS, rows = ROWS) {
+    const r = Math.floor(idx / cols);
+    const c = idx % cols;
     for (let d = 0; d < 4; d++) {
         const dr = d === 0 ? 0 : 1;
         const dc = d === 1 ? 0 : d === 2 ? 1 : d === 3 ? -1 : 1;
@@ -51,13 +67,13 @@ export function winsAt(b, idx, me) {
         for (let k = 1; k < 4; k++) {
             const rr = r + dr * k;
             const cc = c + dc * k;
-            if (rr < 0 || rr >= ROWS || cc < 0 || cc >= COLS || b[rr * COLS + cc] !== me) break;
+            if (rr < 0 || rr >= rows || cc < 0 || cc >= cols || b[rr * cols + cc] !== me) break;
             n++;
         }
         for (let k = 1; k < 4; k++) {
             const rr = r - dr * k;
             const cc = c - dc * k;
-            if (rr < 0 || rr >= ROWS || cc < 0 || cc >= COLS || b[rr * COLS + cc] !== me) break;
+            if (rr < 0 || rr >= rows || cc < 0 || cc >= cols || b[rr * cols + cc] !== me) break;
             n++;
         }
         if (n >= 4) return true;
@@ -65,18 +81,19 @@ export function winsAt(b, idx, me) {
     return false;
 }
 
-// 手番 me から見た局面の点（読みの先の見立て）
-export function evaluate(b, me, opp) {
+// 手番 me から見た局面の点（読みの先の見立て）。ミゼールは向きを逆にする（自分の3つ並びは、自分が4つ目を置かされる重荷になる）
+export function evaluate(b, me, opp, misere = false) {
+    const { cells, center, windows, windowCount } = geoOf(b.length);
     let score = 0;
-    for (let sq = 0; sq < CELLS; sq++) {
-        if (b[sq] === me) score += CENTER[sq];
-        else if (b[sq] === opp) score -= CENTER[sq];
+    for (let sq = 0; sq < cells; sq++) {
+        if (b[sq] === me) score += center[sq];
+        else if (b[sq] === opp) score -= center[sq];
     }
-    for (let w = 0; w < WINDOW_COUNT; w++) {
+    for (let w = 0; w < windowCount; w++) {
         let mine = 0;
         let theirs = 0;
         for (let k = 0; k < 4; k++) {
-            const s = b[WINDOWS[w * 4 + k]];
+            const s = b[windows[w * 4 + k]];
             if (s === me) mine++;
             else if (s === opp) theirs++;
         }
@@ -84,22 +101,30 @@ export function evaluate(b, me, opp) {
         if (mine) score += WINDOW_SCORE[mine];
         else if (theirs) score -= WINDOW_SCORE[theirs];
     }
-    return score;
+    return misere ? -score : score;
 }
 
 const ABORT = Symbol('abort');
 
 class Searcher {
-    constructor(board42, limit) {
-        this.b = toBoard(board42);
-        this.h = new Int8Array(COLS);
-        for (let c = 0; c < COLS; c++) {
+    constructor(board, limit, misere = false) {
+        this.b = toBoard(board);
+        this.geo = geoOf(board.length);
+        this.misere = misere;
+        const { cols, rows } = this.geo;
+        this.h = new Int8Array(cols);
+        for (let c = 0; c < cols; c++) {
             let h = 0;
-            while (h < ROWS && this.b[(ROWS - 1 - h) * COLS + c] !== 0) h++;
+            while (h < rows && this.b[(rows - 1 - h) * cols + c] !== 0) h++;
             this.h[c] = h;
         }
         this.nodes = 0;
         this.limit = limit;
+    }
+
+    // 4つ並べる手の点：ふつうは勝ち（早いほど高い）、ミゼールは負け（早いほど低い）
+    lineScore(depth) {
+        return this.misere ? -(WIN + depth) : WIN + depth;
     }
 
     tick() {
@@ -110,16 +135,17 @@ class Searcher {
     search(me, opp, depth, alpha, beta, left) {
         this.tick();
         if (left === 0) return 0;
-        if (depth === 0) return evaluate(this.b, me, opp);
+        if (depth === 0) return evaluate(this.b, me, opp, this.misere);
         const { b, h } = this;
+        const { cols, rows, order } = this.geo;
         let best = -Infinity;
-        for (let k = 0; k < COLS; k++) {
-            const col = ORDER[k];
-            if (h[col] >= ROWS) continue;
-            const idx = (ROWS - 1 - h[col]) * COLS + col;
+        for (let k = 0; k < cols; k++) {
+            const col = order[k];
+            if (h[col] >= rows) continue;
+            const idx = (rows - 1 - h[col]) * cols + col;
             b[idx] = me;
             h[col]++;
-            const v = winsAt(b, idx, me) ? WIN + depth : -this.search(opp, me, depth - 1, -beta, -alpha, left - 1);
+            const v = winsAt(b, idx, me, cols, rows) ? this.lineScore(depth) : -this.search(opp, me, depth - 1, -beta, -alpha, left - 1);
             h[col]--;
             b[idx] = 0;
             if (v > best) best = v;
@@ -132,12 +158,13 @@ class Searcher {
     // 根の1手（col を落として、そのあとを depth 手読む）の点
     rootScore(col, me, opp, depth, alpha, beta, left) {
         const { b, h } = this;
-        const idx = (ROWS - 1 - h[col]) * COLS + col;
+        const { cols, rows } = this.geo;
+        const idx = (rows - 1 - h[col]) * cols + col;
         b[idx] = me;
         h[col]++;
         let v;
         try {
-            v = winsAt(b, idx, me) ? WIN + depth : -this.search(opp, me, depth - 1, -beta, -alpha, left - 1);
+            v = winsAt(b, idx, me, cols, rows) ? this.lineScore(depth) : -this.search(opp, me, depth - 1, -beta, -alpha, left - 1);
         } finally {
             h[col]--;
             b[idx] = 0;
@@ -148,7 +175,7 @@ class Searcher {
 
 /**
  * 根の手それぞれの点
- * board42：盤、color：手番の色、opt：{ depth（必ず読む深さ）, maxDepth, nodeLimit, exact（読み切る空きの数）, exactLimit, margin }
+ * board：盤（長さから大きさを決める）、color：手番の色、opt：{ depth（必ず読む深さ）, maxDepth, nodeLimit, exact（読み切る空きの数）, exactLimit, margin, misere（4つ並べた方が負け） }
  * 戻り値：{ scored: [{ col, score }], depth, exact（読み切ったか）, nodes }
  *   読み切ったとき、score は WIN（勝ち）・0（引き分け）・-WIN（負け）に、早さの差が付く。中盤では局面の点
  *   margin を渡すと、一番良い手より margin 以上悪い手は上限だけの点になる（既定 1。すべて正確に出すなら Infinity）
@@ -156,15 +183,17 @@ class Searcher {
 export function analyze(board42, color, opt) {
     const me = color;
     const opp = 3 - color;
-    const probe = new Searcher(board42, Infinity);
-    const roots = ORDER.filter(col => probe.h[col] < ROWS);
+    const misere = Boolean(opt.misere);
+    const probe = new Searcher(board42, Infinity, misere);
+    const { rows } = probe.geo;
+    const roots = probe.geo.order.filter(col => probe.h[col] < rows);
     if (!roots.length) return { scored: [], depth: 0, exact: false, nodes: 0 };
     const left = board42.filter(s => s === 0).length;
     let nodes = 0;
 
     // 終盤：最後まで読み切る
     if (left <= (opt.exact ?? 0)) {
-        const s = new Searcher(board42, opt.exactLimit ?? Infinity);
+        const s = new Searcher(board42, opt.exactLimit ?? Infinity, misere);
         try {
             let alpha = -Infinity;
             const scored = roots.map(col => {
@@ -182,7 +211,7 @@ export function analyze(board42, color, opt) {
     // 中盤：決めた深さまでは必ず読み、そのあとは上限まで1手ずつ深くする
     let scored = roots.map(col => ({ col, score: 0 }));
     let reached = 0;
-    const s = new Searcher(board42, Infinity);
+    const s = new Searcher(board42, Infinity, misere);
     s.nodes = nodes;
     for (let d = 1; d <= (opt.maxDepth ?? opt.depth); d++) {
         s.limit = d > opt.depth ? (opt.nodeLimit ?? Infinity) : Infinity;
@@ -205,19 +234,20 @@ export function analyze(board42, color, opt) {
     return { scored, depth: reached, exact: false, nodes: s.nodes };
 }
 
-// 確かめ用：枝刈りなしで最後まで読んだ結果（勝ち 1・引き分け 0・負け -1。テストで読み切りの正しさを比べる）
-export function bruteForce(board42, color) {
-    const s = new Searcher(board42, Infinity);
+// 確かめ用：枝刈りなしで最後まで読んだ結果（勝ち 1・引き分け 0・負け -1。テストで読み切りの正しさを比べる。ミゼールは4つ並べた方が負け）
+export function bruteForce(board42, color, { misere = false } = {}) {
+    const s = new Searcher(board42, Infinity, misere);
     const { b, h } = s;
+    const { cols, rows } = s.geo;
     const walk = (me, opp, left) => {
         if (left === 0) return 0;
         let best = -Infinity;
-        for (let col = 0; col < COLS; col++) {
-            if (h[col] >= ROWS) continue;
-            const idx = (ROWS - 1 - h[col]) * COLS + col;
+        for (let col = 0; col < cols; col++) {
+            if (h[col] >= rows) continue;
+            const idx = (rows - 1 - h[col]) * cols + col;
             b[idx] = me;
             h[col]++;
-            const v = winsAt(b, idx, me) ? 1 : -walk(opp, me, left - 1);
+            const v = winsAt(b, idx, me, cols, rows) ? (misere ? -1 : 1) : -walk(opp, me, left - 1);
             h[col]--;
             b[idx] = 0;
             if (v > best) best = v;

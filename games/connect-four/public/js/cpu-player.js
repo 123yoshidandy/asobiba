@@ -6,6 +6,7 @@
  * - やさしい：ほとんど合法な列からの無作為（読まない）。1割強だけ、2手読み（すぐ勝てる手と、すぐ負ける手は分かる）に点の大きな迷いを足して指す
  * - ふつう：4手読み。残り6マスから読み切る
  * - つよい：必ず6手、局面の上限まで深く（10手まで）。残り12マスから読み切る
+ * ミゼール（4つ並べたら負け）は、同じ強さのまま、読みの勝ち負けと見立てを反転する（engine.js）
  * 局面の上限は、スマホで1手1秒ほどに収まるように決めた（README に測った値を書く）
  */
 
@@ -36,7 +37,7 @@ export const isCpuTurn = (game) => !game.isOver() && game.players[game.current]?
 
 export function think(view, level = 'normal') {
     const opt = LEVELS[normalizeLevel(level)];
-    return analyze(view.board, colorOf(view.current, view.redSeat ?? 0), opt);
+    return analyze(view.board, colorOf(view.current, view.redSeat ?? 0), view.misere ? { ...opt, misere: true } : opt);
 }
 
 export function chooseMove(view, level = 'normal') {
