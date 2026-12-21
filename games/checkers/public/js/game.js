@@ -9,12 +9,16 @@
  * - 奥の段に着いた駒はキングになり、前後どちらにも動ける
  * - 相手の駒を全部取る、または相手が動かせなくなったら勝ち
  *
+ * 設定（options。既定のときは記録に入れない）
+ * - size：盤の大きさ。8（既定）か 10（駒は20個ずつ。ほかの規則は同じ）
+ * - misere：true なら逆ルール（ギブアウェイ）。自分の駒がなくなる、または動かせなくなった側が勝ち。取る決まりはそのまま
+ *
  * ルールにない点・画面の都合で決めた点（README にも書く）
  * - 1手は、連続ジャンプを含めて path（元のマスから着くマスまで）で1つの操作にする
  * - 引き分け：取る手もふつうの駒の手もないまま 40手ずつ（80手）続いたとき、または同じ局面が3回出たとき
  */
 
-import { RED, WHITE, colorOf, legalMoves, applyMove, countPieces, initialBoard, pathName, samePath, isKing } from './rules.js';
+import { RED, WHITE, SIZE, SIZES, colorOf, legalMoves, applyMove, countPieces, initialBoard, pathName, samePath, isKing } from './rules.js';
 
 export const PLAYERS = 2;
 export const QUIET_LIMIT = 80;      // 取る手もふつうの駒の手もない手の数がこれに届いたら引き分け
@@ -26,13 +30,22 @@ export const COMMAND_FIELDS = { move: ['path'] };
 
 const positionKey = (board, current) => `${current}${board.join('')}`;
 
+// 設定の検査（盤の大きさは SIZES のどれか、逆ルールは真偽）
+function checkOptions(options) {
+    if (options.size !== undefined && !SIZES.includes(options.size)) throw new Error('盤の大きさが正しくありません');
+    if (options.misere !== undefined && typeof options.misere !== 'boolean') throw new Error('ルールが正しくありません');
+}
+
 export default class Game {
     // players: [{ name, isCPU, cpuLevel }]（赤が先手。赤の席は options.redSeat、既定は席0）
     constructor(players, options = {}) {
         if (players.length !== PLAYERS) throw new Error('2人で遊びます');
+        checkOptions(options);
         this.options = { ...options };
+        this.size = options.size ?? SIZE;
+        this.misere = options.misere === true;
         this.players = players.map((p, id) => ({ id, name: String(p.name ?? `プレイヤー${id + 1}`), isCPU: !!p.isCPU, cpuLevel: p.cpuLevel ?? null }));
-        this.board = initialBoard();
+        this.board = initialBoard(this.size);
         this.redSeat = options.redSeat === 1 ? 1 : 0;
         this.current = this.redSeat;
         this.ply = 0;
@@ -90,7 +103,7 @@ export default class Game {
         this.board = applyMove(this.board, move);
         this.ply++;
         this.lastMove = { seat, path: [...move.path], caps: [...move.caps], promote: move.promote };
-        this.log(`${this.players[seat].name}：${pathName(move.path, move.caps)}${move.caps.length ? `（${move.caps.length}個取る）` : ''}${move.promote ? '、キングになる' : ''}`);
+        this.log(`${this.players[seat].name}：${pathName(move.path, move.caps, this.size)}${move.caps.length ? `（${move.caps.length}個取る）` : ''}${move.promote ? '、キングになる' : ''}`);
         this.pushEvent({ type: 'move', seat, path: [...move.path], captured, promote: move.promote });
 
         // 取った手と、ふつうの駒の手（前へ進めるだけで戻れない）は、局面が戻らないので数え直す
@@ -105,7 +118,8 @@ export default class Game {
         if (!this.moves(next).length) {
             const counts = this.counts();
             const left = this.seatColor(next) === RED ? counts.red : counts.white;
-            this.finish(seat, left === 0 ? 'wiped' : 'blocked');
+            // 逆ルールでは、駒がなくなった・動かせなくなった側が勝つ
+            this.finish(this.misere ? next : seat, left === 0 ? 'wiped' : 'blocked');
         } else if (this.seen[key] >= REPEAT_LIMIT) {
             this.finish(null, 'repeat');
         } else if (this.quiet >= QUIET_LIMIT) {
@@ -117,7 +131,7 @@ export default class Game {
         this.phase = 'end';
         this.winner = winner;
         this.endReason = reason;
-        const text = { wiped: '駒を全部取った', blocked: '相手が動かせない', quiet: `${QUIET_LIMIT / 2}手ずつ動いても取る手が出ない`, repeat: '同じ局面が3回出た' }[reason];
+        const text = { wiped: this.misere ? '駒が全部なくなった' : '駒を全部取った', blocked: this.misere ? '動かせる駒がなくなった' : '相手が動かせない', quiet: `${QUIET_LIMIT / 2}手ずつ動いても取る手が出ない`, repeat: '同じ局面が3回出た' }[reason];
         this.log(`終わり：${text}。${winner === null ? '引き分け' : `${this.players[winner].name}の勝ち`}`);
         this.pushEvent({ type: 'end', winner, reason });
     }

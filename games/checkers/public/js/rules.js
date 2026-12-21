@@ -1,10 +1,12 @@
 /**
  * 盤と駒の動かし方（DOM に依存しない。ゲーム・画面・テストで共通に使う。CPU は速さのために engine.js を使う）
  *
- * 盤は 8×8。マスの番号は r*8+c（r は上から 0〜7、c は左から 0〜7）。駒が乗るのは、(r+c) が奇数の暗いマス（32マス）だけ
+ * 盤は 8×8（既定）か 10×10。盤の大きさは、盤の配列の長さ（64 か 100）から分かる。以下は 8×8 の場合
+ * マスの番号は r*8+c（r は上から 0〜7、c は左から 0〜7）。駒が乗るのは、(r+c) が奇数の暗いマス（32マス）だけ
  * 棋譜の名前は列 a〜h・行 1〜8（a1 が左下、a8 が左上。r=7 が行1）
  * 駒：0 空き／1 赤の駒／2 白の駒／3 赤のキング／4 白のキング。赤が先手で、盤の下側から上へ進む。白は上から下へ進む
  * 最初の配置：赤は下の3段（r=5〜7）、白は上の3段（r=0〜2）の暗いマスに12個ずつ
+ * 10×10 は、4段ずつ（r=6〜9 と r=0〜3）に20個ずつ。駒の動かし方や取り方は 8×8 と同じ（盤と駒の数だけが違う）
  *
  * ルール（アメリカンチェッカー＝イングリッシュ・ドラフツ）
  * - 駒（ふつうの駒）は斜め前の空きマスへ1つ進む。キングは斜めの前後どちらにも1つ進める
@@ -17,6 +19,7 @@
 
 export const SIZE = 8;
 export const CELLS = 64;
+export const SIZES = [8, 10];
 export const EMPTY = 0;
 export const RED_MAN = 1;
 export const WHITE_MAN = 2;
@@ -30,11 +33,18 @@ export const isKing = (p) => p >= RED_KING;
 export const other = (color) => 3 - color;
 // 席の駒の色（赤の席だけ赤）
 export const colorOf = (seat, redSeat = 0) => (seat === redSeat ? RED : WHITE);
-export const isPlayable = (sq) => ((sq >> 3) + (sq & 7)) % 2 === 1;
+// 盤の1辺（盤の配列の長さから）
+export const sizeOf = (board) => Math.round(Math.sqrt(board.length));
+// 1人あたりの駒の数（8×8 は12個、10×10 は20個）
+export const piecesPerSide = (size = SIZE) => (size / 2 - 1) * (size / 2);
+export const isPlayable = (sq, size = SIZE) => (Math.floor(sq / size) + (sq % size)) % 2 === 1;
 
-export const sqName = (sq) => `${'abcdefgh'[sq % 8]}${8 - Math.floor(sq / 8)}`;
-export const sqOf = (name) => (8 - Number(name[1])) * 8 + (name.charCodeAt(0) - 97);
-export const pathName = (path, caps = []) => path.map(sqName).join(caps.length ? '×' : '→');
+// マスの名前。sqName・sqOf は 8×8 用（.map(sqName) の形で使えるように引数は1つ）。大きさを渡すときは squareName・squareOf
+export const squareName = (sq, size) => `${'abcdefghij'[sq % size]}${size - Math.floor(sq / size)}`;
+export const squareOf = (name, size) => (size - Number(name.slice(1))) * size + (name.charCodeAt(0) - 97);
+export const sqName = (sq) => squareName(sq, SIZE);
+export const sqOf = (name) => squareOf(name, SIZE);
+export const pathName = (path, caps = [], size = SIZE) => path.map(sq => squareName(sq, size)).join(caps.length ? '×' : '→');
 
 const UP = [[-1, -1], [-1, 1]];
 const DOWN = [[1, -1], [1, 1]];
@@ -42,42 +52,44 @@ const ALL = [...UP, ...DOWN];
 // 駒の動く向き（行の増え方・列の増え方）
 export const dirsOf = (piece) => (isKing(piece) ? ALL : colorOfPiece(piece) === RED ? UP : DOWN);
 // 成る段（赤は上の端、白は下の端）
-export const kingRow = (color) => (color === RED ? 0 : 7);
+export const kingRow = (color, size = SIZE) => (color === RED ? 0 : size - 1);
 
-export function initialBoard() {
-    const board = Array(CELLS).fill(EMPTY);
-    for (let sq = 0; sq < CELLS; sq++) {
-        if (!isPlayable(sq)) continue;
-        const r = Math.floor(sq / 8);
-        if (r <= 2) board[sq] = WHITE_MAN;
-        else if (r >= 5) board[sq] = RED_MAN;
+export function initialBoard(size = SIZE) {
+    if (!SIZES.includes(size)) throw new Error('盤の大きさが正しくありません');
+    const board = Array(size * size).fill(EMPTY);
+    const rows = size / 2 - 1;      // 1人が並べる段の数（8×8 は3、10×10 は4）
+    for (let sq = 0; sq < board.length; sq++) {
+        if (!isPlayable(sq, size)) continue;
+        const r = Math.floor(sq / size);
+        if (r < rows) board[sq] = WHITE_MAN;
+        else if (r >= size - rows) board[sq] = RED_MAN;
     }
     return board;
 }
 
-const inside = (r, c) => r >= 0 && r < 8 && c >= 0 && c < 8;
+const inside = (r, c, size) => r >= 0 && r < size && c >= 0 && c < size;
 
 // from から続けて取れる手を集める。caps は取った駒のマス（その手が終わるまで盤に残る）、origin は動かす駒の元のマス（空いたものとして扱う）
-function collectJumps(board, origin, piece, from, path, caps, out) {
+function collectJumps(board, size, origin, piece, from, path, caps, out) {
     const color = colorOfPiece(piece);
     let extended = false;
     for (const [dr, dc] of dirsOf(piece)) {
-        const r = Math.floor(from / 8);
-        const c = from % 8;
-        if (!inside(r + 2 * dr, c + 2 * dc)) continue;
-        const over = (r + dr) * 8 + c + dc;
-        const land = (r + 2 * dr) * 8 + c + 2 * dc;
+        const r = Math.floor(from / size);
+        const c = from % size;
+        if (!inside(r + 2 * dr, c + 2 * dc, size)) continue;
+        const over = (r + dr) * size + c + dc;
+        const land = (r + 2 * dr) * size + c + 2 * dc;
         if (colorOfPiece(board[over]) !== other(color) || caps.includes(over)) continue;
         if (board[land] !== EMPTY && land !== origin) continue;
         if (caps.includes(land)) continue;
         extended = true;
         const nextCaps = [...caps, over];
         const nextPath = [...path, land];
-        if (!isKing(piece) && Math.floor(land / 8) === kingRow(color)) {
+        if (!isKing(piece) && Math.floor(land / size) === kingRow(color, size)) {
             // 成る段に着いたら、そこで手が終わる
             out.push({ path: nextPath, caps: nextCaps, promote: true });
         } else {
-            collectJumps(board, origin, piece, land, nextPath, nextCaps, out);
+            collectJumps(board, size, origin, piece, land, nextPath, nextCaps, out);
         }
     }
     if (!extended && caps.length) out.push({ path, caps, promote: false });
@@ -85,20 +97,21 @@ function collectJumps(board, origin, piece, from, path, caps, out) {
 
 // color の手番で指せる手。{ path: [元のマス, 着くマス…], caps: [取る駒のマス…], promote: 成るか }。取れる手があれば、取る手だけ
 export function legalMoves(board, color) {
+    const size = sizeOf(board);
     const jumps = [];
     const steps = [];
-    for (let sq = 0; sq < CELLS; sq++) {
+    for (let sq = 0; sq < board.length; sq++) {
         const piece = board[sq];
         if (colorOfPiece(piece) !== color) continue;
-        collectJumps(board, sq, piece, sq, [sq], [], jumps);
+        collectJumps(board, size, sq, piece, sq, [sq], [], jumps);
         if (jumps.length) continue;
-        const r = Math.floor(sq / 8);
-        const c = sq % 8;
+        const r = Math.floor(sq / size);
+        const c = sq % size;
         for (const [dr, dc] of dirsOf(piece)) {
-            if (!inside(r + dr, c + dc)) continue;
-            const to = (r + dr) * 8 + c + dc;
+            if (!inside(r + dr, c + dc, size)) continue;
+            const to = (r + dr) * size + c + dc;
             if (board[to] !== EMPTY) continue;
-            steps.push({ path: [sq, to], caps: [], promote: !isKing(piece) && r + dr === kingRow(color) });
+            steps.push({ path: [sq, to], caps: [], promote: !isKing(piece) && r + dr === kingRow(color, size) });
         }
     }
     return jumps.length ? jumps : steps;

@@ -8,6 +8,8 @@
  * - つよい：必ず6手、局面の上限まで深く（16手まで）。迷いなし
  * 旧い保存の強さ（expert・hard）は normalizeLevel で つよい に読み替える
  * 局面の上限は、スマホで1手1秒ほどに収まるように決めた（README に測った値を書く）
+ * 逆ルール（ビューの misere）：勝ち負けを逆にして読む（engine.js）。強さの段階と読む量は、ふつうのルールと同じ
+ * 10×10 の盤も同じ読み（盤の大きさはビューの盤から分かる）
  */
 
 import { createRandom } from './random.js';
@@ -37,7 +39,7 @@ export const isCpuTurn = (game) => !game.isOver() && game.players[game.current]?
 
 export function think(view, level = 'normal') {
     const opt = LEVELS[normalizeLevel(level)];
-    return analyze(view.board, colorOf(view.current, view.redSeat ?? 0), opt);
+    return analyze(view.board, colorOf(view.current, view.redSeat ?? 0), view.misere ? { ...opt, misere: true } : opt);
 }
 
 // 手（{ path, caps, promote }）を選ぶ。指せる手がなければ null

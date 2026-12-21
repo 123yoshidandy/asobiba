@@ -4,21 +4,40 @@
  *
  * 部屋には参加者・操作の記録だけを保存し、操作を受けるたびに記録からゲームを再現する
  * チェッカーに隠す情報も乱数もない。赤が先手で、赤の席は create に渡される firstSeat（毎回ランダム）で決まる。待った（1手戻す）は、ローカルの対戦だけにする
+ *
+ * 部屋の設定（ロビーで決める。文字で持つ）：盤の大きさ size（'8'・'10'。既定 '8'）とルール rule（'standard'・'misere'＝逆ルール。既定 'standard'）
+ * 既定のままなら、ゲームの設定（options）に何も入れない（従来の部屋と同じ記録になる）
  */
 
 import Game, { PLAYERS, COMMAND_FIELDS } from '../../public/js/game.js';
+import { SIZES } from '../../public/js/rules.js';
 import { createGameView } from '../../public/js/game-view.js';
 import { runCpuStep, isCpuTurn } from '../../public/js/cpu-player.js';
 import { cpuTakesOver } from 'netplay-kit/server/cpu-takes-over.js';
+
+const DEFAULT_SIZE = '8';
+const RULES = ['standard', 'misere'];
 
 export default {
     minPlayers: PLAYERS,
     maxPlayers: PLAYERS,
     allowCpu: true,
 
+    settings: {
+        defaults: () => ({ size: DEFAULT_SIZE, rule: 'standard' }),
+        validate: (patch, current) => ({
+            size: SIZES.map(String).includes(String(patch?.size)) ? String(patch.size) : current?.size ?? DEFAULT_SIZE,
+            rule: RULES.includes(patch?.rule) ? patch.rule : current?.rule ?? 'standard'
+        })
+    },
+
     // 部屋の CPU は「ふつう」で打つ。乱数は使わない
     // 先手（赤）の席は beginMatch が決めた firstSeat（毎回ランダム）。席順は変えない
-    create: ({ players, firstSeat }) => new Game(players.map(p => ({ ...p, cpuLevel: p.isCPU ? 'normal' : null })), { redSeat: firstSeat ?? 0 }),
+    create: ({ players, firstSeat, settings }) => {
+        const size = SIZES.map(String).includes(String(settings?.size)) ? Number(settings.size) : Number(DEFAULT_SIZE);
+        const options = { redSeat: firstSeat ?? 0, ...(size !== Number(DEFAULT_SIZE) ? { size } : {}), ...(settings?.rule === 'misere' ? { misere: true } : {}) };
+        return new Game(players.map(p => ({ ...p, cpuLevel: p.isCPU ? 'normal' : null })), options);
+    },
 
     // 保存するのは記録だけ。読み込むたびに記録から再現する
     persist: (game) => game.persist(),

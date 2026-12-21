@@ -7,7 +7,7 @@
  * - 自分の駒が下になるように、盤を向きに合わせる（白で遊ぶときは盤を回す）
  */
 
-import { SIZE, WHITE, colorOf, sqName, samePath, pathName } from './rules.js';
+import { SIZE, SIZES, WHITE, colorOf, squareName, samePath, pathName } from './rules.js';
 import LocalGameController, { loadSavedGame, clearSavedGame } from './game-controller.js';
 import { normalizeLevel } from './cpu-player.js';
 import { symbolsSvg, pieceSvg, COLOR_NAME, PIECE_NAME } from './art.js';
@@ -30,19 +30,29 @@ const END_TEXT = {
     quiet: '40手ずつ動いても、取る手が出ませんでした',
     repeat: '同じ局面が3回出ました'
 };
+// 逆ルール：駒がなくなった・動かせなくなった側が勝ち
+const END_TEXT_MISERE = {
+    ...END_TEXT,
+    wiped: '駒が全部なくなりました（逆ルール：なくなった側の勝ち）',
+    blocked: '動かせる駒がなくなりました（逆ルール：動かせなくなった側の勝ち）'
+};
+const RULE_OPTIONS = [{ value: 'standard', label: 'ふつう' }, { value: 'misere', label: '逆ルール' }];
+const SIZE_OPTIONS = SIZES.map(n => ({ value: String(n), label: `${n}×${n}` }));
 
 const $ = (selector) => document.querySelector(selector);
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 const reduceMotion = () => !Motion.enabled(); // 速さが「なし」（動きを減らす設定を含む）
 
 function loadSettings() {
-    const defaults = { mode: 'cpu', level: 'normal', color: 1 };
+    const defaults = { mode: 'cpu', level: 'normal', color: 1, size: SIZE, rule: 'standard' };
     try {
         const saved = loadJson(SETTINGS_KEY, {});
         return {
             mode: ['cpu', 'two'].includes(saved.mode) ? saved.mode : defaults.mode,
             level: normalizeLevel(saved.level ?? defaults.level),
-            color: [1, 2].includes(saved.color) ? saved.color : defaults.color
+            color: [1, 2].includes(saved.color) ? saved.color : defaults.color,
+            size: SIZES.includes(saved.size) ? saved.size : defaults.size,
+            rule: ['standard', 'misere'].includes(saved.rule) ? saved.rule : defaults.rule
         };
     } catch {
         return defaults;
@@ -73,7 +83,11 @@ export default class UI {
             cpuStepDelayMs: 700,
             minPlayers: 2,
             maxPlayers: 2,
-            settings: [],
+            // 部屋の設定：盤の大きさ（8×8・10×10）とルール（ふつう・逆ルール）。文字で持つ
+            settings: [
+                { key: 'size', label: '盤の大きさ', options: SIZE_OPTIONS },
+                { key: 'rule', label: 'ルール', options: RULE_OPTIONS }
+            ],
             onStart: (controller) => this.beginGame(controller),
             onUpdate: () => this.onControllerUpdate(),
             onError: (message) => this.onControllerError(message),
@@ -163,12 +177,13 @@ export default class UI {
     }
 
     newGame() {
-        const { mode, level, color } = this.settings;
+        const { mode, level, color, size, rule } = this.settings;
         const players = mode === 'two'
             ? [{ name: '赤', isCPU: false }, { name: '白', isCPU: false }]
             : [{ name: currentUser() || 'あなた', isCPU: false }, { name: 'CPU', isCPU: true, cpuLevel: level }];
         if (mode === 'cpu' && color === 2) players.reverse();
-        this.startGame({ players, options: { startedAt: Date.now() } });
+        // 既定（8×8・ふつう）のときは、設定を記録に入れない（従来の記録と同じ）
+        this.startGame({ players, options: { startedAt: Date.now(), ...(size !== SIZE ? { size } : {}), ...(rule === 'misere' ? { misere: true } : {}) } });
     }
 
     stopGame() {
@@ -192,6 +207,8 @@ export default class UI {
         pick('#mode', 'mode');
         pick('#cpu-level', 'level');
         pick('#color', 'color', Number);
+        pick('#size', 'size', Number);
+        pick('#rule', 'rule');
         $('#start').addEventListener('click', () => this.newGame());
         $('#resume').addEventListener('click', () => {
             const saved = loadSavedGame();
@@ -299,11 +316,13 @@ export default class UI {
     // ---- タイトル・遊び方 ----
 
     renderSetup() {
-        const { mode, level, color } = this.settings;
+        const { mode, level, color, size, rule } = this.settings;
         const mark = (selector, value) => document.querySelectorAll(`${selector} button`).forEach(b => b.setAttribute('aria-checked', String(b.dataset.value === String(value))));
         mark('#mode', mode);
         mark('#cpu-level', level);
         mark('#color', color);
+        mark('#size', size);
+        mark('#rule', rule);
         document.querySelectorAll('.cpu-only').forEach(el => el.classList.toggle('off', mode !== 'cpu'));
     }
 
@@ -321,7 +340,7 @@ export default class UI {
     renderHelp() {
         $('#help-body').innerHTML = `
             <h3>目的</h3>
-            <p>8×8 の盤の暗いマスで、赤と白が12個ずつの駒を動かします。相手の駒を全部取るか、相手が動かせなくなったら勝ちです。赤が先手です。</p>
+            <p>8×8 の盤の暗いマスで、赤と白が12個ずつの駒を動かします。相手の駒を全部取るか、相手が動かせなくなったら勝ちです。赤が先手です。盤の大きさとルールは、タイトル画面で選べます（下の「盤の大きさ」「逆ルール」）。</p>
             <h3>動き方</h3>
             <p>駒は暗いマスの上だけを、斜め前の空きマスへ1つずつ進みます。後ろへは戻れません。</p>
             ${pic('step')}
@@ -337,6 +356,11 @@ export default class UI {
             ${pic('kingmove')}
             <h3>終わり方</h3>
             <p>相手の駒を全部取るか、相手が動かせなくなったら勝ちです。取る手もふつうの駒の手も40手ずつ出ないとき、同じ局面が3回出たときは、引き分けです。</p>
+            <h3>盤の大きさ</h3>
+            <p>タイトル画面で、8×8（ふつう）と 10×10 を選べます。10×10 は、国際ルールの盤の大きさで、駒は20個ずつ（奥の4段）です。動き方や取り方は同じで、盤が広く、駒が多いぶん、長い勝負になります。</p>
+            <h3>逆ルール</h3>
+            <p>タイトル画面で「逆ルール」を選ぶと、勝ち負けが逆になります（ギブアウェイ）。<strong>自分の駒を取られ尽くした側、または動かせなくなった側が勝ち</strong>です。動き方、取るときは必ず取ること、連続ジャンプ、キングは、ふつうのルールと同じです。</p>
+            <p>相手に取らせたいので、わざと駒を差し出します。取れるときは必ず取る決まりを使って、相手に駒を取らせて数を減らしましょう。キングは動きやすく、駒を失いにくいので、逆ルールでは重荷になります。</p>
             <h3>操作</h3>
             <p>動かせる駒が光ります。駒を押すと行き先が光るので、行き先を押すと動きます。連続ジャンプは、着く先を順に押します。もう一度同じ駒を押すと、選びなおせます。右上の矢印で1手戻せます（待った。CPU 戦では、あなたの手とそのあとの CPU の手を戻します）。白で遊ぶときは、盤が回り、自分の駒が手前になります。</p>
             <h3>CPU の強さ</h3>
@@ -414,10 +438,11 @@ export default class UI {
         const last = view.lastMove ? new Set([view.lastMove.path[0], view.lastMove.path.at(-1)]) : new Set();
         const ghosts = new Map(anim ? anim.captured.map((c, k) => [c.sq, { piece: c.piece, k }]) : []);
         const flip = this.flipped(view);
-        const order = Array.from({ length: SIZE * SIZE }, (_, i) => (flip ? SIZE * SIZE - 1 - i : i));
+        const size = view.size ?? SIZE;
+        const order = Array.from({ length: size * size }, (_, i) => (flip ? size * size - 1 - i : i));
         const cells = order.map(sq => {
-            const r = Math.floor(sq / SIZE);
-            const c = sq % SIZE;
+            const r = Math.floor(sq / size);
+            const c = sq % size;
             if ((r + c) % 2 === 0) return '<span class="cell light"></span>';
             const p = view.board[sq];
             const cls = ['cell', 'dark'];
@@ -441,11 +466,13 @@ export default class UI {
                 inner += `<span class="piece ghost" style="--delay:${(ghost.k + 0.55) * STEP_MS * Motion.speedScale()}ms">${pieceSvg(ghost.piece)}</span>`;
             }
             if (dests.has(sq)) inner += `<span class="dest ${dests.get(sq) ? 'jump' : 'step'}"></span>`;
-            return `<button type="button" class="${cls.join(' ')}" data-sq="${sq}" aria-label="${sqName(sq)}${p ? `（${PIECE_NAME[p]}）` : ''}">${inner}</button>`;
+            return `<button type="button" class="${cls.join(' ')}" data-sq="${sq}" aria-label="${squareName(sq, size)}${p ? `（${PIECE_NAME[p]}）` : ''}">${inner}</button>`;
         });
         const board = $('#board');
         board.innerHTML = cells.join('');
+        board.style.setProperty('--n', String(size));
         board.classList.toggle('mine', mine);
+        $('#rule-badge').innerHTML = [size !== SIZE ? `${size}×${size}` : '', view.misere ? '逆ルール' : ''].filter(Boolean).map(t => `<span>${t}</span>`).join('');
         this.anim = null;
         if (anim) this.animateMove(anim, flip);
     }
@@ -498,7 +525,7 @@ export default class UI {
                 : v.winner === v.you ? 'あなたの勝ち' : this.controller?.isOnline ? `${this.nameOf(v.winner)}の勝ち` : 'CPU の勝ち';
         $('#result-title').textContent = title;
         const { red, white } = v.counts;
-        $('#result-text').innerHTML = `<span class="score">${pieceSvg(1)}${red}</span><span class="score">${pieceSvg(2)}${white}</span><small>${escapeHtml(END_TEXT[v.endReason] ?? '')}</small>`;
+        $('#result-text').innerHTML = `<span class="score">${pieceSvg(1)}${red}</span><span class="score">${pieceSvg(2)}${white}</span><small>${escapeHtml((v.misere ? END_TEXT_MISERE : END_TEXT)[v.endReason] ?? '')}</small>`;
         $('#result').showModal();
     }
 
@@ -511,7 +538,7 @@ export default class UI {
         this.hintPath = command.path;
         music.play('select');
         this.render();
-        this.toast(`おすすめ：${pathName(command.path, this.view.moves.find(m => samePath(m.path, command.path))?.caps ?? [])}`);
+        this.toast(`おすすめ：${pathName(command.path, this.view.moves.find(m => samePath(m.path, command.path))?.caps ?? [], this.view.size ?? SIZE)}`);
     }
 
     toast(message) {

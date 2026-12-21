@@ -2,6 +2,8 @@
  * CPU の読みの部品（DOM に依存しない）
  * 速さのため、盤を Int8Array(64) で持ち、手を数の並び（record）で作って、盤を直接動かして戻す
  * 0 空き／1 赤の駒／2 白の駒／3 赤のキング／4 白のキング（rules.js と同じ）
+ * 盤は 8×8 と 10×10。大きさごとに、斜めの隣の表（geo）を作って覚える（盤の大きさは配列の長さから分かる）
+ * 逆ルール（misere）：動かせなくなった側（駒がなくなる場合を含む）が勝つ。点は、ふつうの評価の符号を逆にする
  *
  * - アルファベータ法（ネガマックス）。点は、駒の価値（ふつうの駒は進んだ段数、キングは中央寄り）の差
  * - 取れる手は必ず取るので、深さが尽きても、取る手が残っているあいだは読み続ける（取り合いの途中で点を付けない）
@@ -9,60 +11,77 @@
  * - 取る手の生成は rules.js と同じ決まり（取られた駒は手が終わるまで残る）。テストで perft の数を突き合わせる
  */
 
-import { legalMoves, applyMove } from './rules.js';
+import { legalMoves, applyMove, sizeOf, SIZES } from './rules.js';
 
 export const WIN = 100000;
 
 const COLOR = [0, 1, 2, 1, 2];
 const KING = [0, 0, 0, 1, 1];
-const MAX_CAPS = 12;
-const REC = 4 + MAX_CAPS;       // 1手の記録：元・先・取った数・成るか・取った駒（マス｜駒<<6）…
-const MAX_MOVES = 48;           // 1局面の手の上限（余裕を見た値。実際は 30 に届かない）
+const MAX_CAPS = 20;
+const REC = 4 + MAX_CAPS;       // 1手の記録：元・先・取った数・成るか・取った駒（マス｜駒<<SHIFT）…
+const SHIFT = 7;                // 取った駒の記録で、マスの番号（100マスまで）の上に駒の種類を重ねる位置
+const MASK = (1 << SHIFT) - 1;
+const MAX_MOVES = 80;           // 1局面の手の上限（余裕を見た値。実際は 8×8 で 30、10×10 で 50 に届かない）
 const MAX_PLY = 80;
 
-// 斜めの向き：0 左上・1 右上・2 左下・3 右下。N1 は隣、N2 は跳んだ先（盤の外は -1）
-const N1 = new Int8Array(256).fill(-1);
-const N2 = new Int8Array(256).fill(-1);
-const DR = [-1, -1, 1, 1];
-const DC = [-1, 1, -1, 1];
-for (let sq = 0; sq < 64; sq++) {
-    const r = sq >> 3;
-    const c = sq & 7;
-    for (let d = 0; d < 4; d++) {
-        const r1 = r + DR[d];
-        const c1 = c + DC[d];
-        if (r1 >= 0 && r1 < 8 && c1 >= 0 && c1 < 8) N1[sq * 4 + d] = r1 * 8 + c1;
-        const r2 = r + 2 * DR[d];
-        const c2 = c + 2 * DC[d];
-        if (r2 >= 0 && r2 < 8 && c2 >= 0 && c2 < 8) N2[sq * 4 + d] = r2 * 8 + c2;
-    }
-}
-const PLAY = [];
-for (let sq = 0; sq < 64; sq++) if (((sq >> 3) + (sq & 7)) % 2 === 1) PLAY.push(sq);
 // 駒の動く向きの範囲（赤のふつうの駒は上の2つ、白は下の2つ、キングは4つ）
 const DIR_LO = [0, 0, 2, 0, 0];
 const DIR_HI = [0, 2, 4, 4, 4];
-const KING_ROW = [0, 0, 7];
 
-// 中央のマスの加点
-const CENTER = new Int8Array(64);
-for (const sq of PLAY) {
-    const r = sq >> 3;
-    const c = sq & 7;
-    if (r >= 2 && r <= 5 && c >= 2 && c <= 5) CENTER[sq] = 3;
+const DR = [-1, -1, 1, 1];
+const DC = [-1, 1, -1, 1];
+const geos = new Map();
+
+// 盤の大きさごとの表。向きは 0 左上・1 右上・2 左下・3 右下。N1 は隣、N2 は跳んだ先（盤の外は -1）
+function geo(size) {
+    let g = geos.get(size);
+    if (g) return g;
+    if (!SIZES.includes(size)) throw new Error('盤の大きさが正しくありません');
+    const cells = size * size;
+    const N1 = new Int16Array(cells * 4).fill(-1);
+    const N2 = new Int16Array(cells * 4).fill(-1);
+    const ROW = new Uint8Array(cells);
+    const COL = new Uint8Array(cells);
+    const PLAY = [];
+    const CENTER = new Int8Array(cells);
+    const lo = size / 2 - 2;       // 中央の4段（8×8 は 2〜5、10×10 は 3〜6）
+    for (let sq = 0; sq < cells; sq++) {
+        const r = Math.floor(sq / size);
+        const c = sq % size;
+        ROW[sq] = r;
+        COL[sq] = c;
+        for (let d = 0; d < 4; d++) {
+            const r1 = r + DR[d];
+            const c1 = c + DC[d];
+            if (r1 >= 0 && r1 < size && c1 >= 0 && c1 < size) N1[sq * 4 + d] = r1 * size + c1;
+            const r2 = r + 2 * DR[d];
+            const c2 = c + 2 * DC[d];
+            if (r2 >= 0 && r2 < size && c2 >= 0 && c2 < size) N2[sq * 4 + d] = r2 * size + c2;
+        }
+        if ((r + c) % 2 === 1) {
+            PLAY.push(sq);
+            // 中央のマスの加点
+            if (r >= lo && r <= lo + 3 && c >= lo && c <= lo + 3) CENTER[sq] = 3;
+        }
+    }
+    g = { size, cells, N1, N2, ROW, COL, PLAY, CENTER, KING_ROW: [0, 0, size - 1] };
+    geos.set(size, g);
+    return g;
 }
 
 const ABORT = Symbol('abort');
 
 class Searcher {
-    constructor(limit = Infinity) {
+    constructor(limit = Infinity, size = 8, misere = false) {
+        this.g = geo(size);
+        this.misere = misere;
         this.nodes = 0;
         this.limit = limit;
         this.buf = new Int16Array(MAX_PLY * MAX_MOVES * REC);
         this.order = Array.from({ length: MAX_PLY }, () => new Int8Array(MAX_MOVES));
         this.keys = new Int16Array(MAX_MOVES);
         this.caps = new Int16Array(MAX_CAPS + 1);
-        this.mark = new Uint8Array(64);
+        this.mark = new Uint8Array(this.g.cells);
         this.count = 0;
         this.base = 0;
         this.isJump = false;
@@ -81,6 +100,7 @@ class Searcher {
     }
 
     jumpFrom(b, color, piece, origin, sq, depth) {
+        const { N1, N2, ROW, KING_ROW } = this.g;
         let extended = false;
         const hi = DIR_HI[piece];
         for (let d = DIR_LO[piece]; d < hi; d++) {
@@ -92,8 +112,8 @@ class Searcher {
             if (po === 0 || COLOR[po] === color || this.mark[over] || b[land] !== 0 || depth >= MAX_CAPS) continue;
             extended = true;
             this.mark[over] = 1;
-            this.caps[depth] = over | (po << 6);
-            if (!KING[piece] && (land >> 3) === KING_ROW[color]) this.emit(origin, land, depth + 1, true);
+            this.caps[depth] = over | (po << SHIFT);
+            if (!KING[piece] && ROW[land] === KING_ROW[color]) this.emit(origin, land, depth + 1, true);
             else this.jumpFrom(b, color, piece, origin, land, depth + 1);
             this.mark[over] = 0;
         }
@@ -102,9 +122,10 @@ class Searcher {
 
     // color の手を base から並べ、数を返す。取る手があれば取る手だけで、isJump を立てる
     gen(b, color, base) {
+        const { N1, ROW, KING_ROW, PLAY } = this.g;
         this.count = 0;
         this.base = base;
-        for (let i = 0; i < 32; i++) {
+        for (let i = 0; i < PLAY.length; i++) {
             const sq = PLAY[i];
             const piece = b[sq];
             if (COLOR[piece] !== color) continue;
@@ -117,14 +138,14 @@ class Searcher {
             return this.count;
         }
         this.isJump = false;
-        for (let i = 0; i < 32; i++) {
+        for (let i = 0; i < PLAY.length; i++) {
             const sq = PLAY[i];
             const piece = b[sq];
             if (COLOR[piece] !== color) continue;
             const hi = DIR_HI[piece];
             for (let d = DIR_LO[piece]; d < hi; d++) {
                 const to = N1[sq * 4 + d];
-                if (to >= 0 && b[to] === 0) this.emit(sq, to, 0, !KING[piece] && (to >> 3) === KING_ROW[color]);
+                if (to >= 0 && b[to] === 0) this.emit(sq, to, 0, !KING[piece] && ROW[to] === KING_ROW[color]);
             }
         }
         return this.count;
@@ -136,7 +157,7 @@ class Searcher {
         const piece = b[from];
         b[from] = 0;
         const n = buf[o + 2];
-        for (let k = 0; k < n; k++) b[buf[o + 4 + k] & 63] = 0;
+        for (let k = 0; k < n; k++) b[buf[o + 4 + k] & MASK] = 0;
         b[buf[o + 1]] = buf[o + 3] ? piece + 2 : piece;
     }
 
@@ -149,7 +170,7 @@ class Searcher {
         const n = buf[o + 2];
         for (let k = 0; k < n; k++) {
             const e = buf[o + 4 + k];
-            b[e & 63] = e >> 6;
+            b[e & MASK] = e >> SHIFT;
         }
     }
 
@@ -160,7 +181,7 @@ class Searcher {
         const buf = this.buf;
         for (let i = 0; i < n; i++) {
             const o = base + i * REC;
-            keys[i] = buf[o + 2] * 100 + buf[o + 3] * 60 + CENTER[buf[o + 1]];
+            keys[i] = buf[o + 2] * 100 + buf[o + 3] * 60 + this.g.CENTER[buf[o + 1]];
             let j = i;
             while (j > 0 && keys[order[j - 1]] < keys[i]) {
                 order[j] = order[j - 1];
@@ -176,8 +197,9 @@ class Searcher {
         const base = ply * MAX_MOVES * REC;
         const n = this.gen(b, color, base);
         const jump = this.isJump;
-        if (n === 0) return -WIN + ply;
-        if ((depth <= 0 && !jump) || ply >= MAX_PLY - 2) return evaluate(b, color);
+        // 動かせない側は、ふつうは負け。逆ルールでは勝ち
+        if (n === 0) return this.misere ? WIN - ply : -WIN + ply;
+        if ((depth <= 0 && !jump) || ply >= MAX_PLY - 2) return evaluate(b, color, this.misere);
         const order = n > 1 ? this.sortMoves(base, n, ply) : null;
         let best = -Infinity;
         for (let i = 0; i < n; i++) {
@@ -208,12 +230,13 @@ class Searcher {
     }
 }
 
-// color の手番から見た局面の点（駒の価値の差）
-export function evaluate(b, color) {
+// color の手番から見た局面の点（駒の価値の差）。逆ルールは、駒が少ない方がよいので、価値の差の符号を逆にする
+export function evaluate(b, color, misere = false) {
+    const { size, ROW, COL, PLAY, CENTER } = geo(sizeOf(b));
     let score = 0;
     let mine = 0;
     let theirs = 0;
-    for (let i = 0; i < 32; i++) {
+    for (let i = 0; i < PLAY.length; i++) {
         const sq = PLAY[i];
         const p = b[sq];
         if (!p) continue;
@@ -222,26 +245,27 @@ export function evaluate(b, color) {
         if (KING[p]) {
             value = 160 + CENTER[sq] * 2;
         } else {
-            const r = sq >> 3;
-            const advance = own === 1 ? 7 - r : r;
+            const r = ROW[sq];
+            const advance = own === 1 ? size - 1 - r : r;
             value = 100 + advance * 3 + CENTER[sq];
-            if (advance === 6) value += 10;       // あと1歩でキング
+            if (advance === size - 2) value += 10;       // あと1歩でキング
             if (advance === 0) value += 5;        // 自陣の最後の段を守る駒
-            if ((sq & 7) === 0 || (sq & 7) === 7) value -= 2;
+            if (COL[sq] === 0 || COL[sq] === size - 1) value -= 2;
         }
         if (own === color) { score += value; mine++; }
         else { score -= value; theirs++; }
     }
+    if (misere) return -score;
     // 駒が少ない終盤で優勢なら、相手の駒へ近づく（逃げ回られて引き分けになるのを減らす）
     if (mine + theirs <= 8 && mine !== theirs) {
         let near = 8;
-        for (let i = 0; i < 32; i++) {
+        for (let i = 0; i < PLAY.length; i++) {
             const a = PLAY[i];
             if (COLOR[b[a]] !== color) continue;
-            for (let j = 0; j < 32; j++) {
+            for (let j = 0; j < PLAY.length; j++) {
                 const c = PLAY[j];
                 if (COLOR[b[c]] !== 3 - color) continue;
-                const dist = Math.max(Math.abs((a >> 3) - (c >> 3)), Math.abs((a & 7) - (c & 7)));
+                const dist = Math.max(Math.abs(ROW[a] - ROW[c]), Math.abs(COL[a] - COL[c]));
                 if (dist < near) near = dist;
             }
         }
@@ -253,20 +277,20 @@ export function evaluate(b, color) {
 export const toBoard = (board64) => Int8Array.from(board64);
 
 // 手の列の数（確かめ用）
-export function perft(board64, color, depth) {
-    return new Searcher().perft(toBoard(board64), color, depth);
+export function perft(board64, color, depth, misere = false) {
+    return new Searcher(Infinity, sizeOf(board64), misere).perft(toBoard(board64), color, depth);
 }
 
 /**
  * 根の手それぞれの点
- * board64：盤、color：手番の色、opt：{ depth（必ず読む深さ）, maxDepth, nodeLimit, margin }
+ * board64：盤（8×8 は64個、10×10 は100個）、color：手番の色、opt：{ depth（必ず読む深さ）, maxDepth, nodeLimit, margin, misere（逆ルール） }
  * 戻り値：{ moves（rules.js の手）, scored: [{ index, score }]（index は moves の番号）, depth, nodes }
  *   margin：一番良い手との差がこの範囲の手の点を、正しく求める（それより悪い手は上限だけ分かる）。既定は 1
  */
 export function analyze(board64, color, opt) {
     const moves = legalMoves(board64, color);
     if (!moves.length) return { moves, scored: [], depth: 0, nodes: 0 };
-    const s = new Searcher();
+    const s = new Searcher(Infinity, sizeOf(board64), Boolean(opt.misere));
     const children = moves.map(m => toBoard(applyMove(board64, m)));
     let scored = moves.map((_, index) => ({ index, score: 0 }));
     let reached = 0;

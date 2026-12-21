@@ -36,8 +36,8 @@ export function pathOf(text) {
 }
 
 // 盤を決めた局面から始めるゲーム（同じ局面の数え方も、その盤から始める）
-export function gameFrom(board, { current = 0, redSeat = 0, cpu = [false, false] } = {}) {
-    const game = new Game(players(cpu), { redSeat });
+export function gameFrom(board, { current = 0, redSeat = 0, cpu = [false, false], options = {} } = {}) {
+    const game = new Game(players(cpu), { redSeat, ...options });
     game.board = board;
     game.current = current;
     game.seen = { [`${current}${board.join('')}`]: 1 };
