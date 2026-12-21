@@ -21,9 +21,9 @@ import { stagesProblem } from './client/js/stages.js';
 const DIFFICULTY_IDS = ['easy', 'normal', 'hard'];
 // 難しさごとの、試すシードの数と、1問を作る時間の上限（ミリ秒。この PC での値。スマホでは 3〜4 倍かかる）
 const PLAN = {
-    easy: { seeds: 8, budgetMs: 200 },
-    normal: { seeds: 8, budgetMs: 400 },
-    hard: { seeds: 4, budgetMs: 800 }
+    easy: { seeds: 8, budgetMs: 400 },
+    normal: { seeds: 8, budgetMs: 800 },
+    hard: { seeds: 4, budgetMs: 1600 }
 };
 const MAX_HINT_STEPS = 3000;
 
