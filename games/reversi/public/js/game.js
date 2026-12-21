@@ -4,17 +4,22 @@
  * 受け付けた操作を commands に記録し、Game.replay で同じゲームを再現できる（乱数は使わない）
  *
  * ルール（世界オセロ連盟の公式ルール。最初の配置は標準の向き）
- * - 8×8 の盤。中央に黒白2つずつ、黒が右上と左下。黒が先手
+ * - 8×8 の盤（options.size で 6・10 も選べる）。中央に黒白2つずつ、黒が右上と左下。黒が先手
  * - 相手の石を、縦・横・斜めの8方向で、自分の石ではさめるマスにだけ置ける。はさんだ石はすべて返す
  * - 置けるマスがあれば必ず置く。置けるマスがないときだけパスになり、相手の番になる（何回でもよい）
  * - 両者とも置けなくなったら終わり（ふつうは盤が埋まったとき）。石の多い方の勝ち。同じ数なら引き分け
+ *
+ * ミゼール（逆）ルール（options.misere）
+ * - 置き方・パス・終わり方は同じで、勝ち負けだけを反転する。終わったとき、石の少ない方が勝ち（同じ数なら引き分け）
+ *
+ * オプション（options。既定のままなら記録に入れない）：size（6・8・10。既定 8）・misere（true で逆ルール）・blackSeat・startedAt
  *
  * ルールにない点・画面の都合で決めた点（README にも書く）
  * - パスは操作にしない。置けない人の番は自動で飛ばし、出来事（pass）として知らせる
  * - 盤に空きを残して終わったとき、空きはどちらにも数えない（公式のルールに決まりがなく、数えても勝ち負けは変わらない）
  */
 
-import { BLACK, WHITE, colorOf, legalMoves, applyMove, countStones, initialBoard, sqName } from './rules.js';
+import { BLACK, WHITE, SIZES, SIZE, colorOf, legalMoves, applyMove, countStones, initialBoard, sqName } from './rules.js';
 
 export const PLAYERS = 2;
 const MAX_LOGS = 500;
@@ -22,13 +27,29 @@ const MAX_EVENTS = 150;
 
 export const COMMAND_FIELDS = { move: ['sq'] };
 
+// 遊び方（タイトル画面とロビー）。desc はタイトルの1行の説明
+export const RULES = {
+    normal: { label: 'ふつう', desc: '石の多い方が勝ち' },
+    misere: { label: '逆（少ない方が勝ち）', desc: '終わったとき、石の少ない方が勝ち' }
+};
+
+// オプションを確かめる（変な値は断る）。既定の値（size 8・misere なし）は入れない
+export function normalizeOptions(options = {}) {
+    const { size, misere, ...rest } = options;
+    if (size !== undefined && !SIZES.includes(size)) throw new Error('盤の大きさが正しくありません');
+    if (misere !== undefined && typeof misere !== 'boolean') throw new Error('遊び方が正しくありません');
+    return { ...rest, ...(size !== undefined && size !== SIZE ? { size } : {}), ...(misere ? { misere: true } : {}) };
+}
+
 export default class Game {
     // players: [{ name, isCPU, cpuLevel }]（黒が先手。黒の席は options.blackSeat、既定は席0）
     constructor(players, options = {}) {
         if (players.length !== PLAYERS) throw new Error('2人で遊びます');
-        this.options = { ...options };
+        this.options = normalizeOptions(options);
+        this.size = this.options.size ?? SIZE;
+        this.misere = this.options.misere === true;
         this.players = players.map((p, id) => ({ id, name: String(p.name ?? `プレイヤー${id + 1}`), isCPU: !!p.isCPU, cpuLevel: p.cpuLevel ?? null }));
-        this.board = initialBoard();
+        this.board = initialBoard(this.size);
         this.blackSeat = options.blackSeat === 1 ? 1 : 0;
         this.current = this.blackSeat;
         this.ply = 0;
@@ -69,7 +90,7 @@ export default class Game {
         if (!this.actors().includes(playerId)) return this.fail('今はあなたの番ではありません');
         if (!command || typeof command !== 'object' || command.type !== 'move') return this.fail('操作が正しくありません');
         const { sq } = command;
-        if (!Number.isInteger(sq) || sq < 0 || sq >= 64) return this.fail('マスが正しくありません');
+        if (!Number.isInteger(sq) || sq < 0 || sq >= this.size * this.size) return this.fail('マスが正しくありません');
         if (!this.moves(playerId).includes(sq)) return this.fail('そこには置けません');
         this.play(playerId, sq);
         this.commands.push({ playerId, command: { type: 'move', sq } });
@@ -81,7 +102,7 @@ export default class Game {
         this.board = board;
         this.ply++;
         this.lastMove = { seat, sq, flips };
-        this.log(`${this.players[seat].name}：${sqName(sq)}（${flips.length}個返す）`);
+        this.log(`${this.players[seat].name}：${sqName(sq, this.size)}（${flips.length}個返す）`);
         this.pushEvent({ type: 'move', seat, sq, flips });
         const next = 1 - seat;
         if (this.moves(next).length) {
@@ -99,8 +120,10 @@ export default class Game {
     finish() {
         const { black, white, empty } = this.counts();
         this.phase = 'end';
-        this.winner = black > white ? this.blackSeat : white > black ? 1 - this.blackSeat : null;
-        this.log(`終わり：黒${black}・白${white}${empty ? `（空き${empty}）` : ''}。${this.winner === null ? '引き分け' : `${this.players[this.winner].name}の勝ち`}`);
+        // ミゼールは石の少ない方が勝ち
+        const more = black > white ? this.blackSeat : white > black ? 1 - this.blackSeat : null;
+        this.winner = more === null ? null : this.misere ? 1 - more : more;
+        this.log(`終わり：黒${black}・白${white}${empty ? `（空き${empty}）` : ''}。${this.winner === null ? '引き分け' : `${this.players[this.winner].name}の勝ち${this.misere ? '（少ない方が勝ち）' : ''}`}`);
         this.pushEvent({ type: 'end', winner: this.winner, black, white, empty });
     }
 

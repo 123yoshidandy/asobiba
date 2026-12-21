@@ -6,11 +6,12 @@
  * - パスは自動。誰がパスしたかを短く知らせる
  */
 
-import { SIZE, colorOf, sqName } from './rules.js';
+import { SIZES, colorOf, sqName } from './rules.js';
 import LocalGameController, { loadSavedGame, clearSavedGame } from './game-controller.js';
 import { normalizeLevel } from './cpu-player.js';
 import { symbolsSvg, stoneSvg, COLOR_NAME } from './art.js';
 import { pic } from './help-pictures.js';
+import { RULES } from './game.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl } from './online-config.js';
@@ -30,13 +31,15 @@ const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&am
 const reduceMotion = () => !Motion.enabled(); // 速さが「なし」（動きを減らす設定を含む）
 
 function loadSettings() {
-    const defaults = { mode: 'cpu', level: 'normal', color: 1 };
+    const defaults = { mode: 'cpu', level: 'normal', color: 1, size: 8, rule: 'normal' };
     try {
         const saved = loadJson(SETTINGS_KEY, {});
         return {
             mode: ['cpu', 'two'].includes(saved.mode) ? saved.mode : defaults.mode,
             level: normalizeLevel(saved.level ?? defaults.level),
-            color: [1, 2].includes(saved.color) ? saved.color : defaults.color
+            color: [1, 2].includes(saved.color) ? saved.color : defaults.color,
+            size: SIZES.includes(saved.size) ? saved.size : defaults.size,
+            rule: Object.hasOwn(RULES, saved.rule) ? saved.rule : defaults.rule
         };
     } catch {
         return defaults;
@@ -66,7 +69,10 @@ export default class UI {
             cpuStepDelayMs: 700,
             minPlayers: 2,
             maxPlayers: 2,
-            settings: [],
+            settings: [
+                { key: 'size', label: '盤の大きさ', options: SIZES.map(n => ({ value: String(n), label: `${n}×${n}` })) },
+                { key: 'rule', label: '遊び方', options: Object.entries(RULES).map(([value, r]) => ({ value, label: r.label })) }
+            ],
             onStart: (controller) => this.beginGame(controller),
             onUpdate: () => this.onControllerUpdate(),
             onError: (message) => this.onControllerError(message),
@@ -155,12 +161,12 @@ export default class UI {
     }
 
     newGame() {
-        const { mode, level, color } = this.settings;
+        const { mode, level, color, size, rule } = this.settings;
         const players = mode === 'two'
             ? [{ name: '黒', isCPU: false }, { name: '白', isCPU: false }]
             : [{ name: currentUser() || 'あなた', isCPU: false }, { name: 'CPU', isCPU: true, cpuLevel: level }];
         if (mode === 'cpu' && color === 2) players.reverse();
-        this.startGame({ players, options: { startedAt: Date.now() } });
+        this.startGame({ players, options: { startedAt: Date.now(), ...(size !== 8 ? { size } : {}), ...(rule === 'misere' ? { misere: true } : {}) } });
     }
 
     stopGame() {
@@ -183,6 +189,8 @@ export default class UI {
         pick('#mode', 'mode');
         pick('#cpu-level', 'level');
         pick('#color', 'color', Number);
+        pick('#size', 'size', Number);
+        pick('#rule', 'rule');
         $('#start').addEventListener('click', () => this.newGame());
         $('#resume').addEventListener('click', () => {
             const saved = loadSavedGame();
@@ -242,11 +250,13 @@ export default class UI {
     // ---- タイトル・遊び方 ----
 
     renderSetup() {
-        const { mode, level, color } = this.settings;
+        const { mode, level, color, size, rule } = this.settings;
         const mark = (selector, value) => document.querySelectorAll(`${selector} button`).forEach(b => b.setAttribute('aria-checked', String(b.dataset.value === String(value))));
         mark('#mode', mode);
         mark('#cpu-level', level);
         mark('#color', color);
+        mark('#size', size);
+        mark('#rule', rule);
         document.querySelectorAll('.cpu-only').forEach(el => el.classList.toggle('off', mode !== 'cpu'));
     }
 
@@ -260,7 +270,7 @@ export default class UI {
     renderHelp() {
         $('#help-body').innerHTML = `
             <h3>目的</h3>
-            <p>8×8 の盤に黒と白の石を交互に置き、最後に石の多い方が勝ちです。黒が先手です。</p>
+            <p>盤に黒と白の石を交互に置き、最後に石の多い方が勝ちです。黒が先手です。盤は 8×8 が標準で、タイトル画面で 6×6 と 10×10 も選べます（置き方も終わり方も同じ。盤が小さいほど早く終わります）。</p>
             <h3>置き方</h3>
             <p>相手の石を、縦・横・斜めのどれかで自分の石ではさめるマスにだけ置けます。はさんだ石はすべて自分の色に返ります。</p>
             ${pic('flip')}
@@ -270,6 +280,9 @@ export default class UI {
             <h3>パスと終わり</h3>
             <p>置けるマスがあれば必ず置きます。置けるマスがないときだけパスになり、相手がもう一度置きます。両者とも置けなくなったら終わりです。</p>
             ${pic('legal')}
+            <h3 data-tab="ミゼール">ミゼール（逆）ルール</h3>
+            <p>タイトル画面の「遊び方」でミゼール（逆）を選ぶと、勝ち負けが逆になります。置き方・パス・終わり方は同じで、終わったとき<b>石の少ない方が勝ち</b>です（同じ数なら引き分け）。</p>
+            <p>石をたくさん返すと負けに近づくので、返す数を抑えたり、置ける場所を残しておくことが大事です。角は取られると返らない石になり、増えるばかりなので、ふつうとは逆に不利になりがちです。CPU も、このルールに合わせて指します。</p>
             <h3>操作</h3>
             <p>置けるマスが光ります。押すと置きます。右上の矢印で1手戻せます（待った。CPU 戦では、あなたの手とそのあとの CPU の手を戻します）。</p>
             <h3>CPU の強さ</h3>
@@ -325,7 +338,10 @@ export default class UI {
         const anim = this.anim;
         const last = view.lastMove?.sq ?? null;
         const cells = [];
-        for (let sq = 0; sq < SIZE * SIZE; sq++) {
+        const size = view.size ?? 8;
+        $('#board').style.setProperty('--n', size);
+        $('#rule-tag').hidden = !view.misere;
+        for (let sq = 0; sq < size * size; sq++) {
             const s = view.board[sq];
             let disc = '';
             if (s) {
@@ -342,9 +358,11 @@ export default class UI {
             }
             const hint = hints.has(sq) ? `<span class="hint c${hintColor}"></span>` : '';
             const best = hints.has(sq) && this.hintSq === sq ? ' recommended' : '';
-            cells.push(`<button class="cell${best}" data-sq="${sq}" aria-label="${sqName(sq)}${s ? `（${COLOR_NAME[s]}）` : ''}">${disc}${hint}</button>`);
+            cells.push(`<button class="cell${best}" data-sq="${sq}" aria-label="${sqName(sq, size)}${s ? `（${COLOR_NAME[s]}）` : ''}">${disc}${hint}</button>`);
         }
-        const dots = [[25, 25], [75, 25], [25, 75], [75, 75]].map(([x, y]) => `<span style="left:${x}%;top:${y}%"></span>`).join('');
+        const lo = 200 / size;
+        const hi = 100 - lo;
+        const dots = [[lo, lo], [hi, lo], [lo, hi], [hi, hi]].map(([x, y]) => `<span style="left:${x}%;top:${y}%"></span>`).join('');
         $('#board').innerHTML = `${cells.join('')}<span class="dots" aria-hidden="true">${dots}</span>`;
         $('#board').classList.toggle('mine', hints.size > 0);
         this.anim = null;
@@ -367,9 +385,10 @@ export default class UI {
         else if (move) music.play(this.myTurn() ? 'turn' : 'notify');
         if (move && !reduceMotion()) {
             // 置いた石からの距離（縦横斜めの歩数）の順に裏返す
-            const r0 = Math.floor(move.sq / SIZE);
-            const c0 = move.sq % SIZE;
-            const flips = new Map(move.flips.map(f => [f, Math.max(Math.abs(Math.floor(f / SIZE) - r0), Math.abs(f % SIZE - c0)) - 1]));
+            const size = view.size ?? 8;
+            const r0 = Math.floor(move.sq / size);
+            const c0 = move.sq % size;
+            const flips = new Map(move.flips.map(f => [f, Math.max(Math.abs(Math.floor(f / size) - r0), Math.abs(f % size - c0)) - 1]));
             this.anim = { sq: move.sq, flips };
             // 裏返しの連なりが終わるまで、CPU の手を待たせる
             const maxStep = flips.size ? Math.max(...flips.values()) : 0;
@@ -391,7 +410,7 @@ export default class UI {
                 : v.winner === v.you ? 'あなたの勝ち' : this.controller?.isOnline ? `${this.nameOf(v.winner)}の勝ち` : 'CPU の勝ち';
         $('#result-title').textContent = title;
         const { black, white, empty } = v.counts;
-        $('#result-text').innerHTML = `<span class="score">${stoneSvg(1)}${black}</span><span class="score">${stoneSvg(2)}${white}</span>${empty ? `<small>空き ${empty}</small>` : ''}`;
+        $('#result-text').innerHTML = `<span class="score">${stoneSvg(1)}${black}</span><span class="score">${stoneSvg(2)}${white}</span>${empty ? `<small>空き ${empty}</small>` : ''}${v.misere ? '<small>ミゼール：少ない方が勝ち</small>' : ''}`;
         $('#result').showModal();
     }
 
@@ -404,7 +423,7 @@ export default class UI {
         this.hintSq = command.sq;
         music.play('select');
         this.render();
-        this.toast(`おすすめ：${sqName(command.sq)}`);
+        this.toast(`おすすめ：${sqName(command.sq, this.view.size ?? 8)}`);
     }
 
     toast(message) {

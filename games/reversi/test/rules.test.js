@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { initialBoard, legalMoves, flipsFor, applyMove, countStones, sqName, sqOf, BLACK, WHITE, EMPTY } from '../public/js/rules.js';
 import { boardOf } from './helpers.js';
 
-const names = (list) => list.map(sqName).sort();
+const names = (list) => list.map(sq => sqName(sq)).sort();
 
 describe('盤と最初の配置', () => {
     it('マスの名前は列 a〜h（左から）・行 1〜8（上から）', () => {
