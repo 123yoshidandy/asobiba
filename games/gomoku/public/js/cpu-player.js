@@ -7,11 +7,14 @@
  * - やさしい：ほとんどは、空いている点から無作為に打つ（五も四も見ない）。1割強だけ、五は逃さず、相手の四はときどき見落とし、よさそうな手の中から乱数で選ぶ
  * - ふつう：五・四の止め、短い VCF（四の連続で勝つ筋）、3手先までの αβ 探索
  * - つよい：長い VCF、6手先までの αβ 探索。相手に VCF が残る手を避ける
+ * スワップ（view.swap）：後手のとき、黒の最初の1手が中央に近ければ（中央から盤の幅の1/5以内）色を入れ替える。先手のときは、中央を避けて斜めにずらした点から始める
+ * 逆ルール（variant が misere）：読みは ai-misere.js（五連を作らず、置ける手の予備を多く残す）
  * 持ち時間があるときは、残りの時間から1手に使う時間を決め（clock.js の cpuBudget）、読みをその時間で打ち切る（時間切れにならない）
  */
 
 import { chooseMove, normalizeLevel } from './ai.js';
-import { EMPTY } from './rules.js';
+import { chooseMisereMove } from './ai-misere.js';
+import { EMPTY, centerPoint } from './rules.js';
 import { createGameView } from './game-view.js';
 import { cpuBudget } from './clock.js';
 
@@ -40,9 +43,29 @@ const thinkMs = (view) => {
     return budget === null ? MAX_MS : Math.max(10, Math.min(MAX_MS, Math.floor(budget * THINK_SHARE)));
 };
 
+// スワップで、黒の最初の1手が中央に近い（黒が有利そうな）か
+export function isStrongOpening(sq, size) {
+    const center = centerPoint(size);
+    const near = Math.floor(size / 5);
+    return Math.max(Math.abs(Math.floor(sq / size) - Math.floor(center / size)), Math.abs((sq % size) - (center % size))) <= near;
+}
+
+// スワップのとき、先手の CPU が打つ最初の点（中央から斜めに、有利と見なす範囲のすぐ外までずらす。どちらの色でも極端に有利にならないように）
+export function swapOpening(size) {
+    const center = centerPoint(size);
+    const d = Math.floor(size / 5) + 1;
+    return (Math.floor(center / size) + d) * size + (center % size) + d;
+}
+
 export function decide(view, level = 'normal') {
     if (view.over || !view.myTurn) return null;
     const maxMs = thinkMs(view);
+    if (view.canSwap && isStrongOpening(view.history[0], view.size)) return { type: 'swap' };
+    if (view.swap && view.moveNumber === 0) return { type: 'move', sq: swapOpening(view.size) };
+    if (view.variant === 'misere') {
+        const choice = chooseMisereMove(view.board, view.size, view.toPlay, { level, maxMs });
+        return choice ? { type: 'move', sq: choice.sq } : null;
+    }
     // 消える石：置くと先に消える自分の石を除いた盤で読む（その点には置けないので、選んだらもとの盤で読み直す）
     const gone = view.vanishNext?.[view.current] ?? null;
     if (gone !== null) {

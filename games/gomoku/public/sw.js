@@ -4,7 +4,7 @@
 const CACHE = 'gomoku-v1';
 const PRECACHE = [
     './', 'index.html', 'manifest.webmanifest', 'favicon.svg', 'favicon.png', 'apple-touch-icon.png', 'icon-192.png',
-    'icon-512.png', 'icon-maskable-512.png', 'css/style.css', 'js/ai.js', 'js/art.js', 'js/asobiba-logo.svg',
+    'icon-512.png', 'icon-maskable-512.png', 'css/style.css', 'js/ai-misere.js', 'js/ai.js', 'js/art.js', 'js/asobiba-logo.svg',
     'js/clock.js', 'js/cpu-levels.js', 'js/cpu-player.js', 'js/cpu-worker.js', 'js/game-controller.js',
     'js/game-view.js', 'js/game.js', 'js/help-pictures.js', 'js/help-tabs/help-tabs.js', 'js/main.js',
     'js/motion/motion.js', 'js/music.js', 'js/netplay/netplay-client.js', 'js/netplay/netplay-client.mjs',

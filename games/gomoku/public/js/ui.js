@@ -35,6 +35,7 @@ const CONFIRM_CELL_PX_MOUSE = 18;
 const CLOCK_TICK_MS = 100;
 const FLAG_PING_MS = 1000;   // オンラインで時計が0になったあと、サーバーに時間切れを確かめてもらう間隔
 const CLOCK_OPTIONS = Object.entries(CLOCK_PRESETS).map(([value, preset]) => ({ value, label: preset.label }));
+const SWAP_OPTIONS = [{ value: 'off', label: 'なし' }, { value: 'on', label: 'あり' }];
 const VARIANT_OPTIONS = Object.entries(VARIANTS).map(([value, v]) => ({ value, label: v.label }));
 // 結果などに添える遊び方の名前（ふつうは添えない）
 const variantSuffix = (variant) => (variant && variant !== 'standard' ? `・${VARIANTS[variant].name}` : '');
@@ -44,7 +45,7 @@ const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&am
 const coarsePointer = () => window.matchMedia?.('(pointer: coarse)').matches;
 
 function loadSettings() {
-    const defaults = { mode: 'cpu', size: 15, level: 'normal', color: 1, blind: false, clock: 'none', variant: 'standard' };
+    const defaults = { mode: 'cpu', size: 15, level: 'normal', color: 1, blind: false, clock: 'none', variant: 'standard', swap: false };
     try {
         const saved = loadJson(SETTINGS_KEY, {});
         return {
@@ -54,7 +55,8 @@ function loadSettings() {
             color: [0, 1, 2].includes(saved.color) ? saved.color : defaults.color,
             blind: typeof saved.blind === 'boolean' ? saved.blind : defaults.blind,
             clock: Object.hasOwn(CLOCK_PRESETS, saved.clock) ? saved.clock : defaults.clock,
-            variant: Object.hasOwn(VARIANTS, saved.variant) ? saved.variant : defaults.variant
+            variant: Object.hasOwn(VARIANTS, saved.variant) ? saved.variant : defaults.variant,
+            swap: typeof saved.swap === 'boolean' ? saved.swap : defaults.swap
         };
     } catch {
         return defaults;
@@ -92,7 +94,8 @@ export default class UI {
             settings: [
                 { key: 'size', label: '盤の大きさ', options: [{ value: '15', label: '15路' }, { value: '10', label: '10路' }] },
                 { key: 'clock', label: '持ち時間', options: CLOCK_OPTIONS },
-                { key: 'variant', label: '遊び方', options: VARIANT_OPTIONS }
+                { key: 'variant', label: '遊び方', options: VARIANT_OPTIONS },
+                { key: 'swap', label: 'スワップ', options: SWAP_OPTIONS }
             ],
             onStart: (controller) => this.beginGame(controller),
             onUpdate: () => this.render(),
@@ -184,7 +187,7 @@ export default class UI {
             ? [{ name: '黒', isCPU: false }, { name: '白', isCPU: false }]
             : [{ name: currentUser() || 'あなた', isCPU: false }, { name: 'CPU', isCPU: true, cpuLevel: level }];
         const variant = this.settings.variant;
-        const options = { size, seed, ...(clock ? { clock } : {}), ...(variant !== 'standard' ? { variant } : {}) };
+        const options = { size, seed, ...(clock ? { clock } : {}), ...(variant !== 'standard' ? { variant } : {}), ...(this.settings.swap ? { swap: true } : {}) };
         if (mode === 'two') options.black = 0;
         else if (color === 1) options.black = 0;
         else if (color === 2) options.black = 1;
@@ -214,9 +217,18 @@ export default class UI {
         pick('#size', 'size', Number);
         pick('#cpu-level', 'level');
         pick('#color', 'color', Number);
-        pick('#blind', 'blind', (v) => v === 'on');
+        const toggle = (selector, key) => $(selector).addEventListener('click', (event) => {
+            if (!event.target.closest('button')) return;
+            this.settings[key] = !this.settings[key];
+            saveSettings(this.settings);
+            music.play('select');
+            this.renderSetup();
+        });
+        toggle('#blind', 'blind');
         pick('#clock', 'clock');
         pick('#variant', 'variant');
+        toggle('#swap', 'swap');
+        $('#swap-now').addEventListener('click', () => this.swapNow());
         $('#start').addEventListener('click', () => this.newGame());
         $('#online-button').addEventListener('click', () => this.online.open());
         $('#resume').addEventListener('click', () => {
@@ -360,6 +372,14 @@ export default class UI {
         this.controller?.send({ type: 'move', sq });
     }
 
+    // 色を入れ替える（スワップ）
+    swapNow() {
+        if (!this.canPlay() || !this.view.canSwap) return;
+        this.pending = null;
+        this.hint = null;
+        this.controller?.send({ type: 'swap' });
+    }
+
     undo() {
         if (!this.controller?.undo()) return;
         music.play('cancel');
@@ -372,7 +392,7 @@ export default class UI {
     // ---- タイトル・遊び方 ----
 
     renderSetup() {
-        const { mode, size, level, color, blind, clock, variant } = this.settings;
+        const { mode, size, level, color, blind, clock, variant, swap } = this.settings;
         if (!$('#clock').children.length) {
             $('#clock').innerHTML = CLOCK_OPTIONS.map(o => `<button type="button" role="radio" data-value="${o.value}">${o.label}</button>`).join('');
         }
@@ -381,9 +401,10 @@ export default class UI {
         mark('#size', size);
         mark('#cpu-level', level);
         mark('#color', color);
-        mark('#blind', blind ? 'on' : 'off');
+        $('#blind button').setAttribute('aria-checked', String(blind));
         mark('#clock', clock);
         mark('#variant', variant);
+        $('#swap button').setAttribute('aria-checked', String(swap));
         $('#variant-desc').textContent = VARIANTS[variant].desc;
         document.querySelectorAll('.cpu-only').forEach(el => el.classList.toggle('off', mode !== 'cpu'));
     }
@@ -421,6 +442,13 @@ export default class UI {
             <p>タイトル画面（オンラインはロビー）で「消える石」を選ぶと、盤に置ける自分の石が<strong>${VANISH_LIMIT}つまで</strong>になります。${VANISH_LIMIT + 1}つ目を置くと、自分の<strong>いちばん古い石が消えて</strong>から置かれます。消えた石は並びに数えません。</p>
             <p>次に消える石は薄く、点線の輪で示します（相手の分も）。その点には置けません。古い石で止めた相手の三・四は、やがて息を吹き返します。盤は埋まらないので、${VANISH_MAX_MOVES}手で引き分けです。CPU とも遊べます。</p>
             ${pic('vanish')}
+            <h3 data-tab="逆ルール">遊び方：逆ルール</h3>
+            <p>タイトル画面（オンラインはロビー）で「逆ルール」を選ぶと、<strong>5つ以上並べた人の負け</strong>になります（相手の勝ち）。盤が埋まったら引き分けです。</p>
+            <p>5つになる点には置きたくないので、自分の石を長く並べないように置きます。相手が置けば五連になる点は、自分だけが置ける「予備の手」です。置ける点がなくなった人が、最後に五連を作らされます。逆ルールのときは、禁じ手の設定はありません（もともと禁じ手はなく、6つ以上も負けです）。CPU とも遊べます。</p>
+            <h3 data-tab="スワップ">スワップ</h3>
+            <p>タイトル画面（オンラインはロビー）で「スワップあり」を選ぶと、黒（先手）の最初の1手のあとに、白は<strong>そのまま打つか、「色を入れ替える」</strong>かを選べます。</p>
+            <p>入れ替えると、盤の石はそのままで、2人の色だけが入れ替わります。最初の黒の石を持つ人が黒になり、最初に打った人が白になって、次に打ちます。先手が中央に打つと有利すぎるので、先手は強すぎない最初の1手を打つことになります。「入れ替える」は最初の1手のあと1回だけで、どの遊び方とも組み合わせられます。</p>
+            <p>CPU は、後手のとき最初の黒の石が中央に近ければ入れ替えます。先手のときは、中央を避けて打ちます。</p>
             <h3>持ち時間</h3>
             <p>タイトル画面（オンラインはロビー）で選べます。<strong>3分・5分・10分</strong>は切れ負けで、使い切ると負けです。<strong>3分+2秒・5分+5秒</strong>は、1手置くたびに2秒・5秒が足されます。</p>
             <p>時計は手番の人の分が減ります。残り10秒で時計が赤くなり、音で知らせます。CPU 戦では、アプリを閉じている間は時計が止まります（オンラインでは止まりません）。</p>
@@ -599,6 +627,7 @@ export default class UI {
         svg.innerHTML = parts.join('');
         svg.classList.toggle('mine', this.canPlay());
         this.renderStatus();
+        $('#swap-now').hidden = !(v.canSwap && this.canPlay());
         $('#place').hidden = !this.confirmMode || v.over;
         $('#place').disabled = this.pending === null || !this.canPlay();
     }
@@ -624,7 +653,11 @@ export default class UI {
             el.textContent = v.myTurn ? '黒から置きます' : '';
             return;
         }
-        el.innerHTML = `${v.variant === 'vanish' ? '<span>消える石</span>' : ''}<span>${v.moveNumber}手</span><span class="side">${stoneSvg(v.colors[last.seat])}<b>${sqName(last.sq, v.size)}</b></span>${this.hidden() ? '<span>目隠し</span>' : ''}`;
+        if (v.canSwap && v.myTurn) {
+            el.textContent = '打つか、「色を入れ替える」を選べます';
+            return;
+        }
+        el.innerHTML = `${v.variant && v.variant !== 'standard' ? `<span>${VARIANTS[v.variant].name}</span>` : ''}${v.swapped ? '<span>入れ替え済み</span>' : ''}<span>${v.moveNumber}手</span><span class="side">${stoneSvg(v.colors[last.seat])}<b>${sqName(last.sq, v.size)}</b></span>${this.hidden() ? '<span>目隠し</span>' : ''}`;
     }
 
     renderActions(view) {
@@ -639,9 +672,11 @@ export default class UI {
         if (!v) return;
         const blackSeat = v.colors[0] === 1 ? 0 : 1;
         const firstColor = v.colors[blackSeat];
-        const items = v.history.map((sq, i) => {
+        const items = [];
+        v.history.forEach((sq, i) => {
             const color = i % 2 === 0 ? firstColor : 3 - firstColor;
-            return `<li><span class="n">${i + 1}</span>${stoneSvg(color)}${sqName(sq, v.size)}</li>`;
+            items.push(`<li><span class="n">${i + 1}</span>${stoneSvg(color)}${sqName(sq, v.size)}</li>`);
+            if (v.swapAt === i + 1) items.push('<li class="swap"><span class="n">⇄</span>色を入れ替え</li>');
         });
         $('#log').innerHTML = items.join('') || '';
         const dialog = $('#log-dialog');
@@ -673,7 +708,13 @@ export default class UI {
             return music.play((!cpuGame && !this.controller?.isOnline) || winner === view.you ? 'win' : 'lose');
         }
         const last = fresh.filter(e => e.type === 'move').at(-1);
-        if (!last) return;
+        if (!last) {
+            if (fresh.some(e => e.type === 'swap')) {
+                this.toast('色を入れ替えました');
+                music.play('select');
+            }
+            return;
+        }
         const mine = view.twoPlayers || last.seat === view.you;
         if (mine) return music.play('place');
         music.play(view.myTurn ? 'turn' : 'notify');
@@ -686,6 +727,7 @@ export default class UI {
         const command = suggest(this.controller.game, this.view.you);
         if (!command) return;
         music.play('select');
+        if (command.type === 'swap') this.toast('色を入れ替えるのがおすすめです');
         this.hint = { at: this.controller.game.commands.length, command };
         if (command.type === 'move' && this.confirmMode) this.pending = command.sq;
         this.renderBoard();

@@ -31,12 +31,14 @@ export default {
     perfectInformation: true,
 
     // ロビーで決める盤の大きさ（文字で持つ。'15'・'10'）と持ち時間（CLOCK_PRESETS の名前。既定はなし）と遊び方（VARIANTS の名前。既定はふつう）
+    // とスワップ（'off'・'on'。既定は off。黒の最初の1手のあと、白が色を入れ替えられる。入れ替えは操作 swap として記録に残る）
     settings: {
-        defaults: () => ({ size: DEFAULT_SIZE, clock: 'none', variant: 'standard' }),
+        defaults: () => ({ size: DEFAULT_SIZE, clock: 'none', variant: 'standard', swap: 'off' }),
         validate: (patch, current) => ({
             size: SIZES.map(String).includes(String(patch?.size)) ? String(patch.size) : current?.size ?? DEFAULT_SIZE,
             clock: Object.hasOwn(CLOCK_PRESETS, patch?.clock) ? patch.clock : current?.clock ?? 'none',
-            variant: Object.hasOwn(VARIANTS, patch?.variant) ? patch.variant : current?.variant ?? 'standard'
+            variant: Object.hasOwn(VARIANTS, patch?.variant) ? patch.variant : current?.variant ?? 'standard',
+            swap: ['off', 'on'].includes(patch?.swap) ? patch.swap : current?.swap ?? 'off'
         })
     },
 
@@ -45,12 +47,13 @@ export default {
         const clock = clockOption(settings?.clock);
         const seed = Math.floor((random ?? Math.random)() * 2 ** 32);
         const variant = Object.hasOwn(VARIANTS, settings?.variant) ? settings.variant : 'standard';
-        const merged = { seed, ...(settings?.size ? { size: Number(settings.size) } : {}), ...(clock ? { clock } : {}), variant };
+        const swap = settings?.swap === 'on';
+        const merged = { seed, ...(settings?.size ? { size: Number(settings.size) } : {}), ...(clock ? { clock } : {}), variant, ...(swap ? { swap } : {}) };
         let checked;
         try {
             checked = normalizeOptions(merged);
         } catch {
-            checked = normalizeOptions({ seed, ...(clock ? { clock } : {}), variant });
+            checked = normalizeOptions({ seed, ...(clock ? { clock } : {}), variant, ...(swap ? { swap } : {}) });
         }
         const game = new Game(players.map(p => ({ ...p, cpuLevel: p.isCPU ? ROOM_CPU_LEVEL : null })), checked);
         game.turnStartedAt = now ?? 0;

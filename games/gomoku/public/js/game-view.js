@@ -34,6 +34,11 @@ export function createGameView(game, seat, { since = 0 } = {}) {
         // 遊び方と、消える石で次に消える石（席ごと。なければ null）
         variant: game.variant,
         vanishNext: [game.vanishNext(0), game.vanishNext(1)],
+        // スワップ：有効か、いま入れ替えを選べるか、入れ替えたか（入れ替えたときの手数も）
+        swap: Boolean(game.options.swap),
+        canSwap: game.canSwap(),
+        swapped: game.swapped,
+        swapAt: game.swapAt,
         // 置いた順の点（手順の表示と目隠しに使う）
         history: game.commands.filter(c => c.command.type === 'move').map(c => c.command.sq),
         // 持ち時間（時計なしは null）。startedAt は手番が始まった時刻（ローカルは端末の時刻、オンラインはサーバーの時刻）

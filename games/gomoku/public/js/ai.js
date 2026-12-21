@@ -375,7 +375,7 @@ const LEGACY_LEVELS = { expert: 'strong', hard: 'strong', master: 'strong' };
 export const normalizeLevel = createNormalizeLevel({ aliases: LEGACY_LEVELS });
 
 // 盤から作るシードの乱数（同じ局面なら同じ値）
-function seeded(seed) {
+export function seeded(seed) {
     let state = seed >>> 0;
     return () => {
         state = (state + 0x6D2B79F5) >>> 0;

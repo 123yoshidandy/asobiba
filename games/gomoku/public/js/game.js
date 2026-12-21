@@ -14,8 +14,16 @@
  * - vanish（消える石）：盤に置ける自分の石は VANISH_LIMIT 個まで。それより多く置くと、自分のいちばん古い石が先に消えてから置かれる
  *   （消える石の点には置けない）。並びは置いたあとの盤で見る。盤は埋まらないので、VANISH_MAX_MOVES 手で引き分け
  *
+ * - misere（逆）：5つ以上並べた人の負け（相手の勝ち）。盤が埋まったら引き分け。禁じ手はない
+ *
+ * スワップ（options.swap。ふつうは記録に入れない。どの遊び方とも組み合わせられる）
+ * - 黒の最初の1手のあと、白の席の人は、そのまま打つか、swap（色を入れ替える）かを選べる
+ * - 入れ替えると、盤の石はそのまま、2人の色が入れ替わる。黒になった人は最初の石を持ち、白になった（最初に打った）人が次に打つ
+ *   （手数は進まない。時計は席の人のもの）
+ *
  * 操作（applyCommand）
  * - move { sq }：手番の人が石を置く
+ * - swap：スワップが有効で、黒の最初の1手の直後の、白の席の人だけが送れる
  * - resign：投了（手番でなくてもよい）
  *
  * 持ち時間（options.clock。clock.js）
@@ -32,18 +40,19 @@ export const PLAYERS = 2;
 const MAX_LOGS = 400;
 const MAX_EVENTS = 150;
 
-export const COMMAND_FIELDS = { move: ['sq'], resign: [] };
+export const COMMAND_FIELDS = { move: ['sq'], swap: [], resign: [] };
 
 export const DEFAULT_OPTIONS = { size: 15 };
 
 // 遊び方（タイトル画面とロビー）。name は結果などに出す名前、desc はタイトルの1行の説明
 export const VARIANTS = {
     standard: { label: 'ふつう', name: 'ふつう', desc: '石は置いたまま。5つ並べたら勝ち' },
-    vanish: { label: '消える石', name: '消える石', desc: '自分の石は7つまで。8つ目で一番古い石が消える' }
+    vanish: { label: '消える石', name: '消える石', desc: '自分の石は7つまで。8つ目で一番古い石が消える' },
+    misere: { label: '逆ルール', name: '逆ルール', desc: '5つ並べたら負け。盤が埋まったら引き分け（禁じ手はなし）' }
 };
 export const VANISH_LIMIT = 7;
 export const VANISH_MAX_MOVES = 200;
-export const variantOf = (options) => (options?.variant === 'vanish' ? 'vanish' : 'standard');
+export const variantOf = (options) => (Object.hasOwn(VARIANTS, options?.variant) ? options.variant : 'standard');
 
 // 持ち時間の選び方（タイトル画面とロビー。この順に並べる。名前を '3' のような数字だけにすると、オブジェクトの中で 'none' より前に並んでしまう）
 // 切れ負けと、フィッシャー（1手ごとに秒を足す）
@@ -71,7 +80,8 @@ export function normalizeOptions(options = {}) {
     const variant = options.variant ?? 'standard';
     if (!Object.hasOwn(VARIANTS, variant)) throw new Error('遊び方が正しくありません');
     const clock = normalizeClock(options.clock);
-    return { size, seed, black, ...(clock ? { clock } : {}), ...(variant !== 'standard' ? { variant } : {}) };
+    if (options.swap !== undefined && typeof options.swap !== 'boolean') throw new Error('スワップの設定が正しくありません');
+    return { size, seed, black, ...(clock ? { clock } : {}), ...(variant !== 'standard' ? { variant } : {}), ...(options.swap ? { swap: true } : {}) };
 }
 
 export default class Game {
@@ -87,12 +97,14 @@ export default class Game {
         this.blackSeat = this.options.black;
         this.board = createBoard(this.size);
         this.variant = variantOf(this.options);
+        this.swapped = false;                               // スワップで色を入れ替えたか
+        this.swapAt = null;                                 // 入れ替えたときの手数（棋譜に出す）
         this.stones = [[], []];                             // 席ごとに、盤にある石を置いた順に（消える石で使う）
         this.current = this.blackSeat;
         this.moveNumber = 0;
         this.phase = 'play';                                // play → end
         this.lastMove = null;                               // { seat, sq }
-        this.result = null;                                 // { winner（席。引き分けは null）, color（勝った色）, reason: 'five' | 'resign' | 'timeout' | 'draw', line（五連の石） }
+        this.result = null;                                 // { winner（席。引き分けは null）, color（勝った色）, reason: 'five' | 'misere'（逆ルールで五連を作った）| 'resign' | 'timeout' | 'draw', line（五連の石） }
         this.commands = [];
         this.logs = [];
         this.events = [];
@@ -114,6 +126,11 @@ export default class Game {
 
     get winner() {
         return this.result ? this.result.winner : null;
+    }
+
+    // いま色を入れ替えられるか（スワップが有効で、黒の最初の1手の直後。入れ替えられるのは手番の白の席）
+    canSwap() {
+        return Boolean(this.options.swap) && this.phase === 'play' && this.moveNumber === 1 && !this.swapped;
     }
 
     actors() {
@@ -189,12 +206,29 @@ export default class Game {
             return true;
         }
         if (playerId !== this.current) return this.fail('今はあなたの番ではありません');
+        if (command.type === 'swap') {
+            if (!this.canSwap()) return this.fail('色の入れ替えはできません');
+            this.swap(playerId);
+            this.commands.push({ playerId, command: { type: 'swap' } });
+            return true;
+        }
         const { sq } = command;
         if (!Number.isInteger(sq) || sq < 0 || sq >= this.size * this.size) return this.fail('点が正しくありません');
         if (this.board[sq] !== EMPTY) return this.fail(sq === this.vanishNext(playerId) ? '次に消える石の点には置けません' : 'そこには石があります');
         this.play(playerId, sq);
         this.commands.push({ playerId, command: { type: 'move', sq } });
         return true;
+    }
+
+    // 色を入れ替える。盤の石はそのまま、席と色の組が入れ替わり、最初に打った人が次に（白で）打つ
+    swap(seat) {
+        this.blackSeat = 1 - this.blackSeat;
+        this.stones.reverse();
+        this.swapped = true;
+        this.swapAt = this.moveNumber;
+        this.current = 1 - seat;
+        this.log('色を入れ替えました（石はそのまま。最初の黒の石を持つ人が、黒になります）');
+        this.pushEvent({ type: 'swap', seat });
     }
 
     // 消える石で、次にその席が置くと消える石（なければ null）
@@ -219,7 +253,10 @@ export default class Game {
         this.log(`${this.moveNumber}. ${COLOR_NAME[color]}：${sqName(sq, this.size)}${gone !== null ? `（${sqName(gone, this.size)} が消える）` : ''}`);
         this.pushEvent({ type: 'move', seat, sq });
         const line = winningLine(this.board, this.size, sq);
-        if (line) {
+        if (line && this.variant === 'misere') {
+            this.end({ winner: 1 - seat, reason: 'misere', line });
+            this.log(`五つ並べてしまいました。${resultText(this)}`);
+        } else if (line) {
             this.end({ winner: seat, reason: 'five', line });
             this.log(`五つ並びました。${resultText(this)}`);
         } else if (this.variant === 'vanish' && this.moveNumber >= VANISH_MAX_MOVES) {
@@ -281,6 +318,7 @@ export function resultText(game) {
     const color = COLOR_NAME[r.color];
     if (r.reason === 'resign') return `${color}の勝ち（投了）`;
     if (r.reason === 'timeout') return `${color}の勝ち（時間切れ）`;
+    if (r.reason === 'misere') return `${color}の勝ち（相手が五連）`;
     return `${color}の勝ち（五連）`;
 }
 
