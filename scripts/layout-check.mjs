@@ -35,7 +35,7 @@ const HINT_KEYS = ['start', 'help', 'bgmToggle', 'portalOpen', 'orientation'];
 
 // 主要な要素を探す CSS セレクタ。前から順に試し、見えている要素があった最初のものを使う
 const SELECTORS = {
-    titleRoot: ['#screen-title', '#title-screen', '#screen-setup', '#topScreen', '.title-screen'],
+    titleRoot: ['#screen-title'],
     start: ['#start', '#start-button', '#start-local', '#start-cpu'],
     help: ['#open-help-title'],
     portal: ['.portal-link'],

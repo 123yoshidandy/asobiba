@@ -84,7 +84,7 @@ export const ITEMS = [
     },
     {
         id: 'title', name: 'タイトル画面', category: '画面の流れ', level: '必須',
-        check: (c) => yes(/id="(screen-title|title-screen|screen-setup|topScreen)"|class="[^"]*\btitle-screen\b|function showTitle\b/.test(c.html + c.js))
+        check: (c) => yes(/id="screen-title"|\.id\s*=\s*'screen-title'/.test(c.html + c.js))
     },
     {
         id: 'help', name: '遊び方', category: '画面の流れ', level: '必須',
