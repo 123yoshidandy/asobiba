@@ -3,7 +3,7 @@
 // user-stats.js は netplay-kit の画面側の部品の写し（build-site.mjs が _site/portal/ に置く）。ログインの名前はロビーと同じ
 import { currentUser, login, logout, fetchStats, flushResults, pendingResults, resolveStatsUrl } from './user-stats.js';
 import { cardBadgeText, fetchOnline, onlineGameChoices, onlineHtml, onlineMineHtml, statsHtml } from './stats-view.js';
-import { gameCards, gameNames } from './cards.js';
+import { gameCards, gameIcons, gameNames } from './cards.js';
 
 const $ = (id) => document.getElementById(id);
 const account = $('account');
@@ -21,6 +21,7 @@ const fetchImpl = globalThis.fetch?.bind(globalThis);
 
 const cards = gameCards();
 const names = gameNames(cards);
+const icons = gameIcons(cards);
 
 let record = null;
 let onlineToken = 0; // 古い読み込みの結果で、新しい表示を上書きしない
@@ -52,7 +53,7 @@ const renderAccount = () => {
 // 「オフライン」：自分の成績（ログインしているときだけ）
 const renderOffline = () => {
     if (!currentUser()) body.innerHTML = '<p class="stats-empty">ログインすると、自分のオフライン（CPU・ひとり）の成績が見られます</p>';
-    else body.innerHTML = record ? statsHtml(record, names) : '<p class="stats-empty">記録を読み込めませんでした</p>';
+    else body.innerHTML = record ? statsHtml(record, names, icons) : '<p class="stats-empty">記録を読み込めませんでした</p>';
 };
 
 // 「オンライン」：みんなの順位。ログインしていなくても見られる（読むだけ）。ログインしていれば自分の行を目立たせる
@@ -67,7 +68,7 @@ const loadOnline = async () => {
     const game = onlineGame.value;
     const data = await fetchOnline(fetchImpl, url, { game });
     if (mine !== onlineToken) return;
-    onlineList.innerHTML = data ? onlineHtml(data, { me: currentUser(), gameName: game ? names[game] ?? game : '' }) + (currentUser() ? onlineMineHtml(record, names) : '') : '<p class="stats-empty">順位を読み込めませんでした</p>';
+    onlineList.innerHTML = data ? onlineHtml(data, { me: currentUser(), gameName: game ? names[game] ?? game : '' }) + (currentUser() ? onlineMineHtml(record, names, icons) : '') : '<p class="stats-empty">順位を読み込めませんでした</p>';
 };
 
 // ゲームの選び：ログインしていて記録があれば、遊んだことのあるゲームだけを回数の多い順に。そうでなければ、すべてを名前の順に（#152）

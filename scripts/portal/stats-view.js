@@ -1,7 +1,7 @@
 // 入口のページの「記録」の「オフライン」（自分の成績）と「オンライン」（みんなの順位）の表示（文字と HTML を作るだけ。画面へのつなぎは stats.js）
 // 記録の形は netplay-kit の stats.js の statsFromItem：{ name, games: { <ゲーム>: { online, offline, legacy, plays, wins, losses, draws, vs: [...] } } }
 // online・offline は { plays, wins, losses, draws }、legacy は分けられない以前の記録（なければ null）、plays などは3つの合計。vs は人の相手だけ
-import { escapeHtml } from './html.js';
+import { escapeHtml, gameIconHtml } from './html.js';
 
 // 勝ち負けの短い文字：「2勝1敗」「1分」を足す。勝ち負けのないゲーム（回数だけ）は空
 export function winLossText({ wins = 0, losses = 0, draws = 0 }) {
@@ -45,7 +45,7 @@ const addUp = (sum, part) => ({
 
 // 「オフライン」の中身の HTML：自分の、CPU・ひとり用などのゲームごとの回数・勝ち・負け・引き分け
 // オンラインは「オンライン」のタブ（みんなの順位）に出す。分ける前の記録（legacy）が残っていれば「以前の記録」として小さく添える
-export function statsHtml(record, names = {}) {
+export function statsHtml(record, names = {}, icons = {}) {
     const games = sortedGames(record, names)
         .map((g) => ({ ...g, ...(g.offline ?? { plays: 0, wins: 0, losses: 0, draws: 0 }) }))
         .filter((g) => g.plays > 0 || g.legacy?.plays > 0)
@@ -54,7 +54,7 @@ export function statsHtml(record, names = {}) {
     const total = games.reduce(addUp, { plays: 0, wins: 0, losses: 0, draws: 0 });
     const rows = games.map((g) => {
         const legacy = partText('以前の記録', g.legacy);
-        return `<tr><th scope="row"><a href="${encodeURIComponent(g.game)}/">${escapeHtml(g.name)}</a>${legacy ? `<small>${escapeHtml(legacy)}</small>` : ''}</th>`
+        return `<tr><th scope="row"><a href="${encodeURIComponent(g.game)}/">${gameIconHtml(icons[g.game])}${escapeHtml(g.name)}</a>${legacy ? `<small>${escapeHtml(legacy)}</small>` : ''}</th>`
             + `<td>${g.plays}</td><td>${g.wins}</td><td>${g.losses}</td><td>${g.draws}</td></tr>`;
     }).join('');
     return `<p class="stats-total">${games.length} 本・${total.plays}回（${winLossText(total) || '勝ち負けなし'}）</p>`
@@ -102,13 +102,13 @@ export function onlineHtml(data, { me = '', gameName = '' } = {}) {
 }
 
 // 順位の表の下：ログインしている人自身の、ゲームごとのオンラインの成績（回数の多い順）。記録がない・オンラインで遊んでいなければ空
-export function onlineMineHtml(record, names = {}) {
+export function onlineMineHtml(record, names = {}, icons = {}) {
     const games = sortedGames(record, names)
         .map((g) => ({ ...g, ...(g.online ?? { plays: 0, wins: 0, losses: 0, draws: 0 }) }))
         .filter((g) => g.plays > 0)
         .sort((a, b) => b.plays - a.plays || a.name.localeCompare(b.name, 'ja'));
     if (games.length === 0) return '';
-    const rows = games.map((g) => `<tr><th scope="row"><a href="${encodeURIComponent(g.game)}/">${escapeHtml(g.name)}</a></th>`
+    const rows = games.map((g) => `<tr><th scope="row"><a href="${encodeURIComponent(g.game)}/">${gameIconHtml(icons[g.game])}${escapeHtml(g.name)}</a></th>`
         + `<td>${g.plays}</td><td>${g.wins}</td><td>${g.losses}</td><td>${g.draws}</td></tr>`).join('');
     return '<h3 class="stats-sub">あなたのゲームごとの成績（オンライン）</h3>'
         + '<table class="stats-table"><thead><tr><th scope="col">ゲーム</th><th scope="col">回数</th><th scope="col">勝ち</th><th scope="col">負け</th><th scope="col">引分</th></tr></thead>'

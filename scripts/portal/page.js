@@ -296,10 +296,19 @@ const render = () => {
 
 const update = (next) => {
     state = { ...state, ...next };
-    history.replaceState(null, '', `${location.pathname}${stateToSearch(state)}${location.hash}`);
-    persistFilters();
+    // 描画を先にする。URL と保存は、摘みを動かし続けても 1 回にまとめる（history.replaceState は短時間に呼びすぎると例外になる（Safari は 30 秒に 100 回）ので、描画が止まらないようにする）
     render();
+    scheduleSave();
 };
+let saveTimer = null;
+const saveNow = () => {
+    clearTimeout(saveTimer);
+    saveTimer = null;
+    try { history.replaceState(null, '', `${location.pathname}${stateToSearch(state)}${location.hash}`); } catch { /* 呼びすぎの制限。次の機会に保存する */ }
+    try { persistFilters(); } catch { /* 保存できなくても動く */ }
+};
+const scheduleSave = () => { if (saveTimer === null) saveTimer = setTimeout(saveNow, 250); };
+addEventListener('pagehide', () => { if (saveTimer !== null) saveNow(); });
 
 input.addEventListener('input', () => update({ q: input.value }));
 // 送信してもページを読み直さない（スマホのキーボードの「検索」で閉じるだけ）

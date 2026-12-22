@@ -2,7 +2,7 @@
 // 月の一覧（月ごと・ゲームごとの回数）→ 月を押すと日の一覧 → 日を押すと、その日に遊んだ1回ずつ（日時・ゲーム・オンライン／オフライン・勝ち負け・相手）
 // API は netplay-kit の stats-handler.js の GET /history/summary（期間ごとの回数。サーバーで数える）と GET /history（1回ずつ、新しい順）
 // 月・日の区切りと時刻は日本時間（サーバーの summary と同じ）
-import { escapeHtml } from './html.js';
+import { escapeHtml, gameIconHtml } from './html.js';
 
 const JST_OFFSET_MS = 9 * 60 * 60 * 1000;
 const WEEKDAYS = ['日', '月', '火', '水', '木', '金', '土'];
@@ -137,7 +137,7 @@ export function opponentsText(play) {
     return parts.join('・');
 }
 
-const playHtml = (play, names) => {
+const playHtml = (play, names, icons) => {
     const game = names[play.game] ?? play.game;
     const opponents = opponentsText(play);
     // 補った記録は、時刻の代わりに印を出す（日時は正確でない）
@@ -145,17 +145,17 @@ const playHtml = (play, names) => {
         ? '<span class="hist-time backfilled" title="履歴を残し始める前の回数から作った記録。日時は正確ではありません">補った記録</span>'
         : `<span class="hist-time">${timeLabel(play.at)}</span>`;
     return `<li class="hist-play${play.backfilled ? ' backfilled' : ''}">${when}`
-        + `<span class="hist-play-main"><a href="${encodeURIComponent(play.game)}/">${escapeHtml(game)}</a>`
+        + `<span class="hist-play-main"><a href="${encodeURIComponent(play.game)}/">${gameIconHtml(icons[play.game])}${escapeHtml(game)}</a>`
         + `<small>${play.mode === 'online' ? 'オンライン' : 'オフライン'}${opponents ? `・相手 ${escapeHtml(opponents)}` : ''}</small></span>`
         + `<span class="hist-outcome ${escapeHtml(play.outcome ?? 'none')}">${outcomeText(play)}</span></li>`;
 };
 
 // 1日の1回ずつ（新しい順）。plays はここまでに読んだ全部、more は続きがあるか
-export function playsHtml(day, plays, names = {}, { more = false } = {}) {
+export function playsHtml(day, plays, names = {}, { more = false, icons = {} } = {}) {
     const month = day.slice(0, 7);
     const head = `<div class="hist-nav">${backHtml('month', monthLabel(month), month)}<h3>${escapeHtml(dayLabel(day))}・${plays.length}${more ? '+' : ''}回</h3></div>`;
     const moreButton = more ? '<button type="button" class="hist-more" data-action="more">もっと見る</button>' : '';
     if (plays.length === 0) return `${head}<p class="stats-empty">この日の履歴はありません</p>${moreButton}`;
     const help = plays.some((p) => p.backfilled) ? BACKFILL_HELP : '';
-    return `${head}<ul class="hist-plays">${plays.map((p) => playHtml(p, names)).join('')}</ul>${moreButton}${help}`;
+    return `${head}<ul class="hist-plays">${plays.map((p) => playHtml(p, names, icons)).join('')}</ul>${moreButton}${help}`;
 }

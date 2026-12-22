@@ -3,7 +3,7 @@
 // 「履歴」を押すと、月の一覧 → 日の一覧 → その日の1回ずつ、と掘り下げる。オンライン・オフラインで絞れる
 import { currentUser, resolveStatsUrl } from './user-stats.js';
 import { dayRange, daysHtml, fetchPlays, fetchSummary, filterHtml, monthRange, monthsHtml, playsHtml, PLAYS_PAGE } from './history-view.js';
-import { gameCards, gameNames } from './cards.js';
+import { gameCards, gameIcons, gameNames } from './cards.js';
 
 const $ = (id) => document.getElementById(id);
 const tabs = [...document.querySelectorAll('#stats-dialog [role="tab"]')];
@@ -13,6 +13,7 @@ const fetchImpl = globalThis.fetch?.bind(globalThis);
 
 const cards = gameCards();
 const names = gameNames(cards);
+const icons = gameIcons(cards);
 
 const EMPTY = (text) => `<p class="stats-empty">${text}</p>`;
 let token = 0; // 古い読み込みの結果で、新しい表示を上書きしない
@@ -81,7 +82,7 @@ async function showDay(next, { append = false } = {}) {
 
 // 1回ずつの絞りは、読んだ分から選ぶ（サーバーは時刻の順に返すだけ。1日の件数は少ない）
 function renderDay() {
-    show(playsHtml(day, mode ? plays.filter((p) => p.mode === mode) : plays, names, { more: Boolean(cursor) }), { filter: true });
+    show(playsHtml(day, mode ? plays.filter((p) => p.mode === mode) : plays, names, { more: Boolean(cursor), icons }), { filter: true });
 }
 
 body.addEventListener('click', (event) => {

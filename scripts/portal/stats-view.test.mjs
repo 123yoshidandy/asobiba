@@ -86,3 +86,12 @@ test('オンライン：自分のゲームごとの成績を回数の多い順�
     assert.equal(onlineMineHtml({ games: { c: game({ plays: 2, offline: part(2, 2) }) } }), '');
     assert.equal(onlineMineHtml(null), '');
 });
+
+test('ゲームのタイトルの横に、アイコンを小さく出す（記録のオフライン・オンラインの表）', async () => {
+    const { statsHtml, onlineMineHtml } = await import('./stats-view.js');
+    const record = { games: { nim: { plays: 3, offline: { plays: 2, wins: 1, losses: 1, draws: 0 }, online: { plays: 1, wins: 1, losses: 0, draws: 0 } } } };
+    const icons = { nim: 'nim/icon-192.png' };
+    assert.match(statsHtml(record, { nim: 'ニム' }, icons), /<img class="game-icon" src="nim\/icon-192\.png"[^>]*>ニム/);
+    assert.match(onlineMineHtml(record, { nim: 'ニム' }, icons), /class="game-icon"/);
+    assert.doesNotMatch(statsHtml(record, { nim: 'ニム' }), /game-icon/);
+});
