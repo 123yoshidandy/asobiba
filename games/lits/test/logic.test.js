@@ -49,6 +49,16 @@ describe('判定', () => {
         expect(regionShapes.map(c => SHAPES[c])).toEqual(['I', 'L', 'T', 'S']);
     });
 
+    it('形の色づけの元：4マスで形になった領域だけ形の番号が付き、未完成・塗りすぎ・つながらないは -1', () => {
+        const shapes = (cells) => judge(HAND, stateOf(cells)).regionShapes.map(c => (c >= 0 ? SHAPES[c] : '-'));
+        expect(shapes([0, 1, 2, 3])).toEqual(['I', '-', '-', '-']);
+        expect(shapes([0, 1, 2])).toEqual(['-', '-', '-', '-']);
+        expect(shapes([0, 1, 2, 3, 4])).toEqual(['-', '-', '-', '-']);
+        expect(shapes([0, 2, 4, 5])).toEqual(['-', '-', '-', '-']);
+        expect(shapes([6, 7, 8, 12])).toEqual(['-', 'L', '-', '-']);
+        expect(shapes([9, 10, 11, 16])).toEqual(['-', '-', 'T', '-']);
+    });
+
     it('塗りすぎ・2×2・同じ形の隣りあい・つながらないは、まちがいにする', () => {
         expect(judge(HAND, stateOf([6, 12, 13, 14, 7])).errors).toEqual([6, 7, 12, 13, 14]);
         const square = judge(HAND, stateOf([6, 7, 12, 13]));

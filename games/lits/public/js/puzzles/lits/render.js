@@ -3,7 +3,8 @@
  * マスを押すたびに、塗る（黒）→印（塗らない目印。小さな円）→空き の順に切り替わる
  * キーボードは、矢印で動き、スペース・Enter で切り替え、B で塗る・W で印・0 で空き
  * 領域は、色（うすい5色）と太い線で分ける。色だけで区別しない：塗るは黒の塗りつぶし、印は円、まちがいは赤い破線の枠と「！」、ヒントは太い枠
- * 4マスの形がそろった領域には、その形の文字（L・I・T・S）を1つ出す
+ * 4マスの形がそろった領域には、その形の文字（L・I・T・S）を1つ出し、塗ったマスを形ごとの色にする（色覚の違いでも見分けやすい Okabe-Ito の橙・水色・緑・赤紫。形が未完成の塗りは灰色）
+ * 塗ったマスの上にも、領域の境の太い線は残る（線は塗りより上に描く。灰色・形の色のどれの上でも読める濃さ）
  */
 
 import { injectStyle, el, svg, observeSize } from '../common/dom.js';
@@ -19,16 +20,24 @@ const CSS = `
 .lits .cell.c2 { fill: color-mix(in srgb, #e9c46a 40%, var(--cell-bg)); }
 .lits .cell.c3 { fill: color-mix(in srgb, #5a78c8 24%, var(--cell-bg)); }
 .lits .cell.c4 { fill: color-mix(in srgb, #a266b4 24%, var(--cell-bg)); }
-.lits .cell.shaded { fill: var(--ink); }
+.lits .cell.shaded { fill: #8d94a3; }
+.lits .cell.shaded.sh0 { fill: #e69f00; }
+.lits .cell.shaded.sh1 { fill: #56b4e9; }
+.lits .cell.shaded.sh2 { fill: #009e73; }
+.lits .cell.shaded.sh3 { fill: #cc79a7; }
 .lits .cell.selected { stroke: var(--accent); stroke-width: 3.4; }
 .lits .cell.recommended { stroke: var(--hint); stroke-width: 3.6; fill: var(--hint-fill); }
-.lits .cell.shaded.recommended { fill: var(--ink); }
+.lits .cell.shaded.recommended { fill: #8d94a3; }
+.lits .cell.shaded.recommended.sh0 { fill: #e69f00; }
+.lits .cell.shaded.recommended.sh1 { fill: #56b4e9; }
+.lits .cell.shaded.recommended.sh2 { fill: #009e73; }
+.lits .cell.shaded.recommended.sh3 { fill: #cc79a7; }
 .lits .cell.error { stroke: var(--error); stroke-width: 3; stroke-dasharray: 5 3; }
 .lits rect { transform-box: fill-box; transform-origin: center; }
 .lits .borders { fill: none; stroke: var(--ink); stroke-width: 3; stroke-linecap: square; pointer-events: none; }
 .lits .ring { fill: none; stroke: var(--accent-strong); stroke-width: 2.4; pointer-events: none; }
 .lits .bang { fill: var(--error); font-weight: 800; text-anchor: middle; pointer-events: none; }
-.lits .letter { fill: var(--cell-bg); font-weight: 800; text-anchor: middle; pointer-events: none; opacity: .9; }
+.lits .letter { fill: var(--ink); font-weight: 800; text-anchor: middle; pointer-events: none; opacity: .9; }
 .lits-note { margin: 0; min-height: 2.6em; max-width: 340px; padding: 0 4px; font-size: 13px; line-height: 1.3; text-align: center; color: var(--ink-soft); }
 `;
 
@@ -113,6 +122,8 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         for (let i = 0; i < n; i++) {
             const shaded = marks[i] === 1;
             rects[i].classList.toggle('shaded', shaded);
+            const code = shaded ? regionShapes[regions[i]] : -1;
+            for (let k = 0; k < SHAPES.length; k++) rects[i].classList.toggle(`sh${k}`, code === k);
             rects[i].classList.toggle('selected', i === selected && !lit.has(i));
             rects[i].classList.toggle('recommended', lit.has(i));
             rects[i].classList.toggle('error', errors.has(i));
