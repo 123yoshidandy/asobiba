@@ -1679,6 +1679,10 @@ dialog button:focus { outline: none; }
     user-select: none;
     -webkit-user-drag: none;
 }
+/* トレーナーズ・特殊エネルギーは、絵の枠の位置が違う（トレーナーズは枠の中、特殊エネルギーはカードの幅いっぱい） */
+.official-art-trainer { object-view-box: inset(14.2% 8% 48.4% 8%); }
+.official-art-energy { object-view-box: inset(13.7% 3.9% 35.6% 3.9%); }
+.card-art:has(.official-art) .special-types { display: none; }
 .card-art:has(.official-art) .emblem,
 .mon-art:has(.official-art) .emblem { visibility: hidden; }
 

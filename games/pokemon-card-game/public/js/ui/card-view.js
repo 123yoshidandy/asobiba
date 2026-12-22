@@ -50,7 +50,8 @@ export function pokemonArt(card, className = 'emblem') {
     return `<svg class="${className} motif" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">${icon}</svg>`;
 }
 
-// カードの面の絵：公式サイトの画像へのリンク（official-art.js）。対応がなければ、読み込めなければ、pokemonArt の図柄
+// カードの面の絵：公式サイトの画像へのリンク（official-art.js）。対応がなければ、読み込めなければ、自作の図柄（ポケモンは pokemonArt、トレーナーズは trainerArt、エネルギーはタイプの記号）
+const trainerPicture = card => withOfficialArt(card, `<svg class="emblem" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${trainerArt(card)}</svg>`);
 const pokemonPicture = card => withOfficialArt(card, pokemonArt(card));
 
 export function energyDot(type) {
@@ -139,7 +140,7 @@ export function cardFace(id) {
     if (card.kind === 'trainer') {
         return `<div class="card card-trainer trainer-${card.trainerType}" data-card="${id}">
             <div class="card-head"><span class="card-stage">${card.trainerType === 'tool' ? 'どうぐ' : TRAINER_TYPE_NAMES[card.trainerType]}</span></div>
-            <div class="card-art"><svg class="emblem" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${trainerArt(card)}</svg></div>
+            <div class="card-art">${trainerPicture(card)}</div>
             <div class="card-name">${escape(card.name)}</div>
         </div>`;
     }
@@ -150,7 +151,7 @@ export function cardFace(id) {
         const dots = types.length > 1 ? `<span class="special-types">${types.map(type => `<i class="move-dot type-${type}"></i>`).join('')}</span>` : '';
         return `<div class="card card-energy card-special type-${main} ${types.length === 0 ? 'any-type' : ''}" data-card="${id}">
         <span class="special-mark">特殊</span>
-        <div class="card-art">${emblemSvg(main)}${dots}</div>
+        <div class="card-art">${withOfficialArt(card, emblemSvg(main))}${dots}</div>
         <div class="card-name">${escape(card.name.replace('エネルギー', ''))}</div>
     </div>`;
     }

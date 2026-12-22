@@ -10,7 +10,9 @@
  *
  * 突き合わせ：公式のパック（画像のパスの 1 つ目のフォルダ）がうちのセット ID と同じで、名前が同じカードを、
  * セット内の並び（うちはカード番号順、公式はカード ID 順）の同名の何番目か、で対応づける。数が合わなければ最初の1枚にする
- * 再録を1種類にまとめたカードは、どの版でも一致すればよい（自分の ID の版を先に試す）
+ * 再録を1種類にまとめたカードは、どの版でも一致すればよい。ただし絵は「標準のレアリティの版」を選ぶ（#180）：
+ * 版ごとの rarity（TCGdex）を RARITY_RANK で並べ、一番ふつうの版（C → U → R → RR …）から試す。同じ順位なら、うちの ID の版・新しい版の順
+ * 対象はポケモン・トレーナーズ・特殊エネルギー（#179）。基本エネルギーはタイプの記号のまま
  */
 
 import { existsSync } from 'node:fs';
@@ -18,6 +20,7 @@ import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CATALOG } from '../public/js/cards/catalog.js';
+import { rarityRank, UNKNOWN_RANK } from './official-art-rank.mjs';
 import { STANDARD_MARKS, EXTRA_MARKS } from '../public/js/regulation.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -47,7 +50,7 @@ async function loadOurs() {
             const key = norm(card.name);
             const order = seen.get(key) ?? 0;
             seen.set(key, order + 1);
-            byPrint.set(card.id, { set: set.id, name: key, order });
+            byPrint.set(card.id, { set: set.id, name: key, order, rank: rarityRank(card.rarity) });
         }
     }
     return byPrint;
@@ -114,9 +117,12 @@ function matchAll(ours, official) {
         if (ok) stats[group].hit++;
     };
     for (const card of CATALOG) {
-        if (card.kind !== 'pokemon') continue; // 絵を使うのはポケモンだけ（トレーナーズ・エネルギーは種類の記号のまま）
+        if (card.kind === 'energy' && card.basic) continue; // 基本エネルギーはタイプの記号のまま
         const group = STANDARD_MARKS.includes(card.regulation) ? 'standard' : EXTRA_MARKS.includes(card.regulation) ? 'extra' : 'other';
-        const prints = [card.id, ...(card.prints ?? []).filter(p => p !== card.id)];
+        const prints = [card.id, ...(card.prints ?? []).filter(p => p !== card.id)]
+            .map((print, index) => ({ print, index, rank: ours.get(print)?.rank ?? UNKNOWN_RANK }))
+            .sort((a, b) => a.rank - b.rank || a.index - b.index)
+            .map(x => x.print);
         let found = null;
         for (const print of prints) {
             const o = ours.get(print);
