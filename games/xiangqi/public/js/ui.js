@@ -6,9 +6,9 @@
  * - 自分の駒が下に来るように盤を向ける（黒を選んだときや、オンラインで黒の席のときは盤を回す。2人で1台のときは回さない）
  */
 
-import { RED, BLACK, KING, piece, sideOf, startBoard } from './rules.js';
+import { RED, BLACK, KING, piece, pieceChar, sideOf, startBoard } from './rules.js';
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
-import Game from './game.js';
+import Game, { moveError, pieceError } from './game.js';
 import { createGameView } from './game-view.js';
 import { createReview, replayViews, paintReviewButtons, reviewStepOf, reviewLabel } from './review-kit.js';
 import { normalizeLevel } from './cpu-player.js';
@@ -278,7 +278,7 @@ class UI {
                 music.play('select');
             } else {
                 music.play('error');
-                this.toast(view.checkSq >= 0 ? '王手を外せないので、その駒は動かせません' : 'その駒は、いまは動かせません');
+                this.toast(pieceError(view.board, sq) ?? 'その駒は、いまは動かせません');
                 return;
             }
             this.renderBoard(view);
@@ -286,7 +286,7 @@ class UI {
         }
         if (this.selected >= 0) {
             music.play('error');
-            this.toast(view.checkSq >= 0 ? '王手を外せないので、そこへは動かせません' : 'そこへは動かせません');
+            this.toast(moveError(view.board, this.selected, sq) ?? 'そこへは動かせません');
             this.selected = -1;
             this.renderBoard(view);
         }
@@ -440,6 +440,8 @@ class UI {
             else text = view.players[view.current].isCPU ? 'CPU が考えています' : `${this.nameOf(view.current)}の番です`;
             if (view.checkSq >= 0) text += '：王手です！';
             else if (mine && this.selected >= 0) text += '（動かす先を選びます）';
+            if (mine && view.lastMove?.capture) text += `　${pieceChar(view.lastMove.capture)}を取られました`;
+            if (view.warning) text += `　${view.warning}`;
         }
         $('#status').textContent = text;
     }

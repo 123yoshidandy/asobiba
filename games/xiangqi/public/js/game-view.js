@@ -20,6 +20,7 @@ export function createGameView(game, seat, { since = 0 } = {}) {
         // 手番の将が王手をかけられているときの、その将のマス（なければ -1）
         checkSq: game.checkSquare(),
         myTurn,
+        warning: game.warning(),
         lastMove: game.lastMove ? { ...game.lastMove } : null,
         winner: game.winner,
         endReason: game.endReason,
