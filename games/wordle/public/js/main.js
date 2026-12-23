@@ -147,6 +147,8 @@ function showScreen(name) {
     document.getElementById('screen-title').classList.toggle('hidden', name !== 'title');
     document.getElementById('screen-game').classList.toggle('hidden', name !== 'game');
     if (name === 'title') document.getElementById('resume').classList.toggle('hidden', !loadGame());
+    const hasSave = !document.getElementById('resume').classList.contains('hidden'); // 途中の対局があるときは「続きから」が主
+    document.getElementById('start').className = hasSave ? 'secondary-button title-button' : 'primary-button title-button';
 }
 
 // タイトルへ戻る（途中のゲームは保存してあるので、「続きから」で再開できる）
