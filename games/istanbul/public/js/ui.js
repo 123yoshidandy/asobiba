@@ -4,7 +4,7 @@
  * 盤の場所をタップして行き先を選び、行動の選択は下の操作の欄か、下から出るシートで答える。長押しで場所の説明を出す
  */
 
-import { MIN_PLAYERS, MAX_PLAYERS, distance, capacityOf, autoSultanAny, postRewards, demandOf, marketPay, blackMarketJewels } from './game.js';
+import { MIN_PLAYERS, MAX_PLAYERS, distance, capacityOf, autoSultanAny, canActAt, postRewards, demandOf, marketPay, blackMarketJewels } from './game.js';
 import {
     PLACES, GOODS, GOOD_NAMES, BONUS_CARDS, TILE_NAMES, TILE_TEXTS, MOSQUE_TILES, LAYOUT_NAMES, FOUNTAIN, POLICE,
     GEM_MAX, EXTENSION_COST, MAX_EXTENSIONS, SMALL_PAY, LARGE_PAY
@@ -25,6 +25,7 @@ const SETTINGS_KEY = 'istanbul.settings';
 const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3', 'CPU4'];
 const RESULT_DELAY_MS = 900;
 const LONG_PRESS_MS = 450;
+const PRESS_GUARD_MS = 450; // 二度押しで、同じ所に出る次のボタンを押さないように待つ
 const FREE_STAGES = ['move', 'pay', 'action', 'after', 'encounter'];
 const NEUTRAL_COLOR = '#8d939b';
 
@@ -164,6 +165,7 @@ export default class UI {
         this.lastSeq = this.view.events.at(-1)?.seq ?? 0;
         this.lastLog = this.view.logCount;
         this.moveCard = null;
+        this.guardUntil = 0;
         this.resultTimer?.();
         $('#screen-title').hidden = true;
         $('#screen-game').hidden = false;
@@ -295,6 +297,8 @@ export default class UI {
         this.view = this.controller.getView();
         const view = this.view;
         if (view.turn !== view.you || view.step.stage !== 'move') this.moveCard = null;
+        const scene = (v) => JSON.stringify([v.turn, v.step.stage, v.step.actPlace, v.step.draws, v.step.encounters?.length]);
+        if (prev && scene(prev) !== scene(view)) this.guardUntil = performance.now() + PRESS_GUARD_MS;
         this.announce();
         this.render();
         if (prev) this.animateChanges(prev, view, before);
@@ -326,7 +330,11 @@ export default class UI {
         const logs = view.logs;
         const newLogs = logs.slice(Math.max(0, logs.length - (view.logCount - this.lastLog)));
         this.lastLog = view.logCount;
-        const notable = newLogs.filter(line => /ルビー|茶屋|闇市|このラウンドで終わり/.test(line));
+        const name = view.players[view.you]?.name;
+        const notable = newLogs.filter(line => /ルビー|茶屋|闇市|このラウンドで終わり/.test(line)
+            // 自分の番が黙って終わる・行動が飛ぶときの理由
+            || (/連れている助手がいないので|払えないので/.test(line) && line.startsWith(name))
+            || (this.wasMyTurn && line.endsWith('では今は行動できません')));
         if (notable.length > 0 && fresh.length > 0) this.toast(notable.at(-1), 2200);
     }
 
@@ -450,7 +458,7 @@ export default class UI {
             if (targets.has(place)) classes.push('target');
             if (view.step.actPlace === place && ['action', 'caravan', 'caravanDiscard', 'dice', 'blackGood', 'after'].includes(view.step.stage)) classes.push('acting');
             if (me.merchant === place) classes.push('mine');
-            const extra = targets.has(place) ? this.costHint(place) : '';
+            const extra = targets.has(place) ? this.costHint(place) + this.noActHint(place) : '';
             return `<button class="${classes.join(' ')}" data-place="${place}">
                 <span class="t-head"><span class="t-no">${place}</span><span class="t-name">${PLACES[place].short}</span></span>
                 <span class="t-info">${this.placeInfo(place)}</span>
@@ -466,6 +474,22 @@ export default class UI {
         if (view.step.stage !== 'move' || place === FOUNTAIN) return '';
         const others = view.players.filter(p => p.id !== view.you && p.merchant === place).length + view.neutrals.filter(x => x === place).length;
         return others > 0 ? `<span class="t-cost">−${others * 2}</span>` : '';
+    }
+
+    // 行き先で行動できないときの印（判定は規則と同じ。助手の置き外しと通行料を済ませたあとで見る）
+    noActHint(place) {
+        const view = this.view;
+        if (view.step.stage !== 'move' || place === FOUNTAIN) return '';
+        const me = this.me();
+        const has = me.assistants.includes(place);
+        const toll = (view.players.filter(p => p.id !== view.you && p.merchant === place).length + view.neutrals.filter(x => x === place).length) * 2;
+        const assistants = [...me.assistants];
+        if (has) assistants.splice(assistants.indexOf(place), 1);
+        else assistants.push(place);
+        const can = (has || me.stack > 0)
+            && (toll <= me.lira || me.cards.includes('lira5'))
+            && canActAt({ ...me, lira: Math.max(0, me.lira - toll), assistants }, place, 'merchant', view);
+        return can ? '' : '<span class="t-noact">行動×</span>';
     }
 
     // 場所ごとの今の状態（値段・要る品物など）
@@ -681,7 +705,8 @@ export default class UI {
                     : this.moveCard === 'stay' ? '今の場所をタップすると、ここでもう一度行動します'
                         : me.stack === 0 ? '<b>あなたの番</b>：連れている助手がいません。噴水か、助手のいる場所へ'
                             : '<b>あなたの番</b>：光っている場所へ動かします';
-                this.setPrompt(text, buttons);
+                const since = this.sinceMyTurn();
+                this.setPrompt(since ? `${text}<span class="since muted">前の番から：${escapeHtml(since)}</span>` : text, buttons);
                 return;
             }
             case 'pay': {
@@ -737,6 +762,29 @@ export default class UI {
         }
     }
 
+    // 自分の前の番より後の出来事。自分に関わる行（自分の名前が出る行・自分に入る通行料）を先に並べる
+    sinceMyTurn() {
+        const view = this.view;
+        const me = this.me();
+        const own = (line) => line.startsWith(`${me.name}が`) || line.startsWith(`${me.name}は`);
+        const last = view.logs.findLastIndex(own);
+        if (last < 0) return '';
+        const lines = view.logs.slice(last + 1);
+        const here = `が${PLACES[me.merchant].name}へ`;
+        const at = {}; // その人が、今の自分の場所へ来たか
+        const mine = [];
+        const rest = [];
+        for (const line of lines) {
+            const who = view.players.find(p => p.id !== me.id && line.startsWith(`${p.name}が`));
+            if (who && /へ(（|。|$)/.test(line)) at[who.id] = line.includes(here);
+            const paidMe = who && at[who.id] && line.endsWith('リラを払いました');
+            if (paidMe) mine.push(`${line}（あなたに2リラ）`);
+            else if (line.includes(me.name)) mine.push(line);
+            else rest.push(line);
+        }
+        return [...mine.reverse(), ...rest.reverse()].slice(0, 3).join(' ／ ');
+    }
+
     doubleUsable(card) {
         const view = this.view;
         return { sultan2: 13, post2: 5, gem2: 16 }[card] === view.step.actPlace && view.step.via === 'merchant';
@@ -750,9 +798,11 @@ export default class UI {
         const skip = { label: '行動しない', command: { type: 'skip' }, onClick: () => this.send({ type: 'skip' }) };
         const act = (params = {}) => this.send({ type: 'act', ...params });
         const head = `<b>${PLACES[place].name}</b>${view.step.via === 'family' ? '（家族で）' : ''}：`;
+        const why = (text) => (text ? ` <span class="why">${text}</span>` : '');
+        const lira = (cost) => (me.lira < cost ? `あと${cost - me.lira}リラ足りません` : '');
         switch (place) {
             case 1:
-                this.setPrompt(`${head}7リラで広げると、品物ごとに${cap + 1}つまで積めます${me.ext === MAX_EXTENSIONS - 1 ? '（ルビーも）' : ''}`, [
+                this.setPrompt(`${head}7リラで広げると、品物ごとに${cap + 1}つまで積めます${me.ext === MAX_EXTENSIONS - 1 ? '（ルビーも）' : ''}${why(me.ext >= MAX_EXTENSIONS ? 'これ以上は広げられません' : lira(EXTENSION_COST))}`, [
                     { label: '広げる', cls: 'primary', disabled: me.lira < EXTENSION_COST || me.ext >= MAX_EXTENSIONS, command: { type: 'act' }, onClick: () => act() }, skip]);
                 return;
             case 2: case 3: case 4: {
@@ -779,7 +829,11 @@ export default class UI {
             case 13: {
                 const need = view.sultanNeed;
                 const picks = need && GOODS.every(g => me.goods[g] >= need[g]) ? autoSultanAny(me.goods, need) : null;
-                this.setPrompt(`${head}品物を納めてルビーを1つもらいます`, [{ label: '納める', cls: 'primary', disabled: !picks, command: { type: 'act' }, onClick: () => act() }, skip]);
+                const lack = need ? GOODS.filter(g => me.goods[g] < need[g]).map(g => `${GOOD_NAMES[g]}${need[g] - me.goods[g]}`) : [];
+                const reason = !need ? '宮殿のルビーはもうありません' : picks ? '' : lack.length ? `不足：${lack.join('・')}` : '好きな品物が足りません';
+                // 「好きな品物」の払い方を選べるときは、窓で決める
+                const choose = picks && need.any > 0 && GOODS.filter(g => me.goods[g] > need[g]).length >= 2;
+                this.setPrompt(`${head}品物を納めてルビーを1つもらいます${why(reason)}`, [{ label: '納める', cls: 'primary', disabled: !picks, command: { type: 'act' }, onClick: () => (choose ? this.openSultanSheet() : act()) }, skip]);
                 return;
             }
             case 14: case 15: {
@@ -788,12 +842,17 @@ export default class UI {
                     const ok = top !== undefined && !me.tiles.includes(c) && me.goods[c] >= top;
                     return { label: `${goodIcon(c, 'ic s')}${TILE_NAMES[c]}`, cls: ok ? 'primary' : '', disabled: !ok, command: { type: 'act', ...{ tile: c } }, onClick: () => act({ tile: c }) };
                 });
+                const reasons = MOSQUE_TILES[place].flatMap(c => {
+                    const top = view.mosqueTiles[c][0];
+                    const text = me.tiles.includes(c) ? '取得済み' : top === undefined ? '売り切れ' : me.goods[c] < top ? `${GOOD_NAMES[c]}があと${top - me.goods[c]}` : '';
+                    return text ? [`${TILE_NAMES[c]}は${text}`] : [];
+                });
                 buttons.push(skip);
-                this.setPrompt(`${head}タイルを取って、その品物を1つ払います`, buttons);
+                this.setPrompt(`${head}タイルを取って、その品物を1つ払います${why(reasons.join('・'))}`, buttons);
                 return;
             }
             case 16:
-                this.setPrompt(`${head}${view.gemPrice}リラでルビーを買います`, [
+                this.setPrompt(`${head}${view.gemPrice}リラでルビーを買います${why(view.gemPrice > GEM_MAX ? '売り切れです' : lira(view.gemPrice))}`, [
                     { label: '買う', cls: 'primary', disabled: view.gemPrice > GEM_MAX || me.lira < view.gemPrice, command: { type: 'act' }, onClick: () => act() }, skip]);
                 return;
             default: this.setPrompt(head, [skip]);
@@ -850,6 +909,8 @@ export default class UI {
     bindPanels() {
         $('#prompt-buttons').addEventListener('click', (event) => {
             if (event.target.closest('#hint')) return this.showHint();
+            // キーボードからの操作（detail が 0）は、二度押しにならないので待たせない
+            if (event.detail > 0 && performance.now() < this.guardUntil) return;
             const button = event.target.closest('button[data-i]');
             if (button && !button.disabled) this.promptActions?.[Number(button.dataset.i)]?.();
         });
@@ -898,6 +959,37 @@ export default class UI {
                 this.send({ type: 'act', bet: Number(button.dataset.bet) });
             }))
         });
+    }
+
+    // 宮殿の「好きな品物」のマスに払う品物を選ぶ（はじめは、おまかせと同じ）
+    openSultanSheet() {
+        const view = this.view;
+        const me = this.me();
+        const need = view.sultanNeed;
+        const state = { red: 0, green: 0, yellow: 0, blue: 0 };
+        autoSultanAny(me.goods, need).forEach(g => { state[g]++; });
+        const draw = () => {
+            const n = GOODS.reduce((sum, g) => sum + state[g], 0);
+            const any = GOODS.flatMap(g => Array(state[g]).fill(g));
+            this.openSheet({
+                title: `${PLACES[13].name}に納める`,
+                body: `<div class="market">${GOODS.map(g => `
+                    <div class="m-row"><span class="m-good">${goodIcon(g, 'ic')}${GOOD_NAMES[g]}<small>決まり${need[g]}・持ち${me.goods[g]}</small></span>
+                    <span class="stepper"><button class="step-btn" data-g="${g}" data-d="-1" ${state[g] <= 0 ? 'disabled' : ''}>−</button>
+                    <span class="count-value">${state[g]}</span>
+                    <button class="step-btn" data-g="${g}" data-d="1" ${state[g] >= me.goods[g] - need[g] || n >= need.any ? 'disabled' : ''}>＋</button></span></div>`).join('')}
+                    <p class="m-total">好きな品物 <b>${n}／${need.any}</b></p></div>`,
+                buttons: [
+                    { label: '納める', cls: 'primary', disabled: n !== need.any, onClick: () => this.send({ type: 'act', any }) },
+                    { label: 'やめる', cls: 'secondary' }
+                ],
+                bind: (body) => body.querySelectorAll('[data-g]').forEach(button => button.addEventListener('click', () => {
+                    state[button.dataset.g] += Number(button.dataset.d);
+                    draw();
+                }))
+            });
+        };
+        draw();
     }
 
     openMarketSheet(place) {

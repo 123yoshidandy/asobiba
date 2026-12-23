@@ -102,6 +102,37 @@ export function autoSultanAny(goods, need) {
     return picks;
 }
 
+// その場所で今、行動できるか。手元のカードで足りるようになるかもしれないときは、できるとみなす。画面も同じ判定を使う
+// state は { demand: { small, large }, sultanCount, mosqueTiles, gemPrice }（ビューも同じ形を持つ）
+export function canActAt(p, place, via, state) {
+    const helped = ownsCard(p, 'lira5') || ownsCard(p, 'good');
+    const cap = capacityOf(p);
+    switch (place) {
+        case 1: return p.ext < MAX_EXTENSIONS && (p.lira >= EXTENSION_COST || helped);
+        case 2: case 3: case 4: {
+            const good = PLACES[place].good;
+            return p.goods[good] < cap || (p.tiles.includes('green') && GOODS.some(g => p.goods[g] < cap));
+        }
+        case 7: return p.assistants.length > 0;
+        case 10: case 11: {
+            const demand = demandOf(place, state.demand[place === 10 ? 'large' : 'small']);
+            const any = place === 11 && ownsCard(p, 'market');
+            return GOODS.some(g => p.goods[g] > 0 && (any || demand[g] > 0)) || helped;
+        }
+        case 12: return via === 'merchant' && p.family === POLICE;
+        case 13: {
+            const need = sultanNeed(state.sultanCount);
+            if (!need) return false;
+            return helped || (GOODS.every(g => p.goods[g] >= need[g]) && autoSultanAny(p.goods, need) !== null);
+        }
+        case 14: case 15:
+            return MOSQUE_TILES[place].some(c => !p.tiles.includes(c) && state.mosqueTiles[c].length > 0
+                && (p.goods[c] >= state.mosqueTiles[c][0] || helped));
+        case 16: return state.gemPrice <= GEM_MAX && (p.lira >= state.gemPrice || helped);
+        default: return true;
+    }
+}
+
 // 郵便局で今もらえるもの
 export function postRewards(post) {
     return POST_OFFICE.map((column, i) => (i < post ? column.top : column.bottom));
@@ -218,34 +249,12 @@ export default class Game {
             + this.neutrals.filter(x => x === place).length;
     }
 
-    // その場所で今、行動できるか（できないときは飛ばす）。手元のカードで足りるようになるかもしれないときは、できるとみなす
+    // その場所で今、行動できるか（できないときは飛ばす）
     canAct(p, place, via = 'merchant') {
-        const helped = ownsCard(p, 'lira5') || ownsCard(p, 'good');
-        const cap = capacityOf(p);
-        switch (place) {
-            case 1: return p.ext < MAX_EXTENSIONS && (p.lira >= EXTENSION_COST || helped);
-            case 2: case 3: case 4: {
-                const good = PLACES[place].good;
-                return p.goods[good] < cap || (p.tiles.includes('green') && GOODS.some(g => p.goods[g] < cap));
-            }
-            case 7: return p.assistants.length > 0;
-            case 10: case 11: {
-                const demand = demandOf(place, this.demand[place === 10 ? 'large' : 'small'][0]);
-                const any = place === 11 && ownsCard(p, 'market');
-                return GOODS.some(g => p.goods[g] > 0 && (any || demand[g] > 0)) || helped;
-            }
-            case 12: return via === 'merchant' && p.family === POLICE;
-            case 13: {
-                const need = sultanNeed(this.sultanCount);
-                if (!need) return false;
-                return helped || (GOODS.every(g => p.goods[g] >= need[g]) && autoSultanAny(p.goods, need) !== null);
-            }
-            case 14: case 15:
-                return MOSQUE_TILES[place].some(c => !p.tiles.includes(c) && this.mosqueTiles[c].length > 0
-                    && (p.goods[c] >= this.mosqueTiles[c][0] || helped));
-            case 16: return this.gemPrice <= GEM_MAX && (p.lira >= this.gemPrice || helped);
-            default: return true;
-        }
+        return canActAt(p, place, via, {
+            demand: { small: this.demand.small[0], large: this.demand.large[0] },
+            sultanCount: this.sultanCount, mosqueTiles: this.mosqueTiles, gemPrice: this.gemPrice
+        });
     }
 
     // 「もう1回」のカードを、今使えるか
