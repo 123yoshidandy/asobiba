@@ -818,7 +818,10 @@ export default class UI {
     // 前の自分の番の操作より後の、ほかの人の手と戦いの結果（戦いの結果を先に出す）
     sinceText(v) {
         const result = /^戦力：|^紛争にはだれも|位(（同点）)?：/;
-        const lines = v.logs.slice(this.seenLogs).filter(l => l.seat !== v.you || result.test(l.text)).map(l => l.text);
+        // ほかの人か全体の記録が最初に出た所から全部（そのあとの自分の行は、相手の手や戦いで起きたこと）
+        const since = v.logs.slice(this.seenLogs);
+        const first = since.findIndex(l => l.seat !== v.you || result.test(l.text));
+        const lines = first < 0 ? [] : since.slice(first).map(l => l.text);
         if (!lines.length) return '';
         const sorted = [...lines.filter(t => result.test(t)), ...lines.filter(t => !result.test(t))];
         return `<br><span class="muted">前の番から：${sorted.map(escapeHtml).join('<br>')}</span>`;
