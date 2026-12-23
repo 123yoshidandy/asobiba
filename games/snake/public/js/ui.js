@@ -179,6 +179,7 @@ export default class UI {
         this.logLines = [];
         this.fx = [];
         this.flash = 0;
+        this.clearNotice();
         this.shown = {};
         this.lastCount = 0;
         this.releaseInputs();
@@ -282,7 +283,7 @@ export default class UI {
         if (this.inRace && (game.phase === 'over' || game.phase === 'done') && !this.endedAt) {
             this.endedAt = now;   // オンライン：結果は順位の窓で出す。ここでは終わったことだけ知らせる
             music.play(game.phase === 'done' ? 'win' : 'lose');
-            this.toast('終わりました。ほかの人を待っています');
+            this.notice('ほかの人を待っています');
         }
         if ((game.phase === 'over' || game.phase === 'done') && !this.resultShown) {
             if (!this.endedAt) this.endedAt = now;
@@ -380,6 +381,22 @@ export default class UI {
         this.toastTimer = setTimeout(() => el.classList.remove('show'), 1500);
     }
 
+    // 遊んでいる間の知らせ。盤を隠さないように、上の帯の数の行と入れ替えて短く出す
+    notice(text) {
+        const el = $('note');
+        el.textContent = text;
+        el.hidden = false;
+        $('counts').hidden = true;
+        clearTimeout(this.noticeTimer);
+        this.noticeTimer = setTimeout(() => this.clearNotice(), 1500);
+    }
+
+    clearNotice() {
+        clearTimeout(this.noticeTimer);
+        $('note').hidden = true;
+        $('counts').hidden = false;
+    }
+
     addLog(text) {
         this.logLines.push(text);
         if (this.logLines.length > MAX_LOG) this.logLines.shift();
@@ -409,7 +426,7 @@ export default class UI {
                 this.fx.push({ x: event.x, y: event.y, k: 1, color });
                 if (event.kind === 'gold') {
                     music.play('sparkle');
-                    this.toast(`金のエサ！ +${formatScore(event.gained)}`);
+                    this.notice(`金のエサ！ +${formatScore(event.gained)}`);
                     this.addLog(`金のエサを食べた（+${formatScore(event.gained)}）`);
                 } else if (event.kind === 'shrink') {
                     music.play('shrink');
@@ -422,14 +439,14 @@ export default class UI {
             }
             case 'special':
                 music.play('notify', { volume: 0.6 });
-                this.toast(event.kind === 'gold' ? '金のエサが出た！' : '短くなる実が出た');
+                this.notice(event.kind === 'gold' ? '金のエサが出た！' : '短くなる実が出た');
                 break;
             case 'shrink':
-                this.toast(`体が ${event.removed.length} つ短くなった`);
+                this.notice(`体が ${event.removed.length} つ短くなった`);
                 break;
             case 'level':
                 music.play('notify', { delay: 0.25 });
-                this.toast(`レベル ${event.level}`);
+                this.notice(`レベル ${event.level}`);
                 this.addLog(`レベル ${event.level} になった`);
                 break;
             case 'rocks':
