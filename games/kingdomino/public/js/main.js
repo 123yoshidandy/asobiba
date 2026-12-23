@@ -528,7 +528,8 @@ function showResult() {
     const { standings, winners } = view.result;
     const names = winners.map(seat => view.players[seat].name);
     let title;
-    if (winners.length > 1) title = `${names.join('と')}が同点で勝ち`;
+    if (winners.length > 1 && winners.length === view.players.length) title = '引き分け';
+        else if (winners.length > 1) title = `${names.join('と')}が同点で勝ち`;
     else if (winners[0] === view.viewer) title = 'あなたの勝ち';
     else title = `${names[0]}の勝ち`;
     // 同点を決まりで分けたときは、その理由を添える

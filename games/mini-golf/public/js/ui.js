@@ -681,7 +681,7 @@ export default class UI {
         const won = v.winners.includes(v.seat);
         const solo = v.players.length === 1;
         const tie = v.winners.length > 1;
-        $('result-title').textContent = solo ? 'おつかれさま' : tie ? '同点' : won ? 'あなたの勝ち' : `${this.nameOf(v.winners[0])}の勝ち`;
+        $('result-title').textContent = solo ? 'おつかれさま' : tie && v.winners.length === v.players.length ? '引き分け' : won ? (tie ? '同点で1位' : 'あなたの勝ち') : `${v.winners.map(s => this.nameOf(s)).join('・')}の勝ち`;
         const totalPar = HOLES.reduce((a, h) => a + h.par, 0);
         const ranking = v.players.map(p => ({ p, total: p.total })).sort((a, b) => a.total - b.total || a.p.id - b.p.id);
         $('result-detail').innerHTML = ranking.map(({ p, total }, i) => `<span class="rank-row${v.winners.includes(p.id) ? ' win' : ''}">${solo ? '' : `<span class="rank-no">${i + 1}位</span>`}${art.markSvg(p.color, 18)}<span class="name">${escapeHtml(this.nameOf(p.id))}</span><b>${total}打</b><small>（${diffText(total - totalPar)}）</small></span>`).join('');

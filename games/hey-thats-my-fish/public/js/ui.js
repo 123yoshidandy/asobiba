@@ -488,7 +488,7 @@ export default class UI {
         if (!v || v.phase !== 'end') return;
         const names = v.winners.map(id => (id === v.you ? (currentUser() || 'あなた') : v.players[id].name));
         $('#result-title').textContent = v.winners.length > 1
-            ? `${names.join('と')}の引き分け`
+            ? (v.winners.length === v.players.length ? `${names.join('と')}の引き分け` : v.winners.includes(v.you) ? '同点で1位' : `${names.join('と')}の勝ち`)
             : v.winners[0] === v.you ? 'あなたの勝ち' : `${names[0]}の勝ち`;
         const ranked = [...v.players].sort((a, b) => b.fish - a.fish || b.tiles - a.tiles || a.id - b.id);
         $('#result-list').innerHTML = ranked.map(p => `

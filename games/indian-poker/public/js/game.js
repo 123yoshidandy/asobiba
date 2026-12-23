@@ -509,7 +509,7 @@ export default class Game {
         this.phase = 'end';
         this.turn = null;
         this.deadline = null;
-        this.log(`ゲーム終了：${this.winners.map(id => this.players[id].name).join('・')}が ${best} チップで${this.winners.length > 1 ? '引き分け' : '勝ち'}`);
+        this.log(`ゲーム終了：${this.winners.map(id => this.players[id].name).join('・')}が ${best} チップで${this.winners.length === 1 ? '勝ち' : this.winners.length === this.players.length ? '引き分け' : '同点で1位'}`);
         this.emit({ type: 'end', winners: [...this.winners] });
     }
 

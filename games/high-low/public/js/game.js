@@ -209,7 +209,7 @@ export default class Game {
             const top = this.players.map(key).reduce((a, b) => (compareKeys(a, b) >= 0 ? a : b));
             this.winners = this.players.filter(p => compareKeys(key(p), top) === 0).map(p => p.id);
             const names = this.winners.map(id => this.players[id].name).join('・');
-            this.log(`${reason === 'deck' ? '山札を使い切りました。' : ''}${this.winners.length > 1 ? `引き分け（${names}）` : `${names}の勝ち`}`);
+            this.log(`${reason === 'deck' ? '山札を使い切りました。' : ''}${this.winners.length > 1 ? (this.winners.length === this.players.length ? `引き分け（${names}）` : `${names}が同点で1位`) : `${names}の勝ち`}`);
         }
     }
 

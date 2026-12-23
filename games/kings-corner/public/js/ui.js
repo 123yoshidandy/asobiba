@@ -671,7 +671,7 @@ export default class UI {
         const players = this.view.players;
         const rank = (seat) => 1 + scores.filter(v => v > scores[seat]).length;
         $('#result-title').textContent = !winners.includes(you) ? `あなたは${rank(you)}位`
-            : winners.length === 1 ? 'あなたの勝ち' : '同点で勝ち';
+            : winners.length === 1 ? 'あなたの勝ち' : winners.length === players.length ? '引き分け' : '同点で勝ち';
         const order = players.map((_, seat) => seat).sort((a, b) => scores[b] - scores[a] || a - b);
         $('#result-list').innerHTML = order.map(seat => `<li class="${winners.includes(seat) ? 'winner' : ''} ${seat === you ? 'mine' : ''}">
             <span class="r-rank">${rank(seat)}位</span>
