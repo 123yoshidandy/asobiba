@@ -234,6 +234,8 @@ export default class UI {
             this.online.rematch(); // ロビーを出し、ホストの「もう一度」で再戦する
         });
         $('#result-board').addEventListener('click', () => $('#result').close());
+        // 結果を閉じて盤を見たあとの戻り口
+        $('#result-open').addEventListener('click', () => this.showResult());
         $('#home').addEventListener('click', () => this.goHome());
         $('#undo').addEventListener('click', () => this.undo());
         $('#resign').addEventListener('click', () => this.askResign());
@@ -259,7 +261,12 @@ export default class UI {
         });
         document.querySelectorAll('dialog').forEach(dialog => {
             dialog.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => dialog.close()));
-            dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); });
+            // 窓の中の余白では閉じない。外側（背景）を押したときだけ閉じる
+            dialog.addEventListener('click', event => {
+                if (event.target !== dialog) return;
+                const box = dialog.getBoundingClientRect();
+                if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) dialog.close();
+            });
         });
         $('#board').addEventListener('click', (event) => {
             const cell = event.target.closest('[data-sq]');
@@ -440,7 +447,9 @@ export default class UI {
         this.view = view;
         this.recordLocalResult(prev);
         // ヒントと待ったはローカル対局だけ
-        $('#hint').hidden = Boolean(this.controller.isOnline);
+        $('#hint').hidden = Boolean(this.controller.isOnline) || view.over;
+        // 終局のあとは、使えなくなるヒントの代わりに「結果」を出す（結果を閉じて盤を見ても戻れる）
+        $('#result-open').hidden = !view.over;
         $('#undo').hidden = Boolean(this.controller.isOnline);
         if (!this.myTurn()) this.selected = null;
         this.playEvents(view, prev);
@@ -450,6 +459,7 @@ export default class UI {
         this.renderKifu(view);
         $('#undo').disabled = !view.canUndo;
         $('#resign').disabled = view.over;
+        $('#resign').hidden = view.over; // 終局のあとは、帯の場所を「結果」に譲る
         if (!view.over) this.resultShown = false;
         if (view.over && !$('#result').open && !this.resultTimer && !this.resultShown) {
             this.resultTimer = Motion.afterIdle(() => {

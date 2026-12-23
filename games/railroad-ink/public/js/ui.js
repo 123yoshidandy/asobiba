@@ -254,6 +254,8 @@ export default class UI {
             else this.start();
         });
         $('result-home').addEventListener('click', () => (this.controller?.isOnline ? this.online.leave() : this.showTitle()));
+        // 結果を閉じて盤を見たあとの戻り口
+        $('result-open').addEventListener('click', () => this.showResult());
     }
 
     openDialog(id) {
@@ -405,7 +407,9 @@ export default class UI {
         // 描き直す前に、動きの出発点（ダイスと特別なタイルの欄）を測る
         const before = prev && Motion.enabled() ? this.measure() : null;
         this.view = view;
-        $('hint').hidden = Boolean(this.controller.isOnline); // ヒントはローカル対戦だけ
+        $('hint').hidden = Boolean(this.controller.isOnline) || view.phase === 'end'; // ヒントはローカル対戦だけ
+        // 終局のあとは、使えなくなるヒントの代わりに「結果」を出す（結果を閉じて盤を見ても戻れる）
+        $('result-open').hidden = view.phase !== 'end';
         if (view.round !== this.round) {
             // 新しいラウンド：最初のダイスを選んでおく
             this.round = view.round;

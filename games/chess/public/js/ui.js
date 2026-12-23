@@ -289,6 +289,9 @@ export default class UI {
             this.online.rematch(); // ロビーを出し、ホストの「もう一度」で再戦する
         });
         $('#result-board').addEventListener('click', () => $('#result').close());
+        // 盤の画面の「もう一度」は、結果の窓のボタンと同じ処理
+        $('#again-board').addEventListener('click', () => $('#again').click());
+        $('#result-open').addEventListener('click', () => this.showResult());
         $('#home').addEventListener('click', () => (this.controller?.isOnline ? this.online.confirmLeave() : this.showTitle())); // オンラインは確かめてから部屋を出る
         $('#undo').addEventListener('click', () => this.undo());
         $('#flip').addEventListener('click', () => {
@@ -320,7 +323,12 @@ export default class UI {
         document.querySelectorAll('dialog').forEach(dialog => {
             dialog.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => dialog.close()));
             // 引き分けの提案は、外を押しても閉じない（答えるまで待つ）
-            if (dialog.id !== 'draw-offer') dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); });
+            // 窓の中の余白では閉じない。外側（背景）を押したときだけ閉じる
+            if (dialog.id !== 'draw-offer') dialog.addEventListener('click', event => {
+                if (event.target !== dialog) return;
+                const box = dialog.getBoundingClientRect();
+                if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) dialog.close();
+            });
         });
         $('#draw-offer').addEventListener('cancel', event => event.preventDefault());
         $('#board').addEventListener('click', (event) => {
@@ -506,7 +514,10 @@ export default class UI {
         const prev = this.view;
         this.view = view;
         // ヒントと待ったはローカル対戦だけ
-        $('#hint').hidden = Boolean(this.controller.isOnline);
+        $('#hint').hidden = Boolean(this.controller.isOnline) || view.over;
+        // 終局のあとは、使えなくなるヒントの代わりに「もう一度」「結果」を出す（結果を閉じて盤を見ても戻れる）
+        $('#again-board').hidden = !view.over || Boolean(this.controller.lobby?.spectator);
+        $('#result-open').hidden = !view.over;
         $('#undo').hidden = Boolean(this.controller.isOnline);
         if (!view.moving || (this.selected && !view.moves.some(m => m.from === this.selected))) this.selected = null;
         this.playEvents(view, prev);
@@ -516,6 +527,8 @@ export default class UI {
         $('#undo').disabled = !view.canUndo;
         $('#offer-draw').disabled = view.over || view.thinking || !view.canOfferDraw;
         $('#resign').disabled = view.over;
+        $('#resign').hidden = view.over; // 終局のあとは、帯の場所を「結果」に譲る
+        $('#offer-draw').hidden = view.over;
         // 2人で遊ぶとき、引き分けの提案に答える
         const answering = !view.over && view.drawOffer !== null && view.myTurn;
         if (answering && !$('#draw-offer').open) {

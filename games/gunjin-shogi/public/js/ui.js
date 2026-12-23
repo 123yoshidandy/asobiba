@@ -176,6 +176,8 @@ class UI {
         });
         $('#online-button').addEventListener('click', () => this.online.open());
         $('#result-board').addEventListener('click', () => $('#result').close());
+        // 結果を閉じて盤を見たあとの戻り口
+        $('#result-open').addEventListener('click', () => this.showResult());
         // オンライン対戦は、確かめてから部屋を出る（抜けた席は CPU が引き継ぐ）
         $('#home').addEventListener('click', () => (this.controller?.isOnline ? this.online.confirmLeave() : this.showTitle()));
         $('#hint').addEventListener('click', () => this.showHint());
@@ -186,7 +188,12 @@ class UI {
         $('#submit-layout').addEventListener('click', () => this.submitLayout());
         document.querySelectorAll('dialog').forEach(dialog => {
             dialog.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => dialog.close()));
-            dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); });
+            // 窓の中の余白では閉じない。外側（背景）を押したときだけ閉じる
+            dialog.addEventListener('click', event => {
+                if (event.target !== dialog) return;
+                const box = dialog.getBoundingClientRect();
+                if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) dialog.close();
+            });
         });
         $('#board').addEventListener('click', (event) => {
             const cell = event.target.closest('[data-sq]');
@@ -371,7 +378,9 @@ class UI {
         this.view = view;
         if (!this.myTurn()) this.clearSelection();
         $('#hint').disabled = !this.myTurn();
-        $('#hint').hidden = Boolean(this.controller?.isOnline); // ヒントはローカル対戦だけ
+        $('#hint').hidden = Boolean(this.controller?.isOnline) || view.over; // ヒントはローカル対戦だけ
+        // 終局のあとは、使えなくなるヒントの代わりに「結果」を出す（結果を閉じて盤を見ても戻れる）
+        $('#result-open').hidden = !view.over;
         this.playEvents(view, prev);
         this.renderStatus(view);
         this.renderBoard(view);

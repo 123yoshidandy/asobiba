@@ -179,6 +179,8 @@ export default class UI {
             this.online.rematch(); // ロビーを出し、ホストの「もう一度」で再戦する
         });
         $('#result-home').addEventListener('click', () => (this.controller?.isOnline ? this.online.leave() : this.showTitle()));
+        // 結果を閉じて盤を見たあとの戻り口
+        $('#result-open').addEventListener('click', () => this.showResult());
         $('#result-board').addEventListener('click', () => $('#result').close());
         $('#home').addEventListener('click', () => (this.controller?.isOnline ? this.online.confirmLeave() : this.showTitle())); // オンラインは確かめてから部屋を出る
         $('#zoom').addEventListener('click', () => this.setZoom(!this.zoomed));
@@ -190,7 +192,12 @@ export default class UI {
         // ダイアログは外側のタップと「閉じる」で閉じる
         document.querySelectorAll('dialog').forEach(dialog => {
             dialog.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => dialog.close()));
-            dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); });
+            // 窓の中の余白では閉じない。外側（背景）を押したときだけ閉じる
+            dialog.addEventListener('click', event => {
+                if (event.target !== dialog) return;
+                const box = dialog.getBoundingClientRect();
+                if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) dialog.close();
+            });
         });
 
         $('#board').addEventListener('click', (event) => this.tapBoard(event));
@@ -485,7 +492,9 @@ export default class UI {
         const view = this.controller.getView();
         const prev = this.view;
         this.view = view;
-        $('#hint').hidden = Boolean(this.controller.isOnline); // ヒントはローカル対戦だけ
+        $('#hint').hidden = Boolean(this.controller.isOnline) || view.phase === 'end'; // ヒントはローカル対戦だけ
+        // 終局のあとは、使えなくなるヒントの代わりに「結果」を出す（結果を閉じて盤を見ても戻れる）
+        $('#result-open').hidden = view.phase !== 'end';
         this.sim = simFromView(view);
         this.legalCache = null;
         if (!this.waitingFor('action')) {

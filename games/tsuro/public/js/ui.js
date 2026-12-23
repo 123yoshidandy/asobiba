@@ -182,6 +182,8 @@ export default class UI {
             this.online.rematch(); // ロビーを出し、ホストの「もう一度」で再戦する
         });
         $('#result-board').addEventListener('click', () => $('#result').close());
+        // 結果を閉じて盤を見たあとの戻り口
+        $('#result-open').addEventListener('click', () => this.showResult());
         $('#home').addEventListener('click', () => (this.controller?.isOnline ? this.online.confirmLeave() : this.showTitle())); // オンラインは確かめてから部屋を出る
         $('#open-help-title').addEventListener('click', () => $('#help').showModal());
         $('#open-help-game').addEventListener('click', () => $('#help').showModal());
@@ -189,7 +191,12 @@ export default class UI {
         $('#open-log').addEventListener('click', () => this.showLog());
         document.querySelectorAll('dialog').forEach(dialog => {
             dialog.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => dialog.close()));
-            dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); });
+            // 窓の中の余白では閉じない。外側（背景）を押したときだけ閉じる
+            dialog.addEventListener('click', event => {
+                if (event.target !== dialog) return;
+                const box = dialog.getBoundingClientRect();
+                if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) dialog.close();
+            });
         });
         $('#hand').addEventListener('click', (event) => {
             const button = event.target.closest('button[data-tile]');
@@ -343,7 +350,9 @@ export default class UI {
         const view = this.controller.getView();
         const prev = this.view;
         this.view = view;
-        $('#hint').hidden = Boolean(this.controller.isOnline); // ヒントはローカル対戦だけ
+        $('#hint').hidden = Boolean(this.controller.isOnline) || view.over; // ヒントはローカル対戦だけ
+        // 終局のあとは、使えなくなるヒントの代わりに「結果」を出す（結果を閉じて盤を見ても戻れる）
+        $('#result-open').hidden = !view.over;
         this.syncSelection(view);
         this.playEvents(view, prev);
         this.renderStatus(view);
