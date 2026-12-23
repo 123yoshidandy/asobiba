@@ -5,7 +5,7 @@
  *
  * 強さ
  * - やさしい：ほとんどは、空いている点から無作為に打つ（五も四も見ない）。1割強だけ、五は逃さず、相手の四はときどき見落とし、よさそうな手の中から乱数で選ぶ
- * - ふつう：五・四の止め、短い VCF（四の連続で勝つ筋）、3手先までの αβ 探索
+ * - ふつう：五・四の止め、短い VCF（四の連続で勝つ筋）、3手先までの αβ 探索。ただし、ときどき読まずに打つ（五と四の止めは守る。ヒントは見落とさない）
  * - つよい：長い VCF、6手先までの αβ 探索。相手に VCF が残る手を避ける
  * スワップ（view.swap）：後手のとき、黒の最初の1手が中央に近ければ（中央から盤の幅の1/5以内）色を入れ替える。先手のときは、中央を避けて斜めにずらした点から始める
  * 逆ルール（variant が misere）：読みは ai-misere.js（五連を作らず、置ける手の予備を多く残す）
@@ -63,7 +63,8 @@ export function swapOpening(size, field = 'plain', board = null) {
     return sq;
 }
 
-export function decide(view, level = 'normal') {
+// slip：ふつうの見落としをするか（ヒントは false）
+export function decide(view, level = 'normal', { slip = true } = {}) {
     if (view.over || !view.myTurn) return null;
     const maxMs = thinkMs(view);
     if (view.canSwap && isStrongOpening(view.history[0], view.size, view.field)) return { type: 'swap' };
@@ -77,10 +78,10 @@ export function decide(view, level = 'normal') {
     if (gone !== null) {
         const board = [...view.board];
         board[gone] = EMPTY;
-        const choice = chooseMove(board, view.size, view.toPlay, { level, maxMs, field: view.field });
+        const choice = chooseMove(board, view.size, view.toPlay, { level, maxMs, field: view.field, slip });
         if (choice && choice.sq !== gone) return { type: 'move', sq: choice.sq };
     }
-    const choice = chooseMove(view.board, view.size, view.toPlay, { level, maxMs, field: view.field });
+    const choice = chooseMove(view.board, view.size, view.toPlay, { level, maxMs, field: view.field, slip });
     return choice ? { type: 'move', sq: choice.sq } : null;
 }
 
@@ -108,11 +109,11 @@ export function applyDecision(game, seat, command, elapsed = 0) {
     return free >= 0 && game.applyCommand(seat, { type: 'move', sq: free }, elapsed);
 }
 
-// ヒント：人の手番に、CPU（ふつうの読み）が選ぶ手を返す。盤は全員に見えているので、隠す情報はない
+// ヒント：人の手番に、ふつうの読み（見落としなし）が選ぶ手を返す。盤は全員に見えているので、隠す情報はない
 // 状態は変えず、ゲームの乱数も使わないので、記録の再現に影響しない
 export function suggest(game, seat) {
     const view = createGameView(game, seat);
     if (view.over || !view.myTurn) return null;
     // ヒントは持ち時間に関係なく、いつもと同じだけ読む
-    return decide({ ...view, clock: null }, 'normal');
+    return decide({ ...view, clock: null }, 'normal', { slip: false });
 }
