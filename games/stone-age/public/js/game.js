@@ -27,6 +27,19 @@ import {
 } from './cards.js';
 import { finalBonus, tieBreak } from './scoring.js';
 
+// 建物を建てられるか（p は資源 res と好きな資源2つ choice2 を持つ。画面もビューの自分に使う）
+export function canAffordBuilding(p, building) {
+    const extra = 2 * p.choice2.length;
+    if (building.kind === 'fixed') {
+        return RESOURCES.reduce((s, r) => s + Math.max(0, (building.cost[r] ?? 0) - p.res[r]), 0) <= extra;
+    }
+    if (building.kind === 'any') return resourceCount(p.res) + extra >= building.min;
+    if (extra) return resourceCount(p.res) + extra >= building.n;
+    // 多い順に、決まった種類の数だけ選んで足りるか
+    const counts = RESOURCES.map(r => p.res[r]).sort((a, b) => b - a).slice(0, building.kinds);
+    return counts.every(k => k > 0) && counts.reduce((s, k) => s + k, 0) >= building.n;
+}
+
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 4;
 const MAX_LOGS = 400;
@@ -335,15 +348,7 @@ export default class Game {
 
     // 建物を建てられるか（好きな資源2つのカードを持っていれば、その分も見込む）
     canAfford(p, building) {
-        const extra = 2 * p.choice2.length;
-        if (building.kind === 'fixed') {
-            return RESOURCES.reduce((s, r) => s + Math.max(0, (building.cost[r] ?? 0) - p.res[r]), 0) <= extra;
-        }
-        if (building.kind === 'any') return resourceCount(p.res) + extra >= building.min;
-        if (extra) return resourceCount(p.res) + extra >= building.n;
-        // 多い順に、決まった種類の数だけ選んで足りるか
-        const counts = RESOURCES.map(r => p.res[r]).sort((a, b) => b - a).slice(0, building.kinds);
-        return counts.every(k => k > 0) && counts.reduce((s, k) => s + k, 0) >= building.n;
+        return canAffordBuilding(p, building);
     }
 
     // サイコロを振る。道具を足して得る数が増えるなら、道具を使うかを聞く

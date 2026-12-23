@@ -8,6 +8,8 @@
  * CPU もこのビューだけを見て決める（cpu-player.js）
  */
 
+import { PLACES } from './game.js';
+
 // seat：見る人の席（null なら観戦者）。since：このログの数より後だけを送る。events：演出用のイベントを入れるか（CPU には要らない）
 export function createGameView(game, seat, { since = 0, events = true } = {}) {
     const actors = game.actors();
@@ -50,6 +52,8 @@ export function createGameView(game, seat, { since = 0, events = true } = {}) {
         pending: game.pending ? structuredClone(game.pending) : null,
         // 自分が操作する番のときだけ、置ける場所と使える場所を入れる
         placements: myTurn && game.phase === 'place' && !game.pending ? game.legalPlacements(seat) : [],
+        // 置けない場所の理由（人を置く自分の番だけ）
+        placeErrors: myTurn && game.phase === 'place' && !game.pending ? placeErrors(game, seat) : {},
         resolvable: myTurn && game.phase === 'action' && !game.pending ? Object.keys(game.placed[seat]) : [],
         winners: [...game.winners],
         endReason: game.endReason,
@@ -58,4 +62,14 @@ export function createGameView(game, seat, { since = 0, events = true } = {}) {
         commandCount: game.commands.length,
         events: events ? game.events.map(event => structuredClone(event)) : []
     };
+}
+
+// いちばん少ない人数でも置けない場所と、その理由
+function placeErrors(game, seat) {
+    const result = {};
+    PLACES.forEach(place => {
+        const error = game.placeError(seat, place, place === 'hut' ? 2 : 1);
+        if (error) result[place] = error;
+    });
+    return result;
 }

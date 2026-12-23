@@ -11,7 +11,7 @@ import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame, CPU_
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-stats.js';
 import { getServerUrl, GAME } from './online-config.js';
-import { MIN_PLAYERS as ONLINE_MIN, MAX_PLAYERS as ONLINE_MAX } from './game.js';
+import { MIN_PLAYERS as ONLINE_MIN, MAX_PLAYERS as ONLINE_MAX, canAffordBuilding } from './game.js';
 import { normalizeLevel, bestBuildingPay } from './cpu-player.js';
 import { finalBonus, multiplierCounts, multiplierBase } from './scoring.js';
 import { symbolsSvg, sym, civCardHtml, buildingFaceHtml, buildingText, cardText, dieHtml, amountHtml } from './art.js';
@@ -27,6 +27,7 @@ const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
 export const COLORS = ['#d9473b', '#3d7dd8', '#3c9f4b', '#e2b72a'];
 const RESULT_DELAY_MS = 900;
 const AUTO_DELAY_MS = 600;
+const DECIDE_GUARD_MS = 400; // 決める窓が開いた直後は、押していた指で決まらないように受け付けない
 
 // 動きの目印：置いた人は「場所:席」、場所はカード・建物の表、数は欄ごとの何番目か
 const TOKENS = { key: el => `${el.closest('[data-place]')?.dataset.place}:${el.dataset.seat}` };
@@ -258,7 +259,9 @@ export default class UI {
                 dialog.addEventListener('cancel', event => event.preventDefault());
                 return;
             }
-            dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); });
+            dialog.addEventListener('click', event => {
+                if (event.target === dialog && !(dialog.id === 'decide' && this.tooSoon(event))) dialog.close();
+            });
         });
         // 決めるダイアログを閉じたら、盤面を見る扱いにする（選択は消さない。下の「選ぶ」で開き直す）
         $('#decide').addEventListener('close', () => {
@@ -290,7 +293,7 @@ export default class UI {
         });
         $('#decide').addEventListener('click', (event) => {
             const button = event.target.closest('button[data-act]');
-            if (!button || button.disabled) return;
+            if (!button || button.disabled || this.tooSoon(event)) return;
             this.decideButton(button.dataset.act, button.dataset);
         });
     }
@@ -318,7 +321,7 @@ export default class UI {
         }
         if (v.phase === 'action' && this.myTurn() && v.resolvable.includes(place)) {
             if (this.sel?.place === place) {
-                this.resolve(place);
+                if (this.shortPlace(v, place) !== 'first') this.resolve(place);
                 return;
             }
             this.sel = { place, count: v.placed[v.you][place] };
@@ -354,6 +357,24 @@ export default class UI {
         }
     }
 
+    // 決める窓が開いた直後の、指やマウスの click（直前の操作の押し続き）。キーボード（detail が 0）は待たせない
+    tooSoon(event) {
+        return event.detail > 0 && performance.now() < this.decideGuardUntil;
+    }
+
+    // 資源が足りないカード・建物か。'first'：ほかに使える場所があるので、先にそちら。'skip'：見送るだけ。足りていれば null
+    shortPlace(v, place) {
+        const me = v.players[v.you];
+        const short = (q) => {
+            if (q.startsWith('civ')) return resourceCount(me.res) + 2 * me.choice2.length < Number(q.slice(3)) + 1;
+            if (!q.startsWith('bld')) return false;
+            const id = v.stacks[Number(q.slice(3))]?.top;
+            return id !== null && id !== undefined && !canAffordBuilding(me, BUILDINGS[id]);
+        };
+        if (!short(place)) return null;
+        return v.resolvable.some(q => q !== place && !short(q)) ? 'first' : 'skip';
+    }
+
     resolve(place) {
         clearTimeout(this.autoTimer);
         this.sel = null;
@@ -383,6 +404,16 @@ export default class UI {
         if (v.actors.includes(v.you) && !prev.actors.includes(prev.you)) music.play('turn');
     }
 
+    // 食料不足と建物は、下の欄では流れやすいので、名前を付けて知らせる
+    announce(v, fresh) {
+        const lines = fresh.map(e => {
+            if (e.type === 'starve') return `${v.players[e.seat].name}：食料が足りず減点`;
+            if (e.type === 'building') return `${v.players[e.seat].name}：建物で${e.points}点`;
+            return null;
+        }).filter(Boolean);
+        if (lines.length) this.toast(lines.join('　'));
+    }
+
     // ローカル対戦（人1人と CPU）の結果を、ログインしている人の記録に送る。オンライン対戦はサーバーが記録する
     // id はシードから作る（同じ対戦を何度送っても1回しか数えない）
     recordLocalResult(view) {
@@ -408,7 +439,11 @@ export default class UI {
         // 始めた時点までの出来事は鳴らさない
         const lastSeq = this.lastSeq;
         this.lastSeq = v.events.at(-1)?.seq ?? 0;
-        if (lastSeq !== null && prev) this.playSound(v, prev, v.events.filter(e => e.seq > lastSeq));
+        if (lastSeq !== null && prev) {
+            const fresh = v.events.filter(e => e.seq > lastSeq);
+            this.playSound(v, prev, fresh);
+            this.announce(v, fresh);
+        }
         // 選んだ場所が、もう使えなくなっていたら消す
         if (this.sel) {
             const ok = v.phase === 'place' ? v.placements.some(p => p.place === this.sel.place) : v.resolvable.includes(this.sel.place);
@@ -627,17 +662,24 @@ export default class UI {
                 el.innerHTML = `<span class="desc">${desc}</span>${stepper}<button class="btn primary" data-act="place">置く</button>`;
             } else {
                 const place = this.sel.place;
-                const label = GATHER[place] ? '振る' : place.startsWith('civ') ? '取る' : place.startsWith('bld') ? '建てる' : '使う';
-                el.innerHTML = `<span class="desc">${desc}</span><button class="btn primary" data-act="resolve">${label}</button>`;
+                const short = this.shortPlace(v, place);
+                const label = short === 'skip' ? '見送る' : GATHER[place] ? '振る' : place.startsWith('civ') ? '取る' : place.startsWith('bld') ? '建てる' : '使う';
+                const note = short === 'first' ? '資源が足りません（先に資源を集める）　' : short === 'skip' ? '資源が足りません　' : '';
+                el.innerHTML = `<span class="desc">${note}${desc}</span><button class="btn primary" data-act="resolve" ${short === 'first' ? 'disabled' : ''}>${label}</button>`;
             }
             return;
         }
         if (this.info) {
-            el.innerHTML = `<span class="desc">${escapeHtml(this.placeDesc(v, this.info))}</span>`;
+            const reason = v.placeErrors?.[this.info];
+            el.innerHTML = `<span class="desc">${escapeHtml(`${reason ? `${reason}　` : ''}${this.placeDesc(v, this.info)}`)}</span>`;
             return;
         }
-        // 何も選んでいなければ、最新の記録を1行出す
-        el.innerHTML = `<span class="desc news">${escapeHtml(v.logs.at(-1) ?? '')}</span>`;
+        // 何も選んでいなければ、自分の前の手より後の記録を、新しい方から3行まで出す
+        const name = v.players[v.you]?.name;
+        const last = v.logs.findLastIndex(t => t.startsWith(`${name}：`));
+        const after = v.logs.slice(last + 1).slice(-3);
+        const lines = after.length ? after : v.logs.slice(-1);
+        el.innerHTML = `<span class="desc news">${lines.map(t => `<span>${escapeHtml(t)}</span>`).join('')}</span>`;
     }
 
     // ---- 決める ----
@@ -669,7 +711,10 @@ export default class UI {
         this.decideKey = key;
         this.form = this.makeForm(v);
         this.renderDecide();
-        if (!dialog.open) dialog.showModal();
+        if (!dialog.open) {
+            dialog.showModal();
+            this.decideGuardUntil = performance.now() + DECIDE_GUARD_MS;
+        }
     }
 
     makeForm(v) {
@@ -691,6 +736,7 @@ export default class UI {
         if (!me.choice2.length || !v.actors.includes(v.you) || v.phase === 'place') return;
         this.form = { kind: 'choice2', take: zero() };
         this.decideKey = null;
+        this.decideGuardUntil = 0;
         this.renderDecide();
         if (!$('#decide').open) $('#decide').showModal();
     }
@@ -736,7 +782,7 @@ export default class UI {
             const n = resourceCount(f.pay);
             body = `<div class="decide-card">${civCardHtml(id, { cost: p.cost, cls: 'large' })}<p>${escapeHtml(cardText(id))}</p></div>
                 <p class="note">資源を${p.cost}つ払う（${n}/${p.cost}）</p>${this.stepperRows(f.pay, { have: me.res, max: p.cost })}`;
-            buttons = `<button class="btn primary" data-act="pay" ${n === p.cost ? '' : 'disabled'}>取る</button>${choiceButton}<button class="btn secondary" data-act="decline">取らない</button>`;
+            buttons = `<button class="btn primary" data-act="pay" ${n === p.cost ? '' : 'disabled'}>取る</button>${choiceButton}<button class="btn secondary skip" data-act="decline">取らない</button>`;
         } else if (f.kind === 'building') {
             const id = v.stacks[p.stack].top;
             const b = BUILDINGS[id];
@@ -744,14 +790,14 @@ export default class UI {
             const steppers = b.kind === 'fixed' ? '' : this.stepperRows(f.pay, { have: me.res, max: b.kind === 'count' ? b.n : b.max });
             body = `<div class="decide-card"><div class="bld large"><span class="bld-face">${buildingFaceHtml(id)}</span></div><p>${escapeHtml(buildingText(id))}</p></div>
                 ${steppers}<p class="sum">${points === null ? (b.kind === 'fixed' ? '資源が足りません' : '払い方が合っていません') : `<b>${points}</b>点`}</p>`;
-            buttons = `<button class="btn primary" data-act="pay" ${points === null ? 'disabled' : ''}>建てる</button>${choiceButton}<button class="btn secondary" data-act="decline">建てない</button>`;
+            buttons = `<button class="btn primary" data-act="pay" ${points === null ? 'disabled' : ''}>建てる</button>${choiceButton}<button class="btn secondary skip" data-act="decline">建てない</button>`;
         } else if (f.kind === 'dice') {
             body = `<p class="note">${p.seat === p.buyer ? '振った目から1つを取ります。残りは次の人へ。' : `${escapeHtml(v.players[p.buyer].name)}が振った目から1つを取ります。`}</p>
                 <div class="pick-dice">${p.dice.map((d, i) => `<button class="pick" data-act="pick" data-i="${i}">${dieHtml(d)}${sym(DIE_REWARD[d], 'mid')}</button>`).join('')}</div>`;
         } else if (f.kind === 'feed') {
             const n = resourceCount(f.pay);
             body = `<p class="note">あと${p.short}つ足りない。資源で払うか −10点</p>${this.stepperRows(f.pay, { have: me.res, max: p.short })}`;
-            buttons = `<button class="btn primary" data-act="feed" ${n === p.short ? '' : 'disabled'}>払う</button>${choiceButton}<button class="btn secondary" data-act="starve">−10点</button>`;
+            buttons = `<button class="btn primary" data-act="feed" ${n === p.short ? '' : 'disabled'}>払う</button>${choiceButton}<button class="btn secondary skip ${resourceCount(me.res) + 2 * me.choice2.length >= p.short ? 'quiet' : ''}" data-act="starve">−10点</button>`;
         }
         $('#decide-title').textContent = title;
         $('#decide-body').innerHTML = body;
