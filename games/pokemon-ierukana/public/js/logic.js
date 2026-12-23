@@ -2,7 +2,7 @@
  * ゲームのルール（DOM に触れない純粋なロジック）
  * 操作の入口は applyCommand だけ。途中経過は「設定＋操作の記録」で持ち、replay で同じ局面を作り直す。
  *
- * 状態：{ mode, gen, startedAt, answers: [{ no, ts, by?, player? }]（答えた順。by はオンラインで答えた人の席、player は旧データから取り込んだ回答者名） }
+ * 状態：{ mode, gen, startedAt, answers: [{ no, ts, by?, player? }]（答えた順。by はオンラインで答えた人の席、player は回答者名（前の版の旧データの取り込みで入ったものが、保存済みのゲームに残っている）） }
  *   mode … 'gen'（1つの世代だけ）か 'all'（全世代）
  *   gen  … mode が 'gen' のときの世代（1〜9）
  * 操作：{ type: 'answer', no, ts, by?, player? }
@@ -95,30 +95,4 @@ export function genProgress(state) {
 // 履歴：新しい順
 export function historyOf(state, limit = Infinity) {
     return [...state.answers].reverse().slice(0, limit);
-}
-
-// 旧データ（old-data.js の parseOldData の answers）を、今の図鑑に合流させる。先着勝ち：すでに答えた番号は無視する
-// 範囲の外（世代ごとのゲームで、ほかの世代）も無視する。操作の記録（commands）も返す（保存・再現のため）
-export function mergeAnswers(state, answers) {
-    let next = state;
-    const commands = [];
-    let outOfRange = 0;
-    let already = 0;
-    for (const answer of answers) {
-        const p = byNo.get(answer.no);
-        if (!p || !inRange(next, p)) {
-            outOfRange += 1;
-            continue;
-        }
-        const command = { type: 'answer', no: answer.no, ts: answer.ts };
-        if (answer.player) command.player = answer.player;
-        const applied = applyCommand(next, command);
-        if (!applied.ok) {
-            already += 1;
-            continue;
-        }
-        next = applied.state;
-        commands.push(command);
-    }
-    return { state: next, commands, added: commands.length, outOfRange, already };
 }

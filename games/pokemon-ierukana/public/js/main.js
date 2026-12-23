@@ -1,15 +1,14 @@
 /**
  * 画面：タイトル・図鑑（プレイ）・結果
  * 判定は logic.js。ここは画面と保存だけ（途中経過は「設定＋操作の記録」で持ち、replay で作り直す）
- * 共有図鑑（合言葉で開く、みんなの全世代の図鑑）は shared-dex.js の API で読み書きする。開いている間は数秒ごとに読みに行く
+ * 共有図鑑（みんなで埋める、1つだけの全世代の図鑑）は shared-dex.js の API で読み書きする。開いている間は数秒ごとに読みに行く
  */
 
 import { GENS, GEN_INFO, TYPE_COLORS } from './gen-info.js';
 import { POKEDEX } from './pokedex.js';
-import { applyCommand, createGame, genProgress, historyOf, isComplete, judge, mergeAnswers, pokemonOf, progress, replay, suggest, targetsOf } from './logic.js';
-import { parseOldData } from './old-data.js';
+import { applyCommand, createGame, genProgress, historyOf, isComplete, judge, pokemonOf, progress, replay, suggest, targetsOf } from './logic.js';
 import {
-    createDexApi, forgetCode, formatCode, importToDex, isCode, mergeEntries, normalizeCode, pollDelay, rememberCode, stateFromEntries
+    createDexApi, mergeEntries, pollDelay, stateFromEntries
 } from './shared-dex.js';
 import { load, remove, save } from './storage.js';
 import { music } from './music.js';
@@ -48,7 +47,7 @@ const closedGens = new Set(load('closedGens', []));
 let game = null; // logic.js の状態
 let commands = []; // 操作の記録（ひとり用）
 let hinted = null; // ヒントで示している図鑑番号
-let shared = null; // 共有図鑑を開いているとき：{ code, createdAt, table, since, importOpen, errors, lastChangeAt, timer, finished, sending }
+let shared = null; // 共有図鑑を開いているとき：{ createdAt, table, since, errors, lastChangeAt, timer, finished, sending }
 const cards = new Map(); // no -> { root, body, key }
 const genCounts = new Map(); // gen -> { el }
 
@@ -99,6 +98,8 @@ function renderTitle() {
     }
     const saved = loadSaved();
     els.resume.classList.toggle('hidden', !saved);
+    // 進行中の記録があるときは、押すと最初からやり直すことが分かる文言にする（「続きから」と並ぶ）
+    $('start').textContent = saved ? 'はじめから' : 'はじめる';
     if (saved) {
         const { done, total } = progress(saved.state);
         const label = saved.state.mode === 'gen' ? `第${saved.state.gen}世代` : '全世代';
@@ -156,13 +157,12 @@ function startNew() {
 }
 
 // 図鑑の画面を作り直して出す（ひとり用と共有図鑑の共通）
-function showDex(label, { title = label, small = false } = {}) {
+function showDex(label, { title = label } = {}) {
     hinted = null;
     $('result-modal').classList.add('hidden');
     buildGrid();
     els.modeLabel.textContent = label;
     els.modeLabel.title = title;
-    els.modeLabel.classList.toggle('mode-label-code', small);
     els.total.textContent = String(targetsOf(game).length);
     showGame();
     applyState();
@@ -183,7 +183,7 @@ function finish() {
     const range = game.mode === 'gen' ? `${genLabel(game.gen)}の${total}匹` : `全${total}匹`;
     if (shared) {
         music.play('win');
-        $('result-text').textContent = `共有図鑑 ${formatCode(shared.code)} の${range}を、みんなで全部そろえました。\n${countsText()}`;
+        $('result-text').textContent = `共有図鑑の${range}を、みんなで全部そろえました。\n${countsText()}`;
     } else {
         remove('save');
         recordResult({ game: GAME_ID, id: `${GAME_ID}-${game.startedAt}`, outcome: 'win' });
@@ -268,7 +268,7 @@ function buildGrid() {
     els.dex.appendChild(frag);
 }
 
-// 答えた人の名前（共有図鑑と旧データの取り込みは回答者名。ひとりで答えた分は出さない）
+// 答えた人の名前（共有図鑑は回答者名。ひとりで答えた分は出さない）
 const answerer = answer => answer?.player ?? '';
 
 function renderCard(card, p, answered, answer) {
@@ -459,52 +459,11 @@ function renderHistory() {
     const counts = shared && total > 0 ? `${countsText()}\n` : '';
     $('history-note').textContent = total === 0 ? 'まだ回答がありません'
         : counts + (total > HISTORY_LIMIT ? `全${total}件のうち直近${HISTORY_LIMIT}件を表示しています` : '');
-    // 共有図鑑：合言葉と、作った端末なら旧データの取り込み（ふつうの答えがまだないときだけ）
-    $('history-dex').hidden = !shared;
-    if (shared) {
-        $('history-code').textContent = formatCode(shared.code);
-        $('history-share').textContent = '';
-        $('open-import-shared').hidden = !(shared.importOpen && importKeyOf(shared.code));
-    }
-}
-
-// ---- 旧データの取り込み（ひとり用） ----
-
-// 旧データを、全世代の図鑑に合流させる。途中の全世代のゲームがあればそこへ、なければ新しい全世代のゲームとして始める
-// 世代ごとの途中のゲームがあるときは、そのゲームの範囲を変えないよう、先に終えてもらう
-function runImport(text) {
-    let parsed;
-    try {
-        parsed = parseOldData(text);
-    } catch (error) {
-        return { ok: false, text: `読めませんでした：${error.message}` };
-    }
-    const saved = loadSaved();
-    if (saved && saved.state.mode !== 'all') {
-        return { ok: false, text: '世代ごとのゲームの途中です。先にそのゲームを終えるか、タイトルから全世代で始めてから取り込んでください。' };
-    }
-    const base = saved ? saved.state : createGame({ mode: 'all', startedAt: Date.now() });
-    const merged = mergeAnswers(base, parsed.answers);
-    const record = [...(saved ? saved.commands : []), ...merged.commands];
-    begin(merged.state, record);
-    if (isComplete(merged.state)) finish();
-    const skipped = parsed.invalid + parsed.duplicate + merged.already;
-    return {
-        ok: true,
-        text: `${merged.added}匹を取り込みました。${skipped ? `（無視：形が正しくない ${parsed.invalid}・重複 ${parsed.duplicate + merged.already}）` : ''}`
-    };
 }
 
 // ---- 共有図鑑 ----
-// 図鑑は合言葉で開く。答えは先着勝ちでサーバーが決め、開いている間は読みに行って、ほかの人の答えを足す
-// 端末に覚えるもの：最近開いた図鑑（dexRecent）、作った図鑑の取り込みの鍵（dexKeys）。名前は全ゲーム共通の netplay.name
-
-const importKeyOf = code => load('dexKeys', {})?.[code] ?? null;
-const saveImportKey = (code, key) => save('dexKeys', { ...(load('dexKeys', {}) ?? {}), [code]: key });
-
-function rememberDex(code) {
-    save('dexRecent', rememberCode(load('dexRecent', []), code, { at: Date.now(), count: shared?.code === code ? game.answers.length : undefined }));
-}
+// 図鑑は1つだけ（合言葉はない）。答えは先着勝ちでサーバーが決め、開いている間は読みに行って、ほかの人の答えを足す
+// 名前は全ゲーム共通の netplay.name。前の版が端末に覚えていた合言葉の一覧・取り込みの鍵（dexRecent・dexKeys）は、使わないので消す
 
 function dexStatus(text) {
     $('dex-status').textContent = text;
@@ -517,53 +476,13 @@ function dexName() {
     return name;
 }
 
-function renderRecent() {
-    const list = $('dex-recent');
-    list.textContent = '';
-    // 前の形（8文字の合言葉）で覚えていたものは捨てる
-    const recent = (load('dexRecent', []) ?? []).filter(item => isCode(item?.code));
-    save('dexRecent', recent);
-    for (const item of recent) {
-        const li = document.createElement('li');
-        const open = document.createElement('button');
-        open.type = 'button';
-        open.className = 'dex-recent-open';
-        const code = document.createElement('span');
-        code.className = 'dex-recent-code';
-        code.textContent = formatCode(item.code);
-        const note = document.createElement('span');
-        note.className = 'dex-recent-note';
-        note.textContent = [Number.isInteger(item.count) ? `${item.count}匹` : '', item.at ? formatTime(item.at) : ''].filter(Boolean).join('・');
-        open.append(code, note);
-        open.addEventListener('click', () => openDex(item.code));
-        const forget = document.createElement('button');
-        forget.type = 'button';
-        forget.className = 'dex-recent-forget';
-        forget.textContent = '×';
-        forget.setAttribute('aria-label', `${formatCode(item.code)} を一覧から消す`);
-        forget.addEventListener('click', () => {
-            save('dexRecent', forgetCode(load('dexRecent', []), item.code));
-            renderRecent();
-        });
-        li.append(open, forget);
-        list.appendChild(li);
-    }
-}
-
-function openDexModal(code = '') {
+function openDexModal() {
     $('dex-name').value = currentUser();
-    if (code) $('dex-code').value = formatCode(code);
     dexStatus('');
-    renderRecent();
     $('dex-modal').classList.remove('hidden');
 }
 
-async function openDex(raw) {
-    const code = normalizeCode(raw);
-    if (!code) {
-        dexStatus('合言葉は3桁の数字です（例 042）');
-        return;
-    }
+async function openDex() {
     if (!dexName()) {
         dexStatus('名前を入れてください（答えたマスに出ます）');
         $('dex-name').focus();
@@ -572,37 +491,12 @@ async function openDex(raw) {
     music.play('select');
     dexStatus('開いています…');
     try {
-        const view = await dexApi.get(code);
+        const view = await dexApi.get();
         $('dex-modal').classList.add('hidden');
         beginShared(view);
     } catch (error) {
         music.play('error');
-        dexStatus(error.status === 404 ? 'その合言葉の図鑑は見つかりません（1年だれも答えないと消えます）' : `開けませんでした：${error.message}`);
-    }
-}
-
-async function createDex({ withImport = false } = {}) {
-    if (!dexName()) {
-        dexStatus('名前を入れてください（答えたマスに出ます）');
-        $('dex-name').focus();
-        return null;
-    }
-    music.play('select');
-    dexStatus('作っています…');
-    try {
-        const created = await dexApi.create();
-        saveImportKey(created.code, created.key);
-        save('dexRecent', rememberCode(load('dexRecent', []), created.code, { at: Date.now(), count: 0 }));
-        dexStatus('');
-        if (!withImport) {
-            $('dex-modal').classList.add('hidden');
-            await openDex(created.code);
-        }
-        return created.code;
-    } catch (error) {
-        music.play('error');
-        dexStatus(`作れませんでした：${error.message}`);
-        return null;
+        dexStatus(`開けませんでした：${error.message}`);
     }
 }
 
@@ -611,13 +505,12 @@ function beginShared(view) {
     const table = new Map();
     mergeEntries(table, view.entries);
     shared = {
-        code: view.code, createdAt: view.createdAt, table, since: view.updatedAt, importOpen: view.importOpen,
+        createdAt: view.createdAt, table, since: view.updatedAt,
         errors: 0, lastChangeAt: Date.now(), timer: null, finished: false, sending: false
     };
     game = stateFromEntries([...table.values()], view.createdAt);
     commands = [];
-    showDex(`図鑑 ${formatCode(view.code)}`, { title: `共有図鑑 ${formatCode(view.code)}`, small: true });
-    rememberDex(view.code);
+    showDex('共有図鑑');
     if (isComplete(game)) {
         shared.finished = true;
         finish();
@@ -638,7 +531,6 @@ function addEntries(entries) {
     game = stateFromEntries([...shared.table.values()], shared.createdAt);
     if (hinted !== null && shared.table.has(hinted)) hinted = null;
     applyState();
-    rememberDex(shared.code);
     if (isComplete(game) && !shared.finished) {
         shared.finished = true;
         finish();
@@ -657,11 +549,10 @@ async function pollShared() {
     const target = shared;
     if (!target) return;
     try {
-        const view = await dexApi.get(target.code, target.since);
+        const view = await dexApi.get(target.since);
         if (shared !== target) return;
         target.errors = 0;
         target.since = view.updatedAt;
-        target.importOpen = view.importOpen;
         const added = addEntries(view.entries);
         if (added.length > 0) {
             target.lastChangeAt = Date.now();
@@ -671,13 +562,9 @@ async function pollShared() {
                 music.play('notify');
             }
         }
-    } catch (error) {
+    } catch {
         if (shared !== target) return;
         target.errors += 1;
-        if (error.status === 404) {
-            setMessage('ng', 'この図鑑は見つからなくなりました');
-            return;
-        }
     }
     schedulePoll();
 }
@@ -700,7 +587,7 @@ async function answerShared(no) {
     target.sending = true;
     setMessage('info', '送っています…');
     try {
-        const result = await dexApi.answer(target.code, no, name);
+        const result = await dexApi.answer(no, name);
         if (shared !== target) return;
         els.input.value = '';
         addEntries([result.entry]);
@@ -738,136 +625,10 @@ function setupShared() {
     });
     $('dex-open-form').addEventListener('submit', event => {
         event.preventDefault();
-        openDex($('dex-code').value);
+        openDex();
     });
-    $('dex-create').addEventListener('click', () => createDex());
-    $('dex-create-import').addEventListener('click', () => {
-        if (!dexName()) {
-            dexStatus('名前を入れてください（答えたマスに出ます）');
-            return;
-        }
-        $('dex-modal').classList.add('hidden');
-        openImport({ shared: 'new' });
-    });
-    $('copy-dex').addEventListener('click', async () => {
-        if (!shared) return;
-        const url = new URL(location.href);
-        url.search = `?dex=${shared.code}`;
-        url.hash = '';
-        const text = `ポケモンいえるかな の共有図鑑\n合言葉 ${formatCode(shared.code)}\n${url}`;
-        try {
-            await navigator.clipboard.writeText(text);
-            $('history-share').textContent = 'コピーしました';
-        } catch {
-            $('history-share').textContent = text;
-        }
-    });
-    $('open-import-shared').addEventListener('click', () => {
-        $('history-modal').classList.add('hidden');
-        openImport({ shared: shared.code });
-    });
-    // 招待のリンク（?dex=合言葉）で開いたら、共有図鑑のダイアログに合言葉を入れて出す
-    const invited = normalizeCode(new URLSearchParams(location.search).get('dex'));
-    if (invited && dexApi) openDexModal(invited);
-}
-
-// ---- 旧データの取り込み（ダイアログ。ひとり用と共有図鑑） ----
-// target：null（ひとり用）・{ shared: 'new' }（新しい共有図鑑を作って取り込む）・{ shared: 合言葉 }（作った図鑑へ）
-
-let importTarget = null;
-let importing = false;
-
-function importProgress(state) {
-    const bar = $('import-progress');
-    bar.hidden = !state;
-    if (state) {
-        bar.max = Math.max(1, state.total);
-        bar.value = state.sent;
-        $('import-result').textContent = `取り込み中… ${state.sent} / ${state.total}件`;
-    }
-}
-
-function openImport(target = null) {
-    music.play('select');
-    importTarget = target;
-    if (!importing) {
-        $('import-result').textContent = '';
-        importProgress(null);
-    }
-    $('import-lead').textContent = target
-        ? '旧版（スプレッドシート版）の「みんなの部屋」の図鑑を、共有図鑑に移します。回答者名は旧版のまま図鑑と履歴に出ます。取り込めるのは、図鑑を作った端末から、ふつうの答えが入る前だけです。JSON のファイルを選ぶか、中身を貼り付けてください。'
-        : '旧版（スプレッドシート版）の図鑑のデータを、全世代の図鑑に合流させます。JSON のファイルを選ぶか、中身を貼り付けてください。';
-    $('import-modal').classList.remove('hidden');
-}
-
-async function runSharedImport(text) {
-    let parsed;
-    try {
-        parsed = parseOldData(text);
-    } catch (error) {
-        return { ok: false, text: `読めませんでした：${error.message}` };
-    }
-    if (parsed.answers.length === 0) return { ok: false, text: '取り込める回答がありません。' };
-    let code = importTarget.shared;
-    if (code === 'new') {
-        code = await createDex({ withImport: true });
-        if (!code) return { ok: false, text: `図鑑を作れませんでした。${$('dex-status').textContent}` };
-        importTarget = { shared: code }; // 途中で止まったら、同じ図鑑にもう一度取り込めば残りが入る
-    }
-    const key = importKeyOf(code);
-    if (!key) return { ok: false, text: 'この図鑑を作った端末ではないので、取り込めません。' };
-    try {
-        const counts = await importToDex(dexApi, code, key, parsed.answers, { onProgress: importProgress });
-        importProgress(null);
-        const duplicate = parsed.duplicate + counts.already;
-        const bad = parsed.invalid + counts.invalid;
-        const view = await dexApi.get(code);
-        beginShared(view);
-        return { ok: true, text: `共有図鑑 ${formatCode(code)} に ${counts.added}匹を取り込みました（重複 ${duplicate}・不正 ${bad}）` };
-    } catch (error) {
-        importProgress(null);
-        return { ok: false, text: `取り込みが止まりました：${error.message}\n（共有図鑑 ${formatCode(code)}。もう一度取り込むと、残りが入ります）` };
-    }
-}
-
-function setupImport() {
-    const modal = $('import-modal');
-    const result = $('import-result');
-    const close = () => modal.classList.add('hidden');
-    $('open-import').addEventListener('click', () => openImport(null));
-    $('close-import').addEventListener('click', () => {
-        music.play('cancel');
-        close();
-    });
-    modal.addEventListener('click', event => {
-        if (event.target === modal) close();
-    });
-    $('import-file').addEventListener('change', async event => {
-        const file = event.target.files?.[0];
-        if (file) $('import-text').value = await file.text();
-    });
-    $('import-run').addEventListener('click', async () => {
-        const text = $('import-text').value.trim();
-        if (!text) {
-            result.textContent = 'JSON を選ぶか、貼り付けてください。';
-            return;
-        }
-        if (importing) return;
-        importing = true;
-        $('import-run').disabled = true;
-        const outcome = importTarget ? await runSharedImport(text) : runImport(text);
-        importing = false;
-        $('import-run').disabled = false;
-        if (outcome.ok) {
-            music.play('gain');
-            $('import-text').value = '';
-            close();
-            setMessage('ok', outcome.text);
-        } else {
-            music.play('error');
-            result.textContent = outcome.text;
-        }
-    });
+    remove('dexRecent');
+    remove('dexKeys');
 }
 
 // ---- ダイアログ ----
@@ -902,7 +663,6 @@ window.__app = {
     get game() { return game; },
     get shared() { return shared; },
     get commands() { return commands; },
-    importOld: runImport,
     openDex,
     config,
     answer(no) {
@@ -920,7 +680,6 @@ window.__app = {
 
 setupTitle();
 setupShared();
-setupImport();
 setupModal('info-modal', 'close-info', 'open-help-title', 'open-help-game');
 renderHelpPictures(document.getElementById('info-modal'));
 setupModal('history-modal', 'close-history', 'open-history');

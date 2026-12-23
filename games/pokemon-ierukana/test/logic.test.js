@@ -2,8 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { POKEDEX } from '../public/js/pokedex.js';
 import { buildNameIndex, normalizeName } from '../public/js/normalize.js';
 import { GENS, GEN_INFO, TYPE_COLORS } from '../public/js/gen-info.js';
-import { applyCommand, createGame, genProgress, historyOf, isComplete, judge, mergeAnswers, pokemonOf, progress, replay, targetsOf } from '../public/js/logic.js';
-import { parseOldData, serializeAnswers } from '../public/js/old-data.js';
+import { applyCommand, createGame, genProgress, historyOf, isComplete, judge, pokemonOf, progress, replay, targetsOf } from '../public/js/logic.js';
 
 const answer = (state, no, ts = 1000 + no) => applyCommand(state, { type: 'answer', no, ts }).state;
 
@@ -143,46 +142,12 @@ describe('記録からの再現', () => {
     });
 });
 
-describe('旧データの取り込み', () => {
-    const old = {
-        ok: true,
-        room: '0000',
-        answers: [
-            { no: 25, player: 'あお', ts: '2026-08-30T00:00:00.000Z' },
-            { no: 1, player: 'みどり', ts: '2026-08-29T00:00:00.000Z' },
-            { no: 25, player: 'みどり', ts: '2026-08-31T00:00:00.000Z' },
-            { no: 9999, player: 'あお', ts: '2026-08-29T00:00:00.000Z' },
-            { no: 152, player: 'あお', ts: 'bad' }
-        ]
-    };
-
-    it('旧データを、時刻の順の新しい形に直し、重複は先に答えたほうを残す', () => {
-        const { answers, invalid, duplicate } = parseOldData(old);
-        expect(answers.map(a => [a.no, a.player])).toEqual([[1, 'みどり'], [25, 'あお']]);
-        expect(typeof answers[0].ts).toBe('number');
-        expect([invalid, duplicate]).toEqual([2, 1]);
-    });
-
-    it('文字列の JSON も、answers の配列だけも、書き出した形も読める', () => {
-        const { answers } = parseOldData(JSON.stringify(old));
-        expect(parseOldData(old.answers).answers).toEqual(answers);
-        expect(parseOldData(serializeAnswers(answers)).answers).toEqual(answers);
-        expect(() => parseOldData('{"x":1}')).toThrow();
-        expect(() => parseOldData('not json')).toThrow();
-    });
-
-    it('図鑑に合流させる：先着勝ちで、すでに答えた番号と範囲の外は無視する', () => {
-        const base = answer(createGame({ mode: 'gen', gen: 1, startedAt: 0 }), 1);
-        const incoming = [{ no: 1, player: 'みどり', ts: 1 }, { no: 25, player: 'あお', ts: 2 }, { no: 152, player: 'あお', ts: 3 }];
-        const merged = mergeAnswers(base, incoming);
-        expect([merged.added, merged.already, merged.outOfRange]).toEqual([1, 1, 1]);
-        expect(merged.state.answers).toEqual([{ no: 1, ts: 1001 }, { no: 25, ts: 2, player: 'あお' }]);
-    });
-
-    it('合流の記録から、同じ局面を作り直せる', () => {
+describe('回答者名つきの操作の記録（前の版で取り込んだ保存済みのゲーム）', () => {
+    it('player つきの操作も、そのまま再現できる（取り込みの機能はなくなっても、保存済みのゲームは開ける）', () => {
         const config = { mode: 'all', startedAt: 5 };
-        const { answers } = parseOldData(old);
-        const merged = mergeAnswers(createGame(config), answers);
-        expect(replay(config, merged.commands)).toEqual(merged.state);
+        const commands = [{ type: 'answer', no: 1, ts: 1, player: 'みどり' }, { type: 'answer', no: 25, ts: 2 }];
+        const state = replay(config, commands);
+        expect(state.answers).toEqual([{ no: 1, ts: 1, player: 'みどり' }, { no: 25, ts: 2 }]);
+        expect(replay(JSON.parse(JSON.stringify(config)), JSON.parse(JSON.stringify(commands)))).toEqual(state);
     });
 });
