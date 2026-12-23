@@ -54,7 +54,7 @@ export default level.remember({
     // 保存するのは記録だけ。読み込むたびに記録から再現する
     persist: (game) => ({
         players: game.players.map(({ name, isCPU }) => ({ name, isCPU })),
-        options: { seed: game.seed, mode: game.mode },
+        options: { seed: game.seed, mode: game.mode, rules: game.rules },
         commands: game.commands,
         ...(game.isRealtimeSetup() ? { cpuDueAt: game.cpuDueAt ?? {} } : {})
     }),
@@ -96,6 +96,8 @@ export default level.remember({
         if (reason !== 'left' || ctx.game.phase === 'end' || ctx.game.players[seat].proxy) return ctx.ignore();
         const { game } = ctx;
         game.applyCommand(seat, { type: 'proxy' });
+        // 持ちかけていた交渉は取り下げる（記録を再現できるように、操作として残す）
+        if (game.trade?.from === seat) game.applyCommand(seat, { type: 'cancelTrade' });
         if (game.isRealtimeSetup()) {
             game.cpuDueAt = { ...game.cpuDueAt, [seat]: undefined };
             armSetupCpu(game, ctx.now());
@@ -104,6 +106,8 @@ export default level.remember({
 
     // リアルタイムモードの初期配置で、CPU が次に置く時刻（置く CPU がいなければ null）
     deadline: (game) => {
+        // 抜けた人の交渉が残ったまま止まっていた部屋は、届いたメッセージで CPU を動かし直す
+        if (game.trade && game.players[game.trade.from].proxy && isCpuTurn(game)) return 0;
         const seats = setupCpuSeats(game);
         return seats.length ? Math.min(...seats.map(seat => game.cpuDueAt?.[seat] ?? 0)) : null;
     },

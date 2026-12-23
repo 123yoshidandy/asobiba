@@ -54,6 +54,9 @@ const MAX_LOGS = 200;
 const MAX_EVENTS = 40; // 演出のために持つ、最近のイベントの数
 const CPU_SEVEN_REROLLS = 1; // CPU が7を出したら振り直す回数（7で手札を捨てたり奪われたりするのは、CPU のせいだと不快なため）
 export const MODES = ['classic', 'realtime']; // 通常 / リアルタイム
+// 記録の再現の結果が変わる直しは、版を上げて、新しい対局だけに効かせる（版のない保存・部屋は 1）
+// 2：リアルタイムモードは、片付ける処理（街道建設の道・盗賊）が残っている間は、次の巡に進まない
+export const RULES_VERSION = 2;
 
 export const emptyCards = () => Object.fromEntries(RESOURCES.map(r => [r, 0]));
 export const countCards = (cards) => RESOURCES.reduce((sum, r) => sum + (cards[r] ?? 0), 0);
@@ -78,11 +81,12 @@ export function parseCards(value) {
 
 export default class Game {
     // players: [{ name, isCPU }]
-    constructor(players, { seed = createSeed(), mode = 'classic' } = {}) {
+    constructor(players, { seed = createSeed(), mode = 'classic', rules = RULES_VERSION } = {}) {
         if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) {
             throw new Error(`${MIN_PLAYERS}〜${MAX_PLAYERS}人で遊んでください`);
         }
         this.seed = seed;
+        this.rules = rules;
         this.mode = MODES.includes(mode) ? mode : 'classic';
         this.random = createRandom(seed);
         // proxy: 部屋を出た人の代わりに CPU が打っている
@@ -176,7 +180,11 @@ export default class Game {
         // リアルタイムモードの初期配置のあとは、全員が同時に動く（同じ場所は先に届いた操作が通る）
         if (this.isRealtimePlay()) {
             const accepted = this.applyTurnCommand(player, command);
-            if (accepted) this.checkWinAll(player);
+            if (accepted) {
+                this.checkWinAll(player);
+                // 完了したあとに使ったカードの処理が片付いたら、次の巡に進む
+                if (this.rules >= 2 && type !== 'endTurn') this.advanceRound();
+            }
             return accepted;
         }
         // リアルタイムモードの初期配置も、順番を待たずに置く（同じ場所は先に届いた操作が通る）
@@ -260,6 +268,7 @@ export default class Game {
             if (pending.remaining === 0 || player.pieces.road === 0 || this.roadSpots(player.id).length === 0) this.clearPending(player.id);
         }
         this.log(`${player.name}が${PIECE_NAMES[piece]}を${free ? '無料で' : ''}建てました`);
+        this.dropBlockedRoadBuilding();
         return true;
     }
 
@@ -957,8 +966,25 @@ export default class Game {
         if (blocked) return this.reject(blocked);
         if (this.done[player.id]) return this.reject('この巡はもう完了しています。全員が完了するのを待ってください');
         this.done[player.id] = true;
-        if (this.done.every(Boolean)) this.startRound();
+        this.advanceRound();
         return true;
+    }
+
+    // 全員が完了していたら次の巡へ（版 2 からは、片付ける処理が残っている人がいれば待つ）
+    advanceRound() {
+        if (!this.isRealtimePlay() || !this.done.every(Boolean)) return;
+        if (this.rules >= 2 && this.queues.some(queue => queue.length > 0)) return;
+        this.startRound();
+    }
+
+    // ほかの人が道や開拓地を置いて、街道建設の道を置ける場所がなくなった人は、残りを取りやめる（そうしないと完了できない）
+    dropBlockedRoadBuilding() {
+        if (!this.isRealtimePlay()) return;
+        this.players.forEach(p => {
+            if (this.queues[p.id][0]?.type !== 'roadBuilding' || this.roadSpots(p.id).length > 0) return;
+            this.queues[p.id].shift();
+            this.log(`${p.name}は道を置ける場所がなくなったので、街道建設の残りを取りやめました`);
+        });
     }
 
     // 資源を銀行に払う（sign = -1 で銀行からもらう）
@@ -987,7 +1013,7 @@ export default class Game {
 
     // 参加者・オプション・操作の記録からゲームを再現する
     static replay(players, options, commands) {
-        const game = new Game(players, options);
+        const game = new Game(players, { ...options, rules: options.rules ?? 1 });
         commands.forEach(({ playerId, ...command }, index) => {
             if (!game.applyCommand(playerId, command)) {
                 throw new Error(`操作 ${index} を再現できませんでした: ${game.lastError}`);

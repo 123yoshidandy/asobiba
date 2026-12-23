@@ -50,7 +50,7 @@ export default class LocalGameController {
     // 終わったゲームは消し、途中なら保存する
     save() {
         const players = this.game.players.map(({ name, isCPU }) => ({ name, isCPU }));
-        const options = { seed: this.game.seed, mode: this.game.mode };
+        const options = { seed: this.game.seed, mode: this.game.mode, rules: this.game.rules };
         saveSlot.save(this.game, { players, options, commands: this.game.commands });
     }
 
