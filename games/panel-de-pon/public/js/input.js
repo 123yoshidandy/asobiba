@@ -76,7 +76,7 @@ function onFieldPointerUp(ev) {
 function onOutsidePointerDown(ev) {
     if (!isPrimary(ev) || raisePointerId !== null) return;
     // フィールド上や、ボタン・タイトル画面・遊び方の画面などの操作は対象外
-    if (ev.target === canvas || ev.target.closest?.('button, input, label, #screen-title, #online-screen, #help-screen, .play-menu')) return;
+    if (ev.target === canvas || ev.target.closest?.('button, input, label, #screen-title, #online-screen, #help-screen, .play-menu, .net-notice')) return;
     if (performance.now() - lastTapTime < DOUBLE_TAP_MS) {
         lastTapTime = -Infinity;
         state.flatten = true;

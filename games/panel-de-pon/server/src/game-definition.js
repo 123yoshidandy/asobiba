@@ -6,6 +6,8 @@
  * 中継は保存しない（readOnly）。負けは端末が申告する。通算の勝ち数は対戦をまたいで残す（carryOver）
  */
 
+import { canAbort } from '../../public/js/online-rules.js';
+
 export const RELAY_KINDS = ['attack', 'snapshot'];
 export const MAX_RELAY_LENGTH = 4096; // 中継するデータの大きさの上限（JSON の文字数）
 
@@ -47,8 +49,9 @@ export default {
             endMatch();
         },
 
-        // 対戦をやめる（相手の接続が切れたままのときなど）。勝ち負けはつけない
-        abort({ endMatch }) {
+        // 対戦をやめる。勝ち負けはつけない。相手の接続がしばらく切れたままのときだけ（つながっている相手には使えない）
+        abort({ players, seat, now, reject, endMatch }) {
+            if (!canAbort(players, seat, now())) reject('相手がつながっている間は、対戦をやめられません');
             endMatch();
         }
     },

@@ -778,3 +778,9 @@ export function updateGame(input) {
     gameState.counter++;
     return false;
 }
+
+// 次のせり上がりで終わりになる列（上の2段に、止まっているものがある）
+export function dangerColumns(state = gameState) {
+    const stays = (item) => Boolean(item) && !(item.kind === 'garbage' && item.falling) && item.phase !== FALL;
+    return Array.from({ length: WIDTH }, (_, x) => x).filter(x => stays(state.grid[0][x]) || stays(state.grid[1][x]));
+}
