@@ -298,7 +298,7 @@ export default class UI {
         const raw = this.freeSave();
         if (!raw) return;
         save('save', null);
-        if (!raw.commands.length) return;
+        if (raw.recorded || (!raw.commands.length && !raw.moved)) return;
         recordGame(this.stats, { won: false });
         save('stats', this.stats);
         recordResult({ game: GAME, id: `${GAME}-${raw.seed}`, outcome: 'loss' });
@@ -329,7 +329,7 @@ export default class UI {
         const raw = this.freeSave();
         if (!raw) return this.refreshTitle();
         this.showGame();
-        this.begin({ mode: 'free', seed: raw.seed, solvable: raw.solvable !== false, elapsed: Number(raw.elapsed) || 0, hints: Number(raw.hints) || 0 }, raw.commands, false);
+        this.begin({ mode: 'free', seed: raw.seed, solvable: raw.solvable !== false, elapsed: Number(raw.elapsed) || 0, hints: Number(raw.hints) || 0, recorded: raw.recorded === true, moved: raw.moved === true }, raw.commands, false);
     }
 
     async startDaily() {
@@ -453,7 +453,7 @@ export default class UI {
             s.elapsed = this.elapsedNow();
             this.timerSince = performance.now();
         }
-        const entry = { seed: s.seed, commands: this.game.commands, elapsed: Math.round(s.elapsed), hints: s.hints };
+        const entry = { seed: s.seed, commands: this.game.commands, elapsed: Math.round(s.elapsed), hints: s.hints, ...(s.recorded && { recorded: true }), ...(s.moved && { moved: true }) };
         if (s.mode === 'daily') save('daily', withDailyEntry(s.dailyKey, entry));
         else save('save', { ...entry, solvable: s.solvable });
     }
@@ -529,9 +529,11 @@ export default class UI {
         this.closeDialogs();
         if (s.done) {
             // 上がったあとのやり直しは、記録に入れない新しい回として始める
-            this.begin({ ...s, mode: 'free', elapsed: 0, hints: 0 }, [], true);
+            this.begin({ ...s, mode: 'free', elapsed: 0, hints: 0, recorded: true }, [], true);
             return;
         }
+        // 結果が付く前のやり直しは、同じ1回の続き（手を動かしていれば、やめたときに負けに数える）
+        if (this.game.commands.length) s.moved = true;
         this.begin(s, [], true);
     }
 
@@ -622,7 +624,9 @@ export default class UI {
         const { score, bestStreak } = this.game;
         const ms = Math.round(s.elapsed);
         let best = {};
-        if (s.mode === 'daily') {
+        // 結果が付いたあとのやり直しは、記録に入れない
+        if (s.recorded) save('save', null);
+        else if (s.mode === 'daily') {
             recordDaily(this.stats, s.dailyKey, { score, ms });
             save('daily', withDailyEntry(s.dailyKey, { seed: s.seed, done: { score, ms, hints: s.hints, streak: bestStreak } }));
             recordResult({ game: GAME, id: dailyResultId(s.dailyKey), outcome: 'win' });
