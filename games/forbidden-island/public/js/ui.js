@@ -253,6 +253,7 @@ export default class UI {
         $('pick-cancel').addEventListener('click', () => {
             music.play('cancel');
             this.setPick(null);
+            this.askDiscard();
         });
         $('pick-done').addEventListener('click', () => this.pick?.onDone?.());
         $('island').addEventListener('click', event => {
@@ -270,7 +271,7 @@ export default class UI {
         });
         $('step-btn').addEventListener('click', () => this.sendStep());
         $('overlay').addEventListener('click', event => {
-            if (event.target === $('overlay') && this.sheetKind !== 'discard') this.closeSheet();
+            if (event.target === $('overlay') && this.sheetKind !== 'discard') this.cancelSheet();
         });
         $('sheet').addEventListener('click', event => {
             const item = event.target.closest('[data-i]');
@@ -309,9 +310,7 @@ export default class UI {
         if (this.flash.size) Motion.hold(800);
         this.playUpdateSound(prev);
         // 割り込み（捨てる・泳ぐ）
-        const discarder = v.phase === 'discard' ? v.actors.find(s => this.can(s)) : undefined;
-        if (discarder !== undefined) this.openDiscard(discarder);
-        else if (this.sheetKind === 'discard') this.closeSheet();
+        if (!this.askDiscard() && this.sheetKind === 'discard') this.closeSheet();
         if (v.phase === 'swim' && this.can(v.actors[0]) && this.pick?.kind !== 'swim') this.startSwim(v.actors[0]);
         if (v.result && !this.resultShown) {
             this.resultShown = true;
@@ -622,6 +621,21 @@ export default class UI {
         this.openSheet({ title: 'ヘリで脱出', html: `<p class="sheet-text">${SPECIALS.heli.text}</p>`, items, close: 'やめる' });
     }
 
+    // 手札を捨てる段階なら、捨てるシートを出す。返り値：出したか
+    askDiscard() {
+        const v = this.view;
+        const discarder = v?.phase === 'discard' ? v.actors.find(s => this.can(s)) : undefined;
+        if (discarder === undefined) return false;
+        this.openDiscard(discarder);
+        return true;
+    }
+
+    // 取りやめて閉じる。捨てる途中で特別なカードを選んでやめたときは、捨てるシートに戻す（戻さないと、進める手段がなくなる）
+    cancelSheet() {
+        this.closeSheet();
+        this.askDiscard();
+    }
+
     openDiscard(seat) {
         const v = this.view;
         const p = v.players[seat];
@@ -746,7 +760,7 @@ export default class UI {
             it.run();
         });
         $('sheet-buttons').innerHTML = close ? `<button type="button" class="btn secondary" data-i="${items.length}">${close}</button>` : '';
-        if (close) this.sheetHandlers.push(() => this.closeSheet());
+        if (close) this.sheetHandlers.push(() => this.cancelSheet());
         $('sheet').classList.toggle('wide', wide);
         $('overlay').hidden = false;
         $('sheet-body').scrollTop = 0;
