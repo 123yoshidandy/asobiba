@@ -415,3 +415,6 @@ dialog.sheet::backdrop { background: rgba(6, 9, 14, .6); }
 
 /* 結果の見出し：勝った人の名前が長いときは、省略記号で縮める */
 #result-title { min-width: 0; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+
+/* もう一度押すと宣言する数字 */
+.numpad .num.armed { background: var(--accent); color: var(--accent-fg); outline: 3px solid var(--fg); outline-offset: -3px; }
