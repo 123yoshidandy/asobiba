@@ -39,6 +39,7 @@ export function createGameView(game, viewer) {
         comms: game.comms.map(c => (c ? { card: c.card, position: c.hidden ? null : c.position, played: c.played } : null)),
         trick: { leader: game.trick.leader, plays: [...game.trick.plays] },
         lastTrick: game.lastTrick ?? null,
+        exchanged: game.swaps?.[viewer] ? { ...game.swaps[viewer] } : null, // 自分の分だけ
         silenced: game.silenced,
         chosen: game.chosen,
         roles: game.roles,

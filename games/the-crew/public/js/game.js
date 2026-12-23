@@ -16,7 +16,7 @@
  *   トリック { type: 'play', card }
  */
 
-import { ALL_CARDS, TASK_CARDS, MISSIONS, ROCKET, parseCard, handoverAllowed } from './missions.js';
+import { ALL_CARDS, TASK_CARDS, MISSIONS, ROCKET, parseCard, handoverAllowed, SUIT_NAMES } from './missions.js';
 import { createRandom, createSeed, shuffle } from './random.js';
 
 export const JARVIS = 'JARVIS';
@@ -77,6 +77,7 @@ export default class Game {
         this.specialState = { ones: 0, rockets: [] };
         this.distressUsed = false;
         this.passing = null;     // 遭難信号で渡すカード { direction, cards: [] }
+        this.swaps = {};         // 入れ替わったカード（席ごとに { out, in }。本人だけに見せ、次に出したら消す）
         this.phase = 'prep';
         this.step = null;
         this.result = null;
@@ -114,6 +115,7 @@ export default class Game {
         g.step = this.step && { ...this.step };
         g.answers = [...this.answers];
         g.passing = this.passing && { direction: this.passing.direction, cards: { ...this.passing.cards } };
+        g.swaps = { ...this.swaps };
         g.commands = [];
         g.logs = [];
         return g;
@@ -413,6 +415,7 @@ export default class Game {
             const moves = order.map((from, i) => ({ from, to: order[(i + (this.passing.direction === 1 ? 1 : order.length - 1)) % order.length], card: this.passing.cards[from] }));
             for (const m of moves) this.hands[m.from] = this.hands[m.from].filter(c => c !== m.card);
             for (const m of moves) this.hands[m.to].push(m.card);
+            for (const m of moves) this.swaps[m.from] = { out: m.card, in: moves.find(x => x.to === m.from).card };
             for (const hand of this.hands) hand.sort(cardOrder);
             this.passing = null;
             this.logs.push('カードを渡した');
@@ -461,6 +464,7 @@ export default class Game {
         }
         const comm = this.comms[playSeat];
         if (comm && comm.card === card) comm.played = true;
+        delete this.swaps[playSeat];
         this.trick.plays.push({ seat: playSeat, card });
         this.record(seat, { type: 'play', card }, null, { type: 'play', seat: playSeat, card });
         if (this.trick.plays.length === this.n) this.finishTrick();
@@ -476,7 +480,8 @@ export default class Game {
         this.history.push({ number: this.trickNumber, leader: this.trick.leader, plays: [...plays], winner });
         this.lastTrick = this.history[this.history.length - 1];
         const name = this.players[winner].name;
-        this.logs.push(`${this.trickNumber}トリック目：${name}が取った`);
+        const cardsText = plays.map(p => `${this.players[p.seat].name} ${cardText(p.card)}`).join('・');
+        this.logs.push(`${this.trickNumber}トリック目：${name}が取った（${cardsText}）`);
         // JARVIS の表のカードが出たら、下のカードを表にする
         if (this.jarvisPiles) {
             for (const pile of this.jarvisPiles) {
@@ -502,7 +507,7 @@ export default class Game {
         for (const { card } of plays) {
             const task = this.tasks.find(t => t.card === card);
             if (!task) continue;
-            if (task.owner !== winner) return `${this.players[winner].name}が、ほかの人の課題のカードを取った`;
+            if (task.owner !== winner) return `${this.players[winner].name}が、${this.players[task.owner].name}の課題（${cardText(task.card)}）を取った`;
             group.push(task);
         }
         if (group.length === 0) return null;
@@ -514,19 +519,19 @@ export default class Game {
             if (!token) continue;
             if (/^\d$/.test(token)) {
                 const k = Number(token);
-                if (k <= before || k > after) return `${token}の課題を${k}番目に果たせなかった`;
+                if (k <= before || k > after) return `${token}の課題（${cardText(task.card)}）を${k}番目に果たせなかった`;
             } else if (token === 'omega') {
-                if (pendingAfter.length > 0) return 'Ω の課題を最後に果たせなかった';
-                if (this.mission.special?.kind === 'omegaLastTrick' && this.trickNumber < this.totalTricks) return 'Ω の課題を最後のトリックで果たせなかった';
+                if (pendingAfter.length > 0) return `Ω の課題（${cardText(task.card)}）を最後に果たせなかった`;
+                if (this.mission.special?.kind === 'omegaLastTrick' && this.trickNumber < this.totalTricks) return `Ω の課題（${cardText(task.card)}）を最後のトリックで果たせなかった`;
             } else {
                 const rank = ARROW_RANK[token];
                 const lowerPending = pendingAfter.some(t => ARROW_RANK[t.token] && ARROW_RANK[t.token] < rank);
-                if (lowerPending) return '矢印の順番を守れなかった';
+                if (lowerPending) return `矢印の順番を守れなかった（${cardText(task.card)}）`;
             }
         }
         // まだ果たしていない数字のトークンの番号を越えた
         for (const task of pendingAfter) {
-            if (task.token && /^\d$/.test(task.token) && Number(task.token) <= after) return `${task.token}の課題を${task.token}番目に果たせなかった`;
+            if (task.token && /^\d$/.test(task.token) && Number(task.token) <= after) return `${task.token}の課題（${cardText(task.card)}）を${task.token}番目に果たせなかった`;
         }
         group.forEach((task, i) => {
             task.done = true;
@@ -633,6 +638,7 @@ export default class Game {
         });
         for (const t of taken) this.hands[t.from] = this.hands[t.from].filter(c => c !== t.card);
         for (const t of taken) this.hands[t.seat].push(t.card);
+        for (const t of taken) this.swaps[t.seat] = { out: taken.find(x => x.from === t.seat).card, in: t.card };
         for (const hand of this.hands) hand.sort(cardOrder);
         for (const [seat, comm] of this.comms.entries()) {
             if (comm && !comm.played && !this.hands[seat].includes(comm.card)) comm.played = true;
@@ -664,6 +670,11 @@ export function cardOrder(a, b) {
     const x = parseCard(a);
     const y = parseCard(b);
     return SUIT_ORDER[x.suit] - SUIT_ORDER[y.suit] || x.rank - y.rank;
+}
+
+export function cardText(card) {
+    const { suit, rank } = parseCard(card);
+    return `${SUIT_NAMES[suit]}${rank}`;
 }
 
 export function answerText(value) {

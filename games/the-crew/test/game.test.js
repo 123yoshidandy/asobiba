@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import Game, { trickWinner, commPosition } from '../public/js/game.js';
 import { createGameView } from '../public/js/game-view.js';
+import { legalCommands } from '../public/js/cpu.js';
 import { MISSIONS, ALL_CARDS, handoverAllowed } from '../public/js/missions.js';
 
 const people = n => Array.from({ length: n }, (_, i) => ({ name: `P${i}`, isCPU: false }));
@@ -340,5 +341,30 @@ describe('ミッションのデータ', () => {
         expect(Object.keys(MISSIONS)).toHaveLength(50);
         for (const m of Object.values(MISSIONS)) expect(m.tokens.length).toBeLessThanOrEqual(m.tasks);
         expect(ALL_CARDS).toHaveLength(40);
+    });
+});
+
+describe('入れ替わったカード', () => {
+    it('遭難信号で渡したカードと受け取ったカードは、本人のビューだけに出て、出したら消える', () => {
+        const game = new Game([{ name: 'A' }, { name: 'B' }, { name: 'C' }, { name: 'D' }], { seed: 1, mission: 1 });
+        for (let i = 0; i < 20 && game.phase === 'prep'; i++) {
+            const seat = game.current;
+            expect(game.applyCommand(seat, legalCommands(game, seat)[0])).toBe(true);
+        }
+        expect(game.applyCommand(0, { type: 'distress', direction: 1 })).toBe(true);
+        while (game.passing) {
+            const seat = game.current;
+            expect(game.applyCommand(seat, legalCommands(game, seat)[0])).toBe(true);
+        }
+        const mine = createGameView(game, 0).exchanged;
+        expect(createGameView(game, 0).hand).toContain(mine.in);
+        expect(createGameView(game, 0).hand).not.toContain(mine.out);
+        expect(createGameView(game, 1).exchanged).not.toEqual(mine);
+        expect(createGameView(game, null).exchanged).toBe(null);
+        while (game.swaps[0]) {
+            const seat = game.current;
+            expect(game.applyCommand(seat, legalCommands(game, seat)[0])).toBe(true);
+        }
+        expect(createGameView(game, 0).exchanged).toBe(null);
     });
 });

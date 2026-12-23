@@ -17,6 +17,7 @@ const TRICK_PAUSE_MS = 1400;          // トリックが終わったら、取っ
 // カードが動くときは、動き（場へ飛ぶ・取った人へ集まる）が終わってから数える。動きが間の代わりになるので短くする
 const MOTION_STEP_DELAY_MS = 600;
 const MOTION_TRICK_PAUSE_MS = 600;
+const DISTRESS_PAUSE_MS = 3000;       // CPU が最初のリードのときは、遭難信号と通信を選ぶ間を置く
 // 「続きから」の保存（キーは storage.js の接頭辞を付けた名前）。再生できない保存は load() が <キー>.broken へよける
 const saveSlot = createSaveSlot('thecrew.save', {
     validate: (saved) => Array.isArray(saved?.players) && Array.isArray(saved.commands),
@@ -92,7 +93,9 @@ export default class LocalGameController {
         this.cancelCpu = null;
         if (this.paused || !hasCpuWork(this.game)) return;
         const moving = Motion.enabled();
-        const delay = kind === 'trick' ? (moving ? MOTION_TRICK_PAUSE_MS : TRICK_PAUSE_MS) : (moving ? MOTION_STEP_DELAY_MS : CPU_STEP_DELAY_MS);
+        let delay = kind === 'trick' ? (moving ? MOTION_TRICK_PAUSE_MS : TRICK_PAUSE_MS) : (moving ? MOTION_STEP_DELAY_MS : CPU_STEP_DELAY_MS);
+        const { game } = this;
+        if (game.distressAvailable() && game.players[game.current]?.isCPU && !game.players[this.humanSeat]?.jarvis) delay = DISTRESS_PAUSE_MS;
         if (this.stallGuard.stopped(this.game)) return;
         this.cancelCpu = Motion.afterIdle(() => this.cpuStep(), delay);
     }
