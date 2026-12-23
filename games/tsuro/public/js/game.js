@@ -185,6 +185,8 @@ export default class Game {
         this.pushEvent({ type: 'play', seat, cell, tile, rot: rotation, moves: moves.map(m => ({ seat: m.seat, segs: m.segs, out: m.out })) });
         if (out.length) {
             this.log(`${p.name}がタイルを置き、${out.map(q => `${q.name}${q.out === 'edge' ? 'が盤の外へ' : 'がぶつかって'}`).join('、')}脱落`);
+        } else {
+            this.log(`${p.name}がタイルを置きました`);
         }
         this.afterElimination(out);
         if (this.checkEnd(out)) return true;
