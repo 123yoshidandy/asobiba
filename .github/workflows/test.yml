@@ -31,6 +31,9 @@ jobs:
       # ゲームをまたいだ確認と、標準の必須の項目、共通の部品の写し（lock を持つ全部品。一覧は check-games.mjs の COPIED_PARTS）
       - name: Check games
         run: node scripts/check-games.mjs
+      # 画面が読む view の項目が、そのゲームのビューにあるか（自分の席の項目の取り違えは失敗）
+      - name: Check view keys
+        run: node scripts/view-keys.mjs
       # 直下のスクリプトのテスト（一覧のページの検索・決まりの表・画面の検査の判定・テストを流すゲームの選び方）
       - name: Test scripts
         run: node --test "scripts/**/*.test.mjs"
