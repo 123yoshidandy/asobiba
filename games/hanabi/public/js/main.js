@@ -34,6 +34,7 @@ const app = {
     controller: null,
     view: null,
     selection: null, // { seat, order }
+    armed: null,     // 1回押して、まだ決めていない操作（'play' か 'discard'）
     hint: null,      // { at: 手数, command }
     cancelResult: null, // 結果を出す待ちの取り消し（再戦などで古い対戦の結果が出ないようにする）
     settings: { count: 3, variant: 'standard', ...storage.load('settings', {}) }
@@ -124,6 +125,7 @@ function beginGame(controller) {
     if (app.controller !== controller) app.controller?.stop();
     app.view = null;
     app.selection = null;
+    app.armed = null;
     app.hint = null;
     if ($('#result-dialog').open) $('#result-dialog').close();
     app.controller = controller;
@@ -175,7 +177,10 @@ function update() {
     const previous = app.view;
     const view = app.controller.getView();
     const moved = previous && view.commandCount === previous.commandCount + 1 ? view.lastMove : null;
-    if (previous && view.commandCount !== previous.commandCount) app.selection = null;
+    if (previous && view.commandCount !== previous.commandCount) {
+        app.selection = null;
+        app.armed = null;
+    }
     // 描画の前に、出した・捨てた札の位置を測る
     const from = moved && moved.type !== 'clue' && !reduced()
         ? document.querySelector(`.card[data-order="${moved.order}"]`)?.getBoundingClientRect() : null;
@@ -234,6 +239,7 @@ function showHint() {
         app.selection = { seat: view.viewer, order: command.order };
     }
     app.hint = { at: view.commandCount, command };
+    app.armed = null;
     render(view);
 }
 
@@ -328,8 +334,13 @@ function renderActions(view) {
     let html = '';
     if (myTurn(view) && sel) {
         if (sel.seat === view.viewer) {
-            html = `<button type="button" class="btn btn-primary" data-action="play">出す</button>
-                <button type="button" class="btn btn-secondary" data-action="discard"${view.clues >= MAX_CLUES ? ' disabled' : ''}>捨てる</button>`;
+            // 出す・捨てるは取り消せないので、1回目は選ぶだけ。同じボタンをもう一度押すと決まる
+            const button = (action, style, label, disabled = '') => {
+                const armed = app.armed === action;
+                return `<button type="button" class="btn ${style} own-btn${armed ? ' armed' : ''}" data-action="${action}" aria-pressed="${armed}"${disabled}>${armed ? `もう一度で${label}` : label}</button>`;
+            };
+            html = button('play', 'btn-primary', '出す')
+                + button('discard', 'btn-secondary', '捨てる', view.clues >= MAX_CLUES ? ' disabled' : '');
         } else {
             const target = view.players[sel.seat];
             const card = target.hand.find(c => c.order === sel.order);
@@ -434,8 +445,12 @@ function onPlayClick(event) {
     if (action === 'discards') return openDiscards();
     if (!myTurn(view)) return;
     const sel = app.selection;
-    if (action === 'play' && sel) return app.controller.send({ type: 'play', order: sel.order });
-    if (action === 'discard' && sel) return app.controller.send({ type: 'discard', order: sel.order });
+    if ((action === 'play' || action === 'discard') && sel) {
+        if (app.armed === action) return app.controller.send({ type: action, order: sel.order });
+        music.play('select');
+        app.armed = action;
+        return render(view);
+    }
     if ((action === 'clue-color' || action === 'clue-rank') && sel) {
         const card = view.players[sel.seat].hand.find(c => c.order === sel.order);
         const kind = action === 'clue-color' ? 'color' : 'rank';
@@ -449,6 +464,7 @@ function onPlayClick(event) {
         const same = sel && sel.seat === seat && sel.order === order;
         music.play(same ? 'cancel' : 'select');
         app.selection = same ? null : { seat, order };
+        app.armed = null;
         render(view);
     }
 }
