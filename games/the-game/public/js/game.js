@@ -41,6 +41,16 @@ export function jumpOf(pile, card) {
     return pile.dir === 'up' ? card - pile.top : pile.top - card;
 }
 
+// その手札で、あと needed 枚を続けて出せるか（自分の手札と山だけで調べる）
+export function canPlayMore(piles, hand, needed) {
+    if (needed <= 0) return true;
+    return hand.some((card, i) => piles.some((pile, index) => canPlace(pile, card) && canPlayMore(
+        piles.map((p, j) => (j === index ? { dir: p.dir, top: card } : p)),
+        hand.filter((_, j) => j !== i),
+        needed - 1
+    )));
+}
+
 export default class Game {
     // players: [{ name, isCPU, level }]、options: { seed }
     constructor(players, options = {}) {
