@@ -36,6 +36,29 @@ describe('CPU', () => {
         expect(cpuActor(game)).toBeNull();
     });
 
+    it('渡す枚数より少ない交渉は受けない。同じ相手からは、1手番に1回まで受ける', () => {
+        const game = new Game([{ name: '人', isCPU: true }, { name: 'CPU', isCPU: true }], { seed: 2 });
+        while (game.phase === 'setup') runCpuStep(game);
+        const seat = game.currentPlayerIndex;
+        const other = 1 - seat;
+        game.applyCommand(seat, { type: 'roll' });
+        game.pending = null;
+        const cards = (some) => ({ wood: 0, brick: 0, sheep: 0, wheat: 0, ore: 0, ...some });
+        const answer = (give, get) => {
+            expect(game.applyCommand(seat, { type: 'offerTrade', give, get }), game.lastError).toBe(true);
+            return chooseCommand(game, other).accept;
+        };
+        // 余っている資源でも、3枚出して1枚もらう交換はしない
+        game.players[seat].hand = cards({ brick: 1, ore: 6 });
+        game.players[other].hand = cards({ sheep: 3, wood: 2 });
+        expect(answer({ brick: 1 }, { sheep: 3 })).toBe(false);
+        // 3枚もらえるなら受ける。同じ手番の2回目は受けない
+        expect(answer({ ore: 3 }, { wood: 1 })).toBe(true);
+        game.applyCommand(other, { type: 'respondTrade', id: game.trade.id, accept: true });
+        expect(game.trade).toBeNull();
+        expect(answer({ ore: 3 }, { wood: 1 })).toBe(false);
+    });
+
     it('交渉には人間が先に答え、CPU は人間がみな答えてから答える', () => {
         const game = new Game([{ name: '人A', isCPU: false }, { name: '人B', isCPU: false }, { name: 'CPU', isCPU: true }], { seed: 2 });
         game.players.forEach(p => { p.isCPU = true; });

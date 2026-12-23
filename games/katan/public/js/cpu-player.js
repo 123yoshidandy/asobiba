@@ -6,7 +6,7 @@
  * - 手番: 騎士で自分のタイルの盗賊を追い払う → サイコロ → 都市 → 開拓地 → 道 → 発展カード の順に建てる
  *   足りない資源が少しなら、余っている資源を銀行と交換して建てる
  * - 盗賊: 一番点の高い相手の、よく出るタイルに置く
- * - 交渉: 欲しい資源がもらえ、相手が勝ちに近くなければ受ける
+ * - 交渉: 渡す枚数以上をもらえて目標に近づくときに受ける（同じ相手からは1手番に1回。勝ちに近い相手からは受けない）
  *
  * 実際に打つ CPU は、人間のように見落とす（CASUAL）。アシストのおすすめ（suggest）は見落とさない（SHARP）
  * - 場所の良さを少し見誤る・銀行との交換や、ついでに建てられる物に気づかないことがある
@@ -468,21 +468,54 @@ function chooseDiscard(game, seat, count) {
     return cards;
 }
 
-// 資源ひとつの価値（次に建てたいものに足りない資源は高く、たくさん余っている資源は低く）
-function resourceValue(game, seat, resource, hand, mind) {
-    const target = buildTarget(game, seat, mind);
-    const cost = target ? COSTS[target.piece] : COSTS.city;
-    if (hand[resource] < (cost[resource] ?? 0)) return 2;
-    if (hand[resource] - (cost[resource] ?? 0) >= 2) return 0.6;
-    return 1;
+// ===== 交渉の返事 =====
+
+const TRADE_LEADER_POINTS = 6; // この点以上の相手との交換は、建てられるようになるか、もらう方が多いときだけ
+
+// その資源の n 枚目の価値。次に建てたいものに使う分が一番高く、ほかの建物に使える分が次、余りは低い
+function cardValue(cost, resource, n) {
+    if (n <= (cost[resource] ?? 0)) return 2;
+    if (n <= Math.max(COSTS.city[resource] ?? 0, COSTS.settlement[resource] ?? 0, COSTS.devCard[resource] ?? 0)) return 1;
+    return 0.5;
 }
 
+// 手札全体の価値。1枚ずつ足すので、まとめて渡すほど、建物に使う分まで食い込んで高くつく
+function handValue(cost, hand) {
+    return RESOURCES.reduce((sum, r) => {
+        for (let n = 1; n <= hand[r]; n++) sum += cardValue(cost, r, n);
+        return sum;
+    }, 0);
+}
+
+const lackCount = (cost, hand) => RESOURCES.reduce((n, r) => n + Math.max(0, (cost[r] ?? 0) - hand[r]), 0);
+
+// この手番（リアルタイムモードではこの巡）に、seat が from の交渉を受けたことがあるか
+function tradedThisTurn(game, seat, from) {
+    for (let i = game.events.length - 1; i >= 0; i--) {
+        const event = game.events[i];
+        if (event.type === 'roll') return false;
+        if (event.type === 'trade' && event.from === from && event.to === seat) return true;
+    }
+    return false;
+}
+
+// 受けるのは、渡す枚数以上をもらえて、手札の価値が上がり、目標に近づく（か、2枚以上多くもらえる）とき
+// 同じ相手から受けるのは、1手番に1回まで
 function wantsTrade(game, seat, mind) {
     const { from, give, get } = game.trade;
     const hand = game.players[seat].hand;
     if (!hasCards(hand, get)) return false;
-    if (game.points(from, { hidden: false }) >= WIN_POINTS - 2) return false;
-    const receive = RESOURCES.reduce((sum, r) => sum + give[r] * resourceValue(game, seat, r, hand, mind), 0);
-    const pay = RESOURCES.reduce((sum, r) => sum + get[r] * resourceValue(game, seat, r, hand, mind), 0);
-    return receive > pay;
+    const points = game.points(from, { hidden: false });
+    if (points >= WIN_POINTS - 2 || tradedThisTurn(game, seat, from)) return false;
+    const extra = countCards(give) - countCards(get);
+    if (extra < 0) return false;
+
+    const target = buildTarget(game, seat, mind);
+    const cost = target ? COSTS[target.piece] : COSTS.city;
+    const after = Object.fromEntries(RESOURCES.map(r => [r, hand[r] + give[r] - get[r]]));
+    if (handValue(cost, after) <= handValue(cost, hand)) return false;
+    const lack = lackCount(cost, after);
+    const closer = lack < lackCount(cost, hand);
+    if (points >= TRADE_LEADER_POINTS) return extra >= 2 || (closer && (extra > 0 || lack === 0));
+    return closer || extra >= 2;
 }
