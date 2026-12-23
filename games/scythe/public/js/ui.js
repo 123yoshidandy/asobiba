@@ -118,6 +118,7 @@ export default class UI {
         $('#resume').addEventListener('click', () => this.start(true));
         // オンライン対戦は、確かめてから部屋を出る（抜けた席は CPU が引き継ぐ）
         $('#home').addEventListener('click', () => (this.controller?.isOnline ? this.online.confirmLeave() : this.showTitle()));
+        $('#result-look').addEventListener('click', () => $('#result').close());
         $('#again').addEventListener('click', () => {
             $('#result').close();
             if (this.controller?.isOnline) this.online.rematch(); // ロビーを出し、ホストの「もう一度」で再戦する
@@ -449,6 +450,7 @@ export default class UI {
         if (v.phase === 'end') {
             prompt.textContent = 'ゲームが終わりました';
             this.button(actions, '結果を見る', () => this.showResult(), 'primary');
+            if (v.you !== null) this.button(actions, 'もう一度', () => $('#again').click());
             return;
         }
         if (v.step === 'combat') {

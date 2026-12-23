@@ -152,6 +152,7 @@ export default class UI {
     }
 
     stopGame() {
+        this.resultClosed = false;
         this.controller?.stop();
         this.controller = null;
         this.resultTimer?.();
@@ -191,6 +192,18 @@ export default class UI {
             }
         });
         $('#online-button').addEventListener('click', () => this.online.open());
+        // 結果の窓を閉じたら（盤を見る・戻る操作）、操作の欄に「結果」と「もう一度」を出す
+        $('#result-look').addEventListener('click', () => $('#result').close());
+        $('#result').addEventListener('close', () => {
+            if (!this.controller || $('#result').open || !(this.view?.phase === 'end')) return;
+            this.resultClosed = true;
+            this.renderActions(this.view);
+        });
+        $('#actions').addEventListener('click', (event) => {
+            const act = event.target.closest('[data-end]')?.dataset.end;
+            if (act === 'result') $('#result').showModal();
+            else if (act === 'again') $('#again').click();
+        });
         $('#again').addEventListener('click', () => {
             if (!this.controller?.isOnline) return this.newGame();
             $('#result').close();
@@ -583,7 +596,17 @@ export default class UI {
         layoutHand(el.querySelector('.hand-cards'));
     }
 
+    // 終局の盤を見ている間の、操作の欄（観戦者には「もう一度」を出さない）
+    renderEndActions() {
+        const spectator = [this.view.you, this.view.seat].includes(null);
+        const again = spectator ? '' : '<button type="button" class="btn small primary" data-end="again">もう一度</button>';
+        $('#actions').innerHTML = `<button type="button" class="btn small secondary" data-end="result">結果</button>${again}`;
+    }
+
     renderActions() {
+        // 終局の盤を見ている間は、「結果」と「もう一度」を出す
+        if (this.view?.phase !== 'end') this.resultClosed = false;
+        else if (this.resultClosed) return this.renderEndActions();
         const view = this.view;
         let html;
         const cancel = '<button class="btn small ghost" data-act="cancel" aria-label="やめる">×</button>';
@@ -656,6 +679,7 @@ export default class UI {
     }
 
     showResult() {
+        if (this.resultClosed) return; // 閉じて盤を見ている間は、開き直さない
         const view = this.view;
         if (!view || view.phase !== 'end') return;
         if ($('#round-result').open) $('#round-result').close();
