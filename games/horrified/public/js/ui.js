@@ -10,6 +10,7 @@ import {
 } from './data.js';
 import { mapSvg, monsterBadge, heroPositions, monsterPositions, villagerPositions, ITEM_COLORS } from './map.js';
 import { minimalSet } from './cpu-player.js';
+import { createAnswerMemo } from './answers.js';
 import { HELP_HTML } from './help.js';
 import { music } from './music.js';
 import * as Motion from './motion/motion.js';
@@ -108,7 +109,7 @@ export default class UI {
         this.focus = null;        // 持ち物を見せる英雄
         this.pick = null;         // 地図で地点を選んでいるとき：{ text, locs, onPick }
         this.sheetKind = null;
-        this.answered = null;     // 答えた選択（返事が来るまで出し直さない）
+        this.answers = createAnswerMemo(); // 送った答え（返事が来るまで出し直さない）
         this.resultShown = false;
         this.hint = null;
         this.newsTimer = null;
@@ -132,6 +133,9 @@ export default class UI {
             onError: (message) => {
                 music.play('error');
                 this.toast(message);
+                // 断られた答えは、もう一度選べるようにする
+                this.answers.forget();
+                if (this.view) this.openPrompt(this.view);
             },
             onExit: () => {
                 this.controller = null;
@@ -230,7 +234,7 @@ export default class UI {
         if (this.controller !== controller) this.controller?.stop();
         this.resultShown = false;
         this.focus = null;
-        this.answered = null;
+        this.answers.forget();
         this.hint = null;
         this.closeSheet();
         this.setPick(null);
@@ -304,6 +308,8 @@ export default class UI {
         if (!v) return;
         const prev = this.view;
         this.view = v;
+        // 返事を待っていないのに同じ選択が残っていれば、答えは届いていないので出し直す
+        if (!this.controller.awaitingResponse) this.answers.forget();
         if (prev && prev.logTotal !== v.logTotal) this.afterChange(prev, v);
         if (this.hint && this.hint.at !== hintKey(v)) this.hint = null;
         if (this.focus === null || this.focus >= v.players.length) this.focus = v.current;
@@ -727,13 +733,13 @@ export default class UI {
             return;
         }
         const key = `${v.logTotal}:${pr.type}`;
-        if (this.answered === key || this.sheetKind === 'prompt') return;
+        if (this.answers.has(key) || this.sheetKind === 'prompt') return;
         const m = v.monsters[pr.monster];
         const name = MONSTER[m.key].name;
         const answer = (command) => {
-            this.answered = key;
             this.closeSheet();
-            this.send(pr.seat, command);
+            // 送れなければ（切断中・返事待ち・断られた）、同じ窓を出し直す
+            if (!this.answers.send(key, () => this.send(pr.seat, command))) this.openPrompt(this.view);
         };
         if (pr.type === 'target') {
             this.openSheet('prompt', `${name}の標的`, `<p class="note">${LOCATIONS[m.loc].name}で、${name}が襲います（ダイス${pr.dice}）。誰が狙われるかを選びます</p>`,
