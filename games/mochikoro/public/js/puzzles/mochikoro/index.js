@@ -132,7 +132,7 @@ const mochikoro = {
         const target = cell >= 0 ? cell : state.cells.findIndex((v, i) => !puzzle.numbers[i] && v === EMPTY);
         if (target < 0) return null;
         const value = answer[target] === BLACK_CELL ? WALL : DOT;
-        return { input: { cells: [target], value }, cells: [target], message: value === WALL ? 'このマスは壁です' : 'このマスは島（・）です' };
+        return { answerOnly: true, input: { cells: [target], value }, cells: [target], message: value === WALL ? 'このマスは壁です' : 'このマスは島（・）です' };
     },
 
     // 試験用：でたらめな1手

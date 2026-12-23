@@ -31,7 +31,7 @@
   },
   "nurikabe": {
     "examples.js": "e285226292e36470af5770ae148f2150332665df5facef25b1e6169de7291807",
-    "index.js": "e230361fa04a8a6e52d91fadf3befa7b8882b40c27c06a1a2d0621838b120b00",
+    "index.js": "e7cc19ba848ae996f51fafc1601b63cfbf79dceb424435c6c1b1c79e7cc2e897",
     "logic.js": "3e3c98228d2c7cb346fb832fba969171c3e083589f58899f4ceb9b9d2f9fabd5",
     "pool.js": "e6de95fd6df9774e6b259b91c4e2ff085b794c84d3f87ff4d90f84c908ba4c37",
     "render.js": "fce2d81c33ce209614b5b46a3d16b996da0321e0b1bbbf00f9418241827b004f"
@@ -44,7 +44,7 @@
   },
   "futoshiki": {
     "examples.js": "864a58748b145ff3c790a6dfb41850a5a0aac8730a8e9224e99994831e7b9ec6",
-    "index.js": "6a8fa76df4a82dd801798a7e7f2bd893e65a10af1490d7d7e726235605521e79",
+    "index.js": "066a3f68e7a942af421ad7b177a5927f47e8a9ec92c25b14b235950574ad09fa",
     "logic.js": "76f60dec8764f168ad2ae8c45512ec8ab94d2180db6a91383cc4e7489d7d39ac",
     "render.js": "71b334c65a5d90e4fa92c47b52ade6d4e99e304f9ab1eb81ab3b84a550a94977",
     "stages.js": "103aba76ccaefe5515805a4701488c0a0ac1309ebeac517125150fb6e35434df"

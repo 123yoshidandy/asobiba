@@ -164,7 +164,7 @@ const nurikabe = {
         const cell = grid.findIndex((v, i) => v === UNKNOWN && answer[i] === BLACK);
         const target = cell >= 0 ? cell : grid.indexOf(UNKNOWN);
         const value = answer[target] === BLACK ? WALL : DOT;
-        return { input: { cells: [target], value }, cells: [target], message: value === WALL ? 'このマスは壁です' : 'このマスは島（・）です' };
+        return { answerOnly: true, input: { cells: [target], value }, cells: [target], message: value === WALL ? 'このマスは壁です' : 'このマスは島（・）です' };
     },
 
     // 試験用：でたらめな1手

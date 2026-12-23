@@ -135,7 +135,7 @@ const tapa = {
             return { input: { type: 'mark', cell: look.cell, value: look.value === 1 ? BLACK : MARK }, cells: [look.cell], message: lookaheadMessage(look) };
         }
         const cell = answer.findIndex((b, i) => b && state.marks[i] !== BLACK);
-        return { input: { type: 'mark', cell, value: BLACK }, cells: [cell], message: `${cellName(puzzle, cell)}は黒です` };
+        return { answerOnly: true, input: { type: 'mark', cell, value: BLACK }, cells: [cell], message: `${cellName(puzzle, cell)}は黒です` };
     },
 
     // 試験用：でたらめな1手

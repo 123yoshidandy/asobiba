@@ -142,7 +142,7 @@ const bimaru = {
         }
         const cell = answer.findIndex((s, i) => s && puzzle.givens[i] === 0 && state.marks[i] !== SHIP);
         if (cell < 0) return null;
-        return { input: { type: 'mark', cell, value: SHIP }, cells: [cell], message: `${cellName(puzzle, cell)}は船です` };
+        return { answerOnly: true, input: { type: 'mark', cell, value: SHIP }, cells: [cell], message: `${cellName(puzzle, cell)}は船です` };
     },
 
     // 試験用：でたらめな1手
