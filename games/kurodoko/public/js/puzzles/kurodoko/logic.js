@@ -344,7 +344,8 @@ export function judge(puzzle, state) {
         for (const b of rayBounds(ix, st, c)) { sumMin += b.min; sumMax += b.max; }
         if (sumMax < ix.grid[c] - 1 || sumMin > ix.grid[c] - 1) bad.add(c);
     }
-    if (!v.adjacent.length && !v.wrongClues.length) for (const i of v.islands) bad.add(i);
+    // 白が分かれるのは、黒を足しても直らないので、途中でもいつでも赤くする
+    for (const i of v.islands) bad.add(i);
     return {
         solved: !v.adjacent.length && !v.wrongClues.length && !v.islands.length,
         errors: [...bad].sort((a, b) => a - b),
@@ -476,6 +477,7 @@ export function errorReason(puzzle, state) {
     const { errors, violations: v } = judge(puzzle, state);
     if (!errors.length) return null;
     if (v.adjacent.length) return '黒が隣りあっています';
+    if (v.islands.length) return '白が分かれています';
     const ix = indexOf(puzzle);
     const st = statusOf(puzzle, state.marks);
     const bounds = ix.clues.map(c => {

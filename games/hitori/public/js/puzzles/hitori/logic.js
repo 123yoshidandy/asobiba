@@ -268,7 +268,8 @@ export function judge(puzzle, state) {
     for (const [a, b] of v.dup) {
         if (state.marks[a] === MARK && state.marks[b] === MARK) { bad.add(a); bad.add(b); }
     }
-    if (!v.dup.length && !v.adjacent.length) for (const i of v.islands) bad.add(i);
+    // 白が分かれるのは、黒を足しても直らないので、途中でもいつでも赤くする
+    for (const i of v.islands) bad.add(i);
     void ix;
     return {
         solved: !v.adjacent.length && !v.dup.length && !v.islands.length,
@@ -466,6 +467,7 @@ export function errorReason(puzzle, state) {
     const { errors, violations: v } = judge(puzzle, state);
     if (!errors.length) return null;
     if (v.adjacent.length) return '黒が隣りあっています';
+    if (v.islands.length) return '白が分かれています';
     if (v.dup.some(([a, b]) => state.marks[a] === MARK && state.marks[b] === MARK)) return '印のマスで、同じ数字が重なっています';
     return '白が分かれています';
 }

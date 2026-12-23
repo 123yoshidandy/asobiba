@@ -344,7 +344,8 @@ export function judge(puzzle, state) {
     for (const win of ix.windows) {
         if (win.cells.every(c => state.marks[c] === MARK)) for (const c of win.cells) bad.add(c);
     }
-    if (!v.rooms.length && !v.adjacent.length && !v.runs.length) for (const i of v.islands) bad.add(i);
+    // 白が分かれるのは、黒を足しても直らないので、途中でもいつでも赤くする
+    for (const i of v.islands) bad.add(i);
     return {
         solved: !v.rooms.length && !v.adjacent.length && !v.runs.length && !v.islands.length,
         errors: [...bad].sort((a, b) => a - b),
@@ -534,6 +535,7 @@ export function errorReason(puzzle, state) {
     const { errors, violations: v } = judge(puzzle, state);
     if (!errors.length) return null;
     if (v.adjacent.length) return '黒が隣りあっています';
+    if (v.islands.length) return '白が分かれています';
     const ix = indexOf(puzzle);
     const rooms = ix.rooms.filter(room => room.n !== null).map(room => ({
         n: room.n,
