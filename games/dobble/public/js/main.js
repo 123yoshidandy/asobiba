@@ -28,6 +28,8 @@ const CLOCK_MS = 100;
 const PING_MS = 1000;       // オンラインで CPU がいる間、サーバーに CPU の時刻を確かめさせる間隔
 const TOAST_MS = 1800;
 const FLY_MS = 420;
+const SWAP_GRACE_MS = 300;  // 真ん中がほかの人に取られた直後の、はずれの押下を数えない間
+const TOOK_MS = 1800;       // ほかの人が取ったマークを出しておく時間
 const MARK_MS = 600;        // 当たった・まちがえたマークの印を出しておく時間
 const SPEEDS = [1, 2, 4, 8];
 
@@ -54,6 +56,8 @@ const app = {
     got: null,              // 当たったマーク（自分のカードに少しの間だけ印を付ける）
     wrong: null,            // まちがえたマーク
     markTimer: null,
+    swappedAt: -Infinity,  // ほかの人に真ん中を取られた時刻（performance.now）
+    tookTimer: null,
     settings: (() => { const s = { mode: 'cpu', cpus: 1, level: 'normal', ...storage.load('settings', {}) }; s.level = normalizeLevel(s.level); return s; })(),
     clockTimer: null,
     pingTimer: null,
@@ -129,6 +133,8 @@ function beginGame(controller) {
     app.resultShown = false;
     app.bestRank = null;
     clearMarks();
+    clearTook();
+    app.swappedAt = -Infinity;
     hideToast();
     for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close();
     showScene('game');
@@ -222,6 +228,10 @@ function update() {
 
     if (!previous || view.commandCount !== previous.commandCount || fresh.length) app.pendingClaim = false;
     for (const event of fresh) {
+        if (event.type === 'take' && event.seat !== view.viewer) {
+            app.swappedAt = performance.now();
+            showTook(view, event);
+        }
         if (event.seat !== view.viewer) continue;
         if (event.type === 'take') setMark('got', event.symbol);
         else if (event.type === 'wrong') setMark('wrong', event.symbol);
@@ -259,6 +269,22 @@ function setMark(kind, symbol) {
     }, MARK_MS);
 }
 
+// ほかの人がどのマークで取ったかを、真ん中の上に少しの間だけ出す
+function showTook(view, event) {
+    const label = $('#last-take');
+    const name = SYMBOL_NAMES[event.symbol];
+    if (!label || name === undefined) return;
+    label.textContent = `${view.players[event.seat].name}：${name}`;
+    clearTimeout(app.tookTimer);
+    app.tookTimer = setTimeout(clearTook, TOOK_MS);
+}
+
+function clearTook() {
+    clearTimeout(app.tookTimer);
+    const label = $('#last-take');
+    if (label) label.textContent = '';
+}
+
 function clearMarks() {
     clearTimeout(app.markTimer);
     app.got = null;
@@ -267,7 +293,9 @@ function clearMarks() {
 
 function render(view, previous = null) {
     const replay = Boolean(app.controller?.isReplay);
-    $('#hint').hidden = replay;
+    const hint = $('#hint');
+    hint.hidden = replay || view.viewer === null || view.phase !== 'play';
+    hint.textContent = view.mode === 'solo' ? 'ヒント +5秒' : 'ヒント −1点';
     $('#speed').hidden = !replay;
     $('#replay-label').hidden = !replay;
     $('#result-button').hidden = view.phase !== 'end';
@@ -430,8 +458,11 @@ function onTableTap(event) {
         return;
     }
     if (app.pendingClaim) return;
+    // 押す直前に真ん中が取り替わっていたら、はずれは数えない（当たっていれば、そのまま取る）
+    const symbol = Number(mark.dataset.symbol);
+    if (performance.now() - app.swappedAt < SWAP_GRACE_MS && symbol !== commonSymbol(view.players[view.viewer].top, view.center)) return;
     app.pendingClaim = true;
-    if (!app.controller.send({ type: 'claim', symbol: Number(mark.dataset.symbol), center: view.center })) app.pendingClaim = false;
+    if (!app.controller.send({ type: 'claim', symbol, center: view.center })) app.pendingClaim = false;
 }
 
 // ヒント：真ん中のカードの、同じマークを光らせる（対戦では1点減り、タイムアタックではタイムに5秒足す）
@@ -517,9 +548,12 @@ function showResult() {
     else if (!solo) sub = `タイム ${formatTime(time)}`;
     $('#result-sub').textContent = sub;
 
+    // ヒントの減点は、使った人がいる対戦だけ列を足す（枚数と点の差の理由）
+    const hinted = !solo && standings.some(entry => entry.hints > 0);
+    $('#result-hints').hidden = !hinted;
     $('#result-body').innerHTML = standings.map(entry => {
         const player = view.players[entry.seat];
-        return `<tr class="${entry.seat === view.viewer ? 'me' : ''}"><td>${entry.rank}</td><td>${escapeHtml(player.name)}</td><td>${entry.taken}</td><td>${entry.wrong}</td><td class="total">${entry.score}</td></tr>`;
+        return `<tr class="${entry.seat === view.viewer ? 'me' : ''}"><td>${entry.rank}</td><td>${escapeHtml(player.name)}</td><td>${entry.taken}</td><td>${entry.wrong}</td>${hinted ? `<td>${entry.hints > 0 ? `${entry.hints}回` : '−'}</td>` : ''}<td class="total">${entry.score}</td></tr>`;
     }).join('');
 
     const showBest = solo && !app.controller?.isOnline;
