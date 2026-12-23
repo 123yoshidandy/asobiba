@@ -30,8 +30,10 @@ const CSS = `
 .nlink.solved .bg { stroke: var(--accent-strong); }
 `;
 
-// 数字ごとの色（となりの番号どうしが似た色にならない並び）
-const COLORS = ['#d9534f', '#2f7bbf', '#3d9a50', '#e0912f', '#8a5cc2', '#1f9e9a', '#c2507f', '#7a8a2a', '#b5651d', '#4d5fd0', '#5a9e7c', '#c94c2e', '#6b6f80', '#a0782b', '#3a8fb7'];
+// 数字ごとの色（となりの番号どうしが似た色にならない並び）。9番め以降は明るさを大きく変えて、前の色と見分けられるようにする
+const COLORS = ['#d9534f', '#2f7bbf', '#3d9a50', '#e0912f', '#8a5cc2', '#1f9e9a', '#c2507f', '#7a8a2a', '#8a4513', '#2b3a8c', '#23262e', '#e6bd00', '#62c6e8', '#f29ac4', '#98cc38'];
+// 明るい色の丸は、数字を濃い色で書く
+const LIGHT = new Set(['#e6bd00', '#62c6e8', '#f29ac4', '#98cc38']);
 export const colorOf = (pair) => COLORS[pair % COLORS.length];
 
 export function render(container, puzzle, initial, { onInput = () => {}, readOnly = false } = {}) {
@@ -71,6 +73,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         const group = svg('g', { class: 'end', 'data-pair': pair });
         group.append(svg('circle', { cx: x, cy: y, r: 0.36, fill: colorOf(pair), 'vector-effect': 'non-scaling-stroke' }));
         const label = svg('text', { x, y, 'font-size': pair >= 9 ? 0.36 : 0.44 });
+        if (LIGHT.has(colorOf(pair))) label.style.fill = 'var(--ink)';
         label.textContent = String(pair + 1);
         group.append(label);
         endLayer.append(group);
