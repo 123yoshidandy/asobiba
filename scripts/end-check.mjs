@@ -24,11 +24,16 @@ const gamesDir = join(root, 'games');
 const GAME_TIMEOUT = 90000;   // 1本の上限
 const SIM_TIMEOUT = 30000;    // node で打たせる1回の上限
 const STALL_MS = 8000;        // 画面で記録がこれだけ変わらなければ、人の番で止まったとみなす
-const ROUNDS = 3;             // 切り直して開き直す回数の上限
+const ROUNDS = 5;             // 切り直して開き直す回数の上限
+const NEXT_CLICKS = 6;        // 区切りの画面で「次へ」を押す回数の上限
 const LEVELS = ['easy', 'normal']; // やさしいで終局しないゲームは、ふつうで打たせ直す
 
 const RESUME = ['#resume', '#resume-button', '#resume-game', '#resume-play', '#resume-cpu'];
-const RESULT = ['dialog[open][id*="result"]', '#result', '#result-dialog', '#result-overlay', '#overlay', '#again-board', '#result-open', '#result-button'];
+// 対局が終わったときにだけ出るもの（ゲームによって、結果の窓の id が違うので「もう一度」のボタンでも見る）
+const FINAL = ['#result[open]', '#result-dialog[open]', '#overlay-result', '#again', '[data-act="again"]'];
+const RESULT = [...FINAL, 'dialog[open][id*="result"]', '#result', '#result-dialog', '#result-overlay', '#overlay', '#again-board', '#result-open', '#result-button'];
+// 局の区切りなど、押すと先へ進むボタンの文言
+const NEXT_TEXT = '次へ|つぎへ|次の.+へ|結果';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -51,7 +56,7 @@ function simulate(game, saved, level) {
 }
 
 // 終局まで打たせて、画面で開く保存を作る
-async function prepare(game, saved) {
+async function prepare(game, saved, options) {
     let reason = '';
     for (const level of LEVELS) {
         const { commands, error } = await simulate(game, saved, level);
@@ -59,7 +64,7 @@ async function prepare(game, saved) {
             reason = `node で終局まで進められない：${error}`;
             continue;
         }
-        const plan = chooseCut(commands, saved.players);
+        const plan = chooseCut(commands, saved.players, options);
         if (plan.reason) return { reason: plan.reason };
         return { data: buildSave(withLevel(saved, level), commands, plan, level) };
     }
@@ -82,7 +87,7 @@ const visibleExpr = (selectors) => `(() => ${JSON.stringify(selectors)}.some((s)
 const clickExpr = (selectors, text) => `(() => {
     const shown = (el) => el.getClientRects().length > 0 && !el.disabled && getComputedStyle(el).visibility !== 'hidden';
     const found = ${JSON.stringify(selectors)}.flatMap((s) => [...document.querySelectorAll(s)]).find(shown)
-        ?? [...document.querySelectorAll('button')].find((b) => shown(b) && new RegExp(${JSON.stringify(text)}).test(b.textContent.trim()));
+        ?? [...document.querySelectorAll('dialog[open] button, button')].find((b) => shown(b) && new RegExp(${JSON.stringify(text)}).test(b.textContent.trim()));
     found?.click();
     return Boolean(found);
 })()`;
@@ -149,7 +154,7 @@ async function checkGame(chrome, baseUrl, game, { out }) {
                 errors.push(`例外：${(d.exception?.description ?? d.text ?? '').split('\n').slice(0, 2).join(' ')}`);
             } else if (method === 'Runtime.consoleAPICalled' && (params.type === 'error' || params.type === 'assert')) {
                 errors.push(`console.error：${params.args.map((a) => a.value ?? a.description ?? '').join(' ').split('\n')[0]}`);
-            } else if (method === 'Network.responseReceived' && params.response.status >= 400 && !params.response.url.endsWith('/__blank__')) {
+            } else if (method === 'Network.responseReceived' && params.response.status >= 400 && !/\/(__blank__|favicon\.ico)$/.test(params.response.url)) {
                 errors.push(`${params.response.status} ${new URL(params.response.url).pathname}`);
             } else if (method === 'Page.loadEventFired') {
                 loaded = true;
@@ -188,13 +193,19 @@ async function checkGame(chrome, baseUrl, game, { out }) {
         const key = JSON.stringify(save.key);
         const read = () => evaluate(`localStorage.getItem(${key})`);
         const resultShown = () => evaluate(visibleExpr([config.hints.result, ...RESULT].filter(Boolean)));
-        // 保存が残っていても終局とみなせるのは、対局の結果の窓だけ（局の区切りの窓は含めない）
-        const finalShown = () => evaluate(visibleExpr([config.hints.result, '#result[open]', '#result-dialog[open]'].filter(Boolean)));
+        // 保存が残っていても終局とみなせるのは、終わったときにだけ出るものだけ（局の区切りの窓は含めない）
+        const finalShown = () => evaluate(visibleExpr([config.hints.result, ...FINAL].filter(Boolean)));
+        let clicks = 0;
+        const clickNext = async () => {
+            if (clicks >= NEXT_CLICKS || !await evaluate(clickExpr([], NEXT_TEXT))) return false;
+            clicks++;
+            return true;
+        };
 
         let current = save.data;
         let over = false;
         for (let round = 0; round < ROUNDS && !over && errors.length === 0; round++) {
-            const { data, reason } = await prepare(game, current);
+            const { data, reason } = await prepare(game, current, { shortest: round > 0 });
             if (!data) return done('skip', reason);
             // ゲームの画面を離れてから書く（開いたままだと、ゲームが上書きする）
             await open('__blank__');
@@ -213,13 +224,23 @@ async function checkGame(chrome, baseUrl, game, { out }) {
                     since = Date.now();
                     return null;
                 }
-                if (errors.length > 0 || Date.now() - since > STALL_MS) return 'stalled';
+                if (errors.length > 0) return 'stalled';
+                if (Date.now() - since > STALL_MS) {
+                    // 人が「次へ」を押すのを待つ画面なら、押して続ける
+                    if (!await clickNext()) return 'stalled';
+                    since = Date.now();
+                }
                 return null;
             }, 40000) === 'over') || await finalShown();
             const raw = over ? null : await read();
             if (raw !== null) current = JSON.parse(raw);
         }
-        const shown = over ? Boolean(await waitFor(resultShown, 10000)) : false;
+        // 結果の前に区切りの画面を挟むゲームは、遊ぶ人と同じく「次へ」で進めてから見る
+        let shown = false;
+        while (over && !shown) {
+            shown = Boolean(await waitFor(resultShown, 5000));
+            if (!shown && !await clickNext()) break;
+        }
         // 結果を出したあとに遅れて出る例外も拾う
         if (over) await sleep(500);
         observed = { over, resultShown: shown, errors: [...new Set(errors)] };

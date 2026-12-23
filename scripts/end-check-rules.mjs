@@ -41,15 +41,16 @@ export const MAX_TAIL = 30;
  * 画面で開く保存を作るための、切る場所と人の席を決める。
  * 人の席の最後の操作の直後で切ると、残りは CPU の操作だけになり、「続きから」で開くだけで終局まで進む。
  * もとの人の席が最後の手を打った（残りがない）か、残りが長いときは、人の席を、最後の手の人のほかで、いちばん遅くまで打った席に替える。
+ * shortest：残りがいちばん短くなる席にする（画面の CPU が手元と違う手を打って、人の番で止まったあとの切り直しに使う）。
  * 返り値は { cut, human }（human は players の並びの番号）。作れなければ { reason }
  */
-export function chooseCut(commands, players) {
+export function chooseCut(commands, players, { shortest = false } = {}) {
     if (!Array.isArray(players) || players.length < 2) return { reason: '席が1つで、CPU に任せる相手がいない' };
     if (commands.length === 0) return { reason: '操作の記録がない' };
     const last = players.map((player, index) => commands.map(seatOf).lastIndexOf(seatKey(player, index)));
     const usable = (index) => last[index] >= 0 && last[index] < commands.length - 1;
     const original = players.findIndex((p) => !p.isCPU);
-    if (original >= 0 && usable(original) && commands.length - 1 - last[original] <= MAX_TAIL) return { cut: last[original] + 1, human: original };
+    if (!shortest && original >= 0 && usable(original) && commands.length - 1 - last[original] <= MAX_TAIL) return { cut: last[original] + 1, human: original };
     const best = players.map((_, index) => index).filter(usable).sort((a, b) => last[b] - last[a])[0];
     if (best === undefined) return { reason: '残りを CPU だけで打てる切り方がない' };
     return { cut: last[best] + 1, human: best };
