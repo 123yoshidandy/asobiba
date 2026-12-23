@@ -101,6 +101,7 @@ function beginGame(next) {
     controller = next;
     view = controller.getView();
     motionSeq = view.eventSeq;
+    soundSeq = view.eventSeq;
     showScene('game');
     resetCamera();
     render();
