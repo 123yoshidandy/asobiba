@@ -38,6 +38,9 @@ function nodeKey(node) {
     return `${cols.join('/')}|${String.fromCharCode(...node.waste.map(c => 48 + c))}|${node.stockN}|${pairs.join(',')}`;
 }
 
+// 局面の鍵（同じ鍵なら、この先にできることは同じ）。通った局面へ戻る手順を避けるのに使う
+export const stateKey = (game) => nodeKey(toNode(game));
+
 // code を積める組札（なければ -1）
 function foundationOf(node, code) {
     const s = suit(code);
@@ -177,13 +180,13 @@ export const RESTARTS = 16; // 見つからないとき、評価を変えて探�
 /**
  * 深さ優先で、上がりまでの手順を探す。variant が 0 でなければ、評価に小さなずれを入れて別の枝から探し直す
  */
-function search(game, maxNodes, variant) {
+function search(game, maxNodes, variant, avoid) {
     const stock = game.stock.map(card => card % 52);
     const root = toNode(game);
     const rootCommands = [];
     autoFoundation(root, rootCommands);
     if (isWon(root)) return { status: 'solved', commands: rootCommands, nodes: 1 };
-    const seen = new Set([nodeKey(root)]);
+    const seen = new Set([nodeKey(root), ...avoid]);
     const order = (node) => {
         const children = expand(node, stock);
         children.forEach((child, i) => {
@@ -222,13 +225,14 @@ function search(game, maxNodes, variant) {
  * 返り値：{ status: 'solved' | 'unknown', commands（'solved' のときの、game.js の操作の列）, nodes, partial }
  * partial：'unknown' のとき、調べた中で組札の枚数がいちばん多い局面までの手順（オンラインの CPU が、上がれなくても進めるのに使う）
  */
-export function solve(game, { maxNodes = 30000 } = {}) {
+// avoid：通らない局面の鍵（stateKey）
+export function solve(game, { maxNodes = 30000, avoid = [] } = {}) {
     if (game.won) return { status: 'solved', commands: [], nodes: 0 };
     const share = Math.floor(maxNodes / RESTARTS);
     let nodes = 0;
     let partial = { left: Infinity, commands: [] };
     for (let variant = 0; variant < RESTARTS; variant++) {
-        const result = search(game, share, variant);
+        const result = search(game, share, variant, avoid);
         nodes += result.nodes;
         if (result.status === 'solved') return { ...result, nodes: Math.min(nodes, maxNodes) };
         if (result.partial.left < partial.left) partial = result.partial;
@@ -236,17 +240,54 @@ export function solve(game, { maxNodes = 30000 } = {}) {
     return { status: 'unknown', commands: [], nodes: Math.min(nodes, maxNodes), partial: partial.commands };
 }
 
-// 手順が決まらないときの、よさそうな手（なければ null）
-export function firstChoice(game) {
+// 手順が決まらないときの、よさそうな手（なければ null）。avoid の局面になる手は選ばない
+export function firstChoice(game, { avoid = new Set() } = {}) {
     if (game.won) return null;
     const stock = game.stock.map(card => card % 52);
     const root = toNode(game);
     // 自動で積める札は、ここでは動かさない（局面の評価だけに使う）
-    const children = expand(root, stock);
+    // 自動の組札積みが続く手は、積んだあとの局面になるので、打った直後の局面で比べる
+    const children = expand(root, stock).filter(child => !avoid.has(keyAfter(root, stock, child.command)));
     if (!children.length) return null;
     children.forEach(child => { child.value = evaluate(child.node, stock) - (child.command.type === 'draw' ? 50 : 0); });
     children.sort((a, b) => b.value - a.value);
     return children[0].command;
+}
+
+// command を1つだけ打ったあとの局面の鍵
+function keyAfter(node, stock, command) {
+    const next = cloneNode(node);
+    if (command.type === 'draw') next.waste.push(stock[--next.stockN]);
+    else {
+        const code = command.from === 'w' ? next.waste.pop() : next.cols[command.from].pop();
+        if (command.type === 'found') next.fh[foundationOf(next, code)]++;
+        else next.cols[command.to].push(code);
+    }
+    return nodeKey(next);
+}
+
+export const DEAD_END_MAX_NODES = 2000;
+
+/**
+ * もう進められないか：山札が空で、場の札をどう並べ替えても、組札へも、捨て札から場へも動かせない
+ * （このときは必ず上がれない。並べ替えが maxNodes より多ければ false）
+ */
+export function isDeadEnd(game, { maxNodes = DEAD_END_MAX_NODES } = {}) {
+    if (game.won || game.stock.length) return false;
+    const root = toNode(game);
+    const seen = new Set([nodeKey(root)]);
+    const queue = [root];
+    while (queue.length) {
+        for (const child of expand(queue.pop(), [])) {
+            if (child.commands.some(command => command.type === 'found' || command.from === 'w')) return false;
+            const key = nodeKey(child.node);
+            if (seen.has(key)) continue;
+            if (seen.size >= maxNodes) return false;
+            seen.add(key);
+            queue.push(child.node);
+        }
+    }
+    return true;
 }
 
 /**

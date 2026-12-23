@@ -11,7 +11,7 @@ import {
     createGame, applyCommand, replay, undo, topCard, moveError, foundError, foundationFor, drawError, tapCommand, legalCommands,
     cardOf, foundationCount, foundationSuit, PILES, CARDS, FOUNDATIONS
 } from './game.js';
-import { solvableCandidates } from './solver.js';
+import { solvableCandidates, isDeadEnd } from './solver.js';
 import { suggest, commandText } from './hint.js';
 import { jstDateKey, dateLabel, dailyBaseSeed, dailyResultId, dailyStatus, withDailyEntry } from './daily.js';
 import { normalizeStats, recordGame, recordDaily, dailyStreak, formatTime } from './stats.js';
@@ -490,6 +490,7 @@ export default class UI {
         const game = this.game;
         if (!game || game.won) return false;
         if (this.isOnline && !this.race?.canPlay()) return false;
+        const wasDeadEnd = !this.isOnline && isDeadEnd(game);
         const result = applyCommand(game, command);
         if (!result.ok) return false;
         this.clearHint();
@@ -512,7 +513,11 @@ export default class UI {
             this.race?.changed();
             this.updateActions();
         } else if (won) this.finish();
-        else this.persist();
+        else {
+            this.persist();
+            // 進められる手がなくなったときに、1回だけ知らせる
+            if (!wasDeadEnd && isDeadEnd(game)) this.toast('進める手がなくなりました。元に戻すか、新しいゲームを始めてください', 4200);
+        }
         return true;
     }
 
@@ -680,7 +685,7 @@ export default class UI {
         this.session.hints++;
         this.persist();
         music.play('select');
-        if (!hint.command) return this.toast('動かせる手がありません。元に戻すか、新しいゲームを始めてください', 4200);
+        if (!hint.command) return this.toast('進める手がありません。元に戻すか、新しいゲームを始めてください', 4200);
         this.markCommand(hint.command);
         this.toast(`${commandText(game, hint.command)}${hint.kind === 'guess' ? '（上がれるかは分かりません）' : ''}`);
     }

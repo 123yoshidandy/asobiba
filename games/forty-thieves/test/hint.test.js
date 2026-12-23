@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { createGame, applyCommand, legalCommands, mixSeed } from '../public/js/game.js';
-import { solve } from '../public/js/solver.js';
+import { solve, stateKey, isDeadEnd } from '../public/js/solver.js';
 import { suggest, commandText, cardText } from '../public/js/hint.js';
 import { makeGame, foundRun } from './helpers.js';
 
@@ -31,6 +31,30 @@ describe('ヒント', () => {
         const hint = suggest(game, { maxNodes: 1500 });
         expect(hint.kind).toBe('guess');
         expect(JSON.stringify(legalCommands(game))).toContain(JSON.stringify(hint.command));
+    });
+
+    // 毎回探し直すと、同じ札が行き来していた配置
+    it.each([1, 2])('手順が見つからない配置でも、通った局面へ戻る手はすすめない（seed %i）', (seed) => {
+        const game = createGame({ seed });
+        const seen = new Set([stateKey(game)]);
+        for (let step = 0; step < 400 && !game.won; step++) {
+            const hint = suggest(game, { maxNodes: 3000 });
+            if (!hint.command) break;
+            expect(applyCommand(game, hint.command).ok).toBe(true);
+            expect(seen.has(stateKey(game)), `${step}手目`).toBe(false);
+            seen.add(stateKey(game));
+        }
+    }, 120000);
+
+    it('山札がなく、並べ替えても進めなければ、行き止まり', () => {
+        const stuck = makeGame({ tableau: ['SK', 'HK', 'DK', 'CK', "'SK", "'HK", "'DK", "'CK", 'S3', 'H3'] });
+        expect(isDeadEnd(stuck)).toBe(true);
+        // 並べ替える手はあるが、何も出てこない
+        const shuffle = makeGame({ tableau: ['S9 S8', "'S9", 'DK', 'CK', "'SK", "'HK", "'DK", "'CK", 'HK', 'SK'] });
+        expect(legalCommands(shuffle).length).toBeGreaterThan(0);
+        expect(isDeadEnd(shuffle)).toBe(true);
+        expect(suggest(shuffle)).toEqual({ kind: 'none', command: null });
+        expect(isDeadEnd(createGame({ seed: 1 }))).toBe(false);
     });
 
     it('動かせる手がなければ、何もすすめない', () => {
