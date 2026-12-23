@@ -12,6 +12,7 @@
 // - ページの大きさは、ゲームの向きに合わせて layout-check と同じスマホの大きさにする（横のゲームは 844×390）
 import http from 'node:http';
 import net from 'node:net';
+import { publicDirOf as gamePublicDir } from './lib/games.mjs';
 import { existsSync, statSync, createReadStream, readdirSync, readFileSync, mkdirSync, mkdtempSync } from 'node:fs';
 import { join, dirname, extname, sep } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -60,7 +61,7 @@ export async function freePorts(n) {
     return ports;
 }
 
-export const publicDirOf = (game) => (existsSync(join(root, 'games', game, 'public')) ? join(root, 'games', game, 'public') : join(root, 'games', game));
+export const publicDirOf = (game) => gamePublicDir(join(root, 'games'), game);
 
 // ページの大きさ：ゲームの向き（manifest の orientation。package.json の standards.orientation が any なら any）に合わせて、
 // 画面の検査（layout-check）と同じスマホの大きさにする。横のゲームは 844×390、それ以外は 390×664

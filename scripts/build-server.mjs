@@ -11,13 +11,12 @@ import { build } from 'esbuild';
 import { readdirSync, existsSync, rmSync, statSync } from 'node:fs';
 import { join, dirname, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { listOnlineGames } from './lib/games.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 // server/src/game-definition.js のあるゲーム（オンライン対戦を入れたゲーム。入口は定義を読み込む）
-export const onlineGames = () => readdirSync(join(root, 'games'))
-    .filter((name) => existsSync(join(root, 'games', name, 'server', 'src', 'game-definition.js')))
-    .sort();
+export const onlineGames = () => listOnlineGames(join(root, 'games'));
 
 const DEFAULT_OUTDIR = join(root, 'server', 'dist');
 

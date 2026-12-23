@@ -20,8 +20,7 @@ import { join, dirname, extname, resolve, sep } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { launchChrome } from '../packages/netplay-kit/tools/chrome.mjs';
-import { listGames } from './lib/games.mjs';
-import { PRIVATE } from './portal/metadata.mjs';
+import { listGames, publicDirOf } from './lib/games.mjs';
 import {
     SIZES, parseArgs, sizeNames, primaryOrientation, isInfoOnly, shardGames, evaluateTitle, evaluatePlay, evaluateAudio,
     resultStatus, issue, formatMarkdown, summarize, KINDS
@@ -45,7 +44,7 @@ const SELECTORS = {
 const readJson = (path) => {
     try { return JSON.parse(readFileSync(path, 'utf8')); } catch { return null; }
 };
-const publicDir = (game) => (existsSync(join(gamesDir, game, 'public')) ? join(gamesDir, game, 'public') : join(gamesDir, game));
+const publicDir = (game) => publicDirOf(gamesDir, game);
 
 // ゲームの向き・手がかり・BGM の作りを package.json と manifest から読む
 export function gameConfig(game) {
@@ -97,9 +96,7 @@ function resolveFile(pathname, site) {
     if (parts.length === 1 && parts[0] === 'online-url.js') return join(root, 'online-url.js');
     const [game, ...rest] = parts;
     if (!game || !existsSync(join(gamesDir, game, 'package.json'))) return null;
-    const base = publicDir(game);
-    if (base === join(gamesDir, game) && rest.length > 0 && PRIVATE.has(rest[0])) return null;
-    return join(base, ...rest);
+    return join(publicDir(game), ...rest);
 }
 
 function startServer(site) {

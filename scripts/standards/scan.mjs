@@ -1,7 +1,7 @@
 // ゲームのフォルダを走査して、判定に使うファイルの中身をまとめる（context）と、package.json の宣言を読む
 import { readdirSync, existsSync } from 'node:fs';
 import { join, basename } from 'node:path';
-import { listGames } from '../lib/games.mjs';
+import { listGames, publicDirOf } from '../lib/games.mjs';
 import { gameMetadata } from '../portal/metadata.mjs';
 import { ITEMS } from './rules.mjs';
 import { listFiles, readText, readJson, readServiceWorker } from './files.mjs';
@@ -14,9 +14,10 @@ const isObject = (value) => typeof value === 'object' && value !== null && !Arra
 const NOT_LOGIC = /(ui|main|art|motion|view|screen|render|dom|sound|online|controller|storage|anim|effect|cpu|deck-store|shared-deck)/i;
 
 // 1本のゲームの、判定に使うファイルの中身をまとめて読む
-export const gameContext = (gamesDir, game) => {
+// meta は、呼び出し側が gameMetadata を読んでいれば渡す（公開する JS を読み直さない）
+export const gameContext = (gamesDir, game, meta = gameMetadata(gamesDir, game)) => {
     const dir = join(gamesDir, game);
-    const pub = existsSync(join(dir, 'public')) ? join(dir, 'public') : dir;
+    const pub = publicDirOf(gamesDir, game);
     const jsFiles = listFiles(join(pub, 'js'), /\.m?js$/);
     // js/sound/ は共通の音のエンジンの写しと曲のデータ。ゲームのコードの判定には含めない
     const ownJsFiles = jsFiles.filter((file) => !file.includes('/js/sound/') && !PWA_COPIES.test(file));
@@ -42,7 +43,7 @@ export const gameContext = (gamesDir, game) => {
         cpuFiles: ownJsFiles.filter((file) => /^cpu[^/]*\.m?js$/.test(basename(file))),
         logicFiles: ownJsFiles.filter((file) => !NOT_LOGIC.test(basename(file))),
         soundFiles: existsSync(soundDir) ? readdirSync(soundDir).sort() : [],
-        meta: gameMetadata(gamesDir, game)
+        meta
     };
 };
 

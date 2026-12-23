@@ -72,7 +72,7 @@ jobs:
           fi
           # 初めてのプッシュなど、比べる元がないときは全部流す
           if [ -z "$BASE" ] || ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
-            targets=$(ls -d packages/*/ games/*/ | sed 's|/$||')
+            targets=$(ls -d packages/*/ | sed 's|/$||'; node scripts/lib/games.mjs --list)
           else
             targets=$(node scripts/changed-games.mjs "$BASE")
           fi

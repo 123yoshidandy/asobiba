@@ -1,6 +1,5 @@
 // GitHub Pages に載せるファイルを _site/ に集める
-// - 各ゲームの公開するファイルを _site/<名前>/ に写す（public/ があればその中身、なければゲームのフォルダから、
-//   サーバー・テスト・設定などのファイルを除いたもの）
+// - 各ゲームの公開するファイル（public/ の中身）を _site/<名前>/ に写す
 // - ゲームの一覧の入口のページ _site/index.html を、各ゲームの manifest と portal の情報（scripts/portal/metadata.mjs）から作る。
 //   検索・絞り込みの JS は scripts/portal/ から _site/portal/ に写す
 //   ログイン（名前だけ）と「自分の記録」の JS（scripts/portal/stats.js）も写し、netplay-kit の user-stats.js を横に置く（docs/user-stats.md）
@@ -16,13 +15,13 @@
 import { readdirSync, readFileSync, writeFileSync, existsSync, rmSync, mkdirSync, cpSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { GENRES, NON_BOARD_GENRE, PRIVATE, gameMetadata } from './portal/metadata.mjs';
+import { GENRES, NON_BOARD_GENRE, gameMetadata } from './portal/metadata.mjs';
 import {
     PLAYER_MIN, MANY_PLAYERS, timeLevels, weightLevels,
     normalize, compareByReading, hasReading, searchKeywords
 } from './portal/filter.js';
 import { writeFeedbackPage } from './feedback/page.mjs';
-import { listGames } from './lib/games.mjs';
+import { listGames, publicDirOf } from './lib/games.mjs';
 import { readPrecache } from '../packages/pwa/tools/precache.mjs';
 import { escapeHtml } from './portal/html.js';
 import { loadAdded } from './portal/added.mjs';
@@ -45,13 +44,8 @@ if (!existsSync(join(root, 'online-url.js'))) errors.push('online-url.js（オ�
 if (games.includes(PORTAL_DIR)) errors.push(`ゲームの名前「${PORTAL_DIR}」は、入口のページの JS の置き場と重なる`);
 
 for (const game of games) {
-    const hasPublic = existsSync(join(gamesDir, game, 'public'));
-    const source = hasPublic ? join(gamesDir, game, 'public') : join(gamesDir, game);
     const target = join(site, game);
-    cpSync(source, target, {
-        recursive: true,
-        filter: (path) => hasPublic || !PRIVATE.has(path.slice(source.length + 1).split('/')[0])
-    });
+    cpSync(publicDirOf(gamesDir, game), target, { recursive: true });
 
     const sw = existsSync(join(target, 'sw.js')) ? readFileSync(join(target, 'sw.js'), 'utf8') : '';
     const precache = readPrecache(sw);

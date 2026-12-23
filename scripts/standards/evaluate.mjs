@@ -3,8 +3,8 @@ import { ITEMS, NG, NA } from './rules.mjs';
 import { gameContext, listGames } from './scan.mjs';
 
 // 1本のゲームを判定する。results は宣言を反映した値、detected は宣言を除いた判定そのもの
-export const evaluateGame = (gamesDir, game) => {
-    const c = gameContext(gamesDir, game);
+export const evaluateGame = (gamesDir, game, meta) => {
+    const c = gameContext(gamesDir, game, meta);
     const results = {};
     const detected = {};
     for (const item of ITEMS) {
@@ -22,7 +22,8 @@ export const evaluateGame = (gamesDir, game) => {
     return { game, results, detected, skip, orientation, errors };
 };
 
-export const evaluateGames = (gamesDir, games = listGames(gamesDir)) => games.map((game) => evaluateGame(gamesDir, game));
+// metas（ゲーム名 → gameMetadata の結果の Map）を渡すと、それを使う
+export const evaluateGames = (gamesDir, games = listGames(gamesDir), metas = null) => games.map((game) => evaluateGame(gamesDir, game, metas?.get(game)));
 
 // 必須の項目が欠けている点と、宣言の誤りを、1行ずつの文で返す（空なら問題なし）
 export const requiredProblems = (evaluations) => evaluations.flatMap(({ game, results, errors }) => [
@@ -31,4 +32,4 @@ export const requiredProblems = (evaluations) => evaluations.flatMap(({ game, re
         .map((item) => `${game}: 必須の「${item.name}」（${item.id}）を満たしていない`)
 ]);
 
-export const checkRequired = (gamesDir, games) => requiredProblems(evaluateGames(gamesDir, games));
+export const checkRequired = (gamesDir, games, metas) => requiredProblems(evaluateGames(gamesDir, games, metas));

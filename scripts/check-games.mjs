@@ -13,7 +13,7 @@ import { readdirSync, readFileSync, existsSync } from 'node:fs';
 import { join, dirname, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
-import { listGames } from './lib/games.mjs';
+import { listGames, publicDirOf } from './lib/games.mjs';
 import { gameMetadata } from './portal/metadata.mjs';
 import * as sound from '../packages/sound/scripts/sync.mjs';
 import * as motion from '../packages/motion/scripts/sync.mjs';
@@ -82,7 +82,10 @@ export const serviceWorkerSyntaxProblem = (publicDir) => {
 };
 
 // 決まりに反する点を、1行ずつの文の配列で返す（空なら問題なし）
-export function checkGames(gamesDir, games = listGames(gamesDir), { standards = true } = {}) {
+// ゲームごとの gameMetadata（公開する JS を全部読むので、1回だけ読んで使い回す）
+export const readMetadata = (gamesDir, games) => new Map(games.map((game) => [game, gameMetadata(gamesDir, game)]));
+
+export function checkGames(gamesDir, games = listGames(gamesDir), { standards = true, metas = readMetadata(gamesDir, games) } = {}) {
     const errors = [];
     const owners = { cache: new Map(), storage: new Map() };
     const claim = (kind, key, game) => {
@@ -91,7 +94,15 @@ export function checkGames(gamesDir, games = listGames(gamesDir), { standards = 
         owners[kind].set(key, game);
     };
     for (const game of games) {
-        for (const error of gameMetadata(gamesDir, game).errors) errors.push(`${game}: ${error}`);
+        for (const error of metas.get(game).errors) errors.push(`${game}: ${error}`);
+        // 公開するファイルは public/ に置く（build-site などは public/ だけを見る）
+        const publicDir = publicDirOf(gamesDir, game);
+        if (!existsSync(publicDir)) errors.push(`${game}: public/ がない（公開するファイルは public/ に置く）`);
+        // テストの設定は、直下の vitest.base.js を使う（共通の設定が効かなくなるのを防ぐ）
+        const vitestConfig = join(gamesDir, game, 'vitest.config.js');
+        if (existsSync(vitestConfig) && !/^import .+ from '\.\.\/\.\.\/vitest\.base\.js';/m.test(readFileSync(vitestConfig, 'utf8'))) {
+            errors.push(`${game}: vitest.config.js が直下の vitest.base.js を import していない`);
+        }
         // 共通の部品の写しは、同期したときのまま、元と同じであること
         for (const { pkg, label, sync } of COPIED_PARTS) {
             if (existsSync(join(gamesDir, game, sync.LOCK_FILE))) {
@@ -102,7 +113,6 @@ export function checkGames(gamesDir, games = listGames(gamesDir), { standards = 
         if (existsSync(join(gamesDir, game, 'public/js/sound/engine.js')) && !existsSync(join(gamesDir, game, sound.LOCK_FILE))) {
             errors.push(`${game}: BGM のエンジンの写しに ${sound.LOCK_FILE} がない`);
         }
-        const publicDir = existsSync(join(gamesDir, game, 'public')) ? join(gamesDir, game, 'public') : join(gamesDir, game);
         const swPath = join(publicDir, 'sw.js');
         if (existsSync(swPath)) {
             const sw = readServiceWorker(publicDir);
@@ -120,7 +130,7 @@ export function checkGames(gamesDir, games = listGames(gamesDir), { standards = 
         }
         // 保存の名前は「頭.残り」の形で書く決まり。頭を集めて、ほかのゲームと重ならないかを見る
         // あわせて、先頭に「packages/<部品> からコピーしたファイル」の印があるのに、その部品の lock がないものは誤り（手で写すと、以後の部品の直しから外れる）
-        for (const file of listFiles(publicDir, ['node_modules'])) {
+        for (const file of existsSync(publicDir) ? listFiles(publicDir, ['node_modules']) : []) {
             const text = readFileSync(file, 'utf8');
             const copiedFrom = COPIED_HEADER.exec(text.slice(0, 200))?.[1];
             const part = COPIED_PARTS.find(({ pkg }) => pkg === copiedFrom);
@@ -133,7 +143,7 @@ export function checkGames(gamesDir, games = listGames(gamesDir), { standards = 
     }
 
     // ゲームの標準の必須の項目（docs/standards.md）
-    if (standards) errors.push(...checkRequired(gamesDir, games));
+    if (standards) errors.push(...checkRequired(gamesDir, games, metas));
     // 種目の写しは、このリポジトリの games/ のときだけ見る（試験用の一時フォルダには puzzle-triathlon がない）
     if (games.includes('puzzle-triathlon') && gamesDir === join(root, 'games')) errors.push(...triathlonEventErrors());
     return errors;
@@ -144,16 +154,17 @@ export function checkGames(gamesDir, games = listGames(gamesDir), { standards = 
 export const triathlonEventErrors = (find = triathlonEventProblems) => find().map((line) => `puzzle-triathlon: ${line}`);
 
 // 落とすまではしないが、知らせること（入口のページの情報の、まだ書いていない項目）
-export const metadataWarnings = (gamesDir, games = listGames(gamesDir)) => games
-    .flatMap((game) => gameMetadata(gamesDir, game).warnings.map((warning) => `${game}: ${warning}`));
+export const metadataWarnings = (gamesDir, games = listGames(gamesDir), metas = readMetadata(gamesDir, games)) => games
+    .flatMap((game) => metas.get(game).warnings.map((warning) => `${game}: ${warning}`));
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
     const gamesDir = join(root, 'games');
     const games = listGames(gamesDir);
     const standards = !process.argv.includes('--skip-standards');
-    const warnings = metadataWarnings(gamesDir, games);
+    const metas = readMetadata(gamesDir, games);
+    const warnings = metadataWarnings(gamesDir, games, metas);
     if (warnings.length > 0) console.warn(`警告（落とさない）:\n${warnings.join('\n')}`);
-    const errors = checkGames(gamesDir, games, { standards });
+    const errors = checkGames(gamesDir, games, { standards, metas });
     if (errors.length > 0) {
         console.error(errors.join('\n'));
         process.exit(1);
