@@ -1060,7 +1060,8 @@ export default class UI {
         devButton.dataset.count = me.devCardCount > 0 ? String(me.devCardCount) : '';
         devButton.classList.toggle('ready', view.options?.playableDevCards.length > 0);
         $('act-trade').disabled = !(canAct && view.rolled);
-        $('act-end').disabled = !(canAct && view.rolled) || Boolean(view.realtime && view.done[me.id]) || !this.armEnd(view);
+        const armed = this.armEnd(view);
+        $('act-end').disabled = !armed || !(canAct && view.rolled) || Boolean(view.realtime && view.done[me.id]);
 
         // アシスト：おすすめの操作のボタンに★
         const hint = this.mode ? null : this.hint(view);
