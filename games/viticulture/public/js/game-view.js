@@ -40,6 +40,7 @@ export function createGameView(game, seat, { since = 0 } = {}) {
                 isCPU: p.isCPU,
                 lira: p.lira,
                 vp: p.vp,
+                vpFrom: { ...p.vpFrom },
                 residual: p.residual,
                 workers: p.workers,
                 temp: p.temp,

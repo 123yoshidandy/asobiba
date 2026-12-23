@@ -181,11 +181,11 @@ button {
 .c-workers { display: none; }
 
 .ticker {
-    height: 20px;
+    height: 36px;
     flex: none;
     padding: 0 6px;
     font-size: 12px;
-    line-height: 20px;
+    line-height: 18px;
     color: var(--muted);
     white-space: nowrap;
     overflow: hidden;
@@ -415,6 +415,10 @@ dialog h2 { margin: 0; font-size: 17px; outline: none; }
 .score-table td, .score-table th { padding: 6px 4px; text-align: center; border-bottom: 1px solid var(--line); }
 .score-table td:nth-child(2) { text-align: left; }
 .score-table tr.win td { color: #f0d27a; font-weight: 800; }
+.ticker div { overflow: hidden; text-overflow: ellipsis; }
+.vp-from { display: block; font-size: 11px; font-weight: 500; color: var(--muted); }
+.tile.armed { outline: 2px solid #fff; outline-offset: -2px; }
+.t-name .g { width: 14px; height: 14px; margin-left: 4px; vertical-align: -2px; }
 .dot { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 50%; background: var(--c); }
 .result-year { margin: 8px 0 0; text-align: center; color: var(--muted); font-size: 13px; }
 
