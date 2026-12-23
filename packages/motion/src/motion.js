@@ -95,6 +95,12 @@ export function hold(base) {
     return track(new Promise(resolve => setTimeout(resolve, length)), length);
 }
 
+// 読むための間（場に出た札を見る・知らせを読む）を base ミリ秒数える。動きではないので、動きを減らす設定でも縮めない
+export function read(base) {
+    if (!hasDom() || base <= 0) return Promise.resolve();
+    return track(new Promise(resolve => setTimeout(resolve, base)), base);
+}
+
 export const isIdle = () => pending.size === 0;
 
 // 動きが終わったら fn を呼ぶ（動いていなければすぐ呼ぶ）。返り値は、待つのをやめる関数

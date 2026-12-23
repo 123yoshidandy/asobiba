@@ -18,6 +18,7 @@ node packages/motion/scripts/sync.mjs check --all       # 同期したゲーム�
 - **動きを減らす設定**：OS の `prefers-reduced-motion: reduce` のときだけ、倍率 0（動かさない）。`onSpeedChange(fn)` はこの設定が変わったときだけ呼ぶ
 - **倍率**：部品の動きの長さ（`duration`・`delay`）は普通の速さで書き、部品が倍率（1 か 0）を掛ける。CSS の動きの長さを合わせるときは `ms(400)` を使う
 - **CPU は動き終わってから**：部品の動きは終わるまで数える。CPU の手番は `afterIdle(手を打つ, 間)` で予約し、動き終わってから、さらに決まった間をおいて打つ（人の手の動きを CPU の手が追い越さない）。`finished` が来ない（裏のタブなど）ときに止まらないよう、1つの動きは長さ＋0.4 秒、待ちは最長 4 秒で打ち切る
+- **読むための間は残す**：「動きを減らす」で省くのは動きだけ。場の札を見る・知らせや見出しを読むための間は `ms` を掛けずに `setTimeout` で待ち、`read(同じ長さ)` で CPU も待たせる（Issue #308）
 - **画面のないところでは何もしない**：node のテストで controller を読み込んでも動かず、`afterIdle` はすぐ（`setTimeout` で）呼ぶ
 
 ## 使い方
@@ -59,6 +60,7 @@ this.cancelCpu?.();
 | `fly(from, to, { content, delay, duration, hide, size, lift, style })` | 複製を飛ばす。`from`・`to` は位置か要素。`content` は要素か HTML。複製は body の下に置くので、em で大きさが決まる部品は `style: { fontSize }` を渡す |
 | `fadeIn`・`popIn`・`pulse`・`flipCard(el, { onHalf })` | 現れる・はねて現れる・目立たせる・裏返す（半分で中身を替える） |
 | `track(animation, longest)`・`hold(base)` | 部品の外の動きを数える |
+| `read(base)` | 読むための間を数える（動きを減らす設定でも縮めない） |
 | `whenIdle(fn)`・`idle()`・`afterIdle(fn, delay)`・`isIdle()` | 動き終わるのを待つ。`whenIdle`・`afterIdle` は取り消す関数を返す |
 | `cancelAll()` | 動いているものを止める（動きを減らす設定にしたときは自動で） |
 
