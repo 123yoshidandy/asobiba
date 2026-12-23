@@ -817,9 +817,12 @@ export default class UI {
         const controller = this.controller;
         if (!controller || controller.isOnline || !controller.game) return;
         if (controller.game.players.filter(p => !p.isCPU).length !== 1) return;
+        const id = `${GAME}-${controller.game.options.seed}`;
+        if (this.recordedId === id) return; // 結果を開き直しても、記録は1回だけ
+        this.recordedId = id;
         recordResult({
             game: GAME,
-            id: `${GAME}-${controller.game.options.seed}`,
+            id,
             outcome: view.players.length === 1 ? null : outcomeFromWinners(view.winners, view.you, view.players.length)
         });
     }
