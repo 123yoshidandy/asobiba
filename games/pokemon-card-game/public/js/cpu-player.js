@@ -1084,5 +1084,6 @@ function needValue(game, player, card) {
 // 条件を満たす最小の答え
 export function minimalAnswer(prompt) {
     if (prompt.type === 'confirm') return false;
+    if (prompt.defaultAnswer) return [...prompt.defaultAnswer];
     return Array.from({ length: prompt.min }, (_, index) => index);
 }

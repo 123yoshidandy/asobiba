@@ -6,19 +6,20 @@
  * デッキは対戦の最初に、各プレイヤーが { type: 'deck', cards, format } で送る（format は 'standard'（なければこちら）か 'extra'）
  */
 
-import Game from '../../public/js/game.js';
+import Game, { RULES_VERSION } from '../../public/js/game.js';
 import { createGameView } from '../../public/js/game-view.js';
 import { runCpuStep, actingPlayerId } from '../../public/js/cpu-player.js';
 
 // 端末から受け付ける操作と、記録する項目（proxy はサーバーだけが使う）
-const COMMAND_FIELDS = {
+export const COMMAND_FIELDS = {
     deck: ['cards', 'format'],
     playBasic: ['uid'],
     evolve: ['uid', 'target'],
     attachEnergy: ['uid', 'target'],
     playTrainer: ['uid', 'target'],
-    useAbility: ['target'],
+    useAbility: ['target', 'from'],
     useHandAbility: ['uid'],
+    useDiscardAction: ['uid'],
     useStadium: [],
     retreat: ['target'],
     attack: ['index'],
@@ -35,7 +36,7 @@ export default {
     maxCpuSteps: 3000, // CPU だけが残った部屋でも、決着まで進められるように
 
     create({ players, random }) {
-        const options = { seed: Math.floor(random() * 2 ** 32) };
+        const options = { seed: Math.floor(random() * 2 ** 32), rules: RULES_VERSION };
         return startGame(players.map(({ name, isCPU }) => ({ name, isCPU })), options, []);
     },
 

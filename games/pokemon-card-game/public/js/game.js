@@ -44,10 +44,20 @@ const newTurnState = () => ({
     abilityUseCount: {} // ポケモンのID → この番に特性を使った回数（何回でも使える特性のため）
 });
 
+// 記録の再現の結果が変わる直しは、版を上げて、新しい対局だけに効かせる（版のない保存・部屋は 1）
+// 2：にげるときは枚数でなく何個ぶんかで払う。マリガンの追加は回数の差。同時の決着は、満たした条件が多い側の勝ち
+export const RULES_VERSION = 2;
+
+// 選んだエネルギー（units は1枚ずつの何個ぶんか、indices は選んだ番号）が、need 個ぶんに足り、どの1枚を外しても足りなくなるか
+export function paysExactly(units, indices, need) {
+    const total = indices.reduce((sum, index) => sum + units[index], 0);
+    return total >= need && indices.every(index => total - units[index] < need);
+}
+
 export default class Game {
     // players: [{ name, isCPU }] / options: { seed, decks: [[カードID...], [カードID...]] }
     // decks を渡さなければ、各プレイヤーが { type: 'deck' } でデッキを決めてから始める（オンライン対戦）
-    constructor(players, { seed = 0, decks = null } = {}) {
+    constructor(players, { seed = 0, decks = null, rules = RULES_VERSION } = {}) {
         if (players.length !== 2) throw new Error('プレイヤーは2人です');
         if (decks) {
             if (decks.length !== 2) throw new Error('デッキが2つ必要です');
@@ -56,6 +66,7 @@ export default class Game {
             });
         }
         this.seed = seed >>> 0;
+        this.rules = rules;
         this.random = createRandom(this.seed);
         this.decks = decks ? [...decks] : [null, null];
         this.players = players.map((player, id) => ({
@@ -220,10 +231,12 @@ export default class Game {
 
     // 相手がマリガンした回数まで、追加で引ける
     promptMulliganDraws() {
+        // 両者が引き直した回は数えない（相手が自分より多く引き直した回数まで）
+        const extra = player => this.opponentOf(player).mulligans - (this.rules >= 2 ? player.mulligans : 0);
         const steps = this.players
-            .filter(player => this.opponentOf(player).mulligans > 0 && player.deck.length > 0)
+            .filter(player => extra(player) > 0 && player.deck.length > 0)
             .map(player => () => {
-                const max = Math.min(this.opponentOf(player).mulligans, player.deck.length);
+                const max = Math.min(extra(player), player.deck.length);
                 this.promptChoose({
                     player,
                     options: Array.from({ length: max + 1 }, (_, count) => `${count}枚`),
@@ -384,14 +397,16 @@ export default class Game {
 
     // サイドを取り切った・相手の場にポケモンがいない、を確かめる。決着したら true
     checkWinner() {
-        const wins = this.players.map(player =>
-            player.prizes.length === 0 || this.inPlay(this.opponentOf(player)).length === 0);
-        if (wins[0] && wins[1]) {
+        // 満たした条件の数。両者が同時に満たしたら、多い側の勝ち（同じ数なら引き分け）
+        const counts = this.players.map(player =>
+            Number(player.prizes.length === 0) + Number(this.inPlay(this.opponentOf(player)).length === 0));
+        const wins = counts.map(count => count > 0);
+        if (wins[0] && wins[1] && (this.rules < 2 || counts[0] === counts[1])) {
             this.endGame('draw', 'both', '両者が同時に勝利条件を満たした');
             return true;
         }
-        const winner = wins.indexOf(true);
-        if (winner === -1) return false;
+        if (!wins[0] && !wins[1]) return false;
+        const winner = counts[0] >= counts[1] ? (wins[0] ? 0 : 1) : 1;
         const loser = this.players[1 - winner];
         const reason = this.players[winner].prizes.length === 0 ? 'prizes' : 'nopokemon';
         this.endGame(winner, reason, reason === 'prizes'
@@ -514,7 +529,7 @@ export default class Game {
     }
 
     static replay(players, options, commands) {
-        const game = new Game(players, options);
+        const game = new Game(players, { ...options, rules: options.rules ?? 1 });
         game.setup();
         commands.forEach(({ playerId, ...command }, index) => {
             if (!game.applyCommand(playerId, command)) {
@@ -712,6 +727,9 @@ export default class Game {
         if (indices.length < prompt.min || indices.length > prompt.max) {
             return prompt.min === prompt.max ? `${prompt.min}つ選んでください` : `${prompt.min}〜${prompt.max}つ選んでください`;
         }
+        if (prompt.need !== undefined && !paysExactly(prompt.units, indices, prompt.need)) {
+            return `ちょうど足りる分（${prompt.need}個ぶん。1枚外すと足りなくなる選び方）を選んでください`;
+        }
         return null;
     }
 
@@ -866,6 +884,10 @@ export default class Game {
             this.log(`${this.topCard(active).name}はにげた`);
             this.switchActive(player, target);
         };
+        if (this.rules >= 2) {
+            this.payRetreat(player, active, cost, finish);
+            return;
+        }
         const kinds = new Set(active.energies.map(inst => inst.id));
         if (cost === 0 || cost >= active.energies.length || kinds.size <= 1) {
             // 2個ぶんになる特殊エネルギーがあれば、トラッシュする枚数は少なくてすむ
@@ -887,6 +909,47 @@ export default class Game {
             max: cost,
             title: `にげるためにトラッシュするエネルギーを${cost}個選ぶ`,
             purpose: 'retreat-energy',
+            callback: finish
+        });
+    }
+
+    // にげるエネルギーを払う。払い方（どのカードを何枚）が1通りなら自動で、2通り以上なら選ぶ
+    // 払いすぎ（1枚外しても足りる選び方）はできない
+    payRetreat(player, active, cost, finish) {
+        const cards = [...active.energies];
+        const units = cards.map(inst => this.energyUnits(active, [inst]).length);
+        // 同じカードはまとめて、何枚ずつ払うかの組を数える
+        const groups = [...new Set(cards.map(inst => inst.id))].map(id => cards.map((inst, index) => index).filter(index => cards[index].id === id));
+        const payments = [];
+        const walk = (g, chosen, total) => {
+            if (total >= cost) {
+                if (paysExactly(units, chosen, cost)) payments.push(chosen);
+                return;
+            }
+            if (g >= groups.length) return;
+            for (let n = 0; n <= groups[g].length; n++) walk(g + 1, [...chosen, ...groups[g].slice(0, n)], total + units[groups[g][0]] * n);
+        };
+        walk(0, [], 0);
+        if (payments.length <= 1) {
+            finish((payments[0] ?? []).map(index => cards[index]));
+            return;
+        }
+        // CPU と時間切れの答え：むだが少なく、枚数が少なく、特殊エネルギーを残すもの
+        const score = indices => indices.reduce((sum, index) => sum + units[index] * 100 + 10 + (this.cardOf(cards[index]).basic ? 0 : 1), 0);
+        const best = [...payments].sort((a, b) => score(a) - score(b))[0].slice().sort((a, b) => a - b);
+        const sizes = payments.map(payment => payment.length);
+        this.turnState.retreated = true; // 選択の間に、もう一度にげないようにする
+        this.promptCards({
+            player,
+            cards,
+            min: Math.min(...sizes),
+            max: Math.max(...sizes),
+            title: `にげるためにトラッシュするエネルギーを${cost}個ぶん選ぶ`,
+            purpose: 'retreat-energy',
+            units,
+            need: cost,
+            defaultAnswer: best,
+            cpuAnswer: () => best,
             callback: finish
         });
     }

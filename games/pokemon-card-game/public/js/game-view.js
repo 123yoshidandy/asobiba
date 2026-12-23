@@ -79,7 +79,7 @@ function pokemonView(game, pokemon, isMine) {
 
 function promptView(game, prompt, viewerId) {
     if (prompt.player.id !== viewerId) return { id: prompt.id, player: prompt.player.id, waiting: true };
-    const base = { id: prompt.id, player: prompt.player.id, type: prompt.type, title: prompt.title, purpose: prompt.purpose, min: prompt.min, max: prompt.max };
+    const base = { id: prompt.id, player: prompt.player.id, type: prompt.type, title: prompt.title, purpose: prompt.purpose, min: prompt.min, max: prompt.max, ...(prompt.need !== undefined ? { units: [...prompt.units], need: prompt.need } : {}) };
     switch (prompt.type) {
         // deck：山札から探すときの、山札の中身（本人にだけ見える）
         case 'cards': return { ...base, cards: prompt.cards.map(cardView), ...(prompt.deck ? { deck: prompt.deck.map(inst => inst.id) } : {}) };
