@@ -15,7 +15,7 @@ import { createSwipe } from './gesture.js';
 import { CELL, GEO, COLORS, drawBoard, drawPlayfield, sceneOf } from './render.js';
 import { renderHelpPictures } from './help-pictures.js';
 import { createSeed } from './random.js';
-import { bestText, formatClock, formatFrames, formatScore, normalizeStats, recordGame } from './stats.js';
+import { bestText, formatClock, formatFrames, formatScore, normalizeStats, recordGame, resultTitle } from './stats.js';
 import { load, save } from './storage.js';
 import { music, playSong, songForLevel } from './music.js';
 import { recordResult } from './netplay/user-stats.js';
@@ -206,26 +206,22 @@ export default class UI {
         const { result, best } = this.outcome;
         this.releaseInputs();
 
-        let title;
+        const title = resultTitle(result, best);
+        const toppedOut = result.mode === 'ultra' && result.reason !== 'time';
         let main;
         let rows;
         const common = [['プレイ時間', formatFrames(result.frames)], ['ブロック', `${result.pieces} 個`], ['最大のコンボ', `${Math.max(0, result.maxCombo)} 回`], ['4 列消し', `${result.clears[4]} 回`]];
         if (result.mode === 'sprint') {
-            title = result.cleared ? 'クリア！' : `${SPRINT_LINES} 列に届きませんでした`;
             main = result.cleared ? formatFrames(result.frames) : `${result.lines} 列`;
             rows = [['得点', formatScore(result.score)], ['レベル', `${result.level}`], ...common.slice(1)];
         } else if (result.mode === 'ultra') {
-            title = 'タイムアップ';
             main = `${formatScore(result.score)} 点`;
-            rows = [['消した列', `${result.lines} 列`], ['レベル', `${result.level}`], ...common.slice(1)];
+            rows = [['消した列', `${result.lines} 列`], ['レベル', `${result.level}`], ...(toppedOut ? common : common.slice(1))];
         } else {
-            title = best ? '新記録！' : 'ゲームオーバー';
             main = `${formatScore(result.score)} 点`;
             rows = [['消した列', `${result.lines} 列`], ['レベル', `${result.level}`], ...common];
         }
-        if (best && result.mode !== 'marathon') title = result.mode === 'sprint' ? '最速の新記録！' : '新記録！';
-        if (result.mode === 'sprint' && result.cleared && !best) title = 'クリア！';
-        music.play(result.mode === 'sprint' ? (result.cleared ? 'win' : 'lose') : (best ? 'win' : 'notify'));
+        music.play(result.mode === 'sprint' ? (result.cleared ? 'win' : 'lose') : (best ? 'win' : toppedOut ? 'lose' : 'notify'));
         $('result-title').textContent = title;
         $('result-mode').textContent = MODES[result.mode].label;
         $('result-main').textContent = main;

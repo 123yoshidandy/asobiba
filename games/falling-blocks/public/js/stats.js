@@ -6,7 +6,7 @@
  * 1ゲームは、終わりまで遊んだとき（出口がふさがれた・40 列を消した・2 分が経った。途中でやめたものは数えない）
  */
 
-import { FPS } from './game.js';
+import { FPS, SPRINT_LINES } from './game.js';
 
 const count = (value) => (Number.isFinite(value) && value >= 0 ? Math.floor(value) : 0);
 
@@ -54,6 +54,16 @@ export function recordGame(stats, result) {
     if (score > mode.bestScore) { mode.bestScore = score; best = true; }
     mode.bestLines = Math.max(mode.bestLines, count(result.lines));
     return { best };
+}
+
+// 結果の窓の見出し（result は game.js の summary。best はそのモードの最高を更新したか）
+export function resultTitle(result, best) {
+    if (result.mode === 'sprint') return result.cleared ? (best ? '最速の新記録！' : 'クリア！') : `${SPRINT_LINES} 列に届きませんでした`;
+    if (result.mode === 'ultra') {
+        if (result.reason !== 'time') return 'ゲームオーバー'; // 2分より前に、出口がふさがれた
+        return best ? '新記録！' : 'タイムアップ';
+    }
+    return best ? '新記録！' : 'ゲームオーバー';
 }
 
 // 点の表示（'12,340'）
