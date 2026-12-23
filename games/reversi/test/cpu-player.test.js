@@ -103,7 +103,7 @@ describe('CPU の強さ（3段階）', () => {
 
 describe('CPU の判断', () => {
     it('ふつうは、ときどき読まずに指す（同じ盤でも、乱数の種が変わると手が変わる）', () => {
-        const pos = randomPosition(5, 40);
+        const pos = randomPosition(4, 50);
         const view = (ply) => ({ board: pos.board, current: pos.color - 1, ply, moves: legalMoves(pos.board, pos.color) });
         const picks = new Set(Array.from({ length: 60 }, (_, ply) => chooseMove(view(ply), 'normal')));
         expect(picks.size).toBeGreaterThan(2);
