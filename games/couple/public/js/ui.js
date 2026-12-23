@@ -661,7 +661,7 @@ export default class UI {
     }
 
     showResult({ moves, ms, hints, best }) {
-        const { resultTitle, resultSub, resultList, resultBest, again, result } = this.els;
+        const { resultTitle, resultSub, resultList, resultBest, result } = this.els;
         resultTitle.textContent = '上がり！';
         resultSub.textContent = '52枚すべてを取りました';
         const rows = [['手数', `${moves}手`], ['タイム', formatTime(ms)], ['ヒント', hints ? `${hints}回` : 'なし']];
@@ -669,7 +669,6 @@ export default class UI {
         const updated = [best.bestMoves && '最少の手数', best.bestMs && '最短のタイム'].filter(Boolean);
         resultBest.hidden = !updated.length;
         resultBest.textContent = updated.length ? `${updated.join('と')}を更新しました` : '';
-        again.textContent = 'もう一度';
         if (!result.open) result.showModal();
     }
 
@@ -732,6 +731,7 @@ export default class UI {
         els.restart.addEventListener('click', () => this.restart());
         els.newGame.addEventListener('click', () => this.startFree());
         els.again.addEventListener('click', () => this.startFree());
+        $('result-same').addEventListener('click', () => this.restart());
         $('result-home').addEventListener('click', () => {
             this.closeDialogs();
             this.showTitle();
