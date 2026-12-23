@@ -14,7 +14,7 @@
  */
 
 import Game, { PLAYERS, COMMAND_FIELDS, CLOCK_PRESETS, VARIANTS, normalizeOptions, clockOption } from '../../public/js/game.js';
-import { SIZES } from '../../public/js/rules.js';
+import { SIZES, FIELDS } from '../../public/js/rules.js';
 import { createGameView } from '../../public/js/game-view.js';
 import { runCpuStep, isCpuTurn } from '../../public/js/cpu-player.js';
 import { cpuTakesOver } from 'netplay-kit/server/cpu-takes-over.js';
@@ -22,6 +22,16 @@ import { cpuTakesOver } from 'netplay-kit/server/cpu-takes-over.js';
 // 部屋の CPU は「ふつう」で打つ
 const ROOM_CPU_LEVEL = 'normal';
 const DEFAULT_SIZE = '15';
+
+// 盤の形を確かめて足す。重力と消える石は組み合わせないので、あとから選んだ方を残す
+function withField(patch, current, settings) {
+    let field = Object.hasOwn(FIELDS, patch?.field) ? patch.field : current?.field ?? 'plain';
+    if (field === 'gravity' && settings.variant === 'vanish') {
+        if (Object.hasOwn(patch ?? {}, 'field')) settings.variant = 'standard';
+        else field = 'plain';
+    }
+    return { ...settings, field };
+}
 
 export default {
     minPlayers: PLAYERS,
@@ -33,8 +43,8 @@ export default {
     // ロビーで決める盤の大きさ（文字で持つ。'15'・'10'）と持ち時間（CLOCK_PRESETS の名前。既定はなし）と遊び方（VARIANTS の名前。既定はふつう）
     // とスワップ（'off'・'on'。既定は off。黒の最初の1手のあと、白が色を入れ替えられる。入れ替えは操作 swap として記録に残る）
     settings: {
-        defaults: () => ({ size: DEFAULT_SIZE, clock: 'none', variant: 'standard', swap: 'off' }),
-        validate: (patch, current) => ({
+        defaults: () => ({ size: DEFAULT_SIZE, clock: 'none', variant: 'standard', swap: 'off', field: 'plain' }),
+        validate: (patch, current) => withField(patch, current, {
             size: SIZES.map(String).includes(String(patch?.size)) ? String(patch.size) : current?.size ?? DEFAULT_SIZE,
             clock: Object.hasOwn(CLOCK_PRESETS, patch?.clock) ? patch.clock : current?.clock ?? 'none',
             variant: Object.hasOwn(VARIANTS, patch?.variant) ? patch.variant : current?.variant ?? 'standard',
@@ -48,12 +58,13 @@ export default {
         const seed = Math.floor((random ?? Math.random)() * 2 ** 32);
         const variant = Object.hasOwn(VARIANTS, settings?.variant) ? settings.variant : 'standard';
         const swap = settings?.swap === 'on';
-        const merged = { seed, ...(settings?.size ? { size: Number(settings.size) } : {}), ...(clock ? { clock } : {}), variant, ...(swap ? { swap } : {}) };
+        const field = Object.hasOwn(FIELDS, settings?.field) && !(settings.field === 'gravity' && variant === 'vanish') ? settings.field : 'plain';
+        const merged = { seed, field, ...(settings?.size ? { size: Number(settings.size) } : {}), ...(clock ? { clock } : {}), variant, ...(swap ? { swap } : {}) };
         let checked;
         try {
             checked = normalizeOptions(merged);
         } catch {
-            checked = normalizeOptions({ seed, ...(clock ? { clock } : {}), variant, ...(swap ? { swap } : {}) });
+            checked = normalizeOptions({ seed, field, ...(clock ? { clock } : {}), variant, ...(swap ? { swap } : {}) });
         }
         const game = new Game(players.map(p => ({ ...p, cpuLevel: p.isCPU ? ROOM_CPU_LEVEL : null })), checked);
         game.turnStartedAt = now ?? 0;

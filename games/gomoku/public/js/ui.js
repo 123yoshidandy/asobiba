@@ -12,7 +12,7 @@
  * - CPU 戦が終わったら、ログインしている人の記録に結果を送る（オンラインはサーバーが記録する）
  */
 
-import { SIZES, COLOR_NAME, sqName } from './rules.js';
+import { SIZES, COLOR_NAME, sqName, HOLE, FIELDS, landingPoint } from './rules.js';
 import LocalGameController, { loadSavedGame, clearSavedGame } from './game-controller.js';
 import { normalizeLevel, suggest } from './cpu-player.js';
 import { music } from './music.js';
@@ -40,12 +40,27 @@ const VARIANT_OPTIONS = Object.entries(VARIANTS).map(([value, v]) => ({ value, l
 // 結果などに添える遊び方の名前（ふつうは添えない）
 const variantSuffix = (variant) => (variant && variant !== 'standard' ? `・${VARIANTS[variant].name}` : '');
 
+// 盤の形の名前（ふつうは添えない）
+const fieldSuffix = (field) => (field && field !== 'plain' ? `・${FIELDS[field].name}` : '');
+
+// 端がつながる盤の印：盤の外へ続く点線
+function wrapMarks(size) {
+    const ext = boardExtent(size);
+    const end = MARGIN + size - 1;
+    let d = '';
+    for (let i = 0; i < size; i++) {
+        const v = MARGIN + i;
+        d += `M0 ${v}H${MARGIN}M${end} ${v}H${ext}M${v} 0V${MARGIN}M${v} ${end}V${ext}`;
+    }
+    return `<path class="wrap-lines" d="${d}" stroke-width="0.07" stroke-dasharray="0.16 0.12"/>`;
+}
+
 const $ = (selector) => document.querySelector(selector);
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 const coarsePointer = () => window.matchMedia?.('(pointer: coarse)').matches;
 
 function loadSettings() {
-    const defaults = { mode: 'cpu', size: 15, level: 'normal', color: 1, blind: false, clock: 'none', variant: 'standard', swap: false };
+    const defaults = { mode: 'cpu', size: 15, level: 'normal', color: 1, blind: false, clock: 'none', variant: 'standard', swap: false, field: 'plain' };
     try {
         const saved = loadJson(SETTINGS_KEY, {});
         return {
@@ -56,6 +71,7 @@ function loadSettings() {
             blind: typeof saved.blind === 'boolean' ? saved.blind : defaults.blind,
             clock: Object.hasOwn(CLOCK_PRESETS, saved.clock) ? saved.clock : defaults.clock,
             variant: Object.hasOwn(VARIANTS, saved.variant) ? saved.variant : defaults.variant,
+            field: Object.hasOwn(FIELDS, saved.field) && !(saved.field === 'gravity' && saved.variant === 'vanish') ? saved.field : defaults.field,
             swap: typeof saved.swap === 'boolean' ? saved.swap : defaults.swap
         };
     } catch {
@@ -95,6 +111,7 @@ export default class UI {
                 { key: 'size', label: '盤の大きさ', options: [{ value: '15', label: '15路' }, { value: '10', label: '10路' }] },
                 { key: 'clock', label: '持ち時間', options: CLOCK_OPTIONS },
                 { key: 'variant', label: '遊び方', options: VARIANT_OPTIONS },
+                { key: 'field', label: '盤の形', options: Object.entries(FIELDS).map(([value, f]) => ({ value, label: f.label })) },
                 { key: 'swap', label: 'スワップ', options: SWAP_OPTIONS }
             ],
             onStart: (controller) => this.beginGame(controller),
@@ -187,7 +204,7 @@ export default class UI {
             ? [{ name: '黒', isCPU: false }, { name: '白', isCPU: false }]
             : [{ name: currentUser() || 'あなた', isCPU: false }, { name: 'CPU', isCPU: true, cpuLevel: level }];
         const variant = this.settings.variant;
-        const options = { size, seed, ...(clock ? { clock } : {}), ...(variant !== 'standard' ? { variant } : {}), ...(this.settings.swap ? { swap: true } : {}) };
+        const options = { size, seed, ...(clock ? { clock } : {}), ...(variant !== 'standard' ? { variant } : {}), ...(this.settings.field !== 'plain' ? { field: this.settings.field } : {}), ...(this.settings.swap ? { swap: true } : {}) };
         if (mode === 'two') options.black = 0;
         else if (color === 1) options.black = 0;
         else if (color === 2) options.black = 1;
@@ -227,6 +244,7 @@ export default class UI {
         toggle('#blind', 'blind');
         pick('#clock', 'clock');
         pick('#variant', 'variant');
+        pick('#field', 'field');
         toggle('#swap', 'swap');
         $('#swap-now').addEventListener('click', () => this.swapNow());
         $('#start').addEventListener('click', () => this.newGame());
@@ -285,6 +303,8 @@ export default class UI {
         const c = Math.round(x);
         const r = Math.round(y);
         if (c < 0 || r < 0 || c >= v.size || r >= v.size || Math.abs(x - c) > 0.62 || Math.abs(y - r) > 0.62) return null;
+        // 重力：列のどこを押しても、落ちる点を指す
+        if (v.field === 'gravity') return landingPoint(v.board, v.size, c) ?? r * v.size + c;
         return r * v.size + c;
     }
 
@@ -298,6 +318,12 @@ export default class UI {
         return this.settings.blind && !this.view?.over;
     }
 
+    // 仮置き・影を出せる点（穴はいつも見えるので出さない。目隠しでは、石のある点にも出す）
+    canAim(sq) {
+        const c = this.view.board[sq];
+        return c === 0 || (this.hidden() && c !== HOLE);
+    }
+
     bindBoard() {
         const board = $('#board');
         board.addEventListener('pointerdown', (event) => {
@@ -307,7 +333,7 @@ export default class UI {
             this.press = { sq, pointerId: event.pointerId, hadPending: this.pending, moved: false };
             try { board.setPointerCapture(event.pointerId); } catch { /* 取れなくても動く */ }
             // 目隠しでは、石のある点にも仮置きできる（どこに石があるかは見えないので、打つときに知らせる）
-            if (this.confirmMode && sq !== null && (this.hidden() || v.board[sq] === 0) && sq !== this.pending) {
+            if (this.confirmMode && sq !== null && this.canAim(sq) && sq !== this.pending) {
                 music.play('select');
                 this.pending = sq;
                 this.renderBoard();
@@ -320,14 +346,14 @@ export default class UI {
             const press = this.press;
             if (press && press.pointerId === event.pointerId) {
                 if (sq !== press.sq) press.moved = true;
-                if (this.confirmMode && sq !== null && (this.hidden() || v.board[sq] === 0) && sq !== this.pending) {
+                if (this.confirmMode && sq !== null && this.canAim(sq) && sq !== this.pending) {
                     this.pending = sq;
                     this.renderBoard();
                 }
                 return;
             }
             if (event.pointerType === 'mouse') {
-                const hover = this.canPlay() && sq !== null && (this.hidden() || v.board[sq] === 0) ? sq : null;
+                const hover = this.canPlay() && sq !== null && this.canAim(sq) ? sq : null;
                 if (hover !== this.hover) {
                     this.hover = hover;
                     this.renderBoard();
@@ -362,7 +388,7 @@ export default class UI {
         if (!this.canPlay() || sq === null) return;
         if (v.board[sq] !== 0) {
             music.play('error');
-            this.toast('そこには石があります');
+            this.toast(v.board[sq] === HOLE ? 'そこは穴です' : 'そこには石があります');
             this.pending = null;
             this.renderBoard();
             return;
@@ -405,7 +431,12 @@ export default class UI {
         mark('#clock', clock);
         mark('#variant', variant);
         $('#swap button').setAttribute('aria-checked', String(swap));
-        $('#variant-desc').textContent = VARIANTS[variant].desc;
+        const { field } = this.settings;
+        mark('#field', field);
+        // 重力と消える石は組み合わせない
+        document.querySelector('#variant button[data-value="vanish"]').disabled = field === 'gravity';
+        document.querySelector('#field button[data-value="gravity"]').disabled = variant === 'vanish';
+        $('#variant-desc').textContent = [VARIANTS[variant].desc, FIELDS[field].desc].filter(Boolean).join('。');
         document.querySelectorAll('.cpu-only').forEach(el => el.classList.toggle('off', mode !== 'cpu'));
     }
 
@@ -436,6 +467,8 @@ export default class UI {
             <h3>操作</h3>
             <p>点を押すと置きます。盤が小さく表示されるとき（スマホの15路）は、押すと仮に置かれ、指を動かすと位置を直せます。もう一度押すか「ここに打つ」で置きます。直前の手には金の輪が付きます。</p>
             <p>上のボタン：待った（1手戻す。CPU 戦では CPU の手もいっしょに戻します）・棋譜・目隠し・投了・ヒント（おすすめの手を黄色の輪で示す）・サウンド・遊び方。</p>
+            <h3>盤の形</h3>
+            <p>タイトル画面（オンラインはロビー）で、盤の形を選べます。<b>端がつながる</b>は、上と下、左と右の端がつながり、並びは端をまたいで数えます（盤のまわりの点線が目印）。<b>重力</b>は、列のどこを押しても、石がいちばん下の空きに落ちます（消える石とは組み合わせません）。<b>穴あき</b>は、黒い四角の穴に石を置けず、並びもそこで切れます。穴は対局ごとに点対称に開きます。</p>
             <h3>目隠し</h3>
             <p>石を見せずに、どこに置いたかを覚えて打ちます。直前の手の点だけが金の四角で示されます。石のある点に置こうとすると知らせます。終わると石が見えます。タイトル画面と、対局中の目のボタンで切り替えられます。</p>
             <h3 data-tab="消える石">遊び方：消える石</h3>
@@ -578,10 +611,16 @@ export default class UI {
         $('#blind-toggle').setAttribute('aria-pressed', String(this.settings.blind));
         const parts = [this.baseCache?.size === size ? this.baseCache.svg : this.cacheBase(size)];
         const last = v.lastMove?.sq ?? -1;
+        if (v.field === 'torus') parts.push(wrapMarks(size));
+        v.board.forEach((c, sq) => {
+            if (c !== HOLE) return;
+            const [x, y] = pointXY(sq, size);
+            parts.push(`<rect class="hole" x="${x - 0.4}" y="${y - 0.4}" width="0.8" height="0.8" rx="0.16"/>`);
+        });
         const fading = blind || v.over ? [] : (v.vanishNext ?? []).filter(sq => sq !== null);
         if (!blind) {
             v.board.forEach((c, sq) => {
-                if (c) parts.push(stoneAt(sq, size, c, [anim?.sq === sq ? 'drop' : '', fading.includes(sq) ? 'fading' : ''].join(' ').trim()));
+                if (c && c !== HOLE) parts.push(stoneAt(sq, size, c, [anim?.sq === sq ? 'drop' : '', fading.includes(sq) ? 'fading' : ''].join(' ').trim()));
             });
             fading.forEach(sq => {
                 const [x, y] = pointXY(sq, size);
@@ -601,13 +640,16 @@ export default class UI {
         // 五連
         const line = v.result?.line;
         if (line?.length) {
-            const [x1, y1] = pointXY(line[0], size);
-            const [x2, y2] = pointXY(line.at(-1), size);
             line.forEach(sq => {
                 const [x, y] = pointXY(sq, size);
                 parts.push(`<circle class="win-stone" cx="${x}" cy="${y}" r="0.44" stroke-width="0.07"/>`);
             });
-            parts.push(`<line class="win-line" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke-width="0.14"/>`);
+            // 隣り合う点だけを線で結ぶ（端をまたぐところは切る）
+            for (let i = 1; i < line.length; i++) {
+                const [x1, y1] = pointXY(line[i - 1], size);
+                const [x2, y2] = pointXY(line[i], size);
+                if (Math.abs(x1 - x2) <= 1 && Math.abs(y1 - y2) <= 1) parts.push(`<line class="win-line" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke-width="0.14"/>`);
+            }
         }
         // 仮に置いた石と十字の線／マウスの下の薄い石
         if (this.pending !== null) {
@@ -641,7 +683,7 @@ export default class UI {
         const v = this.view;
         const el = $('#status');
         if (v.over) {
-            el.textContent = `${resultText({ result: v.result })}・${v.moveNumber}手${variantSuffix(v.variant)}`;
+            el.textContent = `${resultText({ result: v.result })}・${v.moveNumber}手${variantSuffix(v.variant)}${fieldSuffix(v.field)}`;
             return;
         }
         if (this.pending !== null) {
@@ -657,7 +699,7 @@ export default class UI {
             el.textContent = '打つか、「色を入れ替える」を選べます';
             return;
         }
-        el.innerHTML = `${v.variant && v.variant !== 'standard' ? `<span>${VARIANTS[v.variant].name}</span>` : ''}${v.swapped ? '<span>入れ替え済み</span>' : ''}<span>${v.moveNumber}手</span><span class="side">${stoneSvg(v.colors[last.seat])}<b>${sqName(last.sq, v.size)}</b></span>${this.hidden() ? '<span>目隠し</span>' : ''}`;
+        el.innerHTML = `${v.variant && v.variant !== 'standard' ? `<span>${VARIANTS[v.variant].name}</span>` : ''}${v.field && v.field !== 'plain' ? `<span>${FIELDS[v.field].name}</span>` : ''}${v.swapped ? '<span>入れ替え済み</span>' : ''}<span>${v.moveNumber}手</span><span class="side">${stoneSvg(v.colors[last.seat])}<b>${sqName(last.sq, v.size)}</b></span>${this.hidden() ? '<span>目隠し</span>' : ''}`;
     }
 
     renderActions(view) {
@@ -752,7 +794,7 @@ export default class UI {
             : twoPlayers ? `${COLOR_NAME[r.color]}の勝ち`
                 : r.winner === v.you ? 'あなたの勝ち' : `${this.nameOf(r.winner)}の勝ち`;
         $('#result-title').textContent = title;
-        $('#result-sub').textContent = `${resultText({ result: r })}・${v.moveNumber}手${variantSuffix(v.variant)}`;
+        $('#result-sub').textContent = `${resultText({ result: r })}・${v.moveNumber}手${variantSuffix(v.variant)}${fieldSuffix(v.field)}`;
         $('#result').showModal();
     }
 

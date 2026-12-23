@@ -32,7 +32,7 @@
  * - 時刻は持たない。手番が始まった時刻（turnStartedAt）は、コントローラーとサーバーが外から入れる
  */
 
-import { BLACK, WHITE, EMPTY, SIZES, COLOR_NAME, createBoard, winningLine, isFull, sqName } from './rules.js';
+import { BLACK, WHITE, EMPTY, HOLE, SIZES, COLOR_NAME, FIELDS, createBoard, winningLine, isFull, sqName, holeSquares, playableSquares } from './rules.js';
 import { createRandom } from './random.js';
 import { normalizeClock, createClockSides, limitOf, spend } from './clock.js';
 
@@ -81,7 +81,10 @@ export function normalizeOptions(options = {}) {
     if (!Object.hasOwn(VARIANTS, variant)) throw new Error('遊び方が正しくありません');
     const clock = normalizeClock(options.clock);
     if (options.swap !== undefined && typeof options.swap !== 'boolean') throw new Error('スワップの設定が正しくありません');
-    return { size, seed, black, ...(clock ? { clock } : {}), ...(variant !== 'standard' ? { variant } : {}), ...(options.swap ? { swap: true } : {}) };
+    const field = options.field ?? 'plain';
+    if (!Object.hasOwn(FIELDS, field)) throw new Error('盤の形が正しくありません');
+    if (field === 'gravity' && variant === 'vanish') throw new Error('重力と消える石は組み合わせられません');
+    return { size, seed, black, ...(field !== 'plain' ? { field } : {}), ...(clock ? { clock } : {}), ...(variant !== 'standard' ? { variant } : {}), ...(options.swap ? { swap: true } : {}) };
 }
 
 export default class Game {
@@ -97,6 +100,8 @@ export default class Game {
         this.blackSeat = this.options.black;
         this.board = createBoard(this.size);
         this.variant = variantOf(this.options);
+        this.field = this.options.field ?? 'plain';         // 盤の形（FIELDS）
+        if (this.field === 'holes') for (const sq of holeSquares(this.size, this.options.seed)) this.board[sq] = HOLE;
         this.swapped = false;                               // スワップで色を入れ替えたか
         this.swapAt = null;                                 // 入れ替えたときの手数（棋譜に出す）
         this.stones = [[], []];                             // 席ごとに、盤にある石を置いた順に（消える石で使う）
@@ -139,9 +144,7 @@ export default class Game {
 
     moves() {
         if (this.isOver()) return [];
-        const list = [];
-        this.board.forEach((c, sq) => { if (c === EMPTY) list.push(sq); });
-        return list;
+        return playableSquares(this.board, this.size, this.field);
     }
 
     // ---- 持ち時間 ----
@@ -214,7 +217,9 @@ export default class Game {
         }
         const { sq } = command;
         if (!Number.isInteger(sq) || sq < 0 || sq >= this.size * this.size) return this.fail('点が正しくありません');
+        if (this.board[sq] === HOLE) return this.fail('そこは穴です');
         if (this.board[sq] !== EMPTY) return this.fail(sq === this.vanishNext(playerId) ? '次に消える石の点には置けません' : 'そこには石があります');
+        if (this.field === 'gravity' && !this.moves().includes(sq)) return this.fail('石は下から積みます');
         this.play(playerId, sq);
         this.commands.push({ playerId, command: { type: 'move', sq } });
         return true;
@@ -252,7 +257,7 @@ export default class Game {
         this.current = 1 - seat;
         this.log(`${this.moveNumber}. ${COLOR_NAME[color]}：${sqName(sq, this.size)}${gone !== null ? `（${sqName(gone, this.size)} が消える）` : ''}`);
         this.pushEvent({ type: 'move', seat, sq });
-        const line = winningLine(this.board, this.size, sq);
+        const line = winningLine(this.board, this.size, sq, { wrap: this.field === 'torus' });
         if (line && this.variant === 'misere') {
             this.end({ winner: 1 - seat, reason: 'misere', line });
             this.log(`五つ並べてしまいました。${resultText(this)}`);

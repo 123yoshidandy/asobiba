@@ -44,26 +44,32 @@ const thinkMs = (view) => {
 };
 
 // スワップで、黒の最初の1手が中央に近い（黒が有利そうな）か
-export function isStrongOpening(sq, size) {
+export function isStrongOpening(sq, size, field = 'plain') {
+    // 端がつながる盤はどの点も同じなので、黒の最初の1手はいつも有利。重力では、真ん中に近い列かで見る
+    if (field === 'torus') return true;
+    if (field === 'gravity') return Math.abs((sq % size) - (size - 1) / 2) <= Math.floor(size / 5) + 0.5;
     const center = centerPoint(size);
     const near = Math.floor(size / 5);
     return Math.max(Math.abs(Math.floor(sq / size) - Math.floor(center / size)), Math.abs((sq % size) - (center % size))) <= near;
 }
 
 // スワップのとき、先手の CPU が打つ最初の点（中央から斜めに、有利と見なす範囲のすぐ外までずらす。どちらの色でも極端に有利にならないように）
-export function swapOpening(size) {
+export function swapOpening(size, field = 'plain', board = null) {
     const center = centerPoint(size);
     const d = Math.floor(size / 5) + 1;
-    return (Math.floor(center / size) + d) * size + (center % size) + d;
+    if (field === 'gravity') return (size - 1) * size + Math.min(size - 1, (center % size) + d + 1);
+    let sq = (Math.floor(center / size) + d) * size + (center % size) + d;
+    while (board && board[sq] !== EMPTY) sq++;  // 穴なら隣へ
+    return sq;
 }
 
 export function decide(view, level = 'normal') {
     if (view.over || !view.myTurn) return null;
     const maxMs = thinkMs(view);
-    if (view.canSwap && isStrongOpening(view.history[0], view.size)) return { type: 'swap' };
-    if (view.swap && view.moveNumber === 0) return { type: 'move', sq: swapOpening(view.size) };
+    if (view.canSwap && isStrongOpening(view.history[0], view.size, view.field)) return { type: 'swap' };
+    if (view.swap && view.moveNumber === 0) return { type: 'move', sq: swapOpening(view.size, view.field, view.board) };
     if (view.variant === 'misere') {
-        const choice = chooseMisereMove(view.board, view.size, view.toPlay, { level, maxMs });
+        const choice = chooseMisereMove(view.board, view.size, view.toPlay, { level, maxMs, field: view.field });
         return choice ? { type: 'move', sq: choice.sq } : null;
     }
     // 消える石：置くと先に消える自分の石を除いた盤で読む（その点には置けないので、選んだらもとの盤で読み直す）
@@ -71,10 +77,10 @@ export function decide(view, level = 'normal') {
     if (gone !== null) {
         const board = [...view.board];
         board[gone] = EMPTY;
-        const choice = chooseMove(board, view.size, view.toPlay, { level, maxMs });
+        const choice = chooseMove(board, view.size, view.toPlay, { level, maxMs, field: view.field });
         if (choice && choice.sq !== gone) return { type: 'move', sq: choice.sq };
     }
-    const choice = chooseMove(view.board, view.size, view.toPlay, { level, maxMs });
+    const choice = chooseMove(view.board, view.size, view.toPlay, { level, maxMs, field: view.field });
     return choice ? { type: 'move', sq: choice.sq } : null;
 }
 
@@ -98,7 +104,7 @@ export function runCpuStep(game, { elapsed = 0 } = {}) {
 export function applyDecision(game, seat, command, elapsed = 0) {
     if (game.isFlagged(elapsed)) return game.timeout(game.clockSeat(), elapsed);
     if (command && game.applyCommand(seat, command, elapsed)) return true;
-    const free = game.board.indexOf(EMPTY);
+    const free = game.moves()[0] ?? -1;
     return free >= 0 && game.applyCommand(seat, { type: 'move', sq: free }, elapsed);
 }
 

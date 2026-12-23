@@ -59,6 +59,12 @@
                     <button type="button" role="radio" data-value="vanish">消える石</button>
                     <button type="button" role="radio" data-value="misere">逆ルール</button>
                 </div>
+                <div id="field" class="segmented" role="radiogroup" aria-label="盤の形">
+                    <button type="button" role="radio" data-value="plain">ふつうの盤</button>
+                    <button type="button" role="radio" data-value="torus">端がつながる</button>
+                    <button type="button" role="radio" data-value="gravity">重力</button>
+                    <button type="button" role="radio" data-value="holes">穴あき</button>
+                </div>
                 <p id="variant-desc" class="variant-desc" aria-live="polite"></p>
                 <!-- 目隠し（石を見せない）と、スワップ（黒の最初の1手のあと、白が色を入れ替えられる）。それぞれ ON/OFF -->
                 <div class="switches">
