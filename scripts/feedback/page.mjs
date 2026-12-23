@@ -1,14 +1,22 @@
 // 要望・不具合のページ（_site/feedback/）を作る（scripts/build-site.mjs から呼ぶ）。docs/feedback.md
-import { cpSync, mkdirSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { DEPLOYED_STATS_URL } from '../../packages/netplay-kit/client/user-stats.js';
+import { runInNewContext } from 'node:vm';
 import { escapeHtml } from '../portal/html.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 
+// 記録の API の URL は、リポジトリ直下の online-url.js の DEPLOYED_STATS_URL が正（node scripts/set-online-url.mjs --stats）。
+// online-url.js は export を持たない普通のスクリプトなので、空の場所で実行して値を読む
+export function readStatsUrl(file = join(here, '..', '..', 'online-url.js')) {
+    const scope = {};
+    runInNewContext(readFileSync(file, 'utf8'), scope);
+    return scope.DEPLOYED_STATS_URL ?? '';
+}
+
 // games: [{ game, name }]。?game=<名前> で開いたとき、client.js がその名前を「このゲーム（ゲーム名）」に使う（#131。ゲームを選ぶ欄は置かない）
-export function feedbackPageHtml({ apiUrl = DEPLOYED_STATS_URL, games = [] } = {}) {
+export function feedbackPageHtml({ apiUrl = readStatsUrl(), games = [] } = {}) {
     const gameNames = JSON.stringify(Object.fromEntries(games.map(({ game, name }) => [game, name])));
     return `<!DOCTYPE html>
 <html lang="ja" data-api="${escapeHtml(apiUrl)}" data-games="${escapeHtml(gameNames)}">
