@@ -27,6 +27,10 @@ export const FIELD_PILES = 6;           // 場の表の山の数（人数によ�
 export const TARGET = 5;                // ちょうどこの数でベル
 export const BELL_PAUSE_MS = 1500;      // ベルが当たったあと、次に自動でめくるまでの間
 export const WRONG_LOCK_MS = 800;       // まちがえたあと、この間は鳴らせない（続けて押したときの空振りを防ぐ）
+// 規則の版。2 から、5つが崩れた直後のベルは罰なしで断る。版のない記録（以前の保存・部屋）は 1 として再現する
+export const RULES_VERSION = 2;
+export const BROKE_GRACE_MS = 250;        // 5つがめくれて崩れてから、この間のベルはお手つきにしない
+export const BROKE_GRACE_ONLINE_MS = 500; // オンラインは、時刻がサーバーに届いた時なので、通信の往復の分を足す
 export const MODES = ['practice', 'cpu', 'online'];
 export const LEVELS = ['easy', 'normal', 'strong'];
 // 旧い強さの名前（hard など）を今の名前に読み替える（保存・部屋の設定・画面で読むときに通す）
@@ -55,7 +59,7 @@ export const fiveFruits = tops => fruitTotals(tops).flatMap((total, fruit) => (t
 
 export default class Game {
     // players: [{ name, isCPU }]、options: { seed, mode, level, speed }
-    constructor(players, { seed = 1, mode = 'cpu', level = 'normal', speed = 'normal' } = {}) {
+    constructor(players, { seed = 1, mode = 'cpu', level = 'normal', speed = 'normal', rules = RULES_VERSION } = {}) {
         if (!Array.isArray(players) || players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) {
             throw new Error('人数が正しくありません');
         }
@@ -63,6 +67,7 @@ export default class Game {
         this.mode = MODES.includes(mode) ? mode : 'cpu';
         this.level = normalizeLevel(level);
         this.speed = speed in SPEEDS ? speed : 'normal';
+        this.rules = rules;
         this.players = players.map((player, seat) => ({
             seat,
             name: String(player.name ?? `P${seat + 1}`),
@@ -85,6 +90,7 @@ export default class Game {
         this.bellVersion = -1;            // 最後にベルが当たったときの場の版（押し負けたベルを罰なしで断るため）
         this.changedAt = 0;               // 見えているカードが最後に変わった時刻
         this.lastT = 0;                   // 最後の操作の時刻（記録の時刻は減らない）
+        this.brokeAt = -Infinity;         // 5つがカードがめくれて崩れた最後の時刻
         this.phase = 'play';
         this.endT = null;
         this.commands = [];
@@ -96,7 +102,7 @@ export default class Game {
     }
 
     static replay(players, options, commands) {
-        const game = new Game(players, options);
+        const game = new Game(players, { ...options, rules: options?.rules ?? 1 });
         for (const entry of commands) {
             const { seat, ...command } = entry;
             if (!game.applyCommand(seat, command)) {
@@ -163,12 +169,14 @@ export default class Game {
             this.finish(t, 'deck');
             return true;
         }
+        const hadFive = this.fives().length > 0;
         const card = this.stock.pop();
         const pile = this.pileIndex;
         this.piles[pile].push(card);
         this.pileIndex = (pile + 1) % FIELD_PILES;
         this.lastFlipAt = t;
         this.tableChanged(t);
+        if (hadFive && this.fives().length === 0) this.brokeAt = t;
         this.emit({ type: 'flip', pile, card, t });
         return true;
     }
@@ -185,6 +193,11 @@ export default class Game {
         const justLost = fives.length === 0 && t < this.pauseUntil
             && Number.isInteger(version) && version <= this.bellVersion;
         if (justLost) return this.fail('間に合いませんでした');
+        // 5つが崩れた直後は、崩れる前の場を見て押したとみなす（画面がもう新しい場でも、指は止まらない）
+        const grace = this.mode === 'online' ? BROKE_GRACE_ONLINE_MS : BROKE_GRACE_MS;
+        if (this.rules >= 2 && fives.length === 0 && Number.isInteger(version) && t - this.brokeAt < grace) {
+            return this.fail('間に合いませんでした');
+        }
         this.record(player.seat, Number.isInteger(version) ? { type: 'ring', version, t } : { type: 'ring', t });
         player.rangVersion = this.tableVersion;
         if (fives.length > 0) {

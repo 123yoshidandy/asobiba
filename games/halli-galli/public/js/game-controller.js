@@ -33,7 +33,8 @@ const optionsOf = setup => ({
     seed: setup.seed,
     mode: setup.mode,
     level: setup.level,
-    speed: setup.speed
+    speed: setup.speed,
+    rules: setup.rules // 版のない保存・記録は undefined（再現は 1、新しい対戦は最新）
 });
 
 export default class LocalGameController {
@@ -49,8 +50,9 @@ export default class LocalGameController {
             speed: setup.speed ?? 'normal',
             seed: setup.seed ?? createSeed()
         };
-        const options = optionsOf(this.setup);
+        const options = { ...optionsOf(this.setup), rules: setup.rules };
         this.game = setup.commands ? Game.replay(this.setup.players, options, setup.commands) : new Game(this.setup.players, options);
+        this.setup.rules = this.game.rules; // 保存と記録に、規則の版を残す
         this.humanSeat = this.setup.players.findIndex(player => !player.isCPU);
         const elapsed = Math.max(setup.elapsed ?? 0, this.game.lastT);
         this.offset = this.clock() - elapsed;
@@ -200,7 +202,7 @@ export class ReplayController {
         this.clock = clock;
         this.record = record;
         this.humanSeat = Math.max(0, record.players.findIndex(player => !player.isCPU));
-        this.game = new Game(record.players, optionsOf(record));
+        this.game = new Game(record.players, { ...optionsOf(record), rules: record.rules ?? 1 });
         this.index = 0;
         this.speed = speed;
         this.elapsed = 0;
