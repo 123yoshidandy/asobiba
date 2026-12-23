@@ -330,6 +330,27 @@ describe('カントリーロードのロジック', () => {
         }
     });
 
+    it('ヒント：むずかしいは、答えを見せずに理由を付けて最後まで進み、国の通り方を調べる理由も使う', () => {
+        let byRoom = 0;
+        for (const seed of [1, 2, 3]) {
+            const puzzle = countryRoad.generate(seed, 'hard');
+            const { solution } = countryRoad.solve(puzzle);
+            let state = countryRoad.initialState(puzzle);
+            for (let i = 0; i < 200 && !countryRoad.check(puzzle, state).solved; i++) {
+                const { input, cells, message } = countryRoad.hint(puzzle, state);
+                expect(message).not.toBe('ここに線が通ります');
+                for (const edge of input.edges) expect(solution.edges[edge]).toBe(LINE);
+                if (message.startsWith('光る国')) {
+                    byRoom++;
+                    expect(cells.some(x => x.k === 'r')).toBe(true);
+                }
+                state = countryRoad.applyInput(puzzle, state, input);
+            }
+            expect(countryRoad.check(puzzle, state).solved).toBe(true);
+        }
+        expect(byRoom).toBeGreaterThan(0);
+    });
+
     it('版のない入力（前の作り方の保存の続き）が来たら、前の作り方の問題に入れ替えて再生する', () => {
         const old = countryRoad.generate(13, 'normal');
         countryRoad.applyInput(old, countryRoad.initialState(old), { edges: [0], value: LINE });

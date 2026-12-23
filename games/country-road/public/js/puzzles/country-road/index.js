@@ -2,12 +2,12 @@
  * カントリーロード
  * 問題・状態・入力の形は logic.js の先頭。細い輪を作り、輪の通らないマスのかたまりを1つずつ国に入れ、輪のマスを国へ振り分けて、
  * 国ごとの「通るマスの数」で解が1つになる問題にする
- * ヒントは、まちがった印を消す → 1つの決まりで決まる線 → 1つためすと決まる線 → 答えの線、の順に出す（× は示さず、頭の中で付けて先へ進める）
+ * ヒントは、まちがった印を消す → 1つの決まりで決まる線 → 1つの国の通り方を調べて決まる線 → 1本・1マス・数手先までためすと決まる線、の順に出す（× は示さず、頭の中で付けて先へ進める）
  * ヒントの cells（光らせるもの）は { k: 'c', i: マス }・{ k: 'e', i: 辺 }・{ k: 'r', i: 国 } の配列
  */
 
 import {
-    generate, generateFirst, countSolutions, evaluate, diagnose, findDeduction, applyFound, tryEdges, startState, geometryOf, modelOf, forgetModel,
+    generate, generateFirst, countSolutions, evaluate, diagnose, findDeduction, applyFound, tryEdges, roomForced, tryCells, tryEdgesDeep, startState, geometryOf, modelOf, forgetModel,
     validPuzzle, LINE, CROSS, EMPTY, SIZES, GENERATOR_VERSION, REASON_NAMES
 } from './logic.js';
 import { render } from './render.js';
@@ -72,11 +72,18 @@ const MESSAGES = {
 const inputOf = (edges, value) => ({ edges, value, v: GENERATOR_VERSION });
 
 // 決まったもの（found。線が決まるもの）を、入力とヒントの光らせるものにする
-function hintOf(found, viaCross) {
+// basis は、決まりだけでは進まないときに、最後に使った調べ方 { text, mark（根拠）, cells（通ると決まったマス） }。
+// それより前は線が決まらなかったので、この線の根拠として示す
+function hintOf(found, viaCross, basis) {
     const highlight = [];
     if (found.room !== undefined) highlight.push({ k: 'r', i: found.room });
     if (found.focus !== undefined) highlight.push({ k: 'c', i: found.focus });
     found.edges.forEach(i => highlight.push({ k: 'e', i }));
+    if (basis) {
+        if (!highlight.some(x => x.k === basis.mark.k && x.i === basis.mark.i)) highlight.unshift(basis.mark);
+        const rest = found.rule === 'cell-forced' && basis.cells.includes(found.focus) ? '通せる辺が2本しかないので、2本とも線です' : 'すると、ここに線が入ります';
+        return { input: inputOf(found.edges, LINE), cells: highlight, message: `${basis.text}。${rest}` };
+    }
     const reasonName = found.reason !== undefined ? REASON_NAMES[found.reason] : undefined;
     const message = MESSAGES[found.rule]({ ...found, reasonName });
     return { input: inputOf(found.edges, LINE), cells: highlight, message: viaCross ? `まわりの辺が × になるので、${message}` : message };
@@ -211,20 +218,44 @@ const countryRoad = {
         // 線を引く手だけを示す。× が決まる段階は、頭の中で × を付けたものとして先へ進める
         const solver = toSolver(puzzle, state);
         let viaCross = false;
-        for (let guard = 0; guard <= geo.edgeCount; guard++) {
+        let basis = null;
+        for (let guard = 0; guard <= geo.edgeCount + geo.cellCount; guard++) {
             const found = findDeduction(model, solver);
             if (found?.contradiction) break;
             if (found) {
-                if (found.value === 1) return hintOf(found, viaCross);
+                if (found.value === 1) return hintOf(found, viaCross, basis);
                 applyFound(solver, found);
                 viaCross = true;
                 continue;
             }
+            // 1つの国の通り方をすべて調べる：どれでも通る（通らない）マスを決めて、先へ
+            const room = roomForced(model, solver);
+            if (room) {
+                for (const [cell, value] of room.cells) solver.c[cell] = value;
+                basis = { text: '光る国の通り方をすべて考えると、通るマスと通らないマスが決まります', mark: { k: 'r', i: room.room }, cells: room.cells.filter(x => x[1]).map(x => x[0]) };
+                continue;
+            }
             // 1本ためす：× にすると行き詰まるなら、そこは線。線を引くと行き詰まるなら、× を付けて先へ
             const forced = tryEdges(model, solver);
-            if (!forced) break;
-            if (forced.value === 1) return lineHint(forced.edge, `ここを × にすると、先で${forced.reason}。線が入ります`);
-            solver.e[forced.edge] = 0;
+            if (forced) {
+                if (forced.value === 1) return lineHint(forced.edge, `ここを × にすると、先で${forced.reason}。線が入ります`);
+                solver.e[forced.edge] = 0;
+                viaCross = true;
+                continue;
+            }
+            // 1マスためす：通る・通らないの片方が行き詰まるなら、もう片方に決めて、先へ
+            const tried = tryCells(model, solver);
+            if (tried) {
+                solver.c[tried.cell] = tried.value;
+                const [other, result] = tried.value ? ['通らない', '通ります'] : ['通る', '通りません'];
+                basis = { text: `光るマスを${other}とすると、先で${tried.reason}。だからこのマスは${result}`, mark: { k: 'c', i: tried.cell }, cells: tried.value ? [tried.cell] : [] };
+                continue;
+            }
+            // 数手先までためす
+            const deep = tryEdgesDeep(model, solver);
+            if (!deep) break;
+            if (deep.value === 1) return lineHint(deep.edge, `ここを × にして何手か進めると、${deep.reason}。線が入ります`);
+            solver.e[deep.edge] = 0;
             viaCross = true;
         }
 

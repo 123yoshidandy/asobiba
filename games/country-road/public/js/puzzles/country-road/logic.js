@@ -669,6 +669,75 @@ export function tryEdges(model, s) {
     return null;
 }
 
+// ---------- ヒントだけで使う調べ方 ----------
+// 1本ためしても決まらない所で、答えを見せる代わりに理由を出すためのもの。問題の作り方（effortOf）には使わない（同じシードの問題が変わるので）
+
+// 国の通り方を調べる国の、まだ決まっていないマスの数の上限（組み合わせは 2 のこの数乗まで）
+const ROOM_PATTERN_CELLS = 12;
+
+// 1つの国の、通る・通らないの組み合わせをすべて調べて、行き詰まらないどの組み合わせでも同じになるマスを返す
+// { room, cells: [[マス, 1 通る | 0 通らない]] }。なければ null
+export function roomForced(model, s) {
+    for (let room = 0; room < model.roomCount; room++) {
+        const cells = model.roomCells[room];
+        const unknown = cells.filter(cell => s.c[cell] < 0);
+        if (!unknown.length || unknown.length > ROOM_PATTERN_CELLS) continue;
+        const visited = cells.filter(cell => s.c[cell] === 1).length;
+        // always1・always0：ここまでのどの組み合わせでも、通る・通らないマスのビット
+        let always1 = (1 << unknown.length) - 1;
+        let always0 = always1;
+        let alive = false;
+        for (let mask = 0; mask < 1 << unknown.length && (always1 || always0); mask++) {
+            if (model.clue[room]) {
+                let bits = 0;
+                for (let rest = mask; rest; rest &= rest - 1) bits++;
+                if (visited + bits !== model.clue[room]) continue;
+            }
+            const trial = cloneState(s);
+            unknown.forEach((cell, i) => { trial.c[cell] = (mask >> i) & 1; });
+            if (deadEndOf(model, trial) !== null) continue;
+            alive = true;
+            always1 &= mask;
+            always0 &= ~mask;
+        }
+        if (!alive || !(always1 || always0)) continue;
+        return { room, cells: unknown.flatMap((cell, i) => ((always1 >> i) & 1 ? [[cell, 1]] : (always0 >> i) & 1 ? [[cell, 0]] : [])) };
+    }
+    return null;
+}
+
+// マスが通るか通らないかを1つためして、片方が行き詰まるマスを探す。{ cell, value（行き詰まらない方）, reason }。なければ null
+export function tryCells(model, s) {
+    for (let cell = 0; cell < model.geo.cellCount; cell++) {
+        if (s.c[cell] >= 0) continue;
+        for (const value of [0, 1]) {
+            const trial = cloneState(s);
+            trial.c[cell] = value;
+            const reason = deadEndOf(model, trial);
+            if (reason !== null) return { cell, value: 1 - value, reason };
+        }
+    }
+    return null;
+}
+
+// 1本仮に決めて、そのあと1本ためし（tryEdges）を重ねると行き詰まる辺を探す。{ edge, value（行き詰まらない方）, reason }。なければ null
+export function tryEdgesDeep(model, s) {
+    for (let edge = 0; edge < model.geo.edgeCount; edge++) {
+        if (s.e[edge] >= 0) continue;
+        for (const value of [0, 1]) {
+            const trial = cloneState(s);
+            trial.e[edge] = value;
+            let reason = deadEndOf(model, trial);
+            for (let forced; reason === null && (forced = tryEdges(model, trial));) {
+                trial.e[forced.edge] = forced.value;
+                reason = deadEndOf(model, trial);
+            }
+            if (reason !== null) return { edge, value: 1 - value, reason };
+        }
+    }
+    return null;
+}
+
 // ---------- 生成 ----------
 
 // ふつうは、この数の候補から、解く手間がいちばん小さいものを選ぶ
