@@ -148,6 +148,8 @@ button:disabled { opacity: .4; cursor: default; }
 .slot.done { border-style: solid; background: rgba(123, 227, 143, .12); border-color: rgba(123, 227, 143, .5); }
 .slot.open { border-style: solid; border-color: #fff; background: rgba(255, 255, 255, .16); box-shadow: 0 0 0 2px rgba(255, 255, 255, .25); }
 .slot[aria-disabled="true"] { cursor: default; }
+.slot.open.danger { border-color: #ff6b5a; background: rgba(230, 90, 74, .35); box-shadow: 0 0 0 2px rgba(255, 107, 90, .5); }
+.prompt-sub { display: block; font-size: 11px; color: var(--muted); }
 .slot .need { font-size: 10px; color: var(--muted); }
 .slot .lamp { width: 14px; height: 14px; border-radius: 50%; background: var(--lamp); box-shadow: 0 0 8px var(--lamp); }
 .axis-row .slot, .engine-row .slot { width: 44px; height: 44px; }
@@ -307,5 +309,9 @@ button:disabled { opacity: .4; cursor: default; }
 .feedback-link { color: inherit; }
 
 /* 終局のあと：サイコロの欄に「結果」と「もう一度」（欄の高さは変えない） */
+@media (max-width: 400px) {
+    .topbar { gap: 2px; }
+    .topbar .icon-button { width: 34px; height: 34px; }
+}
 .tray-end { display: flex; gap: 10px; width: 100%; }
 .tray-end button { flex: 1; height: 46px; }

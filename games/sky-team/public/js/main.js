@@ -9,7 +9,7 @@ import { createSaveSlot, notifyBrokenSave } from './safe-storage.js';
 import { createSeed } from './random.js';
 import { helpMarkup } from './help.js';
 import { music } from './music.js';
-import { AIRPORTS, AIRPORT_KEYS, SLOTS, SLOT_IDS, REASON_TEXT, ROLE_NAMES, canPlaceWithReserve } from './rules.js';
+import { AIRPORTS, AIRPORT_KEYS, SLOTS, SLOT_IDS, REASON_TEXT, ROLE_NAMES, canPlaceWithReserve, slotBlock, place } from './rules.js';
 import { PLAYERS } from './game.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { currentUser, recordResult } from './netplay/user-stats.js';
@@ -28,6 +28,7 @@ const FLY_MS = 420;      // ダイスがダイスの欄から置き場へ
 const PLANE_MS = 650;    // 飛行機が進む
 const DICE_MS = 380;     // ダイスが転がる
 const STAGGER_MS = 70;   // 何個も動くときの間
+const SWITCH_GUARD_MS = 450; // 番が切り替わった直後の click は無視する（二度押し）
 
 const store = {
     load(key) {
@@ -61,6 +62,8 @@ let ui = { die: null, delta: 0, hint: null };
 let resultShown = false;
 let cancelResult = null;
 let lastReroll = [];   // 自分が振り直したダイスの添え字（転がして見せる）
+let lastRound = null;  // 前の回の結果（次の自分の手まで出す）
+let guardUntil = 0;
 
 const SLOT_LABEL = {
     axis: '軸', engine: 'エンジン', radio: '無線', gear: '着陸装置', flap: 'フラップ', brake: 'ブレーキ', coffee: 'コーヒー'
@@ -166,6 +169,7 @@ function beginGame(next) {
     seenSeq = view.eventSeq;
     ui = { die: null, delta: 0, hint: null };
     resultShown = false;
+    lastRound = null;
     showScene('game');
     render();
     renderLog();
@@ -213,6 +217,12 @@ function onUpdate() {
     // 回が変わった・ダイスが変わったら、選んでいたダイスを外す
     if (!prev || prev.board.round !== view.board.round || ui.die !== null && view.dice?.[ui.die]?.used) ui = { die: null, delta: 0, hint: null };
     if (fresh.length) ui.hint = null;
+    if (prev && (prev.turn !== view.turn || prev.board.round !== view.board.round)) {
+        guardUntil = performance.now() + SWITCH_GUARD_MS;
+        ui.confirm = null;
+        ui.note = '';
+    }
+    if (prev && prev.board.round !== view.board.round) lastRound = view.board.round > prev.board.round ? summarizeRound(prev, fresh) : null;
     playSound(fresh, prev);
     saveProgress();
     recordLocalResult();
@@ -251,12 +261,81 @@ function onError(message) {
     $('prompt').textContent = message;
 }
 
+// ---------- 前の回と、置く前の見通し ----------
+
+const axisText = axis => (axis > 0 ? `機長側に${axis}` : axis < 0 ? `副操縦士側に${-axis}` : '水平');
+
+// 回が変わると盤は片付くので、前の回の最後の手・速度・軸・無線を1行にする
+function summarizeRound(prev, fresh) {
+    const last = fresh.filter(e => e.type === 'place').at(-1);
+    const engine = fresh.find(e => e.type === 'engine');
+    const speed = engine?.speed ?? prev.board.speed;
+    const advance = engine?.advance ?? prev.board.advance;
+    const radios = Object.entries(prev.board.slots).filter(([id]) => SLOTS[id].kind === 'radio').map(([, d]) => d.value);
+    if (last && SLOTS[last.slot].kind === 'radio') radios.push(last.value);
+    return [
+        last ? `${roleOf(last.seat)}が${slotName(last.slot)}に${last.value}` : '',
+        speed ? `速度${speed}で${advance}マス` : '',
+        `軸は${axisText(view.board.axis)}`,
+        radios.length ? `無線${radios.join('・')}` : ''
+    ].filter(Boolean).join('／');
+}
+
+// 相棒の目が先にある軸・エンジンに置くと、どうなるか（決まらない置き場なら null）
+function preview(slot) {
+    const kind = SLOTS[slot].kind;
+    if (kind !== 'axis' && kind !== 'engine') return null;
+    const b = view.board;
+    if (!b.slots[view.seat === 0 ? `${kind}C` : `${kind}P`] || !slotOpen(slot)) return null;
+    const next = { ...b, planes: [...b.planes], gear: [...b.gear], slots: { ...b.slots }, result: null };
+    place(next, view.seat, slot, view.dice[ui.die].value + ui.delta);
+    const crash = next.result ? `（${REASON_TEXT[next.result.reasons[0]]}）` : '';
+    const text = kind === 'axis' ? `傾き ${axisText(next.axis)}`
+        : b.final ? `最後の速度 ${next.speed}（ブレーキ ${b.brake}）` : `速度${next.speed}で${next.advance}マス`;
+    return { text: text + crash, danger: !!next.result };
+}
+
+// 着陸の6条件（今の値つき）
+function landingChecks() {
+    const b = view.board;
+    return [
+        { ok: b.pos === b.end, name: '空港に着く', value: `あと${b.end - b.pos}マス` },
+        { ok: b.planesLeft === 0, name: '進入路の飛行機', value: `残り${b.planesLeft}` },
+        { ok: b.gearCount === 3, name: '着陸装置', value: `${b.gearCount}/3` },
+        { ok: b.flaps === 4, name: 'フラップ', value: `${b.flaps}/4` },
+        { ok: b.axis === 0, name: '軸は水平', value: axisText(b.axis) },
+        { ok: b.speed !== null && b.speed < b.brake, name: '速度がブレーキ未満', value: `速度${b.speed ?? '—'}・ブレーキ${b.brake || 'なし'}` }
+    ];
+}
+
+// コーヒーで変えれば置ける目（今の目で置ける所があるか、変えても無理なら null）
+function coffeeValue(index) {
+    const c = view.board.coffee;
+    const left = view.dice.filter(d => !d.used).length;
+    const fits = value => SLOT_IDS.some(slot => canPlaceWithReserve(view.board, view.seat, slot, value, left));
+    const now = view.dice[index].value + ui.delta;
+    if (fits(now)) return null;
+    for (let delta = -c; delta <= c; delta++) {
+        const value = view.dice[index].value + delta;
+        if (fits(value)) return value;
+    }
+    return null;
+}
+
 // ---------- 操作 ----------
 
 function selectDie(index) {
     if (!isMyTurn()) return;
     const die = view.dice[index];
     if (!die || die.used) return;
+    ui.confirm = null;
+    ui.note = '';
+    // 振り直すダイスを選んでいる間は、付け外し
+    if (ui.rerolling) {
+        ui.rerolling = ui.rerolling.includes(index) ? ui.rerolling.filter(i => i !== index) : [...ui.rerolling, index];
+        music.play('select');
+        return render();
+    }
     if (ui.die === index) {
         ui.die = null;
         ui.delta = 0;
@@ -278,16 +357,28 @@ function changeDelta(step) {
         return;
     }
     ui.delta = next;
+    ui.confirm = null;
+    ui.note = '';
     music.play('select');
     render();
 }
 
 function placeAt(slot) {
-    if (!isMyTurn() || ui.die === null) return;
     if (!slotOpen(slot)) {
         music.play('error');
-        return;
+        if (view.phase !== 'place' || view.seat === null) return;
+        ui.note = !isMyTurn() ? '相棒の番です' : ui.die === null ? '先にダイスを選びます'
+            : slotBlock(view.board, view.seat, slot, view.dice[ui.die].value + ui.delta, view.dice.filter(d => !d.used).length) ?? '';
+        return render();
     }
+    // 墜落・衝突になる置き場は、もう1回押して決める
+    if (preview(slot)?.danger && ui.confirm !== slot) {
+        ui.confirm = slot;
+        ui.note = '';
+        music.play('error');
+        return render();
+    }
+    lastRound = null;
     const command = { type: 'place', die: ui.die, slot, delta: ui.delta };
     ui = { die: null, delta: 0, hint: null };
     controller.send(command);
@@ -296,10 +387,17 @@ function placeAt(slot) {
 function reroll() {
     if (!isMyTurn() || view.board.rerolls <= 0) return;
     const dice = view.dice.map((d, i) => (d.used ? null : i)).filter(i => i !== null);
-    // 選んでいるダイスがあればそれだけ、なければ残り全部を振り直す
-    lastReroll = ui.die !== null ? [ui.die] : dice;
-    controller.send({ type: 'reroll', dice: lastReroll });
+    // 振り直すダイスを選ぶ状態にする（選んでいるダイスがあればそれ、なければ残り全部から始める）
+    ui = { die: null, delta: 0, hint: null, rerolling: ui.die !== null ? [ui.die] : dice };
+    music.play('select');
+    render();
+}
+
+function confirmReroll() {
+    if (!isMyTurn() || !ui.rerolling?.length) return;
+    lastReroll = [...ui.rerolling].sort((a, b) => a - b);
     ui = { die: null, delta: 0, hint: null };
+    controller.send({ type: 'reroll', dice: lastReroll });
 }
 
 function discard() {
@@ -333,6 +431,9 @@ function showHint() {
     const command = controller.hint();
     if (!command) return;
     ui.hint = command;
+    ui.rerolling = null;
+    ui.confirm = null;
+    ui.note = '';
     if (command.type === 'place') {
         ui.die = command.die;
         ui.delta = command.delta ?? 0;
@@ -392,7 +493,8 @@ function slotHtml(id, label = '') {
     const open = slotOpen(id);
     const hint = ui.hint?.type === 'place' && ui.hint.slot === id;
     const owner = slot.seat === null ? 'any' : slot.seat === 0 ? 'p' : 'c';
-    const cls = ['slot', `own-${owner}`, placed ? 'filled' : '', done && !placed ? 'done' : '', open ? 'open' : '', hint ? 'recommended' : ''].filter(Boolean).join(' ');
+    const danger = open && preview(id)?.danger;
+    const cls = ['slot', `own-${owner}`, placed ? 'filled' : '', done && !placed ? 'done' : '', open ? 'open' : '', danger ? 'danger' : '', hint ? 'recommended' : ''].filter(Boolean).join(' ');
     const inner = placed ? dieSvg(placed.value, placed.seat, 'placed') : done ? '<span class="lamp" aria-hidden="true"></span>' : `<span class="need">${label}</span>`;
     const title = `${slotName(id)}${label ? ` ${label}` : ''}${done ? '（出した）' : ''}`;
     return `<button type="button" class="${cls}" data-slot="${id}" aria-label="${title}" title="${title}" ${open ? '' : 'aria-disabled="true"'}>${inner}</button>`;
@@ -448,10 +550,24 @@ function renderPrompt() {
     if (view.phase === 'end') text = view.result?.win ? '着陸成功！' : `失敗：${(view.result?.reasons ?? []).map(r => REASON_TEXT[r]).join('・')}`;
     else if (view.seat === null) text = `${escapeHtml(view.players[view.turn].name)}の番`;
     else if (!isMyTurn()) text = `${nameOf(view.turn)}（${roleOf(view.turn)}）が考えています`;
+    else if (ui.rerolling) text = '振り直すダイスを選んで「決定」';
     else if (ui.die === null) text = view.board.final ? '最後の回：水平・速度をブレーキ未満に' : 'ダイスを選んで、光った場所に置く';
     else if (!hasAnyPlacement(ui.die)) text = 'このダイスは置ける場所がありません';
-    else text = `${view.dice[ui.die].value + ui.delta} を置く場所を選ぶ`;
-    $('prompt').innerHTML = text;
+    else {
+        const coffee = coffeeValue(ui.die);
+        const previews = SLOT_IDS.map(preview).filter(Boolean).map(p => p.text);
+        text = coffee !== null ? `コーヒーで${coffee}にすれば置けます`
+            : previews.length ? `置くと：${previews.join('／')}` : `${view.dice[ui.die].value + ui.delta} を置く場所を選ぶ`;
+    }
+    if (ui.confirm) text = `${preview(ui.confirm)?.text ?? ''}。もう一度押すと置きます`;
+    else if (ui.note) text = ui.note;
+    // 前の回の結果と、終盤の着陸で足りないもの
+    let sub = lastRound ? `前の回：${lastRound}` : '';
+    if (!sub && view.phase === 'place' && view.board.round >= view.board.rounds - 1) {
+        const left = landingChecks().filter(c => !c.ok && c.name !== '速度がブレーキ未満').map(c => `${c.name} ${c.value}`);
+        if (left.length) sub = `着陸まで：${left.join('／')}`;
+    }
+    $('prompt').innerHTML = `${sub ? `<small class="prompt-sub">${sub}</small>` : ''}${text}`;
 }
 
 function renderTray() {
@@ -468,19 +584,20 @@ function renderTray() {
     const partner = 1 - me;
     const mine = view.dice.map((d, i) => {
         if (d.used) return `<span class="die-slot used">${dieSvg(d.value, me, 'ghost')}</span>`;
-        const selected = ui.die === i;
+        const selected = ui.die === i || !!ui.rerolling?.includes(i);
         const rec = ui.hint && ui.hint.die === i ? ' recommended' : '';
-        return `<button type="button" class="die-button${selected ? ' selected' : ''}${rec}" data-die="${i}" aria-pressed="${selected}" ${isMyTurn() ? '' : 'disabled'}>${dieSvg(d.value + (selected ? ui.delta : 0), me)}${selected && ui.delta ? `<small>${ui.delta > 0 ? '+' : ''}${ui.delta}</small>` : ''}</button>`;
+        return `<button type="button" class="die-button${selected ? ' selected' : ''}${rec}" data-die="${i}" aria-pressed="${selected}" ${isMyTurn() ? '' : 'disabled'}>${dieSvg(d.value + (ui.die === i ? ui.delta : 0), me)}${ui.die === i && ui.delta ? `<small>${ui.delta > 0 ? '+' : ''}${ui.delta}</small>` : ''}</button>`;
     }).join('');
     const hidden = Array.from({ length: view.players[partner].diceLeft }, () => `<span class="hidden-die ${partner === 0 ? 'p' : 'c'}" aria-hidden="true">?</span>`).join('');
     const coffee = ui.die !== null && view.board.coffee > 0 && isMyTurn();
     const canDiscard = ui.die !== null && isMyTurn() && !hasAnyPlacement(ui.die);
-    const canReroll = isMyTurn() && view.board.rerolls > 0;
+    const canReroll = isMyTurn() && view.board.rerolls > 0 && !ui.rerolling;
     $('tray').innerHTML = `
         <div class="tray-mine"><span class="tray-label ${me === 0 ? 'p' : 'c'}">${roleOf(me)}</span><div class="dice">${mine}</div></div>
         <div class="tray-actions">
             ${coffee ? '<button type="button" class="chip" data-delta="-1" aria-label="コーヒーで目を1下げる">−</button><button type="button" class="chip" data-delta="1" aria-label="コーヒーで目を1上げる">＋</button>' : ''}
             ${canReroll ? `<button type="button" class="chip${ui.hint?.type === 'reroll' ? ' recommended' : ''}" data-act="reroll">${ui.die !== null ? 'これを振り直す' : '振り直す'}</button>` : ''}
+            ${ui.rerolling && isMyTurn() ? `<button type="button" class="chip" data-act="reroll-ok" ${ui.rerolling.length ? '' : 'disabled'}>決定</button><button type="button" class="chip" data-act="reroll-cancel">やめる</button>` : ''}
             ${canDiscard ? `<button type="button" class="chip${ui.hint?.type === 'discard' ? ' recommended' : ''}" data-act="discard">外す</button>` : ''}
         </div>
         <div class="tray-partner"><span class="tray-label ${partner === 0 ? 'p' : 'c'}">${escapeHtml(view.players[partner].name)}</span><div class="dice">${hidden || '<span class="muted">置き終えた</span>'}</div></div>`;
@@ -609,7 +726,8 @@ function showResult() {
     const rows = win
         ? [`${escapeHtml(view.airport.name)}に無事着陸しました`, `最後の速度 ${b.speed}（ブレーキ ${b.brake}）`, `残ったコーヒー ${b.coffee}杯`]
         : view.result.reasons.map(r => REASON_TEXT[r]).concat(`${b.round}回目・高度 ${b.altitude.toLocaleString()}ft`);
-    $('result-body').innerHTML = rows.map(t => `<li>${t}</li>`).join('');
+    const checks = win ? '' : landingChecks().map(c => `<li class="check">${c.ok ? '○' : '×'} ${c.name}：${c.value}</li>`).join('');
+    $('result-body').innerHTML = rows.map(t => `<li>${t}</li>`).join('') + checks;
     openDialog('result-dialog');
 }
 
@@ -644,17 +762,23 @@ function setup() {
         if (controller?.undo?.()) music.play('cancel');
     });
     $('home').addEventListener('click', goHome);
+    // 切り替わった直後の、指やマウスの click は無視する（キーボードは通す）
+    const guarded = e => e.detail > 0 && performance.now() < guardUntil;
     $('cockpit').addEventListener('click', e => {
+        if (guarded(e)) return;
         const b = e.target.closest('[data-slot]');
         if (b) placeAt(b.dataset.slot);
     });
     $('tray').addEventListener('click', e => {
+        if (guarded(e)) return;
         const die = e.target.closest('[data-die]');
         if (die) return selectDie(Number(die.dataset.die));
         const delta = e.target.closest('[data-delta]');
         if (delta) return changeDelta(Number(delta.dataset.delta));
         const act = e.target.closest('[data-act]');
         if (act?.dataset.act === 'reroll') reroll();
+        if (act?.dataset.act === 'reroll-ok') confirmReroll();
+        if (act?.dataset.act === 'reroll-cancel') { ui.rerolling = null; music.play('cancel'); render(); }
         if (act?.dataset.act === 'discard') discard();
         if (act?.dataset.act === 'result') showResult();
         if (act?.dataset.act === 'again') $('again').click(); // 結果の窓の「もう一度」と同じ
