@@ -9,6 +9,7 @@ import { createGameView } from './game-view.js';
 import { runCpuStep, cpuActors, normalizeLevel, PROFILES } from './cpu-player.js';
 import * as Motion from './motion/motion.js';
 import { createSaveSlot } from './safe-storage.js';
+import { STALL_MESSAGE, createStallGuard } from './cpu-levels.js';
 
 const CPU_DRAW_DELAY_MS = [650, 1050];  // CPU が引くまでの間（毎回少しずつ違う）
 const FROM_HUMAN_MS = 900;              // 人の手札から引くときは、並べ替える時間を足す
@@ -25,6 +26,9 @@ export const loadSavedGame = () => saveSlot.load();
 export const clearSavedGame = () => saveSlot.clear();
 
 export default class LocalGameController {
+    // CPU が進まないときに、次の予約をやめる
+    stallGuard = createStallGuard();
+
     // setup: { players, options, level } か、保存した { players, options, commands, level }。listeners: onUpdate()・onError(message)
     constructor(setup, listeners = {}) {
         this.listeners = listeners;
@@ -78,14 +82,17 @@ export default class LocalGameController {
             if (game.players[this.humanSeat].hand.length === 0) delay *= WATCHING_RATE;
         }
         if (game.commands.every(c => c.command.type !== 'draw')) delay += AFTER_DEAL_MS;
+        if (this.stallGuard.stopped(this.game)) return;
         this.cancelCpu = Motion.afterIdle(() => {
             this.cancelCpu = null;
+            const before = this.game.commands.length;
             try {
                 const next = cpuActors(this.game)[0];
                 if (next !== undefined) runCpuStep(this.game, next, PROFILES[this.level]);
             } catch (error) {
                 console.error(error);
             } finally {
+                if (this.stallGuard.record(this.game, before)) this.listeners.onError?.(STALL_MESSAGE);
                 this.save();
                 try {
                     this.listeners.onUpdate?.();

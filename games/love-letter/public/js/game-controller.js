@@ -7,12 +7,16 @@ import * as Motion from './motion/motion.js';
 import Game from './game.js';
 import { createGameView } from './game-view.js';
 import { runCpuStep, isCpuTurn, suggest, normalizeLevel } from './cpu-player.js';
+import { STALL_MESSAGE, createStallGuard } from './cpu-levels.js';
 
 export const CPU_STEP_DELAY_MS = 1400; // CPU の手は、前に出されたカードと結果が読める間を置いてから打つ
 const AFTER_TURN_DELAY_MS = 2200;      // 脱落やラウンドの終わりのあとは、何が起きたかを見る間を長めに取る
 const STALL_LIMIT = 3;
 
 export default class LocalGameController {
+    // CPU が進まないときに、次の予約をやめる
+    stallGuard = createStallGuard();
+
     // setup: { players: [{ name, isCPU }], options: { seed }, commands?, level, cpuDelay? } / listeners: onUpdate() / onError(message)
     constructor(setup, listeners = {}) {
         this.listeners = listeners;
@@ -69,14 +73,17 @@ export default class LocalGameController {
     scheduleCpu() {
         this.cancelCpu?.();
         if (this.paused || !isCpuTurn(this.game)) return;
+        if (this.stallGuard.stopped(this.game)) return;
         // 画面の動きが終わってから間をおいて打つ（画面がなければすぐ数え始める）
         this.cancelCpu = Motion.afterIdle(() => {
             // どこで例外が出ても、必ず次の手を予約する（対戦が止まらないように）
+            const before = this.game.commands.length;
             try {
                 this.stepCpu();
             } catch (error) {
                 console.error(error);
             } finally {
+                if (this.stallGuard.record(this.game, before)) this.listeners.onError?.(STALL_MESSAGE);
                 try {
                     this.listeners.onUpdate?.();
                 } finally {

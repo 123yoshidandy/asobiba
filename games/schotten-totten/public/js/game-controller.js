@@ -9,6 +9,7 @@ import { createGameView } from './game-view.js';
 import { runCpuStep, isCpuTurn, PROFILES, normalizeLevel, suggest } from './cpu-player.js';
 import * as Motion from './motion/motion.js';
 import { createSaveSlot } from './safe-storage.js';
+import { STALL_MESSAGE, createStallGuard } from './cpu-levels.js';
 
 export const CPU_STEP_DELAY_MS = 900;    // CPU がカードを出す手は、考えているように少し間を置く
 export const CPU_QUICK_DELAY_MS = 450;   // 主張・番の終わり・新兵募集で戻す手は、短めの間
@@ -22,6 +23,9 @@ export const loadSavedGame = () => saveSlot.load();
 export const clearSavedGame = () => saveSlot.clear();
 
 export default class LocalGameController {
+    // CPU が進まないときに、次の予約をやめる
+    stallGuard = createStallGuard();
+
     // setup: { players, options, level } か、保存した { players, options, commands, level }。listeners: onUpdate()・onError(message)
     constructor(setup, listeners = {}) {
         this.listeners = listeners;
@@ -82,13 +86,16 @@ export default class LocalGameController {
         this.cancelCpu();
         if (this.paused || !isCpuTurn(this.game)) return;
         const delay = this.game.phase === 'play' ? CPU_STEP_DELAY_MS : CPU_QUICK_DELAY_MS;
+        if (this.stallGuard.stopped(this.game)) return;
         // カードが飛ぶ・石が光る動きが終わってから打つ
         this.cpuWait = Motion.afterIdle(() => {
+            const before = this.game.commands.length;
             try {
                 runCpuStep(this.game, this.game.actor(), PROFILES[this.level]);
             } catch (error) {
                 console.error(error);
             } finally {
+                if (this.stallGuard.record(this.game, before)) this.listeners.onError?.(STALL_MESSAGE);
                 this.save();
                 try {
                     this.listeners.onUpdate?.();

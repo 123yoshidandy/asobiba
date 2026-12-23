@@ -9,6 +9,7 @@ import Game from './game.js';
 import { createGameView } from './game-view.js';
 import { runCpuStep, isCpuTurn, suggest } from './cpu-player.js';
 import { createSaveSlot } from './safe-storage.js';
+import { STALL_MESSAGE, createStallGuard } from './cpu-levels.js';
 
 const CPU_ACTION_DELAY_MS = 1000; // CPU が行動を選ぶ前は、前の出来事が見えるように長めに待つ
 const CPU_ANSWER_DELAY_MS = 650;  // チャレンジ・ブロックの答え、失う札、交換
@@ -23,6 +24,9 @@ export const loadSavedGame = () => saveSlot.load();
 export const clearSavedGame = () => saveSlot.clear();
 
 export default class LocalGameController {
+    // CPU が進まないときに、次の予約をやめる
+    stallGuard = createStallGuard();
+
     // setup: { players, options } か、保存した { players, options, commands }。listeners: onUpdate()・onError(message)
     constructor(setup, listeners = {}) {
         this.listeners = listeners;
@@ -31,7 +35,6 @@ export default class LocalGameController {
             : new Game(setup.players, setup.options);
         this.humanSeat = this.game.players.findIndex(p => !p.isCPU);
         this.cancelCpu = null;
-        this.stalls = 0;
         this.save();
     }
 
@@ -78,21 +81,16 @@ export default class LocalGameController {
         // チャレンジとブロックの答えは、人の答えを待ってから CPU が答える（CPU が先にチャレンジして、人の答える機会がなくならないように）
         if (ANSWER_PHASES.includes(this.game.phase) && this.game.waiting.includes(this.humanSeat)) return;
         const delay = this.game.phase === 'action' ? CPU_ACTION_DELAY_MS : CPU_ANSWER_DELAY_MS;
+        if (this.stallGuard.stopped(this.game)) return;
         // 画面の動きが終わってから間をおいて打つ（画面がなければすぐ数え始める）
         this.cancelCpu = Motion.afterIdle(() => {
+            const before = this.game.commands.length;
             try {
-                const before = this.game.commands.length;
                 runCpuStep(this.game);
-                this.stalls = this.game.commands.length === before ? this.stalls + 1 : 0;
-                if (this.stalls >= 3) {
-                    // 3回続けて進まなければ知らせる（runCpuStep がいちばん単純な手まで試すので、ふつうは起きない）。finally で次も予約する
-                    this.stalls = 0;
-                    this.listeners.onError?.('CPU が進めませんでした');
-                    return;
-                }
             } catch (error) {
                 console.error(error);
             } finally {
+                if (this.stallGuard.record(this.game, before)) this.listeners.onError?.(STALL_MESSAGE);
                 this.save();
                 try {
                     this.listeners.onUpdate?.();

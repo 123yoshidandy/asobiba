@@ -8,12 +8,16 @@ import Game from './game.js';
 import { createGameView } from './game-view.js';
 import { runCpuStep, isCpuToAct, suggest, normalizeLevel } from './cpu-player.js';
 import * as Motion from './motion/motion.js';
+import { STALL_MESSAGE, createStallGuard } from './cpu-levels.js';
 
 export const CPU_STEP_DELAY_MS = 750;     // ダイスや結果が読める間（動きが終わってから数える）
 const AFTER_ATTACK_DELAY_MS = 1300;       // 攻撃・体力が 0・番の替わり目のあとは、長めに見せる
 const STALL_LIMIT = 3;
 
 export default class LocalGameController {
+    // CPU が進まないときに、次の予約をやめる
+    stallGuard = createStallGuard();
+
     // setup: { players: [{ name, isCPU }], options: { seed }, commands?, level, cpuDelay? } / listeners: onUpdate() / onError(message)
     constructor(setup, listeners = {}) {
         this.listeners = listeners;
@@ -77,12 +81,15 @@ export default class LocalGameController {
         this.cancelCpu?.();
         this.cancelCpu = null;
         if (this.paused || !isCpuToAct(this.game)) return;
+        if (this.stallGuard.stopped(this.game)) return;
         this.cancelCpu = Motion.afterIdle(() => {
+            const before = this.game.commands.length;
             try {
                 this.stepCpu();
             } catch (error) {
                 console.error(error);
             } finally {
+                if (this.stallGuard.record(this.game, before)) this.listeners.onError?.(STALL_MESSAGE);
                 try {
                     this.listeners.onUpdate?.();
                 } finally {

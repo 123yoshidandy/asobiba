@@ -136,3 +136,29 @@ describe('続きから', () => {
         expect(loadSavedGame()).toBeNull();
     });
 });
+
+describe('CPU が進まないとき', () => {
+    it('3回進まなければ次を予約せず、ホームに戻るよう知らせる。始め直すと数え直す', () => {
+        vi.useFakeTimers();
+        vi.spyOn(console, 'error').mockImplementation(() => {});
+        const errors = [];
+        const controller = new LocalGameController(vsCpu(1), { onError: (m) => errors.push(m) });
+        const stuck = vi.spyOn(controller.game, 'applyCommand').mockReturnValue(false);
+        controller.scheduleCpu();
+        vi.advanceTimersByTime(60000);
+        expect(errors).toHaveLength(1);
+        expect(errors[0]).toContain('ホームに戻る');
+        expect(vi.getTimerCount()).toBe(0);
+        const tries = stuck.mock.calls.length;
+        controller.scheduleCpu();
+        vi.advanceTimersByTime(60000);
+        expect(stuck.mock.calls.length).toBe(tries);
+        controller.stop();
+
+        const resumed = new LocalGameController(controller.game.persist(), { onError: (m) => errors.push(m) });
+        resumed.scheduleCpu();
+        vi.advanceTimersByTime(60000);
+        expect(resumed.game.commands).toHaveLength(1);
+        resumed.stop();
+    });
+});

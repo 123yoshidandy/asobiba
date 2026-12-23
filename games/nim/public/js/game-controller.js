@@ -11,6 +11,7 @@ import { runCpuStep, cpuActors, suggest, PROFILES, normalizeLevel } from './cpu-
 import { addRecord } from './records.js';
 import * as Motion from './motion/motion.js';
 import { createSaveSlot } from './safe-storage.js';
+import { STALL_MESSAGE, createStallGuard } from './cpu-levels.js';
 
 const CPU_DELAY_MS = [650, 900];    // CPU が石を取るまでの間（毎回少しずつ違う）
 const CPU_AFTER_TURN_MS = 450;      // 手番が CPU に移ったときは、前の人の結果を見せる分だけ長く待つ
@@ -24,6 +25,9 @@ export const loadSavedGame = () => saveSlot.load();
 export const clearSavedGame = () => saveSlot.clear();
 
 export default class LocalGameController {
+    // CPU が進まないときに、次の予約をやめる
+    stallGuard = createStallGuard();
+
     // setup: { players, options, level } か、保存した { players, options, commands, level }。listeners: onUpdate()・onError(message)・onRecord(record)
     constructor(setup, listeners = {}) {
         this.listeners = listeners;
@@ -87,14 +91,17 @@ export default class LocalGameController {
         // 間の揺れは、手数から決める（乱数は使わない）
         const jitter = ((this.game.commands.length * 37) % 100) / 100;
         const delay = min + jitter * (max - min) + (last?.type === 'turn' && this.game.commands.length > 0 ? CPU_AFTER_TURN_MS : 0);
+        if (this.stallGuard.stopped(this.game)) return;
         // 石の動きが終わってから打つ
         this.cpuWait = Motion.afterIdle(() => {
+            const before = this.game.commands.length;
             try {
                 const seat = cpuActors(this.game)[0];
                 if (seat !== undefined) runCpuStep(this.game, seat, PROFILES[this.level]);
             } catch (error) {
                 console.error(error);
             } finally {
+                if (this.stallGuard.record(this.game, before)) this.listeners.onError?.(STALL_MESSAGE);
                 this.save();
                 try {
                     this.listeners.onUpdate?.();

@@ -12,6 +12,7 @@ import { createGameView } from './game-view.js';
 import { runCpuStep, cpuActors, PROFILES, suggest, normalizeLevel } from './cpu-player.js';
 import * as Motion from './motion/motion.js';
 import { createSaveSlot } from './safe-storage.js';
+import { STALL_MESSAGE, createStallGuard } from './cpu-levels.js';
 
 const CPU_BREW_MS = 330;     // CPU が1つ引く間隔
 const CPU_CHOICE_MS = 160;   // 占い・買い物などの選択
@@ -25,6 +26,9 @@ export const loadSavedGame = () => saveSlot.load();
 export const clearSavedGame = () => saveSlot.clear();
 
 export default class LocalGameController {
+    // CPU が進まないときに、次の予約をやめる
+    stallGuard = createStallGuard();
+
     // setup: { players, options, level } か、保存した { players, options, commands, level }。listeners: onUpdate()・onError(message)
     constructor(setup, listeners = {}) {
         this.listeners = listeners;
@@ -91,10 +95,11 @@ export default class LocalGameController {
         this.cancelCpu();
         if (this.readyCpus().length === 0) return;
         const delay = this.game.phase === 'brew' ? CPU_BREW_MS : CPU_CHOICE_MS;
+        if (this.stallGuard.stopped(this.game)) return;
         // チップが飛ぶ動きが終わってから打つ
         this.cpuWait = Motion.afterIdle(() => {
+            const progress = this.game.commands.length;
             try {
-                const progress = this.game.commands.length;
                 // 調合では、まだ引いている CPU が1つずつ同時に引く
                 this.readyCpus().forEach(seat => {
                     if (this.game.actors().includes(seat)) runCpuStep(this.game, seat, PROFILES[this.level]);
@@ -108,6 +113,7 @@ export default class LocalGameController {
             } catch (error) {
                 console.error(error);
             } finally {
+                if (this.stallGuard.record(this.game, progress)) this.listeners.onError?.(STALL_MESSAGE);
                 this.save();
                 try {
                     this.listeners.onUpdate?.();

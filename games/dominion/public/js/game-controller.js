@@ -11,6 +11,7 @@ import { createGameView, hydrateGameView } from './game-view.js';
 import { runCpuStep, isCpuToMove, suggest } from './cpu-player.js';
 import { createSeed } from './random.js';
 import { loadJson, saveJson, removeItem } from './safe-storage.js';
+import { createStallGuard } from './cpu-levels.js';
 
 const SAVE_KEY = 'dominion.save';
 
@@ -30,6 +31,9 @@ export function clearSavedGame() {
 }
 
 class GameController {
+    // CPU が進まないときに、次の予約をやめる
+    stallGuard = createStallGuard();
+
     constructor() {
         this.game = null;
         this.uiController = null;
@@ -138,7 +142,7 @@ class GameController {
     // CPUがやることがあるか（CPUの手番、または人間の手番中にCPUが答える選択待ちがある）
     // 人間の選択待ちのあいだは、答えが出るまでCPUは待つ
     hasCpuWork() {
-        return Boolean(this.game) && isCpuToMove(this.game);
+        return Boolean(this.game) && !this.stallGuard.stopped(this.game) && isCpuToMove(this.game);
     }
 
     // CPUが1手進めるまでの待ち時間（リアルタイムモードは人間と同時に進めるので短くする。null なら画面の既定）
@@ -146,11 +150,17 @@ class GameController {
         return this.game?.isRealtime() ? 150 : null;
     }
 
-    // CPUの手番を1手進める
+    // CPUの手番を1手進める。進まないのが続いて、これ以上は予約しないときに true
     runCpuStep() {
-        if (!this.game) return;
-        runCpuStep(this.game);
+        if (!this.game) return false;
+        const before = this.game.commands.length;
+        try {
+            runCpuStep(this.game);
+        } catch (error) {
+            console.error(error);
+        }
         this.save();
+        return this.stallGuard.record(this.game, before);
     }
 }
 

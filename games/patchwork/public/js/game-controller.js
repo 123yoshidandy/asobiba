@@ -10,11 +10,15 @@ import { runCpuStep, isCpuTurn, CPU_STYLES, suggest, normalizeLevel } from './cp
 import { createSeed } from './random.js';
 import * as storage from './storage.js';
 import * as Motion from './motion/motion.js';
+import { STALL_MESSAGE, createStallGuard } from './cpu-levels.js';
 
 export const CPU_STEP_DELAY_MS = 900; // CPU の手は1手ずつ間を置いて見せる
 const SAVE_KEY = 'save';
 
 export default class LocalGameController {
+    // CPU が進まないときに、次の予約をやめる
+    stallGuard = createStallGuard();
+
     // setup: { players: [{ name, isCPU }], level, seed?, commands? }
     // listeners: onUpdate() / onError(message)
     constructor(setup, listeners = {}) {
@@ -84,6 +88,7 @@ export default class LocalGameController {
     scheduleCpu(delay = CPU_STEP_DELAY_MS) {
         this.cancelCpu();
         if (this.paused || !isCpuTurn(this.game)) return;
+        if (this.stallGuard.stopped(this.game)) return;
         // パッチを置いた動きが終わってから打つ
         this.cpuWait = Motion.afterIdle(() => this.cpuStep(), delay);
     }
@@ -108,6 +113,7 @@ export default class LocalGameController {
             }
         }
         if (this.game.commands.length !== count) this.stalls = 0;
+        if (this.stallGuard.record(this.game, count)) this.listeners.onError?.(STALL_MESSAGE);
         this.afterMove();
     }
 

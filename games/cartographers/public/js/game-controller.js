@@ -9,6 +9,7 @@ import { createGameView } from './game-view.js';
 import { runCpuStep, cpuSeats, suggest } from './cpu-player.js';
 import * as Motion from './motion/motion.js';
 import { createSaveSlot } from './safe-storage.js';
+import { STALL_MESSAGE, createStallGuard } from './cpu-levels.js';
 
 const CPU_DELAY_MS = 350;   // CPU は同じカードを同時に描くので、間を短めにして1人ずつ（動きが終わってから数える）
 const SAVE_KEY = 'cartographers.save';
@@ -21,6 +22,9 @@ export const loadSavedGame = () => saveSlot.load();
 export const clearSavedGame = () => saveSlot.clear();
 
 export default class LocalGameController {
+    // CPU が進まないときに、次の予約をやめる
+    stallGuard = createStallGuard();
+
     // setup: { players, options } か、保存した { players, options, commands }。listeners: onUpdate()・onError(message)
     constructor(setup, listeners = {}) {
         this.listeners = listeners;
@@ -73,7 +77,9 @@ export default class LocalGameController {
         this.cancelCpu?.();
         this.cancelCpu = null;
         if (cpuSeats(this.game).length === 0) return;
+        if (this.stallGuard.stopped(this.game)) return;
         this.cancelCpu = Motion.afterIdle(() => {
+            const before = this.game.commands.length;
             try {
                 const seat = cpuSeats(this.game)[0];
                 if (seat !== undefined && !runCpuStep(this.game, seat)) {
@@ -83,6 +89,7 @@ export default class LocalGameController {
             } catch (error) {
                 console.error(error);
             } finally {
+                if (this.stallGuard.record(this.game, before)) this.listeners.onError?.(STALL_MESSAGE);
                 this.save();
                 try {
                     this.listeners.onUpdate?.();

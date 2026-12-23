@@ -9,6 +9,7 @@ import { createGameView } from './game-view.js';
 import { runCpuStep, isCpuTurn } from './cpu-player.js';
 import * as Motion from './motion/motion.js';
 import { createSaveSlot } from './safe-storage.js';
+import { STALL_MESSAGE, createStallGuard } from './cpu-levels.js';
 
 const CPU_PLACE_DELAY_MS = 1100; // CPU が置く前は、前の手が見えるように待つ
 const CPU_WIPE_DELAY_MS = 700;   // 流し直しのあと
@@ -22,6 +23,9 @@ export const loadSavedGame = () => saveSlot.load();
 export const clearSavedGame = () => saveSlot.clear();
 
 export default class LocalGameController {
+    // CPU が進まないときに、次の予約をやめる
+    stallGuard = createStallGuard();
+
     // setup: { players, options } か、保存した { players, options, commands }。listeners: onUpdate()・onError(message)
     constructor(setup, listeners = {}) {
         this.listeners = listeners;
@@ -30,7 +34,6 @@ export default class LocalGameController {
             : new Game(setup.players, setup.options);
         this.humanSeat = Math.max(0, this.game.players.findIndex(p => !p.isCPU));
         this.cancelCpu = null;
-        this.stalls = 0;
         this.save();
     }
 
@@ -71,20 +74,15 @@ export default class LocalGameController {
         this.cancelCpu = null;
         if (!isCpuTurn(this.game)) return;
         const delay = this.game.commands.at(-1)?.command.type === 'place' || !this.game.commands.length ? CPU_PLACE_DELAY_MS : CPU_WIPE_DELAY_MS;
+        if (this.stallGuard.stopped(this.game)) return;
         this.cancelCpu = Motion.afterIdle(() => {
+            const before = this.game.commands.length;
             try {
-                const before = this.game.commands.length;
                 runCpuStep(this.game);
-                this.stalls = this.game.commands.length === before ? this.stalls + 1 : 0;
-                if (this.stalls >= 3) {
-                    // 3回続けて進まなければ知らせる（runCpuStep がいちばん単純な手まで試すので、ふつうは起きない）
-                    this.stalls = 0;
-                    this.listeners.onError?.('CPU が進めませんでした');
-                    return;
-                }
             } catch (error) {
                 console.error(error);
             } finally {
+                if (this.stallGuard.record(this.game, before)) this.listeners.onError?.(STALL_MESSAGE);
                 this.save();
                 try {
                     this.listeners.onUpdate?.();

@@ -17,6 +17,7 @@ import { createGameView, clockView } from './game-view.js';
 import { runCpuStep, applyDecision, isCpuTurn, cpuSeat, clockBudget } from './cpu-player.js';
 import * as Motion from './motion/motion.js';
 import { createSaveSlot } from './safe-storage.js';
+import { STALL_MESSAGE, createStallGuard } from './cpu-levels.js';
 
 const CPU_MOVE_MS = 450;      // 前の手が見えるように、少し待ってから考え始める（持ち時間が少ないときは縮める）
 const CPU_CONFIRM_MS = 250;
@@ -40,6 +41,9 @@ function createWorker() {
 }
 
 export default class LocalGameController {
+    // CPU が進まないときに、次の予約をやめる
+    stallGuard = createStallGuard();
+
     // setup: { players, options } か、保存した { players, options, commands }。listeners: onUpdate()・onError(message)
     // now：時計の時刻（テストで差し替える）
     constructor(setup, listeners = {}, { now = () => Date.now() } = {}) {
@@ -226,6 +230,7 @@ export default class LocalGameController {
         const budget = clockBudget({ clock: clockView(this.game), size: this.game.size, moveNumber: this.game.moveNumber });
         const delay = this.game.phase === 'scoring' ? CPU_CONFIRM_MS
             : budget === null ? CPU_MOVE_MS : Math.min(CPU_MOVE_MS, Math.floor(budget * 0.2));
+        if (this.stallGuard.stopped(this.game)) return;
         this.cancelCpu = Motion.afterIdle(() => this.stepCpu(), delay);
     }
 
@@ -243,12 +248,13 @@ export default class LocalGameController {
             this.listeners.onUpdate?.();
             return;
         }
+        const before = this.game.commands.length;
         try {
             runCpuStep(this.game, { elapsed: this.elapsed() });
         } catch (error) {
             console.error(error);
         } finally {
-            this.afterCpu();
+            this.afterCpu(before);
         }
     }
 
@@ -261,6 +267,7 @@ export default class LocalGameController {
             this.scheduleCpu();
             return;
         }
+        const before = this.game.commands.length;
         try {
             // 考えている間に時間を使い切っていたら、時間切れで終える。断られたら、いちばん単純な答え（パス）で進める
             // 答えがなければ（Worker の中の例外）、その場で考え直す
@@ -269,11 +276,13 @@ export default class LocalGameController {
         } catch (error) {
             console.error(error);
         } finally {
-            this.afterCpu();
+            this.afterCpu(before);
         }
     }
 
-    afterCpu() {
+    // before は打たせる前の記録の長さ
+    afterCpu(before) {
+        if (this.stallGuard.record(this.game, before)) this.listeners.onError?.(STALL_MESSAGE);
         this.game.turnStartedAt = this.clockNow();
         this.scheduleFlag();
         this.save();

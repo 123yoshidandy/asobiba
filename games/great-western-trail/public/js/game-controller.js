@@ -9,6 +9,7 @@ import { createGameView } from './game-view.js';
 import { runCpuStep, cpuActors, PROFILES, normalizeLevel } from './cpu-player.js';
 import * as Motion from './motion/motion.js';
 import { createSaveSlot } from './safe-storage.js';
+import { STALL_MESSAGE, createStallGuard } from './cpu-levels.js';
 
 const CPU_DELAY_MS = [420, 700];   // CPU が次の手を打つまでの間（毎回少しずつ違う）
 const CPU_MOVE_EXTRA_MS = 250;     // 牧場主を進める手は、少し長めに見せる
@@ -22,6 +23,9 @@ export const loadSavedGame = () => saveSlot.load();
 export const clearSavedGame = () => saveSlot.clear();
 
 export default class LocalGameController {
+    // CPU が進まないときに、次の予約をやめる
+    stallGuard = createStallGuard();
+
     // setup: { players, options, level } か、保存した { players, options, commands, level }。listeners: onUpdate()・onError(message)
     constructor(setup, listeners = {}) {
         this.listeners = listeners;
@@ -31,7 +35,6 @@ export default class LocalGameController {
             : new Game(setup.players, setup.options);
         this.humanSeat = this.game.players.findIndex(p => !p.isCPU);
         this.cancelCpu = null;
-        this.stalls = 0;
         this.save();
     }
 
@@ -72,21 +75,22 @@ export default class LocalGameController {
         const [min, max] = CPU_DELAY_MS;
         const moving = this.game.state.turn.stage === 'move' && this.game.state.turn.queue.length === 0;
         const delay = min + Math.random() * (max - min) + (moving ? CPU_MOVE_EXTRA_MS : 0);
+        if (this.stallGuard.stopped(this.game)) return;
         // 盤やカードの動きが終わってから間をおく（CPU の手が動きを追い越さない）
         this.cancelCpu = Motion.afterIdle(() => {
+            const before = this.game.commands.length;
             try {
                 const seat = cpuActors(this.game)[0];
                 const ok = seat !== undefined && runCpuStep(this.game, seat, PROFILES[this.level]);
-                this.stalls = ok ? 0 : this.stalls + 1;
             } catch (error) {
                 console.error(error);
-                this.stalls++;
             } finally {
+                if (this.stallGuard.record(this.game, before)) this.listeners.onError?.(STALL_MESSAGE);
                 this.save();
                 try {
                     this.listeners.onUpdate?.();
                 } finally {
-                    if (this.stalls < 3) this.scheduleCpu();
+                    this.scheduleCpu();
                 }
             }
         }, delay);

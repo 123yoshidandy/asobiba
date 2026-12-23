@@ -11,12 +11,16 @@ import { runCpuStep, hasCpuWork, chooseMove, suggest } from './cpu.js';
 import { createSeed } from './random.js';
 import * as storage from './storage.js';
 import * as Motion from './motion/motion.js';
+import { STALL_MESSAGE, createStallGuard } from './cpu-levels.js';
 
 export const CPU_STEP_DELAY_MS = 750;  // CPU がカードを出す間（何を出したか読めるように）
 const SIGNAL_DELAY_MS = 350;           // 合図の置き直しは短く
 const SAVE_KEY = 'save';
 
 export default class LocalGameController {
+    // CPU が進まないときに、次の予約をやめる
+    stallGuard = createStallGuard();
+
     // setup: { players: [{ name, isCPU, level }], seed?, commands? } / listeners: onUpdate() / onError(message) / onEnd(result)
     constructor(setup, listeners = {}) {
         this.listeners = listeners;
@@ -112,6 +116,7 @@ export default class LocalGameController {
         this.cancelCpu();
         if (this.paused || !hasCpuWork(this.game)) return;
         const wait = delay ?? (this.game.players[this.game.current].isCPU ? CPU_STEP_DELAY_MS : SIGNAL_DELAY_MS);
+        if (this.stallGuard.stopped(this.game)) return;
         // カードの着地の動きが終わってから出す
         this.cpuWait = Motion.afterIdle(() => this.cpuStep(), wait);
     }
@@ -131,6 +136,7 @@ export default class LocalGameController {
             if (move) this.game.applyCommand(seat, move);
         }
         if (this.game.commands.length !== count) this.stalls = 0;
+        if (this.stallGuard.record(this.game, count)) this.listeners.onError?.(STALL_MESSAGE);
         this.afterMove();
     }
 

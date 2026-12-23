@@ -13,6 +13,7 @@ import { addRecord } from './records.js';
 import * as Motion from './motion/motion.js';
 import { createSaveSlot } from './safe-storage.js';
 import { createRandom } from './random.js';
+import { STALL_MESSAGE, createStallGuard } from './cpu-levels.js';
 
 const CPU_DELAY_MS = [750, 1000];   // CPU が振る・選ぶまでの間（毎回少しずつ違う）
 const CPU_BET_MS = [300, 500];      // CPU の賭けは、短く
@@ -28,6 +29,9 @@ export const loadSavedGame = () => saveSlot.load();
 export const clearSavedGame = () => saveSlot.clear();
 
 export default class LocalGameController {
+    // CPU が進まないときに、次の予約をやめる
+    stallGuard = createStallGuard();
+
     // setup: { players, options, level } か、保存した { players, options, commands, level }。listeners: onUpdate()・onError(message)・onRecord(record)
     constructor(setup, listeners = {}) {
         this.listeners = listeners;
@@ -116,17 +120,20 @@ export default class LocalGameController {
         const [min, max] = phase === 'bet' ? CPU_BET_MS : CPU_DELAY_MS;
         const jitter = createRandom(this.game.options.seed ^ this.game.commands.length)();
         const delay = phase === 'settled' ? CPU_SETTLE_MS : min + jitter * (max - min);
+        if (this.stallGuard.stopped(this.game)) return;
         // サイコロの転がりが終わってから打つ
         this.cpuWait = Motion.afterIdle(() => this.stepCpu(), delay);
     }
 
     stepCpu() {
+        const before = this.game.commands.length;
         try {
             const seat = cpuActors(this.game)[0];
             if (seat !== undefined) runCpuStep(this.game, seat, PROFILES[this.level]);
         } catch (error) {
             console.error(error);
         } finally {
+            if (this.stallGuard.record(this.game, before)) this.listeners.onError?.(STALL_MESSAGE);
             this.save();
             try {
                 this.listeners.onUpdate?.();
