@@ -147,6 +147,7 @@ export default class UI {
         this.manualSheet = null;
         if ($('#sheet').open) $('#sheet').close();
         this.controller = controller;
+        this.hint = null; // 前の対局のヒントの印を残さない
         this.view = this.controller.getView();
         this.lastSeq = this.view.events.at(-1)?.seq ?? 0; // 始めた時点までの出来事は動かさない
         this.viewSeat = null;

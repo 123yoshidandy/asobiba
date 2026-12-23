@@ -171,6 +171,7 @@ export default class UI {
             onError: (message) => this.toast(message)
         });
         this.controller = controller;
+        this.hint = null; // 前の対局のヒントの印を残さない
         this.localPlayers = setup.players;
         this.level = controller.level;
         this.showScreen('game');

@@ -142,6 +142,7 @@ export default class UI {
         this.resultTimer = null;
         document.querySelectorAll('dialog[open]').forEach(d => d.close());
         this.controller = controller;
+        this.hint = null; // 前の対局のヒントの印を残さない
         this.view = null;
         this.selectedPlant = null;
         this.selectedCity = null;

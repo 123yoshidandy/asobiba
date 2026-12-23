@@ -121,6 +121,7 @@ export default class UI {
         this.timer = null;
         ['#round-result', '#result'].forEach(id => { if ($(id).open) $(id).close(); });
         this.controller = controller;
+        this.hint = null; // 前の対局のヒントの印を残さない
         this.picked = null;
         this.queue = [];
         this.paused = false;
