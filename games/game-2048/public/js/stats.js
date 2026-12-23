@@ -4,6 +4,7 @@
  * stats：{ <難しさ>: { played（終わりまで遊んだ数）, won（目標を作った数）, bestScore（最高の得点）, bestTile（最大のタイル） } }
  * ベストは、ヒントも「1手戻す」も使わずに遊んだゲームだけで比べる
  * 得点とタイルは、動かすたびに更新する（途中でやめても、そこまでの記録は残る）。回数は、終わったときに数える
+ * 詰んだ負けは「1手戻す」で続けられる間は数えず、端末に控えて、戻せなくなったときに数える（createRecorder）
  */
 
 import { LEVEL_IDS, normalizeLevel } from './game.js';
@@ -43,6 +44,32 @@ export function recordGame(stats, level, { won }) {
     const row = stats[normalizeLevel(level)];
     row.played++;
     if (won) row.won++;
+}
+
+/**
+ * 1ゲームの勝ち負けを数える。load・save は端末の保存、report({ seed, level, won }) は成績の送り先
+ * 控え（'pending'）は端末に残すので、閉じても抜けない。数える前に消すので、二重にもならない
+ */
+export function createRecorder({ stats, load, save, report }) {
+    const record = ({ seed, level }, won) => {
+        recordGame(stats, level, { won });
+        save('stats', stats);
+        report({ seed, level, won });
+    };
+    return {
+        win(game) { save('pending', null); record(game, true); },
+        // 詰んだ：まだ数えない
+        hold({ seed, level }) { save('pending', { seed, level }); },
+        // 「1手戻す」で続きに戻った
+        cancel() { save('pending', null); },
+        // もう戻せない（新しいゲーム・タイトルへ戻る・開き直し）：控えがあれば負けに数える
+        settle() {
+            const pending = load('pending');
+            if (!pending) return;
+            save('pending', null);
+            if (Number.isInteger(pending.seed)) record(pending, false);
+        }
+    };
 }
 
 // 得点の表示（3桁ごとに区切る）

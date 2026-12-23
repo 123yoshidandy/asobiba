@@ -10,7 +10,7 @@ import {
     GAME, createGame, applyCommand, replay, canMove, LEVELS, normalizeLevel, DIR_ARROWS, DIR_LABELS, logText
 } from './game.js';
 import { suggest } from './hint.js';
-import { normalizeStats, recordProgress, recordGame, formatScore } from './stats.js';
+import { normalizeStats, recordProgress, createRecorder, formatScore } from './stats.js';
 import { load, save } from './storage.js';
 import { tileClass, titleArtHtml } from './art.js';
 import { renderHelpPictures } from './help-pictures.js';
@@ -39,6 +39,11 @@ export default class UI {
         };
         this.settings = this.loadSettings();
         this.stats = normalizeStats(load('stats'));
+        this.recorder = createRecorder({
+            stats: this.stats, load, save,
+            report: ({ seed, level, won }) => recordResult({ game: GAME, id: `${GAME}-${seed}-${level}-${won ? 'w' : 'l'}`, outcome: won ? 'win' : 'loss' })
+        });
+        this.recorder.settle(); // 詰んだまま閉じた回は、もう戻せない
         this.game = null;
         this.session = null; // { counted（成績に数えたか）, debug（確かめる用の盤。記録しない）, bestShown, online（オンラインの対戦中か） }
         this.race = null; // オンラインの対戦の進め方（solo-race-kit の SoloRaceSession。online.js が渡す）
@@ -71,6 +76,7 @@ export default class UI {
     showTitle() {
         this.cancelResult();
         this.persist();
+        this.recorder.settle();
         this.closeDialogs();
         this.els.game.hidden = true;
         this.els.title.hidden = false;
@@ -189,6 +195,7 @@ export default class UI {
     // ---- 始める・続ける ----
 
     start(level = this.settings.level) {
+        this.recorder.settle();
         save('save', null);
         this.begin(createGame({ seed: createSeed(), level }), { counted: false });
     }
@@ -222,6 +229,7 @@ export default class UI {
 
     // オンライン：配られたシードの盤を出す（記録・ベスト・続きからの保存には数えない。記録は race が送る）
     beginOnline(game, race) {
+        this.recorder.settle();
         this.cancelResult();
         this.closeDialogs();
         this.race = race;
@@ -319,15 +327,15 @@ export default class UI {
         }
     }
 
-    // 目標を作った（won）・動かせなくなった（!won）。成績に数えるのは1ゲームにつき1回
+    // 目標を作った（won）・動かせなくなった（!won）。成績に数えるのは1ゲームにつき1回。詰んだ負けは、戻せなくなるまで控える
     finish(won) {
         const { game, session } = this;
         if (!session.debug && !session.counted) {
-            session.counted = true;
-            recordGame(this.stats, game.level, { won });
-            save('stats', this.stats);
-            recordResult({ game: GAME, id: `${GAME}-${game.seed}-${game.level}-${won ? 'w' : 'l'}`, outcome: won ? 'win' : 'loss' });
-            this.persist();
+            if (won) {
+                session.counted = true;
+                this.recorder.win(game);
+                this.persist();
+            } else this.recorder.hold(game);
         }
         this.cancelResult();
         this.resultTimer = setTimeout(() => this.showResult(won ? 'won' : 'over'), Motion.enabled() ? RESULT_DELAY_MS : 0);
@@ -343,6 +351,7 @@ export default class UI {
         if (!game || !game.prev || this.isOnline) return;
         if (!applyCommand(game, { type: 'undo' }).ok) return;
         this.cancelResult();
+        this.recorder.cancel();
         this.els.result.close();
         this.clearHint();
         music.play('cancel');
