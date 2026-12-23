@@ -9,13 +9,13 @@
     "examples.js": "8d2bea54712ba14010bad667631f22146afc9f0f3d0e036a7cbb5e9f23053138",
     "index.js": "042007e8ca8cedf4f196b7d3e434c69258286910bf22ba0b263ad2ff849ec4ee",
     "logic.js": "6196c0f5bc93a513301c4c7367adbe838245da3fcb6ce1db0ec996f87d635c47",
-    "render.js": "a662da82c205a786396c6847eee46068cec99531c68cab0f218184b9850d0ced"
+    "render.js": "daf99b4b36e59d9179af76bc4fedaf0f630e241925fe23a090e827c89100618f"
   },
   "numberlink": {
     "examples.js": "0448e61afd3f276ff79cc9e6f52c74b38a35317533e21175314da482fa30ddf6",
     "index.js": "d9cc4259973eca0c2cfd584c6488fcfe3fa04cccbeb5ba8295e93a27b2d4b3be",
     "logic.js": "643229262422daf6ea62ca2aeae17483897adadb73d46be5e6dc1c6f54fdbd3f",
-    "render.js": "456a2b57f5d630e941fcf491150b0d5b7c21ab39a416f6be49f0bd5dcd8bf752"
+    "render.js": "f82c3fa31b41d07581d3f8c527ea59b2758d8f7423359431b5532384dd3bb2ca"
   },
   "nonogram": {
     "examples.js": "db8f4c1a2f2482d08ab993c96610a6e61430c941f7576934b842bd224cf49d53",
@@ -34,7 +34,7 @@
     "index.js": "e7cc19ba848ae996f51fafc1601b63cfbf79dceb424435c6c1b1c79e7cc2e897",
     "logic.js": "3e3c98228d2c7cb346fb832fba969171c3e083589f58899f4ceb9b9d2f9fabd5",
     "pool.js": "e6de95fd6df9774e6b259b91c4e2ff085b794c84d3f87ff4d90f84c908ba4c37",
-    "render.js": "fce2d81c33ce209614b5b46a3d16b996da0321e0b1bbbf00f9418241827b004f"
+    "render.js": "dc307b363c03615f41b50c711b0e6c7016dd2023ca8bd961091a1ddfba5b22e7"
   },
   "tents": {
     "examples.js": "511f631a02aa2d4d2e056d1e5b05ba8afad19640a205012e9a38e7aded470087",
