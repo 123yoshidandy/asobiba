@@ -35,3 +35,6 @@ export function createGameView(game, seat, { since = 0 } = {}) {
         events: game.events.map(e => structuredClone(e))
     };
 }
+
+// 画面で「待った」を押せるか。終局のあとは押せない（結果を記録したあとに打ち直すと、記録と画面が食い違う）
+export const canUndoNow = (view) => Boolean(view.canUndo) && view.phase !== 'end';
