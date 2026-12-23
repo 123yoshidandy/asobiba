@@ -17,6 +17,8 @@ import { getServerUrl, GAME } from './online-config.js';
 import { recordResult, currentUser } from './netplay/user-stats.js';
 import * as Motion from './motion/motion.js';
 import { loadJson, saveJson } from './safe-storage.js';
+import { withClockUI, clockSetting } from './clock-ui.js';
+import { BYOYOMI_PRESETS } from './clock-kit.js';
 
 const SETTINGS_KEY = 'hasami-shogi.settings';
 const RESULT_DELAY_MS = 1300;
@@ -48,7 +50,7 @@ function saveSettings(settings) {
 const TITLE_FIRST = [[8, 0], [8, 1], [8, 3], [8, 4], [8, 6], [8, 8], [6, 2], [6, 5], [5, 7], [4, 4]];
 const TITLE_SECOND = [[0, 0], [0, 2], [0, 3], [0, 5], [0, 7], [0, 8], [2, 1], [2, 6], [3, 4], [5, 5]];
 
-export default class UI {
+class UI {
     constructor() {
         this.settings = loadSettings();
         this.controller = null;
@@ -68,7 +70,7 @@ export default class UI {
             cpuStepDelayMs: 700,
             minPlayers: 2,
             maxPlayers: 2,
-            settings: [{ key: 'rule', label: '勝ち方', options: [{ value: 'five', label: '五枚取り' }, { value: 'all', label: '全取り' }] }],
+            settings: [clockSetting(BYOYOMI_PRESETS), { key: 'rule', label: '勝ち方', options: [{ value: 'five', label: '五枚取り' }, { value: 'all', label: '全取り' }] }],
             onStart: (controller) => this.beginGame(controller),
             onUpdate: () => this.onControllerUpdate(),
             onError: (message) => this.onControllerError(message),
@@ -484,3 +486,6 @@ export default class UI {
         this.toastTimer = setTimeout(() => el.classList.remove('show'), 1800);
     }
 }
+
+// 持ち時間の選択・対局の時計・時間切れの表示・遊び方は clock-ui.js
+export default withClockUI(UI, { game: 'hasami-shogi', presets: BYOYOMI_PRESETS, notify: () => music.play('notify') });
