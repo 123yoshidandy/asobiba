@@ -17,6 +17,8 @@ import { getServerUrl, GAME } from './online-config.js';
 import { recordResult, currentUser } from './netplay/user-stats.js';
 import * as Motion from './motion/motion.js';
 import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
+import { withClockUI, clockSetting } from './clock-ui.js';
+import { FISCHER_PRESETS } from './clock-kit.js';
 import { cpuLevelSetting } from './cpu-levels.js';
 
 const SETTINGS_KEY = 'dama.settings';
@@ -47,7 +49,7 @@ function saveSettings(settings) {
 // タイトルの絵：始めの並びから、数手進めた途中の盤（各手で、指せる手の何番目を選ぶか）
 const TITLE_PICKS = [3, 5, 1, 2, 6, 0, 4, 2, 1, 3];
 
-export default class UI {
+class UI {
     constructor() {
         this.settings = loadSettings();
         this.controller = null;
@@ -61,7 +63,7 @@ export default class UI {
         $('#symbols').innerHTML = symbolsSvg();
         // オンライン対戦（入口とロビーは netplay-lobby.js の画面）。2人で、足りない席は CPU
         this.online = new NetplayLobby({
-            settings: [cpuLevelSetting()],
+            settings: [clockSetting(FISCHER_PRESETS), cpuLevelSetting()],
             title: 'ダーマ',
             game: GAME,
             serverUrl: getServerUrl(),
@@ -523,3 +525,6 @@ export default class UI {
         this.toastTimer = setTimeout(() => el.classList.remove('show'), 1800);
     }
 }
+
+// 持ち時間の選択・対局の時計・時間切れの表示・遊び方は clock-ui.js
+export default withClockUI(UI, { game: 'dama', notify: () => music.play('notify') });

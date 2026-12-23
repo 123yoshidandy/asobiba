@@ -14,6 +14,7 @@
  */
 
 import { WHITE, BLACK, QUIET_LIMIT, MAX_TURNS, CELLS, sideOfSeat, otherSide, startBoard, openingSteps, captureSteps, applyStep, countPieces, coordName, visitedMask } from './rules.js';
+import { withClock } from './clock-kit.js';
 
 export const PLAYERS = 2;
 const MAX_LOGS = 500;
@@ -23,7 +24,7 @@ const KIND_NAME = { approach: '接近', withdraw: '後退', paika: '' };
 
 export const COMMAND_FIELDS = { move: ['from', 'to', 'kind'], stop: [] };
 
-export default class Game {
+class Game {
     // players: [{ name, isCPU, cpuLevel }]（白が先手。白の席は options.firstSeat、既定は席0）
     constructor(players, options = {}) {
         if (players.length !== PLAYERS) throw new Error('2人で遊びます');
@@ -190,3 +191,6 @@ export default class Game {
 }
 
 export { WHITE, BLACK, otherSide };
+
+// 持ち時間（options.clock。clock-kit.js）。時間切れは、手番の側の負け
+export default withClock(Game);

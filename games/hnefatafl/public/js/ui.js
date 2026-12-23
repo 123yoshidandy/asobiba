@@ -18,6 +18,8 @@ import { recordResult, currentUser } from './netplay/user-stats.js';
 import * as Motion from './motion/motion.js';
 import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
 import { cpuLevelSetting } from './cpu-levels.js';
+import { withClockUI, clockSetting } from './clock-ui.js';
+import { FISCHER_PRESETS } from './clock-kit.js';
 
 const SETTINGS_KEY = 'hnefatafl.settings';
 const RESULT_DELAY_MS = 1300;
@@ -50,7 +52,7 @@ const TITLE_ATTACKERS = [[0, 4], [0, 5], [0, 7], [1, 5], [2, 1], [2, 8], [3, 0],
 const TITLE_DEFENDERS = [[3, 5], [4, 3], [5, 4], [5, 6], [6, 5], [6, 7], [2, 3], [4, 6]];
 const TITLE_KING = [2, 5];
 
-export default class UI {
+class UI {
     constructor() {
         this.settings = loadSettings();
         this.controller = null;
@@ -70,7 +72,7 @@ export default class UI {
             cpuStepDelayMs: 700,
             minPlayers: 2,
             maxPlayers: 2,
-            settings: [{ key: 'size', label: '盤の大きさ', options: [{ value: '11', label: '11×11' }, { value: '9', label: '9×9' }] }, cpuLevelSetting()],
+            settings: [clockSetting(FISCHER_PRESETS), { key: 'size', label: '盤の大きさ', options: [{ value: '11', label: '11×11' }, { value: '9', label: '9×9' }] }, cpuLevelSetting()],
             onStart: (controller) => this.beginGame(controller),
             onUpdate: () => this.onControllerUpdate(),
             onError: (message) => this.onControllerError(message),
@@ -492,3 +494,6 @@ export default class UI {
         this.toastTimer = setTimeout(() => el.classList.remove('show'), 1800);
     }
 }
+
+// 持ち時間の選択・対局の時計・時間切れの表示・遊び方は clock-ui.js
+export default withClockUI(UI, { game: 'hnefatafl', notify: () => music.play('notify') });

@@ -46,7 +46,7 @@ describe('オンライン対戦（きつねとがちょう）', () => {
         const server = createTestServer(definition);
         const [a, b] = await server.createRoom(['きつね', 'がちょう']);
         await a.send('setSettings', { settings: { variant: 'diag', geese: '17' } });
-        expect(b.last('lobby').settings).toEqual({ variant: 'diag', geese: '17', level: 'normal' });
+        expect(b.last('lobby').settings).toEqual({ variant: 'diag', geese: '17', level: 'normal', clock: 'none' });
         await a.send('start');
         const first = a.last('state').view.foxSeat === 0 ? a : b;
         const second = first === a ? b : a;

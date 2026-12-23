@@ -15,6 +15,7 @@
  */
 
 import { BLACK, WHITE, CELLS, WIN_PAIRS, colorOf, legalMoves, isEmptyAt, allowedByRestrict, capturesAt, lineThrough, countStones, emptyBoard, coordName } from './rules.js';
+import { withClock } from './clock-kit.js';
 
 export const PLAYERS = 2;
 export const RESTRICTS = ['none', 'tournament'];
@@ -23,7 +24,7 @@ const MAX_EVENTS = 150;
 
 export const COMMAND_FIELDS = { place: ['sq'] };
 
-export default class Game {
+class Game {
     // players: [{ name, isCPU, cpuLevel }]（黒が先手。黒の席は options.firstSeat、既定は席0。options.restrict：制限ルール）
     constructor(players, options = {}) {
         if (players.length !== PLAYERS) throw new Error('2人で遊びます');
@@ -156,3 +157,6 @@ export default class Game {
 }
 
 export { BLACK, WHITE, CELLS };
+
+// 持ち時間（options.clock。clock-kit.js）。時間切れは、手番の側の負け
+export default withClock(Game, { timeoutFields: () => ({ winLine: [], winBy: 'timeout' }), endEvent: () => ({ line: [] }) });

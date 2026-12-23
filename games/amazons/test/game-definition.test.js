@@ -41,10 +41,10 @@ describe('オンライン対戦のゲームの定義', () => {
 
     it('部屋の設定で、盤の大きさと CPU の強さを決める。知らない値は既定に直す', () => {
         const base = definition.settings.defaults();
-        expect(base).toEqual({ size: '10', level: 'normal' });
-        expect(definition.settings.validate({ size: '8', level: 'easy' }, base)).toEqual({ size: '8', level: 'easy' });
-        expect(definition.settings.validate({ size: '9', level: 'x' }, { size: '8', level: 'strong' })).toEqual({ size: '10', level: 'normal' });
-        expect(definition.settings.validate({}, { size: '8', level: 'strong' })).toEqual({ size: '8', level: 'strong' });
+        expect(base).toEqual({ size: '10', level: 'normal', clock: 'none' });
+        expect(definition.settings.validate({ size: '8', level: 'easy' }, base)).toEqual({ size: '8', level: 'easy', clock: 'none' });
+        expect(definition.settings.validate({ size: '9', level: 'x' }, { size: '8', level: 'strong' })).toEqual({ size: '10', level: 'normal', clock: 'none' });
+        expect(definition.settings.validate({}, { size: '8', level: 'strong' })).toEqual({ size: '8', level: 'strong', clock: 'none' });
         const game = definition.create({ players: [{ name: 'A' }, { name: 'B', isCPU: true }], settings: { size: '8', level: 'strong' } });
         expect(game.size).toBe(8);
         expect(game.players[1].cpuLevel).toBe('strong');
