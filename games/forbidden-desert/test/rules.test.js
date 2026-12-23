@@ -318,6 +318,17 @@ describe('勝ち', () => {
     });
 });
 
+describe('日差しの記録', () => {
+    it('水が減った人の名前を残す', () => {
+        const game = setup(['explorer', 'navigator']);
+        stackStorm(game, [SUN]);
+        game.phase = 'storm';
+        game.stormLeft = 2;
+        game.applyCommand(0, { type: 'storm' });
+        expect(game.logs.some(l => l.text.includes('水が減った：P1・P2'))).toBe(true);
+    });
+});
+
 describe('嵐の段階の離陸', () => {
     const ready = () => {
         const game = setup(['navigator', 'explorer']);

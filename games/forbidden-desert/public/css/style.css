@@ -222,7 +222,7 @@ a.link { display: inline-flex; align-items: center; }
 .storm-eye .part { left: 50%; top: 50%; margin: -11px 0 0 -11px; }
 @keyframes swirl { from { transform: rotate(0); } to { transform: rotate(360deg); } }
 
-.news { height: 22px; padding: 2px 10px 0; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 0 0 auto; text-align: center; }
+.news { height: 32px; padding: 0 10px; font-size: 11px; line-height: 16px; color: var(--muted); overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; flex: 0 0 auto; text-align: center; cursor: pointer; }
 .team { display: flex; gap: 4px; padding: 0 6px; height: 46px; flex: 0 0 auto; }
 .member {
     flex: 1 1 0;
@@ -269,7 +269,8 @@ a.link { display: inline-flex; align-items: center; }
     gap: 1px;
     white-space: nowrap;
 }
-.act:disabled { opacity: .38; }
+.act:disabled, .act[aria-disabled="true"] { opacity: .38; }
+.last-logs { margin: 8px 0 0; padding-left: 18px; font-size: 13px; line-height: 1.5; text-align: left; }
 .act .line-icon { width: 18px; height: 18px; }
 .act.launch { background: var(--accent); color: #2a1606; border-color: var(--accent); font-weight: 800; }
 .act.recommended, .assist.recommended { box-shadow: 0 0 0 2px #fff, 0 0 10px 2px #ffd36b; }
