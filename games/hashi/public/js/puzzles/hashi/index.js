@@ -42,6 +42,7 @@ const hashi = {
         'すべての島が橋で1つにつながると完成です。'
     ],
     controls: '島から、となりの島の方へ指をすべらせると橋をかけます。同じ所をもう一度なぞるか、橋を押すと、1本→2本→なしと変わります。',
+    controlsShort: '島から島へなぞって橋をかける',
     difficulties: { easy: `${SIZES.easy}×${SIZES.easy}`, normal: `${SIZES.normal}×${SIZES.normal}`, hard: `${SIZES.hard}×${SIZES.hard}` },
     // CPU が1手（ヒント1つ分：橋1か所）にかける秒数の目安（ふつうの強さ）
     cpuSecondsPerStep: 6,

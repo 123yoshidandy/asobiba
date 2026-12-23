@@ -64,6 +64,7 @@ const kakurasu = {
         'どの行も、どの列も、数字にちょうど合えば完成です。答えが1つだけになるように作ってあります。当てずっぽうはいりません。'
     ],
     controls: 'マスを押すと、「塗る」→「印（ここは塗らない、の目印）」→「空き」の順に切り替わります。印は判定に使いません。',
+    controlsShort: '押すと 塗る → 印 → 空き の順に変わる',
     difficulties: { easy: sizeLabel('easy'), normal: sizeLabel('normal'), hard: sizeLabel('hard') },
     // CPU が1手（ヒント1つ分）にかける秒数の目安（ふつうの強さ）
     cpuSecondsPerStep: 3.0,

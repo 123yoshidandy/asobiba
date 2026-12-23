@@ -36,6 +36,7 @@ const fillomino = {
         '全部のマスが埋まって、どのかたまりも数字と同じ大きさになれば完成です。答えは1つだけになるように作ってあります。当てずっぽうはいりません。'
     ],
     controls: '下の数字ボタンで、書き込む数字を選びます。マスを押すとその数字が入り、同じ数字のマスをもう一度押すと消えます。なぞると続けて書けます。「消す」を選ぶと、押したマスを空きにできます。',
+    controlsShort: '下で数字を選び、マスを押すかなぞる',
     difficulties: { easy: sizeLabel('easy'), normal: sizeLabel('normal'), hard: sizeLabel('hard') },
     // CPU が1手（ヒント1つ分）にかける秒数の目安（ふつうの強さ）
     cpuSecondsPerStep: 3.3,

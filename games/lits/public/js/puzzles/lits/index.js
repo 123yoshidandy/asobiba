@@ -55,6 +55,7 @@ const lits = {
         '4マスの形がそろった領域には、その形の文字が出ます。答えが1つだけになるように作ってあります。当てずっぽうはいりません。'
     ],
     controls: 'マスを押すと、「塗る」→「印（塗らない目印）」→「空き」の順に切り替わります。',
+    controlsShort: '押すと 塗る → 印 → 空き の順に変わる',
     difficulties: { easy: describe('easy'), normal: describe('normal'), hard: describe('hard') },
     // CPU が1手（ヒント1つ分）にかける秒数の目安（ふつうの強さ）
     cpuSecondsPerStep: 4,

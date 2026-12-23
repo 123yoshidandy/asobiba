@@ -37,6 +37,10 @@ const lightsOut = {
         '6×6 は、最上段の押し方を変えると、最下段の残り方が変わります。押した回数が奇数のライトには、右上に白い点が付きます（もう一度押すと消えます）。'
     ],
     controls: 'ライトを押して、すべて消しましょう。',
+    controlsShort: 'ライトを押して、すべて消す',
+    retry: true,
+    hintTarget: '次に押すライト',
+    answerNote: 'どの問題も必ず解けます。最少の押し方は1つです。',
     difficulties: { easy: `${SIZES.easy}×${SIZES.easy}`, normal: `${SIZES.normal}×${SIZES.normal}`, hard: `${SIZES.hard}×${SIZES.hard}` },
     // CPU が1手（ヒント1つ分：1マス押す）にかける秒数の目安（ふつうの強さ）
     cpuSecondsPerStep: 10,

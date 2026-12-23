@@ -32,6 +32,7 @@ const lightup = {
         '明かりどうしが照らし合ってはいけません。黒いマスの数字は、その上下左右に置く明かりの数です（数字のない黒いマスのまわりは、いくつでもかまいません）。'
     ],
     controls: '白いマスを押すと、明かり →「・」（明かりを置かない印）→ 空、の順に変わります。なぞると「・」をまとめて付けられます。',
+    controlsShort: '押すと 明かり → ・ → 空 の順に変わる',
     difficulties: { easy: `${SIZES.easy}×${SIZES.easy}`, normal: `${SIZES.normal}×${SIZES.normal}`, hard: `${SIZES.hard}×${SIZES.hard}` },
     // CPU が1手（ヒント1つ分：数字1つや白マス1つの理屈）にかける秒数の目安（ふつうの強さ）
     cpuSecondsPerStep: 4,

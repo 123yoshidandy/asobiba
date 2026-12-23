@@ -36,6 +36,7 @@ const galaxies = {
         '白丸の上を、線が通ることはできません。すべてのマスをどれかの領域に入れると完成です。'
     ],
     controls: 'マスの間の線に沿って、点から点へ指をすべらせると線を引きます。線を押すと、その線を消します。',
+    controlsShort: '点から点へなぞって線を引く',
     difficulties: { easy: `${SIZES.easy}×${SIZES.easy}`, normal: `${SIZES.normal}×${SIZES.normal}`, hard: `${SIZES.hard}×${SIZES.hard}` },
     // CPU が1手（ヒント1つ分：星の領域1つのふち）にかける秒数の目安（ふつうの強さ）
     cpuSecondsPerStep: 12,

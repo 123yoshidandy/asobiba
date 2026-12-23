@@ -40,6 +40,7 @@ const sudoku = {
         'どの行（よこ）・列（たて）・太線で囲んだブロックにも、同じ数字が1つずつ入ります。'
     ],
     controls: 'マスを押して選び、下の数字のボタンで入れます。「メモ」にすると、候補の数字を小さく書いておけます。「消す」で選んだマスを消します。',
+    controlsShort: 'マスを選び、下の数字で入れる',
     difficulties: { easy: sizeLabel('easy'), normal: sizeLabel('normal'), hard: `${sizeLabel('hard')}（数字が少なめ）` },
     // CPU が1手（ヒント1つ分：数字1つ）にかける秒数の目安（ふつうの強さ）
     cpuSecondsPerStep: 2.5,

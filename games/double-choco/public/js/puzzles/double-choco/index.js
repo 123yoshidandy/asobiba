@@ -36,6 +36,7 @@ const doubleChoco = {
         'すべてのマスを領域に分け、どの領域も決まりを満たすと完成です。'
     ],
     controls: 'マスの間の線に沿って、点から点へ指をすべらせると線を引きます。線を押すと、その線を消します。',
+    controlsShort: '点から点へなぞって線を引く',
     difficulties: Object.fromEntries(Object.entries(SIZES).map(([id, [w, h]]) => [id, `${w}×${h}`])),
     // CPU が1手（ヒント1つ分：領域1つのふち）にかける秒数の目安（ふつうの強さ）
     cpuSecondsPerStep: 6,

@@ -34,6 +34,7 @@ const shikaku = {
         'どの長方形にも数字がちょうど1つ入り、その数字が長方形のマスの数になるようにします。すべてのマスを分けると完成です。'
     ],
     controls: 'マスからマスへ指をすべらせると、その間を長方形で囲みます。長方形を押すと消えます。',
+    controlsShort: 'なぞって長方形で囲む。押すと消える',
     difficulties: { easy: `${SIZES.easy}×${SIZES.easy}`, normal: `${SIZES.normal}×${SIZES.normal}`, hard: `${SIZES.hard}×${SIZES.hard}` },
     // CPU が1手（ヒント1つ分：長方形1つ）にかける秒数の目安（ふつうの強さ）
     cpuSecondsPerStep: 7,

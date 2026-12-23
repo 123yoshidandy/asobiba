@@ -70,6 +70,7 @@ const hitori = {
         '答えが1つだけになるように作ってあります。当てずっぽうはいりません。'
     ],
     controls: 'マスを押すと、「黒」→「印（白で確定の目印）」→「空き」の順に切り替わります。印は、白だと決めたマスを覚えておくためのものです。',
+    controlsShort: '押すと 黒 → 印 → 空き の順に変わる',
     difficulties: { easy: sizeLabel('easy'), normal: sizeLabel('normal'), hard: sizeLabel('hard') },
     // CPU が1手（ヒント1つ分）にかける秒数の目安（ふつうの強さ）
     cpuSecondsPerStep: 3.3,

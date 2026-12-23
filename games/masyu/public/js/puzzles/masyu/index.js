@@ -50,6 +50,7 @@ const masyu = {
         '黒丸（●）：そのマスで曲がります。そして、曲がった先の2方向とも、となりのマスではまっすぐ進みます。'
     ],
     controls: '下の「線」「×」で付けるものを選び、マスからマスへなぞります。となり合うマスの間を押しても、印を付けられます（同じ印を押すと消えます）。',
+    controlsShort: '下で「線」「×」を選び、なぞる',
     difficulties: { easy: `${SIZES.easy}×${SIZES.easy}`, normal: `${SIZES.normal}×${SIZES.normal}`, hard: `${SIZES.hard}×${SIZES.hard}` },
     // CPU が1手（ヒント1つ分：1つの決まりで決まる辺）にかける秒数の目安（ふつうの強さ）
     cpuSecondsPerStep: 1.7,

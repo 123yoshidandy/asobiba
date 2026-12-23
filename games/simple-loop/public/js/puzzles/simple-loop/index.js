@@ -85,6 +85,7 @@ const simpleLoop = {
         '線は、マスの中心を結ぶ縦横の線で引き、全体で1つの輪になります。輪は交わったり、枝分かれしたりしません。'
     ],
     controls: '下の「線」「×」で付けるものを選びます。マスからマスへなぞると、通った辺に印が付きます（となり合うマスの間を押してもかまいません。同じ印を押すと消えます）。「×」は、線を引かないとわかった辺のメモです。',
+    controlsShort: '下で「線」「×」を選び、なぞる',
     difficulties: { easy: `${SIZES.easy}×${SIZES.easy}`, normal: `${SIZES.normal}×${SIZES.normal}`, hard: `${SIZES.hard}×${SIZES.hard}` },
     // CPU が1手（ヒント1つ分：1つの決まりで決まる印）にかける秒数の目安（ふつうの強さ）
     cpuSecondsPerStep: 1.6,

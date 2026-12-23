@@ -73,6 +73,7 @@ const yajilin = {
         '黒マスとヒントのマスを通らず、すべての白マスを1回ずつ通る、1つの輪を作ります。輪は交わったり、枝分かれしたりしません。'
     ],
     controls: '下の「線」「×」「黒」で付けるものを選びます。線・×：マスからマスへなぞると、通った辺に印が付きます（となり合うマスの間を押してもかまいません。同じ印を押すと消えます）。黒：マスを押すと、黒 → 白の点 → なし の順に変わります。',
+    controlsShort: '下で「線」「×」「黒」を選んで付ける',
     difficulties: { easy: `${SIZES.easy}×${SIZES.easy}`, normal: `${SIZES.normal}×${SIZES.normal}`, hard: `${SIZES.hard}×${SIZES.hard}` },
     // CPU が1手（ヒント1つ分：1つの決まりで決まる印）にかける秒数の目安（ふつうの強さ）
     cpuSecondsPerStep: 2.2,

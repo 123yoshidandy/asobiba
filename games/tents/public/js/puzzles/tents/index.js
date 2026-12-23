@@ -33,6 +33,7 @@ const tents = {
         'テントどうしは、ななめも含めて、となり合いません。盤面の外の数字は、その行・列にあるテントの数です。'
     ],
     controls: 'マスを押すと、テント → 芝生（テントを置かない印）→ 空、の順に変わります。なぞると芝生をまとめて付けられます。',
+    controlsShort: '押すと テント → 芝生 → 空 の順に変わる',
     difficulties: { easy: `${SIZES.easy}×${SIZES.easy}`, normal: `${SIZES.normal}×${SIZES.normal}`, hard: `${SIZES.hard}×${SIZES.hard}` },
     // CPU が1手（ヒント1つ分：行・列1本や木1本の理屈）にかける秒数の目安（ふつうの強さ）
     cpuSecondsPerStep: 10,
