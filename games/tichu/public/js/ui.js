@@ -445,7 +445,7 @@ export default class UI {
     renderScore() {
         const view = this.view;
         const [mine, theirs] = byMyTeam(view, view.scores);
-        $('#scoreboard').innerHTML = `<span class="team mine">あなたのチーム <b>${mine}</b></span>
+        $('#scoreboard').innerHTML = `<span class="team mine" title="あなたのチーム"><span class="wide">あなたのチーム</span><span class="narrow">味方</span> <b>${mine}</b></span>
             <span class="team">相手 <b>${theirs}</b></span>
             <span class="goal">第${view.round}ラウンド・${view.target}点まで</span>`;
     }
