@@ -704,6 +704,7 @@ function helpHtml() {
         <p>よく出る役の例です。</p>
         ${pic('tanyao')}
         ${pic('yakuhai')}
+        <p>流し満貫・人和・責任払い（包）・ダブル役満はありません。</p>
         <h3>点数</h3>
         <p>点数は翻と符で決まります。和了の画面に、符と翻、点数を出します。</p>
         <table class="help-table"><tr><th></th><th>子のロン</th><th>親のロン</th></tr>${points}</table>

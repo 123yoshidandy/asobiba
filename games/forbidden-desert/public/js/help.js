@@ -55,6 +55,7 @@ ${pic('sun')}
 ${pic('launch')}
 <h3 data-tab="役割・装備">役割</h3>
 <ul>${ROLES.map(r => `<li><b>${r.name}</b>（水 ${r.water}）：${r.text}</li>`).join('')}</ul>
+<p>気象学者は、嵐のカードの山の上を見て下に回すことはできません。</p>
 <h3 data-tab="役割・装備">装備</h3>
 <ul>${GEAR.map(g => `<li><b>${g.name}</b>（${g.count}枚）：${g.text}</li>`).join('')}</ul>
 <h3 data-tab="難易度">難易度</h3>
