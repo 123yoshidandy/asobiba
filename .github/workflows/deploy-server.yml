@@ -20,6 +20,8 @@ on:
       - 'server/**'
       - 'packages/netplay-kit/server/**'
       - 'games/*/server/**'
+      # 記録の API が受け付けるゲームの一覧は games/ から作る（新しいゲームは package.json が増える）
+      - 'games/*/package.json'
       - 'games/*/public/js/**'
       # paths は {a,b} の書き方を使えないので、1行ずつ並べる。サーバーの入力との突き合わせは scripts/server-inputs.mjs（「Check bundle inputs」の手順とテスト）
       - '!games/*/public/js/netplay/**'

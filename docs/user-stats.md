@@ -31,7 +31,7 @@
 |---|---|
 | `packages/netplay-kit/server/stats.js` | 名前の揃え方・結果の取り出し（`resultOf`）・記録の組み立て・保存の形・メモリの保存先 |
 | `packages/netplay-kit/server/dynamo-stats-store.js` | DynamoDB の保存先。`USER#<名前>` に平らな数（`on|azul|p`・`off|azul|w` など）を ADD で足し、`RESULT#<id>`（90日で消える）の印と1つのトランザクションにする。印も同じテーブルに置く |
-| `packages/netplay-kit/server/stats-handler.js` | HTTP API：`GET /stats?name=`・`POST /results`（本文 `{ id, name, game, outcome }`）・`GET /favorites?name=`・`PUT /favorites`（本文 `{ name, games }`） |
+| `packages/netplay-kit/server/stats-handler.js` | HTTP API：`GET /stats?name=`・`POST /results`（本文 `{ id, name, game, outcome }`）・`GET /favorites?name=`・`PUT /favorites`（本文 `{ name, games }`）。本番は `games/` にあるゲームの名前だけを受け付ける（`POST /results` はほかを 400、`PUT /favorites` はほかを除く。保存済みの名前は残す）。一覧は `scripts/build-server.mjs` が束ねるときに入れる。手元のテスト用サーバーは名前の形だけを見る |
 | `packages/netplay-kit/server/room-service.js` | `onMatchEnd`（任意）。まとめた入口（`createUnifiedHandler`）は `STATS_TABLE_NAME` があればつなぐ（1ゲームの `createHandler` は `keyPrefix` も要る。ゲーム側の変更は要らない） |
 | `packages/netplay-kit/server/dev-server.js` | `startMultiDevServer`（`npm run dev:online`）が、同じポートの HTTP で記録の API を受け持つ（メモリ） |
 | `packages/netplay-kit/client/user-stats.js` | 画面側：ログイン・待ち行列・送り直し・記録の読み込み。各ゲームの `public/js/netplay/` に同期する |

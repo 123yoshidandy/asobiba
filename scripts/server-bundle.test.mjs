@@ -217,6 +217,14 @@ test('記録の API（stats-handler.mjs）：ローカルの結果を受け取�
     assert.equal(fake.items.get('USER#バンドル').name, 'バンドル');
 });
 
+test('記録の API（stats-handler.mjs）：games/ にないゲームの名前は受け付けない', async () => {
+    const response = await statsHandler({
+        rawPath: '/results', body: JSON.stringify({ id: 'none-bundle-1', name: 'バンドル', game: 'no-such-game', outcome: 'win' }),
+        requestContext: { http: { method: 'POST' } }
+    });
+    assert.equal(response.statusCode, 400);
+});
+
 test('全ゲームの待っている部屋（GET /rooms）：作った部屋が出て、つながっている人がいなくなると消える', async () => {
     const rooms = async () => JSON.parse((await statsHandler({ rawPath: '/rooms', requestContext: { http: { method: 'GET' } } })).body).rooms;
     await handler(event('$connect', 'c-rooms', { game: 'seven-wonders' }));

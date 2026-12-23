@@ -11,7 +11,7 @@ import { build } from 'esbuild';
 import { readdirSync, existsSync, rmSync, statSync } from 'node:fs';
 import { join, dirname, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { listOnlineGames } from './lib/games.mjs';
+import { listGames, listOnlineGames } from './lib/games.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -42,6 +42,8 @@ export async function buildServer({ outdir = DEFAULT_OUTDIR } = {}) {
         outdir,
         outExtension: { '.js': '.mjs' },
         chunkNames: 'chunks/[name]-[hash]',
+        // 記録の API（stats-handler.js）が受け付けるゲームの一覧
+        define: { __GAME_NAMES__: JSON.stringify(listGames(join(root, 'games'))) },
         metafile: true,
         logLevel: 'warning'
     });

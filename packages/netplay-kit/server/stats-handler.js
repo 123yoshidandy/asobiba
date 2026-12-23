@@ -22,6 +22,8 @@
  *                            moved が false なら、移す記録がなかった（名前だけ変える）。新しい名前にすでに記録があれば 409。1 IP・1日 20回まで（429）
  *                            保存先（store）が renameUser を持つときだけ
  * 記録を書く API（POST /results・PUT /favorites）は、1 IP・1日 1000件まで（超えたら 429）。数える項目は RATE#<日（UTC）>#<IP の印>（claimRate を持つ保存先だけ）
+ * knownGames（実在するゲームの名前の一覧）を渡すと、POST /results はそこにない名前を 400 で断り、PUT /favorites はそこにない名前を除く
+ *   （保存済みのお気に入りにある名前は残す。読み出しは一覧で絞らない）。渡さなければ、名前の形だけを見る
  * 本文が読めない・形が違うものは 400 で断る（端末は送り直さずに捨てる）。POST /results の本文の players・cpus（席・CPU の数）は任意で、履歴に残す
  *
  * 使い方（web-games の server/src/stats-handler.js）:
@@ -50,11 +52,11 @@ const reply = makeReply(HEADERS);
 const readBody = (event, maxLength = MAX_BODY_LENGTH) => readJsonBody(event, maxLength);
 
 // ローカル対戦の結果を、記録の形（stats.js の matchRecord と同じ）にする。形が違えば理由の文字
-export function localRecord(body, now = Date.now()) {
+export function localRecord(body, now = Date.now(), isKnownGame = isGameName) {
     if (!body) return '本文が読めません';
     const name = normalizeName(body.name);
     if (!nameKey(name)) return '名前がありません';
-    if (!isGameName(body.game)) return 'ゲームの名前が違います';
+    if (!isGameName(body.game) || !isKnownGame(body.game)) return 'ゲームの名前が違います';
     if (typeof body.id !== 'string' || !ID_PATTERN.test(body.id)) return 'id の形が違います';
     const outcome = body.outcome ?? null;
     if (outcome !== null && !OUTCOMES.includes(outcome)) return '結果の形が違います';
@@ -70,7 +72,7 @@ export function localRecord(body, now = Date.now()) {
 const OPEN_ROOMS_LIMIT = 30; // 入口のページに出す部屋の数
 
 export function createStatsHandler({
-    store, rooms = null, now = () => Date.now(), log = (entry) => console.log(JSON.stringify(entry)),
+    store, rooms = null, knownGames = null, now = () => Date.now(), log = (entry) => console.log(JSON.stringify(entry)),
     limits = {} // { writes, renames }：1 IP・1日の上限（テストで差し替える）
 }) {
     const writeLimit = limits.writes ?? WRITES_PER_IP_PER_DAY;
@@ -82,6 +84,8 @@ export function createStatsHandler({
         const day = new Date(at).toISOString().slice(0, 10);
         return store.claimRate(`RATE#${day}#${kind}${ipKeyOf(event, day)}`, limit, Math.floor(at / 1000) + 2 * DAY_SECONDS);
     };
+    const known = knownGames ? new Set(knownGames) : null;
+    const isKnownGame = (name) => !known || known.has(name);
     const tooMany = () => reply(429, { error: '今日はこれ以上できません。あしたまたお試しください' });
     return async (event) => {
         const method = event.requestContext?.http?.method ?? event.httpMethod ?? 'GET';
@@ -98,7 +102,7 @@ export function createStatsHandler({
                 return reply(200, await store.get(name));
             }
             if (method === 'POST' && path.endsWith('/results')) {
-                const record = localRecord(readBody(event), now());
+                const record = localRecord(readBody(event), now(), isKnownGame);
                 if (typeof record === 'string') return reply(400, { error: record });
                 if (!(await claim(event, '', writeLimit))) return tooMany();
                 const counted = await store.record(record);
@@ -133,9 +137,15 @@ export function createStatsHandler({
                 if (method === 'PUT') {
                     const body = readBody(event, MAX_FAVORITES_BODY_LENGTH);
                     if (!body || !nameKey(body.name)) return reply(400, { error: '名前がありません' });
-                    const games = normalizeFavorites(body.games);
-                    if (!games) return reply(400, { error: 'お気に入りの形が違います' });
+                    const requested = normalizeFavorites(body.games);
+                    if (!requested) return reply(400, { error: 'お気に入りの形が違います' });
                     if (!(await claim(event, '', writeLimit))) return tooMany();
+                    // 一覧にない名前は除く。前にあったゲームなど、保存済みの名前は残す
+                    let games = requested;
+                    if (!requested.every(isKnownGame)) {
+                        const saved = new Set((await store.getFavorites(body.name)).games);
+                        games = requested.filter((game) => isKnownGame(game) || saved.has(game));
+                    }
                     await store.setFavorites(body.name, games);
                     return reply(200, { name: normalizeName(body.name), games });
                 }
