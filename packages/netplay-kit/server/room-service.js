@@ -39,6 +39,7 @@ const ABANDONED_ROOM_TTL_SECONDS = 60;        // 誰も残っていない部屋�
 const DISCONNECTED_LOBBY_TTL_SECONDS = 10 * 60; // ロビーで全員が切断しているだけの部屋の期限（戻ってくるかもしれないので少し待つ）
 const CREATE_LIMIT = 5;                       // 1接続が部屋を作れる回数
 const CREATE_WINDOW_MS = 60 * 1000;           // の、数える時間（空の部屋で番号をふさぐ使い方を防ぐ）
+const REMOVED_TOKENS_LIMIT = 8;              // ロビーで外した人の token を覚える数（戻ってきたときに理由を伝える）
 const PUBLIC_ROOMS_LIMIT = 20;      // 公開の部屋の一覧に載せる数（新しく作られた順）
 // ゲームをまたいだ部屋の一覧（入口のページ）に載せる部屋に付ける印。DynamoDB では、この項目を鍵にした索引（OpenRooms）で引く
 export const OPEN_LIST = 'OPEN';
@@ -425,6 +426,9 @@ export class RoomService {
                 const how = { cpu: '席が CPU に替わった', forfeit: '負けになった', stop: '対戦から外れた' }[this.leaveEffectOf(definition)];
                 throw new GameError(`接続が切れていた間に、${how ?? '席が替わった'}ので、この部屋には戻れません`, 'seat_taken');
             }
+            if (room.removedTokens?.includes(token)) {
+                throw new GameError('接続が切れていた間に、部屋を作った人があなたの席を外しました', 'removed');
+            }
             throw new GameError('部屋に入っていません', 'not_member');
         }
         // この接続が別の部屋にいれば、先にそこを出る（token で戻る場合も。前の部屋に「接続中」の席が残らないように）。
@@ -684,12 +688,16 @@ export class RoomService {
         return withSave([]);
     }
 
-    // CPU を外す（人間の参加者は外さない）
+    // CPU と、切断してから猶予（disconnectGraceMs）がたった人の席を外す（つながっている人・切れてすぐの人は外さない）
     removeCpu(room, seat, targetSeat) {
         this.assertHost(room, seat);
         if (room.status === 'playing') throw new GameError('対戦中は変更できません', 'already_started');
         const target = room.players[targetSeat];
-        if (!target?.isCPU) throw new GameError('外せるのは CPU だけです');
+        const grace = this.defOf(room).disconnectGraceMs;
+        const gone = Boolean(target) && !target.isCPU && !target.left && !target.connectionId
+            && Number.isFinite(target.disconnectedAt) && this.now() - target.disconnectedAt >= grace;
+        if (!target?.isCPU && !gone) throw new GameError('外せるのは CPU だけです');
+        if (gone) room.removedTokens = [...(room.removedTokens ?? []), target.token].slice(-REMOVED_TOKENS_LIMIT);
         // 対戦後（ended）は、終わった対戦の局面が席の番号で残っている。席を詰めるとずれるので、先にロビーへ戻して局面を閉じる
         if (room.status === 'ended') {
             room.status = 'lobby';
