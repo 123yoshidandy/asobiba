@@ -263,7 +263,7 @@ export default class UI {
     // ---- 操作 ----
 
     idle() {
-        return this.queue.length === 0 && this.timer === null && !this.paused;
+        return this.queue.length === 0 && this.timer === null && !this.stepping && !this.paused;
     }
 
     // 自分の番の、取る段階か・出して捨てる段階か
@@ -385,7 +385,13 @@ export default class UI {
             return;
         }
         const event = this.queue.shift();
-        const delay = this.step(event);
+        let delay;
+        this.stepping = true; // 描いているあいだは、操作を受け付けない見た目にする
+        try {
+            delay = this.step(event);
+        } finally {
+            this.stepping = false;
+        }
         if (delay === null) return;
         const wait = delay;
         if (wait === 0) return this.pump();

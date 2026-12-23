@@ -248,7 +248,7 @@ export default class UI {
     // ---- 操作 ----
 
     idle() {
-        return this.queue.length === 0 && this.timer === null;
+        return this.queue.length === 0 && this.timer === null && !this.stepping;
     }
 
     // 今、自分が操作できるか（再生が終わっていて、自分の番）
@@ -364,7 +364,14 @@ export default class UI {
             return;
         }
         const event = this.queue.shift();
-        this.pumpAfter(this.step(event));
+        let delay;
+        this.stepping = true; // 描いているあいだは、操作を受け付けない見た目にする
+        try {
+            delay = this.step(event);
+        } finally {
+            this.stepping = false;
+        }
+        this.pumpAfter(delay);
     }
 
     // delay ミリ秒の間を置いて、次のイベントへ
