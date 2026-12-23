@@ -34,8 +34,9 @@ export function cpuActor(game) {
     const shift = (game.isRealtimePlay() || game.isRealtimeSetup()) && actors.length ? game.commands.length % actors.length : 0;
     const actor = [...actors.slice(shift), ...actors.slice(0, shift)].find(id => {
         const player = game.players[id];
-        // 交渉中の手番の人は、相手の返事を待つ（自分から交渉する CPU はいない）
-        if (game.trade && id === game.trade.from) return false;
+        // 交渉を持ちかけた人は、相手の返事を待つ（自分から交渉する CPU はいない）
+        // 抜けた人の代わりの CPU は、全員が答え終わったら動く（次の操作で交渉が終わる）
+        if (game.trade && id === game.trade.from && game.players.some(p => isAnsweringTrade(game, p.id))) return false;
         // 交渉には人間が先に答える（人間が受ければ、CPU より先に交換が決まる）
         if (isAnsweringTrade(game, id) && humanAnswering(game)) return false;
         return isControlledByCpu(player);

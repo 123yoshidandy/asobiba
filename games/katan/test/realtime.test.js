@@ -25,6 +25,51 @@ function fixDice(game, dice) {
 }
 
 describe('リアルタイムモード', () => {
+    const giveRoadBuilding = (game, seat) => game.players[seat].devCards.push({ type: 'roadBuilding', turn: 0 });
+
+    it('完了したあとに使った街道建設の道を置き終わるまで、次の巡に進まない', () => {
+        const game = afterSetup();
+        giveRoadBuilding(game, 0);
+        expect(game.applyCommand(0, { type: 'endTurn' })).toBe(true);
+        expect(game.applyCommand(0, { type: 'playDev', card: 'roadBuilding' })).toBe(true);
+        game.applyCommand(1, { type: 'endTurn' });
+        game.applyCommand(2, { type: 'endTurn' });
+        expect(game.turnNumber).toBe(1);
+        expect(game.actors()).toEqual([0]);
+        for (let i = 0; i < 2; i++) expect(game.applyCommand(0, { type: 'build', piece: 'road', at: game.roadSpots(0)[0] })).toBe(true);
+        expect(game.turnNumber).toBe(2);
+    });
+
+    it('版のない記録は、今までどおり、全員が完了したらすぐ次の巡に進む', () => {
+        const game = afterSetup();
+        game.rules = 1;
+        giveRoadBuilding(game, 0);
+        game.applyCommand(0, { type: 'endTurn' });
+        game.applyCommand(0, { type: 'playDev', card: 'roadBuilding' });
+        game.applyCommand(1, { type: 'endTurn' });
+        game.applyCommand(2, { type: 'endTurn' });
+        expect(game.turnNumber).toBe(2);
+        expect(Game.replay(players(3), { seed: 1, mode: 'realtime' }, []).rules).toBe(1);
+    });
+
+    it('街道建設の途中で、ほかの人の道で置ける場所がなくなったら、残りを取りやめて完了できる', () => {
+        const game = afterSetup();
+        giveRoadBuilding(game, 0);
+        game.applyCommand(0, { type: 'playDev', card: 'roadBuilding' });
+        // 自分が置ける辺を1つだけ残し、その先から P2 の道を伸ばしておく
+        const mine = game.roadSpots(0);
+        const vertexOf = (v) => GEOMETRY.vertices[v];
+        const isFree = (v) => !game.buildings[v] && vertexOf(v).edges.every(e => game.roads[e] !== 0);
+        const target = mine.find(e => [GEOMETRY.edges[e].a, GEOMETRY.edges[e].b].some(isFree));
+        const open = [GEOMETRY.edges[target].a, GEOMETRY.edges[target].b].find(isFree);
+        mine.filter(e => e !== target).forEach(e => { game.roads[e] = 1; });
+        game.roads[vertexOf(open).edges.find(e => e !== target && game.roads[e] === null)] = 2;
+        expect(game.roadSpots(0)).toEqual([target]);
+        game.players[2].hand = cards({ wood: 1, brick: 1 });
+        expect(game.applyCommand(2, { type: 'build', piece: 'road', at: target })).toBe(true);
+        expect(game.pendingOf(0)).toBeNull();
+        expect(game.applyCommand(0, { type: 'endTurn' })).toBe(true);
+    });
     it('初期配置は順番を待たずに、各自が開拓地と道を2回ずつ置く。2つ目の開拓地の周りの資源をもらう', () => {
         const game = new Game(players(3), { seed: 4, mode: 'realtime' });
         const other = (game.currentPlayerIndex + 1) % 3;

@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { createTestServer } from 'netplay-kit/server/testing.js';
 import game from '../server/src/game-definition.js';
+import Game from '../public/js/game.js';
+import { chooseCommand, cpuActor, runCpuStep } from '../public/js/cpu-player.js';
 
 // 手番の人の接続
 const currentOf = (clients) => clients[clients[0].last('state').view.currentPlayerId];
@@ -357,5 +359,47 @@ describe('オンライン対戦（ゲームの定義）', () => {
             const after = other.last('state').view.trade;
             expect(after === null || Boolean(after.responses[2])).toBe(true);
         });
+    });
+});
+
+// 手番の人が交渉を出したところ（初期配置とサイコロは CPU の手で済ませる）
+function offeredTrade() {
+    const players = ['P0', 'P1', 'P2'].map(name => ({ name, isCPU: false }));
+    const g = new Game(players, { seed: 5 });
+    while (g.phase === 'setup') {
+        const seat = g.actors()[0];
+        g.applyCommand(seat, chooseCommand(g, seat));
+    }
+    const from = g.currentPlayerIndex;
+    g.applyCommand(from, { type: 'roll' });
+    while (g.pending) {
+        const seat = g.actors()[0];
+        g.applyCommand(seat, chooseCommand(g, seat));
+    }
+    g.players[from].hand.wood = 1;
+    expect(g.applyCommand(from, { type: 'offerTrade', give: { wood: 1 }, get: { ore: 1 } })).toBe(true);
+    return { g, from, others: [0, 1, 2].filter(id => id !== from) };
+}
+
+describe('交渉を出したまま抜けた人', () => {
+    it('抜けると交渉は取り下げられる', () => {
+        const { g, from } = offeredTrade();
+        game.onPlayerGone({ game: g, ignore: () => {}, now: () => 0 }, { seat: from, reason: 'left' });
+        expect(g.players[from].proxy).toBe(true);
+        expect(g.trade).toBeNull();
+        expect(g.commands.slice(-2).map(c => c.type)).toEqual(['proxy', 'cancelTrade']);
+        expect(cpuActor(g)).toBe(from);
+    });
+
+    it('交渉が残ったまま止まった部屋は、全員が答え終わっていれば CPU が番を進める', () => {
+        const { g, from, others } = offeredTrade();
+        g.applyCommand(from, { type: 'proxy' }); // 前の版は、交渉を残したまま代わりにした
+        expect(game.deadline(g)).toBeNull();
+        others.forEach(seat => g.applyCommand(seat, { type: 'respondTrade', id: g.trade.id, accept: false }));
+        expect(cpuActor(g)).toBe(from);
+        expect(game.deadline(g)).toBe(0);
+        for (let i = 0; i < 30 && cpuActor(g) === from; i++) runCpuStep(g);
+        expect(g.trade).toBeNull();
+        expect(g.currentPlayerIndex).not.toBe(from);
     });
 });
