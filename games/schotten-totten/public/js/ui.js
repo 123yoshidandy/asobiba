@@ -11,6 +11,7 @@ import { isClan, isTactic, isJoker, WILDS, MODES, TACTICS, TACTIC_NAMES, COLOR_N
 import { KIND_NAMES, kindOf, COLORS } from './formation.js';
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame, CPU_STEP_DELAY_MS } from './game-controller.js';
 import { normalizeLevel } from './cpu-player.js';
+import { rivalMoves, adjacentStones } from './game-view.js';
 import { symbolsSvg, cardHtml, chipHtml, cardBackHtml, shape, TACTIC_MARKS } from './art.js';
 import { renderHelpPictures as renderHelpScenes } from './help-pictures.js';
 import { captureAnchors, playEvents } from './animator.js';
@@ -96,6 +97,7 @@ export default class UI {
         this.target = null;         // 裏切り者・策士で選んだ場のカード { stone, index }
         this.returnSel = [];        // 新兵募集で戻す手札の位置
         this.wild = null;           // 色と数を選んでいるジョーカーなど { card, stone, as }
+        this.armedStone = null;     // 1回押して、もう一度を待っている石
     }
 
     // ---- 画面の切り替え ----
@@ -376,6 +378,7 @@ export default class UI {
         if (!this.myTurn('play')) return;
         this.selCard = this.selCard === index ? null : index;
         this.target = null;
+        this.armedStone = null;
         music.play(this.selCard === null ? 'cancel' : 'select');
         this.render();
         const card = this.selectedCard();
@@ -414,7 +417,7 @@ export default class UI {
             this.send({ type: 'claim', stone: Number(claim.dataset.claim) });
             return;
         }
-        if (!this.myTurn('play') || this.selCard === null) return;
+        if (!this.myTurn('play') || this.selCard === null) return this.explainClaim(event);
         const card = this.selectedCard();
         const { stones, cards } = this.targets();
         const chip = event.target.closest('[data-owner]');
@@ -423,18 +426,53 @@ export default class UI {
             const owner = chip.dataset.owner === 'me' ? this.view.you : 1 - this.view.you;
             if (cards.some(x => x.owner === owner && x.stone === ref.stone && x.index === ref.index)) {
                 if (card === 'banshee') this.send({ type: 'play', card, target: ref });
-                else { this.target = ref; this.render(); }
+                else { this.target = ref; this.armedStone = null; this.render(); }
                 return;
             }
         }
         const col = event.target.closest('[data-stone]');
         if (!col) return;
         const stone = Number(col.dataset.stone);
-        if (!stones.includes(stone)) return;
+        if (!stones.includes(stone)) {
+            this.armedStone = null;
+            this.render();
+            const reason = this.placeBlock(card, stone);
+            if (reason) this.toast(reason);
+            return;
+        }
+        if (WILDS.includes(card)) return this.openWild(card, stone);
+        // 出したら戻せないので、同じ石をもう一度押して決める
+        if (this.armedStone !== stone) {
+            this.armedStone = stone;
+            music.play('select');
+            this.render();
+            return;
+        }
         if (isClan(card) || MODES.includes(card)) this.send({ type: 'play', card, stone });
-        else if (WILDS.includes(card)) this.openWild(card, stone);
         else if (card === 'traitor') this.send({ type: 'play', card, target: this.target, to: stone });
         else if (card === 'strategist') this.send({ type: 'play', card, from: this.target, to: stone });
+    }
+
+    // 選んだカードをその石に出せない理由（戦術カードそのものの理由は、下の欄に出ている）
+    placeBlock(card, index) {
+        const stone = this.view.stones[index];
+        if (isTactic(card) && this.tacticBlock(card)) return this.tacticBlock(card);
+        if (stone.owner !== null) return 'その石はもう取られています';
+        if (MODES.includes(card)) return stone.modes.includes(card) ? 'その石には、もう出ています' : '';
+        if (card === 'banshee') return '相手のカードを選びます';
+        if ((card === 'traitor' || card === 'strategist') && !this.target) return '先に動かすカードを選びます';
+        if (card === 'strategist' && this.target.stone === index) return 'いまある石には動かせません';
+        return this.canPlace(index) ? '' : '自分の側はもういっぱいです';
+    }
+
+    // そろえた石を押したら、主張できない理由を出す
+    explainClaim(event) {
+        const col = event.target.closest('[data-stone]');
+        if (!col || !this.view) return;
+        const index = Number(col.dataset.stone);
+        const reason = this.view.claimReasons?.[index];
+        if (reason) this.toast(`${index + 1}番の石：${reason}`);
+        else if (this.myTurn('play') && this.view.claimable.includes(index)) this.toast('カードを出したあとに主張できます');
     }
 
     act(action) {
@@ -499,6 +537,7 @@ export default class UI {
         if (!this.myTurn('play')) { this.selCard = null; this.target = null; }
         if (!this.myTurn('recruit')) this.returnSel = [];
         if (this.selCard !== null && this.selCard >= this.me().hand.length) this.selCard = null;
+        if (this.selCard === null) this.armedStone = null;
 
         this.renderTop();
         this.renderStrip('#rival', this.rival());
@@ -572,14 +611,19 @@ export default class UI {
         const justClaimed = new Set(fresh.filter(e => e.type === 'claim').map(e => e.stone));
         const card = this.selectedCard();
         const forMine = card !== null && (isClan(card) || WILDS.includes(card) || card === 'traitor' || card === 'strategist');
+        // 相手が最後に出した・動かした石と札には、自分が何かするまで枠を残す
+        const moves = rivalMoves(view);
+        const lastStones = new Set(moves.flatMap(e => [e.stone, e.to, e.target?.stone, e.from?.stone]).filter(Number.isInteger));
+        const lastCards = new Set(moves.filter(e => ['play', 'strategist', 'traitor'].includes(e.type)).map(e => e.card));
         $('#board').innerHTML = view.stones.map((stone, i) => {
             const side = (seat, who) => {
                 const chips = stone.sides[seat].map((entry, index) => {
                     const targetable = targetCards.some(x => x.owner === seat && x.stone === i && x.index === index);
                     const picked = this.target && seat === (card === 'traitor' ? 1 - you : you) && this.target.stone === i && this.target.index === index;
-                    return chipHtml(entry, { cls: `${targetable ? 'targetable' : ''} ${picked ? 'picked' : ''}`, attrs: `data-owner="${who}" data-stone="${i}" data-index="${index}" data-key="${entry.card}"` });
+                    return chipHtml(entry, { cls: `${targetable ? 'targetable' : ''} ${picked ? 'picked' : ''} ${lastCards.has(entry.card) ? 'rival-last' : ''}`, attrs: `data-owner="${who}" data-stone="${i}" data-index="${index}" data-key="${entry.card}"` });
                 });
-                const slot = who === 'me' && forMine && targetStones.includes(i) ? '<div class="slot"></div>' : '';
+                const armed = this.armedStone === i && targetStones.includes(i);
+                const slot = who === 'me' && forMine && targetStones.includes(i) ? `<div class="slot ${armed ? 'armed' : ''}"></div>` : '';
                 const strength = stone.strengths[seat] >= 0 ? `<span class="kind" title="${KIND_NAMES[kindOf(stone.strengths[seat])]}">${KIND_SHORT[kindOf(stone.strengths[seat])]}</span>` : '';
                 return `<div class="side ${who}" data-side="${who}" data-stone-side="${i}">${chips.join('')}${slot}${strength}</div>`;
             };
@@ -588,7 +632,7 @@ export default class UI {
             const claimable = claimNow.includes(i);
             const target = targetStones.includes(i) && !forMine ? 'mode-target' : '';
             const claim = claimable ? `<button class="claim" data-claim="${i}">主張</button>` : '';
-            return `<div class="col ${targetStones.includes(i) ? 'placeable' : ''}" data-stone="${i}">
+            return `<div class="col ${targetStones.includes(i) ? 'placeable' : ''} ${this.armedStone === i ? 'armed' : ''} ${lastStones.has(i) ? 'rival-last' : ''}" data-stone="${i}">
                 ${side(1 - you, 'op')}
                 <div class="stone ${owner} ${target} ${claimable ? 'claimable' : ''} ${justClaimed.has(i) ? 'just' : ''}" id="stone-${i}"><span>${i + 1}</span>${modes ? `<span class="modes">${modes}</span>` : ''}${claim}</div>
                 ${side(you, 'me')}
@@ -623,7 +667,8 @@ export default class UI {
         else if (this.resultClosed) return this.renderEndActions();
         const view = this.view;
         const cancel = '<button class="btn small ghost" data-act="cancel" aria-label="やめる">×</button>';
-        const log = `<span class="act-log">${escapeHtml(view.logs.at(-1) ?? '')}</span>`;
+        const summary = this.rivalSummary();
+        const log = `<span class="act-log ${summary ? 'summary' : ''}">${escapeHtml(summary || view.logs.at(-1) || '')}</span>`;
         let html = log;
         if (this.myTurn('play')) {
             const card = this.selectedCard();
@@ -631,12 +676,12 @@ export default class UI {
                 html = view.canPlaceClan ? log : `<span class="act-note">置ける石がありません</span><button class="btn small secondary" data-act="pass">パス</button>`;
             } else if (isTactic(card)) {
                 const block = this.tacticBlock(card);
-                const note = block || (this.target ? (card === 'traitor' ? '動かす先の石を選ぶ' : '動かす先の石か、捨てる') : TACTIC_HELP[card]);
+                const note = block || (this.armedStone !== null ? `もう一度押すと${this.armedStone + 1}番に出す` : null) || (this.target ? (card === 'traitor' ? '動かす先の石を選ぶ' : '動かす先の石か、捨てる') : TACTIC_HELP[card]);
                 const extra = !block && card === 'strategist' && this.target ? '<button class="btn small secondary" data-act="discard">捨てる</button>'
                     : !block && card === 'recruiter' ? '<button class="btn small primary" data-act="recruit">使う</button>' : '';
                 html = `<span class="act-note">${note}</span>${extra}${cancel}`;
             } else {
-                html = `<span class="act-note">${cardLabel(card)}</span>${cancel}`;
+                html = `<span class="act-note">${this.armedStone === null ? cardLabel(card) : `もう一度押すと${this.armedStone + 1}番に出す`}</span>${cancel}`;
             }
         } else if (this.myTurn('recruit')) {
             html = `<span class="act-note">山札の下に戻す2枚</span><button class="btn small primary" data-act="return" ${this.returnSel.length === 2 ? '' : 'disabled'}>戻す</button>`;
@@ -648,13 +693,31 @@ export default class UI {
         $('#actions').innerHTML = html;
     }
 
+    // 相手の手番でしたことを、1つにまとめる
+    rivalSummary() {
+        const moves = rivalMoves(this.view);
+        if (!moves.length) return '';
+        const n = (i) => `${i + 1}番`;
+        const text = moves.map(e => ({
+            play: () => `${n(e.stone)}に${cardLabel(e.card)}`,
+            mode: () => `${n(e.stone)}に${TACTIC_NAMES[e.card]}`,
+            strategist: () => `策士で${cardLabel(e.card)}を${e.to === null ? '捨てた' : `${n(e.to)}へ`}`,
+            banshee: () => `バンシーで${n(e.target.stone)}の${cardLabel(e.card)}を捨てた`,
+            traitor: () => `裏切り者で${n(e.target.stone)}の${cardLabel(e.card)}を${n(e.to)}へ`,
+            recruit: () => '新兵募集',
+            pass: () => 'パス',
+            claim: () => `${n(e.stone)}を取った`
+        })[e.type]()).join('、');
+        return `${this.rival().name}：${text}`;
+    }
+
     showResult() {
         const view = this.view;
         if (!view || view.phase !== 'end') return;
         this.resultShown = true;
         $('#result-title').textContent = view.winner === null ? '引き分け' : view.winner === view.you ? 'あなたの勝ち' : `${view.players[view.winner]?.name ?? '相手'}の勝ち`;
         const counts = `（${view.players[view.you].stones} 対 ${view.players[1 - view.you].stones}）`;
-        $('#result-note').textContent = view.winReason === 'adjacent' ? '隣り合う3つの石を取りました'
+        $('#result-note').textContent = view.winReason === 'adjacent' ? `隣り合う3つの石（${adjacentStones(view).join('・')}番）を取りました`
             : view.winReason === 'count' ? `5つの石を取りました${counts}` : `これ以上進まないので、取った石の数で決めました${counts}`;
         if (!$('#result').open) $('#result').showModal();
     }
