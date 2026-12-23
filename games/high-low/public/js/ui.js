@@ -277,6 +277,8 @@ export default class UI {
     onUpdate() {
         if (!this.controller) return;
         this.view = this.controller.getView();
+        // 結果の窓が出る前に戻っても残るように、終局を受け取った時点で記録する
+        this.recordLocalResult(this.view);
         this.collectLogs();
         if (this.revealing) return;     // 返している間に届いた分は、返し終わってから見せる
         this.sync();
