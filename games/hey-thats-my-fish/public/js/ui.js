@@ -11,7 +11,7 @@ import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { currentUser, recordResult, outcomeFromWinners } from './netplay/user-stats.js';
 import { getServerUrl } from './online-config.js';
 import { MIN_PLAYERS, MAX_PLAYERS } from './game.js';
-import { canUndoNow } from './game-view.js';
+import { canUndoNow, recentMoves, retireMessage, tapReason, tieNote } from './game-view.js';
 import { CELLS, CELL_COUNT, ROWS } from './board.js';
 import * as Motion from './motion/motion.js';
 import { renderHelpPictures } from './help-pictures.js';
@@ -27,6 +27,8 @@ const PENGUIN_SCALE = 0.86;
 const SINK_MS = 600;     // 取った氷が沈む
 const DROP_MS = 400;     // ペンギンを置く
 const SLIDE_MS = 450;    // ペンギンが動く
+
+const GUARD_MS = 450; // 仮の印を出した直後の二度押しで、そのまま決まらないように待つ
 
 const $ = (selector) => document.querySelector(selector);
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
@@ -63,6 +65,8 @@ export default class UI {
         this.view = null;
         this.lastSeq = 0;
         this.selected = null;   // 選んでいるペンギン（番号）
+        this.pendingCell = null; // オンラインで、1回目の押しで仮に選んだ氷
+        this.guardUntil = 0;
         this.cancelResult = null;
         // オンライン対戦（入口とロビーは netplay-lobby.js の画面）
         this.online = new NetplayLobby({
@@ -140,6 +144,8 @@ export default class UI {
         this.hint = null;
         this.view = null;
         this.selected = null;
+        this.pendingCell = null;
+        this.guardUntil = 0;
         $('#pens').innerHTML = '';
         $('#screen-title').hidden = true;
         $('#screen-game').hidden = false;
@@ -233,7 +239,7 @@ export default class UI {
         $('#hint').addEventListener('click', () => this.showHint());
         $('#board').addEventListener('click', (event) => {
             const el = event.target.closest('[data-cell]');
-            this.tapCell(el ? Number(el.dataset.cell) : null);
+            this.tapCell(el ? Number(el.dataset.cell) : null, event.detail);
         });
     }
 
@@ -246,21 +252,26 @@ export default class UI {
         return !!v && v.answering.includes(v.you);
     }
 
-    tapCell(cell) {
+    tapCell(cell, detail = 0) {
         const v = this.view;
+        if (!v) return;
+        const why = tapReason(v, cell, this.selected);
+        if (why) this.toast(why);
         if (!this.myTurn()) return;
         if (v.phase === 'place') {
-            if (v.placeable.includes(cell)) this.send({ type: 'place', cell });
+            if (v.placeable.includes(cell) && this.confirmCell(cell, detail)) this.send({ type: 'place', cell });
             return;
         }
         const pick = v.penguins.findIndex(p => p.cell === cell);
         if (pick >= 0 && v.moves[pick]) {
             music.play(this.selected === pick ? 'cancel' : 'select');
             this.selected = this.selected === pick && this.movable(v).length > 1 ? null : pick;
+            this.pendingCell = null;
             this.render();
             return;
         }
         if (this.selected !== null && v.moves[this.selected]?.includes(cell)) {
+            if (!this.confirmCell(cell, detail)) return;
             const penguin = this.selected;
             this.selected = null;
             this.send({ type: 'move', penguin, to: cell });
@@ -269,8 +280,25 @@ export default class UI {
         // 盤の外や行けないマスを押したら、選び直す
         if (this.movable(v).length > 1) {
             this.selected = null;
+            this.pendingCell = null;
             this.render();
         }
+    }
+
+    // この氷に決めてよいか。オンラインは待ったがないので、1回目は仮の印を出し、同じ氷をもう一度押して決める
+    confirmCell(cell, detail) {
+        if (!this.controller?.isOnline) return true;
+        if (this.pendingCell !== cell) {
+            this.pendingCell = cell;
+            this.guardUntil = performance.now() + GUARD_MS;
+            music.play('select');
+            this.render();
+            return false;
+        }
+        // キーボードからの操作（detail が 0）は、二度押しにならないので待たせない
+        if (detail > 0 && performance.now() < this.guardUntil) return false;
+        this.pendingCell = null;
+        return true;
     }
 
     movable(view) {
@@ -324,6 +352,7 @@ export default class UI {
         if (!this.myTurn() || view.phase !== 'move' || !view.moves[this.selected]) this.selected = null;
         const movable = this.movable(view);
         if (this.myTurn() && view.phase === 'move' && movable.length === 1) this.selected = movable[0];
+        if (!this.myTurn()) this.pendingCell = null;
         const fresh = view.events.filter(e => e.seq > this.lastSeq);
         // 待ったで最初まで戻すと events が空になるので 0 に戻す（オンラインは待ったがないので、前の番号を残す）
         this.lastSeq = view.events.at(-1)?.seq ?? (this.controller?.isOnline ? this.lastSeq : 0);
@@ -358,8 +387,11 @@ export default class UI {
 
     renderScores(view) {
         $('#scores').innerHTML = view.players.map(p => {
-            const cls = [p.id === view.current && view.phase !== 'end' ? 'current' : '', p.out ? 'out' : ''].join(' ');
-            return `<span class="score ${cls}" title="${escapeHtml(p.name)}">${penguinIcon(PLAYER_COLORS[p.id])}<b>${p.fish}</b></span>`;
+            const me = p.id === view.you;
+            const cls = [p.id === view.current && view.phase !== 'end' ? 'current' : '', p.out ? 'out' : '', me ? 'me' : ''].join(' ');
+            return `<span class="score ${cls}" title="${escapeHtml(p.name)}">${penguinIcon(PLAYER_COLORS[p.id])}<span class="score-text">
+                <span class="score-name">${me ? '自分' : escapeHtml(p.name)}</span>
+                <span><b>${p.fish}</b><small class="score-tiles">氷${p.tiles}</small></span></span></span>`;
         }).join('');
     }
 
@@ -395,6 +427,16 @@ export default class UI {
                 });
             }
         }
+        // 直前のほかの人の手：出発した穴に取った魚の数、着いた先に輪
+        recentMoves(view.events, view.you, view.players.length).forEach(move => {
+            const from = center(move.from);
+            const to = center(move.to);
+            const color = PLAYER_COLORS[move.seat];
+            html += `<g class="last-move" style="color:${color}"><polygon class="last-from" points="${hexPoints(0.8)}" transform="translate(${from.cx.toFixed(1)} ${from.cy.toFixed(1)})"/>
+                <text class="last-fish" x="${from.cx.toFixed(1)}" y="${from.cy.toFixed(1)}">+${move.fish}</text>
+                <polygon class="last-to" points="${hexPoints(0.93)}" transform="translate(${to.cx.toFixed(1)} ${to.cy.toFixed(1)})"/></g>`;
+        });
+        if (mine && this.pendingCell !== null) html += ring(this.pendingCell, 'pending-cell');
         const hinted = this.hintCell();
         if (hinted !== null) html += ring(hinted, 'recommended');
         $('#undo').disabled = !canUndoNow(view);
@@ -456,15 +498,15 @@ export default class UI {
         else if (view.phase === 'place') text = `${who}魚1匹の氷にペンギンを置く`;
         else if (this.selected === null) text = `${who}動かすペンギンを選ぶ`;
         else text = `${who}行き先を選ぶ`;
+        if (this.myTurn() && this.pendingCell !== null) text = `${who}同じ氷をもう一度押して決める`;
         $('#note').innerHTML = text;
     }
 
     // 抜けた人を知らせる
     announce(view, fresh) {
         if (view.phase === 'end') return; // 終わったときは、結果の画面で分かる
-        fresh.filter(e => e.type === 'retire').forEach(e => {
-            this.toast(e.seat === view.you ? 'あなたのペンギンは、もう動けません' : `${view.players[e.seat].name}のペンギンは、もう動けません`);
-        });
+        const message = retireMessage(fresh, view.players, view.you);
+        if (message) this.toast(message);
     }
 
     // 1つの更新に1つの音。自分は置く・魚を得る、ほかの人の手は notify、自分の番になったら turn
@@ -523,6 +565,9 @@ export default class UI {
         $('#result-list').innerHTML = ranked.map(p => `
             <li class="${v.winners.includes(p.id) ? 'winner' : ''}">${penguinIcon(PLAYER_COLORS[p.id])}<span class="name">${escapeHtml(p.name)}</span>
                 <span class="pts">${fishIcon()}<b>${p.fish}</b></span><span class="tiles">氷${p.tiles}枚</span></li>`).join('');
+        const note = tieNote(v.players, v.winners);
+        $('#result-note').textContent = note;
+        $('#result-note').hidden = !note;
         document.querySelectorAll('dialog[open]').forEach(d => d.close());
         $('#result').showModal();
     }
