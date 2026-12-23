@@ -6,6 +6,27 @@
 
 import { CARD_TYPES, CARDS, PLOTS } from './data.js';
 
+const BOARD_COMMANDS = ['placePlot', 'rain', 'storm', 'improve', 'gardener', 'panda'];
+
+// 自分が手番を終えてから、ほかの人が盤で触った所（区画と水路の位置だけ）
+function recentOf(game, viewer) {
+    if (viewer === null) return [];
+    let start = 0;
+    for (let i = game.commands.length - 1; i >= 0; i--) {
+        if (game.commands[i].seat === viewer && game.commands[i].command.type === 'endTurn') {
+            start = i + 1;
+            break;
+        }
+    }
+    const out = [];
+    for (const { seat, command } of game.commands.slice(start)) {
+        if (seat === viewer) continue;
+        if (command.type === 'irrigate') out.push({ edge: [[...command.a], [...command.b]] });
+        else if (BOARD_COMMANDS.includes(command.type)) out.push({ at: [command.q, command.r] });
+    }
+    return out;
+}
+
 export function createGameView(game, viewer = null) {
     const turn = game.turnState;
     const mine = viewer !== null && viewer === game.current && game.phase === 'play';
@@ -48,6 +69,7 @@ export function createGameView(game, viewer = null) {
         options: null,
         commandCount: game.commands.length,
         lastMove: game.lastMove ? structuredClone(game.lastMove) : null,
+        recent: recentOf(game, viewer),
         result: game.result ? structuredClone(game.result) : null,
         logs: game.logs.slice(-40)
     };

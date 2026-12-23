@@ -468,6 +468,10 @@ dialog.sheet::backdrop { background: rgba(10, 20, 10, 0.6); }
 /* おすすめの場所（盤）とボタン */
 .best { fill: none; stroke: #fff; stroke-width: 5; pointer-events: none; filter: drop-shadow(0 0 3px rgba(0, 0, 0, 0.6)); }
 .best-edge { stroke: #fff; stroke-width: 9; stroke-linecap: round; pointer-events: none; filter: drop-shadow(0 0 3px rgba(0, 0, 0, 0.6)); }
+.ghost { opacity: 0.65; pointer-events: none; }
+.fresh-edge { stroke: #fff; stroke-width: 3; stroke-linecap: round; stroke-dasharray: 5 5; pointer-events: none; }
+.act[aria-disabled="true"] { opacity: 0.4; }
+.obj.confirm { box-shadow: 0 0 0 3px #fff; animation: none; }
 .recommended { outline: 3px solid #fff; outline-offset: 2px; }
 
 .toast {

@@ -12,7 +12,7 @@ import BoardView, { TILE_COLORS, improvementIcon } from './board.js';
 import { renderHelpPictures } from './help-pictures.js';
 import {
     CARDS, SHAPES, COLOR_NAMES, IMPROVEMENTS, IMPROVEMENT_NAMES, CARD_TYPES, CARD_TYPE_NAMES, WEATHER_NAMES,
-    ACTIONS, ACTION_NAMES, OBJECTIVES_TO_END, EMPEROR_POINTS
+    ACTIONS, ACTION_NAMES, OBJECTIVES_TO_END, EMPEROR_POINTS, SHAPE_NAMES, HAND_LIMIT
 } from './data.js';
 import { rotations } from './game.js';
 import { progressOf } from './progress.js';
@@ -35,7 +35,9 @@ const app = {
     view: null,
     board: null,
     mode: null,        // 'irrigation' | 'gardener' | 'panda' | 'objective'
-    plotChoice: 0,     // 引いた区画のどれを置くか
+    plotChoice: null,  // 引いた区画のどれを置くか（選ぶまで置き場所は光らせない）
+    preview: null,     // 盤を1回押して、決定を待っている操作
+    confirmCard: null, // 1回押して、達成の決定を待っている目標
     cloudKind: null,   // 雲で置く改良
     moveFrom: null,    // 雲で動かす改良の区画
     autoEnd: null,
@@ -116,11 +118,11 @@ function cardBody(card) {
     return `<span class="pbody">${['green', 'yellow', 'pink'].filter(c => card.need[c]).map(c => bambooIcon(c, card.need[c], 7)).join('')}</span>`;
 }
 
-function cardHtml(view, seat, id, { completable = false, small = false } = {}) {
+function cardHtml(view, seat, id, { completable = false, small = false, confirm = false } = {}) {
     const card = CARDS[id];
     const prog = view ? progressOf(boardLike(view), seat, id) : null;
     const bar = prog ? `<span class="prog"><span style="width:${Math.round(prog.ratio * 100)}%"></span></span><span class="prog-text">${prog.text}</span>` : '';
-    return `<button type="button" class="obj ${card.type}${completable ? ' ready' : ''}${small ? ' small' : ''}" data-card="${id}"
+    return `<button type="button" class="obj ${card.type}${completable ? ' ready' : ''}${small ? ' small' : ''}${confirm ? ' confirm' : ''}" data-card="${id}"
         title="${CARD_TYPE_NAMES[card.type]}の目標 ${card.points}点">
         <span class="obj-head"><span class="obj-type">${CARD_TYPE_NAMES[card.type]}</span><span class="obj-pts">${card.points}</span></span>
         <span class="obj-body">${cardBody(card)}</span>${bar}
@@ -185,11 +187,16 @@ function goHome() {
 
 function resetModes() {
     app.mode = null;
-    app.plotChoice = 0;
+    app.plotChoice = null;
     app.cloudKind = null;
     app.moveFrom = null;
     app.hint = null;
+    app.preview = null;
+    app.confirmCard = null;
 }
+
+// 引いた区画が1枚だけなら、選ばなくてもそれを置く
+const chosenPlot = view => app.plotChoice ?? (view.turn.drawn?.length === 1 ? 0 : null);
 
 // ===== 描画 =====
 
@@ -219,6 +226,8 @@ function update() {
     const drawFrom = moved ? drawSource(view) : null;
     render(view);
     if (moved) animateHands(view, previous, drawFrom);
+    const done = moved ? view.lastMove : null;
+    if (done?.type === 'complete' && done.seat !== view.viewer) toast(`${view.players[done.seat].name}が目標を達成（${CARDS[done.card].points}点）`);
     scheduleAutoEnd(view);
     if (view.phase === 'end' && previous && previous.phase !== 'end') setTimeout(showResult, 1200);
 }
@@ -255,6 +264,9 @@ function animateHands(view, previous, drawFrom) {
         if (p.score.total > old.score.total) Motion.pulse(box.querySelector('.me-score, .opp-score'), { duration: 380, scale: 1.25 });
     }
 }
+
+// 天気の効果の説明（雨・嵐・雲は、選ぶ間の案内が兼ねる）
+const WEATHER_HELP = { sun: '晴れ：行動を3回できる', wind: '風：同じ行動を2回できる', choice: '？：好きな天気を選ぶ' };
 
 // 進んだ1手から効果音を1つ鳴らす。自分の手はその音、自分の番に戻ったら turn、終わりは勝ち負け
 // CPU は1手ずつ速く打つので、CPU の手ごとには鳴らさない
@@ -308,11 +320,16 @@ function renderOpponents(view) {
 }
 
 function boardMarks(view) {
-    const marks = { hexes: [], edges: [], spots: [], fresh: [] };
+    const marks = { hexes: [], edges: [], spots: [], fresh: [], freshEdges: [] };
     const o = view.options;
     const lm = view.lastMove;
     if (lm?.to) marks.fresh.push(lm.to);
     if (lm?.at) marks.fresh.push(lm.at);
+    if (lm?.edge) marks.freshEdges.push(lm.edge);
+    for (const m of view.recent ?? []) {
+        if (m.edge) marks.freshEdges.push(m.edge);
+        else if (!marks.fresh.some(p => same(p, m.at))) marks.fresh.push(m.at);
+    }
     if (!myTurn(view) || !o) return marks;
     const pending = view.turn.pending;
     if (pending === 'rain') marks.hexes = o.rain;
@@ -321,13 +338,23 @@ function boardMarks(view) {
         if (app.cloudKind) marks.hexes = o.improvable;
         else if (app.moveFrom) marks.hexes = o.improvable;
         else if (IMPROVEMENTS.every(i => view.tokens[i] === 0)) marks.hexes = view.tiles.filter(t => t.improvement && !t.fixed).map(t => [t.q, t.r]);
-    } else if (view.turn.drawn) marks.spots = o.plotSpots;
+    } else if (view.turn.drawn) marks.spots = chosenPlot(view) === null ? [] : o.plotSpots;
     else if (app.mode === 'irrigation') marks.edges = o.irrigationSpots;
     else if (app.mode === 'gardener') marks.hexes = o.gardener;
     else if (app.mode === 'panda') marks.hexes = o.panda;
     const h = app.hint;
     if (h?.type === 'irrigate') marks.best = { edge: [h.a, h.b] };
     else if (h && h.q !== undefined) marks.best = { hex: [h.q, h.r] };
+    if (app.moveFrom) marks.from = app.moveFrom;
+    const next = app.preview;
+    if (next?.type === 'irrigate') marks.ghost = { edge: [next.a, next.b] };
+    else if (next) {
+        marks.ghost = { hex: [next.q, next.r] };
+        if (next.type === 'placePlot') marks.ghost.plot = view.turn.drawn[next.choice];
+        if (next.type === 'gardener') marks.ghost.piece = 'gardener';
+        if (next.type === 'panda' || next.type === 'storm') marks.ghost.piece = 'panda';
+        if (next.type === 'improve') marks.ghost.improvement = next.improvement ?? view.tiles.find(t => same([t.q, t.r], next.from))?.improvement;
+    }
     return marks;
 }
 
@@ -340,10 +367,12 @@ function renderBoard(view) {
         if (pending === 'rain') hint = '雨：竹を伸ばす区画を選ぶ';
         else if (pending === 'storm') hint = '嵐：パンダを動かす区画を選ぶ';
         else if (pending === 'clouds') hint = app.cloudKind || app.moveFrom ? '改良を置く区画を選ぶ' : IMPROVEMENTS.every(i => view.tokens[i] === 0) ? '動かす改良を選ぶ' : '雲：置く改良を選ぶ';
-        else if (view.turn.drawn) hint = '区画を置く場所を選ぶ';
+        else if (view.turn.drawn) hint = chosenPlot(view) === null ? '置く区画を下から選ぶ' : '区画を置く場所を選ぶ';
         else if (app.mode === 'irrigation') hint = '水路を置く境目を選ぶ';
         else if (app.mode === 'gardener') hint = '庭師の行き先を選ぶ';
         else if (app.mode === 'panda') hint = 'パンダの行き先を選ぶ';
+        else if (view.turn.actions.length === 0) hint = pending === 'choice' ? WEATHER_HELP.choice : view.turn.weather === 'choice' ? '' : WEATHER_HELP[view.turn.weather] ?? '';
+        if (app.preview) hint = 'もう一度押すと決定';
     }
     $('#guide').hidden = !hint;
     $('#guide').textContent = hint;
@@ -352,7 +381,7 @@ function renderBoard(view) {
 function renderMe(view) {
     const me = view.players[view.viewer];
     const ready = view.options?.completable ?? [];
-    const cards = me.hand.map(id => cardHtml(view, view.viewer, id, { completable: ready.includes(id) })).join('');
+    const cards = me.hand.map(id => cardHtml(view, view.viewer, id, { completable: ready.includes(id), confirm: app.confirmCard === id })).join('');
     const empty = Array.from({ length: 5 - me.hand.length }, () => '<span class="obj empty"></span>').join('');
     $('#me').innerHTML = `<div class="me-head">
             <span class="pname">${escapeHtml(me.name)}${me.emperor ? '<span class="emp">皇帝</span>' : ''}</span>
@@ -368,8 +397,53 @@ function actionButton(view, action) {
     const used = view.turn.actions.includes(action);
     const ok = view.options.actions.includes(action);
     const on = app.mode === action;
-    return `<button type="button" class="act${used ? ' used' : ''}${on ? ' on' : ''}" data-act="${action}"${ok ? '' : ' disabled'}>
+    return `<button type="button" class="act${used ? ' used' : ''}${on ? ' on' : ''}" data-act="${action}"${ok ? '' : ' aria-disabled="true"'}>
         <svg><use href="#a-${action}"/></svg><span>${ACTION_NAMES[action]}</span></button>`;
+}
+
+// 使えない行動の理由
+function lockReason(view, action) {
+    const { actions, max, repeat } = view.turn;
+    const times = actions.filter(a => a === action).length;
+    if (times >= 2) return '同じ行動は2回までです';
+    if (times === 1 && !repeat) return 'この行動は使いました（風のときだけ2回）';
+    if (actions.length >= max) return '行動は使い切りました';
+    if (action === 'plot') return '区画の山がありません';
+    if (action === 'irrigation') return view.irrigationLeft > 0 ? '水路を置ける境目がありません' : '水路が残っていません';
+    if (action === 'gardener') return '庭師が動ける区画がありません';
+    if (action === 'panda') return 'パンダが動ける区画がありません';
+    return view.players[view.viewer].hand.length >= HAND_LIMIT ? `目標の手札は${HAND_LIMIT}枚までです` : '目標の山がありません';
+}
+
+// 目標の達成の条件と、今の見込み
+function goalText(view, id) {
+    const card = CARDS[id];
+    const colors = ['green', 'yellow', 'pink'];
+    if (card.type === 'panda') {
+        const eaten = view.players[view.viewer].eaten;
+        const need = colors.filter(c => card.need[c]).map(c => `${COLOR_NAMES[c]}${card.need[c]}`).join('・');
+        const short = colors.filter(c => card.need[c] > eaten[c]).map(c => `${COLOR_NAMES[c]}${card.need[c] - eaten[c]}`).join('・');
+        return `食べた竹 ${need} で達成${short ? `（あと ${short}）` : ''}`;
+    }
+    const { text } = progressOf(boardLike(view), view.viewer, id);
+    if (card.type === 'gardener') {
+        const imp = IMPROVEMENTS.includes(card.improvement) ? `${IMPROVEMENT_NAMES[card.improvement]}の` : card.improvement === 'none' ? '改良なしの' : '';
+        return `${imp}${COLOR_NAMES[card.color]}の竹${card.height}段を${card.count}本、庭師がそこにいると達成（${text}）`;
+    }
+    const names = [...new Set(card.colors)].map(c => COLOR_NAMES[c]).join('と');
+    return `灌漑した${names}の区画を${SHAPE_NAMES[card.shape]}に並べると達成（${text}）`;
+}
+
+// 手札の目標を押した：達成できるものは2回押して達成、できないものは条件を出す
+function tapCard(view, id) {
+    const ready = myTurn(view) && view.options?.completable.includes(id);
+    if (ready && app.confirmCard === id) return app.controller.send({ type: 'complete', card: id });
+    app.confirmCard = ready ? id : null;
+    app.preview = null;
+    if (ready) music.play('select');
+    renderBoard(view);
+    renderMe(view);
+    toast(ready ? 'もう一度押すと達成' : goalText(view, id));
 }
 
 function renderActionbar(view) {
@@ -491,7 +565,13 @@ function onBoardTap({ hex, edge }) {
     if (!view || !myTurn(view)) return;
     const o = view.options;
     const pending = view.turn.pending;
-    const send = command => app.controller.send(command);
+    const send = command => {
+        if (JSON.stringify(command) === JSON.stringify(app.preview)) return app.controller.send(command);
+        app.preview = command;
+        app.confirmCard = null;
+        music.play('select');
+        render(view);
+    };
     if (hex) {
         const [q, r] = hex;
         const inList = list => list.some(p => same(p, hex));
@@ -501,12 +581,15 @@ function onBoardTap({ hex, edge }) {
             if (app.cloudKind && inList(o.improvable)) return send({ type: 'improve', improvement: app.cloudKind, q, r });
             if (app.moveFrom && inList(o.improvable)) return send({ type: 'improve', from: app.moveFrom, q, r });
             if (IMPROVEMENTS.every(i => view.tokens[i] === 0) && view.tiles.some(t => same([t.q, t.r], hex) && t.improvement && !t.fixed)) {
-                app.moveFrom = hex;
+                app.moveFrom = app.moveFrom && same(app.moveFrom, hex) ? null : hex;
+                app.preview = null;
+                music.play(app.moveFrom ? 'select' : 'cancel');
                 return render(view);
             }
             return;
         }
-        if (view.turn.drawn && inList(o.plotSpots)) return send({ type: 'placePlot', choice: app.plotChoice, q, r });
+        const choice = chosenPlot(view);
+        if (view.turn.drawn && choice !== null && inList(o.plotSpots)) return send({ type: 'placePlot', choice, q, r });
         if (app.mode === 'gardener' && inList(o.gardener)) return send({ type: 'gardener', q, r });
         if (app.mode === 'panda' && inList(o.panda)) return send({ type: 'panda', q, r });
     }
@@ -523,20 +606,22 @@ function onPlayClick(event) {
     if (zoom === 'zoom-in') return app.board.zoomBy(1.25);
     if (zoom === 'zoom-out') return app.board.zoomBy(0.8);
     if (zoom === 'zoom-fit') return app.board.fit();
+    const card = target.closest('#me .obj[data-card]');
+    if (card) return tapCard(view, card.dataset.card);
     if (!myTurn(view)) return;
-    const card = target.closest('.obj[data-card]');
-    if (card && view.options.completable.includes(card.dataset.card)) return app.controller.send({ type: 'complete', card: card.dataset.card });
     const weather = target.closest('[data-weather]')?.dataset.weather;
     if (weather) return app.controller.send({ type: 'weather', weather });
     const improvement = target.closest('[data-improvement]')?.dataset.improvement;
     if (improvement) {
         app.cloudKind = app.cloudKind === improvement ? null : improvement;
+        app.preview = null;
         music.play(app.cloudKind ? 'select' : 'cancel');
         return render(view);
     }
     const plot = target.closest('[data-plot]')?.dataset.plot;
     if (plot !== undefined) {
         app.plotChoice = Number(plot);
+        app.preview = null;
         music.play('select');
         return render(view);
     }
@@ -546,12 +631,15 @@ function onPlayClick(event) {
     if (action === 'skip') return app.controller.send({ type: 'skip' });
     if (action === 'cancel') {
         app.mode = null;
+        app.preview = null;
         music.play('cancel');
         return render(view);
     }
     if (action === 'end-turn') return app.controller.send({ type: 'endTurn' });
     const act = target.closest('[data-act]')?.dataset.act;
     if (act) {
+        if (!view.options.actions.includes(act)) return toast(lockReason(view, act));
+        app.preview = null;
         if (act === 'plot') return app.controller.send({ type: 'drawPlots' });
         app.mode = app.mode === act ? null : act;
         music.play(app.mode ? 'select' : 'cancel');
@@ -597,7 +685,8 @@ function showResult() {
     const tied = standings.length > 1 && standings[0].total === standings[1].total && winners.length === 1;
     $('#result-body').innerHTML = `${tied ? '<p class="result-note">同点のため、パンダの目標の点で決着</p>' : ''}<ol class="standings">${standings.map(s => {
         const p = view.players[s.seat];
-        const detail = [`目標 ${s.count}枚`, `パンダ ${s.panda}点`, s.emperor ? `皇帝 +${EMPEROR_POINTS}` : ''].filter(Boolean).join('・');
+        const points = type => p.done.map(id => CARDS[id]).filter(c => c.type === type).reduce((sum, c) => sum + c.points, 0);
+        const detail = [`目標 ${s.count}枚`, ...CARD_TYPES.map(t => `${CARD_TYPE_NAMES[t]} ${points(t)}点`), s.emperor ? `皇帝 +${EMPEROR_POINTS}` : ''].filter(Boolean).join('・');
         return `<li class="${s.seat === view.viewer ? 'me' : ''}"><span class="rank">${s.rank}</span>
             <span class="who"><span class="pname">${escapeHtml(p.name)}</span><span class="detail">${detail}</span></span>
             <span class="total">${s.total}</span></li>`;

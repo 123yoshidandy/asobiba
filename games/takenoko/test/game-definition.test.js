@@ -49,6 +49,17 @@ describe('オンライン対戦のゲームの定義', () => {
         expect(definition.spectatorView(game).you).toBe(null);
     });
 
+    it('ほかの人が触った所は、位置だけがビューに入る', () => {
+        const game = create();
+        const viewer = (game.current + 1) % 3;
+        for (let i = 0; i < 200 && !game.isOver && definition.view(game, viewer).recent.length === 0; i++) {
+            game.applyCommand(game.current, suggest(game, game.current));
+        }
+        const { recent } = definition.view(game, viewer);
+        recent.forEach(mark => expect(Object.keys(mark)).toEqual([mark.edge ? 'edge' : 'at']));
+        expect(definition.spectatorView(game).recent).toEqual([]);
+    });
+
     it('CPU の番を最後まで進められる', () => {
         const game = create();
         game.players.forEach(p => { p.isCPU = true; });
