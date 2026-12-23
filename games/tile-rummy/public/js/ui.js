@@ -442,6 +442,7 @@ export default class UI {
         if (!this.controller) return;
         const prev = this.view;
         this.view = this.controller.getView();
+        this.recordLocalResult(this.view); // 勝敗は、結果の窓を待たずに記録する（窓が出る前に戻っても残る）
         const view = this.view;
         // 引いたばかりのタイルに印を付ける
         if (prev && view.you !== null && view.moves > prev.moves) {

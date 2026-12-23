@@ -58,6 +58,7 @@ export default class UI {
         this.sheetKind = null;
         this.lastSeq = 0;
         this.resultShown = false;
+        this.cancelResult = null; // 結果の窓を開く待ちの取り消し
         this.bind();
         // オンライン対戦（入口とロビーは netplay-lobby.js の画面）
         this.online = new NetplayLobby({
@@ -83,6 +84,7 @@ export default class UI {
     showTitle() {
         this.controller?.stop();
         this.controller = null;
+        this.cancelResult?.();
         Motion.cancelAll();
         document.querySelectorAll('dialog[open]').forEach(d => d.close());
         $('screen-game').hidden = true;
@@ -129,6 +131,7 @@ export default class UI {
     begin(controller) {
         if (this.controller !== controller) this.controller?.stop();
         document.querySelectorAll('dialog[open]').forEach(d => d.close());
+        this.cancelResult?.();
         this.resultShown = false;
         this.sel = {};
         this.selStep = -1;
@@ -554,9 +557,10 @@ export default class UI {
     // 選ぶものが多い選択待ちは、シートを自動で開く（閉じたら下の欄のボタンで開き直せる）
     autoSheets() {
         const v = this.view;
+        if (v.phase === 'end') this.recordLocalResult(v); // 勝敗は、結果の窓を待たずに記録する（窓が出る前に戻っても残る）
         if (v.phase === 'end' && !this.resultShown) {
             this.resultShown = true;
-            Motion.afterIdle(() => this.showResult(), 700);
+            this.cancelResult = Motion.afterIdle(() => this.showResult(), 700);
             return;
         }
         const d = this.myDecision();
