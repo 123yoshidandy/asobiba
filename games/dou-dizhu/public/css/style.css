@@ -243,6 +243,7 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 }
 .banner.show { animation: banner 1s ease-out both; }
 .banner.rev { color: #fff; background: #c0392b; }
+.banner.long { font-size: 18px; line-height: 1.5; text-align: center; white-space: pre; }
 @keyframes banner {
     0% { opacity: 0; transform: translate(-50%, -50%) scale(.6); }
     18% { opacity: 1; transform: translate(-50%, -50%) scale(1.08); }
@@ -326,6 +327,12 @@ dialog h2:focus-visible { outline: none; }
 .r-plus { margin-left: auto; color: var(--gold); font-weight: 800; font-size: 15px; }
 .r-plus.minus { color: #ffb3a6; }
 .calc { margin: 0; font-size: 14px; font-weight: 800; text-align: center; color: var(--gold); }
+/* 局の終わりの札（上がりの一手と残り）。重ねて並べ、多いときはこの欄だけが動く */
+.last-cards { display: flex; flex-direction: column; gap: 6px; min-height: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-x pan-y; }
+.last-cards:empty { display: none; }
+.last-row { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 12px; color: var(--muted); }
+.last-row > div { display: flex; flex-wrap: wrap; justify-content: center; row-gap: 3px; padding-left: 8px; }
+.last-row .card { margin-left: -8px; }
 .r-score { min-width: 40px; margin-left: auto; text-align: right; font-size: 20px; }
 .r-plus + .r-score { margin-left: 0; }
 
