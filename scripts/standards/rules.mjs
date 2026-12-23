@@ -1,11 +1,12 @@
 // 標準の項目の定義と、それぞれの判定（rules）。項目の定義は docs/standards.md が元
 import { existsSync } from 'node:fs';
-import { join, basename } from 'node:path';
+import { join, basename, relative } from 'node:path';
 import { hasOnlinePlay } from '../portal/metadata.mjs';
 import { readPrecache } from '../../packages/pwa/tools/precache.mjs';
 import { readText } from './files.mjs';
 import { stripComments } from './lexer.mjs';
 import { hasTitleSize } from './title-size.mjs';
+import { unescapedNameLines } from './escape-names.mjs';
 
 export const OK = '✓';
 export const NG = '✗';
@@ -26,6 +27,8 @@ export function storagePrefixes(text) {
 // アシスト（hint）：CSS の .hint や「ヒント」の文言では判定しない（説明の文に多く、誤って ✓ になる）
 // id="hint"・id: 'hint'・.id = 'hint' か、katan の class="assist-toggle"
 export const hasHintButton = (code) => /\bid\s*[=:]\s*["'`]hint["'`]/.test(code) || /class=["'][^"']*\bassist-toggle\b/.test(code);
+// 名前を素のまま HTML に入れている場所（「ファイル:行」）
+const unescapedNames = (c) => c.ownJsFiles.flatMap((file) => unescapedNameLines(readText(file)).map((line) => `${relative(c.dir, file)}:${line}`));
 export const exportsSuggest = (code) => /export\s+(?:async\s+)?function\s+suggest\s*\(|export\s+(?:const|let)\s+suggest\s*=|export\s*\{[^}]*\bsuggest\b[^}]*\}/.test(stripComments(code));
 
 // 項目。並びは docs/standards.md の表と同じ。requires の項目が n/a なら、この項目も n/a にする
@@ -278,5 +281,10 @@ export const ITEMS = [
         id: 'title-size', name: 'タイトル画面の寸法', category: '画面の流れ', level: '必須',
         // 見出しの段階と開始ボタン・上部バーの寸法をそろえる共通の CSS（値は docs/mobile-and-layout.md）
         check: (c) => yes(hasTitleSize(c.html, c.css))
+    },
+    {
+        id: 'escape-names', name: '名前のエスケープ', category: '品質', level: '必須',
+        check: (c) => yes(unescapedNames(c).length === 0),
+        detail: (c) => unescapedNames(c).join('、')
     }
 ];

@@ -87,6 +87,7 @@
 | 39 | names-match | 名前と色の一致 | 情報 | 推奨 | index.html の title・apple-mobile-web-app-title・theme-color が、manifest の name・short_name・theme_color とそろう | index.html と manifest を比べる（title は name と同じか short_name を含む） |
 | 40 | effects | 効果音 | 音 | 推奨 | ゲームのできごとで、共通の効果音を鳴らす（`packages/sound/README.md` の「共通の効果音」の表と当て方の決まり） | JS に `.play('<共通の効果音の名前>')` がある。独自の音（`js/sound.js`）のゲームは、自前の効果音を認める |
 | 41 | title-size | タイトル画面の寸法 | 画面の流れ | 必須 | タイトル画面の見出し・開始ボタン・上部バーの寸法が、決めた値にそろっている（値の表は [mobile-and-layout.md](mobile-and-layout.md) の「タイトル画面の寸法」）。`h1` に `data-title-size="l|m|s"` を付け、`scripts/standards/title-size.mjs` の CSS を、そのままの文面で置く（置き場所は `css/style.css` の末尾。puzzle-kit の写しを使うパズルは `css/theme.css`） | `data-title-size` の付いた `h1` がタイトル画面にあり、共通の CSS がある |
+| 42 | escape-names | 名前のエスケープ | 品質 | 必須 | 参加者の名前（オンラインでは、ほかの人が決めた文字列）を HTML の文字列へ入れるときは、エスケープする（`escapeHtml`・`esc`）。`textContent` に入れるならそのままでよい | ゲームの JS の行ごとの検査（`scripts/standards/escape-names.mjs`）。タグのある行の `${…}` や `+` の連結に、`players[…].name`・`player.name`（`players` を扱う行は `x.name` も）か、それを入れた変数・アロー関数（30行以内）がそのまま入っていれば ✗ で、ファイルと行を出す。タグのない行に分けて組み立てた HTML などは見つけられない |
 
 ## 要統一の決まり
 

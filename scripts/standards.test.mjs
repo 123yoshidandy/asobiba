@@ -7,6 +7,7 @@ import { join, dirname } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { ITEMS, LEVELS, OK, NG, NA, readDeclarations, evaluateGame, requiredProblems, checkRequired, renderStatus, hasHintButton, exportsSuggest } from './standards.mjs';
+import { unescapedNameLines } from './standards/escape-names.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -187,4 +188,23 @@ test('要望・不具合は、自分のフォルダ名を付けた要望・不�
     } finally {
         rmSync(dir, { recursive: true, force: true });
     }
+});
+
+test('名前のエスケープ：参加者の名前を素のまま HTML に入れる行を見つけ、エスケープした行・textContent は通す', () => {
+    const bad = [
+        "el.innerHTML = `<b>${players[seat].name}</b>`;",
+        "return players.map((p) => `<li>${p.name}</li>`);",
+        "el.innerHTML = '<b>' + player.name + '</b>';",
+        "const names = winners.map((s) => players[s].name).join('・');\nconst title = `${names}の勝ち`;\nel.innerHTML = `<p>${title}</p>`;",
+        "const name = (s) => d.players[s].name;\nel.innerHTML = `<b>${name(1)}</b>`;"
+    ];
+    const good = [
+        "el.innerHTML = `<b>${escapeHtml(players[seat].name)}</b>`;",
+        "el.textContent = `${players[seat].name}の番`;",
+        "const names = players.map((p) => p.name).join('・');\nel.innerHTML = `<p>${escapeHtml(names)}</p>`;",
+        "el.innerHTML = POWERS.map((p) => `<li>${p.name}</li>`).join('');",
+        "el.innerHTML = `<li class=\"${player.name === me ? 'mine' : ''}\"></li>`;"
+    ];
+    for (const source of bad) assert.notDeepEqual(unescapedNameLines(source), [], source);
+    for (const source of good) assert.deepEqual(unescapedNameLines(source), [], source);
 });
