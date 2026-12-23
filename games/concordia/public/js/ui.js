@@ -139,7 +139,7 @@ export default class UI {
             d.addEventListener('click', e => {
                 if (e.target === d || e.target.closest('[data-close]')) this.closeDialog(d.id);
             });
-            d.addEventListener('close', () => this.controller?.setPaused(false));
+            d.addEventListener('close', () => this.controller?.setPaused?.(false));
         });
         document.addEventListener('contextmenu', e => {
             if (!e.target.closest('input, textarea')) e.preventDefault();
@@ -250,8 +250,8 @@ export default class UI {
     openDialog(id) {
         const d = $(id);
         if (!d.open) d.showModal();
-        // 1人プレイなので、ダイアログを開いている間は CPU を止める
-        this.controller?.setPaused(true);
+        // 1人プレイなので、ダイアログを開いている間は CPU を止める（オンラインの進行役には、止める口がない）
+        this.controller?.setPaused?.(true);
     }
 
     closeDialog(id) {
