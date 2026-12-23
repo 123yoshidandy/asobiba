@@ -598,7 +598,11 @@ export default class UI {
         music.play('select');
         if (card === 'sand') {
             const targets = new Set(TILES.map(t => t.id).filter(t => v.tiles[t] === FLOODED));
-            if (!targets.size) return this.toast('浸水している場所がありません');
+            if (!targets.size) {
+                this.toast('浸水している場所がありません');
+                this.askDiscard();
+                return;
+            }
             this.closeSheet();
             this.setPick({ kind: 'sand', text: '土のう：乾かす場所を選ぶ', targets, onPick: (tile) => { this.setPick(null); this.send(seat, { type: 'sand', tile }); } });
             return;
