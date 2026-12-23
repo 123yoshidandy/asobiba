@@ -416,6 +416,7 @@ export default class UI {
         this.playSound(event);
         switch (event.type) {
         case 'deal':
+            $('#banner').hidden = true; // 前の局の結果の帯
             this.display = this.withState(event);
             this.sel = null;
             this.render();
