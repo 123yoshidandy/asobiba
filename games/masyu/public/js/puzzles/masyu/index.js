@@ -5,7 +5,7 @@
  * ヒントの cells（光らせるもの）は、マスではなく辺の番号
  */
 
-import { generate, countSolutions, findDeduction, propagate, isSolution, pearlProblems, geometryOf, modelOf, LINE, CROSS, EMPTY, SIZES } from './logic.js';
+import { generate, countSolutions, findDeduction, propagate, isSolution, pearlProblems, blockedPearls, geometryOf, modelOf, LINE, CROSS, EMPTY, SIZES } from './logic.js';
 import { render } from './render.js';
 import examples from './examples.js';
 import { randomInt } from '../../random.js';
@@ -95,16 +95,19 @@ const masyu = {
         return { edges };
     },
 
-    // 解けたか（線が1つの輪で、丸がすべて合う）と、ルールに合わない所（線が3本以上出るマス・合わなくなった丸）
+    // 解けたか（線が1つの輪で、丸がすべて合う）と、ルールに合わない所（線が3本以上出るマス・線が1本で先がすべて × か端のマス・合わなくなった丸）
     check(puzzle, state) {
         if (!validState(puzzle, state)) return { solved: false, errors: [] };
         const geo = geometryOf(puzzle);
         const lines = state.edges.map(v => v === LINE);
         const errors = [];
         geo.vertexEdges.forEach((edges, cell) => {
-            if (edges.filter(edge => lines[edge]).length > 2) errors.push({ kind: 'vertex', index: cell });
+            const count = edges.filter(edge => lines[edge]).length;
+            const deadEnd = count === 1 && edges.every(edge => state.edges[edge] !== EMPTY);
+            if (count > 2 || deadEnd) errors.push({ kind: 'vertex', index: cell });
         });
-        pearlProblems(puzzle, lines).forEach(cell => errors.push({ kind: 'pearl', index: cell }));
+        const crossed = state.edges.map(v => v === CROSS);
+        new Set([...pearlProblems(puzzle, lines), ...blockedPearls(puzzle, crossed)]).forEach(cell => errors.push({ kind: 'pearl', index: cell }));
         const solved = !errors.length && isSolution(puzzle, lines);
         const loop = solved ? [] : closedLoopEdges(geo, lines);
         if (loop.length) {
@@ -128,7 +131,8 @@ const masyu = {
         // 線を引く手だけを示す。× が決まる段階は、頭の中で × を付けたものとして先へ進める
         const model = modelOf(puzzle);
         const e = toSolver(state);
-        const lineHint = (edges, message) => ({ input: { edges, value: LINE }, cells: edges, message });
+        // cells は光らせる辺（番号）と、根拠のマス { cell }
+        const lineHint = (edges, message, cell) => ({ input: { edges, value: LINE }, cells: cell === undefined ? edges : [...edges, { cell }], message });
         let viaCross = false;
         for (let guard = 0; guard <= geo.edgeCount; guard++) {
             const found = findDeduction(model, e, { preferLine: true });
@@ -136,7 +140,7 @@ const masyu = {
             if (found) {
                 if (found.value === 1) {
                     const message = MESSAGES[found.rule](found);
-                    return lineHint(found.edges, viaCross ? `まわりの辺が × になるので、${message}` : message);
+                    return lineHint(found.edges, viaCross ? `まわりの辺が × になるので、${message}` : message, found.cell);
                 }
                 for (const edge of found.edges) e[edge] = 0;
                 viaCross = true;
@@ -153,8 +157,12 @@ const masyu = {
                 for (const value of [0, 1]) {
                     const trial = e.slice();
                     trial[edge] = value;
-                    if (propagate(model, trial)) continue;
-                    if (value === 0) return lineHint([edge], 'ここを × にすると、先で行き詰まります。線が入ります');
+                    const stuck = {};
+                    if (propagate(model, trial, stuck)) continue;
+                    if (value === 0) {
+                        const reason = stuck.cell === undefined ? '先で輪がうまく閉じなくなります' : stuck.pearl ? '光っている丸の決まりに合わなくなります' : '光っているマスで線がつながらなくなります';
+                        return lineHint([edge], `ここを × にすると、${reason}。線が入ります`, stuck.cell);
+                    }
                     e[edge] = 0;
                     viaCross = crossed = true;
                     break;

@@ -125,7 +125,7 @@ function deduceLocal(model, e, onFound) {
             if (x === 1) lines++;
             else if (x < 0) unknown++;
         }
-        if (lines > 2 || (lines === 1 && !unknown)) return { contradiction: true };
+        if (lines > 2 || (lines === 1 && !unknown)) return { contradiction: true, cell };
         if (!unknown) continue;
         let found = null;
         if (lines === 2) found = { rule: 'cell-full', cell, edges: edges.filter(x => e[x] < 0), value: 0 };
@@ -144,7 +144,7 @@ function deduceLocal(model, e, onFound) {
             lineCommon = lineCommon ? lineCommon.filter(x => p.lines.includes(x)) : p.lines.slice();
             zeroCommon = zeroCommon ? zeroCommon.filter(x => p.zeros.includes(x)) : p.zeros.slice();
         }
-        if (!alive) return { contradiction: true };
+        if (!alive) return { contradiction: true, cell, pearl: kind };
         const rule = kind === BLACK ? 'black' : 'white';
         const newLines = lineCommon.filter(x => e[x] < 0);
         if (newLines.length) {
@@ -240,8 +240,8 @@ export function findDeduction(model, e, { preferLine = false } = {}) {
     return fallback;
 }
 
-// 決まりを当てられるだけ当てる（e を書き換える）。矛盾すれば false
-export function propagate(model, e) {
+// 決まりを当てられるだけ当てる（e を書き換える）。矛盾すれば false（stuck を渡すと、行き詰まったマス { cell, pearl } を入れる）
+export function propagate(model, e, stuck = null) {
     for (;;) {
         let changed = false;
         const local = deduceLocal(model, e, (found) => {
@@ -249,7 +249,10 @@ export function propagate(model, e) {
             changed = true;
             return false;
         });
-        if (local?.contradiction) return false;
+        if (local?.contradiction) {
+            if (stuck) Object.assign(stuck, local);
+            return false;
+        }
         if (changed) continue;
         const loop = loopDeduction(model, e);
         if (!loop) return true;
@@ -309,6 +312,38 @@ export function pearlTurn(geo, lines, cell) {
     const dirs = lineDirections(geo, lines, cell);
     if (dirs.length !== 2) return null;
     return dirs[0] % 2 === dirs[1] % 2 ? 'straight' : 'bend';
+}
+
+// × と盤の端だけで、もう通れないとわかる丸。黒丸はたてとよこの両方に、白丸はどちらか一方の向きに、引ける所が要る
+export function blockedPearls(puzzle, crossed) {
+    const geo = geometryOf(puzzle);
+    const open = (edge) => edge >= 0 && !crossed[edge];
+    return puzzle.pearls.flatMap((kind, cell) => {
+        if (!kind) return [];
+        const edges = geo.cellEdges[cell];
+        // 黒丸が d の向きへ出るには、そのマスの辺と、その先の辺の2本が要る。白丸は、向かい合う2辺が要る
+        const reach = (d) => open(edges[d]) && open(geo.far[cell][d]);
+        const possible = kind === BLACK
+            ? (reach(0) || reach(2)) && (reach(1) || reach(3))
+            : (open(edges[0]) && open(edges[2])) || (open(edges[1]) && open(edges[3]));
+        return possible ? [] : [cell];
+    });
+}
+
+// 決まりを満たし終えた丸（黒丸：曲がって両方の先もまっすぐ。白丸：まっすぐ通り、どちらかの隣で曲がっている）
+export function pearlsDone(puzzle, lines) {
+    const geo = geometryOf(puzzle);
+    const delta = [-puzzle.width, 1, puzzle.width, -1];
+    return puzzle.pearls.flatMap((kind, cell) => {
+        if (!kind) return [];
+        const turn = pearlTurn(geo, lines, cell);
+        const dirs = lineDirections(geo, lines, cell);
+        const straightOn = (d) => geo.far[cell][d] >= 0 && Boolean(lines[geo.far[cell][d]]);
+        const done = kind === BLACK
+            ? turn === 'bend' && dirs.every(straightOn)
+            : turn === 'straight' && dirs.some(d => pearlTurn(geo, lines, cell + delta[d]) === 'bend');
+        return done ? [cell] : [];
+    });
 }
 
 // 丸の決まりに、いま線が引かれている分だけで、もう合わないとわかるマス

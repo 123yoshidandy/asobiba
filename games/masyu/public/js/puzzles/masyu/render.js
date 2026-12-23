@@ -7,7 +7,7 @@
  */
 
 import { injectStyle, el, svg, observeSize, cellsBetween } from '../common/dom.js';
-import { geometryOf, BLACK, LINE, CROSS, EMPTY } from './logic.js';
+import { geometryOf, pearlsDone, BLACK, LINE, CROSS, EMPTY } from './logic.js';
 
 const CSS = `
 .masyu { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; width: 100%; height: 100%; }
@@ -26,6 +26,8 @@ const CSS = `
 .masyu .pearl-black { fill: var(--ink); stroke: var(--ink); stroke-width: 0.07; }
 .masyu .pearl.error .pearl-white { stroke: var(--error); stroke-width: 0.12; }
 .masyu .pearl.error .pearl-black { fill: var(--error); stroke: var(--error); }
+.masyu .pearl.done { opacity: .4; }
+.masyu .hint-cell { fill: none; stroke: var(--hint); }
 .masyu .spot.error { fill: var(--error); opacity: 1; }
 .masyu.solved .bg { stroke: var(--accent-strong); }
 .masyu.solved .edge { stroke: var(--accent-strong); }
@@ -40,6 +42,7 @@ const CSS = `
 const TOOLS_HEIGHT = 50; // 「線」「×」の行と、その上の隙間
 const NOTE_HEIGHT = 28; // 理由の一言と、その上の隙間
 const MARGIN = 0.05; // 盤面のまわりの余白（マスの大きさを1として）
+const TAP_SLIP = 0.6; // 辺が1本も通らないなぞりは、動きがこれより小さければ、押したことにする
 const EDGE_REACH = 0.4; // 押した位置が、辺の真ん中からこれより近ければ、その辺を押したことにする（マスの大きさを1として）
 
 export function render(container, puzzle, initial, { onInput = () => {}, readOnly = false } = {}) {
@@ -131,15 +134,26 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
             }
         });
         markLayer.replaceChildren(...marks);
-        hintLayer.replaceChildren(...(decoration.highlight ?? []).filter(edge => edge >= 0 && edge < geo.edgeCount).map(edge => {
+        hintLayer.replaceChildren(...(decoration.highlight ?? []).map(item => {
+            // 根拠のマス（丸）は輪で囲み、辺は太い線で光らせる
+            if (typeof item === 'object') {
+                const [cx, cy] = center(item.cell);
+                return svg('circle', { class: 'hint-cell recommended', cx, cy, r: 0.42, 'stroke-width': 0.09 });
+            }
+            const edge = item;
             const [x1, y1, x2, y2] = edgeXY(edge);
             return svg('line', { class: 'hint-edge recommended', x1, y1, x2, y2, 'stroke-width': 0.34 });
         }));
         const errors = decoration.errors ?? [];
         const errorPearls = new Set(errors.filter(x => x.kind === 'pearl').map(x => x.index));
         const errorCells = new Set(errors.filter(x => x.kind === 'vertex').map(x => x.index));
+        const done = new Set(pearlsDone(puzzle, state.edges.map(v => v === LINE)));
         pearlNodes.forEach((node, cell) => {
-            if (node) node.classList.toggle('error', errorPearls.has(cell) || errorCells.has(cell));
+            if (node) {
+                const wrong = errorPearls.has(cell) || errorCells.has(cell);
+                node.classList.toggle('error', wrong);
+                node.classList.toggle('done', !wrong && done.has(cell));
+            }
             else spots[cell].classList.toggle('error', errorCells.has(cell));
         });
         root.classList.toggle('solved', Boolean(decoration.solved));
@@ -208,7 +222,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         const [x, y] = toBoard(event);
         event.preventDefault();
         board.setPointerCapture?.(event.pointerId);
-        stroke = { pointer: event.pointerId, x, y, cells: [cellAt(x, y)], edges: [], value: mode, dragging: false, at: [x, y] };
+        stroke = { pointer: event.pointerId, x, y, cells: [cellAt(x, y)], edges: [], value: mode, dragging: false, moved: 0, at: [x, y] };
     });
     board.addEventListener('pointermove', (event) => {
         if (!stroke || event.pointerId !== stroke.pointer) return;
@@ -217,6 +231,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         let changed = false;
         for (const point of points.length ? points : [event]) {
             const [x, y] = toBoard(point);
+            stroke.moved = Math.max(stroke.moved, Math.hypot(x - stroke.x, y - stroke.y));
             if (!stroke.dragging && Math.hypot(x - stroke.x, y - stroke.y) < 0.4) continue;
             stroke.dragging = true;
             for (const [c, r] of cellsBetween(...onBoard(stroke.at), ...onBoard([x, y]))) {
@@ -229,14 +244,14 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     const finish = (event) => {
         if (!stroke || event.pointerId !== stroke.pointer) return;
         const edges = stroke.edges.length ? targets() : [];
-        const { value, dragging, x, y } = stroke;
+        const { value, dragging, moved, x, y } = stroke;
         stroke = null;
         if (edges.length) {
             paint();
             onInput({ edges, value });
             return;
         }
-        if (!dragging) {
+        if (!dragging || moved < TAP_SLIP) {
             const edge = edgeAt(x, y);
             if (edge >= 0) onInput({ edges: [edge], value: state.edges[edge] === mode ? EMPTY : mode });
         }
