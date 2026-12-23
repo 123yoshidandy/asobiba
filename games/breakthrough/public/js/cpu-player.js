@@ -4,7 +4,8 @@
  *
  * 強さ（読みは engine.js。駒の数・前進度・守り・抜けた駒で評価し、深さで打ち切る。時間は使わない）
  * - やさしい：ほとんど動かせる手からの無作為（読まない）。1割強だけ、1手読みで指す
- * - ふつう：2手読み（自分・相手）。評価に小さな迷いを足す
+ * - ふつう：2手読み（自分・相手）。評価に小さな迷いを足す。ただし見落としがある（よく点を使わず、負けが決まらない手から
+ *   無作為に選ぶ。勝ちが読めたときは読みに任せる）
  * - つよい：深く読む（8×8 は5手、6×6 は6手。取る手だけは葉でさらに読む）。迷いなし
  */
 
@@ -18,7 +19,8 @@ export { CPU_LEVELS };
 const DEPTH_STRONG = { 6: 6, 8: 5 };
 export const LEVELS = {
     easy: { depth: 1, noise: 30, sensible: 0.15 },
-    normal: { depth: 2, noise: 14 },
+    // slip：読みの良し悪しを使わず、負けが決まらない手から無作為に選ぶ割合
+    normal: { depth: 2, noise: 14, slip: 0.6 },
     strong: { depth: 5, noise: 0, exact: false }
 };
 // 旧い強さの id を今の3段階に読み替える。知らない id は ふつう
@@ -60,6 +62,14 @@ export function chooseMove(view, level = 'normal') {
     }
     const { scored } = think(view, level);
     if (!scored.length) return { from: view.moves[0].from, to: view.moves[0].to };
+    // 見落とし。勝ちが読めたときは、読みに任せる
+    if (opt.slip && !scored.some(s => s.score > WIN / 2) && random() < opt.slip) {
+        const safe = scored.filter(s => s.score > -WIN / 2);
+        if (safe.length) {
+            const { from, to } = safe[Math.floor(random() * safe.length)];
+            return { from, to };
+        }
+    }
     let best = null;
     let bestScore = -Infinity;
     scored.forEach(({ from, to, score }) => {
