@@ -1,0 +1,40 @@
+/* 詰将棋の画面（問題の一覧と、解く画面）。盤と駒の見た目は style.css のものを使う */
+
+.mode-row { display: flex; align-items: center; justify-content: center; gap: 8px; }
+.mode-row .btn { min-width: 0; padding: 0 10px; font-size: 14px; }
+
+#screen-tsume-list, #screen-tsume { display: flex; flex-direction: column; gap: 6px; padding: 6px 8px 8px; }
+.tsume-head { flex: 1; min-width: 0; margin: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--gold); font-size: 17px; font-weight: 800; }
+.tsume-count { flex: none; color: var(--muted); font-size: 14px; font-weight: 800; font-variant-numeric: tabular-nums; }
+#screen-tsume-list .icon-btn, #screen-tsume .icon-btn { width: 44px; height: 44px; }
+#screen-tsume-list .bar, #screen-tsume .bar { height: 44px; }
+
+#tsume-tabs { align-self: center; flex: none; }
+#tsume-tabs button { height: 44px; min-width: 88px; }
+.tsume-grid {
+    flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y;
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(56px, 1fr)); grid-auto-rows: 52px; align-content: start; gap: 8px; padding: 4px 2px;
+}
+.tsume-grid button { position: relative; border: none; border-radius: 10px; background: rgba(255, 255, 255, .08); font-size: 17px; font-weight: 800; cursor: pointer; }
+.tsume-grid button.done { background: rgba(220, 170, 74, .24); box-shadow: inset 0 0 0 2px var(--gold); }
+.tsume-grid button span { position: absolute; top: 2px; right: 5px; color: var(--gold-light); font-size: 13px; }
+
+.tsume-body { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; gap: 6px; }
+.tsume-body > .main { min-height: 0; }
+.hand .chip.recommended { background: rgba(255, 214, 102, .3); }
+.tsume-side { flex: none; display: flex; flex-direction: column; justify-content: center; gap: 6px; }
+.tsume-message { margin: 0; height: 2.8em; display: flex; align-items: center; justify-content: center; text-align: center; font-size: 14px; font-weight: 700; line-height: 1.4; overflow: hidden; }
+.tsume-message.good { color: var(--gold-light); }
+.tsume-message.bad { color: #ff9a8a; }
+.tsume-buttons { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.tsume-buttons .btn { min-width: 0; width: 100%; padding: 0 4px; font-size: 15px; }
+.tsume-buttons .btn:disabled { opacity: .4; cursor: default; }
+#tsume-next { grid-column: span 2; }
+
+/* 横持ち：盤を左、知らせとボタンを右に置く */
+@media (orientation: landscape) and (max-height: 520px) {
+    .tsume-body { flex-direction: row; }
+    .tsume-body > .main { --hand: 64px; }
+    .tsume-side { width: 168px; overflow-y: auto; justify-content: safe center; touch-action: pan-y; }
+    .tsume-buttons { grid-template-columns: repeat(2, 1fr); gap: 6px; }
+}

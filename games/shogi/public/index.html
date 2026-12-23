@@ -17,6 +17,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@700;800&display=swap">
     <link rel="stylesheet" href="./css/style.css">
+    <link rel="stylesheet" href="./css/tsume.css">
 </head>
 <body>
     <div id="symbols"></div>
@@ -35,9 +36,12 @@
             <h1 data-title-size="l" class="logo">将棋</h1>
             <p class="subtitle" id="subtitle">本将棋・平手</p>
             <div class="setup">
-                <div id="mode" class="segmented" role="radiogroup" aria-label="対局">
-                    <button type="button" role="radio" data-value="cpu">CPU と対局</button>
-                    <button type="button" role="radio" data-value="two">2人で対局</button>
+                <div class="mode-row">
+                    <div id="mode" class="segmented" role="radiogroup" aria-label="対局">
+                        <button type="button" role="radio" data-value="cpu">CPU と対局</button>
+                        <button type="button" role="radio" data-value="two">2人で対局</button>
+                    </div>
+                    <button type="button" id="open-tsume" class="btn secondary">詰将棋</button>
                 </div>
                 <div id="cpu-level" class="segmented cpu-only" role="radiogroup" aria-label="CPU の強さ">
                     <button type="button" role="radio" data-value="easy">やさしい</button>
@@ -98,6 +102,44 @@
                     <h2>棋譜</h2>
                     <ol id="kifu-side" class="kifu-list"></ol>
                 </aside>
+            </div>
+        </section>
+
+        <!-- 詰将棋：問題の一覧 -->
+        <section id="screen-tsume-list" class="screen" hidden>
+            <header class="bar">
+                <button id="tsume-back" class="icon-btn" aria-label="タイトルに戻る" title="タイトルに戻る"><svg class="ico" aria-hidden="true"><use href="#i-home"/></svg></button>
+                <h2 class="tsume-head">詰将棋</h2>
+                <span id="tsume-count" class="tsume-count"></span>
+                <button type="button" class="icon-btn sound-toggle" aria-pressed="true" aria-label="サウンド" title="サウンド"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/><path class="sound-off" d="M3 3l18 18"/></svg></button>
+            </header>
+            <div id="tsume-tabs" class="segmented" role="radiogroup" aria-label="手数"></div>
+            <div id="tsume-grid" class="tsume-grid"></div>
+        </section>
+
+        <!-- 詰将棋：問題を解く -->
+        <section id="screen-tsume" class="screen" hidden>
+            <header class="bar">
+                <button id="tsume-list-button" class="icon-btn" aria-label="問題の一覧" title="問題の一覧"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
+                <h2 id="tsume-title" class="tsume-head"></h2>
+                <button type="button" class="icon-btn sound-toggle" aria-pressed="true" aria-label="サウンド" title="サウンド"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/><path class="sound-off" d="M3 3l18 18"/></svg></button>
+            </header>
+            <div class="tsume-body">
+                <div class="main">
+                    <div id="tsume-hand-top" class="hand top"></div>
+                    <div id="tsume-board" class="board" aria-label="盤"></div>
+                    <div id="tsume-hand-bottom" class="hand bottom"></div>
+                </div>
+                <div class="tsume-side">
+                    <p id="tsume-message" class="tsume-message" role="status" aria-live="polite"></p>
+                    <div class="tsume-buttons">
+                        <button type="button" id="tsume-undo" class="btn secondary">1手戻す</button>
+                        <button type="button" id="tsume-hint" class="btn secondary">ヒント</button>
+                        <button type="button" id="tsume-answer" class="btn secondary">答え</button>
+                        <button type="button" id="tsume-reset" class="btn secondary">最初から</button>
+                        <button type="button" id="tsume-next" class="btn primary">次の問題</button>
+                    </div>
+                </div>
             </div>
         </section>
     </main>
