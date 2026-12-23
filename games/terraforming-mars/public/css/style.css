@@ -56,8 +56,11 @@ button:disabled { cursor: default; opacity: .4; }
 /* ゲーム */
 .game-screen { height: 100%; display: flex; flex-direction: column; gap: 4px; padding: env(safe-area-inset-top) 6px calc(6px + env(safe-area-inset-bottom)); max-width: 760px; margin: 0 auto; }
 .topbar { display: flex; align-items: center; gap: 2px; min-height: 40px; }
-.status { flex: 1; font-weight: 800; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.status small { font-size: 12px; color: var(--muted); margin-left: 6px; font-weight: 500; }
+/* 上の段に世代と段階、下の段に誰の番か（1段だと、狭い画面で番が切れて見えない） */
+.status { flex: 1; min-width: 0; line-height: 1.25; }
+.status b, .status small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.status b { font-size: 13px; font-weight: 800; }
+.status small { font-size: 11px; color: var(--muted); font-weight: 500; }
 .params { display: grid; grid-template-columns: repeat(3, 1fr) auto; gap: 4px; }
 .param { position: relative; background: var(--panel); border-radius: 7px; padding: 2px 6px 5px; display: flex; align-items: baseline; gap: 4px; overflow: hidden; }
 .param .pl { font-size: 11px; color: var(--muted); white-space: nowrap; }
