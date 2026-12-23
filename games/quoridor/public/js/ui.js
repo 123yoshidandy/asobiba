@@ -71,6 +71,8 @@ class UI {
         this.lastHoldSeq = 0;    // 駒・壁の動きを数えた、最後の出来事の番号
         this.hint = null;         // ヒントで示している手 { seq, command }（その手番の間だけ）
         this.log = [];            // 履歴の行（ビューの出来事から作る）
+        this.trail = [];          // 自分の直前の手よりあとの、ほかの人の手（盤の印）
+        this.myDist = null;       // 前に描いたときの、自分のゴールまでの歩数
         // オンライン対戦（入口とロビーは netplay-lobby.js の画面）。2人か4人で、足りない席は CPU
         this.online = new NetplayLobby({
             title: 'コリドール',
@@ -176,11 +178,7 @@ class UI {
         });
         // 結果
         $('look').addEventListener('click', () => $('result').close());
-        $('again').addEventListener('click', () => {
-            $('result').close();
-            if (this.controller?.isOnline) this.online.rematch(); // ロビーを出し、ホストの「もう一度」で再戦する
-            else this.startNew();
-        });
+        $('again').addEventListener('click', () => this.playAgain());
         $('result-home').addEventListener('click', () => {
             $('result').close();
             if (this.controller?.isOnline) this.online.leave();
@@ -215,6 +213,12 @@ class UI {
     renderSettings() {
         document.querySelectorAll('#count button').forEach(b => b.setAttribute('aria-checked', String(Number(b.dataset.count) === this.settings.count)));
         document.querySelectorAll('#level button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.level === this.settings.level)));
+    }
+
+    playAgain() {
+        $('result').close();
+        if (this.controller?.isOnline) this.online.rematch(); // ロビーを出し、ホストの「もう一度」で再戦する
+        else this.startNew();
     }
 
     startNew() {
@@ -266,6 +270,8 @@ class UI {
         this.resultShown = view.over;
         this.hint = null;
         this.log = [];
+        this.trail = [];
+        this.myDist = null;
         this.wallMode = false;
         this.preview = null;
         this.orientation = 'h';
@@ -289,6 +295,7 @@ class UI {
         // 見返しの間は、描く間だけ過去の局面にする（手番・勝敗などの判定は、今のビューのまま）
         this.review.record(view);
         this.view = this.review.apply(view);
+        this.reviewing = this.view !== view;
         const me = view.players[view.seat];
         this.rot = (4 - me.side) % 4;
         if (!this.myTurn) this.leaveWallMode(false);
@@ -298,6 +305,7 @@ class UI {
         $('undo').hidden = Boolean(this.controller?.isOnline); // 待ったはローカル対戦だけ
         $('hint').hidden = Boolean(this.controller?.isOnline); // ヒントはローカル対戦だけ
         this.collectLog(view);
+        this.noteSteps(view);
         this.renderTurn();
         this.renderPanels();
         this.renderBoard(still);
@@ -420,16 +428,19 @@ class UI {
         // 最後の手
         const last = [...v.events].reverse().find(e => e.type === 'move' || e.type === 'wall');
         L.marks.replaceChildren();
-        if (last?.type === 'move') {
-            const [x, y] = cellToView(last.from, this.rot);
-            art.el('circle', { class: 'from-mark', cx: art.cellCenter(x), cy: art.cellCenter(y), r: 12, stroke: art.SEAT_COLORS[last.seat] }, L.marks);
+        // 対局中は、自分の直前の手よりあとの、ほかの人の手をすべて残す。なければ最後の1手（見返しの間も）
+        const marked = !this.reviewing && this.trail.length ? this.trail : last ? [last] : [];
+        for (const e of marked) {
+            if (e.type !== 'move') continue;
+            const [x, y] = cellToView(e.from, this.rot);
+            art.el('circle', { class: 'from-mark', cx: art.cellCenter(x), cy: art.cellCenter(y), r: 12, stroke: art.SEAT_COLORS[e.seat] }, L.marks);
         }
         // 壁（新しく置かれた壁は、落ちてくるように見せる）
         const known = this.wallCount ?? 0;
         L.walls.replaceChildren();
         v.placed.forEach((w, i) => {
             const rect = art.drawWall(L.walls, wallToView(w, this.rot));
-            if (last?.type === 'wall' && i === v.placed.length - 1) {
+            if (marked.some(e => e.type === 'wall' && e.x === w.x && e.y === w.y && e.o === w.o)) {
                 rect.classList.add('last');
                 rect.style.stroke = art.SEAT_COLORS[w.seat];
             }
@@ -507,6 +518,10 @@ class UI {
                 <button class="btn ghost square" data-act="cancel" aria-label="やめる" title="やめる">
                     <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
                 </button>`;
+        } else if (v.over) {
+            // 結果の窓を閉じて盤を見たあとも、もう一度と結果に戻れる
+            const again = this.controller.lobby?.spectator ? '' : '<button class="btn primary small" data-act="again">もう一度</button>';
+            actions.innerHTML = `${again}<button class="btn secondary small" data-act="result">結果</button>`;
         } else if (this.passOnly) {
             actions.innerHTML = '<button class="btn primary small" data-act="pass">パス</button>';
         } else if (this.myTurn) {
@@ -520,6 +535,16 @@ class UI {
     // ---- 操作 ----
 
     onAction(act) {
+        if (act === 'again') {
+            this.playAgain();
+            return;
+        }
+        if (act === 'result') {
+            this.resultTimer?.();
+            this.resultTimer = null;
+            this.showResult();
+            return;
+        }
         if (!this.myTurn) return;
         if (act === 'pass') {
             this.send({ type: 'pass' });
@@ -624,6 +649,10 @@ class UI {
                     return;
                 }
             }
+            if (this.view.players[this.view.seat].walls <= 0) {
+                this.toast('壁が残っていません');
+                return;
+            }
             const a = this.nearestAnchor(pt);
             this.enterWallMode({ ...a, o: this.orientation });
             this.drag = { id: e.pointerId, toggle: false };
@@ -682,6 +711,10 @@ class UI {
         const last = this.log.at(-1)?.seq ?? 0;
         for (const e of view.events) {
             if (e.seq <= last) continue;
+            if (e.type === 'move' || e.type === 'wall' || e.type === 'pass') {
+                if (e.seat === view.seat) this.trail = [];
+                else if (e.type !== 'pass') this.trail.push(e);
+            }
             let text = null;
             if (e.type === 'move') text = `${this.nameOf(e.seat)}：駒を動かした`;
             else if (e.type === 'wall') text = `${this.nameOf(e.seat)}：壁を置いた`;
@@ -689,6 +722,16 @@ class UI {
             else if (e.type === 'end') text = `${this.nameOf(e.winner)}の勝ち`;
             if (text) this.log.push({ seq: e.seq, text });
         }
+    }
+
+    // ほかの人の壁で自分の歩数が増えたら知らせる
+    noteSteps(view) {
+        const dist = view.players[view.seat]?.dist;
+        const before = this.myDist;
+        this.myDist = dist;
+        if (view.over || before === null || !(dist > before)) return;
+        const wall = [...this.trail].reverse().find(e => e.type === 'wall');
+        if (wall) this.toast(`${this.nameOf(wall.seat)}の壁で あと${before}→${dist}歩`);
     }
 
     renderLog() {
