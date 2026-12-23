@@ -341,6 +341,7 @@ writeFileSync(join(site, 'index.html'), `<!DOCTYPE html>
         .stats-table td { text-align: right; font-variant-numeric: tabular-nums; width: 3em; }
         .stats-table tbody th a { color: inherit; font-weight: 600; }
         .game-icon { width: 20px; height: 20px; border-radius: 5px; vertical-align: -5px; margin-right: 6px; }
+        .stats-sub { margin: 18px 0 6px; font-size: 0.95rem; }
         .stats-table small { display: block; font-weight: 400; font-size: 0.7rem; color: var(--muted); }
         /* 「オンライン」「オフライン」「履歴」のタブ（history.js）。見出しの下に1行で並べる */
         .stats-head { flex-wrap: wrap; padding-bottom: 0; }
