@@ -3,7 +3,7 @@
  * DOM に依存しないので、ブラウザ・テスト・オンライン対戦のサーバーのどこでも動く
  * 受け付けた操作を commands に記録し、Game.replay で同じゲームを再現できる（配り方はシードから決まる）
  *
- * カードは「ランク＋スート」の2文字（例：'AS'・'7D'・'TH'・'KC'）。T は10。スートは S♠・H♥・D♦・C♣。ジョーカーはなし
+ * カードは「ランク＋スート」の2文字（例：'AS'・'7D'・'TH'・'KC'）。T は10。スートは S♠・H♥・D♦・C♣。ワイルドに「ジョーカー」を選んだときだけ、ジョーカー1枚（'JK'）が加わる
  * 席は時計回りに 0→1→2→…。「親」の左隣から順に進む
  *
  * ルール
@@ -17,6 +17,11 @@
  *   フォールドした人の札は、開かない。みんなが降りて1人だけ残ったときも、その人の札は開かない
  * - 役（強い順）：ロイヤルフラッシュ・ストレートフラッシュ・フォーカード・フルハウス・フラッシュ・ストレート・スリーカード・ツーペア・ワンペア・ハイカード
  *   ストレートは A-2-3-4-5 も認める（5が最高）。スートに強弱はない
+ *
+ * 設定（options.wild）：ワイルドカードは、なし（既定）・ジョーカー1枚を足す（joker）・2のすべて（deuces）
+ * - ワイルドは、どの数字・どのスートの札の代わりにもなる。手がいちばん強くなる札として数える
+ * - ファイブカード（同じ数字の5枚）が、ロイヤルフラッシュより強い役になる
+ * - フラッシュの中のワイルドは、手にないいちばん強い数字になる。同じ役なら、ワイルドを使った手と使わない手は同じ強さ
  *
  * 公式のルールが1つに決まっていないので、次のように決めた
  * - オールインしたとき、本人が出した分までのポット（サイドポット）に分ける。オールインの人も、札の交換には加わる
@@ -48,11 +53,17 @@ export const COMMAND_FIELDS = { fold: [], check: [], call: [], bet: [], raise: [
 export const suitOf = (card) => card[1];
 export const rankValue = (card) => RANKS.indexOf(card[0]) + 2; // 2〜14（A は14）
 export const DECK = SUITS.flatMap(s => RANKS.map(r => r + s));
-export const isCard = (card) => typeof card === 'string' && DECK.includes(card);
+export const JOKER = 'JK';
+export const WILDS = { none: 'なし', joker: 'ジョーカー', deuces: '2の札' };
+// 知らない値と、項目のない古い保存は「なし」
+export const normalizeWild = (value) => (Object.hasOwn(WILDS, value) ? value : 'none');
+export const deckFor = (wild) => (wild === 'joker' ? [...DECK, JOKER] : [...DECK]);
+export const isWild = (card, wild) => (card === JOKER) || (wild === 'deuces' && card[0] === '2');
+export const isCard = (card) => typeof card === 'string' && (card === JOKER || DECK.includes(card));
 export const maxDraw = (hand) => (hand.some(c => c[0] === 'A') ? MAX_DRAW_WITH_ACE : MAX_DRAW);
 
 // 手札の並び（強い札が左。同じ数ならスートの順）
-const order = (card) => -(rankValue(card) * 4 - SUITS.indexOf(suitOf(card)));
+const order = (card) => (card === JOKER ? -999 : -(rankValue(card) * 4 - SUITS.indexOf(suitOf(card))));
 export const sortCards = (cards) => [...cards].sort((a, b) => order(a) - order(b));
 
 // 正規化した回数（10・20・30のどれか。知らない値は10）
@@ -60,13 +71,62 @@ export const normalizeHands = (value) => (HAND_COUNTS.includes(Number(value)) ? 
 
 // ---- 役 ----
 
-export const HAND_NAMES = ['ハイカード', 'ワンペア', 'ツーペア', 'スリーカード', 'ストレート', 'フラッシュ', 'フルハウス', 'フォーカード', 'ストレートフラッシュ', 'ロイヤルフラッシュ'];
+export const HAND_NAMES = ['ハイカード', 'ワンペア', 'ツーペア', 'スリーカード', 'ストレート', 'フラッシュ', 'フルハウス', 'フォーカード', 'ストレートフラッシュ', 'ロイヤルフラッシュ', 'ファイブカード'];
 const RANK_TEXT = { 11: 'J', 12: 'Q', 13: 'K', 14: 'A' };
 export const rankText = (value) => RANK_TEXT[value] ?? String(value);
 
-// 5枚の役を調べる。score が大きいほど強く、同じなら同点。category：0（ハイカード）〜9（ロイヤルフラッシュ）
-export function evaluate(cards) {
+// 5枚の役を調べる。score が大きいほど強く、同じなら同点。category：0（ハイカード）〜9（ロイヤルフラッシュ）・10（ファイブカード。ワイルドがあるときだけ）
+export function evaluate(cards, wild = 'none') {
     if (cards.length !== HAND_SIZE) throw new Error('手札は5枚です');
+    const naturals = wild === 'none' ? cards : cards.filter(c => !isWild(c, wild));
+    return naturals.length === cards.length ? evaluateNatural(cards) : evaluateWild(naturals, HAND_SIZE - naturals.length);
+}
+
+function result(category, tiebreak) {
+    let score = category;
+    for (let i = 0; i < 5; i++) score = score * 15 + (tiebreak[i] ?? 0);
+    return { category, name: HAND_NAMES[category], tiebreak, score, label: handLabel(category, tiebreak) };
+}
+
+// naturals がすべて入る、いちばん強いストレートの最高の数字（作れなければ 0）。A-2-3-4-5 は 5
+function straightWith(values) {
+    if (new Set(values).size !== values.length) return 0;
+    for (let high = 14; high >= 5; high--) {
+        if (values.every(v => (v <= high && v > high - 5) || (high === 5 && v === 14))) return high;
+    }
+    return 0;
+}
+
+// ワイルドが wilds 枚あるときの、いちばん強い役。強い役から順に、作れるかを調べる
+function evaluateWild(naturals, wilds) {
+    const values = naturals.map(rankValue).sort((a, b) => b - a);
+    const counts = new Map();
+    values.forEach(v => counts.set(v, (counts.get(v) ?? 0) + 1));
+    if (counts.size <= 1) return result(10, [values[0] ?? 14]);
+    const flush = naturals.every(c => suitOf(c) === suitOf(naturals[0]));
+    const straightHigh = straightWith(values);
+    if (straightHigh && flush) return result(straightHigh === 14 ? 9 : 8, [straightHigh]);
+    // ワイルドを足して n 枚にできる、いちばん大きい数字
+    const reach = (n) => [...counts.keys()].find(v => counts.get(v) + wilds >= n);
+    const others = (rank) => values.filter(v => v !== rank);
+    const four = reach(4);
+    if (four !== undefined) {
+        const spare = wilds - Math.max(0, 4 - counts.get(four));
+        return result(7, [four, spare > 0 ? (four === 14 ? 13 : 14) : others(four)[0]]);
+    }
+    if (wilds === 1 && counts.size === 2) return result(6, [...counts.keys()]);
+    if (flush) {
+        const filled = [...values];
+        for (let v = 14; filled.length < HAND_SIZE; v--) if (!filled.includes(v)) filled.push(v);
+        return result(5, filled.sort((a, b) => b - a));
+    }
+    if (straightHigh) return result(4, [straightHigh]);
+    const three = reach(3);
+    if (three !== undefined) return result(3, [three, ...others(three)]);
+    return result(1, [values[0], ...others(values[0])]);
+}
+
+function evaluateNatural(cards) {
     const values = cards.map(rankValue).sort((a, b) => b - a);
     const flush = cards.every(c => suitOf(c) === suitOf(cards[0]));
     const counts = new Map();
@@ -108,9 +168,7 @@ export function evaluate(cards) {
         category = 0;
         tiebreak = values;
     }
-    let score = category;
-    for (let i = 0; i < 5; i++) score = score * 15 + (tiebreak[i] ?? 0);
-    return { category, name: HAND_NAMES[category], tiebreak, score, label: handLabel(category, tiebreak) };
+    return result(category, tiebreak);
 }
 
 // 役の名前に、決め手の数字を添える（例：ツーペア（K と 9））
@@ -119,7 +177,7 @@ function handLabel(category, tiebreak) {
     const [a, b] = tiebreak.map(rankText);
     switch (category) {
     case 0: return `${name}（${a}）`;
-    case 1: case 3: case 7: return `${name}（${a}）`;
+    case 1: case 3: case 7: case 10: return `${name}（${a}）`;
     case 2: case 6: return `${name}（${a} と ${b}）`;
     case 4: case 8: return `${name}（${a}まで）`;
     case 5: return `${name}（${a}）`;
@@ -148,11 +206,11 @@ export function splitPots(players) {
 }
 
 export default class Game {
-    // players: [{ name, isCPU }]、options: { seed, hands, level }
+    // players: [{ name, isCPU }]、options: { seed, hands, wild, level }
     constructor(players, options = {}) {
         if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new Error(`人数は${MIN_PLAYERS}〜${MAX_PLAYERS}人です`);
         const seed = (options.seed ?? Math.floor(Math.random() * 2 ** 32)) >>> 0;
-        this.options = { seed, hands: normalizeHands(options.hands) };
+        this.options = { seed, hands: normalizeHands(options.hands), wild: normalizeWild(options.wild) };
         if (options.level !== undefined) this.options.level = String(options.level); // CPU の強さ（オンライン対戦で、部屋の設定を残す）
         this.random = createRandom(seed);
         this.players = players.map((p, id) => ({
@@ -335,7 +393,7 @@ export default class Game {
         this.players.forEach(p => {
             Object.assign(p, { hand: [], inHand: p.status === 'play', allIn: false, street: 0, total: 0, acted: false, drew: null });
         });
-        this.deck = shuffle([...DECK], this.random);
+        this.deck = shuffle(deckFor(this.options.wild), this.random);
         const seats = this.fromLeftOfDealer().filter(i => this.players[i].inHand);
         for (let k = 0; k < HAND_SIZE; k++) seats.forEach(i => this.players[i].hand.push(this.deck.shift()));
         seats.forEach(i => { this.players[i].hand = sortCards(this.players[i].hand); });
@@ -427,7 +485,7 @@ export default class Game {
 
     showdown() {
         const contenders = this.players.filter(p => p.inHand);
-        const evals = new Map(contenders.map(p => [p.id, evaluate(p.hand)]));
+        const evals = new Map(contenders.map(p => [p.id, evaluate(p.hand, this.options.wild)]));
         const pots = splitPots(this.players);
         const payouts = {};
         const potResults = pots.map(pot => {
@@ -508,7 +566,7 @@ export default class Game {
             current: this.current,
             unit: this.unit,
             raises: this.raises,
-            rules: { ante: ANTE, units: BET_UNITS, maxRaises: MAX_RAISES, startChips: START_CHIPS },
+            rules: { ante: ANTE, units: BET_UNITS, maxRaises: MAX_RAISES, startChips: START_CHIPS, wild: this.options.wild },
             lastHand: this.lastHand ? structuredClone(this.lastHand) : null,
             players: this.players.map(p => ({
                 id: p.id, name: p.name, isCPU: p.isCPU, chips: p.chips, count: p.hand.length,
