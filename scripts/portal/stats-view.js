@@ -114,3 +114,9 @@ export function onlineMineHtml(record, names = {}, icons = {}) {
         + '<table class="stats-table"><thead><tr><th scope="col">ゲーム</th><th scope="col">回数</th><th scope="col">勝ち</th><th scope="col">負け</th><th scope="col">引分</th></tr></thead>'
         + `<tbody>${rows}</tbody></table>`;
 }
+
+// 記録を読み直したあとに、画面に使う記録。読めなかった（fetched が null）ときは、同じ人の読めていた記録を残す
+// state：{ user, record }（前に使っていた記録と、その人）
+export function nextRecord(state, fetched, user) {
+    return { user, record: fetched ?? (state.user === user ? state.record : null) };
+}
