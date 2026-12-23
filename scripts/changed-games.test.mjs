@@ -2,8 +2,8 @@
 // 使い方: node --test scripts/changed-games.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readdirSync, existsSync } from 'node:fs';
-import { join, dirname } from 'node:path';
+import { readdirSync, readFileSync, existsSync, statSync } from 'node:fs';
+import { join, dirname, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { selectWorkspaces, lockDepsChanged } from './changed-games.mjs';
 
@@ -116,4 +116,52 @@ test('このリポジトリで packages/random を変えたら、乱数の写し
     const selected = selectWorkspaces(['packages/random/src/random.js']);
     assert.deepEqual(selected.filter((path) => path.startsWith('games/')).sort(), withCopy.map((name) => `games/${name}`).sort());
     assert.ok(selected.includes('packages/random'));
+});
+
+test('部品を使う部品を使うゲームまで、増えなくなるまでたどる', () => {
+    // 後ろの部品（random）から前の部品（netplay-kit）へのつながりも拾う
+    const chained = [
+        { path: 'packages/netplay-kit', pkg: { name: 'netplay-kit', scripts: withTest, dependencies: { random: '*' } }, imports: [] },
+        { path: 'packages/random', pkg: { name: 'random', scripts: withTest }, imports: [] }
+    ];
+    assert.deepEqual(selectWorkspaces(['packages/random/src/random.js'], { games, packages: chained }), ['packages/netplay-kit', 'packages/random', 'games/c']);
+});
+
+test('このリポジトリの全ゲーム・部品のテストが読む packages/ は、変えるとすべて選ばれる', () => {
+    const files = (dir) => !existsSync(dir) ? [] : readdirSync(dir, { withFileTypes: true }).flatMap((entry) => entry.isDirectory()
+        ? (entry.name === 'node_modules' ? [] : files(join(dir, entry.name)))
+        : /\.m?js$/.test(entry.name) ? [join(dir, entry.name)] : []);
+    const imported = new Map(); // ファイル → 読んでいるファイル
+    const importsOf = (file) => {
+        if (!imported.has(file)) {
+            const specs = readFileSync(file, 'utf8').matchAll(/(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)['"]([^'"]+)['"]/g);
+            imported.set(file, [...specs].map(([, spec]) => {
+                if (spec.startsWith('.')) return resolve(dirname(file), spec);
+                return existsSync(join(root, 'packages', spec.split('/')[0], 'package.json')) ? join(root, 'packages', spec) : null;
+            }).filter((path) => path && existsSync(path) && statSync(path).isFile()));
+        }
+        return imported.get(file);
+    };
+    const selections = new Map(); // 部品 → 選ばれるもの
+    const missed = [];
+    for (const top of ['games', 'packages']) {
+        for (const name of readdirSync(join(root, top))) {
+            const workspace = `${top}/${name}`;
+            const manifest = join(root, workspace, 'package.json');
+            if (!existsSync(manifest) || !JSON.parse(readFileSync(manifest, 'utf8')).scripts?.test) continue;
+            const seen = new Set();
+            const stack = ['test', 'tests'].flatMap((sub) => files(join(root, workspace, sub)));
+            while (stack.length > 0) {
+                const file = stack.pop();
+                if (seen.has(file)) continue;
+                seen.add(file);
+                stack.push(...importsOf(file));
+                const [dir, pkg, ...rest] = relative(root, file).split(sep);
+                if (dir !== 'packages' || `${dir}/${pkg}` === workspace) continue;
+                if (!selections.has(pkg)) selections.set(pkg, new Set(selectWorkspaces([[dir, pkg, ...rest].join('/')])));
+                if (!selections.get(pkg).has(workspace)) missed.push(`${pkg} → ${workspace}`);
+            }
+        }
+    }
+    assert.deepEqual([...new Set(missed)], []);
 });
