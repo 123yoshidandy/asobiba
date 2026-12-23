@@ -50,6 +50,9 @@ export const slotCount = (n) => (n <= 2 ? 1 : n <= 4 ? 2 : 3);
 
 export const cellarCap = (p) => (p.structures.includes('large') ? 9 : p.structures.includes('medium') ? 6 : 3);
 
+// 訪問者の効果で得る点が分かるように、手順に印を付ける
+const fromVisitor = (task) => ({ ...task, from: 'visitor', ...(task.tasks ? { tasks: task.tasks.map(fromVisitor) } : {}) });
+
 export default class Game {
     // players: [{ name, isCPU, cpuLevel }]、options: { seed }
     constructor(players, options = {}) {
@@ -60,7 +63,7 @@ export default class Game {
         const n = players.length;
         this.players = players.map((pl, id) => ({
             id, name: String(pl.name ?? `プレイヤー${id + 1}`), isCPU: !!pl.isCPU, cpuLevel: pl.cpuLevel ?? null,
-            lira: 0, vp: 0, residual: 0,
+            lira: 0, vp: 0, residual: 0, vpFrom: { order: 0, visitor: 0, building: 0, other: 0 },
             workers: START_WORKERS, temp: 0, fresh: 0, used: 0, grandeFree: true,
             hand: [],
             fields: FIELD_MAX.map(max => ({ max, vines: [], sold: false, harvested: false })),
@@ -440,6 +443,12 @@ export default class Game {
     // ---- 手順 ----
 
     // 手順を列の先頭に積む（今の手順の続きとして、すぐに行う）
+    // 点を加える（from：内訳の種類。order・visitor・building・other）
+    addVp(p, n, from) {
+        p.vp += n;
+        p.vpFrom[from] += n;
+    }
+
     pushTasks(seat, tasks) {
         this.queue.unshift(...tasks.map(t => ({ ...t, seat })));
     }
@@ -458,7 +467,7 @@ export default class Game {
                 if (task.n) this.log(`${p.name}：${task.n > 0 ? `${task.n}リラ得た` : `${-task.n}リラ払った`}`);
                 return;
             case 'vp':
-                p.vp += task.n;
+                this.addVp(p, task.n, task.from ?? 'other');
                 if (task.n) this.log(`${p.name}：${task.n > 0 ? `${task.n}点得た` : `${-task.n}点失った`}`);
                 return;
             case 'residual':
@@ -618,13 +627,13 @@ export default class Game {
             }
             case 'perPlantedField': {
                 const k = p.fields.filter(f => f.vines.length > 0).length;
-                p.vp += k * task.vp;
+                this.addVp(p, k * task.vp, 'visitor');
                 this.log(`${p.name}：ブドウのある畑${k}つで${k * task.vp}点`);
                 return;
             }
             case 'perStruct4': {
                 const k = p.structures.filter(id => STRUCTURE[id].cost === 4).length;
-                p.vp += k * task.vp;
+                this.addVp(p, k * task.vp, 'visitor');
                 this.log(`${p.name}：値段4の建物${k}つで${k * task.vp}点`);
                 return;
             }
@@ -638,7 +647,7 @@ export default class Game {
                 const made = p.ctx.made;
                 const k = task.kind === 'types' ? new Set(made).size : made.filter(kind => kind === task.kind).length;
                 if (k > 0) {
-                    p.vp += k * task.vp;
+                    this.addVp(p, k * task.vp, 'visitor');
                     this.log(`${p.name}：${k * task.vp}点`);
                 }
                 return;
@@ -649,7 +658,7 @@ export default class Game {
             case 'tasting':
                 if (p.structures.includes('tasting') && !p.tastingUsed && wineCount(p) > 0) {
                     p.tastingUsed = true;
-                    p.vp += 1;
+                    this.addVp(p, 1, 'building');
                     this.log(`${p.name}：試飲室で1点`);
                 }
                 return;
@@ -682,7 +691,7 @@ export default class Game {
             }
             case 'visitorEffect': {
                 const card = CARDS[task.card];
-                const options = card.options.filter(o => this.tasksFeasible(seat, o.tasks)).map(o => ({ label: o.label, tasks: o.tasks }));
+                const options = card.options.filter(o => this.tasksFeasible(seat, o.tasks)).map(o => ({ label: o.label, tasks: o.tasks.map(fromVisitor) }));
                 if (options.length === 1 && card.options.length === 1) this.pushTasks(seat, options[0].tasks);
                 else if (options.length) this.ask(seat, 'tasks', task, card.name, options);
                 return;
@@ -727,7 +736,7 @@ export default class Game {
         this.log(`${p.name}：${card.name}を${p.fields[option.field].max}の畑に植えた`);
         if (p.structures.includes('windmill') && !p.windmillUsed) {
             p.windmillUsed = true;
-            p.vp += 1;
+            this.addVp(p, 1, 'building');
             this.log(`${p.name}：風車で1点`);
         }
         this.again(seat, task);
@@ -740,7 +749,7 @@ export default class Game {
         p.structures.push(option.id);
         this.log(`${p.name}：${STRUCTURE[option.id].name}を${option.price}リラで建てた`);
         if (task.vpIfCost5 && STRUCTURE[option.id].cost >= 5) {
-            p.vp += 1;
+            this.addVp(p, 1, 'visitor');
             this.log(`${p.name}：1点`);
         }
     }
@@ -780,7 +789,7 @@ export default class Game {
         p.hand.splice(p.hand.indexOf(option.card), 1);
         this.discards.order.push(option.card);
         const vp = card.vp + (task.bonus ?? 0);
-        p.vp += vp;
+        this.addVp(p, vp, 'order');
         p.residual = Math.min(MAX_RESIDUAL, p.residual + card.residual);
         this.log(`${p.name}：注文（${option.wines.map(w => `${WINE_NAME[w.kind]}${w.value}`).join('・')}）を果たして${vp}点${card.residual ? `・残りの収入+${card.residual}` : ''}`);
     }
@@ -859,7 +868,7 @@ export default class Game {
         p.lira += 4;
         this.log(`${p.name}：4リラ得た`);
         if (option.value >= best) {
-            p.vp += 2;
+            this.addVp(p, 2, 'visitor');
             this.log(`${p.name}：一番価値の高いワインで2点`);
         }
     }

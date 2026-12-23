@@ -22,6 +22,8 @@ const SETTINGS_KEY = 'viticulture.settings';
 const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3', 'CPU4', 'CPU5'];
 export const COLORS = ['#e8b23a', '#5b95e0', '#5fb35a', '#c07ae0', '#ee8640', '#e5e2da'];
 const RESULT_DELAY_MS = 900;
+const GUARD_MS = 450; // 選ぶ窓が次の選択に切り替わった直後の、二度押しを受け付けない間
+const VP_FROM_NAME = { order: '注文', visitor: '訪問者', building: '建物', other: 'ほか' };
 
 // 動きの目印：行動のマスは「行動:何番目」で置いた人の席、数と農園は欄ごとの何番目か
 const SLOTS = {
@@ -76,6 +78,13 @@ function cardHtml(id) {
 <ul class="c-opts">${card.options.map(o => `<li>${escapeHtml(o.label)}</li>`).join('')}</ul></div>`;
 }
 
+// 点の内訳（項目がないビューでは出さない）
+function vpBreakdown(p) {
+    if (!p.vpFrom) return '';
+    const parts = Object.entries(VP_FROM_NAME).filter(([k]) => p.vpFrom[k]).map(([k, label]) => `${label}${p.vpFrom[k]}`);
+    return parts.length ? `<small class="vp-from">${parts.join('・')}</small>` : '';
+}
+
 export default class UI {
     constructor() {
         this.settings = loadSettings();
@@ -83,6 +92,8 @@ export default class UI {
         this.view = null;
         this.grandeMode = false;    // 大きいワーカーで置く
         this.decideKey = null;      // 開いている選択の id
+        this.decideGuard = 0;       // これより前の押下は受け付けない（performance.now の時刻）
+        this.armed = null;          // 1回押して、もう一度で決まる操作
         this.dismissedKey = null;   // 盤面を見るために閉じた選択の id
         this.resultTimer = null;
         $('#symbols').innerHTML = symbolsSvg();
@@ -153,6 +164,8 @@ export default class UI {
         this.grandeMode = false;
         this.decideKey = null;
         this.dismissedKey = null;
+        this.armed = null;
+        this.decideGuard = 0;
         $('#screen-title').hidden = true;
         $('#screen-game').hidden = false;
         document.querySelectorAll('dialog[open]').forEach(d => d.close());
@@ -309,6 +322,8 @@ export default class UI {
         $('#decide-body').addEventListener('click', (event) => {
             const button = event.target.closest('button[data-index]');
             if (!button || !this.view?.pending) return;
+            // キーボードからの操作（detail が 0）は、二度押しにならないので待たせない
+            if (event.detail > 0 && performance.now() < this.decideGuard) return;
             const key = this.decideKey;
             this.decideKey = null;
             $('#decide').close();
@@ -319,6 +334,7 @@ export default class UI {
         $('#board').addEventListener('click', (event) => {
             const row = event.target.closest('[data-row]');
             if (row) {
+                this.armed = null;
                 this.send({ type: 'wake', row: Number(row.dataset.row) });
                 return;
             }
@@ -337,15 +353,19 @@ export default class UI {
             const button = event.target.closest('button[data-act]');
             if (!button || !this.view) return;
             const act = button.dataset.act;
-            if (act === 'pass') this.send({ type: 'pass' });
-            else if (act === 'grande') {
+            if (act === 'pass') return this.tapPass();
+            this.armed = null;
+            if (act === 'grande') {
                 this.grandeMode = !this.grandeMode;
                 music.play(this.grandeMode ? 'select' : 'cancel');
                 this.render();
             } else if (act === 'decide') {
                 this.dismissedKey = null;
-                this.renderDecide(this.view);
-            } else if (act === 'hand') this.showHand();
+                this.render();
+            } else if (act === 'hand') {
+                this.render();
+                this.showHand();
+            }
         });
     }
 
@@ -363,7 +383,34 @@ export default class UI {
         const grande = legal.some(p => p.action === action && p.grande);
         let useGrande = this.grandeMode ? grande : !normal && grande;
         if (this.grandeMode && !grande && normal) useGrande = false;
+        // 自分で選んでいないのに大きいワーカーを使う所は、2回押して決める
+        const key = `${action}:${view.commandCount}`;
+        if (useGrande && !this.grandeMode && this.armed !== key) {
+            this.armed = key;
+            this.toast('大きいワーカーで置きます。もう一度押すと決定');
+            return this.render();
+        }
+        if (this.armed) {
+            this.armed = null;
+            this.render();
+        }
         if (this.send({ type: 'place', action, grande: useGrande }) && useGrande) this.grandeMode = false;
+    }
+
+    // ワーカーが残るパスは、2回押して決める
+    tapPass() {
+        const view = this.view;
+        const key = `pass:${view.commandCount}`;
+        if (this.workersLeft(view.players[view.you]) > 0 && this.armed !== key) {
+            this.armed = key;
+            return this.render();
+        }
+        this.armed = null;
+        this.send({ type: 'pass' });
+    }
+
+    workersLeft(p) {
+        return p.available + (p.grandeFree ? 1 : 0);
     }
 
     // ---- 描く ----
@@ -383,8 +430,10 @@ export default class UI {
         if (!me.grandeFree) this.grandeMode = false;
         $('#status').innerHTML = this.statusHtml(view);
         this.renderPlayers(view);
-        const last = view.logs.at(-1) ?? '';
-        $('#ticker').textContent = last.startsWith('──') ? last.replace(/^── /, '') : last;
+        const mine = view.logs.findLastIndex(line => line.startsWith(`${me.name}：`));
+        const since = view.logs.slice(mine + 1);
+        const recent = (since.length ? since : view.logs).slice(-2);
+        $('#ticker').innerHTML = recent.map(line => `<div>${escapeHtml(line.replace(/^── /, ''))}</div>`).join('');
         this.renderBoard(view);
         $('#me').innerHTML = this.estateHtml(me, { mine: true });
         this.renderActions(view);
@@ -481,8 +530,11 @@ export default class UI {
         const slot = (seat, i) => `<span class="slot${i === 0 && action.bonusText ? ' bonus' : ''}${seat !== null ? ' on' : ''}"${seat !== null ? ` data-seat="${seat}"` : ''} style="--c:${seat !== null ? COLORS[seat] : 'transparent'}">${seat !== null ? sym('s-worker') : i === 0 && action.bonusText ? '★' : ''}</span>`;
         const placed = action.open ? space.extra.map(seat => `<span class="slot on" data-seat="${seat}" style="--c:${COLORS[seat]}">${sym('s-worker')}</span>`).join('') : space.slots.map(slot).join('');
         const extra = action.open ? '' : space.extra.map(seat => `<span class="slot on grande" data-seat="${seat}" style="--c:${COLORS[seat]}">${sym('s-grande')}</span>`).join('');
-        return `<button class="tile ${action.season}${legal ? ' legal' : ''}${myTurn && !legal ? ' dim' : ''}" data-action="${action.id}">
-<span class="t-name">${action.name}</span>
+        // 大きいワーカーでしか置けない所
+        const big = !this.grandeMode && legal && !view.placements.some(p => p.action === action.id && !p.grande);
+        const armed = this.armed === `${action.id}:${view.commandCount}`;
+        return `<button class="tile ${action.season}${legal ? ' legal' : ''}${myTurn && !legal ? ' dim' : ''}${armed ? ' armed' : ''}" data-action="${action.id}">
+<span class="t-name">${action.name}${big ? sym('s-grande', 'g') : ''}</span>
 <span class="t-text">${action.text}${action.bonusText ? `<em>★${action.bonusText}</em>` : ''}</span>
 <span class="slots">${placed}${extra}</span></button>`;
     }
@@ -553,7 +605,7 @@ ${mine ? `<button class="hand-btn" data-act="hand">手札<b>${p.handCount}</b></
             main = `<button class="btn primary" data-act="decide">選ぶ</button>`;
         } else if (view.placements.length) {
             main = `${me.grandeFree ? `<button class="btn ${this.grandeMode ? 'primary' : 'ghost'} small" data-act="grande" aria-pressed="${this.grandeMode}">${sym('s-grande')}大きいワーカー</button>` : ''}
-<button class="btn secondary" data-act="pass">パス</button>`;
+<button class="btn secondary" data-act="pass">${this.armed === `pass:${view.commandCount}` ? `もう一度押してパス（残り${this.workersLeft(me)}人）` : 'パス'}</button>`;
         } else if (view.season === 'spring' && view.actors[0] === view.you) {
             main = '<span class="hint">起床時間の段を選んでください</span>';
         } else if (view.pending) {
@@ -577,6 +629,7 @@ ${mine ? `<button class="hand-btn" data-act="hand">手札<b>${p.handCount}</b></
         if (this.dismissedKey === pending.id) return;
         if (dialog.open && this.decideKey === pending.id) return;
         this.decideKey = pending.id;
+        this.decideGuard = performance.now() + GUARD_MS;
         $('#decide-title').textContent = pending.title;
         $('#decide-body').innerHTML = pending.options.map((o, i) => {
             if (pending.handler === 'visitor' && o.card !== undefined) return `<button class="opt card-opt" data-index="${i}">${cardHtml(o.card)}</button>`;
@@ -649,8 +702,8 @@ ${seat === view.you && p.hand.length ? p.hand.map(cardHtml).join('') : ''}`;
         const won = view.winners.includes(view.you);
         $('#result-title').textContent = view.winners.length > 1 && view.winners.length === view.players.length ? '引き分け' : won ? (view.winners.length > 1 ? '同点で1位' : 'あなたの勝ち') : `${view.winners.map(id => view.players[id].name).join('と')}の勝ち`;
         $('#result-table').innerHTML = `<table><tr><th></th><th>名前</th><th>点</th><th>リラ</th><th>ワイン</th></tr>${ranked.map((p, i) => `<tr class="${view.winners.includes(p.id) ? 'win' : ''}">
-<td>${i + 1}</td><td><span class="dot" style="--c:${COLORS[p.id]}"></span>${escapeHtml(p.name)}</td><td>${p.vp}</td><td>${p.lira}</td><td>${wineTotal(p)}</td></tr>`).join('')}</table>
-<p class="result-year">${view.year}年目で終わり</p>`;
+<td>${i + 1}</td><td><span class="dot" style="--c:${COLORS[p.id]}"></span>${escapeHtml(p.name)}${vpBreakdown(p)}</td><td>${p.vp}</td><td>${p.lira}</td><td>${wineTotal(p)}</td></tr>`).join('')}</table>
+${ranked.length > 1 && ranked[0].vp === ranked[1].vp ? '<p class="result-year">同点は、リラ→ワインの合計→ブドウの合計で決着</p>' : ''}<p class="result-year">${view.year}年目で終わり</p>`;
         $('#result').showModal();
     }
 
