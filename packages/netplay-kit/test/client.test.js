@@ -722,6 +722,7 @@ describe('NetplayClient：接続が切れているときの退出（leave）', (
 function fakeSockets() {
     const RealWebSocket = globalThis.WebSocket;
     const sockets = [];
+    const fake = { sockets, onSend: null, restore: () => { globalThis.WebSocket = RealWebSocket; } };
     globalThis.WebSocket = class extends EventTarget {
         static CONNECTING = 0; static OPEN = 1; static CLOSED = 3;
         constructor() {
@@ -735,12 +736,12 @@ function fakeSockets() {
                 this.dispatchEvent(new Event('open'));
             }, 0);
         }
-        send(text) { this.sent.push(JSON.parse(text)); this.onsend?.(this.sent.at(-1)); }
+        send(text) { this.sent.push(JSON.parse(text)); fake.onSend?.(this, this.sent.at(-1)); }
         reply(message) { this.dispatchEvent(Object.assign(new Event('message'), { data: JSON.stringify(message) })); }
         close() { this.readyState = 2; } // close の知らせは、あとから自分で起こす
         closed() { this.readyState = 3; this.dispatchEvent(new Event('close')); }
     };
-    return { sockets, restore: () => { globalThis.WebSocket = RealWebSocket; } };
+    return fake;
 }
 
 describe('NetplayClient：返事のない接続（#255 N-3）', () => {
@@ -766,12 +767,12 @@ describe('NetplayClient：返事のない接続（#255 N-3）', () => {
     });
 
     it('返事があれば、接続はそのまま', async () => {
-        const { sockets, restore } = fakeSockets();
+        const fake = fakeSockets();
+        const { sockets, restore } = fake;
         try {
             const net = new NetplayClient({ serverUrl: 'ws://fake', storageKey: 'test.pong.ok', pongTimeoutMs: 20 });
-            const connecting = net.connect();
-            sockets[0].onsend = (message) => setTimeout(() => sockets[0].reply({ type: 'pong', clientTime: message.clientTime }), 0);
-            await connecting;
+            fake.onSend = (socket, message) => setTimeout(() => socket.reply({ type: 'pong', clientTime: message.clientTime }), 0);
+            await net.connect();
             await new Promise(resolve => setTimeout(resolve, 60));
             expect(sockets).toHaveLength(1);
             expect(net.isOpen()).toBe(true);
@@ -785,13 +786,17 @@ describe('NetplayClient：返事のない接続（#255 N-3）', () => {
 describe('NetplayClient：つなぎ直しの join の返事（#255 N-4）', () => {
     // 部屋に入っていた接続が切れて、2本目の接続が join への返事 answer を受け取る
     const rejoin = async (answer) => {
-        const { sockets, restore } = fakeSockets();
+        const fake = fakeSockets();
+        const { sockets, restore } = fake;
         const net = new NetplayClient({ serverUrl: 'ws://fake', storageKey: 'test.rejoin', reconnectDelayMs: 5, rejoinTimeoutMs: 20, pongTimeoutMs: 0 });
         await net.connect();
         sockets[0].reply({ type: 'joined', roomCode: '1234', token: 't', seat: 0 });
+        fake.onSend = (socket, message) => {
+            const count = socket.sent.filter(sent => sent.action === 'join').length;
+            if (message.action === 'join') setTimeout(() => answer(socket, count), 0);
+        };
         sockets[0].closed();
         await waitFor(() => sockets.length === 2);
-        sockets[1].onsend = (message) => { if (message.action === 'join') setTimeout(() => answer(sockets[1], sockets[1].sent.filter(m => m.action === 'join').length), 0); };
         const joins = () => sockets[1].sent.filter(message => message.action === 'join').length;
         return { net, joins, restore: () => { net.dispose(); restore(); } };
     };
