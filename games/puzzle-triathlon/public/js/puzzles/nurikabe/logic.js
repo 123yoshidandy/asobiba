@@ -227,6 +227,61 @@ export function deduce(puzzle, grid, { trial = false } = {}) {
     return null;
 }
 
+// contradicts の行き詰まりを、言葉と理由のマスにする（contradicts と同じ順で見る）{ text, cell? }
+function explain(puzzle, grid) {
+    const { width, height, numbers } = puzzle;
+    for (const square of squaresOf(width, height)) if (square.every(cell => grid[cell] === BLACK)) return { text: '壁が 2×2 にかたまります', cell: square[0] };
+    const islands = groupsOf(puzzle, grid, v => v === ISLAND);
+    for (const group of islands.groups) {
+        if (group.numbers.length > 1) return { text: '1つの島に数字が2つ入ります', cell: group.numbers[0] };
+        if (group.numbers.length === 1) {
+            const size = numbers[group.numbers[0]];
+            if (group.cells.length > size) return { text: `島が数字の ${size} より大きくなります`, cell: group.numbers[0] };
+            if (!group.liberties.length && group.cells.length < size) return { text: `島が数字の ${size} まで広がれなくなります`, cell: group.numbers[0] };
+        } else if (!group.liberties.length) return { text: '数字のない島ができます', cell: group.cells[0] };
+    }
+    const walls = groupsOf(puzzle, grid, v => v === BLACK);
+    const wallCount = grid.filter(v => v === BLACK).length;
+    const need = totalWalls(puzzle);
+    if (wallCount > need) return { text: '壁の数が多すぎになります' };
+    if (walls.groups.length > 1) {
+        const closed = walls.groups.find(group => !group.liberties.length);
+        if (closed) return { text: '壁が分かれてしまいます', cell: closed.cells[0] };
+    }
+    if (grid.filter(v => v !== ISLAND).length < need) return { text: '壁の数が足りなくなります' };
+    const reach = reachable(puzzle, grid, islands, islands.groupOf);
+    const lost = islands.groups.find(group => !group.numbers.length && !group.cells.some(cell => reach[cell]));
+    if (lost) return { text: 'どの数字にも届かない島ができます', cell: lost.cells[0] };
+    return { text: '壁がつながらなくなります' };
+}
+
+/**
+ * 仮に置いて、やさしい理屈で進めると行き詰まるマスのうち、いちばん短い手数のもの（ヒント用。問題作りには使わない）
+ * 戻り値 { cell, value（決まる方）, text（行き詰まり）, why（理由のマス。ないときもある） } か null
+ */
+export function explainTrial(puzzle, grid) {
+    let best = null;
+    for (let cell = 0; cell < grid.length; cell++) {
+        if (grid[cell] !== UNKNOWN) continue;
+        for (const value of [BLACK, ISLAND]) {
+            const test = grid.slice();
+            test[cell] = value;
+            for (let depth = 0; depth < (best ? best.depth : grid.length); depth++) {
+                if (contradicts(puzzle, test) || (!test.includes(UNKNOWN) && !isSolution(puzzle, test))) {
+                    const { text, cell: why } = explain(puzzle, test);
+                    best = { cell, value: 1 - value, text, why, depth };
+                    break;
+                }
+                const step = deduce(puzzle, test);
+                if (!step) break;
+                step.cells.forEach(x => { test[x] = step.value; });
+            }
+        }
+        if (best && best.depth === 0) break;
+    }
+    return best;
+}
+
 // やさしい理屈（仮置きなし）で、決まるだけ決める。'contradiction'・'solved'・'stuck' を返す（grid を書き換える）
 export function propagate(puzzle, grid) {
     for (;;) {

@@ -33,6 +33,9 @@ const CSS = `
 .nono-cell.cross::after { transform: rotate(-45deg); }
 .nono-cell.preview { box-shadow: inset 0 0 0 2px var(--accent); }
 .nono-cell.recommended { box-shadow: inset 0 0 0 3px var(--hint); }
+.nono-cell.basis { outline: 2px dashed var(--hint); outline-offset: -3px; }
+.nono-clue.recommended.recommended { background: var(--hint-fill); }
+.nono-clue span.pick { color: var(--hint); text-decoration: underline; }
 .nono.solved .nono-cell { border-color: transparent; }
 .nono.solved .nono-cell.filled { background: var(--accent-strong); }
 .nono.solved .nono-cell.cross::before, .nono.solved .nono-cell.cross::after { display: none; }
@@ -113,12 +116,21 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         const shown = state.cells.slice();
         if (stroke) stroke.cells.forEach(cell => { shown[cell] = stroke.value; });
         const highlight = new Set(decoration.highlight ?? []);
+        // 根拠のマス（{ k: 'basis', i }）と、根拠の数字（{ k: 'row' | 'col', i, n }）
+        const marks = (decoration.highlight ?? []).filter(x => typeof x === 'object');
+        const basis = new Set(marks.filter(x => x.k === 'basis').map(x => x.i));
+        const markClue = (node, kind, index) => {
+            const own = marks.filter(x => x.k === kind && x.i === index);
+            node.classList.toggle('recommended', own.length > 0);
+            [...node.children].forEach((span, n) => span.classList.toggle('pick', own.some(x => x.n === undefined || x.n === n)));
+        };
         const preview = new Set(stroke?.cells ?? []);
         cells.forEach((node, i) => {
             node.classList.toggle('filled', shown[i] === FILLED);
             node.classList.toggle('cross', shown[i] === CROSS);
             node.classList.toggle('preview', preview.has(i));
             node.classList.toggle('recommended', highlight.has(i));
+            node.classList.toggle('basis', basis.has(i) && !highlight.has(i));
         });
         const errors = new Set((decoration.errors ?? []).map(e => `${e.kind}:${e.index}`));
         const lineDone = (indexes, clue) => {
@@ -129,11 +141,13 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
             const indexes = Array.from({ length: w }, (_, c) => r * w + c);
             node.classList.toggle('done', lineDone(indexes, puzzle.rows[r]));
             node.classList.toggle('error', errors.has(`row:${r}`));
+            markClue(node, 'row', r);
         });
         colClues.forEach((node, c) => {
             const indexes = Array.from({ length: h }, (_, r) => r * w + c);
             node.classList.toggle('done', lineDone(indexes, puzzle.cols[c]));
             node.classList.toggle('error', errors.has(`col:${c}`));
+            markClue(node, 'col', c);
         });
         root.classList.toggle('solved', Boolean(decoration.solved));
     };

@@ -17,6 +17,7 @@ const CSS = `
 .shikaku .frame { fill: none; stroke: var(--ink); stroke-width: 2; }
 .shikaku .cell-mark { fill: transparent; }
 .shikaku .cell-mark.recommended { fill: var(--hint-fill); }
+.shikaku .cell-mark.why { opacity: .55; }
 .shikaku .area { stroke: var(--ink); stroke-width: 2.5; stroke-linejoin: round; }
 .shikaku .area.error { stroke: var(--error); stroke-dasharray: 6 4; }
 .shikaku .area.preview { fill: var(--accent); fill-opacity: .18; stroke: var(--accent); stroke-dasharray: 4 3; }
@@ -92,7 +93,9 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         }));
         outlineLayer.replaceChildren(...areaOutlines);
         const top = [];
-        const highlight = decoration.highlight ?? [];
+        // 理由になるマス（{ why }）は色だけ付けて、枠は置く（消す）長方形にだけ付ける
+        const highlight = (decoration.highlight ?? []).filter(x => typeof x === 'number');
+        const why = new Set((decoration.highlight ?? []).flatMap(x => (typeof x === 'number' ? [] : [x.why])));
         if (highlight.length) {
             const rows = highlight.map(x => Math.floor(x / w));
             const cols = highlight.map(x => x % w);
@@ -104,7 +107,10 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         }
         topLayer.replaceChildren(...top);
         const lit = new Set(highlight);
-        marks.forEach((mark, i) => mark.classList.toggle('recommended', lit.has(i)));
+        marks.forEach((mark, i) => {
+            mark.classList.toggle('recommended', lit.has(i) || why.has(i));
+            mark.classList.toggle('why', why.has(i));
+        });
         root.classList.toggle('solved', Boolean(decoration.solved));
     };
 
