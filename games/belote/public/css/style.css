@@ -202,7 +202,10 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .role.maker { background: var(--accent); color: #2a1a00; }
 .role.belote { background: var(--gold); color: #3a2500; }
 .role.out { color: var(--muted); }
-.tricks { margin-left: auto; color: var(--muted); font-weight: 500; }
+.seat .s-sub { flex-wrap: wrap; }
+.seat .s-sub:has(.role) { gap: 0 3px; }
+.seat .role { padding: 0 3px; font-size: 10.5px; }
+.tricks { margin-left: auto; white-space: nowrap; color: var(--muted); font-weight: 500; }
 .tricks b { color: var(--text); font-size: 14px; }
 .say { padding: 0 6px; border-radius: 6px; background: rgba(0, 0, 0, .28); font-size: 12px; line-height: 20px; white-space: nowrap; }
 .say.pass { color: var(--muted); font-weight: 500; }
