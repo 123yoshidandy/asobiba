@@ -5,20 +5,22 @@
  *
  * 強さ（読みは engine.js。深さと局面の数で打ち切り、時間は使わない）
  * - やさしい：ほとんど合法手からの無作為（読まない）。ただしミルが作れるときは必ず作る。1割強だけ、2手読みに大きな迷いを足して指す
- * - ふつう：3手読み（置く・動かす・取るを1手として数える）
+ * - ふつう：3手読み（置く・動かす・取るを1手として数える）。ただし見落としが多い（たいていは点を使わず、負けが決まらない手から
+ *   無作為に選ぶ。そのときも、相手がすぐミルを作れる形は、たいてい残さない。ミルが作れるときと、勝ちが読めたときは読みに任せる）
  * - つよい：必ず4手、局面の上限まで深く（8手まで）
  * 旧い保存の強さ（expert・hard）は normalizeLevel で つよい に読み替える
  */
 
 import { createRandom } from './random.js';
 import { createGameView } from './game-view.js';
-import { analyze, decode, WIN } from './engine.js';
+import { analyze, apply, decode, generate, WIN } from './engine.js';
 import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
 
 export { CPU_LEVELS };
 export const LEVELS = {
     easy: { depth: 2, noise: 90 },
-    normal: { depth: 3, noise: 6 },
+    // slip：読みの良し悪しを使わず、負けが決まらない手から無作為に選ぶ割合。block：そのときも、相手がすぐミルを作れる形は残さない割合
+    normal: { depth: 3, noise: 6, slip: 0.9, block: 0.7 },
     strong: { depth: 4, maxDepth: 8, nodeLimit: 150000, noise: 0.5 }
 };
 // やさしいが、無作為ではなく読んで指す割合
@@ -71,6 +73,21 @@ function randomCommand(view, random) {
     return m ? { type: 'move', from: m.from, to: m.to } : null;
 }
 
+// ミルを作れる手があるか（取る駒を選ぶ番は含まない）
+const canMill = (view) => view.step !== 'remove'
+    && (view.step === 'place' ? view.legal.place : view.legal.moves).some(m => m.mill);
+
+// その手（置く・動かす）のあと、相手がすぐミルを作れるか
+function leavesMill(view, code) {
+    const { board, hand, color } = positionOf(view);
+    const b = Int8Array.from(board);
+    const h = Int8Array.from([0, ...hand]);
+    apply(b, h, color, code);
+    const replies = new Int32Array(1024);
+    const n = generate(b, h, 3 - color, replies);
+    return replies.subarray(0, n).some(reply => reply % 25 !== 24);
+}
+
 export function decide(view, level = 'normal') {
     level = normalizeLevel(level);
     if (!view.step) return null;
@@ -79,6 +96,18 @@ export function decide(view, level = 'normal') {
     if (level === 'easy' && random() >= EASY_SENSIBLE) return randomCommand(view, random);
     const { scored } = think(view, level);
     if (!scored.length) return null;
+    // 見落とし。ミルが作れるときと、勝ちが読めたときは、読みに任せる
+    if (opt.slip && !canMill(view) && !scored.some(s => s.score > WIN / 2) && random() < opt.slip) {
+        const safe = scored.filter(s => s.score > -WIN / 2);
+        if (safe.length) {
+            let pool = safe;
+            if (view.step !== 'remove' && random() < opt.block) {
+                const blocking = safe.filter(s => !leavesMill(view, s.code));
+                if (blocking.length) pool = blocking;
+            }
+            return commandOf(pool[Math.floor(random() * pool.length)].code, view.step === 'remove');
+        }
+    }
     let best = null;
     let bestScore = -Infinity;
     scored.forEach(({ code, score }) => {
