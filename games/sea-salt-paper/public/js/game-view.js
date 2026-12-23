@@ -7,8 +7,8 @@
  * - 出来事のカードも、見てよい人（visibleTo）でなければ消す
  */
 
-import { allCards, END_THRESHOLD } from './game.js';
-import { cardPoints, colorBonus, scoreBreakdown } from './scoring.js';
+import { CARDS, allCards, END_THRESHOLD } from './game.js';
+import { cardPoints, colorBonus, mermaidCount, scoreBreakdown } from './scoring.js';
 
 // seat：見る人の席（null なら観戦者）。since：このログの数より後だけを送る
 export function createGameView(game, seat, { since = 0 } = {}) {
@@ -55,6 +55,10 @@ export function createGameView(game, seat, { since = 0 } = {}) {
         history: game.history.map(row => [...row]),
         winners: [...game.winners],
         endReason: game.endReason,
+        // 人魚をそろえて勝ったときは、そろえた人魚の札だけを全員に見せる（ほかの手札は見せない）
+        mermaidHand: game.phase === 'end' && game.endReason === 'mermaids' && mermaidCount(allCards(game.players[game.winners[0]])) > 0
+            ? allCards(game.players[game.winners[0]]).filter(id => CARDS[id].type === 'mermaid')
+            : null,
         logs: game.logs.slice(Math.max(0, since - (game.logDropped || 0))),
         logCount: (game.logDropped || 0) + game.logs.length,
         events: game.events.map(event => sanitizeEvent(event, seat))
@@ -68,4 +72,18 @@ function sanitizeEvent(event, seat) {
         delete rest.cards;
     }
     return structuredClone(rest);
+}
+
+// 自分が最後に何かしたあとに、手札から取られた札の出来事（card は、取られた自分と取った人のビューにだけ入る）
+export function stolenFromMe(view) {
+    const events = view.events;
+    const mine = events.findLastIndex(e => e.type === 'roundStart' || (e.seat === view.you && e.type !== 'turn'));
+    return events.slice(mine + 1).filter(e => e.type === 'steal' && e.target === view.you && e.card !== undefined);
+}
+
+// 合計点が勝った人と並んでいるか（同点は、最後のラウンドで手番が後の人の勝ち）
+export function wonByOrder(view) {
+    if (view.phase !== 'end' || view.endReason === 'mermaids') return false;
+    const top = view.players[view.winners[0]]?.score;
+    return view.players.filter(p => p.score === top).length > 1;
 }

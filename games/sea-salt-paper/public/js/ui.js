@@ -4,6 +4,7 @@
  */
 
 import { CARDS, TYPES, duoEffect } from './game.js';
+import { stolenFromMe, wonByOrder } from './game-view.js';
 import { TYPE_ORDER, COLORS, COLOR_NAMES } from './cards.js';
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame, CPU_STEP_DELAY_MS } from './game-controller.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
@@ -22,6 +23,7 @@ const SETTINGS_KEY = 'sea-salt-paper.settings';
 const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
 const RESULT_DELAY_MS = 1100;
 const FLY_MS = 420;
+const GUARD_MS = 450; // ボタンが入れ替わった直後の、指やマウスの押し直しは無視する
 
 const $ = (selector) => document.querySelector(selector);
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
@@ -165,6 +167,25 @@ export default class UI {
         this.selected = [];
         this.keepCard = null;
         this.stealCards = null;
+        this.armed = null; // 1回押して、もう一度を待っている操作（'stop'・'lastChance'・'take:山'）
+    }
+
+    // detail が 0 の click（キーボード）は通す
+    guarded(event) {
+        return event.detail > 0 && performance.now() < (this.guardUntil ?? 0);
+    }
+
+    disarm() {
+        if (this.armed === null) return;
+        this.armed = null;
+        this.render();
+    }
+
+    arm(action) {
+        this.armed = action;
+        this.guardUntil = performance.now() + GUARD_MS;
+        music.play('select');
+        this.render();
     }
 
     bindStatic() {
@@ -236,15 +257,17 @@ export default class UI {
         $('#table').addEventListener('click', (event) => {
             if (event.target.closest('[data-deck]')) return this.tapDeck();
             const pile = event.target.closest('[data-pile]');
-            if (pile) this.tapPile(Number(pile.dataset.pile));
+            if (pile && !this.guarded(event)) this.tapPile(Number(pile.dataset.pile));
         });
         $('#hand').addEventListener('click', (event) => {
             const drawn = event.target.closest('[data-drawn]');
-            if (drawn) return this.tapDrawn(Number(drawn.dataset.drawn));
+            if (drawn) return this.guarded(event) ? undefined : this.tapDrawn(Number(drawn.dataset.drawn));
             const card = event.target.closest('.card[data-card]');
             if (card) this.tapHand(Number(card.dataset.card));
         });
         $('#me').addEventListener('click', (event) => {
+            this.disarm();
+            if (event.target.closest('[data-log]')) return this.showLog();
             const card = event.target.closest('.card[data-card]');
             if (card) this.showCardDetail(Number(card.dataset.card));
         });
@@ -252,6 +275,7 @@ export default class UI {
             const chip = event.target.closest('[data-player]');
             if (!chip) return;
             const seat = Number(chip.dataset.player);
+            this.disarm();
             if (this.stealCards && this.view.stealTargets.includes(seat)) {
                 const cards = this.stealCards;
                 this.stealCards = null;
@@ -280,7 +304,7 @@ export default class UI {
         });
         $('#actions').addEventListener('click', (event) => {
             const button = event.target.closest('button[data-act]');
-            if (!button || button.disabled) return;
+            if (!button || button.disabled || this.guarded(event)) return;
             this.act(button.dataset.act);
         });
 
@@ -385,9 +409,13 @@ export default class UI {
         const view = this.view;
         const info = view.discards[pile];
         if (this.myTurn('draw')) {
-            if (info.count > 0) this.send({ type: 'takeDiscard', pile });
+            // 取ると戻せないので、同じ山をもう一度押して決める
+            if (info.count === 0) return this.disarm();
+            if (this.armed !== `take:${pile}`) return this.arm(`take:${pile}`);
+            this.send({ type: 'takeDiscard', pile });
             return;
         }
+        this.disarm();
         if (this.myTurn('keep') && this.keepCard !== null) {
             if (allowedPiles(view).includes(pile)) this.send({ type: 'keep', card: this.keepCard, pile });
             return;
@@ -403,7 +431,13 @@ export default class UI {
         if (!this.myTurn('keep')) return;
         const piles = allowedPiles(this.view);
         // 置ける山が1つだけなら、すぐに置く
-        if (piles.length === 1) return this.send({ type: 'keep', card, pile: piles[0] });
+        if (piles.length === 1) {
+            if (this.keepCard === card) return this.send({ type: 'keep', card, pile: piles[0] });
+            this.keepCard = card;
+            this.guardUntil = performance.now() + GUARD_MS;
+            music.play('select');
+            return this.render();
+        }
         this.keepCard = this.keepCard === card ? null : card;
         music.play(this.keepCard === null ? 'cancel' : 'select');
         this.render();
@@ -412,6 +446,7 @@ export default class UI {
     tapHand(card) {
         if (!this.myTurn('play')) return this.showCardDetail(card);
         this.stealCards = null;
+        this.armed = null;
         if (this.selected.includes(card)) this.selected = this.selected.filter(id => id !== card);
         else this.selected = [...this.selected, card].slice(-2);
         music.play('select');
@@ -437,6 +472,8 @@ export default class UI {
             const target = duoEffect(cards[0], cards[1]) === 'steal' ? view.stealTargets[0] : undefined;
             return this.send({ type: 'duo', cards, ...(target === undefined ? {} : { target }) });
         }
+        // ラウンドの終わり方が決まる宣言は、2回押しで決める
+        if (['stop', 'lastChance'].includes(action) && this.armed !== action) return this.arm(action);
         if (['endTurn', 'stop', 'lastChance'].includes(action)) this.send({ type: action });
     }
 
@@ -511,6 +548,8 @@ export default class UI {
         const hand = this.me.hand ?? [];
         this.selected = this.selected.filter(id => hand.includes(id));
         if (!this.myTurn('keep') || !view.drawn?.includes(this.keepCard)) this.keepCard = null;
+        const armable = this.armed?.startsWith('take:') ? this.myTurn('draw') : this.myTurn('play') && view.canEnd;
+        if (!armable) this.armed = null;
     }
 
     afterRender() {
@@ -558,7 +597,7 @@ export default class UI {
         const deck = `<div class="slot" data-deck>${view.deckCount > 0 ? cardBackHtml({ cls: drawTurn ? 'glow' : '', count: view.deckCount }) : '<div class="card empty"></div>'}</div>`;
         const piles = view.discards.map((pile, i) => {
             const glow = (drawTurn && pile.count > 0) || allowed.includes(i) || (crabTurn && pile.count > 0);
-            const face = pile.top !== null ? cardHtml(pile.top, { cls: glow ? 'glow' : '' }) : `<div class="card empty ${glow ? 'glow' : ''}"></div>`;
+            const face = pile.top !== null ? cardHtml(pile.top, { cls: `${glow ? 'glow' : ''} ${this.armed === `take:${i}` ? 'selected' : ''}` }) : `<div class="card empty ${glow ? 'glow' : ''}"></div>`;
             const under = pile.count > 1 ? '<div class="card under"></div>' : '';
             return `<div class="slot pile" data-pile="${i}">${under}${face}<span class="pile-count">${pile.count}</span></div>`;
         }).join('');
@@ -573,7 +612,8 @@ export default class UI {
         const ready = me.points >= view.threshold;
         $('#me').innerHTML = `<div class="duos">${duos}</div>
             <div class="my-points ${ready ? 'ready' : ''}" title="このラウンドの点"><b>${me.points}</b><span>点</span></div>
-            <div class="my-sub"><span title="色のボーナス">色 ${me.bonus ?? 0}</span><span title="合計">計 ${me.score}</span></div>`;
+            <div class="my-sub"><span title="色のボーナス">色 ${me.bonus ?? 0}</span><span title="合計">計 ${me.score}</span></div>
+            <button type="button" class="btn small ghost log-btn" data-log>記録</button>`;
         $('#me').classList.toggle('active', this.myTurn() || false);
     }
 
@@ -589,7 +629,7 @@ export default class UI {
         })).join('');
         let overlay = '';
         if (this.myTurn('keep') && view.drawn) {
-            const note = this.keepCard === null ? '残す1枚' : '捨てる山を選ぶ';
+            const note = this.keepCard === null ? '残す1枚' : allowedPiles(view).length === 1 ? 'もう一度押すと残す' : '捨てる山を選ぶ';
             overlay = `<div class="drawn-panel"><div class="drawn-cards">${view.drawn.map(id => `<button class="drawn-btn" data-drawn="${id}" aria-label="残す">${cardHtml(id, { cls: id === this.keepCard ? 'selected' : '' })}</button>`).join('')}</div><span class="drawn-note">${note}</span></div>`;
         }
         el.innerHTML = `<div class="hand-cards">${cards}</div>${overlay}`;
@@ -619,14 +659,22 @@ export default class UI {
                     // 2枚組を選んでいる間は、出すかやめるかだけ
                     html = `<span class="act-text">${EFFECT_NAMES[duo]}の2枚組</span><button class="btn small accent" data-act="duo">出す</button>${cancel}`;
                 } else {
-                    const ends = view.canEnd ? `<button class="btn small call" data-act="stop">ストップ</button><button class="btn small call" data-act="lastChance">ラストチャンス</button>` : '';
+                    const call = (act, label) => `<button class="btn small call ${this.armed === act ? 'armed' : ''}" data-act="${act}">${this.armed === act ? 'もう一度で確定' : label}</button>`;
+                    const ends = view.canEnd ? call('stop', 'ストップ') + call('lastChance', 'ラストチャンス') : '';
                     html = `${ends}<button class="btn small primary" data-act="endTurn">ターン終了</button>`;
                 }
             }
+        } else if (this.armed !== null) {
+            html = '<span class="act-text">もう一度押すと取る</span>';
         } else {
-            const last = view.logs.at(-1) ?? '';
-            html = `<span class="act-log">${escapeHtml(last)}</span>`;
+            const stolen = stolenFromMe(view).map(e => `${view.players[e.seat].name}に${cardName(e.card)}を取られました`).join('、');
+            const last = stolen || view.logs.at(-1) || '';
+            html = `<span class="act-log ${stolen ? 'stolen' : ''}">${escapeHtml(last)}</span>`;
         }
+        // 押すものが入れ替わったら、少しの間だけ押し直しを受けない
+        const buttons = (html.match(/data-act="\w+"/g) ?? []).join() + (this.armed ?? '');
+        if (buttons !== this.shownButtons) this.guardUntil = performance.now() + GUARD_MS;
+        this.shownButtons = buttons;
         $('#actions').innerHTML = html;
     }
 
@@ -655,6 +703,11 @@ export default class UI {
         const hand = p.hand ? `<h3>手札（公開）</h3><div class="card-row">${sortHand(p.hand).map(id => cardHtml(id, { cls: 'small' })).join('')}</div>` : `<p class="note">手札 ${p.handCount}枚</p>`;
         $('#player-detail-body').innerHTML = `<p class="note">合計 ${p.score}点・${p.hand ? 'このラウンド' : '出した組'} ${p.points}点</p><h3>出した2枚組</h3><div class="card-row">${duos}</div>${hand}`;
         $('#player-detail').showModal();
+    }
+
+    showLog() {
+        $('#log-list').innerHTML = [...this.view.logs].reverse().map(line => `<li>${escapeHtml(line)}</li>`).join('');
+        $('#log').showModal();
     }
 
     showRoundResult() {
@@ -688,10 +741,24 @@ export default class UI {
         const order = (p) => (p.id - view.roundStarter + n) % n;
         const ranked = [...view.players].sort((a, b) => (b.id === winner) - (a.id === winner) || (b.score - a.score) || (order(b) - order(a)));
         $('#result-title').textContent = winner === view.you ? 'あなたの勝ち' : `${view.players[winner].name}の勝ち`;
-        $('#result-note').textContent = view.endReason === 'mermaids' ? '人魚を4枚そろえました' : '';
+        // 最後のラウンドは結果の窓が出ないので、内訳をここに出す（人魚で終わったときは、そろえた人魚の札）
+        const last = view.endReason !== 'mermaids' && view.roundResult?.round === view.round ? view.roundResult : null;
+        const how = !last ? ''
+            : last.reason === 'stop' ? `${view.players[last.caller].name}のストップ`
+                : last.reason === 'lastChance' ? `${view.players[last.caller].name}のラストチャンス：${last.success ? '成功' : '失敗'}`
+                    : '山札がなくなったので、点なし';
+        $('#result-note').textContent = view.endReason === 'mermaids' ? '人魚を4枚そろえました'
+            : [how, wonByOrder(view) ? `同点のため、手番が後の${view.players[winner].name}の勝ち` : ''].filter(Boolean).join('。');
+        const cardsHtml = (ids) => `<span class="r-cards">${ids.map(id => cardHtml(id, { cls: 'tiny' })).join('')}</span>`;
+        const breakdown = (p) => {
+            if (view.endReason === 'mermaids') return p.id === winner && view.mermaidHand ? cardsHtml(view.mermaidHand) : '';
+            if (!last) return '';
+            const detail = last.reason === 'deckEmpty' ? '' : `：+${last.gained[p.id]}（カード ${last.points[p.id]}点・色 ${last.bonus[p.id]}）`;
+            return `<span class="r-sub">最後のラウンド${detail}</span>${cardsHtml([...sortHand(last.hands[p.id]), ...p.duos.flat()])}`;
+        };
         $('#result-list').innerHTML = ranked.map(p => `<li class="${p.id === winner ? 'winner' : ''}">
             <span class="r-name">${escapeHtml(p.name)}</span><span class="r-pts"><b>${p.score}</b>点</span>
-            <span class="r-sub">${view.history.map(row => row[p.id]).join('・')}</span></li>`).join('');
+            <span class="r-sub">${view.history.map(row => row[p.id]).join('・')}</span>${breakdown(p)}</li>`).join('');
         $('#result').showModal();
     }
 
