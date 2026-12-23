@@ -28,6 +28,20 @@ import { scorePlayer } from './scoring.js';
 export { GOODS, GOOD_NAMES, CARD_TYPES, CITIES, PROVINCES, ROADS };
 
 export const MIN_PLAYERS = 2;
+
+// その都市に家を建てられない理由（建てられるなら null）。画面も同じ判定で理由を出す
+export function buildProblem({ city, houses, seat, buildable, housesLeft, affordable }) {
+    if (!CITY[city] || city === ROME) return '都市を選んでください';
+    if (!buildable.includes(city)) return houses[city]?.includes(seat) ? 'その都市には家があります' : '植民者のいる道の端の都市にだけ建てられます';
+    if (housesLeft <= 0) return '家が残っていません';
+    return affordable ? null : '品かお金が足りません';
+}
+
+// 植民者を1人も置けない理由（置けるなら null）
+export function colonistProblem({ store, goods }) {
+    if (store.land + store.sea <= 0) return '倉庫に植民者がいません';
+    return goods.food < 1 || goods.tool < 1 ? '植民者1人に、食料1と道具1が要ります' : null;
+}
 export const MAX_PLAYERS = 5;
 export const COLORS = ['red', 'blue', 'green', 'yellow', 'black'];
 const MAX_LOGS = 400;
@@ -316,13 +330,11 @@ export default class Game {
     // { type: 'build', city }
     build(seat, { city }) {
         const p = this.players[seat];
-        if (!CITY[city] || city === ROME) return this.fail('都市を選んでください');
-        if (!this.buildableCities(seat).includes(city)) {
-            return this.fail(this.houses[city]?.includes(seat) ? 'その都市には家があります' : '植民者のいる道の端の都市にだけ建てられます');
-        }
-        if (this.housesLeft(seat) <= 0) return this.fail('家が残っていません');
-        const cost = this.buildCost(city);
-        if (!this.canPay(p, cost)) return this.fail('品かお金が足りません');
+        const cost = CITY[city] && city !== ROME ? this.buildCost(city) : null;
+        const problem = buildProblem({
+            city, houses: this.houses, seat, buildable: this.buildableCities(seat), housesLeft: this.housesLeft(seat), affordable: Boolean(cost) && this.canPay(p, cost)
+        });
+        if (problem) return this.fail(problem);
         Object.entries(cost.goods).forEach(([g, n]) => { p.goods[g] -= n; });
         p.money -= cost.money;
         this.houses[city].push(seat);

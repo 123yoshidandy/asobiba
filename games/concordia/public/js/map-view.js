@@ -57,6 +57,7 @@ export function renderMap(view, ui = {}) {
     const glowCities = new Set(ui.glowCities ?? []);
     const glowProvinces = new Set(ui.glowProvinces ?? []);
     const glowColonists = new Set(ui.glowColonists ?? []);
+    const pending = ui.pending ?? [];
     let s = `<svg viewBox="${VIEW.x} ${VIEW.y} ${VIEW.w} ${VIEW.h}" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg">`;
     s += STATIC;
 
@@ -122,7 +123,8 @@ export function renderMap(view, ui = {}) {
         const color = PLAYER_COLORS[view.players[col.owner].color];
         const glow = glowColonists.has(col.id);
         const sel = ui.selectedColonist === col.id;
-        s += `<g class="colonist ${col.kind}${glow ? ' glow' : ''}${sel ? ' selected' : ''}"${glow ? ` data-colonist="${col.id}"` : ''} data-col-id="${col.id}" transform="translate(${x.toFixed(1)},${y.toFixed(1)})">`;
+        const wait = pending.indexOf(col.id); // 置く途中の仮の植民者（押すと外す）
+        s += `<g class="colonist ${col.kind}${glow ? ' glow' : ''}${sel ? ' selected' : ''}${wait >= 0 ? ' pending' : ''}"${glow ? ` data-colonist="${col.id}"` : ''}${wait >= 0 ? ` data-pending="${wait}"` : ''} data-col-id="${col.id}" transform="translate(${x.toFixed(1)},${y.toFixed(1)})">`;
         s += `<circle r="8.5" class="col-bg"/>`;
         s += `<use href="#c-${col.kind}" x="-6.5" y="-6.5" width="13" height="13" fill="${color}"/>`;
         if (glow) s += '<circle r="15" class="hit" fill="transparent"/>';

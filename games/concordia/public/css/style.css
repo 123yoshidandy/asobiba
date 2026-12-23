@@ -593,3 +593,12 @@ dialog [tabindex="-1"]:focus { outline: none; }
 #screen-title :is(#resume, #resume-button, #continue):is(.primary, .btn-primary) { order: -1; box-sizing: border-box; flex: 0 0 auto; align-self: center; justify-self: center; grid-column: 1 / -1; width: 328px; max-width: 100%; min-height: 44px; }
 #screen-title :has(> :is(#resume, #resume-button, #continue):is(.primary, .btn-primary):not([hidden], .hidden)) > :is(#start, #start-button, #start-local, #start-cpu, #start-game-btn, #start-round) { flex: 1 1 auto; align-self: auto; justify-self: stretch; grid-column: auto; width: auto; }
 @media (max-height: 500px) { #screen-title :is(#resume, #resume-button, #continue):is(.primary, .btn-primary) { width: 200px; } }
+
+/* ほかの人の手（地図の左下。人ごとに1行） */
+.tickers { position: absolute; left: 6px; bottom: 5px; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; max-width: 62%; pointer-events: none; }
+.tickers .ticker { position: static; max-width: 100%; }
+.log-list li.since { border-bottom: 1px dashed var(--gold); }
+.colonist.pending { cursor: pointer; }
+.colonist.pending .col-bg { stroke: var(--gold); stroke-width: 2; stroke-dasharray: 3 2; fill-opacity: .7; }
+.finish-early small { display: block; font-size: 9px; font-weight: 500; }
+.brow small.lack { color: #f0a58a; }
