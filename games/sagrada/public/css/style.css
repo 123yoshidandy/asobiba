@@ -428,3 +428,6 @@ dialog .buttons { flex: none; display: flex; justify-content: center; gap: 12px;
 /* 結果の窓の3つのボタンは、狭い画面でも1段に収める */
 #result .buttons { gap: 8px; }
 #result .buttons .btn { flex: 1 1 0; min-width: 0; padding-left: 6px; padding-right: 6px; white-space: nowrap; }
+
+/* 狭い画面で、上の帯の「ラウンド 10/10」が2行に折り返さないようにする */
+@media (max-width: 440px) { .round { font-size: 14px; letter-spacing: 0; white-space: nowrap; } }
