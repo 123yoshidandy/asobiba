@@ -48,6 +48,7 @@ export default {
     // 利用者ごとの記録に使う結果：勝った席（同じ回数なら2人とも）
     result: (game) => (game.result ? { winners: game.result.winners } : null),
 
+    leaveEffect: 'forfeit', // 画面の確認・通知の文に使う：抜けた人の負け（投了にする）
     // 対戦中に部屋を出た人は負け（相手の勝ちで終わる）。切断は戻ってくるかもしれないので待つ
     onPlayerGone(ctx, { seat, reason }) {
         if (reason !== 'left' || ctx.game.isOver) return ctx.ignore();

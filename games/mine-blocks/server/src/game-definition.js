@@ -65,6 +65,7 @@ export default {
         ? { ranks: game.wins.map(wins => 1 + game.wins.filter(other => other > wins).length) }
         : null),
 
+    leaveEffect: 'stop', // 画面の確認・通知の文に使う：CPU は引き継がず、残った人だけで続ける
     // まだ解いている人が切断・退出したら、残りの人を確かめる（誰もいなければ勝者なしで問題を終える）
     onPlayerGone(ctx) {
         if (!endRoundIfNobodyLeft(ctx)) ctx.ignore();

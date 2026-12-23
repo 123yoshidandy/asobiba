@@ -53,6 +53,7 @@ export default {
         }
     },
 
+    leaveEffect: 'forfeit', // 画面の確認・通知の文に使う：抜けた人の負け
     // 対戦中に部屋を出たら相手の勝ち。切断は戻ってくるかもしれないので待つ
     onPlayerGone(ctx, { seat, reason }) {
         if (reason !== 'left') return ctx.ignore();

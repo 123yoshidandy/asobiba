@@ -136,3 +136,9 @@ describe('solo-race の部品', () => {
         expect(() => definition.settings.validate({ minutes: 7 }, definition.settings.defaults())).toThrow(GameError);
     });
 });
+
+describe('抜けた席の扱い', () => {
+    it('CPU は引き継がないので leaveEffect は stop', () => {
+        expect(definition.leaveEffect).toBe('stop');
+    });
+});
