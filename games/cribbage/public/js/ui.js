@@ -137,6 +137,8 @@ export default class UI {
         this.highlight = null;
         this.queue = [];
         this.couldAct = false;
+        clearTimeout(this.timer);
+        this.timer = null;
         this.display = null;
         this.boardTarget = null;
         this.view = this.controller.getView();
@@ -376,6 +378,7 @@ export default class UI {
             return;
         }
         const event = this.queue.shift();
+        this.timer = 'playing'; // 描いているあいだは、操作を受け付けない
         const delay = this.step(event);
         if (delay === null) return;
         const wait = delay;
@@ -431,7 +434,8 @@ export default class UI {
             this.render();
             const target = $('#center .crib-stack');
             fly(backHtml(), from, rectOf(target));
-            return STEP_MS.crib;
+            // 自分が選んでいる最中に相手が出したときは、間を置かない（タップが抜けないように）
+            return !mine && this.display.phase === 'crib' && !this.display.cribDone[you] ? 0 : STEP_MS.crib;
         }
         case 'cut':
             this.display = this.withState(event);
@@ -481,6 +485,7 @@ export default class UI {
             this.display = this.withState(event, { hand: [] });
             this.render();
             this.showResult(event);
+            this.timer = null;
             return null;
         default:
             return 0;
@@ -733,7 +738,7 @@ export default class UI {
         } else if (this.idle() && view.phase === 'play' && view.turn !== view.you) {
             html = label(`${escapeHtml(this.nameOf(view.turn))}の番`, 'muted');
         } else if (this.idle() && view.phase === 'show') {
-            html = label('数え終わるのを待っています', 'muted');
+            html = label(`${escapeHtml(this.nameOf(view.actors[0]))}が「次へ」を押すのを待っています`, 'muted');
         }
         $('#actions').innerHTML = html;
         this.markHint();

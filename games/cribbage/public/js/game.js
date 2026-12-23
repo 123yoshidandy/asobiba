@@ -140,6 +140,17 @@ export const KIND_TEXT = {
     fifteen: '15', 'thirty-one': '31', pair: 'ペア', trips: 'スリーカード', quad: 'フォーカード', run: 'ラン', flush: 'フラッシュ', nobs: 'ジャック'
 };
 
+// 数え合わせの内訳の文（記録に残す。点がなければ空）
+export function breakdownText(items) {
+    const kinds = ['fifteen', 'pair', 'run', 'flush', 'nobs'];
+    return kinds.map(kind => {
+        const found = items.filter(item => item.kind === kind);
+        if (found.length === 0) return '';
+        const points = found.reduce((sum, item) => sum + item.points, 0);
+        return `${KIND_TEXT[kind]}${found.length > 1 ? `が${found.length}組` : ''}で${points}点`;
+    }).filter(Boolean).join('・');
+}
+
 export default class Game {
     // players: [{ name, isCPU }]（2人）、options: { seed, target, cpuLevel }
     constructor(players, options = {}) {
@@ -383,7 +394,8 @@ export default class Game {
         this.show = { step, owner, kind: crib ? 'crib' : 'hand', cards, starter: this.starter, items: result.items, total: result.total };
         this.emit({ type: 'show', ...structuredClone(this.show) });
         const what = crib ? 'クリブ' : '手札';
-        this.log(`${this.players[owner].name}の${what}（${cards.map(cardText).join(' ')}）：${result.total}点`);
+        const detail = breakdownText(result.items);
+        this.log(`${this.players[owner].name}の${what}（${cards.map(cardText).join(' ')}）：${result.total}点${detail ? `（${detail}）` : ''}`);
         if (reached) this.endGame(owner);
     }
 
