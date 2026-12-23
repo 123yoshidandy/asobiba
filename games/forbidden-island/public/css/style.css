@@ -202,6 +202,8 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
     padding: 0; border: none; border-radius: 9px; background: #245f70; font-size: 14px; font-weight: 800; cursor: pointer;
     box-shadow: 0 3px 0 #0f3440;
 }
+.act.off:not(:disabled) { opacity: .35; box-shadow: none; }
+.tile.news-mark::after { content: ''; position: absolute; top: 2px; right: 2px; width: 8px; height: 8px; border-radius: 50%; background: #ff8a5c; box-shadow: 0 0 0 1.5px #3a1206; }
 .act:disabled { opacity: .35; cursor: default; box-shadow: none; }
 .act:not(:disabled):active { transform: translateY(2px); box-shadow: none; }
 .act.ready { background: var(--accent); color: #2c1d00; }
@@ -374,4 +376,5 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .feedback-link { color: inherit; }
 
 /* 終局のあと：操作の欄に「結果」と「もう一度」 */
-#end-bar { gap: 4px; }
+#end-bar, #hold-bar { gap: 4px; }
+#hold-bar[hidden] { display: none; }

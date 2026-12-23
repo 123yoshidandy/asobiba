@@ -10,7 +10,7 @@
 
 import Game, { ACTION_TYPES } from './game.js';
 import { createGameView } from './game-view.js';
-import { suggest, runCpuStep, isCpuTurn } from './cpu-player.js';
+import { suggest, runCpuStep, isCpuTurn, floodHold } from './cpu-player.js';
 import * as Motion from './motion/motion.js';
 import { createSaveSlot } from './safe-storage.js';
 import { STALL_MESSAGE, createStallGuard } from './cpu-levels.js';
@@ -43,7 +43,12 @@ export default class LocalGameController {
     }
 
     getView() {
-        return createGameView(this.game, this.humanSeat);
+        return { ...createGameView(this.game, this.humanSeat), hold: this.holding() };
+    }
+
+    // CPU の浸水の前で、土のう・ヘリを使うかの答えを待っているか
+    holding() {
+        return this.mode === 'team' && floodHold(this.game);
     }
 
     // 画面から動かせる席か
@@ -118,9 +123,11 @@ export default class LocalGameController {
     // CPU の番なら、駒の動きが終わってから間を置いて1手打たせる。例外が出ても必ず次を予約する
     scheduleCpu() {
         this.cancelCpu();
-        if (this.mode !== 'team' || !isCpuTurn(this.game)) return;
+        if (this.mode !== 'team' || !isCpuTurn(this.game) || this.holding()) return;
         if (this.stallGuard.stopped(this.game)) return;
         this.cpuWait = Motion.afterIdle(() => {
+            // シートを開いている間と、場所を選んでいる間は待つ
+            if (this.listeners.busy?.()) return this.scheduleCpu();
             const before = this.game.commands.length;
             try {
                 runCpuStep(this.game);

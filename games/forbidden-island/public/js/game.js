@@ -41,7 +41,8 @@ export const COMMAND_FIELDS = {
     swim: ['to'],
     heli: ['pawns', 'to'],
     liftoff: [],
-    sand: ['tile']
+    sand: ['tile'],
+    proceed: []                             // 土のう・ヘリを使わずに、CPU の浸水を進めさせる（盤は変えない）
 };
 export const ACTION_TYPES = ['move', 'fly', 'shore', 'give', 'capture', 'navigate'];
 export const SPECIAL_TYPES = ['heli', 'liftoff', 'sand'];
@@ -297,6 +298,7 @@ export default class Game {
             if (this.phase !== 'swim' || this.swimQueue[0] !== seat) return '今は泳ぐ番ではありません';
             return this.swimTargets(seat).includes(command.to) ? null : 'そこへは泳げません';
         }
+        if (type === 'proceed') return this.phase === 'flood' && this.floodPassed !== this.turnNo ? null : '今は進められません';
         if (seat !== this.current) return 'あなたの手番ではありません';
         if (type === 'draw') return this.phase === 'draw' ? null : '今はカードを引けません';
         if (type === 'flood') return this.phase === 'flood' ? null : '今は浸水に進めません';
@@ -374,6 +376,9 @@ export default class Game {
             case 'pass':
                 this.log(`${name}：アクションを終えた`);
                 this.phase = 'draw';
+                return;
+            case 'proceed':
+                this.floodPassed = this.turnNo;
                 return;
             case 'draw': return this.drawTreasure();
             case 'flood': return this.floodStep();
