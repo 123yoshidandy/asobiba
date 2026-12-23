@@ -1080,6 +1080,17 @@ button.res-card {
     height: 11px;
 }
 
+/* 押せない理由（必要な資源の行の場所に出す） */
+.actions button .cost.reason {
+    font-size: 0.68rem;
+    line-height: 11px;
+}
+
+#dev-deck-count.drawn {
+    font-weight: 800;
+    color: var(--ink);
+}
+
 /* アシスト：足りない資源 */
 .actions button .cost .mini-icon.lack {
     opacity: 0.3;

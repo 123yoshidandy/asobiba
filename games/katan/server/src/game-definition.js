@@ -16,7 +16,7 @@ import { levelSettings } from 'netplay-kit/server/level-settings.js';
 
 // 端末から送れる操作（proxy はサーバーだけが使う）
 const PLAYER_COMMANDS = [
-    'build', 'roll', 'moveRobber', 'discard', 'buyDevCard', 'playDev',
+    'build', 'roll', 'moveRobber', 'discard', 'buyDevCard', 'playDev', 'cancelDev',
     'bankTrade', 'offerTrade', 'respondTrade', 'cancelTrade', 'endTurn'
 ];
 

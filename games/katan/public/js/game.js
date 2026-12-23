@@ -79,6 +79,9 @@ export function parseCards(value) {
     return cards;
 }
 
+// 持ちかけた人のほかの全員が、交渉を断ったか
+export const allRejected = (trade, players) => players.every(p => p.id === trade.from || trade.responses[p.id] === 'reject');
+
 export default class Game {
     // players: [{ name, isCPU }]
     constructor(players, { seed = createSeed(), mode = 'classic', rules = RULES_VERSION } = {}) {
@@ -136,6 +139,7 @@ export default class Game {
         this.rolls = this.players.map(() => null);       // この巡に振った目 [d1, d2]
         this.queues = this.players.map(() => []);        // 先に片付ける処理 { type: 'discard', count } / { type: 'robber' } / { type: 'roadBuilding', remaining }
         this.devPlayedBy = this.players.map(() => false); // この巡に発展カードを使ったか
+        this.devUndo = this.players.map(() => null);     // 使った騎士・街道建設を、取りやめるための控え
 
         this.commands = [];
         this.logs = [];                // { text, secret?: { seats, text } }
@@ -222,6 +226,8 @@ export default class Game {
                 if (command.card === 'monopoly') recorded.resource = command.resource;
                 return this.record(player.id, recorded, () => this.playDev(player, recorded));
             }
+            case 'cancelDev':
+                return this.record(player.id, { type }, () => this.cancelDev(player));
             case 'bankTrade':
                 return this.record(player.id, { type, give: command.give, get: command.get }, () => this.bankTrade(player, command.give, command.get));
             case 'offerTrade':
@@ -631,6 +637,9 @@ export default class Game {
             return this.reject(player.devCards.some(c => c.type === card) ? `買った${this.mode === 'realtime' ? '巡' : '手番'}には使えません` : 'そのカードを持っていません');
         }
 
+        // 取りやめで元に戻すための、使う前の状態
+        const before = { devPlayed: this.devPlayed, devPlayedBy: this.devPlayedBy[player.id], largestArmy: this.largestArmy };
+
         if (card === 'yearOfPlenty') {
             if (!Array.isArray(resources) || resources.length !== 2 || !resources.every(r => RESOURCES.includes(r))) {
                 return this.reject('もらう資源を2つ選んでください');
@@ -670,9 +679,45 @@ export default class Game {
             this.log(`${player.name}が騎士を使いました`);
             this.updateLargestArmy(player);
         }
-        player.devCards.splice(index, 1);
+        const [used] = player.devCards.splice(index, 1);
         this.devPlayed = true;
         this.devPlayedBy[player.id] = true;
+        if (card === 'knight' || card === 'roadBuilding') {
+            const pending = this.pendingOf(player.id);
+            this.devUndo[player.id] = { ...before, card: used, index, pending, remaining: pending.remaining };
+        }
+        return true;
+    }
+
+    // 騎士は盗賊を動かす前、街道建設は1本目の道を置く前だけ取りやめられる（乱数も、隠れた情報も出ていない）
+    // 片付ける処理が、使ったときのものそのままかで見分ける（7 の盗賊や、次の巡の処理は別のもの）
+    canCancelDev(playerId) {
+        const undo = this.devUndo[playerId];
+        if (!undo || this.phase !== 'play') return false;
+        if (this.mode !== 'realtime' && playerId !== this.currentPlayerIndex) return false;
+        const pending = this.pendingOf(playerId);
+        return pending === undo.pending && pending.remaining === undo.remaining;
+    }
+
+    cancelDev(player) {
+        if (!this.canCancelDev(player.id)) return this.reject('もう取りやめられません');
+        const undo = this.devUndo[player.id];
+        const { type } = undo.card;
+        this.devUndo[player.id] = null;
+        this.clearPending(player.id);
+        player.devCards.splice(undo.index, 0, undo.card);
+        this.devPlayed = undo.devPlayed;
+        this.devPlayedBy[player.id] = undo.devPlayedBy;
+        this.emit('cancelDev', { player: player.id, card: type });
+        this.log(`${player.name}が${DEV_NAMES[type]}を使うのを取りやめました`);
+        if (type !== 'knight') return true;
+        player.knights--;
+        if (this.largestArmy === player.id && undo.largestArmy !== player.id) {
+            this.emit('award', { award: 'largestArmy', from: player.id, to: undo.largestArmy });
+            this.largestArmy = undo.largestArmy;
+            // リアルタイムモードでは、その間にほかの人の騎士が増えていることがある
+            this.players.filter(p => p !== player).forEach(p => this.updateLargestArmy(p));
+        }
         return true;
     }
 
@@ -709,7 +754,8 @@ export default class Game {
     offerTrade(player, giveValue, getValue) {
         const blocked = this.blockedFor(player);
         if (blocked) return this.reject(blocked);
-        if (this.trade && this.trade.from !== player.id) return this.reject('ほかの人の交渉が終わるのを待ってください');
+        // 全員が断った交渉は、ほかの人が次の交渉で上書きできる
+        if (this.trade && this.trade.from !== player.id && !allRejected(this.trade, this.players)) return this.reject('ほかの人の交渉が終わるのを待ってください');
         if (!this.rolled) return this.reject('先にサイコロを振ってください');
         const give = parseCards(giveValue);
         const get = parseCards(getValue);
