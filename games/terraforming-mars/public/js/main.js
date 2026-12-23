@@ -351,8 +351,8 @@ function render() {
 
 function renderStatus() {
     const d = view.decision;
-    const phase = { setup: '準備', research: '研究', action: '行動', final: '最後の緑地', end: '終了', production: '生産' }[view.phase] ?? '';
-    $('status').innerHTML = `<b>${view.generation}世代・${phase}</b><small>${d ? (d.seat === view.seat ? `あなたの番${d.kind === 'action' ? ` ${d.done + 1}/2` : ''}` : `${esc(nameOf(d.seat))}の番`) : ''}</small>`;
+    const phase = { setup: '準備', research: '研究', action: '行動', final: '緑地化', end: '終了', production: '生産' }[view.phase] ?? '';
+    $('status').innerHTML = `<b>${view.generation}世代 ${phase}</b><small>${d ? (d.seat === view.seat ? `あなたの番${d.kind === 'action' ? ` ${d.done + 1}/2` : ''}` : `${esc(nameOf(d.seat))}の番`) : ''}</small>`;
 }
 
 function renderParams() {
