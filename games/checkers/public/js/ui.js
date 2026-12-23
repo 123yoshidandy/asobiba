@@ -10,6 +10,9 @@
 import { SIZE, SIZES, WHITE, colorOf, squareName, samePath, pathName } from './rules.js';
 import { createSeed } from './random.js';
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
+import Game from './game.js';
+import { createGameView } from './game-view.js';
+import { createReview, replayViews, paintReviewButtons, reviewStepOf, reviewLabel } from './review-kit.js';
 import { normalizeLevel } from './cpu-player.js';
 import { symbolsSvg, pieceSvg, COLOR_NAME, PIECE_NAME } from './art.js';
 import { pic } from './help-pictures.js';
@@ -76,6 +79,7 @@ class UI {
         this.sel = null;        // 選んでいる手の途中（元のマスから、ここまで押した着地点の並び）
         this.view = null;
         this.lastSeq = 0;
+        this.review = createReview({ fields: ['board', 'current', 'lastMove', 'ply', 'counts'] });
         this.anim = null;       // 動かした駒の演出 { path, captured, promote }
         this.resultTimer = null;
         this.resultShown = false;
@@ -176,6 +180,7 @@ class UI {
         document.querySelectorAll('dialog[open]').forEach(d => d.close());
         this.controller = controller;
         this.view = null;
+        this.review.reset();
         this.anim = null;
         this.resultShown = false;
         $('#screen-title').hidden = true;
@@ -195,6 +200,7 @@ class UI {
     }
 
     stopGame() {
+        this.review.reset();
         this.controller?.stop();
         this.controller = null;
         this.hintPath = null;
@@ -205,6 +211,10 @@ class UI {
     }
 
     bindStatic() {
+        $('#screen-game').addEventListener('click', (event) => {
+            const delta = reviewStepOf(event);
+            if (delta) this.stepReview(delta);
+        });
         const pick = (selector, key, parse = (v) => v) => $(selector).addEventListener('click', (event) => {
             const button = event.target.closest('button[data-value]');
             if (!button) return;
@@ -392,6 +402,7 @@ class UI {
             <p>タイトル画面の<b>出だしランダム</b>（オンラインはロビーの「出だし」）で、最初の配置から数手（8×8 は4手、10×10 は6手）を無作為に進めた局面から始めます。大会の「3手くじ」と同じ考え方で、駒の数は同じ、赤の番から始まり、すぐに取れる駒はありません。</p>
             <h3>操作</h3>
             <p>動かせる駒が光ります。駒を押すと行き先が光るので、行き先を押すと動きます。連続ジャンプは、着く先を順に押します。もう一度同じ駒を押すと、選びなおせます。右上の矢印で1手戻せます（待った。CPU 戦では、あなたの手とそのあとの CPU の手を戻します）。白で遊ぶときは、盤が回り、自分の駒が手前になります。</p>
+            <p>終局のあとは、対局者の欄の両側の ‹ ›で、手順を1手ずつ見返せます（オンラインで途中からつないだときは、つないだ所から）。</p>
             <h3>CPU の強さ</h3>
             <p>やさしい・ふつう・つよいの3つ。強いほど先の手まで読みます。ふつうは、ときどき見落とします。電球のボタンで、おすすめの手を見られます。</p>`;
     }
@@ -403,6 +414,7 @@ class UI {
         const view = this.controller.getView();
         const prev = this.view;
         this.view = view;
+        this.review.record(view);
         // 手番が移った・動かせる手が変わったときは、選びかけの手を捨てる
         if (!this.myTurn() || (this.sel && !this.candidates().length)) this.sel = null;
         this.playEvents(view, prev);
@@ -422,6 +434,23 @@ class UI {
                 this.showResult();
             }, RESULT_DELAY_MS);
         }
+        // 終局のあとの見返し
+        const review = this.review.status(view, !this.controller.isOnline);
+        paintReviewButtons($('#screen-game'), review);
+        if (review?.reviewing) $('#rule-badge').textContent = reviewLabel(review);
+    }
+
+    // delta 手進む（負なら戻る）。盤などの表示だけを変え、音や演出は出し直さない
+    stepReview(delta) {
+        const controller = this.controller;
+        if (!controller || !this.view?.over) return;
+        this.review.step(delta, controller.isOnline ? null : () => replayViews(Game, controller.game.persist(), game => createGameView(game, null)));
+        // 見返し始めたら、結果の窓はあとから出さない
+        this.resultTimer?.();
+        this.resultTimer = null;
+        this.resultShown = true;
+        this.hintPath = null;
+        this.render();
     }
 
     // 席の呼び名（CPU 戦は「あなた」「CPU」、2人で遊ぶときは「赤」「白」）
@@ -430,6 +459,7 @@ class UI {
     }
 
     renderPlayers(view) {
+        view = this.review.apply(view);   // 見返しの間は、過去の局面
         const redSeat = view.redSeat ?? 0;
         // 名前は CPU 戦（あなた／CPU）とオンライン対戦のときに出す。同じ端末で2人で遊ぶときは駒の色で分かる
         const named = view.players.some(p => p.isCPU) || Boolean(this.controller?.isOnline);
@@ -453,6 +483,7 @@ class UI {
     }
 
     renderBoard(view) {
+        view = this.review.apply(view);   // 見返しの間は、過去の局面
         const mine = this.myTurn();
         const sel = this.sel;
         const candidates = this.candidates();
