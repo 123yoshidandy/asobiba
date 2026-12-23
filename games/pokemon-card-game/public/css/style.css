@@ -1637,6 +1637,7 @@ dialog button:focus { outline: none; }
 /* オンラインで接続が切れているプレイヤー */
 .info-vstar { margin-left: 6px; padding: 0 5px; border-radius: 6px; background: #b8860b; color: #fff; font-size: 10px; font-weight: 700; }
 .tag-vstar { background: #b8860b; color: #fff; }
+.info-lost { margin-left: 6px; padding: 0 5px; border: 1px solid var(--line); border-radius: 6px; background: none; color: var(--ink-dim); font-size: 10px; font-weight: 700; cursor: pointer; }
 .info-offline { margin-left: 6px; padding: 0 5px; border-radius: 6px; background: #8a3b32; color: #fff; font-size: 10px; font-weight: 700; }
 
 /* ===== 両側の列の、手札の数と山札・トラッシュの山 ===== */

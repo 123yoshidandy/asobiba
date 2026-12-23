@@ -186,7 +186,7 @@ export function pokemonTile(pokemon, { active = false } = {}) {
         <div class="mon-art">${pokemonPicture(card)}${movesHtml(card)}</div>
         <div class="mon-energies">${energies}</div>
         ${effectTexts(pokemon).length ? `<span class="mon-effect" title="${escape(effectTexts(pokemon).join('・'))}">!</span>` : ''}
-        ${[pokemon.tool, pokemon.tool2].filter(Boolean).map((tool, index) => `<span class="mon-tool ${index ? 'mon-tool-2' : ''}" title="${escape(getCard(tool).name)}"><svg viewBox="0 0 24 24" fill="currentColor">${TRAINER_ICONS.tool}</svg></span>`).join('')}
+        ${(pokemon.tools ?? [pokemon.tool, pokemon.tool2].filter(Boolean)).slice(0, 2).map((tool, index) => `<span class="mon-tool ${index ? 'mon-tool-2' : ''}" title="${escape(getCard(tool).name)}"><svg viewBox="0 0 24 24" fill="currentColor">${TRAINER_ICONS.tool}</svg></span>`).join('')}
         ${conditions ? `<div class="mon-conds">${conditions}</div>` : ''}
     </div>`;
 }
@@ -231,7 +231,8 @@ export function cardDetail(id, pokemon = null) {
         });
         if (pokemon) {
             const extras = [];
-            [pokemon.tool, pokemon.tool2].filter(Boolean).forEach(tool => extras.push(`どうぐ ${escape(getCard(tool).name)}（${cardText(getCard(tool).text)}）`));
+            if (pokemon.gainedAbility) extras.push(`ワザ「${escape(pokemon.gainedAbility)}」で、特性を持っている`);
+            (pokemon.tools ?? []).forEach(tool => extras.push(`どうぐ ${escape(getCard(tool).name)}（${cardText(getCard(tool).text)}）`));
             if (pokemon.cards.length > 1) extras.push(`進化元 ${pokemon.cards.slice(0, -1).map(c => escape(getCard(c).name)).join(' → ')}`);
             if (extras.length) parts.push(`<div class="detail-extra">${extras.map(e => `<div>${e}</div>`).join('')}</div>`);
         }

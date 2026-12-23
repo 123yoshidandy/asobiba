@@ -229,7 +229,7 @@ function attackSignature(game, me) {
     const effects = p => p.effects.filter(effect => effect.untilTurn >= game.turn).map(effect => effect.kind).join(',');
     return [pokemonKey(player.active), pokemonKey(other.active), other.bench.map(pokemonKey).join('|'), player.bench.length,
         effects(player), effects(other), game.stadium?.inst.id ?? '', game.turnState.energyAttached,
-        other.prizes.length, player.discard.length, other.discard.length, player.vstarUsed ? 1 : 0].join('/');
+        other.prizes.length, player.discard.length, other.discard.length, player.lostZone.length, other.lostZone.length, player.vstarUsed ? 1 : 0].join('/');
 }
 
 // 何もしないときの締めくくり（同じ番で、ワザに関わる状態が同じなら、前に求めたものを使う）
@@ -909,12 +909,13 @@ function answerPrompt(game, prompt) {
             // ルールを持たない、にげやすく HP の高いポケモンを前に出す。ワザをデッキのエネルギーで払えないポケモン（ベンチにいてこそ役に立つもの）は後ろに
             return indices(prompt.cards, inst => {
                 const card = game.cardOf(inst);
+                if (card.kind !== 'pokemon') return -5000; // カビゴンドールは、ほかに出せるものがないときだけバトル場へ
                 return card.hp - card.retreat * 20 - (hasRule(card) ? 1000 : 0) - (canPayWithDeck(game, player, card) ? 0 : 500);
             }, 1);
         case 'setup-bench':
         case 'bench-basic':
             // 進化先がデッキにあるポケモンを先に、とられるサイドの多い ex は後に（needValue と同じ考え）
-            return indices(prompt.cards, inst => needValue(game, player, game.cardOf(inst)) - (hasRule(game.cardOf(inst)) ? 30 : 0), prompt.max);
+            return indices(prompt.cards, inst => (game.cardOf(inst).kind !== 'pokemon' ? 0 : needValue(game, player, game.cardOf(inst)) - (hasRule(game.cardOf(inst)) ? 30 : 0)), prompt.max);
         case 'energy-retrieval':
             return indices(prompt.cards, cardScore, prompt.max);
         case 'search-energy':

@@ -56,12 +56,8 @@ function hit(game, attackerPlayer, target, amount, { knockout = false } = {}) {
 const types = type => find(card => card.kind === 'pokemon' && card.stage === 0 && card.type === type && !card.rule && card.hp >= 100).id;
 
 describe('エクストラ：効果のあるトレーナーズの数', () => {
-    it('動かないのは、ロストゾーン・トラッシュからの起動効果・どうぐが特性を与えるもの・ワザのデータがないものだけ', () => {
-        const unsupported = CATALOG.filter(card => card.kind !== 'pokemon' && !CARDS[card.id].supported).map(card => card.name).sort();
-        expect(unsupported).toEqual([
-            'アクロマの実験', 'カビゴンドール', 'ザクロ', 'ミラージュゲート', 'メリッサ', 'ロストシティ', 'ロストスイーパー',
-            'いちげきの巻物 牙竜の巻', 'いちげきの巻物 貫通の巻', '森の封印石', '空の封印石'
-        ].sort());
+    it('すべて動く', () => {
+        expect(CATALOG.filter(card => card.kind !== 'pokemon' && !CARDS[card.id].supported)).toEqual([]);
     });
     it('特殊エネルギーは、すべて動く', () => {
         expect(CATALOG.filter(card => card.kind === 'energy' && !CARDS[card.id].supported)).toEqual([]);

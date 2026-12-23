@@ -23,6 +23,10 @@
     canUse: (game, player) => true,         // スタジアムの「自分の番に1回使える」効果
     use: (game, player) => { ... },
     cpuWants: (game, player) => true,       // CPU が今使いたいか。書かなければ CPU は使わない
+    fromDiscard: { label(card), canUse(game, player, inst), use(game, player, inst), cpuWants(game, player, inst) },
+                                            // このカードがトラッシュにあるときに使える効果（ザクロ）。特性にも書ける（ふっかつのほのお）
+    grantsAbility: { type: 'activated', name, vstarPower, canHold(card), canUse, use },  // どうぐ：つけているポケモンが使える特性（封印石）
+    setupAsPokemon: true,                   // 対戦準備でだけ、asPokemon の形でウラにして出せる（カビゴンドール）
     cpuWantsUse: (game, player) => true,    // スタジアムの canUse / use を、CPU が今使いたいか。書かなければ CPU は使わない
     afterPlay: (game, player, inst) => { player.hand.push(inst); }  // 使ったグッズ・サポートの行き先（書かなければトラッシュ）
 }
@@ -95,6 +99,8 @@ CPU がつけ先を選ぶときの目安は `cpuTarget: (game, player, pokemon) 
 | blockPlayPokemon | player, card | 理由の文字列 | 手札からポケモンを出せない（たねポケモンをベンチに出す・進化させる・ふしぎなアメ） |
 | blockEvolve | player, target, card | 理由の文字列 | そのポケモンを進化させられない |
 | blockReturnToHand | pokemon | true | 効果で手札にもどらない（game.returnToHand が見る） |
+| lostOnKnockout | pokemon | true | きぜつしたポケモンのカードを、トラッシュせずにロストゾーンに置く（ロストシティ） |
+| toolLimit | pokemon | 数 | そのポケモンにつけられるどうぐの数（ドンのふところ） |
 | allowFirstTurnAttack | player, pokemon, attack | true | 先攻の最初の番でもワザを使える |
 | preventFinalDamage | ctx, target, damage | true | 計算し終えたダメージを見て、受けないと決める |
 | beforeAttack | ctx | なし | ワザの効果の前。ctx を変えてよい（ctx.ignoreEffects を立てる、など） |
@@ -128,6 +134,8 @@ suppressAbility は特性にも書ける（ほかのポケモンの特性をな�
 ## ゲームの道具（game のメソッド）
 
 - 場：`inPlay(player)` `ownerOf(pokemon)` `opponentOf(player)` `topCard(pokemon)` `cardOf(inst)` `cardName(inst)` `maxHp(pokemon)` `retreatCost(pokemon)` `energyUnits(pokemon)` `prizesTaken(player)`
+- ロストゾーン：`player.lostZone` `moveToLostZone(player, from, insts)` `lostFromDeck(player, count)` `removeEnergy(pokemon, inst, 'lost')`（もどらない。おたがいに見える）
+- どうぐ：つけているどうぐは `toolsOf(pokemon)`（`pokemon.tool` は1枚目だけ）
 - 引く・探す：`draw(player, n)` `searchDeck({ player, filter(card), max, title, purpose, onSelected(insts) })`（最後に山札を切る）`benchFromDeck(player, filter, max, purpose)` `addToHand(player, insts, { reveal })` `shuffleDeck(player)` `millDeck(player, n)`
 - 手札：`discardHand(player)` `shuffleHandIntoDeck(player)` `putHandOnDeckBottom(player)` `discardRandomFromHand(player, n)` `revealHand(owner, viewer)`
 - ポケモン：`switchActive(player, benchPokemon)` `promptSwitchOwnActive(player, purpose, { optional })` `evolveInto(player, pokemon, inst)` `evolveFromOutside(player, pokemon, inst)` `returnToHand(player, pokemon)` `removeFromPlay(player, pokemon)`（トラッシュへ） `createPokemon(inst)`（ベンチに置くときは `player.bench.push(...)`。ベンチは `game.benchLimit(player)` 匹まで）
