@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { gameConfig, resolveFile, startChrome, settle, call } from './layout-check.mjs';
 import { findSave, buildSave, titleSizes } from './end-check-rules.mjs';
 import { LEVELS, RESUME, FINAL, RESULT, NEXT_TEXT, STORAGE_EXPR, simulate, prepare, visibleExpr, clickExpr } from './end-check.mjs';
-import { RATIOS, parseShotArgs, chooseStop, overlapPairs, overlapTexts, describeProblems, formatShots } from './play-shots-rules.mjs';
+import { RATIOS, parseShotArgs, chooseStop, overlapPairs, overlapTexts, barOutside, cutTexts, describeProblems, formatShots } from './play-shots-rules.mjs';
 import { listGames, publicDirOf } from './lib/games.mjs';
 import { startStaticServer } from './lib/static-server.mjs';
 
@@ -67,7 +67,7 @@ function closeDialog() {
     return 'stuck';
 }
 
-// 横の幅、画面の外に出たボタン、重なる文字を測る。モーダルの窓が開いていれば、その中だけを見る
+// 横の幅、画面の外に出たボタン、重なる文字、上の帯と番の表示の文字の切れを測る。モーダルの窓が開いていれば、その中だけを見る
 function measureScreen({ width, height }) {
     const modal = [...document.querySelectorAll('dialog[open]')].filter((d) => d.matches(':modal')).at(-1);
     const scope = modal ?? document.body;
@@ -133,7 +133,58 @@ function measureScreen({ width, height }) {
         }
     }
     window.__shotTexts = elements;
-    return { scrollWidth: document.documentElement.scrollWidth, buttons, rects };
+
+    // 上の帯と番の表示：帯の文字の矩形（切り取る前）と、文字を切り取る要素を集める
+    const BARS = 'header, .bar, .topbar, #topbar';
+    const STATUS = '#status, .status, .turn-info, #turn-info, .turn-label';
+    const roots = [...scope.querySelectorAll(`${BARS}, ${STATUS}`)];
+    // 名前の欄は、わざと縮むので見ない。読み上げ用の小さい要素も除く
+    const skip = (el) => {
+        for (let n = el; n && n !== scope; n = n.parentElement) {
+            if (/(^|[-_ ])(name|nm)($|[-_ ])/i.test(`${n.id} ${n.getAttribute('class') ?? ''}`)) return true;
+            const r = n.getBoundingClientRect();
+            if (getComputedStyle(n).position === 'absolute' && (r.width <= 1 || r.height <= 1)) return true;
+        }
+        return false;
+    };
+    const label = (el) => (el.id ? `#${el.id}` : el.classList.length ? `.${el.classList[0]}` : el.tagName.toLowerCase());
+    const long = (text) => text.trim().replace(/\s+/g, ' ').slice(0, 20);
+    const textRects = (el) => {
+        const list = [];
+        const inside = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+        for (let node = inside.nextNode(); node; node = inside.nextNode()) {
+            const parent = node.parentElement;
+            if (!node.textContent.trim() || parent.closest('svg') || !visible(parent) || skip(parent)) continue;
+            const range = document.createRange();
+            range.selectNodeContents(node);
+            for (const r of range.getClientRects()) if (r.width > 0 && r.height > 0) list.push({ node, parent, r });
+        }
+        return list;
+    };
+    const barTexts = [];
+    for (const bar of scope.querySelectorAll(BARS)) {
+        const frame = bar.parentElement.getBoundingClientRect();
+        for (const { node, parent, r } of textRects(bar)) {
+            if (!inScroller(parent, 'y')) barTexts.push({ label: label(bar), text: long(node.textContent), top: r.top, bottom: r.bottom, frameTop: frame.top, frameBottom: frame.bottom });
+        }
+    }
+    const boxes = [];
+    for (const el of new Set(roots.flatMap((root) => [root, ...root.querySelectorAll('*')]))) {
+        if (el.closest('svg') || !visible(el) || skip(el) || el.clientWidth <= 1) continue;
+        const inner = textRects(el);
+        if (inner.length === 0) continue;
+        const style = getComputedStyle(el);
+        const path = [];
+        for (let n = el; n; n = n.parentElement) path.push(idOf(n));
+        boxes.push({
+            el: idOf(el), path, label: label(el), text: long(el.textContent),
+            clips: ['hidden', 'clip'].includes(style.overflowX),
+            scrollWidth: el.scrollWidth, clientWidth: el.clientWidth,
+            centered: style.justifyContent === 'center',
+            left: el.getBoundingClientRect().left, textLeft: Math.min(...inner.map((t) => t.r.left))
+        });
+    }
+    return { scrollWidth: document.documentElement.scrollWidth, buttons, rects, barTexts, boxes };
 }
 
 // 重なりの候補（overlapPairs の返り値）のうち、両方の文字が見えているものだけを true にする
@@ -203,7 +254,9 @@ async function shootGame(chrome, baseUrl, game, out) {
     const takeErrors = () => [...new Set(errors.splice(0))];
     const shoot = async (scene, name, note) => {
         await evaluate(call(settle, 3000));
-        const { rects, ...measured } = await evaluate(call(measureScreen, size));
+        const { rects, barTexts, boxes, ...measured } = await evaluate(call(measureScreen, size));
+        measured.outside = barOutside(barTexts);
+        measured.cut = cutTexts(boxes);
         const pairs = overlapPairs(rects);
         const shown = pairs.length > 0 ? await evaluate(call(visiblePairs, pairs, size)) : [];
         measured.texts = overlapTexts(rects, pairs.filter((_, i) => shown[i]));
