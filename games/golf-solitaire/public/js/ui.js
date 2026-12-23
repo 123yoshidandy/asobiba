@@ -516,6 +516,8 @@ export default class UI {
             s.elapsed = this.elapsedNow();
             this.timerSince = performance.now();
         }
+        // 終えた今日の問題のやり直しは、ふつうのゲームの保存と終えた記録を残すため保存しない
+        if (s.recorded && s.mode === 'daily') return;
         const entry = { seed: s.seed, commands: this.game.commands, elapsed: Math.round(s.elapsed), hints: s.hints, ...(s.recorded && { recorded: true }), ...(s.moved && { moved: true }) };
         if (s.mode === 'daily') save('daily', withDailyEntry(load('daily'), s.dailyKey, s.wrap, entry));
         else save('save', { ...entry, mode: s.mode, wrap: s.wrap, solvable: s.solvable, ...(s.mode === 'round' ? { roundSeed: s.roundSeed, hole: s.hole, scores: s.scores } : {}) });
@@ -591,7 +593,7 @@ export default class UI {
         if (s.done) {
             if (s.mode === 'round') return;
             // 上がったあとのやり直しは、記録に入れない新しい回として始める
-            this.begin({ ...s, mode: 'free', elapsed: 0, hints: 0, recorded: true }, [], true);
+            this.begin({ ...s, elapsed: 0, hints: 0, recorded: true }, [], true);
             return;
         }
         // 結果が付く前のやり直しは、同じ1回の続き（手を動かしていれば、やめたときに負けに数える）
@@ -715,8 +717,9 @@ export default class UI {
         const ms = Math.round(s.elapsed);
         const info = { mode: s.mode, left, ms, hints: s.hints, best: {}, cleared };
         // 結果が付いたあとのやり直しは、記録に入れない
-        if (s.recorded) save('save', null);
-        else if (s.mode === 'daily') {
+        if (s.recorded) {
+            if (s.mode !== 'daily') save('save', null);
+        } else if (s.mode === 'daily') {
             recordDaily(this.stats, s.dailyKey, { left, ms });
             save('daily', withDailyEntry(load('daily'), s.dailyKey, s.wrap, { seed: s.seed, done: { left, ms, hints: s.hints } }));
             recordResult({ game: GAME, id: dailyResultId(s.dailyKey, s.wrap), outcome: cleared ? 'win' : 'loss' });

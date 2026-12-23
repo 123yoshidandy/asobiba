@@ -113,6 +113,32 @@ export function testSoloRestart({ UI, normalizeStats, settings = {}, row, finish
             expect(count(reopened)).toEqual({ played: 1, won: 0 });
         });
 
+        // 今日の問題があるゲームだけ
+        it.skipIf(!UI.prototype.startDaily)('上がった今日の問題の「最初から」は、ふつうのゲームの保存と成績を変えない', async () => {
+            const ui = open();
+            // 解ける配置を探すのは省く
+            ui.pickSeed = async seed => seed;
+            ui.pickSolvable = async seed => seed;
+            await start(ui);
+            move(ui);
+            ui.persist();
+            const read = suffix => JSON.stringify([...store].filter(([key]) => key.endsWith(suffix)));
+            const saved = read('.save');
+            await ui.startDaily();
+            move(ui);
+            finish(ui);
+            const stats = read('.stats');
+            const daily = read('.daily');
+            ui.restart();
+            move(ui);
+            ui.persist();
+            expect(read('.save')).toBe(saved);
+            finish(ui);
+            expect(read('.save')).toBe(saved);
+            expect(read('.stats')).toBe(stats);
+            expect(read('.daily')).toBe(daily);
+        });
+
         it('手を動かさずにやめた回は、数えない', async () => {
             const ui = open();
             await start(ui);
