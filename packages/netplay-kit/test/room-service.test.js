@@ -1065,3 +1065,134 @@ describe('開始に必要な人間の数（minHumans）', () => {
         expect(a.last('state').view).toBeTruthy();
     });
 });
+
+// console.log を黙らせて、body を流す
+const quietly = async (body) => {
+    const original = console.log;
+    console.log = () => {};
+    try {
+        await body();
+    } finally {
+        console.log = original;
+    }
+};
+
+describe('切断の片付けを諦めた席も、あとで拾う（#192）', () => {
+    it('保存が続けてぶつかって諦めたら接続の記録を残し、410 のあとの片付けで席を「切断中」にする', async () => {
+        const store = new MemoryStore();
+        const gone = new Set();
+        const inbox = [];
+        let n = 0;
+        const svc = new RoomService({
+            loadGame: () => turnGame, defaultGame: 'turn', store,
+            send: async (id, message) => {
+                if (gone.has(id)) throw Object.assign(new Error('gone'), { name: 'GoneException' });
+                inbox.push({ id, message });
+            },
+            createToken: () => `t${++n}`
+        });
+        await svc.handle('ca', { action: 'create', name: 'A' });
+        const code = inbox.find(e => e.message.type === 'joined').message.roomCode;
+        await svc.handle('cb', { action: 'join', roomCode: code, name: 'B' });
+        const putRoom = store.putRoom.bind(store);
+        store.putRoom = async () => { throw new ConflictError(); };
+        gone.add('cb');
+        await quietly(() => svc.disconnect('cb'));
+        store.putRoom = putRoom;
+        expect(await store.getConnection('cb')).toBeTruthy();
+
+        await svc.handle('ca', { action: 'setSettings', settings: {} });
+        await svc.handle('ca', { action: 'addCpu' }); // 部屋が変わって B へ送ると 410 になる
+        const seat = store.rooms.get(code).players.find(p => p.name === 'B');
+        expect(seat.connectionId).toBeNull();
+        expect(seat.disconnectedAt).toBeTruthy();
+        expect(await store.getConnection('cb')).toBeFalsy();
+    });
+
+    it('部屋を直せた切断は、接続の記録を消す', async () => {
+        const server = createTestServer(turnGame);
+        const [, b] = await server.createRoom(['A', 'B']);
+        await b.disconnect();
+        expect(await server.store.getConnection(b.id)).toBeFalsy();
+    });
+});
+
+describe('token つきの join で別の部屋へ移る（#191）', () => {
+    it('前の部屋に「接続中」の席を残さない', async () => {
+        const server = createTestServer(turnGame);
+        const [, b] = await server.createRoom(['B', 'X']);
+        const { roomCode: codeB, token } = b.last('joined');
+        await b.disconnect();
+
+        const x = server.connect();
+        await x.send('create', { name: 'X' });
+        const codeA = x.last('joined').roomCode;
+        await x.send('join', { roomCode: codeB, token });
+        expect(x.last('joined')).toMatchObject({ roomCode: codeB, seat: 1 });
+        expect(server.store.rooms.get(codeA).players).toEqual([]);
+        expect((await server.store.getConnection(x.id)).roomCode).toBe(codeB);
+    });
+});
+
+describe('参加を断るときは、今いる部屋を出ない（#199）', () => {
+    it('満員・開始済みの部屋への join は、前の部屋の席を残す', async () => {
+        const server = createTestServer(turnGame);
+        const full = await server.createRoom(['A', 'B']);
+        await full[0].send('start');
+        const x = server.connect();
+        await x.send('create', { name: 'X' });
+        const mine = x.last('joined').roomCode;
+        await x.send('join', { roomCode: full.code, name: 'X' });
+        expect(x.last('error').code).toBe('already_started');
+        expect(server.store.rooms.get(mine).players.map(p => p.connectionId)).toEqual([x.id]);
+
+        const crowded = createTestServer({ ...turnGame, maxPlayers: 2, maxSpectators: 0 });
+        const two = await crowded.createRoom(['A', 'B']);
+        const y = crowded.connect();
+        await y.send('create', { name: 'Y' });
+        const own = y.last('joined').roomCode;
+        await y.send('join', { roomCode: two.code, name: 'Y' });
+        expect(y.last('error').code).toBe('room_full');
+        expect(crowded.store.rooms.get(own).players).toHaveLength(1);
+        await y.send('join', { roomCode: two.code, name: 'Y', spectate: true });
+        expect(y.last('error').code).toBe('spectate_unavailable');
+        expect(crowded.store.rooms.get(own).players).toHaveLength(1);
+    });
+
+    it('予期しない例外のログには、操作でも部屋番号が入る', async () => {
+        const server = createTestServer({ ...turnGame, actions: { command: () => { throw new Error('bug'); } } });
+        const [a] = await server.createRoom(['A', 'B']);
+        await a.send('start');
+        const lines = [];
+        const original = console.log;
+        console.log = (line) => lines.push(JSON.parse(line));
+        try {
+            await a.send('command', { command: {} }).catch(() => {});
+        } finally {
+            console.log = original;
+        }
+        expect(lines.find(l => l.event === 'action_failed').room).toBe(a.last('joined').roomCode);
+    });
+});
+
+describe('抜けた席の扱いと、切断の猶予（#193）', () => {
+    it('lobby の leaveEffect は定義の宣言・onPlayerGone の有無で決まる', async () => {
+        const effect = async (game) => {
+            const [a] = await createTestServer(game).createRoom(['A']);
+            return a.last('lobby').leaveEffect;
+        };
+        expect(await effect({ ...turnGame, onPlayerGone: () => {} })).toBe('cpu');
+        expect(await effect({ ...turnGame, onPlayerGone: undefined })).toBe('stop');
+        expect(await effect({ ...turnGame, leaveEffect: 'forfeit' })).toBe('forfeit');
+    });
+
+    it('ロビーで切断していた席の猶予は、対戦を始めた時刻から数える', async () => {
+        const server = createTestServer(turnGame);
+        const [a, , c] = await server.createRoom(['A', 'B', 'C']);
+        await c.disconnect();
+        server.clock.now += 60_000;
+        await a.send('start');
+        expect(a.last('lobby').takeoverable).toEqual([]);
+        expect(a.last('lobby').players[2].disconnectedAt).toBe(server.clock.now);
+    });
+});
