@@ -287,3 +287,16 @@ describe('ビュー', () => {
         expect(createGameView(game, 2).legalBids).toEqual([]);
     });
 });
+
+describe('トリックの記録と、ぴったりの回数', () => {
+    it('過ぎたトリックを履歴に残し、当てた回数を数える', () => {
+        const game = new Game([{ name: 'A' }, { name: 'B' }, { name: 'C' }], { seed: 1 });
+        while (game.round === 1) {
+            const seat = game.turn;
+            game.applyCommand(seat, game.phase === 'bid' ? { type: 'bid', bid: game.legalBids(seat)[0] } : { type: 'play', card: game.legalFor(seat)[0] });
+        }
+        expect(game.logs.filter(line => line.startsWith('1回目：'))).toHaveLength(1);
+        const end = game.events.findLast(e => e.type === 'roundEnd');
+        expect(game.players.map(p => p.exact)).toEqual(end.added.map(n => (n > 0 ? 1 : 0)));
+    });
+});

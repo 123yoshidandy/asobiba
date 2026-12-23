@@ -61,12 +61,21 @@
             </div>
             <div id="table" class="table">
                 <div id="trick" class="trick"></div>
+                <div id="trick-who" class="trick-who" role="status" hidden></div>
+                <button type="button" id="open-log" class="log-button">履歴</button>
             </div>
             <div id="me" class="me"></div>
             <div id="hand" class="hand"></div>
             <div id="actions" class="actions"></div>
         </section>
     </main>
+
+    <!-- 履歴 -->
+    <dialog id="log-dialog" class="sheet">
+        <h2 tabindex="-1" autofocus>履歴</h2>
+        <ol id="log" class="log-list"></ol>
+        <div class="buttons"><button class="btn secondary close">閉じる</button></div>
+    </dialog>
 
     <!-- ラウンドの結果 -->
     <dialog id="round-result" class="sheet">

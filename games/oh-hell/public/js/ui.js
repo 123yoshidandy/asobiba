@@ -167,7 +167,7 @@ export default class UI {
         this.lastRound = null;
         clearTimeout(this.timer);
         this.timer = null;
-        ['#round-result', '#result'].forEach(id => { if ($(id).open) $(id).close(); });
+        ['#round-result', '#result', '#log-dialog'].forEach(id => { if ($(id).open) $(id).close(); });
     }
 
     // ---- 固定の部品 ----
@@ -200,6 +200,7 @@ export default class UI {
         $('#home').addEventListener('click', () => this.goHome());
         $('#open-help-title').addEventListener('click', () => $('#help').showModal());
         $('#open-help-game').addEventListener('click', () => $('#help').showModal());
+        $('#open-log').addEventListener('click', () => this.showLog());
         $('#next-round').addEventListener('click', () => {
             $('#round-result').close();
             this.paused = false;
@@ -525,7 +526,7 @@ export default class UI {
     renderTop() {
         const d = this.display;
         $('#round-info').innerHTML = d.phase === 'end' ? '結果'
-            : `${d.round}/${d.rounds}ラウンド<span class="dir">${d.handSize}枚・切り札<span class="trump-chip" title="切り札：${SUIT_NAMES[d.trump]}">${suitIcon(d.trump)}</span></span>`;
+            : `${d.round}/${d.rounds}ラウンド<span class="dir">切り札<span class="trump-chip" title="切り札：${SUIT_NAMES[d.trump]}">${suitIcon(d.trump)}</span>・宣言${d.players.reduce((sum, p) => sum + (p.bid ?? 0), 0)}/${d.handSize}枚</span>`;
     }
 
     // 宣言と、取ったトリックの数（宣言ぴったりは緑、超えたら赤）
@@ -555,6 +556,12 @@ export default class UI {
 
     renderTrick() {
         const d = this.display;
+        const who = $('#trick-who');
+        who.hidden = !d.winner;
+        if (d.winner) {
+            const seat = d.trick.find(t => t.card === d.winner).seat;
+            who.textContent = seat === this.view.you ? 'あなたが取った' : `${d.players[seat].name}が取った`;
+        }
         $('#trick').innerHTML = d.trick.map(t => `<div class="slot slot-${this.posOf(t.seat)}">${cardHtml(t.card, { cls: t.card === d.winner ? 'winning' : '' })}</div>`).join('');
     }
 
@@ -595,8 +602,9 @@ export default class UI {
         let html = '';
         if (this.canBid()) {
             const forbidden = view.forbidden;
-            const label = forbidden === null ? '宣言' : `${forbidden}は宣言できない`;
-            html = `<span class="act-label ${forbidden === null ? '' : 'muted'}">${label}</span>
+            const label = forbidden === null ? '<span class="act-label">宣言</span>'
+                : `<span class="act-label muted bid-note">合計は${view.handSize}にできない<br>${forbidden}は宣言不可</span>`;
+            html = `${label}
                 <button type="button" class="btn step" data-act="minus" aria-label="1つ減らす">−</button>
                 <b class="bid-value" aria-live="polite">${this.bidValue}</b>
                 <button type="button" class="btn step" data-act="plus" aria-label="1つ増やす">＋</button>
@@ -613,6 +621,13 @@ export default class UI {
     }
 
     // ---- ダイアログ ----
+
+    // 過ぎたトリックと宣言（ログは、全員に見せてよいことだけ）
+    showLog() {
+        $('#log').innerHTML = (this.view?.logs ?? []).map(line => `<li>${escapeHtml(line)}</li>`).join('');
+        $('#log-dialog').showModal();
+        $('#log').scrollTop = $('#log').scrollHeight;
+    }
 
     showRoundResult(event) {
         const players = this.view.players;
@@ -652,6 +667,7 @@ export default class UI {
         const order = [...players.keys()].sort((a, b) => scores[b] - scores[a] || a - b);
         $('#result-list').innerHTML = order.map(seat => `<li class="${winners.includes(seat) ? 'winner' : ''} ${seat === you ? 'mine' : ''}">
             <span class="r-name">${escapeHtml(players[seat].name)}</span>
+            ${players[seat].exact === undefined ? '' : `<span class="r-hand">ぴったり${players[seat].exact}/${this.view.rounds}</span>`}
             ${this.lastRound?.added !== undefined ? `<span class="r-plus">最後 +${this.lastRound.added[seat]}</span>` : ''}<b class="r-score">${scores[seat]}</b></li>`).join('');
         $('#result').showModal();
     }

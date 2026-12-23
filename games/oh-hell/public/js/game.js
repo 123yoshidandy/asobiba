@@ -95,6 +95,8 @@ export const normalizeOptions = (options = {}) => ({
     rounds: normalizeRounds(options.rounds)
 });
 
+const cardText = (card) => `${{ C: '♣', D: '♦', S: '♠', H: '♥' }[card[1]]}${card[0] === 'T' ? '10' : card[0]}`;
+
 export default class Game {
     // players: [{ name, isCPU }]、options: { seed, rounds }
     constructor(players, options = {}) {
@@ -104,7 +106,7 @@ export default class Game {
         this.sizes = roundSizes(players.length, this.options.rounds);
         this.players = players.map((p, id) => ({
             id, name: String(p.name ?? `プレイヤー${id + 1}`), isCPU: !!p.isCPU,
-            hand: [], bid: null, tricks: 0, score: 0
+            hand: [], bid: null, tricks: 0, score: 0, exact: 0
         }));
         this.round = 0;
         this.handSize = 0;
@@ -247,6 +249,8 @@ export default class Game {
     finishTrick() {
         const winner = trickWinner(this.trick, this.trump);
         this.players[winner].tricks++;
+        const cards = this.trick.map(t => `${this.players[t.seat].name} ${cardText(t.card)}`).join('、');
+        this.log(`${this.trickNo}回目：${cards} → ${this.players[winner].name}が取る`);
         this.emit({ type: 'trick', winner, cards: this.trick.map(t => ({ ...t })), trickNo: this.trickNo });
         this.trick = [];
         if (this.players[winner].hand.length > 0) {
@@ -262,7 +266,10 @@ export default class Game {
         const bids = this.players.map(p => p.bid);
         const tricks = this.players.map(p => p.tricks);
         const added = this.players.map((p, i) => roundPoints(bids[i], tricks[i]));
-        this.players.forEach((p, i) => { p.score += added[i]; });
+        this.players.forEach((p, i) => {
+            p.score += added[i];
+            if (bids[i] === tricks[i]) p.exact++;
+        });
         this.turn = null;
         this.emit({ type: 'roundEnd', round: this.round, bids, tricks, added, scores: this.players.map(p => p.score) });
         this.log(`第${this.round}ラウンドが終わりました`);
@@ -296,7 +303,7 @@ export default class Game {
             trick: this.trick.map(t => ({ ...t })),
             plays: this.plays.map(t => ({ ...t })),
             players: this.players.map(p => ({
-                id: p.id, name: p.name, isCPU: p.isCPU, count: p.hand.length, bid: p.bid, tricks: p.tricks, score: p.score
+                id: p.id, name: p.name, isCPU: p.isCPU, count: p.hand.length, bid: p.bid, tricks: p.tricks, score: p.score, exact: p.exact
             }))
         };
     }
