@@ -25,7 +25,9 @@ import {
     symbolsSvg, icon, tileShape, treasureShape, leaderShape, catastropheShape, monumentShape,
     tileSvg, leaderSvg, dynastySvg, treasureSvg, monumentSvg, SEAT_COLORS
 } from './art.js';
-import { pickSquare, chosenSquare, tapCell } from './choices.js';
+import {
+    pickSquare, chosenSquare, tapCell, treasureShare, decidingPlace, stakes, warSides, announceLines
+} from './choices.js';
 import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
 import { cpuLevelSetting } from './cpu-levels.js';
 
@@ -277,6 +279,7 @@ export default class UI {
             return s.picked.length ? { type: 'swap', tiles: s.picked.map(i => hand[i]) } : null;
         }
         if (s.kind === 'pass') return { type: 'pass' };
+        if (s.kind === 'withdraw') return { type: 'withdraw', color: s.color };
         if (this.target === null || !this.legalCells().has(this.target)) return null;
         if (s.kind === 'tile') return { type: 'tile', color: s.color, cell: this.target };
         if (s.kind === 'leader') return { type: 'leader', color: s.color, cell: this.target };
@@ -308,6 +311,7 @@ export default class UI {
             return { ok: true, text: lost.length ? `${broken}（${lost.join('・')}が退く）` : broken };
         }
         if (command.type === 'leader') return { ok: true, text: `${cellName(command.cell)}に置く` };
+        if (command.type === 'withdraw') return { ok: true, text: `${COLOR_INFO[command.color].leader}を手元に戻す` };
         return { ok: true, text: '' };
     }
 
@@ -408,7 +412,8 @@ export default class UI {
             this.sel = this.sel?.kind === 'pass' ? null : { kind: 'pass' };
             this.target = null;
         } else if (act === 'withdraw') {
-            this.send({ type: 'withdraw', color });
+            this.sel = this.sel?.kind === 'withdraw' ? { kind: 'leader', color } : { kind: 'withdraw', color };
+            this.target = null;
         } else if (act === 'confirm') {
             this.confirm();
             return;
@@ -430,7 +435,7 @@ export default class UI {
             return;
         }
         // 選ぶ・外す音（手札・指導者・災害・交換・パス）
-        if (['hand', 'leader', 'cat', 'swap', 'pass'].includes(act)) music.play(this.sel && JSON.stringify(this.sel) !== before ? 'select' : 'cancel');
+        if (['hand', 'leader', 'cat', 'swap', 'pass', 'withdraw'].includes(act)) music.play(this.sel && JSON.stringify(this.sel) !== before ? 'select' : 'cancel');
         this.render();
     }
 
@@ -521,6 +526,8 @@ export default class UI {
         } else if (this.sel?.kind === 'leader' && !COLORS.includes(this.sel.color)) {
             this.sel = null;
         } else if (this.sel?.kind === 'tile' && !this.me().hand.includes(this.sel.color)) {
+            this.sel = null;
+        } else if (this.sel?.kind === 'withdraw' && this.me().leaders[this.sel.color] === null) {
             this.sel = null;
         } else if (this.sel?.kind === 'cat' && this.me().catastrophes <= 0) {
             this.sel = null;
@@ -639,7 +646,7 @@ export default class UI {
             const ghost = s.kind === 'tile' ? tileShape(s.color, x, y) : s.kind === 'leader' ? leaderShape(s.color, view.you, this.dynasty(view.you), x, y) : s.kind === 'cat' ? catastropheShape(x, y) : '';
             marks += `<g class="ghost">${ghost}</g><rect class="target" x="${x + 0.3}" y="${y + 0.3}" width="${U - 0.6}" height="${U - 0.6}" rx="1.6"/>`;
         }
-        if (this.sel?.kind === 'leader' && view.players[view.you].leaders[this.sel.color] !== null) {
+        if (['leader', 'withdraw'].includes(this.sel?.kind) && view.players[view.you].leaders[this.sel.color] !== null) {
             const { x, y } = xy(view.players[view.you].leaders[this.sel.color]);
             marks += `<rect class="picked" x="${x + 0.3}" y="${y + 0.3}" width="${U - 0.6}" height="${U - 0.6}" rx="5"/>`;
         }
@@ -710,7 +717,7 @@ export default class UI {
             const side = (x, open) => `${escapeHtml(view.players[x.seat].name)} ${x.base}${x.commit !== null ? `+${x.commit}` : open ? '+?' : ''}`;
             text = `${c.kind === 'revolt' ? '内乱' : '外乱'}（${COLOR_INFO[c.leaderColor].leader}）　${side(c.attacker, true)} 対 ${side(c.defender, c.attacker.commit !== null)}`;
         } else if (this.waitingFor('warOrder')) {
-            text = 'どの争いから始めるか選ぶ';
+            text = 'どの争いから始めるか選ぶ（数字は攻め対守り）';
         } else if (this.waitingFor('monument')) {
             text = view.monumentChoice.squares.length > 1 ? '建てる場所を盤で選ぶ' : '記念碑を建てますか';
         } else {
@@ -731,14 +738,20 @@ export default class UI {
             const have = me.hand.filter(x => x === c.color).length;
             const total = mine.base + this.support.count;
             const otherText = attacking ? `${other.base}+?` : `${other.base + other.commit}`;
-            top = `<div class="fight-box"><span>${attacking ? '攻め' : '守り'}</span><b>${total}</b><span class="vs">対</span><b>${otherText}</b><span class="hint-text">${COLOR_INFO[c.color].tile}を出す（${have}枚まで）</span></div>`;
+            const stake = stakes(this.sim, c, view.you);
+            top = `<div class="fight-box"><span>${attacking ? '攻め' : '守り'}</span><b>${total}</b><span class="vs">対</span><b>${otherText}</b><span class="hint-text">${COLOR_INFO[c.color].tile}を出す（${have}枚まで）<br>勝てば+${stake.win}点・負ければ相手+${stake.lose}点</span></div>`;
             bottom = `<button class="icon-btn big" data-act="minus" ${this.support.count <= 0 ? 'disabled' : ''} aria-label="減らす">−</button>
                 <span class="count">${tileSvg(c.color)}<b>${this.support.count}</b></span>
                 <button class="icon-btn big" data-act="plus" ${this.support.count >= have ? 'disabled' : ''} aria-label="増やす">＋</button>
                 <button class="btn primary small" data-act="support">出す</button>`;
         } else if (this.waitingFor('warOrder')) {
             top = '<div class="dock-text">外乱の順番</div>';
-            bottom = view.war.pending.map(f => `<button class="btn secondary small choice" data-act="war" data-color="${f.color}">${leaderSvg(f.color, view.you, this.dynasty(view.you))}${COLOR_INFO[f.color].leader}</button>`).join('');
+            bottom = view.war.pending.map(f => {
+                const [a, d] = warSides(this.sim, f, view.current);
+                const who = (x) => `${view.players[x.seat].name} ${x.strength}`;
+                const title = escapeHtml(`${COLOR_INFO[f.color].leader}：${who(a)} 対 ${who(d)}`);
+                return `<button class="btn secondary small choice" data-act="war" data-color="${f.color}" title="${title}" aria-label="${title}">${leaderSvg(f.color, view.you, this.dynasty(view.you))}${COLOR_INFO[f.color].leader}<small>${a.strength}対${d.strength}</small></button>`;
+            }).join('');
         } else if (this.waitingFor('monument')) {
             const color = view.monumentChoice.color;
             top = '<div class="dock-text">記念碑</div>';
@@ -755,14 +768,14 @@ export default class UI {
                 return `<button class="slot ${on ? 'selected' : ''}" data-mk="hand-${c}-${seen[c]}" data-mg="tile-${c}" data-mr="src" data-act="hand" data-index="${i}" ${acting ? '' : 'disabled'} aria-label="${COLOR_INFO[c].tile}">${tileSvg(c)}</button>`;
             }).join('');
             const command = acting ? this.pendingCommand() : null;
-            const onBoard = s?.kind === 'leader' && me.leaders[s.color] !== null;
+            const onBoard = (s?.kind === 'leader' && me.leaders[s.color] !== null) || s?.kind === 'withdraw';
             const label = s?.kind === 'swap' ? '取り替え' : s?.kind === 'pass' ? '見送る' : '決定';
             top = `<div class="hand">${hand}</div><div class="act">
-                ${onBoard ? `<button class="btn secondary small" data-act="withdraw" data-color="${s.color}">戻す</button>` : ''}
+                ${onBoard ? `<button class="btn secondary small${s.kind === 'withdraw' ? ' chosen' : ''}" data-act="withdraw" data-color="${s.color}" aria-pressed="${s.kind === 'withdraw'}" aria-label="手元に戻す">手元へ</button>` : ''}
                 <button class="btn primary small" data-act="confirm" ${command ? '' : 'disabled'}>${label}</button></div>`;
             const leaders = COLORS.map(c => {
                 const out = me.leaders[c] !== null;
-                const on = s?.kind === 'leader' && s.color === c;
+                const on = (s?.kind === 'leader' || s?.kind === 'withdraw') && s.color === c;
                 return `<button class="slot leader-slot ${out ? 'out' : ''} ${on ? 'selected' : ''}" data-act="leader" data-color="${c}" ${acting ? '' : 'disabled'} aria-label="${COLOR_INFO[c].leader}${out ? '（盤の上）' : ''}">${leaderSvg(c, view.you, this.dynasty(view.you))}</button>`;
             }).join('');
             bottom = `<div class="leaders">${leaders}</div>
@@ -815,12 +828,16 @@ export default class UI {
             this.sel = { kind: 'swap', picked };
             this.target = null;
         }
+        if (command.type === 'withdraw') {
+            this.sel = { kind: 'withdraw', color: command.color };
+            this.target = null;
+        }
         if (command.type === 'support' && this.support) this.support.count = command.count;
         if (command.type === 'monument') this.square = command.cell;
         this.render();
         const text = {
             tile: '光っているマスにタイルを置く', leader: '光っているマスに指導者を置く', catastrophe: '光っているマスに災害を置く',
-            swap: '選んだタイルを交換する', pass: 'パスする', support: `${command.count}枚出す`, war: '印の付いた争いから', monument: '印の付いた記念碑を建てる', skip: '記念碑を建てない'
+            swap: '選んだタイルを交換する', withdraw: '指導者を手元に戻す', pass: 'パスする', support: `${command.count}枚出す`, war: '印の付いた争いから', monument: '印の付いた記念碑を建てる', skip: '記念碑を建てない'
         }[command.type] ?? '';
         this.toast(`おすすめ：${text}`);
     }
@@ -838,14 +855,8 @@ export default class UI {
 
     announce(view, fresh) {
         const name = (seat) => (seat === view.you ? (currentUser() || 'あなた') : view.players[seat].name);
-        fresh.forEach(e => {
-            if (e.type === 'resolve') {
-                const kind = e.kind === 'revolt' ? '内乱' : '外乱';
-                this.toast(`${kind}（${COLOR_INFO[e.color].leader}）：${name(e.winner)}の勝ち ${e.strength[0]}対${e.strength[1]}`);
-            } else if (e.type === 'treasure') {
-                this.toast(`${name(e.seat)}が宝物を${e.cells.length}つ取りました`);
-            }
-        });
+        const lines = announceLines(fresh, view.you, name);
+        if (lines.length) this.toast(lines.join('\n'), 2600 + 900 * (lines.length - 1));
     }
 
     // ---- 記録・終わり ----
@@ -882,22 +893,26 @@ export default class UI {
             : v.winners[0] === v.you ? 'あなたの勝ち' : `${names[0]}の勝ち`;
         $('#result-reason').textContent = v.endReason === 'treasure' ? '盤の宝物が2つ以下になりました' : '袋のタイルで補充できなくなりました';
         const order = v.players.map(p => p.id).sort((x, y) => compareFinal(finals[y], finals[x]) || x - y);
+        const place = decidingPlace(order.map(i => finals[i]), v.winners.length);
+        if (place > 0) $('#result-reason').textContent += `。${place + 1}番目に低い色の差で決まりました`;
         $('#result-list').innerHTML = order.map(i => {
             const p = v.players[i];
-            const chips = COLORS.map(c => `<span class="chip">${tileSvg(c)}<b>${p.scores[c]}</b></span>`).join('');
+            const added = treasureShare(p.scores, p.treasures);
+            const chips = COLORS.map(c => `<span class="chip">${tileSvg(c)}<b>${p.scores[c]}</b>${added[c] ? `<small>+${added[c]}</small>` : ''}</span>`).join('');
+            const low = finals[i].map((value, k) => (k === place ? `<em>${value}</em>` : value)).join('・');
             return `<li class="${v.winners.includes(i) ? 'winner' : ''}"><span class="name">${dynastySvg(this.dynasty(i), i)}${escapeHtml(i === v.you ? (currentUser() || 'あなた') : p.name)}</span><b class="final">${finals[i][0]}</b>
-                <span class="chips">${chips}<span class="chip">${treasureSvg()}<b>${p.treasures}</b></span></span></li>`;
+                <span class="chips">${chips}<span class="chip">${treasureSvg()}<b>${p.treasures}</b></span></span><span class="low">低い順（宝物込み）${low}</span></li>`;
         }).join('');
         document.querySelectorAll('dialog[open]').forEach(d => d.close());
         $('#result').showModal();
     }
 
-    toast(message) {
+    toast(message, ms = 2600) {
         const el = $('#toast');
         el.innerHTML = escapeHtml(message);
         el.classList.add('show');
         clearTimeout(this.toastTimer);
-        this.toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
+        this.toastTimer = setTimeout(() => el.classList.remove('show'), ms);
     }
 }
 
