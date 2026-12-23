@@ -22,6 +22,7 @@ const SETTINGS_KEY = 'bohnanza.settings';
 const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3', 'CPU4'];
 export const COLORS = ['#d9473b', '#3d7dd8', '#9a5ad1', '#e2a52a', '#2fa39a'];
 const RESULT_DELAY_MS = 900;
+const FIELD_GUARD_MS = 450; // 植える・売る・買うの二度押しで、同じ所の次の操作が決まらないように待つ
 
 const $ = (selector) => document.querySelector(selector);
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
@@ -200,18 +201,23 @@ export default class UI {
         });
         // 提案のダイアログを閉じたら、提案はやめる。答えのダイアログを閉じたら、下の「答える」で開き直す
         $('#decide').addEventListener('close', () => {
+            if ($('#decide').open) return;
+            this.draft = null;
             this.form = null;
             this.render();
         });
 
         $('#fields').addEventListener('click', (event) => {
+            // キーボードからの操作（detail が 0）は、二度押しにならないので待たせない
+            if (event.detail > 0 && performance.now() < this.fieldGuardUntil) return;
+            if (event.target.closest('[data-why]')) return this.toast('1枚だけの畑は、ほかに2枚以上の畑がある間は売れません');
             const sell = event.target.closest('[data-sell]');
             if (sell) {
-                this.send({ type: 'harvest', field: Number(sell.dataset.sell) });
+                this.fieldSend({ type: 'harvest', field: Number(sell.dataset.sell) });
                 return;
             }
             if (event.target.closest('[data-buy]')) {
-                this.send({ type: 'buyField' });
+                this.fieldSend({ type: 'buyField' });
                 return;
             }
             const field = event.target.closest('[data-field]');
@@ -304,17 +310,27 @@ export default class UI {
     }
 
     // 植える：手番の初めは手札の一番前、もらった豆は選んだもの
+    // 畑の操作を送り、通ったら少しの間、畑のタップを受けない
+    fieldSend(command) {
+        if (this.send(command) !== false) this.fieldGuardUntil = performance.now() + FIELD_GUARD_MS;
+    }
+
     tapField(i) {
         const v = this.view;
         const me = this.me();
+        let type;
+        let command;
         if (v.phase === 'plant' && v.active === v.you && me.hand.length) {
-            if (legalFieldsFor(me.fields, me.hand[0]).includes(i)) this.send({ type: 'plant', field: i });
-            return;
-        }
-        if (v.phase === 'plantTraded' && me.toPlant.length) {
+            type = me.hand[0];
+            command = { type: 'plant', field: i };
+        } else if (v.phase === 'plantTraded' && me.toPlant.length) {
             const k = Math.min(this.pick, me.toPlant.length - 1);
-            if (legalFieldsFor(me.fields, me.toPlant[k]).includes(i)) this.send({ type: 'plantPending', index: k, field: i });
-        }
+            type = me.toPlant[k];
+            command = { type: 'plantPending', index: k, field: i };
+        } else return;
+        if (legalFieldsFor(me.fields, type).includes(i)) return this.fieldSend(command);
+        const same = me.fields.findIndex(f => f?.type === type);
+        this.toast(same >= 0 ? `${BEANS[type].name}は${same + 1}番目の畑に植えます` : 'ほかの豆の畑です。先に畑を売って空けてください');
     }
 
     // 今植えようとしているカード
@@ -396,7 +412,7 @@ export default class UI {
     renderStatus(v) {
         const phase = { plant: '植える', trade: '取引', plantTraded: 'もらった豆を植える', end: '終わり' }[v.phase];
         const who = v.phase === 'end' ? '' : v.active === v.you ? 'あなたの番' : `${escapeHtml(v.players[v.active].name)}の番`;
-        $('#status').innerHTML = `<span class="who ${v.active === v.you ? 'me' : ''}">${who}</span><span class="phase">${phase}</span>`;
+        $('#status').innerHTML = `<span class="who ${v.active === v.you ? 'me' : ''}">${who}</span><span class="phase">${phase}</span>${v.endAfterTurn && v.phase !== 'end' ? '<span class="phase">この番で終わり</span>' : ''}`;
     }
 
     renderPlayers(v) {
@@ -440,9 +456,14 @@ export default class UI {
         const card = this.plantingCard();
         const legal = card ? legalFieldsFor(me.fields, card) : [];
         const boxes = me.fields.map((f, i) => {
-            const sell = f && canHarvestField(me.fields, i) && v.phase !== 'end'
-                ? `<button type="button" class="sell" data-sell="${i}">売る ${coinsFor(f.type, f.n)}金</button>` : '';
-            return `<div class="field ${legal.includes(i) ? 'can' : ''}" data-field="${i}" role="button" aria-label="畑${i + 1}">${fieldHtml(f) || '<span class="empty-field">空き</span>'}${sell}</div>`;
+            // 「売る」は畑の枠の外（植えるタップと取り違えないように）
+            let sell = '';
+            if (f && v.phase !== 'end') {
+                sell = canHarvestField(me.fields, i)
+                    ? `<button type="button" class="sell" data-sell="${i}">売る ${coinsFor(f.type, f.n)}金</button>`
+                    : '<button type="button" class="sell off" data-why>まだ売れない</button>';
+            }
+            return `<div class="plot"><div class="field ${legal.includes(i) ? 'can' : ''}" data-field="${i}" role="button" aria-label="畑${i + 1}">${fieldHtml(f) || '<span class="empty-field">空き</span>'}</div>${sell}</div>`;
         }).join('');
         const buy = v.canBuyField && me.fields.length < 3
             ? `<button type="button" class="field buy" data-buy ${me.coins >= FIELD_PRICE ? '' : 'disabled'}>${sym('field')}<span>畑を買う<br>${FIELD_PRICE}金</span></button>` : '';
@@ -486,7 +507,7 @@ export default class UI {
         if (this.renderEndActions()) return;
         const el = $('#actions');
         const me = v.players[v.you];
-        const news = `<span class="desc news">${escapeHtml(v.logs.at(-1) ?? '')}</span>`;
+        const news = `<span class="desc news">${v.logs.slice(-3).map(text => `<span>${escapeHtml(text)}</span>`).join('')}</span>`;
         if (v.phase === 'end') {
             el.innerHTML = news;
             return;
@@ -510,7 +531,7 @@ export default class UI {
             if (v.active === v.you) {
                 el.innerHTML = `<span class="desc">取引する？</span><button class="btn secondary" data-act="propose" ${v.offersLeft[v.you] > 0 ? '' : 'disabled'}>提案</button><button class="btn primary" data-act="end-trade">取引おわり</button>`;
             } else {
-                el.innerHTML = `<span class="desc">${escapeHtml(v.players[v.active].name)}と取引する？</span><button class="btn secondary" data-act="propose">提案</button><button class="btn primary" data-act="pass">取引しない</button>`;
+                el.innerHTML = `${news}<button class="btn secondary" data-act="propose">提案</button><button class="btn primary" data-act="pass">取引しない</button>`;
             }
             return;
         }
@@ -529,6 +550,7 @@ export default class UI {
     syncAnswer(v) {
         const key = v.offer && v.offer.to === v.you ? `${v.commandCount}` : null;
         if (!key) {
+            this.draft = null;
             if (this.form?.kind === 'answer') {
                 this.form = null;
                 if ($('#decide').open) $('#decide').close();
@@ -554,7 +576,7 @@ export default class UI {
         this.form = {
             kind: 'propose',
             to: v.active === v.you ? others[0].id : v.active,
-            turn: v.turn, face: [...v.faceUp], hand: [...this.me().hand], notice: '',
+            turn: v.turn, face: [...v.faceUp], hand: [...this.me().hand], notice: '', offerKey: JSON.stringify(v.offer),
             giveFace: new Set(), giveHand: new Set(), wantFace: new Set(), wantTypes: {}
         };
         this.renderDecide();
@@ -571,7 +593,10 @@ export default class UI {
             this.toast('取引が終わったので、提案をやめました');
             return;
         }
-        if (this.dropStale(v)) this.renderDecide();
+        const offer = JSON.stringify(v.offer);
+        const changed = offer !== f.offerKey;
+        f.offerKey = offer;
+        if (this.dropStale(v) || changed) this.renderDecide();
     }
 
     // 選んだときと並びが違う札の選択を外す。外したら true
@@ -600,7 +625,18 @@ export default class UI {
         const f = this.form;
         if (f.kind === 'answer') {
             const o = v.offer;
-            const picks = pickHand(me, o.wantTypes);
+            // 選び替えた札は、同じ提案の間は覚えておく
+            const key = JSON.stringify(o);
+            if (f.answerKey !== key) {
+                f.answerKey = key;
+                f.picks = pickHand(me, o.wantTypes);
+            }
+            const picks = f.picks;
+            const chooser = picks?.length
+                ? `<p class="tlabel">手札（前から順。渡す札に印。同じ豆は選び替えられます）</p><div class="cards">${me.hand.map((t, i) => beanCard(t, o.wantTypes[t]
+                    ? { cls: `small tg ${picks.includes(i) ? 'on' : ''}`, attrs: `data-act="pick" data-i="${i}"`, table: false }
+                    : { cls: 'small', table: false })).join('')}</div>`
+                : '';
             const giveFace = o.wantFaceUp.map(i => v.faceUp[i]);
             const giveHand = picks ? picks.map(i => me.hand[i]) : [];
             const missing = !picks;
@@ -608,9 +644,9 @@ export default class UI {
             $('#decide-body').innerHTML = `
                 <p class="tlabel">もらう</p><div class="cards">${o.give.map(t => beanCard(t, { cls: 'small', table: false })).join('') || '<span class="none">なし</span>'}</div>
                 <p class="tlabel">渡す</p><div class="cards">${[...giveFace, ...giveHand].map(t => beanCard(t, { cls: 'small', table: false })).join('') || '<span class="none">なし</span>'}</div>
+                ${chooser}
                 ${missing ? `<p class="note">求められた豆（${names(Object.entries(o.wantTypes).flatMap(([t, n]) => Array(n).fill(t)))}）を持っていません</p>` : ''}`;
             $('#decide-buttons').innerHTML = `<button class="btn primary" data-act="accept" ${missing ? 'disabled' : ''}>受ける</button><button class="btn secondary" data-act="decline">断る</button>`;
-            f.picks = picks;
             return;
         }
         const active = v.active === v.you;
@@ -625,6 +661,8 @@ export default class UI {
         $('#decide-title').textContent = '提案';
         $('#decide-body').innerHTML = `${partners}
             ${f.notice ? `<p class="note" role="status">${f.notice}</p>` : ''}
+            ${v.offer?.to === v.you ? `<p class="note" role="status">${escapeHtml(v.players[v.offer.from].name)}からの提案が来ています <button type="button" class="btn primary small" data-act="incoming">答える</button></p>`
+        : v.offer ? '<p class="note" role="status">ほかの提案の答えを待っています</p>' : ''}
             <p class="tlabel">出す</p>
             ${giveFace ? `<div class="cards"><small>表</small>${giveFace}</div>` : ''}
             <div class="cards"><small>手札</small>${giveHand || '<span class="none">なし</span>'}</div>
@@ -632,21 +670,45 @@ export default class UI {
             ${wantFace ? `<div class="cards"><small>表</small>${wantFace}</div>` : ''}
             <div class="tchips">${types}</div>
             <p class="note">${escapeHtml(partner.name)}の手札から欲しい豆を押す（押すたびに1枚ずつ、3枚で0に戻る）</p>`;
-        $('#decide-buttons').innerHTML = `<button class="btn primary" data-act="send" ${count ? '' : 'disabled'}>提案する</button><button class="btn secondary" data-act="cancel">やめる</button>`;
+        $('#decide-buttons').innerHTML = `<button class="btn primary" data-act="send" ${count && !v.offer ? '' : 'disabled'}>提案する</button><button class="btn secondary" data-act="cancel">やめる</button>`;
     }
 
     decideButton(data) {
         const f = this.form;
         if (!f) return;
         const act = data.act;
+        const i = Number(data.i);
         if (f.kind === 'answer') {
+            if (act === 'pick') {
+                const hand = this.me().hand;
+                const at = f.picks.findIndex(k => hand[k] === hand[i]);
+                if (f.picks.includes(i) || at < 0) return;
+                f.picks.splice(at, 1);
+                f.picks.push(i);
+                this.renderDecide();
+                return;
+            }
             const command = act === 'accept' ? { type: 'respond', accept: true, hand: f.picks } : { type: 'respond', accept: false };
+            if (this.draft) {
+                // 作りかけの提案に戻る
+                this.form = this.draft;
+                this.draft = null;
+                this.send(command);
+                if (this.form?.kind === 'propose') this.renderDecide();
+                return;
+            }
             this.form = null;
             $('#decide').close();
             this.send(command);
             return;
         }
-        const i = Number(data.i);
+        if (act === 'incoming') {
+            this.draft = f;
+            this.answeredKey = `${this.view.commandCount}`;
+            this.form = { kind: 'answer' };
+            this.renderDecide();
+            return;
+        }
         if (act === 'to') f.to = i;
         if (act === 'gface') f.giveFace.has(i) ? f.giveFace.delete(i) : f.giveFace.add(i);
         if (act === 'ghand') f.giveHand.has(i) ? f.giveHand.delete(i) : f.giveHand.add(i);
@@ -669,9 +731,9 @@ export default class UI {
                 return;
             }
             const command = { type: 'offer', to: f.to, give: { faceUp: [...f.giveFace], hand: [...f.giveHand] }, want: { faceUp: [...f.wantFace], types: { ...f.wantTypes } }, face: [...f.face] };
+            if (this.send(command) === false) return; // 断られたら、選んだ内容を残す
             this.form = null;
             $('#decide').close();
-            this.send(command);
             return;
         }
         this.renderDecide();
@@ -710,9 +772,11 @@ export default class UI {
         const winners = v.winners.map(id => v.players[id].name);
         $('#result-title').textContent = v.winners.includes(v.you) ? (v.winners.length > 1 ? (v.winners.length === v.players.length ? '引き分け' : '同点で勝ち') : 'あなたの勝ち') : `${winners.join('と')}の勝ち`;
         const ranked = [...v.players].sort((a, b) => b.coins - a.coins || b.handCount - a.handCount);
-        $('#result-table').innerHTML = `<table><thead><tr><th></th><th>金</th><th>手札</th></tr></thead><tbody>
-            ${ranked.map(p => `<tr class="${v.winners.includes(p.id) ? 'win' : ''} ${p.id === v.you ? 'you' : ''}"><th><i class="dot" style="--c:${COLORS[p.id]}"></i>${escapeHtml(p.name)}</th><td class="total">${p.coins}</td><td>${p.handCount}</td></tr>`).join('')}
-        </tbody></table>`;
+        const sales = v.finalSales; // 古いビューにはない
+        const tied = v.players.filter(p => p.coins === ranked[0].coins).length > v.winners.length;
+        $('#result-table').innerHTML = `<table><thead><tr><th></th>${sales ? '<th>最後に畑を売った分</th>' : ''}<th>金</th><th>手札</th></tr></thead><tbody>
+            ${ranked.map(p => `<tr class="${v.winners.includes(p.id) ? 'win' : ''} ${p.id === v.you ? 'you' : ''}"><th><i class="dot" style="--c:${COLORS[p.id]}"></i>${escapeHtml(p.name)}</th>${sales ? `<td>+${sales[p.id]}</td>` : ''}<td class="total">${p.coins}</td><td>${p.handCount}</td></tr>`).join('')}
+        </tbody></table>${tied ? '<p class="note">金が同じため、手札の枚数で決着</p>' : ''}`;
         document.querySelectorAll('dialog[open]').forEach(d => d.close());
         $('#result').showModal();
     }

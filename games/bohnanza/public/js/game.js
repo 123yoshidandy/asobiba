@@ -182,8 +182,11 @@ export default class Game {
         this.phase = 'end';
         this.offer = null;
         this.faceUp = [];
-        this.players.forEach(p => {
+        // 最後に畑を売って増えた分（結果の表に出す）
+        this.finalSales = this.players.map(p => {
+            const before = p.coins.length;
             p.fields.forEach((f, i) => { if (f) this.sell(p, i); });
+            return p.coins.length - before;
         });
         const best = Math.max(...this.players.map(p => p.coins.length));
         const top = this.players.filter(p => p.coins.length === best);
@@ -367,7 +370,9 @@ export default class Game {
                 this.offer = null;
                 this.turnOffers.at(-1).accepted = true;
                 this.emit({ type: 'trade', from: offer.from, to: seat, toFrom, toMe });
-                this.log(`${me.name}：受けた`);
+                const moved = [[from.name, toFrom], [me.name, toMe]].filter(([, cards]) => cards.length)
+                    .map(([name, cards]) => `${name}へ${cardsText(cards)}`).join('、');
+                this.log(`${me.name}：受けた（${moved}）`);
             }
         };
     }
