@@ -17,6 +17,8 @@ import { STALL_MESSAGE, createStallGuard } from './cpu-levels.js';
 export const CPU_STEP_DELAY_MS = 650;
 export const AUTO_DELAY_MS = 700;      // 「引く」「感染」を自動で進めるまでの間
 const SAVE_KEY = 'pandemic.save';
+// 1手戻せる操作。札を引く前の、乱数も新しい情報も使わないアクションだけ（イベント・引く・感染・捨てるは戻せない）
+const UNDOABLE = new Set(['drive', 'direct', 'charter', 'shuttle', 'dispatch', 'opsmove', 'build', 'treat', 'give', 'take', 'cure', 'retrieve', 'pass']);
 
 const saveSlot = createSaveSlot(SAVE_KEY, {
     replay: (saved) => Game.replay(saved.players, saved.options, saved.commands)
@@ -55,6 +57,23 @@ export default class LocalGameController {
     send(seat, command) {
         if (!this.canControl(seat) || this.game.isOver()) return false;
         return this.apply(() => this.game.applyCommand(seat, command));
+    }
+
+    // 直前の操作を戻せるか
+    canUndo() {
+        const g = this.game;
+        const last = g.commands.at(-1);
+        return !!last && !g.isOver() && UNDOABLE.has(last.command.type) && ['actions', 'draw', 'discard'].includes(g.phase)
+            && last.playerId === g.current && this.canControl(last.playerId);
+    }
+
+    // 直前の操作を除いた記録から作り直す（同じシードなので、山の並びは変わらない）
+    undo() {
+        if (!this.canUndo()) return false;
+        const { players, options, commands } = this.game.persist();
+        this.game = Game.replay(players, options, commands.slice(0, -1));
+        this.afterChange();
+        return true;
     }
 
     // 操作を待っている人（自分が動かせる人）の番を、CPU に1手打たせる
