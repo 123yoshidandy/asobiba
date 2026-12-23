@@ -2,8 +2,8 @@ import Game, { sortCards, analyzePlay } from '../public/js/game.js';
 
 export const players = (count = 4, cpu = false) => Array.from({ length: count }, (_, i) => ({ name: `P${i + 1}`, isCPU: cpu }));
 export const makeGame = (seed = 1, { count = 4, rules, rounds } = {}) => new Game(players(count), { seed, rules, rounds });
-export const ALL_RULES = { revolution: true, eight: true, fall: true, bind: true, spade3: true, jback: true };
-export const NO_RULES = { revolution: false, eight: false, fall: false, bind: false, spade3: false, jback: false };
+export const ALL_RULES = { stairs: true, revolution: true, eight: true, fall: true, bind: true, spade3: true, jback: true };
+export const NO_RULES = { stairs: true, revolution: false, eight: false, fall: false, bind: false, spade3: false, jback: false };
 
 // 出す段階にして、手札・手番・場の札などを決める（field は、札の配列と出した席で書く）
 export function setup(game, { hands, turn = 0, field = null, revolution = false, ranking, round }) {

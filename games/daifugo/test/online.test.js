@@ -26,6 +26,6 @@ describe('オンライン対戦（大富豪）', () => {
         await a.send('start');
         const view = a.last('state').view;
         expect(view.rounds).toBe(5);
-        expect(view.rules).toEqual({ revolution: true, eight: false, fall: true, bind: true, spade3: false, jback: false });
+        expect(view.rules).toEqual({ revolution: true, eight: false, fall: true, stairs: true, bind: true, spade3: false, jback: false });
     });
 });

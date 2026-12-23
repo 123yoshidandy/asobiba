@@ -32,8 +32,8 @@ describe('配る', () => {
     });
 
     it('ルールとラウンドの数は、既定と範囲に直す', () => {
-        expect(normalizeRules()).toEqual({ revolution: true, eight: true, fall: true, bind: false, spade3: false, jback: false });
-        expect(normalizeRules({ bind: 'on', eight: 'off', fall: false, jback: true })).toMatchObject({ bind: true, eight: false, fall: false, jback: true });
+        expect(normalizeRules()).toEqual({ revolution: true, eight: true, fall: true, stairs: true, bind: false, spade3: false, jback: false });
+        expect(normalizeRules({ bind: 'on', eight: 'off', fall: false, stairs: true, jback: true })).toMatchObject({ bind: true, eight: false, fall: false, stairs: true, jback: true });
         expect([3, 5, '5', 4, undefined].map(normalizeRounds)).toEqual([3, 5, 5, 3, 3]);
     });
 });
@@ -402,5 +402,22 @@ describe('記録からの再現', () => {
         const seat = game.turn;
         expect(game.applyCommand(seat, { type: 'play', cards: [FIRST_CARD], extra: 'x' })).toBe(true);
         expect(game.commands.at(-1)).toEqual({ playerId: seat, command: { type: 'play', cards: [FIRST_CARD] } });
+    });
+});
+
+describe('階段なし', () => {
+    it('階段は断り、状態を変えない。同じ数字は出せる', () => {
+        const game = makeGame(1, { rules: { ...NO_RULES, stairs: false } });
+        setup(game, { hands: [['3S', '4S', '5S', '6H', '6D'], ['7H'], ['8H'], ['9H']] });
+        expect(play(game, 0, ['3S', '4S', '5S'])).toBe(false);
+        expect(game.lastError).toBe('階段はなしのルールです');
+        expect(game.players[0].hand).toHaveLength(5);
+        expect(game.legalFor(0).some(p => p.type === 'seq')).toBe(false);
+        expect(play(game, 0, ['6H', '6D'])).toBe(true);
+    });
+
+    it('設定を持たない古い保存は、階段ありのまま読める', () => {
+        const { stairs, ...old } = NO_RULES;
+        expect(makeGame(1, { rules: old }).options.rules.stairs).toBe(true);
     });
 });

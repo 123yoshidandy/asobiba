@@ -89,12 +89,12 @@ const playStrength = (play, rev) => (play.type === 'seq' ? Math.min(strengthOf(p
  * 手札を組に分ける：ジョーカー（1枚で持つ）、同じマークで続く3枚以上（ほかに同じ数字のない札だけで作る）、同じ数字
  * 返す値：[{ type, cards, strength（いちばん弱い札の強さ）, low・high（階段） , rank（ほか） }]
  */
-export function meldsOf(hand, rev = false) {
+export function meldsOf(hand, rev = false, stairs = true) {
     const result = [];
     if (hand.includes(JOKER)) result.push({ type: 'single', cards: [JOKER], rank: JOKER_RANK, strength: JOKER_RANK });
     let rest = hand.filter(c => c !== JOKER);
     const countByRank = RANKS.map((_, rank) => rest.filter(c => rankOf(c) === rank).length);
-    SUITS.forEach(suit => {
+    (stairs ? SUITS : []).forEach(suit => {
         const ranks = rest.filter(c => suitOf(c) === suit && countByRank[rankOf(c)] === 1).map(rankOf).sort((a, b) => a - b);
         let run = [];
         const close = () => {
@@ -151,7 +151,7 @@ function isControl(meld, info) {
 // 手札の重さ（小さいほど、あがりに近い）。足りない「場を取れる組」の数を重く見る
 function weigh(hand, info, deficitCost = DEFICIT_COST) {
     if (hand.length === 0) return { score: -1000, deficit: 0, melds: [] };
-    const melds = meldsOf(hand, info.rev);
+    const melds = meldsOf(hand, info.rev, info.rules.stairs);
     let controls = 0;
     let others = 0;
     let weak = 0;
@@ -217,7 +217,7 @@ export function decidePlay(view, random, profile = PROFILES.normal) {
 // ふつう：弱い組から出す。場には、組を崩さずに出せる一番弱い組で付いていく。強い札は手札が減るまで温存する
 function simplePlay(view, legal) {
     const rev = view.revolution;
-    const melds = meldsOf(view.hand, rev);
+    const melds = meldsOf(view.hand, rev, view.rules.stairs);
     // あがれるなら、あがる
     const all = legal.find(p => p.count === view.hand.length);
     if (all) return all.cards;
