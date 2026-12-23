@@ -1,4 +1,4 @@
-// netplay-kit 1.28.0（903110cf）からコピーしたファイル。ここでは直さず、netplay-kit で直してから同期する
+// netplay-kit 1.31.0（8a17d55c9）からコピーしたファイル。ここでは直さず、netplay-kit で直してから同期する
 /**
  * オンライン対戦の入口とロビーの画面（どのゲームでも同じ見た目と流れ）と、ローカル対戦と同じ形のコントローラー
  * 画面は自分で作る（body の下に重ねて出す）。ゲームの側は、始まった・更新された・抜けた、の知らせを受けて盤面を描くだけ
@@ -236,6 +236,7 @@ export class OnlineGameController {
         clearTimeout(this.replyTimer);
         this.replyTimer = setTimeout(() => {
             this.awaitingResponse = false;
+            this.net.ping(); // 通信だけが死んでいれば、返事がないことで分かる
             this.net.resume().catch(() => {});
         }, REPLY_TIMEOUT_MS);
         return true;
@@ -419,17 +420,7 @@ export class NetplayLobby {
         if (!this.available) return false;
         const invited = NetplayClient.inviteRoomCode();
         const session = this.connect().net.session;
-        if (session && (!invited || invited === session.roomCode)) {
-            this.showWait('前回の部屋に戻っています…');
-            this.pending = 'resume';
-            try {
-                await this.controller.net.resume();
-                return true;
-            } catch {
-                this.close();
-                return false;
-            }
-        }
+        if (session && !session.leaving && (!invited || invited === session.roomCode)) return this.resumeSaved({ boot: true });
         if (invited) {
             this.open({ roomCode: invited, invited: true });
             if (this.savedName()) await this.join();
@@ -438,11 +429,53 @@ export class NetplayLobby {
         return false;
     }
 
+    // 保存した参加情報で、前の部屋に戻るのを試す。戻れたら true
+    // boot: 起動時（戻れなければ何も出さない。席を外されたときだけ、入口に理由を出す）。「オンラインで遊ぶ」からは、戻れなければ入口を出す
+    async resumeSaved({ boot = false } = {}) {
+        const controller = this.connect();
+        this.showWait('前回の部屋に戻っています…');
+        this.pending = 'resume';
+        try {
+            await controller.net.enterSavedRoom();
+            return this.controller === controller;
+        } catch (error) {
+            if (this.controller !== controller) return false; // やめた（閉じた）あとに届いた失敗
+            this.close();
+            const removed = ['seat_taken', 'removed'].includes(error.code);
+            if (boot && !removed) return false;
+            const refused = error.fromServer && !['busy', 'internal'].includes(error.code);
+            if (refused && !removed) {
+                this.open({ resume: false }); // もう終わった部屋（参加情報は NetplayClient が消した）
+                return false;
+            }
+            // 通信の失敗なら参加情報を残す
+            this.reopen(refused ? errorText(error) : `前の部屋に戻れませんでした（${errorText(error)}）`);
+            return false;
+        }
+    }
+
+    // いまの接続を捨てて、入口を出し直す（返事が遅れて届いても、ひとりでに部屋に入らない）
+    // 保存してある参加情報を上書きしないように部屋は自動で作らず、前の部屋にひとりでに戻りもしない
+    reopen(message, options = {}) {
+        this.close();
+        this.connect().net.autoRejoin = false;
+        this.open({ ...options, resume: false, autoCreate: false });
+        this.showMessage(message);
+    }
+
     // 入口（名前・部屋を作る・参加できる部屋の一覧）を出す。部屋はすべて公開で、部屋番号は画面に出さない
     // 待っている部屋がなく、名前がわかれば、そのまま部屋を作る（名前がなければ入口のまま）
     // invited: 招待URLの部屋に入る画面（名前と「参加する」「戻る」だけ）
-    open({ roomCode = null, invited = false } = {}) {
+    // resume: 前の部屋の参加情報があれば、先にそこへ戻るのを試す
+    open({ roomCode = null, invited = false, resume = true, autoCreate = true } = {}) {
         if (!this.available) return;
+        if (resume && !invited) {
+            const session = this.connect().net.session;
+            if (session && !session.leaving) {
+                this.resumeSaved();
+                return;
+            }
+        }
         this.mount();
         this.invitedCode = invited ? roomCode : null;
         this.ref('name').value = this.savedName();
@@ -453,7 +486,7 @@ export class NetplayLobby {
         this.ref('join-row').hidden = !invited;
         this.show('menu');
         if (invited && !this.savedName()) this.ref('name').focus();
-        if (!invited) this.findRooms({ autoCreate: true });
+        if (!invited) this.findRooms({ autoCreate });
     }
 
     // 結果の「もう一度」：ロビーを出す（ホストが「ゲーム開始」で再戦する）
@@ -474,7 +507,8 @@ export class NetplayLobby {
     // 部屋を出て、オンライン対戦を終える
     leave() {
         const net = this.controller?.net;
-        if (net && (net.isInRoom() || net.session)) net.leave();
+        // 部屋を作る・入る返事を待つ間の「やめる」では、保存してある前の部屋からは退出しない
+        if (net && (net.isInRoom() || (net.session && !this.pending))) net.leave();
         else net?.close();
         this.close();
         this.callbacks.onExit();
@@ -509,25 +543,37 @@ export class NetplayLobby {
         const controller = new OnlineGameController({
             serverUrl: this.serverUrl, storageKey: this.storageKey, game: this.game, cpuStepDelayMs: this.cpuStepDelayMs, hydrate: this.hydrate
         });
-        controller.net.on('lobby', (lobby) => this.onLobby(lobby));
-        controller.net.on('gameChanged', ({ game }) => this.moveToGame(game));
+        // 閉じたあとの古い接続（退出の手続きを裏で続けているもの）の知らせは、使わない
+        const current = () => this.controller === controller;
+        controller.net.on('lobby', (lobby) => { if (current()) this.onLobby(lobby); });
+        controller.net.on('gameChanged', ({ game }) => { if (current()) this.moveToGame(game); });
         // 切断している間に席が CPU に替わった：理由は error で出したので、ここでは出る（盤面を止めたまま残さない）
-        controller.net.on('seatTaken', () => { this.close(); this.callbacks.onExit(); });
+        // （前の部屋に戻る途中なら、resumeSaved が入口に理由を出す）
+        controller.net.on('seatTaken', () => { if (current() && this.pending !== 'resume') { this.close(); this.callbacks.onExit(); } });
+        // 切れている間に部屋がなくなった・席を外された：同じく部屋の画面を閉じる（外されたときは、入口に理由を出す）
+        controller.net.on('roomLost', (error) => {
+            if (!current() || this.pending === 'resume') return;
+            this.close();
+            this.callbacks.onExit();
+            if (error.code === 'removed') this.reopen(error.message);
+        });
         controller.net.on('connection', (connected) => {
+            if (!current()) return;
             this.showOffline(!connected && this.active);
             this.updateTakeover();
         });
-        controller.on('update', () => this.onState());
-        controller.on('pending', () => { if (this.mode === 'playing') this.callbacks.onPending(controller); });
+        controller.on('update', () => { if (current()) this.onState(); });
+        controller.on('pending', () => { if (current() && this.mode === 'playing') this.callbacks.onPending(controller); });
         // サーバーの error（enterRoom の失敗は reject でも届くので、そちらで知らせる）
         controller.on('error', (error) => {
+            if (!current()) return;
             const message = error?.message ?? 'うまくいきませんでした';
             this.takeoverBusy = null;  // CPU に替える操作が断られたら、まだ替えられるなら通知を出し直す
             this.updateTakeover();
+            if (this.pending === 'resume') return; // 前の部屋に戻れなかった知らせは、resumeSaved で扱う
             const pending = this.pending;
             this.pending = null;
             if (this.mode === 'playing') this.callbacks.onError(message);
-            else if (pending === 'resume') this.close();          // 前回の部屋はもうない（参加情報は NetplayClient が消す）
             else if (pending === 'create') {
                 this.show('menu');
                 this.showMessage(message);
@@ -542,6 +588,7 @@ export class NetplayLobby {
     }
 
     close() {
+        clearTimeout(this.removableTimer);
         const controller = this.controller;
         this.controller = null;
         controller?.settle();
@@ -630,9 +677,16 @@ export class NetplayLobby {
         if (!name) return;
         this.showLobbyPending('部屋を作っています…', name);
         this.pending = 'create';
+        const controller = this.connect();
         try {
-            await this.net.createRoom(name);
+            await controller.net.createAndEnter(name);
         } catch (error) {
+            if (this.controller !== controller) return; // やめた（閉じた）あとに届いた失敗・時間切れ
+            if (!error.fromServer) {
+                // 返事がないまま時間切れ・切断。あとから部屋ができても、誰もつながっていないので一覧に出ず、やがて消える
+                this.reopen(errorText(error));
+                return;
+            }
             this.show('menu');
             this.showMessage(errorText(error));
         }
@@ -649,13 +703,19 @@ export class NetplayLobby {
         const invited = roomCode === this.invitedCode;
         this.showLobbyPending('部屋に入っています…', name);
         this.pending = 'join';
+        const controller = this.connect();
         try {
-            await this.net.enterRoom(roomCode, name);
+            await controller.net.enterRoom(roomCode, name);
         } catch (error) {
+            if (this.controller !== controller) return; // やめた（閉じた）あとに届いた失敗・時間切れ
             this.pending = null;
-            if (error.fromServer) this.net.setRoomUrl(null);
             // 通信の失敗なら、招待の画面のまま（もう一度試せる）。断られたら、一覧を取り直した入口に戻す
-            this.open(invited && !error.fromServer ? { roomCode, invited: true } : {});
+            if (!error.fromServer) {
+                this.reopen(errorText(error), invited ? { roomCode, invited: true } : {});
+                return;
+            }
+            controller.net.setRoomUrl(null);
+            this.open({ resume: false });
             this.showMessage(errorText(error));
         }
     }
@@ -664,9 +724,11 @@ export class NetplayLobby {
     async findRooms({ autoCreate = false } = {}) {
         const list = this.ref('rooms');
         list.replaceChildren(this.item('探しています…'));
-        const stale = () => this.mode !== 'menu';  // 返事を待つ間に、部屋を作った・入った・閉じた
+        const controller = this.connect();
+        // 返事を待つ間に、部屋を作った・入った・閉じた（閉じて開き直したときは、前の接続の返事）
+        const stale = () => this.controller !== controller || this.mode !== 'menu';
         try {
-            const rooms = await this.net.listRooms();
+            const rooms = await controller.net.listRooms();
             if (stale()) return;
             if (!rooms.length) {
                 list.replaceChildren(this.item('待っている部屋はありません'));
@@ -727,9 +789,10 @@ export class NetplayLobby {
     }
 
     // 入口の「戻る」。部屋に入っていなければ、一覧を取るための接続を閉じて、入口を閉じるだけ
+    // （前の部屋の参加情報があっても退出せず、残す。次に「オンラインで遊ぶ」を押すと、戻るのを試す）
     closeMenu() {
         const net = this.controller?.net;
-        if (net && (net.isInRoom() || net.session)) {
+        if (net?.isInRoom()) {
             this.leave();
             return;
         }
@@ -791,8 +854,10 @@ export class NetplayLobby {
             if (action === 'back-to-game') this.backToGame();
             if (action === 'close') this.closeMenu();
             if (action === 'cancel') {
-                if (this.controller) this.leave();
-                else this.close();
+                // 前の部屋に戻るのをやめる。退出はせず、参加情報を残す
+                const resuming = this.controller;
+                this.close();
+                if (resuming) this.callbacks.onExit();
             }
         });
         this.root.addEventListener('input', (event) => {
@@ -914,6 +979,17 @@ export class NetplayLobby {
         // 対戦が終わったあとの待合室では、ホストは設定と CPU を変えられる（次の対戦から使う）。対戦中だけは変えられない
         const playing = lobby.status === 'playing';
         this.ref('count').textContent = `${players.length}/${this.maxPlayers}人（${this.minPlayers === this.maxPlayers ? this.minPlayers : `${this.minPlayers}〜${this.maxPlayers}`}人で遊べます）`;
+        // 切断して猶予（disconnectGraceMs）がたった人は、ホストが外せる。猶予の終わりには何も届かないので、時刻が来たら描き直す
+        clearTimeout(this.removableTimer);
+        const now = this.controller?.net.serverNow() ?? Date.now();
+        const removableAt = (player) => (!player.isCPU && !player.connected && Number.isFinite(lobby.disconnectGraceMs)
+            && Number.isFinite(player.disconnectedAt) ? player.disconnectedAt + lobby.disconnectGraceMs : Infinity);
+        const next = Math.min(...players.map(removableAt).filter(at => at > now));
+        if (isHost && !playing && Number.isFinite(next)) {
+            this.removableTimer = setTimeout(() => {
+                if (this.controller?.lobby) this.renderLobby(this.controller.lobby);
+            }, next - now + 50);
+        }
         this.ref('players').replaceChildren(...players.map(player => {
             const li = document.createElement('li');
             const name = document.createElement('span');
@@ -931,7 +1007,7 @@ export class NetplayLobby {
                 tag.textContent = text;
                 li.append(tag);
             });
-            if (isHost && player.isCPU && !playing) {
+            if (isHost && !playing && (player.isCPU || removableAt(player) <= now)) {
                 const remove = document.createElement('button');
                 remove.type = 'button';
                 remove.textContent = '外す';
