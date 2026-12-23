@@ -90,6 +90,11 @@ class Game {
         return countPieces(this.board);
     }
 
+    // 今の局面（手番も同じ）が出た回数。REPEAT_LIMIT で引き分け
+    repeats() {
+        return this.seen[positionKey(this.board, this.current)] ?? 0;
+    }
+
     applyCommand(playerId, command) {
         this.lastError = null;
         if (this.isOver()) return this.fail('ゲームは終わっています');

@@ -31,18 +31,7 @@ const GAME = 'checkers';
 const SETTINGS_KEY = 'checkers.settings';
 const RESULT_DELAY_MS = 1000;
 const STEP_MS = 260;      // 1跳びの長さ
-const END_TEXT = {
-    wiped: '相手の駒を全部取りました',
-    blocked: '相手は動かせる駒がありません',
-    quiet: '40手ずつ動いても、取る手が出ませんでした',
-    repeat: '同じ局面が3回出ました'
-};
-// 逆ルール：駒がなくなった・動かせなくなった側が勝ち
-const END_TEXT_MISERE = {
-    ...END_TEXT,
-    wiped: '駒が全部なくなりました（逆ルール：なくなった側の勝ち）',
-    blocked: '動かせる駒がなくなりました（逆ルール：動かせなくなった側の勝ち）'
-};
+const DRAW_WARN_PLIES = 20;   // 取る手が出ないまま、引き分けまで残りがこの手数以下なら知らせる
 const RULE_OPTIONS = [{ value: 'standard', label: 'ふつう' }, { value: 'misere', label: '逆ルール' }];
 const SIZE_OPTIONS = SIZES.map(n => ({ value: String(n), label: `${n}×${n}` }));
 
@@ -153,6 +142,7 @@ class UI {
     }
 
     onControllerError(message) {
+        this.shown = null;
         music.play('error');
         this.toast(message);
     }
@@ -176,6 +166,7 @@ class UI {
         if (this.controller !== controller) this.controller?.stop();
         this.hintPath = null;
         this.sel = null;
+        this.shown = null;
         this.resultTimer?.();
         this.resultTimer = null;
         document.querySelectorAll('dialog[open]').forEach(d => d.close());
@@ -206,6 +197,7 @@ class UI {
         this.controller = null;
         this.hintPath = null;
         this.sel = null;
+        this.shown = null;
         this.resultTimer?.();
         this.resultTimer = null;
         document.querySelectorAll('dialog[open]').forEach(d => d.close());
@@ -303,6 +295,8 @@ class UI {
                 const path = [...sel, sq];
                 const done = moves.find(m => samePath(m.path, path));
                 if (done) {
+                    // 途中まで画面で進めた跳びは、動きを続きから見せる
+                    this.shown = sel.length > 1 ? [...sel] : null;
                     this.sel = null;
                     this.controller?.send({ type: 'move', path });
                 } else {
@@ -317,6 +311,12 @@ class UI {
                 this.sel = [sq];
                 music.play('select');
                 this.render();
+                return;
+            }
+            // 連続して跳ぶ途中は、行き先でない所を押しても残す。選んでいる駒（元のマスか今のマス）を押すと選びなおす
+            if (sel.length > 1 && sq !== sel[0] && sq !== sel.at(-1)) {
+                music.play('error');
+                this.toast('光っているマスへ跳びます（駒を押すと選びなおせます）');
                 return;
             }
             // 選びなおす（同じ駒をもう一度押す・何もない所を押す）
@@ -336,7 +336,7 @@ class UI {
         const own = this.hotseat(view) ? colorOf(view.current, view.redSeat ?? 0) : mine;
         const piece = view.board[sq];
         if (piece && ((piece === 1 || piece === 3) === (own === 1))) {
-            this.toast(moves.some(m => m.caps.length) ? '取れるときは、必ず取ります' : 'その駒は動かせません');
+            this.toast(moves.some(m => m.caps.length) ? 'ほかの駒で取れます（光っている駒）' : 'その駒は、動ける先がふさがっています');
         }
     }
 
@@ -501,6 +501,9 @@ class UI {
         const anim = this.anim;
         const last = view.lastMove ? new Set([view.lastMove.path[0], view.lastMove.path.at(-1)]) : new Set();
         const ghosts = new Map(anim ? anim.captured.map((c, k) => [c.sq, { piece: c.piece, k }]) : []);
+        // 連続して跳ぶ途中は、駒を今のマスに描き、跳び越えた駒を薄くする（まだ盤は変わっていない）
+        const jumping = sel && sel.length > 1 && candidates.length ? { from: sel[0], to: sel.at(-1), over: new Set(candidates[0].caps.slice(0, sel.length - 1)) } : null;
+        const took = new Set(view.lastMove?.caps ?? []);
         const flip = this.flipped(view);
         const size = view.size ?? SIZE;
         const order = Array.from({ length: size * size }, (_, i) => (flip ? size * size - 1 - i : i));
@@ -508,8 +511,9 @@ class UI {
             const r = Math.floor(sq / size);
             const c = sq % size;
             if ((r + c) % 2 === 0) return '<span class="cell light"></span>';
-            const p = view.board[sq];
+            const p = !jumping ? view.board[sq] : sq === jumping.to ? view.board[jumping.from] : sq === jumping.from ? 0 : view.board[sq];
             const cls = ['cell', 'dark'];
+            if (took.has(sq) && !p) cls.push('took');
             if (last.has(sq)) cls.push('last');
             if (sel?.[0] === sq) cls.push('sel');
             if (passed.has(sq)) cls.push('passed');
@@ -520,7 +524,8 @@ class UI {
                 const pc = ['piece'];
                 if (!sel && starts.has(sq)) pc.push('movable');
                 else if (sel && sel.length === 1 && starts.has(sq) && sel[0] !== sq) pc.push('movable');
-                if (sel?.[0] === sq) pc.push('picked');
+                if (jumping ? sq === jumping.to : sel?.[0] === sq) pc.push('picked');
+                if (jumping?.over.has(sq)) pc.push('taken');
                 if (anim && sq === anim.path.at(-1)) {
                     pc.push('moving');
                     if (anim.promote) pc.push('crowned');
@@ -536,7 +541,12 @@ class UI {
         board.innerHTML = cells.join('');
         board.style.setProperty('--n', String(size));
         board.classList.toggle('mine', mine);
-        $('#rule-badge').innerHTML = [size !== SIZE ? `${size}×${size}` : '', view.misere ? '逆ルール' : '', view.opening ? 'ランダムな出だし' : ''].filter(Boolean).map(t => `<span>${t}</span>`).join('');
+        // 引き分けが近いときは、ルールの表示の代わりに知らせる（古い版のサーバーのビューには、項目がない）
+        const warn = view.over ? null
+            : view.repeats >= 2 ? ['同じ局面2回目', '3回で引き分け']
+                : view.quietLeft <= DRAW_WARN_PLIES ? ['引き分けまで', `あと${view.quietLeft}手`] : null;
+        $('#rule-badge').classList.toggle('warn', Boolean(warn));
+        $('#rule-badge').innerHTML = (warn ?? [size !== SIZE ? `${size}×${size}` : '', view.misere ? '逆ルール' : '', view.opening ? 'ランダムな出だし' : '']).filter(Boolean).map(t => `<span>${t}</span>`).join('');
         this.anim = null;
         if (anim) this.animateMove(anim, flip);
     }
@@ -571,10 +581,14 @@ class UI {
         }
         else if (move && (twoPlayers || move.seat === view.you)) music.play(move.captured.length ? 'capture' : 'place');
         else if (move) music.play(this.myTurn() ? 'turn' : 'notify');
+        const shown = this.shown;
+        this.shown = null;
         if (move && !reduceMotion()) {
-            this.anim = { path: move.path, captured: move.captured, promote: move.promote };
+            const skip = shown && shown.every((sq, i) => move.path[i] === sq) ? shown.length - 1 : 0;
+            const path = move.path.slice(skip);
+            this.anim = { path, captured: move.captured.slice(skip), promote: move.promote };
             // 駒が跳び終わるまで、CPU の手を待たせる
-            Motion.hold(STEP_MS * (move.path.length - 1) + 300);
+            Motion.hold(STEP_MS * (path.length - 1) + 300);
         }
     }
 
@@ -590,8 +604,20 @@ class UI {
                 : v.winner === v.you ? 'あなたの勝ち' : this.controller?.isOnline ? `${this.nameOf(v.winner)}の勝ち` : 'CPU の勝ち';
         $('#result-title').textContent = title;
         const { red, white } = v.counts;
-        $('#result-text').innerHTML = `<span class="score">${pieceSvg(1)}${red}</span><span class="score">${pieceSvg(2)}${white}</span><small>${escapeHtml((v.misere ? END_TEXT_MISERE : END_TEXT)[v.endReason] ?? '')}</small>`;
+        $('#result-text').innerHTML = `<span class="score">${pieceSvg(1)}${red}</span><span class="score">${pieceSvg(2)}${white}</span><small>${escapeHtml(this.endText(v))}</small>`;
         $('#result').showModal();
+    }
+
+    // 終わった理由。だれの駒がどうなったかを主語にする（自分は「あなた」、2人で1台は色）
+    endText(v) {
+        if (v.endReason === 'quiet') return '40手ずつ動いても、取る手が出ませんでした';
+        if (v.endReason === 'repeat') return '同じ局面が3回出ました';
+        if (!['wiped', 'blocked'].includes(v.endReason) || v.winner === null) return '';
+        const who = (seat) => (this.hotseat(v) ? COLOR_NAME[colorOf(seat, v.redSeat ?? 0)] : seat === v.you ? 'あなた' : this.nameOf(seat));
+        // 逆ルールは、駒がなくなった・動かせなくなった側（勝った側）が主語
+        const subject = who(v.misere ? v.winner : 1 - v.winner);
+        const text = v.endReason === 'wiped' ? `${subject}の駒が全部なくなりました` : `${subject}は動かせる駒がなくなりました`;
+        return v.misere ? `${text}（逆ルール：その側の勝ち）` : text;
     }
 
     // ---- ヒント ----

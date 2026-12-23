@@ -161,6 +161,9 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .cell.last::before { content: ""; position: absolute; inset: 0; background: rgba(244, 220, 146, .22); pointer-events: none; }
 .cell.sel::before { content: ""; position: absolute; inset: 0; background: rgba(244, 220, 146, .42); box-shadow: inset 0 0 0 3px var(--gold-light); pointer-events: none; }
 .cell.passed::before { content: ""; position: absolute; inset: 0; background: rgba(244, 220, 146, .3); pointer-events: none; }
+.cell.took::after { content: "×"; position: absolute; inset: 0; display: grid; place-items: center; color: var(--gold-light); font-size: 20px; font-weight: 800; opacity: .55; pointer-events: none; }
+.piece.taken { opacity: .3; }
+.rule-badge.warn { color: var(--gold-light); }
 .piece.picked { transform: translateY(-6%) scale(1.06); filter: drop-shadow(0 4px 3px rgba(0, 0, 0, .5)); }
 .piece.moving { z-index: 5; }
 /* 取られた駒：跳び越えられたところで消える（--delay は跳ぶ順で決める） */
