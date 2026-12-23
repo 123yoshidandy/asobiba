@@ -277,3 +277,9 @@ dialog h2:focus-visible { outline: none; }
 
 /* 設定の行が多いので、低い画面では絵を小さくして、開始ボタンまで収める */
 @media (max-height: 820px) { #title-art .pboard { width: min(200px, 52vw, 23dvh); } }
+
+/* 終局のあとの帯の「もう一度」「結果」。帯の高さは変えず、アイコンを少し詰めて横に収める */
+.btn.end-btn { min-width: 0; height: 34px; padding: 0 8px; border-radius: 9px; font-size: 13px; white-space: nowrap; }
+.btn.end-btn[hidden] { display: none; }
+:is(.bar, .topbar):has(> .end-btn:not([hidden])) { gap: 4px; }
+:is(.bar, .topbar):has(> .end-btn:not([hidden])) .icon-btn { width: 34px; }
