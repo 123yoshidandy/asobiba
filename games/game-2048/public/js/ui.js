@@ -94,6 +94,7 @@ export default class UI {
         this.els.level.querySelectorAll('button').forEach(button => button.setAttribute('aria-checked', String(button.dataset.level === level)));
         this.els.levelNote.textContent = LEVELS[level].note;
         this.els.resume.hidden = !this.freeSave();
+        this.els.start.className = this.els.resume.hidden ? 'btn primary' : 'btn secondary'; // 途中の対局があるときは「続きから」が主
         const row = this.stats[level];
         const parts = [];
         if (row.played) parts.push(`${LEVELS[level].label}：${row.won}勝（${row.played}回）`);

@@ -99,6 +99,7 @@ function renderTitle() {
     for (const b of document.querySelectorAll('#variant-select button')) b.classList.toggle('on', b.dataset.value === app.settings.variant);
     $('#variant-note').textContent = VARIANT_NOTES[app.settings.variant];
     $('#resume-button').hidden = !LocalGameController.peekSaved();
+    $('#start-button').className = $('#resume-button').hidden ? 'btn btn-primary' : 'btn btn-secondary'; // 途中の対局があるときは「続きから」が主
     $('#online-button').hidden = !online.available;
 }
 

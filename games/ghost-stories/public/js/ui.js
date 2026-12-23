@@ -176,6 +176,7 @@ export default class UI {
         mark('level', 'level');
         mark('mode', 'mode');
         $('resume').hidden = !peekSavedGame();
+        $('start').className = $('resume').hidden ? 'btn primary' : 'btn secondary'; // 途中の対局があるときは「続きから」が主
         $('online-button').hidden = !this.online.available;
     }
 
