@@ -24,6 +24,9 @@ const saveSlot = createSaveSlot('halli-galli.save', {
     persist: () => ({})
 });
 const SAVE_EVERY_MS = 2000;
+// 始める前・再開の前の「3・2・1」
+export const READY_COUNT = 3;
+export const READY_STEP_MS = 400;
 const systemClock = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
 
 const optionsOf = setup => ({
@@ -55,6 +58,8 @@ export default class LocalGameController {
         this.pausedAt = 0;
         this.lastSave = elapsed;
         this.timer = null;
+        this.countTimer = null;
+        this.countStep = null;
         this.persist();
         if (autoStart) this.start();
     }
@@ -90,6 +95,7 @@ export default class LocalGameController {
     }
 
     stop() {
+        this.cancelCount();
         if (this.timer) clearInterval(this.timer);
         this.timer = null;
         if (!this.game.isOver) this.persist();
@@ -136,6 +142,7 @@ export default class LocalGameController {
 
     // 遊び方などを開いている間と、別のタブを見ている間は時計を止める
     pause() {
+        this.cancelCount();
         if (this.paused) return;
         this.pausedAt = this.now();
         this.paused = true;
@@ -143,9 +150,32 @@ export default class LocalGameController {
     }
 
     resume() {
+        this.cancelCount();
         if (!this.paused) return;
         this.offset = this.clock() - this.pausedAt;
         this.paused = false;
+    }
+
+    // 始める前・再開の前に、時計を止めたまま「3・2・1」と数えてから動かす（記録の時刻は変わらない）
+    // onStep(残り) で画面に出す（0 で消す）。数えている間の pause・resume・stop・countIn は、前の数えを取りやめる
+    countIn(onStep) {
+        this.pause();
+        if (this.game.isOver) return this.resume();
+        this.countStep = onStep;
+        const step = (left) => {
+            if (left === 0) return this.resume();
+            onStep(left);
+            this.countTimer = setTimeout(() => step(left - 1), READY_STEP_MS);
+        };
+        step(READY_COUNT);
+    }
+
+    cancelCount() {
+        if (this.countTimer === null) return;
+        clearTimeout(this.countTimer);
+        this.countTimer = null;
+        this.countStep?.(0);
+        this.countStep = null;
     }
 
     persist() {
