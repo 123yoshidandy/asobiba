@@ -60,6 +60,9 @@ function keyOf(state) {
     return `${String.fromCharCode(...cells.map(card => card + 48))}|${cols.join('|')}`;
 }
 
+// 局面の鍵（同じ鍵なら、この先にできることは同じ）。通った局面へ戻る手順を避けるのに使う
+export const stateKey = keyOf;
+
 /**
  * 局面からの手の一覧（[from, to, count] の配列。場所は数）
  * 空いたフリーセル・空いた列は、どれに置いても同じなので、左の1つだけを行き先にする
@@ -157,11 +160,12 @@ class Heap {
 
 const toCommand = ([from, to, count]) => ({ type: 'move', from: placeName(from), to: placeName(to), count });
 
-export function solve(game, { maxNodes = VERIFY_MAX_NODES, deadline = Infinity } = {}) {
+// avoid：通らない局面の鍵（stateKey）。渡したときの 'unsolvable' は、それを通らずには上がれないという意味になる
+export function solve(game, { maxNodes = VERIFY_MAX_NODES, deadline = Infinity, avoid = [] } = {}) {
     const start = cloneState(game);
     autoMoves(start);
     if (isWon(start)) return { status: 'solved', commands: [], nodes: 0 };
-    const seen = new Set([keyOf(start)]);
+    const seen = new Set([keyOf(start), ...avoid]);
     const heap = new Heap();
     heap.push({ state: start, parent: null, move: null, depth: 0, f: disorder(start) });
     let nodes = 0;
@@ -191,7 +195,8 @@ export function solve(game, { maxNodes = VERIFY_MAX_NODES, deadline = Infinity }
 }
 
 // 手順が決まらないときの、よさそうな1手（散らかり具合がいちばん小さくなる手）。手がなければ null
-export function firstChoice(game) {
+// avoid の局面へ戻る手は、ほかに手がないときだけ選ぶ
+export function firstChoice(game, { avoid = new Set() } = {}) {
     const start = cloneState(game);
     let best = null;
     let bestScore = Infinity;
@@ -199,7 +204,7 @@ export function firstChoice(game) {
         const state = cloneState(start);
         moveCards(state, move[0], move[1], move[2]);
         autoMoves(state);
-        const score = disorder(state);
+        const score = disorder(state) + (avoid.has(keyOf(state)) ? 1e6 : 0);
         if (score < bestScore) {
             bestScore = score;
             best = move;
