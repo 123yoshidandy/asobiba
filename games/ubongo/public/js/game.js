@@ -15,6 +15,7 @@ import { CARDS } from './puzzles.js';
 import { isSolution } from './solver.js';
 import { pieceSize } from './pieces.js';
 import { shuffle } from './random.js';
+import { createNormalizeLevel } from './cpu-levels.js';
 
 export const MIN_PLAYERS = 1;
 export const MAX_PLAYERS = 4;
@@ -32,10 +33,7 @@ export const SKIP_PENALTY_MS = 60000;      // タイムアタックで問題を�
 export const LEVELS = ['easy', 'normal', 'strong'];
 export const LEVEL_NAMES = { easy: 'やさしい', normal: 'ふつう', strong: 'つよい' };
 // 保存・部屋の設定から読んだ強さの名前を、今の3つに直す（昔の hard・expert は strong。知らない名前は normal）
-export function normalizeLevel(id) {
-    if (id === 'hard' || id === 'expert') return 'strong';
-    return LEVELS.includes(id) ? id : 'normal';
-}
+export const normalizeLevel = createNormalizeLevel({ aliases: { hard: 'strong', expert: 'strong' } });
 export const DIFFICULTIES = [3, 4];
 
 // CPU が解くまでの時間（制限時間に対する割合の平均とばらつき）。制限時間を過ぎる回は解けない
