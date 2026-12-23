@@ -208,6 +208,8 @@ export default class UI {
             }
         });
         $('#home').addEventListener('click', () => (this.controller?.isOnline ? this.online.confirmLeave() : this.showTitle())); // オンラインは確かめてから部屋を出る
+        $('#end-result').addEventListener('click', () => this.showResult());
+        $('#end-again').addEventListener('click', () => $('#again').click()); // 結果の窓の「もう一度」と同じ
         $('#again').addEventListener('click', () => {
             if (!this.controller?.isOnline) return this.newGame();
             document.querySelectorAll('dialog[open]').forEach(d => d.close());
@@ -305,6 +307,7 @@ export default class UI {
         if (!this.controller) return;
         $('#confirm').classList.remove('recommended');
         const view = this.controller.getView();
+        if (view.phase !== 'end') this.showEndButtons(false);
         const prev = this.view;
         this.view = view;
         // 結果の窓が出る前に戻っても残るように、終局を受け取った時点で記録する
@@ -622,6 +625,12 @@ export default class UI {
         recordResult({ game: GAME, id, outcome: outcomeFromWinners(view.winners, view.you, view.players.length) });
     }
 
+    // 終局のあと：結果を閉じたあとも開き直せるように、「結果」と「もう一度」を出す
+    showEndButtons(show) {
+        $('#end-result').hidden = !show;
+        $('#end-again').hidden = !show || Boolean(this.controller?.lobby?.spectator);
+    }
+
     showResult() {
         this.recordLocalResult(this.view);
         const v = this.view;
@@ -650,6 +659,7 @@ export default class UI {
         ];
         $('#result-table').innerHTML = `<table><thead><tr><th></th>${cols}</tr></thead><tbody>${rows.join('')}</tbody></table>`;
         $('#result').showModal();
+        this.showEndButtons(true);
     }
 
     renderHelp() {

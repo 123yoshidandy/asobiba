@@ -195,8 +195,12 @@ export default class UI {
         $('#buttons').addEventListener('click', (event) => {
             if (event.target.closest('#hint')) return this.showHint();
             const button = event.target.closest('button[data-command]');
-            if (button && !button.disabled) this.send({ type: button.dataset.command });
+            if (!button || button.disabled) return;
+            if (button.dataset.command === 'result') return this.showResult();
+            if (button.dataset.command === 'again') return $('#again').click(); // 結果の窓の「もう一度」と同じ
+            this.send({ type: button.dataset.command });
         });
+        $('#result-look').addEventListener('click', () => $('#result').close());
         // 港のカード：取れるなら取る（押すと説明が出て、そこで取る）
         $('#harbor').addEventListener('click', (event) => {
             const card = event.target.closest('[data-card]');
@@ -368,7 +372,10 @@ export default class UI {
         $('#status').className = `status ${mine && v.phase !== 'end' ? 'mine' : ''}`;
         $('#status').innerHTML = `<strong>${escapeHtml(this.statusText())}</strong><span class="last">${escapeHtml(last)}</span>`;
         let buttons = '';
-        if (mine && v.phase === 'discover') {
+        // 終局のあと：結果を閉じたあとも開き直せるように、「結果」と「もう一度」を出す
+        if (v.phase === 'end') {
+            buttons = `<button class="btn secondary" data-command="result">結果</button>${this.controller?.lobby?.spectator ? '' : '<button class="btn primary" data-command="again">もう一度</button>'}`;
+        } else if (mine && v.phase === 'discover') {
             buttons = `<button class="btn primary" data-command="draw">めくる</button><button class="btn secondary" data-command="stop" ${v.drawn ? '' : 'disabled'}>止める</button>`;
         } else if (mine && v.phase === 'repel') {
             buttons = '<button class="btn red" data-command="repel">撃退</button><button class="btn secondary" data-command="keep">港に置く</button>';

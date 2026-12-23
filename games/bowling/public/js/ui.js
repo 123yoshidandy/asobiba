@@ -178,6 +178,8 @@ export default class UI {
         });
         // 結果
         $('look').addEventListener('click', () => $('result').close());
+        $('end-result').addEventListener('click', () => this.showResult());
+        $('end-again').addEventListener('click', () => $('again').click()); // 結果の窓の「もう一度」と同じ
         $('again').addEventListener('click', () => {
             $('result').close();
             if (this.controller?.isOnline) this.online.rematch(); // ロビーを出し、ホストの「もう一度」で再戦する
@@ -395,6 +397,7 @@ export default class UI {
         this.syncSliders();
         this.resize();
         this.render({ still: true });
+        this.showEndButtons(view.over);
         this.startLoop();
     }
 
@@ -521,6 +524,7 @@ export default class UI {
     render({ still = false } = {}) {
         const view = this.controller.getView();
         this.view = view;
+        if (!view.over) this.showEndButtons(false);
         if (this.hint && this.hint.seq !== view.eventSeq) this.clearHintMarks();
         this.collectLog(view);
         // 最後の投球を見せ終わる前にホームに戻っても残るように、終わった時点で記録する
@@ -758,6 +762,12 @@ export default class UI {
 
     // ---- 結果・知らせ ----
 
+    // 終局のあと：結果を閉じたあとも開き直せるように、「結果」と「もう一度」を出す
+    showEndButtons(show) {
+        $('end-result').hidden = !show;
+        $('end-again').hidden = !show || Boolean(this.controller?.lobby?.spectator);
+    }
+
     showResult() {
         const v = this.view;
         if (!v?.over || $('screen-game').hidden) return;
@@ -770,6 +780,7 @@ export default class UI {
         const ranking = v.players.map((p, id) => `${this.nameOf(id)} ${p.total}点`).join('・');
         $('result-detail').textContent = solo ? (mine >= loadBest() ? 'ベスト更新！' : `ベスト ${loadBest()}点`) : `${ranking}${draw ? '（同点）' : ''}`;
         $('result').showModal();
+        this.showEndButtons(true);
     }
 
     toast(message) {

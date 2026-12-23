@@ -455,6 +455,11 @@ function renderPrompt() {
 }
 
 function renderTray() {
+    // 終局のあと：結果を閉じたあとも開き直せるように、「結果」と「もう一度」を出す
+    if (view.phase === 'end') {
+        $('tray').innerHTML = `<div class="tray-end"><button type="button" class="secondary" data-act="result">結果</button>${controller?.lobby?.spectator ? '' : '<button type="button" class="primary" data-act="again">もう一度</button>'}</div>`;
+        return;
+    }
     const me = view.seat;
     if (me === null) {
         $('tray').innerHTML = '';
@@ -651,6 +656,8 @@ function setup() {
         const act = e.target.closest('[data-act]');
         if (act?.dataset.act === 'reroll') reroll();
         if (act?.dataset.act === 'discard') discard();
+        if (act?.dataset.act === 'result') showResult();
+        if (act?.dataset.act === 'again') $('again').click(); // 結果の窓の「もう一度」と同じ
     });
     $('again').addEventListener('click', () => {
         $('result-dialog').close();

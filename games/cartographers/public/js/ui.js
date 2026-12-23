@@ -317,6 +317,8 @@ export default class UI {
     }
 
     act(action) {
+        if (action === 'result') return this.showScores({ final: true, season: this.view.players[this.view.you].seasons.length - 1 });
+        if (action === 'again') return void (this.controller?.isOnline ? this.online.rematch() : this.newGame()); // 結果の窓の「もう一度」と同じ
         if (action === 'rotate' || action === 'flip') this.hintKey = null;
         if (action === 'rotate' && this.shape) this.shape = rotate(this.shape);
         if (action === 'flip' && this.shape) this.shape = flip(this.shape);
@@ -549,6 +551,11 @@ export default class UI {
 
     renderActions() {
         const view = this.view;
+        // 終局のあと：結果を閉じたあとも開き直せるように、「結果」と「もう一度」を出す
+        if (view.phase === 'end') {
+            $('#actions').innerHTML = `<button class="btn small secondary" data-act="result">結果</button>${this.controller?.lobby?.spectator ? '' : '<button class="btn small primary" data-act="again">もう一度</button>'}`;
+            return;
+        }
         const placement = this.placement();
         const canTurn = !!this.shape && !view.fallback;
         let label;
@@ -619,7 +626,7 @@ export default class UI {
         }).join('');
         $('#scores-body').innerHTML = `<table class="score-table">${head}${rows}</table>${done === 0 ? '<p class="muted">まだ得点した季節はありません</p>' : ''}`;
         $('#scores-buttons').innerHTML = final
-            ? '<button class="btn primary" data-act="again">もう一度</button><button class="btn secondary" data-act="home">ホーム</button>'
+            ? '<button class="btn primary" data-act="again">もう一度</button><button class="btn secondary" data-act="close">盤を見る</button><button class="btn secondary" data-act="home">ホーム</button>'
             : '<button class="btn secondary" data-act="close">閉じる</button>';
         if (!$('#scores').open) $('#scores').showModal();
     }

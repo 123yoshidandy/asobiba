@@ -335,6 +335,8 @@ export default class UI {
             const el = event.target.closest('[data-seat]');
             if (el) this.openPlayer(Number(el.dataset.seat));
         });
+        $('end-result').addEventListener('click', () => this.openResult());
+        $('end-again').addEventListener('click', () => (this.controller?.isOnline ? this.online.rematch() : this.start())); // 結果のシートの「もう一度」と同じ
         $('actions').addEventListener('click', event => {
             const button = event.target.closest('button[data-act]');
             if (button && !button.disabled) this.doAct(button.dataset.act);
@@ -591,6 +593,10 @@ export default class UI {
         set('pass', acting || storm);
         $('hint').hidden = !this.controller || !!v.result || Boolean(this.controller.isOnline); // ヒントはローカル対戦だけ
         $('hint').disabled = !acting;
+        // 終局のあと：結果を閉じたあとも開き直せるように、「結果」と「もう一度」を出す
+        $('actions').hidden = !!v.result;
+        $('end-bar').hidden = !v.result;
+        $('end-again').hidden = Boolean(this.controller?.lobby?.spectator);
     }
 
     renderNews(v) {

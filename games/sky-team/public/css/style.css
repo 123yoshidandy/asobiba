@@ -305,3 +305,7 @@ button:disabled { opacity: .4; cursor: default; }
 
 /* 要望・不具合のリンクも、隣のボタンと同じ色にする（指定がないと、リンクの既定の青になる） */
 .feedback-link { color: inherit; }
+
+/* 終局のあと：サイコロの欄に「結果」と「もう一度」（欄の高さは変えない） */
+.tray-end { display: flex; gap: 10px; width: 100%; }
+.tray-end button { flex: 1; height: 46px; }

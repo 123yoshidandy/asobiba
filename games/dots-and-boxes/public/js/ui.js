@@ -188,6 +188,8 @@ export default class UI {
         });
         // 結果
         $('look').addEventListener('click', () => $('result').close());
+        $('end-result').addEventListener('click', () => this.showResult());
+        $('end-again').addEventListener('click', () => $('again').click()); // 結果の窓の「もう一度」と同じ
         $('again').addEventListener('click', () => {
             $('result').close();
             if (this.controller?.isOnline) this.online.rematch(); // ロビーを出し、ホストの「もう一度」で再戦する
@@ -290,6 +292,7 @@ export default class UI {
         $('screen-title').hidden = true;
         $('screen-game').hidden = false;
         this.render({ still: true });
+        this.showEndButtons(view.over);
     }
 
     // ---- 描画 ----
@@ -302,6 +305,7 @@ export default class UI {
     render({ still = false } = {}) {
         const view = this.controller.getView();
         this.view = view;
+        if (!view.over) this.showEndButtons(false);
         // 見返しの間は、描く間だけ過去の局面にする（手番・勝敗などの判定は、今のビューのまま）
         this.review.record(view);
         this.view = this.review.apply(view);
@@ -343,6 +347,7 @@ export default class UI {
         this.resultTimer?.();
         this.resultTimer = null;
         this.resultShown = true;
+        this.showEndButtons(true); // 結果の窓を出す前に見返し始めても、結果を開けるように
         this.hint = null;
         this.render({ still: true });
     }
@@ -553,6 +558,12 @@ export default class UI {
 
     // ---- 結果・知らせ ----
 
+    // 終局のあと：結果を閉じたあとも開き直せるように、「結果」と「もう一度」を出す
+    showEndButtons(show) {
+        $('end-result').hidden = !show;
+        $('end-again').hidden = !show || Boolean(this.controller?.lobby?.spectator);
+    }
+
     showResult() {
         const v = this.view;
         if (!v?.over || $('screen-game').hidden) return;
@@ -566,6 +577,7 @@ export default class UI {
         const ranked = [...v.players].sort((a, b) => (v.misere ? a.score - b.score : b.score - a.score) || a.id - b.id);
         $('result-scores').innerHTML = ranked.map(p => `<li class="${v.winners.includes(p.id) ? 'won' : ''}">${art.seatBadge(p.id)}<span class="name">${escapeHtml(this.nameOf(p.id))}</span><b class="score">${p.score}</b></li>`).join('');
         $('result').showModal();
+        this.showEndButtons(true);
     }
 
     toast(message) {

@@ -302,3 +302,8 @@ dialog h2:focus-visible { outline: none; }
 
 /* 結果の見出し：勝った人の名前が長いときは、省略記号で縮める */
 #result-title { min-width: 0; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+
+/* 終局のあと：上の欄に「結果」と「もう一度」を出す。欄の高さは変えず、使えないヒントはしまう */
+.btn.end-btn { flex: none; min-width: 0; height: 34px; padding: 0 8px; border-radius: 9px; font-size: 13px; white-space: nowrap; }
+.topbar:has(> .end-btn:not([hidden])) { gap: 4px; }
+.topbar:has(> .end-btn:not([hidden])) > #hint { display: none; }
