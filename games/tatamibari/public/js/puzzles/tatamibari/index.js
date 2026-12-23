@@ -1,12 +1,13 @@
 /**
  * タタミバリ
  * 問題・状態・入力の形は logic.js の先頭。解が1つの問題だけを作る
- * ヒントは、答えにない線を消す手を先に出し、次に置き方がいちばん少ない記号の長方形のふちを示す
+ * ヒントは、答えにない線を消す手を先に出し、次に理屈で形が決まる長方形のふちを、理由と一緒に示す
+ * ヒントの cells は、長方形（消す線の両側）のマスの番号と、理由になるマス { why: 番号 }
  */
 
 import {
     generate, countSolutions, candidatesOf, regionsOf, regionOk, crossesOf, edgeCount, edgeCells, edgesOfRects, rectEdges,
-    isEdgeList, cellsOf, innerEdges, SIZES, SQUARE, TALL, WIDE
+    isEdgeList, cellsOf, innerEdges, deduceRect, sameRect, SIZES, SQUARE, TALL, WIDE
 } from './logic.js';
 import { render } from './render.js';
 import examples from './examples.js';
@@ -27,6 +28,25 @@ const validState = (puzzle, state) => Boolean(state) && isEdgeList(puzzle, state
 const sortNumbers = (list) => list.slice().sort((a, b) => a - b);
 
 const SYMBOL_NAMES = { [SQUARE]: '■（正方形）', [TALL]: '｜（縦長）', [WIDE]: '―（横長）' };
+
+// 形が決まった理由の文
+function reasonText(puzzle, found) {
+    const name = (k) => SYMBOL_NAMES[puzzle.clues[k][1]];
+    const mark = (k) => SYMBOL_NAMES[puzzle.clues[k][1]][0];
+    const own = name(found.k);
+    const { reason, cell } = found;
+    if (!reason) {
+        return cell === undefined
+            ? `${own} は、ほかの記号や線をよけると、この形しか置けません`
+            : `色のマスに届くのは、この ${own} の長方形だけで、形もこれに決まります`;
+    }
+    if (reason.kind === 'common') return `色のマスは ${mark(reason.clue)} がどう置いても通ります。よけると、${own} はこの形です`;
+    if (reason.kind === 'only') return `色のマスに届くのは ${own} だけです。そこを通る形は、これに決まります`;
+    if (reason.kind === 'cross') return `${own} のほかの形は、線が十字になるので置けません。これに決まります`;
+    const lost = reason.empty === undefined ? '色のマスに届く長方形がなく' : `${mark(reason.empty)} の置き場がなく`;
+    if (reason.kind === 'dead') return `${own} をほかの形にすると、${lost}なるものがあります。残るのはこれです`;
+    return `${own} を別の形にして先へ進めると、${lost}なります。残るのはこれです`;
+}
 
 const tatamibari = {
     id: 'tatamibari',
@@ -90,7 +110,7 @@ const tatamibari = {
         return { solved: allOk && !bad.size, errors: sortNumbers([...bad]) };
     },
 
-    // 次の一手：答えにない線があれば消す。なければ、置き方がいちばん少ない記号の長方形のふちを引く
+    // 次の一手：答えにない線があれば消す。なければ、理屈で形が決まる長方形のふちを引く。決まらなければ、置き方のいちばん少ない記号の答えを引く
     hint(puzzle, state) {
         if (!validState(puzzle, state) || tatamibari.check(puzzle, state).solved) return null;
         const answer = answerOf(puzzle);
@@ -99,23 +119,28 @@ const tatamibari = {
             return { input: { edges: [wrong], value: 0 }, cells: edgeCells(puzzle, wrong), message: 'この線はちがいます。消します' };
         }
         const drawn = new Set(state.edges);
-        const candidates = candidatesOf(puzzle);
+        const show = (rect, message, why = []) => {
+            const cells = cellsOf(rect, puzzle.width);
+            const missing = rectEdges(puzzle, rect).filter(edge => !drawn.has(edge));
+            return { input: { edges: missing, value: 1 }, cells: [...cells, ...why.filter(x => !cells.includes(x)).map(x => ({ why: x }))], message };
+        };
         // ふちの線が足りない、答えの長方形
-        const open = answer.rects.map(rect => ({ rect, missing: rectEdges(puzzle, rect).filter(edge => !drawn.has(edge)) })).filter(x => x.missing.length);
+        const open = answer.rects.filter(rect => rectEdges(puzzle, rect).some(edge => !drawn.has(edge)));
+        const found = deduceRect(puzzle, state.edges);
+        if (found && open.some(rect => sameRect(rect, found.rect))) {
+            const why = found.reason?.why ?? (found.cell === undefined ? [] : [found.cell]);
+            return show(found.rect, reasonText(puzzle, found), why);
+        }
         if (!open.length) return null;
-        const choices = open.map(({ rect, missing }) => {
+        const candidates = candidatesOf(puzzle);
+        const choices = open.map((rect) => {
             const clue = puzzle.clues.findIndex(([cell]) => cellsOf(rect, puzzle.width).includes(cell));
-            // その記号の置き方のうち、中に引いた線を含まないもの
             const n = candidates.byClue[clue].filter(candidate => !innerEdges(puzzle, candidate.rect).some(edge => drawn.has(edge))).length;
-            return { rect, missing, clue, n };
+            return { rect, clue, n };
         });
-        choices.sort((x, y) => x.n - y.n || x.missing.length - y.missing.length || x.clue - y.clue);
-        const { rect, missing, clue, n } = choices[0];
-        const name = SYMBOL_NAMES[puzzle.clues[clue][1]];
-        const message = n === 1
-            ? `${name} の長方形は、ほかの記号をよけると、この形しか置けません`
-            : `${name} の長方形は、こうなります`;
-        return { input: { edges: missing, value: 1 }, cells: cellsOf(rect, puzzle.width), message };
+        choices.sort((x, y) => x.n - y.n || x.clue - y.clue);
+        const { rect, clue } = choices[0];
+        return show(rect, `${SYMBOL_NAMES[puzzle.clues[clue][1]]} の長方形は、こうなります`);
     },
 
     // 試験用：でたらめな1手（1〜3本の線を引くか、消す）

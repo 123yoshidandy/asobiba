@@ -19,6 +19,7 @@ const CSS = `
 .tatamibari .cell-mark { fill: transparent; }
 .tatamibari .cell-mark.error { fill: var(--error); fill-opacity: .25; }
 .tatamibari .cell-mark.recommended { fill: var(--hint-fill); }
+.tatamibari .cell-mark.why { opacity: .55; }
 .tatamibari .grid { stroke: var(--line); stroke-width: 1; stroke-dasharray: 2 3; }
 .tatamibari .dot { fill: var(--ink-faint); }
 .tatamibari .edge { stroke: var(--ink); stroke-linecap: round; }
@@ -85,7 +86,9 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     let prevEdges = null; // 前に描いた線（新しく引いた線だけを軽く現れさせる）
     const paint = () => {
         const errors = new Set(decoration.errors ?? []);
-        const lit = new Set(decoration.highlight ?? []);
+        // 理由になるマス（{ why }）は色だけ付けて、枠は長方形（消す線の両側）にだけ付ける
+        const lit = new Set((decoration.highlight ?? []).filter(x => typeof x === 'number'));
+        const why = new Set((decoration.highlight ?? []).flatMap(x => (typeof x === 'number' ? [] : [x.why])));
         // 今のなぞりを重ねた線
         const shown = new Set(state.edges);
         const preview = new Set();
@@ -112,7 +115,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         edgeLayer.replaceChildren(...lines);
         prevEdges = new Set(state.edges);
         const top = [];
-        const cells = decoration.highlight ?? [];
+        const cells = [...lit];
         if (cells.length) {
             const rows = cells.map(x => Math.floor(x / w));
             const cols = cells.map(x => x % w);
@@ -122,7 +125,8 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         topLayer.replaceChildren(...top);
         marks.forEach((mark, i) => {
             mark.classList.toggle('error', errors.has(i));
-            mark.classList.toggle('recommended', lit.has(i));
+            mark.classList.toggle('recommended', lit.has(i) || why.has(i));
+            mark.classList.toggle('why', why.has(i));
         });
         root.classList.toggle('solved', Boolean(decoration.solved));
     };
