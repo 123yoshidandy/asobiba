@@ -17,7 +17,7 @@ import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl, GAME } from './online-config.js';
 import { recordResult, currentUser } from './netplay/user-stats.js';
 import { PLAYERS, CLOCK_PRESETS } from './game.js';
-import { reading, isLow, formatClock } from './clock.js';
+import { paintClocks } from './clock-ui.js';
 import { normalizeLevel } from './cpu-player.js';
 import { symbolsSvg, pieceHtml } from './art.js';
 import { pic } from './help-pictures.js';
@@ -30,7 +30,6 @@ const RESULT_DELAY_MS = 900;
 const PLACE_MS = 220;   // 置いた駒の動き（.piece.placed）の長さ
 const REASON_TEXT = { checkmate: '詰み', resign: '投了', repetition: '千日手', 'perpetual-check': '連続王手の千日手', timeout: '時間切れ' };
 const CLOCK_TICK_MS = 100;
-const FLAG_PING_MS = 1000;   // オンラインで時計が0になったあと、サーバーに時間切れを確かめてもらう間隔
 const CLOCK_OPTIONS = Object.entries(CLOCK_PRESETS).map(([value, preset]) => ({ value, label: preset.label }));
 const HANDICAP_IDS = ['none', ...Object.keys(HANDICAPS)];
 const handicapLabel = (id) => HANDICAPS[id]?.label ?? '平手';
@@ -511,45 +510,11 @@ export default class UI {
 
     // ---- 持ち時間 ----
 
-    // 時計の今の時刻（オンラインはサーバーの時刻に合わせる）
-    clockNow() {
-        const c = this.controller;
-        if (!c) return Date.now();
-        return c.isOnline ? c.net.serverNow() : c.clockNow();
-    }
-
     // 時計の数字だけを描き直す。手番の時計は、手番が始まった時刻からの経過を引いて出す
     // 秒読みに入ったら、その手の秒読みの残りを出し、「秒読み」の印を付ける
     updateClocks() {
         const v = this.view;
-        if (!v?.clock || !this.controller) return;
-        const { config, sides, running, startedAt } = v.clock;
-        const elapsed = running !== null && startedAt !== null ? Math.max(0, this.clockNow() - startedAt) : 0;
-        let runningRead = null;
-        document.querySelectorAll('[data-clock-seat]').forEach(el => {
-            const seat = Number(el.dataset.clockSeat);
-            const read = reading(config, sides[seat], seat === running ? elapsed : 0);
-            if (seat === running) runningRead = read;
-            const text = `${formatClock(read.shown)}${read.byoyomi && read.periods > 1 ? `×${read.periods}` : ''}`;
-            if (el.textContent !== text) el.textContent = text;
-            el.classList.toggle('byoyomi', read.byoyomi || (config.byoyomi > 0 && sides[seat].main === 0));
-            el.classList.toggle('running', seat === running && !v.over);
-            el.classList.toggle('low', !v.over && isLow(read) && (seat === running || read.total === 0));
-            el.classList.toggle('paused', seat === running && Boolean(v.clockPaused));
-        });
-        if (running === null || v.over || !runningRead) return;
-        // 自分の時計（2人で遊ぶときは手番の人の時計）が残り10秒になったら、手番ごとに1回知らせる
-        const mine = v.twoPlayers || running === v.you;
-        const key = `${v.ply}:${running}:${startedAt}`;
-        if (mine && isLow(runningRead) && runningRead.total > 0 && this.lowWarned !== key) {
-            this.lowWarned = key;
-            music.play('notify');
-        }
-        // オンラインで時計が0になったら、サーバーに時間切れを確かめてもらう（相手が指さないときも終わるように）
-        if (this.controller.isOnline && runningRead.total === 0 && Date.now() - this.lastFlagPing >= FLAG_PING_MS) {
-            this.lastFlagPing = Date.now();
-            this.controller.net.ping();
-        }
+        paintClocks(v, this.controller, this, () => music.play('notify'), v?.ply);
     }
 
     renderBoard(view) {
