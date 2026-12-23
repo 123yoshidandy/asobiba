@@ -74,7 +74,7 @@ export default class LocalGameController {
     scheduleCpu() {
         this.cancelCpu?.();
         this.cancelCpu = null;
-        if (!isCpuTurn(this.game)) return;
+        if (this.paused || !isCpuTurn(this.game)) return;
         const phase = this.game.phase;
         const delay = phase === 'give' ? CPU_GIVE_DELAY_MS : phase === 'pass' ? CPU_PASS_DELAY_MS : CPU_ANSWER_DELAY_MS;
         if (this.stallGuard.stopped(this.game)) return;
@@ -103,5 +103,16 @@ export default class LocalGameController {
     stop() {
         this.cancelCpu?.();
         this.cancelCpu = null;
+    }
+
+    // 遊び方・記録を開いている間は、CPU を止める
+    pause() {
+        this.paused = true;
+        this.stop();
+    }
+
+    resume() {
+        this.paused = false;
+        this.scheduleCpu();
     }
 }
