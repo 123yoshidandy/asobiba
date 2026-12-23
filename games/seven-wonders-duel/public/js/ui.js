@@ -153,6 +153,7 @@ export default class UI {
         this.hintCommand = null;
         this.view = null;
         this.openedPrompt = null;
+        this.resultShown = false;
         $('#screen-title').hidden = true;
         $('#screen-game').hidden = false;
         this.lastSeq = this.controller.getView().events.at(-1)?.seq ?? 0; // 始めた時点までの出来事は動かさない
@@ -210,7 +211,10 @@ export default class UI {
         $('#open-help-game').addEventListener('click', () => $('#help').showModal());
         $('#hint').addEventListener('click', () => this.showHint());
         $('#open-log').addEventListener('click', () => this.openLog());
-        $('#status').addEventListener('click', () => this.reopenPrompt() || this.openLog());
+        $('#status').addEventListener('click', (event) => {
+            if (event.target.closest('[data-act="result"]')) this.showResult();
+            else this.reopenPrompt() || this.openLog();
+        });
         document.querySelectorAll('dialog').forEach(dialog => {
             // 外側を押したら閉じる（選択は消さず、「盤を見る」扱い）
             dialog.addEventListener('click', (event) => {
@@ -424,7 +428,9 @@ export default class UI {
         const last = v.logs.at(-1) ?? '';
         const mine = v.actors.includes(v.you);
         $('#status').classList.toggle('mine', mine);
-        $('#status').innerHTML = `<strong>${escapeHtml(this.statusText())}</strong><span class="last">${escapeHtml(last)}</span>`;
+        // 終局の窓は閉じられるので、ここから出し直せる（もう一度・再戦も窓の中）
+        const result = v.phase === 'end' ? '<button type="button" class="btn primary status-btn" data-act="result">結果・もう一度</button>' : '';
+        $('#status').innerHTML = `<strong>${escapeHtml(this.statusText())}</strong><span class="last">${escapeHtml(last)}</span>${result}`;
     }
 
     // 新しい出来事から効果音を1つ鳴らす。自分の手はその音、相手の手は notify、自分の番になったら turn、終わりは勝ち負け
@@ -751,7 +757,14 @@ export default class UI {
         const v = this.view;
         this.cancelResult?.();
         this.cancelResult = null;
-        if (v.phase !== 'end') return;
+        if (v.phase !== 'end') {
+            // 再戦が始まったら、前の対局の結果を残さない
+            this.resultShown = false;
+            if ($('#result').open) $('#result').close();
+            return;
+        }
+        // 閉じて盤を見ているときは、描き直しで出し直さない
+        if (this.resultShown) return;
         this.cancelResult = Motion.afterIdle(() => this.showResult(), RESULT_DELAY_MS);
     }
 
@@ -766,6 +779,7 @@ export default class UI {
         $('#result-sub').textContent = sub;
         $('#result-table').innerHTML = `<tr><th></th>${order.map(s => `<th>${escapeHtml(v.players[s].name)}</th>`).join('')}</tr>`
             + rows.map(([k, label]) => `<tr class="${k}"><td>${label}</td>${order.map(s => `<td>${v.players[s].score[k]}</td>`).join('')}</tr>`).join('');
+        this.resultShown = true;
         document.querySelectorAll('dialog[open]').forEach(d => d.close());
         $('#result').showModal();
     }
