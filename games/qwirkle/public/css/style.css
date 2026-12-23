@@ -228,3 +228,6 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 
 /* 結果の見出し：勝った人の名前が長いときは、省略記号で縮める */
 #sheet-title { min-width: 0; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+
+/* 要望・不具合のリンクも、隣のボタンと同じ色にする（指定がないと、リンクの既定の青になる） */
+.feedback-link { color: inherit; }
