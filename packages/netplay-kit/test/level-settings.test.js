@@ -32,6 +32,15 @@ describe('levelSettings', () => {
         expect(settings.validate({ size: '6' }, { size: '8', level: 'easy' })).toEqual({ size: '6', level: 'easy' });
     });
 
+    it('設定が空（null・undefined）でも落ちず、今の値を保つ', () => {
+        const base = { defaults: () => ({ size: '8' }), validate: (patch, current) => ({ size: patch.size ?? current.size ?? '8' }) };
+        const settings = levelSettings(normalize, { base });
+        for (const empty of [null, undefined, {}]) {
+            expect(settings.validate(empty, { size: '6', level: 'easy' })).toEqual({ size: '6', level: 'easy' });
+            expect(settings.validate({}, empty)).toEqual({ size: '8', level: 'normal' });
+        }
+    });
+
     it('強さのない部屋（前からある部屋）は ふつう', () => {
         const settings = levelSettings(normalize);
         expect(settings.of({})).toBe('normal');

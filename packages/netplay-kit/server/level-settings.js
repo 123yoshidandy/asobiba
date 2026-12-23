@@ -21,8 +21,8 @@ import { cpuTakesOver } from './cpu-takes-over.js';
 
 export function levelSettings(normalizeLevel, { key = 'level', base } = {}) {
     const of = (settings) => normalizeLevel(settings?.[key]);
-    const without = (object = {}) => {
-        const { [key]: _, ...rest } = object;
+    const without = (object) => {
+        const { [key]: _, ...rest } = object ?? {};
         return rest;
     };
     return {
