@@ -214,6 +214,87 @@ export function eliminate(geo, grid, cand) {
     return changed;
 }
 
+// ---------- ヒントの理由 ----------
+// eliminate と同じ理屈を、1つずつ、根拠と一緒に取り出す（問題作りと難しさの確かめは、上の eliminate を使う）
+
+const spotsOf = (grid, cand, unit, bit) => unit.cells.filter(cell => !grid[cell] && (cand[cell] & bit));
+const removals = (grid, cand, cells, mask, keep) => cells.filter(cell => !keep.includes(cell) && !grid[cell] && (cand[cell] & mask));
+
+// 今の候補に対して、しぼり方が成り立つなら { spots（根拠のマス）, removed, mask }、成り立たなければ null
+export function applyStep(geo, grid, cand, step) {
+    let spots;
+    let target;
+    let mask = bitOf(step.digit ?? 0);
+    if (step.kind === 'pair') {
+        mask = step.mask;
+        spots = step.cells;
+        if (!spots.every(cell => !grid[cell] && bitCount(cand[cell]) === 2 && cand[cell] === mask)) return null;
+        target = step.unit.cells;
+    } else {
+        spots = spotsOf(grid, cand, step.unit, mask);
+        if (!spots.length || !spots.every(cell => step.into.cells.includes(cell))) return null;
+        target = step.into.cells;
+    }
+    const removed = removals(grid, cand, target, mask, spots);
+    if (!removed.length) return null;
+    for (const cell of removed) cand[cell] &= ~mask;
+    return { spots, removed, mask };
+}
+
+// 今の候補から、1つでも候補が減るしぼり方を1つ（なければ null）。候補は、しぼったあとに書き替える
+export function nextElimination(geo, grid, cand) {
+    const boxes = geo.units.filter(u => u.kind === 'box');
+    const lines = geo.units.filter(u => u.kind !== 'box');
+    const tryStep = (step) => {
+        const found = applyStep(geo, grid, cand, step);
+        return found && { ...step, ...found };
+    };
+    for (let digit = 1; digit <= geo.size; digit++) {
+        const bit = bitOf(digit);
+        // ブロックの中で、1つの行（列）にそろっている
+        for (const unit of boxes) {
+            if (spotsOf(grid, cand, unit, bit).length < 2) continue;
+            for (const into of lines) {
+                const step = tryStep({ kind: 'pointing', digit, unit, into });
+                if (step) return step;
+            }
+        }
+        // 行（列）の中で、1つのブロックにそろっている
+        for (const unit of lines) {
+            const spots = spotsOf(grid, cand, unit, bit);
+            if (spots.length < 2) continue;
+            const step = tryStep({ kind: 'claiming', digit, unit, into: boxes[geo.boxOf(spots[0])] });
+            if (step) return step;
+        }
+    }
+    for (const unit of geo.units) {
+        const pairs = unit.cells.filter(cell => !grid[cell] && bitCount(cand[cell]) === 2);
+        for (let a = 0; a < pairs.length; a++) {
+            for (let b = a + 1; b < pairs.length; b++) {
+                if (cand[pairs[a]] !== cand[pairs[b]]) continue;
+                const step = tryStep({ kind: 'pair', unit, cells: [pairs[a], pairs[b]], mask: cand[pairs[a]] });
+                if (step) return step;
+            }
+        }
+    }
+    return null;
+}
+
+// まとまりの中で、その数字が入るマスが1つだけの所を、kinds の順に探す
+export function findHidden(geo, grid, cand, kinds = ['box', 'row', 'col']) {
+    for (const kind of kinds) {
+        for (const unit of geo.units) {
+            if (unit.kind !== kind) continue;
+            for (let value = 1; value <= geo.size; value++) {
+                if (unit.cells.some(cell => grid[cell] === value)) continue;
+                const spots = spotsOf(grid, cand, unit, bitOf(value));
+                if (spots.length === 1) return { kind: 'hidden', cell: spots[0], value, unit };
+            }
+        }
+    }
+    return null;
+}
+
 // 理屈だけで最後まで解けるか（解ければ、解は1つに決まっている）
 export function solvableByLogic(puzzle, level, grid = puzzle.givens) {
     const geo = geometry(puzzle);

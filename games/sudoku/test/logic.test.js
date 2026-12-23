@@ -41,4 +41,23 @@ describe('数独のロジック', () => {
         expect(state.notes[peer]).toBe(0);
         expect(sudoku.applyInput(puzzle, state, { type: 'note', cell: empty, value: 3 })).toBe(state);
     });
+
+    it('ヒントは、ブロックの「ここだけ」を先に出し、根拠のマスも返す', () => {
+        const puzzle = generate(1, 'normal');
+        const hint = sudoku.hint(puzzle, sudoku.initialState(puzzle));
+        expect(hint.message).toContain('このブロックで');
+        expect(hint.cells[0]).toBe(hint.input.cell);
+        expect(hint.cells.length).toBe(9);
+    });
+
+    it('候補を書くと、メモのない空きマスにだけ候補が入る', () => {
+        const puzzle = generate(3, 'hard');
+        const empty = puzzle.givens.indexOf(0);
+        let state = sudoku.initialState(puzzle);
+        state = sudoku.applyInput(puzzle, state, { type: 'note', cell: empty, value: 1 });
+        const filled = sudoku.applyInput(puzzle, state, { type: 'fill' });
+        expect(filled.notes[empty]).toBe(1 << 1);
+        expect(filled.notes.filter(Boolean).length).toBe(puzzle.givens.filter(d => !d).length);
+        expect(sudoku.applyInput(puzzle, filled, { type: 'fill' })).toBe(filled);
+    });
 });
