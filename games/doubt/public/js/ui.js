@@ -14,6 +14,7 @@ import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-stats.js';
 import { getServerUrl } from './online-config.js';
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
+import { answerTime, isOwnTimeout } from './game-view.js';
 import { renderHelpPictures } from './help-pictures.js';
 import { symbolsSvg, cardHtml, backHtml } from './art.js';
 import { fly, rectOf, reducedMotion } from './animator.js';
@@ -213,10 +214,16 @@ export default class UI {
         $('#result-home').addEventListener('click', () => (this.controller?.isOnline ? this.online.leave() : this.showTitle()));
         $('#home').addEventListener('click', () => this.goHome());
         $('#open-help-title').addEventListener('click', () => $('#help').showModal());
-        $('#open-help-game').addEventListener('click', () => $('#help').showModal());
+        $('#open-help-game').addEventListener('click', () => {
+            $('#help').showModal();
+            this.syncWindow();
+        });
+        ['#help', '#log-dialog'].forEach(id => $(id).addEventListener('close', () => this.syncWindow()));
+        document.addEventListener('visibilitychange', () => this.syncWindow());
         $('#open-log').addEventListener('click', () => {
             $('#log').innerHTML = this.logLines.map(line => `<li>${escapeHtml(line)}</li>`).join('');
             $('#log-dialog').showModal();
+            this.syncWindow();
             $('#log').scrollTop = $('#log').scrollHeight;
         });
 
@@ -379,6 +386,7 @@ export default class UI {
         case 'answer':
             this.display = this.withState(event);
             this.render();
+            if (isOwnTimeout(event, this.view.you)) this.toast('時間切れ：ダウトしませんでした');
             return STEP_MS.answer;
         case 'accept':
             this.display = this.withState(event);
@@ -494,17 +502,40 @@ export default class UI {
     }
 
     // ダウトを選ぶ残り時間を、棒が縮んで見せる（時間切れの判定は、ローカルはコントローラー、オンラインはサーバー）
-    startBar(ms) {
+    startBar({ ms, from }) {
         this.stopBar();
         const bar = $('#window');
         bar.hidden = false;
-        this.bar = $('#window i').animate([{ transform: 'scaleX(1)' }, { transform: 'scaleX(0)' }], { duration: ms, easing: 'linear', fill: 'forwards' });
+        this.bar = $('#window i').animate([{ transform: `scaleX(${from})` }, { transform: 'scaleX(0)' }], { duration: ms, easing: 'linear', fill: 'forwards' });
     }
 
     stopBar() {
         this.bar?.cancel();
         this.bar = null;
         $('#window').hidden = true;
+    }
+
+    // 画面が遊び方・履歴に隠れているか、別のアプリに移っている
+    covered() {
+        return document.hidden || $('#help').open || $('#log-dialog').open;
+    }
+
+    // ダウトを選ぶ時間の棒と時計を、今の画面に合わせる
+    // 端末の中の対局は、隠れている間は時計を止め、戻ったら数え直す。オンラインは、サーバーの時刻で進み続ける
+    syncWindow() {
+        const view = this.view;
+        if (!this.controller || !view) return;
+        const online = Boolean(this.controller.isOnline);
+        if (this.canAnswer() && (online || !this.covered())) {
+            // 同じ場面では、棒は1回だけ始める（ほかの人の返事が届いても、数え直さない）
+            if (this.barKey !== view.plays) this.startBar(answerTime(view, online ? this.controller.net.serverNow() : null));
+            this.barKey = view.plays;
+            this.controller.armWindow?.();
+        } else {
+            this.stopBar();
+            this.barKey = null;
+            if (!online) this.controller.clearWindow?.();
+        }
     }
 
     // 再生が終わったあと：今できることに合わせる。終わっていれば結果を出す
@@ -519,15 +550,7 @@ export default class UI {
         const can = this.canPlay() || canAnswer;
         if (can && !this.couldAct) music.play('turn', { delay: 0.15 });
         this.couldAct = can;
-        if (canAnswer) {
-            // 同じ場面では、棒は1回だけ始める（ほかの人の返事が届いても、数え直さない）
-            if (this.barKey !== view.plays) this.startBar(view.challengeMs);
-            this.barKey = view.plays;
-            this.controller?.armWindow?.();
-        } else {
-            this.stopBar();
-            this.barKey = null;
-        }
+        this.syncWindow();
         if (view.phase === 'end' && !$('#result').open) this.showResult();
     }
 

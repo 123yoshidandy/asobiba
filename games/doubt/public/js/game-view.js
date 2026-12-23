@@ -6,6 +6,18 @@
  * 画面はビューだけを見て描く。オンライン対戦では、このビューをそのまま各端末に送る
  */
 
+// ダウトを選ぶ残り時間。ms：残り、from：棒の始まりの幅（全体を1とする）
+// オンラインは、サーバーの締め切りに合わせる（now はサーバーの時刻）。端末の中の対局（now が null）は、いつも満額
+export function answerTime(view, now = null) {
+    const total = view.challengeMs;
+    if (now === null || !view.challengeEndsAt) return { ms: total, from: 1 };
+    const ms = Math.max(0, Math.min(total, view.challengeEndsAt - now));
+    return { ms, from: ms / total };
+}
+
+// 自分が時間切れで「しない」になった出来事か（画面で知らせる）
+export const isOwnTimeout = (event, you) => event.type === 'answer' && Boolean(event.timeout) && event.seat === you;
+
 // seat：見る人の席（null なら観戦者）。since：このログの数より後だけを送る。events：演出用のイベントを入れるか
 export function createGameView(game, seat, { since = 0, events = true } = {}) {
     const mine = seat !== null && seat !== undefined;
