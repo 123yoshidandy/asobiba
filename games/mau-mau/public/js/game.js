@@ -278,6 +278,8 @@ export default class Game {
         this.lacks[target] = [];
         this.log(`${this.players[seat].name}が、${this.players[target].name}のマウの言い忘れを指摘した。${this.players[target].name}は${cards.length}枚引く`);
         this.emit({ type: 'catch', seat, target, cards });
+        // 指摘で山札が尽きると、手番の人が出せも引けもしないことがある（打てる手があれば、何も変わらない）
+        this.settle();
         return true;
     }
 
