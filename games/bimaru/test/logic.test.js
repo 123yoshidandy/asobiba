@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-    generate, countSolutions, analyze, statusOf, directDeductions, logicSolve, solutionShips, SPECS, WATER, SHIP, pieceAt
+    generate, countSolutions, analyze, statusOf, directDeductions, logicSolve, solutionShips, SPECS, WATER, SHIP, pieceAt, errorReason
 } from '../public/js/puzzles/bimaru/logic.js';
 import bimaru from '../public/js/puzzles/bimaru/index.js';
 import STAGES from '../public/js/puzzles/bimaru/stages.js';
@@ -178,5 +178,30 @@ describe('ビマルのロジック', () => {
             else expect(errors).toEqual([]);
             expect(solved).toBe(Boolean(example.solved));
         }
+    });
+});
+
+describe('まちがいの一言', () => {
+    const marks = (n, ones = [], twos = []) => Array.from({ length: n }, (_, i) => (ones.includes(i) ? 1 : twos.includes(i) ? 2 : 0));
+
+    it('解けた盤と、解いている途中の盤では、理由が出ない', () => {
+        const puzzle = generate(3, 'easy');
+        let state = bimaru.initialState(puzzle);
+        for (let step = 0; step < 300 && !bimaru.check(puzzle, state).solved; step++) {
+            expect(errorReason(puzzle, state)).toBeNull();
+            state = bimaru.applyInput(puzzle, state, bimaru.hint(puzzle, state).input);
+        }
+        expect(bimaru.check(puzzle, state).solved).toBe(true);
+        expect(errorReason(puzzle, state)).toBeNull();
+    });
+
+    it('破っている決まりを、1つだけ言う', () => {
+        expect(errorReason({ size: 4, rows: [4, 4, 4, 4], cols: [4, 4, 4, 4], fleet: [2, 1, 1], givens: Array(16).fill(0) }, { marks: marks(16, [], [0, 5]) })).toBe('船が斜めに接しています');
+        expect(errorReason({ size: 4, rows: [1, 4, 4, 4], cols: [4, 4, 4, 4], fleet: [2, 1, 1], givens: Array(16).fill(0) }, { marks: marks(16, [], [0, 2, 7]) })).toBe('船が斜めに接しています');
+        expect(errorReason({ size: 4, rows: [1, 4, 4, 4], cols: [4, 4, 4, 4], fleet: [2, 1, 1], givens: Array(16).fill(0) }, { marks: marks(16, [], [0, 2]) })).toBe('行の船のマスが、数字より多いです');
+        expect(errorReason({ size: 4, rows: [4, 4, 4, 4], cols: [1, 4, 4, 4], fleet: [2, 1, 1], givens: Array(16).fill(0) }, { marks: marks(16, [], [0, 8]) })).toBe('列の船のマスが、数字より多いです');
+        expect(errorReason({ size: 4, rows: [4, 4, 4, 4], cols: [4, 4, 4, 4], fleet: [2, 1, 1], givens: Array(16).fill(0) }, { marks: marks(16, [], [0, 1, 2]) })).toBe('船が長すぎます');
+        expect(errorReason({ size: 4, rows: [4, 4, 4, 4], cols: [4, 4, 4, 4], fleet: [2, 1, 1], givens: Array(16).fill(0) }, { marks: marks(16, [2, 10], [0, 1, 8, 9]) })).toBe('同じ長さの船が多すぎます');
+        expect(errorReason({ size: 4, rows: [4, 4, 4, 4], cols: [4, 4, 4, 4], fleet: [2, 1, 1], givens: Array(16).fill(0).map((c, v) => (v === 0 ? 2 : c)) }, { marks: marks(16, [], [1]) })).toBe('ヒントの船の形と合いません');
     });
 });

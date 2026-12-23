@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { generate, countSolutions, components, judge, simpleDeduction, solutionCells, SPECS } from '../public/js/puzzles/fillomino/logic.js';
+import { generate, countSolutions, components, judge, simpleDeduction, solutionCells, SPECS, errorReason } from '../public/js/puzzles/fillomino/logic.js';
 import fillomino from '../public/js/puzzles/fillomino/index.js';
 import STAGES from '../public/js/puzzles/fillomino/stages.js';
 
@@ -122,5 +122,24 @@ describe('フィルオミノのロジック', () => {
             expect(new Set(seeds.map(seed => JSON.stringify(generate(seed, difficulty)))).size).toBe(10);
         }
         expect(fillomino.stages).toHaveLength(30);
+    });
+});
+
+describe('まちがいの一言', () => {
+
+    it('解けた盤と、解いている途中の盤では、理由が出ない', () => {
+        const puzzle = generate(3, 'easy');
+        let state = fillomino.initialState(puzzle);
+        for (let step = 0; step < 300 && !fillomino.check(puzzle, state).solved; step++) {
+            expect(errorReason(puzzle, state)).toBeNull();
+            state = fillomino.applyInput(puzzle, state, fillomino.hint(puzzle, state).input);
+        }
+        expect(fillomino.check(puzzle, state).solved).toBe(true);
+        expect(errorReason(puzzle, state)).toBeNull();
+    });
+
+    it('破っている決まりを、1つだけ言う', () => {
+        expect(errorReason({ size: 3 }, { cells: [2, 2, 2, 0, 0, 0, 0, 0, 0] })).toBe('数字より大きいかたまりがあります');
+        expect(errorReason({ size: 3 }, { cells: [2, 1, 0, 1, 0, 0, 0, 0, 0] })).toBe('数字の大きさまで広がれません');
     });
 });

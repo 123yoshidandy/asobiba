@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-    generate, countSolutions, violations, blackCounts, judge, directDeductions, statusOf, solutionBlack, SPECS, BLACK, MARK
+    generate, countSolutions, violations, blackCounts, judge, directDeductions, statusOf, solutionBlack, SPECS, BLACK, MARK, errorReason
 } from '../public/js/puzzles/creek/logic.js';
 import creek from '../public/js/puzzles/creek/index.js';
 import STAGES from '../public/js/puzzles/creek/stages.js';
@@ -223,5 +223,27 @@ describe('クリークのロジック', () => {
             else expect(errors).toEqual([]);
             expect(solved).toBe(Boolean(example.solved));
         }
+    });
+});
+
+describe('まちがいの一言', () => {
+    const marks = (n, ones = [], twos = []) => Array.from({ length: n }, (_, i) => (ones.includes(i) ? 1 : twos.includes(i) ? 2 : 0));
+
+    it('解けた盤と、解いている途中の盤では、理由が出ない', () => {
+        const puzzle = generate(3, 'easy');
+        let state = creek.initialState(puzzle);
+        for (let step = 0; step < 300 && !creek.check(puzzle, state).solved; step++) {
+            expect(errorReason(puzzle, state)).toBeNull();
+            state = creek.applyInput(puzzle, state, creek.hint(puzzle, state).input);
+        }
+        expect(creek.check(puzzle, state).solved).toBe(true);
+        expect(errorReason(puzzle, state)).toBeNull();
+    });
+
+    it('破っている決まりを、1つだけ言う', () => {
+        expect(errorReason({ size: 3, clues: Array(4).fill(-1).map((c, v) => (v === 0 ? 0 : c)) }, { marks: marks(9, [0], []) })).toBe('黒が数字より多いところがあります');
+        expect(errorReason({ size: 3, clues: Array(4).fill(-1).map((c, v) => (v === 0 ? 4 : c)) }, { marks: marks(9, [], [0]) })).toBe('数字に届かなくなったところがあります');
+        expect(errorReason({ size: 3, clues: Array(4).fill(-1) }, { marks: marks(9, [1, 4, 7], []) })).toBe('白が分かれています');
+        expect(errorReason({ size: 3, clues: Array(4).fill(-1).map((c, v) => (v === 3 ? 3 : c)) }, { marks: marks(9, [1, 4, 7], [0, 2]) })).toBe('白の印が、黒で分かれています');
     });
 });

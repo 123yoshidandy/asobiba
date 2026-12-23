@@ -401,3 +401,16 @@ export function generate(seed, difficulty = 'normal') {
     throw new Error('問題を作れませんでした');
 }
 
+// 赤くした所が反している決まりを、1つだけ短く言う（いくつもあるときは、場所が見て分かるものを先に）。まちがいがなければ null
+export function errorReason(puzzle, state) {
+    const geo = geometry(puzzle.size);
+    const marks = state.marks;
+    const counts = puzzle.clues.map((c, v) => {
+        const cells = geo.vertexCells[v];
+        return { c, black: cells.filter(i => marks[i] === BLACK).length, open: cells.filter(i => marks[i] !== MARK).length };
+    }).filter(x => x.c >= 0);
+    if (counts.some(x => x.black > x.c)) return '黒が数字より多いところがあります';
+    if (counts.some(x => x.open < x.c)) return '数字に届かなくなったところがあります';
+    if (!judge(puzzle, state).errors.length) return null;
+    return counts.every(x => x.black === x.c) ? '白が分かれています' : '白の印が、黒で分かれています';
+}

@@ -7,7 +7,7 @@
  */
 
 import { injectStyle, el, svg, observeSize } from '../common/dom.js';
-import { analyze, pieceAt, G_WATER, G_SINGLE, G_TOP, G_BOTTOM, G_LEFT, G_RIGHT, G_MID } from './logic.js';
+import { analyze, pieceAt, G_WATER, G_SINGLE, G_TOP, G_BOTTOM, G_LEFT, G_RIGHT, G_MID, errorReason } from './logic.js';
 import * as Motion from '../../motion/motion.js';
 
 const CSS = `
@@ -184,7 +184,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
             decoration = options;
             if (options.highlight?.length) selected = options.highlight[0];
             if (options.errors?.length) {
-                note.textContent = '！のマスは、いまの時点でまちがいです（船が斜めに接する・数や長さが多すぎる・ヒントの形と合わない）';
+                note.textContent = `！のマスは、いまの時点でまちがいです（${errorReason(puzzle, state)}）`;
             } else note.textContent = LEGEND;
             paint();
         },
