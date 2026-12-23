@@ -84,7 +84,7 @@ export default class BoardView {
         this.bind();
     }
 
-    // state：盤面の情報（ビュー）、marks：{ hexes: [[q,r]], edges: [[a,b]], spots: [[q,r]], fresh: [[q,r]], best: { hex: [q,r] } か { edge: [a,b] }（ヒント） }
+    // state：盤面の情報（ビュー）、marks：{ hexes: [[q,r]], edges: [[a,b]], spots: [[q,r]], fresh: [[q,r]], freshEdges: [[a,b]], from: [q,r], ghost: { hex か edge、plot・piece・improvement }, best: { hex: [q,r] } か { edge: [a,b] }（ヒント） }
     render(state, marks = {}) {
         let html = '<g class="world">';
         // 置ける場所（空き）
@@ -121,6 +121,10 @@ export default class BoardView {
             const [x, y] = hexCenter(q, r);
             html += `<polygon class="fresh" points="${hexPoints(x, y, R - 3)}"/>`;
         }
+        for (const [a, b] of marks.freshEdges ?? []) {
+            const [[x1, y1], [x2, y2]] = edgeEnds(a, b);
+            html += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" class="fresh-edge"/>`;
+        }
         // 候補の辺（水路を置ける場所）
         for (const [a, b] of marks.edges ?? []) {
             const [[x1, y1], [x2, y2]] = edgeEnds(a, b);
@@ -136,6 +140,25 @@ export default class BoardView {
         if (marks.best?.edge) {
             const [[x1, y1], [x2, y2]] = edgeEnds(...marks.best.edge);
             html += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" class="best-edge"/>`;
+        }
+        if (marks.from) {
+            const [x, y] = hexCenter(...marks.from);
+            html += `<polygon class="best" points="${hexPoints(x, y, R - 6)}"/>`;
+        }
+        // 1回押した所（決定前の見た目）
+        const ghost = marks.ghost;
+        if (ghost?.edge) {
+            const [[x1, y1], [x2, y2]] = edgeEnds(...ghost.edge);
+            html += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" class="best-edge"/>`;
+        } else if (ghost?.hex) {
+            const [x, y] = hexCenter(...ghost.hex);
+            html += '<g class="ghost">';
+            if (ghost.plot) html += `<polygon points="${hexPoints(x, y, R - 0.8)}" fill="${TILE_COLORS[ghost.plot.color]}"/>`;
+            const improvement = ghost.improvement ?? ghost.plot?.improvement;
+            if (improvement) html += improvementIcon(improvement, x - 17, y + 19, 0.85);
+            if (ghost.piece === 'gardener') html += gardenerToken(x + 14, y - 14);
+            if (ghost.piece === 'panda') html += pandaToken(x - 14, y - 14);
+            html += `</g><polygon class="best" points="${hexPoints(x, y, R - 6)}"/>`;
         }
         // 庭師とパンダ（同じ区画なら少しずらす）
         const same = state.gardener[0] === state.panda[0] && state.gardener[1] === state.panda[1];
