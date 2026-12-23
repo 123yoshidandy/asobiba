@@ -7,7 +7,7 @@ import LocalGameController, { CPU_STEP_DELAY_MS } from './game-controller.js';
 import Game, { MIN_PLAYERS, MAX_PLAYERS } from './game.js';
 import { createSaveSlot, notifyBrokenSave } from './safe-storage.js';
 import { SPECIES, ZONES, DIE_FACES } from './dinos.js';
-import { dieAllows } from './park.js';
+import { dieAllows, countSpecies } from './park.js';
 import { spritesMarkup, dinoSvg, faceSvg } from './art.js';
 import { boardHtml } from './board.js';
 import { createSeed } from './random.js';
@@ -25,7 +25,8 @@ const $ = id => document.getElementById(id);
 const KEYS = { settings: 'draftosaurus.settings.v1', save: 'draftosaurus.save.v1' };
 const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3', 'CPU4'];
 const RESULT_DELAY_MS = 1100;
-const INPUT_LOCK_MS = 450;
+// 公開の見せ場：各人の欄に置いた恐竜を大きく出し、次のダイスと手札はそのあとで動かす（この間は操作も止める）
+const SHOW_MS = 900;
 // 動き（普通の速さでの長さ。CSS の動きと合わせる）
 const ROLL_MS = 550;      // サイコロ
 const DROP_MS = 500;      // 置いた恐竜
@@ -70,9 +71,9 @@ let view = null;
 let seenSeq = 0;
 let ui = { dino: null, zone: null, key: null };
 // 演出：さっき置いた場所、各人が最後に置いたもの、手が来た向き
-let fx = { just: null, flash: false, handFrom: null, roll: false };
+let fx = { just: null, handFrom: null, roll: false };
 let lastPlaced = {};
-let lockUntil = 0;
+let show = null; // 公開の見せ場の間だけ { placements, handFrom, roll, toast, sound, timer }
 let cancelResult = null;
 
 const nameOf = seat => (seat === view.seat ? (currentUser() || 'あなた') : view.players[seat].name);
@@ -135,11 +136,12 @@ function beginGame(next) {
     if (controller !== next) controller?.stop();
     document.querySelectorAll('dialog[open]').forEach(d => d.close());
     cancelResult?.();
+    clearShow();
     controller = next;
     view = controller.getView();
     seenSeq = view.eventSeq;
     ui = { dino: null, zone: null, key: null };
-    fx = { just: null, flash: false, handFrom: null, roll: true };
+    fx = { just: null, handFrom: null, roll: true };
     holdFx();
     lastPlaced = lastPlacementsOf(view.events);
     showScene('game');
@@ -166,6 +168,7 @@ function goHome() {
     controller?.stop();
     controller = null;
     cancelResult?.();
+    clearShow();
     showScene('title');
 }
 
@@ -185,6 +188,7 @@ const online = new NetplayLobby({
     onExit: () => {
         controller = null;
         cancelResult?.();
+        clearShow();
         document.querySelectorAll('dialog[open]').forEach(d => d.close());
         showScene('title');
     }
@@ -206,21 +210,32 @@ function onUpdate() {
     if (view.phase === 'end') recordLocalResult();
     const fresh = view.events.filter(e => e.seq > seenSeq);
     seenSeq = view.eventSeq;
-    fx = { just: null, flash: false, handFrom: null, roll: false };
+    fx = { just: null, handFrom: null, roll: false };
     const reveal = [...fresh].reverse().find(e => e.type === 'reveal');
     if (reveal) {
         lastPlaced = Object.fromEntries(reveal.placements.map(p => [p.seat, p]));
         fx.just = { zone: lastPlaced[view.seat].zone };
-        fx.flash = true;
-        lockUntil = performance.now() + Motion.ms(INPUT_LOCK_MS);
     }
+    // 次の手番の動き（手札・ダイス・ラウンドの知らせ）
+    const next = { handFrom: null, roll: fresh.some(e => e.type === 'roll'), toast: null };
+    const newRound = fresh.some(e => e.type === 'round' && e.round > 1);
     const pass = fresh.find(e => e.type === 'pass');
-    if (pass && view.phase !== 'end' && !fresh.some(e => e.type === 'round' && e.round > 1)) fx.handFrom = pass.direction === 'left' ? 'right' : 'left';
-    if (fresh.some(e => e.type === 'round' && e.round > 1)) {
-        fx.handFrom = 'top';
-        showToast(view.discardRule ? `第${view.round}ラウンド` : `第${view.round}ラウンド：手札は${nameOf(passToSeat())}へ渡す`);
+    if (pass && view.phase !== 'end' && !newRound) next.handFrom = pass.direction === 'left' ? 'right' : 'left';
+    if (newRound) {
+        next.handFrom = 'top';
+        next.toast = view.discardRule ? `第${view.round}ラウンド` : `第${view.round}ラウンド：手札は${nameOf(passToSeat())}へ渡す`;
     }
-    if (fresh.some(e => e.type === 'roll')) fx.roll = true;
+    if (reveal) startShow(reveal, { ...next, sound: newRound ? 'draw' : next.roll ? 'dice' : null });
+    else if (show) {
+        // 見せ場の途中に届いた更新：次の動きは、見せ場の終わりにまとめる
+        show.handFrom = next.handFrom ?? show.handFrom;
+        show.roll ||= next.roll;
+        show.toast = next.toast ?? show.toast;
+    } else {
+        fx.handFrom = next.handFrom;
+        fx.roll = next.roll;
+        if (next.toast) showToast(next.toast);
+    }
     holdFx();
     if (fresh.some(e => e.type === 'end')) {
         cancelResult?.();
@@ -231,7 +246,31 @@ function onUpdate() {
     render();
 }
 
-// 効果音：1回の更新に1つだけ鳴らす。終局は1位なら勝ち（同点は知らせ）・それ以外は負け、
+// 公開の見せ場を始める（続けて公開が届いたら、新しいほうに入れ替える）
+function startShow(reveal, next) {
+    clearShow();
+    show = { ...next, placements: Object.fromEntries(reveal.placements.map(p => [p.seat, p])) };
+    show.timer = setTimeout(endShow, SHOW_MS);
+    // CPU は、見せ場と次の手札が動き終わるまで待つ
+    if (view.phase !== 'end') Motion.hold(SHOW_MS + (show.handFrom || show.roll ? DEAL_MS : 0));
+}
+
+function endShow() {
+    const { handFrom, roll, toast, sound } = show;
+    show = null;
+    fx = { just: null, handFrom, roll };
+    holdFx();
+    if (toast) showToast(toast);
+    if (sound) music.play(sound);
+    render();
+}
+
+function clearShow() {
+    clearTimeout(show?.timer);
+    show = null;
+}
+
+// 効果音：1回の更新に1つだけ鳴らす（公開のあとのダイスと次のラウンドの音は、見せ場の終わりに鳴らす）。終局は1位なら勝ち（同点は知らせ）・それ以外は負け、
 // 自分が選び終えたら置く音、新しいラウンドは引く音、ダイスを振ったらさいころの音、公開は知らせ（ほかの人が選び終えたのは鳴らさない）
 function playSounds(fresh) {
     const end = fresh.find(e => e.type === 'end');
@@ -241,9 +280,10 @@ function playSounds(fresh) {
         return music.play(firsts.length > 1 ? 'notify' : 'win');
     }
     if (fresh.some(e => e.type === 'chosen' && e.seat === view.seat)) return music.play('place');
+    if (fresh.some(e => e.type === 'reveal')) return music.play('notify');
     if (fresh.some(e => e.type === 'round' && e.round > 1)) return music.play('draw');
     if (fresh.some(e => e.type === 'roll')) return music.play('dice');
-    if (fresh.some(e => e.type === 'reveal' || e.type === 'discarded')) music.play('notify');
+    if (fresh.some(e => e.type === 'discarded')) music.play('notify');
 }
 
 function onError(message) {
@@ -252,8 +292,9 @@ function onError(message) {
     if (prompt) prompt.textContent = message;
 }
 
-const choosing = () => !!view?.handOptions;
-const discarding = () => !!view?.discarding;
+// 公開の見せ場の間は、選べない
+const choosing = () => !show && !!view?.handOptions;
+const discarding = () => !show && !!view?.discarding;
 // 渡す向きの短い表示（2 人のときは交換）。矢印だけでは誰に渡すのか分からないので、渡す相手の名前を書く
 const passToSeat = () => view.direction === 'left' ? (view.seat + 1) % view.players.length : (view.seat + view.players.length - 1) % view.players.length;
 const passText = () => (view.discardRule ? '⇄交換' : `手札は${nameOf(passToSeat())}へ渡す`);
@@ -262,7 +303,7 @@ const optionOf = dino => view.handOptions?.find(o => o.dino === dino) ?? null;
 // ---------- 操作 ----------
 
 function selectDino(dino) {
-    if (!(choosing() || discarding()) || performance.now() < lockUntil) return;
+    if (!(choosing() || discarding())) return;
     ui.dino = ui.dino === dino ? null : dino;
     music.play(ui.dino ? 'select' : 'cancel');
     ui.zone = null;
@@ -270,7 +311,7 @@ function selectDino(dino) {
 }
 
 function selectZone(zone) {
-    if (!choosing() || !ui.dino || performance.now() < lockUntil) return;
+    if (!choosing() || !ui.dino) return;
     const option = optionOf(ui.dino);
     if (!option?.zones.some(z => z.zone === zone)) return;
     // 同じ場所をもう一度押したら置く
@@ -301,7 +342,7 @@ function discard() {
 
 // ヒント：おすすめの恐竜と場所を選んだ状態にし、決めるボタンに印を付ける
 function showHint() {
-    if (!controller || !view) return;
+    if (!controller || !view || show) return;
     const command = controller.hint();
     if (!command) return showToast('選ぶ番になったら、おすすめを出せます');
     ui.dino = command.dino;
@@ -333,7 +374,7 @@ function render() {
     markHint();
     renderHand();
     // 演出は 1 回だけ（恐竜を選び直したときの描き直しで、くり返さない）
-    fx = { just: null, flash: false, handFrom: null, roll: false };
+    fx = { just: null, handFrom: null, roll: false };
 }
 
 function renderTop() {
@@ -347,6 +388,7 @@ function renderTop() {
         return;
     }
     die.hidden = false;
+    die.classList.remove('waiting-show');
     // 2 人のときの箱に戻す段階：ダイスは関係ないので薄くし、何をする番かを出す
     if (view.phase === 'discard') {
         die.className = 'die-badge discard';
@@ -356,26 +398,32 @@ function renderTop() {
     }
     const face = DIE_FACES[view.die];
     const who = view.exempt ? 'あなたが振った' : `${escapeHtml(nameOf(view.roller))}が振った`;
-    die.className = `die-badge${view.exempt ? ' exempt' : ''}${fx.roll ? ' rolling' : ''}`;
+    die.className = `die-badge${view.exempt ? ' exempt' : ''}${fx.roll ? ' rolling' : ''}${show?.roll ? ' waiting-show' : ''}`;
     die.innerHTML = `<span class="die-face">${faceSvg(view.die, 'die-icon')}</span>
         <span class="die-text"><b>${view.exempt ? '自由に置ける' : face.text}</b><small>${who}</small></span>`;
 }
 
 // 全員の欄：自分、そのあと渡す向きの順。最後に置いたものと、選び終えた印
+// 手の恐竜を選んでいる間は、最後に置いたものの代わりに、各人が持つその種類の数を出す（王の座の判断に使う）
+// 公開の直後は、置いた恐竜を大きく重ねる
 function renderRivals() {
     const n = view.players.length;
     const order = view.players.map((_, i) => (view.seat + i) % n);
     const passTo = view.direction === 'left' ? (view.seat + 1) % n : (view.seat + n - 1) % n;
+    const counting = ui.dino && (choosing() || discarding()) ? ui.dino : null;
     $('rivals').innerHTML = order.map(seat => {
         const p = view.players[seat];
         const last = lastPlaced[seat];
         const status = view.phase !== 'choose' && view.phase !== 'discard' ? '' : p.ready ? '<span class="ready" title="選び終えた">✓</span>' : '<span class="thinking" title="選んでいる">…</span>';
-        const lastHtml = last ? `<span class="last${fx.flash ? ' flash' : ''}">${dinoSvg(last.dino, 'dino mini')}<span>${ZONES[last.zone].short}</span></span>` : '<span class="last muted">—</span>';
+        let lastHtml = last ? `<span class="last">${dinoSvg(last.dino, 'dino mini')}<span>${ZONES[last.zone].short}</span></span>` : '<span class="last muted">—</span>';
+        if (counting) lastHtml = `<span class="last species-count" aria-label="${SPECIES[counting].short}の数">${dinoSvg(counting, 'dino mini')}<span>×${countSpecies(p.park, counting)}</span></span>`;
+        const placed = show?.placements[seat];
+        const showHtml = placed ? `<span class="rv-show">${dinoSvg(placed.dino)}<small>${ZONES[placed.zone].short}</small></span>` : '';
         const tags = [seat === view.roller && view.phase === 'choose' ? `<span class="tag-die" title="ダイスを振った">${faceSvg(view.die, 'tag-icon')}</span>` : '',
             seat === passTo && seat !== view.seat && view.phase !== 'end' && !view.discardRule ? `<span class="tag-pass" title="手を渡す相手">渡す相手</span>` : ''].join('');
         return `<button class="rival${seat === view.seat ? ' me' : ''}" data-seat="${seat}">
             <span class="rv-head"><span class="rv-name">${escapeHtml(nameOf(seat))}</span><span class="rv-score">${p.score.total}</span>${status}</span>
-            <span class="rv-foot">${lastHtml}${tags}</span>
+            <span class="rv-foot">${lastHtml}${tags}</span>${showHtml}
         </button>`;
     }).join('');
 }
@@ -397,6 +445,10 @@ function renderAction() {
     const el = $('action-main');
     if (view.phase === 'end') {
         el.innerHTML = '<div class="prompt">ゲーム終了</div><button class="primary" data-act="result">結果</button>';
+        return;
+    }
+    if (show) {
+        el.innerHTML = '<div class="prompt">みんなが置きました</div><button class="primary" disabled>置く</button>';
         return;
     }
     if (discarding()) {
@@ -431,6 +483,7 @@ function markHint() {
 function renderHand() {
     const hand = view.hand ?? [];
     const can = choosing() || discarding();
+    $('hand').classList.toggle('waiting-show', Boolean(show?.handFrom));
     // 同じ種類が複数あるときは、最初の 1 匹を選んだ印にする
     const firstIndex = ui.dino ? hand.indexOf(ui.dino) : -1;
     const from = fx.handFrom;
@@ -492,7 +545,7 @@ function openPark(seat) {
     }).join('');
     $('park-body').innerHTML = `
         <div class="park-stats"><b>${p.score.total}点</b><span class="muted">今の点</span>${counts}</div>
-        <div class="board static">${boardHtml(p)}</div>
+        <div class="board static">${boardHtml(p, { last: lastPlaced[seat] })}</div>
         <div class="breakdown">${BREAKDOWN.map(([k, l]) => `<span>${l} <b>${p.score[k]}</b></span>`).join('')}</div>`;
     openDialog('park-dialog');
 }
