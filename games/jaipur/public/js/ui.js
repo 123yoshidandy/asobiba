@@ -465,7 +465,7 @@ export default class UI {
         const seals = (p) => Array.from({ length: SEALS_TO_WIN }, (_, i) => sealHtml(i < p.seals)).join('');
         const me = this.me();
         const rival = view.players[1 - view.you];
-        $('#round-info').textContent = `第${view.round}ラウンド`;
+        $('#round-info').textContent = `第${view.round}R`; // 幅が狭いので「ラウンド」とは書かない（2行に折れる）
         $('#seals').innerHTML = `<span class="seal-group" title="あなたの印">${seals(me)}</span><span class="vs">対</span><span class="seal-group" title="${escapeHtml(rival.name)}の印">${seals(rival)}</span>`;
     }
 
