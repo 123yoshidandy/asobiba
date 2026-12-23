@@ -6,7 +6,7 @@
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame, CPU_STEP_DELAY_MS } from './game-controller.js';
 import { MIN_PLAYERS, MAX_PLAYERS, normalizeLevel } from './game.js';
 import {
-    SIZE, ROUNDS, MAX_SPECIALS, TILES, SPECIALS, index, placementError, legalPlacements, canPlaceAnywhere
+    SIZE, ROUNDS, MAX_SPECIALS, TILES, SPECIALS, index, placementError, legalPlacements, canPlaceAnywhere, firstDrawableDie
 } from './tiles.js';
 import { tileSvg, boardSvg, LINE_ICONS } from './art.js';
 import { HELP_HTML } from './help.js';
@@ -347,14 +347,7 @@ export default class UI {
     place() {
         const { source, cell, o } = this.sel;
         if (!source || cell === null) return;
-        const ok = this.send({ type: 'place', source, x: cell % SIZE, y: Math.floor(cell / SIZE), o });
-        if (ok) {
-            // 次のダイス（まだ描いていない、描けるもの）を選んでおく
-            const me = this.me();
-            const next = [0, 1, 2, 3].map(i => `d${i}`).find(s => !me.placed.some(p => p.source === s) && canPlaceAnywhere(me.cells, this.kindOf(s)));
-            this.sel = { source: next ?? null, o: 0, cell: null };
-            this.render();
-        }
+        this.send({ type: 'place', source, x: cell % SIZE, y: Math.floor(cell / SIZE), o });
     }
 
     // ヒント：おすすめの手を、選んだ状態（ダイス・マス・向き）にして見せる。決めるのは人（記録には入れない）
@@ -377,9 +370,7 @@ export default class UI {
     send(command) {
         if (!this.controller) return false;
         this.hintEnd = false;
-        this.sending = true;
         const ok = this.controller.send(command);
-        this.sending = false;
         // ラウンドを終えた音は、次のラウンドのダイス（playUpdateSound）にまかせる
         if (ok && this.view.phase !== 'end' && command.type !== 'end') music.play(command.type === 'undo' ? 'cancel' : 'place');
         return ok;
@@ -404,10 +395,11 @@ export default class UI {
             }
         } else if (view.round !== previous.round) {
             music.play('dice');
-        } else if (this.sending) {
-            if (view.players[view.you].done && !previous.players[previous.you].done) music.play('select');
         } else {
-            music.play('notify');
+            // 自分の盤が変わった更新は、自分の操作の結果（オンラインは、送ったあとで届く）。描く・取り消すの音は send() で鳴らしている
+            const mine = view.players[view.you], before = previous.players[previous.you];
+            if (mine.done && !before.done) music.play('select');
+            else if (mine.placed.length === before.placed.length && mine.done === before.done) music.play('notify');
         }
     }
 
@@ -430,7 +422,11 @@ export default class UI {
         }
         const me = this.me();
         const mine = view.actors.includes(view.you);
-        if (this.sel.source && !this.sourceUsable(this.sel.source)) this.sel = { source: null, o: 0, cell: null };
+        // 選んでいたもの（描いたダイス・特別なタイル）が使えなくなったら、次に描けるダイスを選ぶ
+        // オンラインは返事が届いてから盤が変わるので、描いた直後ではなく、ここで選び直す
+        if (this.sel.source && !this.sourceUsable(this.sel.source)) {
+            this.sel = { source: firstDrawableDie(me.cells, view.dice, me.placed), o: 0, cell: null };
+        }
         if (!mine) this.sel = { source: null, o: 0, cell: null };
 
         $('round').innerHTML = view.phase === 'end' ? '終了' : `ラウンド <b>${view.round}</b>/${ROUNDS}`;

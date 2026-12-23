@@ -145,6 +145,12 @@ export function canPlaceAnywhere(cells, kind) {
     return false;
 }
 
+// まだ描いていないダイスのうち、描ける場所があるものの先頭（'d0'〜'd3'。なければ null）。placed はこのラウンドに描いたもの
+export function firstDrawableDie(cells, dice, placed) {
+    const i = dice.findIndex((kind, n) => !placed.some(p => p.source === `d${n}`) && canPlaceAnywhere(cells, kind));
+    return i < 0 ? null : `d${i}`;
+}
+
 // 置ける場所と向きの一覧
 export function legalPlacements(cells, kind) {
     const list = [];

@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import Game from '../public/js/game.js';
 import {
-    TILES, EXITS, DICE, shapeOf, distinctOrientations, placementError, canPlaceAnywhere, SIZE
+    TILES, EXITS, DICE, shapeOf, distinctOrientations, placementError, canPlaceAnywhere, firstDrawableDie, SIZE
 } from '../public/js/tiles.js';
 import { scoreBoard, NETWORK_POINTS } from '../public/js/scoring.js';
 import { makeGame, players, board, setDice, snapshot } from './helpers.js';
@@ -213,5 +213,17 @@ describe('ゲームの進行', () => {
         expect(() => new Game(players(0))).toThrow();
         expect(() => new Game(players(7))).toThrow();
         expect(() => new Game(players(6))).not.toThrow();
+    });
+});
+
+describe('次に選ぶダイス', () => {
+    it('描いたダイスと、置ける場所がないダイスを飛ばす', () => {
+        const empty = board([]);
+        const dice = ['road-straight', 'rail-straight', 'road-curve', 'station-curve'];
+        expect(firstDrawableDie(empty, dice, [])).toBe('d0');
+        expect(firstDrawableDie(empty, dice, [{ source: 'd0', cell: 0 }])).toBe('d1');
+        expect(firstDrawableDie(empty, dice, dice.map((_, i) => ({ source: `d${i}`, cell: i })))).toBeNull();
+        const full = Array(SIZE * SIZE).fill({ kind: 'road-straight', o: 0, round: 1 });
+        expect(firstDrawableDie(full, dice, [])).toBeNull();
     });
 });
