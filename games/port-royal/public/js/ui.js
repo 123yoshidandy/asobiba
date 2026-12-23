@@ -487,6 +487,8 @@ export default class UI {
         const v = this.view;
         this.resultTimer?.();
         this.resultTimer = null;
+        // 対局の途中なら控えを消す（前の対局と記録の行数が同じでも、次の結果を出せるように）
+        if (v.phase !== 'end') this.shownResult = null;
         if (v.phase !== 'end' || this.shownResult === v.logCount) return;
         this.resultTimer = Motion.afterIdle(() => {
             this.resultTimer = null;
