@@ -19,7 +19,7 @@ import { createNormalizeLevel } from './cpu-levels.js';
 
 export const PROFILES = {
     easy: { sensible: 0.15 }, // 85% はでたらめ（random）、15% はふつう（normal）で選ぶ
-    normal: { passNoise: 2.5, careful: true, blunder: 0.1 },
+    normal: { passNoise: 5, careful: false, blunder: 0.1 }, // careful：クイーンの守りと行方に気を配るか
     strong: { passNoise: 0, careful: true, blunder: 0 },
     random: { random: true } // でたらめに選ぶ（強さを測る比較用。選べる強さではない）
 };
