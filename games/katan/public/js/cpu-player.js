@@ -6,7 +6,8 @@
  * - 手番: 騎士で自分のタイルの盗賊を追い払う → サイコロ → 都市 → 開拓地 → 道 → 発展カード の順に建てる
  *   足りない資源が少しなら、余っている資源を銀行と交換して建てる
  * - 盗賊: 一番点の高い相手の、よく出るタイルに置く
- * - 交渉: 渡す枚数以上をもらえて目標に近づくときに受ける（同じ相手からは1手番に1回。勝ちに近い相手からは受けない）
+ * - 交渉の持ちかけ: 建てたいものに1枚だけ足りず銀行でもそろわないとき、1枚対1枚で持ちかける（通常モードだけ）
+ * - 交渉の返事: 渡す枚数以上をもらえて目標に近づくときに受ける（同じ相手からは1手番に1回。勝ちに近い相手からは受けない）
  *
  * 実際に打つ CPU は、人間のように見落とす（CASUAL）。アシストのおすすめ（suggest）は見落とさない（SHARP）
  * - 場所の良さを少し見誤る・銀行との交換や、ついでに建てられる物に気づかないことがある
@@ -34,7 +35,7 @@ export function cpuActor(game) {
     const shift = (game.isRealtimePlay() || game.isRealtimeSetup()) && actors.length ? game.commands.length % actors.length : 0;
     const actor = [...actors.slice(shift), ...actors.slice(0, shift)].find(id => {
         const player = game.players[id];
-        // 交渉を持ちかけた人は、相手の返事を待つ（自分から交渉する CPU はいない）
+        // 交渉を持ちかけた人は、相手の返事を待つ
         // 抜けた人の代わりの CPU は、全員が答え終わったら動く（次の操作で交渉が終わる）
         if (game.trade && id === game.trade.from && game.players.some(p => isAnsweringTrade(game, p.id))) return false;
         // 交渉には人間が先に答える（人間が受ければ、CPU より先に交換が決まる）
@@ -62,7 +63,7 @@ function hash01(...parts) {
 }
 
 // 見落としの種類（hash01 の項目）
-const NOTICE = { bankTrade: 1, extraBuild: 2, devCard: 3, valueNoise: 4, robber: 5, build: 6 };
+const NOTICE = { bankTrade: 1, extraBuild: 2, devCard: 3, valueNoise: 4, robber: 5, build: 6, offer: 7 };
 
 // SHARP：見落とさない（アシストのおすすめ）
 const SHARP = { casual: false, random: false, noise: () => 0, overlooks: () => false };
@@ -71,8 +72,8 @@ const SHARP = { casual: false, random: false, noise: () => 0, overlooks: () => f
 // noise：場所の良さの見誤り（点の数で ±この幅。良い場所は 12 前後）／ほかは、手番ごとに気づかない割合
 // random：盗賊・独占・収穫の選び方を無作為にする
 const CASUAL = {
-    normal: { noise: 5, bankTrade: 0.7, extraBuild: 0.6, devCard: 0.5, build: 0, random: false },
-    easy: { noise: 8, bankTrade: 0.9, extraBuild: 0.8, devCard: 0.7, build: 0.3, random: true }
+    normal: { noise: 5, bankTrade: 0.7, extraBuild: 0.6, devCard: 0.5, build: 0, offer: 0.5, random: false },
+    easy: { noise: 8, bankTrade: 0.9, extraBuild: 0.8, devCard: 0.7, build: 0.3, offer: 0.7, random: true }
 };
 function casualMind(game, seat, habits) {
     const key = (kind, id = 0) => hash01(game.seed, game.turnNumber, seat, kind, id);
@@ -96,8 +97,11 @@ export const CPU_LEVELS = { easy: 'やさしい', normal: 'ふつう', strong: '
 export const normalizeLevel = createNormalizeLevel({ aliases: { hard: 'strong', expert: 'strong', master: 'strong', practice: 'easy', novice: 'easy', beginner: 'easy' } });
 const mindOf = (game, seat, level) => (level === 'strong' ? SHARP : casualMind(game, seat, CASUAL[level]));
 
-// 実際に打つ CPU の手（強さが、つよくなければ見落としあり）
-export const chooseCpuCommand = (game, seat, level = 'normal') => chooseCommand(game, seat, mindOf(game, seat, normalizeLevel(level)));
+// 実際に打つ CPU の手（強さが、つよくなければ見落としあり）。CPU から交渉を持ちかけるのはここだけで、おすすめ（suggest）には含めない
+export const chooseCpuCommand = (game, seat, level = 'normal') => {
+    const mind = mindOf(game, seat, normalizeLevel(level));
+    return offerCommand(game, seat, mind) ?? chooseCommand(game, seat, mind);
+};
 
 // ===== リアルタイムモードの初期配置 =====
 // 早い者勝ちなので、CPU がすぐ置くと良い場所を先に取ってしまう。人間が場所を選ぶくらいの間を置いて、1つずつ置く
@@ -433,6 +437,55 @@ function randomPlentyPick(game, mind) {
         left[resource]--;
         return resource;
     });
+}
+
+// ===== 交渉を持ちかける =====
+
+const OFFER_MAX_WAIT = 4; // 断られ続けたときに、次に持ちかけるまで空ける自分の手番の数の上限
+
+// この手番にまだ持ちかけていなくて、断られ続けた分の間が空いているか（記録から数える）
+function mayOffer(game, seat) {
+    let turns = null; // 最後に持ちかけてから終えた、自分の手番の数（持ちかけたことがなければ null）
+    let fails = 0;    // 続けて成立しなかった数
+    let open = false;
+    game.commands.forEach(command => {
+        if (command.type === 'offerTrade' && command.playerId === seat) {
+            turns = 0;
+            fails++;
+            open = true;
+        } else if (command.type === 'respondTrade' && command.accept && open) {
+            fails = 0;
+            open = false;
+        } else if (command.type === 'endTurn' && command.playerId === seat) {
+            if (turns !== null) turns++;
+            open = false;
+        }
+    });
+    return turns === null || turns >= Math.max(1, Math.min(fails, OFFER_MAX_WAIT));
+}
+
+// 次に建てたいものに1枚だけ足りず、銀行でもそろわないときに、余りの1枚と交換を持ちかける（持ちかけないなら null）
+// 通常モードだけ（リアルタイムモードは、交渉が同時に1つなので、人の交渉をふさがない）
+function offerCommand(game, seat, mind) {
+    if (game.mode !== 'classic' || game.phase !== 'play' || seat !== game.currentPlayerIndex) return null;
+    if (!game.rolled || game.pending || game.trade) return null;
+    // 勝ちに近い人がいるときは持ちかけない（受ける相手を選べないため）
+    if (game.players.some(p => p.id !== seat && game.points(p.id, { hidden: false }) >= WIN_POINTS - 2)) return null;
+    const playable = game.playableDevCards(seat);
+    if (playable.includes('yearOfPlenty') || playable.includes('monopoly')) return null;
+    if (mind.overlooks('offer')) return null;
+    const target = buildTarget(game, seat, mind);
+    if (!target) return null;
+    const cost = COSTS[target.piece];
+    const hand = game.players[seat].hand;
+    if (lackCount(cost, hand) !== 1 || planBankTrade(game, seat, cost)) return null;
+    const want = RESOURCES.find(r => (cost[r] ?? 0) > hand[r]);
+    // ほかの人がだれも持っていない資源は頼まない（合計は、銀行の残りと自分の手札から分かる）
+    if (BANK_SIZE - game.bank[want] - hand[want] <= 0) return null;
+    const spares = RESOURCES.filter(r => hand[r] > (cost[r] ?? 0));
+    if (spares.length === 0 || !mayOffer(game, seat)) return null;
+    const give = best(spares, r => hand[r] - (cost[r] ?? 0));
+    return { type: 'offerTrade', give: { ...emptyCards(), [give]: 1 }, get: { ...emptyCards(), [want]: 1 } };
 }
 
 // ===== 捨て札 =====
