@@ -1,6 +1,6 @@
 /**
  * GitHub のアカウントがなくても要望・不具合を送れる入口（docs/feedback.md）
- *   POST /feedback  本文 { title, body?, game?, kind?, contact?, name?, website? }
+ *   POST /feedback  本文 { title, body?, game?, kind?, name?, website? }
  * 受け取った内容は DynamoDB に置くだけで、Issue にするのは、あとで動く GitHub Actions（scripts/feedback-to-issues.mjs）
  * 本文が読めない・形が違うものは 400、1日の上限を超えたら 429。同じ内容の送り直し（二度押し）は、受け付けたことにして何もしない
  * website は人に見せない欄（ハニーポット）。入っていたらボットとみなし、受け付けたふりをして捨てる
@@ -12,7 +12,7 @@ import { isGameName } from 'netplay-kit/server/game-name.js';
 import { corsHeaders, makeReply, readBody as readJsonBody, ipKeyOf, sha256 } from 'netplay-kit/server/http-utils.js';
 import { claimRateInMemory } from 'netplay-kit/server/rate-limit.js';
 
-export const LIMITS = { title: 100, body: 4000, contact: 100, name: 12 };
+export const LIMITS = { title: 100, body: 4000, name: 12 };
 export const KINDS = ['bug', 'request', 'other'];
 const MAX_REQUEST_LENGTH = 12_000; // 本文の上限（JSON の飾りと、\u の書き方の分を見込む）
 export const PER_IP_PER_DAY = 100;
@@ -46,7 +46,6 @@ export function normalizeFeedback(body) {
         body: cleanText(body.body, LIMITS.body),
         game,
         kind,
-        contact: cleanText(body.contact, LIMITS.contact, { oneLine: true }),
         name: cleanText(body.name, LIMITS.name, { oneLine: true }) // 利用者が自分で付けた表示名（ログイン・ロビーの名前）。Issue の振り分けに使う（#176）
     };
 }

@@ -49,7 +49,6 @@ export function issueFromFeedback(item, { gameName = item.game } = {}) {
         `- 種別: ${KIND_LABELS[item.kind] ?? KIND_LABELS.other}`,
         ...(item.game ? [`- ゲーム: ${gameName}（${item.game}）`] : []),
         ...(item.name && !isOwner(item) ? [`- 送信者: ${defuseMentions(item.name)}`] : []),
-        ...(item.contact ? [`- 連絡先: ${defuseMentions(item.contact)}`] : []),
         '- 受け付け: 要望・不具合のフォーム（GitHub のアカウントなし）'
     ];
     const text = defuseMentions(item.body || '').trim();
