@@ -1800,6 +1800,10 @@ body.is-top {
     display: none;
 }
 
+/* 解きかけがあるとき：「続きから」を大きく先に置き、エンドレス（新しい問題）は控えめにする */
+.top-endless-row:has(.top-resume:not([hidden])) .top-resume { order: -1; flex: 1; }
+.top-endless-row:has(.top-resume:not([hidden])) .top-endless { --button-color: #64748b; --button-edge: #475569; flex: 0 1 auto; }
+
 .top-resume svg {
     width: 24px;
     height: 24px;
