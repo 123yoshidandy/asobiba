@@ -14,7 +14,7 @@
 
 import { describe, it, expect } from 'vitest';
 import { createTestServer, createSeededRandom } from 'netplay-kit/server/testing.js';
-import { GRACE_MS, COUNTDOWN_MS, logLength, cleanMeasure } from './src/solo-race.js';
+import { GRACE_MS, COUNTDOWN_MS, logLength, cleanMeasure, createSoloRace } from './src/solo-race.js';
 
 const clone = (value) => JSON.parse(JSON.stringify(value));
 
@@ -229,6 +229,13 @@ export function testSoloRace({ definition, adapter }) {
             expect(end.phase).toBe('end');
             expect(end.players[2].measure).toEqual(plan[plan.length - 1].measure);
         });
+
+        it('CPU の予定は、席の間で使い回す覚え書き（cache）があってもなくても同じ', () => {
+            const bare = { ...adapter, cpu: { ...adapter.cpu, step: (game, { level, random }) => adapter.cpu.step(game, { level, random }) } };
+            const players = [{ name: 'CPU 1', isCPU: true }, { name: 'CPU 2', isCPU: true }];
+            const plans = (of, cpuLevel) => createSoloRace({ adapter: of, players, settings: { ...settings(), cpuLevel }, random: createSeededRandom(11), now: 0 }).players.map(p => p.plan);
+            for (const level of ['easy', 'strong']) expect(plans(adapter, level)).toEqual(plans(bare, level));
+        }, 60000);
 
         it('対戦中に抜けた人は、その時点の結果で確定し、残った人で終わる', async () => {
             const { server, clients, view } = await startRace(['あお', 'みどり', 'き']);

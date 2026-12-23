@@ -24,8 +24,10 @@
  *   logBoundary(log, from, to)         差分を分けて送るとき、(from, to] のうちで記録を切ってよい最も後ろの位置を返す（任意。サーバーは届いた記録を毎回再生するので、
  *                                      1 操作の途中では切れないゲームが書く。なければ to で切る）
  *                                      （操作のない間も時間が進むゲームは、logOf が、今の時刻までの進みも記録に入れる。入れ方は、前の記録が頭になるようにする）
- *   cpu: { step(game, { level, random }), msPerStep(level, settings) }
+ *   cpu: { step(game, { level, random, cache }), msPerStep(level, settings) }
  *        step は CPU の1手を game に入れる（入れられなければ false）。msPerStep はその強さの1手にかかる時間
+ *        cache は、対戦の始めに全部の CPU の席で使い回す Map（同じ配牌なので、重い読みの答えを覚えておける）。
+ *        覚えるのは、乱数や強さによらず局面だけで決まる答えにする（あってもなくても、予定が変わらないこと）。試験の道具から呼ぶときは無いことがある
  *
  * game：{ settings, seed, startAt, endsAt, clock, phase, players, commands }
  *   players[i]：{ name, isCPU, left, log, measure, reachedAt（点が最後に変わった時刻）, finishedAt（確定した時刻 | null）, plan（CPU だけ） }
@@ -117,14 +119,15 @@ export function createSoloRace({ adapter, players, settings, random, now }) {
         })),
         commands: []
     };
+    const cache = new Map();
     game.players.forEach(player => {
-        if (player.isCPU) player.plan = planCpu(adapter, game, random);
+        if (player.isCPU) player.plan = planCpu(adapter, game, random, cache);
     });
     return game;
 }
 
 // CPU の進み：1手ごとに時間を足し、結果が変わった時刻を残す（1秒に1つまで）。終わるか、制限時間を過ぎたら止める
-export function planCpu(adapter, game, random) {
+export function planCpu(adapter, game, random, cache = new Map()) {
     const level = normalizeCpuLevel(game.settings.cpuLevel);
     const limit = game.endsAt - game.startAt;
     const local = adapter.create({ seed: game.seed, settings: game.settings });
@@ -136,7 +139,7 @@ export function planCpu(adapter, game, random) {
     for (let steps = 0; steps < 100000 && !measure.done; steps++) {
         at += perStep * (0.6 + random() * 0.8);
         if (at > limit) break;
-        if (adapter.cpu.step(local, { level, random }) === false) break;
+        if (adapter.cpu.step(local, { level, random, cache }) === false) break;
         const next = measureOf(adapter, local);
         if (JSON.stringify(next) === JSON.stringify(measure)) continue;
         measure = next;

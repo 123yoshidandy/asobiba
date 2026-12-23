@@ -59,6 +59,17 @@ export function quickHolds(cards) {
     return [];
 }
 
+// 全探索の残し方は5枚の並びだけで決まる。CPU の席はどれも同じ配札なので、cache（対戦ごと）に覚えて1回だけ読む
+function exactHolds(game, cache) {
+    const key = game.cards.join(',');
+    let holds = cache?.get(key);
+    if (!holds) {
+        holds = bestHolds(game).holds;
+        cache?.set(key, holds);
+    }
+    return holds.slice();
+}
+
 const adapter = {
     order: 'score',
     maxLogChars: 12000,
@@ -95,11 +106,11 @@ const adapter = {
     measure: (game) => ({ score: game.credits, done: game.phase === 'over', cleared: game.won, hand: game.hand }),
 
     cpu: {
-        step(game, { level, random }) {
+        step(game, { level, random, cache }) {
             if (game.phase === 'ready') return applyCommand(game, { type: 'deal', bet: RACE_BET }).ok;
             if (game.phase !== 'hold') return false;
             let holds;
-            if (level === 'strong' && game.hand < STRONG_EXACT_HANDS) holds = bestHolds(game).holds;
+            if (level === 'strong' && game.hand < STRONG_EXACT_HANDS) holds = exactHolds(game, cache);
             else if (level === 'easy' && random() < 0.4) holds = [0, 1, 2, 3, 4].filter(() => random() < 0.4);
             else holds = quickHolds(game.cards);
             return applyCommand(game, { type: 'draw', holds }).ok;
