@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { createGame, applyCommand, commandError, replay } from '../public/js/game.js';
-import { suggest, undoCountToSolvable, commandText, cardText } from '../public/js/hint.js';
+import { suggest, undoCountToSolvable, commandText, cardText, reasonText } from '../public/js/hint.js';
 import { pickSolvableSeed } from '../public/js/solver.js';
 import { makeGame, at } from './helpers.js';
 
@@ -49,6 +49,15 @@ describe('ヒント', () => {
             return;
         }
         throw new Error('取りきれなくなる局面が作れなかった');
+    });
+
+    it('すすめる手の理由：取れるようになる札の数と、ふさぐ札の数', () => {
+        // 5 の組を取ると、左の 9 が取れるようになる
+        const take = makeGame({ field: { [at(2, 2)]: 5, [at(3, 2)]: 5, [at(2, 1)]: 9, [at(1, 1)]: 1, [at(3, 1)]: 2, [at(2, 0)]: 3 } });
+        expect(reasonText(take, { type: 'pair', a: at(2, 2), b: at(3, 2) })).toBe('新しく1枚が取れるようになります');
+        // まわりに札がない空きに置いても、何もふさがない
+        const free = makeGame({ field: { [at(2, 2)]: 5 }, stock: [7] });
+        expect(reasonText(free, { type: 'place', cell: at(5, 7) })).toBe('となりの札をふさがない空きです');
     });
 
     it('操作を短い文にする', () => {

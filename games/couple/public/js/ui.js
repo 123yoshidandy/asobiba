@@ -13,7 +13,7 @@ import {
     rankOf, CARDS, COLS, ROWS, CELLS
 } from './game.js';
 import { levelCandidates, normalizeDifficulty, DIFFICULTIES } from './solver.js';
-import { suggest, commandText } from './hint.js';
+import { suggest, commandText, reasonText, undoCountToSolvable } from './hint.js';
 import { normalizeStats, recordGame, formatTime } from './stats.js';
 import { load, save } from './storage.js';
 import { symbolsSvg, createCardElement, cardHtml } from './art.js';
@@ -36,7 +36,7 @@ export default class UI {
             title: $('screen-title'), game: $('screen-game'), board: $('board'), busy: $('busy'), busyText: $('busy-text'),
             start: $('start'), resume: $('resume'), record: $('record'), difficulty: $('difficulty'),
             modeLabel: $('mode-label'), moves: $('moves'), time: $('time'), left: $('left'),
-            undo: $('undo'), hint: $('hint'), menu: $('menu'),
+            undo: $('undo'), hint: $('hint'), hintLabel: $('hint-label'), menu: $('menu'),
             menuDialog: $('menu-dialog'), log: $('log'), restart: $('restart'), newGame: $('new-game'),
             result: $('result'), resultTitle: $('result-title'), resultSub: $('result-sub'), resultList: $('result-list'), resultBest: $('result-best'), again: $('again'),
             help: $('help'), toast: $('toast')
@@ -59,6 +59,8 @@ export default class UI {
         this.dealToken = 0;
         this.timerSince = null;
         this.hinted = [];
+        this.rescue = 0; // 取りきれないと分かっているとき、戻す手数（ヒントのボタンが「N手戻す」になる）
+        this.rescueAt = 0;
 
         $('symbols').innerHTML = symbolsSvg();
         // タイトルの絵：同じ数字の2枚（カップル）が、並ぶ
@@ -312,6 +314,7 @@ export default class UI {
         this.session = null;
         this.where = null;
         this.selected = null;
+        this.rescue = 0;
         this.cardEls.forEach(el => { el.hidden = true; });
         this.updateInfo();
         this.updateActions();
@@ -347,6 +350,7 @@ export default class UI {
         this.session = { ...session, done: game.won };
         this.game = game;
         this.selected = null;
+        this.rescue = 0;
         this.clearHint();
         this.where = null;
         const level = DIFFICULTIES.find(item => item.id === session.difficulty);
@@ -384,6 +388,7 @@ export default class UI {
         this.session = { mode: 'online', online: true, seed: game.seed, elapsed: 0, hints: 0, done: game.won || !legalCommands(game).length };
         this.game = game;
         this.selected = null;
+        this.rescue = 0;
         this.clearHint();
         this.where = null;
         this.showGame();
@@ -460,6 +465,10 @@ export default class UI {
         const playing = Boolean(game) && !game.won;
         this.els.undo.disabled = !playing || !game.commands.length || this.locked;
         this.els.hint.disabled = !playing || this.locked;
+        // 取りきれないと分かっている間は、ヒントのボタンから、取りきれる所まで戻れる
+        const rescue = playing ? this.rescue : 0;
+        this.els.hint.classList.toggle('accent', Boolean(rescue));
+        this.els.hintLabel.textContent = rescue ? `${rescue}手戻す` : 'ヒント';
         // オンラインでは、元に戻す・ヒントを出さない
         this.els.undo.hidden = this.isOnline;
         this.els.hint.hidden = this.isOnline;
@@ -475,6 +484,7 @@ export default class UI {
         if (!result.ok) return false;
         this.clearHint();
         this.selected = null;
+        this.rescue = 0;
         const emptied = command.type === 'pair' ? [command.a, command.b] : command.type === 'take' ? [command.cell] : [];
         for (const cell of emptied) this.emptiedAt.set(cell, performance.now());
         this.startTimer();
@@ -495,7 +505,7 @@ export default class UI {
         } else if (won) this.finish();
         else {
             this.persist();
-            if (!quiet && !legalCommands(game).length) this.toast('動かせる手がありません。元に戻すか、新しいゲームを始めてください', 4200);
+            if (!quiet && !legalCommands(game).length) this.showDead('動かせる手がありません', undoCountToSolvable(game));
         }
         return true;
     }
@@ -506,6 +516,7 @@ export default class UI {
         if (!before) return;
         this.game = before;
         this.selected = null;
+        this.rescue = 0;
         this.clearHint();
         music.play('cancel');
         this.render();
@@ -620,13 +631,35 @@ export default class UI {
         this.session.hints++;
         this.persist();
         music.play('select');
-        if (hint.kind === 'dead') {
-            const back = hint.undo ? `${hint.undo}手 戻すと、取りきれる局面に戻ります` : '元に戻すか、新しいゲームを始めてください';
-            return this.toast(`ここからは取りきれません。${back}`, 4200);
-        }
-        if (!hint.command) return this.toast('動かせる手がありません。元に戻すか、新しいゲームを始めてください', 4200);
+        if (hint.kind === 'dead') return this.showDead('ここからは取りきれません', hint.undo);
+        if (!hint.command) return this.showDead('動かせる手がありません', null);
         this.markCommand(hint.command);
-        this.toast(`${commandText(game, hint.command)}${hint.kind === 'guess' ? '（取りきれるかは分かりません）' : ''}`, 3600);
+        const reason = reasonText(game, hint.command);
+        const note = hint.kind === 'guess' ? '（取りきれるかは分かりません）' : '';
+        this.toast(`${commandText(game, hint.command)}${reason ? `。${reason}` : ''}${note}`, 4200);
+    }
+
+    // 詰み・手詰まりの知らせ。戻す手数が分かれば、ヒントのボタンを「N手戻す」にする
+    showDead(head, count) {
+        this.rescue = count ?? 0;
+        this.rescueAt = performance.now();
+        this.updateActions();
+        this.toast(`${head}。${count ? `下の「${count}手戻す」で、取りきれる所まで戻れます` : '元に戻すか、新しいゲームを始めてください'}`, 4200);
+    }
+
+    // 取りきれる所まで戻す
+    rescueNow() {
+        const count = this.rescue;
+        // ヒントを二度押ししただけでは、戻さない
+        if (!count || !this.game || this.game.won || this.locked || performance.now() - this.rescueAt < EMPTY_GUARD_MS) return;
+        this.game = replay({ seed: this.game.seed, commands: this.game.commands.slice(0, -count) });
+        this.selected = null;
+        this.rescue = 0;
+        this.clearHint();
+        music.play('cancel');
+        this.render();
+        this.persist();
+        this.toast(`${count}手戻しました`, 2200);
     }
 
     markCommand(command) {
@@ -728,7 +761,7 @@ export default class UI {
         els.board.addEventListener('click', event => this.onTap(event));
 
         els.undo.addEventListener('click', () => this.undoMove());
-        els.hint.addEventListener('click', () => this.showHint());
+        els.hint.addEventListener('click', () => (this.rescue ? this.rescueNow() : this.showHint()));
         els.menu.addEventListener('click', () => this.openMenu());
         els.restart.addEventListener('click', () => this.restart());
         els.newGame.addEventListener('click', () => this.startFree());
