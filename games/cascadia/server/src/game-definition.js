@@ -11,21 +11,26 @@
 
 import Game, { COMMAND_FIELDS, normalizeCards } from '../../public/js/game.js';
 import { createGameView } from '../../public/js/game-view.js';
-import { runCpuStep, isCpuTurn } from '../../public/js/cpu-player.js';
-import { cpuTakesOver } from 'netplay-kit/server/cpu-takes-over.js';
+import { runCpuStep, isCpuTurn, normalizeLevel } from '../../public/js/cpu-player.js';
+import { levelSettings } from 'netplay-kit/server/level-settings.js';
 
 // 席 seat から見てよい状態だけにする（seat が null の観戦者も同じものを見る。隠すのは山と袋の順だけ）
 const sanitize = (game, seat, since) => createGameView(game, seat, { since: since ?? 0 });
+
+const level = levelSettings(normalizeLevel);
 
 export default {
     minPlayers: 2,
     maxPlayers: 4,
     allowCpu: true,
 
+    // ロビーで CPU の強さを選ぶ
+    settings: level,
+
     // シードと最初の人は、共通部品の乱数から作る（テストでは乱数を固定できる）
-    // 部屋の CPU は「ふつう」で打つ。options.cards で得点カードの組を選べる（なければ A をすべて）
-    create: ({ players, random, options }) => new Game(
-        players.map(p => ({ ...p, cpuLevel: p.isCPU ? 'normal' : null })),
+    // 部屋の CPU の強さは、ロビーで選ぶ。options.cards で得点カードの組を選べる（なければ A をすべて）
+    create: ({ players, settings, random, options }) => new Game(
+        level.players(players, settings),
         { seed: Math.floor(random() * 2 ** 32), cards: normalizeCards(options?.cards) }
     ),
 
@@ -57,7 +62,7 @@ export default {
         progress: (game) => game.commands.length
     },
 
-    // 対戦中に部屋を出た人の席は、CPU（ふつう）が代わりに続ける（ルールは CPU かどうかに関係しないので、記録の再現はずれない）
+    // 対戦中に部屋を出た人の席は、CPU（ロビーで選んだ強さ）が代わりに続ける（ルールは CPU かどうかに関係しないので、記録の再現はずれない）
     // 切断は戻ってくるかもしれないので待つ
-    onPlayerGone: cpuTakesOver({ cpuLevel: 'normal' })
+    onPlayerGone: level.takeover()
 };

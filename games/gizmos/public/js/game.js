@@ -26,7 +26,7 @@
  * - 変換のギズモは、払えるうちで一番少ない数を使う（どれを使ったかは、払うエネルギーから決める）
  */
 
-import { createRandom, shuffle } from './random.js';
+import { createSeed, createRandom, shuffle } from './random.js';
 import { CARDS, COLORS, COLOR_NAMES, TYPE_NAMES, ENERGY_PER_COLOR, STARTING_CARDS } from './cards.js';
 import { emptyEnergy, countEnergy, checkSpend, autoSpend } from './payment.js';
 
@@ -134,7 +134,7 @@ export default class Game {
     // players: [{ name, isCPU }]、options: { seed, startPlayer }
     constructor(players, options = {}) {
         if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new Error('人数は2〜4人です');
-        const seed = (options.seed ?? Math.floor(Math.random() * 2 ** 32)) >>> 0;
+        const seed = (options.seed ?? createSeed()) >>> 0;
         this.random = createRandom(seed);
         // 指定があっても乱数は同じ回数だけ使う（保存した options で再現したときに、並びがずれないように）
         const drawn = Math.floor(this.random() * players.length);

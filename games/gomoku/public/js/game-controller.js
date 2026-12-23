@@ -17,16 +17,18 @@ import { createGameView, clockView } from './game-view.js';
 import { runCpuStep, applyDecision, isCpuTurn, cpuSeat, clockBudget } from './cpu-player.js';
 import * as Motion from './motion/motion.js';
 import { createSaveSlot } from './safe-storage.js';
+import { STALL_MESSAGE, createStallGuard } from './cpu-levels.js';
 
 const CPU_MOVE_MS = 450;      // 前の手が見えるように、少し待ってから考え始める（持ち時間が少ないときは縮める）
 const FLAG_SLACK_MS = 5;      // 時間切れのタイマーを、ちょうどの時刻より少しあとにする
 const SAVE_KEY = 'gomoku.save';
 
 const saveSlot = createSaveSlot(SAVE_KEY, {
-    validate: (saved) => Array.isArray(saved?.players) && saved.players.length === 2 && Array.isArray(saved.commands), replay: (saved) => Game.replay(saved.players, saved.options ?? {}, saved.commands)
+    validate: (saved) => Array.isArray(saved?.players) && saved.players.length === (saved.options?.coop ? 3 : 2) && Array.isArray(saved.commands), replay: (saved) => Game.replay(saved.players, saved.options ?? {}, saved.commands)
 });
 
 export const loadSavedGame = () => saveSlot.load();
+export const peekSavedGame = () => saveSlot.peek();   // 再生せずに読む（タイトルで「続きから」を出すか決めるとき）
 export const clearSavedGame = () => saveSlot.clear();
 
 function createWorker() {
@@ -39,6 +41,9 @@ function createWorker() {
 }
 
 export default class LocalGameController {
+    // CPU が進まないときに、次の予約をやめる
+    stallGuard = createStallGuard();
+
     // setup: { players, options } か、保存した { players, options, commands }。listeners: onUpdate()・onError(message)
     // now：時計の時刻（テストで差し替える）
     constructor(setup, listeners = {}, { now = () => Date.now() } = {}) {
@@ -80,13 +85,16 @@ export default class LocalGameController {
         return this.clockNow() - this.game.turnStartedAt;
     }
 
+    // ふたりで対戦する（協力は、人が2人でも CPU との対局）
     get twoPlayers() {
-        return this.humanSeats.length === 2;
+        return !this.game.coop && this.humanSeats.length === 2;
     }
 
     viewSeat() {
-        if (!this.twoPlayers) return this.humanSeats[0] ?? 0;
-        return this.game.current;
+        if (this.twoPlayers) return this.game.current;
+        // 協力では、手番の人の目で見る（相手の番は先頭の人）
+        const turn = this.game.turnSeat();
+        return this.humanSeats.includes(turn) ? turn : this.humanSeats[0] ?? 0;
     }
 
     getView() {
@@ -101,7 +109,7 @@ export default class LocalGameController {
     // 操作する席：打つのは手番の人。投了は手番の人（CPU 戦では人）
     seatFor(command) {
         if (this.twoPlayers) return this.game.current;
-        return command.type === 'resign' ? this.humanSeats[0] : this.game.current;
+        return command.type === 'resign' ? this.humanSeats[0] : this.game.turnSeat();
     }
 
     send(command) {
@@ -215,6 +223,7 @@ export default class LocalGameController {
         // 持ち時間が少ないときは、手を見せる間も縮める
         const budget = clockBudget({ clock: clockView(this.game), moveNumber: this.game.moveNumber });
         const delay = budget === null ? CPU_MOVE_MS : Math.min(CPU_MOVE_MS, Math.floor(budget * 0.2));
+        if (this.stallGuard.stopped(this.game)) return;
         this.cancelCpu = Motion.afterIdle(() => this.stepCpu(), delay);
     }
 
@@ -232,12 +241,13 @@ export default class LocalGameController {
             this.listeners.onUpdate?.();
             return;
         }
+        const before = this.game.commands.length;
         try {
             runCpuStep(this.game, { elapsed: this.elapsed() });
         } catch (error) {
             console.error(error);
         } finally {
-            this.afterCpu();
+            this.afterCpu(before);
         }
     }
 
@@ -250,6 +260,7 @@ export default class LocalGameController {
             this.scheduleCpu();
             return;
         }
+        const before = this.game.commands.length;
         try {
             // 考えている間に時間を使い切っていたら、時間切れで終える。断られたら、空いている点に置いて進める
             // 答えがなければ（Worker の中の例外）、その場で考え直す
@@ -258,11 +269,13 @@ export default class LocalGameController {
         } catch (error) {
             console.error(error);
         } finally {
-            this.afterCpu();
+            this.afterCpu(before);
         }
     }
 
-    afterCpu() {
+    // before は打たせる前の記録の長さ
+    afterCpu(before) {
+        if (this.stallGuard.record(this.game, before)) this.listeners.onError?.(STALL_MESSAGE);
         this.game.turnStartedAt = this.clockNow();
         this.scheduleFlag();
         this.save();

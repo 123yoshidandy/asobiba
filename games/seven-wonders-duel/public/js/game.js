@@ -26,7 +26,7 @@
  * - 銀行のコインは尽きない
  */
 
-import { createRandom, shuffle } from './random.js';
+import { createSeed, createRandom, shuffle } from './random.js';
 import {
     CARDS, AGE_CARDS, GUILDS, WONDERS, WONDER_ORDER, TOKENS, TOKEN_ORDER, RESOURCES,
     layoutSlots, STARTING_COINS, MAX_WONDERS, CARDS_PER_AGE, GUILDS_IN_AGE3, MILITARY_TOKENS, MILITARY_WIN, militaryPoints
@@ -134,7 +134,7 @@ export default class Game {
     // players: [{ name, isCPU, cpuLevel }]、options: { seed, startPlayer }
     constructor(players, options = {}) {
         if (players.length !== PLAYERS) throw new Error('2人で遊ぶゲームです');
-        const seed = (options.seed ?? Math.floor(Math.random() * 2 ** 32)) >>> 0;
+        const seed = (options.seed ?? createSeed()) >>> 0;
         this.random = createRandom(seed);
         // 指定があっても乱数は同じ回数だけ使う（保存した options で再現したときに、並びがずれないように）
         const drawn = Math.floor(this.random() * PLAYERS);

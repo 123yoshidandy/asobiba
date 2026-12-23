@@ -9,27 +9,28 @@ import Game from './game.js';
 import { createGameView, hydrateGameView } from './game-view.js';
 import { runLeveledCpuStep, normalizeLevel } from './cpu-level.js';
 import * as Motion from './motion/motion.js';
-import { loadJson, removeItem } from './safe-storage.js';
+import { createSaveSlot } from './safe-storage.js';
+import { STALL_MESSAGE, createStallGuard } from './cpu-levels.js';
 
 const CPU_STEP_DELAY_MS = 600; // CPUの手は1手ずつ間を置いて見せる
 const SAVE_KEY = 'lucky-numbers.save';
 
 // 保存した途中のゲーム（なければ null）
-export function loadSavedGame() {
-    try {
-        const saved = loadJson(SAVE_KEY, null);
-        if (!Array.isArray(saved?.players) || !saved.options || !Array.isArray(saved.commands)) return null;
-        return saved;
-    } catch {
-        return null;
-    }
-}
+const saveSlot = createSaveSlot(SAVE_KEY, {
+    validate: (saved) => Array.isArray(saved?.players) && Boolean(saved.options) && Array.isArray(saved.commands),
+    replay: (saved) => Game.replay(saved.players, saved.options, saved.commands),
+    isOver: (game) => game.phase === 'end',
+    persist: () => ({})
+});
 
-export function clearSavedGame() {
-    removeItem(SAVE_KEY);
-}
+export const loadSavedGame = () => saveSlot.load();
+export const peekSavedGame = () => saveSlot.peek();   // 再生せずに読む（タイトルで「続きから」を出すか決めるとき）
+export const clearSavedGame = () => saveSlot.clear();
 
 export default class LocalGameController {
+    // CPU が進まないときに、次の予約をやめる
+    stallGuard = createStallGuard();
+
     // setup: { players: [{ name, isCPU }], level } か、保存した { players, options, commands, level }
     // listeners: onUpdate() / onError(message)
     constructor(setup, listeners = {}) {
@@ -74,9 +75,16 @@ export default class LocalGameController {
     scheduleCpu() {
         this.cancelCpu();
         if (this.game.phase !== 'play' || !this.game.getCurrentPlayer().isCPU) return;
+        if (this.stallGuard.stopped(this.game)) return;
         // タイルが飛ぶ動きが終わってから打つ
         this.cpuWait = Motion.afterIdle(() => {
-            runLeveledCpuStep(this.game, this.level);
+            const before = this.game.commands.length;
+            try {
+                runLeveledCpuStep(this.game, this.level);
+            } catch (error) {
+                console.error(error);
+            }
+            if (this.stallGuard.record(this.game, before)) this.listeners.onError?.(STALL_MESSAGE);
             this.save();
             this.listeners.onUpdate?.();
             this.scheduleCpu();
@@ -85,16 +93,8 @@ export default class LocalGameController {
 
     // 途中のゲームを保存する。終わったゲームは消す（「続きから」に出さない）
     save() {
-        if (this.game.phase === 'end') {
-            clearSavedGame();
-            return;
-        }
-        try {
-            const players = this.game.players.map(({ name, isCPU }) => ({ name, isCPU }));
-            localStorage.setItem(SAVE_KEY, JSON.stringify({
-                players, options: { seed: this.game.seed }, commands: this.game.commands, level: this.level
-            }));
-        } catch { /* 保存できない環境でも遊べるようにする */ }
+        const players = this.game.players.map(({ name, isCPU }) => ({ name, isCPU }));
+        saveSlot.save(this.game, { players, options: { seed: this.game.seed }, commands: this.game.commands, level: this.level });
     }
 
     stop() {

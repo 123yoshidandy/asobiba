@@ -6,7 +6,8 @@
 import LocalGameController, { CPU_STEP_DELAY_MS } from './game-controller.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl } from './online-config.js';
-import { MIN_PLAYERS, MAX_PLAYERS } from './game.js';
+import Game, { MIN_PLAYERS, MAX_PLAYERS } from './game.js';
+import { createSaveSlot, notifyBrokenSave } from './safe-storage.js';
 import { normalizeLevel } from './cpu-player.js';
 import { cardOf, GOOD_NAMES, TRADE_VALUE } from './cards.js';
 import { ACTION_NAMES, PHASE_NAMES, HAND_LIMIT } from './game.js';
@@ -40,6 +41,13 @@ const store = {
     save(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* 保存できなくても遊べる */ } },
     remove(key) { try { localStorage.removeItem(key); } catch { /* 同上 */ } }
 };
+
+// 「続きから」の保存。保存するのはコントローラーの saveData()。再生できない保存は load() がよける
+const saveSlot = createSaveSlot(KEYS.save, {
+    replay: saved => Game.replay(saved.players, saved.options, saved.commands),
+    isOver: local => local.game.isOver(),
+    persist: local => local.saveData()
+});
 
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -144,7 +152,7 @@ function renderTitle() {
     $('advanced').checked = settings.advanced;
     $('advanced').disabled = settings.count !== 2;
     $('advanced-row').classList.toggle('disabled', settings.count !== 2);
-    $('resume').hidden = !store.load(KEYS.save);
+    $('resume').hidden = !saveSlot.peek();
     $('online-button').hidden = !online.available;
 }
 
@@ -162,7 +170,7 @@ function startGame(setup) {
         next = new LocalGameController({ ...setup, cpuDelay: CPU_DELAY }, { onUpdate, onError });
     } catch (error) {
         console.warn(error);
-        store.remove(KEYS.save);
+        saveSlot.clear();
         next = new LocalGameController({ ...newSetup(), cpuDelay: CPU_DELAY }, { onUpdate, onError });
     }
     beginGame(next);
@@ -187,8 +195,7 @@ function beginGame(next) {
 
 function saveProgress() {
     if (!controller || controller.isOnline) return; // 途中経過を保存するのはローカル対戦だけ
-    if (controller.game.isOver()) store.remove(KEYS.save);
-    else store.save(KEYS.save, controller.saveData());
+    saveSlot.save(controller);
 }
 
 function goHome() {
@@ -757,7 +764,12 @@ function setup() {
     segment('cpu-level', d => { settings.level = d.level; });
     $('advanced').addEventListener('change', () => { settings.advanced = $('advanced').checked; store.save(KEYS.settings, settings); });
     $('start').addEventListener('click', () => startGame(newSetup()));
-    $('resume').addEventListener('click', () => startGame(store.load(KEYS.save) ?? newSetup()));
+    $('resume').addEventListener('click', () => {
+        const saved = saveSlot.load();
+        if (saved) return startGame(saved);
+        notifyBrokenSave();
+        renderTitle();
+    });
     $('open-help-title').addEventListener('click', () => openDialog('help-dialog'));
     $('open-help').addEventListener('click', () => openDialog('help-dialog'));
     $('open-log').addEventListener('click', openLog);

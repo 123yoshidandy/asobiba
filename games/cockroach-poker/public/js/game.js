@@ -19,7 +19,7 @@
  * - 回すときの「まだ見ていない人」に、最初に渡した親は入らない（親はカードを見ている）
  */
 
-import { createRandom, shuffle } from './random.js';
+import { createSeed, createRandom, shuffle } from './random.js';
 import { KINDS, KIND_ORDER, COPIES, REMOVED_FOR_TWO, LIMIT, LIMIT_FOR_TWO } from './kinds.js';
 
 export { KINDS, KIND_ORDER };
@@ -41,7 +41,7 @@ export default class Game {
     constructor(players, options = {}) {
         if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new Error('人数は2〜6人です');
         const n = players.length;
-        const seed = (options.seed ?? Math.floor(Math.random() * 2 ** 32)) >>> 0;
+        const seed = (options.seed ?? createSeed()) >>> 0;
         this.random = createRandom(seed);
         // 指定があっても乱数は同じ回数だけ使う（保存した options で再現したときに、並びがずれないように）
         const drawn = Math.floor(this.random() * n);

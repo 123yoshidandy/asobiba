@@ -14,7 +14,7 @@
  *   - exact：ちょうどの目で着く（ゴールに足りない目しか進めない。越える目が出たら、その手番は動かない）
  */
 
-import { createRandom } from './random.js';
+import { createSeed, createRandom } from './random.js';
 import { boardOf, normalizeBoard, normalizeGoalRule, goalIndex, landing, outcomeOf, describeFx } from './boards.js';
 
 export const MIN_PLAYERS = 2;
@@ -29,7 +29,7 @@ export default class Game {
     // players: [{ name, isCPU }]、options: { seed, board, goalRule }
     constructor(players, options = {}) {
         if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new Error(`人数は${MIN_PLAYERS}〜${MAX_PLAYERS}人です`);
-        const seed = (options.seed ?? Math.floor(Math.random() * 2 ** 32)) >>> 0;
+        const seed = (options.seed ?? createSeed()) >>> 0;
         this.options = { seed, board: normalizeBoard(options.board), goalRule: normalizeGoalRule(options.goalRule) };
         this.board = boardOf(this.options.board);
         this.goal = goalIndex(this.board);

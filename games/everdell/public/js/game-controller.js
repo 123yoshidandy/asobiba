@@ -9,6 +9,7 @@ import { createGameView } from './game-view.js';
 import { runCpuStep, cpuActors, PROFILES, normalizeLevel } from './cpu-player.js';
 import * as Motion from './motion/motion.js';
 import { createSaveSlot } from './safe-storage.js';
+import { STALL_MESSAGE, createStallGuard } from './cpu-levels.js';
 
 // 以下の間は、動きが終わってから数える
 const CPU_DELAY_MS = [700, 1000];   // CPU が手番の行動を選ぶまでの間
@@ -20,9 +21,13 @@ const saveSlot = createSaveSlot(SAVE_KEY, {
 });
 
 export const loadSavedGame = () => saveSlot.load();
+export const peekSavedGame = () => saveSlot.peek();   // 再生せずに読む（タイトルで「続きから」を出すか決めるとき）
 export const clearSavedGame = () => saveSlot.clear();
 
 export default class LocalGameController {
+    // CPU が進まないときに、次の予約をやめる
+    stallGuard = createStallGuard();
+
     // setup: { players, options, level } か、保存した { players, options, commands, level }。listeners: onUpdate()・onError(message)
     constructor(setup, listeners = {}) {
         this.listeners = listeners;
@@ -72,6 +77,7 @@ export default class LocalGameController {
         if (cpuActors(this.game).length === 0) return;
         const [min, max] = CPU_DELAY_MS;
         const delay = this.game.prompt ? CPU_PROMPT_MS : min + Math.random() * (max - min);
+        if (this.stallGuard.stopped(this.game)) return;
         this.cancelCpu = Motion.afterIdle(() => {
             // 待っている間に新しい動きが始まっていたら、また動き終わるのを待つ
             if (!Motion.isIdle()) return this.scheduleCpu();
@@ -84,6 +90,7 @@ export default class LocalGameController {
             } finally {
                 this.stalls = this.game.commands.length === before ? (this.stalls ?? 0) + 1 : 0;
                 if (this.stalls >= 3) this.unstick();
+                if (this.stallGuard.record(this.game, before)) this.listeners.onError?.(STALL_MESSAGE);
                 this.save();
                 try {
                     this.listeners.onUpdate?.();

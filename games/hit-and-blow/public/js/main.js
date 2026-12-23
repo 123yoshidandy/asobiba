@@ -13,6 +13,7 @@ import { getServerUrl, GAME } from './online-config.js';
 import { preventZoom, registerServiceWorker } from './pwa.mjs';
 import * as storage from './storage.js';
 import { renderHelpPictures } from './help-pictures.js';
+import { notifyBrokenSave } from './safe-storage.js';
 
 const RESULT_DELAY_MS = 900;   // 最後の行を見せてから、結果を出すまで
 const MESSAGE_MS = 2600;       // 断りなどの一時の表示
@@ -63,7 +64,7 @@ function renderTitle() {
         button.classList.toggle('on', button.dataset.value === app.settings.level);
     }
     $('#level-desc').textContent = describe(configOf(app.settings.level));
-    $('#resume-button').hidden = !LocalGameController.loadSaved();
+    $('#resume-button').hidden = !LocalGameController.peekSaved();
     $('#online-button').hidden = !online.available;
     renderTitleArt();
 }
@@ -525,6 +526,10 @@ document.addEventListener('click', (event) => {
     if (target.closest('#resume-button')) {
         const saved = LocalGameController.loadSaved();
         if (saved) startGame(saved);
+        else {
+            notifyBrokenSave();
+            renderTitle();
+        }
         return;
     }
     if (target.closest('#online-button')) return online.open();

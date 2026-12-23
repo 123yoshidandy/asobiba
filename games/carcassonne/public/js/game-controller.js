@@ -7,11 +7,15 @@ import Game from './game.js';
 import { createGameView } from './game-view.js';
 import { runCpuStep, isCpuTurn, suggest, normalizeLevel } from './cpu-player.js';
 import * as Motion from './motion/motion.js';
+import { STALL_MESSAGE, createStallGuard } from './cpu-levels.js';
 
 export const CPU_STEP_DELAY_MS = 1000; // CPU の手は、引いたタイルが見える間を置いてから打つ
 const STALL_LIMIT = 3; // CPU の手が進まないことがこの回数続いたら、コマを置かずに最初の場所へ置く
 
 export default class LocalGameController {
+    // CPU が進まないときに、次の予約をやめる
+    stallGuard = createStallGuard();
+
     // setup: { players: [{ name, isCPU }], options: { seed }, commands?, level } / listeners: onUpdate() / onError(message)
     constructor(setup, listeners = {}) {
         this.setup = setup;
@@ -72,13 +76,16 @@ export default class LocalGameController {
         this.cancelCpu?.();
         this.cancelCpu = null;
         if (this.paused || !isCpuTurn(this.game)) return;
+        if (this.stallGuard.stopped(this.game)) return;
         this.cancelCpu = Motion.afterIdle(() => {
             // どこで例外が出ても、必ず次の手を予約する（対戦が止まらないように）
+            const before = this.game.commands.length;
             try {
                 this.stepCpu();
             } catch (error) {
                 console.error(error);
             } finally {
+                if (this.stallGuard.record(this.game, before)) this.listeners.onError?.(STALL_MESSAGE);
                 try {
                     this.listeners.onUpdate?.();
                 } finally {

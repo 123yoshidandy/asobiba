@@ -17,7 +17,7 @@
  * ルールの細部と、資料で分からなかった点の決め方は README の「資料で分からない点の決め方」に書く
  */
 
-import { createRandom, shuffle } from './random.js';
+import { createSeed, createRandom, shuffle } from './random.js';
 import {
     GOODS, GOOD_NAMES, BUILD_VALUE, PRICE, BONUS_COINS, CARD_TYPES, STARTING_HAND, buildMarketDeck, DISPLAY_SURCHARGE,
     STORE_SIZE, HOUSES, COLONISTS, START_GOODS, START_MONEY, CONCORDIA_POINTS, MERCATOR_MONEY, COLONIST_MONEY_BASE
@@ -48,7 +48,7 @@ export default class Game {
     // players: [{ name, isCPU, cpuLevel }]、options: { seed }
     constructor(players, options = {}) {
         if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new Error('人数は2〜5人です');
-        const seed = (options.seed ?? Math.floor(Math.random() * 2 ** 32)) >>> 0;
+        const seed = (options.seed ?? createSeed()) >>> 0;
         const random = createRandom(seed);
         this.options = { seed };
         this.cards = [];     // カードの実体 { id, type }。id は配列の位置

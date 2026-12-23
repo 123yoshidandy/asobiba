@@ -8,6 +8,7 @@ import { createGameView } from './game-view.js';
 import { runCpuStep, isCpuTurn, PROFILES, suggest, normalizeLevel } from './cpu-player.js';
 import * as Motion from './motion/motion.js';
 import { createSaveSlot } from './safe-storage.js';
+import { STALL_MESSAGE, createStallGuard } from './cpu-levels.js';
 
 export const CPU_STEP_DELAY_MS = 900;   // CPU の投げは、石の動きが見えるように間を置く
 const SAVE_KEY = 'curling.save';
@@ -17,9 +18,13 @@ const saveSlot = createSaveSlot(SAVE_KEY, {
 });
 
 export const loadSavedGame = () => saveSlot.load();
+export const peekSavedGame = () => saveSlot.peek();   // 再生せずに読む（タイトルで「続きから」を出すか決めるとき）
 export const clearSavedGame = () => saveSlot.clear();
 
 export default class LocalGameController {
+    // CPU が進まないときに、次の予約をやめる
+    stallGuard = createStallGuard();
+
     // setup: { players, options, level } か、保存した { players, options, commands, level }。listeners: onUpdate()・onError(message)
     constructor(setup, listeners = {}) {
         this.listeners = listeners;
@@ -78,13 +83,16 @@ export default class LocalGameController {
     scheduleCpu() {
         this.cancelCpu();
         if (this.paused || !isCpuTurn(this.game)) return;
+        if (this.stallGuard.stopped(this.game)) return;
         // 画面の石の動き（見せている間）が終わってから投げる
         this.cpuWait = Motion.afterIdle(() => {
+            const before = this.game.commands.length;
             try {
                 runCpuStep(this.game, PROFILES[this.level]);
             } catch (error) {
                 console.error(error);
             } finally {
+                if (this.stallGuard.record(this.game, before)) this.listeners.onError?.(STALL_MESSAGE);
                 this.save();
                 try {
                     this.listeners.onUpdate?.();

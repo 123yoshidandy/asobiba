@@ -27,7 +27,7 @@
  * - 手番の始めに山も捨て札もない（カードが全部コインとして持たれている）ときは、誰もめくれないので、その時点で終わり（勝ち負けはふだんどおり）
  */
 
-import { createRandom, shuffle } from './random.js';
+import { createSeed, createRandom, shuffle } from './random.js';
 import { CARDS, CARD_COUNT, FIVE_PLAYER_EXPEDITION, SHIP_COLORS, WIN_POINTS, TAX_LIMIT, STARTING_COINS } from './cards.js';
 
 export { CARDS, SHIP_COLORS };
@@ -80,7 +80,7 @@ export default class Game {
     // players: [{ name, isCPU, cpuLevel }]、options: { seed, startPlayer }
     constructor(players, options = {}) {
         if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new Error('人数は2〜5人です');
-        const seed = (options.seed ?? Math.floor(Math.random() * 2 ** 32)) >>> 0;
+        const seed = (options.seed ?? createSeed()) >>> 0;
         this.random = createRandom(seed);
         // 指定があっても乱数は同じ回数だけ使う（保存した options で再現したときに、並びがずれないように）
         const drawn = Math.floor(this.random() * players.length);

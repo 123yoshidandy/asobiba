@@ -12,7 +12,7 @@
  */
 
 import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
-import { createRandom, shuffle } from './random.js';
+import { createSeed, createRandom, shuffle } from './random.js';
 import { kindOf, toCounts, isWind, suitOf, TILE_COUNT, YAOCHU_KINDS, isRed } from './tiles.js';
 import { shanten, waitsOf } from './shanten.js';
 import { evaluateWin, payments } from './scoring.js';
@@ -47,7 +47,7 @@ export default class Game {
     // players: [{ name, isCPU }] を4人。options: { seed, length: 'east' | 'south', level: CPU の強さ 'easy' | 'normal' | 'strong'（ルールには関わらない） }
     constructor(players, options = {}) {
         if (players.length !== PLAYER_COUNT) throw new Error('4人で遊びます');
-        const seed = (options.seed ?? Math.floor(Math.random() * 2 ** 32)) >>> 0;
+        const seed = (options.seed ?? createSeed()) >>> 0;
         const length = LENGTHS[options.length] ? options.length : 'east';
         this.options = { seed, length, level: normalizeLevel(options.level) };
         this.random = createRandom(seed);

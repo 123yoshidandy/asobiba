@@ -9,6 +9,7 @@ import { createGameView } from './game-view.js';
 import { runCpuStep, isCpuTurn, normalizeLevel, PROFILES, suggest } from './cpu-player.js';
 import * as Motion from './motion/motion.js';
 import { createSaveSlot } from './safe-storage.js';
+import { STALL_MESSAGE, createStallGuard } from './cpu-levels.js';
 import { withClockController } from './clock-kit.js';
 
 export const CPU_STEP_DELAY_MS = 600;   // CPU の手は、動きが見えるように間を置く（考える時間はこのあと）
@@ -19,9 +20,13 @@ const saveSlot = createSaveSlot(SAVE_KEY, {
 });
 
 export const loadSavedGame = () => saveSlot.load();
+export const peekSavedGame = () => saveSlot.peek();   // 再生せずに読む（タイトルで「続きから」を出すか決めるとき）
 export const clearSavedGame = () => saveSlot.clear();
 
 class LocalGameController {
+    // CPU が進まないときに、次の予約をやめる
+    stallGuard = createStallGuard();
+
     // setup: { players, options, level } か、保存した { players, options, commands, level }。listeners: onUpdate()・onError(message)
     constructor(setup, listeners = {}) {
         this.listeners = listeners;
@@ -41,7 +46,9 @@ class LocalGameController {
     }
 
     getView() {
-        return createGameView(this.game, this.humanSeat);
+        const view = createGameView(this.game, this.humanSeat);
+        view.canUndo = this.undoLength() !== null;
+        return view;
     }
 
     send(command) {
@@ -65,6 +72,26 @@ class LocalGameController {
         return true;
     }
 
+    // 待ったで残す記録の長さ（自分の直前の手の前まで。そのあとの CPU の手もまとめて戻す）。戻せないなら null
+    undoLength() {
+        const commands = this.game.commands;
+        for (let i = commands.length - 1; i >= 0; i--) {
+            if (commands[i].playerId === this.humanSeat) return i;
+        }
+        return null;
+    }
+
+    undo() {
+        const keep = this.undoLength();
+        if (keep === null) return false;
+        this.cancelCpu?.();
+        this.cancelCpu = null;
+        const { players, options, commands } = this.game.persist();
+        this.game = Game.replay(players, options, commands.slice(0, keep));
+        this.afterChange();
+        return true;
+    }
+
     afterChange() {
         this.save();
         this.listeners.onUpdate?.();
@@ -76,12 +103,15 @@ class LocalGameController {
         this.cancelCpu?.();
         if (this.paused || !isCpuTurn(this.game)) return;
         const delay = CPU_STEP_DELAY_MS;
+        if (this.stallGuard.stopped(this.game)) return;
         this.cancelCpu = Motion.afterIdle(() => {
+            const before = this.game.commands.length;
             try {
                 runCpuStep(this.game, this.game.current, PROFILES[this.level]);
             } catch (error) {
                 console.error(error);
             } finally {
+                if (this.stallGuard.record(this.game, before)) this.listeners.onError?.(STALL_MESSAGE);
                 this.save();
                 try {
                     this.listeners.onUpdate?.();

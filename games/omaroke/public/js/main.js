@@ -3,7 +3,8 @@
  * ゲームの状態はコントローラーのビューだけを見て描く（オンライン対戦のコントローラーに差し替えられるように）
  */
 
-import LocalGameController, { loadSavedGame, clearSavedGame, CPU_STEP_DELAY_MS } from './game-controller.js';
+import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame, CPU_STEP_DELAY_MS } from './game-controller.js';
+import { notifyBrokenSave } from './safe-storage.js';
 import { CARDS, POKEMON, ROLES, STATUSES, TYPES, ELEMENTS, ABILITIES, WEATHERS } from './data.js';
 import { spritesMarkup, icon, weatherMark, cardArt, monArt, titleArt } from './art.js';
 import { helpMarkup } from './help.js';
@@ -93,7 +94,7 @@ function renderTitle() {
     mark('player-count', 'count', settings.count);
     mark('rule-mode', 'mode', settings.mode);
     mark('cpu-level', 'level', settings.level);
-    $('resume').hidden = !loadSavedGame();
+    $('resume').hidden = !peekSavedGame();
     $('online-button').hidden = !online.available;
 }
 
@@ -720,7 +721,12 @@ function setup() {
     segment('rule-mode', d => { settings.mode = d.mode; });
     segment('cpu-level', d => { settings.level = d.level; });
     $('start').addEventListener('click', () => startGame(newSetup()));
-    $('resume').addEventListener('click', () => startGame(loadSavedGame() ?? newSetup()));
+    $('resume').addEventListener('click', () => {
+        const saved = loadSavedGame();
+        if (saved) return startGame(saved);
+        notifyBrokenSave();
+        renderTitle();
+    });
     $('open-help-title').addEventListener('click', () => openDialog('help-dialog'));
     $('open-help').addEventListener('click', () => openDialog('help-dialog'));
     $('open-log').addEventListener('click', openLog);

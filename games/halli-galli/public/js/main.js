@@ -15,6 +15,7 @@ import { currentUser, recordResult, outcomeFromWinners } from './netplay/user-st
 import { getServerUrl, GAME } from './online-config.js';
 import * as Motion from './motion/motion.js';
 import { preventZoom, registerServiceWorker } from './pwa.mjs';
+import { notifyBrokenSave } from './safe-storage.js';
 
 const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3', 'CPU4', 'CPU5'];
 const humanName = () => currentUser() || 'あなた';
@@ -86,7 +87,7 @@ function renderTitle() {
     mark('#cpu-count', 'count', cpus);
     mark('#level-select', 'level', level);
     mark('#speed-select', 'speed', speed);
-    $('#resume').hidden = !LocalGameController.loadSaved();
+    $('#resume').hidden = !LocalGameController.peekSaved();
     $('#online-row').hidden = !online.available;
 }
 
@@ -557,6 +558,10 @@ function init() {
     $('#resume').addEventListener('click', () => {
         const saved = LocalGameController.loadSaved();
         if (saved) startGame(saved);
+        else {
+            notifyBrokenSave();
+            renderTitle();
+        }
     });
     $('#online').addEventListener('click', () => online.open());
     $('#open-help-title').addEventListener('click', () => openDialog($('#help-dialog')));

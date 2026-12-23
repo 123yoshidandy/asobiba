@@ -21,7 +21,7 @@
  * - 除いたカードと、放棄したカードは、ラウンドの終わりにも見せない
  */
 
-import { createRandom, shuffle } from './random.js';
+import { createSeed, createRandom, shuffle } from './random.js';
 
 export const GEISHA = [
     { name: '椿', value: 2 },
@@ -75,7 +75,7 @@ export default class Game {
     // players: [{ name, isCPU }]（2人）、options: { seed }
     constructor(players, options = {}) {
         if (players.length !== 2) throw new Error('花見小路は2人で遊びます');
-        const seed = (options.seed ?? Math.floor(Math.random() * 2 ** 32)) >>> 0;
+        const seed = (options.seed ?? createSeed()) >>> 0;
         this.options = { seed };
         this.random = createRandom(seed);
         this.players = players.map((p, id) => ({

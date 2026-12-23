@@ -8,7 +8,7 @@
  */
 
 import { GEISHA, ACTIONS, ACTION_NAMES, POINTS_TO_WIN, GEISHAS_TO_WIN } from './game.js';
-import LocalGameController, { loadSavedGame, clearSavedGame } from './game-controller.js';
+import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
 import { normalizeLevel, suggest } from './cpu-player.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
@@ -18,6 +18,8 @@ import { renderHelpPictures } from './help-pictures.js';
 import { symbolsSvg, cardHtml, cardBackHtml, geishaHtml, chipHtml, actionTokenHtml, markerHtml } from './art.js';
 import * as Motion from './motion/motion.js';
 import { captureAnchors, playEvents } from './animator.js';
+import { notifyBrokenSave } from './safe-storage.js';
+import { cpuLevelSetting } from './cpu-levels.js';
 
 const CPU_NAME = 'CPU1';
 const ROUND_DIALOG_DELAY_MS = 1100;
@@ -56,7 +58,7 @@ export default class UI {
             cpuStepDelayMs: 800,
             minPlayers: 2,
             maxPlayers: 2,
-            settings: [],
+            settings: [cpuLevelSetting()],
             onStart: (controller) => this.beginGame(controller),
             onUpdate: () => this.render(),
             onError: (message) => {
@@ -81,7 +83,7 @@ export default class UI {
         this.stopGame();
         $('#screen-game').hidden = true;
         $('#screen-title').hidden = false;
-        $('#resume').hidden = !loadSavedGame();
+        $('#resume').hidden = !peekSavedGame();
         $('#online-button').hidden = !this.online.available;
     }
 
@@ -148,6 +150,10 @@ export default class UI {
         $('#resume').addEventListener('click', () => {
             const saved = loadSavedGame();
             if (saved) this.startGame(saved);
+            else {
+                notifyBrokenSave();
+                this.showTitle();
+            }
         });
         $('#level').addEventListener('click', (event) => {
             const button = event.target.closest('[data-level]');

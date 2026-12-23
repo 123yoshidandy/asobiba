@@ -8,7 +8,7 @@
  *     得点が出なかった（ブランク）ときは、同じ順のまま
  *   - フリーガードゾーンなどの細かいルールは省く
  */
-import { createRandom } from './random.js';
+import { createSeed, createRandom } from './random.js';
 import {
     normalizeShot, runThrow, scoreEnd, STONES_PER_TEAM, THROWS_PER_END
 } from './physics.js';
@@ -26,7 +26,7 @@ export default class Game {
     // players: [{ name, isCPU }]（2人）、options: { seed }
     constructor(players, options = {}) {
         if (players.length !== PLAYER_COUNT) throw new Error('2人で遊びます');
-        const seed = (options.seed ?? Math.floor(Math.random() * 2 ** 32)) >>> 0;
+        const seed = (options.seed ?? createSeed()) >>> 0;
         this.options = { seed };
         const random = createRandom(seed);
         this.players = players.map((p, id) => ({ id, name: String(p.name ?? `プレイヤー${id + 1}`), isCPU: !!p.isCPU }));

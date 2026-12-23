@@ -32,7 +32,7 @@
  *   山札がどちらもなく、両者が続けてパスしたら終わりにし、取った石の多い方の勝ち（同じなら引き分け）とする
  */
 
-import { createRandom, shuffle } from './random.js';
+import { createSeed, createRandom, shuffle } from './random.js';
 import { bestFormation, clanId, colorOf, valueOf, COLORS, VALUES } from './formation.js';
 
 export const STONES = 9;
@@ -87,7 +87,7 @@ export default class Game {
     // players: [{ name, isCPU }]（2人）、options: { seed, tactics }
     constructor(players, options = {}) {
         if (players.length !== 2) throw new Error('ショッテントッテンは2人で遊びます');
-        const seed = (options.seed ?? Math.floor(Math.random() * 2 ** 32)) >>> 0;
+        const seed = (options.seed ?? createSeed()) >>> 0;
         this.options = { seed, tactics: !!options.tactics };
         this.random = createRandom(seed);
         this.handSize = this.options.tactics ? HAND_TACTICS : HAND_BASE;

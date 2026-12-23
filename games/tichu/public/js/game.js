@@ -16,7 +16,7 @@
  * 5. どちらかが目標（既定 1000点）に届き、点が違えば終わり。同じならもう1ラウンド
  */
 
-import { createRandom, shuffle } from './random.js';
+import { createSeed, createRandom, shuffle } from './random.js';
 import { DECK_SIZE, MAHJONG, DRAGON, classify, beats, enumerateCombos, rankOf, pointsOf, comboLabel, rankLabel, sortCards } from './cards.js';
 
 export const PLAYERS = 4;
@@ -33,7 +33,7 @@ export default class Game {
     // players: [{ name, isCPU }]×4、options: { seed, target }
     constructor(players, options = {}) {
         if (players.length !== PLAYERS) throw new Error('4人で遊びます');
-        const seed = (options.seed ?? Math.floor(Math.random() * 2 ** 32)) >>> 0;
+        const seed = (options.seed ?? createSeed()) >>> 0;
         const target = TARGETS.includes(options.target) ? options.target : 1000;
         this.options = { seed, target };
         this.random = createRandom(seed);

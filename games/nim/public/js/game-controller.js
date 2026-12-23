@@ -11,6 +11,7 @@ import { runCpuStep, cpuActors, suggest, PROFILES, normalizeLevel } from './cpu-
 import { addRecord } from './records.js';
 import * as Motion from './motion/motion.js';
 import { createSaveSlot } from './safe-storage.js';
+import { STALL_MESSAGE, createStallGuard } from './cpu-levels.js';
 
 const CPU_DELAY_MS = [650, 900];    // CPU が石を取るまでの間（毎回少しずつ違う）
 const CPU_AFTER_TURN_MS = 450;      // 手番が CPU に移ったときは、前の人の結果を見せる分だけ長く待つ
@@ -21,9 +22,13 @@ const saveSlot = createSaveSlot(SAVE_KEY, {
 });
 
 export const loadSavedGame = () => saveSlot.load();
+export const peekSavedGame = () => saveSlot.peek();   // 再生せずに読む（タイトルで「続きから」を出すか決めるとき）
 export const clearSavedGame = () => saveSlot.clear();
 
 export default class LocalGameController {
+    // CPU が進まないときに、次の予約をやめる
+    stallGuard = createStallGuard();
+
     // setup: { players, options, level } か、保存した { players, options, commands, level }。listeners: onUpdate()・onError(message)・onRecord(record)
     constructor(setup, listeners = {}) {
         this.listeners = listeners;
@@ -43,7 +48,9 @@ export default class LocalGameController {
     }
 
     getView() {
-        return createGameView(this.game, this.humanSeat);
+        const view = createGameView(this.game, this.humanSeat);
+        view.canUndo = this.undoLength() !== null;
+        return view;
     }
 
     send(command) {
@@ -62,6 +69,25 @@ export default class LocalGameController {
             this.listeners.onError?.(this.game.lastError ?? 'その操作はできません');
             return false;
         }
+        this.afterChange();
+        return true;
+    }
+
+    // 待ったで残す記録の長さ（自分の直前の手の前まで。そのあとの CPU の手もまとめて戻す）。戻せないなら null
+    undoLength() {
+        const commands = this.game.commands;
+        for (let i = commands.length - 1; i >= 0; i--) {
+            if (commands[i].playerId === this.humanSeat) return i;
+        }
+        return null;
+    }
+
+    undo() {
+        const keep = this.undoLength();
+        if (keep === null) return false;
+        this.cancelCpu();
+        const { players, options, commands } = this.game.persist();
+        this.game = Game.replay(players, options, commands.slice(0, keep));
         this.afterChange();
         return true;
     }
@@ -87,14 +113,17 @@ export default class LocalGameController {
         // 間の揺れは、手数から決める（乱数は使わない）
         const jitter = ((this.game.commands.length * 37) % 100) / 100;
         const delay = min + jitter * (max - min) + (last?.type === 'turn' && this.game.commands.length > 0 ? CPU_AFTER_TURN_MS : 0);
+        if (this.stallGuard.stopped(this.game)) return;
         // 石の動きが終わってから打つ
         this.cpuWait = Motion.afterIdle(() => {
+            const before = this.game.commands.length;
             try {
                 const seat = cpuActors(this.game)[0];
                 if (seat !== undefined) runCpuStep(this.game, seat, PROFILES[this.level]);
             } catch (error) {
                 console.error(error);
             } finally {
+                if (this.stallGuard.record(this.game, before)) this.listeners.onError?.(STALL_MESSAGE);
                 this.save();
                 try {
                     this.listeners.onUpdate?.();

@@ -15,7 +15,7 @@
  * ルールブックに書かれていない、または読み方が分かれる点の決め方は README と各所のコメントに書いた
  */
 
-import { createRandom, shuffle } from './random.js';
+import { createSeed, createRandom, shuffle } from './random.js';
 import {
     BOARD, EDO, INN_NAMES, nextInn, SPACE_TYPES, PANORAMAS, PANORAMA_KINDS, TRAVELERS, TRAVELER_IDS,
     SOUVENIRS, SOUVENIR_IDS, DISHES, MEAL_CARDS, MEAL_POINTS, dishOf, ENCOUNTERS, ENCOUNTER_CARDS, encounterKind,
@@ -45,7 +45,7 @@ export default class Game {
     // players: [{ name, isCPU, cpuLevel }]、options: { seed }
     constructor(players, options = {}) {
         if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new Error('人数は2〜5人です');
-        const seed = (options.seed ?? Math.floor(Math.random() * 2 ** 32)) >>> 0;
+        const seed = (options.seed ?? createSeed()) >>> 0;
         this.random = createRandom(seed);
         // CPU の迷いに使う値（ビューには入れない）
         this.cpuSalt = Math.floor(this.random() * 2 ** 32) >>> 0;

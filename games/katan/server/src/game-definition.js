@@ -11,7 +11,8 @@
 
 import Game, { MIN_PLAYERS, MAX_PLAYERS, MODES } from '../../public/js/game.js';
 import { createGameView } from '../../public/js/game-view.js';
-import { runCpuStep, isCpuTurn, setupCpuSeats, setupCpuDelay } from '../../public/js/cpu-player.js';
+import { runCpuStep, isCpuTurn, setupCpuSeats, setupCpuDelay, normalizeLevel } from '../../public/js/cpu-player.js';
+import { levelSettings } from 'netplay-kit/server/level-settings.js';
 
 // 端末から送れる操作（proxy はサーバーだけが使う）
 const PLAYER_COMMANDS = [
@@ -26,17 +27,22 @@ function armSetupCpu(game, now) {
     game.cpuDueAt = { ...game.cpuDueAt, ...Object.fromEntries(seats.map(seat => [seat, now + setupCpuDelay(game, seat)])) };
 }
 
-export default {
+// ロビーの設定（CPU の強さは levelSettings が足す）
+const level = levelSettings(normalizeLevel, {
+    base: {
+        defaults: () => ({ mode: 'classic' }),
+        validate: (patch, current) => ({ ...current, mode: MODES.includes(patch.mode) ? patch.mode : current?.mode ?? 'classic' })
+    }
+});
+
+export default level.remember({
     minPlayers: MIN_PLAYERS,
     maxPlayers: MAX_PLAYERS,
     allowCpu: true,
     stamps: ['👍', '🙏', '😮', '😭', '🤝', '🎉'],
 
     // ホストがロビーで選ぶ設定：モード（通常 / リアルタイム）
-    settings: {
-        defaults: () => ({ mode: 'classic' }),
-        validate: (patch, current) => ({ ...current, mode: MODES.includes(patch.mode) ? patch.mode : current?.mode ?? 'classic' })
-    },
+    settings: level,
 
     // シードは共通部品の乱数から作る（テストでは乱数を固定できる）
     create: ({ players, random, settings, now }) => {
@@ -80,7 +86,7 @@ export default {
     cpu: {
         // リアルタイムモードの初期配置では、期限で1つずつ置く（下の deadline）
         needsStep: (game) => !game.isRealtimeSetup() && isCpuTurn(game),
-        step: (game) => runCpuStep(game),
+        step: (game) => runCpuStep(game, undefined, game.cpuLevel),
         progress: (game) => game.commands.length
     },
 
@@ -109,9 +115,9 @@ export default {
         const due = { ...game.cpuDueAt };
         setupCpuSeats(game).filter(seat => (due[seat] ?? 0) <= now).forEach(seat => {
             if (!game.isRealtimeSetup()) return;
-            runCpuStep(game, seat);
+            runCpuStep(game, seat, game.cpuLevel);
             due[seat] = now + setupCpuDelay(game, seat);
         });
         game.cpuDueAt = due;
     }
-};
+});

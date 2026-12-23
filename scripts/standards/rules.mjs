@@ -129,7 +129,7 @@ export const ITEMS = [
     {
         id: 'bgm', name: 'BGM と効果音', category: '音', level: '必須',
         check: (c) => yes(c.soundFiles.some((file) => /^engine\.m?js$/.test(file)) && c.soundFiles.includes('bgm.js')
-            && /createPlayer\(/.test(c.js))
+            && /createPlayer\(|setupGameMusic\(/.test(c.js))
     },
     {
         id: 'sound-toggle', name: '音の ON/OFF', category: '音', level: '必須',
@@ -153,8 +153,8 @@ export const ITEMS = [
     },
     {
         id: 'seeded-rng', name: 'シード付きの乱数', category: '遊び', level: '必須',
-        check: (c) => yes(!c.logicFiles.some((file) => stripComments(readText(file)).split('\n')
-            .some((line) => /Math\.random/.test(line) && !/seed/i.test(line))))
+        // Math.random は、乱数の部品（random.js の createSeed）の中だけ
+        check: (c) => yes(!c.logicFiles.some((file) => basename(file) !== 'random.js' && /Math\.random/.test(stripComments(readText(file)))))
     },
     {
         id: 'cpu-rng', name: 'CPU の乱数も決定的', category: '遊び', level: '推奨', requires: 'cpu',

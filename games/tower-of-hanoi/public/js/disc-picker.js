@@ -39,7 +39,7 @@ function mount() {
     const render = () => {
         const difficulty = currentDifficulty();
         if (!PLAN[difficulty]) return;
-        const discs = chosenDiscs(store.load(KEY, null), difficulty);
+        const discs = chosenDiscs(store.loadJson(KEY, null), difficulty);
         select.replaceChildren(new Option('おまかせ', ''), ...discChoices(difficulty).map(n => new Option(`${n}枚`, n)));
         select.value = discs ?? '';
         if (discs === null) {
@@ -47,16 +47,16 @@ function mount() {
             return;
         }
         const puzzle = generate(discs - PLAN[difficulty].min, difficulty);
-        const best = store.load('bestMoves', null)?.[`${puzzle.pegs}:${puzzle.discs}`];
+        const best = store.loadJson('bestMoves', null)?.[`${puzzle.pegs}:${puzzle.discs}`];
         note.textContent = `${discs}枚：最少 ${optimalMoves(puzzle)}手${Number.isInteger(best) ? `・自己ベスト ${best}手` : ''}`;
     };
 
     select.addEventListener('change', () => {
-        const saved = { ...store.load(KEY, null) };
+        const saved = { ...store.loadJson(KEY, null) };
         const difficulty = currentDifficulty();
         if (select.value) saved[difficulty] = Number(select.value);
         else delete saved[difficulty];
-        store.save(KEY, saved);
+        store.saveJson(KEY, saved);
         render();
     });
     // 難しさを変える・タイトルに戻るたびに、main.js が難しさのボタンを作り直す
@@ -73,10 +73,10 @@ function mount() {
             if (play?.kind !== 'local') return;
             difficulty = play.session.setup.plan[0].difficulty;
         }
-        const discs = chosenDiscs(store.load(KEY, null), difficulty);
+        const discs = chosenDiscs(store.loadJson(KEY, null), difficulty);
         if (discs === null) return;
         event.stopPropagation();
-        store.save('save', { setup: setupFor(difficulty, discs), commands: [], t: 0 });
+        store.saveJson('save', { setup: setupFor(difficulty, discs), commands: [], t: 0 });
         $('resume').click();
     }, true);
 }

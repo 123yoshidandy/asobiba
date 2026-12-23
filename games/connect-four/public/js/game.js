@@ -14,6 +14,12 @@
  *
  * オプション（options。既定のままなら記録に入れない）：size（'5x4'・'7x6'・'8x7'。既定 '7x6'）・misere（true で逆ルール）・firstSeat・startedAt
  *
+ * 協力（options.coop。ふつうは記録に入れない）
+ * - 席は3つ：0・1 が同じ色を持つ人（ふたり）、2 が相手の CPU。盤の上の色（側）は2つのまま
+ * - ふたりの番は、コマを落とすたびに 0 → 1 → 0 と交代する
+ * - 側（side）：0 がふたり、1 が相手。current・winner・lastMove.seat・出来事の seat は側、操作（applyCommand・commands）は席で数える
+ *   （協力でなければ、側と席は同じ。options.firstSeat は側）
+ *
  * ルールにない点・画面の都合で決めた点（README にも書く）
  * - 5つ以上並んでも勝ち（4つ並べた時点で終わるので、5つ以上になるのは、1手で2つの線がつながるときだけ）
  */
@@ -21,6 +27,8 @@
 import { RED, YELLOW, BOARD_SIZES, DEFAULT_SIZE, colorOf, legalColumns, applyDrop, winLineAt, isFull, countDiscs, emptyBoard, CELLS } from './rules.js';
 
 export const PLAYERS = 2;
+export const COOP_PLAYERS = 3;      // 協力の席の数（人2人と相手の CPU）
+const COOP_CPU_SEAT = 2;
 const MAX_LOGS = 500;
 const MAX_EVENTS = 150;
 
@@ -34,17 +42,19 @@ export const RULES = {
 
 // オプションを確かめる（変な値は断る）。既定の値（size '7x6'・misere なし）は入れない
 export function normalizeOptions(options = {}) {
-    const { size, misere, ...rest } = options;
+    const { size, misere, coop, ...rest } = options;
     if (size !== undefined && !Object.hasOwn(BOARD_SIZES, size)) throw new Error('盤の大きさが正しくありません');
     if (misere !== undefined && typeof misere !== 'boolean') throw new Error('遊び方が正しくありません');
-    return { ...rest, ...(size !== undefined && size !== DEFAULT_SIZE ? { size } : {}), ...(misere ? { misere: true } : {}) };
+    return { ...rest, ...(size !== undefined && size !== DEFAULT_SIZE ? { size } : {}), ...(misere ? { misere: true } : {}), ...(coop ? { coop: true } : {}) };
 }
 
 export default class Game {
     // players: [{ name, isCPU, cpuLevel }]（赤が先手。赤の席は options.firstSeat、既定は席0）
     constructor(players, options = {}) {
-        if (players.length !== PLAYERS) throw new Error('2人で遊びます');
         this.options = normalizeOptions(options);
+        this.coop = this.options.coop === true;
+        if (players.length !== (this.coop ? COOP_PLAYERS : PLAYERS)) throw new Error(this.coop ? '協力は人2人と CPU で遊びます' : '2人で遊びます');
+        this.teamMoves = 0;         // 協力で、ふたりがコマを落とした数（次の人を決める）
         this.size = this.options.size ?? DEFAULT_SIZE;
         this.cols = BOARD_SIZES[this.size].cols;
         this.rows = BOARD_SIZES[this.size].rows;
@@ -69,8 +79,26 @@ export default class Game {
         return this.phase === 'end';
     }
 
+    // 席の側（協力でなければ同じ）
+    sideOf(seat) {
+        if (!this.coop) return seat;
+        return seat === COOP_CPU_SEAT ? 1 : 0;
+    }
+
+    // 手番の側で、次に打つ席
+    turnSeat() {
+        if (!this.coop) return this.current;
+        return this.current === 0 ? this.teamMoves % 2 : COOP_CPU_SEAT;
+    }
+
+    // 側の名前（記録の文に使う）
+    sideName(side) {
+        if (!this.coop) return this.players[side].name;
+        return side === 0 ? 'ふたり' : this.players[COOP_CPU_SEAT].name;
+    }
+
     actors() {
-        return this.isOver() ? [] : [this.current];
+        return this.isOver() ? [] : [this.turnSeat()];
     }
 
     // その席のコマの色（赤の席だけ赤）
@@ -95,17 +123,20 @@ export default class Game {
         const { col } = command;
         if (!Number.isInteger(col) || col < 0 || col >= this.cols) return this.fail('列が正しくありません');
         if (!this.moves().includes(col)) return this.fail('その列はいっぱいです');
-        this.play(playerId, col);
+        const side = this.sideOf(playerId);
+        this.play(side, col, this.players[playerId].name);
+        if (this.coop && side === 0) this.teamMoves++;
         this.commands.push({ playerId, command: { type: 'drop', col } });
         return true;
     }
 
-    play(seat, col) {
+    // seat は側。name は打った人の名前
+    play(seat, col, name) {
         const { board, sq, row } = applyDrop(this.board, col, this.seatColor(seat));
         this.board = board;
         this.ply++;
         this.lastMove = { seat, col, row, sq };
-        this.log(`${this.players[seat].name}：${col + 1}列目`);
+        this.log(`${name}：${col + 1}列目`);
         this.pushEvent({ type: 'drop', seat, col, row, sq });
         const line = winLineAt(this.board, sq);
         // ミゼールは、4つ並べた方が負け
@@ -119,8 +150,8 @@ export default class Game {
         this.winner = winner;
         this.winLine = line;
         this.log(winner === null ? '終わり：盤がいっぱいで引き分け'
-            : this.misere ? `終わり：${this.players[1 - winner].name}が${line.length}つ並べてしまい、${this.players[winner].name}の勝ち`
-                : `終わり：${this.players[winner].name}の勝ち（${line.length}つ並び）`);
+            : this.misere ? `終わり：${this.sideName(1 - winner)}が${line.length}つ並べてしまい、${this.sideName(winner)}の勝ち`
+                : `終わり：${this.sideName(winner)}の勝ち（${line.length}つ並び）`);
         this.pushEvent({ type: 'end', winner, line });
     }
 

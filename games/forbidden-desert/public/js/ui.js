@@ -3,7 +3,7 @@
  * 画面はビューだけを見て描く。操作はコントローラーの send(seat, command) に渡す
  */
 
-import LocalGameController, { loadSavedGame, clearSavedGame, CPU_STEP_DELAY_MS } from './game-controller.js';
+import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame, CPU_STEP_DELAY_MS } from './game-controller.js';
 import {
     MIN_PLAYERS, MAX_PLAYERS, CELLS, BLOCKED, PARTS, ROLE_BY_KEY, GEAR_BY_KEY, DIRS, LEVELS, WINDS, TILE_NAMES,
     rowOf, colOf, adjacent
@@ -15,7 +15,7 @@ import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { recordResult } from './netplay/user-stats.js';
 import { getServerUrl, GAME } from './online-config.js';
 import * as Motion from './motion/motion.js';
-import { loadJson, saveJson } from './safe-storage.js';
+import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
 
 // オンラインのコントローラーを、画面が使うローカルの形（send(seat, command)・canControl(seat) など）に合わせる
 // オンラインでは自分の席だけを動かす。ヒント・待った・自動で引く処理はない（嵐のカードは自分で引く）
@@ -234,6 +234,10 @@ export default class UI {
         $('resume').addEventListener('click', () => {
             const saved = loadSavedGame();
             if (saved) this.startWith(saved);
+            else {
+                notifyBrokenSave();
+                this.renderTitle();
+            }
         });
         $('open-help-title').addEventListener('click', () => this.openHelp());
         $('online-button').addEventListener('click', () => this.online.open());
@@ -246,7 +250,7 @@ export default class UI {
         $('windUp').querySelectorAll('button').forEach(b => b.classList.toggle('on', String(this.settings.windUp) === b.dataset.windUp));
         $('wind-note').textContent = `風速：${WINDS.find(w => w.value === this.settings.windUp).note}（始まりは目盛り${LEVELS[this.settings.level].start + this.settings.windUp}段目）`;
         mark('mode', 'mode');
-        $('resume').hidden = !loadSavedGame();
+        $('resume').hidden = !peekSavedGame();
         $('online-button').hidden = !this.online.available;
     }
 

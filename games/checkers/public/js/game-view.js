@@ -15,6 +15,7 @@ export function createGameView(game, seat, { since = 0 } = {}) {
         current: game.current,
         redSeat: game.redSeat ?? 0,
         size: game.size ?? 8,
+        opening: Boolean(game.opening),
         misere: Boolean(game.misere),
         phase: game.phase,
         ply: game.ply,

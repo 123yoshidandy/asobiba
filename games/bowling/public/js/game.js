@@ -8,6 +8,7 @@
 
 import { progress, scoreGame, FRAMES } from './scoring.js';
 import { simulateThrow, normalizeParams, ALL_STANDING, countOf } from './physics.js';
+import { createSeed } from './random.js';
 
 export const MIN_PLAYERS = 1;
 export const MAX_PLAYERS = 4;
@@ -28,7 +29,7 @@ export default class Game {
     // players: [{ name, isCPU }]（1〜4人）、options: { seed }
     constructor(players, options = {}) {
         if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new Error('1〜4人で遊びます');
-        const seed = (options.seed ?? Math.floor(Math.random() * 2 ** 32)) >>> 0;
+        const seed = (options.seed ?? createSeed()) >>> 0;
         this.options = { seed };
         this.players = players.map((p, id) => ({ id, name: String(p.name ?? `プレイヤー${id + 1}`), isCPU: !!p.isCPU }));
         this.rolls = this.players.map(() => []);   // 席ごとの、投球ごとに倒した本数

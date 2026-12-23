@@ -18,7 +18,7 @@
  * ルールブックに書かれていない、または読み方が分かれる点の決め方は README と各所のコメントに書いた
  */
 
-import { createRandom, shuffle } from './random.js';
+import { createSeed, createRandom, shuffle } from './random.js';
 import {
     COLORS, COLOR_INFO, CELLS, ROUNDS, DICE_PER_COLOR, PATTERNS, PATTERN_CARDS, TOOLS, TOOL_IDS, OBJECTIVE_IDS,
     SOLO_DICE, SOLO_OPEN_PENALTY
@@ -50,7 +50,7 @@ export default class Game {
     // players: [{ name, isCPU, cpuLevel }]、options: { seed, soloTools（1人用の道具の枚数 1〜5）, tools（使う道具を決めるとき。確かめる用） }
     constructor(players, options = {}) {
         if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new Error('人数は1〜4人です');
-        const seed = (options.seed ?? Math.floor(Math.random() * 2 ** 32)) >>> 0;
+        const seed = (options.seed ?? createSeed()) >>> 0;
         const solo = players.length === 1;
         const soloTools = solo ? Math.min(5, Math.max(1, Number(options.soloTools) || 3)) : null;
         this.random = createRandom(seed);

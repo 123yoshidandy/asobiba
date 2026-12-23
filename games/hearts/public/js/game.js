@@ -26,7 +26,7 @@
  * - 失点が一番少ない人が複数いたら、その全員を勝ちとする
  */
 
-import { createRandom, shuffle } from './random.js';
+import { createSeed, createRandom, shuffle } from './random.js';
 
 export const PLAYERS = 4;
 export const HAND_SIZE = 13;
@@ -79,7 +79,7 @@ export default class Game {
     // players: [{ name, isCPU }]、options: { seed }
     constructor(players, options = {}) {
         if (players.length !== PLAYERS) throw new Error(`人数は${PLAYERS}人です`);
-        const seed = (options.seed ?? Math.floor(Math.random() * 2 ** 32)) >>> 0;
+        const seed = (options.seed ?? createSeed()) >>> 0;
         this.options = { seed };
         this.random = createRandom(seed);
         this.players = players.map((p, id) => ({

@@ -9,6 +9,7 @@ import Game from './game.js';
 import { createGameView } from './game-view.js';
 import { runCpuStep, cpuActors, PROFILES, normalizeLevel, suggest } from './cpu-player.js';
 import { createSaveSlot } from './safe-storage.js';
+import { STALL_MESSAGE, createStallGuard } from './cpu-levels.js';
 
 const CPU_DELAY_MS = [550, 850];   // CPU が選ぶまでの間（毎回少しずつ違う）
 const CPU_AFTER_MOVE_MS = 500;     // 動かしたあとは、盤面を見せる分だけ長く待つ
@@ -19,9 +20,13 @@ const saveSlot = createSaveSlot(SAVE_KEY, {
 });
 
 export const loadSavedGame = () => saveSlot.load();
+export const peekSavedGame = () => saveSlot.peek();   // 再生せずに読む（タイトルで「続きから」を出すか決めるとき）
 export const clearSavedGame = () => saveSlot.clear();
 
 export default class LocalGameController {
+    // CPU が進まないときに、次の予約をやめる
+    stallGuard = createStallGuard();
+
     // setup: { players, options, level } か、保存した { players, options, commands, level }。listeners: onUpdate()・onError(message)
     constructor(setup, listeners = {}) {
         this.listeners = listeners;
@@ -31,7 +36,6 @@ export default class LocalGameController {
             : new Game(setup.players, setup.options);
         this.humanSeat = this.game.players.findIndex(p => !p.isCPU);
         this.cancelCpu = null;
-        this.stalls = 0;
         this.save();
     }
 
@@ -77,6 +81,7 @@ export default class LocalGameController {
         const [min, max] = CPU_DELAY_MS;
         const last = this.game.events.at(-1);
         const delay = min + Math.random() * (max - min) + (last?.type === 'move' ? CPU_AFTER_MOVE_MS : 0);
+        if (this.stallGuard.stopped(this.game)) return;
         // 盤の動きが終わってから間をおく（CPU の手が動きを追い越さない）
         this.cancelCpu = Motion.afterIdle(() => {
             const before = this.game.commands.length;
@@ -86,13 +91,12 @@ export default class LocalGameController {
             } catch (error) {
                 console.error(error);
             } finally {
-                this.stalls = this.game.commands.length === before ? this.stalls + 1 : 0;
+                if (this.stallGuard.record(this.game, before)) this.listeners.onError?.(STALL_MESSAGE);
                 this.save();
                 try {
                     this.listeners.onUpdate?.();
                 } finally {
-                    // 3回続けて進まなければ、止める（人の操作を待つ）
-                    if (this.stalls < 3) this.scheduleCpu();
+                    this.scheduleCpu();
                 }
             }
         }, delay);

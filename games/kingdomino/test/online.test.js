@@ -11,7 +11,7 @@ describe('オンライン対戦（キングドミノ）', () => {
         const server = createTestServer(definition);
         const [a, b] = await server.createRoom(['あお', 'みどり']);
         await a.send('setSettings', { settings: { harmony: true } });
-        expect(b.last('lobby').settings).toEqual({ middleKingdom: false, harmony: true });
+        expect(b.last('lobby').settings).toEqual({ middleKingdom: false, harmony: true, level: 'normal' });
         await a.send('start');
         const room = await server.store.getRoom(a.last('joined').roomCode);
         expect(room.game.options.harmony).toBe(true);

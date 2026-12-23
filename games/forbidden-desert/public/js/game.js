@@ -18,7 +18,7 @@
  * - 水が0の人がさらに日差しを受けたら、渇きで負け
  */
 
-import { createRandom, shuffle } from './random.js';
+import { createSeed, createRandom, shuffle } from './random.js';
 import {
     CELLS, MIN_PLAYERS, MAX_PLAYERS, ACTIONS_PER_TURN, SAND_TOTAL, BLOCKED, START_SAND, STORM_START,
     PARTS, TILES, TILE_NAMES, GEAR_KINDS, ROLES, ROLE_BY_KEY, GEAR_CARDS, GEAR_BY_KEY, DIRS, STORM_CARDS, METER, LEVELS, WINDS,
@@ -64,7 +64,7 @@ export default class Game {
     // players: [{ name, isCPU }]、options: { seed, level（novice・normal・elite・legendary）, windUp（風速アップ 0〜3。嵐の目盛りの始まりに足す。省くと 0）, roles（役割の key の並び。省くとランダム）}
     constructor(players, options = {}) {
         if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new Error(`人数は${MIN_PLAYERS}〜${MAX_PLAYERS}人です`);
-        const seed = (options.seed ?? Math.floor(Math.random() * 2 ** 32)) >>> 0;
+        const seed = (options.seed ?? createSeed()) >>> 0;
         const level = Object.hasOwn(LEVELS, options.level) ? options.level : 'normal';
         const windUp = WINDS.some(w => w.value === options.windUp) ? options.windUp : 0;
         const roleKeys = ROLES.map(r => r.key);

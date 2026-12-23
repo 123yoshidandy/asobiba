@@ -14,7 +14,7 @@
  * - 同点なら猫が多い人、それも同じならボタン（虹を含む）が多い人。それでも同じなら勝ちを分ける
  */
 
-import { createRandom, shuffle } from './random.js';
+import { createSeed, createRandom, shuffle } from './random.js';
 import { TILES, BOARDS, GOAL_IDS, CATS, CAT_TILES, PATTERNS, BEGINNER_GOALS, BEGINNER_CATS, HAND_SIZE, MARKET_SIZE } from './data.js';
 import { CELL_COUNT, OPEN_CELLS } from './board.js';
 import { awardsFor, scorePlayer } from './scoring.js';
@@ -37,7 +37,7 @@ export default class Game {
     constructor(players, options = {}) {
         const n = players.length;
         if (n < 1 || n > 4) throw new Error('人数は1〜4人です');
-        const seed = (options.seed ?? Math.floor(Math.random() * 2 ** 32)) >>> 0;
+        const seed = (options.seed ?? createSeed()) >>> 0;
         const setup = SETUPS.includes(options.setup) ? options.setup : 'standard';
         this.random = createRandom(seed);
         // 指定があっても乱数は同じ回数だけ使う（保存した options で再現したときに、並びがずれないように）

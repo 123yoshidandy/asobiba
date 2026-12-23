@@ -12,7 +12,7 @@
  * 勝ち：すべての怪物を退治した時点。負け：恐怖が7に達する・怪物カードを引けない
  */
 
-import { createRandom, shuffle } from './random.js';
+import { createSeed, createRandom, shuffle } from './random.js';
 import {
     LOCATIONS, LOCATION_COUNT, NEIGHBORS, DIST, stepToward, HOSPITAL, ITEMS, ITEM_COUNT, COLORS, COLOR_NAMES,
     HEROES, HERO, MONSTERS, MONSTER, MONSTER_KEYS, LEVELS, VILLAGERS, PERK_CARDS, PERK, MONSTER_CARDS, SPECIAL_EVENTS,
@@ -51,7 +51,7 @@ export default class Game {
     // players: [{ name, isCPU }]、options: { seed, level（怪物の数 2・3・4）, monsters（怪物の key の並び。省くとランダム）, heroes（英雄の key の並び。省くとランダム）}
     constructor(players, options = {}) {
         if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new Error(`人数は${MIN_PLAYERS}〜${MAX_PLAYERS}人です`);
-        const seed = (options.seed ?? Math.floor(Math.random() * 2 ** 32)) >>> 0;
+        const seed = (options.seed ?? createSeed()) >>> 0;
         const level = Object.hasOwn(LEVELS, options.level) ? Number(options.level) : 2;
         const pick = (list, keys, n) => (Array.isArray(list) && list.length === n && list.every(k => keys.includes(k)) && new Set(list).size === n ? [...list] : null);
         const fixedMonsters = pick(options.monsters, MONSTER_KEYS, LEVELS[level].monsters);

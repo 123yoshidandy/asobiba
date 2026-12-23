@@ -20,7 +20,7 @@
  * - 必須の3軒の途中で家がなくなったら、必須の行動はそこで終わり
  */
 
-import { createRandom, shuffle } from './random.js';
+import { createSeed, createRandom, shuffle } from './random.js';
 import { BOARD_IDS, BUILDABLE, CARDS_PER_TERRAIN, KING_CARD_IDS, LOCATIONS, TILES_PER_LOCATION, TERRAINS, buildMap } from './boards.js';
 import { CELLS, NEIGHBORS } from './hex.js';
 import { buildTargets, tileTargets, inMandatory, scoreAll } from './rules.js';
@@ -45,7 +45,7 @@ export default class Game {
     constructor(players, options = {}) {
         const n = players.length;
         if (n < MIN_PLAYERS || n > MAX_PLAYERS) throw new Error('人数は2〜4人です');
-        const seed = (options.seed ?? Math.floor(Math.random() * 2 ** 32)) >>> 0;
+        const seed = (options.seed ?? createSeed()) >>> 0;
         this.random = createRandom(seed);
         // 乱数の使い方を毎回そろえるため、指定があっても先に引いてから差し替える
         const boards = shuffle([...BOARD_IDS], this.random).slice(0, 4).map(id => ({ id, rot: this.random() < 0.5 }));

@@ -317,13 +317,14 @@ export default class UI {
         const raw = this.freeSave();
         if (!raw) return;
         save('save', null);
+        if (raw.recorded) return;
         const wrap = raw.wrap === true;
         if (raw.mode === 'round') {
-            if (!raw.commands.length && !(raw.scores ?? []).length) return;
+            if (!raw.commands.length && !(raw.scores ?? []).length && !raw.moved) return;
             recordRound(this.stats, wrap, {});
             recordResult({ game: GAME, id: `${GAME}-round-${raw.roundSeed}`, outcome: 'loss' });
         } else {
-            if (!raw.commands.length) return;
+            if (!raw.commands.length && !raw.moved) return;
             recordFree(this.stats, wrap, {});
             recordResult({ game: GAME, id: `${GAME}-${raw.seed}`, outcome: 'loss' });
         }
@@ -376,7 +377,7 @@ export default class UI {
         this.showGame();
         const session = {
             mode: raw.mode, seed: raw.seed, wrap: raw.wrap === true, solvable: raw.solvable !== false,
-            elapsed: Number(raw.elapsed) || 0, hints: Number(raw.hints) || 0
+            elapsed: Number(raw.elapsed) || 0, hints: Number(raw.hints) || 0, recorded: raw.recorded === true, moved: raw.moved === true
         };
         if (raw.mode === 'round') {
             Object.assign(session, { roundSeed: raw.roundSeed >>> 0, hole: Math.min(HOLES - 1, Number(raw.hole) || 0), scores: (raw.scores ?? []).map(Number).filter(Number.isInteger) });
@@ -515,7 +516,9 @@ export default class UI {
             s.elapsed = this.elapsedNow();
             this.timerSince = performance.now();
         }
-        const entry = { seed: s.seed, commands: this.game.commands, elapsed: Math.round(s.elapsed), hints: s.hints };
+        // 終えた今日の問題のやり直しは、ふつうのゲームの保存と終えた記録を残すため保存しない
+        if (s.recorded && s.mode === 'daily') return;
+        const entry = { seed: s.seed, commands: this.game.commands, elapsed: Math.round(s.elapsed), hints: s.hints, ...(s.recorded && { recorded: true }), ...(s.moved && { moved: true }) };
         if (s.mode === 'daily') save('daily', withDailyEntry(load('daily'), s.dailyKey, s.wrap, entry));
         else save('save', { ...entry, mode: s.mode, wrap: s.wrap, solvable: s.solvable, ...(s.mode === 'round' ? { roundSeed: s.roundSeed, hole: s.hole, scores: s.scores } : {}) });
     }
@@ -590,9 +593,11 @@ export default class UI {
         if (s.done) {
             if (s.mode === 'round') return;
             // 上がったあとのやり直しは、記録に入れない新しい回として始める
-            this.begin({ ...s, mode: 'free', elapsed: 0, hints: 0 }, [], true);
+            this.begin({ ...s, elapsed: 0, hints: 0, recorded: true }, [], true);
             return;
         }
+        // 結果が付く前のやり直しは、同じ1回の続き（手を動かしていれば、やめたときに負けに数える）
+        if (this.game.commands.length) s.moved = true;
         this.begin(s, [], true);
     }
 
@@ -711,7 +716,10 @@ export default class UI {
         const cleared = left === 0;
         const ms = Math.round(s.elapsed);
         const info = { mode: s.mode, left, ms, hints: s.hints, best: {}, cleared };
-        if (s.mode === 'daily') {
+        // 結果が付いたあとのやり直しは、記録に入れない
+        if (s.recorded) {
+            if (s.mode !== 'daily') save('save', null);
+        } else if (s.mode === 'daily') {
             recordDaily(this.stats, s.dailyKey, { left, ms });
             save('daily', withDailyEntry(load('daily'), s.dailyKey, s.wrap, { seed: s.seed, done: { left, ms, hints: s.hints } }));
             recordResult({ game: GAME, id: dailyResultId(s.dailyKey, s.wrap), outcome: cleared ? 'win' : 'loss' });

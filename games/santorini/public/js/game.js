@@ -4,7 +4,7 @@
  * 受け付けた操作を commands に記録し、Game.replay で同じゲームを再現できる（最初の手番と「おまかせ」の神はシードから決まる）
  */
 
-import { createRandom } from './random.js';
+import { createSeed, createRandom } from './random.js';
 import { createState, legalSteps, applyStep, stepKey, GODS, ownerAt } from './rules.js';
 import { withClock } from './clock-kit.js';
 
@@ -36,7 +36,7 @@ class Game {
     // players: [{ name, isCPU }]（2人か3人）、options: { seed, gods: 席ごとに神の名前・'random'・null }
     constructor(players, options = {}) {
         if (!PLAYER_COUNTS.includes(players.length)) throw new Error('2人か3人で遊びます');
-        const seed = (options.seed ?? Math.floor(Math.random() * 2 ** 32)) >>> 0;
+        const seed = (options.seed ?? createSeed()) >>> 0;
         const godOptions = players.length === 2 && Array.isArray(options.gods) && options.gods.some(Boolean)
             ? players.map((_, i) => options.gods[i] ?? null)
             : null;

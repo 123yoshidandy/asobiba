@@ -64,7 +64,7 @@
 | 16 | sound-toggle | 音の ON/OFF | 音 | 必須 | 画面に、BGM と効果音をまとめて ON/OFF する「サウンド」のボタンがあり、設定を保存する。タイトルでは、上部バー右の `.title-tools` の中（遊び方の次）に置く | `class="sound-toggle"`（HTML と JS。移す途中は前の `bgm-toggle` も認める）。独自の音（`js/sound.js`）のゲームは、「BGM」「効果音」の切り替え（`aria-pressed` など）。**要統一** |
 | 17 | cpu | CPU 対戦 | 遊び | ゲームによる | 人が足りなくても CPU と遊べる | `js/` の下の `cpu*.js` の有無 |
 | 18 | cpu-level | CPU の強さ | 遊び | 推奨 | タイトル画面で CPU の強さを選べる | `data-level`・`level-select`・「やさしい」「強さ」など。`cpu` が n/a なら n/a |
-| 19 | seeded-rng | シード付きの乱数 | 遊び | 必須 | ロジック（ルール・状態の更新）は、シード付きの乱数だけを使う。`Math.random` はシードを決めるときだけ | ロジックのファイル（名前に ui・main・view・render・sound・online・storage・cpu などを含まないもの）で、`seed` を含まない行に `Math.random` がない（コメントは除く）。ファイルの名前で決めるので外れうる |
+| 19 | seeded-rng | シード付きの乱数 | 遊び | 必須 | ロジック（ルール・状態の更新）は、シード付きの乱数だけを使う。シードは `createSeed()` で決める | ロジックのファイル（名前に ui・main・view・render・sound・online・storage・cpu などを含まないもの）に `Math.random` がない（乱数の部品の `random.js` とコメントは除く）。ファイルの名前で決めるので外れうる |
 | 20 | cpu-rng | CPU の乱数も決定的 | 遊び | 推奨 | CPU の迷い（`rand = Math.random` の既定）にも、シード付きの乱数を渡す | `cpu*.js` に `= Math.random`・`Math.random()` がない（コメントは除く）。`cpu` が n/a なら n/a |
 | 21 | replay | 記録と再現 | 遊び | 必須 | 操作を `applyCommand` に通して記録し、記録から同じ局面を再現できる | JS の `applyCommand`（か `dispatch(`）と `replay` |
 | 22 | replay-test | 再現のテスト | 品質 | 必須 | 記録から同じ局面になることを、テストで確かめる | テストの `replay`・「再現」。`replay` が n/a なら n/a。**要統一** |

@@ -19,7 +19,7 @@
  * - コインは伏せず、全員に見せる
  */
 
-import { createRandom, shuffle } from './random.js';
+import { createSeed, createRandom, shuffle } from './random.js';
 import {
     RACES, POWERS, RACE_IDS, POWER_IDS, ROUNDS, START_COINS, ROW_SIZE, DIE_FACES, AMAZON_BONUS,
     MAX_HEROES, MAX_CAMPS, MAX_HOLES, comboName
@@ -60,7 +60,7 @@ export default class Game {
     constructor(players, options = {}) {
         const n = players.length;
         if (n < MIN_PLAYERS || n > MAX_PLAYERS) throw new Error('人数は2〜5人です');
-        const seed = (options.seed ?? Math.floor(Math.random() * 2 ** 32)) >>> 0;
+        const seed = (options.seed ?? createSeed()) >>> 0;
         this.random = createRandom(seed);
         this.options = { seed };
         this.map = getMap(n);

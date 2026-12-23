@@ -22,7 +22,7 @@
  * - 同点で、買ったカードの数も同じなら、その全員を勝ちとする
  */
 
-import { createRandom, shuffle } from './random.js';
+import { createSeed, createRandom, shuffle } from './random.js';
 import { CARDS, NOBLES, COLORS, GOLD, TOKEN_COLORS, COLOR_NAMES } from './cards.js';
 
 export { CARDS, NOBLES, COLORS, GOLD, TOKEN_COLORS, COLOR_NAMES };
@@ -91,7 +91,7 @@ export default class Game {
     // players: [{ name, isCPU }]、options: { seed, startPlayer }
     constructor(players, options = {}) {
         if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new Error('人数は2〜4人です');
-        const seed = (options.seed ?? Math.floor(Math.random() * 2 ** 32)) >>> 0;
+        const seed = (options.seed ?? createSeed()) >>> 0;
         const random = createRandom(seed);
         const gems = GEMS_BY_PLAYERS[players.length];
 

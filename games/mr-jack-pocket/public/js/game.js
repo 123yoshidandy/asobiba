@@ -20,7 +20,7 @@
  * - 8ラウンドで決まらなければジャック側の勝ち
  */
 
-import { createRandom, shuffle } from './random.js';
+import { createSeed, createRandom, shuffle } from './random.js';
 import { SUSPECTS, CROSS_SUSPECT, DETECTIVES, TOKENS, ROUNDS, HOURGLASSES_TO_WIN } from './data.js';
 import { SIZE, TRACK, LEFT, RIGHT, DOWN, opposite, sightLine } from './board.js';
 
@@ -70,7 +70,7 @@ export default class Game {
     // players: [{ name, isCPU, cpuLevel }]（席0がジャック側、席1が刑事側）、options: { seed }
     constructor(players, options = {}) {
         if (players.length !== 2) throw new Error('2人で遊びます');
-        const seed = (options.seed ?? Math.floor(Math.random() * 2 ** 32)) >>> 0;
+        const seed = (options.seed ?? createSeed()) >>> 0;
         this.random = createRandom(seed);
         this.cpuSalt = Math.floor(this.random() * 2 ** 32) >>> 0;
         this.options = { seed };

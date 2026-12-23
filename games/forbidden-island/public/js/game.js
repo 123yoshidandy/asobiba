@@ -18,7 +18,7 @@
  * - 泳いで逃げる先が1つだけなら、その場で動かす
  */
 
-import { createRandom, shuffle } from './random.js';
+import { createSeed, createRandom, shuffle } from './random.js';
 import {
     GRID, CELLS, rowOf, colOf, cellAt, TREASURES, TREASURE_KEYS, TILES, TILE_COUNT, FOOLS, TEMPLES, ROLES, TREASURE_DECK,
     isTreasureCard, isSpecialCard, cardName, MAX_WATER, FLOOD_RATES, LEVELS, RISES, ACTIONS_PER_TURN, HAND_LIMIT, START_CARDS, INITIAL_FLOODS
@@ -67,7 +67,7 @@ export default class Game {
     // players: [{ name, isCPU }]、options: { seed, level（novice・normal・elite・legendary）, rise（水位アップ 0〜3。始まりの水位に足す。省くと 0）, roles（役割の key の並び。省くとランダム）}
     constructor(players, options = {}) {
         if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new Error(`人数は${MIN_PLAYERS}〜${MAX_PLAYERS}人です`);
-        const seed = (options.seed ?? Math.floor(Math.random() * 2 ** 32)) >>> 0;
+        const seed = (options.seed ?? createSeed()) >>> 0;
         const level = Object.hasOwn(LEVELS, options.level) ? options.level : 'normal';
         const rise = RISES.some(r => r.value === options.rise) ? options.rise : 0;
         const roleKeys = ROLES.map(r => r.key);

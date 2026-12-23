@@ -6,7 +6,8 @@ import { DECKS, expandDeck } from './decks.js';
 import { resolveCardId } from './card-data.js';
 import { createDeckStore } from './deck-store.js';
 import { deckProblem, mainEnergyType } from './deck-builder.js';
-import LocalGameController, { loadSavedCpuGame } from './game-controller.js';
+import LocalGameController, { loadSavedCpuGame, peekSavedCpuGame } from './game-controller.js';
+import { notifyBrokenSave } from './safe-storage.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl, GAME } from './online-config.js';
 import { attachOnlineExtras, CPU_STEP_DELAY_MS } from './online-extras.js';
@@ -194,7 +195,7 @@ function showTitle() {
     screen.stop();
     renderDeckSelect();
     // 途中の CPU 戦があれば「続きから」を出す（「CPU と対戦」は新しく始める）
-    $('resume-cpu').hidden = !loadSavedCpuGame();
+    $('resume-cpu').hidden = !peekSavedCpuGame();
     $('start-cpu').classList.toggle('btn-primary', $('resume-cpu').hidden);
     $('start-cpu').classList.toggle('btn-secondary', !$('resume-cpu').hidden);
     $('title-art').innerHTML = ['SV6-120', 'M1L-092', 'SV9-061'] // ドラパルトex・メガルカリオex・Nのゾロアークex
@@ -218,6 +219,10 @@ function recordCpuResult(controller) {
 // 保存した途中の CPU 戦を、記録から作り直して続ける（作り直せなければ、新しく始める）
 function resumeCpuGame() {
     const saved = loadSavedCpuGame();
+    if (!saved) {
+        notifyBrokenSave();
+        return showTitle();
+    }
     screen.stop();
     let controller;
     try {

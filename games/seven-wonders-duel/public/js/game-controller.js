@@ -9,6 +9,7 @@ import { createGameView } from './game-view.js';
 import { runCpuStep, isCpuTurn, suggest } from './cpu-player.js';
 import * as Motion from './motion/motion.js';
 import { createSaveSlot } from './safe-storage.js';
+import { STALL_MESSAGE, createStallGuard } from './cpu-levels.js';
 
 export const CPU_PLAY_DELAY_MS = 900;   // カードを取る前は、前の出来事が見えるように長めに待つ（動きが終わってから数える）
 const CPU_QUICK_DELAY_MS = 700;  // 七不思議のドラフトと、効果の選択
@@ -19,9 +20,13 @@ const saveSlot = createSaveSlot(SAVE_KEY, {
 });
 
 export const loadSavedGame = () => saveSlot.load();
+export const peekSavedGame = () => saveSlot.peek();   // 再生せずに読む（タイトルで「続きから」を出すか決めるとき）
 export const clearSavedGame = () => saveSlot.clear();
 
 export default class LocalGameController {
+    // CPU が進まないときに、次の予約をやめる
+    stallGuard = createStallGuard();
+
     // setup: { players, options } か、保存した { players, options, commands }。listeners: onUpdate()・onError(message)
     constructor(setup, listeners = {}) {
         this.listeners = listeners;
@@ -76,11 +81,12 @@ export default class LocalGameController {
         this.cancelCpu = null;
         if (!isCpuTurn(this.game)) return;
         const delay = this.game.phase === 'play' ? CPU_PLAY_DELAY_MS : CPU_QUICK_DELAY_MS;
+        if (this.stallGuard.stopped(this.game)) return;
         this.cancelCpu = Motion.afterIdle(() => {
             // 待っている間に新しい動きが始まっていたら、また動き終わるのを待つ
             if (!Motion.isIdle()) return this.scheduleCpu();
+            const before = this.game.commands.length;
             try {
-                const before = this.game.commands.length;
                 runCpuStep(this.game);
                 this.stalls = this.game.commands.length === before ? this.stalls + 1 : 0;
                 if (this.stalls >= 3) {
@@ -94,6 +100,7 @@ export default class LocalGameController {
             } catch (error) {
                 console.error(error);
             } finally {
+                if (this.stallGuard.record(this.game, before)) this.listeners.onError?.(STALL_MESSAGE);
                 this.save();
                 try {
                     this.listeners.onUpdate?.();

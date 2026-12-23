@@ -15,6 +15,7 @@ import { createGameView } from './game-view.js';
 import { runCpuStep, isCpuTurn, suggest, clockBudget } from './cpu-player.js';
 import * as Motion from './motion/motion.js';
 import { createSaveSlot } from './safe-storage.js';
+import { STALL_MESSAGE, createStallGuard } from './cpu-levels.js';
 
 export const CPU_MOVE_MS = 450;    // 前の手が見えるように、少し待ってから考える（持ち時間が少ないときは縮める）
 const FLAG_SLACK_MS = 5;    // 時間切れのタイマーを、ちょうどの時刻より少しあとにする
@@ -25,9 +26,13 @@ const saveSlot = createSaveSlot(SAVE_KEY, {
 });
 
 export const loadSavedGame = () => saveSlot.load();
+export const peekSavedGame = () => saveSlot.peek();   // 再生せずに読む（タイトルで「続きから」を出すか決めるとき）
 export const clearSavedGame = () => saveSlot.clear();
 
 export default class LocalGameController {
+    // CPU が進まないときに、次の予約をやめる
+    stallGuard = createStallGuard();
+
     // setup: { players, options } か、保存した { players, options, commands }。listeners: onUpdate()・onError(message)
     // now：時計の時刻（テストで差し替える）
     constructor(setup, listeners = {}, { now = () => Date.now() } = {}) {
@@ -41,7 +46,6 @@ export default class LocalGameController {
         // 人が1人なら CPU 戦。2人なら、手番の人の席から見る
         this.humanSeats = this.game.players.filter(p => !p.isCPU).map(p => p.id);
         this.cancelCpu = null;
-        this.stalls = 0;
         this.worker = null;         // CPU が考える Web Worker（使えるときだけ作る）
         this.workerBroken = false;
         this.pending = null;        // Worker に頼んでいる依頼 { id, seat, length }
@@ -192,6 +196,7 @@ export default class LocalGameController {
         // 持ち時間が少ないときは、手を見せる間も縮める
         const budget = clockBudget(this.game);
         const delay = budget === null ? CPU_MOVE_MS : Math.min(CPU_MOVE_MS, Math.floor(budget * 0.2));
+        if (this.stallGuard.stopped(this.game)) return;
         // 駒の動きが終わってから、間を置いて考える
         this.cancelCpu = Motion.afterIdle(() => {
             if (this.useWorker()) this.thinkInWorker();
@@ -204,17 +209,11 @@ export default class LocalGameController {
         const before = this.game.commands.length;
         try {
             step();
-            this.stalls = this.game.commands.length === before ? this.stalls + 1 : 0;
-            if (this.stalls >= 3) {
-                // 3回続けて進まなければ知らせる（runCpuStep が指せる手の先頭まで試すので、ふつうは起きない）
-                this.stalls = 0;
-                this.listeners.onError?.('CPU が進めませんでした');
-                return;
-            }
         } catch (error) {
             console.error(error);
         } finally {
             if (!this.stopped) {
+                if (this.stallGuard.record(this.game, before)) this.listeners.onError?.(STALL_MESSAGE);
                 // 指したら、次の手番の時計を数え始める
                 if (this.game.commands.length !== before) this.game.turnStartedAt = this.clockNow();
                 this.scheduleFlag();

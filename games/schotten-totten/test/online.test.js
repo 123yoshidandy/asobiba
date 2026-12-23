@@ -11,7 +11,7 @@ describe('オンライン対戦（ショッテントッテン）', () => {
         const server = createTestServer(definition);
         const [a, b] = await server.createRoom(['あお', 'あか']);
         await a.send('setSettings', { settings: { tactics: true } });
-        expect(b.last('lobby').settings).toEqual({ tactics: true });
+        expect(b.last('lobby').settings).toEqual({ tactics: true, level: 'normal' });
         await a.send('start');
         const view = b.last('state').view;
         expect(view.you).toBe(1);

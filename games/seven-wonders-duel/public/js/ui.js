@@ -5,7 +5,7 @@
  */
 
 import { CARDS, WONDERS, TOKENS, TOKEN_ORDER, WONDER_ORDER, RESOURCES, COLORS, COLOR_NAMES, militaryPoints } from './cards.js';
-import LocalGameController, { loadSavedGame, clearSavedGame, CPU_PLAY_DELAY_MS } from './game-controller.js';
+import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame, CPU_PLAY_DELAY_MS } from './game-controller.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl, GAME } from './online-config.js';
 import { currentUser, recordResult } from './netplay/user-stats.js';
@@ -18,7 +18,8 @@ import {
     tokenHtml, cardText, wonderText, costHtml
 } from './art.js';
 import { renderHelpPictures } from './help-pictures.js';
-import { loadJson, saveJson } from './safe-storage.js';
+import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
+import { cpuLevelSetting } from './cpu-levels.js';
 
 const SETTINGS_KEY = 'seven-wonders-duel.settings';
 const CPU_NAME = 'CPU1';
@@ -87,7 +88,7 @@ export default class UI {
             cpuStepDelayMs: CPU_PLAY_DELAY_MS,
             minPlayers: PLAYERS,
             maxPlayers: PLAYERS,
-            settings: [],
+            settings: [cpuLevelSetting()],
             onStart: (controller) => this.beginGame(controller),
             onUpdate: () => this.render(),
             onError: (message) => {
@@ -114,7 +115,7 @@ export default class UI {
         this.stopGame();
         $('#screen-game').hidden = true;
         $('#screen-title').hidden = false;
-        $('#resume').hidden = !loadSavedGame();
+        $('#resume').hidden = !peekSavedGame();
         $('#online-button').hidden = !this.online.available;
         this.renderSetup();
     }
@@ -191,6 +192,10 @@ export default class UI {
         $('#resume').addEventListener('click', () => {
             const saved = loadSavedGame();
             if (saved) this.startGame(saved);
+            else {
+                notifyBrokenSave();
+                this.showTitle();
+            }
         });
         $('#online-button').addEventListener('click', () => this.online.open());
         $('#home').addEventListener('click', () => this.goHome());

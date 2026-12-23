@@ -86,6 +86,8 @@ netplay-kit の「サーバーがゲームを進める型」。2人で、足り�
 - 接続先は、サイトの直下の `online-url.js` に1か所だけ書く。`public/js/online-config.js` にはゲーム名（`GAME`）だけがある
 - テストは `test/online.test.js`（test-kit の `testOnline` と、先手の抽選・手の届き方）
 
+CPU の強さ（やさしい・ふつう・つよい。はじめは「ふつう」）は、ロビーで選ぶ。抜けた席を引き継いだ CPU にも効く。
+
 ## 開発
 
 素の HTML / CSS / JavaScript（ES Modules）。ビルドはない。

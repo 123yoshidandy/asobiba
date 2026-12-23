@@ -8,17 +8,26 @@ import Game from './game.js';
 import { createGameView } from './game-view.js';
 import { runCpuStep, hasCpuWork, legalCommands, suggest } from './cpu.js';
 import { createSeed } from './random.js';
-import * as storage from './storage.js';
+import { createSaveSlot } from './safe-storage.js';
 import * as Motion from './motion/motion.js';
+import { STALL_MESSAGE, createStallGuard } from './cpu-levels.js';
 
 export const CPU_STEP_DELAY_MS = 900; // CPU の手は、何をしたか読める間を置いて1手ずつ見せる
 const TRICK_PAUSE_MS = 1400;          // トリックが終わったら、取った人が分かるまで待つ
 // カードが動くときは、動き（場へ飛ぶ・取った人へ集まる）が終わってから数える。動きが間の代わりになるので短くする
 const MOTION_STEP_DELAY_MS = 600;
 const MOTION_TRICK_PAUSE_MS = 600;
-const SAVE_KEY = 'save';
+// 「続きから」の保存（キーは storage.js の接頭辞を付けた名前）。再生できない保存は load() が <キー>.broken へよける
+const saveSlot = createSaveSlot('thecrew.save', {
+    validate: (saved) => Array.isArray(saved?.players) && Array.isArray(saved.commands),
+    replay: (saved) => Game.replay(saved.players, { seed: saved.seed, mission: saved.mission }, saved.commands),
+    persist: () => ({})
+});
 
 export default class LocalGameController {
+    // CPU が進まないときに、次の予約をやめる
+    stallGuard = createStallGuard();
+
     // setup: { players: [{ name, isCPU }], mission, seed?, commands? } / listeners: onUpdate() / onError(message) / onEnd(result)
     constructor(setup, listeners = {}) {
         this.listeners = listeners;
@@ -35,19 +44,16 @@ export default class LocalGameController {
     }
 
     static loadSaved() {
-        const saved = storage.load(SAVE_KEY);
-        if (!saved || !Array.isArray(saved.players) || !Array.isArray(saved.commands)) return null;
-        try {
-            Game.replay(saved.players, { seed: saved.seed, mission: saved.mission }, saved.commands);
-            return saved;
-        } catch {
-            storage.remove(SAVE_KEY);
-            return null;
-        }
+        return saveSlot.load();
+    }
+
+    // 再生せずに読む（タイトルで「続きから」を出すか決めるとき）
+    static peekSaved() {
+        return saveSlot.peek();
     }
 
     static clearSaved() {
-        storage.remove(SAVE_KEY);
+        saveSlot.clear();
     }
 
     getView() {
@@ -87,6 +93,7 @@ export default class LocalGameController {
         if (this.paused || !hasCpuWork(this.game)) return;
         const moving = Motion.enabled();
         const delay = kind === 'trick' ? (moving ? MOTION_TRICK_PAUSE_MS : TRICK_PAUSE_MS) : (moving ? MOTION_STEP_DELAY_MS : CPU_STEP_DELAY_MS);
+        if (this.stallGuard.stopped(this.game)) return;
         this.cancelCpu = Motion.afterIdle(() => this.cpuStep(), delay);
     }
 
@@ -105,6 +112,7 @@ export default class LocalGameController {
             if (command) this.game.applyCommand(seat, command);
         }
         if (this.game.commands.length !== count) this.stalls = 0;
+        if (this.stallGuard.record(this.game, count)) this.listeners.onError?.(STALL_MESSAGE);
         this.afterMove();
     }
 
@@ -120,8 +128,8 @@ export default class LocalGameController {
     }
 
     persist() {
-        if (this.game.isOver) storage.remove(SAVE_KEY);
-        else storage.save(SAVE_KEY, { ...this.setup, commands: this.game.commands });
+        if (this.game.isOver) saveSlot.clear();
+        else saveSlot.save(this.game, { ...this.setup, commands: this.game.commands });
     }
 
     stop() {

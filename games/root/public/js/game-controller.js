@@ -9,6 +9,7 @@ import { createGameView } from './game-view.js';
 import * as Motion from './motion/motion.js';
 import { runCpuStep, cpuActors, suggest } from './cpu-player.js';
 import { createSaveSlot } from './safe-storage.js';
+import { STALL_MESSAGE, createStallGuard } from './cpu-levels.js';
 
 const CPU_DELAY_MS = [420, 640];  // CPU が1手打つまでの間（毎回少しずつ違う）
 const CPU_SLOW_MS = 500;          // 戦闘・暴動・手番の始めは、見せる分だけ長く待つ
@@ -19,9 +20,13 @@ const saveSlot = createSaveSlot(SAVE_KEY, {
 });
 
 export const loadSavedGame = () => saveSlot.load();
+export const peekSavedGame = () => saveSlot.peek();   // 再生せずに読む（タイトルで「続きから」を出すか決めるとき）
 export const clearSavedGame = () => saveSlot.clear();
 
 export default class LocalGameController {
+    // CPU が進まないときに、次の予約をやめる
+    stallGuard = createStallGuard();
+
     // setup: { players, options } か、保存した { players, options, commands }。listeners: onUpdate()・onError(message)
     constructor(setup, listeners = {}) {
         this.listeners = listeners;
@@ -77,6 +82,7 @@ export default class LocalGameController {
         const last = this.game.events.at(-1);
         const slow = last && ['battle', 'revolt', 'turn', 'turmoil'].includes(last.type);
         const delay = min + Math.random() * (max - min) + (slow ? CPU_SLOW_MS : 0);
+        if (this.stallGuard.stopped(this.game)) return;
         // 盤の動きが終わってから間をおく（CPU の手が動きを追い越さない）
         this.cancelCpu = Motion.afterIdle(() => {
             const before = this.game.commands.length;
@@ -88,6 +94,7 @@ export default class LocalGameController {
             } finally {
                 this.stalls = this.game.commands.length === before ? this.stalls + 1 : 0;
                 if (this.stalls >= 3) this.forceProgress();
+                if (this.stallGuard.record(this.game, before)) this.listeners.onError?.(STALL_MESSAGE);
                 this.save();
                 try {
                     this.listeners.onUpdate?.();

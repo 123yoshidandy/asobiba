@@ -70,6 +70,8 @@
 
 netplay-kit の「サーバーがゲームを進める型」。2人で、足りない席は CPU。赤（先手）の席は毎回ランダム。ロビーの設定はない。接続先は、サイト直下の `online-url.js` に1か所だけ書く（`public/js/online-config.js` にはゲーム名だけ）。
 
+CPU の強さ（やさしい・ふつう・つよい。はじめは「ふつう」）は、ロビーで選ぶ。抜けた席を引き継いだ CPU にも効く。
+
 ## 開発
 
 素の HTML / CSS / JavaScript（ES Modules）。ビルドはない。

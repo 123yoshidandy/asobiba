@@ -24,7 +24,7 @@
  *   ベットは前回と同じ賭け（持ち点に収まる分だけ）、次へは、そのまま進める。サーバーが付けた t（始まりからの経過ミリ秒）を記録して再現する
  */
 
-import { createRandom } from './random.js';
+import { createSeed, createRandom } from './random.js';
 
 export const MIN_PLAYERS = 1;
 export const MAX_PLAYERS = 5;
@@ -158,7 +158,7 @@ export default class Game {
     // players: [{ name, isCPU, human? }]、options: { seed, mode, rounds, level, startChips }
     constructor(players, options = {}) {
         if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new Error(`人数は${MIN_PLAYERS}〜${MAX_PLAYERS}人です`);
-        const seed = (options.seed ?? Math.floor(Math.random() * 2 ** 32)) >>> 0;
+        const seed = (options.seed ?? createSeed()) >>> 0;
         const mode = options.mode === 'free' ? 'free' : 'versus';
         if (mode === 'free' && players.length !== 1) throw new Error('遊び放題は1人用です');
         this.options = {

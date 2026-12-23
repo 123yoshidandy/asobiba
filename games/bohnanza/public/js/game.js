@@ -17,7 +17,7 @@
  * - 同点で手札の枚数も同じなら、その全員の勝ち
  */
 
-import { createRandom, shuffle } from './random.js';
+import { createSeed, createRandom, shuffle } from './random.js';
 import { BEANS, MIN_PLAYERS, MAX_PLAYERS, HAND_START, DRAW_FACE_UP, DRAW_END, FIELD_PRICE, MAX_OFFERS, setupFor, coinsFor, legalFieldsFor, canHarvestField } from './cards.js';
 
 export { MIN_PLAYERS, MAX_PLAYERS };
@@ -45,7 +45,7 @@ export default class Game {
     constructor(players, options = {}) {
         const n = players.length;
         if (n < MIN_PLAYERS || n > MAX_PLAYERS) throw new Error('人数は3〜5人です');
-        const seed = (options.seed ?? Math.floor(Math.random() * 2 ** 32)) >>> 0;
+        const seed = (options.seed ?? createSeed()) >>> 0;
         this.random = createRandom(seed);
         this.options = { seed };
         this.setup = setupFor(n);
