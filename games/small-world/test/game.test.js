@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import Game from '../public/js/game.js';
+import { createGameView } from '../public/js/game-view.js';
 import { RACE_IDS, POWER_IDS, ROUNDS } from '../public/js/data.js';
 import { conquestCost, conquestTargets, turnIncome, sorceryTargets, dragonTargets, canDecline, attackBlock } from '../public/js/rules.js';
 import { getMap, MAP_SPECS } from '../public/js/map.js';

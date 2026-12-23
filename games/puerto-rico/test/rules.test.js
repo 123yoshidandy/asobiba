@@ -337,6 +337,8 @@ describe('できない理由と、飛ばした知らせ', () => {
         const game = newGame(3);
         for (const p of game.players) p.money = 0;
         pick(game, 'builder');
+        // 選んだ人は割引で0金の建物を建てられるので、建てずに番を送る
+        while (game.decision?.kind === 'build') ok(game, game.decision.seat, { type: 'build', building: null });
         expect(game.events.filter(e => e.type === 'skip' && e.role === 'builder').length).toBeGreaterThan(0);
     });
 
