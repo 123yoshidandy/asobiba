@@ -12,7 +12,7 @@ import { createSaveSlot } from './safe-storage.js';
 import { STALL_MESSAGE, createStallGuard } from './cpu-levels.js';
 
 // CPU が選ぶまでの間（毎回少しずつ違う）。人も CPU も同時に賭けるので、ベットは考えるぶん少し待ち、次へは玉の結果を見せてから
-const CPU_DELAY_MS = { bet: [400, 1000], result: [2200, 3200] };
+const CPU_DELAY_MS = { bet: [400, 1000] };
 // 直前の出来事を見せる分だけ、余分に待つ
 const AFTER_MS = { settle: 600 };
 const SAVE_KEY = 'roulette.save';
@@ -77,7 +77,9 @@ export default class LocalGameController {
         if (cpuActors(this.game).length === 0) return;
         const [min, max] = CPU_DELAY_MS[this.game.phase] ?? CPU_DELAY_MS.bet;
         const last = this.game.events.at(-1)?.type;
-        const delay = min + Math.random() * (max - min) + (AFTER_MS[last] ?? 0);
+        // 清算のあとの「次のラウンド」は、人が押すまで始まらないので、CPU の分は間を置かずに済ませる
+        const atOnce = this.game.phase === 'result' && this.humanSeat >= 0;
+        const delay = atOnce ? 0 : min + Math.random() * (max - min) + (AFTER_MS[last] ?? 0);
         if (this.stallGuard.stopped(this.game)) return;
         this.cancelCpu = Motion.afterIdle(() => {
             const before = this.game.commands.length;
