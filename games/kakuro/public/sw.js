@@ -11,7 +11,7 @@ const PRECACHE = [
     'js/puzzles/common/dom.js', 'js/puzzles/kakuro/examples.js', 'js/puzzles/kakuro/index.js',
     'js/puzzles/kakuro/logic.js', 'js/puzzles/kakuro/pool.js', 'js/puzzles/kakuro/render.js', 'js/puzzles/registry.js',
     'js/pwa.js', 'js/pwa.mjs', 'js/race-definition.js', 'js/race.js', 'js/random.js', 'js/records.js',
-    'js/result-hook.js', 'js/session.js', 'js/sound/bgm.js', 'js/sound/effects.js', 'js/sound/engine.js',
-    'js/sound/engine.mjs', 'js/stages.js', 'js/stats.js', 'js/storage.js', 'js/sw-core.js'
+    'js/result-hook.js', 'js/safe-storage.js', 'js/session.js', 'js/sound/bgm.js', 'js/sound/effects.js',
+    'js/sound/engine.js', 'js/sound/engine.mjs', 'js/stages.js', 'js/stats.js', 'js/storage.js', 'js/sw-core.js'
 ];
 importScripts('js/sw-core.js');

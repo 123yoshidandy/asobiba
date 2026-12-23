@@ -11,7 +11,8 @@ const PRECACHE = [
     'js/puzzles/aquarium/examples.js', 'js/puzzles/aquarium/index.js', 'js/puzzles/aquarium/logic.js',
     'js/puzzles/aquarium/render.js', 'js/puzzles/aquarium/stages.js', 'js/puzzles/common/dom.js',
     'js/puzzles/registry.js', 'js/pwa.js', 'js/pwa.mjs', 'js/race-definition.js', 'js/race.js', 'js/random.js',
-    'js/records.js', 'js/result-hook.js', 'js/session.js', 'js/sound/bgm.js', 'js/sound/effects.js',
-    'js/sound/engine.js', 'js/sound/engine.mjs', 'js/stages.js', 'js/stats.js', 'js/storage.js', 'js/sw-core.js'
+    'js/records.js', 'js/result-hook.js', 'js/safe-storage.js', 'js/session.js', 'js/sound/bgm.js',
+    'js/sound/effects.js', 'js/sound/engine.js', 'js/sound/engine.mjs', 'js/stages.js', 'js/stats.js', 'js/storage.js',
+    'js/sw-core.js'
 ];
 importScripts('js/sw-core.js');

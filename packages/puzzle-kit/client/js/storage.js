@@ -4,6 +4,7 @@
  */
 
 import { STORAGE_PREFIX } from './game.js';
+import { createSaveSlot } from './safe-storage.js';
 
 export function load(key, fallback = null) {
     try {
@@ -35,6 +36,12 @@ export function saveResume(key, value) {
     } catch {
         // 保存できなくても遊べる
     }
+}
+
+// 「続きから」：保存を読んで start(保存) で始め、保存を返す。保存がなければ null。
+// 始められなければ（再生に失敗した・盤面の形が合わない）、消さずに <頭>.<key>.broken へ1世代だけ移して null を返す
+export function resumeFrom(key, start) {
+    return createSaveSlot(STORAGE_PREFIX + key, { validate: saved => saved !== null, replay: start }).load();
 }
 
 export function remove(key) {

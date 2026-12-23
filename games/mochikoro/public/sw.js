@@ -11,7 +11,8 @@ const PRECACHE = [
     'js/puzzle-set.js', 'js/puzzles/common/dom.js', 'js/puzzles/mochikoro/examples.js', 'js/puzzles/mochikoro/index.js',
     'js/puzzles/mochikoro/logic.js', 'js/puzzles/mochikoro/pool.js', 'js/puzzles/mochikoro/render.js',
     'js/puzzles/registry.js', 'js/pwa.js', 'js/pwa.mjs', 'js/race-definition.js', 'js/race.js', 'js/random.js',
-    'js/records.js', 'js/result-hook.js', 'js/session.js', 'js/sound/bgm.js', 'js/sound/effects.js',
-    'js/sound/engine.js', 'js/sound/engine.mjs', 'js/stages.js', 'js/stats.js', 'js/storage.js', 'js/sw-core.js'
+    'js/records.js', 'js/result-hook.js', 'js/safe-storage.js', 'js/session.js', 'js/sound/bgm.js',
+    'js/sound/effects.js', 'js/sound/engine.js', 'js/sound/engine.mjs', 'js/stages.js', 'js/stats.js', 'js/storage.js',
+    'js/sw-core.js'
 ];
 importScripts('js/sw-core.js');
