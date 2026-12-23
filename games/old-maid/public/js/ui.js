@@ -237,6 +237,7 @@ export default class UI {
         $('#actions').addEventListener('click', (event) => {
             const button = event.target.closest('button[data-act]');
             if (!button || button.disabled) return;
+            if (button.dataset.act === 'skip') this.skipRest();
             if (button.dataset.act === 'draw') this.drawPicked();
             if (button.dataset.act === 'shuffle') this.shuffleOwn();
             if (button.dataset.act === 'raise') this.raiseOwn();
@@ -293,6 +294,18 @@ export default class UI {
         const index = this.pick;
         this.pick = null;
         this.controller?.send({ type: 'draw', index });
+    }
+
+    // 端末内の対局：あがったあとは、残りの CPU の手を見せずに結果まで進む
+    skipRest() {
+        if (!this.controller || this.controller.isOnline) return;
+        clearTimeout(this.timer);
+        this.timer = null;
+        this.queue = this.queue.filter(e => e.type === 'end');
+        if (this.view.phase !== 'play') return this.pump();
+        this.skipping = true;
+        this.controller.fastForward();
+        this.skipping = false;
     }
 
     // 自分の札：押して選び、別の札を押すと入れ替える。同じ札を押すと選ぶのをやめる
@@ -362,7 +375,9 @@ export default class UI {
         this.view = this.controller.getView();
         this.recordLocalResult(this.view); // 勝敗は、結果の窓を待たずに記録する（窓が出る前に戻っても残る）
         this.collectLogs();
-        const fresh = this.view.events.filter(e => e.seq > this.lastSeq);
+        let fresh = this.view.events.filter(e => e.seq > this.lastSeq);
+        // 「結果まで進む」のあとは、終わりより前の手を再生しない
+        if (this.skipping) fresh = fresh.filter(e => e.type === 'end');
         this.lastSeq = this.view.events.at(-1)?.seq ?? this.lastSeq;
         // 自分の並べ替えは、再生を待たずにすぐ描く
         const mine = fresh.filter(e => e.type === 'arrange' && e.seat === this.view.you);
@@ -701,9 +716,15 @@ export default class UI {
                 : `<span class="act-label muted">${d.turn === null ? '' : d.turn === you ? 'あなたの番' : `${escapeHtml(d.players[d.turn].name)}の番`}</span>`;
         } else if (view.phase === 'play' && you !== null) {
             const place = view.players[you].place;
-            html = `<span class="act-label muted">${place}位であがりました。残りを見ています</span>`;
+            html = this.controller?.isOnline
+                ? `<span class="act-label muted">${place}位であがりました。残りを見ています</span>`
+                : `<span class="act-label muted">${place}位であがりました</span><button class="btn primary" data-act="skip">結果まで進む</button>`;
         }
-        $('#actions').innerHTML = html;
+        // 同じ中身は作り直さない（押している途中のボタンが入れ替わらないように）
+        if (this.actionsHtml !== html) {
+            this.actionsHtml = html;
+            $('#actions').innerHTML = html;
+        }
         this.markHint();
     }
 
