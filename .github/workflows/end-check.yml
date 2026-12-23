@@ -33,10 +33,7 @@ jobs:
       - uses: ./.github/actions/setup
       # 日本語の字体（画像を見て確かめるため）
       - name: Install Japanese fonts
-        run: |
-          sudo apt-get update -q
-          sudo apt-get install -y -q fonts-noto-cjk
-          fc-cache -f
+        uses: ./.github/actions/fonts
       - name: Warm up Chrome
         run: |
           google-chrome --version
