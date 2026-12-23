@@ -223,10 +223,19 @@ export default class UI {
             this.renderChoose();
         });
         $('choose-ok').addEventListener('click', () => {
-            if (this.send({ type: 'keep', tickets: [...this.picked] })) $('choose').close();
+            if (this.send({ type: 'keep', tickets: [...this.picked] })) $('choose').close('sent');
         });
         // 目的地を選ぶダイアログは、選ぶまで閉じない
         $('choose').addEventListener('cancel', event => event.preventDefault());
+        // Esc や「戻る」で閉じたら、まだ答える番なら開き直す（答えを送って閉じたときは除く）
+        $('choose').addEventListener('close', () => {
+            const dialog = $('choose');
+            if (dialog.returnValue === 'sent') {
+                dialog.returnValue = '';
+                return;
+            }
+            if (!dialog.open && this.controller && this.view?.players[this.view.you]?.offered) dialog.showModal();
+        });
         document.querySelectorAll('dialog').forEach(dialog => {
             dialog.querySelectorAll('.close').forEach(b => b.addEventListener('click', () => dialog.close()));
             dialog.addEventListener('click', event => {

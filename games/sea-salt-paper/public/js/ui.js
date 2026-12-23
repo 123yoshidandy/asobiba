@@ -125,6 +125,7 @@ export default class UI {
         else document.querySelectorAll('dialog[open]').forEach(d => d.close());
         this.controller = controller;
         this.hintCommand = null;
+        this.resultRound = null;
         this.clearChoices();
         this.view = null;
         $('#screen-title').hidden = true;
@@ -155,6 +156,7 @@ export default class UI {
         this.controller = null;
         this.resultTimer?.();
         this.resultTimer = null;
+        this.resultRound = null;
         ['#result', '#round-result', '#crab', '#player-detail', '#card-detail'].forEach(id => { if ($(id).open) $(id).close(); });
     }
 
@@ -199,9 +201,13 @@ export default class UI {
         $('#open-help-title').addEventListener('click', () => $('#help').showModal());
         $('#open-help-game').addEventListener('click', () => $('#help').showModal());
         $('#hint').addEventListener('click', () => this.showHint());
-        $('#next-round').addEventListener('click', () => {
-            $('#round-result').close();
-            if (this.view?.phase === 'roundEnd') this.send({ type: 'nextRound' });
+        $('#next-round').addEventListener('click', () => $('#round-result').close());
+        // 「次へ」でも、Esc や「戻る」でも、窓が閉じたら1回だけ先へ進める
+        $('#round-result').addEventListener('close', () => {
+            const round = this.resultRound; // この対局で出した結果だけ。始め直しで閉じたときは進めない
+            if ($('#round-result').open || round === null) return;
+            this.resultRound = null;
+            if (this.controller && this.view?.phase === 'roundEnd' && this.view.round === round) this.send({ type: 'nextRound' });
         });
 
         // ダイアログは外側のタップと「閉じる」で閉じる（結果とカニは、外側では閉じない）
@@ -247,8 +253,17 @@ export default class UI {
         $('#crab-cards').addEventListener('click', (event) => {
             const card = event.target.closest('.card[data-card]');
             if (!card || !this.myTurn('crab')) return;
-            $('#crab').close();
+            $('#crab').close('sent');
             this.send({ type: 'crabTake', card: Number(card.dataset.card) });
+        });
+        // Esc や「戻る」で閉じたら、まだ答える番なら開き直す（答えを送って閉じたときは除く）
+        $('#crab').addEventListener('close', () => {
+            const dialog = $('#crab');
+            if (dialog.returnValue === 'sent') {
+                dialog.returnValue = '';
+                return;
+            }
+            if (!dialog.open && this.controller && this.myTurn('crab') && this.view.crab.pile !== null) dialog.showModal();
         });
         $('#actions').addEventListener('click', (event) => {
             const button = event.target.closest('button[data-act]');
@@ -636,6 +651,7 @@ export default class UI {
                 <span class="r-sub">${detail}</span>
                 <span class="r-cards">${cards.map(id => cardHtml(id, { cls: 'tiny' })).join('')}</span></li>`;
         }).join('');
+        this.resultRound = r.round;
         $('#round-result').showModal();
     }
 

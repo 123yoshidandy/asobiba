@@ -224,10 +224,19 @@ export default class UI {
         $('#dragon-choices').addEventListener('click', (event) => {
             const button = event.target.closest('[data-to]');
             if (!button) return;
-            $('#dragon').close();
+            $('#dragon').close('sent');
             this.send({ type: 'dragon', to: Number(button.dataset.to) });
         });
         $('#dragon').addEventListener('cancel', event => event.preventDefault());
+        // Esc や「戻る」で閉じたら、まだ答える番なら開き直す（答えを送って閉じたときは除く）
+        $('#dragon').addEventListener('close', () => {
+            const dialog = $('#dragon');
+            if (dialog.returnValue === 'sent') {
+                dialog.returnValue = '';
+                return;
+            }
+            if (!dialog.open && this.controller && this.view?.phase === 'dragon' && this.view.dragonFrom === this.view.seat) dialog.showModal();
+        });
 
         document.querySelectorAll('dialog').forEach(dialog => {
             dialog.querySelector('.close')?.addEventListener('click', () => dialog.close());

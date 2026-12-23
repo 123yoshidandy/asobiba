@@ -211,6 +211,15 @@ export default class UI {
             if (answer === 'block') return this.send({ type: 'block', role });
             if (answer) this.send({ type: answer });
         });
+        // Esc や「戻る」で閉じたら、まだ答える番なら開き直す（答えを送って閉じたときは除く）
+        $('#exchange').addEventListener('close', () => {
+            const dialog = $('#exchange');
+            if (dialog.returnValue === 'sent') {
+                dialog.returnValue = '';
+                return;
+            }
+            if (!dialog.open && this.controller && this.myPrompt('exchange')) dialog.showModal();
+        });
         $('#exchange-cards').addEventListener('click', (event) => {
             const card = event.target.closest('[data-index]');
             if (!card) return;
@@ -223,7 +232,7 @@ export default class UI {
         $('#exchange-ok').addEventListener('click', () => {
             if (!this.myPrompt('exchange')) return;
             const pool = this.exchangePool();
-            $('#exchange').close();
+            $('#exchange').close('sent');
             this.send({ type: 'exchange', keep: this.exchangePick.map(i => pool[i]) });
         });
     }
