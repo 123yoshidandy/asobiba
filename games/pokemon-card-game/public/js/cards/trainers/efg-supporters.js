@@ -217,6 +217,9 @@ export const TRAINER_EFFECTS = {
         canPlay: (game, player) => Boolean(game.opponentOf(player).active) && game.hasCondition(game.opponentOf(player).active, 'poisoned')
     }),
     'カエデ': {
+        // 番が終わるので、ワザを使えず、つけるエネルギーもなく、手札が少ないときだけ
+        cpuWants: (game, player) => !canAttackNow(game, player) && handSize(player) <= 2
+            && (game.turnState.energyAttached || !player.hand.some(inst => game.cardOf(inst).kind === 'energy')),
         // このカードを使ったら、自分の番は終わる。自分の手札をすべて山札にもどして切る。その後、山札を8枚引く
         canPlay: () => true,
         play: (game, player) => {
@@ -1318,6 +1321,8 @@ export const TRAINER_EFFECTS = {
 
     // ===== この番・次の番の効果 =====
     'シャクヤ': {
+        // 手札に重なっているカードがあれば、サイドの中身と入れ替える
+        cpuWants: (game, player) => new Set(player.hand.map(inst => inst.id)).size < player.hand.length,
         // 自分のサイドを3枚まで選び、手札に加える。その後、手札から、加えた枚数ぶんのカードを選び、ウラにしてサイドとして置く
         canPlay: (game, player) => player.prizes.some(inst => !inst.faceUp),
         play: (game, player) => {

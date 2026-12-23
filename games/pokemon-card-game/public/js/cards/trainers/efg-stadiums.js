@@ -131,6 +131,7 @@ export const TRAINER_EFFECTS = {
 
     // ===== 自分の番に1回使える =====
     '未開の祭壇': {
+        cpuWantsUse: (game, player) => player.deck.length > 15,
         // 山札を上から1枚見て、もとにもどしてよい。のぞむなら、そのカードをトラッシュする
         canUse: canDraw,
         use: (game, player) => {
@@ -142,7 +143,7 @@ export const TRAINER_EFFECTS = {
                 title: `山札の上は「${game.cardName(top)}」。トラッシュしますか？`,
                 card: top.id,
                 purpose: 'choose-effect',
-                cpuAnswer: () => false,
+                cpuAnswer: g => player.hand.some(inst => g.cardName(inst) === g.cardName(top)),
                 callback: yes => {
                     if (!yes) return;
                     game.moveCard(player.deck, player.discard, top);
@@ -202,6 +203,8 @@ export const TRAINER_EFFECTS = {
         cpuWantsUse: (game, player) => handEnergies(game, player).length >= 2 && player.deck.length > 5
     },
     'コトブキムラ': {
+        // 番が終わるので、手札が少なく、山札に余裕があるときだけ
+        cpuWantsUse: (game, player) => player.hand.length <= 3 && player.deck.length >= 10,
         // 自分の手札をすべて山札にもどして切ってよい。その場合、自分の山札を5枚引く。この効果を使ったなら、自分の番は終わる
         canUse: (game, player) => canDraw(game, player) || player.hand.length > 0,
         use: (game, player) => {

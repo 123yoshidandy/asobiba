@@ -44,6 +44,8 @@ function treeBases(game, player) {
 
 export const TRAINER_EFFECTS = {
     'なみのりビーチ': {
+        // バトルポケモンより育っている[W]ポケモンがベンチにいれば、入れ替える
+        cpuWantsUse: (game, player) => player.bench.some(pokemon => game.topCard(pokemon).type === 'water' && pokemon.energies.length > player.active.energies.length),
         canUse: (game, player) => Boolean(player.active) && game.topCard(player.active).type === 'water'
             && player.bench.some(pokemon => game.topCard(pokemon).type === 'water'),
         use: (game, player) => game.promptPokemon({
@@ -53,11 +55,15 @@ export const TRAINER_EFFECTS = {
             max: 1,
             title: 'バトル場の[W]ポケモンと入れ替える、ベンチの[W]ポケモンを選ぶ',
             purpose: 'surfing-beach',
+            cpuAnswer: (g, prompt) => [prompt.pokemon.reduce((best, pokemon, i) => (pokemon.energies.length > prompt.pokemon[best].energies.length ? i : best), 0)],
             callback: ([target]) => game.switchActive(player, target)
         }),
         cpuWants: (game, player) => countDiff(game, player, card => card.type === 'water') >= 0
     },
     'ミステリーガーデン': {
+        // 2枚より多く引けるときだけ（山札が少ないときは使わない）
+        cpuWantsUse: (game, player) => player.deck.length >= 8
+            && game.inPlay(player).filter(pokemon => game.topCard(pokemon).type === 'psychic').length - (player.hand.length - 1) >= 2,
         canUse: (game, player) => player.hand.some(inst => game.cardOf(inst).kind === 'energy'),
         use: (game, player) => game.promptCards({
             player,
@@ -77,6 +83,8 @@ export const TRAINER_EFFECTS = {
         cpuWants: (game, player) => countDiff(game, player, card => card.type === 'psychic') >= 0
     },
     'プリズムタワー': {
+        // 手札にエネルギーがあまっているときだけ
+        cpuWantsUse: (game, player) => player.deck.length >= 8 && player.hand.filter(inst => game.cardOf(inst).kind === 'energy').length >= 3,
         canUse: (game, player) => player.hand.length >= 2,
         use: (game, player) => game.promptCards({
             player,
@@ -85,6 +93,8 @@ export const TRAINER_EFFECTS = {
             max: 2,
             title: 'トラッシュする手札を2枚選ぶ',
             purpose: 'prism-tower',
+            // エネルギーから捨てる
+            cpuAnswer: (g, prompt) => prompt.cards.map((inst, i) => [g.cardOf(inst).kind === 'energy' ? 0 : 1, i]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).slice(0, 2).map(([, i]) => i),
             callback: discarded => {
                 discarded.forEach(inst => game.moveCard(player.hand, player.discard, inst));
                 game.log(`${player.name}は${discarded.map(inst => game.cardName(inst)).join('と')}をトラッシュした`);
@@ -106,6 +116,7 @@ export const TRAINER_EFFECTS = {
         cpuWants: (game, player) => countDiff(game, player, card => card.stage > 0 && Boolean(card.ability)) <= 0
     },
     'おいわいファンファーレ': {
+        cpuWantsUse: (game, player) => game.inPlay(player).some(pokemon => pokemon.damage > 0),
         canUse: () => true,
         use: (game, player) => {
             healAll(game, player, 10);
@@ -126,6 +137,7 @@ export const TRAINER_EFFECTS = {
         cpuWants: (game, player) => countDiff(game, player, card => card.type === 'colorless' && Boolean(card.ability)) <= 0
     },
     '公民館': {
+        cpuWantsUse: () => true, // canUse が、回復できるときだけ true
         canUse: (game, player) => game.turnState.supporterPlayed && game.inPlay(player).some(pokemon => pokemon.damage > 0),
         use: (game, player) => healAll(game, player, 10),
         cpuWants: () => true
@@ -143,6 +155,8 @@ export const TRAINER_EFFECTS = {
         cpuWants: (game, player) => countDiff(game, player, (card, pokemon) => Boolean(pokemon.tool)) < 0
     },
     '夜のアカデミー': {
+        // 山札がないと次の番に負けるので、手札を1枚もどす
+        cpuWantsUse: (game, player) => player.deck.length === 0,
         canUse: (game, player) => player.hand.length >= 1,
         use: (game, player) => game.promptCards({
             player,
@@ -160,6 +174,7 @@ export const TRAINER_EFFECTS = {
         cpuWants: () => true
     },
     '偉大な大樹': {
+        cpuWantsUse: () => true,
         canUse: (game, player) => {
             const names = new Set(treeBases(game, player).map(pokemon => game.topCard(pokemon).name));
             return player.deck.some(inst => {
@@ -217,6 +232,7 @@ export const TRAINER_EFFECTS = {
         cpuWants: (game, player) => countDiff(game, player, ownedBy('Nの')) >= 0
     },
     'ハッコウシティ': {
+        cpuWantsUse: () => true,
         // トラッシュから動かせないカードはのぞく
         canUse: (game, player) => player.discard.some(inst => isBasicLightning(game.cardOf(inst)) && !game.isDiscardLocked(inst)),
         use: (game, player) => {
