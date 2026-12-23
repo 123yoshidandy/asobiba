@@ -196,6 +196,9 @@ export default class UI {
         this.mode = null;
         this.selected = null;
         this.resultShown = false;
+        // オンラインの再戦で、前の対局の結果の窓と選びかけの窓を残さない
+        this.closeDialog('result');
+        this.closeDialog('prompt');
         this.soundSeq = this.controller.getView().events.at(-1)?.seq ?? 0;
         $('screen-title').hidden = true;
         $('screen-game').hidden = false;
