@@ -235,6 +235,7 @@ export class OnlineGameController {
         clearTimeout(this.replyTimer);
         this.replyTimer = setTimeout(() => {
             this.awaitingResponse = false;
+            this.net.ping(); // 通信だけが死んでいれば、返事がないことで分かる
             this.net.resume().catch(() => {});
         }, REPLY_TIMEOUT_MS);
         return true;
