@@ -167,6 +167,9 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .actions { flex: none; height: 50px; }
 .action-row { display: flex; justify-content: center; gap: 12px; height: 100%; align-items: flex-start; }
 .action-row .btn { min-width: 140px; }
+/* 終局のあとは両端に ‹ ›（見返し）。ボタンを縮めて1行に収める */
+#actions-end { gap: 8px; }
+#actions-end .btn { flex: 1 1 0; min-width: 0; max-width: 140px; padding: 0 6px; }
 
 /* ---- ダイアログ ---- */
 
