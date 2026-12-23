@@ -36,6 +36,8 @@ export default class LocalGameController {
             : new Game(setup.players, setup.options);
         this.humanSeat = this.game.players.findIndex(p => !p.isCPU);
         this.cancelCpu = null;
+        this.paused = false;
+        this.hinted = setup.hinted === true; // ヒントを使った回は、ベストを更新しない
         // タイム：これまでに計った分と、今計っている区間の始まり
         this.elapsedBase = Number.isFinite(setup.elapsedMs) ? Math.max(0, setup.elapsedMs) : 0;
         this.runningSince = this.game.commands.length > 0 && !this.game.isOver() ? Date.now() : null;
@@ -83,7 +85,7 @@ export default class LocalGameController {
         if (this.game.isOver()) {
             this.elapsedBase = this.elapsedMs();
             this.runningSince = null;
-        } else if (this.runningSince === null && this.game.commands.length > 0) {
+        } else if (!this.paused && this.runningSince === null && this.game.commands.length > 0) {
             this.runningSince = Date.now();
         }
     }
@@ -91,7 +93,7 @@ export default class LocalGameController {
     // 手番の CPU を、間を置いて動かす。例外が出ても必ず次を予約する
     scheduleCpu() {
         this.cancelCpu?.();
-        if (cpuActors(this.game).length === 0) return;
+        if (this.paused || cpuActors(this.game).length === 0) return;
         const [min, max] = CPU_DELAY_MS;
         const delay = min + Math.random() * (max - min);
         if (this.stallGuard.stopped(this.game)) return;
@@ -115,8 +117,27 @@ export default class LocalGameController {
         }, delay);
     }
 
+    // 窓を開いている間や、画面が隠れている間は、CPU とタイムを止める
+    pause() {
+        if (this.paused) return;
+        this.paused = true;
+        this.stop();
+    }
+
+    resume() {
+        if (!this.paused) return;
+        this.paused = false;
+        this.tick();
+        this.scheduleCpu();
+    }
+
+    useHint() {
+        this.hinted = true;
+        this.save();
+    }
+
     save() {
-        saveSlot.save(this.game, { level: this.level, elapsedMs: Math.round(this.elapsedMs()) });
+        saveSlot.save(this.game, { level: this.level, elapsedMs: Math.round(this.elapsedMs()), ...(this.hinted && { hinted: true }) });
     }
 
     stop() {
