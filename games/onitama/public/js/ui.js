@@ -445,7 +445,8 @@ class UI {
 
     renderRows(view) {
         view = this.review.apply(view);   // 見返しの間は、過去の局面
-        const me = view.you;
+        const online = Boolean(this.controller?.isOnline);
+        const me = view.you ?? 0;
         const them = 1 - me;
         const sideRow = view.over ? null : view.current;
         const row = (seat, bottom) => {
@@ -464,8 +465,14 @@ class UI {
             const side = sideRow === seat
                 ? `<div class="side-slot"><span class="side-label">次</span>${cardHtml(view.side, { flip: !bottom, cls: `side compact ${this.freshSide ? 'fresh' : ''}` })}</div>`
                 : `<div class="side-slot empty"><span class="who s${seat}">${SEAT_NAME[seat]}</span></div>`;
-            return `${hand}${side}`;
+            // オンラインでは、両方の行に色と名前を出し、自分の行に「あなた」を付ける（観戦は you が null）
+            const tag = online
+                ? `<span class="row-tag"><span class="dot s${seat}"></span><span>${SEAT_NAME[seat]}</span>${view.you === seat ? '<b>あなた</b>' : ''}<span class="row-name">${escapeHtml(view.players[seat].name)}</span></span>`
+                : '';
+            return `${hand}${side}${tag}`;
         };
+        $('#row-top').classList.toggle('online', online);
+        $('#row-bottom').classList.toggle('online', online);
         $('#row-top').dataset.seat = them;
         $('#row-bottom').dataset.seat = me;
         $('#row-top').innerHTML = row(them, false);
