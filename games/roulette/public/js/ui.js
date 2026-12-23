@@ -30,7 +30,7 @@ const CPUS = { 0: 'なし', 1: '1人', 2: '2人', 3: '3人', 4: '4人' };
 const ROUNDS = Object.fromEntries(ROUND_COUNTS.map(n => [n, `${n}回`]));
 // 再生の間（ミリ秒）
 const PLAYING = -1; // timer の印：イベントを再生している最中（まだ次を待つタイマーを張っていない）
-const STEP_MS = { round: 300, bet: 260, spin: SPIN_MS + 300, settle: 1500, timeup: 500 };
+const STEP_MS = { round: 300, bet: 260, spin: SPIN_MS + 300, settle: 1500, timeup: 500, final: 2800 };
 
 const $ = (selector) => document.querySelector(selector);
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
@@ -141,6 +141,7 @@ export default class UI {
         this.controller = controller;
         this.hint = null;
         this.queue = [];
+        this.lastSettle = null;
         this.couldAct = false;
         this.spinning = false;
         this.draft = [];
@@ -435,7 +436,10 @@ export default class UI {
             this.wheel.rest(event.number);
             this.render();
             if (you !== null) this.toast(this.settleText(event));
-            return STEP_MS.settle;
+            // 最後の回は「次のラウンド」がないので、清算を読めるだけ待ってから結果を出す
+            if (this.queue[0]?.type !== 'end') return STEP_MS.settle;
+            this.lastSettle = event;
+            return STEP_MS.final;
         case 'timeup':
             this.display = this.withState(event);
             this.render();
@@ -700,10 +704,16 @@ export default class UI {
         }
         $('#result-title').textContent = title;
         const extra = free ? `<li class="plain"><span class="r-name">玉を回した回数</span><span class="r-how">${view.spins}回</span></li>` : '';
+        // 最後の回の増減（再開した直後などで分からないときは出さない）
+        const lastNet = (p) => p?.net;
+        const lastHtml = (seat) => {
+            const net = lastNet(this.lastSettle?.state?.players?.[seat]);
+            return Number.isFinite(net) ? `<span class="r-last">最後 ${signed(net)}</span>` : '';
+        };
         $('#result-list').innerHTML = view.ranking.map(({ seat, rank, chips }) => `<li class="${this.wonGame(view, seat) ? 'winner' : ''} ${seat === you ? 'mine' : ''}">
             <b class="r-rank">${view.ranking.length > 1 ? `${rank}位` : ''}</b>
             <span class="r-name">${escapeHtml(view.players[seat].name)}</span>
-            <span class="r-how">${chips}<small class="${chips >= START_CHIPS ? 'plus' : 'minus'}">${signed(chips - START_CHIPS)}</small></span></li>`).join('') + extra;
+            ${lastHtml(seat)}<span class="r-how">${chips}<small class="${chips >= START_CHIPS ? 'plus' : 'minus'}">${signed(chips - START_CHIPS)}</small></span></li>`).join('') + extra;
         $('#result').showModal();
     }
 
