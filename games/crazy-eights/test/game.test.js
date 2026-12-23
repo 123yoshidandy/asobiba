@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import Game, { DECK, MIN_PLAYERS, MAX_PLAYERS, normalizeRounds, pointsOf, handPoints, isPlayable, sortHand } from '../public/js/game.js';
-import { createGameView } from '../public/js/game-view.js';
+import { createGameView, playableHint, drawnPasses } from '../public/js/game-view.js';
 import { runCpuStep, cpuActors } from '../public/js/cpu-player.js';
 import { players, makeGame, setup, play, draw, pass, snapshot } from './helpers.js';
 
@@ -384,5 +384,20 @@ describe('記録からの再現', () => {
             expect(game.isOver(), `シード ${seed}`).toBe(true);
             expect(game.winners.length).toBeGreaterThan(0);
         }
+    });
+});
+
+describe('画面の知らせ', () => {
+    it('出せない札を押したときは、場のスートと数字を言う', () => {
+        expect(playableHint('7H', 'H')).toBe('出せるのは、ハートか7か8です');
+        expect(playableHint('TS', 'S')).toBe('出せるのは、スペードか10か8です');
+        expect(playableHint('8C', 'D')).toBe('出せるのは、ダイヤか8です');
+    });
+
+    it('引いても出せる札がないときだけ、番が移る知らせを出す', () => {
+        const drawn = (hand) => ({ type: 'draw', hand, state: { top: '7H', suit: 'H' } });
+        expect(drawnPasses(drawn(['2S', '3C']))).toBe(true);
+        expect(drawnPasses(drawn(['2S', '7C']))).toBe(false);
+        expect(drawnPasses(drawn(['2S', '8C']))).toBe(false);
     });
 });
