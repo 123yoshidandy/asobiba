@@ -18,6 +18,7 @@ import { renderHelpPictures } from './help-pictures.js';
 import { captureAnchors, playEvents, resetTicker } from './animator.js';
 import * as Motion from './motion/motion.js';
 import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
+import { cpuLevelSetting } from './cpu-levels.js';
 
 const SETTINGS_KEY = 'gizmos.settings';
 const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
@@ -83,7 +84,7 @@ export default class UI {
             cpuStepDelayMs: 800,
             minPlayers: MIN_PLAYERS,
             maxPlayers: MAX_PLAYERS,
-            settings: [],
+            settings: [cpuLevelSetting()],
             onStart: (controller) => this.beginGame(controller),
             onUpdate: () => this.render(),
             onError: (message) => {

@@ -21,6 +21,7 @@ import * as Motion from './motion/motion.js';
 import { snapshot, animateDiff, flyIn } from './anim.js';
 import { MIN_PLAYERS, MAX_PLAYERS } from './game.js';
 import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
+import { cpuLevelSetting } from './cpu-levels.js';
 
 const GAME = 'concordia';
 const SETTINGS_KEY = 'concordia.settings';
@@ -84,7 +85,7 @@ export default class UI {
             cpuStepDelayMs: CPU_STEP_DELAY_MS,
             minPlayers: MIN_PLAYERS,
             maxPlayers: MAX_PLAYERS,
-            settings: [],
+            settings: [cpuLevelSetting()],
             onStart: (controller) => this.begin(controller),
             onUpdate: () => this.refresh(),
             onError: (message) => {

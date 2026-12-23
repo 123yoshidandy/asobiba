@@ -42,8 +42,8 @@ describe('オンライン対戦のゲームの定義', () => {
 
     it('ロビーの設定はない（どんな値を送っても空のまま）。記録から同じ状態を再現できる', () => {
         const { settings } = definition;
-        expect(settings.defaults()).toEqual({});
-        expect(settings.validate({ rule: 'all' }, {})).toEqual({});
+        expect(settings.defaults()).toEqual({ level: 'normal' });
+        expect(settings.validate({ rule: 'all' }, {})).toEqual({ level: 'normal' });
         const game = create({});
         const saved = JSON.parse(JSON.stringify(definition.persist(game)));
         expect(snapshot(definition.restore(saved))).toBe(snapshot(game));

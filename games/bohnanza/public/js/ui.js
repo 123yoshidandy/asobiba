@@ -15,6 +15,7 @@ import { getServerUrl } from './online-config.js';
 import * as Motion from './motion/motion.js';
 import { measure, animate, dealHand } from './animator.js';
 import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
+import { cpuLevelSetting } from './cpu-levels.js';
 
 const GAME = 'bohnanza';
 const SETTINGS_KEY = 'bohnanza.settings';
@@ -61,7 +62,7 @@ export default class UI {
             cpuStepDelayMs: 500,
             minPlayers: MIN_PLAYERS,
             maxPlayers: MAX_PLAYERS,
-            settings: [],
+            settings: [cpuLevelSetting()],
             onStart: (controller) => this.begin(controller),
             onUpdate: () => this.render(),
             onError: (message) => {

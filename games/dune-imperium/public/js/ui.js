@@ -19,6 +19,7 @@ import { getServerUrl } from './online-config.js';
 import { helpHtml, titleArtHtml } from './help.js';
 import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
 import { createSeed } from './random.js';
+import { cpuLevelSetting } from './cpu-levels.js';
 
 // 自分の操作の効果音
 const GAME = 'dune-imperium';
@@ -160,7 +161,7 @@ export default class UI {
             cpuStepDelayMs: 650,
             minPlayers: MIN_PLAYERS,
             maxPlayers: MAX_PLAYERS,
-            settings: [],
+            settings: [cpuLevelSetting()],
             onStart: (controller) => this.beginGame(controller),
             onUpdate: () => this.render(),
             onError: (message) => {

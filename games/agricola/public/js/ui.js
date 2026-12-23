@@ -23,6 +23,7 @@ import * as Motion from './motion/motion.js';
 import { snapshot, animateDiff, flyIn } from './anim.js';
 import { MAX_PLAYERS } from './game.js';
 import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
+import { cpuLevelSetting } from './cpu-levels.js';
 
 const GAME = 'agricola';
 const SETTINGS_KEY = 'agricola.settings';
@@ -85,7 +86,7 @@ export default class UI {
             cpuStepDelayMs: 650,
             minPlayers: 2,
             maxPlayers: MAX_PLAYERS,
-            settings: [],
+            settings: [cpuLevelSetting()],
             onStart: (controller) => this.begin(controller),
             onUpdate: () => {
                 this.hintSpace = null;

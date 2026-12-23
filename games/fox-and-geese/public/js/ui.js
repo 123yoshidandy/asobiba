@@ -17,6 +17,7 @@ import { getServerUrl, GAME } from './online-config.js';
 import { recordResult, currentUser } from './netplay/user-stats.js';
 import * as Motion from './motion/motion.js';
 import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
+import { cpuLevelSetting } from './cpu-levels.js';
 
 const SETTINGS_KEY = 'fox-and-geese.settings';
 const RESULT_DELAY_MS = 1300;
@@ -72,7 +73,8 @@ export default class UI {
             maxPlayers: 2,
             settings: [
                 { key: 'variant', label: '盤', options: [{ value: 'ortho', label: '十字の盤' }, { value: 'diag', label: '斜めの線あり' }] },
-                { key: 'geese', label: 'がちょうの数', options: [{ value: '13', label: '13羽' }, { value: '15', label: '15羽' }, { value: '17', label: '17羽' }] }
+                { key: 'geese', label: 'がちょうの数', options: [{ value: '13', label: '13羽' }, { value: '15', label: '15羽' }, { value: '17', label: '17羽' }] },
+                cpuLevelSetting()
             ],
             onStart: (controller) => this.beginGame(controller),
             onUpdate: () => this.onControllerUpdate(),
