@@ -13,8 +13,12 @@ export const CELLS = 64;
 export const EMPTY = 0;
 export const BLACK = 1;
 export const WHITE = 2;
+export const HOLE = 3;            // 穴（置けない。はさむ並びもそこで切れる）
 export const colorOf = (seat, blackSeat = 0) => (seat === blackSeat ? BLACK : WHITE);
 export const other = (color) => 3 - color;
+
+// 穴の数（盤の大きさごと）
+export const HOLE_COUNT = { 6: 2, 8: 4, 10: 8 };
 
 const DIRS = [[-1, -1], [-1, 0], [-1, 1], [0, -1], [0, 1], [1, -1], [1, 0], [1, 1]];
 
@@ -76,5 +80,55 @@ export function countStones(board) {
         if (s === BLACK) black++;
         else if (s === WHITE) white++;
     });
-    return { black, white, empty: board.length - black - white };
+    return { black, white, empty: board.filter(s => s === EMPTY).length };
+}
+
+// ---- 穴あきと、最初の配置のランダム（どちらも対局のシードから決める） ----
+
+// 真ん中の 4×4 のマス
+function centerCells(size) {
+    const from = size / 2 - 2;
+    return Array.from({ length: 16 }, (_, i) => (from + Math.floor(i / 4)) * size + from + (i % 4));
+}
+
+// 4つの石が、縦・横・斜めの隣どうしでひとかたまりか
+function connected(cells, size) {
+    const near = (a, b) => Math.abs(Math.floor(a / size) - Math.floor(b / size)) <= 1 && Math.abs((a % size) - (b % size)) <= 1;
+    const reach = [cells[0]];
+    for (let i = 0; i < reach.length; i++) for (const sq of cells) if (!reach.includes(sq) && near(reach[i], sq)) reach.push(sq);
+    return reach.length === cells.length;
+}
+
+// 最初の4石（黒2・白2）を、真ん中の 4×4 に置いた盤
+// ひとかたまりで、黒にも白にも置けるマスが4つ以上ある形だけにする（離れた形や手の少ない形は、数手で打てなくなって終わりやすい）
+export function randomInitialBoard(size, random) {
+    const cells = centerCells(size);
+    for (;;) {
+        const stones = [];
+        while (stones.length < 4) {
+            const sq = cells[Math.floor(random() * cells.length)];
+            if (!stones.includes(sq)) stones.push(sq);
+        }
+        if (!connected(stones, size)) continue;
+        const board = Array(size * size).fill(EMPTY);
+        stones.forEach((sq, i) => { board[sq] = i < 2 ? BLACK : WHITE; });
+        if (legalMoves(board, BLACK).length >= 4 && legalMoves(board, WHITE).length >= 4) return board;
+    }
+}
+
+// 穴を、点対称の2つずつ開ける（真ん中の 4×4 は避ける。黒にも白にも置けるマスが残る形だけ）
+export function withHoles(board, random) {
+    const size = sizeOf(board);
+    const center = new Set(centerCells(size));
+    for (;;) {
+        const next = [...board];
+        for (let n = 0; n < HOLE_COUNT[size];) {
+            const sq = Math.floor(random() * size * size);
+            if (next[sq] !== EMPTY || center.has(sq)) continue;
+            next[sq] = HOLE;
+            next[size * size - 1 - sq] = HOLE;
+            n += 2;
+        }
+        if (legalMoves(next, BLACK).length && legalMoves(next, WHITE).length) return next;
+    }
 }
