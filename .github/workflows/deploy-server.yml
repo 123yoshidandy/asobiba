@@ -45,6 +45,14 @@ on:
       - '!games/*/public/js/pwa.mjs'
       - '!games/*/public/js/sw-core.js'
       - '!games/*/public/js/safe-storage.js'
+      - '!games/*/public/js/asobiba-logo.svg'
+      - '!games/*/public/js/records.js'
+      - '!games/*/public/js/result-hook.js'
+      # public/js の直下の stages.js だけ（puzzles/ の下の stages.js はサーバーが読むので、除外しない）
+      - '!games/*/public/js/stages.js'
+      - '!games/*/public/js/clock-ui.js'
+      - '!games/*/public/js/solo-race/solo-race-screen.js'
+      - '!games/*/public/js/board-svg.js'
   workflow_dispatch:
 
 # ワークフロー全体は最小にする。id-token: write は、AWS に認証する deploy のジョブだけに付ける（依存を入れる build のジョブには付けない）
