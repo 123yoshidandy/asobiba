@@ -87,6 +87,7 @@ export default {
         return game.winners.length > 0 ? { winners: game.winners } : { draw: true };
     },
 
+    leaveEffect: 'stop', // 画面の確認・通知の文に使う：CPU は引き継がず、残った人だけで続ける
     // 対戦中に抜けた人は待たない（切断は戻ってくるかもしれないので待つ）
     // 抜けたことを全員の表示に出すため、公開しなくてもビューを送る
     onPlayerGone(ctx, { seat, reason }) {
