@@ -9,7 +9,7 @@
 
 import Game, { MIN_PLAYERS, MAX_PLAYERS, COMMAND_FIELDS } from '../../public/js/game.js';
 import { createGameView } from '../../public/js/game-view.js';
-import { runCpuStep, isCpuTurn } from '../../public/js/cpu-player.js';
+import { runCpuStep, isCpuTurn, floodHold } from '../../public/js/cpu-player.js';
 import { LEVELS, RISES } from '../../public/js/data.js';
 import { cpuTakesOver } from 'netplay-kit/server/cpu-takes-over.js';
 
@@ -36,8 +36,9 @@ export default {
     persist: (game) => game.persist(),
     restore: (saved) => Game.replay(saved.players, saved.options, saved.commands),
 
-    view: (game, seat, { since } = {}) => createGameView(game, seat, { since: since ?? 0 }),
-    spectatorView: (game, { since } = {}) => createGameView(game, null, { since: since ?? 0 }),
+    // hold：CPU の浸水の前で、人の「使う／進める」を待っている（盤から毎回決まるので、つなぎ直しても同じになる）
+    view: (game, seat, { since } = {}) => ({ ...createGameView(game, seat, { since: since ?? 0 }), hold: floodHold(game) }),
+    spectatorView: (game, { since } = {}) => ({ ...createGameView(game, null, { since: since ?? 0 }), hold: floodHold(game) }),
     mark: (game) => game.logTotal,
     joinMark: (game) => Math.max(0, game.logTotal - 60),
 
@@ -59,7 +60,8 @@ export default {
 
     // CPU の席の番（または CPU が使いたい特別なカード）があれば進める
     cpu: {
-        needsStep: (game) => isCpuTurn(game),
+        // 席を抜けた人は CPU になるので、待つ相手がいなくなれば止まらない
+        needsStep: (game) => isCpuTurn(game) && !floodHold(game),
         step: (game) => runCpuStep(game),
         progress: (game) => game.commands.length
     },

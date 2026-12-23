@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import Game, { DRY, FLOODED, SUNK } from '../public/js/game.js';
 import { createGameView } from '../public/js/game-view.js';
-import { runCpuStep } from '../public/js/cpu-player.js';
+import { runCpuStep, floodHold, suggest } from '../public/js/cpu-player.js';
 import { TILES, FOOLS, TREASURE_DECK, LEVELS, FLOOD_RATES } from '../public/js/data.js';
 import { makeGame, fixLayout, dryAll, place, setHand, snapshot, T } from './helpers.js';
 
@@ -449,5 +449,42 @@ describe('ビュー', () => {
         expect(view.treasureDeckCount).toBe(game.treasureDeck.length);
         expect(view.floodDeckCount).toBe(18);
         expect(view.players[0].hand).toEqual(game.players[0].hand);
+    });
+});
+
+describe('CPU の浸水の前で待つ', () => {
+    // 席1の CPU の浸水。席0の人は土のうを持っている
+    const setup = () => {
+        const game = makeGame(2);
+        game.players[1].isCPU = true;
+        game.current = 1;
+        game.phase = 'flood';
+        game.floodLeft = 1;
+        game.players[1].hand = [];
+        setHand(game, 0, ['sand']);
+        dryAll(game);
+        game.tiles[FOOLS] = FLOODED;
+        return game;
+    };
+
+    it('発着場が浸水していれば待ち、「進める」で解ける（手番ごとに1回）', () => {
+        const game = setup();
+        expect(floodHold(game)).toBe(true);
+        expect(suggest(game, 0)).toBeTruthy();
+        expect(game.applyCommand(0, { type: 'proceed' })).toBe(true);
+        expect(floodHold(game)).toBe(false);
+        expect(game.applyCommand(0, { type: 'proceed' })).toBe(false);
+    });
+
+    it('人が席を抜ける・札がなくなる・終局したら、待たない', () => {
+        const left = setup();
+        left.players[0].isCPU = true;
+        expect(floodHold(left)).toBe(false);
+        const empty = setup();
+        setHand(empty, 0, []);
+        expect(floodHold(empty)).toBe(false);
+        const over = setup();
+        over.phase = 'end';
+        expect(floodHold(over)).toBe(false);
     });
 });

@@ -41,7 +41,7 @@ export const pawnHtml = (role, cls = '') => `<span class="pawn ${cls}" style="--
 const CORNERS = { 0: 0, [GRID - 1]: 1, [GRID * (GRID - 1)]: 2, [GRID * GRID - 1]: 3 };
 
 // opts: { targets: Set（光らせる場所）, chosen: Set（選んだ場所）, current（手番の人）, flash: Set（今めくられた場所） }
-export function islandHtml(v, { targets = new Set(), chosen = new Set(), flash = new Set() } = {}) {
+export function islandHtml(v, { targets = new Set(), chosen = new Set(), flash = new Set(), marks = new Set() } = {}) {
     const tileAt = Array(GRID * GRID).fill(null);
     v.cellOf.forEach((cell, tile) => { tileAt[cell] = tile; });
     const cells = [];
@@ -58,13 +58,13 @@ export function islandHtml(v, { targets = new Set(), chosen = new Set(), flash =
         const t = TILES[tile];
         const state = ['dry', 'flooded', 'sunk'][v.tiles[tile]];
         if (state === 'sunk') {
-            cells.push(`<div class="tile sunk" style="${pos}" data-tile="${tile}"></div>`);
+            cells.push(`<div class="tile sunk${marks.has(tile) ? ' news-mark' : ''}" style="${pos}" data-tile="${tile}"></div>`);
             continue;
         }
         const pawns = v.players.filter(p => p.tile === tile)
             .map(p => pawnHtml(p.role, p.id === v.current ? 'cur' : '')).join('');
         const mark = t.treasure !== null ? treasureIcon(t.treasure, v.captured[t.treasure] ? 'done' : '') : tile === FOOLS ? heliIcon : '';
-        const cls = ['tile', state, targets.has(tile) ? 'target' : '', chosen.has(tile) ? 'chosen' : '', flash.has(tile) ? 'flash' : '',
+        const cls = ['tile', state, targets.has(tile) ? 'target' : '', chosen.has(tile) ? 'chosen' : '', flash.has(tile) ? 'flash' : '', marks.has(tile) ? 'news-mark' : '',
             t.treasure !== null ? 'temple' : '', tile === FOOLS ? 'fools' : ''].join(' ');
         cells.push(`<button type="button" class="${cls}" style="${pos}" data-tile="${tile}" aria-label="${escapeHtml(t.name)}${state === 'flooded' ? '（浸水）' : ''}">`
             + `${mark}<span class="tname">${escapeHtml(t.name)}</span><span class="pawns">${pawns}</span></button>`);

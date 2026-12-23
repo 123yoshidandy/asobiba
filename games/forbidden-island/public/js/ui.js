@@ -5,8 +5,8 @@
  */
 
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame, CPU_STEP_DELAY_MS } from './game-controller.js';
-import { MIN_PLAYERS, MAX_PLAYERS, END_REASONS, FLOODED } from './game.js';
-import { TILES, TREASURES, TREASURE_KEYS, ROLE, LEVELS, RISES, SPECIALS, MAX_WATER, FLOOD_RATES, HAND_LIMIT, FOOLS, isTreasureCard, cardName } from './data.js';
+import { MIN_PLAYERS, MAX_PLAYERS, END_REASONS, FLOODED, ACTION_TYPES } from './game.js';
+import { TILES, TEMPLES, TREASURES, TREASURE_KEYS, ROLE, LEVELS, RISES, SPECIALS, MAX_WATER, FLOOD_RATES, HAND_LIMIT, FOOLS, isTreasureCard, cardName } from './data.js';
 import { islandHtml, titleArtHtml, treasureIcon, pawnHtml, viewGame } from './board.js';
 import { HELP_HTML } from './help.js';
 import { music } from './music.js';
@@ -39,8 +39,10 @@ function onlineAdapter(net) {
 // 自分の操作の音（コマンドの種類ごと）
 const COMMAND_SOUND = {
     move: 'place', fly: 'place', navigate: 'place', swim: 'place', heli: 'place', shore: 'place', sand: 'place',
-    give: 'pay', discard: 'pay', capture: 'gain', draw: 'draw', flood: 'draw', pass: 'select'
+    give: 'pay', discard: 'pay', capture: 'gain', draw: 'draw', flood: 'draw', pass: 'select', proceed: 'select'
 };
+const SWITCH_GUARD_MS = 450; // ボタンやシートが出た直後の click は無視する（二度押し）
+const IMPORTANT_LOG = /沈んだ|水位上昇|手に入れた|逃げ/;
 const STEP_DELAY_MS = 900;   // 「引く」「浸水」を自動で進めるまでの間
 
 const SETTINGS_KEY = 'forbidden-island.settings';
@@ -96,6 +98,9 @@ export default class UI {
         this.resultShown = false;
         this.newsFrom = 0;
         this.flash = new Set();
+        this.marks = new Set();   // 自分の前の行動のあとに、浸水した・沈んだ場所
+        this.kept = [];           // 次の自分の番まで残す知らせ
+        this.guardUntil = 0;
         ['home', 'open-help-game', 'open-log', 'undo'].forEach(id => {
             $(id).innerHTML = ICONS[{ home: 'home', 'open-help-game': 'help', 'open-log': 'log', undo: 'undo' }[id]];
         });
@@ -201,6 +206,7 @@ export default class UI {
         let controller;
         try {
             controller = new LocalGameController(setup, {
+                busy: () => !$('overlay').hidden || !!this.pick,
                 onUpdate: () => this.update(),
                 onError: (message) => {
                     music.play('error');
@@ -225,6 +231,10 @@ export default class UI {
         this.resultTimer = null;
         this.resultShown = false;
         this.newsFrom = 0;
+        this.marks = new Set();
+        this.kept = [];
+        this.guardKey = '';
+        this.discardKey = '';
         this.hint = null;
         this.closeSheet();
         this.setPick(null);
@@ -269,7 +279,15 @@ export default class UI {
             const button = event.target.closest('[data-act]');
             if (button && !button.disabled) this.doAct(button.dataset.act);
         });
-        $('step-btn').addEventListener('click', () => this.sendStep());
+        $('step-btn').addEventListener('click', event => {
+            if (!this.guarded(event)) this.sendStep();
+        });
+        $('hold-go').addEventListener('click', event => {
+            if (!this.guarded(event)) this.send(this.view.you, { type: 'proceed' });
+        });
+        $('hold-use').addEventListener('click', event => {
+            if (!this.guarded(event)) this.openHold();
+        });
         $('end-result').addEventListener('click', () => this.openResult());
         $('end-again').addEventListener('click', () => (this.controller?.isOnline ? this.online.rematch() : this.start())); // 結果のシートの「もう一度」と同じ
         $('overlay').addEventListener('click', event => {
@@ -277,11 +295,30 @@ export default class UI {
         });
         $('sheet').addEventListener('click', event => {
             const item = event.target.closest('[data-i]');
+            if (this.sheetKind === 'discard' && this.guarded(event)) return;
             if (item && !item.disabled && this.sheetHandlers) this.sheetHandlers[Number(item.dataset.i)]?.();
         });
     }
 
+    // 切り替わった直後の、指やマウスの click か（キーボードは通す）
+    guarded(event) {
+        return event.detail > 0 && performance.now() < this.guardUntil;
+    }
+
+    // 土のう・ヘリのどちらを使うか（両方あれば選ぶ）
+    openHold() {
+        const seat = this.view.you;
+        const cards = [...new Set(this.view.players[seat].hand.filter(c => !isTreasureCard(c)))];
+        if (cards.length === 1) return this.useSpecial(seat, cards[0]);
+        this.openSheet({ title: '使うカード', items: cards.map(card => ({ label: `${cardHtml(card)} ${cardName(card)}`, html: true, run: () => this.useSpecial(seat, card) })), close: 'やめる' });
+    }
+
     send(seat, command) {
+        // 自分の行動をしたら、前の行動のあとの印と知らせを消す
+        if (ACTION_TYPES.includes(command.type) || command.type === 'pass') {
+            this.marks.clear();
+            this.kept = [];
+        }
         this.sending = true;
         const ok = this.controller?.send(seat, command) ?? false;
         this.sending = false;
@@ -307,6 +344,10 @@ export default class UI {
         this.view = v;
         if (this.pick && !this.pickStillValid(v, prev)) this.setPick(null);
         this.flash = new Set(prev && prev.logTotal !== v.logTotal ? v.flooded : []);
+        v.tiles.forEach((state, tile) => {
+            if (!state) this.marks.delete(tile);
+            else if (prev && prev.tiles[tile] !== state) this.marks.add(tile);
+        });
         this.render();
         // 浸水の光（.flash .8s）が終わるまで、次の手（CPU・自動で進める手）を待たせる
         if (this.flash.size) Motion.hold(800);
@@ -340,7 +381,8 @@ export default class UI {
         this.cancelStep?.();
         this.cancelStep = null;
         const v = this.view;
-        if (!v || v.result || !['draw', 'flood'].includes(v.phase) || !this.can(v.current)) return;
+        // 「引く」は押して進める（使い切った直後は、まだ待ったができる）
+        if (!v || v.result || v.phase !== 'flood' || !this.can(v.current)) return;
         if (this.controller.mode === 'team' && v.players[v.current].isCPU) return;
         this.cancelStep = Motion.afterIdle(() => {
             this.cancelStep = null;
@@ -388,7 +430,7 @@ export default class UI {
         const targets = this.pick ? this.pick.targets : this.isMyActions() ? new Set(g.moveTargets(v.current)) : new Set();
         const islandEl = $('island');
         const beforePawns = Motion.captureRects(islandEl, '.pawn', 'pawn');
-        islandEl.innerHTML = islandHtml(v, { targets, chosen: this.pick?.chosen ?? new Set(), flash: this.flash });
+        islandEl.innerHTML = islandHtml(v, { targets, chosen: this.pick?.chosen ?? new Set(), flash: this.flash, marks: this.marks });
         Motion.flipFrom(beforePawns, islandEl, '.pawn', 'pawn', { duration: 320, enter: 'pop' });
         islandEl.classList.toggle('picking', !!this.pick);
         // 仲間（手札は全員に見える）
@@ -411,6 +453,8 @@ export default class UI {
         const role = `${pawnHtml(p.role)}<b>${ROLE[p.role].name}</b>`;
         if (v.result) return `<span class="phase">${v.result.won ? '脱出成功' : '島に沈んだ'}</span>`;
         if (this.pick) return `<span class="phase">${escapeHtml(this.pick.text)}</span>`;
+        if (v.hold) return '<span class="phase">浸水の前に、土のう・ヘリを使えます</span>';
+        if (viewGame(v).canLiftoff() && v.players.some(q => q.hand.includes('heli'))) return '<span class="phase">ヘリの札を押して脱出</span>';
         switch (v.phase) {
             case 'actions': return `${role}<span class="pips">${[0, 1, 2].map(i => `<i class="${i < v.actionsLeft ? 'on' : ''}"></i>`).join('')}</span><span class="sub">${this.can(v.current) ? '光る場所へ移動、または下の操作' : 'の番'}</span>`;
             case 'draw': return `${role}<span class="phase">宝のカードを引く</span>`;
@@ -424,20 +468,36 @@ export default class UI {
     // 新しい出来事を、島の上に数秒だけ出す（最後の3行）
     showNews(v) {
         const fresh = v.logs.filter(l => l.n > this.newsFrom);
-        if (!fresh.length) return;
+        const mine = this.isMyActions();
+        const back = mine && !this.wasMine;
+        this.wasMine = mine;
+        if (!fresh.length && !(back && this.kept.length)) return;
         this.newsFrom = v.logTotal;
+        // 沈んだ・水位上昇・宝は、次の自分の番まで残す
+        this.kept = [...this.kept, ...fresh.filter(l => IMPORTANT_LOG.test(l.text))].slice(-3);
+        const lines = this.kept.length ? this.kept : fresh.slice(-3);
         const el = $('news');
-        el.innerHTML = fresh.slice(-3).map(l => `<div class="${l.head ? 'head' : ''}">${escapeHtml(l.text)}</div>`).join('');
+        el.innerHTML = lines.map(l => `<div class="${l.head ? 'head' : ''}">${escapeHtml(l.text)}</div>`).join('');
         el.classList.add('show');
         clearTimeout(this.newsTimer);
-        this.newsTimer = setTimeout(() => el.classList.remove('show'), 3000);
+        // 自分の番になったら、少し出してから消す
+        if (mine || !this.kept.length || v.result) {
+            this.newsTimer = setTimeout(() => el.classList.remove('show'), mine && this.kept.length ? 5000 : 3000);
+            if (mine) this.kept = [];
+        }
     }
 
     renderActions(v, g) {
         const mine = this.isMyActions() && !this.pick;
         const step = ['draw', 'flood'].includes(v.phase) && this.can(v.current) && !v.result
             && !(this.controller.mode === 'team' && v.players[v.current].isCPU);
-        $('actions').hidden = step || !!v.result;
+        const hold = !!v.hold && !v.result && this.can(v.you);
+        $('hold-bar').hidden = !hold;
+        if (hold) $('hold-use').hidden = !v.players[v.you].hand.some(c => !isTreasureCard(c));
+        const guardKey = step ? `${v.turnNo}:${v.phase}` : hold ? `${v.turnNo}:hold` : '';
+        if (guardKey && guardKey !== this.guardKey) this.guardUntil = performance.now() + SWITCH_GUARD_MS;
+        this.guardKey = guardKey;
+        $('actions').hidden = step || hold || !!v.result;
         // 終局のあと：結果を閉じたあとも開き直せるように、「結果」と「もう一度」を出す
         $('end-bar').hidden = !v.result;
         $('end-again').hidden = Boolean(this.controller?.lobby?.spectator);
@@ -452,7 +512,10 @@ export default class UI {
             pass: true
         } : {};
         $('actions').querySelectorAll('[data-act]').forEach(b => {
-            b.disabled = !opts[b.dataset.act];
+            // 自分の番は、押せないボタンも押して理由を見られる
+            const off = !opts[b.dataset.act];
+            b.disabled = off && !(mine && b.dataset.act !== 'pass');
+            b.classList.toggle('off', off);
             b.classList.toggle('ready', b.dataset.act === 'capture' && !!opts.capture);
         });
         const local = !this.controller.isOnline;
@@ -490,15 +553,31 @@ export default class UI {
             this.send(v.current, { type: 'move', to: tile });
             return;
         }
-        this.showTileInfo(tile);
+        this.showTileInfo(tile, this.isMyActions() && v.players[v.current].tile !== tile);
     }
 
-    showTileInfo(tile) {
+    // 押せないアクションの理由
+    blockReason(act) {
+        const v = this.view;
+        const g = viewGame(v);
+        const me = v.players[v.current];
+        if (act === 'shore') return '届く所に浸水している場所がありません';
+        if (act === 'give') return me.hand.some(isTreasureCard) ? '同じ場所に仲間がいません' : '渡せる宝のカードがありません';
+        if (act === 'capture') {
+            const k = TILES[me.tile].treasure;
+            if (k === null) return '宝の神殿にいません';
+            if (g.captured[k]) return 'その宝は手に入れています';
+            return `${TREASURES[k].name}のカードがあと${4 - me.hand.filter(c => c === TREASURE_KEYS[k]).length}枚`;
+        }
+        return me.role === 'pilot' ? 'この番はもう飛びました' : 'ボタンで使う特技は、パイロットと航海士だけです';
+    }
+
+    showTileInfo(tile, unreachable = false) {
         const v = this.view;
         const t = TILES[tile];
         const state = ['', '（浸水）', '（沈んだ）'][v.tiles[tile]];
         const extra = t.treasure !== null ? `・${TREASURES[t.treasure].name}の神殿` : tile === FOOLS ? '・脱出の発着場' : '';
-        this.toast(`${t.name}${state}${extra}`);
+        this.toast(`${t.name}${state}${extra}${unreachable ? '：ここへは移動できません' : ''}`);
     }
 
     // ---- アクション ----
@@ -507,6 +586,7 @@ export default class UI {
         const v = this.view;
         const g = viewGame(v);
         const me = v.players[v.current];
+        if ($('actions').querySelector(`[data-act="${act}"]`).classList.contains('off')) return this.toast(this.blockReason(act));
         music.play('select');
         switch (act) {
             case 'shore': return this.startShore();
@@ -655,6 +735,9 @@ export default class UI {
         p.hand.filter(c => !isTreasureCard(c)).filter((c, i, a) => a.indexOf(c) === i).forEach(card => items.push({
             label: `${cardHtml(card)} ${cardName(card)}を使う`, html: true, run: () => this.useSpecial(seat, card)
         }));
+        const key = `${seat}:${p.hand.join()}`;
+        if (this.sheetKind !== 'discard' || key !== this.discardKey) this.guardUntil = performance.now() + SWITCH_GUARD_MS;
+        this.discardKey = key;
         this.openSheet({ kind: 'discard', title: `${ROLE[p.role].name}：手札が${p.hand.length}枚`, html: `<p class="sheet-text">${HAND_LIMIT}枚になるまで捨てる（特別なカードは使ってもよい）</p>`, items });
     }
 
@@ -745,7 +828,7 @@ export default class UI {
         this.openSheet({
             kind: 'result',
             title: v.result.won ? '脱出成功' : '島に沈んだ',
-            html: `<p class="sheet-text">${END_REASONS[v.result.reason]}</p><div class="result-treasures">${got}</div>`
+            html: `<p class="sheet-text">${END_REASONS[v.result.reason]}</p>${this.resultDetail(v)}<div class="result-treasures">${got}</div>`
                 + `<p class="sheet-sub">${LEVELS[v.level].name}${v.rise ? `（水位アップ+${v.rise}）` : ''}・${v.players.length}人・${v.turnNo}手番目・水位${v.water}</p>`,
             items: [
                 // オンラインは、ロビーを出し、ホストの「もう一度」で再戦する
@@ -754,6 +837,22 @@ export default class UI {
                 { label: '盤面を見る', center: true, run: () => {} }
             ]
         });
+    }
+
+    // 負けの決め手になった場所・宝・役割
+    resultDetail(v) {
+        const sink = [...(v.events ?? [])].reverse().find(e => e.type === 'sink');
+        if (v.result.won || !sink) return '';
+        const name = (t) => TILES[t].name;
+        const k = TILES[sink.tile].treasure;
+        let text = '';
+        if (v.result.reason === 'fools') text = `決め手：${name(sink.tile)}が沈んだ`;
+        if (v.result.reason === 'temple' && k !== null) text = `決め手：${TREASURES[k].name}の神殿（${TEMPLES[k].map(name).join('・')}）`;
+        if (v.result.reason === 'drown') {
+            const stuck = [...v.logs].reverse().find(l => l.text.endsWith('は逃げられなかった'));
+            text = `決め手：${name(sink.tile)}が沈み、${stuck ? stuck.text : '駒が逃げられなかった'}`;
+        }
+        return text ? `<p class="sheet-sub">${escapeHtml(text)}</p>` : '';
     }
 
     // ---- シート ----

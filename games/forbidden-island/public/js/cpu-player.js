@@ -41,6 +41,22 @@ export function cpuSeats(game) {
     return game.players.filter(p => p.isCPU).map(p => p.id);
 }
 
+// CPU の浸水の前で、人が土のう・ヘリを使うかを決めるのを待つか
+// 大事な場所（発着場・まだの宝の神殿・沈むと逃げられない駒の足元）が浸水していて、今の浸水でめくられうるときだけ。手番ごとに1回
+export function floodHold(game) {
+    if (game.phase !== 'flood' || game.floodPassed === game.turnNo || !game.players[game.current].isCPU) return false;
+    // CPU が先に使いたいカードがあれば、使わせてから
+    if (wantedSpecial(game, cpuSeats(game))) return false;
+    const humans = game.players.filter(p => !p.isCPU);
+    const sand = humans.some(p => p.hand.includes('sand'));
+    const heli = humans.some(p => p.hand.includes('heli'));
+    if (!sand && !heli) return false;
+    // 捨て札にある場所は、山が足りていれば、この浸水ではめくられない
+    const canFlip = (t) => game.tiles[t] === FLOODED && (!game.floodDiscard.includes(t) || game.floodDeck.length < game.floodLeft);
+    if (game.players.some(p => canFlip(p.tile) && !game.swimTargets(p.id).length)) return true;
+    return sand && TILES.some(t => canFlip(t.id) && (t.id === FOOLS || (t.treasure !== null && !game.captured[t.treasure])));
+}
+
 // CPU が何かをする番か（進めるのに要る操作か、使いたい特別なカード）
 export function isCpuTurn(game) {
     if (game.isOver()) return false;
@@ -63,8 +79,10 @@ export function runCpuStep(game, seat = null) {
 
 // ヒント：その席のおすすめの手（状態は変えない）。手番でなければ null
 export function suggest(game, seat) {
-    if (game.isOver() || !game.actors().includes(seat)) return null;
-    return decide(game, [seat])?.command ?? null;
+    if (game.isOver()) return null;
+    if (game.actors().includes(seat)) return decide(game, [seat])?.command ?? null;
+    // CPU の浸水の前で待っているとき：使いたいカードがなければ「進める」
+    return floodHold(game) ? wantedSpecial(game, [seat])?.command ?? { type: 'proceed' } : null;
 }
 
 export function decide(game, seats) {
