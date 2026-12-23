@@ -180,3 +180,27 @@ describe('読み（engine）', () => {
         return boardOf([[7, 4], [7, 5], [7, 6], [7, 7]], [[2, 2], [12, 12], [3, 9]]);
     }
 });
+
+describe('ふつうの見落とし', () => {
+    // 手数（乱数のもと）だけを変えて、同じ盤で繰り返し選ぶ
+    const picks = (board, count) => Array.from({ length: count }, (_, ply) => chooseStones({ ...viewOf(board, 0), ply }, 'normal'));
+    const put = (board, sqs) => { const next = [...board]; sqs.forEach(s => { next[s] = 1; }); return next; };
+
+    it('静かな局面では、ときどき読まずに置くので、手が散らばる', () => {
+        const board = boardOf([[7, 7], [7, 8]], [[6, 7], [8, 8]]);
+        expect(new Set(picks(board, 100).map(String)).size).toBeGreaterThan(20);
+    });
+
+    it('見落とすときでも、勝てるなら勝つ', () => {
+        const board = boardOf([[7, 4], [7, 5], [7, 6], [7, 7]], [[2, 2], [12, 12], [3, 9]]);
+        const win = winningCells(board, 15, 1);
+        picks(board, 100).forEach(sqs => expect([...sqs].sort()).toEqual([...win].sort()));
+    });
+
+    it('相手の4個は、たいていふさぐが、ときどき見落とす', () => {
+        const board = boardOf([[2, 2], [12, 12], [3, 9]], [[7, 4], [7, 5], [7, 6], [7, 7]]);
+        const blocked = picks(board, 200).filter(sqs => !winningCells(put(board, sqs), 15, 2)).length;
+        expect(blocked).toBeGreaterThan(170);
+        expect(blocked).toBeLessThan(200);
+    });
+});

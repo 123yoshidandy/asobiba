@@ -4,7 +4,7 @@
  *
  * 強さ（読みは engine.js。窓の評価と、石2個の組の候補を絞った読み。深さと節の数で打ち切る。時間は使わない）
  * - やさしい：ほとんど（8割）は、石の近くの空きマスに無作為に2個。2割だけ、1手読みで指す。1手で勝てるなら勝つ
- * - ふつう：1手読み（自分の2個の置き方を、評価で比べる）に、迷いを足す。勝てるときと、相手の「勝てる窓」をふさぐことは必ず守る
+ * - ふつう：1手読み（自分の2個の置き方を、評価で比べる）に、迷いを足す。ただし、多くの手番は読まずに、石の近くに無作為に置く（相手の「勝てる窓」はふさぐが、ときどき見落とす）。勝てるときは必ず勝つ
  * - つよい：自分・相手・自分の3手を、節 2万まで読む。迷いなし
  * 最初の1個は、黒は盤の中央（やさしいは、中央のまわりの無作為）
  * スワップ（view.swap）：後手のとき、黒の最初の1個が中央に近ければ（中央から盤の幅の1/5以内）色を入れ替える。
@@ -20,7 +20,8 @@ import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
 export { CPU_LEVELS };
 export const LEVELS = {
     easy: { depth: 1, noise: 30, sensible: 0.2, root: [5, 3], inner: [3, 2] },
-    normal: { depth: 1, noise: 25, root: [8, 6], inner: [5, 4] },
+    // slip：読まずに、石の近くの2マスを無作為に置く割合（相手の勝てる窓はふさぐ）。miss：そのとき、勝てる窓を見落とす割合
+    normal: { depth: 1, noise: 25, slip: 0.7, miss: 0.07, root: [8, 6], inner: [5, 4] },
     strong: { depth: 3, noise: 0, exact: false, nodeLimit: 20000, root: [12, 8], inner: [8, 5] }
 };
 // 旧い強さの id を今の3段階に読み替える。知らない id は ふつう
@@ -69,6 +70,23 @@ function firstStone(view, level, random) {
 
 const emptyCells = (board) => board.map((v, i) => (v === 0 ? i : -1)).filter(i => i >= 0);
 
+// 見落とし：読まずに置く2マス（読んで置くときは null）。相手に勝てる窓があれば、その空きを先に埋め（ときどき見落とす）、残りは石の近くから無作為に置く
+function slipStones(view, side, opt, random) {
+    const board = [...view.board];
+    const pair = [];
+    const miss = random() < (opt.miss ?? 0);   // 相手の勝てる窓を見落とす
+    while (pair.length < 2) {
+        const threat = miss ? null : winningCells(board, view.size, 3 - side);
+        const pool = threat ?? topCells(board, view.size, side, 40);
+        if (!pool.length) return null;
+        const sq = pool[Math.floor(random() * pool.length)];
+        pair.push(sq);
+        board[sq] = side;
+    }
+    // ふさぎきれなければ、読んで置く
+    return !miss && winningCells(board, view.size, 3 - side) ? null : pair;
+}
+
 // 置く石のマスの並び（view.need 個）。なければ null
 export function chooseStones(view, level = 'normal') {
     level = normalizeLevel(level);
@@ -88,6 +106,10 @@ export function chooseStones(view, level = 'normal') {
     if (level === 'easy' && random() >= opt.sensible) {
         const pair = randomNear(view, side, 2, random);
         if (pair.length === 2) return pair;
+    }
+    if (opt.slip && random() < opt.slip) {
+        const pair = slipStones(view, side, opt, random);
+        if (pair) return pair;
     }
     const { scored } = analyze(view.board, n, side, opt);
     if (!scored.length) {
