@@ -129,7 +129,25 @@ export function autoPayment(player, card, bonuses = bonusesOf(player)) {
 
 // 色なしのカードは、ボーナスのある色のカードを持っていないと買えない
 export const hasBonusCard = (player) => player.cards.some(owned => COLORS.includes(cardColorOf(owned)));
-export const canAfford = (player, card) => (card.color !== 'wild' || hasBonusCard(player)) && autoPayment(player, card) !== null;
+// 買えない理由（買えるなら null）。画面はビューの持ち物から同じ判定で理由を出す
+export function buyBlock(card, tokens, bonuses, hasBonus) {
+    if (card.color === 'wild' && !hasBonus) return '色なしのカードは、ボーナスのカードを持っていないと買えません';
+    if (autoPayment({ tokens }, card, bonuses)) return null;
+    const need = needOf(card, bonuses);
+    const short = GEM_AND_PEARL.filter(c => need[c] > tokens[c]).map(c => [c, need[c] - tokens[c]]);
+    const total = short.reduce((s, [, n]) => s + n, 0) - tokens[GOLD];
+    return `あと${total}個足りません（不足：${short.map(([c, n]) => `${COLOR_NAMES[c]}${n}`).join('・')}${tokens[GOLD] ? `、黄金${tokens[GOLD]}個で補える` : ''}）`;
+}
+export const canAfford = (player, card) => buyBlock(card, player.tokens, bonusesOf(player), hasBonusCard(player)) === null;
+
+// 予約できない理由（できるなら null）
+export function reserveBlock(reservedCount, board) {
+    if (reservedCount >= RESERVE_LIMIT) return `予約できるのは${RESERVE_LIMIT}枚までです`;
+    return board.includes(GOLD) ? null : '盤に黄金がないので予約できません';
+}
+
+// その取り方をすると、相手が特権を得るか（同じ色3個か、パール2個）
+export const givesPrivilege = (colors) => (colors.length === 3 && colors.every(c => c === colors[0])) || colors.filter(c => c === PEARL).length >= 2;
 
 // ---- 盤の道具 ----
 
@@ -322,9 +340,7 @@ export default class Game {
         this.passStreak = 0;
         this.emit({ type: 'take', seat, cells: line, colors });
         this.log(`${player.name}が${colors.map(c => COLOR_NAMES[c]).join('・')}を取りました`);
-        const sameThree = colors.length === 3 && colors.every(c => c === colors[0]);
-        const twoPearls = colors.filter(c => c === PEARL).length >= 2;
-        if (sameThree || twoPearls) this.gainPrivilege(this.opponentOf(seat));
+        if (givesPrivilege(colors)) this.gainPrivilege(this.opponentOf(seat));
         this.afterMandatory(seat);
         return true;
     }

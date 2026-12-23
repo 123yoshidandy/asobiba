@@ -5,7 +5,7 @@
 
 import {
     CARDS, ROYALS, COLORS, GOLD, TOKEN_COLORS, LEVELS, RESERVE_LIMIT, COLOR_NAMES, ABILITY_NAMES,
-    WIN_POINTS, WIN_CROWNS, WIN_COLOR_POINTS, CELLS, asLine, isGemOrPearl, countTokens
+    WIN_POINTS, WIN_CROWNS, WIN_COLOR_POINTS, CELLS, asLine, isGemOrPearl, countTokens, buyBlock, reserveBlock, givesPrivilege
 } from './game.js';
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame, CPU_STEP_DELAY_MS } from './game-controller.js';
 import { normalizeLevel } from './cpu-player.js';
@@ -137,6 +137,7 @@ export default class UI {
         this.selection = null;
         this.discardPick = {};
         this.choiceShownFor = null;
+        this.resultShown = false;
         this.view = null;
         $('#screen-title').hidden = true;
         $('#screen-game').hidden = false;
@@ -163,7 +164,7 @@ export default class UI {
         clearTimeout(this.autoTimer);
         this.resultTimer?.();
         this.resultTimer = null;
-        ['#result', '#choice', '#player-detail'].forEach(id => { if ($(id).open) $(id).close(); });
+        ['#result', '#choice', '#player-detail', '#log'].forEach(id => { if ($(id).open) $(id).close(); });
     }
 
     // ---- 固定の部品 ----
@@ -231,6 +232,7 @@ export default class UI {
         $('#actions').addEventListener('click', (event) => {
             const button = event.target.closest('button[data-act]');
             if (!button || button.disabled) return;
+            if (button.dataset.why) return this.toast(button.dataset.why, 3000);
             this.act(button.dataset.act, button.dataset);
         });
         $('#choice-options').addEventListener('click', (event) => {
@@ -388,7 +390,9 @@ export default class UI {
 
     act(action, data) {
         const sel = this.selection;
-        if (action === 'cancel') {
+        if (action === 'result') this.showResult();
+        else if (action === 'log') this.showLog();
+        else if (action === 'cancel') {
             music.play('cancel');
             this.selection = null;
             this.discardPick = {};
@@ -498,12 +502,21 @@ export default class UI {
         if (forcedReplenish || view.canPass) {
             this.autoTimer = setTimeout(() => {
                 if (!this.myTurn()) return;
-                if (this.view.canPass) this.controller?.send({ type: 'pass' });
-                else if (this.mustReplenish()) this.controller?.send({ type: 'replenish' });
+                if (this.view.canPass) {
+                    this.controller?.send({ type: 'pass' });
+                    this.toast('できることがないので、パスしました', 3500);
+                } else if (this.mustReplenish()) {
+                    this.controller?.send({ type: 'replenish' });
+                    this.toast('取るものがないので、盤を補充しました（相手が特権を得ます）', 3500);
+                }
             }, AUTO_DELAY_MS);
         }
         this.showChoice(false);
-        if (view.phase === 'end' && !$('#result').open) {
+        if (view.phase !== 'end') {
+            // 再戦が始まったら、前の対局の結果を残さない
+            this.resultShown = false;
+            if ($('#result').open) $('#result').close();
+        } else if (!this.resultShown && !$('#result').open) {
             this.resultTimer?.();
             // 最後の動きが終わってから結果を出す
             this.resultTimer = Motion.afterIdle(() => {
@@ -641,7 +654,11 @@ export default class UI {
         const sel = this.selection;
         const cancel = '<button class="btn small ghost" data-act="cancel" aria-label="やめる">×</button>';
         let html;
-        if (this.myTurn('discard')) {
+        // 押せないものは薄くして、押したら理由を出す
+        const button = (act, label, why, cls) => `<button class="btn small ${cls} ${why ? 'off' : ''}" data-act="${act}" ${why ? `data-why="${escapeHtml(why)}" aria-disabled="true"` : ''}>${label}</button>`;
+        if (view.phase === 'end') {
+            html = `<span class="act-label">終わり</span><button class="btn small primary" data-act="result">結果・もう一度</button>`;
+        } else if (this.myTurn('discard')) {
             const total = Object.values(this.discardPick).reduce((s, n) => s + n, 0);
             const chips = Object.entries(this.discardPick).flatMap(([c, n]) => Array.from({ length: n }, () => `<button class="chip-btn" data-act="unpick" data-color="${c}">${tokenChip(c)}</button>`)).join('');
             html = `<span class="act-label">返す <b>${total}/${view.discardCount}</b></span><span class="act-chips">${chips}</span>
@@ -655,18 +672,19 @@ export default class UI {
             const chips = sel.cells.map(cell => tokenChip(view.board[cell])).join('');
             const privilege = sel.cells.length === 1 && me.privileges > 0 && !view.replenished
                 ? `<button class="btn small secondary" data-act="privilege">${lineIcon('privilege', 'btn-icon')}特権で</button>` : '';
+            const giving = givesPrivilege(sel.cells.map(cell => view.board[cell]));
             html = `<span class="act-chips">${chips}</span>
-                <button class="btn small primary" data-act="take">取る</button>${privilege}${cancel}`;
+                <button class="btn small primary ${giving ? 'two-line' : ''}" data-act="take">取る${giving ? '<small>相手に特権</small>' : ''}</button>${privilege}${cancel}`;
         } else if (sel?.kind === 'card') {
-            const affordable = view.affordable.includes(sel.card);
-            const canReserve = !sel.reserved && me.reserved.length < RESERVE_LIMIT && view.board.includes(GOLD);
+            const buyWhy = view.affordable.includes(sel.card) ? null
+                : buyBlock(CARDS[sel.card], me.tokens, me.bonuses, Object.values(me.bonuses).some(n => n > 0)) ?? '今は買えません';
+            const reserveWhy = reserveBlock(me.reserved.length, view.board);
             html = `<span class="act-card">${cardHtml(sel.card, { cls: 'tiny' })}</span>
-                <button class="btn small primary" data-act="buy" ${affordable ? '' : 'disabled'}>買う</button>
-                ${sel.reserved ? '' : `<button class="btn small secondary" data-act="reserve" ${canReserve ? '' : 'disabled'}>予約</button>`}${cancel}`;
+                ${button('buy', '買う', buyWhy, 'primary')}
+                ${sel.reserved ? '' : button('reserve', '予約', reserveWhy, 'secondary')}${cancel}`;
         } else if (sel?.kind === 'deck') {
-            const canReserve = me.reserved.length < RESERVE_LIMIT && view.board.includes(GOLD);
             html = `<span class="act-card">${cardBackHtml(sel.level, { cls: 'tiny' })}</span>
-                <button class="btn small secondary" data-act="reserve-deck" ${canReserve ? '' : 'disabled'}>予約</button>${cancel}`;
+                ${button('reserve-deck', '予約', reserveBlock(me.reserved.length, view.board), 'secondary')}${cancel}`;
         } else if (sel?.kind === 'gold') {
             html = `<span class="act-label">取る${tokenChip(GOLD)}を盤から選ぶ</span>${cancel}`;
         } else if (sel?.kind === 'replenish') {
@@ -674,12 +692,30 @@ export default class UI {
                 <button class="btn small primary" data-act="replenish">補充</button>${cancel}`;
         } else {
             // 何も選んでいないときは、最後の出来事を1行で控えめに出す
-            html = `<span class="act-log">${escapeHtml(view.logs.at(-1) ?? '')}</span>`;
+            html = `<button type="button" class="act-log" data-act="log" aria-label="記録を開く">${this.recentLines().map(l => `<span>${escapeHtml(l)}</span>`).join('')}</button>`;
         }
         $('#actions').innerHTML = html;
     }
 
     // ---- ダイアログ ----
+
+    // 自分が最後に手番の行動をしたあとの記録（新しい3件）。なければ最後の1件
+    recentLines() {
+        const view = this.view;
+        const name = `${this.me.name}が`;
+        let mine = -1;
+        view.logs.forEach((line, i) => {
+            if (line.startsWith(name) && /を取りました|予約し|カードを買いました|パスしました/.test(line) && !/特権を使い|能力で|王族の/.test(line)) mine = i;
+        });
+        const after = mine < 0 ? [] : view.logs.slice(mine + 1);
+        return after.length ? after.slice(-3) : view.logs.slice(-1);
+    }
+
+    showLog() {
+        $('#log-list').innerHTML = this.view.logs.map(l => `<li>${escapeHtml(l)}</li>`).join('');
+        $('#log').showModal();
+        $('#log-list').scrollTop = $('#log-list').scrollHeight;
+    }
 
     // 能力の選択のシート。force：操作の欄の「選ぶ」から開いたとき
     showChoice(force) {
@@ -787,15 +823,17 @@ export default class UI {
         $('#result-reason').textContent = REASON_TEXT[view.endReason] ?? '';
         $('#result-list').innerHTML = view.players.map(p => `<li class="${view.winners.includes(p.id) ? 'winner' : ''}">
             <span class="r-name">${escapeHtml(p.name)}</span><span class="r-pts"><b>${p.points}</b>点</span>
-            <span class="r-sub">王冠${p.crowns}・カード${p.cards.length}枚</span></li>`).join('');
-        $('#result').showModal();
+            <span class="r-sub">王冠${p.crowns}・カード${p.cards.length}枚</span>
+            <span class="r-colors">${COLORS.filter(c => p.colorPoints[c] > 0).map(c => `<span class="${p.colorPoints[c] >= WIN_COLOR_POINTS ? 'hit' : ''}">${gemIcon(c)}${p.colorPoints[c]}点</span>`).join('') || '色の点なし'}</span></li>`).join('');
+        this.resultShown = true;
+        if (!$('#result').open) $('#result').showModal();
     }
 
-    toast(message) {
+    toast(message, ms = 2000) {
         const el = $('#toast');
         el.textContent = message;
         el.classList.add('show');
         clearTimeout(this.toastTimer);
-        this.toastTimer = setTimeout(() => el.classList.remove('show'), 2000);
+        this.toastTimer = setTimeout(() => el.classList.remove('show'), ms);
     }
 }
