@@ -118,6 +118,25 @@ export function spotTaken(view, { kind, id, piece }) {
     return around.some(vertex => others(view.buildings[vertex]?.owner));
 }
 
+// ほかの人がしたことを、席ごとにためる（自分が次に操作するまで、盤面の印と相手の札に出す）
+// news: Map(席 → { vertices, edges: Set, robber: 盗賊が動いたか, acts: Map(した人 → ['road' | 'settlement' | 'city' | 'steal']) })
+export function collectNews(news, events, seats) {
+    seats.forEach(seat => {
+        const entry = news.get(seat) ?? { vertices: new Set(), edges: new Set(), robber: false, acts: new Map() };
+        const act = (player, what) => entry.acts.set(player, [...(entry.acts.get(player) ?? []), what]);
+        events.forEach(event => {
+            if (event.type === 'build' && event.player !== seat) {
+                (event.piece === 'road' ? entry.edges : entry.vertices).add(event.at);
+                act(event.player, event.piece);
+            }
+            if (event.type === 'robber' && event.player !== seat) entry.robber = true;
+            if (event.type === 'steal' && event.to !== seat) act(event.to, 'steal');
+        });
+        news.set(seat, entry);
+    });
+    return news;
+}
+
 // 画面で使いやすいよう、自分・手番の人・自分の番かどうか・自分が操作すべきことを足す
 export function hydrateGameView(view) {
     const me = view.players.find(player => player.id === view.viewerId) ?? null;

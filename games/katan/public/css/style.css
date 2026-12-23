@@ -578,6 +578,42 @@ input {
     filter: drop-shadow(0 0 4px #fff6c0) drop-shadow(0 0 2px #fff6c0);
 }
 
+/* 前に操作してから、ほかの人が置いた駒と動かした盗賊の印（動かない白い輪） */
+.news-ring {
+    fill: none;
+    stroke: #fff;
+    stroke-width: 3.5;
+    filter: drop-shadow(0 0 2px #000);
+    pointer-events: none;
+}
+
+/* 相手の札の、したことの絵。札の高さは変えない */
+.news {
+    display: inline-flex;
+    align-items: center;
+    gap: 1px;
+    flex: none;
+    height: 12px;
+}
+
+.news-icon {
+    width: 13px;
+    height: 12px;
+}
+
+.news-icon .road-outline { stroke-width: 7; }
+.news-icon .road-fill { stroke-width: 4; }
+
+.news-steal {
+    font-size: 0.6rem;
+    font-weight: 800;
+    line-height: 12px;
+    background: var(--ink);
+    color: #fff;
+    border-radius: 3px;
+    padding: 0 2px;
+}
+
 /* 選べる場所は、金色の輪をゆっくり点滅させる */
 .spot {
     cursor: pointer;
