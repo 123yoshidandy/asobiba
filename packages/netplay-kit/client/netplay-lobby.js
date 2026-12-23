@@ -32,6 +32,9 @@ const NAME_KEY = 'netplay.name';           // 名前は全ゲームで共有す�
 const REPLY_TIMEOUT_MS = 8000;             // 操作の返事がこれだけ来なければ、取りこぼしとみなして状態を取り直す
 const MAX_NAME_LENGTH = 12;
 
+// 切断した席の通知で［待つ］を押してから、出し直すまで
+const TAKEOVER_SNOOZE_MS = 60 * 1000;
+
 // 対戦中に抜けた席の扱い（lobby.leaveEffect）ごとの、退出の確認の文と、切断した席を外すボタンの文字。前の版のサーバー（項目がない）は CPU の引き継ぎ
 const LEAVE_TEXTS = {
     cpu: { note: '部屋を出ます。対戦中なら、あなたの席は CPU が引き継ぎます。', takeover: 'CPUに替える' },
@@ -396,7 +399,7 @@ export class NetplayLobby {
         this.gameList = null;       // ゲームの一覧（{ game, name }[]。読めたら覚える）
         this.gameListLoading = null;
         this.takeoverTarget = null;       // 今「CPUに替える／待つ」を出している席（{ seat, key, name }）
-        this.takeoverDismissed = new Set(); // ［待つ］で閉じた切断（席:切断の時刻）
+        this.takeoverSnoozed = new Map(); // ［待つ］で閉じた切断（席:切断の時刻）→ 通知を出し直す時刻（サーバーの時計）
         this.takeoverBusy = null;         // CPU に替えるよう頼んで、返事を待っている切断
         this.takeoverTimer = null;
         this.openedSettings = new Set();  // 開いている「複数を選ぶ」設定（ロビーが描き直されても開いたままにする）
@@ -832,7 +835,8 @@ export class NetplayLobby {
                 this.takeoverBusy = target.key;
                 this.controller?.net.takeoverSeat(target.seat);
             } else {
-                this.takeoverDismissed.add(target.key); // この切断では、もう出さない（戻ってまた切れたら出す）
+                // しばらく閉じる。切れたままなら出し直す（出なくなると、進める手段がなくなる）
+                this.takeoverSnoozed.set(target.key, this.controller.net.serverNow() + TAKEOVER_SNOOZE_MS);
             }
             this.updateTakeover();
         });
@@ -924,7 +928,7 @@ export class NetplayLobby {
     }
 
     // 対戦中に誰かの接続が切れて、猶予（lobby.disconnectGraceMs）がたったら、「CPUに替える／待つ」の通知を出す（観戦者・自分が切れているときは出さない）
-    // 切断ごとに（席と切断の時刻で）見分け、［待つ］で閉じたものは、その席がまた切れるまで出さない。猶予の終わりは端末の時計で待つ
+    // 切断ごとに（席と切断の時刻で）見分け、［待つ］で閉じたものは、TAKEOVER_SNOOZE_MS のあいだ出さない。猶予と待ちの終わりは端末の時計で待つ
     updateTakeover(lobby = this.controller?.lobby) {
         clearTimeout(this.takeoverTimer);
         const net = this.controller?.net;
@@ -935,12 +939,17 @@ export class NetplayLobby {
             ? lobby.players.filter(player => !player.isCPU && !player.left && !player.connected && Number.isFinite(player.disconnectedAt))
                 .map(player => ({ player, seat: player.seat, key: `${player.seat}:${player.disconnectedAt}` }))
             : [];
-        // 戻った・替わった・抜けた席の［待つ］の記録は捨てる
-        this.takeoverDismissed = new Set([...this.takeoverDismissed ?? []].filter(key => disconnected.some(entry => entry.key === key)));
+        // 戻った・替わった・抜けた席の［待つ］の記録は捨てる（部屋を出た・対戦が終わったときは disconnected が空なので、全部消える）
+        this.takeoverSnoozed = new Map([...this.takeoverSnoozed ?? []].filter(([key]) => disconnected.some(entry => entry.key === key)));
         let due = null;
         let wait = Infinity;
         disconnected.forEach(({ player, seat, key }) => {
-            if (this.takeoverDismissed.has(key) || key === this.takeoverBusy) return;
+            if (key === this.takeoverBusy) return;
+            const snoozed = (this.takeoverSnoozed.get(key) ?? 0) - net.serverNow();
+            if (snoozed > 0) {
+                wait = Math.min(wait, snoozed);
+                return;
+            }
             const remaining = player.disconnectedAt + grace - net.serverNow();
             if (remaining <= 0 || lobby.takeoverable?.includes(seat)) due ??= { seat, key, name: player.name };
             else wait = Math.min(wait, remaining);
