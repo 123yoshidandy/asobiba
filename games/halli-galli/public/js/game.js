@@ -204,6 +204,8 @@ export default class Game {
         this.record(player.seat, Number.isInteger(version) ? { type: 'ring', version, t } : { type: 'ring', t });
         player.rangVersion = this.tableVersion;
         if (fives.length > 0) {
+            // 画面で「どの札で5つだったか」を見せるため、取る前の表の札を控える
+            const shown = this.tops().filter(card => card !== null && fives.includes(cardFruit(card)));
             const reaction = t - Math.min(...fives.map(fruit => this.fiveSince[fruit] ?? this.changedAt));
             player.reactionSum += reaction;
             player.reactionBest = Math.min(reaction, player.reactionBest ?? reaction);
@@ -215,7 +217,7 @@ export default class Game {
             player.cards += gained;
             player.bells += 1;
             this.log(`${player.name}：ベル！ ${fives.map(fruit => FRUIT_NAMES[fruit]).join('と')}が5つ。${gained}枚をもらう`);
-            this.emit({ type: 'ring', seat: player.seat, ok: true, fruits: fives, gained, reaction, t });
+            this.emit({ type: 'ring', seat: player.seat, ok: true, fruits: fives, cards: shown, gained, reaction, t });
             this.tableChanged(t);
             this.bellVersion = this.tableVersion;
             this.lastFlipAt = t;
@@ -233,7 +235,7 @@ export default class Game {
             given += 1;
         }
         this.log(`${player.name}：まちがえてベル。ほかの人に +1 点`);
-        this.emit({ type: 'ring', seat: player.seat, ok: false, given, t });
+        this.emit({ type: 'ring', seat: player.seat, ok: false, given, totals: fruitTotals(this.tops()), t });
         return true;
     }
 

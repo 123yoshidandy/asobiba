@@ -87,6 +87,7 @@ describe('ゲームの進み方', () => {
         expect(totalCards(game)).toBe(before);
         expect(game.pauseUntil).toBe(500 + BELL_PAUSE_MS);
         expect(game.events.at(-1)).toMatchObject({ type: 'ring', seat: 1, ok: true, fruits: [0], gained: 4 });
+        expect(game.events.at(-1).cards.length).toBeGreaterThan(0);
         // 先に押した人だけがもらえる（同じ5つへの2人目は、場が変わっているので断られる）
         expect(game.applyCommand(0, { type: 'ring', version: game.tableVersion - 1, t: 510 })).toBe(false);
         expect(game.players[0].cards).toBe(0);
@@ -105,6 +106,7 @@ describe('ゲームの進み方', () => {
         expect(game.applyCommand(0, { type: 'ring', t: 300 + WRONG_LOCK_MS - 1 })).toBe(false);
         expect(snapshot(game)).toBe(before);
         expect(game.events.at(-1)).toMatchObject({ type: 'ring', seat: 0, ok: false, given: 3 });
+        expect(game.events.at(-1).totals).toHaveLength(4);
         expect(totalCards(game)).toBe(DECK_SIZE);
     });
 
