@@ -389,7 +389,7 @@ export default class UI {
         } else title = `${winner === 0 ? '下（オレンジ）' : '上（ブルー）'}の勝ち`;
         const mine = c.isOnline ? c.mySeat : 0;
         $('#result-title').textContent = title;
-        $('#result-sub').textContent = `${game.scores[0]} - ${game.scores[1]}`;
+        $('#result-sub').textContent = `${game.scores[mine]} - ${game.scores[1 - mine]}`; // 自分の点を先に
         music.play(c.isOnline || c.mode === 'cpu' ? (winner === mine ? 'win' : 'lose') : 'win');
         $('#result').showModal();
     }
