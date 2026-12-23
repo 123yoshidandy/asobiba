@@ -15,7 +15,7 @@ vi.mock('../public/js/card-animations.js', () => {
 vi.mock('../public/js/ui-view.js', () => ({ hasNightCard: () => false }));
 vi.mock('../public/js/music.js', () => ({ music: { play: () => {} } }));
 
-const { default: UIEventHandler, unplayableReason } = await import('../public/js/ui-event-handler.js');
+const { default: UIEventHandler, unplayableReason, purchaseBlockReason } = await import('../public/js/ui-event-handler.js');
 
 // 財宝はタイマーで少しずつずらして動かし始めるので、タイマーを進めてから終える
 const finishAnimations = () => {
@@ -131,5 +131,18 @@ describe('フェーズの流れの知らせ（#11）', () => {
         expect(unplayableReason({ ...view, phase: 'action' }, of(CARD_TYPES.ACTION))).toContain('アクションが残っていません');
         expect(unplayableReason({ ...view, phase: 'action' }, of(CARD_TYPES.VICTORY))).toContain('長押し');
         expect(unplayableReason({ ...view, phase: 'buy' }, of(CARD_TYPES.TREASURE))).toContain('サプライ');
+    });
+});
+
+describe('買えない理由（#293）', () => {
+    const view = { isMyTurn: true, phase: 'buy', prompt: null, supply: { silver: 10 }, costs: { silver: 3 }, me: { buys: 1, coins: 3, debt: 0, potions: 0 } };
+    const silver = { kind: 'card', id: 'silver' };
+
+    it('買えるときは null、足りないときは何が足りないかを返す', () => {
+        expect(purchaseBlockReason(view, silver)).toBeNull();
+        expect(purchaseBlockReason({ ...view, me: { ...view.me, coins: 1 } }, silver)).toBe('コインがあと2足りません');
+        expect(purchaseBlockReason({ ...view, me: { ...view.me, buys: 0 } }, silver)).toBe('購入回数がありません');
+        expect(purchaseBlockReason({ ...view, phase: 'action' }, silver)).toContain('購入へ');
+        expect(purchaseBlockReason({ ...view, isMyTurn: false }, silver)).toContain('自分の番');
     });
 });

@@ -43,7 +43,7 @@
 
     <main id="table">
         <section id="supply-section" class="panel">
-            <h2>サプライ <span class="hint">タップで購入・長押しで説明</span></h2>
+            <h2>サプライ <span class="hint">2回タップで購入・長押しで説明</span></h2>
             <div id="supply-piles">
                 <!-- サプライパイルはJavaScriptで動的に生成されます -->
             </div>
@@ -66,6 +66,8 @@
     <section id="play-area">
         <h2>場札</h2>
         <div id="played-cards"></div>
+        <!-- サプライで選んだ札の説明と「買う」。場札の帯に重ねて出す（高さは変えない） -->
+        <div id="buy-bar" class="buy-bar" hidden></div>
     </section>
 
     <!-- 手札と操作ボタンは親指の届く画面下部に固定 -->

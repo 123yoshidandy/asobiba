@@ -5,7 +5,7 @@
 
 import UIView from './ui-view.js';
 import UIModal from './ui-modal.js';
-import UIEventHandler from './ui-event-handler.js';
+import UIEventHandler, { purchaseBlockReason } from './ui-event-handler.js';
 import { ALL_CARDS, CARD_SETS, LANDSCAPES, BOONS } from './card-data.js';
 
 // ヒントを出した場面か（ログ・フェーズ・手札・残りの行動などが同じ間だけ、印を付け直す）
@@ -50,6 +50,7 @@ class UIController {
             playersInfo: document.getElementById('players-info'),
             handCards: document.getElementById('hand-cards'),
             playedCards: document.getElementById('played-cards'),
+            buyBar: document.getElementById('buy-bar'),
             deckPile: document.getElementById('deck-pile'),
             discardCards: document.getElementById('discard-cards'),
             logEntries: document.getElementById('log-entries'),
@@ -69,6 +70,12 @@ class UIController {
         this.modal = new UIModal(this);
         this.eventHandler = new UIEventHandler(this);
         
+        this.picked = null; // サプライで選んでいる札 { kind, id, turn }
+        this.elements.buyBar.addEventListener('click', (event) => {
+            if (event.target.closest('[data-buy]')) this.buyPicked();
+            else if (event.target.closest('[data-cancel]')) this.pick(null);
+        });
+
         // UIの初期設定
         this.setupUI();
     }
@@ -311,6 +318,8 @@ class UIController {
         this.shownPromptId = null;
         this.isResultShown = false;
         this.soundView = null;
+        this.picked = null;
+        this.elements.buyBar.hidden = true;
     }
     
     // ゲーム画面を更新（ゲームの状態が変わるたびに呼ばれる）
@@ -328,6 +337,7 @@ class UIController {
         this.soundView = view;
         this.view.updateGameView(view);
         this.markHint(view);
+        this.renderBuyBar(view);
         this.syncLogs(view);
         this.syncPrompt(view);
         this.syncResult(view);
@@ -453,14 +463,63 @@ class UIController {
         this.modal.showCardDetail(card);
     }
     
-    // カード購入処理
+    // サプライのカードのタップ：1回目で選び（説明と「買う」）、選んだままもう一度押すと買う
     handleCardPurchase(cardId) {
-        this.eventHandler.handleCardPurchase(cardId);
+        this.pickOrBuy('card', cardId);
+    }
+    
+    pickOrBuy(kind, id) {
+        if (this.picked?.kind === kind && this.picked.id === id) return this.buyPicked();
+        music.play('select');
+        this.pick({ kind, id });
+    }
+
+    pick(target) {
+        const view = this.currentView();
+        this.picked = target && view ? { ...target, turn: view.currentPlayerId } : null;
+        if (view) this.renderBuyBar(view);
+    }
+
+    // 選んだまま残すので、同じ札を続けて買うときは1回押すだけ
+    buyPicked() {
+        const view = this.currentView();
+        if (!view || !this.picked) return;
+        const reason = purchaseBlockReason(view, this.picked);
+        if (reason) {
+            music.play('error');
+            this.showToast(reason);
+            return;
+        }
+        if (this.picked.kind === 'card') this.eventHandler.handleCardPurchase(this.picked.id);
+        else this.eventHandler.handleLandscapePurchase(this.picked.id);
+    }
+
+    // 選んでいる札の帯。手番が替わったら消す
+    renderBuyBar(view) {
+        const bar = this.elements.buyBar;
+        if (this.picked && (view.result || this.picked.turn !== view.currentPlayerId)) this.picked = null;
+        document.querySelectorAll('#supply-piles .selected').forEach(el => el.classList.remove('selected'));
+        bar.hidden = !this.picked;
+        if (!this.picked) return;
+        const { kind, id } = this.picked;
+        document.querySelector(kind === 'card' ? `#supply-piles [data-card-id="${id}"]` : `#supply-piles [data-landscape-id="${id}"]`)?.classList.add('selected');
+        const data = kind === 'card' ? ALL_CARDS[(view.pileTops?.[id] ?? id).toUpperCase()] : LANDSCAPES[id.toUpperCase()];
+        if (!data) return;
+        const cost = kind === 'card' ? view.costs?.[id] ?? data.cost : view.landscapes.find(item => item.id === id)?.cost;
+        const reason = purchaseBlockReason(view, this.picked);
+        const description = String(data.description ?? '').replace(/<[^>]*>/g, ' ');
+        bar.innerHTML = `
+            <span class="buy-bar-text">
+                <span class="buy-bar-name">${data.name}　コスト${cost}</span>
+                <span class="buy-bar-note ${reason ? 'blocked' : ''}">${reason ?? description}</span>
+            </span>
+            <button type="button" class="buy-bar-buy" data-buy ${reason ? 'disabled' : ''}>買う</button>
+            <button type="button" class="buy-bar-close" data-cancel aria-label="やめる">×</button>`;
     }
     
     // 財源を1つ使う
     handleLandscapePurchase(landscapeId) {
-        this.eventHandler.handleLandscapePurchase(landscapeId);
+        this.pickOrBuy('landscape', landscapeId);
     }
 
     // イベントなどの説明を表示する
