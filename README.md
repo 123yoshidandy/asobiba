@@ -9,7 +9,7 @@
   - `netplay-kit` … オンライン対戦（サーバー側と、画面側の写しの元）
   - `sound` … BGM と効果音の再生エンジン（各ゲームの写しの元）と、曲の検査
   - `test-kit` … テストの道具（PWA の検査 `describePwa`・オンライン対戦の検査 `testOnline`。全ゲームのテストが使う）
-  - `motion`・`random`・`pwa`・`help-tabs`・`clock`・`cpu-level`・`storage`・`puzzle-kit`・`solo-race-kit` … 動き・シード付きの乱数・service worker・遊び方のタブ・対局時計・CPU の強さ・端末への保存・論理パズル・ひとり用ゲームのオンライン対戦の部品（[docs/architecture.md](docs/architecture.md) の「共通部品の写し」）
+  - `motion`・`random`・`pwa`・`help-tabs`・`clock`・`review-kit`・`cpu-level`・`storage`・`puzzle-kit`・`solo-race-kit` … 動き・シード付きの乱数・service worker・遊び方のタブ・対局時計・手順の見返し・CPU の強さ・端末への保存・論理パズル・ひとり用ゲームのオンライン対戦の部品（[docs/architecture.md](docs/architecture.md) の「共通部品の写し」）
 - `server/` … オンライン対戦と記録などのサーバー（AWS SAM）。全ゲームで1つ
 - `scripts/` … テストや公開、決まりと画面の検査の道具
 - `docs/` … 開発の文書。ゲームを足す・直すときに読むものは、[docs/README.md](docs/README.md) から選べます（ゲームの標準は [standards.md](docs/standards.md)）
