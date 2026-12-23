@@ -1,9 +1,9 @@
 {
-  "version": "1.0.2",
+  "version": "1.0.3",
   "dir": "public/js",
   "files": {
-    "public/js/clock.js": "6e7d46eb785416f711665840e7087f87d5f045ad0ce89ad438d98b20c4fb3f0f",
-    "public/js/clock-kit.js": "da330bea78322f88658fce8cb2020706b91cee1afe88127f12f92bdc22a2f3f1",
-    "public/js/clock-ui.js": "769843024f824bbf01b14867564ccf1564676ff7fdac5085c5f46a6be9fe239a"
+    "public/js/clock.js": "3a28e462ad3215ebc282496ced5f906a27be684a02bece1c6582d6c98403d736",
+    "public/js/clock-kit.js": "5f3ff82379a67ac0efbc00f27b2c7b79b4227b10f9659cec6ae20755dda06a84",
+    "public/js/clock-ui.js": "cbab8f82f6ba406358beeee81a1a9c919a09b13978973b7ff9ffe4b4dece5240"
   }
 }
