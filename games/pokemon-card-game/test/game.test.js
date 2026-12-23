@@ -65,7 +65,9 @@ describe('準備', () => {
                     const max = prompt.options.length - 1;
                     expect(max).toBe(game.opponentOf(prompt.player).mulligans - prompt.player.mulligans);
                     game.applyCommand(prompt.player.id, { type: 'answer', answer: [max] });
-                    expect(prompt.player.hand.length).toBe(before + max);
+                    // 引いた人が先攻なら、続けて番が始まり、番の始めの1枚も引く
+                    const turnDraw = game.phase === 'main' && game.current === prompt.player.id ? 1 : 0;
+                    expect(prompt.player.hand.length).toBe(before + max + turnDraw);
                     continue;
                 }
                 game.applyCommand(prompt.player.id, { type: 'answer', answer: prompt.type === 'choose' || prompt.min ? [0] : [] });
