@@ -1,10 +1,11 @@
 /**
  * 四角に切れ
  * 問題・状態・入力の形は logic.js の先頭。解が1つの問題だけを作る
- * ヒントは、答えにない長方形を消す手を先に出し、次に置き方が1通りしかない数字の長方形を示す
+ * ヒントは、答えにない長方形を消す手を先に出し、次に理屈で置き方が決まる長方形を、理由と一緒に示す
+ * ヒントの cells は、置く（消す）長方形のマスの番号と、理由になるマス { why: 番号 }
  */
 
-import { generate, countSolutions, candidatesOf, openCandidates, areaOf, cellsOf, containsCell, sameRect, SIZES } from './logic.js';
+import { generate, countSolutions, candidatesOf, openCandidates, deduceRect, areaOf, cellsOf, containsCell, sameRect, SIZES } from './logic.js';
 import { render } from './render.js';
 import examples from './examples.js';
 import { randomInt } from '../../random.js';
@@ -25,6 +26,22 @@ const validState = (puzzle, state) => Array.isArray(state?.rects) && state.rects
 
 const overlaps = (x, y) => x[0] <= y[2] && y[0] <= x[2] && x[1] <= y[3] && y[1] <= x[3];
 const byCorner = (x, y) => x[0] - y[0] || x[1] - y[1];
+
+// 置き方が決まった理由の文。n はその長方形の数字
+function reasonText(puzzle, found) {
+    const n = puzzle.clues[found.k][1];
+    const { reason, cell } = found;
+    if (!reason) {
+        return cell === undefined
+            ? `${n} の長方形は、ほかの数字や長方形をよけると、この置き方しかありません`
+            : `色のマスに届くのは、${n} の長方形のこの置き方だけです`;
+    }
+    if (reason.kind === 'common') return `色のマスは ${puzzle.clues[reason.clue][1]} がどう置いても通ります。よけると、${n} はここに決まります`;
+    if (reason.kind === 'only') return `色のマスに届くのは ${n} だけです。そこを通る置き方は、これに決まります`;
+    const lost = reason.empty === undefined ? '色のマスに届く長方形がなく' : `${puzzle.clues[reason.empty][1]} の置き場がなく`;
+    if (reason.kind === 'dead') return `${n} をほかの置き方にすると、${lost}なるものがあります。残るのはこれです`;
+    return `${n} を別の置き方にして先へ進めると、${lost}なります。残るのはこれです`;
+}
 
 const shikaku = {
     id: 'shikaku',
@@ -82,7 +99,7 @@ const shikaku = {
         return { solved, errors };
     },
 
-    // 次の一手：答えにない長方形があれば消す。なければ、置き方が1通りしかない数字の長方形を示す。なければ、候補のいちばん少ない数字の答えを示す
+    // 次の一手：答えにない長方形があれば消す。なければ、理屈で置き方が決まる長方形を示す。決まらなければ、候補のいちばん少ない数字の答えを示す
     hint(puzzle, state) {
         if (!validState(puzzle, state) || shikaku.check(puzzle, state).solved) return null;
         const { width: w } = puzzle;
@@ -92,19 +109,23 @@ const shikaku = {
             const cell = wrong[0] * w + wrong[1];
             return { input: { type: 'erase', cell }, cells: cellsOf(wrong, w), message: 'この長方形はちがいます。消します' };
         }
+        const show = (k, message, why = []) => {
+            const [top, left, bottom, right] = answer[k];
+            const cells = cellsOf(answer[k], w);
+            return { input: { type: 'rect', top, left, bottom, right }, cells: [...cells, ...why.filter(x => !cells.includes(x)).map(x => ({ why: x }))], message };
+        };
+        const found = deduceRect(puzzle, state.rects);
+        if (found && sameRect(found.rect, answer[found.k])) {
+            const why = found.reason?.why ?? (found.cell === undefined ? [] : [found.cell]);
+            return show(found.k, reasonText(puzzle, found), why);
+        }
         const covered = new Uint8Array(w * puzzle.height);
         state.rects.forEach(rect => cellsOf(rect, w).forEach(x => { covered[x] = 1; }));
         const candidates = candidatesOf(puzzle);
-        const show = (k, message) => {
-            const [top, left, bottom, right] = answer[k];
-            return { input: { type: 'rect', top, left, bottom, right }, cells: cellsOf(answer[k], w), message };
-        };
-        const open = answer.map((rect, k) => k).filter(k => !state.rects.some(rect => sameRect(rect, answer[k])));
-        if (!open.length) return null;
-        const choices = open.map(k => ({ k, n: openCandidates(candidates[k], covered).length }));
-        const forced = choices.find(choice => choice.n === 1);
-        if (forced) return show(forced.k, `${puzzle.clues[forced.k][1]} の長方形は、ほかの数字や長方形をよけると、この置き方しかありません`);
-        choices.sort((x, y) => x.n - y.n || x.k - y.k);
+        const choices = answer.map((rect, k) => k).filter(k => !state.rects.some(rect => sameRect(rect, answer[k])))
+            .map(k => ({ k, n: openCandidates(candidates[k], covered).length }))
+            .sort((x, y) => x.n - y.n || x.k - y.k);
+        if (!choices.length) return null;
         return show(choices[0].k, `${puzzle.clues[choices[0].k][1]} の長方形は、こうなります`);
     },
 

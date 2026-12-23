@@ -36,3 +36,21 @@ describe('四角に切れのロジック', () => {
         }
     });
 });
+
+describe('ヒントの理由', () => {
+    it('ヒントを当て続けると解け、どの手も正しく、理由のない文を出さない', () => {
+        for (const difficulty of ['easy', 'normal', 'hard']) {
+            const puzzle = generate(5, difficulty);
+            const answer = shikaku.solve(puzzle).solution;
+            let state = shikaku.initialState(puzzle);
+            for (let i = 0; i < 300 && !shikaku.check(puzzle, state).solved; i++) {
+                const hint = shikaku.hint(puzzle, state);
+                const { top, left, bottom, right } = hint.input;
+                expect(answer.rects).toContainEqual([top, left, bottom, right]);
+                expect(hint.message).not.toContain('こうなります');
+                state = shikaku.applyInput(puzzle, state, hint.input);
+            }
+            expect(shikaku.check(puzzle, state).solved).toBe(true);
+        }
+    });
+});
