@@ -17,7 +17,8 @@ import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
 export { CPU_LEVELS };
 export const LEVELS = {
     easy: { depth: 2, noise: 90 },
-    normal: { depth: 2, noise: 12 },
+    // slip：読みの点を使わず、相手にすぐ勝たれない手から無作為に指す割合
+    normal: { depth: 2, noise: 12, slip: 0.62 },
     strong: { depth: 5, maxDepth: 8, nodeLimit: 100000, noise: 0.5 }
 };
 // やさしいが、無作為ではなく読んで指す割合
@@ -74,6 +75,13 @@ function winningCommand(view) {
     return win ? commandOf(win.code) : null;
 }
 
+// 見落とし：すぐ勝てる手がなければ、ときどき読みの点を使わず、すぐには負けない手から無作為に選ぶ（外れなら null）
+function slipMove(scored, opt, random) {
+    if (!opt.slip || scored.some(s => s.score > WIN / 2) || random() >= opt.slip) return null;
+    const safe = scored.filter(s => s.score > -WIN / 2);
+    return safe.length ? safe[Math.floor(random() * safe.length)] : null;
+}
+
 export function decide(view, level = 'normal') {
     level = normalizeLevel(level);
     if (!view.step) return null;
@@ -82,6 +90,8 @@ export function decide(view, level = 'normal') {
     if (level === 'easy' && random() >= EASY_SENSIBLE) return randomCommand(view, random);
     const { scored } = think(view, level);
     if (!scored.length) return null;
+    const slipped = slipMove(scored, opt, random);
+    if (slipped) return commandOf(slipped.code);
     let best = null;
     let bestScore = -Infinity;
     scored.forEach(({ code, score }) => {
