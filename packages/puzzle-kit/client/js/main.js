@@ -8,7 +8,7 @@
 import game from './game.js';
 import { PUZZLE_TYPE, getType, DIFFICULTIES, difficultyLabel } from './puzzles/registry.js';
 import { planSet, dailyPlan, dailyKey, SET_SIZES, isDifficulty } from './puzzle-set.js';
-import { createSession, applyCommand, pushState, editBoard, replay, totalTime, puzzleTimes, solvedCount, isTimed, currentPuzzle, HINT_PENALTY_MS } from './session.js';
+import { createSession, applyCommand, pushState, editBoard, replay, totalTime, puzzleTimes, solvedCount, isTimed, currentPuzzle, HINT_PENALTY_MS, hintProgress } from './session.js';
 import { LEVEL_OPTIONS, cpuDurations, cumulative, suggest, normalizeLevel } from './cpu-player.js';
 import { solvedBy, nextIndex, totalOf, RACE_COUNTS, stateFits } from './race.js';
 import { createRandom, createSeed, hashSeed } from './random.js';
@@ -85,7 +85,7 @@ const cancelTransition = () => {
 };
 let lastPlaceSound = 0;
 let ticker = null;
-let shownHint = null;   // 今の盤面に出しているヒント（盤面が変わるまで、押し直しても数えない）
+let shownHint = null;   // 盤に光らせているヒント（示した手が入りきるまで残す。その間は、押し直しても数えない）
 
 // ヒントの光と文は、必ず一緒に消す
 function clearHint() {
@@ -679,10 +679,11 @@ function showTip(text, kind) {
 
 function placeTip() {
     const marked = [...$('board').querySelectorAll('.recommended')];
-    // 光るマスが分からない描き方（canvas）は、下の道具を隠さないように上に出す
+    // 光るマスが分からない描き方（canvas）は、下の道具を隠さないように上に出す。下に出すと盤の中の道具（数字のボタンなど）に重なるときも上に出す
+    tip.card.classList.remove('top'); // 下に出したときの場所で比べる
     const top = !marked.length || (() => {
         const card = tip.card.getBoundingClientRect();
-        return marked.some(node => {
+        return [...marked, ...$('board').querySelectorAll('button')].some(node => {
             const rect = node.getBoundingClientRect();
             return rect.bottom > card.top && rect.top < card.bottom;
         });
@@ -699,6 +700,12 @@ function playInputSound(input) {
     music.play(input.value === 0 || input.type === 'clear' ? 'cancel' : 'place');
 }
 
+// 手を入れたあと：示した手がまだ残っていれば、光は残して紙だけ閉じる。入りきったか、食い違えば、光も消す
+function keepOrClearHint(stateNow) {
+    if (shownHint && hintProgress(shownHint.before, shownHint.target, stateNow()) === 'open') return hideTip();
+    if (shownHint || !tip.card.hidden) clearHint();
+}
+
 // 盤面からの入力
 function onInput(input) {
     if (!play || decoration.solved || transition) return;
@@ -707,7 +714,7 @@ function onInput(input) {
     const result = localCommand({ type: 'input', input });
     if (!result.ok) return;
     playInputSound(input);
-    if (shownHint || !tip.card.hidden) clearHint();
+    keepOrClearHint(() => play.session.states[before]);
     if (result.events.includes('solved')) return showSolved(before, result.events.includes('finished'));
     refreshBoard();
 }
@@ -758,8 +765,8 @@ const hideOverlay = () => { $('overlay').hidden = true; };
 function onHint() {
     if (!play || decoration.solved || transition) return;
     const now = current();
-    // 盤面が変わっていなければ、数えずに同じヒントを見せる
-    if (shownHint?.state === now.state) return showTip(shownHint.text, 'hint');
+    // 光らせているヒントがあれば、数えずに同じヒントを見せる
+    if (shownHint) return showTip(shownHint.text, 'hint');
     let hint;
     if (play.kind === 'local') {
         const result = localCommand({ type: 'hint' });
@@ -774,7 +781,9 @@ function onHint() {
     music.play('notify');
     decoration = { highlight: hint.cells };
     const penalty = play.kind === 'online' || isTimed(play.session) ? `（+${HINT_PENALTY_MS / 1000}秒）` : '';
-    shownHint = { state: now.state, text: `${hint.message}${penalty}` };
+    const answerOnly = hint.answerOnly ? '（理由は示せないので、答えを示します）' : '';
+    const target = getType(now.entry.type).applyInput(now.entry.puzzle, now.state, hint.input);
+    shownHint = { before: now.state, target, text: `${hint.message}${answerOnly}${penalty}` };
     refreshBoard(); // 光らせてから、カードの位置を決める
     showTip(shownHint.text, 'hint');
     renderHeader();
@@ -1036,7 +1045,7 @@ function onlineInput(input) {
     pushState(play, play.index, next);
     store.saveResume(KEYS.online, onlineSave());
     playInputSound(input);
-    if (shownHint || !tip.card.hidden) clearHint();
+    keepOrClearHint(() => next);
     if (type.check(now.entry.puzzle, next).solved) {
         sendOnline({ type: 'submit', index: play.index, state: next });
         (play.sent ??= {})[play.index] = { at: Date.now(), tries: 1 };

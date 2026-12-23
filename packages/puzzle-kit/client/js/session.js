@@ -22,6 +22,31 @@ export const HINT_PENALTY_MS = 15000;
 
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
+// ヒントで示した手が、どこまで盤に入ったか。'done' 入りきった・'open' まだ残っている・'broken' 示した手と食い違う手が入った
+//   before はヒントを出した盤面、target は before に示した手を当てた盤面、state は今の盤面
+//   示した手が変える所だけを見る（ほかのマスに手を入れても 'open' のまま）。並びの長さが変わる所は、まとめて1つの値として比べる
+export function hintProgress(before, target, state) {
+    if (same(before, target)) return 'broken'; // 盤面を変えない手は、次の操作で消す
+    const walk = (a, b, c) => {
+        if (same(a, b)) return 'done';
+        const parts = [a, b, c];
+        const lists = parts.every(Array.isArray) && a.length === b.length && a.length === c.length;
+        const keys = !lists && parts.every(v => v !== null && typeof v === 'object' && !Array.isArray(v)) ? Object.keys(a) : null;
+        if (lists || (keys && same(keys, Object.keys(b)) && same(keys, Object.keys(c)))) {
+            let result = 'done';
+            for (const key of keys ?? a.keys()) {
+                const part = walk(a[key], b[key], c[key]);
+                if (part === 'broken') return 'broken';
+                if (part === 'open') result = 'open';
+            }
+            return result;
+        }
+        if (same(c, b)) return 'done';
+        return same(c, a) ? 'open' : 'broken';
+    };
+    return walk(before, target, state);
+}
+
 // 盤面を変える前に呼ぶ：今の盤面を待ったで戻れるようにして、やり直しの分を捨てて、次の盤面にする
 // box は { states, history, future, marks }（1人用の session と、オンラインの画面の play が同じ形で持つ）
 export function pushState(box, index, next) {

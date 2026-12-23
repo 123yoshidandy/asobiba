@@ -46,3 +46,17 @@ describe('目印', () => {
         expect(values).toEqual([null, 0, null, 0, null]);
     });
 });
+
+describe('hintProgress', () => {
+    const before = { cells: [0, 0, 0] };
+    const target = { cells: [1, 1, 0] };
+    it('示した手が入りきるまで open、ほかのマスの手は数えない', () => {
+        expect(S.hintProgress(before, target, { cells: [1, 0, 0] })).toBe('open');
+        expect(S.hintProgress(before, target, { cells: [0, 0, 2] })).toBe('open');
+        expect(S.hintProgress(before, target, { cells: [1, 1, 2] })).toBe('done');
+    });
+    it('食い違う手と、盤面を変えない手は broken', () => {
+        expect(S.hintProgress(before, target, { cells: [2, 0, 0] })).toBe('broken');
+        expect(S.hintProgress(before, before, before)).toBe('broken');
+    });
+});
