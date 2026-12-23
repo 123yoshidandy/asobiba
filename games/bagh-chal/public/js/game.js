@@ -8,6 +8,7 @@
  */
 
 import { GOAT_SIDE, TIGER_SIDE, GOAT, TIGER, GOATS_TOTAL, CAPTURE_WIN, MAX_PLY, REPEAT_LIMIT, CELLS, sideOfSeat, otherSide, startBoard, movesOf, tigerCanMove, applyMove, countOf, coordName, positionKey, hashKey } from './rules.js';
+import { withClock } from './clock-kit.js';
 
 export const PLAYERS = 2;
 const MAX_LOGS = 500;
@@ -17,7 +18,7 @@ export const COMMAND_FIELDS = { place: ['to'], move: ['from', 'to'] };
 
 const isPointNumber = (v) => Number.isInteger(v) && v >= 0 && v < CELLS;
 
-export default class Game {
+class Game {
     // players: [{ name, isCPU, cpuLevel }]（ヤギが先手。ヤギの席は options.firstSeat、既定は席0）
     constructor(players, options = {}) {
         if (players.length !== PLAYERS) throw new Error('2人で遊びます');
@@ -176,3 +177,6 @@ export default class Game {
 }
 
 export { GOAT_SIDE, TIGER_SIDE, GOAT, TIGER, otherSide };
+
+// 持ち時間（options.clock。clock-kit.js）。時間切れは、手番の側の負け
+export default withClock(Game);
