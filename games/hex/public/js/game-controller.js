@@ -147,4 +147,26 @@ class LocalGameController {
 }
 
 // 持ち時間（時間切れのタイマーと、隠れている間の一時停止）は clock-kit.js
-export default withClockController(LocalGameController);
+export default class ClockedLocalGameController extends withClockController(LocalGameController) {
+    // 遊び方を開いている間は、CPU の手と時計を止める。2人対戦でも止める（画面が隠れただけなら、2人対戦の時計は止めない）
+    pauseForHelp() {
+        this.helpOpen = true;
+        this.cancelCpu();
+        if (!this.game.clockConfig || this.pausedAt !== null || (this.game.clockSeat?.() ?? null) === null) return;
+        this.pausedAt = this.wallNow();
+        clearTimeout(this.flagTimer);
+        this.flagTimer = null;
+    }
+
+    resume() {
+        if (!this.helpOpen) super.resume();
+    }
+
+    resumeFromHelp() {
+        if (!this.helpOpen) return;
+        this.helpOpen = false;
+        this.resume();
+        this.syncClock();
+        this.scheduleCpu();
+    }
+}

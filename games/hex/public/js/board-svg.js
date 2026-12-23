@@ -66,7 +66,7 @@ const starPoints = (cx, cy, R, r) => Array.from({ length: 10 }, (_, i) => {
 //   open：押せるマス（Set）。ホバーで石の影が出る。win：つないだ石のマス（金の輪を付ける）。last：最後に置いたマス。hint：おすすめのマス
 //   put：いま置いた石（金の輪）。goal：次に置くマスなどの印（点線の輪）。anim：置いたばかりの石（ぽんと出る）
 //   width：画面の幅（px）。scale：1単位あたりの px（width のかわりに、マスの大きさをそろえたいとき）。どちらもなければ親の大きさに合わせる。className：svg の class
-export function boardSvg({ board = null, rows = [0, SIZE - 1], cols = [0, SIZE - 1], rotated = false, open = null, win = [], last = -1, hint = -1, put = [], goal = [], anim = -1, width = null, scale = 0, className = '', label = '盤' } = {}) {
+export function boardSvg({ board = null, rows = [0, SIZE - 1], cols = [0, SIZE - 1], rotated = false, open = null, win = [], last = -1, hint = -1, draft = -1, draftColor = 1, put = [], goal = [], anim = -1, width = null, scale = 0, className = '', label = '盤' } = {}) {
     const T = rotated ? ([x, y]) => [y, x] : (p) => p;
     const pad = 0.5;
     let minX = Infinity;
@@ -100,6 +100,7 @@ export function boardSvg({ board = null, rows = [0, SIZE - 1], cols = [0, SIZE -
                 const size = 1.5;
                 inner += `<g class="stone-g${anim === sq ? ' pop' : ''}" style="transform-origin:${num(tx)}px ${num(ty)}px"><use href="#d-${color === 1 ? 'red' : 'blue'}" x="${num(tx - size / 2)}" y="${num(ty - size / 2)}" width="${size}" height="${size}"/>${last === sq ? `<circle class="last" cx="${num(tx)}" cy="${num(ty)}" r="0.16"/>` : ''}</g>`;
             }
+            if (draft === sq && !color) inner += `<use class="draft-stone" href="#d-${draftColor === 1 ? 'red' : 'blue'}" x="${num(tx - 0.75)}" y="${num(ty - 0.75)}" width="1.5" height="1.5"/><circle class="goal-ring" cx="${num(tx)}" cy="${num(ty)}" r="0.82"/>`;
             if (winSet.has(sq)) inner += `<circle class="win-ring" cx="${num(tx)}" cy="${num(ty)}" r="0.86"/>`;
             if (putSet.has(sq)) inner += `<circle class="put-ring" cx="${num(tx)}" cy="${num(ty)}" r="0.86"/>`;
             if (goalSet.has(sq)) inner += `<circle class="goal-ring" cx="${num(tx)}" cy="${num(ty)}" r="0.6"/>`;
