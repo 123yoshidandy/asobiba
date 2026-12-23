@@ -6,7 +6,7 @@
 
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame, CPU_STEP_DELAY_MS } from './game-controller.js';
 import { MIN_PLAYERS, MAX_PLAYERS, normalizeLevel } from './game.js';
-import { checkPlacements, keyOf, frontier, generateMoves, HAND_SIZE } from './board.js';
+import { checkPlacements, keyOf, frontier, generateMoves, HAND_SIZE, END_BONUS } from './board.js';
 import { tileDefs, tileGroup, tileSvg } from './art.js';
 import { HELP_HTML } from './help.js';
 import { music } from './music.js';
@@ -18,6 +18,23 @@ import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
 import { cpuLevelSetting } from './cpu-levels.js';
 
 const GAME = 'qwirkle';
+
+// 自分の直前の手よりあとの、ほかの人の手（古い版のビューで出来事がなければ空）
+function movesSinceMine(v) {
+    const moves = (v.events ?? []).filter(e => e.type === 'play' || e.type === 'trade' || e.type === 'pass');
+    let i = moves.length;
+    while (i > 0 && moves[i - 1].seat !== v.you) i--;
+    return moves.slice(i);
+}
+
+// 点の内訳：できた列の枚数と、クワークルの加点（checkPlacements の結果から。1本だけでクワークルでなければ空）
+function breakdown({ lines, qwirkles, score }) {
+    if (lines.length < 2 && !qwirkles) return '';
+    const parts = lines.map(line => String(line.length));
+    const bonus = score - lines.reduce((sum, line) => sum + line.length, 0);
+    if (qwirkles) parts.push(`クワークル${bonus}`);
+    return `（${parts.join('+')}）`;
+}
 
 // 自分の操作の音：並べて決める（点を得る）・交換する（袋に戻して引き直す）・パス
 const COMMAND_SOUND = { play: 'gain', trade: 'shuffle', pass: 'select' };
@@ -146,6 +163,7 @@ export default class UI {
         this.controller?.stop();
         this.controller = null;
         this.closeSheet();
+        this.hideToast();
         $('screen-game').hidden = true;
         $('screen-title').hidden = false;
         this.renderTitle();
@@ -187,6 +205,7 @@ export default class UI {
         this.resultShown = false;
         this.resetTurn();
         this.closeSheet();
+        this.hideToast();
         this.controller = controller;
         $('screen-title').hidden = true;
         $('screen-game').hidden = false;
@@ -226,12 +245,21 @@ export default class UI {
             this.render();
         });
         $('commit').addEventListener('click', () => this.commit());
+        $('result-open').addEventListener('click', () => this.openResult());
+        $('again-board').addEventListener('click', () => this.playAgain());
         $('hint').addEventListener('click', () => this.showHint());
         $('open-log').addEventListener('click', () => this.openLog());
         $('board').addEventListener('click', event => {
             if (this.suppressClick) return;
             const cell = event.target.closest('[data-x]');
-            if (cell) this.tapCell(Number(cell.dataset.x), Number(cell.dataset.y));
+            if (cell) {
+                this.tapCell(Number(cell.dataset.x), Number(cell.dataset.y));
+                return;
+            }
+            // 光っていないマス：置けない理由を知らせる
+            if (this.selected === null || !this.myTurn() || this.trading) return;
+            const at = this.cellAt(event.clientX, event.clientY);
+            if (at) this.placeAt(this.selected, at.x, at.y);
         });
         $('hand').addEventListener('pointerdown', event => this.pointerDown(event));
         $('overlay').addEventListener('click', event => {
@@ -241,6 +269,21 @@ export default class UI {
             const b = event.target.closest('[data-i]');
             if (b) this.sheetHandlers?.[Number(b.dataset.i)]?.();
         });
+    }
+
+    // 画面の位置にある盤のマス（盤の外なら null）
+    cellAt(clientX, clientY) {
+        const svg = $('board').querySelector('svg');
+        const matrix = svg?.getScreenCTM();
+        const box = $('board').getBoundingClientRect();
+        if (!matrix || clientX < box.left || clientX > box.right || clientY < box.top || clientY > box.bottom) return null;
+        const point = new DOMPoint(clientX, clientY).matrixTransform(matrix.inverse());
+        return { x: Math.floor(point.x / CELL), y: Math.floor(point.y / CELL) };
+    }
+
+    playAgain() {
+        if (this.controller?.isOnline) this.online.rematch(); // ロビーを出し、ホストの「もう一度」で再戦する
+        else this.start();
     }
 
     myTurn() {
@@ -256,7 +299,8 @@ export default class UI {
         const before = prev && Motion.enabled() ? this.measure() : null;
         this.view = v;
         // 手番が変わったら、置いている途中のものを消す
-        if (!prev || prev.turnNo !== v.turnNo) this.resetTurn();
+        // 出し切って終わる手は番の数が進まないので、終局でも消す
+        if (!prev || prev.turnNo !== v.turnNo || v.phase === 'end') this.resetTurn();
         this.render();
         if (before) this.animateUpdate(prev, v, before);
         this.playUpdateSound(prev);
@@ -405,17 +449,24 @@ export default class UI {
         let status = '';
         if (v.phase === 'end') status = '';
         else if (!mine) status = `${escapeHtml(v.players[v.current].name)}の番`;
-        else if (this.trading) status = '交換するタイルを選ぶ';
-        else if (this.pending.length) status = result?.ok ? `${result.score}点${result.qwirkles ? '・クワークル！' : ''}` : '';
+        else if (this.trading) status = this.tradeSet.size > v.bagCount ? `袋には${v.bagCount}枚しかありません` : '交換するタイルを選ぶ';
+        else if (this.pending.length) status = result.ok ? `${result.score}点${breakdown(result)}${result.qwirkles ? '・クワークル！' : ''}` : result.error;
+        else if (this.noTarget) status = 'このタイルを置ける場所はありません';
         else if (v.firstSize) status = `最初は、そろった${v.firstSize}枚の組を置く`;
-        else if (!this.canPlay() && v.bagCount === 0) status = '置けるタイルがありません';
+        else if (!this.canPlay()) status = v.bagCount === 0 ? '置けるタイルがありません' : '置けないので、交換します';
         const last = v.lastMove && !this.pending.length && !this.trading ? this.lastText(v) : '';
         $('status').innerHTML = status || last;
         $('undo').disabled = !mine || (this.trading ? !this.tradeSet.size : !this.pending.length);
         $('trade').disabled = !mine || !!v.firstSize || v.bagCount === 0;
         $('trade').classList.toggle('on', this.trading);
         $('hint').disabled = !mine;
-        $('hint').hidden = Boolean(this.controller?.isOnline); // ヒントはローカル対戦だけ
+        $('hint').hidden = Boolean(this.controller?.isOnline) || v.phase === 'end'; // ヒントはローカル対戦だけ
+        // 終局のあと：結果の窓を閉じて盤を見ても、結果ともう一度に戻れる
+        const over = v.phase === 'end';
+        document.querySelector('#screen-game .actions').classList.toggle('ended', over);
+        ['undo', 'trade', 'commit'].forEach(id => { $(id).hidden = over; });
+        $('result-open').hidden = !over;
+        $('again-board').hidden = !over || Boolean(this.controller?.lobby?.spectator);
         const commit = $('commit');
         commit.classList.toggle('suggested', mine && this.hinted);
         if (this.trading) {
@@ -435,6 +486,13 @@ export default class UI {
     }
 
     lastText(v) {
+        const others = movesSinceMine(v);
+        if (others.length > 1) {
+            return others.map(e => {
+                const what = e.type === 'play' ? `+${e.score}${e.qwirkles ? '！' : ''}` : e.type === 'trade' ? `${e.count}枚交換` : 'パス';
+                return `${escapeHtml(v.players[e.seat].name)} ${what}`;
+            }).join('・');
+        }
         const m = v.lastMove;
         const name = escapeHtml(v.players[m.seat].name);
         if (m.type === 'play') return `${name}：${m.count}枚 +${m.score}点${m.qwirkles ? '（クワークル！）' : ''}`;
@@ -447,7 +505,10 @@ export default class UI {
         const mine = this.myTurn() && !this.trading;
         const hand = this.myHand();
         const targets = mine && this.selected !== null ? this.targets(hand[this.selected]) : [];
-        const lastCells = new Set((v.lastMove?.cells ?? []).map(c => keyOf(c.x, c.y)));
+        this.noTarget = mine && this.selected !== null && !targets.length;
+        const others = movesSinceMine(v);
+        const cells = others.length ? others.flatMap(e => e.cells ?? []) : v.lastMove?.cells ?? [];
+        const lastCells = new Set(cells.map(c => keyOf(c.x, c.y)));
         // 盤の広さ：タイル・置いている途中・置ける場所が全部入るように、縮尺を自動で合わせる
         const all = [...v.board, ...this.pending, ...targets];
         if (!all.length) all.push({ x: 0, y: 0 });
@@ -565,6 +626,8 @@ export default class UI {
         const tile = this.myHand()[index];
         if (!this.targets(tile).some(c => c.x === x && c.y === y)) {
             music.play('error');
+            const check = checkPlacements(this.boardMap(), [...this.pending, { x, y, tile }], { partial: true, firstSize: this.view.firstSize });
+            this.toast(check.error ?? '光っているマスに置きます');
             return false;
         }
         const start = from ?? Motion.rectOf($('hand').querySelector(`[data-i="${index}"]`));
@@ -633,8 +696,8 @@ export default class UI {
                 return;
             }
             // 指の少し上（タイルの見えている位置）のマスに置く
-            const target = document.elementFromPoint(e.clientX, e.clientY - 42)?.closest('[data-x]');
-            if (!target || !this.placeAt(index, Number(target.dataset.x), Number(target.dataset.y), ghostRect)) {
+            const target = this.cellAt(e.clientX, e.clientY - 42);
+            if (!target || !this.placeAt(index, target.x, target.y, ghostRect)) {
                 this.selected = null;
                 this.render();
             }
@@ -654,7 +717,8 @@ export default class UI {
         const v = this.view;
         const ranked = [...v.players].sort((a, b) => b.score - a.score);
         const won = v.winners.includes(v.you);
-        const reason = v.endReason === 'out' ? '袋が空になり、手札を出し切った人が出ました' : '誰も置けなくなりました';
+        const out = v.players.find(p => p.handCount === 0);
+        const reason = v.endReason === 'out' ? (out ? `${escapeHtml(out.name)}が手札を出し切りました（+${END_BONUS}点）` : '手札を出し切った人が出ました') : '誰も置けなくなりました';
         const rows = ranked.map(p => `<tr class="${v.winners.includes(p.id) ? 'win' : ''}"><td>${escapeHtml(p.name)}</td><td>${p.score}点</td></tr>`).join('');
         this.openSheet({
             kind: 'result',
@@ -662,7 +726,8 @@ export default class UI {
             html: `<p class="sheet-text">${reason}</p><table class="score-table">${rows}</table>`,
             buttons: [
                 // オンラインは、ロビーを出し、ホストの「もう一度」で再戦する
-                { label: 'もう一度', primary: true, run: () => (this.controller?.isOnline ? this.online.rematch() : this.start()) },
+                { label: 'もう一度', primary: true, run: () => this.playAgain() },
+                { label: '盤を見る', run: () => {} },
                 { label: 'ホーム', run: () => (this.controller?.isOnline ? this.online.leave() : this.showTitle()) }
             ]
         });
@@ -684,6 +749,11 @@ export default class UI {
     closeSheet() {
         this.sheetKind = null;
         $('overlay').hidden = true;
+    }
+
+    hideToast() {
+        clearTimeout(this.toastTimer);
+        $('toast').classList.remove('show');
     }
 
     toast(message) {
