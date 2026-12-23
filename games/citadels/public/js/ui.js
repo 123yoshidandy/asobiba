@@ -198,7 +198,13 @@ export default class UI {
             });
         });
         $('#choose').addEventListener('cancel', event => { if (this.choose?.mode === 'keep') event.preventDefault(); });
-        $('#choose').addEventListener('close', () => { if (this.choose?.mode !== 'keep') this.choose = null; });
+        // Esc や「戻る」で閉じたら、まだ残す札を選ぶ番なら開き直す（答えを送って閉じたときは choose が空なので、開き直さない）
+        $('#choose').addEventListener('close', () => {
+            const dialog = $('#choose');
+            if (dialog.open) return;
+            if (this.choose?.mode !== 'keep') this.choose = null;
+            else if (this.controller && this.myPrompt('keep')) dialog.showModal();
+        });
 
         $('#opponents').addEventListener('click', (event) => {
             const tile = event.target.closest('[data-player]');
@@ -444,6 +450,9 @@ export default class UI {
                 html = `<div class="info">${characterTag(sel.character)}<span>${CHARACTERS[sel.character].text}</span></div>
                     <button class="btn primary" data-act="${discard ? 'discard' : 'pick'}">${discard ? '伏せる' : '選ぶ'}</button>`;
             }
+        } else if (this.myPrompt('keep')) {
+            // 窓が開けなかった・閉じたときに、ここから開き直せる
+            html = '<div class="row-buttons"><button class="btn primary" data-act="keep-open">残す札を選ぶ</button></div>';
         } else if (this.myPrompt('graveyard')) {
             html = `<div class="row-buttons"><button class="btn primary" data-act="grave-take">拾う（1金）</button><button class="btn secondary" data-act="grave-skip">拾わない</button></div>`;
         } else if (sel?.kind === 'card') {
@@ -525,6 +534,7 @@ export default class UI {
             case 'grave-skip': return this.send({ type: 'graveyard', take: false });
             case 'gold': case 'draw': case 'income': case 'smithy': case 'end':
                 return this.send({ type: act });
+            case 'keep-open': return this.openChoose('keep');
             case 'lab': return this.openChoose('lab');
             case 'ability': return this.openChoose(v.choices.ability.type);
         }
@@ -556,7 +566,10 @@ export default class UI {
         const keep = this.myPrompt('keep');
         if (keep) {
             if (this.choose?.mode !== 'keep') this.openChoose('keep');
-            else this.renderChoose();
+            else {
+                this.renderChoose();
+                if (!$('#choose').open) $('#choose').showModal();
+            }
             return;
         }
         if (this.choose?.mode === 'keep') {
