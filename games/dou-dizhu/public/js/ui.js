@@ -778,7 +778,7 @@ export default class UI {
         $('#result-calc').hidden = !last;
         $('#result-list').innerHTML = order.map(seat => `<li class="${winners.includes(seat) ? 'winner' : ''} ${seat === you ? 'mine' : ''}">
             ${last ? this.roleBadge(seat === last.landlord ? 'landlord' : 'farmer') : ''}<span class="r-name">${escapeHtml(players[seat].name)}</span>
-            <b class="r-score">${scores[seat]}</b></li>`).join('');
+            ${this.lastRound?.delta !== undefined ? `<span class="r-plus${this.lastRound?.delta?.[seat] < 0 ? ' minus' : ''}">最後 ${signed(this.lastRound.delta[seat])}</span>` : ''}<b class="r-score">${scores[seat]}</b></li>`).join('');
         $('#result').showModal();
     }
 

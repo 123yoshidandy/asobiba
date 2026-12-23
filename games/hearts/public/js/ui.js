@@ -150,6 +150,7 @@ export default class UI {
     stopGame() {
         this.controller?.stop();
         this.controller = null;
+        this.lastRound = null;
         clearTimeout(this.timer);
         this.timer = null;
         ['#round-result', '#result'].forEach(id => { if ($(id).open) $(id).close(); });
@@ -394,7 +395,10 @@ export default class UI {
         case 'roundEnd':
             this.display = this.withState(event, { hand: [] });
             this.render();
-            if (this.queue[0]?.type === 'end') return 0;
+            if (this.queue[0]?.type === 'end') {
+                this.lastRound = event; // 最後の回の点は、終わりの画面に添える
+                return 0;
+            }
             this.showRoundResult(event);
             this.paused = true;
             return null;
@@ -625,7 +629,7 @@ export default class UI {
         const order = [...players.keys()].sort((a, b) => scores[a] - scores[b]);
         $('#result-list').innerHTML = order.map(seat => `<li class="${winners.includes(seat) ? 'winner' : ''} ${seat === you ? 'mine' : ''}">
             <span class="r-name">${escapeHtml(players[seat].name)}</span>
-            <b class="r-score ${scores[seat] >= END_SCORE ? 'over' : ''}">${scores[seat]}</b></li>`).join('');
+            ${this.lastRound?.added !== undefined ? `<span class="r-plus">最後 +${this.lastRound.added[seat]}</span>` : ''}<b class="r-score ${scores[seat] >= END_SCORE ? 'over' : ''}">${scores[seat]}</b></li>`).join('');
         $('#result').showModal();
     }
 

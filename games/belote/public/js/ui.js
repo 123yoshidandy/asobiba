@@ -149,6 +149,7 @@ export default class UI {
     stopGame() {
         this.controller?.stop();
         this.controller = null;
+        this.lastRound = null;
         clearTimeout(this.timer);
         this.timer = null;
         ['#round-result', '#result'].forEach(id => { if ($(id).open) $(id).close(); });
@@ -394,7 +395,10 @@ export default class UI {
         case 'handEnd':
             this.display = this.withState(event, { hand: [] });
             this.render();
-            if (this.queue[0]?.type === 'end') return 0;
+            if (this.queue[0]?.type === 'end') {
+                this.lastRound = event; // 最後の回の点は、終わりの画面に添える
+                return 0;
+            }
             this.showRoundResult(event);
             this.paused = true;
             return null;
@@ -699,7 +703,7 @@ export default class UI {
         const order = [winTeam, 1 - winTeam];
         $('#result-list').innerHTML = order.map(team => `<li class="${team === winTeam ? 'winner' : ''} ${team === teamOf(you) ? 'mine' : ''}">
             <span class="r-name">${escapeHtml(this.teamName(team))}</span>
-            <b class="r-score">${scores[team]}</b></li>`).join('');
+            ${this.lastRound?.gained !== undefined ? `<span class="r-plus">最後 +${this.lastRound.gained[team]}</span>` : ''}<b class="r-score">${scores[team]}</b></li>`).join('');
         $('#result').showModal();
     }
 
