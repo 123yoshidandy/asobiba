@@ -270,7 +270,10 @@ export default class UI {
         $('infection-deck').addEventListener('click', () => this.openInfection());
         $('assist').addEventListener('click', () => this.controller?.assist());
         $('hint').addEventListener('click', () => this.showHint());
-        $('pick-cancel').addEventListener('click', () => this.setPick(null));
+        $('pick-cancel').addEventListener('click', () => {
+            this.setPick(null);
+            this.askInterrupt();
+        });
         $('map').addEventListener('click', event => {
             const g = event.target.closest('[data-city]');
             if (g) this.tapCity(Number(g.dataset.city));
@@ -299,7 +302,7 @@ export default class UI {
             if (type) this.send(v.current, { type });
         });
         $('overlay').addEventListener('click', event => {
-            if (event.target === $('overlay') && !['discard', 'forecast'].includes(this.sheetKind)) this.closeSheet();
+            if (event.target === $('overlay') && !['discard', 'forecast'].includes(this.sheetKind)) this.cancelSheet();
         });
         $('sheet').addEventListener('click', event => {
             const item = event.target.closest('[data-i]');
@@ -382,11 +385,7 @@ export default class UI {
         this.render();
         if (prev) this.animateChanges(prev, v, deckFrom);
         this.playUpdateSound(prev);
-        // 割り込み（捨てる・予測）はシートで聞く
-        const discarder = v.phase === 'discard' ? v.actors.find(s => this.can(s)) : undefined;
-        if (discarder !== undefined) this.openDiscard(discarder);
-        else if (v.phase === 'forecast' && this.can(v.forecastBy)) this.openForecast();
-        else if (['discard', 'forecast'].includes(this.sheetKind)) this.closeSheet();
+        if (!this.askInterrupt() && ['discard', 'forecast'].includes(this.sheetKind)) this.closeSheet();
         this.recordLocalResult(v);
         if (v.result && !this.resultShown) {
             this.resultShown = true;
@@ -843,6 +842,22 @@ export default class UI {
         });
     }
 
+    // 割り込み（捨てる・予測）はシートで聞く。返り値：聞いたか
+    askInterrupt() {
+        const v = this.view;
+        const discarder = v?.phase === 'discard' ? v.actors.find(s => this.can(s)) : undefined;
+        if (discarder !== undefined) this.openDiscard(discarder);
+        else if (v?.phase === 'forecast' && this.can(v.forecastBy)) this.openForecast();
+        else return false;
+        return true;
+    }
+
+    // 取りやめて閉じる。捨てる途中でイベントを選んでやめたときは、捨てるシートに戻す（戻さないと、進める手段がなくなる）
+    cancelSheet() {
+        this.closeSheet();
+        this.askInterrupt();
+    }
+
     openDiscard(seat) {
         const v = this.view;
         const p = v.players[seat];
@@ -949,7 +964,7 @@ export default class UI {
             it.run();
         });
         $('sheet-buttons').innerHTML = close ? `<button class="btn secondary" data-i="${items.length}">${close}</button>` : '';
-        if (close) this.sheetHandlers.push(() => this.closeSheet());
+        if (close) this.sheetHandlers.push(() => this.cancelSheet());
         $('sheet').classList.toggle('wide', wide);
         $('overlay').hidden = false;
         $('sheet-body').scrollTop = 0;
