@@ -1,9 +1,9 @@
 {
   "sudoku": {
     "examples.js": "8d421eb4df046ddf1af283fa96c2c55398243e4c5c614e697bf79f27aee25d09",
-    "index.js": "b21145deea2e318c2b3ad38b9b4d0a6d18444c2086f58e57893a41ffcb75d976",
-    "logic.js": "8e028f4c79e0ebf9606af108f49e1717ac968713c39a7007297149072fc44b8d",
-    "render.js": "d423671cb257829a2bae4b0065ed2736fb28e7a62ddccfe9bcf3e567cfcce248"
+    "index.js": "354c6c78d69819377eec67c0450358846576838c5e3b8fd2777e66970db82633",
+    "logic.js": "0443cbe7bdbb0ca72aba33c1d6148a05606df638b6a4aac9a5d738be403907ea",
+    "render.js": "f613de4454c7d7c09de70c3871c0f849104f72f26e3ae8f0c0d29dc08515c7f8"
   },
   "shikaku": {
     "examples.js": "8d2bea54712ba14010bad667631f22146afc9f0f3d0e036a7cbb5e9f23053138",

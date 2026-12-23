@@ -18,6 +18,7 @@ const CSS = `
 .sdk .cell.same { fill: var(--accent-soft); }
 .sdk .cell.selected { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 3; }
 .sdk .cell.recommended { fill: var(--hint-fill); stroke: var(--hint); stroke-width: 3; }
+.sdk .cell.recommended.basis { stroke-width: 1.5; stroke-dasharray: 4 3; fill-opacity: .45; }
 .sdk .thin { stroke: var(--line); stroke-width: 1; }
 .sdk .thick { stroke: var(--ink); stroke-width: 2; }
 .sdk .frame { fill: none; stroke: var(--ink); stroke-width: 2.5; }
@@ -80,7 +81,8 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     const digitButtons = Array.from({ length: size }, (_, i) => el('button', { type: 'button', class: 'digit', 'data-digit': i + 1, 'aria-label': `${i + 1} を入れる` }, [String(i + 1)]));
     const memoButton = el('button', { type: 'button', class: 'tool', 'aria-pressed': 'false', 'data-tool': 'memo' }, ['メモ']);
     const eraseButton = el('button', { type: 'button', class: 'tool', 'data-tool': 'erase' }, ['消す']);
-    const pad = el('div', { class: 'sdk-pad' }, [el('div', { class: 'row' }, digitButtons), el('div', { class: 'row' }, [memoButton, eraseButton])]);
+    const fillButton = el('button', { type: 'button', class: 'tool', 'data-tool': 'fill' }, ['候補を書く']);
+    const pad = el('div', { class: 'sdk-pad' }, [el('div', { class: 'row' }, digitButtons), el('div', { class: 'row' }, [memoButton, eraseButton, fillButton])]);
     if (!readOnly) root.append(pad);
     container.replaceChildren(root);
 
@@ -95,11 +97,14 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     const paint = () => {
         const grid = filledGrid(puzzle, state.values);
         const errors = new Set(decoration.errors ?? []);
+        // ヒントの先頭は数字の入るマス、続きは根拠のマス
         const lit = new Set(decoration.highlight ?? []);
+        const [aim] = decoration.highlight ?? [];
         const peers = new Set(selected >= 0 ? geo.peers[selected] : []);
         const sameDigit = selected >= 0 ? grid[selected] : 0;
         cellRects.forEach((rect, i) => {
             rect.classList.toggle('recommended', lit.has(i));
+            rect.classList.toggle('basis', lit.has(i) && i !== aim);
             rect.classList.toggle('selected', i === selected && !lit.has(i));
             rect.classList.toggle('peer', peers.has(i));
             rect.classList.toggle('same', Boolean(sameDigit) && grid[i] === sameDigit && i !== selected);
@@ -149,8 +154,10 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
 
     const enter = (digit) => {
         if (readOnly || decoration.solved || selected < 0 || givens[selected]) return;
-        if (digit && memo && !state.values[selected]) onInput({ type: 'note', cell: selected, value: digit });
-        else if (digit && state.values[selected] === digit) onInput({ type: 'set', cell: selected, value: 0 });
+        if (digit && memo) {
+            // メモ中は、数字を書いたマスを書き替えない
+            if (!state.values[selected]) onInput({ type: 'note', cell: selected, value: digit });
+        } else if (digit && state.values[selected] === digit) onInput({ type: 'set', cell: selected, value: 0 });
         else onInput({ type: 'set', cell: selected, value: digit });
     };
     const select = (cell) => {
@@ -173,15 +180,18 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     digitButtons.forEach((button, i) => button.addEventListener('click', () => enter(i + 1)));
     eraseButton.addEventListener('click', () => enter(0));
     memoButton.addEventListener('click', () => setMemo(!memo));
+    fillButton.addEventListener('click', () => {
+        if (!readOnly && !decoration.solved) onInput({ type: 'fill' });
+    });
 
     paint();
     return {
         update(next, options = {}) {
             state = next;
             decoration = options;
-            // ヒントで光ったマスが1つなら、そのマスを選んでおく（すぐ数字を入れられるように）
+            // ヒントで数字の入るマスを選んでおく（すぐ数字を入れられるように）
             const highlight = (options.highlight ?? []).join(',');
-            if (highlight !== lastHighlight && options.highlight?.length === 1) selected = options.highlight[0];
+            if (highlight !== lastHighlight && options.highlight?.length) selected = options.highlight[0];
             lastHighlight = highlight;
             paint();
         },
