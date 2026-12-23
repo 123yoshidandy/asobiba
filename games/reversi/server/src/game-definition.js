@@ -18,6 +18,7 @@ import { SIZES } from '../../public/js/rules.js';
 import { createGameView } from '../../public/js/game-view.js';
 import { runCpuStep, isCpuTurn, normalizeLevel } from '../../public/js/cpu-player.js';
 import { levelSettings } from 'netplay-kit/server/level-settings.js';
+import { withClockDefinition, FISCHER_PRESETS } from '../../public/js/clock-kit.js';
 
 const DEFAULT_SIZE = '8';
 
@@ -36,7 +37,7 @@ const level = levelSettings(normalizeLevel, {
     }
 });
 
-export default {
+const definition = {
     minPlayers: PLAYERS,
     maxPlayers: PLAYERS,
     allowCpu: true,
@@ -98,3 +99,6 @@ export default {
     // 切断は戻ってくるかもしれないので待つ
     onPlayerGone: level.takeover()
 };
+
+// ロビーの設定に持ち時間を足し、サーバーの時計で判定する（clock-kit.js）
+export default withClockDefinition(definition, FISCHER_PRESETS);

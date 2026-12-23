@@ -21,6 +21,8 @@ import { recordResult, currentUser } from './netplay/user-stats.js';
 import * as Motion from './motion/motion.js';
 import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
 import { cpuLevelSetting } from './cpu-levels.js';
+import { withClockUI, clockSetting } from './clock-ui.js';
+import { FISCHER_PRESETS } from './clock-kit.js';
 
 const GAME = 'reversi';
 
@@ -56,7 +58,7 @@ function saveSettings(settings) {
     saveJson(SETTINGS_KEY, settings);
 }
 
-export default class UI {
+class UI {
     constructor() {
         this.settings = loadSettings();
         this.controller = null;
@@ -82,6 +84,7 @@ export default class UI {
                 { key: 'rule', label: '遊び方', options: Object.entries(RULES).map(([value, r]) => ({ value, label: r.label })) },
                 { key: 'opening', label: '最初の配置', options: [{ value: 'standard', label: 'ふつう' }, { value: 'random', label: 'ランダム' }] },
                 { key: 'holes', label: '穴あき', options: [{ value: 'off', label: 'なし' }, { value: 'on', label: 'あり' }] },
+                { ...clockSetting(FISCHER_PRESETS), label: '持ち時間（対戦のみ）' },
                 cpuLevelSetting()
             ],
             onStart: (controller) => this.beginGame(controller),
@@ -312,6 +315,9 @@ export default class UI {
         $('#opening-random').setAttribute('aria-checked', String(this.settings.opening === 'random'));
         $('#holes').setAttribute('aria-checked', String(this.settings.holes));
         document.querySelectorAll('.cpu-only').forEach(el => el.classList.toggle('off', mode === 'two'));
+        // 協力（席が3つ）では持ち時間を使わない
+        const clock = document.querySelector('.clock-setting');
+        if (clock) clock.style.display = mode === 'coop' ? 'none' : '';
     }
 
     // 盤の真ん中（c3〜f6）を切り取った絵。最初の配置に、黒の置けるマスを光らせる
@@ -346,6 +352,7 @@ export default class UI {
             <h3 data-tab="協力">協力（ふたりで CPU と）</h3>
             <p>タイトル画面で「2人で協力」（オンラインはロビーの「協力して CPU と」）を選ぶと、ふたりが同じ色の石を<strong>交互に</strong>置き、CPU と戦います（ひとりめ → CPU → ふたりめ → CPU …）。勝ち負けはふたりいっしょです。</p>
             <p>どちらの番かは、盤の上の名前の欄に出ます。相談は声でどうぞ。先手・後手と CPU の強さは、CPU との対局と同じように選べます（オンラインの CPU は「ふつう」、先手は「協力の先手」で選びます）。</p>
+            <p>協力では、持ち時間は使いません。</p>
             <p>オンラインで片方が部屋を出ると、その人の代わりを CPU が続けます。</p>
             <h3>CPU の強さ</h3>
             <p>やさしい・ふつう・つよい の3つ。強いほど先の手まで読み、終盤は最後まで読み切ります。</p>`;
@@ -511,3 +518,6 @@ export default class UI {
         this.toastTimer = setTimeout(() => el.classList.remove('show'), 1600);
     }
 }
+
+// 持ち時間の選択・対局の時計・時間切れの表示・遊び方は clock-ui.js
+export default withClockUI(UI, { game: 'reversi', notify: () => music.play('notify') });

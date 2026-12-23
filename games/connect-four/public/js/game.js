@@ -25,6 +25,7 @@
  */
 
 import { RED, YELLOW, BOARD_SIZES, DEFAULT_SIZE, colorOf, legalColumns, applyDrop, winLineAt, isFull, countDiscs, emptyBoard, CELLS } from './rules.js';
+import { withClock } from './clock-kit.js';
 
 export const PLAYERS = 2;
 export const COOP_PLAYERS = 3;      // 協力の席の数（人2人と相手の CPU）
@@ -48,7 +49,7 @@ export function normalizeOptions(options = {}) {
     return { ...rest, ...(size !== undefined && size !== DEFAULT_SIZE ? { size } : {}), ...(misere ? { misere: true } : {}), ...(coop ? { coop: true } : {}) };
 }
 
-export default class Game {
+class Game {
     // players: [{ name, isCPU, cpuLevel }]（赤が先手。赤の席は options.firstSeat、既定は席0）
     constructor(players, options = {}) {
         this.options = normalizeOptions(options);
@@ -190,3 +191,13 @@ export default class Game {
 }
 
 export { RED, YELLOW, CELLS };
+
+// 持ち時間（options.clock。clock-kit.js）。時間切れは、手番の側の負け
+// 協力は席が3つ（時計は2人分）なので、持ち時間を使わない
+const TimedGame = withClock(Game, { endEvent: () => ({ line: null }) });
+
+export default class ClockedGame extends TimedGame {
+    setClock(value) {
+        if (!this.coop) super.setClock(value);
+    }
+}

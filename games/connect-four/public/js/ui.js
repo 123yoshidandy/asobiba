@@ -20,6 +20,8 @@ import { recordResult, currentUser } from './netplay/user-stats.js';
 import * as Motion from './motion/motion.js';
 import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
 import { cpuLevelSetting } from './cpu-levels.js';
+import { withClockUI, clockSetting } from './clock-ui.js';
+import { FISCHER_PRESETS } from './clock-kit.js';
 
 const SETTINGS_KEY = 'connect-four.settings';
 const RESULT_DELAY_MS = 1300;
@@ -55,7 +57,7 @@ function saveSettings(settings) {
 // タイトルの絵：赤が右上がりの斜めに4つ並んだ盤（4段ぶん。R 赤・Y 黄・. 空き）
 const TITLE_ROWS = ['...R...', '..RY...', '.RYY...', 'RYRY.R.'];
 
-export default class UI {
+class UI {
     constructor() {
         this.settings = loadSettings();
         this.controller = null;
@@ -79,6 +81,7 @@ export default class UI {
                 { key: 'first', label: '協力の先手', options: [{ value: 'random', label: 'おまかせ' }, { value: 'team', label: 'ふたり' }, { value: 'cpu', label: 'CPU' }] },
                 { key: 'size', label: '盤の大きさ（列×段）', options: Object.entries(BOARD_SIZES).map(([value, s]) => ({ value, label: s.label })) },
                 { key: 'rule', label: '遊び方', options: Object.entries(RULES).map(([value, r]) => ({ value, label: r.label })) },
+                { ...clockSetting(FISCHER_PRESETS), label: '持ち時間（対戦のみ）' },
                 cpuLevelSetting()
             ],
             onStart: (controller) => this.beginGame(controller),
@@ -299,6 +302,9 @@ export default class UI {
         mark('#size', size);
         mark('#rule', rule);
         document.querySelectorAll('.cpu-only').forEach(el => el.classList.toggle('off', mode === 'two'));
+        // 協力（席が3つ）では持ち時間を使わない
+        const clock = document.querySelector('.clock-setting');
+        if (clock) clock.style.display = mode === 'coop' ? 'none' : '';
     }
 
     // 盤の下4段を切り取った絵。赤が斜めに4つ並んだ場面（並んだコマを金の輪で囲む）
@@ -339,6 +345,7 @@ export default class UI {
             <h3 data-tab="協力">協力（ふたりで CPU と）</h3>
             <p>タイトル画面で「2人で協力」（オンラインはロビーの「協力して CPU と」）を選ぶと、ふたりが同じ色のコマを<strong>交互に</strong>落とし、CPU と戦います（ひとりめ → CPU → ふたりめ → CPU …）。勝ち負けはふたりいっしょです。</p>
             <p>どちらの番かは、盤の上の名前の欄に出ます。相談は声でどうぞ。先手・後手と CPU の強さは、CPU との対局と同じように選べます（オンラインの CPU は「ふつう」、先手は「協力の先手」で選びます）。</p>
+            <p>協力では、持ち時間は使いません。</p>
             <p>オンラインで片方が部屋を出ると、その人の代わりを CPU が続けます。</p>
             <h3>CPU の強さ</h3>
             <p>やさしい・ふつう・つよい の3つ。強いほど先の手まで読みます。つよいは、終盤を最後まで読み切ります。</p>`;
@@ -476,7 +483,7 @@ export default class UI {
                 : v.coop ? (v.winner === 0 ? 'ふたりの勝ち' : 'ふたりの負け')
                 : v.winner === v.you ? 'あなたの勝ち' : this.controller?.isOnline ? `${this.nameOf(v.winner)}の勝ち` : 'CPU の勝ち';
         $('#result-title').textContent = title;
-        $('#result-text').innerHTML = winnerColor
+        $('#result-text').innerHTML = winnerColor && v.winLine
             ? `<span class="score">${discSvg(lineColor)}${v.winLine.length}つ並び${v.misere ? '（並べた方の負け）' : ''}</span>`
             : '<small>盤がいっぱいになりました</small>';
         $('#result').showModal();
@@ -502,3 +509,6 @@ export default class UI {
         this.toastTimer = setTimeout(() => el.classList.remove('show'), 1600);
     }
 }
+
+// 持ち時間の選択・対局の時計・時間切れの表示・遊び方は clock-ui.js
+export default withClockUI(UI, { game: 'connect-four', notify: () => music.play('notify') });
