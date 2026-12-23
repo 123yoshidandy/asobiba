@@ -1,9 +1,8 @@
 /**
  * プレイヤーから見たビュー（JSON にできる形）
  * 囲碁に隠す情報はない。オンライン対戦では、このビューをそのまま各端末に送る
+ * ビューの席の番号（you・players・current・winner・clock など）は色の順（0：黒、1：白）。画面は色だけを考えればよい
  */
-
-import { colorOf } from './rules.js';
 
 export function clockView(game) {
     if (!game.clock) return null;
@@ -15,19 +14,41 @@ export function clockView(game) {
     };
 }
 
+// 黒が席1の対局は、席の順で作ったビューを色の順に直す（0と1を入れ替える）
+function inColorOrder(view) {
+    const other = (seat) => (seat === 0 || seat === 1 ? 1 - seat : seat);
+    const reverse = (list) => [list[1], list[0]];
+    return {
+        ...view,
+        you: other(view.you),
+        players: reverse(view.players).map((p, id) => ({ ...p, id })),
+        current: other(view.current),
+        agreed: reverse(view.agreed),
+        winner: other(view.winner),
+        result: view.result && { ...view.result, winner: other(view.result.winner) },
+        lastMove: view.lastMove && { ...view.lastMove, seat: other(view.lastMove.seat) },
+        clock: view.clock && { ...view.clock, sides: reverse(view.clock.sides), running: other(view.clock.running) },
+        events: view.events.map(e => ({
+            ...e,
+            ...('seat' in e ? { seat: other(e.seat) } : {}),
+            ...('winner' in e ? { winner: other(e.winner) } : {})
+        }))
+    };
+}
+
 export function createGameView(game, seat, { since = 0 } = {}) {
     const over = game.isOver();
     const scoring = game.phase === 'scoring';
     const hasSeat = seat !== null && seat !== undefined;
     const score = scoring || (over && game.result?.reason === 'score') ? game.score() : null;
-    return {
+    const view = {
         you: seat ?? null,
         players: game.players.map(p => ({ id: p.id, name: p.name, isCPU: p.isCPU })),
         size: game.size,
         options: { ...game.options },
         board: [...game.board],
         current: game.current,
-        toPlay: colorOf(game.current),
+        toPlay: game.stoneOf(game.current),
         phase: game.phase,
         moveNumber: game.moveNumber,
         passes: game.passes,
@@ -50,4 +71,5 @@ export function createGameView(game, seat, { since = 0 } = {}) {
         logCount: game.logs.length,
         events: game.events.map(e => structuredClone(e))
     };
+    return game.blackSeat ? inColorOrder(view) : view;
 }

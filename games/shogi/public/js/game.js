@@ -4,7 +4,8 @@
  * 受け付けた操作を commands に記録し、Game.replay で同じゲームを再現できる（乱数は使わない）
  *
  * ルール（日本将棋連盟の対局規定に合わせる）
- * - 席0が先手（▲、盤の下）、席1が後手（△）。先手から交互に1手ずつ指す
+ * - 先手（▲）の席は options.senteSeat（0か1。既定は席0で、記録に入れない）。先手から交互に1手ずつ指す。オンラインの部屋は対局ごとに引き直す
+ *   ゲームの中の席は参加者の順。先手後手の順（0：先手）に直すのはビュー（game-view.js）。駒落ちのときは senteSeat を使わない
  * - 駒落ち（options.handicap と options.upper）：upper の席が上手で、駒を落として先に指す。呼び名は上手・下手、棋譜の印は上手が △
  * - 初期配置のランダム（options.layout: 'random' と options.layoutSeed）：1段目の駒と角・飛の位置を seed で決め、両者を点対称に置く。駒落ちとは併用できない
  * - 成り（敵陣に入る・敵陣の中で動く・敵陣から出るとき。行き所のなくなる駒は必ず成る）、持ち駒を打つ
@@ -74,7 +75,7 @@ export default class Game {
     // options.clock：持ち時間の設定（clock.js。なければ時計なし）
     constructor(players, options = {}) {
         if (players.length !== PLAYERS) throw new Error('2人で遊びます');
-        const { clock, handicap, upper, layout, layoutSeed, ...rest } = options;
+        const { clock, handicap, upper, layout, layoutSeed, senteSeat, ...rest } = options;
         // 駒落ち（なければ平手。古い保存にはこの項目がない）
         this.handicap = handicap && handicap !== 'none' ? handicap : null;
         if (this.handicap && (!Object.hasOwn(HANDICAPS, this.handicap) || (upper !== 0 && upper !== 1))) throw new Error('駒落ちの指定が正しくありません');
@@ -84,12 +85,14 @@ export default class Game {
         this.layoutSeed = layout === 'random' ? layoutSeed : null;
         if (layout === 'random' && (this.handicap || !Number.isInteger(layoutSeed) || layoutSeed < 0)) throw new Error('初期配置の指定が正しくありません');
         if (this.layoutSeed !== null) Object.assign(rest, { layout, layoutSeed });
+        this.senteSeat = !this.handicap && senteSeat === 1 ? 1 : 0;
+        if (this.senteSeat) rest.senteSeat = 1;
         const names = sideNames(this.upper);
         this.clockConfig = normalizeClock(clock);
         this.options = this.clockConfig ? { ...rest, clock: { ...this.clockConfig } } : rest;
         this.clock = this.clockConfig ? createClockSides(this.clockConfig) : null;
         this.turnStartedAt = null;  // 手番が始まった時刻（コントローラーとサーバーが入れる。記録には入れない）
-        this.players = players.map((p, id) => ({ id, name: String(p.name ?? names[id]), isCPU: !!p.isCPU, cpuLevel: p.cpuLevel ?? null }));
+        this.players = players.map((p, id) => ({ id, name: String(p.name ?? names[this.sideOfSeat(id)]), isCPU: !!p.isCPU, cpuLevel: p.cpuLevel ?? null }));
         this.pos = this.handicap ? Position.handicap(this.handicap, this.upper)
             : this.layoutSeed !== null ? Position.random(this.layoutSeed) : Position.initial();
         this.ply = 0;
@@ -106,8 +109,18 @@ export default class Game {
         this.lastError = null;
     }
 
+    // 席の側（0：先手）と、側の席。入れ替えは2通りなので、同じ式になる
+    sideOfSeat(seat) {
+        return seat ^ this.senteSeat;
+    }
+
+    seatOfSide(side) {
+        return side ^ this.senteSeat;
+    }
+
+    // 手番の席
     get current() {
-        return this.pos.side;
+        return this.seatOfSide(this.pos.side);
     }
 
     isOver() {
@@ -232,7 +245,7 @@ export default class Game {
     // 千日手。連続王手なら王手をかけ続けた側の負け、そうでなければ引き分け
     repetition(key) {
         const winner = repetitionWinner(this.history, this.checks, key);
-        this.finish(winner, winner === null ? 'repetition' : 'perpetual-check');
+        this.finish(winner === null ? null : this.seatOfSide(winner), winner === null ? 'repetition' : 'perpetual-check');
     }
 
     // loser：投了・時間切れの側
@@ -240,7 +253,8 @@ export default class Game {
         this.phase = 'end';
         this.winner = winner;
         this.reason = reason;
-        const names = sideNames(this.upper);
+        const sides = sideNames(this.upper);
+        const names = [0, 1].map(seat => sides[this.sideOfSeat(seat)]);
         const text = {
             checkmate: `まで${this.ply}手で${names[winner]}の勝ち`,
             resign: `${names[loser]}の投了。まで${this.ply}手で${names[winner]}の勝ち`,

@@ -4,7 +4,8 @@
  * 受け付けた操作を commands に記録し、Game.replay で同じゲームを再現できる（ゲームに乱数はない）
  *
  * 日本ルール
- * - 席0が黒、席1が白。黒が先に打つ。置き碁（2子以上）では、黒の石を星に置いてから白が先に打つ
+ * - 黒の席は options.blackSeat（0か1。既定は席0で、記録に入れない）。黒が先に打つ。置き碁（2子以上）では、黒の石を星に置いてから白が先に打つ（黒は席0のまま）
+ *   オンラインの部屋は、対局ごとに黒の席を引き直す。ゲームの中の席は参加者の順。色の順（0：黒）に直すのはビュー（game-view.js）
  * - 取り・自殺手の禁止・コウ（rules.js）
  * - パスはいつでもできる。2人が続けてパスしたら、死に石を決める段階（scoring）に入る
  * - 死に石は、まず局面から見込みで決め（engine.js のプレイアウト。盤から作るシードなので、同じ局面なら同じ結果）、人が連ごとに直す
@@ -61,14 +62,16 @@ export function normalizeOptions(options = {}) {
     const komi = options.komi ?? DEFAULT_OPTIONS.komi;
     if (typeof komi !== 'number' || !Number.isFinite(komi) || Math.abs(komi) > 50 || Math.round(komi * 2) !== komi * 2) throw new Error('コミが正しくありません');
     const clock = normalizeClock(options.clock);
-    return clock ? { size, komi, handicap, clock } : { size, komi, handicap };
+    const black = handicap === 0 && options.blackSeat === 1 ? { blackSeat: 1 } : {};
+    return { size, komi, handicap, ...black, ...(clock ? { clock } : {}) };
 }
 
 export default class Game {
-    // players: [{ name, isCPU, cpuLevel }]（席0：黒、席1：白）。options: { size, komi, handicap, clock（なければ時計なし） }
+    // players: [{ name, isCPU, cpuLevel }]。options: { size, komi, handicap, blackSeat（なければ席0が黒）, clock（なければ時計なし） }
     constructor(players, options = {}) {
         if (players.length !== PLAYERS) throw new Error('2人で遊びます');
         this.options = normalizeOptions(options);
+        this.blackSeat = this.options.blackSeat ?? 0;
         this.clockConfig = this.options.clock ? { ...this.options.clock } : null;
         this.clock = this.clockConfig ? createClockSides(this.clockConfig) : null;
         this.turnStartedAt = null;  // 手番が始まった時刻（コントローラーとサーバーが入れる。記録には入れない）
@@ -79,7 +82,7 @@ export default class Game {
         this.handicapStones = handicapPoints(size, handicap);
         this.handicapStones.forEach(sq => { this.board[sq] = BLACK; });
         this.placed = [0, this.handicapStones.length, 0];   // 色ごとに打った石の数（置き石を含む）
-        this.current = this.handicapStones.length ? 1 : 0;
+        this.current = this.handicapStones.length ? 1 : this.blackSeat;
         this.ko = -1;
         this.prisoners = { [BLACK]: 0, [WHITE]: 0 };       // 色ごとの、取った石の数
         this.moveNumber = 0;                                // 手数（パスも1手）
@@ -100,6 +103,11 @@ export default class Game {
         return this.phase === 'end';
     }
 
+    // 席の石の色（BLACK・WHITE）
+    stoneOf(seat) {
+        return colorOf(seat ^ this.blackSeat);
+    }
+
     get winner() {
         return this.result ? this.result.winner : null;
     }
@@ -111,12 +119,12 @@ export default class Game {
     }
 
     moves(seat = this.current) {
-        return legalMoves(this.board, this.size, colorOf(seat), this.ko);
+        return legalMoves(this.board, this.size, this.stoneOf(seat), this.ko);
     }
 
     // 打てるかどうかと、打てないわけ（'occupied'・'ko'・'suicide'）
     check(sq, seat = this.current) {
-        const res = tryMove(this.board, this.size, sq, colorOf(seat), this.ko);
+        const res = tryMove(this.board, this.size, sq, this.stoneOf(seat), this.ko);
         return res.ok ? null : res.reason;
     }
 
@@ -195,7 +203,7 @@ export default class Game {
             if (type !== 'move') return this.fail('今は打つ番です');
             const { sq } = command;
             if (!Number.isInteger(sq) || sq < 0 || sq >= this.size * this.size) return this.fail('点が正しくありません');
-            const res = tryMove(this.board, this.size, sq, colorOf(playerId), this.ko);
+            const res = tryMove(this.board, this.size, sq, this.stoneOf(playerId), this.ko);
             if (!res.ok) return this.fail(res.reason === 'ko' ? 'コウなので、すぐには取り返せません' : res.reason === 'suicide' ? '自殺手は打てません' : 'そこには石があります');
             this.play(playerId, sq, res);
             return this.record(playerId, { type, sq });
@@ -228,7 +236,7 @@ export default class Game {
     }
 
     play(seat, sq, res) {
-        const color = colorOf(seat);
+        const color = this.stoneOf(seat);
         this.board = res.board;
         this.ko = res.ko;
         this.prisoners[color] += res.captured.length;
@@ -281,7 +289,7 @@ export default class Game {
 
     finish() {
         const score = this.score();
-        const winner = score.winner === BLACK ? 0 : score.winner === WHITE ? 1 : null;
+        const winner = score.winner === BLACK ? this.blackSeat : score.winner === WHITE ? 1 - this.blackSeat : null;
         this.phase = 'end';
         this.result = { winner, reason: 'score', score: { black: score.black, white: score.white, diff: score.diff } };
         this.log(`終わり：黒${score.black.total}・白${score.white.total}。${resultText(this)}`);
@@ -358,7 +366,7 @@ export function resultText(game) {
     const r = game.result;
     if (!r) return '';
     if (r.winner === null) return '持碁';
-    const color = COLOR_NAME[colorOf(r.winner)];
+    const color = COLOR_NAME[game.stoneOf(r.winner)];
     if (r.reason === 'resign') return `${color}の中押し勝ち`;
     if (r.reason === 'timeout') return `${color}の時間切れ勝ち`;
     return `${color}の${marginText(Math.abs(r.score.diff))}勝ち`;

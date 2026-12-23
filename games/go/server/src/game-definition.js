@@ -3,7 +3,7 @@
  * server/src/handler.js（AWS）と、web-games の npm run dev:online（手元のテスト用サーバー）が、この定義を使う
  *
  * 部屋には参加者・オプション・操作の記録だけを保存し、操作を受けるたびに記録からゲームを再現する
- * 囲碁に隠す情報も乱数もない（死に石の見込みは、盤から作るシードで決まる）。席0が黒。待った（1手戻す）は、ローカルの対戦だけにする
+ * 囲碁に隠す情報も乱数もない（死に石の見込みは、盤から作るシードで決まる）。黒の席は create に渡される firstSeat（毎回ランダム）で決まる（置き碁は席0が黒）。待った（1手戻す）は、ローカルの対戦だけにする
  * 死に石を決める段階は、2人とも確定したら終わる（どちらかが指定を変えたら、確定はやり直し）
  *
  * 持ち時間（ロビーの設定 clock）：時刻はサーバーが決める
@@ -41,14 +41,15 @@ export default {
     settings: level,
 
     // options：{ size, komi, handicap }。オンラインの部屋では、ロビーの設定の盤の大きさと持ち時間を使う（正しくなければ既定の値）
-    create: ({ players, options, settings, now }) => {
+    create: ({ players, options, settings, firstSeat, now }) => {
         const clock = clockOption(settings?.clock);
-        const merged = { ...(options ?? {}), ...(settings?.size ? { size: Number(settings.size) } : {}), ...(clock ? { clock } : {}) };
+        const black = firstSeat === 1 ? { blackSeat: 1 } : {};
+        const merged = { ...(options ?? {}), ...black, ...(settings?.size ? { size: Number(settings.size) } : {}), ...(clock ? { clock } : {}) };
         let checked;
         try {
             checked = normalizeOptions(merged);
         } catch {
-            checked = normalizeOptions(clock ? { clock } : {});
+            checked = normalizeOptions({ ...black, ...(clock ? { clock } : {}) });
         }
         const game = new Game(level.players(players, settings), checked);
         game.turnStartedAt = now ?? 0;
