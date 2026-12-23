@@ -416,7 +416,7 @@ export default class Game {
         const kind = encounterKind(card);
         p.encounters.push(card);
         this.emit({ type: 'encounter', seat, card });
-        this.log(`${p.name}が${ENCOUNTERS[kind].name}に出会った`);
+        this.log(`${p.name}が${ENCOUNTERS[kind].name}に出会った（${ENCOUNTERS[kind].text}${p.traveler === 'umegae' ? '／大道芸人で＋1点・1文' : ''}）`);
         // 大道芸人は、効果の前に1点と1文
         if (p.traveler === 'umegae') {
             p.coins += 1;
