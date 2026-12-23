@@ -22,7 +22,7 @@ import { nextEvent, runUntil } from '../../public/js/cpu-player.js';
 import { cpuTakesOver } from 'netplay-kit/server/cpu-takes-over.js';
 
 const playersOf = (game) => game.players.map(player => ({ name: player.name, isCPU: player.isCPU }));
-const optionsOf = (game) => ({ seed: game.seed, mode: 'online', level: game.level, speed: game.speed });
+const optionsOf = (game) => ({ seed: game.seed, mode: 'online', level: game.level, speed: game.speed, rules: game.rules });
 const elapsed = (game, now) => Math.max(0, now - game.startedAt);
 const pickKey = (value, allowed, fallback) => (allowed.includes(value) ? value : fallback);
 

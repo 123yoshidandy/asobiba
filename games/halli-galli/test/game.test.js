@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import Game, { cardFruit, cardCount, fruitTotals, fiveFruits, DECK_SIZE, FIELD_PILES, BELL_PAUSE_MS, WRONG_LOCK_MS, SPEEDS } from '../public/js/game.js';
+import Game, { cardFruit, cardCount, fruitTotals, fiveFruits, DECK_SIZE, FIELD_PILES, BELL_PAUSE_MS, WRONG_LOCK_MS, SPEEDS, RULES_VERSION, BROKE_GRACE_MS, BROKE_GRACE_ONLINE_MS } from '../public/js/game.js';
 import { versus, allCpu, setPiles, card, totalCards, snapshot } from './helpers.js';
 import { runUntil } from '../public/js/cpu-player.js';
 
@@ -221,6 +221,43 @@ describe('ゲームの進み方', () => {
             // 山札 56 枚をめくる時間（ベルのあとの待ちで少し延びる）で終わる
             expect(game.result.time).toBeGreaterThanOrEqual(DECK_SIZE * SPEEDS.normal);
         }
+    });
+});
+
+describe('5つが崩れた直後のベル', () => {
+    // いちご5つの場に、次のカードでいちごが重なって崩れる局面
+    const broken = (options) => {
+        const game = versus(1, options);
+        setPiles(game, [[card(0, 2)], [card(0, 3)]]);
+        game.pileIndex = 0;
+        game.stock.splice(game.stock.indexOf(card(0, 4)), 1);
+        game.stock.push(card(0, 4));
+        game.applyCommand(0, { type: 'flip', t: 1000 });
+        expect(game.fives()).toEqual([]);
+        return game;
+    };
+
+    it('直後は罰なしで断り、時間がたてばお手つき。版のない記録は以前のまま', () => {
+        const game = broken();
+        const version = game.tableVersion;
+        expect(game.applyCommand(0, { type: 'ring', version, t: 1000 + BROKE_GRACE_MS - 1 })).toBe(false);
+        expect(game.lastError).toBe('間に合いませんでした');
+        expect(game.players[0].misses).toBe(0);
+        expect(game.applyCommand(0, { type: 'ring', version, t: 1000 + BROKE_GRACE_MS })).toBe(true);
+        expect(game.players[0].misses).toBe(1);
+        const old = broken({ rules: 1 });
+        expect(old.applyCommand(0, { type: 'ring', version: old.tableVersion, t: 1100 })).toBe(true);
+        expect(old.players[0].misses).toBe(1);
+        expect(Game.replay([{ name: 'A' }, { name: 'B' }], { seed: 1 }, []).rules).toBe(1);
+        expect(versus(1).rules).toBe(RULES_VERSION);
+    });
+
+    it('オンラインは通信の分だけ長く待つ', () => {
+        const game = broken();
+        game.mode = 'online';
+        const version = game.tableVersion;
+        expect(game.applyCommand(0, { type: 'ring', version, t: 1000 + BROKE_GRACE_ONLINE_MS - 1 })).toBe(false);
+        expect(game.applyCommand(0, { type: 'ring', version, t: 1000 + BROKE_GRACE_ONLINE_MS })).toBe(true);
     });
 });
 
