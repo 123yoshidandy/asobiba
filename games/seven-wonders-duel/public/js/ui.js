@@ -71,6 +71,10 @@ const scienceOf = (player) => {
     return list;
 };
 
+const PICK_PHASES = ['progress', 'library', 'destroy', 'revive', 'starter'];
+// 足りないコインと、そのうち資源を買うぶん
+const shortText = (o, coins) => `コインがあと${o.price - coins}足りません${o.trade ? `（足りない資源を買うのに${o.trade}コイン）` : ''}`;
+
 export default class UI {
     constructor() {
         this.settings = loadSettings();
@@ -249,7 +253,7 @@ export default class UI {
         });
         $('#card-detail-buttons').addEventListener('click', (event) => {
             const button = event.target.closest('button[data-action]');
-            if (!button || button.disabled) return;
+            if (!button || button.disabled || performance.now() < (this.detailReadyAt ?? 0)) return;
             const { action, wonder } = button.dataset;
             if (action === 'close') {
                 $('#card-detail').close();
@@ -425,12 +429,25 @@ export default class UI {
 
     renderStatus() {
         const v = this.view;
-        const last = v.logs.at(-1) ?? '';
         const mine = v.actors.includes(v.you);
         $('#status').classList.toggle('mine', mine);
         // 終局の窓は閉じられるので、ここから出し直せる（もう一度・再戦も窓の中）
         const result = v.phase === 'end' ? '<button type="button" class="btn primary status-btn" data-act="result">結果・もう一度</button>' : '';
-        $('#status').innerHTML = `<strong>${escapeHtml(this.statusText())}</strong><span class="last">${escapeHtml(last)}</span>${result}`;
+        const choose = mine && PICK_PHASES.includes(v.phase) ? '<button type="button" class="btn primary status-btn">選ぶ</button>' : '';
+        const lines = this.recentLines().map(l => `<span>${escapeHtml(l)}</span>`).join('');
+        $('#status').innerHTML = `<strong>${escapeHtml(this.statusText())}</strong><span class="last">${lines}</span>${result}${choose}`;
+    }
+
+    // 自分が最後にカードを使ったあとの記録（新しい2件）。なければ最後の1件
+    recentLines() {
+        const v = this.view;
+        const name = `${v.players[v.you].name}：`;
+        let mine = -1;
+        v.logs.forEach((line, i) => {
+            if (line.startsWith(name) && /を建てた|を捨てて|捨て札から|進歩トークン/.test(line)) mine = i;
+        });
+        const after = mine < 0 ? [] : v.logs.slice(mine + 1);
+        return after.length ? after.slice(-2) : v.logs.slice(-1);
     }
 
     // 新しい出来事から効果音を1つ鳴らす。自分の手はその音、相手の手は notify、自分の番になったら turn、終わりは勝ち負け
@@ -586,7 +603,7 @@ export default class UI {
 
     maybePrompt() {
         const v = this.view;
-        const mine = v.actors.includes(v.you) && ['progress', 'library', 'destroy', 'revive', 'starter'].includes(v.phase);
+        const mine = v.actors.includes(v.you) && PICK_PHASES.includes(v.phase);
         if (!mine) {
             if ($('#pick').open) $('#pick').close();
             return;
@@ -599,7 +616,7 @@ export default class UI {
 
     reopenPrompt() {
         const v = this.view;
-        if (!v || !v.actors.includes(v.you) || !['progress', 'library', 'destroy', 'revive', 'starter'].includes(v.phase)) return false;
+        if (!v || !v.actors.includes(v.you) || !PICK_PHASES.includes(v.phase)) return false;
         this.openPick();
         return true;
     }
@@ -651,6 +668,8 @@ export default class UI {
         const s = v.structure[slot];
         if (!s?.faceUp || s.taken) return;
         this.detailSlot = slot;
+        this.detailKey = s.key;
+        this.detailAge = v.age;
         const key = s.key;
         const c = CARDS[key];
         const o = v.options?.cards[slot];
@@ -670,24 +689,28 @@ export default class UI {
         if (o) {
             const priceText = o.chain ? '連鎖で無料' : o.price ? `${o.price}コイン` : '無料';
             buttons += `<button class="btn primary" data-action="build" ${o.canBuild ? '' : 'disabled'}>建てる（${priceText}）</button>`;
+            if (!o.canBuild) buttons += `<p class="note">${escapeHtml(shortText(o, v.players[v.you].coins))}</p>`;
             buttons += `<button class="btn gold" data-action="discard">捨てて${v.options.discard}コイン</button>`;
             const wonders = Object.entries(v.options.wonders);
             if (wonders.length && v.wondersLeft > 0) {
                 buttons += `<div class="wonder-choices">${wonders.map(([w, wo]) => `<button class="btn wonder-btn" data-action="wonder" data-wonder="${w}" ${wo.canBuild ? '' : 'disabled'}>
-                    <span class="wb-name">${WONDERS[w].name}</span><span class="wb-cost">${costHtml(WONDERS[w].cost)}</span><span class="wb-price">${wo.price ? `${wo.price}コイン` : '無料'}</span></button>`).join('')}</div>`;
+                    <span class="wb-name">${WONDERS[w].name}</span><span class="wb-cost">${costHtml(WONDERS[w].cost)}</span><span class="wb-price">${wo.price ? `${wo.price}コイン` : '無料'}${!wo.canBuild && wo.price > v.players[v.you].coins ? `（あと${wo.price - v.players[v.you].coins}）` : ''}</span></button>`).join('')}</div>`;
+            } else if (wonders.length) {
+                buttons += '<p class="note">七不思議は2人合わせて7つまでなので、もう建てられません</p>';
             }
         } else {
             buttons += '<button class="btn secondary" data-action="close">閉じる</button>';
         }
         $('#card-detail-buttons').innerHTML = buttons;
         this.markDetailHint();
-        $('#card-detail').showModal();
+        if (!$('#card-detail').open) $('#card-detail').showModal();
     }
 
     openDraftWonder(key) {
         const v = this.view;
         const mine = v.draft?.picker === v.you;
         this.detailSlot = null;
+        this.detailKey = key;
         $('#card-detail-body').innerHTML = `
             <h2 tabindex="-1" autofocus>${WONDERS[key].name}</h2>
             <div class="detail-row"><div class="big-wonder">${wonderHtml(key)}</div><ul class="detail-text">${wonderText(key).map(l => `<li>${l}</li>`).join('')}</ul></div>`;
@@ -695,13 +718,23 @@ export default class UI {
             ? `<button class="btn primary" data-action="pickWonder" data-wonder="${key}">これを選ぶ</button><button class="btn secondary" data-action="close">閉じる</button>`
             : '<button class="btn secondary" data-action="close">閉じる</button>';
         this.markDetailHint();
-        $('#card-detail').showModal();
+        if (!$('#card-detail').open) $('#card-detail').showModal();
     }
 
-    // 状態が変わったら、開いている説明を閉じる（取れなくなったカードで操作しないように）
+    // 状態が変わったら、開いている説明を今の内容に直す。そのカードがなくなったら閉じる（取れなくなったカードで操作しないように）
     refreshOpenDialogs() {
-        if ($('#card-detail').open) $('#card-detail').close();
+        if ($('#card-detail').open) this.refreshCardDetail();
         if ($('#city-detail').open) this.openCity(Number($('#city-detail').dataset.seat));
+    }
+
+    refreshCardDetail() {
+        const v = this.view;
+        const had = !!$('#card-detail-buttons [data-action]:not([data-action="close"])');
+        if (this.detailSlot === null && v.draft?.offer.includes(this.detailKey)) this.openDraftWonder(this.detailKey);
+        else if (this.detailSlot !== null && v.age === this.detailAge && v.structure[this.detailSlot]?.key === this.detailKey && !v.structure[this.detailSlot].taken) this.openCard(this.detailSlot);
+        else return $('#card-detail').close();
+        // 読んでいる途中で操作のボタンが現れたら、直後の押しは受けない
+        if (!had && $('#card-detail-buttons [data-action]:not([data-action="close"])')) this.detailReadyAt = performance.now() + 600;
     }
 
     openCity(seat) {
