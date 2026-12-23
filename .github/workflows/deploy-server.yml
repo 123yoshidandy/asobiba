@@ -64,6 +64,7 @@ jobs:
   # ジョブの if では secrets を読めないので、ここで Secret の有無を調べて、次のジョブに渡す
   check:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     outputs:
       enabled: ${{ steps.secret.outputs.enabled }}
     steps:
@@ -89,6 +90,7 @@ jobs:
     needs: check
     if: needs.check.outputs.enabled == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: read
       # 最後に成功したデプロイのコミットを、gh run list で調べる
@@ -171,6 +173,7 @@ jobs:
     needs: [check, plan]
     if: needs.check.outputs.enabled == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     permissions:
       contents: read
     strategy:
@@ -216,6 +219,7 @@ jobs:
     needs: check
     if: needs.check.outputs.enabled == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     permissions:
       contents: read
     steps:
@@ -282,6 +286,7 @@ jobs:
     needs: [check, build, test-games]
     if: needs.check.outputs.enabled == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     permissions:
       id-token: write
     steps:
