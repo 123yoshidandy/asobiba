@@ -6,9 +6,10 @@
  * ふつう：出目の確率から、1周（全員が1回ずつ振る）あたりに入るコインの見込みを計算し、
  *        「残りのランドマークの費用 ÷ 1周の見込み」（勝つまでにかかる周の数）が一番小さくなる手を選ぶ
  *        サイコロの数、振り直し、テレビ局の相手、ビジネスセンターの交換も、同じ見込みで決める
- * ふつうは、1手ごとに15% をうっかり（打てる手からでたらめに）打つ
+ * ふつうは、1手ごとに15% をうっかり（打てる手からでたらめに）打ち、ランドマークに届かない番の4割は、見込みを考えずに施設を1つ買う
+ *        （勝ちが決まるランドマークは、必ず建てる）
  * やさしい：1手ごとに85% は打てる手（サイコロの数・振り直し・テレビ局の相手・交換・建てるもの）からでたらめに選び、残りの15% だけふつうの判断をする
- * つよい：ふつうと同じ見込みで決め、うっかりがない（調整値 TUNING を変えても差が出なかったので、差はうっかりの有無でつける）
+ * つよい：ふつうと同じ見込みで決め、うっかりもつい買いもない
  */
 
 import { createRandom } from './random.js';
@@ -22,7 +23,7 @@ export const normalizeLevel = createNormalizeLevel();
 
 // やさしい以外の判断の調整値（easy は normal を使う）
 export const TUNING = {
-    normal: { rerollMargin: 0.25, tradeGain: 0.15, landmarkBonus: 0.05, landmarkRate: 0.02, minIncome: 0.3 },
+    normal: { rerollMargin: 0.25, tradeGain: 0.15, landmarkBonus: 0.05, landmarkRate: 0.02, minIncome: 0.3, impulse: 0.4 }, // impulse：建てられる施設を、見込みを考えずに買う割合（ふつうだけ。ヒントでは入れない）
     strong: { rerollMargin: 0.25, tradeGain: 0.15, landmarkBonus: 0.05, landmarkRate: 0.02, minIncome: 0.3 }
 };
 const RANDOM_RATE = { easy: 0.85, normal: 0.15 }; // この割合で、打てる手からでたらめに選ぶ（ふつうはうっかり。ヒントでは入れない）
@@ -143,6 +144,11 @@ export function chooseCommand(game, seat = game.current, level = game.players[se
     const n = game.players.length;
     level = normalizeLevel(level);
     const rand = cpuRandom(game, seat);
+    // ふつうは、勝ちが決まるランドマークは見落とさない
+    if (level === 'normal' && game.phase === 'build' && landmarkCount(me) === LANDMARK_ORDER.length - 1) {
+        const last = game.buildable(seat).find(key => LANDMARKS[key]);
+        if (last) return { type: 'build', card: last };
+    }
     if (careless && RANDOM_RATE[level] && rand() < RANDOM_RATE[level]) return randomCommand(game, seat, rand);
     const tuning = TUNING[level === 'strong' ? 'strong' : 'normal'];
 
@@ -167,17 +173,22 @@ export function chooseCommand(game, seat = game.current, level = game.players[se
         case 'trade':
             return chooseTrade(game, seat, tuning);
         case 'build':
-            return chooseBuild(game, seat, tuning);
+            return chooseBuild(game, seat, tuning, careless ? rand : null);
         default:
             return null;
     }
 }
 
-function chooseBuild(game, seat, tuning) {
+function chooseBuild(game, seat, tuning, rand) {
     const me = game.players[seat];
     const others = game.players.filter(p => p.id !== seat);
     const n = game.players.length;
     let best = { type: 'pass' };
+    // つい買う：ランドマークに届かない番は、ときどき、コインをためるかを考えずに施設を買う
+    if (rand && tuning.impulse && !game.buildable(seat).some(key => LANDMARKS[key]) && rand() < tuning.impulse) {
+        const shops = game.buildable(seat);
+        if (shops.length) return { type: 'build', card: shops[Math.floor(rand() * shops.length)] };
+    }
     // 見送りより少しでもよい手だけを選ぶ。ランドマークは、コインを相手に取られなくなるので少し有利に見る
     let bestScore = roundsToWin(me, others, n, tuning.minIncome);
     for (const key of game.buildable(seat)) {
