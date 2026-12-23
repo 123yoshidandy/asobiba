@@ -14,7 +14,7 @@ import {
 import {
     movePaths, pathToll, stepLimit, localActions, canStart, auxOptions, choiceCandidates, locName, spaceName, stationAt,
     hireableWorkers, breedingValue, permCerts, certLimit, handLimit, transportCost, scoreOf, taskCounts, objectiveScore,
-    tollOf, backCount, ownedCards
+    tollOf, backCount, ownedCards, startBlock
 } from './rules.js';
 import { PROFILES, LEVELS, normalizeLevel, suggest } from './cpu-player.js';
 import { music } from './music.js';
@@ -31,6 +31,7 @@ import { cpuLevelSetting } from './cpu-levels.js';
 const SETTINGS_KEY = 'great-western-trail.settings';
 const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
 const SLIDE_MS = 520; // 牧場主が進む長さ（普通の速さ）
+const TAP_GUARD_MS = 450; // 選択肢が描き直された直後の、指やマウスの二度押しは受けない
 
 const $ = (selector) => document.querySelector(selector);
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
@@ -158,9 +159,12 @@ export default class UI {
         this.selKey = '';
         this.picks = { trail: {}, rail: {} };
         this.lastLogSeq = 0;
+        this.mySeq = 0;        // 自分が最後に操作したときの、記録の番号
+        this.guardUntil = 0;   // これより前の押し下げは受けない（performance.now の時刻）
         this.wide = window.matchMedia('(min-width: 900px)');
-        this.board = new BoardView($('#trail'), { onPick: (id) => this.onPick('trail', id) });
-        this.rail = new RailView($('#rail'), { onPick: (space) => this.onPick('rail', space) });
+        // 道と鉄道は指やマウスだけで選ぶので、描き直しの直後はいつも受けない
+        this.board = new BoardView($('#trail'), { onPick: (id) => { if (performance.now() >= this.guardUntil) this.onPick('trail', id); } });
+        this.rail = new RailView($('#rail'), { onPick: (space) => { if (performance.now() >= this.guardUntil) this.onPick('rail', space); } });
         // オンライン対戦（入口とロビーは netplay-lobby.js の画面）
         this.online = new NetplayLobby({
             title: 'グレート・ウエスタン・トレイル',
@@ -223,8 +227,11 @@ export default class UI {
         this.controller = controller;
         this.cancelResult?.();
         this.hint = null;
+        this.flash = null;
+        this.guardUntil = 0;
         this.view = this.controller.getView();
         this.lastLogSeq = this.view.logs.at(-1)?.seq ?? 0;
+        this.mySeq = this.lastLogSeq;
         this.boardSeat = this.view.seat;
         this.sel = {};
         this.selKey = '';
@@ -270,6 +277,8 @@ export default class UI {
         const system = logs.filter(l => l.seat === null).at(-1);
         if (system) this.toast(system.text, 3000);
         this.playSound(before, others);
+        // 盤面が進んで選択肢が描き直されるので、直後の二度押しは受けない（選ぶ途中の描き直しは待たせない）
+        if (this.myTurn()) this.guardUntil = performance.now() + TAP_GUARD_MS;
         this.render();
         if (prevState && logs.length > 0) this.animateChanges(prevState, prevHand);
         if (this.view.over) {
@@ -385,12 +394,14 @@ export default class UI {
         document.addEventListener('click', (event) => {
             const button = event.target.closest('button[data-cmd], button[data-act]');
             if (!button || button.disabled || !this.controller || $('#screen-game').hidden) return;
+            // キーボードからの操作（detail が 0）は、二度押しにならないので待たせない
+            if (button.dataset.cmd && this.guarded(event)) return;
             if (button.dataset.cmd) this.send(JSON.parse(decodeURIComponent(button.dataset.cmd)));
             else this.onAct(button.dataset.act, button.dataset.arg);
         });
         $('#hand').addEventListener('click', (event) => {
             const c = event.target.closest('[data-card]');
-            if (c) this.onCardTap(c.dataset.card);
+            if (c) this.onCardTap(c.dataset.card, event);
         });
         window.addEventListener('resize', () => {
             if (!this.controller) return;
@@ -438,6 +449,7 @@ export default class UI {
     send(command) {
         if (!this.controller) return;
         this.flash = null;
+        this.mySeq = this.view?.logs.at(-1)?.seq ?? this.mySeq;
         this.sending = command;
         try {
             this.controller.send(command);
@@ -470,6 +482,8 @@ export default class UI {
         music.play('select');
         this.hint = { at: this.controller.game.commands.length, command };
         if (command.type === 'choose' && command.cards) this.sel = { ...this.sel, cards: [...command.cards] };
+        // 配達のおすすめは、使う証明書と都市も合わせて、円盤のボタンを出す
+        if (command.type === 'choose' && command.certs !== undefined) this.sel = { ...this.sel, certs: command.certs, city: command.city };
         this.render();
         const marked = document.querySelector('.recommended');
         if (marked) marked.scrollIntoView({ block: 'nearest' });
@@ -653,7 +667,21 @@ export default class UI {
             return;
         }
         status.innerHTML = `<b class="you">あなたの番</b><span>${d.title}</span>`;
-        work.innerHTML = `${d.note ? `<p class="note">${d.note}</p>` : ''}<div class="options">${d.html}</div>`;
+        const html = `${this.sinceHtml()}${d.note ? `<p class="note">${d.note}</p>` : ''}<div class="options">${d.html}</div>`;
+        work.innerHTML = html;
+    }
+
+    // 前に自分が操作したあとの、相手の手（続いた同じ人の分は1行にまとめる）
+    sinceHtml() {
+        const lines = [];
+        this.view.logs.filter(l => l.seq > this.mySeq && l.seat !== this.view.seat).forEach(l => {
+            const last = lines.at(-1);
+            if (last && last.seat === l.seat) last.texts.push(l.text);
+            else lines.push({ seat: l.seat, texts: [l.text] });
+        });
+        if (!lines.length) return '';
+        const name = (seat) => (seat === null ? '' : `${this.state.players[seat].name}：`);
+        return `<div class="since">${lines.map(l => `<p class="flash">${escapeHtml(name(l.seat) + l.texts.join('・'))}</p>`).join('')}</div>`;
     }
 
     // ---- 今の選択 ----
@@ -686,15 +714,21 @@ export default class UI {
         // 場所を使う
         const actions = localActions(s, me);
         const buttons = [];
+        let left = 0; // まだ使えるアクションの数
         if (t.mode !== 'aux') {
             actions.forEach((effect, index) => {
                 const used = t.used.includes(index);
-                const ok = !used && canStart(s, me, effect);
-                buttons.push(cmdButton({ type: 'local', index }, `${effectLabel(effect)}${used ? '<small>使った</small>' : ''}`, 'local', !ok));
+                const reason = used ? '使った' : startBlock(s, me, effect);
+                const ok = !reason;
+                if (ok) left++;
+                buttons.push(cmdButton({ type: 'local', index }, `${effectLabel(effect)}${reason ? `<small>${reason}</small>` : ''}`, 'local', !ok));
             });
         }
-        if (!t.mode) auxOptions(s, me, false).forEach(o => buttons.push(cmdButton({ type: 'aux', kind: o.kind }, `補助：${auxLabel(o.kind, false)}`, 'aux')));
-        buttons.push(cmdButton({ type: 'end' }, '手番を終える', 'end'));
+        const aux = t.mode ? [] : auxOptions(s, me, false);
+        aux.forEach(o => buttons.push(cmdButton({ type: 'aux', kind: o.kind }, `補助：${auxLabel(o.kind, false)}`, 'aux')));
+        // 補助アクションは1つだけなので、何種類あっても残り1つと数える
+        if (aux.length) left++;
+        buttons.push(cmdButton({ type: 'end' }, `手番を終える${left ? `<small>残り${left}</small>` : ''}`, 'end'));
         const tile = s.spots[p.loc];
         const where = locName(s, p.loc);
         const note = actions.length > 0
@@ -723,7 +757,13 @@ export default class UI {
                     list.forEach(c => buttons.push(cmdButton(choose(c), `${BREEDS[c.breed].name}を2枚`)));
                     return finish({ title: `同じ品種2枚を捨てて$${item.money}` });
                 }
-                return finish({ title: '捨てる牛を選ぶ', note: '手札の牛を押してください', select: { mode: 'one', only: list.map(c => c.cards[0]) } });
+                {
+                    // 候補は同じ品種・点の牛を1枚にまとめているので、手札の同じ牛はどれも押せるようにする
+                    const same = (id) => `${card(id).breed}:${card(id).vp}`;
+                    const kinds = new Set(list.map(c => same(c.cards[0])));
+                    const only = p.hand.filter(id => card(id).kind === 'cattle' && kinds.has(same(id)));
+                    return finish({ title: '捨てる牛を選ぶ', note: '手札の牛を押してください', select: { mode: 'one', only } });
+                }
             case 'hire':
             case 'workerBonus':
                 if (item.p === 'hire' || item.bonus === 'hireMinus2') {
@@ -943,10 +983,11 @@ export default class UI {
         const p = s.players[me];
         const base = breedingValue(p.hand) + permCerts(p);
         const certOptions = [...new Set(list.map(c => c.certs))].sort((a, b) => a - b);
-        const certs = certOptions.includes(this.sel.certs) ? this.sel.certs : (certOptions.at(-1) ?? 0);
+        // 証明書は使うと減るので、初めはいちばん少なく選んでおく
+        const certs = certOptions.includes(this.sel.certs) ? this.sel.certs : (certOptions[0] ?? 0);
         const value = base + certs;
         if (certOptions.length > 1) {
-            buttons.push(`<div class="sub">使う証明書（今${p.cert}）</div>`);
+            buttons.push(`<div class="sub">使う証明書（今${p.cert}。使うと収入が増え、遠くの都市に届く）</div>`);
             certOptions.forEach(n => buttons.push(actButton('certs', n, `${n}`, n === certs ? 'on' : '', false)));
         }
         const forCerts = list.filter(c => c.certs === certs);
@@ -962,7 +1003,7 @@ export default class UI {
         });
         if (city) {
             buttons.push('<div class="sub">置く円盤（外すと使えるようになる）</div>');
-            forCerts.filter(c => c.city === city).forEach(c => buttons.push(cmdButton({ type: 'choose', ...c }, discLabel(p, c.disc), 'disc')));
+            forCerts.filter(c => c.city === city).forEach(c => buttons.push(cmdButton({ type: 'choose', ...c }, `${discLabel(p, c.disc)}${certs ? `<small>証明書を${certs}使う</small>` : ''}`, 'disc')));
         }
         return finish({ tab: 'rail', title: `収入と配達：繁殖値 ${value}`, note: `手札の違う品種の繁殖値${breedingValue(p.hand)}${permCerts(p) ? `＋恒久の証明書${permCerts(p)}` : ''}＋証明書${certs}。収入 $${value}` });
     }
@@ -1001,12 +1042,17 @@ export default class UI {
         if (command) this.send(command);
     }
 
-    onCardTap(id) {
+    guarded(event) {
+        return event.detail > 0 && performance.now() < this.guardUntil;
+    }
+
+    onCardTap(id, event) {
         if (!this.view) return;
         const d = this.myTurn() ? this.decision() : null;
         const select = d?.select;
         if (select?.mode === 'one') {
-            if (select.only.includes(id)) this.send({ type: 'choose', cards: [id] });
+            if (!select.only.includes(id)) this.toast('捨てられるのは、手札の牛です');
+            else if (!this.guarded(event)) this.send({ type: 'choose', cards: [id] });
             return;
         }
         if (select?.mode === 'many') {

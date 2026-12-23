@@ -513,3 +513,6 @@ dialog h2 { margin: 0; font-size: 18px; color: var(--accent); outline: none; }
 
 /* 要望・不具合のリンクも、隣のボタンと同じ色にする（指定がないと、リンクの既定の青になる） */
 .feedback-link { color: inherit; }
+
+/* 前の番からの出来事は、選択肢を押し下げないように、低い欄でスクロールする */
+.since { max-height: 3.9em; overflow-y: auto; margin-bottom: 4px; }
