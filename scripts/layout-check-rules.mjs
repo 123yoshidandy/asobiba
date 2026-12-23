@@ -37,7 +37,7 @@ export const KINDS = {
     'audio-off': { level: 'fail', label: 'OFF にしても BGM が止まらない' }
 };
 
-export const ROLE_LABELS = { portal: '一覧へのリンク', bgm: 'BGM の切り替え', start: '開始のボタン', help: '遊び方のボタン' };
+export const ROLE_LABELS = { portal: '一覧へのリンク', bgm: 'BGM の切り替え', start: '開始のボタン', help: '遊び方のボタン', resume: '「続きから」' };
 
 export const issue = (phase, kind, message) => ({ phase, kind, level: KINDS[kind]?.level ?? 'fail', message });
 

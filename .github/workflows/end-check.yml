@@ -2,6 +2,7 @@ name: End Check
 
 # 対局を終局まで進めて、例外がなく結果が出ることをヘッドレス Chrome で確かめる（scripts/end-check.mjs）
 # 知らせるだけで、NG があってもジョブは成功する（一覧は実行の Summary）。公開は止めない
+# main 以外のブランチは、手で流す：gh workflow run end-check.yml --ref <ブランチ> -f games="hex go"
 on:
   push:
     branches: [main]
@@ -72,3 +73,10 @@ jobs:
           node scripts/end-check.mjs --report end-check > end-check/results.md
           cat end-check/results.md >> "$GITHUB_STEP_SUMMARY"
           cat end-check/results.md
+      # 保存ありのタイトルの一覧（titles.html）と画像、結果の表、NG の画面
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: end-check-results
+          path: end-check/
+          if-no-files-found: ignore
