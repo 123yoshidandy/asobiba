@@ -105,10 +105,18 @@ Resources:
       Policies:
         - DynamoDBCrudPolicy:
             TableName: !Ref Table
-        - DynamoDBCrudPolicy:
-            TableName: !Ref StatsTable
-        - DynamoDBCrudPolicy:
-            TableName: !Ref HistoryTable
+        # 記録と履歴は消えないデータなので、使う操作だけ（netplay-kit の dynamo-stats-store.js の record。TransactWrite は中の Put・Update の権限で通る）
+        - Statement:
+            - Effect: Allow
+              Action:
+                - dynamodb:PutItem
+                - dynamodb:UpdateItem
+              Resource: !GetAtt StatsTable.Arn
+        - Statement:
+            - Effect: Allow
+              Action:
+                - dynamodb:PutItem
+              Resource: !GetAtt HistoryTable.Arn
         - Statement:
             - Effect: Allow
               Action: execute-api:ManageConnections
@@ -232,10 +240,24 @@ Resources:
           # POST /results で遊んだ履歴を書き、GET /history で読む
           HISTORY_TABLE_NAME: !Ref HistoryTable
       Policies:
-        - DynamoDBCrudPolicy:
-            TableName: !Ref StatsTable
-        - DynamoDBCrudPolicy:
-            TableName: !Ref HistoryTable
+        # 使う操作だけ（dynamo-stats-store.js）。記録の Delete は名前の変更の TransactWrite で旧名の項目を消す分、Scan はみんなのオンラインの順位の分
+        - Statement:
+            - Effect: Allow
+              Action:
+                - dynamodb:GetItem
+                - dynamodb:PutItem
+                - dynamodb:UpdateItem
+                - dynamodb:DeleteItem
+                - dynamodb:Scan
+              Resource: !GetAtt StatsTable.Arn
+        # BatchWriteItem は、名前の変更で履歴を付け替える分
+        - Statement:
+            - Effect: Allow
+              Action:
+                - dynamodb:PutItem
+                - dynamodb:Query
+                - dynamodb:BatchWriteItem
+              Resource: !GetAtt HistoryTable.Arn
         - DynamoDBReadPolicy:
             TableName: !Ref Table
 
@@ -331,7 +353,7 @@ Resources:
       RouteKey: GET /history/summary
       Target: !Sub integrations/${StatsIntegration}
 
-  # みんなのオンラインの順位（読むだけ。StatsFunction が StatsTable を Scan して数え、60秒は覚えた集計を使う。権限は今の DynamoDBCrudPolicy のまま）
+  # みんなのオンラインの順位（読むだけ。StatsFunction が StatsTable を Scan して数え、60秒は覚えた集計を使う。Scan の権限は StatsFunction にある）
   StatsOnlineRoute:
     Type: AWS::ApiGatewayV2::Route
     Properties:
