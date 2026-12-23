@@ -8,7 +8,8 @@
     "./picker.js": "./picker.js",
     "./resume.js": "./resume.js",
     "./undo.js": "./undo.js",
-    "./hint.js": "./hint.js"
+    "./hint.js": "./hint.js",
+    "./tsume-page.js": "./tsume-page.js"
   },
   "dependencies": {
     "netplay-kit": "*"
