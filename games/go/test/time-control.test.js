@@ -140,6 +140,19 @@ describe('持ち時間（ローカルのコントローラー）', () => {
         options: { size: 9, clock }
     });
 
+    it('時間切れで終わった対局は待ったできない', async () => {
+        vi.useFakeTimers();
+        const controller = new LocalGameController(setup(false));
+        controller.send(mv(at(9, 2, 2)));
+        expect(controller.getView().canUndo).toBe(true);
+        await vi.advanceTimersByTimeAsync(10100);
+        expect(controller.game.isOver()).toBe(true);
+        expect(controller.getView().canUndo).toBe(false);
+        expect(controller.undo()).toBe(false);
+        expect(controller.game.isOver()).toBe(true);
+        controller.stop();
+    });
+
     it('かかった時間を記録し、使い切ったらタイマーで時間切れになる', async () => {
         vi.useFakeTimers();
         const controller = new LocalGameController(setup(false));
