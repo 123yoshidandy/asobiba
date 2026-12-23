@@ -15,6 +15,7 @@ export function createGameView(game, seat, { since = 0 } = {}) {
         seat,
         current: game.current,
         first: game.first,
+        ply: game.commands.filter(c => c.command.type !== 'timeout').length,   // 何手目の局面か（終局のあとの見返し）
         players: game.players.map(p => ({
             id: p.id, name: p.name, isCPU: p.isCPU,
             side: s.sides[p.id],
