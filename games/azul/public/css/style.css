@@ -16,6 +16,7 @@
     --t: 28px;
     --f: 24px;
     --m: 10px;
+    --cols: 5;
     font-family: 'M PLUS Rounded 1c', 'Hiragino Maru Gothic ProN', 'Hiragino Sans', sans-serif;
 }
 
@@ -377,7 +378,7 @@ button {
     flex-wrap: wrap;
     justify-content: center;
     gap: 6px;
-    max-width: calc(var(--f) * 2.6 * 5 + 6px * 4);
+    max-width: calc(var(--f) * 2.6 * var(--cols) + 6px * (var(--cols) - 1) + 1px);
 }
 .factory {
     width: calc(var(--f) * 2.6);
@@ -408,6 +409,8 @@ button {
     transition: transform calc(0.12s * var(--motion-scale, 1)), opacity calc(0.12s * var(--motion-scale, 1));
 }
 .ftile { width: var(--f); height: var(--f); }
+/* タイルの間のすき間も、近いほうのタイルを押したことにする */
+.ftile::before { content: ''; position: absolute; inset: calc(var(--f) * -0.06); }
 .ftile .tile, .center-group .tile, .center-first .tile { filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.35)); }
 .picked { transform: translateY(-3px) scale(1.06); }
 .picked .tile { filter: drop-shadow(0 0 0 var(--gold)) drop-shadow(0 0 3px var(--gold)) drop-shadow(0 3px 3px rgba(0, 0, 0, 0.4)); }

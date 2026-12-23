@@ -81,6 +81,7 @@ CPU の判断には、ゲームの乱数を使わない（状態から作った�
 | `public/js/cpu-player.js` | CPU |
 | `public/js/game-controller.js` | ローカル対戦のコントローラー（`getView()` / `send(command)`）。途中経過の保存 |
 | `public/js/main.js` | 画面と入力 |
+| `public/js/layout.js` | 縦持ちの駒の大きさと、工房の並べ方 |
 | `public/js/motion.js` | タイルが飛ぶ動き |
 | `public/sw.js` | Service Worker（オフライン） |
 | `scripts/cpu-match.mjs` | CPU の強さを測る |
