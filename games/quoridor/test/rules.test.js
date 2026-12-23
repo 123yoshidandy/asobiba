@@ -218,3 +218,17 @@ describe('勝ち負けと進行', () => {
         expect(game.lastError).toBe('ほかの壁と交差します');
     });
 });
+
+describe('パスしかできない局面', () => {
+    // 4人。左端の幅1の通路の奥に席0、手前に席1と席2の駒が並び、壁は残っていない
+    const stuck = () => board({ players: 4, pawns: [[0, 8], [0, 7], [0, 6], [8, 4]], walls: ['v0,7', 'v0,5'], left: [0, 0, 0, 0] });
+
+    it('通る手はパスだけで、パスすると次の人の番になる', () => {
+        expect(pawnMoves(stuck())).toEqual([]);
+        expect(legalActions(stuck())).toEqual([{ type: 'pass' }]);
+        const game = new Game([{ name: 'あ' }, { name: 'い' }, { name: 'う' }, { name: 'え' }], { seed: 1 });
+        game.state = stuck();
+        expect(game.applyCommand(0, { type: 'pass' })).toBe(true);
+        expect(game.current).toBe(1);
+    });
+});
