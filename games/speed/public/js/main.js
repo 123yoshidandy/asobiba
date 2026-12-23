@@ -26,6 +26,7 @@ const RESULT_DELAY_MS = 900;
 const CLOCK_MS = 200;
 const TOAST_MS = 1500;
 const BANNER_MS = 800;
+const READY_MS = 1000;   // 止めた時計を動かす前の「よーい」
 const FLY_MS = 170;
 const REPLAY_SPEEDS = [1, 2, 4];
 // オンライン：期限（めくり直し・CPU の手）にサーバーへ確かめさせる ping の間隔
@@ -56,7 +57,8 @@ const app = {
     clockTimer: null,
     pingTimer: null,
     toastTimer: null,
-    bannerTimer: null
+    bannerTimer: null,
+    readyTimer: null
 };
 
 const escapeHtml = text => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
@@ -115,6 +117,7 @@ function clearTransient() {
     app.selected = null;
     app.queued = null;
     hideToast();
+    cancelReady();
     hideBanner();
     document.querySelectorAll('.flyer').forEach(flyer => flyer.remove());
     for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close();
@@ -355,7 +358,7 @@ function playSounds(events, view) {
     }
 }
 
-function showBanner(text) {
+function showBanner(text, duration = BANNER_MS) {
     const banner = $('#banner');
     banner.textContent = text;
     banner.hidden = false;
@@ -363,7 +366,7 @@ function showBanner(text) {
     void banner.offsetWidth;
     banner.classList.add('show');
     clearTimeout(app.bannerTimer);
-    app.bannerTimer = setTimeout(hideBanner, BANNER_MS);
+    app.bannerTimer = setTimeout(hideBanner, duration);
 }
 
 function hideBanner() {
@@ -451,13 +454,40 @@ function showLog() {
     $('#log-list').scrollTop = $('#log-list').scrollHeight;
 }
 
-function openDialog(dialog) {
+function pauseGame() {
+    cancelReady();
     app.controller?.pause();
+}
+
+function cancelReady() {
+    if (app.readyTimer === null) return;
+    clearTimeout(app.readyTimer);
+    app.readyTimer = null;
+    hideBanner();
+}
+
+// 止めた時計を動かす。CPU との対戦の途中なら、CPU がすぐ出さないように「よーい」を見せてから
+// （その間も時計は止まったままなので、記録の時刻はずれない）
+function resumeGame() {
+    const controller = app.controller;
+    if (!controller) return;
+    if (!isLocal() || !controller.paused || app.view?.phase !== 'play') return controller.resume?.();
+    cancelReady();
+    showBanner('よーい…', READY_MS);
+    app.readyTimer = setTimeout(() => {
+        app.readyTimer = null;
+        hideBanner();
+        controller.resume();
+    }, READY_MS);
+}
+
+function openDialog(dialog) {
+    pauseGame();
     if (!dialog.open) dialog.showModal();
 }
 
 function onDialogClose() {
-    if (!document.querySelector('dialog[open]') && !document.hidden) app.controller?.resume();
+    if (!document.querySelector('dialog[open]') && !document.hidden) resumeGame();
 }
 
 // ===== 結果 =====
@@ -590,8 +620,8 @@ function init() {
 
     // 別のタブを見ている間は時計を止める（ローカルだけ。オンラインは止まらない）
     document.addEventListener('visibilitychange', () => {
-        if (document.hidden) app.controller?.pause();
-        else if (!document.querySelector('dialog[open]')) app.controller?.resume();
+        if (document.hidden) pauseGame();
+        else if (!document.querySelector('dialog[open]')) resumeGame();
     });
 
     preventZoom();
