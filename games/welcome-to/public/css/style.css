@@ -418,3 +418,13 @@ button.recommended { box-shadow: 0 0 0 2px #7fe8ff, 0 0 12px rgba(127, 232, 255,
 #result .buttons { gap: 8px; }
 #result .buttons .btn { flex: 1 1 0; min-width: 0; padding-left: 6px; padding-right: 6px; white-space: nowrap; }
 .actions[hidden] { display: none; }
+
+.others-log { margin: 0; padding: 0; list-style: none; font-size: 12px; color: var(--muted); line-height: 1.6; }
+.others-log .head { margin-top: 4px; font-weight: 800; }
+
+/* 狭い縦画面では、上の帯のボタンを詰めて、右端を切らさない */
+@media (max-width: 440px) {
+    .topbar { gap: 4px; }
+    .topbar .icon-btn { width: 32px; }
+    .topbar .long { display: none; }
+}
