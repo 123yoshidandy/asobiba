@@ -106,7 +106,14 @@ export function paintReviewButtons(root, status) {
 // クリックが見返しのボタンなら、進む手数（-1 か 1）。違えば 0
 export const reviewStepOf = (event) => Number(event.target.closest?.('[data-review]')?.dataset.review) || 0;
 
-const STYLE = '.rv-btn{display:grid;place-items:center;flex:none;width:44px;height:44px;padding:0 0 4px;border:none;border-radius:10px;font:700 28px/1 system-ui,sans-serif;color:inherit;background:rgba(255,255,255,.14);cursor:pointer;touch-action:manipulation}.rv-btn:disabled{opacity:.3;cursor:default}.rv-btn[hidden]{display:none}';
+const STYLE = '.rv-btn{display:grid;place-items:center;flex:none;width:44px;height:44px;padding:0 0 4px;border:none;border-radius:10px;font:700 28px/1 system-ui,sans-serif;color:inherit;background:rgba(255,255,255,.14);cursor:pointer;touch-action:manipulation}.rv-btn:disabled{opacity:.3;cursor:default}.rv-btn[hidden]{display:none}'
+    // .rv-row：対局者の欄などを‹ ›で挟む入れ物。ボタンは高さに数えないので、出しても行の高さは変わらない
+    + '.rv-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"b m f";align-items:center;min-width:0;max-width:100%}'
+    + '.rv-row>:not(.rv-btn){grid-area:m;min-width:0;max-width:100%}'
+    + '.rv-row>.rv-btn{grid-area:b;margin:-22px 6px -22px 0}.rv-row>.rv-btn[data-review="1"]{grid-area:f;margin:-22px 0 -22px 6px}'
+    // 低い横向き（欄が縦に並ぶ）では、ボタンを下に並べる
+    + '@media (orientation:landscape) and (max-height:520px){.rv-row{grid-template-columns:auto auto;grid-template-areas:"m m" "b f";justify-content:center}'
+    + '.rv-row>.rv-btn,.rv-row>.rv-btn[data-review="1"]{margin:6px 6px 0}}';
 
 if (globalThis.document?.head?.appendChild) {
     const style = globalThis.document.createElement('style');

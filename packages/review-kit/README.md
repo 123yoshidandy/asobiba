@@ -23,6 +23,7 @@ node packages/review-kit/scripts/sync.mjs check --all       # 同期したゲー
    - 押されたら `this.review.step(delta, fill)`。そのあと、結果の窓の予約を取り消し（`resultShown = true`）、ヒントの印を消して描き直す
    - `fill`（「続きから」の対局を、はじめから見返す）：`replayViews(Game, this.controller.game.persist(), game => createGameView(game, null))`。オンラインでは null
 3. ボタンの置き場所は、盤の大きさと画面の高さが変わらない所にする
+   - 対局者の欄を挟むなら、`<div class="rv-row">` の中に ‹・欄・› の順で置く（見た目は部品が入れる）
    - 作り直す帯の中なら `reviewButtonHtml(delta, status)`、HTML に置くなら `<button type="button" class="rv-btn" data-review="-1" hidden>` と `paintReviewButtons(root, status)`。押した手数は `reviewStepOf(event)`
    - ボタンは 44×44px。見た目（`.rv-btn`）は部品が入れる。帯が 44px より低ければ、上下の余白を負にする
 4. 手数は `reviewLabel(status)`（「12 / 40手」）。棋譜の欄があるゲームは、欄を増やさず、見返している手に印を付ける
