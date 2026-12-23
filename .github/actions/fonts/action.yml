@@ -1,17 +1,24 @@
 # 画面を撮るワークフローの準備：日本語の字体を入れる
-# 取得が止まったまま時間切れまで待つことがあったので、1回を2分で打ち切り、3回までやり直す
+# 字体（約60MB）の取得が、止まったり遅くて時間切れになったりすることがあったので、一度取れたものをキャッシュに置いて使い回す
+# キャッシュがないときだけ取りに行く。1回を4分で打ち切り、3回までやり直す（途中まで取れた分は、次の回に続きから取る）
 name: Japanese fonts
-description: Install Japanese fonts with a time limit and retries
+description: Install Japanese fonts from the cache, or download them with a time limit and retries
 runs:
   using: composite
   steps:
-    - shell: bash
+    - id: cache
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/noto-cjk
+        key: fonts-noto-cjk-v1
+    - if: steps.cache.outputs.cache-hit != 'true'
+      shell: bash
       run: |
-        apt=(sudo timeout --kill-after=10 120 apt-get -q -o Acquire::http::Timeout=20 -o Acquire::Retries=2 -o DPkg::Lock::Timeout=30)
+        apt=(sudo timeout --kill-after=10 240 apt-get -q -o Acquire::http::Timeout=20 -o Acquire::Retries=2 -o DPkg::Lock::Timeout=30)
         for try in 1 2 3; do
           if "${apt[@]}" update && "${apt[@]}" install -y fonts-noto-cjk; then
-            # 字体のキャッシュを先に作る（CJK 字体の読み込みが、最初の Chrome の起動を遅らせる疑い。#99）
-            fc-cache -f
+            mkdir -p ~/noto-cjk
+            dpkg -L fonts-noto-cjk | grep -E '\.(ttc|otf)$' | xargs -I{} cp {} ~/noto-cjk/
             exit 0
           fi
           echo "::warning::字体を入れられなかった（${try}回目）"
@@ -19,3 +26,11 @@ runs:
           sleep 5
         done
         exit 1
+    - shell: bash
+      run: |
+        mkdir -p ~/.local/share/fonts
+        cp ~/noto-cjk/* ~/.local/share/fonts/
+        # 字体のキャッシュを先に作る（CJK 字体の読み込みが、最初の Chrome の起動を遅らせる疑い。#99）
+        fc-cache -f
+        # 入っていなければ、文字が四角になった画面を検査してしまうので、ここで止める
+        fc-list :lang=ja | grep -q 'Noto Sans CJK'
