@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { describe, it, expect, afterEach, beforeEach, beforeAll, afterAll } from 'vitest';
+import { describe, it, expect, vi, afterEach, beforeEach, beforeAll, afterAll } from 'vitest';
 import { resolveOnlineServerUrl, loadDeployedServerUrl, createServerUrlGetter, OnlineGameController, NetplayLobby } from '../client/netplay-lobby.js';
 import NetplayClient from '../client/netplay-client.mjs';
 import { startDevServer, startMultiDevServer } from '../server/dev-server.js';
@@ -1019,5 +1019,34 @@ describe('NetplayLobby の複数を選ぶ設定（type: multi。1.26.0）', () =
         const lobby = await open();
         expect(lobby.roomDetails({ players: 1, maxPlayers: 4, settings: { sets: ['base', 'sea'] } })).toBe('1/4人・拡張：基本・海辺');
         expect(lobby.roomDetails({ players: 1, maxPlayers: 4, settings: { sets: SETS } })).toBe('1/4人・拡張：すべて（3件）');
+    });
+});
+
+describe('NetplayLobby：切断した席の通知の［待つ］', () => {
+    it('閉じても、切れたままなら60秒後に出し直す。戻れば待ちを消す', () => {
+        vi.useFakeTimers();
+        try {
+            const takeover = { hidden: true, querySelector: () => ({}) };
+            const player = { seat: 1, name: 'はる', isCPU: false, left: false, connected: false, disconnectedAt: Date.now() - 30000 };
+            const state = { status: 'playing', spectator: false, disconnectGraceMs: 30000, players: [player] };
+            const self = Object.assign(Object.create(NetplayLobby.prototype), {
+                mode: 'playing', takeover, mount: () => {}, takeoverSnoozed: new Map(),
+                controller: { lobby: state, net: { isOpen: () => true, serverNow: () => Date.now() } }
+            });
+            self.updateTakeover();
+            expect(takeover.hidden).toBe(false);
+            self.takeoverSnoozed.set(self.takeoverTarget.key, Date.now() + 60000);
+            self.updateTakeover();
+            expect(takeover.hidden).toBe(true);
+            vi.advanceTimersByTime(60100);
+            expect(takeover.hidden).toBe(false);
+            self.takeoverSnoozed.set(self.takeoverTarget.key, Date.now() + 60000);
+            player.connected = true;
+            self.updateTakeover();
+            expect(self.takeoverSnoozed.size).toBe(0);
+            expect(takeover.hidden).toBe(true);
+        } finally {
+            vi.useRealTimers();
+        }
     });
 });
