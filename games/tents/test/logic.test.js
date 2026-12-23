@@ -43,4 +43,19 @@ describe('テントのロジック', () => {
         const touching = tents.applyInput(pair, tents.initialState(pair), { cells: [3, 4], value: TENT });
         expect(tents.check(pair, touching).solved).toBe(false);
     });
+
+    it('ヒント：最後まで、答えを見せずに理由を付けて正しい手で進む', () => {
+        for (const seed of [1, 2, 3]) {
+            const puzzle = generate(seed, 'hard');
+            const { solution } = tents.solve(puzzle);
+            let state = tents.initialState(puzzle);
+            for (let i = 0; i < 300 && !tents.check(puzzle, state).solved; i++) {
+                const { input, message } = tents.hint(puzzle, state);
+                expect(message).not.toBe('ここにテントが入ります');
+                for (const cell of input.cells) expect(input.value === TENT).toBe(solution.cells[cell] === TENT);
+                state = tents.applyInput(puzzle, state, input);
+            }
+            expect(tents.check(puzzle, state).solved).toBe(true);
+        }
+    });
 });
