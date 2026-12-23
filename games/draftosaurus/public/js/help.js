@@ -62,6 +62,7 @@ export function helpMarkup() {
         </ul>
         ${pic('trex')}
         <p>同点なら、ティラノサウルスの少ない方が上。</p>
+        <p>公園は夏の面で遊びます（冬の面はありません）。</p>
     </section>
     <section>
         <h3>操作</h3>
