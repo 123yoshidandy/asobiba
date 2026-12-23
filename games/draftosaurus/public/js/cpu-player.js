@@ -19,7 +19,8 @@ export const LEVELS = {
     // sensible：ふつうの手を打つ割合（残りは、通る手からでたらめに選ぶ）
     easy: { noise: 1.4, foresight: 1, sensible: 0.12 },
     normal: { noise: 1.4, foresight: 1 },
-    strong: { noise: 0, foresight: 1 },
+    // risk：王の座と島は後から点を失うことがあるので、置くのが早いほど大きく引く（点の上限）
+    strong: { noise: 0, foresight: 1, risk: 6 },
     // 比べるための、でたらめに打つ CPU（画面では使わない）
     random: { noise: 100, foresight: 0 }
 };
@@ -86,7 +87,9 @@ export function scoreCandidates(view, cfg = LEVELS.normal, random = viewRandom(v
             const next = clonePark(me.park);
             next[zone].push(dino);
             const ahead = (potential(next, rest, unseen) - base) * cfg.foresight;
-            candidates.push({ command: { type: 'place', dino, zone }, value: gain + ahead + (random() * 2 - 1) * cfg.noise });
+            const risky = (zone === 'king' || zone === 'island') && gain > 0;
+            const discount = risky ? (cfg.risk ?? 0) * Math.min(1, rest / (view.rounds * view.turns - 1)) : 0;
+            candidates.push({ command: { type: 'place', dino, zone }, value: gain + ahead - discount + (random() * 2 - 1) * cfg.noise });
         });
     });
     return candidates;
