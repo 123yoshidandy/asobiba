@@ -31,6 +31,7 @@ const AUTO_REJECT_KEY = 'katan.autoReject'; // 求められた資源を持って
 const CPU_LEVEL_KEY = 'katan.cpuLevel'; // ローカル対戦の CPU の強さ（easy / normal / strong）
 const TOAST_MS = 2500;
 const AUTO_ROLL_DELAY_MS = 700;  // サイコロを振るしかないとき、自動で振るまでの間
+const END_ARM_MS = 800;          // 「手番を終える」は、出た直後は効かない（同じ場所のボタンを押そうとした指で終わらないように）
 const STAMP_MS = 2500;
 const STAMPS = ['👍', '🙏', '😮', '😭', '🤝', '🎉']; // 対戦中に送れるスタンプ（サーバーの定義の stamps と同じ）
 const TITLE_SEED = 20261020;     // タイトル画面の絵に使う盤面
@@ -126,6 +127,9 @@ export default class UI {
         this.draft = null;      // 盤面で押して、まだ決めていない場所 { kind, id, piece, key }
         this.toastTimer = null;
         this.autoTimer = null;
+        this.endShown = false;  // 手番終了のボタンが出ているか
+        this.endArmedAt = 0;    // 手番終了のボタンが効きはじめる時刻（performance.now）
+        this.endTimer = null;
         this.tradeTab = 'bank';
         this.bankChoice = { give: null, get: null };
         this.offer = { give: {}, get: {} };
@@ -164,6 +168,7 @@ export default class UI {
         if (name !== 'game') {
             this.closeDialogs();
             clearTimeout(this.autoTimer);
+            this.endShown = false;
         }
     }
 
@@ -1055,7 +1060,7 @@ export default class UI {
         devButton.dataset.count = me.devCardCount > 0 ? String(me.devCardCount) : '';
         devButton.classList.toggle('ready', view.options?.playableDevCards.length > 0);
         $('act-trade').disabled = !(canAct && view.rolled);
-        $('act-end').disabled = !(canAct && view.rolled) || Boolean(view.realtime && view.done[me.id]);
+        $('act-end').disabled = !(canAct && view.rolled) || Boolean(view.realtime && view.done[me.id]) || !this.armEnd(view);
 
         // アシスト：おすすめの操作のボタンに★
         const hint = this.mode ? null : this.hint(view);
@@ -1065,6 +1070,22 @@ export default class UI {
         ['act-road', 'act-settlement', 'act-city', 'act-dev', 'act-trade', 'act-end'].forEach(id => {
             $(id).classList.toggle('recommended', id === hinted && !$(id).disabled);
         });
+    }
+
+    // 手番終了のボタンが新しく出たら、少しの間は押せなくする。押せるなら true
+    armEnd(view) {
+        const shown = view.phase !== 'end' && !$('act-end').classList.contains('hidden');
+        const now = performance.now();
+        if (shown && !this.endShown) {
+            this.endArmedAt = now + END_ARM_MS;
+            clearTimeout(this.endTimer);
+            this.endTimer = setTimeout(() => {
+                const current = this.view();
+                if (this.screen === 'game' && current) this.renderActions(current);
+            }, END_ARM_MS + 20);
+        }
+        this.endShown = shown;
+        return now >= this.endArmedAt;
     }
 
     renderLog(view) {
