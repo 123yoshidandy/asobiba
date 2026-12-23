@@ -193,7 +193,7 @@ const sudoku = {
         }
         let best = -1;
         grid.forEach((d, i) => { if (!d && (best < 0 || bitCount(cand[i]) < bitCount(cand[best]))) best = i; });
-        return show(best, answer[best], `${cellName(puzzle, best)}は ${answer[best]} です`);
+        return { ...show(best, answer[best], `${cellName(puzzle, best)}は ${answer[best]} です`), answerOnly: true };
     },
 
     // 試験用：でたらめな1手

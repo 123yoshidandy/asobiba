@@ -253,8 +253,8 @@ const yajilin = {
 
         // 答えを1つ教える：線、なければ黒マス
         const edge = answer.edges.findIndex((v, i) => v === 1 && state.edges[i] !== LINE);
-        if (edge >= 0) return lineHint(edge, 'ここに線が通ります');
-        return blackHint(model.free.find(x => answer.black[x] && state.cells[x] !== BLACK), 'ここは黒マスです');
+        if (edge >= 0) return { ...lineHint(edge, 'ここに線が通ります'), answerOnly: true };
+        return { ...blackHint(model.free.find(x => answer.black[x] && state.cells[x] !== BLACK), 'ここは黒マスです'), answerOnly: true };
     },
 
     // 試験用：でたらめな1手

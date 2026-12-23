@@ -126,7 +126,7 @@ const shikaku = {
             .map(k => ({ k, n: openCandidates(candidates[k], covered).length }))
             .sort((x, y) => x.n - y.n || x.k - y.k);
         if (!choices.length) return null;
-        return show(choices[0].k, `${puzzle.clues[choices[0].k][1]} の長方形は、こうなります`);
+        return { ...show(choices[0].k, `${puzzle.clues[choices[0].k][1]} の長方形は、こうなります`), answerOnly: true };
     },
 
     // 試験用：でたらめな1手（でたらめな小さい長方形を描くか、どこかを消す）

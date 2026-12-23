@@ -139,7 +139,7 @@ const lightup = {
         }
         const next = whites.find(cell => answer.has(cell) && state.cells[cell] !== LIGHT);
         if (next === undefined) return null;
-        return place([next], LIGHT, 'ここに明かりが入ります');
+        return { ...place([next], LIGHT, 'ここに明かりが入ります'), answerOnly: true };
     },
 
     // 試験用：でたらめな1手

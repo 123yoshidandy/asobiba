@@ -224,7 +224,7 @@ const tents = {
         }
         const next = [...answer].find(cell => !isTent(cell));
         if (next === undefined) return null;
-        return place([next], TENT, 'ここにテントが入ります');
+        return { ...place([next], TENT, 'ここにテントが入ります'), answerOnly: true };
     },
 
     // 試験用：でたらめな1手

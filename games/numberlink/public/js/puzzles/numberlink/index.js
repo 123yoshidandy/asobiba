@@ -141,7 +141,7 @@ const numberlink = {
         if (!open.length) return null;
         open.sort((x, y) => answer[x].length - answer[y].length || x - y);
         const pair = open[0];
-        return show(pair, state.paths[pair][0] ?? answer[pair][0], `${pair + 1} の線は、こうつながります`);
+        return { ...show(pair, state.paths[pair][0] ?? answer[pair][0], `${pair + 1} の線は、こうつながります`), answerOnly: true };
     },
 
     // 試験用：でたらめな1手（どれかの数字から、でたらめに数マス進む線）

@@ -139,7 +139,7 @@ const statuePark = {
         const target = cell >= 0 ? cell : state.cells.findIndex((v, i) => open(i));
         if (target < 0) return null;
         const value = answer[target] ? PAINT : DOT;
-        return show([target], value, value === PAINT ? 'ここは塗るマスです' : 'ここは塗らないマス（・）です');
+        return { ...show([target], value, value === PAINT ? 'ここは塗るマスです' : 'ここは塗らないマス（・）です'), answerOnly: true };
     },
 
     // 試験用：でたらめな1手

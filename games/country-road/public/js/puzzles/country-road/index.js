@@ -263,7 +263,7 @@ const countryRoad = {
         // 答えの線を1つ教える（引いた線の先を、先に）
         const missing = answer.edges.flatMap((v, edge) => (v === 1 && state.edges[edge] !== LINE ? [edge] : []));
         const nearLine = (edge) => geo.edgeEnds[edge].some(v => geo.vertexEdges[v].some(x => state.edges[x] === LINE));
-        return lineHint(missing.find(nearLine) ?? missing[0], 'ここに線が通ります');
+        return { ...lineHint(missing.find(nearLine) ?? missing[0], 'ここに線が通ります'), answerOnly: true };
     },
 
     // 試験用：でたらめな1手
