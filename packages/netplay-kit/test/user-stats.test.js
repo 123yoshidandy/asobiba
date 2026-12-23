@@ -114,9 +114,30 @@ describe('そのほか', () => {
         expect(resolveStatsUrl()).toBe('http://localhost:9123');
         globalThis.location = new URL('http://localhost:5000/azul/');
         expect(resolveStatsUrl()).toBe('http://localhost:8787');
+        // 公開したページでは、手元のサーバー以外の指定は使わない（#196）
         globalThis.location = new URL('https://example.github.io/azul/?stats=https://x.example/');
-        expect(resolveStatsUrl()).toBe('https://x.example');
+        expect(resolveStatsUrl({ deployed: 'https://api.example' })).toBe('https://api.example');
+        globalThis.location = new URL('https://example.github.io/azul/?server=wss%3A%2F%2Fx.example');
+        expect(resolveStatsUrl({ deployed: 'https://api.example' })).toBe('https://api.example');
+        globalThis.location = new URL('https://example.github.io/azul/?stats=http://localhost:9123/');
+        expect(resolveStatsUrl()).toBe('http://localhost:9123');
         globalThis.location = new URL('https://example.github.io/web-games/azul/');
+    });
+
+    it('配備先は online-url.js の DEPLOYED_STATS_URL が正で、読めなければ控えの定数（#216）', async () => {
+        const { loadDeployedStatsUrl, statsUrlModule, DEPLOYED_STATS_URL } = stats;
+        expect(statsUrlModule('https://x.example/asobiba/azul/js/netplay/user-stats.js')).toBe('../../../online-url.js');
+        expect(statsUrlModule('https://x.example/asobiba/portal/user-stats.js')).toBe('../online-url.js');
+        await loadDeployedStatsUrl('./no-such-online-url.js');
+        expect(resolveStatsUrl()).toBe(DEPLOYED_STATS_URL);
+        try {
+            await loadDeployedStatsUrl('data:text/javascript,globalThis.DEPLOYED_STATS_URL="https://new.example"');
+            expect(resolveStatsUrl()).toBe('https://new.example');
+            globalThis.DEPLOYED_STATS_URL = '';
+            expect(resolveStatsUrl()).toBeNull();
+        } finally {
+            delete globalThis.DEPLOYED_STATS_URL;
+        }
     });
 
     it('待っている部屋の一覧を GET /rooms で読み、読めなければ null', async () => {

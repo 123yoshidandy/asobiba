@@ -54,8 +54,13 @@ describe('resolveOnlineServerUrl（オンラインの接続先）', () => {
     it('?server= があればそれを使い、?game= が付いていればそのまま', () => {
         at(`https://123yoshidandy.github.io/web-games/azul/?server=${encodeURIComponent('ws://localhost:9999')}`);
         expect(resolveOnlineServerUrl({ game: 'azul', deployed: '' })).toBe('ws://localhost:9999/?game=azul');
-        at(`https://example.com/?server=${encodeURIComponent('wss://y.example/prod?game=go')}`);
+        at(`http://localhost:5000/?server=${encodeURIComponent('wss://y.example/prod?game=go')}`);
         expect(resolveOnlineServerUrl({ game: 'azul' })).toBe('wss://y.example/prod?game=go');
+    });
+
+    it('公開したページでは、?server= は手元のサーバーしか受け付けない（#196）', () => {
+        at(`https://example.github.io/azul/?server=${encodeURIComponent('wss://evil.example/prod')}`);
+        expect(resolveOnlineServerUrl({ game: 'azul', deployed: 'wss://real.example/prod' })).toBe('wss://real.example/prod?game=azul');
     });
 });
 
@@ -610,6 +615,21 @@ describe('NetplayLobby の「CPUに替える」の通知（切断した席が猶
         expect(visibleText(lobby.takeover)).toContain('待つ');
         lobby.close();
         expect(shown()).toBe(false);
+    });
+
+    it('抜けた席の扱い（leaveEffect）で、ボタンと退出の確認の文が変わる（#193）', () => {
+        const { lobby, env, update } = setup({ leaveEffect: 'forfeit' });
+        env.now = 130_000;
+        update();
+        expect(visibleText(lobby.takeover)).toContain('相手を負けにする');
+        lobby.confirmLeave();
+        expect(lobby.ref('leave-note').textContent).toContain('あなたの負け');
+        update({ leaveEffect: 'stop' });
+        expect(visibleText(lobby.takeover)).toContain('対戦から外す');
+        update({ leaveEffect: undefined });
+        lobby.confirmLeave();
+        expect(lobby.ref('leave-note').textContent).toContain('CPU が引き継ぎます');
+        lobby.close();
     });
 
     it('猶予の終わりは端末の時計で待ち、lobby が届かなくても自分で出す', async () => {
