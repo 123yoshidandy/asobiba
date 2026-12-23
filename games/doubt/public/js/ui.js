@@ -149,8 +149,8 @@ export default class UI {
             this.queue = [];
             this.render();
             this.dealIn();
-            this.timer = setTimeout(() => this.pump(), Motion.ms(STEP_MS.deal));
-            Motion.hold(STEP_MS.deal);
+            this.timer = setTimeout(() => this.pump(), STEP_MS.deal);
+            Motion.read(STEP_MS.deal);
         } else {
             this.lastSeq = events.at(-1)?.seq ?? 0; // 始めた時点までの出来事は再生しない
             this.display = this.fromView(this.view);
@@ -358,9 +358,9 @@ export default class UI {
         }
         const event = this.queue.shift();
         const delay = this.step(event);
-        const wait = Motion.ms(delay);
+        const wait = delay;
         if (wait === 0) return this.pump();
-        Motion.hold(delay);
+        Motion.read(delay);
         this.timer = setTimeout(() => this.pump(), wait);
     }
 
