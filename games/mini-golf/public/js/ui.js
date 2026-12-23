@@ -320,7 +320,6 @@ export default class UI {
         if (v.over && !this.resultShown) {
             this.resultShown = true;
             music.play(v.winners.includes(v.seat) ? 'win' : 'lose');
-            this.recordLocalResult(v);
             this.resultTimer = Motion.afterIdle(() => {
                 this.resultTimer = null;
                 this.showResult();
@@ -334,6 +333,8 @@ export default class UI {
         this.view = view;
         const fresh = view.events.filter(e => e.seq > this.lastSeq);
         this.lastSeq = view.eventSeq;
+        // 最後の 1 打を見せ終わる前にホームに戻っても残るように、終わった時点で記録する
+        if (view.over && !this.resultShown) this.recordLocalResult(view);
         const shots = fresh.filter(e => e.type === 'shot');
         // 多くたまっていたら（再接続など）、最後の1打だけを見せる
         if (shots.length > 3) this.queue.push(...shots.slice(-1));
@@ -619,6 +620,8 @@ export default class UI {
     recordLocalResult(v) {
         const controller = this.controller;
         if (!controller || controller.isOnline || controller.game.players.filter(p => !p.isCPU).length !== 1) return;
+        if (this.recordedSeed === controller.game.options.seed) return;
+        this.recordedSeed = controller.game.options.seed;
         const outcome = v.players.length === 1 ? null : outcomeFromWinners(v.winners, v.seat, v.players.length);
         recordResult({ game: GAME, id: `${GAME}-${controller.game.options.seed}`, outcome });
     }
