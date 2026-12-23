@@ -165,6 +165,8 @@ export default class UI {
         });
         // 結果
         $('look').addEventListener('click', () => $('result').close());
+        $('end-result').addEventListener('click', () => this.showResult());
+        $('end-again').addEventListener('click', () => $('again').click()); // 結果の窓の「もう一度」と同じ
         $('again').addEventListener('click', () => {
             $('result').close();
             if (this.controller?.isOnline) this.online.rematch(); // ロビーを出し、ホストの「もう一度」で再戦する
@@ -305,6 +307,7 @@ export default class UI {
         $('screen-game').hidden = false;
         this.renderer.resize();
         this.render({ still: true });
+        this.showEndButtons(view.over);
     }
 
     // ---- 状態 ----
@@ -340,6 +343,7 @@ export default class UI {
         const view = this.controller.getView();
         const previous = this.view;
         this.view = view;
+        if (!view.over) this.showEndButtons(false);
         $('hint').hidden = Boolean(this.controller?.isOnline); // ヒントはローカル対戦だけ
         this.collectLog(view);
         // 新しい1打の再生
@@ -758,6 +762,12 @@ export default class UI {
         this.calloutTimer = setTimeout(() => el.classList.remove('show'), 1900);
     }
 
+    // 終局のあと：結果を閉じたあとも開き直せるように、「結果」と「もう一度」を出す
+    showEndButtons(show) {
+        $('end-result').hidden = !show;
+        $('end-again').hidden = !show || Boolean(this.controller?.lobby?.spectator);
+    }
+
     showResult() {
         const v = this.view;
         if (!v?.over || $('screen-game').hidden) return;
@@ -769,6 +779,7 @@ export default class UI {
             ? `9番を落として勝ちました（打数 ${mine.shots}・ファウル ${mine.fouls}）`
             : `相手が9番を落としました（あなたの打数 ${mine.shots}・ファウル ${mine.fouls}、相手のファウル ${opp.fouls}）`;
         $('result').showModal();
+        this.showEndButtons(true);
     }
 
     toast(message) {

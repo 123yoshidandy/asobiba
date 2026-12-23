@@ -616,7 +616,10 @@ export default class UI {
         const mine = this.isMyTurn();
         const nature = `<span class="nature" title="自然トークン">${natureSvg(22)}${me.nature}</span>`;
         let buttons = '';
-        if (mine && this.wiping) {
+        // 終局のあと：結果を閉じたあとも開き直せるように、「結果」と「もう一度」を出す
+        if (v.phase === 'end') {
+            buttons = `<button class="btn small secondary" data-act="result">結果</button>${this.controller?.lobby?.spectator ? '' : '<button class="btn small primary" data-act="again">もう一度</button>'}`;
+        } else if (mine && this.wiping) {
             buttons = `<button class="btn small secondary" data-act="wipe-cancel">やめる</button>
                 <button class="btn small primary" data-act="wipe-go" ${this.wiping.size ? '' : 'disabled'}>流す</button>`;
         } else if (mine && this.sel) {
@@ -633,8 +636,11 @@ export default class UI {
 
     onAct(event) {
         const button = event.target.closest('button[data-act]');
-        if (!button || !this.isMyTurn()) return;
+        if (!button) return;
         const act = button.dataset.act;
+        if (act === 'result') return this.showResult();
+        if (act === 'again') return $('#again').click(); // 結果の窓の「もう一度」と同じ
+        if (!this.isMyTurn()) return;
         const v = this.view;
         if (act === 'replace3') this.send({ type: 'replace3' });
         else if (act === 'wipe') {

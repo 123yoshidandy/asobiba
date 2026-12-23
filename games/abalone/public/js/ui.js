@@ -159,6 +159,8 @@ class UI {
             if (d.id !== 'result') d.addEventListener('click', e => { if (e.target === d) d.close(); });
         });
         $('look').addEventListener('click', () => $('result').close());
+        $('end-result').addEventListener('click', () => this.showResult());
+        $('end-again').addEventListener('click', () => $('again').click()); // 結果の窓の「もう一度」と同じ
         $('again').addEventListener('click', () => {
             this.cancelResult?.();
             this.cancelResult = null;
@@ -262,6 +264,7 @@ class UI {
         $('screen-title').hidden = true;
         $('screen-game').hidden = false;
         this.render({ still: true });
+        this.showEndButtons(view.over);
         if (!controller.isOnline) controller.scheduleCpu();
     }
 
@@ -283,6 +286,7 @@ class UI {
     render({ still = false } = {}) {
         const view = this.controller.getView();
         this.view = view;
+        if (!view.over) this.showEndButtons(false);
         // 見返しの間は、描く間だけ過去の局面にする（手番・勝敗などの判定は、今のビューのまま）
         this.review.record(view);
         this.view = this.review.apply(view);
@@ -325,6 +329,7 @@ class UI {
         this.cancelResult?.();
         this.cancelResult = null;
         this.resultShown = true;
+        this.showEndButtons(true); // 結果の窓を出す前に見返し始めても、結果を開けるように
         this.hintMove = null;
         this.selection = [];
         this.render({ still: true });
@@ -546,6 +551,12 @@ class UI {
         recordResult({ game: GAME, id, outcome: outcomeFromWinners(view.winner === null ? [] : [view.winner], controller.humanSeat, view.players.length) });
     }
 
+    // 終局のあと：結果を閉じたあとも開き直せるように、「結果」と「もう一度」を出す
+    showEndButtons(show) {
+        $('end-result').hidden = !show;
+        $('end-again').hidden = !show || Boolean(this.controller?.lobby?.spectator);
+    }
+
     showResult() {
         const v = this.view;
         if (!v?.over || $('screen-game').hidden) return;
@@ -555,6 +566,7 @@ class UI {
         const rival = v.players[1 - v.seat];
         $('result-detail').textContent = `押し出した数　あなた ${me.captured}・${rival.name} ${rival.captured}`;
         $('result').showModal();
+        this.showEndButtons(true);
     }
 
     toast(message) {

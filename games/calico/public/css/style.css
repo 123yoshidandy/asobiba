@@ -417,3 +417,8 @@ dialog h2:focus-visible { outline: none; }
 #screen-title :is(#resume, #resume-button, #continue):is(.primary, .btn-primary) { order: -1; box-sizing: border-box; flex: 0 0 auto; align-self: center; justify-self: center; grid-column: 1 / -1; width: 328px; max-width: 100%; min-height: 44px; }
 #screen-title :has(> :is(#resume, #resume-button, #continue):is(.primary, .btn-primary):not([hidden], .hidden)) > :is(#start, #start-button, #start-local, #start-cpu, #start-game-btn, #start-round) { flex: 1 1 auto; align-self: auto; justify-self: stretch; grid-column: auto; width: auto; }
 @media (max-height: 500px) { #screen-title :is(#resume, #resume-button, #continue):is(.primary, .btn-primary) { width: 200px; } }
+
+/* 終局のあと：上の欄に「結果」と「もう一度」を出す。欄の高さは変えず、使えないヒントはしまう */
+.btn.end-btn { flex: none; min-width: 0; height: 34px; padding: 0 8px; border-radius: 9px; font-size: 13px; white-space: nowrap; }
+.bar:has(> .end-btn:not([hidden])) { gap: 4px; }
+.bar:has(> .end-btn:not([hidden])) > #hint { display: none; }

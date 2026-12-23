@@ -532,6 +532,12 @@ class UI {
 
     renderActions() {
         const actions = $('actions');
+        // 終局のあと：結果を閉じたあとも開き直せるように、「結果」と「もう一度」を出す
+        // 見返しの間も出すので、今の局面で判定する
+        if (this.controller?.getView().over) {
+            actions.innerHTML = `<button type="button" class="btn secondary small" data-act="result">結果</button>${this.controller?.lobby?.spectator ? '' : '<button type="button" class="btn primary small" data-act="again">もう一度</button>'}`;
+            return;
+        }
         if (!this.myTurn || this.view.phase !== 'turn') {
             actions.innerHTML = '';
             return;
@@ -553,6 +559,8 @@ class UI {
     // ---- 操作 ----
 
     onAction(act) {
+        if (act === 'result') return this.showResult();
+        if (act === 'again') return $('again').click(); // 結果の窓の「もう一度」と同じ
         if (!this.myTurn) return;
         if (act === 'mode-move' || act === 'mode-build') {
             this.mode = act === 'mode-move' ? 'move' : 'build';

@@ -257,6 +257,8 @@ export default class UI {
             if (this.controller?.undo()) music.play('cancel');
         });
         $('assist').addEventListener('click', () => this.controller?.assist());
+        $('end-result').addEventListener('click', () => this.openResult());
+        $('end-again').addEventListener('click', () => (this.controller?.isOnline ? this.online.rematch() : this.start())); // 結果のシートの「もう一度」と同じ
         $('end-turn').addEventListener('click', () => {
             const v = this.view;
             if (v) this.send(v.current, { type: 'end' });
@@ -448,6 +450,9 @@ export default class UI {
         $('undo').hidden = !local || !my || !!v.result;
         $('undo').disabled = !this.controller?.canUndo();
         $('assist').hidden = !local || !my || !!v.result;
+        // 終局のあと：結果を閉じたあとも開き直せるように、「結果」と「もう一度」を出す
+        $('end-result').hidden = !v.result;
+        $('end-again').hidden = !v.result || Boolean(this.controller?.lobby?.spectator);
         $('end-turn').classList.toggle('recommended', this.hint?.command.type === 'end' && this.hint.at === hintKey(v));
     }
 
@@ -671,7 +676,8 @@ export default class UI {
             items: [
                 // オンラインは、ロビーを出し、ホストの「もう一度」で再戦する
                 { label: 'もう一度', primary: true, run: () => (this.controller?.isOnline ? this.online.rematch() : this.start()) },
-                { label: 'ホーム', center: true, id: 'result-home', run: () => (this.controller?.isOnline ? this.online.leave() : this.showTitle()) }
+                { label: 'ホーム', center: true, id: 'result-home', run: () => (this.controller?.isOnline ? this.online.leave() : this.showTitle()) },
+                { label: '盤面を見る', center: true, run: () => {} }
             ]
         });
     }

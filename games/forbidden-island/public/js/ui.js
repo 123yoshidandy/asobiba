@@ -270,6 +270,8 @@ export default class UI {
             if (button && !button.disabled) this.doAct(button.dataset.act);
         });
         $('step-btn').addEventListener('click', () => this.sendStep());
+        $('end-result').addEventListener('click', () => this.openResult());
+        $('end-again').addEventListener('click', () => (this.controller?.isOnline ? this.online.rematch() : this.start())); // 結果のシートの「もう一度」と同じ
         $('overlay').addEventListener('click', event => {
             if (event.target === $('overlay') && this.sheetKind !== 'discard') this.cancelSheet();
         });
@@ -435,7 +437,10 @@ export default class UI {
         const mine = this.isMyActions() && !this.pick;
         const step = ['draw', 'flood'].includes(v.phase) && this.can(v.current) && !v.result
             && !(this.controller.mode === 'team' && v.players[v.current].isCPU);
-        $('actions').hidden = step;
+        $('actions').hidden = step || !!v.result;
+        // 終局のあと：結果を閉じたあとも開き直せるように、「結果」と「もう一度」を出す
+        $('end-bar').hidden = !v.result;
+        $('end-again').hidden = Boolean(this.controller?.lobby?.spectator);
         $('step').hidden = !step;
         if (step) $('step-btn').textContent = v.phase === 'draw' ? '宝のカードを2枚引く' : `浸水のカードをめくる（あと${v.floodLeft}枚）`;
         const me = v.players[v.current];
@@ -745,7 +750,8 @@ export default class UI {
             items: [
                 // オンラインは、ロビーを出し、ホストの「もう一度」で再戦する
                 { label: 'もう一度', primary: true, run: () => (this.controller?.isOnline ? this.online.rematch() : this.start()) },
-                { label: 'ホーム', center: true, id: 'result-home', run: () => (this.controller?.isOnline ? this.online.leave() : this.showTitle()) }
+                { label: 'ホーム', center: true, id: 'result-home', run: () => (this.controller?.isOnline ? this.online.leave() : this.showTitle()) },
+                { label: '盤面を見る', center: true, run: () => {} }
             ]
         });
     }

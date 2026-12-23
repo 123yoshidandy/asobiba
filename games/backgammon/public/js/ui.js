@@ -557,7 +557,8 @@ export default class UI {
         const button = (action, label, cls, disabled = false) => `<button class="btn small ${cls}${action === best ? ' recommended' : ''}" data-action="${action}"${disabled ? ' disabled' : ''}>${label}</button>`;
         let html = '';
         if (!this.animating) {
-            if (v.over) html = button('again', 'もう一度', 'primary');
+            // 終局のあと：結果を閉じたあとも開き直せるように、「結果」と「もう一度」を出す
+            if (v.over) html = button('result', '結果', 'secondary') + (this.controller?.lobby?.spectator ? '' : button('again', 'もう一度', 'primary'));
             else if (v.phase === 'between') html = button('next', '次のゲーム', 'primary');
             else if (v.phase === 'double' && v.current === me) html = button('drop', `降りる（−${v.cube.value}）`, 'danger') + button('take', `受ける（${v.cube.value * 2}点）`, 'primary');
             else if (v.phase === 'roll' && v.current === me) html = button('double', `ダブル（${v.cube.value * 2}）`, 'secondary', !v.canDouble) + button('roll', 'ロール', 'primary');
@@ -619,6 +620,7 @@ export default class UI {
     onAction(action) {
         const c = this.controller;
         if (!c) return;
+        if (action === 'result') return this.showResult();
         if (action === 'undo' && this.turn?.steps.length) {
             music.play('cancel');
             this.turn.steps.pop();

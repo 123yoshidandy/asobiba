@@ -354,6 +354,8 @@ export default class UI {
     }
 
     act(action, data) {
+        if (action === 'result') return this.showRound(this.view.roundsScored - 1, true);
+        if (action === 'again') return void (this.controller?.isOnline ? this.online.rematch() : this.newGame()); // 結果の窓の「もう一度」と同じ
         const sel = this.sel;
         const send = (command) => {
             if (this.roundPending) return;
@@ -571,7 +573,10 @@ export default class UI {
         const sel = this.sel;
         const cancel = '<button class="btn small ghost" data-act="cancel" aria-label="やめる">×</button>';
         let html;
-        if (this.myTurn('place') || this.myTurn('final')) {
+        // 終局のあと：結果を閉じたあとも開き直せるように、「結果」と「もう一度」を出す
+        if (view.phase === 'end') {
+            html = `<button class="btn small secondary" data-act="result">結果</button>${this.controller?.lobby?.spectator ? '' : '<button class="btn small primary" data-act="again">もう一度</button>'}`;
+        } else if (this.myTurn('place') || this.myTurn('final')) {
             const tile = this.tileToPlace();
             const more = view.toPlace.length > 1 ? `<button class="btn small ghost" data-act="next-tile">次（${view.toPlace.length}）</button>` : '';
             const gain = this.target ? this.gainText(tile, this.target) : '<span class="act-hint">置く場所を選ぶ</span>';
@@ -708,7 +713,7 @@ export default class UI {
         $('#scores-title').textContent = title;
         $('#scores-body').innerHTML = `<table class="score-table round">${head}${rows}</table>`;
         $('#scores-buttons').innerHTML = final
-            ? '<button class="btn primary" data-act="again">もう一度</button><button class="btn secondary" data-act="home">ホーム</button>'
+            ? '<button class="btn primary" data-act="again">もう一度</button><button class="btn secondary" data-act="close">盤を見る</button><button class="btn secondary" data-act="home">ホーム</button>'
             : '<button class="btn secondary" data-act="close">閉じる</button>';
         if (!$('#scores').open) $('#scores').showModal();
     }

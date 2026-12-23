@@ -372,3 +372,6 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 
 /* 要望・不具合のリンクも、隣のボタンと同じ色にする（指定がないと、リンクの既定の青になる） */
 .feedback-link { color: inherit; }
+
+/* 終局のあと：操作の欄に「結果」と「もう一度」 */
+#end-bar { gap: 4px; }

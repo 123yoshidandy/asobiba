@@ -502,7 +502,9 @@ export default class UI {
     renderActions() {
         const v = this.view;
         let s = '';
-        if (this.myTurn && v.phase === 'architect') s = '<button class="btn primary small" data-action="finish">終える</button>';
+        // 終局のあと：結果を閉じたあとも開き直せるように、「結果」と「もう一度」を出す
+        if (v.phase === 'end') s = `<button class="btn secondary small" data-action="result">結果</button>${this.controller?.lobby?.spectator ? '' : '<button class="btn primary small" data-action="again">もう一度</button>'}`;
+        else if (this.myTurn && v.phase === 'architect') s = '<button class="btn primary small" data-action="finish">終える</button>';
         else if (this.mode?.kind === 'prefect') s = '<button class="btn secondary small" data-action="cancel">やめる</button>';
         else if (this.mode?.kind === 'colonist') {
             s = `<button class="btn primary small" data-action="place"${this.mode.place.length ? '' : ' disabled'}>置く</button><button class="btn secondary small" data-action="cancel">やめる</button>`;
@@ -593,6 +595,8 @@ export default class UI {
     }
 
     onAction(action) {
+        if (action === 'result') return this.showResult();
+        if (action === 'again') return $('again').click(); // 結果の窓の「もう一度」と同じ
         if (action === 'finish') this.send({ type: 'finish' });
         if (action === 'cancel') {
             this.mode = null;
