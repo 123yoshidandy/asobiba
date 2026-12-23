@@ -552,6 +552,7 @@ export default class UI {
         const canAct = this.canPlay() || this.canPick() || this.canGo();
         if (canAct && !this.couldAct) music.play('turn', { delay: 0.15 });
         this.couldAct = canAct;
+        if (!this.canGo()) this.goShownAt = null; // 次の回や対局で、記録の行数が同じでも窓を出せるように
         if (this.canGo() && this.goShownAt !== this.view.logCount) {
             this.goShownAt = this.view.logCount;
             this.showGoDialog();
