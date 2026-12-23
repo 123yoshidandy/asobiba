@@ -107,14 +107,20 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         root.style.setProperty('--cell', `${cell}px`);
     });
 
+    // なぞりで実際に書くマス（別の印は書き換えない・消さない）
+    const targets = () => {
+        const from = state.cells[stroke.start];
+        return stroke.cells.filter(cell => cell === stroke.start || state.cells[cell] === (stroke.value === EMPTY ? from : EMPTY));
+    };
+
     const paint = () => {
         const shown = state.cells.slice();
-        if (stroke) stroke.cells.forEach(cell => { shown[cell] = stroke.value; });
+        if (stroke) targets().forEach(cell => { shown[cell] = stroke.value; });
         // 理由になるマス（{ why }）は、破線で区別する
         const highlight = new Set(decoration.highlight ?? []);
         const why = new Set((decoration.highlight ?? []).flatMap(x => (typeof x === 'number' ? [] : [x.why])));
         const errors = new Set(decoration.errors ?? []);
-        const preview = new Set(stroke?.cells ?? []);
+        const preview = new Set(stroke ? targets() : []);
         cells.forEach((node, i) => {
             const free = clues[i] === CLUE_NONE;
             node.classList.toggle('black', clues[i] === CLUE_BLACK || (free && shown[i] === PAINT));
@@ -142,17 +148,17 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         return [inside((event.clientX - rect.left) / rect.width * w, w), inside((event.clientY - rect.top) / rect.height * h, h)];
     };
     const onDown = (event) => {
-        if (readOnly || decoration.solved || event.button > 0) return;
+        if (readOnly || decoration.solved || event.button > 0 || stroke) return;
         const cell = cellFrom(event, false);
         if (cell < 0) return;
         event.preventDefault();
         cellsEl.setPointerCapture?.(event.pointerId);
         const free = clues[cell] === CLUE_NONE;
-        stroke = { cells: free ? [cell] : [], value: free && state.cells[cell] === mode ? EMPTY : mode, at: positionOf(event) };
+        stroke = { pointer: event.pointerId, start: free ? cell : -1, cells: free ? [cell] : [], value: free && state.cells[cell] === mode ? EMPTY : mode, at: positionOf(event) };
         paint();
     };
     const onMove = (event) => {
-        if (!stroke) return;
+        if (!stroke || event.pointerId !== stroke.pointer) return;
         // 速くなぞっても抜けないように、前の位置からの間で通ったマスを順にたどる（まとめて届く途中の位置も使う）
         const points = event.getCoalescedEvents?.() ?? [];
         let changed = false;
@@ -168,9 +174,10 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         }
         if (changed) paint();
     };
-    const onUp = () => {
-        if (!stroke) return;
-        const { cells: strokeList, value } = stroke;
+    const onUp = (event) => {
+        if (!stroke || event.pointerId !== stroke.pointer) return;
+        const strokeList = targets();
+        const { value } = stroke;
         stroke = null;
         paint();
         if (strokeList.length) onInput({ cells: strokeList, value });
@@ -178,7 +185,12 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     cellsEl.addEventListener('pointerdown', onDown);
     cellsEl.addEventListener('pointermove', onMove);
     cellsEl.addEventListener('pointerup', onUp);
-    cellsEl.addEventListener('pointercancel', onUp);
+    // ブラウザに取り消されたなぞりは、何も入れずに捨てる
+    cellsEl.addEventListener('pointercancel', (event) => {
+        if (!stroke || event.pointerId !== stroke.pointer) return;
+        stroke = null;
+        paint();
+    });
     if (readOnly) tools.hidden = true;
 
     paint();
