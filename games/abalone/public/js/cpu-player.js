@@ -16,7 +16,8 @@ export const PROFILES = {
     // やさしい：ほぼ通る手からでたらめ。1割ほどだけ、ふつうの手を選ぶ
     easy: { random: true, sensible: 0.1 },
     // 3手読みは2手読みに 19勝0敗で強すぎたので、ふつうは2手読みにした
-    normal: { depth: 2, noise: 3, sloppy: 0 },
+    // slip：読みを使わず、相手にすぐ6個目を落とされない手から無作為に指す割合
+    normal: { depth: 2, noise: 3, sloppy: 0, slip: 0.7 },
     // つよい：3手読み・揺れなし
     strong: { depth: 3, noise: 0, sloppy: 0 },
     random: { random: true } // 通る手からでたらめに選ぶ（強さを測る比較用。選べる強さには出さない）
@@ -134,10 +135,16 @@ export function chooseCpuCommand(game, seat = game.current, profile = PROFILES.n
     if (moves.length === 0) return null;
     const random = cpuRandom(game, seat);
     if (profile.random && !(profile.sensible && random() < profile.sensible)) return strip(moves[Math.floor(random() * moves.length)]);
-    if (profile.random) profile = PROFILES.normal;
+    // やさしいの読む手には、ふつうの見落としを入れない
+    if (profile.random) profile = { ...PROFILES.normal, slip: 0 };
     const scored = scoreMoves(s, profile);
     const winning = scored.find(x => x.next.result?.winner === s.current);
     if (winning) return strip(winning.m);
+    // 見落とし
+    if (profile.slip && random() < profile.slip) {
+        const safe = scored.filter(x => x.score > -WIN / 2);
+        if (safe.length) return strip(safe[Math.floor(random() * safe.length)].m);
+    }
     for (const x of scored) {
         const seen = game.positions?.[positionKey(x.next)] ?? 0;
         if (seen > 0) x.score -= REPEAT_PENALTY * seen;
@@ -152,10 +159,11 @@ export function chooseCpuCommand(game, seat = game.current, profile = PROFILES.n
     return strip(noisy[0].m);
 }
 
-// ヒント：人の番に、CPU（ふつう）が選ぶ手（盤はすべて見えている）。手は打たない
+// ヒント：人の番に、CPU（ふつうの読み。見落としはしない）が選ぶ手（盤はすべて見えている）。手は打たない
+const HINT_PROFILE = { ...PROFILES.normal, slip: 0 };
 export function suggest(game, seat) {
     if (game.isOver() || game.current !== seat) return null;
-    return chooseCpuCommand(game, seat, PROFILES.normal);
+    return chooseCpuCommand(game, seat, HINT_PROFILE);
 }
 
 const strip = (m) => ({ type: 'move', cells: m.cells.slice(), dir: m.dir });
