@@ -595,10 +595,17 @@ class UIModal {
                 <span class="player-name">${escapeHtml(score.name)}</span>
                 <span class="points">${score.points}点${tied && score.turns !== undefined ? `（${score.turns}手番）` : ''}</span>
             </div>`;
+            // 内訳（前の版のサーバーの結果にはない）
+            if (score.victory) {
+                const parts = Object.entries(score.victory).map(([id, count]) => `${ALL_CARDS[id.toUpperCase()]?.name ?? id}${count}`);
+                if (score.vpTokens > 0) parts.push(`トークン${score.vpTokens}点`);
+                html += `<div class="result-breakdown">${parts.join('・') || '勝利点カードなし'}／デッキ${score.deckSize}枚</div>`;
+            }
         });
 
         if (!online) {
-            html += '<button id="new-game-btn" class="primary">新しいゲームを始める</button>';
+            html += '<button id="again-btn" class="primary">同じ設定でもう一度</button>';
+            html += '<button id="new-game-btn" class="link-button">設定を変えて始める</button>';
         } else {
             html += '<button id="rematch-btn" class="primary">もう一度</button>';
             if (!isHost) html += '<p class="lobby-note">部屋を作った人が「ゲーム開始」を押すと、同じ顔ぶれで再戦します</p>';
@@ -606,6 +613,7 @@ class UIModal {
         if (online) {
             html += '<button id="leave-room-btn" class="link-button">部屋を出る</button>';
         }
+        html += '<button id="result-board-btn" class="link-button">盤面を見る</button>';
         html += '</div>';
 
         this.elements.modalBody.innerHTML = html;
@@ -614,6 +622,8 @@ class UIModal {
             this.closeModal();
             this.showGameSetup();
         });
+        document.getElementById('again-btn')?.addEventListener('click', () => this.uiController.playAgain());
+        document.getElementById('result-board-btn').addEventListener('click', () => this.closeModal());
         document.getElementById('rematch-btn')?.addEventListener('click', () => this.uiController.online.rematch());
         document.getElementById('leave-room-btn')?.addEventListener('click', () => this.uiController.online.leave());
 

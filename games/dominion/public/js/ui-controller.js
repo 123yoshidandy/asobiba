@@ -156,6 +156,23 @@ class UIController {
         this.modal.showGameSetup();
     }
     
+    // 同じ顔ぶれと設定で、もう一度始める（配るカードは新しくする）
+    playAgain() {
+        const { players, options } = this.gameController.setup;
+        const { seed, rules, ...rest } = options;
+        this.resetForNewGame();
+        this.gameController.initGame(players, rest);
+        this.modal.closeModal();
+        this.updateGameView();
+    }
+
+    // 閉じた結果の画面を、もう一度出す
+    reopenResult() {
+        this.isResultShown = false;
+        const view = this.currentView();
+        if (view) this.syncResult(view);
+    }
+
     // ゲーム開始処理
     startGame() {
         this.eventHandler.startGame();
