@@ -301,6 +301,7 @@ export default class UI {
     onUpdate() {
         if (!this.controller) return;
         this.view = this.controller.getView();
+        if (this.view.phase === 'end') this.recordLocalResult(this.view.winners ?? []); // 勝敗は、演出や結果の窓を待たずに記録する
         const fresh = this.view.events.filter(e => e.seq > this.lastSeq);
         this.lastSeq = this.view.events.at(-1)?.seq ?? this.lastSeq;
         this.queue.push(...fresh);
