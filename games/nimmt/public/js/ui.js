@@ -143,6 +143,7 @@ export default class UI {
     stopGame() {
         this.controller?.stop();
         this.controller = null;
+        this.lastRound = null;
         clearTimeout(this.timer);
         this.timer = null;
         ['#round-result', '#result'].forEach(id => { if ($(id).open) $(id).close(); });
@@ -412,7 +413,10 @@ export default class UI {
             d.strip = [];
             this.render();
             // 最後のラウンドなら、そのまま最後の結果へ
-            if (this.queue[0]?.type === 'end') return 0;
+            if (this.queue[0]?.type === 'end') {
+                this.lastRound = event; // 最後の回の点は、終わりの画面に添える
+                return 0;
+            }
             music.play('notify');
             this.showRoundResult(event);
             this.paused = true;
@@ -576,7 +580,7 @@ export default class UI {
         const youWon = view.winners.includes(view.you);
         $('#result-title').textContent = youWon ? (view.winners.length > 1 ? '引き分け' : 'あなたの勝ち') : `${view.winners.map(id => view.players[id].name).join('と')}の勝ち`;
         $('#result-list').innerHTML = ranked.map(p => `<li class="${view.winners.includes(p.id) ? 'winner' : ''} ${p.id === view.you ? 'me' : ''}">
-            <span class="r-name">${escapeHtml(p.name)}</span><span class="r-score">${bullIcon()}<b>${p.score}</b></span></li>`).join('');
+            <span class="r-name">${escapeHtml(p.name)}</span>${this.lastRound?.results !== undefined ? `<span class="r-plus">最後 +${this.lastRound.results.find(r => r.seat === p.id)?.bulls ?? 0}</span>` : ''}<span class="r-score">${bullIcon()}<b>${p.score}</b></span></li>`).join('');
         $('#result').showModal();
     }
 

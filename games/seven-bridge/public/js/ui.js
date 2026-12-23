@@ -162,6 +162,7 @@ export default class UI {
     stopGame() {
         this.controller?.stop();
         this.controller = null;
+        this.lastRound = null;
         clearTimeout(this.timer);
         this.timer = null;
         ['#round-result', '#result', '#log-dialog'].forEach(id => { if ($(id).open) $(id).close(); });
@@ -502,7 +503,10 @@ export default class UI {
             this.picked = [];
             this.fresh = [];
             this.render();
-            if (this.queue[0]?.type === 'end') return 0;
+            if (this.queue[0]?.type === 'end') {
+                this.lastRound = event; // 最後の回の点は、終わりの画面に添える
+                return 0;
+            }
             this.showRoundResult(event);
             this.paused = true;
             return null;
@@ -812,7 +816,7 @@ export default class UI {
         const order = [...players.keys()].sort((a, b) => scores[b] - scores[a]);
         $('#result-list').innerHTML = order.map((seat, i) => `<li class="${winners.includes(seat) ? 'winner' : ''} ${seat === you ? 'mine' : ''}">
             <span class="r-rank">${i + 1}</span><span class="r-name">${escapeHtml(players[seat].name)}</span>
-            <b class="r-score">${scores[seat]}</b></li>`).join('');
+            ${this.lastRound?.deltas !== undefined ? `<span class="${this.lastRound.deltas[seat] < 0 ? 'r-minus' : 'r-plus'}">最後 ${this.lastRound.deltas[seat] > 0 ? '+' : ''}${this.lastRound.deltas[seat]}</span>` : ''}<b class="r-score">${scores[seat]}</b></li>`).join('');
         $('#result').showModal();
     }
 
