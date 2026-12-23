@@ -337,6 +337,7 @@ dialog h2:focus-visible { outline: none; }
     transition: opacity .2s;
 }
 .toast.show { opacity: 1; }
+.toast.top { top: calc(60px + env(safe-area-inset-top)); bottom: auto; }
 
 /* 横に広い画面（PC）でも、盤が大きくなりすぎないようにする */
 @media (min-width: 700px) {

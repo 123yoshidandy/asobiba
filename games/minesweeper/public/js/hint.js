@@ -5,27 +5,101 @@
  *   kind:  'first'（まだ1つも開けていない）| 'wrongFlag'（旗を立てたマスが、確実に安全）
  *          | 'safe'（確実に安全なマス）| 'mine'（確実に地雷のマス）| 'luck'（確実に決まるマスがない）| 'none'（遊びが終わっている）,
  *   cell:  マスの番号（safe・mine・wrongFlag のとき。なければ null）,
- *   from:  根拠になった数字のマス（分からなければ null）,
+ *   from:  根拠になった数字のマス（分からなければ null。2つ以上あるときは、その1つ目）,
+ *   basis: 根拠になった数字のマスの一覧（地雷の残りの数も要るときは空）,
  *   rule:  使った手（solver.js の rule）
  * }
  * 旗や印は見ない。見えている数字だけから決める
+ * 決まるマスの中では、根拠の数字が少ないものを先にすすめる
  */
 
 import { deduce, viewOf } from './solver.js';
-import { MARK_FLAG, cellRow, cellCol } from './game.js';
+import { MARK_FLAG, cellRow, cellCol, neighborsOf } from './game.js';
 
 export const HINT_MAX_NODES = 20000;
 
 const RULE_ORDER = { basic: 0, subset: 1, enum: 2, count: 3 };
 const byRule = ([a, x], [b, y]) => (RULE_ORDER[x.rule] - RULE_ORDER[y.rule]) || (a - b);
 
+// ---------- 根拠の数字 ----------
+
+const EXPLAIN_NODES = 4000; // 根拠を1回確かめる手数の上限（超えたら、その数字の組では決まらないものとする）
+const EXPLAIN_TRIES = 12;   // 根拠の少ないマスを探すために調べる候補の数
+
+// 数字 numbers のまわりの閉じたマスだけを見て、cell が mine（地雷かどうか）に決まるか
+function forced(game, numbers, cell, mine) {
+    const nb = neighborsOf(game.cols, game.rows);
+    const cons = numbers.map(i => ({ need: game.numbers[i], cells: nb[i].filter(j => !game.opened[j]) }));
+    const cells = [...new Set(cons.flatMap(con => con.cells))];
+    if (!cells.includes(cell)) return false;
+    const of = new Map(cells.map(j => [j, cons.filter(con => con.cells.includes(j))]));
+    for (const con of cons) {
+        con.mines = 0;
+        con.free = con.cells.length;
+    }
+    let nodes = 0;
+    const put = (j, value, sign) => of.get(j).forEach(con => {
+        con.mines += sign * value;
+        con.free -= sign;
+    });
+    const fits = (j) => of.get(j).every(con => con.mines <= con.need && con.mines + con.free >= con.need);
+    const order = [cell, ...cells.filter(j => j !== cell)];
+    // 反対の値を置いて、全部の数字に合う置き方が1つでもあれば、決まらない
+    const found = (k) => {
+        if (k === order.length) return true;
+        if (++nodes > EXPLAIN_NODES) return true;
+        const j = order[k];
+        for (const value of k === 0 ? [mine ? 0 : 1] : [0, 1]) {
+            put(j, value, 1);
+            const ok = fits(j) && found(k + 1);
+            put(j, value, -1);
+            if (ok) return true;
+        }
+        return false;
+    };
+    return !found(0);
+}
+
+// cell が決まるのに要る数字を、近いほうから足して、要らないものを外す（地雷の残りの数も要るなら空）
+function basisOf(game, cell, mine, flags) {
+    const nb = neighborsOf(game.cols, game.rows);
+    const numbersAround = (j) => nb[j].filter(i => game.opened[i]);
+    // 正しいと分かる旗だけで地雷が足りる数字があれば、それ1つで安全と分かる
+    const full = mine ? undefined : numbersAround(cell).find(i => nb[i].filter(j => flags.has(j)).length === game.numbers[i]);
+    if (full !== undefined) return [full];
+    const list = [];
+    const seen = new Set();
+    let layer = numbersAround(cell);
+    while (layer.length) {
+        layer.forEach(i => seen.add(i));
+        list.push(...layer);
+        if (forced(game, list, cell, mine)) break;
+        layer = [...new Set(layer.flatMap(i => nb[i].filter(j => !game.opened[j]).flatMap(numbersAround)))].filter(i => !seen.has(i));
+    }
+    if (!layer.length) return [];
+    let needed = list;
+    for (let k = list.length - 1; k >= 0; k--) {
+        const without = needed.filter(i => i !== list[k]);
+        if (without.length < needed.length && forced(game, without, cell, mine)) needed = without;
+    }
+    return needed;
+}
+
 export function suggest(game, { maxNodes = HINT_MAX_NODES } = {}) {
     if (game.status === 'won' || game.status === 'lost') return { kind: 'none', cell: null, from: null, rule: null };
     if (game.status === 'ready') return { kind: 'first', cell: null, from: null, rule: null };
     const { safe, mines } = deduce(viewOf(game), { maxNodes });
+    // 旗のうち、地雷と確かめられるもの
+    const flags = new Set([...mines.keys()].filter(i => game.marks[i] === MARK_FLAG));
     const pick = (kind, entries) => {
-        const [cell, reason] = entries.sort(byRule)[0];
-        return { kind, cell, from: reason.from >= 0 ? reason.from : null, rule: reason.rule };
+        let best = null;
+        for (const [cell, reason] of entries.sort(byRule).slice(0, EXPLAIN_TRIES)) {
+            const basis = basisOf(game, cell, kind === 'mine', flags);
+            const size = basis.length || Infinity;
+            if (!best || size < best.size) best = { size, hint: { kind, cell, from: basis[0] ?? null, basis, rule: reason.rule } };
+            if (size === 1) break;
+        }
+        return best.hint;
     };
     const wrong = [...safe].filter(([i]) => game.marks[i] === MARK_FLAG);
     if (wrong.length) return pick('wrongFlag', wrong);
@@ -36,26 +110,56 @@ export function suggest(game, { maxNodes = HINT_MAX_NODES } = {}) {
     return { kind: 'luck', cell: null, from: null, rule: null };
 }
 
-// マスの呼び名（'3行目の5列目'）
-export const cellName = (game, i) => `${cellRow(game, i) + 1}行${cellCol(game, i) + 1}列`;
+// マスの呼び名（'3行目の5列目'）。flip は、盤を縦横入れ替えて描いているとき
+export const cellName = (game, i, flip = false) => {
+    const [row, col] = [cellRow(game, i), cellCol(game, i)];
+    return flip ? `${col + 1}行${row + 1}列` : `${row + 1}行${col + 1}列`;
+};
+
+// 根拠の文。数字のマスは、盤で点線の枠が付く
+function reasonText(game, hint, flip) {
+    const basis = hint.basis ?? [];
+    const mine = hint.kind === 'mine';
+    const result = mine ? '地雷です' : '地雷ではありません';
+    const name = cellName(game, hint.cell, flip);
+    const number = (i) => `${cellName(game, i, flip)}の ${game.numbers[i]}`;
+    if (!basis.length) return `${name}は、${result}（地雷の残りの数と合わせて分かります）`;
+    if (basis.length === 1) {
+        if (mine) return `${name}は、${result}（${number(basis[0])} のまわりの閉じたマスは、全部地雷です）`;
+        return `${name}は、${result}（${number(basis[0])} の地雷は、旗の分で足りています）`;
+    }
+    if (basis.length === 2) {
+        const nb = neighborsOf(game.cols, game.rows);
+        const closed = (i) => nb[i].filter(j => !game.opened[j]);
+        const [small, large] = [...basis].sort((x, y) => closed(x).length - closed(y).length);
+        const inside = closed(small).every(j => closed(large).includes(j));
+        if (inside && !closed(small).includes(hint.cell)) {
+            const rest = game.numbers[large] - game.numbers[small];
+            if (rest === 0 && closed(small).length === game.numbers[small]) {
+                return `${number(small)} のまわりの閉じたマスは全部地雷で、${number(large)} の地雷はそれで足ります。だから${name}は${result}`;
+            }
+            return `${number(small)} の地雷は、どれも ${number(large)} のまわりにも入ります。残りのマスの地雷は ${rest}個なので、${name}は${result}`;
+        }
+        return `${number(basis[0])} と ${number(basis[1])} を合わせると、どう置いても${name}は${result}`;
+    }
+    return `点線の${basis.length}個の数字を合わせると、どう置いても${name}は${result}`;
+}
 
 // ヒントを短い文にする
-export function hintText(game, hint) {
-    const name = hint.cell === null ? '' : cellName(game, hint.cell);
-    const why = hint.from === null ? '' : `（${cellName(game, hint.from)}の ${game.numbers[hint.from]} から）`;
+export function hintText(game, hint, { flip = false } = {}) {
     switch (hint.kind) {
         case 'first': return '最初のマスを開けてみましょう。最初の1手は、地雷を踏みません';
-        case 'safe': return `${name}は、地雷ではありません${why}`;
-        case 'mine': return `${name}は、地雷です${why}`;
-        case 'wrongFlag': return `${name}の旗はまちがいです。そこは地雷ではありません${why}`;
+        case 'safe':
+        case 'mine': return reasonText(game, hint, flip);
+        case 'wrongFlag': return `旗がまちがっています。${reasonText(game, hint, flip)}`;
         case 'luck': return '運に頼る場面です。確実に決まるマスはありません';
         default: return '';
     }
 }
 
 // 操作を短い文にする（履歴用。game は、操作を打つ前の局面）
-export function commandText(game, command) {
-    const name = cellName(game, command.i);
+export function commandText(game, command, { flip = false } = {}) {
+    const name = cellName(game, command.i, flip);
     if (command.type === 'open') return `${name}を開く`;
     if (command.type === 'chord') return `${name}のまわりを開く`;
     return [`${name}の印を外す`, `${name}に旗を立てる`, `${name}にはてなを付ける`][command.mark];
