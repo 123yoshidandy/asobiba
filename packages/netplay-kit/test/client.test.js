@@ -782,6 +782,50 @@ describe('NetplayClient：返事のない接続（#255 N-3）', () => {
     });
 });
 
+describe('NetplayClient：つなぎ直しの join の返事（#255 N-4）', () => {
+    // 部屋に入っていた接続が切れて、2本目の接続が join への返事 answer を受け取る
+    const rejoin = async (answer) => {
+        const { sockets, restore } = fakeSockets();
+        const net = new NetplayClient({ serverUrl: 'ws://fake', storageKey: 'test.rejoin', reconnectDelayMs: 5, rejoinTimeoutMs: 20, pongTimeoutMs: 0 });
+        await net.connect();
+        sockets[0].reply({ type: 'joined', roomCode: '1234', token: 't', seat: 0 });
+        sockets[0].closed();
+        await waitFor(() => sockets.length === 2);
+        sockets[1].onsend = (message) => { if (message.action === 'join') setTimeout(() => answer(sockets[1], sockets[1].sent.filter(m => m.action === 'join').length), 0); };
+        const joins = () => sockets[1].sent.filter(message => message.action === 'join').length;
+        return { net, joins, restore: () => { net.dispose(); restore(); } };
+    };
+
+    it('busy と、返事がないときは、送り直して戻る', async () => {
+        const { net, joins, restore } = await rejoin((socket, count) => {
+            if (count === 1) socket.reply({ type: 'error', code: 'busy', message: '混み合っています' });
+            if (count === 3) socket.reply({ type: 'joined', roomCode: '1234', token: 't', seat: 0 });
+        });
+        try {
+            const errors = record(net, ['error']);
+            await waitFor(() => net.isReady());
+            await new Promise(resolve => setTimeout(resolve, 60));
+            expect(joins()).toBe(3);
+            expect(errors).toEqual([]);
+        } finally {
+            restore();
+        }
+    });
+
+    it('部屋がないと断られたら、繰り返さずに roomLost を知らせて、参加情報を消す', async () => {
+        const { net, joins, restore } = await rejoin(socket => socket.reply({ type: 'error', code: 'room_not_found', message: '部屋が見つかりません' }));
+        try {
+            const lost = record(net, ['roomLost']);
+            await waitFor(() => lost.length === 1);
+            await new Promise(resolve => setTimeout(resolve, 60));
+            expect(joins()).toBe(1);
+            expect(net.session).toBeNull();
+        } finally {
+            restore();
+        }
+    });
+});
+
 describe('NetplayClient：保存した参加情報の期限（2日）', () => {
     const DAY = 24 * 60 * 60 * 1000;
     const saved = globalThis.localStorage;
