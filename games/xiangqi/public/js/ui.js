@@ -445,13 +445,15 @@ class UI {
     }
 
     renderBoard(view) {
+        const lastPly = view.ply;
         view = this.review.apply(view);   // 見返しの間は、過去の局面
+        const ended = view.over && view.ply === lastPly; // 終局した局面そのもの（見返しの途中は、王手の輪だけを出す）
         const mine = this.myTurn();
         const movable = mine ? new Set(view.moves.map(m => m.from)) : null;
         const targets = mine && this.selected >= 0 ? this.targetsOf(this.selected) : null;
         const hint = this.hintCmd?.type === 'move' && mine ? { from: this.hintCmd.from, to: this.hintCmd.to } : null;
         // 詰まされた将（終局で、動ける手がなかった側の将）にも赤い輪を残す
-        const matedSq = view.over && view.endReason === 'mate' ? view.board.findIndex((p, i) => p === piece(KING, view.winner === view.redSeat ? BLACK : RED)) : -1;
+        const matedSq = ended && view.endReason === 'mate' ? view.board.findIndex((p, i) => p === piece(KING, view.winner === view.redSeat ? BLACK : RED)) : -1;
         $('#board').innerHTML = boardSvg({
             board: view.board,
             flip: this.flipped(view),
@@ -460,7 +462,7 @@ class UI {
             movable,
             last: view.lastMove ? { from: view.lastMove.from, to: view.lastMove.to } : null,
             hint,
-            check: view.over ? -1 : view.checkSq,
+            check: ended ? -1 : view.checkSq,
             mate: matedSq,
             anim: this.anim,
             className: mine ? 'mine' : '',
@@ -513,10 +515,11 @@ class UI {
         if (draw) title = '引き分け';
         else if (twoPlayers) title = `${this.nameOf(v.winner)}（${SIDE_LABEL[winnerSide]}）の勝ち`;
         else title = v.winner === v.you ? 'あなたの勝ち' : this.controller?.isOnline ? `${this.nameOf(v.winner)}の勝ち` : 'CPU の勝ち';
+        const loser = draw ? '' : this.nameOf(1 - v.winner);
         const why = {
             mate: '詰み',
-            stalemate: '相手に動かせる手がない',
-            perpetual: '相手が王手をかけ続けた反則',
+            stalemate: `${loser}に動かせる手がない`,
+            perpetual: `${loser}が王手をかけ続けた反則`,
             repeat: '千日手（同じ局面が3回）',
             norun: '駒を取らずに長く続いた'
         }[v.endReason] ?? '';
