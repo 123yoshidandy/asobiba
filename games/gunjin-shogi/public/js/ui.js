@@ -6,7 +6,7 @@
  * 自分は下。オンラインで上の席のときは、盤を180度回して描く。相手の駒の種類は、ビューに入っていないので描けない
  */
 
-import { TYPES, TYPE_IDS, COLS, CELLS, ZONE_SIZE, zoneCells, normalizeLevel } from './rules.js';
+import { TYPES, TYPE_IDS, COLS, ROWS, CELLS, ZONE_SIZE, zoneCells, normalizeLevel, isValidLayout } from './rules.js';
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
 import { pieceSvg, MOVE_NOTE } from './art.js';
 import { makeLayout } from './cpu-player.js';
@@ -16,19 +16,21 @@ import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { currentUser, recordResult, outcomeFromWinners } from './netplay/user-stats.js';
 import { getServerUrl, GAME } from './online-config.js';
 import * as Motion from './motion/motion.js';
-import { slidesIn } from './game-view.js';
+import { slidesIn, refereeFrom, logLines } from './game-view.js';
 import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
 import { cpuLevelSetting } from './cpu-levels.js';
 import { withClockUI, clockSetting } from './clock-ui.js';
 import { BYOYOMI_PRESETS } from './clock-kit.js';
 
 const SETTINGS_KEY = 'gunjin-shogi.settings';
+const DRAFT_KEY = 'gunjin-shogi.draft';
+const GUARD_MS = 450; // ボタンの意味が替わった直後の、指やマウスの押し直しは無視する
 const RESULT_DELAY_MS = 1100;
 const LEVEL_NAMES = { easy: 'やさしい', normal: 'ふつう', strong: 'つよい' };
 const OUTCOME_TEXT = {
-    win: ['◯', 'あなたの駒の勝ち', '相手の駒を取った'],
-    lose: ['✕', 'あなたの駒の負け', '駒を失った'],
-    tie: ['△', '相打ち', '両方が取り除かれた']
+    win: ['◯', 'あなたの駒の勝ち', (name) => (name ? `あなたの${name}が相手の駒を取った` : '相手の駒を取った')],
+    lose: ['✕', 'あなたの駒の負け', (name) => (name ? `あなたの${name}を失った` : '駒を失った')],
+    tie: ['△', '相打ち', (name) => (name ? `あなたの${name}と相手の駒が取り除かれた` : '両方が取り除かれた')]
 };
 
 const $ = (selector) => document.querySelector(selector);
@@ -59,7 +61,8 @@ class UI {
         this.draft = null;        // 配置の下書き（陣のマスの昇順の種類の並び）
         this.draftSel = null;     // 入れ替え元に選んだ、下書きの位置
         this.slide = null;        // 駒の動きの演出 { to, dx, dy }
-        this.referee = null;      // 審判の最後の知らせ { outcome（自分から見た結果）, mine（自分が攻め手か） }
+        this.arranged = false;    // 配置を手で入れ替えた（「おまかせ」は2回押し）
+        this.autoArmed = false;
         this.flash = null;        // ぶつかったマスの印 { sq, outcome }
         this.resultTimer = null;
         // オンライン対戦（入口とロビーは netplay-lobby.js の画面）。2人で、足りない席は CPU
@@ -128,7 +131,8 @@ class UI {
         this.view = null;
         this.draft = null;
         this.draftSel = null;
-        this.referee = null;
+        this.arranged = false;
+        this.autoArmed = false;
         this.flash = null;
         this.clearSelection();
         this.resultShown = false;
@@ -186,7 +190,11 @@ class UI {
         $('#open-help-title').addEventListener('click', () => $('#help').showModal());
         $('#open-help-game').addEventListener('click', () => $('#help').showModal());
         $('#open-log').addEventListener('click', () => this.showLog());
-        $('#auto-layout').addEventListener('click', () => this.autoLayout());
+        $('#auto-layout').addEventListener('click', (event) => {
+            // detail が 0 の click（キーボード）は通す
+            if (event.detail > 0 && performance.now() < (this.guardUntil ?? 0)) return;
+            this.autoLayout();
+        });
         $('#submit-layout').addEventListener('click', () => this.submitLayout());
         document.querySelectorAll('dialog').forEach(dialog => {
             dialog.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => dialog.close()));
@@ -211,14 +219,40 @@ class UI {
         return !!v && v.phase === 'setup' && v.you !== null && !v.ready[v.you];
     }
 
+    // 下書きは対戦ごとに控える（ホームに戻ったり読み込み直したりしても残る）
+    draftKey() {
+        const c = this.controller;
+        const match = c?.isOnline ? `${c.net?.session?.roomCode}:${c.net?.matchId}` : c?.game?.options.seed;
+        return `${match}:${this.view.you}`;
+    }
+
     ensureDraft() {
-        if (!this.draft) this.draft = makeLayout(Math.random, this.view.you, 'solid');
+        if (this.draft) return;
+        const saved = loadJson(DRAFT_KEY, null);
+        if (saved?.key === this.draftKey() && isValidLayout(saved.layout)) {
+            this.draft = [...saved.layout];
+            this.arranged = saved.arranged === true;
+        } else this.draft = makeLayout(Math.random, this.view.you, 'solid');
+    }
+
+    saveDraft() {
+        saveJson(DRAFT_KEY, { key: this.draftKey(), layout: this.draft, arranged: this.arranged });
     }
 
     autoLayout() {
         if (!this.arranging()) return;
+        // 手で並べた配置は、もう一度押すまで消さない
+        if (this.arranged && !this.autoArmed) {
+            this.autoArmed = true;
+            this.guardUntil = performance.now() + GUARD_MS;
+            music.play('select');
+            return this.render();
+        }
         this.draft = makeLayout(Math.random, this.view.you, 'solid');
         this.draftSel = null;
+        this.arranged = false;
+        this.autoArmed = false;
+        this.saveDraft();
         music.play('shuffle');
         this.render();
     }
@@ -237,6 +271,7 @@ class UI {
         const i = zoneCells(this.view.you).indexOf(sq);
         if (i < 0) return;
         this.ensureDraft();
+        this.autoArmed = false;
         if (this.draftSel === null) {
             this.draftSel = i;
             music.play('select');
@@ -246,6 +281,8 @@ class UI {
         } else {
             [this.draft[this.draftSel], this.draft[i]] = [this.draft[i], this.draft[this.draftSel]];
             this.draftSel = null;
+            this.arranged = true;
+            this.saveDraft();
             music.play('place');
         }
         this.render();
@@ -295,9 +332,13 @@ class UI {
         if (p && p.seat === v.you) {
             this.sel = this.sel === sq ? null : sq;
             music.play(this.sel === null ? 'cancel' : 'select');
+            if (this.sel !== null && !this.targets().length) {
+                this.toast(TYPES[p.type]?.move === 'none' ? `${TYPES[p.type].name}は動けません` : 'この駒は、動ける先がありません');
+            }
             return this.render();
         }
         if (this.sel === null || !this.targets().includes(sq)) {
+            if (this.sel !== null && this.targets().length) this.toast('そこへは動けません');
             this.clearSelection();
             return this.render();
         }
@@ -462,7 +503,11 @@ class UI {
             const slide = this.slide?.to === sq && piece ? ` style="--dx:${this.slide.dx};--dy:${this.slide.dy}"` : '';
             const wrap = piece ? `<span class="piece-wrap ${this.slide?.to === sq ? 'slide' : ''} ${mine ? '' : 'foe'}"${slide}>${piece}</span>` : '';
             const mark = attack ? '<span class="atk-mark" aria-hidden="true">⚔</span>' : '';
-            cells.push(`<button class="${cls}" data-sq="${sq}" aria-label="${(sq % COLS) + 1}列${Math.floor(sq / COLS) + 1}段">${wrap}${mark}</button>`);
+            // マスの呼び方は自分の向き（記録と同じ）。左端に段、下端に列の数字を出す
+            const col = (i % COLS) + 1;
+            const row = Math.floor(i / COLS) + 1;
+            const coords = `${col === 1 ? `<span class="coord row" aria-hidden="true">${row}</span>` : ''}${row === ROWS ? `<span class="coord col" aria-hidden="true">${col}</span>` : ''}`;
+            cells.push(`<button class="${cls}" data-sq="${sq}" aria-label="${col}列${row}段">${wrap}${mark}${coords}</button>`);
         }
         $('#board').innerHTML = cells.join('');
         this.slide = null;
@@ -483,19 +528,20 @@ class UI {
         $('#row-top').dataset.seat = 1 - me;
         $('#row-bottom').dataset.seat = me;
         $('#row-top').innerHTML = `<span class="who foe">${escapeHtml(foeName)}</span><span class="count">${view.phase === 'setup' ? (view.ready[1 - me] ? '配置済み' : '配置中') : `残り ${left(foe)}/${ZONE_SIZE}`}</span>`
-            + (view.over ? chips(foeLost, 'foe') : '');
+            + (view.over ? `<span class="lost">${chips(foeLost, 'foe')}</span>` : '');
         const lostMine = chips(mine.filter(p => !p.alive), 'mine');
         const arranging = this.arranging();
-        $('#row-bottom').innerHTML = arranging ? '' : `<span class="who mine">あなた</span><span class="count">${total ? '配置済み' : `残り ${left(mine)}/${ZONE_SIZE}`}</span>${lostMine}`;
+        $('#row-bottom').innerHTML = arranging ? '' : `<span class="who mine">あなた</span><span class="count">${total ? '配置済み' : `残り ${left(mine)}/${ZONE_SIZE}`}</span><span class="lost">${lostMine}</span>`;
         $('#setup-actions').hidden = !arranging;
         $('#row-bottom').hidden = arranging;
+        $('#auto-layout').textContent = this.autoArmed ? 'もう一度で並べ直す' : 'おまかせ';
         // 審判の知らせ（場所は取ったままにして、盤が動かないようにする）
-        const r = this.referee;
+        const r = refereeFrom(view);
         const el = $('#referee');
         if (r && view.phase === 'play') {
             const [mark, title, detail] = OUTCOME_TEXT[r.outcome];
             el.className = `referee ${r.outcome}`;
-            el.innerHTML = `<b>審判：${mark} ${title}</b><span>${detail}</span>`;
+            el.innerHTML = `<b>審判：${mark} ${title}</b><span>${detail(r.name)}</span>`;
         } else {
             el.className = 'referee idle';
             el.innerHTML = '<b>審判</b><span>ぶつかると、ここに結果が出ます</span>';
@@ -512,16 +558,15 @@ class UI {
         const clash = [...fresh].reverse().find(e => e.type === 'clash');
         const move = [...fresh].reverse().find(e => e.type === 'move' || e.type === 'clash');
         const start = fresh.find(e => e.type === 'start');
+        let outcome = null;
         if (clash) {
             // 審判の知らせ：自分から見た結果にする（相手が攻め手なら、勝ち負けが逆）
-            const mineAttacks = clash.seat === me;
-            const outcome = mineAttacks ? clash.outcome : { win: 'lose', lose: 'win', tie: 'tie' }[clash.outcome];
-            this.referee = { outcome, mine: mineAttacks };
+            outcome = clash.seat === me ? clash.outcome : { win: 'lose', lose: 'win', tie: 'tie' }[clash.outcome];
             this.flash = { sq: clash.to, outcome };
-        } else if (move) this.referee = null;
+        }
         // 音：終わったら勝ち負け、ぶつかったら結果、自分の手は置く、相手の手のあとは自分の番
         if (view.over && !prev.over) music.play(view.winner === null ? 'notify' : view.winner === me ? 'win' : 'lose');
-        else if (clash) music.play(this.referee.outcome === 'win' ? 'capture' : this.referee.outcome === 'lose' ? 'pay' : 'notify');
+        else if (clash) music.play(outcome === 'win' ? 'capture' : outcome === 'lose' ? 'pay' : 'notify');
         else if (move) music.play(move.seat === me ? 'place' : (this.myTurn() ? 'turn' : 'notify'));
         else if (start) music.play('shuffle');
         if (!move || !slidesIn(move) || reduceMotion()) return;
@@ -547,7 +592,7 @@ class UI {
     }
 
     renderLog() {
-        $('#log-list').innerHTML = this.view.logs.slice(-200).map(text => `<li>${escapeHtml(text)}</li>`).join('');
+        $('#log-list').innerHTML = logLines(this.view).slice(-200).map(text => `<li>${escapeHtml(text)}</li>`).join('');
     }
 
     showResult() {
