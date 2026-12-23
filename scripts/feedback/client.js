@@ -1,6 +1,6 @@
 // 要望・不具合のページ（/feedback/）の JS。POST /feedback に送る（server/src/feedback.js）。docs/feedback.md
 // ?embed=1 はゲームの上のダイアログ（iframe）に入れるときで、送れたら親に知らせる（親が閉じる）。
-// ?game=<ゲームの名前> でゲームから開くと、「このゲーム（ゲーム名）／全般」の2択が出る（既定はこのゲーム）。?game= がなければ、選ぶ欄は出さず全般として送る（game なし。#131）。?api=<URL> で送り先を変えられる（手元のテスト用）
+// ?game=<ゲームの名前> でゲームから開くと、「このゲーム（ゲーム名）／全般」の2択が出る（既定はこのゲーム）。?game= がなければ、選ぶ欄は出さず全般として送る（game なし。#131）。?api=<URL> で送り先を変えられる（手元のテスト用。ページか送り先が手元（localhost）のときだけ使う）
 
 export const LIMITS = { title: 100, body: 4000 };
 const GAME_NAME = /^[a-z0-9][a-z0-9-]{0,63}$/;
@@ -46,9 +46,25 @@ export async function submitFeedback(apiUrl, payload, fetchImpl = fetch) {
     }
 }
 
+const isLocalHost = (hostname) => ['localhost', '127.0.0.1'].includes(hostname);
+
+// 送り先。?api= は、ページが手元（localhost）か、値が手元のときだけ使う（公開したページのリンクで、要望をよそに送らせない）
+export function resolveApiUrl({ search = '', hostname = '', deployed = '' } = {}) {
+    const override = new URLSearchParams(search).get('api');
+    let use = false;
+    if (override) {
+        try {
+            use = isLocalHost(hostname) || isLocalHost(new URL(override).hostname);
+        } catch {
+            use = false;
+        }
+    }
+    return (use ? override : deployed).replace(/\/+$/, '');
+}
+
 function init() {
     const params = new URLSearchParams(location.search);
-    const apiUrl = (params.get('api') || document.documentElement.dataset.api).replace(/\/+$/, '');
+    const apiUrl = resolveApiUrl({ search: location.search, hostname: location.hostname, deployed: document.documentElement.dataset.api });
     const game = GAME_NAME.test(params.get('game') ?? '') ? params.get('game') : '';
     const form = document.getElementById('feedback-form');
     const status = document.getElementById('status');
