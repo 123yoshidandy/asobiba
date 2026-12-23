@@ -11,6 +11,7 @@ import {
 import { mapSvg, monsterBadge, heroPositions, monsterPositions, villagerPositions, ITEM_COLORS } from './map.js';
 import { minimalSet } from './cpu-player.js';
 import { createAnswerMemo } from './answers.js';
+import { TAP_GUARD_MS, isEarlyTap, monsterSummary, allyLines, actReason, useError } from './screen.js';
 import { HELP_HTML } from './help.js';
 import { music } from './music.js';
 import * as Motion from './motion/motion.js';
@@ -112,7 +113,9 @@ export default class UI {
         this.answers = createAnswerMemo(); // 送った答え（返事が来るまで出し直さない）
         this.resultShown = false;
         this.hint = null;
-        this.newsTimer = null;
+        this.draft = null;        // 移動の下書き { to, key, until }
+        this.endArmed = null;     // 「終える」を1回押した状態 { key, until }
+        this.guardUntil = 0;      // 標的・防御の窓を出した直後の二度押しを捨てる
         ['home', 'open-help-game', 'open-log', 'assist'].forEach(id => {
             $(id).innerHTML = ICONS[{ home: 'home', 'open-help-game': 'help', 'open-log': 'log', assist: 'assist' }[id]];
         });
@@ -236,6 +239,9 @@ export default class UI {
         this.focus = null;
         this.answers.forget();
         this.hint = null;
+        this.draft = null;
+        this.endArmed = null;
+        $('news').hidden = true;
         this.closeSheet();
         this.setPick(null);
         this.controller = controller;
@@ -259,8 +265,18 @@ export default class UI {
         $('news').addEventListener('click', () => { $('news').hidden = true; });
         $('map').addEventListener('click', event => {
             const g = event.target.closest('[data-loc]');
-            if (g) this.tapLoc(Number(g.dataset.loc));
+            if (g) this.tapLoc(Number(g.dataset.loc), event.detail);
         });
+        $('move-buttons').addEventListener('click', event => {
+            const button = event.target.closest('[data-move]');
+            if (!button || !this.draft || isEarlyTap(event.detail, performance.now(), this.draft.until)) return;
+            this.decideMove(button.dataset.move);
+        });
+        $('overlay').addEventListener('click', event => {
+            if (this.sheetKind !== 'prompt' || !isEarlyTap(event.detail, performance.now(), this.guardUntil)) return;
+            event.stopPropagation();
+            event.preventDefault();
+        }, true);
         $('monsters').addEventListener('click', event => {
             const chip = event.target.closest('[data-monster]');
             if (chip) this.openMonster(Number(chip.dataset.monster));
@@ -276,7 +292,7 @@ export default class UI {
         $('end-again').addEventListener('click', () => (this.controller?.isOnline ? this.online.rematch() : this.start())); // 結果のシートの「もう一度」と同じ
         $('actions').addEventListener('click', event => {
             const button = event.target.closest('[data-act]');
-            if (button && !button.disabled) this.doAct(button.dataset.act);
+            if (button && !button.disabled) this.doAct(button.dataset.act, event.detail);
         });
         $('overlay').addEventListener('click', event => {
             if (event.target === $('overlay') && this.sheetKind !== 'prompt') this.closeSheet();
@@ -315,6 +331,8 @@ export default class UI {
         if (this.focus === null || this.focus >= v.players.length) this.focus = v.current;
         else if (!prev || prev.current !== v.current) this.focus = v.current;
         if (this.pick && !this.isMyActions(v)) this.setPick(null);
+        if (this.draft && (this.draft.key !== hintKey(v) || !this.isMyActions(v))) this.draft = null;
+        if (this.endArmed && this.endArmed.key !== hintKey(v)) this.endArmed = null;
         this.render();
         if (prev) this.animateChanges(prev, v);
         this.openPrompt(v);
@@ -369,15 +387,8 @@ export default class UI {
     afterChange(prev, v) {
         // 怪物の番が来たら、起きたことをまとめて見せる
         const fresh = v.logs.filter(l => l.n > prev.logTotal);
-        const start = fresh.findIndex(l => l.head && l.text.startsWith('怪物の番'));
-        if (start >= 0) {
-            const lines = [];
-            for (const l of fresh.slice(start)) {
-                if (lines.length && l.head && l.text.endsWith('の手番')) break;
-                lines.push(l);
-            }
-            this.showNews(v, lines);
-        }
+        const summary = monsterSummary(v.logs, prev.logTotal);
+        if (summary) this.showNews(v, summary);
         if (v.result) {
             if (!prev.result) {
                 music.play(v.result.won ? 'win' : 'lose');
@@ -391,7 +402,7 @@ export default class UI {
         }
         const mine = this.isMyActions(v) && (prev.current !== v.current || !this.isMyActions(prev));
         if (mine) music.play('turn');
-        else if (!this.isMyActions(v) || start >= 0) music.play(fresh.some(l => l.text.includes('を襲います')) ? 'dice' : 'notify');
+        else if (!this.isMyActions(v) || summary) music.play(fresh.some(l => l.text.includes('を襲います')) ? 'dice' : 'notify');
     }
 
     showNews(v, lines) {
@@ -400,9 +411,9 @@ export default class UI {
         const icons = card ? card.strike.icons.map(k => (k === 'frenzy' ? '<span class="frenzy-icon" title="狂乱">狂</span>' : badgeSvg(k, v.monsters.some(m => m.key === k && !m.defeated) ? '' : 'off'))).join('') : '';
         const head = card ? `<div class="news-head">${icons}<span>${card.strike.steps}歩・ダイス${card.strike.dice}</span></div>` : '';
         $('news').innerHTML = head + lines.slice(1).map(l => `<p class="${l.head ? 'head' : ''}">${esc(l.text)}</p>`).join('');
+        $('news').insertAdjacentHTML('beforeend', '<p class="news-close">押すと閉じる</p>');
         $('news').hidden = false;
-        clearTimeout(this.newsTimer);
-        this.newsTimer = setTimeout(() => { $('news').hidden = true; }, 5200);
+        $('news').scrollTop = 0;
     }
 
     render() {
@@ -420,7 +431,7 @@ export default class UI {
 
         // 怪物
         $('monsters').innerHTML = v.monsters.map((m, i) => `<button type="button" class="mon ${m.defeated ? 'gone' : ''} ${i === v.frenzy && !m.defeated ? 'frenzy' : ''} ${m.done && !m.defeated ? 'ready' : ''}" data-monster="${i}">`
-            + `${badgeSvg(m.key)}<span class="mon-name">${MONSTER[m.key].name}</span><span class="mon-task">${taskShort(m)}</span></button>`).join('');
+            + `${badgeSvg(m.key)}<span class="mon-text"><span class="mon-name">${MONSTER[m.key].name}</span><span class="mon-task">${taskShort(m)}</span></span></button>`).join('');
 
         // 地図
         const targets = mine && v.actionsLeft > 0 ? NEIGHBORS[p.loc] : [];
@@ -428,6 +439,7 @@ export default class UI {
         let bestLoc = null;
         if (best && ['move', 'special'].includes(best.type)) bestLoc = best.to;
         if (best?.type === 'perk' && best.to !== undefined) bestLoc = best.to;
+        if (this.draft) bestLoc = this.draft.to;
         $('map').innerHTML = mapSvg(v, { targets: pickLocs ?? targets, best: bestLoc });
 
         // 手番の英雄
@@ -448,9 +460,18 @@ export default class UI {
         // 操作
         const acts = this.availableActs(v);
         document.querySelectorAll('#actions [data-act]').forEach(b => {
-            b.disabled = !mine || !acts[b.dataset.act];
+            const off = !mine || !acts[b.dataset.act];
+            // 押せないボタンも押せるままにして、押したら理由を出す
+            b.classList.toggle('off', off);
+            b.setAttribute('aria-disabled', String(off));
             b.classList.toggle('recommended', !!best && this.actOf(best) === b.dataset.act);
+            if (b.dataset.act !== 'end') return;
+            const armed = !off && !!this.endArmed;
+            b.classList.toggle('armed', armed);
+            b.querySelector('span').textContent = armed ? `残り${v.actionsLeft}で終える` : ACT_LABEL.end;
         });
+        this.renderDraft(v);
+        this.renderAllies(v);
         $('hint').hidden = !this.controller || !!v.result || Boolean(this.controller.isOnline); // ヒントはローカル対戦だけ
         $('assist').hidden = !this.controller || !!v.result || Boolean(this.controller.isOnline) || this.controller.mode === 'team';
         $('hint').disabled = !v.actors.some(s => this.can(s));
@@ -518,10 +539,22 @@ export default class UI {
         };
     }
 
-    doAct(act) {
+    doAct(act, detail = 0) {
         const v = this.view;
-        if (!this.isMyActions(v)) return;
+        if (!v) return;
+        const mine = this.isMyActions(v);
+        if (!mine || !this.availableActs(v)[act]) {
+            const p = this.me(v);
+            music.play('error');
+            return this.toast(actReason(act, {
+                mine, prompt: !!v.prompt, actionsLeft: v.actionsLeft, hasItems: p.items.length > 0,
+                taskDone: v.monsters.some(m => !m.defeated && m.done), courier: p.hero === 'courier'
+            }));
+        }
         const p = this.me(v);
+        if (act !== 'end') this.endArmed = null;
+        this.draft = null;
+        this.render();
         music.play('select');
         switch (act) {
             case 'pickup': {
@@ -561,8 +594,16 @@ export default class UI {
             }
             case 'perk':
                 return this.openPerks();
-            case 'end':
+            case 'end': {
+                // アクションが残っていれば、2回押しで終える
+                if (v.actionsLeft > 0 && !this.endArmed) {
+                    this.endArmed = { key: hintKey(v), until: performance.now() + TAP_GUARD_MS };
+                    return this.render();
+                }
+                if (this.endArmed && isEarlyTap(detail, performance.now(), this.endArmed.until)) return;
+                this.endArmed = null;
                 return void this.send(p.id, { type: 'end' });
+            }
         }
     }
 
@@ -607,11 +648,13 @@ export default class UI {
         const title = `${def.name}を${kind === 'defeat' ? '退治' : '前進'}`;
         const draw = () => {
             const total = [...selected].reduce((s, id) => s + ITEMS[id].strength, 0);
+            const reason = useError(v, p.id, kind, index, [...selected]);
             const body = `<p class="note">${note}${bonus ? '（科学者の+1あり）' : ''}</p>`
                 + `<div class="pick-items">${ids.map((id, i) => `<button type="button" class="item-btn ${selected.has(id) ? 'on' : ''}" data-i="${i}">${itemChip(id)}<small>${LOCATIONS[ITEMS[id].at].name}</small></button>`).join('')}</div>`
-                + `<p class="total">${m.key === 'invisible' ? `${selected.size}つ` : `合計 ${total}${bonus ? `（+1で${total + 1}）` : ''}`}</p>`;
+                + `<p class="total">${m.key === 'invisible' ? `${selected.size}つ` : `合計 ${total}${bonus ? `（+1で${total + 1}）` : ''}`}</p>`
+                + (reason ? `<p class="note reason">${reason}</p>` : '');
             this.openSheet('use', title, body, [
-                { label: kind === 'defeat' ? '退治する' : '使う', primary: true, disabled: !selected.size, run: () => this.send(p.id, { type: kind, monster: index, items: [...selected] }) },
+                { label: kind === 'defeat' ? '退治する' : '使う', primary: true, disabled: !!reason, run: () => this.send(p.id, { type: kind, monster: index, items: [...selected] }) },
                 { label: 'やめる', run: () => {} }
             ], ids.map(id => () => {
                 if (selected.has(id)) selected.delete(id);
@@ -620,7 +663,7 @@ export default class UI {
                 draw();
             }));
         };
-        if (!ids.length) return this.toast('使えるアイテムを持っていません');
+        if (!ids.length) return this.toast(`使えるアイテムを持っていません（${note}）`);
         draw();
     }
 
@@ -671,7 +714,7 @@ export default class UI {
         }));
     }
 
-    tapLoc(at) {
+    tapLoc(at, detail = 0) {
         const v = this.view;
         if (!v) return;
         if (this.pick) {
@@ -683,16 +726,67 @@ export default class UI {
             return;
         }
         if (this.isMyActions(v) && v.actionsLeft > 0 && NEIGHBORS[this.me(v).loc].includes(at)) {
-            const p = this.me(v);
-            const here = v.villagers.map((l, k) => (l === p.loc ? k : -1)).filter(k => k >= 0);
-            if (!here.length) return void this.send(p.id, { type: 'move', to: at });
-            const closer = here.filter(k => DIST[at][VILLAGERS[k].home] < DIST[p.loc][VILLAGERS[k].home]);
-            return this.openSheet('move', `${LOCATIONS[at].name}へ移動`, `<p class="note">${here.map(k => `${VILLAGERS[k].name}（家は${LOCATIONS[VILLAGERS[k].home].name}）`).join('・')}がいます</p>`, [
-                { label: '連れて行く', primary: true, run: () => this.send(p.id, { type: 'move', to: at, villagers: closer.length ? closer : here }) },
-                { label: '1人で行く', run: () => this.send(p.id, { type: 'move', to: at }) }
-            ]);
+            // 1回目は下書き。村人を連れていないときは、同じ地点をもう一度押すと移動する
+            if (this.draft?.to === at) {
+                if (isEarlyTap(detail, performance.now(), this.draft.until) || this.villagersHere(v).length) return;
+                return this.decideMove('alone');
+            }
+            this.draft = { to: at, key: hintKey(v), until: performance.now() + TAP_GUARD_MS };
+            this.endArmed = null;
+            music.play('select');
+            return this.render();
+        }
+        if (this.draft) {
+            this.draft = null;
+            this.render();
         }
         this.openLocation(at);
+    }
+
+    villagersHere(v) {
+        const p = this.me(v);
+        return v.villagers.map((l, k) => (l === p.loc ? k : -1)).filter(k => k >= 0);
+    }
+
+    // 下書きの移動を決める（how：escort は村人を連れて、alone は1人で、cancel はやめる）
+    decideMove(how) {
+        const v = this.view;
+        const to = this.draft?.to;
+        this.draft = null;
+        if (how !== 'cancel' && to !== undefined && this.isMyActions(v)) {
+            const p = this.me(v);
+            if (how === 'escort') {
+                const here = this.villagersHere(v);
+                const closer = here.filter(k => DIST[to][VILLAGERS[k].home] < DIST[p.loc][VILLAGERS[k].home]);
+                this.send(p.id, { type: 'move', to, villagers: closer.length ? closer : here });
+            } else this.send(p.id, { type: 'move', to });
+        }
+        this.render();
+    }
+
+    // 移動の下書き：行き先のアイテム・村人・怪物を見せて、決めるボタンを出す
+    renderDraft(v) {
+        const bar = $('move-bar');
+        bar.hidden = !this.draft;
+        if (!this.draft) return;
+        const at = this.draft.to;
+        const mons = v.monsters.filter(m => !m.defeated && m.loc === at).map(m => MONSTER[m.key].name);
+        const there = v.villagers.map((l, k) => (l === at ? VILLAGERS[k].name : null)).filter(Boolean);
+        const here = this.villagersHere(v);
+        $('move-info').innerHTML = `<b>${LOCATIONS[at].name}へ移動</b> ${v.board[at].map(id => itemChip(id, 'mini')).join('') || '<small>アイテムなし</small>'}`
+            + `${mons.length ? `<p class="danger">怪物：${mons.join('・')}</p>` : ''}${there.length ? `<p>村人：${there.join('・')}</p>` : ''}`
+            + (here.length ? `<p>ここの村人：${here.map(k => `${VILLAGERS[k].name}（家は${LOCATIONS[VILLAGERS[k].home].name}）`).join('・')}</p>` : '');
+        const button = (how, label, primary) => `<button type="button" class="btn ${primary ? 'primary' : 'secondary'} tiny" data-move="${how}">${label}</button>`;
+        $('move-buttons').innerHTML = (here.length ? button('escort', '連れて行く', true) + button('alone', '1人で行く') : button('alone', '移動', true)) + button('cancel', 'やめる');
+    }
+
+    // 仲間の直近の行動を地図の下に出す
+    renderAllies(v) {
+        const mine = v.players.filter(p => this.can(p.id) && !(this.controller?.mode === 'team' && p.isCPU));
+        const others = v.players.filter(p => !mine.includes(p));
+        const lines = allyLines(v.logs, mine.map(p => p.name), others.map(p => p.name));
+        $('ally').hidden = !lines.length || !!this.draft || !!this.pick || !!v.result;
+        $('ally').innerHTML = lines.map(text => `<p>${esc(text)}</p>`).join('');
     }
 
     openLocation(at) {
@@ -742,6 +836,7 @@ export default class UI {
             if (!this.answers.send(key, () => this.send(pr.seat, command))) this.openPrompt(this.view);
         };
         if (pr.type === 'target') {
+            this.guardUntil = performance.now() + TAP_GUARD_MS;
             this.openSheet('prompt', `${name}の標的`, `<p class="note">${LOCATIONS[m.loc].name}で、${name}が襲います（ダイス${pr.dice}）。誰が狙われるかを選びます</p>`,
                 pr.options.map((o, i) => ({
                     label: o.kind === 'hero' ? `${v.players[o.id].name}（アイテム${v.players[o.id].items.length}）` : VILLAGERS[o.id].name,
@@ -752,6 +847,7 @@ export default class UI {
         }
         const p = v.players[pr.seat];
         const selected = new Set([...p.items].sort((a, b) => ITEMS[a].strength - ITEMS[b].strength).slice(0, pr.hits));
+        this.guardUntil = performance.now() + TAP_GUARD_MS;
         const draw = () => {
             const body = `<p class="note">${name}の命中が${pr.hits}つ。${pr.hits}つのアイテムを捨てて防ぐか、防がずに病院へ運ばれるか（恐怖+1）</p>`
                 + `<div class="pick-items">${p.items.map((id, i) => `<button type="button" class="item-btn ${selected.has(id) ? 'on' : ''}" data-i="${i}">${itemChip(id)}</button>`).join('')}</div>`;
@@ -804,6 +900,7 @@ export default class UI {
         this.pick = pick;
         $('pick-banner').hidden = !pick;
         if (pick) {
+            this.draft = null;
             $('pick-text').textContent = pick.text;
             this.closeSheet();
         }

@@ -136,8 +136,9 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .monsters { display: flex; gap: 4px; height: 34px; flex: none; }
 .mon { flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 3px; height: 34px; padding: 0 5px; border-radius: 9px; border: 1px solid var(--line); background: var(--panel); cursor: pointer; text-align: left; }
 .mon .badge { width: 22px; height: 22px; flex: none; }
+.mon-text { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.2; }
 .mon-name { font-size: 11px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.mon-task { margin-left: auto; font-size: 10.5px; color: var(--muted); white-space: nowrap; }
+.mon-task { font-size: 10px; color: var(--muted); white-space: nowrap; overflow: hidden; }
 .mon.frenzy { border-color: #ffde7a; box-shadow: inset 0 0 0 1px rgba(255, 222, 122, .5); }
 .mon.ready .mon-task { color: var(--accent); font-weight: 800; }
 .mon.gone { opacity: .45; }
@@ -148,10 +149,18 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .board { position: relative; flex: 1; min-height: 0; overflow: hidden; border-radius: 12px; }
 .map { position: absolute; inset: 0; }
 .news {
-    position: absolute; left: 6px; right: 6px; top: 6px; z-index: 3; max-height: calc(100% - 12px); overflow: hidden;
+    position: absolute; left: 6px; right: 6px; top: 6px; z-index: 3; max-height: 60%; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y;
     padding: 6px 10px; border-radius: 10px; background: rgba(14, 11, 22, .92); border: 1px solid var(--line); font-size: 12px; line-height: 1.45;
 }
 .news p { margin: 0; }
+.news p.news-close { margin-top: 2px; text-align: right; font-size: 10px; color: var(--muted); }
+.move-bar { position: absolute; left: 6px; right: 6px; bottom: 6px; z-index: 3; padding: 6px 10px; border-radius: 10px; background: rgba(14, 11, 22, .94); border: 1px solid var(--accent); font-size: 12px; line-height: 1.4; }
+.move-bar p { margin: 0; }
+.move-bar p.danger { color: var(--danger); font-weight: 800; }
+.move-buttons { display: flex; gap: 6px; margin-top: 6px; }
+.move-buttons .btn { flex: 1; min-width: 0; height: 36px; }
+.ally { position: absolute; left: 6px; right: 6px; bottom: 4px; z-index: 2; pointer-events: none; font-size: 10.5px; line-height: 1.35; }
+.ally p { margin: 0; padding: 0 6px; border-radius: 6px; background: rgba(14, 11, 22, .72); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .news p.head { color: var(--accent); }
 .news-head { display: flex; align-items: center; gap: 4px; margin-bottom: 2px; font-size: 12px; color: var(--muted); }
 .frenzy-icon { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: #ffde7a; color: #2a1d00; font-size: 11px; font-weight: 800; }
@@ -192,7 +201,8 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .act { display: flex; align-items: center; justify-content: center; gap: 3px; height: 40px; padding: 0 2px; border: none; border-radius: 10px; background: linear-gradient(#4a3e6a, #372d52); box-shadow: 0 3px 0 #1d1730; font-size: 13px; font-weight: 800; cursor: pointer; }
 .act .line-icon { width: 17px; height: 17px; flex: none; }
 .act:active { transform: translateY(2px); box-shadow: 0 1px 0 #1d1730; }
-.act:disabled { opacity: .35; cursor: default; transform: none; box-shadow: 0 3px 0 #1d1730; }
+.act:disabled, .act.off { opacity: .35; cursor: default; transform: none; box-shadow: 0 3px 0 #1d1730; }
+.act.armed { outline: 2px solid var(--danger); outline-offset: 1px; font-size: 12px; }
 .act.end { background: linear-gradient(#f3da90, var(--accent)); color: #2a1d00; box-shadow: 0 3px 0 var(--accent-deep); }
 .act.recommended, .assist.recommended { outline: 2px solid #fff; outline-offset: 1px; }
 .act.recommended::before { content: '★'; color: var(--accent); font-size: 11px; }
