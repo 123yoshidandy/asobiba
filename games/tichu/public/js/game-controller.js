@@ -7,11 +7,13 @@
 import * as Motion from './motion/motion.js';
 import Game from './game.js';
 import { createGameView } from './game-view.js';
+import { enumerateCombos } from './cards.js';
 import { runCpuStep, isCpuTurn, cpuActor, suggest, PROFILES, normalizeLevel } from './cpu-player.js';
 import { createSaveSlot } from './safe-storage.js';
 import { STALL_MESSAGE, createStallGuard } from './cpu-levels.js';
 
 export const CPU_STEP_DELAY_MS = 800;   // CPU が札を出す・パスするときは、動きが見えるように間を置く
+const CPU_BOMB_DELAY_MS = 2000;         // 自分が爆弾を出せる間は、選んで出せるように長くする
 const CPU_QUICK_DELAY_MS = 150;         // 宣言を決める・札を渡すなど、同時に決める場面は早く
 const SAVE_KEY = 'tichu.save';
 
@@ -80,7 +82,7 @@ export default class LocalGameController {
     scheduleCpu() {
         this.cancelCpu?.();
         if (this.paused || !isCpuTurn(this.game)) return;
-        const delay = this.game.phase === 'play' || this.game.phase === 'dragon' ? CPU_STEP_DELAY_MS : CPU_QUICK_DELAY_MS;
+        const delay = this.cpuDelay();
         if (this.stallGuard.stopped(this.game)) return;
         // 画面の動きが終わってから間をおいて打つ（画面がなければすぐ数え始める）
         this.cancelCpu = Motion.afterIdle(() => {
@@ -99,6 +101,19 @@ export default class LocalGameController {
                 }
             }
         }, delay);
+    }
+
+    // ローカル対戦の CPU の間（オンラインは変えない：間の長さから手札が分かってしまう）
+    cpuDelay() {
+        const { game } = this;
+        if (game.phase !== 'play' && game.phase !== 'dragon') return CPU_QUICK_DELAY_MS;
+        const hand = game.hands[this.humanSeat];
+        if (!hand) return CPU_STEP_DELAY_MS;
+        // 上がったあとは選ぶことがないので、半分にする（竜の場を渡す番は残る）
+        if (hand.length === 0) return CPU_STEP_DELAY_MS / 2;
+        const top = game.phase === 'play' ? game.top()?.combo : null;
+        const canBomb = top && game.current !== this.humanSeat && enumerateCombos(hand, top).some(c => c.type === 'bomb');
+        return canBomb ? CPU_BOMB_DELAY_MS : CPU_STEP_DELAY_MS;
     }
 
     save() {

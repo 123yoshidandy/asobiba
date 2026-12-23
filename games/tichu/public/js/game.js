@@ -327,13 +327,15 @@ export default class Game {
         const points = [0, 0];
         const first = this.finished[0];
         let detail;
+        let leftover = null; // 最後の人と、相手へ渡る手札の点
         if (double) {
             points[teamOf(first)] += 200;
             detail = 'double';
         } else {
             const last = [0, 1, 2, 3].find(s => this.active(s));
             // 最後の人：手札は相手のチームへ、取った札は1番目に上がった人へ
-            points[1 - teamOf(last)] += pointsOf(this.hands[last]);
+            leftover = { seat: last, points: pointsOf(this.hands[last]) };
+            points[1 - teamOf(last)] += leftover.points;
             this.won[first].push(...this.won[last]);
             this.won[last] = [];
             for (let s = 0; s < PLAYERS; s++) points[teamOf(s)] += pointsOf(this.won[s]);
@@ -349,7 +351,7 @@ export default class Game {
         });
         const total = [points[0] + bonus[0], points[1] + bonus[1]];
         this.scores = [this.scores[0] + total[0], this.scores[1] + total[1]];
-        const result = { round: this.round, detail, cardPoints, bonus, total, scores: [...this.scores], finished: [...this.finished], calls: [...this.calls] };
+        const result = { round: this.round, detail, cardPoints, bonus, total, scores: [...this.scores], finished: [...this.finished], calls: [...this.calls], leftover };
         this.rounds.push(result);
         this.emit({ type: 'roundEnd', result });
         this.log(`第${this.round}ラウンドの終わり：${detail === 'double' ? 'ダブル勝利。' : ''}${this.teamName(0)} ${total[0] >= 0 ? '+' : ''}${total[0]}・${this.teamName(1)} ${total[1] >= 0 ? '+' : ''}${total[1]}`);
