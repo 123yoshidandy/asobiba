@@ -258,7 +258,7 @@ export default class UI {
     }
 
     idle() {
-        return this.queue.length === 0 && this.timer === null && !this.paused;
+        return this.queue.length === 0 && this.timer === null && !this.stepping && !this.paused;
     }
 
     // おすすめの手を示す。出す手ならそのカードを選んでおき、列を引き取る手ならその列を光らせる
@@ -321,7 +321,13 @@ export default class UI {
             return;
         }
         const event = this.queue.shift();
-        const delay = this.step(event);
+        let delay;
+        this.stepping = true; // 描いているあいだは、操作を受け付けない見た目にする
+        try {
+            delay = this.step(event);
+        } finally {
+            this.stepping = false;
+        }
         if (delay === null) return; // ダイアログを見ている間は止める
         if (delay === 0) return this.pump();
         this.timer = setTimeout(() => this.pump(), delay);
