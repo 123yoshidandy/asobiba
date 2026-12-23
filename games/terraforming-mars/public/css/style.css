@@ -59,7 +59,7 @@ button:disabled { cursor: default; opacity: .4; }
 /* 上の段に世代と段階、下の段に誰の番か（1段だと、狭い画面で番が切れて見えない） */
 .status { flex: 1; min-width: 0; line-height: 1.25; }
 .status b, .status small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.status b { font-size: 13px; font-weight: 800; }
+.status b { font-size: 12px; font-weight: 800; }
 .status small { font-size: 11px; color: var(--muted); font-weight: 500; }
 .params { display: grid; grid-template-columns: repeat(3, 1fr) auto; gap: 4px; }
 .param { position: relative; background: var(--panel); border-radius: 7px; padding: 2px 6px 5px; display: flex; align-items: baseline; gap: 4px; overflow: hidden; }
