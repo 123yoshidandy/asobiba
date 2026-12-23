@@ -69,3 +69,20 @@ describe('ぬりかべのロジック', () => {
         expect(nurikabe.check(SMALL, joined).errors).toEqual([0, 1, 2, 3]);
     });
 });
+
+describe('ヒントの理由', () => {
+    it('ヒントを当て続けると解け、どの手も正しく、理由のない文を出さない', () => {
+        for (const difficulty of ['easy', 'normal', 'hard']) {
+            const puzzle = generate(5, difficulty);
+            const answer = nurikabe.solve(puzzle).solution;
+            let state = nurikabe.initialState(puzzle);
+            for (let i = 0; i < 300 && !nurikabe.check(puzzle, state).solved; i++) {
+                const hint = nurikabe.hint(puzzle, state);
+                hint.input.cells.forEach(cell => expect(hint.input.value).toBe(answer.cells[cell]));
+                expect(hint.message).not.toContain('どこかで');
+                state = nurikabe.applyInput(puzzle, state, hint.input);
+            }
+            expect(nurikabe.check(puzzle, state).solved).toBe(true);
+        }
+    });
+});
