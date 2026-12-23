@@ -61,6 +61,7 @@ const numberlink = {
         '線は交わったり、枝分かれしたりできません。すべてのマスに線を通すと完成です。'
     ],
     controls: '数字から指でなぞって線を引きます。線の途中からなぞると、そこから引き直せます。数字を押すと、その線を消します。',
+    controlsShort: '数字から指でなぞって線を引く',
     difficulties: { easy: `${SIZES.easy}×${SIZES.easy}`, normal: `${SIZES.normal}×${SIZES.normal}`, hard: `${SIZES.hard}×${SIZES.hard}` },
     // CPU が1手（ヒント1つ分：線1本）にかける秒数の目安（ふつうの強さ）
     cpuSecondsPerStep: 13,

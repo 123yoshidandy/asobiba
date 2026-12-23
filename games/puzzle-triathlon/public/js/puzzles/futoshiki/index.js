@@ -81,6 +81,7 @@ const futoshiki = {
         '最初から入っている数字は、変えられません。それとあわせて、答えが1つだけになるように作ってあります。当てずっぽうはいりません。'
     ],
     controls: 'マスを押して選び、下の数字のボタンで入れます。「メモ」にすると、候補の数字を小さく書いておけます。「消す」で選んだマスを消します。マスの間の記号を押すと、その意味が出ます。',
+    controlsShort: 'マスを選び、下の数字で入れる',
     difficulties: { easy: sizeLabel('easy'), normal: sizeLabel('normal'), hard: `${sizeLabel('hard')}（数字が少なめ）` },
     // CPU が1手（ヒント1つ分：数字1つ）にかける秒数の目安（ふつうの強さ）
     cpuSecondsPerStep: 4.5,

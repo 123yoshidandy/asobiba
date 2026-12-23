@@ -88,6 +88,7 @@ const nurikabe = {
         '壁はすべてたて・よこにつながり、2×2 にかたまってはいけません。'
     ],
     controls: '下の「塗る」「・」で付けるものを選び、マスを押すかなぞります。同じ印のマスを押すと消えます。島とわかったマスには「・」を付けておけます。',
+    controlsShort: '下で「塗る」「・」を選び、なぞる',
     difficulties: { easy: sizeLabel('easy'), normal: sizeLabel('normal'), hard: `${sizeLabel('hard')}（仮に置いて考える）` },
     // CPU が1手（ヒント1つ分：1つの理屈で決まるマス）にかける秒数の目安（ふつうの強さ）
     cpuSecondsPerStep: 4,

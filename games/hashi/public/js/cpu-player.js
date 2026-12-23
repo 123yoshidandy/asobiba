@@ -1,4 +1,4 @@
-// packages/puzzle-kit 0.7.2 からコピーしたファイル。ここでは直さず、packages/puzzle-kit で直してから同期する
+// packages/puzzle-kit 0.8.0 からコピーしたファイル。ここでは直さず、packages/puzzle-kit で直してから同期する
 /**
  * CPU：早解きの相手（タイムアタックのライバルと、オンラインの CPU）と、ヒント（suggest）
  *
