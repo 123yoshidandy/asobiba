@@ -46,6 +46,24 @@ describe('CPU', () => {
         expect(command.type).toBe('wall');
     });
 
+    it('ふつうは、ときどき遠回りの駒の手を指す（見落とし）。相手がすぐ勝つときは、必ずふさぐ', () => {
+        let detour = 0;
+        for (let seed = 1; seed <= 200; seed++) {
+            const game = cpuGame(2, seed);
+            const seat = game.current;
+            const action = chooseCpuCommand(game, seat, PROFILES.normal);
+            // 最初の局面で前へ進む1歩は、先手と後手で (4,1) か (4,7)
+            if (!(action.type === 'move' && action.x === 4)) detour++;
+            const urgent = cpuGame(2, seed);
+            urgent.state = createState({ players: 2, first: 0 });
+            urgent.state.pawns = [cellOf(4, 8), cellOf(1, 7)];
+            urgent.cachedActions = null;
+            expect(chooseCpuCommand(urgent, 0, PROFILES.normal).type, `${seed}`).toBe('wall');
+        }
+        expect(detour).toBeGreaterThan(0);
+        expect(detour).toBeLessThan(60);
+    });
+
     it('候補の壁は、相手の最短の道を切るものだけ', () => {
         const s = createState({ players: 2 });
         const walls = candidateActions(s).filter(a => a.type === 'wall');

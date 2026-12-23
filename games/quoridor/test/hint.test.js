@@ -18,6 +18,13 @@ describe('ヒント（おすすめの手）', () => {
         }
     });
 
+    it('おすすめの手は見落とさない（どのシードでも、前へ進む）', () => {
+        for (let seed = 1; seed <= 100; seed++) {
+            const game = newGame(2, seed);
+            expect(suggest(game, game.current)).toMatchObject({ type: 'move', x: 4 });
+        }
+    });
+
     it('手番でない人には出さない', () => {
         const game = newGame(2, 3);
         expect(suggest(game, 1 - game.current)).toBe(null);
