@@ -61,7 +61,8 @@ export function isTriggered(file, patterns) {
 
 // metafile の入力のうち、リポジトリの中のファイル（node_modules は除く）
 export function serverInputFiles(metafile) {
-    return Object.keys(metafile.inputs).filter((file) => !file.startsWith('..') && !file.includes('node_modules/')).sort();
+    // <define:…> は、esbuild が define の値から作る仮の入力（ファイルではない）
+    return Object.keys(metafile.inputs).filter((file) => !file.startsWith('<') && !file.startsWith('..') && !file.includes('node_modules/')).sort();
 }
 
 // 見落としと余分を出す。candidates は、余分を調べるファイルの一覧（games/*/public/js/ 配下の全ファイル）
