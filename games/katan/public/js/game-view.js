@@ -4,7 +4,7 @@
  * 他人の手札と発展カードは枚数だけ、発展カードの山は枚数だけを伝える（勝利点カードも本人にしか見えない）
  */
 
-import { countCards, WIN_POINTS } from './game.js';
+import { countCards, RESOURCE_NAMES, WIN_POINTS } from './game.js';
 import { GEOMETRY } from './board.js';
 import { suggest, buildGoal } from './cpu-player.js';
 
@@ -99,6 +99,7 @@ export function createGameView(game, viewerId) {
             settlementSpots: game.settlementSpots(viewerId),
             citySpots: game.citySpots(viewerId),
             playableDevCards: game.playableDevCards(viewerId),
+            canCancelDev: game.canCancelDev(viewerId),
             tradeRatios: Object.fromEntries(Object.keys(game.bank).map(r => [r, game.tradeRatio(viewerId, r)])),
             // アシスト：おすすめの手と次の目標（操作する番でなければ null）
             suggestion: suggest(game, viewerId),
@@ -119,7 +120,7 @@ export function spotTaken(view, { kind, id, piece }) {
 }
 
 // ほかの人がしたことを、席ごとにためる（自分が次に操作するまで、盤面の印と相手の札に出す）
-// news: Map(席 → { vertices, edges: Set, robber: 盗賊が動いたか, acts: Map(した人 → ['road' | 'settlement' | 'city' | 'steal']) })
+// news: Map(席 → { vertices, edges: Set, robber: 盗賊が動いたか, acts: Map(した人 → ['road' | 'settlement' | 'city' | 'steal' | 'monopoly']) })
 export function collectNews(news, events, seats) {
     seats.forEach(seat => {
         const entry = news.get(seat) ?? { vertices: new Set(), edges: new Set(), robber: false, acts: new Map() };
@@ -131,10 +132,22 @@ export function collectNews(news, events, seats) {
             }
             if (event.type === 'robber' && event.player !== seat) entry.robber = true;
             if (event.type === 'steal' && event.to !== seat) act(event.to, 'steal');
+            if (event.type === 'monopoly' && event.player !== seat) act(event.player, 'monopoly');
         });
         news.set(seat, entry);
     });
     return news;
+}
+
+// seat の人が取られた資源を知らせる文（盗まれた資源の種類は、本人のビューのイベントにだけ入っている）
+export function lossMessages(events, seat, nameOf) {
+    return events.flatMap(event => {
+        if (event.type === 'steal' && event.from === seat && event.resource) {
+            return [`${nameOf(event.to)}に${RESOURCE_NAMES[event.resource]}を1枚奪われました`];
+        }
+        const taken = event.type === 'monopoly' && event.taken.find(t => t.player === seat);
+        return taken ? [`${nameOf(event.player)}の独占で${RESOURCE_NAMES[event.resource]}を${taken.count}枚取られました`] : [];
+    });
 }
 
 // 終局の点の内訳（それぞれの点。合計は result.points と同じになる）

@@ -7,12 +7,12 @@ import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } fro
 import { notifyBrokenSave } from './safe-storage.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl, GAME } from './online-config.js';
-import { hydrateGameView, spotTaken, collectNews, pointBreakdown } from './game-view.js';
+import { hydrateGameView, spotTaken, collectNews, lossMessages, pointBreakdown } from './game-view.js';
 import { attachOnlineExtras, cpuStepDelayFor, CPU_STEP_DELAY_MS } from './online-extras.js';
 import { currentUser, recordResult } from './netplay/user-stats.js';
 import { LOCAL_SELF_NAME } from './player-name.js';
 import Game, {
-    MIN_PLAYERS, MAX_PLAYERS, RESOURCES, RESOURCE_NAMES, COSTS, DEV_NAMES, PIECE_NAMES, hasCards, countCards
+    MIN_PLAYERS, MAX_PLAYERS, RESOURCES, RESOURCE_NAMES, COSTS, DEV_NAMES, PIECE_NAMES, hasCards, countCards, allRejected
 } from './game.js';
 import { GEOMETRY, harborAtVertices } from './board.js';
 import { renderBoard, injectSymbols, resourceIcon, pieceIcon, vertexPips, PLAYER_COLORS } from './board-view.js';
@@ -142,6 +142,7 @@ export default class UI {
         this.discardFor = null;    // 捨てるカードを選んでいる人と巡
         this.discardFolded = false; // 捨てる窓をしまって、盤面を見ている
         this.devChoice = null;  // 収穫・独占で選んでいる資源 { card, picks }
+        this.devSince = 0;      // 発展カードの窓を開いたときのイベントの番号
         this.robberHex = null;  // 奪う相手を選んでいる盗賊の行き先
         this.assist = loadSwitch(ASSIST_KEY);
         this.autoReject = loadSwitch(AUTO_REJECT_KEY);
@@ -308,8 +309,10 @@ export default class UI {
                 this.renderGame();
             });
         });
+        $('act-cancel-dev')?.addEventListener('click', () => this.send({ type: 'cancelDev' }));
         $('act-dev').addEventListener('click', () => {
             this.devChoice = null;
+            this.devSince = this.view().eventId; // これより後に買ったカードを、窓の中で知らせる
             this.openDialog('dev-dialog');
         });
         $('act-trade').addEventListener('click', () => {
@@ -616,14 +619,19 @@ export default class UI {
         this.dropStaleDraft(view);
         this.syncDiscard(view);
         if (previous && view.eventId > previous.eventId) {
-            collectNews(this.news, view.events.filter(e => e.id > previous.eventId), view.players.map(p => p.id));
+            const fresh = view.events.filter(e => e.id > previous.eventId);
+            collectNews(this.news, fresh, view.players.map(p => p.id));
+            const lost = view.me && previous.me?.id === view.me.id
+                ? lossMessages(fresh, view.me.id, id => view.players[id].name) : [];
+            if (lost.length) this.toast(lost.join('、'));
         }
 
         this.renderBoardArea(view);
         this.renderPlayers(view);
         // アシストが ON の間は、作戦の欄（目標 → 必要 → だから）が案内を兼ねる
         // 交換の欄が出ている間は、作戦の欄も案内も隠し、その場所を交換の欄に譲る（下のボタンが押し出されないように）
-        const trading = Boolean(view.trade);
+        // リアルタイムモードで、全員が断ったほかの人の交渉は、もう出さない
+        const trading = Boolean(view.trade) && !(view.realtime && view.trade.from !== view.me?.id && allRejected(view.trade, view.players));
         const coached = renderCoach($('coach'), view, { assist: this.assist && !trading, mode: this.mode });
         $('guide').classList.toggle('hidden', coached || trading);
         if (!coached && !trading) this.renderGuide(view);
@@ -978,9 +986,10 @@ export default class UI {
 
     // 相手の札の、したことの小さな絵（道・開拓地・都市を建てた／奪った）
     newsIcons(owner, acts) {
-        const words = acts.map(what => (what === 'steal' ? '奪った' : `${PIECE_NAMES[what]}を建てた`));
+        const OTHER = { steal: ['奪', '奪った'], monopoly: ['独', '独占した'] };
+        const words = acts.map(what => OTHER[what]?.[1] ?? `${PIECE_NAMES[what]}を建てた`);
         return element('span', { className: 'news', title: words.join('、') }, acts.slice(-NEWS_ICONS).map(what => (
-            what === 'steal' ? element('span', { className: 'news-steal', text: '奪' }) : pieceIcon(what, owner, 'news-icon'))));
+            OTHER[what] ? element('span', { className: 'news-steal', text: OTHER[what][0] }) : pieceIcon(what, owner, 'news-icon'))));
     }
 
     // 今すべきこと。なければ最新の出来事
@@ -1014,8 +1023,9 @@ export default class UI {
     renderTradeStatus(view) {
         const box = $('trade-status');
         const trade = view.trade;
-        box.classList.toggle('hidden', !trade);
-        if (!trade) return;
+        const hidden = !trade || Boolean(view.realtime && trade.from !== view.me?.id && allRejected(trade, view.players));
+        box.classList.toggle('hidden', hidden);
+        if (hidden) return;
         box.replaceChildren();
         const from = view.players[trade.from];
         // 見ている人から見て「出す・渡す」と「もらう」を書く（自分がもらう側は緑）
@@ -1025,7 +1035,13 @@ export default class UI {
         else offer.append(element('span', { className: 'who', text: `${from.name}から` }), deal('もらう', trade.give, true), deal('渡す', trade.get, false));
         box.append(offer);
 
-        if (from === view.me) {
+        if (from === view.me && allRejected(trade, view.players)) {
+            const replies = element('div', { className: 'replies' }, [
+                element('span', { className: 'reply', text: 'だれも受けませんでした' }),
+                element('button', { className: 'small', text: '閉じる', onClick: () => this.send({ type: 'cancelTrade' }) })
+            ]);
+            box.append(replies);
+        } else if (from === view.me) {
             const replies = element('div', { className: 'replies' });
             // 誰かが受けたら、その場で交換される
             view.players.filter(p => p !== from).forEach(player => {
@@ -1040,7 +1056,7 @@ export default class UI {
                 const canAccept = hasCards(view.me.hand, trade.get);
                 const hint = this.hint(view);
                 const mark = (accept) => (hint?.type === 'respondTrade' && hint.accept === accept ? ' recommended' : '');
-                replies.append(element('button', { className: `small primary${mark(true)}`, text: '受ける', disabled: !canAccept, onClick: () => this.send({ type: 'respondTrade', id: trade.id, accept: true }) }));
+                replies.append(element('button', { className: `small primary${mark(true)}`, text: canAccept ? '受ける' : '受ける（足りません）', disabled: !canAccept, onClick: () => this.send({ type: 'respondTrade', id: trade.id, accept: true }) }));
                 replies.append(element('button', { className: `small${mark(false)}`, text: '断る', onClick: () => this.send({ type: 'respondTrade', id: trade.id, accept: false }) }));
             } else {
                 const answer = hasCards(view.me.hand, trade.get) ? '断りました' : '持っていないので断りました';
@@ -1095,13 +1111,17 @@ export default class UI {
             $('act-end').classList.toggle('hidden', !(view.rolled && view.isMyTurn));
             $('act-end').textContent = '手番を終える';
         }
+        // 使うのをやめる：手番ボタンの場所に出す。下書きがあるときは、手番の場所を「ここに…」に譲り、交換の場所に詰める
+        const cancellable = Boolean(view.options?.canCancelDev);
+        $('act-cancel-dev')?.classList.toggle('hidden', !cancellable);
+        $('act-trade').classList.toggle('hidden', cancellable && Boolean(this.draft));
         // 下書きがあるときや、捨てる窓をしまっている間は、サイコロ・手番終了の場所に、そのためのボタンを出す
         const confirm = $('act-confirm');
         const discarding = this.discardFolded && view.discardCount > 0;
         confirm.classList.toggle('hidden', !this.draft && !discarding);
         if (discarding) confirm.textContent = `手札を${view.discardCount}枚捨てる`;
         else confirm.textContent = this.draft?.kind === 'hex' ? 'ここに動かす' : 'ここに建てる';
-        if (this.draft || discarding) {
+        if (this.draft || discarding || cancellable) {
             $('act-roll').classList.add('hidden');
             $('act-end').classList.add('hidden');
         }
@@ -1109,7 +1129,12 @@ export default class UI {
             const button = $(`act-${piece}`);
             button.disabled = !this.canBuild(view, piece);
             button.classList.toggle('selected', this.mode === piece);
-            button.replaceChildren(element('span', { className: 'label' }, [pieceIcon(piece, me.id), PIECE_NAMES[piece]]), this.costLine(COSTS[piece], me.hand));
+            // 資源があっても押せないときは、必要な資源の代わりに理由を出す
+            let reason = null;
+            if (me.pieces[piece] === 0) reason = '駒なし';
+            else if (canAct && view.rolled && view.options && hasCards(me.hand, COSTS[piece]) && this.spotsFor(view, piece).length === 0) reason = '場所なし';
+            button.replaceChildren(element('span', { className: 'label' }, [pieceIcon(piece, me.id), PIECE_NAMES[piece]]),
+                reason ? element('span', { className: 'cost reason', text: reason }) : this.costLine(COSTS[piece], me.hand));
         });
         // 発展カード：買うことも使うこともできなければ暗くする
         const devButton = $('act-dev');
@@ -1188,10 +1213,13 @@ export default class UI {
         RESOURCES.forEach(r => {
             const count = choice[r] ?? 0;
             const cell = element('div', { className: 'pick' });
+            // 1枚だけ選ぶ欄は、「−」を押さなくても、押した資源に入れ替える
+            const single = total === 1;
             const plus = element('button', {
                 className: `res-card res-${r}`, title: RESOURCE_NAMES[r],
-                disabled: count >= max(r) || sum >= total,
+                disabled: count >= max(r) || (!single && sum >= total),
                 onClick: () => {
+                    if (single) RESOURCES.forEach(other => { choice[other] = 0; });
                     choice[r] = count + 1;
                     onChange();
                 }
@@ -1286,8 +1314,9 @@ export default class UI {
 
         // プレイヤーとの交渉
         const rerender = () => this.renderTradeDialog(this.view());
-        this.renderPicker($('offer-give'), this.offer.give, { max: (r) => me.hand[r], owned: (r) => me.hand[r], onChange: rerender });
-        this.renderPicker($('offer-get'), this.offer.get, { max: () => 9, onChange: rerender });
+        // 同じ資源は、片方で選んだら、反対側では選べない
+        this.renderPicker($('offer-give'), this.offer.give, { max: (r) => (this.offer.get[r] > 0 ? 0 : me.hand[r]), owned: (r) => me.hand[r], onChange: rerender });
+        this.renderPicker($('offer-get'), this.offer.get, { max: (r) => (this.offer.give[r] > 0 ? 0 : 9), onChange: rerender });
         const sum = (cards) => Object.values(cards).reduce((a, b) => a + b, 0);
         const overlap = RESOURCES.some(r => this.offer.give[r] > 0 && this.offer.get[r] > 0);
         $('offer-confirm').disabled = !(sum(this.offer.give) > 0 && sum(this.offer.get) > 0 && !overlap);
@@ -1303,7 +1332,11 @@ export default class UI {
         }
         const hint = this.hint(view);
         buy.classList.toggle('recommended', hint?.type === 'buyDevCard' && !buy.disabled);
-        $('dev-deck-count').textContent = `山札 ${view.devDeckCount}枚`;
+        // 引いたカードは本人のビューのイベントにだけ入っている（窓が演出を隠すので、ここで知らせる）
+        const drawn = view.events.findLast(e => e.type === 'buyDev' && e.player === me.id && e.card && e.id > this.devSince);
+        const deck = $('dev-deck-count');
+        deck.textContent = `山札 ${view.devDeckCount}枚${drawn ? `・${DEV_NAMES[drawn.card]}を引きました` : ''}`;
+        deck.classList.toggle('drawn', Boolean(drawn));
 
         const list = $('dev-list');
         list.replaceChildren();
@@ -1358,6 +1391,7 @@ export default class UI {
             }
             this.devChoice = { card: type, picks };
             this.renderDevDialog(this.view());
+            $('dev-choose').scrollIntoView?.({ block: 'nearest' });
             return;
         }
         if (this.send({ type: 'playDev', card: type })) $('dev-dialog').close();

@@ -9,6 +9,56 @@ const cards = (partial) => ({ ...emptyCards(), ...partial });
 const hands = (game) => game.players.map(p => ({ ...p.hand }));
 const newEvents = (game, since) => game.events.filter(e => e.id > since);
 
+// 手番の人に、前の手番に買った発展カードを持たせた状態
+function holding(type, { rolled = false } = {}) {
+    const game = afterSetup();
+    const id = game.currentPlayerIndex;
+    game.turnNumber = 3;
+    game.rolled = rolled;
+    game.players[id].devCards.push({ type, turn: 1 });
+    return { game, id };
+}
+
+describe('使うのをやめる', () => {
+    it('騎士：振る前に使ってやめると、カード・騎士の数・最大騎士力・使った印が戻る', () => {
+        const { game, id } = holding('knight');
+        const other = (id + 1) % 3;
+        game.players[other].knights = 3;
+        game.largestArmy = other;
+        game.players[id].knights = 3;
+        expect(game.applyCommand(id, { type: 'playDev', card: 'knight' })).toBe(true);
+        expect(game.largestArmy).toBe(id);
+        expect(game.applyCommand(other, { type: 'cancelDev' })).toBe(false);
+        expect(game.applyCommand(id, { type: 'cancelDev' })).toBe(true);
+        expect(game.largestArmy).toBe(other);
+        expect(game.players[id].knights).toBe(3);
+        expect(game.players[id].devCards).toEqual([{ type: 'knight', turn: 1 }]);
+        expect([game.devPlayed, game.pending, game.rolled]).toEqual([false, null, false]);
+        expect(game.commands.at(-1).type).toBe('cancelDev');
+        expect(game.applyCommand(id, { type: 'cancelDev' })).toBe(false);
+    });
+
+    it('街道建設：1本目を置いたあとは、取りやめられない', () => {
+        const { game, id } = holding('roadBuilding', { rolled: true });
+        expect(game.applyCommand(id, { type: 'playDev', card: 'roadBuilding' })).toBe(true);
+        expect(createGameView(game, id).options.canCancelDev).toBe(true);
+        expect(game.applyCommand(id, { type: 'build', piece: 'road', at: game.roadSpots(id)[0] })).toBe(true);
+        expect(game.applyCommand(id, { type: 'cancelDev' })).toBe(false);
+    });
+
+    it('引いたカードと盗まれた資源は、ほかの席と観戦者に出さない', () => {
+        const { game, id } = holding('knight', { rolled: true });
+        game.players[id].hand = cards({ sheep: 1, wheat: 1, ore: 1 });
+        const since = game.eventSerial;
+        expect(game.applyCommand(id, { type: 'buyDevCard' })).toBe(true);
+        for (const seat of [(id + 1) % 3, null]) {
+            const view = createGameView(game, seat);
+            expect(view.events.find(e => e.id > since && e.type === 'buyDev').card).toBe(null);
+            expect(view.players[id].devCards).toBe(null);
+        }
+    });
+});
+
 function afterSetup(n = 3, seed = 1) {
     const game = new Game(players(n), { seed });
     game.players.forEach(p => { p.isCPU = true; });

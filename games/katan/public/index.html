@@ -140,6 +140,8 @@
                     <button id="act-dev">発展カード</button>
                     <button id="act-trade">交換</button>
                     <!-- サイコロを振る前は「サイコロ」、振ったあとは「手番を終える」を同じ場所に出す -->
+                    <!-- 騎士・街道建設を使った直後だけ出す -->
+                    <button id="act-cancel-dev" class="hidden">使うのをやめる</button>
                     <button id="act-roll" class="primary">サイコロ</button>
                     <button id="act-end" class="end hidden">手番を終える</button>
                     <!-- 盤面で場所を押したあとは、同じ場所に「ここに建てる」を出す -->
@@ -361,7 +363,7 @@
                         <li><i data-pic="dev:monopoly"></i><strong>独占</strong>：資源を1種類選び、ほかの全員からその資源を全部もらう</li>
                         <li><i data-pic="dev:victoryPoint"></i><strong>勝利点</strong>：持っているだけで1点（ほかの人には見えません）</li>
                     </ul>
-                    <p>買った手番には使えません。騎士などはサイコロを振る前にも使えます。</p>
+                    <p>買った手番には使えません。騎士などはサイコロを振る前にも使えます。騎士は盗賊を動かす前、街道建設は1本目の道を置く前なら、「使うのをやめる」で取りやめられます。</p>
                 </section>
             </div>
             <div class="help-page" data-help-page="screen">
