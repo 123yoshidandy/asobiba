@@ -46,7 +46,7 @@ node packages/sound/tools/lint-songs.mjs --list
 曲を持つゲームは、どれも同じ形で組み込んでいます。
 
 - `js/music.js`（ゲームのファイル）：プレイヤーを作り（`library` はフォルダ名、`storageKey` はそのゲームの保存の名前の頭に `.sound`）、`setup()` と `playBgm('<曲>')` を呼ぶ。`index.html` で `js/main.js` の前に `<script type="module">` で読む
-- ボタン：`class="sound-toggle"` を付けた「サウンド」のボタン1つで、BGM と効果音をまとめて ON/OFF する。`music.js` が、押されたときの `toggleAll()` と、表示（`aria-pressed`。チェックボックスなら `checked`）を合わせる。あとから JS で描いたボタンにも合わせる（決まりは下の「音の ON/OFF（1つのボタン）」）
+- ボタン：`class="sound-toggle"` を付けた「サウンド」のボタン1つで、BGM と効果音をまとめて ON/OFF する。`music.js` が呼ぶ `setupGameMusic`（か `bindToggle`）が、押されたときの `toggleAll()` と、表示（`aria-pressed`。チェックボックスなら `checked`）を合わせる。あとから JS で描いたボタンにも合わせる（決まりは下の「音の ON/OFF（1つのボタン）」）
   - タイトル画面：遊び方・ゲーム一覧の並び（`.title-links`）の、遊び方の次に「サウンド」の文字のボタン
   - 遊ぶ画面：上の帯の遊び方のアイコンの前に、スピーカーのアイコン（OFF のときは斜線が入り、薄くなる）
   - 設定のダイアログを持つゲーム（katan）は、そのチェックボックスを「サウンド」にする
@@ -146,7 +146,7 @@ BGM と効果音は、**1つの「サウンド」のボタンでまとめて ON/
    node packages/sound/scripts/sync.mjs <ゲーム>
    ```
 
-2. `js/music.js`：エンジンの次に `effects.js` を読み（`bgm.js` の前）、ボタンを `.sound-toggle` と `toggleAll()` にする
+2. `js/music.js`：エンジンの次に `effects.js` を読み（`bgm.js` の前）、`setupGameMusic` を呼ぶ。名前・保存の名前・曲だけを渡す
 
    ```js
    // 音（BGM は sound/bgm.js、効果音は共通の sound/effects.js、再生エンジンは packages/sound の写しの sound/engine.mjs）
@@ -155,26 +155,10 @@ BGM と効果音は、**1つの「サウンド」のボタンでまとめて ON/
    import './sound/effects.js';
    import './sound/bgm.js';
 
-   export const music = Sound.createPlayer({ library: '<ゲーム>', storageKey: '<頭>.sound' });
-   music.setup();
-   music.playBgm('<曲>');
-
-   // ボタンの表示（aria-pressed。チェックボックスなら checked）を ON/OFF に合わせる。あとから描かれたボタンにも合わせる
-   function syncButtons(settings = music.getSettings()) {
-       const on = settings.bgm || settings.effects;
-       document.querySelectorAll('.sound-toggle').forEach(button => {
-           if (button.type === 'checkbox') button.checked = on;
-           else if (button.getAttribute('aria-pressed') !== String(on)) button.setAttribute('aria-pressed', String(on));
-       });
-   }
-
-   document.addEventListener('click', event => {
-       if (event.target.closest('.sound-toggle')) music.toggleAll();
-   });
-   music.onChange(syncButtons);
-   syncButtons();
-   new MutationObserver(() => syncButtons()).observe(document.body, { childList: true, subtree: true });
+   export const music = Sound.setupGameMusic({ library: '<ゲーム>', storageKey: '<頭>.sound', bgm: '<曲>' });
    ```
+
+   `setupGameMusic` は、プレイヤーを作って `setup()`・`playBgm(bgm)` を呼び、`.sound-toggle` のボタンの切り替えと表示（`aria-pressed`。チェックボックスなら `checked`。あとから描かれたボタンにも）をつなぐ。場面で曲を変えるゲームは、`createPlayer` で作って自分で曲を流し、ボタンは `Sound.bindToggle(music)` でつなぐ
 
 3. `index.html`・CSS・ボタンを描く JS：前の名前の `bgm-toggle` が残っていれば `sound-toggle` にし（`scripts/standards.mjs` は、移す途中だけ前の名前も認める）、文言を上の「音の ON/OFF」に合わせる（「BGM」→「サウンド」、アイコンは音符からスピーカーへ）
 
