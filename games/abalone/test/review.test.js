@@ -9,7 +9,7 @@ const FIELDS = ['board', 'players', 'moves', 'events', 'current', 'ply'];
 
 describe('終局のあとの手順の見返し', () => {
     it('続きから終えた対局でも、記録からはじめの局面まで戻れる', () => {
-        const game = new Game([0, 1].map(i => ({ name: `P${i}`, isCPU: true, cpuLevel: 'easy' })), {});
+        const game = new Game([0, 1].map(i => ({ name: `P${i}`, isCPU: true, cpuLevel: 'easy' })), { seed: 4 });   // 種によっては2000手で終わらないので固定する
         const states = [createGameView(game, null).board];   // 手数ごとの局面
         for (let i = 0; i < 2000 && !game.isOver(); i++) {
             runCpuStep(game);
