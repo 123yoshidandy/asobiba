@@ -259,7 +259,7 @@ export default class UI {
     }
 
     idle() {
-        return this.queue.length === 0 && this.timer === null;
+        return this.queue.length === 0 && this.timer === null && !this.stepping;
     }
 
     // 自分の番で、操作できるか
@@ -351,7 +351,13 @@ export default class UI {
             return;
         }
         const event = this.queue.shift();
-        let delay = this.step(event);
+        let delay;
+        this.stepping = true; // 描いているあいだは、操作を受け付けない見た目にする
+        try {
+            delay = this.step(event);
+        } finally {
+            this.stepping = false;
+        }
         if (delay === null) return;
         // 端末の中の対局で、自分が上がるか脱落したあとは、ほかの人の手を早く送る
         const you = this.view.you;
@@ -422,6 +428,7 @@ export default class UI {
             return STEP_MS.finish;
         case 'end':
             this.display = this.withState(event);
+            this.stepping = false; // このあと描き直さないので、終局の「結果」「もう一度」はここで出す
             this.render();
             this.showResult();
             return null;
