@@ -12,7 +12,7 @@ const PRECACHE = [
     'js/cards/attack-overrides.js', 'js/cards/catalog.js', 'js/cards/energy-effects.js', 'js/cards/energy-efg.js',
     'js/cards/official-art.js', 'js/cards/strike-tags.js', 'js/cards/text.js', 'js/cards/trainer-effects.js',
     'js/cards/trainers/efg-common.js', 'js/cards/trainers/efg-items.js', 'js/cards/trainers/efg-stadiums.js',
-    'js/cards/trainers/efg-strike.js', 'js/cards/trainers/efg-supporters.js', 'js/cards/trainers/efg-tools.js',
+    'js/cards/trainers/efg-strike.js', 'js/cards/trainers/efg-lost.js', 'js/cards/trainers/efg-supporters.js', 'js/cards/trainers/efg-tools.js',
     'js/cards/trainers/extras.js', 'js/cards/trainers/fossils.js', 'js/cards/trainers/items.js',
     'js/cards/trainers/stadiums.js', 'js/cards/trainers/supporters.js', 'js/cards/trainers/tools.js',
     'js/cpu-player.js', 'js/deck-builder.js', 'js/deck-rules.js', 'js/deck-store.js', 'js/decks.js',

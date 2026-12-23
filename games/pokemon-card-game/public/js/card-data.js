@@ -43,6 +43,7 @@ import { TRAINER_EFFECTS as EFG_TOOLS } from './cards/trainers/efg-tools.js';
 import { TRAINER_EFFECTS as EFG_STADIUMS } from './cards/trainers/efg-stadiums.js';
 import { TRAINER_EFFECTS as EFG_SUPPORTERS } from './cards/trainers/efg-supporters.js';
 import { TRAINER_EFFECTS as EFG_STRIKE } from './cards/trainers/efg-strike.js';
+import { TRAINER_EFFECTS as EFG_LOST } from './cards/trainers/efg-lost.js';
 import { ENERGY_EFFECTS as ENERGIES_BASE } from './cards/energy-effects.js';
 import { ENERGY_EFFECTS as ENERGIES_EFG } from './cards/energy-efg.js';
 import { STRIKE_PRINTS } from './cards/strike-tags.js';
@@ -52,7 +53,7 @@ const ATTACK_OVERRIDES = { ...OVERRIDES_BASE, ...OVERRIDES_A, ...OVERRIDES_B, ..
 
 // 効果は、種類ごとのファイルに分けて書く（同じ名前があれば、後のファイルのものを使う）
 const ENERGY_EFFECTS = { ...ENERGIES_BASE, ...ENERGIES_EFG };
-const TRAINER_EFFECTS = { ...TRAINERS_BASE, ...SUPPORTERS, ...ITEMS, ...TOOLS, ...STADIUMS, ...EXTRAS, ...FOSSILS, ...EFG_ITEMS, ...EFG_TOOLS, ...EFG_STADIUMS, ...EFG_SUPPORTERS, ...EFG_STRIKE };
+const TRAINER_EFFECTS = { ...TRAINERS_BASE, ...SUPPORTERS, ...ITEMS, ...TOOLS, ...STADIUMS, ...EXTRAS, ...FOSSILS, ...EFG_ITEMS, ...EFG_TOOLS, ...EFG_STADIUMS, ...EFG_SUPPORTERS, ...EFG_STRIKE, ...EFG_LOST };
 // 特性は「カード名/特性名」か「特性名」で引く（同じ名前・同じ文の特性を持つカードは、特性名だけで書ける）
 const ABILITY_EFFECTS = { ...ABILITIES_BASE, ...ABILITIES_A, ...ABILITIES_B, ...ABILITIES_C, ...ABILITIES_TAGS, ...ABILITIES_MORE, ...ABILITIES_V };
 
@@ -179,6 +180,7 @@ const FORMS = Object.fromEntries(Object.values(CARDS).filter(card => card.asPoke
         resistance: form.resistance ?? null,
         retreat: form.retreat ?? 0,
         rule: null,
+        noPrize: Boolean(form.noPrize), // きぜつしても、相手はサイドをとれない
         tera: false,
         regulation: card.regulation,
         prints: card.prints,

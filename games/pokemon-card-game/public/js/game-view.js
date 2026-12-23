@@ -37,6 +37,7 @@ function playerView(game, player, viewerId) {
         handCount: player.hand.length,
         hand: isMe ? player.hand.map(cardView) : null,
         discard: player.discard.map(cardView),
+        lostZone: player.lostZone.map(cardView),
         prizeCount: player.prizes.length,
         vstarUsed: Boolean(player.vstarUsed),
         // オモテになっているサイド（効果でオモテにしたもの。おたがいに見える）
@@ -64,6 +65,9 @@ function pokemonView(game, pokemon, isMine) {
         energies: pokemon.energies.map(inst => inst.id),
         tool: pokemon.tool?.id ?? null,
         tool2: pokemon.tool2?.id ?? null,
+        tools: game.toolsOf(pokemon).map(inst => inst.id),
+        toolAbility: game.activatedAbility(pokemon, 'tool')?.name ?? null,
+        gainedAbility: pokemon.gained?.attack ?? null,
         conditions: [pokemon.rotation, pokemon.poisoned && 'poisoned', pokemon.burned && 'burned'].filter(Boolean),
         effects: pokemon.effects.filter(effect => effect.untilTurn === undefined || effect.untilTurn >= game.turn).map(effect => effect.kind), // 期限の切れたものは外す
         retreat: game.retreatCost(pokemon),

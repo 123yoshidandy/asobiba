@@ -139,7 +139,7 @@ export function showPrompt(dialog, prompt, { onAnswer, onPeek, onDetail }) {
 // ===== カードの説明 =====
 // actions：{ attacks: [使えるか...], retreat, ability, play } と、それぞれの処理 onAttack(index)・onRetreat()・onAbility()・onPlay()
 // note：今は使えない理由など、説明の下に薄く出す1行
-export function showDetail(dialog, { cardId, pokemon = null, actions = {}, playLabel = '使う', note = '', onAttack, onRetreat, onAbility, onPlay }) {
+export function showDetail(dialog, { cardId, pokemon = null, actions = {}, playLabel = '使う', note = '', onAttack, onRetreat, onAbility, onToolAbility, onPlay }) {
     dialog.dataset.closable = 'true';
     // ワザ・特性のボタンは、説明をスクロールしなくても押せるよう、下のボタンの列にワザの名前で並べる
     const card = getCard(cardId);
@@ -147,9 +147,11 @@ export function showDetail(dialog, { cardId, pokemon = null, actions = {}, playL
     const attackButtons = attacks.map((attack, index) => (actions.attacks?.[index]
         ? `<button type="button" class="btn btn-primary" data-use-attack="${index}">${escapeHtml(attack.name)}</button>` : '')).join('');
     const abilityButton = actions.ability ? `<button type="button" class="btn btn-primary" data-use-ability>${escapeHtml(card.ability?.name ?? '特性')}</button>` : '';
+    // どうぐで使えるようになった特性（VSTARパワー）
+    const toolButton = actions.toolAbility ? `<button type="button" class="btn btn-primary" data-use-tool-ability>${escapeHtml(pokemon?.toolAbility ?? '特性')}</button>` : '';
     dialog.innerHTML = `<div class="sheet-body detail">${cardDetail(cardId, pokemon)}${note ? `<p class="detail-note">${escapeHtml(note)}</p>` : ''}</div>
         <div class="sheet-actions detail-actions">
-            ${abilityButton}${attackButtons}
+            ${abilityButton}${toolButton}${attackButtons}
             ${actions.retreat ? '<button type="button" class="btn btn-secondary" data-retreat>にげる</button>' : ''}
             ${actions.play ? `<button type="button" class="btn btn-primary" data-play>${playLabel}</button>` : ''}
             <button type="button" class="btn btn-secondary" data-close>閉じる</button>
@@ -160,6 +162,7 @@ export function showDetail(dialog, { cardId, pokemon = null, actions = {}, playL
         dialog.close();
         if (target.dataset.useAttack !== undefined) onAttack?.(Number(target.dataset.useAttack));
         else if (target.dataset.useAbility !== undefined) onAbility?.();
+        else if (target.dataset.useToolAbility !== undefined) onToolAbility?.();
         else if (target.dataset.retreat !== undefined) onRetreat?.();
         else if (target.dataset.play !== undefined) onPlay?.();
     };
@@ -168,15 +171,20 @@ export function showDetail(dialog, { cardId, pokemon = null, actions = {}, playL
 
 // ===== カードの一覧（トラッシュ） =====
 // cards：[{ id, count? }]（count があれば、カードに枚数の印を重ねる）
-export function showPile(dialog, title, cards, onDetail) {
+// actions：[{ label, onClick }]（トラッシュから使える効果のボタン）
+export function showPile(dialog, title, cards, onDetail, actions = []) {
     const total = cards.reduce((sum, card) => sum + (card.count ?? 1), 0);
     dialog.dataset.closable = 'true';
     dialog.innerHTML = `<div class="sheet-body"><h2 class="prompt-title">${title}<span class="prompt-count">${total}枚</span></h2>
         <div class="prompt-cards">${cards.length ? cards.map(card => `<button type="button" class="pick" data-card="${card.id}">${cardFace(card.id)}${card.count > 1 ? `<span class="pool-count">${card.count}</span>` : ''}</button>`).join('') : '<p class="empty">カードはありません</p>'}</div></div>
-        <div class="sheet-actions"><button type="button" class="btn btn-secondary" data-close>閉じる</button></div>`;
+        <div class="sheet-actions detail-actions">${actions.map((action, index) => `<button type="button" class="btn btn-primary" data-action="${index}">${escapeHtml(action.label)}</button>`).join('')}<button type="button" class="btn btn-secondary" data-close>閉じる</button></div>`;
     dialog.onclick = event => {
         const pick = event.target.closest('.pick');
-        if (pick) onDetail(pick.dataset.card);
+        const button = event.target.closest('[data-action]');
+        if (button) {
+            dialog.close();
+            actions[Number(button.dataset.action)].onClick();
+        } else if (pick) onDetail(pick.dataset.card);
         else if (event.target.closest('[data-close]')) dialog.close();
     };
     open(dialog);

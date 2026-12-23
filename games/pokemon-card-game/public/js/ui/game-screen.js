@@ -111,6 +111,7 @@ export default class GameScreen {
             case 'useHandAbility': return `${name(c.uid)}の特性を使う`;
             case 'useAbility': return '特性を使う';
             case 'useStadium': return 'スタジアムを使う';
+            case 'useDiscardAction': return 'トラッシュのカードの効果を使う';
             case 'retreat': return 'にげる';
             case 'attack': {
                 const attack = me.active?.top ? getCard(me.active.top).attacks?.[c.index] : null;
@@ -204,12 +205,17 @@ export default class GameScreen {
                 showPile($('pile'), `${escapeHtml(player.name)}のオモテのサイド`, player.faceUpPrizes.map(cardId => ({ id: cardId })), cardId => this.openCardDetail(cardId));
                 return;
             }
-            if (!event.target.closest('[data-discard]')) return;
+            const lost = event.target.closest('[data-lost]');
+            if (!lost && !event.target.closest('[data-discard]')) return;
             // 同じカードは枚数つきでまとめ、種類の順（デッキ構築の一覧と同じ）に並べる
             const counts = new Map();
-            player.discard.forEach(inst => counts.set(inst.id, (counts.get(inst.id) ?? 0) + 1));
+            (lost ? player.lostZone : player.discard).forEach(inst => counts.set(inst.id, (counts.get(inst.id) ?? 0) + 1));
             const cards = [...counts].sort((a, b) => cardOrder(a[0]) - cardOrder(b[0])).map(([id, count]) => ({ id, count }));
-            showPile($('pile'), `${escapeHtml(player.name)}のトラッシュ`, cards, cardId => this.openCardDetail(cardId));
+            // 自分のトラッシュから使える効果（ふっかつのほのお・ザクロ・V-UNION）
+            const actions = !lost && player.id === this.view.viewerId && !this.myPrompt()
+                ? (this.view.legal?.discardActions ?? []).map(action => ({ label: action.label, onClick: () => this.send({ type: 'useDiscardAction', uid: action.uid }) }))
+                : [];
+            showPile($('pile'), `${escapeHtml(player.name)}の${lost ? 'ロストゾーン' : 'トラッシュ'}`, cards, cardId => this.openCardDetail(cardId), actions);
         }));
         // 選択の外をタップしたら、つけ先の選択をやめる
         screen.addEventListener('click', event => {
@@ -311,8 +317,10 @@ export default class GameScreen {
             actions: {
                 attacks: isActive ? legal?.attacks : null,
                 retreat: isActive && legal?.retreat.length > 0,
-                ability: legal?.abilities.includes(id)
+                ability: legal?.abilities.includes(id),
+                toolAbility: legal?.toolAbilities?.includes(id)
             },
+            onToolAbility: () => this.send({ type: 'useAbility', target: id, from: 'tool' }),
             onAttack: index => this.send({ type: 'attack', index }),
             onAbility: () => this.send({ type: 'useAbility', target: id }),
             onRetreat: () => {
@@ -351,7 +359,7 @@ export default class GameScreen {
         if (turnKey !== null && this.lastTurnKey !== null && turnKey !== this.lastTurnKey) playEffect('turn');
         if (playing) this.lastTurnKey = turnKey ?? this.lastTurnKey ?? 0;
         $('opp-info').innerHTML = this.infoHtml(opp);
-        $('my-info').innerHTML = this.infoHtml(me);
+        $('my-info').innerHTML = this.infoHtml(me, view.legal?.discardActions?.length > 0 && !prompt);
         $('opp-prizes').innerHTML = this.prizesHtml(opp);
         $('my-prizes').innerHTML = this.prizesHtml(me);
         // スタジアムは、どちらが出したかを名前の前に小さく添える
@@ -489,7 +497,7 @@ export default class GameScreen {
         const tile = (pokemon, active) => {
             const classes = [];
             if (highlight.has(pokemon.id)) classes.push('target');
-            const canAct = legal && ((active && (legal.attacks.some(Boolean) || legal.retreat.length)) || legal.abilities.includes(pokemon.id));
+            const canAct = legal && ((active && (legal.attacks.some(Boolean) || legal.retreat.length)) || legal.abilities.includes(pokemon.id) || legal.toolAbilities?.includes(pokemon.id));
             if (canAct && !highlight.size) classes.push('playable');
             return `<div class="slot ${active ? 'slot-active' : 'slot-bench'} ${classes.join(' ')}">${pokemonTile(pokemon, { active })}</div>`;
         };
@@ -522,7 +530,7 @@ export default class GameScreen {
         this.lastDamages = damages;
     }
 
-    infoHtml(player) {
+    infoHtml(player, discardUsable = false) {
         // オンラインで接続が切れているプレイヤーは、名前の横に「切断中」
         const offline = this.disconnected?.has(player.id) ? '<span class="info-offline">切断中</span>' : '';
         // VSTARパワーは、対戦中に1回だけ。使ったら、名前の横に「VSTARパワー使用済み」
@@ -535,11 +543,13 @@ export default class GameScreen {
                 <span class="pile-count ${countClass}">${count}</span><span class="pile-label">${label}</span></${tag}>`;
         };
         const top = player.discard.at(-1);
+        // ロストゾーンは、カードがあるときだけ、枚数を押して中身を見られるようにする
+        const lost = player.lostZone?.length ? `<button type="button" class="info-lost" data-lost>ロスト ${player.lostZone.length}</button>` : '';
         // 1対1なので、名前（あなた・CPU など）は出さない。上下の位置で、どちらの山かは分かる
-        return `<div class="info-name"><span class="info-hand">手札 ${player.handCount}</span>${vstar}${offline}</div>
+        return `<div class="info-name"><span class="info-hand">手札 ${player.handCount}</span>${lost}${vstar}${offline}</div>
             <div class="piles">
                 ${pile('deck', '山札', cardBack(), player.deckCount, { countClass: player.deckCount <= 5 ? 'deck-low' : '' })}
-                ${pile('discard', 'トラッシュ', top ? cardFace(top.id) : '', player.discard.length, { attr: 'data-discard' })}
+                ${pile('discard', 'トラッシュ', top ? cardFace(top.id) : '', player.discard.length, { attr: 'data-discard', countClass: discardUsable ? 'has-faceup' : '' })}
             </div>`;
     }
 

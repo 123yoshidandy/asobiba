@@ -3,9 +3,7 @@
  *
  * 印は card.strike（'single'・'rapid'・'fusion'）。TCGdex のデータにないので、cards/strike-tags.js（Limitless TCG の検索）から補っている
  * 巻物のワザは、Limitless TCG のカードのページで確かめた
- *
- * まだ書いていないもの
- *   いちげきの巻物 貫通の巻・牙竜の巻：ワザのダメージ・使うためのエネルギーが、ページにも載っておらず確かめられない
+ * いちげきの巻物 貫通の巻・牙竜の巻は efg-lost.js に書く
  */
 
 import {
