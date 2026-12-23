@@ -11,7 +11,7 @@
  * ヒントはソルバーの結果だけで決まる（CPU の強さの設定はない）
  */
 
-import { replay, currentCard, suitOf, rankOf, COLS } from './game.js';
+import { replay, currentCard, suitOf, rankOf, isFree, cloneGame, applyCommand, emptyCells, CELLS, COLS } from './game.js';
 import { solve, firstChoice } from './solver.js';
 
 export const HINT_MAX_NODES = 150000;
@@ -59,4 +59,27 @@ export function commandText(game, command) {
     const name = current === undefined ? '今の札' : cardText(current);
     if (command.type === 'take') return `今の札 ${name} で、${cardText(game.field[command.cell])}（${cellText(command.cell)}）を取る`;
     return `今の札 ${name} を、${cellText(command.cell)}の空きに置く`;
+}
+
+// 取れる札（空きに接している札）のセル
+const freeCells = (game) => Array.from({ length: CELLS }, (_, cell) => cell).filter(cell => isFree(game, cell));
+
+// command を打つと、取れるようになる札の数と、取れなくなる札の数
+function effect(game, command) {
+    const after = cloneGame(game);
+    applyCommand(after, command);
+    const before = new Set(freeCells(game));
+    // 置いた札そのものは数えない（置く前は、札がないマス）
+    const opened = freeCells(after).filter(cell => game.field[cell] !== null && !before.has(cell)).length;
+    const blocked = [...before].filter(cell => after.field[cell] !== null && !isFree(after, cell)).length;
+    return { opened, blocked };
+}
+
+// おすすめの手の理由の一言（なければ ''）。game は、操作を打つ前の局面
+export function reasonText(game, command) {
+    const { opened, blocked } = effect(game, command);
+    if (command.type !== 'place') return opened ? `新しく${opened}枚が取れるようになります` : '';
+    if (!blocked) return 'となりの札をふさがない空きです';
+    const fewest = Math.min(...emptyCells(game).map(cell => effect(game, { type: 'place', cell }).blocked));
+    return blocked === fewest ? `ふさぐのは${blocked}枚で、一番少ない空きです` : `${blocked}枚をふさぎますが、あとで取れます`;
 }
