@@ -1,4 +1,4 @@
-// packages/solo-race-kit 0.2.3 からコピーしたファイル。ここでは直さず、packages/solo-race-kit で直してから同期する
+// packages/solo-race-kit 0.3.0 からコピーしたファイル。ここでは直さず、packages/solo-race-kit で直してから同期する
 /**
  * 「同じ配牌で競う」オンラインの画面側の部品（ゲームの public/js/solo-race/ に写して使う）
  *
@@ -199,6 +199,14 @@ export class SoloRaceSession {
         this.emitTick();
     }
 
+    // 手詰まりなどで「ここで終える」。確認の窓を開いている間に、次の対戦になっていたら何もしない
+    giveUp(startAt) {
+        if (startAt !== this.startAt || !this.canPlay()) return;
+        this.save();
+        this.finish();
+        this.emitTick();
+    }
+
     emitTick() {
         const now = this.serverNow();
         const view = this.view;
@@ -208,7 +216,8 @@ export class SoloRaceSession {
             mine: this.game && view.phase !== 'end' ? this.adapter.measure(this.game) : null,
             countdownMs: Math.max(0, view.startAt - now),
             remainingMs: view.phase === 'end' ? 0 : Math.max(0, view.endsAt - now),
-            finished: this.finishing || (this.me()?.finishedAt ?? null) !== null
+            finished: this.finishing || (this.me()?.finishedAt ?? null) !== null,
+            giveUp: () => this.giveUp(view.startAt)
         });
     }
 
@@ -256,6 +265,11 @@ const CSS = `
 .solo-race-hud[hidden] { display: none; }
 .solo-race-hud .sr-time { font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; }
 .solo-race-hud .sr-time.sr-low { color: var(--sr-warn, #e0564f); }
+.solo-race-hud .sr-head { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; column-gap: 8px; }
+.solo-race-hud .sr-head .sr-time { grid-column: 2; }
+.solo-race-hud .sr-giveup { grid-column: 3; justify-self: end; position: relative; width: auto; min-width: 0; min-height: 0; height: 24px; margin: -3px 0; padding: 0 10px; border: 1px solid rgba(127, 127, 127, 0.55); border-radius: 999px; background: none; color: inherit; font: inherit; font-size: 12px; line-height: 1; white-space: nowrap; cursor: pointer; }
+.solo-race-hud .sr-giveup::after { content: ''; position: absolute; inset: -10px 0; }
+.solo-race-hud .sr-giveup[hidden] { display: none; }
 .solo-race-hud .sr-rivals { display: flex; flex-wrap: wrap; gap: 4px 6px; justify-content: center; margin: 0; padding: 0; list-style: none; }
 .solo-race-hud .sr-rivals li { padding: 2px 8px; border-radius: 999px; background: var(--sr-chip, rgba(127, 127, 127, 0.18)); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .solo-race-hud .sr-rivals li.sr-me { outline: 2px solid var(--sr-accent, currentColor); outline-offset: -2px; }
@@ -265,7 +279,7 @@ const CSS = `
 .solo-race-result li { display: grid; grid-template-columns: 2.2em 1fr auto; gap: 8px; align-items: baseline; padding: 6px 4px; border-bottom: 1px solid rgba(127, 127, 127, 0.25); font-variant-numeric: tabular-nums; }
 .solo-race-result li.sr-me { font-weight: 700; }
 .solo-race-result .sr-rank { text-align: right; }
-.solo-race-result .sr-buttons { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+.solo-race-result .sr-buttons, .solo-race-giveup .sr-buttons { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
 `;
 
 function injectStyle(doc) {
@@ -301,17 +315,52 @@ export class RaceHud {
         this.time = el(doc, 'div', 'sr-time');
         this.rivals = el(doc, 'ul', 'sr-rivals');
         this.rivals.setAttribute('aria-label', '全員の結果');
-        this.root.append(this.time, this.rivals);
+        const head = el(doc, 'div', 'sr-head');
+        this.giveUpButton = el(doc, 'button', 'sr-giveup', 'ここで終える');
+        this.giveUpButton.type = 'button';
+        this.giveUpButton.hidden = true;
+        this.giveUpButton.addEventListener('click', () => this.confirmGiveUp());
+        this.onGiveUp = null;
+        head.append(this.time, this.giveUpButton);
+        this.root.append(head, this.rivals);
         container.prepend(this.root);
     }
 
     show(visible) {
         this.root.hidden = !visible;
+        if (!visible && this.dialog?.open) this.dialog.close();
     }
 
-    render({ view, mine = null, countdownMs, remainingMs, finished }) {
+    // 取り消せないので、確かめてから確定する
+    confirmGiveUp() {
+        const doc = this.doc;
+        if (!this.dialog) {
+            this.dialog = el(doc, 'dialog', 'solo-race-giveup sheet');
+            const heading = el(doc, 'h2', '', 'ここで終えますか？');
+            const note = el(doc, 'p', 'muted note', '今の結果で確定します。続きは遊べません。');
+            const buttons = el(doc, 'div', 'buttons sr-buttons');
+            const back = el(doc, 'button', 'btn secondary', '続ける');
+            const end = el(doc, 'button', 'btn primary', 'ここで終える');
+            back.type = end.type = 'button';
+            back.addEventListener('click', () => this.dialog.close());
+            end.addEventListener('click', () => {
+                this.dialog.close();
+                this.onGiveUp?.();
+            });
+            buttons.append(back, end);
+            this.dialog.append(heading, note, buttons);
+            doc.body.append(this.dialog);
+        }
+        if (!this.dialog.open) this.dialog.showModal();
+    }
+
+    render({ view, mine = null, countdownMs, remainingMs, finished, giveUp = null }) {
         if (!view) return;
         this.show(true);
+        const playing = view.phase === 'playing' && countdownMs === 0 && remainingMs > 0 && !finished && Boolean(giveUp);
+        this.onGiveUp = giveUp;
+        this.giveUpButton.hidden = !playing;
+        if (!playing && this.dialog?.open) this.dialog.close();
         if (view.phase === 'end') this.time.textContent = '終了';
         else if (countdownMs > 0) this.time.textContent = `まもなく開始　${Math.ceil(countdownMs / 1000)}`;
         else this.time.textContent = finished ? `ほかの人を待っています　残り ${formatClock(remainingMs)}` : `残り ${formatClock(remainingMs)}`;
