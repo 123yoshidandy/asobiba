@@ -24,18 +24,21 @@ export default {
     allowCpu: true,
 
     settings: {
-        defaults: () => ({ size: DEFAULT_SIZE, rule: 'standard' }),
+        defaults: () => ({ size: DEFAULT_SIZE, rule: 'standard', opening: 'standard' }),
         validate: (patch, current) => ({
             size: SIZES.map(String).includes(String(patch?.size)) ? String(patch.size) : current?.size ?? DEFAULT_SIZE,
-            rule: RULES.includes(patch?.rule) ? patch.rule : current?.rule ?? 'standard'
+            rule: RULES.includes(patch?.rule) ? patch.rule : current?.rule ?? 'standard',
+            opening: ['standard', 'random'].includes(patch?.opening) ? patch.opening : current?.opening ?? 'standard'
         })
     },
 
     // 部屋の CPU は「ふつう」で打つ。乱数は使わない
     // 先手（赤）の席は beginMatch が決めた firstSeat（毎回ランダム）。席順は変えない
-    create: ({ players, firstSeat, settings }) => {
+    create: ({ players, firstSeat, settings, random }) => {
         const size = SIZES.map(String).includes(String(settings?.size)) ? Number(settings.size) : Number(DEFAULT_SIZE);
         const options = { redSeat: firstSeat ?? 0, ...(size !== Number(DEFAULT_SIZE) ? { size } : {}), ...(settings?.rule === 'misere' ? { misere: true } : {}) };
+        // ランダムな出だしは、サーバーの乱数のシードから決める（記録に残り、同じ盤を再現できる）
+        if (settings?.opening === 'random') Object.assign(options, { opening: 'random', seed: Math.floor((random ?? Math.random)() * 2 ** 32) });
         return new Game(players.map(p => ({ ...p, cpuLevel: p.isCPU ? 'normal' : null })), options);
     },
 
