@@ -113,7 +113,7 @@ export default class UI {
         this.paused = false;
         this.busy = false;
         this.token = (this.token ?? 0) + 1;      // 動いているアニメーションを捨てる
-        for (const id of ['menu-dialog', 'result', 'help']) if ($(id).open) $(id).close();
+        document.querySelectorAll('dialog[open]').forEach(d => d.close()); // 競争の順位の窓も含めて閉じる
         this.showScreen('title');
         this.applySettings();
         this.drawTitleArt();

@@ -190,6 +190,8 @@ export default class UI {
         this.cancelResult?.();
         this.cancelResult = null;
         if (this.controller !== controller) this.controller?.stop();
+        // オンラインの再戦は同じコントローラーで始まるので、前の結果の窓をここで閉じる
+        document.querySelectorAll('dialog[open]').forEach(d => d.close());
         this.controller = controller;
         this.view = null; // 前の対戦の画面との差は動かさない
         this.logHistory = [];
