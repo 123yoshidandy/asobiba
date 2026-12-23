@@ -129,6 +129,13 @@ function runShape(cards) {
 
 // 場の組に、手札の札を足した形を返す（足せなければ null）。end：ジョーカーを足す端（'low'・'high'。省くと上、だめなら下）
 export function attachCards(meld, cards, end) {
+    // 端に続くものから足せなければ、ジョーカーを間にはさむ形を調べる
+    // （先の形で足せる札の並びは変えない。保存した対局の再現と、古いサーバーとのオンラインのため）
+    return attachInOrder(meld, cards, end) ?? attachBridged(meld, cards, end);
+}
+
+// 本物の札を端に続くものから足し、そのあとジョーカーを足す
+function attachInOrder(meld, cards, end) {
     if (!Array.isArray(cards) || cards.length === 0 || !cards.every(isCard) || new Set(cards).size !== cards.length) return null;
     if (cards.some(c => meld.cards.includes(c))) return null;
     if (meld.type === 'group') {
@@ -167,6 +174,45 @@ export function attachCards(meld, cards, end) {
     }
     for (const c of pending) {
         if (!isJoker(c)) return null;
+        const up = end === 'low' ? false : end === 'high' ? true : high < 14;
+        if (up) {
+            if (high >= 14) return null;
+            slots.push(c);
+            high++;
+        } else {
+            if (low <= 1) return null;
+            slots.unshift(c);
+            low--;
+        }
+    }
+    if (slots.length > 13) return null;
+    return { ...meld, low, high, cards: slots };
+}
+
+// 連番に、ジョーカーで間を埋めて本物の札を足した形（足せなければ null）。使う間のジョーカーが少ない置き方を選ぶ（同じなら A は上）
+function attachBridged(meld, cards, end) {
+    if (meld.type !== 'run' || !Array.isArray(cards) || !cards.every(isCard) || new Set(cards).size !== cards.length) return null;
+    if (cards.some(c => meld.cards.includes(c))) return null;
+    const jokers = cards.filter(isJoker);
+    const reals = cards.filter(c => !isJoker(c));
+    if (jokers.length === 0 || reals.length === 0 || reals.some(c => suitOf(c) !== meld.suit)) return null;
+    let best = null;
+    for (const aceSlot of reals.some(c => rankOf(c) === 1) ? [14, 1] : [null]) {
+        const at = new Map(reals.map(c => [rankOf(c) === 1 ? aceSlot : rankOf(c), c]));
+        if (at.size !== reals.length || [...at.keys()].some(r => r >= meld.low && r <= meld.high)) continue;
+        const low = Math.min(meld.low, ...at.keys());
+        const high = Math.max(meld.high, ...at.keys());
+        const gaps = (meld.low - low) + (high - meld.high) - reals.length;
+        if (gaps <= jokers.length && (!best || gaps < best.gaps)) best = { at, low, high, gaps };
+    }
+    if (!best) return null;
+    const spare = [...jokers];
+    const slots = [];
+    for (let r = best.low; r <= best.high; r++) {
+        slots.push(r >= meld.low && r <= meld.high ? meld.cards[r - meld.low] : best.at.get(r) ?? spare.shift());
+    }
+    let { low, high } = best;
+    for (const c of spare) {
         const up = end === 'low' ? false : end === 'high' ? true : high < 14;
         if (up) {
             if (high >= 14) return null;

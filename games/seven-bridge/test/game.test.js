@@ -71,6 +71,29 @@ describe('付け札と入れ替え', () => {
         expect(attachCards(run2, ['JO1'], 'low')).toMatchObject({ low: 3, high: 6 });
     });
 
+    it('ジョーカーを間にはさんで、まとめて付けられる', () => {
+        const run = { id: 'a', owner: 0, ...analyzeMeld(['5S', '6S', '7S']) };
+        expect(attachCards(run, ['JO1', '3S'])).toMatchObject({ low: 3, high: 7, cards: ['3S', 'JO1', '5S', '6S', '7S'] });
+        expect(attachCards(run, ['9S', 'JO1'])).toMatchObject({ low: 5, high: 9, cards: ['5S', '6S', '7S', 'JO1', '9S'] });
+        expect(attachCards(run, ['JO1', '2S'])).toBe(null);
+        expect(attachCards(run, ['JO1', '2S', 'JO2']).cards).toEqual(['2S', 'JO1', 'JO2', '5S', '6S', '7S']);
+        // 端に続く札があるときの並びは、ジョーカーを上に足す今までどおり
+        expect(attachCards(run, ['JO1', '8S']).cards).toEqual(['5S', '6S', '7S', '8S', 'JO1']);
+        // 余ったジョーカーは、指定した端に足す
+        expect(attachCards(run, ['JO1', 'JO2', '3S'], 'low')).toMatchObject({ low: 2, high: 7 });
+        expect(attachCards(run, ['JO1', 'JO2', '3S'], 'high')).toMatchObject({ low: 3, high: 8 });
+    });
+
+    it('A は、上にも下にもジョーカーをはさんで付く', () => {
+        const upper = { id: 'a', owner: 0, ...analyzeMeld(['TS', 'JS', 'QS']) };
+        expect(attachCards(upper, ['JO1', 'AS'])).toMatchObject({ low: 10, high: 14, cards: ['TS', 'JS', 'QS', 'JO1', 'AS'] });
+        const lower = { id: 'b', owner: 0, ...analyzeMeld(['3S', '4S', '5S']) };
+        expect(attachCards(lower, ['JO1', 'AS'])).toMatchObject({ low: 1, high: 5, cards: ['AS', 'JO1', '3S', '4S', '5S'] });
+        const full = { id: 'c', owner: 0, ...analyzeMeld(['JS', 'QS', 'KS']) };
+        expect(attachCards(full, ['JO1', '9S'], 'high')).toMatchObject({ low: 9, high: 13 });
+        expect(attachCards(full, ['JO1', 'JO2', '9S'], 'high')).toMatchObject({ low: 9, high: 14 });
+    });
+
     it('場のジョーカーは、代わりをしている札と入れ替えられる', () => {
         const run = { id: 'a', owner: 0, ...analyzeMeld(['5C', 'JO1', '7C']) };
         const result = swapJoker(run, '6C');
