@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { gameConfig, resolveFile, startChrome, settle, call } from './layout-check.mjs';
 import { findSave, buildSave, titleSizes } from './end-check-rules.mjs';
 import { LEVELS, RESUME, FINAL, RESULT, NEXT_TEXT, STORAGE_EXPR, simulate, prepare, visibleExpr, clickExpr } from './end-check.mjs';
-import { RATIOS, parseShotArgs, chooseStop, overlapPairs, overlapTexts, barOutside, cutTexts, describeProblems, formatShots } from './play-shots-rules.mjs';
+import { RATIOS, parseShotArgs, chooseStop, overlapPairs, overlapTexts, barOutside, barOverButtons, cutTexts, describeProblems, formatShots } from './play-shots-rules.mjs';
 import { listGames, publicDirOf } from './lib/games.mjs';
 import { startStaticServer } from './lib/static-server.mjs';
 
@@ -168,6 +168,30 @@ function measureScreen({ width, height }) {
             if (!inScroller(parent, 'y')) barTexts.push({ label: label(bar), text: long(node.textContent), top: r.top, bottom: r.bottom, frameTop: frame.top, frameBottom: frame.bottom });
         }
     }
+    // 帯の文字の見えている範囲と、帯のボタンの範囲
+    const barButtons = [...scope.querySelectorAll(BARS)].flatMap((bar) => [...bar.querySelectorAll('button, a[href]')])
+        .filter((el) => visible(el) && el.getBoundingClientRect().width >= 2);
+    const seenTexts = [];
+    for (const bar of scope.querySelectorAll(BARS)) {
+        for (const { node, parent, r } of textRects(bar)) {
+            let { left, right, top, bottom } = r;
+            for (let n = parent; n && n !== document.body; n = n.parentElement) {
+                const style = getComputedStyle(n);
+                if (style.overflowX === 'visible' && style.overflowY === 'visible') continue;
+                const clip = n.getBoundingClientRect();
+                left = Math.max(left, clip.left);
+                right = Math.min(right, clip.right);
+                top = Math.max(top, clip.top);
+                bottom = Math.min(bottom, clip.bottom);
+            }
+            const inside = barButtons.flatMap((b, i) => (b.contains(parent) ? [i] : []));
+            seenTexts.push({ label: label(bar), text: long(node.textContent), left, right, top, bottom, inside });
+        }
+    }
+    const buttonRects = barButtons.map((b) => {
+        const { left, right, top, bottom } = b.getBoundingClientRect();
+        return { left, right, top, bottom };
+    });
     const boxes = [];
     for (const el of new Set(roots.flatMap((root) => [root, ...root.querySelectorAll('*')]))) {
         if (el.closest('svg') || !visible(el) || skip(el) || el.clientWidth <= 1) continue;
@@ -184,7 +208,7 @@ function measureScreen({ width, height }) {
             left: el.getBoundingClientRect().left, textLeft: Math.min(...inner.map((t) => t.r.left))
         });
     }
-    return { scrollWidth: document.documentElement.scrollWidth, buttons, rects, barTexts, boxes };
+    return { scrollWidth: document.documentElement.scrollWidth, buttons, rects, barTexts, boxes, seenTexts, buttonRects };
 }
 
 // 重なりの候補（overlapPairs の返り値）のうち、両方の文字が見えているものだけを true にする
@@ -254,9 +278,10 @@ async function shootGame(chrome, baseUrl, game, out) {
     const takeErrors = () => [...new Set(errors.splice(0))];
     const shoot = async (scene, name, note) => {
         await evaluate(call(settle, 3000));
-        const { rects, barTexts, boxes, ...measured } = await evaluate(call(measureScreen, size));
+        const { rects, barTexts, boxes, seenTexts, buttonRects, ...measured } = await evaluate(call(measureScreen, size));
         measured.outside = barOutside(barTexts);
         measured.cut = cutTexts(boxes);
+        measured.covered = barOverButtons(seenTexts, buttonRects);
         const pairs = overlapPairs(rects);
         const shown = pairs.length > 0 ? await evaluate(call(visiblePairs, pairs, size)) : [];
         measured.texts = overlapTexts(rects, pairs.filter((_, i) => shown[i]));
