@@ -4,6 +4,7 @@
  */
 
 import LocalGameController from './game-controller.js';
+import { portraitSizes } from './layout.js';
 import { canPlaceInLine, previewTake, wallColor, FLOOR_PENALTIES, FIRST, BONUS, COLOR_NAMES, MIN_PLAYERS, MAX_PLAYERS } from './game.js';
 import { normalizeLevel } from './cpu-player.js';
 import { measureBefore, playMove } from './motion.js';
@@ -352,21 +353,10 @@ function fitLayout(view) {
     document.body.classList.toggle('landscape', landscape);
     const TOP = 44;
     if (!landscape) {
-        const w = Math.min(width, 560) - 16;
-        const perRow = Math.min(5, factoryCount);
-        const rows = Math.ceil(factoryCount / perRow);
-        let f = Math.min(30, (w - (perRow - 1) * 6) / perRow / 2.6);
-        let t = Math.min(40, w / 11.6);
-        const oppH = opponents ? 86 : 0;
-        // 高さ：上のバー + 相手 + 工房 + 中央 + 自分の盤面 + すき間
-        const need = () => TOP + oppH + rows * (f * 2.6) + (rows - 1) * 6 + (f + 16) + (30 + 5 * (t + 3) + t + 22) + 46;
-        let guard = 0;
-        while (need() > height && guard++ < 60) {
-            t *= 0.97;
-            f *= 0.98;
-        }
-        root.setProperty('--t', `${Math.floor(t)}px`);
-        root.setProperty('--f', `${Math.floor(f)}px`);
+        const { t, f, cols } = portraitSizes(width, height, factoryCount, opponents);
+        root.setProperty('--t', `${t}px`);
+        root.setProperty('--f', `${f}px`);
+        root.setProperty('--cols', String(cols));
         root.setProperty('--m', `${opponents >= 3 ? 9 : 10}px`);
     } else {
         const m = height < 420 ? 9 : height < 640 ? 11 : 14;
@@ -384,6 +374,7 @@ function fitLayout(view) {
             (height - TOP - oppH - 50 - (rows - 1) * 6) / (rows * 2.6 + 1));
         root.setProperty('--t', `${Math.floor(t)}px`);
         root.setProperty('--f', `${Math.floor(f)}px`);
+        root.setProperty('--cols', String(perRow));
         root.setProperty('--m', `${m}px`);
     }
 }
