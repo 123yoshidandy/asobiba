@@ -84,6 +84,10 @@ games/azul/
 - 強さは3段階にそろえる。id は `easy`・`normal`・`strong`（画面の名前は「やさしい・ふつう・つよい」）。`CPU_STYLES` に段階ごとの設定、`CPU_LEVELS` に一覧、`normalizeLevel(id)` に読み替えを置く。保存された古い値や知らない値は `normal` にする
   - `CPU_LEVELS` と `normalizeLevel` は、`packages/cpu-level` の写し（`public/js/cpu-levels.js`）を使う。ゲームの `cpu-player.js` は `export const normalizeLevel = createNormalizeLevel();` と書く（旧い id の読み替え表がゲームで違うときだけ `{ aliases }`、3つ以外の id を持つときは `{ extraIds }` を渡す）。同じ関数を各ゲームに書かない
   - 例（azul）：`easy` は1割だけふつうの手を選び、あとは打てる手からでたらめに選ぶ。`normal` は見落としと見積もりのぶれを入れる。`strong` は見落としなし
+  - `easy` は、ほぼ打てる手からのでたらめにする。ふつうの手を選ぶのは1〜2割（azul 10%・cassino 15%・alquerque 20%）に抑える。選ぶ手は必ず打てる手で、止まらない。乱数は、上の「乱数と記録の再現」のとおり、ゲームの状態から作ったシード付きのもの（`Math.random` は使わない）
+  - **ヒントは、選んだ CPU の強さに依存させない。** `suggest` は、強さを引数に取らず、固定の強さで出す（azul は `normal`、alquerque・cassino は `strong`）。「やさしい」の CPU と遊んでいても、ヒントが弱くならない
+  - 協力ゲームの難易度（見習い・標準・熟練・伝説、入門・英雄など）は、ゲームのルールの設定（水位・伝染カードの枚数・嵐の目盛りなど）で、CPU の強さの3段階とは別。段階の名前を「やさしい・ふつう・つよい」にそろえない
+  - `strong` は、`normal` に勝率で明確に勝ち越す（目安は 6 割以上。`cpu-match` で測る）。テストは、`normalizeLevel` が古い id を読み替えることと、小さな試合をシード固定で回して `easy` < `normal` < `strong` になることを、決定的・短時間で確かめる（時計は使わない）
 - 想定していない場面でも必ず進める。選べる手がなければ最小の答えで答え、手が進まなかったら例外処理で抜ける（`game-controller.js` の `stalls`）
 - 終わらない試合を検出する：CPU の手数に上限を付け、CPU だけの試合を多数のシードで回す
 - **強さは勝率で測る。** `scripts/cpu-match.mjs`（npm `cpu-match`）で、強さどうしを何百試合も対戦させる
@@ -128,6 +132,8 @@ games/azul/
 ## 新しいゲームを足す手順
 
 1. **手本を選ぶ。** 近い型のゲーム（手番制のカード・ボード・リアルタイム・パズル）のフォルダを手本にして `games/<名前>/` を作る。フォルダ名は、保存の名前の頭・音のライブラリ名・オンラインの `?game=` に、そのまま使う。論理パズルは puzzle-kit の README の「種類をゲームにする」に従う
+   - 手本は、最近足したゲームにする。古いゲームの `sw.js`・service worker の登録・保存の書き方は、今の共通部品の形（`sw.js` は設定だけ・pwa の `registerServiceWorker`・storage の `createSaveSlot`）になっていないことがある
+   - **コピーした直後に、手本の名前を全部直す。** `package.json` の `name`（フォルダ名と同じにする）、`sw.js` の `const CACHE` の接頭辞、保存の名前の接頭辞（`STORAGE_PREFIX`・`SAVE_KEY` など）、manifest の `name`・`short_name`、README、`portal` の定義、パズルなら `puzzles/<名前>/` のフォルダ名と import のパス。手本の名前が残ると、`name` の重複で全ゲームの `npm -w` が止まり、キャッシュ・保存の名前が手本と重なる。直したら `node scripts/check-games.mjs` を流して、自分のゲームの指摘がないことを確かめる
 2. **`package.json`。** `name`・`private`・`type: module`・`scripts.test`（`vitest run`）・`dependencies`（netplay-kit）・`portal`（`original`・`genres`・`minutes`・`weight`、必要なら `players`・`aliases`）。当てはまらない標準の項目は `standards.skip` に理由付きで宣言する
 3. **公開するファイル。** `public/` に `index.html`（viewport・theme-color・アイコン）・`manifest.webmanifest`・`sw.js`・アイコン6種・`css/style.css`。タイトル画面・遊び方・ホーム・要望のリンクなどは [standards.md](standards.md) の表に従う
 4. **共通部品を同期する。** sound・motion・random・pwa・help-tabs と、オンライン対戦があれば netplay-kit（`--client-only`）。`sw.js` の `PRECACHE` に写しを足す
@@ -143,7 +149,11 @@ games/azul/
    node scripts/layout-check.mjs <名前>
    ```
 
-8. **登録。** 一覧のページと公開に、ゲームの一覧への登録はいらない。`scripts/build-site.mjs` が `games/*/package.json` のあるフォルダをすべて拾う。main にコミットすると、`pages.yml` が公開する（標準の達成状況の表は、その Job summary に出る）。オンライン対戦は、サーバーの配備のあと、リポジトリ直下の `online-url.js`（全ゲームで1か所）に接続先を書く（空のあいだは、公開したページに「オンラインで遊ぶ」が出ない）
+   - 取り込みの前に `node scripts/integrate-game.mjs <名前>…` を流すと、まとめて整う（`npm install` は別に流す）。`package.json` の `name` をフォルダ名に揃え、`online-config.js` が今の形（`GAME` だけ）か確かめ、`package-lock.json` を作り直す（git にまだファイルのない作りかけのゲームの分は、今回渡さなければ lock から外す）。何も渡さないと使い方を出して終わる
+   - 音を足したら、`node packages/sound/tools/lint-songs.mjs --games <名前>` と、`packages/sound` の `test/songs.test.js` の両方を通す（和声の検査。曲を直したら流し直す）
+   - ジャンル「トランプ」を付けるゲーム（標準の52枚で遊ぶもの）は、`scripts/portal/metadata.mjs` の `PLAYING_CARD_GAMES` にも足す（`portal.genres` には書かない。名前が `games/` にないとテストが落ちる）
+
+8. **登録。** 一覧のページと公開に、ゲームの一覧への登録はいらない（トランプは上の `PLAYING_CARD_GAMES`）。`scripts/build-site.mjs` が `games/*/package.json` のあるフォルダをすべて拾う。main にコミットすると、`pages.yml` が公開する（標準の達成状況の表は、その Job summary に出る）。オンライン対戦は、サーバーの配備のあと、リポジトリ直下の `online-url.js`（全ゲームで1か所）に接続先を書く（空のあいだは、公開したページに「オンラインで遊ぶ」が出ない）
 9. **追加日（「新着」の印）。** コミットしたあとに `node scripts/portal/update-added.mjs` を流し、`scripts/portal/added.json`（ゲーム名 → 追加日）に足してコミットする。追加日は、`games/<名前>/package.json` を最初にコミットした日（git の履歴から求める）。データにない新しいゲームは、一覧に出るが、「新着」の印は付かず、「新着順」の最後になる（`build-site.mjs` が、追加日のないゲームを警告する）。追加から14日以内のゲームに印が付く。ビルドは git を呼ばず、このファイルだけを読む（CI は浅い clone のため）。全部求め直すときは `--all`（浅い clone では流せない）
 
 ## ゲーム固有の設計メモ

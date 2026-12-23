@@ -19,6 +19,8 @@
 
 **コミットの前に、テストの終了コードを見る。** `npm test | grep ...` のようにパイプを挟むと、失敗が見えなくなる。`standards.mjs` は複数のゲームを並べて渡せるが、`sync.mjs` は複数を並べると最後の1本しか見ない。`sync.mjs` を何本も流すときは、`for` で1本ずつ流して終了コードを見る（`--all` があるものはそれを使う）。
 
+**プッシュの前に、まっさらな clone でも通ることを確かめる。** 手元には、コミットしていないファイルや、ほかで入れた `node_modules` があり、CI（まっさらな clone）でだけ落ちることがある（コミットし忘れ、lock に載っていない workspace など）。`git archive HEAD | tar -x -C <別の空きフォルダ>` でコミット済みの中身だけを出し、そこで `npm ci` → `node scripts/check-games.mjs` → 各部品の `sync.mjs check --all` → `node --test "scripts/**/*.test.mjs"` → `node scripts/build-site.mjs` を流す。確かめとプッシュは、別のコマンドにする（確かめが落ちたとき、続けてプッシュしない）。新しい `packages/*` やゲームを足したときは、先に `npm install --package-lock-only` で `package-lock.json` に載せる（載っていないと `npm ci` が落ちる）。
+
 ## ゲームのテスト（Vitest）
 
 - 場所は `games/<名前>/test/`。設定は `vitest.config.js`。リポジトリ直下の `vitest.base.js`（`testTimeout: 60000`。先読みの重いテストが CI で時間切れにならないように）を import して export するだけの2行にする（`import base from '../../vitest.base.js'; export default base;`）。ゲーム固有の設定が要るときだけ、自分で `defineConfig` を書く

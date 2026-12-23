@@ -58,6 +58,7 @@
 ### 高さと揺れ
 
 - 残りの高さを使う領域の上に置く要素は、状態で高さが変わらないようにする（`min-height` ではなく `height` で固定）。高さが変わると、下の盤面が縮んで揺れる
+- **状態で長さが変わるラベル**（上部バーの「山札をめくった N 回」、プレイヤー名、手番の案内など）は、縮んで省略記号で切れるようにする（`min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis`。フレックスの子は `flex: 0 1 auto` か `flex: 1 1 auto` で縮められるようにする。手本は cassino・spit の `style.css`）。始めた直後の短い文言だけで確かめると、遊び進めて長くなったときに、はみ出して主要なボタンに重なる。layout-check は、開始してプレイ中の画面も測る
 - 2列の配置で、左右の列が同じスクロールの範囲にあると、一緒に動いて「変」に見える。各列に `overflow-y: auto` と `max-height: 100%` を付け、親は `overflow: hidden`
 
 ## タッチ操作と CSS の落とし穴

@@ -6,7 +6,7 @@ web-games（あそびば）の開発の文書。ゲームを足す・直すと�
 
 | するとき | 読むもの |
 |---|---|
-| 新しいゲームを足す | [architecture.md](architecture.md)（構成と手順）→ [standards.md](standards.md)（備えるもの）→ [testing.md](testing.md) |
+| 新しいゲームを足す | [architecture.md](architecture.md)（構成と手順。取り込みの道具は `scripts/integrate-game.mjs`）→ [standards.md](standards.md)（備えるもの）→ [testing.md](testing.md) |
 | ルール・CPU・ヒントのコードを書く | [architecture.md](architecture.md) |
 | 共通の部品（`packages/`）の写しを同期する・直す | [architecture.md](architecture.md) の「共通部品の写し」と、各部品の README |
 | オンライン対戦を入れる・直す | [online.md](online.md) → `packages/netplay-kit/README.md` |
