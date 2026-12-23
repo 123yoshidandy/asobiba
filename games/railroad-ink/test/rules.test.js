@@ -3,7 +3,7 @@ import Game from '../public/js/game.js';
 import {
     TILES, EXITS, DICE, shapeOf, distinctOrientations, placementError, canPlaceAnywhere, firstDrawableDie, SIZE
 } from '../public/js/tiles.js';
-import { scoreBoard, NETWORK_POINTS } from '../public/js/scoring.js';
+import { scoreBoard, decidedByErrors, NETWORK_POINTS } from '../public/js/scoring.js';
 import { makeGame, players, board, setDice, snapshot } from './helpers.js';
 
 describe('タイルと盤', () => {
@@ -225,5 +225,13 @@ describe('次に選ぶダイス', () => {
         expect(firstDrawableDie(empty, dice, dice.map((_, i) => ({ source: `d${i}`, cell: i })))).toBeNull();
         const full = Array(SIZE * SIZE).fill({ kind: 'road-straight', o: 0, round: 1 });
         expect(firstDrawableDie(full, dice, [])).toBeNull();
+    });
+});
+
+describe('同点の決め手', () => {
+    it('最高点が勝者より多いときだけ、減点の少なさで決まったとみなす', () => {
+        expect(decidedByErrors([30, 30, 20], [0])).toBe(true);
+        expect(decidedByErrors([30, 30, 20], [0, 1])).toBe(false);
+        expect(decidedByErrors([31, 30], [0])).toBe(false);
     });
 });

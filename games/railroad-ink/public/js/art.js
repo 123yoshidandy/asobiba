@@ -4,6 +4,7 @@
  */
 
 import { SIZE, EXITS, CENTER, index, shapeOf } from './tiles.js';
+import { buildGraph } from './scoring.js';
 
 const MID = [[50, 0], [100, 50], [50, 100], [0, 50]];   // 辺の中点
 
@@ -57,7 +58,7 @@ export function tileSvg(kind, o = 0, cls = 'tile') {
 const M = 26;              // 盤のまわりの余白（出口を描く）
 export const BOARD_VIEW = SIZE * 100 + M * 2;
 
-// 盤の SVG。opts: { preview: { x, y, kind, o, ok }, legal: Set<マス>, fresh: Set<マス>, small }
+// 盤の SVG。opts: { preview: { x, y, kind, o, ok }, legal: Set<マス>, fresh: Set<マス>, small, ends: 減点の端に印を付ける }
 export function boardSvg(cells, opts = {}) {
     const out = [];
     out.push(`<rect x="0" y="0" width="${BOARD_VIEW}" height="${BOARD_VIEW}" rx="18" class="b-frame"/>`);
@@ -102,6 +103,17 @@ export function boardSvg(cells, opts = {}) {
         out.push(`<g transform="translate(${M + p.x * 100},${M + p.y * 100})" class="b-preview ${p.ok ? 'ok' : 'ng'}">`
             + `<rect width="100" height="100" class="b-preview-bg"/>${p.kind ? tileContent(p.kind, p.o) : ''}`
             + `<rect x="3" y="3" width="94" height="94" rx="6" class="b-preview-frame"/></g>`);
+    }
+    if (opts.ends) {
+        // 減点の端（1つで −1）を、マスの境目に赤い点で出す。置けるプレビュー中は、置いたあとの形で出す
+        const shown = p?.ok && p.kind ? cells.map((c, i) => (i === index(p.x, p.y) ? { kind: p.kind, o: p.o } : c)) : cells;
+        const graph = buildGraph(shown);
+        graph.ends.forEach(end => {
+            const from = graph.nodes[end.node].cell;
+            const x = M + ((from % SIZE + end.target % SIZE) / 2 + 0.5) * 100;
+            const y = M + ((Math.floor(from / SIZE) + Math.floor(end.target / SIZE)) / 2 + 0.5) * 100;
+            out.push(`<circle cx="${x}" cy="${y}" r="11" class="b-end"/>`);
+        });
     }
     return `<svg viewBox="0 0 ${BOARD_VIEW} ${BOARD_VIEW}" class="board-svg${opts.small ? ' small' : ''}" role="img" aria-label="ボード">${out.join('')}</svg>`;
 }

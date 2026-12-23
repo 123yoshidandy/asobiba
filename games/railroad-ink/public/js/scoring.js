@@ -134,4 +134,10 @@ export function scoreBoard(cells, { budget = 2e6 } = {}) {
     };
 }
 
+// 同点（いちばん高い合計）の人が勝者より多い：減点の少なさで勝敗が決まった
+export function decidedByErrors(totals, winners) {
+    const best = Math.max(...totals);
+    return totals.filter(total => total === best).length > winners.length;
+}
+
 export { EXITS };
