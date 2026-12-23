@@ -188,15 +188,14 @@ export default class UI {
         $('#open-help-game').addEventListener('click', () => $('#help').showModal());
         $('#next-round').addEventListener('click', () => {
             $('#round-result').close();
-            this.paused = false;
-            this.pump();
+            this.resumeAfterResult();
         });
         $('#declare-next').addEventListener('click', () => {
             $('#declare-result').close();
-            if (!this.paused) return;
-            this.paused = false;
-            this.pump();
+            this.resumeAfterResult();
         });
+        // 戻る操作などで窓が閉じたときも、先へ進める
+        ['#round-result', '#declare-result'].forEach(id => $(id).addEventListener('close', () => this.resumeAfterResult()));
         $('#decl').addEventListener('click', () => {
             if (this.display?.declaration) this.showDeclaration(this.display.declaration, false);
         });
@@ -315,6 +314,14 @@ export default class UI {
         this.lastSeq = this.view.events.at(-1)?.seq ?? this.lastSeq;
         this.queue.push(...fresh);
         if (this.timer === null && !this.paused) this.pump();
+    }
+
+    // 結果の窓が閉じたら、止めていた再生を続ける。2回呼ばれても1回だけ進み、
+    // 新しい対局・ホームへ戻るために閉じたときや、次の窓が出ているときは何もしない
+    resumeAfterResult() {
+        if (!this.controller || !this.paused || $('#round-result').open || $('#declare-result').open) return;
+        this.paused = false;
+        this.pump();
     }
 
     // イベントを1つ再生し、間を置いて次へ。なくなったらビューにそろえる
