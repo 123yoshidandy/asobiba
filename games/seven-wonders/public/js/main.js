@@ -438,6 +438,11 @@ function renderAction() {
         el.innerHTML = '<div class="prompt">ゲーム終了</div><button class="primary" data-act="result">結果</button>';
         return;
     }
+    // 捨て札から選ぶ窓は、戻る操作（Esc など）で閉じることがある。開き直せないと進めなくなる
+    if (view.phase === 'discardBuild' && view.discardPile) {
+        el.innerHTML = '<div class="prompt">捨て札から無料で建てられます</div><button class="primary" data-act="discard-pile">捨て札から選ぶ</button>';
+        return;
+    }
     if (!choosing()) {
         const waiting = view.players.filter(p => p.waiting && !p.ready && p.id !== view.seat).map(p => escapeHtml(p.name));
         const mine = view.myChoice ? `「${cardOf(view.myChoice.card).name}」を${{ build: '建てる', wonder: '段階に使う', discard: '捨てる' }[view.myChoice.action]}` : '';
@@ -637,6 +642,7 @@ function setup() {
         const act = e.target.closest('[data-act]');
         if (!act) return;
         if (act.dataset.act === 'result') showResult();
+        else if (act.dataset.act === 'discard-pile') openDiscard();
         else play(act.dataset.act);
     });
     $('discard-body').addEventListener('click', e => {
