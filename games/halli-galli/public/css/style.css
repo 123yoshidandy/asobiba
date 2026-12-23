@@ -102,6 +102,11 @@ main { height: 100%; }
 .player-chip .player-name { overflow: hidden; text-overflow: ellipsis; max-width: 90px; }
 .player-chip .player-count { font-weight: 800; font-variant-numeric: tabular-nums; }
 .player-chip .player-points { color: var(--accent); }
+/* お手つきの知らせ：鳴らした人の札を赤くし、点が入った人の札に +1 を重ねる（札の大きさは変えない） */
+.player-chip { position: relative; }
+.player-chip.foul { background: rgba(229, 96, 74, .6); box-shadow: 0 0 0 2px #e5604a; }
+.foul-badge { position: absolute; top: -7px; right: -4px; padding: 0 5px; border-radius: 99px; background: var(--accent); color: var(--accent-ink); font-size: 11px; font-weight: 800; line-height: 15px; pointer-events: none; }
+.foul-badge.ng { background: #e5604a; color: #fff; }
 
 /* 卓：席ごとに名前・山札の枚数・表の一番上のカード */
 .table-wrap { position: relative; flex: 1; min-height: 0; display: grid; place-items: center; }
@@ -121,7 +126,6 @@ main { height: 100%; }
     padding: 10px 18px; border-radius: 14px; background: rgba(10, 24, 18, .9); border: 2px solid var(--accent);
     font-weight: 800; font-size: 17px; white-space: nowrap; box-shadow: 0 8px 24px rgba(0, 0, 0, .45);
 }
-.banner.ng { border-color: #e5604a; }
 .banner.show { animation: banner calc(.25s * var(--motion-scale, 1)) ease-out; }
 @keyframes banner { from { transform: translate(-50%, -50%) scale(.8); opacity: 0; } }
 

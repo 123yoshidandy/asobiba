@@ -25,6 +25,7 @@ const RESULT_DELAY_MS = 1200;
 const CLOCK_MS = 100;
 const TOAST_MS = 1800;
 const BANNER_MS = 1300;
+const FOUL_MS = 1300;   // お手つきを、持ち札の札に出しておく時間
 const FLY_MS = 480;
 const REPLAY_SPEEDS = [1, 2, 4];
 // オンライン：期限（自動でめくる時刻など）にサーバーへ確かめさせる ping の間隔
@@ -50,6 +51,7 @@ const app = {
     pendingRing: false,     // ベルを送って、返事を待っている
     lastEventId: null,      // 演出と音を出したできごとの番号
     resultShown: false,
+    fouls: [],              // 札に出しているお手つき（{ seat, until }）
     cancelResult: null,     // 結果を出す待ちの取り消し（再戦などで古い対戦の結果が出ないようにする）
     settings: (s => ({ ...s, level: normalizeLevel(s.level) }))({ mode: 'practice', cpus: 2, level: 'normal', speed: 'normal', hint: true, ...storage.load('settings', {}) }),
     clockTimer: null,
@@ -112,6 +114,7 @@ function beginGame(controller) {
     app.pendingRing = false;
     app.lastEventId = null;
     app.resultShown = false;
+    app.fouls = [];
     hideToast();
     hideBanner();
     for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close();
@@ -254,10 +257,22 @@ function renderTable(view, fresh) {
 }
 
 // 誰が何枚もらっているか（ボーナス点があれば +点）。各配置の枚数は表示しない
+// お手つきがあった直後は、鳴らした人の札を赤くし、点が入った人の札に +1 を出す（場のカードは隠さない）
 function renderPlayers(view) {
-    $('#players').innerHTML = view.players.map(player => (
-        `<span class="player-chip" data-seat="${player.seat}"><span class="player-name">${escapeHtml(player.name)}</span><span class="player-count">${player.cards}枚${player.points ? `<span class="player-points"> +${player.points}点</span>` : ''}</span></span>`
-    )).join('');
+    const now = Date.now();
+    app.fouls = app.fouls.filter(foul => foul.until > now);
+    $('#players').innerHTML = view.players.map(player => {
+        const fouled = app.fouls.some(foul => foul.seat === player.seat);
+        const gained = app.fouls.filter(foul => foul.seat !== player.seat).length;
+        const badge = fouled ? '<span class="foul-badge ng">お手つき</span>' : gained ? `<span class="foul-badge">+${gained}</span>` : '';
+        return `<span class="player-chip${fouled ? ' foul' : ''}" data-seat="${player.seat}"><span class="player-name">${escapeHtml(player.name)}</span><span class="player-count">${player.cards}枚${player.points ? `<span class="player-points"> +${player.points}点</span>` : ''}</span>${badge}</span>`;
+    }).join('');
+}
+
+function showFoul(seat) {
+    app.fouls.push({ seat, until: Date.now() + FOUL_MS });
+    if (app.view) renderPlayers(app.view);
+    setTimeout(() => { if (app.view) renderPlayers(app.view); }, FOUL_MS + 20);
 }
 
 function renderControls(view) {
@@ -306,7 +321,7 @@ function measureTable() {
     return rects;
 }
 
-// 当たりのベル：表のカードが鳴らした人の所へ飛ぶ。まちがい：その人の名前が赤く光る
+// 当たりのベル：表のカードが鳴らした人の所へ飛ぶ。まちがい：その人の札が赤くなり、ほかの人の札に +1 が出る
 function animate(events, before, view) {
     for (const event of events) {
         if (event.type !== 'ring') continue;
@@ -315,10 +330,10 @@ function animate(events, before, view) {
         const name = view.players[event.seat]?.name ?? '';
         const me = event.seat === view.viewer;
         if (event.ok) {
-            showBanner(`${me ? humanName() : name}：ベル！ ${event.fruits.map(fruit => FRUIT_NAMES[fruit]).join('・')}が5つ　+${event.gained}枚`, false);
+            showBanner(`${me ? humanName() : name}：ベル！ ${event.fruits.map(fruit => FRUIT_NAMES[fruit]).join('・')}が5つ　+${event.gained}枚`);
             if (!reducedMotion() && target) [...before.values()].forEach((from, i) => fly(from, target, i));
         } else {
-            showBanner(`${me ? humanName() : name}：まちがい　ほかの人に +1 点`, true);
+            showFoul(event.seat);
         }
         if (me || !app.controller?.isOnline) ringBell();
     }
@@ -372,10 +387,9 @@ function playSounds(events, view) {
     }
 }
 
-function showBanner(text, ng) {
+function showBanner(text) {
     const banner = $('#banner');
     banner.textContent = text;
-    banner.classList.toggle('ng', ng);
     banner.hidden = false;
     banner.classList.remove('show');
     void banner.offsetWidth;
