@@ -52,6 +52,20 @@ describe('手の選び方', () => {
     ['normal', 'strong'].forEach(level => expect(chooseMove(block, level), level).toBe(3));
   });
 
+  it('自分の4つ目は、どの強さでも、どの局面の乱数でも必ず置く', () => {
+    const rows = ['.......', '.......', '.......', '.......', '.......', 'RRR....'];
+    for (let ply = 0; ply < 40; ply++) {
+      CPU_LEVELS.forEach(level => expect(chooseMove(viewOf(rows, 0, ply), level), `${level} ${ply}`).toBe(3));
+    }
+  });
+
+  it('ふつうは、相手の4つ目をたいてい止めるが、ときどき見落とす', () => {
+    const rows = ['.......', '.......', '.......', '.......', 'Y......', 'RRR.Y..'];
+    const blocked = Array.from({ length: 200 }, (_, ply) => chooseMove(viewOf(rows, 1, ply), 'normal')).filter(col => col === 3).length;
+    expect(blocked).toBeGreaterThan(140);
+    expect(blocked).toBeLessThan(200);
+  });
+
   it('やさしいは、いつでも合法な列を選ぶ', () => {
     for (let ply = 0; ply < 40; ply++) {
       const game = new Game([{ name: 'a', isCPU: true, cpuLevel: 'easy' }, { name: 'b', isCPU: true, cpuLevel: 'easy' }]);

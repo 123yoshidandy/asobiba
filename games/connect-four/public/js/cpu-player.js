@@ -3,8 +3,9 @@
  * CPU は自分の席のビュー（盤・手番。隠す情報はない）だけを見て決める。乱数はゲームのものを使わず、ビューから作る
  *
  * 強さ（読みは engine.js。深さと局面の数で打ち切り、時間は使わない）
- * - やさしい：ほとんど合法な列からの無作為（読まない）。1割強だけ、2手読み（すぐ勝てる手と、すぐ負ける手は分かる）に点の大きな迷いを足して指す
- * - ふつう：4手読み。残り6マスから読み切る
+ * - やさしい：自分の4つ目は必ず置く。ほかは、ほとんど合法な列からの無作為（読まない）。1割強だけ、2手読み（すぐ勝てる手と、すぐ負ける手は分かる）に点の大きな迷いを足して指す
+ * - ふつう：4手読み。残り6マスから読み切る。ただし見落としがある（自分の4つ目は必ず置く。相手の4つ目はときどき止めそこなう。
+ *   ほかの場面でも、ときどき読まずに、すぐには負けない列から無作為に選ぶ）
  * - つよい：必ず6手、局面の上限まで深く（10手まで）。残り12マスから読み切る
  * ミゼール（4つ並べたら負け）は、同じ強さのまま、読みの勝ち負けと見立てを反転する（engine.js）
  * 局面の上限は、スマホで1手1秒ほどに収まるように決めた（README に測った値を書く）
@@ -13,13 +14,14 @@
 import { createRandom } from './random.js';
 import { createGameView } from './game-view.js';
 import { analyze, WIN } from './engine.js';
-import { colorOf } from './rules.js';
+import { colorOf, applyDrop, winLineAt, legalColumns } from './rules.js';
 import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
 
 export { CPU_LEVELS };
 export const LEVELS = {
     easy: { depth: 2, exact: 0, noise: 60, margin: Infinity },
-    normal: { depth: 4, exact: 6, noise: 0.5 },
+    // slip：読まずに無作為に選ぶ割合。block：相手の4つ目を止める割合
+    normal: { depth: 4, exact: 6, noise: 0.5, slip: 0.5, block: 0.85 },
     strong: { depth: 6, maxDepth: 14, nodeLimit: 1000000, exact: 14, exactLimit: 1500000 }
 };
 // やさしいが、無作為ではなく読んで指す割合
@@ -40,13 +42,56 @@ export function think(view, level = 'normal') {
     return analyze(view.board, colorOf(view.current, view.redSeat ?? 0), view.misere ? { ...opt, misere: true } : opt);
 }
 
+// その列に color のコマを落とすと4つ並ぶか
+const completes = (board, col, color) => {
+    const drop = applyDrop(board, col, color);
+    return Boolean(drop && winLineAt(drop.board, drop.sq));
+};
+
+// その列に落とした直後に、相手がすぐ4つ並べられるか
+const givesWin = (board, col, color) => {
+    const drop = applyDrop(board, col, color);
+    return Boolean(drop) && legalColumns(drop.board).some(c => completes(drop.board, c, 3 - color));
+};
+
+// 見落とし：読まずに指す列（読んで指すときは null）。すぐには負けない列を選ぶ
+function slipMove(view, opt, random) {
+    const color = colorOf(view.current, view.redSeat ?? 0);
+    const columns = view.moves ?? [];
+    let pool;
+    if (view.misere) {
+        if (random() >= opt.slip) return null;
+        pool = columns.filter(c => !completes(view.board, c, color));
+    } else {
+        const threats = columns.filter(c => completes(view.board, c, 3 - color));
+        if (threats.length) {
+            if (random() < opt.block) return null;
+            pool = columns.filter(c => !threats.includes(c));
+        } else {
+            if (random() >= opt.slip) return null;
+            pool = columns.filter(c => !givesWin(view.board, c, color));
+        }
+    }
+    return pool.length ? pool[Math.floor(random() * pool.length)] : null;
+}
+
 export function chooseMove(view, level = 'normal') {
     level = normalizeLevel(level);
     const opt = LEVELS[level];
     const random = cpuRandom(view);
+    // 自分の4つ目は、どの強さでも必ず置く（ミゼールでは負けになるので、読みに任せる）
+    if (!view.misere && view.moves?.length) {
+        const color = colorOf(view.current, view.redSeat ?? 0);
+        const win = view.moves.find(c => completes(view.board, c, color));
+        if (win !== undefined) return win;
+    }
     if (level === 'easy' && view.moves?.length && random() >= EASY_SENSIBLE) {
         // 読まずに、落とせる列から無作為に選ぶ
         return view.moves[Math.floor(random() * view.moves.length)];
+    }
+    if (opt.slip) {
+        const col = slipMove(view, opt, random);
+        if (col !== null) return col;
     }
     const { scored } = think(view, level);
     if (!scored.length) return null;
