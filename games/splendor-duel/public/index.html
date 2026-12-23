@@ -84,6 +84,7 @@
         <div class="buttons">
             <button id="again" class="btn primary">もう一度</button>
             <button id="result-home" class="btn secondary">ホーム</button>
+            <button class="btn ghost small close">盤を見る</button>
         </div>
     </dialog>
 
@@ -93,6 +94,13 @@
         <p id="choice-text" class="choice-text"></p>
         <div id="choice-options" class="choice-options"></div>
         <div class="buttons"><button class="btn ghost small close">盤を見る</button></div>
+    </dialog>
+
+    <!-- 記録 -->
+    <dialog id="log" class="sheet">
+        <h2 tabindex="-1" autofocus>記録</h2>
+        <ol id="log-list" class="log-list"></ol>
+        <div class="buttons"><button class="btn secondary close">閉じる</button></div>
     </dialog>
 
     <!-- 相手と自分の持ち物 -->
