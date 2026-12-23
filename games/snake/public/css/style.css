@@ -138,6 +138,7 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .topbar .icon-btn { width: 38px; height: 38px; }
 .info { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; line-height: 1.2; }
 .score { font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.note-line { max-width: 100%; overflow: hidden; text-overflow: ellipsis; font-size: 12.5px; font-weight: 800; white-space: nowrap; color: var(--gold); }
 .counts { display: inline-flex; align-items: center; font-size: 12.5px; font-weight: 800; white-space: nowrap; color: var(--muted); font-variant-numeric: tabular-nums; }
 .counts .sep { margin: 0 3px; }
 #level { color: var(--gold); }
@@ -264,7 +265,7 @@ dialog h2:focus-visible { outline: none; }
 .toast.show { opacity: 1; }
 
 @media (max-width: 400px) {
-    .counts { font-size: 11.5px; }
+    .counts, .note-line { font-size: 11.5px; }
     .score { font-size: 20px; }
 }
 
