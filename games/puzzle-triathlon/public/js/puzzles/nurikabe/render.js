@@ -6,7 +6,7 @@
  * 大きさどおりに閉じた島の数字は薄くする
  */
 
-import { injectStyle, el, observeSize, cellAt } from '../common/dom.js';
+import { injectStyle, el, observeSize, cellAt, cellsBetween } from '../common/dom.js';
 import { neighborsOf, WALL, DOT, EMPTY } from './logic.js';
 import * as Motion from '../../motion/motion.js';
 
@@ -127,21 +127,37 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         const y = clamp ? Math.min(rect.bottom - 1, Math.max(rect.top + 1, event.clientY)) : event.clientY;
         return cellAt(rect, w, h, x, y);
     };
+    // 指の位置（マスの大きさを1、盤の左上を 0, 0。盤の外は、端のマスの中にする）
+    const positionOf = (event) => {
+        const rect = cellsEl.getBoundingClientRect();
+        const inside = (value, n) => Math.min(n - 0.01, Math.max(0.01, value));
+        return [inside((event.clientX - rect.left) / rect.width * w, w), inside((event.clientY - rect.top) / rect.height * h, h)];
+    };
     const onDown = (event) => {
         if (readOnly || decoration.solved || event.button > 0) return;
         const cell = cellFrom(event, false);
         if (cell < 0) return;
         event.preventDefault();
         cellsEl.setPointerCapture?.(event.pointerId);
-        stroke = { cells: numbers[cell] ? [] : [cell], value: !numbers[cell] && state.cells[cell] === mode ? EMPTY : mode };
+        stroke = { cells: numbers[cell] ? [] : [cell], value: !numbers[cell] && state.cells[cell] === mode ? EMPTY : mode, at: positionOf(event) };
         paint();
     };
     const onMove = (event) => {
         if (!stroke) return;
-        const cell = cellFrom(event, true);
-        if (cell < 0 || numbers[cell] || stroke.cells.includes(cell)) return;
-        stroke.cells.push(cell);
-        paint();
+        // 速くなぞっても抜けないように、前の位置からの間で通ったマスを順にたどる（まとめて届く途中の位置も使う）
+        const points = event.getCoalescedEvents?.() ?? [];
+        let changed = false;
+        for (const point of points.length ? points : [event]) {
+            const at = positionOf(point);
+            for (const [x, y] of cellsBetween(...stroke.at, ...at)) {
+                const cell = y * w + x;
+                if (numbers[cell] || stroke.cells.includes(cell)) continue;
+                stroke.cells.push(cell);
+                changed = true;
+            }
+            stroke.at = at;
+        }
+        if (changed) paint();
     };
     const onUp = () => {
         if (!stroke) return;

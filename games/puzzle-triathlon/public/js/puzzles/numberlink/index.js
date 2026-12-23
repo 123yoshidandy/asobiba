@@ -2,10 +2,11 @@
 /**
  * ナンバーリンク
  * 問題・状態・入力の形は logic.js の先頭。すべてのマスを通るルールで、解が1つの問題だけを作る
- * ヒントは答えから、まちがった線を直すか、まだの数字の線を1本ずつ示す
+ * ヒントは、まちがった線を直すか、理屈で決まる手（マスと行き先、理由）を示す。どちらもなければ、まだの数字の線を1本示す
+ * ヒントの input は、どの場合も答えの線を1本引く（CPU の手数は、線の数で決まる）
  */
 
-import { generate, countSolutions, endGrid, isAdjacent, layPath, SIZES } from './logic.js';
+import { generate, countSolutions, endGrid, forcedMove, isAdjacent, layPath, SIZES } from './logic.js';
 import { render } from './render.js';
 import examples from './examples.js';
 import { randomInt } from '../../random.js';
@@ -60,7 +61,7 @@ const numberlink = {
         '同じ数字どうしを、たて・よこの線でつなぎましょう。',
         '線は交わったり、枝分かれしたりできません。すべてのマスに線を通すと完成です。'
     ],
-    controls: '数字から指でなぞって線を引きます。線の途中からなぞると、そこから引き直せます。数字を押すと、その線を消します。',
+    controls: '数字から指でなぞって線を引きます。線の途中からなぞると、そこから引き直せます。反対の数字から引いて、途中の線に届くと1本につながります。数字を押すと、その線を消します。',
     controlsShort: '数字から指でなぞって線を引く',
     difficulties: { easy: `${SIZES.easy}×${SIZES.easy}`, normal: `${SIZES.normal}×${SIZES.normal}`, hard: `${SIZES.hard}×${SIZES.hard}` },
     // CPU が1手（ヒント1つ分：線1本）にかける秒数の目安（ふつうの強さ）
@@ -111,7 +112,7 @@ const numberlink = {
         return { solved, errors };
     },
 
-    // 次の一手：答えとちがう線があれば正しく引き直す。なければ、まだつながっていない線のうち、いちばん短いものを示す
+    // 次の一手：答えとちがう線があれば正しく引き直す。なければ理屈で決まる手を示し、それもなければ、まだつながっていない線のうち、いちばん短いものを示す
     hint(puzzle, state) {
         if (!validState(puzzle, state) || numberlink.check(puzzle, state).solved) return null;
         const answer = solutionPaths(puzzle);
@@ -124,6 +125,18 @@ const numberlink = {
             if (!path.length) continue;
             const right = oriented(answer[pair], path[0]);
             if (path.some((cell, i) => cell !== right[i])) return show(pair, path[0], `${pair + 1} の線がちがいます。こうつながります`);
+        }
+        const move = forcedMove(puzzle, state.paths);
+        if (move) {
+            const { cell, others, kind } = move;
+            const pair = answer.findIndex(path => path.includes(cell));
+            const message = {
+                number: `${pair + 1} から線が出られる先は、1つだけです`,
+                tip: `${pair + 1} の線の先は、行ける所が1つだけです`,
+                empty: 'このマスは行き先が2つだけなので、線はこう通ります'
+            }[kind];
+            const cells = others.length > 1 ? [others[0], cell, others[1]] : [cell, others[0]];
+            return { ...show(pair, state.paths[pair][0] ?? answer[pair][0], message), cells };
         }
         const open = answer.map((path, pair) => pair).filter(pair => !connected(puzzle, pair, state.paths[pair]));
         if (!open.length) return null;
