@@ -121,3 +121,14 @@ describe('払えない陰謀カード', () => {
         expect(candidates(game, seat).some(c => c.type === 'plot')).toBe(true);
     });
 });
+
+describe('置けない理由', () => {
+    it('自分の番のビューに、置けない場所と手札の理由が入る。ほかの席には入らない', () => {
+        const game = newGame(3);
+        const seat = game.current;
+        const view = createGameView(game, seat);
+        view.legal.forEach(l => expect(view.blocked.spaces[l.space]).toBeUndefined());
+        expect(Object.keys(view.blocked.spaces).length).toBeGreaterThan(0);
+        expect(createGameView(game, (seat + 1) % 3).blocked).toBe(null);
+    });
+});

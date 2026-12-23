@@ -7,6 +7,8 @@
  * - 出したカード・公開したカード・捨て札は、表向きなので全員に見せる
  */
 
+import { SPACES } from './cards.js';
+
 export function createGameView(game, seat, { since = 0 } = {}) {
     const actors = game.actors();
     const over = game.isOver();
@@ -71,9 +73,32 @@ export function createGameView(game, seat, { since = 0 } = {}) {
         // 決めることは、答える本人にだけ中身を見せる
         pending: game.pending ? (game.pending.seat === seat ? structuredClone(game.pending) : { kind: game.pending.kind, seat: game.pending.seat }) : null,
         legal: myTurn && game.stage === 'act' ? game.legalPlacements(seat) : [],
+        // 置けない理由（自分の手札と持ち物、盤の上の見えているものだけから分かること）
+        blocked: myTurn && game.stage === 'act' ? blockedReasons(game, seat) : null,
         winners: [...game.winners],
         logs: game.logs.slice(Math.max(0, since)),
         logCount: game.logs.length,
         commandCount: game.commands.length
     };
+}
+
+const MISMATCH = 'カードの印が場所と合いません';
+
+// spaces: 置けない場所ごとの理由。cards: どこにも置けない手札（番号）ごとの理由
+function blockedReasons(game, seat) {
+    const hand = game.players[seat].hand;
+    const spaces = {};
+    const cards = {};
+    const errors = hand.map((_, i) => SPACES.map(s => game.placeError(seat, i, s.id)));
+    SPACES.forEach((s, n) => {
+        const list = errors.map(row => row[n]);
+        if (!list.length || list.includes(null)) return;
+        spaces[s.id] = list.find(e => e !== MISMATCH) ?? 'この場所の印のカードが手札にありません';
+    });
+    errors.forEach((row, i) => {
+        if (row.includes(null)) return;
+        const reasons = [...new Set(row.filter(e => e !== MISMATCH))];
+        cards[i] = reasons.length ? reasons.slice(0, 2).join('。') : 'このカードはエージェントに使えません';
+    });
+    return { spaces, cards };
 }
