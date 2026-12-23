@@ -14,6 +14,7 @@ import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-st
 import { getServerUrl } from './online-config.js';
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
 import { renderHelpPictures } from './help-pictures.js';
+import { playableHint, drawnPasses } from './game-view.js';
 import { symbolsSvg, cardHtml, backHtml, suitIcon } from './art.js';
 import { fly, rectOf, reducedMotion } from './animator.js';
 import * as Motion from './motion/motion.js';
@@ -24,6 +25,7 @@ const SETTINGS_KEY = 'crazy-eights.settings';
 const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
 // 再生の間（ミリ秒）
 const STEP_MS = { deal: 900, play: 560, draw: 560, pass: 420, skip: 700, reshuffle: 800, roundEnd: 4200, end: 300 };
+const HOLD = -1;       // 局の結果を、押されるまで出したままにする印（タイマーの代わりに timer に入れる）
 const AUTO_MS = 650;   // 出せる札がなく、引くだけのとき、自動で引くまでの間
 
 const $ = (selector) => document.querySelector(selector);
@@ -292,7 +294,7 @@ export default class UI {
         if (!this.legal().includes(card)) {
             if (this.view.hand.includes(card)) {
                 music.play('error');
-                this.toast('その札は出せません');
+                this.toast(playableHint(this.view.top, this.view.suit));
             }
             return;
         }
@@ -371,8 +373,12 @@ export default class UI {
         this.pumpAfter(this.step(event), event.type === 'roundEnd');
     }
 
-    // delay ミリ秒の間を置いて、次のイベントへ。fixed：動きの速さに従わない（読ませるための間）
+    // delay ミリ秒の間を置いて、次のイベントへ。fixed：動きの速さに従わない（読ませるための間）。delay が null なら、押されるまで待つ
     pumpAfter(delay, fixed = false) {
+        if (delay === null) {
+            this.timer = HOLD;
+            return;
+        }
         const wait = fixed ? delay : Motion.ms(delay);
         if (wait === 0) return this.pump();
         Motion.hold(delay);
@@ -465,6 +471,7 @@ export default class UI {
         this.display = this.withState(event);
         this.fresh = seat === you ? card : this.fresh;
         this.render();
+        if (seat === you && drawnPasses(event)) this.toast('出せる札がないので、次の人の番です');
         if (seat === you && card) {
             const target = this.handCard(card);
             fly(cardHtml(card), from, rectOf(target), { hide: target, size: rectOf(target) });
@@ -693,10 +700,10 @@ export default class UI {
 
     // ---- 局の結果・ダイアログ ----
 
-    // 局が終わったときの表示。局数が1のときは出さずに、すぐ結果へ。間（ミリ秒）を返す
+    // 局が終わったときの表示（残った札と点）。間（ミリ秒）を返す。端末の中の対局は null（押されるまで出したまま）
     showBanner(event) {
         const d = this.display;
-        if (d.rounds === 1) return STEP_MS.end;
+        const single = d.rounds === 1;
         const you = this.view.you;
         const players = d.players;
         const winnerNames = event.winners.map(seat => (seat === you ? 'あなた' : players[seat].name)).join('・');
@@ -708,18 +715,18 @@ export default class UI {
                 <span class="b-name">${p.id === you ? 'あなた' : escapeHtml(p.name)}</span>
                 <span class="b-cards">${cards || '<span class="b-empty">なし</span>'}</span>
                 <span class="b-pts">+${event.points[p.id]}</span>
-                <span class="b-total">計${p.total}点</span>
+                <span class="b-total">${single ? '' : `計${p.total}点`}</span>
             </li>`;
         }).join('');
         const last = d.round + 1 >= d.rounds;
         $('#banner').innerHTML = `<div class="banner-card" role="status">
-            <h3>第${event.round + 1}局の結果</h3>
+            <h3>${single ? '結果' : `第${event.round + 1}局の結果`}</h3>
             <p class="banner-note">${escapeHtml(title)}</p>
             <ul class="banner-list">${rows}</ul>
             <p class="banner-next">${last ? 'タップで最終結果へ' : 'タップで次の局へ'}</p>
         </div>`;
         $('#banner').hidden = false;
-        return STEP_MS.roundEnd;
+        return this.controller.isOnline ? STEP_MS.roundEnd : null;
     }
 
     // ローカル対戦（人1人と CPU）の結果を、ログインしている人の記録に送る。オンライン対戦はサーバーが記録する

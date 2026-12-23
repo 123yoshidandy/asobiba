@@ -7,6 +7,17 @@
  * 画面はビューだけを見て描く。オンライン対戦では、このビューをそのまま各端末に送る
  */
 
+import { rankOf, isWild, isPlayable, SUIT_NAMES } from './game.js';
+
+// 出せない札を押したときに出す、今なら出せる札（場のスートか場の数字。8はいつでも）
+export function playableHint(top, suit) {
+    const rank = rankOf(top) === 'T' ? '10' : rankOf(top);
+    return isWild(top) ? `出せるのは、${SUIT_NAMES[suit]}か8です` : `出せるのは、${SUIT_NAMES[suit]}か${rank}か8です`;
+}
+
+// 山札から引いた出来事で、出せる札が1枚もなく、番が移るか
+export const drawnPasses = (event) => event.type === 'draw' && !event.hand.some(card => isPlayable(card, event.state.top, event.state.suit));
+
 // seat：見る人の席（null なら観戦者）。since：このログの数より後だけを送る。events：演出用のイベントを入れるか
 export function createGameView(game, seat, { since = 0, events = true } = {}) {
     const mine = seat !== null && seat !== undefined;
