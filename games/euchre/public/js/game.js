@@ -44,6 +44,8 @@ export const SAME_COLOR = { C: 'S', S: 'C', D: 'H', H: 'D' };
 
 export const normalizeTarget = (value) => (TARGETS.includes(Number(value)) ? Number(value) : DEFAULT_TARGET);
 export const SUIT_NAMES = { C: 'クラブ', D: 'ダイヤ', S: 'スペード', H: 'ハート' };
+const SUIT_MARKS = { C: '♣', D: '♦', S: '♠', H: '♥' };
+export const cardText = (card) => `${SUIT_MARKS[card[1]]}${card[0] === 'T' ? '10' : card[0]}`;
 export const DECK = SUITS.flatMap(s => RANKS.map(r => r + s));
 export const teamOf = (seat) => seat % 2;
 export const partnerOf = (seat) => (seat + 2) % 4;
@@ -192,6 +194,7 @@ export default class Game {
         if (seat !== this.turn) return this.fail('あなたの番ではありません');
         this.bids.push({ seat, action: 'pass' });
         this.emit({ type: 'bid', seat, action: 'pass' });
+        this.log(`${this.players[seat].name}：パス`);
         this.bidCount++;
         if (this.bidCount < PLAYERS) {
             this.turn = (seat + 1) % PLAYERS;
@@ -328,6 +331,8 @@ export default class Game {
         this.tricksDone.push({ plays: cards, winner });
         this.trick = [];
         this.emit({ type: 'trick', winner, cards, trickNo: this.trickNo });
+        const shown = cards.map(t => `${this.players[t.seat].name} ${cardText(t.card)}`).join('、');
+        this.log(`${this.trickNo}トリック目：${shown} → ${this.players[winner].name}が取る`);
         if (this.trickNo < HAND_SIZE) {
             this.trickNo++;
             this.turn = winner;

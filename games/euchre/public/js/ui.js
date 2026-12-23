@@ -6,7 +6,7 @@
  * 席は、自分を下にして、時計回りに 左 → 上 → 右 と並べる。上の席が味方
  */
 
-import { SUITS, SUIT_NAMES, TARGETS, DEFAULT_TARGET, PLAYERS, SAME_COLOR, normalizeTarget, suitOf, teamOf } from './game.js';
+import { SUITS, SUIT_NAMES, TARGETS, DEFAULT_TARGET, PLAYERS, SAME_COLOR, normalizeTarget, suitOf, teamOf, partnerOf } from './game.js';
 import { LEVELS, normalizeLevel, suggest } from './cpu-player.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
@@ -154,7 +154,7 @@ export default class UI {
         this.lastRound = null;
         clearTimeout(this.timer);
         this.timer = null;
-        ['#round-result', '#result'].forEach(id => { if ($(id).open) $(id).close(); });
+        ['#round-result', '#result', '#log-dialog'].forEach(id => { if ($(id).open) $(id).close(); });
     }
 
     // ---- 固定の部品 ----
@@ -188,6 +188,7 @@ export default class UI {
         $('#home').addEventListener('click', () => this.goHome());
         $('#open-help-title').addEventListener('click', () => $('#help').showModal());
         $('#open-help-game').addEventListener('click', () => $('#help').showModal());
+        $('#open-log').addEventListener('click', () => this.showLog());
         $('#next-round').addEventListener('click', () => {
             $('#round-result').close();
             this.paused = false;
@@ -264,9 +265,9 @@ export default class UI {
         }
         if (this.canBid()) {
             music.play('select');
-            const alone = name === 'order-alone' || (name === 'call' && this.alone);
+            const alone = this.alone;
             if (name === 'pass') this.controller?.send({ type: 'pass' });
-            if (name === 'order' || name === 'order-alone') this.controller?.send({ type: 'order', alone });
+            if (name === 'order') this.controller?.send({ type: 'order', alone });
             if (name === 'call') this.controller?.send({ type: 'call', suit: data.suit, alone });
             this.alone = false;
             return;
@@ -483,7 +484,7 @@ export default class UI {
         music.play('select');
         this.hint = { at: this.controller.game.commands.length, command };
         if (command.type === 'play' || command.type === 'discard') this.picked = command.card;
-        if (command.type === 'call') this.alone = !!command.alone;
+        if (command.type === 'order' || command.type === 'call') this.alone = !!command.alone;
         this.renderHand();
         this.renderActions();
     }
@@ -502,9 +503,9 @@ export default class UI {
         const c = hint.command;
         if (c.card) $(`#hand .card[data-card="${c.card}"]`)?.classList.add('recommended');
         if (c.type === 'pass') $('#actions [data-act="pass"]')?.classList.add('recommended');
-        if (c.type === 'order') $(`#actions [data-act="${c.alone ? 'order-alone' : 'order'}"]`)?.classList.add('recommended');
+        if (c.type === 'order') $('#actions [data-act="order"]')?.classList.add('recommended');
         if (c.type === 'call') $(`#actions [data-act="call"][data-suit="${c.suit}"]`)?.classList.add('recommended');
-        if (c.type === 'call' && c.alone) $('#actions [data-act="alone-toggle"]')?.classList.add('recommended');
+        if ((c.type === 'order' || c.type === 'call') && c.alone) $('#actions [data-act="alone-toggle"]')?.classList.add('recommended');
         if (c.type === 'discard' || c.type === 'play') $(`#actions [data-act="${c.type}"]`)?.classList.add('recommended');
     }
 
@@ -668,18 +669,19 @@ export default class UI {
         if (!view || !d) return;
         const row = (label, buttons = '') => `<div class="act-label">${label}</div><div class="act-buttons">${buttons}</div>`;
         let html = '';
+        const aloneToggle = `<button class="btn toggle ${this.alone ? 'on' : ''}" data-act="alone-toggle" aria-pressed="${this.alone}">ひとりで</button>`;
         if (this.canBid()) {
             const upSuit = suitOf(view.upcard);
             if (view.phase === 'bid1') {
-                html = row(`${suitIcon(upSuit)}<b>${SUIT_NAMES[upSuit]}</b>を切り札にしますか`,
+                html = row(`${suitIcon(upSuit)}<b>${SUIT_NAMES[upSuit]}</b><span>を切り札に？（${this.upcardGoesTo()}）</span>`,
                     `<button class="btn secondary" data-act="pass">パス</button>
                     <button class="btn primary" data-act="order">切り札にする</button>
-                    <button class="btn primary alone" data-act="order-alone">ひとりで</button>`);
+                    ${aloneToggle}`);
             } else {
                 html = row('切り札にするスートを選びます',
                     `<button class="btn secondary" data-act="pass">パス</button>${SUITS.filter(s => s !== upSuit).map(s =>
                         `<button class="btn primary suit-btn" data-act="call" data-suit="${s}" aria-label="${SUIT_NAMES[s]}">${suitIcon(s)}<span>${SUIT_NAMES[s]}</span></button>`).join('')}
-                    <button class="btn toggle ${this.alone ? 'on' : ''}" data-act="alone-toggle" aria-pressed="${this.alone}">ひとりで</button>`);
+                    ${aloneToggle}`);
             }
         } else if (this.canDiscard()) {
             html = row('捨てる札を1枚選びます', `<button class="btn primary" data-act="discard" ${this.picked ? '' : 'disabled'}>捨てる</button>`);
@@ -687,6 +689,8 @@ export default class UI {
             html = this.picked
                 ? row('この札を出します', `${cardHtml(this.picked, { cls: 'tiny', trump: d.trump })}<button class="btn primary" data-act="play">出す</button>`)
                 : row('出す札を選びます', '<button class="btn primary" data-act="play" disabled>出す</button>');
+        } else if (d.sitOut === view.you && (d.phase === 'play' || d.phase === 'discard')) {
+            html = row('<span class="muted">味方がひとりで戦うので、この回は見ています</span>');
         } else if (this.idle() && view.phase !== 'end') {
             const seat = this.actorSeat(view);
             const text = view.phase === 'discard' ? `${escapeHtml(this.nameOf(seat))}が捨てる札を選んでいます`
@@ -708,14 +712,33 @@ export default class UI {
         return `${team === teamOf(you) ? '味方' : '相手'}（${names.join('・')}）`;
     }
 
+    // 1周目で切り札にしたとき、表向きの札がどうなるか
+    upcardGoesTo() {
+        const { dealer, you } = this.view;
+        if (this.alone && dealer === partnerOf(you)) return '札は使いません';
+        return dealer === you ? '札は自分が取ります' : `札は親の<span class="nm">${escapeHtml(this.nameOf(dealer))}</span>に`;
+    }
+
+    showLog() {
+        const logs = this.view?.logs ?? [];
+        $('#log').innerHTML = logs.map(text => `<li class="${/^第\d+回/.test(text) ? 'head' : ''}">${escapeHtml(text)}</li>`).join('');
+        $('#log-dialog').showModal();
+        $('#log').scrollTop = $('#log').scrollHeight;
+    }
+
+    // 1回の結果の要約（回の窓と、最後の結果の窓で使う）
+    handSummaryHtml(event) {
+        const you = this.view.you;
+        const kind = event.euchred ? 'ユーカー！' : event.makerTricks === 5 ? (event.alone ? 'ひとりで全部取った' : '5トリックを全部取った') : 'メーカーの成功';
+        return `<div>メーカー：<b>${escapeHtml(this.nameOf(event.maker))}</b>${event.alone ? '（ひとりで）' : ''}　切り札：${suitIcon(event.trump)}<b>${SUIT_NAMES[event.trump]}</b></div>
+            <div>メーカーの組は <b>${event.makerTricks}</b> トリック（3以上で成功）</div>
+            <div class="kind ${event.team === teamOf(you) ? 'good' : 'bad'}">${kind}　${event.team === teamOf(you) ? '味方' : '相手'}に <b>${event.points}</b> 点</div>`;
+    }
+
     showRoundResult(event) {
         const you = this.view.you;
         $('#round-title').textContent = `第${event.round}回の結果`;
-        const makerTeam = teamOf(event.maker);
-        const kind = event.euchred ? 'ユーカー！' : event.makerTricks === 5 ? (event.alone ? 'ひとりで全部取った' : '5トリックを全部取った') : 'メーカーの成功';
-        $('#round-summary').innerHTML = `<div>メーカー：<b>${escapeHtml(this.nameOf(event.maker))}</b>${event.alone ? '（ひとりで）' : ''}　切り札：${suitIcon(event.trump)}<b>${SUIT_NAMES[event.trump]}</b></div>
-            <div>メーカーの組は <b>${event.makerTricks}</b> トリック（3以上で成功）</div>
-            <div class="kind ${event.team === teamOf(you) ? 'good' : 'bad'}">${kind}　${event.team === teamOf(you) ? '味方' : '相手'}に <b>${event.points}</b> 点</div>`;
+        $('#round-summary').innerHTML = this.handSummaryHtml(event);
         const order = [teamOf(you), 1 - teamOf(you)];
         $('#round-list').innerHTML = order.map(team => `<li class="${team === teamOf(you) ? 'mine' : ''}">
             <span class="r-name">${escapeHtml(this.teamName(team))}</span>
@@ -747,6 +770,9 @@ export default class UI {
         $('#result-list').innerHTML = order.map(team => `<li class="${team === winTeam ? 'winner' : ''} ${team === teamOf(you) ? 'mine' : ''}">
             <span class="r-name">${escapeHtml(this.teamName(team))}</span>
             ${this.lastRound?.points !== undefined ? `<span class="r-plus">最後 +${this.lastRound.team === team ? this.lastRound.points : 0}</span>` : ''}<b class="r-score">${scores[team]}</b></li>`).join('');
+        const last = this.lastRound?.maker !== undefined ? this.lastRound : null;
+        $('#result-summary').hidden = !last;
+        $('#result-summary').innerHTML = last ? this.handSummaryHtml(last) : '';
         $('#result').showModal();
     }
 
