@@ -3,6 +3,7 @@ import { GameError } from 'netplay-kit/server/room-service.js';
 import { testOnline } from 'test-kit/online.js';
 import { createSoloRaceDefinition } from '../src/solo-race-definition.js';
 import { extendsLog, cleanMeasure, standings, planCpu, mergeDiff } from '../src/solo-race.js';
+import { SoloRaceSession } from '../src/solo-race-screen.js';
 import { testSoloRace } from '../testing.js';
 
 // 試すための小さなゲーム：毎手 a か b を選ぶ。そのマスの値（シードと手の番号で決まる）が a なら足され、b なら半分足される。40手で終わる
@@ -140,5 +141,24 @@ describe('solo-race の部品', () => {
 describe('抜けた席の扱い', () => {
     it('CPU は引き継がないので leaveEffect は stop', () => {
         expect(definition.leaveEffect).toBe('stop');
+    });
+});
+
+describe('切断中の送信（#255 N-5）', () => {
+    it('戻るまでは送らずに待ち、戻ったら送り残しを送る', () => {
+        let ready = false;
+        const sent = [];
+        const controller = { net: { isReady: () => ready }, send: (command) => { sent.push(command); return true; } };
+        const session = new SoloRaceSession({ adapter: { logOf: () => 'abc', measure: () => ({ done: false }) }, storageKey: 'test.race', onBegin: () => {}, storage: null });
+        session.controller = controller;
+        session.game = {};
+        session.view = { phase: 'playing', seat: 0, players: [{ finishedAt: null }], startAt: 0, endsAt: Infinity, deal: { seed: 1 } };
+        session.changed();
+        session.flush();
+        expect(sent).toEqual([]);
+        ready = true;
+        session.flush();
+        session.flush();
+        expect(sent).toEqual([{ type: 'progress', log: 'abc' }]);
     });
 });

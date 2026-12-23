@@ -237,8 +237,13 @@
             this.reconnectTimer = setTimeout(() => this.reconnect(), delay);
         }
 
-        async reconnect() {
+        clearReconnectTimer() {
             clearTimeout(this.reconnectTimer);
+            this.reconnectTimer = null;
+        }
+
+        async reconnect() {
+            this.clearReconnectTimer();
             if (this.disposed || this.isLeaving || !this.session || this.isOpen() || this.isConnecting()) return;
             try {
                 await this.connect();
@@ -282,7 +287,7 @@
         dispose() {
             this.disposed = true;
             if (typeof document !== 'undefined') document.removeEventListener?.('visibilitychange', this.onVisibilityChange);
-            clearTimeout(this.reconnectTimer);
+            this.clearReconnectTimer();
             if (this.isLeaving || this.leavingOffline) return;
             this.close();
         }
@@ -306,7 +311,8 @@
 
         request(message) {
             if (!this.isOpen()) {
-                if (this.session) this.reconnect();
+                // つなぎ直しを予約してあれば、それに任せる（送るたびに接続して、間隔を伸ばす仕組みが効かなくならないように）
+                if (this.session && !this.reconnectTimer) this.reconnect();
                 return false;
             }
             if (message.action === 'join') this.joiningRoomCode = message.roomCode;
@@ -488,7 +494,7 @@
         async leaveOffline() {
             const session = this.session;
             this.isLeaving = true; // 自動のつなぎ直し（reconnect）を止める。ここで自分でつなぐ
-            clearTimeout(this.reconnectTimer);
+            this.clearReconnectTimer();
             this.setRoomUrl(null);
             for (let attempt = 0; attempt < LEAVE_ATTEMPTS; attempt++) {
                 if (attempt > 0) await new Promise(resolve => setTimeout(resolve, this.reconnectDelayMs));
@@ -527,7 +533,7 @@
 
         close() {
             clearTimeout(this.leaveTimer);
-            clearTimeout(this.reconnectTimer);
+            this.clearReconnectTimer();
             this.stopPing();
             this.clearStates();
             const socket = this.socket;

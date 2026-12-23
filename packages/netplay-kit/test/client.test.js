@@ -831,6 +831,22 @@ describe('NetplayClient：つなぎ直しの join の返事（#255 N-4）', () =
     });
 });
 
+describe('NetplayClient：切断中の送信（#255 N-5）', () => {
+    it('つなぎ直しの予約があれば、送るたびには接続を試さない', () => {
+        const net = new NetplayClient({ serverUrl: 'ws://localhost:1', storageKey: 'test.busy', reconnectDelayMs: 60000 });
+        net.session = { roomCode: '1234', token: 'x', seat: 0, name: 'あお' };
+        let attempts = 0;
+        net.reconnect = () => { attempts++; };
+        net.scheduleReconnect();
+        for (let i = 0; i < 10; i++) expect(net.send('command', {})).toBe(false);
+        expect(attempts).toBe(0);
+        net.clearReconnectTimer();
+        net.send('command', {});
+        expect(attempts).toBe(1);
+        net.dispose();
+    });
+});
+
 describe('NetplayClient：保存した参加情報の期限（2日）', () => {
     const DAY = 24 * 60 * 60 * 1000;
     const saved = globalThis.localStorage;
