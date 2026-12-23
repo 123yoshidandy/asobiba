@@ -1,4 +1,4 @@
-// packages/puzzle-kit 0.9.0 からコピーしたファイル。ここでは直さず、packages/puzzle-kit で直してから同期する
+// packages/puzzle-kit 0.9.1 からコピーしたファイル。ここでは直さず、packages/puzzle-kit で直してから同期する
 /**
  * 1人用の遊び（フリープレイ・今日のパズル・タイムアタック）のロジック。DOM に触れない
  *
@@ -26,8 +26,19 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 // ヒントで示した手が、どこまで盤に入ったか。'done' 入りきった・'open' まだ残っている・'broken' 示した手と食い違う手が入った
 //   before はヒントを出した盤面、target は before に示した手を当てた盤面、state は今の盤面
 //   示した手が変える所だけを見る（ほかのマスに手を入れても 'open' のまま）。並びの長さが変わる所は、まとめて1つの値として比べる
-export function hintProgress(before, target, state) {
+//   sets は、状態の中で「置いた物の一覧」（順番や位置に意味がない並び。辺の番号・長方形）の名前（setKeys）。長さが同じでも、中身の有り無しで比べる
+export function hintProgress(before, target, state, sets = []) {
     if (same(before, target)) return 'broken'; // 盤面を変えない手は、次の操作で消す
+    // 一覧：示した手で増える物がすべてあり、減る物がすべてなければ入りきり。増える長方形に重なる別の長方形を置いたら食い違い
+    const asSet = (a, b, c) => {
+        const [from, to, now] = [a, b, c].map(list => new Set(list.map(item => JSON.stringify(item))));
+        const added = b.filter(item => !from.has(JSON.stringify(item)));
+        const removed = [...from].filter(item => !to.has(item));
+        if (added.every(item => now.has(JSON.stringify(item))) && !removed.some(item => now.has(item))) return 'done';
+        const others = c.filter(item => !from.has(JSON.stringify(item)) && !to.has(JSON.stringify(item)));
+        const overlaps = (x, y) => Array.isArray(x) && x.length === 4 && x[0] <= y[2] && y[0] <= x[2] && x[1] <= y[3] && y[1] <= x[3];
+        return added.some(item => others.some(other => overlaps(other, item))) ? 'broken' : 'open';
+    };
     const walk = (a, b, c) => {
         if (same(a, b)) return 'done';
         const parts = [a, b, c];
@@ -36,7 +47,7 @@ export function hintProgress(before, target, state) {
         if (lists || (keys && same(keys, Object.keys(b)) && same(keys, Object.keys(c)))) {
             let result = 'done';
             for (const key of keys ?? a.keys()) {
-                const part = walk(a[key], b[key], c[key]);
+                const part = sets.includes(key) ? asSet(a[key], b[key], c[key]) : walk(a[key], b[key], c[key]);
                 if (part === 'broken') return 'broken';
                 if (part === 'open') result = 'open';
             }
@@ -47,6 +58,9 @@ export function hintProgress(before, target, state) {
     };
     return walk(before, target, state);
 }
+
+// はじめの状態で空の並びになっている名前が、置いた物の一覧。moves は順番のある手の記録なので入れない
+export const setKeys = (initial) => Object.keys(initial ?? {}).filter(key => key !== 'moves' && Array.isArray(initial[key]) && !initial[key].length);
 
 // 盤面を変える前に呼ぶ：今の盤面を待ったで戻れるようにして、やり直しの分を捨てて、次の盤面にする
 // box は { states, history, future, marks }（1人用の session と、オンラインの画面の play が同じ形で持つ）
