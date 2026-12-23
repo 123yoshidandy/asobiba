@@ -4,7 +4,7 @@
  * なぞっている間は下書きを描くだけで、指を離したときに1回だけ入力（{ type: 'path', pair, cells }）を送る（元に戻すも1回）
  */
 
-import { injectStyle, el, svg, observeSize, cellAt } from '../common/dom.js';
+import { injectStyle, el, svg, observeSize, cellAt, cellsBetween } from '../common/dom.js';
 import { endGrid, isAdjacent, layPath } from './logic.js';
 import * as Motion from '../../motion/motion.js';
 
@@ -33,7 +33,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     const owners = endGrid(puzzle);
     let state = initial;
     let decoration = {};
-    let drag = null; // { pair, cells, fromEnd, moved }
+    let drag = null; // { pair, cells, fromEnd, moved, left, at }（left は指が始めのマスから出たか。at は指の位置）
 
     const root = el('div', { class: 'nlink' });
     const board = svg('svg', { viewBox: `0 0 ${w} ${h}`, role: 'img', 'aria-label': '盤面' });
@@ -90,6 +90,12 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         root.classList.toggle('solved', Boolean(decoration.solved));
     };
 
+    // 指の位置（マスの大きさを1、盤の左上を 0, 0）
+    const toBoard = (event) => {
+        const rect = board.getBoundingClientRect();
+        return [(event.clientX - rect.left) / (rect.width / w), (event.clientY - rect.top) / (rect.height / h)];
+    };
+
     // 押したマスから、どの線をどこから引くかを決める
     const startDrag = (cell) => {
         if (owners[cell] >= 0) return { pair: owners[cell], cells: [cell], fromEnd: true };
@@ -118,7 +124,13 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
                 steps.push(at);
                 if (at === cell) break;
             }
-        } else return false;
+        } else {
+            // 角をかすめて、間のマスへは伸ばせずに斜めのマスへ届いたときは、もう一方の角のマスを通る
+            const corner = [last - (last % w) + (cell % w), cell - (cell % w) + (last % w)]
+                .find(c => isAdjacent(w, last, c) && isAdjacent(w, c, cell) && !cells.includes(c) && owners[c] < 0);
+            if (corner === undefined) return false;
+            steps.push(corner, cell);
+        }
         let changed = false;
         for (const step of steps) {
             if (cells.includes(step)) break;
@@ -138,27 +150,39 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         if (!start) return;
         event.preventDefault();
         board.setPointerCapture?.(event.pointerId);
-        drag = { ...start, moved: false };
+        drag = { ...start, moved: false, left: false, at: toBoard(event) };
         paint();
     });
     board.addEventListener('pointermove', (event) => {
         if (!drag) return;
-        const cell = cellAt(board.getBoundingClientRect(), w, h, event.clientX, event.clientY);
-        if (cell < 0 || cell === drag.cells[drag.cells.length - 1]) return;
-        if (extend(cell)) {
+        // 速くなぞっても途切れないように、まとめて届く途中の位置も使い、前の位置からの間で通ったマスを順にたどる
+        const points = event.getCoalescedEvents?.() ?? [];
+        let changed = false;
+        for (const point of points.length ? points : [event]) {
+            const [x, y] = toBoard(point);
+            for (const [c, r] of cellsBetween(...drag.at, x, y)) {
+                if (c < 0 || r < 0 || c >= w || r >= h) continue;
+                const cell = r * w + c;
+                if (cell !== drag.cells[0]) drag.left = true;
+                if (cell !== drag.cells[drag.cells.length - 1] && extend(cell)) changed = true;
+            }
+            drag.at = [x, y];
+        }
+        if (changed) {
             drag.moved = true;
             paint();
         }
     });
     const finish = (event) => {
         if (!drag) return;
-        const { pair, cells, fromEnd, moved } = drag;
+        const { pair, cells, fromEnd, moved, left } = drag;
         drag = null;
         // 打ち切られた（pointercancel）ときは、下書きを捨てる
         if (event.type === 'pointerup') {
-            // 数字を押して動かさずに離したら、その線を消す
-            if (fromEnd && !moved) onInput({ type: 'clear', pair });
-            else onInput({ type: 'path', pair, cells: cells.slice() });
+            // 数字を押して、指がそのマスから出ないまま離したら、その線を消す。出たのに1マスも伸びなかったときは、何もしない
+            if (fromEnd && !moved) {
+                if (!left) onInput({ type: 'clear', pair });
+            } else onInput({ type: 'path', pair, cells: cells.slice() });
         }
         paint();
     };
