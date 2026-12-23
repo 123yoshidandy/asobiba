@@ -195,8 +195,10 @@ export default class UI {
             this.online.rematch(); // ロビーを出し、ホストの「もう一度」で再戦する
         });
         $('#result-home').addEventListener('click', () => (this.controller?.isOnline ? this.online.leave() : this.showTitle()));
-        $('#round-next').addEventListener('click', () => {
-            $('#round-dialog').close();
+        // 「次へ」でも、Esc や「戻る」でも、窓が閉じたら1回だけ先へ進める
+        $('#round-next').addEventListener('click', () => $('#round-dialog').close());
+        $('#round-dialog').addEventListener('close', () => {
+            if ($('#round-dialog').open || !this.controller || !this.paused) return;
             this.paused = false;
             this.pump();
         });
