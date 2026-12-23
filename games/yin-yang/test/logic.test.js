@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-    generate, countSolutions, solutionOf, judge, geometry, isValidFull, directDeductions, lookaheadDeduction, colorsOf, SPECS, UNK, WHITE, BLACK
+    generate, countSolutions, solutionOf, judge, geometry, isValidFull, directDeductions, lookaheadDeduction, colorsOf, SPECS, UNK, WHITE, BLACK, errorReason
 } from '../public/js/puzzles/yin-yang/logic.js';
 import yinYang from '../public/js/puzzles/yin-yang/index.js';
 import STAGES from '../public/js/puzzles/yin-yang/stages.js';
@@ -188,5 +188,25 @@ describe('インヤンのロジック', () => {
             else expect(errors).toEqual([]);
             expect(solved).toBe(Boolean(example.solved));
         }
+    });
+});
+
+describe('まちがいの一言', () => {
+    const marks = (n, ones = [], twos = []) => Array.from({ length: n }, (_, i) => (ones.includes(i) ? 1 : twos.includes(i) ? 2 : 0));
+
+    it('解けた盤と、解いている途中の盤では、理由が出ない', () => {
+        const puzzle = generate(3, 'easy');
+        let state = yinYang.initialState(puzzle);
+        for (let step = 0; step < 300 && !yinYang.check(puzzle, state).solved; step++) {
+            expect(errorReason(puzzle, state)).toBeNull();
+            state = yinYang.applyInput(puzzle, state, yinYang.hint(puzzle, state).input);
+        }
+        expect(yinYang.check(puzzle, state).solved).toBe(true);
+        expect(errorReason(puzzle, state)).toBeNull();
+    });
+
+    it('破っている決まりを、1つだけ言う', () => {
+        expect(errorReason({ size: 3, grid: Array(9).fill(0) }, { marks: marks(9, [0, 1, 3, 4], []) })).toBe('2×2 が同じ色になっています');
+        expect(errorReason({ size: 3, grid: Array(9).fill(0) }, { marks: marks(9, [0, 8], [1, 4, 7]) })).toBe('白が分かれています');
     });
 });
