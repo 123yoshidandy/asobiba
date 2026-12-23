@@ -8,6 +8,9 @@
 
 import { SIDE_NAME, SIZES, SIZE_NAME, sideOfSeat, normalizeSize, cellOf } from './rules.js';
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
+import Game from './game.js';
+import { createGameView } from './game-view.js';
+import { createReview, replayViews, paintReviewButtons, reviewStepOf, reviewLabel } from './review-kit.js';
 import { normalizeLevel } from './cpu-player.js';
 import { symbolsSvg, pieceSvg } from './art.js';
 import { boardSvg } from './board-svg.js';
@@ -62,6 +65,7 @@ class UI {
         this.hintCmd = null;
         this.view = null;
         this.lastSeq = 0;
+        this.review = createReview({ fields: ['board', 'current', 'lastMove', 'ply', 'winLine', 'need', 'pieces', 'swapped', 'canSwap', 'firstSeat'] });
         this.pending = -1;       // 置きかけの1個目（まだ確定していない）
         this.resultTimer = null;
         this.resultShown = false;
@@ -160,6 +164,7 @@ class UI {
         document.querySelectorAll('dialog[open]').forEach(d => d.close());
         this.controller = controller;
         this.view = null;
+        this.review.reset();
         this.resultShown = false;
         $('#screen-title').hidden = true;
         $('#screen-game').hidden = false;
@@ -177,6 +182,7 @@ class UI {
     }
 
     stopGame() {
+        this.review.reset();
         this.controller?.stop();
         this.controller = null;
         this.hintCmd = null;
@@ -187,6 +193,10 @@ class UI {
     }
 
     bindStatic() {
+        $('#screen-game').addEventListener('click', (event) => {
+            const delta = reviewStepOf(event);
+            if (delta) this.stepReview(delta);
+        });
         const pick = (selector, key, parse = (v) => v) => $(selector).addEventListener('click', (event) => {
             const button = event.target.closest('button[data-value]');
             if (!button) return;
@@ -384,6 +394,7 @@ class UI {
             ${pic('four')}
             <h3>操作</h3>
             <p>空いている交点を押すと、1個目が半透明で置かれます。もう一度同じ場所を押すか、「1個目を取り消す」を押すと、取り消せます。別の交点を押して2個目を置くと、2個がまとめて確定します（最初の黒の1個は、押すとすぐ確定します）。直前の手の石には金の輪が、勝ちの並びには太い金の輪が付きます。上の帯の矢印で1手戻せます（待った。CPU 戦では、あなたの手とそのあとの CPU の手を戻します）。電球は、おすすめの2個を教えます。CPU 戦では、黒と白のどちらを持つかを選べます。</p>
+            <p>終局のあとは、対局者の欄の両側の ‹ ›で、手順を1手ずつ見返せます（オンラインで途中からつないだときは、つないだ所から）。</p>
             <h3 data-tab="目隠し">目隠し</h3>
             <p>タイトル画面か、対局中の目のボタンで選びます。<b>直前だけ見える</b>は、直前の手の石だけが見えます。<b>相手を隠す</b>（CPU 戦だけ）は、自分の石は見えたまま、相手は直前の手だけが見えます。直前の手は2個とも見えます。終わると全部見えます。見え方だけの設定で、CPU は盤面を見て打ちます。オンライン対戦では使えません。</p>
             <h3 data-tab="スワップ">スワップ</h3>
@@ -401,6 +412,7 @@ class UI {
         const view = this.controller.getView();
         const prev = this.view;
         this.view = view;
+        this.review.record(view);
         // 置きかけの石は、自分の番で、まだ2個目が要るあいだだけ（手番が替わった・待ったなどで消す）
         if (this.pending >= 0 && (!this.myTurn() || view.need < 2 || view.board[this.pending] !== 0)) this.pending = -1;
         this.playEvents(view, prev);
@@ -423,6 +435,23 @@ class UI {
                 this.showResult();
             }, RESULT_DELAY_MS);
         }
+        // 終局のあとの見返し
+        const review = this.review.status(view, !this.controller.isOnline);
+        paintReviewButtons($('#screen-game'), review);
+        if (review?.reviewing) $('#status').textContent = reviewLabel(review);
+    }
+
+    // delta 手進む（負なら戻る）。盤などの表示だけを変え、音や演出は出し直さない
+    stepReview(delta) {
+        const controller = this.controller;
+        if (!controller || !this.view?.over) return;
+        this.review.step(delta, controller.isOnline ? null : () => replayViews(Game, controller.game.persist(), game => createGameView(game, null)));
+        // 見返し始めたら、結果の窓はあとから出さない
+        this.resultTimer?.();
+        this.resultTimer = null;
+        this.resultShown = true;
+        this.hintCmd = null;
+        this.render();
     }
 
     // 席の呼び名（CPU 戦は「あなた」「CPU」、2人で遊ぶときは「プレイヤー1」「プレイヤー2」）
@@ -431,6 +460,7 @@ class UI {
     }
 
     renderPlayers(view) {
+        view = this.review.apply(view);   // 見返しの間は、過去の局面
         const firstSeat = view.firstSeat ?? 0;
         // 席の順に並べる
         $('#players').innerHTML = [0, 1].map(seat => {
@@ -444,6 +474,7 @@ class UI {
     }
 
     renderStatus(view) {
+        view = this.review.apply(view);   // 見返しの間は、過去の局面
         let text = '';
         if (view.over) text = '';
         else if (view.myTurn) {
@@ -461,6 +492,7 @@ class UI {
     }
 
     renderBoard(view) {
+        view = this.review.apply(view);   // 見返しの間は、過去の局面
         const mine = this.myTurn();
         const side = this.turnSide(view);
         const blind = this.blindNow(view);
