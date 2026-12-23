@@ -219,7 +219,7 @@ button.ticket.on { opacity: 1; border-color: var(--accent); box-shadow: 0 0 0 2p
 .table-wrap { overflow-y: auto; overscroll-behavior: contain; touch-action: pan-x pan-y; }
 .score-table { width: 100%; border-collapse: collapse; font-size: 14px; }
 .score-table td { padding: 4px; border-bottom: 1px solid var(--panel-line); vertical-align: middle; }
-.score-table .name { font-weight: 800; white-space: nowrap; }
+.score-table .name { font-weight: 800; white-space: nowrap; max-width: min(14em, 34vw); overflow: hidden; text-overflow: ellipsis; }
 .score-table .name .pl-dot { margin-right: 5px; }
 .score-table .total { font-size: 20px; font-weight: 800; text-align: right; }
 .score-table .parts { font-size: 11px; color: var(--muted); }
