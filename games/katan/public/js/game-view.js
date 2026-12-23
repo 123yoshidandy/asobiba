@@ -5,6 +5,7 @@
  */
 
 import { countCards, WIN_POINTS } from './game.js';
+import { GEOMETRY } from './board.js';
 import { suggest, buildGoal } from './cpu-player.js';
 
 const VIEW_LOGS = 60; // ビューに入れる最近のログの数
@@ -106,6 +107,15 @@ export function createGameView(game, viewerId) {
         };
     }
     return view;
+}
+
+// 下書きにした場所が、ほかの人に取られて置けなくなったか（開拓地は隣の角に建てられても置けない）
+export function spotTaken(view, { kind, id, piece }) {
+    const others = (owner) => owner !== null && owner !== undefined && owner !== view.me?.id;
+    if (kind === 'edge') return others(view.roads[id]);
+    if (kind !== 'vertex') return false;
+    const around = piece === 'settlement' ? [id, ...GEOMETRY.vertices[id].neighbors] : [id];
+    return around.some(vertex => others(view.buildings[vertex]?.owner));
 }
 
 // 画面で使いやすいよう、自分・手番の人・自分の番かどうか・自分が操作すべきことを足す

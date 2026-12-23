@@ -142,6 +142,8 @@
                     <!-- サイコロを振る前は「サイコロ」、振ったあとは「手番を終える」を同じ場所に出す -->
                     <button id="act-roll" class="primary">サイコロ</button>
                     <button id="act-end" class="end hidden">手番を終える</button>
+                    <!-- 盤面で場所を押したあとは、同じ場所に「ここに建てる」を出す -->
+                    <button id="act-confirm" class="primary hidden">ここに建てる</button>
                 </div>
                 <ol id="log" class="log"></ol>
             </div>
@@ -317,6 +319,7 @@
                         <li><i data-pic="piece:settlement"></i><strong>開拓地</strong>：<i data-pic="cost:settlement"></i><br>自分の道につながる角。隣の角に建物があると置けない。ほかの人の道が通っている角にも置ける</li>
                         <li><i data-pic="piece:city"></i><strong>都市</strong>：<i data-pic="cost:city"></i><br>自分の開拓地を都市にする</li>
                     </ul>
+                    <p>盤面の場所を押すと薄く置かれます。<strong>「ここに建てる」か、同じ場所をもう一度押す</strong>と決まります。別の場所を押すと置き直せます。</p>
                     <p>1人が置けるのは、<i data-pic="piece:road"></i>道15本・<i data-pic="piece:settlement"></i>開拓地5つ・<i data-pic="piece:city"></i>都市4つまでです。開拓地を都市にすると、その開拓地は手元に戻り、また建てられます。</p>
                 </section>
             </div>
@@ -337,6 +340,7 @@
                 <section>
                     <h3>🦹 7 と盗賊</h3>
                     <p>7 が出たら、手札が8枚以上の人は半分（切り捨て）を捨てます。サイコロを振った人は盗賊を別のタイルに動かし、そのタイルに建物を持つ人から1枚奪います。盗賊のいるタイルからは資源が出ません。</p>
+                    <p>動かす先を押してから、「ここに動かす」か同じタイルをもう一度押すと決まります。</p>
                     <div data-pic="robber"></div>
                 </section>
             </div>
