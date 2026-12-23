@@ -162,3 +162,20 @@ describe('切断中の送信（#255 N-5）', () => {
         expect(sent).toEqual([{ type: 'progress', log: 'abc' }]);
     });
 });
+
+describe('ここで終える', () => {
+    it('遊んでいる間だけ確定を1回送る。前の対戦の確認の窓からは送らない', () => {
+        const sent = [];
+        const session = new SoloRaceSession({ adapter: { logOf: () => 'abc', measure: () => ({ done: false }) }, storageKey: 'test.race', onBegin: () => {}, storage: null });
+        session.controller = { send: (command) => { sent.push(command); return true; } };
+        session.game = {};
+        session.startAt = 0;
+        session.view = { phase: 'playing', seat: 0, players: [{ finishedAt: null }], startAt: 0, endsAt: Infinity, deal: { seed: 1 } };
+        session.giveUp(123);
+        expect(sent).toEqual([]);
+        session.giveUp(0);
+        session.giveUp(0);
+        expect(sent).toEqual([{ type: 'finish', log: 'abc' }]);
+        expect(session.canPlay()).toBe(false);
+    });
+});
