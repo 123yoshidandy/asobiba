@@ -320,6 +320,20 @@ button.primary {
     color: var(--on-felt-muted);
 }
 
+/* 終了の近さ。縦長の画面ではプレイヤーの上 */
+#end-progress {
+    order: -2;
+    flex: none;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--on-felt-muted);
+    white-space: nowrap;
+}
+
+#end-progress.near {
+    color: #ffd36b;
+}
+
 /* プレイヤー一覧（横スクロール） */
 #players-info {
     order: -1;

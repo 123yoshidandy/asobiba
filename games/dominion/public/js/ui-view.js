@@ -44,6 +44,7 @@ class UIView {
 
         this.updateGameStatus(view);
         this.updateSupplyPiles(view);
+        this.updateEndProgress(view);
         this.updatePlayersInfo(view);
         this.updateDock(view);
         this.updatePlayArea(view);
@@ -116,6 +117,15 @@ class UIView {
             case 'setup': return '準備';
             default: return phase;
         }
+    }
+
+    // 終了の条件（属州・植民地が空か、空の山が3つ）への近さ
+    updateEndProgress(view) {
+        const { province, colony } = view.supply;
+        const empty = Object.values(view.supply).filter(count => count <= 0).length;
+        const near = province <= 2 || (colony !== undefined && colony <= 2) || empty >= 2;
+        this.elements.endProgress.classList.toggle('near', near);
+        this.elements.endProgress.textContent = `属州 残り${province}${colony === undefined ? '' : `・植民地 残り${colony}`}・空の山 ${empty}/3`;
     }
 
     // サプライパイルを更新
