@@ -80,6 +80,7 @@
     <!-- ラウンドの結果 -->
     <dialog id="round-result" class="sheet">
         <h2 id="round-title" tabindex="-1" autofocus></h2>
+        <p id="round-reason" class="muted note"></p>
         <table id="round-table" class="score-table"></table>
         <div id="round-seals" class="seal-lines"></div>
         <div class="buttons"><button id="next-round" class="btn primary">次のラウンドへ</button></div>
@@ -89,10 +90,12 @@
     <dialog id="result" class="sheet">
         <h2 id="result-title" tabindex="-1" autofocus></h2>
         <p id="result-round" class="muted note"></p>
+        <p id="result-reason" class="muted note"></p>
         <table id="result-table" class="score-table"></table>
         <div id="result-seals" class="seal-lines"></div>
         <div class="buttons">
             <button id="again" class="btn primary">もう一度</button>
+            <button id="result-look" class="btn secondary">盤を見る</button>
             <button id="result-home" class="btn secondary">ホーム</button>
         </div>
     </dialog>

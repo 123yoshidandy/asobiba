@@ -56,6 +56,15 @@ export const sortHand = (hand) => hand.sort((a, b) => GOODS.indexOf(a) - GOODS.i
 const sum = (list) => list.reduce((s, v) => s + v, 0);
 const isInt = (value, min, max) => Number.isInteger(value) && value >= min && value <= max;
 
+// 記録の文：「ダイヤ・金」「革2枚・ラクダ1頭」（交換は両方とも市場の表の札なので、相手の分も出せる）
+function listCards(cards) {
+    return [...new Set(cards)].map(type => {
+        const n = cards.filter(card => card === type).length;
+        if (type === CAMEL) return `${NAMES[type]}${n}頭`;
+        return n > 1 ? `${NAMES[type]}${n}枚` : NAMES[type];
+    }).join('・');
+}
+
 export default class Game {
     // players: [{ name, isCPU }]（2人）、options: { seed }
     constructor(players, options = {}) {
@@ -171,7 +180,7 @@ export default class Game {
         player.hand.push(...taken);
         sortHand(player.hand);
         this.emit({ type: 'exchange', seat, take: take.map((index, i) => ({ index, card: taken[i] })), give: take.map((index, i) => ({ index, card: given[i] })) });
-        this.log(`${player.name}が${taken.length}枚を交換しました`);
+        this.log(`${player.name}が${listCards(taken)}を取り、${listCards(given)}を返しました`);
         return true;
     }
 
