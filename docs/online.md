@@ -56,11 +56,11 @@ public/js/netplay/   →   netplay-client / lobby   →   server/src/handler.js�
 - `ctx`（操作に渡る道具）には、`game`・`seat`・`message`・`now()`・`random()`・`reject(理由)`・`ignore()`・`reply`・`broadcast` などがある
 - **`reject` は、`game` を変える前に呼ぶ。** 保存はしないが、ビューは変えたあとの状態で作られる
 - 端末から届いた操作は、決まった種類と項目に絞って `applyCommand` に渡す。サーバーだけが記録する操作（代行の `proxy` など）は、端末から送れないようにする
-- 古い操作・届く順のずれた操作は `ctx.ignore()` で黙って捨てる。対戦中だけの操作（既定）は、対戦の外から届いたものを自動で捨てる。`matchId` が付いていて今の対戦と違うものは、`when: 'any'` の操作でも捨てる
+- 古い操作・届く順のずれた操作は `ctx.ignore()` で黙って捨てる。`matchId` が今の対戦と違う操作は（`when: 'any'` の操作でも）自動で捨て、対戦中だけの操作（既定）は対戦の外でも捨てる
 
 ## 部屋とロビー
 
-- 入口とロビーの画面は、全ゲーム共通の `NetplayLobby`（`netplay-lobby.js`）を使い、ゲームごとに作らない（前から単独で公開していた7本の dominion・katan・lucky-numbers・mine-blocks・panel-de-pon・pokemon-card-game・wordle は、独自の画面のまま）。名前・部屋を作る・参加できる部屋の一覧・参加者・CPU の追加と外す・設定・開始・再戦・招待URL・退出の確認・再接続を、`body` の上に重ねて出す
+- 入口とロビーの画面は、全ゲーム共通の `NetplayLobby`（`netplay-lobby.js`）を使い、ゲームごとに作らない（例外は、独自の画面を持つ mine-blocks・panel-de-pon・wordle の3本）。名前・部屋を作る・参加できる部屋の一覧・参加者・CPU の追加と外す・設定・開始・再戦・招待URL・退出の確認・再接続を、`body` の上に重ねて出す
 - 部屋番号は数字4桁で、画面には出さない。部屋はすべて公開で、一覧（待っているロビー・満員でない・人がつながっている部屋）から入る。招待URLの中に部屋番号が入る。待っている部屋がなければ、名前がわかっているときはそのまま部屋を作る
 - 席に座るときの再接続は、保存した token で同じ席に戻る。部屋は最後の操作から2日（`roomTtlSeconds`）で消える
 - ホストは「退出していない最初の人間」。対戦中・対戦後に抜けた人は `left: true` で席を残すので、**参加者は配列の位置ではなく `seat` で引く**
@@ -69,7 +69,7 @@ public/js/netplay/   →   netplay-client / lobby   →   server/src/handler.js�
   - タイトルの「オンラインで遊ぶ」→ `open()`、起動時に `boot()`（招待URLと前回の部屋）、ホーム → `confirmLeave()`、結果の「もう一度」→ `rematch()`
   - 受け取る `controller` は、ローカルと同じ `getView()`・`send()` を持つ。UI が `controller.game` や保存の中身に触っていると、オンラインで壊れる。席はビューから取る
   - オンラインでは、ヒントと待ったを隠し、途中経過の保存をしない。`window.__app.online` を出す（`online-e2e.mjs` が使う）
-- 接続先は `resolveOnlineServerUrl({ game, deployed })`。`?server=` → 手元（`ws://localhost:8787`）→ 配備先の順で選び、`?game=` を付ける。配備先が空で手元でもなければ `null`。ゲームは「オンラインで遊ぶ」を隠し、一覧の「オンライン」の印も付かない
+- 接続先は `resolveOnlineServerUrl({ game, deployed })`。`?server=`（公開したページでは手元のサーバーだけ）→ 手元（`ws://localhost:8787`）→ 配備先の順で選び、`?game=` を付ける。配備先が空で手元でもなければ `null`。ゲームは「オンラインで遊ぶ」を隠し、一覧の「オンライン」の印も付かない
 - 配備先は、サイトの直下の `online-url.js`（`globalThis.DEPLOYED_SERVER_URL`）に1か所だけ書く。ゲームの `online-config.js` は `await createServerUrlGetter(GAME)`（`netplay-lobby.js`）で、`js/netplay/` から3つ上の `online-url.js` を読み込む。GitHub Pages では `/asobiba/online-url.js`。次の決まりを壊さない：
   - ビルドなし・ゲーム1本だけを配る手元（`python3 -m http.server` など）では、`online-url.js` がない。手元（localhost・`file:`）と `?server=` のときは読みにいかず、読めなくても止まらずに「配備先なし」になる
   - service worker は同じサイトの読み込みをすべてキャッシュし（`sw-core.js`）、ページが読んだファイルも先に入れるので、最初に開いたあとは、オフラインでも `online-url.js` は読める。ゲームごとの `PRECACHE` には書かない
@@ -91,7 +91,7 @@ onPlayerGone: cpuTakesOver(), // 切断は戻ってくるかもしれないの�
 
 - `persist` が `isCPU` を保存していること、ルールが `isCPU` を見ていないこと（記録の再現がずれない）を確かめる
 - 代行の操作も記録する（dominion は `proxy` という操作で、記録に残す）。端末から `proxy` を送れないようにする
-- 対戦の抜け方の扱いはゲームごと。負けにするゲームは、確認の文にそう書く
+- 対戦の抜け方の扱いはゲームごと。CPU が引き継がないゲームは、定義に `leaveEffect: 'forfeit'`（抜けた人の負け）か `'stop'`（引き継がずに抜ける）を書く。共通ロビーの確認の文と、切断の通知のボタンがそれに合わせて変わる
 
 ## 隠れた情報をビューに入れない
 
@@ -132,6 +132,6 @@ onPlayerGone: cpuTakesOver(), // 切断は戻ってくるかもしれないの�
 
 - サーバーは1つのスタック `web-games-online`（東京リージョン）。`npm run deploy:server`（`build:server` のあと `sam deploy`）で手元から、または `deploy-server.yml` で main への push から配備する（OIDC でロールを借りるので、鍵は置かない）
 - `samconfig.toml` の `s3_prefix` は `web-games-online`。デプロイ用のロールはこの下しか読めない
-- 配備したら、出力の `WebSocketUrl` を `online-url.js` に書く（`node scripts/set-online-url.mjs <wss://...>`）。ゲームのファイルは書き換えない
+- 配備したら、出力の `WebSocketUrl` を `online-url.js` に書く（`node scripts/set-online-url.mjs <wss://...>`）。ゲームのファイルは書き換えない。記録の API の URL（`StatsApiUrl`）は `--stats <https://...>` で同じファイルに書く
 - 受け付けの上限は、`samconfig.toml` の `ThrottlingRateLimit`・`ThrottlingBurstLimit`（全ゲームの合計）と、1接続あたりの定義の `messagesPerSecond`
 - 配備した直後の十数秒は、WebSocket が 403 になることがある

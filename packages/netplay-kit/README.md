@@ -56,6 +56,7 @@ export default {
     maxNameLength: 12,
     roomTtlSeconds: 172800,   // 部屋は最後の操作からこの秒数で消える（既定 2日）
     maxCpuSteps: 1000,        // CPU が止まらなくなったときの安全装置
+    leaveEffect: 'cpu',       // 対戦中に抜けた席の扱い（画面の確認・通知の文に使う）：'cpu'（CPU が引き継ぐ）/ 'forfeit'（抜けた人の負け）/ 'stop'（引き継がずに抜ける）。省略すると onPlayerGone があれば 'cpu'、なければ 'stop'
     disconnectGraceMs: 30000, // 対戦中に切断した席を、残った人が CPU に替えられるようになるまでの時間（ミリ秒。Infinity で替えられなくする。「切断した席」の節を参照）
     maxSpectators: 0,         // 観戦者の上限（つながっている人の数。既定 0 で観戦なし）。「観戦」の節を参照
     maxMessageLength: 8192,   // 端末から受け付けるメッセージの大きさの上限（JSON の文字数）
@@ -225,6 +226,7 @@ export default {
 | `ping` `{ clientTime, version? }` | 接続の生存確認（期限のあるゲームでは、期限も確かめる）。`version`（端末が最後に受け取った部屋の版）より部屋が新しければ、今の `lobby` と `state` を送り直す |
 | `start` / `ready` `{ ready }` / `backToLobby` | 開始・再戦の準備・ロビーに戻る |
 | `setSettings` `{ settings }` / `addCpu` / `removeCpu` `{ seat }` | ロビーの操作（ホストだけ） |
+| `setGame` `{ game }` | 部屋のゲームを変える（ホストだけ。ロビー・対戦後） |
 | `stamp` `{ stamp }` | スタンプを全員（観戦者も）に送る（保存しない） |
 | `takeoverSeat` `{ seat }` | 切断したまま戻らない席を CPU に替える（1.23.0。部屋にいる参加者なら誰でも。「切断した席」の節） |
 | それ以外 | ゲームの定義の `actions`（対戦中の操作には `matchId` を付ける） |
@@ -234,10 +236,10 @@ export default {
 | type | 内容 |
 | --- | --- |
 | `joined` | `{ roomCode, seat, token, playerId, spectator? }` 部屋に入った（再接続の情報として保存する）。観戦者は `seat: null`・`spectator: true` |
-| `lobby` | `{ roomCode, status, public, matchId, hostSeat, rematch, minHumans, settings, players, spectators, seat, spectator?, disconnectGraceMs, takeoverable }` 部屋の状態。対戦中も、参加者・観戦者が変わるたびに届く。`seat` は受け取る人の今の席（観戦者は `null` で、`spectator: true`） |
+| `lobby` | `{ roomCode, game, status, public, matchId, hostSeat, rematch, minHumans, settings, players, spectators, seat, spectator?, disconnectGraceMs, takeoverable, leaveEffect }` 部屋の状態。対戦中も、参加者・観戦者が変わるたびに届く。`seat` は受け取る人の今の席（観戦者は `null` で、`spectator: true`） |
 | `state` | `{ matchId, since, history?, view, cpu? }` 自分のビュー（観戦者には `spectatorView` のビュー）。`since` はビューを作った mark（なければ null）。`history` は、ビューの `logs`・`events` のうち定義が since で切っている（新しい分だけを運ぶ）配列の名前（1.11.0） |
 | `rooms` | `{ spectate, rooms: [{ roomCode, hostName, players, maxPlayers, settings, createdAt, spectators?, maxSpectators? }] }` 入れる公開の部屋の一覧（`listRooms` の返事）。観戦の一覧には `spectators`・`maxSpectators` が付く |
-| `error` | `{ message, code }`（`room_not_found`・`not_member`・`room_full`・`already_started`・`not_host`・`not_enough_players`・`need_humans`・`cannot_start`・`rejected`・`busy`・`invalid`・`spectator`・`spectate_unavailable`・`spectators_full`・`takeover_invalid`・`takeover_connected`・`takeover_too_early`・`takeover_done`・`already_in_room`） |
+| `error` | `{ message, code }`（`room_not_found`・`not_member`・`room_full`・`already_started`・`not_host`・`not_enough_players`・`need_humans`・`cannot_start`・`rejected`・`busy`・`invalid`・`spectator`・`spectate_unavailable`・`spectators_full`・`takeover_invalid`・`takeover_connected`・`takeover_too_early`・`takeover_done`・`already_in_room`・`seat_taken`・`create_limit`・`unknown_game`・`player_count_mismatch`・`internal`） |
 | `left` / `pong` `{ clientTime }` / `stamp` `{ seat, stamp, spectator? }` | 退出した / ping の返事 / スタンプ（観戦者からは `seat: null` と `spectator: { id, name }`） |
 | それ以外 | ゲーム独自のメッセージ（`ctx.reply` などで送ったもの） |
 
@@ -265,6 +267,8 @@ export default {
 - サーバー：切断した席に `disconnectedAt`（サーバーの時刻）を残す。戻る（token で join）・抜ける・替わると消す。定義の `disconnectGraceMs`（既定 30 秒。`Infinity` で替えられなくする）がたった席が「替えられる席」になる
 - `lobby` に、`disconnectGraceMs`（替えられないゲームは null）と `takeoverable`（今替えられる席の配列。送った時点の値）を足した。`lobby.players[]` の切断中の人には `disconnectedAt` が付く。端末は `disconnectedAt + disconnectGraceMs` と時計のずれ（`net.serverNow()`）から、替えられる時刻を自分で求める（猶予の終わりに lobby は送られない）
 - 操作：`takeoverSeat` `{ seat }`（NetplayClient は `net.takeoverSeat(seat)`）。部屋の参加者なら誰でも送れる（観戦者は `spectator`）。サーバーはその席を「抜けた」（`left: true`）にして、`onPlayerGone(ctx, { seat, reason: 'left', takeover: true })` を呼ぶ。ゲームの定義は変えなくてよい（今の引き継ぎがそのまま働く）。猶予の前・つながっている席・すでに替わった席・CPU・範囲外・対戦中でない部屋は、`takeover_too_early`・`takeover_connected`・`takeover_done`・`takeover_invalid` で断る。替わった人は、戻れない（退出と同じ）
+- ロビーで切れていた席の猶予は、対戦を始めた時刻から数える（始まった直後には替えられない）
+- 画面の文は、`lobby.leaveEffect` で変わる（ボタンは「CPUに替える」「相手を負けにする」「対戦から外す」。退出の確認の文も同じ）
 - 画面：NetplayLobby が、対戦中に切断した席が猶予を過ぎたら、小さな通知「〇〇さんの接続が切れています［CPUに替える］［待つ］」を出す（`.netplay-takeover`。ゲームの HTML は要らない）。［待つ］で閉じたら、その席がまた切れるまで出さない。観戦者・自分が切れているとき・オンラインでない対戦（NetplayLobby が動かない）では出ない
 
 ### CPU の引き継ぎ（cpuTakesOver）
@@ -299,7 +303,7 @@ import NetplayClient from './netplay/netplay-client.mjs';
 // 普通の <script>（mine-blocks）: <script src="js/netplay/netplay-client.js"></script> のあと window.NetplayClient
 
 const net = new NetplayClient({
-    serverUrl: NetplayClient.resolveServerUrl({ deployed: 'wss://...' }), // localhost では ws://localhost:8787、?server= で変えられる
+    serverUrl: NetplayClient.resolveServerUrl({ deployed: 'wss://...' }), // localhost では ws://localhost:8787、?server= で変えられる（公開したページでは手元のサーバーだけ）
     storageKey: 'mineBlocks.online',  // 参加情報を保存するキー（ゲームごとに変える）
     cpuStepDelayMs: 450               // CPU の手（cpu: true）を間を置いて届ける（省略するとすぐ届ける）
     // 手ごとに変えるなら関数を渡す: (next, previous) => ms。next はこれから見せる state、previous は直前に見せた state（なければ null）
@@ -321,6 +325,7 @@ net.start(); net.ready(); net.backToLobby(); net.setSettings({ winsNeeded: 2 });
 net.serverNow();                     // サーバーの今の時刻（toLocalTime(serverTime) で端末の時刻に直す）
 NetplayClient.isRoomCode(code);     // 入力された部屋番号の形を確かめる（桁数は NetplayClient.ROOM_CODE_LENGTH）
 net.inviteUrl(); net.setRoomUrl(code); NetplayClient.roomCodeFromUrl();  // 招待URLには ?server= を残す（keepParams で変えられる）
+// ?server=・?stats= は、公開したページでは手元（localhost・127.0.0.1）のサーバーだけを受け付ける（NetplayClient.overrideParam）
 NetplayClient.inviteRoomCode();      // 招待URLの部屋番号（数字4桁のときだけ。なければ null）
 await net.enterRoom(code, name);     // joinRoom と同じだが、参加できたら resolve、断られたら reject（error.code）
 await net.joinFromInvite(name);      // 招待URLの部屋に enterRoom で入る（招待URLでなければ null）
@@ -330,7 +335,7 @@ await net.joinFromInvite(name);      // 招待URLの部屋に enterRoom で入�
 - 時計のずれは、ping の往復時間の半分を引いて、一番速かったときの値で直す
 - 部屋にいて `lobby`・`state` が `syncIdleMs`（既定10秒、0 で止める）届かなければ、版を添えた ping で取りこぼしを確かめる。ゲームの側は、送り直された `lobby`・`state` をふだんどおり描けばよい
 - 保存した部屋に戻れなかったら（部屋が消えた・退出済み）、保存した参加情報を消す
-- 画面の描画は持たない。dominion の OnlineGameController のような「ローカル対戦と同じ形」の包みは、各ゲームの側で NetplayClient を使って作る
+- 画面の描画は持たない。画面と「ローカル対戦と同じ形」の包み（`OnlineGameController`）は `netplay-lobby.js` にある（「入口とロビーの画面」の節）
 - `createRoom`・`joinRoom`・`resume` は送るだけで、つながらなければ例外を投げる。結果は `joined`・`lobby`・`error` のイベントで届く
 - `enterRoom` の reject の `error.code` は、サーバーのコード（`room_not_found`・`room_full`・`already_started` など。`error.fromServer` が true）か、`not_connected`（つながらない）・`disconnected`（返事の前に切れた）・`timeout`（10秒返事がない）。`error` のイベントもこれまでどおり届くので、知らせを二重に出さないようにする
 - `listRooms()` は、一覧が届いたら部屋の配列で resolve する。reject の `error.code` は `not_connected`・`disconnected`・`timeout`（10秒返事がない）
@@ -364,26 +369,18 @@ web-games では、全ゲームを1つの WebSocket の API・Lambda・テーブ
 
 - 保存先の `keyPrefix`：`createHandler(定義, { keyPrefix: '<名前>' })` で、部屋のキーが `ROOM#<名前>#部屋番号` になる（部屋番号がゲームどうしで重なっても、ほかのゲームの部屋には入れない）。公開の部屋の一覧も、そのゲームの部屋だけ。渡さなければ今までどおり
 - `createRouter({ loadGame })`（`router.js`）：`$connect` で `?game=` を確かめ（`game-name.js` の形で、`loadGame(name)` が定義を返すときだけ。ほかは 400）、`GAME#接続ID` に記録する。以降のメッセージと切断は、全ゲーム共通の handler（`createUnifiedHandler`）に、ゲームの名前と一緒に渡す。`loadGame` は、そのゲームの定義（か、定義を default で export するモジュール）を返す関数で、使うゲームだけを読み込む。直下の `server/src/handler.js` は `` loadGame: (name) => import(`../../games/${name}/server/src/game-definition.js`) `` と書いていて、esbuild がこの形の `import()` を、ゲームごとの chunk にまとめる（`scripts/build-server.mjs`）
-- `startMultiDevServer({ load })`（`dev-server.js`）：手元のテスト用サーバーを1つのポートで全ゲーム分動かす。`load(name)` はゲームの定義（かそのモジュール）を返す。保存先は1つの MemoryStore を共有し、ゲームごとに `keyPrefix` を付ける（AWS と同じ形）。知らないゲームの接続は 4004 で閉じる。web-games の `npm run dev:online` がこれを使う
+- `startMultiDevServer({ load })`（`dev-server.js`）：手元のテスト用サーバーを1つのポートで全ゲーム分動かす。`load(name)` はゲームの定義（かそのモジュール）を返す。保存先は1つの MemoryStore を共有し、AWS のまとめた入口と同じく `keyPrefix` は付けない（部屋番号は全ゲームで共通で、部屋の `gameName` が正）。知らないゲームの接続は 4004 で閉じる。web-games の `npm run dev:online` がこれを使う
 - MemoryStore も `new MemoryStore({ keyPrefix, from })` で同じ形を試せる（`from` に渡した MemoryStore と保存場所を共有する）
 
 ## 利用者ごとの記録（1.13.0）
 
 ログインは名前だけ（ロビーと同じ `netplay.name`）。ゲームごとに回数・勝ち・負け・引き分けと、オンラインの相手ごとの勝ち負けを残す。
 
-- サーバー：`RoomService` の `onMatchEnd` が、対戦の終わりを保存できたときに対戦ごとに1回だけ呼ばれる。`createHandler` は、環境変数 `STATS_TABLE_NAME` と `keyPrefix` があれば `stats.js` の `createMatchRecorder` をつなぎ、人の席の結果を `DynamoStatsStore` に書く（同じ対戦は二重に数えない）
+- サーバー：`RoomService` の `onMatchEnd` が、対戦の終わりを保存できたときに対戦ごとに1回だけ呼ばれる。まとめた入口（`createUnifiedHandler`）は環境変数 `STATS_TABLE_NAME` があれば、1ゲームの `createHandler` は `STATS_TABLE_NAME` と `keyPrefix` があれば、`stats.js` の `createMatchRecorder` をつなぎ、人の席の結果を `DynamoStatsStore` に書く（同じ対戦は二重に数えない。数えた印は、`RESULT_TABLE_NAME` があればそのテーブル、なければ記録のテーブル）
 - 結果は定義の `result` があればそれ、なければ `stats.js` の `resultOf` が決まった形の項目から取り出す。取れなければ回数だけを数える
 - 記録はオンライン（`on|<ゲーム>|…`）とオフライン（`off|<ゲーム>|…`）を分けて数える。`GET /stats` は `games.<ゲーム>` に `online`・`offline`・`legacy`（分ける前の記録。なければ null）・合計・`vs`（人の相手だけ。CPU の相手ごとは残さない）を返す（形は docs/user-stats.md）。1.18.0 はサーバーだけの変更で、ゲームへの同期は要らない
-- 1.19.0：ゲームごとに最後に遊んだ時刻 `t|<ゲーム>`（結果を受け付けたときのサーバーの時計、ミリ秒）を残し、`GET /stats` の `games.<ゲーム>.lastPlayedAt` で返す（それより前の記録だけなら null）。入口のページの「最近遊んだゲーム」が使う。サーバーだけの変更で、ゲームへの同期は要らない
-- 1.20.0：遊んだ履歴（`play-history.js`）。受け付けた結果1つにつき、人ごとに1件を別のテーブル（`pk` = `USER#<名前>`、`sk` = `<13桁の時刻>#<ゲーム>#<記録の id から作った短い id>`）に残す。`DynamoStatsStore(table, client, { historyTableName })`（`handler.js`・`server/src` は環境変数 `HISTORY_TABLE_NAME`）が、数を足せたとき（＝初めての記録だけ）に Put する。トランザクションには入れないので、履歴が書けなくても数は失わない（ログに `history_failed`）。`createStatsHandler` は保存先が `history`・`historySummary` を持てば `GET /history?name=&from=&to=&cursor=&limit=`（新しい順、続きは `cursor`）と `GET /history/summary?name=&by=month|day&from=&to=`（日本時間の月・日ごと、ゲームごとの回数。サーバーで数える）を受ける。`MemoryStatsStore` も持つ。`POST /results` の本文の `players`・`cpus` は任意。サーバーだけの変更で、ゲームへの同期は要らない
-- 1.21.0：`netplay-lobby.js` に `loadDeployedServerUrl`・`createServerUrlGetter(game)` を足した。配備先の URL を、各ゲームの `online-config.js` に書かず、サイトの直下の `online-url.js`（`globalThis.DEPLOYED_SERVER_URL`）から、`js/netplay/` の3つ上として読む。手元（localhost・`file:`）と `?server=` のときは読まず、なくても止まらない。ゲームへの同期が要る
-- 1.22.0：ロビー（`netplay-lobby.js`）の並びを入れ替えた。「CPUを追加」は参加者の一覧の直下（全幅の1行）、「ゲーム開始」は設定の下に1つだけ、「別のゲームで遊ぶ」は開始の下（部屋を出るの上）。CPU を足す対象（一覧）の隣、よく使う操作ほど上、というふうに寄せた。DOM の `data-act`・`data-ref` は変えず、`data-ref="cpu-row"` を足しただけ。ゲームへの同期が要る
-- 1.23.0：切断したまま戻らない席を、残った人が CPU に替えられるようにした（「切断した席」の節）。サーバー：`takeoverSeat`・席の `disconnectedAt`・定義の `disconnectGraceMs`、`lobby` に `disconnectGraceMs`・`takeoverable`・`players[].disconnectedAt`（足しただけで、既存の項目は変えない）。画面：NetplayLobby の通知、`net.takeoverSeat(seat)`、接続が切れているときの `net.leave()` は、つなぎ直して token で参加し直してから退出を送る（届くまで参加情報を消さない。3回続けて失敗したら、これまでどおり消して閉じる）。ゲームの定義の変更は要らない。ゲームへの同期が要る
-- 1.23.0（続き）：`server/cpu-takes-over.js` の `cpuTakesOver({ isOver, cpuLevel })` を足した（抜けた席を CPU が引き継ぐ `onPlayerGone` を作る。サーバー側のみ。ゲームへの同期は要らない）
-- 1.23.0（続き）：`server/http-utils.js`（readBody・makeReply・corsHeaders・ipKeyOf・sha256）と `server/rate-limit.js`（claimRateInput・claimRateInMemory）を足した。stats-handler と、server/src の feedback・dex（とその保存先）が、本文の読み取り・返事・回数の上限・IP の印を共有する（サーバー側のみ。挙動は変えない。ゲームへの同期は要らない）
-- 1.23.0（続き）：取りこぼしの修正（通信の形は変えない）。サーバー：すでに部屋にいる接続が `create`・別の部屋への `join` を送ると、先に前の部屋を出る（同じ部屋へ token なしで `join` すると `already_in_room`）／切断の片付けが保存のぶつかりで終わらなかったときは `disconnect_conflict` のログを残す／送信が 410 で失敗した接続は、その操作のあとで切断と同じ片付けをする。画面：`NetplayClient.dispose()`（つなぎ直し・タイマー・`visibilitychange` を止める。参加情報は残す）を `NetplayLobby.close()` が呼ぶ／つなぎ直しの間隔は失敗のたびに倍（最大30秒）。tools/chrome.mjs：DevTools の要求に30秒の上限、ソケットが閉じたら待っている要求を reject。ゲームへの同期が要る
 - HTTP API：`stats-handler.js`（`GET /stats?name=`・`POST /results`）。`startMultiDevServer` は同じポートの HTTP で、メモリの保存先で受け持つ
-- 画面：`client/user-stats.js`（ログイン・ローカル対戦の結果の待ち行列と送り直し・記録の読み込み）。デプロイしたら `DEPLOYED_STATS_URL` に API の URL を書いて同期する
+- 画面：`client/user-stats.js`（ログイン・ローカル対戦の結果の待ち行列と送り直し・記録の読み込み）。デプロイ先は、サイトの直下の `online-url.js` の `DEPLOYED_STATS_URL`（`node scripts/set-online-url.mjs --stats <URL>`。同期は要らない）
 
 ### 全ゲームの待っている部屋（1.14.0）
 
@@ -395,7 +392,7 @@ web-games では、全ゲームを1つの WebSocket の API・Lambda・テーブ
 
 - 入口のページのお気に入りのゲームを、利用者の項目（`USER#<名前>`）の `favorites`（ゲームの名前の一覧）に置く。記録の数とは別で、`statsFromItem` は読まない
 - `createStatsHandler` は、保存先が `getFavorites`・`setFavorites` を持てば `GET /favorites?name=`（`{ name, games }`）と `PUT /favorites`（本文 `{ name, games }`。丸ごと置き換え、揃えた一覧を返す）を受ける。一覧は `normalizeFavorites` で揃え（重なりを除いて名前の順、300 まで）、形が違えば 400
-- 1.27.0：書き込む API の上限と名前の変更は、上の履歴の 1.27.0 を参照（`POST /rename`、`limits`、`claimRate`・`renameUser`）
+- 書き込む API の上限と名前の変更は、末尾の「変更の履歴」の 1.27.0 を参照（`POST /rename`、`limits`、`claimRate`・`renameUser`）
 - `DynamoStatsStore`・`MemoryStatsStore` が持つ。画面の部品（`user-stats.js`）は変えていないので、ゲームへの同期は要らない（入口のページは web-games の `scripts/portal/favorites.js`）
 
 ### 部屋がなければすぐ作る（1.16.0）
@@ -407,11 +404,11 @@ web-games では、全ゲームを1つの WebSocket の API・Lambda・テーブ
 
 どのゲームでも同じ入口（名前・部屋を作る・参加できる部屋の一覧）とロビー（参加者・CPU の追加と外す・設定・開始・招待URL・退出）を、`body` の下に重ねて出す。ゲームの画面の作りに依らない（CSS は `.netplay-lobby` の下だけ。色は `--np-bg`・`--np-fg`・`--np-accent` などで変えられる）。使い方はファイルの先頭のコメント。
 
-- `resolveOnlineServerUrl({ game, deployed })`：`?server=`、手元（localhost）なら `ws://localhost:8787`、なければ `deployed`。どれにも `?game=<game>` を付ける。`deployed` が空で手元でもなければ `null`（ゲームの側は「オンラインで遊ぶ」を隠す）
+- `resolveOnlineServerUrl({ game, deployed })`：`?server=`（公開したページでは手元のサーバーだけ）、手元（localhost）なら `ws://localhost:8787`、なければ `deployed`。どれにも `?game=<game>` を付ける。`deployed` が空で手元でもなければ `null`（ゲームの側は「オンラインで遊ぶ」を隠す）
 - `NetplayLobby`：`open()`・`boot()`（招待URLか前回の部屋に入る）・`rematch()`（結果の「もう一度」）・`confirmLeave()`（対戦中の「ホーム」）・`leave()`。対戦が始まると `onStart(controller)`、ビューが届くと `onUpdate()`、操作を断られると `onError(message)`、部屋を出ると `onExit()`。操作を送った時点で `onPending(controller)`（1.25.0。返事が届くまで `controller.awaitingResponse` が true。「送信中…」を出したいゲーム用）
 - ロビーの設定（`settings`）：`{ key, label, options: [{ value, label }] }` は1つを選ぶボタン列。`type: 'multi'`（1.26.0）は複数を選ぶ欄で、値は選んだ `value` の配列（定義の `settings.validate` が受ける形）。閉じているときは要約（全部なら「すべて（N件）」。`summary(values)` で差し替え）と［変更］、押すと一覧が開く。`options` に `note`（説明の1行）・`tag`（右に出す印）、`presets: [{ label, values: 'all' | [value] }]`（一度に変えるボタン）、`min`（既定1。これ未満には減らさない）を付けられる。入口の部屋の一覧にも要約が出る
 - `OnlineGameController`：`getView()`・`send(command)`（返事を待つ間は false）・`isOnline: true`。`hint`・`undo`・`pause`・`resume`・`stop` は何もしない
-- 記録をためる（1.11.0）：state の `history` に挙がった `logs`・`events` を、対戦の初めからためてから `getView()` で返す（ローカル対戦の getView() と同じく、記録の一覧は全部そろう）。`seq`・`n` の番号を持つ項目は番号で、番号のない項目は `since` の位置で重ねる。対戦（`matchId`）が変わったら捨てる。再接続のあとは、定義の `joinMark` より前の記録は戻らない。ゲームの側でためる処理（brass-birmingham・concordia・coup）は、そのままでも二重にはならない（番号や件数で重ねているため）。`createViewHistory()` を単独でも使える
+- 記録をためる（1.11.0）：state の `history` に挙がった `logs`・`events` を、対戦の初めからためてから `getView()` で返す（ローカル対戦の getView() と同じく、記録の一覧は全部そろう）。`seq`・`n` の番号を持つ項目は番号で、番号のない項目は `since` の位置で重ねる（間の版が届いていなければ空けておき、順が入れ替わって後から届いた古い版の分で埋める。`staleState`）。対戦（`matchId`）が変わったら捨てる。再接続のあとは、定義の `joinMark` より前の記録は戻らない。ゲームの側でためる処理（brass-birmingham・concordia・coup）は、そのままでも二重にはならない（番号や件数で重ねているため）。`createViewHistory()` を単独でも使える
 - RoomService は、配列を since で切っているかを、定義ごとに最初の1回だけ since なしのビューと比べて決める（`historyOf`）
 - 名前は `localStorage` の `netplay.name` に、全ゲームで共有して覚える
 - 部屋はすべて公開で、部屋番号は画面のどこにも出さない（1.12.0）
@@ -604,12 +601,25 @@ expect(server.store.writes).toBe(...);              // 保存・読み込みの�
 `tools/chrome.mjs` の `launchChrome()` で Chrome を起動し、`openPage(url)` で開いたページに `eval`・`waitFor`・`goto`・`shot` を使う。使い方は `examples/e2e.mjs` を参照。音は既定で消す（`--mute-audio`。headless でも鳴るため）。音を確かめたいときは `launchChrome({ mute: false })` にする。
 
 `chrome.close()` は Chrome の終了を待ち（5秒で止まらなければ SIGKILL。`launchChrome({ killTimeout })` で変えられる）、一時的なユーザーデータのディレクトリを消す。`finally` で必ず呼ぶ。close を呼ばずに node が終わったとき（`process.exit`・未処理の例外）も、起動した Chrome を止める。ただし Ctrl+C などのシグナルで止めたときは残ることがあるので、`pgrep -fl 'remote-debugging-port=<番号>'` で確かめる。`port`（既定 9333）がすでに使われていると、残った Chrome につながらないよう、エラーにする。同時に動かす試験では、別々の `port` を渡す。
+
+## 変更の履歴
+
+- 1.19.0：ゲームごとに最後に遊んだ時刻 `t|<ゲーム>`（結果を受け付けたときのサーバーの時計、ミリ秒）を残し、`GET /stats` の `games.<ゲーム>.lastPlayedAt` で返す（それより前の記録だけなら null）。入口のページの「最近遊んだゲーム」が使う。サーバーだけの変更で、ゲームへの同期は要らない
+- 1.20.0：遊んだ履歴（`play-history.js`）。受け付けた結果1つにつき、人ごとに1件を別のテーブル（`pk` = `USER#<名前>`、`sk` = `<13桁の時刻>#<ゲーム>#<記録の id から作った短い id>`）に残す。`DynamoStatsStore(table, client, { historyTableName })`（`handler.js`・`server/src` は環境変数 `HISTORY_TABLE_NAME`）が、数を足せたとき（＝初めての記録だけ）に Put する。トランザクションには入れないので、履歴が書けなくても数は失わない（ログに `history_failed`）。`createStatsHandler` は保存先が `history`・`historySummary` を持てば `GET /history?name=&from=&to=&cursor=&limit=`（新しい順、続きは `cursor`）と `GET /history/summary?name=&by=month|day&from=&to=`（日本時間の月・日ごと、ゲームごとの回数。サーバーで数える）を受ける。`MemoryStatsStore` も持つ。`POST /results` の本文の `players`・`cpus` は任意。サーバーだけの変更で、ゲームへの同期は要らない
+- 1.21.0：`netplay-lobby.js` に `loadDeployedServerUrl`・`createServerUrlGetter(game)` を足した。配備先の URL を、各ゲームの `online-config.js` に書かず、サイトの直下の `online-url.js`（`globalThis.DEPLOYED_SERVER_URL`）から、`js/netplay/` の3つ上として読む。手元（localhost・`file:`）と `?server=` のときは読まず、なくても止まらない。ゲームへの同期が要る
+- 1.22.0：ロビー（`netplay-lobby.js`）の並びを入れ替えた。「CPUを追加」は参加者の一覧の直下（全幅の1行）、「ゲーム開始」は設定の下に1つだけ、「別のゲームで遊ぶ」は開始の下（部屋を出るの上）。CPU を足す対象（一覧）の隣、よく使う操作ほど上、というふうに寄せた。DOM の `data-act`・`data-ref` は変えず、`data-ref="cpu-row"` を足しただけ。ゲームへの同期が要る
+- 1.23.0：切断したまま戻らない席を、残った人が CPU に替えられるようにした（「切断した席」の節）。サーバー：`takeoverSeat`・席の `disconnectedAt`・定義の `disconnectGraceMs`、`lobby` に `disconnectGraceMs`・`takeoverable`・`players[].disconnectedAt`（足しただけで、既存の項目は変えない）。画面：NetplayLobby の通知、`net.takeoverSeat(seat)`、接続が切れているときの `net.leave()` は、つなぎ直して token で参加し直してから退出を送る（届くまで参加情報を消さない。3回続けて失敗したら、これまでどおり消して閉じる）。ゲームの定義の変更は要らない。ゲームへの同期が要る
+- 1.23.0（続き）：`server/cpu-takes-over.js` の `cpuTakesOver({ isOver, cpuLevel })` を足した（抜けた席を CPU が引き継ぐ `onPlayerGone` を作る。サーバー側のみ。ゲームへの同期は要らない）
+- 1.23.0（続き）：`server/http-utils.js`（readBody・makeReply・corsHeaders・ipKeyOf・sha256）と `server/rate-limit.js`（claimRateInput・claimRateInMemory）を足した。stats-handler と、server/src の feedback・dex（とその保存先）が、本文の読み取り・返事・回数の上限・IP の印を共有する（サーバー側のみ。挙動は変えない。ゲームへの同期は要らない）
+- 1.23.0（続き）：取りこぼしの修正（通信の形は変えない）。サーバー：すでに部屋にいる接続が `create`・別の部屋への `join` を送ると、先に前の部屋を出る（同じ部屋へ token なしで `join` すると `already_in_room`）／切断の片付けが保存のぶつかりで終わらなかったときは `disconnect_conflict` のログを残す／送信が 410 で失敗した接続は、その操作のあとで切断と同じ片付けをする。画面：`NetplayClient.dispose()`（つなぎ直し・タイマー・`visibilitychange` を止める。参加情報は残す）を `NetplayLobby.close()` が呼ぶ／つなぎ直しの間隔は失敗のたびに倍（最大30秒）。tools/chrome.mjs：DevTools の要求に30秒の上限、ソケットが閉じたら待っている要求を reject。ゲームへの同期が要る
 - 1.23.0（続き）：対戦の途中で抜けた席（`players[].left`。切断から CPU に替えた席を含む）は、対戦の記録（回数・勝ち負け・順位・相手ごとの記録）を付けず、残った人の相手ごとの記録にも入れない（サーバーの `matchRecord` のみ。通信の形・画面は変えない。ゲームへの同期は要らない）
+- 1.23.1：画面：「手元のページか」の判定を `NetplayClient.isLocalPage()` の1か所にまとめた。ゲームへの同期が要る
+- 1.23.2：画面：保存した参加情報（localStorage。ゲームごと・共有とも）に保存した時刻 `savedAt` を付け、2日（サーバーの部屋の期限と同じ）を過ぎたものは読まずに消す（番号が使い回された他人の部屋に、古い参加情報で入らないため。時刻のない古い保存はそのまま使う）。部屋にいる間は、1時間ごとに時刻を新しくする。サーバー：知らない名前・読み込めなかった名前のゲームの定義を、キャッシュに覚えない。画面：記録の送信（`flushResults`）は、送り先の URL が違うときの 403・404 を、形が違うという断りとみなさず、待ち行列に残す（400・422 などは今までどおり消す）。README：`carryOver` は席の番号でなく参加者の id で持つよう明記。ゲームへの同期が要る
+- 1.23.3：サーバー：送るメッセージが 100KB を超えるとき（`type: 'state'` の `view.events` が大きいとき）、`message-size.js` の `fitMessage` が出来事の古い側を捨てて収める（API Gateway の WebSocket は1メッセージ 128KB まで。トランプ系のゲームは出来事ごとに全体の状態を付けるので、対戦が進むと超えて届かなかった）。縮めたら `send_shrunk`、413 で断られて1件に縮めて送り直すときは `send_too_large` を1行ログに残す。手元のサーバー・`createTestServer` も同じ縮め方をする。同期するファイルに `message-size.js` を追加。ゲームへの同期が要る（`RoomService.send` が失敗を捨てる点は別の担当が直す）
+- 1.23.3：サーバー：誰もいなくなった部屋の期限を短くした（人間の席がすべて退出済みでつながっている観戦者もない部屋は1分、ロビーで全員が切断しているだけの部屋は10分。対戦中・対戦後の切断は今までどおり `roomTtlSeconds`）／1つの接続が部屋を作れるのは1分に5回まで（超えると `create_limit`）。切断中に CPU に替えられた席の token だけで `join` すると、`not_member` でなく `seat_taken` を返す（足しただけ）。画面：`seat_taken` を受けたら参加情報を消し、つなぎ直さずに `seatTaken` を発火して接続を閉じる。NetplayLobby はエラーを出したあと `onExit` へ戻る。ゲームへの同期が要る
+- 1.23.4：画面（NetplayLobby）：部屋を作る・部屋に入る操作のあと、「つないでいます」の画面を挟まず、最初から部屋の画面（lobby）を出す（返事が届くまでは自分の名前と「部屋を作っています…」を出し、操作は「やめる」だけ。届くと同じ画面の中身が入れ替わる）。入口の名前を、保存した名前（ログイン名）と違うものに変えると、記録が新しい名前から数え直しになることを知らせる（名前の変更は、ここで入れ直して部屋を作る・入るときに保存される）。ゲームへの同期が要る
+- 1.24.0：オンライン対戦は人間同士にした（#135）。CPU は人数合わせで、人間の席が `minHumans`（定義の項目。既定 2。1人用の同時競争は 1 を宣言する。maxPlayers が 1 のゲームは既定 1）未満の部屋では `start`（と、`rematch: 'ready'` の自動開始）を断る（サーバー：`need_humans`。自動開始は黙って始めない）。`lobby` に `minHumans` を足し、画面（NetplayLobby）は、人間が足りないとき「ゲーム開始」を押せなくして「ほかの人が入るまで始められません（CPU は数合わせです）」を出す。すでに始まっている対局は、切断した席を CPU に替えた結果として人間が1人になっても続く（開始の検査だけ。対局後の再戦は人間が足りなければ始められない）。test-kit の testOnline に「人間1人＋CPU では始められない」を足した。ゲームへの同期が要る（人間1人で始めるゲーム（minPlayers 1 など）は `minHumans: 1` を宣言する）
 - 1.25.0：画面（NetplayLobby）：操作を送った時点で `onPending(controller)` を呼ぶ（任意。対戦中だけ。返事が届くまで `controller.awaitingResponse` が true で、届くと `onUpdate`）。独自の online-controller.js を持っていたゲームを NetplayLobby に寄せるときに、「返事を待つ間は自分の番として扱わない・送信中を出す」表示を、ゲーム側でつけられるようにした。通信の形・ほかの画面は変えない。ゲームへの同期は要らない（使うゲームだけ）
 - 1.26.0：画面（NetplayLobby）：ロビーの設定に `type: 'multi'`（複数を選ぶ。`options` の `note`・`tag`、`presets`、`min`、`summary`）を足した。使うカードのセットを複数選ぶドミニオンのように、1つ選ぶボタン列では書けない設定を、独自のロビーを持たずに出すため。既存の設定（`type` なし）の見た目と挙動は変えない。通信の形は変えない。ゲームへの同期は要らない（使うゲームだけ）
 - 1.27.0：記録の API（`stats-handler.js`）：①書き込む API（`POST /results`・`PUT /favorites`）に、1 IP・1日 1000 件の上限（超えたら 429。数える項目は `RATE#<日（UTC）>#<IP の印>`、`rate-limit.js` の `claimRate`。`DynamoStatsStore`・`MemoryStatsStore` に `claimRate` を足した。`claimRate` を持たない保存先は数えない）。②`POST /rename`（本文 `{ from, to }`。パスワードなし。旧名の記録（数・お気に入り・履歴）を新しい名前へ移す）。本体は1回の `TransactWrite`（新名へ Put・旧名の Delete・30日の写し `MOVED#<旧キー>`）、履歴は 25 件ずつ pk を付け替え、約6秒で打ち切って `done: false` を返す（同じ本文で呼び直すと続きから進む）。新しい名前にすでに記録があれば 409、1 IP・1日 20 回まで（429）。保存先に `renameUser` を足した（`DynamoStatsStore`・`MemoryStatsStore`）。上限は `createStatsHandler({ limits: { writes, renames } })` で差し替えられる。`dev-server.js` は接続元の IP を渡す。サーバーだけの変更で、ゲームへの同期は要らない（`user-stats.js` は変えていない。名前を変える画面は入口のページ `scripts/portal/`）。AWS：`POST /rename` のルートの追加が要る（`server/template.yaml`）
-- 1.24.0：オンライン対戦は人間同士にした（#135）。CPU は人数合わせで、人間の席が `minHumans`（定義の項目。既定 2。1人用の同時競争は 1 を宣言する。maxPlayers が 1 のゲームは既定 1）未満の部屋では `start`（と、`rematch: 'ready'` の自動開始）を断る（サーバー：`need_humans`。自動開始は黙って始めない）。`lobby` に `minHumans` を足し、画面（NetplayLobby）は、人間が足りないとき「ゲーム開始」を押せなくして「ほかの人が入るまで始められません（CPU は数合わせです）」を出す。すでに始まっている対局は、切断した席を CPU に替えた結果として人間が1人になっても続く（開始の検査だけ。対局後の再戦は人間が足りなければ始められない）。test-kit の testOnline に「人間1人＋CPU では始められない」を足した。ゲームへの同期が要る（人間1人で始めるゲーム（minPlayers 1 など）は `minHumans: 1` を宣言する）
-- 1.23.4：画面（NetplayLobby）：部屋を作る・部屋に入る操作のあと、「つないでいます」の画面を挟まず、最初から部屋の画面（lobby）を出す（返事が届くまでは自分の名前と「部屋を作っています…」を出し、操作は「やめる」だけ。届くと同じ画面の中身が入れ替わる）。入口の名前を、保存した名前（ログイン名）と違うものに変えると、記録が新しい名前から数え直しになることを知らせる（名前の変更は、ここで入れ直して部屋を作る・入るときに保存される）。ゲームへの同期が要る
-- 1.23.3：サーバー：送るメッセージが 100KB を超えるとき（`type: 'state'` の `view.events` が大きいとき）、`message-size.js` の `fitMessage` が出来事の古い側を捨てて収める（API Gateway の WebSocket は1メッセージ 128KB まで。トランプ系のゲームは出来事ごとに全体の状態を付けるので、対戦が進むと超えて届かなかった）。縮めたら `send_shrunk`、413 で断られて1件に縮めて送り直すときは `send_too_large` を1行ログに残す。手元のサーバー・`createTestServer` も同じ縮め方をする。同期するファイルに `message-size.js` を追加。ゲームへの同期が要る（`RoomService.send` が失敗を捨てる点は別の担当が直す）
-- 1.23.3：サーバー：誰もいなくなった部屋の期限を短くした（人間の席がすべて退出済みでつながっている観戦者もない部屋は1分、ロビーで全員が切断しているだけの部屋は10分。対戦中・対戦後の切断は今までどおり `roomTtlSeconds`）／1つの接続が部屋を作れるのは1分に5回まで（超えると `create_limit`）。切断中に CPU に替えられた席の token だけで `join` すると、`not_member` でなく `seat_taken` を返す（足しただけ）。画面：`seat_taken` を受けたら参加情報を消し、つなぎ直さずに `seatTaken` を発火して接続を閉じる。NetplayLobby はエラーを出したあと `onExit` へ戻る。ゲームへの同期が要る
-- 1.23.2：画面：保存した参加情報（localStorage。ゲームごと・共有とも）に保存した時刻 `savedAt` を付け、2日（サーバーの部屋の期限と同じ）を過ぎたものは読まずに消す（番号が使い回された他人の部屋に、古い参加情報で入らないため。時刻のない古い保存はそのまま使う）。部屋にいる間は、1時間ごとに時刻を新しくする。サーバー：知らない名前・読み込めなかった名前のゲームの定義を、キャッシュに覚えない。画面：記録の送信（`flushResults`）は、送り先の URL が違うときの 403・404 を、形が違うという断りとみなさず、待ち行列に残す（400・422 などは今までどおり消す）。README：`carryOver` は席の番号でなく参加者の id で持つよう明記。ゲームへの同期が要る
+- 1.28.0：サーバー：切断の片付けを保存のぶつかりで諦めた席を、あとの 410 の片付けで拾う／token で別の部屋へ移ると前の部屋を出る／入れない部屋への `join` では今いる部屋を出ない／router は知らない名前のゲームを覚えない／`lobby.leaveEffect` と定義の `leaveEffect`／切断の猶予は対戦の開始から数え直す／数えた記録の印を置くテーブル（`RESULT_TABLE_NAME`。なくても動く）。画面：抜けた記録を古い版で埋める／公開したページの `?server=`・`?stats=` は手元のサーバーだけ／記録の API の URL を `online-url.js` から読む／抜けた席の扱いに合わせた文／期限の切れた共有の参加情報を起動時に消す。ゲームへの同期が要る

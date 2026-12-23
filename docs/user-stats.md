@@ -30,9 +30,9 @@
 | 場所 | 中身 |
 |---|---|
 | `packages/netplay-kit/server/stats.js` | 名前の揃え方・結果の取り出し（`resultOf`）・記録の組み立て・保存の形・メモリの保存先 |
-| `packages/netplay-kit/server/dynamo-stats-store.js` | DynamoDB の保存先。`USER#<名前>` に平らな数（`on|azul|p`・`off|azul|w` など）を ADD で足し、`RESULT#<id>`（90日で消える）の印と1つのトランザクションにする |
+| `packages/netplay-kit/server/dynamo-stats-store.js` | DynamoDB の保存先。`USER#<名前>` に平らな数（`on|azul|p`・`off|azul|w` など）を ADD で足し、`RESULT#<id>`（90日で消える）の印と1つのトランザクションにする。印は `RESULT_TABLE_NAME` のテーブル（`ResultTable`）に置く（下の「記録の印のテーブル」） |
 | `packages/netplay-kit/server/stats-handler.js` | HTTP API：`GET /stats?name=`・`GET /stats/online`・`POST /results`（本文 `{ id, name, game, outcome }`）・`GET /favorites?name=`・`PUT /favorites`（本文 `{ name, games }`） |
-| `packages/netplay-kit/server/room-service.js` | `onMatchEnd`（任意）。`handler.js` は `STATS_TABLE_NAME` があればつなぐ（1ゲームだけの入口 `createHandler` は `keyPrefix` も要る）（全ゲームでゲーム側の変更は要らない） |
+| `packages/netplay-kit/server/room-service.js` | `onMatchEnd`（任意）。まとめた入口（`createUnifiedHandler`）は `STATS_TABLE_NAME` があればつなぐ（1ゲームの `createHandler` は `keyPrefix` も要る。ゲーム側の変更は要らない） |
 | `packages/netplay-kit/server/dev-server.js` | `startMultiDevServer`（`npm run dev:online`）が、同じポートの HTTP で記録の API を受け持つ（メモリ） |
 | `packages/netplay-kit/client/user-stats.js` | 画面側：ログイン・待ち行列・送り直し・記録の読み込み。各ゲームの `public/js/netplay/` に同期する |
 | `server/src/stats-handler.js`・`server/template.yaml` | `StatsTable`（消さずに残す）・`StatsFunction`・HTTP API の `StatsApi`。対戦の `GameFunction` にも記録のテーブルの権限 |
@@ -44,7 +44,7 @@
 | `scripts/history-backfill.mjs` | 履歴を残し始める前の数から、履歴を補う（下の「遊んだ履歴を補う」） |
 | `scripts/user-stats-coverage.mjs` | オンラインの結果を取り出せるゲームを数える（全員 CPU で終わりまで進めて試す） |
 
-記録の API の場所は、`user-stats.js` の `DEPLOYED_STATS_URL`（公開したページ）、手元では `http://localhost:8787`（`?server=ws://localhost:<ポート>` ならそのポート、`?stats=` で変えられる）。
+記録の API の場所は、公開したページではサイトの直下の `online-url.js` の `DEPLOYED_STATS_URL`（`node scripts/set-online-url.mjs --stats <StatsApiUrl>` で書く。読めないときは `user-stats.js` の定数）。手元では `http://localhost:8787`（`?server=ws://localhost:<ポート>` ならそのポート、`?stats=` で変えられる。公開したページの `?server=`・`?stats=` は手元のサーバーだけを受け付ける）。要望のページ（`scripts/feedback/page.mjs`）は定数のほうを使う
 
 ## GET /stats の返り値（1.18.0〜）
 
@@ -79,6 +79,14 @@
 - **覚える**：`stats-handler.js` が集計を60秒覚える（Lambda の同じ実行環境のあいだ。ゲームを変えても読み直さない）。応答の `Cache-Control` も `public, max-age=60`。`at` は集計した時刻（サーバーの時計）
 - 形の違う問い合わせ（ゲームの名前が違う・limit が範囲外）は 400
 - IAM は今のまま（`StatsFunction` の `DynamoDBCrudPolicy` に Scan が入っている）。足したのはルート `StatsOnlineRoute`（`GET /stats/online`）だけ。受け付け上限は、ほかの記録の API と同じ `StatsThrottling*`
+
+## 記録の印のテーブル（1.28.0〜）
+
+数えた記録の印（`RESULT#<id>`）は `ResultTable` に置く。順位の Scan は StatsTable を読むので、印が同じテーブルにあると、遊んだ回数だけ読む量が増え、早く `partial` になるため。
+
+- `RESULT_TABLE_NAME` がなければ（構成を配備していなければ）、今までどおり StatsTable に置く。コードと構成は、どちらを先に配備しても動く
+- 移す作業は要らない。StatsTable の前の印は、同じトランザクションで「ないこと」を確かめ、90日で自然に消える（消えたあとは、この確かめを外してよい）
+- 構成を前の版に戻すと、`ResultTable` に置いた印は使われなくなる（その間の記録を端末が送り直すと、二重に数えうる）
 
 ## 遊んだ履歴（1.20.0〜）
 
@@ -125,7 +133,7 @@ AWS の資格情報は `AWS_PROFILE`・`AWS_REGION` で渡す（aws CLI を使�
    - 足されるもの：`StatsTable`・`StatsFunction`・`StatsFunctionRole`・`StatsFunctionLogGroup`・`StatsApi`・`StatsIntegration`・`StatsGetRoute`・`StatsPostRoute`・`StatsStage`・`StatsInvokePermission`
    - 変わるもの：`GameFunction`（環境変数 `STATS_TABLE_NAME`）・`GameFunctionRole`（記録のテーブルの権限）。置き換え（Replacement）は出ないはず
 4. 問題なければ実行する（`sam deploy`。`confirm_changeset = true` なので確かめてから実行される）
-5. 出力の `StatsApiUrl` を、`packages/netplay-kit/client/user-stats.js` の `DEPLOYED_STATS_URL` に書き、コミットして、記録を入れたゲームに同期し直す。入口のページは `build-site.mjs` が写すので、公開し直せば入る
+5. 出力の `StatsApiUrl` を `node scripts/set-online-url.mjs --stats <URL>` で `online-url.js` に書き、コミットする（ゲームへの同期は要らない。公開し直せば全ゲームと入口のページに入る）
 
 IAM：`web-games-cfn-deploy` は、`web-games-online-*` の Lambda・テーブル・ロググループ・実行ロールと、API Gateway の `/apis/*` を扱えるので、足すリソース（HTTP API も `/apis/*`）は今の権限で作れる。変更は要らない。
 
