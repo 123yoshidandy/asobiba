@@ -7,7 +7,7 @@
  * ほかの人の席は、自分の次の席から順に、上に並べる
  */
 
-import { MIN_PLAYERS, MAX_PLAYERS, HANDS_CHOICES, DEFAULT_HANDS, READY_MS, STREET_NAMES, normalizeHands } from './game.js';
+import { MIN_PLAYERS, MAX_PLAYERS, HANDS_CHOICES, DEFAULT_HANDS, READY_MS, STREET_NAMES, normalizeHands, splitResult, endNote } from './game.js';
 import { LEVELS, normalizeLevel, advise } from './cpu-player.js';
 import { estimateEquity, evaluate, describeHand, holeText } from './hand.js';
 import { createRandom } from './random.js';
@@ -468,8 +468,9 @@ export default class UI {
         case 'street': return music.play('place');
         case 'showdown': {
             if (you === null) return music.play('notify');
-            const won = event.state.result?.payouts[you] ?? 0;
-            const put = event.state.players[you].total;
+            const split = event.state.result && splitResult(event.state.result, event.state.players);
+            const won = split?.won[you] ?? 0;
+            const put = event.state.players[you].total - (split?.refund?.seat === you ? split.refund.amount : 0);
             if (won > put) return music.play('capture');
             if (put > 0 && won === 0) return music.play('pay');
             return undefined;
@@ -616,8 +617,17 @@ export default class UI {
         const d = this.display;
         if (d.phase === 'bet' || !d.result || d.result.uncontested) return null;
         const used = new Set();
-        d.result.winners.forEach(seat => d.result.hands[seat]?.cards.forEach(card => used.add(card)));
+        splitResult(d.result, d.players).winners.forEach(seat => d.result.hands[seat]?.cards.forEach(card => used.add(card)));
         return used;
+    }
+
+    // 結果で席に出す、勝ち取った分（gain）と、返ってきた分（back）
+    payoutHtml(d, seat) {
+        if (d.phase === 'bet' || !d.result) return { gain: '', back: '' };
+        const { won, refund } = splitResult(d.result, d.players);
+        const gain = won[seat] > 0 ? `<span class="gain">+${won[seat]}</span>` : '';
+        const back = !gain && refund?.seat === seat ? `<span class="returned">戻り ${refund.amount}</span>` : '';
+        return { gain, back };
     }
 
     tagsHtml(d, p) {
@@ -636,13 +646,13 @@ export default class UI {
         else if (p.out) status = '脱落';
         else if (p.allIn && p.inHand) status = 'オールイン';
         else status = lastText(p.last);
-        const gain = d.phase !== 'bet' && d.result && d.result.payouts[p.id] > 0 ? `<span class="gain">+${d.result.payouts[p.id]}</span>` : '';
+        const { gain, back } = this.payoutHtml(d, p.id);
         const bet = d.phase === 'bet' && p.bet > 0 ? `<span class="bet">${chipHtml({ tone: chipTone(p.bet) })}${p.bet}</span>` : '';
         const thinking = active ? '<span class="thinking" aria-label="考えています"><i></i><i></i><i></i></span>' : '';
         return `<div class="seat ${active ? 'active' : ''} ${p.folded && !p.out ? 'folded' : ''} ${p.out ? 'out' : ''} ${gain ? 'winner' : ''}" data-seat="${p.id}">
             <div class="s-head"><span class="s-name">${escapeHtml(p.name)}</span>${this.tagsHtml(d, p)}${thinking}</div>
             <div class="s-row"><span class="s-cards">${cards}</span><span class="s-chips"><b>${p.chips}</b></span></div>
-            <div class="s-foot"><span class="s-status">${escapeHtml(status)}</span>${gain || bet}</div>
+            <div class="s-foot"><span class="s-status">${escapeHtml(status)}</span>${gain || back || bet}</div>
         </div>`;
     }
 
@@ -678,8 +688,10 @@ export default class UI {
         if (d.phase === 'showdown' && d.result) {
             const r = d.result;
             if (r.uncontested) return `<div class="msg-title">${name(r.winners[0])}が、ほかの全員が降りて <b>${r.pots[0].amount}</b> を獲得</div>`;
-            const label = (i) => (r.pots.length === 1 ? 'ポット' : i === 0 ? 'メインポット' : `サイドポット${i}`);
-            return r.pots.map((pot, i) => `<div class="msg-pot">${label(i)} ${pot.amount}：${pot.winners.map(seat => `${name(seat)}（${escapeHtml(r.hands[seat].name)}）`).join('・')}${pot.winners.length > 1 ? 'で分ける' : ''}</div>`).join('');
+            const { pots, refund } = splitResult(r, d.players);
+            const label = (i) => (pots.length === 1 ? 'ポット' : i === 0 ? 'メインポット' : `サイドポット${i}`);
+            const returned = refund ? `<div class="msg-pot">${name(refund.seat)}に ${refund.amount} を返す</div>` : '';
+            return pots.map((pot, i) => `<div class="msg-pot">${label(i)} ${pot.amount}：${pot.winners.map(seat => `${name(seat)}（${escapeHtml(r.hands[seat].name)}）`).join('・')}${pot.winners.length > 1 ? 'で分ける' : ''}</div>`).join('') + returned;
         }
         if (d.phase === 'bet' && d.turn !== null) {
             if (d.turn === you) {
@@ -703,10 +715,10 @@ export default class UI {
         const active = d.phase === 'bet' && d.turn === you;
         const hands = d.result?.hands ?? [];
         let status = d.phase !== 'bet' && hands[you] ? hands[you].category : me.out ? '脱落' : me.allIn && me.inHand ? 'オールイン' : lastText(me.last);
-        const gain = d.phase !== 'bet' && d.result && d.result.payouts[you] > 0 ? `<span class="gain">+${d.result.payouts[you]}</span>` : '';
+        const { gain, back } = this.payoutHtml(d, you);
         const bet = d.phase === 'bet' && me.bet > 0 ? `<span class="bet">${chipHtml({ tone: chipTone(me.bet) })}${me.bet}</span>` : '';
         $('#me').className = `me ${active ? 'active' : ''} ${me.folded ? 'folded' : ''}`;
-        $('#me').innerHTML = `<span class="me-name">${escapeHtml(me.name)}</span>${this.tagsHtml(d, me)}<span class="s-status">${escapeHtml(status)}</span>${gain || bet}<span class="me-chips">チップ <b>${me.chips}</b></span>`;
+        $('#me').innerHTML = `<span class="me-name">${escapeHtml(me.name)}</span>${this.tagsHtml(d, me)}<span class="s-status">${escapeHtml(status)}</span>${gain || back || bet}<span class="me-chips">チップ <b>${me.chips}</b></span>`;
     }
 
     // 自分の手札と、いまの役・勝つ確率の目安
@@ -728,7 +740,7 @@ export default class UI {
         let equityHtml = '';
         if (this.settings.odds) {
             const opponents = d.players.filter(p => p.inHand && p.id !== this.view.you).length;
-            const key = `${hand.join('')}|${d.board.join('')}|${opponents}`;
+            const key = `${hand.join('')}|${d.board.join('')}|${opponents}|${me.folded}`;
             if (this.equityKey !== key) {
                 this.equityKey = key;
                 this.equity = me.folded ? null : estimateEquity({ hole: hand, board: d.board, opponents, samples: EQUITY_SAMPLES, random: createRandom(hand.join('').length * 7919 + d.board.length) });
@@ -764,8 +776,10 @@ export default class UI {
             const call = lim.toCall > 0
                 ? `<button class="btn secondary" data-act="call">コール <b>${lim.toCall}</b>${lim.toCall >= me.chips ? '<small>全部</small>' : ''}</button>`
                 : '<button class="btn secondary" data-act="check">チェック</button>';
+            // ただでチェックできる番のフォールドは、目立たせない（押し間違いを防ぐ）
+            const foldClass = lim.toCall > 0 ? 'btn danger' : 'btn secondary quiet';
             const raise = lim.canRaise ? '<button class="btn primary" data-act="raise"></button>' : '';
-            html = `<button class="btn danger" data-act="fold">フォールド</button>${call}${raise}`;
+            html = `<button class="${foldClass}" data-act="fold">フォールド</button>${call}${raise}`;
             if (lim.canRaise) {
                 const presets = [['min', '最小'], ['half', '½'], ['three', '¾'], ['pot', 'ポット'], ['allin', 'オールイン']];
                 $('#presets').innerHTML = presets.map(([id, text]) => `<button type="button" data-preset="${id}">${text}</button>`).join('');
@@ -811,10 +825,9 @@ export default class UI {
         if ($('#result').open) return;
         const you = view.you;
         const players = view.players;
-        const first = view.winners[0];
         const tied = view.winners.length > 1;
-        $('#result-title').textContent = you !== null && view.winners.includes(you) ? (tied ? '引き分け' : '優勝！') : `${players[first].name}の勝ち`;
-        $('#result-note').textContent = `${view.handNo}ハンドを戦って、チップがいちばん多い人の勝ちです`;
+        $('#result-title').textContent = you !== null && view.winners.includes(you) ? (tied ? '引き分け' : '優勝！') : `${view.winners.map(id => players[id].name).join('・')}の勝ち`;
+        $('#result-note').textContent = endNote(view);
         // チップの多い順（同じなら席の順）
         const order = [...players].sort((a, b) => b.chips - a.chips || a.id - b.id);
         let place = 0;

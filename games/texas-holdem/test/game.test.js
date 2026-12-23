@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import Game, { blindsFor, normalizeHands, MIN_PLAYERS, MAX_PLAYERS } from '../public/js/game.js';
+import Game, { blindsFor, normalizeHands, splitResult, endNote, MIN_PLAYERS, MAX_PLAYERS } from '../public/js/game.js';
 import { evaluate, describeHand, categoryOf, bestFive, startPercentile } from '../public/js/hand.js';
 import { createRandom } from '../public/js/random.js';
 import { makeGame, rig, seats, act, passive, checkDown, readyAll, snapshot } from './helpers.js';
@@ -239,6 +239,27 @@ describe('ベット', () => {
         expect(pots.map(p => p.winners)).toEqual([[0], [1], [2]]);
         expect(payouts).toEqual([300, 400, 700]);
         expect(game.players.map(p => p.chips)).toEqual([300, 400, 700]);
+        // 受ける人のいない分は、勝ちに数えず、返す分にする
+        const split = splitResult(game.result, game.players);
+        expect(split.refund).toEqual({ seat: 2, amount: 700 });
+        expect(split.pots.map(p => p.amount)).toEqual([300, 400]);
+        expect(split.winners).toEqual([0, 1]);
+        expect(split.won).toEqual([300, 400, 0]);
+        expect(game.logs.at(-1)).toBe('P3に 700 を返す（受ける人のいない分）');
+    });
+
+    it('降りた人の分が入ったポットは、返す分にしない', () => {
+        const result = { uncontested: false, payouts: [300, 200], pots: [{ amount: 300, winners: [0] }, { amount: 200, winners: [1] }] };
+        const players = [{ id: 0, total: 100 }, { id: 1, total: 200 }, { id: 2, total: 200 }];
+        expect(splitResult(result, players).refund).toBe(null);
+    });
+
+    it('早く終わったときは、説明にわけを出す', () => {
+        const view = (handNo, chips, you = 0) => ({ handNo, maxHands: 20, you, players: chips.map(c => ({ chips: c })) });
+        expect(endNote(view(20, [10, 20]))).toContain('20ハンドを戦って');
+        expect(endNote(view(5, [0, 500, 500]))).toContain('あなたのチップがなくなった');
+        expect(endNote(view(5, [1000, 0]))).toContain('残っているのが1人');
+        expect(endNote(view(5, [0, 500, 500], null))).toContain('人の参加者');
     });
 
     it('短いオールインにも、ほかの人はコールかフォールドで答える。相手がみんなオールインなら、場を開ききる', () => {
