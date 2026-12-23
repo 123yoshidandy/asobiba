@@ -252,6 +252,7 @@ export default class Game {
         this.ranking = null;         // 前のラウンドの順位（席の配列）
         this.tribute = [];           // 交換の組 [{ rich, poor, count, fromPoor, fromRich }]
         this.winners = [];
+        this.history = [];          // 終わったラウンドの順位と点 [{ ranking, added }]（最後の結果に出す。記録の再現で作り直す）
         this.commands = [];
         this.logs = [];
         this.logDropped = 0;     // 上限で前から捨てた行の数
@@ -514,6 +515,7 @@ export default class Game {
         this.passes = [];
         this.turn = null;
         this.ranking = ranking;
+        this.history.push({ ranking: [...ranking], added: [...added] });
         this.emit({ type: 'roundEnd', round: this.round, ranking: [...ranking], added, fallen: this.fallen, scores: this.players.map(p => p.score) });
         const titles = titlesFor(this.count);
         this.log(`第${this.round}ラウンドの結果：${ranking.map((id, i) => `${titles[i]} ${this.players[id].name}`).join('、')}`);

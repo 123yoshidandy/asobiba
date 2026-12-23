@@ -99,6 +99,25 @@ export default class LocalGameController {
         }, delay);
     }
 
+    // 自分があがった（都落ちした）あと：このラウンドが終わるまで、CPU の手を間を置かずに進める
+    fastForward() {
+        const { game } = this;
+        if (game.phase !== 'play' || !game.players[this.humanSeat].out) return;
+        this.cancelCpu?.();
+        const { round } = game;
+        const before = game.commands.length;
+        try {
+            for (let i = 0; i < 1000 && game.round === round && game.phase === 'play'; i++) {
+                const seat = cpuActors(game)[0];
+                if (seat === undefined || !runCpuStep(game, seat, PROFILES[this.level])) break;
+            }
+        } catch (error) {
+            console.error(error);
+        }
+        if (this.stallGuard.record(game, before)) this.listeners.onError?.(STALL_MESSAGE);
+        this.afterChange();
+    }
+
     save() {
         saveSlot.save(this.game, { level: this.level });
     }

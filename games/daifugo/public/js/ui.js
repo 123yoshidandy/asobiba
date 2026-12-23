@@ -28,6 +28,8 @@ const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3', 'CPU4'];
 // 再生の間（ミリ秒）
 const STEP_MS = { deal: 600, exchange: 1000, play: 460, fx: 520, pass: 380, flush: 420, out: 600, fall: 900 };
 const BANNER_MS = 1000;
+// 出せる札がないことを見せてから、自動でパスするまで
+const AUTO_PASS_MS = 900;
 const FX_WORDS = { eight: '8切り', spade3: 'スペ3返し', jback: '11バック', bind: '縛り' };
 
 const $ = (selector) => document.querySelector(selector);
@@ -161,6 +163,8 @@ export default class UI {
         this.controller = null;
         clearTimeout(this.timer);
         this.timer = null;
+        clearTimeout(this.autoPassTimer);
+        this.passedSeq = null;
         ['#round-result', '#result', '#log-dialog'].forEach(id => { if ($(id).open) $(id).close(); });
     }
 
@@ -223,6 +227,7 @@ export default class UI {
             const button = event.target.closest('button[data-act]');
             if (!button || button.disabled) return;
             const act = button.dataset.act;
+            if (act === 'skip') return this.skipRound();
             const cards = [...this.picked];
             if (act === 'give' && this.canGive()) {
                 this.picked = [];
@@ -279,6 +284,39 @@ export default class UI {
         return { field: view.field, reversed: view.revolution !== view.jback, lock: view.lock, rules: view.rules };
     }
 
+    // 出せる札がないときは、少し見せてから普通のパスを送る（同じ番には1回だけ）
+    scheduleAutoPass() {
+        clearTimeout(this.autoPassTimer);
+        if (!this.mustPass()) return;
+        const seq = this.lastSeq;
+        this.autoPassTimer = setTimeout(() => {
+            if (!this.mustPass() || this.lastSeq !== seq || this.passedSeq === seq) return;
+            this.passedSeq = seq;
+            this.picked = [];
+            this.controller.send({ type: 'pass' });
+        }, AUTO_PASS_MS);
+    }
+
+    mustPass() {
+        return !!this.controller && this.canPlay() && !!this.view.field && this.legal().plays.length === 0;
+    }
+
+    // 端末内の対局：残りの CPU の手は見せずに、ラウンドの結果まで進む
+    skipRound() {
+        if (!this.controller || this.controller.isOnline || this.paused) return;
+        clearTimeout(this.timer);
+        this.timer = null;
+        const ended = this.queue.findIndex(e => e.type === 'roundEnd');
+        if (ended >= 0) {
+            this.queue = this.queue.slice(ended);
+            return this.pump();
+        }
+        this.queue = [];
+        this.skipping = true;
+        this.controller.fastForward();
+        this.skipping = false;
+    }
+
     // 今出せる形と、そのどれかに入っている札（ビューごとに1回だけ求める）
     legal() {
         if (this.legalOf !== this.view) {
@@ -304,16 +342,24 @@ export default class UI {
         }
         if (!this.canPlay()) return;
         const i = this.picked.indexOf(card);
-        if (i < 0 && !this.legal().usable.has(card)) {
+        const fits = i >= 0 || this.usableWith(this.picked).has(card);
+        if (!fits && !this.legal().usable.has(card)) {
             music.play('error');
             this.toast(this.legal().plays.length === 0 ? '出せる札がありません。パスします' : 'その札は、今の場には出せません');
             return;
         }
         music.play(i >= 0 ? 'cancel' : 'select');
         if (i >= 0) this.picked.splice(i, 1);
-        else this.picked.push(card);
+        else if (fits) this.picked.push(card);
+        else this.picked = [card]; // 選んだ札と組にならない札を押したら、選び直す
         this.renderHand();
         this.renderActions();
+    }
+
+    // 選んだ札と一緒に出せる札
+    usableWith(picked) {
+        if (!picked.length) return this.legal().usable;
+        return new Set(this.legal().plays.filter(p => picked.every(c => p.cards.includes(c))).flatMap(p => p.cards));
     }
 
     // ---- 再生 ----
@@ -323,7 +369,9 @@ export default class UI {
         this.view = this.controller.getView();
         // 結果の窓が出る前に戻っても残るように、終局を受け取った時点で記録する
         this.recordLocalResult(this.view);
-        const fresh = this.view.events.filter(e => e.seq > this.lastSeq);
+        let fresh = this.view.events.filter(e => e.seq > this.lastSeq);
+        // 「結果まで進む」のあとは、ラウンドの結果より前の手を再生しない
+        if (this.skipping) fresh = fresh.slice(Math.max(0, fresh.findIndex(e => e.type === 'roundEnd')));
         this.lastSeq = this.view.events.at(-1)?.seq ?? this.lastSeq;
         this.queue.push(...fresh);
         if (this.timer === null && !this.paused) this.pump();
@@ -547,6 +595,7 @@ export default class UI {
         // 自分が操作できるようになったら知らせる
         if (canAct && !this.couldAct) music.play('turn', { delay: 0.15 });
         this.couldAct = canAct;
+        this.scheduleAutoPass();
         if (this.view.phase === 'end' && !$('#result').open) this.showResult({ scores: this.view.players.map(p => p.score), winners: this.view.winners });
     }
 
@@ -632,7 +681,7 @@ export default class UI {
         if (!d) return;
         const playing = this.canPlay();
         const giving = this.canGive();
-        const usable = playing ? this.legal().usable : null;
+        const usable = playing ? this.usableWith(this.picked) : null;
         const hand = d.hand;
         // 7枚までの段に、同じくらいの枚数ずつ並べる
         const rows = Math.max(1, Math.ceil(hand.length / 7));
@@ -660,13 +709,20 @@ export default class UI {
             const { count, other } = view.give;
             html = `${label(`${escapeHtml(this.nameOf(other))}へ渡す札を選ぶ<b class="count">${this.picked.length}/${count}</b>`)}
                 <div class="act-buttons"><button class="btn primary" data-act="give" ${this.picked.length === count ? '' : 'disabled'}>渡す</button></div>`;
+        } else if (this.mustPass()) {
+            html = `${label('出せる札がないので、パスします', 'muted')}<div class="act-buttons">
+                <button class="btn secondary" data-act="pass">パス</button></div>`;
+        } else if (!this.controller?.isOnline && d.phase === 'play' && d.players[view.you].out) {
+            // 再生の途中でも、ボタンを出したままにする
+            html = `${label(d.players[view.you].fallen ? '都落ちしました' : 'あがりました', 'muted')}<div class="act-buttons">
+                <button class="btn primary" data-act="skip">結果まで進む</button></div>`;
         } else if (this.canPlay()) {
             const ctx = this.context();
             let text;
             let cls = 'muted';
             let ok = false;
             if (this.picked.length === 0) {
-                text = this.legal().plays.length === 0 ? '出せる札がありません' : view.field ? '出す札を選ぶ（何枚でも）' : '好きな札から始められます';
+                text = view.field ? '出す札を選ぶ（何枚でも）' : '好きな札から始められます';
             } else {
                 const play = analyzePlay(this.picked, ctx.reversed);
                 const why = whyNot(play, ctx);
@@ -683,7 +739,11 @@ export default class UI {
             const me = view.players[view.you];
             html = label(me.out ? (me.fallen ? '都落ちしました。終わるまで待ちます' : 'あがりました。終わるまで待ちます') : `${escapeHtml(view.players[view.turn].name)}の番`, 'muted');
         }
-        $('#actions').innerHTML = html;
+        // 同じ中身は作り直さない（押している途中のボタンが入れ替わらないように）
+        if (this.actionsHtml !== html) {
+            this.actionsHtml = html;
+            $('#actions').innerHTML = html;
+        }
         this.markHint();
     }
 
@@ -731,11 +791,15 @@ export default class UI {
         const youWon = winners.includes(you);
         $('#result-title').textContent = youWon ? (winners.length > 1 ? '同点で勝ち' : 'あなたの勝ち') : `${winners.map(id => players[id].name).join('と')}の勝ち`;
         const order = [...players.keys()].sort((a, b) => scores[b] - scores[a]);
-        // 階級は、最後のラウンドのもの
+        // 階級は最後のラウンドのもの。名前の下に、ラウンドごとの階級を並べる
         const ranking = this.view.ranking ?? [];
+        const history = this.view.history ?? [];
+        const titles = titlesFor(n);
+        const last = history.at(-1);
+        const rounds = seat => (history.length ? `<small class="r-rounds">${history.map(h => titles[h.ranking.indexOf(seat)]).join('→')}</small>` : '');
         $('#result-list').innerHTML = order.map(seat => `<li class="${winners.includes(seat) ? 'winner' : ''} ${seat === you ? 'mine' : ''}">
-            ${this.badgeHtml(ranking.indexOf(seat), n)}<span class="r-name">${escapeHtml(players[seat].name)}</span>
-            <b class="r-score">${scores[seat]}</b></li>`).join('');
+            ${this.badgeHtml(ranking.indexOf(seat), n)}<span class="r-name">${escapeHtml(players[seat].name)}${rounds(seat)}</span>
+            ${last ? `<span class="r-plus">+${last.added[seat]}</span>` : ''}<b class="r-score">${scores[seat]}</b></li>`).join('');
         $('#result').showModal();
     }
 
