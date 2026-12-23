@@ -1,8 +1,8 @@
-// 入口のページのログイン（名前だけ）と「記録」の「オフライン」（自分の成績）・「オンライン」（みんなの順位）。ボタンとダイアログは build-site.mjs が HTML に書き出す
+// 入口のページのログイン（名前だけ）と「記録」の「オンライン」「オフライン」（自分の成績）。ボタンとダイアログは build-site.mjs が HTML に書き出す
 // 右上：ログイン前は「ログイン」（押すと名前の入力のダイアログ）、ログイン後は「記録」（幅があれば名前も）
 // user-stats.js は netplay-kit の画面側の部品の写し（build-site.mjs が _site/portal/ に置く）。ログインの名前はロビーと同じ
 import { currentUser, login, logout, fetchStats, flushResults, pendingResults, resolveStatsUrl } from './user-stats.js';
-import { cardBadgeText, fetchOnline, nextRecord, onlineGameChoices, onlineHtml, onlineMineHtml, statsHtml } from './stats-view.js';
+import { cardBadgeText, nextRecord, offlineHtml, onlineHtml } from './stats-view.js';
 import { gameCards, gameIcons, gameNames } from './cards.js';
 
 const $ = (id) => document.getElementById(id);
@@ -14,10 +14,11 @@ const nameInput = $('login-name');
 const userBox = $('account-user');
 const note = $('account-note');
 const dialog = $('stats-dialog');
-const body = $('offline-body');
-const onlineList = $('online-list');
-const onlineGame = $('online-game');
-const fetchImpl = globalThis.fetch?.bind(globalThis);
+// タブごとの中身。描き方と、ログインしていないときの案内
+const panels = [
+    { body: $('online-body'), html: onlineHtml, guest: 'ログインすると、自分のオンラインの成績が見られます' },
+    { body: $('offline-body'), html: offlineHtml, guest: 'ログインすると、自分のオフライン（CPU・ひとり）の成績が見られます' }
+];
 
 const cards = gameCards();
 const names = gameNames(cards);
@@ -26,7 +27,6 @@ const icons = gameIcons(cards);
 let record = null;
 let recordUser = ''; // record の持ち主
 let loadFailed = false; // 直近の読み直しが失敗して、前の記録を出している
-let onlineToken = 0; // 古い読み込みの結果で、新しい表示を上書きしない
 
 const renderCards = () => {
     for (const li of cards) {
@@ -50,49 +50,16 @@ const renderAccount = () => {
     if (user && loadFailed) messages.push('記録を読み込めませんでした（前に読んだ記録を表示しています）');
     note.textContent = messages.join('。');
     note.hidden = messages.length === 0;
-    if (dialog.open) renderOffline();
+    if (dialog.open) renderRecords();
 };
 
-// 「オフライン」：自分の成績（ログインしているときだけ）
-const renderOffline = () => {
-    if (!currentUser()) body.innerHTML = '<p class="stats-empty">ログインすると、自分のオフライン（CPU・ひとり）の成績が見られます</p>';
-    else body.innerHTML = record ? statsHtml(record, names, icons) : '<p class="stats-empty">記録を読み込めませんでした</p>';
-};
-
-// 「オンライン」：みんなの順位。ログインしていなくても見られる（読むだけ）。ログインしていれば自分の行を目立たせる
-const loadOnline = async () => {
-    const url = resolveStatsUrl();
-    if (!url || !fetchImpl) {
-        onlineList.innerHTML = '<p class="stats-empty">記録のサーバーがまだ用意されていません</p>';
-        return;
+// 「オンライン」「オフライン」：自分の成績（ログインしているときだけ）
+const renderRecords = () => {
+    for (const { body, html, guest } of panels) {
+        if (!currentUser()) body.innerHTML = `<p class="stats-empty">${guest}</p>`;
+        else body.innerHTML = record ? html(record, names, icons) : '<p class="stats-empty">記録を読み込めませんでした</p>';
     }
-    const mine = ++onlineToken;
-    onlineList.innerHTML = '<p class="stats-empty">読み込み中…</p>';
-    const game = onlineGame.value;
-    const data = await fetchOnline(fetchImpl, url, { game });
-    if (mine !== onlineToken) return;
-    onlineList.innerHTML = data ? onlineHtml(data, { me: currentUser(), gameName: game ? names[game] ?? game : '' }) + (currentUser() ? onlineMineHtml(record, names, icons) : '') : '<p class="stats-empty">順位を読み込めませんでした</p>';
 };
-
-// ゲームの選び：ログインしていて記録があれば、遊んだことのあるゲームだけを回数の多い順に。そうでなければ、すべてを名前の順に（#152）
-// 選んでいたゲームが選びから消えたら、「すべてのゲーム（合計）」に戻す（戻したときは true）
-const renderOnlineChoices = () => {
-    const selected = onlineGame.value;
-    const options = onlineGameChoices(record, names).map(({ game, label }) => {
-        const option = document.createElement('option');
-        option.value = game;
-        option.textContent = label;
-        return option;
-    });
-    onlineGame.replaceChildren(onlineGame.options[0], ...options);
-    onlineGame.value = selected;
-    if (onlineGame.value !== selected) onlineGame.value = '';
-    return onlineGame.value !== selected;
-};
-renderOnlineChoices();
-onlineGame.addEventListener('change', loadOnline);
-// タブを切り替えたとき（history.js が知らせる）。「オンライン」に来たら順位を読み直す
-document.addEventListener('stats-tab', (event) => { if (event.detail.tab === 'online') loadOnline(); });
 
 let refreshToken = 0;
 const refresh = async () => {
@@ -111,9 +78,7 @@ const refresh = async () => {
         loadFailed = fetched === null && record !== null;
     }
     renderCards();
-    const choiceReset = renderOnlineChoices();
     renderAccount();
-    if (choiceReset && dialog.open && !$('online-body').hidden) loadOnline();
     // 遊んだゲームの一覧を、絞り込み（page.js）に知らせる。送れていない結果（待ち行列）も、遊んだものにする
     const played = new Set(Object.keys(record?.games ?? {}).filter((game) => (record.games[game]?.plays ?? 0) > 0));
     const pending = pendingResults();
@@ -166,12 +131,10 @@ $('settings-logout').addEventListener('click', () => {
 });
 
 $('stats-open').addEventListener('click', () => {
-    body.innerHTML = '<p class="stats-empty">読み込み中…</p>';
+    for (const { body } of panels) body.innerHTML = '<p class="stats-empty">読み込み中…</p>';
     dialog.showModal();
     refresh();
 });
-// ログインやログアウトで自分の行が変わるので、開いているオンラインの表も読み直す
-document.addEventListener('portal-account', () => { if (dialog.open && !$('online-body').hidden) loadOnline(); });
 $('stats-close').addEventListener('click', () => dialog.close());
 dialog.addEventListener('click', (event) => { if (event.target === dialog) dialog.close(); });
 
