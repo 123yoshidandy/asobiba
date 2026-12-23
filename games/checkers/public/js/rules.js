@@ -67,6 +67,24 @@ export function initialBoard(size = SIZE) {
     return board;
 }
 
+// 出だしのランダム：最初の配置から、何手か（8×8 は4手、10×10 は6手）を無作為に進めた局面
+// 大会で使われる「3手くじ」と同じ考え方。駒の数は変わらず、手番の側にすぐ取れる手がない局面だけにする
+export const RANDOM_PLIES = { 8: 4, 10: 6 };
+export function randomOpeningBoard(size, random) {
+    for (;;) {
+        let board = initialBoard(size);
+        let color = RED;
+        let ply = 0;
+        for (; ply < RANDOM_PLIES[size]; ply++) {
+            const moves = legalMoves(board, color);
+            if (!moves.length || moves[0].caps.length) break;
+            board = applyMove(board, moves[Math.floor(random() * moves.length)]);
+            color = other(color);
+        }
+        if (ply === RANDOM_PLIES[size] && !legalMoves(board, color)[0]?.caps.length) return board;
+    }
+}
+
 const inside = (r, c, size) => r >= 0 && r < size && c >= 0 && c < size;
 
 // from から続けて取れる手を集める。caps は取った駒のマス（その手が終わるまで盤に残る）、origin は動かす駒の元のマス（空いたものとして扱う）

@@ -8,6 +8,7 @@
  */
 
 import { SIZE, SIZES, WHITE, colorOf, squareName, samePath, pathName } from './rules.js';
+import { createSeed } from './random.js';
 import LocalGameController, { loadSavedGame, clearSavedGame } from './game-controller.js';
 import { normalizeLevel } from './cpu-player.js';
 import { symbolsSvg, pieceSvg, COLOR_NAME, PIECE_NAME } from './art.js';
@@ -44,7 +45,7 @@ const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&am
 const reduceMotion = () => !Motion.enabled(); // 速さが「なし」（動きを減らす設定を含む）
 
 function loadSettings() {
-    const defaults = { mode: 'cpu', level: 'normal', color: 1, size: SIZE, rule: 'standard' };
+    const defaults = { mode: 'cpu', level: 'normal', color: 1, size: SIZE, rule: 'standard', opening: 'standard' };
     try {
         const saved = loadJson(SETTINGS_KEY, {});
         return {
@@ -52,7 +53,8 @@ function loadSettings() {
             level: normalizeLevel(saved.level ?? defaults.level),
             color: [1, 2].includes(saved.color) ? saved.color : defaults.color,
             size: SIZES.includes(saved.size) ? saved.size : defaults.size,
-            rule: ['standard', 'misere'].includes(saved.rule) ? saved.rule : defaults.rule
+            rule: ['standard', 'misere'].includes(saved.rule) ? saved.rule : defaults.rule,
+            opening: saved.opening === 'random' ? 'random' : defaults.opening
         };
     } catch {
         return defaults;
@@ -86,7 +88,8 @@ export default class UI {
             // 部屋の設定：盤の大きさ（8×8・10×10）とルール（ふつう・逆ルール）。文字で持つ
             settings: [
                 { key: 'size', label: '盤の大きさ', options: SIZE_OPTIONS },
-                { key: 'rule', label: 'ルール', options: RULE_OPTIONS }
+                { key: 'rule', label: 'ルール', options: RULE_OPTIONS },
+                { key: 'opening', label: '出だし', options: [{ value: 'standard', label: 'ふつう' }, { value: 'random', label: 'ランダム' }] }
             ],
             onStart: (controller) => this.beginGame(controller),
             onUpdate: () => this.onControllerUpdate(),
@@ -177,13 +180,13 @@ export default class UI {
     }
 
     newGame() {
-        const { mode, level, color, size, rule } = this.settings;
+        const { mode, level, color, size, rule, opening } = this.settings;
         const players = mode === 'two'
             ? [{ name: '赤', isCPU: false }, { name: '白', isCPU: false }]
             : [{ name: currentUser() || 'あなた', isCPU: false }, { name: 'CPU', isCPU: true, cpuLevel: level }];
         if (mode === 'cpu' && color === 2) players.reverse();
         // 既定（8×8・ふつう）のときは、設定を記録に入れない（従来の記録と同じ）
-        this.startGame({ players, options: { startedAt: Date.now(), ...(size !== SIZE ? { size } : {}), ...(rule === 'misere' ? { misere: true } : {}) } });
+        this.startGame({ players, options: { startedAt: Date.now(), ...(size !== SIZE ? { size } : {}), ...(rule === 'misere' ? { misere: true } : {}), ...(opening === 'random' ? { opening, seed: createSeed() } : {}) } });
     }
 
     stopGame() {
@@ -209,6 +212,11 @@ export default class UI {
         pick('#color', 'color', Number);
         pick('#size', 'size', Number);
         pick('#rule', 'rule');
+        $('#opening-random').addEventListener('click', () => {
+            this.settings.opening = this.settings.opening === 'random' ? 'standard' : 'random';
+            saveSettings(this.settings);
+            this.renderSetup();
+        });
         $('#start').addEventListener('click', () => this.newGame());
         $('#resume').addEventListener('click', () => {
             const saved = loadSavedGame();
@@ -323,6 +331,7 @@ export default class UI {
         mark('#color', color);
         mark('#size', size);
         mark('#rule', rule);
+        $('#opening-random').setAttribute('aria-checked', String(this.settings.opening === 'random'));
         document.querySelectorAll('.cpu-only').forEach(el => el.classList.toggle('off', mode !== 'cpu'));
     }
 
@@ -361,6 +370,8 @@ export default class UI {
             <h3>逆ルール</h3>
             <p>タイトル画面で「逆ルール」を選ぶと、勝ち負けが逆になります（ギブアウェイ）。<strong>自分の駒を取られ尽くした側、または動かせなくなった側が勝ち</strong>です。動き方、取るときは必ず取ること、連続ジャンプ、キングは、ふつうのルールと同じです。</p>
             <p>相手に取らせたいので、わざと駒を差し出します。取れるときは必ず取る決まりを使って、相手に駒を取らせて数を減らしましょう。キングは動きやすく、駒を失いにくいので、逆ルールでは重荷になります。</p>
+            <h3>ランダムな出だし</h3>
+            <p>タイトル画面の<b>出だしランダム</b>（オンラインはロビーの「出だし」）で、最初の配置から数手（8×8 は4手、10×10 は6手）を無作為に進めた局面から始めます。大会の「3手くじ」と同じ考え方で、駒の数は同じ、赤の番から始まり、すぐに取れる駒はありません。</p>
             <h3>操作</h3>
             <p>動かせる駒が光ります。駒を押すと行き先が光るので、行き先を押すと動きます。連続ジャンプは、着く先を順に押します。もう一度同じ駒を押すと、選びなおせます。右上の矢印で1手戻せます（待った。CPU 戦では、あなたの手とそのあとの CPU の手を戻します）。白で遊ぶときは、盤が回り、自分の駒が手前になります。</p>
             <h3>CPU の強さ</h3>
@@ -472,7 +483,7 @@ export default class UI {
         board.innerHTML = cells.join('');
         board.style.setProperty('--n', String(size));
         board.classList.toggle('mine', mine);
-        $('#rule-badge').innerHTML = [size !== SIZE ? `${size}×${size}` : '', view.misere ? '逆ルール' : ''].filter(Boolean).map(t => `<span>${t}</span>`).join('');
+        $('#rule-badge').innerHTML = [size !== SIZE ? `${size}×${size}` : '', view.misere ? '逆ルール' : '', view.opening ? 'ランダムな出だし' : ''].filter(Boolean).map(t => `<span>${t}</span>`).join('');
         this.anim = null;
         if (anim) this.animateMove(anim, flip);
     }
