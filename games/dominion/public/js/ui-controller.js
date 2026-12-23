@@ -18,6 +18,7 @@ import { CARD_SETS_SETTING } from './card-set-info.js';
 import { loadSavedGame } from './game-controller.js';
 import { music } from './music.js';
 import * as Motion from './motion/motion.js';
+import { STALL_MESSAGE } from './cpu-levels.js';
 
 // 表示設定はブラウザに保存し、次回以降も引き継ぐ
 const SETTINGS_KEY = 'dominion.settings';
@@ -413,7 +414,7 @@ class UIController {
 
         this.cpuTimer = Motion.afterIdle(() => {
             this.cpuTimer = null;
-            this.gameController.runCpuStep();
+            if (this.gameController.runCpuStep()) this.showToast(STALL_MESSAGE);
             // 画面が更新されない手でも止まらないよう、次の手を予約し直す
             this.scheduleCpuStep();
         }, this.gameController.cpuStepDelayMs?.() ?? UIController.CPU_STEP_DELAY_MS);

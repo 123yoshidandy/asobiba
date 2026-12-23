@@ -11,6 +11,7 @@ import { createGameView, hydrateGameView } from './game-view.js';
 import { runCpuStep, isCpuTurn, cpuActor, setupCpuSeats, setupCpuDelay } from './cpu-player.js';
 import * as Motion from './motion/motion.js';
 import { loadJson, saveJson, removeItem } from './safe-storage.js';
+import { STALL_MESSAGE, createStallGuard } from './cpu-levels.js';
 
 const CPU_STEP_DELAY_MS = 700; // CPUの手は1手ずつ間を置いて見せる
 const REALTIME_CPU_STEP_DELAY_MS = 350; // リアルタイムモードでは、CPU が並んで動くので間を短くする
@@ -37,6 +38,9 @@ export function clearSavedGame() {
 }
 
 export default class LocalGameController {
+    // CPU が進まないときに、次の予約をやめる
+    stallGuard = createStallGuard();
+
     // players: [{ name, isCPU }] / listeners: onUpdate() / onError(message) / options: { mode, saved, level }
     // saved（loadSavedGame の中身）を渡すと、記録から再現して続きから遊ぶ
     constructor(players, listeners = {}, { mode = 'classic', saved = null, level = 'normal' } = {}) {
@@ -104,14 +108,17 @@ export default class LocalGameController {
             return;
         }
         if (!isCpuTurn(this.game)) return;
+        if (this.stallGuard.stopped(this.game)) return;
         // 演出の動きが終わってから、間を置いて CPU が打つ
         this.cpuTimer = Motion.afterIdle(() => {
             // どこで例外が出ても、必ず次の手を予約する（対戦が止まらないように）
+            const before = this.game.commands.length;
             try {
                 this.stepCpu();
             } catch (error) {
                 console.error(error);
             } finally {
+                if (this.stallGuard.record(this.game, before)) this.listeners.onError?.(STALL_MESSAGE);
                 this.save();
                 try {
                     this.listeners.onUpdate?.();

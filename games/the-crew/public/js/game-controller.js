@@ -10,6 +10,7 @@ import { runCpuStep, hasCpuWork, legalCommands, suggest } from './cpu.js';
 import { createSeed } from './random.js';
 import * as storage from './storage.js';
 import * as Motion from './motion/motion.js';
+import { STALL_MESSAGE, createStallGuard } from './cpu-levels.js';
 
 export const CPU_STEP_DELAY_MS = 900; // CPU の手は、何をしたか読める間を置いて1手ずつ見せる
 const TRICK_PAUSE_MS = 1400;          // トリックが終わったら、取った人が分かるまで待つ
@@ -19,6 +20,9 @@ const MOTION_TRICK_PAUSE_MS = 600;
 const SAVE_KEY = 'save';
 
 export default class LocalGameController {
+    // CPU が進まないときに、次の予約をやめる
+    stallGuard = createStallGuard();
+
     // setup: { players: [{ name, isCPU }], mission, seed?, commands? } / listeners: onUpdate() / onError(message) / onEnd(result)
     constructor(setup, listeners = {}) {
         this.listeners = listeners;
@@ -87,6 +91,7 @@ export default class LocalGameController {
         if (this.paused || !hasCpuWork(this.game)) return;
         const moving = Motion.enabled();
         const delay = kind === 'trick' ? (moving ? MOTION_TRICK_PAUSE_MS : TRICK_PAUSE_MS) : (moving ? MOTION_STEP_DELAY_MS : CPU_STEP_DELAY_MS);
+        if (this.stallGuard.stopped(this.game)) return;
         this.cancelCpu = Motion.afterIdle(() => this.cpuStep(), delay);
     }
 
@@ -105,6 +110,7 @@ export default class LocalGameController {
             if (command) this.game.applyCommand(seat, command);
         }
         if (this.game.commands.length !== count) this.stalls = 0;
+        if (this.stallGuard.record(this.game, count)) this.listeners.onError?.(STALL_MESSAGE);
         this.afterMove();
     }
 

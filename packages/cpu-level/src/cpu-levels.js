@@ -33,3 +33,36 @@ export function createNormalizeLevel({ aliases = STANDARD_ALIASES, extraIds = []
         return table.get(id) ?? 'normal';
     };
 }
+
+// CPU の手番が進まないまま、この回数続いたら、次を予約しない
+export const STALL_LIMIT = 3;
+export const STALL_MESSAGE = 'CPU が進めなくなりました。「ホームに戻る」を押して、始め直してください';
+
+/**
+ * CPU が同じ局面で進まないのを数える。局面は「game の物」と「記録の長さ」で見分けるので、
+ * 人が操作した・待った・新しいゲームや「続きから」で始め直したときは、ひとりでに数え直す。
+ *   record(game, before)  CPU に1手打たせたあとに呼ぶ（before は打たせる前の game.commands.length）。
+ *                         進まないのが limit 回目になった、その1回だけ true（知らせを出す）
+ *   stopped(game)         次の手を予約してはいけないなら true
+ */
+export function createStallGuard(limit = STALL_LIMIT) {
+    let last = null;
+    let at = -1;
+    let count = 0;
+    return {
+        record(game, before) {
+            const length = game.commands.length;
+            if (length !== before) {
+                count = 0;
+                return false;
+            }
+            count = last === game && at === length ? count + 1 : 1;
+            last = game;
+            at = length;
+            return count === limit;
+        },
+        stopped(game) {
+            return count >= limit && last === game && at === game.commands.length;
+        }
+    };
+}

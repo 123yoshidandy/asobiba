@@ -9,6 +9,7 @@ import { createGameView } from './game-view.js';
 import { runCpuStep, cpuActors, normalizeLevel, PROFILES } from './cpu-player.js';
 import * as Motion from './motion/motion.js';
 import { createSaveSlot } from './safe-storage.js';
+import { STALL_MESSAGE, createStallGuard } from './cpu-levels.js';
 
 const CPU_BID_DELAY_MS = [750, 1150];  // 競りで CPU が選ぶまでの間（毎回少しずつ違う）
 const CPU_SELL_DELAY_MS = [350, 800];  // 売りで CPU が出すまでの間（全員が同時に選ぶので短め）
@@ -23,6 +24,9 @@ export const loadSavedGame = () => saveSlot.load();
 export const clearSavedGame = () => saveSlot.clear();
 
 export default class LocalGameController {
+    // CPU が進まないときに、次の予約をやめる
+    stallGuard = createStallGuard();
+
     // setup: { players, options, level } か、保存した { players, options, commands, level }。listeners: onUpdate()・onError(message)
     constructor(setup, listeners = {}) {
         this.listeners = listeners;
@@ -72,13 +76,16 @@ export default class LocalGameController {
         const bidding = this.game.phase === 'bid';
         const [min, max] = bidding ? CPU_BID_DELAY_MS : CPU_SELL_DELAY_MS;
         const delay = min + Math.random() * (max - min) + (bidding ? Math.min(400, this.game.high * CPU_PER_BID_MS) : 0);
+        if (this.stallGuard.stopped(this.game)) return;
         this.cancelCpu = Motion.afterIdle(() => {
+            const before = this.game.commands.length;
             try {
                 const seat = cpuActors(this.game)[0];
                 if (seat !== undefined) runCpuStep(this.game, seat, PROFILES[this.level]);
             } catch (error) {
                 console.error(error);
             } finally {
+                if (this.stallGuard.record(this.game, before)) this.listeners.onError?.(STALL_MESSAGE);
                 this.save();
                 try {
                     this.listeners.onUpdate?.();

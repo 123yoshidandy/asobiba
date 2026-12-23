@@ -10,12 +10,16 @@ import { chooseCommand, isCpuTurn, CPU_STYLES, normalizeLevel, suggest } from '.
 import { createSeed } from './random.js';
 import * as storage from './storage.js';
 import * as Motion from './motion/motion.js';
+import { STALL_MESSAGE, createStallGuard } from './cpu-levels.js';
 
 export const CPU_STEP_DELAY_MS = 800;  // 盤面が変わる手は、見える間を置く
 export const CPU_QUICK_DELAY_MS = 300; // 手番を終える・天気を選ぶなど、見た目の変わらない手
 const SAVE_KEY = 'save';
 
 export default class LocalGameController {
+    // CPU が進まないときに、次の予約をやめる
+    stallGuard = createStallGuard();
+
     // setup: { players: [{ name, isCPU }], level, seed?, commands? } / listeners: onUpdate() / onError(message)
     constructor(setup, listeners = {}) {
         this.listeners = listeners;
@@ -72,6 +76,7 @@ export default class LocalGameController {
     scheduleCpu(delay = CPU_STEP_DELAY_MS) {
         this.cancelCpu?.();
         if (this.paused || !isCpuTurn(this.game)) return;
+        if (this.stallGuard.stopped(this.game)) return;
         // 盤の動きが終わってから間をおく（CPU の手が動きを追い越さない）
         this.cancelCpu = Motion.afterIdle(() => this.cpuStep(), delay);
     }
@@ -94,6 +99,7 @@ export default class LocalGameController {
             else if (this.game.canEndTurn()) this.game.applyCommand(seat, { type: 'endTurn' });
         }
         if (this.game.commands.length !== count) this.stalls = 0;
+        if (this.stallGuard.record(this.game, count)) this.listeners.onError?.(STALL_MESSAGE);
         // 次の手：今の手が見た目の変わらないものなら、続けて早めに
         const next = command && ['endTurn', 'weather', 'complete'].includes(command.type) ? CPU_QUICK_DELAY_MS : CPU_STEP_DELAY_MS;
         this.afterMove(next);

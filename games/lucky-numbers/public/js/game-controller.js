@@ -10,6 +10,7 @@ import { createGameView, hydrateGameView } from './game-view.js';
 import { runLeveledCpuStep, normalizeLevel } from './cpu-level.js';
 import * as Motion from './motion/motion.js';
 import { loadJson, removeItem } from './safe-storage.js';
+import { STALL_MESSAGE, createStallGuard } from './cpu-levels.js';
 
 const CPU_STEP_DELAY_MS = 600; // CPUの手は1手ずつ間を置いて見せる
 const SAVE_KEY = 'lucky-numbers.save';
@@ -30,6 +31,9 @@ export function clearSavedGame() {
 }
 
 export default class LocalGameController {
+    // CPU が進まないときに、次の予約をやめる
+    stallGuard = createStallGuard();
+
     // setup: { players: [{ name, isCPU }], level } か、保存した { players, options, commands, level }
     // listeners: onUpdate() / onError(message)
     constructor(setup, listeners = {}) {
@@ -74,9 +78,16 @@ export default class LocalGameController {
     scheduleCpu() {
         this.cancelCpu();
         if (this.game.phase !== 'play' || !this.game.getCurrentPlayer().isCPU) return;
+        if (this.stallGuard.stopped(this.game)) return;
         // タイルが飛ぶ動きが終わってから打つ
         this.cpuWait = Motion.afterIdle(() => {
-            runLeveledCpuStep(this.game, this.level);
+            const before = this.game.commands.length;
+            try {
+                runLeveledCpuStep(this.game, this.level);
+            } catch (error) {
+                console.error(error);
+            }
+            if (this.stallGuard.record(this.game, before)) this.listeners.onError?.(STALL_MESSAGE);
             this.save();
             this.listeners.onUpdate?.();
             this.scheduleCpu();

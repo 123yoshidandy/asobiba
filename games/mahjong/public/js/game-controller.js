@@ -9,6 +9,7 @@ import { createGameView } from './game-view.js';
 import { runCpuStep, cpuActors, suggest } from './cpu-player.js';
 import * as Motion from './motion/motion.js';
 import { createSaveSlot } from './safe-storage.js';
+import { STALL_MESSAGE, createStallGuard } from './cpu-levels.js';
 
 const CPU_TURN_MS = [520, 820];  // CPU が打牌するまでの間（毎回少しずつ違う）
 const CPU_CALL_MS = 380;         // 鳴くかどうかを答えるまでの間
@@ -27,6 +28,9 @@ export const loadSavedGame = () => saveSlot.load();
 export const clearSavedGame = () => saveSlot.clear();
 
 export default class LocalGameController {
+    // CPU が進まないときに、次の予約をやめる
+    stallGuard = createStallGuard();
+
     // setup: { players, options } か、保存した { players, options, commands }。listeners: onUpdate()・onError(message)
     constructor(setup, listeners = {}) {
         this.listeners = listeners;
@@ -92,9 +96,10 @@ export default class LocalGameController {
         }
         const last = game.events.at(-1);
         if (last?.type === 'call' && game.phase !== 'result') delay += moving ? MOTION_AFTER_CALL_MS : CPU_AFTER_CALL_MS;
+        if (this.stallGuard.stopped(this.game)) return;
         // 画面の動きが終わってから間をおいて打つ（動きを追い越さない）
         this.cancelCpu = Motion.afterIdle(() => {
-            const progress = game.commands.length;
+            const before = this.game.commands.length;
             try {
                 const seat = cpuActors(this.game)[0];
                 if (seat !== undefined) runCpuStep(this.game, seat);
@@ -102,8 +107,9 @@ export default class LocalGameController {
                 console.error(error);
             } finally {
                 // 3回続けて進まなければ、止まらないように見送り・ツモ切り・次へで抜ける
-                this.stalls = this.game.commands.length === progress ? this.stalls + 1 : 0;
+                this.stalls = this.game.commands.length === before ? this.stalls + 1 : 0;
                 if (this.stalls >= 3) this.forceStep();
+                if (this.stallGuard.record(this.game, before)) this.listeners.onError?.(STALL_MESSAGE);
                 this.save();
                 try {
                     this.listeners.onUpdate?.();
