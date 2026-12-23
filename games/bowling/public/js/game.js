@@ -170,7 +170,8 @@ export function eventText(event, nameOf) {
         }
         case 'end': {
             const names = event.winners.map(nameOf).join('・');
-            return event.winners.length > 1 ? `引き分け（${names}）` : `${names}の勝ち`;
+            if (event.winners.length === 1) return `${names}の勝ち`;
+            return event.winners.length === event.totals.length ? `引き分け（${names}）` : `${names}が同点で1位`;
         }
         default: return null;
     }

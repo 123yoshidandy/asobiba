@@ -752,7 +752,7 @@ export default class UI {
         if (!v?.result) return;
         const res = v.result;
         const winners = new Set(res.winners);
-        const title = v.solo ? `${res.players[0].total}点` : res.winners.includes(v.you) ? (res.winners.length > 1 ? '引き分け' : 'あなたの勝ち') : `${res.winners.map(i => v.players[i].name).join('と')}の勝ち`;
+        const title = v.solo ? `${res.players[0].total}点` : res.winners.includes(v.you) ? (res.winners.length > 1 ? (res.winners.length === v.players.length ? '引き分け' : '同点で1位') : 'あなたの勝ち') : `${res.winners.map(i => v.players[i].name).join('と')}の勝ち`;
         $('#result-title').textContent = title;
         const cols = v.players.map((p, i) => `<th class="${winners.has(i) ? 'win' : ''}">${escapeHtml(p.name)}</th>`).join('');
         const row = (label, values) => `<tr><td><span class="ic">${label}</span></td>${values.map(x => `<td>${x}</td>`).join('')}</tr>`;

@@ -829,7 +829,8 @@ export default class UI {
         const results = this.view.results;
         const me = this.view.seat;
         const won = results.find(r => r.seat === me)?.rank === 1;
-        $('#result-title').textContent = won ? 'あなたの勝ち！' : `${results[0].name}の勝ち`;
+        const leaders = results.filter(r => r.rank === 1);
+        $('#result-title').textContent = leaders.length > 1 && leaders.length === results.length ? '引き分け' : won ? (leaders.length > 1 ? '同点で1位' : 'あなたの勝ち！') : `${leaders.map(r => r.name).join('と')}の勝ち`;
         $('#result-list').innerHTML = results.map(r => {
             const eras = r.eras.map((e, i) => `${i === 0 ? '運河' : '鉄道'} ${e.links + e.tiles}（リンク${e.links}・タイル${e.tiles}）`).join('<br>');
             return `<li class="${r.seat === me ? 'me' : ''}"><span class="rank">${r.rank}</span><span class="rname" style="color:${PLAYER_COLORS[r.seat]}">${escapeHtml(r.name)}</span><span class="rvp"><b>${r.vp}</b>点</span><span class="rsub">${eras}<br>収入 ${r.income}・£${r.money}</span></li>`;

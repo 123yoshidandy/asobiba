@@ -629,7 +629,7 @@ export default class UI {
             music.play('win');
         } else {
             const youWon = winners.includes(you);
-            $('#result-title').textContent = youWon ? (winners.length > 1 ? '同点で勝ち' : 'あなたの勝ち') : `${winners.map(id => players[id].name).join('と')}の勝ち`;
+            $('#result-title').textContent = youWon ? (winners.length > 1 ? (winners.length === players.length ? '引き分け' : '同点で勝ち') : 'あなたの勝ち') : `${winners.map(id => players[id].name).join('と')}の勝ち`;
             note.hidden = true;
             const order = [...players].sort((a, b) => b.pairs - a.pairs || a.id - b.id);
             $('#result-list').innerHTML = order.map(p => `<li class="${winners.includes(p.id) ? 'winner' : ''} ${p.id === you ? 'mine' : ''}">

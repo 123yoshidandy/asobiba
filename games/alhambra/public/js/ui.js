@@ -698,7 +698,8 @@ export default class UI {
                 <td>${p.id === 'dirk' ? '-' : r.wall}</td><td><b>${r.total}</b></td><td class="sum"><b>${p.score}</b></td></tr>`;
         }).join('');
         const title = final
-            ? (view.winners.length > 1 ? '引き分け' : view.winners[0] === view.you ? 'あなたの勝ち' : `${view.players[view.winners[0]].name}の勝ち`)
+            ? (view.winners.length > 1 && view.winners.length === view.players.length ? '引き分け'
+                : view.winners.includes(view.you) ? (view.winners.length > 1 ? '同点で1位' : 'あなたの勝ち') : `${view.winners.map(i => view.players[i].name).join('と')}の勝ち`)
             : `${ROUND_NAMES[round]}の得点`;
         $('#scores-title').textContent = title;
         $('#scores-body').innerHTML = `<table class="score-table round">${head}${rows}</table>`;

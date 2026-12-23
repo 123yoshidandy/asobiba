@@ -527,7 +527,7 @@ function showResult() {
     if (!view?.ranking || scene !== 'game') return;
     const winners = view.ranking.filter(r => r.rank === 1).map(r => view.players[r.seat]);
     const names = winners.map(p => p.name).join('と');
-    $('result-title').textContent = winners.length === 1 && winners[0].id === view.seat ? 'あなたの勝ち' : `${names}の勝ち`;
+    $('result-title').textContent = winners.length > 1 && winners.length === view.players.length ? '引き分け' : winners.some(p => p.id === view.seat) ? (winners.length > 1 ? '同点で1位' : 'あなたの勝ち') : `${names}の勝ち`;
     $('result-body').innerHTML = view.ranking.map(r => {
         const p = view.players[r.seat];
         const b = p.breakdown;

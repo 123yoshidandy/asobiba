@@ -637,7 +637,7 @@ export default class UI {
         const v = this.view;
         if (!v || v.phase !== 'end') return;
         const winners = v.winners.map(id => v.players[id].name);
-        $('#result-title').textContent = v.winners.includes(v.you) ? (v.winners.length > 1 ? '同点で勝ち' : 'あなたの勝ち') : `${winners.join('と')}の勝ち`;
+        $('#result-title').textContent = v.winners.includes(v.you) ? (v.winners.length > 1 ? (v.winners.length === v.players.length ? '引き分け' : '同点で勝ち') : 'あなたの勝ち') : `${winners.join('と')}の勝ち`;
         const ranked = [...v.players].sort((a, b) => b.coins - a.coins || b.handCount - a.handCount);
         $('#result-table').innerHTML = `<table><thead><tr><th></th><th>金</th><th>手札</th></tr></thead><tbody>
             ${ranked.map(p => `<tr class="${v.winners.includes(p.id) ? 'win' : ''} ${p.id === v.you ? 'you' : ''}"><th><i class="dot" style="--c:${COLORS[p.id]}"></i>${escapeHtml(p.name)}</th><td class="total">${p.coins}</td><td>${p.handCount}</td></tr>`).join('')}
