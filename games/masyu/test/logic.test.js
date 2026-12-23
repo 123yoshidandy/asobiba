@@ -1,3 +1,4 @@
+import masyu from '../public/js/puzzles/masyu/index.js';
 import { describe, it, expect } from 'vitest';
 import { generate, countSolutions, solvesByLogic, geometry, isSolution, pearlProblems, SIZES, NONE, WHITE, BLACK } from '../public/js/puzzles/masyu/logic.js';
 
@@ -62,6 +63,21 @@ describe('ましゅのロジック', () => {
                 expect(countSolutions(puzzle, 2).count).toBe(1);
                 if (difficulty === 'easy') expect(solvesByLogic(puzzle)).toBe(true);
             }
+        }
+    });
+});
+
+describe('ヒントは、× を付ける手を示さない', () => {
+    it('線（か黒マス）の手だけで、最後まで解ける', () => {
+        for (const difficulty of ['easy', 'normal', 'hard']) {
+            const puzzle = masyu.generate(7, difficulty);
+            let state = masyu.initialState(puzzle);
+            for (let i = 0; i < 400 && !masyu.check(puzzle, state).solved; i++) {
+                const { input } = masyu.hint(puzzle, state);
+                expect(input.value).not.toBe(2);
+                state = masyu.applyInput(puzzle, state, input);
+            }
+            expect(masyu.check(puzzle, state).solved).toBe(true);
         }
     });
 });

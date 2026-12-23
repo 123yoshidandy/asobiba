@@ -108,3 +108,18 @@ describe('ヤジリンのロジック', () => {
         expect(yajilin.check(puzzle, mark([2])).errors).toEqual([]);
     });
 });
+
+describe('ヒントは、× を付ける手を示さない', () => {
+    it('線（か黒マス）の手だけで、最後まで解ける', () => {
+        for (const difficulty of ['easy', 'normal', 'hard']) {
+            const puzzle = yajilin.generate(7, difficulty);
+            let state = yajilin.initialState(puzzle);
+            for (let i = 0; i < 400 && !yajilin.check(puzzle, state).solved; i++) {
+                const { input } = yajilin.hint(puzzle, state);
+                expect(input.value).not.toBe(2);
+                state = yajilin.applyInput(puzzle, state, input);
+            }
+            expect(yajilin.check(puzzle, state).solved).toBe(true);
+        }
+    });
+});
