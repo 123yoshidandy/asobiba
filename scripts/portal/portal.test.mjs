@@ -13,7 +13,7 @@ import {
 } from './filter.js';
 import { memoryStorage } from './settings-model.js';
 import { loadAdded } from './added.mjs';
-import { gameMetadata, playersFromCode, parseMinutes, GENRES as ALL_GENRES, PLAYING_CARD_GAMES, NON_BOARD_GENRE } from './metadata.mjs';
+import { gameMetadata, playersFromCode, parseMinutes, GENRES as ALL_GENRES, NON_BOARD_GENRE } from './metadata.mjs';
 
 const GENRES = ['ボードゲーム', '協力', 'パズル'];
 const game = (overrides) => ({
@@ -378,16 +378,15 @@ test('一覧の見出しは、絞っていなければ全部の本数、絞っ�
     assert.equal(resultsHeading(true, 0, 176), '条件に合うゲーム（0本）');
 });
 
-test('ジャンル「トランプ」は、PLAYING_CARD_GAMES のゲームに自動で付き、ジャンルの並び順に入る', () => {
+test('ジャンル「トランプ」は、portal.playingCards のゲームに自動で付き、ジャンルの並び順に入る', () => {
     const dir = mkdtempSync(join(tmpdir(), 'portal-'));
     try {
         for (const name of ['poker-like', 'other']) {
             mkdirSync(join(dir, name, 'public'), { recursive: true });
-            writeFileSync(join(dir, name, 'package.json'), JSON.stringify({ portal: { original: 'X', genres: ['パズル', 'カードゲーム'], players: [2] } }));
+            writeFileSync(join(dir, name, 'package.json'), JSON.stringify({ portal: { original: 'X', genres: ['パズル', 'カードゲーム'], players: [2], playingCards: name === 'poker-like' } }));
         }
-        const withSet = (game) => { PLAYING_CARD_GAMES.add('poker-like'); try { return gameMetadata(dir, game).genres; } finally { PLAYING_CARD_GAMES.delete('poker-like'); } };
-        assert.deepEqual(withSet('poker-like'), ['ボードゲーム以外', 'カードゲーム', 'トランプ', 'パズル']);
-        assert.deepEqual(withSet('other'), ['ボードゲーム以外', 'カードゲーム', 'パズル']);
+        assert.deepEqual(gameMetadata(dir, 'poker-like').genres, ['ボードゲーム以外', 'カードゲーム', 'トランプ', 'パズル']);
+        assert.deepEqual(gameMetadata(dir, 'other').genres, ['ボードゲーム以外', 'カードゲーム', 'パズル']);
     } finally {
         rmSync(dir, { recursive: true, force: true });
     }
@@ -427,11 +426,6 @@ test('「ボードゲーム以外」のボタンはなくなった：古い URL 
     assert.deepEqual(parseState(`?genre=${encodeURIComponent(NON_BOARD_GENRE)}&genre=パズル`, chips), state({ genres: ['パズル'], excludeGenres: ['ボードゲーム'] }));
     assert.deepEqual(parseState(`?nogenre=${encodeURIComponent(NON_BOARD_GENRE)}`, chips), EMPTY_STATE, 'ボタンにないジャンルの除外は、無視する');
     assert.deepEqual(parseState(`?genre=ボードゲーム&genre=${encodeURIComponent(NON_BOARD_GENRE)}`, chips).genres, ['ボードゲーム'], '含めるほうを優先する');
-});
-
-test('PLAYING_CARD_GAMES の名前は、games/ に実在するゲームだけ（改名・削除の取り残しを防ぐ）', () => {
-    const gamesDir = join(import.meta.dirname, '..', '..', 'games');
-    for (const name of PLAYING_CARD_GAMES) assert.ok(existsSync(join(gamesDir, name)), name);
 });
 
 test('検索：ジャンル・人数・遊びやすさの言い換えでも見つかる（1文字の語には使わない）', () => {

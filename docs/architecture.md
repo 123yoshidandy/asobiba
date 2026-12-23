@@ -151,9 +151,9 @@ games/azul/
 
    - 取り込みの前に `node scripts/integrate-game.mjs <名前>…` を流すと、まとめて整う（`npm install` は別に流す）。`package.json` の `name` をフォルダ名に揃え、`online-config.js` が今の形（`GAME` だけ）か確かめ、`package-lock.json` を作り直す（git にまだファイルのない作りかけのゲームの分は、今回渡さなければ lock から外す）。何も渡さないと使い方を出して終わる
    - 音を足したら、`node packages/sound/tools/lint-songs.mjs --games <名前>` と、`packages/sound` の `test/songs.test.js` の両方を通す（和声の検査。曲を直したら流し直す）
-   - ジャンル「トランプ」を付けるゲーム（標準の52枚で遊ぶもの）は、`scripts/portal/metadata.mjs` の `PLAYING_CARD_GAMES` にも足す（`portal.genres` には書かない。名前が `games/` にないとテストが落ちる）
+   - ジャンル「トランプ」を付けるゲーム（標準の52枚で遊ぶもの）は、`package.json` の `portal.playingCards` を `true` にする（`portal.genres` には書かない）
 
-8. **登録。** 一覧のページと公開に、ゲームの一覧への登録はいらない（トランプは上の `PLAYING_CARD_GAMES`）。`scripts/build-site.mjs` が `games/*/package.json` のあるフォルダをすべて拾う。main にコミットすると、`pages.yml` が公開する（標準の達成状況の表は、その Job summary に出る）。オンライン対戦は、サーバーの配備のあと、リポジトリ直下の `online-url.js`（全ゲームで1か所）に接続先を書く（空のあいだは、公開したページに「オンラインで遊ぶ」が出ない）
+8. **登録。** 一覧のページと公開に、ゲームの一覧への登録はいらない（トランプの印は上の `portal.playingCards`）。`scripts/build-site.mjs` が `games/*/package.json` のあるフォルダをすべて拾う。main にコミットすると、`pages.yml` が公開する（標準の達成状況の表は、その Job summary に出る）。オンライン対戦は、サーバーの配備のあと、リポジトリ直下の `online-url.js`（全ゲームで1か所）に接続先を書く（空のあいだは、公開したページに「オンラインで遊ぶ」が出ない）
 9. **追加日（「新着」の印）。** コミットしたあとに `node scripts/portal/update-added.mjs` を流し、`scripts/portal/added.json`（ゲーム名 → 追加日）に足してコミットする。追加日は、`games/<名前>/package.json` を最初にコミットした日（git の履歴から求める）。データにない新しいゲームは、一覧に出るが、「新着」の印は付かず、「新着順」の最後になる（`build-site.mjs` が、追加日のないゲームを警告する）。追加から14日以内のゲームに印が付く。ビルドは git を呼ばず、このファイルだけを読む（CI は浅い clone のため）。全部求め直すときは `--all`（浅い clone では流せない）
 
 ## ゲーム固有の設計メモ

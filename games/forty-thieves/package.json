@@ -8,6 +8,7 @@
     "solver-bench": "node scripts/solver-bench.mjs"
   },
   "portal": {
+    "playingCards": true,
     "original": "Forty Thieves",
     "aliases": [
       "フォーティーシーブズ",

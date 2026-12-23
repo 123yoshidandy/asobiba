@@ -8,6 +8,7 @@
     "cpu-match": "node scripts/cpu-match.mjs"
   },
   "portal": {
+    "playingCards": true,
     "original": "Spades",
     "genres": [
       "カードゲーム"

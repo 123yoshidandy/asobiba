@@ -5,6 +5,8 @@
 //   画面側の写しがなく、server/src/game-definition.js（ゲームの定義）だけのゲームは、まだ画面から対戦できないので含めない
 // - 原題とジャンル：package.json の portal.original と portal.genres に書く（コードからは分からないため）。
 //   portal.aliases（読みや別名）は任意
+// - 標準の52枚のトランプ（スート・ランク）で遊ぶゲームは、package.json の portal.playingCards を true にする。
+//   ジャンル「トランプ」は portal.genres に書かず、ここから付ける（花札・UNO 型・専用カードのゲームは含めない）
 // - 遊ぶ時間と難しさ：package.json の portal.minutes と portal.weight に書く（docs/standards.md の portal-meta）
 //   minutes：このブラウザ版で1ゲーム（パズルは1問）を遊ぶ分数。20 か、幅があれば [20, 30]。
 //     原作の箱の時間をもとに、CPU の手番がすぐ終わる分を短くする
@@ -23,17 +25,6 @@ export const GENRES = [
 
 // 自動で付くジャンル（portal.genres には書かない）。「ボードゲーム以外」は、ジャンル「ボードゲーム」を持たないゲームに付く
 export const NON_BOARD_GENRE = 'ボードゲーム以外';
-
-// 標準の52枚のトランプ（スート・ランク）で遊ぶゲーム。ジャンル「トランプ」は portal.genres に書かず、ここから付ける
-// （花札・UNO 型・専用カードのゲームは含めない。トランプのゲームを足したら、この一覧にも足す）
-export const PLAYING_CARD_GAMES = new Set([
-    'accordion', 'baccarat', 'beggar-my-neighbour', 'blackjack', 'calculation', 'card-war', 'concentration', 'couple',
-    'crazy-eights', 'cribbage', 'daifugo', 'dou-dizhu', 'doubt', 'draw-poker', 'durak', 'euchre', 'forty-thieves', 'freecell',
-    'gin-rummy', 'go-fish', 'golf-solitaire', 'gonin-kan', 'hearts', 'high-low', 'kings-corner', 'klondike', 'napoleon',
-    'oh-hell', 'old-maid', 'page-one', 'picture-cards', 'pig-tail', 'pinochle', 'pyramid', 'rummy', 'seven-bridge',
-    'seven-card-stud', 'sevens', 'spades', 'speed', 'spider', 'texas-holdem', 'tripeaks', 'video-poker', 'whist',
-    'card-golf', 'cassino', 'goofspiel', 'mau-mau', 'ninety-nine', 'palace', 'spit', 'spite-and-malice', 'sixty-six', 'thirty-one', 'three-card-poker', 'canasta', 'monte-carlo', 'go-boom', 'bezique', 'pishti', 'piquet', 'belote', 'yaniv', 'indian-poker', 'skat'
-]);
 
 // netplay/ は netplay-kit の写しなので、人数の定数を探さない
 const SKIP_DIRS = new Set(['node_modules', 'netplay']);
@@ -114,6 +105,10 @@ export const gameMetadata = (gamesDir, game, { urlFile = join(gamesDir, '..', 'o
         errors.push('portal.aliases は、読みや別名の文字列の一覧で書く');
     }
 
+    if (portal?.playingCards !== undefined && typeof portal.playingCards !== 'boolean') {
+        errors.push('portal.playingCards は true か false で書く');
+    }
+
     const fromCode = playersFromCode(publicDir);
     if (fromCode?.error) errors.push(fromCode.error);
     if (portal?.players !== undefined && !isPlayerList(portal.players)) {
@@ -140,7 +135,7 @@ export const gameMetadata = (gamesDir, game, { urlFile = join(gamesDir, '..', 'o
         online: hasDeployedOnline(gameDir, publicDir, urlFile),
         original,
         aliases: Array.isArray(aliases) ? aliases.filter((a) => typeof a === 'string') : [],
-        genres: GENRES.filter((genre) => genres.includes(genre) || (genre === 'トランプ' && PLAYING_CARD_GAMES.has(game))
+        genres: GENRES.filter((genre) => genres.includes(genre) || (genre === 'トランプ' && portal?.playingCards === true)
             || (genre === NON_BOARD_GENRE && !genres.includes('ボードゲーム'))),
         minutes,
         weight,

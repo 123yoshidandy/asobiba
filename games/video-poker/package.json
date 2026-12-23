@@ -8,6 +8,7 @@
     "ev-check": "node scripts/ev-check.mjs"
   },
   "portal": {
+    "playingCards": true,
     "original": "Video Poker",
     "aliases": [
       "ジャックス・オア・ベター",
