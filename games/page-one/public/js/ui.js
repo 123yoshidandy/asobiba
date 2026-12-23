@@ -625,6 +625,11 @@ export default class UI {
 
     // ---- ダイアログ ----
 
+    // 結果の行の下に並べる、残った札
+    remainHtml(cards) {
+        return cards.length ? `<div class="r-cards">${cards.map(card => cardHtml(card, { cls: 'tiny' })).join('')}</div>` : '';
+    }
+
     showRoundResult(event) {
         const players = this.view.players;
         $('#round-title').textContent = `第${event.round}ラウンドの結果`;
@@ -637,7 +642,7 @@ export default class UI {
             <span class="r-name">${escapeHtml(players[seat].name)}</span>
             <span class="r-hand">${event.remains[seat].length === 0 ? '上がり' : `残り${event.remains[seat].length}枚`}</span>
             <span class="r-plus">${event.added[seat] > 0 ? `+${event.added[seat]}` : ''}</span>
-            <b class="r-score">${event.scores[seat]}</b></li>`).join('');
+            <b class="r-score">${event.scores[seat]}</b>${this.remainHtml(event.remains[seat])}</li>`).join('');
         $('#round-note').textContent = event.round >= event.state.rounds ? '' : `${event.state.rounds}ラウンドの合計が、一番少ない人の勝ちです`;
         $('#round-result').showModal();
     }
@@ -661,9 +666,14 @@ export default class UI {
         const youWon = winners.includes(you);
         $('#result-title').textContent = youWon ? (winners.length > 1 ? '同点で勝ち' : 'あなたの勝ち') : `${winners.map(id => players[id].name).join('と')}の勝ち`;
         const order = [...players.keys()].sort((a, b) => scores[a] - scores[b] || a - b);
+        // 名前の下にラウンドごとの加点、右に最後のラウンドの加点、下の段に最後の残り札
+        const history = this.view.history ?? [];
+        const last = history.at(-1);
+        const gain = (h, seat) => (h.winner === seat ? '上がり' : `+${h.added[seat]}`);
+        const rounds = seat => (history.length > 1 ? `<small class="r-rounds">${history.map(h => gain(h, seat)).join('→')}</small>` : '');
         $('#result-list').innerHTML = order.map(seat => `<li class="${winners.includes(seat) ? 'winner' : ''} ${seat === you ? 'mine' : ''}">
-            <span class="r-name">${escapeHtml(players[seat].name)}</span>
-            <b class="r-score">${scores[seat]}</b></li>`).join('');
+            <span class="r-name">${escapeHtml(players[seat].name)}${rounds(seat)}</span>
+            ${last ? `<span class="r-plus">${gain(last, seat)}</span>` : ''}<b class="r-score">${scores[seat]}</b>${last ? this.remainHtml(last.remains[seat]) : ''}</li>`).join('');
         $('#result').showModal();
     }
 

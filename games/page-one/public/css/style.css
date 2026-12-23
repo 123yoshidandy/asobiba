@@ -283,7 +283,11 @@ dialog h2:focus-visible { outline: none; }
 
 .result-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 5px; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-x pan-y; }
 .result-list li { display: flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 10px; background: var(--panel); }
+.result-list li { flex-wrap: wrap; row-gap: 4px; }
 .result-list li.mine .r-name { color: var(--accent); }
+.result-list .r-rounds { display: block; line-height: 1.4; color: var(--muted); font-size: 11px; font-weight: 500; }
+.r-cards { display: flex; flex-wrap: wrap; gap: 3px; width: 100%; }
+.r-cards .card.tiny { --cw: 22px; --ch: 31px; }
 .result-list li.winner { box-shadow: inset 0 0 0 2px var(--gold); }
 .r-name { font-weight: 800; }
 .r-plus { margin-left: auto; color: #ffd28a; font-weight: 800; font-size: 14px; }
