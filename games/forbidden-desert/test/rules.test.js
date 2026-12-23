@@ -318,6 +318,31 @@ describe('勝ち', () => {
     });
 });
 
+describe('嵐の段階の離陸', () => {
+    const ready = () => {
+        const game = setup(['navigator', 'explorer']);
+        const pad = placeKind(game, 'launch', 11);
+        pad.revealed = true;
+        game.parts.forEach(p => { p.state = 'found'; });
+        game.phase = 'storm';
+        game.stormLeft = 2;
+        return game;
+    };
+
+    it('条件がそろっていれば、嵐のカードを引く前に離陸できる', () => {
+        const game = ready();
+        expect(game.applyCommand(0, { type: 'launch' })).toBe(true);
+        expect(game.result).toEqual({ won: true, reason: 'won' });
+    });
+
+    it('手番でない席と、条件がそろわないときは断る', () => {
+        expect(ready().applyCommand(1, { type: 'launch' })).toBe(false);
+        const game = ready();
+        game.parts[0].state = 'hidden';
+        expect(game.applyCommand(0, { type: 'launch' })).toBe(false);
+    });
+});
+
 describe('断る操作・ビュー・待った', () => {
     it('断る操作は状態を変えない', () => {
         const game = makeGame(3, { seed: 5 });

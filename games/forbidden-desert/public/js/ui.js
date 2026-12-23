@@ -586,9 +586,10 @@ export default class UI {
         undo.hidden = !!this.controller?.isOnline;
         set('undo', acting && !!this.controller?.canUndo?.());
         const pass = $('pass');
-        const launch = acting && v.launchReady;
+        // 離陸は、行動を使い切って嵐の段階に移ったあとでもできる
+        const launch = mine && (v.phase === 'actions' || v.phase === 'storm') && v.launchReady;
         pass.classList.toggle('launch', launch);
-        const storm = mine && v.phase === 'storm';
+        const storm = mine && v.phase === 'storm' && !launch;
         pass.lastChild.textContent = launch ? '離陸' : storm ? '嵐を引く' : '終える';
         set('pass', acting || storm);
         $('hint').hidden = !this.controller || !!v.result || Boolean(this.controller.isOnline); // ヒントはローカル対戦だけ
@@ -621,7 +622,7 @@ export default class UI {
         const me = v.players[seat];
         if (act === 'excavate') this.send(seat, { type: 'excavate' });
         else if (act === 'pickup') this.send(seat, { type: 'pickup' });
-        else if (act === 'pass') this.send(seat, { type: v.phase === 'storm' ? 'storm' : v.launchReady ? 'launch' : 'pass' });
+        else if (act === 'pass') this.send(seat, { type: v.launchReady ? 'launch' : v.phase === 'storm' ? 'storm' : 'pass' });
         else if (act === 'undo') {
             if (this.controller.undo()) music.play('cancel');
         } else if (act === 'share') this.openShare();
