@@ -21,6 +21,7 @@ import { symbolsSvg, tileSvg, tokenSvg, tileOnlySvg, habitatSwatch, natureSvg, h
 import * as Motion from './motion/motion.js';
 import { pic } from './help-pictures.js';
 import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
+import { cpuLevelSetting } from './cpu-levels.js';
 
 const GAME = 'cascadia';
 const SETTINGS_KEY = 'cascadia.settings';
@@ -84,7 +85,7 @@ export default class UI {
             cpuStepDelayMs: 1100,
             minPlayers: 2,
             maxPlayers: 4,
-            settings: [],
+            settings: [cpuLevelSetting()],
             onStart: (controller) => this.begin(controller),
             onUpdate: () => this.render(),
             onError: (message) => {

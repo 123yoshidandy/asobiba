@@ -25,6 +25,7 @@ import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-st
 import * as Motion from './motion/motion.js';
 import { snapshot, animateDiff } from './anim.js';
 import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
+import { cpuLevelSetting } from './cpu-levels.js';
 
 // 動きの目印：タイルは場所、線は「線:何本目」、数は欄ごとの何番目か
 const TILES = { key: el => el.getAttribute('data-slot'), value: el => el.innerHTML };
@@ -96,7 +97,7 @@ export default class UI {
             cpuStepDelayMs: 700,
             minPlayers: MIN_PLAYERS,
             maxPlayers: MAX_PLAYERS,
-            settings: [],
+            settings: [cpuLevelSetting()],
             onStart: (controller) => this.begin(controller),
             onUpdate: () => this.onUpdate(),
             onError: (message) => {

@@ -19,6 +19,7 @@ import { getServerUrl, GAME } from './online-config.js';
 import * as Motion from './motion/motion.js';
 import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
 import { createRandom } from './random.js';
+import { cpuLevelSetting } from './cpu-levels.js';
 
 const SETTINGS_KEY = 'chinchirorin.settings';
 const MIN_CPUS = MIN_PLAYERS - 1;
@@ -77,7 +78,7 @@ export default class UI {
             cpuStepDelayMs: 850,
             minPlayers: MIN_PLAYERS,
             maxPlayers: MAX_PLAYERS,
-            settings: [],
+            settings: [cpuLevelSetting()],
             onStart: (controller) => this.begin(controller),
             onUpdate: () => this.onUpdate(),
             onError: (message) => {

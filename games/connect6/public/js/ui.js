@@ -19,6 +19,7 @@ import { getServerUrl, GAME } from './online-config.js';
 import { recordResult, currentUser } from './netplay/user-stats.js';
 import * as Motion from './motion/motion.js';
 import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
+import { cpuLevelSetting } from './cpu-levels.js';
 
 const SETTINGS_KEY = 'connect6.settings';
 const RESULT_DELAY_MS = 1300;
@@ -73,7 +74,8 @@ export default class UI {
             maxPlayers: 2,
             settings: [
                 { key: 'size', label: '盤の広さ', options: SIZES.map(v => ({ value: String(v), label: SIZE_NAME[v] })) },
-                { key: 'swap', label: 'スワップ', options: [{ value: 'off', label: 'なし' }, { value: 'on', label: 'あり' }] }
+                { key: 'swap', label: 'スワップ', options: [{ value: 'off', label: 'なし' }, { value: 'on', label: 'あり' }] },
+                cpuLevelSetting()
             ],
             onStart: (controller) => this.beginGame(controller),
             onUpdate: () => this.onControllerUpdate(),

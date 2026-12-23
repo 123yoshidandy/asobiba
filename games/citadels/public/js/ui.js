@@ -16,6 +16,7 @@ import { MIN_PLAYERS, MAX_PLAYERS } from './game.js';
 import { pic } from './help-pictures.js';
 import { symbolsSvg, icon, coinHtml, characterCard, characterTag, districtCard, districtChip } from './art.js';
 import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
+import { cpuLevelSetting } from './cpu-levels.js';
 
 const GAME = 'citadels';
 const SETTINGS_KEY = 'citadels.settings';
@@ -68,7 +69,7 @@ export default class UI {
             cpuStepDelayMs: 650,
             minPlayers: MIN_PLAYERS,
             maxPlayers: MAX_PLAYERS,
-            settings: [],
+            settings: [cpuLevelSetting()],
             onStart: (controller) => this.begin(controller),
             onUpdate: () => this.render(),
             onError: (message) => {

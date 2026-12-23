@@ -43,10 +43,10 @@ describe('オンライン対戦のゲームの定義', () => {
 
     it('ロビーの設定：既定は 十字の盤・15羽。知らない値は直前の値のまま', () => {
         const { settings } = definition;
-        expect(settings.defaults()).toEqual({ variant: 'ortho', geese: '15' });
-        expect(settings.validate({ variant: 'diag', geese: 13 }, settings.defaults())).toEqual({ variant: 'diag', geese: '13' });
-        expect(settings.validate({ variant: 'x', geese: '9' }, { variant: 'diag', geese: '17' })).toEqual({ variant: 'diag', geese: '17' });
-        expect(settings.validate({}, { variant: 'ortho', geese: '15' })).toEqual({ variant: 'ortho', geese: '15' });
+        expect(settings.defaults()).toEqual({ variant: 'ortho', geese: '15', level: 'normal' });
+        expect(settings.validate({ variant: 'diag', geese: 13 }, settings.defaults())).toEqual({ variant: 'diag', geese: '13', level: 'normal' });
+        expect(settings.validate({ variant: 'x', geese: '9' }, { variant: 'diag', geese: '17' })).toEqual({ variant: 'diag', geese: '17', level: 'normal' });
+        expect(settings.validate({}, { variant: 'ortho', geese: '15' })).toEqual({ variant: 'ortho', geese: '15', level: 'normal' });
         const game = create({ variant: 'diag', geese: '17' });
         expect([game.variant, game.geeseLeft()]).toEqual(['diag', 17]);
         definition.actions.command(ctxFor(game, 0, { type: 'move', path: fox }));

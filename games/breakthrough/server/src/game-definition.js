@@ -10,26 +10,31 @@
 
 import Game, { PLAYERS, COMMAND_FIELDS } from '../../public/js/game.js';
 import { createGameView } from '../../public/js/game-view.js';
-import { runCpuStep, isCpuTurn } from '../../public/js/cpu-player.js';
+import { runCpuStep, isCpuTurn, normalizeLevel } from '../../public/js/cpu-player.js';
 import { normalizeSize } from '../../public/js/rules.js';
-import { cpuTakesOver } from 'netplay-kit/server/cpu-takes-over.js';
+import { levelSettings } from 'netplay-kit/server/level-settings.js';
 
 const SIZE_VALUES = ['8', '6'];
+
+// ロビーの設定（CPU の強さは levelSettings が足す）
+const level = levelSettings(normalizeLevel, {
+    base: {
+        defaults: () => ({ size: '8' }),
+        validate: (patch, current) => ({ size: SIZE_VALUES.includes(String(patch?.size)) ? String(patch.size) : current?.size ?? '8' })
+    }
+});
 
 export default {
     minPlayers: PLAYERS,
     maxPlayers: PLAYERS,
     allowCpu: true,
 
-    settings: {
-        defaults: () => ({ size: '8' }),
-        validate: (patch, current) => ({ size: SIZE_VALUES.includes(String(patch?.size)) ? String(patch.size) : current?.size ?? '8' })
-    },
+    settings: level,
 
-    // 部屋の CPU は「ふつう」で打つ。乱数は使わない
+    // 部屋の CPU の強さは、ロビーで選ぶ。乱数は使わない
     // 先手（橙）の席は beginMatch が決めた firstSeat（毎回ランダム）。席順は変えない
     create: ({ players, settings, firstSeat }) => new Game(
-        players.map(p => ({ ...p, cpuLevel: p.isCPU ? 'normal' : null })),
+        level.players(players, settings),
         { firstSeat: firstSeat ?? 0, size: normalizeSize(settings?.size) }
     ),
 
@@ -61,7 +66,7 @@ export default {
         progress: (game) => game.commands.length
     },
 
-    // 対戦中に部屋を出た人の席は、CPU（ふつう）が代わりに続ける（ルールは CPU かどうかに関係しないので、記録の再現はずれない）
+    // 対戦中に部屋を出た人の席は、CPU（ロビーで選んだ強さ）が代わりに続ける（ルールは CPU かどうかに関係しないので、記録の再現はずれない）
     // 切断は戻ってくるかもしれないので待つ
-    onPlayerGone: cpuTakesOver({ cpuLevel: 'normal' })
+    onPlayerGone: level.takeover()
 };

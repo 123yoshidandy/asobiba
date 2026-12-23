@@ -47,11 +47,11 @@ describe('オンライン対戦のゲームの定義', () => {
 
     it('ロビーの設定 size：既定は 15。19 にすると 19×19。知らない値は直前の値のまま', () => {
         const { settings } = definition;
-        expect(settings.defaults()).toEqual({ size: '15', swap: 'off' });
-        expect(settings.validate({ size: '19' }, settings.defaults())).toEqual({ size: '19', swap: 'off' });
-        expect(settings.validate({ size: 19 }, settings.defaults())).toEqual({ size: '19', swap: 'off' });
-        expect(settings.validate({ size: '7' }, { size: '19' })).toEqual({ size: '19', swap: 'off' });
-        expect(settings.validate({}, { size: '19' })).toEqual({ size: '19', swap: 'off' });
+        expect(settings.defaults()).toEqual({ size: '15', swap: 'off', level: 'normal' });
+        expect(settings.validate({ size: '19' }, settings.defaults())).toEqual({ size: '19', swap: 'off', level: 'normal' });
+        expect(settings.validate({ size: 19 }, settings.defaults())).toEqual({ size: '19', swap: 'off', level: 'normal' });
+        expect(settings.validate({ size: '7' }, { size: '19' })).toEqual({ size: '19', swap: 'off', level: 'normal' });
+        expect(settings.validate({}, { size: '19' })).toEqual({ size: '19', swap: 'off', level: 'normal' });
         expect(create({ size: '19' }).n).toBe(19);
         expect(create({ size: 'x' }).n).toBe(15);
     });

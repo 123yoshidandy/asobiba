@@ -8,12 +8,18 @@
 
 import Game, { MIN_PLAYERS, MAX_PLAYERS, COMMAND_FIELDS } from '../../public/js/game.js';
 import { createGameView } from '../../public/js/game-view.js';
-import { runCpuStep, cpuActors, PROFILES } from '../../public/js/cpu-player.js';
+import { runCpuStep, cpuActors, PROFILES, normalizeLevel } from '../../public/js/cpu-player.js';
+import { levelSettings } from 'netplay-kit/server/level-settings.js';
 
-export default {
+const level = levelSettings(normalizeLevel);
+
+export default level.remember({
     minPlayers: MIN_PLAYERS,
     maxPlayers: MAX_PLAYERS,
     allowCpu: true,
+
+    // ロビーで CPU の強さを選ぶ
+    settings: level,
 
     // シードは共通部品の乱数から作る（テストでは乱数を固定できる）
     create: ({ players, random }) => new Game(players, { seed: Math.floor(random() * 2 ** 32) }),
@@ -43,7 +49,7 @@ export default {
     // 手番は1人ずつなので、手番の人が CPU なら進める
     cpu: {
         needsStep: (game) => cpuActors(game).length > 0,
-        step: (game) => runCpuStep(game, cpuActors(game)[0], PROFILES.normal),
+        step: (game) => runCpuStep(game, cpuActors(game)[0], PROFILES[game.cpuLevel]),
         progress: (game) => game.commands.length
     },
 
@@ -55,4 +61,4 @@ export default {
         // 保存するのは参加者の一覧（setup）なので、そちらも CPU にする（記録から作り直しても CPU のまま続く）
         ctx.game.setup[seat].isCPU = true;
     }
-};
+});

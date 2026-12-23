@@ -18,6 +18,7 @@ import { symbolsSvg, coinIcon, propertyHtml, checkHtml, propTagHtml, checkTagHtm
 import { fly, rectOf, reducedMotion } from './animator.js';
 import * as Motion from './motion/motion.js';
 import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
+import { cpuLevelSetting } from './cpu-levels.js';
 
 const GAME = 'for-sale';
 const SETTINGS_KEY = 'for-sale.settings';
@@ -67,7 +68,7 @@ export default class UI {
             cpuStepDelayMs: 900,
             minPlayers: MIN_PLAYERS,
             maxPlayers: MAX_PLAYERS,
-            settings: [],
+            settings: [cpuLevelSetting()],
             onStart: (controller) => this.beginGame(controller),
             onUpdate: () => this.onUpdate(),
             onError: (message) => {
