@@ -42,7 +42,8 @@ export function paintClocks(view, controller, state, notify, turnKey = `${view?.
     });
     if (running === null || view.over || !runningRead) return;
     // 自分の時計（2人で遊ぶときは手番の人の時計）の知らせ
-    const mine = view.twoPlayers || view.you === null || view.you === undefined || running === view.you;
+    const you = view.you === undefined ? view.seat : view.you; // 自分の席を seat で持つゲームもある
+    const mine = view.twoPlayers || you === null || you === undefined || running === you;
     const key = `${turnKey}:${running}:${startedAt}`;
     if (mine && isLow(runningRead) && runningRead.total > 0 && state.lowWarned !== key) {
         state.lowWarned = key;

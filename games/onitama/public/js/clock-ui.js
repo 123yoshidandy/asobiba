@@ -1,4 +1,4 @@
-// packages/clock 1.0.2 からコピーしたファイル。ここでは直さず、packages/clock で直してから同期する
+// packages/clock 1.0.3 からコピーしたファイル。ここでは直さず、packages/clock で直してから同期する
 /**
  * 持ち時間の画面（DOM を使う部分）。元は packages/clock。各ゲームの public/js/ へ写して使う（scripts/sync.mjs）
  * - paintClocks：時計の数字を描き直し、残り10秒の知らせと、オンラインの時間切れの確かめをする
@@ -43,7 +43,8 @@ export function paintClocks(view, controller, state, notify, turnKey = `${view?.
     });
     if (running === null || view.over || !runningRead) return;
     // 自分の時計（2人で遊ぶときは手番の人の時計）の知らせ
-    const mine = view.twoPlayers || view.you === null || view.you === undefined || running === view.you;
+    const you = view.you === undefined ? view.seat : view.you; // 自分の席を seat で持つゲームもある
+    const mine = view.twoPlayers || you === null || you === undefined || running === you;
     const key = `${turnKey}:${running}:${startedAt}`;
     if (mine && isLow(runningRead) && runningRead.total > 0 && state.lowWarned !== key) {
         state.lowWarned = key;
