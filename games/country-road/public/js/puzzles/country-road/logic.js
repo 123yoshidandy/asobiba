@@ -648,8 +648,8 @@ export function effortOf(puzzle, limit = Infinity) {
     return effort;
 }
 
-// 未定の辺を1本ためして、片方が行き詰まる辺を探す（線の端の近くから）。{ edge, value（行き詰まらない方）, reason }。なければ null
-export function tryEdges(model, s) {
+// 未定の辺を、線の端の近くのものから並べる
+function unknownEdges(model, s) {
     const { geo } = model;
     const near = [];
     const far = [];
@@ -658,8 +658,15 @@ export function tryEdges(model, s) {
         const [a, b] = geo.edgeEnds[edge];
         (geo.vertexEdges[a].some(x => s.e[x] === 1) || geo.vertexEdges[b].some(x => s.e[x] === 1) ? near : far).push(edge);
     }
-    for (const edge of near.concat(far)) {
+    return near.concat(far);
+}
+
+// 未定の辺を1本ためして、片方が行き詰まる辺を探す（線の端の近くから）。{ edge, value（行き詰まらない方）, reason }。なければ null
+// budget（{ left }）を渡すと、ためす数がそれを超えたところで打ち切る
+export function tryEdges(model, s, budget) {
+    for (const edge of unknownEdges(model, s)) {
         for (const value of [0, 1]) {
+            if (budget && --budget.left < 0) return null;
             const trial = cloneState(s);
             trial.e[edge] = value;
             const reason = deadEndOf(model, trial);
@@ -720,15 +727,19 @@ export function tryCells(model, s) {
     return null;
 }
 
-// 1本仮に決めて、そのあと1本ためし（tryEdges）を重ねると行き詰まる辺を探す。{ edge, value（行き詰まらない方）, reason }。なければ null
-export function tryEdgesDeep(model, s) {
-    for (let edge = 0; edge < model.geo.edgeCount; edge++) {
-        if (s.e[edge] >= 0) continue;
+// 数手先までためすときに、ヒント1回で調べる数の上限（時間でなく数で区切る。超えたら、答えの線を示す）
+export const DEEP_BUDGET = 25000;
+
+// 1本仮に決めて、そのあと1本ためし（tryEdges）を重ねると行き詰まる辺を探す（線の端の近くから）
+// { edge, value（行き詰まらない方）, reason }。なければ、または budget を使い切ったら null
+export function tryEdgesDeep(model, s, budget) {
+    for (const edge of unknownEdges(model, s)) {
         for (const value of [0, 1]) {
+            if (--budget.left < 0) return null;
             const trial = cloneState(s);
             trial.e[edge] = value;
             let reason = deadEndOf(model, trial);
-            for (let forced; reason === null && (forced = tryEdges(model, trial));) {
+            for (let forced; reason === null && (forced = tryEdges(model, trial, budget));) {
                 trial.e[forced.edge] = forced.value;
                 reason = deadEndOf(model, trial);
             }
