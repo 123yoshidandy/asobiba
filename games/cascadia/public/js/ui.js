@@ -175,6 +175,7 @@ export default class UI {
         this.sel = { tile: command.tile, token: command.token };
         this.draft = { q: command.q, r: command.r, rot: command.rot };
         this.tokenAt = command.at ? [...command.at] : null;
+        this.bagChosen = !command.at;
         this.hint = command;
         this.render();
         this.toast(command.at ? 'おすすめ：この置き方で「決定」' : 'おすすめ：この置き方で「決定」（トークンは戻す）');
@@ -211,6 +212,7 @@ export default class UI {
         this.sel = null;
         this.draft = null;
         this.tokenAt = undefined;
+        this.bagChosen = false; // 「袋へ」を自分で選んだ
         this.wiping = null;
     }
 
@@ -539,10 +541,18 @@ export default class UI {
             this.draft = { q, r, rot: bestRotation(env, TILES[tileId], q, r) };
             // 前の下書きに置いていたトークンは外す
             if (this.tokenAt && !env[key(...this.tokenAt)]) this.tokenAt = undefined;
-            if (!targetsFor(env, this.draft, tileId, animal).length) this.tokenAt = null;
-            else if (this.tokenAt === null) this.tokenAt = undefined;
+            this.settleToken(env, tileId, animal);
             this.render();
         }
+    }
+
+    // 下書きに合わせて、トークンの置き場を直す。置けるタイルがなければ袋へ（null）。
+    // 置けるようになったら、自分で「袋へ」を選んだときのほかは、置き場を選び直せるようにする
+    settleToken(env, tileId, animal) {
+        const targets = targetsFor(env, this.draft, tileId, animal);
+        if (this.tokenAt && !targets.some(([q, r]) => q === this.tokenAt[0] && r === this.tokenAt[1])) this.tokenAt = undefined;
+        if (!targets.length) this.tokenAt = null;
+        else if (this.tokenAt === null && !this.bagChosen) this.tokenAt = undefined;
     }
 
     rotateDraft() {
@@ -599,14 +609,11 @@ export default class UI {
             this.sel = { ...this.sel, token: slot };
         }
         music.play('select');
-        if (v.display.tokens[this.sel.token] !== prevAnimal) this.tokenAt = undefined;
-        if (this.draft) {
-            const env = me.env;
-            const tileId = v.display.tiles[this.sel.tile];
-            const targets = targetsFor(env, this.draft, tileId, v.display.tokens[this.sel.token]);
-            if (this.tokenAt && !targets.some(([q, r]) => q === this.tokenAt[0] && r === this.tokenAt[1])) this.tokenAt = undefined;
-            if (!targets.length) this.tokenAt = null;
+        if (v.display.tokens[this.sel.token] !== prevAnimal) {
+            this.tokenAt = undefined;
+            this.bagChosen = false;
         }
+        if (this.draft) this.settleToken(me.env, v.display.tiles[this.sel.tile], v.display.tokens[this.sel.token]);
         this.render();
     }
 
@@ -666,7 +673,11 @@ export default class UI {
                     return;
                 }
                 this.tokenAt = undefined;
-            } else this.tokenAt = null;
+                this.bagChosen = false;
+            } else {
+                this.tokenAt = null;
+                this.bagChosen = true;
+            }
             this.render();
         } else if (act === 'place') {
             if (!this.draft || this.tokenAt === undefined) return;
@@ -719,7 +730,7 @@ export default class UI {
         const after = scoreEnv(env, v.cards);
         const gain = after.total - before.total;
         if (this.tokenAt === undefined) note.textContent = 'トークンを置くタイルを選んでください';
-        else note.textContent = `この手で ${gain >= 0 ? '+' : ''}${gain}点${split ? '（自然トークン −1）' : ''}`;
+        else note.textContent = `この手で ${gain >= 0 ? '+' : ''}${gain}点${this.tokenAt === null ? `・${ANIMALS[animal].name}は袋へ` : ''}${split ? '（自然トークン −1）' : ''}`;
     }
 
     // ---- ダイアログ ----
