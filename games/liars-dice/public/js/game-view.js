@@ -21,6 +21,7 @@ export function createGameView(game, seat, { since = 0 } = {}) {
             id: p.id, name: p.name, isCPU: p.isCPU,
             count: p.count,
             out: p.out,
+            outRound: p.outRound,
             lost: p.lost
         })),
         myDice: me !== null ? [...game.players[me].dice] : null,

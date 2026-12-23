@@ -566,7 +566,9 @@ export default class UI {
         const won = view.winner === view.seat;
         music.play(won ? 'win' : 'lose');
         $('#result-title').textContent = won ? 'あなたの勝ち' : `${view.players[view.winner].name}の勝ち`;
-        $('#result-detail').textContent = won ? `${view.round}ラウンドで、最後の1人になりました` : (view.players[view.seat].out ? `あなたは脱落しました（${view.round}ラウンド）` : '');
+        const { out, outRound } = view.players[view.seat] ?? {};
+        // 脱落した回がないビュー（前の版のサーバー）では、数字を出さない
+        $('#result-detail').textContent = won ? `${view.round}ラウンドで、最後の1人になりました` : (out ? `あなたは脱落しました${outRound ? `（${outRound}ラウンド）` : ''}` : '');
         $('#result').showModal();
     }
 
