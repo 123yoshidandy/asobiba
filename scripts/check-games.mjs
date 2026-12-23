@@ -5,6 +5,7 @@
 // - 入口のページの検索・絞り込みに使う情報（人数・原題・ジャンル）がそろっている（scripts/portal/metadata.mjs）。
 //   遊ぶ時間・難しさは、書き方の誤りだけを落とし、書いていないものは警告として出す
 // - 共通の部品の写し（lock を持つ全部品。下の COPIED_PARTS）が、同期したときのまま、元と同じ（packages/<部品>/scripts/sync.mjs の copyProblems）
+//   netplay-kit だけは、手で直されていないかだけを見る（版が古いだけなら通す）
 //   部品を足したら、COPIED_PARTS に1行足す（CI の test.yml に個別のステップは要らない）
 // - ゲームの標準（docs/standards.md）の必須の項目を満たし、宣言に誤りがない（scripts/standards.mjs の checkRequired）
 //   公開（pages.yml）では --skip-standards を付けて、この確認だけを省く（標準の欠けで公開を止めない）

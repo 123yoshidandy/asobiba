@@ -10,8 +10,8 @@
 | 名前を挙げたゲームのテスト | 同上を、数本まとめて（1本ずつ流して、失敗を最後に集める） | `npm run test:game -- <名前>...`、全部は `npm run test:all` |
 | 直下のスクリプトのテスト | 一覧のページ・標準の判定・画面の検査の判定・サーバーの束ね方など | `node --test "scripts/**/*.test.mjs"` |
 | 標準の確認 | 必須の項目が欠けていないか、宣言の誤り | `node scripts/standards.mjs --check <名前>`（省くと全ゲーム）。表の作り直しは `node scripts/standards.mjs` |
-| ゲームをまたぐ確認 | キャッシュ・保存の名前が重ならない、写しが元と同じ、入口の情報がそろう、標準の必須 | `node scripts/check-games.mjs`（`--skip-standards` で標準を省く） |
-| 共通部品の写しの確認 | 手で直されていないか、元と同じか（上の `check-games.mjs` が全部品を見る。部品ごとに見るなら） | `node packages/<部品>/scripts/sync.mjs check --all`（[architecture.md](architecture.md)） |
+| ゲームをまたぐ確認 | キャッシュ・保存の名前が重ならない、写しが元と同じ（netplay-kit は手直しがないかだけ）、入口の情報がそろう、標準の必須 | `node scripts/check-games.mjs`（`--skip-standards` で標準を省く） |
+| 共通部品の写しの確認 | 手で直されていないか、元と同じか（netplay-kit は手直しだけを見て、版が古いだけなら通す。上の `check-games.mjs` が全部品を見る。部品ごとに見るなら） | `node packages/<部品>/scripts/sync.mjs check --all`（[architecture.md](architecture.md)） |
 | 画面の検査 | はみ出し・主要なボタン・開始・BGM・エラー | `node scripts/layout-check.mjs <名前>`（[mobile-and-layout.md](mobile-and-layout.md)） |
 | オンラインの通し試験 | 2人分の画面で、部屋・開始・数手・再読み込み・退出 | `node scripts/online-e2e.mjs <名前> --moves 6 --shots <フォルダ>` |
 | CPU の強さの測定 | 強さどうしの勝率、止まらず終わるか、速さ | `npm run cpu-match -w games/<名前>`（古い書き方は `sim`・`bench:cpu`） |
@@ -48,7 +48,7 @@
 
 - `standards.mjs --check` は、必須の項目の欠けと宣言の誤りを1行ずつ出し、あれば終了コード 1。判定はファイルの文字列を見るだけなので、誤ることがある（誤りは判定か宣言を直す）
 - 標準の達成状況の表は生成物で、コミットしない。見たいときは `node scripts/standards.mjs`（`_site/standards-status.md`）。公開（pages.yml）の Job summary にも出る
-- `check-games.mjs` は、service worker のキャッシュの名前と localStorage の名前の頭がゲームどうしで重ならないこと、ほかのゲームのキャッシュを消さないこと、入口の情報（人数・原題・ジャンル）、共通の部品（lock を持つ全部品）の写しが元と同じこと、標準の必須の項目を見る
+- `check-games.mjs` は、service worker のキャッシュの名前と localStorage の名前の頭がゲームどうしで重ならないこと、ほかのゲームのキャッシュを消さないこと、入口の情報（人数・原題・ジャンル）、共通の部品（lock を持つ全部品）の写しが元と同じこと（netplay-kit は手で直されていないことだけ）、標準の必須の項目を見る
 
 ## ヘッドレス Chrome での画面の確かめ
 
@@ -96,7 +96,7 @@
 
 そのほか、`feedback-to-issues.yml`（日本時間の 8時と20時に、要望・不具合を Issue にする。GitHub の都合で間引かれることがある。[feedback.md](feedback.md)）と、`deck-search.yml`（毎週、ポケモンカードゲームのデッキ探索）がある。
 
-- Test の `plan` は、同じブランチで最後に成功した実行のコミットと比べて（失敗した実行は比べる元にしない。失敗したゲームが、次の push で触れられないまま緑に戻らないように）、流すものを選ぶ（`scripts/changed-games.mjs`）。共通の部品を変えると、それを依存に書くか、テストで import しているゲームも流れる。直下の `package.json`・`vitest.base.js` が変わったら全部、直下の `server/` が変わったら、それをテストで import しているゲーム、`package-lock.json` はワークスペース以外の依存が変わったときだけ全部（新しいゲームの登録だけなら流さない）。直下の `scripts/` の変更は、ゲームのテストを流さない（`checks` の中のスクリプトのテストで見る）。比べる元がないときは全部流す
+- Test の `plan` は、同じブランチで最後に成功した実行のコミットと比べて（失敗した実行は比べる元にしない。失敗したゲームが、次の push で触れられないまま緑に戻らないように）、流すものを選ぶ（`scripts/changed-games.mjs`）。共通の部品を変えると、それを依存に書くか、テストで import（部品の名前でも相対パスでも）しているもの、写しを持つゲームも流れる（選ばれた部品を使うものも、たどって流す）。直下の `package.json`・`vitest.base.js` が変わったら全部、直下の `server/` が変わったら、それをテストで import しているゲーム、`package-lock.json` はワークスペース以外の依存が変わったときだけ全部（新しいゲームの登録だけなら流さない）。直下の `scripts/` の変更は、ゲームのテストを流さない（`checks` の中のスクリプトのテストで見る）。比べる元がないときは全部流す
 - 流すものが多いときの仕事の分け方は `scripts/test-shards.mjs`（`scripts/test-weights.json` の実測の秒数で、重いものから順に一番軽い仕事へ入れる。重さのないもの（3秒未満）は5秒として数える。表は `node scripts/make-test-weights.mjs --write <ログのフォルダ>` で取り直す。全ゲームに近い Test の実行の、test ジョブのログ（`gh api repos/<owner>/<repo>/actions/jobs/<jobId>/logs`）を集めて渡すと、ゲームごとの時間（`##[group]` から `##[endgroup]` まで）の中央値で作り直す。新しい重いゲームが増えたら取り直す。古くても結果は変わらず、仕事の時間が少し偏るだけ）。Deploy Server の「ゲーム定義のテスト」は、ゲームごとに `npm test` を起こさず、直下の `scripts/vitest.games.config.js`（各ゲームの設定をプロジェクトとして読む）で、変わったゲームを `--project` に並べて、1回の vitest で流す。その実行は、`plan` のジョブが「比べる元」と範囲を1回だけ決め、build とは別の `test-games` のジョブ（最大4つ。ゲーム10本ごとに1つで、1〜10本なら1つ）が `vitest --shard=i/n` で分けて、build と並列に流す。deploy は `needs: [check, build, test-games]`。依存を入れる build・test-games には `id-token` を付けず、deploy は `npm ci` をしない
 - 失敗したら、Actions のログと、Layout Check の artifact（PNG）を見る。直したあと、手元で同じ道具を、そのゲームだけ流して確かめる
 - 公開の確認は、プッシュのあと Pages の完了を待ってから、`https://123yoshidandy.github.io/asobiba/<名前>/` を開く

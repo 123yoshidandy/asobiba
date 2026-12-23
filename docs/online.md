@@ -31,7 +31,7 @@ public/js/netplay/   →   netplay-client / lobby   →   server/src/handler.js�
 | ①サーバーがゲームを進める | 操作をサーバーへ送り、サーバーが `applyCommand` して各席にビューを配る。サーバーは操作の記録だけを保存し、`replay` で再現する | 手番制のゲームの多く（azul・dominion・lucky-numbers など） |
 | ②中継 | 各端末でゲームを進め、サーバーは攻撃や盤面のスナップショットを中継するだけ。盤面を検証しないので、不正は防げない | panel-de-pon |
 | ③早解き | 全員に同じシードの問題を配り、解いた順をサーバーが判定する | mine-blocks、puzzle-kit のパズル |
-| ④同じ盤で競う（ひとり用のゲーム） | 全員に同じシードを配り、各端末が手元で遊んで操作の記録を送る。サーバーは `game.js` で記録を再生して結果を決める。仕組みは `packages/solo-race-kit`、設計は [online-solo-race.md](online-solo-race.md) | game-2048（ほかのひとり用ゲームは順に） |
+| ④同じ盤で競う（ひとり用のゲーム） | 全員に同じシードを配り、各端末が手元で遊んで操作の記録を送る。サーバーは `game.js` で記録を再生して結果を決める。仕組みは `packages/solo-race-kit`、設計は [online-solo-race.md](online-solo-race.md) | game-2048 などのひとり用のゲーム23本 |
 
 リアルタイムのゲームを①で作ると、通信量と遅延が大きくなる。型は、ゲームごとに決める。
 
