@@ -170,6 +170,7 @@ export default class UI {
         $('rise-note').textContent = `水位：${RISES.find(r => r.value === this.settings.rise).note}（始まりは水位${LEVELS[this.settings.level].water + this.settings.rise}）`;
         mark('mode', 'mode');
         $('resume').hidden = !peekSavedGame();
+        $('start').className = $('resume').hidden ? 'btn primary' : 'btn secondary'; // 途中の対局があるときは「続きから」が主
         $('online-button').hidden = !this.online.available;
     }
 

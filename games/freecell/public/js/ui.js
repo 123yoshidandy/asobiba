@@ -210,6 +210,7 @@ export default class UI {
     refreshTitle() {
         this.els.solvable.setAttribute('aria-checked', String(this.settings.solvable));
         this.els.resume.hidden = !this.freeSave();
+        this.els.start.className = this.els.resume.hidden ? 'btn primary' : 'btn secondary'; // 途中の対局があるときは「続きから」が主
         const key = jstDateKey();
         const { status, entry } = dailyStatus(load('daily'), key);
         const note = { new: '', playing: '・途中', done: entry?.done ? `・済 ${formatTime(entry.done.ms)}` : '' }[status];
