@@ -3,6 +3,7 @@
  */
 
 import { getCard } from '../card-data.js';
+import { paysExactly } from '../game.js';
 import { cardOrder } from '../deck-builder.js';
 import { cardFace, cardDetail } from './card-view.js';
 import { bindPress } from './press.js';
@@ -86,7 +87,8 @@ export function showPrompt(dialog, prompt, { onAnswer, onPeek, onDetail }) {
             const badge = button.querySelector('.pick-picked');
             if (badge) badge.textContent = picked ? `${picked}枚` : '';
         });
-        if (submit) submit.disabled = selected.size < prompt.min || selected.size > prompt.max;
+        if (submit) submit.disabled = selected.size < prompt.min || selected.size > prompt.max
+            || (prompt.need !== undefined && !paysExactly(prompt.units, [...selected], prompt.need));
     };
     refresh();
 

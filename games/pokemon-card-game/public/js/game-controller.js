@@ -3,7 +3,7 @@
  * 画面には getView() でビューを渡し、操作は send() で受け取る（オンライン対戦のコントローラーと同じ形）
  */
 
-import Game from './game.js';
+import Game, { RULES_VERSION } from './game.js';
 import { createGameView } from './game-view.js';
 import { runCpuStep, actingPlayerId, minimalAnswer, suggest } from './cpu-player.js';
 import { createSeed } from './random.js';
@@ -21,7 +21,7 @@ const SAVE_KEY = 'pokemon-card-game:cpu-game'; // 途中の CPU 戦（名前・�
 // 保存した途中の CPU 戦（なければ null）
 const saveSlot = createSaveSlot(SAVE_KEY, {
     validate: (saved) => Array.isArray(saved?.decks) && Array.isArray(saved.commands),
-    replay: (saved) => Game.replay(playersOf(saved.name), { seed: saved.seed, decks: saved.decks }, saved.commands),
+    replay: (saved) => Game.replay(playersOf(saved.name), { seed: saved.seed, decks: saved.decks, rules: saved.rules }, saved.commands),
     isOver: (game) => game.phase === 'end',
     persist: () => ({})
 });
@@ -40,10 +40,10 @@ export default class LocalGameController {
 
     // decks: [自分のデッキ, CPU のデッキ]（カードIDの配列） / listeners: onUpdate() / onError(message)
     // commands を渡すと、その記録から途中の対戦を作り直す（続きから）
-    constructor({ name, decks, seed = createSeed(), commands = null }, listeners = {}) {
+    constructor({ name, decks, seed = createSeed(), commands = null, rules = commands ? 1 : RULES_VERSION }, listeners = {}) {
         this.listeners = listeners;
         this.name = name;
-        this.options = { seed, decks };
+        this.options = { seed, decks, rules };
         this.players = playersOf(name);
         if (commands) {
             this.game = Game.replay(this.players, this.options, commands);
@@ -116,7 +116,7 @@ export default class LocalGameController {
 
     // 操作のたびに保存する（タブが読み直されても、続きから遊べるように）。決着したら消す
     save() {
-        saveSlot.save(this.game, { name: this.name, decks: this.options.decks, seed: this.options.seed, commands: this.game.commands });
+        saveSlot.save(this.game, { name: this.name, decks: this.options.decks, seed: this.options.seed, rules: this.options.rules, commands: this.game.commands });
     }
 
     stepCpu() {

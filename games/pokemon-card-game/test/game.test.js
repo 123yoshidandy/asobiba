@@ -52,7 +52,7 @@ describe('準備', () => {
         expect(view.players[0].active.top).toBeUndefined();
     });
 
-    it('相手のマリガンの回数まで、追加で引ける', () => {
+    it('相手が自分より多くマリガンした回数まで、追加で引ける', () => {
         let found = false;
         for (let seed = 1; seed < 300 && !found; seed++) {
             const game = new Game(PLAYERS, deckOptions(seed));
@@ -63,7 +63,7 @@ describe('準備', () => {
                     found = true;
                     const before = prompt.player.hand.length;
                     const max = prompt.options.length - 1;
-                    expect(max).toBe(game.opponentOf(prompt.player).mulligans);
+                    expect(max).toBe(game.opponentOf(prompt.player).mulligans - prompt.player.mulligans);
                     game.applyCommand(prompt.player.id, { type: 'answer', answer: [max] });
                     expect(prompt.player.hand.length).toBe(before + max);
                     continue;
