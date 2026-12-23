@@ -10,6 +10,7 @@
  */
 
 import { FLOWER, SKULL, WINS_NEEDED } from './game.js';
+import { keepStacks } from './game-view.js';
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame, CPU_STEP_DELAY_MS } from './game-controller.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { currentUser, recordResult, outcomeFromWinners } from './netplay/user-stats.js';
@@ -26,6 +27,7 @@ import { cpuLevelSetting } from './cpu-levels.js';
 const SETTINGS_KEY = 'skull.settings';
 const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3', 'CPU4', 'CPU5'];
 const RESULT_PAUSE_MS = 2200;
+const PRESS_GUARD_MS = 450; // 「挑戦する」の二度押しで、宣言まで進まないように待つ
 
 const $ = (selector) => document.querySelector(selector);
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
@@ -121,6 +123,8 @@ export default class UI {
         document.querySelectorAll('#hint, #undo').forEach(el => { el.hidden = Boolean(controller.isOnline); });
         this.view = null;
         this.bidding = null;
+        this.aftermath = null;
+        this.guardUntil = 0;
         this.lastSeq = this.controller.getView().events.at(-1)?.seq ?? 0;
         $('#screen-title').hidden = true;
         $('#screen-game').hidden = false;
@@ -246,6 +250,8 @@ export default class UI {
         });
         $('#actions').addEventListener('click', (event) => {
             const button = event.target.closest('button[data-act]');
+            // キーボードからの操作（detail が 0）は、二度押しにならないので待たせない
+            if (event.detail > 0 && performance.now() < this.guardUntil) return;
             if (button && !button.disabled) this.act(button.dataset.act, button.dataset);
         });
 
@@ -341,6 +347,7 @@ export default class UI {
         const view = this.view;
         if (act === 'open-bid') {
             music.play('select');
+            this.guardUntil = performance.now() + PRESS_GUARD_MS;
             this.bidding = view.phase === 'bid' ? view.bid + 1 : Math.min(view.total, Math.max(1, view.players[view.seat].stackCount));
             this.render();
         } else if (act === 'minus' || act === 'plus') {
@@ -397,7 +404,8 @@ export default class UI {
         if (!this.controller) return;
         const view = this.controller.getView();
         this.recordLocalResult(view);
-        const prevCurrent = this.view?.current;
+        const prev = this.view;
+        const prevCurrent = prev?.current;
         this.view = view;
         if (view.phase === 'bid' && this.bidding === null && view.current === view.seat) this.bidding = view.bid + 1;
         if (!(this.myTurn('turn') || this.myTurn('bid'))) this.bidding = null;
@@ -405,6 +413,21 @@ export default class UI {
         const fresh = view.events.filter(e => e.seq > this.lastSeq);
         this.lastSeq = view.events.at(-1)?.seq ?? this.lastSeq;
         this.playSound(fresh, prevCurrent);
+        const kept = keepStacks(prev, view, fresh);
+        if (kept) {
+            this.aftermath = kept;
+            // 終局の盤は、残したままにする
+            clearTimeout(this.aftermathTimer);
+            if (view.phase !== 'end') {
+                this.aftermathTimer = setTimeout(() => {
+                    this.aftermath = null;
+                    if (!this.view) return;
+                    this.renderOpponents();
+                    this.renderMe();
+                    this.markHint();
+                }, RESULT_PAUSE_MS);
+            }
+        } else if (view.total > 0) this.aftermath = null;
 
         this.renderTop();
         this.renderOpponents();
@@ -427,7 +450,10 @@ export default class UI {
     }
 
     // 伏せた札の並び（右がいちばん上）。mine なら中身を薄く見せる
-    stackHtml(player, mine) {
+    stackHtml(seatPlayer, mine) {
+        const kept = this.aftermath?.players[seatPlayer.id];
+        const player = kept ? { ...seatPlayer, ...kept } : seatPlayer;
+        const myStack = kept ? this.aftermath.myStack : this.view.myStack;
         const color = PLAYER_COLORS[player.id % PLAYER_COLORS.length];
         const n = player.stackCount;
         const shown = player.revealed.length;
@@ -436,7 +462,7 @@ export default class UI {
             // i は下から。上から数えて revealed.length 枚がめくられている
             const fromTop = n - 1 - i;
             const revealed = fromTop < shown ? player.revealed[fromTop] : null;
-            const peek = mine && !revealed ? this.view.myStack[i] : null;
+            const peek = mine && !revealed ? myStack[i] : null;
             // 自分の伏せた札は、中身を薄く見せる（自分にだけ見える）
             items.push(discHtml(revealed ?? peek, color, { cls: `${peek ? 'peek' : ''} ${revealed ? 'shown' : ''}`, attrs: `data-index="${fromTop + 1}"` }));
         }
@@ -484,7 +510,9 @@ export default class UI {
             const summary = this.lastChallenge();
             html = summary ?? `<p class="center-main">全員が1枚伏せます</p><p class="center-sub">${name(view.start)}から始めます</p>`;
         } else if (view.phase === 'turn') {
-            html = `<p class="center-main">${view.current === view.seat ? 'あなたの番' : `${name(view.current)}の番`}</p><p class="center-sub">伏せるか、挑戦する</p>`;
+            const last = this.lastChallengeData();
+            const note = last ? `<p class="center-sub">前の挑戦：${name(last.seat)} ${last.success ? '成功' : `失敗（${name(last.skull)}の山のドクロ）`}</p>` : '';
+            html = `<p class="center-main">${view.current === view.seat ? 'あなたの番' : `${name(view.current)}の番`}</p><p class="center-sub">伏せるか、挑戦する</p>${note}`;
         } else if (view.phase === 'bid') {
             const passed = view.passed.length ? `パス：${view.passed.map(name).join('・')}` : '';
             html = `<p class="center-main"><b class="big">${view.bid}</b>枚の挑戦<small>（${name(view.bidder)}）</small></p><p class="center-sub">${view.current === view.seat ? 'あなたの番：上げるかパス' : `${name(view.current)}が考えています`}　${passed}</p>`;
@@ -498,21 +526,26 @@ export default class UI {
         $('#center').innerHTML = html;
     }
 
-    // 直前の挑戦の結果（次のラウンドの1枚目を伏せている間に見せる）
-    lastChallenge() {
-        const view = this.view;
-        const events = view.events;
+    // 直前のラウンドの挑戦（公開の出来事だけから）。なければ null
+    lastChallengeData() {
+        const events = this.view.events;
         const roundIndex = events.findLastIndex(e => e.type === 'round');
         if (roundIndex < 0) return null;
         const before = events.slice(0, roundIndex);
         const revealIndex = before.findLastIndex(e => e.type === 'reveal');
         if (revealIndex < 0 || before.slice(revealIndex).some(e => e.type === 'round')) return null;
-        const flips = before.slice(revealIndex).filter(e => e.type === 'flip');
-        const reveal = before[revealIndex];
-        const success = before.slice(revealIndex).some(e => e.type === 'success');
-        const discs = flips.map(f => discHtml(f.disc, PLAYER_COLORS[f.target % PLAYER_COLORS.length], { cls: 'small' })).join('');
-        const who = escapeHtml(view.players[reveal.seat].name);
-        return `<p class="center-main ${success ? 'ok' : 'ng'}">${who}の挑戦は${success ? '成功！' : '失敗…'}</p><div class="flips">${discs}</div>`;
+        const after = before.slice(revealIndex);
+        const flips = after.filter(e => e.type === 'flip');
+        return { seat: after[0].seat, flips, success: after.some(e => e.type === 'success'), skull: flips.find(f => f.disc === SKULL)?.target };
+    }
+
+    // 直前の挑戦の結果（次のラウンドの1枚目を伏せている間に見せる）
+    lastChallenge() {
+        const last = this.lastChallengeData();
+        if (!last) return null;
+        const discs = last.flips.map(f => discHtml(f.disc, PLAYER_COLORS[f.target % PLAYER_COLORS.length], { cls: 'small' })).join('');
+        const who = escapeHtml(this.view.players[last.seat].name);
+        return `<p class="center-main ${last.success ? 'ok' : 'ng'}">${who}の挑戦は${last.success ? '成功！' : '失敗…'}</p><div class="flips">${discs}</div>`;
     }
 
     renderMe() {

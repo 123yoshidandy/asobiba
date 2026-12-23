@@ -13,6 +13,7 @@ import { STALL_MESSAGE, createStallGuard } from './cpu-levels.js';
 
 export const CPU_STEP_DELAY_MS = 800;   // CPU が伏せる・宣言するときは、動きが見えるように間を置く
 const CPU_QUICK_DELAY_MS = 250;         // ラウンドの始めに全員が1枚伏せる場面は早く
+const CPU_OUT_DELAY_MS = 300;           // 人が脱落したあとは、終わりまで待たせないように早く
 const CPU_FLIP_DELAY_MS = 1100;         // めくる場面は、1枚ずつ間を置いて緊張感を出す
 const SAVE_KEY = 'skull.save';
 
@@ -88,7 +89,8 @@ export default class LocalGameController {
         this.cancelCpu();
         if (this.paused || !isCpuTurn(this.game)) return;
         const phase = this.game.phase;
-        const delay = phase === 'reveal' ? CPU_FLIP_DELAY_MS : phase === 'ante' ? CPU_QUICK_DELAY_MS : CPU_STEP_DELAY_MS;
+        const usual = phase === 'reveal' ? CPU_FLIP_DELAY_MS : phase === 'ante' ? CPU_QUICK_DELAY_MS : CPU_STEP_DELAY_MS;
+        const delay = this.game.players[this.humanSeat]?.out ? Math.min(usual, CPU_OUT_DELAY_MS) : usual;
         if (this.stallGuard.stopped(this.game)) return;
         // めくる動きが終わってから打つ
         this.cpuWait = Motion.afterIdle(() => {

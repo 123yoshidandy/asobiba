@@ -42,3 +42,16 @@ export function createGameView(game, seat, { since = 0 } = {}) {
         lastError: game.lastError
     };
 }
+
+// 挑戦の決着と同時に山は片づくので、結果を見せる間だけ、直前のビューの山に、新しくめくられた札を足して残す
+// 使うのは、直前のビューと出来事にある公開の情報だけ（めくられていない札の中身は、自分の山の分しか持たない）
+// 残さないときは null
+export function keepStacks(prev, view, fresh) {
+    if (!prev || view.total > 0 || !fresh.some(e => e.type === 'success' || e.type === 'lost')) return null;
+    if (prev.phase !== 'reveal' && prev.phase !== 'lose') return null;
+    const players = prev.players.map(p => ({ stackCount: p.stackCount, revealed: [...p.revealed] }));
+    for (const e of fresh) {
+        if (e.type === 'flip' && e.index > players[e.target].revealed.length) players[e.target].revealed.push(e.disc);
+    }
+    return { players, myStack: prev.myStack ? [...prev.myStack] : [] };
+}
