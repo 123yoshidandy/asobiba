@@ -123,3 +123,16 @@ describe('プレイヤーごとのビュー', () => {
         expect(view.result[0].points).toBeGreaterThanOrEqual(view.result[1].points);
     });
 });
+
+describe('獲得したカード（#293）', () => {
+    it('番を終えた人は前の番の分、手番の人は今の番の分が入る', () => {
+        const game = new Game([{ name: 'A' }, { name: 'B' }], { seed: 1 });
+        game.setup();
+        const first = game.getCurrentPlayer();
+        game.applyCommand(first.id, { type: 'buyPhase' });
+        game.applyCommand(first.id, { type: 'buy', cardId: 'copper' });
+        const view = createGameView(game, 1 - first.id);
+        expect(view.players.find(p => p.id === first.id).recentGains).toEqual(['copper']);
+        expect(view.players.find(p => p.id !== first.id).recentGains).toEqual([]);
+    });
+});

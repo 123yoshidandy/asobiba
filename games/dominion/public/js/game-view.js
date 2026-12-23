@@ -136,6 +136,8 @@ function buildGameView(game, viewerId, { logsFrom = 0 } = {}) {
                 discardCount: player.discard.length,
                 discardTop: topDiscard ? topDiscard.id : null,
                 playArea: cardIds(player.playArea),
+                // 直近の自分の番に獲得したカード（手番の人は、今の番の分）。獲得は公開の情報
+                recentGains: [...(player === game.getCurrentPlayer() ? player.gainedThisTurn : player.gainedLastTurn)],
                 islandMat: cardIds(player.mats.island), // 島マットは表向きなので誰でも見られる
                 tavern: cardIds(player.mats.tavern),    // 酒場マットも表向き
                 exile: cardIds(player.mats.exile),      // 追放マットも表向き（移動動物園）
