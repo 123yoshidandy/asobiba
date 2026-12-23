@@ -52,7 +52,7 @@ function cpuRandom(game, seat) {
 }
 
 export function chooseCpuCommand(game, seat, profile = PROFILES.normal) {
-    const view = createGameView(game, seat, { since: game.logs.length, events: false });
+    const view = createGameView(game, seat, { since: game.logTotal, events: false });
     const random = cpuRandom(game, seat);
     switch (view.phase) {
     case 'bid': return decideBid(view, random, profile);

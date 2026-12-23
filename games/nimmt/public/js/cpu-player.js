@@ -38,7 +38,7 @@ function cpuRandom(game, seat) {
 
 export function chooseCpuCommand(game, seat, profile = PROFILES.normal) {
     // 見えていないカードを数えないなら、イベントは要らない（写すと遅い）
-    const view = createGameView(game, seat, { since: game.logs.length, events: !!profile.counting });
+    const view = createGameView(game, seat, { since: game.logTotal, events: !!profile.counting });
     const random = cpuRandom(game, seat);
     if (profile.random || (profile.randomRate && random() < profile.randomRate)) {
         if (view.phase === 'chooseRow') return { type: 'takeRow', row: Math.floor(random() * view.rows.length) };

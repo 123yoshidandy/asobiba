@@ -32,8 +32,8 @@ export function createGameView(game, seat, { since = 0 } = {}) {
         tvTargets: mine && game.phase === 'tv' ? game.tvTargets(seat) : [],
         tradeable: mine && game.phase === 'trade' ? game.tradeable(seat) : [],
         winner: game.winner,
-        logs: game.logs.slice(Math.max(0, since)),
-        logCount: game.logs.length,
+        logs: game.logs.slice(Math.max(0, since - (game.logDropped || 0))),
+        logCount: (game.logDropped || 0) + game.logs.length,
         events: game.events.map(event => structuredClone(event))
     };
 }

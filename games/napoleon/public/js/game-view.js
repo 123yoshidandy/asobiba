@@ -24,8 +24,8 @@ export function createGameView(game, seat, { since = 0, events = true } = {}) {
         youAdjutant: mine && game.adjutantMode === 'card' && seat === game.adjutant,
         youAlone: isNapoleon && game.adjutantMode === 'card' && game.adjutant === null,
         winners: [...game.winners],
-        logs: game.logs.slice(Math.max(0, since)),
-        logCount: game.logs.length,
+        logs: game.logs.slice(Math.max(0, since - (game.logDropped || 0))),
+        logCount: (game.logDropped || 0) + game.logs.length,
         events: events ? game.events.map(event => hideEvent(event, seat)) : []
     };
 }

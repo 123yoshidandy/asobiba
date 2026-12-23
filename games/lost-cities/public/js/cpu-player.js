@@ -43,7 +43,7 @@ function cpuRandom(game, seat) {
 }
 
 export function chooseCpuCommand(game, seat = game.current, profile = PROFILES.normal) {
-    const view = createGameView(game, seat, { since: game.logs.length, events: false });
+    const view = createGameView(game, seat, { since: game.logTotal, events: false });
     const random = cpuRandom(game, seat);
     const candidates = view.phase === 'draw' ? drawCandidates(view, seat) : playCandidates(view, seat);
     if (profile.random || (profile.randomRate && random() < profile.randomRate)) return candidates[Math.floor(random() * candidates.length)].command;
