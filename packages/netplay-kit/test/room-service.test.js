@@ -1312,6 +1312,8 @@ describe('同時の操作でのやり直し（#251）', () => {
         await a.send('pick');
         expect(a.last('error')?.code).toBe('busy');
         expect(waits).toBe(7);
+    });
+});
 
 describe('ロビーで切断したままの人の席を外す（#255 S-6）', () => {
     it('猶予がたった人だけを外せて、その人が token で戻ろうとすると理由が返る。名前を付ければ入り直せる', async () => {
