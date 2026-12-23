@@ -194,8 +194,8 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
     touch-action: none;
 }
 
-.topbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex: none; height: 36px; }
-.phase-info { display: inline-flex; align-items: baseline; gap: 6px; padding: 4px 14px; border-radius: 10px; background: var(--panel); font-size: 14px; font-weight: 800; }
+.topbar { display: flex; align-items: center; gap: 4px; flex: none; height: 36px; }
+.phase-info { display: inline-flex; align-items: baseline; gap: 6px; min-width: 0; margin-right: auto; overflow: hidden; white-space: nowrap; padding: 4px 8px; border-radius: 10px; background: var(--panel); font-size: 14px; font-weight: 800; }
 .phase-info b { font-size: 17px; }
 .phase-info .of { color: var(--muted); font-size: 13px; }
 
@@ -320,6 +320,7 @@ dialog h2:focus-visible { outline: none; }
 .muted { color: var(--muted); }
 .note { margin: 0; font-size: 12px; text-align: center; line-height: 1.6; }
 
+.log-list { margin: 0; padding: 0 4px; list-style: none; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-x pan-y; font-size: 13px; line-height: 1.6; }
 .result-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 5px; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-x pan-y; }
 .result-list li { display: flex; align-items: center; gap: 8px; padding: 7px 12px; border-radius: 10px; background: var(--panel); }
 .result-list li.mine .r-name { color: var(--accent); }
@@ -422,8 +423,6 @@ dialog h2:focus-visible { outline: none; }
 .portal-link:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; border-radius: 6px; }
 
 /* BGM の ON/OFF（js/music.js）。上の帯は両端と真ん中に散らす並べ方なので、BGM は遊び方の左に寄せて置く */
-.topbar { position: relative; }
-.topbar > .sound-toggle { position: absolute; top: 0; right: 44px; }
 .sound-toggle[aria-pressed="false"] { opacity: .5; text-decoration: line-through; }
 .sound-toggle[aria-pressed="true"] .sound-off { display: none; }
 .sound-toggle svg { fill: none; stroke: currentColor; }

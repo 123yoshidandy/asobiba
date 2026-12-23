@@ -14,6 +14,7 @@ import { STALL_MESSAGE, createStallGuard } from './cpu-levels.js';
 const CPU_BID_DELAY_MS = [750, 1150];  // 競りで CPU が選ぶまでの間（毎回少しずつ違う）
 const CPU_SELL_DELAY_MS = [350, 800];  // 売りで CPU が出すまでの間（全員が同時に選ぶので短め）
 const CPU_PER_BID_MS = 40;             // 値が上がるほど、迷っているように少し長く待つ（最大 +400ms）
+const CPU_AFTER_PASS_DELAY_MS = [150, 300]; // 自分が降りたあとの競りは、待たせない
 const SAVE_KEY = 'for-sale.save';
 
 const saveSlot = createSaveSlot(SAVE_KEY, {
@@ -75,8 +76,9 @@ export default class LocalGameController {
         this.cancelCpu?.();
         if (cpuActors(this.game).length === 0) return;
         const bidding = this.game.phase === 'bid';
-        const [min, max] = bidding ? CPU_BID_DELAY_MS : CPU_SELL_DELAY_MS;
-        const delay = min + Math.random() * (max - min) + (bidding ? Math.min(400, this.game.high * CPU_PER_BID_MS) : 0);
+        const passed = bidding && this.game.players[this.humanSeat]?.passed;
+        const [min, max] = passed ? CPU_AFTER_PASS_DELAY_MS : bidding ? CPU_BID_DELAY_MS : CPU_SELL_DELAY_MS;
+        const delay = min + Math.random() * (max - min) + (bidding && !passed ? Math.min(400, this.game.high * CPU_PER_BID_MS) : 0);
         if (this.stallGuard.stopped(this.game)) return;
         this.cancelCpu = Motion.afterIdle(() => {
             const before = this.game.commands.length;
