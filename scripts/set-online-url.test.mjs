@@ -7,7 +7,7 @@ import { mkdtempSync, cpSync, readFileSync, writeFileSync, rmSync, readdirSync }
 import { join, dirname } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { setOnlineUrl, normalizeUrl, URL_FILE } from './set-online-url.mjs';
+import { setOnlineUrl, setStatsUrl, normalizeUrl, normalizeStatsUrl, URL_FILE } from './set-online-url.mjs';
 import { hasDeployedServer } from './portal/metadata.mjs';
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -44,6 +44,17 @@ test('空にすると配備先なし（公開したページで「オンライ�
     setOnlineUrl({ root, url: '' });
     assert.match(read(), /^globalThis\.DEPLOYED_SERVER_URL = '';$/m);
     assert.equal(hasDeployedServer(join(root, URL_FILE)), false);
+});
+
+test('記録の API の URL は DEPLOYED_STATS_URL に書き、接続先の行は変えない', () => {
+    const before = read();
+    const report = setStatsUrl({ root, url: 'https://new123.execute-api.ap-northeast-1.amazonaws.com/' });
+    assert.equal(report.changed, true);
+    assert.match(read(), /^globalThis\.DEPLOYED_STATS_URL = 'https:\/\/new123\.execute-api\.ap-northeast-1\.amazonaws\.com';$/m);
+    assert.equal(read().match(/^globalThis\.DEPLOYED_SERVER_URL.*$/m)[0], before.match(/^globalThis\.DEPLOYED_SERVER_URL.*$/m)[0]);
+    for (const bad of ['http://example.com', URL, 'https://exa mple.com', "https://a.example/'"]) {
+        assert.throws(() => normalizeStatsUrl(bad), /URL の形が違います/, bad);
+    }
 });
 
 test('接続先の形が違えば断る（ws://・?game= 付き・空白入り）', () => {
