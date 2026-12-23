@@ -58,6 +58,9 @@ export const END_REASONS = {
     deck: 'プレイヤーカードが尽きました'
 };
 const MAX_LOGS = 400;
+// 記録の再現の結果が変わる直しは、版を上げて、新しい対局だけに効かせる（版のない保存・部屋は 1）
+// 2：伝染の間に「予測」を使ったら、並べ替えのあとは伝染の間に戻る
+export const RULES_VERSION = 2;
 const isInt = (v) => Number.isInteger(v);
 const isCity = (v) => isInt(v) && v >= 0 && v < CITY_COUNT;
 
@@ -72,7 +75,8 @@ export default class Game {
             && options.roles.every(k => roleKeys.includes(k)) && new Set(options.roles).size === players.length
             ? [...options.roles] : null;
         const events = options.events === 'random' ? 'random' : 'none';
-        this.options = { seed, level, ...(fixedRoles ? { roles: fixedRoles } : {}), ...(events === 'random' ? { events } : {}) };
+        const rules = options.rules ?? RULES_VERSION;
+        this.options = { seed, level, ...(fixedRoles ? { roles: fixedRoles } : {}), ...(events === 'random' ? { events } : {}), ...(rules >= 2 ? { rules } : {}) };
         this.random = createRandom(seed);
 
         this.cubes = CITIES.map(() => [0, 0, 0, 0]);
@@ -156,6 +160,7 @@ export default class Game {
         this.drawLeft = 0;
         this.drawn = [];                    // この手番に引いたカード（伝染を含む）
         this.forecastBy = null;
+        this.forecastBetween = false;       // 予測を、伝染と伝染の間に使ったか
         this.infected = [];                 // 直前の感染・伝染で病原体を置いた都市（画面で光らせる）
         this.log(`${this.players[this.current].name}（${this.roleName(this.current)}）から始めます`, { head: true });
     }
@@ -373,7 +378,8 @@ export default class Game {
                 this.known = [...ordered.map(c => [c]), ...rest];
                 this.forecastBy = null;
                 this.log('感染カードの山の上を並べ替えました');
-                this.phase = this.stage;
+                // 伝染の間に使ったときは、間に戻る（残りの1枚だけを引く）
+                this.phase = this.forecastBetween && this.options.rules >= 2 ? 'between' : this.stage;
                 break;
             }
             case 'pass':
@@ -553,6 +559,7 @@ export default class Game {
             case 'forecast':
                 this.log(`${p.name}が予測を使いました`);
                 this.forecastBy = seat;
+                this.forecastBetween = this.phase === 'between';
                 this.phase = 'forecast';
                 break;
             case 'grant':
@@ -809,7 +816,7 @@ export default class Game {
     }
 
     static replay(players, options, commands) {
-        const game = new Game(players, options);
+        const game = new Game(players, { ...options, rules: options.rules ?? 1 });
         commands.forEach(({ playerId, command }, i) => {
             if (!game.applyCommand(playerId, command)) throw new Error(`操作 ${i} を再現できませんでした: ${game.lastError}`);
         });
@@ -836,6 +843,8 @@ export default class Game {
         g.playerDeck = this.playerDeck;
         g.current = this.current;
         g.stage = this.stage;
+        g.forecastBy = this.forecastBy;
+        g.forecastBetween = this.forecastBetween;
         g.phase = this.phase;
         g.actionsLeft = this.actionsLeft;
         g.turnActions = this.turnActions;

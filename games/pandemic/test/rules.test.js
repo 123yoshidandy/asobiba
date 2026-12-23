@@ -471,6 +471,26 @@ describe('イベント', () => {
         expect(game.phase).toBe('infect');
     });
 
+    it('2枚の伝染の間に「予測」を使っても、引くのは残りの1枚だけ（版のない記録は今までどおり）', () => {
+        const between = (rules) => {
+            const game = setup();
+            if (rules < 2) delete game.options.rules;
+            setHand(game, 1, [EVENT_BY_KEY.forecast.id]);
+            game.playerDeck = [EPIDEMIC_BASE, EPIDEMIC_BASE + 1, C('Lima')];
+            pass(game);
+            game.applyCommand(0, { type: 'draw' });
+            expect(game.applyCommand(1, { type: 'event', card: EVENT_BY_KEY.forecast.id })).toBe(true);
+            const order = Array.from({ length: Math.min(6, game.infectionDeck.length) }, (_, i) => i);
+            expect(game.applyCommand(1, { type: 'forecast', order })).toBe(true);
+            return game;
+        };
+        const game = between(2);
+        expect(game.phase).toBe('between');
+        expect(game.applyCommand(0, { type: 'continue' })).toBe(true);
+        expect(game.playerDeck).toEqual([C('Lima')]);
+        expect(between(1).phase).toBe('draw');
+    });
+
     it('2枚とも伝染でも、イベントを誰も持っていなければ止まらない', () => {
         const game = setup();
         game.playerDeck = [EPIDEMIC_BASE, EPIDEMIC_BASE + 1, C('Lima')];
@@ -581,7 +601,7 @@ describe('遊び方：伝染の枚数とランダムイベント', () => {
 
     it('伝染カードの枚数は 4・5・6。既定の記録の形は変わらない', () => {
         expect(Object.values(LEVELS).map(l => l.epidemics)).toEqual([4, 5, 6]);
-        expect(makeGame(2, { seed: 3 }).options).toEqual({ seed: 3, level: 'standard' });
+        expect(makeGame(2, { seed: 3 }).options).toEqual({ seed: 3, level: 'standard', rules: 2 });
         expect(makeGame(2, { seed: 3, events: 'x' }).options.events).toBeUndefined();
         expect(makeGame(2, { seed: 3, events: 'random' }).options.events).toBe('random');
     });
