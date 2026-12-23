@@ -4,7 +4,7 @@
  */
 
 import LocalGameController from './game-controller.js';
-import { canPlaceInLine, wallColor, FLOOR_PENALTIES, FIRST, BONUS, COLOR_NAMES, MIN_PLAYERS, MAX_PLAYERS } from './game.js';
+import { canPlaceInLine, previewTake, wallColor, FLOOR_PENALTIES, FIRST, BONUS, COLOR_NAMES, MIN_PLAYERS, MAX_PLAYERS } from './game.js';
 import { normalizeLevel } from './cpu-player.js';
 import { measureBefore, playMove } from './motion.js';
 import * as storage from './storage.js';
@@ -33,6 +33,7 @@ const app = {
     controller: null,
     view: null,
     selection: null, // { source, color }
+    preview: null, // 置いた形を薄く見せている段（0〜4 か 'floor'）。もう一度押すか「置く」で決まる
     settings: loadSettings(),
     freshRound: null, // 壁に置いたばかりのタイルを光らせるラウンド
     toastTimer: null,
@@ -80,6 +81,7 @@ function beginGame(controller) {
     app.cancelResult = null;
     if (app.controller !== controller) app.controller?.stop();
     app.selection = null;
+    app.preview = null;
     app.hint = null;
     app.view = null;
     app.freshRound = null;
@@ -145,8 +147,14 @@ function update() {
     const moved = previous && view.lastMove && view.commandCount === previous.commandCount + 1;
     const before = moved ? measureBefore(view.lastMove) : null;
 
+    // 手が進んだ・自分の番でなくなったら、選びかけと薄く見せた形を消す
+    if (view.phase !== 'offer' || view.current !== view.viewer) {
+        app.selection = null;
+        app.preview = null;
+    }
     if (previous && view.commandCount !== previous.commandCount) {
         app.selection = null;
+        app.preview = null;
         app.hint = null;
     }
     if (view.lastReport && (!previous || previous.lastReport?.round !== view.lastReport.round) && previous) {
@@ -266,6 +274,8 @@ function renderTable(view, myTurn) {
 
 function boardHtml(view, player, { interactive = false, myTurn = false } = {}) {
     const sel = interactive && myTurn ? app.selection : null;
+    const at = sel ? app.preview : null;
+    const plan = at === null ? null : previewTake(view, player.seat, sel, at);
     const lines = player.lines.map((line, row) => {
         const slots = [];
         for (let i = 0; i < 5; i++) {
@@ -274,11 +284,13 @@ function boardHtml(view, player, { interactive = false, myTurn = false } = {}) {
                 continue;
             }
             const filled = i >= 5 - line.count;
-            slots.push(filled ? `<span class="slot filled">${tileSvg(line.color)}</span>` : '<span class="slot"></span>');
+            const planned = at === row && !filled && i >= 5 - line.count - plan.placed;
+            if (planned) slots.push(`<span class="slot planned">${tileSvg(sel.color)}</span>`);
+            else slots.push(filled ? `<span class="slot filled">${tileSvg(line.color)}</span>` : '<span class="slot"></span>');
         }
         const ok = sel && canPlaceInLine(player, row, sel.color);
         const best = sel && app.hint && app.hint.line === row ? ' recommended' : '';
-        return `<div class="line${ok ? ' droppable' : ''}${best}" data-line="${row}">${slots.join('')}</div>`;
+        return `<div class="line${ok ? ' droppable' : ''}${at === row ? ' previewing' : ''}${best}" data-line="${row}">${slots.join('')}</div>`;
     }).join('');
     const wall = player.wall.map((row, r) => row.map((filled, c) => {
         const color = wallColor(r, c);
@@ -287,8 +299,11 @@ function boardHtml(view, player, { interactive = false, myTurn = false } = {}) {
     }).join('')).join('');
     const floor = FLOOR_PENALTIES.map((penalty, i) => {
         const item = player.floor[i];
-        const inner = item === undefined ? '' : tileSvg(item);
-        return `<span class="fcell"><span class="slot${item === undefined ? '' : ' filled'}">${inner}</span><span class="pen">${penalty}</span></span>`;
+        const planned = plan?.floorItems[i - player.floor.length];
+        const state = item !== undefined ? ' filled' : planned !== undefined ? ' planned' : '';
+        const tile = item ?? planned;
+        const inner = tile === undefined ? '' : tileSvg(tile);
+        return `<span class="fcell"><span class="slot${state}">${inner}</span><span class="pen">${penalty}</span></span>`;
     }).join('');
     const turn = view.phase === 'offer' && view.current === player.seat;
     return `
@@ -298,8 +313,19 @@ function boardHtml(view, player, { interactive = false, myTurn = false } = {}) {
                 <div class="lines">${lines}</div>
                 <div class="wall">${wall}</div>
             </div>
-            <div class="floor${sel ? ' droppable' : ''}${sel && app.hint?.line === 'floor' ? ' recommended' : ''}" data-line="floor">${floor}</div>
+            <div class="floor-row">
+                <div class="floor${sel ? ' droppable' : ''}${at === 'floor' ? ' previewing' : ''}${sel && app.hint?.line === 'floor' ? ' recommended' : ''}" data-line="floor">${floor}</div>
+                ${interactive ? decideHtml(sel, plan) : ''}
+            </div>
         </div>`;
+}
+
+// 床の右の空きに「置く」を出す。場所は常に取っておき、盤面の大きさを変えない
+function decideHtml(sel, plan) {
+    if (!sel) return '<div class="decide"></div>';
+    let note = '段を<br>選ぶ';
+    if (plan) note = plan.added ? `床へ${plan.added}枚<br><b>${plan.penalty ? `−${-plan.penalty}` : '±0'}</b>` : '床へ<br>0枚';
+    return `<div class="decide"><span class="decide-note">${note}</span><button type="button" class="place-btn" data-act="place"${plan ? '' : ' disabled'}>置く</button></div>`;
 }
 
 function renderMyBoard(view, myTurn) {
@@ -380,9 +406,14 @@ function onPlayClick(event) {
         const color = Number(pick.dataset.color);
         const same = app.selection && app.selection.source === source && app.selection.color === color;
         app.selection = same ? null : { source, color };
+        app.preview = null;
         music.play(same ? 'cancel' : 'select');
         app.hint = null;
         render(view);
+        return;
+    }
+    if (event.target.closest('#my-board [data-act="place"]')) {
+        place();
         return;
     }
     const target = event.target.closest('#my-board [data-line]');
@@ -393,8 +424,20 @@ function onPlayClick(event) {
             music.play('error');
             return;
         }
-        app.controller.send({ type: 'take', source: app.selection.source, color: app.selection.color, line });
+        // 1回目は置いた形を薄く見せ、同じ所をもう一度押したら決める
+        if (app.preview === line) {
+            place();
+            return;
+        }
+        app.preview = line;
+        music.play('select');
+        render(view);
     }
+}
+
+function place() {
+    if (!app.selection || app.preview === null) return;
+    app.controller.send({ type: 'take', source: app.selection.source, color: app.selection.color, line: app.preview });
 }
 
 // ヒント：CPU（ふつう）が自分の番に選ぶ手。取るタイルを選んだ状態にし、置く段を光らせる（すべて公開の情報で決まる）
@@ -404,6 +447,7 @@ function showHint() {
     const move = app.controller?.hint();
     if (!move) return showNote('おすすめ', '自分の番になったら、おすすめを出せます');
     app.selection = { source: move.source, color: move.color };
+    app.preview = null;
     app.hint = move;
     render(view);
     const from = move.source === 'center' ? '中央' : `工房${move.source + 1}`;

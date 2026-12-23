@@ -59,6 +59,23 @@ export function floorPenaltyFor(floorLength, added) {
     return total;
 }
 
+// ビューから、選んだタイルを line に置くと何が起きるかを出す（画面で決める前に見せる）
+export function previewTake(view, seat, { source, color }, line) {
+    const player = view.players[seat];
+    const tiles = source === 'center' ? view.center : view.factories[source];
+    const count = tiles.filter(t => t === color).length;
+    const tookFirst = source === 'center' && view.firstInCenter;
+    const placed = line === 'floor' ? 0 : Math.min(count, line + 1 - player.lines[line].count);
+    const overflow = count - placed;
+    const added = overflow + (tookFirst ? 1 : 0);
+    const items = [...(tookFirst ? [FIRST] : []), ...Array(overflow).fill(color)];
+    return {
+        count, placed, overflow, tookFirst, added,
+        floorItems: items.slice(0, FLOOR_PENALTIES.length - player.floor.length),
+        penalty: floorPenaltyFor(player.floor.length, added)
+    };
+}
+
 export const countRows = wall => wall.filter(row => row.every(Boolean)).length;
 export const countColumns = wall => [0, 1, 2, 3, 4].filter(c => wall.every(row => row[c])).length;
 export const countColors = wall => [0, 1, 2, 3, 4]
