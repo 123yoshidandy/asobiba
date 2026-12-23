@@ -44,7 +44,7 @@
 | `scripts/history-backfill.mjs` | 履歴を残し始める前の数から、履歴を補う（下の「遊んだ履歴を補う」） |
 | `scripts/user-stats-coverage.mjs` | オンラインの結果を取り出せるゲームを数える（全員 CPU で終わりまで進めて試す） |
 
-記録の API の場所は、公開したページではサイトの直下の `online-url.js` の `DEPLOYED_STATS_URL`（`node scripts/set-online-url.mjs --stats <StatsApiUrl>` で書く。読めないときは `user-stats.js` の定数）。手元では `http://localhost:8787`（`?server=ws://localhost:<ポート>` ならそのポート、`?stats=` で変えられる。公開したページの `?server=`・`?stats=` は手元のサーバーだけを受け付ける）。要望のページ（`scripts/feedback/page.mjs`）は定数のほうを使う
+記録の API の場所は、公開したページではサイトの直下の `online-url.js` の `DEPLOYED_STATS_URL`（`node scripts/set-online-url.mjs --stats <StatsApiUrl>` で書く。読めないときは `user-stats.js` の定数）。手元では `http://localhost:8787`（`?server=ws://localhost:<ポート>` ならそのポート、`?stats=` で変えられる。公開したページの `?server=`・`?stats=` は手元のサーバーだけを受け付ける）。要望のページ（`scripts/feedback/page.mjs`）も、組み立てるときに `online-url.js` の `DEPLOYED_STATS_URL` を読む
 
 ## GET /stats の返り値（1.18.0〜）
 
