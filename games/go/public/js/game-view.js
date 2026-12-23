@@ -36,6 +36,18 @@ function inColorOrder(view) {
     };
 }
 
+// 死に石を決める段階で、盤の下に出す言葉。自分が確定して相手がまだなら、待っていることを出す
+export function scoringGuide(view) {
+    const mine = view.you === 0 || view.you === 1;
+    if (!mine) return '死に石の確認';      // 観戦している人は直せない
+    return view.agreed[view.you] && !view.agreed.every(Boolean) ? '相手の確定を待っています' : '違う石は押して直す';
+}
+
+// 死に石が直されて、自分の確定が外れたか（画面で知らせる）
+export function confirmCancelled(prev, view) {
+    return prev?.phase === 'scoring' && view.phase === 'scoring' && Boolean(prev.agreed[view.you]) && !view.agreed[view.you];
+}
+
 export function createGameView(game, seat, { since = 0 } = {}) {
     const over = game.isOver();
     const scoring = game.phase === 'scoring';
