@@ -9,7 +9,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { publicDirOf } from './lib/games.mjs';
-import { REPOSITORY } from './portal/links.js';
+import { REPOSITORY } from './lib/repository.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 export const MAX_PER_RUN = 20;
