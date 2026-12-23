@@ -6,7 +6,7 @@
  */
 
 import { SIDE_NAME, SIZES, SIZE_NAME, sideOfSeat, normalizeSize, startBoard } from './rules.js';
-import LocalGameController, { loadSavedGame, clearSavedGame } from './game-controller.js';
+import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
 import { normalizeLevel } from './cpu-player.js';
 import { symbolsSvg, pieceSvg } from './art.js';
 import { boardSvg } from './board-svg.js';
@@ -16,7 +16,10 @@ import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl, GAME } from './online-config.js';
 import { recordResult, currentUser } from './netplay/user-stats.js';
 import * as Motion from './motion/motion.js';
-import { loadJson, saveJson } from './safe-storage.js';
+import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
+import { cpuLevelSetting } from './cpu-levels.js';
+import { withClockUI, clockSetting } from './clock-ui.js';
+import { FISCHER_PRESETS } from './clock-kit.js';
 
 const SETTINGS_KEY = 'konane.settings';
 const RESULT_DELAY_MS = 1300;
@@ -47,7 +50,7 @@ function saveSettings(settings) {
 // タイトルの絵：6×6 の、始めの並びから石を数個取り除いた途中の盤（取り除く石の [行, 列]）
 const TITLE_GONE = [[2, 2], [2, 3], [3, 3], [3, 2], [0, 0], [1, 2], [4, 3], [4, 5], [5, 4], [2, 5]];
 
-export default class UI {
+class UI {
     constructor() {
         this.settings = loadSettings();
         this.controller = null;
@@ -67,7 +70,7 @@ export default class UI {
             cpuStepDelayMs: 700,
             minPlayers: 2,
             maxPlayers: 2,
-            settings: [{ key: 'size', label: '盤の広さ', options: SIZES.map(v => ({ value: String(v), label: SIZE_NAME[v] })) }],
+            settings: [clockSetting(FISCHER_PRESETS), { key: 'size', label: '盤の広さ', options: SIZES.map(v => ({ value: String(v), label: SIZE_NAME[v] })) }, cpuLevelSetting()],
             onStart: (controller) => this.beginGame(controller),
             onUpdate: () => this.onControllerUpdate(),
             onError: (message) => this.onControllerError(message),
@@ -91,7 +94,7 @@ export default class UI {
         this.stopGame();
         $('#screen-game').hidden = true;
         $('#screen-title').hidden = false;
-        $('#resume').hidden = !loadSavedGame();
+        $('#resume').hidden = !peekSavedGame();
         $('#online-button').hidden = !this.online.available;
         this.renderSetup();
     }
@@ -191,6 +194,10 @@ export default class UI {
         $('#resume').addEventListener('click', () => {
             const saved = loadSavedGame();
             if (saved) this.startGame(saved);
+            else {
+                notifyBrokenSave();
+                this.showTitle();
+            }
         });
         $('#again').addEventListener('click', () => {
             if (this.controller?.isOnline) {
@@ -488,3 +495,6 @@ export default class UI {
         this.toastTimer = setTimeout(() => el.classList.remove('show'), 1800);
     }
 }
+
+// 持ち時間の選択・対局の時計・時間切れの表示・遊び方は clock-ui.js
+export default withClockUI(UI, { game: 'konane', notify: () => music.play('notify') });

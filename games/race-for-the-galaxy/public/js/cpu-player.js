@@ -7,7 +7,7 @@
 
 import { cardOf, keyOf, TRADE_VALUE } from './cards.js';
 import { createGameView } from './game-view.js';
-import { createRandom } from './random.js';
+import { createRandom, hashSeed } from './random.js';
 import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
 
 export const LEVELS = {
@@ -25,10 +25,8 @@ export const normalizeLevel = createNormalizeLevel();
 
 // ビューから CPU 用の乱数を作る（ゲームの乱数は使わない）
 function viewRandom(view) {
-    let h = 2166136261;
     const s = `${view.seat}|${view.round}|${view.phase}|${view.eventSeq}|${(view.hand ?? []).join(',')}`;
-    for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
-    return createRandom(h >>> 0);
+    return createRandom(hashSeed(s));
 }
 
 const pick = (list, random) => list[Math.floor(random() * list.length)];

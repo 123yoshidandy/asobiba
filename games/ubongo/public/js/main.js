@@ -17,6 +17,7 @@ import { getServerUrl, GAME } from './online-config.js';
 import * as Motion from './motion/motion.js';
 import { renderHelpPictures } from './help-pictures.js';
 import { preventZoom, registerServiceWorker } from './pwa.mjs';
+import { notifyBrokenSave } from './safe-storage.js';
 
 const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
 const HUMAN_NAME = () => currentUser() || 'あなた';
@@ -80,7 +81,7 @@ function renderTitle() {
     $('#mode-note').textContent = solo
         ? `タイムアタック：9問の合計タイム${best ? `（最高 ${formatTime(best)}）` : ''}`
         : `CPU ${app.settings.count - 1}人と、宝石を集める早解き`;
-    $('#resume-button').hidden = !LocalGameController.loadSaved();
+    $('#resume-button').hidden = !LocalGameController.peekSaved();
     $('#online-button').hidden = !online.available;
 }
 
@@ -917,6 +918,10 @@ function init() {
     $('#resume-button').addEventListener('click', () => {
         const saved = LocalGameController.loadSaved();
         if (saved) startGame(saved);
+        else {
+            notifyBrokenSave();
+            renderTitle();
+        }
     });
 
     const play = $('#play');

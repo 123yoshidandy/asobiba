@@ -47,7 +47,7 @@ describe('オンライン対戦（コネクト6）', () => {
         const server = createTestServer(definition);
         const [a, b] = await server.createRoom(['くろ', 'しろ']);
         await a.send('setSettings', { settings: { size: '19' } });
-        expect(b.last('lobby').settings).toEqual({ size: '19', swap: 'off' });
+        expect(b.last('lobby').settings).toEqual({ size: '19', swap: 'off', level: 'normal', clock: 'none' });
         await a.send('start');
         const black = a.last('state').view.firstSeat === 0 ? a : b;
         const white = black === a ? b : a;

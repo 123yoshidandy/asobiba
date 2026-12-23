@@ -15,6 +15,7 @@ import { getServerUrl, GAME } from './online-config.js';
 import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-stats.js';
 import * as Motion from './motion/motion.js';
 import { preventZoom, registerServiceWorker } from './pwa.mjs';
+import { notifyBrokenSave } from './safe-storage.js';
 
 const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
 const humanName = () => currentUser() || 'あなた';
@@ -90,7 +91,7 @@ function renderTitle() {
     $('#best-row').hidden = mode !== 'solo';
     const best = loadBest(variant)[0];
     $('#best-time').textContent = best ? formatTime(best.time) : '—';
-    $('#resume').hidden = !LocalGameController.loadSaved();
+    $('#resume').hidden = !LocalGameController.peekSaved();
     $('#online-row').hidden = !online.available;
     renderTitleArt();
 }
@@ -644,6 +645,10 @@ function init() {
     $('#resume').addEventListener('click', () => {
         const saved = LocalGameController.loadSaved();
         if (saved) startGame(saved);
+        else {
+            notifyBrokenSave();
+            renderTitle();
+        }
     });
     $('#online').addEventListener('click', () => online.open());
     $('#open-help-title').addEventListener('click', () => openDialog($('#help-dialog')));

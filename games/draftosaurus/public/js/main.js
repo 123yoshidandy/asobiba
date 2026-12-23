@@ -4,7 +4,8 @@
  */
 
 import LocalGameController, { CPU_STEP_DELAY_MS } from './game-controller.js';
-import { MIN_PLAYERS, MAX_PLAYERS } from './game.js';
+import Game, { MIN_PLAYERS, MAX_PLAYERS } from './game.js';
+import { createSaveSlot, notifyBrokenSave } from './safe-storage.js';
 import { SPECIES, ZONES, DIE_FACES } from './dinos.js';
 import { dieAllows } from './park.js';
 import { spritesMarkup, dinoSvg, faceSvg } from './art.js';
@@ -44,6 +45,13 @@ const store = {
     }
 };
 
+// 「続きから」の保存。保存するのはコントローラーの saveData()。再生できない保存は load() がよける
+const saveSlot = createSaveSlot(KEYS.save, {
+    replay: saved => Game.replay(saved.players, saved.options, saved.commands),
+    isOver: local => local.game.isOver(),
+    persist: local => local.saveData()
+});
+
 const escapeHtml = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 // 動きの速さを、CSS（--motion-scale・data-motion）に伝える
@@ -81,7 +89,7 @@ function showScene(name) {
 function renderTitle() {
     document.querySelectorAll('#player-count button').forEach(b => b.setAttribute('aria-checked', String(Number(b.dataset.count) === settings.count)));
     document.querySelectorAll('#cpu-level button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.level === settings.level)));
-    $('resume').hidden = !store.load(KEYS.save);
+    $('resume').hidden = !saveSlot.peek();
     $('online-button').hidden = !online.available;
 }
 
@@ -116,7 +124,7 @@ function startGame(setup) {
         local = new LocalGameController({ ...setup, cpuDelay: CPU_DELAY }, { onUpdate, onError });
     } catch (error) {
         console.warn(error);
-        store.remove(KEYS.save);
+        saveSlot.clear();
         local = new LocalGameController({ ...newSetup(), cpuDelay: CPU_DELAY }, { onUpdate, onError });
     }
     beginGame(local);
@@ -149,8 +157,7 @@ function lastPlacementsOf(events) {
 // オンライン対戦は保存しない（部屋の記録はサーバーにある）
 function saveProgress() {
     if (!controller || controller.isOnline) return;
-    if (controller.game.isOver()) store.remove(KEYS.save);
-    else store.save(KEYS.save, controller.saveData());
+    saveSlot.save(controller);
 }
 
 function goHome() {
@@ -534,7 +541,12 @@ function setup() {
     segment('cpu-level', d => { settings.level = d.level; });
     $('start').addEventListener('click', () => startGame(newSetup()));
     $('online-button').addEventListener('click', () => online.open());
-    $('resume').addEventListener('click', () => startGame(store.load(KEYS.save) ?? newSetup()));
+    $('resume').addEventListener('click', () => {
+        const saved = saveSlot.load();
+        if (saved) return startGame(saved);
+        notifyBrokenSave();
+        renderTitle();
+    });
     $('open-help-title').addEventListener('click', () => openDialog('help-dialog'));
     $('open-help').addEventListener('click', () => openDialog('help-dialog'));
     $('hint').addEventListener('click', showHint);

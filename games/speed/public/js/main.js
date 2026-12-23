@@ -444,14 +444,6 @@ function sendPlay(slot, pile) {
     app.controller.send({ type: 'play', slot, pile, count: app.view.piles[pile].count });
 }
 
-function onKey(event) {
-    if (app.scene !== 'game' || document.querySelector('dialog[open]') || event.repeat || !app.view) return;
-    const number = Number(event.key);
-    if (Number.isInteger(number) && number >= 1 && number <= SLOTS) pressCard(number - 1);
-    else if (event.key === 'ArrowLeft') pressPile(pileOrder(app.view)[0]);
-    else if (event.key === 'ArrowRight') pressPile(pileOrder(app.view)[1]);
-}
-
 function showLog() {
     const logs = app.view?.logs ?? [];
     $('#log-list').innerHTML = logs.length ? logs.map(text => `<li>${escapeHtml(text)}</li>`).join('') : '<li>まだ記録はありません</li>';
@@ -587,7 +579,6 @@ function init() {
         pressPile(Number(pile.dataset.pile));
     });
     $('#toast').addEventListener('click', hideToast);
-    document.addEventListener('keydown', onKey);
 
     for (const dialog of document.querySelectorAll('dialog')) {
         dialog.addEventListener('close', onDialogClose);

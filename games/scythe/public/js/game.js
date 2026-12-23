@@ -18,7 +18,7 @@ import {
     WORKERS_MAX, POWER_MAX, POPULARITY_MAX, hexOf, isBoard, isFighter, unitsAt, structureAt, workersOnBoard,
     hasAbility, controllerOf, controlledHexes, resourceTotals, reachable, scoreOf, OBJECTIVES, STRUCTURE_BONUSES, terrainName
 } from './rules.js';
-import { createSeed } from './random.js';
+import { createSeed, nextRandom } from './random.js';
 
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 5;
@@ -171,11 +171,9 @@ export default class Game {
     // ---- 乱数（状態を数で持つので、写しても同じ並びになる） ----
 
     random() {
-        this.rng = (this.rng + 0x6D2B79F5) >>> 0;
-        let t = this.rng;
-        t = Math.imul(t ^ (t >>> 15), t | 1);
-        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        const next = nextRandom(this.rng);
+        this.rng = next.state;
+        return next.value;
     }
 
     pick(list) {

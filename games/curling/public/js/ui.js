@@ -9,7 +9,7 @@
  * - 出来事は順番に見せる（投げ → エンドの得点 → …）。表の得点などは、見せ終わってから更新する
  */
 
-import LocalGameController, { loadSavedGame, clearSavedGame, CPU_STEP_DELAY_MS } from './game-controller.js';
+import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame, CPU_STEP_DELAY_MS } from './game-controller.js';
 import * as Motion from './motion/motion.js';
 import { createSim, stepSim, isMoving, settle, sweepAt, resting, scoreEnd, STEP, MAX_STEPS, START_X, START_Y, SWEEP_BUDGET } from './physics.js';
 import { ENDS, eventText, outText } from './game.js';
@@ -21,7 +21,7 @@ import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl } from './online-config.js';
 import { currentUser, recordResult, outcomeFromWinners } from './netplay/user-stats.js';
-import { loadJson, saveJson } from './safe-storage.js';
+import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
 
 const GAME = 'curling';
 const SETTINGS_KEY = 'curling.settings';
@@ -36,7 +36,6 @@ const RESULT_DELAY_MS = 1000;     // 終局から、結果を出すまでの間
 const DRAG_AIM_M = 1.5;           // ドラッグの横のずれがこの長さ（m）で、向きが最大
 const DRAG_POWER_M = 4;           // ドラッグの長さがこの長さ（m）で、強さが最大
 const DEFAULT_POWER = 0.52;       // 強さの初めの値（ハウスの中心あたりに止まる）
-const KEY_STEP = 0.02;
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const round3 = (v) => Math.round(v * 1000) / 1000;
@@ -129,7 +128,11 @@ export default class UI {
         $('start').addEventListener('click', () => this.startNew());
         $('resume').addEventListener('click', () => {
             const saved = loadSavedGame();
-            if (!saved) return;
+            if (!saved) {
+                notifyBrokenSave();
+                this.showTitle();
+                return;
+            }
             try {
                 this.start(saved);
             } catch (error) {
@@ -200,8 +203,6 @@ export default class UI {
         sheet.addEventListener('pointermove', e => this.onPointerMove(e));
         sheet.addEventListener('pointerup', e => this.onPointerUp(e));
         sheet.addEventListener('pointercancel', e => this.onPointerUp(e));
-        document.addEventListener('keydown', e => this.onKey(e, true));
-        document.addEventListener('keyup', e => this.onKey(e, false));
         // 長押しのメニューを出さない
         document.addEventListener('contextmenu', e => e.preventDefault());
     }
@@ -217,7 +218,7 @@ export default class UI {
         this.queue = [];
         this.phase = 'idle';
         this.renderSettings();
-        $('resume').hidden = !loadSavedGame();
+        $('resume').hidden = !peekSavedGame();
         $('online-button').hidden = !this.online.available;
         $('screen-game').hidden = true;
         $('screen-title').hidden = false;
@@ -505,35 +506,6 @@ export default class UI {
     onPointerUp() {
         if (this.drag?.sweep) this.sweepHeld = false;
         this.drag = null;
-    }
-
-    onKey(e, down) {
-        if (document.querySelector('dialog[open]') || $('screen-game').hidden) return;
-        if (e.key === 's' || e.key === 'S') {
-            if (this.phase === 'flight') this.sweepHeld = down;
-            return;
-        }
-        if (!down) return;
-        if (this.phase === 'flight' && e.key === ' ') {
-            this.sweepHeld = true;
-            e.preventDefault();
-            return;
-        }
-        if (this.phase !== 'aim') return;
-        const keys = {
-            ArrowLeft: () => { this.aim = round3(clamp(this.aim - KEY_STEP, -1, 1)); },
-            ArrowRight: () => { this.aim = round3(clamp(this.aim + KEY_STEP, -1, 1)); },
-            ArrowUp: () => { this.power = round3(clamp(this.power + KEY_STEP, 0, 1)); },
-            ArrowDown: () => { this.power = round3(clamp(this.power - KEY_STEP, 0, 1)); },
-            c: () => { this.curl = this.curl === 'in' ? 'out' : 'in'; },
-            C: () => { this.curl = this.curl === 'in' ? 'out' : 'in'; },
-            Enter: () => this.throwNow()
-        };
-        if (!keys[e.key]) return;
-        e.preventDefault();
-        keys[e.key]();
-        this.hintTarget = null;
-        this.renderControls();
     }
 
     // ヒント：狙う位置と強さの目安（おすすめの向き・強さ・カールをセットして、止まる見込みの位置を出す）

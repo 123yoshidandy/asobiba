@@ -8,7 +8,7 @@
  */
 
 import { BLACK, WHITE, colorOf, rotated, inverseDir, movedTo, fiveLines, QUAD_NAMES, DIR_NAMES } from './rules.js';
-import LocalGameController, { loadSavedGame, clearSavedGame } from './game-controller.js';
+import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
 import { normalizeLevel } from './cpu-player.js';
 import { symbolsSvg, stoneSvg, COLOR_NAME } from './art.js';
 import { boardSvg } from './board-svg.js';
@@ -18,7 +18,10 @@ import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl, GAME } from './online-config.js';
 import { recordResult, currentUser } from './netplay/user-stats.js';
 import * as Motion from './motion/motion.js';
-import { loadJson, saveJson } from './safe-storage.js';
+import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
+import { cpuLevelSetting } from './cpu-levels.js';
+import { withClockUI, clockSetting } from './clock-ui.js';
+import { FISCHER_PRESETS } from './clock-kit.js';
 
 const SETTINGS_KEY = 'pentago.settings';
 const RESULT_DELAY_MS = 1300;
@@ -51,7 +54,7 @@ function saveSettings(settings) {
 const TITLE_BLACK = [0, 1, 2, 3, 4, 14, 21, 28];
 const TITLE_WHITE = [7, 8, 13, 15, 22, 27, 33];
 
-export default class UI {
+class UI {
     constructor() {
         this.settings = loadSettings();
         this.controller = null;
@@ -73,7 +76,7 @@ export default class UI {
             cpuStepDelayMs: 700,
             minPlayers: 2,
             maxPlayers: 2,
-            settings: [],
+            settings: [clockSetting(FISCHER_PRESETS), cpuLevelSetting()],
             onStart: (controller) => this.beginGame(controller),
             onUpdate: () => this.onControllerUpdate(),
             onError: (message) => this.onControllerError(message),
@@ -97,7 +100,7 @@ export default class UI {
         this.stopGame();
         $('#screen-game').hidden = true;
         $('#screen-title').hidden = false;
-        $('#resume').hidden = !loadSavedGame();
+        $('#resume').hidden = !peekSavedGame();
         $('#online-button').hidden = !this.online.available;
         this.renderSetup();
     }
@@ -210,6 +213,10 @@ export default class UI {
         $('#resume').addEventListener('click', () => {
             const saved = loadSavedGame();
             if (saved) this.startGame(saved);
+            else {
+                notifyBrokenSave();
+                this.showTitle();
+            }
         });
         $('#again').addEventListener('click', () => {
             if (this.controller?.isOnline) {
@@ -237,13 +244,6 @@ export default class UI {
             if (turn) return this.onTurn(Number(turn.dataset.quad), turn.dataset.dir);
             const cell = event.target.closest('[data-sq]');
             if (cell) this.onCell(Number(cell.dataset.sq));
-        });
-        board.addEventListener('keydown', (event) => {
-            const turn = event.target.closest?.('.turn-btn');
-            if (turn && (event.key === 'Enter' || event.key === ' ')) {
-                event.preventDefault();
-                this.onTurn(Number(turn.dataset.quad), turn.dataset.dir);
-            }
         });
         // 回すボタンに触れている間は、回す小盤に印を付ける
         const preview = (event, on) => {
@@ -551,3 +551,6 @@ export default class UI {
     }
 }
 
+
+// 持ち時間の選択・対局の時計・時間切れの表示・遊び方は clock-ui.js
+export default withClockUI(UI, { game: 'pentago', notify: () => music.play('notify') });

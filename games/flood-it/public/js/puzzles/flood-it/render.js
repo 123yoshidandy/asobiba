@@ -1,12 +1,12 @@
 /**
  * フラッドイットの画面
- * N×N の盤（左上の領域には、白い枠を付ける）と、色のパレットを出す。パレットの色を押す（キーボードの数字キーでもよい）と、領域がその色に塗り替わる
+ * N×N の盤（左上の領域には、白い枠を付ける）と、色のパレットを出す。パレットの色を押すと、領域がその色に塗り替わる
  * 盤の下に、手数と上限を出し、クリアすると ★ を出す。マスには色の番号（パレットと同じ数字）を薄く書き、色だけに頼らずに見分けられるようにする
  * 領域の隣にない色・手数がないときに押すと、盤の下に理由を出す
  */
 
 import { injectStyle, el, svg, observeSize } from '../common/dom.js';
-import { boardAfter, startBoard, options, isComplete, colorName, colorForKey, starsFor } from './logic.js';
+import { boardAfter, startBoard, options, isComplete, colorName, starsFor } from './logic.js';
 
 const CELL = 40; // 1マスの大きさ（viewBox の単位）
 const CHIP = 6; // 領域の枠の内側のすきま
@@ -165,16 +165,6 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         onInput({ color });
     }
 
-    const onKey = (event) => {
-        if (readOnly || event.ctrlKey || event.metaKey || event.altKey) return;
-        if (event.target?.closest?.('input, textarea, select') || document.querySelector('dialog[open]')) return;
-        const color = colorForKey(event.key, colors);
-        if (color < 0) return;
-        event.preventDefault();
-        choose(color);
-    };
-    if (!readOnly) document.addEventListener('keydown', onKey);
-
     paintCells();
     paintPalette();
     paintCount();
@@ -190,7 +180,6 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         destroy() {
             stopObserving();
             clearTimeout(noteTimer);
-            document.removeEventListener('keydown', onKey);
             root.remove();
         }
     };

@@ -4,7 +4,7 @@
  */
 
 import { CARDS, ARTISTS, TYPES, END_COUNT, ROUNDS, MIN_PLAYERS, MAX_PLAYERS } from './cards.js';
-import LocalGameController, { loadSavedGame, clearSavedGame } from './game-controller.js';
+import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
 import { normalizeLevel, suggest } from './cpu-player.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
@@ -17,7 +17,8 @@ import { symbolsSvg, cardHtml, artistMark, typeIcon } from './art.js';
 import { helpHtml, titleArtHtml } from './help.js';
 import * as Motion from './motion/motion.js';
 import { measure, animate } from './animator.js';
-import { loadJson, saveJson } from './safe-storage.js';
+import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
+import { cpuLevelSetting } from './cpu-levels.js';
 
 const SETTINGS_KEY = 'modern-art.settings';
 const DIALOG_DELAY_MS = 250;   // 動き終わってから、結果を出すまでの間
@@ -63,7 +64,7 @@ export default class UI {
             cpuStepDelayMs: 800,
             minPlayers: MIN_PLAYERS,
             maxPlayers: MAX_PLAYERS,
-            settings: [],
+            settings: [cpuLevelSetting()],
             onStart: (controller) => this.beginGame(controller),
             onUpdate: () => this.render(),
             onError: (message) => {
@@ -87,7 +88,7 @@ export default class UI {
         this.stopGame();
         $('#screen-game').hidden = true;
         $('#screen-title').hidden = false;
-        $('#resume').hidden = !loadSavedGame();
+        $('#resume').hidden = !peekSavedGame();
         $('#online-button').hidden = !this.online.available;
         this.renderSetup();
     }
@@ -183,6 +184,10 @@ export default class UI {
         $('#resume').addEventListener('click', () => {
             const saved = loadSavedGame();
             if (saved) this.startGame(saved);
+            else {
+                notifyBrokenSave();
+                this.showTitle();
+            }
         });
         $('#again').addEventListener('click', () => {
             if (!this.controller?.isOnline) return this.newGame();

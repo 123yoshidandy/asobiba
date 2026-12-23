@@ -4,7 +4,7 @@
  * 盤は1つの SVG。氷は毎回描き直し、ペンギンは同じ要素を動かして（CSS の transition で）滑らせる
  */
 
-import LocalGameController, { loadSavedGame, clearSavedGame } from './game-controller.js';
+import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
 import { normalizeLevel, suggest } from './cpu-player.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
@@ -15,7 +15,8 @@ import { CELLS, CELL_COUNT, ROWS } from './board.js';
 import * as Motion from './motion/motion.js';
 import { renderHelpPictures } from './help-pictures.js';
 import { symbolsSvg, iceTile, penguinUse, penguinIcon, fishIcon, hexPoints, HEX_W, HEX_H, PLAYER_COLORS } from './art.js';
-import { loadJson, saveJson } from './safe-storage.js';
+import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
+import { cpuLevelSetting } from './cpu-levels.js';
 
 const SETTINGS_KEY = 'hey-thats-my-fish.settings';
 const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
@@ -70,7 +71,7 @@ export default class UI {
             cpuStepDelayMs: 700,
             minPlayers: MIN_PLAYERS,
             maxPlayers: MAX_PLAYERS,
-            settings: [],
+            settings: [cpuLevelSetting()],
             onStart: (controller) => this.beginGame(controller),
             onUpdate: () => this.render(),
             onError: (message) => {
@@ -95,7 +96,7 @@ export default class UI {
         this.stopGame();
         $('#screen-game').hidden = true;
         $('#screen-title').hidden = false;
-        $('#resume').hidden = !loadSavedGame();
+        $('#resume').hidden = !peekSavedGame();
         $('#online-button').hidden = !this.online.available;
         this.renderSetup();
     }
@@ -118,6 +119,15 @@ export default class UI {
             return;
         }
         this.beginGame(controller);
+    }
+
+    // 待った（CPU 戦だけ）：直前の自分の手の前に戻して、画面を描き直す
+    undo() {
+        if (this.controller?.isOnline || !this.controller?.undo()) return;
+        this.cancelResult?.();
+        this.cancelResult = null;
+        this.beginGame(this.controller);
+        music.play('cancel');
     }
 
     // ローカル対戦とオンライン対戦で同じ：前の対戦の表示を消して、コントローラーのビューを描く
@@ -177,6 +187,10 @@ export default class UI {
         $('#resume').addEventListener('click', () => {
             const saved = loadSavedGame();
             if (saved) this.startGame(saved);
+            else {
+                notifyBrokenSave();
+                this.showTitle();
+            }
         });
         $('#again').addEventListener('click', () => {
             if (!this.controller?.isOnline) return this.newGame();
@@ -200,6 +214,7 @@ export default class UI {
         });
 
         // 盤のタップ：ペンギンを押したら、そのペンギンのいるマスとして扱う
+        $('#undo').addEventListener('click', () => this.undo());
         $('#hint').addEventListener('click', () => this.showHint());
         $('#board').addEventListener('click', (event) => {
             const el = event.target.closest('[data-cell]');
@@ -366,6 +381,8 @@ export default class UI {
         }
         const hinted = this.hintCell();
         if (hinted !== null) html += ring(hinted, 'recommended');
+        $('#undo').disabled = !view.canUndo;
+        $('#undo').hidden = Boolean(this.controller?.isOnline); // 待ったはローカル対戦だけ
         $('#hint').hidden = Boolean(this.controller?.isOnline); // ヒントはローカル対戦だけ
         $('#hint').disabled = !mine;
         $('#marks').innerHTML = html;

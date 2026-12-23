@@ -7,7 +7,7 @@
  */
 
 import { VIOLET, ORANGE, colorOf, normalizeSize } from './rules.js';
-import LocalGameController, { loadSavedGame, clearSavedGame } from './game-controller.js';
+import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
 import { normalizeLevel } from './cpu-player.js';
 import { symbolsSvg, pieceSvg, COLOR_NAME } from './art.js';
 import { boardSvg } from './board-svg.js';
@@ -17,7 +17,10 @@ import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl, GAME } from './online-config.js';
 import { recordResult, currentUser } from './netplay/user-stats.js';
 import * as Motion from './motion/motion.js';
-import { loadJson, saveJson } from './safe-storage.js';
+import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
+import { cpuLevelSetting } from './cpu-levels.js';
+import { withClockUI, clockSetting } from './clock-ui.js';
+import { FISCHER_PRESETS } from './clock-kit.js';
 
 const SETTINGS_KEY = 'breakthrough.settings';
 const RESULT_DELAY_MS = 1300;
@@ -49,7 +52,7 @@ function saveSettings(settings) {
 const TITLE_ORANGE = [[1, 4], [3, 2], [3, 5], [4, 3], [5, 6], [6, 0], [6, 2], [6, 4], [6, 7], [7, 1], [7, 3], [7, 5], [7, 6]];
 const TITLE_VIOLET = [[0, 0], [0, 2], [0, 5], [0, 7], [1, 1], [1, 6], [2, 3], [2, 7], [3, 0], [4, 5]];
 
-export default class UI {
+class UI {
     constructor() {
         this.settings = loadSettings();
         this.controller = null;
@@ -69,7 +72,7 @@ export default class UI {
             cpuStepDelayMs: 700,
             minPlayers: 2,
             maxPlayers: 2,
-            settings: [{ key: 'size', label: '盤の大きさ', options: [{ value: '8', label: '8×8' }, { value: '6', label: '6×6' }] }],
+            settings: [clockSetting(FISCHER_PRESETS), { key: 'size', label: '盤の大きさ', options: [{ value: '8', label: '8×8' }, { value: '6', label: '6×6' }] }, cpuLevelSetting()],
             onStart: (controller) => this.beginGame(controller),
             onUpdate: () => this.onControllerUpdate(),
             onError: (message) => this.onControllerError(message),
@@ -93,7 +96,7 @@ export default class UI {
         this.stopGame();
         $('#screen-game').hidden = true;
         $('#screen-title').hidden = false;
-        $('#resume').hidden = !loadSavedGame();
+        $('#resume').hidden = !peekSavedGame();
         $('#online-button').hidden = !this.online.available;
         this.renderSetup();
     }
@@ -193,6 +196,10 @@ export default class UI {
         $('#resume').addEventListener('click', () => {
             const saved = loadSavedGame();
             if (saved) this.startGame(saved);
+            else {
+                notifyBrokenSave();
+                this.showTitle();
+            }
         });
         $('#again').addEventListener('click', () => {
             if (this.controller?.isOnline) {
@@ -482,3 +489,6 @@ export default class UI {
         this.toastTimer = setTimeout(() => el.classList.remove('show'), 1800);
     }
 }
+
+// 持ち時間の選択・対局の時計・時間切れの表示・遊び方は clock-ui.js
+export default withClockUI(UI, { game: 'breakthrough', notify: () => music.play('notify') });

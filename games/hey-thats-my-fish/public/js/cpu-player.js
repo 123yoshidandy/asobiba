@@ -16,7 +16,7 @@
  * やさしい：置くのも動かすのも、ほとんど（85%）でたらめな合法手。15% だけふつうの手を選ぶ
  */
 
-import { createRandom } from './random.js';
+import { createRandom, hashSeed } from './random.js';
 import { createGameView } from './game-view.js';
 import { NEIGHBORS, slides } from './board.js';
 import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
@@ -174,9 +174,7 @@ function bestReply(s, seat) {
 // rand を渡さないときの迷い。見えている局面から作るので、同じ局面なら同じ手を選ぶ
 function viewRandom(view) {
     const s = JSON.stringify(view);
-    let h = 2166136261;
-    for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
-    return createRandom(h >>> 0);
+    return createRandom(hashSeed(s));
 }
 
 export function chooseCommand(view, level = 'normal', rand = viewRandom(view)) {

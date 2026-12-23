@@ -8,13 +8,19 @@
 
 import Game, { PLAYERS, COMMAND_FIELDS } from '../../public/js/game.js';
 import { createGameView } from '../../public/js/game-view.js';
-import { runCpuStep, isCpuTurn } from '../../public/js/cpu-player.js';
-import { cpuTakesOver } from 'netplay-kit/server/cpu-takes-over.js';
+import { runCpuStep, isCpuTurn, normalizeLevel, PROFILES } from '../../public/js/cpu-player.js';
+import { levelSettings } from 'netplay-kit/server/level-settings.js';
+import { withClockDefinition, FISCHER_PRESETS } from '../../public/js/clock-kit.js';
 
-export default {
+const level = levelSettings(normalizeLevel);
+
+const definition = level.remember({
     minPlayers: PLAYERS,
     maxPlayers: PLAYERS,
     allowCpu: true,
+
+    // ロビーで CPU の強さを選ぶ
+    settings: level,
     // 隠れた情報も先の乱数もない（シードで決めるのは先手だけで、始まった時点で全員に見えている）
     perfectInformation: true,
 
@@ -53,11 +59,14 @@ export default {
     // CPU の手番なら進める
     cpu: {
         needsStep: (game) => isCpuTurn(game),
-        step: (game) => runCpuStep(game),
+        step: (game) => runCpuStep(game, undefined, PROFILES[game.cpuLevel]),
         progress: (game) => game.commands.length
     },
 
     // 対戦中に部屋を出た人の席は、CPU が代わりに続ける（ルールは CPU かどうかに関係しないので、記録の再現はずれない）
     // 切断は戻ってくるかもしれないので待つ
-    onPlayerGone: cpuTakesOver()
-};
+    onPlayerGone: level.takeover()
+});
+
+// ロビーの設定に持ち時間を足し、サーバーの時計で判定する（clock-kit.js）
+export default withClockDefinition(definition, FISCHER_PRESETS);

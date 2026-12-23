@@ -4,7 +4,7 @@
  * 盤は DOM：宝石 1 つが 1 つの要素（#gems の中。位置は CSS の変数 --x・--y で、transition が動かす）
  * ルール（game.js）は入れ替えを一瞬で解いて、動きの材料（events）を返す。ここは、それを順に見せるだけ。
  * 見せ終わったら、必ず盤の状態に合わせ直す（syncBoard）ので、アニメーションが途中で崩れても、盤は正しい
- * 入力：宝石をタップして、隣をタップ／宝石を動かしたい向きになぞる／キーボードの矢印とスペース
+ * 入力：宝石をタップして、隣をタップ／宝石を動かしたい向きになぞる
  * 時間：タイムアタックの時計は、最初に宝石をさわってから進み、一時停止の間は止まる
  */
 
@@ -42,7 +42,6 @@ export default class UI {
         this.started = 0;
         this.sprites = [];
         this.selected = null;
-        this.cursor = { x: 0, y: 0 };
         this.drag = null;
         this.clock = 0;               // タイムアタックの経過（ミリ秒）
         this.clockRunning = false;
@@ -138,7 +137,6 @@ export default class UI {
         this.busy = false;
         this.resultShown = false;
         this.selected = null;
-        this.cursor = { x: 0, y: 0 };
         this.drag = null;
         this.shown = {};
         this.clock = options.clock ?? 0;
@@ -574,7 +572,7 @@ export default class UI {
     }
 
     renderSelection() {
-        document.querySelectorAll('.gem.selected, .gem.cursor').forEach(el => el.classList.remove('selected', 'cursor'));
+        document.querySelectorAll('.gem.selected').forEach(el => el.classList.remove('selected'));
         if (this.selected) this.sprites[this.selected.y]?.[this.selected.x]?.classList.add('selected');
     }
 
@@ -619,7 +617,6 @@ export default class UI {
             return;
         }
         this.selected = cell;
-        this.cursor = { ...cell };
         this.renderSelection();
         music.play('select', { volume: 0.4 });
         this.drag = { ...cell, px: event.clientX, py: event.clientY, id: event.pointerId };
@@ -642,34 +639,6 @@ export default class UI {
 
     onBoardUp(event) {
         if (this.drag && event.pointerId === this.drag.id) this.drag = null;
-    }
-
-    onKeyDown(event) {
-        if ($('screen-game').hidden || !this.game) return;
-        if (event.code === 'KeyP' && !event.repeat && !document.querySelector('dialog[open]')) { this.pause(); return; }
-        if (!this.canPlay()) return;
-        const dir = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[event.code];
-        if (dir) {
-            event.preventDefault();
-            this.startClock();
-            const next = { x: this.cursor.x + dir[0], y: this.cursor.y + dir[1] };
-            if (next.x < 0 || next.x >= SIZE || next.y < 0 || next.y >= SIZE) return;
-            this.cursor = next;
-            this.showCursor();
-        } else if (event.code === 'Space' || event.code === 'Enter') {
-            event.preventDefault();
-            this.startClock();
-            const cell = { ...this.cursor };
-            const sel = this.selected;
-            if (sel && Math.abs(sel.x - cell.x) + Math.abs(sel.y - cell.y) === 1) this.move(sel.x, sel.y, cell.x, cell.y);
-            else if (sel && sel.x === cell.x && sel.y === cell.y) this.clearSelection();
-            else { this.selected = cell; this.renderSelection(); this.showCursor(); }
-        }
-    }
-
-    showCursor() {
-        document.querySelectorAll('.gem.cursor').forEach(el => el.classList.remove('cursor'));
-        this.sprites[this.cursor.y]?.[this.cursor.x]?.classList.add('cursor');
     }
 
     // 入れ替えを 1 手指して、動きを見せる
@@ -747,7 +716,6 @@ export default class UI {
         board.addEventListener('pointerup', (e) => this.onBoardUp(e));
         board.addEventListener('pointercancel', (e) => this.onBoardUp(e));
         board.addEventListener('contextmenu', (e) => e.preventDefault());
-        document.addEventListener('keydown', (e) => this.onKeyDown(e));
         window.addEventListener('resize', () => this.resize());
         window.addEventListener('orientationchange', () => setTimeout(() => this.resize(), 200));
         if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => this.resize()).observe($('field'));

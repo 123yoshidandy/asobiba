@@ -17,6 +17,8 @@ import { music } from './music.js';
 import * as Motion from './motion/motion.js';
 import { renderHelpPictures } from './help-pictures.js';
 import { preventZoom, registerServiceWorker } from './pwa.mjs';
+import { notifyBrokenSave } from './safe-storage.js';
+import { cpuLevelSetting } from './cpu-levels.js';
 
 // 自分の操作の音：買って置く・革のパッチを置く・進んでボタンを得る
 const COMMAND_SOUND = { buy: 'place', leather: 'place', advance: 'gain' };
@@ -181,7 +183,7 @@ function showScene(scene) {
 
 function renderTitle() {
     for (const b of document.querySelectorAll('#level-select button')) b.classList.toggle('on', b.dataset.value === app.settings.level);
-    $('#resume-button').hidden = !LocalGameController.loadSaved();
+    $('#resume-button').hidden = !LocalGameController.peekSaved();
     $('#online-button').hidden = !online.available;
 }
 
@@ -213,6 +215,13 @@ function beginGame(controller) {
     update();
 }
 
+// 待った（CPU 戦だけ）：直前の自分の手の前に戻して、画面を描き直す
+function undo() {
+    if (app.controller?.isOnline || !app.controller?.undo()) return;
+    beginGame(app.controller);
+    music.play('cancel');
+}
+
 // ===== オンライン対戦（入口とロビーは netplay-lobby.js の画面） =====
 
 const online = new NetplayLobby({
@@ -222,7 +231,7 @@ const online = new NetplayLobby({
     cpuStepDelayMs: CPU_STEP_DELAY_MS,
     minPlayers: 2,
     maxPlayers: 2,
-    settings: [],
+    settings: [cpuLevelSetting()],
     onStart: (controller) => beginGame(controller),
     onUpdate: () => update(),
     onError: () => {
@@ -311,6 +320,8 @@ function render(view) {
     $('#result-button').hidden = view.phase !== 'end';
     $('#hint').disabled = !myTurn(view);
     $('#hint').hidden = Boolean(app.controller?.isOnline); // ヒントはローカル対戦だけ
+    $('#undo').disabled = !view.canUndo;
+    $('#undo').hidden = Boolean(app.controller?.isOnline); // 待ったはローカル対戦だけ
     if (app.hint && app.hint.count !== view.commandCount) app.hint = null;
     if ($('#log-dialog').open) renderLog(view);
     renderTimeBoard(view);
@@ -668,6 +679,10 @@ function init() {
     $('#resume-button').addEventListener('click', () => {
         const saved = LocalGameController.loadSaved();
         if (saved) startGame(saved);
+        else {
+            notifyBrokenSave();
+            renderTitle();
+        }
     });
     $('#play').addEventListener('click', onPlayClick);
 
@@ -676,6 +691,7 @@ function init() {
         if (action === 'home') goHome();
         if (action === 'help') openDialog($('#help-dialog'));
         if (action === 'hint') showHint();
+        if (action === 'undo') undo();
         if (action === 'log' && app.view) {
             renderLog(app.view);
             openDialog($('#log-dialog'));

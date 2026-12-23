@@ -7,6 +7,7 @@
  */
 
 import { ATK, DEF, KING, ATTACKER, DEFENDER, MAX_PLY, sideOfSeat, otherSide, normalizeSize, startBoard, legalMoves, movesFrom, destinationsFrom, capturesOf, kingCaptured, kingSquare, isCorner, countPieces, coordName, positionHash, sideOfPiece } from './rules.js';
+import { withClock } from './clock-kit.js';
 
 export const PLAYERS = 2;
 const MAX_LOGS = 500;
@@ -14,7 +15,7 @@ const MAX_EVENTS = 150;
 
 export const COMMAND_FIELDS = { move: ['from', 'to'] };
 
-export default class Game {
+class Game {
     // players: [{ name, isCPU, cpuLevel }]（攻め手が先手。攻め手の席は options.firstSeat、既定は席0。options.size：盤の大きさ）
     constructor(players, options = {}) {
         if (players.length !== PLAYERS) throw new Error('2人で遊びます');
@@ -166,3 +167,6 @@ export default class Game {
 }
 
 export { ATK, DEF, KING, ATTACKER, DEFENDER, otherSide, movesFrom };
+
+// 持ち時間（options.clock。clock-kit.js）。時間切れは、手番の側の負け
+export default withClock(Game);

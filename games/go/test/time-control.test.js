@@ -262,7 +262,7 @@ describe('持ち時間（オンライン）', () => {
 
     it('ロビーで持ち時間を選べ、ビューに残りの時間と手番の始まった時刻（サーバーの時刻）が入る', async () => {
         const { server, a, b } = await startRoom('5m+30x3');
-        expect(b.last('lobby').settings).toEqual({ size: '9', clock: '5m+30x3' });
+        expect(b.last('lobby').settings).toEqual({ size: '9', clock: '5m+30x3', level: 'normal' });
         const view = a.last('state').view;
         expect(view.clock).toEqual({
             config: { main: 300000, byoyomi: 30000, periods: 3, increment: 0 },

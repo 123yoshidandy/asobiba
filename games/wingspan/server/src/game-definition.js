@@ -8,13 +8,19 @@
 
 import Game, { MIN_PLAYERS, MAX_PLAYERS, COMMAND_FIELDS } from '../../public/js/game.js';
 import { createGameView } from '../../public/js/game-view.js';
-import { runCpuStep, cpuActors } from '../../public/js/cpu-player.js';
+import { runCpuStep, cpuActors, normalizeLevel, PROFILES } from '../../public/js/cpu-player.js';
 import { cpuTakesOver } from 'netplay-kit/server/cpu-takes-over.js';
+import { levelSettings } from 'netplay-kit/server/level-settings.js';
 
-export default {
+const level = levelSettings(normalizeLevel);
+
+export default level.remember({
     minPlayers: MIN_PLAYERS,
     maxPlayers: MAX_PLAYERS,
     allowCpu: true,
+
+    // ロビーで CPU の強さを選ぶ
+    settings: level,
     // 食べ物の「種子」（food.seed）は数で、乱数のシードではない（ビューのシードの検査から外す）
     notRandomKeys: ['food.seed'],
 
@@ -46,11 +52,11 @@ export default {
     // 準備は全員が同時に選ぶ。そのあとは選択待ちの人が1人ずつ。CPU の番なら進める
     cpu: {
         needsStep: (game) => cpuActors(game).length > 0,
-        step: (game) => runCpuStep(game, cpuActors(game)[0]),
+        step: (game) => runCpuStep(game, cpuActors(game)[0], PROFILES[game.cpuLevel]),
         progress: (game) => game.commands.length
     },
 
     // 対戦中に部屋を出た人の席は、CPU が代わりに続ける（ルールは CPU かどうかに関係しないので、記録の再現はずれない）
     // 切断は戻ってくるかもしれないので待つ
     onPlayerGone: cpuTakesOver()
-};
+});

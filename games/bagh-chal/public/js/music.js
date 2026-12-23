@@ -4,22 +4,4 @@ import Sound from './sound/engine.mjs';
 import './sound/effects.js';
 import './sound/bgm.js';
 
-export const music = Sound.createPlayer({ library: 'bagh-chal', storageKey: 'bagh-chal.sound' });
-music.setup();
-music.playBgm('himal');
-
-// ボタンの表示（aria-pressed。チェックボックスなら checked）を ON/OFF に合わせる。あとから描かれたボタンにも合わせる
-function syncButtons(settings = music.getSettings()) {
-    const on = settings.bgm || settings.effects;
-    document.querySelectorAll('.sound-toggle').forEach(button => {
-        if (button.type === 'checkbox') button.checked = on;
-        else if (button.getAttribute('aria-pressed') !== String(on)) button.setAttribute('aria-pressed', String(on));
-    });
-}
-
-document.addEventListener('click', event => {
-    if (event.target.closest('.sound-toggle')) music.toggleAll();
-});
-music.onChange(syncButtons);
-syncButtons();
-new MutationObserver(() => syncButtons()).observe(document.body, { childList: true, subtree: true });
+export const music = Sound.setupGameMusic({ library: 'bagh-chal', storageKey: 'bagh-chal.sound', bgm: 'himal' });

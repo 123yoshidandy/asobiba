@@ -4,7 +4,7 @@
  * 対戦：自分のポケモンを押す → 光るマスを押して動く → 技を選んで相手を押す（相手を直接押すと、届くマスへ動いて攻撃する）
  */
 
-import LocalGameController, { loadSavedGame, clearSavedGame, CPU_STEP_DELAY_MS } from './game-controller.js';
+import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame, CPU_STEP_DELAY_MS } from './game-controller.js';
 import { MIN_PLAYERS, MAX_PLAYERS, END_REASONS, normalizeTeam } from './game.js';
 import {
     W, H, TYPES, MOVES, SPECIES, SPECIES_IDS, CONDITIONS, ACTIONS, MAX_RULES, MOVE_SLOTS, TEAM_SIZE,
@@ -19,8 +19,9 @@ import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl, GAME } from './online-config.js';
 import { currentUser, recordResult } from './netplay/user-stats.js';
 import * as Motion from './motion/motion.js';
-import { loadJson, saveJson } from './safe-storage.js';
+import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
 import { createSeed } from './random.js';
+import { cpuLevelSetting } from './cpu-levels.js';
 
 // オンラインのコントローラーを、画面が使うローカルの形（send(seat, command)・canControl(seat) など）に合わせる
 // オンラインでは自分の席だけを動かす。ヒントはない
@@ -103,6 +104,7 @@ export default class UI {
         });
         // オンライン対戦（入口とロビーは netplay-lobby.js の画面）。足りない席は CPU
         this.online = new NetplayLobby({
+            settings: [cpuLevelSetting()],
             title: 'ポケモン6対6タクティクス',
             game: GAME,
             serverUrl: getServerUrl(),
@@ -148,6 +150,10 @@ export default class UI {
         $('resume').addEventListener('click', () => {
             const saved = loadSavedGame();
             if (saved) this.startWith(saved);
+            else {
+                notifyBrokenSave();
+                this.renderTitle();
+            }
         });
         $('open-team').addEventListener('click', () => {
             music.play('select');
@@ -159,7 +165,7 @@ export default class UI {
 
     renderTitle() {
         $('level').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.level === this.settings.level));
-        $('resume').hidden = !loadSavedGame();
+        $('resume').hidden = !peekSavedGame();
         $('online-button').hidden = !this.online.available;
         $('team-preview').innerHTML = this.team.map(t => avatar(t.id)).join('');
     }

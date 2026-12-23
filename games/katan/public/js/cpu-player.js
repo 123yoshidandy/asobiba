@@ -81,7 +81,7 @@ function casualMind(game, seat) {
 
 // CPU の強さ（ローカル対戦のタイトル画面で選ぶ）
 // やさしい：ほとんど合法手からの無作為（まともな手は EASY_SENSIBLE の割合だけ）／ふつう：見落とす（CASUAL）／つよい：見落とさない（SHARP）
-// オンライン対戦の CPU は、ふつう
+// オンライン対戦の CPU の強さは、部屋の設定（level）で選ぶ
 export const CPU_LEVELS = { easy: 'やさしい', normal: 'ふつう', strong: 'つよい' };
 // 旧い id（hard など）や、知らない値を、今の id（easy / normal / strong）に直す。保存・部屋・画面の読み込みで通す
 export const normalizeLevel = createNormalizeLevel({ aliases: { hard: 'strong', expert: 'strong', master: 'strong', practice: 'easy', novice: 'easy', beginner: 'easy' } });

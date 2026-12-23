@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createRandom, createSeed, shuffle } from '../src/random.js';
+import { createRandom, createSeed, hashSeed, nextRandom, randomInt, shuffle } from '../src/random.js';
 
 describe('createRandom', () => {
     it('同じシードからは同じ順で同じ値が出る', () => {
@@ -47,5 +47,41 @@ describe('shuffle', () => {
 
     it('同じシードなら同じ並びになる', () => {
         expect(shuffle([1, 2, 3, 4, 5, 6, 7, 8], createRandom(3))).toEqual(shuffle([1, 2, 3, 4, 5, 6, 7, 8], createRandom(3)));
+    });
+});
+
+describe('nextRandom', () => {
+    it('状態を数で持つ形でも、createRandom と同じ値の列になる', () => {
+        for (const seed of [0, 1, 0xffffffff]) {
+            const random = createRandom(seed);
+            let state = seed;
+            for (let i = 0; i < 100; i++) {
+                const next = nextRandom(state);
+                expect(next.value).toBe(random());
+                state = next.state;
+            }
+        }
+    });
+
+    it('状態は 32 ビットの整数で進む', () => {
+        expect(nextRandom(1).state).toBe(0x6D2B79F6);
+        expect(nextRandom(0xffffffff).state).toBe(0x6D2B79F4);
+    });
+});
+
+describe('randomInt', () => {
+    it('0 以上 n 未満の整数を返す', () => {
+        const random = createRandom(5);
+        const values = Array.from({ length: 200 }, () => randomInt(random, 3));
+        expect(new Set(values)).toEqual(new Set([0, 1, 2]));
+    });
+});
+
+describe('hashSeed', () => {
+    it('FNV-1a の 32 ビットの値になる（UTF-16 の符号単位ごと）', () => {
+        expect(hashSeed('')).toBe(0x811c9dc5);
+        expect(hashSeed('a')).toBe(0xe40c292c);
+        expect(hashSeed('foobar')).toBe(0xbf9cf968);
+        expect(hashSeed('\u{1F3B2}')).toBe(hashSeed('\uD83C\uDFB2'));
     });
 });

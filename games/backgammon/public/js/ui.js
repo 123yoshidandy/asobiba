@@ -7,7 +7,7 @@
  */
 
 import { normalizeLevel } from './cpu-player.js';
-import LocalGameController, { loadSavedGame, clearSavedGame, CPU_STEP_DELAY_MS } from './game-controller.js';
+import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame, CPU_STEP_DELAY_MS } from './game-controller.js';
 import { createBoard, legalPlays, nextSteps, playSteps, applyStep, diceList, KIND_NAMES } from './rules.js';
 import { MATCH_LENGTHS } from './game.js';
 import * as art from './art.js';
@@ -17,7 +17,7 @@ import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl, GAME } from './online-config.js';
 import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-stats.js';
 import * as Motion from './motion/motion.js';
-import { loadJson, saveJson } from './safe-storage.js';
+import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
 
 const SETTINGS_KEY = 'backgammon.settings';
 const STEP_MS = 340;
@@ -129,7 +129,11 @@ export default class UI {
         $('online-button').addEventListener('click', () => this.online.open());
         $('resume').addEventListener('click', () => {
             const saved = loadSavedGame();
-            if (!saved) return;
+            if (!saved) {
+                notifyBrokenSave();
+                this.showTitle();
+                return;
+            }
             try {
                 this.start(saved);
             } catch (error) {
@@ -187,7 +191,7 @@ export default class UI {
         this.controller = null;
         this.queue = [];
         this.renderSettings();
-        $('resume').hidden = !loadSavedGame();
+        $('resume').hidden = !peekSavedGame();
         $('online-button').hidden = !this.online.available;
         $('screen-game').hidden = true;
         $('screen-title').hidden = false;

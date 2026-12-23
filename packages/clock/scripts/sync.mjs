@@ -24,7 +24,7 @@ export const { LOCK_FILE, CORE_FILES, main, copyProblems } = createSync({
     kit: 'clock',
     kitRoot: KIT_ROOT,
     lockFile: 'clock.lock.json',
-    coreFiles: ['clock.js'],
+    coreFiles: ['clock.js', 'clock-kit.js', 'clock-ui.js'],
     defaultDir: 'js'
 });
 

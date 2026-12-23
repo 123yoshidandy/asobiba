@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import definition from '../server/src/game-definition.js';
-import { createRandom } from './random.js';
+import { createRandom } from '../public/js/random.js';
 import { snapshot } from './helpers.js';
 
 // netplay-kit が行う流れ（create → 操作 → persist → restore）を、共通部品なしでなぞる

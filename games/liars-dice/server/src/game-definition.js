@@ -10,20 +10,26 @@
 
 import Game, { MIN_PLAYERS, MAX_PLAYERS, COMMAND_FIELDS } from '../../public/js/game.js';
 import { createGameView } from '../../public/js/game-view.js';
-import { runCpuStep, isCpuTurn, cpuActor } from '../../public/js/cpu-player.js';
+import { runCpuStep, isCpuTurn, cpuActor, normalizeLevel, PROFILES } from '../../public/js/cpu-player.js';
 import { cpuTakesOver } from 'netplay-kit/server/cpu-takes-over.js';
+import { levelSettings } from 'netplay-kit/server/level-settings.js';
 
 const WILD_VALUES = ['on', 'off'];
 
-export default {
+// ロビーの設定（CPU の強さは levelSettings が足す）
+const level = levelSettings(normalizeLevel, {
+    base: {
+        defaults: () => ({ wild: 'on' }),
+        validate: (patch, current) => ({ wild: WILD_VALUES.includes(patch?.wild) ? patch.wild : current?.wild ?? 'on' })
+    }
+});
+
+export default level.remember({
     minPlayers: MIN_PLAYERS,
     maxPlayers: MAX_PLAYERS,
     allowCpu: true,
 
-    settings: {
-        defaults: () => ({ wild: 'on' }),
-        validate: (patch, current) => ({ wild: WILD_VALUES.includes(patch?.wild) ? patch.wild : current?.wild ?? 'on' })
-    },
+    settings: level,
 
     // シードは共通部品の乱数から作る（テストでは乱数を固定できる）
     create: ({ players, settings, random }) => new Game(players, { seed: Math.floor(random() * 2 ** 32), wild: settings?.wild !== 'off' }),
@@ -53,11 +59,11 @@ export default {
     // CPU の手番なら進める
     cpu: {
         needsStep: (game) => isCpuTurn(game),
-        step: (game) => runCpuStep(game, cpuActor(game)),
+        step: (game) => runCpuStep(game, cpuActor(game), PROFILES[game.cpuLevel]),
         progress: (game) => game.commands.length
     },
 
     // 対戦中に部屋を出た人の席は、CPU が代わりに続ける（ルールは CPU かどうかに関係しないので、記録の再現はずれない）
     // 切断は戻ってくるかもしれないので待つ
     onPlayerGone: cpuTakesOver()
-};
+});

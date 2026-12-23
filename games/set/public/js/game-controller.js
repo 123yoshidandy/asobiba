@@ -11,11 +11,19 @@ import Game from './game.js';
 import { createGameView } from './game-view.js';
 import { runCpuUntil } from './cpu-player.js';
 import { createSeed } from './random.js';
-import * as storage from './storage.js';
+import { createSaveSlot } from './safe-storage.js';
 import * as Motion from './motion/motion.js';
 
 export const TICK_MS = 100;
-const SAVE_KEY = 'save';
+// 「続きから」の保存（キーは storage.js の接頭辞を付けた名前）。再生できない保存は load() が <キー>.broken へよける
+const saveSlot = createSaveSlot('set.save', {
+    validate: (saved) => Array.isArray(saved?.players) && Array.isArray(saved.commands),
+    replay: (saved) => {
+        const game = Game.replay(saved.players, { seed: saved.seed, mode: saved.mode, level: saved.level, variant: saved.variant }, saved.commands);
+        if (game.isOver) throw new Error('終わっている');
+    },
+    persist: () => ({})
+});
 const SAVE_EVERY_MS = 2000;
 const systemClock = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
 
@@ -47,20 +55,16 @@ export default class LocalGameController {
 
     // 保存された途中経過（なければ null）
     static loadSaved() {
-        const saved = storage.load(SAVE_KEY);
-        if (!saved || !Array.isArray(saved.players) || !Array.isArray(saved.commands)) return null;
-        try {
-            const game = Game.replay(saved.players, { seed: saved.seed, mode: saved.mode, level: saved.level, variant: saved.variant }, saved.commands);
-            if (game.isOver) throw new Error('終わっている');
-            return saved;
-        } catch {
-            storage.remove(SAVE_KEY);
-            return null;
-        }
+        return saveSlot.load();
+    }
+
+    // 再生せずに読む（タイトルで「続きから」を出すか決めるとき）
+    static peekSaved() {
+        return saveSlot.peek();
     }
 
     static clearSaved() {
-        storage.remove(SAVE_KEY);
+        saveSlot.clear();
     }
 
     get isOnline() { return false; }
@@ -144,11 +148,11 @@ export default class LocalGameController {
 
     persist() {
         if (this.game.isOver) {
-            storage.remove(SAVE_KEY);
+            saveSlot.clear();
             return;
         }
         this.lastSave = this.now();
-        storage.save(SAVE_KEY, { ...this.setup, commands: this.game.commands, elapsed: Math.round(this.lastSave) });
+        saveSlot.save(this.game, { ...this.setup, commands: this.game.commands, elapsed: Math.round(this.lastSave) });
     }
 
     // リプレイに渡す記録

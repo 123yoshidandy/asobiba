@@ -11,7 +11,7 @@
  */
 
 import { CATEGORIES, UPPER, faceOf, pointsFor, legalCategories, countsOf } from './game.js';
-import { createRandom } from './random.js';
+import { createRandom, hashSeed } from './random.js';
 import { createNormalizeLevel } from './cpu-levels.js';
 
 // 欄を後に取っておいたときの平均の点数のめやす（よい戦い方での1欄あたりの平均に近い値）
@@ -204,9 +204,7 @@ function keepFlags(dice, counts) {
 // random を渡さないときの迷い。局面（得点表・ダイス・残りの振り直し）から作るので、同じ局面なら同じ手を選ぶ
 function stateRandom(state) {
     const s = JSON.stringify(state);
-    let h = 2166136261;
-    for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
-    return createRandom(h >>> 0);
+    return createRandom(hashSeed(s));
 }
 
 // 期待値で、振り直すなら残し方を、振らないなら記入する欄を選ぶ

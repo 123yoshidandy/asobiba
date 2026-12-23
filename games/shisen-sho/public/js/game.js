@@ -11,7 +11,7 @@
  * 操作の列からは `replay` で同じ局面になる（並べ替えの置き方も、シードと回数から決まる）
  */
 
-import { createRandom, shuffle as shuffleArray } from './random.js';
+import { createRandom, hashSeed, shuffle as shuffleArray } from './random.js';
 
 export const SIZES = {
     small: { label: '小', cols: 6, rows: 6, kinds: 9 },
@@ -44,11 +44,7 @@ export function mixSeed(base, index) {
 }
 
 // 文字列（日付など）からシードを作る
-export function seedFromText(text) {
-    let h = 2166136261;
-    for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619) >>> 0;
-    return h >>> 0;
-}
+export const seedFromText = (text) => hashSeed(text);
 
 export const normalizeSeed = (value) => {
     const n = Number(value);

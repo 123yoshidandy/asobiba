@@ -1,6 +1,6 @@
 /**
  * スラントの画面
- * マスを押すたびに、／ → ＼ → 空き の順に切り替わる。キーボードは、矢印で動き、スペース・Enter で切り替え、/ で ／・\ で ＼・0 で空き
+ * マスを押すたびに、／ → ＼ → 空き の順に切り替わる
  * 色だけで区別しない：まちがいのマスは赤い破線の枠、数字を破った点は破線の円。数字がもう満たされた点は円を薄く塗る
  */
 
@@ -132,27 +132,6 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         paint();
     });
 
-    const onKey = (event) => {
-        if (event.ctrlKey || event.metaKey || event.altKey || /^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(event.target?.tagName ?? '')) return;
-        if (!root.isConnected || decoration.solved) return;
-        const moves = { ArrowUp: -size, ArrowDown: size, ArrowLeft: -1, ArrowRight: 1 };
-        if (moves[event.key]) {
-            if (selected < 0) selected = 0;
-            else {
-                const to = selected + moves[event.key];
-                const sameRow = Math.abs(moves[event.key]) === 1 ? Math.floor(to / size) === Math.floor(selected / size) : true;
-                if (to >= 0 && to < n && sameRow) selected = to;
-            }
-            paint();
-        } else if (selected >= 0 && (event.key === ' ' || event.key === 'Enter')) set(selected, next(selected));
-        else if (selected >= 0 && event.key === '/') set(selected, SLASH);
-        else if (selected >= 0 && event.key === '\\') set(selected, BACKSLASH);
-        else if (selected >= 0 && ['0', 'Backspace', 'Delete'].includes(event.key)) set(selected, 0);
-        else return;
-        event.preventDefault();
-    };
-    if (!readOnly) document.addEventListener('keydown', onKey);
-
     paint();
     return {
         update(nextState, options = {}) {
@@ -166,7 +145,6 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         },
         destroy() {
             stopObserving();
-            document.removeEventListener('keydown', onKey);
             root.remove();
         }
     };

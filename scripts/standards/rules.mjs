@@ -130,7 +130,7 @@ export const ITEMS = [
     {
         id: 'bgm', name: 'BGM と効果音', category: '音', level: '必須',
         check: (c) => yes(c.soundFiles.some((file) => /^engine\.m?js$/.test(file)) && c.soundFiles.includes('bgm.js')
-            && /createPlayer\(/.test(c.js))
+            && /createPlayer\(|setupGameMusic\(/.test(c.js))
     },
     {
         id: 'sound-toggle', name: '音の ON/OFF', category: '音', level: '必須',

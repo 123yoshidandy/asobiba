@@ -10,6 +10,7 @@ import { runCpuStep, isCpuTurn, suggest, PROFILES, normalizeLevel } from './cpu-
 import * as Motion from './motion/motion.js';
 import { createSaveSlot } from './safe-storage.js';
 import { STALL_MESSAGE, createStallGuard } from './cpu-levels.js';
+import { withClockController } from './clock-kit.js';
 
 export const CPU_STEP_DELAY_MS = 600;   // CPU の手は、動きが見えるように間を置く（考える時間はこのあと）
 const SAVE_KEY = 'abalone.save';
@@ -19,9 +20,10 @@ const saveSlot = createSaveSlot(SAVE_KEY, {
 });
 
 export const loadSavedGame = () => saveSlot.load();
+export const peekSavedGame = () => saveSlot.peek();   // 再生せずに読む（タイトルで「続きから」を出すか決めるとき）
 export const clearSavedGame = () => saveSlot.clear();
 
-export default class LocalGameController {
+class LocalGameController {
     // CPU が進まないときに、次の予約をやめる
     stallGuard = createStallGuard();
 
@@ -39,7 +41,9 @@ export default class LocalGameController {
     }
 
     getView() {
-        return createGameView(this.game, this.humanSeat);
+        const view = createGameView(this.game, this.humanSeat);
+        view.canUndo = this.undoLength() !== null;
+        return view;
     }
 
     send(command) {
@@ -66,6 +70,26 @@ export default class LocalGameController {
     // ヒント：人の番に、CPU（ふつう）が選ぶ手。手は打たず、記録にも入れない
     hint() {
         return suggest(this.game, this.humanSeat);
+    }
+
+    // 待ったで残す記録の長さ（自分の直前の手の前まで。そのあとの CPU の手もまとめて戻す）。戻せないなら null
+    undoLength() {
+        const commands = this.game.commands;
+        for (let i = commands.length - 1; i >= 0; i--) {
+            if (commands[i].playerId === this.humanSeat) return i;
+        }
+        return null;
+    }
+
+    undo() {
+        const keep = this.undoLength();
+        if (keep === null) return false;
+        this.cancelCpu?.();
+        this.cancelCpu = null;
+        const { players, options, commands } = this.game.persist();
+        this.game = Game.replay(players, options, commands.slice(0, keep));
+        this.afterChange();
+        return true;
     }
 
     afterChange() {
@@ -119,3 +143,6 @@ export default class LocalGameController {
         this.scheduleCpu();
     }
 }
+
+// 持ち時間（時間切れのタイマーと、隠れている間の一時停止）は clock-kit.js
+export default withClockController(LocalGameController);

@@ -7,7 +7,7 @@
  * - 手球を置けるとき（ブレイク・ファウルのあと）は、手球をドラッグして置く
  */
 
-import LocalGameController, { loadSavedGame, clearSavedGame, CPU_STEP_DELAY_MS } from './game-controller.js';
+import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame, CPU_STEP_DELAY_MS } from './game-controller.js';
 import * as Motion from './motion/motion.js';
 import { R, TABLE_W, TABLE_H, HEAD_SPOT, POCKETS, canPlaceCue, unit } from './physics.js';
 import { foulText, shotText, defaultCueSpot } from './game.js';
@@ -21,7 +21,7 @@ import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl } from './online-config.js';
 import { currentUser, recordResult, outcomeFromWinners } from './netplay/user-stats.js';
-import { loadJson, saveJson } from './safe-storage.js';
+import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
 
 const GAME = 'billiards';
 const SETTINGS_KEY = 'billiards.settings';
@@ -128,7 +128,11 @@ export default class UI {
         $('start').addEventListener('click', () => this.startNew());
         $('resume').addEventListener('click', () => {
             const saved = loadSavedGame();
-            if (!saved) return;
+            if (!saved) {
+                notifyBrokenSave();
+                this.showTitle();
+                return;
+            }
             try {
                 this.start(saved);
             } catch (error) {
@@ -205,13 +209,6 @@ export default class UI {
         const stop = () => { delete gauge.dataset.drag; };
         gauge.addEventListener('pointerup', stop);
         gauge.addEventListener('pointercancel', stop);
-        gauge.addEventListener('keydown', e => {
-            const step = e.shiftKey ? 10 : 2;
-            if (e.key === 'ArrowRight' || e.key === 'ArrowUp') this.setPower(this.power + step);
-            else if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') this.setPower(this.power - step);
-            else return;
-            e.preventDefault();
-        });
         // 向きの微調整（押し続けると繰り返す）
         for (const [id, sign] of [['aim-left', -1], ['aim-right', 1]]) {
             const button = $(id);
@@ -224,9 +221,6 @@ export default class UI {
                 timer = setTimeout(() => { timer = setInterval(() => this.nudgeAim(sign), 70); }, 380);
             });
             for (const type of ['pointerup', 'pointerleave', 'pointercancel']) button.addEventListener(type, stopRepeat);
-            button.addEventListener('keydown', e => {
-                if (e.key === 'Enter' || e.key === ' ') this.nudgeAim(sign);
-            });
         }
         $('shoot').addEventListener('click', () => this.shoot());
         // 長押しのメニューを出さない
@@ -243,7 +237,7 @@ export default class UI {
         this.play = null;
         this.afterPlayFns = [];
         this.renderSettings();
-        $('resume').hidden = !loadSavedGame();
+        $('resume').hidden = !peekSavedGame();
         $('online-button').hidden = !this.online.available;
         $('screen-game').hidden = true;
         $('screen-title').hidden = false;

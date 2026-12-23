@@ -5,7 +5,7 @@
  * - 神の力で「動く」と「建てる」の両方ができるときは、下のボタンで切り替える。アトラスはドームの切り替え、デメテル・ヘファイストスは「終える」
  */
 
-import LocalGameController, { loadSavedGame, clearSavedGame, CPU_STEP_DELAY_MS } from './game-controller.js';
+import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame, CPU_STEP_DELAY_MS } from './game-controller.js';
 import { GODS, GOD_NAMES, GOD_POWERS } from './game.js';
 import { normalizeLevel } from './cpu-player.js';
 import { N, xOf, yOf } from './rules.js';
@@ -16,7 +16,9 @@ import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl, GAME } from './online-config.js';
 import { recordResult, currentUser } from './netplay/user-stats.js';
 import * as Motion from './motion/motion.js';
-import { loadJson, saveJson } from './safe-storage.js';
+import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
+import { withClockUI, clockSetting } from './clock-ui.js';
+import { FISCHER_PRESETS } from './clock-kit.js';
 
 const SETTINGS_KEY = 'santorini.settings';
 const $ = (id) => document.getElementById(id);
@@ -40,7 +42,7 @@ function saveSettings(settings) {
     saveJson(SETTINGS_KEY, settings);
 }
 
-export default class UI {
+class UI {
     constructor() {
         this.settings = loadSettings();
         this.controller = null;
@@ -60,7 +62,7 @@ export default class UI {
             cpuStepDelayMs: CPU_STEP_DELAY_MS,
             minPlayers: 2,
             maxPlayers: 3,
-            settings: [
+            settings: [clockSetting(FISCHER_PRESETS),
                 { key: 'level', label: 'CPU の強さ', options: [{ value: 'easy', label: 'やさしい' }, { value: 'normal', label: 'ふつう' }, { value: 'strong', label: 'つよい' }] },
                 { key: 'gods', label: '神の力（2人のとき）', options: [{ value: false, label: 'なし' }, { value: true, label: 'あり' }] }
             ],
@@ -123,7 +125,11 @@ export default class UI {
         $('start').addEventListener('click', () => this.startNew());
         $('resume').addEventListener('click', () => {
             const saved = loadSavedGame();
-            if (!saved) return;
+            if (!saved) {
+                notifyBrokenSave();
+                this.showTitle();
+                return;
+            }
             try {
                 this.start(saved);
             } catch (error) {
@@ -136,6 +142,7 @@ export default class UI {
         // オンライン対戦は、確かめてから部屋を出る（抜けた席は CPU が引き継ぐ）
         $('home').addEventListener('click', () => (this.controller?.isOnline ? this.online.confirmLeave() : this.showTitle()));
         $('online-button').addEventListener('click', () => this.online.open());
+        $('undo').addEventListener('click', () => this.undo());
         $('hint').addEventListener('click', () => this.showHint());
         const help = $('help');
         $('open-help-title').addEventListener('click', () => help.showModal());
@@ -181,7 +188,7 @@ export default class UI {
         this.controller?.stop();
         this.controller = null;
         this.renderSettings();
-        $('resume').hidden = !loadSavedGame();
+        $('resume').hidden = !peekSavedGame();
         $('online-button').hidden = !this.online.available;
         $('screen-game').hidden = true;
         $('screen-title').hidden = false;
@@ -229,6 +236,13 @@ export default class UI {
     onControllerError(message) {
         music.play('error');
         this.toast(message);
+    }
+
+    // 待った（CPU 戦だけ）：直前の自分の手の前に戻して、画面を描き直す
+    undo() {
+        if (this.controller?.isOnline || !this.controller?.undo()) return;
+        this.beginGame(this.controller);
+        music.play('cancel');
     }
 
     // ローカル対戦とオンライン対戦で同じ：前の対戦の表示を消して、コントローラーのビューを描く
@@ -299,6 +313,8 @@ export default class UI {
     render({ still = false } = {}) {
         const view = this.controller.getView();
         this.view = view;
+        $('undo').disabled = !view.canUndo;
+        $('undo').hidden = Boolean(this.controller?.isOnline); // 待ったはローカル対戦だけ
         this.updateChoice();
         this.renderTurn();
         this.renderPanels();
@@ -616,3 +632,6 @@ export default class UI {
         this.toastTimer = setTimeout(() => t.classList.remove('show'), 2200);
     }
 }
+
+// 持ち時間の選択・対局の時計・時間切れの表示・遊び方は clock-ui.js
+export default withClockUI(UI, { game: 'santorini', seats: '#screen-game .panel[data-seat]', notify: () => music.play('notify') });

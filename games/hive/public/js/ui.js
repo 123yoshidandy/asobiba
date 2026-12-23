@@ -12,7 +12,7 @@
 import { KIND_NAMES, COLOR_NAMES, PLAYERS } from './game.js';
 import { KINDS } from './rules.js';
 import { normalizeLevel } from './cpu-player.js';
-import LocalGameController, { loadSavedGame, clearSavedGame } from './game-controller.js';
+import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { recordResult, currentUser } from './netplay/user-stats.js';
@@ -20,7 +20,10 @@ import { getServerUrl } from './online-config.js';
 import * as Motion from './motion/motion.js';
 import { symbolsSvg, pieceShape, pieceSvg, cellCenter, hexPoints, HEX_R } from './art.js';
 import { renderHelpPictures } from './help-pictures.js';
-import { loadJson, saveJson } from './safe-storage.js';
+import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
+import { cpuLevelSetting } from './cpu-levels.js';
+import { withClockUI, clockSetting } from './clock-ui.js';
+import { FISCHER_PRESETS } from './clock-kit.js';
 
 const SETTINGS_KEY = 'hive.settings';
 const CPU_NAME = 'CPU1';
@@ -53,7 +56,7 @@ function saveSettings(settings) {
     saveJson(SETTINGS_KEY, settings);
 }
 
-export default class UI {
+class UI {
     constructor() {
         this.settings = loadSettings();
         this.controller = null;
@@ -70,7 +73,7 @@ export default class UI {
             cpuStepDelayMs: 700,
             minPlayers: PLAYERS,
             maxPlayers: PLAYERS,
-            settings: [],
+            settings: [clockSetting(FISCHER_PRESETS), cpuLevelSetting()],
             onStart: (controller) => this.beginGame(controller),
             onUpdate: () => this.render(),
             onError: (message) => {
@@ -106,7 +109,7 @@ export default class UI {
         this.stopGame();
         $('#screen-game').hidden = true;
         $('#screen-title').hidden = false;
-        $('#resume').hidden = !loadSavedGame();
+        $('#resume').hidden = !peekSavedGame();
         $('#online-button').hidden = !this.online.available;
         this.renderSettings();
     }
@@ -129,6 +132,13 @@ export default class UI {
             return;
         }
         this.beginGame(controller);
+    }
+
+    // 待った（CPU 戦だけ）：直前の自分の手の前に戻して、画面を描き直す
+    undo() {
+        if (this.controller?.isOnline || !this.controller?.undo()) return;
+        this.beginGame(this.controller);
+        music.play('cancel');
     }
 
     // ローカル対戦とオンライン対戦で同じ：前の対戦の表示を消して、コントローラーのビューを描く
@@ -201,6 +211,10 @@ export default class UI {
         $('#resume').addEventListener('click', () => {
             const saved = loadSavedGame();
             if (saved) this.startGame(saved);
+            else {
+                notifyBrokenSave();
+                this.showTitle();
+            }
         });
         $('#again').addEventListener('click', () => {
             if (!this.controller?.isOnline) return this.newGame();
@@ -210,6 +224,7 @@ export default class UI {
         $('#look').addEventListener('click', () => $('#result').close());
         $('#result-home').addEventListener('click', () => (this.controller?.isOnline ? this.online.leave() : this.showTitle()));
         $('#home').addEventListener('click', () => this.goHome());
+        $('#undo').addEventListener('click', () => this.undo());
         $('#hint').addEventListener('click', () => this.showHint());
         $('#open-help-title').addEventListener('click', () => $('#help').showModal());
         // 遊び方・記録を開いている間は、CPU を止める
@@ -511,6 +526,8 @@ export default class UI {
         const view = this.controller.getView();
         this.view = view;
         if (!this.myTurn()) this.sel = null;
+        $('#undo').disabled = !view.canUndo;
+        $('#undo').hidden = Boolean(this.controller?.isOnline); // 待ったはローカル対戦だけ
         $('#hint').hidden = Boolean(this.controller?.isOnline); // ヒントはローカル対戦だけ
         $('#hint').disabled = !this.myTurn();
         if (this.sel?.kind === 'board' && !this.movableCells().has(this.sel.cell)) this.sel = null;
@@ -568,6 +585,7 @@ export default class UI {
 
     // 手持ちの欄。mine なら押せる（置けない駒は鍵）
     renderTray(el, player, mine) {
+        el.dataset.seat = player.id;
         const view = this.view;
         const kinds = KINDS.filter(k => k in player.hand);
         const placeable = new Set(mine && this.myTurn() ? view.actions.filter(a => a.type === 'place').map(a => a.kind) : []);
@@ -710,3 +728,6 @@ export default class UI {
     }
 }
 
+
+// 持ち時間の選択・対局の時計・時間切れの表示・遊び方は clock-ui.js
+export default withClockUI(UI, { game: 'hive', seats: '#opponent, #mine', notify: () => music.play('notify') });

@@ -7,17 +7,21 @@
  */
 
 import { SIDE_NAME, SIZES, SIZE_NAME, sideOfSeat, normalizeSize, cellOf } from './rules.js';
-import LocalGameController, { loadSavedGame, clearSavedGame } from './game-controller.js';
+import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
 import { normalizeLevel } from './cpu-player.js';
 import { symbolsSvg, pieceSvg } from './art.js';
 import { boardSvg } from './board-svg.js';
 import { pic } from './help-pictures.js';
 import { music } from './music.js';
+import { BLIND_LABELS, normalizeBlind, blindChoices, nextBlind, activeBlind, stoneVisible } from './blind.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl, GAME } from './online-config.js';
 import { recordResult, currentUser } from './netplay/user-stats.js';
 import * as Motion from './motion/motion.js';
-import { loadJson, saveJson } from './safe-storage.js';
+import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
+import { cpuLevelSetting } from './cpu-levels.js';
+import { withClockUI, clockSetting } from './clock-ui.js';
+import { FISCHER_PRESETS } from './clock-kit.js';
 
 const SETTINGS_KEY = 'connect6.settings';
 const RESULT_DELAY_MS = 1300;
@@ -27,11 +31,12 @@ const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&am
 const reduceMotion = () => !Motion.enabled(); // 動きを減らす設定のとき
 
 function loadSettings() {
-    const defaults = { mode: 'cpu', level: 'normal', color: 1, size: 15, swap: false };
+    const defaults = { mode: 'cpu', level: 'normal', color: 1, size: 15, swap: false, blind: 'off' };
     try {
         const saved = loadJson(SETTINGS_KEY, {});
         return {
             mode: ['cpu', 'two'].includes(saved.mode) ? saved.mode : defaults.mode,
+            blind: normalizeBlind(saved.blind),
             level: normalizeLevel(saved.level ?? defaults.level),
             color: [1, 2].includes(saved.color) ? saved.color : defaults.color,
             size: normalizeSize(saved.size ?? defaults.size),
@@ -50,7 +55,7 @@ function saveSettings(settings) {
 const TITLE_BLACK = [[8, 6], [7, 7], [6, 8], [5, 9], [9, 9]];
 const TITLE_WHITE = [[4, 10], [7, 8], [7, 6], [8, 7], [6, 7], [9, 5]];
 
-export default class UI {
+class UI {
     constructor() {
         this.settings = loadSettings();
         this.controller = null;
@@ -70,8 +75,10 @@ export default class UI {
             minPlayers: 2,
             maxPlayers: 2,
             settings: [
+                clockSetting(FISCHER_PRESETS),
                 { key: 'size', label: '盤の広さ', options: SIZES.map(v => ({ value: String(v), label: SIZE_NAME[v] })) },
-                { key: 'swap', label: 'スワップ', options: [{ value: 'off', label: 'なし' }, { value: 'on', label: 'あり' }] }
+                { key: 'swap', label: 'スワップ', options: [{ value: 'off', label: 'なし' }, { value: 'on', label: 'あり' }] },
+                cpuLevelSetting()
             ],
             onStart: (controller) => this.beginGame(controller),
             onUpdate: () => this.onControllerUpdate(),
@@ -96,7 +103,7 @@ export default class UI {
         this.stopGame();
         $('#screen-game').hidden = true;
         $('#screen-title').hidden = false;
-        $('#resume').hidden = !loadSavedGame();
+        $('#resume').hidden = !peekSavedGame();
         $('#online-button').hidden = !this.online.available;
         this.renderSetup();
     }
@@ -188,6 +195,8 @@ export default class UI {
             this.renderSetup();
         });
         pick('#mode', 'mode');
+        pick('#blind', 'blind');
+        $('#blind-toggle').addEventListener('click', () => this.cycleBlind());
         pick('#cpu-level', 'level');
         pick('#color', 'color', Number);
         pick('#size', 'size', Number);
@@ -203,6 +212,10 @@ export default class UI {
         $('#resume').addEventListener('click', () => {
             const saved = loadSavedGame();
             if (saved) this.startGame(saved);
+            else {
+                notifyBrokenSave();
+                this.showTitle();
+            }
         });
         $('#again').addEventListener('click', () => {
             if (this.controller?.isOnline) {
@@ -303,12 +316,33 @@ export default class UI {
         $('#result').close();
     }
 
+    // ---- 目隠し ----
+
+    // いまの場面で使う目隠し（終わったら全部見せる。オンラインでは使わない）
+    blindNow(view) {
+        return activeBlind(this.settings.blind, { over: view.over, online: Boolean(this.controller?.isOnline), twoPlayers: this.hotseat(view) });
+    }
+
+    cycleBlind() {
+        if (!this.view || this.controller?.isOnline) return;
+        const two = this.hotseat(this.view);
+        this.settings.blind = nextBlind(activeBlind(this.settings.blind, { twoPlayers: two }), two);
+        saveSettings(this.settings);
+        music.play('select');
+        this.render();
+        this.toast(BLIND_LABELS[this.settings.blind]);
+    }
+
     // ---- タイトル・遊び方 ----
 
     renderSetup() {
         const { mode, level, color, size, swap } = this.settings;
         const mark = (selector, value) => document.querySelectorAll(`${selector} button`).forEach(b => b.setAttribute('aria-checked', String(b.dataset.value === String(value))));
         mark('#mode', mode);
+        // 2人で1台では「相手を隠す」は選べない
+        if (mode === 'two' && this.settings.blind === 'rival') this.settings.blind = 'latest';
+        mark('#blind', this.settings.blind);
+        document.querySelectorAll('#blind button').forEach(b => { b.disabled = !blindChoices(mode === 'two').includes(b.dataset.value); });
         mark('#cpu-level', level);
         mark('#color', color);
         mark('#size', size);
@@ -342,6 +376,8 @@ export default class UI {
             ${pic('four')}
             <h3>操作</h3>
             <p>空いている交点を押すと、1個目が半透明で置かれます。もう一度同じ場所を押すか、「1個目を取り消す」を押すと、取り消せます。別の交点を押して2個目を置くと、2個がまとめて確定します（最初の黒の1個は、押すとすぐ確定します）。直前の手の石には金の輪が、勝ちの並びには太い金の輪が付きます。上の帯の矢印で1手戻せます（待った。CPU 戦では、あなたの手とそのあとの CPU の手を戻します）。電球は、おすすめの2個を教えます。CPU 戦では、黒と白のどちらを持つかを選べます。</p>
+            <h3 data-tab="目隠し">目隠し</h3>
+            <p>タイトル画面か、対局中の目のボタンで選びます。<b>直前だけ見える</b>は、直前の手の石だけが見えます。<b>相手を隠す</b>（CPU 戦だけ）は、自分の石は見えたまま、相手は直前の手だけが見えます。直前の手は2個とも見えます。終わると全部見えます。見え方だけの設定で、CPU は盤面を見て打ちます。オンライン対戦では使えません。</p>
             <h3 data-tab="スワップ">スワップ</h3>
             <p>タイトル画面（オンラインはロビー）で「スワップ」を入れると、黒（先手）の最初の1個のあとに、白は<strong>そのまま2個置くか、「色を入れ替える」</strong>かを選べます。</p>
             <p>入れ替えると、盤の石はそのままで、2人の色だけが入れ替わります。最初の黒の石を持つ人が黒になり、最初に打った人が白になって、次に2個置きます。先手が中央に置くと有利すぎるので、先手は強すぎない最初の1個を置くことになります。入れ替えられるのは、最初の1個のあと1回だけです。</p>
@@ -366,6 +402,8 @@ export default class UI {
         $('#undo').disabled = !view.canUndo;
         // ヒントと「一手戻す」はローカル対戦だけ
         $('#undo').hidden = Boolean(this.controller.isOnline);
+        $('#blind-toggle').hidden = Boolean(this.controller.isOnline);
+        $('#blind-toggle').setAttribute('aria-pressed', String(this.settings.blind !== 'off'));
         $('#hint').hidden = Boolean(this.controller.isOnline);
         if (!view.over) this.resultShown = false;
         if (view.over && !$('#result').open && !this.resultTimer && !this.resultShown) {
@@ -414,11 +452,14 @@ export default class UI {
     renderBoard(view) {
         const mine = this.myTurn();
         const side = this.turnSide(view);
+        const blind = this.blindNow(view);
+        const own = sideOfSeat(view.you ?? 0, view.firstSeat ?? 0);
+        const latest = new Set(view.lastMove?.sqs ?? []);
         const pending = mine && this.pending >= 0 ? [{ sq: this.pending, side }] : [];
         const hint = mine && this.hintCmd?.type === 'place' ? this.hintCmd.sqs : [];
         $('#board').innerHTML = boardSvg({
             n: view.size,
-            board: view.board,
+            board: view.board.map((c, sq) => (stoneVisible(blind, { mine: c === own, latest: latest.has(sq) }) ? c : 0)),
             hits: mine,
             pending,
             last: view.lastMove?.sqs ?? [],
@@ -508,3 +549,6 @@ export default class UI {
         this.toastTimer = setTimeout(() => el.classList.remove('show'), 1800);
     }
 }
+
+// 持ち時間の選択・対局の時計・時間切れの表示・遊び方は clock-ui.js
+export default withClockUI(UI, { game: 'connect6', notify: () => music.play('notify') });

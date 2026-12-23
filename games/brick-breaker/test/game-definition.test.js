@@ -49,13 +49,13 @@ describe('オンライン（同じシードで制限時間のあいだの得点�
     });
 
     describe('記録の文字', () => {
-        it('操作と行き来できる（位置・キー・打ち出し・時間の印）。書き方は一通りだけ', () => {
+        it('操作と行き来できる（位置・打ち出し・時間の印）。書き方は一通りだけ', () => {
             const entries = [
-                { t: 0, type: 'launch' }, { t: 1, type: 'aim', x: 0 }, { t: 1, type: 'aim', x: 360 }, { t: 40, type: 'key', dir: -1 },
-                { t: 41, type: 'key', dir: 1 }, { t: 100, type: 'key', dir: 0 }, { t: 5000, type: 'sync' }
+                { t: 0, type: 'launch' }, { t: 1, type: 'aim', x: 0 }, { t: 1, type: 'aim', x: 360 }, 
+                { t: 5000, type: 'sync' }
             ];
             const text = encodeLog(entries);
-            expect(text).toBe('0L1A000Aa013M1P1nN3s4S');
+            expect(text).toBe('0L1A000Aa03uvS');
             expect(decodeLog(text).map(e => e.t)).toEqual(entries.map(e => e.t));
         });
 

@@ -4,9 +4,9 @@
  * 時間は、60 分の 1 秒の「フレーム」で game を進める。描画の速さ（requestAnimationFrame）には依存せず、
  * 足りなかった分は、次のフレームで続けて進める（1 回に進めるフレームの数には上限がある）
  * 入力：
- *   パドル      マウスの位置・タッチのドラッグ（指の位置に追従）・キーボードの ← →（A・D）
- *   打ち出す    タップ（マウスのクリック）・Space・Enter
- *   一時停止    P（手を止めたり、ほかの画面に切り替えたりしても、自動で止まる）
+ *   パドル      マウスの位置・タッチのドラッグ（指の位置に追従）
+ *   打ち出す    タップ（マウスのクリック）
+ *   一時停止    ボタン（手を止めたり、ほかの画面に切り替えたりしても、自動で止まる）
  * オンライン（同じシードで制限時間のあいだの得点を競う）：配られたシードのゲームを beginOnline で出す。時間は、始まってから終わるまでの間だけ進める（race.canPlay()）
  *   一時停止・成績・最高得点は使わない。1 フレームごとに race.changed()（記録は race が差分で送る）。結果は対戦の終わりに順位の窓で出す
  */
@@ -15,7 +15,6 @@ import {
     DIFFICULTIES, DIFFICULTY_IDS, FH, FPS, FW, ITEMS, STAGES, applyCommand, createGame, normalizeDifficulty, step, summary
 } from './game.js';
 import { ALL_LEVELS, LEVELS, normalizeStage } from './levels.js';
-import { createKeyDirection, directionOfKey } from './keys.js';
 import { createTap, toFieldX } from './gesture.js';
 import { COLORS, drawBall, drawBrick, drawGame, drawPaddle, sceneOf } from './render.js';
 import { renderHelpPictures } from './help-pictures.js';
@@ -53,7 +52,6 @@ export default class UI {
         this.inRace = false;            // オンラインの対戦中（beginOnline〜endOnline）
         this.race = null;               // オンラインの進め方（solo-race-kit の SoloRaceSession。online.js が渡す）
         this.onlineLeave = null;        // オンラインの対戦中の「ホーム」（online.js が決める。確認してから部屋を出る）
-        this.keys = createKeyDirection();
         this.tap = createTap();
         this.pointer = null;
         this.aimX = null;               // パドルを置きたい位置（盤の論理の x）。null は、まだ指定がない
@@ -466,10 +464,8 @@ export default class UI {
     }
 
     releaseInputs() {
-        this.keys.clear();
         this.tap.cancel();
         this.pointer = null;
-        if (this.game) applyCommand(this.game, { type: 'key', dir: 0 });
     }
 
     gameActive() {
@@ -510,33 +506,6 @@ export default class UI {
         if (event.type === 'pointercancel') { this.tap.cancel(); return; }
         this.aimFrom(event);
         if (this.tap.up(event.clientX, event.clientY, event.timeStamp) && this.gameActive()) this.launch();
-    }
-
-    onKeyDown(event) {
-        if (event.code === 'KeyP' && this.game && !event.repeat && !$('screen-game').hidden && !document.querySelector('dialog[open]')) {
-            this.pause();
-            return;
-        }
-        if (!this.gameActive()) return;
-        const dir = directionOfKey(event.code);
-        if (dir) {
-            event.preventDefault();
-            if (event.repeat) return;
-            this.keys.press(dir);
-            this.aimX = null;   // キーで動かすときは、マウスの位置の指定をやめる
-            this.command({ type: 'key', dir: this.keys.dir });
-        } else if (event.code === 'Space' || event.code === 'Enter') {
-            event.preventDefault();
-            if (!event.repeat) this.launch();
-        }
-    }
-
-    onKeyUp(event) {
-        const dir = directionOfKey(event.code);
-        if (!dir) return;
-        if (!$('screen-game').hidden) event.preventDefault();
-        this.keys.release(dir);
-        this.command({ type: 'key', dir: this.keys.dir });
     }
 
     // ---------- 一時停止・ダイアログ ----------
@@ -580,8 +549,6 @@ export default class UI {
         field.addEventListener('pointerup', (e) => this.onFieldUp(e));
         field.addEventListener('pointercancel', (e) => this.onFieldUp(e));
         field.addEventListener('contextmenu', (e) => e.preventDefault());
-        document.addEventListener('keydown', (e) => this.onKeyDown(e));
-        document.addEventListener('keyup', (e) => this.onKeyUp(e));
         window.addEventListener('resize', () => this.resize());
         window.addEventListener('orientationchange', () => setTimeout(() => this.resize(), 200));
 

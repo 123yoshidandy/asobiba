@@ -1,10 +1,10 @@
-# 遊び方のタブ（Issue #70）の当て方
+# 遊び方のタブ（Issue #70）
 
-遊び方が縦に長すぎるので、見出し（h3）ごとのタブに分ける。共通の部品 `packages/help-tabs`（[README](../packages/help-tabs/README.md)）を各ゲームに写し、HTML に印を付けるだけで、ゲームの JS は直さない。
+遊び方が縦に長すぎるので、見出し（h3）ごとのタブに分ける。共通の部品 `packages/help-tabs`（[README](../packages/help-tabs/README.md)）を各ゲームに写し、HTML に印を付けるだけで、ゲームの JS は直さない。下の「当てていないゲーム」の8本を除く全ゲームが使っている。
 
-試作で当てたゲーム：root（長いボードゲーム・HTML に直書き・12節を5タブにまとめた）、love-letter（短いカードゲーム・help.js が JS で中身を入れる）、sudoku（puzzle-kit のパズル）。
+手本にするゲーム：root（長いボードゲーム・HTML に直書き・12節を5タブにまとめた）、love-letter（短いカードゲーム・help.js が JS で中身を入れる）、sudoku（puzzle-kit のパズル）。
 
-## 1本あたりの手順
+## 新しいゲームに当てる手順
 
 1. **写す**：`node packages/help-tabs/scripts/sync.mjs <ゲーム>`（`public/js/help-tabs/help-tabs.js` と `help-tabs.lock.json` ができる）
 2. **入れ物に印**：節（`h3`）が直下に並ぶ要素に `data-help-tabs` を付ける
@@ -56,7 +56,7 @@ node scripts/layout-check.mjs <ゲーム>...              # タイトル画面�
 
 ゲームを配る簡易サーバーを自分で書くときは、`.mjs` に `text/javascript` の MIME を返す（返さないと、`sound/engine.mjs` などのモジュールが読み込まれず、画面が動かない）。
 
-## 当てなかったゲーム
+## 当てていないゲーム
 
 | ゲーム | 理由 |
 |---|---|

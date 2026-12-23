@@ -9,19 +9,25 @@
 
 import Game, { MIN_PLAYERS, MAX_PLAYERS, COMMAND_FIELDS } from '../../public/js/game.js';
 import { createGameView } from '../../public/js/game-view.js';
-import { runCpuStep, cpuActors } from '../../public/js/cpu-player.js';
+import { runCpuStep, cpuActors, normalizeLevel } from '../../public/js/cpu-player.js';
 import { FACTIONS } from '../../public/js/data.js';
 import { cpuTakesOver } from 'netplay-kit/server/cpu-takes-over.js';
+import { levelSettings } from 'netplay-kit/server/level-settings.js';
 
 const withFactions = (players) => players.map((p, i) => ({ ...p, faction: FACTIONS.includes(p.faction) ? p.faction : FACTIONS[i] }));
+
+const level = levelSettings(normalizeLevel);
 
 export default {
     minPlayers: MIN_PLAYERS,
     maxPlayers: MAX_PLAYERS,
     allowCpu: true,
 
+    // ロビーで CPU の強さを選ぶ
+    settings: level,
+
     // シードは共通部品の乱数から作る（テストでは乱数を固定できる）
-    create: ({ players, random }) => new Game(withFactions(players), { seed: Math.floor(random() * 2 ** 32) }),
+    create: ({ players, settings, random }) => new Game(withFactions(players), { seed: Math.floor(random() * 2 ** 32), level: level.of(settings) }),
 
     // 保存するのは記録だけ。読み込むたびに記録から再現する
     persist: (game) => game.persist(),

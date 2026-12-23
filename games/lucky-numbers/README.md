@@ -10,10 +10,10 @@
 
 このゲームは、ゲームの作品集 web-games の `games/lucky-numbers/` にあります（もとは単独のリポジトリ）。
 
-- コマンドは web-games の直下で実行する：`npm install`（直下で1回）、`npm test -w games/lucky-numbers`、`npm run dev:server -w games/lucky-numbers`、`npm run build:server -w games/lucky-numbers`、`npm run deploy:server -w games/lucky-numbers`
+- コマンドは web-games の直下で実行する：`npm install`（直下で1回）、`npm test -w games/lucky-numbers`、`npm run dev:server -w games/lucky-numbers`、`npm run build:server -w games/lucky-numbers`
 - 部屋の仕組みのサーバー側は、web-games の `packages/netplay-kit/server/` を `netplay-kit/server/*.js` として import する（写しは持たない。esbuild で Lambda 用に1つにまとめる）
 - 画面側の `public/js/netplay/` は netplay-kit の写し（ビルドの仕組みがないため）。直すときは netplay-kit で直し、直下で `node packages/netplay-kit/scripts/sync.mjs games/lucky-numbers` を実行する（`check` を付けると、手で直されていないかを確かめる）。版は `netplay-kit.lock.json`
-- 公開先は https://123yoshidandy.github.io/asobiba/lucky-numbers/ になる予定。サーバーの自動デプロイ（GitHub Actions）は、web-games の直下にまとめる予定で、今はない。サーバーを1つにまとめる計画は `docs/server-merge.md`
+- 公開先は https://123yoshidandy.github.io/asobiba/lucky-numbers/。サーバーは全ゲームで1つにまとめたもので、main への push で自動デプロイする（`.github/workflows/deploy-server.yml`。[docs/server-merge.md](../../docs/server-merge.md)）
 - 下の説明のうち、リポジトリ単体のときの手順（`.github/workflows/`・GitHub Pages への公開など）は、もとのリポジトリでの話
 
 ## ルール
@@ -41,6 +41,8 @@
 4. ゲームが終わったら、ホストの「もう一度」で同じメンバーと再戦できる。「部屋に戻る」は誰でも押せる
 
 接続が切れても、同じ端末で開き直せば同じ席に戻れます。対戦中に「部屋を出る」と、その人の番は CPU が代わりに打ちます。ホストが抜けたら、残った人がホストを引き継ぎます。
+
+CPU の強さ（やさしい・ふつう・つよい。はじめは「ふつう」）は、ロビーで選ぶ。抜けた席を引き継いだ CPU にも効く。
 
 ### 音
 効果音と BGM があります（どちらも初めはオン）。開始画面の「遊び方を見る」の横と、ゲーム中の上部のバーにあるサウンドのボタンで、まとめて切り替えられ、設定はブラウザに保存されます。BGM は「四つ葉の野原」（約100秒のループ）、効果音は web-games 共通のものです。音は音声ファイルを使わず、共通の音のエンジン（packages/sound の写しの `public/js/sound/`。曲は `public/js/sound/bgm.js`）でブラウザの中で合成しています（`public/js/music.js`）。ブラウザの制限で、最初に画面を触るまでは鳴りません。
@@ -117,19 +119,7 @@ test/              テスト（Vitest）
 
 ## サーバー（AWS）
 
-API Gateway（WebSocket）・Lambda・DynamoDB を AWS SAM で作ります（東京リージョン、スタック名 `lucky-numbers-online`）。
+本番のサーバーは、全ゲームで1つのスタック `web-games-online`（東京リージョン）です。main への push で `deploy-server.yml` が配備します（手元からは、直下の `npm run deploy:server`）。詳しくは [docs/server-merge.md](../../docs/server-merge.md)。
 
-- 部屋は最後の操作から2日、ログは7日で自動的に消える
-- 想定外のアクセスに備えて、受け付けるリクエストの数に上限を設けている
+このゲームの `server/template.yaml`・`samconfig.toml`・`src/handler.js` と `deploy:server` は、前に使っていたゲーム単独のスタック（`lucky-numbers-online`。削除済み）の設定です。流すと古い構成のスタックが作られるので、使いません。
 
-### デプロイ
-
-AWS SAM CLI と AWS CLI が必要です。プロフィールは環境変数で渡します。変更内容を表示し、確認してから反映します。
-
-```bash
-AWS_PROFILE=<プロフィール名> npm run deploy:server
-```
-
-デプロイ後に出力される `WebSocketUrl` を、`public/js/online-config.js` の `DEPLOYED_SERVER_URL` に書きます。
-
-画面（`public/`）は main ブランチに push すると GitHub Pages に反映されます。

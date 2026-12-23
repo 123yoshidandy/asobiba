@@ -6,7 +6,7 @@
 
 import Game, { MIN_PLAYERS, MAX_PLAYERS, CONVERSIONS, SPECIALS } from './game.js';
 import { LEVELS, normalizeLevel, paymentPlan } from './cpu-player.js';
-import LocalGameController, { loadSavedGame, clearSavedGame, CPU_DELAY_MS } from './game-controller.js';
+import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame, CPU_DELAY_MS } from './game-controller.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-stats.js';
 import { getServerUrl, GAME } from './online-config.js';
@@ -21,7 +21,8 @@ import { music } from './music.js';
 import { renderHelpPictures } from './help-pictures.js';
 import * as Motion from './motion/motion.js';
 import * as PieceMotion from './piece-motion.js';
-import { loadJson, saveJson } from './safe-storage.js';
+import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
+import { cpuLevelSetting } from './cpu-levels.js';
 
 const SETTINGS_KEY = 'terra-mystica.settings';
 const RESULT_DELAY_MS = 900;
@@ -102,7 +103,7 @@ export default class UI {
             cpuStepDelayMs: CPU_DELAY_MS[0],
             minPlayers: ONLINE_MIN,
             maxPlayers: ONLINE_MAX,
-            settings: [],
+            settings: [cpuLevelSetting()],
             onStart: (controller) => this.beginGame(controller),
             onUpdate: () => this.onUpdate(),
             onError: (message) => {
@@ -126,7 +127,7 @@ export default class UI {
         this.stopGame();
         $('#screen-game').hidden = true;
         $('#screen-title').hidden = false;
-        $('#resume').hidden = !loadSavedGame();
+        $('#resume').hidden = !peekSavedGame();
         $('#online-button').hidden = !this.online.available;
         this.renderSetup();
     }
@@ -149,6 +150,15 @@ export default class UI {
             return;
         }
         this.beginGame(controller);
+    }
+
+    // 待った（CPU 戦だけ）：直前の自分の行動の前に戻して、画面を描き直す
+    undo() {
+        if (this.controller?.isOnline || !this.controller?.undo()) return;
+        this.cancelResult?.();
+        this.closeSheet();
+        this.beginGame(this.controller);
+        music.play('cancel');
     }
 
     // ローカル対戦とオンライン対戦で同じ：前の対戦の表示を消して、コントローラーのビューを描く
@@ -256,6 +266,10 @@ export default class UI {
         $('#resume').addEventListener('click', () => {
             const saved = loadSavedGame();
             if (saved) this.startGame(saved);
+            else {
+                notifyBrokenSave();
+                this.showTitle();
+            }
         });
         $('#again').addEventListener('click', () => {
             if (!this.controller?.isOnline) return this.showTitle();
@@ -268,6 +282,7 @@ export default class UI {
         $('#open-help-game').addEventListener('click', () => $('#help').showModal());
         $('#open-log').addEventListener('click', () => this.openLog());
         $('#round-info').addEventListener('click', () => this.openInfo());
+        $('#undo').addEventListener('click', () => this.undo());
         $('#hint').addEventListener('click', () => this.showHint());
         $('#zoom-in').addEventListener('click', () => this.board.zoomBy(1.4));
         $('#zoom-out').addEventListener('click', () => this.board.zoomBy(1 / 1.4));
@@ -383,6 +398,7 @@ export default class UI {
         this.view = this.controller.getView();
         if (this.hint && this.hint.key !== this.view.commandCount) this.hint = null;
         if (!this.sending) this.playUpdate(wasMine);
+        $('#undo').disabled = !this.view.canUndo;
         this.sim = Game.fromState(this.view.state, this.view.options);
         // 自分の番が来たら、それまでのほかの人の動きを印で見せる。自分が動いたら印を消す
         if (this.mode && !this.myAction()) this.mode = null;

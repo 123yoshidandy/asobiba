@@ -7,17 +7,21 @@
  */
 
 import { X, O, markOf, boardName, emptyCells, computeOwners, bigWinner } from './rules.js';
-import LocalGameController, { loadSavedGame, clearSavedGame } from './game-controller.js';
+import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
 import { normalizeLevel } from './cpu-player.js';
 import { symbolsSvg, markSvg, MARK_NAME, MARK_SHAPE } from './art.js';
 import { boardSvg } from './board-svg.js';
 import { pic } from './help-pictures.js';
 import { music } from './music.js';
+import { BLIND_LABELS, normalizeBlind, blindChoices, nextBlind, activeBlind, stoneVisible } from './blind.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl, GAME } from './online-config.js';
 import { recordResult, currentUser } from './netplay/user-stats.js';
 import * as Motion from './motion/motion.js';
-import { loadJson, saveJson } from './safe-storage.js';
+import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
+import { cpuLevelSetting } from './cpu-levels.js';
+import { withClockUI, clockSetting } from './clock-ui.js';
+import { FISCHER_PRESETS } from './clock-kit.js';
 
 const SETTINGS_KEY = 'ultimate-tic-tac-toe.settings';
 const RESULT_DELAY_MS = 1300;
@@ -27,11 +31,12 @@ const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&am
 const reduceMotion = () => !Motion.enabled(); // 動きを減らす設定のとき
 
 function loadSettings() {
-    const defaults = { mode: 'cpu', level: 'normal', color: 1 };
+    const defaults = { mode: 'cpu', level: 'normal', color: 1, blind: 'off' };
     try {
         const saved = loadJson(SETTINGS_KEY, {});
         return {
             mode: ['cpu', 'two'].includes(saved.mode) ? saved.mode : defaults.mode,
+            blind: normalizeBlind(saved.blind),
             level: normalizeLevel(saved.level ?? defaults.level),
             color: [1, 2].includes(saved.color) ? saved.color : defaults.color
         };
@@ -57,7 +62,7 @@ const titleCells = () => {
     return cells;
 };
 
-export default class UI {
+class UI {
     constructor() {
         this.settings = loadSettings();
         this.controller = null;
@@ -76,7 +81,7 @@ export default class UI {
             cpuStepDelayMs: 700,
             minPlayers: 2,
             maxPlayers: 2,
-            settings: [],
+            settings: [clockSetting(FISCHER_PRESETS), cpuLevelSetting()],
             onStart: (controller) => this.beginGame(controller),
             onUpdate: () => this.onControllerUpdate(),
             onError: (message) => this.onControllerError(message),
@@ -100,7 +105,7 @@ export default class UI {
         this.stopGame();
         $('#screen-game').hidden = true;
         $('#screen-title').hidden = false;
-        $('#resume').hidden = !loadSavedGame();
+        $('#resume').hidden = !peekSavedGame();
         $('#online-button').hidden = !this.online.available;
         this.renderSetup();
     }
@@ -191,12 +196,18 @@ export default class UI {
             this.renderSetup();
         });
         pick('#mode', 'mode');
+        pick('#blind', 'blind');
+        $('#blind-toggle').addEventListener('click', () => this.cycleBlind());
         pick('#cpu-level', 'level');
         pick('#color', 'color', Number);
         $('#start').addEventListener('click', () => this.newGame());
         $('#resume').addEventListener('click', () => {
             const saved = loadSavedGame();
             if (saved) this.startGame(saved);
+            else {
+                notifyBrokenSave();
+                this.showTitle();
+            }
         });
         $('#again').addEventListener('click', () => {
             if (this.controller?.isOnline) {
@@ -256,12 +267,33 @@ export default class UI {
         $('#result').close();
     }
 
+    // ---- 目隠し ----
+
+    // いまの場面で使う目隠し（終わったら全部見せる。オンラインでは使わない）
+    blindNow(view) {
+        return activeBlind(this.settings.blind, { over: view.over, online: Boolean(this.controller?.isOnline), twoPlayers: this.hotseat(view) });
+    }
+
+    cycleBlind() {
+        if (!this.view || this.controller?.isOnline) return;
+        const two = this.hotseat(this.view);
+        this.settings.blind = nextBlind(activeBlind(this.settings.blind, { twoPlayers: two }), two);
+        saveSettings(this.settings);
+        music.play('select');
+        this.render();
+        this.toast(BLIND_LABELS[this.settings.blind]);
+    }
+
     // ---- タイトル・遊び方 ----
 
     renderSetup() {
         const { mode, level, color } = this.settings;
         const mark = (selector, value) => document.querySelectorAll(`${selector} button`).forEach(b => b.setAttribute('aria-checked', String(b.dataset.value === String(value))));
         mark('#mode', mode);
+        // 2人で1台では「相手を隠す」は選べない
+        if (mode === 'two' && this.settings.blind === 'rival') this.settings.blind = 'latest';
+        mark('#blind', this.settings.blind);
+        document.querySelectorAll('#blind button').forEach(b => { b.disabled = !blindChoices(mode === 'two').includes(b.dataset.value); });
         mark('#cpu-level', level);
         mark('#color', color);
         document.querySelectorAll('.cpu-only').forEach(el => el.classList.toggle('off', mode !== 'cpu'));
@@ -296,6 +328,8 @@ export default class UI {
             ${pic('danger')}
             <h3>操作</h3>
             <p>光っている小盤の、置けるマスを押すと、印を置きます。最後に置いた印には白い輪が付きます。上の帯の矢印で1手戻せます（待った。CPU 戦では、あなたの手とそのあとの CPU の手を戻します）。電球は、おすすめの手を教えます。待ったとヒントは、ひとりや2人で1台のときだけです。</p>
+            <h3 data-tab="目隠し">目隠し</h3>
+            <p>タイトル画面か、対局中の目のボタンで選びます。<b>直前だけ見える</b>は、直前の手の印だけが見えます。<b>相手を隠す</b>（CPU 戦だけ）は、自分の印は見えたまま、相手は直前の手だけが見えます。取った小盤の大きな印は見えます。終わると全部見えます。見え方だけの設定で、CPU は盤面を見て打ちます。オンライン対戦では使えません。</p>
             <h3>CPU の強さ</h3>
             <p>やさしい・ふつう・つよい の3つ。やさしいはほとんど思いつきで置きます。ふつうは、自分の手と相手の返しの2手を読みます。つよいは、たくさんの試合を最後まで試して、勝ちの多い手を選びます。</p>`;
     }
@@ -314,6 +348,8 @@ export default class UI {
         $('#undo').disabled = !view.canUndo;
         // ヒントと「一手戻す」はローカル対戦だけ
         $('#undo').hidden = Boolean(this.controller.isOnline);
+        $('#blind-toggle').hidden = Boolean(this.controller.isOnline);
+        $('#blind-toggle').setAttribute('aria-pressed', String(this.settings.blind !== 'off'));
         $('#hint').hidden = Boolean(this.controller.isOnline);
         if (!view.over) this.resultShown = false;
         if (view.over && !$('#result').open && !this.resultTimer && !this.resultShown) {
@@ -369,10 +405,16 @@ export default class UI {
         const open = new Set(this.myTurn() ? view.moves : []);
         const hint = this.hintCmd?.type === 'place' && this.myTurn() ? this.hintCmd.sq : -1;
         const turnMark = markOf(view.current, view.xSeat ?? 0);
+        const blind = this.blindNow(view);
+        const own = markOf(view.you ?? 0, view.xSeat ?? 0);
+        const shown = view.cells.map((c, sq) => (stoneVisible(blind, { mine: c === own, latest: view.lastMove?.sq === sq }) ? c : 0));
+        // 目隠しでは、置ける印の出方で相手の印が分からないように、光る小盤の見えないマスはどれも同じにする
+        const targets = this.targetBoards(view);
+        const hover = blind === 'off' || !this.myTurn() ? open : new Set(shown.flatMap((c, sq) => (!c && targets.has(Math.floor(sq / 9)) ? [sq] : [])));
         $('#board').innerHTML = boardSvg({
-            cells: view.cells,
+            cells: shown,
             owners: view.owners,
-            open,
+            open: hover,
             targets: this.targetBoards(view),
             turn: turnMark,
             winBoards: view.winLine ?? [],
@@ -457,3 +499,6 @@ export default class UI {
         this.toastTimer = setTimeout(() => el.classList.remove('show'), 1800);
     }
 }
+
+// 持ち時間の選択・対局の時計・時間切れの表示・遊び方は clock-ui.js
+export default withClockUI(UI, { game: 'ultimate-tic-tac-toe', notify: () => music.play('notify') });

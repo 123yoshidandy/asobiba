@@ -16,6 +16,7 @@ import { music } from './music.js';
 import * as Motion from './motion/motion.js';
 import { recordResult, outcomeFromWinners } from './netplay/user-stats.js';
 import { preventZoom, registerServiceWorker } from './pwa.mjs';
+import { notifyBrokenSave } from './safe-storage.js';
 
 const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
 const HUMAN_NAME = 'あなた';
@@ -65,7 +66,7 @@ function renderTitle() {
     mark('targets-select', s.targets);
     mark('silver-select', s.silver);
     document.querySelectorAll('.race-only').forEach(el => { el.hidden = s.mode !== 'race'; });
-    $('#resume-button').hidden = !LocalGameController.loadSaved();
+    $('#resume-button').hidden = !LocalGameController.peekSaved();
     $('#online-button').hidden = !app.online?.available;
     $('#replay-title').hidden = !LocalGameController.loadRecord();
     const best = bestRecord();
@@ -698,20 +699,6 @@ function onBoardUp(event) {
     }
 }
 
-function onKey(event) {
-    if (app.scene !== 'game' || document.querySelector('dialog[open]')) return;
-    const view = app.view;
-    if (!interaction(view)) return;
-    const number = Number(event.key);
-    if (number >= 1 && number <= view.robots.length) return select(number - 1);
-    const dir = { ArrowUp: 0, ArrowRight: 1, ArrowDown: 2, ArrowLeft: 3 }[event.key];
-    if (dir !== undefined && app.selected !== null) {
-        event.preventDefault();
-        doMove(app.selected, dir);
-    }
-    if (event.key === 'Backspace') trialUndo();
-}
-
 // ===== ヒント =====
 
 function openHint() {
@@ -868,13 +855,16 @@ function init() {
     $('#resume-button').addEventListener('click', () => {
         const saved = LocalGameController.loadSaved();
         if (saved) startGame(saved);
+        else {
+            notifyBrokenSave();
+            renderTitle();
+        }
     });
 
     const board = $('#board');
     board.addEventListener('pointerdown', onBoardDown);
     board.addEventListener('pointerup', onBoardUp);
     board.addEventListener('pointercancel', () => { app.drag = null; });
-    document.addEventListener('keydown', onKey);
 
     document.addEventListener('click', event => {
         const button = event.target.closest('[data-action]');

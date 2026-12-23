@@ -9,16 +9,22 @@
 
 import Game, { MIN_PLAYERS, MAX_PLAYERS, COMMAND_FIELDS } from '../../public/js/game.js';
 import { createGameView } from '../../public/js/game-view.js';
-import { runCpuStep, isCpuTurn } from '../../public/js/cpu-player.js';
+import { runCpuStep, isCpuTurn, normalizeLevel } from '../../public/js/cpu-player.js';
 import { cpuTakesOver } from 'netplay-kit/server/cpu-takes-over.js';
+import { levelSettings } from 'netplay-kit/server/level-settings.js';
+
+const level = levelSettings(normalizeLevel);
 
 export default {
     minPlayers: MIN_PLAYERS,
     maxPlayers: MAX_PLAYERS,
     allowCpu: true,
 
-    // 先手とマップはシードで決める。部屋の CPU は「ふつう」
-    create: ({ players, random }) => new Game(players, { seed: Math.floor(random() * 2 ** 32), level: 'normal' }),
+    // ロビーで CPU の強さを選ぶ
+    settings: level,
+
+    // 先手とマップはシードで決める。部屋の CPU の強さは、ロビーで選ぶ
+    create: ({ players, settings, random }) => new Game(players, { seed: Math.floor(random() * 2 ** 32), level: level.of(settings) }),
 
     persist: (game) => game.persist(),
     restore: (saved) => Game.replay(saved.players, saved.options, saved.commands),

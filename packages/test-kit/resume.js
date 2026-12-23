@@ -15,6 +15,7 @@
 //   players                  … 既定の setup の人数
 //   maxMoves                 … 決着まで打つ、人の手の上限（既定 2000）
 //   level                    … 保存して戻ることを見る強さ（既定 'easy'。ふつうの既定値と違うもの）
+//   peekSaved                … 再生しないで読む関数（タイトルで「続きから」を出すか決めるもの）。渡すと、load との違いも見る
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { createSeededRandom } from 'netplay-kit/server/testing.js';
 import { createMovePicker } from './picker.js';
@@ -42,7 +43,7 @@ export function createMemoryStorage() {
 const isOver = (game) => (typeof game.isOver === 'function' ? game.isOver() : Boolean(game.isOver));
 const json = (value) => JSON.parse(JSON.stringify(value));
 
-export function describeResume({ Controller, loadSaved, definition = null, setup = null, act = null, move = null, seat = null, players = null, maxMoves = 2000, level = 'easy', seed = 1 }) {
+export function describeResume({ Controller, loadSaved, peekSaved = null, definition = null, setup = null, act = null, move = null, seat = null, players = null, maxMoves = 2000, level = 'easy', seed = 1 }) {
     const makeSetup = () => {
         if (setup) return setup();
         const min = definition.minPlayers ?? 2;
@@ -146,6 +147,7 @@ export function describeResume({ Controller, loadSaved, definition = null, setup
             controller.stop?.();
             if (isOver(controller.game)) return;
 
+            if (peekSaved) expect(peekSaved(), 'peek は同じ保存を返す').toEqual(loadSaved());
             const resumed = open(loadSaved());
             expect(json(resumed.game.persist())).toEqual(json(controller.game.persist()));
             expect(resumed.level).toEqual(controller.level);
@@ -174,13 +176,16 @@ export function describeResume({ Controller, loadSaved, definition = null, setup
             for (const broken of BROKEN) {
                 storage.setItem(key, broken);
                 expect(loadSaved(), broken).toBeNull();
+                if (peekSaved) expect(peekSaved(), broken).toBeNull();
             }
             const saved = JSON.parse(text);
             const last = saved.commands.at(-1);
             const bogus = last?.command ? { ...last, command: { type: '__broken__' } } : { ...(last ?? { playerId: 0 }), type: '__broken__' };
             storage.setItem(key, JSON.stringify({ ...saved, commands: [...saved.commands, bogus] }));
             vi.spyOn(console, 'error').mockImplementation(() => {});
+            if (peekSaved) expect(peekSaved(), 'peek は再生しないので、形が合えば返す').not.toBeNull();
             expect(loadSaved(), '再現できない操作がある保存').toBeNull();
+            if (peekSaved) expect(peekSaved(), '読めなかった保存はよけるので、ボタンが消える').toBeNull();
             vi.restoreAllMocks();
         }, TIMEOUT_MS);
     });

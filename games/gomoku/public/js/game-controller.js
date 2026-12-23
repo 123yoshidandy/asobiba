@@ -24,10 +24,11 @@ const FLAG_SLACK_MS = 5;      // 時間切れのタイマーを、ちょうど�
 const SAVE_KEY = 'gomoku.save';
 
 const saveSlot = createSaveSlot(SAVE_KEY, {
-    validate: (saved) => Array.isArray(saved?.players) && saved.players.length === 2 && Array.isArray(saved.commands), replay: (saved) => Game.replay(saved.players, saved.options ?? {}, saved.commands)
+    validate: (saved) => Array.isArray(saved?.players) && saved.players.length === (saved.options?.coop ? 3 : 2) && Array.isArray(saved.commands), replay: (saved) => Game.replay(saved.players, saved.options ?? {}, saved.commands)
 });
 
 export const loadSavedGame = () => saveSlot.load();
+export const peekSavedGame = () => saveSlot.peek();   // 再生せずに読む（タイトルで「続きから」を出すか決めるとき）
 export const clearSavedGame = () => saveSlot.clear();
 
 function createWorker() {
@@ -84,13 +85,16 @@ export default class LocalGameController {
         return this.clockNow() - this.game.turnStartedAt;
     }
 
+    // ふたりで対戦する（協力は、人が2人でも CPU との対局）
     get twoPlayers() {
-        return this.humanSeats.length === 2;
+        return !this.game.coop && this.humanSeats.length === 2;
     }
 
     viewSeat() {
-        if (!this.twoPlayers) return this.humanSeats[0] ?? 0;
-        return this.game.current;
+        if (this.twoPlayers) return this.game.current;
+        // 協力では、手番の人の目で見る（相手の番は先頭の人）
+        const turn = this.game.turnSeat();
+        return this.humanSeats.includes(turn) ? turn : this.humanSeats[0] ?? 0;
     }
 
     getView() {
@@ -105,7 +109,7 @@ export default class LocalGameController {
     // 操作する席：打つのは手番の人。投了は手番の人（CPU 戦では人）
     seatFor(command) {
         if (this.twoPlayers) return this.game.current;
-        return command.type === 'resign' ? this.humanSeats[0] : this.game.current;
+        return command.type === 'resign' ? this.humanSeats[0] : this.game.turnSeat();
     }
 
     send(command) {

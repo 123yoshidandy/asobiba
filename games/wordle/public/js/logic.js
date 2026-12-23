@@ -4,6 +4,10 @@
 
 import { ANSWER_WORDS } from './words.js';
 import { POKEMON_NAMES } from './pokemon-names.js';
+import { createRandom, hashSeed } from './random.js';
+
+// 同じシードなら同じ答えになる乱数（画面と対戦の側からも、ここから使う）
+export { createRandom };
 
 export const MAX_ROWS = 10;
 export const MODES = ['word', 'pokemon'];
@@ -95,18 +99,6 @@ export function trimBlanks(word) {
     return word.replaceAll(BLANK, '');
 }
 
-// シードから決まる乱数（mulberry32）。0 以上 1 未満を返す関数を作る。同じシードなら同じ答えになる
-export function createRandom(seed) {
-    let a = seed >>> 0;
-    return () => {
-        a = (a + 0x6D2B79F5) >>> 0;
-        let t = a;
-        t = Math.imul(t ^ (t >>> 15), t | 1);
-        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-    };
-}
-
 // 答えを選び、マスの数まで後ろを空白で埋める（random は 0 以上 1 未満を返す関数。1人プレイは createRandom(シード)、対戦はサーバーの乱数）
 export function pickAnswer(mode, random) {
     const answers = answerList(mode);
@@ -132,11 +124,7 @@ export function jstDate(nowMs) {
 
 // 毎日の1問のシード：日付とモードから決める（FNV-1a）。同じ日・同じモードなら、だれでも同じ答え
 export function dailySeed(date, mode) {
-    let hash = 0x811C9DC5;
-    for (const ch of `wordle-daily:${date}:${mode}`) {
-        hash = Math.imul(hash ^ ch.charCodeAt(0), 0x01000193) >>> 0;
-    }
-    return hash;
+    return hashSeed(`wordle-daily:${date}:${mode}`);
 }
 
 // 決定できる入力か。だめなら理由を返し、よければ null
@@ -157,13 +145,6 @@ export function checkGuess(mode, guess, length) {
 export function submitError(mode, word, length, { online = false } = {}) {
     if (word.length !== length) return checkGuess(mode, '', length);
     return mode === 'pokemon' || online ? checkGuess(mode, word, length) : null;
-}
-
-// 物理キーボードのキーを、入れる字にする（モードの字にそろえ、スペースは空白を使うモードだけ空白にする）。入れる字でなければ null
-export function keyToLetter(mode, key) {
-    if (/^[ぁ-んゔァ-ヴー]$/.test(key)) return normalizeLetter(mode, key);
-    if (key === ' ' && usesBlank(mode)) return BLANK;
-    return null;
 }
 
 // 1文字ずつの判定：correct（位置も合う）・present（含まれるが位置が違う）・absent（含まれない）

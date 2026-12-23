@@ -47,7 +47,7 @@ describe('オンライン対戦（はさみ将棋）', () => {
         const server = createTestServer(definition);
         const [a, b] = await server.createRoom(['せんて', 'ごて']);
         await a.send('setSettings', { settings: { rule: 'all' } });
-        expect(b.last('lobby').settings).toEqual({ rule: 'all' });
+        expect(b.last('lobby').settings).toEqual({ rule: 'all', level: 'normal', clock: 'none' });
         await a.send('start');
         const first = a.last('state').view.firstSeat === 0 ? a : b;
         const second = first === a ? b : a;

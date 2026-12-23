@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import floodIt from '../public/js/puzzles/flood-it/index.js';
 import {
-    PLAN, generate, validPuzzle, startBoard, boardAfter, options, isComplete, planFrom, movesLeft, starsFor, colorForKey
+    PLAN, generate, validPuzzle, startBoard, boardAfter, options, isComplete, planFrom, movesLeft, starsFor
 } from '../public/js/puzzles/flood-it/logic.js';
 
 // 手書きの小さな盤（4×4・3色）。0 が左上
@@ -98,12 +98,5 @@ describe('フラッドイットのロジック', () => {
         expect(starsFor(puzzle, 13)).toBe(2);
         expect(starsFor(puzzle, 14)).toBe(1);
         expect(starsFor(puzzle, 16)).toBe(1);
-    });
-
-    it('数字キー：1〜色の数が、色 0〜 に対応する', () => {
-        expect(colorForKey('1', 4)).toBe(0);
-        expect(colorForKey('4', 4)).toBe(3);
-        expect(colorForKey('5', 4)).toBe(-1);
-        expect(colorForKey('a', 4)).toBe(-1);
     });
 });

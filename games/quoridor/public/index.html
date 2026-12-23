@@ -63,6 +63,7 @@
                     <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg>
                 </button>
                 <span id="turn-info" class="turn-info"></span>
+                <button type="button" id="undo" class="icon-btn" aria-label="待った" title="待った"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
                 <button type="button" id="hint" class="icon-btn" aria-label="ヒント" title="おすすめの手">
                     <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/></svg>
                 </button>
@@ -130,7 +131,7 @@
             <div data-pic="diag"></div>
             <p>4人では、2つ以上の駒を続けて飛び越せません（後ろに別の駒がいれば、斜めへ進めます）。</p>
             <h3>画面</h3>
-            <p>点の出たマスを押すと、駒が動きます。盤のほかの場所を押すか「壁」を押すと、壁を置いたときの姿が出ます。指でずらして位置を、同じ場所をもう一度押すか<strong>向き</strong>のボタンで向きを変え、「置く」で置きます。「あと◯歩」は、ゴールまでの最短の歩数です。</p>
+            <p>点の出たマスを押すと、駒が動きます。盤のほかの場所を押すか「壁」を押すと、壁を置いたときの姿が出ます。指でずらして位置を、同じ場所をもう一度押すか<strong>向き</strong>のボタンで向きを変え、「置く」で置きます。「あと◯歩」は、ゴールまでの最短の歩数です。上の帯の矢印で1手戻せます（待った。CPU 戦では、あなたの手とそのあとの CPU の手を戻します）。</p>
         </div>
         <div class="buttons"><button class="btn secondary close">閉じる</button></div>
     </dialog>

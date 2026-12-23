@@ -16,10 +16,11 @@ const CPU_MOVE_MS = 700;    // 前の手のコマが落ちる動きが見える�
 const SAVE_KEY = 'connect-four.save';
 
 const saveSlot = createSaveSlot(SAVE_KEY, {
-    validate: (saved) => Array.isArray(saved?.players) && saved.players.length === 2 && Array.isArray(saved.commands), replay: (saved) => Game.replay(saved.players, saved.options ?? {}, saved.commands)
+    validate: (saved) => Array.isArray(saved?.players) && saved.players.length === (saved.options?.coop ? 3 : 2) && Array.isArray(saved.commands), replay: (saved) => Game.replay(saved.players, saved.options ?? {}, saved.commands)
 });
 
 export const loadSavedGame = () => saveSlot.load();
+export const peekSavedGame = () => saveSlot.peek();   // 再生せずに読む（タイトルで「続きから」を出すか決めるとき）
 export const clearSavedGame = () => saveSlot.clear();
 
 export default class LocalGameController {
@@ -39,12 +40,16 @@ export default class LocalGameController {
         this.save();
     }
 
+    // ふたりで対戦する（協力は、人が2人でも CPU との対局）
     get twoPlayers() {
-        return this.humanSeats.length === 2;
+        return !this.game.coop && this.humanSeats.length === 2;
     }
 
+    // 協力では、手番の人の目で見る（相手の番は先頭の人）
     viewSeat() {
-        return this.twoPlayers ? this.game.current : this.humanSeats[0];
+        if (this.twoPlayers) return this.game.current;
+        const turn = this.game.turnSeat();
+        return this.humanSeats.includes(turn) ? turn : this.humanSeats[0];
     }
 
     getView() {
@@ -55,12 +60,12 @@ export default class LocalGameController {
 
     // ヒント：人のおすすめの手（人の番でなければ null）
     hint() {
-        const seat = this.game.current;
+        const seat = this.game.turnSeat();
         return this.humanSeats.includes(seat) ? suggest(this.game, seat) : null;
     }
 
     send(command) {
-        const seat = this.game.current;
+        const seat = this.game.turnSeat();
         if (!this.humanSeats.includes(seat) || this.game.isOver()) return false;
         const before = this.game.persist();
         let ok;

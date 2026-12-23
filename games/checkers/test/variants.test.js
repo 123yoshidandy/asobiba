@@ -275,11 +275,11 @@ describe('オンラインの部屋の設定', () => {
     const two = [{ name: 'A' }, { name: 'B' }];
 
     it('既定は 8×8・ふつう。検査は文字で、範囲外は今の値のまま', () => {
-        expect(definition.settings.defaults()).toEqual({ size: '8', rule: 'standard' });
-        expect(definition.settings.validate({ size: '10', rule: 'misere' }, {})).toEqual({ size: '10', rule: 'misere' });
-        expect(definition.settings.validate({ size: 10 }, { size: '8', rule: 'misere' })).toEqual({ size: '10', rule: 'misere' });
-        expect(definition.settings.validate({ size: '12', rule: 'x' }, { size: '10', rule: 'misere' })).toEqual({ size: '10', rule: 'misere' });
-        expect(definition.settings.validate({}, definition.settings.defaults())).toEqual({ size: '8', rule: 'standard' });
+        expect(definition.settings.defaults()).toEqual({ size: '8', rule: 'standard', opening: 'standard' });
+        expect(definition.settings.validate({ size: '10', rule: 'misere' }, {})).toEqual({ size: '10', rule: 'misere', opening: 'standard' });
+        expect(definition.settings.validate({ size: 10 }, { size: '8', rule: 'misere' })).toEqual({ size: '10', rule: 'misere', opening: 'standard' });
+        expect(definition.settings.validate({ size: '12', rule: 'x' }, { size: '10', rule: 'misere' })).toEqual({ size: '10', rule: 'misere', opening: 'standard' });
+        expect(definition.settings.validate({}, definition.settings.defaults())).toEqual({ size: '8', rule: 'standard', opening: 'standard' });
     });
 
     it('設定どおりに部屋のゲームを作る。既定なら、従来と同じ設定（options に何も足さない）', () => {
@@ -311,7 +311,7 @@ describe('オンライン（ロビーで決めた設定で始まる）', () => {
         const server = createTestServer(definition);
         const [a, b] = await server.createRoom(['あお', 'あか']);
         await a.send('setSettings', { settings: { size: '10', rule: 'misere' } });
-        expect(b.last('lobby').settings).toEqual({ size: '10', rule: 'misere' });
+        expect(b.last('lobby').settings).toEqual({ size: '10', rule: 'misere', opening: 'standard' });
         await a.send('start');
         for (const view of [a.last('state').view, b.last('state').view]) {
             expect([view.size, view.misere, view.board.length]).toEqual([10, true, 100]);
@@ -323,7 +323,7 @@ describe('オンライン（ロビーで決めた設定で始まる）', () => {
         const [a, b] = await server.createRoom(['あお', 'あか']);
         await a.send('setSettings', { settings: { size: '10' } });
         await a.send('setSettings', { settings: { size: '12', rule: 'x' } });
-        expect(b.last('lobby').settings).toEqual({ size: '10', rule: 'standard' });
+        expect(b.last('lobby').settings).toEqual({ size: '10', rule: 'standard', opening: 'standard' });
         const other = createTestServer(definition);
         const [c] = await other.createRoom(['あお', 'あか']);
         await c.send('start');

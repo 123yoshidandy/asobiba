@@ -11,18 +11,10 @@
 import { RoomService } from './room-service.js';
 import { MemoryStore } from './memory-store.js';
 import { fitMessage } from './message-size.js';
+import { createRandom as createSeededRandom } from './random.js';
 
 // 決まった順の乱数（同じテストは毎回同じ結果になる）
-export function createSeededRandom(seed = 1) {
-    let state = seed >>> 0;
-    return () => {
-        state = (state + 0x6D2B79F5) >>> 0;
-        let t = state;
-        t = Math.imul(t ^ (t >>> 15), t | 1);
-        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-    };
-}
+export { createSeededRandom };
 
 // options の store などは、RoomService にそのまま渡す（保存がぶつかる場合を試すときなど）
 // gameName は、作った部屋の gameName になる（省略すると 'test'。記録のゲーム名を確かめるテストで使う）

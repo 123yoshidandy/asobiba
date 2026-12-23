@@ -14,6 +14,7 @@ import { getServerUrl, GAME } from './online-config.js';
 import * as Motion from './motion/motion.js';
 import { renderHelpPictures } from './help-pictures.js';
 import { preventZoom, registerServiceWorker } from './pwa.mjs';
+import { notifyBrokenSave } from './safe-storage.js';
 
 const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3', 'CPU4'];
 const HUMAN_NAME = () => currentUser() || 'あなた';
@@ -66,7 +67,7 @@ function renderTitle() {
     for (const b of document.querySelectorAll('#count-select button')) b.classList.toggle('on', Number(b.dataset.value) === app.settings.count);
     for (const b of document.querySelectorAll('#level-select button')) b.classList.toggle('on', b.dataset.level === app.settings.level);
     $('#level-setting').classList.toggle('muted', app.settings.count === 1);
-    $('#resume').hidden = !LocalGameController.loadSaved();
+    $('#resume').hidden = !LocalGameController.peekSaved();
     $('#online').hidden = !online.available;
 }
 
@@ -428,6 +429,10 @@ function init() {
     $('#resume').addEventListener('click', () => {
         const saved = LocalGameController.loadSaved();
         if (saved) startGame(saved);
+        else {
+            notifyBrokenSave();
+            renderTitle();
+        }
     });
     $('#play').addEventListener('click', onPlayClick);
     $('#signal-dialog').addEventListener('click', event => {

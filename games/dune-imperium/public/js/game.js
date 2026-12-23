@@ -25,6 +25,7 @@ import {
     CARD_BY_ID, CONFLICTS, CONFLICT_BY_ID, CONFLICT_COUNTS, INTRIGUES, INTRIGUE_BY_ID, LEADERS, LEADER_BY_ID,
     WIN_VP, HAND_SIZE, ROW_SIZE, TROOP_SUPPLY, MAX_INFLUENCE, RES_NAME, effectText, costText
 } from './cards.js';
+import { nextRandom } from './random.js';
 
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 4;
@@ -136,11 +137,9 @@ export default class Game {
     // ---- 乱数 ----
 
     random() {
-        this.rngState = (this.rngState + 0x6D2B79F5) >>> 0;
-        let t = this.rngState;
-        t = Math.imul(t ^ (t >>> 15), t | 1);
-        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        const next = nextRandom(this.rngState);
+        this.rngState = next.state;
+        return next.value;
     }
 
     shuffle(array) {

@@ -7,15 +7,22 @@
 
 import Game, { MIN_PLAYERS, MAX_PLAYERS } from '../../public/js/game.js';
 import { createGameView } from '../../public/js/game-view.js';
-import { runCpuStep, isCpuTurn } from '../../public/js/cpu-player.js';
+import { isCpuTurn } from '../../public/js/cpu-player.js';
+import { levelSettings } from 'netplay-kit/server/level-settings.js';
+import { runLeveledCpuStep, normalizeLevel } from '../../public/js/cpu-level.js';
 
 // 端末から送れる操作（proxy はサーバーだけが使う）
 const PLAYER_COMMANDS = ['draw', 'take', 'place', 'discard'];
 
-export default {
+const level = levelSettings(normalizeLevel);
+
+export default level.remember({
     minPlayers: MIN_PLAYERS,
     maxPlayers: MAX_PLAYERS,
     allowCpu: true,
+
+    // ロビーで CPU の強さを選ぶ
+    settings: level,
 
     // シードは共通部品の乱数から作る（テストでは乱数を固定できる）
     create: ({ players, random }) => new Game(players, { seed: Math.floor(random() * 2 ** 32) }),
@@ -48,7 +55,7 @@ export default {
 
     cpu: {
         needsStep: (game) => isCpuTurn(game),
-        step: (game) => runCpuStep(game),
+        step: (game) => runLeveledCpuStep(game, game.cpuLevel),
         progress: (game) => game.commands.length
     },
 
@@ -57,4 +64,4 @@ export default {
         if (reason !== 'left' || ctx.game.phase !== 'play') return ctx.ignore();
         ctx.game.applyCommand(seat, { type: 'proxy' });
     }
-};
+});

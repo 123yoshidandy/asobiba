@@ -3,7 +3,7 @@
  * ゲーム内のモーダルダイアログ表示を担当
  */
 
-import { loadSavedGame } from './game-controller.js';
+import { peekSavedGame } from './game-controller.js';
 import { CARD_SETS, CARD_SET_LABELS, LANDSCAPE_KIND_LABELS } from './card-types.js';
 import { CARD_SET_INFO, cardSetSummary } from './card-set-info.js';
 import { ALL_CARDS } from './card-data.js';
@@ -33,7 +33,7 @@ class UIModal {
         // タイトル画面（左にタイトルと絵、右に設定）として全画面に表示する
         this.elements.modalTitle.textContent = '';
         const cardSets = this.uiController.settings.cardSets.split('+');
-        const hasSave = Boolean(loadSavedGame());
+        const hasSave = Boolean(peekSavedGame());
 
         const setupHtml = `
             <div id="screen-title" class="title-screen">

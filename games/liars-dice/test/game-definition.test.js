@@ -39,9 +39,9 @@ describe('オンライン対戦のゲームの定義', () => {
     });
 
     it('設定の検証：wild は on・off だけで、それ以外は今の値のまま。off なら1の目をワイルドにしない', () => {
-        expect(definition.settings.defaults()).toEqual({ wild: 'on' });
-        expect(definition.settings.validate({ wild: 'off' }, { wild: 'on' })).toEqual({ wild: 'off' });
-        expect(definition.settings.validate({ wild: 'x' }, { wild: 'off' })).toEqual({ wild: 'off' });
+        expect(definition.settings.defaults()).toEqual({ wild: 'on', level: 'normal' });
+        expect(definition.settings.validate({ wild: 'off' }, { wild: 'on' })).toEqual({ wild: 'off', level: 'normal' });
+        expect(definition.settings.validate({ wild: 'x' }, { wild: 'off' })).toEqual({ wild: 'off', level: 'normal' });
         const players = [{ name: 'A' }, { name: 'B', isCPU: true }];
         expect(definition.create({ players, settings: { wild: 'off' }, random: createRandom(1) }).wild).toBe(false);
         expect(definition.create({ players, settings: { wild: 'on' }, random: createRandom(1) }).wild).toBe(true);

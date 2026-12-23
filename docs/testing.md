@@ -38,7 +38,8 @@
 - 共通の検査は `packages/test-kit`：
   - `describePwa(publicDir)`：manifest・先読み・アイコンの大きさ・HTML のリンク（標準の `pwa-test`。`test/pwa.test.js`）
   - `testOnline({ definition, suggest })`：オンライン対戦の通し（`test/online.test.js`。[online.md](online.md)）
-  - `describeResume({ Controller, loadSaved, definition })`：「続きから」の配線（`test/resume.test.js`）。操作のたびに保存する・読み込むと同じ局面と強さに戻る・決着で消える・壊れた保存や再現できない保存を出さない。人の手は定義の CPU に選ばせるので、ふつうは上の3つを渡すだけでよい。違うゲームは `setup`・`seat`・`move`・`act`・`level` で伝える（`packages/test-kit/resume.js` の先頭）
+  - `describeResume({ Controller, loadSaved, definition })`：「続きから」の配線（`test/resume.test.js`）。操作のたびに保存する・読み込むと同じ局面と強さに戻る・決着で消える・壊れた保存や再現できない保存を出さない。`peekSaved: peekSavedGame` を渡すと、タイトルで使う再生しない読み方（形が合えば返し、読めなかったあとは出さない）も見る。人の手は定義の CPU に選ばせるので、ふつうは上の3つを渡すだけでよい。違うゲームは `setup`・`seat`・`move`・`act`・`level` で伝える（`packages/test-kit/resume.js` の先頭）
+  - `describeUndo({ Controller, definition })`：「待った」の配線（`test/undo.test.js`）。自分の直前の手の前に戻る（そのあとの CPU の手もまとめて）・保存も戻る・決着のあとでも戻せる。待ったは、隠れた情報や乱数のないゲームだけに入れる
   - `describeHint({ makeGame, suggest, step })`：おすすめの手だけで最後まで進む・状態を変えない・番でなければ出さない（`test/hint.test.js`。欄は `packages/test-kit/hint.js` の先頭）
   - パズルは puzzle-kit の `testPuzzleType`・`testReplay`・`testRace`
 - 共通の部品（`packages/<部品>`）を変えたら、それを使う全ゲームのテストを流す。CI は `scripts/changed-games.mjs` で選ぶ

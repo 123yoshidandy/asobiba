@@ -76,6 +76,8 @@ netplay-kit の「サーバーがゲームを進める型」。2〜6人で、足
 - サーバーの入口は `server/src/handler.js`（`createHandler(定義, { keyPrefix: 'railroad-ink' })`。web-games の1つのスタックから `?game=railroad-ink` で呼ばれる）
 - テストは `test/online.test.js`（test-kit の `testOnline` で、部屋の作成・開始・終局まで・再接続・退出を確かめる）
 
+CPU の強さ（やさしい・ふつう・つよい。はじめは「ふつう」）は、ロビーで選ぶ。抜けた席を引き継いだ CPU にも効く。
+
 ## 開発
 
 ```bash

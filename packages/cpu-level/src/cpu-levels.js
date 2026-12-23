@@ -6,6 +6,20 @@
 
 export const CPU_LEVELS = ['easy', 'normal', 'strong'];
 
+// 画面に出す強さの名前
+export const CPU_LEVEL_LABELS = Object.freeze({ easy: 'やさしい', normal: 'ふつう', strong: 'つよい' });
+
+/**
+ * オンラインのロビー（NetplayLobby の settings）に並べる「CPU の強さ」の欄
+ *   key      部屋の設定の名前（サーバーの levelSettings の key と同じにする）
+ *   label    欄の見出し
+ *   labels   強さの id → 画面の名前（ゲーム固有の強さの名前を使うとき）
+ *   extraIds 3つのほかに並べる id（labels に名前を書く）
+ */
+export function cpuLevelSetting({ key = 'level', label = 'CPU の強さ', labels = CPU_LEVEL_LABELS, extraIds = [] } = {}) {
+    return { key, label, options: [...CPU_LEVELS, ...extraIds].map((value) => ({ value, label: labels[value] ?? CPU_LEVEL_LABELS[value] })) };
+}
+
 // 多くのゲームが使う、旧い id の読み替え表（hard・expert・master → strong、practice・novice・見習い → easy）
 export const STANDARD_ALIASES = Object.freeze({
     hard: 'strong',

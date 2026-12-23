@@ -6,7 +6,7 @@
 import { TERRAINS, LOCATIONS, KING_CARDS, CASTLE_POINTS } from './boards.js';
 import { MANDATORY, MIN_PLAYERS, MAX_PLAYERS } from './game.js';
 import { buildTargets, tileTargets, moveSources, usableTiles } from './rules.js';
-import LocalGameController, { loadSavedGame, clearSavedGame } from './game-controller.js';
+import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
 import { normalizeLevel } from './cpu-player.js';
 import { music } from './music.js';
 import * as Motion from './motion/motion.js';
@@ -17,7 +17,8 @@ import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-st
 import BoardView from './board-view.js';
 import { symbolsSvg, icon, terrainHex, locationHex, houseSvg, PLAYER_COLORS } from './art.js';
 import { helpHtml, titleArtHtml } from './help.js';
-import { loadJson, saveJson } from './safe-storage.js';
+import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
+import { cpuLevelSetting } from './cpu-levels.js';
 
 const SETTINGS_KEY = 'kingdom-builder.settings';
 const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
@@ -58,7 +59,7 @@ export default class UI {
             cpuStepDelayMs: 700,
             minPlayers: MIN_PLAYERS,
             maxPlayers: MAX_PLAYERS,
-            settings: [],
+            settings: [cpuLevelSetting()],
             onStart: (controller) => this.beginGame(controller),
             onUpdate: () => this.render(),
             onError: (message) => {
@@ -86,7 +87,7 @@ export default class UI {
         this.stopGame();
         $('#screen-game').hidden = true;
         $('#screen-title').hidden = false;
-        $('#resume').hidden = !loadSavedGame();
+        $('#resume').hidden = !peekSavedGame();
         $('#online-button').hidden = !this.online.available;
         this.renderSetup();
     }
@@ -177,6 +178,10 @@ export default class UI {
         $('#resume').addEventListener('click', () => {
             const saved = loadSavedGame();
             if (saved) this.startGame(saved);
+            else {
+                notifyBrokenSave();
+                this.showTitle();
+            }
         });
         $('#again').addEventListener('click', () => {
             if (!this.controller?.isOnline) return this.newGame();
@@ -202,12 +207,6 @@ export default class UI {
                 this.cancelEnd?.();
                 this.mode = null;
                 if (this.controller?.undo()) music.play('cancel');
-            }
-        });
-        document.addEventListener('keydown', (event) => {
-            if (event.key === 'Escape' && this.mode && !document.querySelector('dialog[open]')) {
-                this.mode = null;
-                this.render();
             }
         });
 
