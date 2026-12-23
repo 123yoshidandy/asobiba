@@ -651,7 +651,7 @@ export default class UI {
         const names = view.winners.map(seat => view.players[seat].name);
         const tie = view.winners.length > 1;
         $('#result-title').textContent = view.winners.length === 0 ? 'だれもそろいませんでした'
-            : youWon ? (tie ? '同着で、あなたも勝ち！' : 'あなたの勝ち！')
+            : youWon ? (tie ? (view.winners.length === view.players.length ? '引き分け' : '同着で、あなたも勝ち！') : 'あなたの勝ち！')
                 : (tie ? `${names.join('・')}の同着` : `${names[0]}の勝ち`);
         $('#result-sub').textContent = view.winners.length === 0 ? '75個の玉が、すべて出ました' : `${view.called.length}個目の玉で、決着`;
         const records = this.lastRecord?.records;

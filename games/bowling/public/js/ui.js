@@ -635,7 +635,8 @@ export default class UI {
         let text;
         if (this.busy) text = this.anim ? '投げた…' : '…';
         else if (v.over && v.players.length === 1) text = `${v.players[0].total}点`;
-        else if (v.over) text = v.winners.length > 1 ? '引き分け' : v.winners[0] === v.seat ? 'あなたの勝ち' : `${this.nameOf(v.winners[0])}の勝ち`;
+        else if (v.over) text = v.winners.length === 1 ? (v.winners[0] === v.seat ? 'あなたの勝ち' : `${this.nameOf(v.winners[0])}の勝ち`)
+            : v.winners.length === v.players.length ? '引き分け' : v.winners.includes(v.seat) ? '同点で1位' : `${v.winners.map(s => this.nameOf(s)).join('・')}の勝ち`;
         else if (v.current === v.seat) text = `あなたの番：${v.frame + 1}フレーム ${v.roll + 1}投目`;
         else text = `${this.nameOf(v.current)}の番（${v.frame + 1}フレーム）`;
         $('turn-info').textContent = text;
@@ -764,7 +765,7 @@ export default class UI {
         const won = v.winners.includes(v.seat);
         const draw = v.winners.length > 1;
         const mine = v.players[v.seat].total;
-        $('result-title').textContent = solo ? `${mine}点` : draw ? '引き分け' : won ? 'あなたの勝ち' : `${this.nameOf(v.winners[0])}の勝ち`;
+        $('result-title').textContent = solo ? `${mine}点` : draw && v.winners.length === v.players.length ? '引き分け' : won ? (draw ? '同点で1位' : 'あなたの勝ち') : `${v.winners.map(s => this.nameOf(s)).join('・')}の勝ち`;
         $('result-score').innerHTML = `<div class="score" role="table" aria-label="結果の得点表">${scoreTableHtml(v.players, { seat: v.seat, winners: v.winners, nameOf: (p, id) => this.nameOf(id) })}</div>`;
         const ranking = v.players.map((p, id) => `${this.nameOf(id)} ${p.total}点`).join('・');
         $('result-detail').textContent = solo ? (mine >= loadBest() ? 'ベスト更新！' : `ベスト ${loadBest()}点`) : `${ranking}${draw ? '（同点）' : ''}`;

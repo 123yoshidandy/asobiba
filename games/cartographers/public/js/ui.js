@@ -600,7 +600,7 @@ export default class UI {
         if (!view) return;
         const done = view.players[0].seasons.length;
         const title = final
-            ? (view.players.length === 1 ? `合計 ${view.players[0].total}点` : view.winners.includes(view.you) ? (view.winners.length > 1 ? '引き分け' : 'あなたの勝ち') : `${view.players[view.winners[0]].name}の勝ち`)
+            ? (view.players.length === 1 ? `合計 ${view.players[0].total}点` : view.winners.includes(view.you) ? (view.winners.length > 1 ? (view.winners.length === view.players.length ? '引き分け' : '同点で1位') : 'あなたの勝ち') : view.winners.length > 1 && view.winners.length === view.players.length ? '引き分け' : `${view.winners.map(i => view.players[i].name).join('と')}の勝ち`)
             : season !== null ? `${SEASONS[season].name}の得点` : '季節の得点';
         $('#scores-title').textContent = title;
         const head = `<tr><th></th>${SEASONS.map((s, i) => `<th class="${i === season ? 'hl' : ''}">${s.name}</th>`).join('')}<th>合計</th></tr>`;

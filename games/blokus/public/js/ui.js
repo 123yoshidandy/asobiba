@@ -608,7 +608,7 @@ export default class UI {
         const me = v.you;
         const winners = v.winners;
         $('#result-title').textContent = winners.length > 1
-            ? (winners.includes(me) ? '引き分け' : `${winners.map(i => v.players[i].name).join('と')}の勝ち`)
+            ? (winners.length === v.players.length ? '引き分け' : winners.includes(me) ? '同点で1位' : `${winners.map(i => v.players[i].name).join('と')}の勝ち`)
             : winners[0] === me ? 'あなたの勝ち' : `${v.players[winners[0]].name}の勝ち`;
         $('#result-sub').textContent = v.scoring === 'advanced' ? '上級の得点法（残り1マスで−1点、全部置けたら+15点、最後が1マスなら+5点）' : '基本の得点法（残りのマスが少ない人の勝ち）';
         const order = v.players.map((_, i) => i).sort((a, b) => v.players[b].score - v.players[a].score);
