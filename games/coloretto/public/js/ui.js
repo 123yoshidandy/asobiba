@@ -10,6 +10,7 @@
 import { JOKER, PLUS2, ROW_LIMIT, COLOR_NAMES, MIN_PLAYERS, MAX_PLAYERS } from './game.js';
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame, CPU_STEP_DELAY_MS } from './game-controller.js';
 import { gainOf, normalizeLevel } from './cpu-player.js';
+import { roundRows, rowBlock, scoreParts } from './game-view.js';
 import { symbolsSvg, chameleon, cardHtml, cardBackHtml } from './art.js';
 import { renderHelpPictures } from './help-pictures.js';
 import { captureAnchors, playEvents } from './animator.js';
@@ -24,6 +25,8 @@ import { cpuLevelSetting } from './cpu-levels.js';
 const GAME = 'coloretto';
 const SETTINGS_KEY = 'coloretto.settings';
 const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3', 'CPU4'];
+const GUARD_MS = 450;   // ボタンや列の意味が入れ替わった直後の二度押しを、受け付けない間
+const LINGER_MS = 1600; // ラウンドが終わったあと、前の列を画面に残す間（次の札が置かれたら、すぐやめる）
 
 const $ = (selector) => document.querySelector(selector);
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
@@ -52,6 +55,9 @@ export default class UI {
         this.controller = null;
         this.view = null;
         this.selectedRow = null; // 取るつもりで選んだ列
+        this.pendingRow = null;  // 引いたカードを置くつもりで、仮に置いた列
+        this.guardUntil = 0;     // これより前の指やマウスの押しは受け付けない
+        this.linger = null;      // 画面に残している前のラウンドの列
         this.lastSeq = 0;
         this.cancelResult = null; // 結果を出す待ちの取り消し（再戦などで古い対戦の結果が出ないようにする）
         this.resultShown = false;
@@ -121,6 +127,9 @@ export default class UI {
         this.controller = controller;
         this.hint = null; // 前の対局のヒントの印を残さない
         this.selectedRow = null;
+        this.pendingRow = null;
+        this.guardUntil = 0;
+        this.clearLinger();
         this.view = null;
         this.lastSeq = this.controller.getView().events.at(-1)?.seq ?? 0; // 始めた時点までの出来事は動かさない
         $('#screen-title').hidden = true;
@@ -135,6 +144,7 @@ export default class UI {
     }
 
     stopGame() {
+        this.clearLinger();
         this.cancelResult?.();
         this.cancelResult = null;
         this.controller?.stop();
@@ -215,22 +225,20 @@ export default class UI {
         });
 
         $('#hint').addEventListener('click', () => this.showHint());
+        $('#open-log').addEventListener('click', () => {
+            this.renderLog();
+            $('#log').showModal();
+            $('#log-list').scrollTop = $('#log-list').scrollHeight;
+        });
         $('#rows').addEventListener('click', (event) => {
             const column = event.target.closest('[data-row]');
-            if (!column || !this.view) return;
-            const row = Number(column.dataset.row);
-            if (this.myTurn('place')) {
-                if (this.openRows().includes(row)) this.controller?.send({ type: 'place', row });
-            } else if (this.myTurn('play') && this.takableRows().includes(row)) {
-                this.selectedRow = this.selectedRow === row ? null : row;
-                music.play(this.selectedRow === null ? 'cancel' : 'select');
-                this.render();
-            }
+            if (column && this.view) this.tapRow(Number(column.dataset.row), event.detail);
         });
         $('#actions').addEventListener('click', (event) => {
             const button = event.target.closest('button[data-act]');
             if (!button || button.disabled) return;
             const act = button.dataset.act;
+            if (this.guarded(event.detail)) return;
             if (act === 'draw') {
                 this.selectedRow = null;
                 this.controller?.send({ type: 'draw' });
@@ -240,6 +248,7 @@ export default class UI {
                 this.controller?.send({ type: 'take', row });
             } else if (act === 'cancel') {
                 this.selectedRow = null;
+                this.guardUntil = performance.now() + GUARD_MS; // 同じ所に「山から引く」が出る
                 this.render();
             }
         });
@@ -266,6 +275,70 @@ export default class UI {
             <tr><th>上級</th>${[1, 4, 8, 7, 6, 5].map(n => `<td>${n}</td>`).join('')}</tr>`;
         $('#help-cards').innerHTML = cardHtml(JOKER) + cardHtml(PLUS2);
         renderHelpPictures($('#help'));
+    }
+
+    // ---- 列を押す ----
+
+    // 二度押しかどうか。キーボードからの操作（detail が 0）は待たせない
+    guarded(detail) {
+        return detail > 0 && performance.now() < this.guardUntil;
+    }
+
+    tapRow(row, detail) {
+        const view = this.view;
+        if (view.phase === 'end') return;
+        // 前のラウンドの列を見せている間に押したら、今の列に切り替えるだけ
+        if (this.linger) {
+            this.clearLinger();
+            this.render();
+            return;
+        }
+        if (this.myTurn('place')) {
+            const why = rowBlock(view.rows[row], 'place');
+            if (why) return this.toast(why);
+            // 1回目は仮に置き、同じ列をもう一度押して決める
+            if (this.pendingRow !== row) {
+                this.pendingRow = row;
+                this.guardUntil = performance.now() + GUARD_MS;
+                music.play('select');
+                this.render();
+                return;
+            }
+            if (this.guarded(detail)) return;
+            this.pendingRow = null;
+            this.controller?.send({ type: 'place', row });
+        } else if (this.myTurn('play')) {
+            const why = rowBlock(view.rows[row], 'play');
+            if (why) return this.toast(why);
+            this.selectedRow = this.selectedRow === row ? null : row;
+            music.play(this.selectedRow === null ? 'cancel' : 'select');
+            this.render();
+        } else {
+            this.toast(this.me()?.took ? 'このラウンドは、もう列を取りました' : '相手の番です');
+        }
+    }
+
+    clearLinger() {
+        clearTimeout(this.lingerTimer);
+        this.linger = null;
+    }
+
+    // ラウンドが終わったら、前の列を少しの間だけ画面に残す。ゲームの進行は止めない
+    updateLinger(fresh) {
+        const view = this.view;
+        if (view.phase !== 'end' && fresh.some(e => e.type === 'roundEnd')) {
+            const { previous } = roundRows(view.events, view.rows.length);
+            if (previous) {
+                this.clearLinger();
+                this.linger = previous;
+                this.lingerTimer = setTimeout(() => {
+                    this.linger = null;
+                    this.render();
+                }, LINGER_MS);
+            }
+        }
+        // 次の札が置かれたとき・自分が引いた札を置くときは、今の列に戻す
+        if (this.linger && (view.phase === 'end' || view.rows.some(r => r.cards.length > 0) || this.myTurn('place'))) this.clearLinger();
     }
 
     // ---- 状態 ----
@@ -312,7 +385,14 @@ export default class UI {
         if (!this.controller) return;
         const view = this.controller.getView();
         const before = captureAnchors();
+        const wasMine = this.view ? this.view.current === this.view.you : false;
         this.view = view;
+        const fresh = view.events.filter(e => e.seq > this.lastSeq);
+        this.lastSeq = view.events.at(-1)?.seq ?? this.lastSeq;
+        // 自分の番になった・ラウンドが変わったときは、押せるものが入れ替わる
+        if (view.current === view.you && (!wasMine || fresh.some(e => e.type === 'roundEnd'))) this.guardUntil = performance.now() + GUARD_MS;
+        if (!this.myTurn('place')) this.pendingRow = null;
+        this.updateLinger(fresh);
         // 結果の窓が出る前に戻っても残るように、終局を受け取った時点で記録する
         this.recordLocalResult(this.view);
         $('#hint').hidden = Boolean(this.controller.isOnline); // ヒントはローカル対戦だけ
@@ -323,9 +403,8 @@ export default class UI {
         this.renderRows();
         this.renderMe();
         this.renderActions();
+        if ($('#log').open) this.renderLog();
 
-        const fresh = view.events.filter(e => e.seq > this.lastSeq);
-        this.lastSeq = view.events.at(-1)?.seq ?? this.lastSeq;
         playEvents(fresh, before, { you: view.you });
         this.playSounds(view, fresh);
         if (fresh.some(e => e.type === 'lastRound')) this.toast('最後のラウンドのカードが出ました。このラウンドで終わりです');
@@ -377,25 +456,37 @@ export default class UI {
     renderRows() {
         const view = this.view;
         const me = this.me();
-        const placing = this.myTurn('place');
-        const playing = this.myTurn('play');
+        const lingering = this.linger;
+        const placing = !lingering && this.myTurn('place');
+        const playing = !lingering && this.myTurn('play');
         const open = this.openRows();
         const takable = this.takableRows();
+        const takers = lingering ?? roundRows(view.events, view.rows.length).current;
         $('#rows').style.setProperty('--n', view.rows.length);
-        $('#rows').innerHTML = view.rows.map((row, i) => {
-            const slots = Array.from({ length: ROW_LIMIT }, (_, s) => (row.cards[s] !== undefined
-                ? `<div class="slot" data-slot="${i}-${s}">${cardHtml(row.cards[s])}</div>`
-                : `<div class="slot empty" data-slot="${i}-${s}"></div>`)).join('');
+        $('#rows').innerHTML = (lingering ?? view.rows).map((row, i) => {
+            const ghost = placing && this.pendingRow === i ? row.cards.length : -1;
+            const slots = Array.from({ length: ROW_LIMIT }, (_, s) => {
+                if (row.cards[s] !== undefined) return `<div class="slot" data-slot="${i}-${s}">${cardHtml(row.cards[s])}</div>`;
+                if (s === ghost) return `<div class="slot ghost" data-slot="${i}-${s}">${cardHtml(view.pending)}</div>`;
+                return `<div class="slot empty" data-slot="${i}-${s}"></div>`;
+            }).join('');
             const target = (placing && open.includes(i)) || (playing && takable.includes(i));
             let foot = '';
-            if (row.taken) foot = '<span class="row-foot taken">済</span>';
-            else if (playing && row.cards.length > 0) {
+            if (row.taken) {
+                const by = takers[i]?.by;
+                const name = by === null || by === undefined ? '済' : by === view.you ? 'あなた' : view.players[by].name;
+                foot = `<span class="row-foot taken">${escapeHtml(name)}</span>`;
+            } else if (playing && row.cards.length > 0) {
                 const gain = gainOf(me, row.cards, view.table);
                 foot = `<span class="row-foot ${gain > 0 ? 'plus' : gain < 0 ? 'minus' : ''}">${signed(gain)}</span>`;
             } else foot = '<span class="row-foot"></span>';
-            return `<div class="row ${row.taken ? 'taken' : ''} ${target ? 'target' : ''} ${this.selectedRow === i ? 'selected' : ''}" data-row="${i}" ${target ? 'role="button"' : ''}>
+            return `<div class="row ${row.taken ? 'taken' : ''} ${target ? 'target' : ''} ${this.selectedRow === i && playing ? 'selected' : ''}" data-row="${i}" ${target ? 'role="button"' : ''}>
                 <div class="slots">${slots}</div>${foot}</div>`;
         }).join('');
+    }
+
+    renderLog() {
+        $('#log-list').innerHTML = (this.view?.logs ?? []).map(text => `<li>${escapeHtml(text)}</li>`).join('');
     }
 
     renderMe() {
@@ -424,7 +515,7 @@ export default class UI {
         const view = this.view;
         let html;
         if (this.myTurn('place')) {
-            html = `<span id="pending">${cardHtml(view.pending)}</span><span class="act-label">置く列を選ぶ</span>`;
+            html = `<span id="pending">${cardHtml(view.pending)}</span><span class="act-label">${this.pendingRow === null ? '置く列を選ぶ' : '同じ列をもう一度押して置く'}</span>`;
         } else if (this.myTurn('play')) {
             const canDraw = this.openRows().length > 0;
             if (this.selectedRow !== null) {
@@ -481,10 +572,13 @@ export default class UI {
         $('#result-title').textContent = youWon ? (view.winners.length > 1 ? (view.winners.length === view.players.length ? '引き分け' : '同点で1位') : 'あなたの勝ち') : `${view.winners.map(id => view.players[id].name).join('と')}の勝ち`;
         $('#result-list').innerHTML = ranked.map(r => {
             const p = view.players[r.seat];
+            const parts = scoreParts(r, view.table).map(({ color, points }) => `${COLOR_NAMES[color]}${signed(points)}`);
+            if (p.plus2) parts.push(`+2の札+${p.plus2 * 2}`);
             return `<li class="${view.winners.includes(r.seat) ? 'winner' : ''} ${r.seat === view.you ? 'me' : ''}">
                 <span class="r-name">${escapeHtml(p.name)}</span>${this.collectionHtml({ ...p, positive: r.positive, jokerAssignment: r.jokerAssignment })}
-                <span class="r-score">${r.score}</span></li>`;
+                <span class="r-score">${r.score}</span><span class="r-parts">${parts.join('　')}</span></li>`;
         }).join('');
+        $('#result-tie').hidden = view.winners.length < 2;
         $('#result').showModal();
     }
 

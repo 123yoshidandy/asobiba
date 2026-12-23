@@ -70,8 +70,11 @@
                 <button id="home" class="icon-btn" aria-label="ホーム" title="ホーム">
                     <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg>
                 </button>
-                <span id="round-info" class="round-info"></span>
-                <span id="deck" class="deck" title="山札"></span>
+                <div class="round-box">
+                    <span id="round-info" class="round-info"></span>
+                    <span id="deck" class="deck" title="山札"></span>
+                </div>
+                <button type="button" id="open-log" class="icon-btn" aria-label="記録" title="記録"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg></button>
                 <button type="button" class="icon-btn sound-toggle" aria-pressed="true" aria-label="サウンド" title="サウンド"><svg class="line-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/><path class="sound-off" d="M3 3l18 18"/></svg></button>
                 <button id="hint" type="button" class="icon-btn" aria-label="ヒント" title="ヒント"><svg class="line-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/></svg></button>
                 <button id="open-help-game" class="icon-btn" aria-label="遊び方" title="遊び方">
@@ -90,12 +93,20 @@
     <dialog id="result" class="sheet">
         <h2 id="result-title" tabindex="-1" autofocus></h2>
         <ol id="result-list" class="result-list"></ol>
+        <p id="result-tie" class="muted note" hidden>同点のときは、その全員の勝ちです</p>
         <p class="muted note">ジョーカーは、いちばん得になる色に数えています（＋の数字）</p>
         <div class="buttons">
             <button id="again" class="btn primary">もう一度</button>
             <button id="result-look" class="btn secondary">盤を見る</button>
             <button id="result-home" class="btn secondary">ホーム</button>
         </div>
+    </dialog>
+
+    <!-- 記録 -->
+    <dialog id="log" class="sheet">
+        <h2 tabindex="-1" autofocus>記録</h2>
+        <ol id="log-list" class="log-list"></ol>
+        <div class="buttons"><button class="btn secondary close">閉じる</button></div>
     </dialog>
 
     <!-- 遊び方 -->
@@ -124,7 +135,7 @@
             <p><strong>ジョーカー</strong>は、最後に好きな色として数えます（いちばん得になる色に自動で数えます）。<strong>+2</strong> は1枚2点です。</p>
             <div data-pic="joker"></div>
             <h3>画面</h3>
-            <p>自分の手番には、各列の下に「今取ったら何点増えるか」が出ます。列を押して選び、「この列を取る」で取ります。上の電球のボタンを押すと、おすすめの操作を選んで光らせます。</p>
+            <p>自分の手番には、各列の下に「今取ったら何点増えるか」が出ます。列を押して選び、「この列を取る」で取ります。引いたカードは、置く列を2回押して置きます。誰が何をしたかは、上の帯の記録で読み返せます。上の電球のボタンを押すと、おすすめの操作を選んで光らせます。</p>
         </div>
         <div class="buttons"><button class="btn secondary close">閉じる</button></div>
     </dialog>
