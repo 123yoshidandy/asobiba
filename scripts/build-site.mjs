@@ -79,8 +79,8 @@ if (errors.length > 0) {
 
 cpSync(join(root, 'online-url.js'), join(site, 'online-url.js'));
 mkdirSync(join(site, PORTAL_DIR));
-// 手書きの一覧だと足し忘れで公開先が 404 になるので、scripts/portal/ の JS を全部写す（links.js は feedback-to-issues.mjs の定数の置き場で、ページでは使わない）
-for (const file of readdirSync(join(root, 'scripts', 'portal')).filter((name) => name.endsWith('.js') && name !== 'links.js')) cpSync(join(root, 'scripts', 'portal', file), join(site, PORTAL_DIR, file));
+// 手書きの一覧だと足し忘れで公開先が 404 になるので、scripts/portal/ の JS を全部写す
+for (const file of readdirSync(join(root, 'scripts', 'portal')).filter((name) => name.endsWith('.js'))) cpSync(join(root, 'scripts', 'portal', file), join(site, PORTAL_DIR, file));
 // ログインと「自分の記録」は、ゲームと同じ netplay-kit の画面側の部品を使う（docs/user-stats.md）
 // user-stats.js は netplay-client.mjs（→ netplay-client.js）を import するので、3つとも横に置く（足し忘れると、設定の歯車・ログイン・記録の JS が読めず、ボタンが効かない）
 // 要望のダイアログ（a.feedback-link を押すと、画面を移らずに ../feedback/?embed=1 を開く。ゲームと同じ packages/pwa の pwa.js。#127）

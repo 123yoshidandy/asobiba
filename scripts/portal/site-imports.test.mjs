@@ -14,7 +14,7 @@ const buildSource = readFileSync(join(root, 'scripts', 'build-site.mjs'), 'utf8'
 const importsOf = (file) => [...readFileSync(file, 'utf8').matchAll(/^\s*import\s+(?:[^'"]*?from\s+)?['"](\.[^'"]+)['"]/gm)].map((m) => m[1]);
 
 test('一覧ページの JS が（たどった先も含めて）import する相対のファイルは、写し先に置かれる', () => {
-    const queue = readdirSync(portalDir).filter((name) => name.endsWith('.js') && name !== 'links.js').map((name) => join(portalDir, name));
+    const queue = readdirSync(portalDir).filter((name) => name.endsWith('.js')).map((name) => join(portalDir, name));
     const seen = new Set();
     while (queue.length > 0) {
         const file = queue.shift();
