@@ -169,8 +169,8 @@ export default class UI {
             this.queue = [];
             this.render();
             this.dealIn();
-            this.timer = setTimeout(() => this.pump(), Motion.ms(STEP_MS.deal));
-            Motion.hold(STEP_MS.deal);
+            this.timer = setTimeout(() => this.pump(), STEP_MS.deal);
+            Motion.read(STEP_MS.deal);
         } else {
             this.lastSeq = events.at(-1)?.seq ?? 0; // 始めた時点までの出来事は再生しない
             this.display = this.fromView(this.view);
