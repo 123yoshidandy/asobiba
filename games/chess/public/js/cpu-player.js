@@ -5,7 +5,8 @@
  *
  * 強さ（読みは engine.js。深さと局面の数で打ち切り、時間は使わない）
  * - やさしい：ほとんど合法手からの無作為（読まない）。1割強だけ、1手先＋取り合いを読んで指す（それでも駒をただで取られる手を指す）
- * - ふつう：3手先まで（局面 2万まで）。点に少し迷いを足す
+ * - ふつう：3手先まで（局面 2万まで）。点に少し迷いを足す。ただし見落としがある（ときどき点を使わず、詰まされない手から
+ *   無作為に指す。勝ちが読めたときは読みに任せる。ヒントは見落とさない）
  * - つよい：局面 15万まで深く（ふつうの局面で7手ほど）
  * 旧い保存の強さ（expert・hard）は normalizeLevel で つよい に読み替える
  * 局面の上限は、スマホで1手が数秒以内に収まるように決めた（README に測った値を書く）
@@ -24,8 +25,9 @@ const THINK_SHARE = 0.7;   // 1手の時間のうち、読みに使う割合（�
 
 export { CPU_LEVELS };
 export const LEVELS = {
+    // slip：読みの良し悪しを使わず、詰まされない手から無作為に選ぶ割合
     easy: { maxDepth: 1, nodeLimit: 20000, scoreAll: true, noise: 220, nullMove: false },
-    normal: { maxDepth: 3, nodeLimit: 20000, scoreAll: true, noise: 35 },
+    normal: { maxDepth: 3, nodeLimit: 20000, scoreAll: true, noise: 35, slip: 0.55 },
     strong: { maxDepth: 30, nodeLimit: 150000 }
 };
 // やさしいが、無作為ではなく読んで指す割合
@@ -65,7 +67,8 @@ export function think(view, level = 'normal') {
     return search(pos, { ...opt, maxMs: thinkMs(view) }, keys);
 }
 
-export function chooseMove(view, level = 'normal') {
+// slip: false で見落としをしない（ヒント）
+export function chooseMove(view, level = 'normal', { slip = true } = {}) {
     level = normalizeLevel(level);
     const opt = LEVELS[level];
     const random = cpuRandom(view);
@@ -77,7 +80,14 @@ export function chooseMove(view, level = 'normal') {
     const result = think(view, level);
     if (!result.move) return null;
     let move = result.move;
-    if (result.scored && opt.noise) {
+    // 見落とし。勝ちが読めたときは、読みに任せる
+    let missed = null;
+    if (slip && opt.slip && result.scored && !result.scored.some(s => s.score > MATE - 200) && random() < opt.slip) {
+        const safe = result.scored.filter(s => s.score > -MATE + 200);
+        if (safe.length) missed = safe[Math.floor(random() * safe.length)].move;
+    }
+    if (missed !== null) move = missed;
+    else if (result.scored && opt.noise) {
         let bestValue = -Infinity;
         result.scored.forEach(({ move: m, score }) => {
             // メイトが決まる手・決まってしまう手には迷いを足さない
@@ -103,17 +113,17 @@ export function wantsDraw(view, level = 'normal') {
     return view.ply >= 60 && Math.abs(score) <= 30;
 }
 
-export function decide(view, level = 'normal') {
+export function decide(view, level = 'normal', options = {}) {
     if (view.over || view.actor !== view.you) return null;
     if (view.drawOffer !== null) return { type: wantsDraw(view, level) ? 'acceptDraw' : 'declineDraw' };
-    const move = chooseMove(view, level);
+    const move = chooseMove(view, level, options);
     if (!move) return null;
     return move.promo ? { type: 'move', from: move.from, to: move.to, promo: move.promo } : { type: 'move', from: move.from, to: move.to };
 }
 
-// ヒント：自分の番に、CPU（ふつう）が選ぶ手（引き分けの提案への答えも含む）。手は打たない
+// ヒント：自分の番に、CPU（ふつう。見落としなし）が選ぶ手（引き分けの提案への答えも含む）。手は打たない
 export function suggest(view) {
-    return decide(view, 'normal');
+    return decide(view, 'normal', { slip: false });
 }
 
 // CPU の番なら1手打つ（引き分けの提案への答えも含む）。打てたら true
