@@ -70,7 +70,7 @@ function knownMark(card) {
 }
 
 // 自分の札（裏）。ヒントで分かったことを表に出し、下にまだあり得る色と数字を並べる
-function myCardHtml(card, extra, colorCount) {
+function myCardHtml(card, extra, colorCount, mark = '') {
     const colors = bitsToColors(card.colors);
     const ranks = bitsToRanks(card.ranks);
     const colorClass = colors.length === 1 ? ` c${colors[0]} known-color` : '';
@@ -80,7 +80,7 @@ function myCardHtml(card, extra, colorCount) {
         ? colors.map(c => `<svg class="mark-sym c${c}"><use href="#s${c}"/></svg>`).join('') : '';
     const possRanks = ranks.length < 5 ? ranks.join('') : '';
     return `<span class="slot" data-seat="me" data-order="${card.order}">
-        <span class="card back${colorClass}${card.clued ? ' clued' : ''}${extra}" data-order="${card.order}">${sym}<span class="rank">${rank}</span></span>
+        <span class="card back${colorClass}${card.clued ? ' clued' : ''}${extra}" data-order="${card.order}">${sym}<span class="rank">${rank}</span></span>${mark}
         <span class="poss"><span class="poss-colors">${possColors}</span><span class="poss-ranks">${possRanks}</span></span>
     </span>`;
 }
@@ -285,6 +285,31 @@ function renderFireworks(view) {
         <span class="discard-count">${view.discards.length}</span><span class="discard-label">捨て札</span></button>`;
 }
 
+// 自分の前の手の番号（view.turn は、1手ごとに1ずつ増え、席は順に回る）
+function myLastTurn(view) {
+    const n = view.players.length;
+    return view.turn - (((view.current - view.viewer + n) % n) || n);
+}
+
+// 自分の前の手より後に、自分が受けたヒントで指された札（order → そのヒントで初めて指されたか）
+function cluedSinceMyTurn(view) {
+    const marks = new Map();
+    if (view.phase === 'end') return marks;
+    const since = myLastTurn(view);
+    for (const entry of view.clueLog ?? []) {
+        if (entry.target !== view.viewer || entry.turn <= since) continue;
+        for (const order of entry.touched) marks.set(order, marks.get(order) || entry.newly.includes(order));
+    }
+    return marks;
+}
+
+// 状態の行に出る直前の手より前の、自分の前の手より後の手（記録は1手で1行）
+function earlierMoves(view) {
+    if (view.phase === 'end') return [];
+    const count = Math.min(view.turn - myLastTurn(view) - 1, view.turn);
+    return count > 1 ? view.logs.slice(-count, -1) : [];
+}
+
 function touchedNow(view) {
     return view.lastMove?.type === 'clue' ? view.lastMove.touched : [];
 }
@@ -300,13 +325,18 @@ function renderOthers(view) {
             let extra = '';
             if (card.clued) extra += ' clued';
             if (touched.includes(card.order)) extra += ' touched';
+            // 色のボタンで指される札には「色」、数字のボタンで指される札には「数」を付ける
+            let rel = '';
             if (sel && sel.seat === player.seat) {
                 const picked = view.players[sel.seat].hand.find(c => c.order === sel.order);
                 if (card.order === sel.order) extra += ' selected';
-                else if (picked && (touches(card, 'rank', picked.rank) || (picked.color === RAINBOW ? card.color === RAINBOW : touches(card, 'color', picked.color)))) extra += ' related';
+                const byColor = picked && (picked.color === RAINBOW ? card.color === RAINBOW : touches(card, 'color', picked.color));
+                const byRank = picked && touches(card, 'rank', picked.rank);
+                if ((byColor || byRank) && card.order !== sel.order) extra += ' related';
+                if (byColor || byRank) rel = `<span class="rel">${byColor ? '<i class="rel-c">色</i>' : ''}${byRank ? '<i class="rel-r">数</i>' : ''}</span>`;
             }
             return `<span class="slot" data-seat="${player.seat}" data-order="${card.order}">
-                ${faceHtml(card.color, card.rank, extra, ` data-order="${card.order}"`)}${knownMark(card)}</span>`;
+                ${faceHtml(card.color, card.rank, extra, ` data-order="${card.order}"`)}${rel}${knownMark(card)}</span>`;
         }).join('');
         return `<div class="other${turn ? ' turn' : ''}" data-seat="${player.seat}">
             <span class="other-name">${escapeHtml(player.name)}</span><div class="hand">${cards}</div></div>`;
@@ -318,12 +348,18 @@ function renderMe(view) {
     const touched = touchedNow(view);
     const sel = app.selection;
     const drawn = view.lastMove && view.lastMove.type !== 'clue' ? view.lastMove.drawn : null;
+    const clued = cluedSinceMyTurn(view);
     const cards = me.hand.map(card => {
+        // 終局後は、中身を表で見せる（古い版のサーバーは中身を送らないので、裏のまま）
+        if (view.phase === 'end' && card.color !== null) {
+            return `<span class="slot" data-seat="me" data-order="${card.order}">${faceHtml(card.color, card.rank, card.clued ? ' clued' : '', ` data-order="${card.order}"`)}</span>`;
+        }
         let extra = '';
         if (touched.includes(card.order)) extra += ' touched';
         if (sel && sel.seat === view.viewer && sel.order === card.order) extra += ' selected';
         if (card.order === drawn) extra += ' dealt';
-        return myCardHtml(card, extra, view.colorCount);
+        const mark = clued.has(card.order) ? `<span class="clue-mark">${clued.get(card.order) ? '新' : '指'}</span>` : '';
+        return myCardHtml(card, extra, view.colorCount, mark);
     }).join('');
     $('#me').innerHTML = `<div class="me-head"><span class="pname">${escapeHtml(me.name)}</span><span class="score">${view.score}<small>点</small></span></div>
         <div class="hand mine">${cards}</div>`;
@@ -341,19 +377,26 @@ function renderActions(view) {
                 return `<button type="button" class="btn ${style} own-btn${armed ? ' armed' : ''}" data-action="${action}" aria-pressed="${armed}"${disabled}>${armed ? `もう一度で${label}` : label}</button>`;
             };
             html = button('play', 'btn-primary', '出す')
-                + button('discard', 'btn-secondary', '捨てる', view.clues >= MAX_CLUES ? ' disabled' : '');
+                + button('discard', 'btn-secondary', '捨てる', view.clues >= MAX_CLUES ? ' disabled' : '')
+                + (view.clues >= MAX_CLUES ? `<p class="action-note">ヒントが${MAX_CLUES}つの<br>ときは捨てられない</p>` : '');
         } else {
             const target = view.players[sel.seat];
             const card = target.hand.find(c => c.order === sel.order);
             const rankCount = target.hand.filter(c => c.rank === card.rank).length;
-            const disabled = view.clues <= 0 ? ' disabled' : '';
             // 色のヒントは虹色の札も指す。虹色の札を選んだときは、5色から選べる
             const colors = card.color === RAINBOW ? Array.from({ length: BASE_COLORS }, (_, c) => c) : [card.color];
-            html = colors.map(c => `<button type="button" class="btn clue-btn c${c}" data-action="clue-color" data-value="${c}"${disabled}>
+            html = view.clues <= 0
+                ? '<p class="action-note">ヒントがありません（札を捨てると1つ戻る）</p>'
+                : colors.map(c => `<button type="button" class="btn clue-btn c${c}" data-action="clue-color" data-value="${c}">
                     <svg class="sym"><use href="#s${c}"/></svg>${COLOR_NAMES[c]}<small>${target.hand.filter(h => touches(h, 'color', c)).length}枚</small></button>`).join('') + `
-                <button type="button" class="btn clue-btn rank-btn" data-action="clue-rank"${disabled}>
+                <button type="button" class="btn clue-btn rank-btn" data-action="clue-rank">
                     <b>${card.rank}</b><small>${rankCount}枚</small></button>`;
         }
+    }
+    // 何も選んでいないときは、状態の行より前の手を出す
+    if (!html) {
+        const moves = earlierMoves(view);
+        if (moves.length) html = `<ul class="recent">${moves.map(line => `<li>${escapeHtml(line)}</li>`).join('')}</ul>`;
     }
     $('#actions').innerHTML = html;
     markHint(view);
@@ -361,13 +404,19 @@ function renderActions(view) {
 
 function statusText(view) {
     const m = view.lastMove;
-    if (view.phase === 'end') return view.endReason === 'mistakes' ? '花火が爆発：全員の負け' : `終了：${view.score}点`;
+    if (view.phase === 'end') return view.endReason === 'mistakes' ? `爆発：${lastMiss(view) || '全員の負け'}` : `終了：${view.score}点`;
     if (!m) return myTurn(view) ? 'あなたの番' : '';
     const name = seat => view.players[seat].name;
     if (m.type === 'clue') return `${name(m.seat)} → ${name(m.target)}：「${clueText(m.kind, m.value)}」${m.touched.length}枚`;
     const card = `${COLOR_NAMES[m.color]}${m.rank}`;
     if (m.type === 'discard') return `${name(m.seat)}：${card}を捨てた`;
     return m.success ? `${name(m.seat)}：${card}を出した` : `${name(m.seat)}：${card}を出してミス`;
+}
+
+// 3回目のミスになった手（爆発で終わったとき）
+function lastMiss(view) {
+    const m = view.lastMove;
+    return m?.type === 'play' && !m.success ? `${view.players[m.seat].name}が${COLOR_NAMES[m.color]}${m.rank}を出してミス` : '';
 }
 
 // 出した札は花火へ、捨てた札とミスの札は捨て札へ飛ばす
@@ -517,7 +566,7 @@ function showResult() {
     $('#result-title').textContent = exploded ? '爆発：全員の負け' : `${view.score}点：${verdict(view.score, view.maxScore)}`;
     $('#result-title').classList.toggle('lost', exploded);
     const reason = {
-        mistakes: 'ミスが3回になり、花火が爆発しました（0点）',
+        mistakes: `${lastMiss(view) ? `${escapeHtml(lastMiss(view))}。` : ''}ミスが3回になり、花火が爆発しました（打ち上げた${view.fireworks.reduce((sum, n) => sum + n, 0)}点は0点）`,
         perfect: `${view.maxScore}点で終了`,
         deck: '山札が尽きて終了'
     }[view.endReason];

@@ -1,6 +1,6 @@
 /**
  * ビュー：あるプレイヤーから見てよい情報だけを JSON にしたもの
- * 自分の手札は中身を入れず、ヒントで分かっていること（色・数字の候補）だけを入れる。
+ * 自分の手札は、終局まで中身を入れず、ヒントで分かっていること（色・数字の候補）だけを入れる。
  * 相手の手札は中身と、その人が分かっていることの両方を入れる。山札は枚数だけ
  */
 
@@ -38,7 +38,8 @@ export function createGameView(game, viewer = null) {
             seat: player.seat,
             name: player.name,
             isCPU: player.isCPU,
-            hand: game.hands[player.seat].map(order => cardView(order, player.seat === viewer))
+            // 自分の札の中身は、終局になるまで入れない
+            hand: game.hands[player.seat].map(order => cardView(order, player.seat === viewer && game.phase !== 'end'))
         })),
         clueLog: game.clueLog.map(entry => ({ ...entry, touched: [...entry.touched], newly: [...entry.newly], fireworks: [...entry.fireworks] })),
         commandCount: game.commands.length,

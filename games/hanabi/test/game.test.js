@@ -248,4 +248,15 @@ describe('ビュー', () => {
         expect(view.deckCount).toBe(game.deck.length);
         expect(JSON.stringify(view)).not.toContain('"cards"');
     });
+
+    it('終局したあとは、自分の手札の中身も入る。ヒントの記録には指した位置が残る', () => {
+        const game = newGame(3, 9);
+        const seat = game.current;
+        const target = (seat + 1) % 3;
+        const rank = game.cards[game.hands[target][0]].rank;
+        expect(game.applyCommand(seat, { type: 'clue', target, kind: 'rank', value: rank })).toBe(true);
+        expect(game.logs.at(-1)).toMatch(/（左から1(・\d)*枚目）$/);
+        game.phase = 'end';
+        expect(createGameView(game, 0).players[0].hand.every(c => c.color !== null && c.rank !== null)).toBe(true);
+    });
 });
