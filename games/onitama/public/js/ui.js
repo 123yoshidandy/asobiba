@@ -8,7 +8,7 @@
  * 自分は下。オンラインで朱の席のときは、盤を180度回して描く
  */
 
-import { CARDS, CARD_IDS, TEMPLE, seatOf, isMaster } from './rules.js';
+import { CARDS, CARD_IDS, TEMPLE, seatOf, isMaster, legalMoves } from './rules.js';
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
 import Game from './game.js';
 import { createGameView } from './game-view.js';
@@ -137,6 +137,7 @@ class UI {
         this.view = null;
         this.review.reset();
         this.clearSelection();
+        this.peek = null;      // 届くマスを見ている、相手のカード
         this.resultShown = false;
         $('#screen-title').hidden = true;
         $('#screen-game').hidden = false;
@@ -212,6 +213,10 @@ class UI {
             const cell = event.target.closest('[data-sq]');
             if (cell) this.onCell(Number(cell.dataset.sq));
         });
+        $('#row-top').addEventListener('click', (event) => {
+            const card = event.target.closest('button.card[data-card]:not(.side)');
+            if (card) this.onPeek(card.dataset.card);
+        });
         $('#row-bottom').addEventListener('click', (event) => {
             const card = event.target.closest('button.card[data-card]');
             if (card) this.onCard(card.dataset.card);
@@ -261,10 +266,16 @@ class UI {
             this.selPiece = this.selPiece === sq ? null : sq;
             this.pendingTo = null;
             music.play(this.selPiece === null ? 'cancel' : 'select');
-            return this.render();
+            this.render();
+            if (this.selPiece !== null && !this.targets().length) {
+                this.toast(this.selCard ? 'この駒は、そのカードでは動けません' : 'この駒は動けません');
+            }
+            return;
         }
         if (this.selPiece === null || !this.targets().includes(sq)) {
-            this.clearSelection();
+            // 駒の選びだけを外す（選んだカードは残す）
+            this.selPiece = null;
+            this.pendingTo = null;
             return this.render();
         }
         const cards = [...new Set(v.moves.filter(m => m.from === this.selPiece && m.to === sq && (!this.selCard || m.card === this.selCard)).map(m => m.card))];
@@ -272,6 +283,23 @@ class UI {
         this.pendingTo = sq;
         music.play('select');
         this.render();
+    }
+
+    // 相手のカードを押すと、そのカードで相手の駒が届くマスを出す（もう一度押すと消す）
+    onPeek(card) {
+        this.peek = this.peek === card ? null : card;
+        music.play(this.peek ? 'select' : 'cancel');
+        this.render();
+        if (this.peek) this.toast(`赤い印：相手が${CARDS[card].name}で届くマス`);
+    }
+
+    // 相手が this.peek で届くマス（手札になくなったら消える）
+    threats(view) {
+        const them = 1 - (view.you ?? 0);
+        if (!this.peek || view.over || !view.hands[them].includes(this.peek)) return new Set();
+        const hands = [[], []];
+        hands[them] = [this.peek];
+        return new Set(legalMoves({ board: view.board, hands }, them).map(m => m.to));
     }
 
     onCard(card) {
@@ -326,7 +354,7 @@ class UI {
             <h3>引き分け</h3>
             <p>同じ局面（盤・手札・脇・手番）が3回目に現れたら千日手で引き分け。300手で決着がつかないときも引き分けです。</p>
             <h3>操作</h3>
-            <p>自分の駒を押すと、行ける先が光ります。光るマスを押すと動きます。先にカードを押すと、そのカードの動きだけが光ります。2枚のどちらでも行けるマスでは、使うカードを押して選びます。上の帯の矢印で1手戻せます（待った。CPU 戦では、あなたの手とそのあとの CPU の手を戻します）。</p>
+            <p>相手のカードを押すと、そのカードで相手の駒が届くマスに赤い印が出ます。自分の駒を押すと、行ける先が光ります。光るマスを押すと動きます。先にカードを押すと、そのカードの動きだけが光ります。2枚のどちらでも行けるマスでは、使うカードを押して選びます。上の帯の矢印で1手戻せます（待った。CPU 戦では、あなたの手とそのあとの CPU の手を戻します）。</p>
             <p>終局のあとは、右下の ‹ ›で、手順を1手ずつ見返せます（オンラインで途中からつないだときは、つないだ所から）。</p>
             <h3 data-tab="動きのカード">動きのカード（16枚）</h3>
             <ul class="card-list">${cards}</ul>`;
@@ -421,6 +449,7 @@ class UI {
         const targets = new Set(this.targets());
         const last = view.lastMove && !view.lastMove.pass ? view.lastMove : null;
         const mine = this.myTurn() && !view.mustPass;
+        const threats = this.threats(view);
         const cells = [];
         for (let i = 0; i < 25; i++) {
             const sq = this.displaySq(i);
@@ -433,7 +462,9 @@ class UI {
                 this.pendingTo === sq ? 'pending' : '',
                 this.selPiece === sq ? 'selected' : '',
                 mine && s === view.you && view.moves.some(m => m.from === sq) && this.selPiece === null ? 'can' : '',
-                last && (last.from === sq || last.to === sq) ? 'last' : ''
+                last?.to === sq ? 'last' : '',
+                last?.from === sq ? 'last-from' : '',
+                threats.has(sq) ? 'threat' : ''
             ].join(' ');
             const temple = TEMPLE.includes(sq) ? `<span class="temple-mark t${TEMPLE.indexOf(sq)}">${templeSvg()}</span>` : '';
             const piece = p ? `<span class="piece-wrap ${this.slide?.to === sq ? 'slide' : ''}" ${this.slide?.to === sq ? `style="--dx:${this.slide.dx};--dy:${this.slide.dy}"` : ''}>${pieceSvg(s, isMaster(p))}</span>` : '';
@@ -460,7 +491,10 @@ class UI {
                     if (this.hint?.card === card) cls.push('suggested');
                     else if (this.selCard) cls.push('dim');
                 }
-                return cardHtml(card, { flip: !bottom, cls: cls.join(' '), tag: bottom ? 'button' : 'div', attrs: bottom ? 'type="button"' : '' });
+                const peek = !bottom && !view.over;
+                if (peek && this.peek === card) cls.push('peeking');
+                const attrs = bottom ? 'type="button"' : peek ? `type="button" aria-pressed="${this.peek === card}"` : '';
+                return cardHtml(card, { flip: !bottom, cls: cls.join(' '), tag: bottom || peek ? 'button' : 'div', attrs });
             }).join('');
             const side = sideRow === seat
                 ? `<div class="side-slot"><span class="side-label">次</span>${cardHtml(view.side, { flip: !bottom, cls: `side compact ${this.freshSide ? 'fresh' : ''}` })}</div>`
@@ -506,7 +540,11 @@ class UI {
         this.slide = { to: move.to, dx: fc - tc, dy: fr - tr };
         // 駒の滑りが終わるまで、CPU の手を待たせる
         Motion.hold(320);
-        if (move.captured && move.seat !== view.you) this.toast(isMaster(move.captured) ? '師匠を取られました' : '弟子を取られました');
+        if (view.you !== null && move.seat !== view.you && !view.over) {
+            const name = CARDS[move.card].name;
+            const taken = move.captured ? `、${isMaster(move.captured) ? '師匠' : '弟子'}を取られました` : '';
+            this.toast(move.pass ? `相手は動けず、${name}を脇へ` : `相手は${name}で動きました${taken}`);
+        } else if (move.captured && move.seat !== view.you) this.toast(isMaster(move.captured) ? '師匠を取られました' : '弟子を取られました');
     }
 
     // ---- ダイアログ ----
@@ -527,7 +565,12 @@ class UI {
         const v = this.view;
         if (!v || !v.over) return;
         this.resultShown = true;
-        const way = { stone: '石の道：相手の師匠を取った', stream: '川の道：師匠が相手の神殿の門に入った', repetition: '千日手：同じ局面が3回目', limit: '300手で決着がつかない' }[v.result];
+        const lost = v.you !== null && v.winner !== v.you;
+        const way = {
+            stone: lost ? '石の道：あなたの師匠を取られた' : '石の道：相手の師匠を取った',
+            stream: lost ? '川の道：相手の師匠が、あなたの神殿の門に入った' : '川の道：師匠が相手の神殿の門に入った',
+            repetition: '千日手：同じ局面が3回目', limit: '300手で決着がつかない'
+        }[v.result];
         $('#result-title').textContent = v.winner === null ? '引き分け' : (v.winner === v.you ? 'あなたの勝ち' : '相手の勝ち');
         $('#result-text').textContent = `${way}（${v.ply}手）`;
         $('#result').showModal();
