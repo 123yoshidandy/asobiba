@@ -1,6 +1,7 @@
 /**
  * ナンバーリンクの画面
  * 数字からなぞって線を引く。線の途中（か端）からなぞると、そこまでを残して引き直す。数字を押して離すと、その線を消す
+ * 途中まで引いた線があるとき、反対の数字からなぞってその線に届くと、1本につなぐ（入力は、ふつうの path と同じ）
  * なぞっている間は下書きを描くだけで、指を離したときに1回だけ入力（{ type: 'path', pair, cells }）を送る（元に戻すも1回）
  */
 
@@ -17,6 +18,7 @@ const CSS = `
 .nlink .cell-mark.recommended { fill: var(--hint-fill); stroke: var(--hint); stroke-width: 2; }
 .nlink .path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
 .nlink .path.error { stroke-dasharray: 2 6; }
+.nlink .path.waiting { opacity: .35; }
 .nlink .hint-path { fill: none; stroke: var(--hint); stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1 7; opacity: .9; }
 .nlink .end circle { stroke: var(--paper); stroke-width: 2; }
 .nlink .end text { fill: #fff; font-weight: 800; text-anchor: middle; dominant-baseline: central; font-variant-numeric: tabular-nums; pointer-events: none; }
@@ -33,7 +35,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     const owners = endGrid(puzzle);
     let state = initial;
     let decoration = {};
-    let drag = null; // { pair, cells, fromEnd, moved, left, at }（left は指が始めのマスから出たか。at は指の位置）
+    let drag = null; // { pair, cells, fromEnd, moved, left, at, other, join }（left は指が始めのマスから出たか。at は指の位置。other は反対の数字から引いてある途中の線、join はそこにつないだ位置）
 
     const root = el('div', { class: 'nlink' });
     const board = svg('svg', { viewBox: `0 0 ${w} ${h}`, role: 'img', 'aria-label': '盤面' });
@@ -76,13 +78,17 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
 
     const paint = () => {
         // なぞっている間は、下書きの線を引いた形（重なるほかの線は切れる）を描く。数字を押しただけなら、今の線のまま
-        const draft = drag && (drag.moved || !drag.fromEnd) ? (drag.cells.length > 1 ? drag.cells : []) : null;
+        const line = drag ? drawn() : null;
+        const draft = drag && (drag.moved || !drag.fromEnd) ? (line.length > 1 ? line : []) : null;
         const paths = draft ? layPath(state.paths, drag.pair, draft) : state.paths;
         const errors = new Set(decoration.errors ?? []);
-        pathLayer.replaceChildren(...paths.map((path, pair) => {
+        const lines = paths.map((path, pair) => {
             if (path.length < 2) return null;
             return svg('polyline', { class: `path${errors.has(pair) ? ' error' : ''}`, points: pointsOf(path), stroke: colorOf(pair), 'stroke-width': 0.34 });
-        }).filter(Boolean));
+        }).filter(Boolean);
+        // 反対の数字から引いている間は、つなぐ相手の途中の線を薄く残して見せる
+        if (draft && drag.other && drag.join < 0) lines.unshift(svg('polyline', { class: 'path waiting', points: pointsOf(drag.other), stroke: colorOf(drag.pair), 'stroke-width': 0.34 }));
+        pathLayer.replaceChildren(...lines);
         const highlight = decoration.highlight ?? [];
         const lit = new Set(highlight);
         marks.forEach((mark, i) => mark.classList.toggle('recommended', lit.has(i)));
@@ -96,9 +102,19 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         return [(event.clientX - rect.left) / (rect.width / w), (event.clientY - rect.top) / (rect.height / h)];
     };
 
+    // 今の下書き（反対の線につないだときは、そこから反対の数字までを足す）
+    const drawn = () => (drag.join < 0 ? drag.cells : [...drag.cells, ...drag.other.slice(0, drag.join + 1).reverse()]);
+
     // 押したマスから、どの線をどこから引くかを決める
     const startDrag = (cell) => {
-        if (owners[cell] >= 0) return { pair: owners[cell], cells: [cell], fromEnd: true };
+        if (owners[cell] >= 0) {
+            const pair = owners[cell];
+            const path = state.paths[pair];
+            // 反対の数字から引いた途中の線（両端がつながった線は、引き直す）
+            const goal = ends[pair][0] === cell ? ends[pair][1] : ends[pair][0];
+            const other = path.length > 1 && path[0] === goal && !path.includes(cell) ? path : null;
+            return { pair, cells: [cell], fromEnd: true, other };
+        }
         const pair = state.paths.findIndex(path => path.includes(cell));
         if (pair < 0) return null;
         const path = state.paths[pair];
@@ -111,8 +127,10 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         const back = cells.indexOf(cell);
         if (back >= 0) {
             cells.length = back + 1;
+            drag.join = -1;
             return true;
         }
+        if (drag.join >= 0) return false; // つないだあとは、戻るまで伸ばさない
         const last = cells[cells.length - 1];
         const goal = ends[drag.pair][0] === cells[0] ? ends[drag.pair][1] : ends[drag.pair][0];
         if (last === goal && cells.length > 1) return false; // つながったら、それ以上は伸ばさない
@@ -134,6 +152,11 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         let changed = false;
         for (const step of steps) {
             if (cells.includes(step)) break;
+            const meet = drag.other?.indexOf(step) ?? -1;
+            if (meet >= 0) {
+                drag.join = meet;
+                return true;
+            }
             if (owners[step] >= 0 && step !== goal) break;
             cells.push(step);
             changed = true;
@@ -150,7 +173,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         if (!start) return;
         event.preventDefault();
         board.setPointerCapture?.(event.pointerId);
-        drag = { ...start, moved: false, left: false, at: toBoard(event) };
+        drag = { other: null, ...start, join: -1, moved: false, left: false, at: toBoard(event) };
         paint();
     });
     board.addEventListener('pointermove', (event) => {
@@ -175,7 +198,8 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     });
     const finish = (event) => {
         if (!drag) return;
-        const { pair, cells, fromEnd, moved, left } = drag;
+        const { pair, fromEnd, moved, left } = drag;
+        const cells = drawn();
         drag = null;
         // 打ち切られた（pointercancel）ときは、下書きを捨てる
         if (event.type === 'pointerup') {

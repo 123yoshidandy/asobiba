@@ -78,6 +78,26 @@ describe('ナンバーリンクのなぞり', () => {
         expect(state().paths[0]).toEqual([0, 1, 2]);
     });
 
+    it('反対の数字から引いて途中の線に届くと、1本につながる', () => {
+        const { inputs, fire, state } = mount([[], [3, 4]]);
+        fire('pointerdown', 8);
+        fire('pointermove', 7);
+        fire('pointermove', 4);
+        fire('pointerup', 4);
+        expect(inputs).toEqual([{ type: 'path', pair: 1, cells: [8, 7, 4, 3] }]);
+        expect(state().paths[1]).toEqual([8, 7, 4, 3]);
+    });
+
+    it('つないだあとで戻ると、つなぐのをやめる', () => {
+        const { inputs, fire } = mount([[], [3, 4]]);
+        fire('pointerdown', 8);
+        fire('pointermove', 7);
+        fire('pointermove', 4);
+        fire('pointermove', 7);
+        fire('pointerup', 7);
+        expect(inputs).toEqual([{ type: 'path', pair: 1, cells: [8, 7] }]);
+    });
+
     it('数字を押して離すと、その線を消す', () => {
         const { inputs, fire } = mount([[0, 1, 2], []]);
         fire('pointerdown', 0);
