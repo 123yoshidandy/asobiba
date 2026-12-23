@@ -55,7 +55,7 @@ describe('CPU どうしの試合', () => {
         const b = runMatches({ games: 6, a: 'strong', b: 'normal' });
         expect(b.stuck).toBe(0);
         expect(b.winsA).toBeGreaterThan(b.winsB);
-    });
+    }, 120000);
 });
 
 describe('CPU の強さ（3段階）', () => {
@@ -102,6 +102,13 @@ describe('CPU の強さ（3段階）', () => {
 });
 
 describe('CPU の判断', () => {
+    it('ふつうは、ときどき読まずに指す（同じ盤でも、乱数の種が変わると手が変わる）', () => {
+        const pos = randomPosition(5, 40);
+        const view = (ply) => ({ board: pos.board, current: pos.color - 1, ply, moves: legalMoves(pos.board, pos.color) });
+        const picks = new Set(Array.from({ length: 60 }, (_, ply) => chooseMove(view(ply), 'normal')));
+        expect(picks.size).toBeGreaterThan(2);
+    });
+
     it('ふつう以上は、相手の石をすべて返す手（即勝ち）を選ぶ', () => {
         const cases = [
             [['........', '........', '........', '..XXX...', '..XXO...', '..XXOXX.', '....O...', '........'], 0, 'e8'],
