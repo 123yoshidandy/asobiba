@@ -1,12 +1,13 @@
 /**
  * カックロの画面
- * 白いマスを押して選び、下の数字のボタンで入れる。「メモ」にすると、候補の数字を小さく書く
+ * 白いマスを押して選び、下の数字のボタンで入れる。「メモ」にすると、候補の数字を小さく書く（数字のあるマスは変えない）
+ * 「メモ」と「消す」の間に、選んだマスのよこ・たての和の組み合わせ（書いた数字を含むもの）を出す
  * 黒いマスには斜線を引き、右上によこの和、左下にたての和を書く。選んだマスのよこ・たての続きを薄く色付けし、和が合った続きの数字は薄くする
  * ヒントで光ったマスは、そのまま選ぶ
  */
 
 import { injectStyle, el, svg, observeSize, cellAt } from '../common/dom.js';
-import { layout } from './logic.js';
+import { layout, combosOf, digitsOf } from './logic.js';
 
 const CSS = `
 .kkr { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; width: 100%; height: 100%; }
@@ -34,7 +35,10 @@ const CSS = `
 .kkr-pad .row { display: flex; gap: 5px; }
 .kkr-pad button { flex: 1 1 0; min-width: 0; min-height: 44px; padding: 0; border-radius: 10px; border: 1.5px solid var(--line); background: var(--panel, var(--cell-bg)); color: var(--ink); }
 .kkr-pad .digit { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
-.kkr-pad .tool { font-size: 15px; font-weight: 700; }
+.kkr-pad .tool { flex: 0 0 64px; font-size: 15px; font-weight: 700; }
+.kkr-pad .combos { flex: 1 1 0; min-width: 0; height: 44px; display: flex; flex-direction: column; justify-content: center; font-size: 12px; line-height: 14px; text-align: center; color: var(--ink-soft); font-variant-numeric: tabular-nums; overflow: hidden; }
+.kkr-pad .combos span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kkr-pad .combos.warn { color: var(--error); font-weight: 700; }
 .kkr-pad .tool[aria-pressed="true"] { background: var(--accent); border-color: var(--accent-strong); color: #fff; }
 .kkr-pad.memo .digit { color: var(--accent-strong); font-size: 17px; }
 .kkr-pad button:active { background: var(--accent-soft); }
@@ -42,6 +46,19 @@ const CSS = `
 
 const PAD_GAP = 10;
 const PAD_ROW = 44;
+const COMBOS_SHOWN = 4; // 組み合わせがこれより多ければ、数と、必ず入る数字だけを出す
+const MEMO_ON_VALUE = ['数字があります。', '「消す」のあとでメモ'];
+
+// 続きの和の組み合わせ（もう書いた数字を含むものだけ）を1行にする
+function comboLine(run, values) {
+    const used = run.cells.reduce((bits, cell) => (values[cell] ? bits | (1 << values[cell]) : bits), 0);
+    const combos = combosOf(run.cells.length, run.sum).filter(combo => (combo & used) === used);
+    const head = `${run.dir === 'right' ? 'よこ' : 'たて'}${run.sum}：`;
+    if (!combos.length) return `${head}合わない`;
+    if (combos.length <= COMBOS_SHOWN) return head + combos.map(combo => digitsOf(combo).join('')).join(' ');
+    const sure = digitsOf(combos.reduce((a, b) => a & b));
+    return `${head}${combos.length}通り${sure.length ? `（必ず ${sure.join('')}）` : ''}`;
+}
 
 export function render(container, puzzle, initial, { onInput = () => {}, readOnly = false } = {}) {
     injectStyle('kakuro', CSS);
@@ -53,6 +70,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     let selected = -1;
     let memo = false;
     let lastHighlight = '';
+    let warning = false; // 数字のあるマスをメモで押した（次にマスを選ぶ・数字が変わるまで出す）
 
     const root = el('div', { class: 'kkr' });
     const board = svg('svg', { viewBox: `0 0 ${w} ${h}`, role: 'img', 'aria-label': '盤面' });
@@ -89,7 +107,8 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     const digitButtons = Array.from({ length: 9 }, (_, i) => el('button', { type: 'button', class: 'digit', 'data-digit': i + 1, 'aria-label': `${i + 1} を入れる` }, [String(i + 1)]));
     const memoButton = el('button', { type: 'button', class: 'tool', 'aria-pressed': 'false', 'data-tool': 'memo' }, ['メモ']);
     const eraseButton = el('button', { type: 'button', class: 'tool', 'data-tool': 'erase' }, ['消す']);
-    const pad = el('div', { class: 'kkr-pad' }, [el('div', { class: 'row' }, digitButtons), el('div', { class: 'row' }, [memoButton, eraseButton])]);
+    const combos = el('div', { class: 'combos', 'aria-live': 'polite' });
+    const pad = el('div', { class: 'kkr-pad' }, [el('div', { class: 'row' }, digitButtons), el('div', { class: 'row' }, [memoButton, combos, eraseButton])]);
     if (!readOnly) root.append(pad);
     container.replaceChildren(root);
 
@@ -142,22 +161,31 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         });
         textLayer.replaceChildren(...texts);
         pad.classList.toggle('memo', memo);
+        const lines = warning ? MEMO_ON_VALUE : [...activeRuns].map(r => comboLine(runs[r], state.values));
+        combos.replaceChildren(...lines.map(text => el('span', { text })));
+        combos.classList.toggle('warn', warning);
         root.classList.toggle('solved', Boolean(decoration.solved));
         prevValues = state.values.slice();
     };
 
     const enter = (digit) => {
         if (readOnly || decoration.solved || selected < 0 || clues[selected]) return;
-        if (digit && memo && !state.values[selected]) onInput({ type: 'note', cell: selected, value: digit });
+        // メモのまま数字のあるマスで押しても、数字は置き換えない
+        if (digit && memo && state.values[selected]) {
+            warning = true;
+            paint();
+        } else if (digit && memo) onInput({ type: 'note', cell: selected, value: digit });
         else if (digit && state.values[selected] === digit) onInput({ type: 'set', cell: selected, value: 0 });
         else onInput({ type: 'set', cell: selected, value: digit });
     };
     const select = (cell) => {
         selected = cell;
+        warning = false;
         paint();
     };
     const setMemo = (on) => {
         memo = on;
+        warning = false;
         memoButton.setAttribute('aria-pressed', String(memo));
         paint();
     };
@@ -176,6 +204,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     paint();
     return {
         update(next, options = {}) {
+            if (next !== state) warning = false;
             state = next;
             decoration = options;
             // ヒントで光ったマスが1つなら、そのマスを選んでおく（すぐ数字を入れられるように）
