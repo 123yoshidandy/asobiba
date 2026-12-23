@@ -83,6 +83,8 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .pip { position: absolute; right: 8cqw; bottom: 8cqw; width: 52cqw !important; height: 52cqw !important; }
 .pip.small { right: 7cqw; bottom: 6cqw; width: 24cqw !important; height: 24cqw !important; }
 .face { position: absolute; left: 30cqw; right: 6cqw; top: 28cqw; text-align: center; font-size: 50cqw; font-weight: 800; line-height: 1; }
+/* 特別な札の印。左下は、数字（左上）とマーク（右下）に重ならない */
+.card .mark { position: absolute; left: 5cqw; bottom: 5cqw; display: grid; place-items: center; width: 31cqw; height: 31cqw; border-radius: 7cqw; background: #2b2440; color: #ffe08a; font-size: 23cqw; font-weight: 800; line-height: 1; }
 .card.joker { color: #5b3a9e; background: linear-gradient(170deg, #fbf7ff, #ebe1fa); }
 .card.joker .joker-word { font-size: 17cqw; letter-spacing: .02em; writing-mode: vertical-rl; text-orientation: upright; }
 .card.back { background: repeating-linear-gradient(45deg, #9a2f3a 0 4px, #7e2430 4px 8px); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .5); }
@@ -480,7 +482,7 @@ dialog h2:focus-visible { outline: none; }
 .rank.on { border-color: var(--gold); box-shadow: 0 0 0 2px rgba(242, 193, 78, .7); opacity: 1; }
 .r-tag.nap { color: var(--gold); }
 .r-plus.minus { color: #ff9a8a; }
-#round-note b { color: var(--gold); }
+#round-note b, #result-note b { color: var(--gold); }
 .act-label b.count { margin-left: 4px; }
 
 /* 遊び方の図：宣言・席の札 */

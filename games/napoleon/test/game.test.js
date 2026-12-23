@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import Game, {
-    DECK, JOKER, PLAYERS, HAND_SIZE, KITTY_SIZE, mightyOf, rightJackOf, leftJackOf, killerOf, trickWinner, legalCards, outranks,
+    DECK, JOKER, PLAYERS, HAND_SIZE, KITTY_SIZE, mightyOf, rightJackOf, leftJackOf, killerOf, trickWinner, legalCards, outranks, specialMark, judgeTrick,
     isFace, facesIn, normalizeRules, normalizeRounds
 } from '../public/js/game.js';
 import { makeGame, setupPlay, playCards, bidAll, snapshot, players } from './helpers.js';
@@ -472,5 +472,29 @@ describe('記録からの再現', () => {
         expect(normalizeRounds(2)).toBe(3);
         expect(normalizeRules({ same2: 'on', jokerKiller: false })).toEqual({ jokerKiller: false, same2: true, firstTrick: false });
         expect(normalizeRules()).toEqual({ jokerKiller: false, same2: false, firstTrick: false });
+    });
+});
+
+describe('特別な札の印と、取った理由', () => {
+    const ctx = { trump: 'H', rules: { jokerKiller: true, same2: true } };
+    const trick = (...cards) => cards.map((card, seat) => ({ seat, card }));
+
+    it('切り札に合わせて印が変わる', () => {
+        expect(['AS', 'JH', 'JD', '3S', '2C'].map(c => specialMark(c, ctx))).toEqual(['マ', '正', '裏', '殺', null]);
+        expect(specialMark('AH', { trump: 'S' })).toBe('マ');
+        expect(specialMark('3S', { trump: 'H' })).toBeNull();
+    });
+
+    it('特別な決まりで取ったときだけ、理由が付く', () => {
+        expect(judgeTrick(trick('JO', '3S'), ctx)).toEqual({ winner: 1, reason: 'killer' });
+        expect(judgeTrick(trick('9C', '2D', '9D'), ctx)).toEqual({ winner: 2, reason: 'same2' });
+        expect(judgeTrick(trick('AS', 'JO', '3S'), ctx)).toEqual({ winner: 0, reason: null });
+    });
+
+    it('トリックは、出した順に記録する', () => {
+        const game = makeGame(1);
+        setupPlay(game, { hands: [['KS', '2C'], ['QS', '3C'], ['4S', '4C'], ['5S', '5C'], ['6S', '6C']] });
+        playCards(game, ['KS', 'QS', '4S', '5S', '6S']);
+        expect(game.logs.at(-1)).toBe('2回目：P1 ♠K、P2 ♠Q、P3 ♠4、P4 ♠5、P5 ♠6 → P1が取る（絵札2）');
     });
 });

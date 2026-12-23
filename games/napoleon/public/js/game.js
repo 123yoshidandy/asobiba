@@ -117,25 +117,39 @@ function plainStrength(card, trump, leadSuit) {
     return 0;
 }
 
+// 特別な札の印（マ：マイティ、正：正ジャック、裏：裏ジャック、殺：ジョーカー殺し）。ふつうの札は null
+export function specialMark(card, { trump = null, rules = {} } = {}) {
+    if (card === mightyOf(trump)) return 'マ';
+    if (card === rightJackOf(trump)) return '正';
+    if (card === leftJackOf(trump)) return '裏';
+    return rules.jokerKiller && card === killerOf(trump) ? '殺' : null;
+}
+
+export const REASON_NAMES = { killer: 'ジョーカー殺し', same2: 'セイムツー' };
+
 // トリックを取る席。ctx：{ trump, rules }
-export function trickWinner(trick, { trump = null, rules = {} } = {}) {
+export const trickWinner = (trick, ctx) => judgeTrick(trick, ctx).winner;
+
+// 取る席と、特別な決まりで取ったときの理由（'killer' か 'same2'、ほかは null）
+export function judgeTrick(trick, { trump = null, rules = {} } = {}) {
     for (const special of [mightyOf(trump), rightJackOf(trump), leftJackOf(trump)]) {
         const hit = special && trick.find(t => t.card === special);
-        if (hit) return hit.seat;
+        if (hit) return { winner: hit.seat, reason: null };
     }
     const joker = trick.find(t => t.card === JOKER);
     if (joker) {
         const killer = rules.jokerKiller && trick.find(t => t.card === killerOf(trump));
-        return killer ? killer.seat : joker.seat;
+        return killer ? { winner: killer.seat, reason: 'killer' } : { winner: joker.seat, reason: null };
     }
     if (rules.same2) {
         const ranks = new Map();
         trick.forEach(t => ranks.set(rankOf(t.card), [...(ranks.get(rankOf(t.card)) ?? []), t]));
         const pair = [...ranks.entries()].filter(([, list]) => list.length >= 2).sort((a, b) => b[0] - a[0])[0];
-        if (pair) return pair[1].at(-1).seat;
+        if (pair) return { winner: pair[1].at(-1).seat, reason: 'same2' };
     }
     const leadSuit = leadSuitOf(trick);
-    return trick.reduce((best, t) => (plainStrength(t.card, trump, leadSuit) > plainStrength(best.card, trump, leadSuit) ? t : best)).seat;
+    const best = trick.reduce((top, t) => (plainStrength(t.card, trump, leadSuit) > plainStrength(top.card, trump, leadSuit) ? t : top));
+    return { winner: best.seat, reason: null };
 }
 
 // 出せる札。hand：手札、trick：場のトリック。ジョーカーは、いつでも出せる
@@ -400,7 +414,7 @@ export default class Game {
     }
 
     finishTrick() {
-        const winner = trickWinner(this.trick, this.ctx());
+        const { winner, reason } = judgeTrick(this.trick, this.ctx());
         const cards = this.trick.map(t => t.card);
         const faces = facesIn(cards);
         const player = this.players[winner];
@@ -409,6 +423,8 @@ export default class Game {
         const record = { leader: this.trick[0].seat, leadSuit: leadSuitOf(this.trick), plays: this.trick.map(t => ({ ...t })), winner };
         this.history.push(record);
         this.emit({ type: 'trick', winner, cards: this.trick.map(t => ({ ...t })), faces, trickNo: this.trickNo });
+        const plays = record.plays.map(t => `${this.players[t.seat].name} ${cardText(t.card)}${t.card === JOKER && t.suit ? `（${SUIT_MARKS[t.suit]}）` : ''}`).join('、');
+        this.log(`${this.trickNo}回目：${plays} → ${player.name}が取る（${reason ? `${REASON_NAMES[reason]}、` : ''}絵札${faces}）`);
         this.trick = [];
         if (this.adjutantMode === 'first' && this.trickNo === 1) {
             this.adjutant = winner === this.napoleon ? null : winner;

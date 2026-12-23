@@ -9,7 +9,7 @@
 
 import {
     PLAYERS, SUITS, RANKS, JOKER, MIN_BID, MAX_BID, NO_TRUMP, RULES, ROUND_CHOICES, SUIT_NAMES, KITTY_SIZE,
-    sortCards, outranks, trumpOfSuit, mightyOf, rightJackOf, leftJackOf, leadSuitOf, cardText, rankLabel, suitOf,
+    sortCards, outranks, trumpOfSuit, facesIn, specialMark, judgeTrick, REASON_NAMES, mightyOf, rightJackOf, leftJackOf, leadSuitOf, cardText, rankLabel, suitOf,
     normalizeRules, normalizeRounds
 } from './game.js';
 import { LEVELS, normalizeLevel, suggest } from './cpu-player.js';
@@ -499,7 +499,7 @@ export default class UI {
             this.display = this.withState(event, { hand });
             this.render();
             const target = $(`#center .card[data-card="${event.card}"]`);
-            fly(cardHtml(event.card), from, rectOf(target), { hide: target, size: rectOf(target) });
+            fly(cardHtml(event.card, { mark: this.markOf(event.card) }), from, rectOf(target), { hide: target, size: rectOf(target) });
             return STEP_MS.play;
         }
         case 'reveal':
@@ -507,18 +507,21 @@ export default class UI {
             this.render();
             this.banner(event.adjutant === null ? 'ナポレオンはひとり' : `${this.nameOf(event.adjutant)}が副官`);
             return STEP_MS.reveal;
-        case 'trick':
-            // 5枚を見せたまま、取る札を光らせる。続けて取った人へ集める
+        case 'trick': {
+            // 5枚を見せたまま、取る札を光らせる。続けて取った人へ集める。特別な決まりで取ったときは、理由も出す
             this.display.winner = event.cards.find(t => t.seat === event.winner).card;
+            const { reason } = judgeTrick(event.cards, this.markContext());
+            this.display.reason = reason ? `${REASON_NAMES[reason]}：${this.nameOf(event.winner)}が取る` : '';
             this.renderCenter();
             this.queue.unshift({ type: 'sweep', winner: event.winner, state: event.state });
-            return STEP_MS.trick;
+            return STEP_MS.trick + (reason ? 600 : 0);
+        }
         case 'sweep': {
             const rects = [...document.querySelectorAll('#center .card')].map(el => ({ card: el.dataset.card, rect: rectOf(el) }));
             this.display = this.withState(event, { trick: [] });
             this.render();
             const to = rectOf(this.seatEl(event.winner));
-            rects.forEach(({ card, rect }, i) => fly(cardHtml(card), rect, to, { delay: i * 40 }));
+            rects.forEach(({ card, rect }, i) => fly(cardHtml(card, { mark: this.markOf(card) }), rect, to, { delay: i * 40 }));
             this.bump(this.seatEl(event.winner));
             return STEP_MS.sweep;
         }
@@ -560,6 +563,18 @@ export default class UI {
         case 'roundEnd': return music.play(event.added[you] > 0 ? 'gain' : 'pay');
         case 'end': return music.play(event.winners.includes(you) ? 'win' : 'lose');
         }
+    }
+
+    // ---- 特別な札 ----
+
+    markContext() {
+        const d = this.display;
+        return { trump: trumpOfSuit(d?.contract?.suit), rules: d?.rules ?? {} };
+    }
+
+    // 切り札が決まる前（宣言中）は、印を付けない
+    markOf(card) {
+        return this.display?.contract && this.display.phase !== 'bid' ? specialMark(card, this.markContext()) : null;
     }
 
     // ---- ヒント ----
@@ -772,7 +787,7 @@ export default class UI {
 
     kittyHtml() {
         const cards = this.view.kitty;
-        return `<div class="panel"><div class="panel-title">場の札を取りました（手札に青い印）</div><div class="kitty-row">${cards.map(c => cardHtml(c)).join('')}</div></div>`;
+        return `<div class="panel"><div class="panel-title">場の札を取りました（手札に青い印）</div><div class="kitty-row">${cards.map(c => cardHtml(c, { mark: this.markOf(c) })).join('')}</div></div>`;
     }
 
     adjutantPanelHtml() {
@@ -811,10 +826,10 @@ export default class UI {
         }
         const lead = leadSuitOf(d.trick);
         return `<div class="trick">${d.trick.map((t, i) => `<div class="slot">
-            ${cardHtml(t.card, { cls: t.card === d.winner ? 'winning' : '' })}
+            ${cardHtml(t.card, { cls: t.card === d.winner ? 'winning' : '', mark: this.markOf(t.card) })}
             <span class="slot-name">${escapeHtml(this.nameOf(t.seat))}</span>
             ${i === 0 && t.card === JOKER ? `<span class="slot-suit">${suitIcon(t.suit)}</span>` : ''}
-        </div>`).join('')}</div>${d.trick[0].card !== JOKER ? '' : `<div class="center-note">${suitIcon(lead)} を出す</div>`}`;
+        </div>`).join('')}</div>${d.reason ? `<div class="center-note"><b>${escapeHtml(d.reason)}</b></div>` : d.trick[0].card !== JOKER ? '' : `<div class="center-note">${suitIcon(lead)} を出す</div>`}`;
     }
 
     renderMe() {
@@ -844,7 +859,7 @@ export default class UI {
                 card === this.picked || this.discardPick.includes(card) ? 'picked' : '',
                 (d.received ?? []).includes(card) ? 'received' : ''
             ].join(' ');
-            return cardHtml(card, { cls, attrs: playing || discarding ? 'role="button"' : '' });
+            return cardHtml(card, { cls, attrs: playing || discarding ? 'role="button"' : '', mark: this.markOf(card) });
         };
         $('#hand').className = `hand ${playing || discarding ? 'playable' : ''}`;
         $('#hand').innerHTML = Array.from({ length: rows }, (_, r) =>
@@ -863,7 +878,8 @@ export default class UI {
                 <div class="act-buttons"><button class="btn secondary" data-act="pass">パス</button>
                 <button class="btn primary" data-act="bid" ${valid ? '' : 'disabled'}>宣言</button></div>`;
         } else if (this.canDiscard()) {
-            html = `${label(`捨てる札を選ぶ<b class="count">${this.discardPick.length}/${KITTY_SIZE}</b>`)}
+            const faces = facesIn(this.discardPick);
+            html = `${label(`${faces ? `絵札${faces}枚は数えません` : '捨てる札を選ぶ'}<b class="count">${this.discardPick.length}/${KITTY_SIZE}</b>`, faces ? 'warn' : '')}
                 <div class="act-buttons"><button class="btn primary" data-act="discard" ${this.discardPick.length === KITTY_SIZE ? '' : 'disabled'}>捨てる</button></div>`;
         } else if (this.canDesignate()) {
             const pick = this.adjPick;
@@ -912,8 +928,17 @@ export default class UI {
                 <b class="r-score">${event.scores[seat]}</b></li>`;
         }).join('');
         const alone = event.adjutant === null ? '（ひとり）' : '';
-        $('#round-note').innerHTML = `${escapeHtml(seatName(event.napoleon))}は ${event.declared}枚 ${suitHtml(event.suit)} の宣言で、絵札${event.side}枚${alone}。<b>${event.win ? '勝ち' : '負け'}</b>`;
+        $('#round-note').innerHTML = `${escapeHtml(seatName(event.napoleon))}は ${event.declared}枚 ${suitHtml(event.suit)} の宣言で、絵札${event.side}枚${alone}。<b>${event.win ? '勝ち' : '負け'}</b><br>${this.unitText(event)}`;
         $('#round-result').showModal();
+    }
+
+    // 点の決まり方（1単位の中身と、役ごとの倍率）
+    unitText(event) {
+        const roles = event.adjutant === null ? 'ナポレオン×4・守る各1' : 'ナポレオン×2・副官×1・守る各1';
+        if (event.unit === undefined) return roles;
+        const base = event.win ? `取った${event.side}−12` : `宣言${event.declared}−取った${event.side}`;
+        const unit = event.suit === NO_TRUMP ? `（${base}）×切り札なしの2` : base;
+        return `1単位＝${unit}＝${event.unit}点。${roles}`;
     }
 
     // ローカル対戦（人1人と CPU）の結果を、ログインしている人の記録に送る。オンライン対戦はサーバーが記録する
@@ -938,6 +963,11 @@ export default class UI {
         $('#result-list').innerHTML = order.map(seat => `<li class="${winners.includes(seat) ? 'winner' : ''} ${seat === you ? 'mine' : ''}">
             <span class="r-name">${escapeHtml(players[seat].name)}</span>
             ${this.lastRound?.added !== undefined ? `<span class="r-plus${this.lastRound?.added?.[seat] < 0 ? ' minus' : ''}">最後 ${this.lastRound.added[seat] > 0 ? '+' : ''}${this.lastRound.added[seat]}</span>` : ''}<b class="r-score">${scores[seat]}</b></li>`).join('');
+        const last = this.lastRound;
+        $('#result-note').hidden = !last?.added;
+        $('#result-note').innerHTML = last?.added
+            ? `最後の回：${escapeHtml(players[last.napoleon].name)}は ${last.declared}枚の宣言で、絵札${last.side}枚。<b>${last.win ? '勝ち' : '負け'}</b><br>${this.unitText(last)}`
+            : '';
         $('#result').showModal();
     }
 
