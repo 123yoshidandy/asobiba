@@ -130,3 +130,26 @@ describe('評価と読み', () => {
 function winning5() {
     return boardOf([[4, 0], [7, 2], [8, 8]], [[4, 1], [0, 0], [0, 5]]);
 }
+
+describe('ふつうの見落とし', () => {
+    it('ふつうは、ときどき読みが指さない手を指す（見落とし）', () => {
+        const view = createGameView(gameWith(startBoard()), 0);
+        const picks = () => Array.from({ length: 200 }, (_, n) => JSON.stringify(decide({ ...view, ply: n }, 'normal')));
+        const { slip } = LEVELS.normal;
+        let read;
+        try {
+            LEVELS.normal.slip = 0;
+            read = new Set(picks());
+        } finally {
+            LEVELS.normal.slip = slip;
+        }
+        const missed = picks().filter(c => !read.has(c)).length;
+        expect(missed).toBeGreaterThan(0);
+        expect(missed).toBeLessThan(100);
+    });
+
+    it('ふつうは、1手で勝てる手を必ず指す', () => {
+        const view = viewOf(boardOf([[4, 0], [7, 2], [8, 8]], [[4, 1], [0, 0], [0, 5]]), 0, { captured: [4, 0] });
+        for (let ply = 0; ply < 100; ply++) expect(chooseMove({ ...view, ply }, 'normal'), `${ply}`).toEqual({ from: sq([7, 2]), to: sq([4, 2]) });
+    });
+});

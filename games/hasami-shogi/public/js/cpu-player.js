@@ -18,7 +18,8 @@ import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
 export { CPU_LEVELS };
 export const LEVELS = {
     easy: { depth: 1, noise: 60, sensible: 0.15 },
-    normal: { depth: 2, noise: 30 },
+    // slip：読みの良し悪しを使わず、負けが決まらない手から無作為に選ぶ割合
+    normal: { depth: 2, noise: 30, slip: 0.25 },
     strong: { depth: 6, noise: 0, exact: false, nodeLimit: 300000 }
 };
 // 旧い強さの id を今の3段階に読み替える。知らない id は ふつう
@@ -76,6 +77,14 @@ export function chooseMove(view, level = 'normal') {
     }
     const { scored } = think(view, level);
     if (!scored.length) return { from: view.moves[0].from, to: view.moves[0].to };
+    // 見落とし。駒が取れる手があるときと、勝ちが読めたときは、読みに任せる
+    if (opt.slip && !view.moves.some(m => m.capture) && !scored.some(s => s.score > WIN / 2) && random() < opt.slip) {
+        const safe = scored.filter(s => s.score > -WIN / 2);
+        if (safe.length) {
+            const { from, to } = safe[Math.floor(random() * safe.length)];
+            return { from, to };
+        }
+    }
     let best = null;
     let bestScore = -Infinity;
     scored.forEach(({ from, to, score }) => {
