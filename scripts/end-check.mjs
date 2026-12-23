@@ -25,6 +25,7 @@ const GAME_TIMEOUT = 90000;   // 1本の上限
 const SIM_TIMEOUT = 30000;    // node で打たせる1回の上限
 const STALL_MS = 8000;        // 画面で記録がこれだけ変わらなければ、人の番で止まったとみなす
 const ROUNDS = 5;             // 切り直して開き直す回数の上限
+const RESULT_MS = 20000;   // 終局してから結果の窓が出るまで待つ上限
 const NEXT_CLICKS = 6;        // 区切りの画面で「次へ」を押す回数の上限
 const LEVELS = ['easy', 'normal']; // やさしいで終局しないゲームは、ふつうで打たせ直す
 
@@ -56,13 +57,20 @@ function simulate(game, saved, level) {
 }
 
 // 終局まで打たせて、画面で開く保存を作る
-async function prepare(game, saved, options) {
+async function prepare(game, saved, { spectate = false, ...options } = {}) {
     let reason = '';
     for (const level of LEVELS) {
         const { commands, error } = await simulate(game, saved, level);
         if (error) {
             reason = `node で終局まで進められない：${error}`;
             continue;
+        }
+        if (spectate) {
+            // 席が CPU かどうかで乱数の進み方が変わるゲームは、人の席を作ると記録を再現できない。全員 CPU のまま、最後の1手を残して開く
+            const data = withLevel(saved, level);
+            data.commands = commands.slice(0, -1);
+            data.players = data.players.map((p) => ({ ...p, isCPU: true }));
+            return { data };
         }
         const plan = chooseCut(commands, saved.players, options);
         if (plan.reason) return { reason: plan.reason };
@@ -76,7 +84,7 @@ async function prepare(game, saved, options) {
 // endButton：結果の窓の id がそろっていないゲームのために、「もう一度」のボタンが見えることでも分かるようにする
 const visibleExpr = (selectors, { endButton = true } = {}) => `(() => [
     ...${JSON.stringify(selectors)}.flatMap((s) => [...document.querySelectorAll(s)]),
-    ...(${endButton} ? [...document.querySelectorAll('button')].filter((b) => b.textContent.trim() === 'もう一度') : [])
+    ...(${endButton} ? [...document.querySelectorAll('button')].filter((b) => b.textContent.trim().endsWith('もう一度')) : [])
 ].some((el) => {
     const r = el.getBoundingClientRect();
     if (r.width < 1 || r.height < 1) return false;
@@ -200,8 +208,9 @@ async function checkGame(chrome, baseUrl, game, { out }) {
         // 保存が残っていても終局とみなせるのは、終わったときにだけ出るものだけ（局の区切りの窓は含めない）
         const finalShown = () => evaluate(visibleExpr([config.hints.result, ...FINAL].filter(Boolean)));
         let clicks = 0;
+        // .banner-next：タップで先へ進む区切りの表示
         const clickNext = async () => {
-            if (clicks >= NEXT_CLICKS || !await evaluate(clickExpr([], NEXT_TEXT))) return false;
+            if (clicks >= NEXT_CLICKS || !await evaluate(clickExpr(['.banner-next'], NEXT_TEXT))) return false;
             clicks++;
             return true;
         };
@@ -209,7 +218,7 @@ async function checkGame(chrome, baseUrl, game, { out }) {
         let current = save.data;
         let over = false;
         for (let round = 0; round < ROUNDS && !over && errors.length === 0; round++) {
-            const { data, reason } = await prepare(game, current, { shortest: round > 0 });
+            const { data, reason } = await prepare(game, current, { shortest: round > 0, spectate: Boolean(config.hints.endSpectate) });
             if (!data) return done('skip', reason);
             // ゲームの画面を離れてから書く（開いたままだと、ゲームが上書きする）
             await open('__blank__');
@@ -241,14 +250,21 @@ async function checkGame(chrome, baseUrl, game, { out }) {
         }
         // 結果の前に区切りの画面を挟むゲームは、遊ぶ人と同じく「次へ」で進めてから見る
         let shown = false;
+        const until = Date.now() + RESULT_MS;   // 最後の手の動きが長いゲームは、窓が出るまで時間がかかる
         while (over && !shown) {
             shown = Boolean(await waitFor(resultShown, 5000));
-            if (!shown && !await clickNext()) break;
+            if (!shown && !await clickNext() && (Date.now() >= until || left() <= 500)) break;
         }
         // 結果を出したあとに遅れて出る例外も拾う
         if (over) await sleep(500);
         observed = { over, resultShown: shown, errors: [...new Set(errors)] };
         const verdict = judge(observed);
+        if (!over && verdict.status === 'skip') {
+            // どこで止まったかを、結果の表から分かるようにする
+            const seen = await evaluate(`(() => [...document.querySelectorAll('button')].filter((b) => b.getClientRects().length > 0 && !b.disabled).map((b) => b.textContent.trim()).filter(Boolean).slice(0, 8).join('／'))()`);
+            const count = JSON.parse(await read() ?? 'null')?.commands?.length;
+            verdict.reason += `（操作の記録 ${count ?? '?'} 件・押せるボタン：${seen || 'なし'}）`;
+        }
         if (verdict.status === 'fail' && out) {
             const { data } = await chrome.cdp('Page.captureScreenshot', { format: 'png' }, sessionId);
             writeFileSync(join(out, `${game}.png`), Buffer.from(data, 'base64'));

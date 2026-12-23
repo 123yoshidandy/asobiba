@@ -29,7 +29,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const gamesDir = join(root, 'games');
 
 // ゲームの package.json の layoutCheck に書ける欄（標準の id や文言で見つからないゲームだけが書く）
-const HINT_KEYS = ['start', 'help', 'bgmToggle', 'portalOpen', 'orientation', 'result'];
+const HINT_KEYS = ['start', 'help', 'bgmToggle', 'portalOpen', 'orientation', 'result', 'endSpectate'];
 
 // 主要な要素を探す CSS セレクタ。前から順に試し、見えている要素があった最初のものを使う
 const SELECTORS = {

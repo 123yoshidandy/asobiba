@@ -194,6 +194,7 @@ NG があれば終了コード1。ゲームは本番と同じ `/<ゲーム>/` �
 - `help`：遊び方のボタンの CSS セレクタ
 - `bgmToggle`：BGM の切り替えの CSS セレクタ。独自の音（`bgm` を宣言で n/a にしたゲーム）は、これを書かないと BGM の切り替えを確かめない
 - `result`：結果の表示の CSS セレクタ（下の「終局の画面の検査」だけが使う）
+- `endSpectate`：`true` なら、終局の画面の検査は全員 CPU の保存を開く（席が CPU かどうかで乱数の進み方が変わり、人の席を作ると記録を再現できないゲーム。katan）
 - `portalOpen`：一覧へのリンクが遊び方などのダイアログの中にあるとき、開くボタンの CSS セレクタ
 - `orientation`：主に遊ぶ向き（`"portrait"` か `"landscape"`）。省くと、manifest が portrait・landscape ならその向き、any なら縦。既定の phone の大きさ（縦 390×664・横 844×390）が、これで決まる。横が主なゲームは `"landscape"` と書く
 
