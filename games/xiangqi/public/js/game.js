@@ -41,6 +41,7 @@ class Game {
         this.gaveCheck = [];        // 各手が王手だったか
         this.commands = [];
         this.logs = [];
+        this.logDropped = 0;     // 上限で前から捨てた行の数
         this.events = [];
         this.eventSeq = 0;
         this.lastError = null;
@@ -164,9 +165,14 @@ class Game {
 
     // ---- 記録 ----
 
+    // これまでに記録した行の数（前を捨てても減らない。オンラインで新しい行だけを送る番号）
+    get logTotal() {
+        return this.logDropped + this.logs.length;
+    }
+
     log(text) {
         this.logs.push(text);
-        if (this.logs.length > MAX_LOGS) this.logs.splice(0, this.logs.length - MAX_LOGS);
+        if (this.logs.length > MAX_LOGS) this.logDropped += this.logs.splice(0, this.logs.length - MAX_LOGS).length;
     }
 
     pushEvent(event) {

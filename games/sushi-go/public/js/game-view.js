@@ -33,8 +33,8 @@ export function createGameView(game, seat, { since = 0 } = {}) {
         roundResult: game.roundResult ? structuredClone(game.roundResult) : null,
         puddingResult: game.puddingResult ? [...game.puddingResult] : null,
         winners: [...game.winners],
-        logs: game.logs.slice(Math.max(0, since)),
-        logCount: game.logs.length,
+        logs: game.logs.slice(Math.max(0, since - (game.logDropped || 0))),
+        logCount: (game.logDropped || 0) + game.logs.length,
         events: game.events.map(event => structuredClone(event))
     };
 }

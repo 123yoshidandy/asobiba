@@ -168,7 +168,7 @@ const stateOf = (view) => ({
 function rollout(game) {
     for (let i = 0; i < 80 && game.dealResult === null && !game.isOver(); i++) {
         const seat = game.turn;
-        const view = createGameView(game, seat, { since: game.logs.length, events: false });
+        const view = createGameView(game, seat, { since: game.logTotal, events: false });
         const command = basicCommand(view);
         if (!command || !game.applyCommand(seat, command)) game.applyCommand(seat, { type: 'play', card: game.legalFor(seat)[0] });
     }

@@ -15,8 +15,8 @@ export function createGameView(game, seat, { since = 0, events = true } = {}) {
         state: structuredClone({ ...state, logs: [], events: [] }),
         actors: game.actors(),
         waiting: game.waiting(),
-        logs: logs.slice(Math.max(0, since)),
-        logCount: logs.length,
+        logs: logs.slice(Math.max(0, since - (game.state.logDropped || 0))),
+        logCount: (game.state.logDropped || 0) + logs.length,
         commandCount: game.commands.length,
         events: events ? structuredClone(allEvents) : []
     };

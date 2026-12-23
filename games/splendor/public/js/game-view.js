@@ -39,8 +39,8 @@ export function createGameView(game, seat, { since = 0 } = {}) {
         // 自分の番で、宝石を返す・貴族を選ぶ必要があるとき
         discardCount: game.phase === 'discard' && seat === game.current ? countTokens(me.tokens) - TOKEN_LIMIT : 0,
         nobleChoices: game.phase === 'noble' && seat === game.current ? [...game.nobleChoices] : [],
-        logs: game.logs.slice(Math.max(0, since)),
-        logCount: game.logs.length,
+        logs: game.logs.slice(Math.max(0, since - (game.logDropped || 0))),
+        logCount: (game.logDropped || 0) + game.logs.length,
         events: game.events.map(event => hideEvent(event, seat))
     };
 }

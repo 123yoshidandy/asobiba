@@ -45,14 +45,14 @@ function cpuRandom(game, seat) {
 }
 
 export function chooseCpuCommand(game, seat, profile = PROFILES.normal) {
-    const view = createGameView(game, seat, { since: game.logs.length });
+    const view = createGameView(game, seat, { since: game.logTotal });
     return decide(view, cpuRandom(game, seat), profile);
 }
 
 // ヒント：おすすめの手（strong の探し方。操作する番でなければ null）
 export function suggest(game, seat) {
     if (!game.actors().includes(seat)) return null;
-    const view = createGameView(game, seat, { since: game.logs.length });
+    const view = createGameView(game, seat, { since: game.logTotal });
     return decide(view, cpuRandom(game, seat), { ...PROFILES.strong, saveJokers: false });
 }
 

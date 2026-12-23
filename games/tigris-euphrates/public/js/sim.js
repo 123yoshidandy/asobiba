@@ -33,7 +33,7 @@ export function simFromView(view) {
         monumentChoice: view.monumentChoice ? structuredClone(view.monumentChoice) : null,
         turnNumber: view.turnNumber,
         winners: [], endReason: null,
-        commands: [], logs: [], events: [], eventSeq: 0, lastError: null, cpuSalt: 0
+        commands: [], logs: [], logDropped: 0, events: [], eventSeq: 0, lastError: null, cpuSalt: 0
     });
     sim.log = quiet;
     sim.emit = quiet;

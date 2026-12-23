@@ -237,11 +237,16 @@ export default class Game {
         return this.fac(seat).terrain;
     }
 
+    // これまでに記録した行の数（前を捨てても減らない。オンラインで新しい行だけを送る番号）
+    get logTotal() {
+        return (this.state.logDropped || 0) + this.state.logs.length;
+    }
+
     log(text) {
         if (this.quiet) return;
         const logs = this.state.logs;
         logs.push(text);
-        if (logs.length > MAX_LOGS) logs.splice(0, logs.length - MAX_LOGS);
+        if (logs.length > MAX_LOGS) this.state.logDropped = (this.state.logDropped || 0) + logs.splice(0, logs.length - MAX_LOGS).length;
     }
 
     emit(event) {
