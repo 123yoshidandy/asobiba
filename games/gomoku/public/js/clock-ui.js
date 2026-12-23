@@ -1,4 +1,4 @@
-// packages/clock 1.0.3 からコピーしたファイル。ここでは直さず、packages/clock で直してから同期する
+// packages/clock 1.0.4 からコピーしたファイル。ここでは直さず、packages/clock で直してから同期する
 /**
  * 持ち時間の画面（DOM を使う部分）。元は packages/clock。各ゲームの public/js/ へ写して使う（scripts/sync.mjs）
  * - paintClocks：時計の数字を描き直し、残り10秒の知らせと、オンラインの時間切れの確かめをする
@@ -109,8 +109,16 @@ export function withClockUI(Base, { game, presets = FISCHER_PRESETS, seats = '#p
             setInterval(() => this.tickClocks(), CLOCK_TICK_MS);
             document.addEventListener('visibilitychange', () => {
                 if (document.hidden) this.controller?.pause?.();
-                else this.controller?.resume?.();
+                else this.resumeWhenClosed();
             });
+        }
+
+        // 遊び方などの窓が開いている間は再開せず、閉じたときに再開する
+        resumeWhenClosed() {
+            if (document.hidden) return;
+            const dialog = document.querySelector('dialog[open]');
+            if (dialog) dialog.addEventListener('close', () => this.resumeWhenClosed(), { once: true });
+            else this.controller?.resume?.();
         }
 
         // 遊び方を画面の側で入れるゲームは、入れ直すたびに足す

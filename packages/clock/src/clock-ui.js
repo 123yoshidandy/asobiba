@@ -108,8 +108,16 @@ export function withClockUI(Base, { game, presets = FISCHER_PRESETS, seats = '#p
             setInterval(() => this.tickClocks(), CLOCK_TICK_MS);
             document.addEventListener('visibilitychange', () => {
                 if (document.hidden) this.controller?.pause?.();
-                else this.controller?.resume?.();
+                else this.resumeWhenClosed();
             });
+        }
+
+        // 遊び方などの窓が開いている間は再開せず、閉じたときに再開する
+        resumeWhenClosed() {
+            if (document.hidden) return;
+            const dialog = document.querySelector('dialog[open]');
+            if (dialog) dialog.addEventListener('close', () => this.resumeWhenClosed(), { once: true });
+            else this.controller?.resume?.();
         }
 
         // 遊び方を画面の側で入れるゲームは、入れ直すたびに足す

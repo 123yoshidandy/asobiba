@@ -189,10 +189,10 @@ const FLAG_SLACK_MS = 5;    // 時間切れのタイマーを、ちょうどの�
 /**
  * ローカル対局のコントローラーに持ち時間を足す
  * 元のコントローラーは、操作のたびに listeners.onUpdate を呼び、game・save・afterChange・cancelCpu・scheduleCpu を持つ
- * 「続きから」と待ったでは、その手番の時計は0から数え直す。CPU 戦では、アプリが隠れている間（pause〜resume）時計を止める
+ * 「続きから」と待ったでは、その手番の時計は0から数え直す。時間切れで終わった対局は、待ったを使えない。CPU 戦では、アプリが隠れている間（pause〜resume）時計を止める
  */
 export function withClockController(Base, { now = () => Date.now() } = {}) {
-    return class ClockedController extends Base {
+    const Clocked = class ClockedController extends Base {
         constructor(setup, listeners = {}) {
             let self = null;
             super(setup, { ...listeners, onUpdate: () => { self?.syncClock(); listeners.onUpdate?.(); } });
@@ -247,7 +247,14 @@ export function withClockController(Base, { now = () => Date.now() } = {}) {
         }
 
         getView() {
-            return addClockView(this.game, super.getView(), this.pausedAt !== null);
+            const view = addClockView(this.game, super.getView(), this.pausedAt !== null);
+            if ('canUndo' in view && this.timeExpired()) view.canUndo = false;
+            return view;
+        }
+
+        // 時間切れで終わった対局か（待ったで時間切れだけを取り消すと、持ち時間が戻ってしまう）
+        timeExpired() {
+            return this.game.timedOut !== null && this.game.timedOut !== undefined;
         }
 
         // アプリが隠れたら、CPU 戦の時計を止める（2人で遊ぶときと、時計なし・終わったあとは止めない）
@@ -283,6 +290,12 @@ export function withClockController(Base, { now = () => Date.now() } = {}) {
             super.stop();
         }
     };
+    if (typeof Base.prototype.undo === 'function') {
+        Clocked.prototype.undo = function (...args) {
+            return this.timeExpired() ? false : Base.prototype.undo.apply(this, args);
+        };
+    }
+    return Clocked;
 }
 
 /**
