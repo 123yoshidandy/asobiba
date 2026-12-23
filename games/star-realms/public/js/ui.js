@@ -399,10 +399,6 @@ export default class UI {
         return this.canAct() && [...me.inPlay, ...me.bases].some(c => c.id === card.id) && CARDS[this.effectiveKey(card)].scrap.length > 0;
     }
 
-    hasOutpost(p) {
-        return p.bases.some(b => CARDS[b.key].type === 'outpost');
-    }
-
     canAttackBase(card) {
         return this.canAct() && this.attackReason(card) === null;
     }
