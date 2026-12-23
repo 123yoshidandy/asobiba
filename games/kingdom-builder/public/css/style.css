@@ -101,6 +101,7 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .board .tile-gone { fill: rgba(91, 68, 38, .25); }
 .board .layer-houses { filter: drop-shadow(0 .7px .3px rgba(0, 0, 0, .55)); }
 .board .pick { fill: rgba(255, 228, 120, .3); stroke: #ffd54a; stroke-width: 1.7; animation: pulse 1.5s ease-in-out infinite; }
+.board .pick.lose { fill: rgba(232, 84, 70, .4); stroke: #ff6b57; }
 .board .pick.source { fill: none; stroke: #ffffff; }
 .board .selected { fill: none; stroke: #ffffff; stroke-width: 2.2; }
 .board .recent.moved { opacity: .4; }
@@ -118,6 +119,7 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .progress i { width: 12px; height: 12px; border-radius: 3px; background: rgba(232, 238, 255, .16); }
 .progress i.on { background: var(--gold); }
 .mine-top #undo { margin-left: auto; }
+.mine-top .btn.ready { animation: glow 1.6s ease-in-out infinite; outline: 2px solid #fff; }
 .mine-top .btn { height: 38px; min-width: 104px; }
 .tiles { display: flex; align-items: center; gap: 5px; height: 42px; overflow-x: auto; overscroll-behavior: contain; touch-action: pan-x pan-y; scrollbar-width: none; }
 .tiles::-webkit-scrollbar { display: none; }
@@ -211,9 +213,9 @@ dialog h2:focus-visible { outline: none; }
 .pic-num text { font-family: var(--font); font-size: 5.6px; font-weight: 800; fill: #2d1f04; }
 .pic-arrow { flex: none; font-weight: 800; color: var(--gold); }
 .pic-card { display: inline-flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px 6px; border-radius: 8px; background: #f3ead2; color: #3a2a14; font-size: 12px; font-weight: 800; }
-.toast { position: fixed; left: 50%; bottom: 104px; z-index: 80; width: max-content; max-width: calc(100% - 32px); padding: 8px 14px; border-radius: 10px; background: rgba(5, 8, 18, .92); color: #fff; font-size: 14px; line-height: 1.5; transform: translateX(-50%); opacity: 0; pointer-events: none; transition: opacity .2s; }
+.toast { position: fixed; left: 50%; bottom: 104px; z-index: 80; width: max-content; max-width: calc(100% - 32px); padding: 8px 14px; border-radius: 10px; background: rgba(5, 8, 18, .92); color: #fff; font-size: 14px; line-height: 1.5; white-space: pre-line; transform: translateX(-50%); opacity: 0; pointer-events: none; transition: opacity .2s; }
 .toast.show { opacity: 1; }
-@media (prefers-reduced-motion: reduce) { .board .pick, .tile.can { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .board .pick, .tile.can, .mine-top .btn.ready { animation: none; } }
 
 /* ---- ゲーム一覧へのリンク ----
    タイトル画面だけに置く。ホーム画面に置いたアプリとして開いたときは、一覧へ移ると外のページになるので隠す */

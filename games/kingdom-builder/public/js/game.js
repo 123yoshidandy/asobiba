@@ -233,6 +233,7 @@ export default class Game {
             if (player.card) {
                 this.removed.push(player.card);
                 this.log(`${TERRAINS[player.card].name}に建てられる場所がないので、引き直した`);
+                this.emit({ type: 'redraw', seat: this.active, card: player.card });
             }
             player.card = this.draw();
             if (!player.card) { this.mandatoryDone = true; break; }

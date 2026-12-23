@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import Game, { HOUSES } from '../public/js/game.js';
 import { BOARDS, BOARD_IDS, KING_CARD_IDS } from '../public/js/boards.js';
-import { buildTargets, tileTargets, usableTiles } from '../public/js/rules.js';
+import { buildTargets, tileTargets, usableTiles, buildBlock, tilesLost } from '../public/js/rules.js';
 import { NEIGHBORS } from '../public/js/hex.js';
 import { newGame, players, put, run, playSimple, snapshot, cellOf } from './helpers.js';
 
@@ -318,5 +318,24 @@ describe('断る操作', () => {
         ];
         bad.forEach(([seat, command]) => expect(game.applyCommand(seat, command), JSON.stringify(command)).toBe(false));
         expect(snapshot(game)).toBe(before);
+    });
+});
+
+describe('できない理由と、失うタイル', () => {
+    it('理由がないマスは、建てられるマスと同じ', () => {
+        const game = newGame(2);
+        const can = new Set(buildTargets(game, 0));
+        for (let cell = 0; cell < game.terrain.length; cell++) expect(buildBlock(game, 0, cell) === null).toBe(can.has(cell));
+    });
+
+    it('場所の隣の家がなくなる動かし方は、タイルを失う', () => {
+        const game = newGame(2);
+        const loc = game.locations[0].cell;
+        const near = NEIGHBORS[loc][0];
+        game.owner[near] = 0;
+        game.players[0].tiles = [{ type: game.locations[0].type, loc, fresh: false, used: false }];
+        const far = game.owner.findIndex((o, cell) => o === -1 && cell !== loc && !NEIGHBORS[loc].includes(cell));
+        expect(tilesLost(game, 0, near, far).length).toBe(1);
+        expect(tilesLost(game, 0, near, NEIGHBORS[loc][1])).toEqual([]);
     });
 });

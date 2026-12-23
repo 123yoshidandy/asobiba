@@ -131,7 +131,7 @@ export default class BoardView {
         });
         this.pick.forEach(cell => {
             const { x, y } = CENTERS[cell];
-            marks.append(el('polygon', { points: HEX_POINTS, transform: `translate(${x} ${y}) scale(.86)`, class: state.picking === 'source' ? 'pick source' : 'pick' }));
+            marks.append(el('polygon', { points: HEX_POINTS, transform: `translate(${x} ${y}) scale(.86)`, class: state.picking === 'source' ? 'pick source' : state.losing?.includes(cell) ? 'pick lose' : 'pick' }));
         });
         // ヒントで示すマス
         if (state.suggested >= 0) {
