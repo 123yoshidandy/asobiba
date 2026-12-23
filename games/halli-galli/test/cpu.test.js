@@ -51,7 +51,7 @@ describe('CPU', () => {
             return { mean: sum / count, missed, wrong };
         };
         const [easy, normal, strong] = ['easy', 'normal', 'strong'].map(stats);
-        expect(easy.mean).toBeGreaterThan(normal.mean * 1.3);
+        expect(easy.mean).toBeGreaterThan(normal.mean * 1.15);
         expect(easy.missed).toBeGreaterThan(normal.missed * 3);
         expect(normal.mean).toBeGreaterThan(strong.mean);
         expect(easy.missed).toBeGreaterThan(strong.missed);
