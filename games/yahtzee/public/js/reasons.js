@@ -1,0 +1,52 @@
+/**
+ * 画面に出す短い理由（書けない欄を押したとき・ヒント）。画面にはよらない
+ */
+
+import { UPPER, UPPER_BONUS_AT, CATEGORY_NAMES, faceOf, pointsFor } from './game.js';
+
+// view の人が category の欄に書けない理由。書けるときと、自分の番でないときは null
+export function blockedReason(view, category) {
+    if (!view || view.phase !== 'play' || view.turn !== view.you || view.options[category]) return null;
+    if (view.players[view.you].scores[category] !== null) return 'その欄は記入済みです';
+    if (!view.rolled) return '先に「振る」を押してください';
+    if (!view.joker) return 'その欄には書けません';
+    const upper = UPPER[view.dice[0] - 1];
+    return view.options[upper]
+        ? `ジョーカー：上段の「${CATEGORY_NAMES[upper]}」に書きます`
+        : 'ジョーカー：下段の空いている欄に書きます';
+}
+
+// ヒントの手（command）をすすめる理由。scores はその人の得点表。言えることがなければ ''
+export function hintReason(scores, dice, command) {
+    if (command.type === 'score') return scoreReason(scores, dice, command.category);
+    const kept = dice.filter((d, i) => d > 0 && command.keep?.[i]);
+    return dice.every(d => d > 0) ? keepReason(scores, kept) : '';
+}
+
+function scoreReason(scores, dice, category) {
+    const { points, bonus } = pointsFor(scores, dice, category);
+    if (bonus > 0) return 'ヤッツィーボーナスが入る';
+    if (points === 0) return '捨てるならここ';
+    if (UPPER.includes(category)) {
+        const upper = UPPER.reduce((s, c) => s + (scores[c] ?? 0), 0);
+        return upper < UPPER_BONUS_AT && points >= 3 * faceOf(category) ? '上段ボーナスに近づく' : 'ほかに書くより損が少ない';
+    }
+    if (category === 'chance') return '高い合計を点にする';
+    if (category === 'threeKind' || category === 'fourKind') return '合計が点になる';
+    return '役がそろっている';
+}
+
+function keepReason(scores, kept) {
+    if (kept.length === 0) return '全部振り直して役を狙う';
+    const open = (c) => scores[c] === null;
+    const faces = [...new Set(kept)];
+    if (faces.length === kept.length && kept.length >= 3 && Math.max(...kept) - Math.min(...kept) <= 4
+        && (open('smallStraight') || open('largeStraight'))) return 'ストレートを狙う';
+    if (faces.length === 1 && kept.length >= 2) {
+        if (open('yahtzee') && kept.length >= 3) return 'ヤッツィーを狙う';
+        return open(UPPER[faces[0] - 1]) ? '上段ボーナスに近づく' : '同じ目を集める';
+    }
+    if (faces.length === 2 && kept.length >= 4 && open('fullHouse')) return 'フルハウスを狙う';
+    if (kept.every(d => d >= 4)) return '高い目を残す';
+    return '';
+}

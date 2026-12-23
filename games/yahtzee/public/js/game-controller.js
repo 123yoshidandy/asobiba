@@ -15,6 +15,7 @@ import { STALL_MESSAGE, createStallGuard } from './cpu-levels.js';
 
 const CPU_DELAY_MS = [750, 1000];   // CPU が振る・書くまでの間（毎回少しずつ違う）
 const CPU_AFTER_TURN_MS = 500;      // 手番が CPU に移ったときは、前の人の記入を見せる分だけ長く待つ
+const MIN_WAIT_SCALE = 0.5;
 const SAVE_KEY = 'yahtzee.save';
 
 const saveSlot = createSaveSlot(SAVE_KEY, {
@@ -89,7 +90,9 @@ export default class LocalGameController {
         if (cpuActors(this.game).length === 0) return;
         const [min, max] = CPU_DELAY_MS;
         const last = this.game.events.at(-1);
-        const delay = min + Math.random() * (max - min) + (last?.type === 'turn' && this.game.commands.length > 0 ? CPU_AFTER_TURN_MS : 0);
+        const wait = min + Math.random() * (max - min) + (last?.type === 'turn' && this.game.commands.length > 0 ? CPU_AFTER_TURN_MS : 0);
+        // 動きを減らす設定では待ちも短くする（0にはしない。何を書いたかを読めるように）
+        const delay = wait * Math.max(Motion.speedScale(), MIN_WAIT_SCALE);
         if (this.stallGuard.stopped(this.game)) return;
         // サイコロの転がりが終わってから打つ
         this.cpuWait = Motion.afterIdle(() => {

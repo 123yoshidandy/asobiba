@@ -9,6 +9,7 @@ import { UPPER, LOWER, CATEGORY_NAMES, UPPER_BONUS_AT, UPPER_BONUS, faceOf, MIN_
 import { LEVELS, normalizeLevel } from './cpu-player.js';
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
 import { loadRecords, bestOf } from './records.js';
+import { blockedReason, hintReason } from './reasons.js';
 import { dieSvg, miniDie, pipsSvg } from './art.js';
 import { renderHelpPictures } from './help-pictures.js';
 import { music } from './music.js';
@@ -23,6 +24,8 @@ const SETTINGS_KEY = 'yahtzee.settings';
 const MAX_CPUS = 3;
 const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
 const ROLL_MS = 560;            // サイコロが転がる時間
+const MIN_LOCK_MS = 250;        // 転がりを見せないときも、振った直後の押しは捨てる（二度押しで振り直さないように）
+const SEND_WAIT_MS = 4000;      // オンラインで振ったあと、返事を待つ間（これを過ぎたら、もう一度押せる）
 const RESULT_DELAY_MS = 1000;   // 最後の記入から、結果を出すまでの間
 const MAX_ANIMATED_EVENTS = 4;  // 1回の更新で、動きを見せる出来事の数の上限（記入＋手番で2つ）
 const NO_KEEP = [false, false, false, false, false];
@@ -59,6 +62,9 @@ export default class UI {
         this.lastRecord = null;
         this.resultTimer = null;
         this.rollTimers = [];
+        this.lockedUntil = 0;
+        this.pending = null;       // 返事を待っている「振る」{ seq, until }
+        this.resultShown = false;
         this.bindStatic();
         // オンライン対戦（入口とロビーは netplay-lobby.js の画面）
         this.online = new NetplayLobby({
@@ -72,6 +78,7 @@ export default class UI {
             onStart: (controller) => this.begin(controller),
             onUpdate: () => this.render(),
             onError: (message) => {
+                this.pending = null;
                 music.play('error');
                 this.toast(message);
             },
@@ -119,6 +126,9 @@ export default class UI {
         if (this.controller !== controller) this.stopGame();
         this.controller = controller;
         this.view = this.controller.getView();
+        this.lockedUntil = 0;
+        this.pending = null;
+        this.resultShown = false;
         this.lastSeq = this.view.events.at(-1)?.seq ?? 0; // 始めた時点までの出来事は動かさない
         this.resetTurn();
         // 続きからのときは、最後に振ったときの残し方を引き継ぐ
@@ -170,11 +180,8 @@ export default class UI {
                 this.showTitle();
             }
         });
-        $('#again').addEventListener('click', () => {
-            if (!this.controller?.isOnline) return this.newGame();
-            document.querySelectorAll('dialog[open]').forEach(d => d.close());
-            this.online.rematch(); // ロビーを出し、ホストの「もう一度」で再戦する
-        });
+        $('#again').addEventListener('click', () => this.again());
+        $('#result-board').addEventListener('click', () => $('#result').close());
         $('#result-home').addEventListener('click', () => (this.controller?.isOnline ? this.online.leave() : this.showTitle()));
         $('#home').addEventListener('click', () => (this.controller?.isOnline ? this.online.confirmLeave() : this.showTitle())); // オンラインは確かめてから部屋を出る
         $('#open-help-title').addEventListener('click', () => $('#help').showModal());
@@ -206,8 +213,12 @@ export default class UI {
         // 欄をタップして選ぶ。選んである欄をもう一度タップしたら記入する
         $('#sheet').addEventListener('click', (event) => {
             const row = event.target.closest('[data-cat]');
-            if (!row || !this.myTurn() || !this.view.options[row.dataset.cat]) return;
+            if (!row || !this.myTurn()) return;
             const category = row.dataset.cat;
+            if (!this.view.options[category]) {
+                if (!this.locked()) this.toast(blockedReason(this.view, category));
+                return;
+            }
             if (this.selected === category) {
                 this.scoreSelected();
                 return;
@@ -220,7 +231,15 @@ export default class UI {
 
         $('#actions').addEventListener('click', (event) => {
             const button = event.target.closest('button[data-act]');
-            if (!button || button.disabled || !this.myTurn()) return;
+            if (!button || button.disabled) return;
+            // 終わったあと
+            if (button.dataset.act === 'again') return this.again();
+            if (button.dataset.act === 'result') {
+                this.resultTimer?.();
+                this.resultTimer = null;
+                return this.showResult();
+            }
+            if (!this.myTurn()) return;
             if (button.dataset.act === 'roll') this.roll();
             else if (button.dataset.act === 'score') this.scoreSelected();
         });
@@ -229,6 +248,12 @@ export default class UI {
         document.addEventListener('contextmenu', event => {
             if (!event.target.closest('input, textarea')) event.preventDefault();
         });
+    }
+
+    again() {
+        if (!this.controller?.isOnline) return this.newGame();
+        document.querySelectorAll('dialog[open]').forEach(d => d.close());
+        this.online.rematch(); // ロビーを出し、ホストの「もう一度」で再戦する
     }
 
     changeSetting(change) {
@@ -266,15 +291,27 @@ export default class UI {
         return this.myTurn() && this.view.rolled && this.view.rollsLeft > 0;
     }
 
+    // 転がっている間（と、オンラインで振った返事を待つ間）は、振る・記入の押しを捨てる
+    locked() {
+        const now = Date.now();
+        return now < this.lockedUntil || (!!this.pending && this.pending.seq === this.lastSeq && now < this.pending.until);
+    }
+
+    lock() {
+        this.lockedUntil = Date.now() + Math.max(Motion.ms(ROLL_MS), MIN_LOCK_MS);
+    }
+
     roll() {
-        if (!this.myTurn() || this.view.rollsLeft <= 0) return;
+        if (!this.myTurn() || this.view.rollsLeft <= 0 || this.locked()) return;
         const keep = this.view.rolled ? [...this.held] : [...NO_KEEP];
         this.selected = null;
+        this.lock();
+        this.pending = this.controller?.isOnline ? { seq: this.lastSeq, until: Date.now() + SEND_WAIT_MS } : null;
         this.controller?.send({ type: 'roll', keep });
     }
 
     scoreSelected() {
-        if (!this.myTurn() || !this.selected || !this.view.options[this.selected]) return;
+        if (!this.myTurn() || !this.selected || !this.view.options[this.selected] || this.locked()) return;
         this.controller?.send({ type: 'score', category: this.selected });
     }
 
@@ -319,9 +356,11 @@ export default class UI {
         if (command.type === 'score') this.selected = command.category;
         this.render();
         const kept = command.keep?.filter(Boolean).length ?? 0;
-        this.toast(command.type === 'score'
+        const text = command.type === 'score'
             ? `おすすめ：「${CATEGORY_NAMES[command.category]}」に書く`
-            : this.view.rolled ? `おすすめ：印の${kept}個を残して振る` : 'おすすめ：振る');
+            : this.view.rolled ? `おすすめ：印の${kept}個を残して振る` : 'おすすめ：振る';
+        const reason = hintReason(this.view.players[this.view.you].scores, this.view.dice, command);
+        this.toast(reason ? `${text}（${reason}）` : text, reason ? 3000 : undefined);
     }
 
     markHint() {
@@ -338,6 +377,7 @@ export default class UI {
         if (events.length > MAX_ANIMATED_EVENTS) return;
         events.forEach(event => {
             if (event.type === 'roll') {
+                if (event.seat === this.view.you) this.lock();
                 this.rollDice(event.keep);
             } else if (event.type === 'score') {
                 this.flashCell(event.seat, event.category);
@@ -347,6 +387,8 @@ export default class UI {
                 if (event.bonus > 0) this.banner(`${who}ヤッツィーボーナス +${event.bonus}`);
                 else if (event.category === 'yahtzee' && event.points === 50) this.banner(`${who}ヤッツィー！`);
                 else if (prevTotals && prevTotals.upperBonus === 0 && nowTotals.upperBonus > 0) this.banner(`${who}上段ボーナス +${UPPER_BONUS}`);
+                // ほかの人が何を書いたかは、いつも帯に出す
+                else if (who) this.banner(`${who}${CATEGORY_NAMES[event.category]} ${event.points}`);
             }
         });
     }
@@ -395,7 +437,10 @@ export default class UI {
 
     // 描いたあと：終わったら結果を出す
     afterRender() {
-        if (this.view.phase === 'end' && !$('#result').open) {
+        if (this.view.phase !== 'end') {
+            this.resultShown = false;
+        } else if (!this.resultShown) {
+            this.resultShown = true; // 窓は1回だけ出す（閉じて得点表を見ているときに、また開かない）
             this.recordLocalResult(this.view); // 勝敗は、結果の窓を待たずに記録する（窓が出る前に戻っても残る）
             this.resultTimer?.();
             this.resultTimer = Motion.afterIdle(() => {
@@ -501,6 +546,10 @@ export default class UI {
             html = `<button class="btn roll ${view.rolled ? 'secondary' : 'primary'}" data-act="roll" ${canRoll ? '' : 'disabled'}>
                     <span>${rollLabel}</span><span class="roll-pips" aria-label="残り${view.rollsLeft}回">${pips}</span></button>
                 <button class="btn score ${option ? 'primary' : 'secondary'}" data-act="score" ${option ? '' : 'disabled'}>${scoreLabel}</button>`;
+        } else if (view.phase === 'end') {
+            // 結果の窓を閉じて得点表を見ているとき用。最後に押す「記入」の側（右）は「結果」にして、二度押しで次の対局が始まらないようにする
+            html = `<button class="btn secondary" data-act="again">もう一度</button>
+                <button class="btn primary" data-act="result">結果</button>`;
         } else if (view.phase === 'play') {
             const name = escapeHtml(view.players[view.turn].name);
             html = `<span class="act-label">${name}の番<span class="thinking" aria-hidden="true"><i></i><i></i><i></i></span></span>`;
@@ -569,11 +618,11 @@ export default class UI {
         this.bannerTimer = setTimeout(() => el.classList.remove('show'), 1600);
     }
 
-    toast(message) {
+    toast(message, duration = 2000) {
         const el = $('#toast');
         el.textContent = message;
         el.classList.add('show');
         clearTimeout(this.toastTimer);
-        this.toastTimer = setTimeout(() => el.classList.remove('show'), 2000);
+        this.toastTimer = setTimeout(() => el.classList.remove('show'), duration);
     }
 }
