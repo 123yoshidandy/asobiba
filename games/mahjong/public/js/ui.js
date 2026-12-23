@@ -221,8 +221,6 @@ export default class UI {
     beginGame(controller) {
         this.boardView = false; // 終局の結果を閉じて、卓を見ている
         if (this.controller !== controller) this.stopGame();
-        // オンラインの再戦は同じコントローラーで始まるので、前の結果の窓をここで閉じる
-        document.querySelectorAll('dialog[open]').forEach(d => d.close());
         this.controller = controller;
         this.hint = null;
         this.selected = null;
