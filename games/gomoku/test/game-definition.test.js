@@ -7,9 +7,9 @@ const players = [{ id: 'a', name: 'A', isCPU: false }, { id: 'b', name: 'B', isC
 
 describe('オンラインの定義（game-definition）', () => {
     it('ロビーの設定：盤は15路か10路、持ち時間は決まった名前だけ', () => {
-        expect(definition.settings.defaults()).toEqual({ size: '15', clock: 'none', variant: 'standard', swap: 'off', field: 'plain', team: 'versus', first: 'random' });
-        expect(definition.settings.validate({ size: '10', clock: '3m+2s' }, {})).toEqual({ size: '10', clock: '3m+2s', variant: 'standard', swap: 'off', field: 'plain', team: 'versus', first: 'random' });
-        expect(definition.settings.validate({ size: '19', clock: 'x', variant: 'y' }, { size: '10', clock: '5m', variant: 'vanish', swap: 'on', field: 'plain', team: 'versus', first: 'random' })).toEqual({ size: '10', clock: '5m', variant: 'vanish', swap: 'on', field: 'plain', team: 'versus', first: 'random' });
+        expect(definition.settings.defaults()).toEqual({ size: '15', clock: 'none', variant: 'standard', swap: 'off', field: 'plain', team: 'versus', first: 'random', level: 'normal' });
+        expect(definition.settings.validate({ size: '10', clock: '3m+2s' }, {})).toEqual({ size: '10', clock: '3m+2s', variant: 'standard', swap: 'off', field: 'plain', team: 'versus', first: 'random', level: 'normal' });
+        expect(definition.settings.validate({ size: '19', clock: 'x', variant: 'y' }, { size: '10', clock: '5m', variant: 'vanish', swap: 'on', field: 'plain', team: 'versus', first: 'random' })).toEqual({ size: '10', clock: '5m', variant: 'vanish', swap: 'on', field: 'plain', team: 'versus', first: 'random', level: 'normal' });
         expect(definition.perfectInformation).toBe(true);
     });
 
@@ -83,5 +83,36 @@ describe('オンラインの定義（game-definition）', () => {
         expect(game.commands[0].command).toEqual({ type: 'move', sq: 5 });
         definition.actions.command(ctx(game.current, { type: 'hack' }));
         expect(rejected).toBe('今はその操作はできません');
+    });
+});
+
+describe('CPU の強さ', () => {
+    const create = (settings) => definition.create({ players: [{ name: 'A' }, { name: 'B', isCPU: true }], settings, firstSeat: 0, random: () => 0.5, now: 0 });
+
+    it('強さの設定がない部屋はふつう。ロビーで選んだ強さが CPU に届き、部屋を読み直しても残る', () => {
+        expect(definition.settings.defaults().level).toBe('normal');
+        expect(create({}).players.map(p => p.cpuLevel)).toEqual([null, 'normal']);
+        const chosen = definition.settings.validate({ level: 'strong' }, definition.settings.defaults());
+        // ほかの設定は変わらない
+        expect(chosen).toEqual({ ...definition.settings.defaults(), level: 'strong' });
+        const game = create(chosen);
+        expect(game.players.map(p => p.cpuLevel)).toEqual([null, 'strong']);
+        expect(definition.restore(JSON.parse(JSON.stringify(definition.persist(game)))).players[1].cpuLevel).toBe('strong');
+    });
+
+    it('抜けた席を引き継ぐ CPU にも、部屋の強さが効く（強さのない部屋はふつう）', () => {
+        for (const [settings, expected] of [[{ level: 'easy' }, 'easy'], [{}, 'normal']]) {
+            const game = create({});
+            definition.onPlayerGone({ game, settings, ignore: () => {} }, { seat: 0, reason: 'left' });
+            expect(game.players[0]).toMatchObject({ isCPU: true, cpuLevel: expected });
+        }
+    });
+
+    it('協力では、相手の CPU も引き継ぐ CPU も、ロビーで選んだ強さで打つ', () => {
+        const settings = definition.settings.validate({ team: 'coop', level: 'strong' }, definition.settings.defaults());
+        const game = definition.create({ players: [{ name: 'A' }, { name: 'B' }], settings, firstSeat: 0, random: () => 0.5, now: 0 });
+        expect(game.players.map(p => p.cpuLevel)).toEqual([null, null, 'strong']);
+        definition.onPlayerGone({ game, settings, ignore: () => {} }, { seat: 1, reason: 'left' });
+        expect(game.players[1]).toMatchObject({ isCPU: true, cpuLevel: 'strong' });
     });
 });

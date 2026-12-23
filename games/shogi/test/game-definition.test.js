@@ -87,3 +87,26 @@ describe('ビュー', () => {
         expect(game.pos.hands[0][1]).toBe(0);
     });
 });
+
+describe('CPU の強さ', () => {
+    const create = (settings) => definition.create({ players: [{ name: 'A' }, { name: 'B', isCPU: true }], settings, firstSeat: 0, random: () => 0.5, now: 0 });
+
+    it('強さの設定がない部屋はふつう。ロビーで選んだ強さが CPU に届き、部屋を読み直しても残る', () => {
+        expect(definition.settings.defaults().level).toBe('normal');
+        expect(create({}).players.map(p => p.cpuLevel)).toEqual([null, 'normal']);
+        const chosen = definition.settings.validate({ level: 'strong' }, definition.settings.defaults());
+        // ほかの設定は変わらない
+        expect(chosen).toEqual({ ...definition.settings.defaults(), level: 'strong' });
+        const game = create(chosen);
+        expect(game.players.map(p => p.cpuLevel)).toEqual([null, 'strong']);
+        expect(definition.restore(JSON.parse(JSON.stringify(definition.persist(game)))).players[1].cpuLevel).toBe('strong');
+    });
+
+    it('抜けた席を引き継ぐ CPU にも、部屋の強さが効く（強さのない部屋はふつう）', () => {
+        for (const [settings, expected] of [[{ level: 'easy' }, 'easy'], [{}, 'normal']]) {
+            const game = create({});
+            definition.onPlayerGone({ game, settings, ignore: () => {} }, { seat: 0, reason: 'left' });
+            expect(game.players[0]).toMatchObject({ isCPU: true, cpuLevel: expected });
+        }
+    });
+});

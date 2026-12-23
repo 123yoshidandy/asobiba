@@ -22,6 +22,7 @@ import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-st
 import { getServerUrl } from './online-config.js';
 import * as Motion from './motion/motion.js';
 import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
+import { cpuLevelSetting } from './cpu-levels.js';
 
 const GAME = 'chess';
 const SETTINGS_KEY = 'chess.settings';
@@ -150,7 +151,8 @@ export default class UI {
                 { key: 'clock', label: '持ち時間', options: CLOCK_OPTIONS },
                 { key: 'variant', label: '遊び方', options: Object.entries(VARIANTS).map(([value, v]) => ({ value, label: v.label })) },
                 { key: 'handicap', label: '駒落ち', options: HANDICAP_IDS.map(value => ({ value, label: handicapLabel(value) })) },
-                { key: 'giver', label: '駒を落とす側', options: [{ value: 'host', label: 'ホスト（白）' }, { value: 'guest', label: '相手（黒）' }] }
+                { key: 'giver', label: '駒を落とす側', options: [{ value: 'host', label: 'ホスト（白）' }, { value: 'guest', label: '相手（黒）' }] },
+                cpuLevelSetting()
             ],
             onStart: (controller) => this.begin(controller),
             onUpdate: () => this.render(),
@@ -489,7 +491,7 @@ export default class UI {
             <p>タイトル画面（オンラインはロビー）で選べます。<strong>切れ負け</strong>（3分・5分・10分）は、持ち時間を使い切ると負けです。<strong>3分+2秒</strong>・<strong>5分+5秒</strong>は、1手指すたびに2秒・5秒が足されます（フィッシャー方式）。</p>
             <p>時計は、手番の人（引き分けの提案中は答える人）の分が減ります。残り10秒で時計が赤くなり、音で知らせます。時間切れでも、相手の駒がキングだけ（かキングと小駒1つ）でメイトできないときは引き分けです。CPU 戦では、アプリを閉じている間は時計が止まります（オンラインでは止まりません）。</p>
             <h3 data-tab="操作">CPU の強さ</h3>
-            <p>やさしい・ふつう・つよい・とてもつよい の4つ。強いほど先の手まで読みます。引き分けの提案は、CPU が形勢を読んで受けるか決めます。</p>`;
+            <p>やさしい・ふつう・つよい の3つ。強いほど先の手まで読みます。引き分けの提案は、CPU が形勢を読んで受けるか決めます。</p>`;
     }
 
     // ---- ゲーム画面 ----
