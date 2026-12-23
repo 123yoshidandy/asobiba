@@ -33,18 +33,18 @@ const ROUNDS = 5;             // 切り直して開き直す回数の上限
 const RESULT_MS = 20000;   // 終局してから結果の窓が出るまで待つ上限
 const NEXT_CLICKS = 6;        // 区切りの画面で「次へ」を押す回数の上限
 const RESULT_GUARD_MS = 450;
-const LEVELS = ['easy', 'normal']; // やさしいで終局しないゲームは、ふつうで打たせ直す
+export const LEVELS = ['easy', 'normal']; // やさしいで終局しないゲームは、ふつうで打たせ直す
 
-const RESUME = ['#resume', '#resume-button', '#resume-game', '#resume-play', '#resume-cpu'];
+export const RESUME = ['#resume', '#resume-button', '#resume-game', '#resume-play', '#resume-cpu'];
 // 対局が終わったときにだけ出るもの（ゲームによって、結果の窓の id が違うので「もう一度」のボタンでも見る）
-const FINAL = ['#result[open]', '#result-dialog[open]', '#overlay-result', '#again', '[data-act="again"]'];
-const RESULT = [...FINAL, 'dialog[open][id*="result"]', '#result', '#result-dialog', '#result-overlay', '#overlay', '#again-board', '#result-open', '#result-button'];
+export const FINAL = ['#result[open]', '#result-dialog[open]', '#overlay-result', '#again', '[data-act="again"]'];
+export const RESULT = [...FINAL, 'dialog[open][id*="result"]', '#result', '#result-dialog', '#result-overlay', '#overlay', '#again-board', '#result-open', '#result-button'];
 // 局の区切りなど、押すと先へ進むボタンの文言
-const NEXT_TEXT = '次へ|つぎへ|次の.+へ|結果|^断る$';   // 断る：CPU から交換を持ちかけられて止まるゲーム
+export const NEXT_TEXT = '次へ|つぎへ|次の.+へ|結果|^断る$';   // 断る：CPU から交換を持ちかけられて止まるゲーム
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-function simulate(game, saved, level, task = 'end-check') {
+export function simulate(game, saved, level, task = 'end-check') {
     return new Promise((done) => {
         const worker = new Worker(new URL('./end-check-sim.mjs', import.meta.url), {
             workerData: { task, dir: join(publicDirOf(gamesDir, game), 'js'), saved, level },
@@ -63,7 +63,7 @@ function simulate(game, saved, level, task = 'end-check') {
 }
 
 // 終局まで打たせて、画面で開く保存を作る
-async function prepare(game, saved, { spectate = false, ...options } = {}) {
+export async function prepare(game, saved, { spectate = false, ...options } = {}) {
     let reason = '';
     for (const level of LEVELS) {
         const { commands, error } = await simulate(game, saved, level);
@@ -88,7 +88,7 @@ async function prepare(game, saved, { spectate = false, ...options } = {}) {
 // ---- ページの中で動かす式
 
 // endButton：結果の窓の id がそろっていないゲームのために、「もう一度」のボタンが見えることでも分かるようにする
-const visibleExpr = (selectors, { endButton = true } = {}) => `(() => [
+export const visibleExpr = (selectors, { endButton = true } = {}) => `(() => [
     ...${JSON.stringify(selectors)}.flatMap((s) => [...document.querySelectorAll(s)]),
     ...(${endButton} ? [...document.querySelectorAll('button')].filter((b) => b.textContent.trim().endsWith('もう一度')) : [])
 ].some((el) => {
@@ -102,7 +102,7 @@ const visibleExpr = (selectors, { endButton = true } = {}) => `(() => [
 }))()`;
 
 // 見えている最初の要素を押す。selectors になければ、文言で探す
-const clickExpr = (selectors, text) => `(() => {
+export const clickExpr = (selectors, text) => `(() => {
     const shown = (el) => el.getClientRects().length > 0 && !el.disabled && getComputedStyle(el).visibility !== 'hidden';
     const found = ${JSON.stringify(selectors)}.flatMap((s) => [...document.querySelectorAll(s)]).find(shown)
         ?? [...document.querySelectorAll('dialog[open] button, button')].find((b) => shown(b) && new RegExp(${JSON.stringify(text)}).test(b.textContent.trim()));
@@ -110,7 +110,7 @@ const clickExpr = (selectors, text) => `(() => {
     return Boolean(found);
 })()`;
 
-const STORAGE_EXPR = '(() => Object.keys(localStorage).map((key) => [key, localStorage.getItem(key)]))()';
+export const STORAGE_EXPR = '(() => Object.keys(localStorage).map((key) => [key, localStorage.getItem(key)]))()';
 
 // 残り leave 手のところまで進める（debugFill があるゲームは、そちらを使う）
 const hookExpr = (leave) => `(() => { const app = window.__app; (app.debugFill ?? app.debugSolve).call(app, ${leave}); return true; })()`;
