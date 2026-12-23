@@ -327,3 +327,7 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 
 /* 要望・不具合のリンクも、隣のボタンと同じ色にする（指定がないと、リンクの既定の青になる） */
 .feedback-link { color: inherit; }
+
+/* 終局のあと：操作の欄に「結果」と「もう一度」（欄の高さは変えない） */
+/* 操作の2段ぶんの高さのまま、1段で出す */
+#end-bar { grid-template-columns: repeat(2, 1fr); align-content: start; min-height: 84px; }

@@ -190,6 +190,7 @@ export default class UI {
                 this.showTitle();
             }
         });
+        $('#result-look').addEventListener('click', () => $('#result').close());
         $('#again').addEventListener('click', () => {
             if (this.controller?.isOnline) {
                 $('#result').close();
@@ -246,6 +247,8 @@ export default class UI {
             const button = event.target.closest('button[data-act]');
             if (!button || button.disabled) return;
             const act = button.dataset.act;
+            if (act === 'result') return this.openResult();
+            if (act === 'again') return $('#again').click(); // 結果の窓の「もう一度」と同じ
             if (act === 'rotate') {
                 this.rotated = !this.rotated;
                 music.play('select');
@@ -611,7 +614,10 @@ export default class UI {
         const cancel = '<button class="btn small ghost" data-act="cancel" aria-label="やめる">×</button>';
         const discard = '<button class="btn small secondary" data-act="discard">捨てる</button>';
         let html;
-        if (!this.myTurn()) {
+        // 終局のあと：結果を閉じたあとも開き直せるように、「結果」と「もう一度」を出す
+        if (view.phase === 'end') {
+            html = `<button class="btn small secondary" data-act="result">結果</button>${this.controller?.lobby?.spectator ? '' : '<button class="btn small primary" data-act="again">もう一度</button>'}`;
+        } else if (!this.myTurn()) {
             const last = view.logs.at(-1)?.text ?? '';
             html = `<span class="act-log">${escapeHtml(last)}</span>`;
         } else if (this.picked === null) {
@@ -654,6 +660,12 @@ export default class UI {
             <td><span class="role-cell role-${event.roles[p.id]}">${icon(event.roles[p.id])}${ROLE_NAMES[event.roles[p.id]]}</span></td>
             <td class="plus">${event.payouts[p.id] ? `+${event.payouts[p.id]}` : ''}</td>
             <td class="total">${event.totals[p.id]}</td></tr>`).join('');
+    }
+
+    // 閉じた結果の窓を開き直す（続きから開いた終局でも中身を作る）
+    openResult() {
+        const event = this.view.events.filter(e => e.type === 'roundEnd').at(-1);
+        if (event) this.showRoundResult(event, true);
     }
 
     showRoundResult(event, gameOver) {

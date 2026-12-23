@@ -125,12 +125,22 @@ export default class UI {
         $('actions').addEventListener('click', event => {
             const button = event.target.closest('button[data-act]');
             if (button?.dataset.act === 'hint') return this.showHint();
+            if (button?.dataset.act === 'result') {
+                this.boardView = false;
+                return this.render();
+            }
+            // 結果の窓の「もう一度」と同じ
+            if (button?.dataset.act === 'again') return void (this.controller?.isOnline ? this.online.rematch() : this.startGame(null));
             if (button) this.onAction(button.dataset.act, button.dataset.arg);
         });
         $('result-buttons').addEventListener('click', event => {
             const button = event.target.closest('button[data-act]');
             if (!button) return;
             if (button.dataset.act === 'next') this.send({ type: 'next' });
+            if (button.dataset.act === 'look') {
+                this.boardView = true;
+                this.render();
+            }
             if (button.dataset.act === 'again') {
                 if (this.controller?.isOnline) this.online.rematch(); // ロビーを出し、ホストの「もう一度」で再戦する
                 else this.startGame(null);
@@ -209,6 +219,7 @@ export default class UI {
 
     // ローカル対戦とオンライン対戦で同じ：前の対戦の表示を消して、コントローラーのビューを描く
     beginGame(controller) {
+        this.boardView = false; // 終局の結果を閉じて、卓を見ている
         if (this.controller !== controller) this.stopGame();
         this.controller = controller;
         this.hint = null;
@@ -519,6 +530,11 @@ export default class UI {
     renderActions(view) {
         const o = view.options;
         const el = $('actions');
+        // 終局のあと：結果を閉じたあとも開き直せるように、「結果」と「もう一度」を出す
+        if (view.phase === 'end') {
+            el.innerHTML = `<button class="act skip" data-act="result">結果</button>${this.controller?.lobby?.spectator ? '' : '<button class="act" data-act="again">もう一度</button>'}`;
+            return;
+        }
         if (!o || o.type === 'next') {
             el.innerHTML = '';
             return;
@@ -593,10 +609,11 @@ export default class UI {
 
     renderResult(view) {
         const overlay = $('overlay-result');
+        if (view.phase !== 'end') this.boardView = false;
         if (view.phase === 'end') {
-            overlay.hidden = false;
+            overlay.hidden = Boolean(this.boardView); // 盤を見ている間は隠す
             $('result-body').innerHTML = this.finalHtml(view);
-            $('result-buttons').innerHTML = '<button class="btn primary" data-act="again">もう一度</button><button class="btn secondary" data-act="home">ホーム</button>';
+            $('result-buttons').innerHTML = '<button class="btn primary" data-act="again">もう一度</button><button class="btn secondary" data-act="look">盤を見る</button><button class="btn secondary" data-act="home">ホーム</button>';
             return;
         }
         // オンラインは、「次へ」を押したあとも、全員が押すまで結果を出しておく

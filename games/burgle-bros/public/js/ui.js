@@ -244,6 +244,8 @@ export default class UI {
             const row = event.target.closest('[data-seat]');
             if (tool && row) this.tapTool(Number(row.dataset.seat), tool.dataset.tool);
         });
+        $('end-result').addEventListener('click', () => this.openResult());
+        $('end-again').addEventListener('click', () => (this.controller?.isOnline ? this.online.rematch() : this.start())); // 結果のシートの「もう一度」と同じ
         $('actions').addEventListener('click', event => {
             const button = event.target.closest('[data-act]');
             if (button && !button.disabled) this.doAct(button.dataset.act);
@@ -454,6 +456,10 @@ export default class UI {
         const local = !this.controller.isOnline;
         $('hint').hidden = !local || !!v.result; // ヒントはローカル対戦だけ
         $('hint').disabled = !v.actors.some(seat => this.can(seat));
+        // 終局のあと：結果を閉じたあとも開き直せるように、「結果」と「もう一度」を出す
+        $('actions').hidden = !!v.result;
+        $('end-bar').hidden = !v.result;
+        $('end-again').hidden = Boolean(this.controller?.lobby?.spectator);
     }
 
     // ---- 盤を押す ----
@@ -692,7 +698,8 @@ export default class UI {
             items: [
                 // オンラインは、ロビーを出し、ホストの「もう一度」で再戦する
                 { label: 'もう一度', primary: true, run: () => (this.controller?.isOnline ? this.online.rematch() : this.start()) },
-                { label: 'ホーム', center: true, id: 'result-home', run: () => (this.controller?.isOnline ? this.online.leave() : this.showTitle()) }
+                { label: 'ホーム', center: true, id: 'result-home', run: () => (this.controller?.isOnline ? this.online.leave() : this.showTitle()) },
+                { label: '盤面を見る', center: true, run: () => {} }
             ]
         });
     }
