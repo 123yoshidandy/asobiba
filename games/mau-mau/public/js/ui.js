@@ -8,7 +8,7 @@
 
 import {
     MIN_PLAYERS, MAX_PLAYERS, ROUND_CHOICES, DECK_CHOICES, HAND_CHOICES, SKIP_CHOICES, SUITS, SUIT_NAMES,
-    normalizeRounds, normalizeDeckSize, normalizeHandSize, normalizeSkipRank, isWild, isDraw, isSkip
+    normalizeRounds, normalizeDeckSize, normalizeHandSize, normalizeSkipRank, isWild, isDraw, isSkip, rankOf
 } from './game.js';
 import { LEVELS, normalizeLevel, suggest } from './cpu-player.js';
 import { music } from './music.js';
@@ -28,6 +28,7 @@ const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
 // 再生の間（ミリ秒）
 const STEP_MS = { deal: 900, play: 560, draw: 560, pass: 420, skip: 700, rest: 700, catch: 900, reshuffle: 800, roundEnd: 4200, end: 300 };
 const AUTO_MS = 650;   // 出せる札がなく、引くだけのとき、自動で引くまでの間
+const AUTO_PENALTY_MS = 1800;  // 7の罰は、知らせを読めるように長くする
 
 const $ = (selector) => document.querySelector(selector);
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
@@ -329,7 +330,7 @@ export default class UI {
         if (!this.legal().includes(card)) {
             if (this.view.hand.includes(card)) {
                 music.play('error');
-                this.toast('その札は出せません');
+                this.toast(this.playableText());
             }
             return;
         }
@@ -338,6 +339,14 @@ export default class UI {
         this.sel = this.sel === card && isWild(card) ? null : card;
         this.renderHand();
         this.renderActions();
+    }
+
+    // 今、何なら出せるか
+    playableText() {
+        const { pending, suit, top } = this.view;
+        if (pending > 0) return '7が重なっています。7を出すか、山札から引きます';
+        const rank = rankOf(top) === 'T' ? '10' : rankOf(top);
+        return `出せるのは、${[SUIT_NAMES[suit], ...(rank === 'J' ? [] : [rank]), 'J'].join('・')}です`;
     }
 
     playSelected(suit) {
@@ -447,6 +456,7 @@ export default class UI {
         this.playSound(event);
         switch (event.type) {
         case 'deal':
+            $('#banner').hidden = true; // 前の局の結果の帯
             this.display = this.withState(event);
             this.sel = null;
             this.render();
@@ -520,7 +530,7 @@ export default class UI {
     stepDraw(event) {
         const you = this.view.you;
         const { seat, cards } = event;
-        if (event.penalty && seat !== you) this.toast(`${this.display.players[seat].name}は7の罰で${cards.length}枚引きました`);
+        if (event.penalty) this.toast(`${seat === you ? 'あなた' : this.display.players[seat].name}は7の罰で${cards.length}枚引きました`);
         return this.flyCards(event, seat, cards);
     }
 
@@ -657,7 +667,7 @@ export default class UI {
                 this.autoTimer = null;
                 if (!this.controller || this.view.logCount !== key || !this.canAct()) return;
                 this.draw();
-            }, AUTO_MS);
+            }, view.pending > 0 ? AUTO_PENALTY_MS : AUTO_MS);
         }
         if (view.phase === 'end' && this.idle() && !$('#result').open) this.showResult();
     }
@@ -839,13 +849,15 @@ export default class UI {
         // 合計の少ない順（同点は同じ順位）
         const order = players.map(p => p.id).sort((a, b) => view.totals[a] - view.totals[b] || a - b);
         let place = 0;
+        // 1局戦は局の帯を出さないので、残った札を結果に出す
+        const reveal = view.rounds > 1 ? null : view.events.findLast(e => e.type === 'roundEnd')?.reveal;
         $('#result-list').innerHTML = order.map((seat, i) => {
             if (i === 0 || view.totals[seat] !== view.totals[order[i - 1]]) place = i + 1;
             const rounds = view.history.map(h => h.points[seat]).join(' / ');
             return `<li class="${view.winners.includes(seat) ? 'winner' : ''} ${seat === you ? 'mine' : ''}">
                 <span class="r-place">${place}位</span>
                 <span class="r-name">${seat === you ? 'あなた' : escapeHtml(players[seat].name)}</span>
-                <span class="r-score"><b>${view.totals[seat]}</b>点${view.rounds > 1 ? `<small>${rounds}</small>` : ''}</span></li>`;
+                <span class="r-score"><b>${view.totals[seat]}</b>点${view.rounds > 1 ? `<small>${rounds}</small>` : ''}</span>${reveal?.[seat]?.length ? `<span class="r-cards">${reveal[seat].map(card => cardHtml(card, { cls: 'tiny' })).join('')}</span>` : ''}</li>`;
         }).join('');
         $('#result').showModal();
     }

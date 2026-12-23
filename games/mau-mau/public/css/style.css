@@ -316,6 +316,8 @@ dialog h2:focus-visible { outline: none; }
 .result-list li { display: flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 10px; background: var(--panel); }
 .result-list li.mine .r-name { color: var(--accent); }
 .result-list li.winner { box-shadow: inset 0 0 0 2px var(--gold); }
+.result-list li:has(.r-cards) { flex-wrap: wrap; row-gap: 4px; }
+.r-cards { flex: 1 0 100%; display: flex; flex-wrap: wrap; gap: 2px; }
 .r-place { min-width: 40px; font-weight: 800; color: var(--gold); }
 .r-name { font-weight: 800; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .r-score { margin-left: auto; display: flex; flex-direction: column; align-items: flex-end; white-space: nowrap; font-weight: 800; }

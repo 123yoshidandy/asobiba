@@ -555,3 +555,38 @@ describe('記録からの再現', () => {
         }
     });
 });
+
+describe('指摘で山札が尽きる', () => {
+    it('手番の人に打てる手がなければ、次へ進む', () => {
+        const game = makeGame(1, 2, 1);
+        setup(game, { hands: [['8S'], ['9H']], top: 'KC', drawPile: ['8D', '9D'], turn: 1 });
+        game.mauMissed = 0;
+        expect(catchMau(game)).toBe(true);
+        expect(game.drawable()).toBe(false);
+        expect(game.isOver() || game.playable(game.turn).length > 0).toBe(true);
+    });
+
+    it('手があれば、手番は変わらない', () => {
+        const game = makeGame(1, 2, 1);
+        setup(game, { hands: [['8S'], ['9C']], top: 'KC', drawPile: ['8D', '9D'], turn: 1 });
+        game.mauMissed = 0;
+        expect(catchMau(game)).toBe(true);
+        expect(game.turn).toBe(1);
+    });
+
+    it('seed 29・4人・32枚・7枚配りの対局が、止まらずに進む', () => {
+        const game = new Game(players(4), { seed: 29, deckSize: 32, handSize: 7, rounds: 1 });
+        let r = 29;
+        for (let i = 0; i < 2000 && !game.isOver(); i++) {
+            const seat = game.turn;
+            const cards = game.playable(seat);
+            r = (r * 1103515245 + 12345) % 2147483648;
+            let command;
+            if (game.catchable(seat)) command = { type: 'catch' };
+            else if (cards.length) command = { type: 'play', card: cards[(r >> 16) % cards.length], suit: ['S', 'H', 'C', 'D'][(r >> 20) % 4], mau: false };
+            else if (game.drew) command = { type: 'pass' };
+            else command = { type: 'draw' };
+            expect(game.applyCommand(seat, command), game.lastError).toBe(true);
+        }
+    });
+});
