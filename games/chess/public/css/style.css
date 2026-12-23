@@ -184,8 +184,11 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .cell.light .coord { color: var(--dark); }
 .cell.dark .coord { color: var(--light); }
 
+/* 棋譜の欄。終局のあとは両端に ‹ ›（欄より高いので、上下の余白にはみ出させる） */
+.moves-row { flex: none; height: 30px; display: flex; align-items: center; gap: 4px; }
+.moves-row .rv-btn { margin: -7px 0; }
 .moves {
-    flex: none; height: 30px; display: flex; align-items: center; gap: 5px; padding: 0 10px;
+    flex: 1; min-width: 0; height: 30px; display: flex; align-items: center; gap: 5px; padding: 0 10px;
     overflow-x: auto; overflow-y: hidden; white-space: nowrap; scrollbar-width: none;
     border-radius: 8px; background: rgba(0, 0, 0, .25); touch-action: pan-x; overscroll-behavior: contain;
     font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums;

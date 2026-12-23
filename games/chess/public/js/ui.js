@@ -10,7 +10,9 @@
 
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
 import { normalizeLevel, decide, suggest } from './cpu-player.js';
-import { REASONS, CLOCK_PRESETS, VARIANTS } from './game.js';
+import Game, { REASONS, CLOCK_PRESETS, VARIANTS } from './game.js';
+import { createGameView } from './game-view.js';
+import { createReview, replayViews, paintReviewButtons, reviewStepOf } from './review-kit.js';
 import { CHESS960_COUNT, HANDICAPS, chess960Rank } from './rules.js';
 import { createSeed } from './random.js';
 import { paintClocks } from './clock-ui.js';
@@ -122,6 +124,7 @@ export default class UI {
         this.controller = null;
         this.view = null;
         this.lastSeq = 0;
+        this.review = createReview({ fields: ['board', 'lastMove', 'check', 'captured', 'ply'] });
         this.selected = null;     // 選んでいる駒の升（'e2'）
         this.flipped = false;     // 黒を下にして描く
         this.anim = null;         // 動いた駒の演出
@@ -205,6 +208,7 @@ export default class UI {
         if (this.controller !== controller) this.stopGame();
         this.controller = controller;
         this.view = null;
+        this.review.reset();
         this.anim = null;
         this.selected = null;
         this.resultShown = false;
@@ -239,6 +243,7 @@ export default class UI {
     }
 
     stopGame() {
+        this.review.reset();
         this.recordFinished();
         this.controller?.stop();
         this.controller = null;
@@ -294,6 +299,10 @@ export default class UI {
         $('#result-open').addEventListener('click', () => this.showResult());
         $('#home').addEventListener('click', () => (this.controller?.isOnline ? this.online.confirmLeave() : this.showTitle())); // オンラインは確かめてから部屋を出る
         $('#undo').addEventListener('click', () => this.undo());
+        $('#screen-game').addEventListener('click', (event) => {
+            const delta = reviewStepOf(event);
+            if (delta) this.stepReview(delta);
+        });
         $('#flip').addEventListener('click', () => {
             this.flipped = !this.flipped;
             this.render();
@@ -499,11 +508,28 @@ export default class UI {
             <p>最初の手の正解は1つだけです。黒は、詰むまでがいちばん長くなる手で応じます。詰まなくなる手を指したら「1手戻す」でやり直せます。「ヒント」は次に動かす駒を光らせ、「答え」は詰みまで指して見せます（答えを見た回は、解けた印が付きません）。</p>
             <h3 data-tab="操作">操作</h3>
             <p>自分の駒を押すと動ける升が光ります。光る升を押すと動かします。上のボタンは左から、ホーム・盤の向きを変える・待った（CPU 戦では自分の手と CPU の手をまとめて戻す）・引き分けの提案・投了・遊び方です。電球のボタンを押すと、おすすめの手の駒を選び、動かす先の升を光らせます。</p>
+            <p>終局のあとは、棋譜の欄の両端の ‹ › で、手順を1手ずつ見返せます（オンラインで途中からつないだときは、つないだ所から）。</p>
             <h3 data-tab="操作">持ち時間</h3>
             <p>タイトル画面（オンラインはロビー）で選べます。<strong>切れ負け</strong>（3分・5分・10分）は、持ち時間を使い切ると負けです。<strong>3分+2秒</strong>・<strong>5分+5秒</strong>は、1手指すたびに2秒・5秒が足されます（フィッシャー方式）。</p>
             <p>時計は、手番の人（引き分けの提案中は答える人）の分が減ります。残り10秒で時計が赤くなり、音で知らせます。時間切れでも、相手の駒がキングだけ（かキングと小駒1つ）でメイトできないときは引き分けです。CPU 戦では、アプリを閉じている間は時計が止まります（オンラインでは止まりません）。</p>
             <h3 data-tab="操作">CPU の強さ</h3>
             <p>やさしい・ふつう・つよい の3つ。強いほど先の手まで読みます。引き分けの提案は、CPU が形勢を読んで受けるか決めます。</p>`;
+    }
+
+    // ---- 終局のあとの見返し ----
+
+    // delta 手進む（負なら戻る）。盤などの表示だけを変え、音や演出は出し直さない
+    stepReview(delta) {
+        const controller = this.controller;
+        if (!controller || !this.view?.over) return;
+        this.review.step(delta, controller.isOnline ? null : () => replayViews(Game, controller.game.persist(), game => createGameView(game, null)));
+        // 見返し始めたら、結果の窓はあとから出さない
+        this.resultTimer?.();
+        this.resultTimer = null;
+        this.resultShown = true;
+        this.hint = null;
+        this.recordFinished();   // 結果の窓を出さないので、ここで記録する
+        this.render();
     }
 
     // ---- ゲーム画面 ----
@@ -521,9 +547,13 @@ export default class UI {
         $('#undo').hidden = Boolean(this.controller.isOnline);
         if (!view.moving || (this.selected && !view.moves.some(m => m.from === this.selected))) this.selected = null;
         this.playEvents(view, prev);
-        this.renderSides(view);
-        this.renderBoard(view);
-        this.renderMoves(view);
+        this.review.record(view);
+        const shown = this.review.apply(view);   // 見返しの間は、過去の局面
+        const review = this.review.status(view, !this.controller.isOnline);
+        this.renderSides(shown);
+        this.renderBoard(shown);
+        this.renderMoves(view, review);
+        paintReviewButtons($('#screen-game'), review);
         $('#undo').disabled = !view.canUndo;
         $('#offer-draw').disabled = view.over || view.thinking || !view.canOfferDraw;
         $('#resign').disabled = view.over;
@@ -653,7 +683,7 @@ export default class UI {
         this.anim = null;
     }
 
-    renderMoves(view) {
+    renderMoves(view, review) {
         const el = $('#moves');
         if (!view.sans.length) {
             el.innerHTML = view.variant === 'chess960' ? `<span class="moves-empty">チェス960・No.${view.startPos}（${chess960Rank(view.startPos)}）</span>` : '<span class="moves-empty">棋譜</span>';
@@ -665,10 +695,16 @@ export default class UI {
         view.sans.forEach((san, i) => {
             const ply = i + (blackFirst ? 1 : 0);
             if (ply % 2 === 0 || i === 0) parts.push(`<span class="no">${Math.floor(ply / 2) + 1}.${ply % 2 ? '..' : ''}</span>`);
-            parts.push(`<span class="san ${i === view.sans.length - 1 ? 'now' : ''}">${escapeHtml(san)}</span>`);
+            parts.push(`<span class="san ${i === (review?.reviewing ? review.ply : view.sans.length) - 1 ? 'now' : ''}">${escapeHtml(san)}</span>`);
         });
         el.innerHTML = parts.join('');
-        el.scrollLeft = el.scrollWidth;
+        if (!review?.reviewing) {
+            el.scrollLeft = el.scrollWidth;
+            return;
+        }
+        // 見返している手を、欄の真ん中に出す
+        const now = el.querySelector('.now');
+        el.scrollLeft = now ? el.scrollLeft + now.getBoundingClientRect().left - el.getBoundingClientRect().left - el.clientWidth / 2 : 0;
     }
 
     // ---- 出来事の演出 ----

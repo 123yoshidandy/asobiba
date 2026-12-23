@@ -108,7 +108,11 @@
                 <div id="board" class="board" aria-label="盤"></div>
                 <div id="side-bottom" class="side-wrap"></div>
             </div>
-            <div id="moves" class="moves" aria-label="棋譜"></div>
+            <div class="moves-row">
+                <button type="button" class="rv-btn" data-review="-1" aria-label="前の手を見る" hidden>‹</button>
+                <div id="moves" class="moves" aria-label="棋譜"></div>
+                <button type="button" class="rv-btn" data-review="1" aria-label="次の手を見る" hidden>›</button>
+            </div>
         </section>
 
         <!-- 詰めチェス：問題の一覧 -->
