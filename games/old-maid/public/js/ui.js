@@ -7,7 +7,7 @@
  * ほかの人の席は、自分の次の席から順に、上に左から並べる（一番右の人から、自分が引く）
  */
 
-import { MIN_PLAYERS, MAX_PLAYERS, MODES, normalizeMode, isJoker } from './game.js';
+import { MIN_PLAYERS, MAX_PLAYERS, MODES, JOKER_CHOICES, normalizeMode, normalizeJokers, isJoker } from './game.js';
 import { LEVELS, normalizeLevel, suggest } from './cpu-player.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
@@ -32,9 +32,9 @@ const clampCount = (value) => Math.min(MAX_PLAYERS, Math.max(MIN_PLAYERS, Math.r
 function loadSettings() {
     try {
         const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
-        return { level: normalizeLevel(saved.level), count: clampCount(saved.count ?? 4), mode: normalizeMode(saved.mode) };
+        return { level: normalizeLevel(saved.level), count: clampCount(saved.count ?? 4), mode: normalizeMode(saved.mode), jokers: normalizeJokers(saved.jokers) };
     } catch {
-        return { level: 'normal', count: 4, mode: 'baba' };
+        return { level: 'normal', count: 4, mode: 'baba', jokers: 1 };
     }
 }
 
@@ -68,6 +68,7 @@ export default class UI {
             maxPlayers: MAX_PLAYERS,
             settings: [
                 { key: 'mode', label: 'ルール', options: Object.entries(MODES).map(([value, label]) => ({ value, label })) },
+                { key: 'jokers', label: 'ババの枚数（ババ抜き）', options: JOKER_CHOICES.map(n => ({ value: String(n), label: `${n}枚` })) },
                 { key: 'cpuLevel', label: 'CPU の強さ', options: Object.entries(LEVELS).map(([value, label]) => ({ value, label })) }
             ],
             onStart: (controller) => this.beginGame(controller),
@@ -161,7 +162,7 @@ export default class UI {
     newGame() {
         const cpus = CPU_NAMES.slice(0, this.settings.count - 1).map(name => ({ name, isCPU: true }));
         const players = [{ name: currentUser() || 'あなた', isCPU: false }, ...cpus];
-        this.startGame({ players, options: { mode: this.settings.mode }, level: this.settings.level });
+        this.startGame({ players, options: { mode: this.settings.mode, jokers: this.settings.jokers }, level: this.settings.level });
     }
 
     stopGame() {
@@ -186,6 +187,7 @@ export default class UI {
         choose('#level', 'level', normalizeLevel);
         choose('#count', 'count', clampCount);
         choose('#mode', 'mode', normalizeMode);
+        choose('#jokers', 'jokers', normalizeJokers);
         $('#start').addEventListener('click', () => this.newGame());
         $('#online-button').addEventListener('click', () => this.online.open());
         $('#resume').addEventListener('click', () => {
@@ -248,6 +250,8 @@ export default class UI {
         const counts = Array.from({ length: MAX_PLAYERS - MIN_PLAYERS + 1 }, (_, i) => [MIN_PLAYERS + i, `${MIN_PLAYERS + i}人`]);
         segment('#count', counts, this.settings.count);
         segment('#mode', Object.entries(MODES), this.settings.mode);
+        segment('#jokers', JOKER_CHOICES.map(n => [n, `${n}枚`]), this.settings.jokers);
+        $('#jokers-row').hidden = this.settings.mode !== 'baba';
         segment('#level', Object.entries(LEVELS), this.settings.level);
     }
 
@@ -488,7 +492,7 @@ export default class UI {
             return music.play(event.pair ? 'capture' : isJoker(event.card) ? 'pay' : 'draw');
         case 'end':
             if (you === null) return music.play('notify');
-            return music.play(event.loser === you ? 'lose' : 'win');
+            return music.play(event.losers.includes(you) ? 'lose' : 'win');
         }
     }
 
@@ -576,7 +580,7 @@ export default class UI {
 
     render() {
         if (!this.display) return;
-        $('#mode-info').textContent = MODES[this.display.mode];
+        $('#mode-info').textContent = this.display.jokers === 2 ? 'ババ2枚' : MODES[this.display.mode];
         this.renderSeats();
         this.renderStage();
         this.renderMe();
@@ -588,7 +592,7 @@ export default class UI {
     infoHtml(p) {
         const d = this.display;
         const role = p.place !== null ? `<span class="place">${p.place}位</span>`
-            : d.phase === 'end' && d.loser === p.id ? `<span class="place">${d.mode === 'jiji' ? 'ジジ' : 'ババ'}</span>`
+            : d.phase === 'end' && d.losers.includes(p.id) ? `<span class="place">${d.mode === 'jiji' ? 'ジジ' : 'ババ'}</span>`
                 : d.target === p.id ? '<span class="role">引かれる</span>' : '';
         return `<span class="mini-back" aria-hidden="true"></span><span class="count"><b>${p.count}</b>枚</span>${role}`;
     }
@@ -617,7 +621,7 @@ export default class UI {
         const fan = $('#target-hand');
         const mode = d.mode === 'jiji' ? 'ジジ' : 'ババ';
         if (d.phase === 'end') {
-            $('#stage-title').innerHTML = d.loser === null ? '終わり' : `${name(d.loser)}に${mode}が残りました`;
+            $('#stage-title').innerHTML = d.loser === null ? '終わり' : `${d.losers.map(name).join('と')}に${mode}が残りました`;
             fan.className = 'fan target-hand';
             fan.innerHTML = '';
         } else if (d.turn === null) {
@@ -718,12 +722,12 @@ export default class UI {
         const jiji = view.mode === 'jiji';
         const word = jiji ? 'ジジ' : 'ババ';
         const place = you === null ? null : players[you].place;
-        $('#result-title').textContent = you === null ? '結果' : view.loser === you ? `${word}が残りました` : `${place}位であがり`;
+        $('#result-title').textContent = you === null ? '結果' : view.losers.includes(you) ? `${word}が残りました` : `${place}位であがり`;
         const last = view.loser === null ? null : view.events.findLast(e => e.type === 'end')?.last ?? null;
         $('#result-note').innerHTML = jiji && view.hidden ? `伏せていた札は ${cardHtml(view.hidden, { cls: 'tiny' })} でした` : '';
-        const order = [...view.finished, ...(view.loser === null ? [] : [view.loser])];
+        const order = [...view.finished, ...view.losers];
         $('#result-list').innerHTML = order.map((seat, i) => {
-            const loser = seat === view.loser;
+            const loser = view.losers.includes(seat);
             return `<li class="${loser ? 'loser' : ''} ${seat === you ? 'mine' : ''}">
                 <span class="r-place">${loser ? word : `${i + 1}位`}</span>
                 <span class="r-name">${escapeHtml(players[seat].name)}</span>

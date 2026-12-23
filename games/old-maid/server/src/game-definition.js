@@ -6,7 +6,7 @@
  * 各プレイヤーには、そのプレイヤーから見える状態（ビュー）だけを送る。ほかの人の手札の中身と、ジジ抜きで伏せた札は送らない
  */
 
-import Game, { MIN_PLAYERS, MAX_PLAYERS, COMMAND_FIELDS, normalizeMode } from '../../public/js/game.js';
+import Game, { MIN_PLAYERS, MAX_PLAYERS, COMMAND_FIELDS, normalizeMode, normalizeJokers } from '../../public/js/game.js';
 import { createGameView } from '../../public/js/game-view.js';
 import { runCpuStep, cpuActors, normalizeLevel, PROFILES } from '../../public/js/cpu-player.js';
 import { cpuTakesOver } from 'netplay-kit/server/cpu-takes-over.js';
@@ -18,20 +18,20 @@ export default {
     rematch: 'host',
 
     settings: {
-        defaults: () => ({ mode: 'baba', cpuLevel: 'normal' }),
+        defaults: () => ({ mode: 'baba', jokers: '1', cpuLevel: 'normal' }),
         validate: (patch, current) => {
             const next = { ...current, ...patch };
             if (typeof next.mode !== 'string') throw new Error('ルールが正しくありません');
             if (typeof next.cpuLevel !== 'string') throw new Error('CPU の強さが正しくありません');
             // 知らない値や旧い id（hard など）は読み替える
-            return { mode: normalizeMode(next.mode), cpuLevel: normalizeLevel(next.cpuLevel) };
+            return { mode: normalizeMode(next.mode), jokers: String(normalizeJokers(next.jokers)), cpuLevel: normalizeLevel(next.cpuLevel) };
         }
     },
 
     // シードは共通部品の乱数から作る（テストでは乱数を固定できる）
     create: ({ players, settings, random }) => new Game(
         players.map(p => ({ name: p.name, isCPU: !!p.isCPU })),
-        { seed: Math.floor(random() * 2 ** 32), mode: settings?.mode, cpuLevel: normalizeLevel(settings?.cpuLevel) }
+        { seed: Math.floor(random() * 2 ** 32), mode: settings?.mode, jokers: normalizeJokers(settings?.jokers), cpuLevel: normalizeLevel(settings?.cpuLevel) }
     ),
 
     // 保存するのは記録だけ。読み込むたびに記録から再現する

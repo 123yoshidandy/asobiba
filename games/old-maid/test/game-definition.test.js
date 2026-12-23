@@ -18,9 +18,11 @@ describe('オンライン対戦のゲームの定義', () => {
     const human = (game) => game.players.find(p => !p.isCPU && p.id === game.turn);
 
     it('設定：ルールと CPU の強さ。知らない値は読み替える', () => {
-        expect(definition.settings.defaults()).toEqual({ mode: 'baba', cpuLevel: 'normal' });
-        expect(definition.settings.validate({ mode: 'jiji', cpuLevel: 'hard' }, definition.settings.defaults())).toEqual({ mode: 'jiji', cpuLevel: 'strong' });
-        expect(definition.settings.validate({ mode: 'x' }, definition.settings.defaults())).toEqual({ mode: 'baba', cpuLevel: 'normal' });
+        expect(definition.settings.defaults()).toEqual({ mode: 'baba', jokers: '1', cpuLevel: 'normal' });
+        expect(definition.settings.validate({ mode: 'jiji', cpuLevel: 'hard' }, definition.settings.defaults())).toEqual({ mode: 'jiji', jokers: '1', cpuLevel: 'strong' });
+        expect(definition.settings.validate({ mode: 'x' }, definition.settings.defaults())).toEqual({ mode: 'baba', jokers: '1', cpuLevel: 'normal' });
+        expect(definition.settings.validate({ jokers: 2 }, definition.settings.defaults()).jokers).toBe('2');
+        expect(definition.settings.validate({ jokers: '7' }, definition.settings.defaults()).jokers).toBe('1');
         expect(() => definition.settings.validate({ mode: 3 }, definition.settings.defaults())).toThrow();
         expect(create({ mode: 'jiji', cpuLevel: 'strong' }).mode).toBe('jiji');
     });

@@ -1,12 +1,12 @@
 import { describe, it, expect } from 'vitest';
-import Game, { DECK, JOKER, isPair, removePairs, bucketOf, rankOf, normalizeMode } from '../public/js/game.js';
+import Game, { DECK, JOKER, JOKER2, isPair, removePairs, bucketOf, rankOf, normalizeMode } from '../public/js/game.js';
 import { createGameView } from '../public/js/game-view.js';
-import { runCpuStep, cpuActors } from '../public/js/cpu-player.js';
+import { runCpuStep, cpuActors, PROFILES } from '../public/js/cpu-player.js';
 import { players, makeGame, setup, draw, identity, snapshot } from './helpers.js';
 
 const allCards = (game) => [...game.players.flatMap(p => p.hand), ...game.discards.flat(), ...(game.hidden ? [game.hidden] : [])];
-const playOut = (game) => {
-    for (let i = 0; i < 5000 && !game.isOver(); i++) runCpuStep(game, cpuActors(game)[0] ?? game.turn);
+const playOut = (game, profile) => {
+    for (let i = 0; i < 5000 && !game.isOver(); i++) runCpuStep(game, cpuActors(game)[0] ?? game.turn, profile);
     return game;
 };
 
@@ -227,5 +227,37 @@ describe('記録からの再現', () => {
         expect(game.applyCommand(0, { type: 'cheat' })).toBe(false);
         expect(game.applyCommand(9, { type: 'draw', index: 0 })).toBe(false);
         expect(game.applyCommand(0, null)).toBe(false);
+    });
+});
+
+describe('ジョーカー2枚', () => {
+    it('54枚を配り、ジョーカー同士はそろわない', () => {
+        const game = new Game(players(4), { seed: 3, jokers: 2 });
+        expect(allCards(game).sort()).toEqual([...DECK, JOKER, JOKER2].sort());
+        expect(isPair(JOKER, JOKER2)).toBe(false);
+    });
+
+    it('項目のない古い保存と、ジジ抜きは1枚', () => {
+        expect(new Game(players(3), { seed: 1 }).options.jokers).toBe(1);
+        expect(new Game(players(3), { seed: 1, mode: 'jiji', jokers: 2 }).options.jokers).toBe(1);
+    });
+
+    it('残りがジョーカーだけになったら終わり、持っている2人の負け', () => {
+        const game = new Game(players(3), { seed: 1, jokers: 2 });
+        setup(game, { hands: [['3S', JOKER], ['3H'], [JOKER2]], turn: 1 });
+        expect(draw(game, 0)).toBe(true);
+        expect(game.isOver()).toBe(true);
+        expect(game.losers).toEqual([0, 2]);
+        expect(game.winners).toEqual([1]);
+    });
+
+    it.each([2, 3, 4, 5])('%i人：どの強さでも、CPU だけで最後まで進み、記録から再現できる', (count) => {
+        for (let seed = 1; seed <= 30; seed++) {
+            const game = playOut(new Game(players(count, true), { seed, jokers: 2 }), PROFILES[['easy', 'normal', 'strong', 'random'][seed % 4]]);
+            expect(game.isOver()).toBe(true);
+            expect(game.losers.flatMap(s => game.players[s].hand).sort()).toEqual([JOKER, JOKER2]);
+            const saved = game.persist();
+            expect(snapshot(Game.replay(saved.players, saved.options, saved.commands))).toBe(snapshot(game));
+        }
     });
 });

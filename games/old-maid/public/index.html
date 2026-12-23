@@ -41,6 +41,9 @@
                 <div class="row"><span class="row-label">ルール</span>
                     <div class="segment wide" id="mode" role="radiogroup" aria-label="ルール"></div>
                 </div>
+                <div class="row" id="jokers-row"><span class="row-label">ババ</span>
+                    <div class="segment" id="jokers" role="radiogroup" aria-label="ババの枚数"></div>
+                </div>
                 <div class="row"><span class="row-label">CPU</span>
                     <div class="segment" id="level" role="radiogroup" aria-label="CPU の強さ"></div>
                 </div>
@@ -112,6 +115,7 @@
             <p>自分の番になったら、前の人の手札（裏向き）から、場所を選んで1枚を引きます。同じ数字がそろったら、2枚を捨てます。そろわなければ、手札に加えます。</p>
             <div data-pic="draw"></div>
             <p>ジョーカーは、どの札ともそろいません。</p>
+            <p>ババ抜きは、始める前にジョーカーを<strong>2枚</strong>にもできます。2枚のジョーカー同士もそろいません。残りがジョーカーだけになったら終わりで、ジョーカーを持っている人（1人か2人）の負けです。</p>
             <div data-pic="joker"></div>
             <h3>並べる</h3>
             <p>手札は、いつでも並べ替えられます。次の人は、あなたの手札の裏を見て引く場所を選びます。1枚だけ上に飛び出させて、相手を迷わせることもできます。</p>
