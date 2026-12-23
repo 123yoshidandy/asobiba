@@ -19,7 +19,8 @@ import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
 export { CPU_LEVELS };
 export const LEVELS = {
     easy: { depth: 2, noise: 90, rich: false },
-    normal: { depth: 2, noise: 8, rich: false },
+    // slip：読みの良し悪しを使わず、負けが決まらない手から無作為に選ぶ割合
+    normal: { depth: 2, noise: 8, rich: false, slip: 0.35 },
     strong: { depth: 4, maxDepth: 14, nodeLimit: 200000, noise: 0.5, avoidRepeat: true }
 };
 // やさしいが、無作為ではなく読んで指す割合
@@ -82,6 +83,11 @@ export function decide(view, level = 'normal') {
     if (level === 'easy' && random() >= EASY_SENSIBLE) return randomCommand(view, random);
     const { scored } = think(view, level);
     if (!scored.length) return null;
+    // 見落とし。駒が取れる手があるときと、勝ちが読めたときは、読みに任せる
+    if (opt.slip && !view.legal.moves.some(m => m.over !== null) && !scored.some(s => s.score > WIN / 2) && random() < opt.slip) {
+        const safe = scored.filter(s => s.score > -WIN / 2);
+        if (safe.length) return commandOf(safe[Math.floor(random() * safe.length)].code, view.step === 'remove');
+    }
     let best = null;
     let bestScore = -Infinity;
     scored.forEach(({ code, score }) => {
