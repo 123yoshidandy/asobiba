@@ -86,7 +86,7 @@ node scripts/build-site.mjs   # _site/ に集める（_site/<名前>/ と、ゲ�
 ```sh
 npm run dev:online                                 # 手元のテスト用サーバー。全ゲームを1つのポートで（ws://localhost:8787。PORT=8788 などで変えられる）
 npm run build:server                               # Lambda 用に esbuild でまとめる（scripts/build-server.mjs。出力は server/dist/）
-AWS_PROFILE=<プロフィール> npm run deploy:server   # build:server のあと、server/ で sam deploy
+AWS_PROFILE=<プロフィール> npm run deploy:server   # 作業フォルダがきれいで origin/main と同じときだけ、サーバーのテストと build:server のあと、server/ で sam deploy
 ```
 
 - 配備は、手元から `npm run deploy:server` するか、`deploy-server.yml`（main へのプッシュで動く。サーバーと、サーバーが読み込むゲームのロジックが変わったときだけ）に任せます
