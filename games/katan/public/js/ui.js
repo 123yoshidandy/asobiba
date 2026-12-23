@@ -644,8 +644,10 @@ export default class UI {
     // 設定が ON なら、求められた資源を持っていない交渉は自動で断る（描画が終わってから送る）
     scheduleAutoReject(view) {
         const trade = view.trade;
+        // 番号は対局ごとに振り直されるので、返事を待つ交渉がなくなったら忘れる
+        if (!view.tradeWaiting) this.autoRejectedTrade = null;
         if (!this.autoReject || !view.tradeWaiting || hasCards(view.me.hand, trade.get)) return;
-        const key = `${this.matchId ?? 'local'}:${view.me.id}:${trade.id}`;
+        const key = `${view.me.id}:${trade.id}`;
         if (this.autoRejectedTrade === key) return;
         this.autoRejectedTrade = key;
         setTimeout(() => {
