@@ -330,6 +330,8 @@ export default class UI {
         if (fresh.length) this.animSeq = fresh.at(-1).seq;
         const before = fresh.length ? measure() : null;
         this.view = v;
+        // 結果の窓が出る前に戻っても残るように、終局を受け取った時点で記録する
+        this.recordLocalResult(this.view);
         $('#hint').hidden = Boolean(this.controller.isOnline); // ヒントはローカル対戦だけ
         const me = v.players[v.you];
         if (this.pick >= me.toPlant.length) this.pick = 0;

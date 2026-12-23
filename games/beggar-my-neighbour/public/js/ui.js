@@ -301,6 +301,8 @@ export default class UI {
         this.pendingTake = null;
         const view = this.controller.getView();
         this.view = view;
+        // 結果の窓が出る前に戻っても残るように、終局を受け取った時点で記録する
+        this.recordLocalResult(this.view);
         this.collectLogs();
         const play = view.lastPlay && view.lastPlay.seq > this.shownSeq ? view.lastPlay : null;
         const take = view.lastTake && view.lastTake.seq > this.shownSeq ? view.lastTake : null;

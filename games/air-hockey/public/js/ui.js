@@ -251,7 +251,11 @@ export default class UI {
         this.fx = this.fx.filter(ring => ring.age < ring.life);
         drawGame(canvas.getContext('2d'), this.view, game, { facing: !c.isOnline && c.mode === 'two', fx: reducedMotion() ? [] : this.fx, dpr });
         this.renderStatus(game);
-        if (game.phase === 'over') this.scheduleResult(game);
+        if (game.phase === 'over') {
+            // 結果の窓が出る前に戻っても残るように、終局した時点で記録する
+            this.recordLocalResult(game);
+            this.scheduleResult(game);
+        }
     }
 
     // 起きたこと（打つ・壁・ゴール）を、音と波紋で見せる。フレーム数で重複を避ける（オンラインは状態を引き直すため）
@@ -325,6 +329,14 @@ export default class UI {
         this.resultTimer = setTimeout(() => { this.resultTimer = null; this.showResult(); }, reducedMotion() ? 0 : RESULT_DELAY_MS);
     }
 
+    // CPU との対戦の結果を、ログインしている人の記録に送る（対戦ごとに1回）。オンライン対戦はサーバーが記録する
+    recordLocalResult(game) {
+        const c = this.controller;
+        if (!c || c.isOnline || c.mode !== 'cpu' || this.recorded) return;
+        this.recorded = true;
+        recordResult({ game: GAME, id: `${GAME}-${game.options.seed}`, outcome: outcomeFromWinners([game.winner], 0, 2) });
+    }
+
     showResult() {
         const game = this.game;
         if (!game || game.phase !== 'over' || this.resultShown) return;
@@ -335,10 +347,7 @@ export default class UI {
         if (c.isOnline) title = winner === c.mySeat ? 'あなたの勝ち！' : `${game.players[winner].name} の勝ち`;
         else if (c.mode === 'cpu') {
             title = winner === 0 ? 'あなたの勝ち！' : 'CPU の勝ち';
-            if (!this.recorded) {
-                this.recorded = true;
-                recordResult({ game: GAME, id: `${GAME}-${game.options.seed}`, outcome: outcomeFromWinners([winner], 0, 2) });
-            }
+            this.recordLocalResult(game);
         } else title = `${winner === 0 ? '下（オレンジ）' : '上（ブルー）'}の勝ち`;
         const mine = c.isOnline ? c.mySeat : 0;
         $('#result-title').textContent = title;

@@ -379,6 +379,8 @@ export default class UI {
         if (!this.controller) return;
         const view = this.controller.getView();
         this.view = view;
+        // 結果の窓が出る前に戻っても残るように、終局を受け取った時点で記録する
+        this.recordLocalResult(this.view);
         $('hint').hidden = Boolean(this.controller.isOnline); // ヒントはローカル対戦だけ
         const me = view.players[view.you];
         if (view.turn.stage !== 'roll' || !view.actors.includes(view.you)) this.reroll.clear();

@@ -462,6 +462,8 @@ export default class UI {
         const moved = Boolean(prev) && v.commandCount !== prev.commandCount;
         const before = moved ? this.captureMotion() : null;
         this.view = v;
+        // 結果の窓が出る前に戻っても残るように、終局を受け取った時点で記録する
+        this.recordLocalResult(this.view);
         $('#hint').hidden = Boolean(this.controller.isOnline); // ヒントはローカル対戦だけ
         if (this.sel && (!this.myTurn() || !v.legalSpaces.includes(this.sel.space))) this.sel = null;
         this.renderStatus(v);
