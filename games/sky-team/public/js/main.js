@@ -4,7 +4,8 @@
  */
 
 import LocalGameController from './game-controller.js';
-import { normalizeLevel } from './game.js';
+import Game, { normalizeLevel } from './game.js';
+import { createSaveSlot, notifyBrokenSave } from './safe-storage.js';
 import { createSeed } from './random.js';
 import { helpMarkup } from './help.js';
 import { music } from './music.js';
@@ -39,6 +40,13 @@ const store = {
         try { localStorage.removeItem(key); } catch { /* 同上 */ }
     }
 };
+
+// 「続きから」の保存。保存するのはコントローラーの saveData()。再生できない保存は load() がよける
+const saveSlot = createSaveSlot(KEYS.save, {
+    replay: saved => Game.replay(saved.players, saved.options, saved.commands),
+    isOver: local => local.game.isOver(),
+    persist: local => local.saveData()
+});
 
 const escapeHtml = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -100,7 +108,7 @@ function renderTitle() {
     document.querySelectorAll('#role-select button').forEach(b => b.setAttribute('aria-checked', String(Number(b.dataset.role) === settings.role)));
     document.querySelectorAll('#airport-select button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.airport === settings.airport)));
     document.querySelectorAll('#level-select button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.level === settings.level)));
-    $('resume').hidden = !store.load(KEYS.save);
+    $('resume').hidden = !saveSlot.peek();
     $('online-row').hidden = !online.available;
 }
 
@@ -140,7 +148,7 @@ function startGame(setup) {
         local = new LocalGameController({ ...setup, cpuDelay: CPU_DELAY }, { onUpdate, onError });
     } catch (error) {
         console.warn(error);
-        store.remove(KEYS.save);
+        saveSlot.clear();
         local = new LocalGameController({ ...newSetup(), cpuDelay: CPU_DELAY }, { onUpdate, onError });
     }
     beginGame(local);
@@ -166,8 +174,7 @@ function beginGame(next) {
 
 function saveProgress() {
     if (!controller || controller.isOnline) return; // オンライン対戦はサーバーが持つ
-    if (controller.game.isOver()) store.remove(KEYS.save);
-    else store.save(KEYS.save, controller.saveData());
+    saveSlot.save(controller);
 }
 
 function goHome() {
@@ -617,7 +624,12 @@ function setup() {
     segment('airport-select', d => { settings.airport = d.airport; });
     segment('level-select', d => { settings.level = d.level; });
     $('start').addEventListener('click', () => startGame(newSetup()));
-    $('resume').addEventListener('click', () => startGame(store.load(KEYS.save) ?? newSetup()));
+    $('resume').addEventListener('click', () => {
+        const saved = saveSlot.load();
+        if (saved) return startGame(saved);
+        notifyBrokenSave();
+        renderTitle();
+    });
     $('open-help-title').addEventListener('click', () => openDialog('help-dialog'));
     $('open-help-game').addEventListener('click', () => openDialog('help-dialog'));
     $('open-log').addEventListener('click', () => openDialog('log-dialog'));

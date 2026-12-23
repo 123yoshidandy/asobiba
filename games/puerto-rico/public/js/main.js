@@ -6,7 +6,8 @@
 import LocalGameController, { CPU_STEP_DELAY_MS } from './game-controller.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl } from './online-config.js';
-import { MIN_PLAYERS, MAX_PLAYERS } from './game.js';
+import Game, { MIN_PLAYERS, MAX_PLAYERS } from './game.js';
+import { createSaveSlot, notifyBrokenSave } from './safe-storage.js';
 import { GOODS, GOOD_NAMES, ROLE_NAMES, ROLE_TEXT, BUILDINGS, buildingOf, CITY_SPACES } from './data.js';
 import { barrel, coin, vpIcon, colonistIcon, roleIcon, titleArt, describeEvent, GOOD_COLORS, TILE_NAMES, TILE_SHORT } from './art.js';
 import { arrangeColonists, normalizeLevel } from './cpu-player.js';
@@ -35,6 +36,13 @@ const store = {
     save(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* 保存できなくても遊べる */ } },
     remove(key) { try { localStorage.removeItem(key); } catch { /* 同上 */ } }
 };
+
+// 「続きから」の保存。保存するのはコントローラーの saveData()。再生できない保存は load() がよける
+const saveSlot = createSaveSlot(KEYS.save, {
+    replay: saved => Game.replay(saved.players, saved.options, saved.commands),
+    isOver: local => local.game.isOver(),
+    persist: local => local.saveData()
+});
 
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -126,7 +134,7 @@ function showScene(name) {
 function renderTitle() {
     document.querySelectorAll('#player-count button').forEach(b => b.setAttribute('aria-checked', String(Number(b.dataset.count) === settings.count)));
     document.querySelectorAll('#cpu-level button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.level === settings.level)));
-    $('resume').hidden = !store.load(KEYS.save);
+    $('resume').hidden = !saveSlot.peek();
     $('online-button').hidden = !online.available;
 }
 
@@ -142,7 +150,7 @@ function startGame(setup) {
         next = new LocalGameController({ ...setup, cpuDelay: CPU_DELAY }, { onUpdate, onError });
     } catch (error) {
         console.warn(error);
-        store.remove(KEYS.save);
+        saveSlot.clear();
         next = new LocalGameController({ ...newSetup(), cpuDelay: CPU_DELAY }, { onUpdate, onError });
     }
     beginGame(next);
@@ -164,8 +172,7 @@ function beginGame(next) {
 
 function saveProgress() {
     if (!controller || controller.isOnline) return; // 途中経過を保存するのはローカル対戦だけ
-    if (controller.game.isOver()) store.remove(KEYS.save);
-    else store.save(KEYS.save, controller.saveData());
+    saveSlot.save(controller);
 }
 
 function goHome() {
@@ -605,7 +612,12 @@ function setup() {
     segment('player-count', d => { settings.count = Number(d.count); });
     segment('cpu-level', d => { settings.level = d.level; });
     $('start').addEventListener('click', () => startGame(newSetup()));
-    $('resume').addEventListener('click', () => startGame(store.load(KEYS.save) ?? newSetup()));
+    $('resume').addEventListener('click', () => {
+        const saved = saveSlot.load();
+        if (saved) return startGame(saved);
+        notifyBrokenSave();
+        renderTitle();
+    });
     $('open-help-title').addEventListener('click', () => openDialog('help-dialog'));
     $('open-help').addEventListener('click', () => openDialog('help-dialog'));
     $('open-log').addEventListener('click', openLog);
