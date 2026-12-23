@@ -339,10 +339,10 @@ dialog .focus-sink:focus, dialog .focus-sink:focus-visible { outline: none; }
 
 .ticker {
     flex: none;
-    height: 18px;
+    height: 36px;
+    line-height: 18px;
     overflow: hidden;
     white-space: nowrap;
-    text-overflow: ellipsis;
     color: var(--muted);
     font-size: 12px;
     line-height: 18px;
@@ -417,6 +417,11 @@ dialog h2:focus-visible { outline: none; }
 
 .log-list { margin: 0; padding: 0 0 0 4px; list-style: none; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-x pan-y; font-size: 13px; line-height: 1.5; }
 .log-list li { padding: 3px 0; border-bottom: 1px solid rgba(255, 255, 255, .06); }
+.log-list li.new { color: var(--accent); }
+.ticker div { overflow: hidden; text-overflow: ellipsis; }
+.prompt-detail:empty { display: none; }
+.prompt-detail { min-height: 0; overflow-y: auto; }
+.result-note { margin: 6px 0 0; font-size: 12px; color: var(--muted); text-align: center; }
 
 .result-table { width: 100%; border-collapse: collapse; font-size: 14px; }
 .result-table th, .result-table td { padding: 6px 3px; text-align: center; border-bottom: 1px solid rgba(255, 255, 255, .08); }

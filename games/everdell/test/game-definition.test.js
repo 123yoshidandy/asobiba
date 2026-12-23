@@ -44,6 +44,15 @@ describe('オンライン対戦のゲームの定義', () => {
         expect(definition.spectatorView(game, {}).players.every(p => p.hand === null)).toBe(true);
     });
 
+    it('出せない理由は、手番の本人の手札と草原の分だけを送る', () => {
+        const game = create();
+        const view = definition.view(game, game.turn, {});
+        const visible = [...game.players[game.turn].hand, ...game.meadow];
+        Object.keys(view.cantPlay).forEach(id => expect(visible).toContain(id));
+        expect(definition.view(game, (game.turn + 1) % 3, {}).cantPlay).toEqual({});
+        expect(definition.spectatorView(game, {}).cantPlay).toEqual({});
+    });
+
     it('人間の番まで CPU が進め、全員 CPU なら最後まで進む', () => {
         const game = create();
         while (definition.cpu.needsStep(game)) definition.cpu.step(game);

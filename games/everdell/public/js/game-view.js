@@ -60,6 +60,8 @@ export function createGameView(game, seat, { since = 0, events = true } = {}) {
         occupancy: Object.fromEntries([...locs, ...cardSpots].map(loc => [loc, game.workersAt(loc)])),
         reasons,
         plays: myTurn ? game.playOptions(seat) : [],
+        cantPlay: myTurn ? Object.fromEntries([...me.hand, ...game.meadow.filter(Boolean)]
+            .map(id => [id, game.playBlockReason(me, id)]).filter(([, reason]) => reason)) : {},
         canPrepare: myTurn && game.canPrepare(me),
         canPass: myTurn && me.season === 3,
         prompt,
