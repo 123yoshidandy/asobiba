@@ -161,6 +161,7 @@ export default class UI {
         this.view = null;
         this.pick = null;         // 盤面でマスを選んでいるとき：{ text, cells, onPick }
         this.sheetKind = null;
+        this.cancelResult = null; // 結果を出す待ちの取り消し
         this.resultShown = false;
         this.hint = null;
         this.tileEls = new Map(); // home → タイルの要素（嵐で動くのを、同じ要素の位置の変化で見せる）
@@ -255,6 +256,7 @@ export default class UI {
     }
 
     showTitle() {
+        this.cancelResult?.();
         this.controller?.stop();
         this.controller = null;
         this.closeSheet();
@@ -298,6 +300,7 @@ export default class UI {
     // ローカル対戦とオンライン対戦で同じ：前の対戦の表示を消して、コントローラーのビューを描く
     beginGame(controller) {
         if (this.controller !== controller) this.controller?.stop();
+        this.cancelResult?.();
         this.resultShown = false;
         this.hint = null;
         this.closeSheet();
@@ -372,7 +375,7 @@ export default class UI {
         if (v.result && !this.resultShown) {
             this.resultShown = true;
             this.recordLocalResult(v);
-            Motion.afterIdle(() => this.openResult(), Motion.ms(900));
+            this.cancelResult = Motion.afterIdle(() => this.openResult(), Motion.ms(900));
         }
     }
 

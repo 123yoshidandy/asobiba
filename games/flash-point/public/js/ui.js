@@ -184,6 +184,7 @@ export default class UI {
     }
 
     showTitle() {
+        this.cancelResult?.();
         this.controller?.stop();
         this.controller = null;
         this.closeSheet();
