@@ -150,6 +150,7 @@ function renderTitle() {
     const attempts = app.progress.attempts[m] ?? 0;
     $('#mission-progress').textContent = app.progress.cleared[m] ? `クリア（${app.progress.cleared[m]}回）` : attempts ? `挑戦${attempts}回` : missionSummary(m);
     $('#resume-button').hidden = !LocalGameController.peekSaved();
+    $('#start-button').className = $('#resume-button').hidden ? 'btn btn-primary' : 'btn btn-secondary'; // 途中の対局があるときは「続きから」が主
     $('#online-button').hidden = !online.available;
 }
 

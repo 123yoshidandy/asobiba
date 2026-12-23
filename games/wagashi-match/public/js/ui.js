@@ -165,6 +165,7 @@ export default class UI {
         this.els.modeSeg.querySelectorAll('button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.value === mode)));
         this.els.modeNote.textContent = MODE_NOTES[mode];
         this.els.resume.hidden = !this.freeSave();
+        this.els.start.className = this.els.resume.hidden ? 'btn primary' : 'btn secondary'; // 途中の対局があるときは「続きから」が主
         const key = jstDateKey();
         const { status, entry } = dailyStatus(load('daily'), key);
         const note = { new: '', playing: '・途中', done: entry?.done ? `・済 ${formatScore(entry.done.score)}点` : '' }[status];

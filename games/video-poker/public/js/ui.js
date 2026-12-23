@@ -154,6 +154,7 @@ export default class UI {
         paytable.querySelectorAll('button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.paytable === s.paytable)));
         doubleOption.setAttribute('aria-checked', String(s.double));
         resume.hidden = !this.freeSave();
+        this.els.start.className = resume.hidden ? 'btn primary' : 'btn secondary'; // 途中の対局があるときは「続きから」が主
         const row = this.stats.free[s.rounds];
         const parts = [];
         if (row.played) {

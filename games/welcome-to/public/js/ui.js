@@ -155,6 +155,7 @@ export default class UI {
         $('level').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.level === this.settings.level));
         $('level').closest('.setup-row').classList.toggle('off', this.settings.count === 1);
         $('resume').hidden = !peekSavedGame();
+        $('start').className = $('resume').hidden ? 'btn primary' : 'btn secondary'; // 途中の対局があるときは「続きから」が主
         $('online-button').hidden = !this.online?.available;
     }
 
