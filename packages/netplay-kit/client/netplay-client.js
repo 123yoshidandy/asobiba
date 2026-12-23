@@ -495,6 +495,7 @@
         async leaveOffline() {
             const session = this.session;
             this.isLeaving = true; // 自動のつなぎ直し（reconnect）を止める。ここで自分でつなぐ
+            this.clearReconnectTimer();
             this.setRoomUrl(null, session.roomCode);
             for (let attempt = 0; attempt < LEAVE_ATTEMPTS; attempt++) {
                 if (attempt > 0) await new Promise(resolve => setTimeout(resolve, this.reconnectDelayMs));
