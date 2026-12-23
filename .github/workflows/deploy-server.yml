@@ -53,6 +53,9 @@ on:
       - '!games/*/public/js/clock-ui.js'
       - '!games/*/public/js/solo-race/solo-race-screen.js'
       - '!games/*/public/js/board-svg.js'
+      # 上で除外した safe-storage.js のうち、サーバーも読むもの（game.js が前の版の保存を直すのに使う）。後の行が優先なので、ここで戻す
+      - 'games/aquarium/public/js/safe-storage.js'
+      - 'games/lits/public/js/safe-storage.js'
   workflow_dispatch:
 
 # ワークフロー全体は最小にする。id-token: write は、AWS に認証する deploy のジョブだけに付ける（依存を入れる build のジョブには付けない）
