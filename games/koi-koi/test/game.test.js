@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import Game, { handSpecial, normalizeOptions, matchesOn, FIELD_SIZE, HAND_SIZE } from '../public/js/game.js';
-import { createGameView } from '../public/js/game-view.js';
+import { createGameView, openingEvents } from '../public/js/game-view.js';
 import { monthOf, idByTag } from '../public/js/cards.js';
 import { players, makeGame, setup, play, c, snapshot } from './helpers.js';
 
@@ -268,5 +268,18 @@ describe('ビュー', () => {
         createGameView(game, 0).events.forEach(event => expect(event.hand).toEqual(event.hands === undefined ? event.hand : []));
         expect(opponentOnly.length).toBeGreaterThan(0);
         expect(JSON.stringify(view.players[1])).not.toContain('"hand"');
+    });
+});
+
+describe('配り直後に決まった回', () => {
+    const at = (seq, type) => ({ seq, type });
+
+    it('人が操作する前に終わった回があるときだけ、始めから見せる', () => {
+        const events = [at(1, 'deal'), at(2, 'roundEnd'), at(3, 'deal'), at(4, 'roundEnd'), at(5, 'deal')];
+        expect(openingEvents(events)).toEqual(events);
+        expect(openingEvents(events, 2)).toEqual(events.slice(2));
+        expect(openingEvents(events, 4)).toEqual([]);
+        expect(openingEvents([at(1, 'deal')])).toEqual([]);
+        expect(openingEvents([...events, at(6, 'play')])).toEqual([]);
     });
 });
