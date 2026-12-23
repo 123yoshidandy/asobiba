@@ -108,6 +108,7 @@ export default class Game {
         const error = placementError(this.board, this.goals, card, x, y, rotated);
         if (error) return this.fail(error);
         this.board[key(x, y)] = { type: 'path', id: card, rotated, by: seat };
+        this.placedAt = [x, y];
         this.emit({ type: 'path', seat, card, x, y, rotated });
         this.log({ seat, text: `${this.name(seat)}が${CARDS[card].connected ? '道' : '行き止まり'}を置きました` });
         this.revealGoals(seat);
@@ -258,8 +259,17 @@ export default class Game {
             totals: this.players.map(p => p.gold), goldGoal: this.goals.findIndex(g => GOAL_CARDS[g.card].gold)
         };
         this.history.push(result);
-        this.emit({ type: 'roundEnd', ...structuredClone(result) });
+        // 次を配る前の盤も残す（画面が、決めた一手を見せるため）。伏せたままのゴールの中身は入れない
+        this.emit({
+            type: 'roundEnd', ...structuredClone(result),
+            board: structuredClone(this.board),
+            goals: this.goals.map(g => ({ pos: [...g.pos], revealed: g.revealed, rotated: g.rotated, gold: g.revealed ? GOAL_CARDS[g.card].gold : null, card: g.revealed ? g.card : null })),
+            last: this.goldFound && this.placedAt ? [...this.placedAt] : null
+        });
         this.log({ seat: null, text: winner === 'diggers' ? `金鉱掘りの勝ちです（第${this.round}ラウンド）` : `お邪魔者の勝ちです（第${this.round}ラウンド）` });
+        // 役割と金塊は、ラウンドが終わって公開されてから記録に書く
+        const lines = this.players.map(p => `${p.name}は${ROLE_NAMES[p.role]}${result.payouts[p.id] ? ` +${result.payouts[p.id]}` : ''}（計${p.gold}）`);
+        this.log({ seat: null, text: lines.join('・') });
         if (this.round >= ROUNDS) {
             this.phase = 'end';
             const best = Math.max(...this.players.map(p => p.gold));

@@ -295,3 +295,17 @@ describe('ビュー', () => {
         expect(JSON.parse(JSON.stringify(view))).toEqual(view);
     });
 });
+
+describe('ラウンドの終わりに残す盤と記録', () => {
+    it('伏せたままのゴールの中身は入れず、役割はラウンドが終わってから記録に書く', () => {
+        const game = makeGame(4);
+        const before = createGameView(game, 0);
+        expect(before.logs.some(l => l.text.includes('お邪魔者'))).toBe(false);
+        expect(before.events.some(e => 'roles' in e)).toBe(false);
+        game.endRound('saboteurs');
+        const end = createGameView(game, 0).events.find(e => e.type === 'roundEnd');
+        expect(end.goals.map(g => [g.gold, g.card])).toEqual([[null, null], [null, null], [null, null]]);
+        expect(Object.values(end.board).every(cell => !('card' in cell))).toBe(true);
+        expect(game.logs.some(l => l.text.includes('金鉱掘り') && l.text.includes('（計'))).toBe(true);
+    });
+});
