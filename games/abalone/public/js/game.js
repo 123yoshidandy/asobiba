@@ -12,7 +12,7 @@ export const PLAYERS = 2;
 // 操作の種類ごとに、記録する項目
 export const COMMAND_FIELDS = { move: ['cells', 'dir'] };
 export const COLOR_NAMES = { [BLACK]: '黒', [WHITE]: '白' };
-const MAX_EVENTS = 60;
+const MAX_EVENTS = 2000; // 記録の窓は出来事から作るので、1局分が残る大きさにする
 
 const ERRORS = {
     range: 'その動かし方はできません',
