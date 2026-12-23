@@ -9,14 +9,15 @@
  *   CPU 戦では、アプリが隠れている間は時計を止める。オンラインでは止めず、相手の時計が0になったらサーバーに確かめてもらう（ping）
  */
 
-import { SIZE, SENTE, GOTE, HAND_TYPES, PROMOTE, HANDICAPS, sideOf, typeOf } from './rules.js';
-import { KAN, PIECE_NAME, squareName, sideNames, sideMarks } from './notation.js';
-import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame, CPU_MOVE_MS } from './game-controller.js';
+import { SIZE, SENTE, GOTE, HAND_TYPES, PROMOTE, HANDICAPS, sideOf, typeOf, randomSetup } from './rules.js';
+import { createSeed } from './random.js';
+import { KAN, PIECE_NAME, PIECE_CHAR, squareName, sideNames, sideMarks } from './notation.js';
+import LocalGameController, { loadSavedGame, clearSavedGame, CPU_MOVE_MS, peekSavedGame } from './game-controller.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl, GAME } from './online-config.js';
 import { recordResult, currentUser } from './netplay/user-stats.js';
 import { PLAYERS, CLOCK_PRESETS } from './game.js';
-import { reading, isLow, formatClock } from './clock.js';
+import { paintClocks } from './clock-ui.js';
 import { normalizeLevel } from './cpu-player.js';
 import { symbolsSvg, pieceHtml } from './art.js';
 import { pic } from './help-pictures.js';
@@ -29,18 +30,18 @@ const RESULT_DELAY_MS = 900;
 const PLACE_MS = 220;   // 置いた駒の動き（.piece.placed）の長さ
 const REASON_TEXT = { checkmate: '詰み', resign: '投了', repetition: '千日手', 'perpetual-check': '連続王手の千日手', timeout: '時間切れ' };
 const CLOCK_TICK_MS = 100;
-const FLAG_PING_MS = 1000;   // オンラインで時計が0になったあと、サーバーに時間切れを確かめてもらう間隔
 const CLOCK_OPTIONS = Object.entries(CLOCK_PRESETS).map(([value, preset]) => ({ value, label: preset.label }));
 const HANDICAP_IDS = ['none', ...Object.keys(HANDICAPS)];
 const handicapLabel = (id) => HANDICAPS[id]?.label ?? '平手';
 const GIVERS = ['cpu', 'you'];   // CPU 戦で駒を落とす側
+const LAYOUT_OPTIONS = [{ value: 'standard', label: '通常の配置' }, { value: 'random', label: 'ランダム配置' }];
 
 const $ = (selector) => document.querySelector(selector);
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 const reduceMotion = () => !Motion.enabled(); // 速さが「なし」（動きを減らす設定を含む）
 
 function loadSettings() {
-    const defaults = { mode: 'cpu', level: 'normal', side: 0, clock: 'none', handicap: 'none', giver: 'cpu' };
+    const defaults = { mode: 'cpu', level: 'normal', side: 0, clock: 'none', handicap: 'none', giver: 'cpu', layout: 'standard' };
     try {
         const saved = loadJson(SETTINGS_KEY, {});
         return {
@@ -49,7 +50,8 @@ function loadSettings() {
             side: [0, 1].includes(saved.side) ? saved.side : defaults.side,
             clock: Object.hasOwn(CLOCK_PRESETS, saved.clock) ? saved.clock : defaults.clock,
             handicap: HANDICAP_IDS.includes(saved.handicap) ? saved.handicap : defaults.handicap,
-            giver: GIVERS.includes(saved.giver) ? saved.giver : defaults.giver
+            giver: GIVERS.includes(saved.giver) ? saved.giver : defaults.giver,
+            layout: LAYOUT_OPTIONS.some(o => o.value === saved.layout) ? saved.layout : defaults.layout
         };
     } catch {
         return defaults;
@@ -85,7 +87,8 @@ export default class UI {
             settings: [
                 { key: 'clock', label: '持ち時間', options: CLOCK_OPTIONS },
                 { key: 'handicap', label: '駒落ち', options: HANDICAP_IDS.map(value => ({ value, label: handicapLabel(value) })) },
-                { key: 'giver', label: '駒を落とす側', options: [{ value: 'host', label: 'ホスト' }, { value: 'guest', label: '相手' }] }
+                { key: 'giver', label: '駒を落とす側', options: [{ value: 'host', label: 'ホスト' }, { value: 'guest', label: '相手' }] },
+                { key: 'layout', label: '初期配置（平手のみ）', options: LAYOUT_OPTIONS }
             ],
             onStart: (controller) => this.beginGame(controller),
             onUpdate: () => this.render(),
@@ -166,7 +169,7 @@ export default class UI {
     }
 
     newGame() {
-        const { mode, level, side, handicap, giver } = this.settings;
+        const { mode, level, side, handicap, giver, layout } = this.settings;
         // 駒落ちは、席1を上手にする（上手から指す）。CPU 戦では、駒を落とす側で人の席が決まる
         const upper = handicap === 'none' ? null : 1;
         const clock = CLOCK_PRESETS[this.settings.clock]?.clock ?? null;
@@ -175,8 +178,10 @@ export default class UI {
             : [{ name: currentUser() || 'あなた', isCPU: false }, { name: 'CPU', isCPU: true, cpuLevel: level }];
         const humanSecond = upper === null ? side === 1 : giver === 'you';
         if (mode === 'cpu' && humanSecond) players.reverse();
-        // startedAt は記録の id に使う（将棋にはシードがないので、始めた時刻で対局を区別する）
-        this.startGame({ players, options: { ...(clock ? { clock } : {}), ...(upper === null ? {} : { handicap, upper }), startedAt: Date.now() } });
+        // ランダム配置は、平手だけ。seed を記録に入れるので、「続きから」と待ったでも同じ配置になる
+        const random = upper === null && layout === 'random' ? { layout, layoutSeed: createSeed() } : {};
+        // startedAt は記録の id に使う（始めた時刻で対局を区別する）
+        this.startGame({ players, options: { ...(clock ? { clock } : {}), ...(upper === null ? {} : { handicap, upper }), ...random, startedAt: Date.now() } });
     }
 
     stopGame() {
@@ -198,6 +203,7 @@ export default class UI {
             this.renderSetup();
         });
         pick('#mode', 'mode');
+        pick('#layout', 'layout');
         pick('#cpu-level', 'level');
         pick('#side', 'side', Number);
         pick('#clock', 'clock');
@@ -350,7 +356,7 @@ export default class UI {
     // ---- タイトル・遊び方 ----
 
     renderSetup() {
-        const { mode, level, side, clock, handicap, giver } = this.settings;
+        const { mode, level, side, clock, handicap, giver, layout } = this.settings;
         if (!$('#clock').children.length) {
             $('#clock').innerHTML = CLOCK_OPTIONS.map(o => `<button type="button" role="radio" data-value="${o.value}">${o.label}</button>`).join('');
         }
@@ -360,11 +366,13 @@ export default class UI {
         mark('#side', side);
         mark('#clock', clock);
         mark('#giver', giver);
+        mark('#layout', layout);
+        $('#layout').hidden = handicap !== 'none';   // ランダム配置は平手だけ
         const index = HANDICAP_IDS.indexOf(handicap);
         $('#handicap .value').textContent = handicapLabel(handicap);
         $('#handicap [data-step="-1"]').disabled = index === 0;
         $('#handicap [data-step="1"]').disabled = index === HANDICAP_IDS.length - 1;
-        $('#subtitle').textContent = `本将棋・${handicapLabel(handicap)}`;
+        $('#subtitle').textContent = `本将棋・${handicapLabel(handicap)}${handicap === 'none' && layout === 'random' ? '・ランダム配置' : ''}`;
         // 駒落ちのときは、手番の代わりに、駒を落とす側を選ぶ
         $('#side').hidden = handicap !== 'none';
         $('#giver').hidden = handicap === 'none';
@@ -399,6 +407,8 @@ export default class UI {
             <h3 data-tab="設定">駒落ち</h3>
             <p>強さに差があるときは、強い側（上手）が駒を外して指せます。CPU の強さとは別に選べます。<strong>香落ち</strong>（左の香）・<strong>角落ち</strong>・<strong>飛車落ち</strong>・<strong>二枚落ち</strong>（飛車と角）・<strong>四枚落ち</strong>（飛車・角・左右の香）・<strong>六枚落ち</strong>（さらに左右の桂）の順に、下手が有利になります。</p>
             <p>駒落ちでは<strong>上手（△）から先に指します</strong>。CPU 戦では、CPU が落とす（あなたが下手）か、あなたが落とす（あなたが上手）かを選びます。オンラインでは、ホストがロビーで選びます。</p>
+            <h3 data-tab="設定">ランダム配置</h3>
+            <p>平手では、<strong>ランダム配置</strong>を選べます。一番手前の段の9枚の並びと、角と飛の位置（入れ替わることがあります）がくじで決まり、相手は点対称の同じ配置になります。歩の並びは変わりません。玉は3〜7筋に置かれ、角と飛は一番手前の段の駒に守られます。定跡が使えないので、最初の1手から自分で考える勝負です。オンラインでは、ロビーで選びます。</p>
             <h3 data-tab="操作">操作</h3>
             <p>自分の駒を押すと、動ける升に点が付きます。点の升を押すと指します。持ち駒は、押してから打つ升を押します。成れるときは「成る／成らない」を選びます。上のボタンで、棋譜を見る・待った（CPU 戦ではあなたの手と CPU の手をまとめて戻す）・投了ができます。</p>
             <h3 data-tab="設定">持ち時間</h3>
@@ -504,45 +514,11 @@ export default class UI {
 
     // ---- 持ち時間 ----
 
-    // 時計の今の時刻（オンラインはサーバーの時刻に合わせる）
-    clockNow() {
-        const c = this.controller;
-        if (!c) return Date.now();
-        return c.isOnline ? c.net.serverNow() : c.clockNow();
-    }
-
     // 時計の数字だけを描き直す。手番の時計は、手番が始まった時刻からの経過を引いて出す
     // 秒読みに入ったら、その手の秒読みの残りを出し、「秒読み」の印を付ける
     updateClocks() {
         const v = this.view;
-        if (!v?.clock || !this.controller) return;
-        const { config, sides, running, startedAt } = v.clock;
-        const elapsed = running !== null && startedAt !== null ? Math.max(0, this.clockNow() - startedAt) : 0;
-        let runningRead = null;
-        document.querySelectorAll('[data-clock-seat]').forEach(el => {
-            const seat = Number(el.dataset.clockSeat);
-            const read = reading(config, sides[seat], seat === running ? elapsed : 0);
-            if (seat === running) runningRead = read;
-            const text = `${formatClock(read.shown)}${read.byoyomi && read.periods > 1 ? `×${read.periods}` : ''}`;
-            if (el.textContent !== text) el.textContent = text;
-            el.classList.toggle('byoyomi', read.byoyomi || (config.byoyomi > 0 && sides[seat].main === 0));
-            el.classList.toggle('running', seat === running && !v.over);
-            el.classList.toggle('low', !v.over && isLow(read) && (seat === running || read.total === 0));
-            el.classList.toggle('paused', seat === running && Boolean(v.clockPaused));
-        });
-        if (running === null || v.over || !runningRead) return;
-        // 自分の時計（2人で遊ぶときは手番の人の時計）が残り10秒になったら、手番ごとに1回知らせる
-        const mine = v.twoPlayers || running === v.you;
-        const key = `${v.ply}:${running}:${startedAt}`;
-        if (mine && isLow(runningRead) && runningRead.total > 0 && this.lowWarned !== key) {
-            this.lowWarned = key;
-            music.play('notify');
-        }
-        // オンラインで時計が0になったら、サーバーに時間切れを確かめてもらう（相手が指さないときも終わるように）
-        if (this.controller.isOnline && runningRead.total === 0 && Date.now() - this.lastFlagPing >= FLAG_PING_MS) {
-            this.lastFlagPing = Date.now();
-            this.controller.net.ping();
-        }
+        paintClocks(v, this.controller, this, () => music.play('notify'), v?.ply);
     }
 
     renderBoard(view) {
@@ -589,7 +565,8 @@ export default class UI {
         const items = view.logs.map((text, i) => `<li><span class="no">${i + 1}</span>${escapeHtml(text)}</li>`);
         const end = view.events.findLast?.(e => e.type === 'end');
         if (view.over && end) items.push(`<li class="end">${escapeHtml(end.text)}</li>`);
-        const html = items.join('') || '<li class="empty">まだ指していません</li>';
+        const setup = view.layoutSeed === null ? '' : `<li class="empty">ランダム配置（先手の1段目：${randomSetup(view.layoutSeed).back.map(t => PIECE_CHAR[t]).join('')}）</li>`;
+        const html = setup + (items.join('') || '<li class="empty">まだ指していません</li>');
         for (const id of ['#kifu-side', '#kifu-dialog']) $(id).innerHTML = html;
         this.scrollKifu();
     }

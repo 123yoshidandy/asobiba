@@ -13,7 +13,7 @@ import { normalizeLevel, decide, suggest } from './cpu-player.js';
 import { REASONS, CLOCK_PRESETS, VARIANTS } from './game.js';
 import { CHESS960_COUNT, HANDICAPS, chess960Rank } from './rules.js';
 import { createSeed } from './random.js';
-import { reading, isLow, formatClock } from './clock.js';
+import { paintClocks } from './clock-ui.js';
 import { symbolsSvg, pieceSvg, PIECE_NAME, COLOR_NAME } from './art.js';
 import { pic } from './help-pictures.js';
 import { music } from './music.js';
@@ -30,7 +30,6 @@ const LEVEL_NAMES = { easy: 'やさしい', normal: 'ふつう', strong: 'つよ
 const PIECE_VALUE = { q: 9, r: 5, b: 3, n: 3, p: 1 };
 const FILES = 'abcdefgh';
 const CLOCK_TICK_MS = 100;
-const FLAG_PING_MS = 1000;   // オンラインで時計が0になったあと、サーバーに時間切れを確かめてもらう間隔
 const CLOCK_OPTIONS = Object.entries(CLOCK_PRESETS).map(([value, preset]) => ({ value, label: preset.label }));
 const HANDICAP_IDS = ['none', ...Object.keys(HANDICAPS)];
 const handicapLabel = (id) => HANDICAPS[id]?.label ?? '平手';
@@ -489,7 +488,7 @@ export default class UI {
             <p>タイトル画面（オンラインはロビー）で選べます。<strong>切れ負け</strong>（3分・5分・10分）は、持ち時間を使い切ると負けです。<strong>3分+2秒</strong>・<strong>5分+5秒</strong>は、1手指すたびに2秒・5秒が足されます（フィッシャー方式）。</p>
             <p>時計は、手番の人（引き分けの提案中は答える人）の分が減ります。残り10秒で時計が赤くなり、音で知らせます。時間切れでも、相手の駒がキングだけ（かキングと小駒1つ）でメイトできないときは引き分けです。CPU 戦では、アプリを閉じている間は時計が止まります（オンラインでは止まりません）。</p>
             <h3 data-tab="操作">CPU の強さ</h3>
-            <p>やさしい・ふつう・つよい・とてもつよい の4つ。強いほど先の手まで読みます。引き分けの提案は、CPU が形勢を読んで受けるか決めます。</p>`;
+            <p>やさしい・ふつう・つよい の3つ。強いほど先の手まで読みます。引き分けの提案は、CPU が形勢を読んで受けるか決めます。</p>`;
     }
 
     // ---- ゲーム画面 ----
@@ -565,43 +564,10 @@ export default class UI {
 
     // ---- 持ち時間 ----
 
-    // 時計の今の時刻（オンラインはサーバーの時刻に合わせる）
-    clockNow() {
-        const c = this.controller;
-        if (!c) return Date.now();
-        return c.isOnline ? c.net.serverNow() : c.clockNow();
-    }
-
     // 時計の数字だけを描き直す。手番の時計は、手番が始まった時刻からの経過を引いて出す
     updateClocks() {
         const v = this.view;
-        if (!v?.clock || !this.controller) return;
-        const { config, sides, running, startedAt } = v.clock;
-        const elapsed = running !== null && startedAt !== null ? Math.max(0, this.clockNow() - startedAt) : 0;
-        let runningRead = null;
-        document.querySelectorAll('[data-clock-seat]').forEach(el => {
-            const seat = Number(el.dataset.clockSeat);
-            const read = reading(config, sides[seat], seat === running ? elapsed : 0);
-            if (seat === running) runningRead = read;
-            const text = read.byoyomi ? `${formatClock(read.shown)}${read.periods > 1 ? `×${read.periods}` : ''}` : formatClock(read.shown);
-            if (el.textContent !== text) el.textContent = text;
-            el.classList.toggle('running', seat === running && !v.over);
-            el.classList.toggle('low', !v.over && isLow(read) && (seat === running || read.total === 0));
-            el.classList.toggle('paused', seat === running && Boolean(v.clockPaused));
-        });
-        if (running === null || v.over || !runningRead) return;
-        // 自分の時計（2人で遊ぶときは手番の人の時計）が残り10秒になったら、手番ごとに1回知らせる
-        const mine = v.twoPlayers || running === v.you;
-        const key = `${v.ply}:${running}:${v.clock.startedAt}`;
-        if (mine && isLow(runningRead) && runningRead.total > 0 && this.lowWarned !== key) {
-            this.lowWarned = key;
-            music.play('notify');
-        }
-        // オンラインで時計が0になったら、サーバーに時間切れを確かめてもらう（相手が操作しないときも終わるように）
-        if (this.controller.isOnline && runningRead.total === 0 && Date.now() - this.lastFlagPing >= FLAG_PING_MS) {
-            this.lastFlagPing = Date.now();
-            this.controller.net.ping();
-        }
+        paintClocks(v, this.controller, this, () => music.play('notify'), v?.ply);
     }
 
     // 画面の上から i 段目・左から j 列目の升の名前

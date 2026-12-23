@@ -12,7 +12,7 @@ describe('オンライン対戦（アバロン）', () => {
         const server = createTestServer(definition);
         const [a, b] = await server.createRoom(['くろ', 'しろ']);
         await a.send('setSettings', { settings: { level: 'easy', layout: 'belgian' } });
-        expect(b.last('lobby').settings).toEqual({ level: 'easy', layout: 'belgian' });
+        expect(b.last('lobby').settings).toEqual({ level: 'easy', layout: 'belgian', clock: 'none' });
         await a.send('start');
         const room = await server.store.getRoom(a.last('joined').roomCode);
         expect(room.game.level).toBe('easy');

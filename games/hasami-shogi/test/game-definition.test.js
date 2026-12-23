@@ -42,10 +42,10 @@ describe('オンライン対戦のゲームの定義', () => {
 
     it('ロビーの設定 rule：既定は五枚取り。all にすると全取り。知らない値は直前の値のまま', () => {
         const { settings } = definition;
-        expect(settings.defaults()).toEqual({ rule: 'five', level: 'normal' });
-        expect(settings.validate({ rule: 'all' }, settings.defaults())).toEqual({ rule: 'all', level: 'normal' });
-        expect(settings.validate({ rule: 'x' }, { rule: 'all' })).toEqual({ rule: 'all', level: 'normal' });
-        expect(settings.validate({}, { rule: 'five' })).toEqual({ rule: 'five', level: 'normal' });
+        expect(settings.defaults()).toEqual({ rule: 'five', level: 'normal', clock: 'none' });
+        expect(settings.validate({ rule: 'all' }, settings.defaults())).toEqual({ rule: 'all', level: 'normal', clock: 'none' });
+        expect(settings.validate({ rule: 'x' }, { rule: 'all' })).toEqual({ rule: 'all', level: 'normal', clock: 'none' });
+        expect(settings.validate({}, { rule: 'five' })).toEqual({ rule: 'five', level: 'normal', clock: 'none' });
         expect(create({ rule: 'five' }).rule).toBe('five');
         const game = create({ rule: 'all' });
         expect(game.rule).toBe('all');

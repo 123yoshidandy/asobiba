@@ -12,6 +12,7 @@ import { stepKey } from './rules.js';
 import * as Motion from './motion/motion.js';
 import { createSaveSlot } from './safe-storage.js';
 import { STALL_MESSAGE, createStallGuard } from './cpu-levels.js';
+import { withClockController } from './clock-kit.js';
 
 export const CPU_STEP_DELAY_MS = 550;
 const SAVE_KEY = 'santorini.save';
@@ -24,7 +25,7 @@ export const loadSavedGame = () => saveSlot.load();
 export const peekSavedGame = () => saveSlot.peek();   // 再生せずに読む（タイトルで「続きから」を出すか決めるとき）
 export const clearSavedGame = () => saveSlot.clear();
 
-export default class LocalGameController {
+class LocalGameController {
     // CPU が進まないときに、次の予約をやめる
     stallGuard = createStallGuard();
 
@@ -165,3 +166,6 @@ export default class LocalGameController {
         this.scheduleCpu();
     }
 }
+
+// 持ち時間（時間切れのタイマーと、隠れている間の一時停止）は clock-kit.js
+export default withClockController(LocalGameController);

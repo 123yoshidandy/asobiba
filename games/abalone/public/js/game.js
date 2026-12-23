@@ -6,6 +6,7 @@
 
 import { createSeed, createRandom } from './random.js';
 import { createState, legalMoves, examineMove, applyMove, moveKey, positionKey, BLACK, WHITE, LAYOUTS } from './rules.js';
+import { withClock } from './clock-kit.js';
 
 export const PLAYERS = 2;
 // 操作の種類ごとに、記録する項目
@@ -25,7 +26,7 @@ const ERRORS = {
 };
 export const errorMessage = (code) => ERRORS[code] ?? 'その動かし方はできません';
 
-export default class Game {
+class Game {
     // players: [{ name, isCPU }]、options: { seed, layout: 'standard' | 'belgian' | 'german' }
     constructor(players, options = {}) {
         if (players.length !== PLAYERS) throw new Error('2人で遊びます');
@@ -125,3 +126,6 @@ export default class Game {
 }
 
 export { moveKey };
+
+// 持ち時間（options.clock。clock-kit.js）。時間切れは、手番の側の負け
+export default withClock(Game, { finish: (game, winner) => { game.state = { ...game.state, result: { winner: game.players[winner].color } }; } });
