@@ -7,7 +7,7 @@ import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } fro
 import { notifyBrokenSave } from './safe-storage.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl, GAME } from './online-config.js';
-import { hydrateGameView, spotTaken } from './game-view.js';
+import { hydrateGameView, spotTaken, collectNews } from './game-view.js';
 import { attachOnlineExtras, cpuStepDelayFor, CPU_STEP_DELAY_MS } from './online-extras.js';
 import { currentUser, recordResult } from './netplay/user-stats.js';
 import { LOCAL_SELF_NAME } from './player-name.js';
@@ -33,6 +33,7 @@ const TOAST_MS = 2500;
 const AUTO_ROLL_DELAY_MS = 700;  // サイコロを振るしかないとき、自動で振るまでの間
 const END_ARM_MS = 800;          // 「手番を終える」は、出た直後は効かない（同じ場所のボタンを押そうとした指で終わらないように）
 const STAMP_MS = 2500;
+const NEWS_ICONS = 3; // 相手の札に出す、したことの数（新しいものから）
 const STAMPS = ['👍', '🙏', '😮', '😭', '🤝', '🎉']; // 対戦中に送れるスタンプ（サーバーの定義の stamps と同じ）
 const TITLE_SEED = 20261020;     // タイトル画面の絵に使う盤面
 
@@ -125,6 +126,7 @@ export default class UI {
         this.mode = null;       // 建てる場所を選んでいるもの（road / settlement / city）
         this.lastView = null;
         this.draft = null;      // 盤面で押して、まだ決めていない場所 { kind, id, piece, key }
+        this.news = new Map();  // ほかの人がしたこと（collectNews。自分が操作したら消す）
         this.toastTimer = null;
         this.autoTimer = null;
         this.endShown = false;  // 手番終了のボタンが出ているか
@@ -486,6 +488,7 @@ export default class UI {
         this.autoRejectedTrade = null;
         this.mode = null;
         this.draft = null;
+        this.news = new Map();
         this.controller = new LocalGameController(players, {
             onUpdate: () => this.renderGame(),
             onError: (message) => this.toast(message)
@@ -515,6 +518,7 @@ export default class UI {
                 this.lastView = null;
                 this.mode = null;
                 this.draft = null;
+                this.news = new Map();
                 attachOnlineExtras(controller, { onStamp: ({ seat, stamp }) => this.showStamp(seat, stamp) });
                 this.renderStampButtons();
                 $('stamp-button').classList.remove('hidden');
@@ -567,9 +571,13 @@ export default class UI {
         return view && this.controller.awaitingResponse ? { ...view, isMyTurn: false } : view;
     }
 
-    send(command) {
+    // auto: 画面が代わりに送る操作（サイコロの自動振り）
+    send(command, { auto = false } = {}) {
         unlockSound();
         this.draft = null;
+        // 自分で操作したら、ほかの人の印を消す（聞かれて答えるだけの、捨てる・交渉の返事は除く）
+        const me = this.view()?.me;
+        if (me && !auto && command.type !== 'discard' && command.type !== 'respondTrade') this.news.delete(me.id);
         return this.controller?.send(command) ?? false;
     }
 
@@ -588,6 +596,9 @@ export default class UI {
         // 建てる場所を選んでいる途中で、建てられなくなったらやめる
         if (this.mode && !this.canBuild(view, this.mode)) this.mode = null;
         this.dropStaleDraft(view);
+        if (previous && view.eventId > previous.eventId) {
+            collectNews(this.news, view.events.filter(e => e.id > previous.eventId), view.players.map(p => p.id));
+        }
 
         this.renderBoardArea(view);
         this.renderPlayers(view);
@@ -687,11 +698,19 @@ export default class UI {
             labels: this.assist ? Object.fromEntries((spots.vertices ?? []).map(v => [v, vertexPips(view.board, v)])) : null,
             rolled: this.assist && sum !== 7 ? sum : null,
             draft: this.draft && { ...this.draft, owner: view.me.id },
+            marks: this.boardMarks(view),
             onVertex: (vertex) => this.tapSpot('vertex', vertex),
             onEdge: (edge) => this.tapSpot('edge', edge),
             onHex: (hex) => this.tapSpot('hex', hex)
         });
         this.renderDice(view);
+    }
+
+    // 自分の前の操作より後の、ほかの人の駒と盗賊
+    boardMarks(view) {
+        const news = this.news.get(view.me?.id);
+        if (!news) return {};
+        return { vertices: [...news.vertices], edges: [...news.edges], robber: news.robber ? view.robber : null };
     }
 
     // 前のビューから新しく置かれた建物と道（目立たせる）
@@ -915,6 +934,8 @@ export default class UI {
             // 札では色の印の代わりに、上の縁をその人の色にする（狭い札でも名前の幅を取れるように）
             row.style.setProperty('--player-color', PLAYER_COLORS[player.id]);
             const head = element('div', { className: 'tile-head' }, [name]);
+            const acts = this.news.get(view.me?.id)?.acts.get(player.id);
+            if (acts) head.append(this.newsIcons(player.id, acts));
             head.append(points);
             if (player.proxy) head.append(element('span', { className: 'badge muted', text: '代行' }));
             row.append(head, stats);
@@ -923,6 +944,13 @@ export default class UI {
             if (player.proxy) row.append(element('span', { className: 'badge muted', text: '代行' }));
         }
         return row;
+    }
+
+    // 相手の札の、したことの小さな絵（道・開拓地・都市を建てた／奪った）
+    newsIcons(owner, acts) {
+        const words = acts.map(what => (what === 'steal' ? '奪った' : `${PIECE_NAMES[what]}を建てた`));
+        return element('span', { className: 'news', title: words.join('、') }, acts.slice(-NEWS_ICONS).map(what => (
+            what === 'steal' ? element('span', { className: 'news-steal', text: '奪' }) : pieceIcon(what, owner, 'news-icon'))));
     }
 
     // 今すべきこと。なければ最新の出来事
@@ -1364,7 +1392,7 @@ export default class UI {
         if (!onlyRoll(view)) return;
         this.autoTimer = setTimeout(() => {
             const current = this.view();
-            if (this.screen === 'game' && onlyRoll(current) && !document.querySelector('dialog[open]')) this.send({ type: 'roll' });
+            if (this.screen === 'game' && onlyRoll(current) && !document.querySelector('dialog[open]')) this.send({ type: 'roll' }, { auto: true });
         }, AUTO_ROLL_DELAY_MS);
     }
 

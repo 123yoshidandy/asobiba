@@ -89,7 +89,8 @@ export const BOARD_VIEWBOX = '-312 -282 624 564';
 // state: { board, robber, buildings, roads }
 // options: { spots: { vertices, edges, hexes }, onVertex, onEdge, onHex, recent: { vertex, edge },
 //            best: { vertex, edge, hex }（おすすめに★を付ける）, labels: { 頂点: 数字 }（候補の印に出す）, rolled: 出た目,
-//            draft: { kind: 'vertex' | 'edge' | 'hex', id, piece, owner }（決める前の下書き。薄く置いて見せる） }
+//            draft: { kind: 'vertex' | 'edge' | 'hex', id, piece, owner }（決める前の下書き。薄く置いて見せる）,
+//            marks: { vertices, edges, robber: タイル }（自分の前の操作より後の、ほかの人の駒と盗賊の印） }
 // 角と辺は、押した位置にいちばん近い候補を選ぶ（見た目より当たりが広い）
 export function renderBoard(root, state, options = {}) {
     root.setAttribute('viewBox', BOARD_VIEWBOX);
@@ -132,6 +133,22 @@ export function renderBoard(root, state, options = {}) {
         if (!building) return;
         root.append(buildingPiece(vertexId, building, options.recent?.vertex === vertexId));
     });
+
+    // 前に操作してから、ほかの人が置いた駒と動かした盗賊（動かない輪）
+    const marks = options.marks ?? {};
+    const ring = (x, y, r) => root.append(svg('circle', { class: 'news-ring', cx: x, cy: y, r }));
+    (marks.edges ?? []).forEach(id => {
+        const { x, y } = at(GEOMETRY.edges[id]);
+        ring(x, y, 13);
+    });
+    (marks.vertices ?? []).forEach(id => {
+        const { x, y } = at(GEOMETRY.vertices[id]);
+        ring(x, y, 17);
+    });
+    if (marks.robber !== null && marks.robber !== undefined) {
+        const { x, y } = at(GEOMETRY.hexes[marks.robber]);
+        ring(x, y - 26, 22);
+    }
 
     // 候補（タップで選ぶ）
     const spots = options.spots ?? {};
