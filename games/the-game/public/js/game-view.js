@@ -1,7 +1,22 @@
 /**
  * 見る人ごとの状態。ほかの人の手札と山札の並びは入れず、枚数だけを入れる（シードも入れない）
  * 合図は全員に見える。viewer が null なら観戦者（手札なし）
+ * recent は、自分が番を終えてから仲間がしたこと。stuck は、出せなくなって終わった後だけ、その人の残りの手札
  */
+
+function recentOf(game, viewer) {
+    let start = 0;
+    for (let i = game.commands.length - 1; i >= 0; i--) {
+        const { seat, command } = game.commands[i];
+        if (seat === viewer && command.type === 'end') {
+            start = i + 1;
+            break;
+        }
+    }
+    return game.commands.slice(start)
+        .filter(c => c.seat !== viewer && (c.command.type === 'play' || c.command.type === 'signal'))
+        .map(({ seat, command }) => ({ type: command.type, seat, pile: command.pile, ...(command.type === 'play' ? { card: command.card } : {}) }));
+}
 
 export function createGameView(game, viewer) {
     const seated = viewer !== null && viewer !== undefined && !!game.players[viewer];
@@ -29,6 +44,8 @@ export function createGameView(game, viewer) {
         phase: game.phase,
         result: game.result ? { ...game.result } : null,
         logs: game.logs.slice(-80),
-        lastMove: game.lastMove ? { ...game.lastMove } : null
+        lastMove: game.lastMove ? { ...game.lastMove } : null,
+        recent: seated ? recentOf(game, viewer) : [],
+        stuck: game.result && !game.result.win ? { seat: game.current, hand: [...game.hands[game.current]] } : null
     };
 }

@@ -41,6 +41,17 @@ describe('オンライン対戦のゲームの定義', () => {
         expect(snapshot(game)).toBe(before);
     });
 
+    it('出せなくなった人の残りの手札は、終局の後だけビューに入る', () => {
+        const game = create();
+        expect(definition.view(game, 0).stuck).toBe(null);
+        while (!game.isOver) game.applyCommand(game.current, suggest(game, game.current));
+        if (!game.result.win) {
+            const stuck = { seat: game.current, hand: game.hands[game.current] };
+            expect(definition.view(game, 0).stuck).toEqual(stuck);
+            expect(definition.spectatorView(game).stuck).toEqual(stuck);
+        }
+    });
+
     it('ほかの人の手札とシードは、ビューに入らない', () => {
         const game = create();
         const view = definition.view(game, 0);

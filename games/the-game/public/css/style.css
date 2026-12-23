@@ -353,6 +353,26 @@ button { font: inherit; color: inherit; touch-action: manipulation; }
 .my-mark.stop { border-style: solid; border-color: var(--stop); color: var(--stop); }
 .my-mark.good { border-style: solid; border-color: var(--good); color: var(--good); }
 
+.pile-stuck {
+    position: absolute;
+    left: 50%;
+    top: 4px;
+    transform: translateX(-50%);
+    padding: 3px 5px;
+    border-radius: 999px;
+    background: var(--stop);
+    color: #24140a;
+    font-size: 11px;
+    font-weight: 800;
+    line-height: 1;
+    white-space: nowrap;
+}
+.mark.moved { background: var(--paper); padding: 0 5px; }
+.mark.new { box-shadow: 0 0 0 2px #fff2c4; }
+.result-stuck { margin: 10px 0 4px; font-weight: 800; text-align: center; }
+.result-hand { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; font-size: 40px; line-height: 0; }
+.result-tops { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 12px; margin: 6px 0 0; font-size: 13px; color: var(--ink-soft); }
+
 /* 出したばかりのカード */
 .pile.just .card.flip { animation: land calc(0.35s * var(--motion-scale, 1)) ease-out backwards; }
 @keyframes land {

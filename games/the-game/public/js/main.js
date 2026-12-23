@@ -4,7 +4,7 @@
  */
 
 import LocalGameController from './game-controller.js';
-import { PILE_NAMES, MARK_NAMES, BACK_STEP, CARD_COUNT } from './game.js';
+import { PILE_NAMES, MARK_NAMES, BACK_STEP, CARD_COUNT, LOWEST, HIGHEST, canPlayMore } from './game.js';
 import { CPU_HELP, LEVELS, LEVEL_NAMES, normalizeLevel } from './cpu.js';
 import * as storage from './storage.js';
 import { music } from './music.js';
@@ -29,6 +29,7 @@ const app = {
     selected: null,    // 選んでいる手札のカード
     hint: null,        // ヒントのおすすめの手（場面が変わったら消す）
     signalPile: null,  // 合図を選んでいる山
+    note: '',          // 出せない山を押したときの理由
     resultTimer: null,
     lastHoldCount: null, // カードの着地の動きを数えた、最後の手番の数
     settings: (s => ({ ...s, level: normalizeLevel(s.level) }))({ count: 3, level: 'normal', ...storage.load('settings', {}) })
@@ -52,6 +53,14 @@ const isMyTurn = view => !!view && !view.result && view.viewer !== null && view.
 function jumpFor(pile, card) {
     const jump = pile.dir === 'up' ? card - pile.top : pile.top - card;
     return jump > 0 || jump === -BACK_STEP ? jump : null;
+}
+
+// その山に出せる札の説明
+function blockedText(pile, index) {
+    const up = pile.dir === 'up';
+    const back = up ? pile.top - BACK_STEP : pile.top + BACK_STEP;
+    const range = `${pile.top}より${up ? '大きい' : '小さい'}札`;
+    return `${PILE_NAMES[index]}には${range}${back >= LOWEST && back <= HIGHEST ? `か${back}` : ''}`;
 }
 
 // ===== 画面の切り替え =====
@@ -96,6 +105,7 @@ function beginGame(controller) {
     app.view = null;
     app.selected = null;
     app.hint = null;
+    app.note = '';
     for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close();
     app.controller = controller;
     showScene('game');
@@ -130,8 +140,8 @@ const online = new NetplayLobby({
 app.online = online;
 
 function goHome() {
-    // オンライン対戦は、確かめてから部屋を出る（抜けた席は CPU が引き継ぐ）
-    if (app.controller?.isOnline) return online.confirmLeave();
+    // オンライン対戦は、確かめてから部屋を出る（抜けた席は CPU が引き継ぐ）。終局のあとは、確かめずに出る
+    if (app.controller?.isOnline) return app.view?.result ? online.leave() : online.confirmLeave();
     app.controller?.stop();
     app.controller = null;
     app.resultTimer?.();
@@ -148,6 +158,7 @@ function update() {
     const view = app.controller.getView();
     if (previous && view.commandCount !== previous.commandCount) {
         app.hint = null;
+        app.note = '';
         if (app.selected !== null && !view.hand.includes(app.selected)) app.selected = null;
         if (!isMyTurn(view)) app.selected = null;
         // ほかの人の手は notify、自分の番になったら turn（CPU が続けて出すときは最後に1回）
@@ -222,16 +233,26 @@ function renderPiles(view) {
             ? `<span class="card base"><span class="num">${pile.top}</span></span>`
             : cardHtml(pile.top, just === i ? 'flip' : '');
         const jumpText = jump === null ? '' : jump === -BACK_STEP ? '10戻し' : `+${jump}`;
+        // 選んだ札をここに出すと、決まった枚数の残りが出せなくなる
+        const needed = view.required - view.played - 1;
+        const stuck = jump !== null && needed > 0 && !canPlayMore(
+            view.piles.map((p, j) => (j === i ? { dir: p.dir, top: app.selected } : p)),
+            view.hand.filter(card => card !== app.selected), needed);
+        // 自分が番を終えてから、仲間がこの山にしたこと
+        const recent = (view.recent ?? []).filter(m => m.pile === i);
+        const played = recent.filter(m => m.type === 'play').map(m => m.card);
+        const moved = played.length ? `<span class="mark moved" title="仲間が出した札">${played.length > 3 ? '…' : ''}${played.slice(-3).join('→')}</span>` : '';
+        const changed = seat => (recent.some(m => m.type === 'signal' && m.seat === seat) ? ' new' : '');
         const marks = view.players
             .filter(p => p.seat !== view.viewer && p.signals[i])
-            .map(p => `<span class="mark ${p.signals[i]}" title="${escapeHtml(p.name)}：${MARK_NAMES[p.signals[i]]}"><svg><use href="#sym-${p.signals[i]}"/></svg>${escapeHtml(p.name.slice(0, 4))}</span>`)
+            .map(p => `<span class="mark ${p.signals[i]}${changed(p.seat)}" title="${escapeHtml(p.name)}：${MARK_NAMES[p.signals[i]]}"><svg><use href="#sym-${p.signals[i]}"/></svg>${escapeHtml(p.name.slice(0, 4))}</span>`)
             .join('');
         const mine = view.viewer !== null ? view.players[view.viewer].signals[i] : null;
         const myMark = view.viewer === null || view.result ? '' : `<button type="button" class="my-mark${mine ? ` ${mine}` : ''}" data-mark-pile="${i}" aria-label="${PILE_NAMES[i]}に合図">${mine ? `<svg><use href="#sym-${mine}"/></svg>` : ''}${mine === 'stop' ? '出さないで' : mine === 'good' ? '大事' : '合図'}</button>`;
         return `<div class="${cls}" data-pile="${i}">
             <div class="pile-head"><svg><use href="#sym-${pile.dir}"/></svg>${pile.dir === 'up' ? '上り' : '下り'}</div>
-            <button type="button" class="pile-slot" data-pile="${i}" aria-label="${PILE_NAMES[i]}（${pile.top}）">${top}<span class="pile-jump${jump === -BACK_STEP ? ' back' : ''}">${jumpText}</span></button>
-            <div class="pile-marks">${marks}</div>
+            <button type="button" class="pile-slot" data-pile="${i}" aria-label="${PILE_NAMES[i]}（${pile.top}）">${top}<span class="pile-jump${jump === -BACK_STEP ? ' back' : ''}">${jumpText}</span>${stuck ? '<span class="pile-stuck">次が出せない</span>' : ''}</button>
+            <div class="pile-marks">${moved}${marks}</div>
             ${myMark}
         </div>`;
     }).join('');
@@ -242,7 +263,7 @@ function renderStatus(view) {
     if (view.result) text = view.result.win ? '98枚すべて出し切った' : `残り${view.result.remaining}枚で終わり`;
     else if (isMyTurn(view)) {
         const left = view.required - view.played;
-        text = left > 0 ? `あなたの番　あと${left}枚${view.required === 1 ? '' : '以上'}` : 'あなたの番　続けて出すか、番を終える';
+        text = app.note || (left > 0 ? `あなたの番　あと${left}枚${view.required === 1 ? '' : '以上'}` : 'あなたの番　続けて出すか、番を終える');
     } else text = `${escapeHtml(nameOf(view, view.current))}の番`;
     $('#status').innerHTML = text;
     $('#status').classList.toggle('mine', isMyTurn(view));
@@ -282,6 +303,7 @@ function onPlayClick(event) {
         if (!isMyTurn(view)) return;
         const card = Number(cardButton.dataset.card);
         app.selected = app.selected === card ? null : card;
+        app.note = '';
         music.play(app.selected === null ? 'cancel' : 'select');
         render(view);
         return;
@@ -291,11 +313,14 @@ function onPlayClick(event) {
         const pile = Number(pileButton.dataset.pile);
         const jump = jumpFor(view.piles[pile], app.selected);
         if (jump === null) {
+            app.note = blockedText(view.piles[pile], pile);
             music.play('error');
+            renderStatus(view);
             return;
         }
         const card = app.selected;
         app.selected = null;
+        app.note = '';
         if (send({ type: 'play', card, pile })) music.play(jump === -BACK_STEP ? 'gain' : 'place');
     }
 }
@@ -366,6 +391,15 @@ function openLog() {
 
 // ===== 結果 =====
 
+// 出せなくなった人の残りの手札と、そのときの山
+function stuckHtml(view) {
+    if (!view.stuck) return '';
+    const tops = view.piles.map((pile, i) => `<span>${PILE_NAMES[i]} <b>${pile.top}</b></span>`).join('');
+    return `<p class="result-stuck">${escapeHtml(nameOf(view, view.stuck.seat))}が出せなくなりました</p>
+        <div class="result-hand">${view.stuck.hand.map(card => cardHtml(card)).join('')}</div>
+        <p class="result-tops">${tops}</p>`;
+}
+
 function showResult() {
     const view = app.view;
     if (!view || !view.result || app.scene !== 'game') return;
@@ -379,7 +413,7 @@ function showResult() {
             <li>出したカード <b>${r.played}</b> / ${CARD_COUNT}</li>
             <li>10戻し <b>${view.backs}</b>回</li>
             <li>番の数 <b>${r.turns}</b></li>
-        </ul>`;
+        </ul>${stuckHtml(view)}`;
     if (!$('#result-dialog').open) openDialog($('#result-dialog'));
 }
 
