@@ -913,7 +913,7 @@ export default class UI {
             if (lack) node.classList.add('lack');
             return node;
         };
-        const chip = (n) => element('span', { className: 'coach-num', text: String(n) });
+        const chip = (n) => element('span', { className: `coach-num${n === 6 || n === 8 ? ' hot' : ''}`, text: String(n) });
         fill('coach', element('div', { className: 'coach' }, [element('p', { className: 'coach-text' }, [
             element('span', { text: '開拓地を建てると1点増え、資源も増えます。' }),
             element('span', {}, [icon('wood'), icon('brick'), icon('sheep', true), icon('wheat', true), 'のうち、羊毛と小麦があと2枚足りません。']),
