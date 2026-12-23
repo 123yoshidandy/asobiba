@@ -4,6 +4,8 @@
  * タップで操作し、長押しでカードの詳細を出す
  */
 
+import { buyError, attackError } from './game.js';
+import { lastTurnSummary } from './game-view.js';
 import { CARDS, FACTIONS, TRADE_CARDS, EXPLORER, SCOUT, VIPER } from './cards.js';
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame, CPU_ACTION_DELAY_MS } from './game-controller.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
@@ -23,6 +25,7 @@ import { cpuLevelSetting } from './cpu-levels.js';
 const SETTINGS_KEY = 'star-realms.settings';
 const CPU_NAMES = { easy: 'CPU1', normal: 'CPU1', strong: 'CPU1' };
 const RESULT_DELAY_MS = 800;
+const GUARD_MS = 450; // ボタンが切り替わった直後の、指やマウスの二度押しを受け付けない
 const LONG_PRESS_MS = 450;
 
 const $ = (selector) => document.querySelector(selector);
@@ -131,6 +134,10 @@ export default class UI {
         else document.querySelectorAll('dialog[open]').forEach(d => d.close());
         this.controller = controller;
         this.hintCommand = null;
+        this.armedBuy = null;
+        this.armedEnd = null;
+        this.actionsKey = '';
+        this.actionGuardUntil = 0;
         // ヒント（と待った）はローカル対戦だけ
         document.querySelectorAll('#hint, #undo').forEach(el => { el.hidden = Boolean(controller.isOnline); });
         this.view = null;
@@ -193,6 +200,7 @@ export default class UI {
         });
         $('#actions').addEventListener('click', (event) => {
             const act = event.target.closest('[data-end]')?.dataset.end;
+            if (act && this.guarded(event)) return;
             if (act === 'result') $('#result').showModal();
             else if (act === 'again') $('#again').click();
         });
@@ -264,8 +272,9 @@ export default class UI {
         });
         $('#actions').addEventListener('click', (event) => {
             const button = event.target.closest('button[data-act]');
-            if (!button || button.disabled) return;
+            if (!button || button.disabled || this.guarded(event)) return;
             const act = button.dataset.act;
+            if (act === 'end' && this.askEnd()) return;
             if (act === 'playAll') this.send({ type: 'playAll' });
             else if (act === 'attack') this.send({ type: 'attack', target: 'player' });
             else if (act === 'end') this.send({ type: 'end' });
@@ -306,7 +315,33 @@ export default class UI {
     send(command) {
         if (!this.controller) return false;
         this.hintCommand = null;
+        this.armedBuy = null;
+        this.armedEnd = null;
         return this.controller.send(command);
+    }
+
+    // キーボードからの操作（detail が 0）は、二度押しにならないので待たせない
+    guarded(event) {
+        return event.detail > 0 && performance.now() < this.actionGuardUntil;
+    }
+
+    // 手札か戦闘が残っているときは、1回目は確かめの表示にするだけ。残りが変わったら1回目は取り消し
+    endWarning() {
+        const v = this.view;
+        if (v.players[v.you].hand?.length) return '手札あり';
+        return v.turn.combat > 0 ? '戦闘あり' : null;
+    }
+
+    endKey() {
+        const v = this.view;
+        return `${v.turnNumber}:${v.players[v.you].hand?.length}:${v.turn.combat}`;
+    }
+
+    askEnd() {
+        if (!this.endWarning() || this.armedEnd === this.endKey()) return false;
+        this.armedEnd = this.endKey();
+        this.renderActions(this.view);
+        return true;
     }
 
     answer(command) {
@@ -349,9 +384,14 @@ export default class UI {
 
     canBuy(card) {
         const v = this.view;
-        if (!this.canAct()) return false;
-        if (card.id === 'explorer') return v.explorers > 0 && v.turn.trade >= EXPLORER.cost;
-        return v.turn.trade >= CARDS[card.key].cost;
+        if (!this.canAct() || (card.id === 'explorer' && v.explorers <= 0)) return false;
+        return buyError(v.turn.trade, CARDS[card.key].cost) === null;
+    }
+
+    // 基地（card）か権威（null）を攻撃できない理由
+    attackReason(card) {
+        const v = this.view;
+        return attackError(v.turn.combat, v.players[1 - v.you].bases.map(b => b.key), card?.key ?? null);
     }
 
     canScrap(card) {
@@ -364,26 +404,32 @@ export default class UI {
     }
 
     canAttackBase(card) {
-        const v = this.view;
-        const opp = v.players[1 - v.you];
-        if (!this.canAct() || v.turn.combat <= 0) return false;
-        const c = CARDS[card.key];
-        if (c.type !== 'outpost' && this.hasOutpost(opp)) return false;
-        return v.turn.combat >= c.defense;
+        return this.canAct() && this.attackReason(card) === null;
     }
 
     canAttackPlayer() {
-        const v = this.view;
-        return this.canAct() && v.turn.combat > 0 && !this.hasOutpost(v.players[1 - v.you]);
+        return this.canAct() && this.attackReason(null) === null;
     }
 
     tapCard(zone, rawId) {
         if (!this.view) return;
         const card = this.findCard(zone, rawId);
         if (!card) return;
+        const armed = this.armedBuy;
+        if (armed !== null) {
+            this.armedBuy = null;
+            this.renderRow(this.view);
+        }
         if (zone === 'hand' && this.canAct()) this.send({ type: 'play', card: card.id });
-        else if (zone === 'row' && this.canBuy(card)) this.send({ type: 'buy', card: card.id });
-        else if (zone === 'oppBase' && this.canAttackBase(card)) this.send({ type: 'attack', target: card.id });
+        else if (zone === 'row' && this.canBuy(card)) {
+            // 獲得は戻せないので、同じカードをもう一度押して決める
+            if (armed === String(card.id)) return this.send({ type: 'buy', card: card.id });
+            this.armedBuy = String(card.id);
+            this.renderRow(this.view);
+            this.markHint();
+            music.play('select');
+            this.toast(`もう一度押すと${CARDS[card.key].name}を獲得します`);
+        } else if (zone === 'oppBase' && this.canAttackBase(card)) this.send({ type: 'attack', target: card.id });
         else this.showDetail(zone, rawId);
     }
 
@@ -450,6 +496,7 @@ export default class UI {
         const before = moved ? measure() : null;
         const previous = this.view;
         this.view = view;
+        if (moved) this.armedBuy = null;
         // 始めた時点までの出来事は鳴らさない
         const lastSeq = this.lastSeq;
         this.lastSeq = view.events.at(-1)?.seq ?? 0;
@@ -459,8 +506,7 @@ export default class UI {
         this.renderRow(view);
         this.renderHand(view);
         animate(before, previous, view);
-        const last = view.logs.at(-1) ?? '';
-        $('#ticker').textContent = last;
+        $('#ticker').textContent = this.summaryText(view) ?? view.logs.at(-1) ?? '';
         this.syncPrompt(view);
         this.renderActions(view);
         if (!this.canAct()) this.hintCommand = null;
@@ -473,6 +519,18 @@ export default class UI {
                 this.showResult();
             }, RESULT_DELAY_MS);
         }
+    }
+
+    summaryText(view) {
+        const sum = lastTurnSummary(view);
+        if (!sum) return null;
+        const names = keys => keys.map(k => CARDS[k].name).join('・');
+        const parts = [];
+        if (sum.discard) parts.push(`捨てる${sum.discard}枚`);
+        if (sum.damage) parts.push(`攻撃${sum.damage}`);
+        if (sum.destroyed.length) parts.push(`破壊：${names(sum.destroyed)}`);
+        if (sum.gained.length) parts.push(`獲得：${names(sum.gained)}`);
+        return `${view.players[sum.seat].name}の手番：${parts.join('　') || '何もなし'}`;
     }
 
     statsHtml(p, view, mine) {
@@ -521,6 +579,7 @@ export default class UI {
             ? cardHtml('explorer', { cls: `${this.canBuy(explorer) ? 'can' : ''} stack`, attrs: `data-zone="row" data-id="explorer" data-count="${view.explorers}"` })
             : '<div class="card empty-slot"></div>';
         $('#trade-row').innerHTML = row + ex;
+        if (this.armedBuy !== null) $(`#trade-row [data-id="${this.armedBuy}"]`)?.classList.add('armed');
     }
 
     renderHand(view) {
@@ -534,32 +593,37 @@ export default class UI {
     renderEndActions() {
         const spectator = [this.view.you, this.view.seat].includes(null);
         const again = spectator ? '' : '<button type="button" class="btn primary" data-end="again">もう一度</button>';
-        $('#actions').innerHTML = `<button type="button" class="btn secondary" data-end="result">結果</button>${again}`;
+        this.setActions('end', `<button type="button" class="btn secondary" data-end="result">結果</button>${again}`);
+    }
+
+    // 並ぶボタンや押せるものが切り替わったら、少しの間は押せないようにする
+    setActions(key, html) {
+        if (key !== this.actionsKey) this.actionGuardUntil = performance.now() + GUARD_MS;
+        this.actionsKey = key;
+        $('#actions').innerHTML = html;
     }
 
     renderActions(view) {
         // 終局の盤を見ている間は、「結果」と「もう一度」を出す
         if (this.view?.phase !== 'end') this.resultClosed = false;
         else if (this.resultClosed) return this.renderEndActions();
-        const el = $('#actions');
-        if (view.phase === 'end' || !this.controller) {
-            el.innerHTML = '';
-            return;
-        }
+        if (view.phase === 'end' || !this.controller) return this.setActions('', '');
         if (this.myPrompt()) {
-            el.innerHTML = this.promptHidden ? '<button class="btn primary" data-act="prompt">選ぶ</button>' : '';
-            return;
+            return this.promptHidden
+                ? this.setActions('prompt', '<button class="btn primary" data-act="prompt">選ぶ</button>')
+                : this.setActions('', '');
         }
-        if (!this.canAct()) {
-            el.innerHTML = '';
-            return;
-        }
-        const me = view.players[view.you];
-        const buttons = [];
-        if ((me.hand ?? []).length) buttons.push('<button class="btn secondary" data-act="playAll">全部出す</button>');
-        if (this.canAttackPlayer()) buttons.push(`<button class="btn attack" data-act="attack">攻撃 ${view.turn.combat}</button>`);
-        buttons.push(`<button class="btn ${buttons.length ? 'end' : 'primary'}" data-act="end">手番を終える</button>`);
-        el.innerHTML = buttons.join('');
+        if (!this.canAct()) return this.setActions('', '');
+        // 3つの席はいつも同じ場所に置き、使えないものは押せなくする
+        const hand = view.players[view.you].hand?.length ?? 0;
+        const attack = this.canAttackPlayer();
+        const combat = view.turn.combat;
+        const attackLabel = combat <= 0 ? '攻撃' : attack ? `攻撃 ${combat}` : '前哨を先に';
+        const warning = this.armedEnd === this.endKey() ? this.endWarning() : null;
+        const endLabel = warning ? `<span class="again-label">もう一度<small>${warning}</small></span>` : '手番を終える';
+        this.setActions(`turn:${hand > 0}:${attack}`, `<button class="btn secondary" data-act="playAll" ${hand ? '' : 'disabled'}>全部出す</button>
+            <button class="btn attack" data-act="attack" ${attack ? '' : 'disabled'}>${attackLabel}</button>
+            <button class="btn ${hand || attack ? 'end' : 'primary'}" data-act="end">${endLabel}</button>`);
     }
 
     // ---- 効果で選ぶもの ----
@@ -668,9 +732,26 @@ export default class UI {
         if (zone === 'row' && this.canBuy(card)) buttons.push(`<button class="btn primary" data-act="buy" ${idAttr}>獲得</button>`);
         if (zone === 'mine' && this.canScrap(card)) buttons.push(`<button class="btn attack" data-act="scrap" ${idAttr}>廃棄して使う</button>`);
         if (zone === 'oppBase' && this.canAttackBase(card)) buttons.push(`<button class="btn attack" data-act="attack" ${idAttr}>攻撃</button>`);
+        const reason = this.detailReason(zone, card);
+        if (reason) buttons.push(`<button class="btn secondary" disabled>${reason}</button>`);
         buttons.push('<button class="btn secondary" data-act="close">閉じる</button>');
         $('#detail-buttons').innerHTML = buttons.join('');
         if (!$('#detail').open) $('#detail').showModal();
+    }
+
+    // 獲得・攻撃ができないときに、詳細の窓に出す理由
+    detailReason(zone, card) {
+        if (!this.canAct()) return null;
+        const v = this.view;
+        const c = CARDS[card.key];
+        if (zone === 'row') {
+            if (card.id === 'explorer' && v.explorers <= 0) return null;
+            return buyError(v.turn.trade, c.cost) ? `交易があと${c.cost - v.turn.trade}` : null;
+        }
+        if (zone !== 'oppBase') return null;
+        const error = this.attackReason(card);
+        if (!error) return null;
+        return error === '先に前哨を破壊してください' && v.turn.combat > 0 ? '先に前哨を壊す' : `戦闘があと${c.defense - v.turn.combat}`;
     }
 
     showPile(seat) {

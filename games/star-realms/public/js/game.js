@@ -34,6 +34,19 @@ export const COMMAND_FIELDS = {
 
 const name = (key) => CARDS[key].name;
 
+// 獲得・攻撃ができない理由（できるなら null）。画面も、理由を出すのにこれを使う
+export const buyError = (trade, cost) => (trade >= cost ? null : '交易が足りません');
+
+// bases：相手の基地の種類の並び、target：狙う基地の種類（権威なら null）
+export function attackError(combat, bases, target) {
+    if (combat <= 0) return '戦闘がありません';
+    const outpost = bases.some(key => CARDS[key].type === 'outpost');
+    if (target === null) return outpost ? '先に前哨を破壊してください' : null;
+    const c = CARDS[target];
+    if (c.type !== 'outpost' && outpost) return '先に前哨を破壊してください';
+    return combat >= c.defense ? null : '戦闘が足りません';
+}
+
 export default class Game {
     // players: [{ name, isCPU, cpuLevel }]、options: { seed, startPlayer }
     constructor(players, options = {}) {
@@ -128,6 +141,7 @@ export default class Game {
             topdeckNext: false
         };
         this.emit({ type: 'turn', seat: this.current, turn: this.turnNumber });
+        this.log(`${p.name}の手番`);
         if (p.pendingDiscard > 0) {
             const n = Math.min(p.pendingDiscard, p.hand.length);
             p.pendingDiscard = 0;
@@ -288,10 +302,10 @@ export default class Game {
     check_buy(seat, { card }) {
         if (card === 'explorer') {
             if (this.explorers <= 0) return 'エクスプローラーはもうありません';
-            return this.turn.trade >= EXPLORER.cost ? null : '交易が足りません';
+            return buyError(this.turn.trade, EXPLORER.cost);
         }
         if (!this.tradeRow.includes(card)) return 'そのカードは交易の列にありません';
-        return this.turn.trade >= CARDS[this.keyOf(card)].cost ? null : '交易が足りません';
+        return buyError(this.turn.trade, CARDS[this.keyOf(card)].cost);
     }
 
     do_buy(seat, { card }) {
@@ -357,13 +371,9 @@ export default class Game {
 
     check_attack(seat, { target }) {
         const opp = this.players[1 - seat];
-        if (this.turn.combat <= 0) return '戦闘がありません';
-        if (target === 'player') return this.hasOutpost(opp.id) ? '先に前哨を破壊してください' : null;
-        if (!opp.bases.includes(target)) return 'その基地はありません';
-        const c = CARDS[this.keyOf(target)];
-        if (c.type !== 'outpost' && this.hasOutpost(opp.id)) return '先に前哨を破壊してください';
-        if (this.turn.combat < c.defense) return '戦闘が足りません';
-        return null;
+        const face = target === 'player';
+        if (this.turn.combat > 0 && !face && !opp.bases.includes(target)) return 'その基地はありません';
+        return attackError(this.turn.combat, opp.bases.map(id => this.keyOf(id)), face || this.turn.combat <= 0 ? null : this.keyOf(target));
     }
 
     do_attack(seat, { target }) {
@@ -476,7 +486,10 @@ export default class Game {
             list.forEach(id => { this.takeFromRow(id); this.scrapHeap.push(id); });
             if (list.length) this.log(`${p.name}：交易の列の${name(this.keyOf(list[0]))}を廃棄しました`);
         } else if (pr.kind === 'destroyBase') {
-            list.forEach(id => this.destroyBase(opp, id));
+            list.forEach(id => {
+                this.destroyBase(opp, id);
+                this.emit({ type: 'destroy', seat, key: this.keyOf(id) });
+            });
         } else if (pr.kind === 'copyShip') {
             const as = this.keyOf(list[0]);
             this.turn.used[pr.source] = { ...(this.turn.used[pr.source] ?? {}), as };
@@ -487,6 +500,7 @@ export default class Game {
             list.forEach(id => {
                 this.takeFromRow(id);
                 this.gain(p, id, true);
+                this.emit({ type: 'gain', seat, key: this.keyOf(id) });
             });
         }
     }
