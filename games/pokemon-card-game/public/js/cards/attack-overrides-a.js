@@ -126,7 +126,7 @@ function shuffleIntoDeck(game, pokemon) {
     const name = game.topCard(pokemon).name;
     if (owner.active === pokemon) owner.active = null;
     else game.removeCard(owner.bench, pokemon);
-    owner.deck.push(...pokemon.cards, ...pokemon.energies, ...(pokemon.tool ? [pokemon.tool] : []));
+    owner.deck.push(...pokemon.cards, ...pokemon.energies, ...game.toolsOf(pokemon));
     game.shuffleDeck(owner);
     game.log(`${owner.name}の${name}と、ついているカードを山札にもどして切った`);
 }
@@ -184,7 +184,7 @@ function discardAtNextTurnEnd(ctx) {
 }
 
 // ほかのワザを、このワザとして使う（そのワザのダメージと効果。エネルギーはいらない）
-function useAttackAsThis(ctx, attack) {
+export function useAttackAsThis(ctx, attack) {
     ctx.game.log(`「${attack.name}」として使う`);
     ctx.copied = attack;
     ctx.attack = attack;
@@ -1787,7 +1787,7 @@ export const ATTACK_OVERRIDES = {
                     if (player.active === attacker) player.active = null;
                     else game.removeCard(player.bench, attacker);
                     player.hand.push(...attacker.cards);
-                    player.discard.push(...attacker.energies, ...(attacker.tool ? [attacker.tool] : []));
+                    player.discard.push(...attacker.energies, ...game.toolsOf(attacker));
                     game.log(`${player.name}は${name}を手札にもどした`);
                 }
             });

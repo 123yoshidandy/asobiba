@@ -86,7 +86,11 @@ const KNOWN_EVOLUTIONS = {
 // 文の中のエネルギーの記号（[R] など）の数。版によって記号が抜けていることがあるので、多い版の文を使う
 const symbolCount = card => (JSON.stringify(card).match(/\[[A-Z]\]/g) ?? []).length;
 
-const sets = readdirSync(DATA_DIR).filter(name => name.endsWith('.json')).map(name => JSON.parse(readFileSync(join(DATA_DIR, name), 'utf8')));
+// TCGdex にない収録商品のカードは、公式のカード検索から書き写したもの（tools/data/official-cards.json）を足す
+const sets = [
+    ...readdirSync(DATA_DIR).filter(name => name.endsWith('.json')).map(name => JSON.parse(readFileSync(join(DATA_DIR, name), 'utf8'))),
+    ...JSON.parse(readFileSync(join(ROOT, 'tools', 'data', 'official-cards.json'), 'utf8')).sets
+];
 const releaseOf = new Map(sets.map(set => [set.id, set.releaseDate ?? '']));
 const prints = sets.flatMap(set => set.cards);
 

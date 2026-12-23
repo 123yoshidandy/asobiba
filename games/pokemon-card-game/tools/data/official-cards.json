@@ -1,0 +1,241 @@
+{
+ "source": "TCGdex の日本のカードに入っていない収録商品のポケモンV（グレイシアV・デオキシスV・ルカリオV・ダークライV。VSTAR・VMAX の進化元）を、公式のカード検索（pokemon-card.com）のカードのページと絵から書き写した。形は TCGdex のセットと同じ",
+ "sets": [
+  {
+   "id": "S6a",
+   "releaseDate": "2021-05-28",
+   "cards": [
+    {
+     "id": "S6a-024",
+     "category": "Pokemon",
+     "name": "グレイシアV",
+     "suffix": "V",
+     "stage": "Basic",
+     "hp": 210,
+     "types": [
+      "Water"
+     ],
+     "weaknesses": [
+      {
+       "type": "Metal",
+       "value": "×2"
+      }
+     ],
+     "retreat": 2,
+     "regulationMark": "E",
+     "attacks": [
+      {
+       "name": "ひょうけつかくせい",
+       "cost": [
+        "Water"
+       ],
+       "effect": "このポケモンから進化するカードを、自分の山札から1枚選び、このポケモンにのせて進化させる。そして山札を切る。"
+      },
+      {
+       "name": "ホワイトアウト",
+       "cost": [
+        "Water",
+        "Colorless",
+        "Colorless"
+       ],
+       "damage": 120,
+       "effect": "場に出ているスタジアムをトラッシュする。"
+      }
+     ],
+     "set": {
+      "id": "S6a"
+     }
+    }
+   ]
+  },
+  {
+   "id": "SI",
+   "releaseDate": "2021-12-17",
+   "cards": [
+    {
+     "id": "SI-225",
+     "category": "Pokemon",
+     "name": "ルカリオV",
+     "suffix": "V",
+     "stage": "Basic",
+     "hp": 210,
+     "types": [
+      "Fighting"
+     ],
+     "weaknesses": [
+      {
+       "type": "Psychic",
+       "value": "×2"
+      }
+     ],
+     "retreat": 2,
+     "regulationMark": "E",
+     "attacks": [
+      {
+       "name": "はどうだん",
+       "cost": [
+        "Fighting",
+        "Fighting",
+        "Colorless"
+       ],
+       "damage": 120
+      }
+     ],
+     "set": {
+      "id": "SI"
+     }
+    }
+   ]
+  },
+  {
+   "id": "SLL",
+   "releaseDate": "2022-09-02",
+   "cards": [
+    {
+     "id": "SLL-004",
+     "category": "Pokemon",
+     "name": "ルカリオV",
+     "suffix": "V",
+     "stage": "Basic",
+     "hp": 210,
+     "types": [
+      "Fighting"
+     ],
+     "weaknesses": [
+      {
+       "type": "Psychic",
+       "value": "×2"
+      }
+     ],
+     "retreat": 2,
+     "regulationMark": "F",
+     "attacks": [
+      {
+       "name": "クラッシュパンチ",
+       "cost": [
+        "Colorless",
+        "Colorless"
+       ],
+       "damage": 50,
+       "effect": "相手のバトルポケモンについている特殊エネルギーを1個選び、トラッシュする。"
+      },
+      {
+       "name": "せんぷうきゃく",
+       "cost": [
+        "Fighting",
+        "Colorless",
+        "Colorless"
+       ],
+       "damage": 120
+      }
+     ],
+     "set": {
+      "id": "SLL"
+     }
+    }
+   ]
+  },
+  {
+   "id": "SLD",
+   "releaseDate": "2022-09-02",
+   "cards": [
+    {
+     "id": "SLD-007",
+     "category": "Pokemon",
+     "name": "ダークライV",
+     "suffix": "V",
+     "stage": "Basic",
+     "hp": 210,
+     "types": [
+      "Darkness"
+     ],
+     "weaknesses": [
+      {
+       "type": "Grass",
+       "value": "×2"
+      }
+     ],
+     "retreat": 2,
+     "regulationMark": "F",
+     "attacks": [
+      {
+       "name": "やみのかぜ",
+       "cost": [
+        "Darkness",
+        "Colorless"
+       ],
+       "damage": 50
+      },
+      {
+       "name": "ダークホール",
+       "cost": [
+        "Darkness",
+        "Darkness",
+        "Colorless"
+       ],
+       "damage": 130,
+       "effect": "相手のバトルポケモンをねむりにする。"
+      }
+     ],
+     "set": {
+      "id": "SLD"
+     }
+    }
+   ]
+  },
+  {
+   "id": "SPD",
+   "releaseDate": "2022-12-02",
+   "cards": [
+    {
+     "id": "SPD-005",
+     "category": "Pokemon",
+     "name": "デオキシスV",
+     "suffix": "V",
+     "stage": "Basic",
+     "hp": 210,
+     "types": [
+      "Psychic"
+     ],
+     "weaknesses": [
+      {
+       "type": "Darkness",
+       "value": "×2"
+      }
+     ],
+     "retreat": 2,
+     "regulationMark": "F",
+     "attacks": [
+      {
+       "name": "サイコキネシス",
+       "cost": [
+        "Psychic",
+        "Colorless"
+       ],
+       "damage": "30+",
+       "effect": "相手のバトルポケモンについているエネルギーの数×30ダメージ追加。"
+      },
+      {
+       "name": "パワーエッジ",
+       "cost": [
+        "Psychic",
+        "Psychic",
+        "Colorless"
+       ],
+       "damage": 140
+      }
+     ],
+     "resistances": [
+      {
+       "type": "Fighting",
+       "value": "-30"
+      }
+     ],
+     "set": {
+      "id": "SPD"
+     }
+    }
+   ]
+  }
+ ]
+}

@@ -1002,7 +1002,7 @@ export const TRAINER_EFFECTS = {
                 else game.removeCard(player.bench, target);
                 game.resetForms(target.cards);
                 player.hand.push(...target.cards);
-                player.discard.push(...target.energies, ...[target.tool, target.tool2].filter(Boolean));
+                player.discard.push(...target.energies, ...game.toolsOf(target));
                 game.log(`${player.name}は${game.topCard(target).name}を手札にもどし、ついていたほかのカードをトラッシュした`);
                 afterRemoval(game);
             }

@@ -42,8 +42,11 @@ const norm = s => String(s).normalize('NFKC').replace(/\s+/g, '');
 async function loadOurs() {
     // 版の ID（M6-010）→ { set, name, order }（セット内で同名のカードの何番目か）
     const byPrint = new Map();
-    for (const file of (await readdir(SET_DIR)).filter(f => f.endsWith('.json'))) {
-        const set = JSON.parse(await readFile(join(SET_DIR, file), 'utf8'));
+    const sets = [];
+    for (const file of (await readdir(SET_DIR)).filter(f => f.endsWith('.json'))) sets.push(JSON.parse(await readFile(join(SET_DIR, file), 'utf8')));
+    // TCGdex にない収録商品のカード（tools/data/official-cards.json）
+    sets.push(...JSON.parse(await readFile(join(ROOT, 'tools', 'data', 'official-cards.json'), 'utf8')).sets);
+    for (const set of sets) {
         const seen = new Map();
         const cards = [...set.cards].sort((a, b) => a.id.localeCompare(b.id));
         for (const card of cards) {

@@ -363,6 +363,18 @@ function chooseMainAction(game, player) {
         if ((card.ability.cpuWants ? card.ability.cpuWants(game, player) : true) && drawIsSafe(ctx, command)) return command;
     }
 
+    // どうぐで使える特性（封印石）
+    for (const id of legal.toolAbilities ?? []) {
+        const pokemon = game.inPlay(player).find(pk => pk.id === id);
+        const ability = game.activatedAbility(pokemon, 'tool');
+        if (ability.cpuWants ? ability.cpuWants(game, player, pokemon) : true) return { type: 'useAbility', target: id, from: 'tool' };
+    }
+    // トラッシュから使える効果（V-UNION・ふっかつのほのお・ザクロ）
+    for (const { uid } of legal.discardActions ?? []) {
+        const inst = player.discard.find(card => card.uid === uid);
+        if (game.discardActionOf(inst).cpuWants?.(game, player, inst)) return { type: 'useDiscardAction', uid };
+    }
+
     // たねポケモンをベンチに出す（出したとたんにきぜつするなら出さない）
     for (const uid of playable(card => card.kind === 'pokemon' && card.stage === 0)) {
         if (benchIsSafe(ctx, uid)) return { type: 'playBasic', uid };

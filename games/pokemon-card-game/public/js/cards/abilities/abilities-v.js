@@ -3,9 +3,7 @@
  * VSTARパワーの特性（文に「対戦中、自分はVSTARパワーを1回しか使えない」とあるもの）は、card-data.js が vstarPower の印を付ける。
  * 使うと player.vstarUsed が立ち（ワザのVSTARパワーと合わせて1回）、本体の checkAbility が2回目を止める。ここでは効果だけを書く
  *
- * 書かなかった特性と理由：
- *   ドンカラスV/ドンのふところ：どうぐを4枚までつける仕組みがない（今は2枚まで）
- *   プテラVSTAR/エンシェントスター・アンノーンVSTAR/スターサイファー：ワザで特性を足す仕組みがない
+ * fromDiscard は、このカードがトラッシュにあるときに使う特性（ふっかつのほのお）
  */
 
 const isActive = (game, pokemon) => game.ownerOf(pokemon)?.active === pokemon;
@@ -71,6 +69,99 @@ function attachFromDeckAndEnd(type) {
 }
 
 export const ABILITY_EFFECTS = {
+    'ワイルドスタイル': {
+        type: 'passive',
+        hooks: {
+            // 相手の場の「いちげき」「れんげき」「フュージョン」のポケモンの数ぶん、このポケモンがワザを使うための[C]エネルギーは少なくなる
+            attackCost: (game, source, pokemon, attack, cost) => {
+                if (pokemon !== source.pokemon) return undefined;
+                let remove = game.inPlay(game.opponentOf(source.player)).filter(other => game.topCard(other).strike).length;
+                if (remove <= 0) return undefined;
+                return cost.filter(type => type !== 'colorless' || remove-- <= 0);
+            }
+        }
+    },
+    'ふっかつのほのお': {
+        // このカードがトラッシュにあるなら、自分の番に1回使えて、使ったなら自分の番は終わる。ベンチに出し、トラッシュの基本エネルギーを4枚までつける
+        type: 'discard',
+        fromDiscard: {
+            label: card => `${card.name}の「ふっかつのほのお」（番が終わる）`,
+            canUse: (game, player, inst) => !game.isDiscardLocked(inst) && player.bench.length < game.benchLimit(player)
+                && !game.turnState.abilityNamesUsed.includes('ふっかつのほのお'),
+            use: (game, player, inst) => {
+                game.turnState.abilityNamesUsed.push('ふっかつのほのお');
+                game.removeCard(player.discard, inst);
+                const pokemon = game.createPokemon(inst);
+                player.bench.push(pokemon);
+                game.log(`${player.name}は${game.cardName(inst)}の特性「ふっかつのほのお」で、ベンチに出した`);
+                game.hookAll('onPokemonBenched', player, pokemon);
+                const energies = player.discard.filter(item => { const card = game.cardOf(item); return card.kind === 'energy' && card.basic; });
+                const max = Math.min(4, energies.length);
+                if (max > 0) {
+                    game.promptCards({
+                        player,
+                        cards: energies,
+                        min: 0,
+                        max,
+                        title: 'このポケモンにつける基本エネルギーを選ぶ（4枚まで）',
+                        purpose: 'energy-retrieval',
+                        cpuAnswer: () => Array.from({ length: max }, (_, index) => index),
+                        callback: selected => selected.forEach(item => {
+                            game.removeCard(player.discard, item);
+                            game.attachFromOutside(pokemon, item);
+                        })
+                    });
+                }
+                game.endTurnByEffect(player);
+            },
+            // 番が終わるので、ワザを使えないときだけ使う
+            cpuWants: (game, player) => !player.active || !game.attacksOf(player.active).some((_, index) => game.checkAttack(player, index) === null)
+        }
+    },
+    'プロテクトDNA': {
+        type: 'passive',
+        hooks: {
+            // このポケモンがいるかぎり、自分のポケモン全員が、相手の「ポケモンVSTAR」から受けるワザのダメージは「-30」
+            damageTaken: (game, source, ctx, target) => (game.ownerOf(target) === source.player && game.topCard(ctx.attacker).rule === 'vstar' ? -30 : 0)
+        }
+    },
+    'スターアビス': {
+        type: 'activated',
+        canUse: (game, player) => player.discard.some(inst => game.cardOf(inst).trainerType === 'item' && !game.isDiscardLocked(inst)),
+        use: (game, player) => {
+            const items = player.discard.filter(inst => game.cardOf(inst).trainerType === 'item' && !game.isDiscardLocked(inst));
+            const max = Math.min(2, items.length);
+            game.promptCards({
+                player,
+                cards: items,
+                min: 0,
+                max,
+                title: '手札に加えるグッズを選ぶ（2枚まで）',
+                purpose: 'discard-to-hand',
+                cpuAnswer: () => Array.from({ length: max }, (_, index) => index),
+                callback: selected => game.addToHand(player, selected.filter(inst => {
+                    if (!player.discard.includes(inst)) return false;
+                    game.removeCard(player.discard, inst);
+                    return true;
+                }), { reveal: true })
+            });
+        }
+    },
+    'フュージョンシステム': {
+        type: 'activated',
+        canUse: (game, player) => player.deck.length > 0 && player.hand.length < game.inPlay(player).filter(pokemon => game.topCard(pokemon).strike === 'fusion').length,
+        use: (game, player) => {
+            const count = game.inPlay(player).filter(pokemon => game.topCard(pokemon).strike === 'fusion').length;
+            game.draw(player, count - player.hand.length);
+        }
+    },
+    'ドンのふところ': {
+        type: 'passive',
+        hooks: {
+            // このポケモンは、「ポケモンのどうぐ」を4枚までつけられる
+            toolLimit: (game, source, pokemon) => (pokemon === source.pokemon ? 4 : 0)
+        }
+    },
     // ===== VSTARパワー =====
     'モイストスター': {
         // このポケモンのHPを、すべて回復する
@@ -435,7 +526,7 @@ export const ABILITY_EFFECTS = {
         use: (game, player, pokemon) => {
             game.removeCard(player.bench, pokemon);
             game.resetForms?.(pokemon.cards);
-            player.deck.push(...pokemon.cards, ...pokemon.energies, ...[pokemon.tool, pokemon.tool2].filter(Boolean));
+            player.deck.push(...pokemon.cards, ...pokemon.energies, ...game.toolsOf(pokemon));
             game.shuffleDeck(player);
             game.log(`${player.name}は${game.topCard(pokemon).name}と、ついているすべてのカードを山札にもどして切った`);
         },
@@ -471,7 +562,7 @@ export const ABILITY_EFFECTS = {
         type: 'onBench',
         canUse: (game, player) => game.players.some(owner => game.inPlay(owner).some(pokemon => pokemon.tool)),
         use: (game, player) => {
-            const entries = game.players.flatMap(owner => game.inPlay(owner).flatMap(pokemon => [pokemon.tool, pokemon.tool2].filter(Boolean).map(inst => ({ pokemon, inst }))))
+            const entries = game.players.flatMap(owner => game.inPlay(owner).flatMap(pokemon => game.toolsOf(pokemon).map(inst => ({ pokemon, inst }))))
                 .filter(entry => game.canAffect(entry.pokemon, 'tool'));
             if (entries.length === 0) return;
             game.promptCards({

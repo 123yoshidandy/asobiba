@@ -119,7 +119,7 @@ function returnToDeck(game, pokemon, { shuffle = true } = {}) {
     }
     if (owner.active === pokemon) owner.active = null;
     else game.removeCard(owner.bench, pokemon);
-    owner.deck.push(...pokemon.cards, ...pokemon.energies, ...[pokemon.tool, pokemon.tool2].filter(Boolean));
+    owner.deck.push(...pokemon.cards, ...pokemon.energies, ...game.toolsOf(pokemon));
     if (shuffle) game.shuffleDeck(owner);
     game.log(`${owner.name}の${game.topCard(pokemon).name}と、ついているカードを山札にもどした`);
 }
