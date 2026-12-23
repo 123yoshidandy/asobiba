@@ -21,7 +21,7 @@ describe('CPU の手', () => {
 
     it('ふつう以上は、ただで取れるクイーンは取る', () => {
         const view = viewOf('rnb1kbnr/pppp1ppp/8/4p3/3qP3/2N2N2/PPPP1PPP/R1BQKB1R w KQkq - 0 1');
-        CPU_LEVELS.filter(l => l !== 'easy').forEach(level => expect(uci(decide(view, level)), level).toBe('f3d4'));
+        CPU_LEVELS.filter(l => l !== 'easy').forEach(level => expect(uci(decide(view, level, { slip: false })), level).toBe('f3d4'));
     });
 
     it('つよいは、2手でメイトする手順を見つける', () => {
@@ -33,14 +33,26 @@ describe('CPU の手', () => {
         // 白のクイーンが d4 でポーンに当たっている
         const view = viewOf('rnbqkbnr/pp3ppp/4p3/2pp4/3Q4/4P3/PPPP1PPP/RNB1KBNR w KQkq - 0 4');
         ['normal', 'strong'].forEach(level => {
-            const command = decide(view, level);
+            const command = decide(view, level, { slip: false });
             expect(command.from, level).toBe('d4');
         });
     });
 
     it('昇格の手は、成る駒を付けて返す（今成らないと、黒のキングにポーンを取られる）', () => {
-        const command = decide(viewOf('8/P7/2k5/8/8/8/8/K7 w - - 0 1'), 'normal');
+        const command = decide(viewOf('8/P7/2k5/8/8/8/8/K7 w - - 0 1'), 'normal', { slip: false });
         expect(command).toEqual({ type: 'move', from: 'a7', to: 'a8', promo: 'q' });
+    });
+
+    it('ふつうは、ときどき読まずに指す（見落とし）。1手のメイトは必ず指す', () => {
+        const queen = viewOf('rnb1kbnr/pppp1ppp/8/4p3/3qP3/2N2N2/PPPP1PPP/R1BQKB1R w KQkq - 0 1');
+        const mate = viewOf('6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1');
+        let missed = 0;
+        for (let ply = 0; ply < 40; ply++) {
+            if (uci(decide({ ...queen, ply }, 'normal')) !== 'f3d4') missed++;
+            expect(uci(decide({ ...mate, ply }, 'normal')), `${ply}`).toBe('a1a8');
+        }
+        expect(missed).toBeGreaterThan(8);
+        expect(missed).toBeLessThan(35);
     });
 
     it('同じ局面なら同じ手を返す（ゲームの乱数を使わない）', () => {
@@ -85,7 +97,7 @@ describe('CPU の手', () => {
         // 手数（ply）を変えて乱数の種を替え、10回ずつ引いた正解の割合（問題の数だけ足す）
         const solved = (level) => puzzles.reduce((sum, [fen, best]) => {
             let hits = 0;
-            for (let ply = 0; ply < 10; ply++) if (uci(decide({ ...viewOf(fen), ply }, level)) === best) hits++;
+            for (let ply = 0; ply < 10; ply++) if (uci(decide({ ...viewOf(fen), ply }, level, { slip: false })) === best) hits++;
             return sum + hits / 10;
         }, 0);
         const [easy, normal, strong] = ['easy', 'normal', 'strong'].map(solved);
