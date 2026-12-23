@@ -12,13 +12,14 @@
 import { createRandom } from './random.js';
 import { createGameView } from './game-view.js';
 import { analyze, WIN } from './engine.js';
-import { sideOfSeat, otherSide, applyMove, positionKey, hashKey, REPEAT_LIMIT } from './rules.js';
+import { sideOfSeat, otherSide, applyMove, positionKey, hashKey, tigerMoves, REPEAT_LIMIT, GOAT_SIDE, TIGER_SIDE } from './rules.js';
 import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
 
 export { CPU_LEVELS };
 export const LEVELS = {
     easy: { depth: 1, noise: 80, sensible: 0.15 },
-    normal: { depth: 2, noise: 45 },
+    // slip：読みの点を使わず、負けが決まらない手から無作為に指す割合（陣営ごと。1 ヤギ・2 トラ）
+    normal: { depth: 2, noise: 45, slip: { 1: 0.4, 2: 0.5 } },
     strong: { depth: 7, noise: 0, exact: false, nodeLimit: 60000 }
 };
 // 旧い強さの id を今の3段階に読み替える。知らない id は ふつう
@@ -63,6 +64,27 @@ export function think(view, level = 'normal') {
 
 const toCommand = (m) => (m.kind === 'place' ? { type: 'place', to: m.to } : { type: 'move', from: m.from, to: m.to });
 
+// その手のあと、トラがヤギを取れるか
+function givesCapture(view, move) {
+    const board = [...view.board];
+    applyMove(board, move, GOAT_SIDE);
+    return tigerMoves(board).some(m => m.over >= 0);
+}
+
+// 見落とし：すぐ勝てる手がなければ、ときどき読みの点を使わず、負けが決まらない手から無作為に選ぶ（外れなら null）
+// 取れるトラは取り、ヤギはすぐ取られる所を避ける（避けられないときは、どれでも）
+function slipMove(view, side, scored, rate, random) {
+    if (!rate || scored.some(s => s.score > WIN / 2)) return null;
+    if (side === TIGER_SIDE && scored.some(s => s.move.over >= 0)) return null;
+    if (random() >= rate) return null;
+    let safe = scored.filter(s => s.score > -WIN / 2);
+    if (side === GOAT_SIDE) {
+        const kept = safe.filter(s => !givesCapture(view, s.move));
+        if (kept.length) safe = kept;
+    }
+    return safe.length ? safe[Math.floor(random() * safe.length)] : null;
+}
+
 // 動かす手（なければ null）
 export function chooseMove(view, level = 'normal') {
     level = normalizeLevel(level);
@@ -76,6 +98,8 @@ export function chooseMove(view, level = 'normal') {
     }
     const { scored } = think(view, level);
     if (!scored.length) return toCommand(view.moves[0]);
+    const slipped = slipMove(view, sideOf(view), scored, opt.slip?.[sideOf(view)], random);
+    if (slipped) return toCommand(slipped.move);
     let best = null;
     let bestScore = -Infinity;
     scored.forEach(({ move, score }) => {
