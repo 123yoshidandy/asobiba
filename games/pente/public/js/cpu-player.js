@@ -4,7 +4,7 @@
  *
  * 強さ（読みは engine.js。並びと挟みの評価を、深さと候補の数で打ち切って読む。時間は使わない）
  * - やさしい：ほとんど（約85%）は、石の近くの空きマスからの無作為（読まない）。残りだけ、ふつうと同じ読みで指す
- * - ふつう：2手読み（自分・相手）。評価の近い手の中から、小さな迷いで選ぶ
+ * - ふつう：2手読み（自分・相手）。評価の近い手の中から、小さな迷いで選ぶ。ただし、ときどき読まずに、すぐには負けないマスに置く
  * - つよい：4手読み（自分・相手・自分・相手）。候補は価値の高い上位だけ（深さごとに 12・10・8・6）
  * 先手の1手目は中央。制限ルールの2手目は、置ける範囲から選ぶ
  */
@@ -12,13 +12,14 @@
 import { createRandom } from './random.js';
 import { createGameView } from './game-view.js';
 import { analyze, WIN } from './engine.js';
-import { colorOf, BLACK, WHITE } from './rules.js';
+import { colorOf, capturesAt, lineThrough, WIN_PAIRS, BLACK, WHITE } from './rules.js';
 import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
 
 export { CPU_LEVELS };
 export const LEVELS = {
     easy: { depth: 2, rootLimit: 10, breadth: { 1: 8 }, noise: 20, sensible: 0.15 },
-    normal: { depth: 2, rootLimit: 10, breadth: { 1: 8 }, noise: 20 },
+    // slip：読まずに、石の近くの、すぐには負けないマスから無作為に置く割合
+    normal: { depth: 2, rootLimit: 10, breadth: { 1: 8 }, noise: 20, slip: 0.6 },
     strong: { depth: 5, rootLimit: 12, breadth: { 4: 10, 3: 8, 2: 7, 1: 6 }, noise: 0 }
 };
 // 旧い強さの id を今の3段階に読み替える。知らない id は ふつう
@@ -44,6 +45,34 @@ export function think(view, level = 'normal') {
     return analyze(view.board, color, { caps: capsOf(view), ply: view.ply, restrict: view.restrict ?? 'none' }, opt);
 }
 
+// color（取った組 pairs）が sq に置くと勝つか（5つ並ぶか、5組目が取れる）
+function winsAt(board, sq, color, pairs) {
+    if (pairs + capturesAt(board, sq, color).length / 2 >= WIN_PAIRS) return true;
+    const next = [...board];
+    next[sq] = color;
+    return Boolean(lineThrough(next, sq, color));
+}
+
+const nearStone = (board, sq) => board.some((s, t) => s && Math.abs(Math.floor(t / 19) - Math.floor(sq / 19)) <= 2 && Math.abs((t % 19) - (sq % 19)) <= 2);
+
+// 見落とし：読まずに置くマス（読んで置くときは null）。1手で勝てるときは読み、置いた直後に相手が勝てるマスは選ばない
+function slipMove(view, moves, random) {
+    const color = colorOf(view.current, view.blackSeat ?? 0);
+    const caps = capsOf(view);
+    if (moves.some(sq => winsAt(view.board, sq, color, caps[color]))) return null;
+    const pool = moves.filter(sq => nearStone(view.board, sq));
+    while (pool.length) {
+        const [sq] = pool.splice(Math.floor(random() * pool.length), 1);
+        const taken = capturesAt(view.board, sq, color);
+        const board = [...view.board];
+        board[sq] = color;
+        taken.forEach(t => { board[t] = 0; });
+        const foe = 3 - color;
+        if (!board.some((s, t) => !s && nearStone(board, t) && winsAt(board, t, foe, caps[foe]))) return sq;
+    }
+    return null;
+}
+
 // 置くマス（なければ null）
 export function chooseMove(view, level = 'normal') {
     level = normalizeLevel(level);
@@ -54,9 +83,13 @@ export function chooseMove(view, level = 'normal') {
     const allowed = new Set(moves);
     if (level === 'easy' && random() >= opt.sensible) {
         // 読まずに、石の近くの空きマスから無作為に選ぶ（石がなければ置けるところから）
-        const near = moves.filter(sq => view.board.some((s, t) => s && Math.abs(Math.floor(t / 19) - Math.floor(sq / 19)) <= 2 && Math.abs((t % 19) - (sq % 19)) <= 2));
+        const near = moves.filter(sq => nearStone(view.board, sq));
         const pool = near.length ? near : moves;
         return pool[Math.floor(random() * pool.length)];
+    }
+    if (opt.slip && random() < opt.slip) {
+        const sq = slipMove(view, moves, random);
+        if (sq !== null) return sq;
     }
     const { scored } = think(view, level);
     let best = null;
