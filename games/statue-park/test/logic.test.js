@@ -149,3 +149,20 @@ describe('スタチューパークのロジック', () => {
         expect(blackGridOf(PUZZLE, state.cells)[3]).toBe(0);
     });
 });
+
+describe('ヒントの理由', () => {
+    it('ヒントを当て続けると解け、どの手も正しく、理由のない文を出さない', () => {
+        for (const difficulty of ['easy', 'normal', 'hard']) {
+            const puzzle = generate(5, difficulty);
+            const answer = statuePark.solve(puzzle).solution;
+            let state = statuePark.initialState(puzzle);
+            for (let i = 0; i < 300 && !statuePark.check(puzzle, state).solved; i++) {
+                const hint = statuePark.hint(puzzle, state);
+                hint.input.cells.forEach(cell => expect(hint.input.value).toBe(answer.cells[cell]));
+                expect(hint.message).not.toContain('行き詰まります');
+                state = statuePark.applyInput(puzzle, state, hint.input);
+            }
+            expect(statuePark.check(puzzle, state).solved).toBe(true);
+        }
+    });
+});
