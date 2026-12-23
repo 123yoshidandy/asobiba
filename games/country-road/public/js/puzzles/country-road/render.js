@@ -7,7 +7,7 @@
  * ヒントの光らせるもの（highlight）は { k: 'c' | 'e' | 'r', i } の配列（k が c ならマス、e なら辺、r なら国の番号）
  */
 
-import { injectStyle, el, svg, observeSize } from '../common/dom.js';
+import { injectStyle, el, svg, observeSize, cellsBetween } from '../common/dom.js';
 import { geometryOf, modelOf, LINE, CROSS, EMPTY } from './logic.js';
 
 const CSS = `
@@ -177,6 +177,8 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         const rect = board.getBoundingClientRect();
         return [(event.clientX - rect.left) / rect.width * vb[2] + vb[0], (event.clientY - rect.top) / rect.height * vb[3] + vb[1]];
     };
+    // 盤の外の位置は、いちばん近いマスの中にする
+    const onBoard = ([x, y]) => [Math.min(w - 1e-6, Math.max(0, x)), Math.min(h - 1e-6, Math.max(0, y))];
     const cellAt = (x, y) => {
         const c = Math.min(w - 1, Math.max(0, Math.floor(x)));
         const r = Math.min(h - 1, Math.max(0, Math.floor(y)));
@@ -233,14 +235,23 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         const [x, y] = toBoard(event);
         event.preventDefault();
         board.setPointerCapture?.(event.pointerId);
-        stroke = { x, y, cells: [cellAt(x, y)], edges: [], value: markValue(), dragging: false };
+        stroke = { x, y, cells: [cellAt(x, y)], edges: [], value: markValue(), dragging: false, at: [x, y] };
     });
     board.addEventListener('pointermove', (event) => {
         if (!stroke) return;
-        const [x, y] = toBoard(event);
-        if (!stroke.dragging && Math.hypot(x - stroke.x, y - stroke.y) < 0.4) return;
-        stroke.dragging = true;
-        if (extend(cellAt(x, y))) paint();
+        // 速くなぞっても角が抜けないように、まとめて届く途中の位置も使い、前の位置からの間で通ったマスを順にたどる
+        const points = event.getCoalescedEvents?.() ?? [];
+        let changed = false;
+        for (const point of points.length ? points : [event]) {
+            const [x, y] = toBoard(point);
+            if (!stroke.dragging && Math.hypot(x - stroke.x, y - stroke.y) < 0.4) continue;
+            stroke.dragging = true;
+            for (const [c, r] of cellsBetween(...onBoard(stroke.at), ...onBoard([x, y]))) {
+                if (extend(r * w + c)) changed = true;
+            }
+            stroke.at = [x, y];
+        }
+        if (changed) paint();
     });
     const finish = (event) => {
         if (!stroke) return;

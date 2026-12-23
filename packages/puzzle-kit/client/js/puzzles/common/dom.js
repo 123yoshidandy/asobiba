@@ -81,3 +81,30 @@ export function cellAt(rect, columns, rows, x, y) {
     if (c < 0 || r < 0 || c >= columns || r >= rows) return -1;
     return r * columns + c;
 }
+
+// 指が (x0, y0) から (x1, y1) へ動いたときに通るマス [列, 行]（座標は、マスの大きさを1、左上のマスの左上を 0, 0 とする）。
+// 始めのマスは含まず、終わりのマスで終わる。となり合う順に並ぶので、なぞりが角の近くを抜けて斜めのマスに届いても、
+// 指の通った側のマスが間に入る（角のちょうど上を通るときは、横を先にする）
+export function cellsBetween(x0, y0, x1, y1) {
+    let c = Math.floor(x0);
+    let r = Math.floor(y0);
+    let columns = Math.abs(Math.floor(x1) - c);
+    let rows = Math.abs(Math.floor(y1) - r);
+    const dc = Math.sign(x1 - x0);
+    const dr = Math.sign(y1 - y0);
+    const cells = [];
+    while (columns || rows) {
+        // 次に横切る縦の線・横の線が、線分のどのあたりにあるか（小さいほうを先に越える）
+        const tx = columns ? (c + (dc > 0 ? 1 : 0) - x0) / (x1 - x0) : Infinity;
+        const ty = rows ? (r + (dr > 0 ? 1 : 0) - y0) / (y1 - y0) : Infinity;
+        if (tx <= ty) {
+            c += dc;
+            columns--;
+        } else {
+            r += dr;
+            rows--;
+        }
+        cells.push([c, r]);
+    }
+    return cells;
+}
