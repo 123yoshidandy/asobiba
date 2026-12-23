@@ -8,9 +8,9 @@
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame, CPU_STEP_DELAY_MS } from './game-controller.js';
 import { createGameView } from './game-view.js';
 import { createReview, replayViews, paintReviewButtons, reviewStepOf, reviewLabel } from './review-kit.js';
-import Game, { GODS, GOD_NAMES, GOD_POWERS } from './game.js';
+import Game, { GODS, GOD_NAMES, GOD_POWERS, reasonFor } from './game.js';
 import { normalizeLevel } from './cpu-player.js';
-import { N, xOf, yOf } from './rules.js';
+import { N, xOf, yOf, upBlocked } from './rules.js';
 import * as art from './art.js';
 import { renderHelpPictures } from './help-pictures.js';
 import { music } from './music.js';
@@ -239,6 +239,7 @@ class UI {
         const previous = this.view;
         this.render();
         this.playUpdateSound(previous);
+        this.announce(previous);
         this.recordLocalResult(previous);
     }
 
@@ -306,6 +307,15 @@ class UI {
         if (this.sending) return;
         const wasMine = !previous.over && previous.current === previous.seat;
         music.play(this.myTurn && !wasMine ? 'turn' : 'notify');
+    }
+
+    // だれかが動けずに負けたことと、アテナで上れない番になったことを知らせる
+    announce(previous) {
+        const v = this.view;
+        if (!previous || v.over) return;
+        const out = v.events.find(e => e.type === 'out' && e.seq > previous.eventSeq);
+        if (out) this.toast(out.seat === v.seat ? 'あなたは動けなくなりました' : `${this.nameOf(out.seat)}は動けず、負けました`);
+        else if (this.myTurn && previous.current !== v.seat && v.phase === 'turn' && upBlocked(this.ruleState(), v.seat)) this.toast('アテナの力で、この番は上れません');
     }
 
     send(command) {
@@ -405,6 +415,15 @@ class UI {
         return [...new Set(g.build.filter(a => a.by === this.selected && (!this.domeMode || a.dome || this.view.height[a.at] === 3)).map(a => a.at))];
     }
 
+    // 規則の判定に渡す形（古いビューで athena がなくても動く）
+    ruleState() {
+        const v = this.view;
+        return {
+            turn: v.turn, height: v.height, dome: v.dome, current: v.current, athena: v.athena ?? [],
+            gods: v.players.map(p => p.god), alive: v.players.map(p => p.alive)
+        };
+    }
+
     renderTurn() {
         const v = this.view;
         let text;
@@ -418,7 +437,7 @@ class UI {
             if (g.end && god === 'demeter') text = 'もう1回建てられる（別のマス）';
             else if (g.end && god === 'hephaestus') text = '同じマスにもう1段建てられる';
             else if (t.hermes) text = '同じ段なら続けて動ける';
-            else if (this.mode === 'move') text = t.moves > 0 ? 'もう1回動く' : t.prebuilt ? '動く（上れない）' : '動く';
+            else if (this.mode === 'move') text = t.prebuilt || upBlocked(this.ruleState(), v.current) ? '動く（上れない）' : t.moves > 0 ? 'もう1回動く' : '動く';
             else text = t.moves === 0 && !t.prebuilt ? '動かずに建てる' : '建てる';
         }
         $('turn-info').textContent = text;
@@ -443,17 +462,26 @@ class UI {
         $('me').outerHTML = this.panelHtml(v.players[v.seat], 'me');
     }
 
-    // 最後の番の出来事（動いた先と元、建てたマス）
+    // 前の自分の番のあとの、ほかの人の出来事。マス → 'from'（動いた元）・'to'（動いた先・置いた先）・'built'（建てた）
     lastTurnCells() {
         const events = this.view.events.filter(e => ['move', 'build', 'place'].includes(e.type));
-        const last = events.at(-1);
-        if (!last || last.seat === this.view.seat) return new Set();
-        const cells = new Set();
-        for (let i = events.length - 1; i >= 0 && events[i].seat === last.seat; i--) {
+        const me = this.view.seat;
+        let i = events.length - 1;
+        // 自分の番の途中は、自分の操作を飛ばして、その前の相手の手を残す
+        if (this.view.current === me) while (i >= 0 && events[i].seat === me) i--;
+        const cells = new Map();
+        const mark = (cell, kind) => cells.set(cell, (cells.get(cell) ?? new Set()).add(kind));
+        for (; i >= 0 && events[i].seat !== me; i--) {
             const e = events[i];
-            if (e.type === 'move') { cells.add(e.from); cells.add(e.to); }
-            else if (e.type === 'build') cells.add(e.at);
-            else cells.add(e.to);
+            if (e.type === 'move') {
+                mark(e.from, 'from');
+                mark(e.to, 'to');
+                if (e.forced) {
+                    mark(e.forced.from, 'from');
+                    mark(e.forced.to, 'to');
+                }
+            } else if (e.type === 'build') mark(e.at, 'built');
+            else mark(e.to, 'to');
         }
         return cells;
     }
@@ -481,8 +509,11 @@ class UI {
                 const c = y * N + x;
                 const h = v.height[c];
                 art.drawTower(L.scene, x, y, h, v.dome[c], fresh.get(c) ?? null);
+                // 相手の手の印は、ドームにも、ほかの印の上にも重ねる
+                const drawLast = () => last.get(c)?.forEach(kind => art.drawMark(L.scene, x, y, h, `last ${kind}`));
                 if (v.dome[c]) {
                     if (targets.has(c)) art.drawMark(L.scene, x, y, h, 'build');
+                    drawLast();
                     continue;
                 }
                 if (places.has(c)) art.drawMark(L.scene, x, y, h, 'move').classList.toggle('recommended', c === hinted);
@@ -492,7 +523,7 @@ class UI {
                     m.classList.toggle('recommended', c === hinted);
                 } else if (c === this.selected) art.drawMark(L.scene, x, y, h, 'select');
                 else if (actors.has(c)) art.drawMark(L.scene, x, y, h, 'can');
-                else if (last.has(c)) art.drawMark(L.scene, x, y, h, 'last');
+                drawLast();
             }
         }
         // 押す判定（塔の正面も含めた柱の形。手前の行が上に重なる）
@@ -598,11 +629,19 @@ class UI {
         if (this.mode === 'move') {
             const step = g.move.find(a => a.from === this.selected && a.to === c);
             if (step) this.send(step);
+            else this.explain({ type: 'move', from: this.selected, to: c });
             return;
         }
         const options = g.build.filter(a => a.by === this.selected && a.at === c);
         const step = options.find(a => !!a.dome === this.domeMode) ?? options[0];
         if (step) this.send(step);
+        else this.explain({ type: 'build', by: this.selected, at: c });
+    }
+
+    // できないマスを押したときに、規則の側の理由を出す
+    explain(command) {
+        music.play('error');
+        this.toast(reasonFor(this.ruleState(), command));
     }
 
     // ---- ダイアログ・知らせ ----
