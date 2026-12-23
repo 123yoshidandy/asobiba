@@ -256,12 +256,29 @@ export default class UI {
         return number ?? first;
     }
 
+    // その途中の対戦をやめると、負けに数えるか
+    forfeits(raw = this.freeSave()) {
+        return Boolean(raw && !raw.recorded && (raw.commands.length || raw.moved));
+    }
+
+    // メニューの「新しいゲーム」：途中の対戦が負けになるときは、もう一度押すと始める
+    requestNewGame() {
+        if (this.forfeits() && !this.newGameArmed) return this.armNewGame(true);
+        if (this.session?.mode === 'daily') this.persist();
+        return this.startFree();
+    }
+
+    armNewGame(armed) {
+        this.newGameArmed = armed;
+        this.els.newGame.textContent = armed ? 'もう一度押すと負けになります' : '新しいゲーム';
+    }
+
     // 上がらずにやめた（1手でも動かしていれば、負けとして数える）
     abandonFreeSave() {
         const raw = this.freeSave();
         if (!raw) return;
         save('save', null);
-        if (raw.recorded || (!raw.commands.length && !raw.moved)) return;
+        if (!this.forfeits(raw)) return;
         recordGame(this.stats, { won: false });
         save('stats', this.stats);
         recordResult({ game: GAME, id: `${GAME}-${raw.number}-${raw.started ?? 0}`, outcome: 'loss' });
@@ -535,7 +552,10 @@ export default class UI {
         const grabbed = this.grab(card);
         if (!grabbed) return;
         event.preventDefault();
-        if (grabbed.blocked) return this.shake([card]);
+        if (grabbed.blocked) {
+            this.toast('まとめて動かせるのは、色が違って数字が1つ小さい順に重なった札だけです');
+            return this.shake([card]);
+        }
         this.press = { ...grabbed, id: event.pointerId, x: event.clientX, y: event.clientY, dragging: false, cards: cardsAt(this.game, grabbed.from, grabbed.count) };
         try {
             this.els.board.setPointerCapture(event.pointerId);
@@ -734,6 +754,7 @@ export default class UI {
         // オンラインでは、やり直す・新しいゲームを出さない
         this.els.restart.hidden = this.isOnline;
         this.els.newGame.hidden = this.isOnline;
+        this.armNewGame(false);
         this.els.menuDialog.showModal();
         this.els.log.scrollTop = this.els.log.scrollHeight;
     }
@@ -783,10 +804,7 @@ export default class UI {
         els.hint.addEventListener('click', () => this.showHint());
         els.menu.addEventListener('click', () => this.openMenu());
         els.restart.addEventListener('click', () => this.restart());
-        els.newGame.addEventListener('click', () => {
-            if (this.session?.mode === 'daily') this.persist();
-            this.startFree();
-        });
+        els.newGame.addEventListener('click', () => this.requestNewGame());
         els.again.addEventListener('click', () => this.startFree());
         $('result-home').addEventListener('click', () => {
             this.closeDialogs();
