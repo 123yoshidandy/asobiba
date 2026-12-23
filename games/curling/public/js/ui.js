@@ -732,6 +732,9 @@ export default class UI {
         c.className = `callout ${kind}`;
         void c.offsetWidth; // アニメーションをやり直す
         c.classList.add('show');
+        // 「動きを減らす」ではアニメーションで消えないので、同じ時間で外す
+        clearTimeout(this.calloutTimer);
+        this.calloutTimer = setTimeout(() => c.classList.remove('show'), 2200);
     }
 
     toast(message) {
