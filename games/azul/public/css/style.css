@@ -665,6 +665,11 @@ button {
 .round-toast .minus { color: #b23a26; text-align: right; grid-column: 3; }
 .round-toast .total { text-align: right; grid-column: 4; font-size: 16px; }
 
+.round-detail { margin: 3px 0 0; font-size: 12px; line-height: 1.4; text-align: left; }
+#log-round h3 { margin: 0; font-size: 14px; color: #1f3d6e; }
+#log-round:not(:empty) { margin-bottom: 8px; }
+.tie-note { margin: 0 0 6px; font-size: 12px; text-align: center; color: #6d5f40; }
+
 /* ===== ダイアログ ===== */
 
 dialog.sheet {
