@@ -14,7 +14,9 @@ import { DynamoStatsStore } from 'netplay-kit/server/dynamo-stats-store.js';
 import { DynamoStore } from 'netplay-kit/server/dynamo-store.js';
 
 export const handler = createStatsHandler({
-    // 遊んだ履歴（GET /history・GET /history/summary）は HISTORY_TABLE_NAME のテーブル（docs/user-stats.md）
-    store: new DynamoStatsStore(process.env.STATS_TABLE_NAME, undefined, { historyTableName: process.env.HISTORY_TABLE_NAME }),
+    // 遊んだ履歴（GET /history・GET /history/summary）は HISTORY_TABLE_NAME のテーブル、数えた記録の印は RESULT_TABLE_NAME のテーブル（docs/user-stats.md）
+    store: new DynamoStatsStore(process.env.STATS_TABLE_NAME, undefined, {
+        historyTableName: process.env.HISTORY_TABLE_NAME, resultTableName: process.env.RESULT_TABLE_NAME
+    }),
     rooms: new DynamoStore(process.env.TABLE_NAME)
 });

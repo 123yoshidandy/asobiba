@@ -227,6 +227,23 @@ describe('DynamoStatsStore', () => {
         await expect(new DynamoStatsStore('stats', fakeClient(() => { throw new Error('boom'); })).record(record)).rejects.toThrow('boom');
     });
 
+    it('印のテーブル（resultTableName）があれば印はそこに置き、前に記録のテーブルに置いた印も数え済みにする（#215）', async () => {
+        const client = fakeClient();
+        const record = localRecord({ id: 'abcdef', name: 'A', game: 'azul', outcome: 'win' });
+        expect(await new DynamoStatsStore('stats', client, { resultTableName: 'results' }).record(record)).toBe(true);
+        const [marker, old, user] = client.sent[0].input.TransactItems;
+        expect(marker.Put).toMatchObject({ TableName: 'results', ConditionExpression: 'attribute_not_exists(pk)' });
+        expect(marker.Put.Item.pk).toBe(`RESULT#${record.id}`);
+        expect(old.ConditionCheck).toEqual({ TableName: 'stats', Key: { pk: `RESULT#${record.id}` }, ConditionExpression: 'attribute_not_exists(pk)' });
+        expect(user.Update.TableName).toBe('stats');
+        for (const index of [0, 1]) {
+            const reasons = [{ Code: 'None' }, { Code: 'None' }, { Code: 'None' }];
+            reasons[index] = { Code: 'ConditionalCheckFailed' };
+            const canceled = Object.assign(new Error('x'), { name: 'TransactionCanceledException', CancellationReasons: reasons });
+            expect(await new DynamoStatsStore('stats', fakeClient(() => { throw canceled; }), { resultTableName: 'results' }).record(record)).toBe(false);
+        }
+    });
+
     it('記録は USER#<キー> を読んで返す', async () => {
         const client = fakeClient(() => ({ Item: { pk: 'USER#a', name: 'A', 'p|azul': 3, 'w|azul': 2 } }));
         const stats = await new DynamoStatsStore('stats', client).get(' a ');
