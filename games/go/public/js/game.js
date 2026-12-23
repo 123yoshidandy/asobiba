@@ -368,11 +368,12 @@ export function estimateDead(board, size, komi = 0) {
 }
 
 // 「黒の3目半勝ち」「白の中押し勝ち」「白の時間切れ勝ち」「持碁」
+// game は Game か、画面のビューの { result }（ビューの勝った席は色の順）
 export function resultText(game) {
     const r = game.result;
     if (!r) return '';
     if (r.winner === null) return '持碁';
-    const color = COLOR_NAME[game.stoneOf(r.winner)];
+    const color = COLOR_NAME[game.stoneOf ? game.stoneOf(r.winner) : colorOf(r.winner)];
     if (r.reason === 'resign') return `${color}の中押し勝ち`;
     if (r.reason === 'timeout') return `${color}の時間切れ勝ち`;
     return `${color}の${marginText(Math.abs(r.score.diff))}勝ち`;

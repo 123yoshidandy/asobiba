@@ -242,3 +242,10 @@ describe('記録と再現', () => {
         expect(snapshot(Game.replay(p, options, commands))).toBe(snapshot(game));
     });
 });
+
+describe('画面のビューから作る勝敗の文', () => {
+    it('ビューの結果（勝った席は色の順）だけでも作れる', () => {
+        expect(resultText({ result: { winner: 0, reason: 'resign' } })).toBe('黒の中押し勝ち');
+        expect(resultText({ result: { winner: 1, reason: 'score', score: { diff: -6.5 } } })).toBe('白の6目半勝ち');
+    });
+});
