@@ -4,7 +4,44 @@
  * ビューの席の番号（you・players・current・winner・clock など）は先手後手の順（0：先手、1：後手）。画面は先手後手だけを考えればよい
  */
 
-import { moveFrom, moveTo, isDrop, dropType, isPromote } from './rules.js';
+import { moveFrom, moveTo, isDrop, dropType, isPromote, sideOf, typeOf, rowOf, colOf, deadEnd, STEPS, RAYS, FU, SIZE } from './rules.js';
+
+// board[sq] の駒の利き（升の一覧）。味方のいる升も、守っているので入る
+export function attacksFrom(board, sq) {
+    const p = board[sq];
+    if (!p) return [];
+    const squares = [...STEPS[sideOf(p)][typeOf(p)][sq]];
+    for (const ray of RAYS[sideOf(p)][typeOf(p)][sq]) {
+        for (const to of ray) {
+            squares.push(to);
+            if (board[to]) break;
+        }
+    }
+    return squares;
+}
+
+// 選んだ駒（{ from } か { drop }）が to へ指せないときの理由。to を省くと、指せる手が1つもないときの理由
+// 駒の動きの外を押したときなど、説明がいらないときは null
+export function blockedReason(view, selected, to = null) {
+    const side = view.current;
+    const open = sq => !view.board[sq] || sideOf(view.board[sq]) !== side;
+    const moves = view.moves.filter(m => (selected.drop ? m.drop === selected.drop : m.from === selected.from));
+    if (to === null ? moves.length > 0 : moves.some(m => m.to === to)) return null;
+    const guard = '王手を防いでください';
+    if (selected.drop) {
+        if (to === null) return view.check ? guard : null;
+        if (view.board[to]) return null;
+        if (selected.drop === FU && view.board.some((p, sq) => p && sideOf(p) === side && typeOf(p) === FU && colOf(sq) === colOf(to))) {
+            return '二歩：同じ筋に歩があります';
+        }
+        if (deadEnd(side, selected.drop, to)) return `${rowOf(to) === (side ? SIZE - 1 : 0) ? '一番奥' : '奥の2段'}には打てません（動けなくなります）`;
+        if (view.check) return guard;
+        return selected.drop === FU ? '打ち歩詰め：歩を打って詰ませることはできません' : null;
+    }
+    const reach = attacksFrom(view.board, selected.from).filter(open);
+    if (to === null ? !reach.length : !reach.includes(to)) return null;
+    return view.check ? guard : '動かすと玉が取られます';
+}
 
 // 手を画面で使う形にする。drop は打つ駒の種類（動かす手は null）
 export const moveInfo = (m) => (isDrop(m)

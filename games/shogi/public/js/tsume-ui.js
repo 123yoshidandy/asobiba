@@ -8,7 +8,8 @@ import { Position, SENTE, GOTE, OU, PROMOTE, SIZE, HAND_TYPES, sideOf, typeOf, m
 import { pieceHtml } from './art.js';
 import { PIECE_NAME, KAN, squareName } from './notation.js';
 import { PROBLEMS } from './tsume-data.js';
-import { attackerMove, defenderMove, mated, isMate } from './tsume.js';
+import { attackerMove, defenderMove, mated, isMate, escapeMove } from './tsume.js';
+import { attacksFrom, blockedReason, moveInfo } from './game-view.js';
 import { loadProgress, saveProgress } from './tsume-progress.js';
 import { music } from './music.js';
 import * as Motion from './motion/motion.js';
@@ -103,6 +104,7 @@ export default class TsumeUI {
         this.pos = Position.fromSfen(this.problem.p);
         this.left = (this.progress.length + 1) / 2;  // 攻め方の残りの手の数
         this.selected = null;  // { from } か { drop }
+        this.peek = null;      // 利きを見ている玉方の駒
         this.hinted = null;    // ヒントの駒 { from } か { drop }
         this.last = null;
         this.placed = null;
@@ -132,10 +134,31 @@ export default class TsumeUI {
         return this.pos.legalMoves().filter(m => (selected.drop ? isDrop(m) && dropType(m) === selected.drop : moveFrom(m) === selected.from));
     }
 
+    // 指せない理由を、知らせの欄に出す。出したら true
+    explain(to = null) {
+        const view = { board: this.pos.board, current: SENTE, check: false, moves: this.pos.legalMoves().map(moveInfo) };
+        const why = blockedReason(view, this.selected, to);
+        if (!why) return false;
+        music.play('error');
+        this.message(why, 'bad');
+        return true;
+    }
+
+    // 玉方の駒の利きを見るだけの表示
+    togglePeek(sq) {
+        this.peek = this.peek?.sq === sq ? null : { sq, key: this.pos.board.join() };
+        if (this.peek) music.play('select');
+        this.selected = null;
+        this.render();
+    }
+
     onCell(sq) {
-        if (!this.playable()) return;
         const p = this.pos.board[sq];
         const own = p && sideOf(p) === SENTE;
+        const takes = this.playable() && this.movesFor(this.selected).some(m => moveTo(m) === sq);
+        if (p && !own && !takes) return this.togglePeek(sq);
+        this.peek = null;
+        if (!this.playable()) return this.render();
         if (this.selected) {
             const targets = this.movesFor(this.selected).filter(m => moveTo(m) === sq);
             if (targets.length) {
@@ -143,12 +166,17 @@ export default class TsumeUI {
                 else this.play(targets[0]);
                 return;
             }
+            if (!own && this.explain(sq)) {
+                this.selected = null;
+                return this.render();
+            }
             const same = this.selected.from === sq;
             this.selected = !same && own ? { from: sq } : null;
-            music.play(this.selected ? 'select' : 'cancel');
+            if (!this.selected) music.play('cancel');
+            else if (!this.explain()) music.play('select');
         } else if (own) {
             this.selected = { from: sq };
-            music.play('select');
+            if (!this.explain()) music.play('select');
         }
         this.render();
     }
@@ -198,12 +226,24 @@ export default class TsumeUI {
             this.failed = before;
             music.play('error');
             this.message(check ? 'その手では詰みません。「1手戻す」で戻せます' : '王手ではありません。「1手戻す」で戻せます', 'bad');
+            if (check) this.showEscape(moveTo(m));
         } else {
             this.left--;
             if (isMate(this.pos)) this.solved();
             else this.reply();
         }
         this.render();
+    }
+
+    // 詰まなくなった王手には、玉方の逃れる手を1手見せる（「1手戻す」は、見せる前でも押せる）
+    showEscape(to) {
+        const move = escapeMove(this.pos, this.left - 1, to);
+        if (move === null) return;
+        this.timer = setTimeout(() => {
+            this.apply(move);
+            this.message('こう受けられると詰みません。「1手戻す」で戻せます', 'bad');
+            this.render();
+        }, REPLY_MS);
     }
 
     reply() {
@@ -231,6 +271,7 @@ export default class TsumeUI {
 
     takeBack() {
         if (!this.failed) return;
+        this.stopTimer();
         const { sfen, left, last } = this.failed;
         this.failed = null;
         this.pos = Position.fromSfen(sfen);
@@ -301,6 +342,8 @@ export default class TsumeUI {
 
     renderBoard() {
         const playable = this.playable();
+        const peek = this.peek?.key === this.pos.board.join() ? this.peek.sq : null;
+        const threats = new Set(peek === null ? [] : attacksFrom(this.pos.board, peek));
         const targets = new Set(playable ? this.movesFor(this.selected).map(moveTo) : []);
         const checkSq = this.pos.inCheck() ? this.pos.kings[this.pos.side] : -1;
         const parts = [];
@@ -317,6 +360,8 @@ export default class TsumeUI {
                 if (sq === checkSq) cls.push('check');
                 if (targets.has(sq)) cls.push(p ? 'target capture' : 'target');
                 if (this.hinted?.from === sq) cls.push('recommended');
+                if (threats.has(sq)) cls.push('threat');
+                if (sq === peek) cls.push('peek');
                 const piece = p ? pieceHtml(sideOf(p), typeOf(p), { flipped: sideOf(p) === GOTE, cls: this.placed === sq ? 'placed' : '' }) : '';
                 const name = squareName(sq);
                 const label = p ? `${name} ${sideOf(p) === SENTE ? '攻め方' : '玉方'}の${PIECE_NAME[typeOf(p)]}` : name;
