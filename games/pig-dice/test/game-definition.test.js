@@ -101,3 +101,14 @@ describe('記録からの再現', () => {
         expect(again.winners).toEqual(game.winners);
     });
 });
+
+describe('最初に動く席', () => {
+    it('create に渡された firstSeat の席から始まり、保存から戻しても変わらない', () => {
+        const players = [{ name: 'A' }, { name: 'B' }];
+        const game = definition.create({ players, settings: definition.settings?.defaults?.() ?? {}, firstSeat: 1, random: () => 0.5, now: 0 });
+        expect(game.actors()).toEqual([1]);
+        const restored = definition.restore(structuredClone(definition.persist(game)));
+        expect(restored.actors()).toEqual([1]);
+        expect(restored.players.map(p => p.name)).toEqual(['A', 'B']);
+    });
+});

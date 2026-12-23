@@ -47,7 +47,10 @@ export default class Game {
             tickets: this.options.tickets,  // 持っている目えらび券の数
             turns: 0                        // 使った手番の数
         }));
-        this.turn = 0;
+        // 最初に動く席（options.firstSeat。既定は席0で、記録に入れない）。オンラインの部屋は対局ごとに引き直す
+        this.firstSeat = Number.isInteger(options.firstSeat) && options.firstSeat > 0 && options.firstSeat < players.length ? options.firstSeat : 0;
+        if (this.firstSeat) this.options.firstSeat = this.firstSeat;
+        this.turn = this.firstSeat;
         this.round = 1;
         this.phase = 'roll';    // roll：振る（か、券で目を決める） / end：終わり
         this.rolled = null;     // 今の手番で出た目
@@ -57,8 +60,8 @@ export default class Game {
         this.events = [];
         this.eventSeq = 0;
         this.lastError = null;
-        this.players[0].turns = 1;
-        this.emit({ type: 'turn', seat: 0, round: 1 });
+        this.players[this.turn].turns = 1;
+        this.emit({ type: 'turn', seat: this.turn, round: 1 });
     }
 
     isOver() {
@@ -146,7 +149,7 @@ export default class Game {
     endTurn() {
         this.phase = 'roll';
         this.turn = (this.turn + 1) % this.players.length;
-        if (this.turn === 0) this.round++;
+        if (this.turn === this.firstSeat) this.round++;
         this.players[this.turn].turns++;
         this.rolled = null;
         this.emit({ type: 'turn', seat: this.turn, round: this.round });

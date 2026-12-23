@@ -28,9 +28,9 @@ export default {
     },
 
     // シードは共通部品の乱数から作る（テストでは乱数を固定できる）
-    create: ({ players, settings, random }) => new Game(
+    create: ({ players, settings, firstSeat, random }) => new Game(
         players.map(p => ({ name: p.name, isCPU: !!p.isCPU })),
-        { seed: Math.floor(random() * 2 ** 32), cpuLevel: normalizeLevel(settings?.cpuLevel) }
+        { seed: Math.floor(random() * 2 ** 32), cpuLevel: normalizeLevel(settings?.cpuLevel), firstSeat }
     ),
 
     // 保存するのは記録だけ。読み込むたびに記録から再現する

@@ -16,7 +16,7 @@
  * 公式ルールにないので、次のように決めた
  * - 札の数字をつなげて読む遊び方（4と5の札が残ったら45点）もあるが、ここでは足し算の合計にする
  * - 箱を閉じても、その場で勝ちにはせず、その手番を0点として続ける（複数ラウンドで合計を競うため）
- * - 手番は席の順（席0から）
+ * - 手番は席の順（席0から。オンラインは、始める席を対局ごとにくじで決める。options.firstSeat）
  */
 
 import { createSeed, createRandom } from './random.js';
@@ -71,7 +71,10 @@ export default class Game {
             scores: [] // ラウンドごとの点数
         }));
         this.rounds = rounds;
-        this.turn = 0;
+        // 最初に動く席（options.firstSeat。既定は席0で、記録に入れない）。オンラインの部屋は対局ごとに引き直す
+        this.firstSeat = Number.isInteger(options.firstSeat) && options.firstSeat > 0 && options.firstSeat < players.length ? options.firstSeat : 0;
+        if (this.firstSeat) this.options.firstSeat = this.firstSeat;
+        this.turn = this.firstSeat;
         this.round = 1;
         this.open = [...TILES];  // 手番の人の、起きている札
         this.dice = [];          // 今の手番で最後に振った目（まだ振っていなければ空）
@@ -180,7 +183,7 @@ export default class Game {
         this.dice = [];
         this.phase = 'roll';
         const next = (this.turn + 1) % this.players.length;
-        if (next === 0) this.round++;
+        if (next === this.firstSeat) this.round++;
         if (this.round > this.rounds) {
             this.endGame();
             return;

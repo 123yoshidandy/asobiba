@@ -26,8 +26,8 @@ export default {
     },
 
     // シードは共通部品の乱数から作る（テストでは乱数を固定できる）。CPU の強さは記録とは別に持つ
-    create: ({ players, random, settings }) => {
-        const game = new Game(players, { seed: Math.floor(random() * 2 ** 32), variant: settings?.variant });
+    create: ({ players, random, settings, firstSeat }) => {
+        const game = new Game(players, { seed: Math.floor(random() * 2 ** 32), variant: settings?.variant, firstSeat });
         game.level = normalizeLevel(settings?.level);
         return game;
     },

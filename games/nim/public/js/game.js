@@ -75,7 +75,10 @@ export default class Game {
         }));
         this.initial = initialPiles(this.options, seed);
         this.piles = [...this.initial];
-        this.turn = 0;
+        // 最初に動く席（options.firstSeat。既定は席0で、記録に入れない）。オンラインの部屋は対局ごとに引き直す
+        this.firstSeat = Number.isInteger(options.firstSeat) && options.firstSeat > 0 && options.firstSeat < players.length ? options.firstSeat : 0;
+        if (this.firstSeat) this.options.firstSeat = this.firstSeat;
+        this.turn = this.firstSeat;
         this.round = 1;          // 何巡目か
         this.phase = 'play';     // play：石を取る / end：終わり
         this.winners = [];
@@ -138,7 +141,7 @@ export default class Game {
 
     endTurn() {
         const next = (this.turn + 1) % this.players.length;
-        if (next === 0) this.round++;
+        if (next === this.firstSeat) this.round++;
         this.turn = next;
         this.emit({ type: 'turn', seat: this.turn, round: this.round });
     }

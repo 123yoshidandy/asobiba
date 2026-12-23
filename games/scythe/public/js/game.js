@@ -90,8 +90,10 @@ export default class Game {
         this.rng = seed;
         this.setupPlayers = players.map(p => ({ name: String(p.name ?? ''), isCPU: !!p.isCPU, ...(p.faction ? { faction: p.faction } : {}), ...(p.mat ? { mat: p.mat } : {}) }));
         const assigned = this.assign(this.setupPlayers);
-        // 手番の順は、マットの番号の小さい順
-        assigned.sort((a, b) => MATS[a.mat].no - MATS[b.mat].no);
+        // 手番の順は、マットの番号の小さい順。options.firstSeat があれば、席の順はそのままで、その席（番号がいちばん小さい）から回る
+        const first = Number.isInteger(options.firstSeat) && options.firstSeat > 0 && options.firstSeat < players.length ? options.firstSeat : 0;
+        if (first) this.options.firstSeat = first;
+        else assigned.sort((a, b) => MATS[a.mat].no - MATS[b.mat].no);
 
         this.combatDeck = this.shuffle([...COMBAT_DECK]);
         this.combatDiscard = [];
@@ -128,7 +130,7 @@ export default class Game {
             hexOf(home).adj.forEach(h => this.addUnit(p.id, 'worker', h));
         });
 
-        this.turn = 0;
+        this.turn = first;
         this.turnCount = 0;          // 全員の手番の合計
         this.step = 'choose';
         this.section = null;

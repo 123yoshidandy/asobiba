@@ -14,7 +14,7 @@
  * - 輪の札がなくなったら、終わり。手元の札がいちばん少ない人の勝ち（同じ枚数なら、みんな勝ち）
  *
  * 細かい所は、次のように決めた
- * - 最初にめくる人は、席0（人間）。席の順に回る（シードは札の並びだけに使う）
+ * - 最初にめくる人は、席0（人間）。オンラインは対局ごとにくじで決める（options.firstSeat）。席の順に回る
  * - 場に札がないときは、どの札を出してもそろわない（引き取りは起きない）
  * - 引き取りが起きたら、次の人は、空になった場に出す
  * - 場に残った札（終わったとき）は、数えない
@@ -56,7 +56,10 @@ export default class Game {
             id, name: String(p.name ?? `プレイヤー${id + 1}`), isCPU: !!p.isCPU, hand: []
         }));
         this.phase = 'play';         // play：めくる・出す / end：終わり
-        this.turn = 0;
+        // 最初に動く席（options.firstSeat。既定は席0で、記録に入れない）。オンラインの部屋は対局ごとに引き直す
+        this.firstSeat = Number.isInteger(options.firstSeat) && options.firstSeat > 0 && options.firstSeat < players.length ? options.firstSeat : 0;
+        if (this.firstSeat) this.options.firstSeat = this.firstSeat;
+        this.turn = this.firstSeat;
         this.ring = shuffle([...DECK], this.random);   // 輪の52の場所。めくった場所は null
         this.table = [];             // 場（下から順。最後が一番上）
         this.winners = [];

@@ -23,7 +23,7 @@ export default level.remember({
     settings: level,
 
     // シードは共通部品の乱数から作る（テストでは乱数を固定できる）
-    create: ({ players, random }) => new Game(players, { seed: Math.floor(random() * 2 ** 32) }),
+    create: ({ players, random, firstSeat }) => new Game(players, { seed: Math.floor(random() * 2 ** 32), firstSeat }),
 
     // 保存するのは記録だけ。読み込むたびに記録から再現する
     persist: (game) => game.persist(),

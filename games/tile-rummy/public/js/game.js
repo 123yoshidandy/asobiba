@@ -7,7 +7,7 @@
  * ジョーカーは 'J1'・'J2'。タイルは、色4×数字13×2組＋ジョーカー2枚の106枚。席は 0 から人数ぶん。
  *
  * ルール
- * - 各自14枚を持って始める。残りは山。最初に動く人は席0
+ * - 各自14枚を持って始める。残りは山。最初に動く人は席0（オンラインは対局ごとにくじで決める。options.firstSeat）
  * - 組：ラン（同じ色で数字が続く3枚以上。1と13はつながらない）か、グループ（同じ数字で色が違う3〜4枚）
  *   ジョーカーはどのタイルの代わりにもなる。ランの中のジョーカーは、並びの位置の数字になる
  * - 手番では、手札のタイルを場に出して組を作る（組む）か、山から1枚引く（引く）。引いたら番は終わり
@@ -225,7 +225,10 @@ export default class Game {
             id, name: String(p.name ?? `プレイヤー${id + 1}`), isCPU: !!p.isCPU, hand: [], score: 0, melded: false
         }));
         this.phase = 'play';         // play：手番の操作を待つ / end：終わり
-        this.turn = 0;
+        // 最初に動く席（options.firstSeat。既定は席0で、記録に入れない）。オンラインの部屋は対局ごとに引き直す
+        this.firstSeat = Number.isInteger(options.firstSeat) && options.firstSeat > 0 && options.firstSeat < players.length ? options.firstSeat : 0;
+        if (this.firstSeat) this.options.firstSeat = this.firstSeat;
+        this.turn = this.firstSeat;
         this.stock = [];             // 山（上は末尾）
         this.table = [];             // 場の組（タイルの並びの配列）
         this.passes = 0;             // 山がなくなってから、続けてパスした人の数
@@ -312,7 +315,7 @@ export default class Game {
         this.players.forEach(p => { p.hand = sortTiles(p.hand); });
         this.stock = deck;
         this.table = [];
-        this.turn = 0;
+        this.turn = this.firstSeat;
         this.log(`${this.players.length}人で始めました`);
     }
 

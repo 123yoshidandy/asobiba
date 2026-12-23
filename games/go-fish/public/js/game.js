@@ -15,7 +15,7 @@
  * - 13個のブックがすべて出たら終わり。ブックがいちばん多い人の勝ち（同じ数なら、みんな勝ち）
  *
  * 細かい所は、次のように決めた
- * - 最初にたずねる人は、席0（人間）。席の順に回る（シードは札の並びだけに使う）
+ * - 最初にたずねる人は、席0（人間）。オンラインは対局ごとにくじで決める（options.firstSeat）。席の順に回る
  * - 手札がない人の番になったら、山札から1枚引いてから始める（山札もなければ、飛ばす）
  * - 手札のない人には、たずねられない。聞ける相手が1人もいない番は、自動で山札から1枚引いて、次の人へ回す
  * - 山札がないときに持っていないと言われたら、引かずに次の人へ回す
@@ -57,7 +57,10 @@ export default class Game {
             id, name: String(p.name ?? `プレイヤー${id + 1}`), isCPU: !!p.isCPU, hand: [], books: []
         }));
         this.phase = 'play';         // play：たずねる / end：終わり
-        this.turn = 0;
+        // 最初に動く席（options.firstSeat。既定は席0で、記録に入れない）。オンラインの部屋は対局ごとに引き直す
+        this.firstSeat = Number.isInteger(options.firstSeat) && options.firstSeat > 0 && options.firstSeat < players.length ? options.firstSeat : 0;
+        if (this.firstSeat) this.options.firstSeat = this.firstSeat;
+        this.turn = this.firstSeat;
         this.pond = shuffle([...DECK], this.random);   // 山札（池）。末尾から引く
         this.winners = [];
         this.asks = [];              // たずねた記録（全員に見える）：{ seat, target, rank, given, fished, lucky }

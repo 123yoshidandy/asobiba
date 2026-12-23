@@ -23,15 +23,16 @@ const shuffled = (list, random) => {
 };
 
 // 勢力とマットを部屋の側で先に決める。Game は手番をマットの番号の小さい順に並べ替えるので、
-// 番号の小さい順に席0から配って、部屋の席とゲームの席（と手番の順）をそろえる。禁じられた組み合わせは避ける
-function withSeats(players, random) {
+// 番号の小さい順に最初の席（first）から配って、部屋の席とゲームの席（と手番の順）をそろえる。禁じられた組み合わせは避ける
+function withSeats(players, random, first) {
     const mats = shuffled(MAT_KEYS, random).slice(0, players.length).sort((a, b) => MATS[a].no - MATS[b].no);
     const factions = [];
     mats.forEach(mat => {
         const free = shuffled(FACTION_KEYS.filter(f => !factions.includes(f)), random);
         factions.push(free.find(f => !BANNED.some(([bf, bm]) => bf === f && bm === mat)) ?? free[0]);
     });
-    return players.map((p, i) => ({ ...p, faction: factions[i], mat: mats[i] }));
+    const at = (seat) => (seat - first + players.length) % players.length;
+    return players.map((p, i) => ({ ...p, faction: factions[at(i)], mat: mats[at(i)] }));
 }
 
 const level = levelSettings(normalizeLevel);
@@ -45,9 +46,9 @@ export default level.remember({
     settings: level,
 
     // シードは共通部品の乱数から作る（テストでは乱数を固定できる）
-    create: ({ players, random }) => {
+    create: ({ players, random, firstSeat = 0 }) => {
         const seed = Math.floor(random() * 2 ** 32);
-        return new Game(withSeats(players, random), { seed });
+        return new Game(withSeats(players, random, firstSeat), { seed, firstSeat });
     },
 
     // 保存するのは記録だけ。読み込むたびに記録から再現する
