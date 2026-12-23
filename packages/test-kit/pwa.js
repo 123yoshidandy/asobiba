@@ -10,6 +10,7 @@
 import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
+import { readPrecache } from '../pwa/tools/precache.mjs';
 
 export const CHECKS = ['precache', 'precache-exists', 'manifest', 'html-links', 'icon-sizes'];
 
@@ -23,14 +24,15 @@ export function describePwa(publicDir, { css = ['css/style.css'], pending = [] }
 
     describe('PWA', () => {
         check('precache', 'service worker が、画面の JS と CSS を全部先に読んでおく', () => {
-            const sw = read('sw.js');
+            const list = readPrecache(read('sw.js')) ?? [];
             const files = fs.readdirSync(path.join(publicDir, 'js')).filter(f => f.endsWith('.js')).map(f => `js/${f}`);
-            [...files, ...cssFiles, 'index.html', 'manifest.webmanifest'].forEach(f => expect(sw, f).toContain(`'${f}'`));
+            [...files, ...cssFiles, 'index.html', 'manifest.webmanifest'].forEach(f => expect(list, f).toContain(f));
         });
 
         check('precache-exists', 'service worker が先に読むファイルが、すべてある', () => {
-            const list = read('sw.js').match(/const PRECACHE = \[([\s\S]*?)\]/)[1];
-            const files = [...list.matchAll(/'([^']+)'/g)].map(m => m[1]).filter(f => f !== './');
+            const list = readPrecache(read('sw.js'));
+            expect(list, 'sw.js の const PRECACHE').not.toBeNull();
+            const files = list.filter(f => f !== './');
             files.forEach(f => expect(fs.existsSync(path.join(publicDir, f)), f).toBe(true));
         });
 

@@ -54,11 +54,12 @@ export function renderPrecache(sw, list) {
     return sw.replace(/const PRECACHE = \[[\s\S]*?\];/, `const PRECACHE = [\n${lines.join('\n')}\n];`);
 }
 
-// sw.js の PRECACHE に書いてあるファイル（コメントの行は読まない）
+// sw.js の PRECACHE に書いてあるファイル（コメントの行は読まない）。PRECACHE がなければ null
+// build-site・standards の判定・test-kit の describePwa も、これで読む
 export function readPrecache(sw) {
     const body = sw.match(/const PRECACHE = \[([\s\S]*?)\];/)?.[1];
     if (body === undefined) return null;
-    return [...body.replace(/\/\/[^\n]*/g, '').matchAll(/'([^']+)'/g)].map(match => match[1]);
+    return [...body.replace(/\/\/[^\n]*/g, '').matchAll(/(['"`])((?:(?!\1)[^\n])+)\1/g)].map(match => match[2]);
 }
 
 // sw.js の PRECACHE が public/ の実際の構成と合っているか。食い違い（足りない・余計）を文の配列で返す（空なら合っている。並びと書き方は見ない）
