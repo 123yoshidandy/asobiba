@@ -16,6 +16,7 @@ web-games のオンライン対戦のあるゲームに共通の、オンライ�
   - `dynamo-store.js` / `memory-store.js`: DynamoDB／メモリへの保存
   - `dev-server.js`: `startMultiDevServer({ load })` は1つのポートで全ゲーム（`?game=` で選ぶ。直下の `npm run dev:online` が使う）。`startDevServer(ゲームの定義)` は1ゲームだけ
   - `game-name.js`: `?game=` で受け付けるゲームの名前の形
+  - `level-settings.js`: `levelSettings(normalizeLevel, { key, base })`。部屋の設定に CPU の強さを足す（「CPU の強さの設定」の節）
   - `cpu-takes-over.js`: `cpuTakesOver({ isOver, cpuLevel })`。抜けた席を CPU が引き継ぐ `onPlayerGone` を作る（「CPU の引き継ぎ」の節）
   - `stats.js` / `dynamo-stats-store.js` / `stats-handler.js` / `play-history.js`: 利用者ごとの記録・履歴・お気に入り（「利用者ごとの記録」の節）
   - `testing.js`: テストの道具（メモリの保存先、時刻・乱数の固定、N人分の接続）
@@ -288,8 +289,30 @@ export default {
 
 - 挙動：`reason` が `'left'` 以外（切断）か、終局済みなら `ctx.ignore()`。そうでなければ `ctx.game.players[seat].isCPU = true`。切断席の CPU 切替（`takeover: true`）でも同じ（reason は `'left'` で届く）
 - `isOver`：`(game) => boolean` の関数、または `game` のメソッド・プロパティ名の文字列。省略すると `game.isOver` を見る（`isOver()` のメソッドでも `isOver` のプロパティでもよい）
-- `cpuLevel`：文字列、または `(game, seat) => 文字列`。指定すると `players[seat].cpuLevel` に入れる（省略すると触らない）
+- `cpuLevel`：文字列、または `(game, seat, settings) => 文字列`（`settings` は部屋の今の設定）。指定すると `players[seat].cpuLevel` に入れる（省略すると触らない）
 - 記録（`persist`・setup）にも CPU を写すなど、引き継ぎに別の処理が要るゲーム、代行（`proxy`）で続けるゲームは、これまでどおり `onPlayerGone` を自分で書く
+
+### CPU の強さの設定（levelSettings）
+
+ロビーで CPU の強さを選ぶゲームは、`netplay-kit/server/level-settings.js` で設定を作る。画面の欄は packages/cpu-level の `cpuLevelSetting()`。
+
+```js
+import { levelSettings } from 'netplay-kit/server/level-settings.js';
+
+const level = levelSettings(normalizeLevel);              // ほかの設定があれば levelSettings(normalizeLevel, { base: { defaults, validate } })
+
+export default {
+    // ...
+    settings: level,
+    create: ({ players, settings }) => new Game(level.players(players, settings)),  // CPU の席に cpuLevel を付ける
+    onPlayerGone: level.takeover()                        // 引き継いだ CPU にも、選んだ強さを使う（cpuTakesOver の isOver も渡せる）
+};
+```
+
+- 既定は「ふつう」（`normal`）。強さがない部屋や、壊れた値は `normal` になる
+- `level.of(settings)` で、部屋の強さを読む（強さを `players` 以外に持つゲーム用。`options` に渡すなど）
+- Game が `players` の `cpuLevel` を覚えないゲームは、定義を `level.remember({ ... })` で包む。強さは `game.cpuLevel` に入り、記録にも残る。`step` では `PROFILES[game.cpuLevel]` のように読む（前からある部屋は `undefined` なので、今までの既定になる）
+- `key` で設定の名前を変えられる（既定は `level`）
 
 ### 部屋の状態の players
 
