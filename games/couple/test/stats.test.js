@@ -31,7 +31,7 @@ describe('記録', () => {
     it('壊れた保存でも、決まった形にそろえる', () => {
         expect(normalizeStats(null)).toEqual(emptyStats());
         const stats = normalizeStats({ free: { played: 3, won: 'x', bestMoves: -1, bestMs: 5000 }, daily: { '2026-12-09': { moves: 60, ms: 5000 } } });
-        expect(stats.free).toEqual({ played: 3, won: 0, bestMoves: null, bestMs: 5000 });
+        expect(stats.free).toEqual({ played: 3, won: 0, bestMoves: null, bestMs: 5000, noPlace: 0 });
         expect(stats.daily).toBeUndefined();
     });
 
