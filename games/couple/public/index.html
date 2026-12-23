@@ -32,6 +32,14 @@
             <h1 data-title-size="l" class="logo">Couple</h1>
             <p class="subtitle">カップル</p>
             <div class="setup">
+                <div class="row">
+                    <span class="row-label" id="difficulty-label">難しさ</span>
+                    <div id="difficulty" class="segment" role="radiogroup" aria-labelledby="difficulty-label">
+                        <button type="button" role="radio" data-value="easy" aria-checked="false">やさしい</button>
+                        <button type="button" role="radio" data-value="normal" aria-checked="true">ふつう</button>
+                        <button type="button" role="radio" data-value="hard" aria-checked="false">むずかしい</button>
+                    </div>
+                </div>
                 <div class="buttons">
                     <button id="start" class="btn primary">ゲーム開始</button>
                     <button id="resume" class="btn secondary" hidden>続きから</button>
@@ -95,6 +103,7 @@
             <h2 tabindex="-1" autofocus>遊び方</h2>
             <h3>目的</h3>
             <p>52枚のトランプを、<strong>同じ数字の2枚（ペア）</strong>ずつ取って、全部なくせば上がりです。場に46枚が表向きに並び、残りの6枚は山札です。配られる配置は、必ず全部取りきれるものだけです（詰んだ配置は出ません）。</p>
+            <p><strong>難しさ</strong>は3段階です。やさしいは、深く考えなくてもまず上がれる配置。ふつうは、置く場所を誤ると詰むことがある配置。むずかしいは、置く場所をよく考えないと、たいてい詰む配置です。記録は難しさごとに残ります。</p>
             <div data-pic="goal"></div>
             <h3>取れる札</h3>
             <p>場は横8×縦6の48マスです。札を取れるのは、<strong>上下左右のどれかのとなりが空き</strong>のときだけです。ほかの札に囲まれた札や、場の端だけに接した札は、まだ取れません（端は空きに数えません）。</p>
@@ -115,7 +124,7 @@
             <p>札を押すと選ばれ、光ります。同じ数字で取れる札には、印が付きます。選びなおすときは、別の取れる札を押します。</p>
             <p><strong>元に戻す</strong>は何手でも戻せます。<strong>ヒント</strong>は、取りきるまでの手順を探して、次の1手を光らせます。取りきれなくなっていたら、何手戻せばよいかを伝えます。</p>
             <h3>オンライン</h3>
-            <p>「オンラインで遊ぶ」では、2〜4人（CPU も入れられます）が<strong>同じ配牌</strong>で同時に遊び、<strong>全部取って上がった順</strong>に並びます。上がれなかった人（動かせる手がなくなった人も）は、制限時間の終わりに取った札が多い順です。画面の上に、残り時間と全員の進みが出ます。ヒント・元に戻す・やり直しは使えません。</p>
+            <p>「オンラインで遊ぶ」では、2〜4人（CPU も入れられます）が<strong>同じ配牌</strong>で同時に遊び、<strong>全部取って上がった順</strong>に並びます。部屋の設定で、難しさも選べます。上がれなかった人（動かせる手がなくなった人も）は、制限時間の終わりに取った札が多い順です。画面の上に、残り時間と全員の進みが出ます。ヒント・元に戻す・やり直しは使えません。</p>
         </div>
         <div class="buttons"><button class="btn secondary close">閉じる</button></div>
     </dialog>

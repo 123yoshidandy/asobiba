@@ -7,7 +7,7 @@ import { normalizeStats } from '../public/js/stats.js';
 testSoloRestart({
     UI,
     normalizeStats,
-    row: s => s.free
+    row: s => s.normal // 難しさの指定がなければ「ふつう」
 });
 
 describe('札を取ったマスの二度押し', () => {

@@ -12,7 +12,7 @@ import {
     createGame, applyCommand, replay, undo, currentCard, isFree, fieldCount, legalCommands, pairCommand, commandError,
     rankOf, CARDS, COLS, ROWS, CELLS
 } from './game.js';
-import { solvableCandidates } from './solver.js';
+import { levelCandidates, normalizeDifficulty, DIFFICULTIES } from './solver.js';
 import { suggest, commandText } from './hint.js';
 import { normalizeStats, recordGame, formatTime } from './stats.js';
 import { load, save } from './storage.js';
@@ -34,7 +34,7 @@ export default class UI {
     constructor() {
         this.els = {
             title: $('screen-title'), game: $('screen-game'), board: $('board'), busy: $('busy'), busyText: $('busy-text'),
-            start: $('start'), resume: $('resume'), record: $('record'),
+            start: $('start'), resume: $('resume'), record: $('record'), difficulty: $('difficulty'),
             modeLabel: $('mode-label'), moves: $('moves'), time: $('time'), left: $('left'),
             undo: $('undo'), hint: $('hint'), menu: $('menu'),
             menuDialog: $('menu-dialog'), log: $('log'), restart: $('restart'), newGame: $('new-game'),
@@ -45,6 +45,7 @@ export default class UI {
         save('daily', null);
         save('settings', null);
         this.stats = normalizeStats(load('stats'));
+        this.difficulty = normalizeDifficulty(load('difficulty')); // 次に配る配置の難しさ
         this.game = null;
         this.session = null; // { mode: 'free' | 'online', seed, elapsed, hints, done, ... }
         this.race = null; // オンラインの対戦の進め方（solo-race-kit の SoloRaceSession。online.js が渡す）
@@ -252,12 +253,18 @@ export default class UI {
 
     refreshTitle() {
         this.els.resume.hidden = !this.freeSave();
-        const row = this.stats.free;
-        const parts = [];
-        if (row.played) parts.push(`${row.won}勝（${row.played}回）`);
-        if (row.bestMoves) parts.push(`最少 ${row.bestMoves}手`);
-        if (row.bestMs) parts.push(`最短 ${formatTime(row.bestMs)}`);
-        this.els.record.textContent = parts.join('・');
+        const difficulty = normalizeDifficulty(this.difficulty);
+        this.els.difficulty.querySelectorAll('button').forEach(button => button.setAttribute('aria-checked', String(button.dataset.value === difficulty)));
+        const line = (row) => {
+            const parts = [`${row.won}勝（${row.played}回）`];
+            if (row.bestMoves) parts.push(`最少 ${row.bestMoves}手`);
+            if (row.bestMs) parts.push(`最短 ${formatTime(row.bestMs)}`);
+            return parts.join('・');
+        };
+        const { free } = this.stats;
+        const lines = [this.stats[difficulty].played ? line(this.stats[difficulty]) : 'この難しさの記録は、まだありません'];
+        if (free.played) lines.push(`難しさのない記録：${line(free)}`);
+        this.els.record.textContent = lines.join('\n');
     }
 
     setBusy(text) {
@@ -267,23 +274,25 @@ export default class UI {
 
     // ---- 始める ----
 
-    // 解ける配置を探す（1つ調べるたびに描画へ戻る）。途中でやめたら null
-    async pickSeed(base) {
+    // 難しさに合う解ける配置を探す（ときどき描画へ戻る）。途中でやめたら null
+    async pickSeed(base, difficulty) {
         const token = ++this.dealToken;
         this.locked = true;
         this.setBusy('配置を選んでいます…');
         await wait(30);
         let seed = null;
-        let first = null;
-        for (const candidate of solvableCandidates(base)) {
-            first ??= candidate.seed;
+        let yielded = performance.now();
+        for (const candidate of levelCandidates(base, difficulty)) {
             if (candidate.solved) seed = candidate.seed;
-            else await wait(0);
+            else if (performance.now() - yielded > 16) {
+                await wait(0);
+                yielded = performance.now();
+            }
             if (token !== this.dealToken) return null;
         }
         this.setBusy(null);
         this.locked = false;
-        return seed ?? first;
+        return seed;
     }
 
     // 上がらずにやめた（1手でも動かしていれば、負けとして数える）
@@ -292,7 +301,7 @@ export default class UI {
         if (!raw) return;
         save('save', null);
         if (raw.recorded || (!raw.commands.length && !raw.moved)) return;
-        recordGame(this.stats, { won: false });
+        recordGame(this.stats, { won: false, difficulty: raw.difficulty });
         save('stats', this.stats);
         recordResult({ game: GAME, id: `${GAME}-${raw.seed}`, outcome: 'loss' });
     }
@@ -313,16 +322,17 @@ export default class UI {
         this.abandonFreeSave();
         this.hideCards();
         this.showGame();
-        const seed = await this.pickSeed(createSeed());
+        const difficulty = normalizeDifficulty(this.difficulty);
+        const seed = await this.pickSeed(createSeed(), difficulty);
         if (seed === null) return;
-        this.begin({ mode: 'free', seed, elapsed: 0, hints: 0 }, [], true);
+        this.begin({ mode: 'free', seed, difficulty, elapsed: 0, hints: 0 }, [], true);
     }
 
     resumeFree() {
         const raw = this.freeSave();
         if (!raw) return this.refreshTitle();
         this.showGame();
-        this.begin({ mode: 'free', seed: raw.seed, elapsed: Number(raw.elapsed) || 0, hints: Number(raw.hints) || 0, recorded: raw.recorded === true, moved: raw.moved === true }, raw.commands, false);
+        this.begin({ mode: 'free', seed: raw.seed, difficulty: raw.difficulty, elapsed: Number(raw.elapsed) || 0, hints: Number(raw.hints) || 0, recorded: raw.recorded === true, moved: raw.moved === true }, raw.commands, false);
     }
 
     begin(session, commands, deal) {
@@ -338,7 +348,8 @@ export default class UI {
         this.selected = null;
         this.clearHint();
         this.where = null;
-        this.els.modeLabel.textContent = '解ける配置';
+        const level = DIFFICULTIES.find(item => item.id === session.difficulty);
+        this.els.modeLabel.textContent = level ? `解ける配置・${level.label}` : '解ける配置';
         if (deal && Motion.enabled()) {
             // 山札の位置に重ねてから、配る
             const { colX } = this.metrics;
@@ -433,7 +444,7 @@ export default class UI {
             s.elapsed = this.elapsedNow();
             this.timerSince = performance.now();
         }
-        const entry = { seed: s.seed, commands: this.game.commands, elapsed: Math.round(s.elapsed), hints: s.hints, ...(s.recorded && { recorded: true }), ...(s.moved && { moved: true }) };
+        const entry = { seed: s.seed, ...(s.difficulty && { difficulty: s.difficulty }), commands: this.game.commands, elapsed: Math.round(s.elapsed), hints: s.hints, ...(s.recorded && { recorded: true }), ...(s.moved && { moved: true }) };
         save('save', entry);
     }
 
@@ -640,7 +651,7 @@ export default class UI {
         const moves = this.game.commands.length;
         const ms = Math.round(s.elapsed);
         // 上がったあとのやり直しは、記録に入れない
-        const best = s.recorded ? {} : recordGame(this.stats, { won: true, moves, ms, hints: s.hints });
+        const best = s.recorded ? {} : recordGame(this.stats, { won: true, moves, ms, hints: s.hints, difficulty: s.difficulty });
         save('save', null);
         if (!s.recorded) recordResult({ game: GAME, id: `${GAME}-${s.seed}`, outcome: 'win' });
         save('stats', this.stats);
@@ -699,6 +710,11 @@ export default class UI {
         const { els } = this;
         els.start.addEventListener('click', () => this.startFree());
         els.resume.addEventListener('click', () => this.resumeFree());
+        els.difficulty.querySelectorAll('button').forEach(button => button.addEventListener('click', () => {
+            this.difficulty = normalizeDifficulty(button.dataset.value);
+            save('difficulty', this.difficulty);
+            this.refreshTitle();
+        }));
         $('home').addEventListener('click', () => (this.isOnline && this.onlineLeave ? this.onlineLeave() : this.showTitle()));
         $('open-help-title').addEventListener('click', () => els.help.showModal());
         $('open-help-game').addEventListener('click', () => els.help.showModal());

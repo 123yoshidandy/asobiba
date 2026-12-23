@@ -11,6 +11,15 @@ describe('記録', () => {
         expect(stats.free).toEqual({ played: 4, won: 3, bestMoves: 60, bestMs: 90000 });
     });
 
+    it('難しさごとに分けて数える。難しさのないものは free の行', () => {
+        const stats = emptyStats();
+        recordGame(stats, { won: true, moves: 27, ms: 1000, difficulty: 'hard' });
+        recordGame(stats, { won: false });
+        expect(stats.hard).toMatchObject({ played: 1, won: 1 });
+        expect(stats.free).toMatchObject({ played: 1, won: 0 });
+        expect(stats.normal.played).toBe(0);
+    });
+
     it('壊れた保存でも、決まった形にそろえる', () => {
         expect(normalizeStats(null)).toEqual(emptyStats());
         const stats = normalizeStats({ free: { played: 3, won: 'x', bestMoves: -1, bestMs: 5000 }, daily: { '2026-12-09': { moves: 60, ms: 5000 } } });
