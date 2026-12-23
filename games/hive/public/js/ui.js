@@ -570,7 +570,7 @@ class UI {
         }
         if (view.over && fresh.some(e => e.type === 'end')) {
             this.recordLocalResult(view);
-            this.cancelResult = Motion.afterIdle(() => this.showResult(), Motion.ms(900));
+            this.cancelResult = Motion.afterIdle(() => this.showResult(), 900);
         }
     }
 

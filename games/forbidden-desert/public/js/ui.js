@@ -376,7 +376,7 @@ export default class UI {
         if (v.result && !this.resultShown) {
             this.resultShown = true;
             this.recordLocalResult(v);
-            this.cancelResult = Motion.afterIdle(() => this.openResult(), Motion.ms(900));
+            this.cancelResult = Motion.afterIdle(() => this.openResult(), 900);
         }
     }
 

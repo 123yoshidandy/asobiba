@@ -528,7 +528,7 @@ export default class UI {
             this.cancelResult = Motion.afterIdle(() => {
                 this.cancelResult = null;
                 this.showResult();
-            }, Motion.ms(RESULT_DELAY_MS));
+            }, RESULT_DELAY_MS);
         }
     }
 

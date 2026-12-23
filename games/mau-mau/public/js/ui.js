@@ -650,7 +650,7 @@ export default class UI {
                 this.autoTimer = null;
                 if (!this.controller || this.view.logCount !== key || !this.canAct()) return;
                 this.draw();
-            }, Motion.ms(AUTO_MS) || 0);
+            }, AUTO_MS);
         }
         if (view.phase === 'end' && this.idle() && !$('#result').open) this.showResult();
     }
