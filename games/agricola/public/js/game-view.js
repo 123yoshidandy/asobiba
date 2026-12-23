@@ -43,6 +43,9 @@ export function createGameView(game, seat, { since = 0, events = true } = {}) {
         pending: game.pending ? structuredClone(game.pending) : null,
         feeding: [...game.feeding],
         legalSpaces: myWork ? game.legalSpaces(seat) : [],
+        // 置けないスペースの理由（自分の番のときだけ）
+        blocked: myWork ? Object.fromEntries(game.spaces.filter(id => game.occupied[id] === undefined)
+            .map(id => [id, game.whyNot(seat, id)]).filter(([, why]) => why)) : {},
         winners: [...game.winners],
         logs: game.logs.slice(Math.max(0, since - (game.logDropped || 0))),
         logCount: (game.logDropped || 0) + game.logs.length,

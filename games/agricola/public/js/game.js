@@ -181,6 +181,7 @@ export default class Game {
         const need = this.foodNeed(p);
         const paid = Math.min(need, p.food);
         p.food -= paid;
+        if (paid) this.log(`${p.name}：食料を${paid}払いました`);
         if (paid < need) {
             p.begging += need - paid;
             this.emit({ type: 'beg', seat: p.id, n: need - paid });
@@ -242,6 +243,11 @@ export default class Game {
 
     // その行動スペースで、何かできるか（細かい選び方は check_act で確かめる）
     canUse(seat, id) {
+        return !this.whyNot(seat, id);
+    }
+
+    // その行動スペースで何もできない理由（使えるなら null）
+    whyNot(seat, id) {
         const p = this.players[seat];
         const farm = p.farm;
         const kind = SPACES[id].kind;
@@ -250,21 +256,24 @@ export default class Game {
             case 'build': {
                 const room = hasAll(p.res, ROOM_COST[farm.house]) && all.some(c => canRoom(farm, c));
                 const stable = p.res.wood >= 2 && farm.stables.length < MAX_STABLES && all.some(c => canStable(farm, c));
-                return room || stable;
+                return room || stable ? null : `部屋（${goodsText(ROOM_COST[farm.house])}と隣の空きマス）も、厩（木2）も建てられません`;
             }
-            case 'plow': return all.some(c => canPlow(farm, c));
-            case 'sowBake': return this.canSow(p) || this.canBakeNow(p);
-            case 'plowSow': return all.some(c => canPlow(farm, c)) || this.canSow(p);
-            case 'fences': return this.canFence(p);
-            case 'major': return this.affordableMajors(p).length > 0;
+            case 'plow': return all.some(c => canPlow(farm, c)) ? null : '耕せるマスがありません';
+            case 'sowBake': return this.canSow(p) || this.canBakeNow(p) ? null : '空いた畑と種も、パンを焼く設備と穀物もありません';
+            case 'plowSow': return all.some(c => canPlow(farm, c)) || this.canSow(p) ? null : '耕せるマスも、まける畑と種もありません';
+            case 'fences': return this.canFence(p) ? null : p.res.wood ? '柵を建てられる場所がないか、木が足りません' : '柵を建てる木がありません';
+            case 'major': return this.affordableMajors(p).length > 0 ? null : '資源が足りず、買える大きな進歩がありません';
             case 'renoMajor':
             case 'renoFences': {
                 const cost = renovationCost(farm);
-                return !!cost && hasAll(p.res, cost);
+                if (!cost) return 'もう改築できません';
+                return hasAll(p.res, cost) ? null : `改築には${goodsText(cost)}が要ります`;
             }
-            case 'family': return p.members < MAX_FAMILY && farm.rooms.length > p.members;
-            case 'urgent': return p.members < MAX_FAMILY;
-            default: return true;
+            case 'family':
+                if (p.members >= MAX_FAMILY) return '家族は5人までです';
+                return farm.rooms.length > p.members ? null : '家族より多い部屋が要ります';
+            case 'urgent': return p.members < MAX_FAMILY ? null : '家族は5人までです';
+            default: return null;
         }
     }
 

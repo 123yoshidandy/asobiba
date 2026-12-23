@@ -28,6 +28,8 @@ import { cpuLevelSetting } from './cpu-levels.js';
 const GAME = 'agricola';
 const SETTINGS_KEY = 'agricola.settings';
 const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
+const HARVEST_LINE = /^収穫（|：畑から|：食料を\d+払いました|物乞いカード|が生まれた$/;
+
 export const COLORS = ['#d9473b', '#3d7dd8', '#9a5ad1', '#e2a52a'];
 const RESULT_DELAY_MS = 900;
 
@@ -144,6 +146,9 @@ export default class UI {
         this.info = null;
         this.decideKey = null;
         this.dismissedKey = null;
+        this.resultShown = false;
+        this.harvestSeen = undefined;
+        $('#harvest').hidden = true;
         $('#screen-title').hidden = true;
         $('#screen-game').hidden = false;
         this.render();
@@ -207,6 +212,10 @@ export default class UI {
         $('#open-help-game').addEventListener('click', () => $('#help').showModal());
         $('#open-log').addEventListener('click', () => this.showLog());
         $('#hint').addEventListener('click', () => this.showHint());
+        $('#harvest').addEventListener('click', () => {
+            this.harvestSeen = this.harvestKey;
+            $('#harvest').hidden = true;
+        });
 
         document.querySelectorAll('dialog').forEach(dialog => {
             dialog.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => dialog.close()));
@@ -334,14 +343,18 @@ export default class UI {
         const farm = me.farm;
         if (s.mode === 'plow') {
             if (canPlow(farm, c)) s.cell = s.cell === c ? null : c;
+            else this.toast('畑は、空いたマス（2つ目からは畑の隣）に作ります');
         } else if (s.mode === 'build') {
             if (s.tool === 'room') {
                 if (s.rooms.includes(c)) s.rooms = s.rooms.filter(x => x !== c).filter((x, i, list) => canRoom(farm, x, list.slice(0, i)));
                 else if (canRoom(farm, c, s.rooms) && !s.stables.includes(c)) s.rooms.push(c);
+                else this.toast('部屋は、今の部屋の隣の空いたマスに建てます');
             } else if (s.stables.includes(c)) {
                 s.stables = s.stables.filter(x => x !== c);
             } else if (canStable(farm, c) && !s.rooms.includes(c) && farm.stables.length + s.stables.length < 4) {
                 s.stables.push(c);
+            } else {
+                this.toast(farm.stables.length + s.stables.length >= 4 ? '厩は4つまでです' : '厩は、部屋と畑のないマスに1つずつ建てます');
             }
         } else if (s.mode === 'sow' || s.mode === 'plowSow') {
             const empty = (fieldAt(farm, c) && !fieldAt(farm, c).crop) || (s.mode === 'plowSow' && s.plow === c);
@@ -352,7 +365,10 @@ export default class UI {
                 this.cycleCrop(c);
             }
         } else if (s.mode === 'fence') {
-            if (farm.rooms.includes(c) || fieldAt(farm, c)) return;
+            if (farm.rooms.includes(c) || fieldAt(farm, c)) {
+                this.toast('部屋と畑は囲えません');
+                return;
+            }
             s.current = s.current.includes(c) ? s.current.filter(x => x !== c) : [...s.current, c];
         }
         this.render();
@@ -378,6 +394,14 @@ export default class UI {
 
     actionButton(act, data) {
         const s = this.sel;
+        if (act === 'log') {
+            this.showLog();
+            return;
+        }
+        if (act === 'result') {
+            this.showResult();
+            return;
+        }
         if (act === 'decide') {
             this.dismissedKey = null;
             this.render();
@@ -478,7 +502,9 @@ export default class UI {
         this.playSounds(v);
         if (moved) this.animateMotion(v, before);
         // 結果の画面は、最後の手の動きが終わってから出す
-        if (v.phase === 'end' && !$('#result').open && !this.resultTimer) {
+        if (v.phase !== 'end') this.resultShown = false;
+        this.renderHarvest(v);
+        if (v.phase === 'end' && !this.resultShown && !$('#result').open && !this.resultTimer) {
             this.resultTimer = Motion.afterIdle(() => {
                 this.resultTimer = null;
                 this.showResult();
@@ -610,7 +636,7 @@ export default class UI {
         const el = $('#actions');
         const pendingMine = (v.pending && v.pending.seat === v.you) || (v.phase === 'feed' && v.feeding.includes(v.you));
         if (v.phase === 'end') {
-            el.innerHTML = '';
+            el.innerHTML = '<span class="desc">終了（名前を押すと、その人の農場を見られます）</span><button class="btn primary" data-act="result">結果</button>';
             return;
         }
         if (pendingMine && !$('#decide').open) {
@@ -633,7 +659,8 @@ export default class UI {
                 cost.wood = (cost.wood ?? 0) + 2 * s.stables.length;
                 const ok = (s.rooms.length || s.stables.length) && hasAll(me.res, cost);
                 const tool = (t, label) => `<button type="button" role="radio" aria-checked="${s.tool === t}" data-act="tool" data-tool="${t}">${label}</button>`;
-                el.innerHTML = `<span class="segmented small">${tool('room', '部屋')}${tool('stable', '厩')}</span>${desc(costHtml(cost) || '　')}${cancel}<button class="btn primary" data-act="go" ${ok ? '' : 'disabled'}>建てる</button>`;
+                const short = (s.rooms.length || s.stables.length) && !hasAll(me.res, cost) ? '足りません ' : '';
+                el.innerHTML = `<span class="segmented small">${tool('room', '部屋')}${tool('stable', '厩')}</span>${desc(short + costHtml(cost) || '　')}${cancel}<button class="btn primary" data-act="go" ${ok ? '' : 'disabled'}>建てる</button>`;
             } else if (s.mode === 'sow' || s.mode === 'plowSow') {
                 const n = Object.keys(s.crops).length;
                 const canBake = s.mode === 'sow' && bakeFood(me.majors, 1) !== null;
@@ -649,18 +676,49 @@ export default class UI {
                 const added = fenceCount(preview) - fenceCount(me.farm);
                 const reno = s.reno ? renovationCost(me.farm) : null;
                 const wood = me.res.wood - (reno?.wood ?? 0);
-                const valid = !s.current.length || !addPastures(addPastures(me.farm, s.list).farm ?? me.farm, [s.current]).error;
+                const error = s.current.length ? addPastures(addPastures(me.farm, s.list).farm ?? me.farm, [s.current]).error : null;
+                const valid = !error;
+                const why = error ?? (added > wood ? '木が足りません' : null);
                 const ok = valid && added <= wood && (s.reno || s.list.length || s.current.length);
                 const text = `${s.reno ? `${HOUSE_NAME[NEXT_HOUSE[me.farm.house]]}に・` : ''}柵+${added}（残り${MAX_FENCES - fenceCount(preview)}）`;
-                el.innerHTML = `${desc(escapeHtml(text))}<button class="btn secondary small" data-act="pasture" ${s.current.length && valid ? '' : 'disabled'}>牧場に</button>${cancel}<button class="btn primary" data-act="go" ${ok ? '' : 'disabled'}>決める</button>`;
+                el.innerHTML = `${desc(escapeHtml(why ? `${why}（${text}）` : text))}<button class="btn secondary small" data-act="pasture" ${s.current.length && valid ? '' : 'disabled'}>牧場に</button>${cancel}<button class="btn primary" data-act="go" ${ok ? '' : 'disabled'}>決める</button>`;
             }
             return;
         }
         if (this.info) {
-            el.innerHTML = `<span class="desc">${escapeHtml(this.spaceDesc(v, this.info))}</span>`;
+            const why = this.myTurn() ? v.blocked?.[this.info] : null;
+            const text = why ? `置けません：${why}（${SPACES[this.info].name}）` : this.spaceDesc(v, this.info);
+            el.innerHTML = `<span class="desc">${escapeHtml(text)}</span>`;
             return;
         }
-        el.innerHTML = `<span class="desc news">${escapeHtml(v.logs.at(-1) ?? '')}</span>`;
+        el.innerHTML = `<button type="button" class="desc news" data-act="log" aria-label="記録を開く">${this.newsLines(v).map(l => `<span>${escapeHtml(l)}</span>`).join('')}</button>`;
+    }
+
+    // 自分が最後に置いたあとの出来事（新しい3行。収穫は帯で出すので、ここでは省く）
+    newsLines(v) {
+        const me = v.players[v.you];
+        let mine = -1;
+        v.logs.forEach((line, i) => {
+            if (Object.values(SPACES).some(s => line.startsWith(`${me.name}：${s.name}（`))) mine = i;
+        });
+        const after = v.logs.slice(mine + 1).filter(line => !HARVEST_LINE.test(line));
+        return after.length ? after.slice(-3) : v.logs.slice(-1);
+    }
+
+    // 収穫で起きたことを、押すまで農場の上に出す
+    renderHarvest(v) {
+        let at = -1;
+        v.logs.forEach((line, i) => {
+            if (line.startsWith('収穫（ラウンド')) at = i;
+        });
+        this.harvestKey = at < 0 ? null : v.logs[at];
+        // 開いた時点で終わっていた収穫は出さない
+        if (this.harvestSeen === undefined) this.harvestSeen = v.phase === 'feed' ? null : this.harvestKey;
+        const lines = at < 0 ? [] : v.logs.slice(at + 1).filter(line => HARVEST_LINE.test(line));
+        const show = !!lines.length && this.harvestKey !== this.harvestSeen && v.phase !== 'feed' && !this.sel;
+        const el = $('#harvest');
+        el.hidden = !show;
+        if (show) el.innerHTML = `<b>${escapeHtml(this.harvestKey)}</b>${lines.map(l => `<span>${escapeHtml(l)}</span>`).join('')}<small>押すと閉じます</small>`;
     }
 
     // ---- ダイアログ（大きな進歩・残す動物・食事） ----
@@ -724,7 +782,7 @@ export default class UI {
                 const max = Math.min(res.grain, maxBake([...me.majors.filter(m => m !== f.payWith), f.chosen]));
                 const food = f.bake ? bakeFood([...me.majors, f.chosen], f.bake) : 0;
                 body = `${renoLine}<p class="note">${MAJOR[f.chosen].name}を建てて、すぐにパンを焼けます</p>${this.stepRow('grain', f.bake, max, { label: 'パンにする穀物', note: f.bake ? `→ 食料${food}` : '' })}`;
-                buttons = '<button class="btn primary" data-act="buy-go">決める</button>';
+                buttons = '<button class="btn primary" data-act="buy-go">決める</button><button class="btn secondary" data-act="back">戻る</button>';
             } else {
                 const fireplace = me.majors.find(m => FIREPLACES.includes(m));
                 const rows = MAJORS.filter(m => v.majorsLeft.includes(m.id)).map(m => {
@@ -789,6 +847,11 @@ export default class UI {
             $('#decide').close();
             return;
         }
+        if (act === 'back') {
+            Object.assign(f, { chosen: null, payWith: null, bake: 0 });
+            this.renderDecide();
+            return;
+        }
         if (act === 'buy') {
             f.chosen = data.id;
             f.payWith = data.pay ?? null;
@@ -847,6 +910,7 @@ export default class UI {
         this.recordLocalResult(this.view);
         const v = this.view;
         if (!v || v.phase !== 'end') return;
+        this.resultShown = true;
         const names = v.winners.map(id => v.players[id].name);
         $('#result-title').textContent = v.players.length === 1 ? `${v.players[0].final.total}点`
             : v.winners.includes(v.you) ? (v.winners.length > 1 ? '同点で勝ち' : 'あなたの勝ち') : `${names.join('と')}の勝ち`;
