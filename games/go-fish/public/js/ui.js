@@ -268,7 +268,7 @@ export default class UI {
     // ---- 操作 ----
 
     idle() {
-        return this.queue.length === 0 && this.timer === null;
+        return this.queue.length === 0 && this.timer === null && !this.stepping;
     }
 
     canAct() {
@@ -328,7 +328,13 @@ export default class UI {
             return;
         }
         const event = this.queue.shift();
-        const delay = this.step(event);
+        let delay;
+        this.stepping = true; // 描いているあいだは、操作を受け付けない見た目にする
+        try {
+            delay = this.step(event);
+        } finally {
+            this.stepping = false;
+        }
         const wait = delay;
         if (wait === 0) return this.pump();
         Motion.read(delay);
