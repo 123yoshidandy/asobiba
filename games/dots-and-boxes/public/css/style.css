@@ -162,7 +162,8 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
         gap: 6px 16px;
     }
     .topbar { grid-area: top; }
-    .players { grid-area: players; flex-direction: column; justify-content: center; align-self: stretch; height: auto; gap: 8px; }
+    .rv-row { grid-area: players; align-self: stretch; align-content: center; }
+    .players { flex-direction: column; justify-content: center; align-self: stretch; height: auto; gap: 8px; }
     .panel, .players.many .panel { flex: none; height: 52px; padding: 0 10px; }
     .panel .name, .players.many .panel .name { font-size: 14px; }
     .players.four .panel { display: flex; flex-direction: row; padding: 0 10px; gap: 6px; }

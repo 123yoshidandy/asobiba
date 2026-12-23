@@ -6,10 +6,11 @@
  */
 
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame, CPU_STEP_DELAY_MS } from './game-controller.js';
-import { stateFromView } from './game-view.js';
+import { createReview, replayViews, paintReviewButtons, reviewStepOf, reviewLabel } from './review-kit.js';
+import { createGameView, stateFromView } from './game-view.js';
 import * as Motion from './motion/motion.js';
 import { completes, SIZES } from './rules.js';
-import { SIZE_LABELS, DEFAULT_SIZE } from './game.js';
+import Game, { SIZE_LABELS, DEFAULT_SIZE } from './game.js';
 import { normalizeLevel } from './cpu-player.js';
 import * as art from './art.js';
 import { renderHelpPictures } from './help-pictures.js';
@@ -54,6 +55,7 @@ export default class UI {
         this.settings = loadSettings();
         this.controller = null;
         this.view = null;
+        this.review = createReview({ fields: ['edges', 'boxes', 'sides', 'players', 'events', 'current', 'ply'] });
         this.layers = null;
         this.builtSize = 0;
         this.drag = null;
@@ -112,6 +114,10 @@ export default class UI {
     }
 
     bind() {
+        $('screen-game').addEventListener('click', (event) => {
+            const delta = reviewStepOf(event);
+            if (delta) this.stepReview(delta);
+        });
         // 設定
         $('count').addEventListener('click', e => {
             const b = e.target.closest('button[data-count]');
@@ -206,6 +212,7 @@ export default class UI {
     // ---- 画面の切り替え ----
 
     showTitle() {
+        this.review.reset();
         this.controller?.stop();
         this.controller = null;
         this.resultTimer?.();
@@ -262,6 +269,7 @@ export default class UI {
 
     // ローカル対戦とオンライン対戦で同じ：前の対戦の表示を消して、コントローラーのビューを描く
     beginGame(controller) {
+        this.review.reset();
         if (this.controller !== controller) this.controller?.stop();
         this.resultTimer?.();
         this.resultTimer = null;
@@ -293,6 +301,9 @@ export default class UI {
     render({ still = false } = {}) {
         const view = this.controller.getView();
         this.view = view;
+        // 見返しの間は、描く間だけ過去の局面にする（手番・勝敗などの判定は、今のビューのまま）
+        this.review.record(view);
+        this.view = this.review.apply(view);
         if (this.builtSize !== view.size) this.buildBoard(view.size);
         if (!this.myTurn) this.cancelDrag();
         if (this.hint && this.hint.seq !== view.eventSeq) this.hint = null;
@@ -304,6 +315,10 @@ export default class UI {
         this.renderTurn();
         this.renderPlayers(still);
         this.renderBoard(still);
+        this.view = view;
+        const review = this.review.status(view, !this.controller.isOnline);
+        paintReviewButtons($('screen-game'), review);
+        if (review?.reviewing) $('turn-info').textContent = reviewLabel(review);
         // 新しい出来事があれば、線の動きが終わるまで CPU の手を待たせる
         if (view.eventSeq !== this.lastHoldSeq) {
             this.lastHoldSeq = view.eventSeq;
@@ -316,6 +331,19 @@ export default class UI {
                 this.showResult();
             }, 700);
         }
+    }
+
+    // delta 手進む（負なら戻る）。盤などの表示だけを変え、音や演出は出し直さない
+    stepReview(delta) {
+        const controller = this.controller;
+        if (!controller || !this.view?.over) return;
+        this.review.step(delta, controller.isOnline ? null : () => replayViews(Game, controller.game.persist(), game => createGameView(game, null)));
+        // 見返し始めたら、結果の窓はあとから出さない
+        this.resultTimer?.();
+        this.resultTimer = null;
+        this.resultShown = true;
+        this.hint = null;
+        this.render({ still: true });
     }
 
     // ローカル対戦（人1人と CPU）の結果を、ログインしている人の記録に送る。オンライン対戦はサーバーが記録する
