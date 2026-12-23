@@ -89,6 +89,26 @@ export function canPlace(grid, domino, x, y, dir) {
     });
 }
 
+// (x, y) のマスを含むようには置けないときの理由（canPlace の条件の順）
+export function placeBlockReason(grid, domino, x, y) {
+    // このマスを1つ目か2つ目にする置き方のうち、2マスとも空いているもの
+    const open = [];
+    DIRS.forEach(([dx, dy], dir) => {
+        for (const [px, py] of [[x, y], [x - dx, y - dy]]) {
+            if (dominoCells(px, py, dir).every(([cx, cy]) => !grid[cellKey(cx, cy)])) open.push(dominoCells(px, py, dir));
+        }
+    });
+    if (!open.length) return '2マス分の空きがありません';
+    const b = kingdomBounds(grid);
+    const fits = cells => {
+        const xs = [b.minX, b.maxX, ...cells.map(c => c[0])];
+        const ys = [b.minY, b.maxY, ...cells.map(c => c[1])];
+        return Math.max(...xs) - Math.min(...xs) < KINGDOM_SIZE && Math.max(...ys) - Math.min(...ys) < KINGDOM_SIZE;
+    };
+    if (!open.some(fits)) return '5×5 に収まりません';
+    return '城か同じ地形に接する場所に置けます';
+}
+
 // 置ける場所の一覧（{ x, y, dir }）
 export function legalPlacements(grid, domino) {
     const b = kingdomBounds(grid);
