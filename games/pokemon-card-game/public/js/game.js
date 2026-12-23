@@ -1577,7 +1577,7 @@ export default class Game {
             }
             // ワザで、場をはなれるまで持つことになった特性（エンシェントスター・スターサイファー）
             if (abilities && pokemon.gained && !this.abilitySuppressed(pokemon)) {
-                sources.push({ kind: 'ability', hooks: getCard(pokemon.gained.cardId).attacks.find(attack => attack.name === pokemon.gained.attack).grants.hooks, player, pokemon, card: top, inst: pokemon.cards[pokemon.cards.length - 1] });
+                sources.push({ kind: 'ability', hooks: top.attacks.find(attack => attack.name === pokemon.gained.attack).grants.hooks, player, pokemon, card: top, inst: pokemon.cards[pokemon.cards.length - 1] });
             }
             // ポケモンのどうぐ（特性で2枚以上つけられることがある）
             this.toolsOf(pokemon).forEach(inst => {
@@ -1776,7 +1776,9 @@ export default class Game {
             const changed = source.hooks.attackCost?.(this, source, pokemon, attack, cost);
             if (changed) cost = changed;
         }
-        return cost;
+        // 前の相手の番のワザの効果で、ワザを使うための[C]が増える（すっぱいだえき）
+        const extra = this.effectsOf(pokemon, 'attackCostUp').reduce((sum, effect) => sum + effect.amount, 0);
+        return extra ? [...cost, ...Array(extra).fill('colorless')] : cost;
     }
 
     // ポケモンについているエネルギーが出すエネルギー（1個ずつの配列。'any' はどのタイプにもなる）

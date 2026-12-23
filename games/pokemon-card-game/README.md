@@ -50,10 +50,11 @@
   - **進化元が使えない**：TCGdex に進化元が入っていない（51種類）か、進化元のカードが使えないエクストラのポケモン
   - エクストラのトレーナーズ・特殊エネルギーのうち、名前が同じスタンダードのカードがないもの（トレーナーズ227・特殊エネルギー15）は、すべて動きます（`trainers/efg-*.js`・`energy-efg.js`）。どうぐに書かれたワザ・特性でデータにないもの（巻物・封印石）は、公式のカード検索の文で確かめました
   - 「いちげき」「れんげき」「フュージョン」のポケモンは、TCGdex のデータに印がないので、Limitless TCG の検索から取った版の番号（`public/js/cards/strike-tags.js`。`node tools/fetch-strike-tags.mjs` で作り直す）で見分け、`card.strike`（`single`・`rapid`・`fusion`）をつけます
-  - V・VMAX・VSTAR のうち、ロストゾーン・自分の番をもう1回始める・ほかのポケモンのワザを借りる・「れんげき」「フュージョン」などの印を使う効果のワザ・特性は、まだ動きません（理由は `attack-overrides-v.js`・`abilities-v.js` の先頭に書いてあります）
+  - V・VMAX・VSTAR は、すべて動きます。TCGdex にない収録商品の V（グレイシアV・デオキシスV・ルカリオV・ダークライV。VSTAR などの進化元）は、公式のカード検索から書き写しています（`tools/data/official-cards.json`）
+  - 番をもう1回始める（スタークロノス）ときは、「次の相手の番」まで残る効果を、相手の番が来るまで残します
 （`node tools/card-coverage.mjs` で数が、`node tools/list-unsupported.mjs` でまだ動かないカードがわかります）。
 
-- **ポケモンV・VMAX・VSTAR・かがやく**（E〜G のカード。カタログの `rule` が `v`・`vmax`・`vstar`・`radiant`）：きぜつすると、相手はサイドを V・VSTAR は2枚・VMAX は3枚・かがやくは1枚とります（`Game.prizeValue`）。VMAX・VSTAR は、同じ名前の V から進化します（stage 1）。かがやくは、デッキに1枚まで（`deck-rules.js` の `MAX_RADIANT`）。VSTARパワーは、ワザ・特性の文に「対戦中、自分はVSTARパワーを1回しか使えない」とあるもの（`vstarPower` の印を `card-data.js` が付ける）で、使うと `player.vstarUsed` が立ち、`checkAttack`・`checkAbility` が2回目を止めます。動くのは V 98/111・VMAX 26/31・VSTAR 21/33・かがやく 12/12（`node tools/card-coverage.mjs` で数えられます）。`UNIMPLEMENTED_RULES` から外し、ワザは `attack-effects.js` の一般則（「ポケモンV」の条件・数え方・対象）と `attack-overrides-v.js`、特性は `abilities/abilities-v.js` に書いています
+- **ポケモンV・VMAX・VSTAR・かがやく**（E〜G のカード。カタログの `rule` が `v`・`vmax`・`vstar`・`radiant`）：きぜつすると、相手はサイドを V・VSTAR は2枚・VMAX は3枚・かがやくは1枚とります（`Game.prizeValue`）。VMAX・VSTAR は、同じ名前の V から進化します（stage 1）。かがやくは、デッキに1枚まで（`deck-rules.js` の `MAX_RADIANT`）。VSTARパワーは、ワザ・特性の文に「対戦中、自分はVSTARパワーを1回しか使えない」とあるもの（`vstarPower` の印を `card-data.js` が付ける）で、使うと `player.vstarUsed` が立ち、`checkAttack`・`checkAbility` が2回目を止めます。V・VMAX・VSTAR・かがやくは、すべて動きます（`node tools/card-coverage.mjs` で数えられます）。`UNIMPLEMENTED_RULES` から外し、ワザは `attack-effects.js` の一般則（「ポケモンV」の条件・数え方・対象）と `attack-overrides-v.js`、特性は `abilities/abilities-v.js` に書いています
 - ワザの効果は、文を決まった形に読み替えて動かします（`public/js/cards/attack-effects.js`。例：「コインを1回投げオモテなら、30ダメージ追加。」）。読み替えられないものは `attack-overrides*.js` に、カードごとに書きます
 - 特性は `abilities/`、トレーナーズは `trainers/` と `trainer-effects.js`、特殊エネルギーは `energy-effects.js` に、名前で書きます。いるだけで働く効果は、本体が場のカードに問い合わせる「フック」で書きます（書き方は `public/js/cards/HOOKS.md`）
 - テラスタル・古代・未来・ACE SPEC の印は TCGdex のデータにないので、Limitless TCG の検索結果から補っています（`tools/data/limitless-tags.json`）

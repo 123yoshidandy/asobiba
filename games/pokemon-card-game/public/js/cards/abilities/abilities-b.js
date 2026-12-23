@@ -221,7 +221,7 @@ function shuffleIntoDeck(game, player, pokemon) {
     const name = game.topCard(pokemon).name;
     if (player.active === pokemon) player.active = null;
     else game.removeCard(player.bench, pokemon);
-    player.deck.push(...pokemon.cards, ...pokemon.energies, ...(pokemon.tool ? [pokemon.tool] : []));
+    player.deck.push(...pokemon.cards, ...pokemon.energies, ...game.toolsOf(pokemon));
     game.shuffleDeck(player);
     game.log(`${player.name}は${name}と、ついているカードを山札にもどして切った`);
     game.runNext(() => game.checkKnockouts());
@@ -1008,10 +1008,10 @@ export const ABILITY_EFFECTS = {
                 player.discard.push(bottom);
                 game.log(`${player.name}は山札を下から1枚トラッシュした（${game.cardName(bottom)}）`);
             }
-            const attached = [...pokemon.energies, ...(pokemon.tool ? [pokemon.tool] : [])];
+            const attached = [...pokemon.energies, ...game.toolsOf(pokemon)];
             player.discard.push(...attached);
             pokemon.energies = [];
-            pokemon.tool = null;
+            game.setTools(pokemon, []);
             const name = game.topCard(pokemon).name;
             game.removeCard(player.bench, pokemon);
             player.deck.unshift(...pokemon.cards);

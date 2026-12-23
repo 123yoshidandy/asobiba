@@ -936,7 +936,7 @@ export const TRAINER_EFFECTS = {
             const opponent = game.opponentOf(player);
             game.inPlay(opponent).forEach(pokemon => {
                 // どうぐが2枚（マルチアダプタ）なら、2枚ともトラッシュする
-                [pokemon.tool2, pokemon.tool].filter(Boolean).forEach(inst => game.discardTool(pokemon, inst));
+                game.toolsOf(pokemon).reverse().forEach(inst => game.discardTool(pokemon, inst));
                 cardsIn(game, pokemon.energies, isSpecialEnergy).forEach(inst => {
                     if (game.removeEnergy(pokemon, inst, 'discard')) game.log(`${game.topCard(pokemon).name}の${game.cardName(inst)}をトラッシュした`);
                 });

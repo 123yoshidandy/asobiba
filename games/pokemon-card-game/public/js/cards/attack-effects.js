@@ -886,7 +886,7 @@ function shuffleIntoDeck(game, pokemon) {
     if (!owner) return;
     if (owner.active === pokemon) owner.active = null;
     else game.removeCard(owner.bench, pokemon);
-    owner.deck.push(...pokemon.cards, ...pokemon.energies, ...(pokemon.tool ? [pokemon.tool] : []));
+    owner.deck.push(...pokemon.cards, ...pokemon.energies, ...game.toolsOf(pokemon));
     game.shuffleDeck(owner);
     game.log(`${owner.name}の${game.topCard(pokemon).name}と、ついているカードを山札にもどして切った`);
 }

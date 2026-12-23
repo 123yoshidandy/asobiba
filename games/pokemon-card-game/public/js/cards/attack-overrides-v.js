@@ -2,16 +2,10 @@
  * ポケモンV・VMAX・VSTAR・かがやくポケモンのワザのうち、決まった形に読み替えられないものの効果。「カード名/ワザ名」で引く
  * { before(ctx), after(ctx), expected(ctx) }。ctx は attack-effects.js と同じ。書き方は cards/HOOKS.md
  *
- * 書かなかったワザと理由：
- *   ロストゾーンを使う（プテラVSTAR/ロストダイブ・ギラティナVSTAR/ロストインパクト・スターレクイエム）：ロストゾーンの仕組みがない
- *   自分の番をもう1回始める（オリジンディアルガVSTAR/スタークロノス）：番を重ねる仕組みがない
- *   ほかのポケモンのワザを使う（レジドラゴVSTAR/りゅうむそう・ミュウVMAX/クロスフュージョン）：ワザを借りる仕組みがない
- *   このポケモンが特性を持つ効果をえる（プテラVSTAR/エンシェントスター・アンノーンVSTAR/スターサイファー）：ワザで特性を足す仕組みがない
- *   「れんげき」のポケモン（バシャーモVMAX/ダイブレイズ）：データに「れんげき」の印がない
- *   勝ちにする（アンノーンV/ビクトリーシンボル）：画面の終わりの文が新しい理由に対応していない（Nのシンボラーと同じ）
- *   前の相手の番のにげるを見る（スカタンクV/おいうちボム）：にげた記録がない
- *   特性を持つポケモンからのダメージを受けない効果（アローラ ロコンVSTAR/スノーミラージュ）
+ * ワザで特性を持つもの（エンシェントスター・スターサイファー）は、grants に特性を書く（使うと pokemon.gained に覚え、場をはなれるまで働く）
  */
+
+import { useAttackAsThis } from './attack-overrides-a.js';
 
 const canAffect = (ctx, pokemon, kind = null) => Boolean(pokemon) && ctx.game.canAffectByAttack(ctx, pokemon) && (!kind || ctx.game.canAffect(pokemon, kind));
 const remainingHp = (game, pokemon) => game.maxHp(pokemon) - pokemon.damage;
@@ -139,7 +133,313 @@ function discardOneTypeForDamage(ctx, types, max, amount) {
     });
 }
 
+// ===== ロストゾーン =====
+
+// 自分の場のポケモン（pokemons）についているエネルギーを count 個選び、ロストゾーンに置く
+function loseEnergies(ctx, pokemons, count) {
+    const { game, player } = ctx;
+    const entries = pokemons.flatMap(pokemon => pokemon.energies.map(inst => ({ pokemon, inst })));
+    const n = Math.min(count, entries.length);
+    if (n === 0) return;
+    game.promptCards({
+        player,
+        cards: entries.map(entry => entry.inst),
+        min: n,
+        max: n,
+        title: `ロストゾーンに置くエネルギーを${n}個選ぶ`,
+        purpose: 'discard-own-energy',
+        cpuAnswer: () => indicesUpTo(n),
+        callback: selected => selected.forEach(inst => {
+            const entry = entries.find(item => item.inst === inst);
+            if (game.removeEnergy(entry.pokemon, inst, 'lost')) game.log(`${game.cardName(inst)}をロストゾーンに置いた`);
+        })
+    });
+}
+
+// 相手のベンチポケモンを1匹選ぶ（HP の残りが少ないものを CPU は選ぶ）
+function pickOpponentBench(ctx, title, then) {
+    const { game, player, opponent } = ctx;
+    if (opponent.bench.length === 0) return;
+    game.promptPokemon({
+        player,
+        pokemon: opponent.bench,
+        min: 1,
+        max: 1,
+        title,
+        purpose: 'attack-target',
+        cpuAnswer: (g, prompt) => [prompt.pokemon.reduce((best, pokemon, index) => (remainingHp(g, pokemon) < remainingHp(g, prompt.pokemon[best]) ? index : best), 0)],
+        callback: ([target]) => then(target)
+    });
+}
+
+// ===== ほかのポケモンのワザを借りる =====
+
+// cards のワザから1つ選び、このワザとして使う。使えないワザ（同じワザ・使う条件を満たさないもの・使い終わったVSTARパワー）は出さない
+const borrowable = (ctx, cards) => cards.flatMap(card => card.attacks
+    .filter(attack => attack.supported && attack.name !== ctx.attack.name && !(attack.vstarPower && ctx.player.vstarUsed)
+        && (!attack.canUse || attack.canUse(ctx.game, ctx.player, ctx.attacker)))
+    .map(attack => ({ label: `${card.name}：${attack.name}（${attack.damageText || 0}）`, attack })));
+
+function borrowAttack(cardsOf, title) {
+    return {
+        before: ctx => {
+            const list = borrowable(ctx, cardsOf(ctx));
+            if (list.length === 0) return;
+            ctx.game.promptChoose({
+                player: ctx.player,
+                options: list.map(entry => entry.label),
+                title,
+                purpose: 'copy-attack',
+                cpuAnswer: () => [list.reduce((best, entry, index) => (entry.attack.damage > list[best].attack.damage ? index : best), 0)],
+                callback: ([index]) => {
+                    if (list[index].attack.vstarPower) ctx.player.vstarUsed = true;
+                    useAttackAsThis(ctx, list[index].attack);
+                }
+            });
+        },
+        after: ctx => ctx.copied?.after?.(ctx),
+        expected: ctx => Math.max(0, ...borrowable(ctx, cardsOf(ctx)).map(entry => entry.attack.damage))
+    };
+}
+
+// ワザで、場をはなれるまで特性を持つ
+function gainAbility(name, hooks) {
+    return {
+        grants: { hooks },
+        after: ctx => {
+            ctx.attacker.gained = { attack: name };
+            ctx.game.log(`${ctx.game.topCard(ctx.attacker).name}は、ワザ「${name}」で特性を持った`);
+        }
+    };
+}
+
 export const ATTACK_OVERRIDES = {
+    // ===== 番をもう1回・勝ち =====
+    'オリジンディアルガVSTAR/スタークロノス': {
+        after: ctx => {
+            ctx.player.extraTurn = true;
+            ctx.game.log(`この番が終わったら、${ctx.player.name}はもう1回自分の番を始める`);
+        }
+    },
+    'アンノーンV/ビクトリーシンボル': {
+        after: ctx => {
+            if (ctx.player.prizes.length === 1) ctx.game.winByEffect(ctx.player, `ビクトリーシンボルで、${ctx.player.name}の勝ち`);
+        }
+    },
+
+    // ===== ロストゾーン =====
+    'マフォクシーV/マジカルファイヤー': {
+        after: ctx => {
+            loseEnergies(ctx, [ctx.attacker], 2);
+            ctx.game.runNext(() => pickOpponentBench(ctx, '120ダメージを与える相手のベンチポケモンを選ぶ', target => ctx.game.dealAttackDamage(ctx, target, 120)));
+        }
+    },
+    'ロトムV/スクラップショート': {
+        before: ctx => {
+            const { game, player } = ctx;
+            const tools = player.discard.filter(inst => game.cardOf(inst).trainerType === 'tool');
+            if (tools.length === 0) return;
+            game.promptCards({
+                player,
+                cards: tools,
+                min: 0,
+                max: tools.length,
+                title: 'ロストゾーンに置くポケモンのどうぐを選ぶ（1枚につき40ダメージ追加）',
+                purpose: 'discard-to-lost',
+                cpuAnswer: () => indicesUpTo(tools.length),
+                callback: selected => {
+                    game.moveToLostZone(player, player.discard, selected);
+                    ctx.damage += selected.length * 40;
+                }
+            });
+        },
+        expected: ctx => ctx.damage + ctx.player.discard.filter(inst => ctx.game.cardOf(inst).trainerType === 'tool').length * 40
+    },
+    'ギラティナV/アビスシーク': {
+        after: ctx => {
+            const { game, player } = ctx;
+            const top = player.deck.slice(0, 4);
+            const count = Math.min(2, top.length);
+            if (count === 0) return;
+            game.log(`見たカード：${top.map(inst => game.cardName(inst)).join('・')}`, { to: player.id });
+            game.promptCards({
+                player,
+                cards: top,
+                min: count,
+                max: count,
+                title: `手札に加えるカードを${count}枚選ぶ（残りはロストゾーンへ）`,
+                purpose: 'search-card',
+                cpuAnswer: () => indicesUpTo(count),
+                callback: selected => {
+                    selected.forEach(inst => game.removeCard(player.deck, inst));
+                    game.addToHand(player, selected);
+                    game.moveToLostZone(player, player.deck, top.filter(inst => !selected.includes(inst)));
+                }
+            });
+        }
+    },
+    'プテラVSTAR/ロストダイブ': {
+        after: ctx => ctx.game.lostFromDeck(ctx.player, 3)
+    },
+    'ギラティナVSTAR/ロストインパクト': {
+        after: ctx => loseEnergies(ctx, ctx.game.inPlay(ctx.player), 2)
+    },
+    'ギラティナVSTAR/スターレクイエム': {
+        canUse: (game, player) => player.lostZone.length >= 10,
+        after: ctx => {
+            const { game, defender } = ctx;
+            if (!canAffect(ctx, defender, 'counters')) return;
+            const rest = remainingHp(game, defender);
+            if (rest > 0) game.putDamage(defender, rest);
+        },
+        expected: ctx => (ctx.defender ? remainingHp(ctx.game, ctx.defender) : 0)
+    },
+
+    // ===== 特性を持つ =====
+    'プテラVSTAR/エンシェントスター': gainAbility('エンシェントスター', {
+        // 相手の場の「ポケモンV」（「プテラVSTAR」をのぞく）の特性は、すべてなくなる
+        suppressAbility: (game, source, pokemon) => {
+            const card = game.topCard(pokemon);
+            return game.ownerOf(pokemon) !== source.player && ['v', 'vmax', 'vstar'].includes(card.rule) && card.name !== 'プテラVSTAR';
+        }
+    }),
+    'アンノーンVSTAR/スターサイファー': gainAbility('スターサイファー', {
+        weaknessOverride: (game, source, pokemon) => (game.ownerOf(pokemon) !== source.player ? 'psychic' : undefined)
+    }),
+
+    // ===== ワザを借りる =====
+    'レジドラゴVSTAR/りゅうむそう': borrowAttack(
+        ctx => ctx.player.discard.map(inst => ctx.game.cardOf(inst)).filter(card => card.kind === 'pokemon' && card.type === 'dragon'),
+        'このワザとして使う、トラッシュのドラゴンポケモンのワザを選ぶ'),
+    'ミュウVMAX/クロスフュージョン': borrowAttack(
+        ctx => ctx.player.bench.map(pokemon => ctx.game.topCard(pokemon)).filter(card => card.strike === 'fusion'),
+        'このワザとして使う、ベンチの「フュージョン」のポケモンのワザを選ぶ'),
+
+    // ===== ダメージ・相手への効果 =====
+    'アローラ ロコンVSTAR/スノーミラージュ': {
+        before: ctx => { ctx.ignoreEffects = true; },
+        after: ctx => ctx.game.addEffect(ctx.attacker, 'preventDamageFromAbility', ctx.game.turn + 1)
+    },
+    'アップリューV/すっぱいだえき': {
+        after: ctx => {
+            if (canAffect(ctx, ctx.defender)) ctx.game.addEffect(ctx.defender, 'attackCostUp', ctx.game.turn + 1, { amount: 2 });
+        }
+    },
+    'スカタンクV/おいうちボム': {
+        after: ctx => pickOpponentBench(ctx, 'ワザを当てる相手のベンチポケモンを選ぶ',
+            target => ctx.game.dealAttackDamage(ctx, target, target.retreatedTurn === ctx.game.turn - 1 ? 120 : 30)),
+        expected: () => 30
+    },
+    'ゼラオラV/クロスフィスト': {
+        after: ctx => {
+            const { game, player, attacker } = ctx;
+            const last = player.previousAttack;
+            const rapid = last && last.turn < game.turn && last.turn >= game.turn - 2 && last.pokemonId !== attacker.id
+                && game.cardOf({ id: last.cardId }).strike === 'rapid';
+            if (rapid) pickOpponentBench(ctx, '160ダメージを与える相手のベンチポケモンを選ぶ', target => game.dealAttackDamage(ctx, target, 160));
+        }
+    },
+
+    // ===== エネルギーをつける =====
+    'ブリムオンV/ホロスコープ': {
+        after: ctx => {
+            const { game, player, attacker } = ctx;
+            const top = player.deck.slice(0, 3);
+            if (top.length === 0) return;
+            game.log(`見たカード：${top.map(inst => game.cardName(inst)).join('・')}`, { to: player.id });
+            // 残りは、選んだ順に上から並べて、山札の上にもどす
+            const reorder = () => {
+                const rest = top.filter(inst => player.deck.includes(inst));
+                if (rest.length < 2) return;
+                game.promptCards({
+                    player,
+                    cards: rest,
+                    min: rest.length,
+                    max: rest.length,
+                    title: '山札の上にもどす順に、上から選ぶ',
+                    purpose: 'reorder-deck',
+                    cpuAnswer: () => indicesUpTo(rest.length),
+                    callback: ordered => {
+                        ordered.forEach(inst => game.removeCard(player.deck, inst));
+                        player.deck.unshift(...ordered);
+                    }
+                });
+            };
+            const energies = top.filter(inst => game.cardOf(inst).kind === 'energy');
+            if (energies.length === 0) {
+                reorder();
+                return;
+            }
+            game.promptCards({
+                player,
+                cards: energies,
+                min: 0,
+                max: energies.length,
+                title: 'このポケモンにつけるエネルギーを選ぶ（好きなだけ）',
+                purpose: 'attach-energy-card',
+                cpuAnswer: () => indicesUpTo(energies.length),
+                callback: selected => {
+                    selected.forEach(inst => {
+                        game.removeCard(player.deck, inst);
+                        game.attachFromOutside(attacker, inst);
+                    });
+                    reorder();
+                }
+            });
+        }
+    },
+    'ミュウV/エナジーミックス': {
+        after: ctx => {
+            const { game, player } = ctx;
+            const fusion = game.inPlay(player).filter(pokemon => game.topCard(pokemon).strike === 'fusion');
+            if (fusion.length === 0) return;
+            game.searchDeck({
+                player,
+                filter: card => card.kind === 'energy',
+                max: 1,
+                title: '「フュージョン」のポケモンにつけるエネルギーを選ぶ',
+                purpose: 'search-energy',
+                onSelected: found => {
+                    if (found.length) game.attachAnyWay(player, found, pokemon => game.topCard(pokemon).strike === 'fusion', 'attach-energy-target');
+                }
+            });
+        }
+    },
+    'バシャーモVMAX/ダイブレイズ': {
+        after: ctx => {
+            const { game, player } = ctx;
+            const rapid = player.bench.filter(pokemon => game.topCard(pokemon).strike === 'rapid');
+            const max = Math.min(2, rapid.length, player.discard.filter(inst => game.cardOf(inst).kind === 'energy').length);
+            if (max === 0) return;
+            game.promptPokemon({
+                player,
+                pokemon: rapid,
+                min: 0,
+                max,
+                title: 'エネルギーをつける「れんげき」のポケモンを選ぶ（2匹まで）',
+                purpose: 'attach-energy-target',
+                cpuAnswer: () => indicesUpTo(max),
+                callback: targets => game.runNext(...targets.map(target => () => {
+                    const energies = player.discard.filter(inst => game.cardOf(inst).kind === 'energy');
+                    if (energies.length === 0) return;
+                    game.promptCards({
+                        player,
+                        cards: energies,
+                        min: 1,
+                        max: 1,
+                        title: `${game.topCard(target).name}につけるエネルギーを選ぶ`,
+                        purpose: 'energy-retrieval',
+                        cpuAnswer: () => [0],
+                        callback: ([inst]) => {
+                            game.removeCard(player.discard, inst);
+                            game.attachFromOutside(target, inst);
+                        }
+                    });
+                }))
+            });
+        }
+    },
+
     // ===== 山札・手札・トラッシュからエネルギーをつける =====
     'キュレムV/きゅうげきれいとう': {
         // 自分の手札から[W]エネルギーを好きなだけ選び、自分のポケモンに好きなようにつける
