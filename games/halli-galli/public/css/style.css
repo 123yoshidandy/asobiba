@@ -157,6 +157,11 @@ main { height: 100%; }
     white-space: nowrap; animation: flash 1s ease-in-out infinite;
 }
 @keyframes flash { 50% { opacity: .45; } }
+/* 始める前・再開の前の「3・2・1」。場のカードは隠さず、ベルの上に重ねる */
+.ready {
+    position: absolute; z-index: 3; pointer-events: none; display: grid; place-items: center; width: 72px; height: 72px; border-radius: 50%;
+    font-size: 40px; font-weight: 800; color: var(--accent); background: rgba(8, 20, 15, .88); border: 3px solid var(--accent);
+}
 
 .side-controls { justify-self: end; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
 .small-button { height: 36px; padding: 0 14px; background: var(--primary); color: var(--accent-ink); font-size: 14px; }

@@ -120,6 +120,21 @@ function beginGame(controller) {
     for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close();
     showScene('game');
     update();
+    resumeLocal();
+}
+
+// 時計を動かす。ローカルの対戦は「3・2・1」と数えてから（別のタブを見ている間は止めておく）
+function resumeLocal() {
+    const controller = app.controller;
+    if (!controller) return;
+    if (document.hidden) controller.pause();
+    else if (controller.countIn) controller.countIn(paintReady);
+    else controller.resume();
+}
+
+function paintReady(left) {
+    $('#ready').textContent = left || '';
+    $('#ready').hidden = !left;
 }
 
 function goHome() {
@@ -456,7 +471,7 @@ function openDialog(dialog) {
 }
 
 function onDialogClose() {
-    if (!document.querySelector('dialog[open]') && !document.hidden) app.controller?.resume();
+    if (!document.querySelector('dialog[open]') && !document.hidden) resumeLocal();
 }
 
 // ===== 結果 =====
@@ -601,7 +616,7 @@ function init() {
     // 別のタブを見ている間は時計を止める（ローカルだけ。オンラインは止まらない）
     document.addEventListener('visibilitychange', () => {
         if (document.hidden) app.controller?.pause();
-        else if (!document.querySelector('dialog[open]')) app.controller?.resume();
+        else if (!document.querySelector('dialog[open]')) resumeLocal();
     });
 
     // 長押しのメニューと、2本指の拡大を止める

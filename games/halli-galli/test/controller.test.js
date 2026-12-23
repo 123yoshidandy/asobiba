@@ -1,5 +1,5 @@
-import { describe, it, expect, beforeEach } from 'vitest';
-import LocalGameController, { ReplayController } from '../public/js/game-controller.js';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+import LocalGameController, { ReplayController, READY_COUNT, READY_STEP_MS } from '../public/js/game-controller.js';
 import Game from '../public/js/game.js';
 import { snapshot } from './helpers.js';
 
@@ -35,6 +35,35 @@ describe('ローカルのコントローラー', () => {
         c.tick();
         expect(c.game.commands.length).toBeGreaterThan(10);
         expect(c.game.commands.some(cmd => cmd.type === 'ring')).toBe(true);
+    });
+
+    it('数えている間は時計が進まず、何度数え直しても一度だけ動き出す', () => {
+        vi.useFakeTimers();
+        try {
+            let now = 0;
+            const c = new LocalGameController(setup, {}, { clock: () => now, autoStart: false });
+            const steps = [];
+            c.countIn(left => steps.push(left));
+            now += READY_STEP_MS;
+            vi.advanceTimersByTime(READY_STEP_MS);
+            c.countIn(left => steps.push(left)); // 数え直し
+            c.pause();                           // 別の窓を開く
+            now += 10000;
+            vi.advanceTimersByTime(10000);
+            c.tick();
+            expect(c.paused).toBe(true);
+            expect(c.now()).toBe(0);
+            steps.length = 0;
+            c.countIn(left => steps.push(left));
+            now += READY_COUNT * READY_STEP_MS;
+            vi.advanceTimersByTime(READY_COUNT * READY_STEP_MS);
+            expect(steps).toEqual([3, 2, 1, 0]);
+            expect(c.paused).toBe(false);
+            expect(c.now()).toBe(0);
+            expect(vi.getTimerCount()).toBe(0);
+        } finally {
+            vi.useRealTimers();
+        }
     });
 
     it('人の席があっても、同じ速さで自動でめくる。手でめくる操作は受けない', () => {
