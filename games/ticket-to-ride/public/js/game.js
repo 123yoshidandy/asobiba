@@ -126,6 +126,12 @@ export function paymentOptions(hand, route) {
     return list;
 }
 
+// 払えないとき、あと何枚あれば払えるか（払えるなら 0）。機関車はどの色にもなる。灰色は一番多い色で数える
+export function missingCards(hand, route) {
+    const colors = route.color === 'gray' ? COLORS : [route.color];
+    return Math.max(0, route.len - hand[LOCO] - Math.max(...colors.map(c => hand[c])));
+}
+
 export default class Game {
     // players: [{ name, isCPU }]、options: { seed, level }
     constructor(players, options = {}) {

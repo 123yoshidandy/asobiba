@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import Game, { connected, longestPath, paymentOptions, DECK_SLOT } from '../public/js/game.js';
+import Game, { connected, longestPath, paymentOptions, missingCards, DECK_SLOT } from '../public/js/game.js';
 import { CITIES, ROUTES, TICKETS, COLORS, LOCO } from '../public/js/map.js';
 import { createGameView } from '../public/js/game-view.js';
 import { players, started, setHand, snapshot } from './helpers.js';
@@ -276,5 +276,14 @@ describe('ビューと記録', () => {
         expect(() => new Game(players(1))).toThrow();
         expect(() => new Game(players(6))).toThrow();
         expect(() => new Game(players(5))).not.toThrow();
+    });
+});
+
+describe('払えないときの、足りない枚数', () => {
+    const hand = { purple: 0, white: 0, blue: 0, yellow: 0, orange: 0, black: 0, red: 1, green: 3, loco: 1 };
+    it('色の路線はその色と機関車、灰色は一番多い色で数える', () => {
+        expect(missingCards(hand, { color: 'red', len: 4 })).toBe(2);
+        expect(missingCards(hand, { color: 'gray', len: 6 })).toBe(2);
+        expect(missingCards(hand, { color: 'gray', len: 3 })).toBe(0);
     });
 });

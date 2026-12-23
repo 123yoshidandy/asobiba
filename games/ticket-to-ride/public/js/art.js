@@ -80,9 +80,10 @@ function routeCars(route, cls, fill) {
 }
 
 // 地図。opts：{ claimed（路線ごとの持ち主）, blocked（使えない路線の Set）, selected（選んだ路線）,
-//              ticketCities（目的地の都市 → 'todo' か 'done'）, highlight（光らせる路線の Set） }
+//              ticketCities（目的地の都市 → 'todo' か 'done'）, highlight（光らせる路線の Set）,
+//              pairs（結んで光らせる目的地の組 [{ a, b, n?（番号）, on?（false なら薄く） }]） }
 export function mapSvg(opts = {}) {
-    const { claimed = [], blocked = new Set(), selected = null, ticketCities = new Map(), highlight = new Set() } = opts;
+    const { claimed = [], blocked = new Set(), selected = null, ticketCities = new Map(), highlight = new Set(), pairs = [] } = opts;
     const routes = ROUTES.map(r => {
         const owner = claimed[r.id];
         if (owner !== null && owner !== undefined) return routeCars(r, `m-route claimed p${owner}`, PLAYER_COLORS[owner]);
@@ -98,7 +99,15 @@ export function mapSvg(opts = {}) {
         const [dx, dy, anchor] = LABEL_AT[LABEL[id] ?? 'right'];
         return `${ring}<circle cx="${c.x}" cy="${c.y}" r="${CITY_R}" class="m-city"/><text x="${c.x + dx}" y="${c.y + dy}" text-anchor="${anchor}" class="m-label${mark ? ' on' : ''}">${c.name}</text>`;
     }).join('');
-    return `<svg class="map-svg" viewBox="0 0 ${MAP_W} ${MAP_H}" role="img" aria-label="北米の地図"><rect width="${MAP_W}" height="${MAP_H}" rx="18" class="m-bg"/>${routes}${sel}${cities}</svg>`;
+    const marks = pairs.map(({ a, b, n, on = true }) => {
+        const [from, to] = [CITIES[a], CITIES[b]];
+        // 番号の丸は、同じ都市の組が重ならないように横へずらす
+        const ends = [from, to].map(c => (n === undefined
+            ? `<circle cx="${c.x}" cy="${c.y}" r="${CITY_R + 14}" class="m-pair-end"/>`
+            : `<circle cx="${c.x + (n - 2) * 24}" cy="${c.y}" r="32" class="m-pin"/><text x="${c.x + (n - 2) * 24}" y="${c.y}" class="m-pin-text">${n}</text>`)).join('');
+        return `<g class="m-pair${on ? '' : ' off'}"><line x1="${from.x}" y1="${from.y}" x2="${to.x}" y2="${to.y}"/>${ends}</g>`;
+    }).join('');
+    return `<svg class="map-svg" viewBox="0 0 ${MAP_W} ${MAP_H}" role="img" aria-label="北米の地図"><rect width="${MAP_W}" height="${MAP_H}" rx="18" class="m-bg"/>${routes}${sel}${cities}${marks}</svg>`;
 }
 
 // 列車カード（色の札）
