@@ -545,3 +545,8 @@ button.icard { border: none; text-align: left; cursor: pointer; display: flex; f
 #result .buttons .btn { flex: 1 1 0; min-width: 0; padding-left: 4px; padding-right: 4px; white-space: nowrap; }
 .end-actions { display: flex; flex: none; grid-column: 1 / -1; justify-content: center; align-items: center; gap: 10px; margin: 0 auto; }
 .end-actions .btn { flex: none; width: auto; margin: 0; white-space: nowrap; }
+
+.qwait { font-size: 10px; opacity: .75; }
+.muted { color: var(--muted); }
+/* 前の番からの出来事があるときは、2行で切らずに、欄の中でスクロールする */
+.actions .desc:has(.since) { display: block; max-height: 4.1em; overflow-y: auto; -webkit-line-clamp: unset; }
