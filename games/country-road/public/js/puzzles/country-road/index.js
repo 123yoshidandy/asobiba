@@ -7,7 +7,7 @@
  */
 
 import {
-    generate, generateFirst, countSolutions, evaluate, diagnose, findDeduction, applyFound, tryEdges, roomForced, tryCells, tryEdgesDeep, startState, geometryOf, modelOf, forgetModel,
+    generate, generateFirst, countSolutions, evaluate, diagnose, findDeduction, applyFound, tryEdges, roomForced, tryCells, tryEdgesDeep, DEEP_BUDGET, startState, geometryOf, modelOf, forgetModel,
     validPuzzle, LINE, CROSS, EMPTY, SIZES, GENERATOR_VERSION, REASON_NAMES
 } from './logic.js';
 import { render } from './render.js';
@@ -219,6 +219,7 @@ const countryRoad = {
         const solver = toSolver(puzzle, state);
         let viaCross = false;
         let basis = null;
+        const budget = { left: DEEP_BUDGET };
         for (let guard = 0; guard <= geo.edgeCount + geo.cellCount; guard++) {
             const found = findDeduction(model, solver);
             if (found?.contradiction) break;
@@ -252,7 +253,7 @@ const countryRoad = {
                 continue;
             }
             // 数手先までためす
-            const deep = tryEdgesDeep(model, solver);
+            const deep = tryEdgesDeep(model, solver, budget);
             if (!deep) break;
             if (deep.value === 1) return lineHint(deep.edge, `ここを × にして何手か進めると、${deep.reason}。線が入ります`);
             solver.e[deep.edge] = 0;
