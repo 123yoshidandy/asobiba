@@ -268,6 +268,21 @@ export function splitPots(players) {
     return pots;
 }
 
+// ショーダウンの結果を、勝ち取った分と、返す分に分ける（表示用。チップの動きは payouts のまま）
+// 返す分は、いちばん多く出した人の、2番目に多い人を超えた分。受ける人がいないので、勝ちに数えない
+export function splitResult({ pots, payouts }, players) {
+    const [top, second] = [...players].sort((a, b) => b.total - a.total);
+    const extra = top.total - (second?.total ?? 0);
+    const last = pots.at(-1);
+    const refunded = pots.length > 1 && extra > 0
+        && last.amount === extra && last.winners.length === 1 && last.winners[0] === top.id;
+    const refund = refunded ? { seat: top.id, amount: extra } : null;
+    const taken = refunded ? pots.slice(0, -1) : pots;
+    const won = { ...payouts };
+    if (refund) won[refund.seat] -= refund.amount;
+    return { pots: taken, refund, winners: [...new Set(taken.flatMap(pot => pot.winners))], won };
+}
+
 export default class Game {
     // players: [{ name, isCPU }]、options: { seed, hands, level }
     constructor(players, options = {}) {
@@ -597,7 +612,8 @@ export default class Game {
         this.emit({ type: 'showdown', shown, pots: potResults, payouts });
         shown.forEach(s => this.log(`${this.players[s.seat].name}：${[...s.down, ...s.up].map(cardText).join(' ')}（${s.label}）`));
         Object.entries(payouts).forEach(([i, amount]) => this.log(`${this.players[i].name}：${amount}枚を取る`));
-        this.lastHand = { no: this.handNo, kind: 'showdown', winners, payouts, shown: shown.map(s => ({ seat: s.seat, label: s.label, name: s.name })) };
+        const split = splitResult({ pots: potResults, payouts }, this.players);
+        this.lastHand = { no: this.handNo, kind: 'showdown', winners, payouts, pots: split.pots, refund: split.refund, shown: shown.map(s => ({ seat: s.seat, label: s.label, name: s.name })) };
         this.finishHand();
     }
 

@@ -6,7 +6,7 @@
  * ほかの人の席は上に1人1行で並べ（表の札は見え、伏せ札は裏向き）、真ん中にポットと場面の説明を出し、自分の7枚は下に置く
  */
 
-import { MAX_RAISES, HAND_COUNTS, STREET_NAMES, evaluateBest } from './game.js';
+import { MAX_RAISES, HAND_COUNTS, STREET_NAMES, evaluateBest, splitResult } from './game.js';
 import { LEVELS, normalizeLevel, adviceFromView } from './cpu-player.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
@@ -207,7 +207,9 @@ export default class UI {
         $('#hint').addEventListener('click', () => this.showHint());
         $('#actions').addEventListener('click', (event) => {
             const button = event.target.closest('button[data-act]');
-            if (!button || button.disabled || !this.canAct()) return;
+            if (!button || button.disabled) return;
+            if (button.dataset.act === 'skip') return this.skipToEnd();
+            if (!this.canAct()) return;
             this.act(button.dataset.act);
         });
         // ショーダウンの結果は、タップで先へ進められる
@@ -252,6 +254,16 @@ export default class UI {
         this.controller?.send({ type: kind });
     }
 
+    // チップがなくなったあと、結果まで進む（端末内の対局だけ）
+    skipToEnd() {
+        if (!this.controller || this.controller.isOnline || this.controller.fast || this.view.phase === 'end') return;
+        music.play('select');
+        this.controller.skipToEnd();
+        this.queue = [];
+        clearTimeout(this.timer);
+        this.pump();
+    }
+
     // ---- 再生 ----
 
     onUpdate() {
@@ -260,6 +272,13 @@ export default class UI {
         this.recordLocalResult(this.view); // 勝敗は、結果の窓を待たずに記録する（窓が出る前に戻っても残る）
         const fresh = this.view.events.filter(e => e.seq > this.lastSeq);
         this.lastSeq = this.view.events.at(-1)?.seq ?? this.lastSeq;
+        if (this.controller.fast) {
+            // 結果まで進めているあいだは、再生せずに今の様子だけを描く
+            this.queue = [];
+            clearTimeout(this.timer);
+            this.pump();
+            return;
+        }
         this.queue.push(...fresh);
         if (this.timer === null) this.pump();
     }
@@ -384,7 +403,7 @@ export default class UI {
         case 'fold': return music.play(mine ? 'cancel' : 'notify');
         case 'showdown': {
             if (you === null || !event.shown.some(s => s.seat === you)) return music.play('notify');
-            return music.play((event.payouts[you] ?? 0) > 0 ? 'win' : 'lose');
+            return music.play((splitResult(event, event.state.players).won[you] ?? 0) > 0 ? 'win' : 'lose');
         }
         case 'win': return music.play(mine ? 'gain' : 'notify');
         case 'out': return music.play(mine ? 'lose' : 'notify');
@@ -513,7 +532,7 @@ export default class UI {
     // 賭けた額は、ベットのラウンド中だけ出す（ポットを渡したあとは、もう場にない）
     infoHtml(p) {
         const shown = this.shownOf(p.id);
-        if (shown) return `<span class="s-hand">${escapeHtml(shown.name)}</span>`;
+        if (shown) return `<span class="s-hand">${escapeHtml(shown.label)}</span>`;
         if (p.status === 'out') return '<span class="badge out">脱落</span>';
         if (this.display.phase === 'end') return '';
         if (!p.inHand) return '<span class="badge fold">降り</span>';
@@ -564,7 +583,11 @@ export default class UI {
         else if (this.hint && this.canAct()) note = `<div class="note hint-note">${this.hintText()}</div>`;
         else if (d.lastHand) note = `<div class="note muted">${this.lastHandText(d)}</div>`;
         $('#center').className = `center ${d.reveal?.kind === 'showdown' ? 'compact' : ''}`;
-        $('#center').innerHTML = `<div class="pot"><span class="pot-label">ポット</span>${chipHtml('big')}<b id="pot-amount">${d.pot}</b></div>
+        const split = d.reveal?.kind === 'showdown' ? splitResult(d.reveal, d.players) : null;
+        const pot = split && (split.pots.length > 1 || split.refund)
+            ? `<div class="pot-split">${this.potsLine(d, split.pots, split.refund)}</div>`
+            : `<div class="pot"><span class="pot-label">ポット</span>${chipHtml('big')}<b id="pot-amount">${d.pot}</b></div>`;
+        $('#center').innerHTML = `${pot}
             <div class="phase">${escapeHtml(this.phaseText(d))}</div>${note}`;
     }
 
@@ -574,8 +597,22 @@ export default class UI {
         const winners = last.winners.map(name).join('・');
         const amount = Object.values(last.payouts).reduce((s, v) => s + v, 0);
         if (last.kind === 'win') return `前のハンド：${escapeHtml(winners)}が、ほかの全員を降ろして ${amount} を取った`;
-        const best = last.shown.find(s => s.seat === last.winners[0]);
-        return `前のハンド：${escapeHtml(winners)}が ${escapeHtml(best?.label ?? '')} で ${amount} を取った${last.winners.length > 1 ? '（引き分け）' : ''}`;
+        const labelOf = (seat) => escapeHtml(last.shown.find(s => s.seat === seat)?.label ?? '');
+        // 古い版のサーバーの結果には pots がないので、全員の取り分をまとめて出す
+        const pots = last.pots ?? [{ amount, winners: last.winners }];
+        const same = pots.every(pot => pot.winners.join() === pots[0].winners.join());
+        if (!same) return `前のハンド：${this.potsLine(d, pots, last.refund)}`;
+        const taken = pots.reduce((s, pot) => s + pot.amount, 0);
+        return `前のハンド：${escapeHtml(pots[0].winners.map(name).join('・'))}が ${labelOf(pots[0].winners[0])} で ${taken} を取った${pots[0].winners.length > 1 ? '（引き分け）' : ''}`;
+    }
+
+    // ポットごとの取った人（返す分があれば添える）
+    potsLine(d, pots, refund) {
+        const name = (seat) => escapeHtml(seat === this.view.you ? 'あなた' : d.players[seat].name);
+        const label = (i) => (pots.length === 1 ? 'ポット' : i === 0 ? 'メイン' : `サイド${i}`);
+        const parts = pots.map((pot, i) => `${label(i)} ${pot.amount}：${pot.winners.map(name).join('・')}${pot.winners.length > 1 ? 'で分ける' : ''}`);
+        if (refund) parts.push(`${name(refund.seat)}に ${refund.amount} を返す`);
+        return parts.join('／');
     }
 
     // ショーダウン：勝った人と取った額（開いた札は、席に出ている）
@@ -583,10 +620,11 @@ export default class UI {
         const r = d.reveal;
         const name = (seat) => (seat === this.view.you ? 'あなた' : d.players[seat].name);
         if (r.kind === 'win') return `<div class="note reveal-win"><b>${escapeHtml(name(r.seat))}</b>が、ほかの全員を降ろして ${r.amount} を取る<br><small>伏せ札は見せません</small></div>`;
-        const rows = r.shown.filter(s => (r.payouts[s.seat] ?? 0) > 0).map(s => `<div class="reveal-row won">
+        const { won } = splitResult(r, d.players);
+        const rows = r.shown.filter(s => (won[s.seat] ?? 0) > 0).map(s => `<div class="reveal-row won">
             <span class="r-name">${escapeHtml(name(s.seat))}</span>
             <span class="r-label">${escapeHtml(s.label)}</span>
-            <b class="r-pay">+${r.payouts[s.seat]}</b></div>`).join('');
+            <b class="r-pay">+${won[s.seat]}</b></div>`).join('');
         return `<div class="reveal">${rows}</div>`;
     }
 
@@ -638,14 +676,19 @@ export default class UI {
         const d = this.display;
         if (!view || !d) return;
         let html = '';
-        if (this.canAct()) {
+        const out = view.you !== null && d.players[view.you]?.status === 'out' && view.phase !== 'end';
+        if (out && !this.controller.isOnline) {
+            html = this.controller.fast
+                ? '<span class="act-label muted">結果まで進めています…</span>'
+                : '<span class="act-label muted">チップがなくなりました</span><button class="btn primary" data-act="skip">結果まで進む</button>';
+        } else if (this.canAct()) {
             const { legal } = view;
             const mid = legal.check
                 ? '<button class="btn secondary" data-act="check">チェック</button>'
                 : `<button class="btn secondary" data-act="call">コール<small>${legal.call}</small></button>`;
             const last = legal.bet !== null
                 ? `<button class="btn primary" data-act="bet">ベット<small>${legal.bet}</small></button>`
-                : `<button class="btn primary" data-act="raise" ${legal.raise !== null ? '' : 'disabled'}>レイズ<small>${legal.raise ?? ''}</small></button>`;
+                : `<button class="btn primary" data-act="raise" ${legal.raise !== null ? '' : 'disabled'}>レイズ<small>${legal.raise ?? (view.raises >= MAX_RAISES ? '上限' : 'チップ不足')}</small></button>`;
             html = `<button class="btn danger" data-act="fold" ${legal.fold ? '' : 'disabled'}>フォールド</button>${mid}${last}`;
         } else if (this.idle() && view.phase !== 'end') {
             const me = view.you === null ? null : view.players[view.you];
