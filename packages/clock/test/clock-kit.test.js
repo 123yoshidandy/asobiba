@@ -106,6 +106,21 @@ describe('withClockController', () => {
     }
     const Clocked = withClockController(Controller);
 
+    it('時間切れで終わった対局は、待ったを使えない', () => {
+        vi.useFakeTimers();
+        class Undoable extends Controller {
+            getView() { return { canUndo: true }; }
+            undo() { return true; }
+        }
+        const c = new (withClockController(Undoable))({ players: [{}, { isCPU: true }], options: { clock: { main: 10000 } } });
+        expect(c.getView().canUndo).toBe(true);
+        expect(c.undo()).toBe(true);
+        vi.advanceTimersByTime(10100);
+        expect(c.getView().canUndo).toBe(false);
+        expect(c.undo()).toBe(false);
+        expect('undo' in Clocked.prototype).toBe(false);
+    });
+
     it('時間が来たら時間切れにする。CPU 戦では隠れている間は止める', () => {
         vi.useFakeTimers();
         const c = new Clocked({ players: [{}, { isCPU: true }], options: { clock: { main: 10000 } } });
