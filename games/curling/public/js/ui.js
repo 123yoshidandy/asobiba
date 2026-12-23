@@ -165,6 +165,8 @@ export default class UI {
         });
         // 結果
         $('look').addEventListener('click', () => $('result').close());
+        // 結果を閉じて盤を見たあとの戻り口
+        $('result-open').addEventListener('click', () => this.showResult());
         $('again').addEventListener('click', () => {
             $('result').close();
             if (this.controller?.isOnline) this.online.rematch(); // ロビーを出し、ホストの「もう一度」で再戦する
@@ -654,6 +656,8 @@ export default class UI {
         else if (this.phase === 'aim') text = `あなたの番（${TEAM_NAMES[v.seat]}・残り${v.players[v.seat].stonesLeft}個）：シートをドラッグして決め、「投げる」`;
         else text = `${v.current === null ? '' : this.nameOf(v.current)}の番です`;
         $('status').textContent = text;
+        // 終局のあとは、結果を閉じて盤を見ても開き直せる
+        $('result-open').hidden = !this.view?.over;
     }
 
     renderControls() {
@@ -667,7 +671,7 @@ export default class UI {
             b.disabled = !aiming;
         });
         $('hint').disabled = !aiming;
-        $('hint').hidden = Boolean(this.controller?.isOnline); // ヒントはローカル対戦だけ
+        $('hint').hidden = Boolean(this.controller?.isOnline) || this.view?.over; // ヒントはローカル対戦だけ
         $('aim-text').textContent = aimText(this.aim);
         $('power-fill').style.width = `${Math.round(this.power * 100)}%`;
         $('power-text').textContent = String(Math.round(this.power * 100));
