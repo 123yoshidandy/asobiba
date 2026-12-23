@@ -82,7 +82,7 @@ export default class LocalGameController {
     send(command) {
         const game = this.game;
         // 数え合わせの「次へ」は、いま操作できる人（人が1人なら、その人）が押す
-        const seat = this.humans > 1 && game.phase === 'show' ? game.actors()[0] : this.viewSeat();
+        const seat = this.humans > 1 && game.phase === 'show' ? game.waiting()[0] : this.viewSeat();
         const before = game.persist();
         let ok;
         try {

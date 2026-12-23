@@ -31,7 +31,7 @@ export const LEVELS = { easy: 'やさしい', normal: 'ふつう', strong: 'つ�
 export const normalizeLevel = createNormalizeLevel({ aliases: { hard: 'strong', expert: 'strong', master: 'strong', practice: 'easy', novice: 'easy' } });
 
 // 今操作が必要な CPU の席
-export const cpuActors = (game) => game.actors().filter(seat => game.players[seat].isCPU);
+export const cpuActors = (game) => game.waiting().filter(seat => game.players[seat].isCPU);
 
 function cpuRandom(game, seat) {
     let h = (game.options.seed ^ 0x9E3779B9) >>> 0;
@@ -47,14 +47,14 @@ export function chooseCpuCommand(game, seat, profile = PROFILES.normal) {
 
 // ヒント：おすすめの手（strong の決め方。操作する番でなければ null）
 export function suggest(game, seat) {
-    if (!game.actors().includes(seat)) return null;
+    if (!game.waiting().includes(seat)) return null;
     const view = createGameView(game, seat, { since: game.logTotal, events: false });
     return decide(view, cpuRandom(game, seat), { ...PROFILES.strong });
 }
 
 // seat の CPU に1手打たせる。決めた手が断られたら、いちばん単純な手を試す（必ず前に進める）
 export function runCpuStep(game, seat, profile) {
-    if (!game.actors().includes(seat)) return false;
+    if (!game.waiting().includes(seat)) return false;
     let command = null;
     try {
         command = chooseCpuCommand(game, seat, profile);
