@@ -5,7 +5,8 @@
  *
  * 強さ（読みは engine.js。深さと局面の数で打ち切り、時間は使わない）
  * - やさしい：ほとんど合法手からの無作為（読まない）。1割強だけ、1手読み（取り合いは読む）に点の大きな迷いを足して指す
- * - ふつう：2手読み。点に少し迷いを足す
+ * - ふつう：2手読み。点に少し迷いを足す。ただし見落としがある（ときどき点を使わず、詰まされない手から無作為に指す。
+ *   勝ちが読めたときは読みに任せる）
  * - つよい：3手読み
  * 旧い保存の強さ（expert・hard）は normalizeLevel で つよい に読み替える
  * 局面の上限は、スマホで1手数秒以内に収まるように決めた（README に測った値を書く）
@@ -24,8 +25,9 @@ const THINK_SHARE = 0.7;   // 1手の時間のうち、読みに使う割合（�
 
 export { CPU_LEVELS };
 export const LEVELS = {
+    // slip：読みの良し悪しを使わず、詰まされない手から無作為に選ぶ割合
     easy: { depth: 1, exact: true, noise: 300, qDepth: 2 },
-    normal: { depth: 2, exact: true, noise: 40, qDepth: 4, nodeLimit: 40000 },
+    normal: { depth: 2, exact: true, noise: 40, qDepth: 4, nodeLimit: 40000, slip: 0.5 },
     strong: { depth: 3, nodeLimit: 60000 }
 };
 // やさしいが、無作為ではなく読んで指す割合
@@ -90,6 +92,11 @@ export function chooseMove(game, level = 'normal', options = {}) {
     }
     const { scored } = think(game, level, options);
     if (!scored.length) return null;
+    // 見落とし。勝ちが読めたときは、読みに任せる
+    if (opt.slip && !scored.some(s => s.score > MATE - 1000) && random() < opt.slip) {
+        const safe = scored.filter(s => s.score > -MATE + 1000);
+        if (safe.length) return safe[Math.floor(random() * safe.length)].move;
+    }
     let best = null;
     let bestScore = -Infinity;
     scored.forEach(({ move, score }) => {
