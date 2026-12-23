@@ -47,8 +47,8 @@ describe('オンライン対戦のゲームの定義', () => {
     });
 
     it('設定で CPU の強さと並べ方を受け取る。全員 CPU なら進む', () => {
-        expect(definition.settings.validate({ level: 'easy', layout: 'german' }, { level: 'normal', layout: 'standard' })).toEqual({ level: 'easy', layout: 'german' });
-        expect(definition.settings.validate({ level: 'x', layout: 'x' }, { level: 'normal', layout: 'standard' })).toEqual({ level: 'normal', layout: 'standard' });
+        expect(definition.settings.validate({ level: 'easy', layout: 'german' }, { level: 'normal', layout: 'standard' })).toEqual({ level: 'easy', layout: 'german', clock: 'none' });
+        expect(definition.settings.validate({ level: 'x', layout: 'x' }, { level: 'normal', layout: 'standard' })).toEqual({ level: 'normal', layout: 'standard', clock: 'none' });
         const game = create({ level: 'easy', layout: 'belgian' });
         expect(game.level).toBe('easy');
         expect(game.options.layout).toBe('belgian');
