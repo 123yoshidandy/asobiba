@@ -165,6 +165,7 @@ export default class UI {
     }
 
     stopGame() {
+        this.resultClosed = false;
         this.controller?.stop();
         this.controller = null;
         clearTimeout(this.autoTimer);
@@ -198,6 +199,18 @@ export default class UI {
             this.tactics = button.dataset.tactics;
             save(TACTICS_KEY, this.tactics);
             this.renderSettings();
+        });
+        // 結果の窓を閉じたら（盤を見る・戻る操作）、操作の欄に「結果」と「もう一度」を出す
+        $('#result-look').addEventListener('click', () => $('#result').close());
+        $('#result').addEventListener('close', () => {
+            if (!this.controller || $('#result').open || !(this.view?.phase === 'end')) return;
+            this.resultClosed = true;
+            this.renderActions(this.view);
+        });
+        $('#actions').addEventListener('click', (event) => {
+            const act = event.target.closest('[data-end]')?.dataset.end;
+            if (act === 'result') $('#result').showModal();
+            else if (act === 'again') $('#again').click();
         });
         $('#again').addEventListener('click', () => {
             if (this.controller?.isOnline) {
@@ -591,7 +604,17 @@ export default class UI {
         }).join('');
     }
 
+    // 終局の盤を見ている間の、操作の欄（観戦者には「もう一度」を出さない）
+    renderEndActions() {
+        const spectator = [this.view.you, this.view.seat].includes(null);
+        const again = spectator ? '' : '<button type="button" class="btn small primary" data-end="again">もう一度</button>';
+        $('#actions').innerHTML = `<button type="button" class="btn small secondary" data-end="result">結果</button>${again}`;
+    }
+
     renderActions() {
+        // 終局の盤を見ている間は、「結果」と「もう一度」を出す
+        if (this.view?.phase !== 'end') this.resultClosed = false;
+        else if (this.resultClosed) return this.renderEndActions();
         const view = this.view;
         const cancel = '<button class="btn small ghost" data-act="cancel" aria-label="やめる">×</button>';
         const log = `<span class="act-log">${escapeHtml(view.logs.at(-1) ?? '')}</span>`;

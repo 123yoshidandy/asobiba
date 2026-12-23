@@ -249,6 +249,18 @@ export default class UI {
                 if (event.target === dialog && dialog.id !== 'result') dialog.close();
             });
         });
+        // 結果の窓を閉じたら（盤を見る・戻る操作）、操作の欄に「結果」と「もう一度」を出す
+        $('result-look').addEventListener('click', () => $('result').close());
+        $('result').addEventListener('close', () => {
+            if (!this.controller || $('result').open || !(this.view?.phase === 'end')) return;
+            this.resultClosed = true;
+            this.renderActions(this.view);
+        });
+        $('end-actions').addEventListener('click', (event) => {
+            const act = event.target.closest('[data-end]')?.dataset.end;
+            if (act === 'result') $('result').showModal();
+            else if (act === 'again') $('again').click();
+        });
         $('again').addEventListener('click', () => {
             $('result').close();
             if (this.controller?.isOnline) this.online.rematch(); // ロビーを出し、ホストの「もう一度」で再戦する
@@ -557,7 +569,20 @@ export default class UI {
         this.legalCount = legal?.size ?? 0;
     }
 
+    // 終局の盤を見ている間の、操作の欄（観戦者には「もう一度」を出さない）
+    renderEndActions() {
+        const spectator = [this.view.you, this.view.seat].includes(null);
+        const again = spectator ? '' : '<button type="button" class="btn primary" data-end="again">もう一度</button>';
+        $('end-actions').innerHTML = `<button type="button" class="btn secondary" data-end="result">結果</button>${again}`;
+    }
+
     renderActions(view, me, mine) {
+        // 終局の盤を見ている間は、操作の欄の代わりに「結果」と「もう一度」を出す
+        if (this.view?.phase !== 'end') this.resultClosed = false;
+        const ended = Boolean(this.resultClosed);
+        $('actions').hidden = ended;
+        $('end-actions').hidden = !ended;
+        if (ended) return this.renderEndActions();
         const { source, cell } = this.sel;
         const kind = this.kindOf(source);
         const pending = [0, 1, 2, 3].filter(i => !me.placed.some(p => p.source === `d${i}`) && canPlaceAnywhere(me.cells, view.dice[i]));
