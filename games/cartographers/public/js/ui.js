@@ -3,9 +3,9 @@
  * 画面はビューだけを見て描く。操作は controller.send() に送る
  */
 
-import { SIZE, CELLS, TERRAINS, TERRAIN_NAMES, SEASONS, RUIN_SET, exploreCard, ambushCard, edictCard, MIN_PLAYERS, MAX_PLAYERS } from './game.js';
+import { SIZE, CELLS, TERRAINS, TERRAIN_NAMES, SEASONS, RUIN_SET, exploreCard, ambushCard, edictCard, MIN_PLAYERS, MAX_PLAYERS, legalPlacements, firstPlaceableVariant, recentRaids } from './game.js';
 import { EDICT_LETTERS, MOUNTAINS } from './cards.js';
-import { scoreEdict, monsterPenalty, surroundedMountains, neighbors } from './scoring.js';
+import { scoreEdict, monsterPenalty, penaltyCells, surroundedMountains, neighbors } from './scoring.js';
 import { normalize, rotate, flip, sizeOf } from './shapes.js';
 import { normalizeLevel } from './cpu-player.js';
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
@@ -393,12 +393,16 @@ export default class UI {
         const key = `${view.phase}:${view.card?.id}:${reveal?.seq}:${view.mustPlace}:${view.monsterTarget}:${view.fallback}`;
         if (key !== this.cardKey) {
             this.cardKey = key;
-            this.variant = 0;
+            this.variant = view.mustPlace && !view.fallback
+                ? firstPlaceableVariant(view.players[view.you].board, exploreCard(view.card.id), view.ruins) : 0;
             this.terrain = null;
             this.resetPlacement();
         }
         // さっき描かれたマス（表示している地図の分）
         this.playSounds(view, view.events.filter(e => e.seq > this.lastSeq));
+        // ほかの人に異形を描かれたら知らせる（印は、次に自分の地図へ描くまで残る）
+        const raid = view.events.find(e => e.seq > this.lastSeq && e.type === 'draw' && e.seat === view.you && e.by !== view.you);
+        if (raid) this.toast(`${view.players[raid.by].name}が、あなたの地図に異形を描きました`);
         const fresh = view.events.filter(e => e.seq > this.lastSeq && e.type === 'draw');
         this.lastSeq = view.events.at(-1)?.seq ?? this.lastSeq;
         const owner = view.monsterTarget ?? view.you;
@@ -500,7 +504,11 @@ export default class UI {
         }
         if (view.card.kind === 'ambush') {
             const card = ambushCard(view.card.id);
-            const target = view.monsterTarget !== null ? `<span class="card-note">${escapeHtml(view.players[view.monsterTarget].name)}の地図に描く</span>` : '<span class="card-note">ほかの人を待っています</span>';
+            // 自分が描かないまま番がないのは、置く場所がなくて飛ばされたとき
+            const reveal = [...view.events].reverse().find(e => e.type === 'reveal');
+            const drew = view.events.some(e => e.type === 'draw' && e.by === view.you && e.seq > (reveal?.seq ?? 0));
+            const waiting = drew ? 'ほかの人を待っています' : '置く場所がないので飛ばします';
+            const target = view.monsterTarget !== null ? `<span class="card-note">${escapeHtml(view.players[view.monsterTarget].name)}の地図に描く</span>` : `<span class="card-note">${waiting}</span>`;
             el.innerHTML = `<span class="card-head ambush"><span class="card-name">${card.name}</span>${target}</span>
                 <span class="variants">${shapeHtml(card.cells, 'monster', { cls: 'big' })}</span>`;
             return;
@@ -519,8 +527,12 @@ export default class UI {
                 ${TERRAINS.map(t => `<button class="variant terrain ${this.terrain === t ? 'on' : ''}" data-terrain="${t}" aria-label="${TERRAIN_NAMES[t]}">${terrainChip(t)}</button>`).join('')}</span>`;
             return;
         }
-        el.innerHTML = `${head}<span class="variants">${card.variants.map((v, i) => `<button class="variant ${i === this.variant ? 'on' : ''}" data-variant="${i}">
-            ${shapeHtml(v.cells, v.terrain, { coin: v.coin })}</button>`).join('')}</span>`;
+        const board = view.players[view.you].board;
+        el.innerHTML = `${head}<span class="variants">${card.variants.map((v, i) => {
+            const none = legalPlacements(board, v.cells, { ruins: view.ruins }).length === 0;
+            return `<button class="variant ${i === this.variant ? 'on' : ''} ${none ? 'none' : ''}" data-variant="${i}">
+            ${shapeHtml(v.cells, v.terrain, { coin: v.coin })}${none ? '<small>置けない</small>' : ''}</button>`;
+        }).join('')}</span>`;
     }
 
     renderMap() {
@@ -533,6 +545,8 @@ export default class UI {
                 : view.mustPlace ? exploreCard(view.card.id).variants[this.variant].terrain : 'none';
         const needRuins = view.mustPlace && view.ruins && !view.fallback;
         const surrounded = new Set([...MOUNTAIN_SET].filter(c => neighbors(c).every(n => board[n] !== null)));
+        const penalty = new Set(penaltyCells(board));
+        const raided = new Set(view.monsterTarget === null ? recentRaids(view.events, view.you).flatMap(e => e.cells) : []);
         $('#map').className = `map ${view.monsterTarget !== null ? 'other' : ''}`;
         $('#map').innerHTML = Array.from({ length: CELLS }, (_, cell) => {
             const t = board[cell];
@@ -540,7 +554,8 @@ export default class UI {
             if (RUIN_SET.has(cell)) cls.push('ruin');
             if (needRuins && RUIN_SET.has(cell) && t === null) cls.push('need');
             if (this.fresh.has(cell)) cls.push('fresh');
-            let inner = t ? icon(t) : '';
+            if (raided.has(cell)) cls.push('raided');
+            let inner = t ? icon(t) : penalty.has(cell) ? '<span class="minus">−1</span>' : '';
             if (RUIN_SET.has(cell)) inner += icon('ruins', 'ruin-mark');
             if (surrounded.has(cell)) inner += `<span class="mcoin">${icon('coin')}</span>`;
             if (ghost.has(cell)) {
@@ -566,6 +581,8 @@ export default class UI {
         else if (!placement) label = '<span class="act-hint">地図を押して置く場所を選ぶ</span>';
         else if (placement.error) label = `<span class="act-error">${placement.error}</span>`;
         else label = `<span class="act-gain">${this.gainText(placement.cells)}</span>`;
+        const raid = view.monsterTarget === null && !placement ? recentRaids(view.events, view.you).at(-1) : null;
+        if (raid) label = `<span class="act-error">${raid.by === view.you ? '異形が現れました' : `${escapeHtml(view.players[raid.by].name)}が異形を描きました`}</span>`;
         $('#actions').innerHTML = `
             <button class="icon-btn turn" data-act="rotate" aria-label="回転" title="回転" ${canTurn ? '' : 'disabled'}>${icon('rotate')}</button>
             <button class="icon-btn turn" data-act="flip" aria-label="裏返し" title="裏返し" ${canTurn ? '' : 'disabled'}>${icon('flip')}</button>
@@ -624,9 +641,14 @@ export default class UI {
                 const [a, b] = s.edicts.map(e => EDICT_LETTERS[e]);
                 return `<td class="${i === season ? 'hl' : ''}"><b>${sc.total}</b><small>${a}${sc.edicts[0]} ${b}${sc.edicts[1]}<br>${icon('coin')}${sc.coins} 異形-${sc.monsters}</small></td>`;
             }).join('');
-            return `<tr class="${final && view.winners.includes(p.id) && view.players.length > 1 ? 'winner' : ''}"><th>${escapeHtml(p.name)}</th>${cells}<td class="sum"><b>${p.total}</b></td></tr>`;
+            return `<tr class="${final && view.winners.includes(p.id) && view.players.length > 1 ? 'winner' : ''}"><th>${escapeHtml(p.name)}</th>${cells}<td class="sum"><b>${p.total}</b>${final ? `<small>異形-${p.seasons.reduce((sum, x) => sum + x.monsters, 0)}</small>` : ''}</td></tr>`;
         }).join('');
-        $('#scores-body').innerHTML = `<table class="score-table">${head}${rows}</table>${done === 0 ? '<p class="muted">まだ得点した季節はありません</p>' : ''}`;
+        // 同点は、異形の減点の合計が少ない人の勝ち
+        const best = Math.max(...view.players.map(p => p.total));
+        const tied = view.players.filter(p => p.total === best).length;
+        const note = !final || view.players.length === 1 || tied < 2 ? ''
+            : `<p class="muted">${tied > view.winners.length ? '同点：異形の減点の合計が少ないほうの勝ち' : '合計も異形の減点も同じです'}</p>`;
+        $('#scores-body').innerHTML = `<table class="score-table">${head}${rows}</table>${note}${done === 0 ? '<p class="muted">まだ得点した季節はありません</p>' : ''}`;
         $('#scores-buttons').innerHTML = final
             ? '<button class="btn primary" data-act="again">もう一度</button><button class="btn secondary" data-act="close">盤を見る</button><button class="btn secondary" data-act="home">ホーム</button>'
             : '<button class="btn secondary" data-act="close">閉じる</button>';
@@ -639,9 +661,10 @@ export default class UI {
         const p = view.players[seat];
         $('#player-map-name').textContent = `${p.name}　${p.total}点`;
         const board = p.board;
+        const penalty = new Set(penaltyCells(board));
         const map = Array.from({ length: CELLS }, (_, cell) => {
             const t = board[cell];
-            return `<span class="cell ${t ? `t-${t}` : 'empty'} ${RUIN_SET.has(cell) ? 'ruin' : ''}">${t ? icon(t) : ''}${RUIN_SET.has(cell) ? icon('ruins', 'ruin-mark') : ''}</span>`;
+            return `<span class="cell ${t ? `t-${t}` : 'empty'} ${RUIN_SET.has(cell) ? 'ruin' : ''}">${t ? icon(t) : penalty.has(cell) ? '<span class="minus">−1</span>' : ''}${RUIN_SET.has(cell) ? icon('ruins', 'ruin-mark') : ''}</span>`;
         }).join('');
         const edicts = view.edicts.map((id, i) => `<span class="escore">${EDICT_LETTERS[i]} <b>${scoreEdict(id, board)}</b></span>`).join('');
         $('#player-map-body').innerHTML = `<div class="map mini">${map}</div>

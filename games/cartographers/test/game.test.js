@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import Game, {
+    firstPlaceableVariant, recentRaids,
     SEASONS, CELLS, RUIN_SET, newBoard, legalPlacements, mustFallback, soloAmbushCells, openRuins, exploreCard, ambushCard
 } from '../public/js/game.js';
 import { EDICT_CARDS, EXPLORE_CARDS } from '../public/js/cards.js';
@@ -219,5 +220,23 @@ describe('季節と終わり', () => {
         expect(game.applyCommand(1, { type: 'nope' })).toBe(false);
         expect(game.applyCommand(1, null)).toBe(false);
         expect(snapshot(game)).toBe(before);
+    });
+});
+
+describe('画面に出す印', () => {
+    it('置ける場所がある最初の組を選ぶ（どれもなければ 0）', () => {
+        const free = newBoard();
+        const card = { variants: [{ cells: [[0, 0]] }, { cells: [[0, 0]] }] };
+        expect(firstPlaceableVariant(free, card, false)).toBe(0);
+        const wide = { variants: [{ cells: Array.from({ length: 12 }, (_, c) => [0, c]) }, { cells: [[0, 0]] }] };
+        expect(firstPlaceableVariant(free, wide, false)).toBe(1);
+        expect(firstPlaceableVariant(free.map(() => 'farm'), card, false)).toBe(0);
+    });
+
+    it('描かれた異形は、自分の地図に次に描くまで残す', () => {
+        const draw = (seq, seat, by, terrain) => ({ seq, type: 'draw', seat, by, terrain, cells: [seq] });
+        const events = [draw(1, 0, 0, 'forest'), draw(2, 0, 1, 'monster'), draw(3, 1, 0, 'monster')];
+        expect(recentRaids(events, 0).map(e => e.seq)).toEqual([2]);
+        expect(recentRaids([...events, draw(4, 0, 0, 'water')], 0)).toEqual([]);
     });
 });
