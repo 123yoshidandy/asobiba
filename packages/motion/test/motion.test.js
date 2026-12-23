@@ -174,6 +174,22 @@ describe('動き終わるのを待つ', () => {
         expect(Motion.isIdle()).toBe(true);
     });
 
+    it('read は読むための間を数え、動きを減らす設定でも縮めない', async () => {
+        vi.useFakeTimers();
+        reduce = true;
+        Motion.read(400);
+        const fn = vi.fn();
+        Motion.afterIdle(fn, 0);
+        await vi.advanceTimersByTimeAsync(399);
+        expect(fn).not.toHaveBeenCalled();
+        await vi.advanceTimersByTimeAsync(2);
+        expect(fn).toHaveBeenCalledTimes(1);
+        expect(Motion.isIdle()).toBe(true);
+        delete globalThis.window;
+        Motion.read(400);
+        expect(Motion.isIdle()).toBe(true);
+    });
+
     it('cancelAll は、動いているものを止める', () => {
         const animation = fakeAnimation();
         Motion.track(animation, 1000);
