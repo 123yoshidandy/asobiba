@@ -51,6 +51,7 @@ export default class UI {
         this.view = null;
         this.lastSeq = 0;
         this.selecting = null;      // 相手を選んでいる行動
+        this.armed = null;          // 1回押して、まだ決めていない操作 { key, value }（相手のない行動か、失う札）
         this.exchangePick = [];     // 交換で残す札（pool の位置）
         this.exchangeKey = null;    // 交換の画面を開いた番
         this.resultTimer = null;
@@ -115,6 +116,7 @@ export default class UI {
         this.view = null;
         this.logHistory = [];
         this.selecting = null;
+        this.armed = null;
         this.exchangeKey = null;
         $('#screen-title').hidden = true;
         $('#screen-game').hidden = false;
@@ -197,7 +199,7 @@ export default class UI {
         });
         $('#me').addEventListener('click', (event) => {
             const card = event.target.closest('.card.pick');
-            if (card && this.myPrompt('lose')) this.send({ type: 'lose', role: card.dataset.role });
+            if (card && this.myPrompt('lose')) this.chooseLose(card.dataset.role);
         });
         $('#actions').addEventListener('click', (event) => {
             const button = event.target.closest('button');
@@ -268,13 +270,37 @@ export default class UI {
     chooseAction(action) {
         if (!this.myPrompt('action')) return;
         if (ACTIONS[action].target) {
+            this.armed = null;
             this.selecting = this.selecting === action ? null : action;
             music.play(this.selecting ? 'select' : 'cancel');
             this.render();
             return;
         }
         this.selecting = null;
-        this.send({ type: 'action', action });
+        if (this.tapArm(action)) this.send({ type: 'action', action });
+    }
+
+    // 失う札が2種類あるときは2回押し。1枚だけ・同じ役割どうしなら、どれを押しても同じなので1回で決まる
+    chooseLose(role) {
+        const hand = this.view.players[this.view.you].hand;
+        if (new Set(hand).size < 2 || this.tapArm(role)) this.send({ type: 'lose', role });
+    }
+
+    // 1回目は選ぶだけ（false）。同じものをもう一度押したら true
+    tapArm(value) {
+        if (this.armed?.value === value) {
+            this.armed = null;
+            return true;
+        }
+        music.play('select');
+        this.armed = { key: this.armKey(this.view), value };
+        this.render();
+        return false;
+    }
+
+    // 選んだままにしておける局面。出来事が進んだら選び直し
+    armKey(view) {
+        return `${view.phase}:${view.events.at(-1)?.seq ?? 0}`;
     }
 
     // ---- タイトル ----
@@ -312,6 +338,7 @@ export default class UI {
         this.logHistory = this.logHistory.slice(0, view.logCount - view.logs.length).concat(view.logs);
         $('#hint').hidden = Boolean(this.controller.isOnline); // ヒントはローカル対戦だけ
         if (view.phase !== 'action' || view.current !== view.you) this.selecting = null;
+        if (this.armed && this.armed.key !== this.armKey(view)) this.armed = null;
         $('#deck').innerHTML = `${backHtml('tiny')}<span>${view.deckCount}</span>`;
         this.renderOpponents(view);
         this.renderStage(view);
@@ -372,8 +399,8 @@ export default class UI {
         let note = '';
         const me = view.you;
         if (view.winner !== null) note = '';
-        else if (view.phase === 'action') note = view.current === me ? (this.selecting ? '相手を選ぶ' : 'あなたの番') : `${name(view.current)}の番`;
-        else if (view.phase === 'lose') note = view.loser === me ? '失う札を選ぶ' : `${name(view.loser)}が失う札を選んでいます`;
+        else if (view.phase === 'action') note = view.current === me ? (this.selecting ? '相手を選ぶ' : this.armed ? 'もう一度押すと決まります' : 'あなたの番') : `${name(view.current)}の番`;
+        else if (view.phase === 'lose') note = view.loser === me ? (this.armed ? 'もう一度押すと失います' : '失う札を選ぶ') : `${name(view.loser)}が失う札を選んでいます`;
         else if (view.phase === 'exchange') note = t.actor === me ? '' : `${name(t.actor)}が交換しています`;
         else if (view.waiting.includes(me)) note = view.phase === 'block' ? 'ブロックする？' : 'チャレンジする？';
         const last = this.logHistory.at(-1) ?? '';
@@ -383,7 +410,7 @@ export default class UI {
     renderMe(view) {
         const me = view.players[view.you];
         const losing = this.myPrompt('lose');
-        const hand = me.hand.map(r => cardHtml(r, { cls: `big ${losing ? 'pick' : ''}` })).join('');
+        const hand = me.hand.map(r => cardHtml(r, { cls: `big ${losing ? 'pick' : ''} ${losing && this.armed?.value === r ? 'armed' : ''}` })).join('');
         const lost = me.lost.map(r => cardHtml(r, { cls: 'big lost' })).join('');
         $('#me').innerHTML = `<div class="my-cards">${hand}${lost}</div><div class="my-coins" data-coins="${me.id}">${coinHtml(me.coins, 'big')}</div>`;
     }
@@ -397,9 +424,10 @@ export default class UI {
             html = `<div class="act-grid">${ACTION_ORDER.map(key => {
                 const a = ACTIONS[key];
                 const ok = view.legalActions.includes(key);
-                const sub = a.claim ? ROLES[a.claim].name : (a.cost ? `${a.cost}コイン` : '');
+                const armed = this.armed?.value === key;
+                const sub = armed ? 'もう一度押す' : a.claim ? ROLES[a.claim].name : (a.cost ? `${a.cost}コイン` : '');
                 const style = a.claim ? ` style="--rc:${ROLES[a.claim].color}"` : '';
-                return `<button class="act ${a.claim ? 'claim' : ''} ${this.selecting === key ? 'selected' : ''}" data-action="${key}"${style} ${ok ? '' : 'disabled'}>
+                return `<button class="act ${a.claim ? 'claim' : ''} ${this.selecting === key || armed ? 'selected' : ''}" data-action="${key}"${style} ${ok ? '' : 'disabled'}>
                     <span>${a.name}</span>${sub ? `<small>${sub}</small>` : ''}</button>`;
             }).join('')}</div>`;
         } else if (view.waiting.includes(me.id) && (view.phase === 'challengeAction' || view.phase === 'challengeBlock')) {
