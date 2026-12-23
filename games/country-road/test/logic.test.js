@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { generate, countSolutions, solvesByLogic, geometry, evaluate, diagnose, SIZES } from '../public/js/puzzles/country-road/logic.js';
+import { generate, generateFirst, effortOf, countSolutions, solvesByLogic, geometry, evaluate, diagnose, SIZES, LINE, CROSS, GENERATOR_VERSION } from '../public/js/puzzles/country-road/logic.js';
 import countryRoad from '../public/js/puzzles/country-road/index.js';
 import examples from '../public/js/puzzles/country-road/examples.js';
 import { createRandom, randomInt } from '../public/js/random.js';
@@ -307,5 +307,35 @@ describe('カントリーロードのロジック', () => {
         const { solution } = countryRoad.solve(puzzle);
         const wrong = { edges: solution.edges.map(v => (v === 1 ? 2 : 1)) };
         expect(countryRoad.hint(puzzle, wrong).input.value).toBe(0);
+    });
+
+    it('ふつうは、候補を選んで、答えを使わずに解ける問題にする（最初の候補より手間が大きくならない）', () => {
+        for (const seed of [1, 2, 3, 4, 5]) {
+            const effort = effortOf(generate(seed, 'normal'));
+            expect(effort).toBeLessThan(1000);
+            expect(effort).toBeLessThanOrEqual(effortOf(generateFirst(seed, 'normal')));
+        }
+    });
+
+    it('ヒント：× は示さず、線を引く手だけで最後まで解ける', () => {
+        for (const difficulty of ['easy', 'normal', 'hard']) {
+            const puzzle = countryRoad.generate(7, difficulty);
+            let state = countryRoad.initialState(puzzle);
+            for (let i = 0; i < 200 && !countryRoad.check(puzzle, state).solved; i++) {
+                const { input } = countryRoad.hint(puzzle, state);
+                expect(input.value).not.toBe(CROSS);
+                state = countryRoad.applyInput(puzzle, state, input);
+            }
+            expect(countryRoad.check(puzzle, state).solved).toBe(true);
+        }
+    });
+
+    it('版のない入力（前の作り方の保存の続き）が来たら、前の作り方の問題に入れ替えて再生する', () => {
+        const old = countryRoad.generate(13, 'normal');
+        countryRoad.applyInput(old, countryRoad.initialState(old), { edges: [0], value: LINE });
+        expect(old).toEqual(generateFirst(13, 'normal'));
+        const current = countryRoad.generate(13, 'normal');
+        countryRoad.applyInput(current, countryRoad.initialState(current), { edges: [0], value: LINE, v: GENERATOR_VERSION });
+        expect(current).toEqual(generate(13, 'normal'));
     });
 });
