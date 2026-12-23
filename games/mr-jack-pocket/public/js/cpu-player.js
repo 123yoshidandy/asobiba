@@ -204,9 +204,10 @@ export function isCpuTurn(game) {
 export function runCpuStep(game, seat = nextCpuSeat(game), level) {
     if (seat === null) return null;
     const view = createGameView(game, seat);
-    const command = chooseCommand(view, level ?? game.players[seat].cpuLevel, cpuRandom(game, seat));
+    // ビューは役の順なので、迷いの乱数と打てる手も役（view.you）で決める
+    const command = chooseCommand(view, level ?? game.players[seat].cpuLevel, cpuRandom(game, view.you));
     if (command && game.applyCommand(seat, command)) return command;
-    for (const c of legalCommands(stateFromView(view), seat)) {
+    for (const c of legalCommands(stateFromView(view), view.you)) {
         if (game.applyCommand(seat, c)) return c;
     }
     return null;

@@ -86,7 +86,7 @@ CPU はビュー（自分から見てよい情報）だけを見て決めます�
 
 ## オンライン対戦
 
-netplay-kit の「サーバーがゲームを進める型」。2人で、足りない席は CPU で埋められる。対戦中に部屋を出た人の席は CPU が引き継ぐ。オンラインではヒントを出さない。
+netplay-kit の「サーバーがゲームを進める型」。2人で、足りない席は CPU で埋められる。役（ジャック側・刑事側）は対局ごとにくじで決める（`options.jackSeat`。指定のない保存や部屋は席0がジャック側）。対戦中に部屋を出た人の席は CPU が引き継ぐ。オンラインではヒントを出さない。
 
 - 手元で遊ぶ：web-games の直下で `npm run dev:online`（全ゲームのテスト用サーバー。ws://localhost:8787）を起動し、`public/` を localhost で開いて「オンラインで遊ぶ」
 - 入口とロビーの画面は、netplay-kit の `netplay-lobby.js`（`public/js/netplay/` の写し。ここでは直さない）
@@ -106,7 +106,7 @@ npm run cpu-match -- 300 normal,easy      # CPU 同士の勝率（ジャック�
 
 | ファイル | 役目 |
 |---|---|
-| `public/js/game.js` | ルールと進行（DOM に依存しない）。操作は `applyCommand` だけ。記録から `Game.replay` で再現できる。席0がジャック側、席1が刑事側 |
+| `public/js/game.js` | ルールと進行（DOM に依存しない）。操作は `applyCommand` だけ。記録から `Game.replay` で再現できる。ジャック側の席は `options.jackSeat`（既定は席0） |
 | `public/js/board.js` | 盤の形（3×3 と、まわりの道12マス）、見通しの線 |
 | `public/js/data.js` | 容疑者・刑事・行動タイル・アリバイの砂時計 |
 | `public/js/game-view.js` | 席から見てよい情報だけのビュー（ジャックの正体・アリバイの山・ジャック側の札を隠す） |

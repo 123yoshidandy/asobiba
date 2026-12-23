@@ -2,8 +2,8 @@
  * オンライン対戦に差し込むゲームの定義（netplay-kit の「ゲームの定義」の形）
  * server/src/handler.js（AWS）と、web-games の npm run dev:online（手元のテスト用サーバー）が、この定義を使う
  *
- * 席0がジャック側、席1が刑事側。部屋には参加者・シード・操作の記録だけを保存し、操作を受けるたびに記録からゲームを再現する
- * 隠すのはビュー（createGameView）の役目
+ * ジャック側の席は、create に渡される firstSeat（毎回ランダム）で決まる。部屋には参加者・シード・操作の記録だけを保存し、操作を受けるたびに記録からゲームを再現する
+ * 隠すのはビュー（createGameView）の役目。ビューの席の番号は役の順
  * - ジャックの正体と、ジャック側が引いたアリバイカード（と、その砂時計の合計）は、ジャック側にだけ入れる。刑事側と観戦者には枚数だけ
  * - アリバイの山は枚数だけ（並びは入れない）
  * - 終わったら全員に見せる
@@ -27,9 +27,9 @@ export default {
     settings: level,
 
     // シードは共通部品の乱数から作る。部屋の CPU の強さは、ロビーで選ぶ
-    create: ({ players, settings, random }) => new Game(
+    create: ({ players, settings, firstSeat, random }) => new Game(
         level.players(players, settings),
-        { seed: Math.floor(random() * 2 ** 32) }
+        { seed: Math.floor(random() * 2 ** 32), ...(firstSeat === 1 ? { jackSeat: 1 } : {}) }
     ),
 
     persist: (game) => game.persist(),
