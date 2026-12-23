@@ -117,6 +117,22 @@ export default class Game {
         return options.length ? options : null;
     }
 
+    // 建てられない理由：'same'（同じ名前を建てている）・'resource'・'coin'。建てられるなら null。判定は buildOptions と同じ
+    buildBlocker(seat, id) {
+        if (this.buildOptions(seat, id)) return null;
+        if (hasSameName(this.cities[seat], id)) return 'same';
+        return paymentOptions(this.cities, seat, cardOf(id).cost).length === 0 ? 'resource' : 'coin';
+    }
+
+    // 不思議の段階を建てられない理由：'done'（全部建てた）・'resource'・'coin'。建てられるなら null
+    wonderBlocker(seat) {
+        if (this.wonderOptions(seat)) return null;
+        const city = this.cities[seat];
+        const stage = stagesOf(city)[city.stages];
+        if (!stage) return 'done';
+        return paymentOptions(this.cities, seat, stage.cost).length === 0 ? 'resource' : 'coin';
+    }
+
     validate(seat, command) {
         if (!command || typeof command !== 'object') return '操作の形が正しくありません';
         if (this.phase === 'end') return 'ゲームは終わっています';

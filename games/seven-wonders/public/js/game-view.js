@@ -38,7 +38,10 @@ export function createGameView(game, seat, { since = null } = {}) {
         handOptions: choosing ? game.hands[seat].map(card => ({
             card,
             build: game.buildOptions(seat, card),
-            wonder: game.wonderOptions(seat)
+            wonder: game.wonderOptions(seat),
+            // 建てられない理由（画面の表示に使う。古い版のサーバーのビューには、ない）
+            buildNo: game.buildBlocker(seat, card),
+            wonderNo: game.wonderBlocker(seat)
         })) : null,
         discardCount: game.discardPile.length,
         discardPile: discardChooser ? [...game.discardPile] : null,

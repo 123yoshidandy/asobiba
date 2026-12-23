@@ -63,6 +63,7 @@ let revealTimer = null;
 let resultPending = false;
 let pendingMotion = null; // 公開のダイアログを閉じたあとに流す動き（ダイアログの下では見えないため）
 let lastAction = null; // 自分が最後に選んだ手（効果音を選ぶ）
+let lastReveal = [];   // 直前の公開の出来事（窓を開き直すときに使う）
 
 const nameOf = seat => (seat === view.seat ? (currentUser() || 'あなた') : view.players[seat].name);
 const wonderName = city => WONDER_BY_KEY[city.wonder].name;
@@ -86,6 +87,7 @@ const online = new NetplayLobby({
     onExit: () => {
         controller = null;
         view = null;
+        lastReveal = [];
         pendingMotion = null;
         Motion.cancelAll();
         clearTimeout(revealTimer);
@@ -153,6 +155,9 @@ function beginGame(next) {
     pendingMotion = null;
     controller = next;
     view = controller.getView();
+    // 続きから・つなぎ直しでは、手元の出来事の中の、最後の公開から後ろを覚える
+    const from = view.events.findLastIndex(e => e.type === 'reveal');
+    lastReveal = from < 0 ? [] : view.events.slice(from).filter(isRevealEvent);
     seenSeq = view.eventSeq;
     ui = { card: null, buildPay: 0, wonderPay: 0, key: null };
     showScene('game');
@@ -186,6 +191,7 @@ function goHome() {
     if (controller?.isOnline) return online.confirmLeave();
     controller?.stop();
     controller = null;
+    lastReveal = [];
     pendingMotion = null;
     Motion.cancelAll();
     clearTimeout(revealTimer);
@@ -194,6 +200,10 @@ function goHome() {
 
 // ---------- 更新 ----------
 
+function isRevealEvent(e) {
+    return e.type === 'reveal' || e.type === 'discardBuild' || e.type === 'military';
+}
+
 function onUpdate() {
     if (!controller) return;
     // 描き直す前に、動きの出発点（手札の位置・選んだカード・コインと点）を測る
@@ -201,7 +211,7 @@ function onUpdate() {
     view = controller.getView();
     const fresh = view.events.filter(e => e.seq > seenSeq);
     seenSeq = view.eventSeq;
-    const reveals = fresh.filter(e => e.type === 'reveal' || e.type === 'discardBuild' || e.type === 'military');
+    const reveals = fresh.filter(isRevealEvent);
     if (fresh.some(e => e.type === 'end')) resultPending = true;
     playSound(fresh);
     if (reveals.length) showReveal(reveals);
@@ -276,7 +286,7 @@ function playSound(fresh) {
 
 function onError(message) {
     music.play('error');
-    $('action').querySelector('.prompt')?.replaceChildren(document.createTextNode(message));
+    $('action').querySelector('.prompt-text')?.replaceChildren(document.createTextNode(message));
 }
 
 const choosing = () => !!view?.handOptions;
@@ -406,6 +416,10 @@ function renderMyCity() {
         </div>`;
 }
 
+// 建てられない理由（buildOptions・wonderOptions が null の理由）
+const BUILD_NO = { same: '建設済み', resource: '資源不足', coin: 'コイン不足' };
+const WONDER_NO = { resource: '資源が足りない', coin: 'コインが足りない' };
+
 function renderHand() {
     const hand = view.hand ?? [];
     const can = choosing();
@@ -415,7 +429,7 @@ function renderHand() {
         let status = '';
         if (can) {
             const b = o?.build;
-            if (!b) status = '<span class="st st-no">建てられない</span>';
+            if (!b) status = `<span class="st st-no">${BUILD_NO[o?.buildNo] ?? '建てられない'}</span>`;
             else if (b.free === 'chain') status = '<span class="st st-free">連鎖で無料</span>';
             else if (b.options[0]) {
                 const p = b.options[0];
@@ -432,15 +446,21 @@ function renderHand() {
     }).join('');
 }
 
+// 案内の行。直前の公開があれば、右に開き直すボタンを置く
+function promptHtml(text) {
+    const reveal = lastReveal.length ? '<button type="button" class="link last-reveal" data-act="last-reveal">直前の公開</button>' : '';
+    return `<div class="prompt"><span class="prompt-text">${text}</span>${reveal}</div>`;
+}
+
 function renderAction() {
     const el = $('action');
     if (view.phase === 'end') {
-        el.innerHTML = '<div class="prompt">ゲーム終了</div><button class="primary" data-act="result">結果</button>';
+        el.innerHTML = `${promptHtml('ゲーム終了')}<button class="primary" data-act="result">結果</button>`;
         return;
     }
     // 捨て札から選ぶ窓は、戻る操作（Esc など）で閉じることがある。開き直せないと進めなくなる
     if (view.phase === 'discardBuild' && view.discardPile) {
-        el.innerHTML = '<div class="prompt">捨て札から無料で建てられます</div><button class="primary" data-act="discard-pile">捨て札から選ぶ</button>';
+        el.innerHTML = `${promptHtml('捨て札から無料で建てられます')}<button class="primary" data-act="discard-pile">捨て札から選ぶ</button>`;
         return;
     }
     if (!choosing()) {
@@ -448,11 +468,11 @@ function renderAction() {
         const mine = view.myChoice ? `「${cardOf(view.myChoice.card).name}」を${{ build: '建てる', wonder: '段階に使う', discard: '捨てる' }[view.myChoice.action]}` : '';
         const text = view.phase === 'discardBuild' ? `${escapeHtml(nameOf(view.players.find(p => p.waiting).id))}が捨て札から選んでいます`
             : mine ? `${mine}。${waiting.length ? `${waiting.join('・')}を待っています` : ''}` : 'ほかの人を待っています';
-        el.innerHTML = `<div class="prompt">${text}</div>`;
+        el.innerHTML = promptHtml(text);
         return;
     }
     if (ui.card === null) {
-        el.innerHTML = '<div class="prompt">使うカードを選ぶ</div>';
+        el.innerHTML = promptHtml('使うカードを選ぶ');
         return;
     }
     const c = cardOf(ui.card);
@@ -468,15 +488,15 @@ function renderAction() {
         ${payRow(choices, ui.buildPay, 'build')}
         ${payRow(o.wonder ?? [], ui.wonderPay, 'wonder')}
         <div class="act-buttons">
-            <button class="primary" data-act="build" ${o.build ? '' : 'disabled'}>建てる<small>${choices[ui.buildPay] ? payLabel(choices[ui.buildPay].pay) : ''}</small></button>
-            <button class="secondary wonder-btn" data-act="wonder" ${o.wonder ? '' : 'disabled'}>段階${stage ? ` ${me.stages + 1}` : ''}<small>${stage ? stageText(stage, o.wonder?.[ui.wonderPay]) : '完成'}</small></button>
+            <button class="primary" data-act="build" ${o.build ? '' : 'disabled'}>建てる<small>${choices[ui.buildPay] ? payLabel(choices[ui.buildPay].pay) : o.buildNo === 'same' ? '同じ建物がある' : BUILD_NO[o.buildNo] ?? ''}</small></button>
+            <button class="secondary wonder-btn" data-act="wonder" ${o.wonder ? '' : 'disabled'}>段階${stage ? ` ${me.stages + 1}` : ''}<small>${stage ? stageText(stage, o.wonder?.[ui.wonderPay], o.wonderNo) : '完成'}</small></button>
             <button class="tertiary" data-act="discard">捨てる<small>+3コイン</small></button>
         </div>`;
 }
 
 // 段階のボタンの補足：払い方か、建てられない理由
-function stageText(stage, pay) {
-    return pay ? payLabel(pay) : '資源が足りない';
+function stageText(stage, pay, reason) {
+    return pay ? payLabel(pay) : WONDER_NO[reason] ?? '建てられない';
 }
 
 // ---------- ダイアログ ----------
@@ -489,6 +509,10 @@ function openDialog(id) {
 }
 
 function setupDialogs() {
+    // 公開の窓に触ったら（読んでいる・スクロールした）、自動では閉じない
+    ['pointerdown', 'wheel', 'keydown', 'scroll'].forEach(type => {
+        $('reveal-dialog').addEventListener(type, () => clearTimeout(revealTimer), { capture: true, passive: true });
+    });
     document.querySelectorAll('dialog').forEach(dialog => {
         dialog.addEventListener('click', e => {
             if (dialog.id === 'discard-dialog') return;
@@ -506,8 +530,18 @@ function setupDialogs() {
     $('help-content').innerHTML = helpMarkup();
 }
 
+// 公開を窓に出して、少ししたら閉じる。開いている間に次の公開が届いたら、足して出す
+function showReveal(fresh) {
+    const keep = $('reveal-dialog').open || !fresh.some(e => e.type === 'reveal');
+    lastReveal = [...(keep ? lastReveal : []), ...fresh];
+    openReveal(lastReveal);
+    clearTimeout(revealTimer);
+    const hasMilitary = lastReveal.some(e => e.type === 'military');
+    revealTimer = setTimeout(() => $('reveal-dialog').close(), hasMilitary ? REVEAL_AUTO_CLOSE_MS + 3000 : REVEAL_AUTO_CLOSE_MS);
+}
+
 // 公開：各人が何をしたか（自分を先に、そのあと席の順）
-function showReveal(events) {
+function openReveal(events) {
     const order = view.players.map((_, i) => (view.seat + i) % view.players.length);
     const sections = events.map(e => {
         if (e.type === 'reveal') {
@@ -536,9 +570,6 @@ function showReveal(events) {
     $('reveal-title').textContent = events.some(e => e.type === 'military') ? '公開と軍事' : '公開';
     $('reveal-body').innerHTML = sections;
     openDialog('reveal-dialog');
-    clearTimeout(revealTimer);
-    const hasMilitary = events.some(e => e.type === 'military');
-    revealTimer = setTimeout(() => $('reveal-dialog').close(), hasMilitary ? REVEAL_AUTO_CLOSE_MS + 3000 : REVEAL_AUTO_CLOSE_MS);
 }
 
 function cityHtml(seat) {
@@ -587,7 +618,10 @@ function showResult() {
     $('result-head').innerHTML = `<th></th>${cats.map(([, l]) => `<th>${l}</th>`).join('')}`;
     $('result-body').innerHTML = view.ranking.map(r => {
         const s = view.scores[r.seat];
-        return `<tr class="${r.seat === view.seat ? 'me' : ''}"><th>${r.rank}. ${escapeHtml(nameOf(r.seat))}</th>${cats.map(([k]) => `<td class="${k === 'total' ? 'total' : ''}">${s[k]}</td>`).join('')}</tr>`;
+        // 同点の人がいれば、順位を分けるコインの枚数を添える
+        const tied = view.ranking.some(other => other.seat !== r.seat && other.total === r.total);
+        const coins = tied ? `<small class="tie-coins">コイン${r.coins}</small>` : '';
+        return `<tr class="${r.seat === view.seat ? 'me' : ''}"><th>${r.rank}. ${escapeHtml(nameOf(r.seat))}${coins}</th>${cats.map(([k]) => `<td class="${k === 'total' ? 'total' : ''}">${s[k]}</td>`).join('')}</tr>`;
     }).join('');
     openDialog('result-dialog');
 }
@@ -643,6 +677,10 @@ function setup() {
         if (!act) return;
         if (act.dataset.act === 'result') showResult();
         else if (act.dataset.act === 'discard-pile') openDiscard();
+        else if (act.dataset.act === 'last-reveal') {
+            clearTimeout(revealTimer);
+            openReveal(lastReveal);
+        }
         else play(act.dataset.act);
     });
     $('discard-body').addEventListener('click', e => {
