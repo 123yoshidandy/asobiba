@@ -143,6 +143,7 @@ export default class UI {
         this.resultClosed = false;
         this.controller?.stop();
         clearTimeout(this.resumeTimer);
+        this.holding = false; // 挑戦の結果を見せている途中で戻っても、次の対局の CPU を止めたままにしない
         this.resultTimer?.();
         this.resultTimer = null;
         this.controller = null;
