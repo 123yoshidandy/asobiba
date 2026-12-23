@@ -1,6 +1,6 @@
 /**
  * クロドコの画面
- * マスを押すたびに、黒（塗りつぶし）→印（白で確定の目印。小さな円）→空き の順に切り替わる。数字のマスは白で、押しても動かない
+ * マスを押すたびに、黒（塗りつぶし）→印（白で確定の目印。小さな円）→空き の順に切り替わる。数字のマスは白で、押しても動かない（指を離したときに入る。別のマスで離せば取りやめ）
  * 色だけで区別しない：黒は塗りつぶし、印は円、まちがいは赤い破線の枠と「！」、ヒントは太い枠
  * いまの黒だけで見たとき、見える数が数字と合っている数字のマスは、数字の下に線を引く
  */
@@ -12,6 +12,9 @@ import * as Motion from '../../motion/motion.js';
 const CSS = `
 .kuro { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; width: 100%; height: 100%; }
 .kuro svg { display: block; touch-action: none; cursor: pointer; }
+.kuro .ghost { pointer-events: none; }
+.kuro .ghost-base { fill: var(--cell-bg); opacity: .75; }
+.kuro .ghost-mark { opacity: .5; }
 .kuro .cell { fill: var(--cell-bg); stroke: var(--ink); stroke-width: 1.6; }
 .kuro .cell.black { fill: var(--ink); }
 .kuro .cell.selected { stroke: var(--accent); stroke-width: 3.4; }
@@ -104,19 +107,63 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     };
 
     const next = (cell) => (state.marks[cell] + 1) % 3;
+    const locked = (cell) => readOnly || decoration.solved || cell < 0 || grid[cell] > 0;
     const set = (cell, value) => {
-        if (readOnly || decoration.solved || cell < 0 || grid[cell] > 0) return;
+        if (locked(cell)) return;
         onInput({ type: 'mark', cell, value });
     };
 
+    // 離したときに確定する。押している間は、入る形を薄く見せる（別のマスで離す・取り消し・2本目の指では入れない）
+    let press = null; // { pointer, cell, target, over }
+    const ghost = svg('g', { class: 'ghost' });
+    board.append(ghost);
+    const ghostShape = (value, x, y) => {
+        if (value === 1) return [svg('rect', { x: x + 0.1, y: y + 0.1, width: 0.8, height: 0.8, style: 'fill: var(--ink)' })];
+        return value === 2 ? [svg('circle', { cx: x + 0.5, cy: y + 0.5, r: 0.36, style: 'fill: none; stroke: var(--accent-strong); stroke-width: 0.07' })] : [];
+    };
+    const showGhost = () => {
+        if (!press?.over || locked(press.cell)) return ghost.replaceChildren();
+        const [x, y] = [Number(press.target.getAttribute('x')), Number(press.target.getAttribute('y'))];
+        const base = svg('rect', { class: 'ghost-base', x: x + 0.08, y: y + 0.08, width: 0.84, height: 0.84 });
+        const shape = svg('g', { class: 'ghost-mark' });
+        shape.append(...ghostShape(next(press.cell), x, y));
+        ghost.replaceChildren(base, shape);
+    };
+    const inside = (event) => {
+        const r = press.target.getBoundingClientRect();
+        return event.clientX >= r.left && event.clientX <= r.right && event.clientY >= r.top && event.clientY <= r.bottom;
+    };
     board.addEventListener('pointerdown', (event) => {
-        if (readOnly || event.button > 0) return;
+        if (readOnly || decoration.solved || event.button > 0 || press) return;
         const target = event.target;
         if (target.dataset?.cell === undefined) return;
         event.preventDefault();
-        selected = Number(target.dataset.cell);
-        set(selected, next(selected));
+        board.setPointerCapture?.(event.pointerId);
+        press = { pointer: event.pointerId, cell: Number(target.dataset.cell), target, over: true };
+        showGhost();
+    });
+    board.addEventListener('pointermove', (event) => {
+        if (!press || event.pointerId !== press.pointer) return;
+        const over = inside(event);
+        if (over === press.over) return;
+        press.over = over;
+        showGhost();
+    });
+    board.addEventListener('pointerup', (event) => {
+        if (!press || event.pointerId !== press.pointer) return;
+        const { cell } = press;
+        const over = inside(event);
+        press = null;
+        showGhost();
+        if (!over) return;
+        selected = cell;
+        set(cell, next(cell));
         paint();
+    });
+    board.addEventListener('pointercancel', (event) => {
+        if (!press || event.pointerId !== press.pointer) return;
+        press = null;
+        showGhost();
     });
 
     paint();
