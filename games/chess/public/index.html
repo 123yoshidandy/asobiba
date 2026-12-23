@@ -54,6 +54,22 @@
                     <button type="button" role="radio" data-value="chess960">チェス960</button>
                 </div>
                 <p id="variant-desc" class="variant-desc" aria-live="polite"></p>
+                <div class="steppers">
+                    <div class="stepper" id="handicap">
+                        <span class="label">駒落ち</span>
+                        <button type="button" data-step="-1" aria-label="駒落ちを軽くする">−</button>
+                        <span class="value" aria-live="polite">平手</span>
+                        <button type="button" data-step="1" aria-label="駒落ちを重くする">＋</button>
+                    </div>
+                    <div id="giver" class="segmented" role="radiogroup" aria-label="駒を落とす側" hidden>
+                        <button type="button" role="radio" data-value="cpu">CPU が落とす</button>
+                        <button type="button" role="radio" data-value="you">自分が落とす</button>
+                    </div>
+                    <div id="two-giver" class="segmented" role="radiogroup" aria-label="駒を落とす側" hidden>
+                        <button type="button" role="radio" data-value="w">白が落とす</button>
+                        <button type="button" role="radio" data-value="b">黒が落とす</button>
+                    </div>
+                </div>
                 <div class="clock-setting">
                     <span class="clock-caption">持ち時間</span>
                     <div id="clock" class="segmented clocks" role="radiogroup" aria-label="持ち時間"></div>

@@ -5,6 +5,7 @@
  * 部屋には参加者・操作の記録だけを保存し、操作を受けるたびに記録からゲームを再現する
  * チェスに隠す情報も乱数もない。席0が白（先手）。待った（1手戻す）は、ローカルの対戦だけにする
  * 引き分けの提案と投了は操作として受ける（投了は手番でなくてもできる）
+ * 駒落ち（ロビーの設定 handicap と giver）：giver がホストなら白（席0）、相手なら黒（席1）の駒を外す
  *
  * 持ち時間（ロビーの設定 clock）：時刻はサーバーが決める
  * - 手番が始まった時刻（turnStartedAt。サーバーの時刻）を記録と一緒に保存し、操作が届いた時刻との差を、その手にかかった時間にする
@@ -14,22 +15,27 @@
  */
 
 import Game, { PLAYERS, COMMAND_FIELDS, CLOCK_PRESETS, VARIANTS, clockOption } from '../../public/js/game.js';
-import { CHESS960_COUNT } from '../../public/js/rules.js';
+import { CHESS960_COUNT, HANDICAPS } from '../../public/js/rules.js';
 import { createGameView } from '../../public/js/game-view.js';
 import { runCpuStep, isCpuTurn } from '../../public/js/cpu-player.js';
 import { cpuTakesOver } from 'netplay-kit/server/cpu-takes-over.js';
+
+const GIVERS = ['host', 'guest'];   // 駒を落とす側
+const isHandicap = (value) => value === 'none' || Object.hasOwn(HANDICAPS, value);
 
 export default {
     minPlayers: PLAYERS,
     maxPlayers: PLAYERS,
     allowCpu: true,
 
-    // ロビーで決める持ち時間（CLOCK_PRESETS の名前。既定はなし）と遊び方（VARIANTS の名前。既定はふつう）
+    // ロビーで決める持ち時間（CLOCK_PRESETS の名前。既定はなし）と遊び方（VARIANTS の名前。既定はふつう）、駒落ち（HANDICAPS の名前。既定は平手）・駒を落とす側
     settings: {
-        defaults: () => ({ clock: 'none', variant: 'standard' }),
+        defaults: () => ({ clock: 'none', variant: 'standard', handicap: 'none', giver: 'host' }),
         validate: (patch, current) => ({
             clock: Object.hasOwn(CLOCK_PRESETS, patch?.clock) ? patch.clock : current?.clock ?? 'none',
-            variant: Object.hasOwn(VARIANTS, patch?.variant) ? patch.variant : current?.variant ?? 'standard'
+            variant: Object.hasOwn(VARIANTS, patch?.variant) ? patch.variant : current?.variant ?? 'standard',
+            handicap: isHandicap(patch?.handicap) ? patch.handicap : current?.handicap ?? 'none',
+            giver: GIVERS.includes(patch?.giver) ? patch.giver : current?.giver ?? 'host'
         })
     },
 
@@ -39,7 +45,10 @@ export default {
         const variant = settings?.variant === 'chess960'
             ? { variant: 'chess960', startPos: Math.floor((random ?? Math.random)() * CHESS960_COUNT) % CHESS960_COUNT }
             : {};
-        const game = new Game(players.map(p => ({ ...p, cpuLevel: p.isCPU ? 'normal' : null })), { ...(clock ? { clock } : {}), ...variant });
+        const handicap = settings?.handicap && settings.handicap !== 'none'
+            ? { handicap: settings.handicap, handicapSeat: settings.giver === 'guest' ? 1 : 0 }
+            : {};
+        const game = new Game(players.map(p => ({ ...p, cpuLevel: p.isCPU ? 'normal' : null })), { ...(clock ? { clock } : {}), ...variant, ...handicap });
         game.turnStartedAt = now ?? 0;
         return game;
     },

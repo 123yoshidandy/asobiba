@@ -53,6 +53,30 @@ export const chess960Fen = (n) => {
     return `${rank.toLowerCase()}/pppppppp/8/8/8/8/PPPPPPPP/${rank} w KQkq - 0 1`;
 };
 
+// ---- 駒落ち ----
+
+// 落とす側の1段目から外す駒（いちばん a 列に近いもの。ふつうの並びでは b のナイト、a のルーク、d のクイーン）。並びは手合の軽い順
+export const HANDICAPS = {
+    knight: { label: 'ナイト落ち', piece: 'N' },
+    rook: { label: 'ルーク落ち', piece: 'R' },
+    queen: { label: 'クイーン落ち', piece: 'Q' }
+};
+
+// 最初の局面の FEN から、color（0：白、1：黒）の駒を1つ外す。ルークを外したら、その側にはキャスリングできない
+export function handicapFen(fen, id, color) {
+    const [placement, side, castling, ...rest] = fen.split(' ');
+    const rows = placement.split('/');
+    const r = color === 0 ? 7 : 0;
+    const squares = [...rows[r].replace(/\d/g, n => '1'.repeat(Number(n)))];
+    const file = squares.findIndex(ch => ch.toUpperCase() === HANDICAPS[id].piece);
+    squares[file] = '1';
+    rows[r] = squares.join('').replace(/1+/g, run => String(run.length));
+    // a 列側のルークの権利は Q（X-FEN）か、列の文字（Shredder-FEN）
+    const lost = id === 'rook' ? ['Q', 'ABCDEFGH'[file]].map(ch => (color === 0 ? ch : ch.toLowerCase())) : [];
+    const rights = [...castling].filter(ch => !lost.includes(ch)).join('') || '-';
+    return [rows.join('/'), side, rights, ...rest].join(' ');
+}
+
 export const pieceOf = (color, type) => (color << 3) | type;
 export const colorOf = (p) => p >> 3;
 export const typeOf = (p) => p & 7;

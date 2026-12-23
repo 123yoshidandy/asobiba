@@ -32,6 +32,9 @@ export function createGameView(game, seat, { since = 0 } = {}) {
         // 遊び方（ふつう・チェス960）と、チェス960 の並びの番号
         variant: game.variant,
         startPos: game.options.startPos ?? null,
+        // 駒落ちの手合と、駒を落とした席（平手は null）
+        handicap: game.handicap,
+        handicapSeat: game.handicapSeat,
         // 指した手（UCI）。CPU が同じ局面の繰り返しを読むのに使う
         uci: game.history.map(h => h.uci),
         sans: game.history.map(h => h.san),
