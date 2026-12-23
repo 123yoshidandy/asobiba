@@ -421,6 +421,56 @@ describe('NetplayLobby の入口：待っている部屋がなければ、すぐ
     });
 });
 
+describe('NetplayLobby：返事を待つ間に「やめる」（#255 N-1）', () => {
+    let dom;
+    afterEach(() => { dom?.restore(); dom = null; });
+
+    // 返事を自分で決められる、にせの接続を持つロビー
+    const stubbed = () => {
+        dom = installFakeDom({ storage: { 'netplay.name': 'あお' } });
+        const lobby = new NetplayLobby({ title: 'はやとき', game: 'race', serverUrl: 'ws://localhost:1', storageKey: 'test.lobby.cancel' });
+        const net = lobby.connect().net;
+        const calls = [];
+        const pending = () => new Promise((resolve, reject) => calls.push({ resolve, reject }));
+        net.listRooms = pending;
+        net.enterRoom = pending;
+        net.createRoom = pending;
+        net.createAndEnter = pending;
+        return { lobby, calls };
+    };
+    const failed = () => Object.assign(new Error('timeout'), { code: 'timeout' });
+    const tick = () => new Promise(resolve => setTimeout(resolve, 0));
+
+    it('参加・作成の時間切れが、やめたあとに届いても、入口を開き直さない', async () => {
+        for (const start of [lobby => lobby.join('1234'), lobby => lobby.create()]) {
+            const { lobby, calls } = stubbed();
+            lobby.mount();
+            lobby.ref('name').value = 'あお';
+            start(lobby);
+            lobby.leave();
+            calls[0].reject(failed());
+            await tick();
+            expect(lobby.mode).toBe('closed');
+            expect(lobby.root.hidden).toBe(true);
+            expect(lobby.controller).toBeNull();
+            dom.restore();
+        }
+    });
+
+    it('閉じてすぐ開き直したあと、前の一覧の失敗は、新しい一覧を上書きしない', async () => {
+        const { lobby, calls } = stubbed();
+        lobby.open();
+        lobby.closeMenu();
+        const net = lobby.connect().net;
+        net.listRooms = async () => [{ roomCode: '1111', hostName: 'みどり', players: 1, maxPlayers: 4 }];
+        lobby.open();
+        await tick();
+        calls[0].reject(failed());
+        await tick();
+        expect(visibleText(lobby.ref('rooms'))).toContain('みどり の部屋');
+    });
+});
+
 describe('NetplayLobby のゲームの変更（setGame）', () => {
     // 2〜4人、CPU可、観戦可。設定は level
     const gameA = {

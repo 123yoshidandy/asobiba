@@ -421,11 +421,12 @@ export class NetplayLobby {
         if (session && (!invited || invited === session.roomCode)) {
             this.showWait('前回の部屋に戻っています…');
             this.pending = 'resume';
+            const controller = this.controller;
             try {
-                await this.controller.net.resume();
-                return true;
+                await controller.net.resume();
+                return this.controller === controller;
             } catch {
-                this.close();
+                if (this.controller === controller) this.close(); // やめたあとに失敗が届いても、何もしない
                 return false;
             }
         }
@@ -508,18 +509,22 @@ export class NetplayLobby {
         const controller = new OnlineGameController({
             serverUrl: this.serverUrl, storageKey: this.storageKey, game: this.game, cpuStepDelayMs: this.cpuStepDelayMs, hydrate: this.hydrate
         });
-        controller.net.on('lobby', (lobby) => this.onLobby(lobby));
-        controller.net.on('gameChanged', ({ game }) => this.moveToGame(game));
+        // 閉じたあとの古い接続（退出の手続きを裏で続けているもの）の知らせは、使わない
+        const current = () => this.controller === controller;
+        controller.net.on('lobby', (lobby) => { if (current()) this.onLobby(lobby); });
+        controller.net.on('gameChanged', ({ game }) => { if (current()) this.moveToGame(game); });
         // 切断している間に席が CPU に替わった：理由は error で出したので、ここでは出る（盤面を止めたまま残さない）
-        controller.net.on('seatTaken', () => { this.close(); this.callbacks.onExit(); });
+        controller.net.on('seatTaken', () => { if (current()) { this.close(); this.callbacks.onExit(); } });
         controller.net.on('connection', (connected) => {
+            if (!current()) return;
             this.showOffline(!connected && this.active);
             this.updateTakeover();
         });
-        controller.on('update', () => this.onState());
-        controller.on('pending', () => { if (this.mode === 'playing') this.callbacks.onPending(controller); });
+        controller.on('update', () => { if (current()) this.onState(); });
+        controller.on('pending', () => { if (current() && this.mode === 'playing') this.callbacks.onPending(controller); });
         // サーバーの error（enterRoom の失敗は reject でも届くので、そちらで知らせる）
         controller.on('error', (error) => {
+            if (!current()) return;
             const message = error?.message ?? 'うまくいきませんでした';
             this.takeoverBusy = null;  // CPU に替える操作が断られたら、まだ替えられるなら通知を出し直す
             this.updateTakeover();
@@ -629,9 +634,11 @@ export class NetplayLobby {
         if (!name) return;
         this.showLobbyPending('部屋を作っています…', name);
         this.pending = 'create';
+        const controller = this.connect();
         try {
-            await this.net.createRoom(name);
+            await controller.net.createRoom(name);
         } catch (error) {
+            if (this.controller !== controller) return; // やめた（閉じた）あとに届いた失敗
             this.show('menu');
             this.showMessage(errorText(error));
         }
@@ -648,11 +655,13 @@ export class NetplayLobby {
         const invited = roomCode === this.invitedCode;
         this.showLobbyPending('部屋に入っています…', name);
         this.pending = 'join';
+        const controller = this.connect();
         try {
-            await this.net.enterRoom(roomCode, name);
+            await controller.net.enterRoom(roomCode, name);
         } catch (error) {
+            if (this.controller !== controller) return; // やめた（閉じた）あとに届いた失敗・時間切れ
             this.pending = null;
-            if (error.fromServer) this.net.setRoomUrl(null);
+            if (error.fromServer) controller.net.setRoomUrl(null);
             // 通信の失敗なら、招待の画面のまま（もう一度試せる）。断られたら、一覧を取り直した入口に戻す
             this.open(invited && !error.fromServer ? { roomCode, invited: true } : {});
             this.showMessage(errorText(error));
@@ -663,9 +672,11 @@ export class NetplayLobby {
     async findRooms({ autoCreate = false } = {}) {
         const list = this.ref('rooms');
         list.replaceChildren(this.item('探しています…'));
-        const stale = () => this.mode !== 'menu';  // 返事を待つ間に、部屋を作った・入った・閉じた
+        const controller = this.connect();
+        // 返事を待つ間に、部屋を作った・入った・閉じた（閉じて開き直したときは、前の接続の返事）
+        const stale = () => this.controller !== controller || this.mode !== 'menu';
         try {
-            const rooms = await this.net.listRooms();
+            const rooms = await controller.net.listRooms();
             if (stale()) return;
             if (!rooms.length) {
                 list.replaceChildren(this.item('待っている部屋はありません'));
