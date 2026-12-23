@@ -465,11 +465,13 @@ export default class UI {
     }
 
     renderStatus(view) {
+        const watching = ROLE_NAME[view.you] === undefined; // 観戦者には席がない
         let text;
         if (view.phase === 'end') text = '終わり';
+        else if (watching) text = `${ROLE_NAME[view.answering[0]]}の番`;
         else text = `${view.answering.includes(view.you) ? 'あなたの番' : '相手の番'}`;
         const rounds = Array.from({ length: ROUNDS }, (_, i) => `<i class="${i + 1 < view.round ? 'done' : i + 1 === view.round ? 'now' : ''}"></i>`).join('');
-        $('#status').innerHTML = `<span class="who">${ROLE_NAME[view.you]}・${text}</span><span class="rounds" aria-label="ラウンド ${view.round}/${ROUNDS}">${rounds}</span>`;
+        $('#status').innerHTML = `<span class="who">${watching ? '観戦中' : ROLE_NAME[view.you]}・${text}</span><span class="rounds" aria-label="ラウンド ${view.round}/${ROUNDS}">${rounds}</span>`;
     }
 
     renderInfo(view) {
@@ -610,7 +612,7 @@ export default class UI {
         if (!view) return;
         const mine = this.myTurn();
         if (view.phase === 'end') {
-            if (!this.endSounded) music.play(view.winner === view.you ? 'win' : 'lose');
+            if (!this.endSounded) music.play(ROLE_NAME[view.you] === undefined || view.winner === view.you ? 'win' : 'lose');
             this.endSounded = true;
         } else if (!this.sending) {
             music.play(mine && !this.wasMine ? 'turn' : 'notify');
@@ -636,7 +638,7 @@ export default class UI {
         const v = this.view;
         if (!v || v.phase !== 'end') return;
         this.resultShown = true;
-        $('#result-title').textContent = v.winner === v.you ? 'あなたの勝ち' : 'あなたの負け';
+        $('#result-title').textContent = ROLE_NAME[v.you] === undefined ? '対戦の結果' : v.winner === v.you ? 'あなたの勝ち' : 'あなたの負け';
         const reason = { caught: 'ジャックの正体を突き止めました', hourglasses: '砂時計が6つそろいました', time: '8ラウンドを逃げ切りました', both: v.winner === DETECTIVE ? '砂時計はそろったが、正体を絞ったあと、ジャックが見えました' : '正体は絞られたが、見えないまま逃げ切りました' }[v.endReason];
         $('#result-reason').textContent = `${ROLE_NAME[v.winner]}の勝ち：${reason}`;
         const cards = (v.jackCards ?? []).map(k => `${portraitSvg(k)}`).join('');
