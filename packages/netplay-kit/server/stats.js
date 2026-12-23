@@ -222,7 +222,11 @@ export function groupByUser(record) {
 export function statsFromItem(item, fallbackName = '') {
     const games = {};
     const blank = () => ({ plays: 0, wins: 0, losses: 0, draws: 0 });
-    const gameOf = (name) => (games[name] ??= { online: blank(), offline: blank(), legacy: { ...blank(), online: 0 }, vs: [], lastPlayedAt: null });
+    // 名前は自分の項目があるかで見る（constructor のような、{} がもとから持つ名前の記録があっても読めるように）
+    const gameOf = (name) => {
+        if (!Object.hasOwn(games, name)) games[name] = { online: blank(), offline: blank(), legacy: { ...blank(), online: 0 }, vs: [], lastPlayedAt: null };
+        return games[name];
+    };
     const opponents = new Map();
     for (const [attribute, value] of Object.entries(item ?? {})) {
         const parts = attribute.split(SEP);

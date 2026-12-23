@@ -70,7 +70,7 @@ export const fetchPlays = (fetchImpl, base, params) => getJson(fetchImpl, histor
 // 期間のゲームごとの回数を、多い順（同じなら名前の順）の [{ game, name, count }] に
 export function gameCounts(games = {}, names = {}) {
     return Object.entries(games)
-        .map(([game, count]) => ({ game, name: names[game] ?? game, count }))
+        .map(([game, count]) => ({ game, name: Object.hasOwn(names, game) ? names[game] : game, count }))
         .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'ja'));
 }
 
@@ -138,7 +138,7 @@ export function opponentsText(play) {
 }
 
 const playHtml = (play, names, icons) => {
-    const game = names[play.game] ?? play.game;
+    const game = Object.hasOwn(names, play.game) ? names[play.game] : play.game;
     const opponents = opponentsText(play);
     // 補った記録は、時刻の代わりに印を出す（日時は正確でない）
     const when = play.backfilled

@@ -149,7 +149,7 @@ export function summarize(items, by, mode = null) {
         const bucket = periods.get(period) ?? { period, total: 0, backfilled: 0, games: {} };
         bucket.total += 1;
         if (item.backfilled) bucket.backfilled += 1;
-        bucket.games[item.game] = (bucket.games[item.game] ?? 0) + 1;
+        bucket.games[item.game] = (Object.hasOwn(bucket.games, item.game) ? bucket.games[item.game] : 0) + 1;
         periods.set(period, bucket);
     }
     return [...periods.values()].sort((a, b) => (a.period < b.period ? 1 : a.period > b.period ? -1 : 0));

@@ -600,3 +600,36 @@ describe('DynamoStatsStore.renameUser', () => {
         expect(await new DynamoStatsStore('stats', emptied, { historyTableName: 'history' }).renameUser('あお', 'みどり')).toMatchObject({ done: true });
     });
 });
+
+describe('実在しないゲームの名前（#251）', () => {
+    const call = (handler, method, rawPath, body, query) => handler({
+        rawPath, queryStringParameters: query, body: body && JSON.stringify(body), requestContext: { http: { method, sourceIp: '1.1.1.1' } }
+    });
+    const result = (game, id) => ({ id, name: 'あお', game, outcome: 'win' });
+
+    it('どんな名前の記録が保存されていても、記録と履歴の回数が読める', async () => {
+        const handler = createStatsHandler({ store: new MemoryStatsStore() });
+        await call(handler, 'POST', '/results', result('constructor', 'abcdef1'));
+        await call(handler, 'POST', '/results', result('azul', 'abcdef2'));
+        const stats = await call(handler, 'GET', '/stats', null, { name: 'あお' });
+        expect(stats.statusCode).toBe(200);
+        expect(JSON.parse(stats.body).games.constructor).toMatchObject({ plays: 1, wins: 1 });
+        const summary = await call(handler, 'GET', '/history/summary', null, { name: 'あお' });
+        expect(JSON.parse(summary.body).periods[0].games).toEqual({ constructor: 1, azul: 1 });
+    });
+
+    it('一覧（knownGames）を渡すと、そこにないゲームの結果は 400 で断る', async () => {
+        const handler = createStatsHandler({ store: new MemoryStatsStore(), knownGames: ['azul'] });
+        expect((await call(handler, 'POST', '/results', result('constructor', 'abcdef1'))).statusCode).toBe(400);
+        expect((await call(handler, 'POST', '/results', result('no-such-game', 'abcdef2'))).statusCode).toBe(400);
+        expect((await call(handler, 'POST', '/results', result('azul', 'abcdef3'))).statusCode).toBe(200);
+    });
+
+    it('お気に入りは、一覧にない名前を除く。保存済みの名前は残す', async () => {
+        const store = new MemoryStatsStore();
+        await store.setFavorites('あお', ['old-game']);
+        const handler = createStatsHandler({ store, knownGames: ['azul'] });
+        const response = await call(handler, 'PUT', '/favorites', { name: 'あお', games: ['azul', 'no-such-game', 'old-game'] });
+        expect(JSON.parse(response.body).games).toEqual(['azul', 'old-game']);
+    });
+});

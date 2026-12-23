@@ -26,7 +26,7 @@ export function cardBadgeText(stats) {
 export function sortedGames(record, names = {}) {
     return Object.entries(record?.games ?? {})
         .filter(([, stats]) => stats.plays > 0)
-        .map(([game, stats]) => ({ game, name: names[game] ?? game, ...stats }))
+        .map(([game, stats]) => ({ game, name: Object.hasOwn(names, game) ? names[game] : game, ...stats }))
         .sort((a, b) => b.plays - a.plays || a.name.localeCompare(b.name, 'ja'));
 }
 
