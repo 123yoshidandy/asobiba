@@ -25,7 +25,7 @@ import {
     symbolsSvg, icon, tileShape, treasureShape, leaderShape, catastropheShape, monumentShape,
     tileSvg, leaderSvg, dynastySvg, treasureSvg, monumentSvg, SEAT_COLORS
 } from './art.js';
-import { pickSquare, chosenSquare } from './choices.js';
+import { pickSquare, chosenSquare, tapCell } from './choices.js';
 import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
 import { cpuLevelSetting } from './cpu-levels.js';
 
@@ -341,27 +341,30 @@ export default class UI {
             return;
         }
         if (!legal.size) return;
-        let pick = legal.has(cell) ? cell : null;
-        if (pick === null) {
-            // いちばん近い置けるマスに吸い付ける
-            let best = Infinity;
-            legal.forEach(c => {
-                const d = Math.hypot((colOf(c) + 0.5) - p.x / U, (rowOf(c) + 0.5) - p.y / U);
-                if (d < best) {
-                    best = d;
-                    pick = c;
-                }
-            });
-            if (best > SNAP) pick = null;
-        }
-        if (pick === null) return;
-        if (pick === this.target) {
+        const { pick, confirm } = tapCell({ legal, cell, point: { x: p.x / U, y: p.y / U }, target: this.target, snap: SNAP });
+        if (confirm) {
             this.confirm();
             return;
         }
+        // 置けないマスを押したら理由を出す（近くに吸い付けたときも、下書きはそのまま決定を待つ）
+        if (!legal.has(cell)) {
+            const reason = this.refusal(cell);
+            if (reason) this.toast(reason);
+        }
+        if (pick === null) return;
         this.target = pick;
         music.play('select');
         this.render();
+    }
+
+    // 選んでいるものを、そのマスに置けない理由
+    refusal(cell) {
+        const s = this.sel;
+        const me = this.view.you;
+        if (s?.kind === 'tile') return this.sim.tileError(me, s.color, cell);
+        if (s?.kind === 'leader') return this.sim.leaderError(me, s.color, cell);
+        if (s?.kind === 'cat') return this.sim.catastropheError(me, cell);
+        return null;
     }
 
     toBoard(event) {
