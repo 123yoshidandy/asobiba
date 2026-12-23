@@ -255,15 +255,16 @@ export default class UI {
         this.els.resume.hidden = !this.freeSave();
         const difficulty = normalizeDifficulty(this.difficulty);
         this.els.difficulty.querySelectorAll('button').forEach(button => button.setAttribute('aria-checked', String(button.dataset.value === difficulty)));
-        const line = (row) => {
+        const line = (row, legacy) => {
             const parts = [`${row.won}勝（${row.played}回）`];
-            if (row.bestMoves) parts.push(`最少 ${row.bestMoves}手`);
+            if (legacy && row.bestMoves) parts.push(`最少 ${row.bestMoves}手`);
+            if (row.noPlace) parts.push(`置かずに上がり ${row.noPlace}回`);
             if (row.bestMs) parts.push(`最短 ${formatTime(row.bestMs)}`);
             return parts.join('・');
         };
         const { free } = this.stats;
         const lines = [this.stats[difficulty].played ? line(this.stats[difficulty]) : 'この難しさの記録は、まだありません'];
-        if (free.played) lines.push(`難しさのない記録：${line(free)}`);
+        if (free.played) lines.push(`難しさのない記録：${line(free, true)}`);
         this.els.record.textContent = lines.join('\n');
     }
 
@@ -650,25 +651,26 @@ export default class UI {
         s.done = true;
         const moves = this.game.commands.length;
         const ms = Math.round(s.elapsed);
+        const placed = this.game.commands.filter(command => command.type === 'place').length;
         // 上がったあとのやり直しは、記録に入れない
-        const best = s.recorded ? {} : recordGame(this.stats, { won: true, moves, ms, hints: s.hints, difficulty: s.difficulty });
+        const best = s.recorded ? {} : recordGame(this.stats, { won: true, moves, ms, placed, hints: s.hints, difficulty: s.difficulty });
         save('save', null);
         if (!s.recorded) recordResult({ game: GAME, id: `${GAME}-${s.seed}`, outcome: 'win' });
         save('stats', this.stats);
         music.play('win');
         this.updateActions();
-        this.cancelResult = Motion.afterIdle(() => this.showResult({ moves, ms, hints: s.hints, best }), 600);
+        this.cancelResult = Motion.afterIdle(() => this.showResult({ placed, ms, hints: s.hints, best }), 600);
     }
 
-    showResult({ moves, ms, hints, best }) {
+    showResult({ placed, ms, hints, best }) {
         const { resultTitle, resultSub, resultList, resultBest, result } = this.els;
         resultTitle.textContent = '上がり！';
         resultSub.textContent = '52枚すべてを取りました';
-        const rows = [['手数', `${moves}手`], ['タイム', formatTime(ms)], ['ヒント', hints ? `${hints}回` : 'なし']];
+        const rows = [['置いた札', `${placed}枚（0枚なら最高）`], ['タイム', formatTime(ms)], ['ヒント', hints ? `${hints}回` : 'なし']];
         resultList.innerHTML = rows.map(([name, value]) => `<dt>${name}</dt><dd>${value}</dd>`).join('');
-        const updated = [best.bestMoves && '最少の手数', best.bestMs && '最短のタイム'].filter(Boolean);
-        resultBest.hidden = !updated.length;
-        resultBest.textContent = updated.length ? `${updated.join('と')}を更新しました` : '';
+        const news = [best.noPlace && '一度も置かずに上がりました', best.bestMs && '最短のタイムを更新しました'].filter(Boolean);
+        resultBest.hidden = !news.length;
+        resultBest.textContent = news.join('。');
         if (!result.open) result.showModal();
     }
 
