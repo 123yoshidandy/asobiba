@@ -275,3 +275,13 @@ dialog h2:focus-visible { outline: none; }
 
 /* 結果の見出し：勝った人の名前が長いときは、省略記号で縮める */
 #result-title { min-width: 0; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+
+/* 狭い縦画面では、上の帯のボタンを詰めて、番の表示を切らさない */
+@media (max-width: 440px) {
+    .bar { gap: 3px; }
+    .bar .icon-btn { width: 32px; }
+    .status { gap: 4px; padding-left: 2px; font-size: 13px; }
+    .status .round { padding: 1px 5px; font-size: 11px; }
+    .status .round small { display: none; }
+    .status .what { display: none; } /* 場面は、下の欄に出ている */
+}
