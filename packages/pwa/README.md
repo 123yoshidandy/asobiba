@@ -3,6 +3,11 @@
 web-games の PWA（ホーム画面に置いて、オフラインでも開ける）の共通の部品です。
 
 - `src/sw-core.js`：service worker の本体（ネットワークを先に使い、つながらないときだけキャッシュ。字体はキャッシュを先に使う）
+- オフラインと弱い電波（1.5.0・#256）：
+  - ページ（HTML）は、URL の `?` 以降を外してしまう（招待の `?room=` ごとに古い HTML が残り、新しい JS と混ざるのを防ぐ）。`./` と index.html は一緒に新しくする。前の版が `?` 付きで入れたページは、activate で消す
+  - 取り出すときは、まず URL が同じもの、なければ `?` 以降を無視して探す
+  - ページの返事が4秒かかり、しまったページがあれば、それを返す。その画面が読むファイルもしまったものを先に使い、遅れて届いたページは入れない（古い HTML と新しい JS を混ぜない）。画面の id（`resultingClientId`）がないブラウザでは、時間では切り替えない
+  - 保存は `event.waitUntil` で待つ
 - `src/pwa.js`・`src/pwa.mjs`：画面の側の手伝い（`registerServiceWorker()`・`preventZoom()`。読み込むとタッチの CSS も入る）。普通の `<script>` で読むと `window.Pwa`、ES モジュールからは `pwa.mjs`
 - 要望・不具合のダイアログ（1.1.0・#120）：`pwa.js` を読むと、`a.feedback-link` のクリックを拾い、ページを移らずに、ゲームの上のダイアログ（`<dialog>`＋iframe。`../feedback/?game=<名前>&embed=1`）で開く。`Pwa.openFeedback(url)` で JS からも開ける（mine-blocks）。修飾キー付き・中クリックは、ふだんどおり新しいタブ。送れたら（ページが postMessage する）自動で閉じる
 - タッチの CSS（1.3.0・#154・#155・#160）：`pwa.js` を読むと、`<head>` の先頭に `<style id="pwa-touch-style">` を自動で入れる（ゲームの側の呼び出しは要らない。`Pwa.touchStyle` で中身が見える）
