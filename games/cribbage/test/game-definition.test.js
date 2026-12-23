@@ -90,17 +90,25 @@ describe('オンライン対戦のゲームの定義', () => {
     });
 
     it('数え合わせのあとに席が CPU に替わっても、記録を再現できる（「次へ」はどちらの席の記録でも）', () => {
+        // 過去の出来事に添えた局面の、CPU の席かどうかと操作する人は、復元すると今の席で決まるので比べない
+        const shown = (game) => {
+            const view = definition.view(game, 0);
+            const past = (state) => state && { ...state, actors: null, players: state.players.map(p => ({ ...p, isCPU: null })) };
+            return { ...view, events: view.events.map(e => ({ ...e, state: past(e.state) })) };
+        };
         [0, 1].forEach(leaver => {
             const game = create();
             let shows = 0;
             while (shows < 2) {
                 const seat = game.waiting()[0];
                 const command = game.phase === 'show' ? (shows++, { type: 'next' }) : suggest(game, seat);
-                definition.actions.command(ctxFor(game, seat, { command }));
+                const ctx = ctxFor(game, seat, command);
+                definition.actions.command(ctx);
+                expect(ctx.rejected).toBe(null); // 断られると進まず、このくり返しが終わらない
             }
             definition.onPlayerGone(ctxFor(game, null, null), { seat: leaver, reason: 'left' });
             const restored = definition.restore(structuredClone(definition.persist(game)));
-            expect(definition.view(restored, 0)).toEqual(definition.view(game, 0));
+            expect(shown(restored)).toEqual(shown(game));
         });
     });
 
