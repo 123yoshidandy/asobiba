@@ -5,7 +5,7 @@
  * ヒントの光らせるもの（highlight）はマスの番号
  */
 
-import { injectStyle, svg, observeSize } from '../common/dom.js';
+import { injectStyle, svg, observeSize, cellsBetween } from '../common/dom.js';
 import { edgeBetween, edgeEnds, regionsOf, regionOk, horizontalCount } from './logic.js';
 import * as Motion from '../../motion/motion.js';
 
@@ -117,6 +117,8 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         const rect = board.getBoundingClientRect();
         return [(event.clientX - rect.left) / rect.width * vb[2] + vb[0], (event.clientY - rect.top) / rect.height * vb[3] + vb[1]];
     };
+    // 点を中心にした1マス四方を1つのマスとみなした座標（cellsBetween に渡す）
+    const aroundVertex = ([x, y]) => [Math.min(w + 1 - 1e-6, Math.max(0, x + 0.5)), Math.min(h + 1 - 1e-6, Math.max(0, y + 0.5))];
     const vertexAt = (x, y) => {
         const c = Math.min(w, Math.max(0, Math.round(x)));
         const r = Math.min(h, Math.max(0, Math.round(y)));
@@ -166,15 +168,27 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         event.preventDefault();
         board.setPointerCapture?.(event.pointerId);
         const { x: vx, y: vy } = vertexAt(x, y);
-        stroke = { x, y, vertices: [{ x: vx, y: vy }], edges: [], value: 1, dragging: false };
+        stroke = { x, y, vertices: [{ x: vx, y: vy }], edges: [], value: 1, dragging: false, at: [x, y], passed: [] };
     });
     board.addEventListener('pointermove', (event) => {
         if (!stroke) return;
-        const [x, y] = toBoard(event);
-        if (!stroke.dragging && Math.hypot(x - stroke.x, y - stroke.y) < 0.4) return;
-        stroke.dragging = true;
-        const vertex = vertexAt(x, y);
-        if (vertex.d < VERTEX_REACH && extend(vertex)) paint();
+        // 速くなぞっても角が抜けないように、まとめて届く途中の位置も使う。指が通った点の範囲（点を中心にした1マス四方）を順にためておき、
+        // 点の近くに来たら、ためた順につなぐ
+        const points = event.getCoalescedEvents?.() ?? [];
+        let changed = false;
+        for (const point of points.length ? points : [event]) {
+            const [x, y] = toBoard(point);
+            if (!stroke.dragging && Math.hypot(x - stroke.x, y - stroke.y) < 0.4) continue;
+            stroke.dragging = true;
+            for (const [c, r] of cellsBetween(...aroundVertex(stroke.at), ...aroundVertex([x, y]))) stroke.passed.push({ x: c, y: r });
+            stroke.at = [x, y];
+            if (vertexAt(x, y).d >= VERTEX_REACH) continue;
+            for (const vertex of stroke.passed) {
+                if (extend(vertex)) changed = true;
+            }
+            stroke.passed = [];
+        }
+        if (changed) paint();
     });
     const finish = (event) => {
         if (!stroke) return;
