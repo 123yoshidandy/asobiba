@@ -42,6 +42,7 @@ export default class UI {
         this.game = null;
         this.paused = false;
         this.resultShown = false;
+        this.outcome = null;            // 終わったゲームの結果（record が入れる）
         this.endedAt = 0;
         this.started = 0;
         this.inRace = false;            // オンラインの対戦中（beginOnline〜endOnline）
@@ -168,6 +169,7 @@ export default class UI {
         this.started = Date.now();
         this.paused = false;
         this.resultShown = false;
+        this.outcome = null;
         this.endedAt = 0;
         this.logLines = [];
         this.fx = [];
@@ -185,13 +187,21 @@ export default class UI {
         this.startLoop();
     }
 
-    finish() {
-        this.resultShown = true;
+    // 終わった時点で記録する（結果の窓を出す前に、ホームに戻ったり閉じたりしても残る）。オンラインは数えない
+    record() {
+        if (this.inRace || this.outcome) return;
         const game = this.game;
         const result = summary(game);
         const { best } = recordGame(this.stats, result);
         save('stats', this.stats);
         recordResult({ game: GAME, id: `${GAME}-${game.seed}-${result.mode}-${result.speed}-${this.started}`, outcome: null });
+        this.outcome = { result, best };
+    }
+
+    finish() {
+        this.record();
+        this.resultShown = true;
+        const { result, best } = this.outcome;
         this.releaseInputs();
 
         music.play(result.full ? 'win' : best ? 'win' : 'lose');
@@ -397,9 +407,11 @@ export default class UI {
                 this.flash = 1;
                 music.play('crash');
                 this.addLog(`${REASONS[event.reason]}（長さ ${this.game.snake.length}）`);
+                this.record();
                 break;
             case 'done':
                 this.addLog(REASONS.full);
+                this.record();
                 break;
             default:
         }
