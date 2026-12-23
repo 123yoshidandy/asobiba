@@ -197,4 +197,3 @@ games/azul/
     - 止まらない `setInterval`（トランプのソリティアなど17本の `updateInfo` と ricochet-robots）と、止めない `requestAnimationFrame`（billiards・panel-de-pon。終局・離脱で呼び直さない作り）：画面は1ページに1つで、ページごと消えるので漏れない
     - `confirm()`（pokemon-ierukana・wordle）：自前のダイアログへの置き換えは、動きに影響しないので急がない
     - sw のキャッシュ名が `<フォルダ名>-v1` でない10本（cant-stop=`cantstop-v1` など）と、保存キーの接頭辞がフォルダ名と違う14本（mine-blocks=`mineBlocks`、terraforming-mars=`tm` など）：名前を変えると利用者のキャッシュ・保存が消える。`check-games` が重なりを見ているので衝突はない
-    - manifest の `short_name` が重なる seven-wonders と seven-wonders-duel（どちらも「七不思議」）：`name` は違い、ホーム画面で見分けられる
