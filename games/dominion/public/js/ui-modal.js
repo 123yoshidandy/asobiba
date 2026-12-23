@@ -31,6 +31,7 @@ class UIModal {
 
     // ゲームの初期化画面を表示
     showGameSetup() {
+        this.dropPeek();
         // タイトル画面（左にタイトルと絵、右に設定）として全画面に表示する
         this.elements.modalTitle.textContent = '';
         const cardSets = this.uiController.settings.cardSets.split('+');
@@ -441,6 +442,7 @@ class UIModal {
 
     // 選択待ちの画面。必ず答える必要があるので×は出さない
     showPrompt(prompt, view) {
+        this.dropPeek();
         // 手番ではないプレイヤーが答える選択（民兵の攻撃など）は、誰が答えるのかを明示する
         // リアルタイムモードで、他のプレイヤーの番から来た選択は、誰の番からかを明示する
         const who = prompt.fromPlayerName ? `${prompt.fromPlayerName}の番：` : (prompt.playerId !== view.currentPlayerId ? `${prompt.playerName}：` : '');
@@ -455,7 +457,41 @@ class UIModal {
             this.showSelectPrompt(prompt);
         }
         
+        // 盤面を見てから答えられるように、畳めるようにする
+        this.elements.modalBody.insertAdjacentHTML('afterbegin', '<button type="button" class="link-button peek-btn">盤面を見る</button>');
+        this.elements.modalBody.querySelector('.peek-btn').addEventListener('click', () => this.peek());
+
         this.openModal({ closable: false, kind: 'prompt' });
+    }
+
+    // 選択の中身は、選んだ状態ごと脇に置く（盤面で説明などを開いても消えないように）
+    peek() {
+        this.peeked = { title: this.elements.modalTitle.textContent, nodes: [...this.elements.modalBody.childNodes] };
+        this.peeked.nodes.forEach(node => node.remove());
+        this.closeModal();
+        const back = document.createElement('button');
+        back.type = 'button';
+        back.id = 'peek-back';
+        back.className = 'primary';
+        back.textContent = '選択に戻る';
+        back.addEventListener('click', () => this.unpeek());
+        document.body.appendChild(back);
+    }
+
+    unpeek() {
+        const { peeked } = this;
+        if (!peeked) return;
+        this.dropPeek();
+        this.closeModal();
+        this.elements.modalTitle.textContent = peeked.title;
+        this.elements.modalBody.replaceChildren(...peeked.nodes);
+        this.openModal({ closable: false, kind: 'prompt' });
+    }
+
+    // 畳んだ選択を捨てる（新しい選択・タイトル・結果に移るとき）
+    dropPeek() {
+        this.peeked = null;
+        document.getElementById('peek-back')?.remove();
     }
     
     // 答えをゲームに渡す。受け付けられなかったときは同じ選択を出し直して、ゲームが止まらないようにする
@@ -582,6 +618,7 @@ class UIModal {
     // ゲーム結果表示
     // online なら、ロビーに戻って、部屋を作った人の「ゲーム開始」で同じ顔ぶれでもう一度遊べる
     showGameResults(result, { online = false, isHost = false } = {}) {
+        this.dropPeek();
         this.elements.modalTitle.textContent = 'ゲーム終了';
 
         let html = '<div class="game-results">';
