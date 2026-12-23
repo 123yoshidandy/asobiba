@@ -247,3 +247,19 @@ describe('DynamoStatsStore の履歴', () => {
         expect(pageOf(items, { from: 0, to: 10, limit: 2, cursor: null }).items.map((e) => e.at)).toEqual([3, 2]);
     });
 });
+
+describe('履歴のまとめの mode', () => {
+    it('summary の mode は online・offline だけ。省けば両方', () => {
+        expect(parseHistoryQuery({ name: 'あお', by: 'day', mode: 'online' }, { summary: true })).toMatchObject({ mode: 'online' });
+        expect(parseHistoryQuery({ name: 'あお' }, { summary: true }).mode).toBe(null);
+        expect(parseHistoryQuery({ name: 'あお', mode: 'cpu' }, { summary: true })).toBe('mode は online か offline です');
+    });
+
+    it('mode を渡すと、そのモードの分だけ数える（mode のない古い項目はオフライン扱い）', () => {
+        const at = Date.UTC(2026, 11, 7, 3, 0, 0);
+        const items = [{ at, game: 'azul', mode: 'online' }, { at, game: 'azul', mode: 'offline' }, { at, game: 'chess' }];
+        expect(summarize(items, 'month')[0].total).toBe(3);
+        expect(summarize(items, 'month', 'online')[0]).toMatchObject({ total: 1, games: { azul: 1 } });
+        expect(summarize(items, 'month', 'offline')[0].total).toBe(2);
+    });
+});

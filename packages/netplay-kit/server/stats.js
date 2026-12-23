@@ -253,46 +253,6 @@ export function statsFromItem(item, fallbackName = '') {
     return { name: item?.name ?? fallbackName, games };
 }
 
-// ===== オンラインの、みんなの順位（GET /stats/online。ログインに関係なく、誰でも読める） =====
-
-export const ONLINE_RANK_LIMIT = 30;      // 返す人数の既定
-export const ONLINE_RANK_MAX_LIMIT = 100; // 返す人数の上限
-
-// 利用者ごとの保存した項目（USER#）から、オンラインの数だけを取り出す。メールなどは持たない（名前と数だけ）
-//   [{ name, games: { <ゲーム>: { plays, wins, losses, draws } } }]（オンラインで遊んだ人だけ）
-export function onlineTotalsFromItems(items) {
-    const users = [];
-    for (const item of items) {
-        const name = normalizeName(item?.name);
-        if (!nameKey(name)) continue;
-        const games = {};
-        for (const [attribute, value] of Object.entries(item)) {
-            const parts = attribute.split(SEP);
-            const count = Number(value);
-            if (parts.length !== 3 || parts[0] !== 'on' || !LETTER_FIELD[parts[2]] || !isGameName(parts[1]) || !Number.isFinite(count)) continue;
-            (games[parts[1]] ??= { plays: 0, wins: 0, losses: 0, draws: 0 })[LETTER_FIELD[parts[2]]] = count;
-        }
-        if (Object.values(games).some((stats) => stats.plays > 0)) users.push({ name, games });
-    }
-    return users;
-}
-
-// 順位：勝ちの多い順（同じなら負けの少ない順、名前の順）。game を渡せばそのゲームだけ、なければ全ゲームの合計
-//   { game, total: オンラインで遊んだ人の数, users: [{ name, plays, wins, losses, draws }]（上位 limit 人） }
-export function rankOnline(totals, { game = null, limit = ONLINE_RANK_LIMIT } = {}) {
-    const rows = [];
-    for (const user of totals) {
-        const sum = { name: user.name, plays: 0, wins: 0, losses: 0, draws: 0 };
-        for (const [name, stats] of Object.entries(user.games)) {
-            if (game && name !== game) continue;
-            for (const field of Object.values(LETTER_FIELD)) sum[field] += stats[field];
-        }
-        if (sum.plays > 0) rows.push(sum);
-    }
-    rows.sort((a, b) => b.wins - a.wins || a.losses - b.losses || a.name.localeCompare(b.name, 'ja'));
-    return { game, total: rows.length, users: rows.slice(0, Math.max(1, Math.min(ONLINE_RANK_MAX_LIMIT, limit))) };
-}
-
 // ===== 名前の変更（POST /rename。1.27.0〜） =====
 
 export const RENAME_HISTORY_BATCH = 25;          // 履歴を付け替える1回の件数（DynamoDB の BatchWrite の上限）
@@ -375,11 +335,6 @@ export class MemoryStatsStore {
     async get(name) {
         const key = nameKey(name);
         return statsFromItem(key ? this.users.get(key) : null, normalizeName(name));
-    }
-
-    // みんなのオンラインの数（GET /stats/online）：{ users: onlineTotalsFromItems の形, partial }
-    async onlineTotals() {
-        return { users: onlineTotalsFromItems([...this.users.values()]), partial: false };
     }
 
     // 遊んだ履歴を新しい順に：{ name, items: [...], cursor }（引数は play-history.js の parseHistoryQuery の形）

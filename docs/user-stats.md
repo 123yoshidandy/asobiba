@@ -17,7 +17,7 @@
 - **ローカル対戦（CPU・ひとり）の結果は画面が送る**（`netplay/user-stats.js` の `recordResult`）。端末の待ち行列に入れてから送り、送れなければ残して、次の読み込み・通信の回復・次の結果のときに送り直す。id は同じ対戦なら同じ（シードから作る）なので、サーバーは二重に数えない
   - 1台で複数の人が交代で遊ぶ対戦は、誰の記録か分からないので送らない（人の席が1つのときだけ送る）
 - 入口のページ：ログインの欄、「記録」のダイアログ（タブは「オンライン」「オフライン」「履歴」。開くと「オンライン」）、カードに小さく「3回・2勝1敗」
-  - **オンライン**：みんなの順位（`GET /stats/online`）。ログインに関係なく同じ表で、ログインしていなくても見られる（読むだけ）。ゲームを選んで絞れる（既定は全ゲームの合計）。勝ちの多い順（勝ち・負けが同じなら同じ順位）で、名前・勝ち・負け・引分・回数。ログインしていれば自分の行を目立たせる（「あなた」の印）
+  - **オンライン**：自分の、オンライン対戦の成績（ゲームごとの回数・勝ち・負け・引分）。ログインしているときだけ
   - **オフライン**：自分の、CPU・ひとり用の成績（ゲームごとの回数・勝ち・負け・引分）。ログインしているときだけ。分ける前の記録が残っていれば「以前の記録」として小さく添える
   - **履歴**：「すべて／オンライン／オフライン」で絞れる（月・日の一覧はサーバーで絞り、1日の1回ずつは読んだ分から選ぶ）
 - **お気に入り**（入口のページ。カードの右上の ☆ で付け外しし、「★ お気に入り」で絞る。URL は `?fav=1`）
@@ -30,13 +30,13 @@
 | 場所 | 中身 |
 |---|---|
 | `packages/netplay-kit/server/stats.js` | 名前の揃え方・結果の取り出し（`resultOf`）・記録の組み立て・保存の形・メモリの保存先 |
-| `packages/netplay-kit/server/dynamo-stats-store.js` | DynamoDB の保存先。`USER#<名前>` に平らな数（`on|azul|p`・`off|azul|w` など）を ADD で足し、`RESULT#<id>`（90日で消える）の印と1つのトランザクションにする。印は `RESULT_TABLE_NAME` のテーブル（`ResultTable`）に置く（下の「記録の印のテーブル」） |
-| `packages/netplay-kit/server/stats-handler.js` | HTTP API：`GET /stats?name=`・`GET /stats/online`・`POST /results`（本文 `{ id, name, game, outcome }`）・`GET /favorites?name=`・`PUT /favorites`（本文 `{ name, games }`） |
+| `packages/netplay-kit/server/dynamo-stats-store.js` | DynamoDB の保存先。`USER#<名前>` に平らな数（`on|azul|p`・`off|azul|w` など）を ADD で足し、`RESULT#<id>`（90日で消える）の印と1つのトランザクションにする。印も同じテーブルに置く |
+| `packages/netplay-kit/server/stats-handler.js` | HTTP API：`GET /stats?name=`・`POST /results`（本文 `{ id, name, game, outcome }`）・`GET /favorites?name=`・`PUT /favorites`（本文 `{ name, games }`） |
 | `packages/netplay-kit/server/room-service.js` | `onMatchEnd`（任意）。まとめた入口（`createUnifiedHandler`）は `STATS_TABLE_NAME` があればつなぐ（1ゲームの `createHandler` は `keyPrefix` も要る。ゲーム側の変更は要らない） |
 | `packages/netplay-kit/server/dev-server.js` | `startMultiDevServer`（`npm run dev:online`）が、同じポートの HTTP で記録の API を受け持つ（メモリ） |
 | `packages/netplay-kit/client/user-stats.js` | 画面側：ログイン・待ち行列・送り直し・記録の読み込み。各ゲームの `public/js/netplay/` に同期する |
 | `server/src/stats-handler.js`・`server/template.yaml` | `StatsTable`（消さずに残す）・`StatsFunction`・HTTP API の `StatsApi`。対戦の `GameFunction` にも記録のテーブルの権限 |
-| `scripts/portal/stats.js`・`stats-view.js` | 入口のページのログインと、「記録」の「オンライン」（みんなの順位）・「オフライン」（自分の成績） |
+| `scripts/portal/stats.js`・`stats-view.js` | 入口のページのログインと、「記録」の「オンライン」「オフライン」（自分の成績） |
 | `scripts/portal/favorites.js` | 入口のページのお気に入り（端末とサーバーの持ち方。画面のつなぎは `page.js`） |
 | `packages/netplay-kit/server/play-history.js` | 遊んだ履歴の項目の作り方・問い合わせの確かめ・期間ごとのまとめ（`DynamoStatsStore`・`MemoryStatsStore` が使う） |
 | `server/template.yaml` の `HistoryTable` | 遊んだ履歴のテーブル（`pk`・`sk`。消さずに残す。TTL なし）。`GameFunction`・`StatsFunction` に `HISTORY_TABLE_NAME` と権限 |
@@ -67,26 +67,9 @@
 - **lastPlayedAt**（1.19.0〜）：最後に結果を受け付けた時刻（ミリ秒、サーバーの時計。オンラインは対戦の終わり、ローカルは `POST /results` を受け付けたとき。端末の時計は使わない）。メモリの保存先は大きいほうを残し、DynamoDB は受け付けるたびに置き換える（サーバーの「いま」なので、後のものほど新しい）。1.19.0 より前に遊んだだけのゲームは `null`
 - ゲームごとの値は、何か数があるゲームだけ入る
 
-## GET /stats/online（オンラインの、みんなの順位）
+## みんなの順位（やめた）
 
-ログインに関係なく誰でも読める、ユーザーごとのオンラインの勝ち負けの順位。入口のページの「記録」の「オンライン」タブが使う。
-
-`GET /stats/online?game=<ゲーム>&limit=<1〜100、既定 30>` → `{ game, total, users: [{ name, plays, wins, losses, draws }], partial, at }`
-
-- **順位**：勝ちの多い順（同じなら負けの少ない順、名前の順）。`game` を省けば全ゲームの合計。`users` は上位 `limit` 人、`total` はオンラインで遊んだ人の数（オフラインだけの人は入らない）
-- **名前と数だけ**を返す（保存の項目の、ほかのもの（お気に入りなど）は返さない）。ユーザー名はもともと公開の名前
-- **集計は Scan**：StatsTable は「1利用者1項目」なので、全員の分は `USER#` の項目の Scan で読む（`DynamoStatsStore.onlineTotals`）。ページは 20 回（1MB ずつ）まで。超えたら `partial: true`（読めた分だけで順位を作る）。数千人までは足りる
-- **覚える**：`stats-handler.js` が集計を60秒覚える（Lambda の同じ実行環境のあいだ。ゲームを変えても読み直さない）。応答の `Cache-Control` も `public, max-age=60`。`at` は集計した時刻（サーバーの時計）
-- 形の違う問い合わせ（ゲームの名前が違う・limit が範囲外）は 400
-- IAM は今のまま（`StatsFunction` の `DynamoDBCrudPolicy` に Scan が入っている）。足したのはルート `StatsOnlineRoute`（`GET /stats/online`）だけ。受け付け上限は、ほかの記録の API と同じ `StatsThrottling*`
-
-## 記録の印のテーブル（1.28.0〜）
-
-数えた記録の印（`RESULT#<id>`）は `ResultTable` に置く。順位の Scan は StatsTable を読むので、印が同じテーブルにあると、遊んだ回数だけ読む量が増え、早く `partial` になるため。
-
-- `RESULT_TABLE_NAME` がなければ（構成を配備していなければ）、今までどおり StatsTable に置く。コードと構成は、どちらを先に配備しても動く
-- 移す作業は要らない。StatsTable の前の印は、同じトランザクションで「ないこと」を確かめ、90日で自然に消える（消えたあとは、この確かめを外してよい）
-- 構成を前の版に戻すと、`ResultTable` に置いた印は使われなくなる（その間の記録を端末が送り直すと、二重に数えうる）
+順位の表示（`GET /stats/online` と入口のページの順位の表）はやめた。順位は利用者ごとの数（`USER#` の `on|…`）から計算していたので、データは残っており、このコミットより前のコードから戻せる。
 
 ## 遊んだ履歴（1.20.0〜）
 

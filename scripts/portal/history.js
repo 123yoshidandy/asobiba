@@ -1,5 +1,5 @@
 // 入口のページの「記録」のダイアログのタブの切り替えと「履歴」タブ（表示の中身は history-view.js。ダイアログとタブは build-site.mjs が HTML に書き出す）
-// 「オンライン」（みんなの順位）・「オフライン」（自分の成績）タブの中身は stats.js（タブを切り替えたら 'stats-tab' で知らせる）
+// 「オンライン」「オフライン」（どちらも自分の成績）タブの中身は stats.js
 // 「履歴」を押すと、月の一覧 → 日の一覧 → その日の1回ずつ、と掘り下げる。オンライン・オフラインで絞れる
 import { currentUser, resolveStatsUrl } from './user-stats.js';
 import { dayRange, daysHtml, fetchPlays, fetchSummary, filterHtml, monthRange, monthsHtml, playsHtml, PLAYS_PAGE } from './history-view.js';
@@ -112,9 +112,8 @@ const select = (name) => {
         panels[tab.dataset.tab].hidden = !selected;
     }
     if (name === 'history') showMonths();
-    document.dispatchEvent(new CustomEvent('stats-tab', { detail: { tab: name } }));
 };
 
 for (const tab of tabs) tab.addEventListener('click', () => select(tab.dataset.tab));
-// 開くたびに「オンライン」から（stats.js が中身を読み込む）
+// 開くたびに「オンライン」から（中身は stats.js が読み込む）
 $('stats-open').addEventListener('click', () => select('online'));
