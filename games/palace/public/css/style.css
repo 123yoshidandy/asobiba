@@ -84,6 +84,10 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .face { position: absolute; left: 30cqw; right: 6cqw; top: 28cqw; text-align: center; font-size: 50cqw; font-weight: 800; line-height: 1; }
 /* 2 と 10 は特別な札。温かい色味で見分ける */
 .card.special { background: linear-gradient(170deg, #fffaf0, #f6e3ac); }
+/* 手札と上の札の 2・10 に、働きの印を付ける（2：場を戻す、10：焼却） */
+.hand > .card.special::before, .tableau .card.up.special::before { position: absolute; left: 2px; bottom: 2px; z-index: 1; padding: 0 2px; border-radius: 4px; background: #8a4b12; color: #fff; font-size: 10px; font-weight: 800; line-height: 14px; }
+.hand > .card.special[data-card^="2"]::before, .tableau .card.up.special[data-card^="2"]::before { content: '戻'; }
+.hand > .card.special[data-card^="T"]::before, .tableau .card.up.special[data-card^="T"]::before { content: '焼'; }
 .card.back {
     background:
         radial-gradient(circle at 50% 50%, rgba(242, 193, 78, .9) 0 9%, transparent 10%),
