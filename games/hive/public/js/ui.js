@@ -9,7 +9,9 @@
  * - 積み重なった駒は、下の駒を少しずらして見せ、高さの数を添える。押すと、下から順に操作の欄に出す
  */
 
-import { KIND_NAMES, COLOR_NAMES, PLAYERS } from './game.js';
+import Game, { KIND_NAMES, COLOR_NAMES, PLAYERS } from './game.js';
+import { createGameView } from './game-view.js';
+import { createReview, replayViews, paintReviewButtons, reviewStepOf, reviewLabel } from './review-kit.js';
 import { KINDS } from './rules.js';
 import { normalizeLevel } from './cpu-player.js';
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
@@ -61,6 +63,7 @@ class UI {
         this.settings = loadSettings();
         this.controller = null;
         this.view = null;
+        this.review = createReview({ fields: ['board', 'players', 'lastMoved', 'frozen', 'actions', 'events', 'current', 'ply'] });
         this.lastSeq = 0;
         this.camera = { scale: 1, tx: 0, ty: 0 };
         this.sel = null;      // { kind: 'hand', piece } / { kind: 'board', cell }
@@ -143,6 +146,7 @@ class UI {
 
     // ローカル対戦とオンライン対戦で同じ：前の対戦の表示を消して、コントローラーのビューを描く
     beginGame(controller) {
+        this.review.reset();
         if (this.controller !== controller) this.stopGame();
         else document.querySelectorAll('dialog[open]').forEach(d => d.close());
         this.controller = controller;
@@ -171,6 +175,7 @@ class UI {
     }
 
     stopGame() {
+        this.review.reset();
         this.cancelResult?.(); // 結果の窓を開く待ちが残ると、タイトルの上に開く
         this.controller?.stop();
         this.controller = null;
@@ -186,6 +191,10 @@ class UI {
     // ---- 固定の部品 ----
 
     bindStatic() {
+        $('#screen-game').addEventListener('click', (event) => {
+            const delta = reviewStepOf(event);
+            if (delta) this.stepReview(delta);
+        });
         $('#level').addEventListener('click', (event) => {
             const button = event.target.closest('button[data-level]');
             if (!button) return;
@@ -374,8 +383,9 @@ class UI {
 
     // 盤に出ているもの（駒と、置ける場所・動かせる先）の、盤の座標での範囲
     contentBox() {
-        const from = this.view ? this.lastAction()?.from : null;
-        const cells = [...Object.keys(this.view?.board ?? {}), ...this.targetCells(), ...(from ? [from] : [])];
+        const view = this.view && this.review.apply(this.view);   // 見返しの間は、過去の局面に合わせる
+        const from = view ? [...view.events].reverse().find(e => e.type === 'place' || e.type === 'move')?.from : null;
+        const cells = [...Object.keys(view?.board ?? {}), ...this.targetCells(), ...(from ? [from] : [])];
         if (cells.length === 0) cells.push('0,0');
         const points = cells.map(cellCenter);
         const pad = HEX_R * 1.4;
@@ -427,7 +437,7 @@ class UI {
             this.send(targets.get(cell));
             return;
         }
-        const stack = this.view.board[cell];
+        const stack = this.review.apply(this.view).board[cell];
         if (this.myTurn() && this.movableCells().has(cell)) {
             this.inspect = stack && stack.length > 1 ? cell : null;
             const same = this.sel?.kind === 'board' && this.sel.cell === cell;
@@ -526,13 +536,16 @@ class UI {
         if (!this.controller) return;
         const view = this.controller.getView();
         this.view = view;
+        // 見返しの間は、描く間だけ過去の局面にする（勝敗などの判定と結果の窓は、今のビューのまま）
+        this.review.record(view);
+        this.view = this.review.apply(view);
         if (!this.myTurn()) this.sel = null;
         $('#undo').disabled = !view.canUndo;
         $('#undo').hidden = Boolean(this.controller?.isOnline); // 待ったはローカル対戦だけ
         $('#hint').hidden = Boolean(this.controller?.isOnline); // ヒントはローカル対戦だけ
         $('#hint').disabled = !this.myTurn();
         if (this.sel?.kind === 'board' && !this.movableCells().has(this.sel.cell)) this.sel = null;
-        if (this.inspect && !(view.board[this.inspect]?.length > 1)) this.inspect = null;
+        if (this.inspect && !(this.view.board[this.inspect]?.length > 1)) this.inspect = null;
 
         this.renderTop();
         this.renderTray($('#opponent'), view.players.find(p => p.id !== view.seat), false);
@@ -544,6 +557,10 @@ class UI {
         // 待ったで最初まで戻すと events が空になるので 0 に戻す（オンラインは待ったがないので、前の番号を残す）
         this.lastSeq = view.events.at(-1)?.seq ?? (this.controller?.isOnline ? this.lastSeq : 0);
         this.keepInView();
+        this.view = view;
+        const review = this.review.status(view, !this.controller.isOnline);
+        paintReviewButtons($('#screen-game'), review);
+        if (review?.reviewing) $('#turn-info').textContent = reviewLabel(review);
         this.animate(fresh);
         this.playSound(fresh);
         if (fresh.some(e => e.type === 'pass') && !view.over) {
@@ -554,6 +571,18 @@ class UI {
             this.recordLocalResult(view);
             this.cancelResult = Motion.afterIdle(() => this.showResult(), Motion.ms(900));
         }
+    }
+
+    // delta 手進む（負なら戻る）。盤と手持ちの表示だけを変え、音や演出は出し直さない
+    stepReview(delta) {
+        const controller = this.controller;
+        if (!controller || !this.view?.over) return;
+        this.review.step(delta, controller.isOnline ? null : () => replayViews(Game, controller.game.persist(), game => createGameView(game, null)));
+        this.cancelResult?.(); // 見返し始めたら、結果の窓はあとから出さない
+        this.hint = null;
+        this.sel = null;
+        this.inspect = null;
+        this.render();
     }
 
     // ローカル対戦（人1人と CPU）の結果を、ログインしている人の記録に送る。オンライン対戦はサーバーが記録する
@@ -662,6 +691,7 @@ class UI {
 
     renderActions() {
         const view = this.view;
+        const step = (delta, label, mark) => `<button type="button" class="rv-btn" data-review="${delta}" aria-label="${label}" hidden>${mark}</button>`;
         let html;
         const cancel = '<button class="btn small ghost" data-act="cancel" aria-label="やめる">×</button>';
         if (this.inspect) {
@@ -670,7 +700,7 @@ class UI {
             const hint = this.sel ? '<span class="hint">動かす先を押す</span>' : '';
             html = `<span class="stack-list"><small>下から</small>${list}</span>${hint}${cancel}`;
         } else if (view.over) {
-            html = `<button class="btn small ghost" data-act="result">結果</button><button class="btn small primary" data-act="again">もう一度</button>`;
+            html = `${step(-1, '前の手を見る', '‹')}<button class="btn small ghost" data-act="result">結果</button><button class="btn small primary" data-act="again">もう一度</button>${step(1, '次の手を見る', '›')}`;
         } else if (this.myTurn()) {
             const onlyPass = view.actions.length === 1 && view.actions[0].type === 'pass';
             const me = view.players[view.seat];
