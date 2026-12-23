@@ -15,6 +15,7 @@
 import { execFileSync } from 'node:child_process';
 import { readdirSync, readFileSync, existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
+import { listGames } from './lib/games.mjs';
 import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -26,8 +27,7 @@ const COPIED_PACKAGES = ['clock', 'cpu-level', 'motion', 'pwa', 'random', 'stora
 // 変わったら全部流す、直下のファイル（package.json は依存の変更、vitest.base.js は全ゲームの vitest 設定の共通部分）
 const ROOT_ALL = ['package.json', 'vitest.base.js'];
 
-const workspaces = (dir) => readdirSync(join(root, dir))
-    .filter((name) => existsSync(join(root, dir, name, 'package.json')))
+const workspaces = (dir) => listGames(join(root, dir)) // package.json のあるフォルダ（packages/ も同じ条件）
     .map((name) => ({
         path: `${dir}/${name}`,
         pkg: JSON.parse(readFileSync(join(root, dir, name, 'package.json'), 'utf8')),

@@ -135,3 +135,17 @@ test('sw.js の構文エラー・sw-core.js との二重宣言を、エラーに
         rmSync(dir, { recursive: true, force: true });
     }
 });
+
+test('public/ がないゲームと、vitest.base.js を使わない設定は誤り', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'check-games-layout-'));
+    try {
+        mkdirSync(join(dir, 'g'), { recursive: true });
+        writeFileSync(join(dir, 'g/package.json'), '{"name":"g"}');
+        writeFileSync(join(dir, 'g/vitest.config.js'), 'export default { test: {} };\n');
+        const errors = checkGames(dir, ['g'], { standards: false });
+        assert.ok(errors.some((e) => e.includes('public/ がない')), errors.join('\n'));
+        assert.ok(errors.some((e) => e.includes('vitest.base.js')), errors.join('\n'));
+    } finally {
+        rmSync(dir, { recursive: true, force: true });
+    }
+});

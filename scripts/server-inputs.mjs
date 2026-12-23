@@ -11,6 +11,7 @@ import { readFileSync, readdirSync, existsSync, mkdtempSync, rmSync } from 'node
 import { join, dirname } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { listGames } from './lib/games.mjs';
 import { buildServer } from './build-server.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -80,7 +81,7 @@ function walk(dir, base) {
 
 // games/*/public/js/ 配下の全ファイル（ゲームのロジックと画面のファイルが混ざる）
 export function publicJsFiles() {
-    return readdirSync(join(root, 'games')).sort().flatMap((game) => {
+    return listGames(join(root, 'games')).flatMap((game) => {
         const dir = join('games', game);
         return existsSync(join(root, dir, 'public', 'js')) ? walk(dir, join('public', 'js')).map((rel) => join(dir, rel)) : [];
     });

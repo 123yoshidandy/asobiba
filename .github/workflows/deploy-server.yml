@@ -129,7 +129,7 @@ jobs:
           else
             echo "比べる元が見つからないので、全ゲームを流す"
             all=true
-            targets=$(ls -d games/*/ | sed 's|/$||')
+            targets=$(node scripts/lib/games.mjs --list)
           fi
           # プロジェクト名は、各ゲームの package.json の name（フォルダ名と同じ）。消されたゲームなど、設定のないものは外す
           projects=""

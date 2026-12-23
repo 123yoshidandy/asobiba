@@ -7,7 +7,7 @@
 // 使い方: node scripts/user-stats-coverage.mjs [ゲーム…] [--json]
 //   ゲームごとに別のプロセスで、20秒までで流す（止まらない CPU があっても全体は止まらない）
 import { spawnSync } from 'node:child_process';
-import { readdirSync, existsSync } from 'node:fs';
+import { definitionFile, listOnlineGames } from './lib/games.mjs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { resultOf } from 'netplay-kit/server/stats.js';
@@ -18,12 +18,11 @@ const gamesDir = join(root, 'games');
 const MAX_STEPS = 20000;
 const TIMEOUT_MS = 20000;
 
-const definitionFile = (game) => join(gamesDir, game, 'server', 'src', 'game-definition.js');
-export const onlineGames = () => readdirSync(gamesDir).filter((game) => existsSync(definitionFile(game))).sort();
+export const onlineGames = () => listOnlineGames(gamesDir);
 
 // 1つのゲームを試す（子のプロセスで動く）
 export async function measure(game) {
-    const loaded = await import(pathToFileURL(definitionFile(game)).href);
+    const loaded = await import(pathToFileURL(definitionFile(gamesDir, game)).href);
     const definition = loaded.default ?? loaded;
     const hook = typeof definition.result === 'function';
     const count = Math.max(2, Math.min(definition.minPlayers ?? 2, definition.maxPlayers ?? 4));

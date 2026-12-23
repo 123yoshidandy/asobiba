@@ -14,6 +14,7 @@
 // 例: "portal": { "original": "Azul", "genres": ["タイル配置"], "minutes": [15, 30], "weight": 2 }
 import { readdirSync, readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
+import { publicDirOf, readPackage } from '../lib/games.mjs';
 
 // ジャンルの一覧（この順で絞り込みのボタンを並べる）。portal.genres はこの中から1つ以上選ぶ
 export const GENRES = [
@@ -34,16 +35,10 @@ export const PLAYING_CARD_GAMES = new Set([
     'card-golf', 'cassino', 'goofspiel', 'mau-mau', 'ninety-nine', 'palace', 'spit', 'spite-and-malice', 'sixty-six', 'thirty-one', 'three-card-poker', 'canasta', 'monte-carlo', 'go-boom', 'bezique', 'pishti', 'piquet', 'belote', 'yaniv', 'indian-poker', 'skat'
 ]);
 
-// public/ がないゲームで、公開しないもの
-export const PRIVATE = new Set([
-    'node_modules', 'server', 'test', 'scripts', 'tools',
-    'package.json', 'README.md', 'vitest.config.js', 'netplay-kit.lock.json', 'sound.lock.json', 'validate-words.js'
-]);
-
 // netplay/ は netplay-kit の写しなので、人数の定数を探さない
-const SKIP_DIRS = new Set([...PRIVATE, 'netplay']);
+const SKIP_DIRS = new Set(['node_modules', 'netplay']);
 
-const listScripts = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+const listScripts = (dir) => (existsSync(dir) ? readdirSync(dir, { withFileTypes: true }) : []).flatMap((entry) => {
     if (SKIP_DIRS.has(entry.name)) return [];
     const path = join(dir, entry.name);
     if (entry.isDirectory()) return listScripts(path);
@@ -99,8 +94,8 @@ const isPlayerList = (value) => Array.isArray(value) && value.length > 0
 // urlFile: 配備先の接続先のファイル（省略すると、games/ と並ぶ online-url.js）
 export const gameMetadata = (gamesDir, game, { urlFile = join(gamesDir, '..', 'online-url.js') } = {}) => {
     const gameDir = join(gamesDir, game);
-    const publicDir = existsSync(join(gameDir, 'public')) ? join(gameDir, 'public') : gameDir;
-    const portal = JSON.parse(readFileSync(join(gameDir, 'package.json'), 'utf8')).portal;
+    const publicDir = publicDirOf(gamesDir, game);
+    const portal = readPackage(gamesDir, game).portal;
     const errors = [];
     const warnings = [];
 

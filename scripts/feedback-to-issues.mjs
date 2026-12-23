@@ -8,6 +8,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { publicDirOf } from './lib/games.mjs';
 import { REPOSITORY } from './portal/links.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -59,8 +60,8 @@ export function issueFromFeedback(item, { gameName = item.game } = {}) {
 
 // games/<名前>/ の manifest の name（なければフォルダ名）
 export function gameNameOf(game, gamesDir = join(root, 'games')) {
-    for (const file of [join(gamesDir, game, 'public', 'manifest.webmanifest'), join(gamesDir, game, 'manifest.webmanifest')]) {
-        if (!existsSync(file)) continue;
+    const file = join(publicDirOf(gamesDir, game), 'manifest.webmanifest');
+    if (existsSync(file)) {
         try {
             const { name } = JSON.parse(readFileSync(file, 'utf8'));
             if (typeof name === 'string' && name) return name;
