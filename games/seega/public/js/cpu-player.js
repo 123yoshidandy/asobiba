@@ -14,12 +14,13 @@ import { createGameView } from './game-view.js';
 import { analyze, decode, WIN, PLACE, REMOVE } from './engine.js';
 import { CENTER } from './rules.js';
 import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
-import { positionHash, LINES } from './rules.js';
+import { positionHash, LINES, capturedBy } from './rules.js';
 
 export { CPU_LEVELS };
 export const LEVELS = {
     easy: { depth: 2, placeDepth: 1, noise: 90 },
-    normal: { depth: 2, placeDepth: 1, noise: 12 },
+    // slip：読みの良し悪しを使わず、負けが決まらない手から無作為に選ぶ割合
+    normal: { depth: 2, placeDepth: 1, noise: 12, slip: 0.55 },
     strong: { depth: 4, maxDepth: 7, nodeLimit: 60000, placeDepth: 2, noise: 6 }
 };
 // つよいが、前に出た局面に戻る手から引く点（引き分けになりにくくする）
@@ -139,6 +140,15 @@ function rolloutScore(view, code, random) {
     return total / ROLLOUTS;
 }
 
+// 駒を取れる、動かす手があるか
+const canCapture = (view) => view.legal.moves.some(({ from, to }) => {
+    const board = [...view.board];
+    const color = board[from];
+    board[from] = 0;
+    board[to] = color;
+    return capturedBy(board, color, to).length > 0;
+});
+
 export function decide(view, level = 'normal') {
     level = normalizeLevel(level);
     if (!view.step) return null;
@@ -147,6 +157,11 @@ export function decide(view, level = 'normal') {
     if (level === 'easy' && random() >= EASY_SENSIBLE) return randomCommand(view, random);
     const { scored } = think(view, level);
     if (!scored.length) return null;
+    // 見落とし。駒が取れる手があるときと、勝ちが読めたときは、読みに任せる
+    if (opt.slip && !canCapture(view) && !scored.some(s => s.score > WIN / 2) && random() < opt.slip) {
+        const safe = scored.filter(s => s.score > -WIN / 2);
+        if (safe.length) return commandOf(safe[Math.floor(random() * safe.length)].code);
+    }
     let best = null;
     let bestScore = -Infinity;
     if (level === 'strong' && view.step === 'place' && ROLLOUTS > 0) {
