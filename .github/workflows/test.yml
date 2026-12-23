@@ -25,11 +25,9 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: ./.github/actions/setup
         with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
+          install: 'true'
       # ゲームをまたいだ確認と、標準の必須の項目、共通の部品の写し（lock を持つ全部品。一覧は check-games.mjs の COPIED_PARTS）
       - name: Check games
         run: node scripts/check-games.mjs
@@ -52,9 +50,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 22
+      - uses: ./.github/actions/setup
       - name: Select targets
         id: plan
         env:
@@ -66,8 +62,7 @@ jobs:
           if [ "$EVENT" = "pull_request" ]; then
             BASE="$PR_BASE"
           else
-            BASE=$(gh run list -R "$GITHUB_REPOSITORY" --workflow test.yml --branch "$BRANCH" --event push --status success \
-              --limit 1 --json headSha --jq '.[0].headSha // empty' || true)
+            BASE=$(node scripts/last-run-base.mjs test.yml "$BRANCH" push)
             echo "比べる元: ${BASE:-なし}（最後に成功したテスト）"
           fi
           # 初めてのプッシュなど、比べる元がないときは全部流す
@@ -92,11 +87,9 @@ jobs:
     name: test (${{ matrix.shard }})
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: ./.github/actions/setup
         with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
+          install: 'true'
       - name: Test changed games
         env:
           TARGETS: ${{ matrix.targets }}
