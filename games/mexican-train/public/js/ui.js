@@ -675,7 +675,7 @@ export default class UI {
         const mine = view.ranking.find(r => r.seat === you);
         const allTied = view.winners.length === view.players.length;
         const multi = view.rounds > 1;
-        $('#result-title').textContent = !mine ? '結果' : allTied ? '引き分け' : mine.rank === 1 ? 'あなたの勝ち' : `あなたは${mine.rank}位`;
+        $('#result-title').textContent = !mine ? '結果' : allTied ? '引き分け' : mine.rank === 1 ? (view.winners.length > 1 ? '同点で1位' : 'あなたの勝ち') : `あなたは${mine.rank}位`;
         $('#result-note').textContent = multi
             ? `${view.rounds}局の合計が少ない人の勝ちです`
             : view.reason === 'out'

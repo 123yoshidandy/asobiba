@@ -446,7 +446,7 @@ export default class UI {
         const winners = view.players.filter(p => view.result.winnerIds.includes(p.id)).map(p => p.name);
         const reason = view.result.reason === 'complete' ? '庭を完成させました' : '山札がなくなりました（タイルが一番多い人の勝ち）';
         result.append(
-            element('h2', { text: `🏆 ${winners.join('・')}の勝ち！` }),
+            element('h2', { text: winners.length > 1 && winners.length === view.players.length ? '引き分け' : winners.length > 1 && view.result.winnerIds.includes(view.me.id) ? '🏆 同点で1位！' : `🏆 ${winners.join('・')}の勝ち！` }),
             element('p', { className: 'hint', text: reason })
         );
         const buttons = element('div', { className: 'buttons' });

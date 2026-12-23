@@ -811,7 +811,7 @@ export default class UI {
         const players = view.players;
         const first = view.winners[0];
         const tied = view.winners.length > 1;
-        $('#result-title').textContent = you !== null && view.winners.includes(you) ? (tied ? '引き分け' : '優勝！') : `${players[first].name}の勝ち`;
+        $('#result-title').textContent = you !== null && view.winners.includes(you) ? (tied ? (view.winners.length === players.length ? '引き分け' : '同点で1位') : '優勝！') : tied && view.winners.length === players.length ? '引き分け' : `${view.winners.map(id => players[id].name).join('・')}の勝ち`;
         $('#result-note').textContent = `${view.round}ラウンドを戦って、チップがいちばん多い人の勝ちです`;
         // チップの多い順（同じなら席の順）
         const order = [...players].sort((a, b) => b.chips - a.chips || a.id - b.id);

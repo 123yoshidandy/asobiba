@@ -521,8 +521,8 @@ export default class UI {
         music.play(sound);
         const names = view.winners.map(id => escapeHtml(view.players[id].name)).join('・');
         let title = '結果';
-        if (shared) title = draw ? '引き分け' : `${names}の勝ち`;
-        else if (you !== null) title = draw && won ? '引き分け' : won ? '勝ちました！' : '負けました';
+        if (shared) title = draw && view.winners.length === view.players.length ? '引き分け' : `${names}の勝ち`;
+        else if (you !== null) title = draw && won ? (view.winners.length === view.players.length ? '引き分け' : '同点で1位') : won ? '勝ちました！' : '負けました';
         $('#result-title').innerHTML = title;
         $('#result-note').textContent = view.reason === 'deck' ? '山札を使い切りました。最高の連続が多い人の勝ちです' : '最高の連続が多い人の勝ちです（同じなら、当たった回数）';
         $('#result-list').innerHTML = view.places.map(({ id, place }) => {

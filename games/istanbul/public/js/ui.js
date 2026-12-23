@@ -1040,7 +1040,7 @@ export default class UI {
         const winners = view.winners;
         $('#result-title').textContent = winners.includes(view.you)
             ? (winners.length > 1 ? '引き分け（勝ちを分け合う）' : 'あなたの勝ち！')
-            : `${view.players[winners[0]].name}の勝ち`;
+            : `${winners.map(i => view.players[i].name).join('と')}の勝ち`;
         $('#result-list').innerHTML = view.results.map((r, i) => {
             const p = view.players[r.seat];
             return `<li class="${winners.includes(r.seat) ? 'win' : ''}" style="--c:${this.colorOf(r.seat)}">

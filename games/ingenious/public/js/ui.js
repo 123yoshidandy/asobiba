@@ -681,7 +681,7 @@ export default class UI {
         } else {
             const mySide = v.players[v.you].side;
             const names = v.winners.map(i => this.sideName(v, i));
-            $('#result-title').textContent = v.winners.length > 1 ? `${names.join('と')}の引き分け`
+            $('#result-title').textContent = v.winners.length > 1 ? (v.winners.length === v.sides.length ? `${names.join('と')}の引き分け` : v.winners.includes(mySide) ? '同点で1位' : `${names.join('と')}の勝ち`)
                 : v.winners[0] === mySide ? (v.mode === 'team' ? 'あなたの組の勝ち' : 'あなたの勝ち') : `${names[0]}の勝ち`;
         }
         const order = v.sides.map((s, i) => i).sort((x, y) => {

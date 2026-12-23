@@ -495,7 +495,8 @@ function showResult() {
     hideToast();
     const { standings, winners, reason } = view.result;
     let title;
-    if (winners.length > 1 && winners.includes(view.viewer)) title = '引き分け';
+    if (winners.length > 1 && winners.length === view.players.length) title = '引き分け';
+        else if (winners.length > 1 && winners.includes(view.viewer)) title = '同点で1位';
     else if (winners.includes(view.viewer)) title = 'あなたの勝ち';
     else title = `${winners.map(seat => view.players[seat].name).join('・')}の勝ち`;
     if (app.controller?.isReplay) title = `リプレイ：${title}`;
