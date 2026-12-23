@@ -186,11 +186,13 @@ export const searchKeywords = ({ genres = [], players = [], minutes = null, weig
 
 // 古い「ボードゲーム以外」のボタンのジャンル名（metadata.mjs の NON_BOARD_GENRE と同じ。metadata.mjs は node 専用なので、ここに写す）
 const NON_BOARD_GENRE = 'ボードゲーム以外';
-// 範囲の URL の書き方は「最小-最大」（time=0-35）。古い書き方の段階（time=1&time=2・weight=easy）は levels で順位の範囲にする
+// 範囲の URL の書き方は「最小-最大」（time=0-35）。上が端（全体の最後）のときは「100-」と番号を書かない（ゲームが増えても端のまま）。古い書き方の段階（time=1&time=2・weight=easy）は levels で順位の範囲にする
 const parseRange = (values, scale, choices) => {
     for (const value of values) {
-        const m = /^(\d+)-(\d+)$/.exec(value);
-        if (m) return normalizeRank([Number(m[1]), Number(m[2])], scale?.total ?? null);
+        const m = /^(\d+)-(\d*)$/.exec(value);
+        // 上が空（端）は、いまの全体の最後。全体の数が分からなければ読まない
+        const hi = m?.[2] === '' ? (scale?.total ?? 0) - 1 : Number(m?.[2]);
+        if (m && hi >= 0) return normalizeRank([Number(m[1]), hi], scale?.total ?? null);
     }
     const levels = choices.filter((choice) => values.includes(choice));
     return levels.length > 0 && scale ? levelRange(scale.levels ?? [], levels) : null;
@@ -226,14 +228,15 @@ export const parseState = (search, genres, scale = {}) => {
 };
 
 // 既定の値は URL に書かない（何も絞っていなければ ? もつけない）
-export const stateToSearch = (state) => {
+export const stateToSearch = (state, scale = {}) => {
+    const rangeText = ([lo, hi], total) => (total && hi >= total - 1 ? `${lo}-` : `${lo}-${hi}`);
     const params = new URLSearchParams();
     if (state.q.trim()) params.set('q', state.q.trim());
     if (state.players) params.set('players', `${state.players[0]}-${state.players[1]}`);
     for (const genre of state.genres) params.append('genre', genre);
     for (const genre of state.excludeGenres ?? []) params.append('nogenre', genre);
-    if (state.time) params.set('time', `${state.time[0]}-${state.time[1]}`);
-    if (state.weight) params.set('weight', `${state.weight[0]}-${state.weight[1]}`);
+    if (state.time) params.set('time', rangeText(state.time, scale.time?.total));
+    if (state.weight) params.set('weight', rangeText(state.weight, scale.weight?.total));
     if (state.sort) params.set('sort', state.sort);
     if (state.fav) params.set('fav', '1');
     if (state.open) params.set('panel', 'open');
@@ -288,9 +291,9 @@ export const matches = (game, state) => {
     return true;
 };
 
-// 並べる順の比べ方（同じなら一覧の順のまま。時間や難しさのないゲームは後ろ）
-const byTime = (a, b) => (a.minutes?.[0] ?? Infinity) - (b.minutes?.[0] ?? Infinity) || (a.minutes?.[1] ?? Infinity) - (b.minutes?.[1] ?? Infinity);
-const byWeight = (a, b) => (a.weight ?? Infinity) - (b.weight ?? Infinity);
+// 並べる順の比べ方。シークバーの絞りと同じ順位（timeRank・weightRank）で並べる（時間や難しさのないゲームは後ろ）
+const byTime = (a, b) => (a.timeRank ?? Infinity) - (b.timeRank ?? Infinity);
+const byWeight = (a, b) => (a.weightRank ?? Infinity) - (b.weightRank ?? Infinity);
 // 新着順：追加日の新しい順。追加日のないものは最後（同じなら一覧の順のまま）
 const byAdded = (a, b) => (a.added ? (b.added ? (a.added < b.added ? 1 : a.added > b.added ? -1 : 0) : -1) : b.added ? 1 : 0);
 // 検索の当たり具合（小さいほど先）：0 名前の頭、1 名前の中、2 原題・別名・フォルダ名、3 言い換え（ジャンル・人数など）。語が複数なら、いちばん遠いもの
@@ -333,8 +336,8 @@ export const LAST_FILTERS_KEY = 'asobiba.last-filters';
 const CONDITION_KEYS = ['q', 'players', 'genre', 'nogenre', 'time', 'weight', 'sort', 'fav', 'played', 'easy'];
 // URL に条件の指定があるか（あれば、保存した状態より URL を優先する。panel=open だけなら条件ではない）
 export const hasExplicitConditions = (search) => { const params = new URLSearchParams(search); return CONDITION_KEYS.some((key) => params.has(key)); };
-export const filtersToSave = (state) => stateToSearch({ ...state, q: '', open: false });
-export const createFilterMemory = ({ storage } = {}) => ({
+export const filtersToSave = (state, scale) => stateToSearch({ ...state, q: '', open: false }, scale);
+export const createFilterMemory = ({ storage, scale } = {}) => ({
     // 保存した状態の URL の書き方（なければ空）
     load() {
         try {
@@ -347,7 +350,7 @@ export const createFilterMemory = ({ storage } = {}) => ({
     // 何も絞っていなければ、空の文字を保存する（保存を消す代わり。load は空を「なし」として読む）
     save(state) {
         try {
-            const text = filtersToSave(state);
+            const text = filtersToSave(state, scale);
             storage?.setItem(LAST_FILTERS_KEY, text);
         } catch {
             // 保存できなくても、表示には関係ない

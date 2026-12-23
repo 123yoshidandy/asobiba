@@ -159,13 +159,13 @@ const renderRange = (key, value) => {
 const normalizeBy = { players: (range) => normalizePlayers(range), time: (range) => normalizeRank(range, scale.time.total), weight: (range) => normalizeRank(range, scale.weight.total) };
 
 // 絞り込み・並び替えの最終状態の保存（設定の「絞り込みを覚える」がオンのとき）。URL に条件の指定があれば、URL を優先する
-const memory = createFilterMemory({ storage });
+const memory = createFilterMemory({ storage, scale });
 let state = parseState(location.search, genres, scale);
 if (settings.get().rememberFilters && !hasExplicitConditions(location.search)) {
     const saved = memory.load();
     if (saved) {
         state = { ...parseState(saved, genres, scale), open: state.open };
-        history.replaceState(null, '', `${location.pathname}${stateToSearch(state)}${location.hash}`);
+        history.replaceState(null, '', `${location.pathname}${stateToSearch(state, scale)}${location.hash}`);
     }
 }
 const persistFilters = () => memory.save(settings.get().rememberFilters ? state : EMPTY_STATE);
@@ -304,7 +304,7 @@ let saveTimer = null;
 const saveNow = () => {
     clearTimeout(saveTimer);
     saveTimer = null;
-    try { history.replaceState(null, '', `${location.pathname}${stateToSearch(state)}${location.hash}`); } catch { /* 呼びすぎの制限。次の機会に保存する */ }
+    try { history.replaceState(null, '', `${location.pathname}${stateToSearch(state, scale)}${location.hash}`); } catch { /* 呼びすぎの制限。次の機会に保存する */ }
     try { persistFilters(); } catch { /* 保存できなくても動く */ }
 };
 const scheduleSave = () => { if (saveTimer === null) saveTimer = setTimeout(saveNow, 250); };
