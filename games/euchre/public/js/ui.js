@@ -189,8 +189,10 @@ export default class UI {
         $('#open-help-title').addEventListener('click', () => $('#help').showModal());
         $('#open-help-game').addEventListener('click', () => $('#help').showModal());
         $('#open-log').addEventListener('click', () => this.showLog());
-        $('#next-round').addEventListener('click', () => {
-            $('#round-result').close();
+        // 「次へ」でも、Esc や「戻る」でも、窓が閉じたら1回だけ先へ進める
+        $('#next-round').addEventListener('click', () => $('#round-result').close());
+        $('#round-result').addEventListener('close', () => {
+            if ($('#round-result').open || !this.controller || !this.paused) return;
             this.paused = false;
             this.pump();
         });
