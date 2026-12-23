@@ -280,7 +280,7 @@ describe('ビューと記録', () => {
 });
 
 describe('払えないときの、足りない枚数', () => {
-    const hand = { purple: 0, white: 0, blue: 0, yellow: 0, orange: 0, black: 0, red: 1, green: 3, loco: 1 };
+    const hand = { ...Object.fromEntries(COLORS.map(c => [c, 0])), red: 1, green: 3, [LOCO]: 1 };
     it('色の路線はその色と機関車、灰色は一番多い色で数える', () => {
         expect(missingCards(hand, { color: 'red', len: 4 })).toBe(2);
         expect(missingCards(hand, { color: 'gray', len: 6 })).toBe(2);
