@@ -133,6 +133,8 @@ export default class UI {
         this.hint = null;
         this.picked = null;
         this.view = null;
+        this.dialogTimer?.();
+        this.dialogTimer = null;
         this.roundPending = false;
         this.finished = false;
         this.wasDrawing = false;
@@ -380,6 +382,8 @@ export default class UI {
             }, ROUND_DIALOG_DELAY_MS);
         } else {
             playEvents(fresh, before, { you: view.you });
+            // 終局のあとで読み込み直したときは、終わりの出来事が届かないので、ビューから結果を出す
+            if (view.phase === 'end' && !this.finished && !this.dialogTimer) this.showEndedResult();
         }
     }
 
@@ -528,11 +532,17 @@ export default class UI {
         this.render();
     }
 
+    showEndedResult() {
+        // 内訳のない古いビューでも、結果の窓と「もう一度」は出す
+        this.showResult(this.view.history?.at(-1) ?? null);
+        this.renderActions();
+    }
+
     showResult(event) {
         const view = this.view;
         const youWon = view.winners.length === 1 && view.winners[0] === view.you;
-        $('#result-title').textContent = view.winners.length > 1 ? '引き分け' : youWon ? 'あなたの勝ち' : `${view.players[view.winners[0]].name}の勝ち`;
-        $('#result-table').innerHTML = this.scoreTable(event);
+        $('#result-title').textContent = view.winners.length > 1 ? '引き分け' : youWon ? 'あなたの勝ち' : view.players[view.winners[0]] ? `${view.players[view.winners[0]].name}の勝ち` : '終局';
+        $('#result-table').innerHTML = event ? this.scoreTable(event) : '';
         this.finished = true;
         if (!$('#result').open) $('#result').showModal();
     }
