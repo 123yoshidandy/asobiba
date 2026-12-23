@@ -139,3 +139,35 @@ describe('壊れた「続きから」', () => {
         expect(app.play).toBeNull();
     });
 });
+
+describe('切れている間のオンライン', () => {
+    // 自分（席0）はこれから解く。相手は解き終えていて、途中の盤面を見ている
+    async function start() {
+        const app = await load();
+        const net = { open: false, isOpen() { return this.open; }, serverNow: () => Date.now() };
+        const sent = [];
+        const player = (solvedAt) => ({ name: 'p', isCPU: false, left: false, solvedAt: [solvedAt], wrong: 0, hints: 0, penaltyMs: 0 });
+        const view = { phase: 'playing', startAt: Date.now() - 1000, seat: 0, puzzles: [{ type: 'fake', difficulty: 'easy', puzzle: {} }], players: [player(null), player(500)] };
+        spies.lobby.onStart({ net, lobby: { matchId: 1 }, getView: () => view, send: (command) => { sent.push(command.type); return true; } });
+        return { app, net, sent };
+    }
+
+    it('途中の盤面を送ろうとせず、つながったら送る', async () => {
+        const { net, sent } = await start();
+        vi.advanceTimersByTime(3000);
+        expect(sent).toEqual([]);
+        net.open = true;
+        vi.advanceTimersByTime(250);
+        expect(sent).toEqual(['progress']);
+    });
+
+    it('答えは並べて待ち、つながったら1回だけ送る', async () => {
+        const { app, net, sent } = await start();
+        app.onInput({ value: 1 });
+        vi.advanceTimersByTime(3000);
+        expect(sent).toEqual([]);
+        net.open = true;
+        vi.advanceTimersByTime(500);
+        expect(sent).toEqual(['submit']);
+    });
+});
