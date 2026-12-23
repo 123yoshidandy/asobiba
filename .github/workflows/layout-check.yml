@@ -27,11 +27,7 @@ jobs:
       - uses: ./.github/actions/setup
       # 日本語の字体
       - name: Install Japanese fonts
-        run: |
-          sudo apt-get update -q
-          sudo apt-get install -y -q fonts-noto-cjk
-          # 字体のキャッシュを先に作る（CJK 字体の読み込みが、最初の Chrome の起動を遅らせる疑い。#99）
-          fc-cache -f
+        uses: ./.github/actions/fonts
       # 一度空起動して、初回の遅さ（プロファイル・字体の準備）をここで済ませる。失敗しても進む
       # 検査の起動の引数（サンドボックスを切るなど）は、netplay-kit の tools/chrome.mjs が CI で自動で足す
       - name: Warm up Chrome

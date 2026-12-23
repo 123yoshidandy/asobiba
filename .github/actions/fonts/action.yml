@@ -1,0 +1,21 @@
+# 画面を撮るワークフローの準備：日本語の字体を入れる
+# 取得が止まったまま時間切れまで待つことがあったので、1回を2分で打ち切り、3回までやり直す
+name: Japanese fonts
+description: Install Japanese fonts with a time limit and retries
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: |
+        apt=(sudo timeout --kill-after=10 120 apt-get -q -o Acquire::http::Timeout=20 -o Acquire::Retries=2 -o DPkg::Lock::Timeout=30)
+        for try in 1 2 3; do
+          if "${apt[@]}" update && "${apt[@]}" install -y fonts-noto-cjk; then
+            # 字体のキャッシュを先に作る（CJK 字体の読み込みが、最初の Chrome の起動を遅らせる疑い。#99）
+            fc-cache -f
+            exit 0
+          fi
+          echo "::warning::字体を入れられなかった（${try}回目）"
+          sudo dpkg --configure -a || true
+          sleep 5
+        done
+        exit 1
