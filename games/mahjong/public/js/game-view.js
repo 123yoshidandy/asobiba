@@ -5,7 +5,9 @@
  * 画面と CPU は、このビューだけを見て決める
  */
 
-import { toCounts } from './tiles.js';
+import { toCounts, kindOf } from './tiles.js';
+import { waitsOf } from './shanten.js';
+import { evaluateWin } from './scoring.js';
 
 // seat：見る人の席（null なら観戦者）。since：このログの数より後だけを送る
 export function createGameView(game, seat, { since = 0, events = true } = {}) {
@@ -43,10 +45,7 @@ export function createGameView(game, seat, { since = 0, events = true } = {}) {
         lastDiscard: h.lastDiscard ? { ...h.lastDiscard } : null,
         options: me !== null ? game.optionsFor(me) : null,
         waiting: game.actors().filter(s => s !== me),
-        me: me !== null ? {
-            waits: h.hands[me].length % 3 === 1 ? game.waits(me) : [],
-            furiten: h.hands[me].length % 3 === 1 ? game.isFuriten(me) : false
-        } : null,
+        me: me !== null ? waitInfo(game, me) : null,
         result: game.result ? structuredClone(game.result) : null,
         final: game.final ? structuredClone(game.final) : null,
         logs: game.logs.slice(Math.max(0, since - (game.logDropped || 0))),
@@ -55,6 +54,30 @@ export function createGameView(game, seat, { since = 0, events = true } = {}) {
     };
     view.seen = seenCounts(view);
     return view;
+}
+
+// 本人の待ち。noYaku は、ロンしようとしても役がない待ち
+function waitInfo(game, seat) {
+    if (game.h.hands[seat].length % 3 !== 1) return { waits: [], noYaku: [], furiten: false };
+    const waits = game.waits(seat);
+    return {
+        waits,
+        noYaku: waits.filter(kind => !evaluateWin(game.winContext(seat, kind * 4))),
+        furiten: game.isFuriten(seat)
+    };
+}
+
+// tile を切ったあとの待ち。left は見えていない枚数（本人に見えている牌だけで数える）
+export function previewDiscard(view, tile) {
+    const me = view.players[view.you];
+    const rest = me.hand.filter(id => id !== tile);
+    const held = toCounts([...rest, ...me.melds.flatMap(m => m.tiles)]);
+    const waits = waitsOf(toCounts(rest), me.melds.length, held);
+    const discarded = new Set([...me.discards.map(d => kindOf(d.tile)), kindOf(tile)]);
+    return {
+        waits: waits.map(kind => ({ kind, left: Math.max(0, 4 - view.seen[kind]) })),
+        furiten: waits.some(kind => discarded.has(kind))
+    };
 }
 
 // 見えている牌の枚数（自分の手・全員の捨て牌と鳴き・ドラ表示牌）。CPU の安全度と受け入れの数に使う

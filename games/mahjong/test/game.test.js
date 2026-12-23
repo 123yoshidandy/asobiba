@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import Game from '../public/js/game.js';
-import { createGameView } from '../public/js/game-view.js';
+import { createGameView, previewDiscard } from '../public/js/game-view.js';
+import { parseTiles, toCounts } from '../public/js/tiles.js';
 import { runCpuStep, cpuActors } from '../public/js/cpu-player.js';
 import { makeGame, players, arrange, tile, pick, act, passAll, snapshot } from './helpers.js';
 
@@ -399,5 +400,22 @@ describe('ビュー', () => {
         expect(text).not.toContain('"wall"');
         expect(text).not.toContain('"dead"');
         expect(view.doraIndicators.length).toBe(1);
+    });
+});
+
+describe('待ちの表示', () => {
+    it('切ったあとの待ちと、見えていない枚数、フリテンを出す', () => {
+        const hand = parseTiles('123m456p789s23m55z');
+        const view = {
+            you: 0,
+            players: [{ hand, melds: [], discards: [] }],
+            seen: toCounts(hand)
+        };
+        const extra = parseTiles('9p', new Set(hand))[0];
+        view.players[0].hand = [...hand, extra];
+        view.seen = toCounts(view.players[0].hand);
+        const next = previewDiscard(view, extra);
+        expect(next.waits).toEqual([{ kind: 0, left: 3 }, { kind: 3, left: 4 }]);
+        expect(next.furiten).toBe(false);
     });
 });

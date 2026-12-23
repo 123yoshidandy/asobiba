@@ -2,7 +2,7 @@
  * 遊び方の図：画面と同じ牌（art.js の kindTileHtml。図柄の symbol はページに入れ済み）で、小さな場面を描く（docs/help-pictures.md）
  * 遊び方は ui.js の helpHtml() の文字列なので、pic(名前) が HTML の文字列を返し、その中に直接入れる
  * 役が多いゲームなので、手番の流れ（ツモ・捨てる・鳴き）と、和了の形、よく出る役（立直・断幺九・役牌）に絞る
- *   場面：shape / turn / wait / riichi / pon / chi / tanyao / yakuhai
+ *   場面：shape / turn / wait / riichi / pon / chi / tanyao / yakuhai / dora
  */
 
 import { kindTileHtml } from './art.js';
@@ -55,6 +55,9 @@ const SCENES = {
         '上家（左の人）の捨て牌だけ',
         `対面・下家の牌は ${ng} できない`
     ])}`),
+
+    // ドラ：表示牌の次の牌。9の次は1、字牌は東南西北・白發中の順で回る
+    dora: () => row(`${group(tile('3m'), '表示牌')}${arrow}${group(tile('4m', { cls: 'pic-new' }), 'ドラ')}${group(tile('9p'), '表示牌')}${arrow}${group(tile('1p', { cls: 'pic-new' }), 'ドラ')}${caption(['字牌は 東→南→西→北→東、白→發→中→白'])}`),
 
     // 断幺九：2〜8の数牌だけで作る
     tanyao: () => row(`${group(tiles('2m 3m 4m 6p 7p 8p 3s 3s'), '2〜8だけ')}${group(`${tile('1m', { cls: 'pic-ng' })}${tile('9s', { cls: 'pic-ng' })}${tile('5z', { cls: 'pic-ng' })}`, `${ng} 1・9・字牌`)}${caption(['断幺九：2〜8の数牌だけ（1翻）'])}`),

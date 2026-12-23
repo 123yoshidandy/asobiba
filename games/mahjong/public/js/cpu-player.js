@@ -6,7 +6,7 @@
  * - テンパイしたら、門前なら立直する（待ちが残っていないときはしない）
  * - 立直者（や3つ鳴いた人）がいて、手が遠いときは降りる（現物・筋・見えている字牌の順に安全とみる）
  * - 鳴くのは、役牌のポンと、喰いタンや役牌がすでにあるときで、向聴数が進むときだけ
- * 強さ：ふつう（normal）は上のとおり。やさしい（easy）は、ツモとロンは必ずするが、打牌の85% は手牌からでたらめに捨て（立直中は引いた牌をそのまま）、鳴かず、残りの15% だけふつうの判断をする。ふつうは、打牌の10% をうっかり手牌からでたらめに捨てる。つよい（strong）は、うっかりのない判断（TUNING の値を変えても差は誤差の範囲だったので、差はうっかりの有無でつける）
+ * 強さ：ふつう（normal）は上のとおり。やさしい（easy）は、ツモとロンは必ずするが、打牌の85% は手牌からでたらめに捨て（立直中は引いた牌をそのまま）、鳴かず、残りの15% だけふつうの判断をする。ふつうは、テンパイできず危ない相手もいないとき、打牌の18% をうっかり手牌（ドラを除く）からでたらめに捨てる。つよい（strong）は、うっかりのない判断（TUNING の値を変えても差は誤差の範囲だったので、差はうっかりの有無でつける）
  * ゲームの乱数は使わない（使うと記録の再現がずれる）
  */
 
@@ -26,7 +26,7 @@ export const TUNING = {
     strong: { foldShanten: 2, foldDanger: 2.5, dangerWeight: 20, ukeire: 4, keep: 6 }
 };
 const EASY_RANDOM_RATE = 0.85;
-const NORMAL_CARELESS_RATE = 0.1; // ふつうが、うっかり手牌からでたらめに捨てる割合（つよいとヒントは 0）
+const NORMAL_CARELESS_RATE = 0.18; // ふつうが、うっかり手牌からでたらめに捨てる割合（つよいとヒントは 0）
 
 export function cpuActors(game) {
     return game.actors().filter(seat => game.players[seat].isCPU);
@@ -193,11 +193,6 @@ function decideTurn(view, o, level = 'normal', careless = true) {
         const rand = viewRandom(view);
         if (rand() < EASY_RANDOM_RATE) return { type: 'discard', tile: o.discards[Math.floor(rand() * o.discards.length)] };
     }
-    // ふつう：10% はうっかり、手牌からでたらめに1枚捨てる
-    if (level === 'normal' && careless) {
-        const rand = viewRandom(view);
-        if (rand() < NORMAL_CARELESS_RATE) return { type: 'discard', tile: o.discards[Math.floor(rand() * o.discards.length)] };
-    }
     const tuning = TUNING[level === 'strong' ? 'strong' : 'normal'];
 
     const options = evaluateDiscards(view, o.discards);
@@ -238,6 +233,13 @@ function decideTurn(view, o, level = 'normal', careless = true) {
     }
 
     options.sort((a, b) => score(b, tuning) - score(a, tuning));
+    // ふつう：たまにうっかり、手牌からでたらめに捨てる（テンパイできるときと、危ない相手がいるときは、うっかりしない。ドラは残す）
+    if (level === 'normal' && careless && best > 0) {
+        const rand = viewRandom(view);
+        const dora = doraKinds(view);
+        const loose = o.discards.filter(id => !isRed(id) && !dora.includes(kindOf(id)));
+        if (rand() < NORMAL_CARELESS_RATE && loose.length) return { type: 'discard', tile: loose[Math.floor(rand() * loose.length)] };
+    }
     return { type: 'discard', tile: options[0].tile };
 }
 
