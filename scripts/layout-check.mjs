@@ -29,7 +29,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const gamesDir = join(root, 'games');
 
 // ゲームの package.json の layoutCheck に書ける欄（標準の id や文言で見つからないゲームだけが書く）
-const HINT_KEYS = ['start', 'help', 'bgmToggle', 'portalOpen', 'orientation'];
+const HINT_KEYS = ['start', 'help', 'bgmToggle', 'portalOpen', 'orientation', 'result'];
 
 // 主要な要素を探す CSS セレクタ。前から順に試し、見えている要素があった最初のものを使う
 const SELECTORS = {
@@ -79,7 +79,7 @@ export function gameConfig(game) {
 // ---- 配信（本番の GitHub Pages と同じ形：/<ゲーム>/ に、公開するファイルを置く）
 
 // site を渡すと、そのフォルダ（_site/）をそのまま配る。省くと games/ から build-site.mjs と同じ選び方で配る
-function resolveFile(pathname, site) {
+export function resolveFile(pathname, site) {
     const parts = decodeURIComponent(pathname).split('/').filter(Boolean);
     if (parts.some((part) => part === '..' || part.includes(sep))) return null;
     if (site) return join(site, ...parts);
@@ -580,7 +580,7 @@ async function checkPortal(chrome, baseUrl, { timeout }) {
 // Chrome を起動してつなぐ。起動待ち（launchChrome の 10 秒）に間に合わないことが、CI で時々ある（#99）ので、
 // 「起動しませんでした」と「つなげませんでした」のときだけ、数回やり直す
 const LAUNCH_ATTEMPTS = 3;
-async function startChrome() {
+export async function startChrome() {
     for (let attempt = 1; ; attempt++) {
         try {
             // ポートは Chrome に選ばせる。要求の時間の上限は、ゲームごとの持ち時間で見るので、接続の側では付けない

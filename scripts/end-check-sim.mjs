@@ -1,0 +1,137 @@
+// 開始の直後の保存から、node で全部の席を CPU にして終局まで打たせる（scripts/end-check.mjs が別のスレッドで呼ぶ）
+// ゲームの対局の進行役（public/js/game-controller.js）をそのまま使い、時計を仮のものにして、待ち時間なしで回す
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { isMainThread, parentPort, workerData } from 'node:worker_threads';
+import { withLevel, seatOf } from './end-check-rules.mjs';
+
+const MAX_COMMANDS = 3000;   // 終局まで進める手数の上限
+const MAX_TICKS = 30000;            // 仮の時計で動かすタイマーの上限
+const MAX_MS = 20000;               // 実時間の上限
+
+const yieldNow = setImmediate;
+const realNow = Date.now.bind(Date);
+
+// setTimeout・Date.now・performance.now を仮の時計にする（このスレッドの中だけ）
+function installClock() {
+    let now = 0;
+    let nextId = 0;
+    const timers = new Map();
+    const add = (fn, delay, args, every) => {
+        const id = ++nextId;
+        const wait = Math.max(1, Number(delay) || 0);
+        timers.set(id, { id, time: now + wait, fn, args, every: every ? wait : 0 });
+        return id;
+    };
+    const epoch = realNow();
+    globalThis.setTimeout = (fn, delay, ...args) => add(fn, delay, args, false);
+    globalThis.setInterval = (fn, delay, ...args) => add(fn, delay, args, true);
+    globalThis.clearTimeout = globalThis.clearInterval = (id) => { timers.delete(id); };
+    globalThis.requestAnimationFrame = (fn) => add(() => fn(now), 16, [], false);
+    globalThis.cancelAnimationFrame = (id) => { timers.delete(id); };
+    Date.now = () => epoch + now;
+    Object.defineProperty(globalThis.performance, 'now', { configurable: true, value: () => now });
+    return {
+        // いちばん早いタイマーを1つ動かす。なければ false
+        tick() {
+            let first = null;
+            for (const t of timers.values()) if (!first || t.time < first.time || (t.time === first.time && t.id < first.id)) first = t;
+            if (!first) return false;
+            now = first.time;
+            if (first.every) first.time += first.every;
+            else timers.delete(first.id);
+            first.fn(...first.args);
+            return true;
+        }
+    };
+}
+
+function installStorage() {
+    const map = new Map();
+    Object.defineProperty(globalThis, 'localStorage', {
+        configurable: true,
+        value: {
+            getItem: (k) => (map.has(k) ? map.get(k) : null),
+            setItem: (k, v) => { map.set(k, String(v)); },
+            removeItem: (k) => { map.delete(k); }
+        }
+    });
+}
+
+const isOver = (game) => Boolean(typeof game.isOver === 'function' ? game.isOver() : game.isOver);
+
+async function play(dir, saved, level) {
+    const clock = installClock();
+    installStorage();
+    const load = (file) => import(pathToFileURL(join(dir, file)).href);
+    const Controller = (await load('game-controller.js')).default;
+    if (typeof Controller !== 'function') throw new Error('進行役の作りが違う（クラスを公開していない）');
+    const cpu = existsSync(join(dir, 'cpu-player.js')) ? await load('cpu-player.js') : {};
+    let lastError = null;
+    console.error = (...args) => { lastError = args.map((a) => a?.stack ?? String(a)).join(' ').split('\n')[0]; };
+    console.warn = () => {};
+    // 人の席はそのままで作ってから、全部の席を CPU にする（画面を作る所は人の席を見るため、席がないと落ちる進行役がある）
+    const controller = new Controller(withLevel(saved, level), { onUpdate() {}, onError(message) { lastError = message; }, onEnd() {} });
+    if (!controller.game) controller.start?.();   // start() で対局を作る進行役
+    if (!controller.game) throw new Error('進行役の作りが違う（作っただけでは対局が始まらない）');
+    for (const player of controller.game.players) {
+        player.isCPU = true;
+        player.cpuLevel ??= level;
+    }
+    const wake = () => {
+        for (const name of ['scheduleCpu', 'start', 'resume', 'scheduleAuto']) controller[name]?.();
+    };
+    // 進行役が止まったとき（局の区切りなど、人の操作を待つ所）は、おすすめの手か「次へ」で先へ進める
+    const nudge = () => {
+        const { game } = controller;
+        if (!game) return false;
+        for (let seat = 0; seat < game.players.length; seat++) {
+            const id = game.players[seat].id ?? seat;
+            const candidates = [() => cpu.suggest?.(game, id), () => ({ type: 'next' }), () => ({ type: 'nextRound' })];
+            for (const make of candidates) {
+                try {
+                    const command = make();
+                    if (command && game.applyCommand(id, command)) return true;
+                } catch { /* この手は使えない */ }
+            }
+        }
+        return false;
+    };
+    wake();
+    const started = realNow();
+    let ticks = 0;
+    let idle = 0;
+    // 終局で進行役がゲームを手放すことがあるので、最後に見えたものを持っておく
+    let last = controller.game;
+    const current = () => (last = controller.game ?? last);
+    let count = current().commands.length;
+    while (!isOver(current())) {
+        if (current().commands.length > MAX_COMMANDS || ticks > MAX_TICKS) throw new Error(`終局まで ${MAX_COMMANDS} 手で届かない`);
+        if (realNow() - started > MAX_MS) throw new Error('終局まで打たせると時間がかかりすぎる');
+        const ran = clock.tick();
+        ticks++;
+        await new Promise((resolve) => yieldNow(resolve));
+        const moved = current().commands.length !== count;
+        count = current().commands.length;
+        idle = moved ? 0 : idle + 1;
+        if (!ran || idle > 200) {
+            if (!nudge()) throw new Error(`途中で止まる${lastError ? `（${lastError}）` : ''}`);
+            idle = 0;
+            wake();
+        }
+    }
+    const game = current();
+    controller.stop?.();
+    const commands = structuredClone(game.commands);
+    if (commands.every((c) => seatOf(c) === null)) throw new Error('操作の記録に席がない');
+    return commands;
+}
+
+if (!isMainThread && workerData?.task === 'end-check') {
+    // dir：ゲームの public/js。saved：開始の直後の保存。返すのは終局までの操作の記録か、進められなかった理由
+    play(workerData.dir, workerData.saved, workerData.level).then(
+        (commands) => parentPort.postMessage({ commands }),
+        (error) => parentPort.postMessage({ error: String(error?.message ?? error).split('\n')[0] })
+    );
+}

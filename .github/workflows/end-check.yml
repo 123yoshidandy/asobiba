@@ -1,0 +1,74 @@
+name: End Check
+
+# 対局を終局まで進めて、例外がなく結果が出ることをヘッドレス Chrome で確かめる（scripts/end-check.mjs）
+# 知らせるだけで、NG があってもジョブは成功する（一覧は実行の Summary）。公開は止めない
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      games:
+        description: 対象のゲーム（空白区切り。空なら全部）
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: end-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup
+      - name: Warm up Chrome
+        run: |
+          google-chrome --version
+          google-chrome --no-sandbox --disable-dev-shm-usage --disable-gpu --headless=new --user-data-dir="$RUNNER_TEMP/chrome-warmup" --dump-dom about:blank > /dev/null || true
+      - name: Build site
+        run: node scripts/build-site.mjs
+      - name: Check game end
+        env:
+          GAMES: ${{ inputs.games }}
+        run: |
+          read -r -a games <<< "$GAMES"
+          if [ "${#games[@]}" -gt 0 ] && [ "${{ matrix.shard }}" != "1" ]; then
+            echo "ゲームを指定したときは、1つ目だけで流す"
+            exit 0
+          fi
+          shard=(--shard "${{ matrix.shard }}/4")
+          if [ "${#games[@]}" -gt 0 ]; then shard=(); fi
+          node scripts/end-check.mjs "${games[@]}" "${shard[@]}" --site _site --jobs 3 --out end-check/shard-${{ matrix.shard }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: end-check-${{ matrix.shard }}
+          path: end-check/
+          if-no-files-found: ignore
+
+  report:
+    needs: check
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: end-check-*
+          path: end-check
+      - name: Report results
+        run: |
+          node scripts/end-check.mjs --report end-check > end-check/results.md
+          cat end-check/results.md >> "$GITHUB_STEP_SUMMARY"
+          cat end-check/results.md
