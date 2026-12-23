@@ -187,7 +187,8 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
                 if (c < 0 || r < 0 || c >= w || r >= h) continue;
                 const cell = r * w + c;
                 if (cell !== drag.cells[0]) drag.left = true;
-                if (cell !== drag.cells[drag.cells.length - 1] && extend(cell)) changed = true;
+                // つないだあとは、下書きの最後のマスに戻っても、つなぐのをやめるために通す
+                if ((drag.join >= 0 || cell !== drag.cells[drag.cells.length - 1]) && extend(cell)) changed = true;
             }
             drag.at = [x, y];
         }
