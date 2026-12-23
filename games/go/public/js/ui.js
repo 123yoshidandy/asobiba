@@ -720,7 +720,7 @@ export default class UI {
             const winner = view.result?.winner;
             const cpuGame = view.players.some(p => p.isCPU);
             if (winner === null || winner === undefined) return music.play('notify');
-            return music.play(!cpuGame || winner === view.you ? 'win' : 'lose');
+            return music.play((!cpuGame && !this.controller?.isOnline) || winner === view.you ? 'win' : 'lose');
         }
         const last = fresh.filter(e => e.type === 'move' || e.type === 'pass').at(-1);
         if (last && view.players[last.seat]?.isCPU) return music.play(view.myTurn ? 'turn' : 'notify');
