@@ -307,8 +307,17 @@ export default class UI {
         $('#choose-ok').addEventListener('click', () => {
             const held = this.view.disaster.held;
             const tiles = this.discardPicks.map(i => held[i]);
-            $('#choose').close();
+            $('#choose').close('sent');
             this.send({ type: 'discard', tiles });
+        });
+        // Esc や「戻る」で閉じたら、まだ答える番なら開き直す（答えを送って閉じたときは除く）
+        $('#choose').addEventListener('close', () => {
+            const dialog = $('#choose');
+            if (dialog.returnValue === 'sent') {
+                dialog.returnValue = '';
+                return;
+            }
+            if (!dialog.open && this.controller && this.myPrompt('disaster')) dialog.showModal();
         });
     }
 
