@@ -143,6 +143,10 @@ export default class UI {
     // ローカル対戦とオンライン対戦で同じ：前の対戦の表示を消して、コントローラーのビューを描く
     begin(controller) {
         if (this.controller !== controller) this.stopGame();
+        // オンラインの再戦は同じコントローラーで来る。前の対局の結果の予約・窓を残さない
+        this.resultTimer?.();
+        this.resultTimer = null;
+        this.resultClosed = false;
         this.controller = controller;
         this.view = null;
         this.hintCommand = null;
@@ -151,6 +155,7 @@ export default class UI {
         this.dismissedKey = null;
         $('#screen-title').hidden = true;
         $('#screen-game').hidden = false;
+        document.querySelectorAll('dialog[open]').forEach(d => d.close());
         this.render();
         if (!controller.isOnline) controller.scheduleCpu();
     }
@@ -296,6 +301,7 @@ export default class UI {
         });
         // 選ぶダイアログを閉じたら、盤面を見る扱いにする（選択は消さない。下の「選ぶ」で開き直す）
         $('#decide').addEventListener('close', () => {
+            if ($('#decide').open) return;
             if (this.decideKey !== null) this.dismissedKey = this.decideKey;
             this.decideKey = null;
             if (this.view) this.renderActions(this.view);
@@ -389,7 +395,10 @@ export default class UI {
         if (view.season === 'end') this.recordLocalResult(view); // 勝敗は、結果の窓を待たずに記録する（窓が出る前に戻っても残る）
         // 結果の画面は、最後の手の動きが終わってから出す
         if (view.season === 'end' && !this.resultTimer && !$('#result').open) {
-            this.resultTimer = Motion.afterIdle(() => this.showResult(), RESULT_DELAY_MS);
+            this.resultTimer = Motion.afterIdle(() => {
+                this.resultTimer = null;
+                this.showResult();
+            }, RESULT_DELAY_MS);
         }
     }
 
