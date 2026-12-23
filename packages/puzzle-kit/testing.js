@@ -274,11 +274,11 @@ export function testRace({ definition, type, race, session }) {
         return { server, clients };
     }
 
-    const { CPU_LEVELS, normalizeLevel } = race;
+    const { LEVEL_OPTIONS, normalizeLevel } = race;
 
     describe('CPU の強さ', () => {
         it('名前はやさしい・ふつう・つよいの3つで、昔の名前は読むときに直る', () => {
-            expect(CPU_LEVELS.map(l => [l.id, l.label])).toEqual([['easy', 'やさしい'], ['normal', 'ふつう'], ['strong', 'つよい']]);
+            expect(LEVEL_OPTIONS.map(l => [l.id, l.label])).toEqual([['easy', 'やさしい'], ['normal', 'ふつう'], ['strong', 'つよい']]);
             expect(['easy', 'normal', 'strong', 'hard', 'expert', 'novice', undefined, null, 'x'].map(normalizeLevel))
                 .toEqual(['easy', 'normal', 'strong', 'strong', 'strong', 'normal', 'normal', 'normal', 'normal']);
         });

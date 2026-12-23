@@ -6,20 +6,19 @@
  * 時間はゲームの乱数を使わず、渡された乱数（オンラインはサーバーの乱数、タイムアタックは問題のシードから作った乱数）で決める
  */
 
+import { createNormalizeLevel } from './cpu-levels.js';
 import { getType } from './puzzles/registry.js';
 
-export const CPU_LEVELS = [
+// 画面とオンラインの設定に出す強さの表（id は packages/cpu-level の CPU_LEVELS）
+export const LEVEL_OPTIONS = [
     { id: 'easy', label: 'やさしい', factor: 3.5 },
     { id: 'normal', label: 'ふつう', factor: 1 },
     { id: 'strong', label: 'つよい', factor: 0.55 }
 ];
-export const CPU_LEVEL_IDS = CPU_LEVELS.map(level => level.id);
 
 // 保存・部屋の設定から読んだ強さの名前を、今の3つに直す（昔の hard・expert は strong。知らない名前は normal）
-export function normalizeLevel(id) {
-    if (id === 'hard' || id === 'expert') return 'strong';
-    return CPU_LEVEL_IDS.includes(id) ? id : 'normal';
-}
+export const normalizeLevel = createNormalizeLevel({ aliases: { hard: 'strong', expert: 'strong' } });
+
 const THINK_SECONDS = 4;
 const MAX_STEPS = 3000;
 
@@ -52,7 +51,7 @@ function stepsOf(entry) {
 // 問題ごとに、CPU が解くのにかかる時間（ミリ秒）。entries は [{ type, puzzle }]
 // 席ごとの違いは、強さの倍率と乱数のばらつきだけ
 export function cpuDurations(entries, levelId, random) {
-    const level = CPU_LEVELS.find(l => l.id === normalizeLevel(levelId));
+    const level = LEVEL_OPTIONS.find(l => l.id === normalizeLevel(levelId));
     return entries.map((entry) => {
         const seconds = THINK_SECONDS + stepsOf(entry) * getType(entry.type).cpuSecondsPerStep;
         return Math.round(seconds * 1000 * level.factor * (0.8 + random() * 0.4));

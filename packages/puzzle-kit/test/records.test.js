@@ -45,7 +45,7 @@ describe('追加の記録欄（records）', () => {
 
     it('解いたときに、端末の保存を読んで更新する（昔の保存にそのまま足せる）', () => {
         const stored = { bestMoves: { 3: 30 } };
-        const store = { load: (key, fallback) => stored[key] ?? fallback, save: (key, value) => { stored[key] = value; } };
+        const store = { loadJson: (key, fallback) => stored[key] ?? fallback, saveJson: (key, value) => { stored[key] = value; } };
         const first = recordSolved(ONE, { size: 3 }, { moves: new Array(25).fill(0) }, store);
         expect(first).toMatchObject({ values: [25], best: [25], first: false, improved: [true] });
         expect(stored.bestMoves).toEqual({ 3: 25 });

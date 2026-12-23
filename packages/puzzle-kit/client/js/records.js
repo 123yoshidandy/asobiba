@@ -63,14 +63,14 @@ export function measureOf(records, puzzle, state) {
     return Array.isArray(values) && values.length === records.metrics.length && values.every(isCount) ? values : null;
 }
 
-// 解いたときの記録。端末の保存（load・save は storage.js のもの）を更新して、{ values, best, first, improved } を返す（measure できなければ null）
-export function recordSolved(records, puzzle, state, { load, save }) {
+// 解いたときの記録。端末の保存（loadJson・saveJson は storage.js のもの）を更新して、{ values, best, first, improved } を返す（measure できなければ null）
+export function recordSolved(records, puzzle, state, { loadJson, saveJson }) {
     const values = measureOf(records, puzzle, state);
     if (!values) return null;
     const count = records.metrics.length;
-    const all = normalizeRecords(load(records.storageKey, null), count);
+    const all = normalizeRecords(loadJson(records.storageKey, null), count);
     const result = updateRecord(all, String(records.key(puzzle)), values);
-    save(records.storageKey, serializeRecords(all, count));
+    saveJson(records.storageKey, serializeRecords(all, count));
     return { values, ...result };
 }
 
