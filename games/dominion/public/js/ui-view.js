@@ -377,11 +377,20 @@ class UIView {
                         <span>捨て札 ${player.discardCount}</span>
                         ${this.createMatsHtml(player, view)}
                     </div>
+                    ${player === view.me ? '' : this.createGainsHtml(player, player === view.current)}
                 </div>
             `;
         }).join('');
 
         this.elements.playersInfo.innerHTML = html;
+    }
+
+    // ほかの人が直近の番に獲得したカード（同じものはまとめる）。行の高さは、獲得がなくても変えない
+    createGainsHtml(player, isCurrent) {
+        const counts = new Map();
+        (player.recentGains ?? []).forEach(id => counts.set(id, (counts.get(id) ?? 0) + 1));
+        const names = [...counts].map(([id, count]) => `${ALL_CARDS[id.toUpperCase()]?.name ?? id}${count > 1 ? `×${count}` : ''}`);
+        return `<div class="player-gains">${isCurrent ? '今の番' : '前の番'}の獲得：${names.join('・') || 'なし'}</div>`;
     }
 
     // 島マット・原住民の村マット・脇に置いたカードの枚数、酒場マットのカードとトークン（あるときだけ表示する）
@@ -654,8 +663,8 @@ class UIView {
 
         this.elements.logEntries.appendChild(logElement);
 
-        // ヘッダーにも最新のログを1行表示する
-        this.elements.latestLog.textContent = message;
+        // ヘッダーにも最新のログを1行表示する。番の切れ目の行では、直前の手（購入など）を上書きしない
+        if (!/のターン(です|が終了しました)$/.test(message)) this.elements.latestLog.textContent = message;
 
         // アニメーション効果のためのクラスを追加して少し遅れて削除
         logElement.classList.add('log-entry-animation');

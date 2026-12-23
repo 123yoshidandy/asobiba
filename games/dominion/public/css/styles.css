@@ -311,6 +311,15 @@ button.primary {
     display: contents;
 }
 
+.player-gains {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 11px;
+    color: var(--on-felt-muted);
+}
+
 /* プレイヤー一覧（横スクロール） */
 #players-info {
     order: -1;
