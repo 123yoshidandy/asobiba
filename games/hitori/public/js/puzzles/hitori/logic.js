@@ -460,3 +460,12 @@ export function generate(seed, difficulty = 'normal') {
     }
     throw new Error('問題を作れませんでした');
 }
+
+// 赤くした所が反している決まりを、1つだけ短く言う（いくつもあるときは、場所が見て分かるものを先に）。まちがいがなければ null
+export function errorReason(puzzle, state) {
+    const { errors, violations: v } = judge(puzzle, state);
+    if (!errors.length) return null;
+    if (v.adjacent.length) return '黒が隣りあっています';
+    if (v.dup.some(([a, b]) => state.marks[a] === MARK && state.marks[b] === MARK)) return '印のマスで、同じ数字が重なっています';
+    return '白が分かれています';
+}

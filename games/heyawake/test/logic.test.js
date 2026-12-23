@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-    generate, countSolutions, violations, judge, directDeductions, statusOf, solutionBlack, roomsOf, SPECS, BLACK, MARK
+    generate, countSolutions, violations, judge, directDeductions, statusOf, solutionBlack, roomsOf, SPECS, BLACK, MARK, errorReason
 } from '../public/js/puzzles/heyawake/logic.js';
 import heyawake from '../public/js/puzzles/heyawake/index.js';
 import STAGES from '../public/js/puzzles/heyawake/stages.js';
@@ -154,5 +154,28 @@ describe('へやわけのロジック', () => {
             expect(new Set(seeds.map(seed => JSON.stringify(generate(seed, difficulty)))).size).toBe(10);
         }
         expect(heyawake.stages).toHaveLength(30);
+    });
+});
+
+describe('まちがいの一言', () => {
+    const marks = (n, ones = [], twos = []) => Array.from({ length: n }, (_, i) => (ones.includes(i) ? 1 : twos.includes(i) ? 2 : 0));
+
+    it('解けた盤と、解いている途中の盤では、理由が出ない', () => {
+        const puzzle = generate(3, 'easy');
+        let state = heyawake.initialState(puzzle);
+        for (let step = 0; step < 300 && !heyawake.check(puzzle, state).solved; step++) {
+            expect(errorReason(puzzle, state)).toBeNull();
+            state = heyawake.applyInput(puzzle, state, heyawake.hint(puzzle, state).input);
+        }
+        expect(heyawake.check(puzzle, state).solved).toBe(true);
+        expect(errorReason(puzzle, state)).toBeNull();
+    });
+
+    it('破っている決まりを、1つだけ言う', () => {
+        expect(errorReason({ size: 3, rooms: [{ r: 0, c: 0, h: 3, w: 3, n: 1 }] }, { marks: marks(9, [0, 1], []) })).toBe('黒が隣りあっています');
+        expect(errorReason({ size: 3, rooms: [{ r: 0, c: 0, h: 3, w: 3, n: 1 }] }, { marks: marks(9, [0, 2], []) })).toBe('部屋の黒が、数字より多いです');
+        expect(errorReason({ size: 3, rooms: [0, 1, 2].map(c => ({ r: 0, c, h: 3, w: 1, n: null })) }, { marks: marks(9, [], [0, 1, 2]) })).toBe('白が、3つの部屋を貫いています');
+        expect(errorReason({ size: 3, rooms: [{ r: 0, c: 0, h: 3, w: 3, n: 2 }] }, { marks: marks(9, [], [0, 1, 2, 3, 4, 5, 6, 7]) })).toBe('部屋の黒が、数字に届かなくなりました');
+        expect(errorReason({ size: 3, rooms: [{ r: 0, c: 0, h: 3, w: 3, n: null }] }, { marks: marks(9, [1, 3], []) })).toBe('白が分かれています');
     });
 });

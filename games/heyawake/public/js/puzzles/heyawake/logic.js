@@ -528,3 +528,20 @@ export function generate(seed, difficulty = 'normal') {
     }
     throw new Error('問題を作れませんでした');
 }
+
+// 赤くした所が反している決まりを、1つだけ短く言う（いくつもあるときは、場所が見て分かるものを先に）。まちがいがなければ null
+export function errorReason(puzzle, state) {
+    const { errors, violations: v } = judge(puzzle, state);
+    if (!errors.length) return null;
+    if (v.adjacent.length) return '黒が隣りあっています';
+    const ix = indexOf(puzzle);
+    const rooms = ix.rooms.filter(room => room.n !== null).map(room => ({
+        n: room.n,
+        black: room.cells.filter(c => state.marks[c] === BLACK).length,
+        open: room.cells.filter(c => state.marks[c] === EMPTY).length
+    }));
+    if (rooms.some(r => r.black > r.n)) return '部屋の黒が、数字より多いです';
+    if (ix.windows.some(win => win.cells.every(c => state.marks[c] === MARK))) return '白が、3つの部屋を貫いています';
+    if (rooms.some(r => r.black + r.open < r.n)) return '部屋の黒が、数字に届かなくなりました';
+    return '白が分かれています';
+}

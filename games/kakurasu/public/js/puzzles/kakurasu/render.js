@@ -7,7 +7,7 @@
  */
 
 import { injectStyle, el, svg, observeSize } from '../common/dom.js';
-import { lineStatus } from './logic.js';
+import { lineStatus, errorReason } from './logic.js';
 import * as Motion from '../../motion/motion.js';
 
 const CSS = `
@@ -153,7 +153,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
             decoration = options;
             if (options.highlight?.length) selected = options.highlight[0];
             if (options.errors?.length) {
-                note.textContent = '！のマスは、いまの時点でまちがいです（数字を超えた・数字に届かなくなった）。赤い数字も同じです';
+                note.textContent = `！のマスは、いまの時点でまちがいです（${errorReason(puzzle, state)}）。赤い数字も同じです`;
             } else note.textContent = LEGEND;
             paint();
         },
