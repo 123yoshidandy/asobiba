@@ -25,6 +25,7 @@ const RESULT_DELAY_MS = 1200;
 const CLOCK_MS = 100;
 const TOAST_MS = 1800;
 const BANNER_MS = 1300;
+const WIN_BANNER_MS = 5000; // 当たりの帯は次の札がめくれるまで出す（めくれないときの上限）
 const FOUL_MS = 1300;   // お手つきを、持ち札の札に出しておく時間
 const FLY_MS = 480;
 const REPLAY_SPEEDS = [1, 2, 4];
@@ -57,7 +58,8 @@ const app = {
     clockTimer: null,
     pingTimer: null,
     toastTimer: null,
-    bannerTimer: null
+    bannerTimer: null,
+    bannerUntilFlip: false  // 当たりの帯を出していて、次の札がめくれたら消す
 };
 
 const seconds = ms => `${(ms / 1000).toFixed(2)}秒`;
@@ -208,6 +210,18 @@ function tickClock() {
     if (!view) return;
     $('#clock').textContent = view.stockCount > 0 ? `残り ${view.stockCount}枚` : '最後のカード';
     $('#clock').classList.toggle('low', view.stockCount <= 6 && view.phase === 'play');
+    paintBellLock(view);
+}
+
+// お手つきのあとの、鳴らせない間はベルを暗くする（押すと理由が出るように、disabled にはしない）
+function paintBellLock(view) {
+    const controller = app.controller;
+    let locked = false;
+    if (controller && !controller.isReplay && view.phase === 'play' && view.viewer !== null) {
+        const now = controller.isOnline ? controller.net.serverNow() - view.startedAt : controller.now();
+        locked = now < view.players[view.viewer].lockUntil;
+    }
+    $('#bell').classList.toggle('locked', locked);
 }
 
 // ===== 描画 =====
@@ -282,8 +296,9 @@ function renderPlayers(view) {
     $('#players').innerHTML = view.players.map(player => {
         const fouled = app.fouls.some(foul => foul.seat === player.seat);
         const gained = app.fouls.filter(foul => foul.seat !== player.seat).length;
+        const bonus = player.points ? `<span class="player-points">（札${player.cards}）</span>` : '';
         const badge = fouled ? '<span class="foul-badge ng">お手つき</span>' : gained ? `<span class="foul-badge">+${gained}</span>` : '';
-        return `<span class="player-chip${fouled ? ' foul' : ''}" data-seat="${player.seat}"><span class="player-name">${escapeHtml(player.name)}</span><span class="player-count">${player.cards}枚${player.points ? `<span class="player-points"> +${player.points}点</span>` : ''}</span>${badge}</span>`;
+        return `<span class="player-chip${fouled ? ' foul' : ''}" data-seat="${player.seat}"><span class="player-name">${escapeHtml(player.name)}</span><span class="player-count">${player.cards + player.points}点${bonus}</span>${badge}</span>`;
     }).join('');
 }
 
@@ -342,16 +357,21 @@ function measureTable() {
 // 当たりのベル：表のカードが鳴らした人の所へ飛ぶ。まちがい：その人の札が赤くなり、ほかの人の札に +1 が出る
 function animate(events, before, view) {
     for (const event of events) {
+        if (app.bannerUntilFlip && (event.type === 'flip' || event.type === 'end')) hideBanner();
         if (event.type !== 'ring') continue;
         // 表のカードは、鳴らした人の枚数の札へ飛ぶ
         const target = document.querySelector(`#players .player-chip[data-seat="${event.seat}"]`) ?? $('#bell');
         const name = view.players[event.seat]?.name ?? '';
         const me = event.seat === view.viewer;
         if (event.ok) {
-            showBanner(`${me ? humanName() : name}：ベル！ ${event.fruits.map(fruit => FRUIT_NAMES[fruit]).join('・')}が5つ　+${event.gained}枚\n${seconds(event.reaction)}`);
+            showBanner(`${me ? humanName() : name}：ベル！ ${event.fruits.map(fruit => FRUIT_NAMES[fruit]).join('・')}が5つ　+${event.gained}枚\n${seconds(event.reaction)}`, event.cards);
+            // オンラインは場が進み続けるので、誰かが当てたら、遊び方・ログの窓を閉じて盤を見せる
+            if (app.controller?.isOnline) for (const dialog of [$('#help-dialog'), $('#log')]) if (dialog.open) dialog.close();
             if (!reducedMotion() && target) [...before.values()].forEach((from, i) => fly(from, target, i));
         } else {
             showFoul(event.seat);
+            // 自分のお手つきは、何がいくつだったかを出す
+            if (me && event.totals) showBanner(foulText(event.totals));
         }
         if (me || !app.controller?.isOnline) ringBell();
     }
@@ -405,19 +425,33 @@ function playSounds(events, view) {
     }
 }
 
-function showBanner(text) {
+function foulText(totals) {
+    const list = totals.map((total, fruit) => (total ? `${FRUIT_NAMES[fruit]}${total}` : '')).filter(Boolean);
+    return list.length ? `お手つき（5つはなし）\n${list.join('・')}` : 'お手つき（場にカードがありません）';
+}
+
+// cards を渡すと、当たった札の小さな絵を並べて、次の札がめくれるまで出す
+function showBanner(text, cards) {
     const banner = $('#banner');
     banner.textContent = text;
+    if (cards?.length) {
+        const row = document.createElement('div');
+        row.className = 'banner-cards';
+        row.innerHTML = cards.map(card => `<div class="card" aria-label="${cardLabel(card)}">${cardSvg(card)}</div>`).join('');
+        banner.appendChild(row);
+    }
+    app.bannerUntilFlip = Boolean(cards?.length);
     banner.hidden = false;
     banner.classList.remove('show');
     void banner.offsetWidth;
     banner.classList.add('show');
     clearTimeout(app.bannerTimer);
-    app.bannerTimer = setTimeout(hideBanner, BANNER_MS);
+    app.bannerTimer = setTimeout(hideBanner, app.bannerUntilFlip ? WIN_BANNER_MS : BANNER_MS);
 }
 
 function hideBanner() {
     clearTimeout(app.bannerTimer);
+    app.bannerUntilFlip = false;
     $('#banner').hidden = true;
 }
 
@@ -470,6 +504,8 @@ function showLog() {
 
 function openDialog(dialog) {
     app.controller?.pause();
+    const note = dialog.querySelector('.running-note');
+    if (note) note.hidden = !(app.controller?.isOnline && app.view?.phase === 'play');
     if (!dialog.open) dialog.showModal();
 }
 
