@@ -113,3 +113,26 @@ describe('CPU', () => {
         expect(b.wins[0] / b.finished).toBeGreaterThan(0.28);
     });
 });
+
+describe('ルールの組み合わせ', () => {
+    it('どの組み合わせでも、CPU だけで最後まで進み、記録から再現できる', () => {
+        const keys = Object.keys(NO_RULES);
+        for (let mask = 0; mask < 1 << keys.length; mask++) {
+            const rules = Object.fromEntries(keys.map((key, i) => [key, Boolean(mask & (1 << i))]));
+            const profile = [PROFILES.normal, PROFILES.strong, PROFILES.random][mask % 3];
+            const game = playOut(new Game(players(3 + mask % 3, true), { seed: mask + 1, rules, rounds: 3 }), profile);
+            expect(game.isOver()).toBe(true);
+            const saved = game.persist();
+            expect(snapshot(Game.replay(saved.players, saved.options, saved.commands))).toBe(snapshot(game));
+        }
+    });
+
+    it('階段なしのとき、CPU とヒントは階段を出さない', () => {
+        const rules = { ...NO_RULES, stairs: false };
+        const game = makeGame(1, { rules });
+        setup(game, { hands: [['3S', '4S', '5S', 'KH'], ['7H', '7D'], ['8H', '8D'], ['9H', '9D']] });
+        for (const profile of Object.values(PROFILES)) {
+            expect(chooseCpuCommand(game, 0, profile).cards).toHaveLength(1);
+        }
+    });
+});

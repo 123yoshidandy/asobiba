@@ -19,6 +19,7 @@
  * - 決めたラウンド数（3 か 5）が終わったとき、点の合計が一番多い人の勝ち
  *
  * 切り替えられるルール（options.rules）
+ * - stairs 階段：同じマークで数字が続く3枚以上をまとめて出せる
  * - revolution 革命：同じ数字を4枚以上出すと、強さが逆になる（ジョーカーはいちばん強いまま）。もう一度起きると戻る。ラウンドが終わると戻る
  * - eight 8切り：8を含む札を出すと、場を流して、出した人が続けて始める
  * - fall 都落ち：前のラウンドの大富豪が1位であがれなかったら、その場で大貧民になる
@@ -54,6 +55,7 @@ export const RULES = {
     revolution: { label: '革命', default: true },
     eight: { label: '8切り', default: true },
     fall: { label: '都落ち', default: true },
+    stairs: { label: '階段', default: true },
     bind: { label: '縛り', default: false },
     spade3: { label: 'スペ3返し', default: false },
     jback: { label: '11バック', default: false }
@@ -164,6 +166,7 @@ export const fitsLock = (play, lock) => (play.joker ? suitsFit(play.suits, lock)
 export function whyNot(play, ctx) {
     if (!play) return 'その組み合わせは出せません';
     const { field, reversed, lock, rules } = ctx;
+    if (play.type === 'seq' && rules.stairs === false) return '階段はなしのルールです';
     if (!field) return null;
     if (play.type !== field.type || play.count !== field.count) return `場と同じ形（${shapeText(field)}）で出します`;
     if (field.type === 'single' && field.rank === JOKER_RANK) {
