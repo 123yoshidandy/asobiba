@@ -29,6 +29,9 @@ const SETTINGS_KEY = 'dune-imperium.settings';
 const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
 export const COLORS = ['#e2554a', '#4d8fe6', '#3fae5a', '#e8c33a'];
 const RESULT_DELAY_MS = 900;
+const TAP_GUARD_MS = 450; // 窓が開いた（中身が変わった）直後の、指やマウスの二度押しは受けない
+// 前の番からの出来事を数え直す操作（決めごとの答えや、陰謀カードでは数え直さない）
+const TURN_COMMANDS = ['agent', 'reveal', 'done', 'pass', 'combat'];
 
 // 動きの目印：エージェントは「場所:席」、旗は場所、影響力は「勢力:何番目」、数は欄ごとの何番目か
 const AGENTS = { key: el => `${el.closest('[data-space]')?.dataset.space}:${el.dataset.seat}`, value: () => '' };
@@ -150,6 +153,8 @@ export default class UI {
         this.dismissedKey = null;   // 盤面を見るために閉じた決めごと
         this.marketKey = null;      // 買い物のダイアログを開いた番の印
         this.resultTimer = null;
+        this.guardUntil = 0;        // これより前の click は受けない（performance.now の時刻）
+        this.seenLogs = 0;          // 自分が最後に番の操作をしたときの記録の数
         $('#title-art').innerHTML = titleArtHtml();
         $('#help-body').innerHTML = helpHtml();
         $('#leader').innerHTML = `<option value="random">おまかせ</option>${LEADERS.map(l => `<option value="${l.id}">${l.name}</option>`).join('')}`;
@@ -224,6 +229,8 @@ export default class UI {
         this.decideKey = null;
         this.dismissedKey = null;
         this.marketKey = null;
+        this.guardUntil = 0;
+        this.seenLogs = controller.getView().logs.length;
         $('#screen-title').hidden = true;
         $('#screen-game').hidden = false;
         this.render();
@@ -259,11 +266,21 @@ export default class UI {
         this.selSpace = null;
         this.info = null;
         this.sending = command;
+        if (TURN_COMMANDS.includes(command.type) && this.view) this.seenLogs = this.view.logs.length;
         try {
             return this.controller.send(command);
         } finally {
             this.sending = null;
         }
+    }
+
+    guard() {
+        this.guardUntil = performance.now() + TAP_GUARD_MS;
+    }
+
+    // キーボードからの操作（detail が 0）は、二度押しにならないので待たせない
+    guarded(event) {
+        return event.detail > 0 && performance.now() < this.guardUntil;
     }
 
     renderSetup() {
@@ -345,7 +362,7 @@ export default class UI {
 
         $('#board').addEventListener('click', (event) => {
             const tile = event.target.closest('[data-space]');
-            if (tile) this.tapSpace(tile.dataset.space);
+            if (tile) this.tapSpace(tile.dataset.space, event);
         });
         $('#hand').addEventListener('click', (event) => {
             const card = event.target.closest('[data-card]');
@@ -371,6 +388,7 @@ export default class UI {
             if (!button || button.disabled) return;
             if (button.dataset.act === 'hint') return this.showHint();
             if (button.dataset.act === 'choose') {
+                if (this.guarded(event)) return;
                 this.decideKey = null;
                 $('#decide').close();
                 this.send({ type: 'choose', index: Number(button.dataset.index) });
@@ -381,7 +399,9 @@ export default class UI {
             if (!button || button.disabled) return;
             if (button.dataset.act === 'hint') return this.showHint();
             if (button.dataset.act === 'close') return $('#market').close();
+            if (['buy', 'done'].includes(button.dataset.act) && this.guarded(event)) return;
             if (button.dataset.act === 'buy') {
+                this.guard();
                 const slot = /^\d+$/.test(button.dataset.slot) ? Number(button.dataset.slot) : button.dataset.slot;
                 this.send({ type: 'buy', slot });
             }
@@ -448,15 +468,16 @@ export default class UI {
         this.render();
     }
 
-    tapSpace(space) {
+    tapSpace(space, event) {
         const v = this.view;
         if (!v) return;
         if (this.myAct() && this.cardsFor(space).length) {
             if (this.selSpace === space && this.selCard !== null && this.spacesFor(this.selCard).includes(space)) {
-                this.send({ type: 'agent', card: this.selCard, space });
+                if (!this.guarded(event)) this.send({ type: 'agent', card: this.selCard, space });
                 return;
             }
             music.play('select');
+            this.guard();
             this.selSpace = space;
             this.info = null;
             if (this.selCard !== null && !this.spacesFor(this.selCard).includes(space)) this.selCard = null;
@@ -745,9 +766,8 @@ export default class UI {
         const buttons = [];
         const p = v.pending;
         const local = !this.controller?.isOnline;
-        if (this.info) {
-            desc = this.info.startsWith('s:') ? spaceText(this.info.slice(2)) + this.occupantText(v, this.info.slice(2)) : cardText(me.hand[Number(this.info.slice(2))] ?? '');
-        } else if (v.phase === 'over') {
+        if (this.info?.startsWith('c:') && !me.hand[Number(this.info.slice(2))]) this.info = null;
+        if (v.phase === 'over') {
             desc = 'ゲーム終了';
         } else if (p?.seat === v.you && p.options) {
             desc = decideTitle(p, v);
@@ -758,7 +778,7 @@ export default class UI {
                 desc = `${spaceText(this.selSpace)}<br>${cardText(me.hand[this.selCard])}`;
                 buttons.push('<button class="btn secondary" data-act="cancel">戻す</button>', '<button class="btn primary" data-act="send">送る</button>');
             } else if (this.selCard !== null) {
-                desc = `${cardText(me.hand[this.selCard])}<br><span class="muted">${this.spacesFor(this.selCard).length ? '送る場所を選ぶ' : 'このカードで送れる場所はない'}</span>`;
+                desc = `${cardText(me.hand[this.selCard])}<br><span class="muted">${this.spacesFor(this.selCard).length ? '送る場所を選ぶ' : `このカードで送れる場所はない${v.blocked?.cards[this.selCard] ? `（${v.blocked.cards[this.selCard]}）` : ''}`}</span>`;
                 buttons.push('<button class="btn secondary" data-act="reveal">公開</button>');
             } else if (this.selSpace) {
                 desc = `${spaceText(this.selSpace)}<br><span class="muted">送るカードを選ぶ</span>`;
@@ -781,7 +801,27 @@ export default class UI {
             news = true;
             desc = v.logs.slice(-2).map(l => escapeHtml(l.text)).join('<br>');
         }
+        if (this.info) {
+            news = false;
+            desc = this.info.startsWith('s:') ? this.spaceInfo(v, this.info.slice(2)) : cardText(me.hand[Number(this.info.slice(2))]);
+        } else if (!news && v.phase !== 'over' && this.selCard === null && this.selSpace === null) {
+            desc += this.sinceText(v);
+        }
         $('#actions').innerHTML = `<div class="desc${news ? ' news' : ''}">${desc}</div><div class="act-buttons">${buttons.join('')}</div>`;
+    }
+
+    spaceInfo(v, space) {
+        const reason = this.myAct() ? v.blocked?.spaces[space] : null;
+        return spaceText(space) + this.occupantText(v, space) + (reason ? `<br><span class="muted">置けない：${reason}</span>` : '');
+    }
+
+    // 前の自分の番の操作より後の、ほかの人の手と戦いの結果（戦いの結果を先に出す）
+    sinceText(v) {
+        const result = /^戦力：|^紛争にはだれも|位(（同点）)?：/;
+        const lines = v.logs.slice(this.seenLogs).filter(l => l.seat !== v.you || result.test(l.text)).map(l => l.text);
+        if (!lines.length) return '';
+        const sorted = [...lines.filter(t => result.test(t)), ...lines.filter(t => !result.test(t))];
+        return `<br><span class="muted">前の番から：${sorted.map(escapeHtml).join('<br>')}</span>`;
     }
 
     occupantText(v, space) {
@@ -797,6 +837,7 @@ export default class UI {
         const key = `${v.commandCount}:${p.kind}`;
         if (this.decideKey === key || this.dismissedKey === key) return;
         this.decideKey = key;
+        this.guard();
         $('#decide-title').textContent = decideTitle(p, v).replace(/<[^>]+>/g, '');
         $('#decide-note').innerHTML = decideNote(p, v);
         this.renderDecideBody(v);
@@ -847,7 +888,10 @@ export default class UI {
         }
         this.marketKey = key;
         this.renderMarket(v);
-        if (!$('#market').open) $('#market').showModal();
+        if (!$('#market').open) {
+            this.guard();
+            $('#market').showModal();
+        }
         $('#market-title').focus();
     }
 
@@ -967,13 +1011,14 @@ export default class UI {
         if (!v || v.phase !== 'over') return;
         const won = v.winners.includes(v.you);
         $('#result-title').textContent = won ? (v.winners.length > 1 ? (v.winners.length === v.players.length ? '引き分け' : '同点で1位') : 'あなたの勝ち') : `${v.winners.map(s => v.players[s].name).join('と')}の勝ち`;
-        const rows = [...v.players].sort((a, b) => b.vp - a.vp || b.spice - a.spice || b.solari - a.solari).map(p => `
+        const rows = [...v.players].sort((a, b) => b.vp - a.vp || b.spice - a.spice || b.solari - a.solari || b.water - a.water || b.garrison - a.garrison).map(p => `
             <tr class="${p.id === v.you ? 'you' : ''}${v.winners.includes(p.id) ? ' win' : ''}">
                 <th><span class="dot" style="--c:${COLORS[p.id]}"></span>${escapeHtml(p.name)}</th>
-                <td class="total">${p.vp}</td><td>${p.spice}</td><td>${p.solari}</td><td>${p.water}</td>
+                <td class="total">${p.vp}</td><td>${p.spice}</td><td>${p.solari}</td><td>${p.water}</td><td>${p.garrison}</td>
             </tr>`).join('');
         const leaders = v.players.map(p => `${escapeHtml(p.name)}：${LEADER_BY_ID[p.leader].name}`).join('<br>');
-        $('#result-table').innerHTML = `<table><thead><tr><th></th><th>点</th><th>スパイス</th><th>ソラリ</th><th>水</th></tr></thead><tbody>${rows}</tbody></table>
+        $('#result-table').innerHTML = `<table><thead><tr><th></th><th>点</th><th>スパイス</th><th>ソラリ</th><th>水</th><th>部隊</th></tr></thead><tbody>${rows}</tbody></table>
+            ${[tieReason(v), ...v.logs.filter(l => l.text.endsWith('」で1点を得た')).map(l => `終わりの陰謀カード：${l.text}`)].filter(Boolean).map(t => `<p class="muted">${escapeHtml(t)}</p>`).join('')}
             <div class="lords">${leaders}</div>`;
         $('#result').showModal();
     }
@@ -985,6 +1030,17 @@ export default class UI {
         clearTimeout(this.toastTimer);
         this.toastTimer = setTimeout(() => el.classList.remove('show'), 1800);
     }
+}
+
+// 点が並んだときに、何の差で勝ちが決まったか
+export function tieReason(v) {
+    const winner = v.players[v.winners[0]];
+    const rivals = v.players.filter(p => !v.winners.includes(p.id) && p.vp === winner.vp);
+    if (!rivals.length) return '';
+    const keys = [['spice', 'スパイス'], ['solari', 'ソラリ'], ['water', '水'], ['garrison', '駐屯地の部隊']];
+    // いちばん後ろの項目まで競った相手との差を出す
+    const at = Math.max(...rivals.map(p => keys.findIndex(([k]) => p[k] !== winner[k])));
+    return at < 0 ? '' : `点が同じときは、${keys[at][1]}の差で決まりました`;
 }
 
 function agentsHtml(p) {
