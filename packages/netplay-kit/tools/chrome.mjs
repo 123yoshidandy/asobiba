@@ -13,6 +13,9 @@
  *   await chrome.close();
  *
  * 音は既定で消す（headless でも鳴る）。音を確かめたいときは launchChrome({ mute: false })
+ * port: 0 にすると、Chrome が空いているポートを選ぶ（ほかの作業とぶつからない）
+ * CI（Linux で環境変数 CI がある）では、サンドボックスなどを切る引数を自動で足す
+ * DevTools のイベントは chrome.listeners.set(sessionId, (method, params) => {}) で受け取る
  */
 
 import fs from 'node:fs';
@@ -27,16 +30,24 @@ const CHROME_PATHS = [
     '/usr/bin/chromium'
 ].filter(Boolean);
 
+export const findChrome = () => CHROME_PATHS.find(p => fs.existsSync(p)) ?? null;
+
+// CI で足す引数。Ubuntu 24.04 は、権限のないユーザー名前空間を制限していて、Chrome のサンドボックスが使えない
+export const ciChromeArgs = () => (process.platform === 'linux' && process.env.CI
+    ? ['--no-sandbox', '--disable-dev-shm-usage', '--disable-gpu']
+    : []);
+
 // node が close を呼ばずに終わるとき（process.exit・未処理の例外）にも、起動した Chrome を止める
 const running = new Set();
 process.on('exit', () => running.forEach(cleanup => cleanup()));
 
 // Chrome を起動して、DevTools Protocol につなぐ
 // close() は Chrome の終了を待ち（killTimeout ミリ秒で SIGKILL）、一時的なユーザーデータのディレクトリを消す
-export async function launchChrome({ port = 9333, headless = true, mute = true, killTimeout = 5000, chromePath = CHROME_PATHS.find(p => fs.existsSync(p)) } = {}) {
+// args は足す引数。launchTimeout は起動を待つ上限、timeoutMs は DevTools への1回の要求を待つ上限（0 は上限なし）
+export async function launchChrome({ port = 9333, headless = true, mute = true, killTimeout = 5000, chromePath = findChrome(), args = [], launchTimeout = 10000, timeoutMs } = {}) {
     if (!chromePath) throw new Error('Chrome が見つかりません。CHROME_PATH で場所を指定してください');
     // 使われているポートで起動すると、前に残った Chrome につながってしまい、close でもそれを止められない
-    if (await fetchJson(`http://127.0.0.1:${port}/json/version`).then(() => true, () => false)) {
+    if (port !== 0 && await fetchJson(`http://127.0.0.1:${port}/json/version`).then(() => true, () => false)) {
         throw new Error(`ポート ${port} はすでに使われています。前の Chrome が残っていないか pgrep -fl 'remote-debugging-port=${port}' で確かめてください`);
     }
     const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'netplay-chrome-'));
@@ -46,7 +57,9 @@ export async function launchChrome({ port = 9333, headless = true, mute = true, 
         '--no-first-run',
         '--no-default-browser-check',
         ...(headless ? ['--headless=new'] : []),
-        ...(mute ? ['--mute-audio'] : [])
+        ...(mute ? ['--mute-audio'] : []),
+        ...ciChromeArgs(),
+        ...args
     ], { stdio: 'ignore' });
 
     let alive = true;
@@ -83,8 +96,10 @@ export async function launchChrome({ port = 9333, headless = true, mute = true, 
 
     let chrome;
     try {
-        const version = await waitForJson(`http://127.0.0.1:${port}/json/version`, 10000, () => alive);
-        chrome = await connectChrome(version.webSocketDebuggerUrl);
+        const url = port === 0
+            ? await waitForPortFile(path.join(profile, 'DevToolsActivePort'), launchTimeout, () => alive)
+            : (await waitForJson(`http://127.0.0.1:${port}/json/version`, launchTimeout, () => alive)).webSocketDebuggerUrl;
+        chrome = await connectChrome(url, { timeoutMs });
     } catch (error) {
         await stop();
         throw error;
@@ -103,7 +118,7 @@ export async function launchChrome({ port = 9333, headless = true, mute = true, 
 const CDP_TIMEOUT_MS = 30000; // DevTools への1回の要求を待つ上限
 
 // 起動している Chrome につなぐ
-export async function connectChrome(webSocketDebuggerUrl) {
+export async function connectChrome(webSocketDebuggerUrl, { timeoutMs: defaultTimeoutMs = CDP_TIMEOUT_MS } = {}) {
     const ws = new WebSocket(webSocketDebuggerUrl);
     await new Promise((resolve, reject) => {
         ws.addEventListener('open', resolve);
@@ -113,9 +128,22 @@ export async function connectChrome(webSocketDebuggerUrl) {
     let nextId = 0;
     const pending = new Map();
     const consoleListeners = new Map(); // sessionId → ページのコンソールに出た内容を受け取る関数
+    const exceptionListeners = new Map(); // sessionId → ページで捕まらなかった例外を受け取る関数
+    const listeners = new Map(); // sessionId → (method, params) で、そのタブの全部のイベントを受け取る関数
+    const failPending = (error, sessionId) => {
+        for (const [id, entry] of pending) {
+            if (sessionId && entry.sessionId !== sessionId) continue;
+            pending.delete(id);
+            entry.reject(error);
+        }
+    };
     ws.addEventListener('message', (event) => {
         const message = JSON.parse(event.data);
-        if (message.id && pending.has(message.id)) {
+        if (message.method && message.sessionId) listeners.get(message.sessionId)?.(message.method, message.params);
+        if (message.method === 'Inspector.targetCrashed') {
+            // タブが落ちると返事が来ないので、そのタブの要求を待つのをやめる
+            failPending(new Error('タブが落ちました（メモリ不足など）'), message.sessionId);
+        } else if (message.id && pending.has(message.id)) {
             const { resolve, reject } = pending.get(message.id);
             pending.delete(message.id);
             if (message.error) reject(new Error(JSON.stringify(message.error)));
@@ -123,16 +151,20 @@ export async function connectChrome(webSocketDebuggerUrl) {
         } else if (message.method === 'Runtime.consoleAPICalled') {
             const text = message.params.args.map(arg => arg.value ?? arg.description).join(' ');
             consoleListeners.get(message.sessionId)?.(`${message.params.type}: ${text}`);
+        } else if (message.method === 'Runtime.exceptionThrown') {
+            const details = message.params.exceptionDetails;
+            exceptionListeners.get(message.sessionId)?.(details.exception?.description ?? details.text);
         }
     });
     // 要求には時間の上限を付け、Chrome が落ちて（ソケットが閉じて）も待ち続けないようにする
-    const cdp = (method, params = {}, sessionId, timeoutMs = CDP_TIMEOUT_MS) => new Promise((resolve, reject) => {
+    const cdp = (method, params = {}, sessionId, timeoutMs = defaultTimeoutMs) => new Promise((resolve, reject) => {
         const id = ++nextId;
-        const timer = setTimeout(() => {
+        const timer = timeoutMs > 0 ? setTimeout(() => {
             pending.delete(id);
             reject(new Error(`Chrome の返事がありません（${timeoutMs}ms）: ${method}`));
-        }, timeoutMs);
+        }, timeoutMs) : null;
         pending.set(id, {
+            sessionId,
             resolve: value => { clearTimeout(timer); resolve(value); },
             reject: error => { clearTimeout(timer); reject(error); }
         });
@@ -143,24 +175,23 @@ export async function connectChrome(webSocketDebuggerUrl) {
             pending.delete(id);
         }
     });
-    ws.addEventListener('close', () => {
-        for (const { reject } of [...pending.values()]) reject(new Error('Chrome との接続が閉じました'));
-        pending.clear();
-    });
+    ws.addEventListener('close', () => failPending(new Error('Chrome との接続が閉じました')));
 
     // ページを開く。ready に式を渡すと、それが true になるまで待つ（画面の準備ができるまで）
-    // mobile: true でスマホの画面の大きさにする
-    async function openPage(url, { ready = 'true', mobile = true, onConsole = null } = {}) {
+    // mobile: true でスマホの画面の大きさ（width・height）にする
+    async function openPage(url, { ready = 'true', mobile = true, width = 375, height = 667, onConsole = null, onException = null } = {}) {
         const { targetId } = await cdp('Target.createTarget', { url: 'about:blank' });
         const { sessionId } = await cdp('Target.attachToTarget', { targetId, flatten: true });
+        await cdp('Inspector.enable', {}, sessionId);
         await cdp('Page.enable', {}, sessionId);
         await cdp('Runtime.enable', {}, sessionId);
         // ファイルを直したあとの試験で、古い JS をキャッシュから読まないようにする
         await cdp('Network.enable', {}, sessionId);
         await cdp('Network.setCacheDisabled', { cacheDisabled: true }, sessionId);
         if (onConsole) consoleListeners.set(sessionId, onConsole);
+        if (onException) exceptionListeners.set(sessionId, onException);
         if (mobile) {
-            await cdp('Emulation.setDeviceMetricsOverride', { width: 375, height: 667, deviceScaleFactor: 2, mobile: true }, sessionId);
+            await cdp('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 2, mobile: true }, sessionId);
         }
 
         const page = {
@@ -205,10 +236,19 @@ export async function connectChrome(webSocketDebuggerUrl) {
         return page;
     }
 
+    // 閉じ終わるのを待つ（先に Chrome を止めると、閉じる手続きの返事が来ず、node が 30 秒ほど終わらない）
+    const close = () => new Promise(resolve => {
+        if (ws.readyState === WebSocket.CLOSED) return resolve();
+        const timer = setTimeout(resolve, 2000);
+        ws.addEventListener('close', () => { clearTimeout(timer); resolve(); });
+        ws.close();
+    });
+
     return {
         cdp,
+        listeners,
         openPage,
-        close: async () => ws.close()
+        close
     };
 }
 
@@ -227,6 +267,17 @@ async function waitForJson(url, timeout = 10000, isAlive = () => true) {
         }
     }
     throw new Error(`Chrome が起動しませんでした: ${url}`);
+}
+
+// Chrome が選んだポートと接続先は、プロファイルの DevToolsActivePort に2行で書かれる
+async function waitForPortFile(file, timeout, isAlive) {
+    const start = Date.now();
+    while (Date.now() - start < timeout && isAlive()) {
+        const [port, wsPath] = fs.existsSync(file) ? fs.readFileSync(file, 'utf8').trim().split('\n') : [];
+        if (wsPath) return `ws://127.0.0.1:${port}${wsPath}`;
+        await new Promise(resolve => setTimeout(resolve, 100));
+    }
+    throw new Error('Chrome が起動しませんでした');
 }
 
 // 結果を「OK／NG 名前」の形で集める（最後に report() で表示し、NG があれば終了コード1）
