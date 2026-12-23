@@ -128,8 +128,10 @@ export default class Game {
         const spy = spies.length === 1 ? spies[0] : null;
         if (spy !== null) this.players[spy].tokens++;
         const reveal = Object.fromEntries(alive.map(s => [s, this.hands[s][0]]));
+        // 同じ数のときに比べる、出したカードの合計（結果の窓に出す）
+        const sums = Object.fromEntries(alive.map(s => [s, this.discards[s].reduce((a, b) => a + b, 0)]));
         this.addEvent({
-            type: 'roundEnd', winners, spy, reveal, setAside: this.setAside,
+            type: 'roundEnd', winners, spy, reveal, sums, setAside: this.setAside,
             tokens: this.players.map(p => p.tokens), byElimination: alive.length === 1
         });
         // 勝つのに要る数に届いた人が 1 人なら、その人の勝ち（同時に届いて同じ数なら、もう 1 ラウンド）

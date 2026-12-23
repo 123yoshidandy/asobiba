@@ -3,10 +3,38 @@
  * 自分だけが知っている中身（secret）は「（あなただけ）」を付けて書く
  */
 
-import { cardName } from './cards.js';
+import { cardName, BARON, PRINCE, PRINCESS } from './cards.js';
 import { currentUser } from './netplay/user-stats.js';
 
 const ONLY_YOU = '（あなただけ）';
+
+// ラウンドの結果の説明。全員に見えた情報（出した札・捨てた札・公開した手札）だけで作る
+// end は roundEnd のイベント。返す値：{ how: 決まり方, sums: 合計を見せる席ごとの値（なければ null）, outs: { 席: 脱落の理由 } }
+export function summarizeRound(view, end) {
+    const name = seat => (seat === view.seat ? (currentUser() || 'あなた') : view.players[seat].name);
+    const outs = {};
+    let play = null;
+    for (const e of view.events) {
+        if (e.round !== end.round) continue;
+        if (e.type === 'play') play = e;
+        if (e.type !== 'out') continue;
+        const left = e.cards.length ? `（持っていた札：${e.cards.map(cardName).join('・')}）` : '';
+        if (e.reason === 'guard' && play) outs[e.seat] = `${name(play.seat)}の兵士で当てられた${left}`;
+        else if (e.reason === 'baron' && play?.card === BARON) outs[e.seat] = `${name(play.seat === e.seat ? play.target : play.seat)}と騎士で比べて負けた${left}`;
+        else if (e.reason === 'princess') {
+            const by = play?.card !== PRINCE ? '姫を出した' : play.seat === e.seat ? '自分の魔術師で姫を捨てた' : `${name(play.seat)}の魔術師で姫を捨てた`;
+            outs[e.seat] = `${by}${play?.card === PRINCESS ? left : ''}`;
+        }
+    }
+    if (end.byElimination) return { how: 'ほかの全員が脱落した', sums: null, outs };
+    const values = Object.values(end.reveal);
+    const tied = values.filter(v => v === Math.max(...values)).length > 1;
+    return {
+        how: tied ? '山札がなくなった。同じ数なので、出した札の合計で比べた' : '山札がなくなり、手札を比べた',
+        sums: tied ? end.sums ?? null : null,
+        outs
+    };
+}
 
 export function describeEvent(event, view) {
     const name = seat => (seat === view.seat ? (currentUser() || 'あなた') : view.players[seat].name);

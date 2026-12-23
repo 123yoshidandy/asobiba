@@ -5,8 +5,8 @@
 
 import LocalGameController from './game-controller.js';
 import { CARDS, cardName, GUARD, PRINCE, PRINCESS } from './cards.js';
-import { cardFace, cardBack, emblemSvg } from './card-art.js';
-import { describeEvent } from './log.js';
+import { cardFace, cardBack, emblemSvg, cardColor } from './card-art.js';
+import { describeEvent, summarizeRound } from './log.js';
 import { unseenCounts, normalizeLevel } from './cpu-player.js';
 import { createSeed } from './random.js';
 import { helpMarkup } from './help.js';
@@ -24,6 +24,8 @@ const $ = id => document.getElementById(id);
 const KEYS = { settings: 'loveletter.settings.v1', save: 'loveletter.save.v1' };
 const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3', 'CPU4', 'CPU5'];
 const SPOTLIGHT_MS = 1500;
+const SPOTLIGHT_INVOLVED_MS = 3400; // 自分が当事者のとき
+const LOG_LINE_CHARS = 19;          // 直前の記録の欄で、1行に入るおよその字数
 const ROUND_DIALOG_DELAY_MS = 1200;
 // 確かめるときだけ、URL の ?cpuDelay=ミリ秒 で CPU の間隔を縮められる
 const CPU_DELAY = Number(new URLSearchParams(location.search).get('cpuDelay')) || undefined;
@@ -47,6 +49,7 @@ const saveSlot = createSaveSlot(KEYS.save, {
     persist: local => local.saveData()
 });
 
+const ONLY_YOU = '（あなただけ）';
 const escapeHtml = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 let settings = { count: 3, level: 'normal', ...store.load(KEYS.settings) };
@@ -119,6 +122,7 @@ function startGame(setup) {
 function beginGame(next) {
     if (controller !== next) controller?.stop();
     cancelRound();
+    clearSpotlight();
     document.querySelectorAll('dialog[open]').forEach(d => d.close());
     pendingRound = null;
     hint = null;
@@ -143,6 +147,7 @@ function goHome() {
     controller?.stop();
     controller = null;
     cancelRound();
+    clearSpotlight();
     showScene('title');
 }
 
@@ -163,6 +168,7 @@ const online = new NetplayLobby({
         controller = null;
         view = null;
         cancelRound();
+        clearSpotlight();
         document.querySelectorAll('dialog[open]').forEach(d => d.close());
         showScene('title');
     }
@@ -215,6 +221,11 @@ function onError(message) {
     $('prompt').textContent = message;
 }
 
+function clearSpotlight() {
+    clearTimeout(spotlightTimer);
+    $('spotlight').classList.remove('show');
+}
+
 // 出されたカードを真ん中に大きく出し、誰が誰に出したか・結果を添える
 function showSpotlight(play, fresh) {
     const lines = fresh.filter(e => e.seq > play.seq && e.type !== 'draw' && e.type !== 'round' && e.type !== 'roundEnd' && e.type !== 'end')
@@ -225,7 +236,9 @@ function showSpotlight(play, fresh) {
     el.innerHTML = `<div class="spot-card">${cardFace(play.card, { size: 'mid' })}</div><div class="spot-text"><b>${escapeHtml(who)}</b>${guess}${lines.map(l => `<div>${escapeHtml(l)}</div>`).join('')}</div>`;
     el.classList.add('show');
     clearTimeout(spotlightTimer);
-    spotlightTimer = setTimeout(() => el.classList.remove('show'), SPOTLIGHT_MS);
+    const involved = play.seat === view.seat ? play.target !== null
+        : play.target === view.seat || fresh.some(e => e.type === 'out' && e.seat === view.seat);
+    spotlightTimer = setTimeout(() => el.classList.remove('show'), involved ? SPOTLIGHT_INVOLVED_MS : SPOTLIGHT_MS);
 }
 
 const myTurn = () => view && view.phase !== 'end' && view.current === view.seat;
@@ -349,7 +362,7 @@ function renderOpponents() {
         const targetable = legal?.targets.includes(p.id);
         const cls = ['opp', p.id === view.current ? 'current' : '', p.out ? 'out' : '', targetable ? 'targetable' : '', ui.target === p.id && legal ? 'chosen' : ''].join(' ');
         const handHtml = p.out ? '<span class="out-label">脱落</span>'
-            : p.known !== null ? `<div class="known" title="あなたが知っている手札">${cardFace(p.known, { size: 'mini', extra: 'known-card' })}</div>`
+            : p.known !== null ? `<div class="known" title="あなたが知っている手札"><span class="mini-card known-card" style="--card-color:${cardColor(p.known)}" data-value="${p.known}">${p.known}<small>${cardName(p.known)}</small></span></div>`
                 : cardBack('back-small');
         return `<button class="${cls}" data-seat="${p.id}" ${targetable ? '' : 'tabindex="-1"'}>
             <div class="opp-head"><span class="opp-name">${escapeHtml(p.name)}</span>${p.protected ? '<span class="shield" title="守られている">' + emblemSvg(4, 'shield-icon') + '</span>' : ''}</div>
@@ -363,7 +376,14 @@ function renderTable() {
     const faceUp = view.faceUp.length ? `<span class="face-up">除外 ${view.faceUp.map(v => cardFace(v, { size: 'mini' })).join('')}</span>` : '';
     $('deck-info').innerHTML = `<span class="deck">${cardBack('back-tiny')}<b>${view.deckCount}</b></span>${faceUp}`;
     const lines = view.events.filter(e => e.round === view.round).map(e => describeEvent(e, view)).filter(Boolean);
-    $('last-log').innerHTML = lines.slice(-2).map(l => `<div>${escapeHtml(l)}</div>`).join('');
+    $('last-log').innerHTML = recentLines(lines).map(l => `<div${l.includes(ONLY_YOU) ? ' class="secret"' : ''}>${escapeHtml(l.replace(ONLY_YOU, ''))}</div>`).join('');
+}
+
+// 直前の記録：長い文は折り返し、合わせて3行に入るだけ出す（自分だけが知る行は色で示す）
+function recentLines(lines) {
+    const rows = text => Math.min(2, Math.ceil(text.replace(ONLY_YOU, '').length / LOG_LINE_CHARS));
+    const recent = lines.slice(-2);
+    return recent.length === 2 && rows(recent[0]) + rows(recent[1]) > 3 ? recent.slice(1) : recent;
 }
 
 function renderMe() {
@@ -461,12 +481,21 @@ function openLog() {
     body.scrollTop = body.scrollHeight;
 }
 
-function openCards() {
+// focus：押した札の値（その行を見える位置に出す）
+function openCards(focus = null) {
     if (!view) return;
     const unseen = unseenCounts(view);
     $('cards-table').innerHTML = `<tr><th></th><th></th><th>枚数</th><th>残り</th></tr>` + CARDS.map(c => `
-        <tr><td>${cardFace(c.value, { size: 'mini' })}</td><th>${c.name}<div class="cards-text">${c.text}</div></th><td>${c.count}</td><td class="${unseen[c.value] === 0 ? 'zero' : ''}"><b>${unseen[c.value]}</b></td></tr>`).join('');
+        <tr class="${c.value === focus ? 'focus' : ''}"><td>${cardFace(c.value, { size: 'mini' })}</td><th>${c.name}<div class="cards-text">${c.text}</div></th><td>${c.count}</td><td class="${unseen[c.value] === 0 ? 'zero' : ''}"><b>${unseen[c.value]}</b></td></tr>`).join('');
     openDialog('cards-dialog');
+    $('cards-table').querySelector('tr.focus')?.scrollIntoView({ block: 'center' });
+}
+
+// 盤の小さい札を押したら、名前と働きを見せる
+function openCardOf(event) {
+    const mini = event.target.closest('.mini-card[data-value]');
+    if (mini) openCards(Number(mini.dataset.value));
+    return Boolean(mini);
 }
 
 function showRoundSoon(event, delay) {
@@ -483,14 +512,17 @@ function showRound() {
     const over = view.phase === 'end';
     const winners = e.winners.map(nameOf).join('と');
     $('round-title').textContent = over ? `${nameOf(view.winner)}の勝ち` : `${winners}がラウンドに勝った`;
+    const summary = summarizeRound(view, e);
     const rows = view.players.map(p => {
         const revealed = e.reveal[p.id];
-        const card = revealed !== undefined ? cardFace(revealed, { size: 'mini' }) + `<span>${cardName(revealed)}</span>` : '<span class="muted">脱落</span>';
+        const sum = summary.sums?.[p.id];
+        const card = revealed !== undefined ? cardFace(revealed, { size: 'mini' }) + `<span>${cardName(revealed)}${sum === undefined ? '' : `<small class="muted">（合計${sum}）</small>`}</span>`
+            : `<span class="muted">脱落${summary.outs[p.id] ? `：${escapeHtml(summary.outs[p.id])}` : ''}</span>`;
         const badges = (e.winners.includes(p.id) ? '<b class="badge">勝ち</b>' : '') + (e.spy === p.id ? '<b class="badge spy">スパイ +1</b>' : '');
         return `<div class="round-row${e.winners.includes(p.id) ? ' win' : ''}"><span class="rr-name">${escapeHtml(nameOf(p.id))}</span><span class="rr-card">${card}</span>${badges}${hearts(e.tokens[p.id], view.tokensToWin)}</div>`;
     }).join('');
     const setAside = e.setAside !== null && e.setAside !== undefined ? `<p class="dialog-note">伏せて除外していたカード：${cardName(e.setAside)}</p>` : '';
-    $('round-body').innerHTML = rows + setAside;
+    $('round-body').innerHTML = `<p class="dialog-note">${summary.how}</p>` + rows + setAside;
     $('round-next').parentElement.hidden = over;
     $('round-dialog').querySelector('.end-buttons').hidden = !over;
     openDialog('round-dialog');
@@ -527,7 +559,10 @@ function setup() {
     $('open-help-title').addEventListener('click', () => openDialog('help-dialog'));
     $('open-help').addEventListener('click', () => openDialog('help-dialog'));
     $('open-log').addEventListener('click', openLog);
-    $('open-cards').addEventListener('click', openCards);
+    $('open-cards').addEventListener('click', () => openCards());
+    $('deck-info').addEventListener('click', openCardOf);
+    $('me-info').addEventListener('click', openCardOf);
+    $('round-log').addEventListener('click', openLog);
     $('home').addEventListener('click', goHome);
     $('hand').addEventListener('click', e => {
         const b = e.target.closest('[data-card]');
@@ -535,7 +570,10 @@ function setup() {
     });
     $('opponents').addEventListener('click', e => {
         const b = e.target.closest('[data-seat]');
-        if (b) selectTarget(Number(b.dataset.seat));
+        if (!b) return;
+        // 相手を選んでいる最中は、今どおり相手の選択を優先する
+        if (!b.classList.contains('targetable') && openCardOf(e)) return;
+        selectTarget(Number(b.dataset.seat));
     });
     $('choices').addEventListener('click', e => {
         const t = e.target.closest('[data-target]');
