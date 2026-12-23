@@ -43,6 +43,9 @@ function saveSettings(settings) {
     saveJson(SETTINGS_KEY, settings);
 }
 
+// パスで全員に分かった、持っていない目
+const missingHtml = (p) => (p.missing?.length ? `<span class="s-missing" title="パスで分かった、持っていない目">なし ${p.missing.join(' ')}</span>` : '');
+
 const options = (map) => Object.entries(map).map(([value, label]) => ({ value, label }));
 
 export default class UI {
@@ -55,6 +58,8 @@ export default class UI {
         this.timer = null;
         this.lastSeq = 0;
         this.picked = null;     // 出すために選んだ牌
+        this.lastPlayed = null; // 直前に置かれた牌（次に誰かが置くまで、印を残す）
+        this.resultShown = false;
         this.hint = null;
         // オンライン対戦（入口とロビーは netplay-lobby.js の画面）
         this.online = new NetplayLobby({
@@ -124,7 +129,9 @@ export default class UI {
         this.picked = null;
         this.queue = [];
         this.couldAct = false;
+        this.resultShown = false;
         this.view = this.controller.getView();
+        this.lastPlayed = this.view.events.filter(e => e.type === 'play').at(-1)?.tile ?? null;
         this.lastSeq = this.view.events.at(-1)?.seq ?? 0; // 始めた時点までの出来事は再生しない
         this.display = this.fromView(this.view);
         $('#screen-title').hidden = true;
@@ -132,7 +139,17 @@ export default class UI {
         this.render();
         this.dealIn();
         this.afterIdle();
+        this.announceStart();
         if (!this.controller.isOnline) this.controller.scheduleCpu();
+    }
+
+    // 始めの知らせ。開始の出来事は再生しないので、場が空なら、ここで出す
+    announceStart() {
+        const view = this.view;
+        const deal = view.events.find(e => e.type === 'deal');
+        if (!deal || view.phase !== 'play' || view.table.length > 0) return;
+        const name = deal.first === view.you ? 'あなた' : view.players[deal.first].name;
+        this.toast(`${name}から始めます。最初の1枚は ${tileText(deal.opener)}`);
     }
 
     // オンライン対戦は、確かめてから部屋を出る（抜けた席は CPU が引き継ぐ）
@@ -152,6 +169,8 @@ export default class UI {
         this.controller = null;
         clearTimeout(this.timer);
         this.timer = null;
+        this.lastPlayed = null;
+        this.resultShown = false;
         ['#result', '#log-dialog'].forEach(id => { if ($(id).open) $(id).close(); });
     }
 
@@ -182,6 +201,7 @@ export default class UI {
             $('#result').close();
             this.online.rematch(); // ロビーを出し、ホストの「もう一度」で再戦する
         });
+        $('#result-board').addEventListener('click', () => $('#result').close());
         $('#result-home').addEventListener('click', () => (this.controller?.isOnline ? this.online.leave() : this.showTitle()));
         $('#home').addEventListener('click', () => this.goHome());
         $('#open-help-title').addEventListener('click', () => $('#help').showModal());
@@ -208,6 +228,9 @@ export default class UI {
             if (end) this.pickSide(end.dataset.side);
         });
         $('#actions').addEventListener('click', (event) => {
+            // 終局のあと、盤の画面に出すボタン
+            if (event.target.closest('button[data-act="again"]')) return $('#again').click();
+            if (event.target.closest('button[data-act="result"]')) return this.showResult();
             const button = event.target.closest('button[data-act="play"]');
             if (!button || button.disabled || !this.canAct()) return;
             if (this.picked) this.playPicked(button.dataset.side);
@@ -255,7 +278,8 @@ export default class UI {
         const sides = this.sidesOf(tile);
         if (sides.length === 0) {
             music.play('error');
-            this.toast(this.view.table.length === 0 ? '最初は、いちばん大きいダブルを出します' : '列の端の目とつながっていません');
+            const opener = this.view.legal.moves[0]?.tile;
+            this.toast(this.view.table.length === 0 && opener ? `最初は ${tileText(opener)} を出します` : '列の端の目とつながっていません');
             return;
         }
         // 選んだ牌をもう一度押したら出す（出せる側が1つのとき）
@@ -336,12 +360,16 @@ export default class UI {
     }
 
     fromView(view) {
-        return { ...structuredClone(view), says: null, fresh: [] };
+        return { ...structuredClone(view), says: null, fresh: this.freshTiles() };
     }
 
     // イベントの状態に、自分の手札と、席の吹き出し（says）・置かれたばかりの牌（fresh）を足す
     withState(event, change = {}) {
-        return { ...structuredClone(event.state), you: this.view.you, hand: event.hand ?? [], says: null, fresh: [], ...change };
+        return { ...structuredClone(event.state), you: this.view.you, hand: event.hand ?? [], says: null, fresh: this.freshTiles(), ...change };
+    }
+
+    freshTiles() {
+        return this.lastPlayed ? [this.lastPlayed] : [];
     }
 
     // イベントを display に当てて描く。次までの間（ミリ秒）を返す。null なら止める
@@ -351,6 +379,7 @@ export default class UI {
         this.playSound(event);
         switch (event.type) {
         case 'deal':
+            this.lastPlayed = null;
             this.display = this.withState(event);
             this.render();
             this.dealIn();
@@ -358,7 +387,8 @@ export default class UI {
             return STEP_MS.deal;
         case 'play': {
             const from = event.seat === you ? rectOf($(`#hand .tile[data-tile="${event.tile}"]`)) : rectOf(this.seatEl(event.seat));
-            this.display = this.withState(event, { fresh: [event.tile] });
+            this.lastPlayed = event.tile;
+            this.display = this.withState(event);
             this.render();
             const target = $(`#board .tile[data-tile="${event.tile}"]`);
             fly(tileHtml(event.tile, { a: event.a, b: event.b }), from, rectOf(target), { hide: target, size: rectOf(target) });
@@ -451,7 +481,8 @@ export default class UI {
         // 自分が操作できるようになったら知らせる
         if (can && !this.couldAct) music.play('turn', { delay: 0.15 });
         this.couldAct = can;
-        if (this.view.phase === 'end' && !$('#result').open) this.showResult();
+        if (this.view.phase !== 'end') this.resultShown = false;
+        else if (!this.resultShown) this.showResult();
     }
 
     // ---- 描く ----
@@ -487,7 +518,7 @@ export default class UI {
             const active = d.phase === 'play' && d.turn === p.id;
             return `<div class="seat ${active ? 'active' : ''}" data-seat="${p.id}">
                 <div class="s-head"><span class="s-name">${escapeHtml(p.name)}</span>${active ? '<span class="thinking" aria-label="考えています"><i></i><i></i><i></i></span>' : ''}</div>
-                <div class="s-info"><span class="s-count" aria-label="残り${p.count}枚">${backHtml('tiny')}<b>${p.count}</b></span>${p.points !== null ? `<span class="s-points">${p.points}点</span>` : ''}</div>
+                <div class="s-info"><span class="s-count" aria-label="残り${p.count}枚">${backHtml('tiny')}<b>${p.count}</b></span>${p.points !== null ? `<span class="s-points">${p.points}点</span>` : missingHtml(p)}</div>
                 ${this.saysHtml(p.id)}
             </div>`;
         }).join('');
@@ -555,7 +586,10 @@ export default class UI {
         const d = this.display;
         if (!view || !d) return;
         let html = '';
-        if (this.canAct()) {
+        if (view.phase === 'end' && d.phase === 'end') {
+            const spectator = Boolean(this.controller?.lobby?.spectator);
+            html = `${spectator ? '' : '<button class="btn primary" data-act="again">もう一度</button>'}<button class="btn secondary" data-act="result">結果</button>`;
+        } else if (this.canAct()) {
             const sides = this.picked ? this.sidesOf(this.picked) : [];
             if (sides.length === 1) {
                 html = `<button class="btn primary" data-act="play" data-side="${sides[0]}">出す</button>`;
@@ -596,11 +630,12 @@ export default class UI {
         const view = this.view;
         if (view.phase !== 'end') return;
         this.recordLocalResult(view);
+        this.resultShown = true;
         if ($('#result').open) return;
         const you = view.you;
         const mine = view.ranking.find(r => r.seat === you);
         const allTied = view.winners.length === view.players.length;
-        $('#result-title').textContent = !mine ? '結果' : allTied ? '引き分け' : mine.rank === 1 ? 'あなたの勝ち' : `あなたは${mine.rank}位`;
+        $('#result-title').textContent = !mine ? '結果' : allTied ? '引き分け' : mine.rank === 1 ? (view.winners.length > 1 ? '同点で1位' : 'あなたの勝ち') : `あなたは${mine.rank}位`;
         $('#result-note').textContent = view.reason === 'out'
             ? '手札を出し切った人の勝ちです'
             : 'だれも出せなくなりました（詰まり）。残りの点が少ない人の勝ちです';
