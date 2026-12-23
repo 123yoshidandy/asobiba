@@ -440,6 +440,9 @@ button { font: inherit; color: inherit; touch-action: manipulation; }
     gap: 10px;
 }
 #actions .btn { padding: 10px 20px; }
+/* 出す・捨てる：1回目で選ぶと文字が変わる。幅を固定して、となりのボタンが動かないようにする */
+#actions .own-btn { width: 9.5em; padding-left: 0; padding-right: 0; }
+#actions .own-btn.armed { outline: 3px solid #fff; outline-offset: 2px; }
 .clue-btn {
     display: inline-flex;
     align-items: center;
