@@ -23,12 +23,14 @@ import { MIN_PLAYERS, MAX_PLAYERS } from './game.js';
 import {
     symbolsSvg, icon, SPACE_COLORS, spaceBadge, souvenirCard, mealCard, encounterCard, panoramaCard, springCard, travelerCard, titleArtSvg
 } from './art.js';
+import { ownEffectText, recentLogs, stopReason, mealReason, donationText, tieText } from './notes.js';
 import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
 import { cpuLevelSetting } from './cpu-levels.js';
 
 const SETTINGS_KEY = 'tokaido.settings';
 const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3', 'CPU4'];
 const RESULT_DELAY_MS = 900;
+const TAP_GUARD_MS = 450; // 二度押しで、同じ所に出た次のボタンを押さないように待つ
 const COLS = 5;
 const STEP_X = 78;
 const STEP_Y = 72;
@@ -138,6 +140,8 @@ export default class UI {
         this.sel = null;
         this.segment = null;
         this.hintCommand = null;
+        this.guardKey = null;
+        this.guardUntil = 0;
         this.lastSeq = this.controller.getView().events.at(-1)?.seq ?? 0; // 始めた時点までの出来事は鳴らさない
         $('#screen-title').hidden = true;
         $('#screen-game').hidden = false;
@@ -188,7 +192,7 @@ export default class UI {
         });
         $('#result-look').addEventListener('click', () => $('#result').close());
         $('#panel').addEventListener('click', (event) => {
-            if (event.target.closest('[data-end="again"]')) $('#again').click();
+            if (event.target.closest('[data-end="again"]') && !this.guarded(event)) $('#again').click();
         });
         $('#again').addEventListener('click', () => {
             if (!this.controller?.isOnline) return this.newGame();
@@ -221,6 +225,9 @@ export default class UI {
             if (row) this.showDetail(Number(row.dataset.seat));
         });
         $('#panel').addEventListener('click', (event) => {
+            if (this.guarded(event)) return;
+            const why = event.target.closest('[data-why]');
+            if (why) return this.toast(why.dataset.why);
             const pick = event.target.closest('[data-pick]');
             if (pick && !pick.classList.contains('disabled')) {
                 this.tapPick(pick.dataset.pick);
@@ -235,7 +242,12 @@ export default class UI {
 
     tapSpace(pos) {
         const v = this.view;
-        if (!v?.moves.includes(pos)) return;
+        if (!v) return;
+        if (!v.moves.includes(pos)) {
+            const reason = this.blockedReason(v, pos);
+            if (reason) this.toast(reason);
+            return;
+        }
         // 同じマスを2回押したら進む
         if (this.sel === pos) {
             this.send({ type: 'move', to: pos });
@@ -244,6 +256,17 @@ export default class UI {
         this.sel = pos;
         music.play('select');
         this.render();
+    }
+
+    // 切り替わった直後の、指やマウスの click は受け付けない（キーボードの操作は detail が 0 なので通す）
+    guarded(event) {
+        return event.detail > 0 && performance.now() < this.guardUntil;
+    }
+
+    blockedReason(view, pos) {
+        if (view.phase !== 'travel') return '';
+        if (view.moves.length) return stopReason(view, pos);
+        return view.pending?.seat === view.you ? '先に下の欄で選んでください' : 'いまはあなたの番ではありません';
     }
 
     tapPick(value) {
@@ -295,7 +318,15 @@ export default class UI {
         const events = this.controller.getView().events;
         const fresh = events.filter(e => e.seq > this.lastSeq);
         this.lastSeq = events.at(-1)?.seq ?? this.lastSeq;
+        this.showEffects(fresh);
         return fresh;
+    }
+
+    // 自分が受けた効果（引いた札・増えた点や文）を知らせる
+    showEffects(fresh) {
+        const view = this.controller.getView();
+        const text = ownEffectText(fresh, view.you, view.players[view.you]?.traveler);
+        if (text) this.toast(text);
     }
 
     endSound(fresh) {
@@ -403,6 +434,10 @@ export default class UI {
             this.selKey = key;
             if (!(view.phase === 'choose' && this.sel && view.players[view.you].offers?.includes(this.sel) && !view.players[view.you].chosen)) this.sel = null;
         }
+        // 自分が押すものが替わったら、少しの間は欄の click を受け付けない
+        const guardKey = `${view.phase}:${view.pending?.seat === view.you ? view.pending.kind : ''}:${view.actors.includes(view.you)}`;
+        if (this.guardKey !== null && guardKey !== this.guardKey) this.guardUntil = performance.now() + TAP_GUARD_MS;
+        this.guardKey = guardKey;
         this.renderStage(view);
         this.renderRoute(view);
         this.renderBoard(view);
@@ -575,13 +610,17 @@ export default class UI {
                 panel.innerHTML = `<div class="space-info">${spaceBadge(space.type)}<div><strong>${neutral ? '中立の旅人を' : ''}${spaceName(this.sel)}へ</strong><br><span class="muted">${neutral ? '寺なら場の1文を寄付、宿場なら食事の札を1枚捨てる' : text}</span></div></div>
                     <div class="actions"><button class="btn primary" data-act="move">進む</button></div>`;
             } else {
-                panel.innerHTML = `${neutral ? '<p class="hint">中立の旅人を動かす</p>' : ''}${travelerCard(me.traveler, { cls: 'mine', color: COLORS[view.you] })}`;
+                panel.innerHTML = `${neutral ? '<p class="hint">中立の旅人を動かす</p>' : ''}${travelerCard(me.traveler, { cls: 'mine', color: COLORS[view.you] })}${this.logHtml(view, me, 1)}`;
             }
             return;
         }
         // ほかの人の番
-        const last = view.logs.at(-1) ?? '';
-        panel.innerHTML = `${travelerCard(me.traveler, { cls: 'mine', color: COLORS[view.you] })}<p class="last-log">${escapeHtml(last)}</p>`;
+        panel.innerHTML = `${travelerCard(me.traveler, { cls: 'mine', color: COLORS[view.you] })}${this.logHtml(view, me, 2)}`;
+    }
+
+    // ほかの人の直前の手
+    logHtml(view, me, limit) {
+        return recentLogs(view.logs, me.name, limit).map(text => `<p class="last-log">${escapeHtml(text)}</p>`).join('');
     }
 
     pendingHtml(view, me, pending) {
@@ -608,7 +647,9 @@ export default class UI {
                 return `<div class="cards-row">${meals.map(c => {
                     const allowed = pending.options.includes(c);
                     const free = c === pending.offer;
-                    return mealCard(c, { cls: `${allowed ? 'pickable' : 'disabled'}${this.sel === c ? ' selected' : ''}${free ? ' free' : ''}`, attrs: allowed ? `data-pick="${c}"` : '', price: free ? 0 : mealCost(me.traveler, c), free });
+                    const price = free ? 0 : mealCost(me.traveler, c);
+                    const attrs = allowed ? `data-pick="${c}"` : `data-why="${mealReason(me, c, price)}"`;
+                    return mealCard(c, { cls: `${allowed ? 'pickable' : 'disabled'}${this.sel === c ? ' selected' : ''}${free ? ' free' : ''}`, attrs, price, free });
                 }).join('')}</div>
                     <div class="actions"><button class="btn secondary" data-act="skip-meal">食べない</button>
                     <button class="btn primary" data-act="meal" ${this.sel ? '' : 'disabled'}>食べる</button></div>`;
@@ -665,6 +706,8 @@ export default class UI {
                 ${cols.map(([k]) => `<td>${p.points[k] || ''}</td>`).join('')}<td class="total">${p.score}</td></tr>`).join('')}
         </tbody></table>
         <p class="awards">${Object.entries(v.result.awards).map(([id, seats]) => `${ACHIEVEMENTS[id].name}：${seats.length ? seats.map(s => escapeHtml(v.players[s].name)).join('・') : 'なし'}`).join('　')}</p>`;
+        const notes = [tieText(v.players, v.winners), donationText(v.players, v.result.neutralDonations)].filter(Boolean);
+        $('#result-table').insertAdjacentHTML('beforeend', notes.map(text => `<p class="awards">${escapeHtml(text)}</p>`).join(''));
         document.querySelectorAll('dialog[open]').forEach(d => d.close());
         $('#result').showModal();
     }
