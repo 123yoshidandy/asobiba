@@ -820,7 +820,7 @@ export default class UI {
         const id = `${GAME}-${controller.game.options.seed}`;
         if (this.recordedId === id) return;
         this.recordedId = id;
-        recordResult({ game: GAME, id, outcome: outcomeFromWinners(view.results.filter(r => r.rank === 1).map(r => r.seat), controller.humanSeat, view.players.length) });
+        recordResult({ game: GAME, id, outcome: outcomeFromWinners(view.results.filter(r => r.rank === 1).map(r => r.seat), controller.humanSeat, view.state.players.length) });
     }
 
     showResult() {
