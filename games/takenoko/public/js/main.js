@@ -593,7 +593,7 @@ function showResult() {
     if (!view?.result || app.scene !== 'game') return;
     const { standings, winners } = view.result;
     const names = winners.map(s => view.players[s].name);
-    $('#result-title').textContent = winners.length > 1 ? `${names.join('と')}が同点で勝ち` : winners[0] === view.viewer ? 'あなたの勝ち' : `${names[0]}の勝ち`;
+    $('#result-title').textContent = winners.length > 1 ? (winners.length === view.players.length ? '引き分け' : `${names.join('と')}が同点で勝ち`) : winners[0] === view.viewer ? 'あなたの勝ち' : `${names[0]}の勝ち`;
     const tied = standings.length > 1 && standings[0].total === standings[1].total && winners.length === 1;
     $('#result-body').innerHTML = `${tied ? '<p class="result-note">同点のため、パンダの目標の点で決着</p>' : ''}<ol class="standings">${standings.map(s => {
         const p = view.players[s.seat];

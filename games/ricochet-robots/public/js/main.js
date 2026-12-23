@@ -774,7 +774,8 @@ function showResult() {
         </div>`;
     } else {
         const { standings, winners } = view.result;
-        const title = winners.length > 1 ? '同点' : winners[0] === view.viewer ? 'あなたの勝ち' : `${nameOf(view, winners[0])}の勝ち`;
+        const title = winners.length > 1 && winners.length === view.players.length ? '引き分け'
+            : winners.includes(view.viewer) ? (winners.length > 1 ? '同点で1位' : 'あなたの勝ち') : `${winners.map(seat => nameOf(view, seat)).join('・')}の勝ち`;
         $('#result-title').textContent = title;
         $('#result-body').innerHTML = `<ol class="standings">${standings.map(entry => `<li class="${entry.seat === view.viewer ? 'me' : ''}">
             <span class="rank">${entry.rank}</span>

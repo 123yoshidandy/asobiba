@@ -700,7 +700,7 @@ export default class UI {
         let title = '結果';
         if (mine) {
             if (view.players.length === 1) title = free ? (mine.chips > START_CHIPS ? '遊び放題：増えました' : mine.chips === START_CHIPS ? '遊び放題：±0' : '遊び放題：おしまい') : (mine.chips > START_CHIPS ? 'あなたの勝ち' : mine.chips === START_CHIPS ? '引き分け' : 'あなたの負け');
-            else title = view.players.every(p => p.chips === mine.chips) ? '引き分け' : this.wonGame(view, you) ? 'あなたの勝ち' : 'あなたの負け';
+            else title = view.players.every(p => p.chips === mine.chips) ? '引き分け' : this.wonGame(view, you) ? (view.ranking.filter(r => r.chips === mine.chips).length > 1 ? '同点で1位' : 'あなたの勝ち') : 'あなたの負け';
         }
         $('#result-title').textContent = title;
         const extra = free ? `<li class="plain"><span class="r-name">玉を回した回数</span><span class="r-how">${view.spins}回</span></li>` : '';
