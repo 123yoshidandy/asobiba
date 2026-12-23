@@ -20,7 +20,7 @@ const formatSeconds = (ms) => {
 
 export async function runCpuMatch(jsDir, { seeds = SEEDS, races = RACES, log = console.log } = {}) {
     const { PUZZLE_TYPE, DIFFICULTIES } = await import(new URL('puzzles/registry.js', jsDir));
-    const { CPU_LEVELS, cpuDurations } = await import(new URL('cpu-player.js', jsDir));
+    const { LEVEL_OPTIONS, cpuDurations } = await import(new URL('cpu-player.js', jsDir));
     const { planSet, buildPuzzle } = await import(new URL('puzzle-set.js', jsDir));
     const { createRandom } = await import(new URL('random.js', jsDir));
     const type = PUZZLE_TYPE;
@@ -50,7 +50,7 @@ export async function runCpuMatch(jsDir, { seeds = SEEDS, races = RACES, log = c
 
         // 強さごとの1問あたりの時間
         const entries = Array.from({ length: seeds }, (_, i) => buildPuzzle({ type: type.id, difficulty: difficulty.id, seed: 5000 + i * 104729 }));
-        const times = CPU_LEVELS.map(level => {
+        const times = LEVEL_OPTIONS.map(level => {
             const ms = cpuDurations(entries, level.id, createRandom(level.id.length * 7919 + seeds));
             return `${level.label} ${formatSeconds(ms.reduce((a, b) => a + b, 0) / ms.length)}`;
         });
@@ -62,10 +62,10 @@ export async function runCpuMatch(jsDir, { seeds = SEEDS, races = RACES, log = c
         const wins = new Map();
         for (let r = 0; r < races; r++) {
             const set = planSet({ seed: Math.floor(random() * 2 ** 31), difficulty: difficulty.id, count: 3 }).map(buildPuzzle);
-            const totals = CPU_LEVELS.map(level => cpuDurations(set, level.id, random).reduce((a, b) => a + b, 0));
-            for (let a = 0; a < CPU_LEVELS.length; a++) {
-                for (let b = a + 1; b < CPU_LEVELS.length; b++) {
-                    const key = `${CPU_LEVELS[b].label} 対 ${CPU_LEVELS[a].label}`;
+            const totals = LEVEL_OPTIONS.map(level => cpuDurations(set, level.id, random).reduce((a, b) => a + b, 0));
+            for (let a = 0; a < LEVEL_OPTIONS.length; a++) {
+                for (let b = a + 1; b < LEVEL_OPTIONS.length; b++) {
+                    const key = `${LEVEL_OPTIONS[b].label} 対 ${LEVEL_OPTIONS[a].label}`;
                     wins.set(key, (wins.get(key) ?? 0) + (totals[b] < totals[a] ? 1 : 0));
                 }
             }

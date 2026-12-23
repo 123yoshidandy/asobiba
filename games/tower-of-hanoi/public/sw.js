@@ -5,7 +5,7 @@ const CACHE = 'tower-of-hanoi-v1';
 const PRECACHE = [
     './', 'index.html', 'manifest.webmanifest', 'favicon.svg', 'favicon.png', 'apple-touch-icon.png', 'icon-192.png',
     'icon-512.png', 'icon-maskable-512.png', 'css/style.css', 'css/theme.css', 'js/asobiba-logo.svg',
-    'js/cpu-player.js', 'js/daily.js', 'js/disc-picker.js', 'js/game.js', 'js/help-pictures.js',
+    'js/cpu-levels.js', 'js/cpu-player.js', 'js/daily.js', 'js/disc-picker.js', 'js/game.js', 'js/help-pictures.js',
     'js/help-tabs/help-tabs.js', 'js/help.js', 'js/main.js', 'js/motion/motion.js', 'js/music.js',
     'js/netplay/netplay-client.js', 'js/netplay/netplay-client.mjs', 'js/netplay/netplay-lobby.js',
     'js/netplay/user-stats.js', 'js/online-config.js', 'js/puzzle-set.js', 'js/puzzles/common/dom.js',

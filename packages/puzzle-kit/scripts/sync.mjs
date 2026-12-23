@@ -22,7 +22,7 @@ import { createSync } from '../../../scripts/create-sync.mjs';
 const KIT_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const TARGET_DIR = 'public';
 // ゲームが持つはずのファイル（なければ同期のあとで知らせる）
-export const GAME_FILES = ['js/game.js', 'js/online-config.js', 'js/sound/bgm.js', 'js/safe-storage.js', 'css/theme.css'];
+export const GAME_FILES = ['js/game.js', 'js/online-config.js', 'js/sound/bgm.js', 'js/safe-storage.js', 'js/cpu-levels.js', 'css/theme.css'];
 
 // client/ の下のファイルを、同じ並びで写す（ファイルの一覧は、client/ を歩いて決める）
 function clientFiles(dir, base = dir) {

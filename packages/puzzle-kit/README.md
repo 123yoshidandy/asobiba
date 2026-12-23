@@ -165,7 +165,7 @@ npm run cpu-match -w games/$G
 - 種類の形（`generate`・`solve`・`check`・`hint`・`applyInput`・`render` など）は、パズル集のときと同じにした。種類のフォルダは、そのまま移せる
 - オンラインの解きかけの盤面は `<頭>.race` に保存する（共通のロビーの参加情報 `<ゲーム>.online` と重ならないように）
 - 利用者ごとの記録：終わったときの知らせは `result-hook.js` の `onGameResult` の1か所に集める。今は netplay-kit の user-stats につなぎ、1人用は `recordResult`（ライバルがいれば勝ち負け、いなければ回数だけ。同じ問題の組は同じ id）を送る。オンラインは定義の `result` が順位を返し、サーバーが記録するので送らない。共通の記録の形が変わったら `result-hook.js` だけを直す
-- 「続きから」の保存（`<頭>.save`・`<頭>.daily`・`<頭>.race`）は `storage.js` の `saveResume` で書く。書けなければ鍵を消してもう一度書き、だめなら消したままにする（古い局面から再開させない）。始めるときは `resumeFrom` で読み、再生できない保存は消さずに `<鍵>.broken` へ1世代だけ移す。`storage.js` は packages/storage の写し（`js/safe-storage.js`）を使うので、ゲームには `node packages/storage/scripts/sync.mjs <ゲーム>` も要る。同じゲームを複数のタブで開いたときは、あとから書いたタブの保存が残る（後勝ち）
+- 「続きから」の保存（`<頭>.save`・`<頭>.daily`・`<頭>.race`）は `storage.js` の `saveResume` で書く。書けなければ鍵を消してもう一度書き、だめなら消したままにする（古い局面から再開させない）。始めるときは `resumeFrom` で読み、再生できない保存は消さずに `<鍵>.broken` へ1世代だけ移す。`storage.js` は packages/storage の写し（`js/safe-storage.js`）を使うので、ゲームには `node packages/storage/scripts/sync.mjs <ゲーム>` も要る。CPU の強さの読み替えは packages/cpu-level の写し（`js/cpu-levels.js`）なので、`node packages/cpu-level/scripts/sync.mjs <ゲーム>` も要る。同じゲームを複数のタブで開いたときは、あとから書いたタブの保存が残る（後勝ち）
 - オンラインの対戦の数は、最後に数えた対戦（`matchId` と `startAt`）を `<頭>.stats` に覚えて、結果の画面で読み直しても二重に数えない
 - 早解きのサーバーは、端末から届いた盤面を操作の記録（`commands`）に残さない（盤面は `boards` にある）。ヒントの加算は端末の知らせによる（問題と解き方は端末にあるので、仕組み上は防げない）
 - 端末の「記録」のダイアログ（`stats.js`）は、このゲームだけの記録で、サイト全体の記録とは別
