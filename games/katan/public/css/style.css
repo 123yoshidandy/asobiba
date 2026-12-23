@@ -1168,29 +1168,71 @@ button.recommended::before {
 .result-panel {
     background: var(--panel);
     border-radius: 16px;
-    padding: 16px 22px;
+    padding: 14px 12px;
     box-shadow: var(--shadow);
     min-width: 260px;
+    max-width: calc(100vw - 16px);
+    max-height: 100%;
+    overflow-y: auto;
+    touch-action: pan-y;
     text-align: center;
 }
 
+/* 盤面を見るときは、板をしまって「結果を見る」だけを下に出す */
+.result.folded {
+    align-items: flex-end;
+    padding-bottom: max(12px, env(safe-area-inset-bottom));
+    background: none;
+    pointer-events: none;
+}
+
+.result.folded button {
+    min-height: 44px;
+    pointer-events: auto;
+}
+
+/* 点の内訳 */
 .ranking {
-    text-align: left;
-    padding-left: 22px;
-    margin: 6px 0;
+    margin: 0 auto;
+    border-collapse: collapse;
+    font-size: 0.85rem;
 }
 
-.ranking li {
-    padding: 3px 0;
+.ranking th {
+    font-size: 0.66rem;
+    font-weight: 500;
+    color: var(--muted);
+    padding: 0 3px;
+    white-space: nowrap;
 }
 
-.ranking li > * {
-    vertical-align: middle;
-}
-
-.ranking .name {
-    margin: 0 8px 0 6px;
+.ranking td {
+    padding: 3px;
+    border-top: 1px solid var(--sand-dark);
     font-weight: 800;
+}
+
+.ranking td.name {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    text-align: left;
+}
+
+.ranking td.name span:last-child {
+    max-width: 6em;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.ranking td.zero {
+    color: var(--muted);
+    font-weight: 500;
+}
+
+.ranking td.total {
+    white-space: nowrap;
 }
 
 /* ===== ダイアログ ===== */

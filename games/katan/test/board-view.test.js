@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { nearestSpot, HEX_SIZE, TOUCH_RADIUS } from '../public/js/board-view.js';
 import { GEOMETRY } from '../public/js/board.js';
-import { spotTaken, collectNews } from '../public/js/game-view.js';
+import { spotTaken, collectNews, pointBreakdown } from '../public/js/game-view.js';
 
 const pos = ({ x, y }) => ({ x: x * HEX_SIZE, y: y * HEX_SIZE });
 
@@ -64,5 +64,17 @@ describe('ほかの人がしたこと', () => {
         expect(news.get(0).acts.get(1)).toEqual(['road', 'steal']);
         expect([...news.get(1).vertices]).toEqual([7]);
         expect(news.get(1).robber).toBe(false);
+    });
+});
+
+describe('点の内訳', () => {
+    it('建物・称号・勝利点カードに分ける', () => {
+        const view = {
+            buildings: [{ owner: 0, type: 'settlement' }, { owner: 0, type: 'city' }, { owner: 1, type: 'city' }],
+            longestRoad: 0,
+            largestArmy: 1,
+            players: [{ devCards: [{ type: 'victoryPoint' }, { type: 'knight' }] }]
+        };
+        expect(pointBreakdown(view, 0)).toEqual({ settlement: 1, city: 2, longestRoad: 2, largestArmy: 0, victoryPoint: 1 });
     });
 });

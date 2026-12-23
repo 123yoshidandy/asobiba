@@ -7,7 +7,7 @@ import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } fro
 import { notifyBrokenSave } from './safe-storage.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl, GAME } from './online-config.js';
-import { hydrateGameView, spotTaken, collectNews } from './game-view.js';
+import { hydrateGameView, spotTaken, collectNews, pointBreakdown } from './game-view.js';
 import { attachOnlineExtras, cpuStepDelayFor, CPU_STEP_DELAY_MS } from './online-extras.js';
 import { currentUser, recordResult } from './netplay/user-stats.js';
 import { LOCAL_SELF_NAME } from './player-name.js';
@@ -34,6 +34,8 @@ const AUTO_ROLL_DELAY_MS = 700;  // サイコロを振るしかないとき、�
 const END_ARM_MS = 800;          // 「手番を終える」は、出た直後は効かない（同じ場所のボタンを押そうとした指で終わらないように）
 const STAMP_MS = 2500;
 const NEWS_ICONS = 3; // 相手の札に出す、したことの数（新しいものから）
+// 結果の内訳の列（pointBreakdown の項目）
+const POINT_COLUMNS = { settlement: '開拓地', city: '都市', longestRoad: '交易路', largestArmy: '騎士力', victoryPoint: 'カード' };
 const STAMPS = ['👍', '🙏', '😮', '😭', '🤝', '🎉']; // 対戦中に送れるスタンプ（サーバーの定義の stamps と同じ）
 const TITLE_SEED = 20261020;     // タイトル画面の絵に使う盤面
 
@@ -127,6 +129,7 @@ export default class UI {
         this.lastView = null;
         this.draft = null;      // 盤面で押して、まだ決めていない場所 { kind, id, piece, key }
         this.news = new Map();  // ほかの人がしたこと（collectNews。自分が操作したら消す）
+        this.resultFolded = false; // 結果の板を畳んで、盤面を見ている
         this.toastTimer = null;
         this.autoTimer = null;
         this.endShown = false;  // 手番終了のボタンが出ているか
@@ -1319,20 +1322,34 @@ export default class UI {
         const box = $('result');
         const ended = view.phase === 'end' && view.result;
         box.classList.toggle('hidden', !ended);
+        if (!ended) this.resultFolded = false;
+        box.classList.toggle('folded', Boolean(ended) && this.resultFolded);
         if (!ended) return;
         box.replaceChildren();
+        const fold = (folded) => {
+            this.resultFolded = folded;
+            this.renderResult(this.view());
+        };
+        if (this.resultFolded) {
+            box.append(element('button', { className: 'primary', text: '結果を見る', onClick: () => fold(false) }));
+            return;
+        }
         const winner = view.players[view.result.winnerId];
         const panel = element('div', { className: 'result-panel' });
         panel.append(element('h2', { text: winner === view.me ? 'あなたの勝ち！' : `${winner.name}の勝ち` }));
-        const table = element('ol', { className: 'ranking' });
+        const table = element('table', { className: 'ranking' });
+        const head = element('tr', {}, [element('th'), ...Object.values(POINT_COLUMNS).map(text => element('th', { text })), element('th', { text: '合計' })]);
+        table.append(head);
         [...view.players].sort((a, b) => view.result.points[b.id] - view.result.points[a.id]).forEach(player => {
-            const item = element('li');
             const swatch = element('span', { className: 'swatch' });
             swatch.style.background = PLAYER_COLORS[player.id];
-            const vp = (player.devCards ?? []).filter(c => c.type === 'victoryPoint').length;
-            item.append(swatch, element('span', { className: 'name', text: player.name }), element('span', { className: 'points', text: `${view.result.points[player.id]}点` }));
-            if (vp > 0) item.append(element('span', { className: 'hint', text: `（勝利点カード${vp}枚）` }));
-            table.append(item);
+            const name = element('td', { className: 'name' }, [swatch, element('span', { text: player.name })]);
+            const breakdown = pointBreakdown(view, player.id);
+            table.append(element('tr', {}, [
+                name,
+                ...Object.keys(POINT_COLUMNS).map(key => element('td', { className: breakdown[key] ? '' : 'zero', text: String(breakdown[key]) })),
+                element('td', { className: 'total', text: `${view.result.points[player.id]}点` })
+            ]));
         });
         panel.append(table);
 
@@ -1344,6 +1361,7 @@ export default class UI {
             buttons.append(element('button', { className: 'primary', text: 'もう一度', onClick: () => this.online.rematch() }));
             if (!this.controller.isHost()) panel.append(element('p', { className: 'hint', text: 'ホストが「ゲーム開始」を押すと、同じメンバーで再戦します' }));
         }
+        buttons.append(element('button', { text: '盤面を見る', onClick: () => fold(true) }));
         buttons.append(element('button', { text: 'ホーム', onClick: () => this.goHome() }));
         panel.append(buttons);
         box.append(panel);
