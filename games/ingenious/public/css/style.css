@@ -371,3 +371,12 @@ dialog h2:focus-visible { outline: none; }
 .end-actions { display: flex; flex: none; grid-column: 1 / -1; justify-content: center; align-items: center; gap: 10px; margin: 0 auto; }
 .end-actions .btn { flex: none; width: auto; margin: 0; white-space: nowrap; }
 .note .end-actions .btn { height: 34px; min-height: 0; margin: -2px 0; padding: 0 16px; font-size: 14px; }
+
+/* 光らせるタイルの縁と、得点の行の印は、単位ごとの色 */
+.tile.last.side0 .tile-hex, .side0 { --side: #f5b83d; }
+.tile.last.side1 .tile-hex, .side1 { --side: #ffffff; }
+.tile.last.side2 .tile-hex, .side2 { --side: #ff6fb5; }
+.tile.last.side3 .tile-hex, .side3 { --side: #4fe0d0; }
+.tile.last .tile-hex { stroke: var(--side, var(--gold)); stroke-width: 1.6; }
+.score-row .who { border-left: 4px solid var(--side, var(--gold)); padding-left: 5px; }
+.result-reason { margin: 0 0 8px; font-size: 13px; font-weight: 800; text-align: center; }
