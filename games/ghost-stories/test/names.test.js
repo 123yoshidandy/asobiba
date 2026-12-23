@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('../public/js/music.js', () => ({ music: { play: () => {} } }));
-vi.mock('../public/js/netplay/netplay-lobby.js', () => ({ NetplayLobby: class {} }));
+vi.mock('../public/js/netplay/netplay-lobby.js', () => ({ NetplayLobby: class {}, createServerUrlGetter: async () => () => null }));
 vi.mock('../public/js/netplay/user-stats.js', () => ({ currentUser: () => null, recordResult: () => {} }));
 
 const { default: UI } = await import('../public/js/ui.js');
