@@ -95,3 +95,18 @@ describe('シンプルループのロジック', () => {
         expect(simpleLoop.check(puzzle, state).errors).toEqual([]);
     });
 });
+
+describe('ヒントは、× を付ける手を示さない', () => {
+    it('線（か黒マス）の手だけで、最後まで解ける', () => {
+        for (const difficulty of ['easy', 'normal', 'hard']) {
+            const puzzle = simpleLoop.generate(7, difficulty);
+            let state = simpleLoop.initialState(puzzle);
+            for (let i = 0; i < 400 && !simpleLoop.check(puzzle, state).solved; i++) {
+                const { input } = simpleLoop.hint(puzzle, state);
+                expect(input.value).not.toBe(2);
+                state = simpleLoop.applyInput(puzzle, state, input);
+            }
+            expect(simpleLoop.check(puzzle, state).solved).toBe(true);
+        }
+    });
+});

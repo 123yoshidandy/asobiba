@@ -6,7 +6,7 @@
  */
 
 import {
-    generate, countSolutions, evaluate, findDeduction, propagate, startState, geometryOf, modelOf,
+    generate, countSolutions, evaluate, findDeduction, applyFound, propagate, startState, geometryOf, modelOf,
     LINE, CROSS, EMPTY, BLACK, DOT, SIZES
 } from './logic.js';
 import { render } from './render.js';
@@ -38,15 +38,12 @@ function toSolver(puzzle, state) {
     return s;
 }
 
+// 線か黒マスが決まる決まりの説明（× だけが決まる決まりは、示さない）
 const MESSAGES = {
-    'black-cell': () => '黒マスには、線は通りません。まわりの辺は × です',
-    'cell-full': () => 'このマスからは、もう線が2本出ています。ほかの辺は × です',
     'cell-continue': () => '線の先は、ここへしか進めません',
     'cell-pair': () => '白マスには線が2本通ります。通せる辺が2本しかないので、2本とも線が入ります',
     'dead-end': () => 'このマスは、線を2本通せません。白マスにはなれないので、黒マスです',
-    'arrow-all': () => '矢印の先で、黒にできるマスの数が、数字と同じです。すべて黒マスです',
-    loop: () => 'ここをつなぐと、輪が閉じてしまいます（ほかに線が残るか、通っていない白マスがあります）。× です',
-    'loop-done': () => '輪ができました。残りの辺は × です'
+    'arrow-all': () => '矢印の先で、黒にできるマスの数が、数字と同じです。すべて黒マスです'
 };
 
 // 決まったもの（found）を、入力とヒントの光らせるものにする
@@ -55,10 +52,10 @@ function hintOf(found) {
     if (found.focus !== undefined) highlight.push({ k: 'c', i: found.focus });
     let input;
     if (found.cells) {
-        input = { cells: found.cells, cellValue: found.cellValue === 1 ? BLACK : DOT };
+        input = { cells: found.cells, cellValue: BLACK };
         found.cells.forEach(i => highlight.push({ k: 'c', i }));
     } else {
-        input = { edges: found.edges, value: found.value === 1 ? LINE : CROSS };
+        input = { edges: found.edges, value: LINE };
         found.edges.forEach(i => highlight.push({ k: 'e', i }));
     }
     return { input, cells: highlight, message: MESSAGES[found.rule](found) };
@@ -75,8 +72,8 @@ const yajilin = {
     controls: '下の「線」「×」「黒」で付けるものを選びます。線・×：マスからマスへなぞると、通った辺に印が付きます（となり合うマスの間を押してもかまいません。同じ印を押すと消えます）。黒：マスを押すと、黒 → 白の点 → なし の順に変わります。',
     controlsShort: '下で「線」「×」「黒」を選んで付ける',
     difficulties: { easy: `${SIZES.easy}×${SIZES.easy}`, normal: `${SIZES.normal}×${SIZES.normal}`, hard: `${SIZES.hard}×${SIZES.hard}` },
-    // CPU が1手（ヒント1つ分：1つの決まりで決まる印）にかける秒数の目安（ふつうの強さ）
-    cpuSecondsPerStep: 2.2,
+    // CPU が1手（ヒント1つ分：線が決まる1回）にかける秒数の目安（ふつうの強さ）
+    cpuSecondsPerStep: 3.5,
     // 遊び方の図（examples.js）
     examples,
 
@@ -173,44 +170,57 @@ const yajilin = {
             };
         }
 
-        // 1つの決まりで決まる印
-        const s = toSolver(puzzle, state);
-        const found = findDeduction(model, s);
-        if (found && !found.contradiction) return hintOf(found);
-
-        // 1つためす：線を引く（黒にする）と行き詰まるなら、その逆。線の端の近くから調べる
+        // 線を引く手と黒マスだけを示す。× が決まる段階は、頭の中で × を付けたものとして先へ進める
         const base = toSolver(puzzle, state);
-        const unknownEdges = [];
-        for (let edge = 0; edge < geo.edgeCount; edge++) if (base.e[edge] < 0) unknownEdges.push(edge);
-        const nearEnd = (edge) => geo.edgeEnds[edge].some(v => geo.vertexEdges[v].some(x => base.e[x] === 1));
-        unknownEdges.sort((a, b) => Number(nearEnd(b)) - Number(nearEnd(a)));
-        for (const edge of unknownEdges) {
-            for (const value of [1, 0]) {
-                const trial = { e: base.e.slice(), c: base.c.slice() };
-                trial.e[edge] = value;
-                if (propagate(model, trial)) continue;
-                return value === 1
-                    ? { input: { edges: [edge], value: CROSS }, cells: [{ k: 'e', i: edge }], message: 'ここに線を引くと、先で行き詰まります。× です' }
-                    : { input: { edges: [edge], value: LINE }, cells: [{ k: 'e', i: edge }], message: 'ここを × にすると、先で行き詰まります。線が入ります' };
+        const lineHint = (edge, message) => ({ input: { edges: [edge], value: LINE }, cells: [{ k: 'e', i: edge }], message });
+        const blackHint = (cell, message) => ({ input: { cells: [cell], cellValue: BLACK }, cells: [{ k: 'c', i: cell }], message });
+        let viaCross = false;
+        for (let guard = 0; guard <= geo.edgeCount + geo.cellCount; guard++) {
+            const found = findDeduction(model, base);
+            if (found?.contradiction) break;
+            if (found) {
+                if (found.cells || found.value === 1) {
+                    const hint = hintOf(found);
+                    if (viaCross) hint.message = `まわりの辺が × になるので、${hint.message}`;
+                    return hint;
+                }
+                applyFound(base, found);
+                viaCross = true;
+                continue;
             }
-        }
-        const unknownCells = model.free.filter(cell => base.c[cell] < 0 && answer.black[cell]);
-        for (const cell of unknownCells) {
-            const trial = { e: base.e.slice(), c: base.c.slice() };
-            trial.c[cell] = 0;
-            if (propagate(model, trial)) continue;
-            return { input: { cells: [cell], cellValue: BLACK }, cells: [{ k: 'c', i: cell }], message: 'ここを白にすると、先で行き詰まります。黒マスです' };
+
+            // 1つためす：× にすると行き詰まるなら、そこは線。線を引くと行き詰まるなら、× を付けて先へ。線の端の近くから調べる
+            const unknownEdges = [];
+            for (let edge = 0; edge < geo.edgeCount; edge++) if (base.e[edge] < 0) unknownEdges.push(edge);
+            const nearEnd = (edge) => geo.edgeEnds[edge].some(v => geo.vertexEdges[v].some(x => base.e[x] === 1));
+            unknownEdges.sort((a, b) => Number(nearEnd(b)) - Number(nearEnd(a)));
+            let crossed = false;
+            for (const edge of unknownEdges) {
+                for (const value of [0, 1]) {
+                    const trial = { e: base.e.slice(), c: base.c.slice() };
+                    trial.e[edge] = value;
+                    if (propagate(model, trial)) continue;
+                    if (value === 0) return lineHint(edge, 'ここを × にすると、先で行き詰まります。線が入ります');
+                    base.e[edge] = 0;
+                    viaCross = crossed = true;
+                    break;
+                }
+                if (crossed) break;
+            }
+            if (crossed) continue;
+            for (const cell of model.free.filter(x => base.c[x] < 0 && answer.black[x])) {
+                const trial = { e: base.e.slice(), c: base.c.slice() };
+                trial.c[cell] = 0;
+                if (propagate(model, trial)) continue;
+                return blackHint(cell, 'ここを白にすると、先で行き詰まります。黒マスです');
+            }
+            break;
         }
 
-        // 答えを1つ教える：線か ×（未定の辺）、なければ黒マス
-        const edge = unknownEdges.find(x => answer.edges[x] === 1) ?? unknownEdges[0];
-        if (edge !== undefined) {
-            return answer.edges[edge] === 1
-                ? { input: { edges: [edge], value: LINE }, cells: [{ k: 'e', i: edge }], message: 'ここに線が通ります' }
-                : { input: { edges: [edge], value: CROSS }, cells: [{ k: 'e', i: edge }], message: 'ここには線が通りません' };
-        }
-        const cell = model.free.find(x => answer.black[x] && state.cells[x] !== BLACK);
-        return { input: { cells: [cell], cellValue: BLACK }, cells: [{ k: 'c', i: cell }], message: 'ここは黒マスです' };
+        // 答えを1つ教える：線、なければ黒マス
+        const edge = answer.edges.findIndex((v, i) => v === 1 && state.edges[i] !== LINE);
+        if (edge >= 0) return lineHint(edge, 'ここに線が通ります');
+        return blackHint(model.free.find(x => answer.black[x] && state.cells[x] !== BLACK), 'ここは黒マスです');
     },
 
     // 試験用：でたらめな1手
