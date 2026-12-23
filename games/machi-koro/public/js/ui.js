@@ -349,7 +349,25 @@ export default class UI {
     renderStatus(view) {
         const dice = view.dice.length ? view.dice.map(dieHtml).join('') : '';
         const last = view.logs.at(-1) ?? '';
-        $('#status').innerHTML = `<span class="dice">${dice}</span><span class="last">${escapeHtml(last)}</span>${icon('log')}`;
+        const pays = this.payLines(view);
+        $('#status').innerHTML = `<span class="dice">${dice}</span><span class="last${pays ? ' pays' : ''}">${pays || escapeHtml(last)}</span>${icon('log')}`;
+    }
+
+    // 直前に振った目で、だれのどの店にコインが動いたか（次に振るまで残す）。自分が出入りしたものを先に出す
+    payLines(view) {
+        const start = view.events.findLastIndex(e => e.type === 'roll');
+        if (start < 0) return '';
+        const mine = (e) => e.to === view.you || e.from === view.you;
+        const name = (seat) => `<span class="pay-name">${seat === view.you ? 'あなた' : escapeHtml(view.players[seat].name)}</span>`;
+        return view.events.slice(start)
+            .filter(e => e.type === 'pay' && e.amount > 0)
+            .sort((a, b) => mine(b) - mine(a))
+            .map(e => {
+                const tone = e.to === view.you ? ' gain' : e.from === view.you ? ' loss' : '';
+                const coins = e.from === null ? `+${e.amount}` : `${name(e.from)}から${e.amount}`;
+                return `<span class="pay-line${tone}">${name(e.to)}の${ESTABLISHMENTS[e.card].name} ${coins}</span>`;
+            })
+            .join(' ');
     }
 
     renderMarket(view) {
@@ -395,7 +413,7 @@ export default class UI {
         } else if (view.phase === 'trade') {
             buttons = '<button class="btn primary wide" data-act="trade">ビジネスセンター</button>';
         } else if (view.phase === 'build') {
-            buttons = '<button class="btn ghost wide" data-act="pass">建てない</button>';
+            buttons = `<button class="btn ghost wide" data-act="pass">${view.buildable.length ? '建てない' : '建てられないので次へ'}</button>`;
         }
         // ヒントのボタン（自分の番だけ）
         // ヒントはローカル対戦だけ
@@ -486,13 +504,29 @@ export default class UI {
         const isLandmark = !!LANDMARKS[key];
         const art = isLandmark ? `<div class="landmark-big">${artSvg(key)}</div>` : cardHtml(key, { stock: v.supply[key], cls: 'big' });
         const meta = isLandmark ? `${info.cost}コイン` : `${COLOR_NAMES[info.color]}・目 ${rollText(key)}・${info.cost}コイン・残り${v.supply[key]}`;
-        $('#card-detail-body').innerHTML = `${art}<h2 tabindex="-1" autofocus>${info.name}</h2><p class="meta">${meta}</p><p>${info.text}</p>`;
         const canBuild = !readOnly && v.buildable.includes(key);
+        const reason = readOnly || canBuild || v.winner !== null ? '' : this.buildBlock(v, key);
+        $('#card-detail-body').innerHTML = `${art}<h2 tabindex="-1" autofocus>${info.name}</h2><p class="meta">${meta}</p><p>${info.text}</p>${reason ? `<p class="build-block">${reason}</p>` : ''}`;
         $('#card-detail-buttons').innerHTML = canBuild
             ? `<button class="btn primary" data-build="${key}">建てる</button><button class="btn secondary">閉じる</button>`
             : '<button class="btn secondary">閉じる</button>';
         if ($('#player-detail').open) $('#player-detail').close();
         $('#card-detail').showModal();
+    }
+
+    // 建てるボタンが出ないわけ
+    buildBlock(v, key) {
+        const me = v.players[v.you];
+        if (!me) return '';
+        if (LANDMARKS[key]) {
+            if (me.landmarks[key]) return 'もう完成しています';
+        } else {
+            if (v.supply[key] <= 0) return '売り切れです';
+            if (ESTABLISHMENTS[key].color === 'purple' && me.cards[key]) return 'もう持っています（紫は同じものを1つまで）';
+        }
+        const short = cardInfo(key).cost - me.coins;
+        if (short > 0) return `コインがあと${short}足りません`;
+        return '建てられるのは、自分の番でコインを受け取ったあとです';
     }
 
     showPlayerDetail(seat) {
@@ -521,6 +555,7 @@ export default class UI {
         if (!v || v.winner === null) return;
         const winner = v.players[v.winner];
         $('#result-title').textContent = v.winner === v.you ? 'あなたの勝ち' : `${winner.name}の勝ち`;
+        $('#result-reason').textContent = `${v.winner === v.you ? 'あなた' : winner.name}がランドマーク4つを最初に完成させました`;
         const ranked = [...v.players].sort((a, b) => (b.id === v.winner) - (a.id === v.winner) || (b.built - a.built) || (b.coins - a.coins));
         $('#result-list').innerHTML = ranked.map(p => `
             <li class="${p.id === v.you ? 'you' : ''}"><span class="name">${escapeHtml(p.name)}</span>
@@ -536,6 +571,7 @@ export default class UI {
         this.lastSeq = view.events.at(-1)?.seq ?? this.lastSeq;
         if (!prev || !fresh.length) return;
         this.playSound(view, fresh);
+        const notices = []; // 1回の更新で重なる知らせは、まとめて出す（後の知らせで消えないように）
         const deltas = new Map();
         const add = (seat, amount) => deltas.set(seat, (deltas.get(seat) ?? 0) + amount);
         fresh.forEach(e => {
@@ -549,10 +585,14 @@ export default class UI {
                 el?.classList.add('bought');
                 // カードが買われた動き（.bought .6s）が終わるまで、CPU の手を待たせる
                 Motion.hold(600);
+                if (e.landmark && e.seat !== view.you) {
+                    notices.push(`${view.players[e.seat].name}が${LANDMARKS[e.card].name}を完成（あと${LANDMARK_ORDER.length - view.players[e.seat].built}）`);
+                }
             }
-            if (e.type === 'trade') this.toast(`${view.players[e.seat].name}：${ESTABLISHMENTS[e.give].name} ⇄ ${view.players[e.target].name}の${ESTABLISHMENTS[e.take].name}`);
-            if (e.type === 'turn' && e.again) this.toast(`ゾロ目：${view.players[e.seat].name}がもう1回`);
+            if (e.type === 'trade') notices.push(`${view.players[e.seat].name}：${ESTABLISHMENTS[e.give].name} ⇄ ${view.players[e.target].name}の${ESTABLISHMENTS[e.take].name}`);
+            if (e.type === 'turn' && e.again) notices.push(`ゾロ目：${view.players[e.seat].name}がもう1回`);
         });
+        if (notices.length) this.toast(notices.join('　'));
         if (fresh.some(e => e.type === 'roll')) {
             $('#status .dice')?.classList.add('rolled');
             // サイコロが転がる動き（.roll .45s）が終わるまで、CPU の手を待たせる
