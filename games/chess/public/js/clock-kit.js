@@ -57,8 +57,9 @@ export function addClockView(game, view, paused = false) {
  *
  * setup：時計を動かさない段階（駒を並べる時間など）があるゲームは、その段階かどうかを返す
  * timeoutFields：時間切れで終えるときに、ゲームの画面が読む項目を足す（勝ちの線を空にする、など）
+ * finish：勝敗を phase・winner でなく別の形（state.result など）で持つゲームは、ここで勝ちの席を入れる
  */
-export function withClock(Base, { setup = () => false, timeoutFields = () => ({}), endEvent = () => ({}) } = {}) {
+export function withClock(Base, { setup = () => false, timeoutFields = () => ({}), endEvent = () => ({}), finish = null } = {}) {
     return class ClockedGame extends Base {
         constructor(players, options = {}) {
             const { clock, ...rest } = options ?? {};
@@ -147,15 +148,20 @@ export function withClock(Base, { setup = () => false, timeoutFields = () => ({}
             this.clock[seat] = { main: 0, periods: 0 };
             this.commands.push({ playerId: seat, command: { type: 'timeout' }, ms });
             const winner = 1 - seat;
-            this.phase = 'end';
-            this.winner = winner;
             this.timedOut = seat;
-            for (const key of ['winReason', 'endReason', 'reason']) {
-                if (key in this) this[key] = 'timeout';
+            if (finish) finish(this, winner);
+            else {
+                this.phase = 'end';
+                this.winner = winner;
+                for (const key of ['winReason', 'endReason', 'reason']) {
+                    if (key in this) this[key] = 'timeout';
+                }
             }
             Object.assign(this, timeoutFields(this, winner));
             this.log?.(`終わり：${this.players[winner].name}の勝ち（${this.players[seat].name}の時間切れ）`);
-            this.pushEvent?.({ type: 'end', winner, reason: 'timeout', ...endEvent(this, winner) });
+            const event = { type: 'end', winner, reason: 'timeout', ...endEvent(this, winner) };
+            if (this.pushEvent) this.pushEvent(event);
+            else this.emit?.(event);   // エンジンを持つゲームは emit
             return true;
         }
 

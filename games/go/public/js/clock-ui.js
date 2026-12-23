@@ -124,9 +124,22 @@ export function withClockUI(Base, { game, presets = FISCHER_PRESETS, seats = '#p
             return clock ? { clock: { ...clock } } : {};
         }
 
+        withClockSetup(setup) {
+            return setup && !setup.commands ? { ...setup, options: { ...setup.options, ...this.clockOptions() } } : setup;
+        }
+
+        // 対局を始める関数の名前は、ゲームによって startGame か start
         startGame(setup, ...args) {
-            const next = setup && !setup.commands ? { ...setup, options: { ...setup.options, ...this.clockOptions() } } : setup;
-            return super.startGame?.(next, ...args);
+            return super.startGame?.(this.withClockSetup(setup), ...args);
+        }
+
+        start(setup, ...args) {
+            return super.start?.(super.startGame ? setup : this.withClockSetup(setup), ...args);
+        }
+
+        render(...args) {
+            super.render?.(...args);
+            this.tickClocks();
         }
 
         mountClockPicker() {
@@ -168,7 +181,7 @@ export function withClockUI(Base, { game, presets = FISCHER_PRESETS, seats = '#p
             super.showResult(...args);
             const view = this.view ?? this.controller?.getView();
             if (view?.timedOut === null || view?.timedOut === undefined) return;
-            const text = document.querySelector('#result-text');
+            const text = document.querySelector('#result-text, #result-detail');
             if (text) text.textContent = '時間切れ';
         }
     };
