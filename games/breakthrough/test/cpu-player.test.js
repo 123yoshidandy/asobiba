@@ -58,6 +58,15 @@ describe('手の選び方', () => {
         }
     });
 
+    it('ふつうは、ただで取れる駒をときどき見落とすが、最奥に届く駒は必ず止める', () => {
+        const free = viewOf(boardOf(8, [[4, 3], [7, 0]], [[3, 4], [0, 7]]), 8, 0);
+        const taken = Array.from({ length: 200 }, (_, ply) => chooseMove({ ...free, ply }, 'normal')).filter(m => m.to === sq([3, 4])).length;
+        expect(taken).toBeGreaterThan(50);
+        expect(taken).toBeLessThan(190);
+        const goal = viewOf(boardOf(8, [[7, 2], [2, 6]], [[6, 3], [0, 0]]), 8, 0);
+        for (let ply = 0; ply < 100; ply++) expect(chooseMove({ ...goal, ply }, 'normal'), `${ply}`).toEqual({ from: sq([7, 2]), to: sq([6, 3]) });
+    });
+
     it('駒を取られずに取れる手と、取り返される手を見分ける（つよい）', () => {
         // 橙 (4,3) は、紫 (3,2) を取れるが、取ると (2,1) の紫に取り返される。紫 (3,4) は味方がなく、取っても安全
         const board = boardOf(8, [[4, 3], [7, 0]], [[3, 2], [2, 1], [3, 4], [0, 7]]);
