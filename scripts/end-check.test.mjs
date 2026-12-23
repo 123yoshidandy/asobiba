@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { findSave, chooseCut, buildSave, buildSoloSave, withLevel, staticSkipReason, judge, judgeTitle, titleSizes, titleSheet, formatMarkdown, MAX_TAIL } from './end-check-rules.mjs';
+import { findSave, chooseCut, buildSave, buildSoloSave, hasFinishHook, withLevel, staticSkipReason, judge, judgeTitle, titleSizes, titleSheet, formatMarkdown, MAX_TAIL } from './end-check-rules.mjs';
 
 const players = [{ name: 'a', isCPU: false }, { name: 'b', isCPU: true, cpuLevel: 'strong' }, { name: 'c', isCPU: true }];
 const by = (...seats) => seats.map((playerId) => ({ playerId }));
@@ -52,6 +52,12 @@ test('buildSoloSave：最後の入力の手前で切る', () => {
     assert.deepEqual(data, { setup: { mode: 'free' }, commands: [{ type: 'input', t: 0, input: 'a' }, { type: 'input', t: 1, input: 'b' }], t: 2 });
     assert.equal(input, 'c');
     assert.ok(buildSoloSave({}, []).reason);
+});
+
+test('hasFinishHook：進める口を持つか', () => {
+    assert.ok(hasFinishHook('window.__app = ui;\nui.debugSolve = (leave = 0) => {};'));
+    assert.ok(hasFinishHook('ui.debugFill = (leave = 0) => {};'));
+    assert.ok(!hasFinishHook('ui.debugStep = (n = 1) => {};'));
 });
 
 test('staticSkipReason', () => {

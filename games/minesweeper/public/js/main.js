@@ -32,6 +32,15 @@ ui.debugSolve = (max = Infinity) => {
     return steps;
 };
 ui.debugApply = (command) => applyCommand(ui.game, command);
+// debugFill(leave)：地雷のないマスを、残り leave マスのところまで開ける（終局の画面の検査が使う。まとめて開くと、それより進むことがある）。残りのマス数を返す
+ui.debugFill = (leave = 0) => {
+    const rest = () => ui.game.cols * ui.game.rows - ui.game.mineCount - ui.game.openedCount;
+    if (ui.game.mines === null) ui.play({ type: 'open', i: 0 }, { quiet: true });
+    for (let i = 0; i < ui.game.opened.length && rest() > leave; i++) {
+        if (!ui.game.opened[i] && !ui.game.mines[i]) ui.play({ type: 'open', i }, { quiet: true });
+    }
+    return rest();
+};
 
 // ホーム画面に置いて、オフラインでも開けるようにする（PWA）
 registerServiceWorker();
