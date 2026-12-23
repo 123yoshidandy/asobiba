@@ -10,6 +10,9 @@
 
 import { CARDS, CARD_IDS, TEMPLE, seatOf, isMaster } from './rules.js';
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
+import Game from './game.js';
+import { createGameView } from './game-view.js';
+import { createReview, replayViews, paintReviewButtons, reviewStepOf, reviewLabel } from './review-kit.js';
 import { normalizeLevel } from './rules.js';
 import { symbolsSvg, pieceSvg, templeSvg, cardHtml, gridSvg, SEAT_NAME } from './art.js';
 import { pic } from './help-pictures.js';
@@ -50,6 +53,7 @@ class UI {
         this.controller = null;
         this.view = null;
         this.lastSeq = 0;
+        this.review = createReview({ fields: ['board', 'current', 'lastMove', 'ply', 'hands', 'side', 'repeat', 'mustPass'] });
         this.selPiece = null;   // 選んだ自分の駒のマス
         this.selCard = null;    // 絞り込みに選んだカード
         this.pendingTo = null;  // 2枚のどちらでも行けるマス（カードを選んでもらう）
@@ -130,6 +134,7 @@ class UI {
         document.querySelectorAll('dialog[open]').forEach(d => d.close());
         this.controller = controller;
         this.view = null;
+        this.review.reset();
         this.clearSelection();
         this.resultShown = false;
         $('#screen-title').hidden = true;
@@ -144,6 +149,7 @@ class UI {
     }
 
     stopGame() {
+        this.review.reset();
         this.controller?.stop();
         this.controller = null;
         this.resultTimer?.();
@@ -152,6 +158,10 @@ class UI {
     }
 
     bindStatic() {
+        $('#screen-game').addEventListener('click', (event) => {
+            const delta = reviewStepOf(event);
+            if (delta) this.stepReview(delta);
+        });
         $('#cpu-level').addEventListener('click', (event) => {
             const button = event.target.closest('button[data-level]');
             if (!button) return;
@@ -316,6 +326,7 @@ class UI {
             <p>同じ局面（盤・手札・脇・手番）が3回目に現れたら千日手で引き分け。300手で決着がつかないときも引き分けです。</p>
             <h3>操作</h3>
             <p>自分の駒を押すと、行ける先が光ります。光るマスを押すと動きます。先にカードを押すと、そのカードの動きだけが光ります。2枚のどちらでも行けるマスでは、使うカードを押して選びます。上の帯の矢印で1手戻せます（待った。CPU 戦では、あなたの手とそのあとの CPU の手を戻します）。</p>
+            <p>終局のあとは、右下の ‹ ›で、手順を1手ずつ見返せます（オンラインで途中からつないだときは、つないだ所から）。</p>
             <h3 data-tab="動きのカード">動きのカード（16枚）</h3>
             <ul class="card-list">${cards}</ul>`;
     }
@@ -340,6 +351,7 @@ class UI {
         const view = this.controller.getView();
         const prev = this.view;
         this.view = view;
+        this.review.record(view);
         if (!this.myTurn()) this.clearSelection();
         $('#hint').disabled = !this.myTurn();
         $('#undo').disabled = !view.canUndo;
@@ -360,6 +372,23 @@ class UI {
                 this.showResult();
             }, RESULT_DELAY_MS);
         }
+        // 終局のあとの見返し
+        const review = this.review.status(view, !this.controller.isOnline);
+        paintReviewButtons($('#screen-game'), review);
+        if (review?.reviewing) $('#status').textContent = reviewLabel(review);
+    }
+
+    // delta 手進む（負なら戻る）。盤などの表示だけを変え、音や演出は出し直さない
+    stepReview(delta) {
+        const controller = this.controller;
+        if (!controller || !this.view?.over) return;
+        this.review.step(delta, controller.isOnline ? null : () => replayViews(Game, controller.game.persist(), game => createGameView(game, null)));
+        // 見返し始めたら、結果の窓はあとから出さない
+        this.resultTimer?.();
+        this.resultTimer = null;
+        this.resultShown = true;
+        this.hint = null;
+        this.render();
     }
 
     statusText(view) {
@@ -374,6 +403,7 @@ class UI {
     }
 
     renderStatus(view) {
+        view = this.review.apply(view);   // 見返しの間は、過去の局面
         const seat = view.current;
         const dot = view.over ? '' : `<span class="dot s${seat}"></span>`;
         const repeat = !view.over && view.repeat >= 2 ? `<span class="repeat" title="同じ局面が3回目で引き分け">同じ局面 ${view.repeat}回目</span>` : '';
@@ -386,6 +416,7 @@ class UI {
     }
 
     renderBoard(view) {
+        view = this.review.apply(view);   // 見返しの間は、過去の局面
         const targets = new Set(this.targets());
         const last = view.lastMove && !view.lastMove.pass ? view.lastMove : null;
         const mine = this.myTurn() && !view.mustPass;
@@ -412,6 +443,7 @@ class UI {
     }
 
     renderRows(view) {
+        view = this.review.apply(view);   // 見返しの間は、過去の局面
         const me = view.you;
         const them = 1 - me;
         const sideRow = view.over ? null : view.current;

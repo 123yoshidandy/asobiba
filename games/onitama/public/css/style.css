@@ -275,3 +275,8 @@ dialog h2:focus-visible { outline: none; }
 .btn.end-btn[hidden] { display: none; }
 :is(.bar, .topbar):has(> .end-btn:not([hidden])) { gap: 4px; }
 :is(.bar, .topbar):has(> .end-btn:not([hidden])) .icon-btn { width: 34px; }
+
+/* 終局のあとの見返しの ‹ ›。下の段の右端（次のカードがない空き）に重ねて置く */
+.rv-foot { position: relative; flex: none; }
+.rv-pair { position: absolute; right: 0; bottom: 4px; display: flex; gap: 4px; }
+.rv-foot:has(.rv-btn:not([hidden])) .hand-row.bottom .side-slot.empty { align-items: flex-start; padding-top: 10px; }
