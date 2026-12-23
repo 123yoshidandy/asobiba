@@ -139,8 +139,13 @@ export default class LocalGameController {
         return true;
     }
 
+    timeExpired() {
+        return this.game.result?.reason === 'timeout';
+    }
+
     // 待ったで残す記録の長さ。戻せないなら null
     undoLength() {
+        if (this.timeExpired()) return null; // 時間切れで終わった対局は戻せない
         const commands = this.game.commands;
         for (let i = commands.length - 1; i >= 0; i--) {
             const { playerId, command } = commands[i];
