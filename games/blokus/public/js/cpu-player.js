@@ -4,8 +4,8 @@
  * 迷いは、ゲームが持つ cpuSalt と手数から作った別の乱数で決める
  *
  * ふつう：置ける手をすべて試し、「ピースの大きさ・自分の置ける角の増え方・相手の置ける角を塞いだ数・序盤は盤の中央へ」を点にして選ぶ
- *        5マスのピースを先に使い、終盤は大きいものから置く。4色目（3人のとき）は、相手の角を塞ぐことだけを考える
- * つよい：ふつうと同じ見積もりに、終盤（残り10個以下）の先読み（自分のピースを大きい順に置き続けて置けるマスの数）を足す
+ *        5マスのピースを先に使い、終盤は大きいものから置く。置き方の良さは大きく見誤る（ヒントは見誤らない）。4色目（3人のとき）は、相手の角を塞ぐことだけを考える
+ * つよい：ふつうと同じ見積もり（見誤りなし）に、終盤（残り10個以下）の先読み（自分のピースを大きい順に置き続けて置けるマスの数）を足す
  * やさしい：1割ほどだけふつうの手を選び、あとは置ける手からでたらめに選ぶ
  */
 
@@ -22,8 +22,10 @@ export const normalizeLevel = createNormalizeLevel();
 
 // 見積もりの重み。sample：詳しく調べる手の数の上限（大きいピースから）、size：ピースの大きさ、gain：自分の起点の増え方、mine：自分の起点の数、block：相手の起点を塞いだ数
 // rolloutAt・rolloutTop・rollout：終盤の先読み（残りのピースの数・調べる手の数・重み）
-const TUNE = {
-    normal: { sample: 400, size: 4, gain: 1.2, mine: 0.3, block: 1.4 },
+export const TUNE = {
+    // hint：ヒントの打ち方（見誤りなし）。normal の noise：置き方ごとの良さの見誤り（0〜この値の点を足して比べる）
+    hint: { sample: 400, size: 4, gain: 1.2, mine: 0.3, block: 1.4 },
+    normal: { sample: 400, size: 4, gain: 1.2, mine: 0.3, block: 1.4, noise: 18 },
     // 終盤（残り10個以下）は、上位6手のあとに自分のピースを大きい順に置き続けて置けるマスの数も見る（rollout）
     strong: { sample: 400, size: 4, gain: 1.2, mine: 0.3, block: 1.4, rolloutAt: 10, rolloutTop: 6, rollout: 1.5 }
 };
@@ -86,7 +88,7 @@ function normalScore(game, color, move, before, enemyBefore, tune) {
 }
 
 // CPU の席 seat が次に打つ操作
-export function chooseCommand(game, seat, level = game.players[seat].cpuLevel ?? 'normal') {
+export function chooseCommand(game, seat, level = game.players[seat].cpuLevel ?? 'normal', hint = false) {
     if (game.isOver() || !game.actors().includes(seat)) return null;
     const color = game.current;
     const moves = game.movesFor(color);
@@ -99,12 +101,12 @@ export function chooseCommand(game, seat, level = game.players[seat].cpuLevel ??
         if (random() >= EASY_SENSIBLE) return command(moves[Math.floor(random() * moves.length)]);
         level = 'normal';
     }
-    const tune = TUNE[level];
+    const tune = TUNE[hint ? 'hint' : level];
     // 大きいピースから、調べる数を絞る（同じ大きさの中では、並びを迷いでばらす）
     const ranked = moves.map(m => ({ m, k: PIECES[m.piece].size * 10 + random() })).sort((a, b) => b.k - a.k).slice(0, tune.sample).map(x => x.m);
     const before = anchorCount(game.board, color, game.isFirst(color));
     const enemyBefore = COLORS.map((_, i) => (game.colors[i].out ? 0 : anchorCount(game.board, i, game.isFirst(i))));
-    let scored = ranked.map(m => ({ m, s: normalScore(game, color, m, before, enemyBefore, tune) + random() * 0.01 }));
+    let scored = ranked.map(m => ({ m, s: normalScore(game, color, m, before, enemyBefore, tune) + random() * (tune.noise || 0.01) }));
     // つよい：終盤は、上位の手のあとに自分のピースをどれだけ置けるかも見る
     const left = game.colors[color].pieces.length;
     if (tune.rolloutAt && left <= tune.rolloutAt && game.owners[color] !== SHARED && !game.isFirst(color)) {
@@ -119,9 +121,9 @@ export function chooseCommand(game, seat, level = game.players[seat].cpuLevel ??
     return command(scored.reduce((a, b) => (b.s > a.s ? b : a)).m);
 }
 
-// ヒント：人の番に、CPU（ふつう）が選ぶ置き方（盤はすべて見えている）。手は打たない
+// ヒント：人の番に、おすすめの置き方（盤はすべて見えている）。手は打たない
 export function suggest(game, seat) {
-    return chooseCommand(game, seat, 'normal');
+    return chooseCommand(game, seat, 'normal', true);
 }
 
 export function nextCpuSeat(game) {
