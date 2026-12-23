@@ -5,6 +5,7 @@ import { hasOnlinePlay } from '../portal/metadata.mjs';
 import { readPrecache } from '../../packages/pwa/tools/precache.mjs';
 import { readText } from './files.mjs';
 import { stripComments } from './lexer.mjs';
+import { hasTitleSize } from './title-size.mjs';
 
 export const OK = '✓';
 export const NG = '✗';
@@ -272,5 +273,10 @@ export const ITEMS = [
             if (c.ownJsFiles.some((file) => basename(file) === 'sound.js')) return OK;
             return yes(/\.play\(\s*['"](select|place|capture|cancel|error|turn|notify|dice|draw|shuffle|gain|pay|win|lose)['"]/.test(c.js));
         }
+    },
+    {
+        id: 'title-size', name: 'タイトル画面の寸法', category: '画面の流れ', level: '必須',
+        // 見出しの段階と開始ボタン・上部バーの寸法をそろえる共通の CSS（値は docs/mobile-and-layout.md）
+        check: (c) => yes(hasTitleSize(c.html, c.css))
     }
 ];

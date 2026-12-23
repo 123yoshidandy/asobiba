@@ -133,6 +133,22 @@
 - 名前に「（CPU）」を付けると小さな枠で切れる。名前で区別できるなら付けない
 - 遊び方の図の入れ方は [help-pictures.md](help-pictures.md)、タブは [help-tabs.md](help-tabs.md)
 
+## タイトル画面の寸法
+
+全ゲームで同じ値を使う。文面は `scripts/standards/title-size.mjs`（標準の `title-size`）。ロゴの絵・配色・書体・字間はゲームごとでよい。
+
+| 対象 | 値 |
+|---|---|
+| 見出し `l`（短い題。多くのゲーム） | `clamp(28px, min(11.3vw, 7dvh), 44px)` |
+| 見出し `m`（1行で `l` に収まらない題、改行して2行にする題） | `clamp(24px, min(8.7vw, 6dvh), 34px)` |
+| 見出し `s`（`m` でも収まらない題） | `clamp(20px, min(6.7vw, 5dvh), 26px)` |
+| 開始ボタン | 幅 328px（入れ物が狭ければ全幅）、高さ 44px 以上。高さ 500px 以下（横持ち）では 200px にして、ほかのボタンと横に並べる。続きから・オンラインなどは、横に並ばなければ次の行 |
+| 上部バーの一覧へのリンクと右のボタン | 幅・高さとも 44px 以上 |
+
+段階は、題を 375px 幅で1行に書いて収まる、いちばん大きいものを選び、`h1` の `data-title-size` に書く。タイトル画面を JS で作るゲーム（dominion・panel-de-pon）は、CSS に `#screen-title h1` の大きさを直接書く。
+
+遊び方を選ぶボタンが並んで、それが開始を兼ねるゲーム（golf-solitaire・mine-blocks・panel-de-pon）は、開始ボタンの幅の対象外（並べたまま全幅を分ける）。
+
 ## 画面の検査（layout-check）の見方
 
 `scripts/layout-check.mjs` が、ゲームをヘッドレス Chrome で開き、画面の崩れを数値で確かめる。決まりと閾値は [standards.md](standards.md) の「ブラウザでの画面の検査」、判定は `scripts/layout-check-rules.mjs`。流し方は [testing.md](testing.md)。
