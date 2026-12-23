@@ -262,6 +262,8 @@ export default class UI {
         });
         // 決めるダイアログを閉じたら、盤面を見る扱いにする（選択は消さない。下の「選ぶ」で開き直す）
         $('#decide').addEventListener('close', () => {
+            // close の知らせは遅れて届く。次の決めごとで開き直したあとなら、何もしない
+            if ($('#decide').open) return;
             if (this.decideKey) this.dismissedKey = this.decideKey;
             this.decideKey = null;
             this.renderActions(this.view);
@@ -789,17 +791,18 @@ export default class UI {
         if (act === 'starve') command = { type: 'feed', pay: null };
         if (act === 'take2') command = { type: 'choice2', take: { ...f.take } };
         if (!command) return;
-        this.closeDecide();
-        this.send(command);
+        // 閉じて、送ってから描く（送る前に描くと、同じ決めごとを古い内容のまま開き直してしまう）
+        this.closeDecide({ render: false });
+        if (!this.send(command)) this.render();
     }
 
     // 決めるダイアログを閉じる（盤面を見る扱いにはしない）
-    closeDecide() {
+    closeDecide({ render = true } = {}) {
         this.decideKey = null;
         this.dismissedKey = null;
         this.form = null;
         if ($('#decide').open) $('#decide').close();
-        this.render();
+        if (render) this.render();
     }
 
     // ---- カード・記録・終わり ----
