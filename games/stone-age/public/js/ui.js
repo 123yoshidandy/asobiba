@@ -187,6 +187,7 @@ export default class UI {
     }
 
     stopGame() {
+        this.resultClosed = false;
         this.controller?.stop();
         this.controller = null;
         this.resultTimer?.();
@@ -225,6 +226,18 @@ export default class UI {
                 notifyBrokenSave();
                 this.showTitle();
             }
+        });
+        // 結果の窓を閉じたら（盤を見る・戻る操作）、操作の欄に「結果」と「もう一度」を出す
+        $('#result-look').addEventListener('click', () => $('#result').close());
+        $('#result').addEventListener('close', () => {
+            if (!this.controller || $('#result').open || !(this.view?.phase === 'end')) return;
+            this.resultClosed = true;
+            this.renderActions(this.view);
+        });
+        $('#actions').addEventListener('click', (event) => {
+            const act = event.target.closest('[data-end]')?.dataset.end;
+            if (act === 'result') $('#result').showModal();
+            else if (act === 'again') $('#again').click();
         });
         $('#again').addEventListener('click', () => {
             if (!this.controller?.isOnline) return this.newGame();
@@ -580,7 +593,17 @@ export default class UI {
         return stack?.top === null || !stack ? '建物：山は空' : `建物：${buildingText(stack.top)}（残り${stack.count}）`;
     }
 
+    // 終局の盤を見ている間の、操作の欄（観戦者には「もう一度」を出さない）
+    renderEndActions() {
+        const spectator = [this.view.you, this.view.seat].includes(null);
+        const again = spectator ? '' : '<button type="button" class="btn primary" data-end="again">もう一度</button>';
+        $('#actions').innerHTML = `<button type="button" class="btn secondary" data-end="result">結果</button>${again}`;
+    }
+
     renderActions(v) {
+        // 終局の盤を見ている間は、「結果」と「もう一度」を出す
+        if (this.view?.phase !== 'end') this.resultClosed = false;
+        else if (this.resultClosed) return this.renderEndActions();
         if (!v) return;
         const el = $('#actions');
         const myPending = v.pending && v.pending.seat === v.you;
@@ -804,6 +827,7 @@ export default class UI {
     }
 
     showResult() {
+        if (this.resultClosed) return; // 閉じて盤を見ている間は、開き直さない
         const v = this.view;
         if (!v || v.phase !== 'end') return;
         const names = v.winners.map(id => v.players[id].name);

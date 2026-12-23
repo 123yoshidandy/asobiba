@@ -151,6 +151,7 @@ export default class UI {
     }
 
     stopGame() {
+        this.resultClosed = false;
         this.controller?.stop();
         this.controller = null;
         this.resultTimer?.();
@@ -182,6 +183,10 @@ export default class UI {
                 notifyBrokenSave();
                 this.showTitle();
             }
+        });
+        $('#result-look').addEventListener('click', () => $('#result').close());
+        $('#panel').addEventListener('click', (event) => {
+            if (event.target.closest('[data-end="again"]')) $('#again').click();
         });
         $('#again').addEventListener('click', () => {
             if (!this.controller?.isOnline) return this.newGame();
@@ -543,7 +548,7 @@ export default class UI {
         // 旅人を選ぶ間だけ、欄を高くする（盤はまだ動かない）
         panel.classList.toggle('tall', view.phase === 'choose');
         if (view.phase === 'end') {
-            panel.innerHTML = `<div class="actions"><button class="btn primary" data-act="result">結果</button></div>`;
+            panel.innerHTML = `<div class="actions"><button class="btn primary" data-act="result">結果</button>${view.you === null ? '' : '<button class="btn" data-end="again">もう一度</button>'}</div>`;
             return;
         }
         if (view.phase === 'choose') {

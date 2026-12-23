@@ -140,6 +140,7 @@ export default class UI {
     }
 
     stopGame() {
+        this.resultClosed = false;
         this.controller?.stop();
         clearTimeout(this.resumeTimer);
         this.resultTimer?.();
@@ -183,6 +184,18 @@ export default class UI {
                 notifyBrokenSave();
                 this.showTitle();
             }
+        });
+        // 結果の窓を閉じたら（盤を見る・戻る操作）、操作の欄に「結果」と「もう一度」を出す
+        $('#result-look').addEventListener('click', () => $('#result').close());
+        $('#result').addEventListener('close', () => {
+            if (!this.controller || $('#result').open || !(this.view?.phase === 'end')) return;
+            this.resultClosed = true;
+            this.renderActions(this.view);
+        });
+        $('#actions').addEventListener('click', (event) => {
+            const act = event.target.closest('[data-end]')?.dataset.end;
+            if (act === 'result') $('#result').showModal();
+            else if (act === 'again') $('#again').click();
         });
         $('#again').addEventListener('click', () => {
             if (!this.controller?.isOnline) return this.newGame();
@@ -343,7 +356,6 @@ export default class UI {
         else if (act === 'pass') this.send({ type: 'pass' });
         else if (act === 'flip-own') this.flip(view.seat);
         else if (act === 'lose') this.send({ type: 'lose', disc: data.disc });
-        else if (act === 'again') this.newGame();
     }
 
     // 新しい出来事から効果音を1つ鳴らす。自分の手はその音、相手の手は番が回るときに notify、自分の番になったら turn、終わりは勝ち負け
@@ -521,7 +533,17 @@ export default class UI {
             <div class="me-hand"><small>手札</small><div class="hand">${handHtml || '<span class="muted none">なし</span>'}</div></div></div>`;
     }
 
+    // 終局の盤を見ている間の、操作の欄（観戦者には「もう一度」を出さない）
+    renderEndActions() {
+        const spectator = [this.view.you, this.view.seat].includes(null);
+        const again = spectator ? '' : '<button type="button" class="btn small primary" data-end="again">もう一度</button>';
+        $('#actions').innerHTML = `<button type="button" class="btn small secondary" data-end="result">結果</button>${again}`;
+    }
+
     renderActions() {
+        // 終局の盤を見ている間は、「結果」と「もう一度」を出す
+        if (this.view?.phase !== 'end') this.resultClosed = false;
+        else if (this.resultClosed) return this.renderEndActions();
         const view = this.view;
         let html = '';
         const stepper = (label, act) => `<span class="stepper">
@@ -549,8 +571,6 @@ export default class UI {
             html = `<span class="hint">取り除く札を選ぶ</span>
                 <button class="btn small ghost lose-btn" data-act="lose" data-disc="F" ${discs.F ? '' : 'disabled'}>${discHtml(FLOWER, PLAYER_COLORS[view.seat])}花</button>
                 <button class="btn small ghost lose-btn" data-act="lose" data-disc="S" ${discs.S ? '' : 'disabled'}>${discHtml(SKULL, PLAYER_COLORS[view.seat])}ドクロ</button>`;
-        } else if (view.phase === 'end') {
-            html = '<button class="btn small primary" data-act="again">もう一度</button>';
         } else {
             html = `<span class="hint muted">${escapeHtml(view.logs.at(-1) ?? '')}</span>`;
         }
@@ -591,7 +611,7 @@ export default class UI {
 
     showResult() {
         const view = this.view;
-        if (!view || view.phase !== 'end' || $('#result').open) return;
+        if (!view || view.phase !== 'end' || $('#result').open || this.resultClosed) return;
         const reason = view.events.findLast?.(e => e.type === 'end')?.reason;
         $('#result-title').textContent = view.winner === view.seat ? 'あなたの勝ち' : `${view.players[view.winner].name}の勝ち`;
         $('#result-detail').textContent = reason === 'last' ? '最後の1人になりました' : '挑戦に2回成功しました';
