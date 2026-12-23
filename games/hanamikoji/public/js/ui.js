@@ -117,6 +117,10 @@ export default class UI {
         this.sel = [];
         this.pickSel = null;
         this.frozen = null;
+        this.resultShown = false;
+        this.lookedAt = null;
+        this.cancelDialog?.();
+        this.cancelDialog = null;
         this.view = null;
         this.lastSeq = this.controller.getView().events.at(-1)?.seq ?? 0; // 始めた時点までの出来事は動かさない
         $('#screen-title').hidden = true;
@@ -139,6 +143,7 @@ export default class UI {
         this.controller?.stop();
         this.controller = null;
         this.frozen = null;
+        this.resultShown = false;
         this.cancelDialog?.();
         ['#round-result', '#result'].forEach(id => { if ($(id).open) $(id).close(); });
     }
@@ -323,6 +328,14 @@ export default class UI {
             this.controller.pause();
             this.cancelDialog?.();
             this.cancelDialog = Motion.afterIdle(() => this.showRoundResult(), ROUND_DIALOG_DELAY_MS);
+        } else if (view.phase !== 'end') {
+            this.resultShown = false;
+        } else if (!this.resultShown && !this.frozen) {
+            // 終局のあとで読み込み直したときは終わりの出来事が届かないので、ビューの最後の行から結果を出す
+            const last = view.history?.at(-1);
+            if (last) this.frozen = { ...last, gameOver: true };
+            this.resultShown = true;
+            this.cancelDialog = Motion.afterIdle(() => (this.frozen ? this.showRoundResult() : this.showResult(null)), ROUND_DIALOG_DELAY_MS);
         }
         if (!this.myTurn()) this.sel = [];
         this.sel = this.sel.filter(i => i < this.me().hand.length);
@@ -591,10 +604,13 @@ export default class UI {
     showResult(event) {
         if (this.lookedAt && this.lookedAt === this.controller) return; // 盤を見ている間は、出し直さない
         const view = this.view;
-        const youWon = event.winner === view.you;
-        $('#result-title').textContent = youWon ? 'あなたの勝ち' : `${view.players[event.winner].name}の勝ち`;
-        $('#result-note').textContent = `第${event.round}ラウンドで、${event.reason === 'points' ? `${POINTS_TO_WIN}点に届きました` : `芸者${GEISHAS_TO_WIN}人の好意を得ました`}`;
-        $('#result-body').innerHTML = this.roundTable(event);
+        this.resultShown = true;
+        // 内訳のない古いビューでも、結果の窓と「もう一度」は出す
+        const winner = event?.winner ?? view.winner;
+        const youWon = winner === view.you;
+        $('#result-title').textContent = youWon ? 'あなたの勝ち' : view.players[winner] ? `${view.players[winner].name}の勝ち` : '終局';
+        $('#result-note').textContent = !event ? '' : `第${event.round}ラウンドで、${event.reason === 'points' ? `${POINTS_TO_WIN}点に届きました` : `芸者${GEISHAS_TO_WIN}人の好意を得ました`}`;
+        $('#result-body').innerHTML = event ? this.roundTable(event) : '';
         if (!$('#result').open) $('#result').showModal();
     }
 
