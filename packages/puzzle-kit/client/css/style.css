@@ -115,6 +115,9 @@ a.link { display: inline-flex; align-items: center; }
 .mode-note strong { color: var(--accent-strong); }
 .buttons { display: flex; gap: 10px; justify-content: center; }
 .buttons > button { flex: 1; }
+/* 解きかけがあるとき：「続きから」を上に置いて主役にする */
+.buttons:has(> #resume.primary:not([hidden])) { flex-direction: column; }
+.buttons > #resume.primary { order: -1; }
 
 /* ---------- 遊ぶ画面 ---------- */
 .game-screen { display: flex; flex-direction: column; position: relative; }
@@ -137,11 +140,11 @@ a.link { display: inline-flex; align-items: center; }
 .status-text.hint { color: var(--ink); }
 .status-text.hint::before { content: ''; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--hint); margin-right: 6px; vertical-align: 1px; }
 .status-text.error { color: var(--error); }
+.status-text.solved { color: var(--accent-strong); font-size: 15px; font-weight: 800; }
 .board { flex: 1; min-height: 0; padding: 4px 10px 12px; display: flex; }
 .board > * { flex: 1; min-width: 0; min-height: 0; }
 
 .overlay { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(244, 239, 228, .72); z-index: 5; }
-.overlay.clear { background: transparent; pointer-events: none; }
 .overlay-card { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 18px 28px; text-align: center; box-shadow: 0 6px 24px rgba(39, 48, 66, .12); }
 .overlay-text { font-size: 26px; font-weight: 800; color: var(--accent-strong); letter-spacing: .08em; }
 .overlay-sub { margin-top: 4px; font-size: 13px; color: var(--ink-soft); }
