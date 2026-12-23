@@ -48,6 +48,7 @@ export default class UI {
         this.view = null;
         this.mode = null;            // 場所タイルを使う途中 { tile, from }
         this.recent = new Set();     // 自分の前の番のあとに、ほかの人が建てた家
+        this.moved = new Set();      // その間に、ほかの人の家が動いて空いたマス
         this.seenCommands = 0;
         this.cancelResult = null;
         this.cancelEnd = null;
@@ -124,6 +125,7 @@ export default class UI {
         this.view = null;
         this.mode = null;
         this.recent = new Set();
+        this.moved = new Set();
         this.seenCommands = this.controller.getView().commandCount;
         this.animateNext = false; // 前の対戦の盤との差も動かさない
         $('#screen-title').hidden = true;
@@ -350,7 +352,8 @@ export default class UI {
             picking: kind === 'source' ? 'source' : null,
             selected: this.mode?.from ?? -1,
             suggested: ['build', 'tile'].includes(this.hinted(view)?.type) ? this.hint.command.cell : -1,
-            recent: [...this.recent]
+            recent: [...this.recent],
+            moved: [...this.moved]
         });
         this.renderStatus(view, kind);
         this.renderPlayers(view);
@@ -405,6 +408,7 @@ export default class UI {
     }
 
     // 自分の前の番のあとに、ほかの人が建てた家と動かした家を覚えておく（盤に印を付ける）
+    // 自分の番の間も見えるように、消すのは自分の番が終わった（次の人の番になった）とき
     trackRecent(view) {
         if (view.commandCount <= this.seenCommands) {
             this.seenCommands = view.commandCount;
@@ -412,12 +416,20 @@ export default class UI {
         }
         this.seenCommands = view.commandCount;
         view.events.forEach(event => {
-            if (event.type === 'turn' && event.seat === view.you) this.recent.clear();
+            if (event.type === 'turn' && event.seat === (view.you + 1) % view.players.length) {
+                this.recent.clear();
+                this.moved.clear();
+            }
             if (event.seat === view.you) return;
-            if (event.type === 'build') this.recent.add(event.cell);
+            if (event.type === 'build') {
+                this.recent.add(event.cell);
+                this.moved.delete(event.cell);
+            }
             if (event.type === 'move') {
                 this.recent.delete(event.from);
+                this.moved.add(event.from);
                 this.recent.add(event.cell);
+                this.moved.delete(event.cell);
             }
         });
     }

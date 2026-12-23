@@ -103,6 +103,7 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .board .pick { fill: rgba(255, 228, 120, .3); stroke: #ffd54a; stroke-width: 1.7; animation: pulse 1.5s ease-in-out infinite; }
 .board .pick.source { fill: none; stroke: #ffffff; }
 .board .selected { fill: none; stroke: #ffffff; stroke-width: 2.2; }
+.board .recent.moved { opacity: .4; }
 .board .recent { fill: none; stroke: #ffffff; stroke-width: 1.1; stroke-dasharray: 2 1.6; opacity: .9; }
 @keyframes pulse { 50% { opacity: .45; } }
 .zoom { position: absolute; right: 5px; bottom: 5px; display: flex; flex-direction: column; gap: 5px; }

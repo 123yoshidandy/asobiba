@@ -94,7 +94,7 @@ export default class BoardView {
         this.resetZoom();
     }
 
-    // state：{ owner, locations, pick（選べるマス）, selected, recent（さっき建った家）}
+    // state：{ owner, locations, pick（選べるマス）, selected, recent（さっき建った家）, moved（家が動いて空いたマス）}
     render(state) {
         const { houses, marks, locs } = this.layers;
         this.pick = new Set(state.pick ?? []);
@@ -124,6 +124,10 @@ export default class BoardView {
         (state.recent ?? []).forEach(cell => {
             const { x, y } = CENTERS[cell];
             marks.append(el('circle', { cx: x, cy: y, r: 7.4, class: 'recent' }));
+        });
+        (state.moved ?? []).forEach(cell => {
+            const { x, y } = CENTERS[cell];
+            marks.append(el('circle', { cx: x, cy: y, r: 4.6, class: 'recent moved' }));
         });
         this.pick.forEach(cell => {
             const { x, y } = CENTERS[cell];
