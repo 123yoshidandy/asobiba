@@ -219,18 +219,18 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     };
 
     board.addEventListener('pointerdown', (event) => {
-        if (readOnly || decoration.solved || event.button > 0) return;
+        if (readOnly || decoration.solved || event.button > 0 || stroke) return;
         const cell = cellFrom(event, false);
         if (cell < 0) return;
         event.preventDefault();
         board.setPointerCapture?.(event.pointerId);
         const from = state.marks[cell];
         selected = cell;
-        stroke = { cells: [cell], value: from === mode ? EMPTY : mode, from, at: positionOf(event) };
+        stroke = { pointer: event.pointerId, cells: [cell], value: from === mode ? EMPTY : mode, from, at: positionOf(event) };
         paint();
     });
     board.addEventListener('pointermove', (event) => {
-        if (!stroke) return;
+        if (!stroke || event.pointerId !== stroke.pointer) return;
         // 速くなぞっても抜けないように、前の位置からの間で通ったマスを順にたどる（まとめて届く途中の位置も使う）
         const points = event.getCoalescedEvents?.() ?? [];
         let changed = false;
@@ -249,15 +249,20 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         }
         if (changed) paint();
     });
-    const onUp = () => {
-        if (!stroke) return;
+    const onUp = (event) => {
+        if (!stroke || event.pointerId !== stroke.pointer) return;
         const { cells, value } = stroke;
         stroke = null;
         onInput(cells.length === 1 ? { type: 'mark', cell: cells[0], value } : { type: 'mark', cells, value });
         paint();
     };
     board.addEventListener('pointerup', onUp);
-    board.addEventListener('pointercancel', onUp);
+    // ブラウザに取り消されたなぞりは、何も入れずに捨てる
+    board.addEventListener('pointercancel', (event) => {
+        if (!stroke || event.pointerId !== stroke.pointer) return;
+        stroke = null;
+        paint();
+    });
 
     paint();
     return {
