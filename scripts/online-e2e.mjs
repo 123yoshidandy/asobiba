@@ -109,7 +109,7 @@ export async function createE2EPicker(definition, publicDir) {
     };
 }
 
-// 画面を配る（publicDir の中だけ）
+// 画面を配る（publicDir の中だけ。手元の試験用なので、ループバックだけで待ち受ける）
 function serveStatic(publicDir, port) {
     const server = http.createServer((request, response) => {
         let file;
@@ -127,7 +127,7 @@ function serveStatic(publicDir, port) {
         response.writeHead(200, { 'Content-Type': TYPES[extname(file)] ?? 'application/octet-stream' });
         createReadStream(file).pipe(response);
     });
-    return new Promise((resolve) => server.listen(port, () => resolve(server)));
+    return new Promise((resolve) => server.listen(port, '127.0.0.1', () => resolve(server)));
 }
 
 // ページの中の、捕まえられなかった例外を集める（コンソールに出ない分）
