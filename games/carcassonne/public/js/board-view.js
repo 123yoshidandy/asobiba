@@ -263,11 +263,13 @@ export default class BoardView {
      */
     render(state) {
         this.state = { ...this.state, ...state };
-        const { board, candidates, tentative, spots, selected, seat, dropKey, last, overlay } = this.state;
+        const { board, candidates, tentative, spots, selected, seat, dropKey, last, recent, overlay } = this.state;
         this.layers.region.innerHTML = overlay ?? '';
         this.renderTiles(board, dropKey);
         // 直前に置かれたタイルの枠（どこに置かれたかが分かるように）と、置ける場所
-        const lastFrame = last && !tentative ? `<rect class="last-placed" x="${last.x * 100 + 2}" y="${last.y * 100 + 2}" width="96" height="96" rx="3"/>` : '';
+        // 自分の前の番より後に置かれたタイルがあれば、置いた人の色の枠にする
+        const frame = ({ x, y, seat: by }) => `<rect class="last-placed" x="${x * 100 + 3}" y="${y * 100 + 3}" width="94" height="94" rx="3"${by === undefined ? '' : ` style="stroke:${PLAYER_COLORS[by]};stroke-width:7"`}/>`;
+        const lastFrame = tentative ? '' : recent?.length ? recent.map(frame).join('') : last ? frame(last) : '';
         this.layers.candidates.innerHTML = lastFrame + candidates.map(c => `<rect class="candidate" x="${c.x * 100 + 4}" y="${c.y * 100 + 4}" width="92" height="92" rx="6"/>`).join('');
         // 仮に置いたタイルと、コマを置ける位置
         this.state.spots = [];
