@@ -3,7 +3,7 @@ import Game from '../public/js/game.js';
 import { createGameView } from '../public/js/game-view.js';
 import { chooseMove, decide, normalizeLevel, CPU_LEVELS } from '../public/js/cpu-player.js';
 import { analyze, evaluate, applyMove, encodeMove, decodeMove, WIN, toBoard } from '../public/js/engine.js';
-import { rotated, legalMoves, BLACK, WHITE } from '../public/js/rules.js';
+import { rotated, legalMoves, fiveMask, BLACK, WHITE } from '../public/js/rules.js';
 import { playMatch, runMatches } from '../scripts/cpu-match.mjs';
 import { boardOf } from './helpers.js';
 
@@ -137,4 +137,22 @@ describe('CPU どうしの試合', () => {
         expect(b.stuck).toBe(0);
         expect(b.winsA).toBeGreaterThan(b.winsB);
     }, 180000);
+});
+
+describe('ふつうの見落とし', () => {
+    // 手数（乱数のもと）だけを変えて、同じ盤で 100 回選ぶ
+    const picks = (board) => Array.from({ length: 100 }, (_, ply) => chooseMove({ ...viewOf(board, 0), ply }, 'normal'));
+
+    it('静かな局面では、ときどき読まずに打つので、手が散らばる', () => {
+        expect(new Set(picks(boardOf([0, 14], [7, 21])).map(m => JSON.stringify(m))).size).toBeGreaterThan(25);
+    });
+
+    it('見落とすときでも、1手で勝てるなら勝つ', () => {
+        const board = boardOf([0, 1, 2, 5, 11], [6, 7, 13, 20, 26]);
+        picks(board).forEach(({ sq, quad, dir }) => {
+            const next = [...board];
+            next[sq] = BLACK;
+            expect(fiveMask(rotated(next, quad, dir))).toBe(BLACK);
+        });
+    });
 });
