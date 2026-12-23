@@ -1,7 +1,7 @@
 {
-  "version": "1.0.0",
+  "version": "1.1.0",
   "dir": "public/js",
   "files": {
-    "public/js/random.js": "287b585b5a99040a80f50dfec02c588a9529f7a97849dda6a603451a1a8528f5"
+    "public/js/random.js": "8f6d0c8f4513cde462538fe96a10d307f08cf6dacda97eebc2aae0812b612189"
   }
 }
