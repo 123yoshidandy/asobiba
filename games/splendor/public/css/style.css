@@ -519,6 +519,9 @@ button {
 .act-log span:last-child { color: var(--text); }
 .history-list { margin: 0; padding: 0; list-style: none; min-height: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; font-size: 13px; line-height: 1.5; }
 .history-list li { padding: 5px 2px; border-bottom: 1px solid var(--panel-line); }
+.act-note { min-width: 0; font-size: 12px; font-weight: 800; line-height: 15px; }
+.actions .btn { flex: none; white-space: nowrap; }
+.act-card, .act-chips { flex: none; }
 .act-label { font-size: 14px; font-weight: 800; white-space: nowrap; }
 .act-chips { display: flex; gap: 3px; }
 .act-chips .chip { --size: 28px; }

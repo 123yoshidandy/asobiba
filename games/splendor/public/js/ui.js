@@ -3,7 +3,7 @@
  * 画面はビューだけを見て描く。操作は controller.send() に送る
  */
 
-import { CARDS, NOBLES, COLORS, GOLD, TOKEN_COLORS, LEVELS, RESERVE_LIMIT, canAfford, countTokens } from './game.js';
+import { CARDS, NOBLES, COLORS, GOLD, TOKEN_COLORS, LEVELS, RESERVE_LIMIT, canAfford, autoPayment, formatTokens, countTokens } from './game.js';
 import { COLOR_NAMES } from './cards.js';
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame, CPU_STEP_DELAY_MS } from './game-controller.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
@@ -46,6 +46,15 @@ function hasAnyAction(view, me) {
     const boardCards = LEVELS.flatMap(l => view.board[l]).filter(id => id !== null);
     if (me.reserved.length < RESERVE_LIMIT && (boardCards.length > 0 || LEVELS.some(l => view.deckCounts[l] > 0))) return true;
     return [...boardCards, ...me.reserved.map(r => r.id)].some(id => id !== null && canAfford(me, CARDS[id]));
+}
+
+// 選んだカードの支払い。買えるときは払う宝石、買えないときはあと何が足りないか
+function paymentNote(me, card) {
+    const payment = autoPayment(me, card);
+    if (payment) return countTokens(payment) ? `支払い ${formatTokens(payment)}` : '宝石なしで買える';
+    const missing = Object.fromEntries(COLORS.map(c => [c, Math.max(0, card.cost[c] - me.bonuses[c] - me.tokens[c])]));
+    const gold = me.tokens[GOLD];
+    return `あと ${formatTokens(missing)}${gold ? `（うち${gold}個は黄金で可）` : ''}`;
 }
 
 export default class UI {
@@ -568,6 +577,7 @@ export default class UI {
             const affordable = canAfford(me, CARDS[sel.card]);
             const canReserve = !sel.reserved && me.reserved.length < RESERVE_LIMIT;
             html = `<span class="act-card">${cardHtml(sel.card, { cls: 'tiny' })}</span>
+                <span class="act-note">${paymentNote(me, CARDS[sel.card])}</span>
                 <button class="btn small primary" data-act="buy" ${affordable ? '' : 'disabled'}>買う</button>
                 ${sel.reserved ? '' : `<button class="btn small secondary" data-act="reserve" ${canReserve ? '' : 'disabled'}>予約</button>`}${cancel}`;
         } else if (sel?.kind === 'deck') {
