@@ -19,8 +19,13 @@ export const CROSS = 2;
 export const SIZES = { easy: 5, normal: 7, hard: 10 };
 // 輪の内側にするマスの割合の目安
 const INSIDE_RATIO = { easy: 0.5, normal: 0.55, hard: 0.55 };
-// 数字を外せるかを確かめるときの、場合分けの手数の上限（超えたら外さない。深い場合分けのいる問題にしない）
+// 版 1 の作り方で、数字を外せるかを確かめるときの、場合分けの手数の上限（超えたら外さない）
 export const NODE_BUDGET = { normal: 300, hard: 300 };
+// 「ふつう」「むずかしい」は、「1本の線を仮に決めて、決まりを当てていくと行き詰まる」（仮置き1段）で全部解ける問題にする。
+// 値は、仮に決めてから行き詰まるまでに当てる決まりの数の上限
+export const TRIAL_LIMIT = { normal: 8, hard: Infinity };
+// 問題の作り方の版。入力に付けて記録し、版のない保存は、版 1 の問題で再生する（index.js の applyInput）
+export const GENERATOR_VERSION = 2;
 
 // ---------- 盤面の形 ----------
 
@@ -65,6 +70,7 @@ export const geometryOf = (puzzle) => geometry(puzzle.width, puzzle.height);
 // 解くときの値：-1 未定・0 ×・1 線
 
 // 1つの決まりから決まる辺を1組さがす。見つからなければ null、矛盾していれば { contradiction: true }
+// 矛盾は、合わなくなった所（cell・vertex）か、輪が分かれた（loop）かを付ける
 // preferLine なら、線が決まるものを先に返す（ヒント用）
 export function findDeduction(geo, clues, e, { preferLine = false } = {}) {
     let fallback = null;
@@ -83,7 +89,7 @@ export function findDeduction(geo, clues, e, { preferLine = false } = {}) {
             if (e[edge] === 1) lines++;
             else if (e[edge] < 0) unknown.push(edge);
         }
-        if (lines > clue || lines + unknown.length < clue) return { contradiction: true };
+        if (lines > clue || lines + unknown.length < clue) return { contradiction: true, cell };
         if (!unknown.length) continue;
         if (lines === clue) {
             const found = offer({ rule: 'cell-full', cell, edges: unknown, value: 0 });
@@ -101,7 +107,7 @@ export function findDeduction(geo, clues, e, { preferLine = false } = {}) {
             if (e[edge] === 1) lines++;
             else if (e[edge] < 0) unknown.push(edge);
         }
-        if (lines > 2 || (lines === 1 && !unknown.length)) return { contradiction: true };
+        if (lines > 2 || (lines === 1 && !unknown.length)) return { contradiction: true, vertex: v };
         if (!unknown.length) continue;
         let found = null;
         if (lines === 2) found = offer({ rule: 'vertex-full', vertex: v, edges: unknown, value: 0 });
@@ -170,7 +176,7 @@ function loopDeduction(geo, clues, e) {
             at = a === at ? b : a;
             current = lineEdgeAt(at, current);
         }
-        if (length < total) return { contradiction: true };
+        if (length < total) return { contradiction: true, loop: true };
         const rest = [];
         for (let x = 0; x < geo.edgeCount; x++) if (e[x] < 0) rest.push(x);
         if (rest.length) return { rule: 'loop-done', edges: rest, value: 0 };
@@ -193,8 +199,10 @@ function closesCorrectly(geo, clues, e, closing) {
 
 // 決まりを当てられるだけ当てる（e を書き換える）。矛盾すれば false
 // findDeduction と同じ決まりを、速さのために1周でまとめて当てる
-export function propagate(geo, clues, e) {
+// limit を超える数の決まりを当てることになったら、そこで打ち切る（矛盾は見つからなかった扱い）
+export function propagate(geo, clues, e, limit = Infinity) {
     const { cellEdges, vertexEdges } = geo;
+    let steps = 0;
     for (;;) {
         let changed = false;
         for (let cell = 0; cell < clues.length; cell++) {
@@ -210,6 +218,7 @@ export function propagate(geo, clues, e) {
             }
             if (lines > clue || lines + unknown < clue) return false;
             if (!unknown || (lines !== clue && lines + unknown !== clue)) continue;
+            if (++steps > limit) return true;
             const value = lines === clue ? 0 : 1;
             for (let k = 0; k < 4; k++) if (e[edges[k]] < 0) e[edges[k]] = value;
             changed = true;
@@ -229,10 +238,12 @@ export function propagate(geo, clues, e) {
             }
             if (lines > 2 || (lines === 1 && !unknown)) return false;
             if (!unknown) continue;
+            if (lines !== 2 && unknown !== 1) continue;
+            if (++steps > limit) return true;
             if (lines === 2) {
                 for (let k = 0; k < edges.length; k++) if (e[edges[k]] < 0) e[edges[k]] = 0;
                 changed = true;
-            } else if (unknown === 1) {
+            } else {
                 e[last] = lines;
                 changed = true;
             }
@@ -241,8 +252,34 @@ export function propagate(geo, clues, e) {
         const loop = loopDeduction(geo, clues, e);
         if (!loop) return true;
         if (loop.contradiction) return false;
+        if (++steps > limit) return true;
         for (const edge of loop.edges) e[edge] = loop.value;
     }
+}
+
+// 理屈と、仮置き1段で解く。全部決まれば辺の値（1 線・0 ×）、決まらなければ null
+// 仮置きは、行き詰まるまでに当てる決まりが limit 以内のものだけ使う
+export function solveByTrial(puzzle, limit = Infinity) {
+    const geo = geometryOf(puzzle);
+    const clues = puzzle.clues;
+    const e = new Int8Array(geo.edgeCount).fill(-1);
+    if (!propagate(geo, clues, e)) return null;
+    for (let progressed = true; progressed && e.includes(-1);) {
+        progressed = false;
+        for (let edge = 0; edge < geo.edgeCount; edge++) {
+            if (e[edge] >= 0) continue;
+            for (let value = 1; value >= 0; value--) {
+                const trial = e.slice();
+                trial[edge] = value;
+                if (propagate(geo, clues, trial, limit)) continue;
+                e[edge] = 1 - value;
+                if (!propagate(geo, clues, e)) return null;
+                progressed = true;
+                break;
+            }
+        }
+    }
+    return e.includes(-1) ? null : e;
 }
 
 // ---------- 解く（解の数を limit まで数える） ----------
@@ -422,8 +459,23 @@ function loopOf(geo, inside) {
 
 // 同じシードと難しさからは、同じ問題になる
 // 輪をでたらめに作り、すべてのマスに数字を置いてから、解が1つのままの数字を外していく
-// やさしいは、場合分けなしの理屈だけで解ける問題にする
+// やさしいは、場合分けなしの理屈だけで解ける問題。ふつう・むずかしいは、仮置き1段で解ける問題
 export function generate(seed, difficulty = 'normal') {
+    return build(seed, difficulty, (puzzle) => (difficulty === 'easy'
+        ? solvesByLogic(puzzle)
+        : solveByTrial(puzzle, TRIAL_LIMIT[difficulty] ?? TRIAL_LIMIT.normal) !== null));
+}
+
+// 版 1 の作り方（ふつう・むずかしいは、場合分けの手数の中で解が1つ）。版のない保存の続きを、同じ問題で再生するために残す
+export function generateFirst(seed, difficulty = 'normal') {
+    return build(seed, difficulty, (puzzle) => {
+        if (difficulty === 'easy') return solvesByLogic(puzzle);
+        const result = countSolutions(puzzle, 2, { maxNodes: NODE_BUDGET[difficulty] ?? NODE_BUDGET.normal });
+        return result.complete && result.count === 1;
+    });
+}
+
+function build(seed, difficulty, unique) {
     const size = SIZES[difficulty] ?? SIZES.normal;
     const ratio = INSIDE_RATIO[difficulty] ?? INSIDE_RATIO.normal;
     const random = createRandom(seed);
@@ -433,16 +485,13 @@ export function generate(seed, difficulty = 'normal') {
         const lines = loopOf(geo, inside);
         const clues = geo.cellEdges.map(edges => edges.filter(edge => lines[edge]).length);
         const puzzle = { width: size, height: size, clues };
-        const unique = difficulty === 'easy'
-            ? () => solvesByLogic(puzzle)
-            : () => { const result = countSolutions(puzzle, 2, { maxNodes: NODE_BUDGET[difficulty] ?? NODE_BUDGET.normal }); return result.complete && result.count === 1; };
         const order = shuffle(Array.from({ length: size * size }, (_, i) => i), random);
         for (const cell of order) {
             const keep = clues[cell];
             clues[cell] = null;
-            if (!unique()) clues[cell] = keep;
+            if (!unique(puzzle)) clues[cell] = keep;
         }
-        if (unique()) return puzzle;
+        if (unique(puzzle)) return puzzle;
     }
     throw new Error('スリザーリンクの問題を作れませんでした');
 }
