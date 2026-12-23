@@ -414,8 +414,14 @@ class UIModal {
         this.elements.gameModal.style.display = 'none';
     }
     
+    // 選択・結果の画面が開いているか。長押しの間に届いたとき、説明の中身で置き換えると戻れなくなる
+    mustStay() {
+        return this.kind === 'prompt' || this.kind === 'result';
+    }
+
     // カードの説明を表示する（count を渡すとサプライの残り枚数も出す）
     showCardDetail(card, { count, cost } = {}) {
+        if (this.mustStay()) return;
         this.elements.modalTitle.textContent = card.name;
         
         this.elements.modalBody.innerHTML = `
@@ -433,7 +439,7 @@ class UIModal {
     
     // イベントなどの説明を表示する
     showLandscapeDetail(landscape) {
-        if (!landscape) return;
+        if (!landscape || this.mustStay()) return;
         this.elements.modalTitle.textContent = landscape.name;
         this.elements.modalBody.innerHTML = `
             <div class="card-detail">
