@@ -6,6 +6,9 @@
  * 画面はビューだけを見て描く。オンライン対戦では、このビューをそのまま各端末に送る
  */
 
+// seat の人が上がるか脱落して、あとは見ているだけか（state は publicState かビュー）
+export const isResting = (state, seat) => seat !== null && seat !== undefined && state.players[seat].status !== 'play';
+
 // seat：見る人の席（null なら観戦者）。since：このログの数より後だけを送る。events：演出用のイベントを入れるか
 export function createGameView(game, seat, { since = 0, events = true } = {}) {
     const mine = seat !== null && seat !== undefined;

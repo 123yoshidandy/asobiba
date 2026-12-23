@@ -13,6 +13,7 @@ import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-stats.js';
 import { getServerUrl } from './online-config.js';
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
+import { isResting } from './game-view.js';
 import { renderHelpPictures } from './help-pictures.js';
 import { symbolsSvg, cardHtml, slotHtml, backHtml } from './art.js';
 import { fly, rectOf, reducedMotion } from './animator.js';
@@ -28,6 +29,7 @@ const ON_OFF = { off: 'なし', on: 'あり' };
 const STEP_MS = { deal: 650, play: 420, joker: 950, pass: 650, out: 1200, finish: 800 };
 // 1段に並べる手札の枚数（これを超えたら2段）
 const HAND_ROW = 9;
+const RESTING_STEP_MS = 200;   // 人が上がるか脱落したあとの、ほかの人の手を見せる間
 
 const $ = (selector) => document.querySelector(selector);
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
@@ -131,6 +133,7 @@ export default class UI {
         this.picked = null;
         this.queue = [];
         this.couldAct = false;
+        this.resultShown = false;
         this.view = this.controller.getView();
         this.lastSeq = this.view.events.at(-1)?.seq ?? 0; // 始めた時点までの出来事は再生しない
         this.display = this.fromView(this.view);
@@ -187,11 +190,8 @@ export default class UI {
                 this.showTitle();
             }
         });
-        $('#again').addEventListener('click', () => {
-            if (!this.controller?.isOnline) return this.newGame();
-            $('#result').close();
-            this.online.rematch(); // ロビーを出し、ホストの「もう一度」で再戦する
-        });
+        $('#again').addEventListener('click', () => this.playAgain());
+        $('#result-board').addEventListener('click', () => $('#result').close());
         $('#result-home').addEventListener('click', () => (this.controller?.isOnline ? this.online.leave() : this.showTitle()));
         $('#home').addEventListener('click', () => this.goHome());
         $('#open-help-title').addEventListener('click', () => $('#help').showModal());
@@ -219,7 +219,11 @@ export default class UI {
         });
         $('#actions').addEventListener('click', (event) => {
             const button = event.target.closest('button[data-act]');
-            if (!button || button.disabled || !this.canAct()) return;
+            if (!button || button.disabled) return;
+            // 終局のあと（盤を見ているとき）のボタン
+            if (button.dataset.act === 'result') return this.showResult();
+            if (button.dataset.act === 'again') return this.playAgain();
+            if (!this.canAct()) return;
             if (button.dataset.act === 'pass') this.sendPass();
             if (button.dataset.act === 'play' && this.picked && !isJoker(this.picked)) this.playPicked();
         });
@@ -247,6 +251,12 @@ export default class UI {
     }
 
     // ---- 操作 ----
+
+    playAgain() {
+        if (!this.controller?.isOnline) return this.newGame();
+        $('#result').close();
+        this.online.rematch(); // ロビーを出し、ホストの「もう一度」で再戦する
+    }
 
     idle() {
         return this.queue.length === 0 && this.timer === null;
@@ -341,8 +351,11 @@ export default class UI {
             return;
         }
         const event = this.queue.shift();
-        const delay = this.step(event);
+        let delay = this.step(event);
         if (delay === null) return;
+        // 端末の中の対局で、自分が上がるか脱落したあとは、ほかの人の手を早く送る
+        const you = this.view.you;
+        if (!this.controller.isOnline && event.seat !== you && isResting(this.display, you)) delay = Math.min(delay, RESTING_STEP_MS);
         const wait = Motion.ms(delay);
         if (wait === 0) return this.pump();
         Motion.hold(delay);
@@ -399,7 +412,7 @@ export default class UI {
             this.display = this.withState(event, { fresh: event.cards, says: { seat: event.seat, text: '脱落' } });
             this.render();
             event.cards.forEach((card, i) => this.flyToBoard(card, card, from, i * 45));
-            this.toast(`${name(event.seat)}は脱落。手札を場に並べます`);
+            this.toast(`${name(event.seat)}は脱落（パス切れで出せる札なし）。手札を場に並べます`);
             return STEP_MS.out;
         }
         case 'finish':
@@ -506,7 +519,9 @@ export default class UI {
         // 自分が操作できるようになったら知らせる
         if (can && !this.couldAct) music.play('turn', { delay: 0.15 });
         this.couldAct = can;
-        if (this.view.phase === 'end' && !$('#result').open) this.showResult();
+        // 結果の窓は1回だけ自動で出す（「盤を見る」で閉じたあとは、下の「結果」で開く）
+        if (this.view.phase !== 'end') this.resultShown = false;
+        else if (!this.resultShown) this.showResult();
     }
 
     // ---- 描く ----
@@ -622,6 +637,8 @@ export default class UI {
             if (stuck) html = `<span class="act-label muted">出せる札がありません</span>${passButton}`;
             else if (this.picked === JOKER) html = `${passButton}<span class="act-label">出す場所を押す</span>`;
             else html = `${passButton}<button class="btn primary" data-act="play" ${this.picked ? '' : 'disabled'}>出す</button>`;
+        } else if (this.idle() && view.phase === 'end') {
+            html = '<button class="btn secondary" data-act="result">結果</button><button class="btn primary" data-act="again">もう一度</button>';
         } else if (this.idle() && view.phase === 'play') {
             const me = view.you === null ? null : view.players[view.you];
             html = `<span class="act-label muted">${me && me.status !== 'play' ? `${me.status === 'out' ? '脱落しました' : `${me.rank}位で上がりました`}。終わるまで見ています` : `${escapeHtml(view.players[view.turn].name)}の番`}</span>`;
@@ -653,6 +670,7 @@ export default class UI {
         const view = this.view;
         if (view.phase !== 'end') return;
         this.recordLocalResult(view);
+        this.resultShown = true;
         if ($('#result').open) return;
         const you = view.you;
         const mine = view.ranking.find(r => r.seat === you);
