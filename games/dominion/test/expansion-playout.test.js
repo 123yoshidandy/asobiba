@@ -82,12 +82,12 @@ describe('すべてのセットを混ぜた試合', () => {
     it('ランダムな王国カードで最後まで進められ、操作の記録から同じゲームを再現できる', () => {
         for (let round = 0; round < 20; round++) {
             const players = cpus(2 + (round % 3));
-            const game = new Game(players, { seed: 1000 + round });
+            const game = new Game(players, { seed: 1000 + round, rules: 2 });
             game.setup();
             playOut(game);
             expect(game.phase).toBe('end');
 
-            const replayed = Game.replay(players, { seed: 1000 + round }, game.commands);
+            const replayed = Game.replay(players, { seed: 1000 + round, rules: 2 }, game.commands);
             expect(replayed.result).toEqual(game.result);
         }
     });

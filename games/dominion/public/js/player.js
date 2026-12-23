@@ -18,6 +18,7 @@ class Player {
         this.playArea = [];  // プレイエリア
         this.actions = 0;    // アクション数
         this.buys = 0;       // 購入数
+        this.turnsTaken = 0; // ふつうの手番の数（追加のターンは数えない。同点のときに比べる）
         this._coins = 0;     // コイン数（coins で読み書きする。-1 財宝のトークンを反映するため）
         this.potions = 0;    // ポーション（錬金術。ポーションのコストのカードを購入するのに使う）
         this.random = createRandom(createSeed()); // シャッフルに使う乱数（Game がゲームのシード付きの乱数に差し替える）

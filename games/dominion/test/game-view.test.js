@@ -12,7 +12,7 @@ describe('操作の記録と再現', () => {
     it('同じシードと同じ操作なら、CPU同士の試合を最後まで同じように再現できる', () => {
         for (let round = 0; round < 5; round++) {
             const players = [{ name: 'CPU1', isCPU: true }, { name: 'CPU2', isCPU: true }, { name: 'CPU3', isCPU: true }];
-            const options = { cardSets: ['base', 'seaside'], seed: 1000 + round };
+            const options = { cardSets: ['base', 'seaside'], seed: 1000 + round, rules: 2 };
             const game = new Game(players, options);
             game.setup();
             let steps = 0;

@@ -359,7 +359,7 @@ describe('旭日', () => {
     it('CPU同士の試合を、操作の記録から再現できる', () => {
         for (let round = 0; round < 6; round++) {
             const players = [{ name: 'CPU1', isCPU: true }, { name: 'CPU2', isCPU: true }, ...(round % 2 ? [{ name: 'CPU3', isCPU: true }] : [])];
-            const options = { cardSets: ['rising_sun'], seed: 3100 + round };
+            const options = { cardSets: ['rising_sun'], seed: 3100 + round, rules: 2 };
             const g = new Game(players, options);
             g.setup();
             let steps = 0;

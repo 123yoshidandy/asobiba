@@ -42,6 +42,11 @@ function createPromptView(game, prompt, viewerId) {
 
 // viewerId のプレイヤーから見たゲームの状態（logsFrom 番目以降のログだけを入れる）
 // リアルタイムモードでは、見ている人の番の状態（コンテキスト）で作る
+// 結果の順位。勝利点の多い順、同点は手番の少ない順（どちらも同じなら同じ順位）
+// result の1件は { playerId, name, points, turns }。前の版のサーバーの結果には turns がない（同点は同じ順位）
+export const resultRank = (result, mine) => 1 + result.filter(other => other.points > mine.points
+    || (other.points === mine.points && other.turns < mine.turns)).length;
+
 export function createGameView(game, viewerId, options = {}) {
     if (!game.isRealtime?.() || !game.contexts) return buildGameView(game, viewerId, options);
     return game.withContext(game.viewContextFor(viewerId), () => {

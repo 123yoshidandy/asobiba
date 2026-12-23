@@ -297,14 +297,32 @@ const BASE_KINGDOM_CARDS = {
                 game.log(`${player.name}は銀貨を獲得し、山札の上に置きました`);
             }
             game.attackOtherPlayers(player, (target) => {
-                const index = target.hand.findIndex(card => card.isType(CARD_TYPES.VICTORY));
-                if (index < 0) {
+                const victories = target.hand.filter(card => card.isType(CARD_TYPES.VICTORY));
+                if (victories.length === 0) {
                     game.log(`${target.name}は手札を公開しました（勝利点カードはありません）`);
                     return;
                 }
-                const [card] = target.hand.splice(index, 1);
-                target.deck.unshift(card);
-                game.log(`${target.name}は${card.name}を公開し、山札の上に置きました`);
+                const putOnDeck = (card) => {
+                    target.hand.splice(target.hand.indexOf(card), 1);
+                    target.deck.unshift(card);
+                    game.log(`${target.name}は${card.name}を公開し、山札の上に置きました`);
+                };
+                // 2種類以上あるときだけ選ぶ
+                if (game.options.rules < 2 || new Set(victories.map(card => card.id)).size < 2) {
+                    putOnDeck(victories[0]);
+                    return;
+                }
+                game.promptSelect({
+                    player: target,
+                    cards: victories,
+                    min: 1,
+                    max: 1,
+                    title: '役人',
+                    message: '山札の上に置く勝利点カードを選んでください。',
+                    confirmLabel: '置く',
+                    purpose: 'bureaucrat-topdeck',
+                    callback: ([index]) => putOnDeck(victories[index])
+                });
             });
         }
     },
