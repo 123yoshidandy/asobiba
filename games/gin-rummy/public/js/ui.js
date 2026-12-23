@@ -9,7 +9,7 @@
 
 import {
     TARGET_CHOICES, MIN_PLAYERS, MAX_PLAYERS, KNOCK_MAX, GIN_BONUS, UNDERCUT_BONUS, cardText, sortCards, bestArrangement, deadwoodOf,
-    canLayoff, normalizeTarget, handPoints, rankOf
+    canLayoff, layoffMoves, normalizeTarget, handPoints, rankOf, VOID_STOCK
 } from './game.js';
 import { LEVELS, normalizeLevel, suggest } from './cpu-player.js';
 import { music } from './music.js';
@@ -136,6 +136,8 @@ export default class UI {
         this.queue = [];
         this.paused = false;
         this.couldAct = false;
+        clearTimeout(this.timer);
+        this.timer = null;
         this.display = null;
         this.view = this.controller.getView();
         this.lastSeq = this.view.events.at(-1)?.seq ?? 0; // 始めた時点までの出来事は再生しない
@@ -381,6 +383,7 @@ export default class UI {
             return;
         }
         const event = this.queue.shift();
+        this.timer = 'playing'; // 描いているあいだは、操作を受け付けない
         const delay = this.step(event);
         if (delay === null) return;
         const wait = delay;
@@ -482,6 +485,7 @@ export default class UI {
             this.display = this.withState(event, { hand: [] });
             this.render();
             this.showResult(event);
+            this.timer = null;
             return null;
         default:
             return 0;
@@ -639,7 +643,8 @@ export default class UI {
             if (d.phase === 'draw') {
                 note = d.offer === 1 || d.offer === 2 ? 'はじめの上札を、取るか、パスします'
                     : d.offer === 3 ? '2人ともパスしたので、山札から引きます' : '山札か捨て札から取ります';
-            } else if (d.phase === 'discard') note = `1枚捨てます。デッドウッドが<b>${KNOCK_MAX}点以下</b>になる札なら、ノックできます`;
+            } else if (d.phase === 'discard' && d.stockCount <= VOID_STOCK) note = '1枚捨てます。<b>ノックしないと、このハンドは流れます</b>';
+            else if (d.phase === 'discard') note = `1枚捨てます。デッドウッドが<b>${KNOCK_MAX}点以下</b>になる札なら、ノックできます`;
             else note = 'ノックされました。相手の組に足せる札を足します';
         } else note = `<b>${escapeHtml(turnName)}</b>の番`;
         $('#field-note').innerHTML = note;
@@ -720,9 +725,11 @@ export default class UI {
         if (!d) return;
         const acting = this.canAct();
         const { rows, gaps, melded } = this.layoutHand(d.hand);
+        // レイオフの段階は、どれかの組に足せる札を光らせる
+        const layable = this.canLayoffNow() && d.show ? new Set(layoffMoves(d.show.melds, d.hand).map(m => m.card)) : null;
         const cardOf = (card) => {
             const cls = [this.picked === card ? 'picked' : '', this.fresh.includes(card) ? 'fresh' : '', melded.has(card) ? 'melded' : '', gaps.has(card) ? 'gap' : '',
-                card === this.view.taken && this.canDiscard() ? 'taken' : ''].join(' ');
+                card === this.view.taken && this.canDiscard() ? 'taken' : '', layable ? (layable.has(card) ? 'layable' : 'unlayable') : ''].join(' ');
             return cardHtml(card, { cls, attrs: acting ? 'role="button"' : '' });
         };
         $('#hand').className = `hand ${acting ? 'playable' : ''}`;
@@ -769,7 +776,7 @@ export default class UI {
                 <button class="btn primary" data-act="knock" ${canKnock ? '' : 'disabled'}>${knockLabel}</button></div>`;
         } else if (this.canLayoffNow()) {
             const picked = this.picked;
-            const text = picked ? '足したい組を押します' : '足せる札を選びます（足さなければ、終わります）';
+            const text = picked ? '足したい組を押します' : '光っている札が足せます（足さなければ、終えます）';
             html = `${label(text, 'muted')}<div class="act-buttons">
                 <button class="btn primary" data-act="done">レイオフを終える</button></div>`;
         } else if (this.idle() && view.phase !== 'end' && view.turn !== null && view.turn !== view.you) {
@@ -789,8 +796,8 @@ export default class UI {
     }
 
     // 手札を、組ごとにまとめて小さく並べる
-    miniHand(arrangement) {
-        const groups = arrangement.melds.map(m => `<span class="mini-group">${m.map(c => cardHtml(c)).join('')}</span>`).join('');
+    miniHand(arrangement, laid = new Set()) {
+        const groups = arrangement.melds.map(m => `<span class="mini-group">${m.map(c => cardHtml(c, { cls: laid.has(c) ? 'laid' : '' })).join('')}</span>`).join('');
         const dead = arrangement.deadwood.length > 0 ? `<span class="mini-group dead">${arrangement.deadwood.map(c => cardHtml(c)).join('')}</span>` : '';
         return `<span class="mini-hand">${groups}${dead}</span>`;
     }
@@ -803,6 +810,8 @@ export default class UI {
             : event.kind === 'undercut' ? `アンダーカット！ ${who}の得点`
                 : `${event.knocker === you ? 'あなた' : players[event.knocker].name}の${KIND_TEXT[event.kind]}`;
         $('#round-title').textContent = title;
+        // ノックした人の組に足された札（相手の側の行に枚数を出し、組の中では色を付ける）
+        const laid = new Set((this.display.show?.layoffs ?? []).map(l => l.card));
         $('#round-list').innerHTML = players.map((p, seat) => {
             const won = seat === event.winner;
             const gain = won ? event.points : 0;
@@ -812,9 +821,9 @@ export default class UI {
                 <span class="r-name">${escapeHtml(seat === you ? 'あなた' : p.name)}</span>${role ? `<span class="r-tag">${role}</span>` : ''}
                 <span class="${gain > 0 ? 'r-plus' : 'r-zero'}">${gain > 0 ? `+${gain}` : ''}</span>
                 <b class="r-score">${event.scores[seat]}</b>
-                <span class="r-sub">デッドウッド ${arrangement.points}点</span>${this.miniHand(arrangement)}</li>`;
+                <span class="r-sub">デッドウッド ${arrangement.points}点${laid.size > 0 && seat !== event.knocker ? `（${laid.size}枚を足した）` : ''}</span>${this.miniHand(arrangement, laid)}</li>`;
         }).join('');
-        const note = event.kind === 'draw' ? '山札がなくなったので、このハンドは点が動きません'
+        const note = event.kind === 'draw' ? `山札が残り${VOID_STOCK}枚になったので、このハンドは点が動きません`
             : event.kind === 'gin' ? `相手のデッドウッドの点に、ジンのボーナス${GIN_BONUS}点が加わります`
                 : event.kind === 'undercut' ? `相手のデッドウッドが同じか少ないので、差の点にアンダーカットのボーナス${UNDERCUT_BONUS}点が加わります`
                     : 'ノックした人のデッドウッドと、相手の（レイオフしたあとの）デッドウッドとの差が、ノックした人の得点です';
