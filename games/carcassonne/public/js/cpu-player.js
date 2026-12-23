@@ -19,7 +19,7 @@ import { createNormalizeLevel } from './cpu-levels.js';
 export const LEVELS = {
     // やさしい：決めるたびに、sensible の確率だけふつう、残りはでたらめ（random）で打つ
     easy: { skipSpot: 0.35, noise: 3, farmerChance: 0.15, fieldWeight: 0.4, opponentWeight: 0.15, sensible: 0.15 },
-    normal: { skipSpot: 0.2, noise: 1.5, farmerChance: 0.5, fieldWeight: 0.7, opponentWeight: 0.45 },
+    normal: { skipSpot: 0.2, noise: 2.3, farmerChance: 0.5, fieldWeight: 0.7, opponentWeight: 0.45 },
     // 強さを測るための、見落としのない CPU（画面では使わない）
     strong: { skipSpot: 0, noise: 0, farmerChance: 1, fieldWeight: 1, opponentWeight: 0.8 },
     // 比べるための、でたらめに打つ CPU（画面では使わない）
@@ -195,24 +195,31 @@ export function scoreCandidates(game, seat, cfg = LEVELS.normal, random = cpuRan
     return candidates;
 }
 
-// ヒント：人の番に、CPU（ふつう）が選ぶ置き方。CPU と同じく、引いたタイルと公開の盤から決める。手は打たない
+// ヒント：人の番に、おすすめの置き方。CPU と同じく、引いたタイルと公開の盤から決める。手は打たない
 export function suggest(game, seat) {
     if (game.isOver() || game.phase !== 'play' || game.current !== seat) return null;
-    return chooseCommand(game, seat, 'normal');
+    return bestCommand(game, seat, HINT, cpuRandom(game, seat));
 }
+
+// ヒントの打ち方（「ふつう」より、見積もりのゆらぎが小さい）
+const HINT = { ...LEVELS.normal, noise: 1.5 };
 
 // 強さの id を easy / normal / strong にそろえる。旧 id（hard・expert・master…）と入門系は読み替え、知らない値は normal
 // （測定用の random は画面に出さない別の道具なので、ここでは normal になる）
 export const normalizeLevel = createNormalizeLevel();
 
-export function chooseCommand(game, seat, level = 'normal') {
-    let cfg = LEVELS[level] ?? LEVELS[normalizeLevel(level)];
-    const random = cpuRandom(game, seat);
-    if (cfg.sensible !== undefined) cfg = random() < cfg.sensible ? LEVELS.normal : LEVELS.random;
+function bestCommand(game, seat, cfg, random) {
     const candidates = scoreCandidates(game, seat, cfg, random);
     let best = null;
     candidates.forEach(c => { if (!best || c.value > best.value) best = c; });
     return best?.command ?? null;
+}
+
+export function chooseCommand(game, seat, level = 'normal') {
+    let cfg = LEVELS[level] ?? LEVELS[normalizeLevel(level)];
+    const random = cpuRandom(game, seat);
+    if (cfg.sensible !== undefined) cfg = random() < cfg.sensible ? LEVELS.normal : LEVELS.random;
+    return bestCommand(game, seat, cfg, random);
 }
 
 // CPU の番なら 1 手打つ。打てたら true
