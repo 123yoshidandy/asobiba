@@ -68,12 +68,12 @@ describe('CPU', () => {
         }
     });
 
-    it('ふつうは、次に相手に女王蜂を囲まれる手を避ける', () => {
+    it('読むとき（見落とさないとき）は、次に相手に女王蜂を囲まれる手を避ける', () => {
         // 白の女王蜂 (0,0) の5方向がふさがり、黒のアリ (-1,2) が (0,1) に入れば白の負け。白はふさぐ・逃げるなどで防ぐ
         const around = neighbors('0,0').slice(0, 5).map((c, i) => [c, 1 - (i % 2), ['A', 'G', 'S', 'B', 'G'][i]]);
         const s = position([['0,0', 0, 'Q'], ...around, ['2,-2', 1, 'Q'], ['-1,2', 1, 'A'], ['3,-3', 0, 'A']]);
         const g = gameWith(s);
-        const command = chooseCpuCommand(g, g.current, PROFILES.normal);
+        const command = chooseCpuCommand(g, g.current, { ...PROFILES.normal, slip: 0 });
         const after = applyAction(s, command);
         const losing = legalActions(after).some(a => applyAction(after, a).result?.winner === 1);
         expect(losing).toBe(false);
