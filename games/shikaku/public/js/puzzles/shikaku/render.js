@@ -1,11 +1,12 @@
 /**
  * 四角に切れの画面
  * マスからマスへなぞると、その2マスを角にした長方形を描く（なぞっている間は、下書きの枠を見せる）
- * 長方形を押して離すと消す。何もないマスを押して離すと、1マスの長方形を描く
+ * 長方形を押して離すと消す。何もない 1 の数字のマスを押して離すと、1マスの長方形を描く。なぞって始めのマスに戻すと取りやめ
+ * なぞっている間は、大きさ（たて×よこ=マス数）と、置くと消える長方形を見せる。条件の合った長方形の数字は薄くする
  */
 
 import { injectStyle, svg, observeSize, cellAt } from '../common/dom.js';
-import { containsCell, sameRect } from './logic.js';
+import { containsCell, sameRect, overlaps } from './logic.js';
 import * as Motion from '../../motion/motion.js';
 
 const CSS = `
@@ -20,6 +21,11 @@ const CSS = `
 .shikaku .area { stroke: var(--ink); stroke-width: 2.5; stroke-linejoin: round; }
 .shikaku .area.error { stroke: var(--error); stroke-dasharray: 6 4; }
 .shikaku .area.preview { fill: var(--accent); fill-opacity: .18; stroke: var(--accent); stroke-dasharray: 4 3; }
+.shikaku .area.gone { stroke: var(--error); stroke-dasharray: 2 4; opacity: .65; }
+.shikaku .area-fill.gone { fill-opacity: .06; }
+.shikaku .size { fill: var(--accent-strong); stroke: var(--cell-bg); stroke-width: .12; paint-order: stroke; font-weight: 800; text-anchor: middle; dominant-baseline: central; font-variant-numeric: tabular-nums; pointer-events: none; }
+.shikaku .size.match { fill: var(--ink); }
+.shikaku .clue.done { fill: var(--ink-faint); }
 .shikaku .hint-frame { fill: none; stroke: var(--hint); stroke-width: 3; stroke-dasharray: 3 4; }
 .shikaku .clue { fill: var(--ink); font-weight: 800; text-anchor: middle; dominant-baseline: central; font-variant-numeric: tabular-nums; pointer-events: none; }
 .shikaku.solved .frame { stroke: var(--accent-strong); stroke-width: 3; }
@@ -33,7 +39,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     const { width: w, height: h, clues } = puzzle;
     let state = initial;
     let decoration = {};
-    let drag = null; // { from, to }
+    let drag = null; // { pointer, from, to, moved }（moved は始めのマスから一度でも出たか）
 
     const root = document.createElement('div');
     root.className = 'shikaku';
@@ -53,10 +59,11 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     for (let r = 1; r < h; r++) board.append(svg('line', { class: 'grid', x1: 0, y1: r, x2: w, y2: r, 'vector-effect': 'non-scaling-stroke' }));
     const outlineLayer = svg('g');
     board.append(outlineLayer);
-    clues.forEach(([cell, n]) => {
+    const clueNodes = clues.map(([cell, n]) => {
         const label = svg('text', { class: 'clue', x: (cell % w) + 0.5, y: Math.floor(cell / w) + 0.5, 'font-size': n >= 10 ? 0.5 : 0.6 });
         label.textContent = String(n);
         board.append(label);
+        return label;
     });
     const topLayer = svg('g');
     board.append(topLayer);
@@ -85,7 +92,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     let areaOutlines = [];  // 長方形の輪郭（同上）
     const paint = () => {
         const errors = new Set(decoration.errors ?? []);
-        areaFills = state.rects.map(rect => svg('rect', { ...box(rect, 0), fill: colorOf(rect), 'fill-opacity': 0.22 }));
+        areaFills = state.rects.map(rect => svg('rect', { ...box(rect, 0), class: 'area-fill', fill: colorOf(rect), 'fill-opacity': 0.22 }));
         areaLayer.replaceChildren(...areaFills);
         areaOutlines = state.rects.map((rect, i) => svg('rect', {
             ...box(rect), class: `area${errors.has(i) ? ' error' : ''}`, fill: 'none', rx: 0.08, 'vector-effect': 'non-scaling-stroke'
@@ -100,9 +107,29 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
             const cols = highlight.map(x => x % w);
             top.push(svg('rect', { ...box([Math.min(...rows), Math.min(...cols), Math.max(...rows), Math.max(...cols)], 0.1), class: 'hint-frame', rx: 0.1, 'vector-effect': 'non-scaling-stroke' }));
         }
+        // 条件の合った長方形（まちがいでない長方形）の数字は薄くする
+        clueNodes.forEach((node, k) => {
+            const done = Boolean(decoration.errors) && state.rects.some((rect, i) => !errors.has(i) && containsCell(rect, w, clues[k][0]));
+            node.classList.toggle('done', done);
+        });
         if (drag && drag.to !== drag.from) {
             const rect = rectOf(drag.from, drag.to);
             top.push(svg('rect', { ...box(rect), class: 'area preview', rx: 0.08, 'vector-effect': 'non-scaling-stroke' }));
+            // 置くと消える長方形（重なるもの。同じ長方形は何も変わらない）
+            state.rects.forEach((other, i) => {
+                if (sameRect(other, rect) || !overlaps(other, rect)) return;
+                areaFills[i].classList.add('gone');
+                areaOutlines[i].classList.add('gone');
+            });
+            // 大きさは、枠の上（盤の端なら下）に出す
+            const [t, left, bottom, right] = rect;
+            const [rows, cols] = [bottom - t + 1, right - left + 1];
+            const inside = clues.filter(([cell]) => containsCell(rect, w, cell));
+            const match = inside.length === 1 && inside[0][1] === rows * cols;
+            const y = t > 0 ? t - 0.3 : bottom < h - 1 ? bottom + 1.3 : t + 0.3;
+            const label = svg('text', { class: `size${match ? ' match' : ''}`, x: Math.min(w - 1.1, Math.max(1.1, left + cols / 2)), y, 'font-size': 0.45 });
+            label.textContent = `${rows}×${cols}=${rows * cols}`;
+            top.push(label);
         }
         topLayer.replaceChildren(...top);
         const lit = new Set(highlight);
@@ -119,7 +146,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         if (cell < 0) return;
         event.preventDefault();
         board.setPointerCapture?.(event.pointerId);
-        drag = { pointer: event.pointerId, from: cell, to: cell };
+        drag = { pointer: event.pointerId, from: cell, to: cell, moved: false };
     });
     board.addEventListener('pointermove', (event) => {
         if (!drag || event.pointerId !== drag.pointer) return;
@@ -130,15 +157,18 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         const cell = cellAt(rect, w, h, x, y);
         if (cell < 0 || cell === drag.to) return;
         drag.to = cell;
+        drag.moved = true;
         paint();
     });
     const finish = (event) => {
         if (!drag || event.pointerId !== drag.pointer) return;
-        const { from, to } = drag;
+        const { from, to, moved } = drag;
         drag = null;
         const tapped = from === to;
+        // 始めのマスに戻して離すと取りやめ。空きマスを押しただけのときは、1 の数字のマスだけに置く
+        if (tapped && moved) return paint();
         if (tapped && state.rects.some(rect => containsCell(rect, w, from))) onInput({ type: 'erase', cell: from });
-        else {
+        else if (!tapped || clues.some(([cell, n]) => cell === from && n === 1)) {
             const [top, left, bottom, right] = rectOf(from, to);
             onInput({ type: 'rect', top, left, bottom, right });
         }
