@@ -127,6 +127,7 @@ export default class UI {
         this.cand = null;
         this.newCards = null;
         this.lastRound = null;
+        this.lastPlay = null;
         this.queue = [];
         this.paused = false;
         this.couldAct = false;
@@ -295,7 +296,7 @@ export default class UI {
         const i = this.picked.indexOf(card);
         if (i < 0 && !this.legal().usable.has(card)) {
             music.play('error');
-            this.toast(this.legal().plays.length === 0 ? '出せる札がありません。パスします' : 'その札は、今の場には出せません');
+            this.toast(this.legal().plays.length === 0 ? '出せる札がありません。パスを押します' : 'その札は、今の場には出せません');
             return;
         }
         music.play(i >= 0 ? 'cancel' : 'select');
@@ -321,7 +322,7 @@ export default class UI {
     nextCandidate() {
         if (this.legal().plays.length === 0) {
             music.play('error');
-            this.toast('出せる札がありません。パスします');
+            this.toast('出せる札がありません。パスを押します');
             return;
         }
         if (!this.cand) this.cand = { list: this.candidateList(), index: 0, shown: 0 };
@@ -411,12 +412,16 @@ export default class UI {
             this.display = this.withState(event, { hand: event.hand });
             this.render();
             if (mine) this.markNewCards(event.bottom);
-            this.banner(`${this.nameOf(event.seat)}が地主（${event.points}点）`);
+            // だれも叫ばないまま地主が決まったのは、全員パスの配り直しが続いたとき
+            const forced = event.state.bids.every(b => b.points === 0);
+            const text = `${this.nameOf(event.seat)}が地主（${event.points}点）`;
+            this.banner(forced ? `全員パスが続いたので\n${text}` : text, forced ? 'long' : '');
             this.bump(this.seatEl(event.seat));
             return STEP_MS.landlord;
         }
         case 'play': {
             const mine = event.seat === you;
+            this.lastPlay = { seat: event.seat, cards: [...event.cards] };
             const from = event.cards.map(c => (mine ? rectOf($(`#hand .card[data-card="${c}"]`)) : rectOf(this.seatEl(event.seat))));
             const hand = mine ? this.display.hand.filter(c => !event.cards.includes(c)) : this.display.hand;
             this.display = this.withState(event, { hand });
@@ -588,8 +593,11 @@ export default class UI {
             return '';
         }
         if (d.phase === 'play') {
-            if (d.turn === p.id && p.id !== this.view.you) return '<span class="thinking" aria-label="考えています"><i></i><i></i><i></i></span>';
-            if (d.field && d.passes === 1 && p.id === (d.field.seat + 1) % d.players.length) return '<span class="s-status pass">パス</span>';
+            // 場の札を出した席の次から、続けてパスした数だけが「パス」。出した直後・パスした直後の席は、まだ手番の値でも考え中にしない
+            const after = d.field ? (p.id - d.field.seat + d.players.length) % d.players.length : null;
+            if (after !== null && after > 0 && after <= d.passes) return '<span class="s-status pass">パス</span>';
+            const justPlayed = after === 0 && d.passes === 0;
+            if (d.turn === p.id && p.id !== this.view.you && !justPlayed) return '<span class="thinking" aria-label="考えています"><i></i><i></i><i></i></span>';
         }
         return '';
     }
@@ -701,7 +709,7 @@ export default class UI {
             let cls = 'muted';
             let ok = false;
             if (this.picked.length === 0) {
-                text = this.legal().plays.length === 0 ? '出せる札がありません。パスします' : view.field ? '出す札を選ぶ（何枚でも）' : '好きな形から始められます';
+                text = this.legal().plays.length === 0 ? '出せる札がありません。パスを押します' : view.field ? '出す札を選ぶ（何枚でも）' : '好きな形から始められます';
             } else {
                 const play = analyzePlay(this.picked);
                 const why = whyNot(play, view.field);
@@ -712,9 +720,9 @@ export default class UI {
             const total = this.legal().plays.length;
             const next = this.cand ? `候補 ${this.cand.shown}/${this.cand.list.length}` : '候補';
             html = `${label(text, cls)}<div class="act-buttons">
-                <button class="btn secondary" data-act="pass" ${view.field ? '' : 'disabled'}>パス</button>
-                <button class="btn secondary" data-act="clear" ${this.picked.length > 0 ? '' : 'disabled'}>選び直し</button>
+                <button class="btn ${total === 0 ? 'primary' : 'secondary'}" data-act="pass" ${view.field ? '' : 'disabled'}>パス</button>
                 <button class="btn secondary" data-act="next" ${total > 0 ? '' : 'disabled'}>${next}</button>
+                <button class="btn secondary" data-act="clear" ${this.picked.length > 0 ? '' : 'disabled'}>選び直し</button>
                 <button class="btn primary" data-act="play" ${ok ? '' : 'disabled'}>出す</button></div>`;
         } else if (this.idle() && view.phase === 'bid') {
             html = label(`${escapeHtml(view.players[view.bidTurn].name)}が叫んでいます`, 'muted');
@@ -745,9 +753,20 @@ export default class UI {
             ${this.roleBadge(seat === event.landlord ? 'landlord' : 'farmer')}<span class="r-name">${escapeHtml(players[seat].name)}</span>
             <span class="r-plus ${event.delta[seat] < 0 ? 'minus' : ''}">${signed(event.delta[seat])}</span>
             <b class="r-score">${event.scores[seat]}</b></li>`).join('');
-        const rest = order.filter(seat => event.hands[seat].length > 0).map(seat => `${escapeHtml(players[seat].name)} ${event.hands[seat].length}枚`);
-        $('#round-note').textContent = rest.length > 0 ? `残りの手札：${rest.join('、')}` : '';
+        $('#round-cards').innerHTML = this.lastCardsHtml(event);
         $('#round-result').showModal();
+    }
+
+    // 局の終わりの札：上がりの一手と、残った手札
+    lastCardsHtml(event) {
+        const players = this.view.players;
+        const row = (label, cards) => `<div class="last-row"><span>${label}</span><div>${cards.map(c => cardHtml(c, { cls: 'xs' })).join('')}</div></div>`;
+        const rows = [];
+        if (this.lastPlay && this.lastPlay.seat === event.winner) rows.push(row(`上がりの札（${escapeHtml(players[event.winner].name)}）`, this.lastPlay.cards));
+        (event.hands ?? []).forEach((cards, seat) => {
+            if (cards.length > 0) rows.push(row(`${escapeHtml(players[seat].name)}の残り ${cards.length}枚`, cards));
+        });
+        return rows.join('');
     }
 
     // 1局の点の内訳（叫んだ点 × 倍率）
@@ -756,7 +775,7 @@ export default class UI {
         if (event.bombs > 0) extras.push(`爆弾・ロケット ${event.bombs}回`);
         if (event.spring) extras.push('春');
         const { multiplier } = settleScore({ base: event.base, bombs: event.bombs, spring: event.spring, landlordWon: event.landlordWon });
-        return `叫び ${event.base}点 × ${multiplier}倍${extras.length > 0 ? `（${extras.join('・')}）` : ''}`;
+        return `叫び ${event.base}点 × ${multiplier}倍${extras.length > 0 ? `（${extras.join('・')}）` : ''}。地主は2人分`;
     }
 
     // ローカル対戦（人1人と CPU）の結果を、ログインしている人の記録に送る。オンライン対戦はサーバーが記録する
@@ -782,6 +801,7 @@ export default class UI {
         const last = this.lastRound;
         $('#result-calc').textContent = last ? `第${last.round}局：${last.landlordWon ? '地主' : '農民'}の勝ち　${this.calcText(last)}` : '';
         $('#result-calc').hidden = !last;
+        $('#result-cards').innerHTML = last ? this.lastCardsHtml(last) : '';
         $('#result-list').innerHTML = order.map(seat => `<li class="${winners.includes(seat) ? 'winner' : ''} ${seat === you ? 'mine' : ''}">
             ${last ? this.roleBadge(seat === last.landlord ? 'landlord' : 'farmer') : ''}<span class="r-name">${escapeHtml(players[seat].name)}</span>
             ${this.lastRound?.delta !== undefined ? `<span class="r-plus${this.lastRound?.delta?.[seat] < 0 ? ' minus' : ''}">最後 ${signed(this.lastRound.delta[seat])}</span>` : ''}<b class="r-score">${scores[seat]}</b></li>`).join('');
