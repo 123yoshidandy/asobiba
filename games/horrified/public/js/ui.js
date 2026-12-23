@@ -185,6 +185,7 @@ export default class UI {
     showTitle() {
         this.controller?.stop();
         this.controller = null;
+        this.cancelResult?.();
         this.closeSheet();
         this.setPick(null);
         $('screen-game').hidden = true;
