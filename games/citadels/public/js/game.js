@@ -24,7 +24,7 @@
  * - 山が尽きたら、引ける分だけ引く
  */
 
-import { createRandom, shuffle } from './random.js';
+import { createSeed, createRandom, shuffle } from './random.js';
 import {
     CHARACTERS, CHARACTER_ORDER, DISTRICTS, COLOR_ORDER, CARD_COUNT, cardType, cardInfo, districtPoints,
     STARTING_GOLD, STARTING_HAND
@@ -54,7 +54,7 @@ export default class Game {
     // players: [{ name, isCPU, cpuLevel }]、options: { seed, crown }
     constructor(players, options = {}) {
         if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new Error('人数は2〜7人です');
-        const seed = (options.seed ?? Math.floor(Math.random() * 2 ** 32)) >>> 0;
+        const seed = (options.seed ?? createSeed()) >>> 0;
         this.random = createRandom(seed);
         // 指定があっても乱数は同じ回数だけ使う（保存した options で再現したときに、並びがずれないように）
         const drawn = Math.floor(this.random() * players.length);

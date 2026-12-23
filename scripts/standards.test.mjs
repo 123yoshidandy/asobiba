@@ -47,7 +47,7 @@ test('宣言した項目と、requires の項目が n/a になる前の判定も
             }));
             writeFileSync(join(pub, 'index.html'), '<section id="screen-title"><a class="portal-link" href="../"><img src="js/asobiba-logo.svg" alt=""></a></section>');
             writeFileSync(join(pub, 'manifest.webmanifest'), JSON.stringify({ name: 'A' }));
-            writeFileSync(join(pub, 'js', 'game.js'), 'export const roll = () => Math.random();\nconst seed = Math.random();\n// Math.random は使わない\n');
+            writeFileSync(join(pub, 'js', 'game.js'), 'export const roll = () => 1;\nconst seed = Math.random();\n// Math.random は使わない\n');
         };
         make('a', { skip: { cpu: 'CPU の相手がいない', resume: '1回が短い' }, orientation: 'any' });
         make('b', { skip: { replay: '' } });
@@ -65,7 +65,7 @@ test('宣言した項目と、requires の項目が n/a になる前の判定も
         assert.deepEqual([a.results.cpu, a.detected.cpu], [NA, NG], '宣言した項目は n/a、判定そのものは detected に残る');
         assert.deepEqual([a.results['cpu-level'], a.results['cpu-match']], [NA, NA], 'cpu が n/a なら CPU の項目も n/a');
         assert.equal(a.results.resume, NA);
-        assert.equal(a.results['seeded-rng'], NG, 'seed の行とコメント以外に Math.random がある');
+        assert.equal(a.results['seeded-rng'], NG, 'シードを作る行でも、random.js の外の Math.random は認めない（コメントは除く）');
         assert.equal(a.results.rotate, NA, 'landscape でなければ n/a');
         assert.equal(a.results['pwa-test'], OK);
         assert.equal(evaluateGame(dir, 'b').results['pwa-test'], NG, 'pending が残っていれば ✗');

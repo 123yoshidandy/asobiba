@@ -19,6 +19,7 @@ import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { recordResult } from './netplay/user-stats.js';
 import { getServerUrl, GAME } from './online-config.js';
 import { loadJson, saveJson } from './safe-storage.js';
+import { createSeed } from './random.js';
 
 // オンラインのコントローラーを、画面が使うローカルの形（send(seat, command)・canControl(seat) など）に合わせる
 // オンラインでは自分の精霊だけを動かす。ヒントはない
@@ -193,7 +194,7 @@ export default class UI {
             ? { name: i === 0 ? 'あなた' : CPU_NAMES[i - 1], isCPU: i > 0 }
             : { name: `${i + 1}P`, isCPU: false }));
         clearSavedGame();
-        this.startWith({ players, options: { level, spirits, seed: Math.floor(Math.random() * 2 ** 32) }, mode: team ? 'team' : 'all' });
+        this.startWith({ players, options: { level, spirits, seed: createSeed() }, mode: team ? 'team' : 'all' });
     }
 
     startWith(setup) {

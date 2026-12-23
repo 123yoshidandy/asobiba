@@ -23,7 +23,7 @@
  * - 最初のラウンドの1番手は、シードから決める
  */
 
-import { createRandom, shuffle } from './random.js';
+import { createSeed, createRandom, shuffle } from './random.js';
 
 export const GOODS = ['diamond', 'gold', 'silver', 'cloth', 'spice', 'leather'];
 export const CAMEL = 'camel';
@@ -60,7 +60,7 @@ export default class Game {
     // players: [{ name, isCPU }]（2人）、options: { seed }
     constructor(players, options = {}) {
         if (players.length !== 2) throw new Error('ジャイプルは2人で遊びます');
-        const seed = (options.seed ?? Math.floor(Math.random() * 2 ** 32)) >>> 0;
+        const seed = (options.seed ?? createSeed()) >>> 0;
         this.options = { seed };
         this.random = createRandom(seed);
         this.players = players.map((p, id) => ({

@@ -8,7 +8,7 @@
  * 受け付けた操作は commands に記録し、Game.replay で同じゲームを再現できる
  */
 
-import { createRandom } from './random.js';
+import { createSeed, createRandom } from './random.js';
 import { scoreAt, landing, isDouble, SPREAD_FLOOR, SPREAD_CEIL, WORLD } from './board.js';
 
 export const MIN_PLAYERS = 1;
@@ -37,7 +37,7 @@ export default class Game {
     // players: [{ name, isCPU }]（1〜4人）、options: { seed, mode, start, doubleOut }
     constructor(players, options = {}) {
         if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new Error('1〜4人で遊びます');
-        const seed = (options.seed ?? Math.floor(Math.random() * 2 ** 32)) >>> 0;
+        const seed = (options.seed ?? createSeed()) >>> 0;
         this.options = { seed, ...normalizeOptions(options) };
         const random = createRandom(seed);
         this.first = Math.floor(random() * players.length);

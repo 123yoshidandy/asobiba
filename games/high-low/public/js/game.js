@@ -21,7 +21,7 @@
  * - 勝ち（winners）は、1人用では本人（得点で競う相手はいない）、交代制では上の決め方での1位（引き分けは複数）
  */
 
-import { createRandom, shuffle } from './random.js';
+import { createSeed, createRandom, shuffle } from './random.js';
 
 export const MIN_PLAYERS = 1;
 export const MAX_PLAYERS = 4;
@@ -72,7 +72,7 @@ export default class Game {
     // players: [{ name, isCPU }]（1〜4人）、options: { seed, cpuLevel }
     constructor(players, options = {}) {
         if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new Error(`人数は${MIN_PLAYERS}〜${MAX_PLAYERS}人です`);
-        const seed = (options.seed ?? Math.floor(Math.random() * 2 ** 32)) >>> 0;
+        const seed = (options.seed ?? createSeed()) >>> 0;
         this.options = { seed };
         if (options.cpuLevel !== undefined) this.options.cpuLevel = options.cpuLevel;
         this.random = createRandom(seed);

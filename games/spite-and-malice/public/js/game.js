@@ -27,7 +27,7 @@
  * - 手札は本人だけ。個人の山札は、一番上の札と残りの枚数だけ（全員に見える）。捨て札の山と組み上げの山は、全員に見える
  */
 
-import { createRandom, shuffle } from './random.js';
+import { createSeed, createRandom, shuffle } from './random.js';
 
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 2;
@@ -64,7 +64,7 @@ export default class Game {
     // players: [{ name, isCPU }]（2人）、options: { seed, stock }
     constructor(players, options = {}) {
         if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new Error('人数は2人です');
-        const seed = (options.seed ?? Math.floor(Math.random() * 2 ** 32)) >>> 0;
+        const seed = (options.seed ?? createSeed()) >>> 0;
         this.options = { seed, stock: normalizeStock(options.stock) };
         if (options.cpuLevel !== undefined) this.options.cpuLevel = options.cpuLevel;
         this.random = createRandom(seed);

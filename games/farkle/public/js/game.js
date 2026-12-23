@@ -25,7 +25,7 @@
  * - 「先に届いた人の勝ち」だと先に手番を行う人が有利なので、届いた人が出たら、ほかの人に1回ずつ手番を回してから決める
  */
 
-import { createRandom } from './random.js';
+import { createSeed, createRandom } from './random.js';
 
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 4;
@@ -108,7 +108,7 @@ export default class Game {
     // players: [{ name, isCPU }]、options: { seed, target }
     constructor(players, options = {}) {
         if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new Error(`人数は${MIN_PLAYERS}〜${MAX_PLAYERS}人です`);
-        const seed = (options.seed ?? Math.floor(Math.random() * 2 ** 32)) >>> 0;
+        const seed = (options.seed ?? createSeed()) >>> 0;
         const target = Number.isInteger(options.target) && options.target > 0 ? options.target : TARGET;
         this.options = { seed, target };
         this.random = createRandom(seed);

@@ -15,7 +15,7 @@
  * 乱数は人ごとに分けた。ほかの人が引く順番で、自分の袋から出るものが変わらないように
  */
 
-import { createRandom, shuffle } from './random.js';
+import { createSeed, createRandom, shuffle } from './random.js';
 import {
     ROUNDS, WHITE_LIMIT, LAST_SPACE, RUBY_COST, START_RUBIES, START_BAG, DIE_FACES, DIE_LABELS,
     FORTUNES, INGREDIENTS, NEXT_VALUE, space, ratTailsBetween, chipColor, chipValue, chipCost, available, isChip
@@ -40,7 +40,7 @@ export default class Game {
     // players: [{ name, isCPU }]、options: { seed }
     constructor(players, options = {}) {
         if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new Error(`人数は${MIN_PLAYERS}〜${MAX_PLAYERS}人です`);
-        const seed = (options.seed ?? Math.floor(Math.random() * 2 ** 32)) >>> 0;
+        const seed = (options.seed ?? createSeed()) >>> 0;
         this.options = { seed };
         this.random = createRandom(seed);
         this.players = players.map((p, id) => ({

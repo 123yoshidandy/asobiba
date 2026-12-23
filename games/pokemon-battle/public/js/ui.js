@@ -20,6 +20,7 @@ import { getServerUrl, GAME } from './online-config.js';
 import { currentUser, recordResult } from './netplay/user-stats.js';
 import * as Motion from './motion/motion.js';
 import { loadJson, saveJson } from './safe-storage.js';
+import { createSeed } from './random.js';
 
 // オンラインのコントローラーを、画面が使うローカルの形（send(seat, command)・canControl(seat) など）に合わせる
 // オンラインでは自分の席だけを動かす。ヒントはない
@@ -180,7 +181,7 @@ export default class UI {
 
     start() {
         clearSavedGame();
-        const seed = Math.floor(Math.random() * 2 ** 32);
+        const seed = createSeed();
         this.startWith({
             players: [{ name: currentUser() || 'あなた', isCPU: false }, { name: 'CPU', isCPU: true }],
             options: { seed, first: 0, level: this.settings.level },

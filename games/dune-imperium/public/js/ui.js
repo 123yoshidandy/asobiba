@@ -18,6 +18,7 @@ import { currentUser, recordResult, outcomeFromWinners } from './netplay/user-st
 import { getServerUrl } from './online-config.js';
 import { helpHtml, titleArtHtml } from './help.js';
 import { loadJson, saveJson } from './safe-storage.js';
+import { createSeed } from './random.js';
 
 // 自分の操作の効果音
 const GAME = 'dune-imperium';
@@ -235,7 +236,7 @@ export default class UI {
         const players = [{ name: currentUser() || 'あなた', isCPU: false },
             ...CPU_NAMES.slice(0, count - 1).map(name => ({ name, isCPU: true, cpuLevel: level }))];
         const leaders = players.map((_, i) => (i === 0 && leader !== 'random' ? leader : null));
-        this.startGame({ players, options: { seed: Math.floor(Math.random() * 2 ** 32), leaders } });
+        this.startGame({ players, options: { seed: createSeed(), leaders } });
     }
 
     stopGame() {

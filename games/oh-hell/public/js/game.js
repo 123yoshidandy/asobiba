@@ -28,7 +28,7 @@
  * - 切り札のスートは、めくった札で決める。めくった札は、山に残ったままで、誰の手にも入らない
  */
 
-import { createRandom, shuffle } from './random.js';
+import { createSeed, createRandom, shuffle } from './random.js';
 
 export const MIN_PLAYERS = 3;
 export const MAX_PLAYERS = 5;
@@ -91,7 +91,7 @@ export function legalCards(hand, trick) {
 export const roundPoints = (bid, tricks) => (bid === tricks ? EXACT_BONUS + tricks : 0);
 
 export const normalizeOptions = (options = {}) => ({
-    seed: (options.seed ?? Math.floor(Math.random() * 2 ** 32)) >>> 0,
+    seed: (options.seed ?? createSeed()) >>> 0,
     rounds: normalizeRounds(options.rounds)
 });
 

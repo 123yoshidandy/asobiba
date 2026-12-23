@@ -19,6 +19,7 @@ import { renderHelpPictures } from './help-pictures.js';
 import { music } from './music.js';
 import * as Motion from './motion/motion.js';
 import { recordResult } from './netplay/user-stats.js';
+import { createSeed } from './random.js';
 
 const GAME = 'shisen-sho';
 const HINT_LIMIT_MS = 1500; // ヒントを探す時間の上限
@@ -28,7 +29,7 @@ const SVG_NS = 'http://www.w3.org/2000/svg';
 
 const $ = (id) => document.getElementById(id);
 const wait = (ms) => new Promise(resolve => setTimeout(resolve, ms));
-const randomSeed = () => Math.floor(Math.random() * 2 ** 32);
+const randomSeed = () => createSeed();
 
 export default class UI {
     constructor() {

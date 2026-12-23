@@ -20,7 +20,7 @@
  * - 宮殿の「好きな品物」のマスは、指定がなければ多く持っている品物から払う
  */
 
-import { shuffle } from './random.js';
+import { createSeed, shuffle } from './random.js';
 import {
     GOODS, GOOD_NAMES, PLACES, FOUNTAIN, POLICE, LAYOUTS, CENTER_CELLS, POST_OFFICE,
     SMALL_DEMANDS, LARGE_DEMANDS, SMALL_PAY, LARGE_PAY, SULTAN_TRACK, sultanStart, SULTAN_MAX,
@@ -122,7 +122,7 @@ export default class Game {
         if (!Array.isArray(players) || players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) {
             throw new Error(`人数は${MIN_PLAYERS}〜${MAX_PLAYERS}人です`);
         }
-        const seed = (options.seed ?? Math.floor(Math.random() * 2 ** 32)) >>> 0;
+        const seed = (options.seed ?? createSeed()) >>> 0;
         const layoutKey = ['short', 'order', 'random'].includes(options.layout) ? options.layout : 'short';
         this.options = { seed, layout: layoutKey };
         this.rngState = seed;

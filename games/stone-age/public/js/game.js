@@ -19,7 +19,7 @@
  * - 道具のタイル（18枚）・資源・食料の数の上限はない（ルールブックの「足りなくなったら代わりのもので」から）
  */
 
-import { createRandom, shuffle } from './random.js';
+import { createSeed, createRandom, shuffle } from './random.js';
 import {
     CIV_CARDS, BUILDINGS, RESOURCES, RESOURCE_NAME, GATHER, RESOURCE_SPOTS, VILLAGE, PLACE_NAME, DIE_REWARD,
     START_PEOPLE, START_FOOD, MAX_PEOPLE, MAX_AGRI, MAX_TOOL_TILES, MAX_TOOL_VALUE, CIV_SLOTS, STACK_SIZE, STARVE_PENALTY,
@@ -60,7 +60,7 @@ export default class Game {
     // players: [{ name, isCPU, cpuLevel }]、options: { seed }
     constructor(players, options = {}) {
         if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new Error('人数は2〜4人です');
-        const seed = (options.seed ?? Math.floor(Math.random() * 2 ** 32)) >>> 0;
+        const seed = (options.seed ?? createSeed()) >>> 0;
         this.random = createRandom(seed);
         this.options = { seed };
         const n = players.length;

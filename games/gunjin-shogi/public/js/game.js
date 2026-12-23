@@ -17,7 +17,7 @@
  * ビューには駒の ID を入れてよい（種類が漏れない）
  */
 
-import { createRandom } from './random.js';
+import { createSeed, createRandom } from './random.js';
 import {
     ARMY, ZONE_SIZE, CELLS, TYPES, zoneCells, isValidLayout, legalMoves, resolveClash, outcomeOf, normalizeLevel, rowOf, colOf, typeName
 } from './rules.js';
@@ -36,7 +36,7 @@ export default class Game {
     // players: [{ name, isCPU, cpuLevel }]（席0：下の陣、席1：上の陣）、options: { seed }
     constructor(players, options = {}) {
         if (players.length !== PLAYERS) throw new Error('2人で遊びます');
-        const seed = (options.seed ?? Math.floor(Math.random() * 2 ** 32)) >>> 0;
+        const seed = (options.seed ?? createSeed()) >>> 0;
         this.random = createRandom(seed);
         this.options = { seed };
         this.players = players.map((p, id) => ({

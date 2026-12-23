@@ -18,7 +18,7 @@
  * - 同点なら、残った自然トークンが多い人。それでも同じなら勝ちを分ける
  */
 
-import { createRandom, shuffle } from './random.js';
+import { createSeed, createRandom, shuffle } from './random.js';
 import { TILES, STARTERS, ANIMALS, HABITATS, tilesFor } from './tiles.js';
 import { key, parseKey, neighbors } from './hex.js';
 import { scoreGame, CARD_IDS } from './scoring.js';
@@ -50,7 +50,7 @@ export default class Game {
     constructor(players, options = {}) {
         const n = players.length;
         if (n < 1 || n > 4) throw new Error('人数は1〜4人です');
-        const seed = (options.seed ?? Math.floor(Math.random() * 2 ** 32)) >>> 0;
+        const seed = (options.seed ?? createSeed()) >>> 0;
         this.random = createRandom(seed);
         // 指定があっても乱数は同じ回数だけ使う（保存した options で再現したときに、並びがずれないように）
         const drawn = Math.floor(this.random() * n);

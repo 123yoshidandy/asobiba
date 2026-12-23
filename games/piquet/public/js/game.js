@@ -26,7 +26,7 @@
  * - 最初の親は席1（自分がエルダーで先に出す）。親はディールごとに交代する
  */
 
-import { createRandom, shuffle } from './random.js';
+import { createSeed, createRandom, shuffle } from './random.js';
 
 export const PLAYERS = 2;
 export const HAND_SIZE = 12;
@@ -162,7 +162,7 @@ export default class Game {
     // players: [{ name, isCPU }]、options: { seed, deals }
     constructor(players, options = {}) {
         if (players.length !== PLAYERS) throw new Error(`人数は${PLAYERS}人です`);
-        const seed = (options.seed ?? Math.floor(Math.random() * 2 ** 32)) >>> 0;
+        const seed = (options.seed ?? createSeed()) >>> 0;
         this.options = { seed, deals: normalizeDeals(options.deals) };
         if (options.cpuLevel !== undefined) this.options.cpuLevel = options.cpuLevel;
         this.random = createRandom(seed);

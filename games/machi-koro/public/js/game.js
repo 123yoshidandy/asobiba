@@ -26,7 +26,7 @@
  * - ビジネスセンターの交換は任意。紫どうしは交換できない（最初の麦畑とパン屋は交換できる）
  */
 
-import { createRandom } from './random.js';
+import { createSeed, createRandom } from './random.js';
 import {
     ESTABLISHMENTS, ESTABLISHMENT_ORDER, LANDMARKS, LANDMARK_ORDER,
     STARTING_CARDS, STARTING_COINS, MARK_MEMBERS, isMajor
@@ -62,7 +62,7 @@ export default class Game {
     // players: [{ name, isCPU, cpuLevel }]、options: { seed, startPlayer }
     constructor(players, options = {}) {
         if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new Error('人数は2〜4人です');
-        const seed = (options.seed ?? Math.floor(Math.random() * 2 ** 32)) >>> 0;
+        const seed = (options.seed ?? createSeed()) >>> 0;
         this.random = createRandom(seed);
         // 指定があっても乱数は同じ回数だけ使う（保存した options で再現したときに、目がずれないように）
         const drawn = Math.floor(this.random() * players.length);

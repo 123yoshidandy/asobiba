@@ -4,7 +4,7 @@
  * 受け付けた操作を commands に記録し、Game.replay で同じゲームを再現できる（先手はシードから決まる）
  */
 
-import { createRandom } from './random.js';
+import { createSeed, createRandom } from './random.js';
 import { createState, legalActions, applyAction, actionKey, KIND_NAMES, EXPANSIONS, topAt } from './rules.js';
 
 export { KIND_NAMES, EXPANSIONS };
@@ -19,7 +19,7 @@ export default class Game {
     // players: [{ name, isCPU }]、options: { seed, expansions: ['L','M','P'] の一部, tournament }
     constructor(players, options = {}) {
         if (players.length !== PLAYERS) throw new Error('2人で遊びます');
-        const seed = (options.seed ?? Math.floor(Math.random() * 2 ** 32)) >>> 0;
+        const seed = (options.seed ?? createSeed()) >>> 0;
         const expansions = EXPANSIONS.filter(k => (options.expansions ?? []).includes(k));
         const tournament = options.tournament ?? true;
         this.options = { seed, expansions, tournament };

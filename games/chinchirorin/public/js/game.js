@@ -26,7 +26,7 @@
  * - 持ち点が0になったら脱落。1人だけ残ったら、その人の勝ち。決めた回数（options.rounds）が終わったら、一番持ち点が多い人の勝ち（同点は分け合う）
  */
 
-import { createRandom } from './random.js';
+import { createSeed, createRandom } from './random.js';
 
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 5;
@@ -102,7 +102,7 @@ export default class Game {
     // players: [{ name, isCPU }]、options: { seed, rounds, points }
     constructor(players, options = {}) {
         if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new Error(`人数は${MIN_PLAYERS}〜${MAX_PLAYERS}人です`);
-        const seed = (options.seed ?? Math.floor(Math.random() * 2 ** 32)) >>> 0;
+        const seed = (options.seed ?? createSeed()) >>> 0;
         const rounds = Number.isInteger(options.rounds) && options.rounds > 0 && options.rounds <= 99 ? options.rounds : DEFAULT_ROUNDS;
         const points = Number.isInteger(options.points) && options.points >= MIN_BET && options.points % MIN_BET === 0 ? options.points : START_POINTS;
         this.options = { seed, rounds, points };

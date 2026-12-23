@@ -25,7 +25,7 @@
  * - ソロの最終の評価（得点カードの角の数を引いた称号）は入れていない
  */
 
-import { createRandom, shuffle } from './random.js';
+import { createSeed, createRandom, shuffle } from './random.js';
 import {
     SIZE, TERRAINS, TERRAIN_NAMES, MOUNTAINS, EXPLORE_CARDS, RUINS_CARDS, AMBUSH_CARDS, EDICT_CARDS, EDICT_GROUPS,
     SEASONS, exploreCard, ambushCard, ruinsCard, edictCard
@@ -103,7 +103,7 @@ export default class Game {
     // players: [{ name, isCPU, cpuLevel }]、options: { seed }
     constructor(players, options = {}) {
         if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new Error('人数は1〜4人です');
-        const seed = (options.seed ?? Math.floor(Math.random() * 2 ** 32)) >>> 0;
+        const seed = (options.seed ?? createSeed()) >>> 0;
         this.random = createRandom(seed);
         this.options = { seed };
         this.players = players.map((p, id) => ({

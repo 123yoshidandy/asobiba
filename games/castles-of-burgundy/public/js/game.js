@@ -20,7 +20,7 @@
  * - 最後のフェーズ E の終わりにも、鉱山の銀貨を受け取る（ルールブックは「各フェーズの終わり」）
  */
 
-import { createRandom, shuffle } from './random.js';
+import { createSeed, createRandom, shuffle } from './random.js';
 import {
     CELLS, REGIONS, TILES, GOODS_COPIES, KIND_ORDER, BUILDINGS, KNOWLEDGE, ANIMALS,
     depotSlots, BLACK_SLOTS, REGION_POINTS, PHASE_BONUS, SELL_POINTS, COLOR_BONUS, PHASES, ROUNDS, START_CELL
@@ -45,7 +45,7 @@ export default class Game {
     // players: [{ name, isCPU, cpuLevel }]、options: { seed, start }
     constructor(players, options = {}) {
         if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new Error('人数は2〜4人です');
-        const seed = (options.seed ?? Math.floor(Math.random() * 2 ** 32)) >>> 0;
+        const seed = (options.seed ?? createSeed()) >>> 0;
         this.random = createRandom(seed);
         const n = players.length;
         // 指定があっても乱数は同じ回数だけ使う（保存した options で再現したときに、並びがずれないように）

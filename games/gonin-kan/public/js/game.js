@@ -32,7 +32,7 @@
  * - ジョーカーで始めるとき、出させるマークに切り札も選べる
  */
 
-import { createRandom, shuffle } from './random.js';
+import { createSeed, createRandom, shuffle } from './random.js';
 
 export const PLAYERS = 5;
 export const HAND_SIZE = 10;
@@ -122,7 +122,7 @@ export default class Game {
     // players: [{ name, isCPU }]、options: { seed, rules, rounds, cpuLevel }
     constructor(players, options = {}) {
         if (players.length !== PLAYERS) throw new Error(`人数は${PLAYERS}人です`);
-        const seed = (options.seed ?? Math.floor(Math.random() * 2 ** 32)) >>> 0;
+        const seed = (options.seed ?? createSeed()) >>> 0;
         this.options = { seed, rules: normalizeRules(options.rules), rounds: normalizeRounds(options.rounds) };
         if (typeof options.cpuLevel === 'string') this.options.cpuLevel = options.cpuLevel;
         this.random = createRandom(seed);

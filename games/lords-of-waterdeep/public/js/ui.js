@@ -21,6 +21,7 @@ import { snapshot, animateDiff, flyIn } from './anim.js';
 const COMMAND_SOUNDS = { place: 'place', pick: 'gain', quest: 'draw', buy: 'pay', intrigue: 'place', opponent: 'select', option: 'select', target: 'select' };
 import { helpHtml, titleArtHtml } from './help.js';
 import { loadJson, saveJson } from './safe-storage.js';
+import { createSeed } from './random.js';
 
 const SETTINGS_KEY = 'lords-of-waterdeep.settings';
 const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3', 'CPU4'];
@@ -223,7 +224,7 @@ export default class UI {
         const { count, level } = this.settings;
         const players = [{ name: currentUser() || 'あなた', isCPU: false },
             ...CPU_NAMES.slice(0, count - 1).map(name => ({ name, isCPU: true, cpuLevel: level }))];
-        this.startGame({ players, options: { seed: Math.floor(Math.random() * 2 ** 32) } });
+        this.startGame({ players, options: { seed: createSeed() } });
     }
 
     stopGame() {

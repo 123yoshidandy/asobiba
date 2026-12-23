@@ -19,7 +19,7 @@ import {
     SPACES, OFF_MARS, isOnMars, neighbors, RESOURCES, TEMPERATURE, OXYGEN, OCEANS, TEMPERATURE_BONUS, OXYGEN_BONUS, STARTING_TR,
     STANDARD_PROJECTS, PLANTS_FOR_GREENERY, HEAT_FOR_TEMPERATURE, MILESTONES, MILESTONE_COST, AWARDS, AWARD_COSTS
 } from './data.js';
-import { createRandom, shuffle } from './random.js';
+import { createSeed, createRandom, shuffle } from './random.js';
 
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 5;
@@ -31,7 +31,7 @@ export default class Game {
     constructor(players, options = {}) {
         const n = players.length;
         if (n < MIN_PLAYERS || n > MAX_PLAYERS) throw new Error(`${MIN_PLAYERS}〜${MAX_PLAYERS}人で遊びます`);
-        const seed = options.seed ?? Math.floor(Math.random() * 2 ** 32);
+        const seed = options.seed ?? createSeed();
         this.options = { ...options, seed };
         this.random = createRandom(seed);
         // 企業時代を入れないので、全員が各資源の生産 1 から始める

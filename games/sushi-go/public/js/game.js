@@ -20,7 +20,7 @@
  * - 2人の変種（ダミーの3人目）と、渡す向きを入れ替える変種は入れていない
  */
 
-import { createRandom, shuffle } from './random.js';
+import { createSeed, createRandom, shuffle } from './random.js';
 import { CARDS, CARD_ORDER, HAND_SIZE, ROUNDS, isNigiri } from './cards.js';
 import { scoreRound, puddingScores, countOf } from './scoring.js';
 
@@ -38,7 +38,7 @@ export default class Game {
     // players: [{ name, isCPU, cpuLevel }]、options: { seed }
     constructor(players, options = {}) {
         if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new Error('人数は2〜5人です');
-        const seed = (options.seed ?? Math.floor(Math.random() * 2 ** 32)) >>> 0;
+        const seed = (options.seed ?? createSeed()) >>> 0;
         this.random = createRandom(seed);
         // CPU の迷いに使う値（ビューには入れない）
         this.cpuSalt = Math.floor(this.random() * 2 ** 32) >>> 0;

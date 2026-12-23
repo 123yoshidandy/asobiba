@@ -18,7 +18,7 @@ import {
     NETWORK_VP, CULT_VP, SHIP_COST, DIG_VP, CULT_INFO, TERRAIN_INFO, RESOURCE_NAMES
 } from './data.js';
 import { HEXES, ADJ, LAND, RIVER_DIST, hexDistance, BRIDGE_KEYS, bridgeKey, wheelDistance, stepToward } from './map.js';
-import { createRandom, shuffle } from './random.js';
+import { createSeed, createRandom, shuffle } from './random.js';
 
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 5;
@@ -77,7 +77,7 @@ export default class Game {
     // players: [{ name, isCPU }]、options: { seed, factions: [勢力の id（席の順。null は乱数で決める）] }
     constructor(players, options = {}) {
         if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new Error(`人数は${MIN_PLAYERS}〜${MAX_PLAYERS}人です`);
-        const seed = (options.seed ?? Math.floor(Math.random() * 2 ** 32)) >>> 0;
+        const seed = (options.seed ?? createSeed()) >>> 0;
         const random = createRandom(seed);
         // 勢力は別の乱数で選ぶ（記録には選んだ勢力が入るので、再現のときに本体の乱数の進みがずれないように）
         const factions = pickFactions(players.length, options.factions ?? [], createRandom((seed ^ 0x5BD1E995) >>> 0));

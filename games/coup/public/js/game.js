@@ -24,7 +24,7 @@
  * - 2人の変種（セットから1枚ずつ選ぶ準備）は入れていない
  */
 
-import { createRandom, shuffle } from './random.js';
+import { createSeed, createRandom, shuffle } from './random.js';
 import { ROLES, ROLE_ORDER, COPIES, ACTIONS, STARTING_COINS, MUST_COUP } from './roles.js';
 
 export { ROLES, ROLE_ORDER, ACTIONS };
@@ -54,7 +54,7 @@ export default class Game {
     // players: [{ name, isCPU, cpuLevel }]、options: { seed, startPlayer }
     constructor(players, options = {}) {
         if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new Error('人数は2〜6人です');
-        const seed = (options.seed ?? Math.floor(Math.random() * 2 ** 32)) >>> 0;
+        const seed = (options.seed ?? createSeed()) >>> 0;
         this.random = createRandom(seed);
         // 指定があっても乱数は同じ回数だけ使う（保存した options で再現したときに、並びがずれないように）
         const drawn = Math.floor(this.random() * players.length);

@@ -22,7 +22,7 @@
  * - 2人用の変種は入れていない（列のカードの置ける枚数を確かめられなかったため）
  */
 
-import { createRandom, shuffle } from './random.js';
+import { createSeed, createRandom, shuffle } from './random.js';
 
 export const COLORS = ['red', 'orange', 'yellow', 'green', 'blue', 'purple', 'brown'];
 export const COLOR_NAMES = { red: '赤', orange: '橙', yellow: '黄', green: '緑', blue: '青', purple: '紫', brown: '茶' };
@@ -85,7 +85,7 @@ export default class Game {
     // players: [{ name, isCPU, cpuLevel }]、options: { seed, table }
     constructor(players, options = {}) {
         if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new Error(`人数は${MIN_PLAYERS}〜${MAX_PLAYERS}人です`);
-        const seed = (options.seed ?? Math.floor(Math.random() * 2 ** 32)) >>> 0;
+        const seed = (options.seed ?? createSeed()) >>> 0;
         const table = SCORE_TABLES[options.table] ? options.table : 'brown';
         this.options = { seed, table };
         const random = createRandom(seed);

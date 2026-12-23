@@ -5,7 +5,7 @@
  * 受け付けた操作を commands に記録すれば、Game.replay で同じゲームを再現できる
  */
 
-import { createRandom } from './random.js';
+import { createSeed, createRandom } from './random.js';
 import {
     createState, legalMoves, applyMove, nextTurn, hasWon, onBoardCount, GOAL, YARD, PIECES, COLOR_NAMES
 } from './rules.js';
@@ -21,7 +21,7 @@ export default class Game {
     // players: [{ name, isCPU }]（2〜4人）、options: { seed, voidSixes, looseGoal }
     constructor(players, options = {}) {
         if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new Error('2〜4人で遊びます');
-        const seed = (options.seed ?? Math.floor(Math.random() * 2 ** 32)) >>> 0;
+        const seed = (options.seed ?? createSeed()) >>> 0;
         this.options = { seed, voidSixes: options.voidSixes !== false, looseGoal: options.looseGoal === true };
         this.random = createRandom(seed);
         this.first = Math.floor(this.random() * players.length);

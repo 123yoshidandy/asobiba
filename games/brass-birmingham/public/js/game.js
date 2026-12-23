@@ -8,6 +8,7 @@ import { MIN_PLAYERS, MAX_PLAYERS } from './data.js';
 import {
     createState, doAction, afterAction, clone, RuleError, COMMAND_FIELDS, currentSeat, ranking, incomeLevel, eraPoints
 } from './rules.js';
+import { createSeed } from './random.js';
 
 export { MIN_PLAYERS, MAX_PLAYERS, COMMAND_FIELDS };
 
@@ -37,7 +38,7 @@ export default class Game {
             throw new Error(`人数は ${MIN_PLAYERS}〜${MAX_PLAYERS} 人です`);
         }
         this.setup = players.map(p => ({ name: String(p.name ?? ''), isCPU: !!p.isCPU }));
-        this.options = { seed: (options.seed ?? Math.floor(Math.random() * 2 ** 32)) >>> 0 };
+        this.options = { seed: (options.seed ?? createSeed()) >>> 0 };
         this.state = createState(this.setup, this.options.seed);
         this.commands = [];
         this.logs = [];

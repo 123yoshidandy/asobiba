@@ -30,7 +30,7 @@
  * - ブラインドニル（配られた札を見ないで宣言する）は使わない
  */
 
-import { createRandom, shuffle } from './random.js';
+import { createSeed, createRandom, shuffle } from './random.js';
 
 export const PLAYERS = 4;
 export const HAND_SIZE = 13;
@@ -123,7 +123,7 @@ export default class Game {
     // players: [{ name, isCPU }]、options: { seed, target }
     constructor(players, options = {}) {
         if (players.length !== PLAYERS) throw new Error(`人数は${PLAYERS}人です`);
-        const seed = (options.seed ?? Math.floor(Math.random() * 2 ** 32)) >>> 0;
+        const seed = (options.seed ?? createSeed()) >>> 0;
         this.options = { seed, target: normalizeTarget(options.target) };
         this.random = createRandom(seed);
         this.players = players.map((p, id) => ({

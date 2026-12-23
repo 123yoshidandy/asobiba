@@ -27,7 +27,7 @@
  * - stats：席ごとのこれまでの動き（参加率・上げる率・フォールドの率など）。強い CPU が、相手の癖を読むのに使う
  */
 
-import { createRandom, shuffle } from './random.js';
+import { createSeed, createRandom, shuffle } from './random.js';
 import { DECK, evaluate, bestFive, describeHand, categoryName } from './hand.js';
 
 export const MIN_PLAYERS = 2;
@@ -59,7 +59,7 @@ export default class Game {
     // players: [{ name, isCPU, human? }]、options: { seed, hands, chips, turnMs, readyMs, startAt, cpuLevel }
     constructor(players, options = {}) {
         if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new Error(`人数は${MIN_PLAYERS}〜${MAX_PLAYERS}人です`);
-        const seed = (options.seed ?? Math.floor(Math.random() * 2 ** 32)) >>> 0;
+        const seed = (options.seed ?? createSeed()) >>> 0;
         const positive = (value, fallback) => (Number.isFinite(value) && value > 0 ? Math.floor(value) : fallback);
         this.options = {
             seed,

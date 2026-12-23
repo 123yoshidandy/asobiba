@@ -17,7 +17,7 @@
  * 設定：reroll（振り直し。既定はあり）、lossOne（Perudo 風に、負けた側が1個だけ失う。ぴったりなら疑った人が1個）
  */
 
-import { createRandom, shuffle } from './random.js';
+import { createSeed, createRandom, shuffle } from './random.js';
 import { DICE_PER_PLAYER, isRaise, isValidBid, matches, bidText } from './bids.js';
 
 export const MIN_PLAYERS = 2;
@@ -36,7 +36,7 @@ export default class Game {
     // players: [{ name, isCPU, cpuLevel }]、options: { seed, reroll, lossOne }
     constructor(players, options = {}) {
         if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new Error('人数は2〜6人です');
-        const seed = (options.seed ?? Math.floor(Math.random() * 2 ** 32)) >>> 0;
+        const seed = (options.seed ?? createSeed()) >>> 0;
         this.random = createRandom(seed);
         // CPU の迷いに使う値（ビューには入れない）
         this.cpuSalt = Math.floor(this.random() * 2 ** 32) >>> 0;

@@ -17,7 +17,7 @@
  * - 値は1以上・自分の所持金まで。指値の値も、出した人の所持金まで（所持金が0なら0）
  */
 
-import { createRandom, shuffle } from './random.js';
+import { createSeed, createRandom, shuffle } from './random.js';
 import { CARDS, ARTISTS, MIN_PLAYERS, MAX_PLAYERS, START_MONEY, ROUNDS, END_COUNT, DEAL, TYPES } from './cards.js';
 import { ranking, paintingValues, addTokens, payout } from './market.js';
 
@@ -43,7 +43,7 @@ export default class Game {
     constructor(players, options = {}) {
         const n = players.length;
         if (n < MIN_PLAYERS || n > MAX_PLAYERS) throw new Error('人数は3〜5人です');
-        const seed = (options.seed ?? Math.floor(Math.random() * 2 ** 32)) >>> 0;
+        const seed = (options.seed ?? createSeed()) >>> 0;
         this.random = createRandom(seed);
         this.options = { seed };
         this.deck = shuffle(CARDS.map(c => c.id), this.random);
