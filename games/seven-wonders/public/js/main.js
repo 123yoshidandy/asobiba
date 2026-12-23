@@ -108,6 +108,7 @@ function renderTitle() {
     document.querySelectorAll('#wonder-side button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.side === settings.sides)));
     document.querySelectorAll('#cpu-level button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.level === settings.level)));
     $('resume').hidden = !saveSlot.peek();
+    $('start').className = $('resume').hidden ? 'primary' : 'secondary'; // 途中の対局があるときは「続きから」が主
     $('online-row').hidden = !online.available;
 }
 
