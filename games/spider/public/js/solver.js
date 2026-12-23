@@ -145,9 +145,9 @@ export const RESTARTS = 24; // 見つからないとき、手の並びを変え�
  * 深さ優先で、上がりまでの手順を探す。手順が MAX_DEPTH 手を超える枝は切る（遠回りの手順になるため）
  * variant が 0 でなければ、手の並びに小さなずれを入れて、別の枝から探し直す
  */
-function search(game, maxNodes, variant) {
+function search(game, maxNodes, variant, avoid) {
     const root = toNode(game);
-    const seen = new Set([nodeKey(root)]);
+    const seen = new Set([nodeKey(root), ...avoid]);
     const order = (node) => {
         const moves = orderedMoves(node);
         if (!variant) return moves;
@@ -184,15 +184,16 @@ function search(game, maxNodes, variant) {
 /**
  * 上がりまでの手順を探す
  * 返り値：{ status: 'solved' | 'unknown', commands（'solved' のときの、game.js の操作の列）, nodes, partial }
+ * avoid：通らない局面の鍵（stateKey）
  * partial：'unknown' のとき、調べた中でそろえた組がいちばん多く、表にした札が多い局面までの手順（オンラインの CPU が、上がれなくても進めるのに使う）
  */
-export function solve(game, { maxNodes = 30000 } = {}) {
+export function solve(game, { maxNodes = 30000, avoid = [] } = {}) {
     if (game.won) return { status: 'solved', commands: [], nodes: 0 };
     const share = Math.floor(maxNodes / RESTARTS);
     let nodes = 0;
     let partial = { value: -Infinity, commands: [] };
     for (let variant = 0; variant < RESTARTS; variant++) {
-        const result = search(game, share, variant);
+        const result = search(game, share, variant, avoid);
         nodes += result.nodes;
         if (result.status === 'solved') return { ...result, nodes: Math.min(nodes, maxNodes) };
         if (result.partial.value > partial.value) partial = result.partial;
@@ -200,10 +201,20 @@ export function solve(game, { maxNodes = 30000 } = {}) {
     return { status: 'unknown', commands: [], nodes: Math.min(nodes, maxNodes), partial: partial.commands };
 }
 
-// 手順が決まらないときの、よさそうな手（なければ null）
-export function firstChoice(game) {
+// 局面の鍵（同じ鍵なら、この先にできることは同じ。配牌が同じときだけ比べられる）
+export const stateKey = (game) => nodeKey(toNode(game));
+
+// 手順が決まらないときの、よさそうな手（なければ null）。avoid の局面へ戻る手は出さない
+export function firstChoice(game, { avoid } = {}) {
     if (game.won) return null;
-    return orderedMoves(toNode(game))[0]?.command ?? null;
+    const node = toNode(game);
+    const back = ({ command }) => {
+        const next = cloneNode(node);
+        applyTo(next, command);
+        return avoid.has(nodeKey(next));
+    };
+    const moves = orderedMoves(node);
+    return (avoid ? moves.find(move => !back(move)) : moves[0])?.command ?? null;
 }
 
 /**

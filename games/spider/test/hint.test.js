@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { createGame, applyCommand, legalCommands, mixSeed } from '../public/js/game.js';
 import { solve } from '../public/js/solver.js';
-import { suggest, commandText, cardText } from '../public/js/hint.js';
+import { suggest, rescueSteps, commandText, cardText } from '../public/js/hint.js';
 import { makeGame, suitRun } from './helpers.js';
 
 describe('ヒント', () => {
@@ -23,6 +23,28 @@ describe('ヒント', () => {
             expect(applyCommand(game, hint.command).ok).toBe(true);
         }
         expect(game.won).toBe(true);
+    });
+
+    // 毎回探し直すと、同じ札が列と空いた列を行き来していた配置
+    it('見つけた手順を覚えていて、同じ札が行き来しない', () => {
+        for (const seed of [4189811514, 2648905339]) {
+            const game = createGame({ seed, suits: 1 });
+            for (let step = 0; step < 300 && !game.won; step++) applyCommand(game, suggest(game).command);
+            expect(game.won).toBe(true);
+        }
+    });
+
+    it('手順が見つからなくなったら、何手戻せば見つかるかを返す', () => {
+        const game = createGame({ seed: 4189811514, suits: 1 });
+        const run = () => {
+            const steps = rescueSteps(game, { maxNodes: 0 });
+            let next = steps.next();
+            while (!next.done) next = steps.next();
+            return next.value;
+        };
+        expect(run()).toBe(null); // まだ1手も打っていない
+        for (let step = 0; step < 5; step++) applyCommand(game, suggest(game).command);
+        expect(run()).toBe(1); // 覚えた手順の上にいた局面まで
     });
 
     it('手順が見つからないときは、打てる手の中から、よさそうな手をすすめる', () => {

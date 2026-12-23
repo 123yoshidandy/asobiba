@@ -12,7 +12,7 @@ import {
     cardOf, normalizeSuits, PILES, CARDS, SETS
 } from './game.js';
 import { solvableCandidates } from './solver.js';
-import { suggest, commandText } from './hint.js';
+import { suggest, rescueSteps, commandText } from './hint.js';
 import { jstDateKey, dateLabel, dailyBaseSeed, dailyResultId, dailyStatus, withDailyEntry } from './daily.js';
 import { normalizeStats, recordGame, recordDaily, dailyStreak, formatTime } from './stats.js';
 import { load, save } from './storage.js';
@@ -160,7 +160,7 @@ export default class UI {
         const room = H - tableauY - ch;
         const downStep = Math.max(4, Math.round(ch * 0.1));
         const minUp = Math.round(ch * 0.27);
-        let upStep = Math.round(ch * 0.42);
+        let upStep = Math.round(ch * 0.62);
         for (const pile of game.tableau) {
             if (pile.up.length > 1) upStep = Math.min(upStep, (room - pile.down.length * downStep) / (pile.up.length - 1));
         }
@@ -239,6 +239,7 @@ export default class UI {
     showTitle() {
         this.dealToken++;
         this.setBusy(null);
+        this.hideToast();
         this.locked = false;
         this.persist();
         this.stopTimer();
@@ -382,6 +383,7 @@ export default class UI {
         this.game = game;
         this.ensureCards(session.suits);
         this.clearHint();
+        this.hideToast();
         this.where = null;
         this.els.modeLabel.textContent = session.mode === 'daily' ? `今日の問題 ${dateLabel(session.dailyKey)}・${LEVELS[session.suits]}` : LEVELS[session.suits];
         this.showDeal(deal);
@@ -459,6 +461,17 @@ export default class UI {
         this.timerSince = null;
     }
 
+    // 手を打ち始めた対局の時計を、止めた所から動かす
+    resumeTimer() {
+        if (!this.els.game.hidden && this.game && !this.game.won && (this.game.commands.length || this.session.elapsed > 0)) this.startTimer();
+    }
+
+    // ダイアログを開く。オンラインは全員の時間が進むので、止めない
+    pauseFor(dialog) {
+        if (!this.isOnline) this.stopTimer();
+        dialog.showModal();
+    }
+
     persist() {
         const s = this.session;
         if (!s || !this.game || s.done || s.online) return;
@@ -506,6 +519,7 @@ export default class UI {
         if (this.isOnline && !this.race?.canPlay()) return false;
         const result = applyCommand(game, command);
         if (!result.ok) return false;
+        this.hideToast();
         this.clearHint();
         this.startTimer();
         const won = result.events.some(event => event.type === 'win');
@@ -549,6 +563,7 @@ export default class UI {
         if (!before) return;
         this.game = before;
         this.session.undos++;
+        this.hideToast();
         this.clearHint();
         music.play('cancel');
         this.render();
@@ -695,9 +710,42 @@ export default class UI {
         this.session.hints++;
         this.persist();
         music.play('select');
-        if (!hint.command) return this.toast('動かせる手がありません。元に戻すか、新しいゲームを始めてください', 4200);
-        this.markCommand(hint.command);
-        this.toast(`${commandText(game, hint.command)}${hint.kind === 'guess' ? '（上がれるかは分かりません）' : ''}`);
+        const text = hint.command
+            ? `${commandText(game, hint.command)}${hint.kind === 'guess' ? '（上がれるかは分かりません）' : ''}`
+            : '進める手がありません。元に戻すか、新しいゲームを始めてください';
+        if (hint.command) this.markCommand(hint.command);
+        this.toast(text, hint.command ? 2800 : 4200);
+        if (hint.kind !== 'solver') await this.offerRescue(game, text);
+    }
+
+    // 手順が見つからないとき：上がれる手順のある局面まで戻れるなら、まとめて戻すボタンを出す
+    async offerRescue(game, text) {
+        const moves = game.commands.length;
+        const moved = () => this.game !== game || game.commands.length !== moves;
+        const steps = rescueSteps(game);
+        await wait(20);
+        let next = { done: false };
+        while (!next.done) {
+            if (moved()) return;
+            next = steps.next();
+            await wait(0);
+        }
+        const count = next.value;
+        if (moved() || !count) return;
+        this.toast(`${text}。${count}手 戻すと、上がれる手順が見つかります`, 8000, { label: `${count}手戻す`, run: () => this.undoMany(count) });
+    }
+
+    // ヒントの「N手戻す」：まとめて戻す（点は、戻した手の数だけ引く）
+    undoMany(count) {
+        const game = this.game;
+        if (!game || game.won || this.locked || this.isOnline || count > game.commands.length) return;
+        this.game = replay({ seed: game.seed, suits: game.suits, commands: game.commands.slice(0, -count) });
+        this.session.undos += count;
+        this.clearHint();
+        this.hideToast();
+        music.play('cancel');
+        this.render();
+        this.persist();
     }
 
     markCommand(command) {
@@ -771,7 +819,7 @@ export default class UI {
         // オンラインでは、やり直す・新しいゲームを出さない
         this.els.restart.hidden = this.isOnline;
         this.els.newGame.hidden = this.isOnline;
-        this.els.menuDialog.showModal();
+        this.pauseFor(this.els.menuDialog);
         this.els.log.scrollTop = this.els.log.scrollHeight;
     }
 
@@ -779,12 +827,27 @@ export default class UI {
         document.querySelectorAll('dialog[open]').forEach(dialog => dialog.close());
     }
 
-    toast(text, ms = 2800) {
+    // action：{ label, run }。知らせを出している間だけ押せるボタンを付ける
+    toast(text, ms = 2800, action = null) {
         const { toast } = this.els;
         toast.textContent = text;
+        if (action) {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'toast-action';
+            button.textContent = action.label;
+            button.addEventListener('click', action.run);
+            toast.append(button);
+        }
+        toast.classList.toggle('has-action', Boolean(action));
         toast.classList.add('show');
         clearTimeout(this.toastTimer);
-        this.toastTimer = setTimeout(() => toast.classList.remove('show'), ms);
+        this.toastTimer = setTimeout(() => this.hideToast(), ms);
+    }
+
+    hideToast() {
+        clearTimeout(this.toastTimer);
+        this.els.toast.classList.remove('show', 'has-action');
     }
 
     bind() {
@@ -809,7 +872,8 @@ export default class UI {
         els.daily.addEventListener('click', () => this.startDaily());
         $('home').addEventListener('click', () => (this.isOnline && this.onlineLeave ? this.onlineLeave() : this.showTitle()));
         $('open-help-title').addEventListener('click', () => els.help.showModal());
-        $('open-help-game').addEventListener('click', () => els.help.showModal());
+        $('open-help-game').addEventListener('click', () => this.pauseFor(els.help));
+        for (const dialog of [els.help, els.menuDialog]) dialog.addEventListener('close', () => this.resumeTimer());
         document.querySelectorAll('dialog .close').forEach(button => button.addEventListener('click', () => button.closest('dialog').close()));
         // 外側（背景）を押したら閉じる
         document.querySelectorAll('dialog').forEach(dialog => dialog.addEventListener('click', event => {
@@ -841,9 +905,7 @@ export default class UI {
             if (document.hidden) {
                 this.persist();
                 this.stopTimer();
-            } else if (!els.game.hidden && this.game?.commands.length && !this.game.won) {
-                this.startTimer();
-            }
+            } else if (!els.help.open && !els.menuDialog.open) this.resumeTimer();
         });
         window.addEventListener('pagehide', () => this.persist());
     }
