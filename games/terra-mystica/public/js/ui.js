@@ -318,7 +318,12 @@ export default class UI {
                 dialog.addEventListener('cancel', event => event.preventDefault());
                 return;
             }
-            dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); });
+            // 窓の中の余白では閉じない。外側（背景）を押したときだけ閉じる
+            dialog.addEventListener('click', event => {
+                if (event.target !== dialog) return;
+                const box = dialog.getBoundingClientRect();
+                if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) dialog.close();
+            });
         });
 
         // 長押しでメニューが出ないようにする
@@ -584,15 +589,17 @@ export default class UI {
         const w = this.view.waiting;
         const buttons = [];
         this.statusActs = [];
-        const btn = (label, fn, cls = 'secondary') => {
+        const btn = (label, fn, cls = 'secondary', id = '') => {
             this.statusActs.push(fn);
-            buttons.push(`<button class="btn small ${cls}" data-a="${this.statusActs.length - 1}">${label}</button>`);
+            buttons.push(`<button class="btn small ${cls}" ${id ? `id="${id}"` : ''} data-a="${this.statusActs.length - 1}">${label}</button>`);
         };
         let text = '';
         const mine = this.myWaiting();
         if (s.phase === 'end') {
             text = `ゲーム終了。${s.winners.map(i => this.pname(i)).join('と')}の勝ち`;
-            btn('結果', () => this.showResult(), 'primary');
+            // 結果を閉じて盤を見ても、もう一度と結果へ戻れるようにする
+            if (!this.controller.lobby?.spectator) btn('もう一度', () => $('#again').click(), 'primary', 'again-board');
+            btn('結果', () => this.showResult(), 'secondary', 'result-open');
         } else if (this.mode?.type === 'bridge') {
             text = this.mode.first === null || this.mode.first === undefined ? '橋を架ける<b>岸の土地</b>を選んでください' : '橋の<b>向こう岸</b>を選んでください';
             btn('やめる', () => { this.mode = null; this.render(); });

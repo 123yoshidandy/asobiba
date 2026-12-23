@@ -195,9 +195,15 @@ export default class UI {
         $('#open-help-title').addEventListener('click', () => $('#help').showModal());
         $('#open-help-game').addEventListener('click', () => $('#help').showModal());
         $('#status').addEventListener('click', () => this.openLog());
+        // 盤の画面の「もう一度」は、結果の窓のボタンと同じ処理
+        $('#again-board').addEventListener('click', () => $('#again').click());
+        $('#result-open').addEventListener('click', () => this.showResult());
         document.querySelectorAll('dialog').forEach(dialog => {
             dialog.addEventListener('click', (event) => {
-                if (event.target === dialog || event.target.closest('[data-close]')) dialog.close();
+                // 窓の中の余白では閉じない。外側（背景）か閉じるボタンを押したときだけ閉じる
+                const box = dialog.getBoundingClientRect();
+                const outside = event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom;
+                if ((event.target === dialog && outside) || event.target.closest('[data-close]')) dialog.close();
             });
         });
         $('#tray').addEventListener('click', (event) => {
@@ -395,7 +401,7 @@ export default class UI {
         this.view = this.controller.getView();
         $('#undo').disabled = !this.view.canUndo;
         $('#undo').hidden = Boolean(this.controller?.isOnline); // 待ったはローカル対戦だけ
-        $('#hint').hidden = Boolean(this.controller.isOnline); // ヒントはローカル対戦だけ
+        $('#hint').hidden = Boolean(this.controller.isOnline) || this.view.phase === 'end'; // ヒントはローカル対戦だけ
         $('#place').classList.remove('recommended');
         const v = this.view;
         // 自分の番でなくなったら、選んでいたピースを外す
@@ -512,6 +518,11 @@ export default class UI {
         $('#flip').disabled = !has;
         $('#cancel').disabled = !has;
         $('#place').disabled = !this.ghostValid();
+        // 終局のあとは、ピースの操作の代わりに「もう一度」「結果」を出す（結果を閉じて盤を見ても戻れる）
+        const over = v.phase === 'end';
+        for (const id of ['#rotate', '#flip', '#cancel', '#place']) $(id).hidden = over;
+        $('#again-board').hidden = !over || Boolean(this.controller.lobby?.spectator);
+        $('#result-open').hidden = !over;
         const actor = v.actors[0];
         let text;
         if (v.phase === 'end') text = '終わり';

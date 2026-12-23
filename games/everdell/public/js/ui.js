@@ -214,7 +214,12 @@ export default class UI {
                 });
                 return;
             }
-            dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); });
+            // 窓の中の余白では閉じない。外側（背景）を押したときだけ閉じる
+            dialog.addEventListener('click', event => {
+                if (event.target !== dialog) return;
+                const box = dialog.getBoundingClientRect();
+                if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) dialog.close();
+            });
         });
 
         document.querySelector('.tabs').addEventListener('click', (event) => {
@@ -458,7 +463,7 @@ export default class UI {
     // おすすめの手の要素に .recommended を付ける。盤面が進んだら消す
     markHint() {
         document.querySelectorAll('.recommended').forEach(el => el.classList.remove('recommended'));
-        $('#hint').hidden = Boolean(this.controller?.isOnline); // ヒントはローカル対戦だけ
+        $('#hint').hidden = Boolean(this.controller?.isOnline) || this.view.phase === 'end'; // ヒントはローカル対戦だけ
         $('#hint').disabled = !this.myTurn();
         const hint = this.hint;
         if (!hint || this.controller?.isOnline || hint.at !== this.controller?.game.commands.length || !this.myTurn()) {
@@ -677,7 +682,9 @@ export default class UI {
         const v = this.view;
         let html = '';
         if (v.phase === 'end') {
-            html = '<button class="btn secondary" data-act="result">結果を見る</button>';
+            // 結果を閉じて盤を見ても、もう一度と結果へ戻れるようにする
+            const again = this.controller.lobby?.spectator ? '' : '<button id="again-board" class="btn primary" data-act="again">もう一度</button>';
+            html = `${again}<button id="result-open" class="btn secondary" data-act="result">結果を見る</button>`;
         } else if (v.prompt && !v.prompt.waiting) {
             html = '<span class="act-label">効果の選択の途中です</span><button class="btn primary" data-act="reopen">選択に戻る</button>';
         } else if (this.myTurn()) {
@@ -691,6 +698,7 @@ export default class UI {
         }
         $('#actions').innerHTML = html;
         $('#actions').querySelector('[data-act="result"]')?.addEventListener('click', () => this.showResult());
+        $('#actions').querySelector('[data-act="again"]')?.addEventListener('click', () => $('#again').click());
     }
 
     confirmPass() {

@@ -496,7 +496,9 @@ export default class UI {
         let buttons = [];
         if (v.phase === 'end') {
             text = v.winners.includes(v.you) ? 'あなたの勝ちです' : `${v.winners.map(s => esc(v.players[s].name)).join('と')}の勝ちです`;
-            buttons = [['show-result', '結果', 'primary']];
+            // 結果を閉じて盤を見ても、もう一度と結果へ戻れるようにする
+            buttons = [['show-result', '結果', 'secondary', false, 'result-open']];
+            if (!this.controller.lobby?.spectator) buttons.unshift(['again', 'もう一度', 'primary', false, 'again-board']);
         } else if (v.phase === 'setup') {
             text = this.me.offer ? '鳥とボーナスカードを選んで始めます' : 'ほかの人が選んでいます';
             if (this.me.offer) buttons = [['open-setup', '選ぶ', 'primary']];
@@ -551,7 +553,7 @@ export default class UI {
             }
         }
         $('prompt-text').innerHTML = text;
-        $('prompt-buttons').innerHTML = buttons.map(([act, label, kind, disabled]) => `<button class="btn ${kind} small" data-prompt="${act}" ${disabled ? 'disabled' : ''}>${label}</button>`).join('');
+        $('prompt-buttons').innerHTML = buttons.map(([act, label, kind, disabled, id]) => `<button class="btn ${kind} small" ${id ? `id="${id}"` : ''} data-prompt="${act}" ${disabled ? 'disabled' : ''}>${label}</button>`).join('');
     }
 
     // 選ぶものが多い選択待ちは、シートを自動で開く（閉じたら下の欄のボタンで開き直せる）
@@ -882,7 +884,10 @@ export default class UI {
         // ダイアログの外を押したら閉じる（選択待ちは消さない）
         document.querySelectorAll('dialog').forEach(dialog => {
             dialog.addEventListener('click', (e) => {
-                if (e.target === dialog) {
+                // 窓の中の余白では閉じない。外側（背景）を押したときだけ閉じる
+                const box = dialog.getBoundingClientRect();
+                const outside = e.clientX < box.left || e.clientX > box.right || e.clientY < box.top || e.clientY > box.bottom;
+                if (e.target === dialog && outside) {
                     if (dialog.id === 'sheet') this.closeSheet();
                     else dialog.close();
                 }
@@ -1007,6 +1012,7 @@ export default class UI {
         const d = this.myDecision();
         switch (b.dataset.prompt) {
             case 'show-result': this.showResult(); break;
+            case 'again': $('again').click(); break;
             case 'open-setup': this.openSetup(); break;
             case 'open-bonus': this.openBonusPick(); break;
             case 'open-trade': this.openTrade(); break;
