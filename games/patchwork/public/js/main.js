@@ -27,6 +27,7 @@ const HUMAN_NAME = () => currentUser() || 'あなた';
 const CPU_NAME = 'CPU1';
 const PLAYER_COLORS = ['#f2a93b', '#3bb0a5'];
 const LEATHER_COLOR = '#8a5a35';
+const ADVANCE_GUARD_MS = 450;   // 「置く」の直後、同じ所に出る「進む」を二度押ししないように待つ
 
 const $ = selector => document.querySelector(selector);
 
@@ -37,6 +38,8 @@ const app = {
     place: null, // { choice, orient, x, y }
     hint: null, // ヒントで示している手 { count, command }（その手番の間だけ）
     resultTimer: null, // 結果表示の待ち（Motion.afterIdle の取り消し）
+    advanceAfter: 0, // これより前に押した「進む」は受け付けない（performance.now の時刻）
+    toastTimer: null,
     settings: (() => { const s = { level: 'normal', ...storage.load('settings', {}) }; s.level = normalizeLevel(s.level); return s; })()
 };
 
@@ -46,6 +49,30 @@ const escapeHtml = text => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;
 const patchColor = id => (id === 'L' ? LEATHER_COLOR : `hsl(${Math.round((id * 137.5 + 20) % 360)}, 48%, ${id % 2 ? 50 : 58}%)`);
 const patchPattern = id => (id === 'L' ? null : `pat-${id % 4}`);
 const buttonIcon = (cx, cy, r) => `<use href="#button-icon" x="${cx - r}" y="${cy - r}" width="${r * 2}" height="${r * 2}"/>`;
+
+// 短い知らせ
+function toast(message) {
+    if (!message) return;
+    const el = $('#toast');
+    el.textContent = message;
+    el.classList.add('show');
+    clearTimeout(app.toastTimer);
+    app.toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
+}
+
+function hideToast() {
+    clearTimeout(app.toastTimer);
+    $('#toast').classList.remove('show');
+}
+
+// 直前に打った人が続けて打った手。古い版のサーバーのビューには recent がないので、最後の1手だけにする
+const recentMoves = view => view.recent ?? (view.lastMove ? [view.lastMove] : []);
+
+// その席が続けて置いたパッチのマス（なければ null）
+function freshCells(view, seat) {
+    const keys = recentMoves(view).filter(m => m.seat === seat && m.cells).flatMap(m => m.cells.map(c => c.join(',')));
+    return keys.length ? new Set(keys) : null;
+}
 
 // ===== 部品（SVG） =====
 
@@ -195,8 +222,9 @@ function newSetup() {
 function startGame(setup) {
     beginGame(new LocalGameController(setup, {
         onUpdate: () => update(),
-        onError: () => {
+        onError: message => {
             music.play('error');
+            toast(message);
             update();
         }
     }));
@@ -210,6 +238,8 @@ function beginGame(controller) {
     app.hint = null;
     app.resultTimer?.();
     app.resultTimer = null;
+    app.advanceAfter = 0;
+    hideToast();
     if ($('#result-dialog').open) $('#result-dialog').close();
     app.controller = controller;
     showScene('game');
@@ -235,12 +265,14 @@ const online = new NetplayLobby({
     settings: [cpuLevelSetting()],
     onStart: (controller) => beginGame(controller),
     onUpdate: () => update(),
-    onError: () => {
+    onError: message => {
         music.play('error');
+        toast(message);
         update();
     },
     onExit: () => {
         app.controller = null;
+        hideToast();
         for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close();
         showScene('title');
     }
@@ -254,6 +286,7 @@ function goHome() {
     app.controller = null;
     app.resultTimer?.();
     app.resultTimer = null;
+    hideToast();
     for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close();
     showScene('title');
 }
@@ -267,6 +300,9 @@ function update() {
     if (previous && view.commandCount !== previous.commandCount) app.place = null;
     app.view = view;
     render(view);
+    const mine = previous && view.commandCount !== previous.commandCount && view.lastMove?.seat === view.viewer ? view.lastMove : null;
+    if (mine?.type === 'buy') app.advanceAfter = performance.now() + ADVANCE_GUARD_MS;
+    if (mine?.income) toast(`ボタンの収入 +${mine.income}`);
     playUpdateSound(view, previous);
     recordLocalResult(view);
     // 置いたばかりのパッチの強調（.q-fresh 1.2s×2）が終わるまで、CPU の手を待たせる
@@ -342,7 +378,7 @@ function renderOpponent(view) {
     const m = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--m'));
     const turn = view.phase !== 'end' && view.current === opp.seat;
     // 相手が置いたばかりのパッチも、自分のキルトと同じ強調（.q-fresh）で見せる
-    const fresh = view.lastMove && view.lastMove.seat === opp.seat && view.lastMove.cells ? new Set(view.lastMove.cells.map(c => c.join(','))) : null;
+    const fresh = freshCells(view, opp.seat);
     $('#opponent').innerHTML = `<button type="button" class="opp${turn ? ' turn' : ''}" data-action="opponent">
         <span class="opp-name"><span class="dot" style="background:${PLAYER_COLORS[opp.seat]}"></span>${escapeHtml(opp.name)}${opp.bonus ? '<span class="bonus">7×7</span>' : ''}</span>
         <span class="opp-body">${quiltSvg(opp, m, { fresh })}<span class="opp-stats">${statHtml(opp)}</span></span>
@@ -378,7 +414,7 @@ function renderMe(view) {
         <span class="me-stats">${statHtml(me)}<span class="stat empty" title="空きマス">空き ${me.empty}</span></span>`;
     let ghost = null;
     let cand = null;
-    const fresh = view.lastMove && view.lastMove.seat === view.viewer && view.lastMove.cells ? new Set(view.lastMove.cells.map(c => c.join(','))) : null;
+    const fresh = freshCells(view, view.viewer);
     if (myTurn(view) && view.pendingLeather) {
         cand = new Set();
         me.quilt.forEach((row, y) => row.forEach((c, x) => { if (c === null) cand.add(`${x},${y}`); }));
@@ -421,16 +457,26 @@ function renderControls(view) {
 }
 
 function statusText(view) {
-    const m = view.lastMove;
     if (view.phase === 'end') return '終了';
-    if (!m) return myTurn(view) ? 'あなたの番' : `${view.players[view.current].name}の番`;
-    const name = view.players[m.seat].name;
-    let text = '';
-    if (m.type === 'advance') text = `${name}：${m.gained}マス進んだ`;
-    if (m.type === 'buy') text = `${name}：パッチを買った（ボタン${PATCHES[m.id].cost}・時間${PATCHES[m.id].time}）`;
-    if (m.type === 'leather') text = `${name}：革のパッチを置いた`;
-    if (m.leathers) text += '・革のパッチ';
-    return text;
+    const moves = recentMoves(view);
+    if (!moves.length) return myTurn(view) ? 'あなたの番' : `${view.players[view.current].name}の番`;
+    const text = `${view.players[moves[0].seat].name}：${movesText(moves)}`;
+    return myTurn(view) ? `あなたの番（${text}）` : text;
+}
+
+// 同じ人が続けて打った手を、1行にまとめる
+function movesText(moves) {
+    const parts = [];
+    const buys = moves.filter(m => m.type === 'buy');
+    if (buys.length === 1) parts.push(`パッチを買った（ボタン${PATCHES[buys[0].id].cost}・時間${PATCHES[buys[0].id].time}）`);
+    else if (buys.length) parts.push(`パッチ${buys.length}枚`);
+    const gained = moves.reduce((sum, m) => sum + (m.type === 'advance' ? m.gained : 0), 0);
+    if (gained) parts.push(`${gained}マス進んだ`);
+    if (moves.some(m => m.type === 'leather')) parts.push('革のパッチを置いた');
+    else if (moves.some(m => m.leathers)) parts.push('革のパッチ');
+    const income = moves.reduce((sum, m) => sum + (m.income ?? 0), 0);
+    if (income) parts.push(`収入+${income}`);
+    return parts.join('・');
 }
 
 // ===== ヒント・履歴 =====
@@ -501,6 +547,7 @@ function pickCard(choice) {
     const info = view.buyable[choice];
     if (!info || !info.affordable || info.placements.length === 0) {
         music.play('error');
+        if (info) toast(info.affordable ? '置ける場所がありません' : `ボタンがあと${PATCHES[info.id].cost - view.players[view.viewer].buttons}個足りません`);
         return;
     }
     if (app.place && app.place.choice === choice) {
@@ -578,7 +625,8 @@ function onPlayClick(event) {
     if (action === 'opponent') return openOpponent();
     if (action === 'ring') return openRing();
     if (!myTurn(view)) return;
-    if (action === 'advance') return send({ type: 'advance' });
+    // キーボードからの操作（detail が 0）は、二度押しにならないので待たせない
+    if (action === 'advance') return event.detail > 0 && performance.now() < app.advanceAfter ? undefined : send({ type: 'advance' });
     if (app.place) {
         const id = view.offer[app.place.choice];
         if (action === 'rotate' || action === 'flip') music.play('select');
@@ -595,7 +643,8 @@ function onPlayClick(event) {
         }
     }
     const card = event.target.closest('.card[data-choice]');
-    if (card && !view.pendingLeather) return pickCard(Number(card.dataset.choice));
+    if (card && view.pendingLeather) return toast('先に革のパッチを置きます');
+    if (card) return pickCard(Number(card.dataset.choice));
     const cell = event.target.closest('#quilt [data-x]');
     if (cell) tapQuilt(Number(cell.dataset.x), Number(cell.dataset.y));
 }

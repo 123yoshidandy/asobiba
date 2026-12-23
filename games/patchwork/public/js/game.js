@@ -148,6 +148,7 @@ export default class Game {
         this.logs = [];
         this.lastError = null;
         this.lastMove = null;
+        this.recent = [];        // 同じ人が続けて打った手（lastMove の列。画面で相手の手をまとめて見せる）
         this.result = null;
     }
 
@@ -260,6 +261,7 @@ export default class Game {
         const incomes = passed(INCOME_SPACES, start, target).length;
         if (incomes > 0 && player.income > 0) {
             player.buttons += incomes * player.income;
+            if (this.lastMove) this.lastMove.income = incomes * player.income;
             this.logs.push(`${player.name}：収入でボタンを${incomes * player.income}もらった`);
         }
         const leathers = passed(this.leatherLeft, start, target);
@@ -284,6 +286,10 @@ export default class Game {
 
     afterTurn() {
         this.turn++;
+        if (this.lastMove) {
+            if (this.recent.at(-1)?.seat !== this.lastMove.seat) this.recent = [];
+            this.recent.push(this.lastMove);
+        }
         if (!this.pendingLeather && this.players.every(p => p.position === END)) this.finish();
     }
 

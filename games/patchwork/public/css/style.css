@@ -309,6 +309,13 @@ button { font: inherit; color: inherit; touch-action: manipulation; }
 #controls .btn { padding: 6px 22px; min-height: 44px; }
 .note { font-size: 13px; font-weight: 800; color: var(--gold); }
 
+.toast {
+    position: fixed; left: 50%; bottom: 72px; z-index: 80; width: max-content; max-width: calc(100% - 32px); padding: 8px 14px; border-radius: 10px;
+    background: rgba(12, 26, 24, .94); color: #fff; font-size: 14px; font-weight: 700; line-height: 1.5;
+    transform: translateX(-50%); opacity: 0; pointer-events: none; transition: opacity .2s;
+}
+.toast.show { opacity: 1; }
+
 /* ===== ダイアログ ===== */
 
 dialog.sheet {
