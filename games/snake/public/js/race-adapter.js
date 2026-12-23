@@ -83,7 +83,7 @@ export function decodeLog(text) {
 // look：先の空きを見る。tail：自分のしっぽへ戻れる道だけを選ぶ（閉じこめられにくい）
 const BOT = {
     easy: { random: 0.22, look: false, tail: false },
-    normal: { random: 0.06, look: true, tail: false },
+    normal: { random: 0.21, look: true, tail: false },
     strong: { random: 0, look: true, tail: true }
 };
 
