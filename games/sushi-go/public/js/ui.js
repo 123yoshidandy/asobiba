@@ -371,10 +371,13 @@ export default class UI {
 
     renderOpponents(view) {
         const others = view.players.filter(p => p.id !== view.you);
+        // 自分の手札が次に渡る相手（次の席）
+        const next = view.phase === 'end' || view.you === null ? null : (view.you + 1) % view.players.length;
         $('#opponents').innerHTML = others.map(p => `
             <div class="opponent ${p.picked ? 'picked' : ''}">
                 <div class="op-head">
                     <span class="op-name">${escapeHtml(p.name)}</span>
+                    ${p.id === next ? '<span class="op-next">次に渡す</span>' : ''}
                     <span class="op-check" aria-label="${p.picked ? '選んだ' : '選んでいる'}">${p.picked ? icon('check') : '…'}</span>
                 </div>
                 <div class="op-stats">${this.stats(p, view)}</div>
@@ -471,9 +474,22 @@ export default class UI {
             ${ranked.map(p => `<tr class="${p.id === v.you ? 'you' : ''} ${v.winners.includes(p.id) ? 'win' : ''}"><th>${escapeHtml(p.name)}</th>
                 ${p.rounds.map(s => `<td>${s}</td>`).join('')}<td>${v.puddingResult[p.id] > 0 ? '+' : ''}${v.puddingResult[p.id]}<small>（${p.puddings}）</small></td>
                 <td class="total">${p.score}</td></tr>`).join('')}
-        </tbody></table>`;
+        </tbody></table>${this.tieNote(v)}${this.lastRoundHtml(v)}`;
         document.querySelectorAll('dialog[open]').forEach(d => d.close());
         $('#result').showModal();
+    }
+
+    // 合計点が並んで、プリンの数で勝ちが決まったときの理由
+    tieNote(v) {
+        const best = Math.max(...v.players.map(p => p.score));
+        if (v.players.filter(p => p.score === best).length <= v.winners.length) return '';
+        return `<p class="tie-note">同点のため、プリンの多い${v.winners.map(id => escapeHtml(v.players[id].name)).join('と')}の勝ち</p>`;
+    }
+
+    // 直前のラウンドの得点の内訳（終局の窓と記録の窓に出す）
+    lastRoundHtml(view) {
+        const r = view.roundResult;
+        return r ? `<h3>ラウンド${r.round}の得点</h3>${this.roundTable(view, r)}` : '';
     }
 
     showLog() {
@@ -485,6 +501,7 @@ export default class UI {
     }
 
     renderLog() {
+        $('#log-round').innerHTML = this.lastRoundHtml(this.view);
         $('#log-list').innerHTML = this.view.logs.slice(-150).map(text => `<li>${escapeHtml(text)}</li>`).join('');
     }
 
