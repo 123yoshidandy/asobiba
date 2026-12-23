@@ -12,7 +12,7 @@ import { renderHelpPictures } from './help-pictures.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl } from './online-config.js';
-import { MIN_PLAYERS, MAX_PLAYERS } from './game.js';
+import { MIN_PLAYERS, MAX_PLAYERS, expeditionPayment, takeShortage } from './game.js';
 import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-stats.js';
 import * as Motion from './motion/motion.js';
 import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
@@ -27,6 +27,8 @@ const SETTINGS_KEY = 'port-royal.settings';
 const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3', 'CPU4'];
 const RESULT_DELAY_MS = 1000;
 const FLOAT_MS = 1100;
+const GUARD_MS = 450; // 段階が切り替わった直後の、指やマウスの二度押しを受け付けない
+const BUST_MS = 1800; // 失敗の原因の船を港に残す時間
 
 const $ = (selector) => document.querySelector(selector);
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
@@ -131,6 +133,10 @@ export default class UI {
         this.hint = null; // 前の対局のヒントの印を残さない
         this.view = null;
         this.shownResult = null;
+        this.stepKey = null;
+        this.guardUntil = 0;
+        this.clearBust();
+        this.detailId = null;
         $('#screen-title').hidden = true;
         $('#screen-game').hidden = false;
         this.lastSeq = this.controller.getView().events.at(-1)?.seq ?? 0;
@@ -147,6 +153,7 @@ export default class UI {
     stopGame() {
         this.controller?.stop();
         this.controller = null;
+        this.clearBust();
         this.resultTimer?.();
         this.resultTimer = null;
         document.querySelectorAll('dialog[open]').forEach(d => d.close());
@@ -196,6 +203,8 @@ export default class UI {
             if (event.target.closest('#hint')) return this.showHint();
             const button = event.target.closest('button[data-command]');
             if (!button || button.disabled) return;
+            // キーボードからの操作（detail が 0）は、二度押しにならないので待たせない
+            if (event.detail > 0 && performance.now() < this.guardUntil) return;
             if (button.dataset.command === 'result') return this.showResult();
             if (button.dataset.command === 'again') return $('#again').click(); // 結果の窓の「もう一度」と同じ
             this.send({ type: button.dataset.command });
@@ -218,6 +227,7 @@ export default class UI {
         $('#card-detail-buttons').addEventListener('click', (event) => {
             const button = event.target.closest('button[data-action]');
             if (!button || button.disabled) return;
+            if (event.detail > 0 && performance.now() < this.guardUntil) return;
             $('#card-detail').close();
             const card = Number(button.dataset.card);
             if (button.dataset.action === 'take') this.send({ type: 'take', card });
@@ -289,6 +299,10 @@ export default class UI {
         if (!this.controller) return;
         const previous = this.view;
         this.view = this.controller.getView();
+        const stepKey = `${this.view.phase}:${this.view.actors.join(',')}`;
+        if (previous && stepKey !== this.stepKey) this.guardUntil = performance.now() + GUARD_MS;
+        this.stepKey = stepKey;
+        this.noteBust(previous);
         this.renderOpponents();
         this.renderTable();
         this.renderHarbor();
@@ -296,7 +310,7 @@ export default class UI {
         this.renderActions();
         this.playEvents(previous);
         this.playUpdateSound(previous);
-        if ($('#card-detail').open) $('#card-detail').close();
+        this.refreshCard();
         if ($('#player-detail').open) this.openPlayer(Number($('#player-detail').dataset.seat));
         this.maybeResult();
     }
@@ -340,8 +354,39 @@ export default class UI {
         const pending = v.pendingShip !== null ? `<div class="hcard pending ${fresh.has(v.pendingShip) && !reduceMotion() ? 'drop' : ''}">${cardHtml(v.pendingShip)}</div>` : '';
         const dots = SHIP_COLORS.map(c => `<span class="cdot s-${c} ${colors.has(c) ? 'on' : ''}" title="${SHIP_NAMES[c]}"></span>`).join('');
         const risk = v.risk === null ? '' : `<span class="risk">失敗 ${Math.round(v.risk * 100)}%</span>`;
-        $('#harbor').innerHTML = `<div class="harbor-head"><span class="colors">${dots}</span><span class="takes">${v.phase === 'trade' ? `残り${v.takesLeft}枚` : `取れる ${v.baseTakes}枚`}</span>${risk}</div>
-            <div class="harbor-cards">${cards}${pending}${!cards && !pending ? '<p class="note">港は空です</p>' : ''}</div>`;
+        const bust = this.bust ? `<div class="hcard bust">${cardHtml(this.bust.card)}<span>2隻目</span></div>` : '';
+        $('#harbor').innerHTML = `<div class="harbor-head"><span class="colors">${dots}</span><span class="takes">${v.phase === 'trade' ? `残り${v.takesLeft}枚` : `取れる ${v.baseTakes}枚`}</span>${this.lastRoundHtml()}${risk}</div>
+            <div class="harbor-cards">${cards}${pending}${bust}${!cards && !pending && !bust ? '<p class="note">港は空です</p>' : ''}</div>`;
+    }
+
+    // 12点に届いた人が出たあとは、この巡で終わることをいつも出す
+    lastRoundHtml() {
+        const v = this.view;
+        if (!v.endTriggered || v.phase === 'end' || v.start === undefined) return '';
+        const n = v.players.length;
+        const after = ((v.start + n - 1) % n - v.current + n) % n; // 今の手番のあとに残る人数
+        return `<span class="last-round">${after ? `この巡で終わり・あと${after}人` : 'この手番で終わり'}</span>`;
+    }
+
+    // 失敗したら、誰が何を引いたかを知らせて、原因の船を港に少し残す（引いたカードは公開の情報）
+    noteBust(previous) {
+        if (!previous) return;
+        const event = this.view.events.findLast(e => e.seq > this.lastSeq && e.type === 'bust');
+        if (!event) return;
+        this.clearBust();
+        this.bust = { card: event.card };
+        Motion.hold(1200); // 原因の船を見せる間、CPU の手を待たせる
+        this.bustTimer = setTimeout(() => {
+            this.clearBust();
+            if (this.controller) this.renderHarbor();
+        }, BUST_MS);
+        const who = event.seat === this.view.you ? 'あなた' : this.view.players[event.seat].name;
+        this.toast(`${who}：${CARDS[event.card].name}が2隻目で失敗`);
+    }
+
+    clearBust() {
+        clearTimeout(this.bustTimer);
+        this.bust = null;
     }
 
     renderMe() {
@@ -437,12 +482,36 @@ export default class UI {
             document.body.appendChild(el);
             setTimeout(() => el.remove(), FLOAT_MS);
         });
-        if (fresh.some(e => e.type === 'bust')) this.toast('同じ色の船が来て、失敗');
     }
 
     // ---- ダイアログ ----
 
     openCard(id) {
+        this.detailId = id;
+        this.fillCard(id);
+        if (!$('#card-detail').open) $('#card-detail').showModal();
+    }
+
+    // 開いている説明の窓は、そのカードが場にある間は閉じずに描き直す
+    refreshCard() {
+        if (!$('#card-detail').open) return;
+        const v = this.view;
+        const shown = [...v.harbor, ...v.expeditions, v.discardTop, v.pendingShip];
+        if (shown.includes(this.detailId)) this.fillCard(this.detailId);
+        else $('#card-detail').close();
+    }
+
+    // そのカードを取れない理由（取る番の、港のカードだけ）
+    takeReason(id) {
+        const v = this.view;
+        if (v.phase !== 'trade' || !v.actors.includes(v.you) || !v.harbor.includes(id) || v.takable.includes(id)) return null;
+        const c = CARDS[id];
+        const fee = v.current === v.you ? 0 : 1;
+        const short = takeShortage({ kind: c.kind, coins: v.players[v.you].coins, fee, cost: v.prices[id] ?? 0, income: v.income[id] ?? 0 });
+        return short ? `コインがあと${short}${fee ? '（手番の人への1コインを含む）' : ''}` : null;
+    }
+
+    fillCard(id) {
         const v = this.view;
         const c = CARDS[id];
         const lines = [];
@@ -458,17 +527,27 @@ export default class UI {
         } else {
             lines.push(c.bonus === 'swords' ? '12コイン以上の人は半分を捨てる。そのあと剣が最も多い人に1コイン' : '12コイン以上の人は半分を捨てる。そのあと点が最も少ない人に1コイン');
         }
-        $('#card-detail-body').innerHTML = `<h2 tabindex="-1" autofocus>${escapeHtml(c.name)}</h2>
+        // 遠征は、誰が捨てられるかを押す前に出す
+        if (v.claimable.includes(id)) {
+            const payment = expeditionPayment(v.players[v.you], id);
+            if (payment) lines.push(`捨てる：${payment.map(pid => CARDS[pid].name).join('・')}`);
+        }
+        const body = `<h2 tabindex="-1" autofocus>${escapeHtml(c.name)}</h2>
             <div class="detail-row"><div class="big-card">${cardHtml(id)}</div><ul class="detail-text">${lines.map(l => `<li>${escapeHtml(l)}</li>`).join('')}</ul></div>`;
+        // 中身が変わらなければ描き直さない（読んでいる位置とフォーカスを保つ）
+        if (this.bodyHtml !== body || !$('#card-detail').open) $('#card-detail-body').innerHTML = body;
+        this.bodyHtml = body;
         let buttons = '';
         if (v.takable.includes(id)) {
             const fee = v.current === v.you ? '' : '（手番の人に1コイン）';
             buttons += `<button class="btn primary" data-action="take" data-card="${id}">${c.kind === 'ship' ? `取って${v.income[id]}コイン${fee}` : `${v.prices[id]}コインで雇う${fee}`}</button>`;
         }
         if (v.claimable.includes(id)) buttons += `<button class="btn primary" data-action="claim" data-card="${id}">遠征を果たす</button>`;
+        const reason = this.takeReason(id);
+        if (reason) buttons += `<button class="btn secondary" disabled>${reason}</button>`;
         buttons += '<button class="btn secondary" data-close>閉じる</button>';
-        $('#card-detail-buttons').innerHTML = buttons;
-        $('#card-detail').showModal();
+        if (this.buttonsHtml !== buttons || !$('#card-detail').open) $('#card-detail-buttons').innerHTML = buttons;
+        this.buttonsHtml = buttons;
     }
 
     openPlayer(seat) {
