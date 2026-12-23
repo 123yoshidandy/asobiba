@@ -6,7 +6,7 @@
 import { PLANT, RESOURCES, RESOURCE_NAMES, TYPE_NAMES, STEP3, HOUSES } from './data.js';
 import { MAPS } from './maps.js';
 import { actualMarket, buildOptions, buyPrice, nextPrice, canStore, capacity } from './rules.js';
-import LocalGameController, { loadSavedGame, clearSavedGame } from './game-controller.js';
+import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
 import { normalizeLevel } from './cpu-player.js';
 import MapView from './map-view.js';
 import { symbolsSvg, plantHtml, resIcon, PLAYER_COLORS } from './art.js';
@@ -18,7 +18,7 @@ import { snapshot, animateDiff, flyIn } from './anim.js';
 import { getServerUrl } from './online-config.js';
 import { MIN_PLAYERS, MAX_PLAYERS } from './game.js';
 import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-stats.js';
-import { loadJson, saveJson } from './safe-storage.js';
+import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
 
 const GAME = 'power-grid';
 
@@ -100,7 +100,7 @@ export default class UI {
         this.stopGame();
         $('#screen-game').hidden = true;
         $('#screen-title').hidden = false;
-        $('#resume').hidden = !loadSavedGame();
+        $('#resume').hidden = !peekSavedGame();
         $('#online-button').hidden = !this.online.available;
         this.renderSetup();
     }
@@ -238,6 +238,10 @@ export default class UI {
         $('#resume').addEventListener('click', () => {
             const saved = loadSavedGame();
             if (saved) this.startGame(saved);
+            else {
+                notifyBrokenSave();
+                this.showTitle();
+            }
         });
         $('#again').addEventListener('click', () => {
             if (this.controller?.isOnline) {
