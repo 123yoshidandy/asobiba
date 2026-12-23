@@ -42,11 +42,22 @@ describe('オンライン対戦のゲームの定義', () => {
         expect(snapshot(game)).toBe(before);
     });
 
-    it('ロビーの設定はない。先手（ヤギ）の席は firstSeat で決まる', () => {
-        expect(definition.settings).toBeUndefined();
+    it('先手（ヤギ）の席は firstSeat で決まる', () => {
         expect(create(1).goatSeat).toBe(1);
         expect(create(1).current).toBe(1);
         expect(create().goatSeat).toBe(0);
+    });
+
+    it('強さの設定がない部屋はふつう。ロビーで選んだ強さが、CPU と引き継ぐ CPU に届く', () => {
+        expect(definition.settings.defaults()).toEqual({ level: 'normal' });
+        const cpuGame = (settings) => definition.create({ players: [{ name: 'A' }, { name: 'B', isCPU: true }], settings, random: createRandom(5) });
+        expect(cpuGame({}).players.map(p => p.cpuLevel)).toEqual([null, 'normal']);
+        const strong = cpuGame(definition.settings.validate({ level: 'strong' }, definition.settings.defaults()));
+        expect(strong.players.map(p => p.cpuLevel)).toEqual([null, 'strong']);
+        expect(definition.restore(JSON.parse(JSON.stringify(definition.persist(strong)))).players[1].cpuLevel).toBe('strong');
+        // 抜けた席を引き継ぐ CPU にも、部屋の強さが効く
+        definition.onPlayerGone({ ...ctxFor(strong, null, null), settings: { level: 'easy' } }, { seat: 0, reason: 'left' });
+        expect(strong.players[0]).toMatchObject({ isCPU: true, cpuLevel: 'easy' });
     });
 
     it('CPU の番を最後まで進められる', () => {
