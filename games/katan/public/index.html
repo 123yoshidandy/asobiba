@@ -154,9 +154,11 @@
     <!-- 手札を捨てる（7 が出て、8枚以上持っているとき） -->
     <dialog id="discard-dialog" class="sheet" tabindex="-1">
         <h2>手札を捨てる</h2>
+        <p id="discard-context" class="discard-context"></p>
         <p id="discard-note"></p>
         <div id="discard-picker" class="picker"></div>
         <div class="buttons">
+            <button id="discard-peek">盤面を見る</button>
             <button id="discard-auto" class="hidden">おまかせ</button>
             <button id="discard-confirm" class="primary">捨てる</button>
         </div>
@@ -342,7 +344,7 @@
             <div class="help-page" data-help-page="robber">
                 <section>
                     <h3>🦹 7 と盗賊</h3>
-                    <p>7 が出たら、手札が8枚以上の人は半分（切り捨て）を捨てます。CPU は、7 を出したときは1回だけ振り直します。サイコロを振った人は盗賊を別のタイルに動かし、そのタイルに建物を持つ人から1枚奪います。盗賊のいるタイルからは資源が出ません。</p>
+                    <p>7 が出たら、手札が8枚以上の人は半分（切り捨て）を捨てます。CPU は、7 を出したときは1回だけ振り直します。捨てる前に「盤面を見る」で盤面を確かめられます。サイコロを振った人は盗賊を別のタイルに動かし、そのタイルに建物を持つ人から1枚奪います。盗賊のいるタイルからは資源が出ません。</p>
                     <p>動かす先を押してから、「ここに動かす」か同じタイルをもう一度押すと決まります。</p>
                     <div data-pic="robber"></div>
                 </section>

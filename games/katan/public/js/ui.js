@@ -139,6 +139,8 @@ export default class UI {
         this.bankChoice = { give: null, get: null };
         this.offer = { give: {}, get: {} };
         this.discardChoice = {};
+        this.discardFor = null;    // 捨てるカードを選んでいる人と巡
+        this.discardFolded = false; // 捨てる窓をしまって、盤面を見ている
         this.devChoice = null;  // 収穫・独占で選んでいる資源 { card, picks }
         this.robberHex = null;  // 奪う相手を選んでいる盗賊の行き先
         this.assist = loadSwitch(ASSIST_KEY);
@@ -317,7 +319,19 @@ export default class UI {
             this.openDialog('trade-dialog');
         });
         $('act-end').addEventListener('click', () => this.send({ type: 'endTurn' }));
-        $('act-confirm').addEventListener('click', () => this.confirmDraft());
+        $('act-confirm').addEventListener('click', () => {
+            // 捨てる窓をしまっている間は、同じ場所のボタンで開き直す
+            if (this.discardFolded) {
+                this.discardFolded = false;
+                this.renderGame();
+                return;
+            }
+            this.confirmDraft();
+        });
+        $('discard-peek').addEventListener('click', () => {
+            this.discardFolded = true;
+            $('discard-dialog').close();
+        });
 
         // 交換
         document.querySelectorAll('#trade-dialog [data-tab]').forEach(button => {
@@ -599,6 +613,7 @@ export default class UI {
         // 建てる場所を選んでいる途中で、建てられなくなったらやめる
         if (this.mode && !this.canBuild(view, this.mode)) this.mode = null;
         this.dropStaleDraft(view);
+        this.syncDiscard(view);
         if (previous && view.eventId > previous.eventId) {
             collectNews(this.news, view.events.filter(e => e.id > previous.eventId), view.players.map(p => p.id));
         }
@@ -639,6 +654,15 @@ export default class UI {
                 this.send({ type: 'respondTrade', id: trade.id, accept: false });
             }
         }, 0);
+    }
+
+    // 捨てる人や巡が替わったら、選びかけと「盤面を見る」を戻す
+    syncDiscard(view) {
+        const key = view.discardCount > 0 ? `${view.me.id}:${view.turnNumber}` : null;
+        if (key === this.discardFor) return;
+        this.discardFor = key;
+        this.discardChoice = {};
+        this.discardFolded = false;
     }
 
     // 自分が今、手番の操作（建設・交換など）をできるか
@@ -1068,11 +1092,13 @@ export default class UI {
             $('act-end').classList.toggle('hidden', !(view.rolled && view.isMyTurn));
             $('act-end').textContent = '手番を終える';
         }
-        // 下書きがあるときは、サイコロ・手番終了の場所に、決めるボタンを出す
+        // 下書きがあるときや、捨てる窓をしまっている間は、サイコロ・手番終了の場所に、そのためのボタンを出す
         const confirm = $('act-confirm');
-        confirm.classList.toggle('hidden', !this.draft);
-        confirm.textContent = this.draft?.kind === 'hex' ? 'ここに動かす' : 'ここに建てる';
-        if (this.draft) {
+        const discarding = this.discardFolded && view.discardCount > 0;
+        confirm.classList.toggle('hidden', !this.draft && !discarding);
+        if (discarding) confirm.textContent = `手札を${view.discardCount}枚捨てる`;
+        else confirm.textContent = this.draft?.kind === 'hex' ? 'ここに動かす' : 'ここに建てる';
+        if (this.draft || discarding) {
             $('act-roll').classList.add('hidden');
             $('act-end').classList.add('hidden');
         }
@@ -1131,9 +1157,8 @@ export default class UI {
         if (!view) return;
         // 手札を捨てる：必要なときは自動で開き、済んだら閉じる
         const discard = $('discard-dialog');
-        if (view.discardCount > 0) {
+        if (view.discardCount > 0 && !this.discardFolded) {
             if (!discard.open) {
-                this.discardChoice = {};
                 this.closeDialogs();
                 this.showModal(discard);
             }
@@ -1186,6 +1211,7 @@ export default class UI {
     renderDiscardDialog(view) {
         const required = view.discardCount;
         const chosen = countCards({ ...Object.fromEntries(RESOURCES.map(r => [r, 0])), ...this.discardChoice });
+        $('discard-context').replaceChildren(...this.discardContext(view));
         $('discard-note').textContent = chosen < required ? `あと${required - chosen}枚選んでください` : `${required}枚を捨てます`;
         this.renderPicker($('discard-picker'), this.discardChoice, {
             max: (r) => view.me.hand[r], total: required, owned: (r) => view.me.hand[r],
@@ -1193,6 +1219,21 @@ export default class UI {
         });
         $('discard-confirm').disabled = chosen !== required;
         $('discard-auto').classList.toggle('hidden', this.hint(view)?.type !== 'discard');
+    }
+
+    // 捨てる窓の上に出す、7 を出した人と、次に建てたいもの（アシストが ON のとき）
+    discardContext(view) {
+        const rollers = view.realtime
+            ? view.players.filter(p => view.rolls[p.id]?.[0] + view.rolls[p.id]?.[1] === 7)
+            : [view.players[view.currentPlayerId]];
+        const names = rollers.map(p => (p === view.me || p.id === view.me.id ? 'あなた' : p.name));
+        const parts = [element('span', { text: `${names.join('と')}が 7 を出しました` })];
+        const goal = this.assist && view.options?.goal;
+        if (goal) {
+            const name = goal.piece === 'devCard' ? '発展カード' : PIECE_NAMES[goal.piece];
+            parts.push(element('span', { className: 'discard-goal' }, [`目指すもの：${name}`, cardsLine(COSTS[goal.piece])]));
+        }
+        return parts;
     }
 
     renderTradeDialog(view) {
