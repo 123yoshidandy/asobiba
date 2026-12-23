@@ -27,6 +27,7 @@ export const cellsOf = ([top, left, bottom, right], width) => {
     for (let r = top; r <= bottom; r++) for (let c = left; c <= right; c++) cells.push(r * width + c);
     return cells;
 };
+export const overlaps = (x, y) => x[0] <= y[2] && y[0] <= x[2] && x[1] <= y[3] && y[1] <= x[3];
 export const sameRect = (x, y) => x.length === 4 && y.length === 4 && x.every((v, i) => v === y[i]);
 
 // ---------- 候補 ----------

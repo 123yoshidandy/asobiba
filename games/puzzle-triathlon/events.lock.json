@@ -7,9 +7,9 @@
   },
   "shikaku": {
     "examples.js": "8d2bea54712ba14010bad667631f22146afc9f0f3d0e036a7cbb5e9f23053138",
-    "index.js": "b68755a5fa0059874d5cfc394936dbdc840701fc4bc77538f6ae02c2d8661bbf",
-    "logic.js": "6196c0f5bc93a513301c4c7367adbe838245da3fcb6ce1db0ec996f87d635c47",
-    "render.js": "daf99b4b36e59d9179af76bc4fedaf0f630e241925fe23a090e827c89100618f"
+    "index.js": "808df27fb97ad87ec2183de5d736a63bad7a8ad36396e3c0a926b44d9469525f",
+    "logic.js": "7e29885bb38e0ca60f7098c35b2377f690a7c0f964703828b17c5cc2b91d088f",
+    "render.js": "bd71a4ba129290ba2a24131da8336d9df9aab26399bee0c9ce1509aaaf80c6fe"
   },
   "numberlink": {
     "examples.js": "0448e61afd3f276ff79cc9e6f52c74b38a35317533e21175314da482fa30ddf6",

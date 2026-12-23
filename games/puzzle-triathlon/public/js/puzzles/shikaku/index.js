@@ -6,7 +6,7 @@
  * ヒントの cells は、置く（消す）長方形のマスの番号と、理由になるマス { why: 番号 }
  */
 
-import { generate, countSolutions, candidatesOf, openCandidates, deduceRect, areaOf, cellsOf, containsCell, sameRect, SIZES } from './logic.js';
+import { generate, countSolutions, candidatesOf, openCandidates, deduceRect, areaOf, cellsOf, containsCell, sameRect, overlaps, SIZES } from './logic.js';
 import { render } from './render.js';
 import examples from './examples.js';
 import { randomInt } from '../../random.js';
@@ -25,7 +25,6 @@ const validRect = (puzzle, rect) => Array.isArray(rect) && rect.length === 4 && 
     && rect[0] >= 0 && rect[1] >= 0 && rect[0] <= rect[2] && rect[1] <= rect[3] && rect[2] < puzzle.height && rect[3] < puzzle.width;
 const validState = (puzzle, state) => Array.isArray(state?.rects) && state.rects.every(rect => validRect(puzzle, rect));
 
-const overlaps = (x, y) => x[0] <= y[2] && y[0] <= x[2] && x[1] <= y[3] && y[1] <= x[3];
 const byCorner = (x, y) => x[0] - y[0] || x[1] - y[1];
 
 // 置き方が決まった理由の文。n はその長方形の数字
@@ -51,7 +50,7 @@ const shikaku = {
         '盤面を、マスの線にそって長方形（正方形も）に切り分けましょう。',
         'どの長方形にも数字がちょうど1つ入り、その数字が長方形のマスの数になるようにします。すべてのマスを分けると完成です。'
     ],
-    controls: 'マスからマスへ指をすべらせると、その間を長方形で囲みます。長方形を押すと消えます。',
+    controls: 'マスからマスへ指をすべらせると、その間を長方形で囲みます（始めのマスに戻すと取りやめ）。長方形を押すと消えます。1 の数字のマスは、押すだけで置けます。',
     controlsShort: 'なぞって長方形で囲む。押すと消える',
     difficulties: { easy: `${SIZES.easy}×${SIZES.easy}`, normal: `${SIZES.normal}×${SIZES.normal}`, hard: `${SIZES.hard}×${SIZES.hard}` },
     // CPU が1手（ヒント1つ分：長方形1つ）にかける秒数の目安（ふつうの強さ）
