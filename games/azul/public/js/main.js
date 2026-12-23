@@ -36,6 +36,7 @@ const app = {
     selection: null, // { source, color }
     preview: null, // 置いた形を薄く見せている段（0〜4 か 'floor'）。もう一度押すか「置く」で決まる
     settings: loadSettings(),
+    marks: {}, // 席ごとの、直前の手で置いた場所（次にその人が打つまで印を付ける）
     freshRound: null, // 壁に置いたばかりのタイルを光らせるラウンド
     toastTimer: null,
     cancelResult: null // 結果を出す待ちの取り消し（再戦などで古い対戦の結果が出ないようにする）
@@ -86,6 +87,7 @@ function beginGame(controller) {
     app.hint = null;
     app.view = null;
     app.freshRound = null;
+    app.marks = {};
     hideToast();
     $('#result-dialog').open && $('#result-dialog').close();
     app.controller = controller;
@@ -164,6 +166,7 @@ function update() {
     } else if (moved) {
         app.freshRound = null;
     }
+    if (previous) markMove(previous, view, moved);
     app.view = view;
     render(view);
     if (moved) playMove(view.lastMove, before, view.viewer);
@@ -179,6 +182,36 @@ function update() {
             showResult();
         }, 1400);
     }
+}
+
+// 直前の手で置いた場所を、その前のビューとの差で覚える。段は右から何枚目か、床は左から何枚目かの範囲
+function markMove(previous, view, moved) {
+    if (!moved) {
+        // まとめて何手も進んだときは、どこに置いたか分からないので消す
+        if (view.commandCount !== previous.commandCount) app.marks = {};
+        return;
+    }
+    const { seat, line } = view.lastMove;
+    const before = previous.players[seat];
+    const after = view.players[seat];
+    app.marks[seat] = view.round !== previous.round ? null : {
+        round: view.round,
+        line,
+        lineFrom: line === 'floor' ? 0 : before.lines[line].count,
+        lineTo: line === 'floor' ? 0 : after.lines[line].count,
+        floorFrom: before.floor.length,
+        floorTo: after.floor.length
+    };
+}
+
+// 相手の盤面に付ける印（自分の盤面には付けない）
+function markOf(view, seat) {
+    const mark = seat === view.viewer ? null : app.marks[seat];
+    const valid = mark && mark.round === view.round;
+    return {
+        line: (row, k) => Boolean(valid && mark.line === row && k >= mark.lineFrom && k < mark.lineTo),
+        floor: i => Boolean(valid && i >= mark.floorFrom && i < mark.floorTo)
+    };
 }
 
 // ローカル対戦（人1人と CPU）の結果を、ログインしている人の記録に送る。オンライン対戦はサーバーが記録する
@@ -224,13 +257,14 @@ function renderOpponents(view) {
     const others = view.players.filter(player => player.seat !== view.viewer);
     $('#opponents').innerHTML = others.map(player => {
         const turn = view.phase === 'offer' && view.current === player.seat;
+        const mark = markOf(view, player.seat);
         const lines = player.lines.map((line, row) => {
             const cells = [];
             for (let i = 0; i < row + 1; i++) {
                 const filled = i >= row + 1 - line.count;
-                cells.push(`<i class="m${filled ? ` c${line.color}` : ''}"></i>`);
+                cells.push(`<i class="m${filled ? ` filled c${line.color}` : ''}${mark.line(row, row - i) ? ' last' : ''}"></i>`);
             }
-            return `<div class="mini-line">${cells.join('')}</div>`;
+            return `<div class="mini-line" data-line="${row}">${cells.join('')}</div>`;
         }).join('');
         const wall = player.wall.map((row, r) => row.map((filled, c) => {
             const fresh = filled && isFresh(view, player.seat, r, c);
@@ -238,7 +272,8 @@ function renderOpponents(view) {
         }).join('')).join('');
         const floor = FLOOR_PENALTIES.map((_, i) => {
             const item = player.floor[i];
-            return `<i class="m${item === undefined ? '' : item === FIRST ? ' first' : ` c${item}`}"></i>`;
+            const color = item === undefined ? '' : item === FIRST ? ' filled first' : ` filled c${item}`;
+            return `<i class="m${color}${mark.floor(i) ? ' last' : ''}"></i>`;
         }).join('');
         return `
             <button type="button" class="opp${turn ? ' turn' : ''}" data-seat="${player.seat}" aria-label="${escapeHtml(player.name)}の盤面">
@@ -277,6 +312,7 @@ function boardHtml(view, player, { interactive = false, myTurn = false } = {}) {
     const sel = interactive && myTurn ? app.selection : null;
     const at = sel ? app.preview : null;
     const plan = at === null ? null : previewTake(view, player.seat, sel, at);
+    const mark = markOf(view, player.seat);
     const lines = player.lines.map((line, row) => {
         const slots = [];
         for (let i = 0; i < 5; i++) {
@@ -287,7 +323,7 @@ function boardHtml(view, player, { interactive = false, myTurn = false } = {}) {
             const filled = i >= 5 - line.count;
             const planned = at === row && !filled && i >= 5 - line.count - plan.placed;
             if (planned) slots.push(`<span class="slot planned">${tileSvg(sel.color)}</span>`);
-            else slots.push(filled ? `<span class="slot filled">${tileSvg(line.color)}</span>` : '<span class="slot"></span>');
+            else slots.push(filled ? `<span class="slot filled${mark.line(row, 4 - i) ? ' last' : ''}">${tileSvg(line.color)}</span>` : '<span class="slot"></span>');
         }
         const ok = sel && canPlaceInLine(player, row, sel.color);
         const best = sel && app.hint && app.hint.line === row ? ' recommended' : '';
@@ -301,7 +337,7 @@ function boardHtml(view, player, { interactive = false, myTurn = false } = {}) {
     const floor = FLOOR_PENALTIES.map((penalty, i) => {
         const item = player.floor[i];
         const planned = plan?.floorItems[i - player.floor.length];
-        const state = item !== undefined ? ' filled' : planned !== undefined ? ' planned' : '';
+        const state = item !== undefined ? ` filled${mark.floor(i) ? ' last' : ''}` : planned !== undefined ? ' planned' : '';
         const tile = item ?? planned;
         const inner = tile === undefined ? '' : tileSvg(tile);
         return `<span class="fcell"><span class="slot${state}">${inner}</span><span class="pen">${penalty}</span></span>`;
