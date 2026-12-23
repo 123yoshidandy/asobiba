@@ -147,6 +147,7 @@ export default class UI {
         const view = this.controller.getView();
         this.lastSeq = view.events.at(-1)?.seq ?? 0;
         this.seenSeasons = view.players[view.you].seasons.length;
+        this.roundPending = false;
         this.render();
         if (!controller.isOnline) controller.scheduleCpu();
     }
@@ -348,6 +349,7 @@ export default class UI {
         if (view.monsterTarget !== null) command = { type: 'monster', cells: placement.cells };
         else if (view.fallback) command = { type: 'place', fallback: true, terrain: this.terrain, cells: placement.cells };
         else command = { type: 'place', variant: this.variant, cells: placement.cells };
+        if (this.roundPending) return;
         this.anchor = null;
         this.controller?.send(command);
     }
@@ -455,7 +457,9 @@ export default class UI {
             this.seenSeasons = me.seasons.length;
             this.resultTimer?.();
             const controller = this.controller;
+            this.roundPending = true; // ラウンドが終わって、結果の窓が出るまで（次の回の操作を受け付けない）
             this.resultTimer = Motion.afterIdle(() => {
+                this.roundPending = false;
                 if (this.controller === controller) this.showScores({ final: view.phase === 'end', season: me.seasons.length - 1 });
             }, RESULT_DELAY_MS);
         }

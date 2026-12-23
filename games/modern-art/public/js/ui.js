@@ -124,6 +124,7 @@ export default class UI {
         this.amountKey = null;
         this.shownRounds = this.controller.getView().history.length;
         this.resultShown = false;
+        this.roundPending = false;
         this.animSeq = this.controller.getView().events.at(-1)?.seq ?? 0;
         $('#screen-title').hidden = true;
         $('#screen-game').hidden = false;
@@ -149,11 +150,12 @@ export default class UI {
         this.controller = null;
         this.cancelDialog?.();
         this.cancelDialog = null;
+        this.roundPending = false;
         document.querySelectorAll('dialog[open]').forEach(d => d.close());
     }
 
     send(command) {
-        if (!this.controller) return false;
+        if (!this.controller || this.roundPending) return false;
         this.sending = command;
         let ok;
         try {
@@ -392,6 +394,7 @@ export default class UI {
         if (view.history.length > this.shownRounds) {
             this.shownRounds = view.history.length;
             this.controller.setHold?.(true); // 結果を出すまでの間も、CPU は待たせる
+            this.roundPending = true; // ラウンドが終わって、結果の窓が出るまで（次の回の操作を受け付けない）
             this.showAfterMotion(() => this.showRound(view, view.history.at(-1)));
             return;
         }
@@ -540,6 +543,7 @@ export default class UI {
     // ---- ダイアログ ----
 
     showRound(view, h) {
+        this.roundPending = false;
         const name = (s) => (s === view.you ? escapeHtml(currentUser() || 'あなた') : escapeHtml(view.players[s].name));
         $('#round-title').textContent = `第${h.round}回の結果`;
         const ranks = ARTISTS.map((artist, a) => {

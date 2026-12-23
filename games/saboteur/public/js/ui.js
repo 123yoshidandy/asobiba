@@ -143,6 +143,7 @@ export default class UI {
         const view = this.controller.getView();
         this.lastSeq = view.events.at(-1)?.seq ?? 0; // 始めた時点までの出来事は動かさない
         this.roundShown = view.round;
+        this.roundPending = false;
         $('#screen-title').hidden = true;
         $('#screen-game').hidden = false;
         this.render();
@@ -159,6 +160,7 @@ export default class UI {
         this.resultTimer = null;
         this.controller?.stop();
         this.controller = null;
+        this.roundPending = false;
         ['#round-result', '#result', '#log-dialog'].forEach(id => { if ($(id).open) $(id).close(); });
     }
 
@@ -290,6 +292,7 @@ export default class UI {
     }
 
     send(command) {
+        if (this.roundPending) return;
         this.resetSelection();
         this.hintCommand = null;
         const round = this.view.round;
@@ -507,6 +510,7 @@ export default class UI {
         this.lastSeq = view.events.at(-1)?.seq ?? this.lastSeq;
         const roundEnd = fresh.find(e => e.type === 'roundEnd');
         if (roundEnd) {
+            this.roundPending = true; // ラウンドが終わって、結果の窓が出るまで（次の回の操作を受け付けない）
             this.controller.pause();
             this.resultTimer?.();
             this.resultTimer = Motion.afterIdle(() => {
@@ -653,6 +657,7 @@ export default class UI {
     }
 
     showRoundResult(event, gameOver) {
+        this.roundPending = false;
         const view = this.view;
         const title = event.winner === 'diggers' ? '金鉱掘りの勝ち' : 'お邪魔者の勝ち';
         const where = `金は${event.goldGoal + 1}番目のゴールでした`;
