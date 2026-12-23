@@ -154,6 +154,11 @@ export default class UI {
     // ローカル対戦とオンライン対戦で同じ：前の対戦の表示を消して、コントローラーのビューを描く
     begin(controller) {
         if (this.controller !== controller) this.stopGame();
+        else {
+            // オンラインの再戦は同じコントローラーで始まるので、前の結果の予約と窓をここで片づける
+            this.resultTimer();
+            document.querySelectorAll('dialog[open]').forEach(d => d.close());
+        }
         this.controller = controller;
         this.view = null;
         this.clearSelection();
