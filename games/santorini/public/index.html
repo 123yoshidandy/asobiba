@@ -80,7 +80,11 @@
                 </button>
                 <a class="icon-btn feedback-link" href="../feedback/?game=santorini" target="_blank" rel="noopener" aria-label="要望・不具合" title="要望・不具合"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-7 12h-2v-2h2v2zm0-4h-2V6h2v4z"/></svg></a>
             </div>
-            <div id="rivals" class="rivals"></div>
+            <div class="rv-row">
+                <button type="button" class="rv-btn" data-review="-1" aria-label="前の手を見る" hidden>‹</button>
+                <div id="rivals" class="rivals"></div>
+                <button type="button" class="rv-btn" data-review="1" aria-label="次の手を見る" hidden>›</button>
+            </div>
             <div id="board-wrap" class="board-wrap">
                 <svg id="board" class="board"></svg>
             </div>
@@ -141,6 +145,7 @@
             <div id="help-gods" class="help-gods"></div>
             <h3>画面</h3>
             <p>職人を押して選ぶと、動ける先に<strong>点</strong>が出ます。動いたあとは、建てられる先に<strong>四角</strong>が出ます。神の力で「動く」と「建てる」のどちらもできるときは、下のボタンで切り替えます。名前を押すと、その人の神の力が見られます。上の帯の矢印で1つ前の操作に戻せます（待った。CPU 戦では、あなたの操作とそのあとの CPU の番を戻します）。自分の欄の「残り」は、1段・2段・3段・ドームのブロックの残りです。</p>
+            <p>終局のあとは、盤の上の欄の両側の ‹ ›で、手順を1操作（動く・建てる）ずつ見返せます（オンラインで途中からつないだときは、つないだ所から）。</p>
         </div>
         <div class="buttons"><button class="btn secondary close">閉じる</button></div>
     </dialog>

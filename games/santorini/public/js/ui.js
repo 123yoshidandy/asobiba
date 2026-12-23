@@ -6,7 +6,9 @@
  */
 
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame, CPU_STEP_DELAY_MS } from './game-controller.js';
-import { GODS, GOD_NAMES, GOD_POWERS } from './game.js';
+import { createGameView } from './game-view.js';
+import { createReview, replayViews, paintReviewButtons, reviewStepOf, reviewLabel } from './review-kit.js';
+import Game, { GODS, GOD_NAMES, GOD_POWERS } from './game.js';
 import { normalizeLevel } from './cpu-player.js';
 import { N, xOf, yOf } from './rules.js';
 import * as art from './art.js';
@@ -47,6 +49,7 @@ class UI {
         this.settings = loadSettings();
         this.controller = null;
         this.view = null;
+        this.review = createReview({ fields: ['height', 'dome', 'supply', 'players', 'turn', 'athena', 'steps', 'phase', 'events', 'current', 'ply'] });
         this.mode = null;        // 'move' か 'build'
         this.selected = null;    // 選んだ職人のマス
         this.domeMode = false;   // アトラスのドーム
@@ -103,6 +106,10 @@ class UI {
     }
 
     bind() {
+        $('screen-game').addEventListener('click', (event) => {
+            const delta = reviewStepOf(event);
+            if (delta) this.stepReview(delta);
+        });
         const seg = (id, key, parse) => $(id).addEventListener('click', e => {
             const b = e.target.closest('button');
             if (!b) return;
@@ -185,6 +192,7 @@ class UI {
     // ---- 画面の切り替え ----
 
     showTitle() {
+        this.review.reset();
         this.controller?.stop();
         this.controller = null;
         this.renderSettings();
@@ -247,6 +255,7 @@ class UI {
 
     // ローカル対戦とオンライン対戦で同じ：前の対戦の表示を消して、コントローラーのビューを描く
     beginGame(controller) {
+        this.review.reset();
         if (this.controller !== controller) this.controller?.stop();
         this.resultTimer?.();
         this.resultTimer = null;
@@ -313,6 +322,9 @@ class UI {
     render({ still = false } = {}) {
         const view = this.controller.getView();
         this.view = view;
+        // 見返しの間は、描く間だけ過去の局面にする（手番・勝敗などの判定は、今のビューのまま）
+        this.review.record(view);
+        this.view = this.review.apply(view);
         $('undo').disabled = !view.canUndo;
         $('undo').hidden = Boolean(this.controller?.isOnline); // 待ったはローカル対戦だけ
         this.updateChoice();
@@ -320,6 +332,10 @@ class UI {
         this.renderPanels();
         this.renderBoard(still);
         this.renderActions();
+        this.view = view;
+        const review = this.review.status(view, !this.controller.isOnline);
+        paintReviewButtons($('screen-game'), review);
+        if (review?.reviewing) $('turn-info').textContent = reviewLabel(review);
         if (view.over && !this.resultShown) {
             this.resultShown = true;
             this.resultTimer?.();
@@ -328,6 +344,19 @@ class UI {
                 this.showResult();
             }, 800);
         }
+    }
+
+    // delta 手進む（負なら戻る）。盤などの表示だけを変え、音や演出は出し直さない
+    stepReview(delta) {
+        const controller = this.controller;
+        if (!controller || !this.view?.over) return;
+        this.review.step(delta, controller.isOnline ? null : () => replayViews(Game, controller.game.persist(), game => createGameView(game, null)));
+        // 見返し始めたら、結果の窓はあとから出さない
+        this.resultTimer?.();
+        this.resultTimer = null;
+        this.resultShown = true;
+        this.hintCommand = null;
+        this.render({ still: true });
     }
 
     // 選べる操作を、動く・建てる・置く・終えるに分ける
