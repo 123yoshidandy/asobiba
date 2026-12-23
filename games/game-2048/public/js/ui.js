@@ -310,11 +310,15 @@ export default class UI {
             return;
         }
         if (!session.debug) {
-            const updated = recordProgress(this.stats, game.level, { score: game.score, tile: Math.max(...game.board), assisted: game.hints > 0 || game.undos > 0 });
+            const assisted = game.hints > 0 || game.undos > 0;
+            const updated = recordProgress(this.stats, game.level, { score: game.score, tile: Math.max(...game.board), assisted });
             save('stats', this.stats);
             if (updated.score && !session.bestShown && this.stats[game.level].played > 0) {
                 session.bestShown = true;
                 this.toast('ベストの得点を更新しました');
+            } else if (assisted && !session.bestShown && this.stats[game.level].bestScore > 0 && game.score > this.stats[game.level].bestScore) {
+                session.bestShown = true;
+                this.toast('ヒント・1手戻すを使ったので、ベストは変わりません', 3200);
             }
         }
         this.persist();
@@ -414,8 +418,9 @@ export default class UI {
         els.resultList.innerHTML = rows.map(([name, value]) => `<dt>${name}</dt><dd>${value}</dd>`).join('');
         const assisted = game.hints > 0 || game.undos > 0;
         const isBest = !assisted && game.score > 0 && game.score >= this.stats[game.level].bestScore;
-        els.resultBest.hidden = !isBest;
-        els.resultBest.textContent = isBest ? 'ベストの得点です' : '';
+        els.resultBest.hidden = !isBest && !assisted;
+        els.resultBest.textContent = assisted ? 'ヒント・1手戻すを使ったので、ベストには数えていません' : isBest ? 'ベストの得点です' : '';
+        els.resultBest.classList.toggle('note', assisted);
         els.resultContinue.hidden = !won;
         els.again.className = won ? 'btn secondary' : 'btn primary';
         els.resultUndo.hidden = won || !game.prev;
