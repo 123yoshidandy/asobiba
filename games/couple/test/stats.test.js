@@ -4,11 +4,11 @@ import { emptyStats, normalizeStats, recordGame, formatTime } from '../public/js
 describe('記録', () => {
     it('手数とタイムの記録は、ヒントなしで上がったときだけ更新する', () => {
         const stats = emptyStats();
-        expect(recordGame(stats, { won: true, moves: 70, ms: 90000, hints: 0 })).toEqual({ bestMoves: true, bestMs: true });
-        expect(recordGame(stats, { won: true, moves: 60, ms: 95000, hints: 0 })).toEqual({ bestMoves: true, bestMs: false });
-        expect(recordGame(stats, { won: true, moves: 50, ms: 60000, hints: 2 })).toEqual({ bestMoves: false, bestMs: false });
-        expect(recordGame(stats, { won: false })).toEqual({ bestMoves: false, bestMs: false });
-        expect(stats.free).toEqual({ played: 4, won: 3, bestMoves: 60, bestMs: 90000 });
+        expect(recordGame(stats, { won: true, moves: 70, ms: 90000, hints: 0 })).toEqual({ bestMoves: true, bestMs: true, noPlace: false });
+        expect(recordGame(stats, { won: true, moves: 60, ms: 95000, hints: 0 })).toEqual({ bestMoves: true, bestMs: false, noPlace: false });
+        expect(recordGame(stats, { won: true, moves: 50, ms: 60000, hints: 2 })).toEqual({ bestMoves: false, bestMs: false, noPlace: false });
+        expect(recordGame(stats, { won: false })).toEqual({ bestMoves: false, bestMs: false, noPlace: false });
+        expect(stats.free).toEqual({ played: 4, won: 3, bestMoves: 60, bestMs: 90000, noPlace: 0 });
     });
 
     it('難しさごとに分けて数える。難しさのないものは free の行', () => {
@@ -18,6 +18,14 @@ describe('記録', () => {
         expect(stats.hard).toMatchObject({ played: 1, won: 1 });
         expect(stats.free).toMatchObject({ played: 1, won: 0 });
         expect(stats.normal.played).toBe(0);
+    });
+
+    it('置かずに上がった回数は、ヒントなしのときだけ数える', () => {
+        const stats = emptyStats();
+        expect(recordGame(stats, { won: true, moves: 26, ms: 1000, placed: 0, difficulty: 'easy' }).noPlace).toBe(true);
+        recordGame(stats, { won: true, moves: 26, ms: 1000, placed: 0, hints: 1, difficulty: 'easy' });
+        recordGame(stats, { won: true, moves: 27, ms: 1000, placed: 1, difficulty: 'easy' });
+        expect(stats.easy.noPlace).toBe(1);
     });
 
     it('壊れた保存でも、決まった形にそろえる', () => {
