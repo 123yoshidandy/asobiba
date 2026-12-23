@@ -7,7 +7,7 @@
  * 自分は下、相手は上に置く。取った札は、種類ごとに重ねた帯で見せ、押すと役の進み具合を開く
  */
 
-import { PLAYERS, SPECIAL_NAMES, ROUND_CHOICES, winsNeeded, matchesOn } from './game.js';
+import { PLAYERS, SPECIAL_NAMES, ROUND_CHOICES, winsNeeded, EXTRA_HANDS, matchesOn } from './game.js';
 import { LEVELS, normalizeLevel, suggest } from './cpu-player.js';
 import { analyze, reachYaku, settle, THRESHOLDS, DEFAULT_THRESHOLD, BAK_NAMES } from './yaku.js';
 import { KINDS, KIND_NAMES, byKind, monthOf } from './cards.js';
@@ -304,8 +304,8 @@ export default class UI {
             music.play('select');
             return void this.controller?.send({ type: 'pick', target: card });
         }
-        if (this.canPlay() && this.picked !== null && this.matchCount(this.picked) === 2 && this.display.field.filter(id => monthOf(id) === monthOf(this.picked)).includes(card)) {
-            return this.playPicked(card);
+        if (this.canPlay() && this.picked !== null && this.display.field.includes(card) && monthOf(card) === monthOf(this.picked)) {
+            return this.playPicked(this.matchCount(this.picked) === 2 ? card : null);
         }
         if (this.canPlay() && this.picked === null) this.toast('先に、出す手札を選んでください');
     }
@@ -668,6 +668,7 @@ export default class UI {
         if (this.canPlay()) {
             if (this.picked === null) html = '<span class="act-label muted">出す手札を選ぶ</span>';
             else if (this.matchCount(this.picked) === 2) html = `${cardHtml(this.picked, { cls: 'tiny' })}<span class="act-label">取る札を、光る場の札から選ぶ</span>`;
+            else if (this.matchCount(this.picked) === 0) html = `${cardHtml(this.picked, { cls: 'tiny' })}<span class="act-label muted">同じ月がない</span><button class="btn primary" data-act="play">場に置く</button>`;
             else html = `${cardHtml(this.picked, { cls: 'tiny' })}<button class="btn primary" data-act="play">出す</button>`;
         } else if (this.canPick()) {
             html = `${cardHtml(view.pending.card, { cls: 'tiny' })}<span class="act-label">取る札を、光る場の札から選ぶ</span>`;
@@ -703,10 +704,11 @@ export default class UI {
         const oppReach = reachYaku(opp.captured, me.captured).map(y => y.name);
         const baks = (r) => (r.baks.length ? `（${r.baks.map(b => BAK_NAMES[b]).join('・')}で ${r.mult}倍）` : '');
         const yakuLines = stop.yaku.map(y => `<li><span>${y.name}</span><b>${y.points}点</b></li>`).join('');
-        const risk = opp.go > 0 ? '相手もゴーをしています。いまストップすると、相手のゴーバクで点が2倍になります。' : 'ゴーのあとに相手が先に上がると、ゴーバクで相手の点が2倍になります。';
+        const risk = 'ゴーのあとに相手が先に上がると、ゴーバクで相手の点が2倍になります。';
+        const gain = opp.go > 0 ? '相手がゴー中なので、あなたの点が2倍（ゴーバク）になります。' : '';
         $('#go-body').innerHTML = `<ul class="r-yaku">${yakuLines}</ul>
             <p class="r-total">役の合計 <b>${stop.base}点</b>（上がり点 ${this.view.threshold}点）</p>
-            <div class="go-choice stop"><b>ストップ</b><span>いま上がって、<b>${stop.points}点</b>を得る${baks(stop)}。この局は終わり。</span></div>
+            <div class="go-choice stop"><b>ストップ</b><span>いま上がって、<b>${stop.points}点</b>を得る${baks(stop)}。この局は終わり。${gain}</span></div>
             <div class="go-choice go"><b>ゴー</b><span>続ける。このあと上がると、いまの役のままで<b>${goNext.points}点</b>${baks(goNext)}。役が増えれば、さらに高くなる。${risk}</span></div>
             <p class="note">相手：役 ${oppInfo.base}点・手札${opp.handCount}枚${oppReach.length ? `・あと1枚で ${oppReach.slice(0, 3).join('・')}` : ''}</p>`;
         $('#go-dialog [data-call="false"]').textContent = `ストップ（${stop.points}点）`;
@@ -740,6 +742,11 @@ export default class UI {
         $('#yaku-dialog').showModal();
     }
 
+    // 回の結果に、役を作った札を小さく並べる
+    cardsRow(cards) {
+        return cards?.length ? `<span class="r-cards">${cards.map(id => cardHtml(id, { cls: 'xs' })).join('')}</span>` : '';
+    }
+
     showRoundResult(event) {
         const players = this.display.players;
         const you = this.view.you;
@@ -749,7 +756,7 @@ export default class UI {
         if (event.winner === null) {
             body = '<p class="r-line">流れ（どちらも上がりませんでした）。この局は数えず、やり直します</p>';
         } else {
-            const lines = event.yaku.map(y => `<li><span>${y.name}</span><b>${y.points}点</b></li>`).join('');
+            const lines = event.yaku.map(y => `<li><span>${y.name}</span><b>${y.points}点</b>${this.cardsRow(y.cards)}</li>`).join('');
             const extra = [event.goBonus ? `ゴー ${event.go}回の加点 +${event.goBonus}` : '', event.goMult > 1 ? `ゴー${event.go}回で ×${event.goMult}` : '',
                 ...event.baks.map(b => `${BAK_NAMES[b]}で ×2`)].filter(Boolean);
             body = `<p class="r-line"><b>${escapeHtml(nameOf(event.winner))}</b>の${event.reason === 'stop' ? 'ストップ' : '上がり（手札切れ）'}</p><ul class="r-yaku">${lines}</ul>
@@ -783,6 +790,10 @@ export default class UI {
         const order = [...players.keys()].sort((a, b) => wins[b] - wins[a] || scores[b] - scores[a]);
         $('#result-list').innerHTML = order.map(seat => `<li class="${winners.includes(seat) ? 'winner' : ''} ${seat === you ? 'mine' : ''}">
             <span class="r-name">${escapeHtml(seat === you ? 'あなた' : players[seat].name)}</span><span class="r-wins">${wins[seat]}勝</span><b class="r-score">${scores[seat]}点</b></li>`).join('');
+        // 勝ち数が足りないまま終わるのは、流れが重なったとき
+        const capped = Math.max(...wins) < winsNeeded(this.view.rounds);
+        $('#result-note').hidden = !capped;
+        $('#result-note').textContent = capped ? `流れが${EXTRA_HANDS}回あったので、ここまでの成績で決めました` : '';
         $('#result').showModal();
     }
 
