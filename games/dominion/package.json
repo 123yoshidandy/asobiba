@@ -30,7 +30,6 @@
     "orientation": "landscape"
   },
   "standards": {
-    "orientation": "any",
     "skip": {
       "cpu-level": "CPU はカードごとに手で調整した動き方を1組だけ持ち、強さを変える仕組みがない"
     }

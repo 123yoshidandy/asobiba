@@ -18,8 +18,7 @@
   "standards": {
     "skip": {
       "undo": "投げた位置は、狙いとばらつきを自分で決める技のゲームで、1手戻して投げ直せると、同じ番をやり直して点を稼げてしまう（記録も変わる）"
-    },
-    "orientation": "any"
+    }
   },
   "dependencies": {
     "netplay-kit": "*"

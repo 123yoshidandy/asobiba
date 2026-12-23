@@ -23,8 +23,5 @@
   },
   "layoutCheck": {
     "orientation": "landscape"
-  },
-  "standards": {
-    "orientation": "any"
   }
 }
