@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import Game, { COLORS, JOKER, PLUS2, LAST, bestScore } from '../public/js/game.js';
-import { createGameView } from '../public/js/game-view.js';
+import { createGameView, roundRows, rowBlock, scoreParts } from '../public/js/game-view.js';
 import { players, makeGame, setup, snapshot } from './helpers.js';
 
 const zero = (colors = COLORS) => Object.fromEntries(colors.map(c => [c, 0]));
@@ -176,5 +176,33 @@ describe('ビュー', () => {
         expect(view.deckCount).toBe(game.deck.length);
         expect(view.players[0].score).toBe(1);
         expect(JSON.parse(JSON.stringify(view))).toEqual(view);
+    });
+});
+
+describe('画面に出す列と内訳', () => {
+    it('出来事から、取った人と前のラウンドの列を組み立てる', () => {
+        const events = [
+            { type: 'place', row: 0, card: 'red' },
+            { type: 'take', row: 0, seat: 2, cards: ['red'] },
+            { type: 'roundEnd' },
+            { type: 'place', row: 1, card: 'blue' }
+        ];
+        const { current, previous } = roundRows(events, 3);
+        expect(previous[0]).toEqual({ cards: ['red'], taken: true, by: 2 });
+        expect(current[1]).toEqual({ cards: ['blue'], taken: false, by: null });
+    });
+
+    it('列を押せない理由', () => {
+        expect(rowBlock({ cards: [], taken: false }, 'play')).toContain('取れません');
+        expect(rowBlock({ cards: ['red', 'red', 'red'], taken: false }, 'place')).toContain('置けません');
+        expect(rowBlock({ cards: ['red'], taken: true }, 'play')).toContain('取られています');
+        expect(rowBlock({ cards: ['red'], taken: false }, 'play')).toBe(null);
+    });
+
+    it('内訳の合計と +2 の点で、得点になる', () => {
+        const counts = { red: 4, blue: 3, green: 2, yellow: 2 };
+        const best = bestScore(counts, 0, 1);
+        const parts = scoreParts(best, 'brown');
+        expect(parts.reduce((s, p) => s + p.points, 0) + 2).toBe(best.score);
     });
 });
