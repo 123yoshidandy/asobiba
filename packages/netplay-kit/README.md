@@ -355,14 +355,20 @@ await net.joinFromInvite(name);      // 招待URLの部屋に enterRoom で入�
 ```
 
 - 接続中は5分ごとに ping を送る（API Gateway の WebSocket は、10分間何も送らないと切れる）。切れたら（2時間で必ず切れる）同じ席につなぎ直す。スマホのスリープから戻ったときは、待たずにつなぎ直す
+- ping を送って `pongTimeoutMs`（既定10秒）何も届かなければ、切れたとみなして接続を捨て、つなぎ直す（close の知らせが来ないまま通信だけが死ぬことがある）。画面に戻ったときも、つながって見える接続には ping を送って同じように確かめる
+- つなぎ直しの `join` は、`rejoinTimeoutMs`（既定10秒）返事がないか、`busy`・`internal` なら、間を伸ばしながら送り直す（このときの `error` は知らせない）。`room_not_found`・`not_member`・`removed` は `roomLost`、`seat_taken` は `seatTaken` を知らせて、参加情報を消して閉じる
+- 切れている間の `send` などは false を返す。つなぎ直しを予約してあれば、送るたびには接続しない。部屋に戻ったかは `net.isReady()`（つながっていて、切れたあとなら `joined` が届いた）
 - 時計のずれは、ping の往復時間の半分を引いて、一番速かったときの値で直す
 - 部屋にいて `lobby`・`state` が `syncIdleMs`（既定10秒、0 で止める）届かなければ、版を添えた ping で取りこぼしを確かめる。ゲームの側は、送り直された `lobby`・`state` をふだんどおり描けばよい
 - 保存した部屋に戻れなかったら（部屋が消えた・退出済み）、保存した参加情報を消す
 - 画面の描画は持たない。画面と「ローカル対戦と同じ形」の包み（`OnlineGameController`）は `netplay-lobby.js` にある（「入口とロビーの画面」の節）
+- `createAndEnter(name)`・`enterSavedRoom()` は、`createRoom`・`resume` と同じだが、`enterRoom` と同じ形で resolve・reject する（10秒の時間切れがある）
 - `createRoom`・`joinRoom`・`resume` は送るだけで、つながらなければ例外を投げる。結果は `joined`・`lobby`・`error` のイベントで届く
 - `enterRoom` の reject の `error.code` は、サーバーのコード（`room_not_found`・`room_full`・`already_started` など。`error.fromServer` が true）か、`not_connected`（つながらない）・`disconnected`（返事の前に切れた）・`timeout`（10秒返事がない）。`error` のイベントもこれまでどおり届くので、知らせを二重に出さないようにする
 - `listRooms()` は、一覧が届いたら部屋の配列で resolve する。reject の `error.code` は `not_connected`・`disconnected`・`timeout`（10秒返事がない）
-- `leave()` は、URL の部屋番号（`?room=`）も外す（再読み込みで、また参加しようとしないように）
+- `leave()` は、URL の部屋番号（`?room=`）も外す（再読み込みで、また参加しようとしないように）。消すのは、自分の部屋番号と token の参加情報だけ。切れている間の退出は、届くまで参加情報に `leaving` の印を付けて残し、その部屋にはひとりでに戻らない
+- NetplayLobby の `open()` は、前の部屋の参加情報があれば、先にそこへ戻るのを試す。通信の失敗なら参加情報を残して入口を出し、部屋は自動で作らない。入口の「戻る」と、戻る途中の「やめる」は退出しない
+- 部屋を作る・入る返事がないまま10秒たつ（切れる）と、NetplayLobby は接続を捨てて入口に戻す。あとから部屋ができても入らない（誰もつながっていない部屋は一覧に出ず、やがて消える）
 
 ### 招待URLで開いたとき
 
@@ -593,3 +599,4 @@ expect(server.store.writes).toBe(...);              // 保存・読み込みの�
 - 1.29.0：サーバー：みんなの順位（`GET /stats/online` と保存先の `onlineTotals`）と、記録の印の別テーブル（`RESULT_TABLE_NAME`）をやめた。利用者ごとの数と遊んだ履歴の記録は変わらない。画面側の部品は変わらない
 - 1.28.0：サーバー：切断の片付けを保存のぶつかりで諦めた席を、あとの 410 の片付けで拾う／token で別の部屋へ移ると前の部屋を出る／入れない部屋への `join` では今いる部屋を出ない／router は知らない名前のゲームを覚えない／`lobby.leaveEffect` と定義の `leaveEffect`／切断の猶予は対戦の開始から数え直す。画面：抜けた記録を古い版で埋める／公開したページの `?server=`・`?stats=` は手元のサーバーだけ／記録の API の URL を `online-url.js` から読む／抜けた席の扱いに合わせた文／期限の切れた共有の参加情報を起動時に消す。ゲームへの同期が要る
 - 1.30.0：サーバー：①切断中にホストがゲームを変えても、token が席か観戦者のものなら、元のゲームの接続から部屋に戻れる（画面は `lobby.game` を見て移る）／②記録の API は、どんなゲームの名前の記録も読める。`createStatsHandler({ knownGames })` を渡すと、`POST /results` は一覧にない名前を 400 で断り、`PUT /favorites` は除く（保存済みの名前は残す。web-games の一覧は `scripts/build-server.mjs` が入れる）／③残っている人の席がない部屋では CPU を進めない／④保存がぶつかったときは8回まで試し、やり直す前に 10〜50 ミリ秒の乱数の待ちを入れる（`RoomService` の `retryWait` で差し替える。テストの道具は待たない）。同期：サーバー側を写す道（`--server-dir`）をなくした。画面側の部品は変わらないので、ゲームへの同期は要らない
+- 1.31.0：画面：返事を待つ間に「やめる」と、あとから入口が開いたり部屋を作ったりするのを直した／前の部屋の参加情報があれば、`open()` で先に戻るのを試し、入口の「戻る」で退出しない／返事のない接続を ping で見つけて捨てる／つなぎ直しの `join` の時間切れと送り直し、`roomLost`／切断中に送るたびに接続しない（`net.isReady()`）／切断中の退出が、次の部屋の参加情報を消さない／部屋を作る返事の時間切れ（`createAndEnter`）／ホストのロビーで、切断から `disconnectGraceMs` がたった人にも「外す」を出す。ゲームへの同期が要る
