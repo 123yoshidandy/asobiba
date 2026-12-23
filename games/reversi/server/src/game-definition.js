@@ -5,6 +5,10 @@
  * 部屋には参加者・操作の記録だけを保存し、操作を受けるたびに記録からゲームを再現する
  * リバーシに隠す情報も乱数もない。黒が先手で、黒の席は create に渡される firstSeat（毎回ランダム）で決まる。待った（1手戻す）は、ローカルの対戦だけにする
  *
+ * 協力（ロビーの設定 team が coop）：部屋は人2人のままで、相手の CPU は部屋の席にせず、ゲームの3つ目の席に足す。
+ * ゲームの席 0・1 は部屋の席と同じ。部屋を出た人の席は CPU（ふつう）が引き継ぐ。記録は、ふたりに同じ結果が付く。
+ * 協力の先手は first（random・team・cpu。対戦では使わない）
+ *
  * ロビーの設定：盤の大きさ（size。'6'・'8'・'10'。既定 '8'）と遊び方（rule。'normal'・'misere'。既定 normal）
  * どちらも options に入れて記録し、記録から同じゲームを再現する（既定のままなら options に入れない）
  */
@@ -24,12 +28,14 @@ export default {
 
     // ロビーで決める盤の大きさ（文字で持つ）と遊び方（RULES の名前）
     settings: {
-        defaults: () => ({ size: DEFAULT_SIZE, rule: 'normal', holes: 'off', opening: 'standard' }),
+        defaults: () => ({ size: DEFAULT_SIZE, rule: 'normal', holes: 'off', opening: 'standard', team: 'versus', first: 'random' }),
         validate: (patch, current) => ({
             size: SIZES.map(String).includes(String(patch?.size)) ? String(patch.size) : current?.size ?? DEFAULT_SIZE,
             rule: Object.hasOwn(RULES, patch?.rule) ? patch.rule : current?.rule ?? 'normal',
             holes: ['off', 'on'].includes(patch?.holes) ? patch.holes : current?.holes ?? 'off',
-            opening: ['standard', 'random'].includes(patch?.opening) ? patch.opening : current?.opening ?? 'standard'
+            opening: ['standard', 'random'].includes(patch?.opening) ? patch.opening : current?.opening ?? 'standard',
+            team: ['versus', 'coop'].includes(patch?.team) ? patch.team : current?.team ?? 'versus',
+            first: ['random', 'team', 'cpu'].includes(patch?.first) ? patch.first : current?.first ?? 'random'
         })
     },
 
@@ -37,12 +43,15 @@ export default {
     // 先手（黒）の席は beginMatch が決めた firstSeat（毎回ランダム）。席順は変えない
     create: ({ players, firstSeat, settings, random }) => {
         const size = Number(settings?.size);
-        const options = { blackSeat: firstSeat ?? 0, ...(SIZES.includes(size) ? { size } : {}), ...(settings?.rule === 'misere' ? { misere: true } : {}) };
+        const coop = settings?.team === 'coop';
+        const blackSeat = (coop ? { team: 0, cpu: 1 }[settings.first] : undefined) ?? firstSeat ?? 0;
+        const options = { blackSeat, ...(coop ? { coop } : {}), ...(SIZES.includes(size) ? { size } : {}), ...(settings?.rule === 'misere' ? { misere: true } : {}) };
         // 穴と最初の配置は、サーバーの乱数のシードから決める（記録に残り、同じ盤を再現できる）
         const holes = settings?.holes === 'on';
         const opening = settings?.opening === 'random' ? 'random' : 'standard';
         if (holes || opening === 'random') Object.assign(options, { holes, opening, seed: Math.floor((random ?? Math.random)() * 2 ** 32) });
-        return new Game(players.map(p => ({ ...p, cpuLevel: p.isCPU ? 'normal' : null })), normalizeOptions(options));
+        const roster = coop ? [...players, { name: 'CPU', isCPU: true }] : players;
+        return new Game(roster.map(p => ({ ...p, cpuLevel: p.isCPU ? 'normal' : null })), normalizeOptions(options));
     },
 
     // 保存するのは記録だけ。読み込むたびに記録から再現する
@@ -67,10 +76,11 @@ export default {
 
     isOver: (game) => game.isOver(),
 
-    // 利用者ごとの記録に使う結果：勝った席か、引き分け（winner が席でなければ引き分け）
+    // 利用者ごとの記録に使う結果：勝った席か、引き分け（winner が席でなければ引き分け）。協力は、ふたりとも勝ちか、ふたりとも負け
     result: (game) => {
         if (!game.isOver()) return null;
-        return Number.isInteger(game.winner) ? { winners: [game.winner] } : { draw: true };
+        if (!Number.isInteger(game.winner)) return { draw: true };
+        return game.coop ? { coop: true, won: game.winner === 0 } : { winners: [game.winner] };
     },
 
     cpu: {

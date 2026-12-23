@@ -14,6 +14,12 @@
  *
  * オプション（options。既定のままなら記録に入れない）：size（6・8・10。既定 8）・misere（true で逆ルール）・blackSeat・startedAt
  *
+ * 協力（options.coop。ふつうは記録に入れない）
+ * - 席は3つ：0・1 が同じ色を持つ人（ふたり）、2 が相手の CPU。盤の上の色（側）は2つのまま
+ * - ふたりの番は、石を置くたびに 0 → 1 → 0 と交代する
+ * - 側（side）：0 がふたり、1 が相手。current・winner・lastMove.seat・出来事の seat は側、操作（applyCommand・commands）は席で数える
+ *   （協力でなければ、側と席は同じ。options.blackSeat は側）
+ *
  * ルールにない点・画面の都合で決めた点（README にも書く）
  * - パスは操作にしない。置けない人の番は自動で飛ばし、出来事（pass）として知らせる
  * - 盤に空きを残して終わったとき、空きはどちらにも数えない（公式のルールに決まりがなく、数えても勝ち負けは変わらない）
@@ -23,6 +29,8 @@ import { BLACK, WHITE, SIZES, SIZE, colorOf, legalMoves, applyMove, countStones,
 import { createRandom } from './random.js';
 
 export const PLAYERS = 2;
+export const COOP_PLAYERS = 3;      // 協力の席の数（人2人と相手の CPU）
+const COOP_CPU_SEAT = 2;
 const MAX_LOGS = 500;
 const MAX_EVENTS = 150;
 
@@ -36,7 +44,7 @@ export const RULES = {
 
 // オプションを確かめる（変な値は断る）。既定の値（size 8・misere なし）は入れない
 export function normalizeOptions(options = {}) {
-    const { size, misere, holes, opening, seed, ...rest } = options;
+    const { size, misere, holes, opening, seed, coop, ...rest } = options;
     if (size !== undefined && !SIZES.includes(size)) throw new Error('盤の大きさが正しくありません');
     if (misere !== undefined && typeof misere !== 'boolean') throw new Error('遊び方が正しくありません');
     if (holes !== undefined && typeof holes !== 'boolean') throw new Error('穴の設定が正しくありません');
@@ -44,14 +52,16 @@ export function normalizeOptions(options = {}) {
     // シードは、穴と最初の配置を決めるのにだけ使う（どちらもなければ記録に入れない）
     const seeded = Boolean(holes) || opening === 'random';
     if (seeded && seed !== undefined && !(Number.isInteger(seed) && seed >= 0 && seed < 2 ** 32)) throw new Error('シードが正しくありません');
-    return { ...rest, ...(size !== undefined && size !== SIZE ? { size } : {}), ...(misere ? { misere: true } : {}), ...(holes ? { holes: true } : {}), ...(opening === 'random' ? { opening } : {}), ...(seeded ? { seed: seed ?? 0 } : {}) };
+    return { ...rest, ...(size !== undefined && size !== SIZE ? { size } : {}), ...(misere ? { misere: true } : {}), ...(holes ? { holes: true } : {}), ...(opening === 'random' ? { opening } : {}), ...(seeded ? { seed: seed ?? 0 } : {}), ...(coop ? { coop: true } : {}) };
 }
 
 export default class Game {
     // players: [{ name, isCPU, cpuLevel }]（黒が先手。黒の席は options.blackSeat、既定は席0）
     constructor(players, options = {}) {
-        if (players.length !== PLAYERS) throw new Error('2人で遊びます');
         this.options = normalizeOptions(options);
+        this.coop = this.options.coop === true;
+        if (players.length !== (this.coop ? COOP_PLAYERS : PLAYERS)) throw new Error(this.coop ? '協力は人2人と CPU で遊びます' : '2人で遊びます');
+        this.teamMoves = 0;         // 協力で、ふたりが石を置いた数（次の人を決める）
         this.size = this.options.size ?? SIZE;
         this.misere = this.options.misere === true;
         this.players = players.map((p, id) => ({ id, name: String(p.name ?? `プレイヤー${id + 1}`), isCPU: !!p.isCPU, cpuLevel: p.cpuLevel ?? null }));
@@ -75,8 +85,26 @@ export default class Game {
         return this.phase === 'end';
     }
 
+    // 席の側（協力でなければ同じ）
+    sideOf(seat) {
+        if (!this.coop) return seat;
+        return seat === COOP_CPU_SEAT ? 1 : 0;
+    }
+
+    // 手番の側で、次に打つ席
+    turnSeat() {
+        if (!this.coop) return this.current;
+        return this.current === 0 ? this.teamMoves % 2 : COOP_CPU_SEAT;
+    }
+
+    // 側の名前（記録の文に使う）
+    sideName(side) {
+        if (!this.coop) return this.players[side].name;
+        return side === 0 ? 'ふたり' : this.players[COOP_CPU_SEAT].name;
+    }
+
     actors() {
-        return this.isOver() ? [] : [this.current];
+        return this.isOver() ? [] : [this.turnSeat()];
     }
 
     // その席の石の色（黒の席だけ黒）
@@ -99,18 +127,21 @@ export default class Game {
         if (!command || typeof command !== 'object' || command.type !== 'move') return this.fail('操作が正しくありません');
         const { sq } = command;
         if (!Number.isInteger(sq) || sq < 0 || sq >= this.size * this.size) return this.fail('マスが正しくありません');
-        if (!this.moves(playerId).includes(sq)) return this.fail('そこには置けません');
-        this.play(playerId, sq);
+        const side = this.sideOf(playerId);
+        if (!this.moves(side).includes(sq)) return this.fail('そこには置けません');
+        this.play(side, sq, this.players[playerId].name);
+        if (this.coop && side === 0) this.teamMoves++;
         this.commands.push({ playerId, command: { type: 'move', sq } });
         return true;
     }
 
-    play(seat, sq) {
+    // seat は側。name は打った人の名前
+    play(seat, sq, name) {
         const { board, flips } = applyMove(this.board, sq, this.seatColor(seat));
         this.board = board;
         this.ply++;
         this.lastMove = { seat, sq, flips };
-        this.log(`${this.players[seat].name}：${sqName(sq, this.size)}（${flips.length}個返す）`);
+        this.log(`${name}：${sqName(sq, this.size)}（${flips.length}個返す）`);
         this.pushEvent({ type: 'move', seat, sq, flips });
         const next = 1 - seat;
         if (this.moves(next).length) {
@@ -118,7 +149,7 @@ export default class Game {
         } else if (this.moves(seat).length) {
             // 相手は置けないのでパス。同じ人がもう一度置く
             this.current = seat;
-            this.log(`${this.players[next].name}はパス`);
+            this.log(`${this.sideName(next)}はパス`);
             this.pushEvent({ type: 'pass', seat: next });
         } else {
             this.finish();
@@ -131,7 +162,7 @@ export default class Game {
         // ミゼールは石の少ない方が勝ち
         const more = black > white ? this.blackSeat : white > black ? 1 - this.blackSeat : null;
         this.winner = more === null ? null : this.misere ? 1 - more : more;
-        this.log(`終わり：黒${black}・白${white}${empty ? `（空き${empty}）` : ''}。${this.winner === null ? '引き分け' : `${this.players[this.winner].name}の勝ち${this.misere ? '（少ない方が勝ち）' : ''}`}`);
+        this.log(`終わり：黒${black}・白${white}${empty ? `（空き${empty}）` : ''}。${this.winner === null ? '引き分け' : `${this.sideName(this.winner)}の勝ち${this.misere ? '（少ない方が勝ち）' : ''}`}`);
         this.pushEvent({ type: 'end', winner: this.winner, black, white, empty });
     }
 

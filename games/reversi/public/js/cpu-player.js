@@ -34,7 +34,7 @@ const cpuRandom = (view) => {
     return createRandom(seed >>> 0);
 };
 
-export const isCpuTurn = (game) => !game.isOver() && game.players[game.current]?.isCPU;
+export const isCpuTurn = (game) => !game.isOver() && game.players[game.turnSeat()]?.isCPU;
 
 export function think(view, level = 'normal') {
     const opt = LEVELS[normalizeLevel(level)];
@@ -71,14 +71,14 @@ export function decide(view, level = 'normal') {
 
 // 人の席のおすすめの手（ヒント）。CPU（つよい）と同じ読みを、その席のビューで出す。画面に出すだけで、記録には入れない
 export function suggest(game, seat) {
-    if (game.isOver() || game.current !== seat) return null;
+    if (game.isOver() || game.turnSeat() !== seat) return null;
     return decide(createGameView(game, seat), 'strong');
 }
 
 // CPU の番なら1手打つ。打てたら true
 export function runCpuStep(game) {
     if (!isCpuTurn(game)) return false;
-    const seat = game.current;
+    const seat = game.turnSeat();
     const view = createGameView(game, seat);
     const command = decide(view, game.players[seat].cpuLevel ?? 'normal');
     if (command && game.applyCommand(seat, command)) return true;
