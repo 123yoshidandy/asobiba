@@ -167,6 +167,7 @@ export default class UI {
         this.started = Date.now();
         this.paused = false;
         this.resultShown = false;
+        this.outcome = null;            // 終わったゲームの結果（record が入れる）
         this.endedAt = 0;
         this.logLines = [];
         this.flash = [];
@@ -184,14 +185,22 @@ export default class UI {
         this.startLoop();
     }
 
-    finish() {
-        this.resultShown = true;
+    // 終わった時点で記録する（結果の窓を出す前に、ホームに戻ったり閉じたりしても残る）
+    record() {
+        if (this.outcome) return;
         const game = this.game;
         const result = summary(game);
         const { best } = recordGame(this.stats, result);
         save('stats', this.stats);
         const outcome = result.mode === 'sprint' ? (result.cleared ? 'win' : 'loss') : null;
         recordResult({ game: GAME, id: `${GAME}-${game.seed}-${result.mode}-${this.started}`, outcome });
+        this.outcome = { result, best };
+    }
+
+    finish() {
+        this.record();
+        this.resultShown = true;
+        const { result, best } = this.outcome;
         this.releaseInputs();
 
         let title;
@@ -283,6 +292,7 @@ export default class UI {
             this.toast('終わりました。ほかの人を待っています');
         }
         if ((game.phase === 'over' || game.phase === 'done') && !this.resultShown) {
+            this.record();
             if (!this.endedAt) this.endedAt = now;
             else if (now - this.endedAt > RESULT_DELAY_MS) this.finish();
         }
