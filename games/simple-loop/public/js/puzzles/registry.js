@@ -1,4 +1,4 @@
-// packages/puzzle-kit 0.8.1 からコピーしたファイル。ここでは直さず、packages/puzzle-kit で直してから同期する
+// packages/puzzle-kit 0.9.0 からコピーしたファイル。ここでは直さず、packages/puzzle-kit で直してから同期する
 /**
  * このゲームのパズルの種類（1つのゲームに1種類。ゲームの js/game.js の type）
  * 問題の組・記録・オンラインでは、問題に種類の id を付けて持つ（getType で引く）
@@ -30,6 +30,7 @@
  *                                     state がおかしな形でも投げずに { solved: false, errors: [] } を返す
  *   hint(puzzle, state)               次の一手 { input, cells, message }（input は applyInput に渡せる形、cells は光らせるマス）。解けていれば null
  *                                     まちがいがある状態からでも、ヒントを当て続ければ必ず解ける
+ *                                     理由を示せず答えだけのときは answerOnly: true（紙に、そのことを足して書く）
  *   records       （なくてもよい）追加の記録欄（手数・押した数など。小さいほど良い整数）。あれば、解いたときに端末へ最少を覚え、結果に出す
  *                 { storageKey, key(puzzle), metrics, measure(puzzle, state) }
  *                   storageKey  保存の名前（ゲームの STORAGE_PREFIX の後ろ。例 'best' → 'sokoban.best'）。形は { <key>: 値 }（metrics が2つ以上なら値は配列）
