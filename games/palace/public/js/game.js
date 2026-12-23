@@ -329,6 +329,7 @@ export default class Game {
             turn: this.turn,
             top: this.top,
             pileCount: this.pile.length,
+            run: runLength(this.pile),
             drawCount: this.drawPile.length,
             goneCount: this.gone.length,
             ready: [...this.ready],

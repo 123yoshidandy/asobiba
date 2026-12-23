@@ -6,7 +6,7 @@
  * ほかの人の席は、自分の次の席から順に、上に左から並べる。自分の手札は下、上の札・下の札は手札の上に並べる
  */
 
-import { MIN_PLAYERS, MAX_PLAYERS, rankOf, cardsText } from './game.js';
+import { MIN_PLAYERS, MAX_PLAYERS, rankOf, cardsText, runLength } from './game.js';
 import { LEVELS, normalizeLevel, suggest } from './cpu-player.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
@@ -24,7 +24,7 @@ const SETTINGS_KEY = 'palace.settings';
 const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
 // 再生の間（ミリ秒）
 const STEP_MS = { deal: 900, swap: 380, ready: 260, start: 800, play: 600, refill: 460, burn: 950, blind: 1000, take: 760, end: 300 };
-const AUTO_MS = 650;   // 出せる札がなく、取るだけのとき、自動で取るまでの間
+const AUTO_MS = 1500;  // 出せる札がなく、取るだけのとき、自動で取るまでの間
 
 const $ = (selector) => document.querySelector(selector);
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
@@ -304,7 +304,8 @@ export default class UI {
         const legal = this.legal();
         if (!legal.includes(card)) {
             music.play('error');
-            this.toast('その札は出せません');
+            const rank = rankOf(this.view.top) === 'T' ? '10' : rankOf(this.view.top);
+            this.toast(`${rank}以上か、2・10を出せます`);
             return undefined;
         }
         const copies = legal.filter(c => rankOf(c) === rankOf(card)).length;
@@ -504,6 +505,7 @@ export default class UI {
     stepPlay(event) {
         const you = this.view.you;
         const { seat, cards } = event;
+        this.lastPlay = cardsText(cards);
         const froms = cards.map(card => rectOf(seat === you ? this.cardEl(card) : this.seatEl(seat)));
         this.display = this.withState(event);
         if (seat === you) this.sel = [];
@@ -543,7 +545,9 @@ export default class UI {
         if (before && !reducedMotion()) {
             pile.animate([{ opacity: 0, transform: 'scale(1.25)' }, { opacity: 1, transform: 'scale(1)' }], { duration: Motion.ms(420) });
         }
-        this.toast(`${event.reason === 'ten' ? '10' : '4枚そろって'}焼却！${event.seat === this.view.you ? 'もう一度出します' : `${this.display.players[event.seat].name}がもう一度出します`}`);
+        const who = event.seat === this.view.you ? 'あなた' : this.display.players[event.seat].name;
+        const what = this.lastPlay ? `${who}が${this.lastPlay}を出して、` : '';
+        this.toast(`${what}${event.reason === 'ten' ? '' : '4枚そろって'}焼却！${who}がもう一度出します`);
         return STEP_MS.burn;
     }
 
@@ -551,6 +555,7 @@ export default class UI {
     stepBlind(event) {
         const you = this.view.you;
         const { seat, card, index } = event;
+        this.lastPlay = cardsText([card]);
         const fromEl = seat === you ? $(`#me .card[data-index="${index}"]`) : this.seatEl(seat);
         const from = rectOf(fromEl);
         this.display = this.withState(event);
@@ -767,9 +772,13 @@ export default class UI {
         draw.innerHTML = `${d.drawCount > 0 ? backHtml() : '<span class="pile-empty"></span>'}<span class="pile-count">山札 <b>${d.drawCount}</b></span>`;
         const pile = $('#discard');
         const status = d.phase === 'swap' ? '' : d.pileCount === 0 ? '空：何でも出せる' : rankOf(d.top) === '2' ? 'リセット：何でも出せる' : '';
+        // 同じ数字が続いている枚数（4枚で焼却）
+        const run = d.run ?? runLength(d.pile ?? []);
+        const same = run >= 2 ? `${rankOf(d.top) === 'T' ? '10' : rankOf(d.top)}が${run}枚` : '';
+        const note = [status, same].filter(Boolean).join('・');
         pile.innerHTML = `${d.top ? cardHtml(d.top, { cls: `top-card ${d.pileCount > 3 ? 'deep' : ''}` }) : '<span class="pile-empty"></span>'}
             <span class="pile-count">場 <b>${d.pileCount}</b>${d.goneCount > 0 ? `<small>焼却 ${d.goneCount}</small>` : ''}</span>
-            ${status ? `<span class="pile-status">${status}</span>` : ''}`;
+            ${note ? `<span class="pile-status">${note}</span>` : ''}`;
         pile.classList.toggle('can', settled && this.canTake());
         const you = view.you;
         const name = (seat) => (seat === you ? '<b class="you">あなた</b>' : `<b>${escapeHtml(d.players[seat].name)}</b>`);
