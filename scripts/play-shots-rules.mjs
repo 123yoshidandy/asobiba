@@ -46,6 +46,39 @@ export function chooseStop(commands, players, ratio) {
     return found ? { cut: found.cut, human: found.human } : { reason: '操作の記録に席がない' };
 }
 
+const OVERLAP = 3;     // 縦横とも、これ以上重なれば拾う（px）
+const TRIM = 0.12;     // 文字の範囲は字面より上下に広いので、高さのこの割合を上下から削って比べる
+const MAX_PAIRS = 200;
+
+// 文字の矩形の一覧（{ el, path, block, text, left, top, right, bottom }。path は自分と親の要素の番号）から、
+// 重なる組を選ぶ。同じ要素・親子・同じ文の中は除く。返り値は { a, b, x, y }（rects の番号と、重なりの中央）
+export function overlapPairs(rects) {
+    const pairs = [];
+    const inner = (r) => {
+        const cut = (r.bottom - r.top) * TRIM;
+        return { ...r, top: r.top + cut, bottom: r.bottom - cut };
+    };
+    const boxes = rects.map(inner);
+    for (let a = 0; a < boxes.length; a++) {
+        for (let b = a + 1; b < boxes.length && pairs.length < MAX_PAIRS; b++) {
+            const p = boxes[a];
+            const q = boxes[b];
+            if (p.block === q.block || p.path.includes(q.el) || q.path.includes(p.el)) continue;
+            const left = Math.max(p.left, q.left);
+            const right = Math.min(p.right, q.right);
+            const top = Math.max(p.top, q.top);
+            const bottom = Math.min(p.bottom, q.bottom);
+            if (right - left >= OVERLAP && bottom - top >= OVERLAP) pairs.push({ a, b, x: (left + right) / 2, y: (top + bottom) / 2 });
+        }
+    }
+    return pairs;
+}
+
+// 重なる組を、文字の組にする（同じ文字の組は1件）
+export function overlapTexts(rects, pairs) {
+    return [...new Map(pairs.map(({ a, b }) => [`${rects[a].text}\n${rects[b].text}`, [rects[a].text, rects[b].text]])).values()];
+}
+
 // ページで測った値（play-shots.mjs の measureScreen）を、問題の文の並びにする
 export function describeProblems({ scrollWidth, buttons, texts }, viewport) {
     const problems = [];
@@ -55,7 +88,7 @@ export function describeProblems({ scrollWidth, buttons, texts }, viewport) {
     const below = buttons.filter((b) => b.axis === 'y').map((b) => b.label);
     if (side.length > 0) problems.push(`ボタンが左右の外：${list(side)}`);
     if (below.length > 0) problems.push(`ボタンが上下の外：${list(below)}`);
-    if (texts.length > 0) problems.push(`文字が重なる：${list(texts.map(([a, b]) => `「${a}」と「${b}」`))}`);
+    if (texts.length > 0) problems.push(`文字が重なる：${texts.slice(0, 3).map(([a, b]) => `「${a}」と「${b}」`).join('、')}${texts.length > 3 ? ` ほか${texts.length - 3}件` : ''}`);
     return problems;
 }
 

@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { gameConfig, resolveFile, startChrome, settle, call } from './layout-check.mjs';
 import { findSave, buildSave, titleSizes } from './end-check-rules.mjs';
 import { LEVELS, RESUME, FINAL, RESULT, NEXT_TEXT, STORAGE_EXPR, simulate, prepare, visibleExpr, clickExpr } from './end-check.mjs';
-import { RATIOS, parseShotArgs, chooseStop, describeProblems, formatShots } from './play-shots-rules.mjs';
+import { RATIOS, parseShotArgs, chooseStop, overlapPairs, overlapTexts, describeProblems, formatShots } from './play-shots-rules.mjs';
 import { listGames, publicDirOf } from './lib/games.mjs';
 import { startStaticServer } from './lib/static-server.mjs';
 
@@ -94,11 +94,24 @@ function measureScreen({ width, height }) {
         if (axis && !inScroller(el, axis)) buttons.push({ axis, label: short(el.textContent || el.getAttribute('aria-label') || '') || el.id || el.tagName.toLowerCase() });
     }
 
-    const boxes = [];
+    // 文字を直接持つ見えている要素の、文字の範囲を集める（svg の中は地図の名前などの重なりが普通なので見ない）
+    const elements = [];
+    const ids = new Map();
+    const idOf = (el) => {
+        if (!ids.has(el)) ids.set(el, ids.size);
+        return ids.get(el);
+    };
+    const rects = [];
     const walker = document.createTreeWalker(scope, NodeFilter.SHOW_TEXT);
-    for (let node = walker.nextNode(); node && boxes.length < 600; node = walker.nextNode()) {
+    for (let node = walker.nextNode(); node && rects.length < 600; node = walker.nextNode()) {
         const el = node.parentElement;
-        if (!node.textContent.trim() || !el || !visible(el)) continue;
+        if (!node.textContent.trim() || !el || el.closest('svg') || !visible(el)) continue;
+        // 同じ文かどうかは、いちばん近い行内でない要素で決める
+        let block = el;
+        while (block.parentElement && /^(inline|contents)$/.test(getComputedStyle(block).display)) block = block.parentElement;
+        const path = [];
+        for (let n = el; n; n = n.parentElement) path.push(idOf(n));
+        const whole = block.textContent.trim().replace(/\s+/g, ' ');
         const range = document.createRange();
         range.selectNodeContents(node);
         for (const rect of range.getClientRects()) {
@@ -113,32 +126,39 @@ function measureScreen({ width, height }) {
                 right = Math.min(right, clip.right);
                 bottom = Math.min(bottom, clip.bottom);
             }
-            if (right - left >= 2 && bottom - top >= 4 && right > 0 && bottom > 0 && left < width && top < height) boxes.push({ el, text: short(node.textContent), left, top, right, bottom });
+            if (right - left > 0 && bottom - top > 0 && right > 0 && bottom > 0 && left < width && top < height) {
+                elements.push(el);
+                rects.push({ el: idOf(el), path, block: idOf(block), text: whole.length <= 16 ? whole : short(node.textContent), left, top, right, bottom });
+            }
         }
     }
-    // 上の文字との間に背景のある要素があれば、下の文字は隠れているだけ（重ねた札など）
-    const hidden = (upper, lower) => {
-        for (let n = upper; n && !n.contains(lower); n = n.parentElement) {
-            const style = getComputedStyle(n);
-            if (style.backgroundImage !== 'none' || !/^(transparent|rgba\(.*, 0\))$/.test(style.backgroundColor)) return true;
-        }
-        return false;
+    window.__shotTexts = elements;
+    return { scrollWidth: document.documentElement.scrollWidth, buttons, rects };
+}
+
+// 重なりの候補（overlapPairs の返り値）のうち、両方の文字が見えているものだけを true にする
+// 重なりの中央に積まれた要素を上から調べ、下の文字より手前に不透明なもの（扇の上の札・窓・その背景）があれば隠れている
+function visiblePairs(pairs, { width, height }) {
+    const elements = window.__shotTexts;
+    const opaque = (el) => {
+        if (/^(IMG|CANVAS|VIDEO|INPUT|SELECT|svg)$/.test(el.tagName)) return true;
+        const style = getComputedStyle(el);
+        const color = style.backgroundColor.match(/[\d.]+/g)?.map(Number) ?? [];
+        return style.backgroundImage !== 'none' || (color.length >= 3 && (color[3] ?? 1) >= 0.5);
     };
-    const texts = new Map();
-    for (let i = 0; i < boxes.length; i++) {
-        for (let j = i + 1; j < boxes.length; j++) {
-            const a = boxes[i];
-            const b = boxes[j];
-            if (a.el === b.el) continue;
-            const x = Math.min(a.right, b.right) - Math.max(a.left, b.left);
-            const y = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
-            if (x <= 2 || y <= 0.35 * Math.min(a.bottom - a.top, b.bottom - b.top)) continue;
-            const hit = document.elementFromPoint(Math.max(a.left, b.left) + x / 2, Math.max(a.top, b.top) + y / 2);
-            const [upper, lower] = hit && a.el.contains(hit) ? [a, b] : [b, a];
-            if (!hidden(upper.el, lower.el)) texts.set(`${a.text}/${b.text}`, [a.text, b.text]);
-        }
-    }
-    return { scrollWidth: document.documentElement.scrollWidth, buttons, texts: [...texts.values()] };
+    const covers = (el, x, y) => {
+        const r = el.getBoundingClientRect();
+        if (x < r.left || x > r.right || y < r.top || y > r.bottom) return false;
+        // 画面全体に重ねた固定の要素（薄い背景の窓）も、裏の文字を隠すとみなす
+        return opaque(el) || (getComputedStyle(el).position === 'fixed' && r.width >= width * 0.9 && r.height >= height * 0.9);
+    };
+    return pairs.map(({ a, b, x, y }) => {
+        const stack = document.elementsFromPoint(x, y);
+        const at = [stack.indexOf(elements[a]), stack.indexOf(elements[b])];
+        if (at.includes(-1)) return false;
+        const lower = stack[Math.max(...at)];
+        return !stack.slice(0, Math.max(...at)).some((el) => !el.contains(lower) && covers(el, x, y));
+    });
 }
 
 // ---- 1つのゲーム
@@ -183,7 +203,10 @@ async function shootGame(chrome, baseUrl, game, out) {
     const takeErrors = () => [...new Set(errors.splice(0))];
     const shoot = async (scene, name, note) => {
         await evaluate(call(settle, 3000));
-        const measured = await evaluate(call(measureScreen, size));
+        const { rects, ...measured } = await evaluate(call(measureScreen, size));
+        const pairs = overlapPairs(rects);
+        const shown = pairs.length > 0 ? await evaluate(call(visiblePairs, pairs, size)) : [];
+        measured.texts = overlapTexts(rects, pairs.filter((_, i) => shown[i]));
         const { data } = await chrome.cdp('Page.captureScreenshot', { format: 'png' }, sessionId);
         const image = `${game}-${name}.png`;
         writeFileSync(join(out, image), Buffer.from(data, 'base64'));
