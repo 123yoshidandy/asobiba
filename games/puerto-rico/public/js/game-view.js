@@ -45,7 +45,10 @@ function optionsFor(game, seat, d) {
     switch (d.kind) {
         case 'build': {
             const can = new Set(game.buildable(seat));
-            return { costs: Object.fromEntries(BUILDINGS.map(x => [x.key, game.buildCost(seat, x.key)])), buildable: [...can] };
+            return {
+                costs: Object.fromEntries(BUILDINGS.map(x => [x.key, game.buildCost(seat, x.key)])), buildable: [...can],
+                blocked: Object.fromEntries(BUILDINGS.filter(x => !can.has(x.key)).map(x => [x.key, game.buildBlock(seat, x.key)]))
+            };
         }
         case 'sell': {
             const list = game.sellable(seat);

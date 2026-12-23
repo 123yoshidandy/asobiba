@@ -72,7 +72,7 @@ export default class LocalGameController {
 
     delay() {
         if (this.cpuDelay !== CPU_STEP_DELAY_MS) return this.cpuDelay; // 確かめるときに縮めた間は、そのまま使う
-        return this.game.events.at(-1)?.type === 'role' ? AFTER_ROLE_DELAY_MS : this.cpuDelay;
+        return this.game.events.findLast(e => e.type !== 'skip')?.type === 'role' ? AFTER_ROLE_DELAY_MS : this.cpuDelay;
     }
 
     scheduleCpu() {

@@ -136,6 +136,12 @@ button:disabled { cursor: default; opacity: .4; }
 .decide-panel { display: flex; flex-direction: column; gap: 4px; background: var(--panel); color: var(--ink); border-radius: 10px; padding: 5px 6px; }
 .feed { font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-height: 1.3em; }
 .feed .error { color: var(--accent); }
+button.feed { display: block; width: 100%; text-align: left; }
+.feed-more { margin-left: 6px; text-decoration: underline; }
+.last-round { margin-left: 6px; font-size: 12px; color: #ffd36b; }
+.store-left { align-self: center; font-size: 12px; font-weight: 800; color: var(--muted); }
+.bi-why { color: var(--accent); font-weight: 800; font-size: 12px; }
+.score-table td small { display: block; font-size: 10.5px; color: var(--muted); }
 .prompt { font-size: 13.5px; font-weight: 800; line-height: 1.35; }
 .hint { font-size: 12px; color: var(--muted); line-height: 1.35; }
 .btn-row { display: flex; gap: 6px; }
