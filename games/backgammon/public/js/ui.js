@@ -232,6 +232,8 @@ export default class UI {
     begin(controller) {
         if (this.controller !== controller) this.controller?.stop();
         this.controller = controller;
+        this.hintKey = null; // 前の対局のヒントの印を残さない
+        this.hintAction = null;
         const view = controller.getView();
         this.view = view;
         this.queue = [];

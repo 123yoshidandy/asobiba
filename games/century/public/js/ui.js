@@ -172,6 +172,7 @@ export default class UI {
         this.resultShown = false;
         if (this.controller !== controller) this.stopGame();
         this.controller = controller;
+        this.hint = null; // 前の対局のヒントの印を残さない
         this.clearSelection();
         this.view = null;
         this.lastSeq = this.controller.getView().events.at(-1)?.seq ?? 0; // 始めた時点までの出来事は動かさない

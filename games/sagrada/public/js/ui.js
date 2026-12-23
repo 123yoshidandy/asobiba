@@ -156,6 +156,7 @@ export default class UI {
         this.resultTimer = null;
         document.querySelectorAll('dialog[open]').forEach(d => d.close());
         this.controller = controller;
+        this.hintCommand = null; // 前の対局のヒントの印を残さない
         $('#hint').hidden = Boolean(controller.isOnline); // ヒントはローカル対戦だけ
         this.view = null;
         this.selDie = null;
