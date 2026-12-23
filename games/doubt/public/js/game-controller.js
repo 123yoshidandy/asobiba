@@ -9,13 +9,14 @@
 
 import Game from './game.js';
 import { createGameView } from './game-view.js';
-import { runCpuStep, cpuActors, normalizeLevel, PROFILES } from './cpu-player.js';
+import { runCpuStep, chooseCpuCommand, cpuActors, normalizeLevel, PROFILES } from './cpu-player.js';
 import * as Motion from './motion/motion.js';
 import { createSaveSlot } from './safe-storage.js';
 import { STALL_MESSAGE, createStallGuard } from './cpu-levels.js';
 
 const CPU_PLAY_DELAY_MS = [900, 1500];  // CPU が出すまでの間（毎回少しずつ違う）
-const CPU_ANSWER_DELAY_MS = [450, 850]; // CPU がダウトを選ぶまでの間
+const CPU_ANSWER_DELAY_MS = [450, 850]; // CPU が「ダウト！」と言うまでの間
+const CPU_PASS_DELAY_MS = [150, 250];   // CPU がダウトしないと返事するまでの間（人数分を続けて待つので短くする）
 const AFTER_DEAL_MS = 1400;             // 配るところを見せる分だけ待つ
 const SAVE_KEY = 'doubt.save';
 
@@ -104,7 +105,7 @@ export default class LocalGameController {
         const game = this.game;
         const seat = cpuActors(game)[0];
         if (seat === undefined) return;
-        const [min, max] = game.phase === 'play' ? CPU_PLAY_DELAY_MS : CPU_ANSWER_DELAY_MS;
+        const [min, max] = this.cpuDelay(seat);
         let delay = min + Math.random() * (max - min);
         if (game.commands.length === 0) delay += AFTER_DEAL_MS;
         if (this.stallGuard.stopped(this.game)) return;
@@ -126,6 +127,18 @@ export default class LocalGameController {
                 }
             }
         }, delay);
+    }
+
+    // CPU が動くまでの間の幅。返事は、ダウトしないなら短くする（決め方は手数と席で決まるので、先に見ても変わらない）
+    cpuDelay(seat) {
+        if (this.game.phase === 'play') return CPU_PLAY_DELAY_MS;
+        try {
+            const command = chooseCpuCommand(this.game, seat, PROFILES[this.level]);
+            return command?.type === 'pass' ? CPU_PASS_DELAY_MS : CPU_ANSWER_DELAY_MS;
+        } catch (error) {
+            console.error(error);
+            return CPU_ANSWER_DELAY_MS;
+        }
     }
 
     save() {

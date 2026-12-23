@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import Game, { DECK, JOKER, RANKS, cardOrder, MIN_PLAYERS, MAX_PLAYERS } from '../public/js/game.js';
+import { answerTime, isOwnTimeout } from '../public/js/game-view.js';
 import { createGameView } from '../public/js/game-view.js';
 import { players, makeGame, setup, playCards, doubt, pass, passAll, snapshot } from './helpers.js';
 
@@ -365,5 +366,23 @@ describe('ビュー（見えてよい情報だけ）', () => {
         playCards(game, [game.players[game.turn].hand[0]]);
         const v = view(game, 0);
         expect(JSON.parse(JSON.stringify(v))).toEqual(v);
+    });
+});
+
+describe('ダウトを選ぶ残り時間と、時間切れの知らせ', () => {
+    const view = { challengeMs: 6000, challengeEndsAt: 10000 };
+
+    it('端末の中の対局は満額、オンラインはサーバーの締め切りの残り', () => {
+        expect(answerTime(view)).toEqual({ ms: 6000, from: 1 });
+        expect(answerTime(view, 5500)).toEqual({ ms: 4500, from: 0.75 });
+        expect(answerTime(view, 12000)).toEqual({ ms: 0, from: 0 });
+        expect(answerTime(view, 0)).toEqual({ ms: 6000, from: 1 });
+        expect(answerTime({ challengeMs: 6000, challengeEndsAt: null }, 5000)).toEqual({ ms: 6000, from: 1 });
+    });
+
+    it('自分の時間切れだけを知らせる', () => {
+        expect(isOwnTimeout({ type: 'answer', seat: 0, timeout: true }, 0)).toBe(true);
+        expect(isOwnTimeout({ type: 'answer', seat: 1, timeout: true }, 0)).toBe(false);
+        expect(isOwnTimeout({ type: 'answer', seat: 0 }, 0)).toBe(false);
     });
 });
