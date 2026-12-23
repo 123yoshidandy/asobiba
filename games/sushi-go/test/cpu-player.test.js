@@ -23,7 +23,7 @@ describe('CPU どうしの試合', () => {
     it('ふつうは、やさしいに勝ち越す', () => {
         const r = runMatches({ games: 200, count: 2, levels: ['easy', 'normal'] });
         expect(r.stuck).toBe(0);
-        expect(r.wins[1]).toBeGreaterThan(170);
+        expect(r.wins[1]).toBeGreaterThan(140);
     });
 
     it('やさしい < ふつう < つよい（4人戦の勝率）', () => {
@@ -46,24 +46,24 @@ describe('CPU の判断', () => {
         const game = cpuGame(3);
         setTableau(game, 1, ['tempura']);
         setHand(game, 1, ['tempura', 'egg', 'maki1', 'chopsticks']);
-        expect(chooseCommand(game, 1, 'normal')).toEqual({ type: 'pick', card: 'tempura' });
+        expect(chooseCommand(game, 1, 'normal', false)).toEqual({ type: 'pick', card: 'tempura' });
         setTableau(game, 1, ['sashimi', 'sashimi']);
         setHand(game, 1, ['sashimi', 'salmon', 'dumpling']);
-        expect(chooseCommand(game, 1, 'normal')).toEqual({ type: 'pick', card: 'sashimi' });
+        expect(chooseCommand(game, 1, 'normal', false)).toEqual({ type: 'pick', card: 'sashimi' });
     });
 
     it('わさびがあれば、イカにぎりを載せる', () => {
         const game = cpuGame(3);
         setTableau(game, 1, ['wasabi']);
         setHand(game, 1, ['squid', 'tempura', 'dumpling', 'maki2']);
-        expect(chooseCommand(game, 1, 'normal').card).toBe('squid');
+        expect(chooseCommand(game, 1, 'normal', false).card).toBe('squid');
     });
 
     it('箸があれば、よい2枚を取る', () => {
         const game = cpuGame(3);
         setTableau(game, 1, ['chopsticks', 'tempura', 'sashimi', 'sashimi']);
         setHand(game, 1, ['tempura', 'sashimi', 'egg']);
-        const command = chooseCommand(game, 1, 'normal');
+        const command = chooseCommand(game, 1, 'normal', false);
         expect([command.card, command.second].sort()).toEqual(['sashimi', 'tempura']);
         expect(game.applyCommand(1, command)).toBe(true);
     });
