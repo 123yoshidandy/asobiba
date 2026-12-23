@@ -7,7 +7,7 @@
  * 席は、自分を下にして、時計回りに 左 → 上 → 右 と並べる。上（向かい）が味方
  */
 
-import { suitOf, PLAYERS, TARGETS, DEFAULT_TARGET, HAND_SIZE, partnerOf, teamOf, normalizeTarget } from './game.js';
+import { suitOf, PLAYERS, TARGETS, DEFAULT_TARGET, HAND_SIZE, partnerOf, teamOf, normalizeTarget, loseLine } from './game.js';
 import { LEVELS, normalizeLevel, suggest } from './cpu-player.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
@@ -24,6 +24,7 @@ const GAME = 'spades';
 const SETTINGS_KEY = 'spades.settings';
 const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
 const signed = (n) => (n > 0 ? `+${n}` : String(n));
+const minus = (n) => String(n).replace('-', '−');
 const POSITIONS = ['bottom', 'left', 'top', 'right'];
 const DEFAULT_BID = 3;
 // 再生の間（ミリ秒）
@@ -624,7 +625,7 @@ export default class UI {
                 <div class="tr-head"><span class="r-name">${this.teamName(team)}</span><span class="r-plus ${r.points < 0 ? 'minus' : ''}">${signed(r.points)}</span><b class="r-score">${event.scores[team]}</b></div>
                 <div class="tr-sub">${goal}</div>${nils}${bags}</li>`;
         }).join('');
-        $('#round-note').textContent = `${this.view.target}点に先に着いた組の勝ちです`;
+        $('#round-note').textContent = `${this.view.target}点に先に着けば勝ち。${minus(loseLine(this.view.target))}点以下の組は負けです`;
         $('#round-result').showModal();
     }
 
@@ -650,6 +651,12 @@ export default class UI {
         $('#result-list').innerHTML = [mine, 1 - mine].map(team => `<li class="${winners.includes(team) && !draw ? 'winner' : ''} ${team === mine ? 'mine' : ''}">
             <span class="r-name">${this.teamName(team)}</span>
             ${this.lastRound?.results !== undefined ? `<span class="r-plus${this.lastRound?.results?.[team].points < 0 ? ' minus' : ''}">最後 ${signed(this.lastRound.results[team].points)}</span>` : ''}<b class="r-score ${scores[team] < 0 ? 'over' : ''}">${scores[team]}</b></li>`).join('');
+        // どちらも目標に届かずに終わったときは、理由を添える
+        const line = loseLine(this.view.target);
+        const losers = scores.every(s => s < this.view.target) ? [mine, 1 - mine].filter(team => scores[team] <= line) : [];
+        $('#result-note').textContent = losers.length === 0 ? ''
+            : `${losers.length > 1 ? 'どちらの組も' : `${this.teamName(losers[0])}が`}${minus(line)}点以下になりました`;
+        $('#result-note').hidden = losers.length === 0;
         $('#result').showModal();
     }
 

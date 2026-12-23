@@ -90,6 +90,7 @@
     <dialog id="result" class="sheet">
         <h2 id="result-title" tabindex="-1" autofocus></h2>
         <ol id="result-list" class="result-list"></ol>
+        <p id="result-note" class="muted note"></p>
         <div class="buttons">
             <button id="again" class="btn primary">もう一度</button>
             <button id="result-home" class="btn secondary">ホーム</button>
@@ -116,6 +117,7 @@
             <div data-pic="broken"></div>
             <h3 data-tab="点数">点数</h3>
             <p>組のビッドの合計が目標です。組で取ったトリックが目標以上なら、目標×10点に、超えた1トリックごとに1点（バッグ）。足りなければ、目標×10点を引かれます。</p>
+            <p>点が<strong>−200点</strong>（250点戦では<strong>−100点</strong>）以下になった組は、その時点で負けです。</p>
             <div data-pic="score"></div>
             <h3 data-tab="バッグ">バッグ</h3>
             <p>バッグは組ごとにためていき、10たまるごとに−100点になります（バッグは10減ります）。目標より多く取りすぎないことも大切です。</p>
