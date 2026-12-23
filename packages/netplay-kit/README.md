@@ -1,6 +1,6 @@
 # netplay-kit
 
-web-games のオンライン対戦のあるゲームに共通の、オンライン対戦の部屋の仕組み（版は `package.json` の `version`、今は 1.27.0）。全体の構成と決まりは [docs/online.md](../../docs/online.md)。この README は、部品そのものの仕様（ゲームの定義・`ctx`・メッセージ・NetplayClient・同期）を書く。
+web-games のオンライン対戦のあるゲームに共通の、オンライン対戦の部屋の仕組み（版は `package.json` の `version`、今は 1.30.0）。全体の構成と決まりは [docs/online.md](../../docs/online.md)。この README は、部品そのものの仕様（ゲームの定義・`ctx`・メッセージ・NetplayClient・同期）を書く。
 
 - 部屋の作成・参加・再接続・退出・ホストの引き継ぎ・開始・再戦・CPU・スタンプ・接続の生存確認を、ゲームに共通の部品として持つ
 - ゲームの中身は「ゲームの定義」として外から差し込む（共通部品からゲームのコードは import しない）
@@ -445,10 +445,7 @@ web-games では、全ゲームを1つの WebSocket の API・Lambda・テーブ
 画面側（`client/`）だけを、各ゲームに写す。web-games の直下で実行する。
 
 ```bash
-# 初めて：画面側だけを写す（lock の serverDir は null になる）
-node packages/netplay-kit/scripts/sync.mjs games/<ゲーム> --client-only
-
-# 2回目から：lock の場所を使って同期する
+# 画面側を写す（2回目からは lock の場所を使う。lock の serverDir は null）
 node packages/netplay-kit/scripts/sync.mjs games/<ゲーム>
 
 # コピー先が手で直されていないか確かめる（直されていたら終了コード1。netplay-kit より古ければ知らせる）
@@ -457,10 +454,9 @@ node packages/netplay-kit/scripts/sync.mjs check games/<ゲーム>
 
 - 写すのは `netplay-client.js`・`netplay-client.mjs`・`netplay-lobby.js`・`user-stats.js`。場所は、`public/js` があれば `public/js/netplay/`、なければ `js/netplay/`（`--client-dir` で変えられる。2回目からは lock の場所を使う）
 - 写しの先頭には、版とコミットを書いた1行が付く
-- ゲームの直下の `netplay-kit.lock.json` には、版（package.json の version）・コミット・`serverDir`（web-games では null）・`clientDir`・各ファイルの sha256 が入る。コピー先が手で直されていたら、同期は止まる（`--force` で上書きする）
+- ゲームの直下の `netplay-kit.lock.json` には、版（package.json の version）・コミット・`serverDir`（いつも null）・`clientDir`・各ファイルの sha256 が入る。コピー先が手で直されていたら、同期は止まる（`--force` で上書きする）
 - 直したいところがあれば、netplay-kit で直してテストし、コミットしてから各ゲームに同期する。写しの流れ（元の変更と写し直しを同じ流れでコミットする）は、[docs/architecture.md](../../docs/architecture.md) の「共通部品の写し」
-- netplay-kit の `server/`・`client/` にコミットしていない変更があれば、同期は止まる（ほかの作業の途中のコードを配らないように）。作業中のまま試しに配るときだけ `--allow-dirty` を付ける（lock のコミットに `-dirty` が付く）
-- web-games の外のリポジトリには、サーバー側も写せる（`--server-dir`。lock の `serverDir` が null でないとき）
+- netplay-kit の `client/` にコミットしていない変更があれば、同期は止まる（ほかの作業の途中のコードを配らないように）。作業中のまま試しに配るときだけ `--allow-dirty` を付ける（lock のコミットに `-dirty` が付く）
 
 ### サーバー側は写さない
 
@@ -596,3 +592,4 @@ expect(server.store.writes).toBe(...);              // 保存・読み込みの�
 - 1.27.0：記録の API（`stats-handler.js`）：①書き込む API（`POST /results`・`PUT /favorites`）に、1 IP・1日 1000 件の上限（超えたら 429。数える項目は `RATE#<日（UTC）>#<IP の印>`、`rate-limit.js` の `claimRate`。`DynamoStatsStore`・`MemoryStatsStore` に `claimRate` を足した。`claimRate` を持たない保存先は数えない）。②`POST /rename`（本文 `{ from, to }`。パスワードなし。旧名の記録（数・お気に入り・履歴）を新しい名前へ移す）。本体は1回の `TransactWrite`（新名へ Put・旧名の Delete・30日の写し `MOVED#<旧キー>`）、履歴は 25 件ずつ pk を付け替え、約6秒で打ち切って `done: false` を返す（同じ本文で呼び直すと続きから進む）。新しい名前にすでに記録があれば 409、1 IP・1日 20 回まで（429）。保存先に `renameUser` を足した（`DynamoStatsStore`・`MemoryStatsStore`）。上限は `createStatsHandler({ limits: { writes, renames } })` で差し替えられる。`dev-server.js` は接続元の IP を渡す。サーバーだけの変更で、ゲームへの同期は要らない（`user-stats.js` は変えていない。名前を変える画面は入口のページ `scripts/portal/`）。AWS：`POST /rename` のルートの追加が要る（`server/template.yaml`）
 - 1.29.0：サーバー：みんなの順位（`GET /stats/online` と保存先の `onlineTotals`）と、記録の印の別テーブル（`RESULT_TABLE_NAME`）をやめた。利用者ごとの数と遊んだ履歴の記録は変わらない。画面側の部品は変わらない
 - 1.28.0：サーバー：切断の片付けを保存のぶつかりで諦めた席を、あとの 410 の片付けで拾う／token で別の部屋へ移ると前の部屋を出る／入れない部屋への `join` では今いる部屋を出ない／router は知らない名前のゲームを覚えない／`lobby.leaveEffect` と定義の `leaveEffect`／切断の猶予は対戦の開始から数え直す。画面：抜けた記録を古い版で埋める／公開したページの `?server=`・`?stats=` は手元のサーバーだけ／記録の API の URL を `online-url.js` から読む／抜けた席の扱いに合わせた文／期限の切れた共有の参加情報を起動時に消す。ゲームへの同期が要る
+- 1.30.0：サーバー：①切断中にホストがゲームを変えても、token が席か観戦者のものなら、元のゲームの接続から部屋に戻れる（画面は `lobby.game` を見て移る）／②記録の API は、どんなゲームの名前の記録も読める。`createStatsHandler({ knownGames })` を渡すと、`POST /results` は一覧にない名前を 400 で断り、`PUT /favorites` は除く（保存済みの名前は残す。web-games の一覧は `scripts/build-server.mjs` が入れる）／③残っている人の席がない部屋では CPU を進めない／④保存がぶつかったときは8回まで試し、やり直す前に 10〜50 ミリ秒の乱数の待ちを入れる（`RoomService` の `retryWait` で差し替える。テストの道具は待たない）。同期：サーバー側を写す道（`--server-dir`）をなくした。画面側の部品は変わらないので、ゲームへの同期は要らない

@@ -23,15 +23,21 @@ describe('同期の仕組み', () => {
 
     const lock = () => JSON.parse(fs.readFileSync(path.join(repo, 'netplay-kit.lock.json'), 'utf8'));
 
-    it('決まったフォルダにコピーし、版と各ファイルのハッシュを書く', () => {
+    it('画面側だけを決まったフォルダにコピーし、版と各ファイルのハッシュを書く（serverDir は null）', () => {
         expect(run([repo])).toBe(0);
-        expect(fs.existsSync(path.join(repo, 'server/netplay/room-service.js'))).toBe(true);
-        expect(fs.existsSync(path.join(repo, 'js/netplay/netplay-client.mjs'))).toBe(true);
+        expect(fs.existsSync(path.join(repo, 'server'))).toBe(false);
         const { version, serverDir, clientDir, files } = lock();
         expect(version).toMatch(/^\d+\.\d+\.\d+$/);
-        expect([serverDir, clientDir]).toEqual(['server/netplay', 'js/netplay']);
-        expect(Object.keys(files)).toHaveLength(17);
-        expect(fs.readFileSync(path.join(repo, 'server/netplay/handler.js'), 'utf8')).toMatch(/^\/\/ netplay-kit .*からコピーしたファイル/);
+        expect([serverDir, clientDir]).toEqual([null, 'js/netplay']);
+        expect(Object.keys(files)).toEqual(['js/netplay/netplay-client.js', 'js/netplay/netplay-client.mjs', 'js/netplay/netplay-lobby.js', 'js/netplay/user-stats.js']);
+        expect(fs.readFileSync(path.join(repo, 'js/netplay/netplay-lobby.js'), 'utf8')).toMatch(/^\/\/ netplay-kit .*からコピーしたファイル/);
+        expect(run(['check', repo])).toBe(0);
+    });
+
+    it('--client-only を付けても同じ', () => {
+        expect(run([repo, '--client-only'])).toBe(0);
+        expect(Object.keys(lock().files)).toHaveLength(4);
+        expect(run([repo])).toBe(0);
         expect(run(['check', repo])).toBe(0);
     });
 
@@ -50,7 +56,7 @@ describe('同期の仕組み', () => {
 
     it('手で直されたら check が失敗し、同期は止まる（--force で上書きできる）', () => {
         run([repo]);
-        const file = path.join(repo, 'server/netplay/room-service.js');
+        const file = path.join(repo, 'js/netplay/netplay-lobby.js');
         fs.appendFileSync(file, '// 手で直した\n');
         expect(run(['check', repo])).toBe(1);
         expect(run([repo])).toBe(1);
@@ -62,35 +68,24 @@ describe('同期の仕組み', () => {
     it('消したファイルや、同期していないファイルも check で見つける', () => {
         run([repo]);
         fs.rmSync(path.join(repo, 'js/netplay/netplay-client.mjs'));
-        fs.writeFileSync(path.join(repo, 'server/netplay/extra.js'), '');
+        fs.writeFileSync(path.join(repo, 'js/netplay/extra.js'), '');
         expect(run(['check', repo])).toBe(1);
         const messages = console.error.mock.calls.flat().join('\n');
         expect(messages).toContain('見つかりません: js/netplay/netplay-client.mjs');
-        expect(messages).toContain('同期していないファイル: server/netplay/extra.js');
-    });
-
-    it('--client-only なら画面側だけをコピーし、次からは lock を見て画面側だけを同期・確認する', () => {
-        expect(run([repo, '--client-only'])).toBe(0);
-        expect(fs.existsSync(path.join(repo, 'server/netplay'))).toBe(false);
-        expect(lock().serverDir).toBeNull();
-        expect(Object.keys(lock().files)).toEqual(['js/netplay/netplay-client.js', 'js/netplay/netplay-client.mjs', 'js/netplay/netplay-lobby.js', 'js/netplay/user-stats.js']);
-        expect(run([repo])).toBe(0);
-        expect(fs.existsSync(path.join(repo, 'server/netplay'))).toBe(false);
-        expect(run(['check', repo])).toBe(0);
+        expect(messages).toContain('同期していないファイル: js/netplay/extra.js');
     });
 
     it('初めての同期で、コピー先にファイルがあれば止める', () => {
-        fs.mkdirSync(path.join(repo, 'server/netplay'), { recursive: true });
-        fs.writeFileSync(path.join(repo, 'server/netplay/room-service.js'), '// 前からあるファイル');
+        fs.mkdirSync(path.join(repo, 'js/netplay'), { recursive: true });
+        fs.writeFileSync(path.join(repo, 'js/netplay/netplay-client.js'), '// 前からあるファイル');
         expect(run([repo])).toBe(1);
     });
 
-    it('コピーしたサーバー側は、コピー先でも import がつながる', async () => {
+    it('サーバー側を写していた前の lock は、写したファイルを消さないように止める', () => {
         run([repo]);
-        const { createTestServer } = await import(path.join(repo, 'server/netplay/testing.js'));
-        const { default: race } = await import('../examples/race-game.js');
-        const server = createTestServer(race);
-        const [a] = await server.createRoom(['A']);
-        expect(a.last('joined').roomCode).toMatch(/^\d{4}$/);
+        fs.writeFileSync(path.join(repo, 'netplay-kit.lock.json'), JSON.stringify({ ...lock(), serverDir: 'server/netplay' }));
+        expect(run([repo])).toBe(1);
+        expect(run([repo, '--force'])).toBe(0);
+        expect(lock().serverDir).toBeNull();
     });
 });
