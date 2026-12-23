@@ -77,14 +77,17 @@ const lightsOut = {
         return { solved: isOff(lightsOf(puzzle, state.presses)), errors: [] };
     },
 
-    // 次の一手：今の盤を全部消す最少の押し方の、先頭の1マス
+    // 次の一手：今の盤を全部消す最少の押し方の、先頭の1マス（左上から順）。理由は、遊び方の「上から消す」コツに合わせて伝える
+    // 2段目より下が先頭なら、それより上の段には押すマスがないので、真上のライトは点いていて、消せるのはそのマスだけ
     hint(puzzle, state) {
         if (!validPuzzle(puzzle) || !validState(puzzle, state)) return null;
         const lights = lightsOf(puzzle, state.presses);
         if (isOff(lights)) return null;
         const best = minSolution(puzzle.size, lights);
         const cell = best.presses.indexOf(1);
-        return { input: { cell }, cells: [cell], message: `ここを押します。あと ${best.weight} 手で、すべて消せます` };
+        return { input: { cell }, cells: [cell], message: cell < puzzle.size
+            ? `最上段の押し方で、下の残り方が決まります（あと ${best.weight} 手）`
+            : `真上のライトを消せるのは、もうここだけです（あと ${best.weight} 手）` };
     },
 
     // 試験用：でたらめな1手
