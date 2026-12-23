@@ -1,4 +1,4 @@
-// packages/pwa 1.5.0 からコピーしたファイル。ここでは直さず、packages/pwa で直してから同期する
+// packages/pwa 1.6.0 からコピーしたファイル。ここでは直さず、packages/pwa で直してから同期する
 /**
  * ES モジュールから Pwa を使うための入口（中身は pwa.js）
  *   import { preventZoom, registerServiceWorker, openFeedback, markPlayStarted } from './pwa.mjs';
