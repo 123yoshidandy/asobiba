@@ -4,7 +4,7 @@
  * 置き方：手札を押して選び、光るマスを押す。または、手札から盤へ指で引っぱる。置いたタイルを押すと手札に戻る
  */
 
-import LocalGameController, { loadSavedGame, clearSavedGame, CPU_STEP_DELAY_MS } from './game-controller.js';
+import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame, CPU_STEP_DELAY_MS } from './game-controller.js';
 import { MIN_PLAYERS, MAX_PLAYERS, normalizeLevel } from './game.js';
 import { checkPlacements, keyOf, frontier, generateMoves, HAND_SIZE } from './board.js';
 import { tileDefs, tileGroup, tileSvg } from './art.js';
@@ -14,7 +14,7 @@ import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl } from './online-config.js';
 import { currentUser, recordResult, outcomeFromWinners } from './netplay/user-stats.js';
 import * as Motion from './motion/motion.js';
-import { loadJson, saveJson } from './safe-storage.js';
+import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
 
 const GAME = 'qwirkle';
 
@@ -124,6 +124,10 @@ export default class UI {
         $('resume').addEventListener('click', () => {
             const saved = loadSavedGame();
             if (saved) this.startWith(saved);
+            else {
+                notifyBrokenSave();
+                this.renderTitle();
+            }
         });
         $('open-help-title').addEventListener('click', () => this.openHelp());
         $('online-button').addEventListener('click', () => this.online.open());
@@ -132,7 +136,7 @@ export default class UI {
     renderTitle() {
         $('count').querySelectorAll('button').forEach(b => b.classList.toggle('on', Number(b.dataset.count) === this.settings.count));
         $('level').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.level === this.settings.level));
-        $('resume').hidden = !loadSavedGame();
+        $('resume').hidden = !peekSavedGame();
         $('online-button').hidden = !this.online.available;
     }
 

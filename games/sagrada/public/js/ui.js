@@ -8,7 +8,7 @@
 
 import { COLOR_INFO, PATTERNS, TOOLS, OBJECTIVES, ROUNDS } from './data.js';
 import { legalCells, canMove, applyMove, objectiveScore, privateScore } from './rules.js';
-import LocalGameController, { loadSavedGame, clearSavedGame } from './game-controller.js';
+import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
 import { normalizeLevel } from './cpu-player.js';
 import { symbolsSvg, icon, dieHtml, windowHtml, difficultyDots, colorChip, titleArtSvg } from './art.js';
 import { pic } from './help-pictures.js';
@@ -18,7 +18,7 @@ import { getServerUrl, GAME } from './online-config.js';
 import { currentUser, recordResult, outcomeFromWinners } from './netplay/user-stats.js';
 import { MIN_PLAYERS, MAX_PLAYERS } from './game.js';
 import * as Motion from './motion/motion.js';
-import { loadJson, saveJson } from './safe-storage.js';
+import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
 
 // 自分の操作の音：窓を選ぶ・ダイスを取って置く・置く・道具（払う）・値を決める・番を終える
 const COMMAND_SOUND = { choose: 'place', draft: 'place', place: 'place', tool: 'pay', fluxValue: 'select', end: 'select' };
@@ -113,7 +113,7 @@ export default class UI {
         this.stopGame();
         $('#screen-game').hidden = true;
         $('#screen-title').hidden = false;
-        $('#resume').hidden = !loadSavedGame();
+        $('#resume').hidden = !peekSavedGame();
         $('#online-button').hidden = !this.online.available;
         this.renderSetup();
     }
@@ -195,6 +195,10 @@ export default class UI {
         $('#resume').addEventListener('click', () => {
             const saved = loadSavedGame();
             if (saved) this.startGame(saved);
+            else {
+                notifyBrokenSave();
+                this.showTitle();
+            }
         });
         $('#again').addEventListener('click', () => {
             if (this.controller?.isOnline) {

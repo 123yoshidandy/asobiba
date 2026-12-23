@@ -11,7 +11,7 @@ import {
     FACTIONS, FACTION_INFO, CARDS, SUIT_NAMES, ITEM_NAMES, BUILDING_NAMES, DECREE, DECREE_NAMES, LEADERS, CHARACTERS,
     RELATION_NAMES, QUESTS, CLEARINGS, MARQUISE_COST, MARQUISE_VP, ROOST_VP, SYMPATHY_COST, SYMPATHY_VP, WIN_SCORE
 } from './data.js';
-import LocalGameController, { loadSavedGame, clearSavedGame } from './game-controller.js';
+import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
 import BoardView from './board-view.js';
 import { renderHelpPictures } from './help-pictures.js';
 import { cardHtml, cardText, suitDot, questHtml, emblemSvg, FACTION_COLORS } from './art.js';
@@ -22,7 +22,7 @@ import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl, GAME } from './online-config.js';
 import { currentUser, recordResult, outcomeFromWinners } from './netplay/user-stats.js';
 import { MIN_PLAYERS, MAX_PLAYERS, normalizeLevel } from './game.js';
-import { loadJson, saveJson } from './safe-storage.js';
+import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
 
 // 自分の操作の音（書いていない行動は place）
 const COMMAND_SOUND = {
@@ -124,7 +124,7 @@ export default class UI {
         this.stopGame();
         $('#screen-game').hidden = true;
         $('#screen-title').hidden = false;
-        $('#resume').hidden = !loadSavedGame();
+        $('#resume').hidden = !peekSavedGame();
         $('#online-button').hidden = !this.online.available;
         this.renderSetup();
     }
@@ -200,6 +200,10 @@ export default class UI {
         $('#resume').addEventListener('click', () => {
             const saved = loadSavedGame();
             if (saved) this.startGame(saved);
+            else {
+                notifyBrokenSave();
+                this.showTitle();
+            }
         });
         $('#again').addEventListener('click', () => {
             if (this.controller?.isOnline) {

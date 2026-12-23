@@ -17,6 +17,7 @@ import { music } from './music.js';
 import * as Motion from './motion/motion.js';
 import { renderHelpPictures } from './help-pictures.js';
 import { preventZoom, registerServiceWorker } from './pwa.mjs';
+import { notifyBrokenSave } from './safe-storage.js';
 
 // 自分の操作の音：買って置く・革のパッチを置く・進んでボタンを得る
 const COMMAND_SOUND = { buy: 'place', leather: 'place', advance: 'gain' };
@@ -181,7 +182,7 @@ function showScene(scene) {
 
 function renderTitle() {
     for (const b of document.querySelectorAll('#level-select button')) b.classList.toggle('on', b.dataset.value === app.settings.level);
-    $('#resume-button').hidden = !LocalGameController.loadSaved();
+    $('#resume-button').hidden = !LocalGameController.peekSaved();
     $('#online-button').hidden = !online.available;
 }
 
@@ -668,6 +669,10 @@ function init() {
     $('#resume-button').addEventListener('click', () => {
         const saved = LocalGameController.loadSaved();
         if (saved) startGame(saved);
+        else {
+            notifyBrokenSave();
+            renderTitle();
+        }
     });
     $('#play').addEventListener('click', onPlayClick);
 

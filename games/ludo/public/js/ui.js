@@ -6,7 +6,7 @@
  * - 人の欄（#status）に、色の模様・名前・ゴールの数を出す
  */
 
-import LocalGameController, { loadSavedGame, clearSavedGame, CPU_STEP_DELAY_MS } from './game-controller.js';
+import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame, CPU_STEP_DELAY_MS } from './game-controller.js';
 import * as Motion from './motion/motion.js';
 import { GOAL, PIECES, YARD } from './rules.js';
 import { eventText } from './game.js';
@@ -17,7 +17,7 @@ import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl } from './online-config.js';
 import { currentUser, recordResult, outcomeFromWinners } from './netplay/user-stats.js';
-import { loadJson, saveJson } from './safe-storage.js';
+import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
 
 const GAME = 'ludo';
 const SETTINGS_KEY = 'ludo.settings';
@@ -115,7 +115,11 @@ export default class UI {
         $('start').addEventListener('click', () => this.startNew());
         $('resume').addEventListener('click', () => {
             const saved = loadSavedGame();
-            if (!saved) return;
+            if (!saved) {
+                notifyBrokenSave();
+                this.showTitle();
+                return;
+            }
             try {
                 this.start(saved);
             } catch (error) {
@@ -184,7 +188,7 @@ export default class UI {
         clearTimeout(this.autoTimer);
         this.autoTimer = null;
         this.renderSettings();
-        $('resume').hidden = !loadSavedGame();
+        $('resume').hidden = !peekSavedGame();
         $('online-button').hidden = !this.online.available;
         $('screen-game').hidden = true;
         $('screen-title').hidden = false;
