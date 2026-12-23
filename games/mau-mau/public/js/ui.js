@@ -797,7 +797,7 @@ export default class UI {
         const last = d.round + 1 >= d.rounds;
         $('#banner').innerHTML = `<div class="banner-card" role="status">
             <h3>第${event.round + 1}局の結果</h3>
-            <p class="banner-note">${title}</p>
+            <p class="banner-note">${escapeHtml(title)}</p>
             <ul class="banner-list">${rows}</ul>
             <p class="banner-next">${last ? 'タップで最終結果へ' : 'タップで次の局へ'}</p>
         </div>`;
