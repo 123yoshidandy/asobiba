@@ -41,8 +41,6 @@
 | `packages/netplay-kit/server/play-history.js` | 遊んだ履歴の項目の作り方・問い合わせの確かめ・期間ごとのまとめ（`DynamoStatsStore`・`MemoryStatsStore` が使う） |
 | `server/template.yaml` の `HistoryTable` | 遊んだ履歴のテーブル（`pk`・`sk`。消さずに残す。TTL なし）。`GameFunction`・`StatsFunction` に `HISTORY_TABLE_NAME` と権限 |
 | `scripts/portal/history.js`・`history-view.js` | 入口のページの「記録」のタブの切り替えと「履歴」タブ（月 → 日 → 1回ずつ。オンライン・オフラインで絞る） |
-| `scripts/history-backfill.mjs` | 履歴を残し始める前の数から、履歴を補う（下の「遊んだ履歴を補う」） |
-| `scripts/user-stats-coverage.mjs` | オンラインの結果を取り出せるゲームを数える（全員 CPU で終わりまで進めて試す） |
 
 記録の API の場所は、公開したページではサイトの直下の `online-url.js` の `DEPLOYED_STATS_URL`（`node scripts/set-online-url.mjs --stats <StatsApiUrl>` で書く。読めないときは `user-stats.js` の定数）。手元では `http://localhost:8787`（`?server=ws://localhost:<ポート>` ならそのポート、`?stats=` で変えられる。公開したページの `?server=`・`?stats=` は手元のサーバーだけを受け付ける）。要望のページ（`scripts/feedback/page.mjs`）も、組み立てるときに `online-url.js` の `DEPLOYED_STATS_URL` を読む
 
@@ -86,21 +84,9 @@
   - 形の違う問い合わせ（名前なし・期間が数でない・始めが終わりより後・limit が範囲外・cursor の形が違う・by が month／day 以外）は 400
 - **画面**：入口のページの「記録」のダイアログの「履歴」タブ（「すべて／オンライン／オフライン」で絞れる）。履歴は、月の一覧（月ごとの回数の棒と、ゲームごとの回数）→ 月を押すと日の一覧 → 日を押すとその日の1回ずつ（時刻（日本時間）・ゲーム・オンライン／オフライン・相手・勝ち負け）。補った記録は時刻の代わりに「補った記録」と出し、日時が正確でないことを書き添える
 
-### 遊んだ履歴を補う（scripts/history-backfill.mjs）
+### 補った記録（backfilled）
 
-履歴を残し始める前の数（`on|`・`off|`・`v|`）から、1回ずつの項目を作る（`backfilled: true`）。
-
-- オフライン：そのゲームを実装した日時（`games/<g>/package.json` を足した最初のコミット）。オンライン：その日時から 2026-12-07 23:59:59 JST までの一様な乱数（シード付き。何度作っても同じ）
-- 勝ち・負け・引き分け・結果なしの数は記録とちょうど同じ（並びは乱数）。オンラインの相手は、人の相手ごとの回数だけその人。両方の側に記録のある対戦は2人の履歴に同じ時刻で入れ、なるべく勝ち↔負けを組にする（協力は同じ結果どうし）
-- `t|<ゲーム>`（最後に遊んだ時刻）がまだないものは、作った中でいちばん新しい時刻を入れる（`if_not_exists`）
-- 履歴のテーブルにもうある（補ったのでない）項目の分は、数から引いてから作る（デプロイ後に遊んだ分を重ねない）
-
-手順（デプロイして `HistoryTable` ができてから）：
-
-1. `node scripts/history-backfill.mjs --dry-run --out <計画.json>`：まとめ（利用者ごと・ゲームごとの回数と勝ち負け、日付の範囲）を出し、計画を JSON に書く。書き込みはしない
-2. `node scripts/history-backfill.mjs --write --plan <計画.json>`：計画を書く（`batch-write-item`）。`sk` がもうある項目は飛ばすので、途中で止まっても流し直せば続きから
-
-AWS の資格情報は `AWS_PROFILE`・`AWS_REGION` で渡す（aws CLI を使う）。テーブル名は既定でスタック `web-games-online` から引く（`--stats-table`・`--history-table` でも渡せる）。
+履歴を残し始める前の分は、利用者ごとの数から1回ずつの項目を作って補った（`backfilled: true`。日時は正確ではない）。移行は済んだので、道具は消した。
 
 ## デプロイ
 
@@ -108,7 +94,7 @@ AWS の資格情報は `AWS_PROFILE`・`AWS_REGION` で渡す（aws CLI を使�
 
 ## どのゲームの結果が記録されるか
 
-オンライン対戦の結果は、全ゲームで記録される。勝ち負けは、定義の `result` か、`game` の決まった形の項目から取り出す（取れなければ回数だけを数える）。取れるかは `node scripts/user-stats-coverage.mjs` で確かめる。CPU だけで終わりまで進めて試すので、CPU のないゲームと、CPU が予定で進むゲーム（パズル・ひとり用の競争）は「試せない」になる。定義に `result` のあるものは、そのままでよい。
+オンライン対戦の結果は、全ゲームで記録される。勝ち負けは、定義の `result` か、`game` の決まった形の項目から取り出す（取れなければ回数だけを数える）。定義に `result` のあるものは、そのままでよい。
 
 ローカル対戦の結果は、画面が `recordResult` で送る。新しいゲームでは次のようにする（azul・seven-wonders が見本）。
 
