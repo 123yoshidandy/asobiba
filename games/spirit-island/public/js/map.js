@@ -76,7 +76,7 @@ const matches = (L, cardId) => {
 };
 
 // 地図の SVG。opts: picks（選べる土地の Set）・recommended（おすすめの土地）・selected（選んだ土地）
-export function mapSvg(view, { picks = null, recommended = null, selected = null } = {}) {
+export function mapSvg(view, { picks = null, recommended = null, selected = null, news = null } = {}) {
     const { width, height, places } = mapLayout(view.n);
     const parts = [];
     places.forEach((place, b) => {
@@ -88,7 +88,7 @@ export function mapSvg(view, { picks = null, recommended = null, selected = null
     view.lands.forEach(L => {
         const poly = landPolygon(view.n, L.board, L.num);
         const [cx, cy] = centroid(poly);
-        const cls = ['land', picks?.has(L.id) ? 'pick' : '', recommended === L.id ? 'recommended' : '', selected === L.id ? 'selected' : '', picks && !picks.has(L.id) ? 'dim' : ''].join(' ');
+        const cls = ['land', picks?.has(L.id) ? 'pick' : '', recommended === L.id ? 'recommended' : '', selected === L.id ? 'selected' : '', picks && !picks.has(L.id) ? 'dim' : '', news?.has(L.id) ? 'news-mark' : ''].join(' ');
         const ravage = matches(L, view.invader.ravage) && L.inv.length > 0;
         const build = matches(L, view.invader.build) && L.inv.length > 0;
         const list = tokens(view, L);

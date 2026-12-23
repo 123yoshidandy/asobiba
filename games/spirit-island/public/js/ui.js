@@ -39,6 +39,9 @@ function onlineAdapter(net) {
 }
 
 const SETTINGS_KEY = 'spirit-island.settings';
+const SWITCH_GUARD_MS = 450; // 場面が切り替わった直後の click は無視する（二度押し）
+const GOALS = ['侵略者を1つもなくす', '町と都市をなくす', '都市をなくす']; // 恐怖の段階ごとの勝ちの条件
+const INVADER_EVENTS = ['ravage', 'blight', 'build', 'explore', 'dahanDie'];
 const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
 const ELEMENT_COLORS = { sun: '#f2c230', moon: '#a7b2d6', fire: '#e2572b', air: '#bfe0ee', water: '#3d8fd9', earth: '#8b6b3e', plant: '#4caf50', animal: '#c0392b' };
 const TERRAIN_SHORT = { M: '山', W: '湿', J: '密', S: '砂' };
@@ -110,6 +113,10 @@ export default class UI {
         this.hint = null;
         this.resultShown = false;
         this.newsFrom = 0;
+        this.placing = null;     // 存在を置く土地（中身を見てから決める）
+        this.chosenCard = null;  // 取る・忘れるカード（選んでから決める）
+        this.report = null;      // 次の自分の操作まで残す、侵略者フェイズの出来事
+        this.guardUntil = 0;
         ['home', 'open-help-game', 'open-log'].forEach(id => {
             $(id).innerHTML = ICONS[{ home: 'home', 'open-help-game': 'help', 'open-log': 'log' }[id]];
         });
@@ -233,6 +240,10 @@ export default class UI {
         this.pick = null;
         this.hint = null;
         this.selected = new Set();
+        this.placing = null;
+        this.chosenCard = null;
+        this.report = null;
+        this.sceneKey = '';
         this.closeSheet();
         this.controller = controller;
         $('screen-title').hidden = true;
@@ -255,13 +266,15 @@ export default class UI {
         $('status').addEventListener('click', () => this.openInvaders());
         $('map').addEventListener('click', event => {
             const g = event.target.closest('[data-land]');
-            if (g) this.tapLand(Number(g.dataset.land));
+            if (g && !this.guarded(event)) this.tapLand(Number(g.dataset.land));
         });
         $('tabs').addEventListener('click', event => {
             const tab = event.target.closest('[data-seat]');
             if (!tab) return;
             this.focus = Number(tab.dataset.seat);
             this.pick = null;
+            this.placing = null;
+            this.chosenCard = null;
             this.selected = new Set();
             music.play('select');
             this.render();
@@ -269,7 +282,9 @@ export default class UI {
         $('spirit-bar').addEventListener('click', event => {
             if (event.target.closest('[data-spirit-info]')) this.openSpirit(this.focusSeat());
         });
-        $('actions').addEventListener('click', event => this.tapAction(event));
+        $('actions').addEventListener('click', event => {
+            if (!this.guarded(event)) this.tapAction(event);
+        });
         this.bindLongPress($('actions'));
         $('overlay').addEventListener('click', event => {
             if (event.target === $('overlay') && this.sheetKind !== 'result') this.closeSheet();
@@ -305,6 +320,11 @@ export default class UI {
         }, true);
     }
 
+    // 切り替わった直後の、指やマウスの click か（キーボードは通す）
+    guarded(event) {
+        return event.detail > 0 && performance.now() < this.guardUntil;
+    }
+
     can(seat) {
         return !!this.controller?.canControl(seat);
     }
@@ -320,12 +340,17 @@ export default class UI {
 
     send(seat, command) {
         this.sending = true;
+        this.reportFresh = false;
         const before = this.view;
         const ok = this.controller?.send(seat, command) ?? false;
         this.sending = false;
         if (ok) {
             this.pick = null;
             this.hint = null;
+            this.placing = null;
+            this.chosenCard = null;
+            // この操作で侵略者フェイズになったときは、今の出来事を残す
+            if (!this.reportFresh) this.report = null;
             if (command.type === 'play') this.selected = new Set();
             const v = this.view;
             if (!v?.result) music.play(this.commandSound(command, before, v));
@@ -357,7 +382,14 @@ export default class UI {
             const next = v.actors.find(seat => this.can(seat));
             if (next !== undefined) this.focus = next;
         }
+        // 操作を待たれているのに、動かせない精霊を見ていたら、自分に戻す
+        if (this.focus !== null && !this.can(this.focus) && v.actors.some(seat => this.can(seat))) this.focus = null;
         if (this.pick && !this.pickStillValid()) this.pick = null;
+        if (prev) this.noticeNews(prev, v);
+        const sp = v.spirits[this.focusSeat()];
+        const sceneKey = [v.turn, v.phase, sp.seat, sp.step, sp.prompt?.kind, sp.done].join(':');
+        if (this.sceneKey && sceneKey !== this.sceneKey) this.guardUntil = performance.now() + SWITCH_GUARD_MS;
+        this.sceneKey = sceneKey;
         this.render();
         this.playUpdateSound(prev);
         this.recordLocalResult(v);
@@ -375,6 +407,24 @@ export default class UI {
         if (!controller || controller.isOnline || !view.result) return;
         if (controller.game.players.filter(p => !p.isCPU).length !== 1) return;
         recordResult({ game: GAME, id: `${GAME}-${controller.game.options.seed}`, outcome: view.result.won ? 'win' : 'loss' });
+    }
+
+    // 侵略者フェイズの出来事を残し、使えずに飛ばした自分の力を知らせる
+    noticeNews(prev, v) {
+        const fresh = v.logs.filter(l => l.n > prev.logTotal);
+        const at = fresh.findIndex(l => l.kind === 'phase' && l.text.includes('侵略者フェイズ'));
+        if (at >= 0) {
+            const rest = fresh.slice(at + 1);
+            const end = rest.findIndex(l => l.kind === 'phase');
+            this.report = {
+                lines: rest.slice(0, end < 0 ? rest.length : end).map(l => l.text),
+                lands: new Set(v.events.filter(e => INVADER_EVENTS.includes(e.type)).map(e => e.land))
+            };
+            this.reportFresh = true;
+        }
+        const mine = v.spirits.filter(sp => this.can(sp.seat)).map(sp => SPIRITS[sp.key].short);
+        const skipped = fresh.filter(l => l.text.endsWith('は対象がないので使えない') && mine.some(name => l.text.startsWith(`${name}：`)));
+        if (skipped.length) this.toast(skipped.map(l => l.text).join('\n'));
     }
 
     pickStillValid() {
@@ -416,7 +466,7 @@ export default class UI {
         const hintLand = this.hintCommand(seat);
         const recommended = hintLand?.command?.land ?? null;
         const recommendedDest = this.pick?.dest && hintLand?.command?.dest !== undefined ? hintLand.command.dest : null;
-        $('map').innerHTML = mapSvg(v, { picks, recommended: recommendedDest ?? recommended, selected: this.pick?.land ?? null });
+        $('map').innerHTML = mapSvg(v, { picks, recommended: recommendedDest ?? recommended, selected: this.pick?.land ?? this.placing, news: this.report?.lands ?? null });
         this.renderTabs(v, seat);
         this.renderSpiritBar(v, sp);
         this.renderActions(v, sp);
@@ -495,6 +545,12 @@ export default class UI {
         } else if (v.phase === 'fast' || v.phase === 'slow') {
             html.push(this.powerPhaseHtml(v, sp));
         }
+        if (!v.result) {
+            if (this.report?.lines.length && !this.pick) {
+                html.unshift(`<div class="report"><p>このターンの侵略者</p><ul>${this.report.lines.map(text => `<li>${escapeHtml(text)}</li>`).join('')}</ul></div>`);
+            }
+            html.unshift(`<p class="goal">勝ち：${GOALS[v.fear.tl - 1]}</p>`);
+        }
         $('actions').innerHTML = html.join('');
     }
 
@@ -525,9 +581,12 @@ export default class UI {
                 cards: () => `カード列 → ${def.cards[sp.cardIdx] === 'R' ? '取り戻し' : `${def.cards[sp.cardIdx]}枚`}`,
                 destroyed: () => `壊された存在（${sp.destroyed}）`
             };
+            const land = sp.presenceLands.includes(this.placing) ? this.placing : null;
+            const info = land === null ? null : this.landInfo(land);
             return `<p class="msg">存在を置く（範囲${p.range}）：列を選び、光る土地を押す</p><div class="row tracks">`
                 + sources.map(src => `<button type="button" class="btn secondary track${this.track === src ? ' on' : ''}" data-act="track" data-track="${src}">${next[src]()}</button>`).join('')
-                + '</div>';
+                + '</div>'
+                + (info ? `<p class="msg">${info.title}：${info.rows.join('　') || '何もない'}${info.flags.length ? `<small>${info.flags.join('・')}</small>` : ''}</p><div class="row"><button type="button" class="btn primary" data-act="place-here">ここに置く</button></div>` : '');
         }
         if (p?.kind === 'deck') {
             const minorOk = v.minorCount > 0 || true;
@@ -536,11 +595,11 @@ export default class UI {
                 + `<button type="button" class="btn secondary" data-act="deck" data-deck="major">大いなる力<small>（1枚忘れる）</small></button></div>`;
         }
         if (p?.kind === 'pick') {
-            return `<p class="msg">1枚を選ぶ（${p.deck === 'major' ? '大いなる力' : '小さな力'}）</p><div class="cards">${p.cards.map(id => cardHtml(id, { attrs: 'data-act="pick"' })).join('')}</div>`;
+            return `<p class="msg">1枚を選ぶ（${p.deck === 'major' ? '大いなる力' : '小さな力'}）</p>${this.chooseCardHtml(p.cards, 'pick', 'このカードを取る')}`;
         }
         if (p?.kind === 'forget') {
             const pool = [...sp.hand, ...sp.discard].filter(id => id !== p.gained);
-            return `<p class="msg">忘れるカードを1枚選ぶ</p><div class="cards">${pool.map(id => cardHtml(id, { attrs: 'data-act="forget"' })).join('')}</div>`;
+            return `<p class="msg">忘れるカードを1枚選ぶ</p>${this.chooseCardHtml(pool, 'forget', 'このカードを忘れる')}`;
         }
         if (sp.step === 'play') {
             [...this.selected].forEach(id => { if (!sp.hand.includes(id)) this.selected.delete(id); });
@@ -551,6 +610,28 @@ export default class UI {
                 + `<div class="row"><button type="button" class="btn primary" data-act="play"${over ? ' disabled' : ''}>${this.selected.size ? `使う（費用${cost}）` : 'カードを使わない'}</button></div>`;
         }
         return `<p class="msg">ほかの精霊を待っています</p>${sp.played.length ? `<div class="cards">${sp.played.map(id => cardHtml(id)).join('')}</div>` : ''}`;
+    }
+
+    // 取る・忘れるカードは、選んでから決める
+    chooseCardHtml(ids, act, label) {
+        const chosen = ids.includes(this.chosenCard) ? this.chosenCard : null;
+        return `<div class="cards">${ids.map(id => cardHtml(id, { extra: id === chosen ? 'chosen' : '', attrs: `data-act="${act}"` })).join('')}</div>`
+            + `<div class="row"><button type="button" class="btn primary" data-act="confirm-card" data-kind="${act}"${chosen ? '' : ' disabled'}>${label}</button></div>`;
+    }
+
+    // このフェイズの力で、今は使えないものとその理由
+    idleHtml(v, sp) {
+        const listed = new Set(sp.powers.map(p => p.power));
+        const lines = [];
+        const add = (key, def) => {
+            if (def.speed !== v.phase || sp.used.includes(key) || listed.has(key)) return;
+            lines.push(`${def.name}：対象がない（${rangeText(def.range, def.when)}）`);
+        };
+        sp.played.forEach(id => add(`c:${id}`, CARD[id]));
+        const innate = SPIRITS[sp.key].innate;
+        if (sp.innateLevel > 0) add(`i:${innate.id}`, innate);
+        else if (innate.speed === v.phase) lines.push(`${innate.name}：元素が足りない`);
+        return lines.map(text => `<p class="idle">${text}</p>`).join('');
     }
 
     powerPhaseHtml(v, sp) {
@@ -564,7 +645,8 @@ export default class UI {
             return cardHtml(id, { extra: `${kind === 'r' ? 'repeat' : ''}${p.swift ? ' swift' : ''}`, attrs: `data-act="power" data-i="${i}"` });
         });
         return `<p class="msg">${v.phase === 'fast' ? '速い力' : '遅い力'}を使う</p><div class="cards">${tiles.join('')}</div>`
-            + '<div class="row"><button type="button" class="btn secondary" data-act="done">このフェイズを終える</button></div>';
+            + this.idleHtml(v, sp)
+            + `<div class="row"><button type="button" class="btn secondary${tiles.length ? ' weak' : ''}" data-act="done">${tiles.length ? '力を残して終える' : 'このフェイズを終える'}</button></div>`;
     }
 
     // ---- 操作 ----
@@ -589,8 +671,15 @@ export default class UI {
             music.play('select');
             this.render();
         } else if (act === 'deck') this.send(seat, { type: 'deck', deck: el.dataset.deck });
-        else if (act === 'pick') this.send(seat, { type: 'pick', card: el.dataset.card });
-        else if (act === 'forget') this.send(seat, { type: 'forget', card: el.dataset.card });
+        else if (act === 'pick' || act === 'forget') {
+            this.chosenCard = el.dataset.card;
+            music.play('select');
+            this.render();
+        } else if (act === 'confirm-card') this.send(seat, { type: el.dataset.kind, card: this.chosenCard });
+        else if (act === 'place-here') {
+            const track = sp.presenceSources.includes(this.track) ? this.track : sp.presenceSources[0];
+            this.send(seat, { type: 'presence', track, land: this.placing });
+        }
         else if (act === 'toggle') {
             const id = el.dataset.card;
             if (this.selected.has(id)) this.selected.delete(id);
@@ -643,13 +732,15 @@ export default class UI {
         const seat = this.focusSeat();
         const sp = v.spirits[seat];
         if (this.pick) {
-            if (!this.pick.lands.has(id)) return;
+            // 対象でない土地は、中身を見るだけ
+            if (!this.pick.lands.has(id)) return this.openLand(id);
             this.pick.onPick(id);
             return;
         }
         if (sp.prompt?.kind === 'presence' && this.can(seat) && v.actors.includes(seat) && sp.presenceLands.includes(id)) {
-            const track = sp.presenceSources.includes(this.track) ? this.track : sp.presenceSources[0];
-            this.send(seat, { type: 'presence', track, land: id });
+            this.placing = id;
+            music.play('select');
+            this.render();
             return;
         }
         this.openLand(id);
@@ -782,6 +873,15 @@ export default class UI {
     }
 
     openLand(id) {
+        const { title, rows, flags } = this.landInfo(id);
+        this.openSheet({
+            kind: 'land',
+            title,
+            html: `<p class="sheet-text">${rows.length ? rows.join('　') : '何もない'}</p>${flags.length ? `<p class="sheet-sub">${flags.join('・')}</p>` : ''}`
+        });
+    }
+
+    landInfo(id) {
         const v = this.view;
         const L = v.lands[id];
         const count = (k) => L.inv.filter(p => p.k === k).length;
@@ -797,11 +897,7 @@ export default class UI {
         if (L.flags.skipRavage) flags.push('荒らさない');
         if (L.flags.skipExplore) flags.push('探検しない');
         if (L.flags.dahanSafe) flags.push('ダハンはダメージを受けない');
-        this.openSheet({
-            kind: 'land',
-            title: `${landLabel(v, id)}・${TERRAINS[L.terrain]}${L.coastal ? '（海沿い）' : ''}`,
-            html: `<p class="sheet-text">${rows.length ? rows.join('　') : '何もない'}</p>${flags.length ? `<p class="sheet-sub">${flags.join('・')}</p>` : ''}`
-        });
+        return { title: `${landLabel(v, id)}・${TERRAINS[L.terrain]}${L.coastal ? '（海沿い）' : ''}`, rows, flags };
     }
 
     openInvaders() {
@@ -845,13 +941,25 @@ export default class UI {
         this.openSheet({
             kind: 'result',
             title: v.result.won ? '勝利' : '敗北',
-            html: `<p class="sheet-text">${RESULT_TEXT[v.result.reason]}</p><p class="sheet-sub">${LEVELS[v.level].name}・${v.n}体の精霊・${v.turn}ターン目・恐怖カード ${v.fear.earnedCount}/${v.fear.total}</p>`,
+            html: `<p class="sheet-text">${RESULT_TEXT[v.result.reason]}</p>${this.resultDetail(v)}<p class="sheet-sub">${LEVELS[v.level].name}・${v.n}体の精霊・${v.turn}ターン目・恐怖カード ${v.fear.earnedCount}/${v.fear.total}</p>`,
             buttons: [
                 { label: 'もう一度', primary: true, id: 'rematch', run: () => (this.controller?.isOnline ? this.online.rematch() : this.start()) },
                 { label: 'タイトルへ', id: 'result-home', run: () => (this.controller?.isOnline ? this.online.confirmLeave() : this.showTitle()) }
             ],
             closeLabel: '盤面を見る'
         });
+    }
+
+    // 負けの決め手になった精霊・土地
+    resultDetail(v) {
+        let text = '';
+        if (v.result.reason === 'presence') {
+            text = v.spirits.filter(sp => sp.onIsland === 0).map(sp => `${SPIRITS[sp.key].name}の存在が島からなくなった`).join('、');
+        } else if (v.result.reason === 'blight') {
+            const last = [...v.events].reverse().find(e => e.type === 'ravage' && e.damage >= 2);
+            text = last ? `${landLabel(v, last.land)} の荒らしで、荒廃が尽きた` : '';
+        }
+        return text ? `<p class="sheet-sub">${escapeHtml(text)}</p>` : '';
     }
 
     toast(message) {

@@ -1000,7 +1000,11 @@ export function advance(ctx) {
             ctx.log('― 速い力 ―', 'phase');
         } else if (s.phase === 'fast' || s.phase === 'slow') {
             s.spirits.forEach((sp, seat) => {
-                if (!sp.done && availablePowers(s, seat).length === 0) sp.done = true;
+                if (sp.done || availablePowers(s, seat).length) return;
+                // 使っていない力があるのに対象がなければ、知らせてから先へ進む
+                const idle = sp.played.filter(id => CARD[id].speed === s.phase && !sp.used.includes(`c:${id}`));
+                if (idle.length) ctx.log(`${SPIRITS[sp.key].short}：${idle.map(id => CARD[id].name).join('・')}は対象がないので使えない`, 'spirit');
+                sp.done = true;
             });
             if (!s.spirits.every(sp => sp.done)) return;
             if (s.phase === 'fast') {
