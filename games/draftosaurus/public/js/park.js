@@ -5,7 +5,8 @@
 
 import {
     ZONES, ZONE_KEYS, ENCLOSURES, SPECIES_KEYS,
-    FOREST_POINTS, MEADOW_POINTS, LOVE_PAIR_POINTS, TRIO_POINTS, KING_POINTS, ISLAND_POINTS, RIVER_POINTS, TREX_BONUS
+    FOREST_POINTS, MEADOW_POINTS, LOVE_PAIR_POINTS, TRIO_POINTS, KING_POINTS, ISLAND_POINTS, RIVER_POINTS, TREX_BONUS,
+    DIE_FACES
 } from './dinos.js';
 
 export const emptyPark = () => Object.fromEntries(ZONE_KEYS.map(k => [k, []]));
@@ -49,6 +50,16 @@ export function legalZones(park, dino, face, exempt = false) {
     const zones = ENCLOSURES.filter(zone => fitsZone(park, zone, dino) && (exempt || !face || dieAllows(park, zone, face)));
     zones.push('river');
     return zones;
+}
+
+// その場所に置けない理由。置けるなら ''
+export function blockedReason(park, dino, face, exempt, zone) {
+    if (legalZones(park, dino, face, exempt).includes(zone)) return '';
+    if (!fitsZone(park, zone, dino)) {
+        if (park[zone].length >= ZONES[zone].capacity) return `${ZONES[zone].name}はいっぱいです`;
+        return zone === 'forest' ? '同じ種類の森には、1種類だけ置けます' : '違う種類の草原には、まだいない種類だけ置けます';
+    }
+    return `ダイス：${DIE_FACES[face].long}`;
 }
 
 // 王の座：その恐竜の種類を、自分より多く持っている人がいなければ得点

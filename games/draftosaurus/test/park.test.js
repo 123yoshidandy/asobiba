@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { scorePark, legalZones, fitsZone, dieAllows, placementGain } from '../public/js/park.js';
+import { scorePark, legalZones, fitsZone, dieAllows, placementGain, blockedReason } from '../public/js/park.js';
 import { ZONES, ENCLOSURES } from '../public/js/dinos.js';
 import { boardHtml } from '../public/js/board.js';
 import { park } from './helpers.js';
@@ -139,5 +139,16 @@ describe('公園の絵', () => {
         expect(boardHtml(player, { last: { zone: 'love' } }).match(/last-placed/g)).toHaveLength(1);
         expect(boardHtml(player, { last: { zone: 'river' } }).match(/last-placed/g)).toHaveLength(1);
         expect(boardHtml(player)).not.toContain('last-placed');
+    });
+});
+
+describe('置けない理由', () => {
+    it('囲いの決まりと、ダイスの決まりを分けて伝える', () => {
+        const p = park({ king: 'trex', forest: 'stego' });
+        expect(blockedReason(p, 'tri', 'woods', false, 'king')).toBe('王の座はいっぱいです');
+        expect(blockedReason(p, 'tri', 'woods', false, 'forest')).toBe('同じ種類の森には、1種類だけ置けます');
+        expect(blockedReason(p, 'tri', 'woods', false, 'meadow')).toMatch(/^ダイス：/);
+        expect(blockedReason(p, 'tri', 'woods', true, 'meadow')).toBe('');
+        expect(blockedReason(p, 'tri', 'woods', false, 'river')).toBe('');
     });
 });
