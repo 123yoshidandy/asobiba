@@ -74,6 +74,7 @@ function showHint() {
     if (!c) return;
     music.play('select');
     hint = { key: hintKey(), command: c };
+    if (c.type === 'healingRay') ui.ray = { ...c.give };
     if (c.type === 'reroll') ui.kept = new Set(view.dice.map((_, i) => i).filter(i => !c.dice.includes(i)));
     if (c.type === 'buy') ui.card = c.card;
     if (c.type === 'resolve' || c.type === 'endBuy' || c.type === 'sweep') ui.card = null;
@@ -102,7 +103,7 @@ function renderHint() {
 }
 
 function freshUi() {
-    return { key: null, kept: new Set(), card: null, change: null };
+    return { key: null, kept: new Set(), card: null, change: null, ray: {} };
 }
 
 const nameOf = seat => (seat === view.seat ? (currentUser() || 'あなた') : view.players[seat].name);
@@ -303,7 +304,10 @@ function playSound(before, fresh) {
 
 function onError(message) {
     music.play('error');
-    $('feed').innerHTML = `<div class="error">${escapeHtml(message)}</div>`;
+    render(); // 断られた判断の窓を出し直す
+    const html = `<div class="error">${escapeHtml(message)}</div>`;
+    $('feed').innerHTML = html;
+    if ($('decide-dialog').open) $('decide-body').insertAdjacentHTML('afterbegin', html);
 }
 
 function send(command) {
@@ -483,11 +487,19 @@ function renderMyCards() {
 
 // ---------- 判断のダイアログ ----------
 
+// 癒しの光線で、その相手に配れる上限（減っている体力と、払えるエネルギーまで。game.js の validate と同じ）
+const rayLimit = seat => Math.max(0, Math.min(view.players[seat].maxHealth - view.players[seat].health, view.players[seat].energy));
+
+// 自分が窓で答える判断があるか
+const needsAnswer = () => {
+    const d = view?.decision;
+    return Boolean(d && d.seat === view.seat && !['roll', 'buy'].includes(d.kind) && view.phase !== 'end');
+};
+
 function renderDecision() {
     const dialog = $('decide-dialog');
     const d = view.decision;
-    const show = d && d.seat === view.seat && !['roll', 'buy'].includes(d.kind) && view.phase !== 'end';
-    if (!show) {
+    if (!needsAnswer()) {
         if (dialog.open) dialog.close();
         return;
     }
@@ -528,7 +540,7 @@ function renderDecision() {
         case 'healingRay': {
             title = '癒しの光線';
             body = `<p>ハート ${d.hearts} つを、ほかのモンスターの回復に使えます（相手は1体力につき2エネルギーを払う）。残りは自分の回復に使います。</p>
-                <div class="target-list">${d.targets.map(t => `<div class="stepper" data-ray="${t}" data-value="0"><span>${escapeHtml(nameOf(t))}<small>（${view.players[t].energy}⚡・体力${view.players[t].health}）</small></span><button class="step" data-step="-1" aria-label="減らす">−</button><b>0</b><button class="step" data-step="1" aria-label="増やす">＋</button></div>`).join('')}</div>
+                <div class="target-list">${d.targets.map(t => `<div class="stepper" data-ray="${t}"><span>${escapeHtml(nameOf(t))}<small>（${view.players[t].energy}⚡・体力${view.players[t].health}・上限${rayLimit(t)}）</small></span><button class="step" data-step="-1" aria-label="減らす">−</button><b>${ui.ray[t] ?? 0}</b><button class="step" data-step="1" aria-label="増やす">＋</button></div>`).join('')}</div>
                 <button class="primary wide" data-answer="ray">決める</button>`;
             break;
         }
@@ -559,11 +571,11 @@ function answerDecision(target) {
     else if (a === 'metamorph') command = { type: 'metamorph', cards: [...document.querySelectorAll('[data-meta]:checked')].map(x => x.dataset.meta) };
     else if (a === 'ray') {
         const give = {};
-        document.querySelectorAll('[data-ray]').forEach(x => { const k = Number(x.dataset.value) || 0; if (k > 0) give[x.dataset.ray] = k; });
+        d.targets.forEach(t => { if (ui.ray[t] > 0) give[t] = ui.ray[t]; });
         command = { type: 'healingRay', give };
     }
     if (!command) return;
-    $('decide-dialog').close();
+    $('decide-dialog').close('sent'); // 答えて閉じた印（開き直さない）
     send(command);
 }
 
@@ -586,6 +598,15 @@ function setupDialogs() {
         dialog.addEventListener('close', () => {
             if (![...document.querySelectorAll('dialog')].some(d => d.open)) controller?.resume();
         });
+    });
+    // Esc や「戻る」で閉じたら、まだ答える番なら開き直す（答えを送って閉じたときは除く）
+    $('decide-dialog').addEventListener('close', () => {
+        const dialog = $('decide-dialog');
+        if (dialog.returnValue === 'sent') {
+            dialog.returnValue = '';
+            return;
+        }
+        if (!dialog.open && controller && scene === 'game' && needsAnswer()) render();
     });
     $('help-content').innerHTML = helpMarkup();
 }
@@ -724,11 +745,12 @@ function setup() {
         if (step) {
             // 癒しの光線：配るハートの合計は、出たハートの数まで
             const row = step.closest('[data-ray]');
-            const total = [...document.querySelectorAll('[data-ray]')].reduce((sum, x) => sum + Number(x.dataset.value), 0);
+            const seat = Number(row.dataset.ray);
+            const total = Object.values(ui.ray).reduce((sum, k) => sum + k, 0);
             const delta = Number(step.dataset.step);
-            const next = Number(row.dataset.value) + delta;
-            if (next < 0 || (delta > 0 && total >= view.decision.hearts)) return;
-            row.dataset.value = next;
+            const next = (ui.ray[seat] ?? 0) + delta;
+            if (next < 0 || (delta > 0 && (total >= view.decision.hearts || next > rayLimit(seat)))) return;
+            ui.ray[seat] = next;
             row.querySelector('b').textContent = next;
             return;
         }
