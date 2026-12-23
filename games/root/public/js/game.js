@@ -114,6 +114,7 @@ export default class Game {
         this.eventSeq = 0;
         this.lastError = null;
         this.peek = null;
+        this.scoreParts = this.players.map(() => ({}));
         this.players.forEach(p => this.draw(p.id, 5, true));
         this.log(`${this.players[this.firstSeat].name}から始めます`);
         this.nextSetup();
@@ -853,7 +854,7 @@ export default class Game {
                 this.removeEffect(seat, cmd.card);
                 const n = this.map.filter((m, c) => this.rules(f, c)).length;
                 this.log(`${p.name}が王の権利を捨てて${n}点`);
-                this.scoreVP(seat, n);
+                this.scoreVP(seat, n, '王の権利');
             },
             stand: () => {
                 this.tt.usedCards.push(cmd.card);
@@ -862,7 +863,7 @@ export default class Game {
                 this.removeFromHand(target.id, card);
                 p.hand.push(card);
                 this.log(`${p.name}が${target.name}から1枚取りました（${target.name}に1点）`);
-                this.scoreVP(target.id, 1);
+                this.scoreVP(target.id, 1, 'カードの効果');
             },
             bank: () => {
                 this.tt.usedCards.push(cmd.card);
@@ -1054,7 +1055,7 @@ export default class Game {
             const vp = roosts > 0 ? ROOST_VP[roosts - 1] : 0;
             if (vp > 0) {
                 this.log(`${p.name}が止まり木で${vp}点`);
-                this.scoreVP(seat, vp);
+                this.scoreVP(seat, vp, '止まり木');
             }
         }
         if (f === 'alliance') {
@@ -1201,7 +1202,7 @@ export default class Game {
         const vp = MARQUISE_VP[cmd.kind][placed];
         this.log(`${p.name}が${c + 1}に${BUILDING_NAMES[cmd.kind]}を建てました（木材${cost}）${vp > 0 ? `${vp}点` : ''}`);
         this.emit({ type: 'build', faction: f, clearing: c, kind: cmd.kind });
-        this.scoreVP(seat, vp);
+        this.scoreVP(seat, vp, '建物');
     }
 
     // ---- 鷲の王朝の布告 ----
@@ -1241,7 +1242,7 @@ export default class Game {
         const birds = sum(DECREE.map(col => e.decree[col].filter(x => x.suit === 'bird').length));
         this.log(`${p.name}が布告を果たせず、混乱に陥りました（${birds}点を失う）`);
         this.emit({ type: 'turmoil', seat });
-        this.scoreVP(seat, -birds);
+        this.scoreVP(seat, -birds, '混乱');
         DECREE.forEach(col => {
             e.decree[col].filter(x => !x.vizier).forEach(x => this.discardToPile(x.card));
             e.decree[col] = e.decree[col].filter(x => x.vizier);
@@ -1277,7 +1278,7 @@ export default class Game {
         this.map[c].tokens.push({ faction: 'alliance', kind: 'sympathy' });
         const vp = SYMPATHY_VP[placed];
         this.log(`${this.players[seat].name}が${how}で${c + 1}に同調者を置きました${vp > 0 ? `（${vp}点）` : ''}`);
-        this.scoreVP(seat, vp);
+        this.scoreVP(seat, vp, '同調者');
     }
 
     spread(seat, c) {
@@ -1351,7 +1352,7 @@ export default class Game {
         this.map[c].ruin = null;
         vb.items.push({ type: item, exhausted: false, damaged: false });
         this.log(`${this.players[seat].name}が${c + 1}の遺跡で${ITEM_NAMES[item]}を見つけました（1点）`);
-        this.scoreVP(seat, 1);
+        this.scoreVP(seat, 1, '遺跡');
     }
 
     aid(seat, cmd) {
@@ -1377,7 +1378,7 @@ export default class Game {
         const relation = vb.relations[cmd.target];
         if (relation === 'hostile') return;
         if (relation === 'allied') {
-            this.scoreVP(seat, 2);
+            this.scoreVP(seat, 2, '援助');
             return;
         }
         this.tt.aids[cmd.target] = (this.tt.aids[cmd.target] ?? 0) + 1;
@@ -1387,7 +1388,7 @@ export default class Game {
             const order2 = ['indifferent', 'amiable', 'friendly', 'allied'];
             vb.relations[cmd.target] = order2[order2.indexOf(relation) + 1];
             this.log(`${target.name}との関係が「${RELATION_NAMES[vb.relations[cmd.target]]}」になりました（${step.vp}点）`);
-            this.scoreVP(seat, step.vp);
+            this.scoreVP(seat, step.vp, '援助');
         }
     }
 
@@ -1406,7 +1407,7 @@ export default class Game {
         } else {
             const n = vb.completed.filter(id => QUESTS[id].suit === q.suit).length;
             this.log(`${p.name}がクエスト「${q.name}」を果たしました（${n}点）`);
-            this.scoreVP(seat, n);
+            this.scoreVP(seat, n, 'クエスト');
         }
     }
 
@@ -1441,7 +1442,7 @@ export default class Game {
             else p.crafted.push(card.item);
             this.discardToPile(id);
             this.log(`${p.name}が「${card.name}」で${ITEM_NAMES[card.item]}を作りました（${vp}点）`);
-            this.scoreVP(seat, vp);
+            this.scoreVP(seat, vp, '工作');
             return;
         }
         if (card.kind === 'favor') {
@@ -1588,7 +1589,7 @@ export default class Game {
         if (brutal !== undefined && this.nextPieceIsBuilding(c, def, attHits + attExtra)) {
             attExtra++;
             notes.push(`${attP.name}が非情な戦術で追加の打撃（${defP.name}に1点）`);
-            this.scoreVP(defP.id, 1);
+            this.scoreVP(defP.id, 1, 'カードの効果');
             if (this.isOver()) return;
         }
         const sappers = defP.effects.find(id => cardOf(id).effect === 'sappers');
@@ -1605,10 +1606,10 @@ export default class Game {
         const removedDef = this.applyHits(c, def, attHits + attExtra, att);
         const removedAtt = this.applyHits(c, att, defHits + defExtra, def);
         if (this.isOver()) return;
-        if (att === 'eyrie' && this.fs.eyrie.leader === 'despot' && removedDef.pieces > 0) this.scoreVP(attP.id, 1);
-        if (def === 'eyrie' && this.fs.eyrie.leader === 'despot' && removedAtt.pieces > 0) this.scoreVP(defP.id, 1);
+        if (att === 'eyrie' && this.fs.eyrie.leader === 'despot' && removedDef.pieces > 0) this.scoreVP(attP.id, 1, '指導者');
+        if (def === 'eyrie' && this.fs.eyrie.leader === 'despot' && removedAtt.pieces > 0) this.scoreVP(defP.id, 1, '指導者');
         // 悪名：敵対している陣営の駒を戦闘で除くと、1つにつき1点
-        if (att === 'vagabond' && hostile) this.scoreVP(attP.id, removedDef.warriors + removedDef.pieces);
+        if (att === 'vagabond' && hostile) this.scoreVP(attP.id, removedDef.warriors + removedDef.pieces, '撃破');
         if (this.isOver()) return;
         this.finishBattle();
     }
@@ -1680,7 +1681,7 @@ export default class Game {
     removeBuilding(c, index, by) {
         const [b] = this.map[c].buildings.splice(index, 1);
         this.log(`${this.nameOf(b.faction)}の${BUILDING_NAMES[b.kind]}が${c + 1}で除かれました`);
-        if (by && by !== b.faction) this.scoreVP(this.seatOf[by], 1);
+        if (by && by !== b.faction) this.scoreVP(this.seatOf[by], 1, '撃破');
         if (b.kind === 'base') {
             const a = this.fs.alliance;
             const lost = a.supporters.filter(id => matches(id, b.suit));
@@ -1694,7 +1695,7 @@ export default class Game {
     removeToken(c, index, by) {
         const [t] = this.map[c].tokens.splice(index, 1);
         if (t.kind !== 'wood') this.log(`${this.nameOf(t.faction)}の${t.kind === 'keep' ? '本拠' : '同調者'}が${c + 1}で除かれました`);
-        if (by && by !== t.faction) this.scoreVP(this.seatOf[by], 1);
+        if (by && by !== t.faction) this.scoreVP(this.seatOf[by], 1, '撃破');
         if (t.kind === 'sympathy' && by && by !== 'alliance') this.outrage(this.seatOf[by], c, true);
     }
 
@@ -1799,10 +1800,14 @@ export default class Game {
 
     // ---- 得点と終わり ----
 
-    scoreVP(seat, n) {
+    // reason：終局の内訳に出す名前（規則には使わない）
+    scoreVP(seat, n, reason = 'ほか') {
         const p = this.players[seat];
         if (n === 0 || p.dominance !== null || this.isOver()) return;
+        const before = p.score;
         p.score = Math.max(0, p.score + n);
+        const parts = this.scoreParts[seat];
+        parts[reason] = (parts[reason] ?? 0) + p.score - before;
         this.emit({ type: 'score', seat, delta: n, score: p.score });
         if (p.score >= WIN_SCORE) {
             this.log(`${p.name}が${WIN_SCORE}点に届きました`);

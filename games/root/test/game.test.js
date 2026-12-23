@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import Game from '../public/js/game.js';
-import { createGameView } from '../public/js/game-view.js';
+import { createGameView, blockedReason, mainActionsOf } from '../public/js/game-view.js';
 import { runCpuStep, cpuActors } from '../public/js/cpu-player.js';
 import { CLEARINGS, PATHS, FORESTS, CARDS, adjacency, QUESTS } from '../public/js/data.js';
 import { makeGame, players, finishSetup, clearMap, setTurn, fixDice, snapshot } from './helpers.js';
@@ -382,5 +382,29 @@ describe('工作と支配のカード', () => {
         game.scoreVP(game.seatOf.eyrie, 30);
         expect(game.isOver()).toBe(true);
         expect(game.winners).toEqual([game.seatOf.eyrie]);
+    });
+});
+
+describe('点の内訳と、できない理由', () => {
+    it('点の内訳は終局するまで出さず、合計は点に一致する', () => {
+        const game = finishSetup(makeGame());
+        game.scoreVP(0, 3, '建物');
+        game.scoreVP(0, 2, '撃破');
+        expect(createGameView(game, 1).scoreParts).toBeNull();
+        game.scoreVP(0, 40, 'クエスト');
+        const view = createGameView(game, 1);
+        expect(Object.values(view.scoreParts[0]).reduce((a, b) => a + b, 0)).toBe(view.players[0].score);
+    });
+
+    it('理由は自分のビューから作り、相手の手札や支持者がなくても出る', () => {
+        const game = finishSetup(makeGame());
+        setTurn(game, 'marquise', 'daylight', 'daylight');
+        game.tt.actions = 3;
+        game.map.forEach(m => { m.tokens = m.tokens.filter(k => k.kind !== 'wood'); });
+        const view = createGameView(game, game.seatOf.marquise);
+        expect(view.players.filter(p => p.id !== view.you).every(p => p.hand === null)).toBe(true);
+        expect(view.alliance.supporters).toBeNull();
+        expect(mainActionsOf(view)).toContain('build');
+        expect(blockedReason(view, 'build')).toBe('木材が足りません');
     });
 });

@@ -13,6 +13,7 @@ import {
 } from './data.js';
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
 import BoardView from './board-view.js';
+import { mainActionsOf, blockedReason, cardBlockedReason } from './game-view.js';
 import { renderHelpPictures } from './help-pictures.js';
 import { cardHtml, cardText, suitDot, questHtml, emblemSvg, FACTION_COLORS } from './art.js';
 import { music } from './music.js';
@@ -34,6 +35,8 @@ const COMMAND_SOUND = {
 
 const SETTINGS_KEY = 'root.settings';
 const RESULT_DELAY_MS = 900;
+// ボタンの言葉や窓の中身が入れ替わった直後は、指やマウスの二度押しを受けない
+const GUARD_MS = 450;
 
 const TYPE_LABELS = {
     move: '移動', battle: '戦闘', craft: '工作', recruit: '徴兵', build: '建設', overwork: '残業', hawks: '行動を足す',
@@ -97,6 +100,14 @@ export default class UI {
         this.lastLegalKey = '';
         this.lastPeekKey = '';
         this.cancelResult = null;
+        this.nextGuardUntil = 0;
+        this.actionsGuardUntil = 0;
+        this.choiceGuardUntil = 0;
+        this.lastNextKey = '';
+        this.lastActionsKey = '';
+        this.lastMine = null;   // 自分の番の間の盤（番が移っても残り、相手の手を比べる）
+        this.since = null;      // 今の番が始まる前の、自分の番の終わりの盤
+        this.changed = new Set();
         this.board = new BoardView($('#board'), { onTap: (kind, id) => this.onMapTap(kind, id) });
         // オンライン対戦（入口とロビーは netplay-lobby.js の画面）。席の順に勢力が決まり、足りない席は CPU
         this.online = new NetplayLobby({
@@ -168,6 +179,9 @@ export default class UI {
         this.sel = null;
         this.hintCommand = null;
         this.view = null; // 前のゲームのビューと比べて音を鳴らさない
+        this.lastMine = null;
+        this.since = null;
+        this.changed = new Set();
         this.animateNext = false; // 前のゲームの盤との差も動かさない
         this.onUpdate();
     }
@@ -241,7 +255,8 @@ export default class UI {
         $('#zoom-in').addEventListener('click', () => this.board.zoomBy(1.3));
         $('#zoom-out').addEventListener('click', () => this.board.zoomBy(1 / 1.3));
         $('#cancel').addEventListener('click', () => this.cancelSelection());
-        $('#next').addEventListener('click', () => {
+        $('#next').addEventListener('click', (event) => {
+            if (this.isDoubleTap(event, this.nextGuardUntil)) return;
             if (this.view?.legal.some(a => a.type === 'next')) this.send({ type: 'next' });
         });
         $('#mine').addEventListener('click', () => this.openFaction(this.view?.you));
@@ -250,8 +265,13 @@ export default class UI {
             if (chip) this.openFaction(Number(chip.dataset.seat));
         });
         $('#actions').addEventListener('click', (event) => {
-            const button = event.target.closest('button[data-type]');
-            if (button) this.startSelection(button.dataset.type);
+            const button = event.target.closest('button[data-type], button[data-blocked]');
+            if (!button || this.isDoubleTap(event, this.actionsGuardUntil)) return;
+            if (button.dataset.blocked) return this.toast(blockedReason(this.view, button.dataset.blocked));
+            const type = button.dataset.type;
+            // 確かめ待ちの操作は、同じボタンをもう一度押すと決まる
+            if (this.sel?.pending && this.sel.type === type) return this.confirmSelection();
+            this.startSelection(type);
         });
         $('#hand').addEventListener('click', (event) => {
             const card = event.target.closest('[data-card]');
@@ -259,7 +279,7 @@ export default class UI {
         });
         $('#choice-list').addEventListener('click', (event) => {
             const button = event.target.closest('button[data-index]');
-            if (button) this.onChoice(Number(button.dataset.index));
+            if (button && !this.isDoubleTap(event, this.choiceGuardUntil)) this.onChoice(Number(button.dataset.index));
         });
 
         // ダイアログは外側のタップと「閉じる」で閉じる（結果は、外側では閉じない）
@@ -285,6 +305,11 @@ export default class UI {
         document.addEventListener('contextmenu', event => {
             if (!event.target.closest('input, textarea')) event.preventDefault();
         });
+    }
+
+    // キーボードからの操作（detail が 0）は、二度押しにならないので待たせない
+    isDoubleTap(event, until) {
+        return event.detail > 0 && performance.now() < until;
     }
 
     changeSetting(change) {
@@ -326,6 +351,7 @@ export default class UI {
         this.recordLocalResult(previous);
         // ヒントを出している間は、今の場面のおすすめに出し直す
         if (this.hintCommand) this.hintCommand = this.myTurn() ? this.controller.hint() : null;
+        this.trackChanges(previous);
         const key = JSON.stringify(this.view.legal);
         if (key !== this.lastLegalKey) {
             // 取れる操作が変わったら、選んでいる途中の操作はやめる
@@ -370,6 +396,27 @@ export default class UI {
         music.play(this.myTurn() && !wasMine ? 'turn' : 'notify');
     }
 
+    // 前の自分の番のあとに駒が変わった空き地を覚える
+    trackChanges(previous) {
+        const v = this.view;
+        const board = v.map.map((m, c) => JSON.stringify([m.warriors, m.buildings, m.tokens, m.ruin, v.vagabond?.clearing === c]));
+        const snapshot = { board, seq: v.events.at(-1)?.seq ?? 0 };
+        const mine = v.turn === v.you;
+        if (mine && previous?.turn !== v.you) this.since = this.lastMine;
+        const base = mine ? this.since : this.lastMine;
+        this.changed = new Set(base ? board.flatMap((sig, c) => (sig !== base.board[c] ? [c] : [])) : []);
+        if (mine) this.lastMine = snapshot;
+    }
+
+    // 前の自分の番のあとの、直近の戦闘（出目と打撃）
+    recentBattle() {
+        const v = this.view;
+        const base = v.turn === v.you ? this.since : this.lastMine;
+        const event = [...v.events].reverse().find(e => e.type === 'battle' && e.seq > (base?.seq ?? 0));
+        if (!event) return '';
+        return `戦闘(${event.clearing + 1}) 出目${event.dice.join('・')} 打撃 攻${event.attHits}・守${event.defHits}`;
+    }
+
     myTurn() {
         const v = this.view;
         return !!v && !v.over && v.legal.length > 0 && !v.prompt;
@@ -383,7 +430,12 @@ export default class UI {
     autoStart() {
         if (!this.myTurn()) return;
         const types = this.mainTypes().filter(t => !FREE_TYPES.has(t));
-        if (types.length === 1 && !this.view.legal.some(a => a.type === 'next')) this.startSelection(types[0]);
+        if (types.length !== 1 || this.view.legal.some(a => a.type === 'next')) return;
+        const candidates = this.view.legal.filter(a => a.type === types[0]);
+        // 決まりきった操作は、場所があれば光らせて1タップを待つ。なければボタンを押すまで始めない
+        const onMap = candidates.some(a => (FIELD_ORDER[a.type] ?? []).some(f => MAP_FIELDS.has(f) && a[f] !== null && a[f] !== undefined));
+        if (candidates.length === 1 && !onMap) return;
+        this.startSelection(types[0], {}, { wait: true });
     }
 
     render() {
@@ -394,7 +446,8 @@ export default class UI {
         this.animateNext = true;
         this.renderScores();
         const last = v.logs.at(-1) ?? '';
-        $('#ticker').textContent = last;
+        const battle = this.recentBattle();
+        $('#ticker').textContent = battle ? `${battle}｜${last}` : last;
         this.renderBoard();
         this.renderStatus();
         this.renderMine();
@@ -444,6 +497,10 @@ export default class UI {
                 if (a.type === 'forest') glow.forests.add(a.forest);
             });
         }
+        if (sel?.pending) {
+            ['from', 'to', 'clearing'].forEach(k => { const c = sel.candidates[0]?.[k]; if (c !== null && c !== undefined) glow.clearings.add(c); });
+        }
+        this.changed.forEach(c => { marks[c] ??= 'recent'; });
         this.board.render(this.view, glow, marks);
     }
 
@@ -502,7 +559,11 @@ export default class UI {
 
     renderStatus() {
         const sel = this.sel;
-        if (sel) {
+        if (sel?.pending) {
+            const card = sel.autoCard === undefined ? '' : `（${escapeHtml(CARDS[sel.autoCard].name)}を使う）`;
+            $('#status-text').innerHTML = `<b>${TYPE_LABELS[sel.type] ?? ''}</b>：もう一度押すと決定${card}`;
+            $('#cancel').hidden = false;
+        } else if (sel) {
             const label = TYPE_LABELS[sel.type] ?? '';
             $('#status-text').innerHTML = `<b>${label}</b>${this.fieldPrompt(sel.type, sel.asking)}`;
             $('#cancel').hidden = false;
@@ -528,7 +589,13 @@ export default class UI {
             const dots = (a.supporters ?? []).map(id => suitDot(CARDS[id].suit)).join('');
             html += `<span>支持者 ${dots || '<b>0</b>'}</span><span>官吏 <b>${a.officers}</b></span>`;
         } else if (v.vagabond) {
-            html += `<span class="items">${v.vagabond.items.map(i => `<i class="item${i.exhausted ? ' ex' : ''}${i.damaged ? ' dm' : ''}">${ITEM_NAMES[i.type]}</i>`).join('')}</span>`;
+            const groups = new Map();
+            v.vagabond.items.forEach(i => {
+                const cls = `item${i.exhausted ? ' ex' : ''}${i.damaged ? ' dm' : ''}`;
+                const key = `${cls}/${i.type}`;
+                groups.set(key, { cls, name: ITEM_NAMES[i.type], n: (groups.get(key)?.n ?? 0) + 1 });
+            });
+            html += `<span class="items">${[...groups.values()].map(x => `<i class="${x.cls}">${x.name}${x.n > 1 ? `×${x.n}` : ''}</i>`).join('')}</span>`;
         }
         $('#mine').innerHTML = html;
         $('#mine').style.setProperty('--fc', FACTION_COLORS[f]);
@@ -548,7 +615,13 @@ export default class UI {
         const v = this.view;
         const types = this.myTurn() ? this.mainTypes() : [];
         const hinted = this.sel ? null : this.hintCommand?.type;
-        $('#actions').innerHTML = types.map(t => `<button class="act${this.sel?.type === t ? ' on' : ''}${hinted === t ? ' recommended' : ''}" data-type="${t}">${TYPE_LABELS[t] ?? t}</button>`).join('');
+        // できない主な行動も薄く出して、押すと理由を知らせる
+        const blocked = this.myTurn() && !v.legal.some(a => a.type === 'discard') ? mainActionsOf(v).filter(t => !types.includes(t)) : [];
+        $('#actions').innerHTML = types.map(t => `<button class="act${this.sel?.type === t ? ' on' : ''}${hinted === t ? ' recommended' : ''}" data-type="${t}">${TYPE_LABELS[t] ?? t}</button>`).join('')
+            + blocked.map(t => `<button class="act blocked" data-blocked="${t}" aria-disabled="true">${TYPE_LABELS[t] ?? t}</button>`).join('');
+        const actionsKey = [...types, '/', ...blocked].join();
+        if (actionsKey !== this.lastActionsKey) this.actionsGuardUntil = performance.now() + GUARD_MS;
+        this.lastActionsKey = actionsKey;
         const next = this.myTurn() && v.legal.some(a => a.type === 'next');
         const discard = this.myTurn() && v.legal.find(a => a.type === 'discard');
         const button = $('#next');
@@ -565,6 +638,9 @@ export default class UI {
             button.disabled = false;
             button.textContent = this.nextLabel();
         }
+        const nextKey = button.hidden ? '' : discard ? 'discard' : button.textContent;
+        if (nextKey !== this.lastNextKey) this.nextGuardUntil = performance.now() + GUARD_MS;
+        this.lastNextKey = nextKey;
     }
 
     nextLabel() {
@@ -582,6 +658,7 @@ export default class UI {
         const glowCards = new Set();
         if (sel?.asking === 'card' || sel?.asking === 'pay') this.fieldValues(sel.asking).forEach(id => glowCards.add(id));
         const discard = this.myTurn() && v.legal.some(a => a.type === 'discard');
+        if (sel?.pending && sel.autoCard !== undefined) glowCards.add(sel.autoCard);
         const hintCards = new Set(this.sel ? [] : [this.hintCommand?.card, ...(this.hintCommand?.cards ?? [])].filter(id => id !== undefined && id !== null));
         $('#hand').innerHTML = hand.length === 0 ? '<p class="empty">手札なし</p>'
             : hand.map(id => cardHtml(id, { cls: `${glowCards.has(id) ? 'glow' : ''}${hintCards.has(id) ? ' recommended' : ''}${discard && this.discardPick.has(id) ? ' picked' : ''}`, attrs: `data-mk="card-${id}"` })).join('');
@@ -602,11 +679,12 @@ export default class UI {
         if (ok && !this.view.over) music.play(COMMAND_SOUND[command.type] ?? 'place');
     }
 
-    startSelection(type, preset = {}) {
+    // wait：場所が1つでも自分で選ぶまで待つ。confirm：決まっても、もう一度押すまで送らない
+    startSelection(type, preset = {}, { wait = false, confirm = false } = {}) {
         if (!this.myTurn()) return;
         const candidates = this.view.legal.filter(a => a.type === type && Object.entries(preset).every(([k, val]) => a[k] === val));
         if (candidates.length === 0) return;
-        this.sel = { type, fields: { ...preset }, candidates, asking: null };
+        this.sel = { type, fields: { ...preset }, candidates, asking: null, wait, confirm };
         this.advance();
     }
 
@@ -623,6 +701,9 @@ export default class UI {
 
     setField(field, value) {
         const sel = this.sel;
+        // ここからは自分で選んでいるので、そのまま進める
+        sel.wait = false;
+        sel.confirm = false;
         sel.fields[field] = value;
         sel.candidates = sel.candidates.filter(a => a[field] === value);
         sel.asking = null;
@@ -641,7 +722,9 @@ export default class UI {
             }
             if (Object.hasOwn(sel.fields, field)) continue;
             const values = this.fieldValues(field);
-            if (values.length === 1) {
+            if (values.length === 1 && !(sel.wait && MAP_FIELDS.has(field) && values[0] !== null)) {
+                // 払う札が自分で選ばないうちに決まったら、送る前に見せる
+                if ((field === 'card' || field === 'pay') && (this.view.players[this.view.you].hand ?? []).includes(values[0])) sel.autoCard = values[0];
                 sel.fields[field] = values[0];
                 continue;
             }
@@ -687,10 +770,28 @@ export default class UI {
             return;
         }
         if (action.max) command.count = 1;
+        if (sel.confirm || sel.autoCard !== undefined) {
+            sel.pending = true;
+            sel.asking = null;
+            this.render();
+            return;
+        }
         this.send(command);
     }
 
+    confirmSelection() {
+        this.sel.pending = false;
+        this.sel.confirm = false;
+        delete this.sel.autoCard;
+        this.finish();
+    }
+
     onMapTap(kind, id) {
+        if (this.sel?.pending) {
+            if (kind === 'clearing' && id === this.sel.tapped) return this.confirmSelection();
+            this.sel = null;
+            this.render();
+        }
         const sel = this.sel;
         if (sel?.asking) {
             if (sel.asking === 'place') {
@@ -721,7 +822,12 @@ export default class UI {
             return;
         }
         if (types.length === 1) {
-            this.startSelection(types[0].type, { [types[0].field]: id });
+            // 様子を見るつもりのタップで決まらないように、もう一度押して決める
+            this.startSelection(types[0].type, { [types[0].field]: id }, { confirm: true });
+            if (this.sel) {
+                this.sel.tapped = id;
+                this.render();
+            }
             return;
         }
         this.openChoice({
@@ -750,7 +856,7 @@ export default class UI {
         const card = CARDS[id];
         this.openChoice({
             kind: 'card', title: card.name,
-            body: `<div class="card-detail">${cardHtml(id, { cls: 'big' })}<p>${escapeHtml(cardText(card))}</p></div>`,
+            body: `<div class="card-detail">${cardHtml(id, { cls: 'big' })}<p>${escapeHtml(cardText(card))}</p></div>${types.length ? '' : `<p class="muted">${escapeHtml(cardBlockedReason(v, id))}</p>`}`,
             choices: types.map(t => ({ label: TYPE_LABELS[t], run: () => this.startSelection(t, v.legal.some(a => a.type === t && a.card === id) ? { card: id } : { pay: id }) }))
         });
     }
@@ -766,6 +872,7 @@ export default class UI {
         const close = $('#choice-buttons .close');
         close.textContent = closeLabel;
         close.hidden = !cancellable;
+        this.choiceGuardUntil = performance.now() + GUARD_MS;
         if (!$('#choice').open) $('#choice').showModal();
     }
 
@@ -946,8 +1053,14 @@ export default class UI {
         $('#result-reason').textContent = { score: `${WIN_SCORE}点に到達`, dominance: '支配による勝利', rounds: '巡の上限に到達（得点で判定）' }[v.endReason] ?? '';
         const order = [...v.players].sort((a, b) => b.score - a.score);
         $('#result-list').innerHTML = order.map(p => `<li class="${v.winners.includes(p.id) ? 'winner' : ''}${p.id === v.you ? ' mine' : ''}" style="--fc:${FACTION_COLORS[p.faction]}">
-            ${emblemSvg(p.faction, 26)}<span class="r-name">${escapeHtml(p.name)}</span><span class="r-score">${p.dominance !== null ? '支配' : p.score}</span></li>`).join('');
+            ${emblemSvg(p.faction, 26)}<span class="r-name">${escapeHtml(p.name)}${this.scoreDetail(p.id)}</span><span class="r-score">${p.dominance !== null ? '支配' : p.score}</span></li>`).join('');
         $('#result').showModal();
+    }
+
+    // 点の出どころ（建物・クエスト・撃破など）。内訳のない古いビューでは何も出さない
+    scoreDetail(seat) {
+        const parts = Object.entries(this.view.scoreParts?.[seat] ?? {}).filter(([, n]) => n !== 0);
+        return parts.length ? `<small class="r-parts">${parts.map(([name, n]) => `${name}${n}`).join('・')}</small>` : '';
     }
 
     // ---- ヒント ----
