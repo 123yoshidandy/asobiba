@@ -12,7 +12,7 @@
 import Game, { KIND_NAMES, COLOR_NAMES, PLAYERS } from './game.js';
 import { createGameView } from './game-view.js';
 import { createReview, replayViews, paintReviewButtons, reviewStepOf, reviewLabel } from './review-kit.js';
-import { KINDS } from './rules.js';
+import { KINDS, articulationPoints, neighbors, slides } from './rules.js';
 import { normalizeLevel } from './cpu-player.js';
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
 import { music } from './music.js';
@@ -360,7 +360,11 @@ class UI {
             }
         };
         window.addEventListener('pointerup', up);
-        window.addEventListener('pointercancel', up);
+        // 中断（通知や画面の操作）は、押したことにしない
+        window.addEventListener('pointercancel', (e) => {
+            if (start) start.tap = false;
+            up(e);
+        });
         viewport.addEventListener('wheel', (e) => {
             e.preventDefault();
             this.zoomBy(e.deltaY < 0 ? 1.12 : 1 / 1.12, local(e));
@@ -424,16 +428,17 @@ class UI {
         const el = document.elementFromPoint(clientX, clientY);
         const node = el?.closest?.('[data-cell]');
         if (!this.view) return;
+        const targets = this.targets();
         if (!node) {
-            if (this.sel || this.inspect) {
-                this.sel = null;
+            // 選んでいる間は、選択を残して、置ける所を案内する
+            if (this.sel && this.myTurn()) this.noteTargets();
+            else if (this.inspect) {
                 this.inspect = null;
                 this.render();
             }
             return;
         }
         const cell = node.dataset.cell;
-        const targets = this.targets();
         if (node.dataset.target !== undefined && targets.has(cell)) {
             this.send(targets.get(cell));
             return;
@@ -449,14 +454,30 @@ class UI {
         }
         if (stack) {
             const top = stack[stack.length - 1];
-            if (this.myTurn() && top.owner === this.myColor()) {
+            const own = this.myTurn() && top.owner === this.myColor();
+            const covered = this.myTurn() && !own && stack.some(p => p.owner === this.myColor());
+            if (own || covered) {
                 music.play('error');
-                this.toast(this.stuckReason(top));
+                this.toast(covered ? 'ほかの駒に覆われていて、動かせません' : this.stuckReason(top, cell));
+            } else if (this.sel && this.myTurn() && stack.length === 1) {
+                this.noteTargets();
+                return;
             }
             this.sel = null;
             this.inspect = stack.length > 1 ? cell : null;
             this.render();
+        } else if (this.sel && this.myTurn()) {
+            this.noteTargets();
         }
+    }
+
+    // 光っていない所を押した：選んだまま、案内を出す
+    noteTargets() {
+        music.play('error');
+        const text = this.sel.kind !== 'hand' ? '光っている所にだけ動かせます'
+            : this.view.players[this.view.seat].turns === 0 ? '光っている所だけ置けます' : '光っている所だけ置けます（相手の駒の隣は不可）';
+        this.note = { sel: this.sel, text };
+        this.renderActions();
     }
 
     // ---- 状態 ----
@@ -520,15 +541,26 @@ class UI {
         const me = this.view.players[this.view.seat];
         if (piece === 'Q' && me.turns === 0 && this.view.options.tournament) return '最初の手には、女王蜂を置けません（トーナメントルール）';
         if (me.hand.Q > 0 && me.turns === 3) return '4手目なので、女王蜂を置かなければなりません';
+        if (!this.view.actions.some(a => a.type === 'place')) return '置ける所がありません（自分の色にだけ接する空きマスが必要）';
         return 'その駒は、今は置けません';
     }
 
     // 盤の自分の駒が動かせない理由
-    stuckReason(piece) {
+    stuckReason(piece, cell) {
         const me = this.view.players[this.view.seat];
+        const board = this.view.board;
         if (me.hand.Q > 0) return '女王蜂を置くまでは、駒を動かせません';
         if (piece.id === this.view.frozen) return 'ダンゴムシに動かされたので、この手番は動かせません';
-        return 'この駒は今は動かせません（巣が分かれる・すき間を通れないなど）';
+        const alone = board[cell].length === 1;
+        if (alone && articulationPoints(board).has(cell)) return '抜くと巣が分かれるので、動かせません';
+        if (alone && piece.kind === 'M' && neighbors(cell).every(n => !board[n] || board[n].at(-1).kind === 'M')) return 'まねる相手がいないので、動けません';
+        if (alone && 'QSAP'.includes(piece.kind)) {
+            if (neighbors(cell).every(n => board[n])) return 'まわりを囲まれていて、動けません';
+            const rest = { ...board };
+            delete rest[cell];
+            if (slides(rest, cell).length === 0) return 'すき間が狭くて、滑って出られません';
+        }
+        return 'この駒が行ける先がありません';
     }
 
     // ---- 描く ----
@@ -651,11 +683,12 @@ class UI {
         const last = this.lastAction();
         const movable = this.myTurn() ? this.movableCells() : new Set();
         const parts = [];
-        // 最後の手の、元のマス
-        if (last?.from && !view.board[last.from]) {
+        // 最後の手の、元のマス。駒が残っているマスでは、駒の上に枠を出す
+        const fromMark = () => {
             const c = cellCenter(last.from);
-            parts.push(`<polygon class="from-mark" points="${hexPoints(HEX_R - 3)}" transform="translate(${c.x} ${c.y})"/>`);
-        }
+            return `<polygon class="from-mark" points="${hexPoints(HEX_R - 3)}" transform="translate(${c.x} ${c.y})" pointer-events="none"/>`;
+        };
+        if (last?.from && !view.board[last.from]) parts.push(fromMark());
         // 駒：上（奥）の行から描く。積み重なりは、下の駒を右下へずらして見せる
         const cells = Object.keys(view.board).sort((a, b) => cellCenter(a).y - cellCenter(b).y || cellCenter(a).x - cellCenter(b).x);
         for (const cell of cells) {
@@ -678,6 +711,7 @@ class UI {
             const badge = h > 1 ? `<g class="height"><circle cx="${HEX_R * 0.62}" cy="${-HEX_R * 0.62}" r="9"/><text x="${HEX_R * 0.62}" y="${-HEX_R * 0.62 + 4}">${h}</text></g>` : '';
             parts.push(`<g class="${classes}" data-cell="${cell}" transform="translate(${c.x} ${c.y})">${layers}<polygon class="ring" points="${hexPoints(HEX_R - 1)}"/>${badge}</g>`);
         }
+        if (last?.from && view.board[last.from]) parts.push(fromMark());
         // 置ける場所・動かせる先（駒の上に乗る先は、輪で示す）。ヒントの行き先は金色にする
         const hint = this.hinted();
         for (const [cell, action] of targets) {
@@ -716,6 +750,8 @@ class UI {
         } else {
             html = `<span class="hint muted">${escapeHtml(view.logs.at(-1) ?? '')}</span>`;
         }
+        // 光っていない所を押した案内は、同じものを選んでいる間だけ
+        if (this.note && this.note.sel === this.sel && this.myTurn()) html = `<span class="hint">${this.note.text}</span>${cancel}`;
         $('#actions').innerHTML = html;
         if (this.hinted()?.type === 'pass') $('#actions [data-act="pass"]')?.classList.add('suggested');
     }
