@@ -167,15 +167,15 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     };
 
     board.addEventListener('pointerdown', (event) => {
-        if (readOnly || decoration.solved || event.button > 0) return;
+        if (readOnly || decoration.solved || event.button > 0 || stroke) return;
         const [x, y] = toBoard(event);
         event.preventDefault();
         board.setPointerCapture?.(event.pointerId);
         const { x: vx, y: vy } = vertexAt(x, y);
-        stroke = { x, y, vertices: [{ x: vx, y: vy }], edges: [], value: 1, dragging: false, at: [x, y], passed: [] };
+        stroke = { pointer: event.pointerId, x, y, vertices: [{ x: vx, y: vy }], edges: [], value: 1, dragging: false, at: [x, y], passed: [] };
     });
     board.addEventListener('pointermove', (event) => {
-        if (!stroke) return;
+        if (!stroke || event.pointerId !== stroke.pointer) return;
         // 速くなぞっても角が抜けないように、まとめて届く途中の位置も使う。指が通った点の範囲（点を中心にした1マス四方）を順にためておき、
         // 点の近くに来たら、ためた順につなぐ
         const points = event.getCoalescedEvents?.() ?? [];
@@ -195,7 +195,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         if (changed) paint();
     });
     const finish = (event) => {
-        if (!stroke) return;
+        if (!stroke || event.pointerId !== stroke.pointer) return;
         const { edges, value, dragging, x, y } = stroke;
         stroke = null;
         if (edges.length) {
@@ -203,14 +203,19 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
             onInput({ edges: edges.slice(), value });
             return;
         }
-        if (!dragging && event.type === 'pointerup') {
+        if (!dragging) {
             const edge = edgeAt(x, y);
             if (edge >= 0) onInput({ edges: [edge], value: state.edges.includes(edge) ? 0 : 1 });
         }
         paint();
     };
     board.addEventListener('pointerup', finish);
-    board.addEventListener('pointercancel', finish);
+    // ブラウザに取り消されたなぞりは、何も入れずに捨てる
+    board.addEventListener('pointercancel', (event) => {
+        if (!stroke || event.pointerId !== stroke.pointer) return;
+        stroke = null;
+        paint();
+    });
 
     paint();
     return {
