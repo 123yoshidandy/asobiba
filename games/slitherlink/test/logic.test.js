@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { generate, countSolutions, geometry, isSolution, SIZES } from '../public/js/puzzles/slitherlink/logic.js';
+import { generate, generateFirst, countSolutions, solveByTrial, geometry, isSolution, SIZES, TRIAL_LIMIT } from '../public/js/puzzles/slitherlink/logic.js';
+import slitherlink from '../public/js/puzzles/slitherlink/index.js';
 
 describe('スリザーリンクのロジック', () => {
     it('盤面の形：辺の数と、マスのまわりの4辺', () => {
@@ -25,7 +26,34 @@ describe('スリザーリンクのロジック', () => {
             const puzzle = generate(5, difficulty);
             expect(puzzle.width).toBe(size);
             expect(puzzle.clues).toHaveLength(size * size);
-            expect(countSolutions(puzzle, 2).count).toBe(1);
+            const edges = solveByTrial(puzzle, difficulty === 'easy' ? 0 : TRIAL_LIMIT[difficulty]);
+            expect(edges).not.toBeNull();
+            expect(isSolution(puzzle, Array.from(edges, v => v === 1))).toBe(true);
+            expect(countSolutions(generateFirst(5, difficulty), 2).count).toBe(1);
         }
+    });
+
+    it('版のない入力（前の作り方で遊んでいた保存）が来たら、問題を前の作り方のものにする', () => {
+        for (const difficulty of ['normal', 'hard']) {
+            const puzzle = slitherlink.generate(5, difficulty);
+            const state = slitherlink.initialState(puzzle);
+            slitherlink.applyInput(puzzle, state, { edges: [0], value: 1 });
+            expect(puzzle).toEqual(generateFirst(5, difficulty));
+        }
+        const puzzle = slitherlink.generate(5, 'normal');
+        const hint = slitherlink.hint(puzzle, slitherlink.initialState(puzzle));
+        slitherlink.applyInput(puzzle, slitherlink.initialState(puzzle), hint.input);
+        expect(puzzle).toEqual(generate(5, 'normal'));
+    });
+
+    it('輪が閉じたのに解けていないときは、輪と理由を知らせる', () => {
+        const puzzle = { width: 2, height: 1, clues: [3, 3] };
+        // 左のマスだけを囲む
+        const state = { edges: [1, 0, 1, 0, 1, 1, 0] };
+        const { solved, errors } = slitherlink.check(puzzle, state);
+        expect(solved).toBe(false);
+        expect(errors.filter(x => x.kind === 'loop').map(x => x.index).sort()).toEqual([0, 2, 4, 5]);
+        expect(errors.filter(x => x.kind === 'cell').map(x => x.index)).toEqual([0, 1]);
+        expect(errors.some(x => x.kind === 'reason')).toBe(true);
     });
 });

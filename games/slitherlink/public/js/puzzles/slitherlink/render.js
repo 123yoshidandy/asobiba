@@ -2,11 +2,13 @@
  * スリザーリンクの画面
  * 辺を押すと、下の「線」「×」で選んだ印を付ける（同じ印なら消す）。点から点へなぞると、通った辺にまとめて付ける
  * なぞりの最初の辺がすでに同じ印なら、なぞった辺の印を消す。指を離したときに1つの入力として送る
- * ヒントの光らせるもの（highlight）は辺の番号
+ * 本数がそろった数字（0 を含む）を押すと、残りの辺にまとめて × を付ける（もう一度押すと消す）
+ * ヒントの光らせるもの（highlight）は { k: 'e'|'c'|'v'|'x', i }（引く辺・根拠のマスと点・根拠の × の辺）
+ * 輪が閉じたのに解けていないときは、輪を赤くして、盤の下に理由を一言出す
  */
 
 import { injectStyle, el, svg, observeSize, cellsBetween } from '../common/dom.js';
-import { geometryOf, LINE, CROSS, EMPTY } from './logic.js';
+import { geometryOf, LINE, CROSS, EMPTY, GENERATOR_VERSION } from './logic.js';
 
 const CSS = `
 .slither { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; width: 100%; height: 100%; }
@@ -22,6 +24,11 @@ const CSS = `
 .slither .cross { stroke: var(--ink-soft); stroke-linecap: round; }
 .slither .cross.preview { stroke: var(--accent); }
 .slither .hint-edge { stroke: var(--hint); stroke-linecap: round; opacity: .55; }
+.slither .hint-cell { fill: var(--hint); opacity: .28; }
+.slither .hint-vertex { fill: none; stroke: var(--hint); }
+.slither .hint-cross { stroke: var(--hint); stroke-linecap: round; opacity: .6; }
+.slither .edge.error { stroke: var(--error); }
+.slither-note { margin: 0; min-height: 1.3em; max-width: 360px; font-size: 13px; line-height: 1.3; text-align: center; color: var(--error); font-weight: 700; }
 .slither .edge.enter, .slither .cross.enter { animation: edge-in calc(.18s * var(--motion-scale, 1)) ease-out; }
 @keyframes edge-in { from { opacity: 0; } }
 .slither.solved .edge { stroke: var(--accent-strong); }
@@ -32,8 +39,11 @@ const CSS = `
 `;
 
 const TOOLS_HEIGHT = 50; // 「線」「×」の行と、その上の隙間
+const NOTE_HEIGHT = 28; // 理由の一言と、その上の隙間
 const MARGIN = 0.4; // 盤面のまわりの余白（マスの大きさを1として）
 const EDGE_REACH = 0.35; // 押した位置が、辺からこれより近ければ、その辺を押したことにする（マスの大きさを1として）
+const CLUE_REACH = 0.25; // マスの真ん中から縦横ともこれより近ければ、数字を押したことにする
+const TAP_SLIP = 0.6; // 辺が1本も通らないなぞりは、動きがこれより小さければ、押したことにする
 
 export function render(container, puzzle, initial, { onInput = () => {}, readOnly = false } = {}) {
     injectStyle('slitherlink', CSS);
@@ -75,7 +85,8 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     const lineButton = el('button', { type: 'button', class: 'tool', 'aria-pressed': 'true', 'data-tool': 'line' }, [el('span', { class: 'tool-icon' }), '線']);
     const crossButton = el('button', { type: 'button', class: 'tool', 'aria-pressed': 'false', 'data-tool': 'cross' }, ['× を付ける']);
     const tools = el('div', { class: 'slither-tools' }, [lineButton, crossButton]);
-    const root = el('div', { class: 'slither' }, [board, tools]);
+    const note = el('p', { class: 'slither-note', 'aria-live': 'polite' });
+    const root = el('div', { class: 'slither' }, readOnly ? [board, tools] : [board, note, tools]);
     container.replaceChildren(root);
     if (readOnly) tools.hidden = true;
 
@@ -88,36 +99,46 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     crossButton.addEventListener('click', () => setMode(CROSS));
 
     const stopObserving = observeSize(container, ({ width, height }) => {
-        const available = readOnly ? height : height - TOOLS_HEIGHT;
+        const available = readOnly ? height : height - TOOLS_HEIGHT - NOTE_HEIGHT;
         const unit = Math.max(12, Math.floor(Math.min(width / vb[2], available / vb[3], 60)));
         board.setAttribute('width', Math.round(unit * vb[2]));
         board.setAttribute('height', Math.round(unit * vb[3]));
     });
 
+    // 辺の真ん中の ×。スマホのむずかしい（1マス 30px ほど）でも見える大きさにする
+    const crossPath = (className, x1, y1, x2, y2) => {
+        const cx = (x1 + x2) / 2;
+        const cy = (y1 + y2) / 2;
+        const d = 0.12;
+        return svg('path', { class: className, d: `M${cx - d} ${cy - d}L${cx + d} ${cy + d}M${cx + d} ${cy - d}L${cx - d} ${cy + d}`, 'stroke-width': 0.055 });
+    };
+
     const paint = () => {
         const shown = state.edges.slice();
         const preview = new Set();
         if (stroke?.edges.length) stroke.edges.forEach(edge => { shown[edge] = stroke.value; preview.add(edge); });
+        const errors = decoration.errors ?? [];
+        const loopEdges = new Set(errors.filter(x => x.kind === 'loop').map(x => x.index));
         const marks = [];
         shown.forEach((value, edge) => {
             const [x1, y1, x2, y2] = edgeXY(edge);
             const entered = prevShown && value !== EMPTY && value !== prevShown[edge] && !preview.has(edge);
             const extra = preview.has(edge) ? ' preview' : entered ? ' enter' : '';
-            if (value === LINE) marks.push(svg('line', { class: `edge${extra}`, x1, y1, x2, y2, 'stroke-width': 0.12 }));
-            else if (value === CROSS) {
-                const cx = (x1 + x2) / 2;
-                const cy = (y1 + y2) / 2;
-                // スマホのむずかしい（1マス 30px ほど）でも見える大きさにする
-                const d = 0.12;
-                marks.push(svg('path', { class: `cross${extra}`, d: `M${cx - d} ${cy - d}L${cx + d} ${cy + d}M${cx + d} ${cy - d}L${cx - d} ${cy + d}`, 'stroke-width': 0.055 }));
-            }
+            if (value === LINE) marks.push(svg('line', { class: `edge${extra}${loopEdges.has(edge) && !preview.size ? ' error' : ''}`, x1, y1, x2, y2, 'stroke-width': 0.12 }));
+            else if (value === CROSS) marks.push(crossPath(`cross${extra}`, x1, y1, x2, y2));
         });
         markLayer.replaceChildren(...marks);
-        hintLayer.replaceChildren(...(decoration.highlight ?? []).filter(edge => edge >= 0 && edge < geo.edgeCount).map(edge => {
-            const [x1, y1, x2, y2] = edgeXY(edge);
+        hintLayer.replaceChildren(...(decoration.highlight ?? []).map(({ k, i }) => {
+            if (k === 'c') return svg('rect', { class: 'hint-cell recommended', x: (i % w) + 0.12, y: Math.floor(i / w) + 0.12, width: 0.76, height: 0.76, rx: 0.12 });
+            if (k === 'v') {
+                const [x, y] = vertexXY(i);
+                return svg('circle', { class: 'hint-vertex recommended', cx: x, cy: y, r: 0.2, 'stroke-width': 0.08 });
+            }
+            const [x1, y1, x2, y2] = edgeXY(i);
+            if (k === 'x') return shown[i] === EMPTY ? crossPath('hint-cross', x1, y1, x2, y2) : svg('g');
             return svg('line', { class: 'hint-edge recommended', x1, y1, x2, y2, 'stroke-width': 0.3 });
         }));
-        const errors = decoration.errors ?? [];
+        note.textContent = errors.find(x => x.kind === 'reason')?.text ?? '';
         const errorCells = new Set(errors.filter(x => x.kind === 'cell').map(x => x.index));
         const errorVertices = new Set(errors.filter(x => x.kind === 'vertex').map(x => x.index));
         clueNodes.forEach((node, cell) => {
@@ -160,6 +181,20 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     };
     const edgeBetween = (a, b) => geo.vertexEdges[a].find(edge => geo.edgeEnds[edge].includes(b)) ?? -1;
 
+    // 数字の上を押したとき、本数がそろっていれば、残りの辺の × をまとめて付ける（残りがなければ消す）。当てはまらなければ null
+    const clueInput = (x, y) => {
+        const c = Math.floor(x);
+        const r = Math.floor(y);
+        if (c < 0 || c >= w || r < 0 || r >= h || Math.abs(x - c - 0.5) > CLUE_REACH || Math.abs(y - r - 0.5) > CLUE_REACH) return null;
+        const cell = r * w + c;
+        const around = geo.cellEdges[cell];
+        if (clues[cell] === null || around.filter(edge => state.edges[edge] === LINE).length !== clues[cell]) return null;
+        const open = around.filter(edge => state.edges[edge] === EMPTY);
+        if (open.length) return { edges: open, value: CROSS, v: GENERATOR_VERSION };
+        const crossed = around.filter(edge => state.edges[edge] === CROSS);
+        return crossed.length ? { edges: crossed, value: EMPTY, v: GENERATOR_VERSION } : null;
+    };
+
     // なぞり：今いる点が、最後の点と同じ行・列なら、間の辺をまとめて足す。1つ前の点に戻ったら、最後の辺を外す
     const extend = (v) => {
         const path = stroke.vertices;
@@ -193,7 +228,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         const [x, y] = toBoard(event);
         event.preventDefault();
         board.setPointerCapture?.(event.pointerId);
-        stroke = { x, y, vertices: [vertexAt(x, y).v], edges: [], value: mode, dragging: false, at: [x, y], passed: [] };
+        stroke = { x, y, vertices: [vertexAt(x, y).v], edges: [], value: mode, dragging: false, moved: 0, at: [x, y], passed: [] };
     });
     board.addEventListener('pointermove', (event) => {
         if (!stroke) return;
@@ -203,7 +238,8 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         let changed = false;
         for (const point of points.length ? points : [event]) {
             const [x, y] = toBoard(point);
-            if (!stroke.dragging && Math.hypot(x - stroke.x, y - stroke.y) < 0.4) continue;
+            stroke.moved = Math.max(stroke.moved, Math.hypot(x - stroke.x, y - stroke.y));
+            if (!stroke.dragging && stroke.moved < 0.4) continue;
             stroke.dragging = true;
             for (const [c, r] of cellsBetween(...aroundVertex(stroke.at), ...aroundVertex([x, y]))) stroke.passed.push(r * (w + 1) + c);
             stroke.at = [x, y];
@@ -217,16 +253,18 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     });
     const finish = (event) => {
         if (!stroke) return;
-        const { edges, value, dragging, x, y } = stroke;
+        const { edges, value, dragging, moved, x, y } = stroke;
         stroke = null;
         if (edges.length) {
             paint();
-            onInput({ edges: edges.slice(), value });
+            onInput({ edges: edges.slice(), value, v: GENERATOR_VERSION });
             return;
         }
-        if (!dragging && event.type === 'pointerup') {
-            const edge = edgeAt(x, y);
-            if (edge >= 0) onInput({ edges: [edge], value: state.edges[edge] === mode ? EMPTY : mode });
+        if ((!dragging || moved < TAP_SLIP) && event.type === 'pointerup') {
+            const input = clueInput(x, y);
+            const edge = input ? -1 : edgeAt(x, y);
+            if (input) onInput(input);
+            else if (edge >= 0) onInput({ edges: [edge], value: state.edges[edge] === mode ? EMPTY : mode, v: GENERATOR_VERSION });
         }
         paint();
     };
