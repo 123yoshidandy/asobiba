@@ -95,3 +95,13 @@ describe('遊び方の 5×5 の表', () => {
         }
     });
 });
+
+describe('追加の記録欄', () => {
+    it('手数と、最少より多い手数を出す', () => {
+        const puzzle = generate(77, 'easy');
+        const { solution } = lightsOut.solve(puzzle);
+        expect(lightsOut.records.measure(puzzle, solution)).toEqual([solution.moves, 0]);
+        expect(lightsOut.records.measure(puzzle, { ...solution, moves: solution.moves + 2 })).toEqual([solution.moves + 2, 2]);
+        expect(lightsOut.records.key(puzzle)).toBe('4');
+    });
+});

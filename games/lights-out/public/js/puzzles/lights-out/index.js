@@ -43,6 +43,14 @@ const lightsOut = {
     // 遊び方の図（examples.js）
     examples,
 
+    // 追加の記録欄：手数と、最少より多い手数（最少手数は問題ごとに違うので、こちらが腕前の目安。0 が最高）。難しさ（盤の大きさ）ごと
+    records: {
+        storageKey: 'bestMoves',
+        key: (puzzle) => String(puzzle.size),
+        metrics: [{ id: 'moves', label: '手数' }, { id: 'over', label: '最少より多い手数' }],
+        measure: (puzzle, state) => (validState(puzzle, state) ? [state.moves, Math.max(0, state.moves - minMoves(puzzle))] : null)
+    },
+
     generate,
 
     // 最少の押し方を答えにする（4×4・5×5 は押し方が複数あるが、最少が1つの問題だけを作っている）
