@@ -53,6 +53,8 @@ export default {
             if (!command || typeof command !== 'object' || !Object.hasOwn(COMMAND_FIELDS, command.type)) {
                 return reject('今はその操作はできません');
             }
+            // ルールでは「次へ」はどちらの席でも押せるが、対戦中は読む番の人だけにする（連打で相手の数え合わせを飛ばさない）
+            if (game.phase === 'show' && !game.waiting().includes(seat)) return reject('あなたの番ではありません');
             if (!game.applyCommand(seat, command)) return reject(game.lastError ?? '今はその操作はできません');
         }
     },

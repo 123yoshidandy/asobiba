@@ -262,13 +262,13 @@ describe('ショウ（数え合わせ）', () => {
         const a = scoreHand(['3S', '3H', '8D', 'KC'], '4D').total;
         expect(game.show).toMatchObject({ step: 0, owner: 0, kind: 'hand', total: a });
         expect(game.players[0].score).toBe(a);
-        expect(game.actors()).toEqual([0]);
-        expect(send(game, 1, { type: 'next' })).toBe(false);          // 数えた本人（人）が進める
+        expect(game.waiting()).toEqual([0]);                          // 数えた本人（人）が進める
+        expect(game.actors()).toEqual([0, 1]);                        // ルールでは、どちらの席でも進められる
         expect(send(game, 0, { type: 'next' })).toBe(true);
         expect(game.show).toMatchObject({ step: 1, owner: 1, kind: 'hand' });
         expect(send(game, 1, { type: 'next' })).toBe(true);
         expect(game.show).toMatchObject({ step: 2, owner: 1, kind: 'crib', total: scoreHand(['5S', '5H', '5C', 'TS'], '4D', { crib: true }).total });
-        expect(game.actors()).toEqual([1]);
+        expect(game.waiting()).toEqual([1]);
         const round = game.round;
         send(game, 1, { type: 'next' });
         expect(game.round).toBe(round + 1);
@@ -300,7 +300,7 @@ describe('ショウ（数え合わせ）', () => {
         setupPlay(game, { hands: [['3S', '3H', '8D', 'KC'], ['2S', '7H', '9D', 'QC']], dealer: 0, starter: '4D' });
         game.startShow();
         expect(game.show.owner).toBe(1);
-        expect(game.actors()).toEqual([0]);
+        expect(game.waiting()).toEqual([0]);
     });
 });
 

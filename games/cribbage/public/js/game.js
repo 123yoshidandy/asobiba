@@ -179,18 +179,22 @@ export default class Game {
         return this.phase === 'end';
     }
 
-    // 今操作が必要な人
+    // 操作できる人（ルール）。席が CPU かどうかは見ない（対戦の途中で席が CPU に替わっても、記録を再現できるように）
     actors() {
         if (this.phase === 'crib') return [0, 1].filter(seat => !this.cribDone[seat]);
         if (this.phase === 'play') return [this.turn];
-        if (this.phase === 'show') {
-            // 数えた結果は、人が読んでから進める（人が相手のときは、人が「次へ」を押す）
-            const owner = this.show.owner;
-            if (!this.players[owner].isCPU) return [owner];
-            const human = this.players.find(p => !p.isCPU);
-            return [human ? human.id : owner];
-        }
+        // 数え合わせの「次へ」は、どちらの席でも押せる（数えた本人が先頭）
+        if (this.phase === 'show') return [this.show.owner, 1 - this.show.owner];
         return [];
+    }
+
+    // 画面と CPU が操作を待つ人。数えた結果は、人が読んでから進めるので、数えた本人が CPU なら、人が「次へ」を押す
+    waiting() {
+        if (this.phase !== 'show') return this.actors();
+        const owner = this.show.owner;
+        if (!this.players[owner].isCPU) return [owner];
+        const human = this.players.find(p => !p.isCPU);
+        return [human ? human.id : owner];
     }
 
     // playerId のプレイヤーの操作を受け付ける。受け付けたら true、できなければ lastError に理由を入れて false
@@ -411,7 +415,7 @@ export default class Game {
             round: this.round,
             target: this.options.target,
             turn: this.turn,
-            actors: this.actors(),
+            actors: this.waiting(),
             dealer: this.dealer,
             count: this.count,
             sequence: this.sequence.map(s => ({ ...s })),

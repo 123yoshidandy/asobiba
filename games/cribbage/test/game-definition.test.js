@@ -81,12 +81,27 @@ describe('オンライン対戦のゲームの定義', () => {
         const command = suggest(game, 0);
         game.applyCommand(0, command);
         while (definition.cpu.needsStep(game)) definition.cpu.step(game);
-        expect(game.players[game.actors()[0]].isCPU).toBe(false);
+        expect(game.players[game.waiting()[0]].isCPU).toBe(false);
         game.players.forEach(p => { p.isCPU = true; });
         let steps = 0;
         while (!definition.isOver(game) && definition.cpu.needsStep(game) && steps++ < 20000) definition.cpu.step(game);
         expect(definition.isOver(game)).toBe(true);
         expect(definition.result(game)).toEqual({ winners: game.winners });
+    });
+
+    it('数え合わせのあとに席が CPU に替わっても、記録を再現できる（「次へ」はどちらの席の記録でも）', () => {
+        [0, 1].forEach(leaver => {
+            const game = create();
+            let shows = 0;
+            while (shows < 2) {
+                const seat = game.waiting()[0];
+                const command = game.phase === 'show' ? (shows++, { type: 'next' }) : suggest(game, seat);
+                definition.actions.command(ctxFor(game, seat, { command }));
+            }
+            definition.onPlayerGone(ctxFor(game, null, null), { seat: leaver, reason: 'left' });
+            const restored = definition.restore(structuredClone(definition.persist(game)));
+            expect(definition.view(restored, 0)).toEqual(definition.view(game, 0));
+        });
     });
 
     it('対戦中に部屋を出た人の席は CPU が続ける', () => {
