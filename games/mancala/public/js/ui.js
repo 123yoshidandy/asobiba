@@ -9,6 +9,9 @@
 
 import { PITS, storeOf, applyMove } from './rules.js';
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
+import Game from './game.js';
+import { createGameView } from './game-view.js';
+import { createReview, replayViews, paintReviewButtons, reviewStepOf, reviewLabel } from './review-kit.js';
 import { normalizeLevel } from './cpu-player.js';
 import { symbolsSvg, seedsHtml } from './art.js';
 import { pic } from './help-pictures.js';
@@ -72,6 +75,7 @@ class UI {
         this.hintPit = null;
         this.view = null;
         this.lastSeq = 0;
+        this.review = createReview({ fields: ['board', 'current', 'lastMove', 'ply', 'scores'] });
         this.shown = null;        // 種まきの動きの途中の盤（動いていなければ null）
         this.queue = [];          // これから見せる手の出来事
         this.running = false;
@@ -178,6 +182,7 @@ class UI {
         document.querySelectorAll('dialog[open]').forEach(d => d.close());
         this.controller = controller;
         this.view = null;
+        this.review.reset();
         this.resultShown = false;
         $('#screen-title').hidden = true;
         $('#screen-game').hidden = false;
@@ -195,6 +200,7 @@ class UI {
     }
 
     stopGame() {
+        this.review.reset();
         this.controller?.stop();
         this.controller = null;
         this.cancelSow();
@@ -205,6 +211,10 @@ class UI {
     }
 
     bindStatic() {
+        $('#screen-game').addEventListener('click', (event) => {
+            const delta = reviewStepOf(event);
+            if (delta) this.stepReview(delta);
+        });
         const pick = (selector, key, parse = (v) => v) => $(selector).addEventListener('click', (event) => {
             const button = event.target.closest('button[data-value]');
             if (!button) return;
@@ -330,6 +340,7 @@ class UI {
             ${pic('end')}
             <h3>操作</h3>
             <p>選べる穴が金の輪で光ります。押すと種をまきます。右上の電球で、おすすめの穴を示します。矢印の待ったで、1手戻せます（CPU 戦では、あなたの手とそのあとの CPU の手を戻します）。</p>
+            <p>終局のあとは、盤の脇の ‹ ›で、手順を1手ずつ見返せます（オンラインで途中からつないだときは、つないだ所から）。</p>
             <h3>CPU の強さ</h3>
             <p>やさしい・ふつう・つよい の3つ。強いほど先の手まで読み、続けて打てる手や取れる手を見つけます。ふつうは、ときどき見落とします。</p>`;
     }
@@ -341,6 +352,7 @@ class UI {
         const view = this.controller.getView();
         const prev = this.view;
         this.view = view;
+        this.review.record(view);
         this.playEvents(view, prev);
         this.renderBoard(view);
         $('#undo').disabled = !view.canUndo;
@@ -357,6 +369,24 @@ class UI {
                 this.showResult();
             }, RESULT_DELAY_MS);
         }
+        // 終局のあとの見返し
+        const review = this.review.status(view, !this.controller.isOnline);
+        paintReviewButtons($('#screen-game'), review);
+        $('#screen-game .spacer').textContent = review?.reviewing ? reviewLabel(review) : '';
+    }
+
+    // delta 手進む（負なら戻る）。盤などの表示だけを変え、音や演出は出し直さない
+    stepReview(delta) {
+        const controller = this.controller;
+        if (!controller || !this.view?.over) return;
+        this.review.step(delta, controller.isOnline ? null : () => replayViews(Game, controller.game.persist(), game => createGameView(game, null)));
+        // 見返し始めたら、結果の窓はあとから出さない
+        this.resultTimer?.();
+        this.resultTimer = null;
+        this.resultShown = true;
+        this.cancelSow();
+        this.hintPit = null;
+        this.render();
     }
 
     // 席の呼び名（CPU 戦は「あなた」「CPU」、2人で遊ぶときは「下」「上」）
@@ -366,6 +396,7 @@ class UI {
 
     // 盤を描く。opts.drop は種が入った穴（弾ませる）、opts.cap は取るときに光らせる穴
     renderBoard(view, opts = {}) {
+        view = this.review.apply(view);   // 見返しの間は、過去の局面
         const board = this.shown ?? view.board;
         const bottom = this.bottomSeat(view);
         const mine = this.myTurn();
