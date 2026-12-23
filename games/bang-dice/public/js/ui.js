@@ -185,6 +185,8 @@ export default class UI {
         this.cancelResult?.();
         this.cancelResult = null;
         if (this.controller !== controller) this.controller?.stop();
+        // オンラインの再戦は同じコントローラーで始まるので、前の結果の窓をここで閉じる
+        document.querySelectorAll('dialog[open]').forEach(d => d.close());
         this.reroll.clear();
         this.selectedDie = null;
         this.double = false;

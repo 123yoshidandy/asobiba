@@ -163,7 +163,7 @@ export default class UI {
     }
 
     closeDialogs() {
-        for (const id of ['menu-dialog', 'result', 'leave-dialog', 'help']) if ($(id).open) $(id).close();
+        document.querySelectorAll('dialog[open]').forEach(d => d.close()); // 競争の順位の窓も含めて閉じる
     }
 
     enter(game) {

@@ -173,6 +173,8 @@ export default class UI {
         this.cancelResult = null;
         this.resultShown = false;
         if (this.controller !== controller) this.stopGame();
+        // オンラインの再戦は同じコントローラーで始まるので、前の結果の窓をここで閉じる
+        document.querySelectorAll('dialog[open]').forEach(d => d.close());
         this.controller = controller;
         this.hint = null; // 前の対局のヒントの印を残さない
         this.clearSelection();
