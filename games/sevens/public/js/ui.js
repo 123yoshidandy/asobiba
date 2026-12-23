@@ -356,9 +356,9 @@ export default class UI {
         // 端末の中の対局で、自分が上がるか脱落したあとは、ほかの人の手を早く送る
         const you = this.view.you;
         if (!this.controller.isOnline && event.seat !== you && isResting(this.display, you)) delay = Math.min(delay, RESTING_STEP_MS);
-        const wait = Motion.ms(delay);
+        const wait = delay;
         if (wait === 0) return this.pump();
-        Motion.hold(delay);
+        Motion.read(delay);
         this.timer = setTimeout(() => this.pump(), wait);
     }
 

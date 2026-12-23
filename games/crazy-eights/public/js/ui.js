@@ -370,18 +370,18 @@ export default class UI {
             return;
         }
         const event = this.queue.shift();
-        this.pumpAfter(this.step(event), event.type === 'roundEnd');
+        this.pumpAfter(this.step(event));
     }
 
-    // delay ミリ秒の間を置いて、次のイベントへ。fixed：動きの速さに従わない（読ませるための間）。delay が null なら、押されるまで待つ
-    pumpAfter(delay, fixed = false) {
+    // delay ミリ秒の間を置いて、次のイベントへ。delay が null なら、押されるまで待つ
+    pumpAfter(delay) {
         if (delay === null) {
             this.timer = HOLD;
             return;
         }
-        const wait = fixed ? delay : Motion.ms(delay);
+        const wait = delay;
         if (wait === 0) return this.pump();
-        Motion.hold(delay);
+        Motion.read(delay);
         clearTimeout(this.timer);
         this.timer = setTimeout(() => this.pump(), wait);
     }
@@ -580,7 +580,7 @@ export default class UI {
                 this.autoTimer = null;
                 if (!this.controller || this.view.logCount !== key || !this.mustDraw()) return;
                 this.draw();
-            }, Motion.ms(AUTO_MS) || 0);
+            }, AUTO_MS);
         }
         if (view.phase === 'end' && this.idle() && !$('#result').open) this.showResult();
     }
