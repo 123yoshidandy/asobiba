@@ -106,6 +106,11 @@ class Game {
         }
     }
 
+    // 打っていない側が勝った（相手の回した小盤で、5つ並びができた）。時間切れは含まない
+    wonByRotation() {
+        return this.winner !== null && this.lastMove !== null && this.winner !== this.lastMove.seat && this.winLines.length > 0;
+    }
+
     finish(winner) {
         this.phase = 'end';
         this.winner = winner;
