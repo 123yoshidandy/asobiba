@@ -229,6 +229,19 @@ export default class UI {
             $('#result').close();
             this.online.rematch(); // ロビーを出し、ホストの「もう一度」で再戦する
         });
+        // 結果の窓は、閉じても（盤を見る・Esc・戻る）、操作の欄から開き直せる
+        $('#result-look').addEventListener('click', () => $('#result').close());
+        $('#result').addEventListener('close', () => {
+            const view = this.view;
+            if ($('#result').open || !view || view.phase !== 'end') return;
+            this.lookedAt = this.controller;
+            this.renderEndActions();
+        });
+        $('#prompt-buttons').addEventListener('click', (event) => {
+            const act = event.target.closest('[data-end]')?.dataset.end;
+            if (act === 'result') $('#result').showModal();
+            if (act === 'again') $('#again').click();
+        });
         $('#result-home').addEventListener('click', () => (this.controller?.isOnline ? this.online.leave() : this.showTitle()));
         $('#home').addEventListener('click', () => this.goHome());
         $('#open-help-title').addEventListener('click', () => $('#help').showModal());
@@ -627,7 +640,21 @@ export default class UI {
         if (index >= 0) $(`#prompt-buttons [data-i="${index}"]`)?.classList.add('suggested');
     }
 
+    // 終局して結果の窓を閉じたあと（盤を見る）は、操作の欄に「結果」と「もう一度」を出す。出したら true
+    renderEndActions() {
+        const view = this.view;
+        if (!view || view.phase !== 'end') {
+            this.lookedAt = null;
+            return false;
+        }
+        if (!this.lookedAt || this.lookedAt !== this.controller) return false;
+        const again = view.you === null ? '' : '<button type="button" class="pbtn primary" data-end="again">もう一度</button>';
+        $('#prompt-buttons').innerHTML = `<span class="end-actions"><button type="button" class="pbtn" data-end="result">結果</button>${again}</span>`;
+        return true;
+    }
+
     renderPrompt() {
+        if (this.renderEndActions()) return;
         const view = this.view;
         if (view.phase === 'end') {
             this.setPrompt('ゲームが終わりました', [{ label: '結果を見る', cls: 'primary', onClick: () => this.showResult() }]);
@@ -1035,6 +1062,7 @@ export default class UI {
     // ---- 結果 ----
 
     showResult() {
+        if (this.lookedAt && this.lookedAt === this.controller) return; // 盤を見ている間は、出し直さない
         const view = this.view;
         if (!view?.results) return;
         const winners = view.winners;
