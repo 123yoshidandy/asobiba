@@ -364,7 +364,7 @@ describe('旭日', () => {
             g.setup();
             let steps = 0;
             while (g.phase !== 'end' && steps < 40000) {
-                runCpuStep(g);
+                runCpuStep(g, 'strong');
                 steps++;
             }
             expect(g.phase).toBe('end');

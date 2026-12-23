@@ -371,7 +371,7 @@ describe('基本セット第2版の王国カード', () => {
             expect(game.pendingPrompt.player).toBe(opponent);
             expect(hasCpuPrompt(game)).toBe(false);
 
-            runCpuStep(game);
+            runCpuStep(game, 'strong');
             expect(game.pendingPrompt.player).toBe(opponent);
         });
     });
@@ -385,7 +385,7 @@ describe('全カードでのCPU同士の試合', () => {
         const game = createGame([{ name: 'CPU1', isCPU: true }, { name: 'CPU2', isCPU: true }], kingdom);
         let steps = 0;
         while (game.phase !== 'end' && steps < 20000) {
-            runCpuStep(game);
+            runCpuStep(game, 'strong');
             steps++;
         }
         return game;
@@ -419,7 +419,7 @@ describe('全カードでのCPU同士の試合', () => {
             
             let steps = 0;
             while (game.phase !== 'end' && steps < 30000) {
-                runCpuStep(game);
+                runCpuStep(game, 'strong');
                 steps++;
             }
             expect(game.phase).toBe('end');
@@ -435,7 +435,7 @@ describe('全カードでのCPU同士の試合', () => {
                 seededShuffle(ALL_KINGDOM, 400 + round).slice(0, 10), { seed: 400 + round });
             let steps = 0;
             while (game.phase !== 'end' && steps < 30000) {
-                runCpuStep(game);
+                runCpuStep(game, 'strong');
                 steps++;
             }
             expect(game.phase).toBe('end');
