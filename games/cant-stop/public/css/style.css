@@ -246,7 +246,8 @@ button.link {
 .pair-row.either .half { border-radius: 14px; border: 2px dashed var(--line); }
 .pair-row.either .half.used { background: #f6efdc; color: #1d2433; border: 2px solid #fff; box-shadow: 0 3px 0 #a99f86; }
 .pair-row.either .half.used:active { transform: translateY(2px); box-shadow: 0 1px 0 #a99f86; }
-.pair-row .half.off { opacity: .4; }
+.pair-row .half.off > :not(.why) { opacity: .4; }
+.pair-row .why { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 11px; font-weight: 700; opacity: .85; }
 .pair-row .half.off .half-sum { text-decoration: line-through; text-decoration-thickness: 3px; }
 .pair-row.none { border-style: dashed; }
 .pair-row .or { font-size: 13px; color: var(--muted); }
@@ -367,3 +368,8 @@ button.link {
 #screen-title :is(#resume, #resume-button, #continue):is(.primary, .btn-primary) { order: -1; box-sizing: border-box; flex: 0 0 auto; align-self: center; justify-self: center; grid-column: 1 / -1; width: 328px; max-width: 100%; min-height: 44px; }
 #screen-title :has(> :is(#resume, #resume-button, #continue):is(.primary, .btn-primary):not([hidden], .hidden)) > :is(#start, #start-button, #start-local, #start-cpu, #start-game-btn, #start-round) { flex: 1 1 auto; align-self: auto; justify-self: stretch; grid-column: auto; width: auto; }
 @media (max-height: 500px) { #screen-title :is(#resume, #resume-button, #continue):is(.primary, .btn-primary) { width: 200px; } }
+
+/* だれの知らせか分かる帯。長い名前は省略記号、本文は折り返す */
+.banner.who { display: flex; flex-wrap: wrap; justify-content: center; column-gap: .5em; width: max-content; white-space: normal; text-align: center; }
+.banner-name { max-width: 9em; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.banner.bust.who { font-size: 22px; }

@@ -5,7 +5,7 @@
 
 import LocalGameController, { CPU_STEP_DELAY_MS } from './game-controller.js';
 import BoardView, { PLAYER_COLORS, dieSvg } from './board-view.js';
-import Game, { PAIRINGS, COLUMNS, COLUMN_LENGTH, MIN_PLAYERS, MAX_PLAYERS } from './game.js';
+import Game, { PAIRINGS, COLUMNS, COLUMN_LENGTH, MIN_PLAYERS, MAX_PLAYERS, blockReason, simulate } from './game.js';
 import { createSaveSlot, notifyBrokenSave } from './safe-storage.js';
 import { createSeed } from './random.js';
 import { normalizeLevel } from './cpu-player.js';
@@ -20,6 +20,7 @@ import { preventZoom, registerServiceWorker } from './pwa.mjs';
 const $ = id => document.getElementById(id);
 const KEYS = { settings: 'cantstop.settings.v1', save: 'cantstop.save.v1' };
 const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
+const BLOCK_TEXT = { claimed: '取得済み', top: '頂上', runners: '3列使用中' };
 const AUTO_DELAY_MS = 650;      // できることが 1 つだけのとき、自動で行うまでの間
 const RESULT_DELAY_MS = 1400;
 // 確かめるときだけ、URL の ?cpuDelay=ミリ秒 で CPU の間隔を縮められる
@@ -120,6 +121,7 @@ function beginGame(next) {
     resultTimer?.();
     autoTimer?.();
     if ($('result-dialog').open) $('result-dialog').close();
+    hideBanner();
     controller = next;
     hint = null;
     view = controller.getView();
@@ -147,6 +149,7 @@ function goHome() {
     controller = null;
     resultTimer?.();
     autoTimer?.();
+    hideBanner();
     showScene('title');
 }
 
@@ -168,6 +171,7 @@ const online = new NetplayLobby({
         resultTimer?.();
         autoTimer?.();
         document.querySelectorAll('dialog[open]').forEach(d => d.close());
+        hideBanner();
         showScene('title');
     }
 });
@@ -176,6 +180,7 @@ const online = new NetplayLobby({
 
 function onUpdate() {
     if (!controller) return;
+    const before = view;
     view = controller.getView();
     const fresh = view.events.filter(e => e.seq > seenSeq);
     seenSeq = view.eventSeq;
@@ -191,11 +196,14 @@ function onUpdate() {
         } else if (e.type === 'bust') {
             boardView.showBust(e.lost);
             Motion.hold(600);
-            showBanner('バースト！', 'bust');
+            const lost = stepsText(before, e.seat, e.lost, '−');
+            showBanner(lost ? `バースト！ ${lost}` : 'バースト！', 'bust', null, name);
             lastMove = null;
         } else if (e.type === 'stop') {
             e.claimed.forEach(col => boardView.showClaim(col));
-            if (e.claimed.length > 0) showBanner(`${name}が ${e.claimed.join('・')} の列を取った`, 'claim', PLAYER_COLORS[e.seat]);
+            const steps = stepsText(before, e.seat, e.runners, '+');
+            if (e.claimed.length > 0) showBanner(`${e.claimed.join('・')} の列を取った${steps ? `（${steps}）` : ''}`, 'claim', PLAYER_COLORS[e.seat], name);
+            else if (steps) showBanner(`${steps} で止めた`, 'info', PLAYER_COLORS[e.seat], name);
         } else if (e.type === 'end') {
             showBanner(`${name}の勝ち`, 'claim', PLAYER_COLORS[e.winner]);
             recordLocalResult();
@@ -228,13 +236,29 @@ function onError(message) {
     showBanner(message, 'info');
 }
 
-function showBanner(text, kind, color = null) {
+// その手番で進んだ（失う）マス数を「6列+2・8列+1」の形にする。前のビューがなければ空
+function stepsText(before, seat, runners, sign) {
+    const progress = before?.players[seat]?.progress;
+    if (!progress) return '';
+    return Object.entries(runners ?? {})
+        .map(([col, pos]) => [col, pos - progress[col]])
+        .filter(([, n]) => n > 0)
+        .map(([col, n]) => `${col}列${sign}${n}`)
+        .join('・');
+}
+
+function showBanner(text, kind, color = null, who = null) {
     const el = $('banner');
-    el.textContent = text;
-    el.className = `banner show ${kind}`;
+    el.innerHTML = who === null ? escapeHtml(text) : `<span class="banner-name">${escapeHtml(who)}</span><span>${escapeHtml(text)}</span>`;
+    el.className = `banner show ${kind}${who === null ? '' : ' who'}`;
     el.style.setProperty('--banner-color', color ?? '');
     clearTimeout(bannerTimer);
-    bannerTimer = setTimeout(() => { el.className = 'banner'; }, kind === 'bust' ? 1300 : 1800);
+    bannerTimer = setTimeout(() => { el.className = 'banner'; }, kind === 'bust' || who !== null ? 1700 : 1800);
+}
+
+function hideBanner() {
+    clearTimeout(bannerTimer);
+    $('banner').className = 'banner';
 }
 
 const mine = () => view && view.phase !== 'end' && view.current === view.seat;
@@ -343,26 +367,32 @@ function renderPairs(my) {
         const halves = PAIRINGS[pair].map((idx, h) => ({ dice: idx.map(i => view.dice[i]), sum: sums[h] }));
         const halfHtml = half => `<span class="half-dice">${half.dice.map(v => dieSvg(v, 22)).join('')}</span><span class="half-sum">${half.sum}</span>`;
         const PLUS = '<span class="plus">＋</span>';
+        const offHtml = (half, runners = view.runners) => {
+            const reason = blockReason(half.sum, col => view.players[view.current].progress[col], runners, view.claimed);
+            return `<span class="half off">${halfHtml(half)}${reason ? `<span class="why">${BLOCK_TEXT[reason]}</span>` : ''}</span>`;
+        };
         if (!my) {
             return `<div class="pair-row card watching">${halves.map(h => `<span class="half">${halfHtml(h)}</span>`).join(PLUS)}</div>`;
         }
         if (options.length === 0) {
-            return `<div class="pair-row card none">${halves.map(h => `<span class="half off">${halfHtml(h)}</span>`).join(PLUS)}</div>`;
+            return `<div class="pair-row card none">${halves.map(h => offHtml(h)).join(PLUS)}</div>`;
         }
         if (options.length === 1) {
             // 使う和だけを強く、使えない和は打ち消す
             const left = [...options[0].sums];
+            // 使わない方の理由は、使う方を進めたあとの状態で調べる
+            const after = simulate(options[0].sums, col => view.players[view.current].progress[col], view.runners, view.claimed) ?? view.runners;
             const cells = halves.map(h => {
                 const i = left.indexOf(h.sum);
                 if (i >= 0) left.splice(i, 1);
-                return `<span class="half ${i >= 0 ? 'used' : 'off'}">${halfHtml(h)}</span>`;
+                return i >= 0 ? `<span class="half used">${halfHtml(h)}</span>` : offHtml(h, after);
             });
             return `<button class="pair-row card one" data-option="${options[0].index}" aria-label="組 ${pair + 1}">${cells.join(PLUS)}</button>`;
         }
         // どちらか 1 つを選ぶ
         return `<div class="pair-row either">${halves.map(h => {
             const o = options.find(x => x.sums[0] === h.sum);
-            return o ? `<button class="half used" data-option="${o.index}" aria-label="${h.sum} の列">${halfHtml(h)}</button>` : `<span class="half off">${halfHtml(h)}</span>`;
+            return o ? `<button class="half used" data-option="${o.index}" aria-label="${h.sum} の列">${halfHtml(h)}</button>` : offHtml(h);
         }).join('<span class="or">か</span>')}</div>`;
     });
     $('pairs').innerHTML = rows.join('');

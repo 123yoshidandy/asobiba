@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import Game, { COLUMN_LENGTH, COLUMNS, bustChance, moveOptions } from '../public/js/game.js';
+import Game, { COLUMN_LENGTH, COLUMNS, bustChance, moveOptions, blockReason, simulate } from '../public/js/game.js';
 import { createGameView } from '../public/js/game-view.js';
 import { createRandom } from '../public/js/random.js';
 import { setupGame, forceDice, snapshot, sortOptions, players } from './helpers.js';
@@ -232,5 +232,19 @@ describe('ビュー', () => {
     it('moveOptions は DOM なしで使える（CPU と画面が同じものを使う）', () => {
         const claimed = Object.fromEntries(COLUMNS.map(c => [c, null]));
         expect(moveOptions([6, 6, 6, 6], { position: () => 0, runners: {}, claimed })).toHaveLength(3);
+    });
+});
+
+describe('進めない理由', () => {
+    it('取得済み・頂上・3列使用中を分け、理由がないときだけ進める', () => {
+        const claimed = Object.fromEntries(COLUMNS.map(c => [c, null]));
+        claimed[2] = 1;
+        const position = col => (col === 3 ? COLUMN_LENGTH[3] : 0);
+        const runners = { 5: 1, 6: 1, 7: 1 };
+        expect(blockReason(2, position, runners, claimed)).toBe('claimed');
+        expect(blockReason(3, position, runners, claimed)).toBe('top');
+        expect(blockReason(8, position, runners, claimed)).toBe('runners');
+        expect(blockReason(5, position, runners, claimed)).toBeNull();
+        COLUMNS.forEach(col => expect(simulate([col], position, runners, claimed) === null).toBe(blockReason(col, position, runners, claimed) !== null));
     });
 });
