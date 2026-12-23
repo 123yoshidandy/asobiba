@@ -119,6 +119,8 @@ export const TRAINER_EFFECTS = {
         cpuWants: () => true
     },
     'キャンプセット': {
+        // 番が終わるので、ワザを使えず手札も少ないときだけ
+        cpuWants: (game, player) => !canAttackNow(game, player) && player.hand.length <= 4,
         // 使ったら自分の番は終わる
         canPlay: canDraw,
         play: (game, player) => {
@@ -550,6 +552,12 @@ export const TRAINER_EFFECTS = {
         cpuWants: (game, player) => game.opponentOf(player).hand.length >= 4
     },
     'やまびこホーン': {
+        // 呼び出せる手（ボスの指令）があるときに、倒しやすいたねポケモンを相手のベンチに出しておく
+        cpuWants: (game, player) => !game.turnState.supporterPlayed && player.hand.some(inst => game.cardName(inst) === 'ボスの指令')
+            && game.opponentOf(player).discard.some(inst => {
+                const card = game.cardOf(inst);
+                return isBasicPokemon(card) && (card.hp <= 90 || Boolean(card.rule));
+            }),
         // 相手のトラッシュからたねポケモンを1枚選び、相手のベンチに出す
         canPlay: (game, player) => {
             const opponent = game.opponentOf(player);
@@ -593,6 +601,7 @@ export const TRAINER_EFFECTS = {
 
     // ===== 手札・サイド =====
     'アルセウスフォン': {
+        cpuWants: (game, player) => player.prizes.some(inst => !inst.faceUp),
         // 山札を上から1枚見て、もとにもどす。のぞむなら、ウラになっている自分のサイドを1枚選び、山札の上のカードと、ウラのまま入れ替える
         canPlay: (game, player) => canDraw(game, player),
         play: (game, player) => {
@@ -606,7 +615,8 @@ export const TRAINER_EFFECTS = {
                 title: `山札の上は「${game.cardName(top)}」。ウラのサイドと入れ替えますか？`,
                 card: top.id,
                 purpose: 'choose-effect',
-                cpuAnswer: () => false,
+                // 山札の上が手札にもあるカード（いらない）なら、サイドと入れ替える
+                cpuAnswer: g => player.hand.some(inst => g.cardName(inst) === g.cardName(top)),
                 callback: yes => {
                     if (!yes) return;
                     game.promptChoose({
@@ -678,6 +688,12 @@ export const TRAINER_EFFECTS = {
 
     // ===== ダメカン =====
     'ダメージポンプ': {
+        // バトル場がいちばん傷ついていて、ベンチに余裕のあるポケモンがいれば、ダメカンを逃がす
+        cpuWants: (game, player) => {
+            const active = player.active;
+            return Boolean(active) && active.damage >= 20 && player.bench.every(pokemon => pokemon.damage <= active.damage)
+                && player.bench.some(pokemon => remainingHp(game, pokemon) >= 60);
+        },
         // 自分の場のポケモン1匹にのっているダメカンを2個まで選び、自分の別のポケモンに好きなようにのせ替える
         canPlay: (game, player) => game.inPlay(player).length >= 2 && damagedPokemon(game, player).length > 0,
         play: (game, player) => game.promptPokemon({
