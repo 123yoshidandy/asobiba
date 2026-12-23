@@ -73,7 +73,11 @@ async function prepare(game, saved, options) {
 
 // ---- ページの中で動かす式
 
-const visibleExpr = (selectors) => `(() => ${JSON.stringify(selectors)}.some((s) => [...document.querySelectorAll(s)].some((el) => {
+// endButton：結果の窓の id がそろっていないゲームのために、「もう一度」のボタンが見えることでも分かるようにする
+const visibleExpr = (selectors, { endButton = true } = {}) => `(() => [
+    ...${JSON.stringify(selectors)}.flatMap((s) => [...document.querySelectorAll(s)]),
+    ...(${endButton} ? [...document.querySelectorAll('button')].filter((b) => b.textContent.trim() === 'もう一度') : [])
+].some((el) => {
     const r = el.getBoundingClientRect();
     if (r.width < 1 || r.height < 1) return false;
     for (let n = el; n; n = n.parentElement) {
@@ -81,7 +85,7 @@ const visibleExpr = (selectors) => `(() => ${JSON.stringify(selectors)}.some((s)
         if (style.display === 'none' || style.visibility === 'hidden' || Number(style.opacity) === 0) return false;
     }
     return true;
-})))()`;
+}))()`;
 
 // 見えている最初の要素を押す。selectors になければ、文言で探す
 const clickExpr = (selectors, text) => `(() => {
