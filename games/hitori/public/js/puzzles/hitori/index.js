@@ -27,6 +27,8 @@ const validState = (puzzle, state) => Array.isArray(state?.marks) && state.marks
     && state.marks.every(m => m === 0 || m === 1 || m === 2);
 
 const sizeLabel = (difficulty) => `${SPECS[difficulty].size}×${SPECS[difficulty].size}`;
+// 光らせるもの：決めるマス（番号）と、根拠のマス { why }（破線で区別する）
+const hintCells = (cell, basis) => [cell, ...[...new Set(basis)].filter(c => c !== cell).map(why => ({ why }))];
 const cellName = (puzzle, cell) => `上から${Math.floor(cell / puzzle.size) + 1}行目・左から${(cell % puzzle.size) + 1}列目`;
 
 // ヒントの理由（1手で決まるマス）
@@ -120,11 +122,11 @@ const hitori = {
         // 黒のほうが進みが大きいので先に（なければ、白の印）
         const pick = direct.find(d => d.value === 1) ?? direct[0];
         if (pick) {
-            return { input: { type: 'mark', cell: pick.cell, value: pick.value === 1 ? BLACK : MARK }, cells: [pick.cell, ...pick.from], message: deductionMessage(puzzle, pick) };
+            return { input: { type: 'mark', cell: pick.cell, value: pick.value === 1 ? BLACK : MARK }, cells: hintCells(pick.cell, pick.from), message: deductionMessage(puzzle, pick) };
         }
         const look = lookaheadDeduction(puzzle, st);
         if (look) {
-            return { input: { type: 'mark', cell: look.cell, value: look.value === 1 ? BLACK : MARK }, cells: [look.cell], message: lookaheadMessage(look) };
+            return { input: { type: 'mark', cell: look.cell, value: look.value === 1 ? BLACK : MARK }, cells: hintCells(look.cell, look.cells ?? []), message: lookaheadMessage(look) };
         }
         const cell = answer.findIndex((b, i) => b && state.marks[i] !== BLACK);
         return { answerOnly: true, input: { type: 'mark', cell, value: BLACK }, cells: [cell], message: `${cellName(puzzle, cell)}は黒です` };
