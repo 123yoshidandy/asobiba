@@ -1,4 +1,4 @@
-// netplay-kit 1.27.0（76f94274）からコピーしたファイル。ここでは直さず、netplay-kit で直してから同期する
+// netplay-kit 1.28.0（903110cf）からコピーしたファイル。ここでは直さず、netplay-kit で直してから同期する
 /**
  * オンライン対戦の入口とロビーの画面（どのゲームでも同じ見た目と流れ）と、ローカル対戦と同じ形のコントローラー
  * 画面は自分で作る（body の下に重ねて出す）。ゲームの側は、始まった・更新された・抜けた、の知らせを受けて盤面を描くだけ
@@ -33,11 +33,19 @@ const NAME_KEY = 'netplay.name';           // 名前は全ゲームで共有す�
 const REPLY_TIMEOUT_MS = 8000;             // 操作の返事がこれだけ来なければ、取りこぼしとみなして状態を取り直す
 const MAX_NAME_LENGTH = 12;
 
+// 対戦中に抜けた席の扱い（lobby.leaveEffect）ごとの、退出の確認の文と、切断した席を外すボタンの文字。前の版のサーバー（項目がない）は CPU の引き継ぎ
+const LEAVE_TEXTS = {
+    cpu: { note: '部屋を出ます。対戦中なら、あなたの席は CPU が引き継ぎます。', takeover: 'CPUに替える' },
+    forfeit: { note: '部屋を出ます。対戦中なら、あなたの負けになります。', takeover: '相手を負けにする' },
+    stop: { note: '部屋を出ます。対戦中なら、あなたはそこまでで対戦を抜けます。', takeover: '対戦から外す' }
+};
+const leaveTexts = (lobby) => LEAVE_TEXTS[lobby?.leaveEffect] ?? LEAVE_TEXTS.cpu;
+
 // 接続先：?server= があればそれ、手元（localhost）なら手元のテスト用サーバー、なければ配備先（空なら null：オンラインなし）
 // どれにも ?game=<ゲーム> を付ける（1つのサーバーで全ゲームを受け持つため。付いていればそのまま）
 export function resolveOnlineServerUrl({ game, deployed = '', local = LOCAL_SERVER_URL } = {}) {
     if (typeof location === 'undefined') return deployed ? withGame(deployed, game) : null;
-    const override = new URLSearchParams(location.search).get('server');
+    const override = NetplayClient.overrideParam('server');
     if (override) return withGame(override, game);
     if (NetplayClient.isLocalPage()) return withGame(local, game);
     return deployed ? withGame(deployed, game) : null;
@@ -51,7 +59,7 @@ export const DEPLOYED_URL_MODULE = '../../../online-url.js';
 
 export async function loadDeployedServerUrl(specifier = DEPLOYED_URL_MODULE) {
     if (typeof location === 'undefined') return '';
-    if (NetplayClient.isLocalPage() || new URLSearchParams(location.search).get('server')) return '';
+    if (NetplayClient.isLocalPage() || NetplayClient.overrideParam('server')) return '';
     try {
         await import(/* @vite-ignore */ specifier);
     } catch {
@@ -83,6 +91,7 @@ function withGame(url, game) {
 //   （since で切っていない配列。最後の30行だけ・その手の演出だけ、のようなものは、届いたまま使う）
 // - seq・n の番号を持つ項目（events など）は番号で重ねる（同じ番号は新しい方。何度届いても増えない）
 // - 番号のない項目（文字の logs など）は、state の since を、その配列の位置として重ねる。since が null なら丸ごと入れ替える
+//   間の版が届いていなければ、その位置は空けておく（返すビューには出さない）。順が入れ替わって後から届いた古い版の分は、空きだけを埋める
 // - history に挙がる前に届いた分は、丸ごとの写しとして覚えておき、挙がったときの土台にする
 // - 別の対戦（matchId が変わった）のビューが届いたら、ためた記録を捨てる
 // 再接続（ページの読み込み直し）のあとは、サーバーが送り直す範囲（定義の joinMark から）より前の記録は戻らない
@@ -105,13 +114,37 @@ export function createViewHistory() {
             next = { idKey, start: 0, items: [...byId.values()].sort((x, y) => x[idKey] - y[idKey]) };
         } else if (!Number.isFinite(since)) {
             next = { idKey: undefined, start: 0, items: [...incoming] };                 // 丸ごとのビュー
-        } else if (list.items.length === 0 || since < list.start || since - list.start > list.items.length) {
-            next = { idKey: undefined, start: since, items: [...incoming] };             // 前の記録とつながらない
+        } else if (list.items.length === 0 || since < list.start) {
+            next = { idKey: undefined, start: since, items: [...incoming] };             // 手元より前から送り直された
         } else {
-            next = { idKey: undefined, start: list.start, items: list.items.slice(0, since - list.start).concat(incoming) };
+            const items = list.items.slice(0, since - list.start);
+            items.length = since - list.start;                                           // 届いていない版の分は空き
+            next = { idKey: undefined, start: list.start, items: items.concat(incoming) };
         }
         lists.set(key, next);
-        return next.items;
+        return present(next.items);
+    };
+
+    // 空き（届いていない版の分）を詰めた写し
+    const present = (items) => items.filter(() => true);
+
+    // 古い版の分：手元にないものだけを足す（新しい版で届いたものは書き換えない）
+    const fill = (key, incoming, since) => {
+        const list = lists.get(key) ?? { idKey: undefined, start: since, items: [] };
+        const idKey = list.idKey ?? idKeyOf(incoming);
+        if (idKey) {
+            const byId = new Map(list.items.map(item => [item[idKey], item]));
+            incoming.forEach(item => { if (!byId.has(item[idKey])) byId.set(item[idKey], item); });
+            lists.set(key, { idKey, start: 0, items: [...byId.values()].sort((x, y) => x[idKey] - y[idKey]) });
+            return;
+        }
+        const start = Math.min(list.start, since);
+        const items = new Array(list.start - start).concat(list.items);
+        incoming.forEach((item, index) => {
+            const at = since - start + index;
+            if (!(at in items)) items[at] = item;
+        });
+        lists.set(key, { idKey: undefined, start, items });
     };
 
     return {
@@ -131,6 +164,12 @@ export function createViewHistory() {
                 else lists.set(key, { idKey: idKeyOf(view[key]), start: 0, items: [...view[key]] }); // 丸ごとの写し。土台として覚えるだけ
             });
             return next;
+        },
+        // 順が入れ替わって後から届いた古い版の state。ビューは使わず、ためる記録の抜けだけを埋める
+        backfill(message) {
+            if (message?.matchId !== matchId || !Number.isFinite(message.since)) return;
+            (message.history ?? []).filter(key => HISTORY_KEYS.includes(key) && Array.isArray(message.view?.[key]))
+                .forEach(key => fill(key, message.view[key], message.since));
         },
         reset() {
             matchId = undefined;
@@ -156,6 +195,7 @@ export class OnlineGameController {
             this.view = this.hydrate(this.history.apply(message));
             this.emit('update');
         });
+        this.net.on('staleState', (message) => this.history.backfill(message));
         this.net.on('error', (error) => {
             this.settle();
             this.emit('error', error);
@@ -316,7 +356,7 @@ const HTML = `
     <div class="np-row"><button type="button" data-act="cancel">やめる</button></div>
   </section>
   <section class="np-panel" data-panel="leave" hidden>
-    <p class="np-note">部屋を出ます。対戦中なら、あなたの席は CPU が引き継ぎます。</p>
+    <p class="np-note" data-ref="leave-note">部屋を出ます。対戦中なら、あなたの席は CPU が引き継ぎます。</p>
     <div class="np-row">
       <button type="button" data-act="back-to-game">戻る</button>
       <button type="button" class="np-primary" data-act="leave">部屋を出る</button>
@@ -427,6 +467,7 @@ export class NetplayLobby {
     confirmLeave() {
         if (!this.controller) return this.callbacks.onExit();
         this.mount();
+        this.ref('leave-note').textContent = leaveTexts(this.controller.lobby).note;
         this.show('leave');
     }
 
@@ -719,7 +760,7 @@ export class NetplayLobby {
         this.takeover.className = 'netplay-takeover';
         this.takeover.setAttribute('role', 'alert');
         this.takeover.hidden = true;
-        this.takeover.innerHTML = '<p data-ref="takeover-text"></p><div class="np-row"><button type="button" class="np-primary" data-act="takeover">CPUに替える</button><button type="button" data-act="takeover-wait">待つ</button></div>';
+        this.takeover.innerHTML = '<p data-ref="takeover-text"></p><div class="np-row"><button type="button" class="np-primary" data-act="takeover" data-ref="takeover-button">CPUに替える</button><button type="button" data-act="takeover-wait">待つ</button></div>';
         document.body.append(this.root, this.offline, this.takeover);
         this.takeover.addEventListener('click', (event) => {
             const action = event.target.closest('[data-act]')?.dataset.act;
@@ -848,6 +889,7 @@ export class NetplayLobby {
         }
         this.mount();
         this.takeover.querySelector('[data-ref="takeover-text"]').textContent = `${due.name}さんの接続が切れています`;
+        this.takeover.querySelector('[data-ref="takeover-button"]').textContent = leaveTexts(lobby).takeover;
         this.takeover.hidden = false;
     }
 

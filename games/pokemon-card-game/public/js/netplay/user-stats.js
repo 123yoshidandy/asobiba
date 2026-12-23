@@ -1,4 +1,4 @@
-// netplay-kit 1.27.0（2e454945）からコピーしたファイル。ここでは直さず、netplay-kit で直してから同期する
+// netplay-kit 1.28.0（903110cf）からコピーしたファイル。ここでは直さず、netplay-kit で直してから同期する
 /**
  * 利用者ごとの記録（画面側）：ログインの名前、ローカル対戦（CPU・ひとり）の結果の送信、記録の読み込み
  * オンライン対戦の結果は、サーバー（netplay-kit の stats.js）が対戦の終わりに記録するので、ここからは送らない
@@ -22,9 +22,28 @@ const MAX_NAME_LENGTH = 12;
 const MAX_QUEUE = 200;              // 送れないまま、これより多くたまったら古いものから捨てる
 const OUTCOMES = ['win', 'loss', 'draw'];
 
-// web-games のサーバー（web-games-online）をデプロイしたら、出力された StatsApiUrl を書く
-// 空のあいだは、公開したページでは記録を送らない（手元では npm run dev:online のサーバーに送る）
+// 配備先の記録の API は、サイトの直下の online-url.js の DEPLOYED_STATS_URL（node scripts/set-online-url.mjs --stats <StatsApiUrl>）が正。
+// 下の定数は、online-url.js を読めないときの控え。online-url.js に空（''）と書けば、公開したページでは記録を送らない
 export const DEPLOYED_STATS_URL = 'https://2nbyr1nm21.execute-api.ap-northeast-1.amazonaws.com';
+
+// online-url.js の置き場（このファイルから見て）：ゲームの js/netplay/ からは3つ上、入口のページの portal/ からは1つ上
+export const statsUrlModule = (from = import.meta.url) => (/\/portal\/[^/]*$/.test(from) ? '../online-url.js' : '../../../online-url.js');
+
+// 配備先の記録の API を online-url.js から読む（読めなければ何もしない）。手元と、手元のサーバーを指定したページでは読まない
+export async function loadDeployedStatsUrl(specifier = statsUrlModule()) {
+    if (typeof location === 'undefined' || NetplayClient.isLocalPage() || NetplayClient.overrideParam('stats')) return;
+    try {
+        await import(/* @vite-ignore */ new URL(specifier, import.meta.url).href);
+    } catch {
+        // 読めなければ控えの定数を使う
+    }
+}
+
+const deployedStatsUrl = () => (typeof globalThis.DEPLOYED_STATS_URL === 'string' ? globalThis.DEPLOYED_STATS_URL : DEPLOYED_STATS_URL);
+
+// 読み込みは1回だけ。送る・読む関数は、これを待ってから接続先を決める
+let deployedLoading = null;
+const statsUrlReady = () => (deployedLoading ??= loadDeployedStatsUrl());
 
 const storage = () => {
     try {
@@ -36,12 +55,11 @@ const storage = () => {
 
 // 記録の API の場所：?stats= があればそれ、?server=（オンライン対戦の接続先）が ws なら同じ場所の http、
 // 手元（localhost）なら手元のテスト用サーバー、なければ配備先（空なら null：送らない）
-export function resolveStatsUrl({ deployed = DEPLOYED_STATS_URL, local = LOCAL_STATS_URL } = {}) {
+export function resolveStatsUrl({ deployed = deployedStatsUrl(), local = LOCAL_STATS_URL } = {}) {
     if (typeof location === 'undefined') return deployed || null;
-    const params = new URLSearchParams(location.search);
-    const override = params.get('stats');
+    const override = NetplayClient.overrideParam('stats');
     if (override) return override.replace(/\/+$/, '');
-    const server = params.get('server');
+    const server = NetplayClient.overrideParam('server');
     if (server && /^wss?:\/\//.test(server)) {
         const url = new URL(server);
         if (['localhost', '127.0.0.1'].includes(url.hostname)) return `http://${url.host}`;
@@ -138,9 +156,10 @@ let flushing = null;
 // 待ち行列を送る。届いた（200）・形が違うと断られた（400・422 など）ものは消し、送れなかったもの（つながらない・5xx・429・
 // 403・404。送り先の URL が古い・経路が変わったときの失敗で、結果の形のせいではない）は残して次の機会に送る
 // 送り終えた数を返す。同時に呼ばれたら、前の送信を待つ
-export function flushResults({ fetchImpl = globalThis.fetch, url = resolveStatsUrl() } = {}) {
+export function flushResults({ fetchImpl = globalThis.fetch, url: given } = {}) {
     if (flushing) return flushing;
     flushing = (async () => {
+        const url = given === undefined ? await statsUrlReady().then(() => resolveStatsUrl()) : given;
         if (!url || typeof fetchImpl !== 'function') return 0;
         let sent = 0;
         for (const result of readQueue()) {
@@ -165,8 +184,9 @@ export function flushResults({ fetchImpl = globalThis.fetch, url = resolveStatsU
 }
 
 // 記録を読む。{ name, games: { <ゲーム>: { plays, wins, losses, draws, online, vs: [...] } } }。読めなければ null
-export async function fetchStats(name = currentUser(), { fetchImpl = globalThis.fetch, url = resolveStatsUrl() } = {}) {
+export async function fetchStats(name = currentUser(), { fetchImpl = globalThis.fetch, url: given } = {}) {
     const user = normalizeName(name);
+    const url = given === undefined ? await statsUrlReady().then(() => resolveStatsUrl()) : given;
     if (!user || !url || typeof fetchImpl !== 'function') return null;
     try {
         const response = await fetchImpl(`${url}/stats?name=${encodeURIComponent(user)}`);
@@ -179,7 +199,8 @@ export async function fetchStats(name = currentUser(), { fetchImpl = globalThis.
 
 // 全ゲームの、ロビーで人を待っている部屋（入口のページの「いま立っている部屋」）。読めなければ null
 // [{ game, roomCode, hostName, players, maxPlayers, createdAt }]（新しい順）。入るときは <ゲーム>/?room=<部屋番号>（招待URLと同じ）
-export async function fetchOpenRooms({ fetchImpl = globalThis.fetch, url = resolveStatsUrl() } = {}) {
+export async function fetchOpenRooms({ fetchImpl = globalThis.fetch, url: given } = {}) {
+    const url = given === undefined ? await statsUrlReady().then(() => resolveStatsUrl()) : given;
     if (!url || typeof fetchImpl !== 'function') return null;
     try {
         const response = await fetchImpl(`${url}/rooms`);
@@ -193,6 +214,7 @@ export async function fetchOpenRooms({ fetchImpl = globalThis.fetch, url = resol
 
 // ブラウザで読み込まれたら、残っている結果を送り、通信が戻ったときにも送る
 if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+    statsUrlReady(); // 画面が resolveStatsUrl を直接呼ぶ前に、配備先を読んでおく
     window.addEventListener('online', () => flushResults());
     setTimeout(() => flushResults(), 1500);
 }

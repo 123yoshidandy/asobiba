@@ -70,6 +70,7 @@ export function createSoloRaceDefinition({ GameError, adapter, maxPlayers = 4 })
             endRace(ctx.game);
         },
 
+        leaveEffect: 'stop', // 画面の確認・通知の文に使う：CPU は引き継がない
         // 対戦中に部屋を出た人（CPU に替えた人も）は、その時点の結果で確定する（切断は戻ってくるかもしれないので待つ）
         onPlayerGone(ctx, { seat, reason }) {
             const { game } = ctx;
