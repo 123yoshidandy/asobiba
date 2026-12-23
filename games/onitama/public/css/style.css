@@ -144,6 +144,21 @@ button.card { cursor: pointer; }
 .hand-row.top { height: 62px; --name: 13px; }
 .hand-row.bottom { height: 92px; --name: 16px; }
 .hand-row .card { height: 100%; }
+/* オンラインの、行の持ち主。行の高さは変えず、その分カードを低くする */
+.hand-row.online { position: relative; }
+.hand-row.top.online { padding-top: 14px; }
+.hand-row.bottom.online { padding-bottom: 14px; }
+.row-tag { position: absolute; left: 2px; max-width: 52%; display: flex; align-items: center; gap: 4px; height: 13px; font-size: 11px; line-height: 13px; white-space: nowrap; color: var(--muted); }
+.hand-row.top .row-tag { top: 0; }
+.hand-row.bottom .row-tag { bottom: 0; }
+.row-tag > * { flex: none; }
+.row-tag .dot { width: 9px; height: 9px; }
+.row-tag b { color: var(--gold-light); }
+.row-tag .row-name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* 持ち時間の時計も、同じ行に置く（列を1つ使うと、カードがつぶれる） */
+.hand-row.online > .game-clock { position: absolute; right: calc(28% + 6px); margin: 0; padding: 0 5px; font-size: 11px; line-height: 13px; }
+.hand-row.top.online > .game-clock { top: 0; }
+.hand-row.bottom.online > .game-clock { bottom: 0; }
 .side-slot { position: relative; min-width: 0; display: flex; }
 .side-slot .card { flex: 1; transform: scale(.94); }
 .side-label { position: absolute; z-index: 1; left: -4px; top: -6px; padding: 0 5px; border-radius: 5px; color: #2a1d05; background: var(--gold); font-size: 11px; font-weight: 700; line-height: 1.6; }
