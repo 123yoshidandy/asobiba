@@ -92,6 +92,7 @@ function renderTitle() {
     const best = loadBest(variant)[0];
     $('#best-time').textContent = best ? formatTime(best.time) : '—';
     $('#resume').hidden = !LocalGameController.peekSaved();
+    $('#start').className = $('#resume').hidden ? 'primary' : 'secondary'; // 途中の対局があるときは「続きから」が主
     $('#online-row').hidden = !online.available;
     renderTitleArt();
 }

@@ -184,6 +184,7 @@ export default class UI {
         segment($('#faction'), [['random', 'おまかせ'], ...FACTION_KEYS.map(k => [k, `${factionDot(k)}${FACTIONS[k].name}`])], 'faction');
         segment($('#mat'), [['random', 'おまかせ'], ...MAT_KEYS.map(k => [k, `${MATS[k].no} ${MATS[k].name}`])], 'mat');
         $('#resume').hidden = !peekSavedGame();
+        $('#start').className = $('#resume').hidden ? 'btn primary' : 'btn secondary'; // 途中の対局があるときは「続きから」が主
         $('#online-button').hidden = !this.online.available;
     }
 
