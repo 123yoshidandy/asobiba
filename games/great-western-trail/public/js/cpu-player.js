@@ -14,6 +14,7 @@ import {
     trial, commandCandidates, scoreOf, ownedCards, handLimit, permCerts, clone, pathToll
 } from './rules.js';
 import { createNormalizeLevel } from './cpu-levels.js';
+import { createRandom } from './random.js';
 
 export const EASY_SENSIBLE = 0.15; // やさしい CPU が、ふつうと同じ手を打つ割合
 export const LEVELS = ['easy', 'normal', 'strong'];
@@ -41,14 +42,7 @@ function mix(a, b) {
 // 見えないもの（自分の山札・各山の並び）を混ぜ直した写し
 function hiddenShuffled(s, seat) {
     const sim = clone(s);
-    let r = (s.rng ^ 0x5bd1e995) >>> 0;
-    const rnd = () => {
-        r = (r + 0x6D2B79F5) >>> 0;
-        let t = r;
-        t = Math.imul(t ^ (t >>> 15), t | 1);
-        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-    };
+    const rnd = createRandom((s.rng ^ 0x5bd1e995) >>> 0);
     const shuffle = (a) => {
         for (let i = a.length - 1; i > 0; i--) {
             const j = Math.floor(rnd() * (i + 1));

@@ -20,6 +20,7 @@ import {
     BASIC_SPACES, SPACE_BY_ID, HARBORS, BUILDINGS, BUILDING_BY_ID, QUESTS, QUEST_BY_ID, INTRIGUES, INTRIGUE_BY_ID,
     LORDS, LORD_BY_ID, CUBES, RESOURCES, RESOURCE_NAME, FAVOR_OPTIONS, ROUNDS, gainText
 } from './cards.js';
+import { nextRandom } from './random.js';
 
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 5;
@@ -131,11 +132,9 @@ export default class Game {
     // ---- 乱数 ----
 
     rand() {
-        this.rngState = (this.rngState + 0x6D2B79F5) >>> 0;
-        let t = this.rngState;
-        t = Math.imul(t ^ (t >>> 15), t | 1);
-        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        const next = nextRandom(this.rngState);
+        this.rngState = next.state;
+        return next.value;
     }
 
     shuffle(array) {

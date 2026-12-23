@@ -17,6 +17,7 @@
 
 import { createNormalizeLevel } from './cpu-levels.js';
 import { EMPTY, BLACK, WHITE, HOLE, DIRECTIONS, centerPoint, playableSquares } from './rules.js';
+import { createRandom } from './random.js';
 
 // ---- 形 ----
 
@@ -400,16 +401,7 @@ const LEGACY_LEVELS = { expert: 'strong', hard: 'strong', master: 'strong' };
 export const normalizeLevel = createNormalizeLevel({ aliases: LEGACY_LEVELS });
 
 // 盤から作るシードの乱数（同じ局面なら同じ値）
-export function seeded(seed) {
-    let state = seed >>> 0;
-    return () => {
-        state = (state + 0x6D2B79F5) >>> 0;
-        let t = state;
-        t = Math.imul(t ^ (t >>> 15), t | 1);
-        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-    };
-}
+export const seeded = (seed) => createRandom(seed);
 
 /**
  * 手を選ぶ。board（0 空き・1 黒・2 白）、color は手番の色

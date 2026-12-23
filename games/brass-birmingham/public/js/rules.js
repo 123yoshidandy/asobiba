@@ -9,6 +9,7 @@ import {
     HAND_SIZE, START_MONEY, START_INCOME_SPACE, LOAN_AMOUNT, CANAL_COST, RAIL_COST, DOUBLE_RAIL_COST, MERCHANT_LINK_VP,
     COAL_MARKET_SIZE, IRON_MARKET_SIZE, COAL_MARKET_START, IRON_MARKET_START, tileDef, placeName
 } from './data.js';
+import { nextRandom } from './random.js';
 
 export class RuleError extends Error {}
 const fail = (message) => { throw new RuleError(message); };
@@ -18,11 +19,9 @@ export const clone = (state) => structuredClone(state);
 // ---- 乱数（状態の中に持つので、写しても同じ続きになる） ----
 
 export function random(state) {
-    state.rng = (state.rng + 0x6D2B79F5) >>> 0;
-    let x = state.rng;
-    x = Math.imul(x ^ (x >>> 15), x | 1);
-    x ^= x + Math.imul(x ^ (x >>> 7), x | 61);
-    return ((x ^ (x >>> 14)) >>> 0) / 4294967296;
+    const next = nextRandom(state.rng);
+    state.rng = next.state;
+    return next.value;
 }
 
 function shuffle(state, array) {

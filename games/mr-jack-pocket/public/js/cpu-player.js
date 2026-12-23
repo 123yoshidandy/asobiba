@@ -13,7 +13,7 @@
  * つよい：ふつうより1手深く読む（ラウンドの残りの手まで。手の数が多いときも3手）
  */
 
-import { createRandom } from './random.js';
+import { createRandom, hashSeed } from './random.js';
 import { createGameView } from './game-view.js';
 import { JACK, DETECTIVE, pickOrder, visibleSuspects } from './game.js';
 import { TOKENS, DETECTIVES, SUSPECTS, HOURGLASSES_TO_WIN } from './data.js';
@@ -162,9 +162,7 @@ function depthFor(state, me, bonus = 0) {
 // rand を渡さないときの迷い。見えている局面から作るので、同じ局面なら同じ手を選ぶ
 function viewRandom(view) {
     const s = JSON.stringify(view);
-    let h = 2166136261;
-    for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
-    return createRandom(h >>> 0);
+    return createRandom(hashSeed(s));
 }
 
 export function chooseCommand(view, level = 'normal', rand = viewRandom(view)) {

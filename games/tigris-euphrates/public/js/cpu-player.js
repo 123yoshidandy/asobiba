@@ -13,7 +13,7 @@
  * やさしい：点の入る手を半分の確率で選び、あとはでたらめ。争いで出す枚数もでたらめ
  */
 
-import { createRandom } from './random.js';
+import { createRandom, hashSeed } from './random.js';
 import { createGameView } from './game-view.js';
 import { COLORS, BAG_COUNTS, HAND_SIZE } from './data.js';
 import { NEIGHBORS, START_TEMPLES } from './board.js';
@@ -197,9 +197,7 @@ function candidates(view, sim, level) {
 // rand を渡さないときの迷い。見えている局面から作るので、同じ局面なら同じ手を選ぶ
 function viewRandom(view) {
     const s = JSON.stringify(view);
-    let h = 2166136261;
-    for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
-    return createRandom(h >>> 0);
+    return createRandom(hashSeed(s));
 }
 
 export function chooseCommand(view, level = 'normal', rand = viewRandom(view)) {
