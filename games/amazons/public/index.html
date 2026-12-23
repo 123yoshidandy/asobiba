@@ -76,7 +76,11 @@
             </header>
             <div class="play-area">
                 <div class="side">
-                    <div id="players" class="players"></div>
+                    <div class="rv-row">
+                        <button type="button" class="rv-btn" data-review="-1" aria-label="前の手を見る" hidden>‹</button>
+                        <div id="players" class="players"></div>
+                        <button type="button" class="rv-btn" data-review="1" aria-label="次の手を見る" hidden>›</button>
+                    </div>
                     <ol id="steps" class="steps" aria-label="1手の手順">
                         <li data-step="1"><b>①</b> 女王を選ぶ</li>
                         <li data-step="2"><b>②</b> 動かす先</li>
