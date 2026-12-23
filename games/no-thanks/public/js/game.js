@@ -25,7 +25,7 @@ export const LOWEST = 3;
 export const HIGHEST = 35;
 export const REMOVED_COUNT = 9;
 export const DECK_COUNT = HIGHEST - LOWEST + 1 - REMOVED_COUNT; // 24
-const MAX_LOGS = 200;
+const MAX_LOGS = 500;
 const MAX_EVENTS = 200;
 // 操作の種類ごとに、記録する項目
 export const COMMAND_FIELDS = { pass: [], take: [] };
@@ -118,6 +118,8 @@ export default class Game {
         this.pot++;
         this.turn = (seat + 1) % this.players.length;
         this.emit({ type: 'pass', seat, card: this.current, pot: this.pot });
+        // チップの数は伏せるので、断ったことだけを残す
+        this.log(`${player.name}は${this.current}を断りました`);
         return true;
     }
 

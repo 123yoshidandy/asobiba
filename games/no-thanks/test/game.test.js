@@ -173,3 +173,15 @@ describe('ビュー', () => {
         expect(view.players[0].cardPoints).toBe(43);
     });
 });
+
+describe('記録', () => {
+    it('断った人の名前は残し、持っているチップの数は書かない', () => {
+        const game = makeGame(3, 1);
+        const seat = game.turn;
+        const card = game.current;
+        act(game, 'p');
+        const view = createGameView(game, (seat + 1) % 3);
+        expect(view.logs.at(-1)).toBe(`${game.players[seat].name}は${card}を断りました`);
+        expect(view.players[seat].chips).toBe(null);
+    });
+});
