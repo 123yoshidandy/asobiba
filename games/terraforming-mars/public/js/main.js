@@ -352,7 +352,7 @@ function render() {
 function renderStatus() {
     const d = view.decision;
     const phase = { setup: '準備', research: '研究', action: '行動', final: '最後の緑地', end: '終了', production: '生産' }[view.phase] ?? '';
-    $('status').innerHTML = `第${view.generation}世代・${phase}<small>${d ? (d.seat === view.seat ? 'あなたの番' : `${esc(nameOf(d.seat))}の番`) : ''}</small>`;
+    $('status').innerHTML = `第${view.generation}世代・${phase}<small>${d ? (d.seat === view.seat ? `あなたの番${d.kind === 'action' ? `（${d.done + 1}回目）` : ''}` : `${esc(nameOf(d.seat))}の番`) : ''}</small>`;
 }
 
 function renderParams() {
@@ -376,9 +376,20 @@ function renderMine() {
         + RESOURCES.map(r => `<div class="res" style="--c:${RES_COLORS[r]}"><span class="rn">${RES_SHORT[r]}</span><b>${p.res[r]}</b><small>+${p.prod[r]}</small></div>`).join('');
 }
 
-function feedLine() {
-    const last = [...view.events].reverse().map(e => describeEvent(e, view)).find(Boolean) ?? '';
-    return `<div class="feed">${esc(last)}</div>`;
+// 自分の生産・資源を減らされた出来事
+const HARMS = ['decreaseProduction', 'removePlants', 'removeMc', 'removeResource'];
+const harmsMe = e => HARMS.includes(e.type) && e.target === view.seat && e.seat !== view.seat;
+// 流れても困らないよう、先に拾う出来事
+const MAIN_EVENTS = ['play', 'standard', 'milestone', 'award', 'convertPlants', 'convertHeat', 'cardAction', 'pass', 'generation'];
+
+// 自分が最後に行動したあとの出来事。自分への影響と、相手の出した札などを先に残し、limit 行まで
+function feedLine(limit) {
+    const mine = view.events.findLastIndex(e => e.seat === view.seat && [...MAIN_EVENTS, 'research', 'corp', 'unmi'].includes(e.type));
+    const after = view.events.slice(mine + 1).filter(e => describeEvent(e, view));
+    const picked = [...after.filter(harmsMe).reverse(), ...after.filter(e => MAIN_EVENTS.includes(e.type)).reverse(), ...[...after].reverse()];
+    let lines = [...new Set(picked)].slice(0, limit).sort((a, b) => a.seq - b.seq);
+    if (!lines.length) lines = view.events.filter(e => describeEvent(e, view)).slice(-1);
+    return `<div class="feed" data-act="log">${lines.map(e => `<div class="${harmsMe(e) ? 'harm' : ''}">${esc(describeEvent(e, view))}</div>`).join('')}</div>`;
 }
 
 function renderPanel() {
@@ -399,22 +410,25 @@ function renderPanel() {
         body = `<div class="prompt">断熱：熱の生産を M€ の生産に変える段階を選ぶ（いま熱の生産 ${me().prod.heat}）</div><div class="btn-row wrap">${d.options.map((o, i) => `<button class="secondary" data-choose="${i}">${i + 1}</button>`).join('')}</div>`;
     } else if (d.kind === 'choose') body = `<div class="prompt">${d.options.length > 2 ? 'どれか' : 'どちらか'}を選ぶ</div><div class="btn-row wrap">${d.options.map((o, i) => `<button class="secondary" data-choose="${i}">${esc(effectLines(o).join('・'))}</button>`).join('')}</div>`;
     else if (d.kind === 'action') body = actionHtml();
-    $('panel').innerHTML = feedLine() + body;
+    // 行動を選ぶ間と待つ間は2行。置くマスを選ぶときなどは1行
+    $('panel').innerHTML = feedLine(!mine() || d.kind === 'action' ? 2 : 1) + body;
 }
 
 function actionHtml() {
     const o = view.options;
     const p = me();
-    return `<div class="prompt">行動を選ぶ（この手番 ${view.decision.done + 1} 回目）</div>
-        <div class="act-grid">
+    const why = o.blocked ?? {};
+    // 押せないものは薄くして、押したら理由を出す（理由のない版のサーバーでは押せないまま）
+    const state = (can, reason) => (can ? '' : reason ? `data-why="${esc(reason)}" aria-disabled="true"` : 'disabled');
+    return `<div class="act-grid">
             <button class="act" data-act="openHand">手札<b>${o.playable.length}/${view.hand.length}</b></button>
             <button class="act" data-act="openStandard">標準プロジェクト</button>
             <button class="act" data-act="openActions">カードの行動<b>${o.cardActions.length || ''}</b></button>
-            <button class="act" data-act="convertPlants" ${o.convertPlants ? '' : 'disabled'}>植物${o.greeneryCost}→緑地</button>
-            <button class="act" data-act="convertHeat" ${o.convertHeat ? '' : 'disabled'}>熱8→温度</button>
+            <button class="act" data-act="convertPlants" ${state(o.convertPlants, why.convertPlants)}>植物${o.greeneryCost}→緑地</button>
+            <button class="act" data-act="convertHeat" ${state(o.convertHeat, why.convertHeat)}>熱8→温度</button>
             <button class="act" data-act="openMilestones">マイルストーン・褒賞${o.milestones.length || o.awards.length ? '<b>!</b>' : ''}</button>
             ${o.unmi ? '<button class="act" data-act="unmi">3 M€でTR+1</button>' : ''}
-            ${view.decision.done ? '<button class="act end" data-act="endTurn">手番を終える</button>' : '<button class="act end" data-act="pass">パス</button>'}
+            ${view.decision.done ? '<button class="act end" data-act="endTurn">手番を終える</button>' : '<button class="act end" data-act="pass">パス<small>この世代は終了</small></button>'}
         </div>`;
 }
 
@@ -442,6 +456,14 @@ function cardHtml(key, { cost, button = '', selected = false, dim = false, res }
     </div>`;
 }
 
+// 直前の生産で増えた分（研究のカードを買う前に出す）
+function productionNote() {
+    const gains = view.events.findLast(e => e.type === 'production' && e.gains)?.gains[view.seat];
+    if (!gains) return '';
+    const list = RESOURCES.filter(r => gains[r]).map(r => `${RES_SHORT[r]} ${gains[r] > 0 ? '+' : ''}${gains[r]}`).join('・');
+    return `<p class="muted note">今の生産で得た分：${list || 'なし'}</p>`;
+}
+
 function renderSheet() {
     const d = view.decision;
     let title = '';
@@ -455,7 +477,7 @@ function renderSheet() {
             return `<button class="corp-btn ${ui.corp === k ? 'selected' : ''}" data-corp="${k}"><b>${esc(c.name)}</b>${c.mc} M€${extra ? `・${esc(extra)}` : ''}<small>${esc(CORP_TEXT[k])}</small></button>`;
         }).join('')}</div>` : '';
         const cost = ui.keep.length * 3;
-        body = `${corps}<h3>カード（1枚3 M€。${ui.keep.length}枚で${cost} M€／${money} M€）</h3>
+        body = `${corps}${mine('research') ? productionNote() : ''}<h3>カード（1枚3 M€。${ui.keep.length}枚で${cost} M€／${money} M€）</h3>
             <div class="card-list">${d.cards.map(k => cardHtml(k, { selected: ui.keep.includes(k) })).join('')}</div>
             <div class="sheet-foot"><button class="primary" data-act="buyOk" ${(mine('setup') && !ui.corp) || cost > money ? 'disabled' : ''}>決定</button></div>`;
     } else if (sheet === 'hand') {
@@ -466,7 +488,7 @@ function renderSheet() {
             const can = o?.playable.includes(k);
             const pay = o?.autoPay[k];
             const payText = pay ? [pay.steel ? `鋼鉄${pay.steel}` : '', pay.titanium ? `チタン${pay.titanium}` : '', pay.heat ? `熱${pay.heat}` : ''].filter(Boolean).join('・') : '';
-            return cardHtml(k, { cost: o?.costs[k], dim: !can, button: can ? `<button class="primary small" data-play="${k}">出す${payText ? `（${payText}を使う）` : ''}</button>` : '' });
+            return cardHtml(k, { cost: o?.costs[k], dim: !can, button: can ? `<button class="primary small" data-play="${k}">出す${payText ? `（${payText}を使う）` : ''}</button>` : o?.blocked?.cards[k] ? `<div class="card-why">${esc(o.blocked.cards[k])}</div>` : '' });
         }).join('') || '<p class="muted">手札なし</p>'}</div>`;
     } else if (sheet === 'actions' && view.options) {
         title = 'カードの行動（1世代に1回ずつ）';
@@ -487,18 +509,18 @@ function renderSheet() {
                     <div class="sell-list">${view.hand.map(c => `<button class="chip ${ui.sell.includes(c) ? 'on' : ''}" data-sell="${c}">${esc(cardOf(c).name)}</button>`).join('')}</div>
                     <button class="secondary small" data-act="sellOk" ${ui.sell.length ? '' : 'disabled'}>${ui.sell.length}枚を売る</button></div>`;
             }
-            return `<div class="sp"><b>${sp.name}</b><span>${o.standardCosts[k]} M€：${sp.text}</span><button class="primary small" data-standard="${k}" ${o.standard.includes(k) ? '' : 'disabled'}>行う</button></div>`;
+            return `<div class="sp"><b>${sp.name}</b><span>${o.standardCosts[k]} M€：${sp.text}${o.blocked?.standard[k] ? `<em class="why">${esc(o.blocked.standard[k])}</em>` : ''}</span><button class="primary small" data-standard="${k}" ${o.standard.includes(k) ? '' : 'disabled'}>行う</button></div>`;
         }).join('');
     } else if (sheet === 'milestones') {
         title = 'マイルストーン・褒賞';
         const o = view.options ?? { milestones: [], awards: [] };
         body = `<h3>マイルストーン（${MILESTONE_COST} M€・5点・${view.milestones.length}/3）</h3>${Object.entries(MILESTONES).map(([k, m]) => {
             const got = view.milestones.find(x => x.key === k);
-            return `<div class="sp"><b>${m.name}</b><span>${m.text}${got ? `（${esc(nameOf(got.seat))}が取った）` : ''}</span><button class="primary small" data-milestone="${k}" ${o.milestones.includes(k) ? '' : 'disabled'}>取る</button></div>`;
+            return `<div class="sp"><b>${m.name}</b><span>${m.text}${got ? `（${esc(nameOf(got.seat))}が取った）` : o.blocked?.milestones[k] ? `<em class="why">${esc(o.blocked.milestones[k])}</em>` : ''}</span><button class="primary small" data-milestone="${k}" ${o.milestones.includes(k) ? '' : 'disabled'}>取る</button></div>`;
         }).join('')}
         <h3>褒賞（${AWARD_COSTS[view.awards.length] ?? '-'} M€・1位5点・2位2点・${view.awards.length}/3）</h3>${Object.entries(AWARDS).map(([k, a]) => {
             const got = view.awards.find(x => x.key === k);
-            return `<div class="sp"><b>${a.name}</b><span>${a.text}${got ? '（出資済み）' : ''}</span><button class="primary small" data-award="${k}" ${o.awards.includes(k) ? '' : 'disabled'}>出資する</button></div>`;
+            return `<div class="sp"><b>${a.name}</b><span>${a.text}${got ? `（${got.seat === undefined ? '' : `${esc(nameOf(got.seat))}が`}出資済み）` : o.blocked?.awards[k] ? `<em class="why">${esc(o.blocked.awards[k])}</em>` : ''}${view.awardValues ? `<small class="standing">今：${view.awardValues[k].map((n, i) => `${esc(nameOf(i))} ${n}`).join('・')}</small>` : ''}</span><button class="primary small" data-award="${k}" ${o.awards.includes(k) ? '' : 'disabled'}>出資する</button></div>`;
         }).join('')}`;
     } else if (sheet === 'players') {
         title = 'プレイヤー';
@@ -634,7 +656,7 @@ function showResult() {
     const ranked = [...view.players].sort((a, b) => b.score.total - a.score.total);
     $('result-body').innerHTML = `<table class="score-table"><thead><tr><th></th><th>TR</th><th>マイル<br>ストーン</th><th>褒賞</th><th>緑地</th><th>都市</th><th>カード</th><th>合計</th></tr></thead><tbody>
         ${ranked.map(p => `<tr class="${p.id === view.seat ? 'me' : ''}"><td>${esc(nameOf(p.id))}</td><td>${p.score.tr}</td><td>${p.score.milestones}</td><td>${p.score.awards}</td><td>${p.score.greenery}</td><td>${p.score.city}</td><td>${p.score.cards}</td><td><b>${p.score.total}</b></td></tr>`).join('')}
-    </tbody></table><p class="muted">同点のときは M€ の多い人の勝ち</p>`;
+    </tbody></table><p class="muted">同点のときは M€ の多い人の勝ち（残った M€：${ranked.map(p => `${esc(nameOf(p.id))} ${p.score.mc ?? p.res.mc}`).join('・')}）</p>`;
     openDialog('result-dialog');
 }
 
@@ -654,6 +676,7 @@ function onAct(act) {
         case 'endTurn': return send({ type: 'endTurn' });
         case 'finalSkip': return send({ type: 'finalGreenery', space: null });
         case 'result': return showResult();
+        case 'log': return openLog();
         default: return null;
     }
 }
@@ -698,6 +721,8 @@ function setup() {
         if (tcard) { const o = view.decision.options[Number(tcard.dataset.tcard)]; return send({ type: 'targetCard', seat: o.seat, card: o.card }); }
         const choose = t.closest('[data-choose]');
         if (choose) return send({ type: 'choose', index: Number(choose.dataset.choose) });
+        const off = t.closest('[data-why]');
+        if (off) return onError(off.dataset.why);
         const act = t.closest('[data-act]')?.dataset.act;
         if (act) onAct(act);
     });
