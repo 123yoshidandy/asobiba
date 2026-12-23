@@ -467,6 +467,7 @@ button {
     white-space: nowrap;
 }
 .status strong { flex: none; font-size: 14px; }
+.status .status-btn { flex: none; margin-left: auto; min-height: 0; height: 28px; padding: 0 10px; font-size: 13px; box-shadow: none; }
 .status.mine strong { color: var(--gold); }
 .status .last { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--muted); }
 
