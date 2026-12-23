@@ -161,7 +161,10 @@ button:disabled { cursor: default; }
     line-height: 1.2;
 }
 .pchip.turn { border-color: var(--pc); box-shadow: inset 0 0 0 1px var(--pc); background: color-mix(in srgb, var(--pc) 18%, transparent); }
-.pname { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pname { display: flex; align-items: center; font-size: 12px; white-space: nowrap; overflow: hidden; }
+.pname .dot { flex: none; }
+.pname .pn { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.pname .spent { flex: none; margin-left: auto; padding-left: 3px; font-size: 10px; color: var(--muted); }
 .pstats { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; }
 .pstats b { color: var(--text); font-size: 13px; }
 .pstats .inc { color: var(--good); }
@@ -248,6 +251,9 @@ button:disabled { cursor: default; }
 }
 
 .panel.choosing { height: var(--panel-h-choose); }
+/* 自分の番に前の出来事を出すときは、その分だけ高くする（高さが auto の画面では、そのまま auto） */
+.panel.news { height: calc(var(--panel-h) + 40px); }
+.panel.news .mini-log { flex: none; }
 .panel.listing .hand { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: calc((100% - 12px) / 4); overflow-x: auto; overscroll-behavior: contain; touch-action: pan-x; scrollbar-width: none; }
 
 .status { flex: none; height: 22px; display: flex; align-items: baseline; gap: 6px; font-size: 14px; white-space: nowrap; overflow: hidden; }
@@ -268,7 +274,7 @@ button:disabled { cursor: default; }
 .action-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; height: 100%; }
 .act-btn { border-radius: 9px; border: 1px solid var(--panel-line); background: var(--panel); font-size: 14px; font-weight: 700; padding: 0 2px; min-height: 34px; }
 .act-btn.build, .act-btn.sell { background: color-mix(in srgb, var(--brass) 30%, transparent); }
-.act-btn:disabled { opacity: .32; }
+.act-btn.off { opacity: .32; }
 
 .mode-head { flex: none; display: flex; gap: 8px; align-items: baseline; font-size: 13px; min-width: 0; }
 .mode-head b { color: var(--brass); white-space: nowrap; }

@@ -13,6 +13,7 @@ import {
     buildOptions, networkOptions, sellOptions, developOptions, canLoan, canScout, trial, roundsPerEra, buyPrice,
     nextLevel, slotLoc, eraPoints, incomeLevel
 } from './rules.js';
+import { blockReason, sinceMyTurn, otherVp, tieNote } from './choices.js';
 import { LEVELS, normalizeLevel, suggestDiscard } from './cpu-player.js';
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
 import MapView from './map-view.js';
@@ -156,6 +157,8 @@ export default class UI {
         this.logHistory = [...this.view.logs];
         this.soundOver = this.view.over;
         this.lastEra = this.view.state.era;
+        this.lastRound = this.view.state.round;
+        this.lastOrder = this.view.state.order.join();
         $('#screen-title').hidden = true;
         $('#screen-game').hidden = false;
         this.map.setup(this.view.state);
@@ -190,10 +193,17 @@ export default class UI {
         const moved = (this.logHistory.at(-1)?.seq ?? 0) !== known;
         const before = moved ? this.captureMotion() : null;
         this.playSounds(this.view, state.era !== this.lastEra);
+        const order = state.order.join();
+        const reordered = state.round !== this.lastRound && order !== this.lastOrder && !this.view.over
+            ? `手番の順（使ったお金の少ない順）：${state.order.map(s => state.players[s].name).join('→')}` : '';
+        this.lastRound = state.round;
+        this.lastOrder = order;
         if (state.era !== this.lastEra) {
             this.lastEra = state.era;
             const score = state.scores.at(-1);
-            if (score) this.toast(`運河の時代の得点：${score.points.map((p, s) => `${state.players[s].name} +${p.links + p.tiles}`).join('・')}`, 3600);
+            if (score) this.toast(`運河の時代の得点：${score.points.map((p, s) => `${state.players[s].name} +${p.links + p.tiles}`).join('・')}。運河とレベル1のタイルを外し、手札を配り直しました`, 6000);
+        } else if (reordered) {
+            this.toast(reordered, 3600);
         }
         if (this.view.current !== this.view.seat) this.mode = null;
         this.render();
@@ -402,7 +412,7 @@ export default class UI {
             const p = state.players[seat];
             const me = seat === this.view.seat;
             return `<button class="pchip ${seat === current ? 'turn' : ''} ${me ? 'me' : ''}" data-seat="${seat}" style="--pc:${PLAYER_COLORS[seat]}">
-                <span class="pname"><i class="dot"></i>${escapeHtml(p.name)}</span>
+                <span class="pname"><i class="dot"></i><span class="pn">${escapeHtml(p.name)}</span>${p.spent > 0 && !this.view.over ? `<small class="spent" title="このラウンドで使ったお金">使£${p.spent}</small>` : ''}</span>
                 <span class="pstats"><b>${p.vp}</b><small class="unit">点</small> £${p.money} <span class="inc ${p.income < 0 ? 'neg' : ''}">${p.income >= 0 ? '+' : '−'}${Math.abs(p.income)}</span></span>
             </button>`;
         }).join('');
@@ -477,6 +487,7 @@ export default class UI {
             return false;
         }
         if (!this.lookedAt || this.lookedAt !== this.controller) return false;
+        $('#work').closest('.panel').classList.remove('news');
         const again = view.seat === null ? '' : '<button type="button" class="btn primary small" data-end="again">もう一度</button>';
         $('#work').innerHTML = `<span class="end-actions"><button type="button" class="btn secondary small" data-end="result">結果</button>${again}</span>`;
         return true;
@@ -488,7 +499,7 @@ export default class UI {
         if (!this.myTurn) {
             const logs = this.view.logs.filter(l => l.text).slice(-4);
             work.innerHTML = `<ul class="mini-log">${logs.map(l => this.logLine(l, state)).join('')}</ul>`;
-            work.closest('.panel').classList.remove('choosing', 'listing');
+            work.closest('.panel').classList.remove('choosing', 'listing', 'news');
             return;
         }
         // 選んでいる間はパネルを高くし、一覧があるときは手札を1行にする
@@ -496,10 +507,13 @@ export default class UI {
         if (!this.mode) {
             const o = this.options;
             const available = { build: o.build.length > 0, network: o.network.length > 0, sell: o.sell.length > 0, develop: o.develop.length > 0, loan: o.loan, scout: o.scout, pass: true };
-            work.innerHTML = `<div class="action-grid">${ACTIONS.map(([type, name]) =>
-                `<button class="act-btn ${type}" data-act="mode" data-arg="${type}" ${available[type] ? '' : 'disabled'}>${name}</button>`).join('')}</div>`;
+            const news = sinceMyTurn(this.logHistory, this.view.seat);
+            work.closest('.panel').classList.toggle('news', news.length > 0);
+            work.innerHTML = `${news.length ? `<ul class="mini-log">${news.map(l => this.logLine(l, state)).join('')}</ul>` : ''}<div class="action-grid">${ACTIONS.map(([type, name]) =>
+                `<button class="act-btn ${type}${available[type] ? '' : ' off'}" data-act="mode" data-arg="${type}" aria-disabled="${!available[type]}">${name}</button>`).join('')}</div>`;
             return;
         }
+        work.closest('.panel').classList.remove('news');
         work.innerHTML = this.modeHtml(state);
         work.closest('.panel').classList.toggle('listing', !!work.querySelector('.item-list'));
     }
@@ -694,6 +708,8 @@ export default class UI {
         if (!this.myTurn) return;
         const m = this.mode;
         if (act === 'mode') {
+            const reason = blockReason(this.view.state, this.view.seat, arg);
+            if (reason) return this.toast(reason, 3600);
             this.mode = { type: arg, card: null, links: [], sales: [], industries: [], cards: [], slot: null, industry: null };
             if (['loan', 'pass', 'network', 'sell', 'develop'].includes(arg)) this.mode.card = this.defaultCard();
             if (arg === 'build' || arg === 'sell' || arg === 'network') this.map.resetZoom();
@@ -863,7 +879,9 @@ export default class UI {
         $('#result-title').textContent = leaders.length > 1 && leaders.length === results.length ? '引き分け' : won ? (leaders.length > 1 ? '同点で1位' : 'あなたの勝ち！') : `${leaders.map(r => r.name).join('と')}の勝ち`;
         $('#result-list').innerHTML = results.map(r => {
             const eras = r.eras.map((e, i) => `${i === 0 ? '運河' : '鉄道'} ${e.links + e.tiles}（リンク${e.links}・タイル${e.tiles}）`).join('<br>');
-            return `<li class="${r.seat === me ? 'me' : ''}"><span class="rank">${r.rank}</span><span class="rname" style="color:${PLAYER_COLORS[r.seat]}">${escapeHtml(r.name)}</span><span class="rvp"><b>${r.vp}</b>点</span><span class="rsub">${eras}<br>収入 ${r.income}・£${r.money}</span></li>`;
+            const extra = otherVp(r);
+            const note = tieNote(results, r);
+            return `<li class="${r.seat === me ? 'me' : ''}"><span class="rank">${r.rank}</span><span class="rname" style="color:${PLAYER_COLORS[r.seat]}">${escapeHtml(r.name)}</span><span class="rvp"><b>${r.vp}</b>点</span><span class="rsub">${eras}${extra ? `<br>そのほか ${extra > 0 ? '+' : '−'}${Math.abs(extra)}（商人のおまけ・払えなかった失点）` : ''}<br>収入 ${r.income}・£${r.money}${note ? `（${note}）` : ''}</span></li>`;
         }).join('');
         this.openDialog('#result');
     }
