@@ -40,11 +40,11 @@ describe('オンライン対戦のゲームの定義', () => {
         expect(snapshot(game)).toBe(before);
     });
 
-    it('先手（赤）の席は firstSeat で決まる。ロビーの設定はない', () => {
+    it('先手（赤）の席は firstSeat で決まる。ロビーの設定は持ち時間だけ', () => {
         expect(create(1).redSeat).toBe(1);
         expect(create(1).current).toBe(1);
         expect(create().redSeat).toBe(0);
-        expect(definition.settings).toBeUndefined();
+        expect(definition.settings.defaults()).toEqual({ clock: 'none' });
     });
 
     it('CPU の番を最後まで進められる（やさしい同士）', () => {
