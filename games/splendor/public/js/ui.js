@@ -22,6 +22,7 @@ const SETTINGS_KEY = 'splendor.settings';
 const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
 const AUTO_PASS_DELAY_MS = 600;
 const RESULT_DELAY_MS = 900;
+const HISTORY_LINES = 40;    // 履歴の画面に出す行の数
 
 const $ = (selector) => document.querySelector(selector);
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
@@ -153,7 +154,7 @@ export default class UI {
         clearTimeout(this.autoTimer);
         this.resultTimer?.();
         this.resultTimer = null;
-        ['#result', '#noble-choice', '#player-detail'].forEach(id => { if ($(id).open) $(id).close(); });
+        ['#result', '#noble-choice', '#player-detail', '#history'].forEach(id => { if ($(id).open) $(id).close(); });
     }
 
     // ---- 固定の部品 ----
@@ -332,7 +333,9 @@ export default class UI {
             this.hintCommand = null;
             this.controller?.send(command);
         };
-        if (action === 'cancel') {
+        if (action === 'history') {
+            this.showHistory();
+        } else if (action === 'cancel') {
             music.play('cancel');
             this.selection = null;
             this.discardPick = {};
@@ -572,14 +575,20 @@ export default class UI {
             html = `<span class="act-card">${cardBackHtml(sel.level, { cls: 'tiny' })}</span>
                 <button class="btn small secondary" data-act="reserve-deck" ${canReserve ? '' : 'disabled'}>山札から予約</button>${cancel}`;
         } else {
-            // 何も選んでいないときは、最後の出来事を1行で控えめに出す
-            const last = view.logs.at(-1) ?? '';
-            html = `<span class="act-log">${escapeHtml(last)}</span>`;
+            // 何も選んでいないときは、直前の手を控えめに出す（ほかの人の人数分、2〜3行）。押すと履歴
+            const lines = view.logs.slice(-Math.max(2, Math.min(3, view.players.length - 1)));
+            html = `<button type="button" class="act-log" data-act="history" aria-label="これまでの手を見る">${lines.map(line => `<span>${escapeHtml(line)}</span>`).join('')}</button>`;
         }
         $('#actions').innerHTML = html;
     }
 
     // ---- ダイアログ ----
+
+    // これまでの手（新しいものが上）
+    showHistory() {
+        $('#history-list').innerHTML = this.view.logs.slice(-HISTORY_LINES).reverse().map(line => `<li>${escapeHtml(line)}</li>`).join('');
+        $('#history').showModal();
+    }
 
     showNobleChoice(choices) {
         const best = this.hintCommand?.type === 'noble' ? this.hintCommand.noble : null;

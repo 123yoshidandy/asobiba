@@ -514,7 +514,11 @@ button {
     gap: 8px;
     height: 46px;
 }
-.act-log { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 13px; color: var(--muted); }
+.act-log { flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 0; border: none; background: none; font-size: 12px; line-height: 15px; color: var(--muted); cursor: pointer; }
+.act-log span { max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.act-log span:last-child { color: var(--text); }
+.history-list { margin: 0; padding: 0; list-style: none; min-height: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; font-size: 13px; line-height: 1.5; }
+.history-list li { padding: 5px 2px; border-bottom: 1px solid var(--panel-line); }
 .act-label { font-size: 14px; font-weight: 800; white-space: nowrap; }
 .act-chips { display: flex; gap: 3px; }
 .act-chips .chip { --size: 28px; }
