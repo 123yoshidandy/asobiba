@@ -63,6 +63,7 @@ class UI {
         this.controller = null;
         this.hintCmd = null;
         this.view = null;
+        this.played = null;      // 音と記録を出し終えた局面（動きの最中に届いた局面は、まだ入れない）
         this.lastSeq = 0;
         this.review = createReview({ fields: ['board', 'current', 'lastMove', 'ply', 'counts', 'winLines'] });
         this.pending = null;     // 置くことにしたマス（まだ送っていない）
@@ -176,6 +177,7 @@ class UI {
         document.querySelectorAll('dialog[open]').forEach(d => d.close());
         this.controller = controller;
         this.view = null;
+        this.played = null;
         this.review.reset();
         this.resultShown = false;
         $('#screen-title').hidden = true;
@@ -378,11 +380,12 @@ class UI {
     render() {
         if (!this.controller) return;
         const view = this.controller.getView();
-        const prev = this.view;
         this.view = view;
         this.review.record(view);
         // 手の動きの最中は、描くのを動きの終わりまで待つ（終わったら描き直す）
         if (this.busy) return;
+        const prev = this.played;
+        this.played = view;
         this.playEvents(view, prev);
         if (this.busy) return;
         if (!view.myTurn || view.over) {
