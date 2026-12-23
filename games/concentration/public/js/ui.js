@@ -144,6 +144,8 @@ export default class UI {
         this.controller = controller;
         this.hint = null;
         this.queue = [];
+        this.paused = false;
+        this.actor = null;
         this.couldAct = false;
         this.view = this.controller.getView();
         this.lastSeq = this.view.events.at(-1)?.seq ?? 0; // 始めた時点までの出来事は再生しない
@@ -157,6 +159,27 @@ export default class UI {
         clearInterval(this.clock);
         this.clock = setInterval(() => this.renderClock(), 500);
         if (!this.controller.isOnline) this.controller.scheduleCpu();
+        this.updatePause();
+    }
+
+    // 端末内の対局：遊び方・履歴を開いている間と、画面が隠れている間は、CPU・タイム・再生を止める
+    updatePause() {
+        const controller = this.controller;
+        if (!controller || controller.isOnline) return;
+        const paused = document.hidden || $('#help').open || $('#log-dialog').open;
+        if (paused === this.paused) return;
+        this.paused = paused;
+        if (paused) {
+            // this.timer は残す（再生の途中のまま。戻ったら、見せていた分をもう一度待つ）
+            clearTimeout(this.timer);
+            controller.pause();
+        } else {
+            if (this.timer !== null) {
+                Motion.hold(this.delay);
+                this.timer = setTimeout(() => this.pump(), this.delay);
+            }
+            controller.resume();
+        }
     }
 
     // オンライン対戦は、確かめてから部屋を出る（抜けた席は CPU が引き継ぐ）
@@ -212,12 +235,19 @@ export default class UI {
         });
         $('#result-home').addEventListener('click', () => (this.controller?.isOnline ? this.online.leave() : this.showTitle()));
         $('#home').addEventListener('click', () => this.goHome());
-        $('#open-help-title').addEventListener('click', () => $('#help').showModal());
-        $('#open-help-game').addEventListener('click', () => $('#help').showModal());
+        const openHelp = () => {
+            $('#help').showModal();
+            this.updatePause();
+        };
+        $('#open-help-title').addEventListener('click', openHelp);
+        $('#open-help-game').addEventListener('click', openHelp);
         $('#open-log').addEventListener('click', () => {
             this.renderLog();
             $('#log-dialog').showModal();
+            this.updatePause();
         });
+        ['#help', '#log-dialog'].forEach(id => $(id).addEventListener('close', () => this.updatePause()));
+        document.addEventListener('visibilitychange', () => this.updatePause());
 
         // ダイアログは外側のタップと「閉じる」で閉じる（結果は、外側では閉じない）
         document.querySelectorAll('dialog').forEach(dialog => {
@@ -282,8 +312,25 @@ export default class UI {
 
     flip(index) {
         const view = this.view;
-        if (!this.canFlip() || view.taken[index] !== null || view.open.some(o => o.index === index)) return;
+        if (!view || view.taken[index] !== null || view.open.some(o => o.index === index)) return;
+        if (!this.canFlip() && !this.skipReplay(index)) return;
         this.controller?.send({ type: 'flip', index });
+    }
+
+    // 自分の手を見せている間に次の札を押したら、残りの再生を飛ばして受け付ける。飛ばせたら true
+    // CPU やほかの人の手を見せている間と、表になっている札を押したとき（二度押し）は飛ばさない
+    skipReplay(index) {
+        const { view, display } = this;
+        const you = view.you;
+        if (this.paused || view.phase !== 'play' || you === null || view.turn !== you || this.actor !== you) return false;
+        if (this.queue.some(e => e.seat !== undefined && e.seat !== you)) return false;
+        if (display.open.some(o => o.index === index)) return false;
+        clearTimeout(this.timer);
+        this.timer = null;
+        this.queue = [];
+        this.display = this.fromState(view);
+        this.render();
+        return true;
     }
 
     // ---- 再生 ----
@@ -304,6 +351,7 @@ export default class UI {
         this.timer = null;
         if (!this.controller) return;
         if (this.queue.length === 0) {
+            this.actor = null;
             this.display = this.fromState(this.view);
             this.render();
             this.afterIdle();
@@ -315,6 +363,7 @@ export default class UI {
         if (delay === 0) return this.pump();
         // めくった札を見せる間は、動きを減らす設定でも縮めない（見えないと覚えられない）
         Motion.hold(delay);
+        this.delay = delay;
         this.timer = setTimeout(() => this.pump(), delay);
     }
 
@@ -328,6 +377,7 @@ export default class UI {
     step(event) {
         const you = this.view.you;
         const own = event.seat === you;
+        if (event.seat !== undefined) this.actor = event.seat; // 「伏せる」は、直前の人のまま
         switch (event.type) {
         case 'flip':
             this.display = this.fromState(event.state);
@@ -380,6 +430,7 @@ export default class UI {
         const command = suggest(this.controller.game, this.view.you);
         if (!command) return;
         music.play('select');
+        this.controller.useHint();
         this.hint = { at: this.controller.game.commands.length, index: command.index };
         this.markHint();
     }
@@ -557,7 +608,8 @@ export default class UI {
             // 1人：手数とタイム。一番よい記録を残す
             const mine = { turns: view.turns, ms: Math.round(this.controller.elapsedMs?.() ?? 0) };
             const best = loadBest();
-            const isBest = first && better(mine, best[view.count]);
+            const hinted = this.controller.hinted === true;
+            const isBest = first && !hinted && better(mine, best[view.count]);
             if (isBest) {
                 best[view.count] = mine;
                 saveJson(BEST_KEY, best);
@@ -566,7 +618,7 @@ export default class UI {
             $('#result-title').textContent = 'そろいました';
             note.hidden = false;
             note.innerHTML = `<span class="big">手数 <b>${mine.turns}</b>・タイム <b>${formatTime(mine.ms)}</b></span>
-                <span>${isBest ? 'ベストを更新しました' : record ? `ベスト ${record.turns}手・${formatTime(record.ms)}` : ''}</span>`;
+                <span>${hinted ? 'ヒントを使ったので、ベストは変わりません' : isBest ? 'ベストを更新しました' : record ? `ベスト ${record.turns}手・${formatTime(record.ms)}` : ''}</span>`;
             $('#result-list').innerHTML = '';
             music.play('win');
         } else {
