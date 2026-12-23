@@ -6,7 +6,7 @@
  */
 
 import { injectStyle, el, svg, observeSize } from '../common/dom.js';
-import { blackOf, blackCounts } from './logic.js';
+import { blackOf, blackCounts, errorReason } from './logic.js';
 import * as Motion from '../../motion/motion.js';
 
 const CSS = `
@@ -134,7 +134,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
             const first = options.highlight?.find(i => i < n);
             if (first !== undefined) selected = first;
             if (options.errors?.length) {
-                note.textContent = '赤い破線は、いまの時点でまちがいです（黒が多すぎる・数字に届かない・白の印がつながれない・白が分かれている）';
+                note.textContent = `赤い破線は、いまの時点でまちがいです（${errorReason(puzzle, state)}）`;
             } else note.textContent = LEGEND;
             paint();
         },

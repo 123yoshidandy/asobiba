@@ -434,3 +434,10 @@ export function generate(seed, difficulty = 'normal') {
 
 // ---- 文の部品（ヒントのメッセージで使う）----
 export const cellName = (size, cell) => `上から${Math.floor(cell / size) + 1}行目・左から${(cell % size) + 1}列目`;
+
+// 赤くした所が反している決まりを、1つだけ短く言う（いくつもあるときは、場所が見て分かるものを先に）。まちがいがなければ null
+export function errorReason(puzzle, state) {
+    const { comp, sizes, values } = components(puzzle.size, state.cells);
+    if (comp.some(k => k >= 0 && sizes[k] > values[k])) return '数字より大きいかたまりがあります';
+    return judge(puzzle, state).errors.length ? '数字の大きさまで広がれません' : null;
+}

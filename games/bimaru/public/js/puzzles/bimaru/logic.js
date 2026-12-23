@@ -247,18 +247,19 @@ export function analyze(puzzle, marks) {
     const colCount = new Array(n).fill(0);
     for (let i = 0; i < n * n; i++) if (ship[i]) { rowCount[Math.floor(i / n)]++; colCount[i % n]++; }
     const errors = new Set();
+    const faults = new Set(); // 反している決まり（errorReason が1つ選ぶ）
     const inside = (r, c) => r >= 0 && c >= 0 && r < n && c < n;
 
     // 斜めに接する船
     for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
         if (!ship[r * n + c]) continue;
         for (const [dr, dc] of [[1, -1], [1, 1]]) {
-            if (inside(r + dr, c + dc) && ship[(r + dr) * n + c + dc]) { errors.add(r * n + c); errors.add((r + dr) * n + c + dc); }
+            if (inside(r + dr, c + dc) && ship[(r + dr) * n + c + dc]) { faults.add('diagonal'); errors.add(r * n + c); errors.add((r + dr) * n + c + dc); }
         }
     }
     // 行・列の数を超えている
-    for (let r = 0; r < n; r++) if (rowCount[r] > rows[r]) for (let c = 0; c < n; c++) if (ship[r * n + c]) errors.add(r * n + c);
-    for (let c = 0; c < n; c++) if (colCount[c] > cols[c]) for (let r = 0; r < n; r++) if (ship[r * n + c]) errors.add(r * n + c);
+    for (let r = 0; r < n; r++) if (rowCount[r] > rows[r]) for (let c = 0; c < n; c++) if (ship[r * n + c]) { faults.add('row'); errors.add(r * n + c); }
+    for (let c = 0; c < n; c++) if (colCount[c] > cols[c]) for (let r = 0; r < n; r++) if (ship[r * n + c]) { faults.add('col'); errors.add(r * n + c); }
 
     // 船（つながった船のマス）
     const seen = new Uint8Array(n * n);
@@ -287,11 +288,11 @@ export function analyze(puzzle, marks) {
     const closedComps = [];
     for (const cells of comps) {
         const length = cells.length;
-        if (length > maxLen) { cells.forEach(cell => errors.add(cell)); continue; }
+        if (length > maxLen) { faults.add('long'); cells.forEach(cell => errors.add(cell)); continue; }
         const rs = cells.map(cell => Math.floor(cell / n));
         const cs = cells.map(cell => cell % n);
         const straight = new Set(rs).size === 1 || new Set(cs).size === 1;
-        if (!straight) { cells.forEach(cell => errors.add(cell)); continue; }
+        if (!straight) { faults.add('diagonal'); cells.forEach(cell => errors.add(cell)); continue; }
         const horizontal = length > 1 && new Set(rs).size === 1;
         const vertical = length > 1 && !horizontal;
         const r0 = Math.min(...rs); const r1 = Math.max(...rs);
@@ -301,7 +302,7 @@ export function analyze(puzzle, marks) {
         if (!horizontal) grow = grow || canGrowTo(r0 - 1, c0) || canGrowTo(r1 + 1, c0);
         if (!grow) { closedCount[length] = (closedCount[length] ?? 0) + 1; closedComps.push(cells); }
     }
-    for (const cells of closedComps) if ((closedCount[cells.length] ?? 0) > (counts[cells.length] ?? 0)) cells.forEach(cell => errors.add(cell));
+    for (const cells of closedComps) if ((closedCount[cells.length] ?? 0) > (counts[cells.length] ?? 0)) { faults.add('count'); cells.forEach(cell => errors.add(cell)); }
 
     // ヒントの船の形
     const isShip = (i) => ship[i] === 1;
@@ -324,6 +325,7 @@ export function analyze(puzzle, marks) {
             conflict = !hOk && !vOk;
         }
         if (conflict) {
+            faults.add('hint');
             errors.add(i);
             if (rule) for (const d of rule.forbid) if (shipAt(d)) errors.add((r + DR[d]) * n + c + DC[d]);
         }
@@ -336,7 +338,7 @@ export function analyze(puzzle, marks) {
         for (const cells of comps) all[cells.length] = (all[cells.length] ?? 0) + 1;
         for (let L = 1; L <= Math.max(maxLen, all.length - 1); L++) if ((all[L] ?? 0) !== (counts[L] ?? 0)) solved = false;
     }
-    return { ship, water, rowCount, colCount, errors: [...errors].sort((a, b) => a - b), solved };
+    return { ship, water, rowCount, colCount, errors: [...errors].sort((a, b) => a - b), faults, solved };
 }
 
 export const judge = (puzzle, state) => {
@@ -720,4 +722,19 @@ export function generate(seed, difficulty = 'normal') {
         return puzzle;
     }
     throw new Error('問題を作れませんでした');
+}
+
+const FAULT_TEXTS = [
+    ['diagonal', '船が斜めに接しています'],
+    ['row', '行の船のマスが、数字より多いです'],
+    ['col', '列の船のマスが、数字より多いです'],
+    ['long', '船が長すぎます'],
+    ['count', '同じ長さの船が多すぎます'],
+    ['hint', 'ヒントの船の形と合いません']
+];
+
+// 赤くした所が反している決まりを、1つだけ短く言う（いくつもあるときは、場所が見て分かるものを先に）。まちがいがなければ null
+export function errorReason(puzzle, state) {
+    const { faults } = analyze(puzzle, state.marks);
+    return FAULT_TEXTS.find(([name]) => faults.has(name))?.[1] ?? null;
 }
