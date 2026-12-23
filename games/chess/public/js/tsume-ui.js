@@ -7,7 +7,8 @@
 import { Position, moveFrom, moveTo, movePromo, moveToUci, sqName } from './rules.js';
 import { pieceSvg, PIECE_NAME, COLOR_NAME } from './art.js';
 import { PROBLEMS } from './tsume-data.js';
-import { attackerMove, defenderMove, mated } from './tsume.js';
+import { attackerMove, defenderMove, mated, escapeMove } from './tsume.js';
+import { attacksFrom } from './game-view.js';
 import { loadProgress, saveProgress } from './tsume-progress.js';
 import { music } from './music.js';
 import * as Motion from './motion/motion.js';
@@ -107,6 +108,7 @@ export default class TsumeUI {
         this.pos = new Position(this.problem.p);
         this.left = this.progress.length;  // 白の残りの手数
         this.selected = null;
+        this.peek = null;
         this.hintSquare = null;
         this.last = null;
         this.anim = null;
@@ -127,8 +129,22 @@ export default class TsumeUI {
 
     // ---- 指す ----
 
+    // 黒の駒の利きを見るだけの表示
+    togglePeek(sq) {
+        const board = this.pos.toArray();
+        this.peek = this.peek?.sq === sq ? null : { sq, key: board.join() };
+        if (this.peek) music.play('select');
+        this.selected = null;
+        this.render();
+    }
+
     onCell(sq) {
-        if (this.busy || this.done || this.failed) return;
+        const piece = codeAt(this.pos, (8 - Number(sq[1])) * 8 + FILES.indexOf(sq[0]));
+        const takes = !this.busy && !this.done && !this.failed && this.selected
+            && this.pos.legalMoves().some(m => sqName(moveFrom(m)) === this.selected && sqName(moveTo(m)) === sq);
+        if (piece && piece === piece.toLowerCase() && !takes) return this.togglePeek(sq);
+        this.peek = null;
+        if (this.busy || this.done || this.failed) return this.render();
         const code = codeAt(this.pos, (8 - Number(sq[1])) * 8 + FILES.indexOf(sq[0]));
         const moves = this.pos.legalMoves();
         if (this.selected) {
@@ -183,12 +199,27 @@ export default class TsumeUI {
             this.failed = before;
             music.play('error');
             this.message('その手では詰みません。「1手戻す」で戻せます', 'bad');
+            this.showEscape(uci.slice(2, 4));
         } else {
             this.left--;
             if (!this.pos.legalMoves().length) this.solved();
             else this.reply();
         }
         this.render();
+    }
+
+    // 詰まなくなった手には、黒の逃れる手を1手見せる（「1手戻す」は、見せる前でも押せる）
+    showEscape(to) {
+        const left = this.left - 1;
+        // 最後の1手がチェックでなければ、逃げるものがない
+        if (!left && !this.pos.inCheck()) return;
+        const move = escapeMove(this.pos, left, to);
+        if (move === null) return this.message('ステイルメイトになります。「1手戻す」で戻せます', 'bad');
+        this.timer = setTimeout(() => {
+            this.apply(move);
+            this.message('こう受けられると詰みません。「1手戻す」で戻せます', 'bad');
+            this.render();
+        }, REPLY_MS);
     }
 
     reply() {
@@ -216,6 +247,7 @@ export default class TsumeUI {
 
     takeBack() {
         if (!this.failed) return;
+        this.stopTimer();
         const { fen, left, last } = this.failed;
         this.failed = null;
         this.pos = new Position(fen);
@@ -281,6 +313,8 @@ export default class TsumeUI {
         const targets = new Set(legal.filter(m => sqName(moveFrom(m)) === this.selected).map(m => sqName(moveTo(m))));
         const movable = new Set(legal.map(m => sqName(moveFrom(m))));
         const check = this.pos.inCheck() ? sqName(this.pos.kings[this.pos.turn]) : null;
+        const peek = this.peek?.key === board.join() ? this.peek.sq : null;
+        const threats = new Set(peek === null ? [] : attacksFrom(board, (8 - Number(peek[1])) * 8 + FILES.indexOf(peek[0])));
         const anim = this.anim;
         this.anim = null;
         const cells = [];
@@ -295,6 +329,8 @@ export default class TsumeUI {
             if (sq === this.hintSquare) cls.push('recommended');
             if (sq === check) cls.push('check');
             if (movable.has(sq)) cls.push('movable');
+            if (threats.has(i)) cls.push('threat');
+            if (sq === peek) cls.push('peek');
             let piece = '';
             if (code) {
                 const slide = anim?.to === sq;
