@@ -93,6 +93,16 @@ export function barOutside(rects) {
     return uniqueItems(found);
 }
 
+const BUTTON_SLACK = 3;  // 帯の文字とボタンが、縦横ともこれより重なれば拾う（px）
+
+// 帯の文字（見えている範囲の { label, text, left, right, top, bottom, inside: 文字を含むボタンの番号 }）から、
+// 自分を含まないボタンの上に乗っているものを選ぶ。絵だけのボタンは文字の重なりでは見つからない
+export function barOverButtons(texts, buttons) {
+    const over = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > BUTTON_SLACK
+        && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > BUTTON_SLACK;
+    return uniqueItems(texts.filter((t) => buttons.some((b, i) => !t.inside.includes(i) && over(t, b))));
+}
+
 // 帯と番の表示の要素（{ el, path, label, text, clips, scrollWidth, clientWidth, centered, left, textLeft }）から、
 // 文字が左右で切れているものを選ぶ。親子がどちらも当てはまるときは、内側だけを残す
 export function cutTexts(boxes) {
@@ -105,7 +115,7 @@ function uniqueItems(items) {
 }
 
 // ページで測った値（play-shots.mjs の measureScreen）を、問題の文の並びにする
-export function describeProblems({ scrollWidth, buttons, texts, outside = [], cut = [] }, viewport) {
+export function describeProblems({ scrollWidth, buttons, texts, outside = [], cut = [], covered = [] }, viewport) {
     const problems = [];
     if (scrollWidth > viewport.width + 1) problems.push(`横にはみ出す（幅 ${scrollWidth}px）`);
     const list = (items) => `${items.slice(0, 5).join('、')}${items.length > 5 ? ` ほか${items.length - 5}件` : ''}`;
@@ -117,6 +127,7 @@ export function describeProblems({ scrollWidth, buttons, texts, outside = [], cu
     const parts = (items) => `${items.slice(0, 3).map((i) => `${i.label}「${i.text}」`).join('、')}${items.length > 3 ? ` ほか${items.length - 3}件` : ''}`;
     if (outside.length > 0) problems.push(`帯の文字が上下にはみ出す：${parts(outside)}`);
     if (cut.length > 0) problems.push(`帯の文字が切れる：${parts(cut)}`);
+    if (covered.length > 0) problems.push(`帯の文字がボタンに重なる：${parts(covered)}`);
     return problems;
 }
 

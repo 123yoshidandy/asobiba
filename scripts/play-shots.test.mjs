@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseShotArgs, chooseStop, overlapPairs, overlapTexts, barOutside, cutTexts, describeProblems, formatShots } from './play-shots-rules.mjs';
+import { parseShotArgs, chooseStop, overlapPairs, overlapTexts, barOutside, barOverButtons, cutTexts, describeProblems, formatShots } from './play-shots-rules.mjs';
 
 const players = [{ isCPU: false }, { isCPU: true }];
 const turns = (n) => Array.from({ length: n }, (_, i) => ({ playerId: i % 2 }));
@@ -85,4 +85,14 @@ test('帯の問題の文', () => {
     const [outside, cut] = describeProblems({ scrollWidth: 0, buttons: [], texts: [], outside: [{ label: 'header', text: '点' }], cut: [{ label: '#status', text: 'あなたの番' }] }, { width: 375 });
     assert.equal(outside, '帯の文字が上下にはみ出す：header「点」');
     assert.equal(cut, '帯の文字が切れる：#status「あなたの番」');
+});
+
+test('帯の文字が、自分を含まないボタンの上に乗っていれば拾う', () => {
+    const buttons = [{ left: 100, right: 134, top: 0, bottom: 34 }];
+    const text = (name, left, right, inside = []) => ({ label: '#opp', text: name, left, right, top: 8, bottom: 26, inside });
+    const found = barOverButtons([text('乗る', 90, 112), text('触れるだけ', 80, 102), text('離れる', 40, 60), text('ボタンの中', 104, 130, [0])], buttons);
+    assert.deepEqual(found, [{ label: '#opp', text: '乗る' }]);
+    const base = { scrollWidth: 375, buttons: [], texts: [] };
+    assert.deepEqual(describeProblems({ ...base, covered: found }, { width: 375, height: 548 }), ['帯の文字がボタンに重なる：#opp「乗る」']);
+    assert.deepEqual(describeProblems(base, { width: 375, height: 548 }), []);
 });
