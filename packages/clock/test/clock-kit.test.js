@@ -120,6 +120,37 @@ describe('withClockController', () => {
         expect(c.getView().timedOut).toBe(0);
     });
 
+    // hive・abalone・quoridor・santorini の形（自分の pause() の中で stop() を呼ぶ）
+    class Stopping extends Controller {
+        pause() { this.stop(); }
+        resume() {}
+    }
+    const ClockedStopping = withClockController(Stopping);
+
+    it('pause() の中で stop() を呼ぶコントローラーでも、戻ったあとに時間切れになる', () => {
+        vi.useFakeTimers();
+        const c = new ClockedStopping({ players: [{}, { isCPU: true }], options: { clock: { main: 10000 } } });
+        vi.advanceTimersByTime(4000);
+        c.pause();
+        vi.advanceTimersByTime(60000);
+        expect(c.game.isOver()).toBe(false);
+        c.resume();
+        vi.advanceTimersByTime(6100);
+        expect(c.game).toMatchObject({ phase: 'end', timedOut: 0 });
+    });
+
+    it('2人で遊ぶときは、隠れている間も時計が進む。終えたあとは時間切れにしない', () => {
+        vi.useFakeTimers();
+        const c = new ClockedStopping({ players: two, options: { clock: { main: 10000 } } });
+        c.pause();
+        vi.advanceTimersByTime(10100);
+        expect(c.game).toMatchObject({ phase: 'end', timedOut: 0 });
+        const ended = new ClockedStopping({ players: two, options: { clock: { main: 10000 } } });
+        ended.stop();
+        vi.advanceTimersByTime(60000);
+        expect(ended.game.isOver()).toBe(false);
+    });
+
     it('時計なしのビューは元のまま', () => {
         const c = new Clocked({ players: two, options: {} });
         expect(c.send(move)).toBe(true);
