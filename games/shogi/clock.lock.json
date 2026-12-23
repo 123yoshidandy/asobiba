@@ -2,6 +2,8 @@
   "version": "1.0.0",
   "dir": "public/js",
   "files": {
-    "public/js/clock.js": "9e191a2d64e2fd401b21504a3e5963710322eadc83b167ac09c1a2e6b6354978"
+    "public/js/clock.js": "9e191a2d64e2fd401b21504a3e5963710322eadc83b167ac09c1a2e6b6354978",
+    "public/js/clock-kit.js": "e025ce316a2b27baa8f376c98f115033b10f2c890fba71171f3963de4bd56ccf",
+    "public/js/clock-ui.js": "2da9a8adf206b0e65425f5c86a9a32523fefa80a61600aa5706478176af34362"
   }
 }
