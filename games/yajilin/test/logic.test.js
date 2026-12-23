@@ -123,3 +123,17 @@ describe('ヒントは、× を付ける手を示さない', () => {
         }
     });
 });
+
+describe('輪が閉じたのに解けていないとき', () => {
+    it('check：輪と理由を知らせる', () => {
+        const puzzle = { width: 3, height: 3, clues: [[8, 0, 0]] };
+        const geo = geometry(3, 3);
+        const loop = [[0, 1], [1, 4], [4, 3], [3, 0]].map(([a, b]) => geo.vertexEdges[a].find(edge => geo.edgeEnds[edge].includes(b)));
+        const state = yajilin.initialState(puzzle);
+        loop.forEach(edge => { state.edges[edge] = 1; });
+        const { solved, errors } = yajilin.check(puzzle, state);
+        expect(solved).toBe(false);
+        expect(errors.filter(x => x.kind === 'loop').map(x => x.index).sort((a, b) => a - b)).toEqual(loop.slice().sort((a, b) => a - b));
+        expect(errors.some(x => x.kind === 'reason')).toBe(true);
+    });
+});
