@@ -279,3 +279,10 @@ export function effortOf(puzzle) {
     }
     return total;
 }
+
+// 赤くした所が反している決まりを、1つだけ短く言う（いくつもあるときは、場所が見て分かるものを先に）。まちがいがなければ null
+export function errorReason(puzzle, state) {
+    const status = lineStatus(puzzle, state.marks);
+    if (status.some(s => s.over)) return '塗ったマスの和が、数字を超えています';
+    return status.some(s => s.short) ? '数字に届かなくなった行か列があります' : null;
+}

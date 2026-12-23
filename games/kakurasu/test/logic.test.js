@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-    generate, countSolutions, sumsOf, judge, lineStatus, directDeductions, statusOf, propagate, solutionFill, SPECS
+    generate, countSolutions, sumsOf, judge, lineStatus, directDeductions, statusOf, propagate, solutionFill, SPECS, errorReason
 } from '../public/js/puzzles/kakurasu/logic.js';
 import kakurasu from '../public/js/puzzles/kakurasu/index.js';
 import STAGES from '../public/js/puzzles/kakurasu/stages.js';
@@ -100,5 +100,25 @@ describe('カクラスのロジック', () => {
             expect(STAGES[difficulty]).toHaveLength(10);
             for (const seed of STAGES[difficulty]) expect(countSolutions(generate(seed, difficulty), 2).count).toBe(1);
         }
+    });
+});
+
+describe('まちがいの一言', () => {
+    const marks = (n, ones = [], twos = []) => Array.from({ length: n }, (_, i) => (ones.includes(i) ? 1 : twos.includes(i) ? 2 : 0));
+
+    it('解けた盤と、解いている途中の盤では、理由が出ない', () => {
+        const puzzle = generate(3, 'easy');
+        let state = kakurasu.initialState(puzzle);
+        for (let step = 0; step < 300 && !kakurasu.check(puzzle, state).solved; step++) {
+            expect(errorReason(puzzle, state)).toBeNull();
+            state = kakurasu.applyInput(puzzle, state, kakurasu.hint(puzzle, state).input);
+        }
+        expect(kakurasu.check(puzzle, state).solved).toBe(true);
+        expect(errorReason(puzzle, state)).toBeNull();
+    });
+
+    it('破っている決まりを、1つだけ言う', () => {
+        expect(errorReason({ size: 3, rows: [1, 6, 6], cols: [6, 6, 6] }, { marks: marks(9, [1], []) })).toBe('塗ったマスの和が、数字を超えています');
+        expect(errorReason({ size: 3, rows: [6, 0, 0], cols: [6, 6, 6] }, { marks: marks(9, [], [2]) })).toBe('数字に届かなくなった行か列があります');
     });
 });
