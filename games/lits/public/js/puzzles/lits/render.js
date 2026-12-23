@@ -8,7 +8,7 @@
  * 塗ったマスの上にも、領域の境の太い線は残る（線は塗りより上に描く。灰色・形の色のどれの上でも読める濃さ）
  */
 
-import { injectStyle, el, svg, observeSize } from '../common/dom.js';
+import { injectStyle, el, svg, observeSize, cellsBetween } from '../common/dom.js';
 import { judge, colorRegions, SHAPES, EMPTY, SHADE, MARK } from './logic.js';
 import * as Motion from '../../motion/motion.js';
 
@@ -210,6 +210,14 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         }
         return x >= 0 && x < size && y >= 0 && y < size ? y * size + x : -1;
     };
+    // 指の位置（マスの大きさを1、盤の左上を 0, 0。盤の外は、端のマスの中にする）
+    const positionOf = (event) => {
+        const rect = board.getBoundingClientRect();
+        const inside = (value, n) => Math.min(n - 0.01, Math.max(0.01, value));
+        const unit = rect.width / (size + 0.1);
+        return [inside((event.clientX - rect.left) / unit - 0.05, size), inside((event.clientY - rect.top) / unit - 0.05, size)];
+    };
+
     board.addEventListener('pointerdown', (event) => {
         if (readOnly || decoration.solved || event.button > 0) return;
         const cell = cellFrom(event, false);
@@ -218,18 +226,28 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         board.setPointerCapture?.(event.pointerId);
         const from = state.marks[cell];
         selected = cell;
-        stroke = { cells: [cell], value: from === mode ? EMPTY : mode, from };
+        stroke = { cells: [cell], value: from === mode ? EMPTY : mode, from, at: positionOf(event) };
         paint();
     });
     board.addEventListener('pointermove', (event) => {
         if (!stroke) return;
-        const cell = cellFrom(event, true);
-        const now = state.marks[cell];
-        // 消すなぞりは、始めと同じものだけ。付けるなぞりは、空きと、始めと同じ状態のマスだけ
-        if (stroke.cells.includes(cell) || now === stroke.value || (now !== stroke.from && (stroke.value === EMPTY || now !== EMPTY))) return;
-        selected = cell;
-        stroke.cells.push(cell);
-        paint();
+        // 速くなぞっても抜けないように、前の位置からの間で通ったマスを順にたどる（まとめて届く途中の位置も使う）
+        const points = event.getCoalescedEvents?.() ?? [];
+        let changed = false;
+        for (const point of points.length ? points : [event]) {
+            const at = positionOf(point);
+            for (const [x, y] of cellsBetween(...stroke.at, ...at)) {
+                const cell = y * size + x;
+                const now = state.marks[cell];
+                // 消すなぞりは、始めと同じものだけ。付けるなぞりは、空きと、始めと同じ状態のマスだけ
+                if (stroke.cells.includes(cell) || now === stroke.value || (now !== stroke.from && (stroke.value === EMPTY || now !== EMPTY))) continue;
+                selected = cell;
+                stroke.cells.push(cell);
+                changed = true;
+            }
+            stroke.at = at;
+        }
+        if (changed) paint();
     });
     const onUp = () => {
         if (!stroke) return;

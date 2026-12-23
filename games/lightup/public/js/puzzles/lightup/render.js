@@ -4,7 +4,7 @@
  * （始めのマスが「・」なら、なぞったマスの「・」を消す。明かりのマスはそのまま）。指を離したときに1つの入力として送る
  */
 
-import { injectStyle, el, svg, observeSize, cellAt } from '../common/dom.js';
+import { injectStyle, el, svg, observeSize, cellAt, cellsBetween } from '../common/dom.js';
 import { shapeOf, litCells, WHITE, EMPTY, LIGHT, DOT } from './logic.js';
 import * as Motion from '../../motion/motion.js';
 
@@ -117,21 +117,38 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     let pieces = [];    // マスごとの置きもの（明かり・「・」）。置いた明かりを動かすために持つ
     const cellOf = (event) => cellAt(board.getBoundingClientRect(), w, h, event.clientX, event.clientY);
 
+    // 指の位置（マスの大きさを1、盤の左上を 0, 0）
+    const positionOf = (event) => {
+        const rect = board.getBoundingClientRect();
+        return [(event.clientX - rect.left) / (rect.width / w), (event.clientY - rect.top) / (rect.height / h)];
+    };
+
     board.addEventListener('pointerdown', (event) => {
         if (readOnly || decoration.solved || event.button > 0) return;
         const cell = cellOf(event);
         if (cell < 0 || grid[cell] !== WHITE) return;
         event.preventDefault();
         board.setPointerCapture?.(event.pointerId);
-        stroke = { start: cell, cells: [cell], value: state.cells[cell] === DOT ? EMPTY : DOT, moved: false };
+        stroke = { start: cell, cells: [cell], value: state.cells[cell] === DOT ? EMPTY : DOT, moved: false, at: positionOf(event) };
     });
     board.addEventListener('pointermove', (event) => {
         if (!stroke) return;
-        const cell = cellOf(event);
-        if (cell < 0 || grid[cell] !== WHITE || stroke.cells.includes(cell)) return;
-        stroke.moved = true;
-        stroke.cells.push(cell);
-        paint();
+        // 速くなぞっても抜けないように、前の位置からの間で通ったマスを順にたどる（まとめて届く途中の位置も使う）
+        const points = event.getCoalescedEvents?.() ?? [];
+        let changed = false;
+        for (const point of points.length ? points : [event]) {
+            const at = positionOf(point);
+            for (const [x, y] of cellsBetween(...stroke.at, ...at)) {
+                if (x < 0 || y < 0 || x >= w || y >= h) continue;
+                const cell = y * w + x;
+                if (grid[cell] !== WHITE || stroke.cells.includes(cell)) continue;
+                stroke.moved = true;
+                stroke.cells.push(cell);
+                changed = true;
+            }
+            stroke.at = at;
+        }
+        if (changed) paint();
     });
     const finish = () => {
         if (!stroke) return;

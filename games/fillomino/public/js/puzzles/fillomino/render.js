@@ -5,7 +5,7 @@
  * 数字の変わる境目には太い線を引く
  */
 
-import { injectStyle, el, svg, observeSize } from '../common/dom.js';
+import { injectStyle, el, svg, observeSize, cellsBetween } from '../common/dom.js';
 import { components, errorReason } from './logic.js';
 import * as Motion from '../../motion/motion.js';
 
@@ -42,6 +42,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     let selected = -1;
     let brush = 1;
     let paintValue = null;
+    let at = null; // なぞっている指の位置
     let prevCells = null;
     let wasSolved = false;
 
@@ -154,12 +155,19 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         return Math.floor(y) * size + Math.floor(x);
     };
 
+    // 指の位置（マスの大きさを1、左上のマスの左上を 0, 0）
+    const positionOf = (event) => {
+        const rect = board.getBoundingClientRect();
+        return [(event.clientX - rect.left) / rect.width * view - 0.05, (event.clientY - rect.top) / rect.height * view - 0.05];
+    };
+
     board.addEventListener('pointerdown', (event) => {
         if (readOnly || event.button > 0) return;
         const cell = cellFromPoint(event.clientX, event.clientY);
         if (cell < 0) return;
         event.preventDefault();
         selected = cell;
+        at = positionOf(event);
         // 筆と同じ数字のマスを押したときは消す。ヒントのマスから始めたときは、筆の数字で続ける
         paintValue = brush === 0 || (grid[cell] === 0 && state.cells[cell] === brush) ? 0 : brush;
         try { board.setPointerCapture(event.pointerId); } catch { /* なくてもよい */ }
@@ -168,11 +176,20 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     });
     board.addEventListener('pointermove', (event) => {
         if (readOnly || paintValue === null) return;
-        const cell = cellFromPoint(event.clientX, event.clientY);
-        if (cell < 0 || cell === selected) return;
-        selected = cell;
-        put(cell, paintValue);
-        paint();
+        // 速くなぞっても抜けないように、前の位置からの間で通ったマスを順にたどる（まとめて届く途中の位置も使う）
+        const points = event.getCoalescedEvents?.() ?? [];
+        let changed = false;
+        for (const point of points.length ? points : [event]) {
+            const to = positionOf(point);
+            for (const [x, y] of cellsBetween(...at, ...to)) {
+                if (x < 0 || y < 0 || x >= size || y >= size) continue;
+                selected = y * size + x;
+                put(selected, paintValue);
+                changed = true;
+            }
+            at = to;
+        }
+        if (changed) paint();
     });
     const endPaint = () => { paintValue = null; };
     board.addEventListener('pointerup', endPaint);
