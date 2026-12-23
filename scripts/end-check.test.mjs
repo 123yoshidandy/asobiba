@@ -47,6 +47,12 @@ test('buildSave：切った記録と、人の席だけを人にする', () => {
     assert.deepEqual(data.players.map((p) => p.isCPU), [true, false, true]);
 });
 
+test('buildSave：協力ゲームの「全員を操作」は、仲間を CPU に任せる形にする', () => {
+    const save = (mode) => buildSave({ players, commands: [], mode }, by(0, 1, 2), { cut: 2, human: 1 }, 'easy');
+    assert.equal(save('all').mode, 'team');
+    assert.equal(save('round').mode, 'round');
+});
+
 test('buildSoloSave：最後の入力の手前で切る', () => {
     const { data, input } = buildSoloSave({ mode: 'free' }, ['a', 'b', 'c']);
     assert.deepEqual(data, { setup: { mode: 'free' }, commands: [{ type: 'input', t: 0, input: 'a' }, { type: 'input', t: 1, input: 'b' }], t: 2 });
