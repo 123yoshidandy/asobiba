@@ -14,8 +14,8 @@ export function createGameView(game, seat, { since = 0, events = true } = {}) {
         hand: mine ? [...game.players[seat].hand] : [],
         captured: mine ? [...game.players[seat].captured] : [], // 自分が取った札（自分の山は見てよい）
         winners: [...game.winners],
-        logs: game.logs.slice(Math.max(0, since)),
-        logCount: game.logs.length,
+        logs: game.logs.slice(Math.max(0, since - (game.logDropped || 0))),
+        logCount: (game.logDropped || 0) + game.logs.length,
         events: events ? game.events.map(event => hideEvent(event, seat)) : []
     };
 }

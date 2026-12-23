@@ -41,8 +41,8 @@ export default {
 
     view: (game, seat, { since } = {}) => sanitize(game, seat, since),
     spectatorView: (game, { since } = {}) => sanitize(game, null, since),
-    mark: (game) => game.logs.length,
-    joinMark: (game) => Math.max(0, game.logs.length - 50),
+    mark: (game) => game.logTotal,
+    joinMark: (game) => Math.max(0, game.logTotal - 50),
 
     actions: {
         command({ game, seat, message, reject }) {

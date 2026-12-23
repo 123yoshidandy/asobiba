@@ -408,7 +408,7 @@ export default class UI {
         }
         $('#actions').innerHTML = html;
         const h = this.hint;
-        if (h && h.key === view.logs.length) {
+        if (h && h.key === view.logCount) {
             if (h.command.type === 'place') $(`#rows [data-row="${h.command.row}"]`)?.classList.add('recommended');
             else $(`#actions [data-act="${h.command.type}"]`)?.classList.add('recommended');
         }
@@ -419,7 +419,7 @@ export default class UI {
         const command = this.controller?.hint();
         if (!command) return this.toast('自分の番になったら、おすすめを出せます');
         if (command.type === 'take') this.selectedRow = command.row;
-        this.hint = { key: this.view.logs.length, command };
+        this.hint = { key: this.view.logCount, command };
         this.render();
         const text = { place: '光る列に置く', take: 'この列を取る', draw: '山から引く' }[command.type];
         this.toast(`おすすめ：${text}`);

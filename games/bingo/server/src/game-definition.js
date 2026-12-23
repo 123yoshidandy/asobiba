@@ -65,8 +65,8 @@ export default {
 
     view: (game, seat, { since } = {}) => createGameView(game, seat, { since: since ?? 0, ...viewOptions(game) }),
     spectatorView: (game, { since } = {}) => createGameView(game, null, { since: since ?? 0, ...viewOptions(game) }),
-    mark: (game) => game.logs.length,
-    joinMark: (game) => Math.max(0, game.logs.length - 50),
+    mark: (game) => game.logTotal,
+    joinMark: (game) => Math.max(0, game.logTotal - 50),
 
     actions: {
         // 端末から送れるのは、印・宣言と、（早送りの）draw・close だけ。時刻はサーバーで付ける

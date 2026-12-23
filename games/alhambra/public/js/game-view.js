@@ -41,8 +41,8 @@ export function createGameView(game, seat, { since = 0 } = {}) {
         canEnd: mine && game.phase === 'action' && (game.actionsTaken > 0 || game.moneyMarket.every(id => id === null)),
         roundsScored: game.roundsScored,
         winners: [...game.winners],
-        logs: game.logs.slice(Math.max(0, since)),
-        logCount: game.logs.length,
+        logs: game.logs.slice(Math.max(0, since - (game.logDropped || 0))),
+        logCount: (game.logDropped || 0) + game.logs.length,
         events: game.events.map(event => structuredClone(event))
     };
 }

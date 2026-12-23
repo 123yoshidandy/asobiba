@@ -51,7 +51,7 @@ function cpuRandom(game, seat) {
     return createRandom(h);
 }
 
-const viewOf = (game, seat) => createGameView(game, seat, { since: game.logs.length, events: false });
+const viewOf = (game, seat) => createGameView(game, seat, { since: game.logTotal, events: false });
 const pick = (list, random) => list[Math.floor(random() * list.length)];
 const downs = (grid) => grid.map((card, pos) => (card ? -1 : pos)).filter(pos => pos >= 0);
 const ups = (grid) => grid.map((card, pos) => (card ? pos : -1)).filter(pos => pos >= 0);

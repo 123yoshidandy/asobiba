@@ -48,7 +48,7 @@ function cpuMoves(game) {
     const moves = [];
     for (const seat of game.actors()) {
         if (!game.players[seat].isCPU) continue;
-        const view = createGameView(game, seat, { since: game.logs.length, events: false });
+        const view = createGameView(game, seat, { since: game.logTotal, events: false });
         let command = null;
         try {
             command = chooseCommand(view, game.players[seat].cpuLevel ?? 'normal');
