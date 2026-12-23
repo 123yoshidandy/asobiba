@@ -3,9 +3,9 @@
  * 画面はビューだけを見て描く。操作は controller.send() に送る
  */
 
-import { PLANT, RESOURCES, RESOURCE_NAMES, TYPE_NAMES, STEP3, HOUSES } from './data.js';
+import { PLANT, RESOURCES, RESOURCE_NAMES, TYPE_NAMES, STEP3, HOUSES, payment } from './data.js';
 import { MAPS } from './maps.js';
-import { actualMarket, buildOptions, buyPrice, nextPrice, canStore, capacity } from './rules.js';
+import { actualMarket, buildOptions, buildBlock, buildCost, buyPrice, nextPrice, canStore, capacity, bestPower } from './rules.js';
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
 import { normalizeLevel } from './cpu-player.js';
 import MapView from './map-view.js';
@@ -29,6 +29,10 @@ const COMMAND_SOUND = { choose: 'place', bid: 'place', skip: 'select', pass: 'se
 const SETTINGS_KEY = 'power-grid.settings';
 const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3', 'CPU4', 'CPU5'];
 const RESULT_DELAY_MS = 900;
+const TAP_GUARD_MS = 450; // 二度押しで、切り替わった欄の同じ所にあるボタンを押さないように待つ
+const NEAR_END = 3;       // 終わりの都市数まであとこれだけになったら、目立たせる
+// 取り返せない操作（二度押しを守る）
+const FINAL_ACTS = new Set(['choose', 'skip', 'bid', 'pass', 'discard', 'buy', 'build', 'done']);
 
 // 動きの目印：家は「都市:席」、発電所は番号、数は欄ごとの何番目か
 const HOUSE_MOTION = { key: el => el.dataset.house, value: () => '' };
@@ -71,6 +75,8 @@ export default class UI {
         this.buyKey = null;
         this.seenCommands = 0;
         this.resultTimer = null;
+        this.tapGuardUntil = 0;   // これより前の、指やマウスの click は受け付けない（performance.now の時刻）
+        this.showIncome = false;  // 収入の内訳を、次の自分の操作まで出す
         $('#symbols').innerHTML = symbolsSvg();
         $('#title-art').innerHTML = titleArtHtml();
         $('#help-body').innerHTML = helpHtml();
@@ -148,6 +154,7 @@ export default class UI {
         this.selectedCity = null;
         this.amountKey = null;
         this.buyKey = null;
+        this.showIncome = false;
         this.seenCommands = this.controller.getView().commandCount;
         $('#screen-title').hidden = true;
         $('#screen-game').hidden = false;
@@ -174,8 +181,11 @@ export default class UI {
     send(command) {
         if (!this.controller) return false;
         this.sending = true;
+        const income = this.showIncome;
+        this.showIncome = false; // この操作で次の収入が出たら、trackEvents がまた立てる
         const ok = this.controller.send(command);
         this.sending = false;
+        if (!ok) this.showIncome = income;
         if (ok) {
             this.selectedPlant = null;
             this.selectedCity = null;
@@ -278,7 +288,10 @@ export default class UI {
         });
         $('#phase').addEventListener('click', (event) => {
             const button = event.target.closest('button[data-act]');
-            if (button && !button.disabled) this.act(button.dataset.act, button.dataset);
+            if (!button || button.disabled) return;
+            // キーボードからの操作（detail が 0）は、二度押しにならないので待たせない
+            if (FINAL_ACTS.has(button.dataset.act) && event.detail > 0 && performance.now() < this.tapGuardUntil) return;
+            this.act(button.dataset.act, button.dataset);
         });
         document.querySelectorAll('dialog').forEach(dialog => {
             dialog.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => dialog.close()));
@@ -338,7 +351,19 @@ export default class UI {
             return;
         }
         const owners = (view.houses[city] ?? []).map(s => view.players[s].name);
-        this.toast(owners.length ? `${name}：${owners.join('・')}` : name);
+        const lines = [owners.length ? `${name}：${owners.join('・')}` : name];
+        if (view.phase === 'build' && this.myAct(view)) lines.push(this.cityBlock(view, city));
+        this.toast(lines.filter(Boolean).join('\n'));
+    }
+
+    // 建てる番で、光っていない都市を押したときの理由
+    cityBlock(view, city) {
+        const me = view.players[view.you];
+        if (me.cities >= HOUSES) return '家がもうありません';
+        const why = buildBlock(view, view.you, city);
+        if (why) return why;
+        const cost = buildCost(view, view.you, city);
+        return cost > me.money ? `費用${cost}（お金が${cost - me.money}足りない）` : '';
     }
 
     act(action, data) {
@@ -365,6 +390,11 @@ export default class UI {
             case 'buy': this.send({ type: 'buy', ...this.buy }); break;
             case 'build': if (this.selectedCity) this.send({ type: 'build', city: this.selectedCity }); break;
             case 'done': this.send({ type: 'done' }); break;
+            case 'unpick':
+                this.selectedCity = null;
+                this.tapGuardUntil = performance.now() + TAP_GUARD_MS; // 同じ所に「終える」が出る
+                this.render();
+                break;
         }
     }
 
@@ -392,6 +422,7 @@ export default class UI {
         const moved = Boolean(prev) && view.commandCount !== prev.commandCount;
         const before = moved ? this.captureMotion() : null;
         this.view = view;
+        if ((!prev || view.commandCount !== prev.commandCount) && this.myAct(view)) this.tapGuardUntil = performance.now() + TAP_GUARD_MS;
         this.trackEvents(view);
         const a = view.auction;
         const amountKey = a ? `${a.current?.plant ?? this.selectedPlant}:${a.current?.high ?? ''}` : null;
@@ -410,6 +441,7 @@ export default class UI {
         const pick = view.phase === 'build' && this.myAct(view) ? this.buildPick(view) : {};
         this.map.render({ houses: view.houses, pick, selected: this.selectedCity });
         this.renderStatus(view);
+        this.renderOverlay(view);
         this.renderPlayers(view);
         this.renderMarket(view);
         this.renderPhase(view);
@@ -422,17 +454,45 @@ export default class UI {
         }
     }
 
-    // 収入のときに、自分の分を知らせる
+    // 収入・段階・ほかの人の落札を知らせる
     trackEvents(view) {
         if (view.commandCount <= this.seenCommands) {
             this.seenCommands = view.commandCount;
             return;
         }
         this.seenCommands = view.commandCount;
+        const lines = [];
         view.events.forEach(event => {
-            if (event.type === 'income') this.toast(`収入：${event.powered[view.you]}都市に送電して ${event.incomes[view.you]}`);
-            if (event.type === 'step') this.toast(`段階${event.step}になった`);
+            if (event.type === 'won' && event.seat !== view.you) lines.push(`${view.players[event.seat].name}が発電所${event.plant}を${event.price}で買った`);
+            if (event.type === 'income') {
+                this.showIncome = true;
+                lines.push(`収入：${event.powered[view.you]}都市に送電して ${event.incomes[view.you]}`);
+            }
+            if (event.type === 'step') lines.push(`段階${event.step}になった`);
         });
+        if (lines.length) this.toast(lines.join('\n'));
+    }
+
+    // 地図の上：終わりの都市数と次の段階、直前の記録と収入の内訳
+    renderOverlay(view) {
+        const goal = $('#map-goal');
+        const feed = $('#map-feed');
+        if (!goal || !feed) return;
+        const most = Math.max(...view.players.map(p => p.cities));
+        const step2 = view.step === 1 ? `・段階2は${view.setup.step2}都市` : '';
+        goal.textContent = `終了${view.setup.end}都市（最多${most}）${step2}`;
+        goal.classList.toggle('near', view.phase !== 'end' && view.setup.end - most <= NEAR_END);
+        const lines = view.logs.slice(-2).map(text => `<div>${escapeHtml(text)}</div>`);
+        if (this.showIncome) lines.unshift(`<div class="income">${escapeHtml(this.incomeText(view))}</div>`);
+        feed.innerHTML = lines.join('');
+    }
+
+    incomeText(view) {
+        const me = view.players[view.you];
+        const power = me.lastPower;
+        const used = power ? RESOURCES.filter(t => power.use[t]).map(t => `${RESOURCE_NAMES[t]}${power.use[t]}`) : [];
+        const detail = power?.plants.length ? `（発電所${power.plants.join('・')}${used.length ? `、${used.join('・')}を使用` : ''}）` : '';
+        return `前の収入：送電${me.lastPowered}${detail} 収入${me.lastIncome}`;
     }
 
     name(view, seat) {
@@ -535,13 +595,13 @@ export default class UI {
                 const info = `<div class="lot">${plantHtml(c.plant)}<span>最高 <b class="big">${c.high}</b> ${this.name(view, c.highBidder)}</span></div>`;
                 if (c.turn === view.you) {
                     const { min, max } = this.amountRange(view);
-                    html = `${info}<div class="row">${this.stepper(view)}<button class="btn primary" data-act="bid"${min > max ? ' disabled' : ''}>入札</button><button class="btn secondary" data-act="pass">降りる</button></div>`;
+                    html = `${info}<div class="row">${this.stepper(view)}<button class="btn primary" data-act="bid"${min > max ? ' disabled' : ''}>入札</button><button class="btn secondary weak" data-act="pass">降りる</button></div>`;
                 } else html = `${info}<p class="hint">${this.name(view, c.turn)}が考え中</p>`;
             } else if (a.discard === view.you) {
                 html = `<p class="hint">持てるのは${view.setup.maxPlants}つまで。手放す発電所を下から選ぶ</p>
                     <div class="row"><button class="btn secondary" data-act="discard"${this.selectedPlant === null ? ' disabled' : ''}>手放す</button></div>`;
             } else if (a.chooser === view.you && a.discard === null) {
-                const skip = view.round > 1 ? '<button class="btn secondary" data-act="skip">見送る</button>' : '';
+                const skip = view.round > 1 ? '<button class="btn secondary weak" data-act="skip">見送る</button>' : '';
                 if (this.selectedPlant === null) html = `<p class="hint">競りにかける発電所を上から選ぶ${view.round === 1 ? '（最初の巡は必ず買う）' : ''}</p><div class="row">${skip}</div>`;
                 else {
                     const { min, max } = this.amountRange(view);
@@ -557,6 +617,9 @@ export default class UI {
                 const total = RESOURCES.reduce((s, t) => s + (buyPrice(t, view.resources[t], this.buy[t]) ?? 0), 0);
                 const after = Object.fromEntries(RESOURCES.map(t => [t, me.res[t] + this.buy[t]]));
                 const fits = canStore(me.plants, after);
+                // この数を買ったら、今の都市のうちいくつに送電できるか
+                const powered = bestPower(me.plants, after, me.cities).powered;
+                const outlook = `<span class="outlook${powered < me.cities ? ' short' : ''}">送電 ${powered}／都市 ${me.cities}（収入 ${payment(powered)}）</span>`;
                 const rows = RESOURCES.map(t => {
                     const more = { ...after, [t]: after[t] + 1 };
                     // 入りきらない分と、お金が足りない分は足せない
@@ -566,14 +629,14 @@ export default class UI {
                     return `<div class="res-row">${resIcon(t, 16)}<span class="res-name">${RESOURCE_NAMES[t]}</span><span class="res-left">残${view.resources[t]}・次${price ?? '−'}</span>
                         <button class="step" data-act="res" data-t="${t}" data-d="-1"${this.buy[t] ? '' : ' disabled'}>−</button><b class="res-n">${this.buy[t]}</b><button class="step" data-act="res" data-t="${t}" data-d="1"${canMore ? '' : ' disabled'}>＋</button></div>`;
                 }).join('');
-                html = `<div class="res-grid">${rows}</div><div class="row"><span class="hint">計 ${total}・所持 ${me.money}</span><button class="btn primary" data-act="buy"${!fits || total > me.money ? ' disabled' : ''}>${total ? '買う' : '買わない'}</button></div>`;
+                html = `<div class="res-grid">${rows}</div><div class="row"><span class="hint buy-info">計 ${total}・所持 ${me.money}<br>${outlook}</span><button class="btn primary" data-act="buy"${!fits || total > me.money ? ' disabled' : ''}>${total ? '買う' : '買わない'}</button></div>`;
             } else html = `<p class="hint">${this.name(view, view.actors[0])}が資源を買っています</p>${this.resourceSummary(view)}`;
         } else if (view.phase === 'build') {
             if (this.myAct(view)) {
                 const pick = this.buildPick(view);
                 const city = this.selectedCity;
                 const label = city ? `${MAPS[view.mapId].cities.find(c => c.id === city).name}：${pick[city]}` : (Object.keys(pick).length ? '建てる都市を地図で選ぶ（光る都市・数は費用）' : '建てられる都市がない');
-                html = `<p class="hint">${label}</p><div class="row"><span class="hint">所持 ${me.money}</span><button class="btn primary" data-act="build"${city ? '' : ' disabled'}>建てる</button><button class="btn secondary" data-act="done">終える</button></div>`;
+                html = `<p class="hint">${label}</p><div class="row"><span class="hint">所持 ${me.money}</span><button class="btn primary" data-act="build"${city ? '' : ' disabled'}>建てる</button>${city ? '<button class="btn secondary" data-act="unpick">選び直す</button>' : '<button class="btn secondary" data-act="done">終える</button>'}</div>`;
             } else html = `<p class="hint">${this.name(view, view.actors[0])}が都市を建てています</p>${this.resourceSummary(view)}`;
         }
         $('#phase').innerHTML = html;
@@ -610,10 +673,15 @@ export default class UI {
         const order = view.players.map((_, i) => i).sort((x, y) => view.final[y].powered - view.final[x].powered || view.final[y].money - view.final[x].money || view.final[y].cities - view.final[x].cities);
         const rows = order.map(i => {
             const f = view.final[i];
+            // 送電できなかった都市があるときは、足りないのが燃料か発電所か
+            const limit = Math.min(f.cities, capacity(view.players[i].plants));
+            const lack = f.powered < limit ? '燃料不足' : f.powered < f.cities ? '発電所不足' : '';
             const cls = [view.winners.includes(i) ? 'win' : '', i === view.you ? 'you' : ''].join(' ');
-            return `<tr class="${cls}"><th><span class="dot" style="--c:${PLAYER_COLORS[i]}"></span>${escapeHtml(view.players[i].name)}</th><td class="total">${f.powered}</td><td>${f.cities}</td><td>${f.money}</td></tr>`;
+            return `<tr class="${cls}"><th><span class="dot" style="--c:${PLAYER_COLORS[i]}"></span>${escapeHtml(view.players[i].name)}</th><td class="total">${f.powered}${lack ? `<small>${lack}</small>` : ''}</td><td>${f.cities}</td><td>${f.money}</td></tr>`;
         }).join('');
-        $('#result-table').innerHTML = `<table><thead><tr><th></th><th>送電</th><th>都市</th><th>お金</th></tr></thead><tbody>${rows}</tbody></table>
+        const most = Math.max(...view.players.map((_, i) => view.final[i].cities));
+        const reached = view.players.filter((_, i) => view.final[i].cities === most).map(p => escapeHtml(p.name)).join('・');
+        $('#result-table').innerHTML = `<p class="note">${reached}が${most}都市になり、終了（${view.setup.end}都市で終了）</p><table><thead><tr><th></th><th>送電</th><th>都市</th><th>お金</th></tr></thead><tbody>${rows}</tbody></table>
             <p class="note">送電できる都市の数で勝ち負け。同数ならお金、さらに同数なら都市の数。</p>`;
         $('#result').showModal();
     }

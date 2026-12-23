@@ -116,6 +116,13 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .map-svg .price rect { fill: var(--gold); }
 .map-svg .price text { fill: #2a1f02; font: 800 11px var(--font); text-anchor: middle; }
 @keyframes pulse { 50% { opacity: .4; } }
+.map-goal, .map-feed { position: absolute; left: 5px; max-width: calc(100% - 48px); padding: 2px 7px; border-radius: 7px; background: rgba(8, 12, 20, .62); font-size: 11px; line-height: 1.45; pointer-events: none; }
+.map-goal { top: 5px; color: var(--muted); }
+.map-goal.near { color: #2a1f02; background: var(--gold); font-weight: 800; }
+.map-feed { bottom: 5px; }
+.map-feed:empty { display: none; }
+.map-feed div { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.map-feed .income { color: var(--gold); font-weight: 800; white-space: normal; }
 .zoom { position: absolute; right: 5px; bottom: 5px; display: flex; flex-direction: column; gap: 5px; }
 .zoom .icon-btn { width: 32px; height: 32px; color: #fff; background: rgba(8, 12, 20, .6); --ico: 19px; }
 
@@ -139,6 +146,10 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .res-row .res-left { flex: 1; min-width: 0; color: var(--muted); font-size: 10px; white-space: nowrap; overflow: hidden; }
 .res-row .step { width: 26px; height: 26px; }
 .res-row .res-n { width: 16px; text-align: center; color: var(--gold); }
+.phase .buy-info { font-size: 12px; }
+.outlook { white-space: nowrap; }
+.outlook.short { color: #ff9d8a; font-weight: 800; }
+.btn.secondary.weak { margin-left: 14px; color: var(--muted); background: none; box-shadow: inset 0 0 0 1px var(--panel-line); }
 .res-summary { display: flex; gap: 10px; font-size: 13px; }
 .res-summary small { color: var(--muted); font-size: 11px; }
 .mine { display: flex; align-items: center; gap: 4px; height: 56px; padding: 0 2px; }
@@ -185,6 +196,7 @@ dialog h2:focus-visible { outline: none; }
 .score-table thead th { font-size: 12px; color: var(--muted); }
 .score-table tbody th { text-align: left; white-space: nowrap; }
 .score-table td.total { color: var(--gold); font-weight: 800; font-size: 17px; }
+.score-table td small { display: block; color: var(--muted); font-size: 10px; font-weight: 500; }
 .score-table tr.win { background: rgba(242, 194, 48, .14); }
 .score-table tr.you th { color: var(--gold); }
 .log-list { margin: 0; padding: 0 4px; list-style: none; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-x pan-y; font-size: 13px; line-height: 1.6; }
@@ -239,7 +251,7 @@ dialog h2:focus-visible { outline: none; }
 /* できない印は、色だけでなく ✕ の記号で */
 .pic-mark { display: grid; place-items: center; width: 18px; height: 18px; margin-left: 2px; border-radius: 50%; font-size: 12px; font-weight: 800; }
 .pic-mark.ng { background: #fbe3e4; color: #a8222c; box-shadow: 0 0 0 2px #ee6670; }
-.toast { position: fixed; left: 50%; bottom: 200px; z-index: 80; width: max-content; max-width: calc(100% - 32px); padding: 8px 14px; border-radius: 10px; background: rgba(4, 6, 10, .92); color: #fff; font-size: 14px; line-height: 1.5; transform: translateX(-50%); opacity: 0; pointer-events: none; transition: opacity .2s; }
+.toast { position: fixed; left: 50%; bottom: 200px; z-index: 80; width: max-content; max-width: calc(100% - 32px); padding: 8px 14px; border-radius: 10px; background: rgba(4, 6, 10, .92); color: #fff; font-size: 14px; line-height: 1.5; white-space: pre-line; transform: translateX(-50%); opacity: 0; pointer-events: none; transition: opacity .2s; }
 .toast.show { opacity: 1; }
 @media (prefers-reduced-motion: reduce) { .map-svg .pick circle { animation: none; } }
 

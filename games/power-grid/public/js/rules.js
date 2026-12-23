@@ -61,15 +61,21 @@ export function distances(s, seat) {
     return dist;
 }
 
+// 都市に建てられない理由（お金と家の数は別に見る）。建てられるなら null
+export function buildBlock(s, seat, city, dist = distances(s, seat)) {
+    if (!graphOf(s.mapId, s.regions).active.has(city)) return '使わない地域';
+    const houses = s.houses[city] ?? [];
+    if (houses.includes(seat)) return 'もう建てた';
+    if (houses.length >= s.step) return `空きがない（段階${s.step}は${s.step}軒まで）`;
+    if (dist.size > 0 && !dist.has(city)) return '線がつながっていない';
+    return null;
+}
+
 // 都市に建てられるか。建てられれば費用（線の費用＋その都市の空いたいちばん安いマス）、だめなら null
 export function buildCost(s, seat, city, dist = distances(s, seat)) {
-    const g = graphOf(s.mapId, s.regions);
-    if (!g.active.has(city)) return null;
-    const houses = s.houses[city] ?? [];
-    if (houses.includes(seat) || houses.length >= s.step) return null;
-    const slot = BUILD_COST[houses.length];
+    if (buildBlock(s, seat, city, dist) !== null) return null;
+    const slot = BUILD_COST[(s.houses[city] ?? []).length];
     if (dist.size === 0) return slot;
-    if (!dist.has(city)) return null;
     return dist.get(city) + slot;
 }
 

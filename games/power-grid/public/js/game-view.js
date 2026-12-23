@@ -42,7 +42,8 @@ export function createGameView(game, seat, { since = 0, events = true } = {}) {
             res: { ...p.res },
             cities: game.cities(p.id),
             lastPowered: p.lastPowered,
-            lastIncome: p.lastIncome
+            lastIncome: p.lastIncome,
+            lastPower: p.lastPower ? structuredClone(p.lastPower) : null
         })),
         final: game.final ? structuredClone(game.final) : null,
         winners: [...game.winners],

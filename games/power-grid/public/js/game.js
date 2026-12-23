@@ -61,7 +61,7 @@ export default class Game {
         this.step3Pending = null;     // 段階3のカードを引いたフェーズ（auction・build）
         this.players = players.map((p, id) => ({
             id, name: String(p.name ?? `プレイヤー${id + 1}`), isCPU: !!p.isCPU, cpuLevel: p.cpuLevel ?? null,
-            money: START_MONEY, plants: [], res: { coal: 0, oil: 0, garbage: 0, uranium: 0 }, lastPowered: null, lastIncome: null
+            money: START_MONEY, plants: [], res: { coal: 0, oil: 0, garbage: 0, uranium: 0 }, lastPowered: null, lastIncome: null, lastPower: null
         }));
         this.order = shuffle(this.players.map(p => p.id), this.random);
         this.round = 0;
@@ -424,6 +424,7 @@ export default class Game {
             p.money += income;
             p.lastPowered = result.powered;
             p.lastIncome = income;
+            p.lastPower = { plants: result.plants, use: result.use };
             this.log(`${p.name}が${result.powered}都市に送電して${income}`);
         });
         this.emit({ type: 'income', incomes: this.players.map(p => p.lastIncome), powered: this.players.map(p => p.lastPowered) });

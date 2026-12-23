@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import Game from '../public/js/game.js';
 import { PLANTS, PLANT, PAYMENT, RESUPPLY, SETUP, STEP3, PRICES } from '../public/js/data.js';
 import { MAPS } from '../public/js/maps.js';
-import { graphOf, regionNeighbors, buildCost, buyPrice, canStore, bestPower, trimResources, actualMarket } from '../public/js/rules.js';
+import { graphOf, regionNeighbors, buildBlock, buildCost, buyPrice, canStore, bestPower, trimResources, actualMarket } from '../public/js/rules.js';
 import { newGame, players, run, buyCheapest, snapshot } from './helpers.js';
 
 describe('数表と地図', () => {
@@ -321,3 +321,14 @@ describe('断る操作', () => {
     });
 });
 
+
+describe('建てられない理由', () => {
+    it('理由があるときだけ、費用が出ない', () => {
+        const game = newGame(3);
+        const cities = graphOf(game.mapId, game.regions).cities;
+        game.houses[cities[0]] = [1];
+        for (const city of cities) expect(buildBlock(game, 0, city) === null).toBe(buildCost(game, 0, city) !== null);
+        expect(buildBlock(game, 0, cities[0])).toBe('空きがない（段階1は1軒まで）');
+        expect(buildBlock(game, 1, cities[0])).toBe('もう建てた');
+    });
+});
