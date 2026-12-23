@@ -6,7 +6,7 @@
  * ステージは、難しさごとに10面（stages.js）
  */
 
-import { generate, countSolutions, solutionCells, judge, simpleDeduction, components, geometry, cellName, SPECS } from './logic.js';
+import { generate, countSolutions, solutionCells, judge, simpleDeduction, exclusions, bottleneck, commonCell, trialCell, components, geometry, cellName, SPECS } from './logic.js';
 import { render } from './render.js';
 import examples from './examples.js';
 import STAGES from './stages.js';
@@ -87,18 +87,38 @@ const fillomino = {
                 : `となりに完成したかたまりがあって、つなげてはいけない数字が出てきます。それを除くと、ここに入れられるのは ${pick.value} だけです`;
             return { input: { type: 'set', cell: pick.cell, value: pick.value }, cells: [pick.cell, ...pick.from], message };
         }
-        // 理屈では決まらない：広げ終わっていないかたまりのとなりの、答えの1マスを示す
+        const hintAt = (cell, value, message, from = []) => ({ input: { type: 'set', cell, value }, cells: [cell, ...from], message });
+        const info = exclusions(puzzle, state.cells);
+        // このマスを使わないと、広がれないかたまり
+        const narrow = bottleneck(puzzle, state.cells, info);
+        if (narrow) return hintAt(narrow.cell, narrow.value, `この ${narrow.value} のかたまりは、このマスを使わないと ${narrow.value} マスまで広がれません。だから、ここは ${narrow.value} です`, narrow.from);
+        // ほかの数字がすべて入らないマス
+        for (let cell = 0; cell < state.cells.length; cell++) {
+            if (state.cells[cell] !== 0 || puzzle.max - info.why[cell].size !== 1) continue;
+            const value = answer[cell];
+            const listed = (kind) => [...info.why[cell]].filter(x => x[1] === kind).map(x => x[0]).join('・');
+            const big = listed('big');
+            const small = listed('narrow');
+            const reasons = [big && `${big} を入れると同じ数字がつながりすぎ`, small && `${small} は広がる場所が足りず`].filter(Boolean).join('、');
+            return hintAt(cell, value, `ここは、${reasons}、入るのは ${value} だけです`, geometry(puzzle.size).neighbors[cell].filter(nb => state.cells[nb] !== 0));
+        }
+        // かたまりの広げ方のすべてが通るマス
+        const common = commonCell(puzzle, state.cells, info);
+        if (common) return hintAt(common.cell, common.value, `この ${common.value} のかたまりの広げ方をすべて考えると、どれもこのマスを通ります。だから、ここは ${common.value} です`, common.from);
+        // 仮に入れると行き詰まる
+        const tried = trialCell(puzzle, state.cells, info);
+        if (tried) {
+            const rest = tried.others > 1 ? 'ほかの数字も行き詰まるので、' : '';
+            return hintAt(tried.cell, tried.value, `ここを ${tried.other} にすると、先で${tried.reason}。${rest}ここは ${tried.value} です`);
+        }
+        // 答えの1マスを示す：広げ終わっていないかたまりのとなりから
         const { size } = puzzle;
         const { neighbors } = geometry(size);
         const { comp, sizes, values } = components(size, state.cells);
         const empties = state.cells.map((v, i) => (v === 0 ? i : -1)).filter(i => i >= 0);
         const next = empties.find(i => neighbors[i].some(nb => comp[nb] >= 0 && sizes[comp[nb]] < values[comp[nb]] && answer[i] === values[comp[nb]]))
             ?? empties.find(i => neighbors[i].some(nb => state.cells[nb] !== 0)) ?? empties[0];
-        return {
-            input: { type: 'set', cell: next, value: answer[next] },
-            cells: [next],
-            message: `${cellName(size, next)}は ${answer[next]} です。まわりのかたまりがどこまで広がれるかを考えると、ここに入る数字が決まります`
-        };
+        return hintAt(next, answer[next], `${cellName(size, next)}は ${answer[next]} です（理屈では決めにくいので、答えを1つ示します）`);
     },
 
     // 試験用：でたらめな1手

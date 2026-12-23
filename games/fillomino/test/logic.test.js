@@ -143,3 +143,20 @@ describe('まちがいの一言', () => {
         expect(errorReason({ size: 3 }, { cells: [2, 1, 0, 1, 0, 0, 0, 0, 0] })).toBe('数字の大きさまで広がれません');
     });
 });
+
+describe('ヒントの理由', () => {
+    it('最後まで、答えを見せずに理由を付けて正しい数字で進む', () => {
+        for (const seed of [1, 2, 3]) {
+            const puzzle = fillomino.generate(seed, 'hard');
+            const answer = solutionCells(puzzle);
+            let state = fillomino.initialState(puzzle);
+            for (let i = 0; i < 100 && !fillomino.check(puzzle, state).solved; i++) {
+                const { input, message } = fillomino.hint(puzzle, state);
+                expect(message).not.toContain('答えを1つ示します');
+                expect(input.value).toBe(answer[input.cell]);
+                state = fillomino.applyInput(puzzle, state, input);
+            }
+            expect(fillomino.check(puzzle, state).solved).toBe(true);
+        }
+    });
+});

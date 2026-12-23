@@ -302,6 +302,166 @@ export function simpleDeduction(puzzle, cells) {
     return null;
 }
 
+// ---- ヒントだけで使う調べ方 ----
+// どれも、まちがいのない cells に使う。問題の作り方（search）には使わない
+
+// 空きのマスごとに、入らない数字とそのわけ。why[i] は Map（数字 → 'big' 大きくなりすぎる ／ 'narrow' 広がれない）
+export function exclusions(puzzle, cells) {
+    const { size, max } = puzzle;
+    const { n, neighbors } = geometry(size);
+    const { comp, sizes, values } = components(size, cells);
+    const excl = new Uint16Array(n);
+    const why = Array.from({ length: n }, () => new Map());
+    const work = cells.slice();
+    for (let i = 0; i < n; i++) {
+        if (cells[i] !== 0) continue;
+        for (let v = 1; v <= max; v++) {
+            // その数字を入れると、となりの同じ数字とつながって、大きさを超える
+            const joined = new Set(neighbors[i].filter(nb => cells[nb] === v).map(nb => comp[nb]));
+            if ([...joined].reduce((sum, k) => sum + sizes[k], 1) > v) {
+                excl[i] |= 1 << v;
+                why[i].set(v, 'big');
+            }
+        }
+    }
+    for (let i = 0; i < n; i++) {
+        if (cells[i] !== 0) continue;
+        for (let v = 1; v <= max; v++) {
+            if (excl[i] & (1 << v)) continue;
+            work[i] = v;
+            if (roomOf(size, work, excl, i) < v) {
+                excl[i] |= 1 << v;
+                why[i].set(v, 'narrow');
+            }
+            work[i] = 0;
+        }
+    }
+    return { excl, why, comp, sizes, values };
+}
+
+// 広げ終わっていないかたまりごとの { k, value, need（足りないマス）, members }（足りないマスが少ない順）
+function openGroups({ comp, sizes, values }) {
+    const groups = [];
+    sizes.forEach((count, k) => {
+        if (count < values[k]) groups.push({ k, value: values[k], need: values[k] - count, members: [] });
+    });
+    comp.forEach((k, i) => groups.find(g => g.k === k)?.members.push(i));
+    return groups.sort((a, b) => a.need - b.need);
+}
+
+// そのマスを使わないと、数字の大きさまで広がれないかたまりがあれば { cell, value, from }
+export function bottleneck(puzzle, cells, info) {
+    const { size } = puzzle;
+    for (const group of openGroups(info)) {
+        const bit = 1 << group.value;
+        for (let i = 0; i < cells.length; i++) {
+            if (cells[i] !== 0 || (info.excl[i] & bit)) continue;
+            const excl = info.excl.slice();
+            excl[i] |= bit;
+            if (roomOf(size, cells, excl, group.members[0]) < group.value) return { cell: i, value: group.value, from: group.members };
+        }
+    }
+    return null;
+}
+
+// かたまりの広げ方を調べる数の上限（超えたら、そのかたまりは調べない）
+const SHAPE_LIMIT = 4000;
+
+// かたまりの広げ方をすべて調べて、どれも通る空きマスがあれば { cell, value, from }
+export function commonCell(puzzle, cells, info) {
+    const { neighbors } = geometry(puzzle.size);
+    for (const group of openGroups(info)) {
+        const { value } = group;
+        const bit = 1 << value;
+        const seen = new Set();
+        let common = null;
+        let count = 0;
+        const grow = (set) => {
+            if (count > SHAPE_LIMIT || (common && !common.length)) return;
+            const near = new Set();
+            for (const c of set) for (const nb of neighbors[c]) if (!set.has(nb) && (cells[nb] === value || (cells[nb] === 0 && !(info.excl[nb] & bit)))) near.add(nb);
+            // となりに同じ数字があれば、かならず一緒になる
+            const joined = [...near].filter(nb => cells[nb] === value);
+            if (set.size === value) {
+                if (joined.length) return;
+                count++;
+                common = common ? common.filter(c => set.has(c)) : [...set].filter(c => cells[c] === 0);
+                return;
+            }
+            if (set.size > value) return;
+            for (const nb of joined.length ? joined.slice(0, 1) : near) {
+                const next = new Set(set).add(nb);
+                const key = [...next].sort((a, b) => a - b).join();
+                if (seen.has(key)) continue;
+                seen.add(key);
+                if (++count > SHAPE_LIMIT) return;
+                grow(next);
+            }
+        };
+        grow(new Set(group.members));
+        if (count <= SHAPE_LIMIT && common?.length) return { cell: common[0], value, from: group.members };
+    }
+    return null;
+}
+
+// 仮に入れたあと、決まるマスを入れ続けて行き詰まるか。行き詰まるなら、どう行き詰まるか（文）。cells は書き換える
+function deadEnd(puzzle, cells) {
+    for (;;) {
+        const info = exclusions(puzzle, cells);
+        const { comp, sizes, values, excl } = info;
+        if (sizes.some((count, k) => count > values[k])) return '同じ数字がつながりすぎます';
+        for (const group of openGroups(info)) {
+            if (roomOf(puzzle.size, cells, excl, comp.indexOf(group.k)) < group.value) return `${group.value} のかたまりが広がれなくなります`;
+        }
+        let changed = false;
+        for (let i = 0; i < cells.length && !changed; i++) {
+            if (cells[i] !== 0) continue;
+            const left = [];
+            for (let v = 1; v <= puzzle.max; v++) if (!(excl[i] & (1 << v))) left.push(v);
+            if (!left.length) return 'どの数字も入らないマスができます';
+            if (left.length === 1) {
+                cells[i] = left[0];
+                changed = true;
+            }
+        }
+        if (changed) continue;
+        const next = simpleDeduction(puzzle, cells) ?? bottleneck(puzzle, cells, info);
+        if (!next) return null;
+        cells[next.cell] = next.value;
+    }
+}
+
+// 仮に入れる回数の上限（時間でなく回数で区切る）
+const TRIAL_LIMIT = 150;
+
+// 仮に入れると行き詰まる数字を消して、1つだけ残るマスを探す。{ cell, value, other（消えた数字の1つ）, reason, others（消えた数字の数） }
+export function trialCell(puzzle, cells, { excl }) {
+    const open = [];
+    for (let i = 0; i < cells.length; i++) {
+        if (cells[i] !== 0) continue;
+        const left = [];
+        for (let v = 1; v <= puzzle.max; v++) if (!(excl[i] & (1 << v))) left.push(v);
+        open.push({ i, left });
+    }
+    open.sort((a, b) => a.left.length - b.left.length);
+    let tried = 0;
+    for (const { i, left } of open) {
+        const alive = [];
+        let other = null;
+        for (const v of left) {
+            if (++tried > TRIAL_LIMIT) return null;
+            const copy = cells.slice();
+            copy[i] = v;
+            const reason = deadEnd(puzzle, copy);
+            if (reason === null) alive.push(v);
+            else other ??= { value: v, reason };
+            if (alive.length > 1) break;
+        }
+        if (alive.length === 1 && other) return { cell: i, value: alive[0], other: other.value, reason: other.reason, others: left.length - 1 };
+    }
+    return null;
+}
+
 // ---- 生成 ----
 
 // 大きさ 1〜max のうち、重みに合わせて1つ選ぶ
