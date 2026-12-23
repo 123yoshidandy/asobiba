@@ -338,3 +338,13 @@ export function generate(seed, difficulty = 'normal') {
     }
     return { size, grid };
 }
+
+// 赤くした所が反している決まりを、1つだけ短く言う（いくつもあるときは、場所が見て分かるものを先に）。まちがいがなければ null
+export function errorReason(puzzle, state) {
+    const { errors } = judge(puzzle, state);
+    if (!errors.length) return null;
+    const st = colorsOf(puzzle, state.marks);
+    const same = geometry(puzzle.size).squares.some(sq => sq.every(c => st[c] === WHITE) || sq.every(c => st[c] === BLACK));
+    if (same) return '2×2 が同じ色になっています';
+    return `${st[errors[0]] === WHITE ? '白' : '黒'}が分かれています`;
+}
