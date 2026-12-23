@@ -482,8 +482,9 @@
             }
             const sent = this.request({ action: 'leave' });
             this.isLeaving = true;
+            const roomCode = this.session?.roomCode;
             this.clearSession();
-            this.setRoomUrl(null);
+            this.setRoomUrl(null, roomCode);
             if (!sent) {
                 this.close();
                 return;
@@ -494,8 +495,7 @@
         async leaveOffline() {
             const session = this.session;
             this.isLeaving = true; // 自動のつなぎ直し（reconnect）を止める。ここで自分でつなぐ
-            this.clearReconnectTimer();
-            this.setRoomUrl(null);
+            this.setRoomUrl(null, session.roomCode);
             for (let attempt = 0; attempt < LEAVE_ATTEMPTS; attempt++) {
                 if (attempt > 0) await new Promise(resolve => setTimeout(resolve, this.reconnectDelayMs));
                 if (await this.tryLeaveOffline(session) !== 'failed') break;
@@ -662,8 +662,9 @@
         // 戻れない部屋の後始末（参加情報と URL の部屋番号を消し、つなぎ直しをやめて、理由を知らせて閉じる）
         abandonRoom(message, event, { keepShared = false } = {}) {
             this.isLeaving = true;
+            const roomCode = this.session?.roomCode;
             this.clearSession({ keepShared });
-            this.setRoomUrl(null);
+            this.setRoomUrl(null, roomCode);
             this.emit('error', message);
             this.emit('message', message);
             this.emit(event, message);
@@ -790,10 +791,12 @@
         }
 
         // 今の URL に部屋番号を入れる（再読み込みしても部屋に戻れる）。null で外す
-        setRoomUrl(roomCode) {
+        // only: 外すときに、URL の部屋番号がこれと違えば残す（出る部屋とは別の部屋の招待は消さない）
+        setRoomUrl(roomCode, only) {
             if (typeof location === 'undefined' || typeof history === 'undefined') return;
             const url = new URL(location.href);
             if (!roomCode && !url.searchParams.has(this.roomParam)) return;
+            if (!roomCode && only && url.searchParams.get(this.roomParam) !== only) return;
             if (roomCode) {
                 url.searchParams.set(this.roomParam, roomCode);
             } else {
@@ -845,12 +848,28 @@
         }
 
         // keepShared: 全ゲーム共有の参加情報は残す（部屋が別のゲームに変わったときは、そのゲームのページから戻るのに使う）
+        // 保存を消すのは、自分のもの（部屋番号と token が同じ）だけ。切断中の退出が終わる前に、同じキーへ
+        // 次の部屋の参加情報が保存されていることがある（閉じて開き直したときは、別の NetplayClient が保存する）
         clearSession({ keepShared = false } = {}) {
-            const roomCode = this.session?.roomCode;
+            const mine = this.session;
             this.session = null;
-            this.saveSession(null);
-            // 共有の参加情報も、同じ部屋のものなら消す（ほかの部屋のものは残す）
-            if (!keepShared && roomCode && this.loadSharedSession(roomCode)?.roomCode === roomCode) this.saveSharedSession(null, roomCode);
+            if (!mine) return;
+            if (this.isSameSeat(this.storedSession(), mine)) this.saveSession(null);
+            // 共有の参加情報も、自分の席のものなら消す（ほかの部屋・ほかの人のものは残す）
+            if (!keepShared && this.isSameSeat(this.loadSharedSession(mine.roomCode), mine)) this.saveSharedSession(null, mine.roomCode);
+        }
+
+        isSameSeat(a, b) {
+            return Boolean(a) && a.roomCode === b.roomCode && a.token === b.token;
+        }
+
+        // このゲームのキーに、いま保存されている参加情報（this.session とは違うことがある）
+        storedSession() {
+            try {
+                return JSON.parse(localStorage.getItem(this.storageKey) || 'null');
+            } catch {
+                return null;
+            }
         }
 
         // 全ゲームで共有する参加情報（部屋番号ごと。{ roomCode, token, seat, name, spectator, game }）。読めなければ null

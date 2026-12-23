@@ -888,6 +888,16 @@ describe('NetplayClient：保存した参加情報の期限（2日）', () => {
         expect(store.has('netplay.session.5678')).toBe(false);
     });
 
+    it('退出が終わったときに、別の部屋の参加情報が保存されていれば残す（#255 N-7）', () => {
+        put('k.other', {});
+        const old = client('k.other');
+        put('k.other', { roomCode: '5678', token: 'new' });
+        old.clearSession();
+        expect(JSON.parse(store.get('k.other')).roomCode).toBe('5678');
+        client('k.other').clearSession();
+        expect(store.has('k.other')).toBe(false);
+    });
+
     it('部屋にいる間は、1時間以上経った保存の時刻を新しくする（遊び続けても期限で消えない）', () => {
         put('k.touch', { savedAt: Date.now() - 1.5 * DAY });
         const net = client('k.touch');
