@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { scoreEdict, monsterPenalty, surroundedMountains, clusters } from '../public/js/scoring.js';
+import { scoreEdict, monsterPenalty, penaltyCells, surroundedMountains, clusters } from '../public/js/scoring.js';
 import { EDICT_CARDS } from '../public/js/cards.js';
 import { board } from './helpers.js';
 
@@ -96,5 +96,11 @@ describe('季節の減点と山のコイン', () => {
 
     it('かたまりを分ける', () => {
         expect(clusters(b('VV.V', '...V'), 'village').map(g => g.length).sort()).toEqual([2, 2]);
+    });
+});
+
+describe('異形の減点のマス', () => {
+    it('異形に接する空きマスを、1マスずつ返す', () => {
+        expect(penaltyCells(board(['X.'], { mountains: false }))).toEqual([1, 11]);
     });
 });

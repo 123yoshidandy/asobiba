@@ -99,6 +99,18 @@ const isInt = (value, min, max) => Number.isInteger(value) && value >= min && va
 const validCells = (cells) => Array.isArray(cells) && cells.length > 0 && cells.length <= 6
     && cells.every(cell => isInt(cell, 0, CELLS - 1)) && new Set(cells).size === cells.length;
 
+// 廃墟の条件も見て、置ける場所がある最初の組の番号（どれもなければ 0）
+export function firstPlaceableVariant(board, card, ruins) {
+    return Math.max(0, card.variants.findIndex(v => legalPlacements(board, v.cells, { ruins }).length > 0));
+}
+
+// seat の地図に異形が描かれて、まだ seat が自分の地図に描いていない出来事（画面で印を残す）
+export function recentRaids(events, seat) {
+    const mine = events.filter(e => e.type === 'draw' && e.seat === seat);
+    const last = Math.max(0, ...mine.filter(e => e.terrain !== 'monster').map(e => e.seq));
+    return mine.filter(e => e.terrain === 'monster' && e.seq > last);
+}
+
 export default class Game {
     // players: [{ name, isCPU, cpuLevel }]、options: { seed }
     constructor(players, options = {}) {

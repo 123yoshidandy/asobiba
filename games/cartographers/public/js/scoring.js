@@ -132,7 +132,8 @@ const SCORERS = {
 export const scoreEdict = (edictId, board) => SCORERS[edictId](board);
 
 // 異形のマスに接する空きマスの数（1マスは何体に接していても1点）
-export const monsterPenalty = (board) => board.reduce((sum, t, cell) => sum + (t === null && adjacentTo(board, cell, 'monster') ? 1 : 0), 0);
+export const penaltyCells = (board) => board.flatMap((t, cell) => (t === null && adjacentTo(board, cell, 'monster') ? [cell] : []));
+export const monsterPenalty = (board) => penaltyCells(board).length;
 
 // 上下左右がすべて埋まった山の数（コインになる）
 export const surroundedMountains = (board) => MOUNTAIN_CELLS.filter(cell => enclosed(board, cell)).length;
