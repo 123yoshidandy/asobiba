@@ -334,17 +334,17 @@ function contradicts(ix, st, cell, value) {
     return propagate(ix, trial);
 }
 
-// 先読みで決まるマス（黒を優先）。{ cell, value, kind } か null。st は伝播済み
+// 先読みで決まるマス（黒を優先）。{ cell, value, kind, cells（行きづまる所） } か null。st は伝播済み
 export function lookaheadDeduction(puzzle, st) {
     const ix = indexOf(puzzle);
     let white = null;
     for (let i = 0; i < ix.n; i++) {
         if (st[i] !== UNK) continue;
         const asWhite = contradicts(ix, st, i, WHT);
-        if (asWhite) return { cell: i, value: BLK, kind: asWhite.kind };
+        if (asWhite) return { cell: i, value: BLK, kind: asWhite.kind, cells: asWhite.cells };
         if (!white) {
             const asBlack = contradicts(ix, st, i, BLK);
-            if (asBlack) white = { cell: i, value: WHT, kind: asBlack.kind };
+            if (asBlack) white = { cell: i, value: WHT, kind: asBlack.kind, cells: asBlack.cells };
         }
     }
     return white;

@@ -20,6 +20,7 @@ const CSS = `
 .hit .cell.selected { stroke: var(--accent); stroke-width: 3.4; }
 .hit .cell.recommended { stroke: var(--hint); stroke-width: 3.6; fill: var(--hint-fill); }
 .hit .cell.black.recommended { fill: var(--ink); }
+.hit .cell.why { stroke: var(--hint); stroke-width: 3; stroke-dasharray: 3 3; }
 .hit .cell.error { stroke: var(--error); stroke-width: 3; stroke-dasharray: 5 3; }
 .hit text { text-anchor: middle; dominant-baseline: central; font-variant-numeric: tabular-nums; pointer-events: none; transform-box: fill-box; transform-origin: center; }
 .hit .digit { fill: var(--ink); font-weight: 700; }
@@ -82,7 +83,8 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     const paint = () => {
         const marks = state.marks;
         const errors = new Set(decoration.errors ?? []);
-        const lit = new Set(decoration.highlight ?? []);
+        const lit = new Set((decoration.highlight ?? []).filter(x => typeof x === 'number'));
+        const why = new Set((decoration.highlight ?? []).flatMap(x => (typeof x === 'number' ? [] : [x.why])));
         const dupCells = new Set();
         for (const [a, b] of violations(puzzle, blackOf(state)).dup) { dupCells.add(a); dupCells.add(b); }
         for (let i = 0; i < n; i++) {
@@ -90,6 +92,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
             rects[i].classList.toggle('black', black);
             rects[i].classList.toggle('selected', i === selected && !lit.has(i));
             rects[i].classList.toggle('recommended', lit.has(i));
+            rects[i].classList.toggle('why', why.has(i));
             rects[i].classList.toggle('error', errors.has(i));
             rings[i].style.display = marks[i] === 2 ? '' : 'none';
             texts[i].classList.toggle('on-black', black);
