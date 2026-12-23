@@ -26,6 +26,7 @@ const GAME = 'calico';
 const SETTINGS_KEY = 'calico.settings';
 const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
 const RESULT_DELAY_MS = 1200;
+const PRESS_GUARD_MS = 450; // 下書きを出した直後の二度押しで、そのまま置かないように待つ
 const S = 10; // マスの中心から角まで（盤の座標）
 
 const $ = (selector) => document.querySelector(selector);
@@ -398,6 +399,8 @@ export default class UI {
                 const cls = [edge ? 'edge' : '', lastPlace?.cell === cell ? 'last' : '', this.fresh.has(`${seat}:${cell}`) ? 'drop' : ''].join(' ');
                 parts.push(patchSvg(patch, x, y, S, { cls, attrs: `data-cell="${cell}"` }));
             } else if (placing && cell === this.draft) {
+                // 下書きは押しを通すので、下に同じマスを敷いて、もう一度押せるようにする
+                parts.push(`<polygon points="${hexPoints(x, y, S * 0.9)}" class="cell on" data-cell="${cell}"/>`);
                 parts.push(patchSvg(TILES[p.hand[this.sel]], x, y, S, { cls: 'draft' }));
             } else {
                 parts.push(`<polygon points="${hexPoints(x, y, S * 0.9)}" class="cell${placing ? ' on' : ''}" data-cell="${cell}"/>`);
@@ -450,11 +453,14 @@ export default class UI {
         const cell = Number(target.dataset.cell);
         if (!OPEN_CELLS.includes(cell) || this.view.players[this.view.you].quilt[cell] != null) return;
         if (this.draft === cell) {
+            // キーボードからの操作（detail が 0）は、二度押しにならないので待たせない
+            if (event.detail > 0 && performance.now() < this.guardUntil) return;
             this.confirmPlace();
             return;
         }
         music.play('select');
         this.draft = cell;
+        this.guardUntil = performance.now() + PRESS_GUARD_MS;
         this.render();
     }
 
