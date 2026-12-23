@@ -20,6 +20,16 @@ const PLAYER_COMMANDS = [
     'bankTrade', 'offerTrade', 'respondTrade', 'cancelTrade', 'endTurn'
 ];
 
+// CPU が持ちかけた交渉に答えていない、切断中の人の席（いなければ null）。待つと CPU の番が止まるので、断った扱いにする
+// 人が持ちかけた交渉は、持ちかけた人が取り下げて進められるので、そのまま待つ
+function goneResponder(game, players) {
+    const byCpu = (player) => player.isCPU || player.proxy;
+    const trade = game.trade;
+    if (!trade || !players || !byCpu(game.players[trade.from])) return null;
+    const seat = game.players.findIndex((player, id) => id !== trade.from && !byCpu(player) && !trade.responses[id] && !players[id]?.connectionId);
+    return seat < 0 ? null : seat;
+}
+
 // 置いてよくなった CPU（人間が置き終わった後）に、次に置く時刻をまだ決めていなければ決める
 function armSetupCpu(game, now) {
     const seats = setupCpuSeats(game).filter(seat => game.cpuDueAt?.[seat] === undefined);
@@ -85,14 +95,20 @@ export default level.remember({
 
     cpu: {
         // リアルタイムモードの初期配置では、期限で1つずつ置く（下の deadline）
-        needsStep: (game) => !game.isRealtimeSetup() && isCpuTurn(game),
-        step: (game) => runCpuStep(game, undefined, game.cpuLevel),
+        needsStep: (game, room) => !game.isRealtimeSetup() && (goneResponder(game, room?.players) !== null || isCpuTurn(game)),
+        // 切れた人の断りは、ふつうの操作として記録する（記録からやり直しても同じになる）
+        step: (game, { room } = {}) => {
+            const gone = goneResponder(game, room?.players);
+            if (gone !== null) return game.applyCommand(gone, { type: 'respondTrade', id: game.trade.id, accept: false });
+            return runCpuStep(game, undefined, game.cpuLevel);
+        },
         progress: (game) => game.commands.length
     },
 
     // 対戦中に部屋を出た人の手番（手札を捨てる・交渉に答えるも含む）は、CPU が代わりに打つ
-    // 切断は戻ってくるかもしれないので待つ
+    // 切断は戻ってくるかもしれないので待つ。ただし、CPU が持ちかけた交渉への返事は待たない（このあと cpu.step が断りを記録する）
     onPlayerGone(ctx, { seat, reason }) {
+        if (reason === 'disconnected' && ctx.game.phase !== 'end' && goneResponder(ctx.game, ctx.players) !== null) return;
         if (reason !== 'left' || ctx.game.phase === 'end' || ctx.game.players[seat].proxy) return ctx.ignore();
         const { game } = ctx;
         game.applyCommand(seat, { type: 'proxy' });

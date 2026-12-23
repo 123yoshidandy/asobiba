@@ -405,3 +405,36 @@ describe('交渉を出したまま抜けた人', () => {
         expect(g.currentPlayerIndex).not.toBe(from);
     });
 });
+
+describe('CPU が持ちかけた交渉と、切断した人', () => {
+    // 席 from を CPU にして、others[0] だけが切断している部屋
+    function cpuOffer() {
+        const { g, from, others } = offeredTrade();
+        g.players[from].isCPU = true;
+        const players = g.players.map((_, seat) => ({ connectionId: seat === others[0] ? null : `c${seat}` }));
+        return { g, from, others, players };
+    }
+
+    it('切断した人は断った扱いにし、操作として記録する。つながっている人の返事は待つ', () => {
+        const { g, others, players } = cpuOffer();
+        const id = g.trade.id;
+        expect(game.cpu.needsStep(g, { players })).toBe(true);
+        game.cpu.step(g, { room: { players } });
+        expect(g.trade.responses).toEqual({ [others[0]]: 'reject' });
+        expect(g.commands.at(-1)).toEqual({ playerId: others[0], type: 'respondTrade', id, accept: false });
+        expect(game.cpu.needsStep(g, { players })).toBe(false);
+    });
+
+    it('切断の知らせでは、答えていない人がいるときだけ CPU を動かす。人が持ちかけた交渉は変えない', () => {
+        const { g, others, players } = cpuOffer();
+        let ignored = 0;
+        const ctx = { game: g, players, ignore: () => { ignored++; }, now: () => 0 };
+        game.onPlayerGone(ctx, { seat: others[0], reason: 'disconnected' });
+        expect(ignored).toBe(0);
+        g.players[g.trade.from].isCPU = false;
+        game.onPlayerGone(ctx, { seat: others[0], reason: 'disconnected' });
+        expect(ignored).toBe(1);
+        expect(game.cpu.needsStep(g, { players })).toBe(false);
+        expect(g.trade.responses).toEqual({});
+    });
+});
