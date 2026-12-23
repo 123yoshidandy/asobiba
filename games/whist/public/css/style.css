@@ -203,6 +203,7 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .tricks { margin-left: auto; color: var(--muted); font-weight: 500; }
 .tricks b { color: var(--text); font-size: 14px; }
 .seat.ally .s-name { color: #9be3c4; }
+.ally-tag { flex: none; padding: 0 4px; border-radius: 5px; border: 1px solid #9be3c4; color: #9be3c4; font-size: 10px; font-weight: 800; line-height: 14px; }
 
 /* 得点と切り札の帯 */
 .status { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 28px; padding: 0 4px; font-size: 13px; font-weight: 800; }
@@ -297,6 +298,9 @@ dialog h2:focus-visible { outline: none; }
 .summary .kind.good { color: #9be3c4; }
 .summary .kind.bad { color: #ffb3a0; }
 
+.log-list { margin: 0; padding: 0 4px 0 0; list-style: none; display: flex; flex-direction: column; gap: 3px; min-height: 120px; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-x pan-y; font-size: 13.5px; line-height: 1.5; }
+.log-list li { padding: 3px 8px; border-radius: 6px; background: rgba(0, 0, 0, .16); }
+.log-list li.head { margin-top: 4px; background: none; color: var(--accent); font-weight: 800; }
 .result-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 5px; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-x pan-y; }
 .result-list li { display: flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 10px; background: var(--panel); }
 .result-list li.mine .r-name { color: var(--accent); }
