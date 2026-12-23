@@ -27,7 +27,7 @@ const SETTINGS_KEY = 'cribbage.settings';
 const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3', 'CPU4'];
 const OPPONENTS = { cpu: 'CPU', two: '2人（交代）' };
 // 再生の間（ミリ秒）
-const STEP_MS = { deal: 700, crib: 480, cut: 800, play: 600, go: 800, point: 850, reset: 350, show: 500, score: 1000 };
+const STEP_MS = { deal: 700, crib: 480, cut: 800, play: 600, go: 800, point: 850, reset: 350, show: 500, final: 2800, score: 1000 };
 const BANNER_MS = 1100;
 
 const $ = (selector) => document.querySelector(selector);
@@ -475,7 +475,8 @@ export default class UI {
             this.highlight = null;
             this.render();
             this.banner(event.total > 0 ? `${this.nameOf(event.owner)}：${event.total}点` : `${this.nameOf(event.owner)}：0点`);
-            return STEP_MS.show;
+            // 上がりを決めた数え上げは、結果の窓が出る前に読めるようにする
+            return this.queue[0]?.type === 'end' ? STEP_MS.final : STEP_MS.show;
         case 'end':
             this.display = this.withState(event, { hand: [] });
             this.render();
