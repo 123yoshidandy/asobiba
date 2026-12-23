@@ -55,6 +55,18 @@ describe('hintProgress', () => {
         expect(S.hintProgress(before, target, { cells: [0, 0, 2] })).toBe('open');
         expect(S.hintProgress(before, target, { cells: [1, 1, 2] })).toBe('done');
     });
+    it('置いた物の一覧は、別の所に手を入れても残る', () => {
+        const sets = S.setKeys({ rects: [] });
+        expect(sets).toEqual(['rects']);
+        expect(S.setKeys({ moves: [], cells: [0] })).toEqual([]);
+        const rects = (...list) => ({ rects: list });
+        const [hinted, other, clash] = [[0, 0, 0, 1], [2, 2, 2, 3], [0, 1, 1, 1]];
+        expect(S.hintProgress(rects(), rects(hinted), rects(other), sets)).toBe('open');
+        expect(S.hintProgress(rects(), rects(hinted), rects(hinted, other), sets)).toBe('done');
+        expect(S.hintProgress(rects(), rects(hinted), rects(clash), sets)).toBe('broken');
+        expect(S.hintProgress({ edges: [1, 5] }, { edges: [5] }, { edges: [1, 7] }, ['edges'])).toBe('open');
+        expect(S.hintProgress({ edges: [1, 5] }, { edges: [5] }, { edges: [5, 7] }, ['edges'])).toBe('done');
+    });
     it('食い違う手と、盤面を変えない手は broken', () => {
         expect(S.hintProgress(before, target, { cells: [2, 0, 0] })).toBe('broken');
         expect(S.hintProgress(before, before, before)).toBe('broken');
