@@ -433,7 +433,7 @@ function overflowing() {
 function renderTopbar(view) {
     $('#hint').hidden = Boolean(app.controller?.isOnline || view.result); // ヒントはローカル対戦だけ。終わったら、結果のボタンに場所をゆずる
     const attempts = (app.progress.attempts[view.mission] ?? 0) + (view.result ? 0 : 1);
-    $('#mission-label').innerHTML = `<b>${view.mission}</b>${escapeHtml(missionSummary(view.mission) || 'ミッション')}<span class="attempt">・${attempts}回目</span>`;
+    $('#mission-label').innerHTML = `<b>${view.mission}</b>${escapeHtml(missionSummary(view.mission) || 'ミッション')}<span class="attempt"><span class="sep">・</span>${attempts}回目</span>`;
     $('#trick-label').innerHTML = view.phase === 'prep' ? '準備' : `<span class="word">トリック </span>${Math.min(view.trickNumber, view.totalTricks)}/${view.totalTricks}`;
     $('#result-button').hidden = !view.result;
 }

@@ -621,3 +621,6 @@ dialog.help[open] { gap: 10px; }
     .p-stats { gap: 3px; font-size: 12px; }
     .p-stats span { gap: 1px; }
 }
+
+/* 狭い縦画面で、占いの名前を切らさない */
+@media (max-width: 440px) { .fortune-btn { gap: 4px; padding: 0 6px; font-size: 13px; } }

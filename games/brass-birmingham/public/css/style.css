@@ -552,3 +552,14 @@ dialog h2 { margin: 0; font-size: 18px; color: var(--brass); outline: none; disp
 #result .buttons .btn { flex: 1 1 0; min-width: 0; padding-left: 4px; padding-right: 4px; white-space: nowrap; }
 .end-actions { display: flex; flex: none; grid-column: 1 / -1; justify-content: center; align-items: center; gap: 10px; margin: 0 auto; }
 .end-actions .btn { flex: none; width: auto; margin: 0; white-space: nowrap; }
+
+/* 要望・不具合のリンクも、隣のボタンと同じ色にする（指定がないと、リンクの既定の青になる） */
+.feedback-link { color: inherit; }
+
+/* 狭い縦画面では、時代と山札の言葉を短くして切らさない */
+.era-info .wide { font-style: normal; }
+@media (max-width: 440px) {
+    .era-info .wide { display: none; }
+    .era-info span { font-size: 10.5px; }
+    .act-btn { font-size: 13px; }
+}
