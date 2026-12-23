@@ -124,7 +124,7 @@ main { height: 100%; }
 .banner {
     position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 31; pointer-events: none;
     padding: 10px 18px; border-radius: 14px; background: rgba(10, 24, 18, .9); border: 2px solid var(--accent);
-    font-weight: 800; font-size: 17px; white-space: nowrap; box-shadow: 0 8px 24px rgba(0, 0, 0, .45);
+    font-weight: 800; font-size: 17px; white-space: pre; text-align: center; box-shadow: 0 8px 24px rgba(0, 0, 0, .45);
 }
 .banner.show { animation: banner calc(.25s * var(--motion-scale, 1)) ease-out; }
 @keyframes banner { from { transform: translate(-50%, -50%) scale(.8); opacity: 0; } }
@@ -225,6 +225,7 @@ main { height: 100%; }
 .result-table tr.me td { background: rgba(242, 193, 78, .12); }
 .result-table tr.out td { color: var(--muted); }
 .result-table .total { font-weight: 800; font-size: 17px; }
+.result-reaction { margin: 8px 0 0; font-size: 13px; text-align: center; font-variant-numeric: tabular-nums; }
 
 /* 背の低い画面：タイトルの絵とロゴを縮めて、設定をスクロールなしで収める。ベルも少し小さく */
 @media (max-height: 660px) {

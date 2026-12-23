@@ -60,6 +60,8 @@ const app = {
     bannerTimer: null
 };
 
+const seconds = ms => `${(ms / 1000).toFixed(2)}秒`;
+
 const escapeHtml = text => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
 
 // ===== 画面の切り替え =====
@@ -345,7 +347,7 @@ function animate(events, before, view) {
         const name = view.players[event.seat]?.name ?? '';
         const me = event.seat === view.viewer;
         if (event.ok) {
-            showBanner(`${me ? humanName() : name}：ベル！ ${event.fruits.map(fruit => FRUIT_NAMES[fruit]).join('・')}が5つ　+${event.gained}枚`);
+            showBanner(`${me ? humanName() : name}：ベル！ ${event.fruits.map(fruit => FRUIT_NAMES[fruit]).join('・')}が5つ　+${event.gained}枚\n${seconds(event.reaction)}`);
             if (!reducedMotion() && target) [...before.values()].forEach((from, i) => fly(from, target, i));
         } else {
             showFoul(event.seat);
@@ -499,6 +501,10 @@ function showResult() {
     $('#result-title').textContent = title;
     const why = { deck: '山札がなくなりました。もらった枚数 + ボーナス点の合計が多い人の勝ち' }[reason] ?? '';
     $('#result-sub').textContent = why;
+    // 自分が当てた速さ（そろってから鳴らすまで）。当てていなければ出さない
+    const me = view.viewer === null ? null : view.players[view.viewer];
+    $('#result-reaction').hidden = !me?.bells;
+    if (me?.bells) $('#result-reaction').textContent = `あなたの反応：平均 ${seconds(me.reactionAverage)}・最速 ${seconds(me.reactionBest)}`;
     $('#result-body').innerHTML = standings.map(entry => {
         const player = view.players[entry.seat];
         const classes = entry.seat === view.viewer ? 'me' : '';

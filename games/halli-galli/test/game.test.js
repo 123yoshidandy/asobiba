@@ -224,6 +224,21 @@ describe('ゲームの進み方', () => {
     });
 });
 
+describe('反応の時間', () => {
+    it('5つがそろった時刻から数える。別の配置にカードが置かれても、5つのままなら数え直さない', () => {
+        const game = versus(1);
+        const five = [card(0, 2), card(0, 3), card(1, 1)];
+        for (const id of five) game.stock.splice(game.stock.indexOf(id), 1);
+        game.stock.push(five[2], five[1], five[0]);
+        game.applyCommand(0, { type: 'flip', t: 1000 });
+        game.applyCommand(0, { type: 'flip', t: 2000 });
+        game.applyCommand(0, { type: 'flip', t: 3000 });
+        expect(game.applyCommand(0, { type: 'ring', version: game.tableVersion, t: 3500 })).toBe(true);
+        expect(game.events.at(-1).reaction).toBe(1500);
+        expect(game.players[0]).toMatchObject({ reactionSum: 1500, reactionBest: 1500 });
+    });
+});
+
 describe('5つが崩れた直後のベル', () => {
     // いちご5つの場に、次のカードでいちごが重なって崩れる局面
     const broken = (options) => {
