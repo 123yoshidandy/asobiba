@@ -23,6 +23,7 @@ const GAME = 'snake';
 const DT = 1 / FPS;
 const MAX_STEPS_PER_FRAME = 6;
 const MAX_LOG = 60;
+const RESUME_SECONDS = 2;      // 一時停止から戻るとき、動き出すまでの数え（始まりと同じ 2 秒）
 const RESULT_DELAY_MS = 800;   // 終わってから、結果を出すまで（ぶつかった盤を見せる）
 
 const $ = (id) => document.getElementById(id);
@@ -41,6 +42,7 @@ export default class UI {
         this.stats = normalizeStats(load('stats'));
         this.game = null;
         this.paused = false;
+        this.resumeLeft = 0;            // 再開の数えの残り（秒）。この間はゲームを進めない
         this.resultShown = false;
         this.outcome = null;            // 終わったゲームの結果（record が入れる）
         this.endedAt = 0;
@@ -168,6 +170,7 @@ export default class UI {
         this.game.emit = (event) => this.onEvent(event);
         this.started = Date.now();
         this.paused = false;
+        this.resumeLeft = 0;
         this.resultShown = false;
         this.outcome = null;
         this.endedAt = 0;
@@ -258,7 +261,9 @@ export default class UI {
         const dt = Math.min(0.1, Math.max(0, (now - this.last) / 1000));
         this.last = now;
         const running = game.phase === 'countdown' || game.phase === 'play';
-        if (!this.paused && running) {
+        if (!this.paused && this.resumeLeft > 0) {
+            this.countResume(dt);
+        } else if (!this.paused && running) {
             this.acc += dt;
             let steps = 0;
             while (this.acc >= DT && steps < MAX_STEPS_PER_FRAME && (game.phase === 'countdown' || game.phase === 'play')) {
@@ -311,9 +316,9 @@ export default class UI {
         ctx.setTransform(k, 0, 0, k, 0, 0);
         const calm = this.reduceMotion.matches;
         drawBoard(ctx, sceneOf(game, { calm, fx: calm ? [] : this.fx, flash: calm ? 0 : this.flash }));
-        // 始まる前の数え
-        if (game.phase === 'countdown') {
-            const count = Math.ceil(game.countdown / FPS);
+        // 始まる前と、再開の前の数え
+        if (this.resumeLeft > 0 || game.phase === 'countdown') {
+            const count = this.resumeLeft > 0 ? Math.ceil(this.resumeLeft) : Math.ceil(game.countdown / FPS);
             ctx.save();
             ctx.fillStyle = 'rgba(6, 16, 13, .55)';
             ctx.fillRect(0, GEO.H * 0.36, GEO.W, GEO.H * 0.2);
@@ -487,6 +492,19 @@ export default class UI {
         this.paused = false;
         this.last = performance.now();
         this.acc = 0;
+        // 盤に目と指を戻す間を作る。ゲームのフレームは進めないので、記録には影響しない
+        const { phase, countdown } = this.game;
+        if (phase === 'play' || (phase === 'countdown' && countdown < RESUME_SECONDS * FPS)) {
+            this.resumeLeft = RESUME_SECONDS;
+            music.play('select');
+        }
+    }
+
+    countResume(dt) {
+        const before = Math.ceil(this.resumeLeft);
+        this.resumeLeft = Math.max(0, this.resumeLeft - dt);
+        const after = Math.ceil(this.resumeLeft);
+        if (after > 0 && after !== before) music.play('select');
     }
 
     openMenu(note = '') {
