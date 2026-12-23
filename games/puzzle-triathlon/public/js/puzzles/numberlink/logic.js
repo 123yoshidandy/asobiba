@@ -46,6 +46,17 @@ export function endGrid(puzzle) {
     return grid;
 }
 
+// 数字 pair の線を path にする。重なるほかの線は、重なる手前で切る（数字1つだけになったら消す）
+export function layPath(paths, pair, path) {
+    const taken = new Set(path);
+    return paths.map((other, p) => {
+        if (p === pair) return path;
+        const cut = other.findIndex(cell => taken.has(cell));
+        if (cut < 0) return other;
+        return cut >= 2 ? other.slice(0, cut) : [];
+    });
+}
+
 // ---------- 解く（解の数を limit まで数える） ----------
 
 export function countSolutions(puzzle, limit = 2, { maxNodes = 2_000_000, keep = false } = {}) {
