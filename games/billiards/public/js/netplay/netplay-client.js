@@ -1,4 +1,4 @@
-// netplay-kit 1.28.0（903110cf）からコピーしたファイル。ここでは直さず、netplay-kit で直してから同期する
+// netplay-kit 1.31.0（8a17d55c9）からコピーしたファイル。ここでは直さず、netplay-kit で直してから同期する
 /**
  * オンライン対戦のサーバーとの通信（画面側、ゲームに共通の部分）
  * 接続・再接続・参加情報の保存・ping・時計のずれの補正・送信・招待URL・イベント通知を行う。画面の描画はしない
@@ -18,7 +18,10 @@
 
 (function () {
     const DEFAULT_PING_INTERVAL_MS = 5 * 60 * 1000; // API Gateway は10分間何も送らないと切るので、その前に送る
+    const DEFAULT_PONG_TIMEOUT_MS = 10000;           // ping を送ってこの間何も受け取らなければ、切れたとみなす（Lambda の初回起動の遅れより長く）
     const DEFAULT_RECONNECT_DELAY_MS = 2000;
+    const DEFAULT_REJOIN_TIMEOUT_MS = 10000;         // つなぎ直しの join の返事を待つ時間（過ぎたら送り直す）
+    const RETRYABLE_CODES = ['busy', 'internal'];    // 時間を置けば通る断り
     const MAX_RECONNECT_DELAY_MS = 30000;
     const LEAVE_TIMEOUT_MS = 1500;                   // 退出の返事を待つ時間（届かなくても片付ける）
     const JOIN_TIMEOUT_MS = 10000;                   // enterRoom が参加の返事を待つ時間
@@ -50,13 +53,22 @@
         // game: この画面のゲームの名前（省略すると、接続先の ?game= から取る。lobby の game と違う部屋になったら 'gameChanged' を出す）
         // cpuStepDelayMs: cpu: true の state を、この間隔で順に届ける（0 ならすぐ届ける）
         //   手ごとに変えるなら (next, previous) => ms を渡す（next はこれから見せる state、previous は直前に見せた state か null）
+        // pongTimeoutMs: ping を送ってこの間何も届かなければ、接続を捨ててつなぎ直す（0 なら確かめない）
         // syncIdleMs: 部屋にいて lobby・state がこの間届かなければ、取りこぼしがないかサーバーに確かめる（0 なら確かめない）
         constructor({ serverUrl, storageKey, game = '', pingIntervalMs = DEFAULT_PING_INTERVAL_MS, syncIdleMs = DEFAULT_SYNC_IDLE_MS,
-            reconnectDelayMs = DEFAULT_RECONNECT_DELAY_MS, cpuStepDelayMs = 0, roomParam = 'room', keepParams = ['server'] } = {}) {
+            reconnectDelayMs = DEFAULT_RECONNECT_DELAY_MS, cpuStepDelayMs = 0, roomParam = 'room', keepParams = ['server'],
+            pongTimeoutMs = DEFAULT_PONG_TIMEOUT_MS, rejoinTimeoutMs = DEFAULT_REJOIN_TIMEOUT_MS } = {}) {
             this.serverUrl = serverUrl;
             this.storageKey = storageKey;
             this.game = game || NetplayClient.gameOfUrl(serverUrl) || '';
             this.pingIntervalMs = pingIntervalMs;
+            this.pongTimeoutMs = pongTimeoutMs;
+            this.pongTimer = null;             // ping の返事（か、ほかの何か）を待っている間のタイマー
+            this.rejoinTimeoutMs = rejoinTimeoutMs;
+            this.rejoinTimer = null;
+            this.rejoining = false;            // つなぎ直しの join の返事を待っている（送り直しの間も）
+            this.rejoinFailures = 0;           // 送り直した回数（間隔を伸ばすのに使う）
+            this.awaitingRejoin = false;       // 切れてから、まだ部屋に戻れていない
             this.syncIdleMs = syncIdleMs;
             this.reconnectDelayMs = reconnectDelayMs;
             this.cpuStepDelayMs = cpuStepDelayMs;
@@ -66,7 +78,9 @@
             purgeSharedSessions();
             this.listeners = new Map();
             this.socket = null;
-            this.session = this.loadSession(); // { roomCode, token, seat, name, spectator }
+            this.session = this.loadSession(); // { roomCode, token, seat, name, spectator, leaving? }
+            // 自動で前の部屋につなぎ直すか（退出の途中の参加情報・戻れなかったあとの入口では、ひとりでに戻らない）
+            this.autoRejoin = !this.session?.leaving;
             this.lobby = null;                 // 最後に届いた部屋の状態（部屋に入っていなければ null）
             this.seat = this.session?.seat ?? null;
             this.matchId = null;
@@ -85,11 +99,17 @@
             this.joiningRoomCode = null;       // 最後に参加を頼んだ部屋番号
             this.lastVersion = -Infinity;      // 最後に受け取った lobby・state の部屋の版
 
-            // スマホのスリープから戻ったら、待たずにつなぎ直す
+            // スマホのスリープから戻ったら、待たずにつなぎ直す。つながったままに見える接続は、ping を送って確かめる
             this.disposed = false;
             this.reconnectFailures = 0;        // つなぎ直しが続けて失敗した回数（間隔を伸ばすのに使う）
             this.onVisibilityChange = () => {
-                if (document.visibilityState === 'visible' && this.session && !this.isOpen()) this.reconnect();
+                if (document.visibilityState !== 'visible') return;
+                if (this.isOpen()) {
+                    this.clearPongTimer(); // 裏にいた間の待ち時間は数えない
+                    this.ping();
+                } else if (this.session) {
+                    this.reconnect();
+                }
             };
             if (typeof document !== 'undefined') document.addEventListener('visibilitychange', this.onVisibilityChange);
         }
@@ -139,6 +159,7 @@
         // ===== イベント =====
 
         // type: 'joined' / 'lobby' / 'state' / 'error' / 'left' / 'stamp' / 'pong' / 'connection'（true/false）
+        //       / 'seatTaken'（席が CPU に替わった）/ 'roomLost'（切れている間に部屋がなくなった・席を外された）
         //       / 'gameChanged'（部屋のゲームが変わった）/ 'message'（すべてのメッセージ）/ ゲーム独自のメッセージの type
         on(type, listener) {
             if (!this.listeners.has(type)) this.listeners.set(type, new Set());
@@ -168,6 +189,8 @@
                 });
                 socket.addEventListener('error', () => reject(new Error('サーバーに接続できませんでした')));
                 socket.addEventListener('message', (event) => {
+                    if (this.socket !== socket) return; // 捨てた接続に遅れて届いたものは、使わない
+                    this.clearPongTimer();
                     let message;
                     try {
                         message = JSON.parse(event.data);
@@ -179,6 +202,7 @@
                 socket.addEventListener('close', () => {
                     if (this.socket !== socket) return;
                     this.stopPing();
+                    this.awaitingRejoin = Boolean(this.session);
                     this.emit('connection', false);
                     // 部屋に入っていれば、少し待ってつなぎ直す（スマホのスリープや、API Gateway の2時間の上限で切れたとき）
                     if (!this.isLeaving && this.session) this.scheduleReconnect();
@@ -191,6 +215,23 @@
             return attempt;
         }
 
+        // 返事のない接続を捨てて、つなぎ直す（close の知らせを待たない。あとから届く close・message は無視する）
+        dropSocket() {
+            const socket = this.socket;
+            if (!socket || !this.isOpen()) return;
+            this.socket = null;
+            this.stopPing();
+            socket.close();
+            this.awaitingRejoin = Boolean(this.session);
+            this.emit('connection', false);
+            if (!this.isLeaving && this.session) this.reconnect();
+        }
+
+        clearPongTimer() {
+            clearTimeout(this.pongTimer);
+            this.pongTimer = null;
+        }
+
         // つなぎ直しの間隔は、続けて失敗するたびに倍にする（最大 MAX_RECONNECT_DELAY_MS。reconnectDelayMs がそれより長ければそちら）
         scheduleReconnect() {
             clearTimeout(this.reconnectTimer);
@@ -199,16 +240,49 @@
             this.reconnectTimer = setTimeout(() => this.reconnect(), delay);
         }
 
-        async reconnect() {
+        clearReconnectTimer() {
             clearTimeout(this.reconnectTimer);
-            if (this.disposed || this.isLeaving || !this.session || this.isOpen() || this.isConnecting()) return;
+            this.reconnectTimer = null;
+        }
+
+        async reconnect() {
+            this.clearReconnectTimer();
+            if (this.disposed || this.isLeaving || !this.autoRejoin || !this.session || this.isOpen() || this.isConnecting()) return;
             try {
                 await this.connect();
-                this.request({ action: 'join', roomCode: this.session.roomCode, token: this.session.token });
+                this.sendRejoin();
             } catch {
                 this.reconnectFailures++;
                 this.scheduleReconnect();
             }
+        }
+
+        // つなぎ直したあとの join。返事がないか、混み合っていれば、間を伸ばしながら送り直す
+        // （送れないのは切れているときで、そのときは close のほうでつなぎ直す）
+        sendRejoin() {
+            clearTimeout(this.rejoinTimer);
+            if (this.disposed || this.isLeaving || !this.session || !this.isOpen()) return;
+            this.rejoining = true;
+            this.request({ action: 'join', roomCode: this.session.roomCode, token: this.session.token });
+            this.rejoinTimer = setTimeout(() => this.retryRejoin(), this.rejoinTimeoutMs);
+        }
+
+        retryRejoin() {
+            clearTimeout(this.rejoinTimer);
+            const delay = Math.min(this.reconnectDelayMs * 2 ** this.rejoinFailures, Math.max(this.reconnectDelayMs, MAX_RECONNECT_DELAY_MS));
+            this.rejoinFailures++;
+            this.rejoinTimer = setTimeout(() => this.sendRejoin(), delay);
+        }
+
+        stopRejoin() {
+            clearTimeout(this.rejoinTimer);
+            this.rejoinTimer = null;
+            this.rejoining = false;
+        }
+
+        // 部屋の操作を送ってよいか（つながっていて、切れたあとなら部屋に戻れている）
+        isReady() {
+            return this.isOpen() && !this.awaitingRejoin;
         }
 
         // この NetplayClient を捨てる（つなぎ直しをやめ、タイマーと visibilitychange を外し、つないでいれば閉じる）
@@ -216,7 +290,7 @@
         dispose() {
             this.disposed = true;
             if (typeof document !== 'undefined') document.removeEventListener?.('visibilitychange', this.onVisibilityChange);
-            clearTimeout(this.reconnectTimer);
+            this.clearReconnectTimer();
             if (this.isLeaving || this.leavingOffline) return;
             this.close();
         }
@@ -240,7 +314,8 @@
 
         request(message) {
             if (!this.isOpen()) {
-                if (this.session) this.reconnect();
+                // つなぎ直しを予約してあれば、それに任せる（送るたびに接続して、間隔を伸ばす仕組みが効かなくならないように）
+                if (this.session && !this.reconnectTimer) this.reconnect();
                 return false;
             }
             if (message.action === 'join') this.joiningRoomCode = message.roomCode;
@@ -260,13 +335,20 @@
             this.pingTimer = null;
             clearTimeout(this.syncTimer);
             this.syncTimer = null;
+            this.clearPongTimer();
+            this.stopRejoin();
         }
 
         // 部屋にいれば、最後に受け取った版を添える（サーバーの部屋のほうが新しければ、今の lobby と state が送り直される）
         ping() {
             const message = { action: 'ping', clientTime: Date.now() };
             if (this.isInRoom() && Number.isFinite(this.lastVersion)) message.version = this.lastVersion;
-            this.request(message);
+            if (this.request(message) && this.pongTimeoutMs && !this.pongTimer) {
+                this.pongTimer = setTimeout(() => {
+                    this.pongTimer = null;
+                    this.dropSocket();
+                }, this.pongTimeoutMs);
+            }
         }
 
         // lobby・state が届くたびに掛け直す。届かないまま syncIdleMs たったら、版を添えた ping を送る
@@ -290,6 +372,11 @@
             await this.ensureConnected();
             this.pendingName = name;
             return this.request({ action: 'create', name, public: true });
+        }
+
+        // createRoom と同じだが、部屋に入れたら（joined）resolve し、断られたら（返事がなければ）reject する（reject の形は enterRoom と同じ）
+        createAndEnter(name, { timeoutMs = JOIN_TIMEOUT_MS } = {}) {
+            return this.awaitJoined(() => this.createRoom(name), timeoutMs);
         }
 
         // 入れる公開の部屋の一覧を取る。[{ roomCode, hostName, players, maxPlayers, settings, createdAt }] で resolve する
@@ -339,7 +426,17 @@
         // joinRoom と同じだが、参加できたら（joined）resolve し、断られたら reject する
         // reject の Error には code がある（サーバーのコード、または 'disconnected'・'timeout'・'not_connected'）
         // fromServer はサーバーに断られたとき true。'error' のイベントも、これまでどおり届く
-        async enterRoom(roomCode, name, { timeoutMs = JOIN_TIMEOUT_MS, spectate = false } = {}) {
+        enterRoom(roomCode, name, { timeoutMs = JOIN_TIMEOUT_MS, spectate = false } = {}) {
+            return this.awaitJoined(() => this.joinRoom(roomCode, name, { spectate }), timeoutMs);
+        }
+
+        // resume と同じだが、戻れたら resolve し、断られたら（返事がなければ）reject する（reject の形は enterRoom と同じ）
+        enterSavedRoom({ timeoutMs = JOIN_TIMEOUT_MS } = {}) {
+            return this.awaitJoined(() => this.resume(), timeoutMs);
+        }
+
+        // send を呼んで、joined が届くのを待つ
+        async awaitJoined(send, timeoutMs) {
             let settle;
             const result = new Promise((resolve, reject) => { settle = { resolve, reject }; });
             result.catch(() => {}); // 呼んだ側が受け取る前に断られても、未処理の reject にしない
@@ -366,7 +463,7 @@
             ];
             const timer = setTimeout(() => done(roomError('サーバーから返事がありません', 'timeout')), timeoutMs);
             try {
-                if (!await this.joinRoom(roomCode, name, { spectate })) done(roomError('サーバーに接続できませんでした', 'not_connected'));
+                if (!await send()) done(roomError('サーバーに接続できませんでした', 'not_connected'));
             } catch (error) {
                 done(Object.assign(error, { code: 'not_connected', fromServer: false }));
             }
@@ -389,6 +486,7 @@
         // 保存した参加情報で、前の席に戻る
         async resume() {
             if (!this.session) return false;
+            this.autoRejoin = true;
             await this.ensureConnected();
             return this.request({ action: 'join', roomCode: this.session.roomCode, token: this.session.token });
         }
@@ -403,8 +501,9 @@
             }
             const sent = this.request({ action: 'leave' });
             this.isLeaving = true;
+            const roomCode = this.session?.roomCode;
             this.clearSession();
-            this.setRoomUrl(null);
+            this.setRoomUrl(null, roomCode);
             if (!sent) {
                 this.close();
                 return;
@@ -415,8 +514,11 @@
         async leaveOffline() {
             const session = this.session;
             this.isLeaving = true; // 自動のつなぎ直し（reconnect）を止める。ここで自分でつなぐ
-            clearTimeout(this.reconnectTimer);
-            this.setRoomUrl(null);
+            this.clearReconnectTimer();
+            this.setRoomUrl(null, session.roomCode);
+            // 届くまで参加情報は残すが、退出の途中の印を付ける（開き直した画面が、この部屋に戻らないように）
+            const stored = this.storedSession();
+            if (this.isSameSeat(stored, session)) this.saveSession({ ...stored, leaving: true });
             for (let attempt = 0; attempt < LEAVE_ATTEMPTS; attempt++) {
                 if (attempt > 0) await new Promise(resolve => setTimeout(resolve, this.reconnectDelayMs));
                 if (await this.tryLeaveOffline(session) !== 'failed') break;
@@ -454,7 +556,7 @@
 
         close() {
             clearTimeout(this.leaveTimer);
-            clearTimeout(this.reconnectTimer);
+            this.clearReconnectTimer();
             this.stopPing();
             this.clearStates();
             const socket = this.socket;
@@ -463,6 +565,7 @@
             this.lobby = null;
             this.seat = null;
             this.matchId = null;
+            this.awaitingRejoin = false;
         }
 
         // ゲームの操作を送る。対戦中の操作には今の matchId を付ける（前の対戦の操作が混ざらないように）
@@ -521,6 +624,10 @@
             if (['lobby', 'state'].includes(message.type)) this.scheduleSync();
             switch (message.type) {
                 case 'joined':
+                    this.stopRejoin();
+                    this.rejoinFailures = 0;
+                    this.autoRejoin = true;
+                    this.awaitingRejoin = false;
                     this.lastVersion = -Infinity;
                     this.seat = message.seat;
                     this.session = { roomCode: message.roomCode, token: message.token, seat: message.seat, name: this.pendingName ?? this.session?.name };
@@ -547,26 +654,46 @@
                     this.close();
                     return;
                 case 'error':
+                    if (this.rejoining) {
+                        // 混み合っているだけなら、知らせずに送り直す
+                        if (RETRYABLE_CODES.includes(message.code)) {
+                            this.retryRejoin();
+                            return;
+                        }
+                        this.stopRejoin();
+                        // 切れている間に部屋がなくなった：戻れないので、参加情報を消して 'roomLost' を知らせる
+                        if (['room_not_found', 'not_member', 'removed'].includes(message.code)) {
+                            this.abandonRoom(message, 'roomLost', { keepShared: message.code === 'room_not_found' });
+                            return;
+                        }
+                    }
                     // 切断している間に席を CPU に替えられた（token の席が退出済み）。戻れないので、参加情報を消し、つなぎ直しをやめて 'seatTaken' を知らせる
                     if (message.code === 'seat_taken' && this.session?.roomCode === this.joiningRoomCode) {
-                        this.isLeaving = true;
-                        this.clearSession();
-                        this.setRoomUrl(null);
-                        this.emit('error', message);
-                        this.emit('message', message);
-                        this.emit('seatTaken', message);
-                        this.close();
+                        this.abandonRoom(message, 'seatTaken');
                         return;
                     }
                     // 保存した部屋に戻れなかったら（部屋が消えた・退出済み）、参加情報を消して再接続しない
                     if (!this.lobby && this.session?.roomCode === this.joiningRoomCode
-                        && ['room_not_found', 'not_member', 'already_started'].includes(message.code)) {
-                        this.clearSession();
+                        && ['room_not_found', 'not_member', 'already_started', 'removed'].includes(message.code)) {
+                        // 部屋が別のゲームに変わったときもこの断りになるので、共有の参加情報は残す（そのゲームのページから戻れる）
+                        this.clearSession({ keepShared: message.code === 'room_not_found' });
                     }
                     break;
             }
             this.emit(message.type, message);
             this.emit('message', message);
+        }
+
+        // 戻れない部屋の後始末（参加情報と URL の部屋番号を消し、つなぎ直しをやめて、理由を知らせて閉じる）
+        abandonRoom(message, event, { keepShared = false } = {}) {
+            this.isLeaving = true;
+            const roomCode = this.session?.roomCode;
+            this.clearSession({ keepShared });
+            this.setRoomUrl(null, roomCode);
+            this.emit('error', message);
+            this.emit('message', message);
+            this.emit(event, message);
+            this.close();
         }
 
         // 部屋の版（version）が、前に受け取った lobby・state より小さければ古い。同じ版（CPU の手など、1回の保存で送ったもの）は捨てない
@@ -689,10 +816,12 @@
         }
 
         // 今の URL に部屋番号を入れる（再読み込みしても部屋に戻れる）。null で外す
-        setRoomUrl(roomCode) {
+        // only: 外すときに、URL の部屋番号がこれと違えば残す（出る部屋とは別の部屋の招待は消さない）
+        setRoomUrl(roomCode, only) {
             if (typeof location === 'undefined' || typeof history === 'undefined') return;
             const url = new URL(location.href);
             if (!roomCode && !url.searchParams.has(this.roomParam)) return;
+            if (!roomCode && only && url.searchParams.get(this.roomParam) !== only) return;
             if (roomCode) {
                 url.searchParams.set(this.roomParam, roomCode);
             } else {
@@ -743,12 +872,29 @@
             }
         }
 
-        clearSession() {
-            const roomCode = this.session?.roomCode;
+        // keepShared: 全ゲーム共有の参加情報は残す（部屋が別のゲームに変わったときは、そのゲームのページから戻るのに使う）
+        // 保存を消すのは、自分のもの（部屋番号と token が同じ）だけ。切断中の退出が終わる前に、同じキーへ
+        // 次の部屋の参加情報が保存されていることがある（閉じて開き直したときは、別の NetplayClient が保存する）
+        clearSession({ keepShared = false } = {}) {
+            const mine = this.session;
             this.session = null;
-            this.saveSession(null);
-            // 共有の参加情報も、同じ部屋のものなら消す（ほかの部屋のものは残す）
-            if (roomCode && this.loadSharedSession(roomCode)?.roomCode === roomCode) this.saveSharedSession(null, roomCode);
+            if (!mine) return;
+            if (this.isSameSeat(this.storedSession(), mine)) this.saveSession(null);
+            // 共有の参加情報も、自分の席のものなら消す（ほかの部屋・ほかの人のものは残す）
+            if (!keepShared && this.isSameSeat(this.loadSharedSession(mine.roomCode), mine)) this.saveSharedSession(null, mine.roomCode);
+        }
+
+        isSameSeat(a, b) {
+            return Boolean(a) && a.roomCode === b.roomCode && a.token === b.token;
+        }
+
+        // このゲームのキーに、いま保存されている参加情報（this.session とは違うことがある）
+        storedSession() {
+            try {
+                return JSON.parse(localStorage.getItem(this.storageKey) || 'null');
+            } catch {
+                return null;
+            }
         }
 
         // 全ゲームで共有する参加情報（部屋番号ごと。{ roomCode, token, seat, name, spectator, game }）。読めなければ null

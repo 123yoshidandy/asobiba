@@ -1,4 +1,4 @@
-// packages/solo-race-kit 0.2.2 からコピーしたファイル。ここでは直さず、packages/solo-race-kit で直してから同期する
+// packages/solo-race-kit 0.2.3 からコピーしたファイル。ここでは直さず、packages/solo-race-kit で直してから同期する
 /**
  * ひとり用のゲームを「同じ配牌で競う」オンライン対戦の定義（netplay-kit）を作る。ゲームの server/src/game-definition.js から呼ぶ
  *   import { GameError } from 'netplay-kit/server/room-service.js';

@@ -1,4 +1,4 @@
-// packages/solo-race-kit 0.2.2 からコピーしたファイル。ここでは直さず、packages/solo-race-kit で直してから同期する
+// packages/solo-race-kit 0.2.3 からコピーしたファイル。ここでは直さず、packages/solo-race-kit で直してから同期する
 /**
  * ひとり用のゲームの「同じ配牌で競う」オンラインのロジック（サーバーのゲームの定義と、画面の表示で使う。DOM に触れない）
  *
