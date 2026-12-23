@@ -22,6 +22,7 @@ import { createSeed } from './random.js';
 const SETTINGS_KEY = 'air-hockey.settings';
 const MODES = [['cpu', '1人（CPU）'], ['two', '2人で1台']];
 const RESULT_DELAY_MS = 1400;
+const RESUME_MS = 2000;            // 止めたあと、パックが動き出すまでの数え
 const PING_MS = 400;
 const MAX_FX = 12;
 
@@ -35,6 +36,24 @@ function loadSettings() {
         level: normalizeLevel(saved.level),
         points: normalizePoints(saved.points ?? DEFAULT_POINTS)
     };
+}
+
+// 再開の前の数えを、台の真ん中に出す
+function drawCount(canvas, count) {
+    const ctx = canvas.getContext('2d');
+    const size = Math.min(canvas.width, canvas.height) * 0.22;
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.fillStyle = 'rgba(4, 12, 28, .7)';
+    ctx.beginPath();
+    ctx.arc(canvas.width / 2, canvas.height / 2, size * 0.75, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#fff';
+    ctx.font = `800 ${size}px sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(String(count), canvas.width / 2, canvas.height / 2);
+    ctx.restore();
 }
 
 export default class UI {
@@ -173,6 +192,7 @@ export default class UI {
         this.resultShown = false;
         this.recorded = false;
         this.userPaused = false;
+        this.resumeLeft = 0;       // 再開の数えの残り（ミリ秒）
         $('#paused').hidden = true;
         $('#pause').hidden = Boolean(this.controller.isOnline);
         music.play('serve');
@@ -200,12 +220,25 @@ export default class UI {
         if (!this.controller || this.controller.isOnline || this.game?.phase === 'over') return;
         this.userPaused = paused;
         $('#paused').hidden = !paused;
-        paused ? this.controller.pause() : this.controller.resume();
+        if (paused) this.hold();
+        else this.countDown();
     }
 
-    pauseForDialog() { if (this.controller && !this.controller.isOnline && !this.userPaused) this.controller.pause(); }
+    hold() {
+        this.resumeLeft = 0;
+        this.controller.pause();
+    }
 
-    resumeFromDialog() { if (this.controller && !this.controller.isOnline && !this.userPaused) this.controller.resume(); }
+    // 盤に指を戻す間を作ってから動かす。数えの間は止めたままなので、記録には影響しない
+    countDown() {
+        if (this.game?.phase === 'over') return;
+        this.resumeLeft = RESUME_MS;
+        music.play('serve');
+    }
+
+    pauseForDialog() { if (this.controller && !this.controller.isOnline && !this.userPaused) this.hold(); }
+
+    resumeFromDialog() { if (this.controller && !this.controller.isOnline && !this.userPaused) this.countDown(); }
 
     // ---- 描く・進める ----
 
@@ -233,6 +266,10 @@ export default class UI {
 
     tick(dt) {
         const c = this.controller;
+        if (this.resumeLeft > 0) {
+            this.resumeLeft = Math.max(0, this.resumeLeft - Math.min(dt, 100));
+            if (this.resumeLeft === 0) c.resume();
+        }
         c.advance(dt);
         const game = c.game;
         if (!game) return;
@@ -250,6 +287,7 @@ export default class UI {
         this.fx.forEach(ring => { ring.age += age; });
         this.fx = this.fx.filter(ring => ring.age < ring.life);
         drawGame(canvas.getContext('2d'), this.view, game, { facing: !c.isOnline && c.mode === 'two', fx: reducedMotion() ? [] : this.fx, dpr });
+        if (this.resumeLeft > 0) drawCount(canvas, Math.ceil(this.resumeLeft / 1000));
         this.renderStatus(game);
         if (game.phase === 'over') {
             // 結果の窓が出る前に戻っても残るように、終局した時点で記録する
