@@ -209,6 +209,9 @@ class UI {
         });
         $('#online-button').addEventListener('click', () => this.online.open());
         $('#result-board').addEventListener('click', () => $('#result').close());
+        // 盤の画面の「もう一度」は、結果の窓のボタンと同じ処理
+        $('#again-board').addEventListener('click', () => $('#again').click());
+        $('#result-open').addEventListener('click', () => this.showResult());
         // オンライン対戦は、確かめてから部屋を出る（抜けた席は CPU が引き継ぐ）
         $('#home').addEventListener('click', () => (this.controller?.isOnline ? this.online.confirmLeave() : this.showTitle()));
         $('#undo').addEventListener('click', () => this.undo());
@@ -217,7 +220,12 @@ class UI {
         $('#hint').addEventListener('click', () => this.showHint());
         document.querySelectorAll('dialog').forEach(dialog => {
             dialog.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => dialog.close()));
-            dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); });
+            // 窓の中の余白では閉じない。外側（背景）を押したときだけ閉じる
+            dialog.addEventListener('click', event => {
+                if (event.target !== dialog) return;
+                const box = dialog.getBoundingClientRect();
+                if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) dialog.close();
+            });
         });
         $('#board').addEventListener('click', (event) => {
             const cell = event.target.closest('[data-sq]');
@@ -359,7 +367,10 @@ class UI {
         $('#undo').disabled = !view.canUndo;
         // ヒントと「一手戻す」はローカル対戦だけ
         $('#undo').hidden = Boolean(this.controller.isOnline);
-        $('#hint').hidden = Boolean(this.controller.isOnline);
+        $('#hint').hidden = Boolean(this.controller.isOnline) || view.over;
+        // 終局のあとは、使えなくなるヒントの代わりに「もう一度」「結果」を出す（結果を閉じて盤を見ても戻れる）
+        $('#again-board').hidden = !view.over || Boolean(this.controller.lobby?.spectator);
+        $('#result-open').hidden = !view.over;
         if (!view.over) this.resultShown = false;
         if (view.over && !$('#result').open && !this.resultTimer && !this.resultShown) {
             this.resultTimer = Motion.afterIdle(() => {
