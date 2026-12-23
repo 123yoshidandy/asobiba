@@ -139,6 +139,7 @@ export default class UI {
         const view = this.controller.getView();
         this.lastSeq = view.events.at(-1)?.seq ?? 0;
         this.seenRounds = view.roundsScored;
+        this.roundPending = false;
         this.render();
         if (!controller.isOnline) controller.scheduleCpu();
     }
@@ -355,6 +356,7 @@ export default class UI {
     act(action, data) {
         const sel = this.sel;
         const send = (command) => {
+            if (this.roundPending) return;
             this.sel = null;
             this.target = null;
             this.controller?.send(command);
@@ -458,6 +460,7 @@ export default class UI {
             const round = view.roundsScored - 1;
             this.seenRounds = view.roundsScored;
             this.resultTimer();
+            this.roundPending = true; // ラウンドが終わって、結果の窓が出るまで（次の回の操作を受け付けない）
             this.resultTimer = Motion.afterIdle(() => this.showRound(round, view.phase === 'end'), RESULT_DELAY_MS);
         }
     }
@@ -686,6 +689,7 @@ export default class UI {
 
     // 得点した回の内訳。final：結果として出す
     showRound(round, final) {
+        this.roundPending = false;
         const view = this.view;
         if (!view) return;
         const people = [...view.players.map(p => ({ name: p.name, rounds: p.rounds, score: p.score, id: p.id })), ...(view.dirk ? [{ name: 'ダーク', rounds: view.dirk.rounds, score: view.dirk.score, id: 'dirk' }] : [])];

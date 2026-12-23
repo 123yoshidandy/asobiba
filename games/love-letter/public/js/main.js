@@ -62,9 +62,11 @@ let ui = freshUi();
 let spotlightTimer = null;
 let roundTimer = null; // 結果のダイアログを出す予約（取り消す関数。動きが終わってから出す）
 let pendingRound = null; // ラウンドの終わりのイベント（結果のダイアログに出す）
+let roundPending = false; // ラウンドが終わって、結果の窓が出るまで（次の回の操作を受け付けない）
 let hint = null; // ヒントで示している手 { key, command }（その手番の間だけ）
 
 function cancelRound() {
+    roundPending = false;
     roundTimer?.();
     roundTimer = null;
 }
@@ -325,7 +327,7 @@ function ready() {
 }
 
 function confirm() {
-    if (!ready()) return;
+    if (roundPending || !ready()) return;
     let command;
     if (view.phase === 'chancellor') {
         const bottom = [...view.hand];
@@ -503,10 +505,12 @@ function showRoundSoon(event, delay) {
     pendingRound = event;
     cancelRound();
     controller?.pause();
+    roundPending = true;
     roundTimer = Motion.afterIdle(showRound, delay);
 }
 
 function showRound() {
+    roundPending = false;
     const e = pendingRound;
     if (!e || scene !== 'game') return;
     const over = view.phase === 'end';

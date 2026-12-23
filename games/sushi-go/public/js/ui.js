@@ -135,6 +135,7 @@ export default class UI {
         this.lastSeq = view.events.at(-1)?.seq ?? 0; // 始めた時点までの出来事は鳴らさない
         // 続きから始めたときは、もう見せたはずのラウンドの得点は出さない
         this.shownRound = view.roundResult?.round ?? 0;
+        this.roundPending = false;
         $('#screen-title').hidden = true;
         $('#screen-game').hidden = false;
         this.render();
@@ -161,6 +162,7 @@ export default class UI {
         this.resultTimer = null;
         this.roundCancel?.();
         this.roundCancel = null;
+        this.roundPending = false;
         document.querySelectorAll('dialog[open]').forEach(d => d.close());
     }
 
@@ -246,7 +248,7 @@ export default class UI {
     }
 
     submit() {
-        if (!this.canPick() || !this.selected.length) return;
+        if (this.roundPending || !this.canPick() || !this.selected.length) return;
         const hand = sortCards(this.view.players[this.view.you].hand);
         const [first, second] = this.selected.map(i => hand[i]);
         const command = { type: 'pick', card: first };
@@ -433,8 +435,10 @@ export default class UI {
         if (view.phase === 'end') return; // 最後のラウンドは、終わりの画面にまとめる
         // 札の動きが終わってから出す
         this.roundCancel?.();
+        this.roundPending = true; // ラウンドが終わって、結果の窓が出るまで（次の回の操作を受け付けない）
         this.roundCancel = Motion.afterIdle(() => {
             this.roundCancel = null;
+            this.roundPending = false;
             if (!this.controller) return;
             $('#round-title').textContent = `ラウンド${r.round}の得点`;
             $('#round-table').innerHTML = this.roundTable(view, r);

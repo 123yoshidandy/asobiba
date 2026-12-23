@@ -119,6 +119,7 @@ export default class UI {
         this.selected = [];
         this.giving = [];
         this.view = null;
+        this.roundPending = false;
         this.lastSeq = this.controller.getView().events.at(-1)?.seq ?? 0; // 始めた時点までの出来事は出さない
         $('#screen-title').hidden = true;
         $('#screen-game').hidden = false;
@@ -134,6 +135,7 @@ export default class UI {
     stopGame() {
         this.cancelLater?.();
         this.cancelLater = null;
+        this.roundPending = false;
         this.controller?.stop();
         this.controller = null;
         document.querySelectorAll('dialog[open]').forEach(d => d.close());
@@ -142,6 +144,7 @@ export default class UI {
     // 受け付けられたら、コントローラーが描き直す（ここでもう一度描くと、出した札の動きが消える）
     // 選んだ札は送る前に外し、断られたら戻して描き直す
     send(command) {
+        if (this.roundPending) return false;
         const selected = this.selected;
         const giving = this.giving;
         this.hintCommand = null;
@@ -366,7 +369,10 @@ export default class UI {
         if (view.phase === 'end') this.recordLocalResult(view);
         const roundEnd = fresh.filter(e => e.type === 'roundEnd').at(-1);
         // ラウンドの結果と最後の結果は、札の動きが終わってから出す
-        if (roundEnd) this.later(() => this.showRound(roundEnd.result));
+        if (roundEnd) {
+            this.roundPending = true; // ラウンドが終わって、結果の窓が出るまで（次の回の操作を受け付けない）
+            this.later(() => this.showRound(roundEnd.result));
+        }
         else if (view.phase === 'end' && !$('#round').open && !$('#result').open) this.later(() => this.showResult());
     }
 
@@ -615,6 +621,7 @@ export default class UI {
     }
 
     showRound(result) {
+        this.roundPending = false;
         const view = this.view;
         this.controller?.pause();
         const first = result.finished[0];
