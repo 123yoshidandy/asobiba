@@ -105,6 +105,13 @@
         <div class="buttons"><button class="btn secondary close">閉じる</button></div>
     </dialog>
 
+    <!-- これまでの手 -->
+    <dialog id="history" class="sheet">
+        <h2 tabindex="-1" autofocus>これまでの手</h2>
+        <ol id="history-list" class="history-list"></ol>
+        <div class="buttons"><button class="btn secondary close">閉じる</button></div>
+    </dialog>
+
     <!-- 遊び方 -->
     <dialog id="help" class="sheet help">
         <div class="help-body" data-help-tabs>
@@ -132,7 +139,7 @@
             <p>手番の終わりに、黄金を含めて10個を超えていたら、超えた分を選んで返します。</p>
             <div data-pic="limit"></div>
             <h3>操作</h3>
-            <p>宝石は右の列から選んで「取る」。カードと山札は、タップして「買う」「予約」。光っているカードは、今買えるカードです。相手の行をタップすると、予約しているカードが見られます。</p>
+            <p>宝石は右の列から選んで「取る」。カードと山札は、タップして「買う」「予約」。光っているカードは、今買えるカードです。相手の行をタップすると、予約しているカードが見られます。下の行には直前の手が出て、押すとこれまでの手を見返せます。</p>
             <h3>CPU の強さ</h3>
             <p>タイトルで「やさしい」「ふつう」「つよい」から選べます。やさしいはほとんど思いつきで打ち、つよいは見落としなく、貴族と終盤の点数をねらいます。オンラインでは部屋の設定で選びます。</p>
         </div>

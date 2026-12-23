@@ -45,6 +45,9 @@ export const emptyTokens = () => Object.fromEntries(TOKEN_COLORS.map(c => [c, 0]
 export const countTokens = (tokens) => TOKEN_COLORS.reduce((sum, c) => sum + (tokens[c] ?? 0), 0);
 export const formatTokens = (tokens) => TOKEN_COLORS.filter(c => tokens[c] > 0).map(c => `${COLOR_NAMES[c]}${tokens[c]}`).join('・');
 
+// ログに書く、表向きのカードの呼び名（レベル・色・点数）
+const cardName = (card) => `レベル${card.level}の${COLOR_NAMES[card.bonus]}${card.points > 0 ? `・${card.points}点` : ''}`;
+
 // プレイヤーの持ち物（ビューの形でもよい）から計算する道具。画面と CPU でも使う
 export const bonusesOf = (player) => {
     const bonuses = Object.fromEntries(COLORS.map(c => [c, 0]));
@@ -221,7 +224,7 @@ export default class Game {
         this.passStreak = 0;
         this.emit({ type: 'reserve', seat, card: cardId, hidden, level: CARDS[cardId].level, from, gold });
         if (!from.deck) this.refill(from.level, from.slot);
-        this.log(`${player.name}が${hidden ? `山札（レベル${CARDS[cardId].level}）から` : 'カードを'}予約しました${gold ? '（黄金を1個）' : ''}`);
+        this.log(`${player.name}が${hidden ? `山札（レベル${CARDS[cardId].level}）から` : `${cardName(CARDS[cardId])}を`}予約しました${gold ? '（黄金+1）' : ''}`);
         this.afterAction(seat);
         return true;
     }
@@ -255,7 +258,7 @@ export default class Game {
         this.passStreak = 0;
         this.emit({ type: 'buy', seat, card: cardId, from, payment: { ...payment } });
         if (!from.reserved) this.refill(from.level, from.slot);
-        this.log(`${player.name}がカードを買いました（${COLOR_NAMES[card.bonus]}${card.points > 0 ? `・${card.points}点` : ''}）`);
+        this.log(`${player.name}が${cardName(card)}を買いました`);
         this.afterAction(seat);
         return true;
     }

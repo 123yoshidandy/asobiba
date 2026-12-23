@@ -451,3 +451,13 @@ describe('記録と再現', () => {
         expect(snapshot(again)).toBe(snapshot(game));
     });
 });
+
+describe('ログ', () => {
+    it('表向きの札は、レベルと色を書く。伏せた予約はレベルだけ', () => {
+        const game = makeGame(2);
+        game.applyCommand(0, { type: 'reserve', level: 3 });
+        expect(game.logs.at(-1)).toContain('山札（レベル3）から予約しました');
+        game.applyCommand(1, { type: 'reserve', card: game.board[1][0] });
+        expect(game.logs.at(-1)).toMatch(/レベル1の.+を予約しました/);
+    });
+});
