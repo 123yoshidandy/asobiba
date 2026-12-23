@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-    generate, makePuzzle, solveAll, countSolutions, solutionStars, judge, randomStars, directDeductions, statusOf, groupsOf, SPECS, STAR, DOT
+    generate, makePuzzle, solveAll, countSolutions, solutionStars, judge, randomStars, directDeductions, statusOf, groupsOf, SPECS, STAR, DOT, errorReason
 } from '../public/js/puzzles/star-battle/logic.js';
 import { createRandom } from '../public/js/random.js';
 import starBattle from '../public/js/puzzles/star-battle/index.js';
@@ -167,5 +167,27 @@ describe('スターバトルのロジック', () => {
             expect(new Set(seeds.map(seed => JSON.stringify(generate(seed, difficulty)))).size).toBe(10);
         }
         expect(starBattle.stages).toHaveLength(30);
+    });
+});
+
+describe('まちがいの一言', () => {
+    const marks = (n, ones = [], twos = []) => Array.from({ length: n }, (_, i) => (ones.includes(i) ? 1 : twos.includes(i) ? 2 : 0));
+
+    it('解けた盤と、解いている途中の盤では、理由が出ない', () => {
+        const puzzle = generate(3, 'easy');
+        let state = starBattle.initialState(puzzle);
+        for (let step = 0; step < 300 && !starBattle.check(puzzle, state).solved; step++) {
+            expect(errorReason(puzzle, state)).toBeNull();
+            state = starBattle.applyInput(puzzle, state, starBattle.hint(puzzle, state).input);
+        }
+        expect(starBattle.check(puzzle, state).solved).toBe(true);
+        expect(errorReason(puzzle, state)).toBeNull();
+    });
+
+    it('破っている決まりを、1つだけ言う', () => {
+        expect(errorReason({ size: 4, k: 1, regions: [0, 1, 1, 1, 1, 1, 0, 1, 2, 2, 2, 2, 3, 3, 3, 3] }, { marks: marks(16, [0, 5], []) })).toBe('星が隣りあっています');
+        expect(errorReason({ size: 4, k: 1, regions: [0, 1, 1, 1, 1, 1, 0, 1, 2, 2, 2, 2, 3, 3, 3, 3] }, { marks: marks(16, [0, 2], []) })).toBe('行の星が多すぎます');
+        expect(errorReason({ size: 4, k: 1, regions: [0, 1, 1, 1, 1, 1, 0, 1, 2, 2, 2, 2, 3, 3, 3, 3] }, { marks: marks(16, [0, 8], []) })).toBe('列の星が多すぎます');
+        expect(errorReason({ size: 4, k: 1, regions: [0, 1, 1, 1, 1, 1, 0, 1, 2, 2, 2, 2, 3, 3, 3, 3] }, { marks: marks(16, [0, 6], []) })).toBe('領域の星が多すぎます');
     });
 });

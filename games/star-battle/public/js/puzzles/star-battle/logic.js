@@ -530,3 +530,12 @@ export function generate(seed, difficulty) {
     const spec = SPECS[difficulty] ?? SPECS.normal;
     return makePuzzle(seed, spec.size, spec.k, SALT[difficulty] ?? 0);
 }
+
+// 赤くした所が反している決まりを、1つだけ短く言う（いくつもあるときは、場所が見て分かるものを先に）。まちがいがなければ null
+export function errorReason(puzzle, state) {
+    const stars = starsOf(state);
+    const { around } = geometry(puzzle.size);
+    if (stars.some((s, i) => s && around[i].some(j => stars[j]))) return '星が隣りあっています';
+    const crowded = groupsOf(puzzle).all.find(group => group.cells.filter(i => stars[i]).length > puzzle.k);
+    return crowded ? `${{ row: '行', col: '列', region: '領域' }[crowded.type]}の星が多すぎます` : null;
+}

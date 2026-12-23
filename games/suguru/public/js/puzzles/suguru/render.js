@@ -6,7 +6,7 @@
  */
 
 import { injectStyle, el, svg, observeSize } from '../common/dom.js';
-import { geometry, MAX_BLOCK } from './logic.js';
+import { geometry, MAX_BLOCK, errorReason } from './logic.js';
 import * as Motion from '../../motion/motion.js';
 
 const CSS = `
@@ -168,7 +168,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
             decoration = options;
             if (options.highlight?.length) selected = givens[options.highlight[0]] > 0 ? selected : options.highlight[0];
             if (options.errors?.length) {
-                note.textContent = '！のマスは、いまの時点でまちがいです（同じブロックか、まわり8マスに、同じ数字があります）';
+                note.textContent = `！のマスは、いまの時点でまちがいです（${errorReason(puzzle, state)}）`;
             } else note.textContent = LEGEND;
             paint();
         },

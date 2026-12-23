@@ -302,6 +302,15 @@ export function statusOf(puzzle, marks) {
     return st;
 }
 
+// 数字のまわりに、いまの黒と白に合う塗り方が残っているか
+function cluePossible(ix, st, c) {
+    return ix.allowed.get(c).some(mask => ix.ring[c].every((cell, j) => {
+        if (cell < 0) return true;
+        const v = st[cell];
+        return v === BLK ? Boolean(mask & (1 << j)) : v !== WHT || !(mask & (1 << j));
+    }));
+}
+
 // 判定：{ solved, errors }。ルールだけで判定する（空きは、白かもしれないものとして）
 export function judge(puzzle, state) {
     const ix = indexOf(puzzle);
@@ -309,20 +318,7 @@ export function judge(puzzle, state) {
     const errors = new Set();
     const st = statusOf(puzzle, marks);
     // いまの黒と白の印だけで、数字が成り立たなくなっている
-    for (const c of ix.clueCells) {
-        let possible = false;
-        for (const mask of ix.allowed.get(c)) {
-            let ok = true;
-            for (let j = 0; j < 8; j++) {
-                const cell = ix.ring[c][j];
-                if (cell < 0) continue;
-                const v = st[cell];
-                if (v === BLK ? !(mask & (1 << j)) : v === WHT ? (mask & (1 << j)) : false) { ok = false; break; }
-            }
-            if (ok) { possible = true; break; }
-        }
-        if (!possible) errors.add(c);
-    }
+    for (const c of ix.clueCells) if (!cluePossible(ix, st, c)) errors.add(c);
     // 2×2 の黒
     for (const b of ix.blocks) if (b.every(cell => marks[cell] === BLACK)) for (const cell of b) errors.add(cell);
     // 黒が、白の印をよけてもつながれない（いちばん大きい成分のほかを示す）
@@ -442,4 +438,14 @@ export function generate(seed, difficulty = 'normal') {
         return { size, clues };
     }
     throw new Error('問題を作れませんでした');
+}
+
+// 赤くした所が反している決まりを、1つだけ短く言う（いくつもあるときは、場所が見て分かるものを先に）。まちがいがなければ null
+export function errorReason(puzzle, state) {
+    if (!judge(puzzle, state).errors.length) return null;
+    const ix = indexOf(puzzle);
+    if (ix.blocks.some(b => b.every(cell => state.marks[cell] === BLACK))) return '黒が2×2になっています';
+    const st = statusOf(puzzle, state.marks);
+    if (ix.clueCells.some(c => !cluePossible(ix, st, c))) return '数字と黒の並びが合いません';
+    return '黒がつながらなくなっています';
 }

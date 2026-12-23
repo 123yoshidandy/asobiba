@@ -303,3 +303,13 @@ export function generate(seed, difficulty = 'normal') {
     }
     throw new Error('問題を作れませんでした');
 }
+
+// 赤くした所が反している決まりを、1つだけ短く言う（いくつもあるときは、場所が見て分かるものを先に）。まちがいがなければ null
+export function errorReason(puzzle, state) {
+    const geo = geometry(puzzle);
+    const { values } = state;
+    const repeats = (near) => values.some((v, i) => v && near[i].some(j => values[j] === v));
+    if (repeats(geo.around)) return '同じ数字が、となり合っています（斜めも）';
+    if (repeats(geo.mates)) return '同じブロックに、同じ数字があります';
+    return conflicts(puzzle, values).length ? '数字がブロックの大きさを超えています' : null;
+}
