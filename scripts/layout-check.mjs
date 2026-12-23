@@ -132,7 +132,7 @@ function installProbe() {
 }
 
 // 字体を待ち、ボタンの位置とページの大きさが 3 回続けて変わらなくなるまで待つ
-async function settle(maxMs) {
+export async function settle(maxMs) {
     await Promise.race([document.fonts?.ready, new Promise((resolve) => setTimeout(resolve, maxMs))]);
     const signature = () => {
         const d = document.documentElement;
@@ -159,7 +159,7 @@ async function settle(maxMs) {
 }
 
 // 画面の数値を集める。spec：{ width, height, selectors, roles }
-function collectSnapshot(spec) {
+export function collectSnapshot(spec) {
     const EDGE = 1;
     const INTERACTIVE = 'a[href], button, input:not([type="hidden"]), select, textarea, summary, [role="button"], [tabindex]:not([tabindex="-1"])';
     const START_TEXT = /^(ゲーム)?(を)?(開始|スタート|はじめる|始める|対局開始|ゲームスタート)/;
@@ -259,6 +259,11 @@ function collectSnapshot(spec) {
             if (found.length > 0 || spec.noStartFallback) return found.slice(0, 1);
             return byText(START_TEXT).filter((el) => START_TEXT.test((el.textContent || '').trim())).slice(0, 1);
         },
+        // 保存があるときのタイトルの「続きから」（end-check.mjs が使う）
+        resume: () => {
+            const found = firstVisible(spec.selectors.resume ?? []);
+            return (found.length > 0 ? found : byText(/続きから/)).slice(0, 1);
+        },
         help: () => {
             const found = firstVisible(spec.selectors.help);
             return (found.length > 0 ? found : byText(HELP_TEXT)).slice(0, 1);
@@ -309,7 +314,7 @@ function audioState() {
 
 const foundLabels = (snapshot) => Object.fromEntries(Object.entries(snapshot.elements).map(([role, list]) => [role, list.map((el) => `${el.label} ${Math.round(el.rect.width)}×${Math.round(el.rect.height)}${el.covered ? ` 覆い:${el.covered}` : ''}${el.inView ? '' : el.reachable ? ' スクロール' : ' 届かない'}`)]));
 
-const call = (fn, ...args) => `(${fn.toString()})(${args.map((arg) => JSON.stringify(arg)).join(', ')})`;
+export const call = (fn, ...args) => `(${fn.toString()})(${args.map((arg) => JSON.stringify(arg)).join(', ')})`;
 
 // ---- 1つのゲーム・大きさを確かめる
 

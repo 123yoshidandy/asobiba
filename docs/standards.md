@@ -201,12 +201,14 @@ NG があれば終了コード1。ゲームは本番と同じ `/<ゲーム>/` �
 
 ## 終局の画面の検査
 
-`scripts/end-check.mjs` は、対局を終局まで進めて、例外・`console.error`・読み込みの失敗がなく、結果の窓か結果の表示が見えることを確かめる。判定は `scripts/end-check-rules.mjs`（テストは `scripts/end-check.test.mjs`）。CI は `.github/workflows/end-check.yml`（知らせるだけ。NG は実行の Summary と注記に出る）。手で流すときは `gh workflow run end-check.yml -f games="go chess"`。
+`scripts/end-check.mjs` は、対局を終局まで進めて、例外・`console.error`・読み込みの失敗がなく、結果の窓か結果の表示が見えることを確かめる。判定は `scripts/end-check-rules.mjs`（テストは `scripts/end-check.test.mjs`）。CI は `.github/workflows/end-check.yml`（知らせるだけ。NG は実行の Summary と注記に出る）。手で流すときは `gh workflow run end-check.yml -f games="go chess"`（ほかのブランチは `--ref <ブランチ>` を足す）。
 
 進め方は、ゲームごとの手書きなし：
 
 1. 画面で開始を押し、「続きから」の保存（`commands` の配列を持つもの）を読む
 2. node で進行役（`public/js/game-controller.js`）を仮の時計で回し、全部の席を CPU にして終局まで打たせる
 3. 人の席の最後の操作の直後で記録を切り、画面の保存に入れて「続きから」で開く。残りは CPU が打ち、対局の途中から終局する
+
+同じ流れの中で、**保存があるときのタイトル画面**も見る（開始の直後の保存を残したまま開き直す）。大きさは、ゲームの向きのスマホ（390×664 か 844×390）と一番小さいスマホ（375×548 か 667×375）。横のはみ出し、「続きから」と開始のボタンが見えて届き、覆われず重ならないこと、保存がないときには出ない縦のはみ出しがないことを確かめる。成果物 `end-check-results` の `titles.html` に、小さい方の大きさの画像を NG を先にして並べる。
 
 確かめられないゲームは、理由と一緒に「対象外」に出す（失敗にしない）：進行役がない1人用、開始の直後に保存がない、node で終局まで打たせられない、など。上限は、1本 90 秒・3000 手。結果の表示が決まった id（`#result`・`#result-dialog`・`#overlay` など）でないゲームは、`package.json` の `layoutCheck.result` にセレクタを書く。

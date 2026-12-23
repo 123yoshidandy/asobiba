@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { findSave, chooseCut, buildSave, withLevel, staticSkipReason, judge, formatMarkdown, MAX_TAIL } from './end-check-rules.mjs';
+import { findSave, chooseCut, buildSave, withLevel, staticSkipReason, judge, judgeTitle, titleSizes, titleSheet, formatMarkdown, MAX_TAIL } from './end-check-rules.mjs';
 
 const players = [{ name: 'a', isCPU: false }, { name: 'b', isCPU: true, cpuLevel: 'strong' }, { name: 'c', isCPU: true }];
 const by = (...seats) => seats.map((playerId) => ({ playerId }));
@@ -61,4 +61,38 @@ test('formatMarkdown：数と、対象外の理由ごとの一覧', () => {
     assert.match(text, /4 本：OK 1・NG 1・対象外 2/);
     assert.match(text, /\| r \| 2 \| b c \|/);
     assert.match(text, /x／y/);
+});
+
+const button = (index, y) => ({ label: `#b${index}`, rect: { x: 10, y, width: 200, height: 48 }, inView: true, reachable: true, covered: null, index, related: [] });
+const title = ({ resume = button(0, 100), start = button(1, 200), width = 375, height = 548 } = {}) => ({
+    viewport: { width: 375, height: 548 },
+    scroll: { width, height },
+    elements: { resume: resume ? [resume] : [], start: [start] },
+    inDialog: {},
+    interactive: [resume, start].filter(Boolean).map((el) => ({ index: el.index, label: el.label, rect: el.rect, top: true }))
+});
+
+test('judgeTitle：問題がなければ OK。もともと縦にはみ出すタイトルは数えない', () => {
+    assert.equal(judgeTitle([{ saved: title(), plain: title() }]).status, 'ok');
+    assert.equal(judgeTitle([{ saved: title({ height: 700 }), plain: title({ height: 620 }) }]).status, 'ok');
+});
+
+test('judgeTitle：横のはみ出し・新しい縦のはみ出し・重なり・覆い・「続きから」がないのは NG', () => {
+    const fail = (saved) => judgeTitle([{ saved, plain: title() }]);
+    assert.match(fail(title({ width: 420 })).reason, /375×548/);
+    assert.match(fail(title({ height: 600 })).reason, /縦にはみ出す/);
+    assert.match(fail(title({ start: button(1, 120) })).reason, /重なる/);
+    assert.match(fail(title({ resume: { ...button(0, 100), covered: '#x' } })).reason, /覆われている/);
+    assert.equal(fail(title({ resume: null })).status, 'fail');
+});
+
+test('titleSizes：向きごとに、ふつうのスマホと小さいスマホ', () => {
+    assert.deepEqual(titleSizes('portrait')[1], { width: 375, height: 548 });
+    assert.deepEqual(titleSizes('landscape')[1], { width: 667, height: 375 });
+});
+
+test('titleSheet：NG を先に並べる', () => {
+    const html = titleSheet([{ game: 'a', status: 'ok', reason: '', src: 'a.png' }, { game: 'b', status: 'fail', reason: '<x>', src: 'b.png' }]);
+    assert.ok(html.indexOf('b.png') < html.indexOf('a.png'));
+    assert.match(html, /&lt;x&gt;/);
 });

@@ -1,5 +1,7 @@
 // 終局の画面の検査（scripts/end-check.mjs）の判定。ここは入力から答えを返すだけの関数だけを置く（テストは scripts/end-check.test.mjs）
 
+import { evaluateTitle, verticalOverflow } from './layout-check-rules.mjs';
+
 // 開始の直後の localStorage の中から、「続きから」の保存（commands の配列を持つもの）を選ぶ。entries は [キー, 文字列] の並び
 export function findSave(entries) {
     for (const [key, raw] of entries) {
@@ -68,6 +70,59 @@ export const staticSkipReason = ({ hasController, hasStart }) => {
     return null;
 };
 
+// 保存があるときのタイトルを見る大きさ：ゲームの向きのスマホと、一番小さいスマホ（Safari のバーが出た状態）
+export const titleSizes = (orientation) => (orientation === 'landscape'
+    ? [{ width: 844, height: 390 }, { width: 667, height: 375 }]
+    : [{ width: 390, height: 664 }, { width: 375, height: 548 }]);
+
+/**
+ * 保存があるときのタイトルの判定。pairs は大きさごとの { saved, plain }（layout-check の snapshot。保存ありと、保存がないとき）。
+ * 横のはみ出し、「続きから」と開始のボタンが見えて届き、覆われず重ならないこと（layout-check の evaluateTitle）。
+ * 縦のスクロールは、保存がないときに出ないのに、保存があると出るものだけを数える
+ */
+export function judgeTitle(pairs) {
+    const problems = [];
+    for (const { saved, plain } of pairs) {
+        const size = `${saved.viewport.width}×${saved.viewport.height}`;
+        const found = evaluateTitle(saved, { roles: ['resume', 'start'] }).filter((item) => item.level === 'fail');
+        problems.push(...found.map((item) => `${size} ${item.message}`));
+        if (verticalOverflow(saved) && !verticalOverflow(plain)) problems.push(`${size} 保存があると縦にはみ出す（${saved.scroll.height}px）`);
+    }
+    return problems.length > 0 ? { status: 'fail', reason: problems.join(' / ') } : { status: 'ok', reason: '' };
+}
+
+const escapeHtml = (text) => String(text).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+
+// 保存ありのタイトルの画像を並べた HTML。NG を先に出す。rows は { game, status, reason, src }
+export function titleSheet(rows) {
+    const sorted = [...rows].sort((a, b) => (b.status === 'fail') - (a.status === 'fail') || a.game.localeCompare(b.game));
+    const figures = sorted.map((r) => `<figure class="${r.status}" title="${escapeHtml(r.reason)}"><img src="${escapeHtml(r.src)}" loading="lazy" alt=""><figcaption>${escapeHtml(r.game)}${r.status === 'fail' ? `：${escapeHtml(r.reason)}` : ''}</figcaption></figure>`);
+    return `<!doctype html>
+<html lang="ja"><meta charset="utf-8"><title>保存ありのタイトル</title>
+<style>body{margin:8px;background:#888;font:12px sans-serif}main{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px;align-items:start}figure{margin:0;padding:4px;background:#fff}figure.fail{outline:4px solid #d00}img{width:100%;display:block}figcaption{overflow-wrap:anywhere}</style>
+<main>
+${figures.join('\n')}
+</main></html>
+`;
+}
+
+// 対象外を理由ごとにまとめた表
+function skipTable(rows, cell) {
+    const reasons = new Map();
+    for (const r of rows) reasons.set(r.reason, [...(reasons.get(r.reason) ?? []), r.game]);
+    return ['| 理由 | 数 | ゲーム |', '|---|---:|---|', ...[...reasons].sort((a, b) => b[1].length - a[1].length).map(([reason, games]) => `| ${cell(reason)} | ${games.length} | ${games.join(' ')} |`)];
+}
+
+function titleSection(rows, { cell, table }) {
+    const s = summarize(rows);
+    const lines = ['## 保存ありのタイトル画面', '', `${s.total} 本：OK ${s.ok}・NG ${s.fail}・対象外 ${s.skip}`];
+    const failed = rows.filter((r) => r.status === 'fail');
+    if (failed.length > 0) lines.push('', '### NG', '', ...table(failed));
+    const skipped = rows.filter((r) => r.status === 'skip');
+    if (skipped.length > 0) lines.push('', '### 対象外', '', ...skipTable(skipped, cell));
+    return lines;
+}
+
 // 画面で見たことから結果を決める。observed：{ over, resultShown, errors: [文] }
 export function judge({ over, resultShown, errors }) {
     const problems = [...errors];
@@ -91,11 +146,8 @@ export function formatMarkdown(results) {
     const failed = sorted.filter((r) => r.status === 'fail');
     if (failed.length > 0) lines.push('', '### NG', '', ...table(failed));
     const skipped = sorted.filter((r) => r.status === 'skip');
-    if (skipped.length > 0) {
-        const reasons = new Map();
-        for (const r of skipped) reasons.set(r.reason, [...(reasons.get(r.reason) ?? []), r.game]);
-        lines.push('', '### 対象外', '', '| 理由 | 数 | ゲーム |', '|---|---:|---|');
-        for (const [reason, games] of [...reasons].sort((a, b) => b[1].length - a[1].length)) lines.push(`| ${cell(reason)} | ${games.length} | ${games.join(' ')} |`);
-    }
+    if (skipped.length > 0) lines.push('', '### 対象外', '', ...skipTable(skipped, cell));
+    const titles = sorted.filter((r) => r.title);
+    if (titles.length > 0) lines.push('', ...titleSection(titles.map((r) => ({ game: r.game, ...r.title })), { cell, table }));
     return lines.join('\n');
 }

@@ -8,13 +8,13 @@
 //   node scripts/end-check.mjs --report <フォルダ>      分けて流した results.json を集めて、表を出す
 // 結果は --out のフォルダの results.json・results.md と、NG の画面の PNG。知らせるだけなので、NG があっても終了コード0（--strict で1）
 import { readdirSync, readFileSync, writeFileSync, existsSync, mkdirSync, mkdtempSync } from 'node:fs';
-import { join, dirname, resolve } from 'node:path';
+import { join, dirname, resolve, relative } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { Worker } from 'node:worker_threads';
-import { gameConfig, resolveFile, startChrome } from './layout-check.mjs';
+import { gameConfig, resolveFile, startChrome, settle, collectSnapshot, call } from './layout-check.mjs';
 import { SIZES, parseArgs, phoneSize, shardGames } from './layout-check-rules.mjs';
-import { findSave, chooseCut, buildSave, withLevel, staticSkipReason, judge, summarize, formatMarkdown } from './end-check-rules.mjs';
+import { findSave, chooseCut, buildSave, withLevel, staticSkipReason, judge, judgeTitle, titleSizes, titleSheet, summarize, formatMarkdown } from './end-check-rules.mjs';
 import { listGames, publicDirOf } from './lib/games.mjs';
 import { startStaticServer } from './lib/static-server.mjs';
 
@@ -94,7 +94,8 @@ const STORAGE_EXPR = '(() => Object.keys(localStorage).map((key) => [key, localS
 async function checkGame(chrome, baseUrl, game, { out }) {
     const started = Date.now();
     const config = gameConfig(game);
-    const done = (status, reason = '') => ({ game, status, reason, ms: Date.now() - started });
+    let title = null;   // 保存ありのタイトル画面の結果。保存を作れなければ、対象外にする
+    const done = (status, reason = '') => ({ game, status, reason, title: title ?? { status: 'skip', reason: reason || '保存を作れない' }, ms: Date.now() - started });
     const skip = staticSkipReason({ hasController: existsSync(join(publicDirOf(gamesDir, game), 'js', 'game-controller.js')), hasStart: !config.noStart });
     if (skip) return done('skip', skip);
 
@@ -126,6 +127,18 @@ async function checkGame(chrome, baseUrl, game, { out }) {
         await chrome.cdp('Page.navigate', { url: `${baseUrl}/${game}/${path}` }, sessionId);
         if (!await waitFor(() => loaded, 15000)) throw new Error('読み込みが終わらない（15 秒）');
     };
+    const resize = (s) => chrome.cdp('Emulation.setDeviceMetricsOverride', { width: s.width, height: s.height, deviceScaleFactor: 1, mobile: true }, sessionId);
+    // タイトル画面の数値を、2つの大きさで集める（最後は小さい方の大きさのまま）
+    const measureTitle = async (roles) => {
+        const snapshots = [];
+        for (const s of titleSizes(config.primary)) {
+            await resize(s);
+            await evaluate(call(settle, 4000));
+            await evaluate('(() => { if (!window.__layoutCheck) window.__layoutCheck = { marked: {}, players: [], contexts: [] }; return true; })()');
+            snapshots.push(await evaluate(call(collectSnapshot, { ...s, selectors: { ...config.selectors, resume: RESUME }, roles })));
+        }
+        return snapshots;
+    };
     let observed = null;
     try {
         const { targetId } = await chrome.cdp('Target.createTarget', { url: 'about:blank', browserContextId });
@@ -152,9 +165,26 @@ async function checkGame(chrome, baseUrl, game, { out }) {
 
         // 開始を押して、保存を読む
         await open('');
+        const plain = await measureTitle(['start']);
+        await resize(size);
         if (!await waitFor(() => evaluate(clickExpr(config.selectors.start, '開始|スタート|はじめる|始める')), 5000)) return done('skip', '開始のボタンが見つからない');
         const save = await waitFor(async () => findSave(await evaluate(STORAGE_EXPR)), 6000);
         if (!save) return errors.length > 0 ? done('fail', errors.join(' / ')) : done('skip', '開始の直後に「続きから」の保存がない');
+        // 保存があるときのタイトル画面（開き直した直後）
+        await open('__blank__');
+        await open('');
+        if (!await evaluate(`${JSON.stringify(RESUME)}.some((s) => document.querySelector(s)) || document.body.textContent.includes('続きから')`)) {
+            title = { status: 'skip', reason: 'タイトルに「続きから」がない' };
+        } else {
+            const saved = await measureTitle(['resume', 'start']);
+            title = judgeTitle(saved.map((snapshot, i) => ({ saved: snapshot, plain: plain[i] })));
+            if (out) {
+                const { data } = await chrome.cdp('Page.captureScreenshot', { format: 'png' }, sessionId);
+                title.shot = `title-${game}.png`;
+                writeFileSync(join(out, title.shot), Buffer.from(data, 'base64'));
+            }
+        }
+        await resize(size);
         const key = JSON.stringify(save.key);
         const read = () => evaluate(`localStorage.getItem(${key})`);
         const resultShown = () => evaluate(visibleExpr([config.hints.result, ...RESULT].filter(Boolean)));
@@ -211,18 +241,27 @@ function collectResults(dir) {
     return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
         const path = join(dir, entry.name);
         if (entry.isDirectory()) return collectResults(path);
-        return entry.name === 'results.json' ? JSON.parse(readFileSync(path, 'utf8')).results : [];
+        if (entry.name !== 'results.json') return [];
+        // 画像の場所は、results.json のあるフォルダから
+        return JSON.parse(readFileSync(path, 'utf8')).results.map((r) => ({ ...r, dir }));
     });
+}
+
+// 保存ありのタイトルの一覧（titles.html）を dir に書く
+function writeTitleSheet(dir, results) {
+    const rows = results.filter((r) => r.title?.shot).map((r) => ({ game: r.game, ...r.title, src: relative(dir, join(r.dir, r.title.shot)) }));
+    writeFileSync(join(dir, 'titles.html'), titleSheet(rows));
 }
 
 async function main() {
     const argv = process.argv.slice(2);
     const strict = argv.includes('--strict');
     const options = parseArgs(argv.filter((a) => a !== '--strict'));
-    const exitCode = (results) => (strict && summarize(results).fail > 0 ? 1 : 0);
+    const exitCode = (results) => (strict && (summarize(results).fail > 0 || results.some((r) => r.title?.status === 'fail')) ? 1 : 0);
     if (options.report) {
         const results = collectResults(options.report);
         console.log(formatMarkdown(results));
+        writeTitleSheet(options.report, results);
         process.exitCode = exitCode(results);
         return;
     }
@@ -247,6 +286,8 @@ async function main() {
                 results.push(result);
                 console.log(`${{ ok: 'OK    ', fail: 'NG    ', skip: '対象外' }[result.status]} ${result.game} ${(result.ms / 1000).toFixed(1)}s${result.reason ? `：${result.reason}` : ''}`);
                 // GitHub の画面の目立つ所にも出す（ジョブは失敗にしない）
+                if (result.title.status === 'fail') console.log(`NG    ${result.game} 保存ありのタイトル：${result.title.reason}`);
+                if (result.title.status === 'fail' && process.env.GITHUB_ACTIONS) console.log(`::warning title=保存ありのタイトル ${result.game}::${result.title.reason.replace(/\s+/g, ' ')}`);
                 if (result.status === 'fail' && process.env.GITHUB_ACTIONS) console.log(`::warning title=終局の画面 ${result.game}::${result.reason.replace(/\s+/g, ' ')}`);
             }
         };
@@ -258,6 +299,7 @@ async function main() {
     }
     writeFileSync(join(out, 'results.json'), `${JSON.stringify({ results }, null, 2)}\n`);
     writeFileSync(join(out, 'results.md'), `${formatMarkdown(results)}\n`);
+    writeTitleSheet(out, results.map((r) => ({ ...r, dir: out })));
     const s = summarize(results);
     console.log(`\n${s.total} 本：OK ${s.ok}・NG ${s.fail}・対象外 ${s.skip}\n結果：${join(out, 'results.md')}`);
     process.exitCode = exitCode(results);
