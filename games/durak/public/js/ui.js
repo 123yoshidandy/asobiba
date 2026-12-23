@@ -11,7 +11,7 @@
  * - 守る：手札を押すと、受けられる札が1つならすぐ受ける（複数なら、そのあと場の札を押す）。受けられないなら「引き取る」
  */
 
-import { MIN_PLAYERS, MAX_PLAYERS, TRANSFERS, normalizeTransfer, rankOf, beats, suitOf } from './game.js';
+import { MIN_PLAYERS, MAX_PLAYERS, TRANSFERS, normalizeTransfer, rankOf, beats, suitOf, transferBlock } from './game.js';
 import { LEVELS, normalizeLevel, suggest } from './cpu-player.js';
 import { placeText } from './game-view.js';
 import { music } from './music.js';
@@ -80,10 +80,8 @@ export default class UI {
             ],
             onStart: (controller) => this.beginGame(controller),
             onUpdate: () => this.onUpdate(),
-            onError: (message) => {
-                music.play('error');
-                this.toast(message);
-            },
+            onPending: () => this.redrawInput(),
+            onError: (message) => this.showError(message),
             onExit: () => {
                 this.controller = null;
                 this.showTitle();
@@ -113,10 +111,7 @@ export default class UI {
         try {
             controller = new LocalGameController(setup, {
                 onUpdate: () => this.onUpdate(),
-                onError: (message) => {
-                    music.play('error');
-                    this.toast(message);
-                }
+                onError: (message) => this.showError(message)
             });
         } catch (error) {
             // 保存が壊れていたら消して、タイトルに戻る
@@ -282,18 +277,37 @@ export default class UI {
 
     // ---- 操作 ----
 
+    // 断られた操作：理由を出して、選びかけの表示を今の状態に描き直す
+    showError(message) {
+        music.play('error');
+        this.toast(message);
+        this.redrawInput();
+    }
+
+    redrawInput() {
+        if (!this.view || !this.display) return;
+        this.renderStage();
+        this.renderHand();
+        this.renderActions();
+    }
+
+    // オンラインで、送った操作の返事を待っている
+    sending() {
+        return Boolean(this.controller?.awaitingResponse);
+    }
+
     idle() {
         return this.queue.length === 0 && this.timer === null && !this.stepping;
     }
 
     canAttack() {
         const view = this.view;
-        return !!view && this.idle() && view.phase === 'attack' && view.attacker === view.you;
+        return !!view && this.idle() && !this.sending() && view.phase === 'attack' && view.attacker === view.you;
     }
 
     canDefend() {
         const view = this.view;
-        return !!view && this.idle() && view.phase === 'defend' && view.defender === view.you;
+        return !!view && this.idle() && !this.sending() && view.phase === 'defend' && view.defender === view.you;
     }
 
     // 場にある数字（出した札も、受けた札も）
@@ -307,11 +321,19 @@ export default class UI {
         return this.view.table.map((slot, i) => (slot.defense === null && beats(card, slot.attack, this.view.trump) ? i : -1)).filter(i => i >= 0);
     }
 
-    // 受け流しに使える札か（場と同じ数字で、まだ1枚も受けていない。次の人の枚数などは、サーバー側の判定に任せる）
+    // 受け流しに使える札か（場と同じ数字で、受け流せる状況）
     canTransferWith(index) {
+        return this.sameRankAsTable(index) && !this.transferReason();
+    }
+
+    sameRankAsTable(index) {
         const view = this.view;
-        if (view.transfer !== 'on' || view.table.some(slot => slot.defense !== null) || view.players.filter(p => p.count > 0).length < 3) return false;
-        return rankOf(view.hand[index]) === rankOf(view.table[0].attack);
+        return view.table.length > 0 && rankOf(view.hand[index]) === rankOf(view.table[0].attack);
+    }
+
+    transferReason() {
+        const { transfer, table, players, attacker, defender } = this.view;
+        return transferBlock({ transfer, table, counts: players.map(p => p.count), attacker, defender });
     }
 
     tapOwn(index) {
@@ -349,7 +371,11 @@ export default class UI {
         } else {
             const targets = this.targetsOf(index);
             const transfer = this.canTransferWith(index);
-            if (targets.length === 0 && !transfer) return this.toast('その札では受けられません');
+            if (targets.length === 0 && !transfer) {
+                // 同じ数字の札なら、受け流せない理由を出す
+                const why = this.view.transfer === 'on' && this.sameRankAsTable(index) ? this.transferReason() : null;
+                return this.toast(why ?? 'その札では受けられません');
+            }
             // 受けられる札が1つなら、すぐ受ける（受け流しもできる札は、選ぶだけ）
             if (targets.length === 1 && !transfer) return this.defendWith(index, targets[0]);
             music.play('select');
@@ -770,6 +796,7 @@ export default class UI {
         let html = '';
         if (you === null) html = label(view.phase === 'end' ? '終わりました' : '観戦しています');
         else if (view.phase === 'end') html = label('終わりました');
+        else if (this.sending()) html = label('送信中…');
         else if (this.canAttack()) {
             const n = this.sel.size;
             html = view.table.length === 0
