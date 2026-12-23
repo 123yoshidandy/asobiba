@@ -1,7 +1,9 @@
 // 入口のページのお気に入り（画面を持たない部分）。ブラウザと node のテストの両方で読む
 // - ログインしていなければ、端末（localStorage の portal.favorites）だけに置く
 // - ログインしていれば、サーバー（記録の API の GET・PUT /favorites）に置き、ほかのスマホでも同じになる
-//   端末には写し（portal.favorites.account）を持ち、すぐに出す。送れなかった変更は印（dirty）を付けて、次に合わせるときに送る
+//   端末には写し（portal.favorites.account の games）と、まだ送れていない付け外し（changes：ゲーム → 付けた true・外した false）を持つ
+//   送るときは、必ずサーバーの一覧を読んでから、付け外しだけを当てて PUT する（古い写しや空の写しで、サーバーの一覧を置き換えない）
+//   読めなければ送らず、付け外しを残して、次に合わせるときに送る
 // - ログインしているときに合わせると、ログインしていないあいだに付けたお気に入りをサーバーの分に足し、送れたら端末の分を空にする
 //   （ログアウトすると、端末の分だけが出る）
 
@@ -13,6 +15,13 @@ const isGameList = (value) => Array.isArray(value) && value.every((game) => type
 
 // 重なりを除いて名前の順にする（サーバーの normalizeFavorites と同じ並び）
 export const mergeFavorites = (...lists) => [...new Set(lists.flat())].sort();
+
+// 一覧に付け外しを当てる
+const applyChanges = (games, changes) => mergeFavorites(
+    games.filter((game) => changes[game] !== false),
+    Object.keys(changes).filter((game) => changes[game] === true)
+);
+const addedChanges = (games) => Object.fromEntries(games.map((game) => [game, true]));
 
 // storage は localStorage の形、fetchImpl は fetch の形。user・url は今の名前と記録の API の場所を返す関数（url が null なら端末だけ）
 export function createFavorites({ storage, fetchImpl, user = () => '', url = () => null }) {
@@ -38,11 +47,14 @@ export function createFavorites({ storage, fetchImpl, user = () => '', url = () 
     };
     const writeLocal = (games) => write(LOCAL_KEY, games.length > 0 ? mergeFavorites(games) : null);
     // ログインしている人の写し（別の人のものなら null）
+    // 前の形 { name, games, dirty } の dirty は、付けたものとして読む（古い写しで、サーバーの分を消さない）
     const readAccount = (name) => {
         const account = read(ACCOUNT_KEY, null);
-        return account && sameUser(account.name, name) && isGameList(account.games) ? account : null;
+        if (!account || !sameUser(account.name, name) || !isGameList(account.games)) return null;
+        const changes = account.changes ?? (account.dirty ? addedChanges(account.games) : {});
+        return { name, games: account.games, changes };
     };
-    const writeAccount = (name, games, dirty) => write(ACCOUNT_KEY, { name, games: mergeFavorites(games), dirty });
+    const writeAccount = (name, games, changes) => write(ACCOUNT_KEY, { name, games: mergeFavorites(games), changes });
 
     const listeners = new Set();
     const notify = () => listeners.forEach((listener) => listener());
@@ -52,7 +64,8 @@ export function createFavorites({ storage, fetchImpl, user = () => '', url = () 
     const list = () => {
         const name = accountName();
         if (!name) return mergeFavorites(readLocal());
-        return mergeFavorites(readAccount(name)?.games ?? [], readLocal());
+        const account = readAccount(name);
+        return mergeFavorites(applyChanges(account?.games ?? [], account?.changes ?? {}), readLocal());
     };
 
     const send = async (name, games) => {
@@ -65,8 +78,6 @@ export function createFavorites({ storage, fetchImpl, user = () => '', url = () 
         const body = await response.json();
         return isGameList(body?.games) ? body.games : games;
     };
-
-    let changes = 0; // 付け外しの回数（合わせているあいだに変わったら、合わせた結果を写さない）
 
     // 送受信は1つずつ（同時に押しても、後の変更が前の変更で上書きされないように）
     let queue = Promise.resolve();
@@ -82,25 +93,27 @@ export function createFavorites({ storage, fetchImpl, user = () => '', url = () 
             notify();
             return true;
         }
-        const start = changes;
         try {
+            const response = await fetchImpl(`${url()}/favorites?name=${encodeURIComponent(name)}`);
+            if (!response.ok) throw new Error(`GET /favorites ${response.status}`);
+            const body = await response.json();
+            if (!isGameList(body?.games)) throw new Error('GET /favorites の形が違います');
+            // 読んでいるあいだに名前が変わったら、やめる
+            if (!sameUser(accountName(), name)) return false;
+            // 付け外しは、読み終えてから取り出す（読んでいるあいだに押した分も入る）
+            const sent = readAccount(name)?.changes ?? {};
             const local = readLocal();
-            const account = readAccount(name);
-            let games;
-            if (account?.dirty) {
-                games = await send(name, mergeFavorites(account.games, local));
-            } else {
-                const response = await fetchImpl(`${url()}/favorites?name=${encodeURIComponent(name)}`);
-                if (!response.ok) throw new Error(`GET /favorites ${response.status}`);
-                const body = await response.json();
-                games = isGameList(body?.games) ? body.games : [];
-                if (local.some((game) => !games.includes(game))) games = await send(name, mergeFavorites(games, local));
+            const server = mergeFavorites(body.games);
+            let games = mergeFavorites(applyChanges(server, sent), local);
+            if (games.join() !== server.join()) games = await send(name, games);
+            // 端末の写しが別の人のものに変わっていたら、触らない
+            const stored = read(ACCOUNT_KEY, null);
+            if (!stored || sameUser(stored.name, name)) {
+                // 送っているあいだに押し直した分は残す（次の sync が送る）
+                const rest = Object.entries(readAccount(name)?.changes ?? {}).filter(([game, on]) => sent[game] !== on);
+                writeAccount(name, games, Object.fromEntries(rest));
             }
-            // 合わせているあいだに名前が変わった・付け外しがあったら、写さない（付け外しの後の sync がもう一度送る）
-            if (sameUser(accountName(), name) && changes === start) {
-                writeAccount(name, games, false);
-                writeLocal([]);
-            }
+            if (sameUser(accountName(), name)) writeLocal(readLocal().filter((game) => !local.includes(game)));
             return true;
         } catch {
             return false;
@@ -111,20 +124,20 @@ export function createFavorites({ storage, fetchImpl, user = () => '', url = () 
 
     // お気に入りを付け外しする。付けたら true
     const toggle = (game) => {
-        const current = list();
-        const next = current.includes(game) ? current.filter((g) => g !== game) : [...current, game];
+        const added = !list().includes(game);
         const name = accountName();
-        changes++;
         if (name) {
-            writeAccount(name, next, true);
+            const account = readAccount(name);
+            writeAccount(name, account?.games ?? [], { ...account?.changes, ...addedChanges(readLocal()), [game]: added });
             writeLocal([]);
             notify();
             sync();
         } else {
-            writeLocal(next);
+            const current = readLocal();
+            writeLocal(added ? [...current, game] : current.filter((g) => g !== game));
             notify();
         }
-        return next.includes(game);
+        return added;
     };
 
     return {

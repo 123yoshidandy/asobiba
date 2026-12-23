@@ -91,11 +91,11 @@ test('ログイン中の付け外しはすぐ出して送る。送れなけれ�
     favorites.toggle('go');
     assert.deepEqual(favorites.list(), ['go']);
     await favorites.sync();
-    assert.equal(JSON.parse(storage.getItem(ACCOUNT_KEY)).dirty, true);
+    assert.deepEqual(JSON.parse(storage.getItem(ACCOUNT_KEY)).changes, { go: true });
     server.down = false;
     assert.equal(await favorites.sync(), true);
     assert.deepEqual(server.users.get('aoi'), ['go']);
-    assert.equal(JSON.parse(storage.getItem(ACCOUNT_KEY)).dirty, false);
+    assert.deepEqual(JSON.parse(storage.getItem(ACCOUNT_KEY)).changes, {});
 });
 
 test('続けて押しても、最後の状態がサーバーに残る', async () => {
@@ -127,4 +127,81 @@ test('壊れた保存の中身は空として読み、変わったら知らせ�
     favorites.subscribe(() => notified++);
     favorites.toggle('go');
     assert.equal(notified, 1);
+});
+
+test('新しい端末で、サーバーの一覧を読み終える前に押しても、サーバーの分は消えない', async () => {
+    const server = fakeServer({ aoi: ['azul', 'chess', 'go'] });
+    const { favorites } = setup({ user: 'aoi', server });
+    favorites.sync();
+    favorites.toggle('shogi');
+    await favorites.sync();
+    assert.deepEqual(server.users.get('aoi'), ['azul', 'chess', 'go', 'shogi']);
+    assert.deepEqual(favorites.list(), ['azul', 'chess', 'go', 'shogi']);
+});
+
+test('読み込みに失敗したあとに押しても、サーバーの分は消えない。読めないあいだは送らない', async () => {
+    const server = fakeServer({ aoi: ['azul', 'chess'] });
+    const { favorites } = setup({ user: 'aoi', server });
+    server.down = true;
+    assert.equal(await favorites.sync(), false);
+    favorites.toggle('shogi');
+    assert.equal(await favorites.sync(), false);
+    assert.deepEqual(server.calls, []);
+    server.down = false;
+    await favorites.sync();
+    assert.deepEqual(server.users.get('aoi'), ['azul', 'chess', 'shogi']);
+});
+
+test('古い写しの端末で押しても、ほかの端末で足した分は残り、外した分は戻らない', async () => {
+    const storage = memoryStorage({ [ACCOUNT_KEY]: JSON.stringify({ name: 'aoi', games: ['azul', 'go'], changes: {} }) });
+    const server = fakeServer({ aoi: ['azul', 'chess'] });
+    const { favorites } = setup({ user: 'aoi', storage, server });
+    favorites.toggle('shogi');
+    await favorites.sync();
+    assert.deepEqual(server.users.get('aoi'), ['azul', 'chess', 'shogi']);
+});
+
+test('前の形の写し（dirty）は、付けたものとして足し、サーバーの分は消さない', async () => {
+    const storage = memoryStorage({ [ACCOUNT_KEY]: JSON.stringify({ name: 'aoi', games: ['shogi'], dirty: true }) });
+    const server = fakeServer({ aoi: ['chess'] });
+    const { favorites } = setup({ user: 'aoi', storage, server });
+    assert.deepEqual(favorites.list(), ['shogi']);
+    await favorites.sync();
+    assert.deepEqual(server.users.get('aoi'), ['chess', 'shogi']);
+});
+
+test('送っているあいだに押し直した分は、失わずに次で送る', async () => {
+    const server = fakeServer();
+    const original = server.fetchImpl;
+    const { favorites } = (() => {
+        let pressed = false;
+        const session = {};
+        server.fetchImpl = async (url, options) => {
+            if (options?.method === 'PUT' && !pressed) {
+                pressed = true;
+                session.favorites.toggle('go');
+            }
+            return original(url, options);
+        };
+        session.favorites = setup({ user: 'aoi', server }).favorites;
+        return session;
+    })();
+    favorites.toggle('go');
+    await favorites.sync();
+    await favorites.sync();
+    assert.deepEqual(server.users.get('aoi'), []);
+    assert.deepEqual(favorites.list(), []);
+});
+
+test('別の名前でログインし直しても、前の人の付け外しは送らない', async () => {
+    const server = fakeServer({ midori: ['chess'] });
+    const { favorites, session } = setup({ user: 'aoi', server });
+    server.down = true;
+    favorites.toggle('go');
+    await favorites.sync();
+    server.down = false;
+    session.user = 'midori';
+    await favorites.sync();
+    assert.deepEqual(server.users.get('midori'), ['chess']);
+    assert.equal(server.users.has('aoi'), false);
 });
