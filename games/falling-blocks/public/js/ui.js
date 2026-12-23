@@ -24,6 +24,7 @@ const GAME = 'falling-blocks';
 const DT = 1 / FPS;
 const MAX_STEPS_PER_FRAME = 6;
 const MAX_LOG = 60;
+const RESUME_SECONDS = 2;      // 一時停止から戻るとき、動き出すまでの数え
 const RESULT_DELAY_MS = 700;   // 終わってから、結果を出すまで（最後の盤を見せる）
 
 const $ = (id) => document.getElementById(id);
@@ -42,6 +43,7 @@ export default class UI {
         this.stats = normalizeStats(load('stats'));
         this.game = null;
         this.paused = false;
+        this.resumeLeft = 0;            // 再開の数えの残り（秒）。この間はゲームを進めない
         this.resultShown = false;
         this.endedAt = 0;
         this.started = 0;
@@ -166,6 +168,7 @@ export default class UI {
         this.game.emit = (event) => this.onEvent(event);
         this.started = Date.now();
         this.paused = false;
+        this.resumeLeft = 0;            // 再開の数えの残り（秒）。この間はゲームを進めない
         this.resultShown = false;
         this.outcome = null;            // 終わったゲームの結果（record が入れる）
         this.endedAt = 0;
@@ -273,7 +276,9 @@ export default class UI {
         const dt = Math.min(0.1, Math.max(0, (now - this.last) / 1000));
         this.last = now;
         const running = game.phase === 'countdown' || game.phase === 'play';
-        if (!this.paused && running) {
+        if (!this.paused && this.resumeLeft > 0) {
+            this.countResume(dt);
+        } else if (!this.paused && running) {
             this.acc += dt;
             let steps = 0;
             while (this.acc >= DT && steps < MAX_STEPS_PER_FRAME && (game.phase === 'countdown' || game.phase === 'play')) {
@@ -329,7 +334,9 @@ export default class UI {
             ctx.translate((Math.random() - 0.5) * this.shake * 0.5, (Math.random() - 0.5) * this.shake * 0.5);
         }
         const flash = this.reduceMotion.matches ? [] : this.flash;
-        drawBoard(ctx, sceneOf(game, { flash }));
+        const scene = sceneOf(game, { flash });
+        if (this.resumeLeft > 0) scene.banner = String(Math.ceil(this.resumeLeft));
+        drawBoard(ctx, scene);
     }
 
     setText(id, text) {
@@ -429,7 +436,7 @@ export default class UI {
 
     command(command) {
         const game = this.game;
-        if (!game || this.paused || game.phase !== 'play') return false;
+        if (!game || this.paused || this.resumeLeft > 0 || game.phase !== 'play') return false;
         if (this.inRace && !this.race?.canPlay()) return false;
         const ok = applyCommand(game, command);
         if (!ok && command.type === 'hold') music.play('error', { volume: 0.7 });
@@ -529,6 +536,19 @@ export default class UI {
         this.paused = false;
         this.last = performance.now();
         this.acc = 0;
+        // 落ちているブロックに目と指を戻す間を作る。ゲームは進めないので、記録には影響しない
+        const { phase, countdown } = this.game;
+        if (phase === 'play' || (phase === 'countdown' && countdown < RESUME_SECONDS * FPS)) {
+            this.resumeLeft = RESUME_SECONDS;
+            music.play('select');
+        }
+    }
+
+    countResume(dt) {
+        const before = Math.ceil(this.resumeLeft);
+        this.resumeLeft = Math.max(0, this.resumeLeft - dt);
+        const after = Math.ceil(this.resumeLeft);
+        if (after > 0 && after !== before) music.play('select');
     }
 
     openMenu(note = '') {
