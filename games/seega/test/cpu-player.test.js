@@ -197,3 +197,22 @@ describe('強さの差', () => {
         expect(r.winsA).toBeGreaterThanOrEqual(r.winsB);
     }, 120000);
 });
+
+describe('ふつうの見落とし', () => {
+    it('ふつうは、ときどき読みが指さない手を指す（見落とし）', () => {
+        // 黒も白も、すぐには取れない形
+        const view = createGameView(setPosition(newGame([true, false]), { a1: 1, c1: 1, e2: 1, a5: 2, c5: 2, e4: 2 }), 0);
+        const picks = () => Array.from({ length: 200 }, (_, n) => JSON.stringify(decide({ ...view, ply: n }, 'normal')));
+        const { slip } = LEVELS.normal;
+        let read;
+        try {
+            LEVELS.normal.slip = 0;
+            read = new Set(picks());
+        } finally {
+            LEVELS.normal.slip = slip;
+        }
+        const missed = picks().filter(c => !read.has(c)).length;
+        expect(missed).toBeGreaterThan(0);
+        expect(missed).toBeLessThan(160);
+    });
+});
