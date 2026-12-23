@@ -1,4 +1,4 @@
-// packages/motion 0.3.0 からコピーしたファイル。ここでは直さず、packages/motion で直してから同期する
+// packages/motion 0.4.0 からコピーしたファイル。ここでは直さず、packages/motion で直してから同期する
 /**
  * 駒やカードの動き（共通の部品）
  *
@@ -94,6 +94,12 @@ export function hold(base) {
     const length = ms(base);
     if (!enabled() || length <= 0) return Promise.resolve();
     return track(new Promise(resolve => setTimeout(resolve, length)), length);
+}
+
+// 読むための間（場に出た札を見る・知らせを読む）を base ミリ秒数える。動きではないので、動きを減らす設定でも縮めない
+export function read(base) {
+    if (!hasDom() || base <= 0) return Promise.resolve();
+    return track(new Promise(resolve => setTimeout(resolve, base)), base);
 }
 
 export const isIdle = () => pending.size === 0;
