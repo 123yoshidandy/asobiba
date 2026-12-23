@@ -55,8 +55,8 @@ export function createGameView(game, seat, { since = 0 } = {}) {
         affordable: myTurn && game.phase === 'main'
             ? [...game.pyramidCards(), ...me.reserved.map(r => r.id)].filter(id => canAfford(me, CARDS[id]))
             : [],
-        logs: game.logs.slice(Math.max(0, since)),
-        logCount: game.logs.length,
+        logs: game.logs.slice(Math.max(0, since - (game.logDropped || 0))),
+        logCount: (game.logDropped || 0) + game.logs.length,
         events: game.events.map(event => hideEvent(event, seat))
     };
 }

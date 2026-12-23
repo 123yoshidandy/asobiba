@@ -14,7 +14,7 @@ export function createGameView(game, seat, { since = 0 } = {}) {
         ...game.publicState(),
         hand: mine && game.players[seat].lives > 0 ? [...game.players[seat].hand] : [],
         winners: [...game.winners],
-        logs: game.logs.slice(Math.max(0, since)),
-        logCount: game.logs.length
+        logs: game.logs.slice(Math.max(0, since - (game.logDropped || 0))),
+        logCount: (game.logDropped || 0) + game.logs.length
     };
 }

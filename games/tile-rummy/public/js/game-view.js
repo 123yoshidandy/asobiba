@@ -15,7 +15,7 @@ export function createGameView(game, seat, { since = 0 } = {}) {
         winners: [...game.winners],
         deltas: [...game.deltas],
         reveal: game.phase === 'end' ? game.reveal.map(hand => [...hand]) : [],
-        logs: game.logs.slice(Math.max(0, since)),
-        logCount: game.logs.length
+        logs: game.logs.slice(Math.max(0, since - (game.logDropped || 0))),
+        logCount: (game.logDropped || 0) + game.logs.length
     };
 }

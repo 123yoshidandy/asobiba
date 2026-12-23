@@ -16,8 +16,8 @@ export function createGameView(game, seat, { since = 0, events = true } = {}) {
         hand: mine ? [...game.players[seat].hand] : [],
         plays: mine && game.turn === seat ? game.legalPlays(seat) : [],
         winners: [...game.winners],
-        logs: game.logs.slice(Math.max(0, since)),
-        logCount: game.logs.length,
+        logs: game.logs.slice(Math.max(0, since - (game.logDropped || 0))),
+        logCount: (game.logDropped || 0) + game.logs.length,
         events: events ? game.events.map(event => hideEvent(event, mine ? seat : null)) : []
     };
 }
