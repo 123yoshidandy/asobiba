@@ -190,6 +190,12 @@ button { font: inherit; color: inherit; touch-action: manipulation; }
 }
 .weather svg { width: 20px; height: 20px; }
 .last { color: var(--gold); }
+/* 狭い縦画面では、天気の名前などを省いて、行動の数を切らさない */
+@media (max-width: 440px) {
+    .turn-info { gap: 5px; font-size: 12px; justify-content: safe center; }
+    .turn-info .wide { display: none; }
+    .weather { padding: 2px 4px; }
+}
 
 #play {
     flex: 1;
