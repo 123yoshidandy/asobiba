@@ -9,7 +9,7 @@
 
 import { isClan, isTactic, isJoker, WILDS, MODES, TACTICS, TACTIC_NAMES, COLOR_NAMES, wildChoices, cardLabel } from './game.js';
 import { KIND_NAMES, kindOf, COLORS } from './formation.js';
-import LocalGameController, { loadSavedGame, clearSavedGame, CPU_STEP_DELAY_MS } from './game-controller.js';
+import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame, CPU_STEP_DELAY_MS } from './game-controller.js';
 import { normalizeLevel } from './cpu-player.js';
 import { symbolsSvg, cardHtml, chipHtml, cardBackHtml, shape, TACTIC_MARKS } from './art.js';
 import { renderHelpPictures as renderHelpScenes } from './help-pictures.js';
@@ -19,6 +19,7 @@ import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl, GAME } from './online-config.js';
 import { recordResult } from './netplay/user-stats.js';
+import { notifyBrokenSave } from './safe-storage.js';
 
 // 自分の操作の音：カードを出す・石を主張する・パス・戻す・番を終えて引く
 const COMMAND_SOUND = { play: 'place', claim: 'capture', pass: 'select', return: 'pay', end: 'draw' };
@@ -102,7 +103,7 @@ export default class UI {
         this.stopGame();
         $('#screen-game').hidden = true;
         $('#screen-title').hidden = false;
-        $('#resume').hidden = !loadSavedGame();
+        $('#resume').hidden = !peekSavedGame();
         $('#online-button').hidden = !this.online.available;
     }
 
@@ -177,6 +178,10 @@ export default class UI {
         $('#resume').addEventListener('click', () => {
             const saved = loadSavedGame();
             if (saved) this.startGame(saved);
+            else {
+                notifyBrokenSave();
+                this.showTitle();
+            }
         });
         $('#level').addEventListener('click', (event) => {
             const button = event.target.closest('[data-level]');

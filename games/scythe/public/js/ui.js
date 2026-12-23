@@ -14,7 +14,7 @@ import {
 } from './rules.js';
 import { MIN_PLAYERS, MAX_PLAYERS } from './game.js';
 import { LEVELS, normalizeLevel } from './cpu-player.js';
-import LocalGameController, { loadSavedGame, clearSavedGame } from './game-controller.js';
+import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
 import BoardView, { RES_COLORS, RES_GLYPH } from './board-view.js';
 import { renderHelpPictures } from './help-pictures.js';
 import { music } from './music.js';
@@ -23,7 +23,7 @@ import * as PieceMotion from './piece-motion.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl, GAME } from './online-config.js';
 import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-stats.js';
-import { loadJson, saveJson } from './safe-storage.js';
+import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
 
 // 自分の操作の音（書いていない行動は place）
 const COMMAND_SOUND = {
@@ -182,13 +182,18 @@ export default class UI {
         segment($('#level'), Object.entries(LEVELS), 'level');
         segment($('#faction'), [['random', 'おまかせ'], ...FACTION_KEYS.map(k => [k, `${factionDot(k)}${FACTIONS[k].name}`])], 'faction');
         segment($('#mat'), [['random', 'おまかせ'], ...MAT_KEYS.map(k => [k, `${MATS[k].no} ${MATS[k].name}`])], 'mat');
-        $('#resume').hidden = !loadSavedGame();
+        $('#resume').hidden = !peekSavedGame();
         $('#online-button').hidden = !this.online.available;
     }
 
     start(resume) {
         this.cancelResult?.();
         const saved = resume ? loadSavedGame() : null;
+        if (resume && !saved) {
+            notifyBrokenSave();
+            this.showTitle();
+            return;
+        }
         let setup = saved;
         if (!setup) {
             clearSavedGame();

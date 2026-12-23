@@ -16,6 +16,7 @@ import * as Motion from './motion/motion.js';
 import { measure, animate, trickKey } from './animator.js';
 import { renderHelpPictures } from './help-pictures.js';
 import { preventZoom, registerServiceWorker } from './pwa.mjs';
+import { notifyBrokenSave } from './safe-storage.js';
 
 const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3', 'CPU4'];
 const HUMAN_NAME = () => currentUser() || 'あなた';
@@ -148,7 +149,7 @@ function renderTitle() {
     $('#mission-number').textContent = m;
     const attempts = app.progress.attempts[m] ?? 0;
     $('#mission-progress').textContent = app.progress.cleared[m] ? `クリア（${app.progress.cleared[m]}回）` : attempts ? `挑戦${attempts}回` : missionSummary(m);
-    $('#resume-button').hidden = !LocalGameController.loadSaved();
+    $('#resume-button').hidden = !LocalGameController.peekSaved();
     $('#online-button').hidden = !online.available;
 }
 
@@ -880,6 +881,10 @@ function init() {
     $('#resume-button').addEventListener('click', () => {
         const saved = LocalGameController.loadSaved();
         if (saved) startGame(saved);
+        else {
+            notifyBrokenSave();
+            renderTitle();
+        }
     });
     $('#play').addEventListener('click', onPlayClick);
 

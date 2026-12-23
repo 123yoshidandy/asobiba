@@ -4,7 +4,7 @@
  * 選択待ちの種類ごとに、押せるものを光らせ、下の欄に短い文とボタンを出す。選ぶものが多いときはシートで選ぶ
  */
 
-import LocalGameController, { loadSavedGame, clearSavedGame } from './game-controller.js';
+import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
 import { LEVELS, normalizeLevel, suggestSetup } from './cpu-player.js';
 import { paymentOptions, MIN_PLAYERS, MAX_PLAYERS } from './game.js';
 import {
@@ -20,6 +20,7 @@ import { currentUser, recordResult, outcomeFromWinners } from './netplay/user-st
 import { getServerUrl, GAME } from './online-config.js';
 import * as Motion from './motion/motion.js';
 import { renderHelpPictures } from './help-pictures.js';
+import { notifyBrokenSave } from './safe-storage.js';
 
 const $ = (id) => document.getElementById(id);
 const SETTINGS_KEY = 'wingspan.settings';
@@ -91,7 +92,7 @@ export default class UI {
     renderTitle() {
         $('cpu-count').innerHTML = [1, 2, 3, 4].map(n => `<button role="radio" data-cpus="${n}" aria-checked="${n === this.settings.cpus}">${n}</button>`).join('');
         $('level').innerHTML = Object.entries(LEVELS).map(([key, name]) => `<button role="radio" data-level="${key}" aria-checked="${key === this.settings.level}">${name}</button>`).join('');
-        $('resume').hidden = !loadSavedGame();
+        $('resume').hidden = !peekSavedGame();
         $('online-button').hidden = !this.online?.available;
         $('title-art').innerHTML = titleArt();
     }
@@ -853,6 +854,10 @@ export default class UI {
         $('resume').addEventListener('click', () => {
             const saved = loadSavedGame();
             if (saved) this.startGame(saved);
+            else {
+                notifyBrokenSave();
+                this.renderTitle();
+            }
         });
         // オンライン対戦は、確かめてから部屋を出る（抜けた席は CPU が引き継ぐ）
         $('home').addEventListener('click', () => (this.controller?.isOnline ? this.online.confirmLeave() : this.showTitle()));
