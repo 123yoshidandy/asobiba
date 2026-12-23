@@ -255,6 +255,7 @@ export default class UI {
 
     refreshTitle() {
         this.els.resume.hidden = !this.freeSave();
+        this.els.start.className = this.els.resume.hidden ? 'btn primary' : 'btn secondary'; // 途中の対局があるときは「続きから」が主
         const difficulty = normalizeDifficulty(this.difficulty);
         this.els.difficulty.querySelectorAll('button').forEach(button => button.setAttribute('aria-checked', String(button.dataset.value === difficulty)));
         const line = (row, legacy) => {
