@@ -296,6 +296,13 @@ button { font: inherit; color: inherit; touch-action: manipulation; }
     font-weight: 800;
     font-size: 15px;
 }
+/* 狭い画面では、虹色・残りの手数まで入るように詰める。終局では、使えないヒントをしまって「結果」に譲る */
+@media (max-width: 420px) {
+    #topbar { padding: 2px 4px; }
+    #topbar .icon-btn { width: 34px; }
+    .tokens { gap: 6px; }
+}
+#topbar:has(> #result-button:not([hidden])) > #hint { display: none; }
 .token { display: inline-flex; align-items: center; gap: 4px; }
 .token.last { color: var(--gold); font-size: 13px; }
 .clue-dot {

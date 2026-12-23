@@ -270,11 +270,14 @@ function render(view) {
 function renderTokens(view) {
     const mistakes = Array.from({ length: MAX_MISTAKES }, (_, i) =>
         `<span class="fuse${i < view.mistakes ? ' on' : ''}"></span>`).join('');
-    const last = view.turnsLeft !== null && view.phase !== 'end' ? `<span class="token last">残り${view.turnsLeft}手</span>` : '';
+    // 山札が尽きたら、枚数（いつも0）の代わりに、残りの手数を出す（両方だと帯からはみ出す）
+    const deck = view.turnsLeft !== null && view.phase !== 'end'
+        ? `<span class="token last">残り${view.turnsLeft}手</span>`
+        : `<span class="token" title="山札"><span class="deck-icon"></span>${view.deckCount}</span>`;
     $('#tokens').innerHTML = `
         <span class="token" title="ヒント"><span class="clue-dot"></span>${view.clues}</span>
         <span class="token" title="ミス">${mistakes}</span>
-        <span class="token" title="山札"><span class="deck-icon"></span>${view.deckCount}</span>${view.variant === 'rainbow' ? '<span class="token variant">虹色</span>' : ''}${last}`;
+        ${deck}${view.variant === 'rainbow' ? '<span class="token variant">虹色</span>' : ''}`;
 }
 
 function renderFireworks(view) {
