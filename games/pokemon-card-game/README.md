@@ -10,7 +10,7 @@
 
 このゲームは、ゲームの作品集 web-games の `games/pokemon-card-game/` にあります（もとは単独のリポジトリ）。
 
-- コマンドは web-games の直下で実行する：`npm install`（直下で1回）、`npm test -w games/pokemon-card-game`、`npm run dev:server -w games/pokemon-card-game`、`npm run build:server -w games/pokemon-card-game`、`npm run deploy:server -w games/pokemon-card-game`
+- コマンドは web-games の直下で実行する：`npm install`（直下で1回）、`npm test -w games/pokemon-card-game`、`npm run dev:server -w games/pokemon-card-game`、`npm run build:server -w games/pokemon-card-game`
 - 部屋の仕組みのサーバー側は、web-games の `packages/netplay-kit/server/` を `netplay-kit/server/*.js` として import する（写しは持たない。esbuild で Lambda 用に1つにまとめる）
 - 画面側の `public/js/netplay/` は netplay-kit の写し（ビルドの仕組みがないため）。直すときは netplay-kit で直し、直下で `node packages/netplay-kit/scripts/sync.mjs games/pokemon-card-game` を実行する（`check` を付けると、手で直されていないかを確かめる）。版は `netplay-kit.lock.json`
 - 公開先は https://123yoshidandy.github.io/asobiba/pokemon-card-game/。サーバーは全ゲームで1つにまとめたもので、main への push で自動デプロイする（`.github/workflows/deploy-server.yml`。[docs/server-merge.md](../../docs/server-merge.md)）
@@ -152,7 +152,7 @@ npm run deck-search -w games/pokemon-card-game -- --minutes 5 --with SV6-120   #
 
 ## 開発
 
-必要なもの：Node.js 22 以上、Python 3（画面を手元で配信するため）、AWS SAM CLI（サーバーをデプロイするとき）
+必要なもの：Node.js 22 以上、Python 3（画面を手元で配信するため）
 
 ```bash
 npm install
@@ -160,7 +160,6 @@ npm test                                   # ルール・CPU・オンライン�
 npm run cpu-match                          # CPU 同士で、構築済みデッキの総当たり
 python3 -m http.server 8080 --directory public   # http://localhost:8080/ で遊ぶ
 npm run dev:server                         # 手元のオンライン対戦のサーバー（ws://localhost:8787。PORT で変えられる）
-npm run deploy:server                      # AWS にデプロイ（スタック pokemon-card-game-online）
 ```
 
 オンライン対戦の部屋の仕組みは、共通部品 netplay-kit を使っています（サーバー側は web-games の `packages/netplay-kit` を import し、画面側は `public/js/netplay/` にコピー。コピーは直接は直さない）。ゲームの中身は `server/src/game-definition.js` です。共有デッキの操作（取得・作成・保存・初期に戻す・削除）だけは、部屋の処理に渡す前に `server/src/handler.js`（手元では `server/dev-server.js`）で受け取り、部屋と同じ DynamoDB のテーブルに、デッキごとに期限なしで保存します（構築済みデッキは、変えた内容か、削除した印だけを保存します）。サーバーは操作の記録だけを保存し、操作のたびに記録から対戦を再現します。デッキは対戦の最初に、各プレイヤーが送ります。
