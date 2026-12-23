@@ -1,5 +1,5 @@
 /**
- * カップルのソルバー（DOM に触れない。乱数も時刻も使わない）
+ * カップルのソルバー（DOM に触れない。時刻は使わず、難しさの判定の乱数はシード付き）
  *
  * 山札の並びも見たうえで、全部取りきるまでの手順を深さ優先で探す
  * - 勝ち負けに関わるのはランクだけ（スートは関係しない）ので、札はランクだけで扱う
@@ -15,6 +15,7 @@
  */
 
 import { CELLS, NEIGHBORS, rankOf, createGame, mixSeed, pairCommand } from './game.js';
+import { createRandom, randomInt } from './random.js';
 
 export const DEFAULT_MAX_NODES = 300000;
 // 「解ける配置だけ」で、1つの配置を調べる上限と、調べる配置の数の上限
@@ -175,6 +176,109 @@ export function solvableSeed(base) {
         seed = pickSolvableSeed(base);
         if (dealt.size > 200) dealt.clear();
         dealt.set(base, seed);
+    }
+    return seed;
+}
+
+// ---- 難しさ ----
+
+/**
+ * 難しさは、「読みなしの打ち手」が上がれた回数で決める（取れる組があれば、どれでもよいので取る。なければ、今の札をでたらめな空きに置く。待ったなし）
+ * RATE_TRIALS 回のうち min〜max 回上がれた配置を使う。打ち手はシード付きの乱数で、回数で打ち切るので、どの端末でも同じ配置になる
+ */
+export const DIFFICULTIES = [
+    { id: 'easy', label: 'やさしい', min: 18, max: 20 },
+    { id: 'normal', label: 'ふつう', min: 10, max: 17 },
+    { id: 'hard', label: 'むずかしい', min: 0, max: 9 }
+];
+export const DEFAULT_DIFFICULTY = 'normal';
+export const RATE_TRIALS = 20;
+export const LEVEL_MAX_TRIES = 300;
+
+export const normalizeDifficulty = (value) => (DIFFICULTIES.some(level => level.id === value) ? value : DEFAULT_DIFFICULTY);
+
+// 読みなしで1回遊ぶ。上がれたら true
+function playGreedy(start, random) {
+    const s = copy(start);
+    const moves = [];
+    const empty = [];
+    for (;;) {
+        const rank = s.n > 0 ? s.stock[s.n - 1] : EMPTY;
+        moves.length = 0;
+        empty.length = 0;
+        const freeByRank = []; // ランク → 空きに接しているセル
+        let left = 0;
+        for (let cell = 0; cell < CELLS; cell++) {
+            if (s.field[cell] === EMPTY) {
+                empty.push(cell);
+                continue;
+            }
+            left++;
+            if (!free(s, cell)) continue;
+            const r = s.field[cell];
+            if (r === rank) moves.push({ type: 'take', cell });
+            const mates = (freeByRank[r] ??= []);
+            for (const other of mates) moves.push({ type: 'pair', a: other, b: cell });
+            mates.push(cell);
+        }
+        if (!left && !s.n) return true;
+        if (moves.length) {
+            const move = moves[randomInt(random, moves.length)];
+            if (move.type === 'take') s.n--;
+            else s.field[move.b] = EMPTY;
+            s.field[move.type === 'take' ? move.cell : move.a] = EMPTY;
+        } else if (s.n && empty.length) {
+            s.field[empty[randomInt(random, empty.length)]] = rank;
+            s.n--;
+        } else return false;
+    }
+}
+
+/**
+ * 配置 seed の、読みなしの打ち手の上がり回数が min〜max に入るか。外れると決まったところで打ち切る
+ * 返り値：{ fits, won（1回でも上がれたか＝取りきれる配置） }
+ */
+export function rateDeal(seed, { min, max }, trials = RATE_TRIALS) {
+    const start = fromGame(createGame({ seed }));
+    const random = createRandom(mixSeed(seed, 0));
+    let wins = 0;
+    for (let i = 0; i < trials && wins <= max && wins + (trials - i) >= min; i++) {
+        if (playGreedy(start, random)) wins++;
+        if (wins >= min && wins + (trials - i - 1) <= max) break;
+    }
+    return { fits: wins >= min && wins <= max, won: wins > 0 };
+}
+
+/**
+ * 難しさに合う配置を探すジェネレーター。1つ調べるたびに { seed, solved } を返し、solved（難しさに合い、取りきれる）で終わる
+ * maxTries まで見つからなければ、難しさを問わない解ける配置にする（まず起きない）
+ */
+export function* levelCandidates(base, difficulty, { maxTries = LEVEL_MAX_TRIES, maxNodes = SELECT_MAX_NODES } = {}) {
+    const level = DIFFICULTIES.find(item => item.id === normalizeDifficulty(difficulty));
+    for (let index = 0; index < maxTries; index++) {
+        const seed = mixSeed(base, index);
+        const { fits, won } = rateDeal(seed, level);
+        const solved = fits && (won || solve(createGame({ seed }), { maxNodes }).status === 'solved');
+        yield { seed, solved };
+        if (solved) return;
+    }
+    yield { seed: pickSolvableSeed(base), solved: true };
+}
+
+export function pickLevelSeed(base, difficulty, options) {
+    for (const candidate of levelCandidates(base, difficulty, options)) if (candidate.solved) return candidate.seed;
+    return pickSolvableSeed(base);
+}
+
+// pickLevelSeed の答えを覚える版（オンラインの再生は、手のたびに呼ぶ）
+const leveled = new Map();
+export function levelSeed(base, difficulty) {
+    const key = `${base}:${difficulty}`;
+    let seed = leveled.get(key);
+    if (seed === undefined) {
+        seed = pickLevelSeed(base, difficulty);
+        if (leveled.size > 200) leveled.clear();
+        leveled.set(key, seed);
     }
     return seed;
 }

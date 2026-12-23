@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { createGame, applyCommand, mixSeed, commandError } from '../public/js/game.js';
-import { solve, solvableCandidates, pickSolvableSeed, solvableSeed, firstChoice, SELECT_MAX_TRIES, _internals } from '../public/js/solver.js';
+import { solve, solvableCandidates, pickSolvableSeed, solvableSeed, firstChoice, pickLevelSeed, rateDeal, levelCandidates, DIFFICULTIES, normalizeDifficulty, SELECT_MAX_TRIES, _internals } from '../public/js/solver.js';
 import { makeGame, at } from './helpers.js';
 
 describe('ソルバー', () => {
@@ -88,6 +88,29 @@ describe('解ける配置を選ぶ', () => {
         expect(list.length).toBeGreaterThan(0);
         expect(list.length).toBeLessThanOrEqual(SELECT_MAX_TRIES);
         expect(list.slice(0, -1).every(candidate => !candidate.solved)).toBe(true);
+    });
+});
+
+describe('難しさ', () => {
+    it('選んだ配置は取りきれて、読みなしの打ち手の上がり回数が、難しさの幅に入る', () => {
+        for (const level of DIFFICULTIES) {
+            for (const base of [1, 2, 3]) {
+                const seed = pickLevelSeed(base, level.id);
+                expect(pickLevelSeed(base, level.id)).toBe(seed);
+                expect(rateDeal(seed, level).fits).toBe(true);
+                expect(solve(createGame({ seed })).status).toBe('solved');
+            }
+        }
+    });
+
+    it('上限まで合う配置がなければ、難しさを問わない解ける配置にする', () => {
+        const list = [...levelCandidates(5, 'hard', { maxTries: 0 })];
+        expect(list).toEqual([{ seed: pickSolvableSeed(5), solved: true }]);
+    });
+
+    it('知らない難しさは、ふつうにする', () => {
+        expect(normalizeDifficulty(undefined)).toBe('normal');
+        expect(normalizeDifficulty('hard')).toBe('hard');
     });
 });
 

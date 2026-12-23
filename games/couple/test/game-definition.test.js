@@ -3,7 +3,7 @@ import { GameError } from 'netplay-kit/server/room-service.js';
 import definition from '../server/src/game-definition.js';
 import adapter, { formatMeasure, encodeCommand, decodeCommand } from '../public/js/race-adapter.js';
 import { createGame, applyCommand } from '../public/js/game.js';
-import { solve, solvableSeed } from '../public/js/solver.js';
+import { solve, solvableSeed, pickLevelSeed } from '../public/js/solver.js';
 import { createSoloRace, checkSoloRaceCommand, applySoloRaceCommand, standings, cpuMeasureAt } from '../public/js/solo-race/solo-race.js';
 
 const settings = () => ({ minutes: 5 });
@@ -20,9 +20,11 @@ function solvedLog() {
 }
 
 describe('オンライン（同じ配牌で上がりの早さを競う）の定義', () => {
-    it('ロビーの設定は時間・CPU の強さ。知らない値は断る', () => {
-        expect(definition.settings.defaults()).toEqual({ minutes: 5, cpuLevel: 'normal' });
-        expect(definition.settings.validate({ minutes: 10 }, definition.settings.defaults())).toEqual({ minutes: 10, cpuLevel: 'normal' });
+    it('ロビーの設定は時間・難しさ・CPU の強さ。知らない値は断る', () => {
+        expect(definition.settings.defaults()).toEqual({ minutes: 5, difficulty: 'normal', cpuLevel: 'normal' });
+        expect(definition.settings.validate({ minutes: 10 }, definition.settings.defaults())).toEqual({ minutes: 10, difficulty: 'normal', cpuLevel: 'normal' });
+        expect(definition.settings.validate({ difficulty: 'hard' }, definition.settings.defaults()).difficulty).toBe('hard');
+        expect(() => definition.settings.validate({ difficulty: 'x' }, definition.settings.defaults())).toThrow(GameError);
         expect(() => definition.settings.validate({ minutes: 4 }, definition.settings.defaults())).toThrow(GameError);
     });
 
@@ -52,6 +54,13 @@ describe('オンライン（同じ配牌で上がりの早さを競う）の定�
             const game = adapter.create({ seed, settings: settings() });
             expect(solve(game, { maxNodes: 300000 }).status).toBe('solved');
         }
+    });
+
+    it('難しさのある部屋は、難しさに合う配牌になる。ない部屋は、これまでの配牌のまま', () => {
+        const hard = adapter.create({ seed: 11, settings: { minutes: 5, difficulty: 'hard' } });
+        expect(hard.seed).toBe(pickLevelSeed(11, 'hard'));
+        expect(adapter.replay({ seed: 11, settings: { minutes: 5, difficulty: 'hard' }, log: [] }).field).toEqual(hard.field);
+        expect(adapter.create({ seed: 11, settings: settings() }).seed).toBe(solvableSeed(11));
     });
 
     it('取れない組・置けない場所・知らない文字・上がったあとの手を含む記録は再生しない', () => {

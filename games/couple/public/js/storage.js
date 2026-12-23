@@ -2,6 +2,7 @@
  * 端末への保存（localStorage）。使えない・壊れているときは、何も保存されていないものとして動く
  *   couple.save      ふつうのゲームの途中経過（シード・操作の列・経過時間）
  *   couple.stats     記録（stats.js）
+ *   couple.difficulty 次に配る配置の難しさ
  *   couple.sound     音の ON/OFF（music.js）
  */
 
