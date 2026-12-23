@@ -220,7 +220,7 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
     justify-content: center;
     gap: 12px;
     width: min(100%, 300px);
-    height: min(calc(100cqh - 62px), 140px);
+    height: min(calc(100cqh - 100px), 140px);
     min-height: 74px;
     border-radius: 50%;
     background: radial-gradient(ellipse at 50% 40%, rgba(120, 214, 240, .35), rgba(20, 96, 127, .2) 60%, rgba(255, 255, 255, .04));
@@ -257,6 +257,9 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 }
 .say:empty { visibility: hidden; }
 .say b { color: var(--gold); }
+.say .nm, .recent .nm { display: inline-block; max-width: 7em; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; vertical-align: bottom; }
+.recent { flex: none; display: flex; flex-direction: column; align-items: center; width: min(100%, 340px); height: 30px; margin: 0; font-size: 11px; line-height: 15px; color: var(--muted); }
+.recent span { max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 
 /* 重ねて並べる札の列。--n は枚数。枚数が多いほど、重なりを深くする */
 .fan {
@@ -327,6 +330,8 @@ dialog h2:focus-visible { outline: none; }
 .result-list li.best { box-shadow: inset 0 0 0 2px var(--gold); }
 .r-place { min-width: 40px; font-weight: 800; color: var(--gold); }
 .r-name { font-weight: 800; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.result-list li:has(.r-books) { flex-wrap: wrap; row-gap: 2px; }
+.r-books { flex: 1 0 100%; font-size: 12px; color: var(--muted); }
 .r-count { margin-left: auto; font-size: 14px; }
 .r-count b { font-size: 17px; }
 .log-list { gap: 2px; font-size: 13px; line-height: 1.6; }
