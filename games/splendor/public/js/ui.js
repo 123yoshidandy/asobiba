@@ -287,6 +287,9 @@ export default class UI {
         if (!this.myTurn() || color === GOLD || this.view.bank[color] === 0) return;
         const current = this.selection?.kind === 'tokens' ? { ...this.selection.tokens } : {};
         const colors = Object.keys(current);
+        // 理由が分からないまま選択が変わるときは、知らせる
+        if (current[color] === 1 && colors.length === 1 && this.view.bank[color] < 4) this.toast('同じ色を2個取れるのは、4個以上残っている色だけです');
+        else if (!current[color] && colors.length >= 3) this.toast('取れるのは3色までです。最初に選んだ色を外しました');
         if (current[color] === 1 && colors.length === 1 && this.view.bank[color] >= 4) current[color] = 2;
         else if (current[color]) delete current[color];
         else if (colors.some(c => current[c] === 2)) {
@@ -306,6 +309,15 @@ export default class UI {
         if (colors.length === 1 && tokens[colors[0]] === 2) return this.view.bank[colors[0]] >= 4;
         const available = COLORS.filter(c => this.view.bank[c] > 0).length;
         return colors.length > 0 && colors.length === Math.min(3, available);
+    }
+
+    // 「取る」を押せないときの、あと何が要るか
+    takeNote(tokens) {
+        if (this.takeIsValid(tokens)) return '';
+        const colors = Object.keys(tokens);
+        const need = Math.min(3, COLORS.filter(c => this.view.bank[c] > 0).length) - colors.length;
+        const twin = colors.length === 1 && this.view.bank[colors[0]] >= 4;
+        return `あと${need}色${twin ? '（同じ色を押すと2個）' : ''}`;
     }
 
     pickCard(card, reserved) {
@@ -571,7 +583,8 @@ export default class UI {
                 <button class="btn small primary" data-act="discard" ${total === view.discardCount ? '' : 'disabled'}>返す</button>`;
         } else if (sel?.kind === 'tokens') {
             const chips = Object.entries(sel.tokens).flatMap(([c, n]) => Array.from({ length: n }, () => tokenChip(c))).join('');
-            html = `<span class="act-chips">${chips}</span>
+            const note = this.takeNote(sel.tokens);
+            html = `<span class="act-chips">${chips}</span>${note ? `<span class="act-note">${note}</span>` : ''}
                 <button class="btn small primary" data-act="take" ${this.takeIsValid(sel.tokens) ? '' : 'disabled'}>取る</button>${cancel}`;
         } else if (sel?.kind === 'card') {
             const affordable = canAfford(me, CARDS[sel.card]);
