@@ -92,6 +92,20 @@ describe('CPU の強さ（3段階）', () => {
         }
     });
 
+    it('ふつうは、ときどき駒を無料で取られる手を指す（見落とし）', () => {
+        const view = viewOf(boardFrom(['', '', '...w', '', '.r...r']));
+        const moves = Array.from({ length: 200 }, (_, ply) => chooseMove({ ...view, ply }, 'normal').path.map(sqName).join('-'));
+        const lost = moves.filter(m => ['b4-c5', 'f4-e5'].includes(m)).length;
+        expect(lost).toBeGreaterThan(0);
+        expect(lost).toBeLessThan(60);
+    });
+
+    it('ふつうは、1手で勝てる手を必ず指す', () => {
+        // 赤が b4 に出ると、白 a5 は動けない
+        const view = viewOf(boardFrom(['', '', '', 'w', '', 'r.r...r']));
+        for (let ply = 0; ply < 100; ply++) expect(chooseMove({ ...view, ply }, 'normal').path.map(sqName).join('-'), `${ply}`).toBe('a3-b4');
+    });
+
     it('取った駒の数が大きい手を選ぶ（つよいは、続けて取れる手を見逃さない）', () => {
         // 分かれ道：左へ行けば2つ、右へ行けば1つ取れる。つよいは、取ったあとの形も読んで選ぶ
         const view = viewOf(boardFrom(['', '..w', '', '..w.w', '...r']));
