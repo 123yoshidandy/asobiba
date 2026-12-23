@@ -4,8 +4,9 @@
  *
  * 強さ（読みは engine.js。深さと局面の数で打ち切り、時間は使わない）
  * - やさしい：ほとんど合法手からの無作為（読まない）。1割強だけ、2手読み（相手を全部返す手と、全部返される手は分かる）に点の大きな迷いを足して指す
- * - ふつう：3手読み。残り8マスから読み切る
- * - つよい：必ず4手、局面の上限まで深く（7手まで）。残り12マスから読み切る
+ * - ふつう：3手読み。残り8マスから読み切る。ただし見落としがある（ときどき読まずに、角を渡さない手から無作為に選ぶ。
+ *   角が取れるとき・相手の石をすべて返せるときは、読みに任せる）
+ * - つよい：必ず5手、局面の上限まで深く（10手まで）。残り15マスから読み切る
  * ミゼール（少ない方が勝ち）は、同じ強さのまま、読みの勝ち負けと見立てを反転する（engine.js）
  * 旧い保存の強さ（expert・hard）は normalizeLevel で つよい に読み替える
  * 局面の上限は、スマホで1手1秒ほどに収まるように決めた（README に測った値を書く）
@@ -14,14 +15,15 @@
 import { createRandom } from './random.js';
 import { createGameView } from './game-view.js';
 import { analyze, WIN } from './engine.js';
-import { colorOf } from './rules.js';
+import { colorOf, applyMove, legalMoves, sizeOf, other } from './rules.js';
 import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
 
 export { CPU_LEVELS };
 export const LEVELS = {
     easy: { depth: 2, exact: 0, noise: 60, margin: Infinity },
-    normal: { depth: 3, exact: 8 },
-    strong: { depth: 4, maxDepth: 7, nodeLimit: 60000, exact: 12, exactLimit: 300000 }
+    // slip：読まずに無作為に選ぶ割合
+    normal: { depth: 3, exact: 8, slip: 0.35 },
+    strong: { depth: 5, maxDepth: 10, nodeLimit: 200000, exact: 15, exactLimit: 1000000 }
 };
 // やさしいが、無作為ではなく読んで指す割合
 const EASY_SENSIBLE = 0.12;
@@ -41,6 +43,25 @@ export function think(view, level = 'normal') {
     return analyze(view.board, colorOf(view.current, view.blackSeat ?? 0), view.misere ? { ...opt, misere: true } : opt);
 }
 
+// 見落とし：読まずに指すマス（読んで指すときは null）
+function slipMove(view, opt, random) {
+    const moves = view.moves ?? [];
+    if (!moves.length) return null;
+    const color = colorOf(view.current, view.blackSeat ?? 0);
+    const n = sizeOf(view.board);
+    const corners = [0, n - 1, n * (n - 1), n * n - 1];
+    // 角が取れるときは、読んで指す
+    if (!view.misere && moves.some(sq => corners.includes(sq))) return null;
+    const boards = moves.map(sq => [sq, applyMove(view.board, sq, color).board]);
+    // 相手の石をすべて返せる手があるときも、読んで指す（ふつうは勝ち、ミゼールは避ける）
+    if (boards.some(([, b]) => !b.includes(other(color)))) return null;
+    if (random() >= opt.slip) return null;
+    // 角を渡す手と、次に自分の石がすべて返される手は、選ばない
+    const safe = boards.filter(([, b]) => legalMoves(b, other(color)).every(reply =>
+        (view.misere || !corners.includes(reply)) && applyMove(b, reply, other(color)).board.includes(color)));
+    return safe.length ? safe[Math.floor(random() * safe.length)][0] : null;
+}
+
 export function chooseMove(view, level = 'normal') {
     level = normalizeLevel(level);
     const opt = LEVELS[level];
@@ -48,6 +69,10 @@ export function chooseMove(view, level = 'normal') {
     if (level === 'easy' && view.moves?.length && random() >= EASY_SENSIBLE) {
         // 読まずに、合法手から無作為に選ぶ
         return view.moves[Math.floor(random() * view.moves.length)];
+    }
+    if (opt.slip) {
+        const sq = slipMove(view, opt, random);
+        if (sq !== null) return sq;
     }
     const { scored } = think(view, level);
     if (!scored.length) return null;

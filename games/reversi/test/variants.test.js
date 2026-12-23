@@ -93,12 +93,12 @@ describe('既定の設定は従来と同じ', () => {
         expect(plain.misere).toBe(false);
     });
 
-    it('CPU（ふつう）同士の対局が、従来の結果と同じ（棋譜の長さ・石の数・勝者）', () => {
+    it('CPU（ふつう）同士の対局が、控えた結果と同じ（棋譜の長さ・石の数・勝者）', () => {
         const game = new Game(players([true, true], 'normal'));
         let steps = 0;
         while (!game.isOver() && steps++ < 100) runCpuStep(game);
         const stones = game.counts();
-        // 従来の実装で同じ対局を打たせて控えた値
+        // 今の打ち方で控えた値
         expect({ moves: game.commands.length, black: stones.black, white: stones.white, winner: game.winner }).toEqual(GOLDEN_NORMAL_VS_NORMAL);
     });
 
@@ -109,8 +109,8 @@ describe('既定の設定は従来と同じ', () => {
     });
 });
 
-// 実装前（従来の engine.js）で、同じ対局を打たせて控えた値
-const GOLDEN_NORMAL_VS_NORMAL = { moves: 60, black: 34, white: 30, winner: 0 };
+// 今の打ち方で、同じ対局を打たせて控えた値（大きさ・遊び方を足しても、既定の対局が変わらないことを確かめる）
+const GOLDEN_NORMAL_VS_NORMAL = { moves: 60, black: 43, white: 21, winner: 0 };
 
 describe('ミゼール（逆）ルールの勝ち負け', () => {
     it('勝ち負けの言葉がある', () => {
