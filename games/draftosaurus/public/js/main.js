@@ -7,7 +7,7 @@ import LocalGameController, { CPU_STEP_DELAY_MS } from './game-controller.js';
 import Game, { MIN_PLAYERS, MAX_PLAYERS } from './game.js';
 import { createSaveSlot, notifyBrokenSave } from './safe-storage.js';
 import { SPECIES, ZONES, DIE_FACES } from './dinos.js';
-import { dieAllows, countSpecies } from './park.js';
+import { dieAllows, countSpecies, blockedReason } from './park.js';
 import { spritesMarkup, dinoSvg, faceSvg } from './art.js';
 import { boardHtml } from './board.js';
 import { createSeed } from './random.js';
@@ -27,6 +27,7 @@ const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3', 'CPU4'];
 const RESULT_DELAY_MS = 1100;
 // 公開の見せ場：各人の欄に置いた恐竜を大きく出し、次のダイスと手札はそのあとで動かす（この間は操作も止める）
 const SHOW_MS = 900;
+const PLACE_GUARD_MS = 450; // 二度押しで、下見を見ないまま置かないように待つ
 // 動き（普通の速さでの長さ。CSS の動きと合わせる）
 const ROLL_MS = 550;      // サイコロ
 const DROP_MS = 500;      // 置いた恐竜
@@ -303,25 +304,48 @@ const optionOf = dino => view.handOptions?.find(o => o.dino === dino) ?? null;
 
 // ---------- 操作 ----------
 
-function selectDino(dino) {
+// index は手の中の位置。同じ種類の別の駒を押したときは、選び直す（外すのは、同じ駒を押したときだけ）
+function selectDino(dino, index = null) {
     if (!(choosing() || discarding())) return;
+    const at = index ?? (view.hand ?? []).indexOf(dino);
+    if (ui.dino === dino && at !== selectedIndex()) {
+        ui.index = at;
+        music.play('select');
+        render();
+        return;
+    }
     ui.dino = ui.dino === dino ? null : dino;
+    ui.index = at;
     music.play(ui.dino ? 'select' : 'cancel');
     ui.zone = null;
     render();
 }
 
-function selectZone(zone) {
-    if (!choosing() || !ui.dino) return;
+// 選んだ印を付ける駒の位置
+function selectedIndex() {
+    const hand = view.hand ?? [];
+    if (!ui.dino) return -1;
+    return hand[ui.index] === ui.dino ? ui.index : hand.indexOf(ui.dino);
+}
+
+function selectZone(zone, event) {
+    if (!choosing()) return;
+    if (!ui.dino) return showToast('先に下の恐竜を選んでください');
     const option = optionOf(ui.dino);
-    if (!option?.zones.some(z => z.zone === zone)) return;
-    // 同じ場所をもう一度押したら置く
+    if (!option?.zones.some(z => z.zone === zone)) {
+        const reason = blockedReason(view.players[view.seat].park, ui.dino, view.die, view.exempt, zone);
+        if (reason) showToast(reason);
+        return;
+    }
+    // 同じ場所をもう一度押したら置く。指やマウスの二度押しは数えない（キーボードの操作は detail が 0）
     if (ui.zone === zone) {
+        if (event?.detail > 0 && performance.now() < ui.zoneGuard) return;
         place();
         return;
     }
     music.play('select');
     ui.zone = zone;
+    ui.zoneGuard = performance.now() + PLACE_GUARD_MS;
     render();
 }
 
@@ -348,6 +372,8 @@ function showHint() {
     if (!command) return showToast('選ぶ番になったら、おすすめを出せます');
     ui.dino = command.dino;
     ui.zone = command.type === 'place' ? command.zone : null;
+    ui.zoneGuard = 0;
+    ui.index = null;
     ui.hint = `${ui.dino}:${ui.zone}`;
     render();
     showToast(command.type === 'place' ? `おすすめ：${SPECIES[command.dino].short}を${ZONES[command.zone].name}へ` : `おすすめ：${SPECIES[command.dino].short}を箱に戻す`);
@@ -485,12 +511,12 @@ function renderHand() {
     const hand = view.hand ?? [];
     const can = choosing() || discarding();
     $('hand').classList.toggle('waiting-show', Boolean(show?.handFrom));
-    // 同じ種類が複数あるときは、最初の 1 匹を選んだ印にする
-    const firstIndex = ui.dino ? hand.indexOf(ui.dino) : -1;
+    // 同じ種類が複数あるときは、押した 1 匹を選んだ印にする
+    const marked = selectedIndex();
     const from = fx.handFrom;
     $('hand').innerHTML = hand.map((d, i) => {
         const chosen = view.myChoice && i === hand.indexOf(view.myChoice.dino);
-        const cls = ['token', i === firstIndex ? 'selected' : '', chosen ? 'chosen' : '', can ? '' : 'idle', from ? `in-${from}` : ''].filter(Boolean).join(' ');
+        const cls = ['token', i === marked ? 'selected' : '', chosen ? 'chosen' : '', can ? '' : 'idle', from ? `in-${from}` : ''].filter(Boolean).join(' ');
         return `<button class="${cls}" data-dino="${d}" style="--i:${i}" aria-label="${SPECIES[d].name}">${dinoSvg(d)}</button>`;
     }).join('');
 }
@@ -573,10 +599,12 @@ function showResult() {
     $('result-head').innerHTML = `<th></th><th>合計</th>${BREAKDOWN.map(([, l]) => `<th>${l}</th>`).join('')}`;
     $('result-body').innerHTML = view.ranking.map(r => {
         const s = view.scores[r.seat];
-        return `<tr class="${r.seat === view.seat ? 'me' : ''}"><th>${r.rank}. ${escapeHtml(nameOf(r.seat))}</th><td class="total">${s.total}</td>${BREAKDOWN.map(([k]) => `<td>${s[k]}</td>`).join('')}</tr>`;
+        // 点が並んだ人には、決め手になるティラノサウルスの頭数を添える
+        const rex = view.ranking.some(o => o.seat !== r.seat && o.total === r.total) ? `<small>（ティラノ${r.trex ?? countSpecies(view.players[r.seat].park, 'trex')}頭）</small>` : '';
+        return `<tr class="${r.seat === view.seat ? 'me' : ''}"><th>${r.rank}. ${escapeHtml(nameOf(r.seat))}${rex}</th><td class="total">${s.total}</td>${BREAKDOWN.map(([k]) => `<td>${s[k]}</td>`).join('')}</tr>`;
     }).join('');
     const tied = view.ranking.some((r, i) => i > 0 && r.total === view.ranking[i - 1].total);
-    $('result-note').textContent = tied ? '同点は、ティラノサウルスの少ない方が上' : '';
+    $('result-note').textContent = tied ? '同点は、ティラノサウルスの少ない方が上。頭数も同じなら同じ順位' : '';
     openDialog('result-dialog');
 }
 
@@ -613,11 +641,11 @@ function setup() {
     });
     $('board').addEventListener('click', e => {
         const z = e.target.closest('[data-zone]');
-        if (z) selectZone(z.dataset.zone);
+        if (z) selectZone(z.dataset.zone, e);
     });
     $('hand').addEventListener('click', e => {
         const b = e.target.closest('[data-dino]');
-        if (b) selectDino(b.dataset.dino);
+        if (b) selectDino(b.dataset.dino, [...$('hand').children].indexOf(b));
     });
     $('action').addEventListener('click', e => {
         const act = e.target.closest('[data-act]');

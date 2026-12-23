@@ -355,3 +355,13 @@ button.link { border: none; background: none; color: var(--muted); text-decorati
 
 /* 要望・不具合のリンクも、隣のボタンと同じ色にする（指定がないと、リンクの既定の青になる） */
 .feedback-link { color: inherit; }
+
+/* 狭い縦画面では、上の帯のボタンを詰めて、ダイスの決まりを読めるようにする */
+@media (max-width: 440px) {
+    .topbar { gap: 4px; }
+    .topbar .icon-button { width: 32px; }
+    .die-badge { gap: 4px; padding-right: 4px; }
+    .die-face { width: 30px; height: 30px; }
+    .die-text b { font-size: 11.5px; }
+    .die-badge .die-text b { white-space: normal; line-height: 1.15; }
+}
