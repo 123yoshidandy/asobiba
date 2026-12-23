@@ -94,6 +94,7 @@ function renderTitle() {
     $('my-tactic').innerHTML = tacticOptions(settings.tactic);
     $('cpu-level').innerHTML = CPU_LEVELS.map((l) => `<button type="button" role="radio" data-level="${l.id}" aria-checked="${l.id === settings.level}">${l.label}</button>`).join('');
     $('resume').hidden = !store.load(KEYS.save);
+    $('start').className = $('resume').hidden ? 'primary' : 'secondary'; // 途中の対局があるときは「続きから」が主
     $('online-row').hidden = !online.available;
 }
 

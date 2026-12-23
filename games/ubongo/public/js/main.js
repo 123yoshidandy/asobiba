@@ -82,6 +82,7 @@ function renderTitle() {
         ? `タイムアタック：9問の合計タイム${best ? `（最高 ${formatTime(best)}）` : ''}`
         : `CPU ${app.settings.count - 1}人と、宝石を集める早解き`;
     $('#resume-button').hidden = !LocalGameController.peekSaved();
+    $('#start').className = $('#resume-button').hidden ? 'primary' : ''; // 途中の対局があるときは「続きから」が主
     $('#online-button').hidden = !online.available;
 }
 
