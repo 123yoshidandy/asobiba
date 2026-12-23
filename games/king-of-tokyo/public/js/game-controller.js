@@ -12,6 +12,7 @@ import { STALL_MESSAGE, createStallGuard } from './cpu-levels.js';
 
 export const CPU_STEP_DELAY_MS = 750;     // ダイスや結果が読める間（動きが終わってから数える）
 const AFTER_ATTACK_DELAY_MS = 1300;       // 攻撃・体力が 0・番の替わり目のあとは、長めに見せる
+const WATCH_DELAY_MS = 250;               // 人が退場したあとの、CPU だけの対局の間
 const STALL_LIMIT = 3;
 
 export default class LocalGameController {
@@ -73,6 +74,8 @@ export default class LocalGameController {
 
     delay() {
         if (this.cpuDelay !== CPU_STEP_DELAY_MS) return this.cpuDelay; // 確かめるときに縮めた間は、そのまま使う
+        const humans = this.game.players.filter(p => !p.isCPU);
+        if (humans.length === 1 && !humans[0].alive) return WATCH_DELAY_MS;
         const recent = this.game.events.slice(-4).map(e => e.type);
         return recent.some(t => t === 'attack' || t === 'knockOut' || t === 'turn') ? AFTER_ATTACK_DELAY_MS : this.cpuDelay;
     }

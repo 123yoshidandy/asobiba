@@ -418,3 +418,5 @@ dialog.sheet { margin-bottom: max(12px, env(safe-area-inset-bottom)); }
 #screen-title :has(> :is(#resume, #resume-button, #continue):is(.primary, .btn-primary):not([hidden], .hidden)) > :is(#start, #start-button, #start-local, #start-cpu, #start-game-btn, #start-round) { flex: 1 1 auto; align-self: auto; justify-self: stretch; grid-column: auto; width: auto; }
 @media (max-height: 500px) { #screen-title :is(#resume, #resume-button, #continue):is(.primary, .btn-primary) { width: 200px; } }
 #decide-body .error { color: var(--danger); margin: 0 0 6px; }
+.feed .incoming { color: var(--danger); font-weight: 800; }
+.result-note { margin: 0 0 6px; text-align: center; font-size: 13px; color: var(--muted); }

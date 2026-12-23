@@ -6,7 +6,7 @@
 import LocalGameController from './game-controller.js';
 import { normalizeLevel } from './cpu-player.js';
 import { cardOf, keyOf, FACES, FACE_NAMES, MONSTERS } from './cards.js';
-import { monsterSvg, monsterOf, dieSvg, icon, describeEvent } from './art.js';
+import { monsterSvg, monsterOf, dieSvg, icon, describeEvent, reasonText } from './art.js';
 import { createSeed } from './random.js';
 import { helpMarkup } from './help.js';
 import { music } from './music.js';
@@ -24,6 +24,7 @@ const KEYS = { settings: 'kingoftokyo.settings.v1', save: 'kingoftokyo.save.v1' 
 const FLY_MS = 420;     // カード・怪獣が飛ぶ
 const DICE_MS = 380;    // ダイスが転がる
 const POP_STAGGER = 90; // 何枚も現れるときの間
+const BUY_GUARD_MS = 450; // 「決定」の二度押しで、同じ所に出る「終える」「流す」を押さないように待つ
 const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3', 'CPU4', 'CPU5'];
 // 確かめるときだけ、URL の ?cpuDelay=ミリ秒 で CPU の間隔を縮められる
 const CPU_DELAY = Number(new URLSearchParams(location.search).get('cpuDelay')) || undefined;
@@ -58,6 +59,8 @@ let ui = freshUi();
 let resultShown = false;
 let lastSeq = 0;       // 音を鳴らし終えた出来事の番号
 let sending = null;    // 自分が送っている操作（その間の更新は、自分の操作の結果として鳴らす）
+let buyGuardUntil = 0; // これより前に押した「終える」「流す」は受け付けない（performance.now の時刻）
+let memo = freshMemo(); // 出来事の控え（受けた攻撃と、退場した理由。オンラインは出来事が差分で届くので、ここに持つ）
 
 // 自分の操作の効果音（サイコロ・攻撃・得点は、出来事から決める）
 const COMMAND_SOUNDS = { buy: 'pay', buyTop: 'pay', buyFrom: 'pay', sweep: 'pay', change: 'select', rapidHeal: 'gain' };
@@ -104,6 +107,32 @@ function renderHint() {
 
 function freshUi() {
     return { key: null, kept: new Set(), card: null, change: null, ray: {} };
+}
+
+function freshMemo() {
+    return { owner: null, attacker: null, hits: [], last: null, ko: null };
+}
+
+// 新しい出来事から、自分の前の番よりあとに失った体力と、退場した理由を控える
+function noteEvents(events) {
+    const me = view.seat;
+    events.forEach(e => {
+        if (e.type === 'turn') {
+            if (memo.owner === me && e.seat !== me) memo.hits = [];
+            memo.owner = e.seat;
+        } else if (e.type === 'attack') {
+            memo.attacker = e.seat;
+        } else if (e.seat !== me) {
+            return;
+        } else if (e.type === 'damage') {
+            memo.last = e.reason === 'attack' && memo.attacker !== null ? `${nameOf(memo.attacker)}の攻撃` : reasonText(e.reason);
+            if (memo.owner !== me) memo.hits.push(`${memo.last} −${e.n}`);
+        } else if (e.type === 'knockOut') {
+            memo.ko = memo.last;
+        } else if (e.type === 'reborn') {
+            memo.ko = null;
+        }
+    });
 }
 
 const nameOf = seat => (seat === view.seat ? (currentUser() || 'あなた') : view.players[seat].name);
@@ -161,6 +190,9 @@ function beginGame(next) {
     view = controller.getView();
     lastSeq = view.events.at(-1)?.seq ?? 0;
     ui = freshUi();
+    buyGuardUntil = 0;
+    memo = freshMemo();
+    noteEvents(view.events);
     showScene('game');
     render();
     checkEnd();
@@ -214,6 +246,9 @@ function onUpdate() {
     view = controller.getView();
     const fresh = view.events.filter(e => e.seq > lastSeq);
     lastSeq = view.events.at(-1)?.seq ?? lastSeq;
+    noteEvents(fresh);
+    const wasBuying = before?.decision?.kind === 'buy' && before.decision.seat === before.seat;
+    if (mine('buy') && !wasBuying) buyGuardUntil = performance.now() + BUY_GUARD_MS;
     playSound(before, fresh);
     saveProgress();
     render();
@@ -421,12 +456,15 @@ function renderTable() {
     }).join('') || '<span class="muted">ダイスなし</span>';
     // 最近の出来事（2 行）
     const lines = view.events.filter(e => e.turn === view.turnNo || e.turn === view.turnNo - 1).map(e => describeEvent(e, view)).filter(Boolean);
-    $('feed').innerHTML = lines.slice(-4).map(l => `<div>${escapeHtml(l)}</div>`).join('');
+    const hits = view.current === view.seat && view.phase !== 'end' && memo.hits.length
+        ? `<div class="incoming">前の番から：${escapeHtml(memo.hits.join('・'))}</div>` : '';
+    $('feed').innerHTML = hits + lines.slice(-4).map(l => `<div>${escapeHtml(l)}</div>`).join('');
     renderActions();
     // 欄に収まらない古い行は消す（半分だけ見える行を残さない）
     const feed = $('feed');
     const linesHeight = () => [...feed.children].reduce((sum, el) => sum + el.offsetHeight, 0);
-    while (feed.firstChild && linesHeight() > feed.clientHeight + 1) feed.firstChild.remove();
+    const keep = hits ? 1 : 0;
+    while (feed.children.length > keep && linesHeight() > feed.clientHeight + 1) feed.children[keep].remove();
 }
 
 function renderActions() {
@@ -643,7 +681,12 @@ function showResult() {
     if (!view || view.phase !== 'end' || scene !== 'game') return;
     $('result-title').textContent = view.winner === null ? '全員の体力が0になった' : view.winner === view.seat ? 'あなたの勝ち' : `${nameOf(view.winner)}の勝ち`;
     const ranked = [...view.players].sort((a, b) => (b.id === view.winner) - (a.id === view.winner) || b.alive - a.alive || b.vp - a.vp);
-    $('result-body').innerHTML = ranked.map(p => `<div class="result-row${p.id === view.seat ? ' me' : ''}">${monsterSvg(p.monster, 30)}<span class="rr-name">${escapeHtml(nameOf(p.id))}</span><span>${icon.vp}${p.vp}</span><span>${icon.hp}${p.alive ? p.health : 0}</span>${p.alive ? '' : '<span class="muted">退場</span>'}</div>`).join('');
+    const end = view.events.find(e => e.type === 'end');
+    const notes = [];
+    if (end && view.winner !== null) notes.push(end.reason === 'points' ? '20勝利点に到達' : '最後の1体になった');
+    const me = view.players[view.seat];
+    if (me && !me.alive && memo.ko) notes.push(`あなたは${memo.ko}で退場`);
+    $('result-body').innerHTML = notes.map(n => `<p class="result-note">${escapeHtml(n)}</p>`).join('') + ranked.map(p => `<div class="result-row${p.id === view.seat ? ' me' : ''}">${monsterSvg(p.monster, 30)}<span class="rr-name">${escapeHtml(nameOf(p.id))}</span><span>${icon.vp}${p.vp}</span><span>${icon.hp}${p.alive ? p.health : 0}</span>${p.alive ? '' : '<span class="muted">退場</span>'}</div>`).join('');
     openDialog('result-dialog');
 }
 
@@ -719,6 +762,8 @@ function setup() {
         const act = e.target.closest('[data-act]')?.dataset.act;
         if (!act) return;
         if (act === 'hint') return showHint();
+        // キーボードからの操作（detail が 0）は、二度押しにならないので待たせない
+        if ((act === 'endBuy' || act === 'sweep') && e.detail > 0 && performance.now() < buyGuardUntil) return;
         if (act === 'reroll') {
             const dice = view.dice.map((_, i) => i).filter(i => !ui.kept.has(i));
             send({ type: 'reroll', dice });

@@ -56,7 +56,7 @@ const REASON = {
     startInTokyo: '東京で番を始めた', enterTokyo: '東京に入った', dice1: '1・1・1', dice2: '2・2・2', dice3: '3・3・3', dice: 'ダイス',
     attack: '攻撃', poison: '毒', eaterOfTheDead: '死肉喰らい', healingRay: '癒しの光線'
 };
-const reasonText = r => REASON[r] ?? (r && cardOf(r) ? cardOf(r).name : r ?? '');
+export const reasonText = r => REASON[r] ?? (r && cardOf(r) ? cardOf(r).name : r ?? '');
 const FACE_TEXT = { 1: '1', 2: '2', 3: '3', heart: 'ハート', energy: 'エネルギー', claw: '攻撃' };
 
 export function describeEvent(e, view) {
