@@ -8,6 +8,7 @@ import { MIN_PLAYERS, MAX_PLAYERS, normalizeLevel } from './game.js';
 import {
     SIZE, ROUNDS, MAX_SPECIALS, TILES, SPECIALS, index, placementError, legalPlacements, canPlaceAnywhere, firstDrawableDie
 } from './tiles.js';
+import { decidedByErrors } from './scoring.js';
 import { tileSvg, boardSvg, LINE_ICONS } from './art.js';
 import { HELP_HTML } from './help.js';
 import { music } from './music.js';
@@ -225,7 +226,7 @@ export default class UI {
         $('specials').addEventListener('click', event => {
             const b = event.target.closest('[data-source]');
             if (!b) return;
-            if (b.classList.contains('locked')) return this.toast(b.dataset.reason);
+            if (b.classList.contains('locked')) return b.dataset.reason ? this.toast(b.dataset.reason) : undefined;
             this.selectSource(b.dataset.source);
         });
         $('board').addEventListener('click', event => {
@@ -415,12 +416,12 @@ export default class UI {
         $('hint').hidden = Boolean(this.controller.isOnline) || view.phase === 'end'; // ヒントはローカル対戦だけ
         // 終局のあとは、使えなくなるヒントの代わりに「結果」を出す（結果を閉じて盤を見ても戻れる）
         $('result-open').hidden = view.phase !== 'end';
-        if (view.round !== this.round) {
-            // 新しいラウンド：最初のダイスを選んでおく
-            this.round = view.round;
-            this.sel = { source: 'd0', o: 0, cell: null };
-        }
         const me = this.me();
+        if (view.round !== this.round) {
+            // 新しいラウンド：描ける最初のダイスを選んでおく
+            this.round = view.round;
+            this.sel = { source: firstDrawableDie(me.cells, view.dice, me.placed), o: 0, cell: null };
+        }
         const mine = view.actors.includes(view.you);
         // 選んでいたもの（描いたダイス・特別なタイル）が使えなくなったら、次に描けるダイスを選ぶ
         // オンラインは返事が届いてから盤が変わるので、描いた直後ではなく、ここで選び直す
@@ -431,7 +432,8 @@ export default class UI {
 
         $('round').innerHTML = view.phase === 'end' ? '終了' : `ラウンド <b>${view.round}</b>/${ROUNDS}`;
         const others = view.players.filter(p => p.id !== view.you);
-        $('others').textContent = others.length === 0 ? '' : view.phase === 'end' ? '' : `描き終えた人 ${others.filter(p => p.done).length}/${others.length}`;
+        $('others').textContent = others.length === 0 ? '' : view.phase === 'end' ? '' : `済 ${others.filter(p => p.done).length}/${others.length}`;
+        $('others').title = '描き終えた人';
         $('open-others').hidden = others.length === 0;
 
         this.renderTray(view, me, mine);
@@ -545,7 +547,7 @@ export default class UI {
             if (used) classes.push('used');
             else if (lock || !mine) classes.push('locked');
             if (this.sel.source === s) classes.push('selected');
-            return `<button class="${classes.join(' ')}" data-source="${s}" data-reason="${escapeHtml(lock ?? '')}" aria-label="${TILES[s].name}" title="${TILES[s].name}">${tileSvg(s)}</button>`;
+            return `<button class="${classes.join(' ')}" data-source="${s}" data-reason="${escapeHtml(lock ?? (mine ? '' : 'ほかの人が描き終えるのを待っています'))}" aria-label="${TILES[s].name}" title="${TILES[s].name}">${tileSvg(s)}</button>`;
         }).join('');
     }
 
@@ -560,7 +562,7 @@ export default class UI {
             if (me.cells[cell]) preview.kind = null;
         }
         const fresh = new Set(me.placed.map(p => p.cell));
-        $('board').innerHTML = boardSvg(me.cells, { legal, preview, fresh });
+        $('board').innerHTML = boardSvg(me.cells, { legal, preview, fresh, ends: true });
         this.hideFlying();
         this.legalCount = legal?.size ?? 0;
     }
@@ -585,8 +587,17 @@ export default class UI {
         let prompt = '';
         let bad = false;
         if (view.phase === 'end') prompt = 'ゲーム終了';
-        else if (!mine) prompt = 'ほかの人が描き終えるのを待っています';
-        else if (!kind) prompt = pending.length > 0 ? `あと${pending.length}つ。上のダイスを選んでください` : '描き終えました。「次へ」でラウンドを終えます';
+        else if (!mine) prompt = `ほかの人が描き終えるのを待っています（${view.players.filter(p => p.id !== view.you && p.done).length}/${view.players.length - 1}）`;
+        else if (!kind && pending.length > 0) prompt = `あと${pending.length}つ。上のダイスを選んでください`;
+        else if (!kind) {
+            // ここでの残りは、どれも描く場所がないダイス
+            const stuck = view.dice.length - me.placed.filter(p => p.source.startsWith('d')).length;
+            if (stuck === 0) prompt = '描き終えました。「次へ」でラウンドを終えます';
+            else {
+                prompt = me.placed.length > 0 ? `描けない目が${stuck}つ。取り消すと並べ直せます` : `描けない目が${stuck}つあります`;
+                bad = true;
+            }
+        }
         else if (this.legalCount === 0) {
             prompt = 'この形は、描ける場所がありません';
             bad = true;
@@ -613,7 +624,7 @@ export default class UI {
         const view = this.controller.getView();
         $('others-list').innerHTML = view.players.map(p => `<div class="other${p.id === view.you ? ' self' : ''}">
             <div class="other-head"><b>${escapeHtml(p.name)}</b>${view.phase !== 'end' && p.done && p.id !== view.you ? '<i class="done-mark" title="描き終えた">済</i>' : ''}<span>${p.score.total}点</span></div>
-            ${boardSvg(p.cells, { small: true })}
+            ${boardSvg(p.cells, { small: true, ends: true })}
             <div class="other-score">${scoreParts(p.score)}</div></div>`).join('');
         this.openDialog('others-dialog');
     }
@@ -623,8 +634,11 @@ export default class UI {
         if (!view || view.phase !== 'end') return;
         const won = view.winners.includes(view.you);
         const solo = view.players.length === 1;
-        $('result-title').textContent = solo ? `${view.players[0].score.total}点` : view.winners.length > 1 && view.winners.length === view.players.length ? '引き分け' : won ? (view.winners.length > 1 ? '同点で1位' : 'あなたの勝ち！') : 'あなたの負け';
-        $('result-board').innerHTML = boardSvg(this.me().cells, { small: true });
+        $('result-title').textContent = solo ? `${view.players[0].score.total}点` : view.winners.length > 1 && view.winners.length === view.players.length ? '引き分け' : won ? (view.winners.length > 1 ? '同点で1位' : 'あなたの勝ち！') : `${view.winners.map(id => view.players[id].name).join('と')}の勝ち`;
+        const byErrors = decidedByErrors(view.players.map(p => p.score.total), view.winners);
+        $('result-note').textContent = byErrors ? '同点：減点が少ないほうの勝ち' : '';
+        $('result-note').hidden = !byErrors;
+        $('result-board').innerHTML = boardSvg(this.me().cells, { small: true, ends: true });
         const ranked = [...view.players].sort((a, b) => b.score.total - a.score.total || a.score.errors - b.score.errors);
         $('result-table').innerHTML = ranked.map(p => `<tr class="${view.winners.includes(p.id) && !solo ? 'win' : ''}${p.id === view.you ? ' self' : ''}">
             <td class="name">${escapeHtml(p.name)}</td><td class="total">${p.score.total}</td><td class="parts">${scoreParts(p.score)}</td></tr>`).join('');
