@@ -14,7 +14,7 @@
  * やさしい：85% はでたらめな手（取り替えも半々）、15% だけふつうの手
  */
 
-import { createRandom } from './random.js';
+import { createRandom, hashSeed } from './random.js';
 import { createGameView } from './game-view.js';
 import { COLOR_ORDER } from './colors.js';
 import { CELLS, CELL_COUNT, NEIGHBORS } from './board.js';
@@ -133,9 +133,7 @@ function opportunity(view, board) {
 // rand を渡さないときの迷い。見えている局面から作るので、同じ局面なら同じ手を選ぶ
 function viewRandom(view) {
     const s = JSON.stringify(view);
-    let h = 2166136261;
-    for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
-    return createRandom(h >>> 0);
+    return createRandom(hashSeed(s));
 }
 
 export function chooseCommand(view, level = 'normal', rand = viewRandom(view)) {

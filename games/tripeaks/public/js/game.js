@@ -17,7 +17,7 @@
  * 局面は、シードと操作の列から再現できる（replay）。「元に戻す」は、最後の操作を除いて再現する
  */
 
-import { createRandom, shuffle } from './random.js';
+import { createRandom, hashSeed, shuffle } from './random.js';
 
 export const SUITS = 4;
 export const RANKS = 13;
@@ -72,11 +72,7 @@ export function mixSeed(base, index) {
 }
 
 // 文字列（日付など）からシードを作る
-export function seedFromText(text) {
-    let h = 2166136261;
-    for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619) >>> 0;
-    return h >>> 0;
-}
+export const seedFromText = (text) => hashSeed(text);
 
 // 2枚が続き数か（数が1つ違う。A と K もつながる）
 export const isAdjacent = (a, b) => {

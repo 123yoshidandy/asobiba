@@ -1,7 +1,6 @@
 /**
  * クロドコの画面
  * マスを押すたびに、黒（塗りつぶし）→印（白で確定の目印。小さな円）→空き の順に切り替わる。数字のマスは白で、押しても動かない
- * キーボードは、矢印で動き、スペース・Enter で切り替え、B で黒・W で印・0 で空き
  * 色だけで区別しない：黒は塗りつぶし、印は円、まちがいは赤い破線の枠と「！」、ヒントは太い枠
  * いまの黒だけで見たとき、見える数が数字と合っている数字のマスは、数字の下に線を引く
  */
@@ -120,27 +119,6 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         paint();
     });
 
-    const onKey = (event) => {
-        if (event.ctrlKey || event.metaKey || event.altKey || /^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(event.target?.tagName ?? '')) return;
-        if (!root.isConnected || decoration.solved) return;
-        const moves = { ArrowUp: -size, ArrowDown: size, ArrowLeft: -1, ArrowRight: 1 };
-        if (moves[event.key]) {
-            if (selected < 0) selected = 0;
-            else {
-                const to = selected + moves[event.key];
-                const sameRow = Math.abs(moves[event.key]) === 1 ? Math.floor(to / size) === Math.floor(selected / size) : true;
-                if (to >= 0 && to < n && sameRow) selected = to;
-            }
-            paint();
-        } else if (selected >= 0 && (event.key === ' ' || event.key === 'Enter')) set(selected, next(selected));
-        else if (selected >= 0 && (event.key === 'b' || event.key === 'B')) set(selected, 1);
-        else if (selected >= 0 && (event.key === 'w' || event.key === 'W')) set(selected, 2);
-        else if (selected >= 0 && ['0', 'Backspace', 'Delete'].includes(event.key)) set(selected, 0);
-        else return;
-        event.preventDefault();
-    };
-    if (!readOnly) document.addEventListener('keydown', onKey);
-
     paint();
     return {
         update(nextState, options = {}) {
@@ -154,7 +132,6 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         },
         destroy() {
             stopObserving();
-            document.removeEventListener('keydown', onKey);
             root.remove();
         }
     };

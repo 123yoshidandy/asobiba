@@ -19,6 +19,8 @@ import { getServerUrl, GAME } from './online-config.js';
 import { recordResult, currentUser } from './netplay/user-stats.js';
 import * as Motion from './motion/motion.js';
 import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
+import { withClockUI, clockSetting } from './clock-ui.js';
+import { FISCHER_PRESETS } from './clock-kit.js';
 
 const SETTINGS_KEY = 'amazons.settings';
 const RESULT_DELAY_MS = 1200;
@@ -51,7 +53,7 @@ function saveSettings(settings) {
 
 // タイトルの絵：8×8 の盤に、矢の落ちたマスがいくつか
 const TITLE_ARROWS = [11, 18, 21, 27, 36, 42, 44, 51, 52];
-export default class UI {
+class UI {
     constructor() {
         this.settings = loadSettings();
         this.controller = null;
@@ -76,7 +78,7 @@ export default class UI {
             cpuStepDelayMs: 900,
             minPlayers: 2,
             maxPlayers: 2,
-            settings: [
+            settings: [clockSetting(FISCHER_PRESETS),
                 { key: 'size', label: '盤の大きさ', options: [{ value: '10', label: '10×10' }, { value: '8', label: '8×8（入門）' }] },
                 { key: 'level', label: 'CPU の強さ', options: [{ value: 'easy', label: 'やさしい' }, { value: 'normal', label: 'ふつう' }, { value: 'strong', label: 'つよい' }] }
             ],
@@ -653,3 +655,6 @@ export default class UI {
         this.toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
     }
 }
+
+// 持ち時間の選択・対局の時計・時間切れの表示・遊び方は clock-ui.js
+export default withClockUI(UI, { game: 'amazons', notify: () => music.play('notify') });

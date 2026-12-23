@@ -231,17 +231,6 @@ export default class UI {
         });
         button.addEventListener('pointerup', () => release(true));
         button.addEventListener('pointercancel', () => release(false));
-        button.addEventListener('keydown', e => {
-            if ((e.key === ' ' || e.key === 'Enter') && !e.repeat && this.canThrow) {
-                e.preventDefault();
-                this.holding = { start: performance.now() };
-                button.classList.add('holding');
-                this.invalidate();
-            }
-        });
-        button.addEventListener('keyup', e => {
-            if (e.key === ' ' || e.key === 'Enter') release(true);
-        });
         // レーンを下から上へはじいて投げる（速さが強さ、向きが角度）。投げ終わりの再生の間にさわると、早送り
         const lane = this.canvas;
         let swipe = null;

@@ -17,6 +17,8 @@ import { getServerUrl, GAME } from './online-config.js';
 import { recordResult, currentUser } from './netplay/user-stats.js';
 import * as Motion from './motion/motion.js';
 import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
+import { withClockUI, clockSetting } from './clock-ui.js';
+import { FISCHER_PRESETS } from './clock-kit.js';
 import { cpuLevelSetting } from './cpu-levels.js';
 
 const SETTINGS_KEY = 'fox-and-geese.settings';
@@ -50,7 +52,7 @@ function saveSettings(settings) {
 const TITLE_GEESE = [[4, 0], [4, 1], [4, 2], [4, 4], [4, 5], [4, 6], [5, 2], [5, 3], [5, 4], [6, 2], [6, 3], [6, 4], [3, 1], [3, 5], [3, 3]];
 const TITLE_FOX = [2, 3];
 
-export default class UI {
+class UI {
     constructor() {
         this.settings = loadSettings();
         this.controller = null;
@@ -71,7 +73,7 @@ export default class UI {
             cpuStepDelayMs: 700,
             minPlayers: 2,
             maxPlayers: 2,
-            settings: [
+            settings: [clockSetting(FISCHER_PRESETS),
                 { key: 'variant', label: '盤', options: [{ value: 'ortho', label: '十字の盤' }, { value: 'diag', label: '斜めの線あり' }] },
                 { key: 'geese', label: 'がちょうの数', options: [{ value: '13', label: '13羽' }, { value: '15', label: '15羽' }, { value: '17', label: '17羽' }] },
                 cpuLevelSetting()
@@ -533,3 +535,6 @@ export default class UI {
         this.toastTimer = setTimeout(() => el.classList.remove('show'), 1800);
     }
 }
+
+// 持ち時間の選択・対局の時計・時間切れの表示・遊び方は clock-ui.js
+export default withClockUI(UI, { game: 'fox-and-geese', notify: () => music.play('notify') });

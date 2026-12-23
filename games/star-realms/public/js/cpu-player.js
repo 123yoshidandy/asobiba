@@ -12,7 +12,7 @@
  * やさしい：できる手（出す・買う・攻撃・終わる）から無作為に選ぶ。約15%だけ、ふつうと同じ手を打つ
  */
 
-import { createRandom } from './random.js';
+import { createRandom, hashSeed } from './random.js';
 import { createGameView } from './game-view.js';
 import { CARDS, EXPLORER } from './cards.js';
 import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
@@ -105,9 +105,7 @@ function answerPrompt(view, level, rand) {
 // rand を渡さないときの迷い。見えている局面から作るので、同じ局面なら同じ手を選ぶ
 function viewRandom(view) {
     const s = JSON.stringify(view);
-    let h = 2166136261;
-    for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
-    return createRandom(h >>> 0);
+    return createRandom(hashSeed(s));
 }
 
 // やさしい：できる手から無作為に選ぶ

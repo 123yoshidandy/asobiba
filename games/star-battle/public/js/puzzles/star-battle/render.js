@@ -1,6 +1,6 @@
 /**
  * スターバトルの画面
- * マスを押すたびに、星 → 点（星がないと決めた印）→ 空き の順に切り替わる。キーボードは、矢印で動き、スペース・Enter で切り替え、S で星・X で点・0 で空き
+ * マスを押すたびに、星 → 点（星がないと決めた印）→ 空き の順に切り替わる
  * 領域は、うすい色と太い線で分ける（色だけで区別しない）。星は星形、点は小さな丸、まちがいは赤い破線の枠と「！」、ヒントは太い枠と色
  */
 
@@ -138,27 +138,6 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         paint();
     });
 
-    const onKey = (event) => {
-        if (event.ctrlKey || event.metaKey || event.altKey || /^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(event.target?.tagName ?? '')) return;
-        if (!root.isConnected || decoration.solved) return;
-        const moves = { ArrowUp: -size, ArrowDown: size, ArrowLeft: -1, ArrowRight: 1 };
-        if (moves[event.key]) {
-            if (selected < 0) selected = 0;
-            else {
-                const to = selected + moves[event.key];
-                const sameRow = Math.abs(moves[event.key]) === 1 ? Math.floor(to / size) === Math.floor(selected / size) : true;
-                if (to >= 0 && to < n && sameRow) selected = to;
-            }
-            paint();
-        } else if (selected >= 0 && (event.key === ' ' || event.key === 'Enter')) set(selected, next(selected));
-        else if (selected >= 0 && (event.key === 's' || event.key === 'S')) set(selected, 1);
-        else if (selected >= 0 && (event.key === 'x' || event.key === 'X')) set(selected, 2);
-        else if (selected >= 0 && ['0', 'Backspace', 'Delete'].includes(event.key)) set(selected, 0);
-        else return;
-        event.preventDefault();
-    };
-    if (!readOnly) document.addEventListener('keydown', onKey);
-
     paint();
     return {
         update(nextState, options = {}) {
@@ -172,7 +151,6 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         },
         destroy() {
             stopObserving();
-            document.removeEventListener('keydown', onKey);
             root.remove();
         }
     };

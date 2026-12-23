@@ -14,7 +14,7 @@
 import { CARDS } from './puzzles.js';
 import { isSolution } from './solver.js';
 import { pieceSize } from './pieces.js';
-import { shuffle } from './random.js';
+import { createRandom, nextRandom, shuffle } from './random.js';
 import { createNormalizeLevel } from './cpu-levels.js';
 
 export const MIN_PLAYERS = 1;
@@ -44,26 +44,18 @@ const CPU_PACE = {
 };
 const SOLO_PACE_BASE = 60000; // タイムアタックには制限時間がないので、CPU の基準（使わないが形をそろえる）
 
-// ===== 乱数（状態に数で持ち、保存・復元できるようにする。mulberry32） =====
+// ===== 乱数（状態に数で持ち、保存・復元できるようにする） =====
 
-function nextRandom(state) {
-    state.rng = (state.rng + 0x6D2B79F5) >>> 0;
-    let t = state.rng;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+function rollRandom(state) {
+    const next = nextRandom(state.rng);
+    state.rng = next.state;
+    return next.value;
 }
 
 // CPU の時間は、ゲームの乱数を使わず、シード・ラウンド・席から作った別の乱数で決める
 function cpuRandom(seed, round, seat) {
-    let s = (seed ^ Math.imul(round, 0x9E3779B1) ^ Math.imul(seat + 1, 0x85EBCA77)) >>> 0;
-    return () => {
-        s = (s + 0x6D2B79F5) >>> 0;
-        let t = s;
-        t = Math.imul(t ^ (t >>> 15), t | 1);
-        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-    };
+    const s = (seed ^ Math.imul(round, 0x9E3779B1) ^ Math.imul(seat + 1, 0x85EBCA77)) >>> 0;
+    return createRandom(s);
 }
 
 // CPU が解き終える時刻（ラウンドの始まりからのミリ秒）。解けないときは null
@@ -111,9 +103,9 @@ export function createGame({ players, seed, difficulty = 3, timeLimit = DEFAULT_
         startAt: null,
         pickAt: null
     };
-    state.deck = shuffle(CARDS[difficulty].map(card => card.id), () => nextRandom(state));
+    state.deck = shuffle(CARDS[difficulty].map(card => card.id), () => rollRandom(state));
     if (mode === 'race') {
-        const gems = shuffle(GEM_COLORS.flatMap(color => Array(GEM_ROWS * GEMS_PER_ROW / GEM_COLORS.length).fill(color)), () => nextRandom(state));
+        const gems = shuffle(GEM_COLORS.flatMap(color => Array(GEM_ROWS * GEMS_PER_ROW / GEM_COLORS.length).fill(color)), () => rollRandom(state));
         state.gemRows = Array.from({ length: GEM_ROWS }, (_, row) => gems.slice(row * GEMS_PER_ROW, (row + 1) * GEMS_PER_ROW));
         // コマは、なるべく離れた列から始める
         const spread = [[0], [1, 4], [0, 2, 5], [0, 2, 3, 5]][players.length - 1];
@@ -139,9 +131,9 @@ function startRound(state) {
     state.round += 1;
     state.phase = 'play';
     state.collect = null;
-    state.die = 1 + Math.floor(nextRandom(state) * 6);
+    state.die = 1 + Math.floor(rollRandom(state) * 6);
     state.puzzles = state.players.map(() => {
-        if (state.deck.length === 0) state.deck = shuffle(CARDS[state.difficulty].map(card => card.id), () => nextRandom(state));
+        if (state.deck.length === 0) state.deck = shuffle(CARDS[state.difficulty].map(card => card.id), () => rollRandom(state));
         return { card: state.deck.pop(), set: state.die - 1 };
     });
     state.results = state.players.map(() => null);

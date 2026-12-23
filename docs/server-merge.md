@@ -1,6 +1,6 @@
 # オンライン対戦のサーバー（全ゲームで1つ）
 
-オンライン対戦のサーバーは、全ゲームで1つのスタック `web-games-online`（東京リージョン）にまとめてある。はじめは、前からの7本（dominion・katan・lucky-numbers・mine-blocks・panel-de-pon・pokemon-card-game・wordle）がゲームごとに別の AWS のスタックを持っていて、それをこの形に切り替えた。この文書は、今の仕組み・手で流すコマンド・残っている片付けを書く。
+オンライン対戦のサーバーは、全ゲームで1つのスタック `web-games-online`（東京リージョン）にまとめてある。はじめは、前からの7本（dominion・katan・lucky-numbers・mine-blocks・panel-de-pon・pokemon-card-game・wordle）がゲームごとに別の AWS のスタックを持っていて、それをこの形に切り替えた。この文書は、今の仕組み・手で流すコマンド・元のスタックの片付けを書く。
 
 ## 今の形
 
@@ -21,7 +21,7 @@
 
 ### 各ゲーム（`games/<g>/server/src/`）
 
-オンライン対戦のあるゲームは `game-definition.js` を置く。前からの7本には、個別デプロイ用の `handler.js`（`createHandler(game, { keyPrefix: '<g>' })`）・`server/template.yaml`・`samconfig.toml`・`package.json` の `deploy:server` も残っている（下の「残っている片付け」）。
+オンライン対戦のあるゲームは `game-definition.js` を置く。前からの7本には、個別デプロイ用の `handler.js`（`createHandler(game, { keyPrefix: '<g>' })`）・`server/template.yaml`・`samconfig.toml`・`package.json` の `deploy:server` も残っている（下の「元のスタックの片付け」）。
 
 ### 直下の `server/`
 
@@ -112,7 +112,7 @@ main への push で、サーバーが読むファイルが変わったときに
 
 - スタック `web-games-github-deploy`（netplay-kit の `template/github-deploy.yaml` に `GameName=web-games`）に、ロール `web-games-github-deploy`（GitHub Actions が使う。信頼するのは `repo:123yoshidandy/asobiba:ref:refs/heads/main` だけ）と `web-games-cfn-deploy`（CloudFormation が使う）がある
 - `web-games-cfn-deploy` が作れるのは、`web-games-online-*` のリソースと、成果物の `web-games-online/` の下だけ
-- OIDC のプロバイダはアカウントに1つ（`github-oidc.yaml`）
+- OIDC のプロバイダはアカウントに1つで、スタック `netplay-github-oidc`（netplay-kit の `template/github-oidc.yaml`）が持つ。`web-games-github-deploy` はこれを信頼しているので、**`netplay-github-oidc` は消さない**（消すと GitHub Actions のデプロイがすべて失敗する）
 
 ## 手で流すコマンド
 
@@ -120,7 +120,7 @@ main への push で、サーバーが読むファイルが変わったときに
 
 ```sh
 # IAM のロールのスタックを作り直し、ロールの ARN を Secret AWS_DEPLOY_ROLE_ARN に入れる（gh でログインしておく）
-packages/netplay-kit/scripts/setup-github-deploy.sh <プロフィール> web-games
+packages/netplay-kit/scripts/setup-github-deploy.sh <プロフィール>
 
 # 手元からのデプロイ（変更セットを見せて確かめるので y で進める）
 AWS_PROFILE=<プロフィール> npm run deploy:server
@@ -135,16 +135,22 @@ gh workflow run deploy-server.yml --repo 123yoshidandy/asobiba
 
 `npm run deploy:server` は、`server`・`packages/netplay-kit/server`・`games` に未コミット・未追跡の変更があるときと、`git fetch origin main` のあとの `HEAD` が `origin/main` と違うときに止まる（書きかけや push していない版が本番に載らないように。`scripts/check-clean-for-deploy.mjs`）。通れば、束ねたサーバー・図鑑・要望のテストを流してからデプロイする。非常時にあえて載せるときだけ `ALLOW_DIRTY=1 npm run deploy:server`。
 
-## 残っている片付け（前からの7本の元のスタック）
+## 元のスタックの片付け（前からの7本）
 
-元のリポジトリの GitHub Pages は、元のサーバー（`<g>-online` の7スタックと、ロールのスタック `<g>-github-deploy`）につながる。消すかどうかは AWS と元のリポジトリの側の状態で決める（このリポジトリからは確かめられない）。消すときの順番:
+前からの7本の元のサーバー（`<g>-online` の7スタック。テーブルも一緒に消える）と、そのロールのスタック（`<g>-github-deploy` の7スタック）は、2026-12-23 に削除した。今あるスタックは次のとおり。
 
-1. 元のリポジトリの Pages を、新しい URL へ移す（直下の `index.html` を `https://123yoshidandy.github.io/asobiba/<g>/` への転送にする。招待の `?room=` も引き継ぐ）。`public/` の中を開いている PWA は転送を通らないので、`public/index.html` も転送にするか、移ったことを画面に出す
-2. 元のリポジトリの `deploy-server.yml` を止める（止めないと、元のリポジトリに push したときに古いスタックが更新される）
-3. 転送を入れてから2週間以上あけ、CloudWatch のログで古い Lambda が呼ばれていないことを確かめる
-4. pokemon-card-game の共有デッキ（`SHARED_DECK#`）が新しいテーブルに写っていることを確かめてから、`<g>-online` の7スタックを消す（テーブルも一緒に消える）
-5. ロールのスタック `<g>-github-deploy` と、元のリポジトリの Secret `AWS_DEPLOY_ROLE_ARN` を消す。SAM の共有のバケットの `<g>-online/` の下の成果物も消してよい
-6. このリポジトリの7本の `server/template.yaml`・`samconfig.toml`・`handler.js`・`deploy:server` を消す
+- `web-games-online`（本体）
+- `web-games-github-deploy`（デプロイ用のロール）
+- `web-games-feedback-sync`
+- `netplay-github-oidc`（OIDC のプロバイダ。**消さない**）
+- `aws-sam-cli-managed-default`（SAM の共有のバケット）
+
+残っていること（このリポジトリからは確かめていない）:
+
+- 元のリポジトリの GitHub Pages を、新しい URL への転送にする（元のサーバーはもうないので、元のページではオンライン対戦につながらない。直下の `index.html` を `https://123yoshidandy.github.io/asobiba/<g>/` への転送にし、招待の `?room=` も引き継ぐ。`public/` を直接開いている PWA は `public/index.html` も直す）
+- 元のリポジトリの `deploy-server.yml` と Secret `AWS_DEPLOY_ROLE_ARN` を消す（今のリポジトリの Secret は使用中なので消さない）
+- SAM の共有のバケットの `<g>-online/` の下の成果物を消す（任意）
+- このリポジトリの7本の `server/template.yaml`・`samconfig.toml`・`handler.js`・`deploy:server` を消す（削除したスタックの設定。流すと古い構成のスタックが作られる）
 
 ## 気をつけること
 

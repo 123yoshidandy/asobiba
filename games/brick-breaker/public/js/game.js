@@ -8,7 +8,7 @@
  *
  *   difficulty：'easy'・'normal'・'hard'（ボールの速さ・パドルの幅・ライフ・アイテムの出やすさ）
  *   phase：'serve'（ボールがパドルにのっている）→ 'play' → 'clear'（ステージクリア。少し待って次へ）→ … → 'won'（全ステージ）か 'over'（ライフがなくなった）
- *   操作：{ type: 'aim', x }（パドルの真ん中の位置）・{ type: 'key', dir: -1|0|1 }（キーで動かしている向き）・{ type: 'launch' }
+ *   操作：{ type: 'aim', x }（パドルの真ん中の位置）・{ type: 'launch' }
  *   できごと（game.emit が設定されていれば呼ぶ。音・光り用）：launch・wall・paddle・hit・break・wallhit・item・drop・split・life-lost・clear・stage・over・won
  */
 
@@ -27,7 +27,6 @@ export const PAD_Y = 448;              // パドルの上端
 export const PAD_H = 12;
 export const FPS = 60;
 export const SUBSTEPS = 4;
-export const KEY_SPEED = 8;            // キーでパドルが動く速さ（1 フレームあたり）
 export const MAX_BALLS = 6;
 export const MAX_LIVES = 6;
 export const ITEM_W = 28;
@@ -118,7 +117,6 @@ export function createGame(seed, difficulty = 'normal', options = {}) {
         board: [],
         remaining: 0,         // 壊せるブロックの残り
         paddle: { x: FW / 2 },
-        keyDir: 0,
         balls: [],
         items: [],
         lives: options.lives ?? settings.lives,
@@ -216,12 +214,6 @@ function execute(game, command) {
             if (next === game.paddle.x) return false;
             game.paddle.x = next;
             syncStuck(game);
-            return true;
-        }
-        case 'key': {
-            const dir = command.dir > 0 ? 1 : command.dir < 0 ? -1 : 0;
-            if (dir === game.keyDir) return false;
-            game.keyDir = dir;
             return true;
         }
         case 'launch': {
@@ -465,7 +457,6 @@ function loseLife(game) {
     game.wide = 0;
     game.slow = 0;
     game.combo = 0;
-    game.keyDir = 0;
     emit(game, { type: 'life-lost', lives: game.lives });
     if (game.lives <= 0) {
         game.lives = 0;
@@ -484,7 +475,6 @@ function loseLife(game) {
 export function step(game) {
     if (!ACTIVE.has(game.phase)) return;
     game.frame++;
-    game.paddle.x = clampPaddle(game, game.paddle.x + game.keyDir * KEY_SPEED);
     if (game.phase === 'serve') {
         syncStuck(game);
         return;

@@ -24,7 +24,7 @@ describe('同期', () => {
         expect(main([repo])).toBe(0);
         const lock = JSON.parse(fs.readFileSync(path.join(repo, 'clock.lock.json'), 'utf8'));
         expect(lock.dir).toBe('public/js');
-        expect(Object.keys(lock.files)).toEqual(['public/js/clock.js']);
+        expect(Object.keys(lock.files)).toEqual(['public/js/clock.js', 'public/js/clock-kit.js', 'public/js/clock-ui.js']);
         const copy = path.join(repo, 'public/js/clock.js');
         expect(fs.readFileSync(copy, 'utf8')).toMatch(/^\/\/ packages\/clock .*からコピーしたファイル/);
         const { formatClock } = await import(copy);

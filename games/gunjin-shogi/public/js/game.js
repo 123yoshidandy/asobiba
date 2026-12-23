@@ -21,6 +21,7 @@ import { createSeed, createRandom } from './random.js';
 import {
     ARMY, ZONE_SIZE, CELLS, TYPES, zoneCells, isValidLayout, legalMoves, resolveClash, outcomeOf, normalizeLevel, rowOf, colOf, typeName
 } from './rules.js';
+import { withClock } from './clock-kit.js';
 
 export const PLAYERS = 2;
 export const MAX_PLIES = 600;
@@ -32,7 +33,7 @@ export const COMMAND_FIELDS = { setup: ['layout'], move: ['from', 'to'] };
 const isInt = (v) => Number.isInteger(v);
 const place = (sq) => `${colOf(sq) + 1}列${rowOf(sq) + 1}段`;
 
-export default class Game {
+class Game {
     // players: [{ name, isCPU, cpuLevel }]（席0：下の陣、席1：上の陣）、options: { seed }
     constructor(players, options = {}) {
         if (players.length !== PLAYERS) throw new Error('2人で遊びます');
@@ -238,3 +239,6 @@ export default class Game {
 }
 
 export { ARMY, TYPES };
+
+// 持ち時間（options.clock。clock-kit.js）。時間切れは、手番の側の負け
+export default withClock(Game, { setup: (game) => game.phase === 'setup' });

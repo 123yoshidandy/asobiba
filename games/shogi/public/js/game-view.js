@@ -28,6 +28,7 @@ export function createGameView(game, seat, { since = 0 } = {}) {
         you: seat ?? null,
         handicap: game.handicap,
         upper: game.upper,     // 駒落ちの上手の席（平手は null）
+        layoutSeed: game.layoutSeed,   // 初期配置がランダムのときの seed（通常は null）
         players: game.players.map(p => ({ id: p.id, name: p.name, isCPU: p.isCPU })),
         board: [...game.pos.board],
         hands: game.pos.hands.map(h => [...h]),

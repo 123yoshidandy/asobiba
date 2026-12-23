@@ -10,7 +10,7 @@
  * 二歩・行き所のない駒（打つ手と、成らずに動く手）は、手を作るときに除く
  */
 
-import { createRandom } from './random.js';
+import { createRandom, shuffle } from './random.js';
 
 export const SIZE = 9;
 export const SENTE = 0;
@@ -109,6 +109,43 @@ export const HANDICAPS = {
     six: { label: '六枚落ち', squares: [sqOf(8, 2), sqOf(2, 2), sqOf(1, 1), sqOf(9, 1), sqOf(2, 1), sqOf(8, 1)] }
 };
 
+// ---- 初期配置のランダム ----
+// 先手の1段目の駒の並びを seed で入れ替え、角と飛の位置も半分の確率で入れ替える。後手は点対称。歩は動かさない（二歩はできない）
+// 次の2つを満たす並びを選ぶ
+// - 玉は3〜7筋（端に寄せない）
+// - 角と飛の升を、1段目の駒が守っている（歩を突いた直後の角交換などで、ただで取られないように）
+const BACK_RANK = [KY, KY, KE, KE, GI, GI, KI, KI, OU];
+const rankText = { [KY]: 'l', [KE]: 'n', [GI]: 's', [KI]: 'g', [OU]: 'k', [KA]: 'b', [HI]: 'r' };
+
+// 1段目の駒（列 0〜8）が、2段目の列 col の味方を守っているか
+const guards = (back, col) => [col - 1, col, col + 1].some(c => {
+    const t = back[c];
+    if (c === col) return t === KY || t === KI || t === OU;
+    return t === GI || t === KI || t === OU;
+});
+
+// seed から { back: 1段目の駒の種類（先手から見て左の列から）, swapped: 角と飛を入れ替えたか }
+export function randomSetup(seed) {
+    const random = createRandom(seed);
+    const swapped = random() < 0.5;
+    for (;;) {
+        const back = shuffle([...BACK_RANK], random);
+        const king = back.indexOf(OU);
+        // 角と飛の列は 1（8筋）と 7（2筋）
+        if (king >= 2 && king <= 6 && guards(back, 1) && guards(back, 7)) return { back, swapped };
+    }
+}
+
+// ランダムな配置の SFEN
+export function randomSfen(seed) {
+    const { back, swapped } = randomSetup(seed);
+    const own = back.map(t => rankText[t].toUpperCase()).join('');
+    const enemy = [...back].reverse().map(t => rankText[t]).join('');
+    const second = swapped ? '1R5B1' : '1B5R1';
+    const enemySecond = swapped ? '1b5r1' : '1r5b1';
+    return `${enemy}/${enemySecond}/ppppppppp/9/9/9/PPPPPPPPP/${second}/${own} b -`;
+}
+
 // ---- 局面の同一性（CPU の読みで使うハッシュ。2つの 32bit を合わせて 53bit の数にする） ----
 
 const zobrist = (() => {
@@ -134,6 +171,11 @@ export class Position {
 
     static initial() {
         return Position.fromSfen('lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL b -');
+    }
+
+    // 初期配置がランダムな局面（randomSfen）
+    static random(seed) {
+        return Position.fromSfen(randomSfen(seed));
     }
 
     // 駒落ちの最初の局面。upper は上手の側（SENTE・GOTE）で、上手から先に指す

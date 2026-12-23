@@ -19,6 +19,8 @@ import { recordResult, currentUser } from './netplay/user-stats.js';
 import * as Motion from './motion/motion.js';
 import { loadJson, saveJson, notifyBrokenSave } from './safe-storage.js';
 import { cpuLevelSetting } from './cpu-levels.js';
+import { withClockUI, clockSetting } from './clock-ui.js';
+import { FISCHER_PRESETS } from './clock-kit.js';
 
 const GAME = 'nine-mens-morris';
 
@@ -55,7 +57,7 @@ function saveSettings(settings) {
     saveJson(SETTINGS_KEY, settings);
 }
 
-export default class UI {
+class UI {
     constructor() {
         this.settings = loadSettings();
         this.controller = null;
@@ -75,7 +77,7 @@ export default class UI {
             cpuStepDelayMs: 750,
             minPlayers: 2,
             maxPlayers: 2,
-            settings: [cpuLevelSetting()],
+            settings: [clockSetting(FISCHER_PRESETS), cpuLevelSetting()],
             onStart: (controller) => this.beginGame(controller),
             onUpdate: () => this.onControllerUpdate(),
             onError: (message) => this.onControllerError(message),
@@ -560,3 +562,6 @@ export default class UI {
         this.toastTimer = setTimeout(() => el.classList.remove('show'), 1600);
     }
 }
+
+// 持ち時間の選択・対局の時計・時間切れの表示・遊び方は clock-ui.js
+export default withClockUI(UI, { game: 'nine-mens-morris', notify: () => music.play('notify') });

@@ -4,7 +4,7 @@
 
 このゲームは、ゲームの作品集 web-games の `games/mine-blocks/` にあります（もとは単独のリポジトリ）。
 
-- コマンドは web-games の直下で実行する：`npm install`（直下で1回）、`npm test -w games/mine-blocks`、`npm run dev:server -w games/mine-blocks`、`npm run build:server -w games/mine-blocks`、`npm run deploy:server -w games/mine-blocks`
+- コマンドは web-games の直下で実行する：`npm install`（直下で1回）、`npm test -w games/mine-blocks`、`npm run dev:server -w games/mine-blocks`、`npm run build:server -w games/mine-blocks`
 - 部屋の仕組みのサーバー側は、web-games の `packages/netplay-kit/server/` を `netplay-kit/server/*.js` として import する（写しは持たない。esbuild で Lambda 用に1つにまとめる）
 - 画面側の `public/js/netplay/` は netplay-kit の写し（ビルドの仕組みがないため）。直すときは netplay-kit で直し、直下で `node packages/netplay-kit/scripts/sync.mjs games/mine-blocks` を実行する（`check` を付けると、手で直されていないかを確かめる）。版は `netplay-kit.lock.json`
 - 公開先は https://123yoshidandy.github.io/asobiba/mine-blocks/。サーバーは全ゲームで1つにまとめたもので、main への push で自動デプロイする（`.github/workflows/deploy-server.yml`。[docs/server-merge.md](../../docs/server-merge.md)）
@@ -152,38 +152,9 @@ URLに `?server=wss://...` を付けると、接続先のサーバーを変え�
 
 ## サーバー（AWS）
 
-API Gateway（WebSocket）・Lambda・DynamoDB を AWS SAM で作ります（東京リージョン、スタック名 `mine-blocks-online`）。
+本番のサーバーは、全ゲームで1つのスタック `web-games-online`（東京リージョン）です。main への push で `deploy-server.yml` が配備します（手元からは、直下の `npm run deploy:server`）。詳しくは [docs/server-merge.md](../../docs/server-merge.md)。
 
-- 部屋は最後の操作から1日、ログは7日で自動的に消える
-- 想定外のアクセスに備えて、受け付けるリクエストの数に上限を設けている
-
-### デプロイ
-
-#### 自動デプロイ（GitHub Actions）
-
-main ブランチに push すると、`.github/workflows/deploy-server.yml` がサーバーを自動でデプロイします。
-
-- 動くのは、`server/` 以下・`package.json`・`package-lock.json`・`netplay-kit.lock.json`・ワークフロー自身が変わったときだけ。GitHub の Actions の画面から手動でも動かせる
-- テスト（`npm test`）が通らなければ、デプロイしない
-- AWS への認証は OIDC で行い、アクセスキーは使わない。ロールは netplay-kit の `template/github-oidc.yaml`・`template/github-deploy.yaml`（`GameName=mine-blocks`）で作る（手順は netplay-kit の README の「GitHub Actions での自動デプロイ」）
-  - `mine-blocks-github-deploy`：GitHub Actions 用。使えるのは、このリポジトリの main だけ。できるのは、`mine-blocks-online` の変更セットを作ることと、成果物を共有のバケットの `mine-blocks-online/` の下に置くことだけ
-  - `mine-blocks-cfn-deploy`：CloudFormation 用（`sam deploy --role-arn` で渡す）。実際にサーバーのリソースを作る
-- GitHub 用のロールの ARN（スタックの出力 `RoleArn`）は、GitHub の Secret `AWS_DEPLOY_ROLE_ARN` に入れる
-  ```bash
-  gh secret set AWS_DEPLOY_ROLE_ARN --repo 123yoshidandy/mine-blocks
-  ```
-- リポジトリは公開なので、AWS のアカウント番号はリポジトリに書かず、ログでも伏せる
-- 一度自動デプロイすると、`mine-blocks-online` のスタックは以後 `mine-blocks-cfn-deploy` を使う。手元からのデプロイも同じロールで動くので、権限が足りずに失敗したら、エラーに出た操作を netplay-kit のテンプレートに足す
-
-#### 手元からのデプロイ
-
-AWS SAM CLI と AWS CLI が必要です。プロフィールは環境変数で渡します。
-
-```bash
-AWS_PROFILE=<プロフィール名> npm run deploy:server
-```
-
-初めてデプロイしたときは、出力される `WebSocketUrl` を `public/js/online-config.js` の `DEPLOYED_SERVER_URL` に書きます（?game= は付けない）。画面は main ブランチに push すると GitHub Pages に反映されます。
+このゲームの `server/template.yaml`・`samconfig.toml`・`src/handler.js` と `deploy:server` は、前に使っていたゲーム単独のスタック（`mine-blocks-online`。削除済み）の設定です。流すと古い構成のスタックが作られるので、使いません。
 
 ## 利用方法
 

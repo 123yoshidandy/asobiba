@@ -51,6 +51,13 @@ const card = (id) => CARDS[id];
 const isCritter = (id) => CARDS[id].kind === 'critter';
 const isConstruction = (id) => CARDS[id].kind === 'construction';
 
+// 状態 holder.rng（数値）を進めて、[0, 1) の乱数を返す（状態ごと structuredClone で写せる）
+function rollRandom(holder) {
+    const next = nextRandom(holder.rng);
+    holder.rng = next.state;
+    return next.value;
+}
+
 export default class Game {
     // players: [{ name, isCPU }]、options: { seed }
     constructor(players, options = {}) {
@@ -95,7 +102,7 @@ export default class Game {
 
     // ゲームの乱数（状態は this.rng の数値だけ）
     get random() {
-        return () => nextRandom(this);
+        return () => rollRandom(this);
     }
 
     isOver() {

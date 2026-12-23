@@ -516,18 +516,6 @@ function setup() {
         if (controller?.isOnline) return online.leave();
         goHome();
     });
-    document.addEventListener('keydown', e => {
-        if (scene !== 'game' || document.querySelector('dialog[open]') || !view) return;
-        if (e.key === ' ') {
-            e.preventDefault();
-            roll();
-        } else if (e.key === 's' || e.key === 'S') {
-            stop();
-        } else if (['1', '2', '3'].includes(e.key) && view.phase === 'choose' && view.options) {
-            const index = view.options.findIndex(o => o.pair === Number(e.key) - 1);
-            if (index >= 0) chooseOption(index);
-        }
-    });
 
     // ページの拡大を止める
     preventZoom();

@@ -429,11 +429,6 @@ function toggleHint() {
     if (app.view) render(app.view);
 }
 
-function onKey(event) {
-    if (app.scene !== 'game' || document.querySelector('dialog[open]') || event.repeat) return;
-    if (event.key === ' ' || event.code === 'Space') ring(event);
-}
-
 function showLog() {
     const logs = app.view?.logs ?? [];
     $('#log-list').innerHTML = logs.length ? logs.map(text => `<li>${escapeHtml(text)}</li>`).join('') : '<li>まだ記録はありません</li>';
@@ -580,7 +575,6 @@ function init() {
     $('#bell').addEventListener('pointerdown', ring);
     $('#bell').addEventListener('click', event => event.preventDefault());
     $('#toast').addEventListener('click', hideToast);
-    document.addEventListener('keydown', onKey);
 
     for (const dialog of document.querySelectorAll('dialog')) {
         dialog.addEventListener('close', onDialogClose);

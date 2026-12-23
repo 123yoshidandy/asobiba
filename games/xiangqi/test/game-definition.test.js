@@ -47,7 +47,7 @@ describe('オンライン対戦のゲームの定義', () => {
     });
 
     it('強さの設定がない部屋はふつう。ロビーで選んだ強さが、CPU と引き継ぐ CPU に届く', () => {
-        expect(definition.settings.defaults()).toEqual({ level: 'normal' });
+        expect(definition.settings.defaults()).toEqual({ level: 'normal', clock: 'none' });
         const cpuGame = (settings) => definition.create({ players: [{ name: 'A' }, { name: 'B', isCPU: true }], settings, random: createRandom(5) });
         expect(cpuGame({}).players.map(p => p.cpuLevel)).toEqual([null, 'normal']);
         const strong = cpuGame(definition.settings.validate({ level: 'strong' }, definition.settings.defaults()));

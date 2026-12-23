@@ -557,12 +557,6 @@ function setup() {
         if (controller?.isOnline) return online.leave();
         goHome();
     });
-    document.addEventListener('keydown', e => {
-        if (scene !== 'game' || document.querySelector('dialog[open]')) return;
-        if (e.key === 'r' || e.key === 'R') rotate();
-        else if (e.key === 'Enter') confirm();
-        else if (e.key === 'Escape') back();
-    });
 
     // ページの拡大を止める（盤面の拡大・縮小は、盤面の中で受け取る）
     preventZoom();
