@@ -139,11 +139,19 @@ export default class Game {
         return Math.max(0, x.cost - privilege - Math.min(this.occupiedQuarries(seat), x.column));
     }
 
+    // 建てられない理由（建てられるなら null）
+    buildBlock(seat, key) {
+        const x = buildingOf(key);
+        if (this.owns(seat, key)) return '持っている';
+        if (!(this.buildings[key] > 0)) return '売り切れ';
+        if (this.citySpaces(seat) + x.size > CITY_SPACES) return 'マスがない';
+        const short = this.buildCost(seat, key) - this.players[seat].money;
+        return short > 0 ? `お金が${short}足りない` : null;
+    }
+
     // 建てられる建物（お金・同じ建物・都市のマス）
     buildable(seat) {
-        const p = this.players[seat];
-        return BUILDINGS.filter(x => this.buildings[x.key] > 0 && !this.owns(seat, x.key)
-            && this.citySpaces(seat) + x.size <= CITY_SPACES && this.buildCost(seat, x.key) <= p.money).map(x => x.key);
+        return BUILDINGS.filter(x => this.buildBlock(seat, x.key) === null).map(x => x.key);
     }
 
     sellPrice(seat, good) {
@@ -464,7 +472,11 @@ export default class Game {
     nextBuilder() {
         while (this.queue.length) {
             const seat = this.queue[0];
-            if (!this.buildable(seat).length) { this.queue.shift(); continue; }
+            if (!this.buildable(seat).length) {
+                this.emit({ type: 'skip', seat, role: 'builder' });
+                this.queue.shift();
+                continue;
+            }
             this.decision = { seat, kind: 'build' };
             return;
         }
@@ -536,7 +548,12 @@ export default class Game {
         while (this.queue.length) {
             const seat = this.queue[0];
             if (this.tradingHouse.length >= 4) break;
-            if (!this.sellable(seat).length) { this.queue.shift(); continue; }
+            if (!this.sellable(seat).length) {
+                const empty = GOODS.every(g => !this.players[seat].goods[g]);
+                this.emit({ type: 'skip', seat, role: 'trader', reason: empty ? 'noGoods' : 'sameGoods' });
+                this.queue.shift();
+                continue;
+            }
             this.decision = { seat, kind: 'sell' };
             return;
         }
@@ -714,9 +731,11 @@ export default class Game {
         const p = this.players[seat];
         const buildings = p.city.reduce((s, c) => s + buildingOf(c.key).vp, 0);
         // 大きい建物の点は、入植者がいるときだけ
-        const bonus = p.city.filter(c => buildingOf(c.key).kind === 'large' && c.colonists > 0).reduce((s, c) => s + this.bonus(seat, c.key), 0);
+        const large = p.city.filter(c => buildingOf(c.key).kind === 'large')
+            .map(c => ({ key: c.key, manned: c.colonists > 0, points: c.colonists > 0 ? this.bonus(seat, c.key) : 0 }));
+        const bonus = large.reduce((s, x) => s + x.points, 0);
         const goods = GOODS.reduce((s, g) => s + p.goods[g], 0);
-        return { chips: p.chips, buildings, bonus, total: p.chips + buildings + bonus, tiebreak: p.money + goods };
+        return { chips: p.chips, buildings, bonus, large, total: p.chips + buildings + bonus, tiebreak: p.money + goods };
     }
 
     finish() {
@@ -730,4 +749,11 @@ export default class Game {
         this.winner = this.winners.length === 1 ? this.winners[0] : null;
         this.emit({ type: 'end', winners: this.winners, scores: this.scores, reason: this.endTriggered });
     }
+}
+
+// 倉庫の窓で、あといくつ選べるか（warehouse は倉庫に入れる種類、single は 1 つだけ残す品）。0 なら決めてよい
+export function storeRemaining({ slots, kinds }, { warehouse, single }) {
+    const full = Math.min(slots, kinds.length);
+    const rest = kinds.length > full && kinds.some(g => !warehouse.includes(g));
+    return Math.max(0, full - warehouse.length) + (rest && !single ? 1 : 0);
 }

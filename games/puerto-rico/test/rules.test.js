@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import Game from '../public/js/game.js';
+import Game, { storeRemaining } from '../public/js/game.js';
 import { BUILDINGS, SETUP } from '../public/js/data.js';
 import { newGame, players, ok, ng, pick, setCity, setIsland, setGoods, snapshot, playOut } from './helpers.js';
 
@@ -322,5 +322,29 @@ describe('記録', () => {
         pick(game, 'prospector');
         const copy = Game.replay(players(4), game.options, JSON.parse(JSON.stringify(game.commands)));
         expect(snapshot(copy)).toBe(snapshot(game));
+    });
+});
+
+describe('できない理由と、飛ばした知らせ', () => {
+    it('建てられる建物は、理由がないもの', () => {
+        const game = newGame(3);
+        const can = game.buildable(0);
+        for (const b of BUILDINGS) expect(game.buildBlock(0, b.key) === null).toBe(can.includes(b.key));
+        expect(game.buildBlock(0, 'guildHall')).toBe(`お金が${10 - game.players[0].money}足りない`);
+    });
+
+    it('建てられる建物がない人は、飛ばしたことを知らせる', () => {
+        const game = newGame(3);
+        for (const p of game.players) p.money = 0;
+        pick(game, 'builder');
+        expect(game.events.filter(e => e.type === 'skip' && e.role === 'builder').length).toBeGreaterThan(0);
+    });
+
+    it('倉庫の窓で、残せる分を選び終えるまでは残りがある', () => {
+        const d = { slots: 1, kinds: ['corn', 'indigo', 'sugar'] };
+        expect(storeRemaining(d, { warehouse: [], single: null })).toBe(2);
+        expect(storeRemaining(d, { warehouse: ['corn'], single: null })).toBe(1);
+        expect(storeRemaining(d, { warehouse: ['corn'], single: 'sugar' })).toBe(0);
+        expect(storeRemaining({ slots: 2, kinds: ['corn'] }, { warehouse: ['corn'], single: null })).toBe(0);
     });
 });

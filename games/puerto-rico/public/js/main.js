@@ -6,10 +6,10 @@
 import LocalGameController, { CPU_STEP_DELAY_MS } from './game-controller.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl } from './online-config.js';
-import Game, { MIN_PLAYERS, MAX_PLAYERS } from './game.js';
+import Game, { MIN_PLAYERS, MAX_PLAYERS, storeRemaining } from './game.js';
 import { createSaveSlot, notifyBrokenSave } from './safe-storage.js';
 import { GOODS, GOOD_NAMES, ROLE_NAMES, ROLE_TEXT, BUILDINGS, buildingOf, CITY_SPACES } from './data.js';
-import { barrel, coin, vpIcon, colonistIcon, roleIcon, titleArt, describeEvent, GOOD_COLORS, TILE_NAMES, TILE_SHORT } from './art.js';
+import { barrel, coin, vpIcon, colonistIcon, roleIcon, titleArt, describeEvent, GOOD_COLORS, TILE_NAMES, TILE_SHORT, END_REASONS, END_SHORT } from './art.js';
 import { arrangeColonists, normalizeLevel } from './cpu-player.js';
 import { createSeed } from './random.js';
 import { helpMarkup } from './help.js';
@@ -30,6 +30,8 @@ const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3', 'CPU4'];
 // 確かめるときだけ、URL の ?cpuDelay=ミリ秒 で CPU の間隔を縮められる
 const CPU_DELAY = Number(new URLSearchParams(location.search).get('cpuDelay')) || undefined;
 const SUMMARY_MS = 3200;
+const SUMMARY_LINE_MS = 700; // 行が多いまとめは、その分だけ長く出す
+const TAP_GUARD_MS = 450;    // 二度押しで、作り直した欄の同じ所にあるボタンを押さないように待つ
 
 const store = {
     load(key) { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } },
@@ -75,6 +77,8 @@ const online = new NetplayLobby({
     }
 });
 let summaryTimer = null;
+let lastSummary = null; // 直前の役割のまとめ（下の 1 行を押すと開き直せる）
+let tapGuardUntil = 0;  // これより前の、指やマウスの click は欄で受け付けない（performance.now の時刻）
 
 // ヒント：おすすめの手 { key, command }（その場面の間だけ）
 let hint = null;
@@ -162,6 +166,7 @@ function beginGame(next) {
     if (controller !== next) controller?.stop();
     document.querySelectorAll('dialog[open]').forEach(d => d.close());
     resultShown = false;
+    lastSummary = null;
     controller = next;
     view = controller.getView();
     seenSeq = view.eventSeq;
@@ -279,6 +284,7 @@ function render() {
     if (ui.key !== key) {
         const keepMayor = ui.mayor && mine('mayor');
         ui = { ...freshUi(key), mayor: keepMayor ? ui.mayor : null };
+        if (mine()) tapGuardUntil = performance.now() + TAP_GUARD_MS;
     }
     if (mine('mayor') && !ui.mayor) {
         const p = me();
@@ -302,7 +308,8 @@ function renderStatus() {
     const d = view.decision;
     const phase = view.phase === 'end' ? '終了' : view.roleKey ? ROLE_NAMES[view.roleKey] : '役割を選ぶ';
     const who = d ? (d.seat === view.seat ? 'あなたの番' : `${nameOf(d.seat)}の番`) : '';
-    $('status').innerHTML = `R${view.round}・${phase}<small>${esc(who)}</small>`;
+    const last = view.phase !== 'end' && view.endTriggered ? `<b class="last-round" title="${END_REASONS[view.endTriggered]}">最後：${END_SHORT[view.endTriggered]}</b>` : '';
+    $('status').innerHTML = `R${view.round}・${phase}${last}<small>${esc(who)}</small>`;
     $('supply').innerHTML = `<span title="入植者の補充の山">${colonistIcon()}${view.colonists}</span><span title="勝利点チップの残り">${vpIcon}${Math.max(0, view.chips)}</span>`;
 }
 
@@ -364,7 +371,8 @@ function cityHtml(p, cityCol = i => p.city[i].colonists, pickable = false) {
 
 function feedLine() {
     const last = [...view.events].reverse().map(e => describeEvent(e, view)).find(Boolean) ?? '';
-    return `<div class="feed">${esc(last)}</div>`;
+    if (!lastSummary) return `<div class="feed">${esc(last)}</div>`;
+    return `<button type="button" class="feed" data-act="summary" title="直前の役割のまとめを見る">${esc(last)}<span class="feed-more">まとめ</span></button>`;
 }
 
 function renderPanel() {
@@ -451,12 +459,14 @@ function storeHtml() {
     const d = view.decision;
     const p = me();
     const s = ui.store;
+    const left = storeRemaining(d, s);
+    const full = s.warehouse.length >= d.slots;
     const rows = d.kinds.map(g => `<div class="store-row">${barrel(g, 18)}<span>${GOOD_NAMES[g]} ${p.goods[g]}</span>
-        ${d.slots ? `<button class="chip ${s.warehouse.includes(g) ? 'on' : ''}" data-wh="${g}">倉庫（全部）</button>` : ''}
+        ${d.slots ? `<button class="chip ${s.warehouse.includes(g) ? 'on' : ''}" data-wh="${g}" ${full && !s.warehouse.includes(g) ? 'disabled' : ''}>倉庫（全部）</button>` : ''}
         <button class="chip ${s.single === g ? 'on' : ''}" data-single="${g}">1つ残す</button></div>`).join('');
     return `<div class="prompt">とっておく品を選ぶ（1つ${d.slots ? `と、倉庫に${d.slots}種類` : ''}）。残りは腐ります</div>
         <div class="store-list">${rows}</div>
-        <div class="btn-row"><button class="primary" data-act="store">決定</button></div>`;
+        <div class="btn-row">${left ? `<span class="store-left">あと${left}つ選べます</span>` : ''}<button class="primary" data-act="store" ${left ? 'disabled' : ''}>決定</button></div>`;
 }
 
 // ---------- 建物の一覧 ----------
@@ -472,9 +482,10 @@ function renderBuildDialog() {
         const left = view.buildings[b.key];
         const owned = p.city.some(c => c.key === b.key);
         const cost = costs ? costs[b.key] : b.cost;
+        const why = mine('build') ? view.options.blocked?.[b.key] : null;
         const text = b.kind === 'production' ? `${GOOD_NAMES[b.good]}を作る（入植者${b.capacity}人まで）` : b.text;
         return `<button class="build-item k-${b.kind} ${can.has(b.key) ? '' : 'dim'} ${ui.building === b.key ? 'selected' : ''}" data-build="${b.key}" style="--g:${b.good ? GOOD_COLORS[b.good] : 'transparent'}">
-            <span class="bi-head"><b>${esc(b.name)}</b><span class="bi-cost">${coin}${cost}${costs && cost !== b.cost ? `<s>${b.cost}</s>` : ''}</span><span>${vpIcon}${b.vp}</span><span class="muted">残り${left}${owned ? '・持っている' : ''}</span></span>
+            <span class="bi-head"><b>${esc(b.name)}</b><span class="bi-cost">${coin}${cost}${costs && cost !== b.cost ? `<s>${b.cost}</s>` : ''}</span><span>${vpIcon}${b.vp}</span><span class="muted">残り${left}${owned ? '・持っている' : ''}</span>${why && why !== '持っている' ? `<span class="bi-why">${why}</span>` : ''}</span>
             <span class="bi-text">${esc(text)}</span></button>`;
     }).join('')).join('');
 }
@@ -488,12 +499,24 @@ function checkSummary() {
     if (!end) return;
     const start = [...view.events].reverse().find(e => e.type === 'role' && e.seq < end.seq);
     const lines = view.events.filter(e => e.seq > (start?.seq ?? 0) && e.seq < end.seq).map(e => describeEvent(e, view)).filter(Boolean);
-    $('summary-title').innerHTML = `${roleIcon(end.role)}${esc(nameOf(end.seat))}の${ROLE_NAMES[end.role]}`;
-    $('summary-body').innerHTML = (lines.length ? lines : ['何も起きなかった']).map(l => `<li>${esc(l)}</li>`).join('');
+    lastSummary = {
+        title: `${roleIcon(end.role)}${esc(nameOf(end.seat))}の${ROLE_NAMES[end.role]}`,
+        body: (lines.length ? lines : ['何も起きなかった']).map(l => `<li>${esc(l)}</li>`).join(''),
+        ms: SUMMARY_MS + Math.max(0, lines.length - 3) * SUMMARY_LINE_MS
+    };
+    renderPanel(); // 下の 1 行を、まとめを開けるボタンにする
     if ($('build-dialog').open) $('build-dialog').close();
+    showSummary(true);
+}
+
+// 自分で開き直したときは、勝手に閉じない
+function showSummary(auto) {
+    if (!lastSummary) return;
+    $('summary-title').innerHTML = lastSummary.title;
+    $('summary-body').innerHTML = lastSummary.body;
     openDialog('summary-dialog');
     clearTimeout(summaryTimer);
-    summaryTimer = setTimeout(() => { if ($('summary-dialog').open) $('summary-dialog').close(); }, SUMMARY_MS);
+    if (auto) summaryTimer = setTimeout(() => { if ($('summary-dialog').open) $('summary-dialog').close(); }, lastSummary.ms);
 }
 
 // ---------- ダイアログ ----------
@@ -549,8 +572,12 @@ function showResult() {
     const winners = view.winners ?? [];
     $('result-title').textContent = winners.includes(view.seat) ? (winners.length > 1 ? (winners.length === view.players.length ? '引き分け' : '同点で1位') : 'あなたの勝ち') : `${winners.map(nameOf).join('・')}の勝ち`;
     const ranked = [...view.players].sort((a, b) => b.score.total - a.score.total || b.score.tiebreak - a.score.tiebreak);
-    $('result-body').innerHTML = `<table class="score-table"><thead><tr><th></th><th>チップ</th><th>建物</th><th>大きい建物</th><th>合計</th></tr></thead><tbody>
-        ${ranked.map(p => `<tr class="${p.id === view.seat ? 'me' : ''}"><td>${esc(nameOf(p.id))}</td><td>${p.score.chips}</td><td>${p.score.buildings}</td><td>${p.score.bonus}</td><td><b>${p.score.total}</b></td></tr>`).join('')}
+    // 同点があるときだけ、決め手（お金と品の合計）の列を出す
+    const tied = ranked.some((p, i) => i > 0 && p.score.total === ranked[i - 1].score.total);
+    const large = p => (p.score.large ?? []).map(x => `<small>${esc(buildingOf(x.key).name)}${x.points}${x.manned ? '' : '（入植者なし）'}</small>`).join('');
+    const reason = END_REASONS[view.endTriggered];
+    $('result-body').innerHTML = `${reason ? `<p class="muted">${reason}ため終了</p>` : ''}<table class="score-table"><thead><tr><th></th><th>チップ</th><th>建物</th><th>大きい建物</th><th>合計</th>${tied ? '<th>お金+品</th>' : ''}</tr></thead><tbody>
+        ${ranked.map(p => `<tr class="${p.id === view.seat ? 'me' : ''}"><td>${esc(nameOf(p.id))}</td><td>${p.score.chips}</td><td>${p.score.buildings}</td><td>${p.score.bonus}${large(p)}</td><td><b>${p.score.total}</b></td>${tied ? `<td>${p.score.tiebreak}</td>` : ''}</tr>`).join('')}
     </tbody></table><p class="muted">同点のときは、お金と品の合計が多い人の勝ち</p>`;
     openDialog('result-dialog');
 }
@@ -596,6 +623,7 @@ function onAct(act) {
         case 'shipPass': return send({ type: 'ship', pass: true });
         case 'store': return send({ type: 'store', warehouse: ui.store.warehouse, single: ui.store.single });
         case 'result': return showResult();
+        case 'summary': return showSummary(false);
         default: return null;
     }
 }
@@ -637,6 +665,8 @@ function setup() {
         else showBuilding(me().city[Number(b.dataset.city)].key);
     });
     $('panel').addEventListener('click', e => {
+        // キーボードからの操作（detail が 0）は、二度押しにならないので待たせない
+        if (e.detail > 0 && performance.now() < tapGuardUntil) return;
         const t = e.target;
         const role = t.closest('[data-role]');
         if (role) { ui.role = Number(role.dataset.role); music.play('select'); return render(); }

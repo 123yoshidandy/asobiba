@@ -47,6 +47,9 @@ const REASON = { prospector: '金鉱掘り', factory: '工場' };
 const goodsText = goods => Object.entries(goods).map(([g, k]) => `${GOOD_NAMES[g]}${k}`).join('・');
 const SHIP_TEXT = ship => (ship === 'wharf' ? '波止場' : `船${ship + 1}`);
 
+export const END_REASONS = { colonists: '入植者が足りず、船を満たせない', chips: '勝利点チップが尽きた', city: '都市の12マスが埋まった' };
+export const END_SHORT = { colonists: '入植者切れ', chips: 'チップ切れ', city: '都市が満杯' };
+
 export function describeEvent(e, view) {
     const name = s => (s === view.seat ? (currentUser() || 'あなた') : view.players[s].name);
     switch (e.type) {
@@ -65,7 +68,8 @@ export function describeEvent(e, view) {
         case 'ship': return `${name(e.seat)}が${GOOD_NAMES[e.good]}${e.n}つを${SHIP_TEXT(e.ship)}に積んだ（+${e.vp}点）`;
         case 'spoil': return `${name(e.seat)}の品が腐った：${goodsText(e.goods)}`;
         case 'pass': return `${name(e.seat)}はパス`;
-        case 'endTrigger': return { colonists: '入植者が足りず、船を満たせない。このラウンドで終わり', chips: '勝利点チップが尽きた。このラウンドで終わり', city: '都市の12マスが埋まった。このラウンドで終わり' }[e.reason];
+        case 'skip': return `${name(e.seat)}は${e.role === 'builder' ? '建てられる建物がない' : e.reason === 'noGoods' ? '売る品がない' : '持っている品はもう商館にある'}`;
+        case 'endTrigger': return `${END_REASONS[e.reason]}。このラウンドで終わり`;
         case 'end': return `ゲーム終了：${e.winners.map(name).join('・')}の勝ち`;
         default: return null;
     }
