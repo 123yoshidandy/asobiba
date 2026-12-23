@@ -209,18 +209,18 @@ jobs:
   # 変わったゲームの定義のテストは、重いので、並列の test-games のジョブに分けた（plan が分け方を決める）
   # 成果物は、sam deploy に必要なものだけ（server/template.yaml・samconfig.toml・dist/）。deploy のジョブはこれだけを使う
   build:
-    needs: check
+    needs: [check, plan]
     if: needs.check.outputs.enabled == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
       contents: read
     steps:
-      # github.sha（イベントのコミット）ではなく、動き出した時点のブランチの先端を取り出す
+      # plan が選んだコミットを取り出す（テストするコードと、本番に出すコードをそろえる。github.sha ではなく、plan が動いた時点の先端）
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.ref }}
+          ref: ${{ needs.plan.outputs.sha }}
           fetch-depth: 0
 
       # Node.js 22 を用意する
