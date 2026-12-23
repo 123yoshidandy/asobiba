@@ -181,6 +181,7 @@ export default class UI {
         this.acc = 0;
         this.showScreen('game');
         $('pause').hidden = this.inRace;   // オンラインでは止められない（時間は、サーバーの時計で進む）
+        $('open-help-game').hidden = this.inRace;   // 遊び方は盤を隠すので、対戦中は開けない
         this.closeDialogs();
         this.resize();
         this.updateHud();
