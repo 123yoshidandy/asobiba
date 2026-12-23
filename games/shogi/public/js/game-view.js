@@ -26,6 +26,8 @@ export function createGameView(game, seat, { since = 0 } = {}) {
     const myTurn = !over && seat !== null && seat !== undefined && game.current === seat;
     return {
         you: seat ?? null,
+        handicap: game.handicap,
+        upper: game.upper,     // 駒落ちの上手の席（平手は null）
         players: game.players.map(p => ({ id: p.id, name: p.name, isCPU: p.isCPU })),
         board: [...game.pos.board],
         hands: game.pos.hands.map(h => [...h]),

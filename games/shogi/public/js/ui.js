@@ -9,8 +9,8 @@
  *   CPU 戦では、アプリが隠れている間は時計を止める。オンラインでは止めず、相手の時計が0になったらサーバーに確かめてもらう（ping）
  */
 
-import { SIZE, SENTE, GOTE, HAND_TYPES, PROMOTE, sideOf, typeOf } from './rules.js';
-import { SIDE_MARK, SIDE_NAME, KAN, PIECE_NAME, squareName } from './notation.js';
+import { SIZE, SENTE, GOTE, HAND_TYPES, PROMOTE, HANDICAPS, sideOf, typeOf } from './rules.js';
+import { KAN, PIECE_NAME, squareName, sideNames, sideMarks } from './notation.js';
 import LocalGameController, { loadSavedGame, clearSavedGame, CPU_MOVE_MS } from './game-controller.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl, GAME } from './online-config.js';
@@ -31,20 +31,25 @@ const REASON_TEXT = { checkmate: '詰み', resign: '投了', repetition: '千日
 const CLOCK_TICK_MS = 100;
 const FLAG_PING_MS = 1000;   // オンラインで時計が0になったあと、サーバーに時間切れを確かめてもらう間隔
 const CLOCK_OPTIONS = Object.entries(CLOCK_PRESETS).map(([value, preset]) => ({ value, label: preset.label }));
+const HANDICAP_IDS = ['none', ...Object.keys(HANDICAPS)];
+const handicapLabel = (id) => HANDICAPS[id]?.label ?? '平手';
+const GIVERS = ['cpu', 'you'];   // CPU 戦で駒を落とす側
 
 const $ = (selector) => document.querySelector(selector);
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 const reduceMotion = () => !Motion.enabled(); // 速さが「なし」（動きを減らす設定を含む）
 
 function loadSettings() {
-    const defaults = { mode: 'cpu', level: 'normal', side: 0, clock: 'none' };
+    const defaults = { mode: 'cpu', level: 'normal', side: 0, clock: 'none', handicap: 'none', giver: 'cpu' };
     try {
         const saved = loadJson(SETTINGS_KEY, {});
         return {
             mode: ['cpu', 'two'].includes(saved.mode) ? saved.mode : defaults.mode,
             level: normalizeLevel(saved.level ?? defaults.level),
             side: [0, 1].includes(saved.side) ? saved.side : defaults.side,
-            clock: Object.hasOwn(CLOCK_PRESETS, saved.clock) ? saved.clock : defaults.clock
+            clock: Object.hasOwn(CLOCK_PRESETS, saved.clock) ? saved.clock : defaults.clock,
+            handicap: HANDICAP_IDS.includes(saved.handicap) ? saved.handicap : defaults.handicap,
+            giver: GIVERS.includes(saved.giver) ? saved.giver : defaults.giver
         };
     } catch {
         return defaults;
@@ -77,7 +82,11 @@ export default class UI {
             cpuStepDelayMs: CPU_MOVE_MS,
             minPlayers: PLAYERS,
             maxPlayers: PLAYERS,
-            settings: [{ key: 'clock', label: '持ち時間', options: CLOCK_OPTIONS }],
+            settings: [
+                { key: 'clock', label: '持ち時間', options: CLOCK_OPTIONS },
+                { key: 'handicap', label: '駒落ち', options: HANDICAP_IDS.map(value => ({ value, label: handicapLabel(value) })) },
+                { key: 'giver', label: '駒を落とす側', options: [{ value: 'host', label: 'ホスト' }, { value: 'guest', label: '相手' }] }
+            ],
             onStart: (controller) => this.beginGame(controller),
             onUpdate: () => this.render(),
             onError: (message) => {
@@ -157,14 +166,17 @@ export default class UI {
     }
 
     newGame() {
-        const { mode, level, side } = this.settings;
+        const { mode, level, side, handicap, giver } = this.settings;
+        // 駒落ちは、席1を上手にする（上手から指す）。CPU 戦では、駒を落とす側で人の席が決まる
+        const upper = handicap === 'none' ? null : 1;
         const clock = CLOCK_PRESETS[this.settings.clock]?.clock ?? null;
         const players = mode === 'two'
-            ? [{ name: '先手', isCPU: false }, { name: '後手', isCPU: false }]
+            ? sideNames(upper).map(name => ({ name, isCPU: false }))
             : [{ name: currentUser() || 'あなた', isCPU: false }, { name: 'CPU', isCPU: true, cpuLevel: level }];
-        if (mode === 'cpu' && side === 1) players.reverse();
+        const humanSecond = upper === null ? side === 1 : giver === 'you';
+        if (mode === 'cpu' && humanSecond) players.reverse();
         // startedAt は記録の id に使う（将棋にはシードがないので、始めた時刻で対局を区別する）
-        this.startGame({ players, options: { ...(clock ? { clock } : {}), startedAt: Date.now() } });
+        this.startGame({ players, options: { ...(clock ? { clock } : {}), ...(upper === null ? {} : { handicap, upper }), startedAt: Date.now() } });
     }
 
     stopGame() {
@@ -189,6 +201,15 @@ export default class UI {
         pick('#cpu-level', 'level');
         pick('#side', 'side', Number);
         pick('#clock', 'clock');
+        pick('#giver', 'giver');
+        $('#handicap').addEventListener('click', (event) => {
+            const step = Number(event.target.closest('button[data-step]')?.dataset.step ?? 0);
+            if (!step) return;
+            const i = Math.max(0, Math.min(HANDICAP_IDS.length - 1, HANDICAP_IDS.indexOf(this.settings.handicap) + step));
+            this.settings.handicap = HANDICAP_IDS[i];
+            saveSettings(this.settings);
+            this.renderSetup();
+        });
         $('#start').addEventListener('click', () => this.newGame());
         $('#resume').addEventListener('click', () => {
             const saved = loadSavedGame();
@@ -309,7 +330,7 @@ export default class UI {
         const v = this.view;
         if (!v || v.over) return;
         const seat = v.twoPlayers ? v.current : v.you;
-        $('#resign-text').textContent = v.twoPlayers ? `${SIDE_MARK[seat]}${SIDE_NAME[seat]}が投了します。` : 'この対局を負けにします。';
+        $('#resign-text').textContent = v.twoPlayers ? `${this.sideText(seat)}が投了します。` : 'この対局を負けにします。';
         $('#confirm-resign').showModal();
     }
 
@@ -325,7 +346,7 @@ export default class UI {
     // ---- タイトル・遊び方 ----
 
     renderSetup() {
-        const { mode, level, side, clock } = this.settings;
+        const { mode, level, side, clock, handicap, giver } = this.settings;
         if (!$('#clock').children.length) {
             $('#clock').innerHTML = CLOCK_OPTIONS.map(o => `<button type="button" role="radio" data-value="${o.value}">${o.label}</button>`).join('');
         }
@@ -334,6 +355,15 @@ export default class UI {
         mark('#cpu-level', level);
         mark('#side', side);
         mark('#clock', clock);
+        mark('#giver', giver);
+        const index = HANDICAP_IDS.indexOf(handicap);
+        $('#handicap .value').textContent = handicapLabel(handicap);
+        $('#handicap [data-step="-1"]').disabled = index === 0;
+        $('#handicap [data-step="1"]').disabled = index === HANDICAP_IDS.length - 1;
+        $('#subtitle').textContent = `本将棋・${handicapLabel(handicap)}`;
+        // 駒落ちのときは、手番の代わりに、駒を落とす側を選ぶ
+        $('#side').hidden = handicap !== 'none';
+        $('#giver').hidden = handicap === 'none';
         document.querySelectorAll('.cpu-only').forEach(el => el.classList.toggle('off', mode !== 'cpu'));
     }
 
@@ -362,6 +392,9 @@ export default class UI {
             ${pic('nifu')}
             <h3 data-tab="禁じ手">千日手・投了</h3>
             <p>同じ局面が4回現れると千日手で、引き分けです。ただし王手をかけ続けた千日手は、王手をかけた側の負けです。勝てないと思ったら、旗のボタンで投了できます。</p>
+            <h3 data-tab="設定">駒落ち</h3>
+            <p>強さに差があるときは、強い側（上手）が駒を外して指せます。CPU の強さとは別に選べます。<strong>香落ち</strong>（左の香）・<strong>角落ち</strong>・<strong>飛車落ち</strong>・<strong>二枚落ち</strong>（飛車と角）・<strong>四枚落ち</strong>（飛車・角・左右の香）・<strong>六枚落ち</strong>（さらに左右の桂）の順に、下手が有利になります。</p>
+            <p>駒落ちでは<strong>上手（△）から先に指します</strong>。CPU 戦では、CPU が落とす（あなたが下手）か、あなたが落とす（あなたが上手）かを選びます。オンラインでは、ホストがロビーで選びます。</p>
             <h3 data-tab="操作">操作</h3>
             <p>自分の駒を押すと、動ける升に点が付きます。点の升を押すと指します。持ち駒は、押してから打つ升を押します。成れるときは「成る／成らない」を選びます。上のボタンで、棋譜を見る・待った（CPU 戦ではあなたの手と CPU の手をまとめて戻す）・投了ができます。</p>
             <h3 data-tab="設定">持ち時間</h3>
@@ -374,9 +407,11 @@ export default class UI {
     // ---- 対局の画面 ----
 
     // 盤の下に描く側
+    // 2人で遊ぶときは先手（駒落ちは下手）が下
     bottomSide() {
         const v = this.view;
-        return !v || v.twoPlayers || v.you === null ? SENTE : v.you;
+        if (v && !v.twoPlayers && v.you !== null) return v.you;
+        return v?.upper === 0 ? GOTE : SENTE;
     }
 
     render() {
@@ -418,10 +453,15 @@ export default class UI {
         recordResult({ game: GAME, id: `${GAME}-${startedAt}`, outcome });
     }
 
+    // 印と呼び名（▲先手・△上手など）
+    sideText(side) {
+        return `${sideMarks(this.view.upper)[side]}${sideNames(this.view.upper)[side]}`;
+    }
+
     sideLabel(side) {
         const v = this.view;
-        if (v.twoPlayers) return `${SIDE_MARK[side]}${SIDE_NAME[side]}`;
-        return `${SIDE_MARK[side]}${escapeHtml(v.players[side].name)}`;
+        if (v.twoPlayers) return this.sideText(side);
+        return `${sideMarks(v.upper)[side]}${escapeHtml(v.players[side].name)}`;
     }
 
     renderStatus(view) {
@@ -433,7 +473,7 @@ export default class UI {
             turn = 'CPU 考え中…';
             cls = 'thinking';
         } else {
-            turn = view.twoPlayers ? `${SIDE_MARK[view.current]}${SIDE_NAME[view.current]}の番` : 'あなたの番';
+            turn = view.twoPlayers ? `${this.sideText(view.current)}の番` : 'あなたの番';
         }
         const check = view.check ? '<span class="check">王手</span>' : '';
         const last = view.logCount ? `<span class="last">${view.logCount}手目 ${escapeHtml(view.logs.at(-1))}</span>` : '<span class="last">開始</span>';
@@ -537,7 +577,7 @@ export default class UI {
 
     squareLabel(sq, p) {
         const name = `${SIZE - (sq % SIZE)}${KAN[Math.floor(sq / SIZE) + 1]}`;
-        return p ? `${name} ${SIDE_NAME[sideOf(p)]}の${PIECE_NAME[typeOf(p)]}` : name;
+        return p ? `${name} ${sideNames(this.view.upper)[sideOf(p)]}の${PIECE_NAME[typeOf(p)]}` : name;
     }
 
     renderKifu(view) {
@@ -590,7 +630,7 @@ export default class UI {
 
     resultTitle(v) {
         if (v.winner === null) return '千日手（引き分け）';
-        if (v.twoPlayers) return `${SIDE_MARK[v.winner]}${SIDE_NAME[v.winner]}の勝ち`;
+        if (v.twoPlayers) return `${this.sideText(v.winner)}の勝ち`;
         return v.winner === v.you ? 'あなたの勝ち' : 'CPU の勝ち';
     }
 
@@ -601,9 +641,10 @@ export default class UI {
         $('#result-title').textContent = this.resultTitle(v);
         const reason = REASON_TEXT[v.reason] ?? '';
         const loser = v.winner === null ? null : 1 - v.winner;
-        const detail = v.reason === 'resign' ? `${SIDE_NAME[loser]}の投了`
-            : v.reason === 'timeout' ? `${SIDE_NAME[loser]}の時間切れ`
-            : v.reason === 'perpetual-check' ? `${SIDE_NAME[loser]}の${reason}`
+        const names = sideNames(v.upper);
+        const detail = v.reason === 'resign' ? `${names[loser]}の投了`
+            : v.reason === 'timeout' ? `${names[loser]}の時間切れ`
+            : v.reason === 'perpetual-check' ? `${names[loser]}の${reason}`
                 : reason;
         $('#result-text').innerHTML = `${escapeHtml(detail)}<small>まで${v.ply}手</small>`;
         $('#result').showModal();

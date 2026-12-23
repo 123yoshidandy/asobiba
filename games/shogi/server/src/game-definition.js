@@ -4,6 +4,7 @@
  *
  * 部屋には参加者・操作の記録だけを保存し、操作を受けるたびに記録からゲームを再現する
  * 将棋に隠す情報も乱数もない。席0が先手。待った（1手戻す）は、ローカルの対局だけにする
+ * 駒落ち（ロビーの設定 handicap と giver）：giver がホストなら席0、相手なら席1が上手になる
  *
  * 持ち時間（ロビーの設定 clock）：時刻はサーバーが決める
  * - 手番が始まった時刻（turnStartedAt。サーバーの時刻）を記録と一緒に保存し、操作が届いた時刻との差を、その手にかかった時間にする
@@ -15,23 +16,36 @@
 import Game, { PLAYERS, COMMAND_FIELDS, CLOCK_PRESETS, clockOption } from '../../public/js/game.js';
 import { createGameView } from '../../public/js/game-view.js';
 import { runCpuStep, isCpuTurn } from '../../public/js/cpu-player.js';
+import { HANDICAPS } from '../../public/js/rules.js';
 import { cpuTakesOver } from 'netplay-kit/server/cpu-takes-over.js';
+
+const GIVERS = ['host', 'guest'];   // 駒を落とす側
+const isHandicap = (value) => value === 'none' || Object.hasOwn(HANDICAPS, value);
 
 export default {
     minPlayers: PLAYERS,
     maxPlayers: PLAYERS,
     allowCpu: true,
 
-    // ロビーで決める持ち時間（CLOCK_PRESETS の名前。既定はなし）
+    // ロビーで決める持ち時間（CLOCK_PRESETS の名前。既定はなし）と、駒落ち（HANDICAPS の名前。既定は平手）・駒を落とす側
     settings: {
-        defaults: () => ({ clock: 'none' }),
-        validate: (patch, current) => ({ clock: Object.hasOwn(CLOCK_PRESETS, patch?.clock) ? patch.clock : current?.clock ?? 'none' })
+        defaults: () => ({ clock: 'none', handicap: 'none', giver: 'host' }),
+        validate: (patch, current) => ({
+            clock: Object.hasOwn(CLOCK_PRESETS, patch?.clock) ? patch.clock : current?.clock ?? 'none',
+            handicap: isHandicap(patch?.handicap) ? patch.handicap : current?.handicap ?? 'none',
+            giver: GIVERS.includes(patch?.giver) ? patch.giver : current?.giver ?? 'host'
+        })
     },
 
     // 部屋の CPU は「ふつう」で指す。乱数は使わない
     create: ({ players, settings, now }) => {
         const clock = clockOption(settings?.clock);
-        const game = new Game(players.map(p => ({ ...p, cpuLevel: p.isCPU ? 'normal' : null })), clock ? { clock } : {});
+        const handicap = settings?.handicap;
+        const options = {
+            ...(clock ? { clock } : {}),
+            ...(handicap && handicap !== 'none' ? { handicap, upper: settings.giver === 'guest' ? 1 : 0 } : {})
+        };
+        const game = new Game(players.map(p => ({ ...p, cpuLevel: p.isCPU ? 'normal' : null })), options);
         game.turnStartedAt = now ?? 0;
         return game;
     },

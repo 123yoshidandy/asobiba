@@ -33,7 +33,7 @@
             </div>
             <div class="title-art" id="title-art" aria-hidden="true"></div>
             <h1 class="logo">将棋</h1>
-            <p class="subtitle">本将棋・平手</p>
+            <p class="subtitle" id="subtitle">本将棋・平手</p>
             <div class="setup">
                 <div id="mode" class="segmented" role="radiogroup" aria-label="対局">
                     <button type="button" role="radio" data-value="cpu">CPU と対局</button>
@@ -47,6 +47,16 @@
                 <div id="side" class="segmented cpu-only" role="radiogroup" aria-label="あなたの手番">
                     <button type="button" role="radio" data-value="0">▲先手</button>
                     <button type="button" role="radio" data-value="1">△後手</button>
+                </div>
+                <div id="giver" class="segmented cpu-only" role="radiogroup" aria-label="駒を落とす側" hidden>
+                    <button type="button" role="radio" data-value="cpu">CPU が落とす</button>
+                    <button type="button" role="radio" data-value="you">あなたが落とす</button>
+                </div>
+                <div class="stepper" id="handicap">
+                    <span class="label">駒落ち</span>
+                    <button type="button" data-step="-1" aria-label="駒落ちを軽くする">−</button>
+                    <span class="value" aria-live="polite">平手</span>
+                    <button type="button" data-step="1" aria-label="駒落ちを重くする">＋</button>
                 </div>
                 <div class="clock-setting">
                     <span class="clock-caption">持ち時間</span>
