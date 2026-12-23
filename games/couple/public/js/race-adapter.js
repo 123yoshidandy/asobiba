@@ -103,7 +103,7 @@ const adapter = {
             return applyCommand(game, command).ok;
         },
         // 1手にかかる時間（ミリ秒）
-        msPerStep: (level) => ({ easy: 1800, normal: 1200, strong: 750 })[level] ?? 1200
+        msPerStep: (level) => ({ easy: 7000, normal: 4500, strong: 3000 })[level] ?? 4500
     }
 };
 
