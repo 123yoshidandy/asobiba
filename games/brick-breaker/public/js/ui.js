@@ -113,8 +113,6 @@ export default class UI {
     }
 
     showTitle() {
-        // 終わってから結果を出すまでの間（RESULT_DELAY_MS）に戻っても、その回の記録は残す
-        if (this.game && (this.game.phase === 'over' || this.game.phase === 'won') && !this.resultShown) this.recordEnd();
         this.stopLoop();
         this.game = null;
         this.releaseInputs();
@@ -195,6 +193,7 @@ export default class UI {
         this.started = Date.now();
         this.paused = false;
         this.resultShown = false;
+        this.outcome = null;            // 終わった回の結果（recordEnd が入れる）
         this.endedAt = 0;
         this.logLines = [];
         this.fx = { flash: [], particles: [], trail: !this.reduceMotion.matches };
@@ -213,18 +212,20 @@ export default class UI {
         this.startLoop();
     }
 
-    // 終わった回を記録する（回数・最高得点・進んだステージ・戦績）。結果の窓を出さずに戻る場合にも使う
+    // 終わった回を記録する（回数・最高得点・進んだステージ・戦績）。終わった時点で呼ぶので、結果の窓の前に戻ったり閉じたりしても残る
     recordEnd() {
-        this.resultShown = true;
+        if (this.outcome) return this.outcome;
         const game = this.game;
         const result = summary(game);
         const { best } = recordGame(this.stats, result);
         save('stats', this.stats);
         recordResult({ game: GAME, id: `${GAME}-${game.seed}-${result.difficulty}-${this.started}`, outcome: result.won ? 'win' : null });
-        return { result, best };
+        this.outcome = { result, best };
+        return this.outcome;
     }
 
     finish() {
+        this.resultShown = true;
         const { result, best } = this.recordEnd();
         this.releaseInputs();
         const won = result.won;
@@ -297,6 +298,7 @@ export default class UI {
             this.toast('終わりました。ほかの人を待っています');
         }
         if ((game.phase === 'over' || game.phase === 'won') && !this.resultShown) {
+            this.recordEnd();
             if (!this.endedAt) this.endedAt = now;
             else if (now - this.endedAt > RESULT_DELAY_MS) this.finish();
         }
