@@ -371,7 +371,7 @@ export default class UI {
     mineOpts(fresh) {
         const m = this.view.mine;
         const ships = (m.ships ?? []).map(s => ({ ...s, state: s.sunk ? 'wreck' : 'ship' }));
-        return { ships, shots: shotList(m.incoming), fresh };
+        return { ships, shots: shotList(m.incoming), fresh, last: this.lastVolley(1 - this.view.seat) };
     }
 
     // 相手の海の見え方（沈めた艦と、撃った結果。終わったら、残っていた艦も見せる）
@@ -379,7 +379,25 @@ export default class UI {
         const t = this.view.theirs;
         const ships = t.sunk.map(s => ({ ...s, state: 'wreck' }));
         if (t.fleet) t.fleet.filter(s => !t.sunk.some(k => k.index === s.index)).forEach(s => ships.push({ ...s, state: 'reveal' }));
-        return { ships, shots: shotList(t.shots), fresh };
+        return { ships, shots: shotList(t.shots), fresh, last: this.lastVolley(this.view.seat) };
+    }
+
+    // seat がいちばん新しい番に撃った出来事（続けて撃ったぶんは全部。古い順）
+    lastVolley(seat) {
+        const fired = this.view.events.filter(e => e.type === 'fire');
+        let end = fired.length - 1;
+        while (end >= 0 && fired[end].seat !== seat) end--;
+        let start = end;
+        while (start > 0 && fired[start - 1].seat === seat) start--;
+        return end < 0 ? [] : fired.slice(start, end + 1);
+    }
+
+    // 相手が直前の番に撃ったマス（次に相手が撃つまで残す。新しい順）
+    rivalShotsHtml() {
+        const shots = this.lastVolley(1 - this.view.seat).reverse();
+        if (!shots.length) return '';
+        const words = { miss: 'はずれ', hit: '命中', sunk: '撃沈された' };
+        return `<span class="rival-shot">相手：${shots.map(e => `${cellName(e.x, e.y)} ${words[e.result]}`).join('・')}</span>`;
     }
 
     placeOpts() {
@@ -439,6 +457,7 @@ export default class UI {
         if (this.myTurn && !this.swapped) {
             const t = this.target;
             actions.innerHTML = `
+                ${this.rivalShotsHtml()}
                 <span class="aim">${t ? `狙い：<b>${cellName(t.x, t.y)}</b>` : 'マスを押して狙いを決める'}</span>
                 <button class="btn primary${this.hintedTarget() ? ' suggested' : ''}" data-act="fire" ${t ? '' : 'disabled'}>発射</button>`;
         } else if (this.myTurn) {
@@ -454,7 +473,10 @@ export default class UI {
     announce(event) {
         const v = this.view;
         const mine = event.seat === v.seat;
-        const word = event.result === 'sunk' ? `${FLEET[event.ship.index].name}を撃沈！` : event.result === 'hit' ? '命中！' : 'はずれ';
+        const name = event.result === 'sunk' ? FLEET[event.ship.index].name : '';
+        const word = mine
+            ? (event.result === 'sunk' ? `${name}を撃沈！` : event.result === 'hit' ? '命中！' : 'はずれ')
+            : (event.result === 'sunk' ? `あなたの${name}が沈んだ` : event.result === 'hit' ? '当てられた！' : 'はずれ');
         let text = mine ? word : `${cellName(event.x, event.y)} ${word}`;
         if (mine && event.result !== 'miss' && v.options.chain && !v.over) text += ' もう一度！';
         const callout = $('callout');
@@ -479,12 +501,13 @@ export default class UI {
         $('place-actions').innerHTML = `
             <button class="btn ghost small" data-act="rotate" ${P.hand === null ? 'disabled' : ''}>向き：${P.orient === 'h' ? '横' : '縦'}</button>
             <button class="btn ghost small" data-act="random">おまかせ</button>
-            <button class="btn ghost small" data-act="clear">やり直し</button>
+            <button class="btn ghost small" data-act="clear">${P.cleared ? '元に戻す' : 'やり直し'}</button>
             <button class="btn primary small${all ? ' suggested' : ''}" data-act="done" ${all ? '' : 'disabled'}>決定</button>`;
     }
 
     pickShip(index) {
         const P = this.place;
+        P.cleared = null;
         if (P.ships[index]) {
             // 置いた艦は、持ち上げて置き直す
             P.orient = P.ships[index].o;
@@ -508,6 +531,9 @@ export default class UI {
     onPlaceAction(act) {
         if (!this.placing) return;
         const P = this.place;
+        // 「元に戻す」は、全部消した直後だけ
+        const cleared = P.cleared;
+        P.cleared = null;
         if (act === 'rotate') {
             if (P.hand === null) return;
             P.orient = P.orient === 'h' ? 'v' : 'h';
@@ -518,8 +544,13 @@ export default class UI {
             P.preview = null;
             music.play('place');
         } else if (act === 'clear') {
-            P.ships = FLEET.map(() => null);
-            P.hand = 0;
+            if (cleared) {
+                Object.assign(P, cleared);
+            } else {
+                if (P.ships.some(Boolean)) P.cleared = { ships: P.ships, hand: P.hand, orient: P.orient };
+                P.ships = FLEET.map(() => null);
+                P.hand = 0;
+            }
             P.preview = null;
             music.play('cancel');
         } else if (act === 'done') {
@@ -587,14 +618,17 @@ export default class UI {
     // 配置：押した所から、艦を動かし始める
     placeDown(e, c) {
         const P = this.place;
-        if (!c) return;
+        if (!c || !e.isPrimary) return;
         let offset = { x: 0, y: 0 };
         P.lifted = null;
-        if (P.hand === null) {
-            const i = this.shipAt(c);
-            if (i < 0) return;
+        P.held = null;
+        const i = this.shipAt(c);
+        if (i < 0 && P.hand === null) return;
+        P.cleared = null;
+        if (i >= 0) {
             const s = P.ships[i];
             P.lifted = s;
+            P.held = { hand: P.hand, orient: P.orient };   // 手に持っていた艦は、動かし終えたら持ち直す
             P.hand = i;
             P.orient = s.o;
             P.ships[i] = null;
@@ -620,13 +654,16 @@ export default class UI {
         const problem = shipProblem(ship, i, P.ships);
         if (!problem && !cancelled) {
             P.ships[i] = ship;
-            P.hand = this.nextHand();
-            if (P.hand !== null) P.orient = ship.o;
+            if (lifted) this.restoreHand();
+            else {
+                P.hand = this.nextHand();
+                if (P.hand !== null) P.orient = ship.o;
+            }
             music.play('place');
         } else if (lifted) {
             // 置けない：元の所へ戻す（向きを変えられなかったときは、理由も出す）
             P.ships[i] = lifted;
-            P.hand = this.nextHand();
+            this.restoreHand();
             if (!cancelled) {
                 music.play('error');
                 this.toast(placeMessage(problem));
@@ -636,8 +673,19 @@ export default class UI {
             this.toast(placeMessage(problem));
         }
         P.lifted = null;
+        P.held = null;
         P.preview = null;
         this.afterPlaceChange();
+    }
+
+    // 置いた艦を動かし終えた：その前に手に持っていた艦（なければ、次の未配置の艦）を持つ
+    restoreHand() {
+        const P = this.place;
+        const held = P.held;
+        if (held && held.hand !== null && !P.ships[held.hand]) {
+            P.hand = held.hand;
+            P.orient = held.orient;
+        } else P.hand = this.nextHand();
     }
 
     // ---- 撃つ ----

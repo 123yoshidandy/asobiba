@@ -95,6 +95,7 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .crosshair circle, .crosshair path { fill: none; stroke: #ff5a4a; stroke-width: 2; stroke-linecap: round; }
 .crosshair .frame { fill: rgba(255, 90, 74, .18); stroke: #ff5a4a; stroke-width: 2; }
 .target-dot { fill: var(--accent); stroke: rgba(0, 0, 0, .35); stroke-width: 1; }
+.last-shot { fill: none; stroke: #fff; stroke-width: 2; vector-effect: non-scaling-stroke; pointer-events: none; }
 .preview { stroke-width: 2; }
 .preview.ok { fill: rgba(255, 212, 92, .45); stroke: var(--ok); }
 .preview.ng { fill: rgba(255, 111, 94, .5); stroke: #fff; stroke-dasharray: 4 3; }
@@ -193,6 +194,8 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .actions { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: stretch; justify-content: center; gap: 8px; }
 .aim { font-size: 14px; color: var(--muted); text-align: center; }
 .aim b { color: var(--text); font-size: 18px; }
+.rival-shot { font-size: 12px; font-weight: 800; text-align: center; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.actions:has(.rival-shot) { gap: 4px; }
 .actions .btn { width: 100%; height: 52px; font-size: 18px; }
 
 /* 配置 */

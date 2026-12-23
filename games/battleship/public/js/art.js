@@ -73,9 +73,10 @@ function drawHit(parent, cx, cy, fresh) {
  *   hint         { x, y } ヒントのマス
  *   preview      { cells: [{ x, y }], ok } 艦を置く前の姿
  *   targets      [{ x, y }] 撃てるマスの印（遊び方の図で使う）
+ *   last         [{ x, y }] 直前の番に撃たれたマスの枠
  */
 export function drawSea(svg, opts = {}) {
-    const { cols = 10, rows = 10, labels = true, ships = [], shots = [], fresh = null, target = null, hint = null, preview = null, targets = [] } = opts;
+    const { cols = 10, rows = 10, labels = true, ships = [], shots = [], fresh = null, target = null, hint = null, preview = null, targets = [], last = [] } = opts;
     const w = (labels ? MARGIN : 0) + cols * CELL;
     const h = (labels ? MARGIN : 0) + rows * CELL;
     svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
@@ -101,6 +102,10 @@ export function drawSea(svg, opts = {}) {
         const isNew = fresh?.has(`${s.x},${s.y}`) ?? false;
         if (s.v === 2) drawHit(svg, cx, cy, isNew);
         else drawMiss(svg, cx, cy, isNew);
+    }
+    // 直前の番に撃たれたマス（撃った側の公開の情報だけ）
+    for (const c of last) {
+        el('rect', { class: 'last-shot', x: origin(c.x, labels) + 2, y: origin(c.y, labels) + 2, width: CELL - 4, height: CELL - 4, rx: 5 }, svg);
     }
     if (preview) {
         for (const c of preview.cells) {
