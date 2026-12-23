@@ -21,6 +21,10 @@ import { notifyBrokenSave } from './safe-storage.js';
 const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
 const HUMAN_NAME = () => currentUser() || 'あなた';
 const TOAST_MS = 3200;
+const POINTS_MS = 3000; // 壁のマスの上の得点を出しておく間
+const POINTS_STEP_MS = 150; // 上の段から順に出す間隔
+const RESULT_DELAY_MS = 1400;
+const LAST_ROUND_RESULT_DELAY_MS = 3000; // 最後のラウンドは、得点を読んでから結果を出す
 
 const $ = selector => document.querySelector(selector);
 
@@ -37,6 +41,8 @@ const app = {
     preview: null, // 置いた形を薄く見せている段（0〜4 か 'floor'）。もう一度押すか「置く」で決まる
     settings: loadSettings(),
     marks: {}, // 席ごとの、直前の手で置いた場所（次にその人が打つまで印を付ける）
+    points: null, // 壁のマスの上に得点を出しているラウンドと、出し始めた時刻
+    pointsTimer: null,
     freshRound: null, // 壁に置いたばかりのタイルを光らせるラウンド
     toastTimer: null,
     cancelResult: null // 結果を出す待ちの取り消し（再戦などで古い対戦の結果が出ないようにする）
@@ -88,6 +94,7 @@ function beginGame(controller) {
     app.view = null;
     app.freshRound = null;
     app.marks = {};
+    clearPoints();
     hideToast();
     $('#result-dialog').open && $('#result-dialog').close();
     app.controller = controller;
@@ -162,6 +169,7 @@ function update() {
     }
     if (view.lastReport && (!previous || previous.lastReport?.round !== view.lastReport.round) && previous) {
         app.freshRound = view.lastReport.round;
+        showPoints(view.lastReport.round);
         showRoundToast(view);
     } else if (moved) {
         app.freshRound = null;
@@ -175,12 +183,13 @@ function update() {
         recordLocalResult(view);
         // 取り消しを覚えておく。再戦・ホーム移動などで古い対戦の結果が出ないようにする
         const controller = app.controller;
+        const lastRound = view.lastReport && previous.lastReport?.round !== view.lastReport.round;
         app.cancelResult?.();
         app.cancelResult = Motion.afterIdle(() => {
             app.cancelResult = null;
             if (app.controller !== controller || app.view?.phase !== 'end') return;
             showResult();
-        }, 1400);
+        }, lastRound ? LAST_ROUND_RESULT_DELAY_MS : RESULT_DELAY_MS);
     }
 }
 
@@ -332,7 +341,7 @@ function boardHtml(view, player, { interactive = false, myTurn = false } = {}) {
     const wall = player.wall.map((row, r) => row.map((filled, c) => {
         const color = wallColor(r, c);
         if (!filled) return `<span class="cell">${tileSvg(color, 'ghost')}</span>`;
-        return `<span class="cell${isFresh(view, player.seat, r, c) ? ' fresh' : ''}">${tileSvg(color)}</span>`;
+        return `<span class="cell${isFresh(view, player.seat, r, c) ? ' fresh' : ''}">${tileSvg(color)}${pointsHtml(view, player.seat, r, c)}</span>`;
     }).join('')).join('');
     const floor = FLOOR_PENALTIES.map((penalty, i) => {
         const item = player.floor[i];
@@ -374,6 +383,32 @@ function isFresh(view, seat, row, col) {
     if (app.freshRound === null || !view.lastReport || view.lastReport.round !== app.freshRound) return false;
     const entry = view.lastReport.players.find(p => p.seat === seat);
     return !!entry?.placements.some(p => p.row === row && p.col === col);
+}
+
+// ===== 壁のマスの上の得点 =====
+
+function showPoints(round) {
+    clearPoints();
+    app.points = { round, at: performance.now() };
+    app.pointsTimer = setTimeout(() => {
+        clearPoints();
+        for (const el of document.querySelectorAll('.pts')) el.remove();
+    }, POINTS_MS);
+}
+
+function clearPoints() {
+    clearTimeout(app.pointsTimer);
+    app.points = null;
+}
+
+function pointsHtml(view, seat, row, col) {
+    if (!app.points || view.lastReport?.round !== app.points.round) return '';
+    const placements = view.lastReport.players.find(p => p.seat === seat)?.placements ?? [];
+    const index = placements.findIndex(p => p.row === row && p.col === col);
+    if (index < 0) return '';
+    // 途中で描き直しても、出る順が最初からにならないように、たった時間を引く
+    const delay = Math.round(index * POINTS_STEP_MS - (performance.now() - app.points.at));
+    return `<span class="pts" style="animation-delay: calc(${delay}ms * var(--motion-scale, 1))">+${placements[index].points}</span>`;
 }
 
 // ===== 大きさ =====
@@ -545,6 +580,9 @@ function hideToast() {
 function showResult() {
     const view = app.view;
     if (!view?.result || app.scene !== 'game') return;
+    // 待たずに出したときは、あとからもう一度出ないようにする
+    app.cancelResult?.();
+    app.cancelResult = null;
     hideToast();
     const { standings, winners } = view.result;
     const names = winners.map(seat => view.players[seat].name);
@@ -629,7 +667,11 @@ function init() {
         }
     });
     $('#play').addEventListener('click', onPlayClick);
-    $('#round-toast').addEventListener('click', hideToast);
+    // 得点表を押すと閉じる。結果を待っているときは、すぐに結果へ進む
+    $('#round-toast').addEventListener('click', () => {
+        hideToast();
+        if (app.cancelResult) showResult();
+    });
 
     document.addEventListener('click', event => {
         const action = event.target.closest('[data-action]')?.dataset.action;

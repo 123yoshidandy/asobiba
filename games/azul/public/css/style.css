@@ -363,7 +363,7 @@ button {
 .m.g4 { box-shadow: inset 0 0 0 1px rgba(191, 227, 231, 0.4); }
 .m.first { background: #f5ecd7; box-shadow: inset 0 0 0 2px #1f3d6e; }
 /* 直前の手で置いた場所 */
-.m.last { outline: 1.5px solid #ffd45c; outline-offset: 0; position: relative; }
+.m.last { outline: 1.5px solid #ffd45c; outline-offset: 0; }
 .slot.last .tile { outline: 2px solid #b8860b; outline-offset: 0; border-radius: 6px; }
 .mini-floor .m { width: calc(var(--m) * 0.8); height: calc(var(--m) * 0.8); }
 
@@ -509,7 +509,28 @@ button {
 }
 .slot.void { background: transparent; box-shadow: none; }
 .slot.filled { background: transparent; box-shadow: none; }
-.cell { background: rgba(255, 255, 255, 0.35); }
+.cell { position: relative; background: rgba(255, 255, 255, 0.35); }
+/* ラウンドの得点 */
+.pts {
+    position: absolute;
+    left: 50%;
+    bottom: 55%;
+    z-index: 2;
+    transform: translateX(-50%);
+    padding: 0 4px;
+    border-radius: 7px;
+    background: #102344;
+    color: #ffd45c;
+    font-size: 13px;
+    font-weight: 800;
+    line-height: 17px;
+    white-space: nowrap;
+    pointer-events: none;
+    animation: pts-in calc(0.25s * var(--motion-scale, 1)) ease-out backwards;
+}
+@keyframes pts-in {
+    from { opacity: 0; transform: translate(-50%, 6px); }
+}
 .line.droppable .slot:not(.void):not(.filled) {
     background: #f5dd95;
     box-shadow: 0 0 0 2px var(--gold);
