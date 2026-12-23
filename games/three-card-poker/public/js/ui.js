@@ -252,7 +252,7 @@ export default class UI {
     // ---- 操作 ----
 
     idle() {
-        return this.queue.length === 0 && this.timer === null;
+        return this.queue.length === 0 && this.timer === null && !this.stepping;
     }
 
     // 自分が操作できるか（再生が終わっていて、ゲームが終わっていない）
@@ -330,7 +330,13 @@ export default class UI {
             return;
         }
         const event = this.queue.shift();
-        const delay = this.step(event);
+        let delay;
+        this.stepping = true; // 描いているあいだは、操作を受け付けない見た目にする
+        try {
+            delay = this.step(event);
+        } finally {
+            this.stepping = false;
+        }
         if (delay === null) return;
         // たまった出来事（CPU がまとめて進めたとき）は、速く流す
         const wait = this.queue.length > 8 ? delay * 0.4 : delay;
