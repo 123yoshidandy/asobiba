@@ -7,6 +7,7 @@
  *   天ぷら・刺身はそろう見込み（残りの番の数と、手札の同じ札）、餃子は増える点、にぎりはわさびの有無、
  *   わさびはあとでにぎりを載せられる見込み、巻き寿司はほかの人との差で順位が上がるか、プリンは最後の順位、
  *   箸は残りの番が多いほど高く見る。2枚目も十分に高ければ、箸で2枚取る
+ *   ふつうは、半分ほどの番は2番目によく見える札を取る（大きな得は見落とさない）
  * つよい：ふつうの見積もりから迷いをなくし、（3人以上は、札の種類ごとの重み KIND_WEIGHT も掛けて）手札を渡す次の人の得も見る。2人のときは、さらに先読みする：
  *   相手が今持っている手札は、自分が前の番に渡した手札なので、わかる（渡した手札の記憶は seenHands。自分が見た手札と、表にした札だけから決まる）。
  *   自分の札ごとに、相手の取り方（見積もりの高い札ほど選びやすい）を何通りか試し、そのあとは双方が見積もりの一番よい札を取り続けて、
@@ -32,6 +33,9 @@ const DENY_NEXT = 0.4;
 // 先読みで、相手が札を選ぶ確率の鋭さ（小さいほど、見積もりの一番高い札に絞る）
 const OPPONENT_TEMP = 1.5;
 const DUMPLING = [0, 1, 3, 6, 10, 15];
+// ふつうのうっかり（ヒントでは入れない）。noise：迷い（0〜この値を足して比べる）／second：2番目によく見える札を取る割合。
+// keep 点以上の札（刺身の3枚目・わさびに載るイカ）は見落とさない
+export const CARELESS = { noise: 0.3, second: 0.55, keep: 8 };
 
 const cpuRandom = (game, seat) => createRandom((game.cpuSalt ^ Math.imul(game.commands.length + 1, 0x9E3779B1) ^ Math.imul(seat + 1, 0x85EBCA6B)) >>> 0);
 
@@ -143,7 +147,7 @@ export function passedHand(game, seat, view) {
 
 // ---- 手を選ぶ ----
 
-export function chooseCommand(game, seat, level = game.players[seat].cpuLevel ?? 'normal') {
+export function chooseCommand(game, seat, level = game.players[seat].cpuLevel ?? 'normal', careless = true) {
     level = normalizeLevel(level);
     const view = createGameView(game, seat);
     const me = view.players[seat];
@@ -164,7 +168,8 @@ export function chooseCommand(game, seat, level = game.players[seat].cpuLevel ??
         }
         return command;
     }
-    const noise = level === 'strong' ? 0 : 0.3;
+    const slips = careless && level !== 'strong';
+    const noise = level === 'strong' ? 0 : (careless ? CARELESS.noise : 0.3);
     const future = hand.length - 1;
     const without = (list, card) => {
         const rest = [...list];
@@ -184,6 +189,7 @@ export function chooseCommand(game, seat, level = game.players[seat].cpuLevel ??
     const scored = kinds.map(c => ({ c, v: cardValue(view, me.tableau, c, future, without(hand, c), level === 'strong' && view.players.length > 2) + deny(c) + rand() * noise }))
         .sort((a, b) => b.v - a.v);
     let first = scored[0].c;
+    if (slips && scored.length > 1 && scored[0].v < CARELESS.keep && rand() < CARELESS.second) first = scored[1].c;
     if (level === 'strong' && view.players.length === 2) {
         const passed = passedHand(game, seat, view);
         if (passed) first = lookaheadPick(view, hand, passed);
@@ -270,7 +276,7 @@ export function lookaheadPick(view, X, Y) {
 // 人の席のおすすめの手。CPU（ふつう）と同じ判断を、その席のビューだけで出す。画面に出すだけで、記録には入れない
 export function suggest(game, seat) {
     if (game.isOver() || !game.actors().includes(seat)) return null;
-    return chooseCommand(game, seat, 'normal');
+    return chooseCommand(game, seat, 'normal', false);
 }
 
 // ---- 進める ----
