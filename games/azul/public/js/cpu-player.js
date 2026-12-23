@@ -9,17 +9,18 @@
  */
 
 import {
-    floorPenaltyFor, placementScore, wallColumn, BONUS
+    canPlaceInLine, floorPenaltyFor, placementScore, wallColumn, BONUS
 } from './game.js';
 import { createRandom } from './random.js';
 import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
 
 // 強さの設定。overlook：場所ごとの見落としの確率、noise：見積もりのぶれ（点）
+// lookahead：次の人の最善の手の見積もりを引く重み（2人戦と、3・4人戦）
 // easy：1割（sensible）ほどだけふつうの手を選び、あとは打てる手からでたらめに選ぶ
 export const CPU_STYLES = {
     easy: { random: true, sensible: 0.1 },
     normal: { overlook: 0.22, noise: 1.6 },
-    strong: { overlook: 0, noise: 0 }
+    strong: { overlook: 0, noise: 0, lookahead: { two: 0.6, more: 0.3 } }
 };
 export { CPU_LEVELS };
 
@@ -102,6 +103,36 @@ export function evaluateMove(game, seat, move) {
     return value;
 }
 
+const LOOKAHEAD_MOVES = 8; // 先を読むのは、見積もりの高い手からこの数だけ
+
+// move のあとに、次の人が打てる手の見積もりのうち、いちばん高い値（ラウンドが終わるなら 0）
+// 場に見えているものだけを使う（袋の中や、次のラウンドの並びは見ない）
+function nextBestValue(game, seat, move) {
+    const tiles = move.source === 'center' ? game.center : game.factories[move.source];
+    const rest = tiles.filter(t => t !== move.color);
+    const after = {
+        players: game.players,
+        round: game.round,
+        factories: game.factories.map((factory, i) => (i === move.source ? [] : factory)),
+        center: move.source === 'center' ? rest : [...game.center, ...rest],
+        firstInCenter: game.firstInCenter && move.source !== 'center'
+    };
+    const next = (seat + 1) % game.players.length;
+    const sources = [...after.factories.map((factory, i) => [i, factory]), ['center', after.center]];
+    let best = null;
+    for (const [source, list] of sources) {
+        for (const color of new Set(list)) {
+            const count = list.filter(t => t === color).length;
+            for (const line of [0, 1, 2, 3, 4, 'floor']) {
+                if (line !== 'floor' && !canPlaceInLine(game.players[next], line, color)) continue;
+                const value = evaluateMove(after, next, { source, color, line, count });
+                if (best === null || value > best) best = value;
+            }
+        }
+    }
+    return best ?? 0;
+}
+
 // CPU の手を選ぶ（{ type: 'take', source, color, line }）
 export function chooseMove(game, seat = game.current, style = CPU_STYLES.normal) {
     const moves = game.getLegalMoves(seat);
@@ -121,15 +152,14 @@ export function chooseMove(game, seat = game.current, style = CPU_STYLES.normal)
     if (seen.length === 0) seen = [sources[Math.floor(random() * sources.length)]];
     const candidates = moves.filter(m => seen.includes(m.source));
 
-    let best = null;
-    let bestValue = -Infinity;
-    for (const move of candidates) {
-        const value = evaluateMove(game, seat, move) + (random() * 2 - 1) * style.noise;
-        if (value > bestValue) {
-            bestValue = value;
-            best = move;
-        }
+    let scored = candidates.map(move => ({ move, value: evaluateMove(game, seat, move) + (random() * 2 - 1) * style.noise }));
+    if (style.lookahead) {
+        const weight = game.players.length === 2 ? style.lookahead.two : style.lookahead.more;
+        scored = scored.sort((a, b) => b.value - a.value).slice(0, LOOKAHEAD_MOVES)
+            .map(({ move, value }) => ({ move, value: value - weight * nextBestValue(game, seat, move) }));
     }
+    // 同じ値なら、先に並んでいる手
+    const { move: best } = scored.reduce((a, b) => (b.value > a.value ? b : a));
     return { type: 'take', source: best.source, color: best.color, line: best.line };
 }
 
