@@ -146,6 +146,7 @@ export default class UI {
         this.resultTimer?.();
         this.resultTimer = null;
         document.querySelectorAll('dialog[open]').forEach(dialog => dialog.close());
+        this.resultShown = false;
         this.controller = controller;
         $('#hint').hidden = Boolean(controller.isOnline); // ヒントはローカル対戦だけ
         this.resetSelection();
@@ -166,6 +167,7 @@ export default class UI {
 
     stopGame() {
         this.resultClosed = false;
+        this.resultShown = false;
         this.controller?.stop();
         this.controller = null;
         clearTimeout(this.autoTimer);
@@ -511,9 +513,13 @@ export default class UI {
         // 取った石が光る動き（.stone.just .8s）が終わるまで、CPU の手を待たせる
         if (fresh.some(e => e.type === 'claim')) Motion.hold(800);
         this.scheduleAutoEnd();
-        if (view.phase === 'end' && fresh.some(e => e.type === 'end')) {
-            this.resultTimer?.();
-            this.resultTimer = Motion.afterIdle(() => this.showResult(), RESULT_DELAY_MS);
+        // 終局のあとで読み込み直したときは終わりの出来事が届かないので、出したかどうかで決める
+        if (view.phase !== 'end') this.resultShown = false;
+        else if (!this.resultShown && !this.resultTimer) {
+            this.resultTimer = Motion.afterIdle(() => {
+                this.resultTimer = null;
+                this.showResult();
+            }, RESULT_DELAY_MS);
         }
     }
 
@@ -645,7 +651,8 @@ export default class UI {
     showResult() {
         const view = this.view;
         if (!view || view.phase !== 'end') return;
-        $('#result-title').textContent = view.winner === null ? '引き分け' : view.winner === view.you ? 'あなたの勝ち' : `${view.players[view.winner].name}の勝ち`;
+        this.resultShown = true;
+        $('#result-title').textContent = view.winner === null ? '引き分け' : view.winner === view.you ? 'あなたの勝ち' : `${view.players[view.winner]?.name ?? '相手'}の勝ち`;
         const counts = `（${view.players[view.you].stones} 対 ${view.players[1 - view.you].stones}）`;
         $('#result-note').textContent = view.winReason === 'adjacent' ? '隣り合う3つの石を取りました'
             : view.winReason === 'count' ? `5つの石を取りました${counts}` : `これ以上進まないので、取った石の数で決めました${counts}`;
