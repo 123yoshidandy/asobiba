@@ -457,6 +457,21 @@ describe('NetplayLobby：返事を待つ間に「やめる」（#255 N-1）', ()
         }
     });
 
+    it('作成の返事がないまま時間切れになったら、接続を捨てて入口に戻す（部屋は作り直さない。#255 N-8）', async () => {
+        const { lobby, calls } = stubbed();
+        lobby.mount();
+        lobby.ref('name').value = 'あお';
+        lobby.create();
+        const first = lobby.controller;
+        calls[0].reject(failed());
+        await tick();
+        expect(lobby.mode).toBe('menu');
+        expect(lobby.controller).not.toBe(first);
+        expect(first.net.disposed).toBe(true);
+        expect(lobby.ref('message').textContent).toContain('返事がありません');
+        lobby.close();
+    });
+
     it('閉じてすぐ開き直したあと、前の一覧の失敗は、新しい一覧を上書きしない', async () => {
         const { lobby, calls } = stubbed();
         lobby.open();
