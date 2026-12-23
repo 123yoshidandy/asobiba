@@ -4,7 +4,7 @@
  * ヒントは、多すぎる橋を直す手を先に出し、次に島の数字から決まる橋を示す。理屈で決まらなければ、答えの橋を1つ示す
  */
 
-import { generate, countSolutions, edgesOf, edgeBetween, propagate, initialBounds, SIZES } from './logic.js';
+import { generate, countSolutions, edgesOf, edgeBetween, propagate, initialBounds, SIZES, closedIslands, starvedIslands, forcedByIsland } from './logic.js';
 import { render } from './render.js';
 import examples from './examples.js';
 import { randomInt } from '../../random.js';
@@ -71,7 +71,8 @@ const hashi = {
         return { bridges };
     },
 
-    // 解けたか（どの島も数字どおりの本数で、交わりがなく、すべてつながる）と、まちがっている島の番号（本数が多すぎる・交わる橋がある）
+    // 解けたか（どの島も数字どおりの本数で、交わりがなく、すべてつながる）と、まちがっている島の番号
+    // （本数が多すぎる・交わる橋がある・もう数字に届かない・数字どおりの組がほかと分かれている）
     check(puzzle, state) {
         if (!validState(puzzle, state)) return { solved: false, errors: [] };
         const { edges, incident } = edgesOf(puzzle);
@@ -88,8 +89,9 @@ const hashi = {
             if (degree > n) wrong.add(i);
             if (degree !== n) exact = false;
         });
+        let solved = exact && !wrong.size;
+        for (const i of [...starvedIslands(puzzle, state.bridges), ...closedIslands(puzzle, state.bridges)]) wrong.add(i);
         const errors = [...wrong].sort((x, y) => x - y);
-        let solved = exact && !errors.length;
         if (solved) {
             const parent = puzzle.islands.map((_, i) => i);
             const find = (x) => (parent[x] === x ? x : (parent[x] = find(parent[x])));
@@ -110,7 +112,15 @@ const hashi = {
                 return show(e, answer[e], answer[e] ? 'この橋は多すぎます。1本にします' : 'この橋はかかりません。はずします');
             }
         }
-        // 今かかっている橋は、どれも答えの一部。それを下限にして、島の数字から決まる本数を求める
+        // 今かかっている橋は、どれも答えの一部。まず、1つの島の数字だけで決まる所を、その島を根拠に示す
+        const forced = forcedByIsland(puzzle, state.bridges);
+        if (forced) {
+            const [cell, n] = puzzle.islands[forced.island];
+            const basis = graph.incident[forced.island].flatMap(e => [puzzle.islands[graph.edges[e].a][0], puzzle.islands[graph.edges[e].b][0]]);
+            const hint = show(forced.e, forced.count, `破線の ${n} の島は、ほかの向きにかけられるのが${forced.others ? `合わせて ${forced.others} 本まで` : 'ない'}なので、ここには橋が${forced.count === 2 ? '2本' : '少なくとも1本'}かかります`);
+            return { ...hint, cells: [...hint.cells.filter(c => c !== cell), ...[...new Set([cell, ...basis])].map(why => ({ why }))] };
+        }
+        // それを下限にして、まわりの島の数字も合わせて決まる本数を求める
         const { lo, hi } = initialBounds(puzzle, graph);
         state.bridges.forEach((n, e) => {
             lo[e] = n;

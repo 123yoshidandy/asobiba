@@ -73,6 +73,59 @@ export function edgeBetween(puzzle, a, b) {
     return byPair.get(a < b ? `${a},${b}` : `${b},${a}`) ?? -1;
 }
 
+// ---------- 途中の間違い ----------
+
+// 今の橋で、その所にもう橋をかけられないか（交わる橋がある）
+export const isCrossed = (puzzle, bridges, e) => edgesOf(puzzle).edges[e].crosses.some(f => bridges[f] > 0);
+
+const degreeOf = (graph, bridges, i) => graph.incident[i].reduce((sum, e) => sum + bridges[e], 0);
+
+// どの島も数字どおりなのに、ほかとつながっていない組の島（番号）。もう橋を足せないので、かけ直しが要る
+export function closedIslands(puzzle, bridges) {
+    const graph = edgesOf(puzzle);
+    const parent = puzzle.islands.map((_, i) => i);
+    const find = (x) => (parent[x] === x ? x : (parent[x] = find(parent[x])));
+    graph.edges.forEach((edge, e) => { if (bridges[e] > 0) parent[find(edge.a)] = find(edge.b); });
+    const groups = new Map();
+    puzzle.islands.forEach((_, i) => {
+        const root = find(i);
+        if (!groups.has(root)) groups.set(root, []);
+        groups.get(root).push(i);
+    });
+    if (groups.size < 2) return [];
+    return [...groups.values()].filter(group => group.every(i => degreeOf(graph, bridges, i) === puzzle.islands[i][1])).flat();
+}
+
+// 今の橋を残すと、まわりにあと何本かけても数字に届かない島（番号）
+export function starvedIslands(puzzle, bridges) {
+    const graph = edgesOf(puzzle);
+    return puzzle.islands.flatMap(([, n], i) => {
+        let most = degreeOf(graph, bridges, i);
+        for (const e of graph.incident[i]) {
+            const edge = graph.edges[e];
+            const other = edge.a === i ? edge.b : edge.a;
+            if (isCrossed(puzzle, bridges, e)) continue;
+            most += Math.max(0, Math.min(2 - bridges[e], puzzle.islands[other][1] - degreeOf(graph, bridges, other)));
+        }
+        return most < n ? [i] : [];
+    });
+}
+
+// 1つの島の数字だけで、橋が足りないと分かる所。{ island, e, count（少なくともこの本数）, others（ほかの向きにかけられる本数）} か null
+export function forcedByIsland(puzzle, bridges) {
+    const graph = edgesOf(puzzle);
+    const most = graph.edges.map((edge, e) => (isCrossed(puzzle, bridges, e) ? 0 : Math.min(2, puzzle.islands[edge.a][1], puzzle.islands[edge.b][1])));
+    for (let i = 0; i < puzzle.islands.length; i++) {
+        const total = graph.incident[i].reduce((sum, e) => sum + most[e], 0);
+        for (const e of graph.incident[i]) {
+            const others = total - most[e];
+            const count = puzzle.islands[i][1] - others;
+            if (count > bridges[e] && count <= most[e]) return { island: i, e, count, others };
+        }
+    }
+    return null;
+}
+
 // ---------- 解く ----------
 
 // 島がすべてつながるか（use[e] が真の所を橋とみなす）
