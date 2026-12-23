@@ -516,6 +516,8 @@ export class NetplayLobby {
         controller.net.on('gameChanged', ({ game }) => { if (current()) this.moveToGame(game); });
         // 切断している間に席が CPU に替わった：理由は error で出したので、ここでは出る（盤面を止めたまま残さない）
         controller.net.on('seatTaken', () => { if (current()) { this.close(); this.callbacks.onExit(); } });
+        // 切れている間に部屋がなくなった：同じく、理由を出したあと部屋の画面を閉じる
+        controller.net.on('roomLost', () => { if (current()) { this.close(); this.callbacks.onExit(); } });
         controller.net.on('connection', (connected) => {
             if (!current()) return;
             this.showOffline(!connected && this.active);
