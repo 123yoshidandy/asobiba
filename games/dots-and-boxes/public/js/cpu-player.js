@@ -26,7 +26,8 @@ import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
 
 export const PROFILES = {
     easy: { kind: 'easy', take: 0.9, sensible: 0.15 },
-    normal: { kind: 'normal' },
+    // slip：取れる四角がないとき、3辺目の見落としで、でたらめに線を引く割合
+    normal: { kind: 'normal', slip: 0.2 },
     strong: { kind: 'strong' },
     random: { kind: 'random' } // 通る線からでたらめに選ぶ（強さを測る比較用）
 };
@@ -473,7 +474,11 @@ function choose(state, profile, random) {
         case 'easy': return easyPick(state, random, profile);
         case 'strong': return strongPick(state, random);
         case 'random': return pick(random, legalActions(state)).e;
-        default: return normalPick(state, random);
+        default: {
+            // 見落とし。取れる四角は必ず取る（つよいの試し打ちは normalPick を使うので、影響しない）
+            if (profile.slip && !capturingEdges(state).length && random() < profile.slip) return pick(random, legalActions(state)).e;
+            return normalPick(state, random);
+        }
     }
 }
 
