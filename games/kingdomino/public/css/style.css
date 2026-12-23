@@ -331,6 +331,7 @@ button {
     background: var(--pc);
     box-shadow: 0 0 0 1.5px #fff;
 }
+.opp-head .pname > span { max-width: max(6em, calc(var(--m) * 7)); overflow: hidden; text-overflow: ellipsis; }
 .opp-head .pscore { font-size: 14px; color: var(--gold); }
 .mini {
     display: grid;

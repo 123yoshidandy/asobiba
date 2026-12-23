@@ -284,7 +284,7 @@ dialog h2:focus-visible { outline: none; }
 .table-wrap { overflow-y: auto; overscroll-behavior: contain; touch-action: pan-x pan-y; }
 .score-table { width: 100%; border-collapse: collapse; font-size: 14px; }
 .score-table td { padding: 4px; border-bottom: 1px solid var(--panel-line); vertical-align: middle; }
-.score-table .name { font-weight: 800; white-space: nowrap; }
+.score-table .name { font-weight: 800; white-space: nowrap; max-width: min(14em, 34vw); overflow: hidden; text-overflow: ellipsis; }
 .score-table .total { font-size: 20px; font-weight: 800; text-align: right; }
 .score-table .parts { font-size: 11px; color: var(--muted); }
 .score-table .parts .sp { display: inline-block; margin-right: 6px; }

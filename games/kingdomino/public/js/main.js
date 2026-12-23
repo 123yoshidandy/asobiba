@@ -264,7 +264,7 @@ function renderOpponents(view) {
         const turn = view.phase !== 'end' && view.currentSeat === player.seat;
         const { html } = kingdomHtml(player);
         return `<button type="button" class="opp${turn ? ' turn' : ''}" data-seat="${player.seat}" style="--pc:${PLAYER_COLORS[player.seat]}" aria-label="${escapeHtml(player.name)}の王国">
-            <span class="opp-head"><span class="pname">${escapeHtml(player.name)}</span><span class="pscore">${player.score.total}</span></span>
+            <span class="opp-head"><span class="pname"><span>${escapeHtml(player.name)}</span></span><span class="pscore">${player.score.total}</span></span>
             <span class="mini">${html}</span>
         </button>`;
     }).join('');

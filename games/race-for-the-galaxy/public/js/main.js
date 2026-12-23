@@ -352,7 +352,7 @@ function renderOpponents() {
         const waiting = p.waiting ? '<span class="dots" title="選んでいます">…</span>' : '';
         const acts = view.phase === 'action' ? (p.chosen ? '<span class="chosen-mark">選んだ</span>' : waiting) : actionBadges(p.actions);
         return `<button class="opp" data-seat="${p.id}">
-            <span class="opp-name">${esc(p.name)}${view.phase !== 'action' ? waiting : ''}</span>
+            <span class="opp-name"><span class="opp-label">${esc(p.name)}</span>${view.phase !== 'action' ? waiting : ''}</span>
             <span class="opp-stats"><span>${chipIcon}${p.chips}</span><span class="tab-count">場${p.tableau.length}</span><span>手${p.handCount}</span><span>${swordIcon}${p.military}</span></span>
             <span class="opp-acts">${acts}</span>
         </button>`;
