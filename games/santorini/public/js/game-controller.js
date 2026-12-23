@@ -11,6 +11,7 @@ import { chooseCpuTurn, runCpuStep, isCpuTurn, PROFILES, normalizeLevel, suggest
 import { stepKey } from './rules.js';
 import * as Motion from './motion/motion.js';
 import { createSaveSlot } from './safe-storage.js';
+import { withClockController } from './clock-kit.js';
 
 export const CPU_STEP_DELAY_MS = 550;
 const SAVE_KEY = 'santorini.save';
@@ -22,7 +23,7 @@ const saveSlot = createSaveSlot(SAVE_KEY, {
 export const loadSavedGame = () => saveSlot.load();
 export const clearSavedGame = () => saveSlot.clear();
 
-export default class LocalGameController {
+class LocalGameController {
     // setup: { players, options, level } か、保存した { players, options, commands, level }。listeners: onUpdate()・onError(message)
     constructor(setup, listeners = {}) {
         this.listeners = listeners;
@@ -136,3 +137,6 @@ export default class LocalGameController {
         this.scheduleCpu();
     }
 }
+
+// 持ち時間（時間切れのタイマーと、隠れている間の一時停止）は clock-kit.js
+export default withClockController(LocalGameController);

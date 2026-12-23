@@ -19,6 +19,7 @@
 
 import { createRandom, shuffle } from './random.js';
 import { CARD_IDS, CARDS, SEAT_COLORS, initialBoard, legalMoves, applyMove, positionKey, seatOf, isMaster, CELLS, normalizeLevel } from './rules.js';
+import { withClock } from './clock-kit.js';
 
 export const PLAYERS = 2;
 export const REPEAT_LIMIT = 3;
@@ -30,7 +31,7 @@ export const COMMAND_FIELDS = { move: ['card', 'from', 'to'], pass: ['card'] };
 
 const isInt = (v) => Number.isInteger(v);
 
-export default class Game {
+class Game {
     // players: [{ name, isCPU, cpuLevel }]（席0：藍、席1：朱）、options: { seed }
     constructor(players, options = {}) {
         if (players.length !== PLAYERS) throw new Error('2人で遊びます');
@@ -181,3 +182,6 @@ export default class Game {
         return game;
     }
 }
+
+// 持ち時間（options.clock。clock-kit.js）。時間切れは、手番の側の負け
+export default withClock(Game);

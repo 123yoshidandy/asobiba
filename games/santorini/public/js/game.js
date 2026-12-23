@@ -6,6 +6,7 @@
 
 import { createRandom } from './random.js';
 import { createState, legalSteps, applyStep, stepKey, GODS, ownerAt } from './rules.js';
+import { withClock } from './clock-kit.js';
 
 export { GODS };
 export const PLAYER_COUNTS = [2, 3];
@@ -31,7 +32,7 @@ export const GOD_POWERS = {
     prometheus: '上らないなら、動く前にも建てられる（動く前と後に建てる）'
 };
 
-export default class Game {
+class Game {
     // players: [{ name, isCPU }]（2人か3人）、options: { seed, gods: 席ごとに神の名前・'random'・null }
     constructor(players, options = {}) {
         if (!PLAYER_COUNTS.includes(players.length)) throw new Error('2人か3人で遊びます');
@@ -168,3 +169,6 @@ function resolveGods(choices, random) {
         return pick;
     });
 }
+
+// 持ち時間（options.clock。clock-kit.js）。時間切れは、手番の側の負け
+export default withClock(Game, { finish: (game, winner) => { game.state = { ...game.state, result: { winner, reason: 'timeout' } }; } });

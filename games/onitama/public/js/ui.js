@@ -19,6 +19,8 @@ import { currentUser, recordResult, outcomeFromWinners } from './netplay/user-st
 import { getServerUrl, GAME } from './online-config.js';
 import * as Motion from './motion/motion.js';
 import { loadJson, saveJson } from './safe-storage.js';
+import { withClockUI, clockSetting } from './clock-ui.js';
+import { FISCHER_PRESETS } from './clock-kit.js';
 
 const SETTINGS_KEY = 'onitama.settings';
 const RESULT_DELAY_MS = 900;
@@ -41,7 +43,7 @@ function saveSettings(settings) {
     saveJson(SETTINGS_KEY, settings);
 }
 
-export default class UI {
+class UI {
     constructor() {
         this.settings = loadSettings();
         this.controller = null;
@@ -61,7 +63,7 @@ export default class UI {
             cpuStepDelayMs: 900,
             minPlayers: 2,
             maxPlayers: 2,
-            settings: [],
+            settings: [clockSetting(FISCHER_PRESETS)],
             onStart: (controller) => this.beginGame(controller),
             onUpdate: () => this.render(),
             onError: (message) => this.onControllerError(message),
@@ -405,6 +407,8 @@ export default class UI {
                 : `<div class="side-slot empty"><span class="who s${seat}">${SEAT_NAME[seat]}</span></div>`;
             return `${hand}${side}`;
         };
+        $('#row-top').dataset.seat = them;
+        $('#row-bottom').dataset.seat = me;
         $('#row-top').innerHTML = row(them, false);
         $('#row-bottom').innerHTML = row(me, true);
         $('#row-bottom').classList.toggle('active', this.myTurn());
@@ -470,3 +474,6 @@ export default class UI {
         this.toastTimer = setTimeout(() => el.classList.remove('show'), 2000);
     }
 }
+
+// 持ち時間の選択・対局の時計・時間切れの表示・遊び方は clock-ui.js
+export default withClockUI(UI, { game: 'onitama', seats: '#row-top, #row-bottom', notify: () => music.play('notify') });

@@ -15,6 +15,7 @@
  */
 
 import { BLACK, WHITE, CELLS, DIRS, colorOf, legalMoves, isEmptyAt, rotated, fiveMask, fiveLines, countStones, emptyBoard, coordName, QUAD_NAMES, DIR_NAMES } from './rules.js';
+import { withClock } from './clock-kit.js';
 
 export const PLAYERS = 2;
 const MAX_LOGS = 500;
@@ -22,7 +23,7 @@ const MAX_EVENTS = 150;
 
 export const COMMAND_FIELDS = { move: ['sq', 'quad', 'dir'] };
 
-export default class Game {
+class Game {
     // players: [{ name, isCPU, cpuLevel }]（黒が先手。黒の席は options.firstSeat、既定は席0）
     constructor(players, options = {}) {
         if (players.length !== PLAYERS) throw new Error('2人で遊びます');
@@ -154,3 +155,6 @@ export default class Game {
 }
 
 export { BLACK, WHITE, CELLS };
+
+// 持ち時間（options.clock。clock-kit.js）。時間切れは、手番の側の負け
+export default withClock(Game);

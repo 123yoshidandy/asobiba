@@ -10,6 +10,7 @@ import { createGameView } from './game-view.js';
 import { runCpuStep, isCpuTurn, suggest } from './cpu-player.js';
 import * as Motion from './motion/motion.js';
 import { createSaveSlot } from './safe-storage.js';
+import { withClockController } from './clock-kit.js';
 
 const CPU_MOVE_MS = 750;    // 前の手の動きが見えるように待つ
 const SAVE_KEY = 'seega.save';
@@ -21,7 +22,7 @@ const saveSlot = createSaveSlot(SAVE_KEY, {
 export const loadSavedGame = () => saveSlot.load();
 export const clearSavedGame = () => saveSlot.clear();
 
-export default class LocalGameController {
+class LocalGameController {
     // setup: { players, options } か、保存した { players, options, commands }。listeners: onUpdate()・onError(message)
     constructor(setup, listeners = {}) {
         this.listeners = listeners;
@@ -149,3 +150,6 @@ export default class LocalGameController {
         this.cancelCpu();
     }
 }
+
+// 持ち時間（時間切れのタイマーと、隠れている間の一時停止）は clock-kit.js
+export default withClockController(LocalGameController);
