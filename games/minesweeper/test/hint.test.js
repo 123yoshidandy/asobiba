@@ -80,6 +80,15 @@ describe('ヒント', () => {
         throw new Error('運に頼る盤が見つからなかった');
     });
 
+    it('根拠の数字を全部返し、盤を入れ替えて描くときは行と列を入れ替えて呼ぶ', () => {
+        const game = solvable('beginner', 40, 4);
+        const hint = suggest(game);
+        expect(hint.basis.length).toBeGreaterThan(0);
+        hint.basis.forEach(i => expect(game.opened[i]).toBe(1));
+        expect(hintText(game, hint)).toMatch('地雷');
+        expect(commandText(game, { type: 'open', i: 11 }, { flip: true })).toBe('3行2列を開く');
+    });
+
     it('終わった局面では、何もすすめない', () => {
         const game = createGame({ seed: 2, level: 'beginner', start: 10, layout: 2 });
         game.status = 'lost';

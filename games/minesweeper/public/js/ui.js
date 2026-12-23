@@ -27,6 +27,7 @@ const LONG_PRESS_MS = 420; // これ以上押し続けたら、ロングタッ�
 const MOVE_SLOP = 9; // これより動いたら、タップではなく、盤をなぞって動かしている
 const MAX_CELL = 56; // マス1つの大きさの上限（px）
 const ZOOM_FACTORS = [1, 1.8, 3]; // 全体表示を 1 とした、拡大の段階
+const FLIPPED_MIN_CELL = 22; // 縦横を入れ替えた盤の、マスの大きさの下限（px。高さが足りなければ、縦になぞって見る）
 const FREE_LIMIT = 400; // 運に頼らず解ける盤を探す数の上限（ふつうのゲーム）
 const DAILY_LIMIT = 4000; // 同じ（今日の問題）
 
@@ -61,7 +62,8 @@ export default class UI {
         this.cellEls = [];
         this.cellKeys = [];
         this.gridLevel = null;
-        this.hint = null; // { cell, from }
+        this.flipped = false; // 盤の縦横を入れ替えて描いているか
+        this.hint = null; // { cell, basis }
         this.press = null;
         this.locked = false; // 盤を探している間は、操作を受けない
         this.pickToken = 0;
@@ -103,6 +105,7 @@ export default class UI {
         if (this.gridLevel === level) return;
         const { cols, rows } = LEVELS[level];
         grid.textContent = '';
+        this.flipped = false;
         grid.style.setProperty('--cols', String(cols));
         grid.style.setProperty('--rows', String(rows));
         this.cellEls = Array.from({ length: cols * rows }, (_, i) => {
@@ -123,11 +126,31 @@ export default class UI {
         if (!level || !field.clientWidth || !field.clientHeight) return;
         const { cols, rows } = LEVELS[level];
         const pad = 6;
-        const fit = Math.max(8, Math.min(MAX_CELL, Math.floor(Math.min((field.clientWidth - pad * 2) / cols, (field.clientHeight - pad * 2) / rows))));
+        const room = { w: field.clientWidth - pad * 2, h: field.clientHeight - pad * 2 };
+        const sizeFor = (across, down) => Math.floor(Math.min(room.w / across, room.h / down));
+        // 縦長の画面で横長の盤（上級）は、縦横を入れ替えて描く（マスの番号・局面はそのまま。置き場所だけを変える）
+        const flip = cols > rows && window.innerHeight > window.innerWidth;
+        this.place(flip, cols, rows);
+        let base = flip ? sizeFor(rows, cols) : sizeFor(cols, rows);
+        if (flip) base = Math.max(base, Math.min(FLIPPED_MIN_CELL, Math.floor(room.w / rows)));
+        const fit = Math.max(8, Math.min(MAX_CELL, base));
         this.sizes = [...new Set(ZOOM_FACTORS.map(f => Math.min(MAX_CELL, Math.round(fit * f))))];
         const index = Math.min(this.settings.zoom[level], this.sizes.length - 1);
         this.applySize(this.sizes[index]);
         this.updateZoomButton(index);
+    }
+
+    // マスの置き場所を決める。flip なら、n行m列のマスを m行n列に置く
+    place(flip, cols, rows) {
+        if (flip === this.flipped) return;
+        this.flipped = flip;
+        this.cell = 0; // 大きさを付け直す
+        this.els.grid.style.setProperty('--cols', String(flip ? rows : cols));
+        this.els.grid.style.setProperty('--rows', String(flip ? cols : rows));
+        this.cellEls.forEach((el, i) => {
+            el.style.gridColumn = flip ? String(Math.floor(i / cols) + 1) : '';
+            el.style.gridRow = flip ? String((i % cols) + 1) : '';
+        });
     }
 
     applySize(outer) {
@@ -178,7 +201,7 @@ export default class UI {
                 open: game.opened[i] === 1, n: game.numbers?.[i] ?? 0, mark: game.marks[i], mine: game.mines?.[i] === 1,
                 lost: over, won, boom: over && game.lost === i
             });
-            const hintFlag = this.hint ? (i === this.hint.cell ? 'T' : i === this.hint.from ? 'S' : '') : '';
+            const hintFlag = this.hint ? (i === this.hint.cell ? 'T' : this.hint.basis.includes(i) ? 'S' : '') : '';
             const key = view.key + hintFlag;
             if (this.cellKeys[i] === key) continue;
             this.cellKeys[i] = key;
@@ -442,6 +465,19 @@ export default class UI {
         this.timerSince = null;
     }
 
+    // 手を打ち始めた対局の時計を、止めた所から動かす
+    resumeTimer() {
+        const { help, menuDialog, settingsDialog } = this.els;
+        if (help.open || menuDialog.open || settingsDialog.open) return;
+        if (!this.els.game.hidden && this.game?.status === 'playing' && this.game.commands.length) this.startTimer();
+    }
+
+    // ダイアログを開く。オンラインは全員の時間が進むので、止めない
+    pauseFor(dialog) {
+        if (!this.isOnline) this.stopTimer();
+        dialog.showModal();
+    }
+
     persist() {
         const s = this.session;
         if (!s || !this.game || s.online) return;
@@ -637,13 +673,16 @@ export default class UI {
         const found = ['safe', 'mine', 'wrongFlag'].includes(hint.kind);
         if (found) {
             this.session.hints++;
-            this.hint = { cell: hint.cell, from: hint.from };
+            this.hint = { cell: hint.cell, basis: hint.basis };
             this.paint();
             this.persist();
             this.cellEls[hint.cell].scrollIntoView({ block: 'nearest', inline: 'nearest' });
         }
         music.play('select');
-        this.toast(hintText(game, hint), 4200);
+        // 根拠が2つ以上の文は長いので、長めに出す
+        // 光るマスが画面の下のほうにあるときは、知らせを上に出す
+        const low = found && this.cellEls[hint.cell].getBoundingClientRect().bottom > window.innerHeight * 0.6;
+        this.toast(hintText(game, hint, { flip: this.flipped }), hint.basis?.length === 1 ? 4200 : 7000, low);
     }
 
     // ---- 終わり ----
@@ -712,13 +751,13 @@ export default class UI {
         if (this.game && s) {
             const sim = createGame({ seed: s.seed, level: s.level, start: this.game.fixedStart, layout: this.game.layout });
             this.game.commands.forEach((command, n) => {
-                lines.push(`${n + 1}. ${commandText(sim, command)}`);
+                lines.push(`${n + 1}. ${commandText(sim, command, { flip: this.flipped })}`);
                 applyCommand(sim, command);
             });
         }
         this.els.log.innerHTML = lines.map(line => `<li>${line}</li>`).join('');
         this.els.newGame.hidden = this.isOnline;
-        this.els.menuDialog.showModal();
+        this.pauseFor(this.els.menuDialog);
         this.els.log.scrollTop = this.els.log.scrollHeight;
     }
 
@@ -726,16 +765,17 @@ export default class UI {
         const { setQuestion, setUndo, settingsDialog } = this.els;
         setQuestion.setAttribute('aria-checked', String(this.settings.question));
         setUndo.setAttribute('aria-checked', String(this.settings.undo));
-        settingsDialog.showModal();
+        this.pauseFor(settingsDialog);
     }
 
     closeDialogs() {
         document.querySelectorAll('dialog[open]').forEach(dialog => dialog.close());
     }
 
-    toast(text, ms = 2800) {
+    toast(text, ms = 2800, top = false) {
         const { toast } = this.els;
         toast.textContent = text;
+        toast.classList.toggle('top', top);
         toast.classList.add('show');
         clearTimeout(this.toastTimer);
         this.toastTimer = setTimeout(() => toast.classList.remove('show'), ms);
@@ -762,7 +802,8 @@ export default class UI {
         els.daily.addEventListener('click', () => this.startDaily());
         $('home').addEventListener('click', () => (this.isOnline && this.onlineLeave ? this.onlineLeave() : this.showTitle()));
         $('open-help-title').addEventListener('click', () => els.help.showModal());
-        $('open-help-game').addEventListener('click', () => els.help.showModal());
+        $('open-help-game').addEventListener('click', () => this.pauseFor(els.help));
+        for (const dialog of [els.help, els.menuDialog, els.settingsDialog]) dialog.addEventListener('close', () => this.resumeTimer());
         $('open-settings-title').addEventListener('click', () => this.openSettings());
         $('open-settings-game').addEventListener('click', () => {
             els.menuDialog.close();
@@ -817,9 +858,7 @@ export default class UI {
             if (document.hidden) {
                 this.persist();
                 this.stopTimer();
-            } else if (!els.game.hidden && this.game?.status === 'playing' && this.game.commands.length) {
-                this.startTimer();
-            }
+            } else this.resumeTimer();
         });
         window.addEventListener('pagehide', () => this.persist());
     }
