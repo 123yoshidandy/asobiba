@@ -62,86 +62,42 @@ function hash01(...parts) {
 }
 
 // 見落としの種類（hash01 の項目）
-const NOTICE = { bankTrade: 1, extraBuild: 2, devCard: 3, valueNoise: 4, robber: 5 };
+const NOTICE = { bankTrade: 1, extraBuild: 2, devCard: 3, valueNoise: 4, robber: 5, build: 6 };
 
 // SHARP：見落とさない（アシストのおすすめ）
-const SHARP = { casual: false, noise: () => 0, overlooks: () => false };
+const SHARP = { casual: false, random: false, noise: () => 0, overlooks: () => false };
 
-// CASUAL：人間のように見落とす（実際に打つ CPU）
-const VALUE_NOISE = 5;            // 場所の良さの見誤り（点の数で ±この幅。良い場所は 12 前後）
-const OVERLOOK = { bankTrade: 0.7, extraBuild: 0.6, devCard: 0.5 }; // 手番ごとに、気づかない割合
-function casualMind(game, seat) {
+// 人間のように見落とす度合い（実際に打つ CPU）
+// noise：場所の良さの見誤り（点の数で ±この幅。良い場所は 12 前後）／ほかは、手番ごとに気づかない割合
+// random：盗賊・独占・収穫の選び方を無作為にする
+const CASUAL = {
+    normal: { noise: 5, bankTrade: 0.7, extraBuild: 0.6, devCard: 0.5, build: 0, random: false },
+    easy: { noise: 8, bankTrade: 0.9, extraBuild: 0.8, devCard: 0.7, build: 0.3, random: true }
+};
+function casualMind(game, seat, habits) {
     const key = (kind, id = 0) => hash01(game.seed, game.turnNumber, seat, kind, id);
     return {
         casual: true,
-        noise: (id) => (key(NOTICE.valueNoise, id) * 2 - 1) * VALUE_NOISE,
-        overlooks: (what) => key(NOTICE[what]) < OVERLOOK[what],
+        random: habits.random,
+        noise: (id) => (key(NOTICE.valueNoise, id) * 2 - 1) * habits.noise,
+        overlooks: (what) => key(NOTICE[what]) < habits[what],
         pick: (id) => key(NOTICE.robber, id)
     };
 }
 
+// 配列から、mind の乱れで1つ選ぶ
+const pickAny = (mind, id, items) => items[Math.floor(mind.pick(id) * items.length)];
+
 // CPU の強さ（ローカル対戦のタイトル画面で選ぶ）
-// やさしい：ほとんど合法手からの無作為（まともな手は EASY_SENSIBLE の割合だけ）／ふつう：見落とす（CASUAL）／つよい：見落とさない（SHARP）
+// やさしい：ふつうより大きく見誤り、見落とす／ふつう：見落とす／つよい：見落とさない（SHARP）
 // オンライン対戦の CPU の強さは、部屋の設定（level）で選ぶ
 export const CPU_LEVELS = { easy: 'やさしい', normal: 'ふつう', strong: 'つよい' };
 // 旧い id（hard など）や、知らない値を、今の id（easy / normal / strong）に直す。保存・部屋・画面の読み込みで通す
 export const normalizeLevel = createNormalizeLevel({ aliases: { hard: 'strong', expert: 'strong', master: 'strong', practice: 'easy', novice: 'easy', beginner: 'easy' } });
-const mindOf = (game, seat, level) => (level === 'strong' ? SHARP : casualMind(game, seat));
+const mindOf = (game, seat, level) => (level === 'strong' ? SHARP : casualMind(game, seat, CASUAL[level]));
 
-// やさしい CPU：この割合だけ、ふつうの CPU と同じ手を打つ。残りは合法手から無作為（シード・手数・席から決まる）
-export const EASY_SENSIBLE = 0.15;
-const easyRoll = (game, seat, kind) => hash01(game.seed, game.commands.length, seat, 100 + kind);
-const easyPick = (game, seat, kind, items) => items[Math.min(items.length - 1, Math.floor(easyRoll(game, seat, kind) * items.length))];
-
-// 無作為な合法手。決められない場面は null（ふつうの手に任せる）
-function randomCommand(game, seat) {
-    const pending = game.pendingOf(seat);
-    const player = game.players[seat];
-    if (pending?.type === 'discard') {
-        const hand = { ...player.hand };
-        const cards = emptyCards();
-        for (let i = 0; i < pending.remaining[seat]; i++) {
-            const r = easyPick(game, seat, 10 + i, RESOURCES.filter(x => hand[x] > 0));
-            hand[r]--;
-            cards[r]++;
-        }
-        return { type: 'discard', cards };
-    }
-    if (game.trade && seat !== game.trade.from && !game.trade.responses[seat]) {
-        return { type: 'respondTrade', id: game.trade.id, accept: hasCards(player.hand, game.trade.get) && easyRoll(game, seat, 1) < 0.5 };
-    }
-    if (game.phase === 'setup') {
-        const step = game.setupStepOf(seat);
-        const at = easyPick(game, seat, 2, step === 'settlement' ? game.settlementSpots(seat) : game.roadSpots(seat));
-        return { type: 'build', piece: step === 'settlement' ? 'settlement' : 'road', at };
-    }
-    if (pending?.type === 'robber') {
-        const hex = easyPick(game, seat, 3, GEOMETRY.hexes.map(h => h.id).filter(id => id !== game.robber));
-        const victims = game.robberVictims(seat, hex);
-        return { type: 'moveRobber', hex, victim: victims.length ? easyPick(game, seat, 4, victims) : null };
-    }
-    if (pending?.type === 'roadBuilding') return { type: 'build', piece: 'road', at: easyPick(game, seat, 5, game.roadSpots(seat)) };
-    if (!game.rolled) return { type: 'roll' };
-    // 建てられる物と、発展カードの購入、手番終了から無作為に選ぶ（手番終了は2倍の重み）
-    const options = [{ type: 'endTurn' }, { type: 'endTurn' }];
-    const spots = { settlement: game.settlementSpots(seat), city: game.citySpots(seat), road: game.roadSpots(seat) };
-    Object.entries(spots).forEach(([piece, list]) => {
-        if (list.length && player.pieces[piece] > 0 && hasCards(player.hand, COSTS[piece])) options.push({ type: 'build', piece, at: easyPick(game, seat, 6, list) });
-    });
-    if (game.devDeck.length > 0 && hasCards(player.hand, COSTS.devCard)) options.push({ type: 'buyDevCard' });
-    return easyPick(game, seat, 7, options);
-}
-
-function easyCommand(game, seat) {
-    if (easyRoll(game, seat, 0) < EASY_SENSIBLE) return null;
-    return randomCommand(game, seat);
-}
-
-// 実際に打つ CPU の手（強さが、ふつうなら見落としあり）
-export const chooseCpuCommand = (game, seat, level = 'normal') => {
-    level = normalizeLevel(level);
-    return (level === 'easy' ? easyCommand(game, seat) : null) ?? chooseCommand(game, seat, mindOf(game, seat, level));
-};
+// 実際に打つ CPU の手（強さが、つよくなければ見落としあり）
+export const chooseCpuCommand = (game, seat, level = 'normal') => chooseCommand(game, seat, mindOf(game, seat, normalizeLevel(level)));
 
 // ===== リアルタイムモードの初期配置 =====
 // 早い者勝ちなので、CPU がすぐ置くと良い場所を先に取ってしまう。人間が場所を選ぶくらいの間を置いて、1つずつ置く
@@ -273,6 +229,11 @@ function chooseRobber(game, seat, mind) {
     // 見落としありの CPU は、点の高い人を狙わず、相手をみな同じに見る（人間ばかり狙われると不快なため）
     const leaderPoints = (owner) => (mind.casual ? 1 : game.points(owner, { hidden: false }) + 1);
     const hexes = GEOMETRY.hexes.map(h => h.id).filter(id => id !== game.robber);
+    if (mind.random) {
+        const hex = pickAny(mind, 0, hexes);
+        const victims = game.robberVictims(seat, hex);
+        return { type: 'moveRobber', hex, victim: victims.length ? pickAny(mind, 1, victims) : null };
+    }
     const scoreHex = (id) => {
         let score = 0;
         GEOMETRY.hexes[id].vertices.forEach(v => {
@@ -306,7 +267,7 @@ function chooseTurn(game, seat, mind) {
 
     const target = buildTarget(game, seat, mind);
     if (target) {
-        if (hasCards(player.hand, COSTS[target.piece])) return { type: 'build', piece: target.piece, at: target.at };
+        if (hasCards(player.hand, COSTS[target.piece]) && !mind.overlooks('build')) return { type: 'build', piece: target.piece, at: target.at };
         const trade = mind.overlooks('bankTrade') ? null : planBankTrade(game, seat, COSTS[target.piece]);
         if (trade) return { type: 'bankTrade', ...trade };
     }
@@ -314,10 +275,11 @@ function chooseTurn(game, seat, mind) {
     if (extra) return { type: 'build', ...extra };
     if (playable.includes('yearOfPlenty')) {
         const cost = target ? COSTS[target.piece] : COSTS.city;
-        return { type: 'playDev', card: 'yearOfPlenty', resources: yearOfPlentyPick(game, player, cost) };
+        const resources = mind.random ? randomPlentyPick(game, mind) : yearOfPlentyPick(game, player, cost);
+        return { type: 'playDev', card: 'yearOfPlenty', resources };
     }
     if (playable.includes('monopoly')) {
-        const resource = monopolyPick(game, player, target ? COSTS[target.piece] : COSTS.city);
+        const resource = mind.random ? pickAny(mind, 2, RESOURCES) : monopolyPick(game, player, target ? COSTS[target.piece] : COSTS.city);
         if (resource) return { type: 'playDev', card: 'monopoly', resource };
     }
     if (playable.includes('roadBuilding') && player.pieces.road > 0 && game.settlementSpots(seat).length === 0 && game.roadSpots(seat).length > 0) {
@@ -462,6 +424,15 @@ function yearOfPlentyPick(game, player, cost) {
         hand[r]++;
     }
     return picks;
+}
+
+function randomPlentyPick(game, mind) {
+    const left = { ...game.bank };
+    return [3, 4].map(id => {
+        const resource = pickAny(mind, id, RESOURCES.filter(r => left[r] > 0));
+        left[resource]--;
+        return resource;
+    });
 }
 
 // ===== 捨て札 =====

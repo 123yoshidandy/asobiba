@@ -188,9 +188,9 @@ describe('CPU の強さ（やさしい・ふつう・つよい）', () => {
         // 4人戦で、1席だけ違う強さ。基準は同じ強さ（0.25）
         const easy = rate(['easy', 'normal', 'normal', 'normal'], [0]);
         const strong = rate(['strong', 'normal', 'normal', 'normal'], [0]);
-        expect(easy).toBeLessThan(0.1);
+        expect(easy).toBeLessThan(0.15);
         expect(strong).toBeGreaterThan(easy + 0.15);
         const weakVsNormal = rate(['normal', 'easy', 'easy', 'easy'], [1, 2, 3]);
-        expect(weakVsNormal).toBeLessThan(0.05);
+        expect(weakVsNormal).toBeLessThan(0.22);
     });
 });
