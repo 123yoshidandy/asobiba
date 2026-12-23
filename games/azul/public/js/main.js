@@ -178,6 +178,7 @@ function update() {
     if (previous) markMove(previous, view, moved);
     app.view = view;
     render(view);
+    if ($('#board-dialog').open) renderBoardDialog(app.boardSeat);
     if (moved) playMove(view.lastMove, before, view.viewer);
     if (previous) playSounds(previous, view, moved);
     if (view.phase === 'end' && previous && previous.phase !== 'end') {
@@ -481,7 +482,11 @@ function onPlayClick(event) {
         return;
     }
     const target = event.target.closest('#my-board [data-line]');
-    if (target && app.selection) {
+    if (target && !app.selection) {
+        showNote('タイルを選びます', '先に工房か中央のタイルを選びます');
+        return;
+    }
+    if (target) {
         const line = target.dataset.line === 'floor' ? 'floor' : Number(target.dataset.line);
         const me = view.players[view.viewer];
         if (line !== 'floor' && !canPlaceInLine(me, line, app.selection.color)) {
@@ -519,7 +524,37 @@ function showHint() {
     showNote('おすすめ', `${from}の${COLOR_NAMES[move.color]}を、${move.line === 'floor' ? '床' : `${move.line + 1}段目`}へ`);
 }
 
+// 床にあったタイルの中身（古い版のサーバーは、枚数だけ）
+function floorText(entry) {
+    if (!entry.floor) return `${entry.floorCount}枚`;
+    const counts = new Map();
+    for (const item of entry.floor) {
+        const name = item === FIRST ? '先手' : COLOR_NAMES[item];
+        counts.set(name, (counts.get(name) ?? 0) + 1);
+    }
+    return [...counts].map(([name, n]) => (name === '先手' ? name : `${name}${n}`)).join('・');
+}
+
+// ラウンドの最後の手と、各人の床の失点の中身
+function roundDetail(view) {
+    const report = view.lastReport;
+    const lines = [];
+    const move = view.lastMove;
+    if (move && move.round === report.round) {
+        const from = move.source === 'center' ? '中央' : `工房${move.source + 1}`;
+        const to = move.line === 'floor' ? '床' : `${move.line + 1}段目`;
+        lines.push(`最後の手：${view.players[move.seat].name}が${from}の${COLOR_NAMES[move.color]}${move.count}枚を${to}へ`);
+    }
+    for (const entry of report.players) {
+        if (entry.floorCount) lines.push(`${view.players[entry.seat].name}の床：${floorText(entry)}（${entry.penalty ? `−${-entry.penalty}` : '±0'}）`);
+    }
+    return lines.map(line => `<p class="round-detail">${escapeHtml(line)}</p>`).join('');
+}
+
 function showLog() {
+    // 得点の知らせはすぐ消えるので、前のラウンドの中身は、ここで見直せる
+    const view = app.view;
+    $('#log-round').innerHTML = view?.lastReport ? `<h3>ラウンド ${view.lastReport.round} の終わり</h3>${roundDetail(view)}` : '';
     const logs = app.view?.logs ?? [];
     $('#log-list').innerHTML = logs.length ? logs.map(text => `<li>${escapeHtml(text)}</li>`).join('') : '<li>まだ記録はありません</li>';
     openDialog($('#log'));
@@ -529,6 +564,13 @@ function showLog() {
 const BOARD_DIALOG_MAX = 560; // style.css の #board-dialog の max-width と合わせる
 
 function openBoard(seat) {
+    app.boardSeat = seat;
+    renderBoardDialog(seat);
+    openDialog($('#board-dialog'));
+}
+
+// 拡大した盤面の中身（開いている間に手が進んだら、描き直す）
+function renderBoardDialog(seat) {
     const player = app.view.players[seat];
     const body = $('#board-dialog-body');
     body.innerHTML = boardHtml(app.view, player);
@@ -538,7 +580,6 @@ function openBoard(seat) {
     const tile = Math.min(parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--t')) || 40,
         Math.floor((dialogWidth - 84) / 10.5));
     body.style.setProperty('--t', `${tile}px`);
-    openDialog($('#board-dialog'));
 }
 
 function openDialog(dialog) {
@@ -561,7 +602,7 @@ function showRoundToast(view) {
         return `<li><span class="pname">${escapeHtml(player.name)}</span>${gain}${loss}<span class="total">${entry.score}</span></li>`;
     }).join('');
     const toast = $('#round-toast');
-    toast.innerHTML = `<div class="toast-title">ラウンド ${report.round} の得点</div><ul>${rows}</ul>`;
+    toast.innerHTML = `<div class="toast-title">ラウンド ${report.round} の得点</div><ul>${rows}</ul>${roundDetail(view)}`;
     toast.hidden = false;
     clearTimeout(app.toastTimer);
     app.toastTimer = setTimeout(hideToast, TOAST_MS);
@@ -598,7 +639,9 @@ function showResult() {
         title = `${names[0]}の勝ち`;
     }
     $('#result-title').textContent = title;
-    $('#result-body').innerHTML = `<ol class="standings">${standings.map(entry => {
+    // 同じ点の人がいれば、順位の決め方を添える
+    const tied = new Set(standings.map(entry => entry.score)).size < standings.length;
+    $('#result-body').innerHTML = `${tied ? '<p class="tie-note">同点は横の列が多い方が上</p>' : ''}<ol class="standings">${standings.map(entry => {
         const player = view.players[entry.seat];
         const bonus = [
             entry.rows ? `横の列 +${entry.rows * BONUS.row}` : '',
@@ -607,7 +650,7 @@ function showResult() {
         ].filter(Boolean).join('・');
         return `<li class="${entry.seat === view.viewer ? 'me' : ''}">
             <span class="rank">${entry.rank}</span>
-            <span class="who"><span class="pname">${escapeHtml(player.name)}</span><span class="detail">壁 ${entry.base}${bonus ? `・${bonus}` : ''}</span></span>
+            <span class="who"><span class="pname">${escapeHtml(player.name)}</span><span class="detail">${entry.floor === undefined ? `壁と床の合計 ${entry.base}` : `壁 ${entry.base - entry.floor}・床 ${entry.floor ? `−${-entry.floor}` : '±0'}`}${bonus ? `・${bonus}` : ''}</span></span>
             <span class="total">${entry.score}</span>
         </li>`;
     }).join('')}</ol>`;

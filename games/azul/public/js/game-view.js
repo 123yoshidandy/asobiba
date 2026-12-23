@@ -6,6 +6,15 @@
 
 const LOG_LIMIT = 30;
 
+// 結果に、床の失点の合計（0点で止まった分は除いた、実際に引かれた値。0以下）を添える
+function resultWithFloor(game) {
+    const result = structuredClone(game.result);
+    for (const entry of result.standings) {
+        entry.floor = game.roundReports.reduce((sum, report) => sum + (report.players.find(p => p.seat === entry.seat)?.penalty ?? 0), 0);
+    }
+    return result;
+}
+
 // viewer：見る人の席（観戦なら null）
 export function createGameView(game, viewer = null) {
     return {
@@ -31,7 +40,7 @@ export function createGameView(game, viewer = null) {
         commandCount: game.commands.length,
         lastMove: game.lastMove ? { ...game.lastMove } : null,
         lastReport: game.roundReports.length ? structuredClone(game.roundReports[game.roundReports.length - 1]) : null,
-        result: game.result ? structuredClone(game.result) : null,
+        result: game.result ? resultWithFloor(game) : null,
         logs: game.logs.slice(-LOG_LIMIT)
     };
 }

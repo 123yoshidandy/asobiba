@@ -301,6 +301,7 @@ export default class Game {
                 placements,
                 gained,
                 floorCount: player.floor.length,
+                floor: [...player.floor],
                 penalty: player.score - afterGain,
                 scoreBefore: before,
                 score: player.score
