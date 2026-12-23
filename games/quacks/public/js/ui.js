@@ -31,6 +31,8 @@ const SETTINGS_KEY = 'quacks.settings';
 const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
 const AUTO_STOP_MS = 700;   // 袋が空になったら、自動で止めるまでの間
 const SHEET_DELAY_MS = 650; // 爆発や最後の1つを見せてから、シートを出すまでの間
+const GUARD_MS = 450;       // 戻すボタンが出た直後・シートの中身が入れ替わった直後の押しを捨てる間
+const RETURN_ACTS = ['flask', 'bubble', 'mandrake'];
 
 const $ = (selector) => document.querySelector(selector);
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
@@ -63,6 +65,10 @@ export default class UI {
         this.lastSeq = 0;
         this.viewSeat = null;       // 大きく見ている鍋（null は自分）
         this.sheetKey = null;
+        this.shownKey = null;       // いまシートに出ている中身
+        this.sheetGuardUntil = 0;   // これより前に指やマウスで押したシートの中は受け付けない
+        this.returnShown = '';      // 出ている戻すボタン
+        this.actionGuardUntil = 0;
         this.manualSheet = null;    // 自分で開いたシート（占い・袋）
         this.fortuneSeen = 0;       // 占いを見せた回
         this.summarySeen = 0;       // 回の結果を見せた回
@@ -217,7 +223,17 @@ export default class UI {
         sheet.addEventListener('click', event => {
             if (event.target === sheet && this.manualSheet && this.sheetKey === this.manualSheet) this.closeManual();
             const button = event.target.closest('button[data-sheet]');
+            // キーボードからの操作（detail が 0）は、二度押しにならないので待たせない
+            if (event.detail > 0 && performance.now() < this.sheetGuardUntil) return;
             if (button && !button.disabled) this.onSheetButton(button);
+        });
+        // 戻る操作を続けると、cancel を止めても閉じることがある。出すべきシートが残っていれば開き直す
+        sheet.addEventListener('close', () => {
+            if (sheet.open || this.sheetKey === null || !this.controller) return; // 画面の側で閉じたときは何もしない
+            if (this.sheetKey === 'result') this.boardView = true; // 結果は、盤を見る扱い
+            if (this.sheetKey === this.manualSheet) this.manualSheet = null;
+            this.sheetKey = null;
+            this.syncSheet();
         });
 
         $('#players').addEventListener('click', (event) => {
@@ -234,9 +250,12 @@ export default class UI {
         $('#me-bar').addEventListener('click', (event) => {
             if (event.target.closest('[data-open="bag"]')) this.openManual('bag');
         });
-        $('#actions').addEventListener('click', (event) => {
+        $('#pot-bag').addEventListener('click', () => this.openManual(`bag:${this.viewSeat}`));
+        const onAction = (event) => {
             const button = event.target.closest('button[data-act]');
             if (!button || button.disabled) return;
+            const guarded = button.dataset.act === 'draw' || RETURN_ACTS.includes(button.dataset.act);
+            if (guarded && event.detail > 0 && performance.now() < this.actionGuardUntil) return;
             if (button.dataset.act === 'hint') return this.showHint();
             if (button.dataset.act === 'result') {
                 this.boardView = false;
@@ -244,7 +263,9 @@ export default class UI {
             }
             if (button.dataset.act === 'again') return this.onSheetButton({ dataset: { sheet: 'again' } }); // 結果のシートの「もう一度」と同じ
             this.send({ type: button.dataset.act });
-        });
+        };
+        $('#actions').addEventListener('click', onAction);
+        $('#specials').addEventListener('click', onAction);
 
         // 長押しでメニューが出ないようにする
         document.addEventListener('contextmenu', event => {
@@ -398,6 +419,7 @@ export default class UI {
         $('#pot-area').classList.toggle('exploded', !!p.brew?.exploded && view.phase !== 'fortune');
         const label = $('#pot-label');
         label.hidden = seat === view.you;
+        $('#pot-bag').hidden = seat === view.you;
         if (seat !== view.you) label.innerHTML = `${icon('back')}<span>${escapeHtml(p.name)}の鍋</span>`;
         // 自分の鍋へ飛ぶ札は、着くまで隠す
         if (seat === view.you && myDraws.length > 0 && !reducedMotion()) {
@@ -448,6 +470,7 @@ export default class UI {
         const me = view.me;
         const p = view.players[view.you];
         let html = '';
+        let returns = ''; // 戻すボタン・やり直すボタン。「引く」「止める」が動かないように、鍋の隅に出す
         if (view.phase !== 'end') this.boardView = false;
         // 終局のあと：結果を閉じたあとも開き直せるように、「結果」と「もう一度」を出す
         if (view.phase === 'end') {
@@ -458,7 +481,8 @@ export default class UI {
             else if (me.canFlask) specials.push(`<button class="btn special" data-act="flask">${flaskMark(true)}白を戻す</button>`);
             if (me.canMandrake) specials.push(`<button class="btn special" data-act="mandrake">${chipSvg('Y1', { cls: 'tiny' })}白を戻す</button>`);
             if (me.canRestart) specials.push(`<button class="btn special" data-act="restart">やり直す</button>`);
-            html = `${specials.join('')}
+            returns = specials.join('');
+            html = `
                 <button id="draw-btn" class="btn primary draw" data-act="draw" ${me.canDraw ? '' : 'disabled'}>${icon('bag')}<span>引く</span></button>
                 <button class="btn stop" data-act="stop" ${me.canStop ? '' : 'disabled'}>止める</button>`;
         } else if (view.phase === 'brew') {
@@ -470,6 +494,10 @@ export default class UI {
         // ヒントはローカル対戦だけ
         if (view.phase === 'brew' && p.brew && !p.brew.done && !$('#sheet').open && !this.controller?.isOnline) html = hintButton('data-act="hint"') + html;
         $('#actions').innerHTML = html;
+        $('#specials').innerHTML = returns;
+        const shown = [...$('#specials').querySelectorAll('[data-act]')].map(b => b.dataset.act).filter(act => RETURN_ACTS.includes(act)).join();
+        if (shown && shown !== this.returnShown) this.actionGuardUntil = performance.now() + GUARD_MS;
+        this.returnShown = shown;
         this.markHint();
     }
 
@@ -488,7 +516,6 @@ export default class UI {
         // チップが飛ぶ・鍋が爆発する動きが終わるまで、CPU の手を待たせる
         const myDraws = events.filter(e => e.type === 'draw' && e.seat === view.you);
         if (myDraws.length && this.viewSeat === null) Motion.hold(420 + 160 * (myDraws.length - 1)); // 袋から鍋へ飛ぶ札（160ms ずつずらす）
-        if (events.some(e => e.type === 'draw' && e.seat !== view.you)) Motion.hold(350); // ほかの人の小さな鍋に入る新しい札の弾み（.35s）
         if (events.some(e => e.type === 'explode' && e.seat === view.you)) Motion.hold(400 + 520); // 自分の鍋の爆発（400ms 遅れて 520ms 揺れる）
         else if (events.some(e => e.type === 'explode' && e.seat !== view.you)) Motion.hold(60 + 380); // ほかの人の鍋の爆発
         if (events.some(e => e.type === 'stop' && e.seat === me.id)) this.holdSheetUntil = Math.max(this.holdSheetUntil, Date.now() + 300);
@@ -552,9 +579,12 @@ export default class UI {
             return;
         }
         if (want === this.sheetKey && sheet.open) {
-            if (want === 'bag') this.renderSheet(want);
+            if (want.startsWith('bag')) this.renderSheet(want);
             return;
         }
+        // 開いたまま中身が入れ替わったら、少しの間は押せない（開いた直後は、共通の守りがある）
+        if (sheet.open && want !== this.shownKey) this.sheetGuardUntil = performance.now() + GUARD_MS;
+        this.shownKey = want;
         this.sheetKey = want;
         if (want.startsWith('shop')) this.shopSel = { buy: [], droplet: 0, refill: false };
         this.renderSheet(want);
@@ -575,7 +605,7 @@ export default class UI {
     }
 
     renderSheet(key) {
-        const [kind] = key.split(':');
+        const [kind, arg] = key.split(':');
         const body = $('#sheet-body');
         $('#sheet').className = `sheet ${kind}-sheet`;
         const html = {
@@ -586,7 +616,7 @@ export default class UI {
             summary: () => this.summaryHtml(),
             shop: () => this.shopHtml(),
             result: () => this.resultHtml(),
-            bag: () => this.bagHtml()
+            bag: () => this.bagHtml(arg === undefined ? null : Number(arg))
         }[kind]?.() ?? '';
         // 自分が選ぶシートには、ヒントのボタンを足す
         const hintable = !this.controller?.isOnline && (['prompt', 'pick', 'shop'].includes(kind) || (kind === 'fortune' && this.view.me.prompt));
@@ -621,7 +651,7 @@ export default class UI {
         const target = {
             choose: `#sheet [data-sheet="choose"][data-value="${c.option}"]`, pick: `#sheet [data-sheet="pick"][data-value="${c.index}"]`,
             shop: '#sheet [data-sheet="shop-ok"]'
-        }[c.type] ?? `#actions [data-act="${c.type}"]`;
+        }[c.type] ?? `#actions [data-act="${c.type}"], #specials [data-act="${c.type}"]`;
         $(target)?.classList.add('suggested');
     }
 
@@ -656,8 +686,13 @@ export default class UI {
             return;
         }
         if (action === 'again') {
-            if (this.controller?.isOnline) this.online.rematch(); // ロビーを出し、ホストの「もう一度」で再戦する
-            else this.newGame();
+            if (this.controller?.isOnline) {
+                // 結果のシートを閉じてからロビーを出す（開き直さない）
+                this.boardView = true;
+                this.sheetKey = null;
+                this.syncSheet();
+                this.online.rematch(); // ロビーを出し、ホストの「もう一度」で再戦する
+            } else this.newGame();
             return;
         }
         if (action === 'look') this.boardView = true;
@@ -701,9 +736,21 @@ export default class UI {
             </div>
             ${extra.map(t => `<p class="sheet-note">${escapeHtml(t)}</p>`).join('')}
             ${prev}
+            ${this.purchasesHtml()}
             <div class="options">${prompt
                 ? prompt.options.map(o => this.optionButton(o)).join('')
                 : `<button class="btn primary wide" data-sheet="${info ? 'close' : 'fortune-ok'}">${info ? '閉じる' : '調合を始める'}</button>`}</div>`;
+    }
+
+    // 前の回に、ほかの人が買ったもの
+    purchasesHtml() {
+        const view = this.view;
+        const starts = view.events.flatMap((e, i) => (e.type === 'round' ? [i] : []));
+        if (starts.length < 2) return '';
+        const shops = view.events.slice(starts.at(-2), starts.at(-1)).filter(e => e.type === 'shop' && e.seat !== view.you);
+        if (!shops.length) return '';
+        const lines = shops.map(e => `${view.players[e.seat].name} ${e.buy.length ? e.buy.map(chipName).join('と') : 'なし'}`);
+        return `<p class="sheet-note small">前の回の買い物：${escapeHtml(lines.join('／'))}</p>`;
     }
 
     promptHtml() {
@@ -810,22 +857,34 @@ export default class UI {
         const ranked = [...view.players].sort((a, b) => b.score - a.score || (b.result?.space ?? 0) - (a.result?.space ?? 0));
         const youWon = view.winners.includes(view.you);
         const title = youWon ? (view.winners.length > 1 ? (view.winners.length === view.players.length ? '引き分け' : '同点で勝ち') : 'あなたの勝ち') : `${view.winners.map(id => view.players[id].name).join('と')}の勝ち`;
+        // 同点のときは、最後の鍋で先まで進んだ人の勝ち
+        const tied = view.players.filter(p => p.score === ranked[0].score).length > view.winners.length;
+        const reason = tied ? `<p class="sheet-note">同点のため、最後の鍋で先まで進んだ${escapeHtml(view.winners.map(id => view.players[id].name).join('と'))}の勝ち</p>` : '';
         return `<h2 tabindex="-1" autofocus>${escapeHtml(title)}</h2>
+            ${reason}
             <ol class="result-list">${ranked.map(p => `<li class="${view.winners.includes(p.id) ? 'winner' : ''} ${p.id === view.you ? 'mine' : ''}">
                 <span class="r-name">${escapeHtml(p.name)}</span>
-                <span class="r-calc">お金で+${p.final?.fromCoins ?? 0}・ルビーで+${p.final?.fromRubies ?? 0}</span>
+                <span class="r-calc">${p.result ? `マス${p.result.space}・` : ''}お金で+${p.final?.fromCoins ?? 0}・ルビーで+${p.final?.fromRubies ?? 0}</span>
                 <b class="r-score">${p.score}<small>点</small></b></li>`).join('')}</ol>
             <div class="options two"><button class="btn primary" data-sheet="again">もう一度</button><button class="btn secondary" data-sheet="look">盤を見る</button><button class="btn secondary" data-sheet="home">ホーム</button></div>`;
     }
 
-    bagHtml() {
+    // seat：ほかの人の席（持っている材料だけを見せる）。null は自分の袋
+    bagHtml(seat = null) {
         const view = this.view;
-        const me = view.players[view.you];
+        const me = view.players[seat ?? view.you];
         const order = ['W', 'O', 'G', 'B', 'R', 'Y', 'P', 'K'];
         const list = (counts) => Object.entries(counts)
             .sort(([a], [b]) => order.indexOf(a[0]) - order.indexOf(b[0]) || a.localeCompare(b))
             .map(([chip, n]) => `<span class="bag-chip">${chipSvg(chip)}<b>×${n}</b></span>`).join('') || '<span class="muted">なし</span>';
         const inPot = me.pot.reduce((m, e) => ({ ...m, [e.chip]: (m[e.chip] ?? 0) + 1 }), {});
+        if (seat !== null) {
+            // 新しい項目がないビューでは、袋と鍋を足して数える
+            const owned = me.owned ?? Object.entries(inPot).reduce((m, [chip, n]) => ({ ...m, [chip]: (m[chip] ?? 0) + n }), { ...me.bag });
+            return `<h2>${escapeHtml(me.name)}の材料</h2>
+                <div class="bag-list">${list(owned)}</div>
+                <div class="options"><button class="btn secondary wide" data-sheet="close">閉じる</button></div>`;
+        }
         return `<h2>袋の中身 <small>${me.bagCount}</small></h2>
             <div class="bag-list">${list(me.bag)}</div>
             ${me.pot.length ? `<h3>鍋の中</h3><div class="bag-list">${list(inPot)}</div>` : ''}

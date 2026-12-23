@@ -38,6 +38,8 @@ export function createGameView(game, seat, { since = 0, events = true } = {}) {
             rats: p.rats,
             bagCount: p.bag.length,
             bag: countBag(p.bag),
+            // 持っている材料の全部（買った・もらったもの）。鍋や選んでいる材料も含めるので、引いている途中の中身は分からない
+            owned: countBag([...p.bag, ...p.pot.map(e => e.chip), ...(p.brew?.pending?.chips ?? [])]),
             pot: p.pot.map(e => ({ ...e })),
             brew: p.brew ? {
                 start: p.brew.start, pos: p.brew.pos, whites: p.brew.whites,
