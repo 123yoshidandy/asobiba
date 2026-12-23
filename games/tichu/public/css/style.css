@@ -247,6 +247,9 @@ dialog h2:focus-visible { outline: none; }
 .muted { color: var(--muted); }
 .note { margin: 0; font-size: 12px; text-align: center; }
 .result-detail { margin: 0; text-align: center; color: var(--muted); }
+.result-rounds { min-height: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-x pan-y; }
+.result-rounds .round-table { font-size: 13px; }
+.tichu-btn { flex: none; min-width: 0; height: 28px; margin-left: auto; padding: 0 10px; font-size: 13px; }
 
 .wish-ranks { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
 .wish-rank { height: 42px; border: none; border-radius: 9px; background: #fffaf0; color: #5a2a12; font-size: 17px; font-weight: 800; cursor: pointer; }

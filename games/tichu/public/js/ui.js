@@ -266,6 +266,9 @@ export default class UI {
             music.play(this.selected.length ? 'select' : 'cancel');
             this.render();
         });
+        $('#seat-0').addEventListener('click', (event) => {
+            if (event.target.closest('[data-act="tichu"]')) this.act('tichu');
+        });
         $('#actions').addEventListener('click', (event) => {
             const button = event.target.closest('button[data-act]');
             if (!button || button.disabled) return;
@@ -481,7 +484,7 @@ export default class UI {
         const team = teamOf(seat) === teamOf(view.seat) ? 'ally' : 'rival';
         el.className = `seat ${el.classList[1]} ${team} ${active ? 'active' : ''}`;
         el.innerHTML = `<div class="seat-head"><span class="name">${escapeHtml(p.name)}</span>${place}</div>
-            <div class="seat-info">${call}<span class="won" title="取った札の点">取 ${p.wonPoints}点</span>${status}</div>${bubble}`;
+            <div class="seat-info">${call}<span class="won" title="取った札の点">取 ${p.wonPoints}点</span>${status}</div>${bubble}${seat === view.seat && view.canTichu ? '<button type="button" class="btn tichu-btn call-btn" data-act="tichu">ティチュー</button>' : ''}`;
     }
 
     renderCenter(fresh) {
@@ -570,7 +573,6 @@ export default class UI {
     renderActions() {
         const view = this.view;
         const me = view.players[view.seat];
-        const tichu = view.canTichu ? '<button class="btn small call-btn" data-act="tichu">ティチュー</button>' : '';
         let html = '';
         // 終局のあと：結果を閉じたあとも開き直せるように、「結果」と「もう一度」を出す
         if (view.phase === 'end') {
@@ -581,22 +583,23 @@ export default class UI {
                 : '<button class="btn small ghost" data-act="grand-no">宣言しない</button><button class="btn small call-btn" data-act="grand-yes">大ティチュー</button>';
         } else if (view.phase === 'exchange') {
             html = view.myExchange
-                ? `<span class="hint muted">ほかの人を待っています</span>${tichu}`
+                ? '<span class="hint muted">ほかの人を待っています</span>'
                 : `${this.giving.length < 3 ? `<span class="hint">${GIVE_LABELS[this.giving.length]}渡す札を押す</span>` : ''}
                     <button class="btn small ghost" data-act="reset" ${this.giving.length ? '' : 'disabled'}>やり直す</button>
-                    <button class="btn small primary" data-act="give" ${this.giving.length === 3 ? '' : 'disabled'}>渡す</button>${tichu}`;
+                    <button class="btn small primary" data-act="give" ${this.giving.length === 3 ? '' : 'disabled'}>渡す</button>`;
         } else if (view.phase === 'play' && me.count > 0) {
             const check = this.checkSelection();
             if (view.current === view.seat) {
                 const canPass = !view.options?.mustPlay;
-                const label = check.ok ? escapeHtml(comboLabel(check.combo)) : check.reason ? escapeHtml(check.reason) : '札を選ぶ';
-                html = `${tichu}<button class="btn small ghost" data-act="pass" ${canPass ? '' : 'disabled'}>パス</button>
+                const idle = view.options?.wishBound ? `願いの ${rankLabel(view.wish)} を含めて出す` : '札を選ぶ';
+                const label = check.ok ? escapeHtml(comboLabel(check.combo)) : escapeHtml(check.reason || idle);
+                html = `<button class="btn small ghost" data-act="pass" ${canPass ? '' : 'disabled'}>パス</button>
                     <button class="btn small primary play-btn" data-act="play" ${check.ok ? '' : 'disabled'}><span>出す</span><small>${label}</small></button>`;
             } else if (check.ok) {
                 html = `<button class="btn small bomb-btn" data-act="bomb">爆弾を出す<small>${escapeHtml(comboLabel(check.combo))}</small></button>`;
             } else {
                 const who = view.phase === 'play' ? view.players[view.current].name : '';
-                html = `${tichu}<span class="hint muted">${escapeHtml(who)}の番です${view.bombs.length ? '（爆弾を出せます）' : ''}</span>`;
+                html = `<span class="hint muted">${escapeHtml(who)}の番です${view.bombs.length ? '（爆弾を出せます）' : ''}</span>`;
             }
         } else if (view.phase === 'play') {
             html = `<span class="hint muted">上がりました。${escapeHtml(view.players[view.current].name)}の番です</span>`;
@@ -647,6 +650,8 @@ export default class UI {
             ${row('このラウンド', byMyTeam(view, result.total).map(signed), 'sum')}
             ${row('合計', byMyTeam(view, result.scores), 'total')}
             <tr><td colspan="3" class="muted round-note">上がった順：${result.finished.map(s => escapeHtml(view.players[s].name)).join(' → ')}${calls.length ? `<br>${calls.map(escapeHtml).join('・')}` : ''}</td></tr>`;
+        const left = result.leftover;
+        if (left) $('#round-table').innerHTML += `<tr><td colspan="3" class="muted round-note">最後の${escapeHtml(view.players[left.seat].name)}の手札（${left.points}点）は相手のチームへ、取った札は1番に上がった人へ移ります</td></tr>`;
         $('#round-next').textContent = view.phase === 'end' ? '結果を見る' : '次のラウンドへ';
         if (!$('#round').open) $('#round').showModal();
     }
@@ -667,6 +672,12 @@ export default class UI {
         const won = view.winner === teamOf(view.seat);
         $('#result-title').textContent = won ? 'あなたのチームの勝ち' : '相手のチームの勝ち';
         $('#result-detail').textContent = `${byMyTeam(view, view.scores).join(' 対 ')}（${view.rounds.length}ラウンド）`;
+        $('#result-rounds').innerHTML = `<table class="round-table"><tr><th></th><th>あなたのチーム</th><th>相手</th></tr>${view.rounds.map(r => {
+            const points = byMyTeam(view, r.cardPoints);
+            const bonus = byMyTeam(view, r.bonus);
+            const total = byMyTeam(view, r.total);
+            return `<tr><th>第${r.round}</th>${total.map((t, i) => `<td>${signed(t)}<small class="muted"> 札${signed(points[i])}・宣言${signed(bonus[i])}</small></td>`).join('')}</tr>`;
+        }).join('')}</table>`;
         $('#result').showModal();
     }
 
