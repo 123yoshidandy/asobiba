@@ -142,3 +142,22 @@ describe('keyPrefix（1つの保存場所に複数のゲーム）', () => {
         expect(await b.store.listPublicRooms(0)).toHaveLength(0);
     });
 });
+
+describe('router は知らない名前を覚えない（#195）', () => {
+    it('読み込めなかった名前は、次の接続で読み直す', async () => {
+        let fail = true;
+        const load = vi.fn(async (name) => {
+            if (name !== 'azul') return null;
+            if (fail) throw new Error('一時的な失敗');
+            return { default: turnGame };
+        });
+        const route = createRouter({ loadGame: load, store: new MemoryStore(), log: () => {} });
+        const connect = (id, game) => route(event('$connect', id, { queryStringParameters: { game } }));
+        expect((await connect('c1', 'azul')).statusCode).toBe(400);
+        fail = false;
+        expect((await connect('c2', 'azul')).statusCode).toBe(200);
+        await connect('c3', 'nope');
+        await connect('c4', 'nope');
+        expect(load.mock.calls.filter(([name]) => name === 'nope')).toHaveLength(2);
+    });
+});

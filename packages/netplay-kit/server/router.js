@@ -30,7 +30,7 @@ export function createRouter({
     log = (entry) => console.log(JSON.stringify(entry))
 }) {
     // 以下は Lambda の呼び出しをまたいで使い回す
-    const definitions = new Map();  // ゲームの名前 → 定義（なければ null）の Promise（$connect で確かめるため）
+    const definitions = new Map();  // ゲームの名前 → 定義の Promise（$connect で確かめるため。知らない名前は覚えない）
     const connections = new Map();  // 接続ID → ゲームの名前
     const storeOf = () => (store ??= new DynamoStore(tableName));
     const unified = handler ?? createUnifiedHandler({ loadGame, tableName, store: storeOf() });
@@ -41,18 +41,25 @@ export function createRouter({
             definitions.set(name, Promise.resolve()
                 .then(() => loadGame(name))
                 .then(unwrapModule)
-                .catch(() => null));
+                .catch(() => null)
+                // 知らない名前・読み込めなかった名前は覚えない（?game= を変えてつなぐだけで増えないように。一時的な失敗も次に読み直す）
+                .then((definition) => {
+                    if (!definition) definitions.delete(name);
+                    return definition;
+                }));
         }
         return definitions.get(name);
+    };
+
+    const remember = (connectionId, name) => {
+        if (connections.size >= MAX_CACHED_CONNECTIONS) connections.clear(); // 切断が別の Lambda に届くと消えないので、上限を超えたら捨てる（保存先から読み直せる）
+        connections.set(connectionId, name);
     };
 
     const gameOf = async (connectionId) => {
         if (connections.has(connectionId)) return connections.get(connectionId);
         const record = await storeOf().getConnectionGame(connectionId);
-        if (record?.game) {
-            if (connections.size >= MAX_CACHED_CONNECTIONS) connections.clear(); // 切断が別の Lambda に届くと消えないので、上限を超えたら捨てる（保存先から読み直せる）
-            connections.set(connectionId, record.game);
-        }
+        if (record?.game) remember(connectionId, record.game);
         return record?.game ?? null;
     };
 
@@ -67,7 +74,7 @@ export function createRouter({
                 return { statusCode: 400 };
             }
             await storeOf().putConnectionGame(connectionId, name, Math.floor(now() / 1000) + ttlSeconds);
-            connections.set(connectionId, name);
+            remember(connectionId, name);
             return unified(event, name);
         }
 
