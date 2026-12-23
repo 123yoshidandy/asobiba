@@ -307,7 +307,7 @@ export default class UI {
             if (this.frozen.gameOver) this.recordLocalResult(this.frozen);
             this.controller.pause();
             this.cancelDialog?.();
-            this.cancelDialog = Motion.afterIdle(() => this.showRoundResult(), Motion.ms(ROUND_DIALOG_DELAY_MS));
+            this.cancelDialog = Motion.afterIdle(() => this.showRoundResult(), ROUND_DIALOG_DELAY_MS);
         }
         if (!this.myTurn()) this.sel = [];
         this.sel = this.sel.filter(i => i < this.me().hand.length);

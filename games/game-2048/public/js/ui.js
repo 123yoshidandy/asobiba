@@ -342,7 +342,7 @@ export default class UI {
             } else this.recorder.hold(game);
         }
         this.cancelResult();
-        this.resultTimer = setTimeout(() => this.showResult(won ? 'won' : 'over'), Motion.enabled() ? RESULT_DELAY_MS : 0);
+        this.resultTimer = setTimeout(() => this.showResult(won ? 'won' : 'over'), RESULT_DELAY_MS);
     }
 
     cancelResult() {

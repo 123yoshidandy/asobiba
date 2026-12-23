@@ -364,7 +364,7 @@ export default class UI {
 
     scheduleResult(game) {
         if (this.resultShown || this.resultTimer) return;
-        this.resultTimer = setTimeout(() => { this.resultTimer = null; this.showResult(); }, reducedMotion() ? 0 : RESULT_DELAY_MS);
+        this.resultTimer = setTimeout(() => { this.resultTimer = null; this.showResult(); }, RESULT_DELAY_MS);
     }
 
     // CPU との対戦の結果を、ログインしている人の記録に送る（対戦ごとに1回）。オンライン対戦はサーバーが記録する

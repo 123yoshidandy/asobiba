@@ -385,7 +385,7 @@ export default class UI {
         case 'end':
             this.display = next;
             this.render();
-            this.timer = setTimeout(() => { this.timer = null; Motion.whenIdle(() => { if (this.controller) this.showResult(); }); }, Motion.ms(600));
+            this.timer = setTimeout(() => { this.timer = null; Motion.whenIdle(() => { if (this.controller) this.showResult(); }); }, 600);
             return null;
         default:
             return 0;

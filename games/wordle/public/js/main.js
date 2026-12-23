@@ -521,7 +521,7 @@ function checkGameEnd() {
 
     const seed = state.seed;
     const answer = state.secrets.map(trimBlanks).join(' と ');
-    // 最後の行のめくりが終わってから結果を出す（速さ設定でめくりが短くなれば、待つ間も短くする）
+    // 最後の行のめくりが終わってから結果を出す（めくりがないときも、同じだけ待ってから出す）
     const flipTotal = (state.length - 1) * FLIP_STAGGER_MS + FLIP_MS;
     resultTimer?.();
     resultTimer = Motion.afterIdle(() => {
@@ -536,7 +536,7 @@ function checkGameEnd() {
             showMessage(`ゲームオーバー! 正解は ${answer} でした`);
         }
         if (result && state.variant === 'daily') openResult();
-    }, Math.max(0, Motion.ms(RESULT_DELAY_MS) - Motion.ms(flipTotal)));
+    }, Math.max(0, RESULT_DELAY_MS - Motion.ms(flipTotal)));
 }
 
 // ユーザーごとの記録に送る id（同じ対戦を2回数えないための印）
@@ -822,7 +822,7 @@ function applyOnlineView({ view, seat, matchId }) {
             if (state.online?.matchId !== matchId) return;
             music.play(view.winners.length === 0 ? 'notify' : view.winners.includes(seat) ? 'win' : 'lose');
             showMessage(message);
-        }, Math.max(0, Motion.ms(RESULT_DELAY_MS) - Motion.ms(flipTotal)));
+        }, Math.max(0, RESULT_DELAY_MS - Motion.ms(flipTotal)));
     }
 }
 

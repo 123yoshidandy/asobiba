@@ -504,7 +504,7 @@ export default class UI {
         if (view.phase === 'end' && !$('#result').open) {
             this.recordLocalResult(view);
             this.cancelResult?.();
-            this.cancelResult = Motion.afterIdle(() => this.showResult(), Motion.ms(RESULT_DELAY_MS));
+            this.cancelResult = Motion.afterIdle(() => this.showResult(), RESULT_DELAY_MS);
         }
     }
 

@@ -240,7 +240,7 @@ function onUpdate() {
     holdFx();
     if (fresh.some(e => e.type === 'end')) {
         cancelResult?.();
-        cancelResult = Motion.afterIdle(showResult, Motion.ms(RESULT_DELAY_MS));
+        cancelResult = Motion.afterIdle(showResult, RESULT_DELAY_MS);
     }
     playSounds(fresh);
     saveProgress();

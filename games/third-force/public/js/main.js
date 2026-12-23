@@ -222,8 +222,8 @@ function finishBattle() {
     // CPU との対戦だけ、ログインしている人の記録に送る（観戦・リプレイは数えない。オンラインはサーバーが記録する）
     // id はシードから作る（同じ対戦を2回数えない）
     if (mode === 'cpu') recordResult({ game: GAME, id: `${GAME}-${run.record.seed}`, outcome: s.winner === null ? 'draw' : won ? 'win' : 'loss' });
-    // 結果は、最後の動きが終わってから出す（待ちの長さは動きの速さに合わせる）
-    run.resultWait = Motion.afterIdle(() => showResult(s), Motion.ms(700));
+    // 結果は、最後の動きが終わってから出す（「動きを減らす」でも、盤の最後が見える間を置く）
+    run.resultWait = Motion.afterIdle(() => showResult(s), 700);
 }
 
 function showResult(s) {
