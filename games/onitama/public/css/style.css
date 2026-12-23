@@ -280,3 +280,8 @@ dialog h2:focus-visible { outline: none; }
 .rv-foot { position: relative; flex: none; }
 .rv-pair { position: absolute; right: 0; bottom: 4px; display: flex; gap: 4px; }
 .rv-foot:has(.rv-btn:not([hidden])) .hand-row.bottom .side-slot.empty { align-items: flex-start; padding-top: 10px; }
+
+/* resume-first（途中の対局があるときは「続きから」を大きく先に置き、はじめるボタンは控えめにする） */
+#screen-title :is(#resume, #resume-button, #continue):is(.primary, .btn-primary) { order: -1; box-sizing: border-box; flex: 0 0 auto; align-self: center; justify-self: center; grid-column: 1 / -1; width: 328px; max-width: 100%; min-height: 44px; }
+#screen-title :has(> :is(#resume, #resume-button, #continue):is(.primary, .btn-primary):not([hidden], .hidden)) > :is(#start, #start-button, #start-local, #start-cpu, #start-game-btn, #start-round) { flex: 1 1 auto; align-self: auto; justify-self: stretch; grid-column: auto; width: auto; }
+@media (max-height: 500px) { #screen-title :is(#resume, #resume-button, #continue):is(.primary, .btn-primary) { width: 200px; } }

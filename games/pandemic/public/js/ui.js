@@ -196,6 +196,7 @@ export default class UI {
         mark('mode', 'mode');
         $('setup-note').textContent = `伝染カード${LEVELS[this.settings.level].epidemics}枚・${EVENT_MODES[this.settings.events].text}`;
         $('resume').hidden = !peekSavedGame();
+        $('start').className = $('resume').hidden ? 'btn primary' : 'btn secondary'; // 途中の対局があるときは「続きから」が主
         $('online-button').hidden = !this.online.available;
     }
 

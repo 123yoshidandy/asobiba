@@ -95,6 +95,7 @@ function renderTitle() {
     mark('rule-mode', 'mode', settings.mode);
     mark('cpu-level', 'level', settings.level);
     $('resume').hidden = !peekSavedGame();
+    $('start').className = $('resume').hidden ? 'primary big' : 'secondary big'; // 途中の対局があるときは「続きから」が主
     $('online-button').hidden = !online.available;
 }
 
