@@ -10,7 +10,7 @@ import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame, CPU_
 import { createReview, replayViews, paintReviewButtons, reviewStepOf, reviewLabel } from './review-kit.js';
 import { createGameView, stateFromView } from './game-view.js';
 import * as Motion from './motion/motion.js';
-import { wallReason, applyAction, distances, paths, SIZE, SLOTS, xOf, yOf } from './rules.js';
+import { wallReason, applyAction, distances, paths, legalActions, SIZE, SLOTS, xOf, yOf } from './rules.js';
 import Game, { wallMessage } from './game.js';
 import { normalizeLevel } from './cpu-player.js';
 import * as art from './art.js';
@@ -372,8 +372,18 @@ class UI {
         return seat === this.view.seat ? (currentUser() || 'あなた') : this.view.players[seat].name;
     }
 
+    // 自分の番で、通る手がパスだけか（動ける先がなく、置ける壁もない）
+    get passOnly() {
+        const v = this.view;
+        return this.myTurn && v.moves.length === 0 && legalActions(stateFromView(v))[0]?.type === 'pass';
+    }
+
     renderTurn() {
         const v = this.view;
+        if (this.passOnly) {
+            $('turn-info').textContent = '動けないのでパス';
+            return;
+        }
         $('turn-info').textContent = v.over
             ? `${this.nameOf(v.winner)}の勝ち`
             : v.current === v.seat ? 'あなたの番' : `${this.nameOf(v.current)}の番`;
@@ -497,6 +507,8 @@ class UI {
                 <button class="btn ghost square" data-act="cancel" aria-label="やめる" title="やめる">
                     <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
                 </button>`;
+        } else if (this.passOnly) {
+            actions.innerHTML = '<button class="btn primary small" data-act="pass">パス</button>';
         } else if (this.myTurn) {
             actions.innerHTML = `<button class="btn secondary small" data-act="wall" ${me.walls > 0 ? '' : 'disabled'}>壁<span class="count">残り${me.walls}</span></button>`;
         } else {
@@ -509,6 +521,10 @@ class UI {
 
     onAction(act) {
         if (!this.myTurn) return;
+        if (act === 'pass') {
+            this.send({ type: 'pass' });
+            return;
+        }
         if (act === 'wall' || act === 'rotate') music.play('select');
         if (act === 'cancel') music.play('cancel');
         if (act === 'wall') this.enterWallMode(this.defaultPreview());
@@ -595,6 +611,7 @@ class UI {
 
     onPointerDown(e) {
         if (!this.myTurn || e.button > 0) return;
+        if (this.passOnly) return;
         const pt = this.boardPoint(e);
         if (!this.wallMode) {
             // 動ける先のマスなら動かす
