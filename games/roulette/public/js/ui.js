@@ -396,9 +396,9 @@ export default class UI {
             return;
         }
         // たまった出来事（CPU がまとめて進めたとき）は、速く流す。玉の回る間は縮めない
-        const wait = Motion.ms(event.type !== 'spin' && this.queue.length > 8 ? delay * 0.4 : delay);
+        const wait = event.type !== 'spin' && this.queue.length > 8 ? delay * 0.4 : delay;
         if (wait === 0) return this.pump();
-        Motion.hold(delay);
+        Motion.read(delay);
         this.timer = setTimeout(() => this.pump(), wait);
     }
 

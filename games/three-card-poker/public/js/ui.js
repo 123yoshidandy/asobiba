@@ -333,9 +333,9 @@ export default class UI {
         const delay = this.step(event);
         if (delay === null) return;
         // たまった出来事（CPU がまとめて進めたとき）は、速く流す
-        const wait = Motion.ms(this.queue.length > 8 ? delay * 0.4 : delay);
+        const wait = this.queue.length > 8 ? delay * 0.4 : delay;
         if (wait === 0) return this.pump();
-        Motion.hold(delay);
+        Motion.read(delay);
         this.timer = setTimeout(() => this.pump(), wait);
     }
 

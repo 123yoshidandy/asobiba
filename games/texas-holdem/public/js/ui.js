@@ -409,10 +409,10 @@ export default class UI {
         const event = this.queue.shift();
         this.timer = 'playing'; // 再生しているあいだは、操作を受け付けない
         const delay = this.step(event);
-        const wait = Motion.ms(delay);
+        const wait = delay;
         this.timer = null;
         if (wait === 0) return this.pump();
-        Motion.hold(delay);
+        Motion.read(delay);
         this.timer = setTimeout(() => this.pump(), wait);
     }
 

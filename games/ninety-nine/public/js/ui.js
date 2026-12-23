@@ -337,14 +337,14 @@ export default class UI {
             return;
         }
         const event = this.queue.shift();
-        this.pumpAfter(this.step(event), event.type === 'out');
+        this.pumpAfter(this.step(event));
     }
 
-    // delay ミリ秒の間を置いて、次のイベントへ。fixed：動きの速さに従わない（読ませるための間）
-    pumpAfter(delay, fixed = false) {
-        const wait = fixed ? delay : Motion.ms(delay);
+    // delay ミリ秒の間を置いて、次のイベントへ
+    pumpAfter(delay) {
+        const wait = delay;
         if (wait === 0) return this.pump();
-        Motion.hold(delay);
+        Motion.read(delay);
         clearTimeout(this.timer);
         this.timer = setTimeout(() => this.pump(), wait);
     }
