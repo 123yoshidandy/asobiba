@@ -415,3 +415,10 @@ export function generate(seed, difficulty = 'normal') {
     }
     throw new Error('のりのりの問題を作れませんでした');
 }
+
+// 赤くした所が反している決まりを、1つだけ短く言う（いくつもあるときは、場所が見て分かるものを先に）。まちがいがなければ null
+export function errorReason(puzzle, state) {
+    const v = violations(puzzle, blackOf(state));
+    if (v.crowded.length) return '黒が3つ以上つながっています';
+    return v.over.length ? '領域の黒が3つ以上あります' : null;
+}

@@ -355,3 +355,11 @@ export function generate(seed, difficulty) {
 
 export const lineLabel = (value) => (value === SLASH ? '／' : '＼');
 export { randomInt };
+
+// 赤くした所が反している決まりを、1つだけ短く言う（いくつもあるときは、場所が見て分かるものを先に）。まちがいがなければ null
+export function errorReason(puzzle, state) {
+    const bad = violatedVertices(puzzle, state.cells);
+    if (bad.some(v => vertexCounts(puzzle.size, state.cells, v).touch > clueAt(puzzle, v))) return '点の数字より多く、斜線がつながっています';
+    if (bad.length) return '点の数字に届かなくなりました';
+    return loopCells(puzzle.size, state.cells).length ? '斜線が輪になっています' : null;
+}

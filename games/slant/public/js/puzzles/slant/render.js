@@ -5,7 +5,7 @@
  */
 
 import { injectStyle, el, svg, observeSize } from '../common/dom.js';
-import { geometry, clueAt, vertexCounts, violatedVertices, SLASH, BACKSLASH } from './logic.js';
+import { geometry, clueAt, vertexCounts, violatedVertices, SLASH, BACKSLASH, errorReason } from './logic.js';
 import * as Motion from '../../motion/motion.js';
 
 const CSS = `
@@ -139,7 +139,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
             decoration = options;
             if (options.highlight?.length) selected = options.highlight[0];
             if (options.errors?.length) {
-                note.textContent = '赤い破線のマスは、いまの時点でまちがいです（数字が合わなくなった点のまわり・斜線がつながって輪になったところ）';
+                note.textContent = `赤い破線のマスは、いまの時点でまちがいです（${errorReason(puzzle, state)}）`;
             } else note.textContent = LEGEND;
             paint();
         },

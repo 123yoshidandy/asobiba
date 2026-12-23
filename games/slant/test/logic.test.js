@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-    generate, countSolutions, loopCells, cluesOf, judge, propagate, geometry, nextDeduction, solutionOf, SPECS
+    generate, countSolutions, loopCells, cluesOf, judge, propagate, geometry, nextDeduction, solutionOf, SPECS, errorReason
 } from '../public/js/puzzles/slant/logic.js';
 import slant from '../public/js/puzzles/slant/index.js';
 import STAGES from '../public/js/puzzles/slant/stages.js';
@@ -122,5 +122,25 @@ describe('スラントのロジック', () => {
             expect(new Set(seeds.map(seed => JSON.stringify(generate(seed, difficulty)))).size).toBe(10);
         }
         expect(slant.stages).toHaveLength(30);
+    });
+});
+
+describe('まちがいの一言', () => {
+
+    it('解けた盤と、解いている途中の盤では、理由が出ない', () => {
+        const puzzle = generate(3, 'easy');
+        let state = slant.initialState(puzzle);
+        for (let step = 0; step < 300 && !slant.check(puzzle, state).solved; step++) {
+            expect(errorReason(puzzle, state)).toBeNull();
+            state = slant.applyInput(puzzle, state, slant.hint(puzzle, state).input);
+        }
+        expect(slant.check(puzzle, state).solved).toBe(true);
+        expect(errorReason(puzzle, state)).toBeNull();
+    });
+
+    it('破っている決まりを、1つだけ言う', () => {
+        expect(errorReason({ size: 3, clues: Array(16).fill(-1).map((c, v) => (v === 0 ? 0 : c)) }, { cells: Array.from({ length: 9 }, (_, i) => ({"0":2})[i] ?? 0) })).toBe('点の数字より多く、斜線がつながっています');
+        expect(errorReason({ size: 3, clues: Array(16).fill(-1).map((c, v) => (v === 0 ? 1 : c)) }, { cells: Array.from({ length: 9 }, (_, i) => ({"0":1})[i] ?? 0) })).toBe('点の数字に届かなくなりました');
+        expect(errorReason({ size: 3, clues: Array(16).fill(-1) }, { cells: [1, 2, 0, 2, 1, 0, 0, 0, 0] })).toBe('斜線が輪になっています');
     });
 });

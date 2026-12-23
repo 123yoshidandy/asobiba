@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-    generate, countSolutions, violations, judge, directDeductions, statusOf, solutionBlack, SPECS, BLACK, MARK
+    generate, countSolutions, violations, judge, directDeductions, statusOf, solutionBlack, SPECS, BLACK, MARK, errorReason
 } from '../public/js/puzzles/norinori/logic.js';
 import norinori from '../public/js/puzzles/norinori/index.js';
 import STAGES from '../public/js/puzzles/norinori/stages.js';
@@ -139,5 +139,25 @@ describe('のりのりのロジック', () => {
             expect(new Set(seeds.map(seed => JSON.stringify(generate(seed, difficulty)))).size).toBe(10);
         }
         expect(norinori.stages).toHaveLength(30);
+    });
+});
+
+describe('まちがいの一言', () => {
+    const marks = (n, ones = [], twos = []) => Array.from({ length: n }, (_, i) => (ones.includes(i) ? 1 : twos.includes(i) ? 2 : 0));
+
+    it('解けた盤と、解いている途中の盤では、理由が出ない', () => {
+        const puzzle = generate(3, 'easy');
+        let state = norinori.initialState(puzzle);
+        for (let step = 0; step < 300 && !norinori.check(puzzle, state).solved; step++) {
+            expect(errorReason(puzzle, state)).toBeNull();
+            state = norinori.applyInput(puzzle, state, norinori.hint(puzzle, state).input);
+        }
+        expect(norinori.check(puzzle, state).solved).toBe(true);
+        expect(errorReason(puzzle, state)).toBeNull();
+    });
+
+    it('破っている決まりを、1つだけ言う', () => {
+        expect(errorReason({ size: 4, regions: [0, 0, 0, 0, 0, 0, 0, 1, 2, 2, 1, 1, 2, 2, 2, 2] }, { marks: marks(16, [0, 1, 2], []) })).toBe('黒が3つ以上つながっています');
+        expect(errorReason({ size: 4, regions: [0, 0, 0, 0, 0, 0, 0, 1, 2, 2, 1, 1, 2, 2, 2, 2] }, { marks: marks(16, [0, 2, 5], []) })).toBe('領域の黒が3つ以上あります');
     });
 });
