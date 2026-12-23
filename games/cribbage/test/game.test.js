@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import Game, {
+    breakdownText,
     DECK, DEAL_SIZE, normalizeTarget, sortCards, cardValue, pegPoints, scoreHand
 } from '../public/js/game.js';
 import { players, makeGame, setupPlay, startPlaying, send, snapshot } from './helpers.js';
@@ -282,6 +283,8 @@ describe('ショウ（数え合わせ）', () => {
         game.startShow();
         expect(game.show.cards).toEqual(['5S', '5H', '5D', 'JC']);
         expect(game.show.total).toBe(29);
+        expect(breakdownText(game.show.items)).toBe('15が8組で16点・ペアが6組で12点・ジャックで1点');
+        expect(game.logs.at(-1)).toContain('29点（15が8組で16点');
         expect(game.players[0].score).toBe(29);
         expect(game.players[0].back).toBe(0);
     });
