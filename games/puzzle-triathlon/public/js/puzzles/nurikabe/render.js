@@ -3,11 +3,12 @@
  * ぬりかべの画面
  * マスを押すかなぞると、下の「塗る」「・」で選んだ印を付ける（なぞったマスをまとめて。数字のマスは飛ばす）
  * 最初のマスがすでに同じ印なら、なぞったマスの印を消す。指を離したときに1つの入力として送る
- * 大きさどおりに閉じた島の数字は薄くする
+ * 壁と端で閉じた場所が大きさどおりになった数字は薄くする。なぞりは、直前のマスに戻ると最後のマスを外す
+ * 数字や「・」を押すと、つながる島のマス数（数字があれば「3/5」）を道具の横に出す
  */
 
 import { injectStyle, el, observeSize, cellAt, cellsBetween } from '../common/dom.js';
-import { neighborsOf, WALL, DOT, EMPTY } from './logic.js';
+import { neighborsOf, enclosedRegions, WALL, DOT, EMPTY } from './logic.js';
 import * as Motion from '../../motion/motion.js';
 
 const CSS = `
@@ -32,7 +33,9 @@ const CSS = `
 .nrk.solved .nrk-cell { border-color: transparent; }
 .nrk.solved .nrk-cell.wall { background: var(--accent-strong); }
 .nrk.solved .nrk-cell.dot::after { display: none; }
-.nrk-tools { display: flex; gap: 8px; }
+.nrk-cell.preview.erase { box-shadow: none; outline: 2px dashed var(--accent); outline-offset: -3px; }
+.nrk-tools { display: flex; gap: 8px; position: relative; }
+.nrk-count { position: absolute; left: 100%; top: 0; bottom: 0; margin-left: 8px; display: flex; align-items: center; font-weight: 700; font-size: 15px; white-space: nowrap; color: var(--accent-strong); font-variant-numeric: tabular-nums; pointer-events: none; }
 .nrk-tools button { min-width: 88px; min-height: 40px; }
 .nrk-tools .tool-icon { display: inline-block; width: 14px; height: 14px; margin-right: 6px; vertical-align: -2px; }
 .nrk-tools .tool-wall { background: currentColor; border-radius: 2px; }
@@ -50,6 +53,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     let mode = WALL;
     let stroke = null; // なぞっている途中 { cells, value }
     let wasSolved = false;
+    let probe = -1; // 島のマス数を出すマス（最後に押した・なぞったマス）
 
     const cells = numbers.map((n, i) => {
         const classes = ['nrk-cell'];
@@ -60,7 +64,8 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     const cellsEl = el('div', { class: 'nrk-cells', role: 'grid', 'aria-label': '盤面' }, cells);
     const wallButton = el('button', { type: 'button', class: 'tool', 'aria-pressed': 'true', 'data-tool': 'wall' }, [el('span', { class: 'tool-icon tool-wall' }), '塗る']);
     const dotButton = el('button', { type: 'button', class: 'tool', 'aria-pressed': 'false', 'data-tool': 'dot' }, [el('span', { class: 'tool-icon tool-dot' }), '・を付ける']);
-    const tools = el('div', { class: 'nrk-tools' }, [wallButton, dotButton]);
+    const count = el('span', { class: 'nrk-count', 'aria-live': 'polite' });
+    const tools = el('div', { class: 'nrk-tools' }, [wallButton, dotButton, count]);
     const root = el('div', { class: 'nrk' }, [cellsEl, tools]);
     root.style.setProperty('--w', w);
     root.style.setProperty('--h', h);
@@ -79,29 +84,21 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         root.style.setProperty('--cell', `${cell}px`);
     });
 
-    // 大きさどおりに閉じた島（数字1つ・「・」と数字だけで大きさがそろい、まわりがすべて壁か盤の外）の数字のマス
-    const doneNumbers = (shown) => {
-        const done = new Set();
-        numbers.forEach((n, start) => {
-            if (!n) return;
-            const seen = new Set([start]);
-            const stack = [start];
-            let closed = true;
-            let count = 0;
-            while (stack.length && closed) {
-                const cell = stack.pop();
-                count++;
-                for (const next of nb[cell]) {
-                    if (seen.has(next)) continue;
-                    if (numbers[next] || shown[next] === DOT) {
-                        seen.add(next);
-                        stack.push(next);
-                    } else if (shown[next] !== WALL) closed = false;
-                }
-            }
-            if (closed && count === n && [...seen].filter(cell => numbers[cell]).length === 1) done.add(start);
-        });
-        return done;
+    // 大きさどおりに閉じた場所（壁と端で囲まれ、数字が1つで、マス数が同じ）の数字のマス
+    const doneNumbers = (shown) => new Set(enclosedRegions(puzzle, c => !numbers[c] && shown[c] === WALL)
+        .filter(region => region.numbers.length === 1 && region.cells.length === numbers[region.numbers[0]])
+        .map(region => region.numbers[0]));
+
+    // probe からつながる数字と「・」のマス数
+    const islandCount = (shown) => {
+        const island = (c) => Boolean(numbers[c]) || shown[c] === DOT;
+        if (probe < 0 || !island(probe)) return '';
+        const cellsIn = [probe];
+        for (let k = 0; k < cellsIn.length; k++) {
+            for (const next of nb[cellsIn[k]]) if (island(next) && !cellsIn.includes(next)) cellsIn.push(next);
+        }
+        const found = cellsIn.filter(c => numbers[c]);
+        return found.length === 1 ? `${cellsIn.length}/${numbers[found[0]]}` : `${cellsIn.length}マス`;
     };
 
     // なぞりで実際に書くマス（別の印は書き換えない・消さない）
@@ -119,12 +116,14 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         const errors = new Set(decoration.errors ?? []);
         const preview = new Set(stroke ? targets() : []);
         const done = doneNumbers(shown);
+        count.textContent = islandCount(shown);
         cells.forEach((node, i) => {
             node.classList.toggle('wall', !numbers[i] && shown[i] === WALL);
             node.classList.toggle('dot', !numbers[i] && shown[i] === DOT);
             node.classList.toggle('done', done.has(i));
             node.classList.toggle('error', errors.has(i));
             node.classList.toggle('preview', preview.has(i));
+            node.classList.toggle('erase', preview.has(i) && stroke.value === EMPTY);
             node.classList.toggle('recommended', highlight.has(i) || why.has(i));
             node.classList.toggle('why', why.has(i));
         });
@@ -149,7 +148,8 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         if (cell < 0) return;
         event.preventDefault();
         cellsEl.setPointerCapture?.(event.pointerId);
-        stroke = { pointer: event.pointerId, start: numbers[cell] ? -1 : cell, cells: numbers[cell] ? [] : [cell], value: !numbers[cell] && state.cells[cell] === mode ? EMPTY : mode, at: positionOf(event) };
+        stroke = { pointer: event.pointerId, start: numbers[cell] ? -1 : cell, cells: numbers[cell] ? [] : [cell], value: !numbers[cell] && state.cells[cell] === mode ? EMPTY : mode, path: [cell], at: positionOf(event) };
+        probe = cell;
         paint();
     };
     const onMove = (event) => {
@@ -161,8 +161,16 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
             const at = positionOf(point);
             for (const [x, y] of cellsBetween(...stroke.at, ...at)) {
                 const cell = y * w + x;
-                if (numbers[cell] || stroke.cells.includes(cell)) continue;
-                stroke.cells.push(cell);
+                if (cell === stroke.path.at(-1)) continue;
+                // 直前のマスに戻ったら、最後のマスを外す
+                if (cell === stroke.path.at(-2)) {
+                    const gone = stroke.path.pop();
+                    if (!stroke.path.includes(gone)) stroke.cells = stroke.cells.filter(c => c !== gone);
+                } else {
+                    stroke.path.push(cell);
+                    if (!numbers[cell] && !stroke.cells.includes(cell)) stroke.cells.push(cell);
+                }
+                probe = cell;
                 changed = true;
             }
             stroke.at = at;
