@@ -5,7 +5,7 @@
  * ヒントは答えから、まちがった線を直すか、まだの数字の線を1本ずつ示す
  */
 
-import { generate, countSolutions, endGrid, isAdjacent, SIZES } from './logic.js';
+import { generate, countSolutions, endGrid, isAdjacent, layPath, SIZES } from './logic.js';
 import { render } from './render.js';
 import examples from './examples.js';
 import { randomInt } from '../../random.js';
@@ -84,15 +84,7 @@ const numberlink = {
         else if (input.type !== 'clear') return state;
         const before = state.paths[input.pair];
         if (before.length === path.length && before.every((cell, i) => cell === path[i])) return state;
-        // ほかの線が新しい線と重なったら、重なる手前で切る（数字1つだけになったら消す）
-        const taken = new Set(path);
-        const paths = state.paths.map((other, p) => {
-            if (p === input.pair) return path;
-            const cut = other.findIndex(cell => taken.has(cell));
-            if (cut < 0) return other;
-            return cut >= 2 ? other.slice(0, cut) : [];
-        });
-        return { paths };
+        return { paths: layPath(state.paths, input.pair, path) };
     },
 
     // 解けたか（すべての数字がつながり、すべてのマスを通っている）と、ルールに合わない線の番号

@@ -1,0 +1,86 @@
+// 画面のなぞり方（DOM は最低限の代わりを置く）。1回のなぞりは、指を離したときの1回の入力になる（元に戻すも1回）
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import numberlink from '../public/js/puzzles/numberlink/index.js';
+
+const node = () => {
+    const listeners = {};
+    return {
+        listeners,
+        children: [],
+        style: {},
+        classList: { toggle() {} },
+        setAttribute() {},
+        getAttribute: () => null,
+        append(...items) { this.children.push(...items); },
+        replaceChildren(...items) { this.children = items; },
+        remove() {},
+        addEventListener(type, handler) { listeners[type] = handler; },
+        getContext: () => null,
+        // 盤面は1マス10px の 3×3
+        getBoundingClientRect: () => ({ left: 0, top: 0, width: 30, height: 30 })
+    };
+};
+
+beforeEach(() => {
+    vi.stubGlobal('document', { getElementById: () => null, createElement: node, createElementNS: node, head: node(), body: node() });
+    vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
+});
+afterEach(() => vi.unstubAllGlobals());
+
+const puzzle = { width: 3, height: 3, ends: [[0, 2], [3, 8]] };
+
+function mount(paths = [[], []]) {
+    const inputs = [];
+    let state = { paths };
+    let view = null;
+    const container = node();
+    view = numberlink.render(container, puzzle, state, {
+        onInput(input) {
+            inputs.push(input);
+            state = numberlink.applyInput(puzzle, state, input);
+            view.update(state);
+        }
+    });
+    const board = container.children[0].children[0];
+    const fire = (type, cell) => board.listeners[type]({ type, button: 0, pointerId: 1, clientX: (cell % 3) * 10 + 5, clientY: Math.floor(cell / 3) * 10 + 5, preventDefault() {} });
+    return { inputs, fire, state: () => state };
+}
+
+describe('ナンバーリンクのなぞり', () => {
+    it('数字から数マスなぞって離すと、入力は1回だけ', () => {
+        const { inputs, fire, state } = mount();
+        fire('pointerdown', 3);
+        fire('pointermove', 4);
+        fire('pointermove', 5);
+        fire('pointermove', 8);
+        expect(inputs).toEqual([]);
+        fire('pointerup', 8);
+        expect(inputs).toEqual([{ type: 'path', pair: 1, cells: [3, 4, 5, 8] }]);
+        expect(state().paths[1]).toEqual([3, 4, 5, 8]);
+    });
+
+    it('数字を押して離すと、その線を消す', () => {
+        const { inputs, fire } = mount([[0, 1, 2], []]);
+        fire('pointerdown', 0);
+        fire('pointerup', 0);
+        expect(inputs).toEqual([{ type: 'clear', pair: 0 }]);
+    });
+
+    it('線の途中を押して離すと、そこまでに切る（1回）', () => {
+        const { inputs, fire, state } = mount([[0, 1, 2], []]);
+        fire('pointerdown', 1);
+        expect(inputs).toEqual([]);
+        fire('pointerup', 1);
+        expect(inputs).toEqual([{ type: 'path', pair: 0, cells: [0, 1] }]);
+        expect(state().paths[0]).toEqual([0, 1]);
+    });
+
+    it('なぞりが打ち切られたら（pointercancel）、何も入力しない', () => {
+        const { inputs, fire, state } = mount();
+        fire('pointerdown', 3);
+        fire('pointermove', 4);
+        fire('pointercancel', 4);
+        expect(inputs).toEqual([]);
+        expect(state().paths).toEqual([[], []]);
+    });
+});
