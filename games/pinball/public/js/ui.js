@@ -20,6 +20,7 @@ import { music } from './music.js';
 import { recordResult } from './netplay/user-stats.js';
 
 const GAME = 'pinball';
+const RESUME_SECONDS = 2;      // 一時停止から戻るとき、動き出すまでの数え
 const IDLE_PAUSE_MS = 20000;   // 打ち出したあと、何も操作しないでこれだけ経つと、一時停止にする
 const MAX_STEPS_PER_FRAME = 10;
 const MAX_LOG = 60;
@@ -31,6 +32,7 @@ export default class UI {
         this.stats = normalizeStats(load('stats'));
         this.game = null;
         this.paused = false;
+        this.resumeLeft = 0;            // 再開の数えの残り（秒）。この間はゲームを進めない
         this.resultShown = false;
         this.started = 0;
         this.inRace = false;            // オンラインの対戦中（beginOnline〜endOnline）
@@ -131,6 +133,7 @@ export default class UI {
         this.raceNoted = false;
         this.started = Date.now();
         this.paused = false;
+        this.resumeLeft = 0;            // 再開の数えの残り（秒）。この間はゲームを進めない
         this.resultShown = false;
         this.logLines = [];
         this.flash = { bumpers: [], slings: [], targets: [], lanes: [] };
@@ -193,7 +196,9 @@ export default class UI {
         if (!game) return;
         const dt = Math.min(0.1, Math.max(0, (now - this.last) / 1000));
         this.last = now;
-        if (!this.paused && game.phase !== 'over') {
+        if (!this.paused && this.resumeLeft > 0) {
+            this.countResume(dt);
+        } else if (!this.paused && game.phase !== 'over') {
             this.acc += dt;
             let steps = 0;
             while (this.acc >= DT && steps < MAX_STEPS_PER_FRAME && game.phase !== 'over') {
@@ -250,6 +255,18 @@ export default class UI {
             ctx.translate((Math.random() - 0.5) * this.shake * 0.6, (Math.random() - 0.5) * this.shake * 0.6);
         }
         drawTable(ctx, sceneOf(game, this.flash, this.reduceMotion.matches));
+        if (this.resumeLeft > 0) {
+            // 再開の前の数え
+            ctx.save();
+            ctx.fillStyle = 'rgba(6, 10, 24, .55)';
+            ctx.fillRect(0, H * 0.42, W, H * 0.18);
+            ctx.fillStyle = '#ffd24d';
+            ctx.font = `800 ${W * 0.16}px Georgia, serif`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(String(Math.ceil(this.resumeLeft)), W / 2, H * 0.51);
+            ctx.restore();
+        }
     }
 
     setText(id, text) {
@@ -414,6 +431,18 @@ export default class UI {
         this.last = performance.now();
         this.lastInput = this.last;
         this.acc = 0;
+        // 球が動いているときは、台に目と指を戻す間を作る（フリッパーは数えの間も上げ下げできる）
+        if (this.game.phase === 'play') {
+            this.resumeLeft = RESUME_SECONDS;
+            music.play('select');
+        }
+    }
+
+    countResume(dt) {
+        const before = Math.ceil(this.resumeLeft);
+        this.resumeLeft = Math.max(0, this.resumeLeft - dt);
+        const after = Math.ceil(this.resumeLeft);
+        if (after > 0 && after !== before) music.play('select');
     }
 
     openMenu(note = '') {
