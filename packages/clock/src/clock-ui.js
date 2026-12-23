@@ -79,7 +79,7 @@ export const clockHelp = (presets = FISCHER_PRESETS) => {
     const byoyomi = Object.values(presets).some(p => p.clock?.byoyomi);
     const added = byoyomi
         ? '<strong>3分+10秒</strong>・<strong>10分+30秒</strong>は、持ち時間を使い切ったあと、1手10秒・30秒の<strong>秒読み</strong>になります。'
-        : '<strong>3分+2秒</strong>・<strong>5分+5秒</strong>は、1手指すたびに2秒・5秒が足されます（フィッシャー方式）。';
+        : '<strong>3分+2秒</strong>・<strong>5分+5秒</strong>は、1手指すたびに2秒・5秒が足されます（フィッシャー方式）。相手がパスになる手のように、指したあとも自分の番が続くときは足されません。';
     return `<h3 data-tab="持ち時間">持ち時間</h3>
 <p>タイトル画面（オンラインはロビー）で選べます（はじめは、なし）。<strong>切れ負け</strong>（3分・5分・10分）は、持ち時間を使い切ると負けです。${added}</p>
 <p>時計は手番の側の分が減ります。残り10秒で赤くなり、音で知らせます。CPU 戦では、アプリを閉じている間は時計が止まります（オンラインでは止まりません）。「続きから」と待ったでは、その手番の分は数え直します。</p>`;
