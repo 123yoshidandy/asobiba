@@ -41,6 +41,7 @@ export function initRenderer({ onRematch, onBackToRoom, onHome, onSound, onHelp 
     incomingElement.classList.add('incoming');
     versusResultElement = document.createElement('div');
     versusResultElement.classList.add('message');
+    versusResultElement.dataset.resultGuard = ''; // 開いた直後の押しは捨てる（packages/pwa）
     versusResultElement.innerHTML = `
         <div class="message-card">
             <div class="versus-result-title"></div>
