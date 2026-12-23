@@ -1,7 +1,7 @@
 {
-  "version": "1.0.0",
+  "version": "1.1.0",
   "dir": "public/js",
   "files": {
-    "public/js/cpu-levels.js": "c1e2e8848332e29ea483103335e7d8d4224bcfe222897ec8bae4ee40aaea47b6"
+    "public/js/cpu-levels.js": "3760941e6f6d5b12a19554f30ed8ff55bf05e512d7109bd8481bebcbeb7dec34"
   }
 }
