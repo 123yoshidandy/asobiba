@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import Game, {
     FACTORY_COUNTS, FIRST, wallColor, wallColumn, placementScore, canPlaceInLine, floorPenaltyFor,
-    countRows, countColumns, countColors
+    countRows, countColumns, countColors, previewTake
 } from '../public/js/game.js';
 import { createGameView } from '../public/js/game-view.js';
 import { newGame, PLAYERS, wallFrom, countTiles, playRandom, snapshot } from './helpers.js';
@@ -445,5 +445,20 @@ describe('ビュー', () => {
         view.factories[0].push(1);
         expect(game.players[0].lines[0].count).toBe(0);
         expect(game.factories[0]).toHaveLength(4);
+    });
+});
+
+describe('決める前の見込み', () => {
+    it('置ける枚数・床へ落ちる枚数・減る点が、実際に打った結果と合う', () => {
+        const game = newGame(2, 3);
+        const seat = game.current;
+        game.center = [1, 1, 1, 1];
+        game.firstInCenter = true;
+        const view = createGameView(game, seat);
+        const plan = previewTake(view, seat, { source: 'center', color: 1 }, 1);
+        expect(plan).toEqual({ count: 4, placed: 2, overflow: 2, tookFirst: true, added: 3, floorItems: [FIRST, 1, 1], penalty: -4 });
+        expect(game.applyCommand(seat, take('center', 1, 1))).toBe(true);
+        expect(game.players[seat].floor).toEqual(plan.floorItems);
+        expect(game.lastMove.placed).toBe(plan.placed);
     });
 });

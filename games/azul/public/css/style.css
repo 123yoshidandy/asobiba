@@ -514,10 +514,15 @@ button {
     0%, 100% { box-shadow: 0 0 0 2px var(--gold); }
     50% { box-shadow: 0 0 0 3px #ffde7a, 0 0 8px rgba(242, 193, 78, 0.8); }
 }
+.floor-row {
+    display: flex;
+    gap: 4px;
+    margin-top: 6px;
+}
 .floor {
     display: flex;
+    flex: none;
     gap: var(--gap);
-    margin-top: 6px;
     padding: 3px;
     border-radius: 8px;
     width: max-content;
@@ -540,6 +545,50 @@ button {
     line-height: 1;
     color: var(--slot-ink);
 }
+/* 決める前に、置いた形を薄く見せる */
+.slot.planned, .line.droppable .slot.planned:not(.void):not(.filled) {
+    background: transparent;
+    box-shadow: 0 0 0 2px var(--board-edge);
+    animation: none;
+    opacity: 0.55;
+}
+.line.previewing { outline: 3px solid #7a4f05; outline-offset: 1px; }
+.floor.previewing { outline: 3px solid #7a4f05; }
+/* 床の右の空き。幅は盤面に合わせ、中身で盤面を広げない */
+.decide {
+    flex: 1 1 0;
+    width: 0;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 5px;
+}
+.decide-note {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-align: right;
+    font-size: 11px;
+    font-weight: 800;
+    line-height: 1.25;
+    color: #5a4719;
+}
+.decide-note b { color: #b23a26; font-size: 14px; }
+.place-btn {
+    flex: none;
+    align-self: stretch;
+    min-width: 46px;
+    padding: 0 6px;
+    border: none;
+    border-radius: 9px;
+    background: #2b62b5;
+    color: #fff;
+    font-weight: 800;
+    font-size: 15px;
+    cursor: pointer;
+}
+.place-btn:disabled { opacity: 0.35; cursor: default; }
 .cell.fresh .tile, .m.fresh {
     animation: fresh calc(0.9s * var(--motion-scale, 1)) ease-out 2;
 }
