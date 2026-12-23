@@ -407,7 +407,13 @@ button {
 .tr.robbed::after { content: '盗'; background: #8a5a32; }
 .tr.killed.robbed::after { content: '殺'; }
 .st-note { display: flex; align-items: center; gap: 6px; min-height: 22px; color: var(--gold); font-size: 15px; font-weight: 800; }
-.st-log { max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--muted); font-size: 13px; }
+/* 直近の3行。場が低いときは古い行から隠れる */
+.st-log { display: flex; flex-direction: column; justify-content: flex-end; flex: 0 1 auto; min-height: 0; width: 100%; overflow: hidden; color: var(--muted); font-size: 13px; line-height: 1.35; }
+.st-log div { flex: none; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.st-log div:not(:last-child) { opacity: .7; }
+.actions .why { flex: none; color: var(--gold); font-size: 12px; font-weight: 800; white-space: nowrap; }
+.pick-cell.picked, .btn.swap.picked { outline: 3px solid var(--gold); outline-offset: 2px; border-radius: 10px; }
+.result-list li.tie-note { display: block; padding: 0; background: none; box-shadow: none; color: var(--muted); font-size: 12px; text-align: center; }
 .st-title { display: flex; align-items: center; gap: 10px; color: var(--gold); font-size: 14px; font-weight: 800; }
 .st-title .faceup { color: var(--muted); font-size: 12px; }
 .pick-row { display: flex; justify-content: center; gap: 5px; width: 100%; }
