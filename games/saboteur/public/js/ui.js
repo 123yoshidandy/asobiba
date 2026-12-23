@@ -11,7 +11,7 @@
 
 import { CARDS, TOOLS, TOOL_NAMES, ROLE_NAMES, MIN_PLAYERS, MAX_PLAYERS } from './game.js';
 import { GOAL_POSITIONS } from './cards.js';
-import { key, placements } from './board.js';
+import { key, placements, placementError } from './board.js';
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
 import { symbolsSvg, icon, toolIcon, pathSvg, startSvg, goalSvg, handCardHtml, CARD_W, CARD_H } from './art.js';
 import { captureAnchors, playEvents } from './animator.js';
@@ -61,6 +61,7 @@ export default class UI {
         this.hintCommand = null;  // ヒントのおすすめの手（画面だけ）
         this.rotated = false;     // 道を回して置くか
         this.repairTarget = null; // 2種類を直せるカードで、直す道具を選んでいる相手
+        this.frozen = null;       // ラウンドの結果を閉じるまで描く、終わったときの盤（roundEnd の記録）
         this.lastSeq = 0;
         this.camera = { scale: 1, tx: 0, ty: 0 };
         this.roundShown = 0;
@@ -144,6 +145,7 @@ export default class UI {
         this.lastSeq = view.events.at(-1)?.seq ?? 0; // 始めた時点までの出来事は動かさない
         this.roundShown = view.round;
         this.roundPending = false;
+        this.frozen = null;
         $('#screen-title').hidden = true;
         $('#screen-game').hidden = false;
         this.render();
@@ -161,6 +163,7 @@ export default class UI {
         this.controller?.stop();
         this.controller = null;
         this.roundPending = false;
+        this.frozen = null;
         ['#round-result', '#result', '#log-dialog'].forEach(id => { if ($(id).open) $(id).close(); });
     }
 
@@ -217,8 +220,11 @@ export default class UI {
         });
         $('#next-round').addEventListener('click', () => $('#round-result').close());
         ['#help', '#log-dialog', '#round-result'].forEach(id => $(id).addEventListener('close', () => {
+            const thawed = id === '#round-result' && this.frozen && !$(id).open;
+            if (thawed) this.frozen = null;
             this.render();
-            this.controller?.resume();
+            if (thawed) this.fitBoard();
+            if (!this.roundPending && !$('#round-result').open) this.controller?.resume();
         }));
 
         document.querySelectorAll('dialog').forEach(dialog => {
@@ -411,7 +417,7 @@ export default class UI {
     // 右の拡大・縮小のボタンの幅は空ける
     fitBoard() {
         if (!this.view) return;
-        const cells = [...Object.keys(this.view.board).map(k => k.split(',').map(Number)), ...GOAL_POSITIONS];
+        const cells = [...Object.keys((this.frozen ?? this.view).board).map(k => k.split(',').map(Number)), ...GOAL_POSITIONS];
         const xs = cells.map(c => c[0]);
         const ys = cells.map(c => c[1]);
         const minX = Math.min(...xs) - 1;
@@ -431,7 +437,7 @@ export default class UI {
     // 盤面を押した：候補に置く・地図でゴールを見る・落盤で取り除く
     tapBoard(clientX, clientY) {
         const el = document.elementFromPoint(clientX, clientY);
-        if (!el || !this.myTurn() || this.picked === null) return;
+        if (!el || !this.myTurn() || this.picked === null || this.frozen || el.closest('.zoom')) return;
         const target = el.closest('[data-target]');
         const card = CARDS[this.picked];
         if (target && card.kind === 'path') {
@@ -441,11 +447,25 @@ export default class UI {
             return;
         }
         const cell = el.closest('.cell.selectable');
-        if (!cell) return;
+        if (!cell) {
+            if (card.kind === 'path') this.explainPlacement(clientX, clientY);
+            return;
+        }
         const x = Number(cell.dataset.x);
         const y = Number(cell.dataset.y);
         if (card.kind === 'map') this.send({ type: 'map', card: this.picked, goal: Number(cell.dataset.goal) });
         if (card.kind === 'rockfall') this.send({ type: 'rockfall', card: this.picked, x, y });
+    }
+
+    // 光っていない場所を押したときに、置けない理由を出す
+    explainPlacement(clientX, clientY) {
+        if (this.me().broken.length > 0) return this.toast('道具が壊れているあいだは、道を置けません');
+        const rect = $('#board').getBoundingClientRect();
+        const { scale, tx, ty } = this.camera;
+        const x = Math.floor((clientX - rect.left - tx) / scale / STEP_X);
+        const y = Math.floor((clientY - rect.top - ty) / scale / STEP_Y);
+        const reason = placementError(this.view.board, this.view.goals, this.picked, x, y, this.rotated);
+        if (reason) this.toast(reason);
     }
 
     // ---- 状態 ----
@@ -461,7 +481,7 @@ export default class UI {
 
     // 選んだ道のカードを置ける場所。その場所に今の向きで置ければ今の向き、そうでなければ回した向き
     targets() {
-        if (this.picked === null || !this.myTurn() || CARDS[this.picked].kind !== 'path' || this.me().broken.length > 0) return [];
+        if (this.frozen || this.picked === null || !this.myTurn() || CARDS[this.picked].kind !== 'path' || this.me().broken.length > 0) return [];
         const list = placements(this.view.board, this.view.goals, this.picked);
         const byCell = new Map();
         list.forEach(p => {
@@ -512,6 +532,12 @@ export default class UI {
         const fresh = view.events.filter(e => e.seq > this.lastSeq);
         this.lastSeq = view.events.at(-1)?.seq ?? this.lastSeq;
         const roundEnd = fresh.find(e => e.type === 'roundEnd');
+        // 次のラウンドが配られていても、結果の窓を閉じるまでは終わった盤を描く
+        if (roundEnd?.board && view.phase !== 'end') {
+            this.frozen = roundEnd;
+            this.renderBoard();
+            this.fitBoard();
+        }
         if (roundEnd) {
             this.roundPending = true; // ラウンドが終わって、結果の窓が出るまで（次の回の操作を受け付けない）
             this.controller.pause();
@@ -519,13 +545,14 @@ export default class UI {
             this.resultTimer = Motion.afterIdle(() => {
                 this.resultTimer = null;
                 this.showRoundResult(roundEnd, view.phase === 'end');
-            }, 900);
+            }, 1800); // 決めた一手を見せてから
+            playEvents(fresh.slice(0, fresh.indexOf(roundEnd)), before, { you: view.you });
         } else {
             playEvents(fresh, before, { you: view.you });
         }
         fresh.forEach(e => {
             if (e.type === 'map' && e.seat === view.you) this.toast(`地図：${e.goal + 1}番目のゴールは${e.gold ? '金' : '石'}でした`);
-            if (e.type === 'reveal' && !roundEnd) this.toast(`${e.goal + 1}番目のゴールは${e.gold ? '金' : '石'}でした`);
+            if (e.type === 'reveal' && (!roundEnd || e.gold)) this.toast(`${e.goal + 1}番目のゴールは${e.gold ? '金' : '石'}でした`);
         });
         if (view.round !== this.roundShown && !roundEnd) {
             this.roundShown = view.round;
@@ -559,34 +586,52 @@ export default class UI {
         }).join('');
     }
 
+    // このラウンドで、自分が最後に動いたあとの出来事
+    sinceMyTurn() {
+        const view = this.view;
+        const events = view.events ?? [];
+        let from = 0;
+        events.forEach((e, i) => {
+            if (e.type === 'deal' || (e.seat === view.you && ['path', 'break', 'repair', 'map', 'rockfall', 'discard'].includes(e.type))) from = i + 1;
+        });
+        return events.slice(from);
+    }
+
     renderBoard() {
         const view = this.view;
         const picked = this.picked !== null ? CARDS[this.picked] : null;
         const mapping = this.myTurn() && picked?.kind === 'map';
         const rocking = this.myTurn() && picked?.kind === 'rockfall';
-        const cells = Object.entries(view.board).map(([k, cell]) => {
+        const shown = this.frozen ?? view;
+        const recent = this.sinceMyTurn();
+        const lit = new Set((this.frozen ? (this.frozen.last ? [this.frozen.last] : []) : recent.filter(e => e.type === 'path').map(e => [e.x, e.y])).map(([x, y]) => key(x, y)));
+        const cells = Object.entries(shown.board).map(([k, cell]) => {
             const [x, y] = k.split(',').map(Number);
             let svg;
             let cls = '';
             let attrs = '';
             if (cell.type === 'start') svg = startSvg();
             else if (cell.type === 'goal') {
-                const goal = view.goals[cell.goal];
+                const goal = shown.goals[cell.goal];
                 svg = goalSvg(goal);
                 cls = 'goal';
                 attrs = `data-goal="${cell.goal}"`;
                 if (mapping && !goal.revealed) cls += ' selectable';
-                const known = view.knownGoals[cell.goal];
+                const known = this.frozen ? null : view.knownGoals[cell.goal];
                 if (known && !goal.revealed) svg += `<span class="known ${known}">${icon('eye')}${known === 'gold' ? '金' : '石'}</span>`;
             } else {
                 svg = pathSvg(cell.id, cell.rotated);
                 if (rocking) cls = 'selectable';
             }
+            if (lit.has(k)) cls += ' latest';
             return `<div class="cell ${cls}" data-x="${x}" data-y="${y}" ${attrs} style="left:${x * STEP_X}px;top:${y * STEP_Y}px">${svg}</div>`;
         });
         const targets = this.targets().map(t => `<div class="cell target" data-target="1" data-x="${t.x}" data-y="${t.y}" data-rot="${t.rotated ? 1 : 0}"
             style="left:${t.x * STEP_X}px;top:${t.y * STEP_Y}px">${pathSvg(this.picked, t.rotated)}</div>`);
-        $('#world').innerHTML = cells.join('') + targets.join('');
+        // 落盤の跡（そのあとに何か置かれていたら出さない）
+        const holes = this.frozen ? [] : recent.filter(e => e.type === 'rockfall' && !shown.board[key(e.x, e.y)])
+            .map(e => `<div class="cell fallen" style="left:${e.x * STEP_X}px;top:${e.y * STEP_Y}px">落盤</div>`);
+        $('#world').innerHTML = holes.join('') + cells.join('') + targets.join('');
         $('#world').style.transform = `translate(${this.camera.tx}px, ${this.camera.ty}px) scale(${this.camera.scale})`;
     }
 
@@ -597,7 +642,11 @@ export default class UI {
         const active = view.current === me.id && view.phase === 'play';
         $('#me').className = `me ${active ? 'active' : ''} ${selectable ? 'selectable' : ''}`;
         $('#me').dataset.player = me.id;
+        // 壊れている道具は、だれに壊されたかを出し続ける
+        const broke = me.broken.map(tool => (view.events ?? []).filter(e => e.type === 'break' && e.target === me.id && e.tool === tool).at(-1)).filter(Boolean);
+        const blame = broke.map(e => `${view.players[e.seat].name}に${TOOL_NAMES[e.tool]}を壊された`).join('・');
         $('#me').innerHTML = `<span class="p-name">${escapeHtml(me.name)}</span>
+            ${blame ? `<span class="p-blame">${escapeHtml(blame)}</span>` : ''}
             <span class="p-tools">${TOOLS.map(t => toolIcon(t, me.broken.includes(t))).join('')}</span>
             <span class="p-gold big">${icon('gold')}${me.gold}</span>`;
     }
@@ -630,7 +679,7 @@ export default class UI {
                 if (this.me().broken.length > 0) label = '道具が壊れていて置けない';
                 else {
                     const n = this.targets().length;
-                    label = n ? `置ける場所 ${n}` : '置ける場所がない';
+                    label = n ? `置ける場所 ${n}` : 'どこにもつながらないので、捨ててください';
                     extra = `<button class="btn small ghost icon-only" data-act="rotate" aria-label="回す" title="180度回す"><svg class="line-icon" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/></svg></button>`;
                 }
             } else if (card.kind === 'break') label = this.selectablePlayers().length ? '壊す相手を選ぶ' : '壊せる相手がいない';
@@ -672,7 +721,9 @@ export default class UI {
         this.roundPending = false;
         const view = this.view;
         const title = event.winner === 'diggers' ? '金鉱掘りの勝ち' : 'お邪魔者の勝ち';
-        const where = `金は${event.goldGoal + 1}番目のゴールでした`;
+        const where = event.winner === 'diggers' && event.finder !== null && event.finder !== undefined
+            ? `${view.players[event.finder].name}が金にたどり着きました（${event.goldGoal + 1}番目のゴール）`
+            : `金は${event.goldGoal + 1}番目のゴールでした`;
         if (gameOver) {
             const youWon = view.winners.includes(view.you);
             $('#result-title').textContent = youWon ? (view.winners.length > 1 ? '引き分け' : 'あなたの勝ち') : `${view.winners.map(id => view.players[id].name).join('と')}の勝ち`;
@@ -682,7 +733,7 @@ export default class UI {
             return;
         }
         $('#round-title').textContent = `第${event.round}ラウンドは${title}`;
-        $('#round-sub').textContent = where;
+        $('#round-sub').textContent = this.controller?.isOnline ? `${where}。ほかの人は次のラウンドを進めています` : where;
         $('#round-table').innerHTML = `<thead><tr><th></th><th>役割</th><th>金塊</th><th>合計</th></tr></thead><tbody>${this.resultTable(event)}</tbody>`;
         if (!$('#round-result').open) $('#round-result').showModal();
         this.roundShown = this.view.round;
