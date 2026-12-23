@@ -524,6 +524,10 @@ input {
     fill: var(--ink);
 }
 
+.token.hot text {
+    fill: #b3261e;
+}
+
 .harbor .pier {
     stroke: #8a6a3f;
     stroke-width: 4;
