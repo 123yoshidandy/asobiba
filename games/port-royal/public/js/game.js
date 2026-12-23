@@ -72,6 +72,11 @@ export function expeditionPayment(player, id) {
     return [...used];
 }
 
+// そのカードを取るのに足りないコインの数（0 なら取れる）。船は、受け取るコインから手番の人への支払いができる
+export function takeShortage({ kind, coins, fee, cost = 0, income = 0 }) {
+    return Math.max(0, kind === 'ship' ? fee - coins - income : cost + fee - coins);
+}
+
 export default class Game {
     static isPerson(id) {
         return CARDS[id].kind === 'person';
@@ -306,8 +311,8 @@ export default class Game {
         if (!this.harbor.includes(id)) return false;
         const p = this.players[seat];
         const fee = seat === this.current ? 0 : 1;
-        if (card.kind === 'ship') return p.coins.length + this.shipIncome(p, id) >= fee;
-        return p.coins.length >= hireCost(p, id) + fee;
+        const have = card.kind === 'ship' ? { income: this.shipIncome(p, id) } : { cost: hireCost(p, id) };
+        return takeShortage({ kind: card.kind, coins: p.coins.length, fee, ...have }) === 0;
     }
 
     canTakeAny(seat) {
