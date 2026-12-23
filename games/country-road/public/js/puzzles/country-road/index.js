@@ -2,16 +2,34 @@
  * カントリーロード
  * 問題・状態・入力の形は logic.js の先頭。細い輪を作り、輪の通らないマスのかたまりを1つずつ国に入れ、輪のマスを国へ振り分けて、
  * 国ごとの「通るマスの数」で解が1つになる問題にする
- * ヒントは、まちがった印を消す → 1つの決まりで決まる印 → 1つためすと行き詰まる印 → 答えの印、の順に出す
+ * ヒントは、まちがった印を消す → 1つの決まりで決まる線 → 1つためすと決まる線 → 答えの線、の順に出す（× は示さず、頭の中で付けて先へ進める）
  * ヒントの cells（光らせるもの）は { k: 'c', i: マス }・{ k: 'e', i: 辺 }・{ k: 'r', i: 国 } の配列
  */
 
 import {
-    generate, countSolutions, evaluate, diagnose, findDeduction, propagate, startState, geometryOf, modelOf, validPuzzle,
-    LINE, CROSS, EMPTY, SIZES
+    generate, generateFirst, countSolutions, evaluate, diagnose, findDeduction, applyFound, tryEdges, startState, geometryOf, modelOf, forgetModel,
+    validPuzzle, LINE, CROSS, EMPTY, SIZES, GENERATOR_VERSION, REASON_NAMES
 } from './logic.js';
 import { render } from './render.js';
 import examples from './examples.js';
+
+// ふつうの問題は、作り方の版で変わる。保存の続きは、記録した入力を、シードから作り直した問題に当てて再生するので、
+// 版のない入力（版 1 で遊んでいた保存）が来たら、問題を版 1 のものに入れ替える（大きさは同じ）。
+// 画面とヒントの入力には版が付くので、入れ替わらない。オンラインの部屋は、作った問題そのものを持つので関わらない
+const origins = new WeakMap(); // 問題 → 作ったときの { seed, difficulty }
+function generateTracked(seed, difficulty = 'normal') {
+    const puzzle = generate(seed, difficulty);
+    if (difficulty === 'normal') origins.set(puzzle, { seed, difficulty });
+    return puzzle;
+}
+function adoptVersion(puzzle, input) {
+    const origin = origins.get(puzzle);
+    if (!origin) return;
+    origins.delete(puzzle);
+    if (input.v === GENERATOR_VERSION) return;
+    Object.assign(puzzle, generateFirst(origin.seed, origin.difficulty));
+    forgetModel(puzzle);
+}
 
 // 答え（辺ごとに 1 線・0 ×）。ヒントで何度も使うので、問題ごとに覚えておく
 const solutionCache = new Map();
@@ -44,27 +62,27 @@ const FORCED_REASONS = {
     line: 'このマスは線が通っています'
 };
 
+// 線が決まる決まりの説明（× だけが決まる決まりは、示さない）
 const MESSAGES = {
-    'cell-empty': () => 'このマスは通らないと決まっています。つながる辺は × です',
-    'cell-full': () => 'このマスからは、もう線が2本出ています。ほかの辺は × です',
     'cell-continue': () => '線の先は、ここへしか進めません',
-    'cell-forced': (found) => `${FORCED_REASONS[found.reasonName] ?? 'このマスは通ります'}。通せる辺が2本しかないので、2本とも線です`,
-    'cell-isolated': () => 'このマスは、線が1本しか通せません。輪は2本ずつ通るので、このマスは通りません。× です',
-    'room-full': () => 'この国は、数字の数だけ通りました。ほかのマスは通りません。辺は × です',
-    link: () => 'このマスを通ると、この国の通らないマスが2つに分かれてしまいます。このマスは通りません。辺は × です',
-    loop: () => 'ここをつなぐと、ほかのマスを通る前に、輪が閉じてしまいます。× です',
-    'loop-done': () => '輪ができました。残りの辺は × です'
+    'cell-forced': (found) => `${FORCED_REASONS[found.reasonName] ?? 'このマスは通ります'}。通せる辺が2本しかないので、2本とも線です`
 };
 
-// 決まったもの（found）を、入力とヒントの光らせるものにする
-function hintOf(found, solver) {
+// 入力の形（版を付ける）
+const inputOf = (edges, value) => ({ edges, value, v: GENERATOR_VERSION });
+
+// 決まったもの（found。線が決まるもの）を、入力とヒントの光らせるものにする
+function hintOf(found, viaCross) {
     const highlight = [];
     if (found.room !== undefined) highlight.push({ k: 'r', i: found.room });
     if (found.focus !== undefined) highlight.push({ k: 'c', i: found.focus });
     found.edges.forEach(i => highlight.push({ k: 'e', i }));
-    const reasonName = found.reason !== undefined ? ['', 'room-full', 'room-need', 'room-any', 'adjacent', 'link', 'line'][found.reason] : undefined;
-    return { input: { edges: found.edges, value: found.value === 1 ? LINE : CROSS }, cells: highlight, message: MESSAGES[found.rule]({ ...found, reasonName, solver }) };
+    const reasonName = found.reason !== undefined ? REASON_NAMES[found.reason] : undefined;
+    const message = MESSAGES[found.rule]({ ...found, reasonName });
+    return { input: inputOf(found.edges, LINE), cells: highlight, message: viaCross ? `まわりの辺が × になるので、${message}` : message };
 }
+
+const lineHint = (edge, message) => ({ input: inputOf([edge], LINE), cells: [{ k: 'e', i: edge }], message });
 
 // 線がたどる輪（閉じたもの）を、マスの並びの配列で返す
 function closedLoops(geo, lines) {
@@ -101,12 +119,12 @@ const countryRoad = {
     controls: '下の「線」「×」で付けるものを選びます。マスからマスへなぞると、通った辺に印が付きます（となり合うマスの間を押してもかまいません。同じ印を押すと消えます）。「×」は、線を引かないとわかった辺のメモです。',
     controlsShort: '下で「線」「×」を選び、なぞる',
     difficulties: { easy: `${SIZES.easy}×${SIZES.easy}`, normal: `${SIZES.normal}×${SIZES.normal}`, hard: `${SIZES.hard}×${SIZES.hard}` },
-    // CPU が1手（ヒント1つ分：1つの決まりで決まる印）にかける秒数の目安（ふつうの強さ）
-    cpuSecondsPerStep: 1.8,
+    // CPU が1手（ヒント1つ分：線が決まる1回）にかける秒数の目安（ふつうの強さ）
+    cpuSecondsPerStep: 5,
     // 遊び方の図（examples.js）
     examples,
 
-    generate,
+    generate: generateTracked,
 
     solve(puzzle, limit = 2) {
         const { count, edges } = countSolutions(puzzle, limit);
@@ -118,12 +136,13 @@ const countryRoad = {
         return { edges: new Array(geometryOf(puzzle).edgeCount).fill(EMPTY) };
     },
 
-    // input：{ edges, value }
+    // input：{ edges, value, v（問題の作り方の版） }
     applyInput(puzzle, state, input) {
         if (!input || typeof input !== 'object' || !validPuzzle(puzzle) || !validState(puzzle, state)) return state;
         const geo = geometryOf(puzzle);
         if (!Array.isArray(input.edges) || !input.edges.length) return state;
         if (![EMPTY, LINE, CROSS].includes(input.value) || !input.edges.every(x => Number.isInteger(x) && x >= 0 && x < geo.edgeCount)) return state;
+        adoptVersion(puzzle, input);
         const targets = input.edges.filter(edge => state.edges[edge] !== input.value);
         if (!targets.length) return state;
         const edges = state.edges.slice();
@@ -186,41 +205,39 @@ const countryRoad = {
             if ((v === LINE && answer.edges[edge] !== 1) || (v === CROSS && answer.edges[edge] === 1)) wrongEdges.push(edge);
         });
         if (wrongEdges.length) {
-            return { input: { edges: wrongEdges, value: EMPTY }, cells: wrongEdges.map(i => ({ k: 'e', i })), message: 'まちがった印があります。消しましょう' };
+            return { input: inputOf(wrongEdges, EMPTY), cells: wrongEdges.map(i => ({ k: 'e', i })), message: 'まちがった印があります。消しましょう' };
         }
 
-        // 1つの決まりで決まる印
-        const base = toSolver(puzzle, state);
-        const found = findDeduction(model, { e: base.e.slice(), c: base.c.slice(), w: base.w.slice() });
-        if (found && !found.contradiction) return hintOf(found, base);
-
-        // 1つためす：線を引くと行き詰まるなら ×、× にすると行き詰まるなら線。線の端の近くから調べる
-        const unknownEdges = [];
-        for (let edge = 0; edge < geo.edgeCount; edge++) if (base.e[edge] < 0) unknownEdges.push(edge);
-        const nearEnd = (edge) => geo.edgeEnds[edge].some(v => geo.vertexEdges[v].some(x => base.e[x] === 1));
-        unknownEdges.sort((a, b) => Number(nearEnd(b)) - Number(nearEnd(a)));
-        for (const edge of unknownEdges) {
-            for (const value of [1, 0]) {
-                const trial = { e: base.e.slice(), c: base.c.slice(), w: base.w.slice() };
-                trial.e[edge] = value;
-                if (propagate(model, trial)) continue;
-                return value === 1
-                    ? { input: { edges: [edge], value: CROSS }, cells: [{ k: 'e', i: edge }], message: 'ここに線を引くと、先で行き詰まります。× です' }
-                    : { input: { edges: [edge], value: LINE }, cells: [{ k: 'e', i: edge }], message: 'ここを × にすると、先で行き詰まります。線が入ります' };
+        // 線を引く手だけを示す。× が決まる段階は、頭の中で × を付けたものとして先へ進める
+        const solver = toSolver(puzzle, state);
+        let viaCross = false;
+        for (let guard = 0; guard <= geo.edgeCount; guard++) {
+            const found = findDeduction(model, solver);
+            if (found?.contradiction) break;
+            if (found) {
+                if (found.value === 1) return hintOf(found, viaCross);
+                applyFound(solver, found);
+                viaCross = true;
+                continue;
             }
+            // 1本ためす：× にすると行き詰まるなら、そこは線。線を引くと行き詰まるなら、× を付けて先へ
+            const forced = tryEdges(model, solver);
+            if (!forced) break;
+            if (forced.value === 1) return lineHint(forced.edge, `ここを × にすると、先で${forced.reason}。線が入ります`);
+            solver.e[forced.edge] = 0;
+            viaCross = true;
         }
 
-        // 答えを1つ教える：線か ×（未定の辺）
-        const edge = unknownEdges.find(x => answer.edges[x] === 1) ?? unknownEdges[0];
-        return answer.edges[edge] === 1
-            ? { input: { edges: [edge], value: LINE }, cells: [{ k: 'e', i: edge }], message: 'ここに線が通ります' }
-            : { input: { edges: [edge], value: CROSS }, cells: [{ k: 'e', i: edge }], message: 'ここには線が通りません' };
+        // 答えの線を1つ教える（引いた線の先を、先に）
+        const missing = answer.edges.flatMap((v, edge) => (v === 1 && state.edges[edge] !== LINE ? [edge] : []));
+        const nearLine = (edge) => geo.edgeEnds[edge].some(v => geo.vertexEdges[v].some(x => state.edges[x] === LINE));
+        return lineHint(missing.find(nearLine) ?? missing[0], 'ここに線が通ります');
     },
 
     // 試験用：でたらめな1手
     randomInput(puzzle, state, random) {
         const geo = geometryOf(puzzle);
-        return { edges: [Math.floor(random() * geo.edgeCount)], value: Math.floor(random() * 3) };
+        return inputOf([Math.floor(random() * geo.edgeCount)], Math.floor(random() * 3));
     },
 
     render

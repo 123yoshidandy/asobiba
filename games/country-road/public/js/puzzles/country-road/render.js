@@ -8,7 +8,7 @@
  */
 
 import { injectStyle, el, svg, observeSize, cellsBetween } from '../common/dom.js';
-import { geometryOf, modelOf, LINE, CROSS, EMPTY } from './logic.js';
+import { geometryOf, modelOf, LINE, CROSS, EMPTY, GENERATOR_VERSION } from './logic.js';
 
 const CSS = `
 .country-road { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; width: 100%; height: 100%; }
@@ -18,6 +18,9 @@ const CSS = `
 .country-road .wall { stroke: var(--ink); stroke-linecap: square; }
 .country-road .clue { fill: var(--ink); font-weight: 800; }
 .country-road .clue.over { fill: var(--error); }
+.country-road .okline { stroke: var(--accent-strong); stroke-linecap: round; }
+.country-road .blank { fill: var(--ink-soft); opacity: .18; }
+.country-road.solved .okline, .country-road.solved .blank { display: none; }
 .country-road .err-room { fill: var(--error); opacity: .2; }
 .country-road .hint-room { fill: var(--hint); opacity: .22; }
 .country-road .pad { fill: var(--ink-soft); opacity: .5; }
@@ -44,6 +47,8 @@ const NOTE_HEIGHT = 48; // 理由の一言（2行ぶん）と、その上の隙�
 const MARGIN = 0.05; // 盤面のまわりの余白（マスの大きさを1として）
 const WALL = 0.07; // 国の境の太さ（マスの大きさを1として）
 const EDGE_REACH = 0.4; // 押した位置が、辺の真ん中からこれより近ければ、その辺を押したことにする（マスの大きさを1として）
+const CELL_REACH = 0.25; // 「×」を選んでいるとき、押した位置がマスの真ん中から縦横ともこれより近ければ、マスを押したことにする
+const CLUE_SIZE = 0.38;
 
 export function render(container, puzzle, initial, { onInput = () => {}, readOnly = false } = {}) {
     injectStyle('country-road', CSS);
@@ -88,19 +93,25 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     // 数字：国のいちばん小さいマスの、左上の隅
     const clueNodes = new Map();
     const clueLayer = svg('g');
+    const okLines = new Map(); // 通ったマスが数字ちょうどの国の、数字の下線
     for (let room = 0; room < model.roomCount; room++) {
         if (!model.clue[room]) continue;
         const cell = model.roomCells[room][0];
         const [x, y] = center(cell);
-        const text = svg('text', { class: 'clue', x: x - 0.5 + 0.1, y: y - 0.5 + 0.28, 'font-size': 0.34, 'text-anchor': 'start' });
+        const text = svg('text', { class: 'clue', x: x - 0.5 + 0.09, y: y - 0.5 + 0.25, 'font-size': CLUE_SIZE, 'text-anchor': 'start' });
         text.textContent = String(model.clue[room]);
         clueNodes.set(room, text);
-        clueLayer.append(text);
+        const width = text.textContent.length * CLUE_SIZE * 0.6;
+        const ok = svg('line', { class: 'okline', x1: x - 0.5 + 0.1, x2: x - 0.5 + 0.08 + width, y1: y - 0.5 + 0.42, y2: y - 0.5 + 0.42, 'stroke-width': 0.045 });
+        ok.style.display = 'none';
+        okLines.set(room, ok);
+        clueLayer.append(text, ok);
     }
+    const blankLayer = svg('g'); // 4辺すべてに × を付けた（通らないと決めた）マス
     const errLayer = svg('g');
     const hintLayer = svg('g');
     const markLayer = svg('g');
-    board.append(errLayer, hintLayer, wallLayer, padLayer, markLayer, clueLayer);
+    board.append(blankLayer, errLayer, hintLayer, wallLayer, padLayer, markLayer, clueLayer);
 
     const toolButton = (id, children) => el('button', { type: 'button', class: 'tool', 'aria-pressed': String(id === mode), 'data-tool': id }, children);
     const buttons = {
@@ -156,6 +167,13 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         });
         markLayer.replaceChildren(...marks);
 
+        const blanks = geo.vertexEdges.flatMap((edges, cell) => (edges.every(edge => shown[edge] === CROSS) ? [cellRect(cell, 'blank')] : []));
+        blankLayer.replaceChildren(...blanks);
+        for (const [room, node] of okLines) {
+            const visited = model.roomCells[room].filter(cell => geo.vertexEdges[cell].some(edge => shown[edge] === LINE)).length;
+            node.style.display = visited === model.clue[room] ? '' : 'none';
+        }
+
         errLayer.replaceChildren(...[...badRooms].flatMap(room => model.roomCells[room].map(cell => cellRect(cell, 'err-room'))), ...[...errorCells].map(cell => cellRect(cell, 'err-cell')));
         for (const [room, node] of clueNodes) node.classList.toggle('over', overRooms.has(room));
 
@@ -198,6 +216,17 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
             }
         }
         return best;
+    };
+    const send = (edges, value) => onInput({ edges, value, v: GENERATOR_VERSION });
+    // 「×」でマスの真ん中を押した：空いている辺にまとめて × を付ける。空きがなければ、そのマスの × を消す
+    const tapCell = (cell) => {
+        const edges = geo.vertexEdges[cell];
+        const free = edges.filter(edge => state.edges[edge] === EMPTY);
+        if (free.length) send(free, CROSS);
+        else {
+            const crosses = edges.filter(edge => state.edges[edge] === CROSS);
+            if (crosses.length) send(crosses, EMPTY);
+        }
     };
     const edgeBetween = (a, b) => geo.vertexEdges[a].find(edge => geo.edgeEnds[edge].includes(b)) ?? -1;
     const markValue = () => (mode === 'cross' ? CROSS : LINE);
@@ -259,12 +288,17 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         stroke = null;
         if (edges.length) {
             paint();
-            onInput({ edges: edges.slice(), value });
+            send(edges.slice(), value);
             return;
         }
         if (!dragging && event.type === 'pointerup') {
-            const edge = edgeAt(x, y);
-            if (edge >= 0) onInput({ edges: [edge], value: state.edges[edge] === markValue() ? EMPTY : markValue() });
+            const cell = cellAt(x, y);
+            const [cx, cy] = center(cell);
+            if (mode === 'cross' && Math.abs(x - cx) < CELL_REACH && Math.abs(y - cy) < CELL_REACH) tapCell(cell);
+            else {
+                const edge = edgeAt(x, y);
+                if (edge >= 0) send([edge], state.edges[edge] === markValue() ? EMPTY : markValue());
+            }
         }
         paint();
     };

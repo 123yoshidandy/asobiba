@@ -69,6 +69,7 @@ export function validPuzzle(puzzle) {
 
 // 問題ごとの、解くための道具（解くたびに作らないよう、問題のオブジェクトごとに覚える）
 const modelCache = new WeakMap();
+export const forgetModel = (puzzle) => { modelCache.delete(puzzle); };
 export function modelOf(puzzle) {
     let model = modelCache.get(puzzle);
     if (!model) {
@@ -236,7 +237,18 @@ export function startState(model) {
 
 const cloneState = (s) => ({ e: s.e.slice(), c: s.c.slice(), w: s.w.slice() });
 
-const CONTRADICTION = { contradiction: true };
+// 行き詰まり（contradiction は、どう行き詰まるかの文。ヒントの「先で〜」に続ける）
+const dead = (contradiction) => ({ contradiction });
+const BRANCH = dead('1つのマスから線が3本出てしまいます');
+const THROUGH_EMPTY = dead('通らないはずのマスを、線が通ります');
+const DEAD_END = dead('線が行き止まりになります');
+const NO_WAY = dead('通るはずのマスに、線を2本通せなくなります');
+const ADJACENT = dead('別の国の、通らないマスどうしがとなり合います');
+const OVER = dead('国の数字より多くのマスを通ります');
+const SHORT = dead('国の数字の数だけ、マスを通れなくなります');
+const UNVISITED = dead('1マスも通れない国ができます');
+const SPLIT = dead('国の中の、通らないマスが2つに分かれます');
+const EARLY_LOOP = dead('ほかのマスを通る前に、輪が閉じます');
 
 // 見つけた決まり found を当てる。found：{ rule, edges, value, cells?（決まったマス）, status? }
 export function applyFound(s, found) {
@@ -314,17 +326,17 @@ function deduce(model, s, onFound) {
             if (x === 1) lines++;
             else if (x < 0) unknown++;
         }
-        if (lines > 2) return CONTRADICTION;
+        if (lines > 2) return BRANCH;
         if (lines > 0) {
-            if (c[cell] === 0) return CONTRADICTION;
+            if (c[cell] === 0) return THROUGH_EMPTY;
             setCell(cell, 1, 'line');
         } else if (unknown === 0) {
-            if (c[cell] === 1) return CONTRADICTION;
+            if (c[cell] === 1) return NO_WAY;
             setCell(cell, 0, 'line');
         }
         if (c[cell] === 1) visitedCount++;
-        if (lines === 1 && unknown === 0) return CONTRADICTION;
-        if (c[cell] === 1 && lines + unknown < 2) return CONTRADICTION;
+        if (lines === 1 && unknown === 0) return DEAD_END;
+        if (c[cell] === 1 && lines + unknown < 2) return NO_WAY;
         if (!unknown) continue;
         let rule = null;
         let value = 0;
@@ -345,7 +357,7 @@ function deduce(model, s, onFound) {
         const across = model.across[cell];
         for (let k = 0; k < across.length; k++) {
             const n = across[k];
-            if (c[n] === 0) return CONTRADICTION;
+            if (c[n] === 0) return ADJACENT;
             if (c[n] < 0) setCell(n, 1, 'adjacent');
         }
     }
@@ -362,7 +374,8 @@ function deduce(model, s, onFound) {
         }
         const need = clue[r];
         if (need) {
-            if (v > need || v + u < need) return CONTRADICTION;
+            if (v > need) return OVER;
+            if (v + u < need) return SHORT;
             if (!u) continue;
             if (v === need) {
                 const stopped = emitUnvisited('room-full', r, cells.filter(cell => c[cell] < 0), undefined);
@@ -371,7 +384,7 @@ function deduce(model, s, onFound) {
                 for (let k = 0; k < cells.length; k++) if (c[cells[k]] < 0) setCell(cells[k], 1, 'room-need');
             }
         } else {
-            if (v === 0 && u === 0) return CONTRADICTION;
+            if (v === 0 && u === 0) return UNVISITED;
             if (v === 0 && u === 1) setCell(cells.find(cell => c[cell] < 0), 1, 'room-any');
         }
     }
@@ -423,7 +436,7 @@ function deduce(model, s, onFound) {
                 }
             }
         }
-        if (reached < zeros) return CONTRADICTION;
+        if (reached < zeros) return SPLIT;
         if (cuts) {
             for (const cell of new Set(cuts)) {
                 if (c[cell] >= 0) continue;
@@ -485,7 +498,7 @@ function deduce(model, s, onFound) {
                 at = a === at ? b : a;
                 current = lineEdgeAt(at, current);
             }
-            if (length < total || visitedCount > length) return CONTRADICTION;
+            if (length < total || visitedCount > length) return EARLY_LOOP;
             const rest = [];
             for (let x = 0; x < geo.edgeCount; x++) if (e[x] < 0) rest.push(x);
             if (rest.length) {
@@ -499,11 +512,14 @@ function deduce(model, s, onFound) {
 }
 
 // 決まりを当てられるだけ当てる（s を書き換える）。矛盾すれば false
-export function propagate(model, s) {
+export const propagate = (model, s) => deadEndOf(model, s) === null;
+
+// propagate と同じ。行き詰まるなら、どう行き詰まるかの文を返す（行き詰まらなければ null）
+export function deadEndOf(model, s) {
     for (;;) {
         const result = deduce(model, s, null);
-        if (result.contradiction) return false;
-        if (!result.changed) return true;
+        if (result.contradiction) return result.contradiction;
+        if (!result.changed) return null;
     }
 }
 
@@ -604,7 +620,61 @@ export function solvesByLogic(puzzle) {
     return propagate(model, s) && !s.e.includes(-1) && evaluate(puzzle, Array.from(s.e, x => x === 1));
 }
 
+// ---------- 解く手間 ----------
+
+// 理屈で決まらない所を、1本ためして行き詰まる方を消す、で解いていくときの手間（小さいほど考えやすい）
+// ためした回数に、ためしても決まらず答えを使った回数の REVEAL_WEIGHT 倍を足す。limit 以上になったら、そこで打ち切って返す
+const REVEAL_WEIGHT = 1000;
+export function effortOf(puzzle, limit = Infinity) {
+    const model = modelOf(puzzle);
+    const { geo } = model;
+    const s = startState(model);
+    let answer = null;
+    let effort = 0;
+    propagate(model, s);
+    while (s.e.includes(-1) && effort < limit) {
+        const forced = tryEdges(model, s);
+        if (forced) {
+            s.e[forced.edge] = forced.value;
+            effort += 1;
+        } else {
+            answer ??= countSolutions(puzzle, 1).edges;
+            const edge = s.e.indexOf(-1);
+            s.e[edge] = answer[edge];
+            effort += REVEAL_WEIGHT;
+        }
+        propagate(model, s);
+    }
+    return effort;
+}
+
+// 未定の辺を1本ためして、片方が行き詰まる辺を探す（線の端の近くから）。{ edge, value（行き詰まらない方）, reason }。なければ null
+export function tryEdges(model, s) {
+    const { geo } = model;
+    const near = [];
+    const far = [];
+    for (let edge = 0; edge < geo.edgeCount; edge++) {
+        if (s.e[edge] >= 0) continue;
+        const [a, b] = geo.edgeEnds[edge];
+        (geo.vertexEdges[a].some(x => s.e[x] === 1) || geo.vertexEdges[b].some(x => s.e[x] === 1) ? near : far).push(edge);
+    }
+    for (const edge of near.concat(far)) {
+        for (const value of [0, 1]) {
+            const trial = cloneState(s);
+            trial.e[edge] = value;
+            const reason = deadEndOf(model, trial);
+            if (reason !== null) return { edge, value: 1 - value, reason };
+        }
+    }
+    return null;
+}
+
 // ---------- 生成 ----------
+
+// ふつうは、この数の候補から、解く手間がいちばん小さいものを選ぶ
+export const NORMAL_CANDIDATES = 10;
+// 問題の作り方の版。入力に付けて記録し、版のない保存は、版 1 の問題で再生する（index.js の applyInput）
+export const GENERATOR_VERSION = 2;
 
 // 小さい輪から、辺を外側へ2マス押し出して広げていく（目標のマスの数になるか、押し出せなくなるまで）。輪のマスの並びを返す
 function growLoop(width, height, random, geo, target) {
@@ -712,53 +782,76 @@ function makeRooms(width, height, geo, visited, random, roomTarget) {
 // 解が1つのままなら数字を減らしていく（数字が少ないほど手がかりが少なく、難しい）。
 // やさしいは、場合分けなしの理屈だけで解ける問題。むずかしいは、場合分けがいる問題を選ぶ。時計は使わず、確かめる回数と場合分けの手数で区切る
 export function generate(seed, difficulty = 'normal') {
+    const next = puzzleMaker(seed, difficulty);
+    const choices = difficulty === 'normal' ? NORMAL_CANDIDATES : 1;
+    let best = next();
+    if (choices === 1) return best;
+    let effort = effortOf(best);
+    for (let i = 1; i < choices && effort > 0; i++) {
+        const puzzle = next();
+        const found = effortOf(puzzle, effort);
+        if (found < effort) {
+            best = puzzle;
+            effort = found;
+        }
+    }
+    return best;
+}
+
+// 版 1 の作り方（候補を選ばず、最初にできた問題）。版のない保存の続きを、同じ問題で再生するために残す
+export const generateFirst = (seed, difficulty = 'normal') => puzzleMaker(seed, difficulty)();
+
+// 呼ぶたびに、解が1つの問題を1つ作る（同じシードからは、同じ順で同じ問題）
+function puzzleMaker(seed, difficulty) {
     const size = SIZES[difficulty] ?? SIZES.normal;
     const random = createRandom(seed);
     const geo = geometry(size, size);
     const cells = geo.cellCount;
     const roomTarget = { easy: 7, normal: 9, hard: 13 }[difficulty] ?? 9;
     const keepRatio = { easy: 0.8, normal: 0.55, hard: 0.3 }[difficulty] ?? 0.55;
-    let fallback = null;
     // 段階：はじめは難しさどおりの条件。作れなければ（まれ）、やさしいも場合分けを許し、場合分けの手数の上限を広げる
     const phases = [
         { attempts: difficulty === 'easy' ? 3000 : 400, budget: NODE_BUDGET[difficulty] ?? NODE_BUDGET.normal, logicOnly: difficulty === 'easy' },
         { attempts: 600, budget: 1500, logicOnly: false }
     ];
-    for (const { attempts, budget, logicOnly } of phases) {
-        for (let attempt = 0; attempt < attempts; attempt++) {
-            const loop = growLoop(size, size, random, geo, Math.round(cells * (0.42 + random() * 0.2)));
-            const visited = new Uint8Array(cells);
-            loop.forEach(cell => { visited[cell] = 1; });
-            const rooms = makeRooms(size, size, geo, visited, random, roomTarget);
-            if (!rooms) continue;
-            const roomCount = Math.max(...rooms) + 1;
-            const clues = new Array(roomCount).fill(0);
-            rooms.forEach((r, cell) => { if (visited[cell]) clues[r]++; });
-            const unique = (p) => {
-                if (logicOnly) return solvesByLogic(p);
-                const result = countSolutions(p, 2, { maxNodes: budget });
-                return result.complete && result.count === 1;
-            };
-            if (!unique({ width: size, height: size, rooms, clues })) continue;
-            // 数字を減らす
-            const order = shuffle(Array.from({ length: roomCount }, (_, i) => i), random);
-            let remaining = roomCount;
-            const floor = Math.ceil(roomCount * keepRatio);
-            for (const r of order) {
-                if (remaining <= floor) break;
-                const saved = clues[r];
-                clues[r] = 0;
-                if (unique({ width: size, height: size, rooms, clues: clues.slice() })) remaining--;
-                else clues[r] = saved;
+    return () => {
+        let fallback = null;
+        for (const { attempts, budget, logicOnly } of phases) {
+            for (let attempt = 0; attempt < attempts; attempt++) {
+                const loop = growLoop(size, size, random, geo, Math.round(cells * (0.42 + random() * 0.2)));
+                const visited = new Uint8Array(cells);
+                loop.forEach(cell => { visited[cell] = 1; });
+                const rooms = makeRooms(size, size, geo, visited, random, roomTarget);
+                if (!rooms) continue;
+                const roomCount = Math.max(...rooms) + 1;
+                const clues = new Array(roomCount).fill(0);
+                rooms.forEach((r, cell) => { if (visited[cell]) clues[r]++; });
+                const unique = (p) => {
+                    if (logicOnly) return solvesByLogic(p);
+                    const result = countSolutions(p, 2, { maxNodes: budget });
+                    return result.complete && result.count === 1;
+                };
+                if (!unique({ width: size, height: size, rooms, clues })) continue;
+                // 数字を減らす
+                const order = shuffle(Array.from({ length: roomCount }, (_, i) => i), random);
+                let remaining = roomCount;
+                const floor = Math.ceil(roomCount * keepRatio);
+                for (const r of order) {
+                    if (remaining <= floor) break;
+                    const saved = clues[r];
+                    clues[r] = 0;
+                    if (unique({ width: size, height: size, rooms, clues: clues.slice() })) remaining--;
+                    else clues[r] = saved;
+                }
+                const result = { width: size, height: size, rooms, clues };
+                if (difficulty === 'hard' && phases[0].budget === budget && solvesByLogic(result)) {
+                    fallback ??= result;
+                    continue;
+                }
+                return result;
             }
-            const result = { width: size, height: size, rooms, clues };
-            if (difficulty === 'hard' && phases[0].budget === budget && solvesByLogic(result)) {
-                fallback ??= result;
-                continue;
-            }
-            return result;
+            if (fallback) return fallback;
         }
-        if (fallback) return fallback;
-    }
-    throw new Error('カントリーロードの問題を作れませんでした');
+        throw new Error('カントリーロードの問題を作れませんでした');
+    };
 }
