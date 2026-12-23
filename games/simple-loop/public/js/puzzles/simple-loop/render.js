@@ -98,10 +98,16 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         return svg('rect', { class: cls, x: x - 0.5 + inset, y: y - 0.5 + inset, width: 1 - inset * 2, height: 1 - inset * 2, rx: inset ? 0.1 : 0 });
     };
 
+    // なぞりで実際に印を変える辺（別の印は書き換えない・消さない）
+    const targets = () => {
+        const from = state.edges[stroke.edges[0]];
+        return stroke.edges.filter((edge, k) => k === 0 || state.edges[edge] === (stroke.value === EMPTY ? from : EMPTY));
+    };
+
     const paint = () => {
         const shown = state.edges.slice();
         const preview = new Set();
-        if (stroke?.edges.length) stroke.edges.forEach(edge => { shown[edge] = stroke.value; preview.add(edge); });
+        if (stroke?.edges.length) targets().forEach(edge => { shown[edge] = stroke.value; preview.add(edge); });
         const errors = decoration.errors ?? [];
         const errorCells = new Set(errors.filter(x => x.kind === 'vertex' || x.kind === 'loop').map(x => x.index));
 
@@ -193,14 +199,14 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     };
 
     board.addEventListener('pointerdown', (event) => {
-        if (readOnly || decoration.solved || event.button > 0) return;
+        if (readOnly || decoration.solved || event.button > 0 || stroke) return;
         const [x, y] = toBoard(event);
         event.preventDefault();
         board.setPointerCapture?.(event.pointerId);
-        stroke = { x, y, cells: [cellAt(x, y)], edges: [], value: markValue(), dragging: false, at: [x, y] };
+        stroke = { pointer: event.pointerId, x, y, cells: [cellAt(x, y)], edges: [], value: markValue(), dragging: false, at: [x, y] };
     });
     board.addEventListener('pointermove', (event) => {
-        if (!stroke) return;
+        if (!stroke || event.pointerId !== stroke.pointer) return;
         // 速くなぞっても角が抜けないように、まとめて届く途中の位置も使い、前の位置からの間で通ったマスを順にたどる
         const points = event.getCoalescedEvents?.() ?? [];
         let changed = false;
@@ -216,22 +222,28 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         if (changed) paint();
     });
     const finish = (event) => {
-        if (!stroke) return;
-        const { edges, value, dragging, x, y } = stroke;
+        if (!stroke || event.pointerId !== stroke.pointer) return;
+        const edges = stroke.edges.length ? targets() : [];
+        const { value, dragging, x, y } = stroke;
         stroke = null;
         if (edges.length) {
             paint();
-            onInput({ edges: edges.slice(), value });
+            onInput({ edges, value });
             return;
         }
-        if (!dragging && event.type === 'pointerup') {
+        if (!dragging) {
             const edge = edgeAt(x, y);
             if (edge >= 0) onInput({ edges: [edge], value: state.edges[edge] === markValue() ? EMPTY : markValue() });
         }
         paint();
     };
     board.addEventListener('pointerup', finish);
-    board.addEventListener('pointercancel', finish);
+    // ブラウザに取り消されたなぞりは、何も入れずに捨てる
+    board.addEventListener('pointercancel', (event) => {
+        if (!stroke || event.pointerId !== stroke.pointer) return;
+        stroke = null;
+        paint();
+    });
 
     paint();
     return {
