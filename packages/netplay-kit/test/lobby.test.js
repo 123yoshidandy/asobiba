@@ -529,6 +529,25 @@ describe('NetplayLobby：前の部屋の参加情報があるとき（#255 N-2�
     });
 });
 
+describe('NetplayLobby：切断したままの人の席を外す（#255 S-6）', () => {
+    let dom;
+    afterEach(() => { dom?.restore(); dom = null; });
+
+    it('ホストには、猶予がたった切断中の人にも「外す」を出す', () => {
+        dom = installFakeDom();
+        const lobby = new NetplayLobby({ title: 'はやとき', game: 'race', serverUrl: 'ws://localhost:1', storageKey: 'test.lobby.remove' });
+        lobby.mount();
+        const players = [{ seat: 0, name: 'あお', connected: true }, { seat: 1, name: 'みどり', connected: false, disconnectedAt: Date.now() - 31000 }];
+        const message = { type: 'lobby', status: 'lobby', seat: 0, hostSeat: 0, settings: {}, disconnectGraceMs: 30000, players };
+        const button = () => lobby.ref('players').children[1].querySelector('button');
+        lobby.renderLobby(message);
+        expect(button()?.textContent).toBe('外す');
+        lobby.renderLobby({ ...message, players: [players[0], { ...players[1], disconnectedAt: Date.now() }] });
+        expect(button()).toBeNull();
+        lobby.close();
+    });
+});
+
 describe('NetplayLobby のゲームの変更（setGame）', () => {
     // 2〜4人、CPU可、観戦可。設定は level
     const gameA = {
