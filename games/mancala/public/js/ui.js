@@ -177,6 +177,7 @@ class UI {
     beginGame(controller) {
         if (this.controller !== controller) this.controller?.stop();
         this.cancelSow();
+        this.hideToast();
         this.hintPit = null;
         this.resultTimer?.();
         this.resultTimer = null;
@@ -205,6 +206,7 @@ class UI {
         this.controller?.stop();
         this.controller = null;
         this.cancelSow();
+        this.hideToast();
         this.hintPit = null;
         this.resultTimer?.();
         this.resultTimer = null;
@@ -628,6 +630,11 @@ class UI {
         music.play('select');
         this.render();
         this.toast(`おすすめ：${command.pit % 7 + 1}番の穴`);
+    }
+
+    hideToast() {
+        clearTimeout(this.toastTimer);
+        $('#toast').classList.remove('show');
     }
 
     toast(message, ms = 1500) {
