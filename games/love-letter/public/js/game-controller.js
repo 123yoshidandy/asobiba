@@ -11,6 +11,7 @@ import { STALL_MESSAGE, createStallGuard } from './cpu-levels.js';
 
 export const CPU_STEP_DELAY_MS = 1400; // CPU の手は、前に出されたカードと結果が読める間を置いてから打つ
 const AFTER_TURN_DELAY_MS = 2200;      // 脱落やラウンドの終わりのあとは、何が起きたかを見る間を長めに取る
+const INVOLVED_DELAY_MS = 3500;       // 人が当事者のあとは、知らせを読む間を取る
 const STALL_LIMIT = 3;
 
 export default class LocalGameController {
@@ -95,6 +96,8 @@ export default class LocalGameController {
 
     delay() {
         if (this.cpuDelay !== CPU_STEP_DELAY_MS) return this.cpuDelay; // 確かめるときに縮めた間は、そのまま使う
+        const last = this.game.events.findLast(e => e.type === 'play');
+        if (last && last.seat !== this.humanSeat && last.target === this.humanSeat) return INVOLVED_DELAY_MS;
         // 直前の手番で、脱落やラウンドの終わりがあったら長めに待つ
         const recent = this.game.events.slice(-6).map(e => e.type);
         return recent.includes('out') || recent.includes('roundEnd') ? AFTER_TURN_DELAY_MS : this.cpuDelay;

@@ -50,11 +50,14 @@ export function emblemSvg(value, cls = 'emblem') {
 }
 
 // カードの表（size：'hand' 大きい / 'mid' 中 / 'mini' 数字だけの小さい札）
+// 札の地の色
+export const cardColor = value => CARD_COLORS[value];
+
 export function cardFace(value, { size = 'hand', extra = '' } = {}) {
     const card = CARDS[value];
     const color = CARD_COLORS[value];
     if (size === 'mini') {
-        return `<span class="mini-card ${extra}" style="--card-color:${color}" title="${card.name}">${value}</span>`;
+        return `<span class="mini-card ${extra}" style="--card-color:${color}" data-value="${value}" title="${card.name}">${value}</span>`;
     }
     return `<div class="card card-${size} ${extra}" style="--card-color:${color}" data-value="${value}">
         <div class="card-head"><span class="card-value">${value}</span><span class="card-name">${card.name}</span></div>
