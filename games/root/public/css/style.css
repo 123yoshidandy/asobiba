@@ -168,6 +168,8 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .ruler-ring { fill: none; stroke-width: 6; opacity: .9; }
 .glow-ring { fill: rgba(233, 185, 73, .18); stroke: var(--accent); stroke-width: 6; animation: pulse 1.4s ease-in-out infinite; }
 .clearing.mark-from .clearing-body { stroke: #ffffff; }
+/* 前の自分の番のあとに駒が変わった空き地 */
+.recent-ring { fill: none; stroke: #fff; stroke-width: 4; stroke-dasharray: 10 9; opacity: .85; }
 @keyframes pulse { 50% { stroke-opacity: .35; } }
 .badge-num { fill: #fff; font-size: 20px; font-weight: 800; text-anchor: middle; font-family: var(--font); }
 .slot { fill: rgba(0, 0, 0, .06); stroke: #a89a77; stroke-width: 2; stroke-dasharray: 4 3; }
@@ -199,6 +201,9 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .mini-col small { margin-right: 2px; color: var(--muted); font-size: 11px; }
 .mini-col i { color: var(--muted); font-style: normal; }
 .items { display: inline-flex; flex-wrap: wrap; gap: 3px; }
+.mine .items { flex: 1; min-width: 0; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+.r-parts { display: block; font-size: 11px; font-weight: 500; color: var(--muted); }
+.act.blocked { opacity: .45; }
 .item { padding: 1px 5px; border-radius: 5px; background: rgba(255, 255, 255, .16); font-style: normal; font-size: 12px; }
 .item.ex { opacity: .5; }
 .item.dm { background: rgba(208, 67, 47, .45); text-decoration: line-through; }

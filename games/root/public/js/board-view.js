@@ -92,6 +92,7 @@ export default class BoardView {
         const c = CLEARINGS[m.id];
         const g = el('g', { class: `clearing${glowing ? ' glow' : ''}${mark ? ` mark-${mark}` : ''}`, 'data-clearing': m.id, transform: `translate(${c.x},${c.y})` });
         if (glowing) g.append(el('circle', { r: R + 13, class: 'glow-ring' }));
+        if (mark === 'recent') g.append(el('circle', { r: R + 10, class: 'recent-ring' }));
         if (m.ruler) g.append(el('circle', { r: R + 5, class: 'ruler-ring', stroke: FACTION_COLORS[m.ruler] }));
         g.append(el('circle', { r: R, class: 'clearing-body', stroke: SUIT_COLORS[c.suit] }));
         // 番号と印
