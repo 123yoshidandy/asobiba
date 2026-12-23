@@ -17,6 +17,8 @@ import { getServerUrl, GAME } from './online-config.js';
 import { recordResult, currentUser } from './netplay/user-stats.js';
 import * as Motion from './motion/motion.js';
 import { loadJson, saveJson } from './safe-storage.js';
+import { withClockUI, clockSetting } from './clock-ui.js';
+import { FISCHER_PRESETS } from './clock-kit.js';
 
 const SETTINGS_KEY = 'lines-of-action.settings';
 const RESULT_DELAY_MS = 1300;
@@ -47,7 +49,7 @@ function saveSettings(settings) {
 const TITLE_FIRST = [[2, 2], [2, 3], [3, 3], [3, 4], [4, 4], [4, 5], [5, 5], [1, 5], [6, 1], [0, 6]];
 const TITLE_SECOND = [[3, 2], [4, 2], [5, 3], [5, 4], [6, 4], [6, 5], [2, 6], [3, 6], [4, 6], [7, 2]];
 
-export default class UI {
+class UI {
     constructor() {
         this.settings = loadSettings();
         this.controller = null;
@@ -67,6 +69,7 @@ export default class UI {
             cpuStepDelayMs: 700,
             minPlayers: 2,
             maxPlayers: 2,
+            settings: [clockSetting(FISCHER_PRESETS)],
             onStart: (controller) => this.beginGame(controller),
             onUpdate: () => this.onControllerUpdate(),
             onError: (message) => this.onControllerError(message),
@@ -472,3 +475,6 @@ export default class UI {
         this.toastTimer = setTimeout(() => el.classList.remove('show'), 1800);
     }
 }
+
+// 持ち時間の選択・対局の時計・時間切れの表示・遊び方は clock-ui.js
+export default withClockUI(UI, { game: 'lines-of-action', notify: () => music.play('notify') });

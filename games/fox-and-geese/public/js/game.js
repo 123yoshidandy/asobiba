@@ -8,6 +8,7 @@
  */
 
 import { FOX_SIDE, GEESE_SIDE, FOX, GOOSE, MAX_PLY, STALL_LIMIT, MIN_GEESE, sideOfSeat, otherSide, normalizeVariant, normalizeGeese, startBoard, movesOf, foxCanMove, applyMove, countGeese, foxSquare, coordName, samePath, CELLS } from './rules.js';
+import { withClock } from './clock-kit.js';
 
 export const PLAYERS = 2;
 const MAX_LOGS = 500;
@@ -16,7 +17,7 @@ const MAX_PATH = 24;
 
 export const COMMAND_FIELDS = { move: ['path'] };
 
-export default class Game {
+class Game {
     // players: [{ name, isCPU, cpuLevel }]（きつねが先手。きつねの席は options.firstSeat、既定は席0。options.variant：盤の形、options.geese：がちょうの数）
     constructor(players, options = {}) {
         if (players.length !== PLAYERS) throw new Error('2人で遊びます');
@@ -153,3 +154,6 @@ export default class Game {
 }
 
 export { FOX_SIDE, GEESE_SIDE, FOX, GOOSE, otherSide };
+
+// 持ち時間（options.clock。clock-kit.js）。時間切れは、手番の側の負け
+export default withClock(Game);

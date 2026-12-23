@@ -19,6 +19,7 @@
  */
 
 import { WHITE, BLACK, PIECES, colorOf, other, COLOR_NAME, ptName, NEIGHBORS, inMill, closesMill, countOn, isFlying, emptyPoints, moveList, removableFor, formedMills } from './rules.js';
+import { withClock } from './clock-kit.js';
 
 export const PLAYERS = 2;
 export const MAX_QUIET = 60;
@@ -29,7 +30,7 @@ export const COMMAND_FIELDS = { place: ['pt'], move: ['from', 'to'], remove: ['p
 
 const isPt = (v) => Number.isInteger(v) && v >= 0 && v < 24;
 
-export default class Game {
+class Game {
     // players: [{ name, isCPU, cpuLevel }]（白が先手。白の席は options.firstSeat、既定は席0）
     constructor(players, options = {}) {
         if (players.length !== PLAYERS) throw new Error('2人で遊びます');
@@ -262,3 +263,6 @@ export default class Game {
 }
 
 export { WHITE, BLACK };
+
+// 持ち時間（options.clock。clock-kit.js）。時間切れは、手番の側の負け
+export default withClock(Game);

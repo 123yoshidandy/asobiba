@@ -48,7 +48,7 @@ describe('オンライン対戦（コナネ）', () => {
         const server = createTestServer(definition);
         const [a, b] = await server.createRoom(['くろ', 'しろ']);
         await a.send('setSettings', { settings: { size: '8' } });
-        expect(b.last('lobby').settings).toEqual({ size: '8' });
+        expect(b.last('lobby').settings).toEqual({ size: '8', clock: 'none' });
         await a.send('start');
         const black = a.last('state').view.firstSeat === 0 ? a : b;
         const white = black === a ? b : a;

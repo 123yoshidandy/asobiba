@@ -18,6 +18,8 @@ import { getServerUrl } from './online-config.js';
 import { recordResult, currentUser } from './netplay/user-stats.js';
 import * as Motion from './motion/motion.js';
 import { loadJson, saveJson } from './safe-storage.js';
+import { withClockUI, clockSetting } from './clock-ui.js';
+import { FISCHER_PRESETS } from './clock-kit.js';
 
 const GAME = 'mancala';
 
@@ -62,7 +64,7 @@ function placement(rel, k) {
 }
 const placeStyle = (p) => `--lc:${p.lc};--lr:${p.lr};--pc:${p.pc};--pr:${p.pr}`;
 
-export default class UI {
+class UI {
     constructor() {
         this.settings = loadSettings();
         this.controller = null;
@@ -88,7 +90,7 @@ export default class UI {
             cpuStepDelayMs: 700,
             minPlayers: 2,
             maxPlayers: 2,
-            settings: [],
+            settings: [clockSetting(FISCHER_PRESETS)],
             onStart: (controller) => this.beginGame(controller),
             onUpdate: () => this.onControllerUpdate(),
             onError: (message) => this.onControllerError(message),
@@ -370,7 +372,7 @@ export default class UI {
             const thinking = active && view.players[seat].isCPU;
             const won = view.over && view.winner === seat && !this.shown;
             const sc = ['store', active ? 'active' : '', thinking ? 'thinking' : '', won ? 'won' : '', cap.has(s) ? 'cap' : ''].filter(Boolean).join(' ');
-            html += `<div class="${sc}" data-i="${s}" style="${placeStyle(placement(rel, 6))}">${seedsHtml(board[s], 'store', s)}<div class="label"><span class="name">${escapeHtml(this.nameOf(seat))}</span><span class="total">${board[s]}</span></div></div>`;
+            html += `<div class="${sc}" data-i="${s}" style="${placeStyle(placement(rel, 6))}">${seedsHtml(board[s], 'store', s)}<div class="label" data-seat="${seat}"><span class="name">${escapeHtml(this.nameOf(seat))}</span><span class="total">${board[s]}</span></div></div>`;
         });
         const el = $('#board');
         el.innerHTML = html;
@@ -561,3 +563,6 @@ export default class UI {
     }
 }
 
+
+// 持ち時間の選択・対局の時計・時間切れの表示・遊び方は clock-ui.js
+export default withClockUI(UI, { game: 'mancala', seats: '#board .label[data-seat]', notify: () => music.play('notify') });
