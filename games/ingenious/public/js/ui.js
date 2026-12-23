@@ -36,6 +36,8 @@ const center = (cell) => {
     return { x: 1.5 * S * q, y: H * (r + q / 2) };
 };
 
+const PRESS_GUARD_MS = 450; // 「置く」の二度押しで、同じ所に出る取り替えの答えを押さないように待つ
+
 function loadSettings() {
     try {
         const saved = loadJson(SETTINGS_KEY, {});
@@ -147,6 +149,8 @@ export default class UI {
         this.hint = null;
         this.view = null;
         this.sel = null;
+        this.lastDir = null;
+        this.guardUntil = 0;
         this.zoom = null;
         $('#screen-title').hidden = true;
         $('#screen-game').hidden = false;
@@ -240,7 +244,7 @@ export default class UI {
             const index = Number(b.dataset.index);
             music.play('select');
             if (this.sel?.index === index) this.sel.flip = !this.sel.flip;
-            else this.sel = { index, flip: false, anchor: this.sel?.anchor ?? null, dir: this.sel?.dir ?? 5 };
+            else this.sel = { index, flip: false, anchor: this.sel?.anchor ?? null, dir: this.sel?.dir ?? this.lastDir ?? 5 };
             this.render();
         });
         $('#board').addEventListener('click', (event) => this.tapBoard(event));
@@ -254,7 +258,11 @@ export default class UI {
             else if (act === 'zoom-out') {
                 this.zoom = null;
                 this.render();
-            } else if (act === 'swap' || act === 'keep') this.send({ type: act });
+            } else if (act === 'swap' || act === 'keep') {
+                // キーボードからの操作（detail が 0）は、二度押しにならないので待たせない
+                if (event.detail > 0 && performance.now() < this.guardUntil) return;
+                this.send({ type: act });
+            }
         });
     }
 
@@ -286,7 +294,7 @@ export default class UI {
     // 1つの更新に1つの音。自分の手は置く（インジーニアスは gain）、相手の手は notify、自分の番になったら turn
     playSound(view, fresh) {
         const end = fresh.find(e => e.type === 'end');
-        if (end) return music.play(end.winners.includes(view.you) ? 'win' : 'lose');
+        if (end) return music.play(end.winners.includes(view.players[view.you]?.side) ? 'win' : 'lose');
         const acts = fresh.filter(e => ['place', 'ingenious', 'swap'].includes(e.type));
         const last = acts.at(-1);
         if (!last) return;
@@ -352,7 +360,14 @@ export default class UI {
             }
             return;
         }
-        if (!el) return;
+        if (!el) {
+            // 印刷の記号と、埋まったマス
+            if (event.target.closest('#cells > g, #placed .tile')) {
+                music.play('error');
+                this.toast('そこには置けません');
+            }
+            return;
+        }
         const cell = Number(el.dataset.cell);
         if (!this.sel) {
             music.play('error');
@@ -394,7 +409,15 @@ export default class UI {
         if (!p?.ok) return;
         // 置く前の手札の位置を覚え、置いたあとでそこから盤へ飛ばす
         const from = Motion.rectOf(document.querySelector(`#hand [data-index="${this.sel.index}"]`));
-        if (!this.send({ type: 'place', tile: p.colors, cells: p.cells })) return;
+        const sel = this.sel;
+        this.lastDir = sel.dir;
+        this.sel = null;
+        if (!this.send({ type: 'place', tile: p.colors, cells: p.cells })) {
+            this.sel = sel;
+            this.render();
+            return;
+        }
+        if (this.controller?.isOnline) this.render(); // 返事を待つ間も、下書きを消しておく
         const placed = document.querySelectorAll('#placed .tile.drop');
         const tile = placed[placed.length - 1];
         if (from && tile) Motion.fly(from, tile, { hide: tile });
@@ -483,7 +506,9 @@ export default class UI {
     render() {
         if (!this.controller) return;
         const view = this.controller.getView();
+        const wasSwap = this.myTurn('swap');
         this.view = view;
+        if (!wasSwap && this.myTurn('swap')) this.guardUntil = performance.now() + PRESS_GUARD_MS;
         if (!this.myTurn('place')) {
             this.sel = null;
             this.zoom = null;
@@ -502,10 +527,14 @@ export default class UI {
         this.renderAct(view);
         this.renderNote(view);
         this.playSound(view, fresh);
-        if (view.phase !== 'end') fresh.filter(e => e.type === 'ingenious').forEach(e => {
-            const who = e.seat === view.you ? '' : `${view.players[e.seat].name}：`;
-            this.toast(`${who}インジーニアス！（${COLORS[e.color].name}）もう1枚`);
-        });
+        const reached = fresh.filter(e => e.type === 'ingenious');
+        if (view.phase !== 'end' && reached.length) {
+            const { seat } = reached.at(-1);
+            const who = seat === view.you ? '' : `${view.players[seat].name}：`;
+            const colors = reached.filter(e => e.seat === seat).map(e => COLORS[e.color].name).join('・');
+            const more = view.current === seat && view.phase === 'place' ? (view.bonus > 0 ? `あと${view.bonus + 1}枚` : 'もう1枚') : '';
+            this.toast(`${who}インジーニアス！（${colors}）${more}`);
+        }
         if ($('#log').open) this.renderLog();
         if (view.phase === 'end' && !$('#result').open && !this.resultTimer) {
             if (fresh.some(e => e.type === 'end')) this.recordLocalResult(view);
@@ -549,7 +578,7 @@ export default class UI {
                 const cls = [s.scores[c] === low ? 'low' : '', s.scores[c] >= view.maxScore ? 'max' : '', raised.has(`${i}:${c}`) ? 'up' : ''].join(' ');
                 return `<span class="chip ${cls}">${symbolIcon(c)}<b>${s.scores[c]}</b></span>`;
             }).join('');
-            return `<div class="score-row ${i === currentSide ? 'current' : ''}"><span class="who">${escapeHtml(this.sideName(view, i))}</span><span class="chips">${chips}</span></div>`;
+            return `<div class="score-row side${i} ${i === currentSide ? 'current' : ''}"><span class="who">${escapeHtml(this.sideName(view, i))}</span><span class="chips">${chips}</span></div>`;
         }).join('');
         // 上がった得点のチップを目立たせる
         document.querySelectorAll('#scores .chip.up').forEach(el => Motion.pulse(el));
@@ -580,7 +609,7 @@ export default class UI {
         const lastTurn = this.lastTurnTiles(view);
         $('#placed').innerHTML = view.tiles.map((tile, i) => {
             const [p, q] = tile.cells.map(center);
-            const cls = [lastTurn.has(i) ? 'last' : '', i >= this.prevTiles ? 'drop' : ''].join(' ');
+            const cls = [lastTurn.has(i) ? `last side${view.players[tile.seat].side}` : '', i >= this.prevTiles ? 'drop' : ''].join(' ');
             const hexes = tile.cells.map((c, k) => {
                 const { x, y } = center(c);
                 return `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><polygon class="tile-hex" points="${hexPoints(S * 0.96)}"/>${symbolUse(tile.colors[k], 12)}</g>`;
@@ -597,11 +626,14 @@ export default class UI {
         }).join('') : '';
     }
 
-    // 最後の手番に置いたタイル（その人が続けて置いた分）
+    // 光らせるタイル：自分の前の番より後の、ほかの人の分。まだなければ、最後の手番に置いた分
     lastTurnTiles(view) {
         const set = new Set();
         if (!view.tiles.length) return set;
         if (view.mode === 'solo') return new Set([view.tiles.length - 1]); // 1人用は、いつも同じ人なので最後の1枚だけ
+        const mine = view.tiles.findLastIndex(t => t.seat === view.you);
+        for (let i = mine + 1; mine >= 0 && i < view.tiles.length; i++) set.add(i);
+        if (set.size) return set;
         const seat = view.tiles.at(-1).seat;
         for (let i = view.tiles.length - 1; i >= 0 && view.tiles[i].seat === seat; i--) set.add(i);
         return set;
@@ -660,7 +692,7 @@ export default class UI {
             text = `手札に${COLOR_ORDER.filter(c => s[c] === low).map(c => symbolIcon(c)).join('')}がありません。取り替えますか`;
         } else if (this.myTurn('place')) {
             const p = this.pending();
-            const bonus = view.bonus > 0 || this.bonusTurn(view) ? 'もう1枚：' : '';
+            const bonus = view.bonus > 0 ? `あと${view.bonus + 1}枚：` : this.bonusTurn(view) ? 'もう1枚：' : '';
             if (!this.sel) text = `${bonus}手札のタイルを選ぶ`;
             else if (!p) text = this.zoom || this.cellPx() >= MIN_CELL_PX ? `${bonus}置くマスを選ぶ` : `${bonus}置く辺りを押す`;
             else if (!p.ok) text = view.players[view.you].placed === 0 ? '最初は光る記号のとなりに' : 'そこには置けません';
@@ -699,6 +731,18 @@ export default class UI {
         $('#log-list').innerHTML = this.view.logs.slice(-200).map(text => `<li>${escapeHtml(text)}</li>`).join('');
     }
 
+    // 終わった理由と、いちばん低い色が同じときの決め手（order は点の順の単位の番号）
+    resultReason(v, order) {
+        if (v.instantWin) return `6色とも${v.maxScore}になり、その場で勝ち`;
+        const ended = v.players.every(p => p.handCount === 0) ? '手札がなくなりました' : '置ける所がなくなりました';
+        if (v.mode === 'solo' || v.winners.length > 1 || order.length < 2) return ended;
+        const sorted = (i) => COLOR_ORDER.map(c => v.sides[i].scores[c]).sort((p, q) => p - q);
+        const [a, b] = [sorted(order[0]), sorted(order[1])];
+        const k = a.findIndex((x, i) => x !== b[i]);
+        if (k <= 0) return ended;
+        return `${ended}。いちばん低い色が同じ（${a[0]}点）。${k === 1 ? '次の色' : `${k + 1}番目に低い色`} ${a[k]} 対 ${b[k]} で${this.sideName(v, order[0])}の勝ち`;
+    }
+
     showResult() {
         if (this.lookedAt && this.lookedAt === this.controller) return; // 盤を見ている間は、出し直さない
         const v = this.view;
@@ -724,6 +768,7 @@ export default class UI {
             const chips = COLOR_ORDER.map(c => `<span class="chip ${s.scores[c] === low ? 'low' : ''}">${symbolIcon(c)}<b>${s.scores[c]}</b></span>`).join('');
             return `<li class="${v.winners.includes(i) && v.mode !== 'solo' ? 'winner' : ''}"><span class="name">${escapeHtml(this.sideName(v, i))}</span><b class="final">${low}</b><span class="chips">${chips}</span></li>`;
         }).join('');
+        $('#result-reason').textContent = this.resultReason(v, order);
         document.querySelectorAll('dialog[open]').forEach(d => d.close());
         $('#result').showModal();
     }
