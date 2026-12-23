@@ -781,7 +781,7 @@ export default class UI {
             el.style.transform = `translate(${p.x * 100}%, ${p.y * 100}%)`;
             el.innerHTML = `<b>${e.hit ? `-${e.damage}` : 'はずれ'}</b>${e.hit && e.eff !== 1 ? `<small>${e.eff === 0 ? 'こうかなし' : e.eff > 1 ? 'ばつぐん' : 'いまひとつ'}</small>` : ''}`;
             fx.appendChild(el);
-            setTimeout(() => el.remove(), Motion.ms(1300));
+            setTimeout(() => el.remove(), 1300); // 「動きを減らす」でも、ダメージは読めるだけ出す
             const target = $(`u-${1 - e.seat}-${e.target}`);
             if (e.hit && target && !reduceMotion()) {
                 target.classList.remove('shake');

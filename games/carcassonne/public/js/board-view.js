@@ -331,7 +331,7 @@ export default class BoardView {
         label.textContent = event.winners.length > 0 ? `+${event.points}` : '0';
         g.appendChild(label);
         this.layers.fx.appendChild(g);
-        setTimeout(() => g.remove(), Motion.ms(1900 + delay));
+        setTimeout(() => g.remove(), 1900 + delay); // 「動きを減らす」でも、得点は読めるだけ出す
     }
 
     clear() {

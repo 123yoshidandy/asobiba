@@ -725,7 +725,7 @@ export default class UI {
         el.textContent = text;
         el.classList.add('show');
         clearTimeout(this.bannerTimer);
-        this.bannerTimer = setTimeout(() => el.classList.remove('show'), Math.max(500, Motion.ms(STEP_MS.yaku) - 100));
+        this.bannerTimer = setTimeout(() => el.classList.remove('show'), STEP_MS.yaku - 100);
     }
 
     toast(message) {

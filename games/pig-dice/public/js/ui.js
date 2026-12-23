@@ -267,8 +267,9 @@ export default class UI {
         const fresh = this.view.events.filter(e => e.seq > this.lastSeq);
         this.lastSeq = this.view.events.at(-1)?.seq ?? this.lastSeq;
         this.hintCommand = null;
-        const animated = fresh.length > 0 && fresh.length <= MAX_ANIMATED_EVENTS && !reducedMotion();
-        const rolled = animated && fresh.some(e => e.type === 'roll');
+        // 「動きを減らす」でも、見出しと CPU の待ちは残す（動きの長さは 0 になる）
+        const animated = fresh.length > 0 && fresh.length <= MAX_ANIMATED_EVENTS;
+        const rolled = animated && !reducedMotion() && fresh.some(e => e.type === 'roll');
         this.playSound(fresh);
         this.render({ rolled });
         if (animated) this.animate(fresh, prev);
@@ -338,7 +339,7 @@ export default class UI {
             }
         });
         // 動いている間は、CPU の手を待たせる
-        if (wait > 0) Motion.hold(wait);
+        if (wait > 0) Motion.read(wait);
     }
 
     later(ms, fn) {

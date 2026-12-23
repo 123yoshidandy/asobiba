@@ -564,7 +564,7 @@ export default class UI {
         f.textContent = text;
         el.appendChild(f);
         if (kind === 'hurt') el.classList.add('hit');
-        setTimeout(() => f.remove(), Motion.ms(1200));
+        setTimeout(() => f.remove(), 1200); // 「動きを減らす」でも、数字は読めるだけ出す
         Motion.hold(500);
     }
 
