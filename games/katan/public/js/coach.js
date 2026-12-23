@@ -48,7 +48,7 @@ export function coachStory(view, mode = null) {
 
     // 7 が出た：手札を捨てる
     if (view.discardCount > 0) {
-        return [say('7が出たとき、手札が8枚以上あると半分を捨てます。'), { parts: [`次に建てたい物に使わない資源から、${view.discardCount}枚捨てます`], strong: true }];
+        return [say('7が出たとき、手札が8枚以上あると半分を捨てます。'), { parts: [`次に建てたい物に使わない資源から先に、${view.discardCount}枚捨てます`], strong: true }];
     }
 
     // 交換の申し出への返事
