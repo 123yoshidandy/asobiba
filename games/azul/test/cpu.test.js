@@ -87,6 +87,13 @@ describe('CPU', () => {
         expect(move).toEqual({ type: 'take', source: 0, color: 2, line: 2 });
     });
 
+    it('つよいの先読みは、袋の中を見ない', () => {
+        const a = new Game(CPUS(2), { seed: 12 });
+        const b = new Game(CPUS(2), { seed: 12 });
+        b.bag.reverse();
+        expect(chooseMove(b, b.current, CPU_STYLES.strong)).toEqual(chooseMove(a, a.current, CPU_STYLES.strong));
+    });
+
     it('置ける段があるのに、わざわざ床に置かない', () => {
         for (let seed = 1; seed <= 30; seed++) {
             const game = new Game(CPUS(2), { seed });
