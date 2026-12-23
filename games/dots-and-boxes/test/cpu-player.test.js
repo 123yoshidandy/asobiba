@@ -65,6 +65,9 @@ describe('CPU の強さ', () => {
     });
 });
 
+// 見落としをしない「ふつう」（打ち方の決まりを確かめる）
+const CAREFUL = { ...PROFILES.normal, slip: 0 };
+
 describe('ふつう', () => {
     it('取れる四角があれば取る', () => {
         for (let seed = 1; seed <= 8; seed++) {
@@ -83,7 +86,7 @@ describe('ふつう', () => {
             while (!game.isOver()) {
                 const safe = game.legalActions().some(a => gives(game.state, a.e) === 0) && capturingEdges(game.state).length === 0;
                 const before = game.state;
-                runCpuStep(game, game.current, PROFILES.normal);
+                runCpuStep(game, game.current, CAREFUL);
                 if (safe) {
                     const drawn = game.commands.at(-1).command.e;
                     expect(gives(before, drawn)).toBe(0);
@@ -100,7 +103,7 @@ describe('ふつう', () => {
             const game = cpuGame(2, seed, 3);
             game.state = build(3, edges);
             expect(game.legalActions().every(a => gives(game.state, a.e) > 0)).toBe(true);
-            runCpuStep(game, game.current, PROFILES.normal);
+            runCpuStep(game, game.current, CAREFUL);
             expect([0, 12]).toContain(game.commands.at(-1).command.e); // 1マスを渡す（3マスのチェーンは開けない）
         }
     });
@@ -140,7 +143,7 @@ describe('強さの差（シード付きの小さな対戦）', () => {
     // 3×3 は速く、差がはっきり出る。席は試合ごとに回る
     it('ふつうは、やさしいに勝ち越す', () => {
         const r = runMatches({ games: 24, profiles: ['normal', 'easy'], size: 3 });
-        expect(r.wins[0]).toBeGreaterThanOrEqual(20);
+        expect(r.wins[0]).toBeGreaterThanOrEqual(16); // ふつうは見落としがあるので、全勝に近くはならない
     });
 
     it('つよいは、ふつうに勝ち越す', () => {
