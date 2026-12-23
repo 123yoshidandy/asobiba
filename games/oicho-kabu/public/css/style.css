@@ -308,6 +308,8 @@ dialog h2:focus-visible { outline: none; }
 .r-how small { font-size: 12.5px; }
 .r-how .plus { color: #9ff0c2; }
 .r-how .minus { color: #ffb3a8; }
+.r-last { margin-left: auto; flex: none; font-size: 12px; color: var(--muted); }
+.r-last + .r-how { margin-left: 0; }
 .log-list { gap: 2px; min-height: 120px; }
 .log-list li { padding: 4px 8px; border-radius: 6px; font-size: 13px; background: rgba(0, 0, 0, .16); }
 
